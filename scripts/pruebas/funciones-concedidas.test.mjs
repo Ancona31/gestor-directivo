@@ -39,7 +39,6 @@ const SIN_LLAMADA_EN_SRC = {
   fn_recorrer: TABLERO_POR_HORAS,
   fn_desprogramar: TABLERO_POR_HORAS,
   fn_deshacer_cambio: TABLERO_POR_HORAS,
-  fn_ordenar_cola: TABLERO_POR_HORAS,
   fn_guardar_turnos: SALAS_RETIRO,
   fn_guardar_semana_tipo: SALAS_RETIRO,
   fn_guardar_excepcion: SALAS_RETIRO,

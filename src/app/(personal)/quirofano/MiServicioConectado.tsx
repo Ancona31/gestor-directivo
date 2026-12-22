@@ -18,7 +18,6 @@ export function MiServicioConectado({
 }: {
   carga: CargaMiServicio;
   urgencias: ReactNode;
-  extrasBarra: ReactNode;
   solicitaExterna: boolean;
   programarInicial: string | null;
   inicioBarra?: ReactNode;

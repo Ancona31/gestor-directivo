@@ -100,6 +100,7 @@ import {
   type LugarElegir,
 } from "./Hojas";
 import {
+  colaVisible,
   cirugiaPorId,
   cirugiasDelDia,
   duracionDeItem,
@@ -114,6 +115,9 @@ import {
   type VistaTel,
 } from "./logica";
 import { useDatosMs, useMesMs } from "./useDatosMs";
+import { reacomodar } from "@/lib/dominio/quirofano/mi-servicio/cola";
+import { PendientesMs } from "../PendientesMs";
+import { useAcomodo } from "../useAcomodo";
 import {
   SelectorDias,
   VistaDiaTel,
@@ -168,7 +172,6 @@ export interface PropsMiServicioTelefono {
   /** «Urgencias N» con su hoja (lo arma la página). */
   urgencias?: ReactNode;
   /** «N sin cierre», «N sin código» (lo arma la página). */
-  extrasBarra?: ReactNode;
   /** `?programar=<estancia|cirugía>`: llega tomada (una vez). */
   programar?: string | null;
   /** Manda pacientes de consulta externa: «Mis solicitudes» y «Solicitar cirugía» en el menú. */
@@ -201,7 +204,6 @@ const vistaDeLaDireccion = (modo: ModoPantalla, carga: CargaMiServicio): VistaTe
 export function MiServicioTelefono({
   carga,
   urgencias = null,
-  extrasBarra = null,
   programar = null,
   solicitaExterna = false,
   rutaAjustes = null,
@@ -210,7 +212,6 @@ export function MiServicioTelefono({
   const router = useRouter();
   const datos = useDatosMs(carga);
   const lectura = datos.lectura;
-  const cola = datos.cola;
   const hoy = lectura?.hoy ?? carga.hoy;
 
   const [vista, setVistaCruda] = useState<VistaTel>(() => vistaDeLaDireccion(modo, carga));
@@ -271,6 +272,12 @@ export function MiServicioTelefono({
   const mes = useMesMs(carga, vistaReal === "mes", dia, lectura?.generadoEn ?? "");
 
   const avisar = useCallback((a: Omit<Aviso, "n">) => setAviso({ ...a, n: Date.now() }), []);
+
+  const { cola, acomodar } = useAcomodo(
+    datos.cola,
+    () => void datos.recargar(),
+    (mensaje) => avisar({ titulo: mensaje, tono: "naranja" }),
+  );
 
   // ── Escrituras ──────────────────────────────────────────────────────────────
 
@@ -749,6 +756,10 @@ export function MiServicioTelefono({
   };
   const evaluar = (o: OrigenArrastreMs, d: DestinoArrastreMs): EvaluacionMs => {
     if (!lectura) return { ok: false, mensaje: "" };
+    if (d.tipo === "cola") {
+      const misma = o.tipo === "cola" && itemDe(o.refId)?.cola === d.cola;
+      return { ok: misma, mensaje: misma ? "Acomodar aquí" : "" };
+    }
     if (d.tipo === "orden") {
       if (o.tipo === "chip" && d.programacionId === o.programacionId)
         return { ok: false, mensaje: "" };
@@ -768,6 +779,12 @@ export function MiServicioTelefono({
   const alSoltar = (o: OrigenArrastreMs, d: DestinoArrastreMs) => {
     const x = levantar(o);
     if (!lectura || !x || ocupado) return;
+    if (d.tipo === "cola") {
+      const ids = colaVisible(cola, d.cola, { ...filtro, rt: true, eg: true }).map((i) => i.ref.id);
+      setFiltro((f) => ({ ...f, [d.cola]: "sugerido" }));
+      acomodar(d.cola, reacomodar(ids, o.tipo === "cola" ? o.refId : "", d.refId, d.despues));
+      return;
+    }
     if (d.tipo === "orden") {
       const donde = o.tipo === "chip" ? turnoDeProgramacion(lectura, o.programacionId) : null;
       if (!donde || o.tipo !== "chip") return;
@@ -1097,7 +1114,7 @@ export function MiServicioTelefono({
       </div>
       <div className="mst-fila mst-pills">
         {segmentos}
-        {extrasBarra}
+        <PendientesMs avisos={datos.avisos} zona={lectura?.zona ?? carga.zona} />
       </div>
     </header>
   ) : (
@@ -1112,7 +1129,7 @@ export function MiServicioTelefono({
         {segmentos}
         {botonCola(false)}
         {urgencias}
-        {extrasBarra}
+        <PendientesMs avisos={datos.avisos} zona={lectura?.zona ?? carga.zona} />
         <span className="mst-hueco" />
         {botonDeshacer}
         {botonMenu}
@@ -1333,6 +1350,8 @@ export function MiServicioTelefono({
         puedeProgramar={puede}
         alTomar={tomar}
         alGuardar={() => void datos.recargar()}
+        arrastrandoId={arrastre.activo?.tipo === "cola" ? arrastre.activo.refId : null}
+        alSugerido={(p) => acomodar(p, [])}
       />
       {lectura ? (
         <>

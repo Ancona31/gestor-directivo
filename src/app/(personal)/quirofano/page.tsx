@@ -9,13 +9,12 @@ import {
   RUTA_SOLICITAR_EXTERNA,
 } from "@/lib/navegacion/bloques";
 import { grupoQuirofano } from "@/lib/navegacion/configuracion";
-import { BotonSinCodigo } from "@/componentes/quirofano/SinCodigo";
 import { cargarMiServicio } from "@/lib/datos/quirofano/mi-servicio/carga";
 import type { UrgenciasDeLaGuardia as DatosUrgencias } from "@/lib/datos/quirofano/urgencias";
 import { capturaDeLaPeticion, leerQuien } from "../_piso/datos";
 import { CargandoPiso, MarcoPiso } from "../_piso/MarcoPiso";
 import { MiServicioConectado } from "./MiServicioConectado";
-import { BotonSinCierre, BotonUrgencias } from "./_mi-servicio/BotonesBarra";
+import { BotonUrgencias } from "./_mi-servicio/BotonesBarra";
 import { UrgenciasDeLaGuardia } from "./_urgencias/UrgenciasDeLaGuardia";
 
 export const metadata: Metadata = { title: "Quirófano" };
@@ -90,12 +89,6 @@ async function Contenido({
                 sinCerrar={urgencias.sinCerrar}
               />
             ) : null
-          }
-          extrasBarra={
-            <>
-              <BotonSinCodigo key="sin-codigo" lista={carga.sinCodigo} />
-              <BotonSinCierre key="sin-cierre" lista={carga.sinCierre} zona={carga.zona} />
-            </>
           }
         />
       </div>

@@ -145,6 +145,10 @@ export interface ItemColaMs {
   posicion: number | null;
   subidaEn: string | null;
   urgente: boolean;
+  /** Piso: horas del reloj de cadera, si aplica. */
+  relojHoras?: number | null;
+  /** Suspendidas: cuándo, por qué y qué falta. */
+  suspension?: { fecha: string; causa: string; falta: string | null } | null;
 }
 
 /** La cola «Por programar» (app.ms_cola), en el orden de siempre de cada pestaña. */

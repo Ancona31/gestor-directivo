@@ -22,6 +22,7 @@ import type {
 import { RUTA_QUIROFANO_COLEGIADA } from "@/lib/navegacion/bloques";
 import { CeldaPrestado } from "../prestamos/CeldaPrestado";
 import { EtiquetaOfrecido } from "../prestamos/Etiquetas";
+import { cambioTrasPublicar } from "../util";
 import { anchoDeDia } from "../util";
 import {
   cirugiasDelDia,
@@ -62,8 +63,14 @@ const salasDelDia = (l: LecturaMiServicio, fecha: string): SalaMs[] =>
 
 // ── Piezas: chip, libre, prestado ─────────────────────────────────────────────
 
-function IconosChip({ c }: { c: CirugiaMs }) {
+function IconosChip({ c, cambio }: { c: CirugiaMs; cambio: string | null }) {
   const marcas: ReactNode[] = [];
+  if (cambio)
+    marcas.push(
+      <span key="cambio" className="mst-ic-cambio" data-cambio-chip="" data-pista={cambio}>
+        <Icono nombre="lapiz" tamano={13} className="mst-ic-nar" />
+      </span>,
+    );
   if (c.estadoChip === "operada")
     marcas.push(<Icono key="ok" nombre="cheque" tamano={14} className="mst-ic-ok" />);
   if (c.horaFija)
@@ -80,7 +87,7 @@ function IconosChip({ c }: { c: CirugiaMs }) {
 }
 
 /** Lo que se lee en voz alta de un chip (y su burbuja corta). */
-function etiquetaChip(c: CirugiaMs): string {
+function etiquetaChip(c: CirugiaMs, cambio: string | null = null): string {
   const estado = {
     programada: "Programada",
     operada: "Operada",
@@ -98,6 +105,7 @@ function etiquetaChip(c: CirugiaMs): string {
     c.horaFija ? "hora fija" : null,
     c.sinCodigo ? "sin código" : null,
     c.protocoloIncompleto.length ? `falta ${c.protocoloIncompleto.join(", ")}` : null,
+    cambio,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -120,6 +128,7 @@ export function ChipTel({
     c.estadoChip === "programada" &&
     c.fecha >= p.lectura.hoy &&
     c.servicioHospitalId === p.lectura.servicio.id;
+  const cambio = cambioTrasPublicar(p.lectura, c);
   const atenuada = c.estadoChip === "suspendida" || c.estadoChip === "cancelada";
   return (
     <button
@@ -133,14 +142,14 @@ export function ChipTel({
       data-ms-arrastrable={movible ? `chip:${c.programacionId}` : undefined}
       data-ms-soltar={movible && clave ? `orden|${clave}|${c.programacionId}` : undefined}
       data-moviendo={p.moviendo === c.programacionId || undefined}
-      aria-label={etiquetaChip(c)}
+      aria-label={etiquetaChip(c, cambio)}
       onClick={() => p.alTocarChip(c)}
     >
       {tam === "dia" ? (
         <>
           <span className="mst-chip-h">
             <span className="tabular-nums">{textoHoras(c.inicioMin, c.finMin)}</span>
-            <IconosChip c={c} />
+            <IconosChip c={c} cambio={cambio} />
           </span>
           <span className="mst-chip-n">
             <b>{c.paciente.nombre ?? c.paciente.iniciales}</b>
@@ -155,7 +164,7 @@ export function ChipTel({
         <>
           <span className="mst-chip-h">
             <span className="tabular-nums">{hhmm(c.inicioMin)}</span>
-            <IconosChip c={c} />
+            <IconosChip c={c} cambio={cambio} />
           </span>
           <span className="mst-chip-n">
             <b>{nombreCorto(c)}</b>

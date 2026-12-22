@@ -1182,3 +1182,52 @@ button.ms-qi:active {
   margin: 4px 0 6px;
   padding: 2px 8px;
 }
+
+/* Junta abierta: siempre en un renglón; con poco ancho queda lo corto (el resto va en su burbuja). */
+.ms-barra .ms-etq {
+  flex: none;
+  white-space: nowrap;
+}
+@container ms-raiz (max-width: 1240px) {
+  .ms-barra .ms-etq-largo {
+    display: none;
+  }
+}
+@container ms-raiz (max-width: 1130px) {
+  .ms-barra .ms-etq-mas {
+    display: none;
+  }
+}
+@container ms-raiz (max-width: 1480px) {
+  .ms-barra:has(.qy-pill ~ .qy-pill) .ms-etq-mas {
+    display: none;
+  }
+}
+/* Día: la columna de salas con aire para «Ofrece». */
+.ms-rej[data-grande] {
+  --ms-lw: 112px;
+}
+.ms-rej[data-grande] .ms-rl {
+  padding-bottom: 10px;
+}
+
+/* Acomodar la cola a mano: la raya dice dónde queda. */
+[data-ms-lado][data-ms-encima="ok"] {
+  transform: none;
+  box-shadow: inset 0 3px 0 var(--color-acento) !important;
+}
+[data-ms-lado="despues"][data-ms-encima="ok"] {
+  box-shadow: inset 0 -3px 0 var(--color-acento) !important;
+}
+.ms-fantasma[popover] {
+  right: auto;
+  bottom: auto;
+  margin: 0;
+  border: 0;
+  overflow: visible;
+}
+.ms-qi-susp {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--color-naranja-texto);
+}

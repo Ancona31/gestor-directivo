@@ -1,5 +1,7 @@
 "use client";
 
+import { aMano, type ColaAcomodable } from "@/lib/dominio/quirofano/mi-servicio/cola";
+import { textoSuspension } from "../util";
 import { useState, type ReactNode } from "react";
 import { Boton, Hoja, Icono, Interruptor } from "@/componentes/ui";
 import { EnlaceTransicion } from "@/componentes/ui/navegacion-transicion";
@@ -69,8 +71,11 @@ function RenglonCola({
   alElegir,
   deshabilitado,
   arrastrable = false,
+  soltar,
   alGuardar,
 }: {
+  /** Al arrastrar otra de su cola: soltarla aquí la acomoda. */
+  soltar?: string;
   i: ItemColaMs;
   /** En «Por programar»: pulsación larga la levanta. */
   arrastrable?: boolean;
@@ -98,13 +103,15 @@ function RenglonCola({
                 : null,
             i.esperaDias !== null ? `Espera ${i.esperaDias} d` : null,
           ]
-        : ["Suspendida"];
+        : [textoSuspension(i) ?? "Suspendida"];
   const boton = (
     <button
       type="button"
       className="mt-item mst-q"
       data-ms-cola-item={i.ref.id}
       data-ms-arrastrable={arrastrable && !deshabilitado && !no ? `cola:${i.ref.id}` : undefined}
+      data-ms-soltar={soltar}
+      data-ms-suspension={i.suspension ? "" : undefined}
       data-detenido={no ? "" : undefined}
       disabled={deshabilitado || !!no}
       onClick={alElegir}
@@ -136,9 +143,9 @@ function RenglonCola({
           {marcas.length ? (
             <span className="mst-q-marcas" aria-hidden="true">
               {marcas.map((m) =>
-                m.clave === "codigo" ? (
+                m.clave === "codigo" || m.clave === "reloj" ? (
                   <span key={m.clave} className="mst-mk" data-pista={m.texto}>
-                    Sin código
+                    {m.clave === "reloj" ? m.texto : "Sin código"}
                   </span>
                 ) : (
                   <span
@@ -207,6 +214,7 @@ function FiltrosCola({
   cola: ColaMs;
 }) {
   if (pestana === "suspendidas") return null;
+  const sugerido = aMano(cola[pestana]) ? "A mano" : "Sugerido";
   const boton = (activo: boolean, texto: string, al: () => void, pista?: string) => (
     <button
       key={texto}
@@ -224,7 +232,7 @@ function FiltrosCola({
     return (
       <div className="mst-fl" role="group" aria-label="Orden">
         <span>Orden</span>
-        {boton(filtro.piso === "sugerido", "Sugerido", () =>
+        {boton(filtro.piso === "sugerido", sugerido, () =>
           alFiltro({ ...filtro, piso: "sugerido" }),
         )}
         {boton(filtro.piso === "estancia", "Estancia", () =>
@@ -238,7 +246,7 @@ function FiltrosCola({
     <>
       <div className="mst-fl" role="group" aria-label="Orden">
         <span>Orden</span>
-        {boton(filtro.externa === "sugerido", "Sugerido", () =>
+        {boton(filtro.externa === "sugerido", sugerido, () =>
           alFiltro({ ...filtro, externa: "sugerido" }),
         )}
         {boton(filtro.externa === "incapacidad", "Incapacidad", () =>
@@ -309,7 +317,12 @@ export function HojaPorProgramar({
   puedeProgramar,
   alTomar,
   alGuardar,
+  arrastrandoId,
+  alSugerido,
 }: {
+  /** La de la cola que se está arrastrando. */
+  arrastrandoId: string | null;
+  alSugerido: (p: ColaAcomodable) => void;
   abierta: boolean;
   alCerrar: () => void;
   cola: ColaMs;
@@ -323,6 +336,8 @@ export function HojaPorProgramar({
   alGuardar: () => void;
 }) {
   const lista = colaVisible(cola, pestana, filtro);
+  const [acomodar, setAcomodar] = useState(false);
+  const acomodando = acomodar && pestana !== "suspendidas";
   return (
     <Hoja
       abierto={abierta}
@@ -336,9 +351,41 @@ export function HojaPorProgramar({
       detentes={["media", "completa"]}
       tamano="mediano"
     >
-      <div className="mt-hoja mst-hoja" data-ms-cola={totalCola(cola)} data-ms-cajon="">
+      <div
+        className="mt-hoja mst-hoja"
+        data-ms-cola={totalCola(cola)}
+        data-ms-cajon=""
+        data-ms-acomodar={acomodando || undefined}
+      >
         <PestanasCola cola={cola} pestana={pestana} alCambiar={alPestana} />
         <FiltrosCola pestana={pestana} filtro={filtro} alFiltro={alFiltro} cola={cola} />
+        {puedeProgramar && pestana !== "suspendidas" && lista.length > 1 ? (
+          <div className="mst-fl">
+            <button
+              type="button"
+              className="mst-fb"
+              aria-pressed={acomodando}
+              onClick={() => setAcomodar(!acomodar)}
+              data-ms-acomodar-boton=""
+            >
+              Acomodar
+            </button>
+            {aMano(cola[pestana]) ? (
+              <button
+                type="button"
+                className="mst-fb"
+                data-ms-volver-sugerido=""
+                onClick={() => {
+                  alFiltro({ ...filtro, [pestana]: "sugerido" });
+                  alSugerido(pestana);
+                }}
+              >
+                Volver al sugerido
+              </button>
+            ) : null}
+            {acomodando ? <span>Mantén apretada una y súbela o bájala.</span> : null}
+          </div>
+        ) : null}
         {lista.length === 0 ? <p className="mt-calma">Nadie aquí.</p> : null}
         {lista.map((i) => (
           <RenglonCola
@@ -348,6 +395,11 @@ export function HojaPorProgramar({
             deshabilitado={!puedeProgramar}
             alElegir={() => alTomar(i)}
             arrastrable
+            soltar={
+              acomodando && arrastrandoId && arrastrandoId !== i.ref.id
+                ? `cola|${pestana}|${i.ref.id}`
+                : undefined
+            }
             alGuardar={puedeProgramar ? alGuardar : undefined}
           />
         ))}

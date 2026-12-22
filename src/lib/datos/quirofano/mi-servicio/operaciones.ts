@@ -472,3 +472,23 @@ export async function quitarCierre(
   const x = (data ?? {}) as Record<string, unknown>;
   return { ok: true, avisos: [], excepcionId: String(x.excepcion_id ?? "") };
 }
+
+/** El acomodo a mano de una cola (ids en su orden; vacío = volver al sugerido). */
+export async function ordenarCola(
+  cliente: ClienteSupabase,
+  d: { cola: "piso" | "externa"; ids: string[] },
+): Promise<ResultadoMs> {
+  const ids = d?.ids;
+  if (
+    (d?.cola !== "piso" && d?.cola !== "externa") ||
+    !Array.isArray(ids) ||
+    ids.length > 500 ||
+    !ids.every(esId) ||
+    new Set(ids).size !== ids.length
+  )
+    return DATOS;
+  const { error } = await cliente
+    .schema("app")
+    .rpc("fn_ordenar_cola", { p_cola: d.cola, p_ids: ids });
+  return error ? falloMs(error) : { ok: true, avisos: [] };
+}

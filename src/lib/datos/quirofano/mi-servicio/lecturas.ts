@@ -4,11 +4,14 @@
  * mínimo y se devuelve null (o lo vacío) si la sesión no puede leer o algo falla. Sin Next.
  */
 import { sumarDias } from "@/lib/dominio/quirofano/dia";
+import { compararPisoSugerido, conAcomodo } from "@/lib/dominio/quirofano/mi-servicio/cola";
+import { leerColaPiso } from "../programacion";
 import { leerPublicaciones } from "../publicacion";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import type {
   ColaMs,
   DiaMesMs,
+  ItemColaMs,
   LecturaMiServicio,
 } from "@/lib/dominio/quirofano/mi-servicio/tipos";
 import { esFecha } from "../mesa/comun";
@@ -48,9 +51,43 @@ export async function leerMiServicioMes(
 
 /** La cola «Por programar»: Piso, Consulta externa y Suspendidas, en su orden de siempre. */
 export async function leerColaMiServicio(cliente: ClienteSupabase): Promise<ColaMs> {
-  const { data, error } = await cliente.schema("app").rpc("ms_cola");
+  // El reloj de cadera y la causa de la suspensión vienen de las colas de siempre.
+  const [{ data, error }, piso, suspendidas] = await Promise.all([
+    cliente.schema("app").rpc("ms_cola"),
+    leerColaPiso(cliente).catch(() => []),
+    leerSuspensiones(cliente),
+  ]);
   if (error || !esObjeto(data)) return COLA_VACIA;
   const lista = (k: keyof ColaMs) =>
     Array.isArray(data[k]) ? (data[k] as unknown as ColaMs[typeof k]) : [];
-  return { piso: lista("piso"), externa: lista("externa"), suspendidas: lista("suspendidas") };
+  const reloj = new Map(piso.map((p) => [p.estancia_id, p.reloj?.horas ?? null]));
+  return {
+    piso: conAcomodo(
+      lista("piso")
+        .map((i) => ({ ...i, relojHoras: reloj.get(i.ref.id) ?? null }))
+        .sort(compararPisoSugerido),
+    ),
+    externa: conAcomodo(lista("externa")),
+    suspendidas: lista("suspendidas").map((i) => ({
+      ...i,
+      suspension: suspendidas.get(i.ref.id) ?? null,
+    })),
+  };
+}
+
+type Suspension = NonNullable<ItemColaMs["suspension"]>;
+
+async function leerSuspensiones(cliente: ClienteSupabase): Promise<Map<string, Suspension>> {
+  const out = new Map<string, Suspension>();
+  const { data } = await cliente.schema("app").rpc("cola_suspendidas");
+  for (const x of Array.isArray(data) ? data : []) {
+    if (!esObjeto(x) || !esObjeto(x.suspension) || typeof x.cirugia_id !== "string") continue;
+    const s = x.suspension;
+    out.set(x.cirugia_id, {
+      fecha: String(s.fecha ?? ""),
+      causa: String(s.causa_texto ?? ""),
+      falta: typeof s.que_falta === "string" && s.que_falta.trim() ? s.que_falta.trim() : null,
+    });
+  }
+  return out;
 }

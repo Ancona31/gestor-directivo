@@ -14,10 +14,12 @@
  *
  * Marcas que lee en el DOM: `data-ms-arrastrable="cola:<ref>|chip:<programación>"` (lo que se toma),
  * `data-ms-soltar="espacio|<clave>" | "completo|<clave>" | "orden|<clave>|<programación>"`
- * (destinos), `data-ms-desplaza` (cajas que se desplazan solas) y `data-ms-cajon` (el cajón de la
- * cola: se pliega solo al levantar algo).
+ * (destinos), `cola|<pestaña>|<ref>` (acomodar la cola), `data-ms-desplaza` (cajas que se desplazan
+ * solas) y `data-ms-cajon` (el cajón de la cola: se pliega solo al levantar algo, salvo con
+ * `data-ms-acomodar`).
  */
 import { useEffect, useRef, useState, type RefObject } from "react";
+import type { ColaAcomodable } from "@/lib/dominio/quirofano/mi-servicio/cola";
 
 /** Qué se arrastra: una cirugía de la cola (ref) o un chip ya programado. */
 export type OrigenArrastreMs =
@@ -27,7 +29,9 @@ export type OrigenArrastreMs =
 export type DestinoArrastreMs =
   | { tipo: "espacio"; clave: string }
   | { tipo: "completo"; clave: string }
-  | { tipo: "orden"; clave: string; programacionId: string };
+  | { tipo: "orden"; clave: string; programacionId: string }
+  /** Otro renglón de la cola: acomodarla a mano (antes o después de él). */
+  | { tipo: "cola"; cola: ColaAcomodable; refId: string; despues: boolean };
 
 export interface EvaluacionMs {
   ok: boolean;
@@ -71,6 +75,17 @@ export function destinoDe(valor: string): DestinoArrastreMs | null {
   if (tipo === "completo" && resto.length === 4) return { tipo, clave: resto.join("|") };
   if (tipo === "orden" && resto.length === 5)
     return { tipo, clave: resto.slice(0, 4).join("|"), programacionId: resto[4] };
+  if (tipo === "cola" && resto.length === 2 && (resto[0] === "piso" || resto[0] === "externa"))
+    return { tipo, cola: resto[0], refId: resto[1], despues: false };
+  return null;
+}
+
+/** La caja con desplazamiento vertical que contiene a `el` dentro de su hoja (null si no hay). */
+function cajaQueDesplaza(el: HTMLElement): HTMLElement | null {
+  if (!el.closest("dialog")) return null;
+  for (let x = el.parentElement; x && x.tagName !== "DIALOG"; x = x.parentElement)
+    if (x.scrollHeight > x.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(x).overflowY))
+      return x;
   return null;
 }
 
@@ -118,15 +133,22 @@ export function useArrastreMs(op: OpcionesArrastreMs): ArrastreMs {
     };
     const limpiarMarca = () => {
       e?.marcado?.removeAttribute("data-ms-encima");
+      e?.marcado?.removeAttribute("data-ms-lado");
       if (e) e.marcado = null;
     };
     const destinoEn = (x: number, y: number) => {
       const el = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-ms-soltar]");
       if (!el) return null;
       const d = destinoDe(el.dataset.msSoltar ?? "");
+      if (d?.tipo === "cola") {
+        const b = el.getBoundingClientRect();
+        d.despues = y > b.top + b.height / 2;
+      }
       return d ? { d, el } : null;
     };
 
+    /** La cola se está acomodando: el cajón (o la hoja) se queda abierto. */
+    const acomoda = () => !!e?.cajon?.hasAttribute("data-ms-acomodar");
     const salirDeCajon = () => {
       if (!e || e.salio) return;
       e.salio = true;
@@ -147,6 +169,7 @@ export function useArrastreMs(op: OpcionesArrastreMs): ArrastreMs {
       const ev = ref.current.evaluar(e.origen, h.d);
       if (e.marcado !== h.el) limpiarMarca();
       h.el.setAttribute("data-ms-encima", ev.ok ? "ok" : "no");
+      if (h.d.tipo === "cola") h.el.setAttribute("data-ms-lado", h.d.despues ? "despues" : "antes");
       e.marcado = h.el;
       estadoCopia(ev.mensaje, !ev.ok);
     };
@@ -174,6 +197,15 @@ export function useArrastreMs(op: OpcionesArrastreMs): ArrastreMs {
         }
         if (el.scrollLeft !== l0 || el.scrollTop !== t0) movio = true;
       });
+      // Acomodando la cola en una hoja: la hoja se desplaza al llegar a su borde.
+      const hoja = acomoda() ? cajaQueDesplaza(e!.el) : null;
+      if (hoja) {
+        const b = hoja.getBoundingClientRect();
+        const t0 = hoja.scrollTop;
+        if (y < b.top + 36) hoja.scrollTop -= 8;
+        else if (y > b.bottom - 36) hoja.scrollTop += 8;
+        if (hoja.scrollTop !== t0) movio = true;
+      }
       return movio;
     };
 
@@ -194,6 +226,11 @@ export function useArrastreMs(op: OpcionesArrastreMs): ArrastreMs {
       if (c) {
         c.removeAttribute("data-asienta");
         c.hidden = false;
+        // Sobre una hoja modal, la copia sube a la capa de arriba para que se vea.
+        if (e.el.closest("dialog") && acomoda()) {
+          c.popover = "manual";
+          c.showPopover?.();
+        }
         const w = c.offsetWidth || 220;
         const gh = c.offsetHeight || 72;
         e.ox = Math.max(14, Math.min(e.x - r.left, w - 14));
@@ -207,7 +244,7 @@ export function useArrastreMs(op: OpcionesArrastreMs): ArrastreMs {
         /* sin vibración */
       }
       // El cajón (o la hoja) de la cola se quita de en medio al levantar: lo que tapaba también es destino.
-      if (e.cajon) salirDeCajon();
+      if (e.cajon && !acomoda()) salirDeCajon();
       mover(e.x, e.y);
       e.cuadro = requestAnimationFrame(bucle);
     };
@@ -216,6 +253,7 @@ export function useArrastreMs(op: OpcionesArrastreMs): ArrastreMs {
       const c = copia();
       if (!c) return;
       const ocultar = () => {
+        if (c.popover) c.popover = null;
         c.hidden = true;
         c.removeAttribute("data-asienta");
       };

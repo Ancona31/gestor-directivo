@@ -72,11 +72,18 @@ export function AvisoJuntaMs({ fase }: { fase: FaseMesa }) {
       className="ms-etq"
       data-tono="naranja"
       data-ms-junta=""
+      aria-label={AVISO_JUNTA_MS}
       data-mesa-pista={PISTA_JUNTA}
       data-pista={PISTA_JUNTA}
     >
       <Icono nombre="calendario" tamano={13} />
-      {AVISO_JUNTA_MS}
+      <span>
+        Junta abierta
+        <span className="ms-etq-mas">
+          {" · Tus salas "}
+          <span className="ms-etq-largo">propias </span>siguen normales
+        </span>
+      </span>
     </span>
   );
 }

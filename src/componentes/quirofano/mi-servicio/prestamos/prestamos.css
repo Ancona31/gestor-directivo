@@ -214,3 +214,8 @@ button.ms-pr:focus-visible {
     transform: none;
   }
 }
+
+/* En el teléfono y el plegable va sobre el selector de días: con aire. */
+[data-ms-junta]:not(.ms-barra *) {
+  margin-bottom: 8px;
+}

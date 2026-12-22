@@ -7,7 +7,7 @@ import type { CirugiaMs, TurnoMs } from "@/lib/dominio/quirofano/mi-servicio/tip
 import { claveDestino } from "@/lib/dominio/quirofano/mi-servicio/filas";
 import { estiloServicio } from "../mesa/Espacio";
 import { useMiServicio } from "./contexto";
-import { duracionCorta } from "./util";
+import { cambioTrasPublicar, duracionCorta } from "./util";
 
 const ESTADO: Record<CirugiaMs["estadoChip"], string> = {
   programada: "programada",
@@ -16,11 +16,15 @@ const ESTADO: Record<CirugiaMs["estadoChip"], string> = {
   cancelada: "cancelada",
 };
 
+type IconoMarcaMs = "atencion" | "caja" | "reloj" | "completo" | "lapiz";
+
 /** Las marcas de la esquina (máximo dos en Semana) con su texto para la burbuja. */
 export function marcasChip(
   c: CirugiaMs,
-): { k: string; icono: "atencion" | "caja" | "reloj" | "completo"; texto: string }[] {
-  const out: { k: string; icono: "atencion" | "caja" | "reloj" | "completo"; texto: string }[] = [];
+  cambio: string | null = null,
+): { k: string; icono: IconoMarcaMs; texto: string }[] {
+  const out: { k: string; icono: IconoMarcaMs; texto: string }[] = [];
+  if (cambio) out.push({ k: "c", icono: "lapiz", texto: cambio });
   if (c.protocoloIncompleto.length)
     out.push({
       k: "p",
@@ -34,7 +38,7 @@ export function marcasChip(
   return out;
 }
 
-function IconoMarca({ icono }: { icono: "atencion" | "caja" | "reloj" | "completo" }) {
+function IconoMarca({ icono }: { icono: IconoMarcaMs }) {
   if (icono === "caja")
     return (
       <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
@@ -88,7 +92,7 @@ export function ChipMs({
   const m = useMiServicio();
   const servicio = m.lectura?.servicio;
   const horas = textoHoras(c.inicioMin, c.finMin);
-  const marcas = marcasChip(c);
+  const marcas = marcasChip(c, cambioTrasPublicar(m.lectura, c));
   const suya = c.servicioHospitalId === m.lectura?.servicio.id;
   const movible = suya && m.puede && c.estadoChip === "programada" && c.fecha >= m.hoy;
   const arr = m.arrastrando;
@@ -147,7 +151,7 @@ export function ChipMs({
               </span>
             ) : null}
             {marcas.slice(0, grande ? 4 : 2).map((x) => (
-              <i key={x.k} data-marca={x.k}>
+              <i key={x.k} data-marca={x.k} data-cambio-chip={x.k === "c" ? "" : undefined}>
                 <IconoMarca icono={x.icono} />
               </i>
             ))}
