@@ -238,7 +238,7 @@ test.describe("mesa · préstamos, sala propia y junta abierta (S4)", () => {
     );
     await expect(ficha.getByRole("button", { name: "Recuperar" })).toBeEnabled();
     await capturar(orto.page, "2-ficha-prestado");
-    await ficha.getByRole("button", { name: "Cerrar" }).click();
+    await ficha.locator(".ms-fp-pie").getByRole("button", { name: "Cerrar" }).click();
     await sinScrollLateral(orto.page, "muestra 1440");
 
     // 2) En la mesa, Urología ve lo prestado como «+» y lo no prestado con candado; lo toma.
@@ -330,7 +330,7 @@ test.describe("mesa · préstamos, sala propia y junta abierta (S4)", () => {
         await page.goto("/muestra/prestamos");
         await expect(page.locator("[data-ms-prestado]")).toHaveCount(2);
         await expect(page.locator("[data-ms-ofrecido='candado']")).toBeVisible();
-        await page.getByRole("radio", { name: "Junta abierta" }).click();
+        await page.locator("label", { hasText: "Junta abierta" }).click();
         await expect(page.locator("[data-ms-junta]")).toBeVisible();
         await expect(page.locator("[data-ms-ofrecido='moderador']")).toBeVisible();
         await quieto(page);
@@ -345,7 +345,7 @@ test.describe("mesa · préstamos, sala propia y junta abierta (S4)", () => {
         await expect(page.getByRole("dialog")).toContainText("Junta abierta");
         await capturar(page, `muestra-ficha-${ancho}-${esquema}`);
         await page.keyboard.press("Escape");
-        await page.getByRole("radio", { name: "Semana" }).click();
+        await page.locator("label", { hasText: "Semana" }).click();
         await page.locator("[data-ms-libre]").first().click();
         await expect(page.getByRole("dialog").locator("[data-ms-prestar]")).toBeVisible();
         await quieto(page);
