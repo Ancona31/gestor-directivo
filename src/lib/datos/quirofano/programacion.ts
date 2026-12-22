@@ -30,22 +30,3 @@ export async function leerColaPiso(cliente: ClienteSupabase): Promise<PacientePi
   const { data, error } = await cliente.schema("app").rpc("cola_piso");
   return error || !Array.isArray(data) ? [] : (data as unknown as PacientePisoBd[]);
 }
-
-export interface DiaMesQuirofano {
-  fecha: string;
-  piso: number;
-  externa: number;
-  tramo_min: number;
-  ocupado_min: number;
-  libre_min: number;
-  festivo: string | null;
-}
-
-export async function leerMesQuirofano(
-  cliente: ClienteSupabase,
-  mes: string,
-): Promise<DiaMesQuirofano[]> {
-  if (!FECHA.test(mes)) return [];
-  const { data, error } = await cliente.schema("app").rpc("quirofano_mes", { p_mes: mes });
-  return error || !Array.isArray(data) ? [] : (data as unknown as DiaMesQuirofano[]);
-}

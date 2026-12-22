@@ -12,7 +12,7 @@
  * - La preparación de sala y el fin del turno NO bloquean: solo avisan.
  */
 
-import { diasEntre, sumarDias } from "./dia";
+import { diasEntre } from "./dia";
 import { ETIQUETA_TURNO, TURNOS_QUIRURGICOS, type TurnoQuirurgico } from "./tipos";
 
 // El turno, su orden y su rótulo son del contrato (Q0, `./tipos.ts`, atado al enum de la base);
@@ -106,32 +106,6 @@ export function turnoDelMinuto(
     if (minuto >= v.inicio && minuto < v.fin) return t.turno;
   }
   return null;
-}
-
-/**
- * Día quirúrgico de una hora de reloj: la de 01:00 del martes es del nocturno del lunes (plan
- * técnico §1.4, «la de 01:00 del nocturno es del día anterior»). Devuelve la fecha y el minuto
- * dentro de ese día quirúrgico.
- */
-export function diaQuirurgico(
-  fechaReloj: string,
-  minutoReloj: number,
-  turnos: readonly HorarioTurno[],
-): { fecha: string; minuto: number } {
-  if (minutoReloj < 0 || minutoReloj >= 1440) throw new Error("El minuto de reloj va de 0 a 1439");
-  const delDia = turnoDelMinuto(minutoReloj, turnos);
-  if (delDia === null) {
-    const ayer = minutoReloj + 1440;
-    if (turnoDelMinuto(ayer, turnos) !== null)
-      return { fecha: sumarDias(fechaReloj, -1), minuto: ayer };
-  }
-  return { fecha: fechaReloj, minuto: minutoReloj };
-}
-
-/** Hora de pared «AAAA-MM-DDTHH:MM» de un minuto de un día quirúrgico (para la base). */
-export function paredDe(fecha: string, minuto: number): string {
-  const dias = Math.floor(minuto / 1440);
-  return `${sumarDias(fecha, dias)}T${horaDeMinuto(minuto)}`;
 }
 
 /** Minuto de un día quirúrgico contado desde la medianoche de `referencia`. */

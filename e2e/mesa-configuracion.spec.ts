@@ -11,11 +11,13 @@ import {
 } from "./apoyo/supabase";
 
 /**
- * P5 · Configuración de la colegiada (Configuración › Quirófano › Mesa de la colegiada), contra el
- * Supabase local con datos ficticios. El jefe titular del anfitrión es moderador de fábrica. Cada
+ * P5 · Configuración de la colegiada contra el Supabase local con datos ficticios. Desde S5 el
+ * horario del hospital, las reglas y las salas viven en Configuración › Quirófano › Salas y horario;
+ * los iconos y los servicios de apoyo, en › Colegiada (/configuracion/quirofano/mesa redirige ahí). El jefe titular del anfitrión es moderador de fábrica. Cada
  * prueba siembra su propio hospital. Sin depender de la hora: las fechas que se revisan son de la
  * semana siguiente.
- *  - Cambiar «2.º no antes de» del hospital cambia el horario con que la mesa calcula los espacios.
+ *  - Cambiar «2.º no antes de» del hospital (Salas y horario) cambia el horario con que la mesa
+ *    calcula los espacios.
  *  - Una sala con horario propio (y «Restablecer al del hospital»); abrir y cerrar días × turnos.
  *  - El icono elegido aparece en el chip del servicio; servicios de apoyo nuevos y quitados.
  *  - Reglas: espacios por turno.
@@ -28,6 +30,7 @@ test.beforeEach(async ({ context }) => {
 });
 
 const RUTA = "/configuracion/quirofano/mesa";
+const RUTA_SALAS = "/configuracion/quirofano/salas";
 const CAPTURAS = process.env.MESA_CAPTURAS;
 
 const uuid = (v: string) => {
@@ -65,16 +68,18 @@ async function sembrar(): Promise<Escenario> {
   return { j, unidadId, salaId, lunes };
 }
 
-async function entrar(page: Page, j: Jefatura) {
+async function entrar(page: Page, j: Jefatura, ruta = RUTA) {
   await page.goto("/entrar");
   await page.getByLabel("Correo").fill(j.correo);
   await page.getByLabel("Contraseña").fill(j.contrasena);
   await page.getByRole("button", { name: "Entrar" }).click();
   await expect(page).toHaveURL(/\/jefatura$/);
-  await page.goto(RUTA);
-  await expect(page.getByRole("heading", { name: "Horario del hospital" })).toBeVisible({
-    timeout: 30_000,
-  });
+  await page.goto(ruta);
+  await expect(
+    page.getByRole("heading", {
+      name: ruta === RUTA_SALAS ? "Horario del hospital" : "Servicios de apoyo",
+    }),
+  ).toBeVisible({ timeout: 30_000 });
 }
 
 async function sinDesplazamientoLateral(page: Page) {
@@ -94,7 +99,7 @@ test.describe("escritorio 1280", () => {
 
   test("horario del hospital, sala con horario propio, días y reglas", async ({ page }) => {
     const e = await sembrar();
-    await entrar(page, e.j);
+    await entrar(page, e.j, RUTA_SALAS);
     await sinDesplazamientoLateral(page);
     await capturar(page, "configuracion-1280-claro");
 
@@ -132,7 +137,7 @@ test.describe("escritorio 1280", () => {
       .getByRole("combobox", { name: "Sala 1 · Matutino: 2.º no antes de" })
       .selectOption("09:00");
     await sala.getByRole("button", { name: "Guardar horario propio" }).click();
-    await expect(sala.locator(".cm-insignia")).toHaveText("Horario propio");
+    await expect(sala.getByRole("button", { name: "Restablecer al del hospital" })).toBeVisible();
     expect(
       psql(
         `select p || ':' || s from app.mesa_horario('${e.unidadId}', '${e.salaId}', '${e.lunes}'::date + 1, 'matutino')`,
@@ -140,7 +145,8 @@ test.describe("escritorio 1280", () => {
     ).toBe("450:540");
     await capturar(page, "configuracion-sala-propia");
     await sala.getByRole("button", { name: "Restablecer al del hospital" }).click();
-    await expect(sala.locator(".cm-insignia")).toHaveText("Igual que el hospital");
+    await expect(sala.getByRole("radio", { name: "Igual que el hospital" })).toBeChecked();
+    await expect(sala.getByRole("button", { name: "Restablecer al del hospital" })).toHaveCount(0);
     expect(
       psql(
         `select count(*) from public.mesa_horarios where sala_id = '${e.salaId}' and anulado_en is null`,
@@ -164,8 +170,10 @@ test.describe("escritorio 1280", () => {
              where turno = 'nocturno'`),
     ).not.toBe("sin_turno");
 
-    // Solo dos servicios pueden usarla.
+    // Solo un servicio puede usarla: queda sala propia de URO (la etiqueta lo dice); «Todos» la
+    // regresa a la colegiada.
     await sala.getByRole("button", { name: /^URO \(/ }).click();
+    await expect(sala.locator("[data-etiqueta-sala]")).toContainText("Sala propia de URO");
     await expect(sala.getByRole("button", { name: /^URO \(/ })).toHaveAttribute(
       "aria-pressed",
       "true",
@@ -179,6 +187,7 @@ test.describe("escritorio 1280", () => {
       "aria-pressed",
       "true",
     );
+    await expect(sala.locator("[data-etiqueta-sala]")).toContainText("Sala de la colegiada");
 
     // Reglas: 3 espacios por turno.
     await page.getByRole("button", { name: "Aumentar Espacios por turno" }).click();
@@ -254,6 +263,12 @@ for (const tema of ["light", "dark"] as const) {
       await entrar(page, e.j);
       await sinDesplazamientoLateral(page);
       expect(await colisiones(page, "[data-configuracion-mesa]")).toEqual([]);
+      await page.goto(RUTA_SALAS);
+      await expect(page.getByRole("heading", { name: "Horario del hospital" })).toBeVisible();
+      await sinDesplazamientoLateral(page);
+      expect(await colisiones(page, "[data-salas-y-horario]")).toEqual([]);
+      await page.goto(RUTA);
+      await expect(page.getByRole("heading", { name: "Servicios de apoyo" })).toBeVisible();
       await capturar(page, `configuracion-390-${tema === "light" ? "claro" : "oscuro"}`);
       await page.locator('[data-servicio-icono="TyO"]').click();
       const hoja = page.getByRole("dialog", { name: /Icono de Traumatología/ });

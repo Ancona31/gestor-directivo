@@ -82,14 +82,6 @@ export async function noRealizadaAccion(
   return conSesion((cliente) => casos.noRealizada(cliente, cirugiaId, d, via, clave));
 }
 
-/** Reprograma una suspendida sin recapturar (`app.fn_reprogramar`): solo jefe y suplente. */
-export async function reprogramarAccion(
-  cirugiaId: string,
-  d: casos.DatosReprogramar,
-): Promise<Resultado<{ programacionId: string; avisos: { clave: string; texto: string }[] }>> {
-  return conSesion((cliente) => casos.reprogramar(cliente, cirugiaId, d));
-}
-
 /**
  * Buscador CIE-9 del cierre («¿Cuál se hizo?»): solo cirugías, con el diccionario del cirujano
  * (QB), el catálogo del servicio y el global.

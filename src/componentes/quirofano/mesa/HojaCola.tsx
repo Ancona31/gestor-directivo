@@ -11,13 +11,16 @@ import { apartarAccion, decidirNoListoAccion } from "@/lib/servidor/quirofano/me
 import { CapturaCodigo, faltaCodigoDe } from "./CapturaCodigo";
 import { ChipServicio } from "./ChipServicio";
 import { useMesa } from "./contexto";
+import { claseDeLibre, prestamoLibreEn } from "@/lib/dominio/quirofano/mesa/salas";
 import {
   duracionTexto,
   fechaNumerica,
   horasLargas,
+  momentoCorto,
   pacienteCorto,
   revisarLugar,
   servicioPermitido,
+  siglasDueno,
 } from "./util";
 import { AYUDA_TIEMPO_SALA, ETIQUETA_TIEMPO_SALA } from "@/lib/dominio/quirofano/tiempo-sala";
 import { IconoTurnoCompleto, PasoDuracion } from "./TiempoDeSala";
@@ -44,7 +47,14 @@ export function HojaCola({ turno, espacio, extra, cambiar = null, alCerrar }: Pr
   const m = useMesa();
   const n = m.lectura.reglas.espaciosPorTurno;
   const sala = m.salas.get(turno.salaId)?.nombre ?? "Sala";
-  const vacio = turno.espacios.every((e) => !e.cirugia && !e.bloqueo);
+  // S4: en una sala propia, el turno completo solo si su dueño lo prestó completo o lo ofrece.
+  const clase = claseDeLibre(turno, espacio);
+  const dueno = siglasDueno(m.lectura, turno);
+  const vacio =
+    turno.espacios.every((e) => !e.cirugia && !e.bloqueo) &&
+    (clase === "colegiada" ||
+      clase === "ofrecido" ||
+      (clase === "prestado" && !!prestamoLibreEn(turno, 1)?.completo));
   // Al cambiar por otra, el lugar de la que ya no está lista cuenta como libre.
   const base: TurnoMesa = cambiar
     ? {
@@ -61,7 +71,7 @@ export function HojaCola({ turno, espacio, extra, cambiar = null, alCerrar }: Pr
           .filter(
             (s) =>
               s.opera &&
-              servicioPermitido(turno, s.id) &&
+              servicioPermitido(turno, s.id, espacio) &&
               m.cola.some((i) => i.servicioHospitalId === s.id),
           )
           .map((s) => s.id)
@@ -196,6 +206,14 @@ export function HojaCola({ turno, espacio, extra, cambiar = null, alCerrar }: Pr
             }}
           />
         ) : null}
+        {!pidiendo && dueno && (clase === "prestado" || clase === "ofrecido") ? (
+          <p className="mesa-nota" data-hoja-prestado="">
+            <Icono nombre="flecha-derecha" tamano={14} />
+            {clase === "prestado"
+              ? `Prestado por ${dueno}: el primero que lo aparte se lo queda`
+              : `Sala propia de ${dueno}: ofrece sus espacios libres`}
+          </p>
+        ) : null}
         {!pidiendo && opcionesServicio.length > 1 ? (
           <div className="mesa-stabs" role="group" aria-label="Servicio">
             {opcionesServicio.map((x) => {
@@ -295,6 +313,11 @@ export function HojaCola({ turno, espacio, extra, cambiar = null, alCerrar }: Pr
                   />
                   {j.texto}
                 </span>
+                {i.subidaEn ? (
+                  <span className="mesa-eli-n4" data-subida="">
+                    Subida {momentoCorto(i.subidaEn, m.zona)}
+                  </span>
+                ) : null}
               </button>
               <span className="mesa-eli-du">
                 {i.duracionMin === null && !cambiar ? (

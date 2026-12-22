@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { abrirPorProgramar, salirDelCajon } from "./apoyo/mi-servicio";
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { abrirPorProgramar, filaDeCola, soltarEn, turnoDe } from "./apoyo/mi-servicio";
+import { expect, test, type Page } from "@playwright/test";
 import {
   crearEnlacePersona,
   dispositivoDe,
@@ -58,6 +58,8 @@ async function sembrar(): Promise<Escenario> {
            where h.unidad_id = '${unidadId}' and h.servicio_argus_id = '${servicioId}' and h.quitado_en is null
           returning id`),
   );
+  // Sala fija → sala propia (chips de un solo servicio), como la conversión de 1200.
+  psql(`select app.ms_convertir_fijas('${unidadId}')`);
   const hoy = fecha(psql(`select app.hoy_de_la_unidad('${unidadId}')`));
   const lunes = fecha(
     psql(
@@ -84,24 +86,6 @@ async function entrarJefe(page: Page, j: Jefatura) {
   await expect(page).toHaveURL(/\/jefatura$/, { timeout: 20_000 });
 }
 
-const centro = async (l: Locator) => {
-  const b = (await l.boundingBox())!;
-  return { x: b.x + b.width / 2, y: b.y + Math.min(b.height / 2, 30) };
-};
-
-async function arrastrar(page: Page, desde: Locator, hasta: Locator) {
-  await desde.scrollIntoViewIfNeeded();
-  const a = await centro(desde);
-  await page.mouse.move(a.x, a.y);
-  await page.mouse.down();
-  await page.mouse.move(a.x + 12, a.y + 8, { steps: 3 });
-  await salirDelCajon(page, desde, a.y);
-  await hasta.scrollIntoViewIfNeeded().catch(() => {});
-  const b = await centro(hasta);
-  await page.mouse.move(b.x, b.y, { steps: 12 });
-  await page.mouse.up();
-}
-
 test.describe("Cola de consulta externa en «Mi servicio» (1280)", () => {
   test.use({ viewport: { width: 1280, height: 900 } });
 
@@ -117,14 +101,8 @@ test.describe("Cola de consulta externa en «Mi servicio» (1280)", () => {
     await entrarJefe(page, e.j);
     await page.goto(`/quirofano?vista=semana&fecha=${e.lunes}`);
     await expect(page.getByRole("heading", { level: 1, name: "Mi servicio" })).toBeVisible();
-    await abrirPorProgramar(page);
-    const cola = page.getByRole("group", { name: "Cola" });
-    await cola.getByRole("button", { name: /^Externa/ }).click();
-    await expect(cola.getByRole("button", { name: /^Externa/ })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-    await expect(page.locator("[data-cola-lista=externa] [data-fila-cola]")).toHaveCount(0);
+    await abrirPorProgramar(page, "externa");
+    await expect(page.locator("[data-ms-cola='externa'] [data-ms-cola-item]")).toHaveCount(0);
 
     // El médico de base la manda con su sesión (la función de Q2B; la pantalla la prueba Q2B).
     const cliente = await dispositivoDe(e.j.servicioId, medico);
@@ -155,24 +133,16 @@ test.describe("Cola de consulta externa en «Mi servicio» (1280)", () => {
     );
 
     // Llega sola al tablero abierto (sin recargar): en vivo o, sin canal, el sondeo de la huella.
-    const fila = page.locator(`[data-fila-cola="${cirugiaId}"]`);
+    const fila = filaDeCola(page, cirugiaId);
     await expect(fila).toContainText(paciente, { timeout: 30_000 });
 
-    // El jefe la programa arrastrándola: la duración y «Programar».
-    await arrastrar(page, fila, page.locator(`[data-celda="${e.lunes}|${e.salaId}|matutino"]`));
-    const hoja = page.getByRole("dialog", { name: "Programar" });
-    await expect(hoja).toBeVisible();
-    await hoja
-      .getByRole("group", { name: "Tiempo de sala" })
-      .getByRole("button", { name: "2 h", exact: true })
-      .click();
-    await hoja.getByRole("button", { name: "Programar", exact: true }).click();
-    await expect(hoja).toBeHidden();
-    await expect(page.locator(`[data-celda="${e.lunes}|${e.salaId}|matutino"]`)).toContainText(
-      paciente,
-    );
+    // El jefe la programa arrastrándola a un espacio (con su tiempo de sala de fábrica).
+    await soltarEn(page, fila, `${e.salaId}|${e.lunes}|matutino|1`);
+    await expect(
+      turnoDe(page, e.salaId, e.lunes, "matutino").locator("[data-ms-chip]"),
+    ).toHaveCount(1);
     // Sale de la cola.
-    await expect(page.locator(`[data-fila-cola="${cirugiaId}"]`)).toHaveCount(0);
+    await expect(filaDeCola(page, cirugiaId)).toHaveCount(0);
     await expect
       .poll(() =>
         psql(`select c.estado || '|' || p.fecha || '|' || p.turno

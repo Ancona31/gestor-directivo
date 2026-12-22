@@ -2,7 +2,7 @@
  * Configuración de la colegiada (P5; mesa-decisiones §4.1, §6, §9, §15) y requisitos de una cirugía:
  * reglas puras para las pantallas. Quién puede qué lo vuelve a decidir la base.
  */
-import { aMinutos, HORARIO_DE_FABRICA, TURNOS, validarHorario } from "./horario";
+import { aMinutos, HORARIO_DE_FABRICA, rotuloTurno, TURNOS, validarHorario } from "./horario";
 import { textoQuedan } from "./suma";
 import type {
   ConfiguracionMesa,
@@ -104,6 +104,12 @@ export const EXTRA_MIN = 0;
 export const EXTRA_MAX = 480;
 export const EXTRA_PASO = 30;
 export const textoExtra = (min: number): string => (min === 0 ? "0 min" : textoQuedan(min));
+/** Tiempo de sala de fábrica (1200/1205: 30–600 min, 120 de fábrica), de 15 en 15 min. */
+export const TIEMPO_SALA_MIN = 30;
+export const TIEMPO_SALA_MAX = 600;
+export const TIEMPO_SALA_PASO = 15;
+export const TIEMPO_SALA_FABRICA = 120;
+export const textoTiempoSala = (min: number): string => textoQuedan(min);
 
 // ── Salas: días × turnos ───────────────────────────────────────────────────────
 export const DIAS_SEMANA: readonly { dia: number; letra: string; nombre: string }[] = [
@@ -125,14 +131,30 @@ export interface CeldaSala {
   /** Cirugías vivas de hoy en adelante en ese día de la semana y turno. */
   cirugias: number;
 }
+/** Un cierre por fecha de una sala (excepción «cerrada», 1205): el día completo o un turno. */
+export interface CierreSala {
+  id: string;
+  version: number;
+  fecha: string;
+  /** null: todo el día. */
+  turno: Turno | null;
+  motivo: string | null;
+}
 export interface SalaConfigurada {
   salaId: string;
   nombre: string;
   version: number;
+  /** Dato viejo (1200 lo convirtió en chips); ya no dice de quién es la sala. */
   fijaServicioHospitalId: string | null;
   admite: "todos" | "lista";
   permitidos: string[];
   celdas: CeldaSala[];
+  /** Sala propia de ese servicio (chips de uno solo, 1205); null = de la colegiada. */
+  propiaDe?: string | null;
+  /** «Ofrecer los espacios libres en la mesa» (solo sala propia). */
+  ofreceLibres?: boolean;
+  /** Cierres por fecha de hoy en adelante. */
+  cierres?: CierreSala[];
 }
 
 export const celdaDe = (celdas: readonly CeldaSala[], dia: number, turno: Turno) =>
@@ -155,6 +177,66 @@ export function porQueNoCierra(c: CeldaSala | null): string | null {
   return c.cirugias === 1
     ? "Tiene 1 cirugía de hoy en adelante: muévela o libérala antes de cerrar."
     : `Tiene ${c.cirugias} cirugías de hoy en adelante: muévelas o libéralas antes de cerrar.`;
+}
+
+// ── Sala propia o de la colegiada (miservicio-decisiones §2) ───────────────────────────────────
+/**
+ * La etiqueta llana debajo de los chips «Servicios que pueden usarla»: una sala con UN solo servicio
+ * es su sala propia (se programa directo en su «Mi servicio»); con «Todos» o varios, es de la
+ * colegiada (se reparte en la mesa). Lo mismo que `app.sala_propia_de`.
+ */
+export function etiquetaDeSala(
+  sala: Pick<SalaConfigurada, "admite" | "permitidos">,
+  siglasDe: (id: string) => string | undefined,
+): { propia: string | null; titulo: string; texto: string } {
+  const propia =
+    sala.admite === "lista" && sala.permitidos.length === 1 ? sala.permitidos[0] : null;
+  if (propia) {
+    const s = siglasDe(propia) ?? "su servicio";
+    return {
+      propia,
+      titulo: `Sala propia de ${s}`,
+      texto: `Se programa directo en «Mi servicio» de ${s}, sin junta. En la mesa sale ocupada, en lectura.`,
+    };
+  }
+  const lista = sala.permitidos.map(siglasDe).filter(Boolean);
+  return {
+    propia: null,
+    titulo: "Sala de la colegiada",
+    texto:
+      sala.admite === "todos" || lista.length === 0
+        ? "Se reparte en la mesa entre todos los servicios. No sale en ningún «Mi servicio»."
+        : `Se reparte en la mesa entre ${lista.join(", ")}. No sale en ningún «Mi servicio».`,
+  };
+}
+
+/** Los chips tras tocar uno («Todos» o un servicio). Sin ninguno, vuelve a «Todos». */
+export function chipsTrasTocar(
+  sala: Pick<SalaConfigurada, "admite" | "permitidos">,
+  tocado: string | "todos",
+): { todos: boolean; servicios: string[]; quitado: string | null } {
+  if (tocado === "todos") return { todos: true, servicios: [], quitado: null };
+  if (sala.admite === "todos") return { todos: false, servicios: [tocado], quitado: null };
+  const ya = sala.permitidos.includes(tocado);
+  const servicios = ya ? sala.permitidos.filter((x) => x !== tocado) : [...sala.permitidos, tocado];
+  return {
+    todos: servicios.length === 0,
+    servicios,
+    quitado: ya && servicios.length > 0 ? tocado : null,
+  };
+}
+
+/** «vie 25 dic · Vespertino» / «lun 4 ene · Todo el día» (fecha ISO del cierre, sin zona). */
+export function textoCierre(c: Pick<CierreSala, "fecha" | "turno">): string {
+  const [a, m, d] = c.fecha.split("-").map(Number);
+  const f = new Date(Date.UTC(a, m - 1, d));
+  const dia = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"][f.getUTCDay()];
+  const mes = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"][
+    m - 1
+  ];
+  const jornada = f.getUTCDay() === 0 || f.getUTCDay() === 6 ? "acumulada" : "entre_semana";
+  const turno = c.turno ? rotuloTurno(c.turno, jornada) : "Todo el día";
+  return `${dia} ${d} ${mes} · ${turno}`;
 }
 
 // ── Requisitos de una cirugía ──────────────────────────────────────────────────

@@ -3,7 +3,11 @@
  * lectura de la base, sin otra lógica de negocio. La regla que manda (fase, protocolo, suma, «el
  * primero gana») es la de la base; esto solo decide qué se pinta y qué cabe, con el dominio de P0.
  */
-import { admiteServicio } from "@/lib/dominio/quirofano/mesa/salas";
+import {
+  admiteServicio,
+  claseDeLibre,
+  porQueNoEnEspacio,
+} from "@/lib/dominio/quirofano/mesa/salas";
 import {
   horasDelTurno,
   textoHoras,
@@ -11,7 +15,7 @@ import {
   type FilaTurno,
 } from "@/lib/dominio/quirofano/mesa/cadena";
 import { duracionDe, ordenarCola } from "@/lib/dominio/quirofano/mesa/cola";
-import { libresDeTurno } from "@/lib/dominio/quirofano/mesa/contadores";
+import { libresEnLaMesa } from "@/lib/dominio/quirofano/mesa/contadores";
 import { abrevTurno, jornadaDe, TURNOS } from "@/lib/dominio/quirofano/mesa/horario";
 import { permisosMesa } from "@/lib/dominio/quirofano/mesa/permisos";
 import { cabe, conNueva, type Nueva } from "@/lib/dominio/quirofano/mesa/suma";
@@ -55,9 +59,15 @@ export function filasDeTurno(t: TurnoMesa): FilaTurno[] {
   return filas;
 }
 
-/** Sin cirugías ni bloqueos: solo así se ofrece el turno completo. */
+/**
+ * Sin cirugías ni bloqueos: solo así se ofrece el turno completo. S4: en una sala propia, solo si la
+ * ofrece con la junta iniciada (lo prestado por espacio no se funde).
+ */
 export const turnoVacio = (t: TurnoMesa): boolean =>
-  t.abierto && !t.turnoCompleto && t.espacios.every((e) => !e.cirugia && !e.bloqueo);
+  t.abierto &&
+  !t.turnoCompleto &&
+  (!t.propiaDe || !!t.ofrecidoAbierto) &&
+  t.espacios.every((e) => !e.cirugia && !e.bloqueo);
 
 /** Un espacio vacío donde se puede tocar «+» (base vacío o el extra que se ofrece). */
 export const espacioLibre = (e: EspacioMesa): boolean => !e.cirugia && !e.bloqueo;
@@ -73,9 +83,18 @@ export interface Encaje {
 
 /** ¿Cabe una cirugía de `duracionMin` en ese espacio (o en el turno completo)? Regla de la suma. */
 export function encaje(t: TurnoMesa, n: number, nueva: Nueva, duracionMin: number): Encaje {
-  const filas = filasDeTurno(t);
-  const r = cabe(t.horario, filas, n, nueva, duracionMin);
   const espacio = "completo" in nueva ? 1 : nueva.espacio;
+  const filas = filasDeTurno(t);
+  // S4: lo prestado y libre de otros espacios reserva su tiempo de sala (como la base).
+  for (const e of t.espacios)
+    if (e.prestamo && !e.prestamo.tomado && !e.cirugia && e.espacio !== espacio)
+      filas.push({
+        espacio: e.espacio,
+        duracionMin: e.prestamo.reservaMin ?? 120,
+        turnoCompleto: e.prestamo.completo,
+        horaFija: false,
+      });
+  const r = cabe(t.horario, filas, n, nueva, duracionMin);
   const h = horasDelTurno(t.horario, conNueva(filas, nueva, duracionMin), n).get(espacio);
   return { cabe: r.cabe, terminaMin: r.terminaMin, inicio: h?.inicio ?? null, fin: h?.fin ?? null };
 }
@@ -88,22 +107,35 @@ export function textoEncaje(x: Encaje): string {
 }
 
 /**
- * ¿Quien mira puede tocar «+» en ese turno? Cortesía de pantalla con las reglas de la base: su rol
- * y la fase, que el turno abra, que su servicio quepa en la sala, que el día no haya pasado y que
- * caiga en los días que reparte la colegiada (salvo su sala fija).
+ * ¿Quien mira puede tocar «+» en ese turno (y espacio)? Cortesía de pantalla con las reglas de la
+ * base: su rol y la fase, que el turno abra, que su servicio quepa en la sala, que el día no haya
+ * pasado y que caiga en los días que reparte la colegiada. S4: una sala propia solo da lo prestado y lo
+ * ofrecido (con la junta iniciada), nunca a su dueño (lo suyo va en «Mi servicio»).
  */
-export function puedeApartarEn(lectura: LecturaMesa, t: TurnoMesa, hoy: string): boolean {
-  if (!t.abierto || t.turnoCompleto || t.fecha < hoy) return false;
+export function puedeApartarEn(
+  lectura: LecturaMesa,
+  t: TurnoMesa,
+  hoy: string,
+  espacio: number | null = null,
+): boolean {
+  if (!t.abierto || t.fecha < hoy) return false;
+  const libreCompleto =
+    t.turnoCompleto &&
+    espacio !== null &&
+    t.espacios.some((e) => e.espacio === espacio && !e.cirugia && !e.bloqueo);
+  if (t.turnoCompleto && !libreCompleto) return false;
   const mi = lectura.miServicioHospitalId;
   const moderador = lectura.rol === "moderador";
   if (!moderador && !mi) return false;
-  const suyo = !!mi && t.soloServicioHospitalId === mi;
-  const p = permisosMesa(lectura.fase, lectura.rol, { esSuyo: false, turnoDeSuServicio: suyo });
+  if (mi && t.propiaDe === mi) return false;
+  const clase = claseDeLibre(t, espacio);
+  if (clase === "propia" || clase === "candado") return false;
+  const p = permisosMesa(lectura.fase, lectura.rol, { esSuyo: false, turnoDeSuServicio: false });
   if (!p.apartar) return false;
-  // 1186: solo los chips de la sala deciden (la sala fija ya no cierra a los demás).
-  if (!moderador && !admiteServicio(t, mi!)) return false;
+  // 1186: en la colegiada, solo los chips de la sala deciden; lo prestado u ofrecido, cualquiera.
+  if (!moderador && clase === "colegiada" && !admiteServicio(t, mi!)) return false;
   const c = lectura.ciclo;
-  if (!suyo && c && (t.fecha < c.desde || t.fecha > c.hasta)) return false;
+  if (c && (t.fecha < c.desde || t.fecha > c.hasta)) return false;
   return true;
 }
 
@@ -112,14 +144,14 @@ export function libresDelDia(lectura: LecturaMesa, fecha: string): number {
   const n = lectura.reglas.espaciosPorTurno;
   return lectura.turnos
     .filter((t) => t.fecha === fecha)
-    .reduce((s, t) => s + libresDeTurno(t, n), 0);
+    .reduce((s, t) => s + libresEnLaMesa(t, n), 0);
 }
 
 export function libresDeSala(lectura: LecturaMesa, salaId: string, fecha: string): number {
   const n = lectura.reglas.espaciosPorTurno;
   return lectura.turnos
     .filter((t) => t.fecha === fecha && t.salaId === salaId)
-    .reduce((s, t) => s + libresDeTurno(t, n), 0);
+    .reduce((s, t) => s + libresEnLaMesa(t, n), 0);
 }
 
 export const libresDeLaSemana = (lectura: LecturaMesa): number =>
@@ -220,14 +252,21 @@ export function faltaDe(i: Pick<ItemCola, "protocolo">): string | null {
 }
 
 /** La cola en su orden, solo lo de quien mira (el moderador: lo que la sala admite). */
-export function colaPara(lectura: LecturaMesa, cola: ItemCola[], t: TurnoMesa | null): ItemCola[] {
+export function colaPara(
+  lectura: LecturaMesa,
+  cola: ItemCola[],
+  t: TurnoMesa | null,
+  espacio: number | null = null,
+): ItemCola[] {
   const mi = lectura.miServicioHospitalId;
   const moderador = lectura.rol === "moderador";
   return ordenarCola(
     cola.filter((i) => {
       if (!moderador) return i.servicioHospitalId === mi;
       if (!t) return true;
-      return admiteServicio(t, i.servicioHospitalId);
+      return t.propiaDe
+        ? porQueNoEnEspacio(t, i.servicioHospitalId, espacio) === null
+        : admiteServicio(t, i.servicioHospitalId);
     }),
   );
 }

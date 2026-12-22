@@ -69,9 +69,9 @@ Acceso no cambian.
   se pasa. Nunca se encima con el turno siguiente (la base lo rechaza).
 - **Espacio extra:** con los N llenos y sobrando más del umbral (estricto), aparece un «+» al final.
 - **Dónde se aparta (una sola regla, 1186, correcciones de Ángel del 19-dic):** la sala abre ese día y
-  turno, y sus chips «Servicios que pueden usarla» admiten al servicio (Todos o su lista). La sala fija
-  o la casilla de un servicio de «Salas y turnos» solo dicen de quién es el tramo en «Mi servicio»
-  (y que ahí su jefe cambia directo después del cierre); ya no cierran la mesa a los demás. El
+  turno, y sus chips «Servicios que pueden usarla» admiten al servicio (Todos o su lista). Una
+  sala con UN solo servicio en sus chips es su **sala propia**: se programa en «Mi servicio»
+  (`quirofano-mi-servicio.md`) y en la mesa solo se aparta lo que su dueño presta u ofrece. El
   protocolo completo es requisito duro para todos.
 - El primero que toca un «+» gana; el otro ve «Ese espacio se acaba de ocupar».
 - **Código obligatorio (1185):** sin el código CIE-9 de la operación (y el CIE-10 si la estancia no lo
@@ -158,10 +158,8 @@ servicio de apoyo ve solo los suyos.
 Configuración › Quirófano › Colegiada (`/configuracion/quirofano/colegiada`, un solo grupo con la
 junta y las actas; el engrane de la mesa lleva ahí; `/configuracion/quirofano/mesa` redirige). El
 moderador sin jefatura entra por `/colegiada/configuracion` (misma pieza, «‹ Colegiada»):
-horario del hospital por jornada y turno, horario propio por sala, espacios por turno (1–6), umbral del
-espacio extra (0–720 min), días y turnos de cada sala (el ÚNICO lugar donde se abre o cierra un turno
-de una sala, también la fija, 1187; Salas y turnos solo lo muestra), servicios permitidos por sala
-(cerrar un turno, quitar un servicio de la sala y quitar uno de apoyo avisan con «Deshacer»), servicios de apoyo
+el horario, las reglas, los días y turnos y los servicios de cada sala viven en Configuración ›
+Quirófano › **Salas y horario** (uno solo para la mesa y «Mi servicio»); aquí quedan servicios de apoyo
 que responden compromisos e icono y siglas de cada servicio (catálogo por categorías o «Sin icono»;
 siglas de 2 a 4 letras con las minúsculas del dueño: TyO, GyO, URO, CG, NCX, OFT, ORL…, que son las de
 fábrica desde 1185). Los iconos
@@ -170,16 +168,15 @@ siglas.
 
 ## 9. «Mi servicio»
 
-Sigue por horas, con su arrastre. Lo apartado en la mesa aparece ahí a la hora que calculó la mesa. Lo
-que «Mi servicio» programa en una sala de la mesa entra como hora fija en el siguiente espacio libre del
-turno **(supuesto)**.
+Va por bloques, con el mismo cálculo, y solo con las salas propias del servicio: ver
+`quirofano-mi-servicio.md`. Lo apartado en la mesa se ve ahí en la franja «En la colegiada», en lectura.
 
 ## 10. Supuestos que conviene confirmar con Ángel
 
 1. Festivos: no cambian la jornada (solo sábado y domingo son acumulada).
 2. Duración de cirugías de Argus sin tiempo guardado: catálogo o 120 min, ajustable.
 3. Configura la mesa: moderadores y jefe/suplente del anfitrión.
-4. Sala fija después del cierre: su jefe cambia directo, sin autorizar.
+4. (Caducó: lo propio se cambia en «Mi servicio».)
 5. Cola de otro servicio vista por el moderador: iniciales, código + complemento, duración y protocolo
    (sin nombre completo ni NSS).
 6. Jefes en la junta: no apartan; aceptan o no lo propuesto.
@@ -194,5 +191,4 @@ turno **(supuesto)**.
 13. El enlace público se conserva y muestra lo confirmado.
 14. El moderador en el teléfono: «Lo mío», «Por autorizar» (bandeja, avisos, acta y oficial) y
     «Espacios»; la junta (pasos, presentes, compromisos) se lleva en pantalla grande.
-15. Un tramo de sala fija que «ofrece sus huecos» lo usan también los demás; mover no exige protocolo
-    (apartar sí).
+15. Mover no exige protocolo (apartar sí). Lo de «ofrecer huecos» caducó: ver «Mi servicio» §3.

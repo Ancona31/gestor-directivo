@@ -6,6 +6,9 @@
 Lo que no salió de Ángel va marcado **(por confirmar)**. El modo colegiado está en
 `quirofano-colegiada.md`; aquí solo lo del servicio.
 
+> **El tablero por horas se retiró (dic-2026).** «Mi servicio» va por bloques: manda
+> `quirofano-mi-servicio.md`. De aquí siguen vigentes las colas, la consulta externa y los catálogos.
+
 ## 1. Qué es
 
 La pantalla del jefe para programar las cirugías de su servicio: a un lado las colas «Por programar»

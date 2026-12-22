@@ -5,9 +5,8 @@ import {
   decidirResultado,
   noRealizada,
   prepararResultado,
-  reprogramar,
 } from "./cierre-operaciones";
-import { programar } from "./programar";
+import { pedirMaterial } from "./programar";
 
 // Los casos de uso corren con el cliente que se les pase: sin Next, sin cookies.
 const rpc = vi.fn();
@@ -25,24 +24,10 @@ describe("casos de uso de Quirófano con un cliente recibido", () => {
       ok: false,
       mensaje: "Revisa los datos.",
     });
-    expect(
-      await reprogramar(cliente, ID, {
-        salaId: SALA,
-        fecha: "2026-12-15",
-        inicioMin: 480,
-        duracionMin: 0,
-        clave: CLAVE,
-      }),
-    ).toMatchObject({ ok: false, campo: "duracion" });
-    expect(
-      await programar(cliente, {
-        salaId: SALA,
-        fecha: "2026-12-15",
-        inicioMin: 480,
-        duracionMin: 90,
-        clave: CLAVE,
-      }),
-    ).toMatchObject({ ok: false, codigo: "datos" });
+    expect(await pedirMaterial(cliente, "x", "DHS", CLAVE)).toMatchObject({
+      ok: false,
+      codigo: "datos",
+    });
     expect(rpc).not.toHaveBeenCalled();
   });
 

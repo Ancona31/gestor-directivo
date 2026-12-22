@@ -229,6 +229,12 @@ begin
     'opera_fin_de_semana', true, 'fija', pg_temp.sh('a2', 'TyO')), null));
 end $$;
 reset role;
+-- 1200 (Mi servicio por bloques): la sala fija es la sala propia de su servicio (chips de uno), como
+-- deja la conversión de 1200 lo que ya existía.
+insert into public.sala_servicios_permitidos (unidad_id, servicio_id, sala_id, servicio_hospital_id)
+select s.unidad_id, s.servicio_id, s.id, s.fija_servicio_hospital_id from public.salas s
+ where s.id in (pg_temp.k('s1'), pg_temp.k('sb'));
+update public.salas set admite = 'lista' where id in (pg_temp.k('s1'), pg_temp.k('sb'));
 -- E4B (0986): en salas colegiadas y huecos disponibles solo se carga en la carga preliminar de la
 -- colegiada (fuera de ella, solo el moderador). Las semanas de la prueba quedan en la carga de A
 -- (un ciclo por semana, armado alrededor de now()).
@@ -756,7 +762,8 @@ begin
   assert jsonb_array_length(t -> 'tramos') > 0 and jsonb_array_length(t -> 'cirujanos') = 3, t::text;
   m := app.quirofano_mes(d);
   assert exists (select from jsonb_array_elements(m) x where x ->> 'fecha' = d::text and (x ->> 'externa')::integer = 1
-                   and (x ->> 'tramo_min')::integer = 1380), m::text;
+                   -- 1201: un solo horario (el papel del hospital, 07:30–14:00 de fábrica): 1410 (antes 1380).
+                   and (x ->> 'tramo_min')::integer = 1410), m::text;
   -- Residente: ve, no programa.
   perform pg_temp.como(pg_temp.u('d6'));
   assert not (app.tablero_servicio(pg_temp.hoy('a1'), pg_temp.hoy('a1') + 7) ->> 'puede_programar')::boolean;

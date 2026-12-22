@@ -32,35 +32,6 @@ export function IconoCaja({ className }: { className?: string }) {
 
 export type TonoIcono = "rojo" | "naranja" | "verde" | "amarillo";
 
-/**
- * Icono sin texto con su burbuja (regla: toda icono sin texto lleva burbuja). Va dentro de una
- * tarjeta o renglón que ya es un control: el toque en el icono abre su burbuja y no el detalle.
- */
-export function IconoConBurbuja({
-  titulo,
-  texto,
-  tono,
-  children,
-}: {
-  titulo: string;
-  texto?: string;
-  tono?: TonoIcono;
-  children: ReactNode;
-}) {
-  return (
-    <BurbujaIcono titulo={titulo} texto={texto} dentroDeControl retardo={150}>
-      <span
-        className="qx-mi"
-        data-tono={tono}
-        role="img"
-        aria-label={texto ? `${titulo}: ${texto}` : titulo}
-      >
-        {children}
-      </span>
-    </BurbujaIcono>
-  );
-}
-
 const ESTADO_MATERIAL = {
   solicitado: "Solicitado",
   confirmado: "Confirmado",
@@ -73,18 +44,6 @@ export function textoMaterial(m: MaterialVista): string {
 
 export function tonoMaterial(m: MaterialVista): TonoIcono {
   return m.estado === "confirmado" ? "verde" : m.estado === "sin_existencia" ? "rojo" : "naranja";
-}
-
-export function IconoMaterial({ material }: { material: MaterialVista }) {
-  return (
-    <IconoConBurbuja
-      titulo="Material"
-      texto={textoMaterial(material)}
-      tono={tonoMaterial(material)}
-    >
-      <IconoCaja />
-    </IconoConBurbuja>
-  );
 }
 
 /** Píldora del material: «Confirmado» en verde, «Solicitado» en naranja, «Sin existencia» en rojo. */

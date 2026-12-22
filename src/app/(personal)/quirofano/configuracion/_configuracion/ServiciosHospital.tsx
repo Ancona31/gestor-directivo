@@ -223,7 +223,7 @@ function PrimeraVez({ config, recargar, avisar }: PropsVista) {
     await recargar();
     avisar({
       titulo: `Listo: ${n(operan)} especialidades y ${n(asisten)} servicios de apoyo.`,
-      mensaje: "Ya salen al elegir servicio en Salas y turnos.",
+      mensaje: "Ya salen en los chips de cada sala, en Salas y horario.",
     });
     router.replace(`${RUTA_QUIROFANO_CONFIGURACION}/servicios`);
   }

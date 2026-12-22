@@ -157,6 +157,7 @@ insert into vaciar_clase (tabla, clase, motivo) values
   ('public.mesa_bloqueos', 'vaciar', 'lugares bloqueados por un movimiento por autorizar: cirugías (Quirófano, 1150)'),
   ('public.mesa_cirugia_datos', 'vaciar', 'requisitos, donadores y duración de cada cirugía de la cola: pacientes (Quirófano, 1150)'),
   ('public.mesa_peticiones', 'vaciar', '«Pedir este lugar» entre servicios: cirugías (Quirófano, 1150)'),
+  ('public.mesa_prestamos', 'vaciar', 'espacios de salas propias prestados a la mesa, con la programación que los toma: cirugías (Quirófano, 1200)'),
   ('public.mesa_registro', 'vaciar', 'registro de la mesa (acta y programación oficial): cirugías (Quirófano, 1150)'),
   ('public.cirugias_otros_servicios', 'vaciar', 'cirugías de otros servicios del hospital: pacientes (Quirófano, 0900)'),
   ('public.solicitudes_externa', 'vaciar', 'solicitudes de cirugía de consulta externa con su protocolo (Quirófano, 0890)'),

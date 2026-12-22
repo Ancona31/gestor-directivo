@@ -221,3 +221,29 @@ regla nueva de «servicios que pueden usar la sala» como la única.
   «Mi servicio», su tablero y lo que se publica). Ahí queda en lectura «Días y turnos que abre · Se
   cambia en Colegiada»; la rejilla de Colegiada abre y cierra también la sala fija, y cerrar un turno,
   quitar un servicio de una sala y quitar un servicio de apoyo avisan con «Deshacer».
+
+## 13. Salas y horario: una sola configuración de salas (rama `ms-s5`, obra «Mi servicio por bloques», 20-dic)
+
+- **Grupo que quedó:** Quirófano › **Salas y horario** (`/configuracion/quirofano/salas`, la misma
+  dirección de antes). De arriba abajo: el horario del hospital (uno solo para «Mi servicio» y la
+  mesa: en papel, primera cirugía, fin aprovechable, «2.º no antes de», con las horas aprovechables),
+  las reglas (espacios por turno, espacio extra, tiempo de sala de fábrica; «Preparación entre
+  cirugías: Incluida») y una tarjeta por sala: nombre, «Igual que el hospital | Horario propio» (con
+  «Restablecer»), la etiqueta llana de lo que es (un solo servicio en los chips = «Sala propia de
+  TyO»; varios o «Todos» = «Sala de la colegiada»), los chips, los días × turnos que abre, «Ofrecer
+  sus espacios libres en la mesa» (solo sala propia), «Cerrar por fecha» (día y turno o todo el día,
+  motivo; lista con «×») y «Quitar la sala» (se desactiva; nada se borra). Al final, «Lo que ya no
+  está». Cambios que quitan algo avisan con «Deshacer» (también quitar la sala: `1225`,
+  `fn_ms_restaurar_sala`); los que no proceden dicen por qué (p. ej. pasar a propia una sala con
+  cirugías futuras de otros servicios). Agregar, renombrar y quitar salas: la jefatura del anfitrión;
+  lo demás también los moderadores. Siguen cinco grupos en Quirófano.
+- **Colegiada** queda con la junta (días, horas y ciclo), servicios de apoyo, iconos y siglas, y
+  actas con el enlace; ya no repite horario, reglas ni salas: un renglón lleva a «Salas y horario».
+  El moderador sin jefatura sigue en `/colegiada/configuracion`, que monta las mismas dos piezas.
+- **Se retiró:** la pantalla «Salas y turnos del quirófano / De quién es en "Mi servicio"» (sala fija,
+  semana tipo, excepciones para prestar, turnos del hospital y preparación de 45 min), sus acciones y
+  funciones de datos (`fn_guardar_turnos`, semana tipo y excepciones ya no se llaman desde la app; las
+  funciones SQL quedan) y sus entradas del buscador. Las direcciones viejas
+  (`/quirofano/configuracion/{salas,turnos,semana-tipo,excepciones}`,
+  `/configuracion/quirofano/{turnos,horario,salas-y-turnos,salas-y-horario}`) llevan a «Salas y
+  horario».

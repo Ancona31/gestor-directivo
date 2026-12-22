@@ -227,13 +227,17 @@ export function rutaFichaPersona(tipo: "medico_base" | "residente", id: string):
 export type ClaveGrupoQuirofano = "salas" | "servicios" | "festivos" | "vigencias" | "colegiada";
 
 export const GRUPOS_QUIROFANO: readonly GrupoDeParte<ClaveGrupoQuirofano>[] = [
+  // S5 (Mi servicio por bloques): UNA sola configuración de salas para «Mi servicio» y la mesa
+  // (horario del hospital, reglas de los espacios y cada sala). Reemplaza a «Salas y turnos del
+  // quirófano» (sala fija, semana tipo, excepciones, preparación) en la misma dirección.
   {
     clave: "salas",
     href: `${RUTA_PARTE.quirofano}/salas`,
-    etiqueta: "Salas y turnos del quirófano",
+    etiqueta: "Salas y horario",
     icono: "bisturi",
     color: "rosa",
-    descripcion: "Salas, horario de los turnos y de qué servicio es cada turno en Mi servicio",
+    descripcion:
+      "Horario del hospital, espacios por turno y cada sala: quién la usa y qué días abre",
   },
   {
     clave: "servicios",
@@ -259,17 +263,16 @@ export const GRUPOS_QUIROFANO: readonly GrupoDeParte<ClaveGrupoQuirofano>[] = [
     color: "gris",
     descripcion: "Cuánto vale cada estudio de consulta externa",
   },
-  // Correcciones de Ángel (19-dic): toda la configuración de la colegiada en UN grupo (antes «Junta
-  // colegiada» y «Mesa de la colegiada»). /configuracion/quirofano/mesa redirige aquí
-  // (next.config.ts). Sus chips «Servicios que pueden usarla» son la única regla de la mesa (1186) y
-  // su rejilla de días × turnos, el único lugar donde se abre o cierra un turno de una sala (1187).
+  // Correcciones de Ángel (19-dic): la colegiada en UN grupo (antes «Junta colegiada» y «Mesa de la
+  // colegiada»; /configuracion/quirofano/mesa redirige aquí, next.config.ts). Desde S5 queda solo
+  // con la junta: el horario, las reglas y las salas viven en «Salas y horario».
   {
     clave: "colegiada",
     href: `${RUTA_PARTE.quirofano}/colegiada`,
     etiqueta: "Colegiada",
     icono: "personas",
     color: "indigo",
-    descripcion: "Junta, horarios, salas y quién las usa, apoyo, iconos y actas",
+    descripcion: "Junta, actas y enlace, servicios de apoyo, iconos y siglas",
   },
 ];
 
@@ -513,10 +516,23 @@ export const AJUSTES: readonly Ajuste[] = [
   ]),
   ...ajustes("quirofano", QUIROFANO("salas"), grupoQuirofano("salas").href, [
     "Salas",
+    "Horario del hospital",
     "Horario de los turnos del quirófano",
-    "Semana tipo del quirófano",
-    "Sala fija de un servicio",
-    "Preparación de sala",
+    "Primera cirugía",
+    "Fin aprovechable",
+    "Segunda cirugía no antes de",
+    "Espacios por turno",
+    "Espacio extra",
+    "Tiempo de sala",
+    "Preparación entre cirugías",
+    "Horario propio de una sala",
+    "Días y turnos de una sala",
+    "Abrir o cerrar turnos de una sala",
+    "Servicios que pueden usar una sala",
+    "Sala propia de un servicio",
+    "Ofrecer los espacios libres en la mesa",
+    "Cerrar una sala por fecha",
+    "Agregar o quitar salas",
   ]),
   ...ajustes("quirofano", QUIROFANO("servicios"), grupoQuirofano("servicios").href, [
     "Servicios del hospital",
@@ -530,13 +546,6 @@ export const AJUSTES: readonly Ajuste[] = [
     "Junta colegiada",
     "Ciclo de la colegiada",
     "Mesa de la colegiada",
-    "Horario de los turnos de la mesa",
-    "Espacios por turno",
-    "Espacio extra",
-    "Horario propio de una sala",
-    "Días y turnos de una sala",
-    "Abrir o cerrar turnos de una sala",
-    "Servicios que pueden usar una sala",
     "Servicios de apoyo",
     "Iconos de los servicios",
     "Actas de la colegiada",

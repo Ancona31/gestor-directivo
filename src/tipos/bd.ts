@@ -1914,8 +1914,11 @@ export type Database = {
 "fn_mesa_guardar_permitidos":
 { Args: { "p_sala": string,"p_servicios": Json,"p_todos": boolean,"p_version"?: number }; Returns: Json
                            },
+"fn_mesa_guardar_permitidos_1187":
+{ Args: { "p_sala": string,"p_servicios": Json,"p_todos": boolean,"p_version"?: number }; Returns: Json
+                           },
 "fn_mesa_guardar_reglas":
-{ Args: { "p_espacios": number,"p_extra_min": number,"p_version"?: number }; Returns: Json
+{ Args: { "p_espacios": number,"p_extra_min": number,"p_tiempo_sala"?: number,"p_version"?: number }; Returns: Json
                            },
 "fn_mesa_guardar_servicio":
 { Args: { "p_datos": Json,"p_servicio_hospital": string,"p_version"?: number }; Returns: Json
@@ -1987,6 +1990,45 @@ export type Database = {
                            },
 "fn_mover_programacion":
 { Args: { "p_inicio": string,"p_programacion": string,"p_sala": string,"p_version"?: number }; Returns: Json
+                           },
+"fn_ms_cerrar_fecha":
+{ Args: { "p_fecha": string,"p_motivo"?: string,"p_sala": string,"p_turno"?: Database["public"]['Enums']["turno_quirurgico"] }; Returns: Json
+                           },
+"fn_ms_datos":
+{ Args: { "p_cirujano"?: string,"p_notas"?: string,"p_programacion": string,"p_sangre"?: Json,"p_version": number }; Returns: Json
+                           },
+"fn_ms_desprogramar":
+{ Args: { "p_programacion": string,"p_version"?: number }; Returns: Json
+                           },
+"fn_ms_duracion":
+{ Args: { "p_duracion_min": number,"p_programacion": string,"p_version": number }; Returns: Json
+                           },
+"fn_ms_mover":
+{ Args: { "p_completo"?: boolean,"p_espacio": number,"p_fecha": string,"p_festivo_ok"?: boolean,"p_programacion": string,"p_sala": string,"p_turno": Database["public"]['Enums']["turno_quirurgico"],"p_version": number }; Returns: Json
+                           },
+"fn_ms_ofrecer":
+{ Args: { "p_ofrecer": boolean,"p_sala": string,"p_version"?: number }; Returns: Json
+                           },
+"fn_ms_ordenar_turno":
+{ Args: { "p_fecha": string,"p_orden": Json,"p_sala": string,"p_turno": Database["public"]['Enums']["turno_quirurgico"],"p_version"?: Json }; Returns: Json
+                           },
+"fn_ms_prestar":
+{ Args: { "p_clave"?: string,"p_completo"?: boolean,"p_fecha": string,"p_sala": string,"p_turno": Database["public"]['Enums']["turno_quirurgico"] }; Returns: Json
+                           },
+"fn_ms_programar":
+{ Args: { "p_cirujano"?: string,"p_clave"?: string,"p_codigos"?: Json,"p_completo"?: boolean,"p_duracion_min"?: number,"p_espacio": number,"p_fecha": string,"p_festivo_ok"?: boolean,"p_notas"?: string,"p_ref_id": string,"p_ref_tipo": string,"p_sala": string,"p_sangre"?: Json,"p_sin_protocolo"?: boolean,"p_turno": Database["public"]['Enums']["turno_quirurgico"] }; Returns: Json
+                           },
+"fn_ms_quitar_cierre":
+{ Args: { "p_excepcion": string,"p_version"?: number }; Returns: Json
+                           },
+"fn_ms_recuperar":
+{ Args: { "p_prestamo": string,"p_version"?: number }; Returns: Json
+                           },
+"fn_ms_reprogramar":
+{ Args: { "p_cirugia": string,"p_clave"?: string,"p_completo"?: boolean,"p_duracion_min"?: number,"p_espacio": number,"p_fecha": string,"p_festivo_ok"?: boolean,"p_sala": string,"p_sin_protocolo"?: boolean,"p_turno": Database["public"]['Enums']["turno_quirurgico"] }; Returns: Json
+                           },
+"fn_ms_restaurar_sala":
+{ Args: { "p_sala": string }; Returns: Json
                            },
 "fn_nombrar_moderador":
 { Args: { "p_persona": string,"p_servicio": string }; Returns: string
@@ -2918,6 +2960,9 @@ export type Database = {
 "mesa_cirugia_json":
 { Args: { "p": Omit<Database["public"]['Tables']["programaciones_quirofano"]['Row'], Database["public"]['Tables']["programaciones_quirofano"]['ComputedFields']>,"p_ver": boolean }; Returns: Json
                            },
+"mesa_cirugia_json_1155":
+{ Args: { "p": Omit<Database["public"]['Tables']["programaciones_quirofano"]['Row'], Database["public"]['Tables']["programaciones_quirofano"]['ComputedFields']>,"p_ver": boolean }; Returns: Json
+                           },
 "mesa_cirugias_casilla":
 { Args: { "p_dia": number,"p_hoy": string,"p_sala": string,"p_turno": Database["public"]['Enums']["turno_quirurgico"],"p_unidad": string }; Returns: number
                            },
@@ -2933,7 +2978,13 @@ export type Database = {
 "mesa_configuracion":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"mesa_configuracion_1155":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "mesa_configuracion_salas":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"mesa_configuracion_salas_1180":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
 "mesa_contexto":
@@ -3036,7 +3087,7 @@ export type Database = {
 { Args: { "c": Json,"p": Omit<Database["public"]['Tables']["programaciones_quirofano"]['Row'], Database["public"]['Tables']["programaciones_quirofano"]['ComputedFields']>,"p_completo": boolean,"p_espacio": number,"p_fecha": string,"p_forzar": boolean,"p_reglas": boolean,"p_sala": string,"p_turno": Database["public"]['Enums']["turno_quirurgico"] }; Returns: Json
                            },
 "mesa_no_permitido":
-{ Args: { "p_abierto": Json,"p_servicio_hospital": string }; Returns: string
+{ Args: { "p_abierto": Json,"p_es_mod"?: boolean,"p_espacio"?: number,"p_servicio_hospital": string }; Returns: string
                            },
 "mesa_oficial":
 { Args: { "p_semana": string }; Returns: Json
@@ -3121,6 +3172,9 @@ export type Database = {
 { Args: { "p_fecha": string,"p_sala": string,"p_turno": Database["public"]['Enums']["turno_quirurgico"],"p_unidad": string }; Returns: Json
                            },
 "mesa_turno_json":
+{ Args: { "p_fecha": string,"p_sala": string,"p_turno": Database["public"]['Enums']["turno_quirurgico"],"s": Json }; Returns: Json
+                           },
+"mesa_turno_json_1155":
 { Args: { "p_fecha": string,"p_sala": string,"p_turno": Database["public"]['Enums']["turno_quirurgico"],"s": Json }; Returns: Json
                            },
 "mesa_ve_nombre":
@@ -3222,6 +3276,115 @@ export type Database = {
                            },
 "motivos_grave":
 { Args: Record<PropertyKey, never>; Returns: (string)[]
+                           },
+"ms_avisar_prestamo":
+{ Args: { "k": Omit<Database["public"]['Tables']["mesa_prestamos"]['Row'], Database["public"]['Tables']["mesa_prestamos"]['ComputedFields']>,"p_unidad": string }; Returns: undefined
+                           },
+"ms_cirugia_json":
+{ Args: { "p": Omit<Database["public"]['Tables']["programaciones_quirofano"]['Row'], Database["public"]['Tables']["programaciones_quirofano"]['ComputedFields']>,"p_ver": boolean }; Returns: Json
+                           },
+"ms_cirugia_json_1204":
+{ Args: { "p": Omit<Database["public"]['Tables']["programaciones_quirofano"]['Row'], Database["public"]['Tables']["programaciones_quirofano"]['ComputedFields']>,"p_ver": boolean }; Returns: Json
+                           },
+"ms_cola":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"ms_contexto":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"ms_convertir_fijas":
+{ Args: { "p_unidad": string }; Returns: number
+                           },
+"ms_crear_programacion":
+{ Args: { "c": Json,"p_cirujano": string,"p_clave": string,"p_codigos": Json,"p_completo": boolean,"p_espacio": number,"p_fecha": string,"p_fin": string,"p_inicio": string,"p_notas": string,"p_ref_id": string,"p_ref_tipo": string,"p_sala": string,"p_sangre": Json,"p_sin_protocolo": boolean,"p_turno": Database["public"]['Enums']["turno_quirurgico"] }; Returns: Database["public"]['Tables']["programaciones_quirofano"]['Row']
+                          SetofOptions: {
+        from: "*"
+        to: "programaciones_quirofano"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"ms_duracion_sugerida":
+{ Args: { "p_ref_id": string,"p_ref_tipo": string,"p_unidad": string }; Returns: number
+                           },
+"ms_exigir_festivo":
+{ Args: { "p_fecha": string,"p_ok": boolean,"p_unidad": string }; Returns: Json
+                           },
+"ms_exigir_programar":
+{ Args: { "c": Json }; Returns: undefined
+                           },
+"ms_exigir_sin_junta":
+{ Args: { "p_fecha": string,"p_unidad": string }; Returns: Json
+                           },
+"ms_festivo":
+{ Args: { "p_fecha": string,"p_unidad": string }; Returns: string
+                           },
+"ms_heredar_ajenas":
+{ Args: { "p_unidad": string }; Returns: Json
+                           },
+"ms_material":
+{ Args: { "p_estado": string,"p_requiere": boolean,"p_solicitado": boolean }; Returns: string
+                           },
+"ms_mes":
+{ Args: { "p_mes": string }; Returns: Json
+                           },
+"ms_prestamo_en":
+{ Args: { "p_espacio": number,"p_fecha": string,"p_sala": string,"p_turno": Database["public"]['Enums']["turno_quirurgico"],"p_unidad": string }; Returns: Database["public"]['Tables']["mesa_prestamos"]['Row']
+                          SetofOptions: {
+        from: "*"
+        to: "mesa_prestamos"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"ms_prestamo_json":
+{ Args: { "k": Omit<Database["public"]['Tables']["mesa_prestamos"]['Row'], Database["public"]['Tables']["mesa_prestamos"]['ComputedFields']>,"p_sh": string }; Returns: Json
+                           },
+"ms_prestamo_respuesta":
+{ Args: { "k": Omit<Database["public"]['Tables']["mesa_prestamos"]['Row'], Database["public"]['Tables']["mesa_prestamos"]['ComputedFields']>,"p_repetido": boolean }; Returns: Json
+                           },
+"ms_respuesta":
+{ Args: { "p": Omit<Database["public"]['Tables']["programaciones_quirofano"]['Row'], Database["public"]['Tables']["programaciones_quirofano"]['ComputedFields']>,"p_avisos": Json,"p_repetido": boolean }; Returns: Json
+                           },
+"ms_semana":
+{ Args: { "p_lunes": string }; Returns: Json
+                           },
+"ms_sesion_json":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"ms_subida":
+{ Args: { "p_ref_id": string,"p_ref_tipo": string }; Returns: string
+                           },
+"ms_tiempo_sala":
+{ Args: { "p_unidad": string }; Returns: number
+                           },
+"ms_tomar":
+{ Args: { "c": Json,"p_programacion": string,"p_version": number }; Returns: Database["public"]['Tables']["programaciones_quirofano"]['Row']
+                          SetofOptions: {
+        from: "*"
+        to: "programaciones_quirofano"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"ms_tomar_prestamo":
+{ Args: { "p_espacio": number,"p_fecha": string,"p_programacion"?: string,"p_sala": string,"p_turno": Database["public"]['Enums']["turno_quirurgico"],"p_unidad": string }; Returns: Database["public"]['Tables']["mesa_prestamos"]['Row']
+                          SetofOptions: {
+        from: "*"
+        to: "mesa_prestamos"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"ms_tomar_sala":
+{ Args: { "p_exigir_propia": boolean,"p_sala": string,"p_version": number }; Returns: Database["public"]['Tables']["salas"]['Row']
+                          SetofOptions: {
+        from: "*"
+        to: "salas"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"ms_turno_json":
+{ Args: { "p_fecha": string,"p_sala": string,"p_turno": Database["public"]['Enums']["turno_quirurgico"],"s": Json }; Returns: Json
+                           },
+"ms_validar_destino":
+{ Args: { "c": Json,"p_fecha": string,"p_sala": string,"p_turno": Database["public"]['Enums']["turno_quirurgico"] }; Returns: Json
                            },
 "n_esimo_lunes":
 { Args: { "p_anio": number,"p_mes": number,"p_n": number }; Returns: string
@@ -3660,8 +3823,19 @@ export type Database = {
 "programar_condicion_con":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']>,"p_protocolo": Json }; Returns: Json
                            },
+"programar_efectos":
+{ Args: { "p": Omit<Database["public"]['Tables']["programaciones_quirofano"]['Row'], Database["public"]['Tables']["programaciones_quirofano"]['ComputedFields']>,"p_d": Json,"p_lote": string,"p_notas": string,"p_quien": string }; Returns: Database["public"]['Tables']["solicitudes_material"]['Row']
+                          SetofOptions: {
+        from: "*"
+        to: "solicitudes_material"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "programar_evento":
 { Args: { "motivos"?: (string)[],"origen": string,"p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']>,"tipo": string }; Returns: string
+                           },
+"programar_exigir_codigo":
+{ Args: { "p_falta": string }; Returns: undefined
                            },
 "programar_hecho":
 { Args: { "desde": string,"e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: boolean
@@ -3671,6 +3845,9 @@ export type Database = {
                            },
 "programar_json_de":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_ahora": Json }; Returns: Json[]
+                           },
+"programar_paciente":
+{ Args: { "p_cirugia": string,"p_cirujano": string,"p_diagnostico_cie10": string,"p_diagnostico_texto": string,"p_estancia": string,"p_pedir_codigo": boolean,"p_procedimiento_cie9": string,"p_procedimiento_texto": string,"p_quien": string,"p_sangre": Json,"p_servicio": string,"p_sin_protocolo": boolean,"p_unidad": string }; Returns: Json
                            },
 "programar_tomar":
 { Args: { "p_pendiente": string }; Returns: Database["public"]['Tables']["pendientes"]['Row']
@@ -4065,6 +4242,9 @@ export type Database = {
                            },
 "ruta_logo_valida":
 { Args: { "p_ranura": string,"p_ruta": string,"p_servicio": string }; Returns: boolean
+                           },
+"sala_propia_de":
+{ Args: { "p_sala": string,"p_unidad": string }; Returns: string
                            },
 "sala_soltar_servicio":
 { Args: { "p_sala": string,"p_servicio": string,"p_unidad": string }; Returns: undefined
@@ -7877,6 +8057,74 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"mesa_prestamos": {
+                  Row: {
+                    "actualizado_en": string,"clave_idempotencia": string | null,"creado_en": string,"espacio": number,"fecha": string,"heredado": boolean,"id": string,"prestado_en": string,"prestado_por": string,"recuperado_en": string | null,"recuperado_por": string | null,"sala_id": string,"servicio_hospital_id": string,"servicio_id": string,"tomado_en": string | null,"tomado_programacion_id": string | null,"turno": Database["public"]['Enums']["turno_quirurgico"],"turno_completo": boolean,"unidad_id": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actualizado_en"?: string,"clave_idempotencia"?: string | null,"creado_en"?: string,"espacio": number,"fecha": string,"heredado"?: boolean,"id"?: string,"prestado_en"?: string,"prestado_por": string,"recuperado_en"?: string | null,"recuperado_por"?: string | null,"sala_id": string,"servicio_hospital_id": string,"servicio_id": string,"tomado_en"?: string | null,"tomado_programacion_id"?: string | null,"turno": Database["public"]['Enums']["turno_quirurgico"],"turno_completo"?: boolean,"unidad_id": string,"version"?: number
+                  }
+                  Update: {
+                    "actualizado_en"?: string,"clave_idempotencia"?: string | null,"creado_en"?: string,"espacio"?: number,"fecha"?: string,"heredado"?: boolean,"id"?: string,"prestado_en"?: string,"prestado_por"?: string,"recuperado_en"?: string | null,"recuperado_por"?: string | null,"sala_id"?: string,"servicio_hospital_id"?: string,"servicio_id"?: string,"tomado_en"?: string | null,"tomado_programacion_id"?: string | null,"turno"?: Database["public"]['Enums']["turno_quirurgico"],"turno_completo"?: boolean,"unidad_id"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "mesa_prestamos_prestado_por_fkey"
+      columns: ["prestado_por"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "mesa_prestamos_prestado_por_fkey"
+      columns: ["prestado_por"]
+isOneToOne: false
+      referencedRelation: "personal_lista"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "mesa_prestamos_recuperado_por_fkey"
+      columns: ["recuperado_por"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "mesa_prestamos_recuperado_por_fkey"
+      columns: ["recuperado_por"]
+isOneToOne: false
+      referencedRelation: "personal_lista"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "mesa_prestamos_sala_id_unidad_id_fkey"
+      columns: ["sala_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "salas"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "mesa_prestamos_servicio_hospital_id_unidad_id_fkey"
+      columns: ["servicio_hospital_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios_hospital"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "mesa_prestamos_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "mesa_prestamos_tomado_programacion_id_unidad_id_fkey"
+      columns: ["tomado_programacion_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "programaciones_quirofano"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "mesa_prestamos_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"mesa_registro": {
                   Row: {
                     "ciclo_id": string | null,"en": string,"fecha": string | null,"id": string,"orden": number,"otra_programacion_id": string | null,"otro_servicio_hospital_id": string | null,"por": string | null,"programacion_id": string | null,"servicio_hospital_id": string | null,"servicio_id": string,"texto": string | null,"tipo": string,"unidad_id": string
@@ -9259,14 +9507,14 @@ isOneToOne: false
                   ]
                 },"programaciones_quirofano": {
                   Row: {
-                    "aceptacion": string | null,"actualizado_en": string,"autorizacion": string | null,"cambio_tras_publicar_en": string | null,"ciclo_id": string | null,"cirugia_id": string | null,"cirugia_otro_id": string | null,"clave_idempotencia": string | null,"creado_en": string,"duracion_min": number | null,"espacio": number | null,"estado": Database["public"]['Enums']["estado_programacion"],"fecha": string,"fin": string,"forzada": boolean,"hora_fija": boolean,"id": string,"inicio": string,"liberada_en": string | null,"liberada_motivo": Database["public"]['Enums']["fin_programacion"] | null,"origen": string,"programada_en": string,"programada_por": string | null,"sala_id": string,"servicio_hospital_id": string,"servicio_id": string,"turno": Database["public"]['Enums']["turno_quirurgico"] | null,"turno_completo": boolean,"unidad_id": string,"version": number
+                    "aceptacion": string | null,"actualizado_en": string,"autorizacion": string | null,"cambio_tras_publicar_en": string | null,"ciclo_id": string | null,"cirugia_id": string | null,"cirugia_otro_id": string | null,"clave_idempotencia": string | null,"colocada_en": string | null,"colocada_por": string | null,"creado_en": string,"duracion_min": number | null,"espacio": number | null,"estado": Database["public"]['Enums']["estado_programacion"],"fecha": string,"fin": string,"forzada": boolean,"hora_fija": boolean,"id": string,"inicio": string,"liberada_en": string | null,"liberada_motivo": Database["public"]['Enums']["fin_programacion"] | null,"origen": string,"programada_en": string,"programada_por": string | null,"sala_id": string,"servicio_hospital_id": string,"servicio_id": string,"turno": Database["public"]['Enums']["turno_quirurgico"] | null,"turno_completo": boolean,"unidad_id": string,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "aceptacion"?: string | null,"actualizado_en"?: string,"autorizacion"?: string | null,"cambio_tras_publicar_en"?: string | null,"ciclo_id"?: string | null,"cirugia_id"?: string | null,"cirugia_otro_id"?: string | null,"clave_idempotencia"?: string | null,"creado_en"?: string,"duracion_min"?: never,"espacio"?: number | null,"estado": Database["public"]['Enums']["estado_programacion"],"fecha": string,"fin": string,"forzada"?: boolean,"hora_fija"?: boolean,"id"?: string,"inicio": string,"liberada_en"?: string | null,"liberada_motivo"?: Database["public"]['Enums']["fin_programacion"] | null,"origen"?: string,"programada_en"?: string,"programada_por"?: string | null,"sala_id": string,"servicio_hospital_id": string,"servicio_id": string,"turno"?: Database["public"]['Enums']["turno_quirurgico"] | null,"turno_completo"?: boolean,"unidad_id": string,"version"?: number
+                    "aceptacion"?: string | null,"actualizado_en"?: string,"autorizacion"?: string | null,"cambio_tras_publicar_en"?: string | null,"ciclo_id"?: string | null,"cirugia_id"?: string | null,"cirugia_otro_id"?: string | null,"clave_idempotencia"?: string | null,"colocada_en"?: string | null,"colocada_por"?: string | null,"creado_en"?: string,"duracion_min"?: never,"espacio"?: number | null,"estado": Database["public"]['Enums']["estado_programacion"],"fecha": string,"fin": string,"forzada"?: boolean,"hora_fija"?: boolean,"id"?: string,"inicio": string,"liberada_en"?: string | null,"liberada_motivo"?: Database["public"]['Enums']["fin_programacion"] | null,"origen"?: string,"programada_en"?: string,"programada_por"?: string | null,"sala_id": string,"servicio_hospital_id": string,"servicio_id": string,"turno"?: Database["public"]['Enums']["turno_quirurgico"] | null,"turno_completo"?: boolean,"unidad_id": string,"version"?: number
                   }
                   Update: {
-                    "aceptacion"?: string | null,"actualizado_en"?: string,"autorizacion"?: string | null,"cambio_tras_publicar_en"?: string | null,"ciclo_id"?: string | null,"cirugia_id"?: string | null,"cirugia_otro_id"?: string | null,"clave_idempotencia"?: string | null,"creado_en"?: string,"duracion_min"?: never,"espacio"?: number | null,"estado"?: Database["public"]['Enums']["estado_programacion"],"fecha"?: string,"fin"?: string,"forzada"?: boolean,"hora_fija"?: boolean,"id"?: string,"inicio"?: string,"liberada_en"?: string | null,"liberada_motivo"?: Database["public"]['Enums']["fin_programacion"] | null,"origen"?: string,"programada_en"?: string,"programada_por"?: string | null,"sala_id"?: string,"servicio_hospital_id"?: string,"servicio_id"?: string,"turno"?: Database["public"]['Enums']["turno_quirurgico"] | null,"turno_completo"?: boolean,"unidad_id"?: string,"version"?: number
+                    "aceptacion"?: string | null,"actualizado_en"?: string,"autorizacion"?: string | null,"cambio_tras_publicar_en"?: string | null,"ciclo_id"?: string | null,"cirugia_id"?: string | null,"cirugia_otro_id"?: string | null,"clave_idempotencia"?: string | null,"colocada_en"?: string | null,"colocada_por"?: string | null,"creado_en"?: string,"duracion_min"?: never,"espacio"?: number | null,"estado"?: Database["public"]['Enums']["estado_programacion"],"fecha"?: string,"fin"?: string,"forzada"?: boolean,"hora_fija"?: boolean,"id"?: string,"inicio"?: string,"liberada_en"?: string | null,"liberada_motivo"?: Database["public"]['Enums']["fin_programacion"] | null,"origen"?: string,"programada_en"?: string,"programada_por"?: string | null,"sala_id"?: string,"servicio_hospital_id"?: string,"servicio_id"?: string,"turno"?: Database["public"]['Enums']["turno_quirurgico"] | null,"turno_completo"?: boolean,"unidad_id"?: string,"version"?: number
                   }
                   Relationships: [
                     {
@@ -9287,6 +9535,18 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "cirugias_otros_servicios"
       referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "programaciones_quirofano_colocada_por_fkey"
+      columns: ["colocada_por"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "programaciones_quirofano_colocada_por_fkey"
+      columns: ["colocada_por"]
+isOneToOne: false
+      referencedRelation: "personal_lista"
+      referencedColumns: ["id"]
     },{
       foreignKeyName: "programaciones_quirofano_programada_por_fkey"
       columns: ["programada_por"]
@@ -9647,14 +9907,14 @@ isOneToOne: false
                   ]
                 },"quirofano_unidad": {
                   Row: {
-                    "actualizado_en": string,"creado_en": string,"enlace_envio_automatico": boolean,"espacios_por_turno": number,"extra_si_sobran_min": number,"id": string,"preparacion_min": number,"servicio_id": string,"unidad_id": string,"version": number
+                    "actualizado_en": string,"creado_en": string,"enlace_envio_automatico": boolean,"espacios_por_turno": number,"extra_si_sobran_min": number,"id": string,"preparacion_min": number,"servicio_id": string,"tiempo_sala_min": number,"unidad_id": string,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "actualizado_en"?: string,"creado_en"?: string,"enlace_envio_automatico"?: boolean,"espacios_por_turno"?: number,"extra_si_sobran_min"?: number,"id"?: string,"preparacion_min"?: number,"servicio_id": string,"unidad_id": string,"version"?: number
+                    "actualizado_en"?: string,"creado_en"?: string,"enlace_envio_automatico"?: boolean,"espacios_por_turno"?: number,"extra_si_sobran_min"?: number,"id"?: string,"preparacion_min"?: number,"servicio_id": string,"tiempo_sala_min"?: number,"unidad_id": string,"version"?: number
                   }
                   Update: {
-                    "actualizado_en"?: string,"creado_en"?: string,"enlace_envio_automatico"?: boolean,"espacios_por_turno"?: number,"extra_si_sobran_min"?: number,"id"?: string,"preparacion_min"?: number,"servicio_id"?: string,"unidad_id"?: string,"version"?: number
+                    "actualizado_en"?: string,"creado_en"?: string,"enlace_envio_automatico"?: boolean,"espacios_por_turno"?: number,"extra_si_sobran_min"?: number,"id"?: string,"preparacion_min"?: number,"servicio_id"?: string,"tiempo_sala_min"?: number,"unidad_id"?: string,"version"?: number
                   }
                   Relationships: [
                     {
@@ -9881,14 +10141,14 @@ isOneToOne: false
                   ]
                 },"salas": {
                   Row: {
-                    "actualizado_en": string,"admite": Database["public"]['Enums']["admite_sala"],"creado_en": string,"fija_servicio_hospital_id": string | null,"id": string,"nombre": string,"ofrece_huecos": boolean,"opera_fin_de_semana": boolean,"orden": number,"quitada_en": string | null,"servicio_id": string,"turnos": (Database["public"]['Enums']["turno_quirurgico"])[],"unidad_id": string,"version": number
+                    "actualizado_en": string,"admite": Database["public"]['Enums']["admite_sala"],"creado_en": string,"fija_servicio_hospital_id": string | null,"id": string,"nombre": string,"ofrece_huecos": boolean,"ofrece_libres": boolean,"opera_fin_de_semana": boolean,"orden": number,"quitada_en": string | null,"servicio_id": string,"turnos": (Database["public"]['Enums']["turno_quirurgico"])[],"unidad_id": string,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "actualizado_en"?: string,"admite"?: Database["public"]['Enums']["admite_sala"],"creado_en"?: string,"fija_servicio_hospital_id"?: string | null,"id"?: string,"nombre": string,"ofrece_huecos"?: boolean,"opera_fin_de_semana"?: boolean,"orden"?: number,"quitada_en"?: string | null,"servicio_id": string,"turnos"?: (Database["public"]['Enums']["turno_quirurgico"])[],"unidad_id": string,"version"?: number
+                    "actualizado_en"?: string,"admite"?: Database["public"]['Enums']["admite_sala"],"creado_en"?: string,"fija_servicio_hospital_id"?: string | null,"id"?: string,"nombre": string,"ofrece_huecos"?: boolean,"ofrece_libres"?: boolean,"opera_fin_de_semana"?: boolean,"orden"?: number,"quitada_en"?: string | null,"servicio_id": string,"turnos"?: (Database["public"]['Enums']["turno_quirurgico"])[],"unidad_id": string,"version"?: number
                   }
                   Update: {
-                    "actualizado_en"?: string,"admite"?: Database["public"]['Enums']["admite_sala"],"creado_en"?: string,"fija_servicio_hospital_id"?: string | null,"id"?: string,"nombre"?: string,"ofrece_huecos"?: boolean,"opera_fin_de_semana"?: boolean,"orden"?: number,"quitada_en"?: string | null,"servicio_id"?: string,"turnos"?: (Database["public"]['Enums']["turno_quirurgico"])[],"unidad_id"?: string,"version"?: number
+                    "actualizado_en"?: string,"admite"?: Database["public"]['Enums']["admite_sala"],"creado_en"?: string,"fija_servicio_hospital_id"?: string | null,"id"?: string,"nombre"?: string,"ofrece_huecos"?: boolean,"ofrece_libres"?: boolean,"opera_fin_de_semana"?: boolean,"orden"?: number,"quitada_en"?: string | null,"servicio_id"?: string,"turnos"?: (Database["public"]['Enums']["turno_quirurgico"])[],"unidad_id"?: string,"version"?: number
                   }
                   Relationships: [
                     {

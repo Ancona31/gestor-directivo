@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Boton, Hoja, Icono } from "@/componentes/ui";
 import { edicionRequisitos } from "@/lib/dominio/quirofano/mesa/configuracion";
 import { permisosMesa } from "@/lib/dominio/quirofano/mesa/permisos";
+import { textoMarca } from "@/lib/dominio/quirofano/mi-servicio/fechas";
 import { ETIQUETA_TIEMPO_SALA } from "@/lib/dominio/quirofano/tiempo-sala";
 import { BotonTurnoCompleto } from "../TiempoDeSala";
 import { CompromisosDeCirugia } from "../compromisos/BotonCompromiso";
@@ -55,12 +56,17 @@ export function FichaTelefono({
   const suya = !!c && !!mi && c.servicioHospitalId === mi;
   const moderador = lectura.rol === "moderador";
   const t = c?.turno ? turnoDe(lectura, c.salaId, c.fecha, c.turno) : null;
-  const p = permisosMesa(lectura.fase, lectura.rol, {
-    esSuyo: suya,
-    turnoDeSuServicio: !!t && !!mi && t.soloServicioHospitalId === mi,
-  });
-  const editable = !!c && (moderador || suya) && p.mover && !c.porAutorizar;
-  const liberable = !!c && (moderador || suya) && p.liberar && c.porAutorizar !== "liberar";
+  // S4: sin «propio tramo»; lo de un servicio en su sala propia es de solo lectura en la mesa.
+  const p = permisosMesa(lectura.fase, lectura.rol, { esSuyo: suya, turnoDeSuServicio: false });
+  const deSalaPropia = !!c && !!t?.propiaDe && t.propiaDe === c.servicioHospitalId;
+  const dueno = t?.propiaDe ? (servicioDe(lectura, t.propiaDe)?.abreviatura ?? null) : null;
+  const junta = lectura.fase === "en_sesion" || lectura.fase === "congelada";
+  const congelada = !!c && suya && !moderador && junta && !deSalaPropia;
+  const editable = !!c && (moderador || suya) && p.mover && !c.porAutorizar && !deSalaPropia;
+  const liberable =
+    !!c && (moderador || suya) && p.liberar && c.porAutorizar !== "liberar" && !deSalaPropia;
+  const subida = c ? textoMarca(c.subidaEn) : "";
+  const colocada = c ? textoMarca(c.colocadaEn) : "";
   const minutos = c && dur?.id === c.programacionId ? dur.min : (c?.duracionMin ?? 0);
   const avisos = c ? avisosNaranjas(c) : [];
   const proponer = !!c && suya && c.aceptacion === "pendiente";
@@ -90,6 +96,18 @@ export function FichaTelefono({
               {error}
             </p>
           ) : null}
+          {deSalaPropia || congelada ? (
+            <p className="mt-aviso" data-tono="info" data-ficha-motivo="">
+              <Icono nombre="candado" tamano={16} />
+              <span>
+                {congelada
+                  ? "Junta abierta: solo los moderadores programan o mueven aquí"
+                  : suya
+                    ? "Tu sala propia: esta cirugía se cambia en Mi servicio"
+                    : `Sala propia de ${dueno}: solo lectura`}
+              </span>
+            </p>
+          ) : null}
           {avisos.length ? (
             <div className="mt-avisos">
               {avisos.map((a) => (
@@ -106,8 +124,24 @@ export function FichaTelefono({
               <span>
                 {lugarCorto(lectura, c)}
                 {c.turnoCompleto ? " · turno completo" : c.espacio ? ` · espacio ${c.espacio}` : ""}
+                {dueno && !deSalaPropia ? ` · espacio de ${dueno}` : ""}
               </span>
             </p>
+            {subida ? (
+              <p className="mt-dato" data-ficha-subida="">
+                <span>Subida</span>
+                <span>{subida}</span>
+              </p>
+            ) : null}
+            {colocada ? (
+              <p className="mt-dato" data-ficha-colocada="">
+                <span>{c.origen === "mi_servicio" ? "Programada" : "Apartada"}</span>
+                <span>
+                  {colocada}
+                  {c.colocadaPor ? ` por ${c.colocadaPor}` : ""}
+                </span>
+              </p>
+            ) : null}
             <p className="mt-dato">
               <span>Horario</span>
               <span>

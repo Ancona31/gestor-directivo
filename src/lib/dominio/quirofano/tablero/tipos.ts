@@ -159,8 +159,6 @@ export interface CirugiaEnColegiada {
   solicitud?: boolean;
 }
 
-export type ColaPorProgramar = "piso" | "externa" | "suspendidas";
-
 /** Un paciente sin fecha en una de las colas. */
 export interface PacienteCola {
   id: string;
@@ -221,12 +219,6 @@ export interface PacienteCola {
     falta: string;
     reprogramable: boolean;
   } | null;
-}
-
-export interface ColasTablero {
-  piso: readonly PacienteCola[];
-  externa: readonly PacienteCola[];
-  suspendidas: readonly PacienteCola[];
 }
 
 /** Lo que el tablero necesita saber del servicio y de la unidad. */
@@ -310,7 +302,3 @@ export interface DatosProgramar extends LugarSala {
   /** Piso (1138): el CIE-10 y su complemento, si la estancia no tenía código. */
   diagnostico?: { codigo: string; complemento: string };
 }
-
-/** Respuesta de una acción del tablero (la conexión real la da Q2A). */
-export type ResultadoAccion =
-  { ok: true; avisos?: readonly string[] } | { ok: false; mensaje: string };

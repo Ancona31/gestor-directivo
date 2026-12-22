@@ -170,6 +170,17 @@ begin
   perform pg_temp.guardar('sb', app.fn_guardar_sala(null, jsonb_build_object(
     'nombre', 'Sala B', 'turnos', jsonb_build_array('matutino', 'vespertino', 'nocturno'),
     'opera_fin_de_semana', true, 'fija', pg_temp.sh('a2', 'TyO')), null));
+end $$;
+reset role;
+-- 1200 (Mi servicio por bloques): la sala fija es la sala propia de su servicio (chips de uno), como
+-- deja la conversión de 1200 lo que ya existía.
+insert into public.sala_servicios_permitidos (unidad_id, servicio_id, sala_id, servicio_hospital_id)
+select s.unidad_id, s.servicio_id, s.id, s.fija_servicio_hospital_id from public.salas s
+ where s.id in (pg_temp.k('s1'), pg_temp.k('sb'));
+update public.salas set admite = 'lista' where id in (pg_temp.k('s1'), pg_temp.k('sb'));
+set local role authenticated;
+do $$
+begin
   -- A: hoy 08:00 (2 h) se suspende; hoy 11:00 (1 h) se cancela; pasado mañana 08:00 se suspende (y
   -- se lleva a ayer); mañana 08:00 se suspende.
   perform pg_temp.cuenta(pg_temp.u('f1'));

@@ -15,7 +15,7 @@ import "@/componentes/quirofano/quirofano.css";
 import "./configuracion.css";
 
 /**
- * Marco de Configuración del quirófano (Q1P): la pantalla con sus pestañas (Salas y turnos ·
+ * Marco de Configuración del quirófano (Q1P): la pantalla con sus pestañas (Salas y horario ·
  * Servicios · Festivos · Vigencias) y la puerta de entrada.
  *
  *  - Solo el jefe y su suplente (sesión de jefatura) entran; a los demás la ruta los regresa a

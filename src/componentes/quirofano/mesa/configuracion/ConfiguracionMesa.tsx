@@ -1,105 +1,43 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
-import {
-  Boton,
-  BurbujaIcono,
-  Campo,
-  EnlaceTransicion,
-  EstadoVacio,
-  Hoja,
-  Icono,
-  Notificacion,
-  Stepper,
-} from "@/componentes/ui";
-import {
-  ESPACIOS_MAX,
-  ESPACIOS_MIN,
-  errorDeHorarios,
-  EXTRA_MAX,
-  EXTRA_MIN,
-  EXTRA_PASO,
-  horariosCompletos,
-  horariosParaGuardar,
-  mismosHorarios,
-  textoExtra,
-  versionDeHorarios,
-  type HorariosPorTurno,
-  type SalaConfigurada,
-} from "@/lib/dominio/quirofano/mesa/configuracion";
-import type { ConfiguracionMesa as Config, ServicioMesa } from "@/lib/dominio/quirofano/mesa/tipos";
+import { useState } from "react";
+import { Boton, Campo, EnlaceTransicion, EstadoVacio, Hoja, Icono } from "@/componentes/ui";
+import type { ServicioMesa } from "@/lib/dominio/quirofano/mesa/tipos";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import {
   agregarApoyoAccion,
-  guardarHorarioAccion,
-  guardarReglasAccion,
   guardarServicioMesaAccion,
-  leerConfiguracionCompletaAccion,
 } from "@/lib/servidor/quirofano/mesa/configuracion";
 import { ChipServicio } from "../ChipServicio";
 import { IconoServicio } from "../iconos/IconoServicio";
 import { SelectorIcono } from "../iconos/SelectorIcono";
-import { EditorHorario } from "./EditorHorario";
-import { SalaMesa } from "./SalaMesa";
+import {
+  Ayuda,
+  useConfiguracionMesa,
+  type DatosConfiguracionMesa,
+  type PropsSeccion,
+} from "./comun";
 import "../mesa.css";
 import "./configuracion-mesa.css";
 
-export interface DatosConfiguracionMesa {
-  config: Config | null;
-  salas: SalaConfigurada[];
-}
-
-interface Aviso {
-  n: number;
-  titulo: string;
-  mensaje?: string;
-  tono: "verde" | "rojo" | "naranja";
-  deshacer?: () => void;
-}
+export type { AvisarMesa, DatosConfiguracionMesa } from "./comun";
 
 /**
- * Aviso breve de la configuración de la colegiada; con `deshacer`, lleva la acción «Deshacer» (el
- * mismo patrón que el resto del producto: `useAviso` de Configuración del quirófano).
- */
-export type AvisarMesa = (
-  titulo: string,
-  tono?: Aviso["tono"],
-  mensaje?: string,
-  deshacer?: () => void,
-) => void;
-
-/**
- * Configuración de la colegiada (mesa-decisiones §2, §4.1, §9, §15; maqueta v9 «Configuración de la
- * colegiada»): horario del hospital por turno, reglas de los espacios, salas (horario propio, días
- * y turnos, servicios), servicios de apoyo e iconos. La editan los moderadores (y la jefatura del
- * anfitrión); la base lo vuelve a comprobar en cada guardado. Quien no edita la ve sin controles.
- * La mesa se recalcula sola al guardar un horario.
+ * Lo de la colegiada que vive en la mesa (mesa-decisiones §9, §15; S5): los servicios de apoyo que
+ * responden compromisos y el icono y las siglas de cada servicio. El horario del hospital, las
+ * reglas de los espacios y las salas ya no se repiten aquí: viven en Configuración › Quirófano ›
+ * Salas y horario (`SalasYHorario`), y arriba va un renglón que lleva ahí. La editan los moderadores
+ * (y la jefatura del anfitrión); la base lo vuelve a comprobar en cada guardado.
  */
 export function ConfiguracionMesa({
   inicial,
   rutaSalas,
 }: {
   inicial: DatosConfiguracionMesa;
-  /** Salas y turnos del quirófano, para quien entra a Configuración (agregar salas, sala fija). */
+  /** Salas y horario (quien entra a Configuración); sin ella, la pieza va en la misma pantalla. */
   rutaSalas?: string;
 }) {
-  const [datos, setDatos] = useState(inicial);
-  const [aviso, setAviso] = useState<Aviso | null>(null);
-  const [visible, setVisible] = useState(false);
-  const turno = useRef(0);
-  const n = useRef(0);
-
-  const recargar = useCallback(async () => {
-    const mio = ++turno.current;
-    const d = await leerConfiguracionCompletaAccion().catch(fallaDeAccionCallada);
-    if (d?.config && mio === turno.current) setDatos(d);
-  }, []);
-  const avisar = useCallback<AvisarMesa>((titulo, tono = "verde", mensaje, deshacer) => {
-    n.current += 1;
-    setAviso({ n: n.current, titulo, mensaje, tono, deshacer });
-    setVisible(true);
-  }, []);
-
+  const { datos, recargar, avisar, aviso } = useConfiguracionMesa(inicial);
   const config = datos.config;
   if (!config)
     return (
@@ -113,245 +51,25 @@ export function ConfiguracionMesa({
 
   return (
     <div className="cm" data-configuracion-mesa="" data-editable={editable ? "" : undefined}>
-      {editable ? null : (
-        <p className="cm-solo-lectura" role="note">
-          <Icono nombre="candado" tamano={16} />
-          La configuran los moderadores de la colegiada. Aquí solo se ve.
-        </p>
-      )}
-      <HorarioHospital config={config} editable={editable} alGuardar={recargar} avisar={avisar} />
-      <Reglas config={config} editable={editable} alGuardar={recargar} avisar={avisar} />
-      <section className="cm-seccion" aria-labelledby="cm-salas" id="salas">
-        <div className="cm-titulo-fila">
-          <h2 id="cm-salas" className="cm-titulo">
-            Salas
-          </h2>
-          <Ayuda
-            titulo="Salas"
-            texto="Por sala: su horario, los días y turnos que abre y los servicios que pueden usarla en la mesa. Las salas se agregan o quitan en Salas y turnos del quirófano."
-          />
-        </div>
-        {datos.salas.length === 0 ? (
-          <p className="cm-nota">
-            Aún no hay salas. Se agregan en{" "}
-            {rutaSalas ? (
-              <EnlaceTransicion href={rutaSalas} transicion="avanzar" className="cm-enlace">
-                Salas y turnos del quirófano
-              </EnlaceTransicion>
-            ) : (
-              "Salas y turnos del quirófano"
-            )}
-            .
-          </p>
-        ) : (
-          datos.salas.map((s) => (
-            <SalaMesa
-              key={s.salaId}
-              config={config}
-              sala={s}
-              editable={editable}
-              rutaSalas={rutaSalas}
-              alGuardar={recargar}
-              avisar={avisar}
-            />
-          ))
-        )}
-      </section>
+      {rutaSalas ? (
+        <EnlaceTransicion
+          href={rutaSalas}
+          transicion="avanzar"
+          className="cm-ir"
+          data-ir-salas-y-horario=""
+        >
+          <Icono nombre="reloj" tamano={20} className="cm-ir-icono" />
+          <span className="cm-ir-k">
+            <b>Salas y horario</b>
+            <small>Horario del hospital, espacios por turno y cada sala</small>
+          </span>
+          <Icono nombre="chevron-derecha" tamano={16} className="cm-ir-flecha" />
+        </EnlaceTransicion>
+      ) : null}
       <Apoyo config={config} editable={editable} alGuardar={recargar} avisar={avisar} />
       <IconosQuirurgicos config={config} editable={editable} alGuardar={recargar} avisar={avisar} />
-      {aviso ? (
-        <Notificacion
-          key={aviso.n}
-          visible={visible}
-          alCerrar={() => setVisible(false)}
-          titulo={aviso.titulo}
-          mensaje={aviso.mensaje}
-          tono={aviso.tono}
-          icono={aviso.tono === "verde" ? "cheque" : "atencion"}
-          duracion={aviso.deshacer ? 7000 : aviso.tono === "verde" ? 3500 : 6000}
-          accion={
-            aviso.deshacer
-              ? {
-                  etiqueta: "Deshacer",
-                  alElegir: () => {
-                    setVisible(false);
-                    aviso.deshacer?.();
-                  },
-                }
-              : undefined
-          }
-        />
-      ) : null}
+      {aviso}
     </div>
-  );
-}
-
-interface PropsSeccion {
-  config: Config;
-  editable: boolean;
-  alGuardar(): Promise<void>;
-  avisar: AvisarMesa;
-}
-
-function Ayuda({ titulo, texto }: { titulo: string; texto: string }) {
-  return (
-    <BurbujaIcono titulo={titulo} texto={texto} className="cm-ayuda">
-      <Icono nombre="info" tamano={14} />
-    </BurbujaIcono>
-  );
-}
-
-// ── A. Horario del hospital ─────────────────────────────────────────────────────
-function HorarioHospital({ config, editable, alGuardar, avisar }: PropsSeccion) {
-  const guardado = horariosCompletos(config.hospital);
-  const [borrador, setBorrador] = useState<HorariosPorTurno>(guardado);
-  const [base, setBase] = useState(config.hospital);
-  const [error, setError] = useState<string | null>(null);
-  const [guardando, setGuardando] = useState(false);
-  if (base !== config.hospital) {
-    setBase(config.hospital);
-    setBorrador(guardado);
-  }
-  const sucio = !mismosHorarios(borrador, guardado);
-
-  async function guardar() {
-    const e = errorDeHorarios(borrador);
-    if (e) return setError(e.texto);
-    setGuardando(true);
-    const r = await guardarHorarioAccion({
-      salaId: null,
-      horarios: horariosParaGuardar(borrador),
-      version: versionDeHorarios(config.hospital),
-    }).catch(fallaDeAccionCallada);
-    setGuardando(false);
-    if (!r) return;
-    if (!r.ok) return setError(r.mensaje);
-    setError(null);
-    await alGuardar();
-    avisar(
-      "Horario del hospital guardado",
-      "verde",
-      r.recalculados ? `Se recalcularon ${r.recalculados} turnos de la mesa.` : undefined,
-    );
-  }
-
-  return (
-    <section className="cm-seccion" aria-labelledby="cm-horario">
-      <div className="cm-titulo-fila">
-        <h2 id="cm-horario" className="cm-titulo">
-          Horario del hospital
-        </h2>
-        <Ayuda
-          titulo="Horario del hospital"
-          texto="Vale para todas las salas salvo las que tengan horario propio. Las horas de cada espacio y el espacio extra salen de aquí."
-        />
-      </div>
-      <div className="cm-tarjeta">
-        <EditorHorario
-          valor={borrador}
-          alCambiar={(h) => {
-            setError(null);
-            setBorrador(h);
-          }}
-          soloLectura={!editable}
-        />
-        {error ? (
-          <p className="cm-error" role="alert">
-            {error}
-          </p>
-        ) : null}
-        {editable && sucio ? (
-          <div className="cm-acciones">
-            <Boton
-              variante="gris"
-              tamano="compacto"
-              onClick={() => {
-                setError(null);
-                setBorrador(guardado);
-              }}
-            >
-              Descartar
-            </Boton>
-            <Boton tamano="compacto" cargando={guardando} onClick={guardar}>
-              Guardar horario
-            </Boton>
-          </div>
-        ) : null}
-      </div>
-    </section>
-  );
-}
-
-// ── B. Reglas ──────────────────────────────────────────────────────────────────
-function Reglas({ config, editable, alGuardar, avisar }: PropsSeccion) {
-  const [reglas, setReglas] = useState(config.reglas);
-  const [base, setBase] = useState(config.reglas);
-  if (base !== config.reglas) {
-    setBase(config.reglas);
-    setReglas(config.reglas);
-  }
-  const cola = useRef(Promise.resolve());
-
-  function cambiar(nuevas: { espaciosPorTurno: number; extraSiSobranMin: number }) {
-    setReglas((r) => ({ ...r, ...nuevas }));
-    // En fila: cada toque del stepper espera al anterior (la versión la pone la base).
-    cola.current = cola.current.then(async () => {
-      const r = await guardarReglasAccion(nuevas).catch(fallaDeAccionCallada);
-      if (r && !r.ok) avisar("No se guardó", "rojo", r.mensaje);
-      await alGuardar();
-    });
-  }
-
-  return (
-    <section className="cm-seccion" aria-labelledby="cm-reglas">
-      <h2 id="cm-reglas" className="cm-titulo">
-        Reglas
-      </h2>
-      <div className="cm-tarjeta">
-        <div className="cm-regla">
-          <span className="cm-regla-k">
-            Espacios por turno
-            <Ayuda
-              titulo="Espacios por turno"
-              texto="Cuántos cuadros nace cada turno en la mesa. De fábrica, 2."
-            />
-          </span>
-          <Stepper
-            etiqueta="Espacios por turno"
-            valor={reglas.espaciosPorTurno}
-            minimo={ESPACIOS_MIN}
-            maximo={ESPACIOS_MAX}
-            alCambiar={(v) =>
-              editable &&
-              cambiar({ espaciosPorTurno: v, extraSiSobranMin: reglas.extraSiSobranMin })
-            }
-            className={editable ? undefined : "cm-apagado"}
-          />
-        </div>
-        <div className="cm-regla">
-          <span className="cm-regla-k">
-            Ofrecer espacio extra si sobran más de
-            <Ayuda
-              titulo="Espacio extra"
-              texto="Con los espacios del turno llenos, aparece un cuadro extra si al turno le sobra más de este tiempo. De fábrica, 3 h."
-            />
-          </span>
-          <Stepper
-            etiqueta="Ofrecer espacio extra si sobran más de"
-            valor={reglas.extraSiSobranMin}
-            minimo={EXTRA_MIN}
-            maximo={EXTRA_MAX}
-            paso={EXTRA_PASO}
-            formato={textoExtra}
-            alCambiar={(v) =>
-              editable &&
-              cambiar({ espaciosPorTurno: reglas.espaciosPorTurno, extraSiSobranMin: v })
-            }
-            className={editable ? undefined : "cm-apagado"}
-          />
-        </div>
-      </div>
-    </section>
   );
 }
 

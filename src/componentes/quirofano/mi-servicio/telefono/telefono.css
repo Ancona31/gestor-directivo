@@ -1,0 +1,1082 @@
+/*
+ * «Mi servicio» en el teléfono y el plegable (S3). Se apoya en las piezas del teléfono de la mesa
+ * (`.mt`, `.mt-ib`, `.mt-dias`, `.mt-item`, `.mt-dato`, `.mt-aviso`…) y agrega las suyas (`.mst-*`).
+ * Tokens de globals.css y movimiento de .claude/skills/apple-design/: respuesta al apretar (escala),
+ * sin rebote, claro y oscuro. Cero recortes ni encimados: todo da vuelta o se desplaza por dentro; la
+ * página nunca de lado. Todo lo que se toca mide al menos 44 px.
+ */
+.mst {
+  --mst-borde: color-mix(in srgb, var(--color-texto) 9%, transparent);
+  --mst-libre: var(--color-verde-texto);
+  --ms-verde: var(--color-verde-texto);
+  position: relative;
+  width: 100%;
+}
+
+/* ── Barra ─────────────────────────────────────────────────────────────── */
+.mst-barra {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: none;
+  padding: 6px 12px 10px 16px;
+  background: color-mix(in srgb, var(--color-superficie) 86%, transparent);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border-bottom: 0.5px solid var(--mst-borde);
+}
+.mst-fila {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.mst-barra h1 {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+.mst[data-ms-modo="plegable"] .mst-barra h1 {
+  font-size: 22px;
+  margin-right: 4px;
+}
+.mst-envuelve {
+  flex-wrap: wrap;
+}
+.mst-pills {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.mst-hueco {
+  flex: 1;
+}
+.mst-seg,
+.mst-seg [role="radiogroup"] {
+  flex: none;
+  min-width: max-content;
+}
+.mst-nav {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  margin-left: -8px;
+}
+.mst[data-ms-modo="plegable"] .mst-nav {
+  margin-left: 0;
+}
+.mst[data-ms-modo="telefono"] .mst-nav .mt-ib {
+  width: 38px;
+}
+.mst-rango {
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.mst-hoy {
+  flex: none;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 12px;
+  background: var(--color-relleno);
+  font-size: 15px;
+  font-weight: 600;
+  transition: transform var(--duracion-instante, 100ms) var(--ease-salida);
+}
+.mst-hoy:active,
+.mst-pill:active {
+  transform: scale(0.96);
+}
+.mst-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  min-height: 40px;
+  padding: 0 13px;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--color-texto);
+  background: var(--color-relleno);
+  text-decoration: none;
+  transition: transform var(--duracion-instante, 100ms) var(--ease-salida);
+}
+.mst-pill b {
+  font-variant-numeric: tabular-nums;
+}
+.mst-pill[data-tono="acento"] {
+  background: var(--color-acento-suave);
+  color: var(--color-acento);
+}
+.mst-pill[data-tono="solido"] {
+  background: var(--color-acento-solido);
+  color: var(--color-sobre-acento);
+}
+/* Las pastillas de la barra que arma la página (urgencias, sin cierre, sin código) a la misma medida. */
+.mst .qy-pill {
+  height: auto;
+  min-height: 40px;
+  font-size: 15px;
+  border-radius: 12px;
+}
+
+/* ── Cuerpo (se desplaza a lo alto, nunca de lado) ────────────────────── */
+.mst-cuerpo {
+  flex: 1;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px 16px 20px;
+  scrollbar-width: thin;
+}
+.mst[data-ms-modo="plegable"] .mst-cuerpo {
+  padding: 14px 20px 24px;
+}
+.mst-error {
+  margin: 8px 16px 0;
+}
+
+/* Abajo, en el teléfono: «Por programar», «Urgencias» y «Colegiada» en su propia franja. */
+.mst-flotantes {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  flex: none;
+  padding: 8px 12px 10px;
+  border-top: 0.5px solid var(--mst-borde);
+  background: color-mix(in srgb, var(--color-fondo) 90%, transparent);
+}
+.mst-flotantes .mst-pill,
+.mst-flotantes .qy-pill {
+  min-height: 44px;
+  padding: 0 11px;
+  border-radius: 22px;
+  font-size: 14px;
+  background: var(--color-superficie-elevada);
+  box-shadow:
+    var(--shadow-flotante),
+    0 0 0 0.5px var(--color-separador);
+}
+.mst-flotantes .mst-pill[data-tono="acento"] {
+  background: var(--color-acento-solido);
+  color: var(--color-sobre-acento);
+}
+
+/* ── Selector de días, banda del día, avisos ──────────────────────────── */
+.mst-dias .mt-dia {
+  min-height: 56px;
+}
+.mst-dias .mt-dia[data-fest]:not([aria-pressed="true"]) {
+  box-shadow: 0 0 0 1.5px var(--color-naranja-borde, var(--color-naranja));
+}
+.mst-dias .mt-dia[data-hoy]:not([aria-pressed="true"]) > span {
+  color: var(--color-acento);
+}
+.mst-banda {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.mst-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--color-relleno);
+  color: var(--color-texto-secundario);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.mst-tag[data-tono="operada"] {
+  background: var(--color-verde-suave);
+  color: var(--color-verde-texto);
+}
+.mst-tag[data-tono="fest"] {
+  background: var(--color-naranja-suave);
+  color: var(--color-naranja-texto);
+}
+.mst-tag[data-tono="hoy"] {
+  background: var(--color-acento-solido);
+  color: var(--color-sobre-acento);
+}
+.mst-tag[data-tono="suspendida"],
+.mst-tag[data-tono="cancelada"] {
+  background: var(--color-rojo-suave);
+  color: var(--color-rojo-texto);
+}
+.mst-tag[data-tono="programada"] {
+  background: color-mix(in srgb, var(--mst-serv) 16%, var(--color-superficie));
+  color: var(--color-texto);
+}
+.mst-junta {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--color-acento-suave);
+  color: var(--color-acento);
+}
+.mst-junta span {
+  display: flex;
+  flex-direction: column;
+}
+.mst-junta small {
+  color: var(--color-texto-secundario);
+  font-size: 13px;
+}
+
+/* Lo tomado (o lo que se mueve): «Toca un espacio verde» */
+.mst-toma {
+  position: sticky;
+  top: -12px;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--color-acento-suave) 92%, var(--color-superficie));
+  backdrop-filter: blur(16px) saturate(160%);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  box-shadow: 0 0 0 0.5px var(--mst-borde);
+}
+.mst-toma-t {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 180px;
+}
+.mst-toma-t b {
+  color: var(--color-acento);
+  font-size: 15px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.mst-toma-t small {
+  color: var(--color-texto-secundario);
+  font-size: 13px;
+}
+.mst-toma-c {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.mst-toma .mst-pill {
+  background: var(--color-superficie);
+}
+
+/* ── Tarjeta por sala y sus turnos ────────────────────────────────────── */
+.mst-sala {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding: 12px 12px 14px;
+  border-radius: 22px;
+  background: var(--color-superficie);
+  box-shadow: 0 0 0 0.5px var(--mst-borde);
+}
+.mst-sala[data-fest] {
+  box-shadow: 0 0 0 1px var(--color-naranja-borde, var(--color-naranja));
+}
+.mst-sala-h {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  padding: 0 2px;
+}
+.mst-sala-h h3 {
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+.mst-sala-h .mst-libres {
+  margin-left: auto;
+}
+.mst-libres {
+  color: var(--mst-libre);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.mst-turnos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px 16px;
+}
+.mst-turno {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 0.5px solid var(--mst-borde);
+}
+.mst-turno-h {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+}
+.mst-turno-h b {
+  font-size: 16px;
+  font-weight: 650;
+}
+.mst-turno-h > span {
+  color: var(--color-texto-secundario);
+  font-size: 14px;
+}
+.mst-turno-h .mst-libres {
+  margin-left: auto;
+  color: var(--mst-libre);
+}
+.mst-pila {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.mst-dia-b {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  color: var(--color-texto);
+}
+.mst-nota {
+  color: var(--color-texto-terciario);
+  font-size: 14px;
+}
+
+/* ── Chip de una cirugía ──────────────────────────────────────────────── */
+.mst-chip {
+  --mst-c: var(--mst-serv);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 1px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  border: 1.5px solid color-mix(in srgb, var(--mst-c) 42%, transparent);
+  background: color-mix(in srgb, var(--mst-c) 12%, var(--color-superficie));
+  color: var(--color-texto);
+  text-align: left;
+  transition:
+    transform var(--duracion-instante, 100ms) var(--ease-salida),
+    opacity var(--duracion-rapida, 160ms);
+}
+.mst-chip:active {
+  transform: scale(0.98);
+}
+.mst-chip[data-estado="operada"] {
+  --mst-c: var(--color-verde);
+}
+.mst-chip[data-estado="suspendida"],
+.mst-chip[data-estado="cancelada"] {
+  --mst-c: var(--color-rojo);
+  opacity: 0.7;
+}
+.mst-chip[data-estado="cancelada"] .mst-chip-n {
+  text-decoration: line-through;
+}
+.mst-chip[data-completo] {
+  min-height: 96px;
+}
+.mst-chip[data-moviendo] {
+  opacity: 0.55;
+  outline: 2px dashed var(--color-acento);
+  outline-offset: 2px;
+}
+.mst-chip-h {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  color: var(--color-texto-secundario);
+  font-size: 13px;
+  font-weight: 600;
+}
+.mst-chip-ics {
+  display: inline-flex;
+  gap: 4px;
+  flex: none;
+}
+.mst-chip-n {
+  font-size: 15px;
+  color: var(--color-texto-secundario);
+  overflow-wrap: anywhere;
+}
+.mst-chip-n b {
+  font-weight: 650;
+  color: color-mix(in srgb, var(--mst-c) 70%, var(--color-texto));
+}
+.mst-chip-p {
+  font-size: 14px;
+  color: var(--color-texto-secundario);
+  overflow-wrap: anywhere;
+}
+.mst-chip-p b {
+  color: var(--color-texto);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.mst-chip[data-tam="semana"] {
+  padding: 6px 9px;
+  border-radius: 12px;
+}
+.mst-chip[data-tam="semana"] .mst-chip-n {
+  font-size: 14px;
+}
+.mst-chip[data-tam="semana"] .mst-chip-p {
+  font-size: 13px;
+}
+.mst-sincod {
+  color: var(--color-naranja-texto);
+  font-weight: 600;
+}
+.mst-ic-ok {
+  color: var(--color-verde);
+}
+.mst-ic-nar {
+  color: var(--color-naranja);
+}
+.mst-ic-gris {
+  color: var(--color-texto-terciario);
+}
+
+/* ── Celdas: libre, prestado, sin turno ───────────────────────────────── */
+.mst-celda {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  font-size: 14px;
+  text-align: left;
+  transition:
+    transform var(--duracion-instante, 100ms) var(--ease-salida),
+    background var(--duracion-rapida, 160ms),
+    opacity var(--duracion-rapida, 160ms);
+}
+.mst-celda[data-tipo="mas"] {
+  justify-content: flex-start;
+  border: 1.5px solid color-mix(in srgb, var(--color-verde) 42%, transparent);
+  background: color-mix(in srgb, var(--color-verde) 6%, var(--color-superficie));
+  color: var(--mst-libre);
+}
+.mst-celda[data-tipo="mas"]:active {
+  transform: scale(0.98);
+}
+.mst-celda[data-tipo="mas"][data-extra] {
+  border-style: dashed;
+}
+.mst-celda[data-tipo="mas"][data-ms-destino="ok"] {
+  border: 2px solid var(--color-verde);
+  background: var(--color-verde-suave);
+}
+.mst-celda[data-tipo="mas"][data-ms-destino="no"] {
+  opacity: 0.45;
+  border-style: dashed;
+  color: var(--color-texto-secundario);
+}
+.mst-chip[data-tam="semana"] ~ .mst-celda[data-tipo="mas"],
+.mst-sturno .mst-celda[data-tipo="mas"],
+.mst-rj-cel .mst-celda[data-tipo="mas"] {
+  justify-content: center;
+}
+.mst-libre-t {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.mst-libre-t b {
+  font-size: 16px;
+  font-weight: 650;
+}
+.mst-libre-t small {
+  font-size: 13px;
+  font-weight: 550;
+}
+.mst-celda[data-tipo="libre-fijo"] {
+  border: 1px solid var(--mst-borde);
+  color: var(--color-texto-terciario);
+}
+.mst-celda[data-tipo="sin"] {
+  min-height: 96px;
+  background: var(--color-relleno-suave);
+  color: var(--color-texto-terciario);
+  justify-content: center;
+}
+.mst-celda[data-tipo="prestado"] {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  border: 1.5px dashed color-mix(in srgb, var(--color-verde) 55%, transparent);
+  color: var(--mst-libre);
+}
+.mst-celda[data-tipo="prestado"][data-estado="tomado"] {
+  border-style: solid;
+  border-color: var(--mst-borde);
+  background: var(--color-relleno-suave);
+  color: var(--color-texto-secundario);
+}
+.mst-celda[data-tipo="prestado"] small {
+  font-size: 12px;
+  font-weight: 600;
+}
+.mst-celda[data-tipo="prestado"] b {
+  font-size: 14px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.mst-celda[data-tipo="bloqueo"] {
+  background: var(--color-relleno);
+  color: var(--color-texto-terciario);
+}
+
+/* Suspendidas y canceladas: atenuadas junto a su turno (no ocupan espacio) */
+.mst-nr {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--color-rojo-suave) 70%, transparent);
+  color: var(--color-rojo-texto);
+  font-size: 14px;
+  font-weight: 550;
+  text-align: left;
+  opacity: 0.8;
+}
+.mst-nr span {
+  overflow-wrap: anywhere;
+}
+.mst-nr[data-estado="cancelada"] span {
+  text-decoration: line-through;
+}
+
+/* ── Franja «En la colegiada» (solo lectura) ──────────────────────────── */
+.mst-franja {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+  padding: 10px 12px 12px;
+  border-radius: 18px;
+  background: var(--color-relleno-suave);
+}
+.mst-sala > .mst-franja {
+  margin: 2px -4px 0;
+}
+.mst-franja-t {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.mst-franja-t b {
+  font-size: 15px;
+  font-weight: 650;
+}
+.mst-franja-t small {
+  color: var(--color-texto-terciario);
+  font-size: 13px;
+}
+.mst-franja-l {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.mst-col {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--mst-borde);
+  background: color-mix(in srgb, var(--color-texto) 5%, var(--color-superficie));
+  color: var(--color-texto);
+  text-decoration: none;
+  transition: transform var(--duracion-instante, 100ms) var(--ease-salida);
+}
+.mst-col:active {
+  transform: scale(0.98);
+}
+.mst-col .mst-chip-n b {
+  color: var(--color-texto);
+}
+
+/* ── Semana en el teléfono ────────────────────────────────────────────── */
+.mst-ssala {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 0.5px solid var(--mst-borde);
+}
+.mst-ssala-n {
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--color-texto-secundario);
+}
+.mst-sturnos {
+  display: grid;
+  grid-template-columns: repeat(var(--nt, 2), minmax(0, 1fr));
+  gap: 8px;
+}
+.mst-sturno {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.mst-sturno-h {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-texto-terciario);
+}
+
+/* ── Semana en el plegable: rejilla con la columna de salas fija ──────── */
+.mst-rj {
+  --ms-fija: 92px;
+  padding: 0 0 8px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scroll-padding-left: 100px;
+  scrollbar-width: thin;
+}
+.mst-rj:focus-visible {
+  outline: 2px solid var(--color-foco, var(--color-acento));
+  outline-offset: -2px;
+}
+.mst-rj-g {
+  display: grid;
+  grid-template-columns: 92px repeat(var(--nd, 7), var(--ad, 172px));
+  width: max-content;
+  min-width: 100%;
+  column-gap: 8px;
+}
+.mst-rj-esq,
+.mst-rj-sala,
+.mst-rj-tur {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  padding-right: 4px;
+  background: var(--color-fondo);
+  box-shadow: 8px 0 0 var(--color-fondo);
+}
+.mst-rj-dia {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 2px 10px;
+  scroll-snap-align: start;
+}
+.mst-rj-dia button {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  min-height: 44px;
+  text-align: left;
+}
+.mst-rj-dia button b {
+  font-size: 17px;
+  font-weight: 650;
+}
+.mst-rj-dia[data-hoy] button b {
+  color: var(--color-acento);
+}
+.mst-rj-dia small {
+  color: var(--color-texto-secundario);
+  font-size: 13px;
+}
+.mst-rj-sala {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding-top: 14px;
+  padding-bottom: 4px;
+}
+.mst-rj-sala b {
+  font-size: 16px;
+  font-weight: 650;
+}
+.mst-rj-sala small {
+  color: var(--color-texto-terciario);
+  font-size: 12px;
+}
+.mst-rj-sum {
+  display: flex;
+  align-items: flex-end;
+  padding: 14px 2px 4px;
+  color: var(--color-texto-terciario);
+  font-size: 13px;
+}
+.mst-rj-tur {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: 6px;
+}
+.mst-rj-tur b {
+  font-size: 14px;
+  font-weight: 650;
+}
+.mst-rj-tur small {
+  color: var(--color-texto-terciario);
+  font-size: 12px;
+  line-height: 1.3;
+}
+.mst-rj-cel {
+  padding: 6px 0;
+  min-width: 0;
+}
+.mst-rj-cel[data-pasado],
+.mst-rj-sum[data-pasado] {
+  opacity: 0.85;
+}
+.mst-rj-cel[data-fest] {
+  background: color-mix(in srgb, var(--color-naranja-suave) 45%, transparent);
+  border-radius: 12px;
+}
+
+/* ── Mes (plegable) ───────────────────────────────────────────────────── */
+.mst-mes {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+.mst-mes-cab {
+  padding: 2px 4px;
+  color: var(--color-texto-terciario);
+  font-size: 12px;
+  font-weight: 600;
+}
+.mst-mes-d {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-height: 88px;
+  padding: 8px;
+  border-radius: 14px;
+  background: var(--color-superficie);
+  box-shadow: 0 0 0 0.5px var(--mst-borde);
+  text-align: left;
+  transition: transform var(--duracion-instante, 100ms) var(--ease-salida);
+}
+.mst-mes-d:active {
+  transform: scale(0.97);
+}
+.mst-mes-d[data-fuera] {
+  opacity: 0.45;
+}
+.mst-mes-d[data-fest] {
+  background: color-mix(in srgb, var(--color-naranja-suave) 55%, var(--color-superficie));
+}
+.mst-mes-n {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.mst-mes-n b {
+  font-size: 16px;
+  font-weight: 650;
+}
+.mst-mes-d[data-hoy] .mst-mes-n b {
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--color-acento-solido);
+  color: var(--color-sobre-acento);
+}
+.mst-mes-d .mst-tag {
+  padding: 1px 6px;
+  font-size: 11px;
+}
+.mst-mes-c {
+  display: flex;
+  flex-direction: column;
+  font-size: 12px;
+  color: var(--color-texto-secundario);
+}
+.mst-mes-c .mst-libres {
+  font-size: 12px;
+}
+
+/* ── Vacío ─────────────────────────────────────────────────────────────── */
+.mst-vacio {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 12px;
+  padding: 28px 16px;
+  border-radius: 22px;
+  background: var(--color-superficie);
+  color: var(--color-texto-secundario);
+  text-align: center;
+}
+.mst-vacio b {
+  color: var(--color-texto);
+  font-size: 17px;
+}
+.mst-enlace-b {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 12px;
+  background: var(--color-relleno);
+  color: var(--color-acento);
+  font-size: 16px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+/* ── Hojas: cola, elegir, ficha ───────────────────────────────────────── */
+.mst-hoja {
+  min-width: 0;
+}
+.mst-hoja * {
+  min-width: 0;
+}
+.mst-q {
+  min-height: 64px;
+}
+.mst-q-n {
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+.mst-q-n b {
+  font-weight: 650;
+}
+.mst-q-n small {
+  color: var(--color-texto-terciario);
+  font-size: 13px;
+}
+.mst-q-3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  color: var(--color-texto-secundario);
+  font-size: 13px;
+}
+.mst-q-marcas {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.mst-mk {
+  padding: 0 6px;
+  border-radius: 6px;
+  border: 1px solid var(--color-naranja-borde, var(--color-naranja));
+  background: var(--color-naranja-suave);
+  color: var(--color-naranja-texto);
+  font-size: 11.5px;
+  font-weight: 650;
+  line-height: 18px;
+}
+.mst-mk-ic {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  background: var(--color-naranja-suave);
+  color: var(--color-naranja-texto);
+}
+.mst-q-sub {
+  color: var(--color-texto-terciario);
+  font-size: 12.5px;
+}
+.mst-cod {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.mst-tabs {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 12px;
+  background: var(--color-relleno);
+}
+.mst-tab {
+  flex: 1 1 auto;
+  min-height: 40px;
+  padding: 0 10px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 550;
+  white-space: nowrap;
+  color: var(--color-texto);
+  transition: background var(--duracion-rapida, 160ms);
+}
+.mst-tab b {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.mst-tab[aria-selected="true"] {
+  background: var(--color-superficie);
+  box-shadow: 0 1px 4px color-mix(in srgb, #000 12%, transparent);
+  font-weight: 650;
+}
+.mst-fl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.mst-fl > span {
+  color: var(--color-texto-terciario);
+  font-size: 13px;
+  margin-right: 2px;
+}
+.mst-fb {
+  min-height: 36px;
+  padding: 0 13px;
+  border-radius: 18px;
+  background: var(--color-relleno);
+  font-size: 14px;
+  font-weight: 600;
+  transition: transform var(--duracion-instante, 100ms) var(--ease-salida);
+}
+.mst-fb:active {
+  transform: scale(0.96);
+}
+.mst-fb[aria-pressed="true"] {
+  background: var(--color-texto);
+  color: var(--color-fondo);
+}
+.mst-est-f {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.mst-req {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.mst-req > b {
+  color: var(--color-texto-secundario);
+  font-size: 13px;
+  font-weight: 600;
+}
+.mst-acs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 4px;
+}
+.mst-acs-par {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.mst-ley {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  font-size: 15px;
+}
+.mst-ley-m {
+  flex: none;
+  width: 26px;
+  height: 18px;
+  border-radius: 6px;
+  border: 1.5px solid color-mix(in srgb, var(--mst-c, var(--color-acento)) 45%, transparent);
+  background: color-mix(in srgb, var(--mst-c, var(--color-acento)) 14%, var(--color-superficie));
+}
+.mst-ley-m[data-estado="operada"] {
+  --mst-c: var(--color-verde);
+}
+.mst-ley-m[data-estado="suspendida"] {
+  --mst-c: var(--color-rojo);
+}
+.mst-ley-m[data-estado="libre"] {
+  --mst-c: var(--color-verde);
+  background: var(--color-superficie);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mst *,
+  .mst-hoja * {
+    transition: none !important;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .mst-barra,
+  .mst-toma {
+    background: var(--color-superficie);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+/* ── Arrastre con el dedo (pulsación larga): sin menú del navegador ni selección ── */
+.mst [data-ms-arrastrable],
+.mst-hoja [data-ms-arrastrable] {
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+/* Mientras se arrastra, el imán de los días no pelea con el desplazamiento del borde. */
+body[data-ms-arrastrando] .mst-rj {
+  scroll-snap-type: none;
+}
+.mst-q-pedir {
+  padding: 0 12px 10px;
+}
+.mst-pila .ms-pr {
+  height: auto;
+}
+
+/* Los datos de la ficha, alineados como el resto de sus renglones. */
+.mst-hoja .msd {
+  gap: 4px;
+}
+.mst-hoja .msd-fila {
+  grid-template-columns: max-content minmax(0, 1fr);
+  min-height: 44px;
+  font-size: 16px;
+}
+.mst-hoja .msd-fila > span:last-child {
+  justify-content: flex-end;
+  text-align: right;
+}
+
+.mst-ssala-n .ms-etq {
+  margin-left: 8px;
+}

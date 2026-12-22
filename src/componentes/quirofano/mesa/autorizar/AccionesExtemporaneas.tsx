@@ -44,12 +44,9 @@ export function AccionesExtemporaneas({
   const turno = lectura.turnos.find(
     (t) => t.salaId === cirugia.salaId && t.fecha === cirugia.fecha && t.turno === cirugia.turno,
   );
-  const p = permisosMesa(lectura.fase, lectura.rol, {
-    esSuyo,
-    turnoDeSuServicio:
-      !!turno?.soloServicioHospitalId &&
-      turno.soloServicioHospitalId === lectura.miServicioHospitalId,
-  });
+  // S4: sin «propio tramo»; lo de un servicio en su sala propia se cambia en «Mi servicio».
+  if (turno?.propiaDe && turno.propiaDe === cirugia.servicioHospitalId) return null;
+  const p = permisosMesa(lectura.fase, lectura.rol, { esSuyo, turnoDeSuServicio: false });
   if (!p.mover && !p.liberar) return null;
 
   if (cirugia.porAutorizar)

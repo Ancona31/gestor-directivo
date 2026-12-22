@@ -17,15 +17,10 @@ import { leerMisPendientes, leerPendientesDeTodos } from "./colegiada-pendientes
 import { fallo as falloPersonas, SIN_MODERADOR } from "./colegiada-personas-operaciones";
 import { leerEstadoColegiada } from "./colegiada";
 import { fallo as falloTablero } from "./colegiada-tablero-operaciones";
-import {
-  leerCirugiasFuturasEnSala,
-  leerConfiguracionQuirofano,
-  leerDuenoDelTramo,
-  leerUsoServicioHospital,
-} from "./configuracion";
+import { leerConfiguracionQuirofano, leerUsoServicioHospital } from "./configuracion";
 import { estrenarQuirofano } from "./configuracion-operaciones";
 import { agregarFestivo } from "./festivos-operaciones";
-import { deshacer, NO_SE_PUDO_PROGRAMAR } from "./programar";
+import { NO_SE_PUDO_PROGRAMAR, pedirMaterial } from "./programar";
 import { publicarDia } from "./publicacion-operaciones";
 import {
   enviarSolicitud,
@@ -343,8 +338,8 @@ async function comparar(
 const CON_NULO = [...ERRORES, null];
 
 describe("Quirófano sobre codigoDeSqlstate = traductores de antes", () => {
-  it("programar (fallo): deshacer y NO_SE_PUDO_PROGRAMAR", async () => {
-    await comparar(ERRORES, () => deshacer(cliente, ID), falloProgramarAntes);
+  it("programar (fallo): pedir material y NO_SE_PUDO_PROGRAMAR", async () => {
+    await comparar(ERRORES, () => pedirMaterial(cliente, ID, "DHS", ID), falloProgramarAntes);
     expect(NO_SE_PUDO_PROGRAMAR).toEqual(falloProgramarAntes(null));
   });
 
@@ -509,19 +504,9 @@ describe("Lecturas de Quirófano sobre codigoDeSqlstate = las de antes", () => {
       antes: lectura(["42501"], "No se pudo leer la configuración del quirófano."),
     },
     {
-      nombre: "leerDuenoDelTramo",
-      nuevo: () => leerDuenoDelTramo(cliente, SALA, "2026-12-15", "matutino" as never),
-      antes: lectura(["P0002"], "No se pudo leer el dueño del tramo."),
-    },
-    {
       nombre: "leerUsoServicioHospital",
       nuevo: () => leerUsoServicioHospital(cliente, ID),
       antes: lectura(["P0002", "42501"], "No se pudo revisar el servicio."),
-    },
-    {
-      nombre: "leerCirugiasFuturasEnSala",
-      nuevo: () => leerCirugiasFuturasEnSala(cliente, SALA),
-      antes: lectura(["P0002", "42501"], "No se pudo revisar la sala."),
     },
     {
       nombre: "leerMisPendientes",

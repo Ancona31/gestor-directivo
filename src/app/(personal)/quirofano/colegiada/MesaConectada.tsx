@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { Mesa } from "@/componentes/quirofano/mesa/Mesa";
 import type { CargaMesa } from "@/lib/datos/quirofano/mesa/carga";
-import { useQuirofanoEnVivo } from "../TableroConectado";
+import { useQuirofanoEnVivo } from "../_mi-servicio/enVivo";
 
 /**
  * La mesa de la colegiada con datos reales (P1): lo que leyó el servidor y, en vivo, «leer de nuevo»

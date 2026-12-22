@@ -1,7 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { colisiones } from "./apoyo/colisiones";
-import { abrirPorProgramar, detalleDelPaciente, salirDelCajon } from "./apoyo/mi-servicio";
+import {
+  abrirPorProgramar,
+  chipDe,
+  elegirOperacion,
+  filaDeCola,
+  noRealizadaDe,
+  soltarEn,
+} from "./apoyo/mi-servicio";
 import {
   abrirHospital,
   elegirNombre,
@@ -64,7 +71,7 @@ interface Escenario {
   s: Parameters<typeof pacienteEn>[0];
 }
 
-/** Jefe con su servicio, el quirófano estrenado y su sala fija (como quirofano-programar). */
+/** Jefe con su servicio, el quirófano estrenado y su sala fija . */
 async function sembrar(): Promise<Escenario> {
   const j = await sembrarJefatura();
   const servicioId = uuid(j.servicioId);
@@ -79,6 +86,8 @@ async function sembrar(): Promise<Escenario> {
            where h.unidad_id = '${unidadId}' and h.servicio_argus_id = '${servicioId}' and h.quitado_en is null
           returning id`),
   );
+  // Sala fija → sala propia (chips de un solo servicio), como la conversión de 1200.
+  psql(`select app.ms_convertir_fijas('${unidadId}')`);
   const lunes = fecha(
     psql(
       `select app.hoy_de_la_unidad('${unidadId}') + (8 - extract(isodow from app.hoy_de_la_unidad('${unidadId}'))::int)`,
@@ -291,14 +300,9 @@ test.describe("cierre en el teléfono (390)", () => {
     expect(estadoDe(cirugia)).toBe("realizada|contaminada|qr");
     // QC1: en el tablero, cerrada por QR, el evento pasa a verde («Operada», con palabra e icono).
     await page.goto(`/quirofano?vista=dia&fecha=${dia}`);
-    const evento = page.locator(".qx-cx[data-cirugia]", {
-      hasText: `Paciente Prueba Cierre ${e.s.sufijo}`,
-    });
-    await expect(evento).toHaveAttribute("data-tono-evento", "operada");
-    await expect(evento.locator('[data-resultado="operada"] [role="img"]')).toHaveAttribute(
-      "aria-label",
-      "Operada",
-    );
+    const evento = chipDe(page, `Paciente Prueba Cierre ${e.s.sufijo}`);
+    await expect(evento).toHaveAttribute("data-estado", "operada");
+    await expect(evento).toHaveAttribute("aria-label", /operada/i);
     expect(
       psql(`select p.nombre_completo from public.cirugias c join public.personal p on p.id = c.cerrada_por
              where c.id = '${cirugia}'`),
@@ -477,7 +481,7 @@ test.describe("el jefe en computadora (1280)", () => {
 
     await entrarJefe(page, e.j);
     await page.goto(`/quirofano?vista=dia&fecha=${sus.fecha}`);
-    await expect(page.getByRole("heading", { level: 1, name: "Mi servicio" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Mi servicio" })).toBeAttached();
 
     // 1. «Sin cierre registrado»: un renglón; al tocarlo, la lista con su «Cerrar».
     // QY: un botón compacto en la barra («N sin cierre») que abre su hoja.
@@ -498,13 +502,12 @@ test.describe("el jefe en computadora (1280)", () => {
     // 2. «Cerrar a mano» desde el detalle → no se operó → se suspendió → grupo → motivo → Guardar.
     await page.goto(`/quirofano?vista=dia&fecha=${sus.fecha}`);
     // QC1: programada de Piso, en su azul de siempre.
-    await expect(
-      page.locator(".qx-cx[data-cirugia]", { hasText: `Paciente Prueba Suspendida ${suf}` }),
-    ).toHaveAttribute("data-tono-evento", "piso");
-    await page
-      .locator(".qx-cx[data-cirugia]", { hasText: `Paciente Prueba Suspendida ${suf}` })
-      .click();
-    await page.getByRole("button", { name: "Cerrar a mano" }).click();
+    await expect(chipDe(page, `Paciente Prueba Suspendida ${suf}`)).toHaveAttribute(
+      "data-estado",
+      "programada",
+    );
+    await chipDe(page, `Paciente Prueba Suspendida ${suf}`).click();
+    await page.locator("[data-ms-cierre]").click();
     await expect(page).toHaveURL(new RegExp(`/quirofano/cierre/${sus.cirugia}$`));
     const t = contador();
     await t.toca(
@@ -534,40 +537,27 @@ test.describe("el jefe en computadora (1280)", () => {
     // 1141 (Ángel, 18-dic): la suspendida libera su hueco (ya no es una cirugía del tablero), pero
     // en su día se sigue viendo ATENUADA en su lugar, en rojo y con su palabra.
     await page.goto(`/quirofano?vista=dia&fecha=${sus.fecha}`);
-    await expect(page.locator("[data-tablero]")).toBeVisible();
-    await expect(
-      page.locator(".qx-cx[data-cirugia]", { hasText: `Paciente Prueba Suspendida ${suf}` }),
-    ).toHaveCount(0);
-    await expect(
-      page.locator(".qx-nr", { hasText: `Paciente Prueba Suspendida ${suf}` }),
-    ).toHaveAttribute("data-tipo-primera", "suspendida");
+    await expect(noRealizadaDe(page, `Paciente Prueba Suspendida ${suf}`)).toHaveAttribute(
+      "data-estado",
+      "suspendida",
+    );
+    await expect(chipDe(page, `Paciente Prueba Suspendida ${suf}`)).toHaveCount(0);
 
-    // 3. Vuelve a «Suspendidas» con su causa y se reprograma arrastrándola (la misma cirugía).
+    // 3. Vuelve a «Suspendidas» y se reprograma arrastrándola (la misma cirugía, sin recapturar).
     await page.goto(`/quirofano?vista=semana&fecha=${e.lunes}`);
-    await abrirPorProgramar(page);
-    await page.getByRole("button", { name: /^Suspendidas/ }).click();
-    const fila = page.locator(`[data-fila-cola="${sus.cirugia}"]`);
+    await abrirPorProgramar(page, "suspendidas");
+    const fila = filaDeCola(page, sus.cirugia);
     await expect(fila).toContainText(`Paciente Prueba Suspendida ${suf}`);
-    await expect(fila).toContainText("Suspendida");
-    await detalleDelPaciente(page, fila);
-    await expect(
-      page.getByText(/falta de tiempo quirúrgico\. Falta: Se alargó la cirugía anterior\./),
-    ).toBeVisible();
-    await page.keyboard.press("Escape");
-    // Deja de elegir turno (Esc) y vuelve a abrir el cajón para arrastrarla.
-    await page.keyboard.press("Escape");
-    await expect(page.getByText(/Toca un turno para/)).toBeHidden();
-    await abrirPorProgramar(page);
     await foto(page, "q3b-suspendidas-1280");
-    await arrastrar(page, fila, page.locator(`[data-celda="${e.lunes}|${e.salaId}|matutino"]`));
-    const hoja = page.getByRole("dialog", { name: "Programar" });
-    await expect(hoja).toBeVisible();
-    await hoja
-      .getByRole("group", { name: "Tiempo de sala" })
-      .getByRole("button", { name: "2 h", exact: true })
-      .click();
-    await hoja.getByRole("button", { name: "Programar", exact: true }).click();
-    await expect(hoja).toBeHidden();
+    await soltarEn(page, fila, `${e.salaId}|${e.lunes}|matutino|1`);
+    // Se sembró sin código (como las de antes de 1138): se pide en el mismo paso.
+    await elegirOperacion(page.locator("[data-ms-hoja='codigo']"));
+    await page.locator("[data-ms-guardar-codigo]").click();
+    const dx = page.locator("[data-ms-hoja='codigo'] [data-codigo-diagnostico]");
+    await dx.getByRole("combobox").fill("S52.5");
+    await dx.locator('[role="option"][data-codigo="S52.5"]').first().click();
+    await dx.getByRole("textbox", { name: /Complemento/ }).fill("Fractura de radio de prueba");
+    await page.locator("[data-ms-guardar-codigo]").click();
     await expect
       .poll(() =>
         psql(`select c.estado || '|' || p.fecha from public.cirugias c
@@ -575,7 +565,12 @@ test.describe("el jefe en computadora (1280)", () => {
                where c.id = '${sus.cirugia}'`),
       )
       .toBe(`programada|${e.lunes}`);
-    await expect(page.locator(`[data-fila-cola="${sus.cirugia}"]`)).toHaveCount(0);
+    await expect
+      .poll(() =>
+        psql(`select procedimiento_planeado_cie9 from public.cirugias where id = '${sus.cirugia}'`),
+      )
+      .toBe("79.35");
+    await expect(filaDeCola(page, sus.cirugia)).toHaveCount(0);
 
     // 4. Cancelada: no vuelve a ninguna cola.
     await page.goto(`/quirofano/cierre/${can.cirugia}`);
@@ -598,17 +593,14 @@ test.describe("el jefe en computadora (1280)", () => {
     ).toBe("en_evolucion|false");
     // 1141: la cancelada tampoco ocupa su hueco; en su día se ve atenuada y tachada en su lugar.
     await page.goto(`/quirofano?vista=dia&fecha=${can.fecha}`);
-    await expect(page.locator("[data-tablero]")).toBeVisible();
-    await expect(
-      page.locator(".qx-cx[data-cirugia]", { hasText: `Paciente Prueba Cancelada ${suf}` }),
-    ).toHaveCount(0);
-    await expect(
-      page.locator(".qx-nr", { hasText: `Paciente Prueba Cancelada ${suf}` }),
-    ).toHaveAttribute("data-tipo-primera", "cancelada");
+    await expect(noRealizadaDe(page, `Paciente Prueba Cancelada ${suf}`)).toHaveAttribute(
+      "data-estado",
+      "cancelada",
+    );
+    await expect(chipDe(page, `Paciente Prueba Cancelada ${suf}`)).toHaveCount(0);
     await page.goto(`/quirofano?vista=semana&fecha=${e.lunes}`);
-    await abrirPorProgramar(page);
-    await page.getByRole("button", { name: /^Suspendidas/ }).click();
-    await expect(page.locator(`[data-fila-cola="${can.cirugia}"]`)).toHaveCount(0);
+    await abrirPorProgramar(page, "suspendidas");
+    await expect(filaDeCola(page, can.cirugia)).toHaveCount(0);
     // Ya registrada: el cierre se ve, no se vuelve a llenar.
     await page.goto(`/quirofano/cierre/${can.cirugia}`);
     await expect(page.locator("[data-cierre-registrado='cancelada']")).toContainText(
@@ -616,24 +608,6 @@ test.describe("el jefe en computadora (1280)", () => {
     );
   });
 });
-
-const centro = async (l: Locator) => {
-  const b = (await l.boundingBox())!;
-  return { x: b.x + b.width / 2, y: b.y + Math.min(b.height / 2, 30) };
-};
-
-async function arrastrar(page: Page, desde: Locator, hasta: Locator) {
-  await desde.scrollIntoViewIfNeeded();
-  const a = await centro(desde);
-  await page.mouse.move(a.x, a.y);
-  await page.mouse.down();
-  await page.mouse.move(a.x + 12, a.y + 8, { steps: 3 });
-  await salirDelCajon(page, desde, a.y);
-  await hasta.scrollIntoViewIfNeeded().catch(() => {});
-  const b = await centro(hasta);
-  await page.mouse.move(b.x, b.y, { steps: 12 });
-  await page.mouse.up();
-}
 
 /**
  * «¿Se hizo la cirugía planeada?» (Ángel, 18-dic: el médico que cierra tiene que ver cuál era la

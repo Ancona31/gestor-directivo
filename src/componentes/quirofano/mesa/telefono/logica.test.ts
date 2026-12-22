@@ -200,9 +200,51 @@ describe("mesa en el teléfono · dónde se puede tocar «+»", () => {
     const fijaSoloCg = { ...fija, permitidos: ["cg"] };
     expect(puedeApartarEn(lectura([fijaSoloCg]), fijaSoloCg, "2027-01-05")).toBe(false);
   });
-  it("su sala fija aunque el ciclo no esté en carga", () => {
-    const suya = { ...t, soloServicioHospitalId: "uro" };
-    expect(puedeApartarEn(lectura([suya], { fase: "por_abrir" }), suya, "2027-01-05")).toBe(true);
+  it("S4: ya no hay «propio tramo»; la sala propia del jefe se programa en Mi servicio", () => {
+    const suya = { ...t, soloServicioHospitalId: "uro", permitidos: ["uro"], propiaDe: "uro" };
+    expect(puedeApartarEn(lectura([suya], { fase: "por_abrir" }), suya, "2027-01-05", 1)).toBe(
+      false,
+    );
+    expect(puedeApartarEn(lectura([suya]), suya, "2027-01-05", 1)).toBe(false);
+  });
+  it("S4: de una sala propia ajena solo lo prestado (aunque los chips no lo admitan)", () => {
+    const prestado = {
+      ...vacio(2),
+      prestamo: { id: "k", servicioHospitalId: "cg", completo: false, tomado: false },
+    };
+    const propia = {
+      ...turno([vacio(1), prestado]),
+      permitidos: ["cg"],
+      propiaDe: "cg",
+      prestados: [{ espacio: 2, completo: false, tomado: false }],
+    };
+    expect(puedeApartarEn(lectura([propia]), propia, "2027-01-05", 1)).toBe(false);
+    expect(puedeApartarEn(lectura([propia]), propia, "2027-01-05", 2)).toBe(true);
+    // Junta abierta: el jefe, congelado; el moderador, sí.
+    expect(puedeApartarEn(lectura([propia], { fase: "en_sesion" }), propia, "2027-01-05", 2)).toBe(
+      false,
+    );
+    expect(
+      puedeApartarEn(
+        lectura([propia], { fase: "en_sesion", rol: "moderador" }),
+        propia,
+        "2027-01-05",
+        2,
+      ),
+    ).toBe(true);
+    // La cola del moderador para ese espacio: no la del dueño.
+    const cola = [item("a", { servicioHospitalId: "cg" }), item("b")];
+    const mod = lectura([propia], { rol: "moderador" });
+    expect(colaPara(mod, cola, propia, 2).map((i) => i.ref.id)).toEqual(["b"]);
+    expect(colaPara(mod, cola, propia, 1)).toEqual([]);
+  });
+  it("S4: lo ofrecido, solo con la junta iniciada", () => {
+    const ofrece = { ...t, permitidos: ["cg"], propiaDe: "cg", ofrecido: true };
+    expect(puedeApartarEn(lectura([ofrece]), ofrece, "2027-01-05", 1)).toBe(false);
+    const abierto = { ...ofrece, ofrecidoAbierto: true };
+    expect(puedeApartarEn(lectura([abierto], { fase: "cerrada" }), abierto, "2027-01-05", 1)).toBe(
+      true,
+    );
   });
 });
 

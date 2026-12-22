@@ -1,3 +1,4 @@
+import { chipDe } from "./apoyo/mi-servicio";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -166,6 +167,8 @@ function estrenarQuirofano(j: Jefatura) {
            where h.unidad_id = '${unidadId}' and h.servicio_argus_id = '${servicioId}' and h.quitado_en is null
           returning id`),
   );
+  // Sala fija → sala propia (chips de un solo servicio), como la conversión de 1200.
+  psql(`select app.ms_convertir_fijas('${unidadId}')`);
   return { servicioId, unidadId, salaId };
 }
 
@@ -339,14 +342,19 @@ test.describe("solicitud de consulta externa (1280)", () => {
       expect(error).toBeNull();
     }
     await page.goto(`/quirofano?vista=dia&fecha=${manana}`);
-    const tCon = page.locator(".qx-cx[data-cirugia]", { hasText: conComplemento }).first();
-    const tSin = page.locator(".qx-cx[data-cirugia]", { hasText: sinComplemento }).first();
-    await expect(tCon.locator(".qx-cx-o")).toHaveText(
+    const tCon = chipDe(page, conComplemento);
+    const tSin = chipDe(page, sinComplemento);
+    await expect(tCon.locator(".ms-chip-c")).toHaveText(
       /^81\.08\s*Instrumentación transpedicular L4-L5/,
     );
-    await expect(tCon.locator(".qx-cx-d")).toHaveText(/^M48\.0\s*Estenosis L4-L5 Schizas C/);
-    await expect(tSin.locator(".qx-cx-o")).toHaveText(new RegExp(`^79\\.35\\s*${cat9("79.35")}`));
-    await expect(tSin.locator(".qx-cx-d")).toHaveText(new RegExp(`^S52\\.5\\s*${cat10("S52.5")}`));
+    await expect(tSin.locator(".ms-chip-c")).toHaveText(/^79\.35/);
+    // El diagnóstico, en la ficha, con su código y su complemento.
+    await tCon.click();
+    await expect(page.getByRole("dialog").locator("[data-ms-datos]")).toContainText(
+      /M48\.0\s*Estenosis L4-L5 Schizas C/,
+    );
+    await page.keyboard.press("Escape");
+    await page.mouse.move(1, 1);
     await foto(page, "05-tablero-dia");
     for (const ancho of [1440, 1280, 820, 390])
       for (const tema of ["light", "dark"] as const) {

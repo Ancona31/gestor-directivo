@@ -14,7 +14,6 @@
     "src/app/(personal)/jefatura/identidad/acciones.ts": 1,
     "src/app/(personal)/jefatura/servicio/acciones-limite-censos.ts": 1,
     "src/app/(personal)/mi-acceso/datos.ts": 2,
-    "src/app/(personal)/quirofano/page.tsx": 2,
     "src/app/(publico)/e/[token]/route.ts": 3,
     "src/app/api/actividad/route.ts": 2,
     "src/app/api/salud/route.ts": 1
