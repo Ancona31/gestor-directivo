@@ -1,4 +1,116 @@
-/** Contrato S0 de «Mi servicio» por bloques; lo construye S1. */
-export function BarraMiServicio() {
-  return null;
+"use client";
+
+import type { ReactNode } from "react";
+import { Icono, Menu, type ElementoMenu } from "@/componentes/ui";
+import type { VistaMs } from "@/lib/datos/quirofano/mi-servicio/carga";
+
+const VISTAS: { v: VistaMs; texto: string }[] = [
+  { v: "dia", texto: "Día" },
+  { v: "semana", texto: "Semana" },
+  { v: "mes", texto: "Mes" },
+];
+
+/**
+ * La barra de «Mi servicio» en un renglón: título con su burbuja (qué se ve), ‹ › Hoy, el periodo,
+ * Día | Semana | Mes, las pastillas (Urgencias, sin código, sin cierre), «Deshacer» y el menú ⋯.
+ */
+export function BarraMiServicio({
+  inicio,
+  ayuda,
+  periodo,
+  vista,
+  alVista,
+  alMover,
+  alHoy,
+  pastillas,
+  puedeDeshacer,
+  textoDeshacer,
+  alDeshacer,
+  menu,
+}: {
+  inicio?: ReactNode;
+  ayuda: string;
+  periodo: string;
+  vista: VistaMs;
+  alVista(v: VistaMs): void;
+  alMover(sentido: -1 | 1): void;
+  alHoy(): void;
+  pastillas: ReactNode;
+  puedeDeshacer: boolean;
+  textoDeshacer: string;
+  alDeshacer(): void;
+  menu: ElementoMenu[];
+}) {
+  const nombre = vista === "dia" ? "día" : vista === "mes" ? "mes" : "semana";
+  return (
+    <div className="ms-barra" data-ms-barra="">
+      {inicio}
+      <h1>Mi servicio</h1>
+      <button
+        type="button"
+        className="mesa-ib"
+        data-chico
+        aria-label={`Qué se ve aquí: ${ayuda}`}
+        data-mesa-pista={ayuda}
+        data-ms-ayuda=""
+      >
+        <Icono nombre="info" tamano={17} />
+      </button>
+      <span className="ms-barra-nav">
+        <button
+          type="button"
+          className="mesa-ib"
+          aria-label={`${nombre === "semana" ? "Semana" : nombre === "día" ? "Día" : "Mes"} anterior`}
+          data-mesa-pista={`${nombre === "semana" ? "Semana" : nombre === "día" ? "Día" : "Mes"} anterior`}
+          onClick={() => alMover(-1)}
+          data-ms-anterior=""
+        >
+          <Icono nombre="chevron-derecha" tamano={18} className="-scale-x-100" />
+        </button>
+        <button
+          type="button"
+          className="mesa-ib"
+          aria-label={`${nombre === "semana" ? "Semana" : nombre === "día" ? "Día" : "Mes"} siguiente`}
+          data-mesa-pista={`${nombre === "semana" ? "Semana" : nombre === "día" ? "Día" : "Mes"} siguiente`}
+          onClick={() => alMover(1)}
+          data-ms-siguiente=""
+        >
+          <Icono nombre="chevron-derecha" tamano={18} />
+        </button>
+      </span>
+      <b className="ms-periodo" data-ms-periodo="">
+        {periodo}
+      </b>
+      <button type="button" className="ms-hoy-b" onClick={alHoy} data-ms-ir-hoy="">
+        Hoy
+      </button>
+      <span className="mesa-gap" />
+      <div className="mesa-seg ms-seg" role="group" aria-label="Vista">
+        {VISTAS.map((x) => (
+          <button
+            key={x.v}
+            type="button"
+            aria-pressed={vista === x.v}
+            onClick={() => alVista(x.v)}
+            data-ms-vista={x.v}
+          >
+            {x.texto}
+          </button>
+        ))}
+      </div>
+      {pastillas}
+      <button
+        type="button"
+        className="mesa-ib"
+        disabled={!puedeDeshacer}
+        onClick={alDeshacer}
+        aria-label={puedeDeshacer ? `Deshacer: ${textoDeshacer}` : "Nada que deshacer"}
+        data-mesa-pista={puedeDeshacer ? `Deshacer: ${textoDeshacer}` : "Nada que deshacer"}
+        data-ms-deshacer=""
+      >
+        <Icono nombre="deshacer" tamano={18} />
+      </button>
+      <Menu etiqueta="Más opciones" opciones={menu} />
+    </div>
+  );
 }

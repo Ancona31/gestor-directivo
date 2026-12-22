@@ -1,4 +1,250 @@
-/** Contrato S0 de «Mi servicio» por bloques; lo construye S1. */
-export function FichaMs() {
-  return null;
+"use client";
+
+import { useState } from "react";
+import { Boton, Icono, Modal } from "@/componentes/ui";
+import { EnlaceTransicion } from "@/componentes/ui/navegacion-transicion";
+import { textoHoras } from "@/lib/dominio/quirofano/mesa/cadena";
+import { rotuloTurno } from "@/lib/dominio/quirofano/mesa/horario";
+import { textoColocada, textoMarca } from "@/lib/dominio/quirofano/mi-servicio/fechas";
+import type { CirugiaMs } from "@/lib/dominio/quirofano/mi-servicio/tipos";
+import { ETIQUETA_TIEMPO_SALA } from "@/lib/dominio/quirofano/tiempo-sala";
+import { RUTA_CIERRE } from "@/lib/navegacion/bloques";
+import { RanuraRequisitos } from "../mesa/RanuraRequisitos";
+import { BotonTurnoCompleto, PasoDuracion } from "../mesa/TiempoDeSala";
+import { diaCortoTitulo, jornadaDeFecha } from "../mesa/util";
+import { useMiServicio } from "./contexto";
+import { HojasQuirurgicasMs } from "./DiaPublicacion";
+import { claveTurnoMs, cirugiasDe, duracionCorta } from "./util";
+
+const ESTADO: Record<CirugiaMs["estadoChip"], string> = {
+  programada: "Programada",
+  operada: "Operada",
+  suspendida: "Suspendida",
+  cancelada: "Cancelada",
+};
+const ORIGEN: Record<CirugiaMs["origenCola"], string> = {
+  piso: "Piso",
+  externa: "Consulta externa",
+  urgencia: "Urgencia",
+};
+
+/**
+ * La ficha de una cirugía de Mi servicio: estado, avisos (protocolo incompleto como aviso, sin código,
+ * material), procedimiento, complemento, origen, «Subida a la cola», «Programada <cuándo> por
+ * <quién>», tiempo de sala (− / +, recalcula), turno completo (si es la única del turno), requisitos,
+ * y Mover (por toques), Quitar la fecha (vuelve a la cola), Imprimir hoja y el cierre (cómo terminó,
+ * suspender o cancelar). Lo pasado solo se lee.
+ */
+export function FichaMs({ cirugia: c, alCerrar }: { cirugia: CirugiaMs; alCerrar(): void }) {
+  const m = useMiServicio();
+  const l = m.lectura!;
+  const [duracion, setDuracion] = useState(c.duracionMin);
+  const sala = l.salas.find((s) => s.id === c.salaId)?.nombre ?? "Sala";
+  const nombre = c.paciente.nombre ?? c.paciente.iniciales;
+  const viva = c.estadoChip === "programada";
+  const editable = m.puede && viva && c.fecha >= m.hoy;
+  const t = c.turno ? m.turnos.get(claveTurnoMs(c.salaId, c.fecha, c.turno)) : undefined;
+  const unica = !!t && cirugiasDe(t).length === 1 && !t.espacios.some((e) => e.prestamo);
+  const lugar = c.turno
+    ? {
+        salaId: c.salaId,
+        fecha: c.fecha,
+        turno: c.turno,
+        espacio: c.espacio ?? 1,
+        completo: c.turnoCompleto,
+      }
+    : null;
+  const subida = textoMarca(c.subidaEn, m.zona);
+  const colocada = textoColocada(c.colocadaEn, c.colocadaPor, m.zona, "").trim();
+  const cambiarDuracion = (v: number) => {
+    setDuracion(v);
+    void m
+      .ejecutar({
+        op: "duracion",
+        programacionId: c.programacionId,
+        version: c.version,
+        duracionMin: v,
+      })
+      .then((r) => {
+        if (!r.ok) setDuracion(c.duracionMin);
+      });
+  };
+  const avisos: string[] = [];
+  if (c.protocoloIncompleto.length)
+    avisos.push(
+      `Protocolo incompleto: falta ${c.protocoloIncompleto.join(", ")}. En tu sala propia queda programada con este aviso; para apartar en la colegiada sí se exige completo.`,
+    );
+  if (c.sinCodigo) avisos.push("Sin código: complétalo en «sin código», arriba.");
+  if (c.protocolo.material === "sin_confirmar") avisos.push("Material sin confirmar.");
+  if (c.horaFija)
+    avisos.push("Su hora se puso antes de los espacios: al moverla entra a la cadena.");
+  return (
+    <Modal
+      abierto
+      alCerrar={alCerrar}
+      titulo={`${nombre}${c.paciente.edad !== null ? ` · ${c.paciente.edad} a` : ""}`}
+      descripcion={`${sala} · ${diaCortoTitulo(c.fecha).toLowerCase()} · ${c.turno ? rotuloTurno(c.turno, jornadaDeFecha(c.fecha)) : "fuera de turno"} · ${textoHoras(c.inicioMin, c.finMin)}`}
+      acciones={
+        <div className="ms-ficha-acc">
+          {editable && c.fecha > m.hoy ? (
+            <Boton
+              variante="peligro-tintado"
+              disabled={m.ocupado}
+              data-ms-desprogramar=""
+              onClick={() => {
+                alCerrar();
+                if (!lugar) return;
+                void m.ejecutar(
+                  { op: "desprogramar", programacionId: c.programacionId, version: c.version },
+                  {
+                    exito: `${nombre} volvió a la cola`,
+                    deshacer:
+                      c.ref.tipo === "estancia" || c.ref.tipo === "cirugia"
+                        ? {
+                            tipo: "desprogramar",
+                            programacionId: c.programacionId,
+                            ref: { tipo: c.ref.tipo, id: c.ref.id },
+                            lugar,
+                            duracionMin: c.duracionMin,
+                          }
+                        : undefined,
+                  },
+                );
+              }}
+            >
+              Quitar la fecha
+            </Boton>
+          ) : null}
+          {viva ? (
+            <HojasQuirurgicasMs
+              fecha={c.fecha}
+              programacion={c.programacionId}
+              disparador={
+                <button type="button" className="ms-boton" data-ms-imprimir-hoja="">
+                  <Icono nombre="imprimir" tamano={16} />
+                  {c.hojaImpresa ? "Reimprimir hoja" : "Imprimir hoja"}
+                </button>
+              }
+            />
+          ) : null}
+          {m.puede && viva && c.fecha <= m.hoy ? (
+            <EnlaceTransicion
+              href={`${RUTA_CIERRE}/${c.cirugiaId}`}
+              transicion="avanzar"
+              className="ms-boton"
+              data-ms-cierre=""
+            >
+              <Icono nombre="cheque" tamano={16} />
+              Cierre
+            </EnlaceTransicion>
+          ) : null}
+          {editable ? (
+            <Boton
+              disabled={m.ocupado}
+              data-ms-mover=""
+              onClick={() => {
+                alCerrar();
+                m.tomar({
+                  tipo: "mover",
+                  cirugia: c,
+                  duracionMin: c.duracionMin,
+                  completo: c.turnoCompleto,
+                });
+              }}
+            >
+              Mover
+            </Boton>
+          ) : null}
+        </div>
+      }
+    >
+      <div className="ms-hoja" data-ms-ficha={c.programacionId}>
+        <div className="ms-ficha-est">
+          <span className="ms-tag" data-estado={c.estadoChip}>
+            {ESTADO[c.estadoChip]}
+          </span>
+          {c.publicada ? (
+            <span className="ms-tag" data-tono="verde">
+              Día publicado
+            </span>
+          ) : null}
+        </div>
+        {avisos.map((a) => (
+          <p key={a} className="ms-aviso" role="note">
+            <Icono nombre="atencion" tamano={15} />
+            <span>{a}</span>
+          </p>
+        ))}
+        <dl className="ms-dl">
+          <dt>Procedimiento</dt>
+          <dd>
+            {c.codigo ? <b className="ms-cod">{c.codigo}</b> : null}
+            {c.complemento || "—"}
+          </dd>
+          <dt>Origen</dt>
+          <dd>
+            {ORIGEN[c.origenCola]}
+            {c.cama ? ` · cama ${c.cama}` : ""}
+          </dd>
+          {c.cirujano ? (
+            <>
+              <dt>Cirujano</dt>
+              <dd>{c.cirujano}</dd>
+            </>
+          ) : null}
+          <dt>Subida a la cola</dt>
+          <dd>{subida || "—"}</dd>
+          <dt>Programada</dt>
+          <dd data-ms-colocada="">{colocada || "—"}</dd>
+          <dt>{ETIQUETA_TIEMPO_SALA}</dt>
+          <dd>
+            {editable ? (
+              <PasoDuracion valor={duracion} alCambiar={cambiarDuracion} />
+            ) : (
+              <b>{duracionCorta(c.duracionMin)}</b>
+            )}
+          </dd>
+          {editable && (unica || c.turnoCompleto) && lugar ? (
+            <>
+              <dt>Turno completo</dt>
+              <dd>
+                <BotonTurnoCompleto
+                  activo={c.turnoCompleto}
+                  n={l.reglas.espaciosPorTurno}
+                  alCambiar={(v) => {
+                    alCerrar();
+                    void m.ejecutar(
+                      {
+                        op: "mover",
+                        programacionId: c.programacionId,
+                        version: c.version,
+                        lugar: { ...lugar, espacio: 1, completo: v },
+                      },
+                      {
+                        exito: v ? "Ahora ocupa el turno completo" : "Ahora ocupa un espacio",
+                        deshacer: {
+                          tipo: "mover",
+                          programacionId: c.programacionId,
+                          desde: lugar,
+                          hacia: { ...lugar, espacio: 1, completo: v },
+                        },
+                      },
+                    );
+                  }}
+                />
+              </dd>
+            </>
+          ) : null}
+        </dl>
+        <p className="ms-hoja-sub">Requisitos</p>
+        <RanuraRequisitos
+          cirugia={c.ref}
+          servicioHospitalId={c.servicioHospitalId}
+          protocolo={c.protocolo}
+          version={c.version}
+          soloLectura
+        />
+      </div>
+    </Modal>
+  );
 }
