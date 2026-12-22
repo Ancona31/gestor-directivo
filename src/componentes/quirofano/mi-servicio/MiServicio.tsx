@@ -64,6 +64,7 @@ import {
   recuperarMsAccion,
   reprogramarMsAccion,
 } from "@/lib/servidor/quirofano/mi-servicio/acciones";
+import { completarCodigoAccion } from "@/lib/servidor/quirofano/programar";
 import { publicarDiaAccion } from "@/lib/servidor/quirofano/publicar";
 import { cirugiasDeLectura } from "@/lib/datos/quirofano/mi-servicio/carga";
 import { PedirCodigo } from "../PedirCodigo";
@@ -371,6 +372,7 @@ function MiServicioEscritorio({
         setOcupado(false);
       }
     };
+    const avisos: string[] = [];
     let r = await correr(op);
     // Confirmaciones de la base: festivo, Piso sin protocolo o labs alterados, código.
     for (let vuelta = 0; r && !r.ok && vuelta < 3; vuelta++) {
@@ -427,6 +429,16 @@ function MiServicioEscritorio({
         refrescar();
       return r;
     }
+    // Reprogramar no lleva el código: el que se capturó de una suspendida se guarda ya con lugar.
+    if (op.op === "programar" && op.item?.cola === "suspendidas" && op.codigos?.procedimientoCie9) {
+      const c = await completarCodigoAccion(op.ref.id, {
+        operacion: {
+          codigo: op.codigos.procedimientoCie9,
+          complemento: op.codigos.procedimientoTexto ?? "",
+        },
+      }).catch(fallaDeAccionCallada);
+      if (!c?.ok) avisos.push("Quedó sin código: ponlo desde su ficha");
+    }
     refrescar();
     let paso = opciones.deshacer && completarPaso(opciones.deshacer, r);
     if (
@@ -443,7 +455,7 @@ function MiServicioEscritorio({
         duracionMin: op.duracionMin,
       };
     if (paso && !opciones.esDeshacer) setPila((p) => apilar(p, paso));
-    const textos = [opciones.exito, ...r.avisos].filter(Boolean) as string[];
+    const textos = [opciones.exito, ...r.avisos, ...avisos].filter(Boolean) as string[];
     if (textos.length || (paso && !opciones.esDeshacer))
       avisar(textos.join(" · ") || "Listo", !!paso && !opciones.esDeshacer);
     return r;

@@ -4,6 +4,7 @@ import { colisiones } from "./apoyo/colisiones";
 import {
   abrirPorProgramar,
   chipDe,
+  elegirOperacion,
   filaDeCola,
   noRealizadaDe,
   soltarEn,
@@ -549,6 +550,9 @@ test.describe("el jefe en computadora (1280)", () => {
     await expect(fila).toContainText(`Paciente Prueba Suspendida ${suf}`);
     await foto(page, "q3b-suspendidas-1280");
     await soltarEn(page, fila, `${e.salaId}|${e.lunes}|matutino|1`);
+    // Se sembró sin código (como las de antes de 1138): se pide en el mismo paso.
+    await elegirOperacion(page.locator("[data-ms-hoja='codigo']"));
+    await page.locator("[data-ms-guardar-codigo]").click();
     await expect
       .poll(() =>
         psql(`select c.estado || '|' || p.fecha from public.cirugias c
@@ -556,6 +560,11 @@ test.describe("el jefe en computadora (1280)", () => {
                where c.id = '${sus.cirugia}'`),
       )
       .toBe(`programada|${e.lunes}`);
+    await expect
+      .poll(() =>
+        psql(`select procedimiento_planeado_cie9 from public.cirugias where id = '${sus.cirugia}'`),
+      )
+      .toBe("79.35");
     await expect(filaDeCola(page, sus.cirugia)).toHaveCount(0);
 
     // 4. Cancelada: no vuelve a ninguna cola.

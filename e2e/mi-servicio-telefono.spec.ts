@@ -156,8 +156,10 @@ async function enTurno(page: Page, turno: string, nombre: string) {
 /** Quita el aviso breve de arriba (se cierra al tocarlo) para que no tape la barra. */
 async function sinAviso(page: Page) {
   const aviso = page.locator("[role='status'].vidrio");
-  if (await aviso.isVisible().catch(() => false)) await aviso.click().catch(() => undefined);
-  await expect(aviso).toBeHidden();
+  await expect(async () => {
+    if (await aviso.isVisible()) await aviso.click({ timeout: 1000 });
+    await expect(aviso).toBeHidden({ timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
 }
 
 /** Cambia de vista con el control segmentado (el radio va oculto: se toca su etiqueta). */

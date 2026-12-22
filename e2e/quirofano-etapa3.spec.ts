@@ -526,11 +526,9 @@ test.describe("«Mi servicio» con todo lo de la etapa 3, sin choques", () => {
           // La barra lateral (el marco) recorta a propósito el nombre de la persona y su ficha «Mi
           // acceso» recorta el detalle del residente: es de Acceso (encargo anotado en el reporte de
           // I4), no de Quirófano. Lo demás de la página, sin choques.
-          const marco =
-            (await page
-              .locator('nav[aria-label="Secciones"]')
-              .textContent()
-              .catch(() => null)) ?? "";
+          const marco = (await page.locator('nav[aria-label="Secciones"]').allTextContents()).join(
+            " ",
+          );
           expect(
             (await colisiones(page)).filter((f) => {
               const t = /«(.+)»/.exec(f)?.[1];
