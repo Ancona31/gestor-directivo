@@ -22,7 +22,18 @@ const MESA_RETIRO =
   "tablero colegiado por horas retirado con la mesa de la colegiada (1150–1180); la función queda " +
   "concedida y probada (supabase/tests/985_*, 990_*) hasta retirarla en una migración";
 
+// «Salas y turnos del quirófano» (turnos del hospital, semana tipo y excepciones para prestar) se
+// retiró con la configuración única de salas (S5, «Salas y horario»): sus escrituras quedan en la base
+// (0861; las pruebas SQL de 900/1141/1186 aún las usan) hasta retirarlas en una migración.
+const SALAS_RETIRO =
+  "pantalla «Salas y turnos del quirófano» retirada por «Salas y horario» (S5); la función queda " +
+  "concedida y probada (supabase/tests/) hasta retirarla en una migración";
+
 const SIN_LLAMADA_EN_SRC = {
+  fn_guardar_turnos: SALAS_RETIRO,
+  fn_guardar_semana_tipo: SALAS_RETIRO,
+  fn_guardar_excepcion: SALAS_RETIRO,
+  fn_anular_excepcion: SALAS_RETIRO,
   fn_tomar_turno: "kiosko de turnos de atención (0031): el bloque aún no tiene pantalla",
   fn_reconstruir_fotos_ocupacion:
     "reconstrucción de la foto diaria por el jefe (0244; solo jefe, servicio de la sesión, días " +

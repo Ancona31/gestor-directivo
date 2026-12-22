@@ -31,7 +31,7 @@ export const SECCIONES_CONFIGURACION: readonly SeccionConfiguracion[] = [
   },
   {
     clave: "salas",
-    etiqueta: "Salas y turnos",
+    etiqueta: "Salas y horario",
     corta: "Salas",
     href: RUTA_QUIROFANO_CONFIGURACION,
     lista: true,

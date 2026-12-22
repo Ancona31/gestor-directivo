@@ -119,6 +119,66 @@ export async function devolverTramos(
   };
 }
 
+// ── Salas: agregar, renombrar, quitar y «Deshacer» (S5, Configuración › Quirófano › Salas y horario) ──
+// Las abre la jefatura que configura el quirófano (fn_guardar_sala / fn_quitar_sala, 0861; la base
+// lo comprueba). Solo nombre: los chips, los días y turnos, el horario y los cierres tienen su función.
+
+/** Agrega una sala («Sala N» de fábrica, de todos los servicios). Devuelve su id. */
+export async function agregarSala(
+  cliente: ClienteSupabase,
+): Promise<ResultadoMesa<{ salaId: string }>> {
+  const { data, error } = await cliente.schema("app").rpc("fn_guardar_sala", {
+    p_sala: null as never,
+    p_datos: {} as never,
+    p_version: null as never,
+  });
+  if (error) return fallo(error);
+  return { ok: true, avisos: [], salaId: String(data ?? "") };
+}
+
+export async function renombrarSala(
+  cliente: ClienteSupabase,
+  d: { salaId: string; nombre: string; version?: number },
+): Promise<ResultadoMesa> {
+  const nombre = typeof d?.nombre === "string" ? d.nombre.trim() : "";
+  if (!esId(d?.salaId)) return DATOS;
+  if (!nombre || nombre.length > 40)
+    return {
+      ok: false,
+      mensaje: "Escribe el nombre de la sala (hasta 40 letras).",
+      codigo: "datos",
+    };
+  const { error } = await cliente.schema("app").rpc("fn_guardar_sala", {
+    p_sala: d.salaId,
+    p_datos: { nombre } as never,
+    p_version: (version(d.version) ?? null) as never,
+  });
+  if (error) return fallo(error);
+  return { ok: true, avisos: [] };
+}
+
+/** Quita (desactiva) la sala; con cirugías por venir se niega con cuántas. Nada se borra. */
+export async function quitarSala(
+  cliente: ClienteSupabase,
+  d: { salaId: string },
+): Promise<ResultadoMesa> {
+  if (!esId(d?.salaId)) return DATOS;
+  const { error } = await cliente.schema("app").rpc("fn_quitar_sala", { p_sala: d.salaId });
+  if (error) return fallo(error);
+  return { ok: true, avisos: [] };
+}
+
+/** «Deshacer» de quitar: la vuelve a activar tal como estaba (1225). */
+export async function restaurarSala(
+  cliente: ClienteSupabase,
+  d: { salaId: string },
+): Promise<ResultadoMesa> {
+  if (!esId(d?.salaId)) return DATOS;
+  const { error } = await cliente.schema("app").rpc("fn_ms_restaurar_sala", { p_sala: d.salaId });
+  if (error) return fallo(error);
+  return { ok: true, avisos: [] };
+}
+
 export async function agregarApoyo(
   cliente: ClienteSupabase,
   d: { nombre: string; abreviatura?: string | null; icono?: string | null },

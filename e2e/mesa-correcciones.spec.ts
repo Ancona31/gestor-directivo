@@ -21,7 +21,8 @@ import {
  *  2. Turno completo: el «+» de un turno vacío lista la cola con el interruptor prendido; la opción
  *     está también junto al tiempo de sala (detalle de la cola y aviso al tomarla) y en la ficha de
  *     una ya colocada (convertir y regresar a un espacio).
- *  3. El engrane de la mesa lleva a Configuración › Quirófano › Colegiada.
+ *  3. El engrane de la mesa lleva a Configuración › Quirófano › Colegiada (y de ahí, un renglón a
+ *     › Salas y horario, S5).
  *  4. Una sola regla: los chips de la sala. Una sala fija de Ortopedia con «Todos» la usa cualquiera;
  *     al cambiar los chips cambia de inmediato quién aparta.
  */
@@ -372,6 +373,9 @@ test.describe("mesa · correcciones de Ángel", () => {
     await engrane.click();
     await expect(page).toHaveURL(/\/configuracion\/quirofano\/colegiada$/);
     await expect(page.getByRole("heading", { level: 1, name: "Colegiada" })).toBeVisible();
+    // Las salas viven en «Salas y horario» (S5): Colegiada lleva ahí con un renglón.
+    await page.locator("[data-ir-salas-y-horario]").click();
+    await expect(page).toHaveURL(/\/configuracion\/quirofano\/salas$/);
     const sala1 = page.locator('[data-sala="Sala 1"]');
     await expect(sala1.getByRole("button", { name: "Todos" })).toHaveAttribute(
       "aria-pressed",
@@ -380,7 +384,8 @@ test.describe("mesa · correcciones de Ángel", () => {
     // Solo Ortopedia: Sala 1 pasa a ser sala propia de Ortopedia (S4). En la mesa dice «propia de
     // …», ya no tiene «+» y a su dueño (el jefe que mira) lo lleva a «Mi servicio».
     await sala1.getByRole("button", { name: new RegExp(`^${e.abOrt} `) }).click();
-    await expect(sala1.locator("[data-sala-usan]")).toHaveText(e.abOrt);
+    await expect(sala1.locator("[data-etiqueta-sala]")).toContainText(`Sala propia de ${e.abOrt}`);
+    await page.goBack();
     await page.goBack();
     await expect(page.locator("[data-mesa-rejilla]")).toBeVisible();
     await page.reload();
@@ -510,7 +515,7 @@ test.describe("mesa · correcciones de Ángel", () => {
     }
   });
 
-  test("Configuración › Quirófano › Colegiada en 1440 y 390, claro y oscuro; Salas y turnos enlaza", async ({
+  test("Configuración › Quirófano › Colegiada y › Salas y horario en 1440 y 390, claro y oscuro", async ({
     browser,
   }) => {
     test.setTimeout(420_000);
@@ -528,15 +533,15 @@ test.describe("mesa · correcciones de Ángel", () => {
       for (const esquema of ["light", "dark"] as const) {
         await page.setViewportSize({ width: ancho, height: alto });
         await page.emulateMedia({ colorScheme: esquema });
+        // Colegiada: solo lo de la junta; el horario, las reglas y las salas ya no se repiten (S5):
+        // un renglón lleva a «Salas y horario».
         await page.goto("/configuracion/quirofano/colegiada");
         await expect(page.getByRole("heading", { level: 1, name: "Colegiada" })).toBeVisible();
-        await expect(page.getByRole("heading", { name: "Horario del hospital" })).toBeVisible();
-        const sala1 = page.locator('[data-sala="Sala 1"]');
-        await expect(sala1.locator("[data-sala-usan]")).toHaveText("Todos los servicios");
-        // Sala 1 es fija de Ortopedia: lo dice con enlace a Salas y turnos (sin repetir la regla).
-        await expect(
-          sala1.getByRole("link", { name: "Salas y turnos del quirófano" }),
-        ).toBeVisible();
+        await expect(page.getByRole("heading", { name: "Servicios de apoyo" })).toBeVisible();
+        await expect(page.getByRole("heading", { name: "Horario del hospital" })).toHaveCount(0);
+        await expect(page.locator("[data-sala]")).toHaveCount(0);
+        const ir = page.locator("[data-ir-salas-y-horario]");
+        await expect(ir).toHaveAttribute("href", "/configuracion/quirofano/salas");
         await reposo(page);
         expect(
           await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
@@ -545,22 +550,22 @@ test.describe("mesa · correcciones de Ángel", () => {
         expect(await colisiones(page), `colegiada ${ancho} ${esquema}`).toEqual([]);
         expect(await recortes(page, "[data-configuracion-colegiada]"), "recortes").toEqual([]);
         await capturar(page, `config-${ancho}-${esquema}-arriba`, false);
+        // Salas y horario: la Sala 1 (antes fija de Ortopedia, con «Todos») es de la colegiada.
+        await ir.click();
+        await expect(page).toHaveURL(/\/configuracion\/quirofano\/salas$/);
+        await expect(page.getByRole("heading", { name: "Horario del hospital" })).toBeVisible();
+        const sala1 = page.locator('[data-sala="Sala 1"]');
+        await expect(sala1.locator("[data-etiqueta-sala]")).toContainText("Sala de la colegiada");
+        await expect(page.getByText("De quién es en «Mi servicio»")).toHaveCount(0);
+        await reposo(page);
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+          "sin desplazamiento de lado (salas)",
+        ).toBeLessThanOrEqual(0);
+        expect(await colisiones(page), `salas y horario ${ancho} ${esquema}`).toEqual([]);
+        expect(await recortes(page, "[data-salas-y-horario]"), "recortes (salas)").toEqual([]);
         await page.locator("#salas").scrollIntoViewIfNeeded();
         await capturar(page, `config-${ancho}-${esquema}-salas`, false);
-        if (ancho === 1440 && esquema === "light") {
-          // Salas y turnos: «De quién es en Mi servicio» y un renglón con los chips de la mesa.
-          await sala1.getByRole("link", { name: "Salas y turnos del quirófano" }).click();
-          await expect(page).toHaveURL(/\/configuracion\/quirofano\/salas$/);
-          await expect(page.getByText("De quién es en «Mi servicio»")).toBeVisible();
-          await expect(page.getByText("¿Qué servicios pueden usarla?")).toHaveCount(0);
-          const fila = page.locator("[data-usan-mesa]");
-          await expect(fila).toContainText("Todos los servicios");
-          await reposo(page);
-          expect(await colisiones(page), "salas y turnos").toEqual([]);
-          await capturar(page, "config-1440-salas-y-turnos", false);
-          await fila.getByRole("link").click();
-          await expect(page).toHaveURL(/\/configuracion\/quirofano\/colegiada#salas$/);
-        }
       }
     }
     await ctx.close();

@@ -87,7 +87,7 @@ export function AccesosQuirofanoModerador({ jefatura = false }: { jefatura?: boo
       // Con jefatura, directo a Configuración › Quirófano › Colegiada (un solo lugar).
       href: jefatura ? grupoQuirofano("colegiada").href : RUTA_CONFIGURACION_MESA_COLEGIADA,
       texto: "Configuración de la colegiada",
-      sub: "Horarios de los turnos, espacios por turno, salas y quién las usa, apoyo e iconos",
+      sub: "Salas y horario del hospital, servicios de apoyo, iconos y siglas",
       icono: "engrane" as const,
     },
   ];

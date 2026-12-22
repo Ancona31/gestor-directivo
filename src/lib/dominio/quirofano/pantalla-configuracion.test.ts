@@ -1,49 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
-  buscarServicios,
-  casillaVista,
   casillasDelServicio,
-  opcionesDeCasilla,
-  opcionesDeExcepcion,
   renglonesDeFestivos,
   salasDelServicio,
-  semanaIgualAlLunes,
-  semanaVista,
-  semanaYaIgual,
-  valoresEnSemana,
   type CambioFestivoPantalla,
 } from "./pantalla-configuracion";
 import { semanaDeSalaNueva, type SalaConfig } from "./tramos";
-import type { ServicioHospital } from "./servicios-hospital";
-
-const sv = (
-  id: string,
-  nombre: string,
-  abreviatura: string,
-  extra: Partial<ServicioHospital> = {},
-) =>
-  ({
-    id,
-    nombre,
-    abreviatura,
-    color: 0,
-    opera: true,
-    deFabrica: true,
-    quitado: false,
-    usaPlataforma: false,
-    anfitrion: false,
-    propio: false,
-    version: 1,
-    ...extra,
-  }) satisfies ServicioHospital;
-
-const SERVICIOS = [
-  sv("ort", "Traumatología y Ortopedia", "ORT", { anfitrion: true, usaPlataforma: true }),
-  sv("gin", "Ginecología", "GIN"),
-  sv("oft", "Oftalmología", "OFT"),
-  sv("anes", "Anestesiología", "ANE", { opera: false }),
-  sv("uro", "Urología", "URO", { quitado: true }),
-];
 
 const sala = (extra: Partial<SalaConfig> = {}): SalaConfig => ({
   id: "s1",
@@ -60,127 +22,15 @@ const sala = (extra: Partial<SalaConfig> = {}): SalaConfig => ({
   ...extra,
 });
 
-describe("semana tipo en pantalla", () => {
-  it("un turno que no opera y el fin de semana sin operar salen apagados", () => {
-    const s = sala({ operaFinDeSemana: false });
-    expect(casillaVista(s, 1, "nocturno")).toMatchObject({
-      apagada: true,
-      asignacion: "sin_turno",
-    });
-    expect(casillaVista(s, 6, "matutino").apagada).toBe(true);
-    expect(casillaVista(s, 5, "matutino")).toMatchObject({
-      apagada: false,
-      asignacion: "colegiada",
-    });
-    expect(semanaVista(s)).toHaveLength(3);
-    expect(semanaVista(s)[0]).toHaveLength(7);
-  });
-
-  it("la sala fija es toda de su servicio, también sábado y domingo", () => {
-    const s = sala({ fija: "ort" });
-    expect(casillaVista(s, 7, "vespertino")).toMatchObject({
-      asignacion: "servicio",
-      servicioHospitalId: "ort",
-    });
-  });
-
-  it("«sin turno» en la semana tipo cierra la casilla, también en la sala fija (1187)", () => {
-    const semana = semanaDeSalaNueva().map((c) =>
-      c.dia === 2 && c.turno === "matutino" ? { ...c, asignacion: "sin_turno" as const } : c,
-    );
-    expect(casillaVista(sala({ semana }), 2, "matutino")).toMatchObject({ apagada: true });
-    expect(casillaVista(sala({ semana, fija: "ort" }), 2, "matutino")).toMatchObject({
-      apagada: true,
-      asignacion: "sin_turno",
-    });
-    expect(casillaVista(sala({ semana, fija: "ort" }), 3, "matutino")).toMatchObject({
-      apagada: false,
-      servicioHospitalId: "ort",
-    });
-  });
-
-  it("el menú de la casilla solo ofrece los servicios que admite la sala", () => {
-    const todos = opcionesDeCasilla(sala(), SERVICIOS);
-    // Colegiada y los que operan y siguen marcados (sin Anestesiología ni Urología). Sin «Sin
-    // turno»: abrir o cerrar un turno se hace en Colegiada (1187).
-    expect(todos.map((o) => ("servicioHospitalId" in o ? o.servicioHospitalId : o.valor))).toEqual([
-      "colegiada",
-      "ort",
-      "gin",
-      "oft",
-    ]);
-    const lista = opcionesDeCasilla(
-      sala({ admite: "lista", permitidos: ["oft", "uro", "gin"] }),
-      SERVICIOS,
-    );
-    expect(lista.map((o) => ("servicioHospitalId" in o ? o.servicioHospitalId : o.valor))).toEqual([
-      "colegiada",
-      "oft",
-      "gin",
-    ]);
-  });
-
-  it("una sala fija se presta un día a cualquier servicio que opera; una de lista, a los suyos", () => {
-    const fija = opcionesDeExcepcion(sala({ fija: "ort" }), SERVICIOS);
-    expect(fija.map((o) => ("servicioHospitalId" in o ? o.servicioHospitalId : o.valor))).toEqual([
-      "cerrada",
-      "colegiada",
-      "ort",
-      "gin",
-      "oft",
-    ]);
-    const lista = opcionesDeExcepcion(sala({ admite: "lista", permitidos: ["gin"] }), SERVICIOS);
-    expect(lista.map((o) => ("servicioHospitalId" in o ? o.servicioHospitalId : o.valor))).toEqual([
-      "cerrada",
-      "colegiada",
-      "gin",
-    ]);
-  });
-
-  it("«Toda la semana igual» copia el lunes a los otros seis días", () => {
-    const semana = semanaDeSalaNueva().map((c) =>
-      c.dia === 1 && c.turno === "matutino"
-        ? { ...c, asignacion: "servicio" as const, servicioHospitalId: "gin" }
-        : c,
-    );
-    const s = sala({ semana });
-    expect(semanaYaIgual(s)).toBe(false);
-    const copia = semanaIgualAlLunes(s);
-    // Matutino y vespertino abiertos: 2 × 6 días (el nocturno, cerrado, ni se abre ni se copia).
-    expect(copia).toHaveLength(12);
-    expect(
-      copia.filter((c) => c.turno === "matutino").every((c) => c.servicioHospitalId === "gin"),
-    ).toBe(true);
-    expect(copia.some((c) => c.dia === 1)).toBe(false);
-    expect(semanaYaIgual(sala())).toBe(true);
-    // Lo cerrado ni se abre ni se cierra al copiar.
-    const conCerrada = sala({
-      semana: semana.map((c) =>
-        c.dia === 3 && c.turno === "matutino" ? { ...c, asignacion: "sin_turno" as const } : c,
-      ),
-    });
-    const otra = semanaIgualAlLunes(conCerrada);
-    expect(otra).toHaveLength(11);
-    expect(otra.some((c) => c.dia === 3 && c.turno === "matutino")).toBe(false);
-    expect(otra.every((c) => c.asignacion !== "sin_turno")).toBe(true);
-  });
-
-  it("valores, casillas y salas de un servicio", () => {
+describe("salas de un servicio", () => {
+  it("casillas y salas de un servicio", () => {
     const semana = semanaDeSalaNueva().map((c) =>
       c.dia === 2 ? { ...c, asignacion: "servicio" as const, servicioHospitalId: "oft" } : c,
     );
     const s = sala({ semana, admite: "lista", permitidos: ["oft"] });
-    expect(valoresEnSemana(s)).toEqual(["colegiada", "oft"]);
     expect(casillasDelServicio(s, "oft")).toHaveLength(3);
     expect(salasDelServicio([s, sala({ id: "s2" })], "oft").map((x) => x.id)).toEqual(["s1"]);
     expect(salasDelServicio([sala({ id: "s3", fija: "ort" })], "ort")).toHaveLength(1);
-  });
-
-  it("busca servicios sin acentos, por nombre o abreviatura", () => {
-    expect(buscarServicios(SERVICIOS, "oftalmo").map((s) => s.id)).toEqual(["oft"]);
-    expect(buscarServicios(SERVICIOS, "gin").map((s) => s.id)).toEqual(["gin"]);
-    expect(buscarServicios(SERVICIOS, "TRAUMATOLOGIA orto").map((s) => s.id)).toEqual(["ort"]);
-    expect(buscarServicios(SERVICIOS, "  ")).toHaveLength(SERVICIOS.length);
   });
 });
 

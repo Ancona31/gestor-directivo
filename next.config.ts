@@ -52,6 +52,19 @@ const nextConfig: NextConfig = {
         destination: "/configuracion/quirofano/:grupo",
         permanent: false,
       },
+      // S5 (Mi servicio por bloques): «Salas y turnos del quirófano» se volvió «Salas y horario»
+      // (misma dirección, una sola configuración de salas). Las direcciones de antes de sus partes
+      // —salas, turnos, semana tipo, excepciones— llevan ahí.
+      {
+        source: "/quirofano/configuracion/:parte(salas|turnos|semana-tipo|excepciones)",
+        destination: "/configuracion/quirofano/salas",
+        permanent: false,
+      },
+      {
+        source: "/configuracion/quirofano/:parte(turnos|horario|salas-y-turnos|salas-y-horario)",
+        destination: "/configuracion/quirofano/salas",
+        permanent: false,
+      },
       // Correcciones (19-dic): «Mesa de la colegiada» y «Junta colegiada» son un solo grupo.
       {
         source: "/configuracion/quirofano/mesa",

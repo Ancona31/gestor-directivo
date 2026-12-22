@@ -99,7 +99,7 @@ describe("Configuración en siete partes", () => {
 
   it("Quirófano dentro del marco: sus cinco grupos vuelven a la parte", () => {
     expect(GRUPOS_QUIROFANO.map((g) => g.etiqueta)).toEqual([
-      "Salas y turnos del quirófano",
+      "Salas y horario",
       "Servicios del hospital",
       "Festivos",
       "Vigencias del protocolo",
@@ -122,11 +122,23 @@ describe("Configuración en siete partes", () => {
     expect(buscarAjustes("computadora del piso")[0]?.href).toBe("/configuracion/personas/equipos");
     expect(buscarAjustes("festivos")[0]?.href).toBe("/configuracion/quirofano/festivos");
     expect(buscarAjustes("junta")[0]?.href).toBe("/configuracion/quirofano/colegiada");
-    expect(buscarAjustes("espacios por turno")[0]?.href).toBe("/configuracion/quirofano/colegiada");
     expect(buscarAjustes("iconos")[0]?.href).toBe("/configuracion/quirofano/colegiada");
-    expect(buscarAjustes("servicios que pueden usar")[0]?.href).toBe(
-      "/configuracion/quirofano/colegiada",
-    );
+    // S5: horario, reglas y salas viven en UN lugar: Quirófano › Salas y horario.
+    for (const q of [
+      "espacios por turno",
+      "servicios que pueden usar",
+      "tiempo de sala",
+      "fin aprovechable",
+      "sala propia",
+      "ofrecer los espacios",
+      "cerrar una sala por fecha",
+    ])
+      expect(buscarAjustes(q)[0]?.href, q).toBe("/configuracion/quirofano/salas");
+    expect(buscarAjustes("espacio extra")[0]?.donde).toBe("Quirófano › Salas y horario");
+    // Lo que se retiró ya no se encuentra.
+    for (const q of ["sala fija", "semana tipo", "preparación de sala"])
+      expect(buscarAjustes(q), q).toEqual([]);
+    expect(AJUSTES.filter((a) => a.titulo === "Espacios por turno")).toHaveLength(1);
     expect(buscarAjustes("mi cuenta")[0]?.href).toBe("/configuracion/cuenta");
     // Nada del buscador lleva ya a la configuración de antes del quirófano.
     expect(AJUSTES.some((a) => a.href.startsWith("/quirofano/configuracion"))).toBe(false);

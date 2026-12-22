@@ -18,7 +18,6 @@ import { fallo as falloPersonas, SIN_MODERADOR } from "./colegiada-personas-oper
 import { leerEstadoColegiada } from "./colegiada";
 import { fallo as falloTablero } from "./colegiada-tablero-operaciones";
 import {
-  leerCirugiasFuturasEnSala,
   leerConfiguracionQuirofano,
   leerDuenoDelTramo,
   leerUsoServicioHospital,
@@ -517,11 +516,6 @@ describe("Lecturas de Quirófano sobre codigoDeSqlstate = las de antes", () => {
       nombre: "leerUsoServicioHospital",
       nuevo: () => leerUsoServicioHospital(cliente, ID),
       antes: lectura(["P0002", "42501"], "No se pudo revisar el servicio."),
-    },
-    {
-      nombre: "leerCirugiasFuturasEnSala",
-      nuevo: () => leerCirugiasFuturasEnSala(cliente, SALA),
-      antes: lectura(["P0002", "42501"], "No se pudo revisar la sala."),
     },
     {
       nombre: "leerMisPendientes",

@@ -234,12 +234,34 @@
   padding-top: 8px;
 }
 .cm-regla-k {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1 1 220px;
+  min-width: 0;
+  font-size: 16px;
+  line-height: 21px;
+}
+.cm-regla-k b {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  flex: 1 1 200px;
-  min-width: 0;
-  font-size: 16px;
+  font-weight: 500;
+}
+.cm-regla-k small {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--color-texto-secundario);
+}
+/* «Incluida»: un estado, no un botón. */
+.cm-estado {
+  flex: none;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--color-relleno);
+  color: var(--color-texto-secundario);
+  font-size: 14px;
+  font-weight: 600;
 }
 
 /* ── Salas ───────────────────────────────────────────────────────────────── */
@@ -256,8 +278,19 @@
 .cm-sala-cabeza {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   flex-wrap: wrap;
-  gap: 6px 10px;
+  gap: 8px 12px;
+}
+.cm-sala-nombre {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  min-width: 0;
+}
+.cm-sala-nombre h3 {
+  overflow-wrap: anywhere;
 }
 .cm-sala-cabeza h3 {
   margin: 0;
@@ -590,4 +623,302 @@ button.cm-icono-boton:focus-visible {
 .cm-siglas > :first-child {
   flex: 1;
   min-width: 0;
+}
+
+/* ── Salas y horario (S5) ────────────────────────────────────────────────── */
+.cm-pie {
+  margin: 0 4px;
+  font-size: 13px;
+  line-height: 18px;
+}
+/* Renglón que lleva a otro grupo (Colegiada › Salas y horario). */
+.cm-ir {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--color-superficie);
+  box-shadow: 0 0 0 0.5px var(--color-separador);
+  color: var(--color-texto);
+  text-decoration: none;
+  transition: transform var(--duracion-instante) ease-out;
+}
+.cm-ir:active {
+  transform: scale(0.99);
+}
+.cm-ir:focus-visible {
+  outline: 2px solid var(--color-foco);
+  outline-offset: 2px;
+}
+.cm-ir-icono {
+  flex: none;
+  color: var(--color-acento);
+}
+.cm-ir-k {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 16px;
+  line-height: 21px;
+}
+.cm-ir-k b {
+  font-weight: 500;
+}
+.cm-ir-k small {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--color-texto-secundario);
+}
+.cm-ir-flecha {
+  flex: none;
+  color: var(--color-texto-terciario);
+}
+/* Botón de solo icono con su pista (sin el title del navegador). */
+.cm-ib {
+  flex: none;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-relleno-suave);
+  color: var(--color-texto-secundario);
+  cursor: pointer;
+  transition: transform var(--duracion-instante) ease-out;
+}
+.cm-ib::before {
+  /* Área de toque de 44 px. */
+  content: "";
+  position: absolute;
+  inset: -6px;
+}
+.cm-ib:active {
+  transform: scale(0.94);
+}
+.cm-ib:focus-visible {
+  outline: 2px solid var(--color-foco);
+  outline-offset: 2px;
+}
+@media (hover: hover) {
+  [data-cm-pista]:hover::after,
+  [data-cm-pista]:focus-visible::after {
+    content: attr(data-cm-pista);
+    position: absolute;
+    left: 50%;
+    top: calc(100% + 6px);
+    z-index: 40;
+    transform: translateX(-50%);
+    padding: 5px 9px;
+    border-radius: 9px;
+    white-space: nowrap;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--color-texto);
+    background: var(--color-superficie-elevada);
+    box-shadow: var(--shadow-flotante);
+    pointer-events: none;
+    animation: cm-pista 0.15s ease-out 0.15s both;
+  }
+  [data-cm-pista-der]:hover::after,
+  [data-cm-pista-der]:focus-visible::after {
+    left: auto;
+    right: 0;
+    transform: none;
+  }
+}
+@keyframes cm-pista {
+  from {
+    opacity: 0;
+  }
+}
+.cm-duena {
+  background: var(--cm-serv);
+  color: light-dark(#fff, #1c1c1e);
+  font-weight: 700;
+}
+/* Lo que es la sala, en llano: propia (azul, candado) o de la colegiada (gris). */
+.cm-etiqueta {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--color-relleno-suave);
+  color: var(--color-texto-secundario);
+}
+.cm-etiqueta > svg {
+  flex: none;
+  margin-top: 2px;
+}
+.cm-etiqueta > span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 19px;
+}
+.cm-etiqueta b {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--color-texto);
+}
+.cm-etiqueta[data-etiqueta-sala="propia"] {
+  background: var(--color-acento-suave);
+  color: var(--color-acento);
+}
+.cm-etiqueta[data-etiqueta-sala="propia"] b {
+  color: var(--color-acento);
+}
+.cm-bloque {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding-top: 12px;
+  border-top: 0.5px solid var(--color-separador);
+}
+.cm-bloque > .cm-sub {
+  margin-top: 0;
+}
+.cm-sub-columna {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+}
+.cm-sub-fila {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.cm-horas {
+  font-size: 13px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-texto-secundario);
+  overflow-wrap: anywhere;
+}
+.cm-sub-acciones {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.cm-sub-nota {
+  font-size: 13px;
+  font-weight: 400;
+}
+.cm-cerrar-dia {
+  gap: 4px;
+}
+.cm-interruptor-k {
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--color-texto);
+}
+.cm-cierres {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cm-cierre {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 6px 0;
+  min-width: 0;
+}
+.cm-cierre + .cm-cierre {
+  border-top: 0.5px solid var(--color-separador);
+}
+.cm-cerrada {
+  flex: none;
+  padding: 3px 9px;
+  border-radius: 8px;
+  background: var(--color-relleno);
+  color: var(--color-texto-secundario);
+  font-size: 13px;
+  font-weight: 600;
+}
+.cm-cierre-k {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 15px;
+  line-height: 20px;
+}
+.cm-cierre-k b {
+  font-weight: 500;
+}
+.cm-cierre-k small {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--color-texto-secundario);
+  overflow-wrap: anywhere;
+}
+.cm-quitar {
+  align-items: flex-end;
+}
+.cm-rojo {
+  color: var(--color-rojo-texto);
+}
+.cm-ya-no {
+  margin: 0;
+  padding: 4px 14px;
+  list-style: none;
+  gap: 0;
+}
+.cm-ya-no li {
+  display: flex;
+  flex-direction: column;
+  padding: 8px 0;
+  font-size: 14px;
+  line-height: 19px;
+  color: var(--color-texto-secundario);
+}
+.cm-ya-no li + li {
+  border-top: 0.5px solid var(--color-separador);
+}
+.cm-ya-no s {
+  font-weight: 600;
+  color: var(--color-texto);
+}
+@container cm (max-width: 559px) {
+  .cm-segmento {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+}
+.cm-bloque > .cm-pie {
+  margin: 0;
+}
+.cm-sub-acciones > .cm-cerrar-dia {
+  margin-left: auto;
+  margin-right: -8px;
+}
+/* A 320 px «Igual que el hospital» no cabe en medio segmento: da vuelta en dos renglones, entero. */
+@container cm (max-width: 359px) {
+  .cm-segmento {
+    height: auto;
+    min-height: 34px;
+  }
+  .cm-segmento > label {
+    padding: 4px 6px;
+    white-space: normal;
+    line-height: 1.15;
+    text-align: center;
+  }
+  .cm-segmento .truncate {
+    overflow: visible;
+    white-space: normal;
+    text-overflow: clip;
+  }
 }

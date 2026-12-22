@@ -607,14 +607,22 @@ export async function guardarHorario(
 
 export async function guardarReglas(
   cliente: ClienteSupabase,
-  d: { espaciosPorTurno: number; extraSiSobranMin: number; version?: number },
+  d: {
+    espaciosPorTurno: number;
+    extraSiSobranMin: number;
+    /** Tiempo de sala de fábrica (30–600); sin él no cambia. */
+    tiempoSalaMin?: number;
+    version?: number;
+  },
 ): Promise<ResultadoMesa> {
   if (!enteroEntre(d?.espaciosPorTurno, 1, 6) || !enteroEntre(d.extraSiSobranMin, 0, 720))
     return DATOS;
+  if (d.tiempoSalaMin !== undefined && !enteroEntre(d.tiempoSalaMin, 30, 600)) return DATOS;
   const { error } = await cliente.schema("app").rpc("fn_mesa_guardar_reglas", {
     p_espacios: d.espaciosPorTurno,
     p_extra_min: d.extraSiSobranMin,
     p_version: version(d.version),
+    p_tiempo_sala: d.tiempoSalaMin,
   });
   if (error) return fallo(error);
   return { ok: true, avisos: [] };
