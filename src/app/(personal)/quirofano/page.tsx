@@ -20,6 +20,8 @@ import {
   leerUrgenciasDeLaGuardia,
   type UrgenciasDeLaGuardia as DatosUrgencias,
 } from "@/lib/datos/quirofano/urgencias";
+import { cargarMiServicio } from "@/lib/datos/quirofano/mi-servicio/carga";
+import { ConmutadorMiServicio } from "@/componentes/quirofano/mi-servicio/telefono/ConmutadorMiServicio";
 import { capturaDeLaPeticion, leerQuien } from "../_piso/datos";
 import { CargandoPiso, MarcoPiso } from "../_piso/MarcoPiso";
 import { TableroConectado } from "./TableroConectado";
@@ -103,20 +105,31 @@ async function Contenido({
   const { data: huella } = await cliente
     .schema("app")
     .rpc("quirofano_version", { p_desde: desde, p_hasta: hasta });
-  const [tablero, piso, externa, vigencias, publicaciones, suspendidas, sinCierre, sinCodigo] =
-    await Promise.all([
-      leerTableroServicio(cliente, desde, hasta),
-      leerColaPiso(cliente),
-      leerColaExterna(cliente).catch(() => []),
-      leerVigenciasExterna(cliente).catch(() => null),
-      // Publicar el día (Q3A): qué días del rango ya se publicaron y qué cambió después.
-      leerPublicaciones(cliente, desde, hasta).catch(() => null),
-      leerColaSuspendidas(cliente).catch(() => []),
-      // «Sin cierre registrado» (Q3B): la lista es del jefe y su suplente.
-      quien.esJefe ? leerSinCierre(cliente).catch(() => []) : Promise.resolve([]),
-      // 1138: lo programado antes de pedir el código (jefe y suplente lo completan).
-      quien.esJefe ? leerCirugiasSinCodigo(cliente).catch(() => []) : Promise.resolve([]),
-    ]);
+  const [
+    tablero,
+    piso,
+    externa,
+    vigencias,
+    publicaciones,
+    suspendidas,
+    sinCierre,
+    sinCodigo,
+    carga,
+  ] = await Promise.all([
+    leerTableroServicio(cliente, desde, hasta),
+    leerColaPiso(cliente),
+    leerColaExterna(cliente).catch(() => []),
+    leerVigenciasExterna(cliente).catch(() => null),
+    // Publicar el día (Q3A): qué días del rango ya se publicaron y qué cambió después.
+    leerPublicaciones(cliente, desde, hasta).catch(() => null),
+    leerColaSuspendidas(cliente).catch(() => []),
+    // «Sin cierre registrado» (Q3B): la lista es del jefe y su suplente.
+    quien.esJefe ? leerSinCierre(cliente).catch(() => []) : Promise.resolve([]),
+    // 1138: lo programado antes de pedir el código (jefe y suplente lo completan).
+    quien.esJefe ? leerCirugiasSinCodigo(cliente).catch(() => []) : Promise.resolve([]),
+    // «Mi servicio» por bloques en el teléfono y el plegable (S3): las salas propias.
+    cargarMiServicio(cliente, { vista: vista ?? null, fecha: fechaPedida }),
+  ]);
   if (!tablero || !tablero.servicio_hospital)
     return <SinQuirofano quien={quien} urgencias={urgencias} />;
   // Cerradas de un internado sin «¿Cómo sale?» (las de antes de 0964): «Falta decir cómo sale».
@@ -131,49 +144,61 @@ async function Contenido({
       (tablero.cirugias ?? []).filter((c) => c.estado !== "realizada").map((c) => c.cirugia_id),
     ).catch(() => new Set<string>()),
   ]);
+  const botonUrgencias = urgencias ? (
+    <BotonUrgencias
+      zona={urgencias.zona}
+      guardiaTexto={urgencias.guardiaTexto}
+      urgencias={urgencias.urgencias}
+      sinCerrar={urgencias.sinCerrar}
+    />
+  ) : null;
   return (
     <MarcoPiso activo={RUTA_QUIROFANO} quien={quien} enVivo={{ yo: null }}>
       <div className="qy-pantalla">
-        <TableroConectado
-          tablero={tablero}
-          piso={piso}
-          externa={externa}
-          suspendidas={suspendidas}
-          sinComoSale={[...sinComoSale]}
-          hojasImpresas={[...hojasImpresas]}
-          reglas={
-            vigencias
-              ? {
-                  vigencias: vigencias.vigencias,
-                  espera: vigencias.espera,
-                  prolongada: vigencias.prolongada,
-                }
-              : undefined
-          }
-          publicaciones={publicaciones}
-          huella={typeof huella === "string" ? huella : null}
-          fechaInicial={centro}
-          vistaInicial={vista}
+        <ConmutadorMiServicio
+          carga={carga}
+          programar={programar}
           solicitaExterna={puedeSolicitarExterna(quien.tipo)}
-          programarInicial={programar}
-          urgencias={
-            urgencias ? (
-              <BotonUrgencias
-                zona={urgencias.zona}
-                guardiaTexto={urgencias.guardiaTexto}
-                urgencias={urgencias.urgencias}
-                sinCerrar={urgencias.sinCerrar}
-              />
-            ) : null
-          }
+          urgencias={botonUrgencias}
           extrasBarra={
             <>
               <BotonSinCierre lista={sinCierre} zona={tablero.zona} />
               <BotonSinCodigo lista={sinCodigo} />
             </>
           }
-          colegiadaTelefono={quien.esJefe ? <BotonColegiada /> : null}
-        />
+        >
+          <TableroConectado
+            tablero={tablero}
+            piso={piso}
+            externa={externa}
+            suspendidas={suspendidas}
+            sinComoSale={[...sinComoSale]}
+            hojasImpresas={[...hojasImpresas]}
+            reglas={
+              vigencias
+                ? {
+                    vigencias: vigencias.vigencias,
+                    espera: vigencias.espera,
+                    prolongada: vigencias.prolongada,
+                  }
+                : undefined
+            }
+            publicaciones={publicaciones}
+            huella={typeof huella === "string" ? huella : null}
+            fechaInicial={centro}
+            vistaInicial={vista}
+            solicitaExterna={puedeSolicitarExterna(quien.tipo)}
+            programarInicial={programar}
+            urgencias={botonUrgencias}
+            extrasBarra={
+              <>
+                <BotonSinCierre lista={sinCierre} zona={tablero.zona} />
+                <BotonSinCodigo lista={sinCodigo} />
+              </>
+            }
+            colegiadaTelefono={quien.esJefe ? <BotonColegiada /> : null}
+          />
+        </ConmutadorMiServicio>
       </div>
     </MarcoPiso>
   );
