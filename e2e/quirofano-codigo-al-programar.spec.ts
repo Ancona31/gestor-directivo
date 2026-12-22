@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { colisiones } from "./apoyo/colisiones";
-import { abrirPorProgramar, salirDelCajon } from "./apoyo/mi-servicio";
+import { abrirPorProgramar, chipDe, filaDeCola, soltarEn } from "./apoyo/mi-servicio";
 import { completarProtocolo, pacienteEn } from "./apoyo/salidas";
 import {
   clienteAnonimo,
@@ -99,6 +99,8 @@ async function sembrar(): Promise<Escenario> {
     expect(error).toBeNull();
     salas.push(uuid(String(data)));
   }
+  // Sala fija → sala propia (chips de un solo servicio), como la conversión de 1200.
+  psql(`select app.ms_convertir_fijas('${unidadId}')`);
   const hoy = fecha(psql(`select app.hoy_de_la_unidad('${unidadId}')`));
   const lunes = fecha(psql(`select app.lunes_de('${hoy}'::date) + 7`));
   // La colegiada de la semana que viene, en la carga.
@@ -188,24 +190,6 @@ async function entrarJefe(page: Page, j: Jefatura) {
   await expect(page).toHaveURL(/\/jefatura$/, { timeout: 20_000 });
 }
 
-const centro = async (l: Locator) => {
-  const b = (await l.boundingBox())!;
-  return { x: b.x + b.width / 2, y: b.y + Math.min(b.height / 2, 30) };
-};
-
-async function arrastrar(page: Page, desde: Locator, hasta: Locator) {
-  await desde.scrollIntoViewIfNeeded();
-  const a = await centro(desde);
-  await page.mouse.move(a.x, a.y);
-  await page.mouse.down();
-  await page.mouse.move(a.x + 12, a.y + 8, { steps: 3 });
-  await salirDelCajon(page, desde, a.y);
-  await hasta.scrollIntoViewIfNeeded().catch(() => {});
-  const b = await centro(hasta);
-  await page.mouse.move(b.x, b.y, { steps: 12 });
-  await page.mouse.up();
-}
-
 /** Lo guardado en la cirugía de la estancia: «código|complemento». */
 const operacionDe = (estancia: string) =>
   psql(`select coalesce(c.procedimiento_planeado_cie9, '') || '|' || coalesce(c.procedimiento_planeado_texto, '')
@@ -219,15 +203,8 @@ async function pedirOperacion(page: Page, hoja: Locator): Promise<string> {
   const bloque = hoja.locator("[data-codigo-operacion]");
   await expect(bloque).toBeVisible();
   await expect(bloque.getByRole("combobox")).toHaveValue(TRATAMIENTO);
-  await hoja
-    .getByRole("group", { name: "Tiempo de sala" })
-    .getByRole("button", { name: "1 h", exact: true })
-    .click();
-  const programar = hoja.getByRole("button", { name: "Programar", exact: true });
+  const programar = hoja.getByRole("button", { name: /^(Programar|Guardar y seguir)$/ });
   await expect(programar).toBeDisabled();
-  await expect(hoja.locator("[data-falta-codigo]")).toHaveText(
-    "Falta elegir el código de la operación.",
-  );
   // Las opciones salen solas (sin teclear): nada se elige solo.
   const opcion = bloque.locator('[role="option"]').first();
   await expect(opcion).toBeVisible({ timeout: 15_000 });
@@ -236,16 +213,12 @@ async function pedirOperacion(page: Page, hoja: Locator): Promise<string> {
   // Lo de Piso se ofrece al complemento con un toque; el complemento empieza vacío.
   const complemento = bloque.getByRole("textbox", { name: /Complemento/ });
   await expect(complemento).toHaveValue("");
-  await expect(hoja.locator("[data-falta-codigo]")).toContainText(
-    "Falta el complemento de la operación",
-  );
   await expect(programar).toBeDisabled();
   await expect(bloque.locator("[data-resto-complemento]")).toContainText(
     `También escribiste: ${TRATAMIENTO}`,
   );
   await bloque.getByRole("button", { name: "Añadir al complemento" }).click();
   await expect(complemento).toHaveValue(TRATAMIENTO);
-  await expect(hoja.locator("[data-falta-codigo]")).toHaveCount(0);
   await expect(programar).toBeEnabled();
   return codigo;
 }
@@ -261,50 +234,32 @@ test.describe("el código se pide al programar (1138)", () => {
     await page.goto(`/quirofano?vista=semana&fecha=${e.lunes}`);
     await expect(page.getByRole("heading", { level: 1, name: "Mi servicio" })).toBeVisible();
 
-    // 1. Por arrastre: la hoja pide la operación antes de dar fecha.
-    await abrirPorProgramar(page);
-    await arrastrar(
-      page,
-      page.locator(`[data-fila-cola="${arrastre.estancia}"]`),
-      page.locator(`[data-celda="${e.lunes}|${e.sala1}|matutino"]`),
-    );
-    const hoja = page.getByRole("dialog", { name: "Programar" });
+    // 1. Por arrastre: al soltar en el espacio se pide la operación antes de dar fecha.
+    await abrirPorProgramar(page, "piso");
+    await soltarEn(page, filaDeCola(page, arrastre.estancia), `${e.sala1}|${e.lunes}|matutino|1`);
+    const hoja = page.getByRole("dialog", { name: "Falta el código" });
     await expect(hoja).toBeVisible();
-    // Antes del lugar: lo primero que se ve es la operación.
-    const yOperacion = (await hoja.locator("[data-codigo-operacion]").boundingBox())!.y;
-    const yFecha = (await hoja.getByLabel("Fecha").boundingBox())!.y;
-    expect(yOperacion).toBeLessThan(yFecha);
-    // El diagnóstico ya trae código y complemento de Piso: se muestra, no se pide.
+    // El diagnóstico ya trae código y complemento de Piso: no se pide.
     await expect(hoja.locator("[data-codigo-diagnostico]")).toHaveCount(0);
-    await expect(hoja).toContainText("S52.5");
     const codigo = await pedirOperacion(page, hoja);
+    expect(await colisiones(page), "1280 · hoja con la operación").toEqual([]);
     await hoja.getByRole("button", { name: "Programar", exact: true }).click();
-    await expect(hoja).toBeHidden();
+    await expect(hoja).toHaveCount(0);
     await expect.poll(() => operacionDe(arrastre.estancia)).toBe(`${codigo}|${TRATAMIENTO}`);
-    // El tablero lo pinta con su código y su complemento.
-    const tarjeta = page.locator(".qx-cx[data-cirugia]", { hasText: arrastre.nombre });
-    await expect(tarjeta).toContainText(codigo);
-    await expect(tarjeta).toContainText(TRATAMIENTO);
+    // El tablero lo pinta con su complemento.
+    await expect(page.locator("[data-ms-chip]", { hasText: TRATAMIENTO }).first()).toBeVisible();
 
-    // 2. Con código: la hoja es la de siempre (sin el bloque) y programa con la duración.
-    await abrirPorProgramar(page);
-    await arrastrar(
+    // 2. Con código: se programa sin preguntar nada.
+    await abrirPorProgramar(page, "piso");
+    await soltarEn(
       page,
-      page.locator(`[data-fila-cola="${e.conCodigo.estancia}"]`),
-      page.locator(`[data-celda="${e.lunes}|${e.sala1}|vespertino"]`),
+      filaDeCola(page, e.conCodigo.estancia),
+      `${e.sala1}|${e.lunes}|matutino|2`,
     );
-    await expect(hoja).toBeVisible();
-    await expect(hoja.locator("[data-pedir-codigo]")).toHaveCount(0);
-    await expect(hoja.locator("[data-falta-codigo]")).toHaveCount(0);
-    await hoja
-      .getByRole("group", { name: "Tiempo de sala" })
-      .getByRole("button", { name: "1 h", exact: true })
-      .click();
-    await hoja.getByRole("button", { name: "Programar", exact: true }).click();
-    await expect(hoja).toBeHidden();
     await expect
       .poll(() => operacionDe(e.conCodigo.estancia))
       .toBe("79.32|RAFI de radio distal con placa volar");
+    await expect(hoja).toHaveCount(0);
 
     // 3. «Sin código»: la ya programada sin código se completa con la misma pieza.
     const pildora = page.locator("[data-sin-codigo]");
@@ -331,25 +286,23 @@ test.describe("el código se pide al programar (1138)", () => {
     await page.keyboard.press("Escape");
     await expect(page.locator("[data-sin-codigo]")).toHaveCount(0);
 
-    // 4. Por toque en el teléfono: el paciente, el turno y la hoja pide la operación.
+    // 4. Por toque en el teléfono: el paciente, el espacio y se pide la operación.
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`/quirofano?vista=dia&fecha=${masDias(e.lunes, 1)}`);
-    await page.locator(".qy-flotantes [data-boton-por-programar]").click();
-    await expect(page.locator("[data-cajon]")).toHaveAttribute("data-abierto", "");
-    await page.waitForTimeout(450);
-    await page.locator(`[data-cajon] [data-fila-cola="${toque.estancia}"]`).click();
-    await expect(page.getByText(/Toca un turno para/)).toBeVisible();
-    const hueco = page
-      .locator(`[data-celda="${masDias(e.lunes, 1)}|${e.sala1}|matutino"] [data-hueco]`)
-      .first();
-    await hueco.scrollIntoViewIfNeeded();
-    await hueco.click();
+    await abrirPorProgramar(page, "piso");
+    await filaDeCola(page, toque.estancia).click();
+    await expect(page.locator("[data-ms-toma='colocar']")).toContainText(toque.nombre);
+    await page
+      .locator(
+        `[data-ms-libre="${e.sala1}|${masDias(e.lunes, 1)}|matutino|1"][data-ms-destino="ok"]`,
+      )
+      .click();
     await expect(hoja).toBeVisible();
     const codigo2 = await pedirOperacion(page, hoja);
     await page.waitForTimeout(300);
     expect(await colisiones(page), "390 · hoja con la operación").toEqual([]);
-    await hoja.getByRole("button", { name: "Programar", exact: true }).click();
-    await expect(hoja).toBeHidden();
+    await hoja.getByRole("button", { name: "Guardar y seguir" }).click();
+    await expect(hoja).toHaveCount(0);
     await expect.poll(() => operacionDe(toque.estancia)).toBe(`${codigo2}|${TRATAMIENTO}`);
   });
 
@@ -397,27 +350,14 @@ test.describe("el código se pide al programar (1138)", () => {
     const hora =
       psql(`select to_char(inicio at time zone app.zona_horaria_unidad(unidad_id), 'HH24:MI')
                          from public.programaciones_quirofano where id = '${prog}'`);
-    // «Mi servicio» la pinta en su sala, a la hora que calculó la mesa.
+    // «Mi servicio» la muestra en la franja «En la colegiada» (lectura), a la hora de la mesa.
     await page.goto(`/quirofano?vista=dia&fecha=${e.lunes}`);
-    const tarjeta = page.locator(`[data-cirugia="${prog}"]`).first();
-    await tarjeta.scrollIntoViewIfNeeded();
-    await expect(tarjeta).toBeVisible();
-    await expect(tarjeta).toContainText(hora);
-  });
-
-  test("cero colisiones de la hoja con y sin el bloque: 390, 820, 1280 y 1440, claro y oscuro", async ({
-    browser,
-  }) => {
-    test.setTimeout(480_000);
-    const e = await sembrar();
-    for (const tema of ["light", "dark"] as const)
-      for (const [ancho, alto] of [
-        [390, 844],
-        [820, 1180],
-        [1280, 900],
-        [1440, 900],
-      ] as const)
-        await revisarHoja(browser, e, tema, ancho, alto);
+    const franja = page
+      .locator(`[data-ms-franja="${prog}"], [data-ms-colegiada="${prog}"]`)
+      .first();
+    await expect(franja).toBeVisible();
+    await expect(franja).toContainText(hora);
+    await expect(chipDe(page, colegiada.nombre)).toHaveCount(0);
   });
 });
 
@@ -426,73 +366,3 @@ const masDias = (f: string, n: number) => {
   d.setUTCDate(d.getUTCDate() + n);
   return d.toISOString().slice(0, 10);
 };
-
-/** Abre la hoja del paciente (por toque) en ese ancho y tema; revisa y, si se pide, fotografía. */
-async function revisarHoja(
-  browser: Browser,
-  e: Escenario,
-  tema: "light" | "dark",
-  ancho: number,
-  alto: number,
-) {
-  const contexto = await browser.newContext({
-    viewport: { width: ancho, height: alto },
-    deviceScaleFactor: 2,
-    colorScheme: tema,
-    hasTouch: ancho < 600,
-    extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
-  });
-  const page = await contexto.newPage();
-  try {
-    await entrarJefe(page, e.j);
-    for (const [quien, nombre] of [
-      [e.sinCodigo[0].estancia, "con-operacion"],
-      [e.conCodigo.estancia, "de-siempre"],
-    ] as const) {
-      // Como desde el censo: llega tomado y se toca el primer turno libre.
-      await page.goto(`/quirofano?programar=${quien}`);
-      await expect(page.getByText(/Toca un turno para/)).toBeVisible({ timeout: 30_000 });
-      const destino = page.locator('[data-celda][data-destino="ok"]').first();
-      await expect(destino).toBeVisible();
-      await destino.click();
-      const hoja = page.getByRole("dialog", { name: "Programar" });
-      await expect(hoja).toBeVisible();
-      await hoja
-        .getByRole("group", { name: "Tiempo de sala" })
-        .getByRole("button", { name: "1 h", exact: true })
-        .click();
-      if (nombre === "con-operacion") {
-        await expect(hoja.locator("[data-codigo-operacion] [role='option']").first()).toBeVisible({
-          timeout: 15_000,
-        });
-      } else {
-        await expect(hoja.locator("[data-pedir-codigo]")).toHaveCount(0);
-      }
-      await page.waitForTimeout(400);
-      const donde = `${ancho} · ${tema} · ${nombre}`;
-      expect(await colisiones(page), donde).toEqual([]);
-      // Sin desplazamiento de lado; la hoja se desplaza por dentro.
-      expect(
-        await page.evaluate(
-          () => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1,
-        ),
-        donde,
-      ).toBe(true);
-      const dir = process.env.CAPTURAS_DIR;
-      // La foto, desde arriba de la hoja (donde va la operación).
-      await hoja.locator("[data-hoja-programar]").evaluate((el) => {
-        for (let x: Element | null = el; x; x = x.parentElement)
-          if (x.scrollHeight > x.clientHeight + 1) x.scrollTop = 0;
-      });
-      await page.waitForTimeout(300);
-      if (dir && (ancho === 390 || ancho === 1280))
-        await page.screenshot({
-          path: `${dir}/hoja-${nombre}-${ancho}-${tema === "light" ? "claro" : "oscuro"}.png`,
-        });
-      await hoja.getByRole("button", { name: "Cancelar" }).last().click();
-      await expect(hoja).toBeHidden();
-    }
-  } finally {
-    await contexto.close();
-  }
-}

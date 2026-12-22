@@ -13,7 +13,7 @@ import { RanuraRequisitos } from "../mesa/RanuraRequisitos";
 import { BotonTurnoCompleto, PasoDuracion } from "../mesa/TiempoDeSala";
 import { diaCortoTitulo, jornadaDeFecha } from "../mesa/util";
 import { useMiServicio } from "./contexto";
-import { CodigoFichaMs, DatosFichaMs } from "./DatosFichaMs";
+import { CodigoFichaMs, DatosFichaMs, FaltaComoSaleMs } from "./DatosFichaMs";
 import { HojasQuirurgicasMs } from "./DiaPublicacion";
 import { claveTurnoMs, cirugiasDe, duracionCorta } from "./util";
 
@@ -127,7 +127,7 @@ export function FichaMs({ cirugia: c, alCerrar }: { cirugia: CirugiaMs; alCerrar
               }
             />
           ) : null}
-          {suya && m.puede && viva && c.fecha <= m.hoy ? (
+          {suya && viva && c.fecha <= m.hoy ? (
             <EnlaceTransicion
               href={`${RUTA_CIERRE}/${c.cirugiaId}`}
               transicion="avanzar"
@@ -175,6 +175,7 @@ export function FichaMs({ cirugia: c, alCerrar }: { cirugia: CirugiaMs; alCerrar
             <span>{a}</span>
           </p>
         ))}
+        <FaltaComoSaleMs cirugia={c} sinComoSale={m.carga.sinComoSale} />
         {suya ? (
           <CodigoFichaMs cirugia={c} puede={m.puede && viva} alGuardar={m.refrescar} />
         ) : null}

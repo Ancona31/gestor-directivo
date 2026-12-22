@@ -17,8 +17,8 @@ import {
 /**
  * S4 · «Mi servicio» por bloques: préstamos, la sala propia en la mesa y la junta abierta, contra el
  * Supabase local con datos ficticios (cada prueba siembra su hospital; todo es de la semana que
- * viene). El tablero nuevo de «Mi servicio» lo arman S1/S3: aquí las piezas de préstamo se montan en
- * la ruta de muestra `/muestra/prestamos?vivo=1` sobre la semana REAL de la sesión.
+ * viene), en el tablero real de «Mi servicio» (escritorio) y en la mesa. El teléfono va en
+ * `mi-servicio-integracion.spec.ts`.
  *  1. Ortopedia (dueña de la Sala 1, propia) presta un espacio → «Prestado · libre en la mesa»;
  *     «Deshacer» lo recupera y se vuelve a prestar.
  *  2. En la mesa, Urología (médico con PIN, fuera de los chips de la Sala 1) ve lo prestado como «+»
@@ -188,7 +188,7 @@ async function capturar(page: Page, nombre: string) {
   await page.screenshot({ path: `${CAPTURAS}/${nombre}.png` });
 }
 
-const muestra = (e: Escenario) => `/muestra/prestamos?vivo=1&lunes=${e.lunes}`;
+const tablero = (e: Escenario) => `/quirofano?vista=semana&fecha=${e.lunes}`;
 const prestamoVivo = (e: Escenario) =>
   psql(`select coalesce(string_agg(espacio || ':' || (tomado_en is not null)::text, ','), '')
           from public.mesa_prestamos
@@ -206,7 +206,7 @@ test.describe("mesa · préstamos, sala propia y junta abierta (S4)", () => {
     // 1) Ortopedia presta el espacio desde sus piezas de «Mi servicio».
     const orto = await contexto(browser);
     await entrarJefe(orto.page, e.j);
-    await orto.page.goto(muestra(e));
+    await orto.page.goto(tablero(e));
     const libre = orto.page.locator(`[data-ms-libre="${e.salas[0]}|${e.dia}|matutino|2"]`);
     await expect(libre).toBeVisible({ timeout: 30_000 });
     await libre.click();
@@ -222,7 +222,7 @@ test.describe("mesa · préstamos, sala propia y junta abierta (S4)", () => {
     await expect(celda).toContainText("Libre en la mesa");
     expect(prestamoVivo(e)).toBe("2:false");
     // «Deshacer» lo recupera; se vuelve a prestar.
-    await orto.page.getByRole("button", { name: "Deshacer" }).click();
+    await orto.page.locator("[data-ms-deshacer]").click();
     await expect(celda).toHaveCount(0);
     await expect.poll(() => prestamoVivo(e)).toBe("");
     await libre.click();
@@ -239,7 +239,7 @@ test.describe("mesa · préstamos, sala propia y junta abierta (S4)", () => {
     await expect(ficha.getByRole("button", { name: "Recuperar" })).toBeEnabled();
     await capturar(orto.page, "2-ficha-prestado");
     await ficha.locator(".ms-fp-pie").getByRole("button", { name: "Cerrar" }).click();
-    await sinScrollLateral(orto.page, "muestra 1440");
+    await sinScrollLateral(orto.page, "Mi servicio 1440");
 
     // 2) En la mesa, Urología ve lo prestado como «+» y lo no prestado con candado; lo toma.
     const uro = await contexto(browser);
@@ -303,6 +303,10 @@ test.describe("mesa · préstamos, sala propia y junta abierta (S4)", () => {
       /Junta abierta: solo los moderadores programan o mueven aquí/,
     );
     await capturar(uro.page, "6-junta-mesa-jefe");
+    // «Mi servicio» lo avisa y sigue normal; lo prestado no se recupera mientras sesiona.
+    await orto.page.reload();
+    await expect(orto.page.locator("[data-ms-junta]")).toContainText("Junta abierta");
+    await expect(orto.page.locator("[data-ms-libre]").first()).toBeVisible();
     // El moderador (jefe de Ortopedia): su sala propia lleva a «Mi servicio»; lo de Urología sí lo mueve.
     await orto.page.goto(`/quirofano/colegiada?semana=${e.lunes}&vista=dia&dia=${e.dia}`);
     await expect(orto.page.locator("[data-mesa-rejilla]")).toBeVisible({ timeout: 30_000 });
@@ -316,42 +320,5 @@ test.describe("mesa · préstamos, sala propia y junta abierta (S4)", () => {
     await capturar(orto.page, "7-junta-mesa-moderador");
     await orto.ctx.close();
     await uro.ctx.close();
-  });
-
-  test("piezas de préstamo en la muestra: 1440 y 390, claro y oscuro, sin desborde", async ({
-    browser,
-  }) => {
-    for (const [ancho, alto] of [
-      [1440, 900],
-      [390, 844],
-    ] as const)
-      for (const esquema of ["light", "dark"] as const) {
-        const { ctx, page } = await contexto(browser, ancho, alto, esquema);
-        await page.goto("/muestra/prestamos");
-        await expect(page.locator("[data-ms-prestado]")).toHaveCount(2);
-        await expect(page.locator("[data-ms-ofrecido='candado']")).toBeVisible();
-        await page.locator("label", { hasText: "Junta abierta" }).click();
-        await expect(page.locator("[data-ms-junta]")).toBeVisible();
-        await expect(page.locator("[data-ms-ofrecido='moderador']")).toBeVisible();
-        await quieto(page);
-        expect(await colisiones(page), `${ancho} ${esquema}`).toEqual([]);
-        await sinScrollLateral(page, `muestra ${ancho} ${esquema}`);
-        await capturar(page, `muestra-${ancho}-${esquema}`);
-        // La ficha: en la junta no se recupera (dice por qué).
-        await page.locator("[data-ms-prestado][data-estado='libre']").click();
-        await expect(
-          page.getByRole("dialog").getByRole("button", { name: "Recuperar" }),
-        ).toBeDisabled();
-        await expect(page.getByRole("dialog")).toContainText("Junta abierta");
-        await capturar(page, `muestra-ficha-${ancho}-${esquema}`);
-        await page.keyboard.press("Escape");
-        await page.locator("label", { hasText: "Semana" }).click();
-        await page.locator("[data-ms-libre]").first().click();
-        await expect(page.getByRole("dialog").locator("[data-ms-prestar]")).toBeVisible();
-        await quieto(page);
-        expect(await colisiones(page), `hoja ${ancho} ${esquema}`).toEqual([]);
-        await capturar(page, `muestra-hoja-${ancho}-${esquema}`);
-        await ctx.close();
-      }
   });
 });

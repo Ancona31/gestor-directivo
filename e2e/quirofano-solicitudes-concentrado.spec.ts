@@ -176,6 +176,8 @@ async function sembrar(): Promise<Sembrado> {
         select '${unidadId}', '${servicioId}', 'Sala 1', '{matutino,vespertino,nocturno}', true, h.id, false
           from public.servicios_hospital h
          where h.unidad_id = '${unidadId}' and h.servicio_argus_id = '${servicioId}' and h.quitado_en is null`);
+  // Sala fija → sala propia (chips de un solo servicio), como la conversión de 1200.
+  psql(`select app.ms_convertir_fijas('${unidadId}')`);
   const sala = uuid(
     psql(`select id from public.salas where servicio_id = '${servicioId}' limit 1`),
   );
@@ -486,19 +488,13 @@ test.describe("filtros, buscador, quitar de la cola y «Programar»", () => {
     const nombre = d.nombre(6);
     await filas(page).filter({ hasText: nombre }).first().click();
     await detalle.locator("[data-programar]").click();
-    await expect(page.getByText(`Toca un turno para ${nombre}`)).toBeVisible({ timeout: 30_000 });
+    const banda = page.locator("[data-ms-banda='tomada']");
+    await expect(banda).toContainText(nombre, { timeout: 30_000 });
     await expect.poll(() => page.url()).not.toContain("programar=");
-    const destino = page.locator('[data-celda][data-destino="ok"]').first();
+    const destino = page.locator('[data-ms-libre][data-ms-destino="ok"]').first();
     await expect(destino).toBeVisible();
     await destino.click();
-    const hoja = page.getByRole("dialog", { name: "Programar" });
-    await expect(hoja).toBeVisible();
-    await hoja
-      .getByRole("group", { name: "Tiempo de sala" })
-      .getByRole("button", { name: "2 h", exact: true })
-      .click();
-    await hoja.getByRole("button", { name: "Programar", exact: true }).click();
-    await expect(hoja).toBeHidden();
+    await expect(banda).toHaveCount(0);
     await expect
       .poll(() => psql(`select estado from public.cirugias where id = '${d.cirugias.get(nombre)}'`))
       .toBe("programada");

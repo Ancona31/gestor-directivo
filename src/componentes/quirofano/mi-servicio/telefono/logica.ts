@@ -38,6 +38,16 @@ export function turnosDeSalaDia(l: LecturaMiServicio, salaId: string, fecha: str
     .sort((a, b) => ordenTurno(a) - ordenTurno(b));
 }
 
+/**
+ * Los turnos que se pintan ese día: los que abre (y el que se cerró por fecha si otro sigue abierto);
+ * cerrada todo el día, uno solo («Cerrada»). Lo que la sala no abre no ocupa pantalla.
+ */
+export function turnosALaVista(l: LecturaMiServicio, salaId: string, fecha: string): TurnoMs[] {
+  const ts = turnosDeSalaDia(l, salaId, fecha);
+  if (ts.some((t) => t.abierto)) return ts.filter((t) => t.abierto || t.cerrado);
+  return ts.filter((t) => t.cerrado).slice(0, 1);
+}
+
 /** ¿La sala abre algún turno ese día (o está cerrada por fecha)? Si no, no se muestra. */
 export const salaAbreElDia = (l: LecturaMiServicio, salaId: string, fecha: string): boolean =>
   turnosDeSalaDia(l, salaId, fecha).some((t) => t.abierto || t.cerrado);

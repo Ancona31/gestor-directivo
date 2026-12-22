@@ -1,3 +1,4 @@
+import { chipDe } from "./apoyo/mi-servicio";
 import { randomUUID } from "node:crypto";
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 import { colisiones } from "./apoyo/colisiones";
@@ -62,6 +63,8 @@ async function sembrar(): Promise<Escenario> {
            where h.unidad_id = '${unidadId}' and h.servicio_argus_id = '${servicioId}' and h.quitado_en is null
           returning id`),
   );
+  // Sala fija → sala propia (chips de un solo servicio), como la conversión de 1200.
+  psql(`select app.ms_convertir_fijas('${unidadId}')`);
   const medicos = await Promise.all(
     j.medicos.map(async (nombre) => ({ id: await idDe(servicioId, nombre), nombre })),
   );
@@ -161,7 +164,7 @@ function contador() {
 async function detalleEnTablero(page: Page, dia: string, paciente: string) {
   await page.goto(`/quirofano?vista=dia&fecha=${dia}`);
   await expect(page.getByRole("heading", { level: 1, name: "Mi servicio" })).toBeVisible();
-  await page.locator(".qx-cx[data-cirugia]", { hasText: paciente }).first().click();
+  await chipDe(page, paciente).click();
 }
 
 test.describe("cierre sin trabajo doble (1280)", () => {
@@ -179,7 +182,7 @@ test.describe("cierre sin trabajo doble (1280)", () => {
 
     await entrarJefe(page, e.j);
     await detalleEnTablero(page, dia, nombre);
-    await page.getByRole("button", { name: "Cerrar a mano" }).click();
+    await page.locator("[data-ms-cierre]").click();
     await expect(page).toHaveURL(new RegExp(`/quirofano/cierre/${cirugia}$`));
     // «¿Se operó?» ya viene en Sí (su día llegó); la herida, nunca.
     await expect(
@@ -329,7 +332,7 @@ test.describe("cierre sin trabajo doble (1280)", () => {
     await despues.cerrar();
     await page.setViewportSize({ width: 1280, height: 900 });
     await detalleEnTablero(page, dia, nombre);
-    await expect(page.getByRole("button", { name: "Cerrar a mano" })).toHaveCount(0);
+    await expect(page.locator("[data-ms-cierre]")).toHaveCount(0);
     await expect(page.locator("[data-falta-como-sale]")).toHaveCount(0);
   });
 });

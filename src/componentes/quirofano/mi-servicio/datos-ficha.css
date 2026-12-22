@@ -11,7 +11,7 @@
 }
 .msd-fila {
   display: grid;
-  grid-template-columns: minmax(92px, max-content) minmax(0, 1fr);
+  grid-template-columns: 118px minmax(0, 1fr);
   gap: 4px 18px;
   align-items: center;
   font-size: 15px;
@@ -96,4 +96,26 @@
   font-size: 13.5px;
   font-weight: 600;
   color: var(--color-rojo-texto);
+}
+
+/* Lo que cambió después de publicar el día */
+.msd-cambios {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 10px;
+}
+.msd-aviso[data-tono="gris"] {
+  color: var(--color-texto-secundario);
+  background: var(--color-relleno);
+}
+.msd-boton {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 10px;
+  font-weight: 600;
+  color: var(--color-acento);
+  background: var(--color-superficie);
 }

@@ -6,6 +6,7 @@
  * Mismo cálculo que la mesa de la colegiada (cadena, suma, extra, turno completo, minuto 59): los tipos
  * de turno y cirugía extienden los de `../mesa/tipos`.
  */
+import type { PublicacionDia } from "../publicacion";
 import type {
   CirugiaMesa,
   CodigoMesa,
@@ -118,6 +119,8 @@ export interface LecturaMiServicio {
   faseJunta: FaseMesa;
   puedeProgramar: boolean;
   generadoEn: string;
+  /** Días publicados de la semana, con su versión y lo que cambió después (S6). */
+  publicaciones?: Record<string, PublicacionDia>;
 }
 
 export interface ItemColaMs {

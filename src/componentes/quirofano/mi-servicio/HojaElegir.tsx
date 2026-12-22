@@ -58,7 +58,7 @@ export function HojaElegir({
       descripcion={`${sala} · ${diaCortoTitulo(t.fecha).toLowerCase()} · ${rotuloTurno(t.turno, jornadaDeFecha(t.fecha))}${desde}`}
     >
       <div className="ms-hoja" data-ms-hoja="elegir">
-        <HojaPrestar turno={t} espacio={lugar.espacio} />
+        <HojaPrestar turno={t} espacio={lugar.espacio} alHecho={alCerrar} />
         {vacio ? (
           <div className="ms-hoja-fila">
             <span>Ocupar el turno completo</span>

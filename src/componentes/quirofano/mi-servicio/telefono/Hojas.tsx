@@ -21,7 +21,8 @@ import type {
 import { RUTA_CIERRE } from "@/lib/navegacion/bloques";
 import { RanuraRequisitos } from "../../mesa/RanuraRequisitos";
 import { BotonTurnoCompleto, PasoDuracion } from "../../mesa/TiempoDeSala";
-import { CodigoFichaMs, DatosFichaMs, PedirMaterialMs } from "../DatosFichaMs";
+import { CodigoFichaMs, DatosFichaMs, FaltaComoSaleMs, PedirMaterialMs } from "../DatosFichaMs";
+import { RetirarMs } from "../RetirarMs";
 import { HojaPrestar } from "../prestamos/HojaPrestar";
 import {
   colaVisible,
@@ -173,6 +174,15 @@ function RenglonCola({
       <span className="mt-item-du">{textoQuedan(dur)}</span>
     </button>
   );
+  if (alGuardar && no && i.cola === "externa")
+    return (
+      <>
+        {boton}
+        <div className="mst-q-pedir">
+          <RetirarMs item={i} alHecho={alGuardar} />
+        </div>
+      </>
+    );
   if (alGuardar && i.material === "falta_pedir" && i.ref.tipo === "estancia")
     return (
       <>
@@ -489,7 +499,9 @@ export function FichaTel({
   alCerrar,
   acciones,
   cirujanos,
+  sinComoSale,
 }: {
+  sinComoSale: readonly string[];
   cirujanos: readonly { id: string; nombre: string }[];
   cirugia: CirugiaMs | null;
   lectura: LecturaMiServicio;
@@ -565,6 +577,7 @@ export function FichaTel({
               </span>
             </p>
           ) : null}
+          <FaltaComoSaleMs cirugia={c} sinComoSale={sinComoSale} />
           {suya ? (
             <CodigoFichaMs
               cirugia={c}
@@ -685,7 +698,7 @@ export function FichaTel({
                 datosBoton={{ "data-ms-imprimir": c.programacionId }}
               />
             ) : null}
-            {lectura.puedeProgramar && c.estadoChip === "programada" && pasadoOHoy ? (
+            {suya && c.estadoChip === "programada" && pasadoOHoy ? (
               <EnlaceTransicion
                 href={`${RUTA_CIERRE}/${c.cirugiaId}`}
                 transicion="avanzar"

@@ -5,6 +5,12 @@ import { Icono } from "@/componentes/ui";
 import { HojaImprimirPDF } from "@/componentes/impresion/HojaImprimirPDF";
 import { fechaLarga } from "@/lib/dominio/quirofano/dia";
 import { textoMarca } from "@/lib/dominio/quirofano/mi-servicio/fechas";
+import {
+  porReimprimir,
+  textoCambio,
+  type PublicacionDia,
+} from "@/lib/dominio/quirofano/publicacion";
+import "./datos-ficha.css";
 
 const ruta = (q: Record<string, string>) =>
   `/api/quirofano/pdf?${new URLSearchParams(q).toString()}`;
@@ -72,7 +78,10 @@ export function EstadoDelDia({
   publicada,
   zona,
   pasado,
+  version = 1,
 }: {
+  /** Versión publicada (desde la 2 se dice). */
+  version?: number;
   publicada: string | null;
   zona: string;
   pasado: boolean;
@@ -82,11 +91,75 @@ export function EstadoDelDia({
       <span className="ms-tag" data-tono="verde" data-ms-estado-dia="publicada">
         <Icono nombre="cheque" tamano={11} grosor={2.6} />
         Publicada · {textoMarca(publicada, zona)}
+        {version > 1 ? ` · versión ${version}` : ""}
       </span>
     );
   return (
     <span className="ms-tag" data-ms-estado-dia="tentativa">
       {pasado ? "Sin publicar" : "Tentativa"}
     </span>
+  );
+}
+
+/** ¿Hay algo que publicar? (nada publicado con cirugías, o cambios después de publicar). */
+export const hayQuePublicar = (p: PublicacionDia | null, cirugias: number): boolean =>
+  p ? p.cambios.length > 0 : cirugias > 0;
+
+/**
+ * Lo que cambió después de publicar el día (Q3A): qué, desde dónde y «Reimprimir su hoja»; y las que ya
+ * no van. Nada si no hay cambios.
+ */
+export function CambiosDelDiaMs({
+  fecha,
+  publicacion,
+  puede,
+}: {
+  fecha: string;
+  publicacion: PublicacionDia | null;
+  puede: boolean;
+}) {
+  if (!publicacion) return null;
+  const cambios = porReimprimir(publicacion.cambios);
+  const quitadas = publicacion.cambios.filter((c) => c.tipo === "quitada");
+  if (!cambios.length && !quitadas.length) return null;
+  return (
+    <div className="msd-cambios" data-ms-cambios={fecha}>
+      {cambios.map((c) => (
+        <div key={c.programacionId} className="msd-aviso" data-cambio-publicado={c.programacionId}>
+          <Icono nombre="lapiz" tamano={16} />
+          <span>
+            <b>
+              {c.tipo === "nueva" ? "Se agregó después de publicar" : "Cambió después de publicar"}:{" "}
+              {c.paciente}
+            </b>
+            {c.tipo === "nueva" ? null : ` · ${textoCambio(c)}`}
+          </span>
+          {puede ? (
+            <HojasQuirurgicasMs
+              fecha={fecha}
+              programacion={c.programacionId}
+              disparador={
+                <button type="button" className="msd-boton" data-reimprimir={c.programacionId}>
+                  <Icono nombre="imprimir" tamano={15} />
+                  {c.tipo === "nueva" ? "Imprimir su hoja" : "Reimprimir su hoja"}
+                </button>
+              }
+            />
+          ) : null}
+        </div>
+      ))}
+      {quitadas.length ? (
+        <div className="msd-aviso" data-tono="gris" data-ms-quitadas="">
+          <Icono nombre="info" tamano={16} />
+          <span>
+            <b>Ya no van:</b>{" "}
+            {quitadas
+              .map((c) => (c.motivo ? `${c.paciente} (${c.motivo})` : c.paciente))
+              .join(" · ")}
+            . Su hoja impresa ya no aplica.
+          </span>
+        </div>
+      ) : null}
+    </div>
   );
 }

@@ -31,6 +31,7 @@ import {
   plural,
   salaAbreElDia,
   textoLibre,
+  turnosALaVista,
   turnosDeSalaDia,
   type ModoPantalla,
 } from "./logica";
@@ -421,7 +422,7 @@ export function VistaDiaTel({
         <p className="mt-calma">Ninguna sala propia abre este día.</p>
       ) : null}
       {salas.map((s) => {
-        const turnos = turnosDeSalaDia(l, s.id, dia);
+        const turnos = turnosALaVista(l, s.id, dia);
         const libres = turnos.reduce((n, t) => n + libresDeTurno(t, l.hoy), 0);
         return (
           <section key={s.id} className="mst-sala" data-ms-sala={s.id} aria-label={s.nombre}>
@@ -438,7 +439,11 @@ export function VistaDiaTel({
                 return (
                   <div key={t.turno} className="mst-turno" data-turno={t.turno}>
                     <div className="mst-turno-h">
-                      <b>{rotuloTurno(t.turno, t.jornada)}</b>
+                      <b>
+                        {t.cerrado && turnos.length === 1
+                          ? "Todo el día"
+                          : rotuloTurno(t.turno, t.jornada)}
+                      </b>
                       {t.abierto ? (
                         <span className="tabular-nums">
                           {hhmm(t.horario.P)}–{hhmm(t.horario.F)}
@@ -521,7 +526,7 @@ export function VistaSemanaLista({
             </header>
             {!salas.length ? <p className="mst-nota">Ninguna sala propia abre.</p> : null}
             {salas.map((s) => {
-              const turnos = turnosDeSalaDia(l, s.id, d);
+              const turnos = turnosALaVista(l, s.id, d);
               return (
                 <div key={s.id} className="mst-ssala" data-ms-sala={s.id}>
                   <div className="mst-ssala-n">
@@ -531,7 +536,11 @@ export function VistaSemanaLista({
                   <div className="mst-sturnos" style={{ "--nt": turnos.length } as CSSProperties}>
                     {turnos.map((t) => (
                       <div key={t.turno} className="mst-sturno" data-turno={t.turno}>
-                        <div className="mst-sturno-h">{rotuloTurno(t.turno, t.jornada)}</div>
+                        <div className="mst-sturno-h">
+                          {t.cerrado && turnos.length === 1
+                            ? "Todo el día"
+                            : rotuloTurno(t.turno, t.jornada)}
+                        </div>
                         <CeldaTurno t={t} tam="semana" p={p} />
                       </div>
                     ))}
@@ -577,10 +586,11 @@ export function VistaSemanaRejilla({
   if (!l.salas.length) return <>{vacio}</>;
   const filas: ReactNode[] = [];
   for (const s of l.salas) {
-    const turnosSala = TURNOS.filter((tn) =>
-      l.turnos.some((t) => t.salaId === s.id && t.turno === tn && (t.abierto || t.cerrado)),
+    // Los turnos que la sala abre algún día; cerrada toda la semana, al menos el matutino.
+    const abre = TURNOS.filter((tn) =>
+      l.turnos.some((t) => t.salaId === s.id && t.turno === tn && t.abierto),
     );
-    if (!turnosSala.length) continue;
+    const turnosSala = abre.length ? abre : (["matutino"] as const);
     filas.push(
       <div key={`${s.id}-n`} className="mst-rj-sala" data-ms-sala={s.id}>
         <b>{s.nombre}</b>

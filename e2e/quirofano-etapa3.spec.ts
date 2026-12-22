@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { devices, expect, test, type Page } from "@playwright/test";
 import { colisiones } from "./apoyo/colisiones";
 import { esperarHidratacion } from "./apoyo/reposo";
-import { abrirPorProgramar } from "./apoyo/mi-servicio";
+import { abrirPorProgramar, chipDe, filaDeCola, noRealizadaDe } from "./apoyo/mi-servicio";
 import { capturarPdfs } from "./apoyo/impresion";
 import { completarProtocolo, pacienteEn } from "./apoyo/salidas";
 import {
@@ -69,6 +69,8 @@ async function sembrar(): Promise<Escenario> {
            where h.unidad_id = '${unidadId}' and h.servicio_argus_id = '${servicioId}' and h.quitado_en is null
           returning id`),
   );
+  // Sala fija → sala propia (chips de un solo servicio), como la conversión de 1200.
+  psql(`select app.ms_convertir_fijas('${unidadId}')`);
   const hoy = fecha(psql(`select app.hoy_de_la_unidad('${unidadId}')`));
   const medicos = await Promise.all(
     j.medicos.map(async (nombre) => ({ id: await idDe(servicioId, nombre), nombre })),
@@ -179,7 +181,7 @@ const qrDe = (cirugia: string) =>
 /** «Urgencias N» (QY): un botón compacto en la barra (o flotante en el teléfono) con su hoja. */
 async function abrirUrgencias(page: Page) {
   // Sin quirófano estrenado no hay tablero: ahí la lista de la guardia sigue a la vista.
-  await expect(page.locator("[data-tablero], [data-urgencias-guardia]").first()).toBeVisible();
+  await expect(page.locator("[data-ms], [data-urgencias-guardia]").first()).toBeVisible();
   if (!(await page.locator("[data-boton-urgencias]").count())) return;
   await page.locator("[data-boton-urgencias]").filter({ visible: true }).first().click();
   await expect(page.getByRole("dialog", { name: "Urgencias de la guardia" })).toBeVisible();
@@ -220,9 +222,10 @@ test.describe("de la programación al cierre por QR", () => {
     // Publicar mañana: un toque en la banda del día.
     await entrarJefe(page, e.j);
     await page.goto(`/quirofano?vista=dia&fecha=${manana}`);
-    const banda = page.locator("[data-banda-del-dia]");
+    const banda = page.locator("[data-ms-dia-cab]");
     await expect(banda).toContainText("Tentativa");
     await banda.locator(`[data-publicar="${manana}"]`).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Publicar" }).click();
     await expect(banda).toContainText("Publicada");
     expect(
       psql(`select count(*) from public.publicaciones_dia
@@ -338,22 +341,17 @@ test.describe("suspender y cancelar (el jefe, 1280)", () => {
 
     // En «Mi servicio»: la suspendida por causa ajena está en «Suspendidas»; la cancelada en ninguna.
     await page.goto(`/quirofano?vista=semana&fecha=${e.hoy}`);
-    await abrirPorProgramar(page);
-    await page.getByRole("button", { name: /^Suspendidas/ }).click();
-    await expect(page.locator(`[data-fila-cola="${aje.cirugia}"]`)).toBeVisible();
-    await expect(page.locator(`[data-fila-cola="${can.cirugia}"]`)).toHaveCount(0);
+    await abrirPorProgramar(page, "suspendidas");
+    await expect(filaDeCola(page, aje.cirugia)).toBeVisible();
+    await expect(filaDeCola(page, can.cirugia)).toHaveCount(0);
     await expect(
-      page.locator("[data-fila-cola]", { hasText: `Paciente Prueba Defuncion ${suf}` }),
+      page.locator("[data-ms-cola-item]", { hasText: `Paciente Prueba Defuncion ${suf}` }),
     ).toHaveCount(0);
     // 1141: en el tablero de hoy solo se ve atenuada y tachada en su lugar (no ocupa nada).
-    await expect(
-      page.locator("[data-tablero] .qx-cx[data-cirugia]", {
-        hasText: `Paciente Prueba Defuncion ${suf}`,
-      }),
-    ).toHaveCount(0);
-    await expect(
-      page.locator("[data-tablero] .qx-nr", { hasText: `Paciente Prueba Defuncion ${suf}` }),
-    ).toHaveAttribute("data-tipo-primera", "cancelada");
+    await page.goto(`/quirofano?vista=dia&fecha=${e.hoy}`);
+    const nombre = `Paciente Prueba Defuncion ${suf}`;
+    await expect(noRealizadaDe(page, nombre)).toHaveAttribute("data-estado", "cancelada");
+    await expect(chipDe(page, nombre)).toHaveCount(0);
   });
 });
 
@@ -498,9 +496,6 @@ test.describe("«Mi servicio» con todo lo de la etapa 3, sin choques", () => {
       await page.goto(`/quirofano?vista=dia&fecha=${e.hoy}`);
       await expect(page.getByRole("heading", { level: 1, name: "Mi servicio" })).toBeVisible();
       for (const b of bloques) await expect(page.locator(b).first()).toBeVisible();
-      // La franja del día con sus avisos desplegados.
-      const avisos = page.locator("[data-avisos-del-dia]");
-      if (await avisos.count()) await avisos.click();
       for (const ancho of anchos)
         for (const tema of ["light", "dark"] as const) {
           await page.setViewportSize({ width: ancho, height: ancho < 600 ? 844 : 900 });
@@ -512,7 +507,9 @@ test.describe("«Mi servicio» con todo lo de la etapa 3, sin choques", () => {
               path: `${process.env.FOTOS_I4}/${rol}-${ancho}-${tema}.png`,
               fullPage: true,
             });
-          for (const b of bloques) expect(await colisiones(page, b), `${donde} · ${b}`).toEqual([]);
+          for (const b of bloques)
+            if (await page.locator(b).count())
+              expect(await colisiones(page, b), `${donde} · ${b}`).toEqual([]);
           // QY: urgencias y «sin cierre» son botones compactos con su hoja: abierta, sin choques.
           for (const [boton, hoja] of [
             ["[data-boton-urgencias]", "Urgencias de la guardia"],
@@ -554,7 +551,7 @@ test.describe("«Mi servicio» con todo lo de la etapa 3, sin choques", () => {
                 if (
                   r.width < 2 ||
                   st.visibility === "hidden" ||
-                  x.closest("[data-tablero], .qx-board")
+                  x.closest("[data-ms-lienzo], [data-ms-semana-rejilla]")
                 )
                   return false;
                 return r.right > w + 1 || r.left < -1;
@@ -569,12 +566,22 @@ test.describe("«Mi servicio» con todo lo de la etapa 3, sin choques", () => {
     }
 
     await entrarJefe(page, e.j);
-    await revisar("jefe", ["[data-boton-urgencias]", "[data-sin-cierre]", "[data-banda-del-dia]"]);
+    await revisar("jefe", [
+      "[data-boton-urgencias]",
+      "[data-sin-cierre]",
+      "[data-ms-dia-cab], [data-banda-del-dia]",
+    ]);
     await entrarComo(page, e.j, e.j.medicos[0]);
-    await revisar("médico de base", ["[data-boton-urgencias]", "[data-banda-del-dia]"]);
+    await revisar("médico de base", [
+      "[data-boton-urgencias]",
+      "[data-ms-dia-cab], [data-banda-del-dia]",
+    ]);
     await expect(page.locator("[data-sin-cierre]")).toHaveCount(0);
     await entrarComo(page, e.j, e.j.residente);
-    await revisar("residente", ["[data-boton-urgencias]", "[data-banda-del-dia]"]);
+    await revisar("residente", [
+      "[data-boton-urgencias]",
+      "[data-ms-dia-cab], [data-banda-del-dia]",
+    ]);
     await expect(page.locator("[data-acciones-externa]")).toHaveCount(0);
   });
 });

@@ -27,7 +27,12 @@ export function CeldaPrestado({
 }) {
   const estado = p.tomado ? "tomado" : "libre";
   const t1 = p.tomado ? textoPrestamo(p) : "Prestado";
-  const t2 = p.tomado ? cirugiaAjena(p.tomado) : "Libre en la mesa";
+  // En la Semana la celda es angosta: solo de quién es; la cirugía, en Día y en la ficha.
+  const t2 = p.tomado
+    ? tam === "semana" && p.tomado.cirugia.paciente.iniciales
+      ? p.tomado.cirugia.paciente.iniciales
+      : cirugiaAjena(p.tomado)
+    : "Libre en la mesa";
   const t3 = p.tomado
     ? p.turnoCompleto
       ? "Turno completo · en lectura"
@@ -36,7 +41,7 @@ export function CeldaPrestado({
       ? "El primero que lo aparte se lo queda"
       : null;
   const etiqueta = p.tomado
-    ? `${t1}: ${t2}. Ya no se puede recuperar`
+    ? `${t1}: ${cirugiaAjena(p.tomado)}. Ya no se puede recuperar`
     : `${p.turnoCompleto ? "Turno prestado" : "Espacio prestado"}: libre en la mesa de la colegiada`;
   const contenido = (
     <>

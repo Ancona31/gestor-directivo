@@ -10,6 +10,8 @@ import {
   type TipoSangre,
 } from "@/lib/dominio/quirofano/sangre";
 import type { CirugiaMs } from "@/lib/dominio/quirofano/mi-servicio/tipos";
+import { EnlaceTransicion } from "@/componentes/ui/navegacion-transicion";
+import { RUTA_CIERRE } from "@/lib/navegacion/bloques";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import { guardarDatosMsAccion } from "@/lib/servidor/quirofano/mi-servicio/acciones";
 import { marcarMaterialAccion, pedirMaterialAccion } from "@/lib/servidor/quirofano/programar";
@@ -23,6 +25,30 @@ import "./datos-ficha.css";
  */
 
 const NO_SE_PUDO = "No se pudo. Vuelve a intentarlo.";
+
+/** «Falta decir cómo sale» de una operada que sigue internada (0964): lleva a su cierre. */
+export function FaltaComoSaleMs({
+  cirugia: c,
+  sinComoSale,
+}: {
+  cirugia: CirugiaMs;
+  sinComoSale: readonly string[];
+}) {
+  if (c.estadoChip !== "operada" || !sinComoSale.includes(c.cirugiaId)) return null;
+  return (
+    <div className="msd-aviso" role="note" data-ms-aviso="como-sale">
+      <Icono nombre="atencion" tamano={16} />
+      <span>Falta decir cómo sale.</span>
+      <EnlaceTransicion
+        href={`${RUTA_CIERRE}/${c.cirugiaId}`}
+        transicion="avanzar"
+        className="msd-boton"
+      >
+        Decirlo
+      </EnlaceTransicion>
+    </div>
+  );
+}
 
 /** «Sin código · Poner código»: el código del catálogo y su complemento, sin salir de la ficha. */
 export function CodigoFichaMs({

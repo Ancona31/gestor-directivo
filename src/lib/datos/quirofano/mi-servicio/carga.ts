@@ -1,7 +1,7 @@
 /**
  * Lo que la pantalla «Mi servicio» necesita de una vez (lo que hoy junta `quirofano/page.tsx`): la
  * semana (o el mes), la cola, la huella del tiempo real, urgencias de la guardia, «sin cierre», «sin
- * código», publicaciones del rango, hojas quirúrgicas impresas y «falta decir cómo sale». Recibe el
+ * código», hojas quirúrgicas impresas y «falta decir cómo sale». Recibe el
  * cliente (patrón MCP); quién ve qué lo decide la base.
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
@@ -14,7 +14,6 @@ import type {
 } from "@/lib/dominio/quirofano/mi-servicio/tipos";
 import { leerSinCierre, leerSinComoSale } from "../cierre";
 import { leerCirugiasSinCodigo } from "../programar";
-import { leerPublicaciones } from "../publicacion";
 import { leerUrgenciasDeLaGuardia, type UrgenciasDeLaGuardia } from "../urgencias";
 import { esFecha } from "../mesa/comun";
 import {
@@ -40,7 +39,6 @@ export interface CargaMiServicio {
   urgencias: UrgenciasDeLaGuardia | null;
   sinCierre: Awaited<ReturnType<typeof leerSinCierre>>;
   sinCodigo: Awaited<ReturnType<typeof leerCirugiasSinCodigo>>;
-  publicaciones: Awaited<ReturnType<typeof leerPublicaciones>>;
   /** Los médicos del servicio que pueden operar (para cambiar el cirujano en la ficha). */
   cirujanos: { id: string; nombre: string }[];
   /** cirugia_id de las que ya tienen su hoja quirúrgica impresa. */
@@ -91,7 +89,6 @@ export async function cargarMiServicio(
     urgencias,
     sinCierre: [],
     sinCodigo: [],
-    publicaciones: null,
     cirujanos,
     hojasImpresas: [],
     sinComoSale: [],
@@ -107,11 +104,10 @@ export async function cargarMiServicio(
   const { data: huella } = await cliente
     .schema("app")
     .rpc("quirofano_version", { p_desde: desde, p_hasta: hasta });
-  const [lectura, cola, mes, publicaciones] = await Promise.all([
+  const [lectura, cola, mes] = await Promise.all([
     leerMiServicioSemana(cliente, { lunes }),
     leerColaMiServicio(cliente),
     vista === "mes" ? leerMiServicioMes(cliente, { mes: dia }) : Promise.resolve(undefined),
-    leerPublicaciones(cliente, desde, hasta).catch(() => null),
   ]);
   if (!lectura) return vacia(dia);
   const [sinCierre, sinCodigo] = await Promise.all([
@@ -138,7 +134,6 @@ export async function cargarMiServicio(
     urgencias,
     sinCierre,
     sinCodigo,
-    publicaciones,
     cirujanos,
     hojasImpresas: cirugias.filter((c) => c.hojaImpresa).map((c) => c.cirugiaId),
     sinComoSale: [...sinComoSale],

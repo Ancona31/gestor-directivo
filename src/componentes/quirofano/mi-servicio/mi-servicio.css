@@ -1108,7 +1108,7 @@ button.ms-qi:active {
 }
 .ms-dl {
   display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
+  grid-template-columns: minmax(118px, max-content) minmax(0, 1fr);
   gap: 9px 18px;
   align-items: center;
   font-size: 14.5px;
@@ -1117,6 +1117,7 @@ button.ms-qi:active {
   color: var(--color-texto-secundario);
 }
 .ms-ficha-acc {
+  align-items: center;
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
@@ -1168,4 +1169,11 @@ button.ms-qi:active {
   .ms[data-ms-escritorio] {
     visibility: hidden;
   }
+}
+
+.ms-rl .ms-etq {
+  justify-self: start;
+  align-self: flex-start;
+  margin: 4px 0 6px;
+  padding: 2px 8px;
 }

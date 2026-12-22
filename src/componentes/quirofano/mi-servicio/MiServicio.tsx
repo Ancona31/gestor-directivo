@@ -93,8 +93,9 @@ import { FichaMs } from "./FichaMs";
 import { HojaElegir } from "./HojaElegir";
 import { AvisoJuntaMs } from "./prestamos/Etiquetas";
 import { FichaPrestado } from "./prestamos/FichaPrestado";
+import { RetirarMs } from "./RetirarMs";
 import { MiServicioTelefono } from "./telefono/MiServicioTelefono";
-import { claveTurnoMs, duracionCorta, mapaTurnos, type PestanaCola } from "./util";
+import { claveTurnoMs, duracionCorta, mapaTurnos, porQueNoSeToma, type PestanaCola } from "./util";
 import { VistaDiaMs } from "./VistaDiaMs";
 import { VistaMesMs } from "./VistaMesMs";
 import { VistaSemanaMs } from "./VistaSemanaMs";
@@ -212,7 +213,8 @@ function MiServicioEscritorio({
     const i = [...carga.cola.piso, ...carga.cola.externa, ...carga.cola.suspendidas].find(
       (x) => x.ref.id === programarInicial,
     );
-    return i
+    // Si algo la detiene no se toma: la cola se abre para decir por qué.
+    return i && !porQueNoSeToma(i)
       ? {
           tipo: "cola",
           item: i,
@@ -227,8 +229,16 @@ function MiServicioEscritorio({
   const [aviso, setAviso] = useState<{ texto: string; n: number; deshacer: boolean } | null>(null);
   const [confirmar, setConfirmar] = useState<Confirmar | null>(null);
   const [pedirCodigo, setPedirCodigo] = useState<PedirCodigoMs | null>(null);
-  const [cajon, setCajon] = useState(false);
+  const [cajon, setCajon] = useState(() => !!programarInicial && !tomada);
   const [reabrir, setReabrir] = useState(false);
+  // `?programar=` ya tomada: fuera de la dirección (recargar no la vuelve a tomar).
+  useEffect(() => {
+    if (!programarInicial) return;
+    const u = new URL(window.location.href);
+    if (!u.searchParams.has("programar")) return;
+    u.searchParams.delete("programar");
+    window.history.replaceState(null, "", u.pathname + u.search + u.hash);
+  }, [programarInicial]);
   const [pestana, setPestana] = useState<PestanaCola>(() => {
     const id = programarInicial;
     if (id && carga.cola.externa.some((i) => i.ref.id === id)) return "externa";
@@ -1052,6 +1062,10 @@ function MiServicioEscritorio({
                 n={lectura.reglas.espaciosPorTurno}
                 alSoltar={soltarTomada}
                 alCambiar={setTomada}
+                alRetirada={() => {
+                  soltarTomada();
+                  refrescar();
+                }}
               />
             ) : null}
             <div
@@ -1160,11 +1174,13 @@ function BandaTomada({
   n,
   alSoltar,
   alCambiar,
+  alRetirada,
 }: {
   tomada: TomadaMs;
   n: number;
   alSoltar(): void;
   alCambiar(t: TomadaMs): void;
+  alRetirada(): void;
 }) {
   const nombre =
     tomada.tipo === "mover"
@@ -1186,6 +1202,7 @@ function BandaTomada({
         alCompleto={(v) => alCambiar({ ...tomada, completo: v })}
         n={n}
       />
+      {tomada.tipo !== "mover" ? <RetirarMs item={tomada.item} alHecho={alRetirada} /> : null}
       <Boton tamano="compacto" variante="gris" onClick={alSoltar}>
         Cancelar
       </Boton>

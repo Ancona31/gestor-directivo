@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { expect, test, type Locator, type Page } from "@playwright/test";
-import { elegirOperacionEnLaHoja } from "./apoyo/mi-servicio";
+import { expect, test, type Page } from "@playwright/test";
+import { elegirOperacion, filaDeCola } from "./apoyo/mi-servicio";
 import { completarProtocolo, pacienteEn } from "./apoyo/salidas";
 import {
   dispositivoDe,
@@ -43,6 +43,8 @@ async function sembrar() {
         select '${unidadId}', '${servicioId}', 'Sala 1', '{matutino,vespertino,nocturno}', true, h.id, false
           from public.servicios_hospital h
          where h.unidad_id = '${unidadId}' and h.servicio_argus_id = '${servicioId}' and h.quitado_en is null`);
+  // Sala fija → sala propia (chips de un solo servicio), como la conversión de 1200.
+  psql(`select app.ms_convertir_fijas('${unidadId}')`);
   const medicos = await Promise.all(
     j.medicos.map(async (nombre) => ({ id: await idDe(servicioId, nombre), nombre })),
   );
@@ -95,30 +97,19 @@ async function entrarJefe(page: Page, j: Jefatura) {
   await expect(page).toHaveURL(/\/jefatura$/, { timeout: 20_000 });
 }
 
-/** Toca el primer turno libre del tablero (los destinos se iluminan al tener tomado al paciente). */
-async function tocarTurnoLibre(page: Page) {
-  const destino = page.locator('[data-celda][data-destino="ok"]').first();
+/** Toca el primer espacio donde cabe (los destinos se iluminan con el paciente tomado). */
+async function tocarLibre(page: Page) {
+  const destino = page.locator('[data-ms-libre][data-ms-destino="ok"]').first();
   await expect(destino).toBeVisible();
   await destino.click();
 }
 
-async function programarEnLaHoja(page: Page, material?: string) {
-  const hoja = page.getByRole("dialog", { name: "Programar" });
-  await expect(hoja).toBeVisible();
-  // 1138: el paciente aún no tiene el código de su operación: la hoja lo pide primero.
-  await elegirOperacionEnLaHoja(hoja);
-  await hoja
-    .getByRole("group", { name: "Tiempo de sala" })
-    .getByRole("button", { name: "2 h", exact: true })
-    .click();
-  if (material !== undefined) {
-    const fila = hoja.locator("[data-material-programar]");
-    await expect(fila).toContainText("Sin contestar");
-    await fila.getByRole("button", { name: "Sí requiere" }).click();
-    await hoja.getByLabel("¿Qué material?").fill(material);
-  }
-  await hoja.getByRole("button", { name: "Programar", exact: true }).click();
-  await expect(hoja).toBeHidden();
+/** 1138: el paciente aún no tiene el código de su operación: se pide en el mismo paso. */
+async function ponerCodigo(page: Page) {
+  const hoja = page.locator("[data-ms-hoja='codigo']");
+  await elegirOperacion(hoja);
+  await page.locator("[data-ms-guardar-codigo]").click();
+  await expect(hoja).toHaveCount(0);
 }
 
 const estado = (id: string) => psql(`select estado from public.estancias where id = '${uuid(id)}'`);
@@ -130,21 +121,6 @@ const lugar = (id: string) =>
   psql(`select p.fecha || ' ' || p.sala_id || ' ' || p.inicio
           from public.programaciones_quirofano p join public.cirugias c on c.id = p.cirugia_id
          where c.estancia_id = '${uuid(id)}' and p.liberada_en is null`);
-
-/** Arrastra con el ratón (como quirofano-programar). */
-async function arrastrar(page: Page, desde: Locator, hasta: Locator) {
-  await desde.scrollIntoViewIfNeeded();
-  const a = (await desde.boundingBox())!;
-  const x0 = a.x + a.width / 2;
-  const y0 = a.y + Math.min(a.height / 2, 30);
-  await page.mouse.move(x0, y0);
-  await page.mouse.down();
-  await page.mouse.move(x0 + 12, y0 + 8, { steps: 3 });
-  await hasta.scrollIntoViewIfNeeded().catch(() => {});
-  const b = (await hasta.boundingBox())!;
-  await page.mouse.move(b.x + b.width / 2, b.y + Math.min(b.height / 2, 30), { steps: 12 });
-  await page.mouse.up();
-}
 
 test("jefe con su cuenta, listo con recomendaciones: desde el censo «Programar» abre el tablero con el paciente tomado; material al programar, detenido por material y mover con «Deshacer»", async ({
   page,
@@ -167,51 +143,48 @@ test("jefe con su cuenta, listo con recomendaciones: desde el censo «Programar�
   await page.getByRole("link", { name: "Programar", exact: true }).click();
 
   // 2. El tablero con el paciente tomado; la dirección ya no lo repite.
-  await expect(page.getByText(`Toca un turno para ${e.a}`)).toBeVisible({ timeout: 30_000 });
+  const banda = page.locator("[data-ms-banda='tomada']");
+  await expect(banda).toContainText(e.a, { timeout: 30_000 });
   await expect.poll(() => page.url()).not.toContain("programar=");
-  await tocarTurnoLibre(page);
-  await programarEnLaHoja(page, "DHS 135°");
+  await tocarLibre(page);
+  await ponerCodigo(page);
   await expect.poll(() => estado(e.pa)).toBe("programado");
-  expect(material(e.pa)).toBe("DHS 135°|solicitado|true");
+  // El material se pide desde su ficha.
+  await page.locator("[data-ms-chip]").first().click();
+  await page.getByRole("dialog").locator("[data-ms-pedir-material]").click();
+  await page.getByLabel("¿Qué material?").fill("DHS 135°");
+  await page.getByRole("button", { name: "Pedir", exact: true }).click();
+  await expect.poll(() => material(e.pa)).toBe("DHS 135°|solicitado|true");
+  await page.keyboard.press("Escape");
 
   // 3. Detenido por material: llega desde la dirección, se abre «Por programar» y dice por qué.
   await page.goto(`/quirofano?programar=${e.pb}`);
-  await expect(page.locator("[data-cajon]")).toHaveAttribute("data-abierto", "");
-  await expect(page.getByText(/Falta pedir el material/).first()).toBeVisible();
-  await page.waitForTimeout(450);
-  await page.locator(`[data-fila-cola="${e.pb}"]`).click();
-  await page.getByRole("button", { name: "Pedir material" }).click();
+  const fila = filaDeCola(page, e.pb);
+  await expect(fila).toContainText("Falta pedir el material", { timeout: 30_000 });
+  await fila.locator("[data-ms-pedir-material]").click();
   await page.getByLabel("¿Qué material?").fill("Placa bloqueada 3.5");
   await page.getByRole("button", { name: "Pedir", exact: true }).click();
-  await expect(page.getByText(`Toca un turno para ${e.b}`)).toBeVisible();
   await expect
     .poll(() =>
       psql(`select estado || '|' || coalesce(cierre_nota, '') from public.pendientes
              where estancia_id = '${uuid(e.pb)}' and tipo = 'material_osteosintesis'`),
     )
     .toBe("resuelto|Material solicitado");
-  await tocarTurnoLibre(page);
-  await programarEnLaHoja(page);
+  await expect(fila).not.toContainText("Falta pedir el material");
+  await fila.click();
+  await expect(banda).toContainText(e.b);
+  await tocarLibre(page);
+  await ponerCodigo(page);
   await expect.poll(() => estado(e.pb)).toBe("programado");
   expect(material(e.pb)).toBe("Placa bloqueada 3.5|solicitado|true");
 
-  // 4. Mover la recién programada y «Deshacer» enseguida: regresa a donde estaba.
+  // 4. Mover la recién programada (con «Mover» de su ficha) y «Deshacer»: regresa a donde estaba.
   const antes = lugar(e.pb);
-  const tarjeta = page.locator(".qx-cx[data-cirugia]", { hasText: e.b });
-  const celdaAntes = await tarjeta.evaluate(
-    (el) => el.closest("[data-celda]")?.getAttribute("data-celda") ?? "",
-  );
-  // El mismo día, otro turno (hoy solo se cambia la sala o la hora; otro día, cualquiera).
-  const [dia, sala] = celdaAntes.split("|");
-  const destino = page
-    .locator(`[data-celda^="${dia}|${sala}|"]:not([data-celda="${celdaAntes}"])`)
-    .filter({ hasNotText: e.a })
-    .filter({ hasNotText: e.b })
-    .first();
-  expect(await destino.getAttribute("data-celda")).not.toBe(celdaAntes);
-  await arrastrar(page, tarjeta, destino);
-  await expect(page.getByRole("dialog", { name: "Programar" })).toHaveCount(0);
-  await expect.poll(() => lugar(e.pb)).not.toBe(antes);
-  await page.getByRole("button", { name: "Deshacer" }).click();
+  await page.locator("[data-ms-chip]").last().click();
+  await page.locator("[data-ms-mover]").click();
+  await tocarLibre(page);
+  await expect(banda).toHaveCount(0);
+  await expect.poll(() => lugar(e.pa) + lugar(e.pb)).not.toContain("null");
+  await page.locator("[data-ms-deshacer]").click();
   await expect.poll(() => lugar(e.pb)).toBe(antes);
 });

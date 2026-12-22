@@ -6,7 +6,13 @@ import { hhmm } from "@/lib/dominio/quirofano/mesa/cadena";
 import { rotuloTurno } from "@/lib/dominio/quirofano/mesa/horario";
 import { diaCortoTitulo, fechaTitulo, jornadaDeFecha, plural } from "../mesa/util";
 import { useMiServicio } from "./contexto";
-import { EstadoDelDia, HojaDelDiaMs, HojasQuirurgicasMs } from "./DiaPublicacion";
+import {
+  CambiosDelDiaMs,
+  EstadoDelDia,
+  hayQuePublicar,
+  HojaDelDiaMs,
+  HojasQuirurgicasMs,
+} from "./DiaPublicacion";
 import { FranjaColegiada } from "./FranjaColegiada";
 import { EtiquetaOfrecido } from "./prestamos/Etiquetas";
 import { TurnoMs } from "./TurnoMs";
@@ -35,6 +41,7 @@ export function VistaDiaMs({ alPublicar }: { alPublicar(fecha: string): void }) 
   const cols = turnos.length ? turnos : (["matutino"] as const);
   const festivo = l.festivos[f] ?? null;
   const publicada = l.publicados[f] ?? null;
+  const publicacion = l.publicaciones?.[f] ?? null;
   const pasado = f < m.hoy;
   const r = resumenDia(m.turnos, salas, f, m.hoy);
 
@@ -137,7 +144,12 @@ export function VistaDiaMs({ alPublicar }: { alPublicar(fecha: string): void }) 
       </div>
       <div className="ms-dia-cab" data-ms-dia-cab={f}>
         <h2>{fechaTitulo(f)}</h2>
-        <EstadoDelDia publicada={publicada} zona={m.zona} pasado={pasado} />
+        <EstadoDelDia
+          publicada={publicada}
+          version={publicacion?.version}
+          zona={m.zona}
+          pasado={pasado}
+        />
         {festivo ? (
           <span className="ms-tag" data-tono="naranja">
             {festivo}
@@ -166,7 +178,7 @@ export function VistaDiaMs({ alPublicar }: { alPublicar(fecha: string): void }) 
             }
           />
         ) : null}
-        {m.puede && !pasado && hayCirugias ? (
+        {m.puede && !pasado && hayQuePublicar(publicacion, r.cirugias) ? (
           <button
             type="button"
             className="ms-boton"
@@ -179,15 +191,16 @@ export function VistaDiaMs({ alPublicar }: { alPublicar(fecha: string): void }) 
           </button>
         ) : null}
       </div>
+      <CambiosDelDiaMs fecha={f} publicacion={publicacion} puede={m.puede} />
       <div
         className="ms-rej"
         data-grande
-        style={{ gridTemplateColumns: `var(--ms-lw) repeat(${cols.length}, minmax(0, 1fr))` }}
+        style={{ gridTemplateColumns: `var(--ms-lw) repeat(${cols.length}, minmax(0, 1fr)) 0` }}
       >
         <div
           className="ms-dia"
           data-grande
-          style={en(`1 / span ${1 + cols.length}`, `1 / span ${fila - 1}`)}
+          style={en(`1 / span ${2 + cols.length}`, `1 / span ${fila - 1}`)}
           aria-hidden="true"
         />
         {celdas}

@@ -71,7 +71,9 @@ import {
 } from "@/lib/servidor/quirofano/mi-servicio/acciones";
 import { CapturaCodigo } from "../../mesa/CapturaCodigo";
 import { BotonTurnoCompleto, PasoDuracion } from "../../mesa/TiempoDeSala";
+import { CambiosDelDiaMs, hayQuePublicar } from "../DiaPublicacion";
 import { FichaPrestado } from "../prestamos/FichaPrestado";
+import { RetirarMs } from "../RetirarMs";
 import { AvisoJuntaMs } from "../prestamos/Etiquetas";
 import { mapaTurnos as mapa } from "../util";
 import { CapaArrastre } from "../arrastre/CapaArrastre";
@@ -661,7 +663,8 @@ export function MiServicioTelefono({
   );
 
   function alTocarLibre(t: TurnoMs, espacio: number, extra: boolean) {
-    if (!lectura || ocupado) return;
+    // Guardando algo, no se coloca otra encima; abrir «Elige la cirugía» sí se puede.
+    if (!lectura || (ocupado && (tomada || moviendo))) return;
     const k = claveDestino(t.salaId, t.fecha, t.turno, completoTomada ? 1 : espacio);
     const lugar: LugarMs = {
       salaId: t.salaId,
@@ -1086,13 +1089,13 @@ export function MiServicioTelefono({
         {botonDeshacer}
         {botonMenu}
       </div>
-      <div className="mst-fila mst-envuelve">
+      <div className="mst-fila">
         {navegar}
         <span className="mst-hueco" />
-        {segmentos}
+        {botonHoy}
       </div>
       <div className="mst-fila mst-pills">
-        {botonHoy}
+        {segmentos}
         {extrasBarra}
       </div>
     </header>
@@ -1117,6 +1120,7 @@ export function MiServicioTelefono({
   );
 
   const publicada = lectura?.publicados[dia] ?? null;
+  const publicacion = lectura?.publicaciones?.[dia] ?? null;
   const pasado = dia < hoy;
   const nDia = lectura ? cirugiasDelDia(lectura, dia).length : 0;
   const banda = lectura ? (
@@ -1126,6 +1130,7 @@ export function MiServicioTelefono({
       ) : publicada ? (
         <span className="mst-tag" data-tono="operada">
           <Icono nombre="cheque" tamano={12} /> Publicada
+          {publicacion && publicacion.version > 1 ? ` · versión ${publicacion.version}` : ""}
         </span>
       ) : (
         <span className="mst-tag">Tentativa</span>
@@ -1137,9 +1142,9 @@ export function MiServicioTelefono({
       ) : null}
       <span className="mst-hueco" />
       <BotonesHojasDelDia fecha={dia} puedePublicar={puede} soloIconos />
-      {puede && !pasado && !publicada && nDia > 0 ? (
+      {puede && !pasado && hayQuePublicar(publicacion, nDia) ? (
         <button type="button" className="mst-pill" data-tono="solido" onClick={() => publicar(dia)}>
-          Publicar
+          {publicada ? "Publicar cambios" : "Publicar"}
         </button>
       ) : null}
     </div>
@@ -1210,6 +1215,15 @@ export function MiServicioTelefono({
             />
           </div>
         ) : null}
+        {tomadaCola && !moviendo ? (
+          <RetirarMs
+            item={tomadaCola.item}
+            alHecho={() => {
+              setTomada(null);
+              void datos.recargar();
+            }}
+          />
+        ) : null}
         <button
           type="button"
           className="mst-pill"
@@ -1245,7 +1259,17 @@ export function MiServicioTelefono({
     cuerpoVista = (
       <>
         <SelectorDias l={lectura} dia={dia} alElegir={setDia} />
-        <VistaDiaTel p={interaccion} dia={dia} banda={banda} vacio={vacio} />
+        <VistaDiaTel
+          p={interaccion}
+          dia={dia}
+          banda={
+            <>
+              {banda}
+              <CambiosDelDiaMs fecha={dia} publicacion={publicacion} puede={puede} />
+            </>
+          }
+          vacio={vacio}
+        />
       </>
     );
   else if (telefono)
@@ -1349,6 +1373,7 @@ export function MiServicioTelefono({
             cirugia={ficha}
             lectura={lectura}
             cirujanos={carga.cirujanos}
+            sinComoSale={carga.sinComoSale}
             ocupado={ocupado}
             error={errorFicha}
             alCerrar={() => {

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { devices, expect, test, type Page } from "@playwright/test";
 import { colisiones } from "./apoyo/colisiones";
-import { abrirPorProgramar, detalleDelPaciente } from "./apoyo/mi-servicio";
+import { abrirPorProgramar, filaDeCola } from "./apoyo/mi-servicio";
 import {
   crearEnlacePersona,
   dispositivoDe,
@@ -159,7 +159,7 @@ for (const tamano of [
 test.describe("Tablero del jefe (1280)", () => {
   test.use({ viewport: { width: 1280, height: 900 } });
 
-  test("el retiro del médico llega solo al tablero abierto; el jefe retira otra desde el detalle", async ({
+  test("el retiro del médico llega solo al tablero abierto; el jefe retira otra al tomarla", async ({
     page,
     browser,
   }) => {
@@ -180,11 +180,9 @@ test.describe("Tablero del jefe (1280)", () => {
     await entrarJefe(page, j);
     await page.goto("/quirofano");
     await expect(page.getByRole("heading", { level: 1, name: "Mi servicio" })).toBeVisible();
-    await abrirPorProgramar(page);
-    const cola = page.getByRole("group", { name: "Cola" });
-    await cola.getByRole("button", { name: /^Externa/ }).click();
-    await expect(page.locator(`[data-fila-cola="${ca}"]`)).toContainText(a);
-    await expect(page.locator(`[data-fila-cola="${cb}"]`)).toContainText(b);
+    await abrirPorProgramar(page, "externa");
+    await expect(filaDeCola(page, ca)).toContainText(a);
+    await expect(filaDeCola(page, cb)).toContainText(b);
 
     // El médico retira la suya desde su sesión: el tablero abierto se entera sin recargar.
     const contexto = await browser.newContext({
@@ -206,19 +204,18 @@ test.describe("Tablero del jefe (1280)", () => {
       suya.locator(`[data-mis-solicitudes] button`).filter({ hasText: a }),
     ).toHaveAttribute("data-estado", "retirada");
     await contexto.close();
-    await expect(page.locator(`[data-fila-cola="${ca}"]`)).toHaveCount(0, { timeout: 30_000 });
+    await expect(filaDeCola(page, ca)).toHaveCount(0, { timeout: 30_000 });
 
-    // El jefe retira la otra desde su detalle (toca al paciente → «Detalle»), con un motivo propio.
-    await detalleDelPaciente(page, page.locator(`[data-fila-cola="${cb}"]`));
-    const boton = page.locator("[data-retirar-solicitud]");
+    // El jefe retira la otra al tomarla de la cola, con un motivo propio.
+    await filaDeCola(page, cb).click();
+    const boton = page.locator(`[data-ms-retirar="${cb}"]`);
     await expect(boton).toBeVisible();
     await boton.click();
     const panel = page.locator("[data-retirar]");
     await panel.getByRole("button", { name: "Otro" }).click();
     await panel.locator("[data-motivo-otro]").fill("Lo valorará otro servicio");
     await panel.locator("[data-confirmar-retiro]").click();
-    await expect(page.locator(`[data-fila-cola="${cb}"]`)).toHaveCount(0);
-    await expect(page.getByText(`${b} · retirada`)).toBeVisible();
+    await expect(filaDeCola(page, cb)).toHaveCount(0);
     expect(retiro(cb)).toBe("Lo valorará otro servicio|cancelada");
     expect(
       psql(`select p.tipo from public.solicitudes_externa se

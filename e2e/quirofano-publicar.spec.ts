@@ -3,8 +3,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { colisiones } from "./apoyo/colisiones";
+import { chipDe, soltarEn, turnoDe } from "./apoyo/mi-servicio";
 import { textoDePdf } from "./apoyo/impresion";
 import {
   clienteAnonimo,
@@ -95,6 +96,8 @@ async function sembrar(): Promise<Escenario> {
            where h.unidad_id = '${unidadId}' and h.servicio_argus_id = '${servicioId}' and h.quitado_en is null
           returning id`),
   );
+  // Sala fija → sala propia (chips de un solo servicio), como la conversión de 1200.
+  psql(`select app.ms_convertir_fijas('${unidadId}')`);
   const hoy = fecha(psql(`select app.hoy_de_la_unidad('${unidadId}')`));
   const manana = fecha(psql(`select app.hoy_de_la_unidad('${unidadId}') + 1`));
   const medico = await dispositivoDe(j.servicioId, j.medicos[0]);
@@ -156,23 +159,8 @@ async function entrarJefe(page: Page, j: Jefatura) {
   await expect(page).toHaveURL(/\/jefatura$/, { timeout: 20_000 });
 }
 
-const centro = async (l: Locator) => {
-  const b = (await l.boundingBox())!;
-  return { x: b.x + b.width / 2, y: b.y + Math.min(b.height / 2, 30) };
-};
-async function arrastrar(page: Page, desde: Locator, hasta: Locator) {
-  await desde.scrollIntoViewIfNeeded();
-  const a = await centro(desde);
-  await page.mouse.move(a.x, a.y);
-  await page.mouse.down();
-  await page.mouse.move(a.x + 12, a.y + 8, { steps: 3 });
-  await hasta.scrollIntoViewIfNeeded().catch(() => {});
-  const b = await centro(hasta);
-  await page.mouse.move(b.x, b.y, { steps: 12 });
-  await page.mouse.up();
-}
-
-const banda = (page: Page) => page.locator("[data-banda-del-dia]");
+const banda = (page: Page) => page.locator("[data-ms-dia-cab], [data-banda-del-dia]").first();
+const cambios = (page: Page) => page.locator("[data-ms-cambios]");
 const versiones = (e: Escenario) =>
   psql(`select coalesce(string_agg(version::text, ',' order by version), '')
           from public.publicaciones_dia where servicio_id = '${e.j.servicioId}' and fecha = '${e.manana}'`);
@@ -252,13 +240,11 @@ test.describe("Publicar mañana y sus hojas (1280)", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Mi servicio" })).toBeVisible();
 
     // «Ver mañana» desde el menú de la barra: la vista Día con su franja, tentativa.
-    await page.getByRole("button", { name: "Más opciones de Mi servicio" }).click();
+    await page.getByRole("button", { name: /^Más opciones/ }).click();
     await page.getByRole("menuitem", { name: "Ver mañana" }).click();
-    await expect(banda(page)).toHaveAttribute("data-banda-del-dia", e.manana);
+    await expect(page.locator(`[data-ms-dia-cab="${e.manana}"]`)).toBeVisible();
     await expect(banda(page)).toContainText("Tentativa");
-    await expect(banda(page)).toContainText("Programación de mañana");
-    for (const p of e.pacientes)
-      await expect(page.locator(".qx-cx[data-cirugia]", { hasText: p })).toBeVisible();
+    for (const p of e.pacientes) await expect(chipDe(page, p)).toBeVisible();
     await sinColisiones(page, "tentativa");
 
     // La hoja del día tentativa (vista previa): lo dice en su cabecera.
@@ -266,17 +252,17 @@ test.describe("Publicar mañana y sus hojas (1280)", () => {
     expect(await textoDePdf(tentativa)).toContain("Tentativa");
 
     // Publicar: un toque.
-    await banda(page).getByRole("button", { name: "Publicar programación de mañana" }).click();
+    await banda(page).getByRole("button", { name: "Publicar", exact: true }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Publicar" }).click();
     await expect(banda(page)).toContainText("Publicada", { timeout: 15_000 });
-    await expect(banda(page).locator(".qx-pl")).toHaveText("Publicada");
     expect(versiones(e)).toBe("1");
     await sinColisiones(page, "publicada");
 
     // 0972: su hoja aún no se imprime: el detalle de la cirugía dice «Imprimir hoja».
-    await page.locator(".qx-cx[data-cirugia]", { hasText: e.pacientes[0] }).first().click();
-    await expect(page.locator("[data-reimprimir-hoja]")).toHaveText("Imprimir hoja");
+    await chipDe(page, e.pacientes[0]).click();
+    await expect(page.locator("[data-ms-imprimir-hoja]")).toHaveText("Imprimir hoja");
     await page.keyboard.press("Escape");
-    await expect(page.locator("[data-reimprimir-hoja]")).toHaveCount(0);
+    await expect(page.locator("[data-ms-imprimir-hoja]")).toHaveCount(0);
 
     // Hoja del día: PDF sin caché, carta horizontal, publicada, con sus pacientes.
     const hojaDia = await pdfDe(page, { tipo: "hoja_dia", fecha: e.manana, clave: randomUUID() });
@@ -339,21 +325,14 @@ test.describe("Publicar mañana y sus hojas (1280)", () => {
     // Mover después de publicar (el arrastre sigue): 11:00 → turno vespertino.
     await page.goto(`/quirofano?vista=dia&fecha=${e.manana}`);
     await expect(banda(page)).toContainText("Publicada");
-    const dos = page.locator(".qx-cx[data-cirugia]", { hasText: e.pacientes[1] });
-    await arrastrar(page, dos, page.locator(`[data-celda="${e.manana}|${e.salaId}|vespertino"]`));
-    await expect(page.locator(`[data-celda="${e.manana}|${e.salaId}|vespertino"]`)).toContainText(
-      e.pacientes[1],
-    );
-    // Los avisos del día se despliegan desde la franja (QY).
-    await banda(page).locator("[data-avisos-del-dia]").click();
+    await soltarEn(page, chipDe(page, e.pacientes[1]), `${e.salaId}|${e.manana}|vespertino|1`);
+    await expect(turnoDe(page, e.salaId, e.manana, "vespertino")).toContainText(e.pacientes[1]);
+    // Lo que cambió después de publicar se dice en el día, con «Reimprimir su hoja».
     await expect(page.locator(`[data-cambio-publicado="${e.programaciones[1]}"]`)).toBeVisible({
       timeout: 15_000,
     });
-    await expect(
-      page.locator(".qx-cx[data-cambio-publicado]", { hasText: e.pacientes[1] }),
-    ).toBeVisible();
-    await expect(banda(page)).toContainText(`Cambió después de publicar: ${e.pacientes[1]}`);
-    await expect(banda(page)).toContainText("(antes 11:00)");
+    await expect(cambios(page)).toContainText(`Cambió después de publicar: ${e.pacientes[1]}`);
+    await expect(cambios(page)).toContainText("(antes 11:00)");
     await sinColisiones(page, "cambio");
 
     // Reimprimir solo su hoja: lleva la marca «Reimpresa».
@@ -367,18 +346,20 @@ test.describe("Publicar mañana y sus hojas (1280)", () => {
     expect(tRe).toContain("Argus · Hoja 1 de 1");
     guardarPdf("pdf-hoja-reimpresa", reimpresa);
     await page.reload();
-    await expect(banda(page)).not.toContainText("Reimprimir su hoja");
+    await expect(page.locator("[data-ms-dia-cab]")).toBeVisible();
+    await expect(page.locator("[data-reimprimir]")).toHaveCount(0);
     // Ya impresa: el detalle dice «Reimprimir hoja».
-    await page.locator(".qx-cx[data-cirugia]", { hasText: e.pacientes[0] }).first().click();
-    await expect(page.locator("[data-reimprimir-hoja]")).toHaveText("Reimprimir hoja");
+    await chipDe(page, e.pacientes[0]).click();
+    await expect(page.locator("[data-ms-imprimir-hoja]")).toHaveText("Reimprimir hoja");
     await page.keyboard.press("Escape");
-    await expect(page.locator("[data-reimprimir-hoja]")).toHaveCount(0);
+    await expect(page.locator("[data-ms-imprimir-hoja]")).toHaveCount(0);
 
     // Publicar los cambios: versión 2; otra vez sin cambios no crea la 3.
-    await banda(page).getByRole("button", { name: "Publicar los cambios" }).click();
+    await banda(page).getByRole("button", { name: "Publicar cambios" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Publicar" }).click();
     await expect(banda(page)).toContainText("versión 2", { timeout: 15_000 });
     expect(versiones(e)).toBe("1,2");
-    await expect(banda(page).getByRole("button", { name: "Publicar los cambios" })).toHaveCount(0);
+    await expect(banda(page).getByRole("button", { name: "Publicar cambios" })).toHaveCount(0);
     const { data: otraVez } = await jefe
       .schema("app")
       .rpc("fn_publicar_dia", { p_fecha: e.manana });
@@ -400,12 +381,12 @@ test.describe("El médico de base ve, no publica (390)", () => {
     await page.goto(`/e/${await crearEnlacePersona(e.j.servicioId, e.j.medicos[0])}`);
     await expect(page).toHaveURL(/\/hoy$/);
     await page.goto("/quirofano");
-    await page.getByRole("button", { name: "Más opciones de Mi servicio" }).click();
+    await page.getByRole("button", { name: /^Más opciones/ }).click();
     await page.getByRole("menuitem", { name: "Ver mañana" }).click();
     await expect(banda(page)).toContainText("Publicada");
     await expect(banda(page).getByRole("button", { name: /Publicar/ })).toHaveCount(0);
-    await expect(banda(page).locator("[data-hoja-dia]")).toBeVisible();
-    await expect(banda(page).locator("[data-hojas-quirurgicas]")).toHaveCount(0);
+    await expect(banda(page).getByRole("button", { name: "Hoja del día" })).toBeVisible();
+    await expect(banda(page).getByRole("button", { name: "Hojas quirúrgicas" })).toHaveCount(0);
     await sinColisiones(page, "medico", [390, 320]);
     // La ruta tampoco se las da (lo decide la base).
     const r = await page.request.get(`/api/quirofano/pdf?tipo=hoja_quirurgica&fecha=${e.manana}`);

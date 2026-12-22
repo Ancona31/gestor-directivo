@@ -3,4 +3,4 @@
 # mesa siembra SOLO la mesa de la colegiada (supabase/demo/mesa.sql), sin volver a sembrar Piso.
 # vaciar borra TODOS los pacientes de staging (supabase/demo/vaciar-pacientes.sql) y exige una corrida nueva.
 accion=mesa
-corrida=15
+corrida=16
