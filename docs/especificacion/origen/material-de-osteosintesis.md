@@ -348,3 +348,17 @@ y §5; aquí no se repiten. Etiquetas: **[Ángel]** · **[Aceptada]** (propuesta
 - [Ángel] Desactivar un contrato o quitar una clave cuenta «Desde hoy»; lo anterior no se toca.
 - [Ángel] Subida a pruebas: Quirófano avisa cuándo, integra `material` con lo suyo y sube todo el
   módulo junto; Material avisa a Quirófano cuando termine.
+
+## Material de punta a punta: respuestas antes de la maqueta (22-dic, modo entrevista)
+
+Encargo de Ángel, transmitido por la sesión de Quirófano: material completo lo lleva Material; primero
+decirle en llano qué se construye, luego la maqueta de todo; no se construye hasta que la autorice.
+
+- [Ángel] Cambio de hora o de turno el mismo día con el material ya confirmado: «No, solo ve la hora
+  nueva». Sigue «Confirmado»; solo el cambio de DÍA lo regresa a «Solicitado».
+- [Ángel] Urgencia o cirugía programada para hoy mismo: «No se pide confirmación». Se imprime el vale
+  y se queda en «Solicitado»; nadie confirma en la app.
+- [Ángel] Material usado al cierre: «No bloquea, queda pendiente». Se cierra sin llenarlo y queda
+  marcado «Falta material usado» hasta que alguien lo complete.
+- [Ángel] Vale impreso: «Un vale con las opciones». Una sola solicitud por paciente con sus opciones
+  en orden, impresa al pedir.
