@@ -27,5 +27,6 @@ Lee primero `AGENTS.md` (Next.js 16 cambió convenciones; consulta `node_modules
   - **Reglas y permisos:** siguen en la base (RLS y funciones `app.fn_*`). Una validación en TypeScript es cortesía para dar el mensaje antes; la regla que manda es la de la base.
 - **Clave de servicio de Supabase:** solo dentro de `src/lib/servidor/privilegiado/`.
 - **Diseño:** tokens y movimiento según la skill `apple-design` (`.claude/skills/apple-design/`).
+- **Diseño de la app móvil (Expo):** antes de diseñar, construir o cambiar una pantalla nativa, sigue la skill `diseno-movil` (`.claude/skills/diseno-movil/`) y consulta a `experto-apple`, `experto-google` y `revisor-interfaz`. `apple-design` es solo para la web.
 - **Verificación antes de entregar:** `npm run lint`, `npm run tipos`, `npm run pruebas`, `npm run build` y, si tocaste SQL, `npm run bd:todo`.
 - **Secretos:** nunca en el repo (es público).
