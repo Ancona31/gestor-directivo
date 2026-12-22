@@ -59,7 +59,7 @@ export function HojaColaTelefono({
   const t = destino?.t ?? null;
   const e = destino?.e ?? null;
   const moderador = lectura.rol === "moderador";
-  const items = colaPara(lectura, cola, t);
+  const items = colaPara(lectura, cola, t, e?.espacio ?? null);
   const ofreceCompleto = !!t && !!e && !e.extra && turnoVacio(t);
   const usarCompleto = ofreceCompleto && completo;
   const mio = servicioDe(lectura, lectura.miServicioHospitalId);

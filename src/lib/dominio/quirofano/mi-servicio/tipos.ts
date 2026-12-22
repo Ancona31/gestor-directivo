@@ -35,6 +35,8 @@ export interface PrestamoMs {
   /** null: «Prestado · libre en la mesa»; si no, «Prestado a <servicio>» con la cirugía en lectura. */
   tomado: {
     servicioHospitalId: string;
+    /** 1220: siglas del servicio que lo apartó («Prestado a CG»). */
+    abreviatura?: string | null;
     cirugia: Pick<CirugiaMesa, "paciente" | "codigo" | "complemento" | "inicio" | "fin">;
     apartadoEn: string;
     apartadoPor: string;

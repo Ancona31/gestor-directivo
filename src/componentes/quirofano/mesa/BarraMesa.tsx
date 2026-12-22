@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { Icono } from "@/componentes/ui";
 import { EnlaceTransicion } from "@/componentes/ui/navegacion-transicion";
 import { RUTA_CONFIGURACION_MESA_COLEGIADA } from "@/lib/navegacion/configuracion";
-import { libresDeTurno } from "@/lib/dominio/quirofano/mesa/contadores";
+import { libresEnLaMesa } from "@/lib/dominio/quirofano/mesa/contadores";
 import { abrevTurno, rotuloTurno } from "@/lib/dominio/quirofano/mesa/horario";
 import type { FaseMesa } from "@/lib/dominio/quirofano/mesa/tipos";
 import { useMesa } from "./contexto";
@@ -150,12 +150,12 @@ export function BarraMesa({
   const enDia = vista === "dia";
   const libres = enDia
     ? libresDelDia(m, dia)
-    : lectura.turnos.reduce((a, t) => a + libresDeTurno(t, n), 0);
+    : lectura.turnos.reduce((a, t) => a + libresEnLaMesa(t, n), 0);
   const porTurno = TURNOS_MESA.map((t) => ({
     t,
     n: enDia
       ? libresDelDia(m, dia, t)
-      : lectura.turnos.filter((x) => x.turno === t).reduce((a, x) => a + libresDeTurno(x, n), 0),
+      : lectura.turnos.filter((x) => x.turno === t).reduce((a, x) => a + libresEnLaMesa(x, n), 0),
   }));
   const opciones: { v: VistaMesaUi; t: string; pista: string }[] = [
     ...(m.moderador

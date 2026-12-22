@@ -3,7 +3,12 @@
  * apartar dónde. Cortesía para la pantalla: lo que manda es la base (fase, protocolo, suma y «el
  * primero gana» se vuelven a revisar al escribir).
  */
-import { admiteServicio } from "@/lib/dominio/quirofano/mesa/salas";
+import {
+  admiteServicio,
+  claseDeLibre,
+  porQueNoEnEspacio,
+  type ClaseLibre,
+} from "@/lib/dominio/quirofano/mesa/salas";
 import { paredEnZona } from "@/lib/dominio/fechas";
 import { hhmm, horasDelTurno } from "@/lib/dominio/quirofano/mesa/cadena";
 import { filasDeTurno } from "@/lib/dominio/quirofano/mesa/espacios";
@@ -128,41 +133,72 @@ export function marcasDe(c: CirugiaMesa): MarcasChip {
   return { aviso: textos.length > 0, pediatrico: c.pediatrico, horaFija: c.horaFija, textos };
 }
 
-/** ¿La sesión puede poner algo en este turno? Con el motivo cuando no. */
+/** Lo que ve quien mira (y no puede apartar) en la mesa durante la junta abierta. */
+export const MOTIVO_JUNTA = "Junta abierta: solo los moderadores programan o mueven aquí";
+
+/** La sala propia de quien mira se programa en «Mi servicio» (no en la mesa). */
+export const MOTIVO_SALA_PROPIA = "Tu sala propia: se programa en Mi servicio";
+
+/** La dirección de «Mi servicio» en ese día (lo de la sala propia del dueño). */
+export const enlaceMiServicio = (fecha: string) => `/quirofano?vista=dia&fecha=${fecha}`;
+
+/** Siglas del dueño de una sala propia («TyO»), o null si es de la colegiada. */
+export function siglasDueno(lectura: LecturaMesa, t: Pick<TurnoMesa, "propiaDe">): string | null {
+  if (!t.propiaDe) return null;
+  return lectura.servicios.find((s) => s.id === t.propiaDe)?.abreviatura ?? "su servicio";
+}
+
+/**
+ * ¿La sesión puede poner algo en este turno (y en ese espacio)? Con el motivo cuando no y la clase del
+ * libre (colegiada, prestado, ofrecido, candado o sala propia: S4). Sin espacio, el turno en general.
+ */
 export function puedePonerEn(
   lectura: LecturaMesa,
   t: TurnoMesa,
   hoy: string,
-): { ok: boolean; motivo: string | null } {
-  if (!t.abierto) return { ok: false, motivo: "La sala no abre ese turno" };
-  if (t.fecha < hoy) return { ok: false, motivo: "Ya pasó" };
+  espacio: number | null = null,
+): { ok: boolean; motivo: string | null; clase: ClaseLibre } {
+  const clase = claseDeLibre(t, espacio);
+  const no = (motivo: string | null) => ({ ok: false, motivo, clase });
+  if (!t.abierto) return no("La sala no abre ese turno");
+  if (t.fecha < hoy) return no("Ya pasó");
   const mi = lectura.miServicioHospitalId;
-  const suyo = !!mi && t.soloServicioHospitalId === mi;
+  const dueno = siglasDueno(lectura, t);
+  // S4: la sala propia, en lectura; la mesa solo usa lo prestado y lo ofrecido (con la junta iniciada).
+  if (mi && t.propiaDe === mi) return no(MOTIVO_SALA_PROPIA);
+  if (clase === "propia") return no(`Sala propia de ${dueno}: solo la usa ${dueno}`);
+  if (clase === "candado") return no(`${dueno} lo ofrece: aparece con «+» al iniciar la junta`);
   if (lectura.rol === "jefe") {
-    if (!mi) return { ok: false, motivo: "Ves la mesa; no apartas lugares" };
-    // 1186: solo los chips de la sala deciden (la sala fija ya no cierra a los demás).
-    if (!admiteServicio(t, mi)) return { ok: false, motivo: "La sala no admite tu servicio" };
+    if (!mi) return no("Ves la mesa; no apartas lugares");
+    // 1186: en la colegiada, solo los chips de la sala deciden. Lo prestado u ofrecido: cualquiera.
+    if (clase === "colegiada" && !admiteServicio(t, mi)) return no("La sala no admite tu servicio");
   }
-  const p = permisosMesa(lectura.fase, lectura.rol, { esSuyo: false, turnoDeSuServicio: suyo });
-  if (!p.apartar) return { ok: false, motivo: p.motivo };
+  const p = permisosMesa(lectura.fase, lectura.rol, { esSuyo: false, turnoDeSuServicio: false });
+  if (!p.apartar) return no(p.motivo);
   const c = lectura.ciclo;
-  if (!suyo && c && (t.fecha < c.desde || t.fecha > c.hasta))
-    return { ok: false, motivo: "Ese día no lo reparte esta colegiada" };
-  return { ok: true, motivo: null };
+  if (c && (t.fecha < c.desde || t.fecha > c.hasta))
+    return no("Ese día no lo reparte esta colegiada");
+  return { ok: true, motivo: null, clase };
 }
 
 /** El porqué breve de un libre que quien mira no puede tomar (burbuja). */
 export function porQueNoAparta(lectura: LecturaMesa, motivo: string | null): string {
   if (lectura.rol === "apoyo" || lectura.rol === "lector") return "Solo lectura";
-  if (lectura.fase === "en_sesion" || lectura.fase === "congelada")
-    return lectura.rol === "moderador"
-      ? (motivo ?? "No disponible")
-      : "En la junta acomoda el moderador";
+  if (
+    (lectura.fase === "en_sesion" || lectura.fase === "congelada") &&
+    lectura.rol !== "moderador" &&
+    (motivo === null || motivo.startsWith("Junta abierta") || motivo.startsWith("La junta"))
+  )
+    return MOTIVO_JUNTA;
   return (motivo ?? "No disponible").replace(/\.$/, "");
 }
 
-/** ¿El servicio puede ir en este turno? Los chips de la sala (1186). */
-export const servicioPermitido = (t: TurnoMesa, sh: string) => admiteServicio(t, sh);
+/**
+ * ¿El servicio puede ir en este turno (y espacio)? En la colegiada, los chips de la sala (1186); en
+ * una sala propia, solo lo prestado u ofrecido y nunca su dueño (S4, espejo de la base).
+ */
+export const servicioPermitido = (t: TurnoMesa, sh: string, espacio: number | null = null) =>
+  t.propiaDe ? porQueNoEnEspacio(t, sh, espacio) === null : admiteServicio(t, sh);
 
 /** Lo que se está colocando: una cirugía de la cola o una que ya tiene lugar (mover). */
 export type Tomada =
@@ -199,9 +235,24 @@ export function revisarLugar(
     terminaMin: 0,
     motivo,
   });
-  if (!servicioPermitido(t, sh)) return nada("Esa sala no es para ese servicio");
+  const destino = x.completo ? 1 : espacio;
+  if (!servicioPermitido(t, sh, destino))
+    return nada(
+      t.propiaDe
+        ? (porQueNoEnEspacio(t, sh, destino) ?? "Esa sala no es para ese servicio")
+        : "Esa sala no es para ese servicio",
+    );
   const excluir = x.tipo === "mover" ? x.cirugia.programacionId : null;
   const filas = filasDeTurno(t).filter((f) => !excluir || f.cirugia?.programacionId !== excluir);
+  // S4: lo prestado y libre de OTROS espacios reserva su tiempo de sala (igual que la base).
+  for (const e of t.espacios)
+    if (e.prestamo && !e.prestamo.tomado && !e.cirugia && e.espacio !== destino)
+      filas.push({
+        espacio: e.espacio,
+        duracionMin: e.prestamo.reservaMin ?? 120,
+        turnoCompleto: e.prestamo.completo,
+        horaFija: false,
+      });
   if (x.completo) {
     if (filas.length > 0) return nada("Turno completo: solo con el turno vacío");
   } else {

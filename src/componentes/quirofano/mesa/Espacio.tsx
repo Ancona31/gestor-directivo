@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import { Icono } from "@/componentes/ui";
 import { colorDe } from "@/lib/dominio/quirofano/colores";
@@ -12,11 +13,14 @@ import { useMesa, type ContextoMesa } from "./contexto";
 import { IconoServicio } from "./iconos/IconoServicio";
 import {
   duracionTexto,
+  enlaceMiServicio,
   marcasDe,
+  MOTIVO_SALA_PROPIA,
   pacienteCorto,
   porQueNoAparta,
   puedePonerEn,
   revisarLugar,
+  siglasDueno,
   type Tomada,
 } from "./util";
 
@@ -81,7 +85,20 @@ export function Espacio({ turno, e, grande, lugar, completo = false }: PropsEspa
       </span>
     );
   }
-  if (e.cirugia) return <Chip c={e.cirugia} grande={grande} lugar={`${lugar}, ${nombre}`} />;
+  if (e.cirugia) {
+    // S4: en una sala propia, lo de su dueño es de solo lectura; lo que otro tomó prestado, se marca.
+    const dueno = siglasDueno(m.lectura, turno);
+    const propia = !!dueno && e.cirugia.servicioHospitalId === turno.propiaDe;
+    return (
+      <Chip
+        c={e.cirugia}
+        grande={grande}
+        lugar={`${lugar}, ${nombre}`}
+        salaPropia={propia ? dueno : null}
+        prestadoPor={!propia && dueno ? dueno : null}
+      />
+    );
+  }
   if (e.bloqueo) return <Bloqueo e={e} grande={grande} lugar={`${lugar}, ${nombre}`} />;
   return <Libre turno={turno} e={e} grande={grande} lugar={lugar} nombre={nombre} />;
 }
@@ -175,23 +192,68 @@ function Libre({
     : conQuedan
       ? `Libre · quedan ${duracionTexto(quedan)}`
       : "Libre";
-  const permiso = puedePonerEn(m.lectura, turno, m.hoy);
+  const permiso = puedePonerEn(m.lectura, turno, m.hoy, e.espacio);
   const t: Tomada | null = m.tomada;
+  const dueno = siglasDueno(m.lectura, turno);
+  // S4: la marca discreta de lo que no es de la colegiada («Prestado», «Ofrecido», «🔒 TyO»).
+  const marca =
+    permiso.clase === "prestado"
+      ? "Prestado"
+      : permiso.clase === "ofrecido"
+        ? "Ofrecido"
+        : permiso.clase === "propia" || permiso.clase === "candado"
+          ? dueno
+          : null;
+  const deQuien =
+    permiso.clase === "prestado"
+      ? `Prestado por ${dueno}: el primero que lo aparte se lo queda`
+      : permiso.clase === "ofrecido"
+        ? `${dueno} ofrece sus espacios libres`
+        : null;
   if (!permiso.ok) {
-    // Libre aunque quien mira no aparte aquí: contorno verde fino, sin «+», con el porqué.
-    const pista = `${e.extra ? "Espacio extra libre" : "Libre"} · ${porQueNoAparta(m.lectura, permiso.motivo)}`;
+    // Libre aunque quien mira no aparte aquí: contorno verde fino, sin «+», con el porqué. En una sala
+    // propia, con candado y sus siglas; su dueño va a «Mi servicio» desde aquí.
+    const conCandado = permiso.clase === "propia" || permiso.clase === "candado";
+    const pista = conCandado
+      ? `${e.extra ? "Espacio extra libre" : "Libre"} · ${porQueNoAparta(m.lectura, permiso.motivo)}`
+      : `${marca ?? (e.extra ? "Espacio extra libre" : "Libre")} · ${porQueNoAparta(m.lectura, permiso.motivo)}`;
+    const contenido = (
+      <>
+        {conCandado ? <Icono nombre="candado" tamano={grande ? 15 : 12} /> : null}
+        {marca ? (
+          <span className="mesa-bl-lt" data-marca="">
+            {marca}
+          </span>
+        ) : grande ? (
+          <span className="mesa-bl-lt">{texto}</span>
+        ) : null}
+      </>
+    );
+    const comunes = {
+      className: "mesa-bl",
+      "data-libre": "",
+      "data-tenue": "",
+      "data-pasado": turno.fecha < m.hoy || undefined,
+      "data-grande": grande || undefined,
+      "data-propia": conCandado || undefined,
+      "data-prestado": permiso.clase === "prestado" || undefined,
+      "data-ofrecido": permiso.clase === "ofrecido" || permiso.clase === "candado" || undefined,
+      "data-mesa-pista": pista,
+    };
+    if (permiso.motivo === MOTIVO_SALA_PROPIA && turno.fecha >= m.hoy)
+      return (
+        <Link
+          {...comunes}
+          href={enlaceMiServicio(turno.fecha)}
+          aria-label={`${lugar}, ${nombre}: ${pista}`}
+          data-mi-servicio=""
+        >
+          {contenido}
+        </Link>
+      );
     return (
-      <span
-        className="mesa-bl"
-        data-libre
-        data-tenue
-        data-pasado={turno.fecha < m.hoy || undefined}
-        data-grande={grande || undefined}
-        role="img"
-        aria-label={`${lugar}, ${nombre}: ${pista}`}
-        data-mesa-pista={pista}
-      >
-        {grande ? <span className="mesa-bl-lt">{texto}</span> : null}
+      <span {...comunes} role="img" aria-label={`${lugar}, ${nombre}: ${pista}`}>
+        {contenido}
       </span>
     );
   }
@@ -199,6 +261,7 @@ function Libre({
   let pista = e.extra
     ? `Espacio extra: quedan ${duracionTexto(quedan)} libres en el turno`
     : `Libre · quedan ${duracionTexto(quedan)} en este turno`;
+  if (deQuien) pista = `${deQuien} · ${pista}`;
   if (t) {
     const r = revisarLugar(m.lectura, turno, e.espacio, t);
     cabe = !r.valido ? "no" : r.cabe ? "si" : m.moderador ? "forzar" : "no";
@@ -207,6 +270,7 @@ function Libre({
         ? `Cabe · ${textoHoras(r.inicioMin, r.terminaMin)}`
         : `No cabe: terminaría a las ${hhmm(r.terminaMin - 1)}${m.moderador ? " · puedes ponerla con aviso" : ""}`;
     else pista = r.motivo ?? "No se puede poner aquí";
+    if (deQuien) pista = `${deQuien} · ${pista}`;
   }
   return (
     <button
@@ -216,19 +280,41 @@ function Libre({
       data-extra={e.extra || undefined}
       data-cabe={cabe}
       data-grande={grande || undefined}
+      data-prestado={permiso.clase === "prestado" || undefined}
+      data-ofrecido={permiso.clase === "ofrecido" || undefined}
       aria-label={`${lugar}, ${nombre}: ${pista}`}
       data-mesa-pista={pista}
       disabled={m.ocupado}
       onClick={() => m.tocarEspacio(turno, e.espacio, e.extra)}
     >
       <Icono nombre="mas" tamano={grande ? 16 : 15} grosor={1.8} />
-      {grande ? <span className="mesa-bl-lt">{texto}</span> : null}
+      {marca ? (
+        <span className="mesa-bl-lt" data-marca="">
+          {grande ? `${marca} · ${dueno}` : marca}
+        </span>
+      ) : grande ? (
+        <span className="mesa-bl-lt">{texto}</span>
+      ) : null}
     </button>
   );
 }
 
 /** El chip de una cirugía: sólido del color del servicio, icono + siglas; marcas en la esquina. */
-export function Chip({ c, grande, lugar }: { c: CirugiaMesa; grande: boolean; lugar: string }) {
+export function Chip({
+  c,
+  grande,
+  lugar,
+  salaPropia = null,
+  prestadoPor = null,
+}: {
+  c: CirugiaMesa;
+  grande: boolean;
+  lugar: string;
+  /** S4: siglas del dueño cuando la cirugía es suya en su sala propia (solo lectura en la mesa). */
+  salaPropia?: string | null;
+  /** S4: siglas del dueño de la sala propia que prestó u ofreció ese espacio. */
+  prestadoPor?: string | null;
+}) {
   const m = useMesa();
   const s = m.servicios.get(c.servicioHospitalId);
   const marcas = marcasDe(c);
@@ -238,6 +324,8 @@ export function Chip({ c, grande, lugar }: { c: CirugiaMesa; grande: boolean; lu
     c.pediatrico ? "pediátrico" : "",
     c.horaFija ? "hora puesta en Mi servicio" : "",
     c.aceptacion === "desacuerdo" ? "el jefe prefiere otro lugar" : "",
+    salaPropia ? `sala propia de ${salaPropia}: se cambia en Mi servicio` : "",
+    prestadoPor ? `en un espacio de ${prestadoPor}` : "",
   ].filter(Boolean);
   const pista = [
     s?.nombre ?? "Servicio",
@@ -250,6 +338,15 @@ export function Chip({ c, grande, lugar }: { c: CirugiaMesa; grande: boolean; lu
     .filter(Boolean)
     .join(" · ");
   const esquina: { k: string; nodo: ReactNode }[] = [];
+  if (salaPropia)
+    esquina.push({
+      k: "c",
+      nodo: (
+        <i className="mesa-mk-candado">
+          <Icono nombre="candado" tamano={9} grosor={2.4} />
+        </i>
+      ),
+    });
   if (marcas.aviso) esquina.push({ k: "a", nodo: <i className="mesa-mk-punto" /> });
   if (c.pediatrico) esquina.push({ k: "p", nodo: <i className="mesa-mk-letra">P</i> });
   if (c.horaFija)
@@ -274,6 +371,8 @@ export function Chip({ c, grande, lugar }: { c: CirugiaMesa; grande: boolean; lu
       data-grande={grande || undefined}
       data-atenuado={atenuado || undefined}
       data-servicio={s?.abreviatura}
+      data-propia={salaPropia ? "" : undefined}
+      data-prestado={prestadoPor ? "" : undefined}
       style={estiloServicio(s)}
       aria-label={`${lugar}: ${pista}`}
       data-mesa-pista={pista}

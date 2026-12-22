@@ -3,7 +3,7 @@
  * semana y pendientes; % espacios = espacios / (ocupados + libres); % pendientes = cola / total de
  * colas. Informativa.
  */
-import { espaciosDeServicio, libresDeTurno, ocupadosDeTurno } from "./contadores";
+import { espaciosDeServicio, libresEnLaMesa, ocupadosEnLaMesa } from "./contadores";
 import type { FilaEquilibrio, LecturaMesa } from "./tipos";
 
 export function equilibrio(lectura: LecturaMesa, colas: Record<string, number>): FilaEquilibrio[] {
@@ -11,8 +11,8 @@ export function equilibrio(lectura: LecturaMesa, colas: Record<string, number>):
   let ocupados = 0;
   let libres = 0;
   for (const t of lectura.turnos) {
-    ocupados += ocupadosDeTurno(t, n);
-    libres += libresDeTurno(t, n);
+    ocupados += ocupadosEnLaMesa(t, n);
+    libres += libresEnLaMesa(t, n);
   }
   const totalColas = Object.values(colas).reduce((s, x) => s + x, 0);
   const capacidad = ocupados + libres;

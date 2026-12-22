@@ -11,7 +11,19 @@ import { destinosDeTurno, destinosValidos } from "./destinos";
 import { textoColocada, textoMarca, textoSubida } from "./fechas";
 import { claveDestino, filasMs, type FilaMs } from "./filas";
 import { estadoOfrecido } from "./ofrecido";
-import { espacioParaPrestar, puedePrestar, puedeRecuperar } from "./prestamos";
+import {
+  AVISO_JUNTA_MS,
+  completarPaso,
+  congeladoEnMiServicio,
+  espacioParaPrestar,
+  estadoPrestamo,
+  juntaAbierta,
+  pasoPrestar,
+  pasoRecuperar,
+  puedePrestar,
+  puedeRecuperar,
+  textoPrestamo,
+} from "./prestamos";
 import { horasTrasOrden, ordenTrasSoltar } from "./reordenar";
 import { esPropia, etiquetaSala, propiaDe } from "./sala-propia";
 import type { CirugiaMs, LecturaMiServicio, PrestamoMs, TurnoMs } from "./tipos";
@@ -460,5 +472,78 @@ describe("Fechas y chip", () => {
       atenuada: false,
       tachada: false,
     });
+  });
+});
+
+describe("S4 · piezas de préstamo para Mi servicio", () => {
+  const p = {
+    id: "k1",
+    version: 1,
+    salaId: "s1",
+    fecha: "2027-01-11",
+    turno: "vespertino" as Turno,
+    espacio: 2,
+    turnoCompleto: false,
+    prestadoEn: "2027-01-06T17:20:00Z",
+    prestadoPor: "Dr. Ficticio",
+    tomado: null,
+  } satisfies PrestamoMs;
+  it("«Prestado · libre en la mesa» y «Prestado a CG»", () => {
+    expect(textoPrestamo(p)).toBe("Prestado · libre en la mesa");
+    const tomado = {
+      ...p,
+      tomado: {
+        servicioHospitalId: "cg",
+        abreviatura: "CG",
+        cirugia: {
+          paciente: { nombre: null, iniciales: "P.F.U.", edad: null, nss: null },
+          codigo: "51.23",
+          complemento: "Colecistectomía",
+          inicio: "",
+          fin: "",
+        },
+        apartadoEn: "",
+        apartadoPor: "",
+      },
+    };
+    expect(textoPrestamo(tomado)).toBe("Prestado a CG");
+    expect(estadoPrestamo(tomado)).toBe("tomado");
+    expect(puedeRecuperar(tomado, "carga")).toBe("Ya lo apartó otro servicio");
+  });
+  it("junta abierta: no se presta ni recupera; lo demás sigue normal", () => {
+    expect(congeladoEnMiServicio("en_sesion")).toMatchObject({
+      prestar: true,
+      recuperar: true,
+      programar: false,
+      mover: false,
+    });
+    expect(congeladoEnMiServicio("cerrada").motivo).toBeNull();
+    expect(juntaAbierta("congelada")).toBe(true);
+    expect(AVISO_JUNTA_MS).toBe("Junta abierta · Tus salas propias siguen normales");
+  });
+  it("«Deshacer»: prestar → recuperar con el id que dio la base; recuperar → prestar", () => {
+    const paso = pasoPrestar({ salaId: "s1", fecha: "2027-01-11", turno: "vespertino" }, false, "");
+    const lleno = completarPaso(paso, { prestamoId: "k9" });
+    expect(inverso(lleno)).toEqual({ op: "recuperar", prestamoId: "k9" });
+    expect(inverso(pasoRecuperar(p))).toEqual({
+      op: "prestar",
+      salaId: "s1",
+      fecha: "2027-01-11",
+      turno: "vespertino",
+      completo: false,
+    });
+    // Un paso que ya trae su id no se toca.
+    expect(completarPaso(lleno, { prestamoId: "otro" })).toEqual(lleno);
+  });
+  it("no se presta un día pasado", () => {
+    const t = {
+      salaId: "s1",
+      fecha: "2027-01-11",
+      turno: "matutino",
+      abierto: true,
+      turnoCompleto: false,
+      espacios: [],
+    } as unknown as TurnoMs;
+    expect(puedePrestar(t, "carga", false, undefined, "2027-01-12")).toBe("Día pasado");
   });
 });

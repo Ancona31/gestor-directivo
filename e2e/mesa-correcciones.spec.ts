@@ -377,17 +377,18 @@ test.describe("mesa · correcciones de Ángel", () => {
       "aria-pressed",
       "true",
     );
-    // Solo Ortopedia: al volver a la mesa, Sala 1 dice «solo …» y Cirugía general ya no va ahí.
+    // Solo Ortopedia: Sala 1 pasa a ser sala propia de Ortopedia (S4). En la mesa dice «propia de
+    // …», ya no tiene «+» y a su dueño (el jefe que mira) lo lleva a «Mi servicio».
     await sala1.getByRole("button", { name: new RegExp(`^${e.abOrt} `) }).click();
     await expect(sala1.locator("[data-sala-usan]")).toHaveText(e.abOrt);
     await page.goBack();
     await expect(page.locator("[data-mesa-rejilla]")).toBeVisible();
     await page.reload();
-    await expect(page.getByText(`solo ${e.abOrt}`).first()).toBeVisible();
-    await masEn(page, "Sala 1").first().click();
-    await expect(page.getByRole("dialog").locator("[data-cola-vacia]")).toContainText(
-      `solo ${e.abOrt}`,
-    );
+    await expect(page.getByText(`propia de ${e.abOrt}`).first()).toBeVisible();
+    await expect(masEn(page, "Sala 1")).toHaveCount(0);
+    await expect(
+      page.locator('a[data-mi-servicio][aria-label^="Sala 1, "]').first(),
+    ).toHaveAttribute("href", /^\/quirofano\?vista=dia&fecha=/);
   });
 
   test("migas: desde cada pantalla de la colegiada se vuelve a Inicio en pocos toques", async ({

@@ -28,7 +28,7 @@ import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { leerMesaMesAccion } from "@/lib/servidor/quirofano/mesa/mesa";
 import { senalDeCirugia } from "@/lib/dominio/quirofano/mesa/extemporanea";
 import { datosExtemporaneos } from "../autorizar/MarcaExtemporanea";
-import { porQueNoAparta, puedePonerEn } from "../util";
+import { porQueNoAparta, puedePonerEn, siglasDueno } from "../util";
 import { ContadorCompromisos } from "../compromisos/ContadorCompromisos";
 import { IconoServicio } from "../iconos/IconoServicio";
 import {
@@ -323,8 +323,8 @@ function Celdas({
         Sin turno
       </div>
     );
-  const puede = !!alTocarMas && puedeApartarEn(lectura, t, hoy);
   const mi = lectura.miServicioHospitalId;
+  const dueno = siglasDueno(lectura, t);
   const nodos: ReactNode[] = [];
   for (const e of [...t.espacios].sort((a, b) => a.espacio - b.espacio)) {
     if (e.cirugia) {
@@ -335,6 +335,7 @@ function Celdas({
           servicio={servicioDe(lectura, e.cirugia.servicioHospitalId)}
           alto={e.cirugia.turnoCompleto ? alto : ALTO}
           mio={!!mi && e.cirugia.servicioHospitalId === mi}
+          propia={!!t.propiaDe && e.cirugia.servicioHospitalId === t.propiaDe}
           alTocar={() => alTocarChip(e.cirugia!)}
         />,
       );
@@ -355,14 +356,28 @@ function Celdas({
       );
       continue;
     }
+    const puede = !!alTocarMas && puedeApartarEn(lectura, t, hoy, e.espacio);
+    // S4: lo que no es de la colegiada lleva su marca («Prestado», «Ofrecido», candado del dueño).
+    const permiso = puedePonerEn(lectura, t, hoy, e.espacio);
+    const marca =
+      permiso.clase === "prestado"
+        ? "Prestado"
+        : permiso.clase === "ofrecido"
+          ? "Ofrecido"
+          : permiso.clase === "propia" || permiso.clase === "candado"
+            ? dueno
+            : null;
     if (!puede) {
       // Libre aunque quien mira no aparte aquí (junta, lectura, apoyo): se ve libre, sin «+».
-      if (!e.extra)
+      if (!e.extra || t.propiaDe)
         nodos.push(
           <LibreFijo
             key={e.espacio}
-            motivo={porQueNoAparta(lectura, puedePonerEn(lectura, t, hoy).motivo)}
+            motivo={porQueNoAparta(lectura, permiso.motivo)}
             pasado={t.fecha < hoy}
+            marca={marca}
+            candado={permiso.clase === "propia" || permiso.clase === "candado"}
+            alto={t.turnoCompleto ? alto : undefined}
           />,
         );
       continue;
@@ -385,11 +400,14 @@ function Celdas({
         data-resaltado={resaltado ? "" : undefined}
         data-no-cabe={noCabe ? "" : undefined}
         data-espacio={`${t.salaId}|${t.fecha}|${t.turno}|${e.espacio}`}
-        aria-label={`Apartar: ${lugar}${e.extra ? " (extra)" : ""}${noCabe ? " · no cabe" : ""}`}
-        data-pista={e.extra ? "Espacio extra" : "Apartar aquí"}
+        data-prestado={permiso.clase === "prestado" ? "" : undefined}
+        style={t.turnoCompleto ? { minHeight: alto } : undefined}
+        aria-label={`Apartar: ${lugar}${e.extra ? " (extra)" : ""}${marca ? ` · ${permiso.clase === "prestado" ? `prestado por ${dueno}` : `ofrecido por ${dueno}`}` : ""}${noCabe ? " · no cabe" : ""}`}
+        data-pista={marca ? `${marca} por ${dueno}` : e.extra ? "Espacio extra" : "Apartar aquí"}
         onClick={() => alTocarMas!(t, e)}
       >
         <Icono nombre="mas" tamano={17} />
+        {marca ? <span className="mt-celda-marca">{marca}</span> : null}
       </button>,
     );
   }
@@ -399,7 +417,20 @@ function Celdas({
 }
 
 /** Un libre que no se toma: tocarlo muestra un momento, dentro de la celda, por qué. */
-function LibreFijo({ motivo, pasado }: { motivo: string; pasado: boolean }) {
+function LibreFijo({
+  motivo,
+  pasado,
+  marca = null,
+  candado = false,
+  alto,
+}: {
+  motivo: string;
+  pasado: boolean;
+  /** S4: «Prestado», «Ofrecido» o las siglas del dueño de la sala propia. */
+  marca?: string | null;
+  candado?: boolean;
+  alto?: number;
+}) {
   const [ver, setVer] = useState(false);
   useEffect(() => {
     if (!ver) return;
@@ -413,11 +444,20 @@ function LibreFijo({ motivo, pasado }: { motivo: string; pasado: boolean }) {
       data-tipo="libre"
       data-pasado={pasado || undefined}
       data-ver={ver || undefined}
+      data-propia={candado || undefined}
+      style={alto ? { minHeight: alto } : undefined}
       aria-disabled="true"
-      aria-label={`Libre · ${motivo}`}
+      aria-label={`${marca && !candado ? marca : "Libre"} · ${motivo}`}
       onClick={() => setVer(true)}
     >
-      {ver ? <span className="mt-celda-motivo">{motivo}</span> : null}
+      {ver ? (
+        <span className="mt-celda-motivo">{motivo}</span>
+      ) : marca ? (
+        <span className="mt-celda-marca">
+          {candado ? <Icono nombre="candado" tamano={12} /> : null}
+          {marca}
+        </span>
+      ) : null}
     </button>
   );
 }
@@ -427,12 +467,15 @@ function Chip({
   servicio,
   alto,
   mio,
+  propia = false,
   alTocar,
 }: {
   c: CirugiaMesa;
   servicio: ServicioMesa | null;
   alto: number;
   mio: boolean;
+  /** S4: la cirugía de su dueño en su sala propia (solo lectura en la mesa). */
+  propia?: boolean;
   alTocar: () => void;
 }) {
   const color = colorDe({ color: servicio?.color ?? 0, opera: servicio?.opera ?? true });
@@ -450,6 +493,7 @@ function Chip({
     horasDe(c),
     c.turnoCompleto ? "turno completo" : null,
     c.pediatrico ? "pediátrico" : null,
+    propia ? "sala propia: se cambia en Mi servicio" : null,
     ...avisos,
   ]
     .filter(Boolean)
@@ -462,6 +506,7 @@ function Chip({
       {...datosExtemporaneos(senalDeCirugia(c))}
       data-estado={c.estado}
       data-completo={c.turnoCompleto ? "" : undefined}
+      data-propia={propia ? "" : undefined}
       data-pediatrico={c.pediatrico ? "" : undefined}
       data-mio={mio && c.estado !== "propuesto" ? "" : undefined}
       data-programacion={c.programacionId}
@@ -474,6 +519,7 @@ function Chip({
       <span className="mt-siglas" aria-hidden="true">
         {servicio?.abreviatura ?? "?"}
       </span>
+      {propia ? <Icono nombre="candado" tamano={12} /> : null}
       {avisos.length ? <span className="mt-marca" data-marca="aviso" aria-hidden="true" /> : null}
       {c.pediatrico ? (
         <span className="mt-marca" data-marca="pediatrico" aria-hidden="true">
