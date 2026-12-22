@@ -21,8 +21,6 @@ export type {
   CirugiaSinCodigo,
   CodigoCapturado,
   CodigoProgramar,
-  DatosProgramar as DatosProgramarAccion,
-  Lugar as LugarAccion,
   ResultadoProgramar,
 } from "@/lib/datos/quirofano/programar";
 
@@ -37,53 +35,6 @@ async function conSesion<T>(
   } catch {
     return casos.NO_SE_PUDO_PROGRAMAR;
   }
-}
-
-export async function programarAccion(
-  d: casos.DatosProgramar,
-): Promise<Resultado<{ programacionId: string; nombre: string | null }>> {
-  return conSesion((cliente) => casos.programar(cliente, d));
-}
-
-export async function moverAccion(
-  programacionId: string,
-  lugar: casos.Lugar,
-  version?: number | null,
-): Promise<Resultado<{ lote: string | null }>> {
-  return conSesion((cliente) => casos.mover(cliente, programacionId, lugar, version));
-}
-
-export async function deshacerAccion(lote: string): Promise<Resultado> {
-  return conSesion((cliente) => casos.deshacer(cliente, lote));
-}
-
-export async function intercambiarAccion(
-  a: string,
-  b: string,
-): Promise<Resultado<{ lote: string | null }>> {
-  return conSesion((cliente) => casos.intercambiar(cliente, a, b));
-}
-
-export async function recorrerAccion(
-  programacionId: string,
-  lugar: casos.Lugar,
-): Promise<Resultado<{ lote: string | null }>> {
-  return conSesion((cliente) => casos.recorrer(cliente, programacionId, lugar));
-}
-
-export async function desprogramarAccion(
-  programacionId: string,
-  motivo?: string | null,
-): Promise<Resultado> {
-  return conSesion((cliente) => casos.desprogramar(cliente, programacionId, motivo));
-}
-
-/** Acomodo a mano de una cola (ids en orden; vacío = volver al sugerido). */
-export async function ordenarColaAccion(
-  cola: "piso" | "externa",
-  ids: readonly string[],
-): Promise<Resultado> {
-  return conSesion((cliente) => casos.ordenarCola(cliente, cola, ids));
 }
 
 /** El jefe o su suplente marca el material (de una cirugía o de un paciente de Piso sin fecha). */

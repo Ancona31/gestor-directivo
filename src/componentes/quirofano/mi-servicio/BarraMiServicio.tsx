@@ -1,5 +1,6 @@
 "use client";
 
+import { EnlaceTransicion } from "@/componentes/ui/navegacion-transicion";
 import type { ReactNode } from "react";
 import { Icono, Menu, type ElementoMenu } from "@/componentes/ui";
 import type { VistaMs } from "@/lib/datos/quirofano/mi-servicio/carga";
@@ -27,6 +28,7 @@ export function BarraMiServicio({
   textoDeshacer,
   alDeshacer,
   menu,
+  rutaAjustes = null,
 }: {
   inicio?: ReactNode;
   ayuda: string;
@@ -40,6 +42,7 @@ export function BarraMiServicio({
   textoDeshacer: string;
   alDeshacer(): void;
   menu: ElementoMenu[];
+  rutaAjustes?: string | null;
 }) {
   const nombre = vista === "dia" ? "día" : vista === "mes" ? "mes" : "semana";
   return (
@@ -110,6 +113,18 @@ export function BarraMiServicio({
       >
         <Icono nombre="deshacer" tamano={18} />
       </button>
+      {rutaAjustes ? (
+        <EnlaceTransicion
+          href={rutaAjustes}
+          transicion="avanzar"
+          className="mesa-ib"
+          aria-label="Salas y horario"
+          data-mesa-pista="Configurar salas y horario"
+          data-ms-configuracion=""
+        >
+          <Icono nombre="engrane" tamano={18} />
+        </EnlaceTransicion>
+      ) : null}
       <Menu etiqueta="Más opciones" opciones={menu} />
     </div>
   );

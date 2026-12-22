@@ -1,38 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  casillasDelServicio,
-  renglonesDeFestivos,
-  salasDelServicio,
-  type CambioFestivoPantalla,
-} from "./pantalla-configuracion";
-import { semanaDeSalaNueva, type SalaConfig } from "./tramos";
-
-const sala = (extra: Partial<SalaConfig> = {}): SalaConfig => ({
-  id: "s1",
-  nombre: "Sala 1",
-  orden: 1,
-  fija: null,
-  admite: "todos",
-  permitidos: [],
-  ofreceHuecos: true,
-  turnos: ["matutino", "vespertino"],
-  operaFinDeSemana: true,
-  version: 1,
-  semana: semanaDeSalaNueva(),
-  ...extra,
-});
-
-describe("salas de un servicio", () => {
-  it("casillas y salas de un servicio", () => {
-    const semana = semanaDeSalaNueva().map((c) =>
-      c.dia === 2 ? { ...c, asignacion: "servicio" as const, servicioHospitalId: "oft" } : c,
-    );
-    const s = sala({ semana, admite: "lista", permitidos: ["oft"] });
-    expect(casillasDelServicio(s, "oft")).toHaveLength(3);
-    expect(salasDelServicio([s, sala({ id: "s2" })], "oft").map((x) => x.id)).toEqual(["s1"]);
-    expect(salasDelServicio([sala({ id: "s3", fija: "ort" })], "ort")).toHaveLength(1);
-  });
-});
+import { renglonesDeFestivos, type CambioFestivoPantalla } from "./pantalla-configuracion";
 
 describe("festivos en pantalla", () => {
   const cambio = (c: Partial<CambioFestivoPantalla>): CambioFestivoPantalla => ({

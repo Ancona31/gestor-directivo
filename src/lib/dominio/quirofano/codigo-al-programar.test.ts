@@ -13,27 +13,12 @@ import {
   EXCLUIDOS_PESE_A_Q,
   ULTIMO_CAPITULO_QUIRURGICO,
 } from "./procedimientos-quirurgicos";
-import { faltaCodigoDePiso } from "./tablero/adaptador";
 
 const OP = { codigo: "81.52", descripcion: "Sustitución parcial de cadera" };
 const DX = { codigo: "S72.0", descripcion: "Fractura del cuello del fémur" };
 const con = (c: Partial<CapturaCodigos>): CapturaCodigos => ({ ...CAPTURA_VACIA, ...c });
 
 describe("el código se pide al programar (1138)", () => {
-  it("la cola dice qué falta: «» es sin código; con los dos, nada", () => {
-    expect(faltaCodigoDePiso({ procedimiento_cie9: "", diagnostico_cie10: "S72.0" })).toEqual({
-      operacion: true,
-      diagnostico: false,
-    });
-    expect(faltaCodigoDePiso({ procedimiento_cie9: "81.52", diagnostico_cie10: " " })).toEqual({
-      operacion: false,
-      diagnostico: true,
-    });
-    expect(faltaCodigoDePiso({ procedimiento_cie9: "81.52", diagnostico_cie10: "S72.0" })).toBe(
-      null,
-    );
-  });
-
   it("sin nada que falte: la hoja de siempre (nada que pedir ni que mandar)", () => {
     expect(faltaParaProgramar(null, CAPTURA_VACIA)).toBe(null);
     expect(codigosParaProgramar(null, CAPTURA_VACIA)).toEqual({});

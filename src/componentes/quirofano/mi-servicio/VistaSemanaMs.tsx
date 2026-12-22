@@ -7,6 +7,7 @@ import type { Turno } from "@/lib/dominio/quirofano/mesa/tipos";
 import { diaCortoTitulo, fechaTitulo, jornadaDeFecha, plural } from "../mesa/util";
 import { useMiServicio } from "./contexto";
 import { FranjaColegiada } from "./FranjaColegiada";
+import { EtiquetaOfrecido } from "./prestamos/Etiquetas";
 import { TurnoMs } from "./TurnoMs";
 import {
   anchoDeDia,
@@ -66,6 +67,7 @@ export function VistaSemanaMs() {
       <div key={`s-${s.id}`} className="ms-rl" data-ms-sala={s.id} style={en(1, filaSala)}>
         <b>{s.nombre}</b>
         <small>propia de {l.servicio.abreviatura}</small>
+        <EtiquetaOfrecido ofrece={s.ofreceLibres} fase={l.faseJunta} compacta />
       </div>,
     );
     dias.forEach((f, k) =>

@@ -64,7 +64,7 @@ function ListaSinCodigo({ lista }: { lista: readonly CirugiaSinCodigo[] }) {
     <div className="qx flex flex-col gap-3 pb-2" data-lista-sin-codigo="">
       {lista.map((c) =>
         abierta === c.cirugiaId ? (
-          <Completar key={c.cirugiaId} cirugia={c} alCerrar={() => setAbierta(null)} />
+          <CompletarCodigo key={c.cirugiaId} cirugia={c} alCerrar={() => setAbierta(null)} />
         ) : (
           <div className="qx-grp" key={c.cirugiaId}>
             <div className="qx-set" data-sin-codigo-cirugia={c.cirugiaId}>
@@ -88,7 +88,17 @@ function ListaSinCodigo({ lista }: { lista: readonly CirugiaSinCodigo[] }) {
   );
 }
 
-function Completar({ cirugia: c, alCerrar }: { cirugia: CirugiaSinCodigo; alCerrar: () => void }) {
+/** Una sola cirugía: lo que le falte (operación o diagnóstico). También la usa la ficha de «Mi servicio». */
+export function CompletarCodigo({
+  cirugia: c,
+  alCerrar,
+  alHecho,
+}: {
+  cirugia: CirugiaSinCodigo;
+  alCerrar: () => void;
+  /** Tras guardar (por omisión, refresca la ruta). */
+  alHecho?: () => void;
+}) {
   const router = useRouter();
   const [, iniciar] = useTransition();
   const falta: FaltaCodigo = {
@@ -109,12 +119,14 @@ function Completar({ cirugia: c, alCerrar }: { cirugia: CirugiaSinCodigo; alCerr
     if (!r) return setError("No se pudo. Vuelve a intentarlo.");
     if (!r.ok) return setError(r.mensaje);
     alCerrar();
-    iniciar(() => router.refresh());
+    if (alHecho) alHecho();
+    else iniciar(() => router.refresh());
   };
   return (
     <div className="flex flex-col gap-2" data-completar-codigo={c.cirugiaId}>
       <p className="mx-1 text-pie break-words text-texto-secundario">
-        <b className="text-texto">{c.paciente}</b> · {c.nombre}
+        <b className="text-texto">{c.paciente}</b>
+        {c.nombre ? ` · ${c.nombre}` : null}
       </p>
       <PedirCodigo
         falta={falta}

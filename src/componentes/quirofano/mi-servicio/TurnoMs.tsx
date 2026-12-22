@@ -148,8 +148,9 @@ function EspacioMs({
   grande: boolean;
   lugar: string;
 }) {
+  // Lo prestado va primero: ya tomado trae también la cirugía de otro servicio (en lectura).
+  if (e.prestamo) return <RanuraPrestado prestamo={e.prestamo} grande={grande} />;
   if (e.cirugia) return <ChipMs cirugia={e.cirugia} grande={grande} turno={t} lugar={lugar} />;
-  if (e.prestamo) return <RanuraPrestado prestamo={e.prestamo} grande={grande} lugar={lugar} />;
   if (e.bloqueo) {
     const texto = "Lugar guardado mientras se autoriza un cambio";
     return (

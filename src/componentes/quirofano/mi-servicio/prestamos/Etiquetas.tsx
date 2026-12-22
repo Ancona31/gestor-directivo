@@ -6,6 +6,9 @@ import { estadoOfrecido } from "@/lib/dominio/quirofano/mi-servicio/ofrecido";
 import { AVISO_JUNTA_MS, juntaAbierta } from "@/lib/dominio/quirofano/mi-servicio/prestamos";
 import "./prestamos.css";
 
+const PISTA_JUNTA =
+  "Lo prestado y lo ofrecido lo acomodan los moderadores hasta el cierre; no se presta ni se recupera mientras sesiona.";
+
 const OFRECIDO: Record<"candado" | "moderador" | "extemporaneo", { texto: string; pista: string }> =
   {
     candado: {
@@ -30,7 +33,16 @@ const OFRECIDO: Record<"candado" | "moderador" | "extemporaneo", { texto: string
  * semana «Se ofrece al iniciar la junta»; con la junta abierta «Ofrecido en la junta»; después del
  * cierre «Ofrecido en la mesa». Nada si la sala no ofrece. El detalle va en la burbuja.
  */
-export function EtiquetaOfrecido({ ofrece, fase }: { ofrece: boolean; fase: FaseMesa }) {
+export function EtiquetaOfrecido({
+  ofrece,
+  fase,
+  compacta = false,
+}: {
+  ofrece: boolean;
+  fase: FaseMesa;
+  /** En la columna angosta de salas: «Ofrece» con su burbuja. */
+  compacta?: boolean;
+}) {
   const estado = estadoOfrecido({ ofreceLibres: ofrece }, fase, true);
   if (estado === "no") return null;
   const x = OFRECIDO[estado];
@@ -39,11 +51,12 @@ export function EtiquetaOfrecido({ ofrece, fase }: { ofrece: boolean; fase: Fase
       className="ms-etq"
       data-ms-ofrecido={estado}
       data-tono={estado === "candado" ? undefined : "verde"}
-      title={x.pista}
+      data-mesa-pista={x.pista}
+      data-pista={x.pista}
       aria-label={`${x.texto}. ${x.pista}`}
     >
       <Icono nombre={estado === "candado" ? "candado" : "flecha-derecha"} tamano={13} />
-      {x.texto}
+      {compacta ? "Ofrece" : x.texto}
     </span>
   );
 }
@@ -59,7 +72,8 @@ export function AvisoJuntaMs({ fase }: { fase: FaseMesa }) {
       className="ms-etq"
       data-tono="naranja"
       data-ms-junta=""
-      title="Lo prestado y lo ofrecido lo acomodan los moderadores hasta el cierre; no se presta ni se recupera mientras sesiona."
+      data-mesa-pista={PISTA_JUNTA}
+      data-pista={PISTA_JUNTA}
     >
       <Icono nombre="calendario" tamano={13} />
       {AVISO_JUNTA_MS}

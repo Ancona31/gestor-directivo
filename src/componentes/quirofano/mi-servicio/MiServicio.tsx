@@ -30,9 +30,16 @@ import {
   sumarMeses,
 } from "@/lib/dominio/quirofano/dia";
 import { textoHoras } from "@/lib/dominio/quirofano/mesa/cadena";
-import { apilar, inverso, type PasoDeshacer } from "@/lib/dominio/quirofano/mi-servicio/deshacer";
+import {
+  apilar,
+  cambiarIdEnPila,
+  idCreado,
+  inverso,
+  type PasoDeshacer,
+} from "@/lib/dominio/quirofano/mi-servicio/deshacer";
 import { destinosValidos, type Destino } from "@/lib/dominio/quirofano/mi-servicio/destinos";
 import { claveDestino, filasMs } from "@/lib/dominio/quirofano/mi-servicio/filas";
+import { completarPaso } from "@/lib/dominio/quirofano/mi-servicio/prestamos";
 import { horasTrasOrden, ordenTrasSoltar } from "@/lib/dominio/quirofano/mi-servicio/reordenar";
 import type {
   CirugiaMs,
@@ -84,6 +91,7 @@ import {
 import { HojaDelDiaMs, HojasQuirurgicasMs } from "./DiaPublicacion";
 import { FichaMs } from "./FichaMs";
 import { HojaElegir } from "./HojaElegir";
+import { AvisoJuntaMs } from "./prestamos/Etiquetas";
 import { FichaPrestado } from "./prestamos/FichaPrestado";
 import { MiServicioTelefono } from "./telefono/MiServicioTelefono";
 import { claveTurnoMs, duracionCorta, mapaTurnos, type PestanaCola } from "./util";
@@ -94,8 +102,8 @@ import "../quirofano.css";
 import "../mesa/mesa.css";
 import "./mi-servicio.css";
 
-/** Punto de corte del teléfono (S3 monta su pieza debajo). */
-const TELEFONO = "(max-width: 699px)";
+/** Teléfono, plegable abierto y tableta: bajo 1000 px va `telefono/MiServicioTelefono` (S3). */
+const TELEFONO = "(max-width: 999px)";
 const suscribirAncho = (cb: () => void) => {
   const q = window.matchMedia(TELEFONO);
   q.addEventListener("change", cb);
@@ -103,17 +111,6 @@ const suscribirAncho = (cb: () => void) => {
 };
 const esAngosto = () => window.matchMedia(TELEFONO).matches;
 
-/**
- * Plegable abierto o tableta (ventana bajo 1000 px): la cola va como hoja desde abajo. En escritorio
- * (aunque la barra lateral deje el tablero angosto) va como tira con cajón; con tablero ancho, fija.
- */
-const HOJA = "(max-width: 999px)";
-const suscribirHoja = (cb: () => void) => {
-  const q = window.matchMedia(HOJA);
-  q.addEventListener("change", cb);
-  return () => q.removeEventListener("change", cb);
-};
-const esHoja = () => window.matchMedia(HOJA).matches;
 const ANCHO_FIJO = 1500;
 const NO_SE_PUDO = "No se pudo. Vuelve a intentarlo.";
 
@@ -124,11 +121,15 @@ export interface ExtrasMiServicio {
   programarInicial?: string | null;
   /** Lo que va al inicio de la barra (la píldora del marco en tableta). */
   inicioBarra?: ReactNode;
+  /** El engrane: «Salas y horario» de Configuración (quien puede configurar; si no, no sale). */
+  rutaAjustes?: string | null;
+  /** Lo que escucha los cambios de otros (solo en escritorio: el teléfono trae el suyo). */
+  enVivo?: ReactNode;
 }
 
 /**
- * «Mi servicio» por bloques en escritorio y plegable abierto (≥ 700 px; debajo monta
- * `telefono/MiServicioTelefono`, de S3). Solo las salas propias del servicio: Semana (por defecto),
+ * «Mi servicio» por bloques. En escritorio (≥ 1000 px), este tablero; debajo (teléfono, plegable
+ * abierto, tableta), `telefono/MiServicioTelefono`, con la misma carga. Solo las salas propias del servicio: Semana (por defecto),
  * Día y Mes; la cola «Por programar»; programar por toques («+» → cola, o tomar de la cola → «+») y
  * arrastrando (ratón y dedo); ficha; Deshacer.
  */
@@ -143,7 +144,17 @@ export function MiServicio({
   extrasBarra: ReactNode;
 } & ExtrasMiServicio) {
   const angosto = useSyncExternalStore(suscribirAncho, esAngosto, () => false);
-  if (angosto) return <MiServicioTelefono carga={carga} />;
+  if (angosto)
+    return (
+      <MiServicioTelefono
+        carga={carga}
+        urgencias={urgencias}
+        extrasBarra={extrasBarra}
+        programar={extras.programarInicial}
+        solicitaExterna={extras.solicitaExterna}
+        rutaAjustes={extras.rutaAjustes}
+      />
+    );
   return (
     <MiServicioEscritorio
       carga={carga}
@@ -168,6 +179,8 @@ function MiServicioEscritorio({
   solicitaExterna = false,
   programarInicial = null,
   inicioBarra,
+  rutaAjustes = null,
+  enVivo,
 }: {
   carga: CargaMiServicio;
   urgencias: ReactNode;
@@ -239,10 +252,8 @@ function MiServicioEscritorio({
     return () => ro.disconnect();
   }, []);
   const [prefPanel, ponerPrefPanel] = usePreferencia(PREF_PANEL_MS);
-  const conHoja = useSyncExternalStore(suscribirHoja, esHoja, () => false);
-  const modo: ModoPanel = conHoja
-    ? "hoja"
-    : prefPanel === "fijo" || prefPanel === "tira"
+  const modo: ModoPanel =
+    prefPanel === "fijo" || prefPanel === "tira"
       ? prefPanel
       : ancho >= ANCHO_FIJO
         ? "fijo"
@@ -407,7 +418,7 @@ function MiServicioEscritorio({
       return r;
     }
     refrescar();
-    let paso = opciones.deshacer;
+    let paso = opciones.deshacer && completarPaso(opciones.deshacer, r);
     if (
       !paso &&
       op.op === "programar" &&
@@ -433,11 +444,15 @@ function MiServicioEscritorio({
     if (!paso) return;
     setPila((p) => p.slice(0, -1));
     const inv = inverso(paso);
+    // Lo que se deshace ya se había confirmado (festivo).
     const r = await ejecutar(
-      inv.op === "programar" ? { ...inv, item: itemDe(inv.ref.id) ?? undefined } : (inv as OpMs),
+      inv.op === "programar"
+        ? { ...inv, item: itemDe(inv.ref.id) ?? undefined, festivoOk: true }
+        : ({ ...inv, ...(inv.op === "mover" ? { festivoOk: true } : {}) } as OpMs),
       { esDeshacer: true, exito: "Deshecho" },
     );
-    if (!r.ok) setPila((p) => p);
+    const nuevo = r.ok ? idCreado(paso, r) : null;
+    if (nuevo) setPila((p) => cambiarIdEnPila(p, nuevo.viejo, nuevo.nuevo));
   };
 
   const lugarDeClave = (clave: string, completo = false): LugarMs => {
@@ -984,18 +999,7 @@ function MiServicioEscritorio({
       const k = lectura.turnos
         .flatMap((t) => t.espacios.map((e) => e.prestamo))
         .find((x) => x?.id === hoja.prestamoId);
-      return k ? (
-        <Modal abierto alCerrar={() => setHoja(null)} titulo="Prestado" tamano="chico">
-          <div className="ms-hoja">
-            <FichaPrestado prestamo={k} />
-            <p className="mesa-nota">
-              {k.tomado
-                ? "Ya lo apartó otro servicio: se ve en lectura."
-                : "Está libre en la mesa de la colegiada; el primero que lo aparte se lo queda."}
-            </p>
-          </div>
-        </Modal>
-      ) : null;
+      return k ? <FichaPrestado prestamo={k} alCerrar={() => setHoja(null)} /> : null;
     }
     return null;
   })();
@@ -1009,6 +1013,7 @@ function MiServicioEscritorio({
         data-ms-vista={vista}
         data-sosteniendo={tomada || arrastre ? "" : undefined}
         data-modo-panel={ancho > 0 ? modo : undefined}
+        data-ms-escritorio=""
       >
         <BarraMiServicio
           inicio={inicioBarra}
@@ -1020,6 +1025,7 @@ function MiServicioEscritorio({
           alHoy={irHoy}
           pastillas={
             <>
+              <AvisoJuntaMs fase={lectura.faseJunta} />
               {urgencias}
               {extrasBarra}
             </>
@@ -1028,6 +1034,7 @@ function MiServicioEscritorio({
           textoDeshacer={textoDeshacer}
           alDeshacer={() => void deshacerUltimo()}
           menu={menu}
+          rutaAjustes={rutaAjustes}
         />
         <div className="mesa-cuerpo" data-izq data-modo={modo}>
           <ColaMs
@@ -1039,25 +1046,6 @@ function MiServicioEscritorio({
             controles={controles}
           />
           <section className="mesa-cen" aria-label="Calendario">
-            {modo === "hoja" ? (
-              <div className="ms-subbarra">
-                <button
-                  type="button"
-                  className="mesa-colas-b"
-                  aria-expanded={cajon}
-                  onClick={() => setCajon((c) => !c)}
-                  data-ms-abrir-cola=""
-                >
-                  <Icono nombre="lista" tamano={18} />
-                  <span>Por programar</span>
-                  <span className="mesa-cnt">
-                    {carga.cola.piso.length +
-                      carga.cola.externa.length +
-                      carga.cola.suspendidas.length}
-                  </span>
-                </button>
-              </div>
-            ) : null}
             {tomada ? (
               <BandaTomada
                 tomada={tomada}
@@ -1096,6 +1084,7 @@ function MiServicioEscritorio({
           />
         </span>
         {hojaAbierta}
+        {enVivo}
         {leyenda ? <Leyenda alCerrar={() => setLeyenda(false)} /> : null}
         <Alerta
           abierto={!!confirmar}

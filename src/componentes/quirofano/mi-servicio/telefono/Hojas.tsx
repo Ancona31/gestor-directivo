@@ -16,13 +16,12 @@ import type {
   ColaMs,
   ItemColaMs,
   LecturaMiServicio,
-  PrestamoMs,
   TurnoMs,
 } from "@/lib/dominio/quirofano/mi-servicio/tipos";
 import { RUTA_CIERRE } from "@/lib/navegacion/bloques";
 import { RanuraRequisitos } from "../../mesa/RanuraRequisitos";
 import { BotonTurnoCompleto, PasoDuracion } from "../../mesa/TiempoDeSala";
-import { FichaPrestado } from "../prestamos/FichaPrestado";
+import { CodigoFichaMs, DatosFichaMs, PedirMaterialMs } from "../DatosFichaMs";
 import { HojaPrestar } from "../prestamos/HojaPrestar";
 import {
   colaVisible,
@@ -68,8 +67,14 @@ function RenglonCola({
   estado,
   alElegir,
   deshabilitado,
+  arrastrable = false,
+  alGuardar,
 }: {
   i: ItemColaMs;
+  /** En «Por programar»: pulsación larga la levanta. */
+  arrastrable?: boolean;
+  /** Tras pedir el material que la detenía. */
+  alGuardar?: () => void;
   zona: string;
   /** «Cabe · 10:30–12:29» o el motivo de no (hoja «Elige la cirugía»). */
   estado?: { ok: boolean; texto: string } | null;
@@ -93,11 +98,12 @@ function RenglonCola({
             i.esperaDias !== null ? `Espera ${i.esperaDias} d` : null,
           ]
         : ["Suspendida"];
-  return (
+  const boton = (
     <button
       type="button"
       className="mt-item mst-q"
       data-ms-cola-item={i.ref.id}
+      data-ms-arrastrable={arrastrable && !deshabilitado && !no ? `cola:${i.ref.id}` : undefined}
       data-detenido={no ? "" : undefined}
       disabled={deshabilitado || !!no}
       onClick={alElegir}
@@ -167,6 +173,16 @@ function RenglonCola({
       <span className="mt-item-du">{textoQuedan(dur)}</span>
     </button>
   );
+  if (alGuardar && i.material === "falta_pedir" && i.ref.tipo === "estancia")
+    return (
+      <>
+        {boton}
+        <div className="mst-q-pedir">
+          <PedirMaterialMs estanciaId={i.ref.id} alGuardar={alGuardar} />
+        </div>
+      </>
+    );
+  return boton;
 }
 
 function FiltrosCola({
@@ -282,6 +298,7 @@ export function HojaPorProgramar({
   zona,
   puedeProgramar,
   alTomar,
+  alGuardar,
 }: {
   abierta: boolean;
   alCerrar: () => void;
@@ -293,6 +310,7 @@ export function HojaPorProgramar({
   zona: string;
   puedeProgramar: boolean;
   alTomar: (i: ItemColaMs) => void;
+  alGuardar: () => void;
 }) {
   const lista = colaVisible(cola, pestana, filtro);
   return (
@@ -302,13 +320,13 @@ export function HojaPorProgramar({
       titulo="Por programar"
       descripcion={
         puedeProgramar
-          ? "Toca una para colocarla en un espacio verde."
+          ? "Toca una y luego un espacio verde, o mantenla apretada y arrástrala."
           : "Solo el jefe y su suplente programan."
       }
       detentes={["media", "completa"]}
       tamano="mediano"
     >
-      <div className="mt-hoja mst-hoja" data-ms-cola={totalCola(cola)}>
+      <div className="mt-hoja mst-hoja" data-ms-cola={totalCola(cola)} data-ms-cajon="">
         <PestanasCola cola={cola} pestana={pestana} alCambiar={alPestana} />
         <FiltrosCola pestana={pestana} filtro={filtro} alFiltro={alFiltro} cola={cola} />
         {lista.length === 0 ? <p className="mt-calma">Nadie aquí.</p> : null}
@@ -319,6 +337,8 @@ export function HojaPorProgramar({
             zona={zona}
             deshabilitado={!puedeProgramar}
             alElegir={() => alTomar(i)}
+            arrastrable
+            alGuardar={puedeProgramar ? alGuardar : undefined}
           />
         ))}
       </div>
@@ -436,7 +456,8 @@ export interface AccionesFicha {
   alDesprogramar: () => void;
   alDuracion: (min: number) => void;
   alCompleto: (v: boolean) => void;
-  alPonerCodigo: () => void;
+  /** Se guardó algo desde la ficha (código, material, cirujano, sangre, notas). */
+  alGuardar: () => void;
 }
 
 const ORIGEN: Record<CirugiaMs["origenCola"], string> = {
@@ -467,7 +488,9 @@ export function FichaTel({
   error,
   alCerrar,
   acciones,
+  cirujanos,
 }: {
+  cirujanos: readonly { id: string; nombre: string }[];
   cirugia: CirugiaMs | null;
   lectura: LecturaMiServicio;
   ocupado: boolean;
@@ -476,7 +499,8 @@ export function FichaTel({
   acciones: AccionesFicha;
 }) {
   const lugar = c ? turnoDeProgramacion(lectura, c.programacionId) : null;
-  const puede = !!c && editable(lectura, c);
+  const suya = !!c && c.servicioHospitalId === lectura.servicio.id;
+  const puede = suya && editable(lectura, c);
   const n = lectura.reglas.espaciosPorTurno;
   const zona = lectura.zona;
   const subir = c && lugar ? ordenAlSubirBajar(lugar.turno, c.programacionId, -1) : null;
@@ -503,6 +527,7 @@ export function FichaTel({
             : undefined
       }
       detentes={["completa"]}
+      tituloLargo
       tamano="grande"
     >
       {c ? (
@@ -540,22 +565,12 @@ export function FichaTel({
               </span>
             </p>
           ) : null}
-          {c.sinCodigo ? (
-            <div className="mt-aviso" data-ms-aviso="codigo">
-              <Icono nombre="atencion" tamano={16} />
-              <span className="flex-1">Sin código de la operación.</span>
-              {lectura.puedeProgramar ? (
-                <Boton variante="gris" tamano="compacto" onClick={acciones.alPonerCodigo}>
-                  Poner código
-                </Boton>
-              ) : null}
-            </div>
-          ) : null}
-          {c.protocolo.material === "sin_confirmar" && c.estadoChip === "programada" ? (
-            <p className="mt-aviso" data-ms-aviso="material">
-              <Icono nombre="bandeja" tamano={16} />
-              <span>Material sin confirmar.</span>
-            </p>
+          {suya ? (
+            <CodigoFichaMs
+              cirugia={c}
+              puede={lectura.puedeProgramar && c.estadoChip === "programada"}
+              alGuardar={acciones.alGuardar}
+            />
           ) : null}
           <div>
             <Dato k="Procedimiento">
@@ -566,7 +581,6 @@ export function FichaTel({
               {ORIGEN[c.origenCola]}
               {c.cama ? ` · cama ${c.cama}` : ""}
             </Dato>
-            {c.cirujano ? <Dato k="Cirujano">{c.cirujano}</Dato> : null}
             {subida ? <Dato k="Subida a la cola">{subida}</Dato> : null}
             {colocada ? <Dato k="Colocada">{colocada.replace(/^Programada /, "")}</Dato> : null}
             <div className="mt-dato">
@@ -588,6 +602,14 @@ export function FichaTel({
               </div>
             ) : null}
           </div>
+          {suya ? (
+            <DatosFichaMs
+              cirugia={c}
+              cirujanos={cirujanos}
+              editable={puede}
+              alGuardar={acciones.alGuardar}
+            />
+          ) : null}
           <div className="mst-req">
             <b>Requisitos</b>
             <RanuraRequisitos
@@ -687,37 +709,6 @@ export function FichaTel({
               </Boton>
             ) : null}
           </div>
-        </div>
-      ) : null}
-    </Hoja>
-  );
-}
-
-// ── Prestado (ranura de S4) ───────────────────────────────────────────────────
-
-export function HojaPrestado({
-  prestamo,
-  alCerrar,
-}: {
-  prestamo: PrestamoMs | null;
-  alCerrar: () => void;
-}) {
-  return (
-    <Hoja
-      abierto={!!prestamo}
-      alCerrar={alCerrar}
-      titulo={prestamo?.tomado ? "Prestado · apartado en la mesa" : "Prestado · libre en la mesa"}
-      descripcion={
-        prestamo?.tomado
-          ? "Ya lo apartó otro servicio en la mesa de la colegiada."
-          : "Está libre en la mesa de la colegiada; el primero que lo aparte se lo queda."
-      }
-      tamano="chico"
-    >
-      {prestamo ? (
-        <div className="mt-hoja mst-hoja">
-          {/* Ranura de S4: «Recuperar» y el detalle del préstamo. */}
-          <FichaPrestado prestamo={prestamo} />
         </div>
       ) : null}
     </Hoja>

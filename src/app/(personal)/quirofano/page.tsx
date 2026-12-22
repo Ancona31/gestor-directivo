@@ -8,6 +8,7 @@ import {
   RUTA_QUIROFANO,
   RUTA_SOLICITAR_EXTERNA,
 } from "@/lib/navegacion/bloques";
+import { grupoQuirofano } from "@/lib/navegacion/configuracion";
 import { BotonSinCodigo } from "@/componentes/quirofano/SinCodigo";
 import { cargarMiServicio } from "@/lib/datos/quirofano/mi-servicio/carga";
 import type { UrgenciasDeLaGuardia as DatosUrgencias } from "@/lib/datos/quirofano/urgencias";
@@ -29,8 +30,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * salas de la colegiada va en la franja «En la colegiada» (lectura). Jefe y suplente programan;
  * médicos de base y residentes ven. `?vista=dia|semana|mes&fecha=AAAA-MM-DD` abre ahí;
  * `?programar=<estancia|cirugía>` (censo, Solicitudes) abre con esa cirugía tomada. Abre en la semana
- * de hoy; el domingo, en la siguiente. Bajo 700 px monta la pieza del teléfono (S3).
- * El tablero por horas (`TableroConectado`) queda en el repositorio hasta S6, que lo retira.
+ * de hoy; el domingo, en la siguiente. Bajo 1000 px (teléfono, plegable) monta `MiServicioTelefono`.
  */
 export default function PaginaQuirofano({ searchParams }: PageProps<"/quirofano">) {
   return (
@@ -75,6 +75,7 @@ async function Contenido({
           carga={carga}
           solicitaExterna={puedeSolicitarExterna(quien.tipo)}
           programarInicial={programar}
+          rutaAjustes={quien.esJefe ? grupoQuirofano("salas").href : null}
           inicioBarra={
             <span className="contents md:hidden">
               <PildoraDelMarco />

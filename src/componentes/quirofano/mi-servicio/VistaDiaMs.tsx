@@ -8,6 +8,7 @@ import { diaCortoTitulo, fechaTitulo, jornadaDeFecha, plural } from "../mesa/uti
 import { useMiServicio } from "./contexto";
 import { EstadoDelDia, HojaDelDiaMs, HojasQuirurgicasMs } from "./DiaPublicacion";
 import { FranjaColegiada } from "./FranjaColegiada";
+import { EtiquetaOfrecido } from "./prestamos/Etiquetas";
 import { TurnoMs } from "./TurnoMs";
 import { TURNOS, claveTurnoMs, libresDe, renglonesDeTurno, resumenDia, textoSalaDia } from "./util";
 
@@ -74,6 +75,7 @@ export function VistaDiaMs({ alPublicar }: { alPublicar(fecha: string): void }) 
       >
         <b>{s.nombre}</b>
         <small>{textoSalaDia(m.turnos, s.id, f)}</small>
+        <EtiquetaOfrecido ofrece={s.ofreceLibres} fase={l.faseJunta} compacta />
       </div>,
     );
     cols.forEach((tn, k) =>

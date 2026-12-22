@@ -210,6 +210,8 @@ export function useArrastreMs(op: OpcionesArrastreMs): ArrastreMs {
       } catch {
         /* sin vibración */
       }
+      // La cola en una hoja (teléfono): se quita de en medio al levantar, para ver el calendario.
+      if (e.cajon?.closest("dialog")) salirDeCajon();
       mover(e.x, e.y);
       e.cuadro = requestAnimationFrame(bucle);
     };
@@ -255,9 +257,10 @@ export function useArrastreMs(op: OpcionesArrastreMs): ArrastreMs {
       finEn = 0;
       if (ev.button > 0 || e) return;
       const t = ev.target as Element | null;
-      if (!t || document.querySelector("dialog[open]")) return;
-      const el = t.closest<HTMLElement>("[data-ms-arrastrable]");
-      if (!el) return;
+      const el = t?.closest<HTMLElement>("[data-ms-arrastrable]");
+      if (!t || !el) return;
+      // Con una hoja abierta solo se toma de la cola que vive en ella (`data-ms-cajon`).
+      if (document.querySelector("dialog[open]") && !el.closest("dialog [data-ms-cajon]")) return;
       const origen = origenDe(el.dataset.msArrastrable ?? "");
       if (!origen) return;
       e = {

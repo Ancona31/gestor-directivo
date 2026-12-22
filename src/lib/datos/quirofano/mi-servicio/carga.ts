@@ -41,6 +41,8 @@ export interface CargaMiServicio {
   sinCierre: Awaited<ReturnType<typeof leerSinCierre>>;
   sinCodigo: Awaited<ReturnType<typeof leerCirugiasSinCodigo>>;
   publicaciones: Awaited<ReturnType<typeof leerPublicaciones>>;
+  /** Los médicos del servicio que pueden operar (para cambiar el cirujano en la ficha). */
+  cirujanos: { id: string; nombre: string }[];
   /** cirugia_id de las que ya tienen su hoja quirúrgica impresa. */
   hojasImpresas: string[];
   /** cirugia_id de las operadas de un internado sin «¿Cómo sale?». */
@@ -49,11 +51,14 @@ export interface CargaMiServicio {
 
 const VISTAS: readonly VistaMs[] = ["dia", "semana", "mes"];
 
-/** Todas las cirugías de la lectura (turnos, no realizadas y fuera de turno). */
+/** Todas las cirugías del servicio en la lectura (lo prestado a otro no; turnos, no realizadas y fuera de turno). */
 export function cirugiasDeLectura(l: LecturaMiServicio): CirugiaMs[] {
   return [
     ...l.turnos.flatMap((t) => [
-      ...t.espacios.map((e) => e.cirugia).filter((c): c is CirugiaMs => !!c),
+      ...t.espacios
+        .filter((e) => !e.prestamo)
+        .map((e) => e.cirugia)
+        .filter((c): c is CirugiaMs => !!c),
       ...t.noRealizadas,
     ]),
     ...l.fueraDeTurno,
@@ -72,6 +77,7 @@ export async function cargarMiServicio(
     .schema("app")
     .rpc("tablero_servicio", { p_desde: "2000-01-01", p_hasta: "2000-01-01" });
   const hoy = (corta as { hoy?: string } | null)?.hoy ?? null;
+  const cirujanos = (corta as { cirujanos?: CargaMiServicio["cirujanos"] } | null)?.cirujanos ?? [];
   const zona = (corta as { zona?: string } | null)?.zona ?? "";
   const urgencias = await leerUrgenciasDeLaGuardia(cliente).catch(() => null);
   const vacia = (dia: string): CargaMiServicio => ({
@@ -86,6 +92,7 @@ export async function cargarMiServicio(
     sinCierre: [],
     sinCodigo: [],
     publicaciones: null,
+    cirujanos,
     hojasImpresas: [],
     sinComoSale: [],
   });
@@ -132,6 +139,7 @@ export async function cargarMiServicio(
     sinCierre,
     sinCodigo,
     publicaciones,
+    cirujanos,
     hojasImpresas: cirugias.filter((c) => c.hojaImpresa).map((c) => c.cirugiaId),
     sinComoSale: [...sinComoSale],
   };

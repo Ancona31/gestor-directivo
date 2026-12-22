@@ -87,3 +87,35 @@ export const MAX_DESHACER = 10;
 export function apilar(pila: readonly PasoDeshacer[], paso: PasoDeshacer): PasoDeshacer[] {
   return [...pila, paso].slice(-MAX_DESHACER);
 }
+
+/**
+ * Deshacer crea filas nuevas (volver a programar o volver a prestar): los pasos anteriores de la pila
+ * que hablaban de la fila vieja pasan a la nueva, para poder seguir deshaciendo.
+ */
+export function cambiarIdEnPila(
+  pila: readonly PasoDeshacer[],
+  viejo: string,
+  nuevo: string,
+): PasoDeshacer[] {
+  const id = (x: string) => (x === viejo ? nuevo : x);
+  return pila.map((p) =>
+    p.tipo === "ordenar"
+      ? { ...p, antes: p.antes.map(id), despues: p.despues.map(id) }
+      : p.tipo === "prestar" || p.tipo === "recuperar"
+        ? { ...p, prestamoId: id(p.prestamoId) }
+        : { ...p, programacionId: id(p.programacionId) },
+  );
+}
+
+/** Al deshacer «Desprogramar» o «Recuperar», la base crea otra fila: el id viejo y el nuevo. */
+export function idCreado(
+  paso: PasoDeshacer,
+  resultado: object,
+): { viejo: string; nuevo: string } | null {
+  const r = resultado as { prestamoId?: unknown; programacionId?: unknown };
+  if (paso.tipo === "desprogramar" && typeof r.programacionId === "string")
+    return { viejo: paso.programacionId, nuevo: r.programacionId };
+  if (paso.tipo === "recuperar" && typeof r.prestamoId === "string")
+    return { viejo: paso.prestamoId, nuevo: r.prestamoId };
+  return null;
+}

@@ -7,17 +7,14 @@ import { inicioDeMes, lunesDe, sumarDias } from "@/lib/dominio/quirofano/dia";
 import { useQuirofanoEnVivo } from "./_mi-servicio/enVivo";
 
 /**
- * «Mi servicio» por bloques con datos reales (S1): lo que leyó el servidor y, en vivo, «leer de
- * nuevo» cuando otra persona cambia algo de Quirófano en el rango que se ve (tema
- * `quirofano:<unidad>`; sin canal, el sondeo de la huella).
+ * «Mi servicio» con datos reales: UNA carga por visita (la del servidor) para escritorio, plegable y
+ * teléfono. En escritorio, cuando otra persona cambia algo de Quirófano en el rango que se ve, se lee
+ * de nuevo la página (tema `quirofano:<unidad>`; sin canal, el sondeo de la huella); el teléfono trae
+ * su propia escucha (vuelve a leer solo la semana que muestra).
  */
 export function MiServicioConectado({
   carga,
-  urgencias,
-  extrasBarra,
-  solicitaExterna,
-  programarInicial,
-  inicioBarra,
+  ...props
 }: {
   carga: CargaMiServicio;
   urgencias: ReactNode;
@@ -25,19 +22,29 @@ export function MiServicioConectado({
   solicitaExterna: boolean;
   programarInicial: string | null;
   inicioBarra?: ReactNode;
+  rutaAjustes: string | null;
 }) {
   const lunes = lunesDe(carga.dia || carga.hoy);
   const desde = carga.vista === "mes" ? [lunes, inicioDeMes(carga.dia)].sort()[0] : lunes;
   const hasta = carga.vista === "mes" ? sumarDias(inicioDeMes(carga.dia), 41) : sumarDias(lunes, 6);
-  useQuirofanoEnVivo(carga.huella, desde, hasta);
   return (
     <MiServicio
       carga={carga}
-      urgencias={urgencias}
-      extrasBarra={extrasBarra}
-      solicitaExterna={solicitaExterna}
-      programarInicial={programarInicial}
-      inicioBarra={inicioBarra}
+      enVivo={<Escucha huella={carga.huella} desde={desde} hasta={hasta} />}
+      {...props}
     />
   );
+}
+
+function Escucha({
+  huella,
+  desde,
+  hasta,
+}: {
+  huella: string | null;
+  desde: string;
+  hasta: string;
+}) {
+  useQuirofanoEnVivo(huella, desde, hasta);
+  return null;
 }

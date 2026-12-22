@@ -1,6 +1,6 @@
 "use client";
 
-import type { CSSProperties, ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Icono } from "@/componentes/ui";
 import { EnlaceTransicion } from "@/componentes/ui/navegacion-transicion";
 import { paredEnZona } from "@/lib/dominio/fechas";
@@ -20,7 +20,9 @@ import type {
   TurnoMs,
 } from "@/lib/dominio/quirofano/mi-servicio/tipos";
 import { RUTA_QUIROFANO_COLEGIADA } from "@/lib/navegacion/bloques";
-import type { ArrastreMs } from "../arrastre/useArrastreMs";
+import { CeldaPrestado } from "../prestamos/CeldaPrestado";
+import { EtiquetaOfrecido } from "../prestamos/Etiquetas";
+import { anchoDeDia } from "../util";
 import {
   cirugiasDelDia,
   diaCorto,
@@ -33,7 +35,7 @@ import {
   type ModoPantalla,
 } from "./logica";
 
-/** Lo que cada vista necesita para tocar: chips, «+», prestados, días y el arrastre (S1b). */
+/** Lo que cada vista necesita para tocar: chips, «+», prestados, días y soltar (`useArrastreMs`). */
 export interface PropsInteraccion {
   lectura: LecturaMiServicio;
   modo: ModoPantalla;
@@ -46,7 +48,6 @@ export interface PropsInteraccion {
   alTocarChip: (c: CirugiaMs) => void;
   alTocarLibre: (t: TurnoMs, espacio: number, extra: boolean) => void;
   alTocarPrestado: (t: TurnoMs, espacio: number) => void;
-  arrastre: ArrastreMs;
 }
 
 const enlaceColegiada = (fecha: string) =>
@@ -105,11 +106,19 @@ export function ChipTel({
   c,
   tam,
   p,
+  clave,
 }: {
   c: CirugiaMs;
   tam: "dia" | "semana";
-  p: Pick<PropsInteraccion, "alTocarChip" | "arrastre" | "moviendo">;
+  p: Pick<PropsInteraccion, "alTocarChip" | "lectura" | "moviendo">;
+  /** Su espacio («sala|fecha|turno|espacio»): soltar otro chip del turno encima lo reordena. */
+  clave?: string;
 }) {
+  const movible =
+    p.lectura.puedeProgramar &&
+    c.estadoChip === "programada" &&
+    c.fecha >= p.lectura.hoy &&
+    c.servicioHospitalId === p.lectura.servicio.id;
   const atenuada = c.estadoChip === "suspendida" || c.estadoChip === "cancelada";
   return (
     <button
@@ -120,10 +129,11 @@ export function ChipTel({
       data-tam={tam}
       data-completo={c.turnoCompleto || undefined}
       data-atenuada={atenuada || undefined}
+      data-ms-arrastrable={movible ? `chip:${c.programacionId}` : undefined}
+      data-ms-soltar={movible && clave ? `orden|${clave}|${c.programacionId}` : undefined}
       data-moviendo={p.moviendo === c.programacionId || undefined}
       aria-label={etiquetaChip(c)}
       onClick={() => p.alTocarChip(c)}
-      {...(c.estadoChip === "programada" ? p.arrastre.propsArrastrable(c.programacionId) : {})}
     >
       {tam === "dia" ? (
         <>
@@ -202,31 +212,21 @@ export function CeldaTurno({
   const nodos: ReactNode[] = [];
   for (const e of [...t.espacios].sort((a, b) => a.espacio - b.espacio)) {
     const clave = claveDestino(t.salaId, t.fecha, t.turno, e.espacio);
-    if (e.cirugia) {
-      nodos.push(<ChipTel key={clave} c={e.cirugia} tam={tam} p={p} />);
+    // Lo prestado va primero: ya tomado trae también la cirugía de otro servicio (en lectura).
+    if (e.prestamo) {
+      nodos.push(
+        <CeldaPrestado
+          key={clave}
+          prestamo={e.prestamo}
+          tam={tam}
+          zona={l.zona}
+          alTocar={() => p.alTocarPrestado(t, e.espacio)}
+        />,
+      );
       continue;
     }
-    if (e.prestamo) {
-      const tomado = e.prestamo.tomado;
-      nodos.push(
-        <button
-          key={clave}
-          type="button"
-          className="mst-celda"
-          data-tipo="prestado"
-          data-ms-prestado={e.prestamo.id}
-          data-estado={tomado ? "tomado" : "libre"}
-          aria-label={
-            tomado
-              ? `Espacio ${e.espacio}: prestado y ya apartado en la mesa`
-              : `Espacio ${e.espacio}: prestado, libre en la mesa`
-          }
-          onClick={() => p.alTocarPrestado(t, e.espacio)}
-        >
-          <small>Prestado</small>
-          <b>{tomado ? "Apartado en la mesa" : "Libre en la mesa"}</b>
-        </button>,
-      );
+    if (e.cirugia) {
+      nodos.push(<ChipTel key={clave} c={e.cirugia} tam={tam} p={p} clave={clave} />);
       continue;
     }
     if (e.bloqueo) {
@@ -277,11 +277,11 @@ export function CeldaTurno({
         data-tipo="mas"
         data-extra={e.extra || undefined}
         data-ms-libre={clave}
+        data-ms-soltar={`espacio|${clave}`}
         data-ms-destino={d ? (d.ok ? "ok" : "no") : undefined}
         aria-label={`${d ? (d.ok ? "Colocar aquí" : `No: ${motivo}`) : "Programar aquí"} · espacio ${e.espacio}${e.extra ? " extra" : ""}`}
         data-pista={motivo ?? (e.extra ? "Espacio extra" : undefined)}
         onClick={() => p.alTocarLibre(t, e.espacio, e.extra)}
-        {...p.arrastre.propsDestino(clave)}
       >
         <Icono nombre="mas" tamano={tam === "dia" ? 18 : 17} />
         {tam === "dia" ? (
@@ -427,6 +427,7 @@ export function VistaDiaTel({
           <section key={s.id} className="mst-sala" data-ms-sala={s.id} aria-label={s.nombre}>
             <header className="mst-sala-h">
               <h3>{s.nombre}</h3>
+              <EtiquetaOfrecido ofrece={s.ofreceLibres} fase={l.faseJunta} />
               {libres ? (
                 <span className="mst-libres">{plural(libres, "libre", "libres")}</span>
               ) : null}
@@ -523,7 +524,10 @@ export function VistaSemanaLista({
               const turnos = turnosDeSalaDia(l, s.id, d);
               return (
                 <div key={s.id} className="mst-ssala" data-ms-sala={s.id}>
-                  <div className="mst-ssala-n">{s.nombre}</div>
+                  <div className="mst-ssala-n">
+                    {s.nombre}
+                    <EtiquetaOfrecido ofrece={s.ofreceLibres} fase={l.faseJunta} />
+                  </div>
                   <div className="mst-sturnos" style={{ "--nt": turnos.length } as CSSProperties}>
                     {turnos.map((t) => (
                       <div key={t.turno} className="mst-sturno" data-turno={t.turno}>
@@ -555,6 +559,21 @@ export function VistaSemanaRejilla({
   vacio: ReactNode;
 }) {
   const l = p.lectura;
+  const caja = useRef<HTMLDivElement>(null);
+  const [anchoDia, setAnchoDia] = useState<number | null>(null);
+  // Solo días ENTEROS a la vista (nunca uno partido): cada día mide lo que cabe.
+  useLayoutEffect(() => {
+    const el = caja.current;
+    if (!el) return;
+    const calcular = () =>
+      setAnchoDia(
+        anchoDeDia(el.clientWidth, { etiqueta: 92 + 8, hueco: 8, min: 172, max: 420 }) || null,
+      );
+    calcular();
+    const ro = new ResizeObserver(calcular);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   if (!l.salas.length) return <>{vacio}</>;
   const filas: ReactNode[] = [];
   for (const s of l.salas) {
@@ -565,6 +584,7 @@ export function VistaSemanaRejilla({
     filas.push(
       <div key={`${s.id}-n`} className="mst-rj-sala" data-ms-sala={s.id}>
         <b>{s.nombre}</b>
+        <EtiquetaOfrecido ofrece={s.ofreceLibres} fase={l.faseJunta} compacta />
       </div>,
     );
     for (const d of l.dias)
@@ -576,7 +596,7 @@ export function VistaSemanaRejilla({
         >
           {(() => {
             const n = turnosDeSalaDia(l, s.id, d).reduce(
-              (k, t) => k + t.espacios.filter((e) => e.cirugia).length,
+              (k, t) => k + t.espacios.filter((e) => e.cirugia && !e.prestamo).length,
               0,
             );
             return salaAbreElDia(l, s.id, d) ? plural(n, "cirugía", "cirugías") : "no abre";
@@ -622,12 +642,22 @@ export function VistaSemanaRejilla({
   const hayFranja = l.franjaColegiada.length > 0;
   return (
     <div
+      ref={caja}
       className="mst-rj"
+      data-ms-desplaza=""
       data-ms-semana-rejilla=""
       tabIndex={0}
       aria-label="Semana: desliza para ver más días"
     >
-      <div className="mst-rj-g" style={{ "--nd": l.dias.length } as CSSProperties}>
+      <div
+        className="mst-rj-g"
+        style={
+          {
+            "--nd": l.dias.length,
+            ...(anchoDia ? { "--ad": `${anchoDia}px` } : {}),
+          } as CSSProperties
+        }
+      >
         <div className="mst-rj-esq" aria-hidden="true" />
         {l.dias.map((d) => {
           const fest = l.festivos[d];

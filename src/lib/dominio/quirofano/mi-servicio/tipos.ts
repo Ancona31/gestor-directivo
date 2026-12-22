@@ -55,6 +55,13 @@ export interface CirugiaMs extends CirugiaMesa {
   protocoloIncompleto: string[];
   hojaImpresa: boolean;
   publicada: boolean;
+  /** Datos de la ficha (1230): solo en las del servicio. */
+  diagnostico?: { codigo: string | null; texto: string } | null;
+  cirujanoId?: string | null;
+  sangre?: { paquetes: number; tipo: string } | null;
+  /** Tipo de sangre del expediente (se precarga al pedir sangre). */
+  tipoSangre?: string | null;
+  notas?: string | null;
 }
 
 export interface TurnoMs extends Omit<TurnoMesa, "espacios"> {

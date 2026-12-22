@@ -6,6 +6,7 @@ import { textoSubida } from "@/lib/dominio/quirofano/mi-servicio/fechas";
 import type { ItemColaMs } from "@/lib/dominio/quirofano/mi-servicio/tipos";
 import type { ModoPanel } from "../mesa/contexto";
 import { useMiServicio } from "./contexto";
+import { PedirMaterialMs } from "./DatosFichaMs";
 import {
   duracionCorta,
   duracionDeItem,
@@ -251,6 +252,11 @@ function RenglonCola({ item: i }: { item: ItemColaMs }) {
     return (
       <div className="ms-qi" data-ms-cola-item={i.ref.id} data-detenido={no ? "" : undefined}>
         {contenido}
+        {m.puede && i.material === "falta_pedir" && i.ref.tipo === "estancia" ? (
+          <span className="ms-qi-pedir">
+            <PedirMaterialMs estanciaId={i.ref.id} alGuardar={m.refrescar} />
+          </span>
+        ) : null}
       </div>
     );
   return (

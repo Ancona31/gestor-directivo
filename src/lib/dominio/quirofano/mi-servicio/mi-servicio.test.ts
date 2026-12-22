@@ -6,7 +6,14 @@ import { cabe, conNueva, quedanMin, textoNoCabe } from "../mesa/suma";
 import type { Turno } from "../mesa/tipos";
 import { CASOS_MS } from "./casos";
 import { estadoChip, nombreCorto, textoChip } from "./chip";
-import { apilar, inverso, MAX_DESHACER, type PasoDeshacer } from "./deshacer";
+import {
+  apilar,
+  cambiarIdEnPila,
+  idCreado,
+  inverso,
+  MAX_DESHACER,
+  type PasoDeshacer,
+} from "./deshacer";
 import { destinosDeTurno, destinosValidos } from "./destinos";
 import { textoColocada, textoMarca, textoSubida } from "./fechas";
 import { claveDestino, filasMs, type FilaMs } from "./filas";
@@ -545,5 +552,39 @@ describe("S4 · piezas de préstamo para Mi servicio", () => {
       espacios: [],
     } as unknown as TurnoMs;
     expect(puedePrestar(t, "carga", false, undefined, "2027-01-12")).toBe("Día pasado");
+  });
+});
+
+describe("Deshacer varias veces (S6)", () => {
+  const L = { salaId: "s", fecha: "2026-12-28", turno: "matutino" as const, espacio: 1 };
+  const ref = { tipo: "cirugia" as const, id: "c" };
+  it("lo que vuelve a programarse trae otra fila: los pasos anteriores la siguen", () => {
+    const desprogramar = {
+      tipo: "desprogramar" as const,
+      programacionId: "p1",
+      ref,
+      lugar: L,
+      duracionMin: 90,
+    };
+    const x = idCreado(desprogramar, { programacionId: "p2" });
+    expect(x).toEqual({ viejo: "p1", nuevo: "p2" });
+    const pila = cambiarIdEnPila(
+      [
+        { tipo: "programar", programacionId: "p1", ref, lugar: L, duracionMin: 90 },
+        {
+          tipo: "ordenar",
+          salaId: "s",
+          fecha: L.fecha,
+          turno: L.turno,
+          antes: ["p1", "z"],
+          despues: ["z", "p1"],
+        },
+      ],
+      x!.viejo,
+      x!.nuevo,
+    );
+    expect(pila[0]).toMatchObject({ programacionId: "p2" });
+    expect(pila[1]).toMatchObject({ antes: ["p2", "z"], despues: ["z", "p2"] });
+    expect(idCreado({ ...desprogramar, tipo: "programar" }, { programacionId: "p3" })).toBeNull();
   });
 });

@@ -89,7 +89,8 @@ export function ChipMs({
   const servicio = m.lectura?.servicio;
   const horas = textoHoras(c.inicioMin, c.finMin);
   const marcas = marcasChip(c);
-  const movible = m.puede && c.estadoChip === "programada" && c.fecha >= m.hoy;
+  const suya = c.servicioHospitalId === m.lectura?.servicio.id;
+  const movible = suya && m.puede && c.estadoChip === "programada" && c.fecha >= m.hoy;
   const arr = m.arrastrando;
   // Soltar otro chip del mismo turno encima: reordenar.
   const clave =

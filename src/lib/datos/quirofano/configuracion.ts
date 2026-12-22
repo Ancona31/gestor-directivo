@@ -11,24 +11,21 @@
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { codigoDeSqlstate } from "@/lib/datos/errores";
-import type { HorarioTurno, TurnoQuirurgico } from "@/lib/dominio/quirofano/tiempo";
+import type { HorarioTurno } from "@/lib/dominio/quirofano/tiempo";
 import { turnosDeLaBase, type TurnoBd } from "@/lib/dominio/quirofano/turnos";
 import {
   excepcionDeLaBase,
   salaDeLaBase,
-  type DuenoTramo,
   type ExcepcionBd,
   type ExcepcionSala,
   type SalaBd,
   type SalaConfig,
-  type Tramo,
 } from "@/lib/dominio/quirofano/tramos";
 import {
   servicioDeLaBase,
   type ServicioHospital,
   type ServicioHospitalBd,
 } from "@/lib/dominio/quirofano/servicios-hospital";
-import type { AsignacionTramo } from "@/lib/dominio/quirofano/tipos";
 
 export interface ConfiguracionQuirofano {
   /** Ya hay quirófano sembrado en la unidad (si no, turnos y preparación son los de fábrica). */
@@ -90,53 +87,6 @@ export async function leerConfiguracionQuirofano(
     throw new Error("No se pudo leer la configuración del quirófano.");
   }
   return configuracionDeLaBase(data as unknown as ConfiguracionBd);
-}
-
-const FECHA = /^\d{4}-\d{2}-\d{2}$/;
-
-export async function leerTramos(
-  cliente: ClienteSupabase,
-  desde: string,
-  hasta: string,
-): Promise<Tramo[]> {
-  if (!FECHA.test(desde) || !FECHA.test(hasta)) throw new Error("Fechas no válidas.");
-  const { data, error } = await cliente
-    .schema("app")
-    .rpc("tramos_quirofano", { p_desde: desde, p_hasta: hasta });
-  if (error) throw new Error("No se pudo leer el reparto de las salas.");
-  return (data ?? []).map((t) => ({
-    salaId: t.sala_id,
-    fecha: t.fecha,
-    turno: t.turno,
-    asignacion: t.asignacion,
-    servicioHospitalId: t.servicio_hospital_id ?? null,
-    ofrecido: t.ofrecido,
-    excepcionId: t.excepcion_id ?? null,
-  }));
-}
-
-export async function leerDuenoDelTramo(
-  cliente: ClienteSupabase,
-  salaId: string,
-  fecha: string,
-  turno: TurnoQuirurgico,
-): Promise<Omit<DuenoTramo, "excepcionId"> | null> {
-  if (!FECHA.test(fecha)) throw new Error("Fecha no válida.");
-  const { data, error } = await cliente
-    .schema("app")
-    .rpc("dueno_del_tramo", { p_sala: salaId, p_fecha: fecha, p_turno: turno });
-  if (error) {
-    if (codigoDeSqlstate(error.code) === "no_encontrado") return null;
-    throw new Error("No se pudo leer el dueño del tramo.");
-  }
-  const d = (data ?? [])[0];
-  return d
-    ? {
-        asignacion: d.asignacion as AsignacionTramo,
-        servicioHospitalId: d.servicio_hospital_id ?? null,
-        ofrecido: d.ofrecido,
-      }
-    : null;
 }
 
 export interface UsoServicioHospital {

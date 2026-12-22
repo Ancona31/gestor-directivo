@@ -13,6 +13,7 @@ import { RanuraRequisitos } from "../mesa/RanuraRequisitos";
 import { BotonTurnoCompleto, PasoDuracion } from "../mesa/TiempoDeSala";
 import { diaCortoTitulo, jornadaDeFecha } from "../mesa/util";
 import { useMiServicio } from "./contexto";
+import { CodigoFichaMs, DatosFichaMs } from "./DatosFichaMs";
 import { HojasQuirurgicasMs } from "./DiaPublicacion";
 import { claveTurnoMs, cirugiasDe, duracionCorta } from "./util";
 
@@ -42,7 +43,8 @@ export function FichaMs({ cirugia: c, alCerrar }: { cirugia: CirugiaMs; alCerrar
   const sala = l.salas.find((s) => s.id === c.salaId)?.nombre ?? "Sala";
   const nombre = c.paciente.nombre ?? c.paciente.iniciales;
   const viva = c.estadoChip === "programada";
-  const editable = m.puede && viva && c.fecha >= m.hoy;
+  const suya = c.servicioHospitalId === l.servicio.id;
+  const editable = suya && m.puede && viva && c.fecha >= m.hoy;
   const t = c.turno ? m.turnos.get(claveTurnoMs(c.salaId, c.fecha, c.turno)) : undefined;
   const unica = !!t && cirugiasDe(t).length === 1 && !t.espacios.some((e) => e.prestamo);
   const lugar = c.turno
@@ -74,8 +76,6 @@ export function FichaMs({ cirugia: c, alCerrar }: { cirugia: CirugiaMs; alCerrar
     avisos.push(
       `Protocolo incompleto: falta ${c.protocoloIncompleto.join(", ")}. En tu sala propia queda programada con este aviso; para apartar en la colegiada sí se exige completo.`,
     );
-  if (c.sinCodigo) avisos.push("Sin código: complétalo en «sin código», arriba.");
-  if (c.protocolo.material === "sin_confirmar") avisos.push("Material sin confirmar.");
   if (c.horaFija)
     avisos.push("Su hora se puso antes de los espacios: al moverla entra a la cadena.");
   return (
@@ -115,7 +115,7 @@ export function FichaMs({ cirugia: c, alCerrar }: { cirugia: CirugiaMs; alCerrar
               Quitar la fecha
             </Boton>
           ) : null}
-          {viva ? (
+          {suya && viva ? (
             <HojasQuirurgicasMs
               fecha={c.fecha}
               programacion={c.programacionId}
@@ -127,7 +127,7 @@ export function FichaMs({ cirugia: c, alCerrar }: { cirugia: CirugiaMs; alCerrar
               }
             />
           ) : null}
-          {m.puede && viva && c.fecha <= m.hoy ? (
+          {suya && m.puede && viva && c.fecha <= m.hoy ? (
             <EnlaceTransicion
               href={`${RUTA_CIERRE}/${c.cirugiaId}`}
               transicion="avanzar"
@@ -175,6 +175,9 @@ export function FichaMs({ cirugia: c, alCerrar }: { cirugia: CirugiaMs; alCerrar
             <span>{a}</span>
           </p>
         ))}
+        {suya ? (
+          <CodigoFichaMs cirugia={c} puede={m.puede && viva} alGuardar={m.refrescar} />
+        ) : null}
         <dl className="ms-dl">
           <dt>Procedimiento</dt>
           <dd>
@@ -186,12 +189,6 @@ export function FichaMs({ cirugia: c, alCerrar }: { cirugia: CirugiaMs; alCerrar
             {ORIGEN[c.origenCola]}
             {c.cama ? ` · cama ${c.cama}` : ""}
           </dd>
-          {c.cirujano ? (
-            <>
-              <dt>Cirujano</dt>
-              <dd>{c.cirujano}</dd>
-            </>
-          ) : null}
           <dt>Subida a la cola</dt>
           <dd>{subida || "—"}</dd>
           <dt>Programada</dt>
@@ -236,6 +233,14 @@ export function FichaMs({ cirugia: c, alCerrar }: { cirugia: CirugiaMs; alCerrar
             </>
           ) : null}
         </dl>
+        {suya ? (
+          <DatosFichaMs
+            cirugia={c}
+            cirujanos={m.carga.cirujanos}
+            editable={editable}
+            alGuardar={m.refrescar}
+          />
+        ) : null}
         <p className="ms-hoja-sub">Requisitos</p>
         <RanuraRequisitos
           cirugia={c.ref}

@@ -405,6 +405,11 @@ export function Hoja({
   function alMover(e: PointerEvent) {
     const g = gesto.current;
     if (!g) return;
+    // Algo de dentro ya se levantó con el dedo (pulsación larga): la hoja no compite por él.
+    if (document.body.hasAttribute("data-ms-arrastrando")) {
+      gesto.current = null;
+      return;
+    }
     const dy = e.clientY - g.y0;
     if (!g.tomado) {
       if (Math.abs(dy) < 10) return;

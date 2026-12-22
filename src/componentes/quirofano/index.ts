@@ -1,39 +1,21 @@
-/**
- * Componentes del tablero del servicio de Quirófano (Q2T). Reciben sus datos por propiedades con
- * los tipos de vista de `@/lib/dominio/quirofano/tablero/tipos`.
- */
-export {
-  TableroServicio,
-  type AccionesTablero,
-  type PropsTableroServicio,
-} from "./TableroServicio";
-export {
-  BarraCalendario,
-  useEsTelefono,
-  type PropsBarraCalendario,
-  type VistaTablero,
-} from "./BarraCalendario";
-export {
-  TableroDia,
-  TableroSemana,
-  TableroMes,
-  RenglonColegiada,
-  type PropsVistaTablero,
-} from "./Tableros";
-export {
-  TarjetaCirugia,
-  IconosCirugia,
-  ContenidoCopia,
-  type PropsTarjetaCirugia,
-} from "./TarjetaCirugia";
-export {
-  ColaPorProgramar,
-  vistaDeCola,
-  pacienteMovible,
-  type PropsColaPorProgramar,
-} from "./ColaPorProgramar";
-export { BurbujaDetalle, type PropsBurbujaDetalle } from "./BurbujaDetalle";
-export { DetalleCirugia, DetallePaciente } from "./Detalles";
-export { HojaProgramar, type PropsHojaProgramar } from "./HojaProgramar";
-export { Desplazable, type PropsDesplazable } from "./Desplazable";
-export { useArrastre, type OpcionesArrastre } from "./arrastre";
+"use client";
+
+import { useSyncExternalStore } from "react";
+
+/** Pantallas pequeñas (≤ 760 px). La usan los tableros de Jefatura. */
+export const CONSULTA_TELEFONO = "(max-width: 760px)";
+
+function suscribir(cb: () => void) {
+  const m = window.matchMedia(CONSULTA_TELEFONO);
+  m.addEventListener("change", cb);
+  return () => m.removeEventListener("change", cb);
+}
+
+/** ¿Pantalla pequeña? (en el servidor, no). */
+export function useEsTelefono(): boolean {
+  return useSyncExternalStore(
+    suscribir,
+    () => window.matchMedia(CONSULTA_TELEFONO).matches,
+    () => false,
+  );
+}

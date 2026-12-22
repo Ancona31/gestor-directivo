@@ -44,9 +44,14 @@ export function libresDe(t: TurnoMs | undefined): number {
   return t.espacios.filter((e) => !e.cirugia && !e.prestamo && !e.bloqueo).length;
 }
 
-/** Cirugías vivas (con lugar) del turno. */
+/** Cirugías vivas (con lugar) del servicio en el turno (lo prestado a otro no cuenta). */
 export const cirugiasDe = (t: TurnoMs | undefined): CirugiaMs[] =>
-  t ? t.espacios.map((e) => e.cirugia).filter((c): c is CirugiaMs => !!c) : [];
+  t
+    ? t.espacios
+        .filter((e) => !e.prestamo)
+        .map((e) => e.cirugia)
+        .filter((c): c is CirugiaMs => !!c)
+    : [];
 
 /** Resumen de un día: cirugías con lugar, operadas, libres (de hoy en adelante). */
 export function resumenDia(

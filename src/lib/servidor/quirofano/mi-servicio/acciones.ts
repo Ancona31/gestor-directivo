@@ -41,6 +41,9 @@ export async function desprogramarMsAccion(d: Datos<typeof casos.desprogramar>) 
 export async function cambiarDuracionMsAccion(d: Datos<typeof casos.cambiarDuracion>) {
   return casos.cambiarDuracion(await clienteServidor(), d);
 }
+export async function guardarDatosMsAccion(d: Datos<typeof casos.guardarDatos>) {
+  return casos.guardarDatos(await clienteServidor(), d);
+}
 export async function reprogramarMsAccion(d: Datos<typeof casos.reprogramar>) {
   return casos.reprogramar(await clienteServidor(), d);
 }

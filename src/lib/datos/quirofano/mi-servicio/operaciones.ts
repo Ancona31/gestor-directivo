@@ -10,6 +10,7 @@
  * (la pantalla vuelve a llamar con `festivoOk` / `sinProtocolo`); «procedimiento» y «diagnostico» piden
  * el código en el mismo paso.
  */
+import { esTipoSangre } from "@/lib/dominio/quirofano/sangre";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import type { Turno } from "@/lib/dominio/quirofano/mesa/tipos";
 import type { CodigoMs, LugarMs, ResultadoMs } from "@/lib/dominio/quirofano/mi-servicio/tipos";
@@ -279,6 +280,37 @@ export async function cambiarDuracion(
     p_programacion: d.programacionId,
     p_version: (version(d.version) ?? null) as number,
     p_duracion_min: d.duracionMin,
+  });
+  if (error) return falloMs(error);
+  return { ok: true, avisos: avisosDe(data), ...colocada(data) };
+}
+
+/** Cirujano, sangre y notas de una programada (todo el juego: lo vacío se quita). */
+export async function guardarDatos(
+  cliente: ClienteSupabase,
+  d: {
+    programacionId: string;
+    version?: number;
+    cirujanoId: string | null;
+    sangre: { paquetes: number; tipo: string } | null;
+    notas: string;
+  },
+): Promise<ResultadoMs<ColocadaMs>> {
+  if (
+    !d ||
+    !esId(d.programacionId) ||
+    (d.cirujanoId !== null && !esId(d.cirujanoId)) ||
+    (d.sangre !== null &&
+      (!enteroEntre(d.sangre?.paquetes, 1, 10) || !esTipoSangre(String(d.sangre?.tipo)))) ||
+    !textoOpcional(d.notas, 500)
+  )
+    return DATOS;
+  const { data, error } = await cliente.schema("app").rpc("fn_ms_datos", {
+    p_programacion: d.programacionId,
+    p_version: (version(d.version) ?? null) as number,
+    p_cirujano: d.cirujanoId ?? undefined,
+    p_sangre: d.sangre ? { paquetes: d.sangre.paquetes, tipo: d.sangre.tipo } : undefined,
+    p_notas: d.notas,
   });
   if (error) return falloMs(error);
   return { ok: true, avisos: avisosDe(data), ...colocada(data) };

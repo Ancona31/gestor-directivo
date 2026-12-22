@@ -55,7 +55,12 @@ export const libresDelDia = (l: LecturaMiServicio, fecha: string): number =>
 export const cirugiasDelDia = (l: LecturaMiServicio, fecha: string): CirugiaMs[] =>
   l.turnos
     .filter((t) => t.fecha === fecha)
-    .flatMap((t) => t.espacios.map((e) => e.cirugia).filter((c): c is CirugiaMs => !!c));
+    .flatMap((t) =>
+      t.espacios
+        .filter((e) => !e.prestamo)
+        .map((e) => e.cirugia)
+        .filter((c): c is CirugiaMs => !!c),
+    );
 
 export const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
 

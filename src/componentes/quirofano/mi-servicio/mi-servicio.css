@@ -1150,3 +1150,22 @@ button.ms-qi:active {
   padding-right: 8px;
   font-size: 13.5px;
 }
+
+/* Lo prestado llena su renglón; al colocar algo, atenuado (ahí no se puede). */
+.ms-pr-w {
+  display: grid;
+  min-width: 0;
+  height: 100%;
+}
+.ms-pr-w[data-ms-destino="no"] {
+  opacity: 0.55;
+}
+.ms-qi-pedir {
+  grid-column: 2 / -1;
+}
+/* El servidor pinta el escritorio; bajo 1000 px se cambia al teléfono al despertar: que no se vea. */
+@media (max-width: 999px) {
+  .ms[data-ms-escritorio] {
+    visibility: hidden;
+  }
+}

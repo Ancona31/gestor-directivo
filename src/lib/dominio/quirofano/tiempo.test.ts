@@ -1,14 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   cabeEnTurno,
-  diaQuirurgico,
   duracionCorta,
   duracionLarga,
   horaDeMinuto,
   huecosLibres,
   minutoAbsoluto,
   minutoDeHora,
-  paredDe,
   primerHueco,
   primeraEncimada,
   revisarLugar,
@@ -70,29 +68,6 @@ describe("turnos de fábrica", () => {
 });
 
 describe("día quirúrgico", () => {
-  it("la de 01:00 del martes es del nocturno del lunes", () => {
-    expect(diaQuirurgico("2026-12-15", 60, TURNOS_DE_FABRICA)).toEqual({
-      fecha: "2026-12-14",
-      minuto: 1500,
-    });
-    expect(diaQuirurgico("2026-12-15", minutoDeHora("06:59"), TURNOS_DE_FABRICA).fecha).toBe(
-      "2026-12-14",
-    );
-  });
-  it("las 07:15 quedan en su propio día, fuera de turno", () => {
-    expect(diaQuirurgico("2026-12-15", minutoDeHora("07:15"), TURNOS_DE_FABRICA)).toEqual({
-      fecha: "2026-12-15",
-      minuto: 435,
-    });
-  });
-  it("cruza el fin de año", () => {
-    expect(diaQuirurgico("2027-01-01", 30, TURNOS_DE_FABRICA).fecha).toBe("2026-12-31");
-  });
-  it("la hora de pared de un minuto del nocturno es del día siguiente", () => {
-    expect(paredDe("2026-12-14", 1500)).toBe("2026-12-15T01:00");
-    expect(paredDe("2026-12-31", 1440)).toBe("2027-01-01T00:00");
-    expect(paredDe("2026-12-14", 480)).toBe("2026-12-14T08:00");
-  });
   it("minuto absoluto respecto a otra medianoche", () => {
     expect(minutoAbsoluto("2026-12-15", "2026-12-14", 1500)).toBe(60);
     expect(minutoAbsoluto("2026-12-14", "2026-12-15", 480)).toBe(1920);
