@@ -1,6 +1,8 @@
 // Rutas de las pantallas de acceso (0080). Sin dependencias de Node: lo importan también
 // componentes de cliente (canje.ts usa node:net y no puede ir al navegador).
 
+import { RUTA_REGISTRO } from "./registro";
+
 /** Pantalla de desbloqueo (dispositivo bloqueado por inactividad o computadora del piso). */
 export const RUTA_DESBLOQUEAR = "/desbloquear";
 
@@ -24,6 +26,9 @@ export const RUTA_ENTRADA = "/entrada";
 
 /** Dirección fija de cada hospital: /h/<código> (pública; deja el hospital en el equipo). */
 export const RUTA_HOSPITAL = "/h";
+
+/** Enlace de invitación del servicio: /r/<código> (pública; lleva a /registro, 1003). */
+export const RUTA_INVITACION = "/r";
 
 /** «Este enlace ya no sirve» (pública): el enlace personal de antes, tras la transición (0808). */
 export const RUTA_ENLACE_APAGADO = "/enlace-apagado";
@@ -49,14 +54,16 @@ export const RUTA_JEFATURA_ACCESOS = "/jefatura/accesos";
 
 /**
  * Pantallas de acceso que no deben quedar en ninguna caché compartida ni dejar su dirección en el
- * Referer de lo que carguen (cierre de Acceso, parte N): la entrada del hospital, la del jefe, el
- * primer ingreso, desbloquear, Mi acceso, la colegiada, el proveedor, Jefatura › Accesos y sus
+ * Referer de lo que carguen (cierre de Acceso, parte N): la entrada del hospital, el registro
+ * con enlace, la del jefe, el primer ingreso, desbloquear, Mi acceso, la colegiada, el proveedor, Jefatura › Accesos y sus
  * vecinas. El proxy
  * les pone CABECERAS_SIN_RASTRO (src/lib/acceso/canje.ts).
  */
 const RUTAS_SIN_RASTRO = [
   RUTA_HOSPITAL,
   RUTA_ENTRADA,
+  RUTA_INVITACION,
+  RUTA_REGISTRO,
   RUTA_ENTRAR_JEFE,
   RUTA_BIENVENIDA,
   RUTA_DESBLOQUEAR,

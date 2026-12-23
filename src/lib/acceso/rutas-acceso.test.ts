@@ -24,6 +24,11 @@ describe("pantallas de acceso sin rastro (sin caché compartida ni Referer)", ()
       expect(esRutaSinRastro(ruta), ruta).toBe(true);
   });
 
+  it("el registro con enlace: /r/<código>, /registro y sus subrutas", () => {
+    for (const ruta of ["/r", "/r/abcd-efgh-jkmn", "/r/abcd/x", "/registro", "/registro/x"])
+      expect(esRutaSinRastro(ruta), ruta).toBe(true);
+  });
+
   it("el resto de la app, no (ni prefijos parecidos)", () => {
     for (const ruta of [
       "/",
@@ -36,6 +41,11 @@ describe("pantallas de acceso sin rastro (sin caché compartida ni Referer)", ()
       "/configuracion/personasx",
       "/entradas",
       "/hoja",
+      "/rx",
+      "/resumen",
+      "/reporte/r",
+      "/registros",
+      "/recuperar-jefe",
     ])
       expect(esRutaSinRastro(ruta), ruta).toBe(false);
   });
