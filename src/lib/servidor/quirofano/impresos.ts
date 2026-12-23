@@ -14,6 +14,8 @@ import {
   type MembreteQuirofano,
 } from "@/lib/pdf/plantillas/quirofano/hojas";
 import { PlantillaActaColegiada } from "@/lib/pdf/plantillas/quirofano/acta";
+import { conAnexoSemanal } from "@/lib/dominio/quirofano/mesa/acta";
+import { PlantillaActaConAnexo } from "@/lib/pdf/plantillas/quirofano/acta-con-anexo";
 import { PlantillaActaMesa } from "@/lib/pdf/plantillas/quirofano/acta-mesa";
 import { PlantillaProgramacionOficial } from "@/lib/pdf/plantillas/quirofano/programacion-oficial";
 import { leerOficialMesa } from "@/lib/datos/quirofano/mesa/lecturas";
@@ -251,7 +253,8 @@ export function normalizarPedidoQuirofano(cuerpo: unknown): PedidoImpresoQuirofa
  * Acta de la colegiada o su anexo (E4C, 0992): el contenido CONGELADO que guardó la base al cerrar
  * (o al generar el anexo), impreso con la estética del censo. Solo lo imprimen los moderadores (P4;
  * lo decide la base, app.acta_colegiada, que anota la lectura como «exportar»). Desde la mesa (1175),
- * el acta nueva (`contenido.mesa`) sale con su plantilla propia; las viejas, como siempre. La identidad y los
+ * el acta nueva (`contenido.mesa`) sale con su plantilla propia, y desde 1257 (versión 2) termina en
+ * firmas y lleva su anexo semanal; las guardadas antes, como siempre. La identidad y los
  * logos salen de Jefatura › Identidad si la sesión la ve; si no (moderador sin jefatura, gente de
  * la colegiada), el nombre de la unidad del acta.
  */
@@ -267,7 +270,7 @@ export async function generarActaColegiada(
   const m = await membreteColegiada(cliente, acta.encabezado.unidad, acta.encabezado.zona);
   const pdf = await renderizarPDF(
     acta.mesa
-      ? createElement(PlantillaActaMesa, {
+      ? createElement(conAnexoSemanal(acta.mesa) ? PlantillaActaConAnexo : PlantillaActaMesa, {
           acta: acta.mesa,
           numero: acta.numero,
           generadaEn: acta.generadaEn,
