@@ -664,10 +664,8 @@ test("moderador: autoriza lo que quedó pendiente", async ({ browser }) => {
 });
 
 test("me piden: aceptar o no con un toque", async ({ browser }) => {
-  // Otra vez en la carga, para pedir y para lo que sigue.
-  psql(`update public.colegiada_ciclos set cerrada_en = null, cerrada_por = null,
-               junta_en = now() + interval '1 day', limite_en = now() + interval '1 day 3 hours'
-         where id = '${e.cicloId}'`);
+  // Otro hospital, con su junta en la carga (la anterior ya se cerró).
+  e = await sembrar();
   const prog = await puesta(e.uro, "Cistoscopia", 60, e.salas[1], 3, "matutino");
   const cgPendiente = uuid(
     psql(`insert into public.colegiada_pendientes (unidad_id, servicio_id, servicio_hospital_id, anotada_por,

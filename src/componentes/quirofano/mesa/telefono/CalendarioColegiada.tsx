@@ -233,7 +233,6 @@ function LibreQuieto({
       className="mt-quieto"
       data-tipo="libre"
       data-ver={ver || undefined}
-      aria-disabled="true"
       aria-label={`${texto} · ${motivo}`}
       onClick={() => setVer(true)}
     >
