@@ -783,7 +783,7 @@ function envio(
  * (app.accesos_del_servicio y app.resumen_accesos_del_servicio, 0807; app.direccion_del_hospital,
  * 0812). La colegiada se lista solo si quien mira la modera (app.personas_de_la_colegiada, 0810);
  * si no, no aparece. Los proveedores activos del servicio (app.proveedores_del_servicio, 0819–0820)
- * van en su propia lista, con los mismos estados que el personal. Las empresas de Material (1306)
+ * van en su propia lista, con los mismos estados que el personal. Las empresas de Material (1269)
  * dicen quién está ligado y se sugieren al dar acceso.
  */
 export async function leerAccesosDelServicio(

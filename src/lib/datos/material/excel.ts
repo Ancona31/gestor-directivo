@@ -25,7 +25,7 @@ import { pedidosQueCambian } from "./pedido";
 
 /**
  * Subir el Excel del contrato y cotejarlo (Configuración › Material;
- * 1320–1322). El archivo NUNCA llega aquí: el navegador lo lee y manda solo los renglones que la
+ * 1276–1278). El archivo NUNCA llega aquí: el navegador lo lee y manda solo los renglones que la
  * jefatura confirmó. Solo el jefe o el suplente vigente: la acción comprueba la sesión; aquí se valida
  * lo que llega; la base vuelve a exigir la jefatura del servicio de la SESIÓN, vuelve a cotejar
  * (no confía en la pantalla) y busca cada id solo dentro de ese servicio.
@@ -113,7 +113,7 @@ function datosDeCarga(
   };
 }
 
-/** Qué pedidos abiertos cambiarían al aplicar el Excel (1343); no queda nada hecho. */
+/** Qué pedidos abiertos cambiarían al aplicar el Excel (1286); no queda nada hecho. */
 export async function ensayarExcel(
   cliente: ClienteSupabase,
   contratoId: unknown,
@@ -158,7 +158,7 @@ export async function aplicarExcel(
   if (!hecho) return mal("No se pudo. Vuelve a intentarlo.");
   const [carga, cambios] = await Promise.all([
     app.rpc("carga_excel_material", { p_id: hecho.importacion_id }),
-    // Qué claves cambiaron de proveedor con esta carga (1332); en un doble envío, nada nuevo.
+    // Qué claves cambiaron de proveedor con esta carga (1282); en un doble envío, nada nuevo.
     hecho.repetido
       ? Promise.resolve({ data: [], error: null })
       : app.rpc("cambios_proveedor_material", { p_contrato: d.contrato_id }),

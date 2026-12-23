@@ -20,7 +20,7 @@ import {
 import { buscarPiezas } from "./pedido";
 
 /**
- * El material usado en una cirugía (1345), con la sesión de quien captura: la base saca de ahí el
+ * El material usado en una cirugía (1288), con la sesión de quien captura: la base saca de ahí el
  * servicio y la unidad. Aquí nunca salen precios, contratos ni proveedores: se congelan en la base y
  * solo los lee la jefatura (public.material_usado_costos).
  */
@@ -100,7 +100,7 @@ export async function leerFaltaMaterialUsado(
   });
 }
 
-/** «Agregar del catálogo», con qué medida se anota de cada pieza (1344). */
+/** «Agregar del catálogo», con qué medida se anota de cada pieza (1287). */
 export async function buscarPiezasUsadas(
   cliente: ClienteSupabase,
   texto: unknown,

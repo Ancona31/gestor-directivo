@@ -407,3 +407,12 @@ decirle en llano qué se construye, luego la maqueta de todo; no se construye ha
 
 - [Ángel] Eligió «Alta en un paso»: al darle acceso a un proveedor se elige su empresa y queda ligado.
   Autorizó cambiar la pantalla de Accesos solo para esto.
+
+### Solicitud externa, cierre y subida a pruebas (23-dic)
+
+- [Ángel] Ya enviada una solicitud de consulta externa, el médico no puede cambiar su material: «No, solo
+  jefatura».
+- [Ángel] «Salió como se planeó» no marca material usado: eligió «No marca nada». Cada quien marca solo
+  lo que usó.
+- [Ángel] Autorizó subir material al ambiente de pruebas de una vez y correr después las pruebas en
+  GitHub: «Súbelo de una vez a pruebas y después inicia las pruebas».

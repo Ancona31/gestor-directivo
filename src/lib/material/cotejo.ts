@@ -1,6 +1,6 @@
 /**
  * El cotejo del Excel contra el catálogo nacional, del lado de la pantalla (etapa 4; migraciones
- * 1320–1322; docs/especificacion/material-de-osteosintesis.md §4.3 y §4.4). La base decide el
+ * 1276–1278; docs/especificacion/material-de-osteosintesis.md §4.3 y §4.4). La base decide el
  * tipo de cada diferencia (app.cotejo_excel_material); aquí se leen sus filas, se cuentan las
  * cajas, se sabe qué decisión vale para cada tipo y se resalta lo que no coincide con la MISMA
  * regla de fichas de la base (app.fichas_material). Lógica pura: sin red, sin React.

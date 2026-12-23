@@ -25,7 +25,7 @@ import {
 } from "./comun";
 
 /**
- * Catálogo de claves de material (Configuración › Material; 1302).
+ * Catálogo de claves de material (Configuración › Material; 1267).
  * Solo el jefe o el suplente vigente: la acción comprueba la sesión; aquí se valida lo que llega; la base
  * vuelve a exigir la jefatura del servicio de la SESIÓN (app.exigir_jefatura_de_material). Del
  * cliente solo llegan la clave y el cambio; nunca un servicio, una unidad ni un id de fila.

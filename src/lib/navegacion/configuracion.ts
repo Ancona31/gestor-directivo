@@ -7,7 +7,7 @@ import { UMBRALES_EDITABLES } from "@/lib/dominio/configuracion";
  * maqueta `docs/maquetas/configuracion-organizacion.html`). Entrega 1: el marco, la parte Piso
  * repartida por grupos, Hospital e identidad y Mi cuenta montan las piezas de siempre; Avisos solo
  * guarda su lugar. Entrega 2A: Personas y acceso en pestañas por tipo (con la ficha única de cada
- * persona) y Quirófano dentro del marco. Material (migraciones 1300–1332): sus tres secciones.
+ * persona) y Quirófano dentro del marco. Material (migraciones 1265–1282): sus tres secciones.
  *
  * Reglas puras: sin React ni red. No decide permisos: quién ve qué lo decide la sesión (el jefe y
  * su suplente ven las siete; el resto del personal, solo Mi cuenta) y la base vuelve a decidirlo.

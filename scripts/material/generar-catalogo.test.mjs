@@ -1,4 +1,4 @@
-// El catálogo nacional de claves (migración 1301) sale de los CSV de
+// El catálogo nacional de claves (migración 1266) sale de los CSV de
 // docs/referencias/catalogo-nacional/ con scripts/material/generar-catalogo.mjs: la del repo debe
 // ser exactamente lo que genera el guion, y el guion debe ser determinista y detenerse ante datos
 // rotos.
@@ -17,7 +17,7 @@ import {
 describe("catálogo nacional de claves de material", () => {
   const generada = generarDesdeRepo();
 
-  it("la migración 1301 del repo coincide con lo que genera el guion", () => {
+  it("la migración 1266 del repo coincide con lo que genera el guion", () => {
     expect(readFileSync(SALIDA, "utf8")).toBe(generada);
   });
 

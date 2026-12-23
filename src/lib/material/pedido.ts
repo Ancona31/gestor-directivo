@@ -1,5 +1,5 @@
 /**
- * El pedido de material de osteosíntesis (migraciones 1340–1343): lo que devuelve la base, el borrador
+ * El pedido de material de osteosíntesis (migraciones 1283–1286): lo que devuelve la base, el borrador
  * que edita el panel de pedir, lo que se manda a guardar y los textos de cada estado. Puro: sin red ni
  * pantallas. La base vuelve a validar todo; aquí se avisa antes con las mismas reglas.
  *
@@ -637,7 +637,7 @@ export function valeDe(v: unknown): ValeMaterial | null {
   };
 }
 
-// ── «Qué pedidos cambian» antes de aplicar un contrato (1343) ────────────────────────────────────
+// ── «Qué pedidos cambian» antes de aplicar un contrato (1286) ────────────────────────────────────
 export interface PedidoQueCambia {
   solicitudId: string;
   paciente: string;

@@ -169,14 +169,14 @@ insert into vaciar_clase (tabla, clase, motivo) values
   ('public.cirugia_suspensiones', 'vaciar', 'cirugías suspendidas o canceladas con su causa (Quirófano, 0940)'),
   ('public.cirugia_cierres_anulados', 'vaciar', 'cierres de cirugía que anuló el jefe, con lo que decían (Quirófano, 1260)'),
   ('public.cirugia_material_usado', 'vaciar', 'material que se usó en cada cirugía cerrada (Quirófano, 0940)'),
-  -- 1340 y 1345 · Material: el pedido y lo usado (los contratos y el catálogo se conservan).
-  ('public.solicitud_material_pedidos', 'vaciar', 'pedidos de material hechos con el panel: folio y observaciones (1340)'),
-  ('public.solicitud_material_opciones', 'vaciar', 'opciones 1–3 de cada pedido de material (1340)'),
-  ('public.solicitud_material_renglones', 'vaciar', 'piezas y juegos de cada opción pedida (1340)'),
-  ('public.solicitud_material_claves', 'vaciar', 'claves de cada pedido con quién las trae y su respuesta (1340)'),
-  ('public.material_usado', 'vaciar', 'qué opción de material se usó en cada cirugía (1345)'),
-  ('public.material_usado_renglones', 'vaciar', 'piezas usadas en cada cirugía con sus medidas (1345)'),
-  ('public.material_usado_costos', 'vaciar', 'contrato y precio del día de cada pieza usada (1345)'),
+  -- 1283 y 1288 · Material: el pedido y lo usado (los contratos y el catálogo se conservan).
+  ('public.solicitud_material_pedidos', 'vaciar', 'pedidos de material hechos con el panel: folio y observaciones (1283)'),
+  ('public.solicitud_material_opciones', 'vaciar', 'opciones 1–3 de cada pedido de material (1283)'),
+  ('public.solicitud_material_renglones', 'vaciar', 'piezas y juegos de cada opción pedida (1283)'),
+  ('public.solicitud_material_claves', 'vaciar', 'claves de cada pedido con quién las trae y su respuesta (1283)'),
+  ('public.material_usado', 'vaciar', 'qué opción de material se usó en cada cirugía (1288)'),
+  ('public.material_usado_renglones', 'vaciar', 'piezas usadas en cada cirugía con sus medidas (1288)'),
+  ('public.material_usado_costos', 'vaciar', 'contrato y precio del día de cada pieza usada (1288)'),
   ('public.cirugia_urgencias', 'vaciar', 'cirugías de urgencia: registro de la petición y su guardia (Quirófano, 0950)'),
   -- Historial operativo (contadores en cero)
   ('public.entregas_guardia', 'vaciar', 'entregas de guardia'),
@@ -274,25 +274,25 @@ insert into vaciar_clase (tabla, clase, motivo) values
   ('privado.colegiada_enlaces', 'vaciar', 'enlaces públicos de la programación colegiada: abren pacientes (Quirófano, 0993)'),
   -- 0819 · Acceso: grupo «Proveedores».
   ('public.proveedores_miembros', 'conservar', 'proveedores de material de cada servicio, su empresa y su referencia de Quirófano (0819)'),
-  -- 1300 · Material: catálogo de claves (sin pacientes).
-  ('public.claves_material_nacional', 'conservar', 'catálogo nacional de claves de material de osteosíntesis (1300–1301)'),
-  ('public.claves_material', 'conservar', 'nombre corto y otros nombres de cada clave que puso la jefatura del servicio (1300)'),
-  ('public.claves_equivalentes', 'conservar', 'claves que la jefatura declaró la misma pieza (1300)'),
-  -- 1310 · Material: sistemas de osteosíntesis y juegos completos (sin pacientes).
-  ('public.juegos_material', 'conservar', 'juegos completos de tornillería de cada servicio (1310)'),
-  ('public.juego_claves', 'conservar', 'claves de cada juego completo (1310)'),
-  ('public.sistemas_material', 'conservar', 'sistemas de osteosíntesis que se piden, sugeridos y propios del servicio (1310–1311)'),
-  ('public.sistema_renglones', 'conservar', 'piezas y juegos de cada sistema de osteosíntesis (1310)'),
-  -- 1305 · Material: proveedores y contratos (sin pacientes; datos ficticios en pruebas).
-  ('public.empresas_proveedoras', 'conservar', 'empresas que traen material de osteosíntesis al servicio (1305)'),
-  ('public.contratos_material', 'conservar', 'contratos de cada empresa con su vigencia (1305)'),
-  ('public.contrato_extensiones', 'conservar', 'extensiones anotadas de cada contrato (1305)'),
-  ('public.contrato_grupos', 'conservar', 'grupos con que viene cada contrato (1305)'),
-  ('public.contrato_claves', 'conservar', 'claves contratadas con su precio unitario sin IVA (1305)'),
-  -- 1320 · Material: Excel del contrato y su cotejo (sin pacientes; datos ficticios en pruebas).
-  ('public.importaciones_contrato', 'conservar', 'cada Excel de contrato aplicado: acomodo, conteos y foto para deshacer (1320)'),
-  ('public.importacion_renglones', 'conservar', 'lo que decía cada renglón del Excel aplicado y si entró (1320)'),
-  ('public.contrato_discrepancias', 'conservar', 'discrepancias del Excel contra el catálogo y la decisión de la jefatura (1320)'),
+  -- 1265 · Material: catálogo de claves (sin pacientes).
+  ('public.claves_material_nacional', 'conservar', 'catálogo nacional de claves de material de osteosíntesis (1265–1266)'),
+  ('public.claves_material', 'conservar', 'nombre corto y otros nombres de cada clave que puso la jefatura del servicio (1265)'),
+  ('public.claves_equivalentes', 'conservar', 'claves que la jefatura declaró la misma pieza (1265)'),
+  -- 1271 · Material: sistemas de osteosíntesis y juegos completos (sin pacientes).
+  ('public.juegos_material', 'conservar', 'juegos completos de tornillería de cada servicio (1271)'),
+  ('public.juego_claves', 'conservar', 'claves de cada juego completo (1271)'),
+  ('public.sistemas_material', 'conservar', 'sistemas de osteosíntesis que se piden, sugeridos y propios del servicio (1271–1272)'),
+  ('public.sistema_renglones', 'conservar', 'piezas y juegos de cada sistema de osteosíntesis (1271)'),
+  -- 1268 · Material: proveedores y contratos (sin pacientes; datos ficticios en pruebas).
+  ('public.empresas_proveedoras', 'conservar', 'empresas que traen material de osteosíntesis al servicio (1268)'),
+  ('public.contratos_material', 'conservar', 'contratos de cada empresa con su vigencia (1268)'),
+  ('public.contrato_extensiones', 'conservar', 'extensiones anotadas de cada contrato (1268)'),
+  ('public.contrato_grupos', 'conservar', 'grupos con que viene cada contrato (1268)'),
+  ('public.contrato_claves', 'conservar', 'claves contratadas con su precio unitario sin IVA (1268)'),
+  -- 1276 · Material: Excel del contrato y su cotejo (sin pacientes; datos ficticios en pruebas).
+  ('public.importaciones_contrato', 'conservar', 'cada Excel de contrato aplicado: acomodo, conteos y foto para deshacer (1276)'),
+  ('public.importacion_renglones', 'conservar', 'lo que decía cada renglón del Excel aplicado y si entró (1276)'),
+  ('public.contrato_discrepancias', 'conservar', 'discrepancias del Excel contra el catálogo y la decisión de la jefatura (1276)'),
   ('privado.pines_cuenta', 'conservar', 'PIN de la cuenta del jefe'),
   ('privado.pin_cuenta_equipos', 'conservar', 'equipos del PIN de la cuenta'),
   ('privado.pin_cuenta_fallos', 'conservar', 'fallos del PIN de la cuenta'),
@@ -302,8 +302,8 @@ insert into vaciar_clase (tabla, clase, motivo) values
   ('privado.segundo_factor_sesiones', 'conservar', 'segundo factor verificado'),
   ('privado.servicio_de_tarea', 'conservar', 'contexto de la tarea del historial de censos (siempre vacía fuera de su transacción)'),
   ('privado.depuracion_en_curso', 'conservar', 'contexto de la depuración del historial de censos (siempre vacía fuera de su transacción, 0691)'),
-  -- 1331 · Material: aviso de cambio de proveedor (sin pacientes).
-  ('public.material_cambios_proveedor', 'conservar', 'bitácora de cambios de proveedor de las claves contratadas (1331)');
+  -- 1281 · Material: aviso de cambio de proveedor (sin pacientes).
+  ('public.material_cambios_proveedor', 'conservar', 'bitácora de cambios de proveedor de las claves contratadas (1281)');
 
 -- Tablas que existen y nadie clasificó (una migración nueva): por su llave, o se detiene.
 do $$

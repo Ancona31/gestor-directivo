@@ -180,12 +180,14 @@ excluye queda marcada «excluida» y un contrato vivo puede seguir usándola.
 - **Mesa de la colegiada:** «Material» entre los requisitos, leído del pedido, con «Ver pedido». No impide
   apartar. En las cirugías de otros servicios, como siempre.
 - **Solicitud de consulta externa:** el médico arma el pedido con el panel y se pide al enviar. Si algo
-  falla, el paciente ya quedó en la cola y se reintenta con lo mismo que eligió; no se duplica.
+  falla, el paciente ya quedó en la cola y se reintenta con lo mismo que eligió; no se duplica. Ya enviada
+  la solicitud, su material solo lo cambia la jefatura.
 - **Urgencia:** «Pedir material» en el formulario, solo si aplica; al guardar sale el vale, junto al paquete
   de urgencia, y queda «Solicitado» sin pedir confirmación. Si el pedido falla, la urgencia ya quedó y se
   pide otra vez con lo mismo. En «Urgencias de la guardia», su estado y «Ver material»; mientras no se haya
   pedido, lo pide cualquiera del servicio; después lo cambia la jefatura.
-- **Cierre:** qué opción se usó, o «No se usó», con sus medidas. **Nunca detiene el cierre.** Lo que falte
+- **Cierre:** qué opción se usó, o «No se usó», con sus medidas. **Nunca detiene el cierre.** «Salió como se
+  planeó» no marca material usado: cada quien marca solo lo que usó. Lo que falte
   queda en «Falta material usado» (barra o campana de Mi servicio, y la página del cierre) y lo completa
   cualquiera del servicio. También si el material se había pedido solo escrito.
 - **Si el jefe anula el cierre,** lo anotado no se borra: no sale pendiente mientras la cirugía no esté
@@ -222,7 +224,7 @@ datos por clave) · `contrato_discrepancias` · `importaciones_contrato` e `impo
 - **Para la página del proveedor:** sus renglones y las observaciones. La `referencia` de su sesión
   (Acceso) es el id de `empresas_proveedoras`.
 - **Para Administrativo:** la clave contratada y su precio en una fecha.
-- Migraciones: 1300–1347 (rango provisional 1300–1349; se renumeran al integrar). Plan técnico: `docs/propuestas/material-plan-tecnico.md`.
+- Migraciones: 1265–1290. Plan técnico: `docs/propuestas/material-plan-tecnico.md`.
 
 ## 11. Plan de construcción por etapas
 
