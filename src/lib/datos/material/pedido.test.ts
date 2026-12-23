@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import type { CargaPedido } from "@/lib/material/pedido";
-import { pedirMaterialDeSolicitud } from "./pedido";
+import { completarPedido, leerEstadosPorId, pedirMaterialDeSolicitud } from "./pedido";
 
 const ID = "3f0e8b6a-1c2d-4e5f-8a9b-0c1d2e3f4a5b";
 const CIRUGIA = "4f0e8b6a-1c2d-4e5f-8a9b-0c1d2e3f4a5b";
@@ -53,5 +53,36 @@ describe("el pedido que se armó en la solicitud de consulta externa", () => {
       ok: false,
       error: "Ese sistema ya no se puede pedir.",
     });
+  });
+});
+
+describe("el pedido que se armó en el formulario de urgencia", () => {
+  it("lo pide para su cirugía; si se repite tras perder la respuesta, no pide otra vez", async () => {
+    const primera = cliente(
+      { estado: "solicitado", en_texto: true, solicitud_id: ID, version: 1, opciones: [] },
+      { data: { solicitud_id: ID, version: 2, folio: 7, estado: "solicitado" }, error: null },
+    );
+    const r = await completarPedido(primera.c, CIRUGIA, CARGA, ID);
+    expect(r).toMatchObject({ resultado: { ok: true }, refrescar: true });
+    expect(primera.rpc).toHaveBeenLastCalledWith(
+      "fn_pedir_material",
+      expect.objectContaining({ p_cirugia: CIRUGIA, p_version: 1, p_clave: ID }),
+    );
+    const otra = cliente({
+      estado: "solicitado",
+      solicitud_id: ID,
+      version: 2,
+      opciones: [{ id: ID, orden: 1, nombre: "DHS", estado: "pendiente" }],
+    });
+    expect((await completarPedido(otra.c, CIRUGIA, CARGA, ID)).resultado.ok).toBe(true);
+    expect(otra.rpc).not.toHaveBeenCalledWith("fn_pedir_material", expect.anything());
+  });
+});
+
+describe("el material de una lista", () => {
+  it("si no se puede leer, la lista sale sin él", async () => {
+    const rpc = vi.fn(async () => ({ data: null, error: { code: "57014", message: "tarde" } }));
+    const c = { schema: () => ({ rpc }) } as unknown as ClienteSupabase;
+    expect((await leerEstadosPorId(c, { cirugias: [CIRUGIA] })).size).toBe(0);
   });
 });

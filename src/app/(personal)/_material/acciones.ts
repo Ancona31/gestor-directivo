@@ -42,6 +42,10 @@ export async function pedirMaterial(
 export async function noRequiereMaterial(estanciaId: string) {
   return conCaptura((c) => pedido.noRequiere(c, estanciaId));
 }
+/** El pedido que se armó en el formulario de urgencia, ya registrada su cirugía. */
+export async function completarPedido(cirugiaId: string, carga: CargaPedido, clave: string) {
+  return conCaptura((c) => pedido.completarPedido(c, cirugiaId, carga, clave));
+}
 /** El pedido que se armó en la solicitud de consulta externa, ya creada su cirugía. */
 export async function pedirMaterialDeSolicitud(
   solicitudId: string,

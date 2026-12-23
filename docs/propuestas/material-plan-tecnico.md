@@ -653,5 +653,17 @@ lo anotado viene puesto, y si nadie lo cambia no se guarda otra vez.
 lee lo suyo. `fn_pedir_material_simple` y `fn_marcar_material` siguen, con su capa en
 `src/lib/datos/quirofano/programar.ts`, pero ninguna pantalla de Quirófano las llama ya.
 
-**Sin conectar:** el formulario de urgencia sigue pidiendo el material escrito (se completa después desde su
-cirugía); «Mis solicitudes» no muestra el pedido (la maqueta no lo trae). E2E: `quirofano-material.spec.ts`.
+**Sin conectar:** «Mis solicitudes» no muestra el pedido (la maqueta no lo trae). E2E:
+`quirofano-material.spec.ts`.
+
+### Urgencias (rama `material-u`, 23-dic; sin migración)
+
+- **Formulario:** `PanelPedirMaterial` en lugar del texto, como en la solicitud externa. `fn_solicitar_urgencia`
+  recibe el nombre de la opción 1 y luego `completarPedido(cirugiaId, carga, clave)` lo cambia por el pedido
+  completo (es lo mismo que usa `pedirMaterialDeSolicitud`). Si falla, la urgencia ya está registrada y se
+  pide otra vez con lo elegido y la misma clave.
+- **Impresión:** el vale se abre solo al guardar y queda junto a «Imprimir paquete de urgencia». El paquete no
+  cambia de hojas. En una urgencia sin cama, el vale dice «Urgencias» y no «C. ext.».
+- **«Urgencias de la guardia»:** `leerUrgenciasDeLaGuardia` pega `materialPedido` con UN `leerEstadosPorId`
+  para las dos listas; `InsigniaMaterial` y `MaterialEnCola puede="urgencia"`: mientras no haya pedido (o solo
+  esté escrito) lo pide cualquiera del servicio; ya pedido, lo cambia solo la jefatura.

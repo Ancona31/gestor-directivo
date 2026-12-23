@@ -47,8 +47,21 @@ import {
   buscarOperacionExterna,
 } from "@/lib/servidor/quirofano/solicitud-externa";
 import { solicitarUrgencia } from "@/lib/servidor/quirofano/urgencias";
+import { HojaImprimirPDF } from "@/componentes/impresion/HojaImprimirPDF";
+import { PanelPedirMaterial, rutaDelVale } from "@/componentes/material";
+import { claveDeEnvio, SIN_CONEXION } from "@/componentes/material/fuentes";
+import { cargaDePedido, type PedidoBorrador } from "@/lib/material/pedido";
+import { siFallaLaAccion } from "@/lib/navegacion/acciones";
+import { completarPedido } from "../../_material/acciones";
+import { fuentesDePedir } from "../../_material/fuentes";
 import { Eleccion } from "../_externa/Eleccion";
 import { ImprimirPaquete } from "./ImprimirPaquete";
+
+/** La urgencia ya registrada y qué pasó con su material (null: no requiere). */
+interface Hecha {
+  urgencia: Urgencia;
+  material: null | "pedido" | { error: string };
+}
 
 const quitarAcentos = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
@@ -63,17 +76,30 @@ function cirujanoDeFabrica(base: FormularioUrgenciaBase): string | null {
  * formulario de urgencia), en lista de ajustes y con el menor número de toques: paciente del censo
  * (un toque, con su diagnóstico, su tipo de sangre y su tratante precargados) o nuevo (sin NSS si
  * aún no lo tiene); cirugía del catálogo; motivo en un toque; sangre y material solo si aplica. La
- * hora de entrada es «ahora» salvo que se cambie. Al guardar, el paquete se imprime de un toque.
+ * hora de entrada es «ahora» salvo que se cambie. El material se arma con el panel de siempre y se
+ * pide al guardar: sale su vale, sin esperar confirmación. El paquete se imprime de un toque.
  * La base vuelve a revisar todo (`app.fn_solicitar_urgencia`).
  */
-export function FormularioUrgencia({ base }: { base: FormularioUrgenciaBase }) {
+export function FormularioUrgencia({
+  base,
+  esJefe,
+}: {
+  base: FormularioUrgenciaBase;
+  /** La jefatura ve además quién trae cada pieza. */
+  esJefe: boolean;
+}) {
   const [f, setF] = useState<Formulario>(() => formularioUrgenciaVacio(cirujanoDeFabrica(base)));
   const [busqueda, setBusqueda] = useState("");
   const [intentado, setIntentado] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [hecha, setHecha] = useState<Urgencia | null>(null);
+  const [hecha, setHecha] = useState<Hecha | null>(null);
   const clave = useRef("");
+  // El material se arma aquí y se pide ya registrada la cirugía.
+  const [pedido, setPedido] = useState<PedidoBorrador | null>(null);
+  const [pidiendo, setPidiendo] = useState(false);
+  const [reintentando, setReintentando] = useState(false);
+  const claveMaterial = useRef("");
   const refFaltas = useRef<HTMLDivElement>(null);
   const raiz = useRef<HTMLDivElement>(null);
   const anio = Number(base.guardia.slice(0, 4)) || new Date().getFullYear();
@@ -85,6 +111,27 @@ export function FormularioUrgencia({ base }: { base: FormularioUrgenciaBase }) {
   function cambiar(c: (x: Formulario) => Formulario) {
     setF((x) => c(x));
     setError(null);
+  }
+
+  /** Lo que se armó en el panel (null: no requiere). */
+  function ponerPedido(b: PedidoBorrador | null) {
+    setPedido(b);
+    claveMaterial.current = "";
+    const texto = b?.opciones[0]?.nombre.slice(0, MATERIAL_MAX_URGENCIA) ?? "";
+    cambiar((x) => ({ ...x, material: { requiere: b !== null, texto } }));
+  }
+
+  /**
+   * El pedido completo, ya con cirugía. Si falla, la urgencia no se repite: queda con el nombre de la
+   * opción 1 («Solicitado») y se pide otra vez con lo mismo que se eligió.
+   */
+  async function pedirElMaterial(cirugiaId: string): Promise<Hecha["material"]> {
+    if (!pedido) return null;
+    claveMaterial.current ||= claveDeEnvio();
+    const r = await completarPedido(cirugiaId, cargaDePedido(pedido), claveMaterial.current).catch(
+      siFallaLaAccion(SIN_CONEXION),
+    );
+    return r.ok ? "pedido" : { error: r.error };
   }
 
   async function guardar() {
@@ -99,16 +146,20 @@ export function FormularioUrgencia({ base }: { base: FormularioUrgenciaBase }) {
     }
     if (!clave.current) clave.current = crypto.randomUUID();
     setGuardando(true);
-    const r = await solicitarUrgencia(cargaUrgencia(f), clave.current);
-    setGuardando(false);
+    const r = await solicitarUrgencia(cargaUrgencia(f), clave.current).catch(
+      siFallaLaAccion(SIN_CONEXION),
+    );
     if (!r.ok) {
+      setGuardando(false);
       setError(r.error);
       requestAnimationFrame(() =>
         refFaltas.current?.scrollIntoView({ block: "center", behavior: "smooth" }),
       );
       return;
     }
-    setHecha(r.urgencia);
+    const material = await pedirElMaterial(r.urgencia.cirugiaId);
+    setGuardando(false);
+    setHecha({ urgencia: r.urgencia, material });
     window.scrollTo({ top: 0 });
   }
 
@@ -118,43 +169,78 @@ export function FormularioUrgencia({ base }: { base: FormularioUrgenciaBase }) {
     setIntentado(false);
     setError(null);
     setHecha(null);
+    setPedido(null);
     clave.current = "";
+    claveMaterial.current = "";
     window.scrollTo({ top: 0 });
   }
 
   if (hecha) {
-    const conSangre = Boolean(hecha.sangre);
+    const { urgencia: u, material } = hecha;
+    const conSangre = Boolean(u.sangre);
     return (
       <div className="flex flex-col gap-5 pb-10" data-urgencia-registrada="">
         <Aviso tono="exito" titulo="Quedó en Urgencias de la guardia" anunciar="cortes">
-          {hecha.guardiaTexto} · entró {horaEnZona(hecha.entradaEn, base.zona)} ·{" "}
-          {hecha.paciente.nombre}
+          {u.guardiaTexto} · entró {horaEnZona(u.entradaEn, base.zona)} · {u.paciente.nombre}
         </Aviso>
+        {material && material !== "pedido" ? (
+          <Aviso tono="atencion" titulo="Falta completar el material" anunciar="urgente">
+            <p>
+              La urgencia ya quedó; no la registres otra vez. Su material quedó solo como «
+              {f.material.texto}». {material.error}
+            </p>
+            <Boton
+              className="mt-2"
+              tamano="compacto"
+              cargando={reintentando}
+              onClick={async () => {
+                setReintentando(true);
+                const otra = await pedirElMaterial(u.cirugiaId);
+                setReintentando(false);
+                setHecha({ urgencia: u, material: otra });
+              }}
+              data-reintentar-material=""
+            >
+              Pedir otra vez
+            </Boton>
+          </Aviso>
+        ) : null}
         <ImprimirPaquete
-          cirugiaId={hecha.cirugiaId}
-          folio={hecha.folio}
+          cirugiaId={u.cirugiaId}
+          folio={u.folio}
           conSangre={conSangre}
           disparador={
-            <button
-              type="button"
-              className="esquina-continua flex min-h-fila w-full items-center gap-3 rounded-grupo bg-superficie px-4 py-2 text-left"
+            <BotonImprimir
+              titulo="Imprimir paquete de urgencia"
+              detalle={
+                conSangre
+                  ? "3 hojas: solicitud con QR, laboratorios y banco de sangre"
+                  : "2 hojas: solicitud con QR y laboratorios"
+              }
               data-imprimir-paquete=""
-            >
-              <Icono nombre="imprimir" tamano={20} className="shrink-0 text-acento" />
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="text-cuerpo font-semibold text-acento">
-                  Imprimir paquete de urgencia
-                </span>
-                <span className="text-pie text-texto-secundario">
-                  {conSangre
-                    ? "3 hojas: solicitud con QR, laboratorios y banco de sangre"
-                    : "2 hojas: solicitud con QR y laboratorios"}
-                </span>
-              </span>
-              <Icono nombre="chevron-derecha" tamano={14} className="text-texto-terciario" />
-            </button>
+            />
           }
         />
+        {material === "pedido" ? (
+          <HojaImprimirPDF
+            abrirAlMontar
+            ruta={rutaDelVale({ cirugiaId: u.cirugiaId })}
+            titulo="Vale de material"
+            descripcion={`${u.paciente.nombre}. Uno por paciente, con sus opciones en orden.`}
+            orientacion="vertical"
+            sujeto="El vale"
+            tituloVista="Vale de material"
+            archivo="vale-material.pdf"
+            errorGenerico="No se pudo generar el vale. Vuelve a intentarlo."
+            disparador={
+              <BotonImprimir
+                titulo="Imprimir vale de material"
+                detalle={pedido?.opciones.map((o) => o.nombre).join(" · ") ?? ""}
+                data-ver-vale=""
+              />
+            }
+          />
+        ) : null}
         <div className="flex flex-wrap gap-3">
           <EnlaceTransicion
             href={RUTA_QUIROFANO}
@@ -518,39 +604,49 @@ export function FormularioUrgencia({ base }: { base: FormularioUrgenciaBase }) {
               />
             </li>
           ) : null}
-          <FilaLista
-            titulo="Requiere material"
-            detalle="Si aplica"
-            accesorio={
-              <Interruptor
-                etiquetaAccesible="Requiere material"
-                checked={f.material.requiere}
-                onChange={(e) => {
-                  const requiere = e.target.checked;
-                  cambiar((x) => ({ ...x, material: { ...x.material, requiere } }));
-                }}
-                data-campo="material"
-              />
-            }
-          />
-          {f.material.requiere ? (
-            <li className="px-4 py-3">
-              <textarea
-                rows={1}
-                placeholder="Fijador externo, DHS…"
-                aria-label="Qué material"
-                maxLength={MATERIAL_MAX_URGENCIA}
-                value={f.material.texto}
-                aria-invalid={marca(!f.material.texto.trim()) || undefined}
-                onChange={(e) => {
-                  const texto = e.target.value.replace(/\n/g, " ");
-                  cambiar((x) => ({ ...x, material: { ...x.material, texto } }));
-                }}
-                data-campo="material-texto"
-                className="min-h-[36px] w-full resize-none rounded-md bg-relleno px-3 py-1.5 text-cuerpo max-md:min-h-11 max-md:py-2.5 text-texto [field-sizing:content] placeholder:text-texto-terciario aria-invalid:ring-2 aria-invalid:ring-rojo"
-              />
-            </li>
-          ) : null}
+          <li className="mto-pedido-urgencia" data-campo="material">
+            <div>
+              <span className="text-cuerpo text-texto escritorio:text-subencabezado">
+                Material de osteosíntesis
+              </span>
+              {pedido ? (
+                <>
+                  <ol>
+                    {pedido.opciones.map((o, i) => (
+                      <li key={o.uid}>
+                        <i>{i + 1}</i>
+                        <b>{o.nombre}</b>
+                      </li>
+                    ))}
+                  </ol>
+                  <small>No se pide confirmación: al guardar sale su vale.</small>
+                </>
+              ) : (
+                <small>Si aplica</small>
+              )}
+            </div>
+            <span>
+              <Boton
+                variante={pedido ? "gris" : "tintado"}
+                tamano="compacto"
+                onClick={() => setPidiendo(true)}
+                data-pedir-material=""
+              >
+                {pedido ? "Cambiar" : "Pedir material"}
+              </Boton>
+              {pedido ? (
+                <Boton
+                  variante="plano"
+                  tamano="compacto"
+                  onClick={() => ponerPedido(null)}
+                  aria-label="Quitar el material"
+                  data-quitar-material=""
+                >
+                  Quitar
+                </Boton>
+              ) : null}
+            </span>
+          </li>
           <FilaLista
             titulo="Entró"
             detalle={f.entrada ? undefined : `Ahora · ${base.guardiaTexto}`}
@@ -584,6 +680,25 @@ export function FormularioUrgencia({ base }: { base: FormularioUrgenciaBase }) {
         </Lista>
       </div>
 
+      <PanelPedirMaterial
+        abierto={pidiendo}
+        alCerrar={() => setPidiendo(false)}
+        descripcion={[elegido?.paciente ?? f.nombre.trim(), f.operacion.texto.trim()]
+          .filter(Boolean)
+          .join(" · ")}
+        cie9={f.operacion.codigo?.codigo ?? null}
+        contexto={`${f.diagnostico.texto} ${f.operacion.texto}`}
+        dia={base.guardia || null}
+        borrador={pedido}
+        fuentes={fuentesDePedir(esJefe)}
+        alGuardar={async () => ({ ok: true, valor: null })}
+        alGuardado={(b) => {
+          setPidiendo(false);
+          ponerPedido(b);
+        }}
+        textoGuardar="Listo"
+      />
+
       <div ref={refFaltas} className={clases(!error && "max-md:hidden")}>
         {error ? (
           <Aviso tono="error" titulo={error} anunciar="urgente" />
@@ -616,6 +731,31 @@ export function FormularioUrgencia({ base }: { base: FormularioUrgenciaBase }) {
         )}
       </BarraFormulario>
     </div>
+  );
+}
+
+/** Renglón que abre una hoja de imprimir. */
+function BotonImprimir({
+  titulo,
+  detalle,
+  ...datos
+}: {
+  titulo: string;
+  detalle: string;
+} & Record<`data-${string}`, string>) {
+  return (
+    <button
+      type="button"
+      className="esquina-continua flex min-h-fila w-full items-center gap-3 rounded-grupo bg-superficie px-4 py-2 text-left"
+      {...datos}
+    >
+      <Icono nombre="imprimir" tamano={20} className="shrink-0 text-acento" />
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="text-cuerpo font-semibold text-acento">{titulo}</span>
+        <span className="text-pie break-words text-texto-secundario">{detalle}</span>
+      </span>
+      <Icono nombre="chevron-derecha" tamano={14} className="text-texto-terciario" />
+    </button>
   );
 }
 

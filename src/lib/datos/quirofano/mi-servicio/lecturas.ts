@@ -6,8 +6,7 @@
 import { inicioDeMes, lunesDe, sumarDias } from "@/lib/dominio/quirofano/dia";
 import { ocupacionDeSemana } from "@/lib/dominio/quirofano/mi-servicio/ocupacion";
 import { compararPisoSugerido, conAcomodo } from "@/lib/dominio/quirofano/mi-servicio/cola";
-import { leerEstados } from "@/lib/datos/material/pedido";
-import type { EstadoEnLista } from "@/lib/material/pedido";
+import { leerEstadosPorId } from "@/lib/datos/material/pedido";
 import { leerColaPiso } from "../programacion";
 import { leerPublicaciones } from "../publicacion";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
@@ -43,26 +42,6 @@ export async function leerMiServicioSemana(
   });
 }
 
-/** El tope de `app.estados_material`. */
-const TOPE_ESTADOS = 500;
-
-/** id (cirugía o estancia) → su material, en una sola consulta. Si falla, la pantalla sale sin él. */
-async function leerMaterial(
-  cliente: ClienteSupabase,
-  ids: { cirugias?: string[]; estancias?: string[] },
-): Promise<Map<string, EstadoEnLista>> {
-  const cirugias = [...new Set(ids.cirugias)].slice(0, TOPE_ESTADOS);
-  const estancias = [...new Set(ids.estancias)].slice(0, TOPE_ESTADOS - cirugias.length);
-  const r = await leerEstados(cliente, { cirugias, estancias }).catch(() => null);
-  if (!r?.resultado.ok) return new Map();
-  return new Map(
-    r.resultado.valor.map(({ cirugiaId, estanciaId, estado, opcion, nombre }) => [
-      (cirugiaId ?? estanciaId)!,
-      { estado, opcion, nombre },
-    ]),
-  );
-}
-
 /** Le pone su material a cada cirugía del servicio en la semana (también a las de la colegiada). */
 async function conMaterial(
   cliente: ClienteSupabase,
@@ -83,7 +62,7 @@ async function conMaterial(
     ...t.espacios.flatMap((e) => (e.cirugia && !e.prestamo ? [e.cirugia] : [])),
     ...(t.noRealizadas ?? []),
   ]);
-  const material = await leerMaterial(cliente, {
+  const material = await leerEstadosPorId(cliente, {
     cirugias: [
       ...[...enSala, ...(l.fueraDeTurno ?? [])].map((c) => c.cirugiaId),
       ...cirugiaDe.values(),
@@ -155,7 +134,10 @@ export async function leerColaMiServicio(cliente: ClienteSupabase): Promise<Cola
   const todos = [...lista("piso"), ...lista("externa"), ...lista("suspendidas")];
   const [diagnosticos, material] = await Promise.all([
     leerDiagnosticos(cliente, ids(todos, "estancia"), ids(todos, "cirugia")),
-    leerMaterial(cliente, { estancias: ids(todos, "estancia"), cirugias: ids(todos, "cirugia") }),
+    leerEstadosPorId(cliente, {
+      estancias: ids(todos, "estancia"),
+      cirugias: ids(todos, "cirugia"),
+    }),
   ]);
   const conDx = (i: ItemColaMs): ItemColaMs => ({
     ...i,

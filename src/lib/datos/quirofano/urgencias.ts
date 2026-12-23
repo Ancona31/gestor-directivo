@@ -3,11 +3,13 @@
  * los pone la base (nunca el cliente).
  *
  *  - leerUrgenciasDeLaGuardia()   `app.urgencias_de_la_guardia()`: las de la guardia en curso y las
- *                                  de guardias anteriores que siguen sin cerrar («Mi servicio»).
+ *                                  de guardias anteriores que siguen sin cerrar («Mi servicio»), cada
+ *                                  una con el estado de su material (una sola consulta para todas).
  *  - leerFormularioUrgencia()     `app.urgencia_formulario()`: quién soy, la guardia, los cirujanos
  *                                  y el censo para elegir al paciente.
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
+import { leerEstadosPorId } from "@/lib/datos/material/pedido";
 import {
   urgenciaDeLaBase,
   type PacienteDelCenso,
@@ -36,12 +38,22 @@ export async function leerUrgenciasDeLaGuardia(
     lista(v)
       .map(urgenciaDeLaBase)
       .filter((u): u is Urgencia => u !== null);
+  const deLaGuardia = urgencias(d.urgencias);
+  const sinCerrar = urgencias(d.sin_cerrar);
+  const todas = [...deLaGuardia, ...sinCerrar];
+  const material = todas.length
+    ? await leerEstadosPorId(cliente, { cirugias: todas.map((u) => u.cirugiaId) })
+    : new Map();
+  const conMaterial = (u: Urgencia): Urgencia => ({
+    ...u,
+    materialPedido: material.get(u.cirugiaId),
+  });
   return {
     zona: texto(d.zona) ?? "",
     guardia: texto(d.guardia) ?? "",
     guardiaTexto: texto(d.guardia_texto) ?? "",
-    urgencias: urgencias(d.urgencias),
-    sinCerrar: urgencias(d.sin_cerrar),
+    urgencias: deLaGuardia.map(conMaterial),
+    sinCerrar: sinCerrar.map(conMaterial),
   };
 }
 

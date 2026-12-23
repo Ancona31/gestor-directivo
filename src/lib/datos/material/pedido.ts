@@ -9,6 +9,7 @@ import {
   pedidosQueCambianDe,
   valeDe,
   type CargaPedido,
+  type EstadoEnLista,
   type EstadoOpcion,
   type EstadoPedido,
   type PedidoMaterial,
@@ -124,6 +125,26 @@ export async function leerEstados(
   });
 }
 
+/** El tope de `app.estados_material`. */
+const TOPE_ESTADOS = 500;
+
+/** id (cirugía o estancia) → su material, en una sola consulta. Si falla, la pantalla sale sin él. */
+export async function leerEstadosPorId(
+  cliente: ClienteSupabase,
+  ids: { cirugias?: string[]; estancias?: string[] },
+): Promise<Map<string, EstadoEnLista>> {
+  const cirugias = [...new Set(ids.cirugias)].slice(0, TOPE_ESTADOS);
+  const estancias = [...new Set(ids.estancias)].slice(0, TOPE_ESTADOS - cirugias.length);
+  const r = await leerEstados(cliente, { cirugias, estancias }).catch(() => null);
+  if (!r?.resultado.ok) return new Map();
+  return new Map(
+    r.resultado.valor.map(({ cirugiaId, estanciaId, estado, opcion, nombre }) => [
+      (cirugiaId ?? estanciaId)!,
+      { estado, opcion, nombre },
+    ]),
+  );
+}
+
 export interface MaterialPedido {
   solicitudId: string;
   version: number;
@@ -180,11 +201,27 @@ export async function noRequiere(
 }
 
 /**
- * Pide el material que se armó en la solicitud de consulta externa, una vez creada su cirugía. La
- * solicitud ya dejó escrito el nombre de la opción 1 (0890); esto lo cambia por el pedido completo.
- * Repetirlo no lo duplica: con la misma clave contesta igual, y si el pedido ya está completo (llegó la
- * vez anterior y solo se perdió la respuesta, o alguien lo terminó) lo deja como está.
+ * Pide el material que se armó en un formulario (urgencia, solicitud externa), una vez creada su
+ * cirugía. El formulario ya dejó escrito el nombre de la opción 1 (0890, 0950); esto lo cambia por el
+ * pedido completo. Repetirlo no lo duplica: con la misma clave contesta igual, y si el pedido ya está
+ * completo (llegó la vez anterior y solo se perdió la respuesta, o alguien lo terminó) lo deja como está.
  */
+export async function completarPedido(
+  cliente: ClienteSupabase,
+  cirugiaId: string,
+  carga: CargaPedido,
+  clave: string,
+): Promise<Salida<{ cirugiaId: string }>> {
+  const destino = { cirugiaId };
+  const leido = await leerPedido(cliente, destino);
+  if (!leido.resultado.ok) return { ...leido, resultado: leido.resultado };
+  const p = leido.resultado.valor;
+  if (p.opciones.length) return lectura({ ok: true, valor: destino });
+  const r = await pedirMaterial(cliente, destino, carga, p.version, clave);
+  return { ...r, resultado: r.resultado.ok ? { ok: true, valor: destino } : r.resultado };
+}
+
+/** Lo mismo, desde el id de la solicitud de consulta externa. */
 export async function pedirMaterialDeSolicitud(
   cliente: ClienteSupabase,
   solicitudId: string,
@@ -199,13 +236,7 @@ export async function pedirMaterialDeSolicitud(
     .maybeSingle();
   if (error) return fallo(error, mensaje(error, NO_SE_PUDO));
   if (!data) return mal("Esa solicitud ya no está aquí. Vuelve a cargar.");
-  const destino = { cirugiaId: data.cirugia_id };
-  const leido = await leerPedido(cliente, destino);
-  if (!leido.resultado.ok) return { ...leido, resultado: leido.resultado };
-  const p = leido.resultado.valor;
-  if (p.opciones.length) return lectura({ ok: true, valor: destino });
-  const r = await pedirMaterial(cliente, destino, carga, p.version, clave);
-  return { ...r, resultado: r.resultado.ok ? { ok: true, valor: destino } : r.resultado };
+  return completarPedido(cliente, data.cirugia_id, carga, clave);
 }
 
 /** Jefatura: confirma una opción a mano, la da por «sin existencia» o quita su marca («pendiente»). */

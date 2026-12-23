@@ -255,7 +255,7 @@ test("urgencia: primero el paciente y un solo botón que dice qué falta", async
       .click();
     await page.getByRole("button", { name: "Aumentar Paquetes globulares" }).click();
     await page.getByRole("switch", { name: "Sin NSS por ahora" }).click();
-    await page.getByRole("switch", { name: "Requiere material" }).click();
+    await expect(page.locator("[data-pedir-material]")).toHaveText("Pedir material");
     await medir("urgencia-nuevo", { teclado: true });
     // Regresar está siempre a la vista.
     await expect(page.getByRole("link", { name: "Mi servicio" })).toBeVisible();

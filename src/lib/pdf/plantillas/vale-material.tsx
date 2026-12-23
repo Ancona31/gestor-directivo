@@ -79,7 +79,7 @@ export function PlantillaValeMaterial({
               agregado: p.agregado ?? "",
               edad: p.edad !== null ? `${p.edad} a` : "",
               sexo: p.sexo ?? "",
-              cama: p.cama ?? (p.internado ? "" : "C. ext."),
+              cama: p.cama ?? (p.internado ? "" : v.urgencia ? "Urgencias" : "C. ext."),
             }}
           />
           <P.Fila ultima>

@@ -181,6 +181,10 @@ excluye queda marcada «excluida» y un contrato vivo puede seguir usándola.
   apartar. En las cirugías de otros servicios, como siempre.
 - **Solicitud de consulta externa:** el médico arma el pedido con el panel y se pide al enviar. Si algo
   falla, el paciente ya quedó en la cola y se reintenta con lo mismo que eligió; no se duplica.
+- **Urgencia:** «Pedir material» en el formulario, solo si aplica; al guardar sale el vale, junto al paquete
+  de urgencia, y queda «Solicitado» sin pedir confirmación. Si el pedido falla, la urgencia ya quedó y se
+  pide otra vez con lo mismo. En «Urgencias de la guardia», su estado y «Ver material»; mientras no se haya
+  pedido, lo pide cualquiera del servicio; después lo cambia la jefatura.
 - **Cierre:** qué opción se usó, o «No se usó», con sus medidas. **Nunca detiene el cierre.** Lo que falte
   queda en «Falta material usado» (barra o campana de Mi servicio, y la página del cierre) y lo completa
   cualquiera del servicio. También si el material se había pedido solo escrito.
