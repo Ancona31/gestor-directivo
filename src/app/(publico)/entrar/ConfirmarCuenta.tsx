@@ -14,6 +14,7 @@ import {
   verificarRegistroCuenta,
 } from "@/lib/servidor/passkeys";
 import { entrarConPinJefe } from "@/lib/servidor/pin-jefe";
+import { noHuboRespuesta, guardarAccion } from "@/lib/navegacion/acciones";
 
 /**
  * Segundo factor del jefe: registrar (la primera vez) o confirmar con su huella o cara (passkey,
@@ -80,7 +81,7 @@ export function ConfirmarCuenta({
   function enviarPin(pinCompleto: string) {
     setError(null);
     iniciar(async () => {
-      const r = await entrarConPinJefe(pinCompleto);
+      const r = await entrarConPinJefe(pinCompleto).catch(noHuboRespuesta);
       if (r.ok) return seguir();
       setValor("");
       if (r.bloqueo) {
@@ -117,7 +118,23 @@ export function ConfirmarCuenta({
   );
 
   const salir = (
-    <Boton variante="plano" ancho="completo" onClick={() => iniciar(() => salirJefe())}>
+    <Boton
+      variante="plano"
+      ancho="completo"
+      onClick={() =>
+        guardarAccion(
+          iniciar,
+          {
+            nombre: "Cerrar sesión",
+            accion: salirJefe,
+            args: () => [],
+            repetible: true,
+            sinValor: true,
+          },
+          () => undefined,
+        )
+      }
+    >
       Salir
     </Boton>
   );

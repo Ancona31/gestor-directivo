@@ -83,7 +83,7 @@ import { ProveedorHistorialPase } from "./datos-historial";
 import { PanelHistorial } from "./HistorialDelPase";
 import { RielCamas, type MarcasCama } from "./RielCamas";
 import { diaDeGuardiaEn } from "@/lib/dominio/corte-guardia";
-import { fallaDeAccion, siFallaLaAccion } from "@/lib/navegacion/acciones";
+import { guardarAccion } from "@/lib/navegacion/acciones";
 
 export interface PropsPase {
   censo: CensoDelDia;
@@ -363,30 +363,35 @@ function PaseDeEstaVisita({
     setLocales((m) => new Map(m).set(p.estancia_id, { id: null, visto_en: en }));
     setAviso(`Visto: ${cama(p)}, ${p.paciente.nombre}`);
     irA(indice + 1);
-    const aparato = ancho === false ? "telefono" : ancho ? "computadora" : null;
-    iniciar(async () => {
-      const r = await marcarVistoAccion(p.estancia_id, crypto.randomUUID(), aparato).catch(
-        siFallaLaAccion(() => null),
-      );
-      if (r?.ok) {
-        setLocales((m) =>
-          new Map(m).set(p.estancia_id, { id: r.valor.id, visto_en: r.valor.vistoEn }),
-        );
-        return;
-      }
+    const aparato: "telefono" | "computadora" | null =
+      ancho === false ? "telefono" : ancho ? "computadora" : null;
+    const quitarLocal = () =>
       setLocales((m) => {
         const n = new Map(m);
         n.delete(p.estancia_id);
         return n;
       });
-      if (r) piso.revisar(r);
-      else
-        piso.avisar({
-          titulo: "No hubo conexión. El visto no se guardó.",
-          icono: "atencion",
-          tono: "rojo",
-        });
-    });
+    guardarAccion(
+      iniciar,
+      {
+        nombre: `Visto · ${p.paciente.nombre}`,
+        sobre: `visto:${p.estancia_id}`,
+        accion: marcarVistoAccion,
+        args: (clave) => [p.estancia_id, clave, aparato],
+        repetible: true,
+      },
+      (r) => {
+        if (r.ok) {
+          setLocales((m) =>
+            new Map(m).set(p.estancia_id, { id: r.valor.id, visto_en: r.valor.vistoEn }),
+          );
+          return;
+        }
+        quitarLocal();
+        piso.revisar(r);
+      },
+      quitarLocal,
+    );
   }, [lista, indice, irA, vistoMio, ancho, piso]);
 
   const deshacerVisto = useCallback(
@@ -395,15 +400,26 @@ function PaseDeEstaVisita({
       if (!v?.id) return;
       const id = v.id;
       setLocales((m) => new Map(m).set(p.estancia_id, null));
-      iniciar(async () => {
-        const r = await anularVistoAccion(id).catch(fallaDeAccion);
-        if (r?.ok) {
-          setAviso(`Se deshizo el visto: ${cama(p)}`);
-          return;
-        }
-        setLocales((m) => new Map(m).set(p.estancia_id, v));
-        if (r) piso.revisar(r);
-      });
+      const regresar = () => setLocales((m) => new Map(m).set(p.estancia_id, v));
+      guardarAccion(
+        iniciar,
+        {
+          nombre: `Deshacer el visto · ${p.paciente.nombre}`,
+          sobre: `visto:${p.estancia_id}`,
+          accion: anularVistoAccion,
+          args: () => [id],
+          repetible: false,
+        },
+        (r) => {
+          if (r.ok) {
+            setAviso(`Se deshizo el visto: ${cama(p)}`);
+            return;
+          }
+          regresar();
+          piso.revisar(r);
+        },
+        regresar,
+      );
     },
     [vistoMio, piso],
   );

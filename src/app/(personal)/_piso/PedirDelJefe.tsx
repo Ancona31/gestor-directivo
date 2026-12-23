@@ -1,13 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useState, useTransition } from "react";
 import type { PedidoPendiente } from "@/lib/dominio/censo";
 import { agregarPendienteDelJefeAccion } from "./acciones-pedir-jefe";
 import { prepararPrioritarioAccion } from "./acciones-prioritarios";
 import { usePiso } from "./contexto";
 import { RenglonInterruptor } from "./AjustesDelPendiente";
 import type { ResidenteParaPedir } from "./residentes-para-asignar";
-import { fallaDeAccion } from "@/lib/navegacion/acciones";
+import { fallaDeAccion, guardarAccion } from "@/lib/navegacion/acciones";
 
 /**
  * «Agregar pendiente» del jefe en un solo paso (a1-ver-y-asignar, añadido B): en el mismo diálogo
@@ -22,8 +22,6 @@ export function usePedidoDelJefe(abierto: boolean, esJefe: boolean) {
   const [para, setPara] = useState<string | null>(null);
   const [prioritario, setPrioritario] = useState(false);
   const [guardando, iniciar] = useTransition();
-  // Una clave por apertura: un doble toque o un reintento no duplican la asignación.
-  const clave = useRef<string>("");
 
   // Cada apertura empieza sin nada elegido desde el primer toque (no al llegar la lista: un toque
   // rápido antes de que llegue guardaría lo elegido la vez anterior).
@@ -38,7 +36,6 @@ export function usePedidoDelJefe(abierto: boolean, esJefe: boolean) {
 
   useEffect(() => {
     if (!abierto || !esJefe) return;
-    clave.current = crypto.randomUUID();
     let vigente = true;
     void prepararPrioritarioAccion()
       .catch(fallaDeAccion)
@@ -58,44 +55,55 @@ export function usePedidoDelJefe(abierto: boolean, esJefe: boolean) {
       alTerminar: (r: { ok: true } | { ok: false; error: string }) => void,
     ) => {
       const elegido = residentes.find((r) => r.id === para) ?? null;
-      iniciar(async () => {
-        const r = await agregarPendienteDelJefeAccion(estanciaId, pedido, {
-          para: elegido?.id ?? null,
-          prioritario,
-          clave: clave.current || crypto.randomUUID(),
-        });
-        if (!r.ok) {
-          if (r.sesionVencida) piso.revisar(r);
-          alTerminar({ ok: false, error: r.error });
-          return;
-        }
-        clave.current = crypto.randomUUID();
-        const v = r.valor;
-        const a = elegido ? elegido.nombre : null;
-        piso.avisar(
-          v.prioritario
-            ? {
-                titulo: a ? `Prioritario para ${a}` : "Agregado como prioritario",
-                mensaje: `${v.texto} · se avisa a todos los residentes`,
-                icono: "bandera",
-                tono: "rojo",
-              }
-            : v.sinAsignar
+      guardarAccion(
+        iniciar,
+        {
+          nombre: "Agregar pendiente del equipo",
+          accion: agregarPendienteDelJefeAccion,
+          args: (clave) => [
+            estanciaId,
+            pedido,
+            {
+              para: elegido?.id ?? null,
+              prioritario,
+              clave,
+            },
+          ],
+          repetible: true,
+        },
+        (r) => {
+          if (!r.ok) {
+            if (r.sesionVencida) piso.revisar(r);
+            alTerminar({ ok: false, error: r.error });
+            return;
+          }
+          const v = r.valor;
+          const a = elegido ? elegido.nombre : null;
+          piso.avisar(
+            v.prioritario
               ? {
-                  titulo: "Pendiente agregado, sin asignar",
-                  mensaje: `${v.texto} · ${v.sinAsignar}`,
-                  icono: "atencion",
-                  tono: "acento",
+                  titulo: a ? `Prioritario para ${a}` : "Agregado como prioritario",
+                  mensaje: `${v.texto} · se avisa a todos los residentes`,
+                  icono: "bandera",
+                  tono: "rojo",
                 }
-              : {
-                  titulo: a ? `Agregado y asignado a ${a}` : "Pendiente agregado",
-                  mensaje: v.texto,
-                  icono: "persona",
-                  tono: "acento",
-                },
-        );
-        alTerminar({ ok: true });
-      });
+              : v.sinAsignar
+                ? {
+                    titulo: "Pendiente agregado, sin asignar",
+                    mensaje: `${v.texto} · ${v.sinAsignar}`,
+                    icono: "atencion",
+                    tono: "acento",
+                  }
+                : {
+                    titulo: a ? `Agregado y asignado a ${a}` : "Pendiente agregado",
+                    mensaje: v.texto,
+                    icono: "persona",
+                    tono: "acento",
+                  },
+          );
+          alTerminar({ ok: true });
+        },
+      );
     },
     [residentes, para, prioritario, piso],
   );

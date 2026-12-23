@@ -26,7 +26,7 @@ import {
   Pantalla,
   clasesBoton,
 } from "@/componentes/ui";
-import { siFallaLaAccion } from "@/lib/navegacion/acciones";
+import { guardarAccion, noSabemos, siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { RUTA_QUIROFANO } from "@/lib/navegacion/bloques";
 import { puedoProgramarAccion } from "@/lib/servidor/quirofano/programar";
 import {
@@ -127,7 +127,7 @@ function AlgoLoDetiene({
         const r = await detenerProgramarAccion(p.estanciaId, programar.pendiente_id, {
           ...plan,
           clave,
-        });
+        }).catch(noSabemos);
         if (r.ok)
           alListo({
             titulo: r.valor.sigueEnListos ? "Sigue en Listos para programar" : "Sale de Listos",
@@ -138,7 +138,9 @@ function AlgoLoDetiene({
             color: r.valor.sigueEnListos ? "azul" : "naranja",
             deshacer: {
               hacer: async () => {
-                const d = await quitarDetencionAccion(p.estanciaId, r.valor.detencionId);
+                const d = await quitarDetencionAccion(p.estanciaId, r.valor.detencionId).catch(
+                  noSabemos,
+                );
                 return d.ok ? null : d.error;
               },
             },
@@ -190,14 +192,22 @@ function EstadoProgramar({
     };
   }, [condicion]);
   function quitar(id: string) {
-    iniciar(async () => {
-      const r = await quitarDetencionAccion(p.estanciaId, id);
-      if (!r.ok) setError(r.error);
-      else {
-        setError(null);
-        router.refresh();
-      }
-    });
+    guardarAccion(
+      iniciar,
+      {
+        nombre: "Quitar lo que lo detiene",
+        accion: quitarDetencionAccion,
+        args: () => [p.estanciaId, id],
+        repetible: true,
+      },
+      (r) => {
+        if (!r.ok) setError(r.error);
+        else {
+          setError(null);
+          router.refresh();
+        }
+      },
+    );
   }
   return (
     <Pantalla

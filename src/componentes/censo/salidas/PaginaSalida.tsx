@@ -495,7 +495,13 @@ async function Cuerpo({
         />
       );
     case "grave":
-      return <EmbudoGrave p={p} motivoActual={f.grave ? (f.grave_motivo ?? "Grave") : null} />;
+      return (
+        <EmbudoGrave
+          p={p}
+          motivoActual={f.grave ? (f.grave_motivo ?? "Grave") : null}
+          version={f.version}
+        />
+      );
     case "cama": {
       let libres: string[] = [];
       try {

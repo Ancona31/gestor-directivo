@@ -4,12 +4,14 @@ import { useActionState } from "react";
 import { Aviso, Boton, Campo } from "@/componentes/ui";
 import { guardarNuevaContrasena, type EstadoNuevaContrasena } from "@/lib/servidor/recuperacion";
 import { MarcoCuenta } from "../../MarcoCuenta";
+import { formularioEnPie } from "@/lib/navegacion/acciones";
 
 const INICIAL: EstadoNuevaContrasena = { error: null };
+const enPie = formularioEnPie(guardarNuevaContrasena);
 
 /** Contraseña nueva tras el enlace del correo (solo con la recuperación encendida). */
 export default function PaginaNuevaContrasena() {
-  const [estado, accion, guardando] = useActionState(guardarNuevaContrasena, INICIAL);
+  const [estado, accion, guardando] = useActionState(enPie, INICIAL);
   return (
     <MarcoCuenta titulo="Nueva contraseña" detalle="Después confirmarás con tu huella o cara.">
       <form action={accion} className="flex flex-col gap-4" noValidate>

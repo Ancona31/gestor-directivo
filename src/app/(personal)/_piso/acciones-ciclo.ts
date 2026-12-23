@@ -175,6 +175,7 @@ export async function capturarValoracionAccion(
   resultado: ResultadoValoracion,
   nota?: string,
   pendienteId?: string,
+  clave?: string,
 ): Promise<Resultado<{ valoracionId: string }>> {
   if (
     !UUID.test(estanciaId) ||
@@ -194,7 +195,7 @@ export async function capturarValoracionAccion(
       tipo,
       resultado,
       nota: texto,
-      clave: crypto.randomUUID(),
+      clave: claveValida(clave) ?? crypto.randomUUID(),
       pendiente: pendienteId,
     });
     return { valoracionId: v.id };

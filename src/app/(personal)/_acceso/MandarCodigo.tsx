@@ -26,6 +26,7 @@ import {
   GrupoValores,
   IconoGrande,
 } from "./PiezasEnvio";
+import { noHuboRespuesta, guardarAccion, noSabemos } from "@/lib/navegacion/acciones";
 
 /**
  * Mandarle un código a una persona (maqueta acceso-telegram.html, secciones 4A y 5A), igual en
@@ -91,9 +92,11 @@ export function MandarCodigo({
   useEffect(() => {
     if (!sello) return;
     let vivo = true;
-    void mensajeParaCompartirCodigo(sello).then((m) => {
-      if (vivo) setMensaje(m);
-    });
+    void mensajeParaCompartirCodigo(sello)
+      .catch(noHuboRespuesta)
+      .then((m) => {
+        if (vivo) setMensaje(m);
+      });
     return () => {
       vivo = false;
     };
@@ -107,8 +110,8 @@ export function MandarCodigo({
         if (e) return setError(e);
       }
       const r = pin
-        ? await mandarCodigoPin(persona.id, telegramAhora)
-        : await mandarCodigoAlta(persona.id, telegramAhora);
+        ? await mandarCodigoPin(persona.id, telegramAhora).catch(noSabemos)
+        : await mandarCodigoAlta(persona.id, telegramAhora).catch(noSabemos);
       if (!r.ok) return setError(r.error);
       setEnvio(r.envio);
       setCodigo(r.envio.codigo);
@@ -122,12 +125,20 @@ export function MandarCodigo({
 
   function anular() {
     setError(null);
-    iniciar(async () => {
-      const r = await anularCodigoDe(persona.id);
-      if (!r.ok) return setError("No se pudo anular. Vuelve a intentarlo.");
-      alAviso("Código anulado. Ya no sirve.");
-      alCerrar();
-    });
+    guardarAccion(
+      iniciar,
+      {
+        nombre: "Anular el código",
+        accion: anularCodigoDe,
+        args: () => [persona.id],
+        repetible: false,
+      },
+      (r) => {
+        if (!r.ok) return setError("No se pudo anular. Vuelve a intentarlo.");
+        alAviso("Código anulado. Ya no sirve.");
+        alCerrar();
+      },
+    );
   }
 
   function compartirAhora() {
@@ -284,7 +295,7 @@ export function MandarCodigo({
             onClick={() =>
               iniciar(async () => {
                 setError(null);
-                const r = await verCodigoEnviado(envio.sello);
+                const r = await verCodigoEnviado(envio.sello).catch(noHuboRespuesta);
                 if (!r.ok) return setError(r.error);
                 setCodigo(r.codigo);
                 setVista("codigo");

@@ -25,6 +25,7 @@ import { CampoPin } from "../_acceso/CampoPin";
 import { FlujoCrearPin } from "../_acceso/FlujoCrearPin";
 import { usarPasskey } from "@/lib/acceso/passkey-cliente";
 import { SESION_SIN_HUELLA } from "@/lib/acceso/mensajes-passkey";
+import { noHuboRespuesta } from "@/lib/navegacion/acciones";
 
 type Modo = "passkey" | "pin" | "piso" | "sin_proteccion";
 type Olvido = null | "inicio" | "nuevo" | "listo";
@@ -93,8 +94,8 @@ export function Desbloquear({
       try {
         const r: RespuestaPin =
           modo === "piso" && persona
-            ? await desbloquearPiso(persona.ref, valor)
-            : await desbloquearConPin(valor);
+            ? await desbloquearPiso(persona.ref, valor).catch(noHuboRespuesta)
+            : await desbloquearConPin(valor).catch(noHuboRespuesta);
         if (r.resultado === "ok") return seguir();
         setPin("");
         setError(r.mensaje);
@@ -157,7 +158,7 @@ export function Desbloquear({
         </div>
         <FlujoCrearPin
           alGuardar={async (v) => {
-            const r = await olvideConPasskey(v);
+            const r = await olvideConPasskey(v).catch(noHuboRespuesta);
             if (!r.ok) return r.error;
             setOlvido("listo");
             return null;

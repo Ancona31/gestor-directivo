@@ -12,6 +12,9 @@ import {
 } from "@/lib/dominio/formatos";
 import { hojasEmitidasAccion, type HojaEmitida } from "./acciones";
 import type { SolicitudAbierta } from "./HojaSolicitud";
+import { siFallaLaAccion } from "@/lib/navegacion/acciones";
+
+const NO_SE_LEYO = { ok: false as const, error: "No hubo conexión. Cierra y vuelve a abrir." };
 
 export interface FormatosAbiertos {
   estanciaId: string;
@@ -65,12 +68,14 @@ export function HojaFormatos({
     setEmitidas(null);
     setError(null);
     /* eslint-enable react-hooks/set-state-in-effect */
-    void hojasEmitidasAccion(abierta.estanciaId).then((r) => {
-      if (!vigente) return;
-      // La hoja quirúrgica de Piso se retiró (Q3A): sus emitidas ya no se reimprimen aquí.
-      if (r.ok) setEmitidas(r.valor.filter((h) => !esFormatoRetirado(h.formato)));
-      else setError(r.error);
-    });
+    void hojasEmitidasAccion(abierta.estanciaId)
+      .catch(siFallaLaAccion(() => NO_SE_LEYO))
+      .then((r) => {
+        if (!vigente) return;
+        // La hoja quirúrgica de Piso se retiró (Q3A): sus emitidas ya no se reimprimen aquí.
+        if (r.ok) setEmitidas(r.valor.filter((h) => !esFormatoRetirado(h.formato)));
+        else setError(r.error);
+      });
     return () => {
       vigente = false;
     };

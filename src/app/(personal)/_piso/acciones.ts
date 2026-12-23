@@ -188,17 +188,27 @@ export async function marcarPreparacionAccion(
   });
 }
 
-/** Marcar grave exige motivo; quitarlo, no (queda en la bitácora a nombre de quien lo quita). */
+/**
+ * Marcar grave exige motivo; quitarlo, no (queda en la bitácora a nombre de quien lo quita). Lleva la
+ * versión del paciente que se vio: si otra persona lo cambió, no se pisa y se dice cómo está (1297).
+ */
 export async function marcarGraveAccion(
   estanciaId: string,
   grave: boolean,
   motivo?: string,
-): Promise<Resultado> {
+  version?: number,
+): Promise<Resultado<{ version: number }>> {
   const limpio = motivo?.trim();
   if (grave && !limpio) return { ok: false, error: "Escribe el motivo." };
   return conCaptura(async (c) => {
-    await marcarGrave(c, estanciaId, grave, limpio);
-    return undefined;
+    const e = await marcarGrave(
+      c,
+      estanciaId,
+      grave,
+      limpio,
+      typeof version === "number" ? version : undefined,
+    );
+    return { version: e.version };
   });
 }
 

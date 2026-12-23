@@ -10,6 +10,7 @@ import { Aviso, Boton, Campo, Modal } from "@/componentes/ui";
 import type { Recomendacion } from "@/lib/dominio/censo";
 import { corregirRecomendacionesAccion } from "./acciones-ciclo";
 import { usePiso } from "./contexto";
+import { guardarAccion } from "@/lib/navegacion/acciones";
 
 export function EditarRecomendaciones({
   recomendacion,
@@ -21,29 +22,35 @@ export function EditarRecomendaciones({
   const piso = usePiso();
   const [abierta, setAbierta] = useState(false);
   const [texto, setTexto] = useState(recomendacion.texto ?? "");
-  const [clave, setClave] = useState(() => crypto.randomUUID());
   const [error, setError] = useState<string | null>(null);
   const [guardando, iniciar] = useTransition();
 
   function abrir() {
     setTexto(recomendacion.texto ?? "");
-    setClave(crypto.randomUUID());
     setError(null);
     setAbierta(true);
   }
 
   function guardar() {
-    iniciar(async () => {
-      const r = await corregirRecomendacionesAccion(recomendacion.valoracionId, texto, clave);
-      if (!r.ok) return setError(r.error);
-      setAbierta(false);
-      piso.avisar({
-        titulo: "Recomendaciones corregidas",
-        mensaje: `${recomendacion.tipo.toUpperCase()} · ${paciente}`,
-        icono: "cheque",
-        tono: "verde",
-      });
-    });
+    guardarAccion(
+      iniciar,
+      {
+        nombre: "Corregir las recomendaciones",
+        accion: corregirRecomendacionesAccion,
+        args: (clave) => [recomendacion.valoracionId, texto, clave],
+        repetible: true,
+      },
+      (r) => {
+        if (!r.ok) return setError(r.error);
+        setAbierta(false);
+        piso.avisar({
+          titulo: "Recomendaciones corregidas",
+          mensaje: `${recomendacion.tipo.toUpperCase()} · ${paciente}`,
+          icono: "cheque",
+          tono: "verde",
+        });
+      },
+    );
   }
 
   return (
