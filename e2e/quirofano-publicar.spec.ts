@@ -117,6 +117,7 @@ async function sembrar(): Promise<Escenario> {
         diagnostico_texto: "Fractura de radio derecho",
         procedimiento_cie9: "79.32",
         procedimiento_texto: "RAFI de radio",
+        lado: "derecho",
         prioritaria: false,
         ruta: "ambulatoria",
       },

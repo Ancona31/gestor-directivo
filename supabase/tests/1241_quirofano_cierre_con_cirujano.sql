@@ -62,7 +62,7 @@ language sql as $$
     jsonb_build_object('nss', nss, 'agregado', '1M1985OR', 'nombre', nombre, 'edad', 41),
     jsonb_build_object('diagnostico_cie10', 'S52.3', 'diagnostico_texto', 'Fractura de radio derecho',
                        'procedimiento_cie9', '79.32', 'procedimiento_texto', 'RAFI de radio',
-                       'prioritaria', false, 'ruta', 'ambulatoria'),
+                       'lado', 'derecho', 'prioritaria', false, 'ruta', 'ambulatoria'),
     jsonb_build_object('laboratorios', jsonb_build_object('ok', true, 'fecha', pg_temp.hoy(unidad) - 20),
                        'vpo', jsonb_build_object('ok', true, 'fecha', pg_temp.hoy(unidad) - 30),
                        'vpa', jsonb_build_object('ok', true, 'fecha', pg_temp.hoy(unidad) - 10)),
@@ -78,7 +78,9 @@ language sql stable as $$
   select jsonb_build_object(
     'fue_la_planeada', true, 'complicaciones', false, 'sangrado_ml', 50,
     'entrada', now() - interval '3 hours', 'salida', now() - interval '1 hour', 'mayor', true,
-    'herida', 'limpia', 'material', '[]'::jsonb, 'cirujano_id', cirujano)
+    'herida', 'limpia', 'material', '[]'::jsonb, 'cirujano_id', cirujano,
+    -- 1262: dicho, para que la hora a la que corra la prueba (cierre tardío) no lo pregunte.
+    'destino', 'casa')
 $$;
 
 -- ── Datos ──────────────────────────────────────────────────────────────────────────────────────

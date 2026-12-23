@@ -32,11 +32,14 @@ import {
   MATERIAL_MAX,
   MENSAJE_ARCHIVOS,
   NOMBRE_MAX,
+  LADOS,
   cargaSolicitud,
   diasIncapacidadFormulario,
   faltaDelPunto,
   faltasSolicitud,
   formularioVacio,
+  ladoDistinto,
+  pideLado,
   type FormularioExterna,
   type Ruta,
 } from "@/lib/dominio/quirofano/solicitud-externa";
@@ -302,8 +305,36 @@ export function FormularioSolicitud({
                 ? "Búscalo y elígelo del catálogo."
                 : (intentado && errorComplementoDe("cie10", f.diagnostico)) || undefined
             }
-            alCambiar={(v) => cambiar((x) => ({ ...x, diagnostico: v }))}
+            alCambiar={(v) =>
+              cambiar((x) => ({
+                ...x,
+                diagnostico: v,
+                // Otro diagnóstico es otra pregunta: el lado se vuelve a elegir.
+                lado: v.codigo?.codigo === x.diagnostico.codigo?.codigo ? x.lado : null,
+              }))
+            }
           />
+          {pideLado(f) ? (
+            <div className="flex flex-col gap-2" data-lado="">
+              <span className="text-cuerpo font-semibold text-texto">¿De qué lado?</span>
+              <Eleccion
+                etiqueta="¿De qué lado?"
+                opciones={LADOS}
+                valor={f.lado}
+                invalida={marca(!f.lado)}
+                alCambiar={(lado) => cambiar((x) => ({ ...x, lado }))}
+              />
+              {marca(!f.lado) ? (
+                <p className="text-pie text-rojo-texto" role="alert">
+                  Falta el lado.
+                </p>
+              ) : ladoDistinto(f) ? (
+                <p className="text-pie text-naranja-texto" role="status">
+                  Escribiste «{ladoDistinto(f)}» en el complemento. Revísalo.
+                </p>
+              ) : null}
+            </div>
+          ) : null}
           <BuscadorProcedimiento
             precargarComplemento={false}
             buscar={buscarOperacionExterna}

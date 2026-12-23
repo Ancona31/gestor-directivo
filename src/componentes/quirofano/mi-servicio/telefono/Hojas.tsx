@@ -23,7 +23,13 @@ import type {
 import { RUTA_CIERRE } from "@/lib/navegacion/bloques";
 import { RanuraRequisitos } from "../../mesa/RanuraRequisitos";
 import { BotonTurnoCompleto, PasoDuracion } from "../../mesa/TiempoDeSala";
-import { CodigoFichaMs, DatosFichaMs, FaltaComoSaleMs, PedirMaterialMs } from "../DatosFichaMs";
+import {
+  CodigoFichaMs,
+  DatosFichaMs,
+  FaltaComoSaleMs,
+  FaltaIngresarMs,
+  PedirMaterialMs,
+} from "../DatosFichaMs";
 import { RetirarMs } from "../RetirarMs";
 import { HojaPrestar } from "../prestamos/HojaPrestar";
 import {
@@ -552,8 +558,10 @@ export function FichaTel({
   acciones,
   cirujanos,
   sinComoSale,
+  sinIngresar,
 }: {
   sinComoSale: readonly string[];
+  sinIngresar: readonly string[];
   cirujanos: readonly { id: string; nombre: string }[];
   cirugia: CirugiaMs | null;
   lectura: LecturaMiServicio;
@@ -630,6 +638,7 @@ export function FichaTel({
             </p>
           ) : null}
           <FaltaComoSaleMs cirugia={c} sinComoSale={sinComoSale} />
+          <FaltaIngresarMs cirugia={c} sinIngresar={sinIngresar} />
           {suya ? (
             <CodigoFichaMs
               cirugia={c}

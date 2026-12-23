@@ -74,7 +74,7 @@ language sql as $$
     jsonb_build_object('nss', nss, 'agregado', '1M1985OR', 'nombre', 'Paciente Código ' || nss, 'edad', 41),
     jsonb_build_object('diagnostico_cie10', dx, 'diagnostico_texto', dx_texto,
                        'procedimiento_cie9', op, 'procedimiento_texto', op_texto, 'procedimiento_id', op_id,
-                       'prioritaria', false, 'ruta', 'ambulatoria'),
+                       'lado', 'derecho', 'prioritaria', false, 'ruta', 'ambulatoria'),
     jsonb_build_object('laboratorios', jsonb_build_object('ok', true, 'fecha', pg_temp.hoy('a1') - 20),
                        'vpo', jsonb_build_object('ok', true, 'fecha', pg_temp.hoy('a1') - 30),
                        'vpa', jsonb_build_object('ok', true, 'fecha', pg_temp.hoy('a1') - 10)),
