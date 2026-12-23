@@ -545,8 +545,7 @@ function FilaSistemaLista({
   const detalle = [
     s.origen === "propio" ? "De la jefatura" : null,
     conRegion ? nombreDeRegion(s.region) : null,
-    resumenRenglones(s.piezas, s.juegos),
-    quien.hay ? loTraeCorto(quien.repartos[s.id]) : null,
+    quien.hay ? loTraeCorto(quien.repartos[s.id]) : resumenRenglones(s.piezas, s.juegos),
   ]
     .filter(Boolean)
     .join(" · ");

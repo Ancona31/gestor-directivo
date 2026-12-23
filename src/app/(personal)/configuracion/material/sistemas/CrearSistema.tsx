@@ -322,7 +322,7 @@ function PiezasYJuegos({
           valor={texto}
           alCambiar={setTexto}
           etiqueta="Buscar piezas y juegos"
-          marcador="Clavo K, alambre, tornillería 4.5…"
+          marcador="Clavo K, placa DCP…"
           grande
           enfocar={renglones.length === 0}
         />

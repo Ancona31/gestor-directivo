@@ -127,7 +127,7 @@ describe("catálogo de claves", () => {
     ]);
     const html = renderToStaticMarkup(<Claves total={548} categorias={categorias} />);
     expect(html).toContain("Catálogo de claves");
-    expect(html).toContain('placeholder="Busca como la dices: cortical 4.5, DHS…"');
+    expect(html).toContain('placeholder="Cortical 4.5, DHS…"');
     expect(html).toContain('role="search"');
     expect(html).toContain("548 claves de trauma, ortopedia y columna");
     expect(html).toContain('aria-label="Placas: 65 claves"');

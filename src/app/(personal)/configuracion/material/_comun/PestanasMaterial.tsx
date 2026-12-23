@@ -27,7 +27,7 @@ export function PestanasMaterial({ actual }: { actual: ClaveGrupoMaterial }) {
               className={clases(
                 "inline-flex min-h-8 items-center rounded-lg px-3.5 text-subencabezado whitespace-nowrap text-texto transition-[background-color,box-shadow] duration-(--duracion-corta) active:opacity-60 motion-reduce:transition-none focus-visible:outline-3 focus-visible:outline-foco",
                 esta
-                  ? "bg-superficie font-semibold shadow-[0_3px_8px_var(--sombra-1),0_0_0_0.5px_var(--vidrio-canto)]"
+                  ? "bg-superficie font-semibold dark:bg-[#636366] shadow-[0_3px_8px_var(--sombra-1),0_0_0_0.5px_var(--vidrio-canto)]"
                   : "font-medium",
               )}
             >

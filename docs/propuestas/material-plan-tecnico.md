@@ -1,5 +1,8 @@
 # Material de osteosíntesis: plan técnico de construcción
 
+> Las secciones 1–10 cuentan cómo se construyó hasta el 11-dic; donde difieran, manda la §11 (rutas,
+> capas y renglones de los sistemas).
+
 Especificación: `docs/especificacion/material-de-osteosintesis.md` (manda). Origen:
 `docs/especificacion/origen/material-de-osteosintesis.md`. Maqueta aprobada:
 `docs/maquetas/material-configuracion.html`. Rama: `material` (parte de `origin/quirofano`; traerla
@@ -8,7 +11,7 @@ proveedor.
 
 ## 0. Acuerdos con Quirófano (11-dic)
 
-- **Migraciones de Material: 1300–1349.** 0850–1019 son de Quirófano; 0822+ de Acceso.
+- **Migraciones de Material: 1300–1349** (provisional; eran 1020–1052, ver §11)**.** 0850–1019 son de Quirófano; 0822+ de Acceso.
 - Orden de entrada a staging: Acceso → Quirófano → Material. No subir `material` a `develop` antes
   que Quirófano (camino a decidir con Ángel: Quirófano integra `material`, o Material sube después).
 - No tocar `public.solicitudes_material` ni nada de Quirófano. Sus columnas de referencia hacia
@@ -528,3 +531,34 @@ La 1311 no se tocó; la prueba 1310 ahora espera los prefijos en el sugerido que
 
 Sin verificar aquí: sesión real de jefe (no hay Supabase Auth local; se recorrió con una página
 temporal que montaba los componentes reales con datos ficticios) y `tipos:bd:verificar` (CI).
+
+## 11. Etapa A: configuración como la maqueta del 22-dic (rama `material-a`, 23-dic)
+
+**Numeración.** Mismas migraciones, mismo orden, +280: 1020→1300, 1021→1301, 1022→1302, 1025→1305,
+1026→1306, 1027→1307, 1030→1310, 1031→1311, 1032→1312, 1033→1313, 1034→1314, 1040→1320, 1041→1321,
+1042→1322, 1043→1323, 1050→1330, 1051→1331, 1052→1332 (y sus pruebas). Sin aplicar en ningún
+ambiente: lo nuevo se corrigió en su propio archivo.
+
+**Rutas.** `/configuracion/material` y sus secciones `/proveedores`, `/claves`, `/sistemas`
+(`GRUPOS_MATERIAL` en `src/lib/navegacion/configuracion.ts`). `/jefatura/material…` redirige.
+
+**Capas.** Consultas y validación en `src/lib/datos/material/` (`lecturas`, `claves`, `sistemas`,
+`contratos`, `excel`): `(cliente, datos planos) → Salida`. Las acciones solo pasan por `conJefe`.
+
+**Renglones de un sistema.** `sistema_renglones`: `principal` y `complemento` se sustituyen por
+`opcional`; se agrega `medida` (hasta 20 letras) y `medida_comparable` (generada,
+`app.medida_material_comparable`); único `(sistema_id, clave, medida_comparable)`.
+
+- `app.sistema_material(p_id)` (misma firma): pieza `{tipo, clave, nombre_corto, medida, opcional,
+  tipo_clave, descripcion, nota, excluida}`; juego `{tipo, juego_id, nombre, claves, opcional, nota}`.
+- `app.fn_guardar_sistema_material(…)` (misma firma): `p_renglones` con `{tipo, clave, medida,
+  opcional, nota}` o `{tipo, juego_id, opcional, nota}`. 22023 si nada viene puesto, si se repite
+  clave y medida, o si un juego trae medida.
+- `app.grupos_material_disponibles`: cada clave trae además `descripcion`.
+
+**Para la etapa B.** `guardarComoSistema(cliente, {nombre, region, para?, renglones})` en
+`src/lib/datos/material/sistemas.ts`; quien no es jefatura recibe 42501 de la base. El nombre con su
+medida: `nombreDeRenglon`.
+
+**Rangos del catálogo.** `src/lib/material/rangos.ts`: `rangoDeLongitud`, `rangoDeDiametro`,
+`rangoDeOrificios` y `avisoDeMedida`, a partir de la descripción de la clave (servirán en el cierre).

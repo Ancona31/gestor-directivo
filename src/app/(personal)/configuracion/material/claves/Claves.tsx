@@ -289,7 +289,7 @@ function BuscadorGrande({ valor, alCambiar }: { valor: string; alCambiar: (v: st
           onKeyDown={(e) => {
             if (e.key === "Escape") alCambiar("");
           }}
-          placeholder="Busca como la dices: cortical 4.5, DHS…"
+          placeholder="Cortical 4.5, DHS…"
           className={clases(
             "h-full min-w-0 flex-1 appearance-none bg-transparent pr-12 pl-12 text-titulo-3 text-texto outline-none placeholder:text-texto-secundario [&::-webkit-search-cancel-button]:appearance-none",
           )}

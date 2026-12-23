@@ -71,7 +71,7 @@ export function CampoMedida({
       maxLength={MEDIDA_MAX}
       autoComplete="off"
       enterKeyHint="done"
-      placeholder="p. ej. 2.0 mm"
+      placeholder="Medida"
       aria-label={`Medida de ${partesDeRenglon(r).nombre}, opcional`}
       aria-describedby={`${id}-aviso`}
       className="min-h-11 w-32 rounded-[10px] bg-relleno px-3 text-cuerpo text-texto tabular-nums outline-none placeholder:text-texto-terciario focus-visible:outline-3 focus-visible:outline-foco"
@@ -114,7 +114,7 @@ export function AccionDeRenglon({
       onClick={alTocar}
       title={ayuda}
       aria-label={etiqueta}
-      className="relative inline-flex min-h-8 items-center gap-1 rounded-[8px] px-1 text-subencabezado font-semibold whitespace-nowrap text-acento after:absolute after:-inset-y-1.5 after:inset-x-0 after:content-[''] focus-visible:outline-3 focus-visible:outline-foco active:opacity-50"
+      className="relative -mx-1 inline-flex min-h-8 items-center gap-1 rounded-[8px] px-1 text-subencabezado font-semibold whitespace-nowrap text-acento after:absolute after:-inset-y-1.5 after:inset-x-0 after:content-[''] focus-visible:outline-3 focus-visible:outline-foco active:opacity-50"
     >
       {icono ? <Icono nombre={icono} tamano={14} grosor={2.6} /> : null}
       {children}

@@ -292,8 +292,7 @@ export function EditorSistema({
               alMedir={(m) => alCambiar(ponerMedida(borrador, r.uid, m))}
               alAbrirMedida={() => setMidiendo(r.uid)}
               alCerrarMedida={() => {
-                const cerrado = cerrarMedida(borrador, r.uid);
-                if (firmaBorrador(cerrado) !== firmaBorrador(borrador)) alCambiar(cerrado);
+                alCambiar(cerrarMedida(borrador, r.uid));
                 setMidiendo((m) => (m === r.uid ? null : m));
               }}
               alOtraMedida={() => {
@@ -795,14 +794,18 @@ function EtiquetaContrato({ r }: { r: RenglonBorrador }) {
   if (r.tipo === "pieza") {
     const c = quien.mapa.get(r.clave);
     return c ? (
-      <Insignia
-        tono="verde"
-        icono="cheque"
-        className="h-auto! min-h-6 max-w-full py-0.5 whitespace-normal!"
-      >
-        Contratada {c.anio} · {c.empresa}
-        {c.enExtension ? " (extensión)" : ""}
-      </Insignia>
+      <span className="inline-flex min-w-0 items-start gap-1">
+        <Icono
+          nombre="cheque"
+          tamano={13}
+          grosor={2.8}
+          className="mt-[3px] shrink-0 text-verde-texto"
+        />
+        <span className="min-w-0 [overflow-wrap:anywhere]">
+          Contratada {c.anio} · {c.empresa}
+          {c.enExtension ? " (extensión)" : ""}
+        </span>
+      </span>
     ) : (
       <Insignia tono="naranja" icono="atencion">
         No contratada este año

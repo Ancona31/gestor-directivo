@@ -247,3 +247,8 @@ regla nueva de «servicios que pueden usar la sala» como la única.
   (`/quirofano/configuracion/{salas,turnos,semana-tipo,excepciones}`,
   `/configuracion/quirofano/{turnos,horario,salas-y-turnos,salas-y-horario}`) llevan a «Salas y
   horario».
+
+## Material construido (rama `material-a`, 23-dic)
+
+`/configuracion/material` deja de ser un lugar reservado: Proveedores y contratos, Catálogo de claves
+y Sistemas de osteosíntesis, cada una en su dirección. Jefe y suplente vigente.
