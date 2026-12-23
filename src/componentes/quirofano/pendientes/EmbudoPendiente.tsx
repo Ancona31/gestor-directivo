@@ -55,6 +55,9 @@ interface Formulario {
   edad: string;
   /** La edad la escribió a mano (ya no se recalcula del agregado). */
   edadAMano: boolean;
+  /** De dónde sale el paciente (1252): de su cama o de su casa. null = sin elegir. */
+  lugar: "externo" | "cama" | null;
+  cama: string;
   dx: { codigo: OpcionCie | null; texto: string };
   op: { codigo: OpcionCie | null; texto: string };
   cirujano: string;
@@ -72,6 +75,8 @@ const vacio = (cirujano: string): Formulario => ({
   agregado: "",
   edad: "",
   edadAMano: false,
+  lugar: null,
+  cama: "",
   dx: { codigo: null, texto: "" },
   op: { codigo: null, texto: "" },
   cirujano,
@@ -89,6 +94,8 @@ const dePendiente = (p: PendienteColegiada): Formulario => ({
   agregado: p.agregado,
   edad: String(p.edad),
   edadAMano: true,
+  lugar: p.procedencia === "Externo" ? "externo" : p.procedencia ? "cama" : null,
+  cama: p.procedencia?.startsWith("Cama ") ? p.procedencia.slice(5) : "",
   dx: {
     codigo: { codigo: p.diagnosticoCie10, descripcion: p.diagnosticoCatalogo },
     texto: p.diagnosticoComplemento,
@@ -114,6 +121,8 @@ function falta(f: Formulario, paso: number, hoy: string): string {
     if (!agregadoValido(f.agregado, hoy)) return "Falta el agregado";
     const e = Number(f.edad);
     if (f.edad === "" || !Number.isInteger(e) || e < 0 || e > 120) return "Falta la edad";
+    if (!f.lugar) return "Falta cama o externo";
+    if (f.lugar === "cama" && !f.cama.trim()) return "Falta la cama";
     return "";
   }
   if (paso === 2) {
@@ -145,6 +154,7 @@ function aDatos(f: Formulario): DatosPendiente {
     material: f.material,
     materialTexto: f.material ? f.materialTexto.trim() : "",
     sangre: f.sangre ? { paquetes: f.paquetes, tipo: f.tipo ?? "sin_tipificar" } : null,
+    procedencia: f.lugar === "externo" ? "Externo" : f.cama.trim() ? `Cama ${f.cama.trim()}` : null,
   };
 }
 
@@ -175,6 +185,7 @@ function vistaPrevia(f: Formulario, id: string): PendienteColegiada {
     material: d.material,
     materialTexto: d.materialTexto || null,
     sangre: d.sangre ? { paquetes: d.sangre.paquetes, tipo: d.sangre.tipo as TipoSangre } : null,
+    procedencia: d.procedencia ?? null,
     solicitada: false,
     dias: 0,
     anotadaEn: "",
@@ -509,6 +520,38 @@ export function EmbudoPendiente({
                   </span>
                 ) : null}
               </div>
+            </div>
+            <div className="qp-campo">
+              <span className="qp-k">Cama o externo</span>
+              <div className="qp-quick" role="group" aria-label="Cama o externo">
+                <button
+                  type="button"
+                  aria-pressed={f.lugar === "externo"}
+                  onClick={() => cambiar({ lugar: "externo" })}
+                >
+                  Externo
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={f.lugar === "cama"}
+                  onClick={() => cambiar({ lugar: "cama" })}
+                >
+                  En cama
+                </button>
+              </div>
+              {f.lugar === "cama" ? (
+                <input
+                  className="qp-inp"
+                  aria-label="Número de cama"
+                  autoComplete="off"
+                  autoCapitalize="characters"
+                  autoFocus={!f.cama}
+                  maxLength={20}
+                  placeholder="218"
+                  value={f.cama}
+                  onChange={(e) => cambiar({ cama: e.target.value })}
+                />
+              ) : null}
             </div>
           </div>
         </>

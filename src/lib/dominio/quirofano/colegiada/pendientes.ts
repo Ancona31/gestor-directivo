@@ -34,6 +34,8 @@ export interface PendienteColegiada {
   material: boolean;
   materialTexto: string | null;
   sangre: Sangre | null;
+  /** «Externo» o «Cama 218»; null en las anotadas antes de 1252. */
+  procedencia: string | null;
   /** Ya se pidió al moderador (tras el cierre): espera su respuesta. */
   solicitada: boolean;
   /** Días esperando fecha (desde que se anotó, en el día de la unidad). */
@@ -127,6 +129,7 @@ export function pendienteDeLaBase(v: unknown): PendienteColegiada | null {
     material: p.material === true,
     materialTexto: txt(p.material_texto) || null,
     sangre: s && esTipoSangre(tipo) ? { paquetes: num(s.paquetes), tipo } : null,
+    procedencia: txt(p.procedencia) || null,
     solicitada: p.solicitada === true,
     dias: num(p.dias),
     anotadaEn: txt(p.anotada_en),

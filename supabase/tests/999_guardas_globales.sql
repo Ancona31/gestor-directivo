@@ -1738,7 +1738,12 @@ begin
     -- 1230 · Mi servicio (S6): lo que ya estaba en las salas y los datos de la ficha.
     ('app.ms_heredar_ajenas(uuid)', '{}'),
     ('app.ms_cirugia_json_1204(programaciones_quirofano,boolean)', '{}'),
-    ('app.fn_ms_datos(uuid,integer,uuid,jsonb,text)', '{authenticated}');
+    ('app.fn_ms_datos(uuid,integer,uuid,jsonb,text)', '{authenticated}'),
+    -- 1252 · «Cama o externo» en la mesa.
+    ('app.procedencia_normal(text)', '{}'),
+    ('app.mesa_procedencia(programaciones_quirofano)', '{}'),
+    ('app.pendiente_pasa_procedencia()', '{}'),
+    ('app.fn_mesa_poner_procedencia(uuid,text)', '{authenticated}');
 
   select string_agg(firma, ', ') into culpables
     from lista_blanca where to_regprocedure(firma) is null;
