@@ -374,3 +374,9 @@ decirle en llano qué se construye, luego la maqueta de todo; no se construye ha
 - [Claude] Consecuencia: entra todo puesto y se quita lo que no se quiera. Cantidad y complemento
   siguen vacíos (la plantilla no manda sobre el médico) y dejan de ser condición para pedir.
 - [Claude] Las otras dos placas del DHS (135° estándar y 150°) quedan opcionales, a un toque.
+- [Ángel] «Podemos meter por default la mayoría, pero también debe de existir una forma de crear
+  plantillas desde argus, y guardarlas para que los médicos de base las usen, las plantillas solo las
+  podrá crear el jefe.»
+- [Claude] Se crean en Configuración › Material › Sistemas y, como atajo solo para la jefatura, desde
+  el panel de pedir. «Guardar como plantilla» sigue descartado para médicos y residentes. «El jefe»
+  incluye a su suplente vigente, como ya estaba aceptado.
