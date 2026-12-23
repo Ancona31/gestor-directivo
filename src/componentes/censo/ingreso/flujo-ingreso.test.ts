@@ -22,6 +22,7 @@ import {
   operacionOk,
   flujoAlRetomar,
   definicionIngreso,
+  cirujanosDelPosquirurgico,
   eligeTratante,
   medicoDelPosquirurgico,
   tratanteOk,
@@ -1270,6 +1271,56 @@ describe("posquirúrgico: quien operó no puede ser tratante (1242)", () => {
     expect(pasosIngreso(d)).toEqual(expect.arrayContaining(["cirujano", "med"]));
     expect(planDeIngreso(d).ingreso).toMatchObject({ medicoTratanteId: "m2", cirujanoId: "j1" });
     expect(tratanteOk(posqx({ cirugia: "urgencia" }))).toBe(false);
+  });
+  it("«¿Quién lo operó?» ofrece al jefe, primero y señalado; los médicos de base no cambian", () => {
+    expect(cirujanosDelPosquirurgico(medicos, [jefe])).toEqual([
+      { ...jefe, esJefe: true },
+      { ...medicos[0], esJefe: false },
+      { ...medicos[1], esJefe: false },
+    ]);
+    // Sin el dato (o sin jefe activo): la lista de antes.
+    expect(cirujanosDelPosquirurgico(medicos, []).map((m) => m.id)).toEqual(["m1", "m2"]);
+    expect(medicos.map((m) => m.id)).toEqual(["m1", "m2"]);
+  });
+  it("urgencia sin registrar: se elige al jefe, luego al tratante, y el plan lleva a los dos", () => {
+    const def = definicionIngreso();
+    const [opero] = cirujanosDelPosquirurgico(medicos, [jefe]);
+    const urgencia: Partial<DatosEmbudoIngreso> = {
+      cirugia: "urgencia",
+      cirujano: { id: opero.id, nombre: opero.nombre },
+      operacion: { cie9: "79.35", descripcion: "Reducción abierta con fijación interna, fémur" },
+      operacionTexto: "Osteosíntesis de prueba",
+      motivoUrg: "fractura_expuesta",
+    };
+    const sinElegir = posqx(urgencia);
+    let f = { ...iniciarFlujo("qx"), actual: "cirujano" };
+    for (const paso of ["nss", "agregado", "nombre", "med"]) {
+      f = avanzar(def, sinElegir, f);
+      expect(f.actual).toBe(paso);
+    }
+    expect(obligatoriosOk(sinElegir)).toBe(false);
+    const d = posqx({ ...urgencia, medico: elegido });
+    expect(avanzar(def, d, f).actual).toBe("dx");
+    expect(obligatoriosOk(d)).toBe(true);
+    const plan = planDeIngreso(d);
+    expect(plan.ingreso).toMatchObject({ cirujanoId: "j1", medicoTratanteId: "m2" });
+    expect(plan.despues).toContainEqual(
+      expect.objectContaining({
+        tipo: "urgencia",
+        datos: expect.objectContaining({ cirujanoId: "j1" }),
+      }),
+    );
+  });
+  it("urgencia sin registrar operada por el jefe en suplencia: el tratante es el titular", () => {
+    const d = posqx({ cirugia: "urgencia", suplido: true, titular: medicos[1] });
+    expect(d.medico).toEqual({ ...medicos[1], fuente: "suplencia" });
+    expect(pasosIngreso(d)).toEqual(expect.arrayContaining(["cirujano", "titular"]));
+    expect(pasosIngreso(d)).not.toContain("med");
+    expect(planDeIngreso(d).ingreso).toMatchObject({
+      cirujanoId: "j1",
+      medicoTratanteId: "m2",
+      suplencia: true,
+    });
   });
   it("opera un médico de base: es él, sin paso de más ni tratante explícito", () => {
     const d = posqx({ cirujano: medicos[0] });
