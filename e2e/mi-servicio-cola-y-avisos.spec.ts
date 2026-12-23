@@ -22,6 +22,7 @@ import {
   psql,
   publicarAlLiberar,
 } from "./apoyo/supabase";
+import { cajaVisible } from "./apoyo/caja-visible";
 
 /**
  * Lo que el tablero anterior ya decía y vuelve a «Mi servicio» (datos ficticios): la cola muestra por
@@ -95,7 +96,7 @@ test("Escritorio: causa de la suspensión y orden a mano que se queda; volver al
   const fila = (id: string | null) => page.locator(`[data-ms-cola-item='${id}']`);
   const ultima = antes[antes.length - 1];
   const g = await arrastrarRaton(page, fila(ultima), () => fila(antes[0]));
-  const b = (await fila(antes[0]).boundingBox())!;
+  const b = await cajaVisible(fila(antes[0]));
   await page.mouse.move(b.x + b.width / 2, b.y + 5, { steps: 4 });
   await expect(fila(antes[0])).toHaveAttribute("data-ms-lado", "antes");
   await capturar(page, "cola-acomodar");
@@ -136,13 +137,13 @@ test("Teléfono: se acomoda con el dedo, y «sin código» y «cambió tras publ
   const antes = await enPantalla(page);
   const cdp = await ctx.newCDPSession(page);
   const caja = async (id: string | null) =>
-    (await page.locator(`[data-ms-cola-item='${id}']`).boundingBox())!;
+    await cajaVisible(page.locator(`[data-ms-cola-item='${id}']`));
   await page.locator(`[data-ms-cola-item='${antes[1]}']`).scrollIntoViewIfNeeded();
   await quieto(page);
   const a = await caja(antes[0]);
   const b = await caja(antes[1]);
   // El asa acomoda sin entrar a otro modo.
-  const asa = (await page.locator(`[data-ms-asa='cola:${antes[0]}']`).boundingBox())!;
+  const asa = await cajaVisible(page.locator(`[data-ms-asa='cola:${antes[0]}']`));
   const x = asa.x + asa.width / 2;
   const tocar = (type: "touchStart" | "touchMove" | "touchEnd", y = 0) =>
     cdp.send("Input.dispatchTouchEvent", {
@@ -278,7 +279,7 @@ for (const [ancho, alto, quien, dia] of [
     await quieto(page);
     // Con el dedo, a la tarde.
     const cdp = await ctx.newCDPSession(page);
-    const a = (await suyo.boundingBox())!;
+    const a = await cajaVisible(suyo);
     const x0 = a.x + a.width / 2;
     const y0 = a.y + a.height / 2;
     const tocar = (type: "touchStart" | "touchMove" | "touchEnd", x = 0, y = 0) =>
@@ -289,7 +290,7 @@ for (const [ancho, alto, quien, dia] of [
     await tocar("touchStart", x0, y0);
     await expect(page.locator("body[data-ms-arrastrando]")).toHaveCount(1);
     const destino = page.locator(`[data-ms-soltar='espacio|${clave(e.sala1, f, t2, n2)}']`);
-    const b = (await destino.boundingBox())!;
+    const b = await cajaVisible(destino);
     for (let i = 1; i <= 10; i++)
       await tocar(
         "touchMove",

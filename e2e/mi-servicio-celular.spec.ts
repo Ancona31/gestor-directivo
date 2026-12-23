@@ -18,6 +18,7 @@ import {
   psql,
 } from "./apoyo/supabase";
 import { quitarSesion } from "./apoyo/sesion";
+import { cajaVisible } from "./apoyo/caja-visible";
 
 /**
  * «Mi servicio» en el teléfono (maqueta «Quirófano en celular», 23-dic):
@@ -202,7 +203,7 @@ test("Con el dedo: a otro día por la tira, a otra semana por su flecha, y «Des
       touchPoints: type === "touchEnd" ? [] : [{ x, y }],
     });
   const centro = async (sel: string) => {
-    const b = (await page.locator(sel).first().boundingBox())!;
+    const b = await cajaVisible(page.locator(sel).first());
     return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
   };
   let en = { x: 0, y: 0 };
@@ -355,13 +356,13 @@ for (const alto of [740, 640] as const)
     // Con el dedo, de la mañana al último espacio de la tarde.
     await calendario.evaluate((x) => x.scrollTo(0, 0));
     await quieto(page);
-    const a = (await chip.boundingBox())!;
+    const a = await cajaVisible(chip);
     const [x0, y0] = [a.x + a.width / 2, a.y + a.height / 2];
     await tocar("touchStart", x0, y0);
     await expect(page.locator("body[data-ms-arrastrando]")).toHaveCount(1);
     await libreDeBarra("arrastrando");
     // A la orilla de abajo del calendario: se desplaza solo hasta el final.
-    const c = (await calendario.boundingBox())!;
+    const c = await cajaVisible(calendario);
     const orilla = c.y + c.height - 6;
     for (let i = 1; i <= 10; i++) await tocar("touchMove", x0, y0 + ((orilla - y0) * i) / 10);
     await expect
@@ -372,7 +373,7 @@ for (const alto of [740, 640] as const)
     await ultimoEntero("arrastrando, hasta abajo");
     if (process.env.MS_CAPTURAS)
       await page.screenshot({ path: `${process.env.MS_CAPTURAS}/360x${alto}-arrastrando.png` });
-    const b = (await ultimo.boundingBox())!;
+    const b = await cajaVisible(ultimo);
     for (let i = 1; i <= 5; i++)
       await tocar("touchMove", x0, orilla + ((b.y + b.height / 2 - orilla) * i) / 5);
     await expect(ultimo).toHaveAttribute("data-ms-encima", "ok");

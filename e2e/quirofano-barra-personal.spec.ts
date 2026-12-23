@@ -55,6 +55,7 @@ async function contenidoDeBarra(page: Page) {
 
 /** Ningún renglón de la barra encima de otro. */
 async function sinEncimados(page: Page) {
+  await expect(barra(page).getByRole("listitem").first()).toBeVisible();
   const cajas = await barra(page)
     .getByRole("listitem")
     .evaluateAll((li) => li.map((x) => x.getBoundingClientRect().toJSON() as DOMRect));

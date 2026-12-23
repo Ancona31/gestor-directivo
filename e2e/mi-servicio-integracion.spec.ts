@@ -23,6 +23,7 @@ import {
   psql,
 } from "./apoyo/supabase";
 import { quitarSesion } from "./apoyo/sesion";
+import { cajaVisible } from "./apoyo/caja-visible";
 
 /**
  * S6 · «Mi servicio» por bloques, todo junto (datos ficticios; la semana que viene):
@@ -73,7 +74,7 @@ async function acabado(page: Page, donde: string) {
 async function dedo(page: Page, desde: string, hasta: string, antesDeSoltar?: () => Promise<void>) {
   const cdp = await page.context().newCDPSession(page);
   const centro = async (sel: string) => {
-    const b = (await page.locator(sel).first().boundingBox())!;
+    const b = await cajaVisible(page.locator(sel).first());
     return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
   };
   const tocar = (type: "touchStart" | "touchMove" | "touchEnd", x = 0, y = 0) =>

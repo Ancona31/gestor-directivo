@@ -49,6 +49,7 @@ async function deMasAQuirofano(page: Page, telefono: boolean) {
   if (titulos.includes("Modo pendientes"))
     expect(titulos.indexOf("Quirófano")).toBeGreaterThan(titulos.indexOf("Modo pendientes"));
   // Cero renglones encimados: cada uno empieza donde acaba el anterior.
+  await expect(page.locator("#contenido").getByRole("listitem").first()).toBeVisible();
   const cajas = await page
     .locator("#contenido")
     .getByRole("listitem")

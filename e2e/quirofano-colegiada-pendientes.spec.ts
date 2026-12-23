@@ -15,6 +15,7 @@ import {
   sembrarJefatura,
   type Jefatura,
 } from "./apoyo/supabase";
+import { cajaVisible } from "./apoyo/caja-visible";
 
 /**
  * E4K · Las cirugías pendientes del médico de la colegiada (maqueta aceptada por Ángel el
@@ -583,7 +584,7 @@ test.describe("la fila «Mi acceso» de la colegiada", () => {
         await expect(fila).toHaveCount(1);
         await expect(fila).toHaveAttribute("data-mi-acceso", "");
         await expect(fila).toHaveAttribute("href", "/colegiada/mi-acceso");
-        expect((await fila.boundingBox())!.height, donde).toBeGreaterThanOrEqual(44);
+        expect((await cajaVisible(fila)).height, donde).toBeGreaterThanOrEqual(44);
         expect(await colisiones(page), donde).toEqual([]);
         await page.waitForTimeout(400);
         await guardarCaptura(

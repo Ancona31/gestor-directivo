@@ -13,6 +13,7 @@ import {
   sembrarJefatura,
   type Jefatura,
 } from "./apoyo/supabase";
+import { cajaVisible } from "./apoyo/caja-visible";
 
 /**
  * «Mi servicio» por bloques en el teléfono (390) y el plegable abierto (820), claro y oscuro (S3;
@@ -306,10 +307,10 @@ for (const tema of ["claro", "oscuro"] as const) {
     expect(await rejilla.evaluate((x) => x.scrollWidth > x.clientWidth)).toBe(true);
     await sinChoques(page, `820-${tema}-semana`);
     const sala = page.locator(".mst-rj-sala").first();
-    const x0 = (await sala.boundingBox())!.x;
+    const x0 = (await cajaVisible(sala)).x;
     await rejilla.evaluate((x) => x.scrollBy({ left: 400 }));
     await page.waitForTimeout(200);
-    expect(Math.abs((await sala.boundingBox())!.x - x0)).toBeLessThan(25);
+    expect(Math.abs((await cajaVisible(sala)).x - x0)).toBeLessThan(25);
 
     // La cola como hoja desde abajo; tomar y colocar en un «+» verde.
     await page.locator("[data-boton-por-programar]").click();

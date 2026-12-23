@@ -11,6 +11,7 @@ import {
   type Jefatura,
 } from "./apoyo/supabase";
 import { quitarSesion } from "./apoyo/sesion";
+import { cajaVisible } from "./apoyo/caja-visible";
 
 /**
  * E4D · «Solicitudes de cirugía» (maqueta aprobada quirofano-solicitudes-concentrado.html): el
@@ -341,8 +342,8 @@ for (const tamano of [
         if (!tamano.telefono) {
           const pac = page.locator("[data-tabla] thead th").first();
           const caja = page.locator("[data-concentrado] [data-desplazable]");
-          const a = (await pac.boundingBox())!;
-          const b = (await caja.boundingBox())!;
+          const a = await cajaVisible(pac);
+          const b = await cajaVisible(caja);
           expect(Math.abs(a.x - b.x)).toBeLessThan(2);
           expect(Math.abs(a.y - b.y)).toBeLessThan(2);
         }

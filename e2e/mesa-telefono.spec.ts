@@ -16,6 +16,7 @@ import {
   sembrarJefatura,
   type Jefatura,
 } from "./apoyo/supabase";
+import { cajaVisible } from "./apoyo/caja-visible";
 
 /**
  * La colegiada en el teléfono (maqueta de celular del 22-dic, aprobada), a 360, 390 y 430 px, claro y
@@ -388,7 +389,7 @@ async function dedo(page: Page) {
   const mandar = (type: "touchStart" | "touchMove" | "touchEnd") =>
     cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [en] });
   const centro = async (l: Locator) => {
-    const b = (await l.boundingBox())!;
+    const b = await cajaVisible(l);
     return { x: b.x + Math.min(b.width / 2, 60), y: b.y + Math.min(b.height / 2, 24) };
   };
   return {
