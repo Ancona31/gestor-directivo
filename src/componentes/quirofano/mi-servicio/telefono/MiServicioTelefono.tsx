@@ -1217,7 +1217,11 @@ export function MiServicioTelefono({
         {segmentos}
         {botonCola}
         {urgencias}
-        <PendientesMs avisos={datos.avisos} zona={lectura?.zona ?? carga.zona} />
+        <PendientesMs
+          avisos={datos.avisos}
+          zona={lectura?.zona ?? carga.zona}
+          alGuardar={() => void datos.recargar()}
+        />
         <span className="mst-hueco" />
         {botonDeshacer}
         {botonMenu}
@@ -1272,6 +1276,7 @@ export function MiServicioTelefono({
         destinos: destinosEnMano ?? destinos,
         completo: levantada ? levantada.completo : completoTomada,
         moviendo: moviendo?.c.programacionId ?? null,
+        faltaUsado: new Set(datos.avisos.faltaUsado.map((x) => x.cirugiaId)),
         alTocarChip: (c) => {
           setErrorFicha(null);
           setFichaId(c.programacionId);
@@ -1564,7 +1569,13 @@ export function MiServicioTelefono({
             vista={vistaReal}
             alVista={(v) => setVistaCruda(v as VistaTel)}
           >
-            {puede ? <CampanaMs avisos={datos.avisos} zona={lectura?.zona ?? carga.zona} /> : null}
+            {puede || datos.avisos.faltaUsado.length ? (
+              <CampanaMs
+                avisos={datos.avisos}
+                zona={lectura?.zona ?? carga.zona}
+                alGuardar={() => void datos.recargar()}
+              />
+            ) : null}
             {botonMenu}
           </CabeceraTelefono>
         ) : (

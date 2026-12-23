@@ -2,7 +2,12 @@
 
 import { useState } from "react";
 import { cuantasDeGrupo } from "@/lib/acceso/formulario-personas";
-import { empresaElegida, etiquetaProveedor, type EmpresaProveedora } from "@/lib/acceso/proveedor";
+import {
+  AVISO_SIN_LIGAR,
+  empresaElegida,
+  etiquetaProveedor,
+  type EmpresaProveedora,
+} from "@/lib/acceso/proveedor";
 import { agregarProveedoresYEnviar } from "@/lib/servidor/envio-codigos";
 import { AgregarYEnviar } from "../../_acceso/AgregarYEnviar";
 import type { DatosHoja } from "../../_acceso/HojaCodigos";
@@ -10,8 +15,8 @@ import { CampoEmpresa } from "./CampoEmpresa";
 
 /**
  * «Agregar proveedores» de Jefatura › Accesos (maqueta acceso-telegram.html, 9B; aprobada por Ángel
- * el 10 dic): la empresa arriba, la misma para toda la lista (con las que ya existen sugeridas al
- * escribir: al elegir una se conserva su referencia de Quirófano), y luego el MISMO formulario por
+ * el 10 dic): la empresa arriba, la misma para toda la lista (se sugieren las de Material: con una de
+ * ellas la cuenta queda ligada en este mismo paso; si no está ahí, la línea de ayuda lo avisa), y luego el MISMO formulario por
  * persona, «Revisa antes de enviar», «Enviando…» y el resultado que el personal
  * (_acceso/AgregarYEnviar.tsx). Solo el jefe o su suplente (la base lo comprueba).
  */
@@ -70,8 +75,9 @@ export function AgregarProveedores({
       }
       pieCampos={
         <p className="px-4 text-pie text-texto-secundario">
-          Si ya existe, elígela de la lista que aparece al escribir. Cada persona verá las
-          solicitudes de su empresa.
+          {elegida.nombre && !elegida.referencia
+            ? AVISO_SIN_LIGAR
+            : "Si ya existe, elígela de la lista. Cada persona verá las solicitudes de su empresa."}
         </p>
       }
     />

@@ -316,6 +316,12 @@ describe("padre lógico de cada pantalla (botón de volver, punto 34)", () => {
       soloTelefono: false,
     });
     expect(padreDeRuta("/jefatura/plantilla/abc/ausencia")?.etiqueta).toBe("Médicos de base");
+    // Material: sus secciones vuelven a la parte.
+    expect(padreDeRuta("/configuracion/material/claves?clave=060.899.1808")).toEqual({
+      href: "/configuracion/material",
+      etiqueta: "Material",
+      soloTelefono: true,
+    });
   });
 
   it("pendientes antiguos y entregas anteriores vuelven a Resumen; lo desconocido de la jefatura, a Configuración", () => {

@@ -83,7 +83,12 @@ export type NombreIcono =
   | "deslizadores"
   | "huella"
   | "llave"
-  | "computadora";
+  | "computadora"
+  | "etiqueta"
+  | "igual"
+  | "mover"
+  | "subir"
+  | "intercambio";
 
 /** Color del recuadro de un ícono (como en Ajustes). */
 export type ColorSistema =

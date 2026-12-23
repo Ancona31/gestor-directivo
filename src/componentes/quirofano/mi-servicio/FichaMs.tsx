@@ -13,7 +13,13 @@ import { RanuraRequisitos } from "../mesa/RanuraRequisitos";
 import { BotonTurnoCompleto, PasoDuracion } from "../mesa/TiempoDeSala";
 import { diaCortoTitulo, jornadaDeFecha } from "../mesa/util";
 import { useMiServicio } from "./contexto";
-import { CodigoFichaMs, DatosFichaMs, FaltaComoSaleMs, FaltaIngresarMs } from "./DatosFichaMs";
+import {
+  CodigoFichaMs,
+  DatosFichaMs,
+  FaltaComoSaleMs,
+  FaltaIngresarMs,
+  MaterialFichaMs,
+} from "./DatosFichaMs";
 import { HojasQuirurgicasMs } from "./DiaPublicacion";
 import { claveTurnoMs, cirugiasDe, duracionCorta } from "./util";
 
@@ -39,6 +45,9 @@ const ORIGEN: Record<CirugiaMs["origenCola"], string> = {
 export function FichaMs({ cirugia: c, alCerrar }: { cirugia: CirugiaMs; alCerrar(): void }) {
   const m = useMiServicio();
   const l = m.lectura!;
+  const material = (
+    <MaterialFichaMs cirugia={c} puede={m.puede} marca={l.generadoEn} alGuardar={m.refrescar} />
+  );
   const [duracion, setDuracion] = useState(c.duracionMin);
   const sala = l.salas.find((s) => s.id === c.salaId)?.nombre ?? "Sala";
   const nombre = c.paciente.nombre ?? c.paciente.iniciales;
@@ -177,6 +186,7 @@ export function FichaMs({ cirugia: c, alCerrar }: { cirugia: CirugiaMs; alCerrar
         ))}
         <FaltaComoSaleMs cirugia={c} sinComoSale={m.carga.sinComoSale} />
         <FaltaIngresarMs cirugia={c} sinIngresar={m.carga.sinIngresar} />
+        {suya && !viva ? material : null}
         {suya ? (
           <CodigoFichaMs cirugia={c} puede={m.puede && viva} alGuardar={m.refrescar} />
         ) : null}
@@ -248,6 +258,12 @@ export function FichaMs({ cirugia: c, alCerrar }: { cirugia: CirugiaMs; alCerrar
             alGuardar={m.refrescar}
           />
         ) : null}
+        {suya && viva ? (
+          <>
+            <p className="ms-hoja-sub">Material</p>
+            {material}
+          </>
+        ) : null}
         <p className="ms-hoja-sub">Requisitos</p>
         <RanuraRequisitos
           cirugia={c.ref}
@@ -255,6 +271,9 @@ export function FichaMs({ cirugia: c, alCerrar }: { cirugia: CirugiaMs; alCerrar
           protocolo={c.protocolo}
           version={c.version}
           soloLectura
+          propia={suya}
+          paciente={nombre}
+          marca={l.generadoEn}
         />
       </div>
     </Modal>

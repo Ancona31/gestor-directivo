@@ -368,8 +368,8 @@ export async function agregarALaColegiadaYEnviar(
 
 /**
  * «Agregar proveedores» de Jefatura › Accesos (maqueta acceso-telegram.html, 9B): lo mismo que
- * «Agregar personas», con la empresa (y, si se eligió una que ya existe, su `referencia` de
- * Quirófano) para toda la lista. Solo el jefe titular o el suplente (la base lo comprueba:
+ * «Agregar personas», con la empresa (y, si se eligió una de Material, su id: queda ligada en este
+ * paso; agregarProveedores lo comprueba) para toda la lista. Solo el jefe titular o el suplente (la base lo comprueba:
  * app.fn_alta_proveedores_en_bloque). Alta en bloque (todo o nada; errores por persona), envío por
  * Telegram a quien tenga teléfono, bitácora y sello. Los que ya estaban no vuelven a recibir código.
  */

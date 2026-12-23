@@ -420,6 +420,7 @@ export function FichaCirugia({ cirugia: c, lectura, alCerrar }: PropsFichaCirugi
             protocolo={c.protocolo}
             version={c.version}
             soloLectura={pasado}
+            paciente={pacienteCorto(c.paciente, true)}
           />
           {avisos.length ? (
             <section className="mesa-avisos" aria-label="Avisos">

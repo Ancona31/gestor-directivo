@@ -9,6 +9,7 @@ import {
   MAXIMO_EMPRESA,
   type EstadoProveedor,
 } from "@/lib/acceso/proveedor";
+import { empresasDeCuentas } from "@/lib/datos/material/contratos";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { CODIGO_SIN_CLAVE } from "@/lib/acceso/configuracion-acceso";
 import { codigosParaJefatura, SIN_CLAVE } from "@/lib/servidor/privilegiado/pimienta";
@@ -23,7 +24,8 @@ import { ponerVersion } from "@/lib/servidor/privilegiado/version-codigos";
  *  - agregarProveedores(personas)          alta en bloque con su código de alta (4 números, 7 días)
  *                                           y, si se da, su teléfono; el código en claro se devuelve
  *                                           UNA sola vez, aquí (para la hoja o para mandarlo).
- *  - cambiarDatosProveedor(persona, datos) nombre, empresa y referencia de Quirófano.
+ *  - cambiarDatosProveedor(persona, datos) nombre y empresa.
+ *    En las dos, la empresa se busca en Material (empresasDeCuentas): si está, la cuenta queda ligada.
  *  - bajaProveedor(persona)                cierra sus equipos, apaga sus huellas y anula sus códigos.
  *  - leerProveedores()                     la lista con su estado (app.proveedores_del_servicio).
  * Los demás pasos usan las acciones de siempre, que ya incluyen a los proveedores del servicio:
@@ -65,7 +67,7 @@ export interface ProveedorNuevo {
   empresa: string;
   /** 10 números (acepta espacios, guiones y +52); vacío = sin teléfono. */
   telefono?: string | null;
-  /** La `referencia` uuid de Quirófano (id de su tabla de proveedores); opcional. */
+  /** El id de su empresa en Material; opcional (sin él, se busca por el nombre). */
   referencia?: string | null;
 }
 
@@ -107,6 +109,15 @@ export async function agregarProveedores(
   }
 
   const cliente = await clienteServidor();
+  const empresas = await empresasDeCuentas(
+    cliente,
+    lista.map((p) => ({ nombre: p.empresa, referencia: p.referencia || null })),
+  );
+  if (!empresas.ok) return empresas;
+  for (const [i, e] of empresas.valor.entries()) {
+    lista[i].empresa = e.nombre;
+    lista[i].referencia = e.referencia ?? "";
+  }
   for (let intento = 0; intento < INTENTOS_23505; intento++) {
     const codigos = await codigosParaJefatura(cliente, lista.length);
     if (codigos === SIN_CLAVE) return { ok: false, error: CODIGO_SIN_CLAVE };
@@ -143,21 +154,18 @@ export async function agregarProveedores(
 // ── Cambiar datos y baja ─────────────────────────────────────────────────────
 
 /**
- * «Cambiar datos»: lo que no venga no cambia; `referencia: null` la quita. Sin código nuevo ni
- * cerrar sus equipos (su próxima pantalla ya trae lo nuevo).
+ * «Cambiar datos»: lo que no venga no cambia. Si viene la empresa, la liga la sigue: la de Material
+ * si está ahí; si no, ninguna. Sin código nuevo ni cerrar sus equipos (su próxima pantalla ya trae
+ * lo nuevo).
  */
 export async function cambiarDatosProveedor(
   personaId: string,
-  datos: { nombre?: string; empresa?: string; referencia?: string | null },
+  datos: { nombre?: string; empresa?: { nombre: string; referencia: string | null } },
 ): Promise<Hecho> {
   const nombre = datos.nombre === undefined ? null : limpio(datos.nombre);
-  const empresa = datos.empresa === undefined ? null : limpio(datos.empresa);
-  const referencia =
-    datos.referencia === undefined
-      ? null
-      : datos.referencia === null
-        ? ""
-        : limpio(datos.referencia);
+  let empresa = datos.empresa === undefined ? null : limpio(datos.empresa?.nombre);
+  // Nula = no cambia; '' = sin ligar (la base lo entiende así).
+  let referencia = datos.empresa === undefined ? null : limpio(datos.empresa?.referencia);
   if (nombre !== null && (nombre.length < 3 || nombre.length > 200))
     return { ok: false, error: "El nombre lleva de 3 a 200 letras." };
   if (empresa !== null && (!empresa || empresa.length > MAXIMO_EMPRESA))
@@ -165,12 +173,19 @@ export async function cambiarDatosProveedor(
   if (referencia && !esReferencia(referencia))
     return { ok: false, error: "La referencia no es válida." };
   const cliente = await clienteServidor();
+  if (empresa !== null) {
+    const r = await empresasDeCuentas(cliente, [
+      { nombre: empresa, referencia: referencia || null },
+    ]);
+    if (!r.ok) return r;
+    empresa = r.valor[0].nombre;
+    referencia = r.valor[0].referencia ?? "";
+  }
   const { error } = await cliente.schema("app").rpc("fn_cambiar_datos_proveedor", {
     p_persona: personaId,
-    // Nulo = no cambia; '' = sin referencia (la base lo entiende así).
     p_nombre: nombre as string,
     p_empresa_nombre: empresa as string,
-    p_referencia: (referencia === null ? null : referencia.toLowerCase()) as string,
+    p_referencia: referencia as string,
   });
   if (error) return { ok: false, error: mensaje(error) };
   refresh();

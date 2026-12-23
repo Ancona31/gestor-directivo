@@ -1,0 +1,76 @@
+"use client";
+
+import { useState } from "react";
+import { rutaDelVale, TarjetaMaterial } from "@/componentes/material";
+import type { DestinoMaterial } from "@/lib/datos/material/pedido";
+import type { PedidoMaterial } from "@/lib/material/pedido";
+import { leerPedido, marcarOpcion } from "./acciones";
+import { PanelConVale, type ParaQuien } from "./PanelConVale";
+
+/** Se ve y se imprime el vale, sin pedir ni cambiar; puede depender de lo que ya se pidió. */
+export type SoloLectura = boolean | ((p: PedidoMaterial) => boolean);
+
+/**
+ * La tarjeta «Material» y su panel, ya conectados a las acciones: lo único que hace falta para poner
+ * el material en una ficha. Quien la usa lee el pedido (`leerPedido` de `@/lib/datos/material/pedido`)
+ * con lo demás de la ficha y lo pasa; tras pedir o marcar, aquí se vuelve a leer. Una ficha que se abre
+ * en el navegador usa `MaterialDeFicha`, que además lo lee.
+ */
+export function MaterialDe({
+  destino,
+  pedido: inicial,
+  soloLectura: regla = false,
+  alCambiar,
+  alNoRequerir,
+  ...quien
+}: ParaQuien & {
+  destino: DestinoMaterial;
+  pedido: PedidoMaterial;
+  soloLectura?: SoloLectura;
+  /** Se pidió, se cambió o se marcó. */
+  alCambiar?: (p: PedidoMaterial) => void;
+  alNoRequerir?: () => void;
+}) {
+  const [pedido, setPedido] = useState(inicial);
+  const [recibido, setRecibido] = useState(inicial);
+  const [abierto, setAbierto] = useState(false);
+  // La ficha se volvió a leer (otra persona pidió, el proveedor contestó): manda lo nuevo.
+  if (inicial !== recibido) {
+    setRecibido(inicial);
+    setPedido(inicial);
+  }
+
+  const soloLectura = typeof regla === "function" ? regla(pedido) : regla;
+
+  async function releer() {
+    const r = await leerPedido(destino);
+    if (!r.ok) return;
+    setPedido(r.valor);
+    alCambiar?.(r.valor);
+  }
+
+  return (
+    <>
+      <TarjetaMaterial
+        pedido={pedido}
+        paciente={quien.paciente}
+        rutaVale={rutaDelVale(destino)}
+        alPedir={soloLectura ? undefined : () => setAbierto(true)}
+        alNoRequerir={soloLectura ? undefined : alNoRequerir}
+        alMarcar={async (id, estado, version) => {
+          const r = await marcarOpcion(id, estado, version);
+          await releer();
+          return r;
+        }}
+      />
+      <PanelConVale
+        {...quien}
+        destino={destino}
+        pedido={pedido}
+        abierto={abierto}
+        alCerrar={() => setAbierto(false)}
+        alPedir={() => void releer()}
+      />
+    </>
+  );
+}

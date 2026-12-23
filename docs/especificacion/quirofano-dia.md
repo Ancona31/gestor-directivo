@@ -46,7 +46,7 @@ Barras verdes, logo e identidad de la unidad configurados en Jefatura, texto aju
   Al guardar pide nombre y PIN; si el teléfono ya está registrado, no pide nada. Queda a nombre de
   quien lo llenó.
 - No hay botones de «entró» y «salió» en vivo: las horas se capturan en el cierre.
-- Formulario, en este orden y con el menor número de toques (objetivo: 7):
+- Formulario, en este orden y con el menor número de toques (objetivo: 6):
   1. **¿Se operó?** Sí / No se operó. Ya en su día viene en «Sí» (el caso común); desde la misma
      pantalla se registra también que se suspendió o se canceló (QR, «Cerrar a mano» o el pendiente
      de «sin cierre»: el jefe, 16-dic).
@@ -57,12 +57,13 @@ Barras verdes, logo e identidad de la unidad configurados en Jefatura, texto aju
      médico responsable, y un suplente se da de alta como médico de base; la ayuda está ahí mismo.
      Ángel, 23-dic), cirugía mayor y **tipo de herida, que siempre se elige** (limpia,
      limpia contaminada, contaminada, sucia o infectada); no viene marcada.
-  6. **Material usado**: la lista del sistema pedido, para palomear lo usado y ajustar cantidades;
-     foto de la hoja de consumo.
+  6. **Material usado**: qué opción se usó, o «No se usó», y de cada pieza sus medidas y cuántas. **No
+     detiene el cierre** (Ángel, 22-dic): lo que falte queda «Falta material usado»
+     (`material-de-osteosintesis.md` §7 ter).
   7. Guardar. Dispara lo ya decidido en Piso (radiografía y Hb de control, salidas del operado).
 - **«Salió como se planeó»** (Ángel, 23-dic; en todos los tamaños): un botón arriba de «¿Se operó?»
-  que de un toque contesta lo normal: se operó, fue la planeada, sin complicaciones y se usó todo el
-  material pedido. Las horas, quién operó y cirugía mayor ya venían puestas.
+  que de un toque contesta lo normal: se operó, fue la planeada, sin complicaciones. El
+  material usado no lo contesta: ahora lleva medidas y se anota ahí mismo o después. Las horas, quién operó y cirugía mayor ya venían puestas.
   - Solo pide el **sangrado** y el **tipo de herida**, que nunca se precargan («Limpia» de fábrica está
     descartado). Si falta otra cosa obligatoria, también la pide: quién operó (nunca se propone a
     quien captura), «¿Cómo sale?» del internado o «¿A dónde va?» sin contestar.

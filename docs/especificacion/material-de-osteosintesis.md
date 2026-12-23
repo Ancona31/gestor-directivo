@@ -1,0 +1,267 @@
+# Material de osteosíntesis: catálogo, proveedores, contratos y sistemas (especificación)
+
+Estado: **configuración construida** (etapa A, 23-dic, rama `material-a`); **construidos el
+pedido, el vale, la base del proveedor y el material usado** (etapa B, 23-dic, rama `material-b`), sin
+ponerlos todavía en las pantallas; **construida la página del
+proveedor** (etapa D, 23-dic, rama `material-d`; §7 bis); **conectados el pedido y el material usado en
+Quirófano** (etapa C, 23-dic, rama `material-c`; §7 ter). Falta Piso, que lo conecta su sesión. El origen de cada punto,
+con las palabras de Ángel, está en `origen/material-de-osteosintesis.md` y
+`origen/proveedor-de-material.md`. Maqueta que manda: `docs/maquetas/material-completo.html`
+(autorizada por Ángel el 22-dic; antes, `material-configuracion.html`). Este documento sustituye lo que dicen de material
+`quirofano-servicio.md` §6 bis, `auditoria/MODELO-DE-DATOS.md` §5 y la maqueta
+`quirofano-material.html` (ver §12).
+
+## 1. Dónde vive y quién entra
+
+- **Configuración → Material** (`/configuracion/material`). Solo jefe y suplente. Mudarlo a
+  Administrativo se valorará cuando ese bloque exista.
+- Tres secciones, en este orden: **Proveedores y contratos · Catálogo de claves · Sistemas de
+  osteosíntesis**.
+- Médicos y residentes: buscan y piden; ven claves y nombres, **nunca precios**.
+- Proveedor: solo sus piezas de los pedidos que le tocan y las observaciones; nunca precios.
+- Los precios se filtran en la base, no en pantalla.
+- La palabra «plantilla» no se usa aquí (en la app es la plantilla de personal).
+
+## 2. El modelo, en llano
+
+| Cosa | Qué es |
+|---|---|
+| **Catálogo de claves** | El catálogo nacional del IMSS (osteosíntesis y endoprótesis), solo trauma, ortopedia y columna: 548 claves precargadas (`docs/referencias/catalogo-nacional/`). Fuera: maxilofacial, cráneo y otras especialidades. Cada clave: clave de 10 dígitos (060.GGG.EEEE), descripción oficial, **nombre corto**, otros nombres con que se busca, y estado vigente o excluida. No se borran. |
+| **Proveedor** | La empresa que trae material. Sus personas entran con nombre y PIN (Acceso). |
+| **Contrato** | De un proveedor: número, año, vigencia desde–hasta, partida (dato opcional), montos mínimo y máximo si se conocen, extensiones anotadas. |
+| **Grupo del contrato** | La agrupación con que viene el Excel del proveedor («Grupo 3 · Placas y tornillos para pequeños fragmentos»). Dato del contrato; el médico no lo ve. |
+| **Clave contratada** | Una clave dentro de un contrato: precio unitario sin IVA, grupo, y si vienen: cantidad máxima, marca, fabricante, registro sanitario. |
+| **Sistema de osteosíntesis** | Lo que el médico escoge al pedir («DHS», «Diáfisis de radio», «Clavo de tibia»): nombre corto, para qué se sugiere, y una lista de **piezas** (claves) y **juegos completos**. Sin cantidades ni proveedor; medida fija solo si define la pieza. Solo jefatura los crea. |
+| **Juego completo** | Una tornillería con nombre («Tornillería 3.5 completa» = corticales 3.5 y esponjosa 4.0, todas las medidas), definida una vez con sus claves. Solo tornillería. |
+| **Equivalencia** | Dos claves que jefatura declaró «son la misma pieza». |
+
+Reglas:
+
+- **El proveedor sale de la clave**: cada clave contratada pertenece al contrato de un proveedor.
+- **Una clave (y un grupo) solo puede estar con un proveedor en un mismo periodo.** Si se intenta
+  repetir, la app detiene y pregunta: «Pasarlo a este proveedor» o «Dejarlo donde está». El cambio
+  cuenta desde la fecha de inicio del contrato nuevo.
+- Los precios nunca se sobrescriben: cada contrato guarda los suyos. Un precio de $1.00 es válido.
+- Solo se puede pedir lo que está en el catálogo. No existe la pieza «sin clave».
+- Sin inteligencia artificial dentro de la app: nombres cortos, otros nombres y sistemas sugeridos
+  son datos preparados una vez y revisados por jefatura; el cotejo es por código.
+- No se guardan lotes ni devoluciones (descartado por Ángel).
+
+## 3. Proveedores y contratos
+
+Embudo: **Agregar proveedor** (nombre, contacto) → **Agregar contrato** (número, año, vigencia,
+partida opcional) → **¿Qué trae?**: «Subir su Excel» (recomendado) o «Agregar grupos a mano» (salen
+primero los grupos sin proveedor; las piezas llegan sin precio y se les pone después).
+
+Ficha del proveedor: datos; contrato vigente abierto y anteriores plegados; dentro del contrato sus
+grupos y claves con precio, «Agregar grupo», «Quitar grupo», «Mover pieza a otro grupo», «Subir su
+Excel», «Discrepancias resueltas»; «Agregar contrato» para el año siguiente; personas con acceso en
+solo lectura (se administran en Acceso).
+
+**Fin del contrato sin contrato nuevo:** sigue vigente solo, con el letrero «En extensión desde…»,
+mismo proveedor y precios. Jefatura puede anotar cada extensión (fecha y dinero autorizado). **La
+app nunca impide pedir material**, ni por fecha vencida ni por dinero agotado: el pedido es la
+evidencia de que la cirugía hace falta.
+
+## 4. Subir el Excel del contrato y cotejarlo
+
+1. **Archivo.** Se lee en el navegador; no se guarda el archivo, solo sus renglones. Solo Excel
+   (PDF fuera).
+2. **Columnas.** La app propone hoja, fila de encabezados y qué columna es clave, descripción,
+   grupo y precio; jefatura confirma («Así está bien»). El acomodo se recuerda por proveedor. Debe
+   aguantar: varias hojas (algunas ocultas o que no son tabla), títulos y celdas combinadas, fila de
+   totales, partida en una sola celda combinada, **clave partida en tres columnas** (grupo,
+   genérico, específico) a veces sin ceros a la izquierda, descripciones muy largas, mínimos y
+   máximos por hospital en otra hoja.
+3. **Cotejo contra el catálogo nacional, por clave y por descripción** (palabras y medidas en
+   común). Cajas con conteo:
+   - **Cuadran.**
+   - **La descripción es de otra pieza** (la clave existe, pero el texto es de otra): el caso de
+     «cobran una clave con otra descripción».
+   - **La clave no está en el catálogo** (error de dígito, o clave de una versión anterior).
+   - **Precio fuera de lo esperado** (más de 3 veces o menos de un tercio del año anterior).
+   - **Clave o grupo que ya trae otro proveedor.**
+   Cada diferencia se ve lado a lado, **«El contrato dice» / «El catálogo dice»**, con lo que no
+   coincide marcado y, si aplica, «Esa descripción corresponde a la clave…». Acciones: «Homologar
+   con el catálogo» · «Es otra clave» (con sugerencia) · «Excepción» (con nota; queda quién y
+   cuándo) · «Dejar fuera». En precio: solo excepción o dejar fuera.
+4. **Aplicar**, todo o nada, solo cuando no queda ninguna por decidir. Muestra el resumen, los
+   **pedidos abiertos que cambian de proveedor** y qué sistemas quedaron completos o con piezas no
+   contratadas. Se puede deshacer. Las decisiones quedan en «Discrepancias resueltas» del contrato,
+   como respaldo de jefatura.
+
+## 5. Catálogo de claves
+
+Buscador en lenguaje ortopédico («tornillo cortical» encuentra la clave) y categorías con conteo;
+nunca una lista de cientos. Ficha: nombre corto (editable), nombre oficial plegado, otros nombres,
+«Contratada este año · proveedor · precio» o «No contratada este año», sistemas que la llevan,
+equivalentes. Actualizar el catálogo nacional es una carga nueva de datos; una clave que el IMSS
+excluye queda marcada «excluida» y un contrato vivo puede seguir usándola.
+
+## 6. Sistemas de osteosíntesis
+
+- Lista con buscador; cada sistema dice quién lo trae este año («Repartido entre 2 proveedores»,
+  «1 sin contrato» si aplica). **Sistemas sugeridos** ya preparados (por hueso y tipo de fractura, y
+  endoprótesis), con «Usar», «Ajustar» o «Descartar».
+- **Crear sistema**: nombre y región (o tomar las piezas de un grupo del contrato) → piezas y juegos,
+  buscar y tocar → qué viene puesto y qué es opcional → Guardar. **Duplicar y ajustar** hace lo mismo
+  a partir de otro. No se permiten dos sistemas con el mismo nombre. Cada uno dice «De fábrica» o «De
+  la jefatura».
+- **«Viene puesta» u «Opcional»** en cada renglón: al elegir el sistema entra de golpe todo lo que
+  viene puesto; lo opcional queda a un toque. Al menos algo tiene que venir puesto.
+- **Medida fija**, opcional y solo cuando define la pieza («2.0 mm» del clavo Kirschner). La misma
+  clave puede ir varias veces con distinta medida; lo que no se repite es clave y medida. Fuera del
+  rango del catálogo se avisa, no se impide.
+- **Los sistemas sugeridos quedan activos desde el primer día** (141, en
+  `docs/referencias/catalogo-nacional/sistemas-sugeridos.csv`) y **se pueden pedir aunque no haya
+  contrato cargado**: sin contrato, el pedido sale sin proveedor («Sin proveedor este año») y lo
+  confirma jefatura a mano; al subir los contratos se homologan solos por clave.
+- De fábrica son opcionales los desechables de artroscopia y las otras dos placas del DHS; lo demás
+  viene puesto. «Cerclaje obenque»: clavo K de 2.0 y de 1.6 mm y alambre de cerclaje.
+- No se pide instrumental ni equipo de colocación: el proveedor está obligado a traerlo.
+- Vista previa «Así lo verá el médico» y «Así lo verá el proveedor».
+
+## 7. El pedido
+
+- Hasta tres opciones, la primera obligatoria. Cada opción: un sistema de osteosíntesis, o un
+  pedido a medida (piezas escogidas del catálogo). Nadie elige proveedor.
+- **La plantilla no manda sobre el médico.** De cada pieza, quien pide llena **«¿Cuántas vas a
+  ocupar?»** y el **complemento** en un campo corto («5, 6 y 7 orificios»), los dos vacíos de
+  inicio, con sugerencias de llenado según la pieza. Los juegos completos no llevan campos.
+- **«Observaciones»**, opcional y corto, con ese nombre y nada más (no debe invitar a escribir
+  material que no se encontró). Lo escribe quien pide; lo ven jefatura y el proveedor.
+- Pieza suelta que traen dos proveedores: va con el proveedor que ya está en esa opción.
+- Opción repartida entre dos proveedores: cada uno ve y confirma su parte; queda «Confirmado» cuando
+  los dos confirmaron.
+- **Estados:** Sin pedir → Solicitado → Confirmado (dice qué opción si había varias) o Sin existencia.
+  Una pieza sin contrato se avisa y no detiene lo demás; si nadie trae nada, lo confirma jefatura.
+- **Lo que jefatura marca a mano** manda sobre lo anterior; una respuesta del proveedor posterior y
+  contraria la quita. También caduca si cambia el día o el proveedor.
+- **Cambiar el pedido:** la opción que queda igual conserva su respuesta; la que cambia en piezas,
+  medidas o cantidades vuelve a «Solicitado».
+- **Cambia el día:** vuelve a «Solicitado». **Cambia la hora, el turno o la sala:** sigue confirmado,
+  con aviso. **El mismo día** no se pide confirmación: vale el papel.
+- **Vale:** uno por paciente, con sus opciones en orden y su folio; se abre solo al pedir. Lo que no
+  lleva número sale en blanco para llenarse a mano.
+- **Lo consumido es fino** (Administrativo): pieza por pieza, con su medida y cuántas, escogida del
+  catálogo y no escrita, para que clave y descripción vayan siempre juntas. Se dice qué opción se
+  usó, o «No se usó»; longitud en mm u orificios. Lo que falta se marca en la lista «Material usado»
+  y nunca detiene el cierre.
+
+## 7 bis. La página del proveedor (`/proveedor`)
+
+- **Al entrar:** solo lo que ya tiene fecha, de hoy a un mes, por semana o por día. En la computadora,
+  lista y cirugía lado a lado; en el teléfono, una y luego la otra.
+- **Cada cirugía:** paciente, NSS y agregado, diagnóstico, día, turno y hora, médico, observaciones y
+  su material por opciones en orden. Nunca precios, ni la operación, ni nombres de otras empresas.
+- **Confirmar:** una casilla por renglón (un juego completo es una sola), «Tengo todo» o «No la tengo»
+  por opción, nota opcional y un botón. Lo que no se marca cuenta como que no lo tiene. No se confirma
+  hasta que cada opción diga algo. Puede cambiar su respuesta hasta el día anterior.
+- **Cambió de día:** sus marcas vienen puestas (también «No la tengo») y dice qué día era. **Cambió de
+  hora o turno:** solo se avisa. **Opción nueva** entre las ya contestadas: dice cuál es. **Hoy y
+  urgencias:** solo se ven.
+- **Si el pedido cambia mientras marca,** no se guarda nada: se pone al día y lo dice. Sin conexión o con
+  la sesión terminada, sus marcas siguen a la vista.
+- **Concentrado:** «Esta semana» o «Hasta un mes»; suma todas las opciones y cuenta aparte lo pedido sin
+  número; se imprime.
+- **Próximos por programar:** aparte y discreto, solo lectura, con los textos de Ángel.
+- **Ligar la cuenta con su empresa:** alta en un paso: en Accesos, al dar el acceso (o en «Cambiar
+  datos») se elige su empresa de Material y queda ligada. Si la empresa no está activa en Material, la
+  cuenta se crea y Accesos avisa que no verá cirugías. De respaldo, Configuración › Material ›
+  Proveedores, ficha de la empresa › Personas con acceso › «Ligar una persona». Sin liga, el proveedor ve «Falta ligar tu cuenta: avisa a la jefatura». Una cuenta ve una
+  sola empresa; una empresa puede tener varias cuentas.
+
+## 7 ter. Dónde se ve en Quirófano
+
+- **Mi servicio:** cada bloque lleva una caja con su color (verde confirmado, naranja por confirmar o por
+  pedir, rojo sin existencia) y cada renglón de «Por programar», su estado. Desde ahí, «Pedir material» o
+  «Ver material»; en la ficha, la tarjeta completa. Pide, cambia y confirma a mano la jefatura; médicos y
+  residentes ven el pedido e imprimen el vale.
+- **Mesa de la colegiada:** «Material» entre los requisitos, leído del pedido, con «Ver pedido». No impide
+  apartar. En las cirugías de otros servicios, como siempre.
+- **Solicitud de consulta externa:** el médico arma el pedido con el panel y se pide al enviar. Si algo
+  falla, el paciente ya quedó en la cola y se reintenta con lo mismo que eligió; no se duplica. Ya enviada
+  la solicitud, su material solo lo cambia la jefatura.
+- **Urgencia:** «Pedir material» en el formulario, solo si aplica; al guardar sale el vale, junto al paquete
+  de urgencia, y queda «Solicitado» sin pedir confirmación. Si el pedido falla, la urgencia ya quedó y se
+  pide otra vez con lo mismo. En «Urgencias de la guardia», su estado y «Ver material»; mientras no se haya
+  pedido, lo pide cualquiera del servicio; después lo cambia la jefatura.
+- **Cierre:** qué opción se usó, o «No se usó», con sus medidas. **Nunca detiene el cierre.** «Salió como se
+  planeó» no marca material usado: cada quien marca solo lo que usó. Lo que falte
+  queda en «Falta material usado» (barra o campana de Mi servicio, y la página del cierre) y lo completa
+  cualquiera del servicio. También si el material se había pedido solo escrito.
+- **Si el jefe anula el cierre,** lo anotado no se borra: no sale pendiente mientras la cirugía no esté
+  cerrada, viene puesto al volver a cerrar y se puede corregir.
+
+## 8. Cambio de contrato o de proveedor con pedidos abiertos
+
+Manda la fecha de la cirugía: con fecha dentro del contrato anterior, se queda con su proveedor;
+con fecha posterior o sin fecha, pasa solo al proveedor nuevo y vuelve a «Solicitado». La lista se
+ve antes de aplicar (al aplicar el Excel y en «Pasarlo a este proveedor»). Se marcan aparte los pedidos con una clave que ya no está contratada (se
+ofrece su equivalente) y los sistemas que quedaron con piezas sin contrato.
+
+## 9. Lo que queda listo para el devengo (Administrativo)
+
+Cada pieza usada guardará clave, medida, cantidad, contrato, proveedor, cirujano, fecha y **el
+precio de ese día, congelado**. Con eso se puede sumar por contrato, proveedor, sistema, cirugía,
+cirujano y mes, y comparar contra el monto máximo y sus extensiones. La captura de lo usado ya existe
+(etapa B; el precio solo lo lee jefatura); las gráficas y los avisos son de Administrativo.
+
+## 10. Contrato de datos
+
+Toda tabla con unidad y servicio obligatorios, seguridad por fila forzada, únicos que incluyen el
+servicio, sin borrado desde la app y prueba con dos unidades. Nombres propuestos:
+
+`claves_material` (catálogo, nombres y búsqueda) · `claves_equivalentes` · `empresas_proveedoras` ·
+`contratos_material` · `contrato_extensiones` · `contrato_grupos` · `contrato_claves` (precio y
+datos por clave) · `contrato_discrepancias` · `importaciones_contrato` e `importacion_renglones` ·
+`sistemas_material` y `sistema_renglones` (pieza o juego) · `juegos_material` y `juego_claves`.
+
+- **Para el pedido (Quirófano):** buscar claves por texto (sin precios); listar sistemas con sus
+  renglones; función que, dadas las claves de una opción y la fecha, devuelve el proveedor de cada
+  una. El pedido guarda por renglón: clave o juego, cuántas, complemento y proveedor resuelto.
+- **Para la programación:** estado por opción y por proveedor, y el aviso «vuelve a Solicitado».
+- **Para la página del proveedor:** sus renglones y las observaciones. La `referencia` de su sesión
+  (Acceso) es el id de `empresas_proveedoras`.
+- **Para Administrativo:** la clave contratada y su precio en una fecha.
+- Migraciones: 1265–1290. Plan técnico: `docs/propuestas/material-plan-tecnico.md`.
+
+## 11. Plan de construcción por etapas
+
+1. **Catálogo de claves**: tablas, carga del catálogo nacional con nombres cortos, buscador,
+   ficha, permisos y pruebas de dos unidades.
+2. **Proveedores y contratos a mano**: proveedor, contrato, grupos, claves con precio, extensiones,
+   regla de una clave un proveedor.
+3. **Sistemas de osteosíntesis**: juegos, sistemas, sugeridos, vistas previas.
+4. **Subir el Excel y cotejo**: columnas, cotejo, decisiones, aplicar, deshacer, registro.
+5. **Proveedor solo y cambio de contrato**: la función que resuelve el proveedor y la lista de
+   pedidos que cambian; entrega del contrato de datos a Quirófano.
+6. **Listo para devengo**: precio congelado al registrar lo usado (con Administrativo).
+
+Las etapas 1 a 4 no dependen de Quirófano; la 5 se coordina con ellos.
+
+## 12. Qué cambia en lo ya escrito (avisar a Quirófano)
+
+- `quirofano-servicio.md` §6 bis y `quirofano-material.html`: ya no hay «plantilla» con proveedor;
+  el médico escoge un sistema de osteosíntesis; «a medida» no pide proveedor; fuera «sin clave» y
+  «Guardar como plantilla»; entran «¿Cuántas vas a ocupar?», complemento, juegos completos y
+  «Observaciones» (las ve el proveedor); una opción puede tener dos proveedores.
+- `MODELO-DE-DATOS.md` §5: lo que ahí se llama «partida» es una clave contratada; el catálogo base
+  es el nacional.
+- El vale de Piso (texto libre) se cambia por el pedido nuevo cuando Quirófano lo construya.
+
+## 13. Lo aprendido de la ley y las convocatorias públicas (solo para entender)
+
+Ley de adquisiciones de 2025 y reglamento de diciembre de 2025; en osteosíntesis gana el precio
+más bajo entre quienes cumplen y la partida completa va a un solo proveedor; cada delegación agrupa
+y numera a su modo cada año; lo estable es la clave de 10 dígitos, cuyas altas y bajas hace el IMSS
+central; el pago sale del vale de consumo firmado. La app no se conecta con ningún sistema del
+gobierno ni del IMSS.
+
+## 14. Pendiente
+
+1. Revisión de Ángel de los nombres cortos y de los sistemas sugeridos (propuestas en
+   `docs/referencias/catalogo-nacional/`).
+2. Quién construye y con qué números de migración (acordar con Quirófano).
+3. Si se puede pasar una sola clave a mano de un proveedor a otro (hoy: solo el grupo entero, o
+   desde el cotejo).

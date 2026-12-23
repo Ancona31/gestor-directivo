@@ -8,6 +8,7 @@ import { claveDestino } from "@/lib/dominio/quirofano/mi-servicio/filas";
 import { PalabrasEnteras } from "../PalabrasEnteras";
 import { estiloServicio } from "../mesa/Espacio";
 import { useMiServicio } from "./contexto";
+import { marcaMaterial } from "./marcaMaterial";
 import { cambioTrasPublicar, duracionCorta } from "./util";
 
 const ESTADO: Record<CirugiaMs["estadoChip"], string> = {
@@ -17,7 +18,7 @@ const ESTADO: Record<CirugiaMs["estadoChip"], string> = {
   cancelada: "cancelada",
 };
 
-type IconoMarcaMs = "atencion" | "caja" | "reloj" | "completo" | "lapiz";
+type IconoMarcaMs = "atencion" | "material" | "reloj" | "completo" | "lapiz";
 
 /** Las marcas de la esquina (máximo dos en Semana) con su texto para la burbuja. */
 export function marcasChip(
@@ -25,8 +26,13 @@ export function marcasChip(
   cambio: string | null = null,
   /** El turno cuenta como completo (marcado, o esta cirugía lo llena). */
   completo = c.turnoCompleto,
+  /** Cerrada, pero falta anotar el material que se usó. */
+  faltaUsado = false,
 ): { k: string; icono: IconoMarcaMs; texto: string }[] {
   const out: { k: string; icono: IconoMarcaMs; texto: string }[] = [];
+  // El material primero: en Semana solo caben dos y es lo que decide si se opera.
+  const material = marcaMaterial(c, faltaUsado);
+  if (material) out.push({ k: "m", icono: "material", texto: material.texto });
   if (cambio) out.push({ k: "c", icono: "lapiz", texto: cambio });
   if (c.protocoloIncompleto.length)
     out.push({
@@ -34,26 +40,12 @@ export function marcasChip(
       icono: "atencion",
       texto: `Protocolo incompleto: falta ${c.protocoloIncompleto.join(", ")}`,
     });
-  if (c.protocolo.material === "sin_confirmar")
-    out.push({ k: "m", icono: "caja", texto: "Material sin confirmar" });
   if (completo) out.push({ k: "t", icono: "completo", texto: "Turno completo" });
   if (c.horaFija) out.push({ k: "h", icono: "reloj", texto: "Hora puesta antes de los espacios" });
   return out;
 }
 
-function IconoMarca({ icono }: { icono: IconoMarcaMs }) {
-  if (icono === "caja")
-    return (
-      <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
-        <path
-          d="M8 1.8 13.6 4.6v6.8L8 14.2 2.4 11.4V4.6Zm0 0v12.4M2.4 4.6 8 7.4l5.6-2.8"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.4"
-          strokeLinejoin="round"
-        />
-      </svg>
-    );
+function IconoMarca({ icono }: { icono: Exclude<IconoMarcaMs, "material"> }) {
   if (icono === "completo")
     return (
       <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
@@ -95,8 +87,9 @@ export function ChipMs({
   const m = useMiServicio();
   const servicio = m.lectura?.servicio;
   const horas = textoHoras(c.inicioMin, c.finMin);
+  const faltaUsado = m.carga.faltaUsado.some((x) => x.cirugiaId === c.cirugiaId);
   const completo = turno?.turnoCompleto ?? c.turnoCompleto;
-  const marcas = marcasChip(c, cambioTrasPublicar(m.lectura, c), completo);
+  const marcas = marcasChip(c, cambioTrasPublicar(m.lectura, c), completo, faltaUsado);
   const suya = c.servicioHospitalId === m.lectura?.servicio.id;
   const movible = suya && m.puede && c.estadoChip === "programada" && c.fecha >= m.hoy;
   const arr = m.arrastrando;
@@ -156,7 +149,11 @@ export function ChipMs({
             ) : null}
             {marcas.slice(0, grande ? 4 : 2).map((x) => (
               <i key={x.k} data-marca={x.k} data-cambio-chip={x.k === "c" ? "" : undefined}>
-                <IconoMarca icono={x.icono} />
+                {x.icono === "material" ? (
+                  marcaMaterial(c, faltaUsado, 15)?.nodo
+                ) : (
+                  <IconoMarca icono={x.icono} />
+                )}
               </i>
             ))}
             {icono ? <i data-marca="ok">{icono}</i> : null}

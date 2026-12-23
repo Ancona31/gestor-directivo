@@ -42,6 +42,13 @@ const nextConfig: NextConfig = {
         destination: "/configuracion/personas/equipos",
         permanent: false,
       },
+      // Material de osteosíntesis vive en Configuración › Material.
+      {
+        source: "/jefatura/material/:seccion(proveedores|claves|sistemas)",
+        destination: "/configuracion/material/:seccion",
+        permanent: false,
+      },
+      { source: "/jefatura/material", destination: "/configuracion/material", permanent: false },
       {
         source: "/quirofano/configuracion",
         destination: "/configuracion/quirofano/salas",

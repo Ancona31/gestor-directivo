@@ -8,7 +8,8 @@ import type { ItemColaMs } from "@/lib/dominio/quirofano/mi-servicio/tipos";
 import type { ModoPanel } from "../mesa/contexto";
 import { useMiServicio } from "./contexto";
 import { RetirarMs } from "./RetirarMs";
-import { PedirMaterialMs } from "./DatosFichaMs";
+import { InsigniaMaterial, textoDeMarca } from "@/componentes/material";
+import { MaterialColaMs } from "./DatosFichaMs";
 import {
   duracionCorta,
   duracionDeItem,
@@ -253,6 +254,10 @@ function RenglonCola({ item: i }: { item: ItemColaMs }) {
             .filter(Boolean)
             .join(" · ")
         : "";
+  // «Falta pedir el material» ya lo dice en rojo lo que la detiene; «No requiere» no lleva nada.
+  const mat = i.materialPedido;
+  const insignia =
+    mat && mat.estado !== "no_requiere" && mat.estado !== "falta_pedir" ? mat : undefined;
   const contenido = (
     <>
       {toma ? (
@@ -271,9 +276,10 @@ function RenglonCola({ item: i }: { item: ItemColaMs }) {
           {i.codigo ? <b className="ms-cod">{i.codigo}</b> : null}
           {i.complemento || "Sin procedimiento"}
         </span>
-        {lugar || marcas.length ? (
+        {lugar || marcas.length || insignia ? (
           <span className="ms-qi-m">
             {lugar ? <span>{lugar}</span> : null}
+            {insignia ? <InsigniaMaterial {...insignia} /> : null}
             {marcas.map((t) => (
               <span
                 key={t}
@@ -296,44 +302,43 @@ function RenglonCola({ item: i }: { item: ItemColaMs }) {
       <span className="ms-qi-du">{duracionCorta(duracionDeItem(i))}</span>
     </>
   );
-  if (!toma)
-    return (
-      <div
-        className="ms-qi"
-        data-ms-cola-item={i.ref.id}
-        data-detenido={no ? "" : undefined}
-        data-ms-soltar={acomoda}
-      >
-        {contenido}
-        {m.puede && i.material === "falta_pedir" && i.ref.tipo === "estancia" ? (
-          <span className="ms-qi-pedir">
-            <PedirMaterialMs estanciaId={i.ref.id} alGuardar={m.refrescar} />
-          </span>
-        ) : m.puede && i.cola === "externa" ? (
-          <span className="ms-qi-pedir">
-            <RetirarMs item={i} alHecho={m.refrescar} />
-          </span>
+  return (
+    <div className="ms-qi-caja">
+      {toma ? (
+        <button
+          type="button"
+          className="ms-qi"
+          data-ms-cola-item={i.ref.id}
+          data-ms-arrastrable={`cola:${i.ref.id}`}
+          data-ms-soltar={acomoda}
+          aria-current={actual || undefined}
+          aria-label={`${nombre}${i.complemento ? `, ${i.complemento}` : ""}, ${duracionCorta(duracionDeItem(i))}${insignia ? `, ${textoDeMarca(insignia)}` : ""}: tócalo y luego toca un lugar, o arrástralo`}
+          onClick={() =>
+            m.tomar(
+              actual
+                ? null
+                : { tipo: "cola", item: i, duracionMin: duracionDeItem(i), completo: false },
+            )
+          }
+        >
+          {contenido}
+        </button>
+      ) : (
+        <div
+          className="ms-qi"
+          data-ms-cola-item={i.ref.id}
+          data-detenido={no ? "" : undefined}
+          data-ms-soltar={acomoda}
+        >
+          {contenido}
+        </div>
+      )}
+      <div className="ms-qi-pedir">
+        <MaterialColaMs item={i} puede={m.puede} alCambiar={m.refrescar} />
+        {!toma && m.puede && i.cola === "externa" ? (
+          <RetirarMs item={i} alHecho={m.refrescar} />
         ) : null}
       </div>
-    );
-  return (
-    <button
-      type="button"
-      className="ms-qi"
-      data-ms-cola-item={i.ref.id}
-      data-ms-arrastrable={`cola:${i.ref.id}`}
-      data-ms-soltar={acomoda}
-      aria-current={actual || undefined}
-      aria-label={`${nombre}${i.complemento ? `, ${i.complemento}` : ""}, ${duracionCorta(duracionDeItem(i))}: tócalo y luego toca un lugar, o arrástralo`}
-      onClick={() =>
-        m.tomar(
-          actual
-            ? null
-            : { tipo: "cola", item: i, duracionMin: duracionDeItem(i), completo: false },
-        )
-      }
-    >
-      {contenido}
-    </button>
+    </div>
   );
 }

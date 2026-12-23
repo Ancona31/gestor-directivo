@@ -34,7 +34,7 @@ export function Tarjeta({ t, suelta = false }: { t: TarjetaCal; suelta?: boolean
             data-pista={m.texto}
             {...m.datos}
           >
-            <Icono nombre={m.icono} tamano={14} />
+            {m.nodo ?? (m.icono ? <Icono nombre={m.icono} tamano={14} /> : null)}
             {m.valor}
           </span>
         ))}

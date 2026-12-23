@@ -22,6 +22,7 @@ import type {
 import { RUTA_QUIROFANO_COLEGIADA } from "@/lib/navegacion/bloques";
 import { CeldaPrestado } from "../prestamos/CeldaPrestado";
 import { EtiquetaOfrecido } from "../prestamos/Etiquetas";
+import { marcaMaterial } from "../marcaMaterial";
 import { cambioTrasPublicar } from "../util";
 import { anchoDeDia } from "../util";
 import {
@@ -47,6 +48,8 @@ export interface PropsInteraccion {
   completo: boolean;
   /** La que se está moviendo (su chip se ve levantado). */
   moviendo: string | null;
+  /** `cirugiaId` de las cerradas a las que les falta el material usado. */
+  faltaUsado: ReadonlySet<string>;
   alTocarChip: (c: CirugiaMs) => void;
   alTocarLibre: (t: TurnoMs, espacio: number, extra: boolean) => void;
   alTocarPrestado: (t: TurnoMs, espacio: number) => void;
@@ -63,7 +66,15 @@ const salasDelDia = (l: LecturaMiServicio, fecha: string): SalaMs[] =>
 
 // ── Piezas: chip, libre, prestado ─────────────────────────────────────────────
 
-function IconosChip({ c, cambio }: { c: CirugiaMs; cambio: string | null }) {
+function IconosChip({
+  c,
+  cambio,
+  material,
+}: {
+  c: CirugiaMs;
+  cambio: string | null;
+  material: ReturnType<typeof marcaMaterial>;
+}) {
   const marcas: ReactNode[] = [];
   if (cambio)
     marcas.push(
@@ -77,8 +88,12 @@ function IconosChip({ c, cambio }: { c: CirugiaMs; cambio: string | null }) {
     marcas.push(<Icono key="reloj" nombre="reloj" tamano={13} className="mst-ic-gris" />);
   if (c.sinCodigo || c.protocoloIncompleto.length)
     marcas.push(<Icono key="av" nombre="atencion" tamano={14} className="mst-ic-nar" />);
-  if (c.protocolo.material === "sin_confirmar" && c.estadoChip === "programada")
-    marcas.push(<Icono key="mat" nombre="bandeja" tamano={13} className="mst-ic-nar" />);
+  if (material)
+    marcas.push(
+      <span key="mat" data-pista={material.texto}>
+        {material.nodo}
+      </span>,
+    );
   return marcas.length ? (
     <span className="mst-chip-ics" aria-hidden="true">
       {marcas}
@@ -87,7 +102,11 @@ function IconosChip({ c, cambio }: { c: CirugiaMs; cambio: string | null }) {
 }
 
 /** Lo que se lee en voz alta de un chip (y su burbuja corta). */
-export function etiquetaChip(c: CirugiaMs, cambio: string | null = null): string {
+export function etiquetaChip(
+  c: CirugiaMs,
+  cambio: string | null = null,
+  material: string | null = null,
+): string {
   const estado = {
     programada: "Programada",
     operada: "Operada",
@@ -105,6 +124,7 @@ export function etiquetaChip(c: CirugiaMs, cambio: string | null = null): string
     c.horaFija ? "hora fija" : null,
     c.sinCodigo ? "sin código" : null,
     c.protocoloIncompleto.length ? `falta ${c.protocoloIncompleto.join(", ")}` : null,
+    material,
     cambio,
   ]
     .filter(Boolean)
@@ -122,7 +142,7 @@ export function ChipTel({
   tam: "dia" | "semana";
   /** Su turno cuenta como completo (marcado, o esta cirugía lo llena). */
   completo?: boolean;
-  p: Pick<PropsInteraccion, "alTocarChip" | "lectura" | "moviendo">;
+  p: Pick<PropsInteraccion, "alTocarChip" | "lectura" | "moviendo" | "faltaUsado">;
   /** Su espacio («sala|fecha|turno|espacio»): soltar otro chip del turno encima lo reordena. */
   clave?: string;
 }) {
@@ -132,6 +152,7 @@ export function ChipTel({
     c.fecha >= p.lectura.hoy &&
     c.servicioHospitalId === p.lectura.servicio.id;
   const cambio = cambioTrasPublicar(p.lectura, c);
+  const material = marcaMaterial(c, p.faltaUsado.has(c.cirugiaId));
   const atenuada = c.estadoChip === "suspendida" || c.estadoChip === "cancelada";
   return (
     <button
@@ -145,14 +166,14 @@ export function ChipTel({
       data-ms-arrastrable={movible ? `chip:${c.programacionId}` : undefined}
       data-ms-soltar={movible && clave ? `orden|${clave}|${c.programacionId}` : undefined}
       data-moviendo={p.moviendo === c.programacionId || undefined}
-      aria-label={etiquetaChip(c, cambio)}
+      aria-label={etiquetaChip(c, cambio, material?.texto)}
       onClick={() => p.alTocarChip(c)}
     >
       {tam === "dia" ? (
         <>
           <span className="mst-chip-h">
             <span className="tabular-nums">{textoHoras(c.inicioMin, c.finMin)}</span>
-            <IconosChip c={c} cambio={cambio} />
+            <IconosChip c={c} cambio={cambio} material={material} />
           </span>
           <span className="mst-chip-n">
             <b>{c.paciente.nombre ?? c.paciente.iniciales}</b>
@@ -167,7 +188,7 @@ export function ChipTel({
         <>
           <span className="mst-chip-h">
             <span className="tabular-nums">{hhmm(c.inicioMin)}</span>
-            <IconosChip c={c} cambio={cambio} />
+            <IconosChip c={c} cambio={cambio} material={material} />
           </span>
           <span className="mst-chip-n">
             <b>{nombreCorto(c)}</b>

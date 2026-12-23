@@ -8,6 +8,7 @@
  * Es un registro: no ocupa sala ni hora; la hoja oficial sale del sistema institucional.
  */
 
+import type { EstadoEnLista } from "@/lib/material/pedido";
 import { validarAgregado } from "../agregado";
 import { paredEnZona } from "../fechas";
 import { nssParaGuardar, validarNssQuirofano } from "./nss";
@@ -278,7 +279,10 @@ export interface Urgencia {
   cirujano: { id: string; nombre: string; matricula: string | null } | null;
   solicito: { nombre: string; tipo: string; matricula: string | null; grado: string | null };
   sangre: { paquetes: number; tipo: TipoSangre } | null;
+  /** Lo que se dejó escrito o el nombre de la opción 1 del pedido. */
   material: { nombre: string; estado: string } | null;
+  /** Su pedido (1284), leído de una vez para toda la lista. */
+  materialPedido?: EstadoEnLista;
 }
 
 const texto = (v: unknown): string | null => (typeof v === "string" ? v : null);

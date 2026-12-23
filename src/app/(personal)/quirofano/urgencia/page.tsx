@@ -39,7 +39,7 @@ async function Contenido() {
         subtitulo="Es un registro: no aparta sala. La hoja oficial sale del sistema institucional."
       >
         {base ? (
-          <FormularioUrgencia base={base} />
+          <FormularioUrgencia base={base} esJefe={quien.esJefe} />
         ) : (
           <Aviso tono="error" titulo="No se pudo cargar">
             Revisa la conexión y vuelve a intentarlo.

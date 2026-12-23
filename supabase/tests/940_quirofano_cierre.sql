@@ -369,9 +369,9 @@ begin
            pg_temp.cierre(200) - 'herida', 'qr')) like '22023: Falta elegir el tipo de herida%';
   assert pg_temp.error_de(format('select app.fn_cerrar_cirugia(%L, %L, %L)', pg_temp.k('c1'),
            pg_temp.cierre(200, 'limpia_o_no'), 'qr')) like '22023: Falta elegir el tipo de herida%';
-  -- Con material pedido, hay que palomearlo.
+  -- 1290: con material pedido y sin palomear, el cierre no se detiene por eso (sigue a lo que falta).
   assert pg_temp.error_de(format('select app.fn_cerrar_cirugia(%L, %L, %L)', pg_temp.k('c1'),
-           pg_temp.cierre(200), 'qr')) like '22023: Falta palomear el material usado%';
+           pg_temp.cierre(200) - 'sale', 'qr')) like '22023: Falta decir cómo sale%';
   -- Las horas: la salida no antes que la entrada.
   assert pg_temp.error_de(format('select app.fn_cerrar_cirugia(%L, %L, %L)', pg_temp.k('c1'),
            pg_temp.cierre(200) || jsonb_build_object('salida', now() - interval '4 hours'), 'qr'))

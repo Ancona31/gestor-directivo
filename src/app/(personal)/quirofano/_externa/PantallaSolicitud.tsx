@@ -18,6 +18,7 @@ export function PantallaSolicitud(props: {
   hoy: string;
   vigencias: VigenciasMeses;
   puedeEnviar: boolean;
+  esJefe: boolean;
 }) {
   const [paso, setPaso] = useState<PasoSolicitud>(0);
   const telefono = useEsTelefono();

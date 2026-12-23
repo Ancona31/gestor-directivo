@@ -29,7 +29,8 @@
 - La **ficha** dice y cambia: tiempo de sala, turno completo, código («Poner código»), cirujano, sangre,
   notas y material (pedir, cambiar, confirmar); muestra «Subida a la cola» y «Programada … por …»; y
   lleva a mover, volver a la cola, imprimir su hoja y el cierre (cualquiera del servicio).
-- «Pedir material» sale también en la cola cuando es lo que detiene; «Retirar de la cola», al tomar una
+- El material: tarjeta en la ficha, estado en cada bloque y renglón, y «Falta material usado» en la barra
+  (`material-de-osteosintesis.md` §7 ter). «Pedir material» sale también en la cola cuando es lo que detiene; «Retirar de la cola», al tomar una
   de consulta externa.
 - Médicos de base y residentes ven; programan la jefatura y su suplente.
 
@@ -87,9 +88,9 @@ lista; y lo del 10-dic de no llevar Mes al teléfono.
 - **Por programar:** diagnóstico y cirugía desde el primer renglón; el orden y RT / EG en un botón; el
   asa acomoda a mano, sin otro modo, y al salir de la hoja lleva al calendario.
 - **«¿A quién pones?»** (tocar «+»): primero la cola; prestar queda al pie, siempre a la vista.
-- **Ficha:** la cirugía, sus acciones y el tiempo de sala; lo demás en «Más datos», que se abre solo si
-  hay material por confirmar.
-- La **campana** junta «Sin cierre» y «Sin código». Las hojas del día, en el botón de imprimir.
+- **Ficha:** la cirugía, sus acciones y el tiempo de sala; el material en su tarjeta y lo demás en «Más
+  datos».
+- La **campana** junta «Sin cierre», «Sin código» y «Falta material usado» (esta, también para los médicos). Las hojas del día, en el botón de imprimir.
   «Publicar» no está en el teléfono.
 - **«Cirugías» (§12.1 de la colegiada):** un icono en el renglón del día, un toque, y su renglón en «⋯»;
   no agrega renglón a la cabecera. La barra de abajo no tapa espacios ni destinos: el calendario termina

@@ -2,21 +2,22 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Esqueleto } from "@/componentes/ui";
 import { exigirGrupo } from "@/lib/datos/acceso";
+import { leerPaginaDelProveedor } from "@/lib/datos/material/proveedor";
 import { leerAvisosDelProveedor } from "@/lib/datos/proveedor";
+import { confirmarMaterial } from "./acciones";
 import { VistaProveedor } from "./VistaProveedor";
 
 export const metadata: Metadata = { title: "Proveedor" };
 
 /**
- * La pantalla del proveedor de material (0818–0819; plan técnico de Acceso §9.2). Solo la abre una
- * sesión de ámbito 'proveedor' (el proxy manda aquí cualquier otra pantalla suya y saca de aquí a
- * todos los demás; exigirGrupo lo vuelve a comprobar). Acceso deja el saludo, su empresa, sus avisos,
- * «Mi acceso» y el hueco `[data-reservado-quirofano]`, que Quirófano reemplaza con las solicitudes
- * de material (lee `contexto.referencia` y, en la base, app.servicio_proveedor()).
+ * La página del proveedor de material (docs/especificacion/origen/proveedor-de-material.md; maqueta
+ * docs/maquetas/material-completo.html). Solo la abre una sesión de ámbito 'proveedor' (el proxy manda
+ * aquí cualquier otra pantalla suya y saca de aquí a todos los demás; exigirGrupo lo vuelve a
+ * comprobar). Qué ve y qué puede contestar lo decide la base, por su empresa (1285 y 1289).
  */
 export default function PaginaProveedor() {
   return (
-    <main className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-6 p-gutter py-8">
+    <main className="prv">
       <Suspense fallback={<Esqueleto forma="bloque" className="h-64 w-full" />}>
         <Contenido />
       </Suspense>
@@ -26,6 +27,17 @@ export default function PaginaProveedor() {
 
 async function Contenido() {
   const { cliente, contexto } = await exigirGrupo(["proveedor"]);
-  const lista = await leerAvisosDelProveedor(cliente);
-  return <VistaProveedor nombre={contexto.nombre} empresa={contexto.empresa} avisos={lista} />;
+  const [avisos, pagina] = await Promise.all([
+    leerAvisosDelProveedor(cliente),
+    leerPaginaDelProveedor(cliente),
+  ]);
+  return (
+    <VistaProveedor
+      nombre={contexto.nombre}
+      empresa={contexto.empresa}
+      avisos={avisos}
+      pagina={pagina}
+      confirmar={confirmarMaterial}
+    />
+  );
 }

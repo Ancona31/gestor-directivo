@@ -6,6 +6,7 @@
 import { inicioDeMes, lunesDe, sumarDias } from "@/lib/dominio/quirofano/dia";
 import { ocupacionDeSemana } from "@/lib/dominio/quirofano/mi-servicio/ocupacion";
 import { compararPisoSugerido, conAcomodo } from "@/lib/dominio/quirofano/mi-servicio/cola";
+import { leerEstadosPorId } from "@/lib/datos/material/pedido";
 import { leerColaPiso } from "../programacion";
 import { leerPublicaciones } from "../publicacion";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
@@ -35,9 +36,55 @@ export async function leerMiServicioSemana(
   ]);
   if (error || !esObjeto(data) || !Array.isArray(data.turnos) || !Array.isArray(data.salas))
     return null;
-  return {
+  return conMaterial(cliente, {
     ...(data as unknown as LecturaMiServicio),
     publicaciones: publicaciones?.dias ?? {},
+  });
+}
+
+/** Le pone su material a cada cirugía del servicio en la semana (también a las de la colegiada). */
+async function conMaterial(
+  cliente: ClienteSupabase,
+  l: LecturaMiServicio,
+): Promise<LecturaMiServicio> {
+  const deColegiada = l.franjaColegiada ?? [];
+  const { data } = deColegiada.length
+    ? await cliente
+        .from("programaciones_quirofano")
+        .select("id, cirugia_id")
+        .in(
+          "id",
+          deColegiada.map((c) => c.programacionId),
+        )
+    : { data: null };
+  const cirugiaDe = new Map((data ?? []).map((p) => [p.id, p.cirugia_id]));
+  const enSala = l.turnos.flatMap((t) => [
+    ...t.espacios.flatMap((e) => (e.cirugia && !e.prestamo ? [e.cirugia] : [])),
+    ...(t.noRealizadas ?? []),
+  ]);
+  const material = await leerEstadosPorId(cliente, {
+    cirugias: [
+      ...[...enSala, ...(l.fueraDeTurno ?? [])].map((c) => c.cirugiaId),
+      ...cirugiaDe.values(),
+    ].filter((id): id is string => !!id),
+  });
+  if (!material.size) return l;
+  const con = <T extends { cirugiaId: string }>(c: T): T => {
+    const m = material.get(c.cirugiaId);
+    return m ? { ...c, materialPedido: m } : c;
+  };
+  return {
+    ...l,
+    turnos: l.turnos.map((t) => ({
+      ...t,
+      espacios: t.espacios.map((e) => (e.cirugia ? { ...e, cirugia: con(e.cirugia) } : e)),
+      noRealizadas: (t.noRealizadas ?? []).map(con),
+    })),
+    fueraDeTurno: (l.fueraDeTurno ?? []).map(con),
+    franjaColegiada: deColegiada.map((c) => {
+      const m = material.get(cirugiaDe.get(c.programacionId) ?? "");
+      return m ? { ...c, materialPedido: m } : c;
+    }),
   };
 }
 
@@ -85,12 +132,18 @@ export async function leerColaMiServicio(cliente: ClienteSupabase): Promise<Cola
   const ids = (l: ItemColaMs[], tipo: string) =>
     l.filter((i) => i.ref.tipo === tipo).map((i) => i.ref.id);
   const todos = [...lista("piso"), ...lista("externa"), ...lista("suspendidas")];
-  const diagnosticos = await leerDiagnosticos(
-    cliente,
-    ids(todos, "estancia"),
-    ids(todos, "cirugia"),
-  );
-  const conDx = (i: ItemColaMs) => ({ ...i, diagnostico: diagnosticos.get(i.ref.id) ?? null });
+  const [diagnosticos, material] = await Promise.all([
+    leerDiagnosticos(cliente, ids(todos, "estancia"), ids(todos, "cirugia")),
+    leerEstadosPorId(cliente, {
+      estancias: ids(todos, "estancia"),
+      cirugias: ids(todos, "cirugia"),
+    }),
+  ]);
+  const conDx = (i: ItemColaMs): ItemColaMs => ({
+    ...i,
+    diagnostico: diagnosticos.get(i.ref.id) ?? null,
+    materialPedido: material.get(i.ref.id),
+  });
   const reloj = new Map(piso.map((p) => [p.estancia_id, p.reloj?.horas ?? null]));
   return {
     piso: conAcomodo(

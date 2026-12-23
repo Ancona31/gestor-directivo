@@ -915,6 +915,9 @@ body[data-ms-arrastrando] .mst-rj {
 .mst-q-pedir {
   padding: 0 12px 10px;
 }
+.mst-q-pedir:empty {
+  display: none;
+}
 .mst-pila .ms-pr {
   height: auto;
 }
@@ -1171,4 +1174,12 @@ body[data-ms-arrastrando] .mst-rj {
   color: var(--color-texto-secundario);
   font-size: 13px;
   font-weight: 650;
+}
+
+/* El material en la ficha: su nombre arriba de la tarjeta. */
+.mst-material h3 {
+  margin: 4px 4px 6px;
+  font-size: 13.5px;
+  font-weight: 650;
+  color: var(--color-texto-secundario);
 }

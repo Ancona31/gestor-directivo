@@ -65,6 +65,16 @@ CONSERVADAS+=" public.colegiada_juntas public.colegiada_pausas public.colegiada_
 CONSERVADAS+=" public.colegiada_asistencias"
 # 0990 · Quirófano: el directorio de la colegiada (sin pacientes).
 CONSERVADAS+=" public.colegiada_personas"
+# 1265 · Material: catálogo de claves.
+CONSERVADAS+=" public.claves_material_nacional public.claves_material public.claves_equivalentes"
+# 1271 · Material: sistemas de osteosíntesis y juegos completos.
+CONSERVADAS+=" public.juegos_material public.juego_claves public.sistemas_material public.sistema_renglones"
+# 1268 · Material: proveedores y contratos.
+CONSERVADAS+=" public.empresas_proveedoras public.contratos_material public.contrato_extensiones public.contrato_grupos public.contrato_claves"
+# 1281 · Material: aviso de cambio de proveedor.
+CONSERVADAS+=" public.material_cambios_proveedor"
+# 1276 · Material: Excel del contrato y su cotejo.
+CONSERVADAS+=" public.importaciones_contrato public.importacion_renglones public.contrato_discrepancias"
 foto_conservadas() {
   local t salida=""
   for t in $CONSERVADAS; do salida+="$t=$(sql -c "$FOTO" -c "select pg_temp.foto('$t')")"$'\n'; done

@@ -69,6 +69,13 @@ import {
   subirArchivoDePunto,
   type ArchivoElegido,
 } from "./archivos";
+import { HojaImprimirPDF } from "@/componentes/impresion/HojaImprimirPDF";
+import { PanelPedirMaterial, rutaDelVale } from "@/componentes/material";
+import { claveDeEnvio, SIN_CONEXION } from "@/componentes/material/fuentes";
+import { cargaDePedido, type PedidoBorrador } from "@/lib/material/pedido";
+import { siFallaLaAccion } from "@/lib/navegacion/acciones";
+import { pedirMaterialDeSolicitud } from "../../_material/acciones";
+import { fuentesDePedir } from "../../_material/fuentes";
 import { Eleccion } from "./Eleccion";
 import { PuntoTelefono } from "./PuntoTelefono";
 
@@ -99,6 +106,9 @@ interface Enviada {
   paciente: string;
   /** Archivos que no se pudieron subir (se suben después en «Mis solicitudes»). */
   sinSubir: string[];
+  /** Con material: su cirugía (ya se pidió) o por qué no quedó completo. null: no requiere. */
+  material: { cirugiaId: string } | { error: string } | null;
+  solicitudId: string;
 }
 
 /**
@@ -111,6 +121,7 @@ export function FormularioSolicitud({
   hoy,
   vigencias,
   puedeEnviar,
+  esJefe,
   paso,
   alIrA,
 }: {
@@ -118,6 +129,8 @@ export function FormularioSolicitud({
   vigencias: VigenciasMeses;
   /** Los residentes la ven, pero no la envían. */
   puedeEnviar: boolean;
+  /** La jefatura ve además quién trae cada pieza. */
+  esJefe: boolean;
   /** Paso a la vista en el teléfono (en grande se ve todo el formulario). */
   paso: PasoSolicitud;
   alIrA: (p: PasoSolicitud) => void;
@@ -134,6 +147,11 @@ export function FormularioSolicitud({
   // Fotos por recortar, en orden: cada una pasa por el recorte al elegirla (como en Piso).
   const [cola, setCola] = useState<PorRecortar[]>([]);
   const clave = useRef<string>("");
+  // El material se arma aquí y se pide ya creada la cirugía; mientras, solo se guarda su nombre.
+  const [pedido, setPedido] = useState<PedidoBorrador | null>(null);
+  const [pidiendo, setPidiendo] = useState(false);
+  const [reintentando, setReintentando] = useState(false);
+  const claveMaterial = useRef("");
   const refFaltas = useRef<HTMLDivElement>(null);
 
   const raiz = useRef<HTMLDivElement>(null);
@@ -158,7 +176,9 @@ export function FormularioSolicitud({
     setIntentado(false);
     setErrorServidor(null);
     setEnviada(null);
+    setPedido(null);
     clave.current = "";
+    claveMaterial.current = "";
     alIrA(0);
   }
 
@@ -176,6 +196,21 @@ export function FormularioSolicitud({
       return alIrA((paso + 1) as PasoSolicitud);
     }
     void enviar();
+  }
+
+  /**
+   * El pedido completo, ya con cirugía. Si falla, la solicitud no se repite: queda con el nombre de la
+   * opción 1 («Solicitado») y se reintenta con lo mismo que se eligió.
+   */
+  async function pedirElMaterial(solicitudId: string): Promise<Enviada["material"]> {
+    if (!f.material.requiere || !pedido) return null;
+    claveMaterial.current ||= claveDeEnvio();
+    const r = await pedirMaterialDeSolicitud(
+      solicitudId,
+      cargaDePedido(pedido),
+      claveMaterial.current,
+    ).catch(siFallaLaAccion(SIN_CONEXION));
+    return r.ok ? { cirugiaId: r.valor.cirugiaId } : { error: r.error };
   }
 
   async function enviar() {
@@ -198,6 +233,7 @@ export function FormularioSolicitud({
       );
       return;
     }
+    const material = await pedirElMaterial(r.valor.solicitudId);
     setEnviando("subiendo");
     const sinSubir: string[] = [];
     for (const k of PUNTOS_PROTOCOLO)
@@ -206,7 +242,12 @@ export function FormularioSolicitud({
         if (e) sinSubir.push(`${a.nombre} (${PUNTO_MESES[k]}): ${e}`);
       }
     setEnviando(null);
-    setEnviada({ paciente: f.nombre.replace(/\s+/g, " ").trim(), sinSubir });
+    setEnviada({
+      paciente: f.nombre.replace(/\s+/g, " ").trim(),
+      sinSubir,
+      material,
+      solicitudId: r.valor.solicitudId,
+    });
     window.scrollTo({ top: 0 });
   }
 
@@ -231,7 +272,46 @@ export function FormularioSolicitud({
             Puedes subirlos desde «Mis solicitudes».
           </Aviso>
         ) : null}
+        {enviada.material && "error" in enviada.material ? (
+          <Aviso tono="atencion" titulo="Falta completar el material" anunciar="urgente">
+            <p>
+              El paciente ya está en la cola y su material quedó solo como «{f.material.texto}».{" "}
+              {enviada.material.error}
+            </p>
+            <Boton
+              className="mt-2"
+              tamano="compacto"
+              cargando={reintentando}
+              onClick={async () => {
+                setReintentando(true);
+                const material = await pedirElMaterial(enviada.solicitudId);
+                setReintentando(false);
+                setEnviada((x) => x && { ...x, material });
+              }}
+              data-reintentar-material=""
+            >
+              Pedir otra vez
+            </Boton>
+          </Aviso>
+        ) : null}
         <div className="flex flex-wrap gap-3">
+          {enviada.material && "cirugiaId" in enviada.material ? (
+            <HojaImprimirPDF
+              ruta={rutaDelVale(enviada.material)}
+              titulo="Vale de material"
+              descripcion={`${enviada.paciente}. Uno por paciente, con sus opciones en orden.`}
+              orientacion="vertical"
+              sujeto="El vale"
+              tituloVista="Vale de material"
+              archivo="vale-material.pdf"
+              errorGenerico="No se pudo generar el vale. Vuelve a intentarlo."
+              disparador={
+                <Boton variante="gris" icono="imprimir" data-ver-vale="">
+                  Ver el vale
+                </Boton>
+              }
+            />
+          ) : null}
           <Boton variante="primario" onClick={nueva} icono="mas">
             Mandar otra
           </Boton>
@@ -453,10 +533,7 @@ export function FormularioSolicitud({
           ) : null}
         </Lista>
 
-        <Lista
-          titulo="Material de osteosíntesis"
-          pie="Se pide aquí, para que al programar ya esté listo. Escribe el sistema o la plantilla (por ejemplo, «DHS»); queda «Solicitado»."
-        >
+        <Lista titulo="Material de osteosíntesis">
           <FilaLista
             titulo="¿Requiere material?"
             accesorio={
@@ -475,27 +552,58 @@ export function FormularioSolicitud({
             }
           />
           {f.material.requiere ? (
-            <li className="flex flex-col gap-1.5 px-4 py-3">
-              <label htmlFor="material-externa" className="text-pie text-texto-secundario">
-                Qué material
-              </label>
-              <textarea
-                id="material-externa"
-                rows={1}
-                placeholder="DHS, placa de radio…"
-                maxLength={MATERIAL_MAX}
-                value={f.material.texto}
-                aria-invalid={marca(!f.material.texto.trim()) || undefined}
-                onChange={(e) => {
-                  const texto = e.target.value.replace(/\n/g, " ");
-                  cambiar((x) => ({ ...x, material: { ...x.material, texto } }));
-                }}
-                data-campo="material"
-                className="min-h-[36px] w-full resize-none rounded-md bg-relleno max-md:min-h-11 max-md:py-2.5 px-3 py-1.5 text-cuerpo text-texto [field-sizing:content] placeholder:text-texto-terciario aria-invalid:ring-2 aria-invalid:ring-rojo"
-              />
+            <li className="mto-pedido-externa" data-campo="material">
+              {pedido ? (
+                <>
+                  <ol>
+                    {pedido.opciones.map((o, i) => (
+                      <li key={o.uid}>
+                        <i>{i + 1}</i>
+                        <b>{o.nombre}</b>
+                      </li>
+                    ))}
+                  </ol>
+                  <Boton variante="gris" tamano="compacto" onClick={() => setPidiendo(true)}>
+                    Cambiar
+                  </Boton>
+                </>
+              ) : (
+                <Boton
+                  variante="primario"
+                  onClick={() => setPidiendo(true)}
+                  data-falta={marca(!f.material.texto.trim()) ? "" : undefined}
+                  data-pedir-material=""
+                >
+                  Pedir material
+                </Boton>
+              )}
             </li>
           ) : null}
         </Lista>
+
+        <PanelPedirMaterial
+          abierto={pidiendo}
+          alCerrar={() => setPidiendo(false)}
+          descripcion={[f.nombre.trim(), f.operacion.texto.trim()].filter(Boolean).join(" · ")}
+          cie9={f.operacion.codigo?.codigo ?? null}
+          contexto={`${f.diagnostico.texto} ${f.operacion.texto}`}
+          borrador={pedido}
+          fuentes={fuentesDePedir(esJefe)}
+          alGuardar={async () => ({ ok: true, valor: null })}
+          alGuardado={(b) => {
+            setPidiendo(false);
+            setPedido(b);
+            claveMaterial.current = "";
+            cambiar((x) => ({
+              ...x,
+              material: {
+                ...x.material,
+                texto: b.opciones[0]?.nombre.slice(0, MATERIAL_MAX) ?? "",
+              },
+            }));
+          }}
+          textoGuardar="Listo"
+        />
 
         <Lista
           titulo="Incapacidad"

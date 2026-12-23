@@ -41,7 +41,12 @@ async function Contenido() {
   return (
     <MarcoPiso activo={RUTA_SOLICITAR_EXTERNA} quien={quien} pantallaCompleta>
       {vigencias ? (
-        <PantallaSolicitud hoy={vigencias.hoy} vigencias={vigencias.vigencias} puedeEnviar />
+        <PantallaSolicitud
+          hoy={vigencias.hoy}
+          vigencias={vigencias.vigencias}
+          puedeEnviar
+          esJefe={quien.esJefe}
+        />
       ) : (
         <Pantalla titulo={TITULO_SOLICITUD}>
           <Aviso tono="error" titulo="No se pudo cargar">
