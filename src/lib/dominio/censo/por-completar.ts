@@ -119,6 +119,19 @@ export function pasoDeLaTarjeta(
   };
 }
 
+/**
+ * Enlace discreto «Actualizar hoy» de la tarjeta (Ángel, 23 dic): solo cuando completar el ingreso
+ * le quitó el lugar en el botón azul. Así nunca sale repetido, ni en el paciente grave.
+ */
+export function enlaceActualizarHoy(
+  f: Parameters<typeof pasoDeLaTarjeta>[0],
+  paso: SiguientePaso,
+): boolean {
+  return (
+    paso.accion === "actualizar_hoy" && pasoDeLaTarjeta(f, paso).accion === "completar_ingreso"
+  );
+}
+
 // ── Contestar ────────────────────────────────────────────────────────────────────────
 
 /** Lo que se guarda de un toque en la hoja (las fotos van por su propia subida). */

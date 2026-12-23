@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { AHORA, filaPrueba } from "./fixtura.test-util";
 import {
   avisosDelIngreso,
+  enlaceActualizarHoy,
   faltanDelIngreso,
   FALTAS_INGRESO,
   ladoContradice,
@@ -102,6 +103,28 @@ describe("el botón azul de la tarjeta", () => {
     expect(boton({ ...evolucion, grave: true, faltan_ingreso: ["lado"] }).accion).toBe(
       "actualizar_hoy",
     );
+  });
+
+  it("enlace «Actualizar hoy»: solo si completar el ingreso le quitó el botón y hoy falta", () => {
+    const enlace = (c: Parameters<typeof filaPrueba>[0]) => {
+      const f = filaPrueba(c);
+      return enlaceActualizarHoy(f, siguientePaso(f, AHORA));
+    };
+    const falta = { ...evolucion, faltan_ingreso: ["lado" as const] };
+    expect(enlace(falta)).toBe(true);
+    // Sin faltantes o grave, ya es el botón azul.
+    expect(enlace(evolucion)).toBe(false);
+    expect(enlace({ ...falta, grave: true })).toBe(false);
+    // Ya actualizado hoy, o con otro paso del día.
+    const hoy = {
+      valor: "sigue_igual" as const,
+      texto: null,
+      creado_en: AHORA.toISOString(),
+      fecha_bitacora: "2026-11-29",
+      hoy: true,
+    };
+    expect(enlace({ ...falta, actualizacion: hoy })).toBe(false);
+    expect(enlace({ ...falta, estado: "listo_para_alta" })).toBe(false);
   });
 
   it("`siguientePaso` no cambia: «Sin actualizar hoy» y el modo siguen contando", () => {

@@ -143,10 +143,20 @@ test("de la marca a la hoja: se completa todo y la marca desaparece", async ({ p
   const ficha = tarjetaPaciente(page, paciente);
   const azul = ficha.getByRole("link", { name: /Completar ingreso · faltan 6/ });
   await expect(azul).toBeVisible({ timeout: 20_000 });
-  await expect(ficha.getByText("Actualizar hoy", { exact: true })).toHaveCount(0);
   const acciones = ficha.locator("[data-acciones-ficha]");
   for (const t of ["Agregar pendiente", "Sale de la unidad", "Egresar"])
-    await expect(acciones.getByText(t, { exact: true })).toBeVisible();
+    await expect(acciones.getByText(t, { exact: true })).toBeInViewport();
+  // «Actualizar hoy» sigue a la mano: un enlace discreto debajo de las acciones, no otro botón.
+  const actualizar = ficha.locator("[data-enlace-actualizar]");
+  await expect(actualizar).toHaveText("Actualizar hoy");
+  await expect(actualizar).toHaveAttribute("href", `/censo/${estancia}/actualizar`);
+  // Con la tarjeta ya quieta (entra con animación): 44 px de toque y debajo de las tres acciones.
+  await expect(async () => {
+    const enlace = (await actualizar.boundingBox())!;
+    const grupo = (await acciones.boundingBox())!;
+    expect(enlace.height).toBeGreaterThanOrEqual(44);
+    expect(enlace.y + enlace.height / 2).toBeGreaterThan(grupo.y + grupo.height);
+  }).toPass({ timeout: 10_000 });
   await expect(ficha.locator("[data-tarjeta-espera]")).toContainText("Asignar cama");
   await esperarHidratacion(azul);
   await azul.click();
@@ -175,6 +185,8 @@ test("de la marca a la hoja: se completa todo y la marca desaparece", async ({ p
   await page.goto(`/censo?paciente=${estancia}`);
   await expect(ficha.getByText("Actualizar hoy", { exact: true })).toBeVisible({ timeout: 20_000 });
   await expect(page.locator("[data-marca-por-completar]")).toHaveCount(0);
+  // Volvió al botón azul: el enlace ya no se repite.
+  await expect(ficha.locator("[data-enlace-actualizar]")).toHaveCount(0);
 });
 
 test("lado ya dicho: se confirma; «Seguir después» deja lo saltado y a la vista", async ({

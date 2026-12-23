@@ -51,6 +51,7 @@ import {
   nacimiento,
   siguientePaso,
   faltanDelIngreso,
+  enlaceActualizarHoy,
   pasoDeLaTarjeta,
   TRATANTE_POR_ELEGIR,
   causaDeDemora,
@@ -1581,6 +1582,17 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
                   : undefined
               }
             />
+            {/* Debajo de todo, para no mover el botón azul ni las acciones: discreto, no otro botón. */}
+            {enlaceActualizarHoy(p, pasoDelDia) ? (
+              <EnlaceTransicion
+                href={rutaSiguientePaso("actualizar_hoy", p.estancia_id) ?? ""}
+                transicion="presentar"
+                data-enlace-actualizar=""
+                className="-my-1 -ml-0.5 inline-flex min-h-11 items-center self-start text-pie font-semibold text-acento"
+              >
+                Actualizar hoy
+              </EnlaceTransicion>
+            ) : null}
           </div>
         </div>
       </div>
