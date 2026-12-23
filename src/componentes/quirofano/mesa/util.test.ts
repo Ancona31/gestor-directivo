@@ -1,3 +1,4 @@
+import { libresEnLaMesa } from "@/lib/dominio/quirofano/mesa/contadores";
 import { describe, expect, it } from "vitest";
 import { HORARIO_DE_FABRICA, aMinutos } from "@/lib/dominio/quirofano/mesa/horario";
 import type {
@@ -12,7 +13,6 @@ import {
   horasCortas,
   MOTIVO_JUNTA,
   MOTIVO_SALA_PROPIA,
-  libresVisibles,
   porQueNoAparta,
   puedeMover,
   puedePonerEn,
@@ -344,7 +344,7 @@ describe("arrastrar en la mesa: las reglas de siempre", () => {
 
   it("sin minutos no quedan libres", () => {
     const t = { ...turno([con(c), libre(2)]), quedanMin: 0 };
-    expect(libresVisibles(t, 2)).toBe(0);
-    expect(libresVisibles({ ...t, quedanMin: 30 }, 2)).toBe(1);
+    expect(libresEnLaMesa(t, 2)).toBe(0);
+    expect(libresEnLaMesa({ ...t, quedanMin: 30 }, 2)).toBe(1);
   });
 });

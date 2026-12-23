@@ -22,3 +22,13 @@ export const hayLugar = (t: {
   turnoCompleto: boolean;
   quedanMin: number;
 }): boolean => t.abierto && !t.turnoCompleto && t.quedanMin > 0;
+
+/**
+ * Los espacios que se pintan: todos si hay lugar; si no, solo los que tienen algo (así nunca queda un
+ * «+» sin tiempo). Lo prestado y libre sigue: su tiempo ya está reservado para quien lo tome.
+ */
+export function espaciosALaVista<
+  E extends { cirugia?: unknown; bloqueo?: unknown; prestamo?: unknown },
+>(t: { abierto: boolean; turnoCompleto: boolean; quedanMin: number; espacios: E[] }): E[] {
+  return hayLugar(t) ? t.espacios : t.espacios.filter((e) => e.cirugia || e.bloqueo || e.prestamo);
+}

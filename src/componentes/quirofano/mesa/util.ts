@@ -14,7 +14,6 @@ import { hhmm, horasDelTurno, textoHoras } from "@/lib/dominio/quirofano/mesa/ca
 import { filasDeTurno } from "@/lib/dominio/quirofano/mesa/espacios";
 import { espacioExtra } from "@/lib/dominio/quirofano/mesa/extra";
 import { permisosMesa } from "@/lib/dominio/quirofano/mesa/permisos";
-import { libresEnLaMesa } from "@/lib/dominio/quirofano/mesa/contadores";
 import { cabe, conNueva, textoQuedan } from "@/lib/dominio/quirofano/mesa/suma";
 import type {
   CirugiaMesa,
@@ -336,14 +335,6 @@ export function evaluarSoltar(
     mensaje: `Cabe · ${textoHoras(r.inicioMin, r.inicioMin + duracionDeTomada(x))}${porAutorizar ? " · quedará por autorizar" : ""}`,
   };
 }
-
-/** Al turno ya no le queda tiempo de sala: no se ofrece ningún «+» (lo puesto ocupa su lugar). */
-export const sinTiempo = (t: TurnoMesa) =>
-  t.quedanMin <= 0 && t.espacios.some((e) => e.cirugia || e.bloqueo);
-
-/** Los espacios libres que se ven en la mesa: los de siempre, y ninguno si ya no queda tiempo. */
-export const libresVisibles = (t: TurnoMesa, n: number) =>
-  sinTiempo(t) ? 0 : libresEnLaMesa(t, n);
 
 export const MENSAJE_NO_CABE = (terminaMin: number, h: HorarioMin) =>
   `No cabe: terminaría a las ${hhmm(terminaMin - 1)} (el turno acaba ${hhmm(h.F)})`;

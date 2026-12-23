@@ -4,7 +4,7 @@ import { ordenarCola } from "./cola";
 import { espaciosDeServicio, libresDeTurno } from "./contadores";
 import { equilibrio, ordenarEquilibrio } from "./equilibrio";
 import { armarEspacios } from "./espacios";
-import { hayLugar, turnoLleno } from "./lleno";
+import { espaciosALaVista, hayLugar, turnoLleno } from "./lleno";
 import { aMinutos, HORARIO_DE_FABRICA } from "./horario";
 import { diaCorto, lugarTexto } from "./textos";
 import type { CirugiaMesa, ItemCola, LecturaMesa, ProtocoloMesa, TurnoMesa } from "./tipos";
@@ -207,6 +207,16 @@ describe("turno lleno (1234)", () => {
     expect(turnoLleno(h, [f(1, 150), f(2, 180)])).toBe(false);
     expect(turnoLleno(h, [{ ...f(1, 330), bloqueo: {} }])).toBe(false);
     expect(hayLugar({ abierto: true, turnoCompleto: false, quedanMin: 0 })).toBe(false);
+  });
+  it("sin minutos se pinta lo puesto y lo prestado libre (su tiempo ya está reservado)", () => {
+    const t = {
+      abierto: true,
+      turnoCompleto: false,
+      quedanMin: 0,
+      espacios: [{ cirugia: {} }, { prestamo: {} }, {}],
+    };
+    expect(espaciosALaVista(t)).toHaveLength(2);
+    expect(espaciosALaVista({ ...t, quedanMin: 15 })).toHaveLength(3);
   });
 });
 
