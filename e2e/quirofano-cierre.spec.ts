@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { colisiones } from "./apoyo/colisiones";
+import { perderLaSiguienteRespuesta } from "./apoyo/red";
 import {
   abrirPorProgramar,
   chipDe,
@@ -484,6 +485,41 @@ test.describe("cierre en el teléfono (390)", () => {
                where c.id = '${cirugia}'`),
       ).toBe(`${elegido}|${e.j.residente}`);
     });
+
+  test("se pierde la respuesta al guardar: no dice que no se guardó y repetir no duplica", async ({
+    page,
+  }) => {
+    const e = await sembrar();
+    const estancia = await pacienteListo(e, `Paciente Prueba Señal ${e.s.sufijo}`, "307");
+    const { cirugia } = programar(e, estancia, "now() - interval '3 hours'");
+    await page.goto(`/e/${await crearEnlacePersona(e.servicioId, e.j.residente)}`);
+    await expect(page).toHaveURL(/\/hoy$/);
+    await page.goto(`/quirofano/cierre/${cirugia}`);
+    await expect(page.getByRole("heading", { level: 1, name: "¿Cómo terminó?" })).toBeVisible();
+    const elegir = (cual: string, nombre: string) =>
+      pregunta(page, cual).getByRole("button", { name: nombre, exact: true }).click();
+    await elegir("planeada", "Sí, esa");
+    await elegir("complicaciones", "No");
+    await pregunta(page, "sangrado").getByRole("button", { name: "200 ml" }).click();
+    await elegir("herida", "Contaminada");
+    await pregunta(page, "sale")
+      .getByRole("button", { name: /^Prealta/ })
+      .click();
+    const guardar = page.locator(".cz-guardar");
+    await expect(guardar).toHaveText(/Guardar$/);
+    const perdida = await perderLaSiguienteRespuesta(page);
+    await guardar.click();
+    await perdida.ocurrio;
+    const cierres = () =>
+      estadoDe(cirugia) +
+      "|" +
+      psql(`select count(*) from public.salidas_operado where cirugia_id = '${cirugia}'`);
+    await expect(page.locator(".cz-g").getByRole("alert")).toContainText("No sabemos si se guardó");
+    expect(cierres()).toBe("realizada|contaminada|mano|1");
+    await guardar.click();
+    await expect(page.getByRole("heading", { name: "Cirugía cerrada" })).toBeVisible();
+    expect(cierres()).toBe("realizada|contaminada|mano|1");
+  });
 
   test("teléfono sin registrar: pide nombre y PIN y abre el cierre", async ({ browser }) => {
     const e = await sembrar();
