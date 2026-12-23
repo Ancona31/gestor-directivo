@@ -38,6 +38,18 @@ export async function pedirMaterial(
 ) {
   return conCaptura((c) => pedido.pedirMaterial(c, destino, carga, version, clave));
 }
+/** «No requiere», cuando nadie ha contestado (la misma respuesta de Piso, 0968). */
+export async function noRequiereMaterial(estanciaId: string) {
+  return conCaptura((c) => pedido.noRequiere(c, estanciaId));
+}
+/** El pedido que se armó en la solicitud de consulta externa, ya creada su cirugía. */
+export async function pedirMaterialDeSolicitud(
+  solicitudId: string,
+  carga: CargaPedido,
+  clave: string,
+) {
+  return conCaptura((c) => pedido.pedirMaterialDeSolicitud(c, solicitudId, carga, clave));
+}
 export async function sistemasParaPedir() {
   return conCaptura((c) => pedido.sistemasParaPedir(c));
 }
@@ -72,7 +84,12 @@ export async function guardarMaterialUsado(
   version: number | null,
   clave: string,
 ) {
-  return conCaptura((c) => usado.guardarMaterialUsado(c, cirugiaId, carga, version, clave));
+  return conCaptura(async (c) => ({
+    ...(await usado.guardarMaterialUsado(c, cirugiaId, carga, version, clave)),
+    // Sin refrescar la página: recién cerrada la cirugía se perdería lo que sigue en pantalla (las fotos
+    // del resultado). Quien lo usa lee de nuevo lo suyo.
+    refrescar: false,
+  }));
 }
 export async function buscarPiezasUsadas(texto: string) {
   return conCaptura((c) => usado.buscarPiezasUsadas(c, texto));

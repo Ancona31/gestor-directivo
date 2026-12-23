@@ -60,18 +60,19 @@ const TRAZO: Record<EstadoPedido, string | null> = {
   no_requiere: null,
 };
 
-/** Lo mismo sin texto, para un bloque chico: una caja con su marca. «No requiere» no lleva nada. */
-export function MarcaMaterial({
-  estado,
-  opcion,
-  nombre,
+function Caja({
+  tono,
+  texto,
+  trazo,
   tamano = 17,
-}: Omit<PropsInsigniaMaterial, "grande"> & { tamano?: number }) {
-  if (estado === "no_requiere") return null;
-  const texto = `Material: ${textoDeEstado(estado, opcion ?? null, nombre ?? null)}`;
-  const trazo = TRAZO[estado];
+}: {
+  tono: TonoMaterial;
+  texto: string;
+  trazo: string | null;
+  tamano?: number;
+}) {
   return (
-    <span className="mto-marca" data-tono={ASPECTO[estado].tono} role="img" aria-label={texto}>
+    <span className="mto-marca" data-tono={tono} role="img" aria-label={texto} data-pista={texto}>
       <svg
         viewBox="0 0 20 20"
         width={tamano}
@@ -94,5 +95,32 @@ export function MarcaMaterial({
         )}
       </svg>
     </span>
+  );
+}
+
+/** «Material: Solicitado», para la burbuja y el lector de pantalla. */
+export const textoDeMarca = (m: Omit<PropsInsigniaMaterial, "grande">): string =>
+  `Material: ${textoDeEstado(m.estado, m.opcion ?? null, m.nombre ?? null)}`;
+
+/** La caja naranja de una cirugía cerrada a la que le falta el material usado. */
+export const MarcaFaltaUsado = ({ tamano }: { tamano?: number }) => (
+  <Caja tono="naranja" texto="Falta material usado" trazo={TRAZO.falta_pedir} tamano={tamano} />
+);
+
+/** Lo mismo sin texto, para un bloque chico: una caja con su marca. «No requiere» no lleva nada. */
+export function MarcaMaterial({
+  estado,
+  opcion,
+  nombre,
+  tamano,
+}: Omit<PropsInsigniaMaterial, "grande"> & { tamano?: number }) {
+  if (estado === "no_requiere") return null;
+  return (
+    <Caja
+      tono={ASPECTO[estado].tono}
+      texto={textoDeMarca({ estado, opcion, nombre })}
+      trazo={TRAZO[estado]}
+      tamano={tamano}
+    />
   );
 }

@@ -33,6 +33,14 @@ export type EstadoPedido =
   "solicitado" | "confirmado" | "sin_existencia" | "falta_pedir" | "no_requiere" | "sin_contestar";
 export type EstadoOpcion = "pendiente" | "confirmada" | "sin_existencia";
 
+/** El estado del material para una lista o un bloque: lo que pintan la insignia y la marca. */
+export interface EstadoEnLista {
+  estado: EstadoPedido;
+  /** La opción confirmada. */
+  opcion: number | null;
+  nombre: string | null;
+}
+
 export interface RenglonPedido {
   tipo: "pieza" | "juego";
   clave: string | null;
