@@ -433,6 +433,15 @@ button.mt-tarj:active {
   font-weight: 750;
 }
 
+/* El calendario y, sobre su borde de abajo, los avisos con «Deshacer». */
+.mt-lienzo {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
 /* ── En el calendario: un libre que no se toma y un lugar guardado ── */
 .mt-quieto {
   display: flex;
@@ -475,12 +484,12 @@ button.mt-tarj:active {
 }
 
 /* ── Renglones de una hoja ── */
-.mt-filas {
+.mt-rens {
   overflow: hidden;
   border-radius: 16px;
   background: color-mix(in srgb, var(--color-texto) 4.5%, transparent);
 }
-.mt-fila {
+.mt-ren {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -493,40 +502,40 @@ button.mt-tarj:active {
   text-align: left;
   text-decoration: none;
 }
-.mt-fila + .mt-fila {
+.mt-ren + .mt-ren {
   border-top: 0.5px solid var(--mt-borde);
 }
-.mt-fila:not([data-quieta]):active {
+.mt-ren:not([data-quieta]):active {
   background: color-mix(in srgb, var(--color-texto) 8%, transparent);
 }
-.mt-fila:focus-visible {
+.mt-ren:focus-visible {
   outline: 2px solid var(--color-foco);
   outline-offset: -2px;
 }
-.mt-fila-ic {
+.mt-ren-ic {
   flex: none;
   color: var(--color-acento);
 }
-.mt-fila-cv {
+.mt-ren-cv {
   flex: none;
   color: var(--color-texto-terciario);
 }
-.mt-fila-t {
+.mt-ren-t {
   display: flex;
-  flex: 1 1 140px;
+  flex: 1 1 110px;
   flex-direction: column;
   line-height: 1.3;
   overflow-wrap: break-word;
 }
-.mt-fila small {
+.mt-ren small {
   color: var(--color-texto-secundario);
   font-size: 13px;
   line-height: 1.3;
 }
-.mt-fila small.mt-falta {
+.mt-ren small.mt-falta {
   color: var(--color-naranja-texto);
 }
-.mt-fila-v {
+.mt-ren-v {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -670,6 +679,9 @@ button.mt-tarj:active {
 .mt-hoja .rq-donadores button {
   min-width: 44px;
   height: 44px;
+}
+.mt-hoja .rq-donadores button[aria-checked="true"] {
+  background: light-dark(var(--color-superficie), #636366);
 }
 .mt-hoja .mesa-sol-motivo,
 .mt-hoja .mesa-sol-acciones button,

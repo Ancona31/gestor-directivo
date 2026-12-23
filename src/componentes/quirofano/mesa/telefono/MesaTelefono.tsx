@@ -720,21 +720,42 @@ export function MesaTelefono({
             </>
           )}
         </div>
-        <CalendarioColegiada
-          semana={semana}
-          vista={vista}
-          dia={dia}
-          activa={activa}
-          moviendo={moviendo}
-          puedeArrastrar={escribe && !ocupado}
-          alDia={irADia}
-          alVista={setVista}
-          alTocarMas={escribe && permisos.apartar ? tocarMas : undefined}
-          alTocarCirugia={(c) => {
-            setError(null);
-            setFichaId(c.programacionId);
-          }}
-        />
+        <div className="mt-lienzo">
+          <CalendarioColegiada
+            semana={semana}
+            vista={vista}
+            dia={dia}
+            activa={activa}
+            moviendo={moviendo}
+            puedeArrastrar={escribe && !ocupado}
+            alDia={irADia}
+            alVista={setVista}
+            alTocarMas={escribe && permisos.apartar ? tocarMas : undefined}
+            alTocarCirugia={(c) => {
+              setError(null);
+              setFichaId(c.programacionId);
+            }}
+          />
+          <Notificacion
+            key={notif?.n ?? 0}
+            visible={!!notif}
+            alCerrar={() => setNotif(null)}
+            titulo={notif?.titulo ?? ""}
+            mensaje={notif?.mensaje}
+            icono={
+              notif?.tono === "rojo" ? "error" : notif?.tono === "naranja" ? "atencion" : "exito"
+            }
+            tono={notif?.tono ?? "verde"}
+            duracion={notif?.deshacer ? 5000 : 3500}
+            posicion="abajo"
+            accion={
+              notif?.deshacer && pila.length
+                ? { etiqueta: "Deshacer", alElegir: deshacer }
+                : undefined
+            }
+          />
+        </div>
+        {/* Los avisos salen justo encima de lo de abajo: no tapan la barra ni los días. */}
         {!escribe ? null : tomada ? (
           <LoTomado
             tomada={tomada}
@@ -897,23 +918,6 @@ export function MesaTelefono({
               },
             },
           ]}
-        />
-        <Notificacion
-          key={notif?.n ?? 0}
-          visible={!!notif}
-          alCerrar={() => setNotif(null)}
-          titulo={notif?.titulo ?? ""}
-          mensaje={notif?.mensaje}
-          icono={
-            notif?.tono === "rojo" ? "error" : notif?.tono === "naranja" ? "atencion" : "exito"
-          }
-          tono={notif?.tono ?? "verde"}
-          duracion={notif?.deshacer ? 5000 : 3500}
-          accion={
-            notif?.deshacer && pila.length
-              ? { etiqueta: "Deshacer", alElegir: deshacer }
-              : undefined
-          }
         />
         <CapaArrastre
           ref={copia}

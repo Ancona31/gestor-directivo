@@ -591,6 +591,16 @@ test("con el dedo: otra sala, otro día, desde la cola; cerrada la junta, por au
   await expect(page.locator("[data-ficha]")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.locator("[data-ficha]")).toHaveCount(0);
+  await dia(page, martes).click();
+  await chip(page, ajena).scrollIntoViewIfNeeded();
+  await chip(page, ajena).click();
+  await expect(page.locator("[data-ficha]").getByRole("button", { name: "Mover" })).toHaveCount(0);
+  await medir(page, "jefe-ficha-ajena", { anchos: [360] });
+  await page.locator("[data-ficha]").getByRole("button", { name: "Pedir este lugar" }).click();
+  const pedir = hoja(page, "Pedir este lugar");
+  await expect(pedir).toContainText("La suya pasaría a");
+  await medir(page, "jefe-pedir-lugar", { anchos: [360] });
+  await cerrar(pedir);
 
   // Con la junta abierta nada se levanta y los libres dicen por qué.
   psql(`update public.colegiada_ciclos set junta_en = now() - interval '5 minutes',

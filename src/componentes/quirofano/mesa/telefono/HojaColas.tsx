@@ -126,18 +126,18 @@ export function HojaColas({
         {con.length ? (
           <div role="group" aria-label="Con lugar" className="mt-colas-g">
             <h3 className="mt-colas-t">Con lugar</h3>
-            <div className="mt-filas">
+            <div className="mt-rens">
               {con.map(({ s, c }) => {
                 const avisos = avisosNaranjas(c);
                 return (
                   <button
                     key={c.programacionId}
                     type="button"
-                    className="mt-fila"
+                    className="mt-ren"
                     onClick={() => alVer(c)}
                     data-mia={c.programacionId}
                   >
-                    <span className="mt-fila-t">
+                    <span className="mt-ren-t">
                       <span>
                         {moderador ? <Siglas servicio={s} /> : null} <b>{quienEs(c.paciente)}</b>
                       </span>
@@ -147,7 +147,7 @@ export function HojaColas({
                         <small className="mt-falta">{avisos.join(" · ")}</small>
                       ) : null}
                     </span>
-                    <span className="mt-fila-v">
+                    <span className="mt-ren-v">
                       {diaCorto(c.fecha)}
                       <small>{lectura.salas.find((x) => x.id === c.salaId)?.nombre}</small>
                       <small>{horasDe(c)}</small>

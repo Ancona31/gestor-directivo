@@ -274,9 +274,9 @@ export function FichaTelefono({
                   : "Ya no está lista: en pantalla grande decides si se queda, se cambia o se libera."}
               </EnPantallaGrande>
             ) : null}
-            <div className="mt-filas">
-              <div className="mt-fila" data-quieta="">
-                <span className="mt-fila-t">{ETIQUETA_TIEMPO_SALA}</span>
+            <div className="mt-rens">
+              <div className="mt-ren" data-quieta="">
+                <span className="mt-ren-t">{ETIQUETA_TIEMPO_SALA}</span>
                 {conDuracion ? (
                   <span className="mt-dur">
                     <button
@@ -306,11 +306,11 @@ export function FichaTelefono({
                     </button>
                   </span>
                 ) : (
-                  <span className="mt-fila-v">{textoDuracion(c.duracionMin)}</span>
+                  <span className="mt-ren-v">{textoDuracion(c.duracionMin)}</span>
                 )}
               </div>
               {conDuracion && minutos !== c.duracionMin ? (
-                <div className="mt-fila" data-quieta="">
+                <div className="mt-ren" data-quieta="">
                   <Boton
                     ancho="completo"
                     cargando={ocupado}
@@ -321,7 +321,7 @@ export function FichaTelefono({
                 </div>
               ) : null}
               {conCompleto ? (
-                <div className="mt-fila" data-quieta="" data-ficha-completo="">
+                <div className="mt-ren" data-quieta="" data-ficha-completo="">
                   <Interruptor
                     className="flex-1"
                     etiqueta="Turno completo"
@@ -351,15 +351,15 @@ export function FichaTelefono({
               }
               alCambiar={() => router.refresh()}
             />
-            <div className="mt-filas">
+            <div className="mt-rens">
               <button
                 type="button"
-                className="mt-fila"
+                className="mt-ren"
                 aria-expanded={mas}
                 onClick={() => setMas((v) => !v)}
                 data-mas-datos=""
               >
-                <span className="mt-fila-t">Más datos</span>
+                <span className="mt-ren-t">Más datos</span>
                 <Icono nombre={mas ? "chevron-arriba" : "chevron-abajo"} tamano={17} />
               </button>
               {mas ? (

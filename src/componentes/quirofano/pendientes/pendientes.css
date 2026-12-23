@@ -1068,4 +1068,9 @@
   .qp-pasos {
     display: none;
   }
+  .qp-sel {
+    height: 44px;
+    border-radius: 12px;
+    font-size: 15px;
+  }
 }

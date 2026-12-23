@@ -50,7 +50,7 @@ export function HojaMas({
             {moderador ? (
               <>
                 <BotonOficial lunes={lectura.lunes} variante="tarjeta" />
-                <div className="mt-filas">
+                <div className="mt-rens">
                   <FilaMenu
                     icono="documento"
                     texto="Actas y enlace público"
@@ -70,7 +70,7 @@ export function HojaMas({
               </>
             ) : null}
             {enlaceSubir || propia ? (
-              <div className="mt-filas">
+              <div className="mt-rens">
                 {enlaceSubir ? (
                   <FilaMenu icono="mas" texto="Anotar cirugía" href={enlaceSubir} />
                 ) : null}
@@ -84,7 +84,7 @@ export function HojaMas({
                 ) : null}
               </div>
             ) : null}
-            <div className="mt-filas">
+            <div className="mt-rens">
               <FilaMenu
                 icono="info"
                 texto="Qué significa cada color"
@@ -108,7 +108,7 @@ export function HojaMas({
 function Leyenda() {
   return (
     <>
-      <div className="mt-filas">
+      <div className="mt-rens">
         {(
           [
             ["matutino", "Matutino"],
@@ -116,38 +116,36 @@ function Leyenda() {
             ["nocturno", "Nocturno"],
           ] as const
         ).map(([t, x]) => (
-          <div key={t} className="mt-fila" data-quieta="">
+          <div key={t} className="mt-ren" data-quieta="">
             <span className="mt-ley" data-turno={t} aria-hidden="true" />
-            <span className="mt-fila-t">{x}</span>
+            <span className="mt-ren-t">{x}</span>
           </div>
         ))}
       </div>
-      <div className="mt-filas">
-        <div className="mt-fila" data-quieta="">
+      <div className="mt-rens">
+        <div className="mt-ren" data-quieta="">
           <span className="mt-ley" data-estado="por_autorizar" aria-hidden="true" />
-          <span className="mt-fila-t">Rayada: cambio por autorizar</span>
+          <span className="mt-ren-t">Rayada: cambio por autorizar</span>
         </div>
-        <div className="mt-fila" data-quieta="">
+        <div className="mt-ren" data-quieta="">
           <span className="mt-pil" data-estado="propuesto">
             Propuesta
           </span>
-          <span className="mt-fila-t">La propone el moderador; falta que la acepten</span>
+          <span className="mt-ren-t">La propone el moderador; falta que la acepten</span>
         </div>
       </div>
-      <div className="mt-filas">
-        <div className="mt-fila" data-quieta="">
-          <Icono nombre="atencion" tamano={21} className="mt-fila-ic" />
-          <span className="mt-fila-t">Tiene un aviso (ver la ficha)</span>
+      <div className="mt-rens">
+        <div className="mt-ren" data-quieta="">
+          <Icono nombre="atencion" tamano={21} className="mt-ren-ic" />
+          <span className="mt-ren-t">Tiene un aviso (ver la ficha)</span>
         </div>
-        <div className="mt-fila" data-quieta="">
-          <Icono nombre="gota" tamano={21} className="mt-fila-ic" />
-          <span className="mt-fila-t">Compromisos de la cirugía</span>
+        <div className="mt-ren" data-quieta="">
+          <Icono nombre="gota" tamano={21} className="mt-ren-ic" />
+          <span className="mt-ren-t">Compromisos de la cirugía</span>
         </div>
-        <div className="mt-fila" data-quieta="">
-          <Icono nombre="candado" tamano={21} className="mt-fila-ic" />
-          <span className="mt-fila-t">
-            Sala de un servicio, o lugar guardado mientras se decide
-          </span>
+        <div className="mt-ren" data-quieta="">
+          <Icono nombre="candado" tamano={21} className="mt-ren-ic" />
+          <span className="mt-ren-t">Sala de un servicio, o lugar guardado mientras se decide</span>
         </div>
       </div>
     </>

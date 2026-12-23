@@ -43,20 +43,20 @@ export function FilaMenu({
 }) {
   const cuerpo = (
     <>
-      <Icono nombre={icono} tamano={21} className="mt-fila-ic" />
-      <span className="mt-fila-t">
+      <Icono nombre={icono} tamano={21} className="mt-ren-ic" />
+      <span className="mt-ren-t">
         {texto}
         {detalle ? <small>{detalle}</small> : null}
       </span>
-      <Icono nombre="chevron-derecha" tamano={15} className="mt-fila-cv" />
+      <Icono nombre="chevron-derecha" tamano={15} className="mt-ren-cv" />
     </>
   );
   return href ? (
-    <EnlaceTransicion href={href} transicion="avanzar" className="mt-fila" {...datos}>
+    <EnlaceTransicion href={href} transicion="avanzar" className="mt-ren" {...datos}>
       {cuerpo}
     </EnlaceTransicion>
   ) : (
-    <button type="button" className="mt-fila" onClick={alTocar} {...datos}>
+    <button type="button" className="mt-ren" onClick={alTocar} {...datos}>
       {cuerpo}
     </button>
   );
