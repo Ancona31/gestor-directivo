@@ -387,3 +387,18 @@ decirle en llano qué se construye, luego la maqueta de todo; no se construye ha
   no admite claves repetidas en la opción): hay que cambiarlo al construir.
 - [Claude] El alambre blando del catálogo (060.046.0315) solo cubre 1.0 a 1.25 mm; no hay de 2.0.
   Preguntado a Ángel.
+
+### Autorización de la maqueta de punta a punta (22-dic, 2.ª vuelta)
+
+- [Ángel] «Autorizo todo», a la pregunta «¿Autorizas la maqueta para empezar a construir, incluido el
+  cambio en Piso?». Manda `docs/maquetas/material-completo.html` (2.ª vuelta). El panel nuevo sustituye
+  el vale de material de texto libre de Piso.
+- [Aceptada] Venían dichas junto con la pregunta: una pieza sin contrato solo avisa y no detiene la
+  confirmación de lo demás (la maqueta aún la detiene: se cambia al construir); en placas se anota el
+  número de orificios, sin lado; el tornillo de bloqueo del DHS pide longitud; si las piezas de una
+  opción son de dos proveedores, confirman los dos.
+- [Aceptada] De la 1.ª vuelta: si al proveedor le falta una pieza de una opción, esa opción cuenta como
+  que no la tiene; opción 2 confirmada con la 1 sin respuesta queda «Solicitado»; al reconfirmar, sus
+  marcas anteriores vienen puestas; el concentrado suma todas las opciones; «No se usó» en el cierre;
+  antes de aplicar un contrato se ven los pedidos que cambian; en la mesa, el material de Argus se lee
+  del pedido.
