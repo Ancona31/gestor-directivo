@@ -937,6 +937,15 @@ export function MiServicioTelefono({
       icono: "imprimir" as const,
       alElegir: () => setHojasFecha(manana),
     },
+    ...(puede
+      ? [
+          {
+            etiqueta: "Cirugías de la semana",
+            icono: "lista" as const,
+            alElegir: () => router.push(enlaceCirugias(lunesVer)),
+          },
+        ]
+      : []),
     {
       etiqueta: "Ver la mesa",
       icono: "cuadricula" as const,
@@ -1041,14 +1050,18 @@ export function MiServicioTelefono({
       />
     </span>
   );
+  // Todas las del servicio en la semana. En el teléfono, un icono junto a Deshacer (con texto, la fila
+  // de Día y Semana pasaba a dos renglones y empujaba los espacios bajo la barra de abajo).
   const verCirugias = puede ? (
     <EnlaceTransicion
       href={enlaceCirugias(lunesVer)}
       transicion="avanzar"
-      className="mst-pill"
+      className={telefono ? "mt-ib" : "mst-pill"}
+      aria-label={telefono ? "Cirugías de la semana" : undefined}
+      data-pista="Cirugías de la semana"
       data-ms-cirugias=""
     >
-      Cirugías
+      {telefono ? <Icono nombre="lista" tamano={20} /> : "Cirugías"}
     </EnlaceTransicion>
   ) : null;
   const botonHoy = (
@@ -1085,6 +1098,7 @@ export function MiServicioTelefono({
         <h1>Mi servicio</h1>
         {info}
         <span className="mst-hueco" />
+        {verCirugias}
         {botonDeshacer}
         {botonMenu}
       </div>
@@ -1095,7 +1109,6 @@ export function MiServicioTelefono({
       </div>
       <div className="mst-fila mst-pills">
         {segmentos}
-        {verCirugias}
         <PendientesMs avisos={datos.avisos} zona={lectura?.zona ?? carga.zona} />
       </div>
     </header>
@@ -1106,10 +1119,10 @@ export function MiServicioTelefono({
         {info}
         {navegar}
         {botonHoy}
+        {verCirugias}
       </div>
       <div className="mst-fila mst-pills">
         {segmentos}
-        {verCirugias}
         {botonCola(false)}
         {urgencias}
         <PendientesMs avisos={datos.avisos} zona={lectura?.zona ?? carga.zona} />
