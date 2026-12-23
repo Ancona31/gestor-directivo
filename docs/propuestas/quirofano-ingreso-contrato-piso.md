@@ -65,10 +65,12 @@ nace en blanco y contestarlas no pisa lo de internamientos anteriores.
 | Crónicas, alergias, anticoagulante | `app.fn_contestar_antecedente(p_estancia, 'cronicas' \| 'alergias' \| 'anticoagulante', p_respuesta text[])` | `{}` = ninguna. Cierra su pendiente. **No devuelve la versión** de la estancia, y crónicas y anticoagulante la mueven: relean `ingresos_por_completar` antes de guardar el lado con `p_version`, o da conflicto (40001) |
 | Imagen de la lesión | `app.fn_preparar_estudio_de_imagen('rx_lesion', p_estancia)` da el pendiente; `app.fn_cerrar_estudio_de_imagen(p_pendiente, 'fotos' \| 'sin_estudio' \| 'no_aplica', p_motivo, p_texto)` | `fotos` y `no_aplica` lo cierran. `sin_estudio` (motivo `urgencia`, `tomando` u `otro`) deja el pendiente abierto, como hoy, pero ya no cuenta como falta |
 | Cama | `app.fn_cambiar_cama` | No está en `faltan`: es la espera de cama de siempre |
-| Tratante por elegir | `app.fn_reasignar_medico_tratante(p_estancia, p_medico)` | **Solo la puede usar el jefe.** `app.fn_asignar_tratante_rol(p_estancia)` la usa cualquiera, pero lo pone el rol, no se elige |
+| Tratante por elegir | `app.fn_reasignar_medico_tratante(p_estancia, p_medico)` | Jefe siempre; los demás, solo si está vacío (cambio de Piso, abajo). `app.fn_asignar_tratante_rol(p_estancia)` la usa cualquiera, pero lo pone el rol, no se elige |
 
-**Decisión de Piso:** si los residentes también van a elegir al tratante vacío, hace falta que
-`fn_reasignar_medico_tratante` lo permita cuando `medico_tratante_id` es nulo. Quirófano no la toca.
+**Decidido por Ángel (23-dic):** un residente puede elegir al tratante solo cuando está vacío («Sí, si está
+vacío»); cambiar uno ya puesto sigue siendo solo del jefe. Lo construye Piso en
+`fn_reasignar_medico_tratante` (hoy, 42501 para quien no es jefe). La condición va en la base y con la fila
+bloqueada, para que dos residentes a la vez no se pisen: el segundo ya no la encuentra vacía.
 
 **Consecuencia:** en cuanto Piso guarda cualquiera de estos datos o pone cama, el jefe ya no puede anular el
 cierre desde Quirófano: primero retira ese ingreso con `app.fn_retirar_por_error`. Haber visto un pendiente no

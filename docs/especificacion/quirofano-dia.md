@@ -81,7 +81,9 @@ Al guardar el cierre de una cirugía de consulta externa:
 - **Ya estaba internado aquí:** la cirugía se liga a ese ingreso, que conserva a su tratante, y se pregunta
   «¿Cómo sale?». **Internado en otro servicio:** se cierra sin crear otro ingreso y Piso se entera.
 - **Médico tratante** (22-dic): quien pidió la cirugía; si no puede ser tratante, quien operó, si es médico
-  de base; si tampoco, entra igual con el tratante por elegir. Nunca queda quien llenó el cierre.
+  de base; si tampoco, entra igual con el tratante por elegir. Nunca queda quien llenó el cierre. En Piso,
+  un residente puede elegirlo solo si está vacío («Sí, si está vacío»); cambiar uno ya puesto es solo del
+  jefe.
 - **El lado** se pregunta en la solicitud de consulta externa cuando el diagnóstico lo admite. Nunca se
   deduce en silencio: si falta, queda en blanco y Piso lo completa.
 - Después de cerrar se puede cambiar: «Se quedó internado», o «No se quedó, se fue a casa», que retira el
