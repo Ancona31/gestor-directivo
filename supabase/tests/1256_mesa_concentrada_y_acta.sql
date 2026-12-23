@@ -274,8 +274,8 @@ begin
   assert x -> 'diagnostico' = '{"codigo": "N20.0", "texto": "Litiasis renal ficticia"}'::jsonb, x::text;
   assert x ->> 'cirujano' = 'Dr. Prueba Ficticio' and x ->> 'estado' = 'apartada', x::text;
   assert not (x ->> 'turnoCompleto')::boolean, x::text;
-  -- Un servicio sin Argus no guarda (todavía) de dónde viene: nula, sin inventarla.
-  assert x -> 'procedencia' = 'null'::jsonb or x ->> 'procedencia' in ('piso', 'externa', 'urgencia'), x::text;
+  -- Un servicio sin Argus que no anotó de dónde viene: nula, sin inventarla.
+  assert x -> 'procedencia' = 'null'::jsonb and x -> 'cama' = 'null'::jsonb, x::text;
   -- 330 min llenan el vespertino (15:00–20:30) sin marcarlo: cuenta como completo.
   assert (pg_temp.fila(r, pg_temp.k('q2')) ->> 'turnoCompleto')::boolean, r::text;
 
@@ -303,6 +303,30 @@ begin
   assert pg_temp.error_de(format('select app.mesa_cirugias(%L)', pg_temp.d(0))) like '42501:%';
   perform pg_temp.como(pg_temp.u('d5'));
   assert pg_temp.error_de(format('select app.mesa_cirugias(%L)', pg_temp.d(0))) like '42501:%';
+end $$;
+
+-- Con la columna de 1252 (programación oficial), la que anotó el servicio: externo o su cama.
+reset role;
+create or replace function pg_temp.poner_procedencia(prog uuid, v text) returns void
+language plpgsql security definer as $$
+begin
+  execute format('update public.cirugias_otros_servicios set procedencia = %L where id = %L', v,
+                 (select p.cirugia_otro_id from public.programaciones_quirofano p where p.id = prog));
+end $$;
+alter table public.cirugias_otros_servicios add column if not exists procedencia text;
+grant execute on all functions in schema pg_temp to public;
+set local role authenticated;
+do $$
+declare
+  x jsonb;
+begin
+  perform pg_temp.como(pg_temp.u('da'));
+  perform pg_temp.poner_procedencia(pg_temp.k('q1'), 'Cama 302 B');
+  x := pg_temp.fila(app.mesa_cirugias(pg_temp.d(0)), pg_temp.k('q1'));
+  assert x ->> 'procedencia' = 'piso' and x ->> 'cama' = '302 B', x::text;
+  perform pg_temp.poner_procedencia(pg_temp.k('q1'), 'Externo');
+  x := pg_temp.fila(app.mesa_cirugias(pg_temp.d(0)), pg_temp.k('q1'));
+  assert x ->> 'procedencia' = 'externa' and x -> 'cama' = 'null'::jsonb, x::text;
 end $$;
 
 -- ── 2. El acta: versión 2, con cirujano, edad y turnos abiertos ────────────────────────────────

@@ -209,8 +209,8 @@ Va por bloques, con el mismo cálculo, y solo con las salas propias del servicio
   al elegir. En angosto, en una hoja. Se quitan con un toque.
 - **Estados:** apartada, propuesta, programada, por autorizar, operada y suspendida (con su motivo). Lo
   desprogramado, cancelado o anulado no sale.
-- **Procedencia:** piso (con cama), consulta externa o urgencia, de la cirugía. Un servicio sin Argus que no la
-  registró dice «Sin dato»; no se deduce.
+- **Procedencia:** piso (con cama), consulta externa o urgencia, de la cirugía. De un servicio sin Argus, la que
+  anotó en su formulario (externo o su cama, 1252); si no la anotó, «Sin dato»; no se deduce.
 - La vista de los servicios lado a lado con el Equilibrio sigue en «Resumen», dentro de «Todos»; durante la
   junta «Todos» abre ahí. `_solicitudes/Concentrado.tsx` es otra cosa y no cambió.
 

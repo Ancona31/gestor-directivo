@@ -9,8 +9,9 @@
 --    cancelado o anulado no sale.
 --  · Diagnóstico y procedimiento: el código y lo que escribió el médico; nunca el nombre del catálogo.
 --  · Procedencia: de Argus, la de la cirugía (piso, externa o urgencia). De un servicio sin Argus, lo que
---    diga su registro (columna «procedencia» de cirugias_otros_servicios, cuando exista); si no, nula
---    («Sin dato»). No se infiere.
+--    diga su registro: «Externo» o «Cama 302» en cirugias_otros_servicios.procedencia (1252, de la
+--    programación oficial). Se lee con to_jsonb para no depender de que esa columna ya exista: mientras
+--    no esté, o si el servicio no la anotó, nula («Sin dato»). No se infiere.
 --  · Turno completo: la regla única (app.mesa_horas: marcado, o una sola cirugía que lo llena).
 --
 -- Varias unidades: la sesión en la primera línea; cada búsqueda filtra por su unidad.
@@ -101,8 +102,9 @@ begin
       union all
       select o.paciente_nombre, o.nss, o.agregado, substring(o.agregado from '^[0-9]([MF])'), o.edad::integer,
              o.diagnostico_cie10, o.diagnostico_texto, o.procedimiento_cie9, o.procedimiento_texto, o.cirujano_nombre,
-             case when to_jsonb(o) ->> 'procedencia' in ('piso', 'externa', 'urgencia') then to_jsonb(o) ->> 'procedencia' end,
-             to_jsonb(o) ->> 'cama', false
+             case when to_jsonb(o) ->> 'procedencia' = 'Externo' then 'externa'
+                  when to_jsonb(o) ->> 'procedencia' ~ '^Cama ' then 'piso' end,
+             substring(to_jsonb(o) ->> 'procedencia' from '^Cama (.+)$'), false
         from public.cirugias_otros_servicios o
        where o.id = p.cirugia_otro_id and o.unidad_id = v_unidad
     ) d;
