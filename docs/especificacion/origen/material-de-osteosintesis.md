@@ -362,3 +362,15 @@ decirle en llano qué se construye, luego la maqueta de todo; no se construye ha
   marcado «Falta material usado» hasta que alguien lo complete.
 - [Ángel] Vale impreso: «Un vale con las opciones». Una sola solicitud por paciente con sus opciones
   en orden, impresa al pedir.
+
+### Correcciones a la 1.ª vuelta de la maqueta de punta a punta (22-dic)
+
+- [Ángel] Longitudes al cierre: «además del calibre hay medidas de longitud, dichas medidas de longitud
+  tendrán que ponerse a mano al completar la cirugía». Se captura en el cierre, por pieza usada:
+  medida y cuántas. Sustituye lo de dejar la medida solo para la hoja de consumo de Administrativo.
+- [Ángel] Al elegir una plantilla, «que la plantilla agregue todo de golpe, ej. Sistema DHS que incluye
+  placa con barril corto, tornillo deslizante, tornillo de bloqueo de DHS, clavos K 2.0 mm y
+  tornillería 4.5 mm, para no tener que agregar una por una».
+- [Claude] Consecuencia: entra todo puesto y se quita lo que no se quiera. Cantidad y complemento
+  siguen vacíos (la plantilla no manda sobre el médico) y dejan de ser condición para pedir.
+- [Claude] Las otras dos placas del DHS (135° estándar y 150°) quedan opcionales, a un toque.
