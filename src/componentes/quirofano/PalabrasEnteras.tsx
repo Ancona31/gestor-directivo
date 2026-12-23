@@ -1,7 +1,7 @@
 import { Fragment } from "react";
 
 /**
- * Un nombre cuyas palabras no se parten: «Hernández-Villanueva» baja entera al siguiente renglón en
+ * Un texto cuyas palabras no se parten: «Hernández-Villanueva» o «L4-L5» baja entera al siguiente renglón en
  * vez de cortarse en su guion (regla de colisiones del jefe en el teléfono).
  */
 export function PalabrasEnteras({ texto }: { texto: string }) {

@@ -512,7 +512,10 @@ test.describe("«Mi servicio» con todo lo de la etapa 3, sin choques", () => {
           // QY: urgencias y «sin cierre» son botones compactos con su hoja: abierta, sin choques.
           for (const [boton, hoja] of [
             ["[data-boton-urgencias]", "Urgencias de la guardia"],
-            ["[data-sin-cierre]", "Sin cierre registrado"],
+            // En el teléfono, la campana junta lo que falta de cierre y de código.
+            ancho < 700
+              ? ["[data-ms-pendientes]", "Pendientes de quirófano"]
+              : ["[data-sin-cierre]", "Sin cierre registrado"],
           ] as const) {
             if (!(await page.locator(boton).count())) continue;
             await page.locator(boton).filter({ visible: true }).first().click();

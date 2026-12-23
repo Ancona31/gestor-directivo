@@ -2,6 +2,7 @@
 
 import type { CSSProperties } from "react";
 import { Icono } from "@/componentes/ui";
+import { PalabrasEnteras } from "../PalabrasEnteras";
 import { altoDeMinutos } from "./logica";
 import type { TarjetaCal } from "./tipos";
 import "./telefono.css";
@@ -44,8 +45,14 @@ export function Tarjeta({ t, suelta = false }: { t: TarjetaCal; suelta?: boolean
         ) : null}
       </span>
       <b className="qt-tar-n">{t.titulo}</b>
-      {t.diagnostico ? <span className="qt-tar-d">{t.diagnostico}</span> : null}
-      <span className="qt-tar-p">{t.cirugia}</span>
+      {t.diagnostico ? (
+        <span className="qt-tar-d">
+          <PalabrasEnteras texto={t.diagnostico} />
+        </span>
+      ) : null}
+      <span className="qt-tar-p">
+        {typeof t.cirugia === "string" ? <PalabrasEnteras texto={t.cirugia} /> : t.cirugia}
+      </span>
     </>
   );
   const comunes = {
