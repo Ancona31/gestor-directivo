@@ -10,6 +10,7 @@ import type {
   GrupoContrato,
   GrupoDisponible,
 } from "@/lib/material/contratos";
+import type { PedidoQueCambia } from "@/lib/material/pedido";
 import { conJefe } from "../_comun/conJefe";
 
 /**
@@ -71,6 +72,27 @@ export async function guardarContrato(
   version: unknown,
 ): Promise<Resultado<FichaEmpresa>> {
   return conJefe((cliente) => casos.guardarContrato(cliente, id, empresaId, datos, version));
+}
+
+/** Antes de guardar un contrato: qué pedidos abiertos cambiarían (no queda nada hecho). */
+export async function ensayarContrato(
+  empresaId: unknown,
+  proveedor: DatosProveedor | null,
+  contrato: DatosContrato,
+  grupos: unknown,
+): Promise<Resultado<PedidoQueCambia[]>> {
+  return conJefe((cliente) =>
+    casos.ensayarContrato(cliente, empresaId, proveedor, contrato, grupos),
+  );
+}
+
+/** Lo mismo antes de agregar grupos o de «Pasarlo a este proveedor». */
+export async function ensayarGrupos(
+  contratoId: unknown,
+  grupos: unknown,
+  version: unknown,
+): Promise<Resultado<PedidoQueCambia[]>> {
+  return conJefe((cliente) => casos.ensayarGrupos(cliente, contratoId, grupos, version));
 }
 
 /** Grupos a mano en un contrato que ya existe (o piezas a un grupo que ya está, por su nombre). */

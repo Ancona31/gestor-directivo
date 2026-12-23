@@ -1,0 +1,356 @@
+"use client";
+
+import { useState } from "react";
+import { Boton, Icono, Modal } from "@/componentes/ui";
+import {
+  agregarUsada,
+  avisoFueraDeRango,
+  borradorDeUsado,
+  cambiarMedida,
+  cambiarUsada,
+  cargaDeUsado,
+  elegirOpcion,
+  faltaDeUsado,
+  fueraDeRango,
+  noSeUso,
+  seDijo,
+  sumarMedidas,
+  totalUsadas,
+  unidadCorta,
+  type BorradorUsado,
+  type MaterialUsadoVista,
+  type PiezaUsada,
+} from "@/lib/material/usado";
+import { siFallaLaAccion } from "@/lib/navegacion/acciones";
+import { BuscadorDePiezas } from "./Buscador";
+import { claveDeEnvio, SIN_CONEXION, type FuentesDeUsado } from "./fuentes";
+import "./material.css";
+
+/**
+ * Anotar el material usado, para poner dentro de otra pantalla (el cierre): controlado, sin botón de
+ * guardar. Qué opción se usó o «No se usó»; de cada pieza, sus medidas a mano (longitud en mm;
+ * orificios en placas) y cuántas de cada una. Nunca impide guardar.
+ */
+export function CapturaMaterialUsado({
+  vista,
+  valor,
+  alCambiar,
+  piezas,
+}: {
+  vista: MaterialUsadoVista;
+  valor: BorradorUsado;
+  alCambiar: (b: BorradorUsado) => void;
+  piezas: FuentesDeUsado["piezas"];
+}) {
+  const [agregando, setAgregando] = useState(false);
+  const b = valor;
+  return (
+    <div className="mto">
+      <div className="mto-usado" data-material-usado="">
+        {vista.opciones.length ? null : <p className="mto-mini">No se pidió material.</p>}
+        <div className="mto-cual" role="group" aria-label="¿Cuál se usó?">
+          {vista.opciones.map((o) => (
+            <button
+              key={o.id}
+              type="button"
+              aria-pressed={!b.noSeUso && b.opcionId === o.id}
+              onClick={() => b.opcionId !== o.id && alCambiar(elegirOpcion(b, o))}
+            >
+              <b>{o.nombre}</b>
+              <small>
+                Opción {o.orden}
+                {o.confirmada ? " · confirmada" : ""}
+              </small>
+            </button>
+          ))}
+          <button
+            type="button"
+            aria-pressed={b.noSeUso}
+            onClick={() => {
+              setAgregando(false);
+              alCambiar(noSeUso());
+            }}
+          >
+            <b>No se usó</b>
+            <small>Ningún implante</small>
+          </button>
+        </div>
+        {b.piezas.length ? (
+          <div className="mto-grupo">
+            {b.piezas.map((p, i) => (
+              <Usada
+                key={p.uid}
+                p={p}
+                juego={p.juego && p.juego !== b.piezas[i - 1]?.juego ? p.juego : null}
+                alCambiar={(c) => alCambiar(cambiarUsada(b, p.uid, c))}
+              />
+            ))}
+          </div>
+        ) : null}
+        {b.noSeUso ? null : agregando ? (
+          <BuscadorDePiezas
+            buscar={piezas}
+            nombre={(p) => p.nombre}
+            ya={new Set(b.piezas.filter((p) => !p.medida).map((p) => p.clave))}
+            enfocar
+            alElegir={(p) => {
+              alCambiar(agregarUsada(b, p));
+              setAgregando(false);
+            }}
+          />
+        ) : (
+          <button type="button" className="mto-agregar" onClick={() => setAgregando(true)}>
+            <Icono nombre="mas" tamano={16} grosor={2.4} />
+            Agregar del catálogo
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Usada({
+  p,
+  juego,
+  alCambiar,
+}: {
+  p: PiezaUsada;
+  /** Encabezado cuando empieza un juego. */
+  juego: string | null;
+  alCambiar: (c: Partial<Pick<PiezaUsada, "usada" | "cantidad" | "medidas">>) => void;
+}) {
+  const [escrito, setEscrito] = useState("");
+  const u = unidadCorta(p);
+  const aviso = avisoFueraDeRango(p);
+  const n = p.cantidad ?? 0;
+
+  function sumar() {
+    if (!p.pide) return;
+    const medidas = sumarMedidas(p.medidas, escrito, p.pide);
+    setEscrito("");
+    if (medidas.length) alCambiar({ medidas, usada: true });
+  }
+
+  return (
+    <>
+      {juego ? <div className="mto-juego">{juego}</div> : null}
+      <div className="mto-us" data-usada={p.usada || undefined} data-clave={p.clave}>
+        <button
+          type="button"
+          role="checkbox"
+          aria-checked={p.usada}
+          aria-label={`Se usó ${p.nombre}`}
+          className="mto-palomita"
+          onClick={() => alCambiar(p.usada ? { usada: false, medidas: [] } : { usada: true })}
+        >
+          {p.usada ? <Icono nombre="cheque" tamano={17} grosor={2.8} /> : null}
+        </button>
+        <span className="mto-us-d">
+          {p.nombre}
+          <small>
+            {[
+              p.clave,
+              p.pedida ? `pedido ${p.pedida}` : null,
+              p.min !== null
+                ? `${p.min} a ${p.max} ${p.pide === "orificios" ? "orificios" : "mm"}`
+                : null,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </small>
+        </span>
+        {p.pide ? (
+          <span className="mto-us-e">
+            <input
+              type="text"
+              inputMode="decimal"
+              enterKeyHint="done"
+              autoComplete="off"
+              maxLength={40}
+              value={escrito}
+              placeholder={u}
+              aria-label={
+                p.pide === "mm"
+                  ? `Longitud en milímetros de ${p.nombre}`
+                  : `Número de orificios de ${p.nombre}`
+              }
+              onChange={(e) => setEscrito(e.target.value)}
+              // Lo tecleado no se pierde si se toca otra cosa.
+              onBlur={sumar}
+              onKeyDown={(e) => {
+                if (e.key !== "Enter") return;
+                e.preventDefault();
+                sumar();
+              }}
+            />
+            <button
+              type="button"
+              aria-label={`Agregar la medida de ${p.nombre}`}
+              title="Agregar"
+              // Sin quitarle el foco al campo: se siguen tecleando medidas.
+              onPointerDown={(e) => e.preventDefault()}
+              onClick={sumar}
+            >
+              <Icono nombre="mas" tamano={18} grosor={2.4} />
+            </button>
+          </span>
+        ) : (
+          <span className="mto-cuantas" role="group" aria-label={`Cuántas: ${p.nombre}`}>
+            <button
+              type="button"
+              aria-label="Una menos"
+              disabled={!p.usada || !n}
+              onClick={() =>
+                alCambiar(n > 1 ? { cantidad: n - 1 } : { usada: false, cantidad: null })
+              }
+            >
+              <Icono nombre="menos" tamano={16} grosor={2.4} />
+            </button>
+            <output data-vacio={p.usada ? undefined : ""}>{p.usada ? n : "—"}</output>
+            <button
+              type="button"
+              aria-label="Una más"
+              disabled={n >= 99}
+              onClick={() => alCambiar({ usada: true, cantidad: p.usada ? n + 1 : n || 1 })}
+            >
+              <Icono nombre="mas" tamano={16} grosor={2.4} />
+            </button>
+          </span>
+        )}
+        {p.medidas.length ? (
+          <span className="mto-meds">
+            {p.medidas.map((m) => (
+              <span
+                key={m.valor}
+                className="mto-med"
+                data-fuera={fueraDeRango(p, m.valor) || undefined}
+              >
+                <b>
+                  {m.valor} {u}
+                </b>
+                <button
+                  type="button"
+                  aria-label={`Uno menos de ${m.valor}`}
+                  disabled={m.cantidad < 2}
+                  onClick={() =>
+                    alCambiar({ medidas: cambiarMedida(p.medidas, m.valor, m.cantidad - 1) })
+                  }
+                >
+                  <Icono nombre="menos" tamano={14} grosor={2.6} />
+                </button>
+                <span>×{m.cantidad}</span>
+                <button
+                  type="button"
+                  aria-label={`Uno más de ${m.valor}`}
+                  onClick={() =>
+                    alCambiar({ medidas: cambiarMedida(p.medidas, m.valor, m.cantidad + 1) })
+                  }
+                >
+                  <Icono nombre="mas" tamano={14} grosor={2.6} />
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Quitar ${m.valor}`}
+                  onClick={() => alCambiar({ medidas: cambiarMedida(p.medidas, m.valor, 0) })}
+                >
+                  <Icono nombre="cruz" tamano={13} grosor={2.4} />
+                </button>
+              </span>
+            ))}
+            <span className="mto-total">Total {totalUsadas(p)}</span>
+          </span>
+        ) : p.usada && p.pide ? (
+          <span className="mto-meds mto-falta">
+            {p.pide === "mm" ? "Falta la longitud" : "Faltan los orificios"}
+          </span>
+        ) : null}
+        {aviso ? <span className="mto-meds mto-falta">{aviso}</span> : null}
+      </div>
+    </>
+  );
+}
+
+/** «Material usado» en su propia hoja: para completarlo después desde donde haga falta. */
+export function HojaMaterialUsado({
+  abierto,
+  alCerrar,
+  vista,
+  fuentes,
+  alGuardado,
+}: {
+  abierto: boolean;
+  alCerrar: () => void;
+  vista: MaterialUsadoVista;
+  fuentes: FuentesDeUsado;
+  alGuardado: (v: MaterialUsadoVista) => void;
+}) {
+  const [b, setB] = useState(() => borradorDeUsado(vista));
+  const [antes, setAntes] = useState({ abierto, version: vista.version });
+  const [clave, setClave] = useState("");
+  const [guardando, setGuardando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (abierto !== antes.abierto || vista.version !== antes.version) {
+    setAntes({ abierto, version: vista.version });
+    if (abierto) {
+      setB(borradorDeUsado(vista));
+      setError(null);
+    }
+  }
+  const falta = seDijo(b) ? faltaDeUsado(b) : [];
+
+  async function guardar() {
+    const k = clave || claveDeEnvio();
+    setClave(k);
+    setGuardando(true);
+    setError(null);
+    const r = await fuentes
+      .guardar(cargaDeUsado(b), vista.version, k)
+      .catch(siFallaLaAccion(SIN_CONEXION));
+    setGuardando(false);
+    if (!r.ok) return setError(r.error);
+    setClave("");
+    alGuardado(r.valor);
+  }
+
+  return (
+    <Modal
+      abierto={abierto}
+      alCerrar={alCerrar}
+      cerrarConVelo={false}
+      titulo="Material usado"
+      descripcion={vista.paciente}
+      acciones={
+        <>
+          {error ? (
+            <p className="mto-error text-center" role="alert">
+              {error}
+            </p>
+          ) : falta.length ? (
+            <p className="mto-falta text-center" role="status">
+              Se puede guardar así. Falta: {falta.join(", ")}
+            </p>
+          ) : null}
+          <Boton
+            tamano="grande"
+            disabled={!seDijo(b)}
+            cargando={guardando}
+            textoCargando="Guardando…"
+            onClick={() => void guardar()}
+          >
+            Guardar
+          </Boton>
+        </>
+      }
+    >
+      <CapturaMaterialUsado
+        vista={vista}
+        valor={b}
+        alCambiar={(x) => {
+          setClave("");
+          setB(x);
+        }}
+        piezas={fuentes.piezas}
+      />
+    </Modal>
+  );
+}

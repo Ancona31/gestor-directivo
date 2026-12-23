@@ -28,7 +28,14 @@ import {
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { useCambios } from "../../../jefatura/_componentes/useCambios";
 import { BotonPoner, BuscadorDePiezas, CampoBusqueda } from "../sistemas/piezas";
-import { agregarContrato, agregarGrupos, leerGruposDisponibles } from "./acciones";
+import {
+  agregarContrato,
+  agregarGrupos,
+  ensayarContrato,
+  ensayarGrupos,
+  leerGruposDisponibles,
+} from "./acciones";
+import { useAntesDeAplicar } from "./PedidosQueCambian";
 import type { GrupoParaContrato } from "@/lib/datos/material/contratos";
 import type { ContratoParaGrupos } from "./FichaEmpresa";
 import { FormContrato, FormProveedor, Grupo } from "./piezas";
@@ -107,6 +114,7 @@ export function AltaContrato({
   const [elegidos, setElegidos] = useState<Record<string, { pasar: boolean }>>({});
   const [nuevos, setNuevos] = useState<GrupoNuevo[]>([]);
   const { guardar, ocupado, avisos } = useCambios();
+  const { antesDeAplicar, revisando, dialogo } = useAntesDeAplicar();
 
   const errorProveedor = errorDeProveedor(proveedor);
   const errorContrato = errorDeContrato(contrato);
@@ -176,6 +184,22 @@ export function AltaContrato({
         pasar: n.pasar === true,
       })),
     ];
+    // «Pasarlo a este proveedor» y todo lo que se guarda aquí: primero, los pedidos que cambian.
+    antesDeAplicar(
+      () =>
+        modo.tipo === "grupos"
+          ? ensayarGrupos(modo.contrato.id, lista, modo.contrato.version)
+          : ensayarContrato(
+              modo.tipo === "contrato" ? modo.empresaId : null,
+              modo.tipo === "nuevo" ? proveedor : null,
+              contrato,
+              lista,
+            ),
+      () => aplicar(lista),
+    );
+  }
+
+  function aplicar(lista: GrupoParaContrato[]) {
     const grupos = plural(lista.length, "grupo", "grupos");
     guardar(
       () =>
@@ -213,6 +237,7 @@ export function AltaContrato({
         {modo.tipo === "nuevo" ? "Proveedores" : modo.empresa}
       </button>
       <h2 className="sr-only">{titulo}</h2>
+      {dialogo}
       {visibles.length > 1 ? (
         <ol
           aria-label="Pasos"
@@ -373,8 +398,8 @@ export function AltaContrato({
                   tamano="grande"
                   onClick={() => guardarTodo(disponibles)}
                   disabled={cuantos === 0}
-                  cargando={ocupado}
-                  textoCargando="Guardando…"
+                  cargando={ocupado || revisando}
+                  textoCargando={revisando ? "Revisando pedidos…" : "Guardando…"}
                 >
                   Guardar
                 </Boton>

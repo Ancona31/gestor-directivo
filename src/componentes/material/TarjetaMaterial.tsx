@@ -1,0 +1,424 @@
+"use client";
+
+import { useState } from "react";
+import { HojaImprimirPDF } from "@/componentes/impresion/HojaImprimirPDF";
+import { Boton, Icono, Modal } from "@/componentes/ui";
+import {
+  notaDePedido,
+  sinContratoDe,
+  textoDePedido,
+  type EstadoPedido,
+  type OpcionPedida,
+  type PedidoMaterial,
+  type RenglonPedido,
+} from "@/lib/material/pedido";
+import { siFallaLaAccion } from "@/lib/navegacion/acciones";
+import { InsigniaMaterial } from "./InsigniaMaterial";
+import { SIN_CONEXION, type MarcarOpcion } from "./fuentes";
+import "./material.css";
+
+export interface PropsTarjetaMaterial {
+  pedido: PedidoMaterial;
+  /** «Tomás Prueba Uc». */
+  paciente: string;
+  /** Pedir o cambiar (abre el panel). Sin esto, la tarjeta es de solo lectura. */
+  alPedir?: () => void;
+  /** «No requiere», cuando nadie ha contestado (lo guarda quien la usa). */
+  alNoRequerir?: () => void;
+  /** Jefatura: confirmar a mano. */
+  alMarcar?: MarcarOpcion;
+  /** El PDF del vale (`rutaDelVale`). Sin esto no se imprime. */
+  rutaVale?: string;
+}
+
+/** Dónde vive el vale de una cirugía o de un paciente. */
+export const rutaDelVale = (d: { cirugiaId: string } | { estanciaId: string }): string =>
+  "cirugiaId" in d
+    ? `/api/material/vale?cirugia=${d.cirugiaId}`
+    : `/api/material/vale?estancia=${d.estanciaId}`;
+
+const ESTADO_OPCION: Record<OpcionPedida["estado"], { estado: EstadoPedido; texto?: string }> = {
+  confirmada: { estado: "confirmado" },
+  sin_existencia: { estado: "sin_existencia" },
+  pendiente: { estado: "solicitado" },
+};
+
+/**
+ * La tarjeta «Material» de una cirugía o de un paciente: el estado, cada opción con lo que se sabe de
+ * ella y, a un toque, ver las piezas, imprimir el vale y cambiar. La jefatura ve además quién trae
+ * cada opción, lo que nadie trae por contrato y puede confirmar a mano.
+ */
+export function TarjetaMaterial({
+  pedido: p,
+  paciente,
+  alPedir,
+  alNoRequerir,
+  alMarcar,
+  rutaVale,
+}: PropsTarjetaMaterial) {
+  const [viendo, setViendo] = useState(false);
+  const [marcando, setMarcando] = useState(false);
+  const nota = notaDePedido(p);
+  const sinContrato = sinContratoDe(p);
+  const pedir = p.abierto ? alPedir : undefined;
+  const mano = p.esJefe && p.abierto && alMarcar && p.opciones.length > 0;
+  const marcada = p.opciones.some((o) => o.aMano);
+  const pedido = p.opciones.length > 0;
+  // La nota es una por proveedor para todo el pedido: se enseña donde explica un «no», no en cada opción.
+  const dichas = new Set(
+    p.opciones.flatMap((o) =>
+      o.respuestas.flatMap((r) => (r.estado === "sin_existencia" && r.nota ? [r.nota] : [])),
+    ),
+  );
+
+  return (
+    <div className="mto">
+      <section className="mto-tarjeta" aria-label="Material" data-tarjeta-material={p.estado}>
+        <header>
+          <InsigniaMaterial
+            grande
+            estado={p.estado}
+            opcion={p.opcionConfirmada}
+            nombre={p.opciones.find((o) => o.orden === p.opcionConfirmada)?.nombre}
+          />
+          <span className="mto-acciones">
+            {pedido ? (
+              <>
+                <button
+                  type="button"
+                  className="mto-icono"
+                  aria-label="Ver las piezas pedidas"
+                  title="Ver las piezas pedidas"
+                  onClick={() => setViendo(true)}
+                >
+                  <Icono nombre="lista" tamano={19} />
+                </button>
+                {rutaVale ? <ImprimirVale ruta={rutaVale} paciente={paciente} /> : null}
+                {pedir ? (
+                  <button
+                    type="button"
+                    className="mto-icono"
+                    aria-label="Cambiar el pedido"
+                    title="Cambiar el pedido"
+                    onClick={pedir}
+                  >
+                    <Icono nombre="lapiz" tamano={18} />
+                  </button>
+                ) : null}
+              </>
+            ) : (
+              <>
+                {p.estado === "sin_contestar" && alNoRequerir ? (
+                  <Boton tamano="compacto" variante="gris" onClick={alNoRequerir}>
+                    No requiere
+                  </Boton>
+                ) : null}
+                {pedir ? (
+                  <Boton
+                    tamano="compacto"
+                    variante={p.estado === "no_requiere" || p.enTexto ? "gris" : "primario"}
+                    onClick={pedir}
+                  >
+                    {p.enTexto ? "Completar pedido" : "Pedir material"}
+                  </Boton>
+                ) : null}
+              </>
+            )}
+          </span>
+        </header>
+        {p.enTexto && p.nombre ? (
+          <p className="mt-2 [overflow-wrap:anywhere]">
+            <b>{p.nombre}</b>
+            {p.solicitadaPor ? <small>Lo pidió {p.solicitadaPor}</small> : null}
+          </p>
+        ) : null}
+        {nota ? (
+          <p className="mto-nota" data-aviso={nota.aviso || undefined}>
+            <Icono nombre={nota.aviso ? "atencion" : "info"} tamano={15} />
+            <span>{nota.texto}</span>
+          </p>
+        ) : null}
+        {sinContrato.length ? <SinContrato piezas={sinContrato} /> : null}
+        {pedido ? (
+          <div className="mto-ops">
+            {p.opciones.map((o) => (
+              <Opcion
+                key={o.id}
+                o={o}
+                manda={o.orden === p.opcionConfirmada}
+                esJefe={p.esJefe}
+                dichas={dichas}
+              />
+            ))}
+          </div>
+        ) : null}
+        {mano && (p.estado !== "confirmado" || marcada) ? (
+          <div className="mto-pie">
+            <Boton tamano="compacto" variante="gris" onClick={() => setMarcando(true)}>
+              <Icono nombre="cheque" tamano={15} grosor={2.4} className="mr-1.5" />
+              {marcada ? "Cambiar lo marcado a mano" : "Marcar confirmado a mano"}
+            </Boton>
+          </div>
+        ) : null}
+      </section>
+      <VerPedido
+        abierto={viendo}
+        alCerrar={() => setViendo(false)}
+        pedido={p}
+        paciente={paciente}
+      />
+      {mano ? (
+        <MarcarAMano
+          abierto={marcando}
+          alCerrar={() => setMarcando(false)}
+          pedido={p}
+          alMarcar={alMarcar}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function ImprimirVale({ ruta, paciente }: { ruta: string; paciente: string }) {
+  return (
+    <HojaImprimirPDF
+      ruta={ruta}
+      titulo="Vale de material"
+      descripcion={`${paciente}. Uno por paciente, con sus opciones en orden.`}
+      orientacion="vertical"
+      sujeto="El vale"
+      tituloVista="Vale de material"
+      archivo="vale-material.pdf"
+      errorGenerico="No se pudo generar el vale. Vuelve a intentarlo."
+      disparador={
+        <button
+          type="button"
+          className="mto-icono"
+          aria-label="Imprimir el vale"
+          title="Imprimir el vale"
+        >
+          <Icono nombre="imprimir" tamano={19} />
+        </button>
+      }
+    />
+  );
+}
+
+function Opcion({
+  o,
+  manda,
+  esJefe,
+  dichas,
+}: {
+  o: OpcionPedida;
+  manda: boolean;
+  esJefe: boolean;
+  dichas: ReadonlySet<string>;
+}) {
+  const varias = o.respuestas.length > 1;
+  const conQueja = o.respuestas.filter(
+    (r) => r.estado === "sin_existencia" || (r.nota && !dichas.has(r.nota)),
+  );
+  const e = ESTADO_OPCION[o.estado];
+  return (
+    <div className="mto-opcion" data-manda={manda || undefined} data-estado={o.estado}>
+      <i>{o.orden}</i>
+      <span className="mto-cr">
+        <b>{o.nombre}</b>
+        {o.aMano ? (
+          <small>{o.aMano}, a mano</small>
+        ) : esJefe && !varias ? (
+          <small>{o.respuestas[0]?.empresa ?? "Sin proveedor"}</small>
+        ) : null}
+        {esJefe && varias && !o.aMano
+          ? o.respuestas.map((r) => (
+              <small key={r.empresa} className="mto-quien">
+                <Icono
+                  nombre={
+                    r.estado === "confirmada"
+                      ? "cheque"
+                      : r.estado === "sin_existencia"
+                        ? "cruz"
+                        : "reloj"
+                  }
+                  tamano={13}
+                  grosor={2.4}
+                />
+                <span>
+                  {r.empresa}:{" "}
+                  {r.estado === "confirmada"
+                    ? "confirmó"
+                    : r.estado === "sin_existencia"
+                      ? "no tiene"
+                      : "falta que conteste"}
+                </span>
+              </small>
+            ))
+          : null}
+        {conQueja.map((r, i) => (
+          <small key={i} className={r.estado === "sin_existencia" ? "mto-rojo" : undefined}>
+            {[
+              r.estado === "sin_existencia"
+                ? r.sinNada || !r.faltan.length
+                  ? "No tiene el sistema"
+                  : `No tiene: ${r.faltan.join(", ")}`
+                : null,
+              r.nota ? `«${r.nota}»` : null,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </small>
+        ))}
+      </span>
+      <InsigniaMaterial estado={e.estado} />
+    </div>
+  );
+}
+
+/** Lo que nadie trae por contrato ese día: avisa a la jefatura; no detiene lo demás. */
+function SinContrato({ piezas }: { piezas: ReturnType<typeof sinContratoDe> }) {
+  const [abierto, setAbierto] = useState(false);
+  return (
+    <div className="mto-sin" data-sin-contrato={piezas.length}>
+      <button type="button" aria-expanded={abierto} onClick={() => setAbierto(!abierto)}>
+        <Icono nombre="atencion" tamano={15} />
+        <span className="mto-cr">
+          Sin contrato: {piezas[0].nombre}
+          {piezas.length > 1 ? ` y ${piezas.length - 1} más` : ""}
+        </span>
+        <Icono nombre="chevron-abajo" tamano={15} />
+      </button>
+      {abierto ? (
+        <>
+          <ul role="list">
+            {piezas.map((k) => (
+              <li key={`${k.clave}${k.nombre}`}>
+                <b>{k.nombre}</b>
+                <small>
+                  {k.clave} · {k.donde}
+                </small>
+              </li>
+            ))}
+          </ul>
+          <p>Ningún proveedor la trae en su contrato para ese día. No detiene lo demás.</p>
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+const detalle = (r: RenglonPedido) =>
+  r.tipo === "juego" ? "Juego completo" : [r.clave, r.complemento].filter(Boolean).join(" · ");
+
+export function VerPedido({
+  abierto,
+  alCerrar,
+  pedido: p,
+  paciente,
+}: {
+  abierto: boolean;
+  alCerrar: () => void;
+  pedido: PedidoMaterial;
+  paciente: string;
+}) {
+  return (
+    <Modal
+      abierto={abierto}
+      alCerrar={alCerrar}
+      titulo="Material pedido"
+      descripcion={`${paciente} · ${textoDePedido(p)}`}
+    >
+      <div className="mto">
+        {p.opciones.map((o) => (
+          <section key={o.id}>
+            <h3 className="mto-sub">
+              Opción {o.orden} · {o.nombre}
+            </h3>
+            <ul role="list" className="mto-pedido">
+              {o.renglones.map((r, i) => (
+                <li key={i}>
+                  <span className="mto-cr">
+                    {r.nombre}
+                    <small>{detalle(r)}</small>
+                  </span>
+                  {r.tipo === "juego" ? null : r.cantidad ? (
+                    <b>{r.cantidad}</b>
+                  ) : (
+                    <span className="mto-falta flex-none">Sin número</span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+        {p.observaciones ? (
+          <>
+            <h3 className="mto-sub">Observaciones</h3>
+            <p className="px-0.5 [overflow-wrap:anywhere]">{p.observaciones}</p>
+          </>
+        ) : null}
+        {p.solicitadaPor ? <p className="mto-mini mt-3!">Lo pidió {p.solicitadaPor}</p> : null}
+      </div>
+    </Modal>
+  );
+}
+
+function MarcarAMano({
+  abierto,
+  alCerrar,
+  pedido: p,
+  alMarcar,
+}: {
+  abierto: boolean;
+  alCerrar: () => void;
+  pedido: PedidoMaterial;
+  alMarcar: MarcarOpcion;
+}) {
+  const [ocupado, setOcupado] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function marcar(o: OpcionPedida, estado: "confirmada" | "pendiente") {
+    setOcupado(true);
+    setError(null);
+    const r = await alMarcar(o.id, estado, p.version).catch(siFallaLaAccion(SIN_CONEXION));
+    setOcupado(false);
+    if (r.ok) alCerrar();
+    else setError(r.error);
+  }
+  return (
+    <Modal
+      abierto={abierto}
+      alCerrar={alCerrar}
+      tamano="chico"
+      titulo="Marcar confirmado a mano"
+      descripcion="Queda a tu nombre"
+    >
+      <div className="mto">
+        <p className="mto-mini mt-0!">¿Cuál opción ya está segura?</p>
+        <div className="mto-lista">
+          {p.opciones.map((o) => (
+            <button
+              key={o.id}
+              type="button"
+              className="mto-fila"
+              disabled={ocupado}
+              onClick={() => void marcar(o, o.aMano ? "pendiente" : "confirmada")}
+            >
+              <span className="mto-cr">
+                <b>
+                  {o.orden}. {o.nombre}
+                </b>
+                {o.aMano ? <small>Quitar la marca de {o.aMano}</small> : null}
+              </span>
+              <Icono nombre={o.aMano ? "cruz" : "chevron-derecha"} tamano={15} />
+            </button>
+          ))}
+        </div>
+        {error ? (
+          <p className="mto-error mt-2" role="alert">
+            {error}
+          </p>
+        ) : null}
+      </div>
+    </Modal>
+  );
+}

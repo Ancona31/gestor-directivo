@@ -44,7 +44,14 @@ import {
 import { leerArchivoExcel } from "@/lib/material/sheetjs";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { fichaDeClave } from "../acciones";
-import { aplicarExcel, cotejarExcel, deshacerCarga, leerAcomodo } from "./acciones-excel";
+import {
+  aplicarExcel,
+  cotejarExcel,
+  deshacerCarga,
+  ensayarExcel,
+  leerAcomodo,
+} from "./acciones-excel";
+import { useAntesDeAplicar } from "./PedidosQueCambian";
 import { AvisoCambios } from "./AvisoCambios";
 import { CotejoExcel } from "./CotejoExcel";
 import { Grupo } from "./piezas";
@@ -61,6 +68,7 @@ type Paso = "archivo" | "columnas" | "cotejo" | "listo";
 /** Las acciones de servidor que usa la carga (se pueden cambiar por un doble en una prueba). */
 export interface AccionesExcel {
   cotejarExcel: typeof cotejarExcel;
+  ensayarExcel: typeof ensayarExcel;
   aplicarExcel: typeof aplicarExcel;
   deshacerCarga: typeof deshacerCarga;
   leerAcomodo: typeof leerAcomodo;
@@ -68,6 +76,7 @@ export interface AccionesExcel {
 }
 const ACCIONES: AccionesExcel = {
   cotejarExcel,
+  ensayarExcel,
   aplicarExcel,
   deshacerCarga,
   leerAcomodo,
@@ -128,6 +137,7 @@ export function SubirExcel({
   const [error, setError] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [version, setVersion] = useState(contrato.version);
+  const { antesDeAplicar, revisando, dialogo } = useAntesDeAplicar();
   const [idempotencia, setIdempotencia] = useState(nuevaClave);
   const [resultado, setResultado] = useState<ResumenCarga | null>(null);
   const [cambios, setCambios] = useState<CambioProveedor[]>([]);
@@ -247,28 +257,34 @@ export function SubirExcel({
     });
   }
 
+  /** Primero se ven los pedidos abiertos que cambian de proveedor (1343); si no hay, se aplica. */
   function aplicar() {
     if (!archivo || !lectura || !elementos) return;
     setError(null);
+    const carga = [
+      {
+        nombre: archivo.nombre.slice(0, 200),
+        hoja: archivo.libro.hojas[lectura.hoja]?.nombre ?? "Hoja",
+        filaEncabezado: lectura.encabezado + 1,
+        acomodo: acomodoParaGuardar(archivo.libro, lectura),
+      },
+      envio,
+      decisionesParaEnviar(decisiones, elementos),
+    ] as const;
+    antesDeAplicar(
+      () => acciones.ensayarExcel(contrato.id, version, ...carga),
+      () => aplicarDeVerdad(carga),
+    );
+  }
+
+  function aplicarDeVerdad(carga: readonly [unknown, unknown, Record<string, Decision>]) {
     iniciar(async () => {
       const r = await acciones
-        .aplicarExcel(
-          contrato.id,
-          version,
-          idempotencia,
-          {
-            nombre: archivo.nombre.slice(0, 200),
-            hoja: archivo.libro.hojas[lectura.hoja]?.nombre ?? "Hoja",
-            filaEncabezado: lectura.encabezado + 1,
-            acomodo: acomodoParaGuardar(archivo.libro, lectura),
-          },
-          envio,
-          decisionesParaEnviar(decisiones, elementos),
-        )
+        .aplicarExcel(contrato.id, version, idempotencia, ...carga)
         .catch(siFallaLaAccion(SIN_CONEXION));
       if (!r.ok) {
         setError(r.error);
-        await cotejar(decisionesParaEnviar(decisiones, elementos));
+        await cotejar(carga[2]);
         return;
       }
       setResultado(r.valor.carga);
@@ -320,6 +336,7 @@ export function SubirExcel({
         {empresa}
       </button>
       <h2 className="sr-only">Subir su Excel</h2>
+      {dialogo}
       <p className="-mt-2 px-1 text-subencabezado text-texto-secundario [overflow-wrap:anywhere]">
         Contrato {contrato.anio} · {contrato.numero}
       </p>
@@ -468,8 +485,8 @@ export function SubirExcel({
                 tamano="grande"
                 onClick={aplicar}
                 disabled={faltan > 0 || actualizando}
-                cargando={ocupado}
-                textoCargando="Aplicando…"
+                cargando={ocupado || revisando}
+                textoCargando={revisando ? "Revisando pedidos…" : "Aplicando…"}
               >
                 Aplicar
               </Boton>
