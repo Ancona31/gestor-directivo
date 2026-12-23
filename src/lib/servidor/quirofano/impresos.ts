@@ -16,7 +16,7 @@ import {
 import { PlantillaActaColegiada } from "@/lib/pdf/plantillas/quirofano/acta";
 import { PlantillaActaMesa } from "@/lib/pdf/plantillas/quirofano/acta-mesa";
 import { PlantillaProgramacionOficial } from "@/lib/pdf/plantillas/quirofano/programacion-oficial";
-import { leerOficialMesa } from "@/lib/datos/quirofano/mesa/lecturas";
+import { leerPapelOficial } from "@/lib/datos/quirofano/mesa/oficial";
 import { archivoOficial } from "@/lib/dominio/quirofano/mesa/oficial";
 import { renderizarPDF } from "@/lib/pdf/renderizar";
 import { leerActa } from "@/lib/datos/quirofano/colegiada-directorio";
@@ -200,8 +200,8 @@ export type PedidoImpresoQuirofano =
   | { tipo: "hoja_de_cirugia"; cirugia: string }
   /** E4C: el acta o un anexo de la colegiada, tal como se guardó (su id). */
   | { tipo: "acta"; acta: string }
-  /** Mesa de la colegiada (P4): la programación oficial de la semana (su lunes); solo moderadores. */
-  | { tipo: "programacion_oficial"; semana: string };
+  /** Programación oficial (1254) de uno o varios días, o una versión de un día; solo moderadores. */
+  | { tipo: "programacion_oficial"; dias: string[]; version: number | null; ver: boolean };
 
 export function normalizarPedidoQuirofano(cuerpo: unknown): PedidoImpresoQuirofano | null {
   if (!cuerpo || typeof cuerpo !== "object" || Array.isArray(cuerpo)) return null;
@@ -212,9 +212,22 @@ export function normalizarPedidoQuirofano(cuerpo: unknown): PedidoImpresoQuirofa
     return { tipo: "acta", acta: c.acta };
   }
   if (c.tipo === "programacion_oficial") {
-    if (typeof c.semana !== "string" || !FECHA.test(c.semana)) return null;
-    if (new Date(`${c.semana}T12:00:00Z`).getUTCDay() !== 1) return null;
-    return { tipo: "programacion_oficial", semana: c.semana };
+    const dias = Array.isArray(c.dias)
+      ? c.dias
+      : typeof c.dias === "string"
+        ? c.dias.split(",")
+        : [];
+    if (!dias.length || dias.length > 20) return null;
+    if (!dias.every((x): x is string => typeof x === "string" && FECHA.test(x))) return null;
+    const version = c.version == null || c.version === "" ? null : Number(c.version);
+    if (version !== null && (!Number.isInteger(version) || version < 1 || dias.length > 1))
+      return null;
+    return {
+      tipo: "programacion_oficial",
+      dias: [...new Set(dias)].sort(),
+      version,
+      ver: c.ver === true || c.ver === "1",
+    };
   }
   if (c.tipo === "paquete_urgencia") {
     if (typeof c.cirugia !== "string" || !UUID.test(c.cirugia)) return null;
@@ -305,48 +318,35 @@ async function membreteColegiada(
 }
 
 /**
- * Programación oficial de la semana (mesa de la colegiada, P4; mesa-decisiones §13): solo
- * moderadores (lo decide la base: `app.fn_mesa_imprimir_oficial` y `app.mesa_oficial` piden al
- * moderador; si no, 403). Cada impresión queda registrada; sin cambios desde la última, es la misma
- * (no cuenta como nueva). Solo lo confirmado y lo extemporáneo autorizado.
+ * Programación oficial en papel (1254): solo moderadores (lo decide `app.fn_mesa_papel_oficial`; si
+ * no, 403). Lo liberado sale de su copia —la misma versión, las mismas hojas, siempre— y lo demás
+ * dice «Borrador». `ver` es la vista previa de la pantalla; sin él queda anotado como impreso.
  */
 export async function generarProgramacionOficial(
   cliente: ClienteSupabase,
-  semana: string,
+  pedido: { dias: string[]; version: number | null; ver: boolean },
 ): Promise<ImpresoQuirofano> {
-  const { data, error } = await cliente
-    .schema("app")
-    .rpc("fn_mesa_imprimir_oficial", { p_semana: semana });
-  if (error) {
-    if (error.code === "42501")
+  const r = await leerPapelOficial(cliente, pedido);
+  if (!r.ok) {
+    if (r.codigo === "sin_permiso")
       throw new ErrorImpresoQuirofano(
         403,
         "Solo los moderadores imprimen la programación oficial.",
       );
-    if (error.code === "22023") throw new ErrorImpresoQuirofano(400, "Revisa la semana.");
+    if (r.codigo === "no_existe")
+      throw new ErrorImpresoQuirofano(404, "Esa versión no existe. Vuelve a cargar.");
+    if (r.codigo === "datos") throw new ErrorImpresoQuirofano(400, "Revisa los días.");
     throw new ErrorImpresoQuirofano(
       500,
       "No se pudo generar la programación. Vuelve a intentarlo.",
     );
   }
-  const oficial = await leerOficialMesa(cliente, { lunes: semana });
-  if (!oficial)
-    throw new ErrorImpresoQuirofano(
-      500,
-      "No se pudo generar la programación. Vuelve a intentarlo.",
-    );
-  const impresion = (data ?? {}) as { impresa_en?: string; nueva?: boolean };
-  const m = await membreteColegiada(cliente, oficial.hospital, oficial.zona ?? null);
   const pdf = await renderizarPDF(
-    createElement(PlantillaProgramacionOficial, {
-      oficial,
-      membrete: m,
-      impresa: {
-        en: String(impresion.impresa_en ?? oficial.ultimaImpresion?.en ?? ""),
-        por: oficial.ultimaImpresion?.por ?? null,
-        nueva: impresion.nueva === true,
-      },
-    }),
+    createElement(PlantillaProgramacionOficial, { papel: r.papel, leyenda: LEYENDA_IMPRESO }),
   );
-  return { pdf, archivo: archivoOficial(semana), hojas: contarHojasPDF(pdf) };
+  return {
+    pdf,
+    archivo: archivoOficial(pedido.dias, pedido.version),
+    hojas: contarHojasPDF(pdf),
+  };
 }
