@@ -67,6 +67,8 @@ export interface DatosParaIngreso {
   yo: { id: string; nombre: string; tipo: string } | null;
   siguienteRol: { id: string; nombre: string } | null;
   medicos: MedicoIngreso[];
+  /** El jefe activo del servicio: puede haber operado, pero no es tratante (no va en `medicos`). */
+  jefes: { id: string; nombre: string }[];
   camasLibres: string[];
   camasOcupadas: string[];
   /** Apartadas por una salida de la unidad (0191–0192): se ofrecen con "Liberar y usar". */
@@ -136,7 +138,10 @@ interface Crudo {
   config: unknown;
 }
 
-export function armarDatosParaIngreso(c: Crudo): DatosParaIngreso {
+export function armarDatosParaIngreso(
+  c: Crudo,
+  jefes: readonly { id: string; nombre_completo: string }[] | null = null,
+): DatosParaIngreso {
   return {
     yo: c.yo,
     siguienteRol: c.siguiente_rol,
@@ -146,6 +151,7 @@ export function armarDatosParaIngreso(c: Crudo): DatosParaIngreso {
       enRol: m.en_rol,
       ausente: m.ausente,
     })),
+    jefes: (jefes ?? []).map((j) => ({ id: j.id, nombre: j.nombre_completo })),
     camasLibres: c.camas_libres,
     camasOcupadas: c.camas_ocupadas,
     camasApartadas: c.camas_apartadas ?? [],
@@ -192,9 +198,18 @@ export function armarDatosParaIngreso(c: Crudo): DatosParaIngreso {
 }
 
 export async function leerDatosParaIngreso(cliente: ClienteSupabase): Promise<DatosParaIngreso> {
-  const { data, error } = await cliente.schema("app").rpc("datos_para_ingreso");
+  const [{ data, error }, jefes] = await Promise.all([
+    cliente.schema("app").rpc("datos_para_ingreso"),
+    // RLS: solo el personal del servicio de la sesión. Si falla, se ingresa sin ofrecer al jefe.
+    cliente
+      .from("personal")
+      .select("id, nombre_completo")
+      .eq("tipo", "jefe")
+      .eq("activo", true)
+      .order("nombre_completo"),
+  ]);
   if (error) throw errorCenso(error);
-  return armarDatosParaIngreso(data as unknown as Crudo);
+  return armarDatosParaIngreso(data as unknown as Crudo, jefes.data);
 }
 
 export async function buscarDiagnosticosIngreso(
