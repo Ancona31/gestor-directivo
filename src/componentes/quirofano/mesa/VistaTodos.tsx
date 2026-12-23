@@ -1,12 +1,25 @@
 "use client";
 
+import { useState } from "react";
+import { usePathname } from "next/navigation";
+import { RUTA_QUIROFANO } from "@/lib/navegacion/bloques";
 import type { CirugiaMesa } from "@/lib/dominio/quirofano/mesa/tipos";
 import { espaciosDeServicio } from "@/lib/dominio/quirofano/mesa/contadores";
 import { ChipServicio } from "./ChipServicio";
+import { CirugiasSemana, type Regreso } from "./CirugiasSemana";
 import { useMesa, type ContextoMesa } from "./contexto";
 import { Equilibrio } from "./Equilibrio";
 import { estiloServicio } from "./Espacio";
-import { claveTurno, diaCortoTitulo, marcasDe, momentoCorto, plural } from "./util";
+import { enJunta } from "./PanelModerador";
+import {
+  claveTurno,
+  diaCortoTitulo,
+  enlaceMiServicio,
+  marcasDe,
+  momentoCorto,
+  plural,
+} from "./util";
+import "./lista.css";
 
 /** Las cirugías puestas en la semana (sin borrador). */
 export function puestasDeLaSemana(m: ContextoMesa): CirugiaMesa[] {
@@ -16,11 +29,51 @@ export function puestasDeLaSemana(m: ContextoMesa): CirugiaMesa[] {
 }
 
 /**
+ * La vista concentrada: todas las cirugías de la semana (el moderador, de todos los servicios; un jefe,
+ * del suyo: lo decide la base). El moderador tiene además «Resumen», los servicios lado a lado con el
+ * Equilibrio; durante la junta abre ahí, que es lo que piden sus pasos 1 y 5.
+ */
+export function VistaTodos({ regreso = null }: { regreso?: Regreso | null }) {
+  const m = useMesa();
+  const conMiServicio = (usePathname() ?? "").startsWith(RUTA_QUIROFANO);
+  const [parte, setParte] = useState<"cirugias" | "resumen">(
+    m.moderador && enJunta(m.lectura.fase) ? "resumen" : "cirugias",
+  );
+  const mio = m.lectura.miServicioHospitalId;
+  const lista = (
+    <CirugiasSemana
+      lectura={m.lectura}
+      hoy={m.hoy}
+      regreso={regreso}
+      verEn={(c) => {
+        const t = c.turno ? m.turnos.get(claveTurno(c.salaId, c.fecha, c.turno)) : undefined;
+        return conMiServicio && mio && t?.propiaDe === mio && c.servicioHospitalId === mio
+          ? { texto: "Ver en Mi servicio", href: enlaceMiServicio(c.fecha) }
+          : { texto: "Ver en la mesa", alIr: () => m.irADia(c.fecha) };
+      }}
+    />
+  );
+  if (!m.moderador) return <div className="mesa-todos-marco">{lista}</div>;
+  return (
+    <div className="mesa-todos-marco">
+      <div className="mesa-seg" role="group" aria-label="Todos los servicios">
+        {(["cirugias", "resumen"] as const).map((p) => (
+          <button key={p} type="button" aria-pressed={parte === p} onClick={() => setParte(p)}>
+            {p === "cirugias" ? "Cirugías" : "Resumen"}
+          </button>
+        ))}
+      </div>
+      {parte === "cirugias" ? lista : <ResumenServicios />}
+    </div>
+  );
+}
+
+/**
  * Todos los servicios lado a lado (moderador): arriba el Equilibrio; por servicio, cuántas de lo
  * suyo ya tienen espacio, los espacios que ocupa por día, la cola, lo que pide atención y quién
  * subió primero.
  */
-export function VistaTodos() {
+function ResumenServicios() {
   const m = useMesa();
   const n = m.lectura.reglas.espaciosPorTurno;
   const puestas = puestasDeLaSemana(m);
@@ -42,7 +95,7 @@ export function VistaTodos() {
     );
   const max = Math.max(2, ...servicios.flatMap((s) => porDia(s.id)));
   return (
-    <div className="mesa-todos-marco">
+    <>
       <div className="mesa-todos-equi">
         <Equilibrio alTocar={(sh) => m.resaltarServicio(m.resaltar === sh ? null : sh)} />
       </div>
@@ -112,6 +165,6 @@ export function VistaTodos() {
           );
         })}
       </div>
-    </div>
+    </>
   );
 }

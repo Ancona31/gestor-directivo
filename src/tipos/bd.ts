@@ -2945,6 +2945,9 @@ export type Database = {
 "mesa_acta_contenido":
 { Args: { "p_ciclo": string,"p_numero": string,"p_unidad": string }; Returns: Json
                            },
+"mesa_acta_contenido_1175":
+{ Args: { "p_ciclo": string,"p_numero": string,"p_unidad": string }; Returns: Json
+                           },
 "mesa_acta_datos":
 { Args: { "p_ciclo": string }; Returns: Json
                            },
@@ -2983,6 +2986,9 @@ export type Database = {
                            },
 "mesa_cirugia_json_1155":
 { Args: { "p": Omit<Database["public"]['Tables']["programaciones_quirofano"]['Row'], Database["public"]['Tables']["programaciones_quirofano"]['ComputedFields']>,"p_ver": boolean }; Returns: Json
+                           },
+"mesa_cirugias":
+{ Args: { "p_lunes": string }; Returns: Json
                            },
 "mesa_cirugias_casilla":
 { Args: { "p_dia": number,"p_hoy": string,"p_sala": string,"p_turno": Database["public"]['Enums']["turno_quirurgico"],"p_unidad": string }; Returns: number

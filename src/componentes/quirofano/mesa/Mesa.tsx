@@ -40,6 +40,7 @@ import { duracionDe } from "@/lib/dominio/quirofano/mesa/cola";
 import { permisosMesa } from "@/lib/dominio/quirofano/mesa/permisos";
 import { CapturaCodigo, faltaCodigoDe } from "./CapturaCodigo";
 import { ChipServicio } from "./ChipServicio";
+import { veLasCirugias, type Regreso } from "./CirugiasSemana";
 import { AvisosMesa } from "./autorizar/AvisosMesa";
 import { ProveedorCompromisos } from "./compromisos/contexto";
 import { HojaCompromiso } from "./compromisos/HojaCompromiso";
@@ -110,6 +111,8 @@ export interface PropsMesa {
   enlaceSubir?: string | null;
   /** Lo que va al inicio de la barra (volver, píldora del marco). */
   inicioBarra?: ReactNode;
+  /** Se llegó a las cirugías desde «Mi servicio»: el regreso, con un toque. */
+  regreso?: Regreso | null;
   /** A dónde lleva el engrane del moderador (por omisión, /colegiada/configuracion). */
   rutaConfiguracion?: string;
 }
@@ -134,6 +137,18 @@ const ANCHO_FIJO = 1500;
 const ANCHO_FIJO_JUNTA = 1300;
 
 /**
+ * La vista con que se monta: la de la dirección si ya cambió sin pasar por el servidor (al plegar o
+ * desplegar se monta la otra mesa y sigue en la lista de cirugías); si no, la que leyó el servidor.
+ */
+function vistaDeLaDireccion(leida: PropsMesa["vista"], ruta: string): PropsMesa["vista"] {
+  // Al llegar de otra pantalla la dirección aún es la de antes: manda el servidor.
+  if (typeof window === "undefined" || window.location.pathname !== ruta) return leida;
+  const v = new URLSearchParams(window.location.search).get("vista");
+  if (v === "todos") return "todos";
+  return leida === "todos" ? "semana" : leida;
+}
+
+/**
  * La mesa de la colegiada (P1): barra con el momento del ciclo y los pasos de la junta; panel
  * izquierdo (jefe: Mi cola; moderador: el orden del día); al centro la mesa en Semana, Día, Mes o
  * Todos con desplazamiento propio (encabezados y salas fijos); lo que espera respuesta se abre desde
@@ -143,6 +158,7 @@ const ANCHO_FIJO_JUNTA = 1300;
  */
 export function Mesa(props: PropsMesa) {
   const angosto = useSyncExternalStore(suscribirAncho, esAngosto, () => false);
+  const ruta = usePathname();
   return (
     <ProveedorCompromisos lectura={props.lectura}>
       {angosto ? (
@@ -151,6 +167,8 @@ export function Mesa(props: PropsMesa) {
           cola={props.cola}
           zona={props.zona ?? null}
           inicio={props.inicioBarra}
+          conCirugias={vistaDeLaDireccion(props.vista, ruta) === "todos"}
+          regreso={props.regreso}
         />
       ) : (
         <MesaEscritorio {...props} />
@@ -171,6 +189,7 @@ function MesaEscritorio({
   zona = null,
   enlaceSubir = null,
   inicioBarra,
+  regreso = null,
   rutaConfiguracion,
 }: PropsMesa) {
   const router = useRouter();
@@ -179,9 +198,10 @@ function MesaEscritorio({
   const hoy = hoyDado ?? lectura.generadoEn.slice(0, 10);
   const moderador = lectura.rol === "moderador";
   const juntaViva = moderador && enJunta(lectura.fase);
-  const [vista, setVista] = useState<VistaMesaUi>(
-    vistaInicial === "todos" && !moderador ? "semana" : vistaInicial,
-  );
+  const [vista, setVista] = useState<VistaMesaUi>(() => {
+    const v = vistaDeLaDireccion(vistaInicial, ruta);
+    return v === "todos" && !veLasCirugias(lectura) ? "semana" : v;
+  });
   const [dia, setDia] = useState(
     diaInicial && lectura.dias.includes(diaInicial) ? diaInicial : (lectura.dias[0] ?? hoy),
   );
@@ -220,7 +240,7 @@ function MesaEscritorio({
   const [pedida, setPedida] = useState({ vista: vistaInicial, dia: diaInicial });
   if (pedida.vista !== vistaInicial || pedida.dia !== diaInicial) {
     setPedida({ vista: vistaInicial, dia: diaInicial });
-    setVista(vistaInicial === "todos" && !moderador ? "semana" : vistaInicial);
+    setVista(vistaInicial === "todos" && !veLasCirugias(lectura) ? "semana" : vistaInicial);
     if (diaInicial && lectura.dias.includes(diaInicial)) setDia(diaInicial);
   }
   // Llegó la mesa con el cambio: lo que se soltó ya está en su lugar.
@@ -363,8 +383,9 @@ function MesaEscritorio({
   }, [tomada, encima, derecha]);
 
   const url = useCallback(
-    (q: Record<string, string>) => `${ruta}?${new URLSearchParams(q).toString()}`,
-    [ruta],
+    (q: Record<string, string>) =>
+      `${ruta}?${new URLSearchParams(regreso && q.vista === "todos" ? { ...q, desde: "mi-servicio" } : q).toString()}`,
+    [ruta, regreso],
   );
   const recordar = useCallback(
     (q: Record<string, string>) => window.history.replaceState(null, "", url(q)),
@@ -677,7 +698,7 @@ function MesaEscritorio({
         Cargando el mes…
       </p>
     );
-  else if (vista === "todos") cuerpo = <VistaTodos />;
+  else if (vista === "todos") cuerpo = <VistaTodos regreso={regreso} />;
   else if (vista === "compromisos")
     cuerpo = (
       <VistaCompromisos

@@ -14,6 +14,7 @@ import type {
   LecturaMesa,
   PresenteMesa,
 } from "@/lib/dominio/quirofano/mesa/tipos";
+import type { LecturaCirugias } from "@/lib/dominio/quirofano/mesa/cirugias";
 import { actaMesaDeLaBase } from "@/lib/dominio/quirofano/mesa/acta";
 import { esFecha, esId } from "./comun";
 
@@ -34,6 +35,17 @@ export async function leerMesaMes(cliente: ClienteSupabase, d: { mes: string }):
   if (!esFecha(d?.mes)) return [];
   const { data, error } = await cliente.schema("app").rpc("mesa_mes", { p_mes: d.mes });
   return error || !Array.isArray(data) ? [] : (data as unknown as DiaMes[]);
+}
+
+/** Todas las cirugías de la semana (1256): el moderador, las de todos; un jefe, las de su servicio. */
+export async function leerCirugiasMesa(
+  cliente: ClienteSupabase,
+  d: { lunes: string },
+): Promise<LecturaCirugias | null> {
+  if (!esFecha(d?.lunes)) return null;
+  const { data, error } = await cliente.schema("app").rpc("mesa_cirugias", { p_lunes: d.lunes });
+  if (error || !esObjeto(data) || !Array.isArray(data.cirugias)) return null;
+  return data as unknown as LecturaCirugias;
 }
 
 export async function leerColaMesa(

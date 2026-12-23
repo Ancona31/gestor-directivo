@@ -5,7 +5,7 @@
  * vista previa y el PDF: compromisos por servicio responsable, la semana en bloques, el resumen
  * del cierre. Sin Next ni React.
  */
-import { abrevTurno, jornadaDe, TURNOS } from "./horario";
+import { abrevTurno, jornadaDe, rotuloTurno, TURNOS } from "./horario";
 import { diaCorto } from "./textos";
 import type {
   ActaMesa,
@@ -71,6 +71,12 @@ function cirugiaDe(x: unknown): CirugiaActa {
     iniciales: str(c.iniciales) || undefined,
     codigo: txt(c.codigo),
     complemento: str(c.complemento),
+    // 1257. Lo que un acta de antes no guardó se queda sin valor: no se inventa.
+    ...(txt(c.salaId) ? { salaId: str(c.salaId) } : {}),
+    ...(typeof c.inicioMin === "number" ? { inicioMin: c.inicioMin } : {}),
+    ...("edad" in c ? { edad: typeof c.edad === "number" ? c.edad : null } : {}),
+    ...("cirujano" in c ? { cirujano: txt(c.cirujano) } : {}),
+    ...("turnoCompleto" in c ? { turnoCompleto: c.turnoCompleto === true } : {}),
   };
 }
 
@@ -91,6 +97,15 @@ export function actaMesaDeLaBase(x: unknown): ActaMesa {
   return {
     actaId: txt(a.actaId),
     congelada: a.congelada === true,
+    version: num(a.version) || 1,
+    ...(Array.isArray(a.turnos)
+      ? {
+          turnos: a.turnos.map((x) => {
+            const y = obj(x);
+            return { fecha: str(y.fecha), salaId: str(y.salaId), turno: turnoDe(y.turno) };
+          }),
+        }
+      : {}),
     encabezado: {
       hospital: str(e.hospital),
       numero: txt(e.numero),
@@ -301,4 +316,200 @@ export function firmantes(acta: ActaMesa): { nombre: string; cargo: string | nul
   if (acta.asistentes.length)
     return acta.asistentes.map((a) => ({ nombre: a.nombre, cargo: a.cargo }));
   return acta.firmas.map((n) => ({ nombre: n, cargo: "Moderador" }));
+}
+
+// ── Acta con anexo semanal (versión 2, 1257) ────────────────────────────────────────────────────
+
+/** ¿Guardó lo que pide el anexo semanal? Las de antes se muestran e imprimen con su formato. */
+export const conAnexoSemanal = (acta: Pick<ActaMesa, "version" | "turnos">) =>
+  (acta.version ?? 1) >= 2 && Array.isArray(acta.turnos);
+
+/**
+ * El nombre del anexo que va con el acta desde el cierre. No es el «Anexo al acta» (los cambios
+ * posteriores al cierre): por eso se llama distinto en pantalla y en papel.
+ */
+export const ANEXO_SEMANAL = "Anexo semanal: la semana como quedó";
+
+const MESES_CORTOS = "ene feb mar abr may jun jul ago sep oct nov dic".split(" ");
+/** «2 ene». */
+export const diaYMes = (fecha: string) =>
+  `${Number(fecha.slice(8, 10))} ${MESES_CORTOS[Number(fecha.slice(5, 7)) - 1] ?? ""}`;
+
+/** «Hemiartroplastia… (81.52)»: lo que escribió el médico y su código; nunca el del catálogo. */
+export function procedimientoActa(c: { codigo: string | null; complemento: string }): string {
+  if (!c.complemento) return c.codigo ?? "—";
+  return c.codigo ? `${c.complemento} (${c.codigo})` : c.complemento;
+}
+
+/** «M.E.T. 82 a». */
+export const pacienteActa = (c: Pick<CirugiaActa, "iniciales" | "edad">) =>
+  [c.iniciales || "—", c.edad == null ? null : `${c.edad} a`].filter(Boolean).join(" ");
+
+/** «URO · Nefrolitotomía percutánea (55.04)» de un compromiso, o «General». */
+export function cirugiaDeCompromisoCorta(
+  acta: Pick<ActaMesa, "servicios">,
+  k: CompromisoMesa,
+): string {
+  if (!k.cirugia) return "General";
+  const s = acta.servicios?.find((x) => x.id === k.cirugia!.servicioHospitalId);
+  return [s?.abreviatura, procedimientoActa(k.cirugia)].filter(Boolean).join(" · ");
+}
+
+/** El texto de un desacuerdo sin su rótulo («Desacuerdo: …»). */
+export function textoDesacuerdo(t: string): string {
+  const x = t.replace(/^desacuerdo:\s*/i, "");
+  return x.charAt(0).toUpperCase() + x.slice(1);
+}
+
+export interface RenglonResumen {
+  servicio: string;
+  cirugias: number;
+  dias: number;
+  completos: number;
+  minutos: number;
+  fuera: number;
+}
+
+/** Resumen por servicio: cirugías, días, turnos completos, tiempo de sala y lo que quedó fuera. */
+export function resumenPorServicio(acta: ActaMesa): RenglonResumen[] {
+  const filas = new Map<string, RenglonResumen>();
+  for (const s of acta.cirugias)
+    filas.set(s.servicioHospitalId, {
+      servicio: s.nombre ?? s.servicio,
+      cirugias: s.conteo,
+      dias: new Set(s.lista.map((c) => c.fecha)).size,
+      completos: s.lista.filter((c) => c.turnoCompleto).length,
+      minutos: s.lista.reduce((a, c) => a + (c.duracionMin ?? 0), 0),
+      fuera: 0,
+    });
+  for (const f of acta.fuera) {
+    const r = filas.get(f.servicioHospitalId);
+    if (r) r.fuera = f.conteo;
+    else
+      filas.set(f.servicioHospitalId, {
+        servicio: f.nombre ?? f.servicio,
+        cirugias: 0,
+        dias: 0,
+        completos: 0,
+        minutos: 0,
+        fuera: f.conteo,
+      });
+  }
+  const orden = new Map((acta.servicios ?? []).map((s, i) => [s.id, i]));
+  return [...filas]
+    .sort(([a], [b]) => (orden.get(a) ?? 999) - (orden.get(b) ?? 999))
+    .map(([, r]) => r);
+}
+
+export type CirugiaAnexo = CirugiaActa & { servicio: string };
+export interface CeldaAnexo {
+  turno: Turno;
+  abierto: boolean;
+  cirugias: CirugiaAnexo[];
+}
+export interface DiaAnexo {
+  fecha: string;
+  total: number;
+  /** Los turnos con cirugías ese día (las columnas del detalle). */
+  turnos: Turno[];
+  /** Las salas que abren (u operan) ese día, con sus tres turnos. */
+  salas: { id: string; nombre: string; celdas: CeldaAnexo[] }[];
+}
+export interface AnexoSemanal {
+  /** Los días con alguna sala abierta; los demás, en `cerrados`. */
+  dias: DiaAnexo[];
+  cerrados: string[];
+  salas: { id: string; nombre: string }[];
+  celdas(salaId: string, fecha: string): CeldaAnexo[];
+}
+
+/** La semana como quedó, con el detalle de cada cirugía por día, sala y turno. */
+export function anexoSemanal(acta: ActaMesa): AnexoSemanal {
+  const llave = (salaId: string, fecha: string, turno: Turno) => `${salaId}|${fecha}|${turno}`;
+  const abiertos = new Set((acta.turnos ?? []).map((t) => llave(t.salaId, t.fecha, t.turno)));
+  const puestas = new Map<string, CirugiaAnexo[]>();
+  const nombres = new Map((acta.salas ?? []).map((s) => [s.id, s.nombre]));
+  for (const s of acta.cirugias)
+    for (const c of s.lista) {
+      const id = c.salaId ?? c.sala;
+      if (!nombres.has(id)) nombres.set(id, c.sala);
+      const k = llave(id, c.fecha, c.turno);
+      puestas.set(k, [...(puestas.get(k) ?? []), { ...c, servicio: s.servicio }]);
+    }
+  for (const l of puestas.values()) l.sort((a, b) => (a.inicioMin ?? 0) - (b.inicioMin ?? 0));
+  const celdas = (salaId: string, fecha: string): CeldaAnexo[] =>
+    TURNOS.map((turno) => {
+      const k = llave(salaId, fecha, turno);
+      const cirugias = puestas.get(k) ?? [];
+      return { turno, abierto: abiertos.has(k) || cirugias.length > 0, cirugias };
+    });
+  const todos = rejillaActa(acta).dias;
+  const salas = [...nombres]
+    .map(([id, nombre]) => ({ id, nombre }))
+    .filter((s) => todos.some((d) => celdas(s.id, d).some((c) => c.abierto)));
+  const dias = todos
+    .map((fecha): DiaAnexo => {
+      const abren = salas
+        .map((s) => ({ ...s, celdas: celdas(s.id, fecha) }))
+        .filter((s) => s.celdas.some((c) => c.abierto));
+      return {
+        fecha,
+        total: abren.reduce((a, s) => a + s.celdas.reduce((b, c) => b + c.cirugias.length, 0), 0),
+        turnos: TURNOS.filter((t) =>
+          abren.some((s) => s.celdas.some((c) => c.turno === t && c.cirugias.length)),
+        ),
+        salas: abren,
+      };
+    })
+    .filter((d) => d.salas.length > 0);
+  return {
+    dias,
+    cerrados: todos.filter((f) => !dias.some((d) => d.fecha === f)),
+    salas,
+    celdas,
+  };
+}
+
+const enLista = (l: string[]) =>
+  l.length < 2 ? (l[0] ?? "") : `${l.slice(0, -1).join(", ")} y ${l.at(-1)}`;
+
+/** «Sin cirugías: nocturno (Sala 1 libre).» de los turnos que no son columna del detalle, o null. */
+export function turnosSinCirugias(d: DiaAnexo): string | null {
+  const partes = TURNOS.filter((t) => !d.turnos.includes(t)).flatMap((t) => {
+    const libres = d.salas.filter((s) => s.celdas.some((c) => c.turno === t && c.abierto));
+    return libres.length
+      ? [
+          `${rotuloTurno(t, jornadaDe(d.fecha)).toLowerCase()} (${enLista(libres.map((s) => s.nombre))} ${libres.length === 1 ? "libre" : "libres"})`,
+        ]
+      : [];
+  });
+  return partes.length ? `Sin cirugías: ${partes.join("; ")}.` : null;
+}
+
+/** «Sin salas abiertas: mié 13 y jue 14.», o null. */
+export const diasCerrados = (a: Pick<AnexoSemanal, "cerrados">): string | null =>
+  a.cerrados.length ? `Sin salas abiertas: ${enLista(a.cerrados.map(diaCorto))}.` : null;
+
+export interface FirmanteActa {
+  nombre: string;
+  detalle: string;
+}
+
+/** Quien firma: los asistentes, con cargo y servicio, y quién moderó (o los moderadores). */
+export function firmantesConCargo(acta: ActaMesa): FirmanteActa[] {
+  if (!acta.asistentes.length)
+    return acta.firmas.map((nombre) => ({ nombre, detalle: "Moderador" }));
+  return acta.asistentes.map((a) => ({
+    nombre: a.nombre,
+    detalle: [cargoConModeracion(acta, a), a.servicio].filter(Boolean).join(", "),
+  }));
+}
+
+/** «Jefe de servicio (moderó)». */
+export function cargoConModeracion(
+  acta: Pick<ActaMesa, "encabezado">,
+  a: ActaMesa["asistentes"][number],
+): string {
+  const modero = !!acta.encabezado.moderador && a.nombre === acta.encabezado.moderador;
+  return [a.cargo, modero ? "(moderó)" : null].filter(Boolean).join(" ") || "—";
 }

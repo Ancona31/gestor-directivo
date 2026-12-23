@@ -292,6 +292,12 @@ export interface CirugiaActa {
   iniciales?: string;
   codigo: string | null;
   complemento: string;
+  /** 1257 (acta versión 2); faltan en las actas de antes. */
+  salaId?: string;
+  inicioMin?: number;
+  edad?: number | null;
+  cirujano?: string | null;
+  turnoCompleto?: boolean;
 }
 /** Lo que quedó en la cola, sin lugar. */
 export interface FueraActa {
@@ -309,6 +315,10 @@ export interface ActaMesa {
   actaId?: string | null;
   /** true: lo congelado al cerrar; false: la vista previa en vivo. */
   congelada?: boolean;
+  /** 2 desde 1257 (con anexo semanal); 1: de antes, se muestra e imprime como siempre. */
+  version?: number;
+  /** 1257: los turnos que abren en los días que reparte. Lo que no está, cerrado. */
+  turnos?: { fecha: string; salaId: string; turno: Turno }[];
   encabezado: {
     hospital: string;
     numero: string | null;

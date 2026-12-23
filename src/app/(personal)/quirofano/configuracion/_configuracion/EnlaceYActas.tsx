@@ -338,7 +338,7 @@ function TarjetaActa({
         <BotonImprimir
           id={a.id}
           titulo={`Acta núm. ${a.numero}`}
-          descripcion="Carta horizontal. Tal como se guardó al cerrar: asistentes, tablero de la semana, compromisos y renglones de firma. Se firma a mano."
+          descripcion="Carta horizontal. Tal como se guardó al cerrar: asistentes, compromisos, firmas y la semana como quedó. Se firma a mano."
           archivo={`acta-colegiada-${a.numero.replace(/[^0-9A-Za-z-]+/g, "-")}.pdf`}
           texto="Imprimir acta"
         />
@@ -346,7 +346,7 @@ function TarjetaActa({
       {a.anexos.map((n) => (
         <div className="cq-fila" key={n.id}>
           <span className="cq-k">
-            Anexo núm. {n.numero}
+            Anexo al acta núm. {n.numero}
             <small>
               {n.cambios === 1 ? "1 cambio" : `${n.cambios} cambios`} después del cierre ·{" "}
               {momentoLargo(n.generadaEn, zona)}

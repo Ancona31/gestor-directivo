@@ -1680,6 +1680,9 @@ begin
     ('app.fn_mesa_servicio_otro(text)', '{authenticated}'),
     -- 1175 · Mesa (P4): contenido del acta (interna) y avisos de la mesa en la app.
     ('app.mesa_acta_contenido(uuid,uuid,text)', '{}'),
+    -- 1256–1257 · Mesa: la lista de todas las cirugías y el acta con su anexo semanal.
+    ('app.mesa_acta_contenido_1175(uuid,uuid,text)', '{}'),
+    ('app.mesa_cirugias(date)', '{authenticated}'),
     ('app.mesa_aviso_mio(jsonb,notificaciones)', '{}'),
     ('app.mesa_avisos()', '{authenticated}'),
     ('app.fn_mesa_avisos_vistos(uuid[])', '{authenticated}'),
