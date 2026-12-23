@@ -21,7 +21,7 @@ revoke all on function app.quirofano_volver_a_pedir_control(public.estancias, pu
   from public, anon, authenticated, service_role;
 
 -- ── Cerrar ────────────────────────────────────────────────────────────────────────────────────
--- Recreada desde su última definición (1250): lo marcado «1262». Los permisos se conservan.
+-- Recreada desde su última definición (1241): lo marcado «1262». Los permisos se conservan.
 CREATE OR REPLACE FUNCTION app.fn_cerrar_cirugia(p_cirugia uuid, p_datos jsonb, p_via text DEFAULT 'mano'::text, p_clave uuid DEFAULT NULL::uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -160,7 +160,7 @@ begin
   end if;
   -- Quién operó (del servicio; de fábrica, el programado).
   v_cirujano := coalesce(nullif(d ->> 'cirujano_id', '')::uuid, c.cirujano_id);
-  -- 1250: obligatorio (quirurgico.md §8, 1 bis). Quien captura no cuenta como quien operó.
+  -- 1241: obligatorio (quirurgico.md §8, 1 bis). Quien captura no cuenta como quien operó.
   if v_cirujano is null then
     raise exception 'Falta decir quién operó' using errcode = '22023', hint = 'cirujano';
   end if;

@@ -451,17 +451,17 @@ begin
   assert pg_temp.error_de(format('select app.fn_anular_cierre(%L, ''Otra vez'')', c.id)) like 'P0001:estado:%';
   -- El envío viejo que llega tarde no la vuelve a cerrar; un cierre nuevo, sí, con otro ingreso.
   perform pg_temp.como(pg_temp.u('d6'));
-  assert pg_temp.error_de(format('select pg_temp.cerrar(''anu'', ''{}'', %L)', v_clave)) like 'P0001:estado:Ese cierre se anuló%';
+  assert pg_temp.error_de(format('select pg_temp.cerrar(''anu'', ''{}'', %L)', v_clave)) like 'P0001:estado: Ese cierre se anuló%';
   e2 := (pg_temp.cerrar('anu') ->> 'estancia_id')::uuid;
   assert e2 is not null and e2 <> e;
 
   -- Con cama: ni anular ni «a casa», hasta que el jefe retire el ingreso.
   e := (pg_temp.cerrar('cama') ->> 'estancia_id')::uuid;
   perform app.fn_cambiar_cama(e, '312');
-  assert pg_temp.error_de(format('select app.fn_destino_tras_cirugia(%L, ''casa'')', pg_temp.k('cama'))) like 'P0001:ingreso_tocado:Piso ya le puso cama%';
+  assert pg_temp.error_de(format('select app.fn_destino_tras_cirugia(%L, ''casa'')', pg_temp.k('cama'))) like 'P0001:ingreso_tocado: Piso ya le puso cama%';
   perform pg_temp.cuenta(pg_temp.u('f1'));
   assert app.cierre_de_cirugia(pg_temp.k('cama')) #>> '{externa,tocado}' = 'cama';
-  assert pg_temp.error_de(format('select app.fn_anular_cierre(%L, ''Por error'')', pg_temp.k('cama'))) like 'P0001:ingreso_tocado:Piso ya le puso cama%';
+  assert pg_temp.error_de(format('select app.fn_anular_cierre(%L, ''Por error'')', pg_temp.k('cama'))) like 'P0001:ingreso_tocado: Piso ya le puso cama%';
   assert (pg_temp.cx(pg_temp.k('cama'))).estado = 'realizada' and (pg_temp.est(e)).egreso_en is null, 'nada cambió';
   perform app.fn_retirar_por_error(e, 'Paciente equivocado');
   r := app.fn_anular_cierre(pg_temp.k('cama'), 'Paciente equivocado');
@@ -472,7 +472,7 @@ begin
   e := (pg_temp.cerrar('dato') ->> 'estancia_id')::uuid;
   perform app.fn_contestar_antecedente(e, 'alergias', '{Penicilina}');
   perform pg_temp.cuenta(pg_temp.u('f1'));
-  assert pg_temp.error_de(format('select app.fn_anular_cierre(%L, ''Por error'')', pg_temp.k('dato'))) like 'P0001:ingreso_tocado:Piso ya trabajó%';
+  assert pg_temp.error_de(format('select app.fn_anular_cierre(%L, ''Por error'')', pg_temp.k('dato'))) like 'P0001:ingreso_tocado: Piso ya trabajó%';
 end $$;
 
 -- ── 11 y 12. Tardío y reingreso posterior ──────────────────────────────────────────────────────
@@ -506,7 +506,7 @@ begin
   e := (app.fn_ingresar_paciente(gen_random_uuid(), 'Externa rein', 'consulta_externa', '9000012611', '1M1985OR', 'S52.3',
     'Fractura en tres partes', p_medico_tratante_id => pg_temp.u('c5'), p_lado => 'derecho', p_requiere_protocolo => false,
     p_ingreso_en => now() - interval '50 minutes') ->> 'estancia_id')::uuid;
-  perform app.fn_egresar_censo(e, 'alta', 'sus_medios', p_pendientes => 'no_aplican');
+  perform app.fn_egresar_censo(e, 'alta', 'propios_medios', p_pendientes => 'no_aplican');
   perform pg_temp.como(pg_temp.u('d6'));
   r := pg_temp.cerrar('rein');
   assert r ->> 'estado' = 'realizada' and r ->> 'ingreso' = 'egreso_posterior' and r -> 'estancia_id' = 'null', r::text;
