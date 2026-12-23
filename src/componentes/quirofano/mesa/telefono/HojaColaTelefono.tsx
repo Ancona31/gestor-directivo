@@ -127,7 +127,7 @@ export function HojaColaTelefono({
                     ) : null}
                   </span>
                   <span className="mt-l3">
-                    {i.complemento || "Cirugía sin código"}
+                    {i.complemento || (i.codigo ? "Sin complemento" : "Sin código")}
                     {i.codigo ? <span className="mt-cod"> {i.codigo}</span> : null}
                   </span>
                   {falta ? (
