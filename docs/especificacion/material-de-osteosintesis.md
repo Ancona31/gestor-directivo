@@ -1,7 +1,9 @@
 # Material de osteosíntesis: catálogo, proveedores, contratos y sistemas (especificación)
 
-Estado: **configuración construida** (etapa A, 23-dic, rama `material-a`); el pedido, el cierre y la
-página del proveedor son etapas posteriores. El origen de cada punto,
+Estado: **configuración construida** (etapa A, 23-dic, rama `material-a`); **construidos el
+pedido, el vale, la base del proveedor y el material usado** (etapa B, 23-dic, rama `material-b`), sin
+ponerlos todavía en las pantallas de Piso, Quirófano ni consulta externa. Faltan conectarlos y la
+página del proveedor. El origen de cada punto,
 con las palabras de Ángel, está en `origen/material-de-osteosintesis.md` y
 `origen/proveedor-de-material.md`. Maqueta que manda: `docs/maquetas/material-completo.html`
 (autorizada por Ángel el 22-dic; antes, `material-configuracion.html`). Este documento sustituye lo que dicen de material
@@ -118,7 +120,7 @@ excluye queda marcada «excluida» y un contrato vivo puede seguir usándola.
 - No se pide instrumental ni equipo de colocación: el proveedor está obligado a traerlo.
 - Vista previa «Así lo verá el médico» y «Así lo verá el proveedor».
 
-## 7. El pedido (lo construye Quirófano; aquí lo que toca al catálogo)
+## 7. El pedido
 
 - Hasta tres opciones, la primera obligatoria. Cada opción: un sistema de osteosíntesis, o un
   pedido a medida (piezas escogidas del catálogo). Nadie elige proveedor.
@@ -130,22 +132,34 @@ excluye queda marcada «excluida» y un contrato vivo puede seguir usándola.
 - Pieza suelta que traen dos proveedores: va con el proveedor que ya está en esa opción.
 - Opción repartida entre dos proveedores: cada uno ve y confirma su parte; queda «Confirmado» cuando
   los dos confirmaron.
+- **Estados:** Sin pedir → Solicitado → Confirmado (dice qué opción si había varias) o Sin existencia.
+  Una pieza sin contrato se avisa y no detiene lo demás; si nadie trae nada, lo confirma jefatura.
+- **Lo que jefatura marca a mano** manda sobre lo anterior; una respuesta del proveedor posterior y
+  contraria la quita. También caduca si cambia el día o el proveedor.
+- **Cambiar el pedido:** la opción que queda igual conserva su respuesta; la que cambia en piezas,
+  medidas o cantidades vuelve a «Solicitado».
+- **Cambia el día:** vuelve a «Solicitado». **Cambia la hora, el turno o la sala:** sigue confirmado,
+  con aviso. **El mismo día** no se pide confirmación: vale el papel.
+- **Vale:** uno por paciente, con sus opciones en orden y su folio; se abre solo al pedir. Lo que no
+  lleva número sale en blanco para llenarse a mano.
 - **Lo consumido es fino** (Administrativo): pieza por pieza, con su medida y cuántas, escogida del
-  catálogo y no escrita, para que clave y descripción vayan siempre juntas.
+  catálogo y no escrita, para que clave y descripción vayan siempre juntas. Se dice qué opción se
+  usó, o «No se usó»; longitud en mm u orificios. Lo que falta se marca en la lista «Material usado»
+  y nunca detiene el cierre.
 
 ## 8. Cambio de contrato o de proveedor con pedidos abiertos
 
 Manda la fecha de la cirugía: con fecha dentro del contrato anterior, se queda con su proveedor;
 con fecha posterior o sin fecha, pasa solo al proveedor nuevo y vuelve a «Solicitado». La lista se
-ve antes de aplicar. Se marcan aparte los pedidos con una clave que ya no está contratada (se
+ve antes de aplicar (al aplicar el Excel y en «Pasarlo a este proveedor»). Se marcan aparte los pedidos con una clave que ya no está contratada (se
 ofrece su equivalente) y los sistemas que quedaron con piezas sin contrato.
 
 ## 9. Lo que queda listo para el devengo (Administrativo)
 
 Cada pieza usada guardará clave, medida, cantidad, contrato, proveedor, cirujano, fecha y **el
 precio de ese día, congelado**. Con eso se puede sumar por contrato, proveedor, sistema, cirugía,
-cirujano y mes, y comparar contra el monto máximo y sus extensiones. La captura de lo usado, las
-gráficas y los avisos son de Administrativo.
+cirujano y mes, y comparar contra el monto máximo y sus extensiones. La captura de lo usado ya existe
+(etapa B; el precio solo lo lee jefatura); las gráficas y los avisos son de Administrativo.
 
 ## 10. Contrato de datos
 
@@ -164,7 +178,7 @@ datos por clave) · `contrato_discrepancias` · `importaciones_contrato` e `impo
 - **Para la página del proveedor:** sus renglones y las observaciones. La `referencia` de su sesión
   (Acceso) es el id de `empresas_proveedoras`.
 - **Para Administrativo:** la clave contratada y su precio en una fecha.
-- Migraciones: 1300–1332 (rango provisional 1300–1349; se renumeran al integrar). Plan técnico: `docs/propuestas/material-plan-tecnico.md`.
+- Migraciones: 1300–1345 (rango provisional 1300–1349; se renumeran al integrar). Plan técnico: `docs/propuestas/material-plan-tecnico.md`.
 
 ## 11. Plan de construcción por etapas
 

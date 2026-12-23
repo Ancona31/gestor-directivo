@@ -1,7 +1,7 @@
 # Material de osteosíntesis: plan técnico de construcción
 
-> Las secciones 1–10 cuentan cómo se construyó hasta el 11-dic; donde difieran, manda la §11 (rutas,
-> capas y renglones de los sistemas).
+> Las secciones 1–10 cuentan cómo se construyó hasta el 11-dic; donde difieran, mandan la §11 (rutas,
+> capas y renglones de los sistemas) y la §12 (el pedido, el proveedor y el material usado).
 
 Especificación: `docs/especificacion/material-de-osteosintesis.md` (manda). Origen:
 `docs/especificacion/origen/material-de-osteosintesis.md`. Maqueta aprobada:
@@ -78,7 +78,7 @@ proveedor.
 | 3. Sistemas de osteosíntesis | 1310–1314 | Juegos, sistemas, sugeridos, vistas previas |
 | 4. Subir Excel y cotejo | 1320–1324 | Importación, cotejo, decisiones, aplicar, deshacer, registro |
 | 5. Proveedor solo y cambio de contrato | 1330–1334 | Resolver proveedor, pedidos que cambian, llaves hacia Quirófano |
-| 6. Listo para devengo | 1060+ | Con Administrativo |
+| B. Pedido, proveedor (base) y material usado | 1340–1345 | Ver §12 |
 
 ## 3. Etapa 1: catálogo de claves
 
@@ -562,3 +562,54 @@ medida: `nombreDeRenglon`.
 
 **Rangos del catálogo.** `src/lib/material/rangos.ts`: `rangoDeLongitud`, `rangoDeDiametro`,
 `rangoDeOrificios` y `avisoDeMedida`, a partir de la descripción de la clave (servirán en el cierre).
+
+## 12. Etapa B: el pedido, la base del proveedor y el material usado (rama `material-b`, 23-dic)
+
+`solicitudes_material` no cambia: el pedido del panel cuelga de ella en
+`solicitud_material_pedidos`, `_opciones`, `_renglones` y `_claves`. `fn_pedir_material_simple`, el
+vale de Piso, `estado_material_de` y la regla de «sin contestar» (0642) siguen igual.
+
+**Ningún componente está puesto en pantallas de Piso, Acceso, Quirófano ni colegiada**: lo conecta
+cada sesión. Lo único conectado aquí es «qué pedidos cambian», en Proveedores.
+
+### Funciones (esquema `app`; el servicio sale de la sesión)
+
+| Función | Qué hace |
+|---|---|
+| `fn_pedir_material(p_cirugia, p_estancia, p_opciones, p_observaciones, p_version, p_clave)` | Pide o cambia. Una de las dos primeras. `p_opciones`: 1 a 3 de `{sistema_id, renglones: [{tipo:'pieza', clave, medida, cantidad, complemento} \| {tipo:'juego', juego_id}]}`. Devuelve `{solicitud_id, version, estado, nombre, folio, conservadas, repetido}`. Con pedido previo, `p_version` es obligatoria. La opción que no cambia conserva su respuesta. |
+| `pedido_material(p_cirugia, p_estancia)` | El pedido completo con su estado. Empresa solo a jefatura; precios, a nadie. |
+| `estados_material(p_cirugias[], p_estancias[])` | Estado de muchas de una vez: `(cirugia_id, estancia_id, estado, opcion, nombre, sin_confirmar)`. Para listas y programación. |
+| `vale_material(p_cirugia, p_estancia)` | Datos del vale. |
+| `fn_marcar_opcion_material(p_opcion, p_estado, p_version)` | Jefatura, a mano: `confirmada`, `sin_existencia` o `pendiente` (quita la marca). |
+| `fn_marcar_material(…)` | La de siempre, misma firma; con pedido del panel mueve sus opciones. |
+| `pedidos_que_cambian(p_accion, p_datos)` | Jefatura. Aplica en seco (`excel`, `contrato` o `grupos`) y dice qué pedidos cambian. No guarda nada. |
+| `solicitudes_del_proveedor(p_desde, p_hasta)` · `proximos_por_programar()` · `concentrado_material_proveedor(p_hasta)` | Solo la sesión del proveedor: lo de su empresa, sin precios ni otras empresas. |
+| `fn_responder_material(p_solicitud, p_fecha, p_tengo[], p_no_tengo[], p_nota)` | El proveedor contesta por opción. No se admite el día de la cirugía ni si el día ya cambió. |
+| `material_usado_de(p_cirugia)` · `fn_guardar_material_usado(p_cirugia, p_datos, p_version, p_clave)` | Lo usado. `p_datos`: `{opcion_id, no_se_uso, renglones: [{clave, medida, medidas: [{valor, cantidad}], cantidad}]}`. Contrato, empresa y precio se congelan en `material_usado_costos` (solo jefatura). |
+| `material_usado_pendiente()` | A quién le falta y qué, exactamente. |
+
+Estados: `sin_pedir`, `solicitado`, `confirmado`, `sin_existencia`, `no_requiere` y `por_contestar`.
+`sin_confirmar`: es para hoy y nadie alcanzó a confirmar.
+
+**Cambios.** Otro día, o un contrato que cambia el proveedor de sus claves: lo confirmado vuelve a
+«Solicitado» solo. Otra hora, turno o sala: sigue confirmado y queda el aviso. Lo hacen disparadores
+al terminar la operación, venga de donde venga; Quirófano no llama nada.
+
+### Cómo se conecta cada pieza
+
+Componentes en `@/componentes/material`; acciones y fuentes ya hechas en `src/app/(personal)/_material/`;
+lecturas en `@/lib/datos/material/{pedido,usado}` (`(cliente, datos) → Salida`).
+
+| Pieza | Conexión |
+|---|---|
+| Tarjeta + panel + vale en una ficha | `<MaterialDe destino={{cirugiaId} \| {estanciaId}} pedido paciente operacion diagnostico cie9 alCambiar alNoRequerir />` (`_material/MaterialDe`). El `pedido` lo lee la página con `leerPedido(cliente, destino)`. |
+| Solo el panel (consulta externa, urgencias: la cirugía aún no existe) | `<PanelPedirMaterial fuentes={fuentesDePedir(esJefe)} borrador alGuardar alGuardado textoGuardar />`. `alGuardar` no manda nada y `alGuardado(borrador)` lo entrega; al crear la cirugía, `pedirMaterial({cirugiaId}, cargaDePedido(borrador), version, clave)`, con la versión que dé `leerPedido` si ya hay pedido. |
+| Insignia | `<InsigniaMaterial estado opcion nombre />`; en bloques chicos, `<MarcaMaterial … />`. Datos: `leerEstados(cliente, {cirugias, estancias})`, una sola consulta por lista. |
+| Requisito de la mesa | `<RequisitoMaterial estado opcion nombre>` dentro de la lista de requisitos (`<ul>`); a la derecha, sus hijos. |
+| Material usado en el cierre | `<CapturaMaterialUsado vista valor alCambiar piezas={buscarPiezasUsadas} />`, controlado: `borradorDeUsado(vista)` para empezar y `cargaDeUsado(b)` para guardar con `guardarMaterialUsado` tras cerrar. No detiene el cierre. |
+| Material usado, después | `<HojaMaterialUsado abierto alCerrar vista fuentes={fuentesDeUsado(cirugiaId)} alGuardado />` |
+| Pendiente «Material usado» | `leerFaltaMaterialUsado(cliente)` y `<InsigniaFaltaUsado />` |
+| Vale | `rutaDelVale(destino)` → `GET /api/material/vale?cirugia=` o `?estancia=` |
+
+`fn_cerrar_cirugia` no se tocó: conectar el cierre es de su etapa. La página del proveedor es la
+etapa D (su base ya está). Al vaciar pacientes se vacían también estas tablas.

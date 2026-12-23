@@ -837,10 +837,17 @@ begin
   select * into pa from public.pacientes x
    where x.id = coalesce((d.c).paciente_id, (d.e).paciente_id) and x.unidad_id = v_unidad;
   return jsonb_build_object(
-    'folio', v -> 'folio', 'solicitada_en', v -> 'solicitada_en', 'solicitada_por', v -> 'solicitada_por',
+    'folio', v -> 'folio', 'solicitada_en', v -> 'solicitada_en', 'zona', app.zona_horaria_unidad(v_unidad),
+    'solicita', (select jsonb_build_object('nombre', x.nombre_completo, 'tipo', x.tipo, 'grado', r.grado, 'matricula', b.matricula)
+                   from public.solicitudes_material m
+                   join public.personal x on x.id = m.solicitada_por and x.servicio_id = v_servicio
+                   left join public.residentes r on r.personal_id = x.id and r.servicio_id = v_servicio
+                   left join public.medicos_base b on b.personal_id = x.id and b.servicio_id = v_servicio
+                  where m.id = (d.m).id),
     'observaciones', v -> 'observaciones', 'dia', v -> 'dia',
     'urgencia', coalesce((d.c).origen = 'urgencia' and app.cirugia_abierta(d.c), false),
     'paciente', pa.nombre_completo, 'nss', pa.nss, 'agregado', pa.agregado,
+    'sexo', coalesce(pa.sexo, app.agregado_sexo(pa.agregado)),
     'edad', app.quirofano_edad(pa.id, app.hoy_del_servicio(v_servicio),
               coalesce((d.e).edad_al_ingreso,
                        (select x.edad from public.solicitudes_externa x

@@ -20,6 +20,7 @@ import {
   type GrupoDisponible,
 } from "@/lib/material/contratos";
 import { cargaDe } from "@/lib/material/cotejo";
+import type { PedidoQueCambia } from "@/lib/material/pedido";
 import {
   bien,
   DATOS,
@@ -36,6 +37,7 @@ import {
   type Resultado,
   type Salida,
 } from "./comun";
+import { pedidosQueCambian } from "./pedido";
 
 /**
  * Proveedores y contratos de material (Configuración › Material;
@@ -157,6 +159,40 @@ function gruposValidos(v: unknown): GrupoParaContrato[] | null {
   return salida;
 }
 
+/** Lo que recibe app.fn_agregar_contrato_material, ya validado (o por qué no). */
+function datosDeContrato(
+  empresaId: unknown,
+  proveedor: DatosProveedor | null,
+  contrato: DatosContrato,
+  grupos: unknown,
+) {
+  if (empresaId !== null && !esId(empresaId)) return { error: DATOS };
+  if (empresaId === null) {
+    if (!proveedor || typeof proveedor !== "object") return { error: DATOS };
+    const e = errorDeProveedor(proveedor);
+    if (e) return { error: e };
+  }
+  if (!contrato || typeof contrato !== "object") return { error: DATOS };
+  const ec = errorDeContrato(contrato);
+  if (ec) return { error: ec };
+  const lista = gruposValidos(grupos);
+  if (!lista) return { error: DATOS };
+  return {
+    empresa_id: empresaId as string | null,
+    proveedor:
+      empresaId === null && proveedor
+        ? {
+            nombre: limpiarTexto(proveedor.nombre),
+            contacto: limpiarTexto(proveedor.contacto) || null,
+            telefono: limpiarTexto(proveedor.telefono) || null,
+            correo: limpiarTexto(proveedor.correo) || null,
+          }
+        : null,
+    contrato: contratoParaGuardar(contrato),
+    grupos: lista,
+  };
+}
+
 /**
  * El embudo completo, todo o nada: proveedor nuevo (empresaId null) o uno que ya existe, su
  * contrato y los grupos a mano. Devuelve la ficha del proveedor como quedó.
@@ -168,35 +204,34 @@ export async function agregarContrato(
   contrato: DatosContrato,
   grupos: unknown,
 ): Promise<Salida<FichaEmpresa>> {
-  if (empresaId !== null && !esId(empresaId)) return mal(DATOS);
-  if (empresaId === null) {
-    if (!proveedor || typeof proveedor !== "object") return mal(DATOS);
-    const e = errorDeProveedor(proveedor);
-    if (e) return mal(e);
-  }
-  if (!contrato || typeof contrato !== "object") return mal(DATOS);
-  const ec = errorDeContrato(contrato);
-  if (ec) return mal(ec);
-  const lista = gruposValidos(grupos);
-  if (!lista) return mal(DATOS);
+  const d = datosDeContrato(empresaId, proveedor, contrato, grupos);
+  if (d.error !== undefined) return mal(d.error);
   const { data, error } = await cliente.schema("app").rpc("fn_agregar_contrato_material", {
-    p_empresa: nulo(empresaId as string | null),
-    p_proveedor: (empresaId === null && proveedor
-      ? {
-          nombre: limpiarTexto(proveedor.nombre),
-          contacto: limpiarTexto(proveedor.contacto) || null,
-          telefono: limpiarTexto(proveedor.telefono) || null,
-          correo: limpiarTexto(proveedor.correo) || null,
-        }
-      : null) as never,
-    p_contrato: contratoParaGuardar(contrato) as never,
-    p_grupos: lista as never,
+    p_empresa: nulo(d.empresa_id),
+    p_proveedor: d.proveedor as never,
+    p_contrato: d.contrato as never,
+    p_grupos: d.grupos as never,
   });
   if (error) return fallo(error, mensajeDeErrorContratos(error));
   const empresa = data?.[0]?.empresa_id;
   const contratoId = data?.[0]?.contrato_id;
   if (!empresa || !contratoId) return mal(NO_LEYO);
   return escrito(await fichaConCambios(cliente, empresa, contratoId));
+}
+
+/** Qué pedidos abiertos cambiarían con ese contrato (1343); no queda nada hecho. */
+export async function ensayarContrato(
+  cliente: ClienteSupabase,
+  empresaId: unknown,
+  proveedor: DatosProveedor | null,
+  contrato: DatosContrato,
+  grupos: unknown,
+): Promise<Salida<PedidoQueCambia[]>> {
+  const d = datosDeContrato(empresaId, proveedor, contrato, grupos);
+  if (d.error !== undefined) return mal(d.error);
+  const r = await pedidosQueCambian(cliente, { accion: "contrato", datos: d });
+  if (r.error) return fallo(r.error, mensajeDeErrorContratos(r.error));
+  return lectura({ ok: true, valor: r.pedidos });
 }
 
 /** Nombre y contacto del proveedor. */
@@ -267,6 +302,24 @@ export async function agregarGrupos(
   });
   if (error) return fallo(error, mensajeDeErrorContratos(error));
   return escrito(await fichaConCambios(cliente, empresaId, contratoId));
+}
+
+/** Qué pedidos abiertos cambiarían con esos grupos (1343); no queda nada hecho. */
+export async function ensayarGrupos(
+  cliente: ClienteSupabase,
+  contratoId: unknown,
+  grupos: unknown,
+  version: unknown,
+): Promise<Salida<PedidoQueCambia[]>> {
+  if (!esId(contratoId) || !esVersion(version)) return mal(DATOS);
+  const lista = gruposValidos(grupos);
+  if (!lista || lista.length === 0) return mal("Elige al menos un grupo.");
+  const r = await pedidosQueCambian(cliente, {
+    accion: "grupos",
+    datos: { contrato_id: contratoId, version, grupos: lista },
+  });
+  if (r.error) return fallo(r.error, mensajeDeErrorContratos(r.error));
+  return lectura({ ok: true, valor: r.pedidos });
 }
 
 /** Agrega claves (sin precio) a un grupo; devuelve el grupo como quedó. */

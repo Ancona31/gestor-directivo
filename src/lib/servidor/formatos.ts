@@ -144,7 +144,7 @@ export async function leerDatosFormato(
   return normalizarDatosFormato(data);
 }
 
-async function identidadImpresa(cliente: ClienteSupabase): Promise<IdentidadImpresa> {
+export async function identidadImpresa(cliente: ClienteSupabase): Promise<IdentidadImpresa> {
   const identidad: Identidad | null = await leerIdentidad(cliente).catch(() => null);
   if (!identidad) throw new ErrorFormato(401, "Tu sesión terminó. Vuelve a entrar con tu enlace.");
   // Formatos en tinta negra: el logo siempre en escala de grises (generada aquí, no guardada).
@@ -172,7 +172,7 @@ function quienImprime(p: PersonaFormato | null): string {
   return `${p.nombre}, ${cargo}`;
 }
 
-function fechaHora(ahora: Date, zona: string | null): string {
+export function fechaHora(ahora: Date, zona: string | null): string {
   const p = paredEnZona(ahora, zona);
   return `${p.slice(8, 10)}/${p.slice(5, 7)}/${p.slice(0, 4)} ${p.slice(11, 16)}`;
 }

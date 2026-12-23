@@ -503,7 +503,10 @@ export function contratoParaGuardar(c: DatosContrato) {
   };
 }
 
-export function mensajeDeErrorContratos(error: { code?: string; message?: string }): string {
+export function mensajeDeErrorContratos(error: {
+  code?: string | null;
+  message?: string | null;
+}): string {
   switch (codigoDeSqlstate(error.code)) {
     case "sin_permiso":
       return "Solo el jefe del servicio o su suplente cambian los contratos. Si lo eres, vuelve a entrar.";
