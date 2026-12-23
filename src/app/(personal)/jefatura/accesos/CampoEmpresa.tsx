@@ -11,8 +11,8 @@ import {
 /**
  * Campo «Empresa» de los proveedores (maqueta acceso-telegram.html, 9A «Cambiar datos» y 9B
  * «Agregar proveedores»): etiqueta arriba y casilla abajo (regla de colisiones: a 360 px nada se
- * encima), y debajo, al escribir, las empresas que ya existen en el servicio para elegirlas con un
- * toque (así se conserva su referencia de Quirófano: empresaElegida).
+ * encima), y debajo, al enfocarla vacía o al escribir, las empresas del servicio (las de Material
+ * primero) para elegirlas con un toque: así la cuenta queda ligada (empresaElegida).
  */
 export function CampoEmpresa({
   valor,
@@ -32,7 +32,7 @@ export function CampoEmpresa({
   etiquetaArriba?: boolean;
 }) {
   const id = useId();
-  // Las sugerencias aparecen al escribir y se quedan hasta elegir una (o hasta que lo escrito ya no
+  // Las sugerencias aparecen al enfocar el campo vacío o al escribir y se quedan hasta elegir una (o hasta que lo escrito ya no
   // se parezca a ninguna): sin cerrarse al perder el foco, para que nada se mueva bajo el dedo.
   const [escrito, setEscrito] = useState(false);
   const sugeridas = empresasParaSugerir(empresas, valor);
@@ -76,6 +76,9 @@ export function CampoEmpresa({
         aria-expanded={abiertas}
         aria-controls={`${id}-sugeridas`}
         aria-autocomplete="list"
+        onFocus={() => {
+          if (!valor.trim()) setEscrito(true);
+        }}
         onChange={(e) => {
           setEscrito(true);
           alCambiar(e.currentTarget.value.replace(/\r?\n/g, " "));

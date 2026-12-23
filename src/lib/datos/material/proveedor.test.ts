@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ClienteSupabase } from "./comun";
-import { ligarPersona } from "./contratos";
+import { empresasDeCuentas, ligarPersona } from "./contratos";
 import { leerPaginaDelProveedor, responderMaterial } from "./proveedor";
 
 function clienteDe(respuestas: Record<string, { data?: unknown; error?: unknown }>) {
@@ -50,6 +50,36 @@ describe("contestar", () => {
     await responderMaterial(cliente, { ...respuesta, tengo: ["x"] });
     await responderMaterial(cliente, { ...respuesta, nota: "x".repeat(301) });
     expect(rpc).not.toHaveBeenCalled();
+  });
+});
+
+describe("la empresa de una cuenta al darle acceso", () => {
+  const filas = [
+    { id: ID, nombre: "Implantes Ficticios", activo: true },
+    { id: OTRO, nombre: "Clavos Demo", activo: false },
+  ];
+  const pedir = (nombre: string, referencia: string | null) =>
+    empresasDeCuentas(clienteDe({ empresas_proveedoras: { data: filas } }).cliente, [
+      { nombre, referencia },
+    ]);
+  it("por id toma el nombre de Material; sin id, la encuentra por su nombre", async () => {
+    const ligada = { ok: true, valor: [{ nombre: "Implantes Ficticios", referencia: ID }] };
+    expect(await pedir("Otro nombre", ID)).toEqual(ligada);
+    expect(await pedir("IMPLANTES  fictícios", null)).toEqual(ligada);
+  });
+  it("un id de otro servicio o desactivado no pasa; un nombre que no está queda sin ligar", async () => {
+    expect(await pedir("X", "33333333-3333-4333-8333-333333333333")).toMatchObject({ ok: false });
+    expect(await pedir("Clavos Demo", OTRO)).toMatchObject({ ok: false });
+    expect(await pedir("Clavos Demo", null)).toEqual({
+      ok: true,
+      valor: [{ nombre: "Clavos Demo", referencia: null }],
+    });
+  });
+  it("si Material no responde, no se da por buena", async () => {
+    const { cliente } = clienteDe({ empresas_proveedoras: { error: { code: "XX000" } } });
+    expect(await empresasDeCuentas(cliente, [{ nombre: "X", referencia: null }])).toMatchObject({
+      ok: false,
+    });
   });
 });
 

@@ -3,7 +3,12 @@
 import { useId, useLayoutEffect, useRef, useState, useTransition } from "react";
 import { Avatar, Aviso, Boton } from "@/componentes/ui";
 import { nombreParaTitulo } from "@/lib/acceso/accesos-jefatura";
-import { empresaElegida, MAXIMO_EMPRESA, type EmpresaProveedora } from "@/lib/acceso/proveedor";
+import {
+  AVISO_SIN_LIGAR,
+  empresaElegida,
+  MAXIMO_EMPRESA,
+  type EmpresaProveedora,
+} from "@/lib/acceso/proveedor";
 import { iniciales } from "@/lib/dominio/plantilla";
 import { cambiarDatosProveedor } from "@/lib/servidor/proveedores";
 import { Encabezado } from "../../_acceso/PiezasEnvio";
@@ -15,13 +20,14 @@ function limpio(texto: string): string {
 
 /**
  * «Cambiar datos» de un proveedor (maqueta acceso-telegram.html, 9A): su nombre y su empresa, sin
- * foto. Si la empresa cambia a una que ya existe en el servicio, toma su referencia de Quirófano; si
- * cambia a una nueva, se queda sin referencia (Quirófano la vuelve a ligar). Sin código nuevo ni
- * cerrar sus equipos: su próxima pantalla ya trae lo nuevo.
+ * foto. Con una empresa de Material la cuenta queda ligada; con otra, sin ligar (y lo avisa). Si la
+ * empresa no se toca, la liga que tenga no cambia; si no tenía y su empresa ya está en Material, se
+ * liga al guardar. Sin código nuevo ni cerrar sus equipos: su próxima pantalla ya trae lo nuevo.
  */
 export function CambiarDatosProveedor({
   persona,
   empresa: empresaActual,
+  ligada,
   empresas,
   alCancelar,
   alGuardado,
@@ -29,6 +35,8 @@ export function CambiarDatosProveedor({
 }: {
   persona: { id: string; nombre: string };
   empresa: string;
+  /** ¿Su cuenta ya está ligada con una empresa de Material? */
+  ligada: boolean;
   empresas: readonly EmpresaProveedora[];
   alCancelar: () => void;
   alGuardado: () => void;
@@ -52,7 +60,10 @@ export function CambiarDatosProveedor({
   const nombreNuevo = limpio(nombre);
   const elegida = empresaElegida(empresas, empresa);
   const cambioNombre = nombreNuevo !== limpio(persona.nombre);
-  const cambioEmpresa = elegida.nombre !== limpio(empresaActual);
+  // Se compara lo escrito, no la elegida: si solo cambia el nombre, la liga no se mueve.
+  const tocoEmpresa = limpio(empresa) !== limpio(empresaActual);
+  const cambioEmpresa = tocoEmpresa || (!ligada && Boolean(elegida.referencia));
+  const sinLigar = Boolean(elegida.nombre) && !elegida.referencia && (tocoEmpresa || !ligada);
   const valido = nombreNuevo.length >= 3 && Boolean(elegida.nombre);
 
   function guardar() {
@@ -61,7 +72,7 @@ export function CambiarDatosProveedor({
     iniciar(async () => {
       const r = await cambiarDatosProveedor(persona.id, {
         ...(cambioNombre ? { nombre: nombreNuevo } : {}),
-        ...(cambioEmpresa ? { empresa: elegida.nombre, referencia: elegida.referencia } : {}),
+        ...(cambioEmpresa ? { empresa: elegida } : {}),
       });
       if (!r.ok) return setError(r.error);
       alAviso("Datos guardados.");
@@ -107,7 +118,11 @@ export function CambiarDatosProveedor({
       <div className="flex flex-col gap-1.5">
         <CampoEmpresa valor={empresa} alCambiar={setEmpresa} empresas={empresas} etiquetaArriba />
         <p className="px-4 text-pie text-texto-secundario">
-          Verá las solicitudes de material de esa empresa.
+          {sinLigar
+            ? AVISO_SIN_LIGAR
+            : tocoEmpresa || ligada
+              ? "Verá las solicitudes de material de esa empresa."
+              : "Al guardar, verá las solicitudes de material de esa empresa."}
         </p>
       </div>
       {error ? (

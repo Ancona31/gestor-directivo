@@ -164,9 +164,10 @@ excluye queda marcada «excluida» y un contrato vivo puede seguir usándola.
 - **Concentrado:** «Esta semana» o «Hasta un mes»; suma todas las opciones y cuenta aparte lo pedido sin
   número; se imprime.
 - **Próximos por programar:** aparte y discreto, solo lectura, con los textos de Ángel.
-- **Ligar la cuenta con su empresa:** Accesos da de alta a la persona (nombre, PIN); después, en
-  Configuración › Material › Proveedores, ficha de la empresa › Personas con acceso › «Ligar una
-  persona». Sin eso, el proveedor ve «Falta ligar tu cuenta: avisa a la jefatura». Una cuenta ve una
+- **Ligar la cuenta con su empresa:** alta en un paso: en Accesos, al dar el acceso (o en «Cambiar
+  datos») se elige su empresa de Material y queda ligada. Si la empresa no está activa en Material, la
+  cuenta se crea y Accesos avisa que no verá cirugías. De respaldo, Configuración › Material ›
+  Proveedores, ficha de la empresa › Personas con acceso › «Ligar una persona». Sin liga, el proveedor ve «Falta ligar tu cuenta: avisa a la jefatura». Una cuenta ve una
   sola empresa; una empresa puede tener varias cuentas.
 
 ## 8. Cambio de contrato o de proveedor con pedidos abiertos

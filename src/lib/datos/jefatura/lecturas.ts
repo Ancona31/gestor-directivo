@@ -1,8 +1,9 @@
 import type { FaltaDeAcceso } from "@/lib/acceso/configuracion-acceso";
 import type { EnvioDeCodigo, EstadoAcceso, PersonaAcceso } from "@/lib/acceso/accesos-jefatura";
-import { empresasDe, type EmpresaProveedora } from "@/lib/acceso/proveedor";
+import { empresasDe, empresasParaAcceso, type EmpresaProveedora } from "@/lib/acceso/proveedor";
 import { solicitudDeFila, type SolicitudBandeja } from "@/lib/acceso/registro";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
+import { leerEmpresas } from "@/lib/datos/material/lecturas";
 import { fechaMerida } from "@/lib/dominio/fechas";
 import { diaDeGuardia, sumarDias } from "@/lib/dominio/guardias";
 import type {
@@ -713,7 +714,7 @@ export interface LecturaAccesos {
   colegiada: PersonaAcceso[] | null;
   /** Proveedores activos del servicio (lista propia; no cuentan en «N de M»). */
   proveedores: PersonaAcceso[];
-  /** Empresas que ya existen en el servicio (sugerencias de «Agregar proveedores»). */
+  /** Empresas para el campo «Empresa»: las activas de Material y las de cuentas ya dadas de alta. */
   empresas: EmpresaProveedora[];
   resumen: {
     total: number;
@@ -782,22 +783,35 @@ function envio(
  * (app.accesos_del_servicio y app.resumen_accesos_del_servicio, 0807; app.direccion_del_hospital,
  * 0812). La colegiada se lista solo si quien mira la modera (app.personas_de_la_colegiada, 0810);
  * si no, no aparece. Los proveedores activos del servicio (app.proveedores_del_servicio, 0819–0820)
- * van en su propia lista, con los mismos estados que el personal.
+ * van en su propia lista, con los mismos estados que el personal. Las empresas de Material (1306)
+ * dicen quién está ligado y se sugieren al dar acceso.
  */
 export async function leerAccesosDelServicio(
   cliente: ClienteSupabase,
 ): Promise<AccesosDelServicio> {
-  const [filas, resumen, direccion, residentes, personal, colegiada, proveedores, invitacion] =
-    await Promise.all([
-      cliente.schema("app").rpc("accesos_del_servicio"),
-      cliente.schema("app").rpc("resumen_accesos_del_servicio"),
-      cliente.schema("app").rpc("direccion_del_hospital"),
-      cliente.from("residentes").select("personal_id, grado"),
-      cliente.from("personal").select("id, version").eq("activo", true),
-      cliente.schema("app").rpc("personas_de_la_colegiada"),
-      cliente.schema("app").rpc("proveedores_del_servicio"),
-      cliente.schema("app").rpc("invitacion_de_mi_servicio"),
-    ]);
+  const [
+    filas,
+    resumen,
+    direccion,
+    residentes,
+    personal,
+    colegiada,
+    proveedores,
+    invitacion,
+    material,
+  ] = await Promise.all([
+    cliente.schema("app").rpc("accesos_del_servicio"),
+    cliente.schema("app").rpc("resumen_accesos_del_servicio"),
+    cliente.schema("app").rpc("direccion_del_hospital"),
+    cliente.from("residentes").select("personal_id, grado"),
+    cliente.from("personal").select("id, version").eq("activo", true),
+    cliente.schema("app").rpc("personas_de_la_colegiada"),
+    cliente.schema("app").rpc("proveedores_del_servicio"),
+    cliente.schema("app").rpc("invitacion_de_mi_servicio"),
+    // Si Material no responde, Accesos sigue: quedan las empresas de las cuentas y, al guardar, el
+    // servidor vuelve a buscar la empresa.
+    leerEmpresas(cliente).catch(() => null),
+  ]);
   if (filas.error || !filas.data) falla("los accesos", filas.error);
   if (resumen.error) falla("el resumen de accesos", resumen.error);
   if (direccion.error) falla("la dirección del hospital", direccion.error);
@@ -844,6 +858,11 @@ export async function leerAccesosDelServicio(
 
   // Proveedores: solo la jefatura los lee (si la base dice que no, la lista sale vacía).
   const todosProveedores = proveedores.error ? [] : (proveedores.data ?? []);
+  const deCuentas = todosProveedores.map((p) => ({
+    empresa: p.empresa_nombre,
+    referencia: p.referencia ?? null,
+  }));
+  const deMaterial = material && new Set(material.map((m) => m.id));
   const deProveedores = todosProveedores
     .filter((p) => p.activo)
     .map((p): PersonaAcceso => ({
@@ -861,6 +880,7 @@ export async function leerAccesosDelServicio(
       version: null,
       telefonoTapado: p.tiene_telefono ? (p.telefono_tapado ?? null) : null,
       envio: envio(p.envio_canal, p.envio_estado, p.envio_en),
+      ligada: Boolean(p.referencia && (!deMaterial || deMaterial.has(p.referencia))),
     }));
 
   const r = resumen.data?.[0];
@@ -869,12 +889,7 @@ export async function leerAccesosDelServicio(
     personas,
     colegiada: deColegiada && deColegiada.length ? deColegiada : null,
     proveedores: deProveedores,
-    empresas: empresasDe(
-      todosProveedores.map((p) => ({
-        empresa: p.empresa_nombre,
-        referencia: p.referencia ?? null,
-      })),
-    ),
+    empresas: material ? empresasParaAcceso(material, deCuentas) : empresasDe(deCuentas),
     resumen: {
       total: r?.total ?? 0,
       conPin: r?.con_pin ?? 0,
