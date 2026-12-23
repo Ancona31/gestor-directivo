@@ -265,8 +265,12 @@ test.describe("cierre en el teléfono (390)", () => {
       "Falta elegir el tipo de herida.",
     );
     // «Falta:» nombra cada pregunta tal como se lee en la pantalla.
+    await expect(page.locator(".cz-g small")).toHaveText(
+      "Falta: Tipo de herida · Material usado · ¿Cómo sale?",
+    );
+    // En el teléfono lo dice el mismo botón (maqueta de celular, 23-dic).
     await expect(
-      page.getByText("Falta: Tipo de herida · Material usado · ¿Cómo sale?"),
+      page.getByRole("button", { name: "Falta: tipo de herida, material usado y cómo sale" }),
     ).toBeVisible();
     expect(estadoDe(cirugia)).toBe("programada|-|-");
     await t.toca(

@@ -3,6 +3,7 @@ import {
   cargaSolicitud,
   diasIncapacidadFormulario,
   faltaDelPunto,
+  faltasPorPaso,
   faltasSolicitud,
   fechaEnLlano,
   formularioVacio,
@@ -288,5 +289,25 @@ describe("pacienteDeColaExterna", () => {
       material_estado: null,
     });
     expect(p.requiereMaterial).toBe(true);
+  });
+});
+
+describe("faltas por paso (teléfono)", () => {
+  it("cada una con su paso y su nombre corto; los avisos son los de siempre", () => {
+    const vacias = faltasPorPaso(formularioVacio(), HOY, VIGENCIAS_DE_FABRICA);
+    expect(vacias.map((x) => x.aviso)).toEqual(
+      faltasSolicitud(formularioVacio(), HOY, VIGENCIAS_DE_FABRICA),
+    );
+    const cortas = (paso: number) => vacias.filter((x) => x.paso === paso).map((x) => x.corto);
+    expect(cortas(0)).toEqual(["NSS", "agregado", "nombre", "edad"]);
+    expect(cortas(1)).toEqual([
+      "diagnóstico",
+      "operación",
+      "material",
+      "incapacidad",
+      "prioridad",
+      "ruta",
+    ]);
+    expect(cortas(2)).toEqual(["laboratorios", "preoperatoria", "preanestésica"]);
   });
 });

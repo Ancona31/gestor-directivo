@@ -592,8 +592,7 @@ export function FormularioUrgencia({ base }: { base: FormularioUrgenciaBase }) {
       </div>
 
       <BarraFormulario
-        faltas={faltas}
-        faltasTelefono={sinPaciente ? ["paciente"] : faltas}
+        faltas={sinPaciente ? ["paciente"] : faltas}
         etiqueta="Guardar"
         etiquetaTelefono="Guardar urgencia"
         variante="peligro"
@@ -602,7 +601,19 @@ export function FormularioUrgencia({ base }: { base: FormularioUrgenciaBase }) {
         cargando={guardando}
         textoCargando="Guardando…"
         datosBoton={{ "data-guardar-urgencia": "" }}
-      />
+      >
+        {faltas.length === 0 ? (
+          <b className="text-texto">Listo para guardar</b>
+        ) : faltas.length <= 2 ? (
+          <>
+            Falta: <b className="text-texto">{faltas.join(" y ")}</b>
+          </>
+        ) : (
+          <>
+            Faltan <b className="text-texto">{faltas.length}</b> cosas
+          </>
+        )}
+      </BarraFormulario>
     </div>
   );
 }

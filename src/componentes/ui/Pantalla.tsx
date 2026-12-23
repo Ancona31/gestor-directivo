@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type MouseEvent,
+  type ReactNode,
+} from "react";
 import { clases } from "./clases";
 import { useMarco } from "./contexto-marco";
 import { Icono } from "./Icono";
@@ -16,7 +23,13 @@ export interface PropsPantalla {
    * se muestra (la barra superior del jefe ya lleva a ese destino, p. ej. "Inicio"). Sin él, la
    * Pantalla usa el padre lógico de su ruta que da el marco de navegación (padreDeRuta).
    */
-  volver?: { href: string; etiqueta: string; soloTelefono?: boolean };
+  volver?: {
+    href: string;
+    etiqueta: string;
+    soloTelefono?: boolean;
+    /** Al tocarlo, antes de navegar: con `preventDefault` se queda (volver un paso del formulario). */
+    alTocar?: (e: MouseEvent<HTMLAnchorElement>) => void;
+  };
   /** Contenido a la izquierda de la barra en lugar de "volver" (p. ej. "Cancelar"). */
   izquierda?: ReactNode;
   /** Botones a la derecha de la barra (círculos de vidrio, Menu…). */
@@ -158,6 +171,7 @@ export function Pantalla({
               <EnlaceTransicion
                 href={volver.href}
                 transicion="volver"
+                onClick={volverPropio?.alTocar}
                 className={clases(
                   "vidrio vidrio-barra boton-resorte texto-sobre-vidrio relative inline-flex h-9 max-w-full items-center gap-0.5 rounded-full pr-3.5 pl-2 text-cuerpo text-acento after:absolute after:-inset-1 after:content-['']",
                   volver.soloTelefono && "md:hidden",

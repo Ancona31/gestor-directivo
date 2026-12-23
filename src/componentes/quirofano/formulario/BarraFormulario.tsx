@@ -15,8 +15,7 @@ import "./formulario.css";
  */
 export function BarraFormulario({
   faltas,
-  faltasTelefono = faltas,
-  listo = "Listo para guardar",
+  children,
   etiqueta,
   etiquetaTelefono,
   variante,
@@ -27,10 +26,10 @@ export function BarraFormulario({
   datosBoton,
   aviso,
 }: {
+  /** Teléfono: lo que falta de lo que se ve (la urgencia pide primero al paciente). */
   faltas: readonly string[];
-  /** Lo que falta de lo que ya se ve (en el teléfono la urgencia pide primero al paciente). */
-  faltasTelefono?: readonly string[];
-  listo?: string;
+  /** Escritorio: la cuenta de lo que falta. */
+  children: ReactNode;
   etiqueta: string;
   etiquetaTelefono: string;
   variante?: PropsBoton["variante"];
@@ -42,7 +41,7 @@ export function BarraFormulario({
   /** Solo en el teléfono, arriba del botón (p. ej. el error al guardar). */
   aviso?: ReactNode;
 }) {
-  const falta = textoFaltas(faltasTelefono);
+  const falta = textoFaltas(faltas);
   return (
     <div
       className="bf vidrio fixed right-[calc(env(safe-area-inset-right)+0.625rem)] left-[calc(env(safe-area-inset-left)+0.625rem)] z-20 flex items-center gap-3 rounded-[1.25rem] px-4 py-2.5 md:bottom-4 md:left-[calc(var(--reserva-barra-lateral)+0.5rem)] lg:right-6"
@@ -54,17 +53,7 @@ export function BarraFormulario({
         aria-live="polite"
         data-faltan=""
       >
-        {faltas.length === 0 ? (
-          <b className="text-texto">{listo}</b>
-        ) : faltas.length <= 2 ? (
-          <>
-            Falta: <b className="text-texto">{faltas.join(" y ")}</b>
-          </>
-        ) : (
-          <>
-            Faltan <b className="text-texto">{faltas.length}</b> cosas
-          </>
-        )}
+        {children}
       </span>
       <Boton
         variante={variante}
@@ -77,6 +66,7 @@ export function BarraFormulario({
       >
         <span className="max-md:hidden">{etiqueta}</span>
         <span className="md:hidden" data-boton-telefono="">
+          {falta ? <span className="sr-only">{etiquetaTelefono}. </span> : null}
           {falta || etiquetaTelefono}
         </span>
       </Boton>

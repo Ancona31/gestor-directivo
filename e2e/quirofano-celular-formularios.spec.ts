@@ -16,7 +16,7 @@ import {
 
 /**
  * Formularios y listas de Quirófano en el celular (maqueta aprobada el 23-dic): urgencia, solicitudes
- * del servicio, mis solicitudes y Configuración › Quirófano. A 360, 390 y 430 px, claro y oscuro: la
+ * del servicio, mis solicitudes, Configuración › Quirófano, solicitar cirugía y cierre. A 360, 390 y 430 px, claro y oscuro: la
  * página no se desplaza de lado, nada recortado ni encimado, toques de 44 px y, con el teclado
  * abierto, ningún campo queda debajo de la barra. Datos ficticios.
  * Con CAPTURAS_TEL=<carpeta>: capturas de cada pantalla.
@@ -327,4 +327,174 @@ test("configuración: un renglón por turno y por sala que se abre al tocar", as
       await medir(`conf-${grupo}`);
     }
   });
+});
+
+test("solicitar cirugía: tres pasos, un botón que dice qué falta y «‹» regresa un paso", async ({
+  browser,
+}) => {
+  const e = await escenario();
+  await enCadaTamano(browser, async (page, medir, ancho, oscuro) => {
+    await entrarMedico(page, e);
+    await page.goto("/quirofano/solicitar");
+    const boton = page.locator("[data-enviar]");
+    await expect(boton).toHaveText(/Falta: NSS, agregado, nombre y edad$/);
+    await medir("solicitar-paciente", { teclado: true });
+    await boton.click();
+    await expect(page.locator('[data-campo="nss"]')).toBeFocused();
+    await page.locator('[data-campo="nss"]').fill(nssFicticio());
+    await page.locator('[data-campo="agregado"]').fill("1F1963OR");
+    await page.locator('[data-campo="nombre"]').fill(`Paciente Celular ${ancho} ${oscuro ? 1 : 0}`);
+    await expect(boton).toHaveText("Seguir");
+    await boton.click();
+    await expect(boton).toHaveText(/Falta: diagnóstico, operación, material/);
+    await page
+      .getByRole("radiogroup", { name: "¿Está incapacitado?" })
+      .getByText("Sí", { exact: true })
+      .click();
+    await page
+      .getByRole("radiogroup", { name: "¿Requiere material de osteosíntesis?" })
+      .getByText("Sí", { exact: true })
+      .click();
+    await page.getByRole("switch", { name: "Requiere sangre" }).click();
+    await medir("solicitar-cirugia", { teclado: true });
+    // «‹ Paciente» regresa un paso sin perder lo escrito.
+    await page.locator("header").getByRole("link", { name: "Paciente" }).click();
+    await expect(page).toHaveURL(/\/quirofano\/solicitar$/);
+    await expect(page.locator('[data-campo="agregado"]')).toHaveValue("1F1963OR");
+    await expect(page.locator("header").getByRole("link", { name: "Mi servicio" })).toBeVisible();
+    await page.locator('[data-paso="2"]').click();
+    const labs = page.locator('[data-punto="laboratorios"]');
+    await labs.getByRole("button", { name: "Hoy" }).click();
+    await expect(labs).toContainText("vigente hasta");
+    await expect(boton).toHaveText(/Falta: diagnóstico, .+, preoperatoria y preanestésica$/);
+    await medir("solicitar-protocolo");
+    await labs.locator("[data-adjuntar]").click();
+    await page.waitForTimeout(400);
+    await medir("solicitar-adjuntar", { selector: "dialog[open]" });
+    await page.keyboard.press("Escape");
+  });
+});
+
+/** Una cirugía de consulta externa que terminó hace una hora, con material pedido. */
+async function porCerrar(e: Escenario, conCirujano = true) {
+  const servicioId = uuid(e.j.servicioId);
+  const unidadId = uuid(psql(`select unidad_id from public.servicios where id = '${servicioId}'`));
+  const medicoId = uuid(
+    psql(
+      `select id from public.personal where servicio_id = '${servicioId}' and nombre_completo = '${e.medico}'`,
+    ),
+  );
+  const paciente = `Efraín Cetina Uc ${randomUUID().slice(0, 4)}`;
+  const cirugia = uuid(
+    psql(`with pa as (insert into public.pacientes (unidad_id, servicio_id, nss, agregado, nombre_completo, sexo)
+                      values ('${unidadId}', '${servicioId}', '${nssFicticio()}', '1M1957OR', '${paciente}', 'M') returning id)
+          insert into public.cirugias (unidad_id, servicio_id, paciente_id, origen, estado, modalidad, solicitante_id,
+                                       cirujano_id, lado, diagnostico_cie10, diagnostico_texto,
+                                       procedimiento_planeado_cie9, procedimiento_planeado_texto)
+          select '${unidadId}', '${servicioId}', pa.id, 'externa', 'programada', 'hospitalizacion',
+                 '${medicoId}', ${conCirujano ? `'${medicoId}'` : "null"}, 'izquierdo', 'T84.0',
+                 'Aflojamiento de prótesis de cadera izquierda', '81.53', 'Revisión de cadera izquierda' from pa
+          returning id`),
+  );
+  psql(`with i as (select date_trunc('hour', now() - interval '3 hours') as t),
+             u as (select x.* from i, app.quirofano_ubicar('${unidadId}', i.t) x),
+             s as (select id from public.salas where servicio_id = '${servicioId}' limit 1),
+             h as (select id from public.servicios_hospital where unidad_id = '${unidadId}' and servicio_argus_id = '${servicioId}'),
+             p as (insert into public.programaciones_quirofano (unidad_id, servicio_id, servicio_hospital_id, sala_id,
+                                                                fecha, turno, inicio, fin, cirugia_id, estado)
+                   select '${unidadId}', '${servicioId}', h.id, s.id, u.fecha, u.turno, i.t, i.t + interval '2 hours',
+                          '${cirugia}', 'programada' from s, h, i, u returning id)
+        update public.cirugias c set programacion_actual_id = p.id from p where c.id = '${cirugia}';
+        insert into public.solicitudes_material (unidad_id, servicio_id, origen, cirugia_id, nombre, estado)
+        values ('${unidadId}', '${servicioId}', 'externa', '${cirugia}', 'Cadera de revisión no cementada', 'solicitado')`);
+  return cirugia;
+}
+/** Se quita al terminar: dos cirugías a la misma hora en la misma sala no caben. */
+const retirar = (cirugia: string) =>
+  psql(`update public.programaciones_quirofano set liberada_en = now() where cirugia_id = '${cirugia}' and liberada_en is null;
+        update public.cirugias set estado = 'cancelada' where id = '${cirugia}' and estado = 'programada'`);
+
+const pregunta = (page: Page, id: string) => page.locator(`[data-pregunta="${id}"]`);
+
+test("cierre: «Salió como se planeó» solo pide sangrado y herida; lo demás queda a la vista", async ({
+  browser,
+}) => {
+  const e = await escenario();
+  const cirugia = await porCerrar(e);
+  await enCadaTamano(browser, async (page, medir, ancho, oscuro) => {
+    await entrarMedico(page, e);
+    await page.goto(`/quirofano/cierre/${cirugia}`);
+    const plan = page.locator("[data-como-se-planeo]");
+    await expect(plan).toHaveAttribute("aria-pressed", "false");
+    await medir("cierre-antes", { teclado: true });
+    await plan.click();
+    await expect(plan).toHaveAttribute("aria-pressed", "true");
+    const boton = page.locator(".cz-g button");
+    await expect(boton).toHaveText(/Falta: sangrado y tipo de herida$/);
+    // Nunca vienen puestos.
+    for (const id of ["sangrado", "herida"])
+      await expect(pregunta(page, id).locator('[aria-pressed="true"]')).toHaveCount(0);
+    const ya = page.locator("[data-precargado]");
+    await expect(ya.locator('[data-fila="complicaciones"]')).toContainText("No");
+    await expect(ya.locator('[data-fila="material"]')).toContainText("Como se pidió");
+    await expect(ya.locator('[data-fila="cirujano"]')).toContainText(e.medico);
+    await medir("cierre-plan", { teclado: true });
+    // Se puede cambiar: deja de decir que salió como se planeó.
+    await ya.locator('[data-fila="complicaciones"] > button').click();
+    await pregunta(page, "complicaciones").getByRole("button", { name: "Sí", exact: true }).click();
+    await expect(plan).toHaveAttribute("aria-pressed", "false");
+    for (const fila of ["planeada", "material"])
+      await ya.locator(`[data-fila="${fila}"] > button`).click();
+    await medir("cierre-abierto");
+    await plan.click();
+    await expect(boton).toHaveText(/Falta: sangrado y tipo de herida$/);
+    await pregunta(page, "realizada").getByRole("button", { name: "No se operó" }).click();
+    await medir("cierre-no");
+    await expect(boton).toHaveText(/Falta: qué pasó$/);
+    if (ancho === 430 && oscuro) {
+      await plan.click();
+      await pregunta(page, "sangrado").getByRole("button", { name: "100 ml" }).click();
+      await pregunta(page, "herida")
+        .getByRole("button", { name: "Contaminada", exact: true })
+        .click();
+      await expect(boton).toHaveText("Guardar");
+      await boton.click();
+      await expect
+        .poll(() =>
+          psql(`select estado || '|' || herida || '|' || fue_la_planeada || '|' || complicaciones || '|' || sangrado_ml
+                  from public.cirugias where id = '${cirugia}'`),
+        )
+        .toBe("realizada|contaminada|true|false|100");
+    }
+  });
+});
+
+test("cierre en la computadora: el botón llena lo normal y, sin cirujano, lo pide", async ({
+  browser,
+}) => {
+  const e = await escenario();
+  const cirugia = await porCerrar(await escenario(), false);
+  const ctx = await browser.newContext({
+    viewport: { width: 1280, height: 900 },
+    extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+  });
+  const page = await ctx.newPage();
+  await entrarMedico(page, e);
+  await page.goto(`/quirofano/cierre/${cirugia}`);
+  await page.locator("[data-como-se-planeo]").click();
+  // En grande nada cambia de lugar: las respuestas quedan marcadas en su pregunta.
+  await expect(page.locator("[data-precargado]")).toHaveCount(0);
+  await expect(
+    pregunta(page, "planeada").getByRole("button", { name: "Sí, esa", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    pregunta(page, "complicaciones").getByRole("button", { name: "No", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".cz-g small")).toHaveText(
+    "Falta: Sangrado · Quién operó · Tipo de herida",
+  );
+  expect(await colisiones(page)).toEqual([]);
+  if (CAPTURAS) await page.screenshot({ path: `${CAPTURAS}/cierre-1280.png`, fullPage: true });
+  retirar(cirugia);
+  await ctx.close();
 });

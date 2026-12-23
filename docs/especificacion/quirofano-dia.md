@@ -56,6 +56,15 @@ Barras verdes, logo e identidad de la unidad configurados en Jefatura, texto aju
   6. **Material usado**: la lista del sistema pedido, para palomear lo usado y ajustar cantidades;
      foto de la hoja de consumo.
   7. Guardar. Dispara lo ya decidido en Piso (radiografía y Hb de control, salidas del operado).
+- **«Salió como se planeó»** (Ángel, 23-dic; en todos los tamaños): un botón arriba de «¿Se operó?»
+  que de un toque contesta lo normal: se operó, fue la planeada, sin complicaciones y se usó todo el
+  material pedido. Las horas, quién operó y cirugía mayor ya venían puestas.
+  - Solo pide el **sangrado** y el **tipo de herida**, que nunca se precargan («Limpia» de fábrica está
+    descartado). Si falta otra cosa obligatoria, también la pide: quién operó (nunca se propone a
+    quien captura), «¿Cómo sale?» del internado o «¿A dónde va?» sin contestar.
+  - Lo que llena queda a la vista y se puede cambiar antes de guardar. En el teléfono sale en
+    renglones («Ya contestado») que se abren al tocarlos, y el botón de abajo dice qué falta.
+  - No aparece si la cirugía todavía no es de su día.
 - Si **no se operó**: «Se suspendió» (se reprograma) o «Se canceló» (ya no), y su causa.
 - Internado: **¿Cómo sale?** (alta, prealta o en evolución y por qué) se decide en el cierre, no en
   Piso. Si una cirugía ya cerrada se quedó sin decirlo, al abrirla en Quirófano pide solo eso y el
