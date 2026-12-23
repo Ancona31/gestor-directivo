@@ -532,22 +532,17 @@ begin
   e := pg_temp.est((r ->> 'estancia_id')::uuid);
   assert r ->> 'ingreso' = 'creado' and e.medico_tratante_id is null, r::text;
   assert pg_temp.faltan('tr2') ? 'tratante';
-  -- Igual, pero cierra un médico de base. Mientras Piso no lea la marca app.ingreso_sin_tratante, la
-  -- cirugía se cierra y queda «Falta ingresarlo» para elegirlo; después, entra con el tratante vacío.
+  -- Igual, pero cierra un médico de base, que sí podría ser tratante: tampoco queda él (1243).
   perform pg_temp.como(pg_temp.u('d5'));
   r := pg_temp.cerrar('tr3', jsonb_build_object('cirujano_id', pg_temp.u('e1')));
-  assert r ->> 'estado' = 'realizada' and r ->> 'ingreso' in ('falta_tratante', 'creado'), r::text;
-  if r ->> 'ingreso' = 'falta_tratante' then
-    assert pg_temp.n_estancias(pg_temp.k('tr3')) = 0 and r -> 'estancia_id' = 'null';
-    assert (app.cierre_de_cirugia(pg_temp.k('tr3')) #>> '{externa,falta_ingresar}')::boolean
-       and app.cierre_de_cirugia(pg_temp.k('tr3')) #> '{externa,tratantes}' @> jsonb_build_array(jsonb_build_object('id', pg_temp.u('c7')));
-    assert pg_temp.error_de(format('select app.fn_destino_tras_cirugia(%L, ''interna'', %L)', pg_temp.k('tr3'), pg_temp.u('c6')))
-      like '22023:tratante:%', 'un residente no es tratante';
-    r := app.fn_destino_tras_cirugia(pg_temp.k('tr3'), 'interna', pg_temp.u('c7'));
-    assert r ->> 'ingreso' = 'creado' and (pg_temp.est((r ->> 'estancia_id')::uuid)).medico_tratante_id = pg_temp.u('c7');
-  else
-    assert (pg_temp.est((r ->> 'estancia_id')::uuid)).medico_tratante_id is null, 'nunca quien cerró';
-  end if;
+  e := pg_temp.est((r ->> 'estancia_id')::uuid);
+  assert r ->> 'ingreso' = 'creado' and e.medico_tratante_id is null and e.ingresado_por = pg_temp.u('c5'), r::text;
+  assert pg_temp.faltan('tr3') ? 'tratante';
+  -- Un residente lo elige porque está vacío y deja de faltar; cambiarlo ya es solo del jefe.
+  perform pg_temp.como(pg_temp.u('d6'));
+  perform app.fn_reasignar_medico_tratante(e.id, pg_temp.u('c7'));
+  assert (pg_temp.est(e.id)).medico_tratante_id = pg_temp.u('c7') and not pg_temp.faltan('tr3') ? 'tratante';
+  assert pg_temp.error_de(format('select app.fn_reasignar_medico_tratante(%L, %L)', e.id, pg_temp.u('c5'))) like 'P0001:%solo el jefe puede cambiarlo';
   assert coalesce(current_setting('app.ingreso_sin_tratante', true), '') = '', 'la marca se borra';
 end $$;
 
@@ -579,10 +574,9 @@ set local role authenticated;
 do $$
 begin
   perform pg_temp.como(pg_temp.u('d6'));
-  -- Elegir tratante a mano solo vale si la regla no tiene a nadie: a esta la pidió Base Cinco.
-  assert app.fn_destino_tras_cirugia(pg_temp.k('err'), 'interna', pg_temp.u('c7')) ->> 'ingreso' = 'creado', 'el reintento entra';
+  assert app.fn_destino_tras_cirugia(pg_temp.k('err'), 'interna') ->> 'ingreso' = 'creado', 'el reintento entra';
   assert (pg_temp.est((pg_temp.cx(pg_temp.k('err'))).estancia_id)).medico_tratante_id = pg_temp.u('c5'),
-    'quien captura no le gana a la regla';
+    'el reintento sigue la regla: quien la pidió, no quien captura';
 end $$;
 
 -- ── 16 a 18 ────────────────────────────────────────────────────────────────────────────────────
@@ -637,8 +631,8 @@ begin
     assert r ->> 'estado' = 'realizada' and r ->> 'ingreso' = 'falta_complemento' and r -> 'estancia_id' = 'null', r::text;
     assert app.cierre_de_cirugia(c.id) #>> '{externa,complemento}' = coalesce(c.diagnostico_texto, ''), 'se ve entero';
     assert app.fn_destino_tras_cirugia(c.id, 'interna') ->> 'ingreso' = 'falta_complemento', 'reintentar sin escribirlo no basta';
-    assert pg_temp.error_de(format('select app.fn_destino_tras_cirugia(%L, ''interna'', null, %L)', c.id, repeat('a', 301))) like '22023:complemento:%';
-    r := app.fn_destino_tras_cirugia(c.id, 'interna', null, '  Fractura en tres   partes, diáfisis ');
+    assert pg_temp.error_de(format('select app.fn_destino_tras_cirugia(%L, ''interna'', %L)', c.id, repeat('a', 301))) like '22023:complemento:%';
+    r := app.fn_destino_tras_cirugia(c.id, 'interna', '  Fractura en tres   partes, diáfisis ');
     assert r ->> 'ingreso' = 'creado', r::text;
     assert (pg_temp.est((r ->> 'estancia_id')::uuid)).diagnostico_texto = 'Fractura en tres partes, diáfisis';
     assert (pg_temp.cx(c.id)).diagnostico_texto is not distinct from c.diagnostico_texto, 'el de la cirugía no se recorta';
@@ -666,7 +660,6 @@ begin
   assert pg_temp.error_de(format('select app.cierre_de_cirugia(%L)', pg_temp.k('int'))) like 'P0002:%';
   assert app.ingresos_por_completar() = '{"por_completar": [], "sin_ingresar": []}';
   assert not exists (select from public.cirugia_cierres_anulados);
-  assert pg_temp.error_de(format('select app.fn_destino_tras_cirugia(%L, ''interna'', %L)', pg_temp.k('xb'), pg_temp.u('c5'))) like '22023:tratante:%';
   perform pg_temp.como(pg_temp.u('d8'));
   r := app.fn_cerrar_cirugia(pg_temp.k('xb'), pg_temp.cierre() || jsonb_build_object('cirujano_id', pg_temp.u('e2')));
   assert r ->> 'ingreso' = 'creado' and (pg_temp.est((r ->> 'estancia_id')::uuid)).servicio_id = pg_temp.u('b2');

@@ -52,7 +52,6 @@ export interface ExternaBd {
   /** Piso ya le puso cama o datos: no se retira desde aquí. */
   tocado: "cama" | "datos" | null;
   puede_retirar: boolean;
-  tratantes: { id: string; nombre: string }[];
 }
 
 export interface CierreBd {

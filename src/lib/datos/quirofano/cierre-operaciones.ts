@@ -134,8 +134,6 @@ export async function cerrarCirugia(
 
 export interface DatosDestino {
   destino: Destino;
-  /** Solo cuando la regla no encuentra tratante. */
-  tratanteId?: string | null;
   /** Solo cuando el complemento de la solicitud no sirve para ingresar. */
   complemento?: string | null;
 }
@@ -143,7 +141,7 @@ export interface DatosDestino {
 /**
  * Cambia a dónde fue el operado de consulta externa, ya cerrada su cirugía
  * (`app.fn_destino_tras_cirugia`): «Se quedó internado», «Se fue a casa» (solo si nadie tocó su
- * ingreso) y el reintento de «Falta ingresarlo», con lo que haga falta escribir o elegir.
+ * ingreso) y el reintento de «Falta ingresarlo», con el complemento si hay que escribirlo.
  */
 export async function cambiarDestino(
   cliente: ClienteSupabase,
@@ -151,7 +149,6 @@ export async function cambiarDestino(
   d: DatosDestino,
 ): Promise<ResultadoCierre<{ destino: Destino | null; ingreso: ResultadoIngreso | null }>> {
   if (!esId(cirugiaId) || !d || !DESTINOS.some((x) => x.clave === d.destino)) return DATOS;
-  if (d.tratanteId && !esId(d.tratanteId)) return DATOS;
   if (d.complemento) {
     const falta = errorComplemento("cie10", d.complemento);
     if (falta) return { ok: false, mensaje: falta, campo: "complemento" };
@@ -160,7 +157,6 @@ export async function cambiarDestino(
     const { data, error } = await cliente.schema("app").rpc("fn_destino_tras_cirugia", {
       p_cirugia: cirugiaId,
       p_destino: d.destino,
-      ...(d.tratanteId ? { p_tratante: d.tratanteId } : {}),
       ...(d.complemento ? { p_complemento: d.complemento } : {}),
     });
     if (error) return fallo(error);

@@ -35,7 +35,7 @@ de la sesión. Si el servicio no ha estrenado Quirófano, devuelve las dos lista
 - `sin_ingresar`: operados de los últimos 30 días que debían quedarse y no tienen ingreso aquí. `motivo`:
   `otro_servicio` (está internado en otro servicio; decidir quién lo lleva), `falta_complemento` (el de la
   solicitud pasa de 300 letras o era solo el nombre oficial: se escribe a mano, no se recorta), `falta_dato`
-  (solicitud vieja sin código CIE-10), `error` o, solo mientras no entre §3, `falta_tratante`. El reintento y el
+  (solicitud vieja sin código CIE-10) o `error`. El reintento y el
   complemento viven en el cierre de Quirófano.
 
 **Columna nueva en Piso:** `estancias.ingreso_de_cirugia_id uuid` (nula). Dice de qué cierre nació el ingreso;
@@ -65,11 +65,11 @@ nace en blanco y contestarlas no pisa lo de internamientos anteriores.
 | Crónicas, alergias, anticoagulante | `app.fn_contestar_antecedente(p_estancia, 'cronicas' \| 'alergias' \| 'anticoagulante', p_respuesta text[])` | `{}` = ninguna. Cierra su pendiente. **No devuelve la versión** de la estancia, y crónicas y anticoagulante la mueven: relean `ingresos_por_completar` antes de guardar el lado con `p_version`, o da conflicto (40001) |
 | Imagen de la lesión | `app.fn_preparar_estudio_de_imagen('rx_lesion', p_estancia)` da el pendiente; `app.fn_cerrar_estudio_de_imagen(p_pendiente, 'fotos' \| 'sin_estudio' \| 'no_aplica', p_motivo, p_texto)` | `fotos` y `no_aplica` lo cierran. `sin_estudio` (motivo `urgencia`, `tomando` u `otro`) deja el pendiente abierto, como hoy, pero ya no cuenta como falta |
 | Cama | `app.fn_cambiar_cama` | No está en `faltan`: es la espera de cama de siempre |
-| Tratante por elegir | `app.fn_reasignar_medico_tratante(p_estancia, p_medico)` | Jefe siempre; los demás, solo si está vacío (cambio de Piso, abajo). `app.fn_asignar_tratante_rol(p_estancia)` la usa cualquiera, pero lo pone el rol, no se elige |
+| Tratante por elegir | `app.fn_reasignar_medico_tratante(p_estancia, p_medico)` | Jefe siempre; los demás, solo si está vacío (1243). `app.fn_asignar_tratante_rol(p_estancia)` la usa cualquiera, pero lo pone el rol, no se elige |
 
 **Decidido por Ángel (23-dic):** un residente puede elegir al tratante solo cuando está vacío («Sí, si está
-vacío»); cambiar uno ya puesto sigue siendo solo del jefe. Lo construye Piso en
-`fn_reasignar_medico_tratante` (hoy, 42501 para quien no es jefe). La condición va en la base y con la fila
+vacío»); cambiar uno ya puesto sigue siendo solo del jefe. Ya está en la 1243 de Piso
+(`fn_reasignar_medico_tratante`; P0001 si ya tiene). La condición va en la base y con la fila
 bloqueada, para que dos residentes a la vez no se pisen: el segundo ya no la encuentra vacía.
 
 **Consecuencia:** en cuanto Piso guarda cualquiera de estos datos o pone cama, el jefe ya no puede anular el
@@ -80,8 +80,7 @@ cuenta como tocarlo.
 
 Regla de Ángel (22-dic): 1) quien pidió la cirugía; 2) si no puede ser tratante, quien operó, si puede; 3) si
 tampoco, entra igual con el tratante por elegir. Nunca quien cerró. Los casos 1 y 2 los resuelve Quirófano
-antes de llamar (`app.tratante_tras_cirugia`); un tratante elegido a mano en el reintento solo vale si la regla
-no tiene a nadie. El 3 solo falla hoy cuando quien cierra es médico de base,
+antes de llamar (`app.tratante_tras_cirugia`). El 3 solo falla hoy cuando quien cierra es médico de base,
 porque con tratante nulo la función pone a `app.personal_declarado()`.
 
 **El cambio, una condición** en la rama `consulta_externa` (probado sobre la versión con la 1240):
@@ -105,9 +104,8 @@ porque con tratante nulo la función pone a `app.personal_declarado()`.
   ingresa un residente.
 - **Cómo se limpia:** `set_config('app.ingreso_sin_tratante', '', true)` al volver de la llamada y también en el
   manejador de errores. Si algo se escapara, muere con la transacción.
-- **Mientras no exista el cambio:** los casos 1 y 2 funcionan. En el 3, si cierra un residente o el jefe, entra
-  con el tratante vacío; si cierra un médico de base, el ingreso se deshace por dentro, la cirugía queda cerrada
-  y dice «Falta ingresarlo» para elegir al tratante. Al fusionar el cambio pasa a entrar solo, sin tocar nada.
+- **Ya está en la 1243 de Piso.** Si algún día dejara de respetarse la marca, Quirófano deshace ese ingreso por
+  dentro y dice «Falta ingresarlo»: nunca queda quien cerró.
 
 **Prueba con dos unidades** (corrida: pasa con el cambio y falla sin él). No depende de las migraciones de
 Quirófano, así que puede ir con el cambio de Piso:

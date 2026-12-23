@@ -56,7 +56,7 @@ begin
                order by c.salida_quirofano, c.id), '[]')
         from public.cirugias c join public.pacientes pa on pa.id = c.paciente_id
        where c.servicio_id = v_servicio and c.unidad_id = v_unidad and c.estado = 'realizada' and c.estancia_id is null
-         and c.ingreso_resultado in ('otro_servicio', 'falta_tratante', 'falta_complemento', 'falta_dato', 'error')
+         and c.ingreso_resultado in ('otro_servicio', 'falta_complemento', 'falta_dato', 'error')
          and c.cerrada_en > now() - interval '30 days'));
 end $$;
 revoke all on function app.ingresos_por_completar() from public, anon, authenticated, service_role;
@@ -116,7 +116,7 @@ begin
                        else case c.modalidad when 'hospitalizacion' then 'interna' when 'ambulatoria' then 'casa' end end,
       'destino', c.destino_tras_cirugia, 'resultado', c.ingreso_resultado, 'como', c.ingreso_sale,
       'defuncion_en', c.defuncion_en,
-      'falta_ingresar', coalesce(c.ingreso_resultado in ('falta_tratante', 'falta_complemento', 'falta_dato', 'error') and c.estancia_id is null, false),
+      'falta_ingresar', coalesce(c.ingreso_resultado in ('falta_complemento', 'falta_dato', 'error') and c.estancia_id is null, false),
       'retirado', coalesce(e.invalidada_en is not null, false),
       -- El complemento de la solicitud cuando no sirve para ingresar (largo, o solo el nombre oficial).
       'complemento', case when c.ingreso_resultado = 'falta_complemento' then coalesce(c.diagnostico_texto, '') end,
@@ -124,11 +124,7 @@ begin
       'tratante', (select x.nombre_completo from public.personal x where x.id = e.medico_tratante_id),
       'faltan', case when e.ingreso_de_cirugia_id = c.id and e.egreso_en is null then to_jsonb(app.faltan_del_ingreso(e)) else '[]'::jsonb end,
       'tocado', case when e.ingreso_de_cirugia_id = c.id and e.invalidada_en is null then app.ingreso_tocado(e, c) end,
-      'puede_retirar', coalesce(e.ingreso_de_cirugia_id = c.id and e.egreso_en is null and app.puede_anular_ingreso(e), false),
-      'tratantes', case when c.ingreso_resultado = 'falta_tratante' then
-        (select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'nombre', x.nombre_completo) order by x.nombre_completo), '[]')
-           from public.personal x
-          where x.servicio_id = v_servicio and app.medico_tratante_valido(x.id, v_servicio)) else '[]'::jsonb end);
+      'puede_retirar', coalesce(e.ingreso_de_cirugia_id = c.id and e.egreso_en is null and app.puede_anular_ingreso(e), false));
   end if;
   return jsonb_build_object(
     'cirugia_id', c.id, 'version', c.version, 'estado', c.estado,
