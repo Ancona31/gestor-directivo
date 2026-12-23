@@ -8,7 +8,8 @@
  * día viene en «Sí» (el caso común; la herida, en cambio, nunca viene marcada).
  *
  * Caso normal en 6 toques: Sí (la planeada) · No (complicaciones) · 200 ml · tipo de herida · Usé
- * todo lo pedido · Guardar. Horas, quién operó y cirugía mayor ya vienen puestos; el tipo de herida
+ * todo lo pedido · Guardar. Horas, quién operó (el programado; si no hay, se pide: 1250, y nunca se
+ * propone a quien captura) y cirugía mayor ya vienen puestos; el tipo de herida
  * NUNCA viene marcado (Ángel, 10-dic: «que el médico elija»). El paciente internado dice además
  * «¿Cómo sale?» (el jefe, 15-dic: lo decide quien operó, no Piso; 0964): un toque más, y en
  * evolución, por qué (las razones de Piso más «Por petición del médico de base», con su razón).
@@ -182,6 +183,7 @@ export function faltan(e: EstadoCierre): string[] {
       f.push("complicaciones");
     if (sangradoMl(e) === null) f.push("sangrado");
     if (e.salida <= e.entrada) f.push("horas");
+    if (!e.cirujanoId) f.push("quién operó");
     if (e.herida === null) f.push("tipo de herida");
     if (e.material.length && !e.material.some((m) => m.usado && m.cantidad > 0))
       f.push("material usado");
@@ -222,6 +224,8 @@ export function nombreDeLoQueFalta(
       return "Sangrado";
     case "horas":
       return "Entrada y salida de quirófano";
+    case "quién operó":
+      return "Quién operó";
     case "tipo de herida":
       return "Tipo de herida";
     case "material usado":

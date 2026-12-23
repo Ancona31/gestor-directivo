@@ -137,7 +137,9 @@ export function FormularioCierre({
     estadoInicial({
       inicio: c.inicio,
       fin: c.fin,
-      cirujanoId: c.cirujano_id,
+      // El programado, si se puede elegir; uno que ya no está en la lista (dado de baja) se vuelve a
+      // preguntar, porque la base no lo acepta. Nunca quien captura.
+      cirujanoId: c.cirujanos.some((x) => x.id === c.cirujano_id) ? c.cirujano_id : null,
       mayor: c.mayor,
       material: c.material.map((m) => ({
         clave: m.clave,
@@ -175,7 +177,7 @@ export function FormularioCierre({
       />
     );
 
-  const cirujano = c.cirujanos.find((x) => x.id === e.cirujanoId)?.nombre ?? "Sin asignar";
+  const cirujano = c.cirujanos.find((x) => x.id === e.cirujanoId)?.nombre ?? null;
   const planeada = conCodigo(c.procedimiento_cie9, c.procedimiento);
   const diagnostico = conCodigo(c.diagnostico_cie10, c.diagnostico);
   const sangrado = sangradoMl(e);
@@ -461,19 +463,37 @@ export function FormularioCierre({
             </div>
           </Pregunta>
 
-          <Pregunta titulo="Quién operó" nota={<span className="cz-pre">precargado</span>}>
+          <Pregunta
+            titulo="Quién operó"
+            nota={
+              cirujano && e.cirujanoId === c.cirujano_id ? (
+                <span className="cz-pre">precargado</span>
+              ) : undefined
+            }
+            pendiente={!cirujano}
+            falta={marca("quién operó") ? "Falta decir quién operó." : null}
+            id="cirujano"
+          >
             <div className="cz-grp">
-              <div className="cz-set">
-                <span className="cz-k">{cirujano}</span>
-                <Boton
-                  variante="plano"
-                  tamano="compacto"
-                  onClick={() => setCambiarCirujano((v) => !v)}
-                >
-                  {cambiarCirujano ? "Listo" : "Cambiar"}
-                </Boton>
-              </div>
-              {cambiarCirujano ? (
+              {cirujano ? (
+                <div className="cz-set">
+                  <span className="cz-k">{cirujano}</span>
+                  <Boton
+                    variante="plano"
+                    tamano="compacto"
+                    onClick={() => setCambiarCirujano((v) => !v)}
+                  >
+                    {cambiarCirujano ? "Listo" : "Cambiar"}
+                  </Boton>
+                </div>
+              ) : null}
+              {!c.cirujanos.length ? (
+                <div className="cz-set">
+                  <span className="cz-k text-texto-secundario">
+                    No hay médicos en la lista. El jefe del servicio los da de alta.
+                  </span>
+                </div>
+              ) : cambiarCirujano || !cirujano ? (
                 <div className="cz-set">
                   <div className="cz-quick" role="group" aria-label="Quién operó">
                     {c.cirujanos.map((x) => (
