@@ -18,7 +18,7 @@
   gap: 8px;
   margin-bottom: 8px;
 }
-.mesa-lista-cab:not(:has(.mesa-lista-pil:not(.mesa-lista-bf), .mesa-lista-sem)) {
+.mesa-lista-cab:not(:has(.mesa-lista-pil:not(.mesa-lista-bf))) {
   justify-content: flex-end;
 }
 .mesa-lista-pil {
@@ -42,16 +42,6 @@
 }
 .mesa-lista-bf {
   margin-left: auto;
-}
-.mesa-lista-sem {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  order: 3;
-  flex: 1 1 100%;
-  border-radius: 14px;
-  background: var(--color-superficie);
-  font-weight: 600;
 }
 .mesa-lista > h2 {
   font-size: 26px;
@@ -330,10 +320,6 @@
   .mesa-lista-fil {
     display: flex;
   }
-  .mesa-lista-sem {
-    order: 0;
-    flex: 0 1 auto;
-  }
   .mesa-lista-f {
     grid-template: "q c p" "e c o" / 126px minmax(0, 1fr) 178px;
   }
@@ -447,15 +433,6 @@
 /* «Cirugías | Resumen» del moderador. */
 .mesa-todos-marco > .mesa-seg {
   align-self: flex-start;
-}
-/* Teléfono: «Cirugías» es la cuarta sección; cada una toma lo que mide su texto. */
-.mt-pestanas[data-n="4"] {
-  grid-template-columns: repeat(4, auto);
-}
-.mt-pestanas[data-n="4"] .mt-pestana {
-  gap: 4px;
-  padding: 0 4px;
-  font-size: 14px;
 }
 
 @media (prefers-reduced-motion: reduce) {

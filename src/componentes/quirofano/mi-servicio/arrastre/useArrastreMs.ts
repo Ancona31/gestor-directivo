@@ -144,8 +144,11 @@ export function useArrastreMs(op: OpcionesArrastreMs): ArrastreMs {
     };
     const posicionar = (x: number, y: number) => {
       const c = copia();
-      if (c && e)
-        c.style.transform = `translate3d(${Math.round(x - e.ox)}px,${Math.round(y - e.oy)}px,0)`;
+      if (!c || !e) return;
+      // Nunca se sale de lado: lo que dice (si cabe, por qué no) se lee completo junto al borde.
+      const tope = Math.max(6, window.innerWidth - c.offsetWidth - 6);
+      const izquierda = Math.min(tope, Math.max(6, x - e.ox));
+      c.style.transform = `translate3d(${Math.round(izquierda)}px,${Math.round(y - e.oy)}px,0)`;
     };
     const limpiarMarca = () => {
       e?.marcado?.removeAttribute("data-ms-encima");

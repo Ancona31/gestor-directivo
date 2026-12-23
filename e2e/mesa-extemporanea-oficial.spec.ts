@@ -330,11 +330,17 @@ test.describe("teléfono 390", () => {
     );
     como(e.uro, `select app.fn_mesa_liberar('${e.q2}')`);
     // En el teléfono, el moderador sin jefatura usa la misma mesa (/colegiada/tablero) con la
-    // bandeja «Por autorizar» y el acta en «Por autorizar».
+    // bandeja en «Autorizar», la oficial en «Más opciones» y el acta en el momento de la junta.
     await page.goto(`/colegiada/tablero?semana=${e.lunes}`);
-    await page.getByRole("tab", { name: /Por autorizar/ }).click();
+    await page.locator("[data-abrir-pendientes]").click();
     await expect(page.locator("[data-bandeja-por-autorizar] [data-solicitud]")).toHaveCount(2);
     await sinEncimados(page, "390-bandeja");
+    await page
+      .getByRole("dialog", { name: "Por autorizar" })
+      .getByRole("button", { name: "Cerrar", exact: true })
+      .first()
+      .click();
+    await page.locator("[data-momento]").click();
     await page.locator("[data-ver-acta]").click();
     await expect(page.getByRole("dialog", { name: "Acta de la junta" })).toBeVisible();
     await sinEncimados(page, "390-acta");

@@ -17,6 +17,7 @@ export function MesaConectada({
   inicioBarra,
   regreso = null,
   rutaConfiguracion,
+  dentroDeLaApp = false,
 }: {
   carga: CargaMesa;
   enlaceSubir?: string | null;
@@ -24,6 +25,8 @@ export function MesaConectada({
   regreso?: Regreso | null;
   /** A dónde lleva el engrane del moderador (con jefatura, Configuración › Quirófano › Colegiada). */
   rutaConfiguracion?: string;
+  /** En el bloque Quirófano (con su selector de bloques), no en /colegiada. */
+  dentroDeLaApp?: boolean;
 }) {
   useQuirofanoEnVivo(carga.huella, carga.desde, carga.hasta);
   return (
@@ -41,6 +44,7 @@ export function MesaConectada({
       inicioBarra={inicioBarra}
       regreso={regreso}
       rutaConfiguracion={rutaConfiguracion}
+      dentroDeLaApp={dentroDeLaApp}
     />
   );
 }

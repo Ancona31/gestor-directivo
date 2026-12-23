@@ -32,7 +32,6 @@ import {
   diaSemana,
   lunesDe,
   mayuscula,
-  MESES,
   sumarDias,
   sumarMeses,
 } from "@/lib/dominio/quirofano/dia";

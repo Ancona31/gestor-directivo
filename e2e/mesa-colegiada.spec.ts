@@ -267,6 +267,10 @@ async function entrarConPin(browser: Browser, e: Escenario, nombre: string, anch
     deviceScaleFactor: CAPTURAS ? 2 : 1,
     extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
   });
+  // En el teléfono el médico entra directo a la mesa (e2e/mesa-telefono); aquí se empieza en su inicio.
+  await ctx.addInitScript(() => {
+    if (location.origin !== "null") sessionStorage.setItem("colegiada:mesa-abierta", "1");
+  });
   const page = await ctx.newPage();
   await abrirHospital(page, sembrarHospital(e.anfitrion));
   await elegirNombre(page, nombre, nombre.split(" ").slice(-2).join(" "));

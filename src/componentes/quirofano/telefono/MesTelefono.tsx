@@ -37,6 +37,8 @@ export function MesTelefono({
   tarjetas: TarjetaCal[] | null;
   vacio?: string;
 }) {
+  // Quien no tiene la ocupación por turno (la colegiada) dice cuánto queda, con su `nota`.
+  const conOcupacion = !dias.some((d) => d.nota);
   return (
     <div className="qt qt-mes" data-ms-desplaza="" data-qt-mes={mes}>
       <div className="qt-mes-g" aria-busy={cargando || undefined}>
@@ -63,31 +65,39 @@ export function MesTelefono({
               onClick={() => alElegir(d.fecha)}
             >
               <b>{d.numero}</b>
-              <span className="qt-mes-b" aria-hidden="true">
-                {TURNOS.map((t) =>
-                  d.ocupacion[t] === undefined ? (
-                    <i key={t} data-cerrado="" />
-                  ) : (
-                    <i
-                      key={t}
-                      data-turno={t}
-                      style={{ "--qt-p": `${d.ocupacion[t]}%` } as CSSProperties}
-                    />
-                  ),
-                )}
-              </span>
+              {conOcupacion ? (
+                <span className="qt-mes-b" aria-hidden="true">
+                  {TURNOS.map((t) =>
+                    d.ocupacion[t] === undefined ? (
+                      <i key={t} data-cerrado="" />
+                    ) : (
+                      <i
+                        key={t}
+                        data-turno={t}
+                        style={{ "--qt-p": `${d.ocupacion[t]}%` } as CSSProperties}
+                      />
+                    ),
+                  )}
+                </span>
+              ) : (
+                <em data-tono={d.nota?.tono} aria-hidden="true">
+                  {d.nota?.texto}
+                </em>
+              )}
             </button>
           ),
         )}
       </div>
-      <div className="qt-mes-l">
-        {TURNOS.map((t) => (
-          <span key={t}>
-            <i data-turno={t} aria-hidden="true" />
-            {NOMBRES[t]}
-          </span>
-        ))}
-      </div>
+      {conOcupacion ? (
+        <div className="qt-mes-l">
+          {TURNOS.map((t) => (
+            <span key={t}>
+              <i data-turno={t} aria-hidden="true" />
+              {NOMBRES[t]}
+            </span>
+          ))}
+        </div>
+      ) : null}
       <div className="qt-mes-t">
         <h2>{titulo}</h2>
         {accion}

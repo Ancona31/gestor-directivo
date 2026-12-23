@@ -41,7 +41,7 @@ píldora del bloque): `/colegiada` lleva «‹ Mesa», cada sub-pantalla «‹ C
 Quirófano › Colegiada. La gente de la colegiada y el moderador sin jefatura no tienen más app que
 `/colegiada`: cada sub-pantalla lleva «‹ Colegiada» con el encabezado estándar.
 
-Bajo 700 px la misma dirección monta la mesa de teléfono. En pantalla grande el calendario manda
+Bajo 700 px la misma dirección monta la colegiada de teléfono (§2.1). En pantalla grande el calendario manda
 (19-dic, fotos del dueño en laptop y plegable): Semana muestra solo días enteros, todos de la misma
 medida (laptop ≈ 3, plegable ≈ 2, proyector ≈ 5) y se desplaza de lado por días; el encabezado de la
 mesa va en un renglón y la bandeja (por autorizar, me piden) es un botón de la barra de arriba. El
@@ -54,6 +54,40 @@ desplegado y en la vista Todos va completo. Las direcciones de prueba de cada pi
 (`/colegiada/mesa`, `/colegiada/autorizar`, `/quirofano/colegiada/junta`,
 `/quirofano/colegiada/compromisos`) llevan a la mesa. «Mi acceso» (`/colegiada/mi-acceso`) y lo de
 Acceso no cambian.
+
+## 2.1 En el teléfono (maqueta de celular, aprobada por Ángel el 22-dic)
+
+Calendario primero, con las piezas comunes del bloque Quirófano (`src/componentes/quirofano/telefono/`);
+lo propio vive en `mesa/telefono/`. Reemplaza las pestañas «Lo mío · Me piden · Espacios».
+
+- **Arriba:** el bloque con las siglas del servicio (o «‹» para quien entra con nombre y PIN), Día ·
+  Semana · Mes y «Más opciones». Debajo, el momento de la junta (toca y abre la junta), las flechas de
+  semana y la tira de días con los lugares libres de cada uno.
+- **Calendario:** Día con las salas en columnas (la de un solo servicio, al final) y Semana con los días
+  en columnas; se desliza por dentro. Cada cirugía dice siglas, hora, iniciales con edad y procedimiento
+  (complemento), y su alto sale de su tiempo de sala. Los espacios libres seguidos de un turno son **un
+  solo «+»** con lo que queda; un turno lleno no lleva «+». El Mes dice cuántos espacios libres tiene cada
+  día (la base no da la ocupación por turno) y, al tocar un día, sus cirugías.
+- **Abajo:** «Deshacer», «Mi cola» (moderador: «Colas», por servicio) y «Me piden» (moderador:
+  «Autorizar»). «Me piden» incluye lo que el moderador le propone y los avisos de la mesa.
+- **Poner y mover:** tocar un «+» («¿A quién pones?»), tomar una de la cola (con su tiempo de sala y
+  «Turno completo») o arrastrar con el dedo mantenido, de la cola o de un lugar a otro turno, sala o día
+  (quedarse sobre un día lo abre). «Mover» en la ficha hace lo mismo con toques. Reglas y permisos: los de
+  pantalla grande (`puedeMover`, `evaluarSoltar`, `revisarLugar` y las mismas operaciones). Soltarla en su
+  mismo turno no la mueve. Después del cierre, lo del jefe queda por autorizar.
+- **Deshacer:** los últimos 10 cambios de esa pantalla (apartar, mover, regresar a la cola, tiempo de
+  sala), con la operación contraria: la base vuelve a revisar todo. No se ofrece para lo que quedó por
+  autorizar ni si alguien más ya cambió esa cirugía.
+- **Moderador en el teléfono:** iniciar la junta, autorizar, mover, y acta y cierre. Presentes, junta
+  pasada, compromisos por lista, proponer espacios, equilibrio y decidir lo que «ya no está lista» se
+  llevan en pantalla grande, y la pantalla lo dice. Un compromiso sí se levanta desde la ficha.
+- **Iniciar la junta siempre pide confirmación** («Todavía no» / «Sí, iniciar»), también en pantalla
+  grande y en Configuración.
+- **Gente de la colegiada (nombre y PIN):** el médico entra directo a la mesa una vez por visita (si no
+  tiene avisos por ver) y «‹» lo regresa a `/colegiada` (pendientes, anotar y su acceso). No ve la barra
+  de abajo ni el selector de bloques. «Anotar cirugía» está en su cola y en «Más opciones».
+- **Servicio de apoyo:** sus compromisos por fecha desde arriba, con lo que debe llevar en grande, y
+  «Mesa» en lectura.
 
 ## 3. Reglas de cálculo
 
@@ -143,7 +177,7 @@ servicio de apoyo ve solo los suyos.
   (nadie lo toma) hasta que el moderador decide. El jefe no cambia la duración (el moderador sí). Lo
   que hace un moderador entra directo y queda registrado. **(Supuesto:** en un turno de su sala fija el
   jefe cambia directo).
-- Bandeja «Por autorizar» (panel derecho; en el teléfono del moderador, su pestaña): Autorizar / No
+- Bandeja «Por autorizar» (panel derecho; en el teléfono del moderador, «Autorizar»): Autorizar / No
   autorizar con motivo de un toque. Avisos dentro de la app al moderador y al jefe cuando se resuelve
   (Telegram pausado).
 - **Programación oficial** (solo moderadores): §11.
@@ -187,8 +221,8 @@ Va por bloques, con el mismo cálculo, y solo con las salas propias del servicio
 12. Abreviaturas con minúsculas (TyO): `^[A-Z][A-Za-z]{1,3}$`, únicas sin distinguir mayúsculas; las
     de fábrica son TyO y GyO (1185), también en Ajustes de quirófano.
 13. El enlace público se conserva y muestra lo confirmado.
-14. El moderador en el teléfono: «Lo mío», «Por autorizar» (bandeja, avisos, acta y oficial) y
-    «Espacios»; la junta (pasos, presentes, compromisos) se lleva en pantalla grande.
+14. (Decidido el 22-dic, §2.1) El moderador en el teléfono: iniciar la junta, autorizar, mover, acta y
+    cierre; lo demás de la junta se lleva en pantalla grande.
 15. Mover no exige protocolo (apartar sí). Lo de «ofrecer huecos» caducó: ver «Mi servicio» §3.
 
 ## 11. Programación oficial (22-dic-2026)

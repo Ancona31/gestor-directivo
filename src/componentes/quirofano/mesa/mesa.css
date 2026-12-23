@@ -74,6 +74,12 @@
   min-height: 480px;
   min-width: 0;
 }
+/* En el teléfono llena lo que deja libre la barra de abajo del bloque. */
+@media (max-width: 699px) {
+  .mesa-pantalla {
+    height: calc(100dvh - var(--alto-pestanas, 0px) - env(safe-area-inset-bottom, 0px));
+  }
+}
 /* En escritorio el marco deja 2 rem abajo (md:pb-8): la mesa cabe sin que la página se desplace. */
 @media (min-width: 768px) {
   .mesa-pantalla {

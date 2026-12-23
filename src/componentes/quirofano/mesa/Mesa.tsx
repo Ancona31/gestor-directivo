@@ -113,6 +113,11 @@ export interface PropsMesa {
   inicioBarra?: ReactNode;
   /** Se llegó a las cirugías desde «Mi servicio»: el regreso, con un toque. */
   regreso?: Regreso | null;
+  /**
+   * Va dentro de la app (bloque Quirófano): en el teléfono, la barra de arriba lleva el selector de
+   * bloques; sin esto (gente de la colegiada con nombre y PIN), `inicioBarra`.
+   */
+  dentroDeLaApp?: boolean;
   /** A dónde lleva el engrane del moderador (por omisión, /colegiada/configuracion). */
   rutaConfiguracion?: string;
 }
@@ -166,8 +171,11 @@ export function Mesa(props: PropsMesa) {
           lectura={props.lectura}
           cola={props.cola}
           zona={props.zona ?? null}
-          inicio={props.inicioBarra}
-          conCirugias={vistaDeLaDireccion(props.vista, ruta) === "todos"}
+          inicio={props.dentroDeLaApp ? undefined : props.inicioBarra}
+          vista={vistaDeLaDireccion(props.vista, ruta)}
+          dia={props.dia}
+          enlaceSubir={props.enlaceSubir}
+          rutaConfiguracion={props.rutaConfiguracion}
           regreso={props.regreso}
         />
       ) : (

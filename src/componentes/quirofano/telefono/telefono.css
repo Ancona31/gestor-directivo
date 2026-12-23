@@ -602,6 +602,17 @@ button.qt-libre:active {
 .qt-mes-d[aria-pressed="true"] {
   background: var(--color-relleno);
 }
+.qt-mes-d em {
+  min-height: 16px;
+  color: var(--color-texto-secundario);
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.qt-mes-d em[data-tono="verde"] {
+  color: var(--qt-ve);
+}
 .qt-mes-b {
   display: flex;
   gap: 2px;

@@ -3,11 +3,7 @@
  * lectura de la base, sin otra lógica de negocio. La regla que manda (fase, protocolo, suma, «el
  * primero gana») es la de la base; esto solo decide qué se pinta y qué cabe, con el dominio de P0.
  */
-import {
-  admiteServicio,
-  claseDeLibre,
-  porQueNoEnEspacio,
-} from "@/lib/dominio/quirofano/mesa/salas";
+import { admiteServicio, porQueNoEnEspacio } from "@/lib/dominio/quirofano/mesa/salas";
 import {
   horasDelTurno,
   textoHoras,
@@ -15,14 +11,11 @@ import {
   type FilaTurno,
 } from "@/lib/dominio/quirofano/mesa/cadena";
 import { duracionDe, ordenarCola } from "@/lib/dominio/quirofano/mesa/cola";
-import { libresEnLaMesa } from "@/lib/dominio/quirofano/mesa/contadores";
 import { abrevTurno, jornadaDe, TURNOS } from "@/lib/dominio/quirofano/mesa/horario";
-import { permisosMesa } from "@/lib/dominio/quirofano/mesa/permisos";
 import { cabe, conNueva, type Nueva } from "@/lib/dominio/quirofano/mesa/suma";
 import { diaCorto } from "@/lib/dominio/quirofano/mesa/textos";
 import type {
   CirugiaMesa,
-  EspacioMesa,
   ItemCola,
   LecturaMesa,
   ServicioMesa,
@@ -69,9 +62,6 @@ export const turnoVacio = (t: TurnoMesa): boolean =>
   (!t.propiaDe || !!t.ofrecidoAbierto) &&
   t.espacios.every((e) => !e.cirugia && !e.bloqueo);
 
-/** Un espacio vacío donde se puede tocar «+» (base vacío o el extra que se ofrece). */
-export const espacioLibre = (e: EspacioMesa): boolean => !e.cirugia && !e.bloqueo;
-
 export interface Encaje {
   cabe: boolean;
   /** Minuto en que terminaría lo del turno con la nueva (fin de la cadena). */
@@ -105,57 +95,6 @@ export function textoEncaje(x: Encaje): string {
     return x.inicio !== null && x.fin !== null ? `Cabe · ${textoHoras(x.inicio, x.fin)}` : "Cabe";
   return `No cabe · terminaría ${hhmm(x.terminaMin - 1)}`;
 }
-
-/**
- * ¿Quien mira puede tocar «+» en ese turno (y espacio)? Cortesía de pantalla con las reglas de la
- * base: su rol y la fase, que el turno abra, que su servicio quepa en la sala, que el día no haya
- * pasado y que caiga en los días que reparte la colegiada. S4: una sala propia solo da lo prestado y lo
- * ofrecido (con la junta iniciada), nunca a su dueño (lo suyo va en «Mi servicio»).
- */
-export function puedeApartarEn(
-  lectura: LecturaMesa,
-  t: TurnoMesa,
-  hoy: string,
-  espacio: number | null = null,
-): boolean {
-  if (!t.abierto || t.fecha < hoy) return false;
-  const libreCompleto =
-    t.turnoCompleto &&
-    espacio !== null &&
-    t.espacios.some((e) => e.espacio === espacio && !e.cirugia && !e.bloqueo);
-  if (t.turnoCompleto && !libreCompleto) return false;
-  const mi = lectura.miServicioHospitalId;
-  const moderador = lectura.rol === "moderador";
-  if (!moderador && !mi) return false;
-  if (mi && t.propiaDe === mi) return false;
-  const clase = claseDeLibre(t, espacio);
-  if (clase === "propia" || clase === "candado") return false;
-  const p = permisosMesa(lectura.fase, lectura.rol, { esSuyo: false, turnoDeSuServicio: false });
-  if (!p.apartar) return false;
-  // 1186: en la colegiada, solo los chips de la sala deciden; lo prestado u ofrecido, cualquiera.
-  if (!moderador && clase === "colegiada" && !admiteServicio(t, mi!)) return false;
-  const c = lectura.ciclo;
-  if (c && (t.fecha < c.desde || t.fecha > c.hasta)) return false;
-  return true;
-}
-
-/** Espacios libres de un día (todas las salas y turnos abiertos). */
-export function libresDelDia(lectura: LecturaMesa, fecha: string): number {
-  const n = lectura.reglas.espaciosPorTurno;
-  return lectura.turnos
-    .filter((t) => t.fecha === fecha)
-    .reduce((s, t) => s + libresEnLaMesa(t, n), 0);
-}
-
-export function libresDeSala(lectura: LecturaMesa, salaId: string, fecha: string): number {
-  const n = lectura.reglas.espaciosPorTurno;
-  return lectura.turnos
-    .filter((t) => t.fecha === fecha && t.salaId === salaId)
-    .reduce((s, t) => s + libresEnLaMesa(t, n), 0);
-}
-
-export const libresDeLaSemana = (lectura: LecturaMesa): number =>
-  lectura.dias.reduce((s, d) => s + libresDelDia(lectura, d), 0);
 
 /** El turno de una sala en un día (o null si la sala no tiene ese tramo). */
 export function turnoDe(

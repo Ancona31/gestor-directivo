@@ -24,7 +24,7 @@ import {
  *  2. La mesa de la colegiada (sustituye al tablero por horas): tocar un «+» de su sala y elegir la
  *     pendiente la aparta; en la sala de otro servicio no hay «+»; sin protocolo no se aparta;
  *     «Liberar espacio» la regresa a sus pendientes.
- *  3. Teléfono: «Espacios» → «+» → su cola → tocarla la aparta.
+ *  3. Teléfono: «+» → su cola → tocarla la aparta.
  *  4. Otro médico del mismo servicio ve la misma lista; uno de otro servicio no; el moderador las
  *     ve sin poder editar.
  *  5. Cero colisiones en 390, 820, 1280 y 1440, claro y oscuro, en las tres pantallas, con datos
@@ -141,6 +141,10 @@ async function entrarConPin(browser: Browser, e: Escenario, nombre: string, anch
   const ctx = await browser.newContext({
     viewport: { width: ancho, height: ancho < 600 ? 844 : 900 },
     extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+  });
+  // En el teléfono el médico entra directo a la mesa (e2e/mesa-telefono); aquí se empieza en su inicio.
+  await ctx.addInitScript(() => {
+    if (location.origin !== "null") sessionStorage.setItem("colegiada:mesa-abierta", "1");
   });
   const page = await ctx.newPage();
   await abrirHospital(page, sembrarHospital(e.anfitrion));
@@ -418,7 +422,7 @@ test.describe("la mesa: apartar las pendientes", () => {
     await ctx.close();
   });
 
-  test("teléfono: «Espacios», tocar el «+» y la pendiente", async ({ browser }) => {
+  test("teléfono: tocar el «+» y la pendiente", async ({ browser }) => {
     const e = await sembrar();
     const nombre = `Dra. Uróloga Toca ${randomUUID().slice(0, 6)}`;
     const yo = medico(e, "Urología", nombre);
@@ -426,9 +430,9 @@ test.describe("la mesa: apartar las pendientes", () => {
     protocoloListo(e, [a], e.uro);
     const { ctx, page } = await entrarConPin(browser, e, nombre, 390);
     await page.goto(`/colegiada/tablero?semana=${e.lunes}`);
-    await page.getByRole("tab", { name: /^Espacios/ }).click();
-    const sala2 = page.locator('[data-sala="Sala 2"]');
-    await sala2.locator('[data-turno="matutino"] [data-tipo="mas"]').first().click();
+    await page
+      .locator(`[data-qt-celda="${e.salas[1]}|${e.lunes}|matutino"] [data-tipo="mas"]`)
+      .click();
     const hoja = page.locator("[data-hoja-cola]");
     await expect(hoja).toBeVisible();
     expect(await colisiones(page)).toEqual([]);

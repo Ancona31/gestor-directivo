@@ -1,4 +1,6 @@
-import { expect, test, type Browser, type Page } from "@playwright/test";
+import { randomUUID } from "node:crypto";
+import { mkdirSync } from "node:fs";
+import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 import { colisiones } from "./apoyo/colisiones";
 import { recortes } from "./apoyo/recortes";
 import { abrirHospital, elegirNombre, escribirPin, sembrarHospital } from "./apoyo/entrada";
@@ -16,17 +18,18 @@ import {
 } from "./apoyo/supabase";
 
 /**
- * Mesa de la colegiada en el teléfono (P2; maqueta aprobada, pantallas «Jefe · teléfono» y
- * «Servicio de apoyo»), a 390 × 844, claro y oscuro:
- *  1. El médico de Urología (nombre y PIN): «Lo mío» con su contador y su cola (protocolo); en
- *     «Espacios» (Día) toca «+» → su cola → aparta en un paso; la cirugía sin protocolo sale
- *     deshabilitada con «Falta: …»; «Buscar espacio» resalta los «+» y aparta con un toque; Semana
- *     desplaza por dentro; Mes abre el día; ficha con «Liberar el lugar».
- *  2. «Me piden»: Cirugía general pide su lugar; «No aceptar» con un toque.
- *  3. Banco de sangre (asistente): solo sus compromisos de la semana con la cirugía y su lugar; la
- *     mesa en lectura, sin «+».
- * En cada pantalla: nada recortado ni encimado y la página nunca se desplaza de lado (medido ya
- * quietas las animaciones). Datos ficticios; nada depende de la hora: todo es de la semana que viene.
+ * La colegiada en el teléfono (maqueta de celular del 22-dic, aprobada), a 360, 390 y 430 px, claro y
+ * oscuro:
+ *  1. Médico de Urología (nombre y PIN): entra directo a la mesa y «‹» lo regresa a su inicio; «+» →
+ *     «¿A quién pones?»; tomar de «Mi cola»; «Mover» en la ficha; «A la cola»; «Deshacer»; Semana y Mes.
+ *  2. Con el dedo mantenido: a otra sala, a otro día (quedándose en la tira), desde la cola; soltarla
+ *     donde estaba no la mueve; lo de otro servicio no se levanta; con la junta cerrada queda por
+ *     autorizar.
+ *  3. «Me piden»: aceptar o no con un toque.
+ *  4. Moderador: iniciar la junta pide confirmación; mover; cerrar con el acta; autorizar.
+ *  5. Banco de sangre (asistente): sus compromisos y la mesa en lectura, sin «+».
+ * En cada pantalla: nada recortado ni encimado, toques de 44 px y la página nunca de lado. Datos
+ * ficticios; nada depende de la hora: todo es de la semana que viene.
  */
 test.skip(!haySupabase, motivoSinSupabase);
 test.setTimeout(240_000);
@@ -55,7 +58,7 @@ interface Escenario {
   cg: string;
   bs: string;
   ceye: string;
-  salaColegiada: string;
+  salas: string[];
   medicoUro: string;
   asistenteBs: string;
   /** Pendientes de Urología: lista, sin protocolo, pediátrica lista. */
@@ -63,6 +66,7 @@ interface Escenario {
 }
 
 let e: Escenario;
+const ANCHOS = [360, 390, 430] as const;
 
 async function clienteJefe(j: Jefatura) {
   const cliente = clienteAnonimo();
@@ -142,7 +146,7 @@ async function sembrar(): Promise<Escenario> {
   for (const [nombre, extra] of [
     ["Sala 1", { fija: ort }],
     ["Sala 2", {}],
-    ["Sala 3", {}],
+    ["Quirófano de Cirugía Pediátrica", {}],
   ] as const) {
     const { data, error } = await jefe.schema("app").rpc("fn_guardar_sala", {
       p_sala: null as unknown as string,
@@ -200,16 +204,55 @@ async function sembrar(): Promise<Escenario> {
     cg,
     bs,
     ceye,
-    salaColegiada: salas[1],
+    salas,
     medicoUro,
     asistenteBs,
     pendientes,
   };
 }
 
-async function entrarConPin(browser: Browser, nombre: string, oscuro = false) {
+/** Una cirugía ya puesta en la mesa (por la misma función de la app). */
+async function puesta(
+  sh: string,
+  texto: string,
+  minutos: number,
+  sala: string,
+  dia: number,
+  turno: "matutino" | "vespertino",
+): Promise<string> {
+  const id = uuid(
+    psql(`insert into public.colegiada_pendientes (unidad_id, servicio_id, servicio_hospital_id, anotada_por,
+            paciente_nombre, nss, agregado, edad, diagnostico_cie10, diagnostico_texto, procedimiento_cie9,
+            procedimiento_texto, cirujano_nombre, duracion_min, requiere_material)
+          values ('${e.unidadId}', '${e.anfitrion}', '${sh}', '${e.medicoUro}', 'Bartolomé Ku Canché', '${nssFicticio()}',
+            '1F1970OR', 58, 'N20.0', 'Diagnóstico de prueba', '55.04', '${sql(texto)}', 'Dr. Cirujano de Prueba', ${minutos}, false)
+          returning id`),
+  );
+  psql(`insert into public.mesa_cirugia_datos (unidad_id, servicio_id, ref_tipo, ref_id, servicio_hospital_id, vpo, vpa, labs)
+        values ('${e.unidadId}', '${e.anfitrion}', 'pendiente', '${id}', '${sh}', true, true, true)`);
+  const jefe = await clienteJefe(e.j);
+  const { data, error } = await jefe.schema("app").rpc("fn_mesa_apartar", {
+    p_ref_tipo: "pendiente",
+    p_ref_id: id,
+    p_sala: sala,
+    p_fecha: diaMas(dia),
+    p_turno: turno,
+    p_espacio: 1,
+    p_completo: false,
+    p_forzar: false,
+    p_clave: randomUUID(),
+  });
+  if (error) throw new Error(`apartar: ${error.message}`);
+  return uuid(String((data as { programacion_id: string }).programacion_id));
+}
+const diaMas = (n: number) => fecha(psql(`select '${e.lunes}'::date + ${n}`));
+const dondeEsta = (id: string) =>
+  psql(`select sala_id || '|' || fecha || '|' || turno || '|' || espacio
+          from public.programaciones_quirofano where id = '${uuid(id)}' and liberada_en is null`);
+
+async function entrarConPin(browser: Browser, nombre: string, ancho = 390, oscuro = false) {
   const ctx = await browser.newContext({
-    viewport: { width: 390, height: 844 },
+    viewport: { width: ancho, height: 844 },
     colorScheme: oscuro ? "dark" : "light",
     hasTouch: true,
     extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
@@ -219,7 +262,23 @@ async function entrarConPin(browser: Browser, nombre: string, oscuro = false) {
   await elegirNombre(page, nombre, nombre.split(" ").slice(-2).join(" "));
   await escribirPin(page, PIN_DE_PRUEBA);
   await page.getByRole("button", { name: "Empezar" }).click();
-  await expect(page).toHaveURL(/\/colegiada$/);
+  await expect(page).toHaveURL(/\/colegiada(\/tablero)?$/);
+  return { ctx, page };
+}
+
+/** El moderador (la jefatura del anfitrión), con su cuenta, en un teléfono. */
+async function entrarModerador(browser: Browser, ancho = 390) {
+  const ctx = await browser.newContext({
+    viewport: { width: ancho, height: 844 },
+    hasTouch: true,
+    extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+  });
+  const page = await ctx.newPage();
+  await page.goto("/entrar");
+  await page.getByLabel("Correo").fill(e.j.correo);
+  await page.getByLabel("Contraseña").fill(e.j.contrasena);
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page).toHaveURL(/\/jefatura$/, { timeout: 20_000 });
   return { ctx, page };
 }
 
@@ -227,170 +286,387 @@ async function entrarConPin(browser: Browser, nombre: string, oscuro = false) {
 async function quieta(page: Page) {
   await expect
     .poll(() =>
-      page.evaluate(() => document.getAnimations().filter((a) => a.playState === "running").length),
+      page.evaluate(
+        () =>
+          document
+            .getAnimations()
+            .filter(
+              (a) =>
+                a.playState === "running" && a.effect?.getComputedTiming().iterations !== Infinity,
+            ).length,
+      ),
     )
     .toBe(0);
   await page.waitForTimeout(120);
 }
 
-async function sinChoques(page: Page, nombre: string, selector?: string) {
+/** Todo lo que se toca (lo de enfrente: la hoja abierta o la pantalla) mide al menos 44 × 44 px. */
+const chicos = (page: Page) =>
+  page.evaluate(() => {
+    const dialogos = [...document.querySelectorAll<HTMLElement>("dialog[open]")];
+    const raiz = dialogos.at(-1) ?? document.body;
+    return [
+      ...raiz.querySelectorAll<HTMLElement>(
+        "button, a[href], select, [role='switch'], [role='tab']",
+      ),
+    ].flatMap((el) => {
+      if (el.closest("[inert]") || !el.checkVisibility({ visibilityProperty: true })) return [];
+      const r = el.getBoundingClientRect();
+      if (r.width < 2 || el.closest(".sr-only")) return [];
+      // Área de toque ampliada con ::after (la × de la hoja, la «i» de las burbujas).
+      const a = getComputedStyle(el, "::after");
+      const mas = a.content !== "none" && a.position === "absolute" ? -parseFloat(a.top) || 0 : 0;
+      const w = r.width + 2 * Math.max(0, mas);
+      const h = r.height + 2 * Math.max(0, mas);
+      return w < 43.5 || h < 43.5
+        ? [
+            `${el.getAttribute("aria-label") ?? el.textContent?.trim().slice(0, 40)} (${Math.round(w)}×${Math.round(h)})`,
+          ]
+        : [];
+    });
+  });
+
+const RESULTADOS: { pantalla: string; ancho: number; fallas: string[] }[] = [];
+
+/** Mide y captura la pantalla en los tres anchos, claro y oscuro. */
+async function medir(page: Page, nombre: string, { anchos = ANCHOS as readonly number[] } = {}) {
+  const era = page.viewportSize()!;
+  for (const ancho of anchos) {
+    await page.setViewportSize({ width: ancho, height: ancho === 360 ? 740 : 844 });
+    for (const tema of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: tema });
+      await quieta(page);
+      const fallas = [
+        ...(await colisiones(page)),
+        ...(await recortes(page, "[data-mesa-telefono], [data-mis-compromisos]")),
+        ...(await chicos(page)).map((x) => `toque chico: ${x}`),
+      ];
+      RESULTADOS.push({ pantalla: `${nombre}-${tema}`, ancho, fallas });
+      expect.soft(fallas, `${nombre} a ${ancho} px (${tema})`).toEqual([]);
+      if (CAPTURAS) {
+        mkdirSync(CAPTURAS, { recursive: true });
+        await page.screenshot({ path: `${CAPTURAS}/${nombre}-${ancho}-${tema}.png` });
+      }
+    }
+  }
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.setViewportSize(era);
   await quieta(page);
-  expect(await colisiones(page, selector), nombre).toEqual([]);
-  expect(
-    await recortes(page, selector ?? "[data-mesa], [data-mesa-telefono]"),
-    `${nombre}: texto recortado`,
-  ).toEqual([]);
-  expect(
-    await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
-    `${nombre}: la página no se desplaza de lado`,
-  ).toBe(true);
-  if (CAPTURAS) await page.screenshot({ path: `${CAPTURAS}/${nombre}.png` });
 }
 
-/** Los objetivos táctiles visibles de la mesa miden al menos 44 px de alto. */
-async function tactiles(page: Page) {
-  const chicos = await page.evaluate(() =>
-    [...document.querySelectorAll<HTMLElement>(".mt-celda, .mt-pestana, .mt-dia, .mt-ib")]
-      .filter((el) => el.offsetParent && el.getBoundingClientRect().height > 0)
-      .filter((el) => el.getBoundingClientRect().height < 43.5)
-      .map((el) => el.getAttribute("aria-label") ?? el.className),
-  );
-  expect(chicos).toEqual([]);
-}
+test.afterAll(() => {
+  const malas = RESULTADOS.filter((r) => r.fallas.length);
+  console.log(`Medición: ${RESULTADOS.length} pantallas, ${malas.length} con fallas`);
+});
 
 /**
  * Elige un segmento (radio nativo, visualmente oculto) sin depender de lo que tenga encima (la
  * notificación de arriba al acabar de apartar).
  */
-async function elegir(zona: ReturnType<Page["locator"]>, nombre: string) {
+async function elegir(zona: Locator, nombre: string | RegExp) {
   const radio = zona.getByRole("radio", { name: nombre });
   await radio.evaluate((x: HTMLInputElement) => x.click());
   await expect(radio).toBeChecked();
 }
 
 const mesa = (page: Page) => page.locator("[data-mesa-telefono]");
-const pestana = (page: Page, nombre: RegExp) => mesa(page).getByRole("tab", { name: nombre });
+const chip = (page: Page, id: string) =>
+  mesa(page).locator(`.qt-cal [data-programacion="${uuid(id)}"]`);
+const turno = (page: Page, sala: string, dia: string, t: string) =>
+  mesa(page).locator(`[data-qt-celda="${sala}|${dia}|${t}"]`);
+const mas = (page: Page, sala: string, dia: string, t: string) =>
+  turno(page, sala, dia, t).locator('[data-tipo="mas"]');
+const hoja = (page: Page, nombre: string | RegExp) => page.getByRole("dialog", { name: nombre });
+const cerrar = (d: Locator) =>
+  d.getByRole("button", { name: "Cerrar", exact: true }).first().click();
+const dia = (page: Page, f: string) => page.locator(`[data-tira-actual] [data-dia="${f}"]`);
+
+/** El dedo de verdad: pulsación, movimiento y soltar por el protocolo del navegador. */
+async function dedo(page: Page) {
+  const cdp = await page.context().newCDPSession(page);
+  let en = { x: 0, y: 0 };
+  const mandar = (type: "touchStart" | "touchMove" | "touchEnd") =>
+    cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [en] });
+  const centro = async (l: Locator) => {
+    const b = (await l.boundingBox())!;
+    return { x: b.x + Math.min(b.width / 2, 60), y: b.y + Math.min(b.height / 2, 24) };
+  };
+  return {
+    async levantar(l: Locator) {
+      await quieta(page);
+      en = await centro(l);
+      await mandar("touchStart");
+      await expect(page.locator("body[data-ms-arrastrando]")).toHaveCount(1);
+    },
+    async a(l: Locator) {
+      const b = await centro(l);
+      const a = en;
+      for (let i = 1; i <= 10; i++) {
+        en = { x: a.x + ((b.x - a.x) * i) / 10, y: a.y + ((b.y - a.y) * i) / 10 };
+        await mandar("touchMove");
+        await page.waitForTimeout(16);
+      }
+    },
+    soltar: () => mandar("touchEnd"),
+  };
+}
+const copia = (page: Page) => page.locator("[data-ms-fantasma]");
 
 test.beforeAll(async () => {
   e = await sembrar();
 });
 
-for (const oscuro of [false, true]) {
-  test(`jefe en teléfono (${oscuro ? "oscuro" : "claro"}): lo mío, apartar en un paso, buscar espacio, semana y mes`, async ({
-    browser,
-  }) => {
-    const { ctx, page } = await entrarConPin(
-      browser,
-      `Dra. Urología ${e.anfitrion.slice(0, 4)}`,
-      oscuro,
-    );
-    const tema = oscuro ? "oscuro" : "claro";
-    // La entrada desde su pantalla de la colegiada.
-    await expect(page.locator("[data-entrada-mesa]")).toBeVisible();
-    await page.goto(`/colegiada/tablero?semana=${e.lunes}`);
-    await expect(mesa(page)).toBeVisible();
-    await expect(page.locator("[data-momento]")).toContainText("Carga");
+test("médico: entra directo a la mesa, aparta, mueve, regresa a la cola y deshace", async ({
+  browser,
+}) => {
+  const { ctx, page } = await entrarConPin(browser, `Dra. Urología ${e.anfitrion.slice(0, 4)}`);
+  const [, s2, s3] = e.salas;
+  // Entra directo; «‹» lo regresa a su inicio y ahí se queda.
+  await expect(page).toHaveURL(/\/colegiada\/tablero$/);
+  await expect(mesa(page)).toBeVisible();
+  // Sin pestañas ni bloques que no puede abrir.
+  await expect(page.getByRole("navigation", { name: "Secciones" })).toHaveCount(0);
+  await expect(page.locator("[data-pildora-bloque]")).toHaveCount(0);
+  await page.getByRole("link", { name: "Volver a la colegiada" }).click();
+  await expect(page).toHaveURL(/\/colegiada$/);
+  await expect(page.locator("[data-inicio-colegiada]")).toBeVisible();
+  await page.waitForTimeout(600);
+  await expect(page).toHaveURL(/\/colegiada$/);
+  await medir(page, "inicio-medico");
+  await page.locator("[data-entrada-mesa]").click();
+  await expect(mesa(page)).toBeVisible();
 
-    // Lo mío: contador y cola con su protocolo.
-    await expect(pestana(page, /^Lo mío/)).toHaveAttribute("aria-selected", "true");
-    const cola = page.locator("[data-cola]");
-    if (!oscuro) {
-      await expect(page.locator('[data-cuenta="espacios"]')).toHaveText("0");
-      await expect(cola).toHaveCount(3);
-      await expect(page.locator(`[data-cola="${e.pendientes.sinProtocolo}"]`)).toContainText(
-        "Falta:",
-      );
-    }
-    await sinChoques(page, `mio-${tema}`);
-    await tactiles(page);
+  await page.goto(`/colegiada/tablero?vista=dia&dia=${e.lunes}`);
+  await expect(page.locator('[data-momento="carga"]')).toContainText("Junta");
+  await expect(dia(page, e.lunes)).toHaveAttribute("aria-pressed", "true");
+  await medir(page, "jefe-dia-vacio");
 
-    // Espacios · Día (por defecto): el lunes de la semana de la junta.
-    await pestana(page, /^Espacios/).click();
-    await expect(page.locator('[data-espacios="dia"]')).toBeVisible();
-    await expect(page.locator(`.mt-dia[data-dia="${e.lunes}"]`)).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-    await sinChoques(page, `espacios-dia-${tema}`);
-    await tactiles(page);
+  // «+» → «¿A quién pones?»: la que no tiene protocolo, deshabilitada; la lista cabe y se aparta.
+  await mas(page, s2, e.lunes, "matutino").click();
+  const aquien = hoja(page, "¿A quién pones?");
+  await expect(aquien.locator(`[data-item-cola="${e.pendientes.sinProtocolo}"]`)).toBeDisabled();
+  await expect(aquien.locator(`[data-item-cola="${e.pendientes.lista}"]`)).toContainText(
+    "Cabe · 08:00–09:29",
+  );
+  await medir(page, "jefe-a-quien");
+  await aquien.locator(`[data-item-cola="${e.pendientes.lista}"]`).click();
+  await expect(aquien).toHaveCount(0);
+  const programacion = () =>
+    psql(`select p.id from public.programaciones_quirofano p
+            join public.colegiada_pendientes c on c.programacion_id = p.id
+           where c.id = '${e.pendientes.lista}' and p.liberada_en is null`);
+  await expect.poll(programacion).not.toBe("");
+  const lista = uuid(programacion());
+  // Siglas, hora, iniciales y procedimiento (complemento).
+  await expect(chip(page, lista)).toContainText("URO");
+  await expect(chip(page, lista)).toContainText("08:00");
+  await expect(chip(page, lista)).toContainText("M.H.V., 56 a");
+  await expect(chip(page, lista)).toContainText("Nefrolitotomía percutánea derecha");
 
-    if (!oscuro) {
-      // «+» → su cola en un paso: la sin protocolo, deshabilitada; la lista, cabe y se aparta.
-      const sala2 = page.locator('[data-sala="Sala 2"]');
-      await sala2.locator('[data-turno="matutino"] [data-tipo="mas"]').first().click();
-      const hoja = page.locator("[data-hoja-cola]");
-      await expect(hoja).toBeVisible();
-      await expect(hoja.locator(`[data-item-cola="${e.pendientes.sinProtocolo}"]`)).toBeDisabled();
-      await expect(hoja.locator(`[data-item-cola="${e.pendientes.lista}"]`)).toContainText(
-        "Cabe · 08:00–09:29",
-      );
-      await sinChoques(page, `hoja-cola-${tema}`);
-      await hoja.locator(`[data-item-cola="${e.pendientes.lista}"]`).click();
-      await expect(hoja).toBeHidden();
-      await expect(sala2.locator('[data-turno="matutino"] [data-tipo="chip"]')).toHaveCount(1);
-      await expect
-        .poll(() =>
-          psql(`select count(*) from public.programaciones_quirofano p
-                  join public.colegiada_pendientes c on c.programacion_id = p.id
-                 where c.id = '${e.pendientes.lista}' and p.liberada_en is null and p.espacio = 1`),
-        )
-        .toBe("1");
+  // Tomar de «Mi cola»: se ve dónde cabe y un toque la pone.
+  await page.locator("[data-abrir-cola]").click();
+  await expect(page.locator("[data-hoja-colas] [data-cola]")).toHaveCount(2);
+  await medir(page, "jefe-mi-cola");
+  await page.locator(`[data-cola="${e.pendientes.pediatrica}"]`).click();
+  await expect(page.locator("[data-tomada]")).toContainText("Colocar a");
+  await medir(page, "jefe-colocar");
+  await mas(page, s2, e.lunes, "vespertino").click();
+  await expect(page.locator("[data-tomada]")).toHaveCount(0);
+  await expect(turno(page, s2, e.lunes, "vespertino").locator("[data-pediatrico]")).toHaveCount(1);
 
-      // «Buscar espacio» desde Lo mío: los «+» donde cabe se resaltan y se aparta con un toque.
-      await pestana(page, /^Lo mío/).click();
-      await expect(page.locator('[data-cuenta="espacios"]')).toHaveText("1");
-      await page
-        .locator(`[data-cola="${e.pendientes.pediatrica}"]`)
-        .getByRole("button", { name: "Buscar espacio" })
-        .click();
-      await expect(page.locator("[data-tomada]")).toBeVisible();
-      const resaltado = page
-        .locator('[data-sala="Sala 3"] [data-tipo="mas"][data-resaltado]')
-        .first();
-      await sinChoques(page, `buscar-espacio-${tema}`);
-      await resaltado.click();
-      await expect(page.locator("[data-tomada]")).toBeHidden();
-      await expect(
-        page.locator('[data-sala="Sala 3"] [data-tipo="chip"][data-pediatrico]'),
-      ).toHaveCount(1);
+  // «Deshacer» la regresa a la cola; la anterior sigue.
+  const deshacer = page.locator("[data-deshacer]");
+  await expect(deshacer).toBeEnabled();
+  await deshacer.click();
+  await expect(turno(page, s2, e.lunes, "vespertino").locator("[data-programacion]")).toHaveCount(
+    0,
+  );
+  await expect(chip(page, lista)).toBeVisible();
 
-      // Ficha: lo suyo se puede liberar.
-      await page.locator('[data-sala="Sala 3"] [data-tipo="chip"]').first().click();
-      const ficha = page.locator("[data-ficha]");
-      await expect(ficha).toBeVisible();
-      await expect(ficha.getByRole("button", { name: "Liberar el lugar" })).toBeVisible();
-      await sinChoques(page, `ficha-${tema}`);
-      await ficha.getByRole("button", { name: "Liberar el lugar" }).click();
-      await page.getByRole("button", { name: "Liberar", exact: true }).click();
-      await expect(page.locator('[data-sala="Sala 3"] [data-tipo="chip"]')).toHaveCount(0);
-    }
+  // La ficha: primero las acciones; «Mover» a otra sala y «Deshacer».
+  await chip(page, lista).click();
+  const ficha = page.locator("[data-ficha]");
+  await expect(ficha.getByRole("button", { name: "Mover" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: /Martina Hernández Villanueva/ })).toBeVisible();
+  await ficha.locator("[data-mas-datos]").click();
+  await expect(ficha.locator("[data-ficha-colocada]")).toBeVisible();
+  await medir(page, "jefe-ficha");
+  await ficha.getByRole("button", { name: "Mover" }).click();
+  await expect(page.locator('[data-tomada="mover"]')).toContainText("Mover a");
+  await mas(page, s3, e.lunes, "vespertino").click();
+  await expect.poll(() => dondeEsta(lista)).toBe(`${s3}|${e.lunes}|vespertino|1`);
+  await expect(deshacer).toBeEnabled();
+  await deshacer.click();
+  await expect.poll(() => dondeEsta(lista)).toBe(`${s2}|${e.lunes}|matutino|1`);
 
-    // Semana: desplaza por dentro (columna de sala fija); la página no.
-    await elegir(mesa(page), "Semana");
-    const rejilla = page.locator("[data-semana-rejilla]");
-    await expect(rejilla).toBeVisible();
-    expect(await rejilla.evaluate((x) => x.scrollWidth > x.clientWidth)).toBe(true);
-    await sinChoques(page, `espacios-semana-${tema}`);
-    await rejilla.evaluate((x) => x.scrollBy({ left: 400 }));
-    const sala = rejilla.locator(".mt-rej-sala").first();
-    expect(await sala.evaluate((x) => x.getBoundingClientRect().left)).toBeLessThan(2);
+  // «A la cola» pide confirmar y se puede deshacer.
+  await expect(chip(page, lista)).toBeVisible();
+  await chip(page, lista).click();
+  await ficha.getByRole("button", { name: "A la cola" }).click();
+  await page.getByRole("button", { name: "A la cola", exact: true }).last().click();
+  await expect.poll(programacion).toBe("");
+  await expect(deshacer).toBeEnabled();
+  await deshacer.click();
+  await expect.poll(programacion).not.toBe("");
 
-    // Mes: tocar un día abre el Día.
-    await elegir(mesa(page), "Mes");
-    await expect(page.locator(".mt-mes-dia").first()).toBeVisible();
-    await sinChoques(page, `espacios-mes-${tema}`);
-    await page.locator(`.mt-mes-dia[data-fecha="${e.lunes}"]`).click();
-    await expect(page.locator('[data-espacios="dia"]')).toBeVisible();
-    await ctx.close();
-  });
-}
+  // Semana: se desliza por dentro; tocar un día lo abre. Mes: también.
+  await elegir(mesa(page), "Semana");
+  const cal = page.locator('[data-espacios="semana"]');
+  await expect(cal).toBeVisible();
+  expect(await cal.evaluate((x) => x.scrollWidth > x.clientWidth)).toBe(true);
+  await medir(page, "jefe-semana");
+  await page.getByRole("button", { name: /^Abrir lunes/ }).click();
+  await expect(page.locator('[data-espacios="dia"]')).toBeVisible();
+  await elegir(mesa(page), "Mes");
+  await expect(page.locator(`[data-qt-mes] [data-fecha="${e.lunes}"]`)).toContainText(/lib\./);
+  await medir(page, "jefe-mes");
+  await page.getByRole("button", { name: "Abrir día" }).click();
+  await expect(page.locator('[data-espacios="dia"]')).toBeVisible();
+
+  // Momento de la junta y «Más opciones», con lo que sí puede abrir.
+  await page.locator("[data-momento]").click();
+  await expect(page.locator("[data-hoja-junta]")).toBeVisible();
+  await expect(page.locator("[data-iniciar-junta]")).toHaveCount(0);
+  await medir(page, "jefe-junta", { anchos: [360] });
+  await cerrar(hoja(page, /Junta/));
+  await page.locator("[data-mas]").click();
+  const opciones = page.locator("[data-hoja-mas]");
+  await expect(opciones.getByRole("link", { name: /Anotar cirugía/ })).toBeVisible();
+  await expect(opciones.getByRole("link", { name: /Mi acceso/ })).toBeVisible();
+  await expect(opciones.getByRole("link", { name: /Actas|Personas/ })).toHaveCount(0);
+  await medir(page, "jefe-mas", { anchos: [360] });
+  await page.locator("[data-leyenda]").click();
+  await medir(page, "leyenda", { anchos: [360] });
+  await ctx.close();
+});
+
+test("con el dedo: otra sala, otro día, desde la cola; cerrada la junta, por autorizar", async ({
+  browser,
+}) => {
+  const [, s2, s3] = e.salas;
+  const martes = diaMas(1);
+  const mia = await puesta(e.uro, "Ureteroscopia con láser", 90, s2, 1, "matutino");
+  const ajena = await puesta(e.cg, "Colecistectomía laparoscópica", 60, s3, 1, "matutino");
+  const { ctx, page } = await entrarConPin(browser, `Dra. Urología ${e.anfitrion.slice(0, 4)}`);
+  await page.goto(`/colegiada/tablero?vista=dia&dia=${martes}`);
+  await expect(chip(page, mia)).toBeVisible();
+  await expect(chip(page, mia)).toHaveAttribute("data-ms-arrastrable", /^chip:/);
+  await expect(chip(page, ajena)).not.toHaveAttribute("data-ms-arrastrable");
+  const d = await dedo(page);
+
+  // Soltarla en su mismo turno no la mueve; a otro turno, sí.
+  await d.levantar(chip(page, mia));
+  await expect(copia(page)).toContainText("Aquí está ahora");
+  await d.a(turno(page, s2, martes, "vespertino"));
+  await expect(copia(page)).toContainText("Cabe");
+  await quieta(page).catch(() => undefined);
+  if (CAPTURAS) await page.screenshot({ path: `${CAPTURAS}/jefe-arrastre-390-light.png` });
+  await d.soltar();
+  await expect.poll(() => dondeEsta(mia)).toBe(`${s2}|${martes}|vespertino|1`);
+  await expect(page.locator("[data-deshacer]")).toBeEnabled();
+
+  // Quedándose sobre otro día de la tira, lo abre sin soltarla.
+  const miercoles = diaMas(2);
+  await d.levantar(chip(page, mia));
+  await d.a(dia(page, miercoles));
+  await expect(dia(page, miercoles)).toHaveAttribute("aria-pressed", "true");
+  await d.a(turno(page, s2, miercoles, "matutino"));
+  await expect(copia(page)).toContainText("Cabe");
+  await d.soltar();
+  await expect.poll(() => dondeEsta(mia)).toBe(`${s2}|${miercoles}|matutino|1`);
+  await expect(chip(page, mia)).toBeVisible();
+
+  // De la cola a la mesa: la hoja se quita al levantarla.
+  await page.locator("[data-abrir-cola]").click();
+  await d.levantar(page.locator(`[data-cola="${e.pendientes.pediatrica}"]`));
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
+  await d.a(turno(page, s2, miercoles, "vespertino"));
+  await d.soltar();
+  await expect(turno(page, s2, miercoles, "vespertino").locator("[data-pediatrico]")).toHaveCount(
+    1,
+  );
+
+  // Un toque corto sigue abriendo la ficha; la de otro servicio se puede pedir.
+  await page.waitForTimeout(500);
+  await chip(page, mia).tap();
+  await expect(page.locator("[data-ficha]")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-ficha]")).toHaveCount(0);
+  await dia(page, martes).click();
+  await chip(page, ajena).scrollIntoViewIfNeeded();
+  await chip(page, ajena).click();
+  await expect(page.locator("[data-ficha]").getByRole("button", { name: "Mover" })).toHaveCount(0);
+  await medir(page, "jefe-ficha-ajena", { anchos: [360] });
+  await page.locator("[data-ficha]").getByRole("button", { name: "Pedir este lugar" }).click();
+  const pedir = hoja(page, "Pedir este lugar");
+  await expect(pedir).toContainText("La suya pasaría a");
+  await medir(page, "jefe-pedir-lugar", { anchos: [360] });
+  await cerrar(pedir);
+
+  // Con la junta abierta nada se levanta y los libres dicen por qué.
+  psql(`update public.colegiada_ciclos set junta_en = now() - interval '5 minutes',
+               limite_en = now() + interval '3 hours' where id = '${e.cicloId}'`);
+  await page.goto(`/colegiada/tablero?vista=dia&dia=${miercoles}`);
+  await expect(chip(page, mia)).toBeVisible();
+  await expect(chip(page, mia)).not.toHaveAttribute("data-ms-arrastrable");
+  await expect(mesa(page).locator('[data-tipo="mas"]')).toHaveCount(0);
+  const libre = turno(page, s2, miercoles, "matutino").locator('[data-tipo="libre"]');
+  await libre.click();
+  await expect(libre).toContainText("Junta abierta");
+
+  // Cerrada: se mueve, queda por autorizar, su lugar se guarda y no se ofrece deshacer.
+  const cliente = await clienteJefe(e.j);
+  const { error } = await cliente
+    .schema("app")
+    .rpc("fn_cerrar_colegiada", { p_ciclo: e.cicloId } as never);
+  expect(error).toBeNull();
+  await page.goto(`/colegiada/tablero?vista=dia&dia=${miercoles}`);
+  await expect(chip(page, mia)).toHaveAttribute("data-ms-arrastrable", /^chip:/);
+  await d.levantar(chip(page, mia));
+  await d.a(turno(page, s2, miercoles, "vespertino"));
+  await expect(copia(page)).toContainText("quedará por autorizar");
+  await d.soltar();
+  await expect(chip(page, mia)).toHaveAttribute("data-estado", "por_autorizar");
+  await expect(
+    turno(page, s2, miercoles, "matutino").locator('[data-tipo="bloqueo"]'),
+  ).toBeVisible();
+  await expect(page.locator("[data-deshacer]")).toBeDisabled();
+  await medir(page, "jefe-por-autorizar");
+  await ctx.close();
+});
+
+test("moderador: autoriza lo que quedó pendiente", async ({ browser }) => {
+  const { ctx, page } = await entrarModerador(browser);
+  await page.goto(`/quirofano/colegiada?vista=dia&dia=${diaMas(2)}`);
+  await expect(mesa(page)).toBeVisible();
+  // Dentro de la app: su barra de abajo y el selector de bloques.
+  await expect(page.getByRole("navigation", { name: "Secciones" })).toBeVisible();
+  await expect(page.locator("[data-pildora-bloque]").first()).toBeVisible();
+  await expect(page.locator("[data-abrir-pendientes]")).toContainText("Autorizar 1");
+  await medir(page, "mod-dia-cerrada");
+  await page.locator("[data-abrir-pendientes]").click();
+  const solicitud = page.locator("[data-bandeja-por-autorizar] [data-solicitud]");
+  await expect(solicitud).toHaveCount(1);
+  await medir(page, "mod-autorizar");
+  await solicitud.getByRole("button", { name: "Autorizar", exact: true }).click();
+  await expect(solicitud).toHaveCount(0);
+  await cerrar(hoja(page, "Por autorizar"));
+  await expect(page.locator("[data-abrir-pendientes]")).toContainText("Autorizar 0");
+  await page.locator("[data-momento]").click();
+  await expect(page.locator('[data-hoja-junta="cerrada"] [data-ver-acta]')).toBeVisible();
+  await medir(page, "mod-junta-cerrada");
+  await cerrar(hoja(page, "Junta cerrada"));
+  await page.locator("[data-mas]").click();
+  await expect(page.locator("[data-tarjeta-oficial]")).toBeVisible();
+  await expect(page.locator("[data-hoja-mas] [data-en-pantalla-grande]")).toBeVisible();
+  await medir(page, "mod-mas");
+  await ctx.close();
+});
 
 test("me piden: aceptar o no con un toque", async ({ browser }) => {
-  const prog = uuid(
-    psql(
-      `select programacion_id from public.colegiada_pendientes where id = '${e.pendientes.lista}'`,
-    ),
-  );
+  // Otro hospital, con su junta en la carga (la anterior ya se cerró).
+  e = await sembrar();
+  const prog = await puesta(e.uro, "Cistoscopia", 60, e.salas[1], 3, "matutino");
   const cgPendiente = uuid(
     psql(`insert into public.colegiada_pendientes (unidad_id, servicio_id, servicio_hospital_id, anotada_por,
             paciente_nombre, nss, agregado, edad, diagnostico_cie10, diagnostico_texto, procedimiento_cie9,
@@ -409,57 +685,106 @@ test("me piden: aceptar o no con un toque", async ({ browser }) => {
   );
   const { ctx, page } = await entrarConPin(browser, `Dra. Urología ${e.anfitrion.slice(0, 4)}`);
   await page.goto(`/colegiada/tablero?semana=${e.lunes}`);
-  await expect(pestana(page, /^Me piden: 1/)).toBeVisible();
-  await pestana(page, /^Me piden/).click();
+  await expect(page.locator("[data-abrir-pendientes]")).toContainText(/Me piden [1-9]/);
+  await page.locator("[data-abrir-pendientes]").click();
   const tarjeta = page.locator(`[data-peticion="${peticion}"]`);
   await expect(tarjeta).toContainText("pide tu lugar");
   await expect(tarjeta).toContainText("Sala 3 · lun · TM");
-  await sinChoques(page, "me-piden-claro");
+  await medir(page, "jefe-me-piden");
   await tarjeta.getByRole("button", { name: "No aceptar" }).click();
-  await expect(tarjeta).toBeHidden();
+  await expect(tarjeta).toHaveCount(0);
   await expect
     .poll(() => psql(`select estado from public.mesa_peticiones where id = '${peticion}'`))
     .toBe("rechazada");
   await ctx.close();
 });
 
-for (const oscuro of [false, true]) {
-  test(`servicio de apoyo (${oscuro ? "oscuro" : "claro"}): solo sus compromisos y la mesa sin «+»`, async ({
-    browser,
-  }) => {
-    const prog = uuid(
+test("servicio de apoyo: sus compromisos y la mesa sin «+»", async ({ browser }) => {
+  const prog = await puesta(
+    e.uro,
+    "Resección transuretral de próstata",
+    60,
+    e.salas[1],
+    4,
+    "matutino",
+  );
+  psql(`insert into public.colegiada_compromisos (unidad_id, servicio_id, ciclo_id, responsable_servicio_hospital_id,
+          texto, para_fecha, programacion_id, anotado_por)
+        values ('${e.unidadId}', '${e.anfitrion}', '${e.cicloId}', '${e.bs}', 'Sangre disponible: 2 paquetes O+',
+                '${diaMas(4)}', '${prog}', '${e.medicoUro}'),
+               ('${e.unidadId}', '${e.anfitrion}', '${e.cicloId}', '${e.ceye}', 'Material listo',
+                '${diaMas(4)}', '${prog}', '${e.medicoUro}')`);
+  const { ctx, page } = await entrarConPin(browser, `Lic. Banco ${e.anfitrion.slice(0, 4)}`);
+  const lista = page.locator("[data-lista-compromisos]");
+  await expect(lista.locator("[data-compromiso]")).toHaveCount(1);
+  await expect(lista).toContainText("Sangre disponible");
+  await expect(lista).not.toContainText("Material listo");
+  await expect(lista.locator("[data-lugar]")).toContainText("Sala 2");
+  await medir(page, "apoyo-compromisos");
+  await lista.locator("[data-compromiso]").click();
+  await expect(page.locator("[data-ficha]")).toBeVisible();
+  await expect(page.locator("[data-ficha] .mt-acc")).toHaveCount(0);
+  await medir(page, "apoyo-ficha", { anchos: [360] });
+  await page.keyboard.press("Escape");
+  await elegir(page.locator("[data-mis-compromisos]"), "Mesa");
+  const lectura = page.locator("[data-mesa-lectura]");
+  await dia(page, diaMas(4)).click();
+  await expect(lectura.locator(`[data-programacion="${prog}"]`)).toBeVisible();
+  await expect(lectura.locator('[data-tipo="mas"]')).toHaveCount(0);
+  await medir(page, "apoyo-mesa");
+  await ctx.close();
+});
+
+test("moderador: iniciar la junta pide confirmación; mueve lo de otro servicio y cierra con el acta", async ({
+  browser,
+}) => {
+  const [, s2, s3] = e.salas;
+  const viernes = diaMas(4);
+  const cg = await puesta(e.cg, "Hernioplastia inguinal", 60, s2, 4, "vespertino");
+  const { ctx, page } = await entrarModerador(browser);
+  await page.goto(`/quirofano/colegiada?vista=dia&dia=${viernes}`);
+  await page.locator('[data-momento="carga"]').click();
+  await medir(page, "mod-junta-carga");
+  const enSesion = () =>
+    psql(`select (junta_en <= now())::text from public.colegiada_ciclos where id = '${e.cicloId}'`);
+  await page.locator("[data-iniciar-junta]").click();
+  await expect(page.getByText("¿Iniciar la junta?")).toBeVisible();
+  if (CAPTURAS) await page.screenshot({ path: `${CAPTURAS}/mod-iniciar-390-light.png` });
+  await page.getByRole("button", { name: "Todavía no" }).click();
+  await expect(page.getByText("¿Iniciar la junta?")).toBeHidden();
+  expect(enSesion()).toBe("false");
+  await page.locator("[data-iniciar-junta]").click();
+  await page.getByRole("button", { name: "Sí, iniciar" }).click();
+  await expect.poll(enSesion).toBe("true");
+  await expect(page.locator('[data-hoja-junta="en_sesion"]')).toBeVisible();
+  await cerrar(hoja(page, "Junta en curso"));
+  await page.locator("[data-abrir-cola]").click();
+  await medir(page, "mod-colas");
+  await cerrar(hoja(page, "Colas"));
+
+  // En la junta el moderador mueve lo de cualquier servicio, con el dedo.
+  const d = await dedo(page);
+  await chip(page, cg).scrollIntoViewIfNeeded();
+  await d.levantar(chip(page, cg));
+  await d.a(turno(page, s2, viernes, "matutino"));
+  await expect(copia(page)).toContainText("Cabe");
+  await d.soltar();
+  await expect.poll(() => dondeEsta(cg)).toBe(`${s2}|${viernes}|matutino|2`);
+  await page.locator("[data-deshacer]").click();
+  await expect.poll(() => dondeEsta(cg)).toBe(`${s2}|${viernes}|vespertino|1`);
+  void s3;
+
+  await page.locator("[data-momento]").click();
+  await page.locator("[data-ver-acta-y-cerrar]").click();
+  const acta = page.getByRole("dialog", { name: "Cerrar la junta" });
+  await expect(acta).toBeVisible();
+  await acta.getByRole("button", { name: /Cerrar y generar el acta/ }).click();
+  await expect
+    .poll(() =>
       psql(
-        `select programacion_id from public.colegiada_pendientes where id = '${e.pendientes.lista}'`,
+        `select (cerrada_en is not null)::text from public.colegiada_ciclos where id = '${e.cicloId}'`,
       ),
-    );
-    if (!oscuro)
-      psql(`insert into public.colegiada_compromisos (unidad_id, servicio_id, ciclo_id, responsable_servicio_hospital_id,
-              texto, para_fecha, programacion_id, anotado_por)
-            values ('${e.unidadId}', '${e.anfitrion}', '${e.cicloId}', '${e.bs}', 'Sangre disponible: 2 paquetes O+',
-                    '${e.lunes}', '${prog}', '${e.medicoUro}'),
-                   ('${e.unidadId}', '${e.anfitrion}', '${e.cicloId}', '${e.ceye}', 'Material listo',
-                    '${e.lunes}', '${prog}', '${e.medicoUro}')`);
-    const { ctx, page } = await entrarConPin(
-      browser,
-      `Lic. Banco ${e.anfitrion.slice(0, 4)}`,
-      oscuro,
-    );
-    const lista = page.locator("[data-lista-compromisos]");
-    await expect(lista).toBeVisible();
-    await expect(lista.locator("[data-compromiso]")).toHaveCount(1);
-    await expect(lista).toContainText("Sangre disponible");
-    await expect(lista).not.toContainText("Material listo");
-    await expect(lista.locator("[data-lugar]")).toContainText("Sala 2");
-    await sinChoques(
-      page,
-      `apoyo-compromisos-${oscuro ? "oscuro" : "claro"}`,
-      "[data-mis-compromisos]",
-    );
-    await elegir(page.locator("[data-mis-compromisos]"), "Ver la mesa");
-    const lectura = page.locator("[data-mesa-lectura]");
-    await expect(lectura.locator('[data-tipo="chip"]').first()).toBeVisible();
-    await expect(lectura.locator('[data-tipo="mas"]')).toHaveCount(0);
-    await sinChoques(page, `apoyo-mesa-${oscuro ? "oscuro" : "claro"}`, "[data-mis-compromisos]");
-    await ctx.close();
-  });
-}
+    )
+    .toBe("true");
+  await ctx.close();
+});
