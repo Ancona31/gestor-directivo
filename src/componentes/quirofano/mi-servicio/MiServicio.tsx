@@ -1,12 +1,11 @@
 "use client";
 
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import {
   useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
-  useOptimistic,
   useRef,
   useState,
   useSyncExternalStore,
@@ -87,6 +86,7 @@ import { ColaMs, ORDENES_INICIALES } from "./ColaMs";
 import { conComprobacion, NO_QUEDO, REVISANDO, seQueda, SIN_SABER } from "./conComprobacion";
 import { PendientesMs } from "./PendientesMs";
 import { useAcomodo } from "./useAcomodo";
+import { useCargaMs, type VigiladoMs } from "./useCargaMs";
 import {
   ContextoMs,
   type ContextoMiServicio,
@@ -153,8 +153,8 @@ export interface ExtrasMiServicio {
   inicioBarra?: ReactNode;
   /** El engrane: «Salas y horario» de Configuración (quien puede configurar; si no, no sale). */
   rutaAjustes?: string | null;
-  /** Lo que escucha los cambios de otros (solo en escritorio: el teléfono trae el suyo). */
-  enVivo?: ReactNode;
+  /** Escucha los cambios de otros en esos días (solo en escritorio: el teléfono trae el suyo). */
+  enVivo?: (vigilado: VigiladoMs) => ReactNode;
 }
 
 /**
@@ -193,7 +193,7 @@ type PedirCodigoMs = {
 };
 
 function MiServicioEscritorio({
-  carga,
+  carga: deLaPagina,
   urgencias,
   solicitaExterna = false,
   programarInicial = null,
@@ -205,25 +205,23 @@ function MiServicioEscritorio({
   urgencias: ReactNode;
 } & ExtrasMiServicio) {
   const router = useRouter();
-  const ruta = usePathname();
   const [, iniciar] = useTransition();
-  const lectura = carga.lectura;
-  const hoy = carga.hoy;
-  const zona = carga.zona;
-  const [vista, setVista] = useState<VistaMs>(carga.vista);
-  const [dia, setDia] = useState(carga.dia);
-  const [pedida, setPedida] = useState<{ vista: VistaMs; dia: string } | null>({
-    vista: carga.vista,
-    dia: carga.dia,
-  });
-  if (!pedida || pedida.vista !== carga.vista || pedida.dia !== carga.dia) {
-    setPedida({ vista: carga.vista, dia: carga.dia });
-    setVista(carga.vista);
-    setDia(carga.dia);
-  }
+  const [aviso, setAviso] = useState<{
+    texto: string;
+    n: number;
+    deshacer: boolean;
+    /** Se queda hasta que se toca o llega otro. */
+    fijo?: boolean;
+    revisar?: () => void;
+  } | null>(null);
+  const avisar = useCallback(
+    (texto: string, deshacer = false) => setAviso((a) => ({ texto, n: (a?.n ?? 0) + 1, deshacer })),
+    [],
+  );
+  const { carga, vigilado, camino, ir } = useCargaMs(deLaPagina, avisar);
+  const { lectura, hoy, zona, vista, dia } = carga;
   // Al Mes se entra al tocarlo; sus días llegan enseguida.
-  const [vistaYa, ponerVistaYa] = useOptimistic(vista);
-  const [yendo, iniciarViaje] = useTransition();
+  const vistaYa = camino?.vista === "mes" ? "mes" : vista;
   const [senalHoy, setSenalHoy] = useState(0);
   const turnos = useMemo(
     () => (lectura ? mapaTurnos(lectura) : new Map<string, DatosTurnoMs>()),
@@ -250,14 +248,6 @@ function MiServicioEscritorio({
   const [hoja, setHoja] = useState<HojaMs | null>(null);
   const [pila, setPila] = useState<PasoDeshacer[]>([]);
   const [ocupado, setOcupado] = useState(false);
-  const [aviso, setAviso] = useState<{
-    texto: string;
-    n: number;
-    deshacer: boolean;
-    /** Se queda hasta que se toca o llega otro. */
-    fijo?: boolean;
-    revisar?: () => void;
-  } | null>(null);
   /** Lo que se mandó y no se supo si quedó. */
   const dudas = useRef(new Set<string>());
   const [confirmar, setConfirmar] = useState<Confirmar | null>(null);
@@ -304,10 +294,6 @@ function MiServicioEscritorio({
   const encima = modo !== "fijo" && cajon;
 
   const refrescar = useCallback(() => iniciar(() => router.refresh()), [router]);
-  const avisar = useCallback(
-    (texto: string, deshacer = false) => setAviso((a) => ({ texto, n: (a?.n ?? 0) + 1, deshacer })),
-    [],
-  );
   const avisarFijo = (texto: string, revisar?: () => void) =>
     setAviso((a) => ({ texto, n: (a?.n ?? 0) + 1, deshacer: false, fijo: true, revisar }));
   const { cola, acomodar } = useAcomodo(carga.cola, refrescar, avisar);
@@ -834,62 +820,22 @@ function MiServicioEscritorio({
   }
 
   // ── Navegación ──
-  const url = useCallback(
-    (q: Record<string, string>) => `${ruta}?${new URLSearchParams(q).toString()}`,
-    [ruta],
-  );
-  const recordar = useCallback(
-    (q: Record<string, string>) => window.history.replaceState(null, "", url(q)),
-    [url],
-  );
-  /**
-   * A lo que hay que pedirle al servidor. Lo que se cambió aquí (Día, Semana) no pasa por la carga: sin
-   * olvidar la anterior, volver al mismo Mes traía una carga «igual» y la pantalla se quedaba en
-   * donde estaba. Al llegar, manda la carga.
-   */
-  const viajar = (q: Record<string, string>, a?: VistaMs) =>
-    iniciarViaje(() => {
-      if (a) ponerVistaYa(a);
-      setPedida(null);
-      router.push(url(q));
-    });
-  const irAVista = (v: VistaMs, fecha?: string) => {
-    const f =
-      fecha ?? (v === "dia" && lectura && !lectura.dias.includes(dia) ? lectura.dias[0] : dia);
-    const mesLeido = carga.mes?.[0]?.fecha.slice(0, 7) === f.slice(0, 7);
-    // Si va en camino a otro lado, también se pide: manda lo último que se tocó.
-    if (!yendo && (v === "mes" ? mesLeido : lectura?.dias.includes(f))) {
-      setVista(v);
-      setDia(f);
-      recordar({ vista: v, fecha: f });
-      return;
-    }
-    viajar({ vista: v, fecha: f }, v === "mes" ? v : undefined);
-  };
+  // Lo siguiente sale de a dónde se va: dos toques seguidos avanzan dos.
+  const desde = camino ?? { vista, dia };
+  const irAVista = (v: VistaMs, fecha?: string) => ir({ vista: v, dia: fecha ?? desde.dia });
   const irADia = (f: string) => irAVista("dia", f);
-  const moverPeriodo = (s: -1 | 1) => {
-    const f =
-      vista === "mes"
-        ? sumarMeses(inicioDeMes(dia), s)
-        : vista === "dia"
-          ? sumarDias(dia, s)
-          : sumarDias(lunesDe(dia), 7 * s);
-    if (!yendo && vista === "dia" && lectura?.dias.includes(f)) {
-      setDia(f);
-      recordar({ vista, fecha: f });
-      return;
-    }
-    viajar({ vista, fecha: f });
-  };
+  const moverPeriodo = (s: -1 | 1) =>
+    irAVista(
+      desde.vista,
+      desde.vista === "mes"
+        ? sumarMeses(inicioDeMes(desde.dia), s)
+        : desde.vista === "dia"
+          ? sumarDias(desde.dia, s)
+          : sumarDias(lunesDe(desde.dia), 7 * s),
+    );
   const irHoy = () => {
-    const f = diaSemana(hoy) === 0 && vista === "semana" ? sumarDias(hoy, 1) : hoy;
     setSenalHoy((n) => n + 1);
-    if (!yendo && vista !== "mes" && lectura?.dias.includes(f)) {
-      setDia(f);
-      recordar({ vista, fecha: f });
-      return;
-    }
-    viajar({ vista });
+    irAVista(vista, diaSemana(hoy) === 0 && vista === "semana" ? sumarDias(hoy, 1) : hoy);
   };
 
   // Esc suelta lo tomado; si no, cierra el cajón.
@@ -936,7 +882,7 @@ function MiServicioEscritorio({
           setCajon(false);
           setReabrir(true);
         }
-        if (vista === "mes") setVista("semana");
+        if (desde.vista === "mes") irAVista("semana");
       }
     },
     abrir: setHoja,
@@ -1019,7 +965,7 @@ function MiServicioEscritorio({
   let cuerpo: ReactNode;
   if (vistaYa === "dia") cuerpo = <VistaDiaMs />;
   else if (vistaYa === "mes")
-    cuerpo = <VistaMesMs mes={carga.mes} cargando={yendo} alReintentar={refrescar} />;
+    cuerpo = <VistaMesMs mes={carga.mes} cargando={!!camino} alReintentar={refrescar} />;
   else if (!lectura.salas.length)
     cuerpo = (
       <div className="ms-vacio" data-ms-sin-salas="">
@@ -1138,7 +1084,7 @@ function MiServicioEscritorio({
           alDeshacer={() => void deshacerUltimo()}
           menu={menu}
           rutaAjustes={rutaAjustes}
-          rutaCirugias={lectura.puedeProgramar ? enlaceCirugias(lectura.lunes) : null}
+          rutaCirugias={lectura.puedeProgramar ? enlaceCirugias(lunesDe(dia)) : null}
         />
         <div className="mesa-cuerpo" data-izq data-modo={modo}>
           <ColaMs
@@ -1170,7 +1116,7 @@ function MiServicioEscritorio({
               data-ms-lienzo=""
               data-ms-desplaza=""
               data-vista={vistaYa}
-              aria-busy={yendo || undefined}
+              aria-busy={!!camino || undefined}
               onScroll={mostrarBarra}
               onPointerMove={barraAlAcercarse}
             >
@@ -1198,7 +1144,7 @@ function MiServicioEscritorio({
           />
         </span>
         {hojaAbierta}
-        {enVivo}
+        {enVivo?.(vigilado)}
         {leyenda ? <Leyenda alCerrar={() => setLeyenda(false)} /> : null}
         <Alerta
           abierto={!!confirmar}

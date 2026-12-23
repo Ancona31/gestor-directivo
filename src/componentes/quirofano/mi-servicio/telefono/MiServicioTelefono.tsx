@@ -60,7 +60,7 @@ import type {
   CirugiaMs,
   ItemColaMs,
   LugarMs,
-  OcupacionDiaMs,
+  DiaMesMs,
   PrestamoMs,
   ResultadoMs,
   TurnoMs,
@@ -149,7 +149,7 @@ import {
   type PestanaCola,
   type VistaTel,
 } from "./logica";
-import { useDatosMs, useMesMs, useOcupacionMes } from "./useDatosMs";
+import { useDatosMs, useMesMs } from "./useDatosMs";
 import { reacomodar } from "@/lib/dominio/quirofano/mi-servicio/cola";
 import { PendientesMs } from "../PendientesMs";
 import { useAcomodo } from "../useAcomodo";
@@ -319,12 +319,7 @@ export function MiServicioTelefono({
     if (lunesLeido && (telefono || vistaReal !== "mes") && lunesLeido !== lunesVer)
       irASemana(lunesVer);
   }, [lunesLeido, lunesVer, vistaReal, telefono, irASemana]);
-  const mes = useMesMs(carga, !telefono && vistaReal === "mes", dia, lectura?.generadoEn ?? "");
-  const ocupacion = useOcupacionMes(
-    telefono && vistaReal === "mes",
-    dia,
-    lectura?.generadoEn ?? "",
-  );
+  const mes = useMesMs(carga, vistaReal === "mes", dia, datos.version);
 
   const avisar = useCallback(
     (a: Omit<Aviso, "n">) => setAviso((v) => ({ ...a, n: (v?.n ?? 0) + 1 })),
@@ -578,7 +573,6 @@ export function MiServicioTelefono({
       setTomada(null);
       setElegir(null);
       await datos.recargar();
-      router.refresh();
       hecho(
         {
           tipo: "programar",
@@ -704,7 +698,6 @@ export function MiServicioTelefono({
       }
       setFichaId(null);
       await datos.recargar();
-      router.refresh();
       hecho(
         lugar
           ? {
@@ -1537,11 +1530,11 @@ export function MiServicioTelefono({
           <div className="mst-cuerpo">{vacio}</div>
         ) : enMes ? (
           <MesTelefono
-            mes={ocupacion.mes}
-            dias={celdasDelMes(ocupacion.mes, hoy, ocupacion.dias)}
+            mes={mes.mes}
+            dias={celdasDelMes(mes.mes, hoy, mes.dias)}
             elegido={dia}
             alElegir={irA}
-            cargando={ocupacion.cargando}
+            cargando={mes.cargando}
             titulo={`${mayuscula(DIAS_SEMANA[diaSemana(dia)])} ${Number(dia.slice(8))}`}
             accion={
               <button type="button" className="qt-bt" onClick={() => verDia(dia)}>
@@ -1885,7 +1878,7 @@ export function MiServicioTelefono({
 const masTarde = (a: string, b: string) => (a > b ? a : b);
 
 /** Los días del Mes desde el lunes de su primera semana. */
-function celdasDelMes(mes: string, hoy: string, dias: OcupacionDiaMs[] | null): DiaMesCal[] {
+function celdasDelMes(mes: string, hoy: string, dias: DiaMesMs[] | null): DiaMesCal[] {
   const por = new Map((dias ?? []).map((d) => [d.fecha, d]));
   const fin = sumarMeses(mes, 1);
   const out: DiaMesCal[] = [];
