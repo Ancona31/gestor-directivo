@@ -17,9 +17,9 @@
   min-height: 440px;
 }
 @media (max-width: 767px) {
-  /* Bajo la pantalla, la barra de pestañas (4.75rem) y la marca de autoría (1.75rem). */
+  /* Bajo la pantalla, la barra de pestañas y la marca de autoría (1.75rem). */
   .cs-alto {
-    height: calc(100dvh - 6.5rem - env(safe-area-inset-bottom));
+    height: calc(100dvh - var(--alto-pestanas, 4.75rem) - 1.75rem - env(safe-area-inset-bottom));
   }
 }
 /* La pantalla y su contenido se encogen a lo que queda (si no, la tabla estiraría la página). */
