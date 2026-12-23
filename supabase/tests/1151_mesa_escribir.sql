@@ -613,18 +613,9 @@ declare
   o jsonb;
 begin
   perform pg_temp.cuenta(pg_temp.u('f1'));
-  r := app.fn_mesa_imprimir_oficial(pg_temp.d(0));
-  assert (r ->> 'nueva')::boolean;
-  -- Sin cambios: es la misma (no cuenta como impresión nueva).
-  assert not (app.fn_mesa_imprimir_oficial(pg_temp.d(0)) ->> 'nueva')::boolean;
+  -- La oficial (1253–1255 tienen su prueba): lo confirmado, por día.
   o := app.mesa_oficial(pg_temp.d(0));
-  assert (o ->> 'cambiosDesde')::int = 0 and o -> 'ultimaImpresion' ->> 'por' = 'Jefe Ortopedia A', o::text;
-  assert exists (select from jsonb_array_elements(o -> 'filas') x where x ->> 'paciente' = 'Paciente Tres'
-                                                                  and x ->> 'horario' = '15:00–18:59');
-  -- Un cambio: «1 cambio desde» y la siguiente impresión es nueva.
-  perform app.fn_mesa_mover(pg_temp.k('q2'), null, pg_temp.k('s2'), pg_temp.d(6), 'vespertino', 1::smallint);
-  assert (app.mesa_oficial(pg_temp.d(0)) ->> 'cambiosDesde')::int >= 1;
-  assert (app.fn_mesa_imprimir_oficial(pg_temp.d(0)) ->> 'nueva')::boolean;
+  assert jsonb_path_exists(o, '$.dias[*].filas[*] ? (@.paciente == "Paciente Tres" && @.inicio == "15:00" && @.fin == "18:59")'), o::text;
   -- Acta: cesiones y desacuerdos.
   r := app.mesa_acta_datos(pg_temp.u('a8'));
   assert r -> 'cesiones' = '["URO cedió a CG"]'::jsonb, r::text;
@@ -633,7 +624,7 @@ begin
   -- El jefe no imprime ni lee la oficial ni el acta.
   perform pg_temp.como(pg_temp.u('da'));
   assert pg_temp.error_de(format('select app.mesa_oficial(%L)', pg_temp.d(0))) like '42501:%';
-  assert pg_temp.error_de(format('select app.fn_mesa_imprimir_oficial(%L)', pg_temp.d(0))) like '42501:%';
+  assert pg_temp.error_de(format('select app.fn_mesa_papel_oficial(array[%L::date])', pg_temp.d(0))) like '42501:%';
   assert pg_temp.error_de(format('select app.mesa_acta_datos(%L)', pg_temp.u('a8'))) like '42501:%';
   -- Configurar: el jefe de un servicio no; el moderador sí (icono, apoyo, abreviatura, horario, reglas).
   assert pg_temp.error_de(format('select app.fn_mesa_guardar_reglas(3::smallint, 120::smallint)')) like '42501:%';

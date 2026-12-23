@@ -277,8 +277,9 @@ begin
   assert e -> 'cirugia' = 'null'::jsonb and e -> 'bloqueo' = 'null'::jsonb, e::text;
   assert (select (x ->> 'libres')::integer from jsonb_array_elements(app.mesa_mes(pg_temp.d(0))) x
            where (x ->> 'fecha')::date = pg_temp.d(0)) = libres0 + 1;
-  assert not exists (select from jsonb_array_elements(app.mesa_oficial(pg_temp.d(0)) -> 'filas') f
-                      where f ->> 'fecha' = pg_temp.d(0)::text and f ->> 'salaId' = s1::text);
+  assert not exists (select from jsonb_array_elements(app.mesa_oficial(pg_temp.d(0)) -> 'dias') x
+                      cross join lateral jsonb_array_elements(x -> 'filas') f
+                      where x ->> 'fecha' = pg_temp.d(0)::text and f ->> 'salaId' = s1::text);
   -- Su lugar se vuelve a tomar.
   perform pg_temp.como(pg_temp.u('da'));
   perform pg_temp.guardar('p2', (app.fn_anotar_pendiente(pg_temp.corta('Paciente Dos', 60)) ->> 'id')::uuid);
