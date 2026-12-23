@@ -68,6 +68,8 @@ export const PULSACION_MS = 350;
 const PULSACION_ASA_MS = 120;
 /** Lo que hay que quedarse encima de un día para abrirlo. */
 export const SOBREVOLAR_MS = 480;
+/** Si sigue encima de una flecha: con calma, para no pasarse de semana. */
+const REPETIR_MS = 1200;
 
 export function origenDe(valor: string): OrigenArrastreMs | null {
   const [tipo, id] = valor.split(":");
@@ -170,7 +172,7 @@ export function useArrastreMs(op: OpcionesArrastreMs): ArrastreMs {
       if (clave !== e.sobreClave) {
         dejarSobre();
         e.sobreClave = clave;
-        const esperar = () => {
+        const esperar = (ms: number) => {
           if (!e) return;
           e.sobreEn = window.setTimeout(() => {
             if (!e?.activo || e.sobreClave !== clave) return;
@@ -180,10 +182,10 @@ export function useArrastreMs(op: OpcionesArrastreMs): ArrastreMs {
             } catch {
               /* sin vibración */
             }
-            if (clave.startsWith("paso|")) esperar();
-          }, SOBREVOLAR_MS);
+            if (clave.startsWith("paso|")) esperar(REPETIR_MS);
+          }, ms);
         };
-        esperar();
+        esperar(SOBREVOLAR_MS);
       }
       if (e.sobre !== el) {
         e.sobre?.removeAttribute("data-ms-sobre");
