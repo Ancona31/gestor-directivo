@@ -19,7 +19,7 @@ import type {
   RetiroSolicitud,
 } from "@/lib/dominio/quirofano/solicitud-externa";
 import { VIGENCIAS_DE_FABRICA, type PuntoProtocolo } from "@/lib/dominio/quirofano/vigencias";
-import type { VigenciasMeses } from "@/lib/dominio/quirofano/vigencias";
+import type { ProtocoloExterna, VigenciasMeses } from "@/lib/dominio/quirofano/vigencias";
 
 export interface VigenciasDelServicio {
   vigencias: VigenciasMeses;
@@ -93,6 +93,8 @@ export interface MiSolicitud {
   retiro: RetiroSolicitud | null;
   /** Q3B: la causa de la suspensión o cancelación («Material · falta de insumos»). */
   suspension: { tipo: "suspendida" | "cancelada"; causa: string; queFalta: string | null } | null;
+  /** Fechas del protocolo declarado, solo de las que siguen vivas; null si no se pudieron leer. */
+  protocolo: ProtocoloExterna | null;
 }
 
 function suspensionDe(v: unknown): MiSolicitud["suspension"] {
@@ -113,6 +115,13 @@ function suspensionDe(v: unknown): MiSolicitud["suspension"] {
 export async function leerMisSolicitudes(cliente: ClienteSupabase): Promise<MiSolicitud[]> {
   const { data, error } = await cliente.schema("app").rpc("mis_solicitudes");
   if (error) throw new Error("No se pudieron leer tus solicitudes.");
+  const vivas = (data ?? []).filter(
+    (r) => !r.retiro && ["en_cola", "programada", "suspendida"].includes(r.estado),
+  );
+  const protocolos = await leerProtocolos(
+    cliente,
+    vivas.map((r) => r.solicitud_id),
+  );
   return (data ?? []).map((r) => {
     const p = r.programada as Record<string, unknown> | null;
     return {
@@ -147,8 +156,38 @@ export async function leerMisSolicitudes(cliente: ClienteSupabase): Promise<MiSo
       archivos: r.archivos ?? 0,
       retiro: retiroDe(r.retiro),
       suspension: suspensionDe(r.suspension),
+      protocolo: protocolos.get(r.solicitud_id) ?? null,
     };
   });
+}
+
+/**
+ * Las fechas del protocolo de unas solicitudes (la RLS solo da las del servicio de la sesión). De
+ * 50 en 50: los ids van en la dirección. Si falla, la lista se ve igual, sin avisar de vencidos.
+ */
+async function leerProtocolos(
+  cliente: ClienteSupabase,
+  ids: readonly string[],
+): Promise<Map<string, ProtocoloExterna>> {
+  const tandas = Array.from({ length: Math.ceil(ids.length / 50) }, (_, i) =>
+    ids.slice(i * 50, i * 50 + 50),
+  );
+  const respuestas = await Promise.all(
+    tandas.map((tanda) =>
+      cliente
+        .from("solicitudes_externa")
+        .select("id, labs_fecha, vpo_fecha, vpa_fecha")
+        .in("id", tanda),
+    ),
+  );
+  return new Map(
+    respuestas.flatMap(({ data }) =>
+      (data ?? []).map((x): [string, ProtocoloExterna] => [
+        x.id,
+        { laboratorios: x.labs_fecha, vpo: x.vpo_fecha, vpa: x.vpa_fecha },
+      ]),
+    ),
+  );
 }
 
 /** El retiro (0891) como lo da `app.mis_solicitudes` (0954): `{en, motivo, por_mi}` o null. */

@@ -1,0 +1,50 @@
+/*
+ * Formularios de Quirófano en el teléfono (maqueta de celular, 23-dic): una sola barra al final, a
+ * todo lo ancho y sin transparencia. Es `sticky` y ocupa su lugar en la columna: al llegar al final
+ * no queda nada debajo, y lo que se enfoca se detiene antes de ella (scroll-padding).
+ */
+@media (max-width: 767px) {
+  html:has(.bf) {
+    scroll-padding-block: calc(var(--zona-superior, 0px) + 4.5rem) 6.5rem;
+  }
+  .bf.bf {
+    position: sticky;
+    inset: auto 0 0;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    margin: auto -1rem 0;
+    padding: 10px 1rem calc(10px + env(safe-area-inset-bottom));
+    border: 0;
+    border-top: 0.5px solid var(--color-separador);
+    border-radius: 0;
+    background: var(--color-superficie);
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .bf.bf::before,
+  .bf.bf::after {
+    content: none;
+  }
+  .bf .bf-boton {
+    width: 100%;
+    min-height: 3rem;
+    height: auto;
+    padding-block: 8px;
+    border-radius: 14px;
+    white-space: normal;
+    line-height: 1.25;
+    text-align: center;
+  }
+  .bf .bf-falta {
+    background: var(--color-relleno);
+    color: var(--color-texto);
+  }
+}
+@media (min-width: 640px) and (max-width: 767px) {
+  .bf.bf {
+    margin-inline: -1.5rem;
+    padding-inline: 1.5rem;
+  }
+}

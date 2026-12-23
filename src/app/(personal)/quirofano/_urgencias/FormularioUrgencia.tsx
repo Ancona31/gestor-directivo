@@ -18,6 +18,10 @@ import { BuscadorCie } from "@/componentes/quirofano/BuscadorCie";
 import { errorComplementoDe } from "@/lib/dominio/quirofano/cie";
 import { BuscadorProcedimiento } from "@/componentes/quirofano/BuscadorProcedimiento";
 import { Desplazable } from "@/componentes/quirofano/Desplazable";
+import {
+  BarraFormulario,
+  irALaPrimeraFalta,
+} from "@/componentes/quirofano/formulario/BarraFormulario";
 import "@/componentes/quirofano/quirofano.css";
 import { RUTA_QUIROFANO } from "@/lib/navegacion/bloques";
 import { TIPOS_SANGRE, tipoVisible, type TipoSangre } from "@/lib/dominio/quirofano/sangre";
@@ -71,9 +75,12 @@ export function FormularioUrgencia({ base }: { base: FormularioUrgenciaBase }) {
   const [hecha, setHecha] = useState<Urgencia | null>(null);
   const clave = useRef("");
   const refFaltas = useRef<HTMLDivElement>(null);
+  const raiz = useRef<HTMLDivElement>(null);
   const anio = Number(base.guardia.slice(0, 4)) || new Date().getFullYear();
   const faltas = useMemo(() => faltasUrgencia(f, anio), [f, anio]);
   const elegido = base.censo.find((p) => p.estanciaId === f.estanciaId) ?? null;
+  // Teléfono (maqueta de celular): primero el paciente; lo demás aparece al elegirlo.
+  const sinPaciente = f.modo === "censo" && !elegido;
 
   function cambiar(c: (x: Formulario) => Formulario) {
     setF((x) => c(x));
@@ -84,6 +91,7 @@ export function FormularioUrgencia({ base }: { base: FormularioUrgenciaBase }) {
     if (guardando || !base.puede) return;
     setIntentado(true);
     if (faltas.length) {
+      if (irALaPrimeraFalta(raiz.current)) return;
       requestAnimationFrame(() =>
         refFaltas.current?.scrollIntoView({ block: "center", behavior: "smooth" }),
       );
@@ -169,7 +177,11 @@ export function FormularioUrgencia({ base }: { base: FormularioUrgenciaBase }) {
   const censoFiltrado = filtrarCenso(base.censo, busqueda);
 
   return (
-    <div className="qx flex flex-col gap-7 pb-32" data-formulario-urgencia="">
+    <div
+      ref={raiz}
+      className="qx flex flex-col gap-7 pb-32 max-md:flex-1 max-md:gap-5 max-md:pb-0"
+      data-formulario-urgencia=""
+    >
       {!base.puede ? (
         <Aviso tono="info" titulo="Elige tu nombre para registrar">
           Las urgencias quedan a nombre de quien las registra.
@@ -179,6 +191,7 @@ export function FormularioUrgencia({ base }: { base: FormularioUrgenciaBase }) {
       <Lista titulo="Paciente">
         <FilaLista
           titulo="Paciente"
+          className="max-md:hidden"
           accesorio={
             <Eleccion
               etiqueta="Paciente"
@@ -224,10 +237,23 @@ export function FormularioUrgencia({ base }: { base: FormularioUrgenciaBase }) {
                 autoComplete="off"
                 aria-invalid={marca(!f.estanciaId) || undefined}
                 data-buscar-censo=""
-                className="min-h-[36px] w-full rounded-md bg-relleno px-3 text-cuerpo text-texto placeholder:text-texto-terciario aria-invalid:ring-2 aria-invalid:ring-rojo"
+                className="min-h-[36px] w-full rounded-md bg-relleno px-3 text-cuerpo text-texto placeholder:text-texto-terciario aria-invalid:ring-2 aria-invalid:ring-rojo max-md:min-h-11"
               />
+              <Boton
+                variante="gris"
+                icono="persona"
+                className="md:hidden"
+                onClick={() => cambiar((x) => ({ ...x, modo: "nuevo" }))}
+                data-paciente-nuevo=""
+              >
+                No está en el censo
+              </Boton>
               {censoFiltrado.length ? (
-                <Desplazable altoMaximo="16rem" aria-label="Pacientes del censo">
+                <Desplazable
+                  altoMaximo="16rem"
+                  claseInterior="max-md:!max-h-none"
+                  aria-label="Pacientes del censo"
+                >
                   <ul className="flex list-none flex-col pl-0">
                     {censoFiltrado.map((p) => (
                       <li key={p.estanciaId}>
@@ -250,8 +276,13 @@ export function FormularioUrgencia({ base }: { base: FormularioUrgenciaBase }) {
                           <span className="w-16 shrink-0 text-pie font-semibold text-texto-secundario tabular-nums">
                             {p.cama ?? "—"}
                           </span>
-                          <span className="min-w-0 flex-1 text-cuerpo break-words text-texto">
-                            {p.paciente}
+                          <span className="min-w-0 flex-1 text-cuerpo break-words text-texto max-md:py-1.5">
+                            <span className="max-md:font-semibold">{p.paciente}</span>
+                            {p.diagnosticoTexto ? (
+                              <span className="block text-pie text-texto-secundario md:hidden">
+                                {p.diagnosticoTexto}
+                              </span>
+                            ) : null}
                           </span>
                           {p.urgenciaAbierta ? (
                             <span className="shrink-0 text-pie text-rojo-texto">Ya tiene una</span>
@@ -262,12 +293,28 @@ export function FormularioUrgencia({ base }: { base: FormularioUrgenciaBase }) {
                   </ul>
                 </Desplazable>
               ) : (
-                <p className="text-pie text-texto-secundario">No está en el censo: usa «Nuevo».</p>
+                <p className="text-pie text-texto-secundario">
+                  No está en el censo<span className="max-md:hidden">: usa «Nuevo»</span>.
+                </p>
               )}
             </li>
           )
         ) : (
           <>
+            <FilaLista
+              className="md:hidden"
+              titulo="Paciente nuevo"
+              accesorio={
+                <Boton
+                  variante="plano"
+                  tamano="compacto"
+                  onClick={() => cambiar((x) => ({ ...x, modo: "censo" }))}
+                  data-paciente-censo-volver=""
+                >
+                  Buscar en el censo
+                </Boton>
+              }
+            />
             <FilaCampo
               etiqueta="Nombre"
               autoComplete="off"
@@ -360,193 +407,183 @@ export function FormularioUrgencia({ base }: { base: FormularioUrgenciaBase }) {
         )}
       </Lista>
 
-      <section className="flex flex-col gap-1.5" aria-label="Diagnóstico y cirugía">
-        <h3 className="px-4 text-pie font-semibold tracking-[0.02em] text-texto-secundario uppercase">
-          Diagnóstico y cirugía
-        </h3>
-        <div className="esquina-continua flex flex-col gap-5 rounded-grupo bg-superficie p-4">
-          <BuscadorCie
-            // Al elegir a un paciente del censo su diagnóstico llega ya elegido: el buscador se
-            // vuelve a montar para mostrarlo como elegido (sin un toque de más).
-            key={`dx-${f.estanciaId ?? ""}`}
-            catalogo="cie10"
-            buscar={buscarDiagnosticoExterna}
-            codigo={f.diagnostico.codigo}
-            texto={f.diagnostico.texto}
-            maxTexto={300}
-            error={
-              marca(!f.diagnostico.codigo)
-                ? "Búscalo y elígelo del catálogo."
-                : (marca(true) && errorComplementoDe("cie10", f.diagnostico)) || undefined
-            }
-            alCambiar={(v) => cambiar((x) => ({ ...x, diagnostico: v }))}
-          />
-          <BuscadorProcedimiento
-            precargarComplemento={false}
-            buscar={buscarOperacionExterna}
-            codigo={f.operacion.codigo}
-            texto={f.operacion.texto}
-            error={
-              marca(!f.operacion.codigo)
-                ? "Búscala y elígela del catálogo."
-                : (marca(true) && errorComplementoDe("cie9", f.operacion)) || undefined
-            }
-            alCambiar={(v) => cambiar((x) => ({ ...x, operacion: v }))}
-          />
-        </div>
-      </section>
-
-      <Lista titulo="Motivo de la urgencia">
-        <li className="flex flex-col gap-2 px-4 py-3">
-          <Rapidos
-            etiqueta="Motivo de la urgencia"
-            opciones={MOTIVOS_URGENCIA}
-            valor={f.motivo}
-            invalida={marca(!f.motivo)}
-            alElegir={(motivo) => cambiar((x) => ({ ...x, motivo }))}
-          />
-          {f.motivo === "otro" ? (
-            <input
-              type="text"
-              value={f.motivoTexto}
-              maxLength={MOTIVO_TEXTO_MAX}
-              placeholder="Cuál"
-              aria-label="Otro motivo"
-              aria-invalid={marca(f.motivoTexto.trim().length < 3) || undefined}
-              onChange={(e) => cambiar((x) => ({ ...x, motivoTexto: e.target.value }))}
-              data-campo="motivo-texto"
-              className="min-h-[36px] w-full rounded-md bg-relleno px-3 text-cuerpo text-texto placeholder:text-texto-terciario aria-invalid:ring-2 aria-invalid:ring-rojo"
-            />
-          ) : null}
-        </li>
-      </Lista>
-
-      <Lista titulo="Cirujano, sangre y material">
-        <FilaLista
-          titulo="Cirujano"
-          accesorio={
-            <select
-              value={f.cirujanoId ?? ""}
-              aria-label="Cirujano"
-              aria-invalid={marca(!f.cirujanoId) || undefined}
-              onChange={(e) => {
-                const cirujanoId = e.target.value || null;
-                cambiar((x) => ({ ...x, cirujanoId }));
-              }}
-              data-campo="cirujano"
-              className="min-h-[36px] max-w-[13rem] min-w-0 rounded-md bg-relleno px-2.5 text-subencabezado text-texto aria-invalid:ring-2 aria-invalid:ring-rojo sm:max-w-[18rem]"
-            >
-              <option value="">Elegir</option>
-              {base.cirujanos.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.nombre}
-                </option>
-              ))}
-            </select>
-          }
-        />
-        <FilaLista
-          titulo="Paquetes globulares"
-          detalle={f.paquetes ? undefined : "No se solicitan"}
-          accesorio={
-            <Stepper
-              etiqueta="Paquetes globulares"
-              valor={f.paquetes}
-              minimo={0}
-              maximo={PAQUETES_MAX}
-              alCambiar={(paquetes) =>
-                cambiar((x) => ({
-                  ...x,
-                  paquetes,
-                  tipoSangre: paquetes
-                    ? (x.tipoSangre ?? elegido?.tipoSangre ?? null)
-                    : x.tipoSangre,
-                }))
+      <div className={clases("contents", sinPaciente && "max-md:hidden")}>
+        <section className="flex flex-col gap-1.5" aria-label="Diagnóstico y cirugía">
+          <h3 className="px-4 text-pie font-semibold tracking-[0.02em] text-texto-secundario uppercase">
+            Diagnóstico y cirugía
+          </h3>
+          <div className="esquina-continua flex flex-col gap-5 rounded-grupo bg-superficie p-4">
+            <BuscadorCie
+              // Al elegir a un paciente del censo su diagnóstico llega ya elegido: el buscador se
+              // vuelve a montar para mostrarlo como elegido (sin un toque de más).
+              key={`dx-${f.estanciaId ?? ""}`}
+              catalogo="cie10"
+              buscar={buscarDiagnosticoExterna}
+              codigo={f.diagnostico.codigo}
+              texto={f.diagnostico.texto}
+              maxTexto={300}
+              error={
+                marca(!f.diagnostico.codigo)
+                  ? "Búscalo y elígelo del catálogo."
+                  : (marca(true) && errorComplementoDe("cie10", f.diagnostico)) || undefined
               }
+              alCambiar={(v) => cambiar((x) => ({ ...x, diagnostico: v }))}
             />
-          }
-        />
-        {f.paquetes > 0 ? (
-          <li className="flex flex-col gap-2 px-4 py-3">
-            <span className="text-pie text-texto-secundario">Grupo y Rh</span>
-            <Rapidos
-              etiqueta="Grupo y Rh"
-              opciones={[
-                ...TIPOS_SANGRE.map((t) => ({ valor: t as TipoSangre, etiqueta: tipoVisible(t) })),
-                { valor: "sin_tipificar" as TipoSangre, etiqueta: "Sin tipificar" },
-              ]}
-              valor={f.tipoSangre}
-              invalida={marca(!f.tipoSangre)}
-              alElegir={(tipoSangre) => cambiar((x) => ({ ...x, tipoSangre }))}
+            <BuscadorProcedimiento
+              precargarComplemento={false}
+              buscar={buscarOperacionExterna}
+              codigo={f.operacion.codigo}
+              texto={f.operacion.texto}
+              error={
+                marca(!f.operacion.codigo)
+                  ? "Búscala y elígela del catálogo."
+                  : (marca(true) && errorComplementoDe("cie9", f.operacion)) || undefined
+              }
+              alCambiar={(v) => cambiar((x) => ({ ...x, operacion: v }))}
             />
-          </li>
-        ) : null}
-        <FilaLista
-          titulo="Requiere material"
-          detalle="Si aplica"
-          accesorio={
-            <Interruptor
-              etiquetaAccesible="Requiere material"
-              checked={f.material.requiere}
-              onChange={(e) => {
-                const requiere = e.target.checked;
-                cambiar((x) => ({ ...x, material: { ...x.material, requiere } }));
-              }}
-              data-campo="material"
-            />
-          }
-        />
-        {f.material.requiere ? (
-          <li className="px-4 py-3">
-            <textarea
-              rows={1}
-              placeholder="Fijador externo, DHS…"
-              aria-label="Qué material"
-              maxLength={MATERIAL_MAX_URGENCIA}
-              value={f.material.texto}
-              aria-invalid={marca(!f.material.texto.trim()) || undefined}
-              onChange={(e) => {
-                const texto = e.target.value.replace(/\n/g, " ");
-                cambiar((x) => ({ ...x, material: { ...x.material, texto } }));
-              }}
-              data-campo="material-texto"
-              className="min-h-[36px] w-full resize-none rounded-md bg-relleno px-3 py-1.5 text-cuerpo text-texto [field-sizing:content] placeholder:text-texto-terciario aria-invalid:ring-2 aria-invalid:ring-rojo"
-            />
-          </li>
-        ) : null}
-        <FilaLista
-          titulo="Entró"
-          detalle={f.entrada ? undefined : `Ahora · ${base.guardiaTexto}`}
-          accesorio={
-            f.entrada ? (
-              <input
-                type="datetime-local"
-                value={f.entrada}
-                aria-label="Hora en que entró"
-                onChange={(e) => {
-                  const entrada = e.target.value;
-                  cambiar((x) => ({ ...x, entrada }));
-                }}
-                data-campo="entrada"
-                className="min-h-[36px] min-w-0 shrink rounded-md bg-relleno px-2.5 text-subencabezado text-texto tabular-nums"
-              />
-            ) : (
-              <Boton
-                variante="plano"
-                tamano="compacto"
-                onClick={() =>
-                  cambiar((x) => ({ ...x, entrada: horaLocal(base.ahora, base.zona) }))
-                }
-                data-cambiar-entrada=""
-              >
-                Cambiar
-              </Boton>
-            )
-          }
-        />
-      </Lista>
+          </div>
+        </section>
 
-      <div ref={refFaltas}>
+        <Lista titulo="Motivo de la urgencia">
+          <li className="flex flex-col gap-2 px-4 py-3">
+            <Rapidos
+              etiqueta="Motivo de la urgencia"
+              opciones={MOTIVOS_URGENCIA}
+              valor={f.motivo}
+              invalida={marca(!f.motivo)}
+              alElegir={(motivo) => cambiar((x) => ({ ...x, motivo }))}
+            />
+            {f.motivo === "otro" ? (
+              <input
+                type="text"
+                value={f.motivoTexto}
+                maxLength={MOTIVO_TEXTO_MAX}
+                placeholder="Cuál"
+                aria-label="Otro motivo"
+                aria-invalid={marca(f.motivoTexto.trim().length < 3) || undefined}
+                onChange={(e) => cambiar((x) => ({ ...x, motivoTexto: e.target.value }))}
+                data-campo="motivo-texto"
+                className="min-h-[36px] w-full rounded-md bg-relleno px-3 text-cuerpo text-texto placeholder:text-texto-terciario aria-invalid:ring-2 aria-invalid:ring-rojo max-md:min-h-11"
+              />
+            ) : null}
+          </li>
+        </Lista>
+
+        <Lista titulo="Cirujano, sangre y material">
+          <FilaSelector
+            etiqueta="Cirujano"
+            opciones={base.cirujanos}
+            valor={f.cirujanoId}
+            invalido={marca(!f.cirujanoId)}
+            alCambiar={(cirujanoId) => cambiar((x) => ({ ...x, cirujanoId }))}
+            campo="cirujano"
+          />
+          <FilaLista
+            titulo="Paquetes globulares"
+            detalle={f.paquetes ? undefined : "No se solicitan"}
+            accesorio={
+              <Stepper
+                etiqueta="Paquetes globulares"
+                valor={f.paquetes}
+                minimo={0}
+                maximo={PAQUETES_MAX}
+                alCambiar={(paquetes) =>
+                  cambiar((x) => ({
+                    ...x,
+                    paquetes,
+                    tipoSangre: paquetes
+                      ? (x.tipoSangre ?? elegido?.tipoSangre ?? null)
+                      : x.tipoSangre,
+                  }))
+                }
+              />
+            }
+          />
+          {f.paquetes > 0 ? (
+            <li className="flex flex-col gap-2 px-4 py-3">
+              <span className="text-pie text-texto-secundario">Grupo y Rh</span>
+              <Rapidos
+                etiqueta="Grupo y Rh"
+                opciones={[
+                  ...TIPOS_SANGRE.map((t) => ({
+                    valor: t as TipoSangre,
+                    etiqueta: tipoVisible(t),
+                  })),
+                  { valor: "sin_tipificar" as TipoSangre, etiqueta: "Sin tipificar" },
+                ]}
+                valor={f.tipoSangre}
+                invalida={marca(!f.tipoSangre)}
+                alElegir={(tipoSangre) => cambiar((x) => ({ ...x, tipoSangre }))}
+              />
+            </li>
+          ) : null}
+          <FilaLista
+            titulo="Requiere material"
+            detalle="Si aplica"
+            accesorio={
+              <Interruptor
+                etiquetaAccesible="Requiere material"
+                checked={f.material.requiere}
+                onChange={(e) => {
+                  const requiere = e.target.checked;
+                  cambiar((x) => ({ ...x, material: { ...x.material, requiere } }));
+                }}
+                data-campo="material"
+              />
+            }
+          />
+          {f.material.requiere ? (
+            <li className="px-4 py-3">
+              <textarea
+                rows={1}
+                placeholder="Fijador externo, DHS…"
+                aria-label="Qué material"
+                maxLength={MATERIAL_MAX_URGENCIA}
+                value={f.material.texto}
+                aria-invalid={marca(!f.material.texto.trim()) || undefined}
+                onChange={(e) => {
+                  const texto = e.target.value.replace(/\n/g, " ");
+                  cambiar((x) => ({ ...x, material: { ...x.material, texto } }));
+                }}
+                data-campo="material-texto"
+                className="min-h-[36px] w-full resize-none rounded-md bg-relleno px-3 py-1.5 text-cuerpo max-md:min-h-11 max-md:py-2.5 text-texto [field-sizing:content] placeholder:text-texto-terciario aria-invalid:ring-2 aria-invalid:ring-rojo"
+              />
+            </li>
+          ) : null}
+          <FilaLista
+            titulo="Entró"
+            detalle={f.entrada ? undefined : `Ahora · ${base.guardiaTexto}`}
+            accesorio={
+              f.entrada ? (
+                <input
+                  type="datetime-local"
+                  value={f.entrada}
+                  aria-label="Hora en que entró"
+                  onChange={(e) => {
+                    const entrada = e.target.value;
+                    cambiar((x) => ({ ...x, entrada }));
+                  }}
+                  data-campo="entrada"
+                  className="min-h-[36px] min-w-0 shrink rounded-md bg-relleno px-2.5 text-subencabezado text-texto tabular-nums max-md:min-h-11"
+                />
+              ) : (
+                <Boton
+                  variante="plano"
+                  tamano="compacto"
+                  onClick={() =>
+                    cambiar((x) => ({ ...x, entrada: horaLocal(base.ahora, base.zona) }))
+                  }
+                  data-cambiar-entrada=""
+                >
+                  Cambiar
+                </Boton>
+              )
+            }
+          />
+        </Lista>
+      </div>
+
+      <div ref={refFaltas} className={clases(!error && "max-md:hidden")}>
         {error ? (
           <Aviso tono="error" titulo={error} anunciar="urgente" />
         ) : intentado && faltas.length ? (
@@ -554,35 +591,18 @@ export function FormularioUrgencia({ base }: { base: FormularioUrgenciaBase }) {
         ) : null}
       </div>
 
-      <div className="vidrio fixed right-[calc(env(safe-area-inset-right)+0.625rem)] left-[calc(env(safe-area-inset-left)+0.625rem)] bottom-[calc(env(safe-area-inset-bottom)+5.25rem)] z-20 flex items-center gap-3 rounded-[1.25rem] px-4 py-2.5 md:bottom-4 md:left-[calc(var(--reserva-barra-lateral)+0.5rem)] lg:right-6">
-        <span
-          className="min-w-0 flex-1 text-pie text-texto-secundario"
-          aria-live="polite"
-          data-faltan=""
-        >
-          {faltas.length === 0 ? (
-            <b className="text-texto">Listo para guardar</b>
-          ) : faltas.length <= 2 ? (
-            <>
-              Falta: <b className="text-texto">{faltas.join(" y ")}</b>
-            </>
-          ) : (
-            <>
-              Faltan <b className="text-texto">{faltas.length}</b> cosas
-            </>
-          )}
-        </span>
-        <Boton
-          variante="peligro"
-          onClick={guardar}
-          disabled={!base.puede}
-          cargando={guardando}
-          textoCargando="Guardando…"
-          data-guardar-urgencia=""
-        >
-          Guardar
-        </Boton>
-      </div>
+      <BarraFormulario
+        faltas={faltas}
+        faltasTelefono={sinPaciente ? ["paciente"] : faltas}
+        etiqueta="Guardar"
+        etiquetaTelefono="Guardar urgencia"
+        variante="peligro"
+        alGuardar={guardar}
+        deshabilitado={!base.puede}
+        cargando={guardando}
+        textoCargando="Guardando…"
+        datosBoton={{ "data-guardar-urgencia": "" }}
+      />
     </div>
   );
 }
@@ -630,7 +650,12 @@ function Rapidos<T extends string>({
   invalida?: boolean;
 }) {
   return (
-    <div role="group" aria-label={etiqueta} className="flex flex-wrap gap-2">
+    <div
+      role="group"
+      aria-label={etiqueta}
+      className="flex flex-wrap gap-2"
+      data-falta={invalida && valor === null ? "" : undefined}
+    >
       {opciones.map((o) => (
         <button
           key={o.valor}
@@ -638,7 +663,7 @@ function Rapidos<T extends string>({
           aria-pressed={valor === o.valor}
           onClick={() => alElegir(o.valor)}
           className={clases(
-            "min-h-[36px] min-w-[44px] rounded-full px-3.5 text-subencabezado font-semibold transition-colors duration-(--duracion-rapida) active:scale-[0.97]",
+            "min-h-[36px] min-w-[44px] max-md:min-h-11 rounded-full px-3.5 text-subencabezado font-semibold transition-colors duration-(--duracion-rapida) active:scale-[0.97]",
             valor === o.valor
               ? "bg-acento-solido text-sobre-acento"
               : "bg-relleno text-texto [@media(hover:hover)]:hover:bg-relleno-fuerte",
@@ -649,5 +674,62 @@ function Rapidos<T extends string>({
         </button>
       ))}
     </div>
+  );
+}
+
+/**
+ * Renglón con un selector nativo. En el teléfono el valor elegido va completo debajo de su etiqueta
+ * (da vuelta si es largo: el nombre del cirujano ya no se corta) y todo el renglón abre el selector.
+ */
+function FilaSelector({
+  etiqueta,
+  opciones,
+  valor,
+  invalido,
+  alCambiar,
+  campo,
+}: {
+  etiqueta: string;
+  opciones: readonly { id: string; nombre: string }[];
+  valor: string | null;
+  invalido: boolean;
+  alCambiar: (id: string | null) => void;
+  campo: string;
+}) {
+  return (
+    <FilaLista
+      titulo={etiqueta}
+      detalle={
+        <span className="flex items-start gap-2 md:hidden" aria-hidden="true">
+          <span
+            className={clases(
+              "min-w-0 flex-1 text-cuerpo break-words",
+              invalido ? "text-rojo-texto" : valor ? "text-texto" : "text-acento",
+            )}
+          >
+            {opciones.find((o) => o.id === valor)?.nombre ?? "Elegir"}
+          </span>
+          <Icono nombre="chevron-derecha" tamano={14} className="mt-1 text-texto-terciario" />
+        </span>
+      }
+      accesorio={
+        <select
+          value={valor ?? ""}
+          aria-label={etiqueta}
+          aria-invalid={invalido || undefined}
+          onChange={(e) => alCambiar(e.target.value || null)}
+          data-campo={campo}
+          className="min-h-[36px] max-w-[13rem] min-w-0 rounded-md bg-relleno px-2.5 text-subencabezado text-texto aria-invalid:ring-2 aria-invalid:ring-rojo max-md:absolute max-md:inset-0 max-md:size-full max-md:max-w-none max-md:text-cuerpo max-md:opacity-0 sm:max-w-[18rem]"
+        >
+          <option value="">Elegir</option>
+          {opciones.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.nombre}
+            </option>
+          ))}
+        </select>
+      }
+      className="max-md:has-focus-visible:outline-2 max-md:has-focus-visible:-outline-offset-2 max-md:has-focus-visible:outline-foco"
+    />
   );
 }
