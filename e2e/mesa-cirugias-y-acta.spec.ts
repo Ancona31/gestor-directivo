@@ -261,7 +261,7 @@ test("un jefe entra desde Mi servicio, ve solo lo suyo con nombres y regresa", a
   await expect(fila(page, NOMBRES.ana[0])).toHaveCount(1, { timeout: 30_000 });
   await fila(page, NOMBRES.colegiada[0]).click();
   await page.locator("[data-lista-ver]").click();
-  await expect(page.locator("[data-qt-calendario]")).toBeVisible();
+  await expect(page.locator("[data-espacios]")).toBeVisible();
   await page.locator("[data-ver-cirugias]").click();
   await expect(fila(page, NOMBRES.ana[0])).toHaveCount(1);
   // La semana se cambia con las mismas flechas; el mismo botón regresa al calendario.
@@ -270,7 +270,7 @@ test("un jefe entra desde Mi servicio, ve solo lo suyo con nombres y regresa", a
   for (const width of [360, 390, 430])
     await revisar(page, `lista-${width}`, [{ n: `${width}`, width, height: 844 }]);
   await page.locator("[data-ver-cirugias]").click();
-  await expect(page.locator("[data-qt-calendario]")).toBeVisible();
+  await expect(page.locator("[data-espacios]")).toBeVisible();
 });
 
 const textoPdf = (pdf: Buffer, nombre: string) => {
