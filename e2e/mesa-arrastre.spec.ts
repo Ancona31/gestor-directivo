@@ -13,6 +13,7 @@ import {
   sembrarJefatura,
   type Jefatura,
 } from "./apoyo/supabase";
+import { quitarSesion } from "./apoyo/sesion";
 
 /**
  * Arrastrar una cirugía en la mesa de la colegiada (escritorio y plegable): las mismas reglas y
@@ -178,7 +179,7 @@ async function apartar(
 }
 
 async function entrarJefe(page: Page, j: Jefatura) {
-  await page.context().clearCookies();
+  await quitarSesion(page);
   await page.goto("/entrar");
   await page.getByLabel("Correo").fill(j.correo);
   await page.getByLabel("Contraseña").fill(j.contrasena);

@@ -3,6 +3,7 @@ import { mkdirSync } from "node:fs";
 import { expect, type Locator, type Page } from "@playwright/test";
 import { clienteAnonimo, idDe, psql, sembrarJefatura, type Jefatura } from "./supabase";
 import { completarProtocolo, pacienteEn } from "./salidas";
+import { quitarSesion } from "./sesion";
 
 /**
  * «Mi servicio» por bloques en las pruebas: un hospital ficticio con dos salas propias (Sala 1 y
@@ -237,7 +238,7 @@ export async function sembrarMiServicio(): Promise<Escenario> {
 }
 
 export async function entrarJefe(page: Page, j: Jefatura) {
-  await page.context().clearCookies();
+  await quitarSesion(page);
   await page.goto("/entrar");
   await page.getByLabel("Correo").fill(j.correo);
   await page.getByLabel("Contraseña").fill(j.contrasena);

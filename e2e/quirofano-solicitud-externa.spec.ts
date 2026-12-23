@@ -20,6 +20,7 @@ import {
   sembrarJefatura,
   type Jefatura,
 } from "./apoyo/supabase";
+import { quitarSesion } from "./apoyo/sesion";
 
 // Q2B · Solicitud de consulta externa (plan técnico §7.3): el médico de base manda a un paciente a
 // la cola con el protocolo completo y vigente; lo que falta o venció se dice en llano; los archivos
@@ -52,13 +53,13 @@ function haceDias(dias: number): string {
 }
 
 async function entrarComo(page: Page, j: Jefatura, nombre: string) {
-  await page.context().clearCookies();
+  await quitarSesion(page);
   await page.goto(`/e/${await crearEnlacePersona(j.servicioId, nombre)}`);
   await expect(page).toHaveURL(/\/hoy$/);
 }
 
 async function entrarJefe(page: Page, j: Jefatura) {
-  await page.context().clearCookies();
+  await quitarSesion(page);
   await page.goto("/entrar");
   await page.getByLabel("Correo").fill(j.correo);
   await page.getByLabel("Contraseña").fill(j.contrasena);

@@ -10,6 +10,7 @@ import {
   sembrarJefatura,
   type Jefatura,
 } from "./apoyo/supabase";
+import { quitarSesion } from "./apoyo/sesion";
 
 /**
  * E4D · «Solicitudes de cirugía» (maqueta aprobada quirofano-solicitudes-concentrado.html): el
@@ -273,7 +274,7 @@ async function sembrar(): Promise<Sembrado> {
 }
 
 async function entrarJefe(page: Page, j: Jefatura) {
-  await page.context().clearCookies();
+  await quitarSesion(page);
   await page.goto("/entrar");
   await page.getByLabel("Correo").fill(j.correo);
   await page.getByLabel("Contraseña").fill(j.contrasena);
@@ -509,7 +510,7 @@ test.describe("filtros, buscador, quitar de la cola y «Programar»", () => {
 
   test("médico de base: no ve el destino y la dirección lo regresa", async ({ page }) => {
     const d = await sembrado();
-    await page.context().clearCookies();
+    await quitarSesion(page);
     const { crearEnlacePersona } = await import("./apoyo/supabase");
     await page.goto(`/e/${await crearEnlacePersona(d.j.servicioId, d.j.medicos[0])}`);
     await expect(page).toHaveURL(/\/hoy$/);

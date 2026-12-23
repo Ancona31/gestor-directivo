@@ -12,6 +12,7 @@ import {
   sembrarJefatura,
   type Jefatura,
 } from "./apoyo/supabase";
+import { quitarSesion } from "./apoyo/sesion";
 
 /**
  * Cirugía de urgencia (Quirófano, Q3C; quirofano-dia.md §2 y §5): desde «Mi servicio», cualquiera
@@ -35,7 +36,7 @@ const hojasDe = (pdf: Buffer) =>
   pdf.toString("latin1").match(/\/Type\s*\/Page(?![a-zA-Z])/g)?.length ?? 0;
 
 async function entrarComo(page: Page, j: Jefatura, nombre: string) {
-  await page.context().clearCookies();
+  await quitarSesion(page);
   await page.goto(`/e/${await crearEnlacePersona(j.servicioId, nombre)}`);
   await expect(page).toHaveURL(/\/hoy$/);
 }

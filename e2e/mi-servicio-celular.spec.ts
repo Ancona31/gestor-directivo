@@ -17,6 +17,7 @@ import {
   motivoSinSupabase,
   psql,
 } from "./apoyo/supabase";
+import { quitarSesion } from "./apoyo/sesion";
 
 /**
  * «Mi servicio» en el teléfono (maqueta «Quirófano en celular», 23-dic):
@@ -318,10 +319,11 @@ for (const alto of [740, 640] as const)
         const pie = [...document.querySelectorAll("[data-ms-toma], .qt-pie")]
           .map((x) => x.getBoundingClientRect())
           .find((x) => x.height > 0);
+        // Píxeles enteros: la línea de la barra mide medio píxel.
         return {
-          tapaCalendario: Math.max(0, Math.round(c.bottom - barra.top)),
-          tapaPie: pie ? Math.max(0, Math.round(pie.bottom - barra.top)) : "sin pie",
-          pieEncima: pie ? Math.max(0, Math.round(c.bottom - pie.top)) : "sin pie",
+          tapaCalendario: Math.max(0, Math.floor(c.bottom - barra.top)),
+          tapaPie: pie ? Math.max(0, Math.floor(pie.bottom - barra.top)) : "sin pie",
+          pieEncima: pie ? Math.max(0, Math.floor(c.bottom - pie.top)) : "sin pie",
         };
       });
       expect(r, donde).toEqual({ tapaCalendario: 0, tapaPie: 0, pieEncima: 0 });
@@ -399,7 +401,7 @@ test("Médico de base y residente: ven sin tocar, y su barra solo trae lo suyo",
 }) => {
   const { ctx, page } = await abrir(browser, 360);
   for (const quien of [e.j.medicos[0], e.j.residente]) {
-    await ctx.clearCookies();
+    await quitarSesion(page);
     await page.goto(`/e/${await crearEnlacePersona(e.servicioId, quien)}`);
     await expect(page).toHaveURL(/\/hoy$/);
     await page.goto(`/quirofano?vista=dia&fecha=${e.dia(0)}`);

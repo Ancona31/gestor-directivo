@@ -8,6 +8,7 @@ import {
   sembrarJefatura,
   type Jefatura,
 } from "./apoyo/supabase";
+import { quitarSesion } from "./apoyo/sesion";
 
 // QX (decisión del jefe, 11 dic): médicos de base y residentes tienen su propio «Quirófano» en la
 // barra lateral, como el jefe en su Inicio (una sección por bloque), pero solo con lo que tienen
@@ -23,13 +24,13 @@ test.beforeEach(async ({ context }) => {
 });
 
 async function entrarComo(page: Page, j: Jefatura, nombre: string) {
-  await page.context().clearCookies();
+  await quitarSesion(page);
   await page.goto(`/e/${await crearEnlacePersona(j.servicioId, nombre)}`);
   await expect(page).toHaveURL(/\/hoy$/);
 }
 
 async function entrarJefe(page: Page, j: Jefatura) {
-  await page.context().clearCookies();
+  await quitarSesion(page);
   await page.goto("/entrar");
   await page.getByLabel("Correo").fill(j.correo);
   await page.getByLabel("Contraseña").fill(j.contrasena);

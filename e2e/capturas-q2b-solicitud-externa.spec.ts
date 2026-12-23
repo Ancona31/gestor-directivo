@@ -8,6 +8,7 @@ import {
   sembrarJefatura,
   type Jefatura,
 } from "./apoyo/supabase";
+import { quitarSesion } from "./apoyo/sesion";
 
 /**
  * Capturas de Q2B (solicitud de consulta externa): el formulario con lo que falta, la solicitud
@@ -72,7 +73,7 @@ async function llenar(page: Page) {
 }
 
 async function entrar(page: Page, j: Jefatura, nombre: string) {
-  await page.context().clearCookies();
+  await quitarSesion(page);
   await page.goto(`/e/${await crearEnlacePersona(j.servicioId, nombre)}`);
   await expect(page).toHaveURL(/\/hoy$/);
 }
@@ -117,7 +118,7 @@ for (const ancho of [390, 1280] as const) {
       await expect(page.locator("[data-vigencias]")).toBeVisible();
       await page.waitForTimeout(500);
       await guardarCaptura(page, `${RAIZ}/vigencias-medico-${sufijo}`, { completa: false });
-      await page.context().clearCookies();
+      await quitarSesion(page);
       await page.goto("/entrar");
       await page.getByLabel("Correo").fill(j.correo);
       await page.getByLabel("Contraseña").fill(j.contrasena);

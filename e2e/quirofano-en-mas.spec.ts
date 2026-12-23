@@ -8,6 +8,7 @@ import {
   sembrarJefatura,
   type Jefatura,
 } from "./apoyo/supabase";
+import { quitarSesion } from "./apoyo/sesion";
 
 // Q0B (decisión del jefe, 11 dic): médicos de base y residentes no tienen selector de bloques; un
 // renglón «Quirófano» en su «Más» los lleva a /quirofano. El jefe no lo tiene duplicado ahí: ya lo
@@ -90,7 +91,7 @@ for (const tamano of [
     test("médico de base y residente: «Más» → Quirófano", async ({ page }) => {
       const j = await sembrarJefatura();
       for (const persona of [j.medicos[0], j.residente]) {
-        await page.context().clearCookies();
+        await quitarSesion(page);
         await page.goto(`/e/${await crearEnlacePersona(j.servicioId, persona)}`);
         await expect(page).toHaveURL(/\/hoy$/);
         // Sin selector de bloques: la única entrada es «Más».

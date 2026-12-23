@@ -10,6 +10,7 @@ import {
   sembrarJefatura,
   type Jefatura,
 } from "./apoyo/supabase";
+import { quitarSesion } from "./apoyo/sesion";
 
 /**
  * Ingreso automático tras la cirugía de consulta externa y «Anular cierre» (1260–1263;
@@ -104,7 +105,7 @@ async function comoResidente(page: Page, e: Escenario) {
   await expect(page).toHaveURL(/\/hoy$/);
 }
 async function comoJefe(page: Page, e: Escenario) {
-  await page.context().clearCookies();
+  await quitarSesion(page);
   await page.goto("/entrar");
   await page.getByLabel("Correo").fill(e.j.correo);
   await page.getByLabel("Contraseña").fill(e.j.contrasena);

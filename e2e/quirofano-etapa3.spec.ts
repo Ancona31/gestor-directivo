@@ -18,6 +18,7 @@ import {
   type Jefatura,
   publicarAlLiberar,
 } from "./apoyo/supabase";
+import { quitarSesion } from "./apoyo/sesion";
 
 /**
  * Etapa 3 de Quirófano de punta a punta (integración I4): lo que Q3A, Q3B y Q3C construyeron por
@@ -167,7 +168,7 @@ async function entrarJefe(page: Page, j: Jefatura) {
 }
 
 async function entrarComo(page: Page, j: Jefatura, nombre: string) {
-  await page.context().clearCookies();
+  await quitarSesion(page);
   await page.goto(`/e/${await crearEnlacePersona(j.servicioId, nombre)}`);
   await expect(page).toHaveURL(/\/hoy$/);
 }

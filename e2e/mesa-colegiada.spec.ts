@@ -17,6 +17,7 @@ import {
   sembrarJefatura,
   type Jefatura,
 } from "./apoyo/supabase";
+import { quitarSesion } from "./apoyo/sesion";
 
 /**
  * P1 · La mesa de la colegiada (mesa-decisiones.md; maqueta aprobada v10): el moderador en
@@ -239,7 +240,7 @@ async function sembrarSemana(e: Escenario) {
 }
 
 async function entrarJefe(page: Page, j: Jefatura) {
-  await page.context().clearCookies();
+  await quitarSesion(page);
   await page.goto("/entrar");
   await page.getByLabel("Correo").fill(j.correo);
   await page.getByLabel("Contraseña").fill(j.contrasena);

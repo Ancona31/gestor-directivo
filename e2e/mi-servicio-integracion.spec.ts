@@ -22,6 +22,7 @@ import {
   motivoSinSupabase,
   psql,
 } from "./apoyo/supabase";
+import { quitarSesion } from "./apoyo/sesion";
 
 /**
  * S6 · «Mi servicio» por bloques, todo junto (datos ficticios; la semana que viene):
@@ -415,9 +416,7 @@ test("Festivo: pide confirmar; médico de base y residente solo ven (sin «+» n
   await expect.poll(() => vivo(e.cx.maria)).toBe("");
 
   for (const quien of [e.j.medicos[0], e.j.residente]) {
-    // Fuera de la pantalla antes de quitarle la sesión: si aún lee algo, ella misma navega a la entrada.
-    await page.goto("about:blank");
-    await ctx.clearCookies();
+    await quitarSesion(page);
     await page.goto(`/e/${await crearEnlacePersona(e.servicioId, quien)}`);
     await expect(page).toHaveURL(/\/hoy$/);
     await page.goto(`/quirofano?vista=semana&fecha=${e.lunes}`);
