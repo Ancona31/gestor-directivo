@@ -318,7 +318,7 @@ test.describe("cierre sin trabajo doble (1280)", () => {
       }
     await page.emulateMedia({ colorScheme: "light" });
     // Se pierde la respuesta: sí quedó, y la pantalla no dice que no.
-    const perdida = await perderLaSiguienteRespuesta(page);
+    const perdida = await perderLaSiguienteRespuesta(page, cirugia);
     await page.getByRole("button", { name: "Guardar" }).click();
     await perdida.ocurrio;
     expect(estadoEstancia(estancia)).toBe("en_evolucion");

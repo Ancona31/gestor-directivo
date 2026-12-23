@@ -347,7 +347,7 @@ export function BuscadorCie({
             />
             {esperando ? (
               <span
-                className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 bg-inherit text-pie text-texto-secundario"
+                className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-pie text-texto-secundario"
                 role="status"
                 data-buscando=""
               >

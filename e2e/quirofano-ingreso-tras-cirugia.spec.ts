@@ -377,7 +377,7 @@ test("se pierde la respuesta al cambiar a dónde va o al anular: no dice que no 
     timeout: 20_000,
   });
   // El cambio sí quedó en la base, aunque su respuesta no volvió.
-  const cambio = await perderLaSiguienteRespuesta(page);
+  const cambio = await perderLaSiguienteRespuesta(page, cirugia);
   await page.getByRole("button", { name: "Se quedó internado" }).click();
   await cambio.ocurrio;
   expect(estancia(cirugia)).toMatch(UUID);
@@ -388,7 +388,7 @@ test("se pierde la respuesta al cambiar a dónde va o al anular: no dice que no 
   await page.locator("[data-anular-cierre]").click();
   const hoja = page.getByRole("dialog");
   await hoja.getByRole("button", { name: "Paciente equivocado" }).click();
-  const anulado = await perderLaSiguienteRespuesta(page);
+  const anulado = await perderLaSiguienteRespuesta(page, cirugia);
   await hoja.locator("[data-confirmar-anular]").click();
   await anulado.ocurrio;
   expect(psql(`select estado from public.cirugias where id = '${cirugia}'`)).toBe("programada");
