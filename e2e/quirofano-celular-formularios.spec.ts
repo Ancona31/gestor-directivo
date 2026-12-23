@@ -81,6 +81,7 @@ async function sembrar(): Promise<Escenario> {
         procedimiento_texto: cx,
         prioritaria: false,
         ruta: "con_ingreso",
+        lado: "derecho",
       },
       p_protocolo: {
         laboratorios: { ok: true, fecha: menos(20) },

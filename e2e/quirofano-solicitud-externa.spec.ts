@@ -94,6 +94,7 @@ async function eleccion(page: Page, grupo: string, opcion: string) {
 
 /** En el teléfono el formulario va en tres pasos (maqueta de celular, 23-dic); en grande, entero. */
 async function irAPaso(page: Page, paso: 0 | 1 | 2) {
+  await expect(page.locator("[data-formulario-externa]")).toBeVisible();
   const boton = page.locator(`[data-paso="${paso}"]`);
   if (!(await boton.isVisible())) return;
   await expect(async () => {
