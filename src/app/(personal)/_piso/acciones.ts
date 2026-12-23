@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import {
   anularPendiente,
+  completarDatoDelIngreso,
   contestarAntecedente,
   corregirDiagnostico,
   crearPendiente,
@@ -16,6 +17,7 @@ import {
   reasignarTratante,
   retirarPorError,
   type CargaPorMedico,
+  type DatoCompletado,
   marcarGrave,
   marcarPreparacion,
   resolverPendiente,
@@ -40,6 +42,7 @@ import {
   MAX_DIAS_ALTA,
   PREGUNTAS_ANTECEDENTE,
   complementoValido,
+  leerRespuestaIngreso,
   type PreguntaAntecedente,
   type LadoDiagnostico,
   type MotivoAnulacion,
@@ -135,6 +138,19 @@ export async function contestarPreguntaAccion(
   return conCaptura(async (c) => ({
     nota: (await contestarAntecedente(c, estanciaId, pregunta, respuesta)).nota,
   }));
+}
+
+/**
+ * Un dato del ingreso que nació al cerrar su cirugía («Por completar»): lado, antecedentes, imagen
+ * sin fotos o tratante. Lo que otra persona ya contestó no se pisa (`guardado: false`, con qué quedó).
+ */
+export async function completarIngresoAccion(
+  estanciaId: string,
+  respuesta: unknown,
+): Promise<Resultado<DatoCompletado>> {
+  const r = leerRespuestaIngreso(respuesta);
+  if (!r) return { ok: false, error: "Elige una respuesta." };
+  return conCaptura((c) => completarDatoDelIngreso(c, estanciaId, r));
 }
 
 export async function deshacerPendienteAccion(pendienteId: string): Promise<Resultado> {
@@ -268,7 +284,10 @@ export async function leerCargaAccion(): Promise<Resultado<CargaPorMedico>> {
   return conCaptura((c) => leerCargaPorMedico(c), false);
 }
 
-/** Solo el jefe: reasignar el médico tratante (no mueve el rol). */
+/**
+ * Médico tratante (no mueve el rol): cambiar uno ya puesto es solo del jefe; vacío, lo elige
+ * cualquiera que captura (1243; se ofrece en «Completar ingreso»). Lo decide la base.
+ */
 export async function reasignarAccion(estanciaId: string, medicoId: string): Promise<Resultado> {
   return conCaptura(async (c) => {
     await reasignarTratante(c, estanciaId, medicoId);

@@ -1,6 +1,7 @@
 "use client";
 
 import { BurbujaReprogramar, LetreroLabsAlterados } from "@/componentes/censo/MarcaReprogramar";
+import { MarcaPorCompletar } from "@/componentes/censo/MarcaPorCompletar";
 import { MarcaRecienIngresado } from "@/componentes/censo/MarcaRecienIngresado";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, useTransition, type ReactNode } from "react";
@@ -49,6 +50,10 @@ import {
   esPendienteDeDiagnostico,
   nacimiento,
   siguientePaso,
+  faltanDelIngreso,
+  enlaceActualizarHoy,
+  pasoDeLaTarjeta,
+  TRATANTE_POR_ELEGIR,
   causaDeDemora,
   esDemoraGuardada,
   textoVigencia,
@@ -583,10 +588,13 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
 
   // El siguiente paso con lo palomeado aquí (antes de que conteste el servidor): el botón azul y
   // la barra «Sigue» ya no ofrecen lo que se acaba de hacer. Sin nada palomeado, el del servidor.
-  const paso =
+  const pasoDelDia =
     pendientes.length === p.pendientes.length
       ? p.siguientePaso
       : siguientePaso({ ...p, pendientes }, abiertaEn);
+  // Mientras le falten datos del ingreso que nació al cerrar su cirugía, eso va primero (salvo grave).
+  const faltan = faltanDelIngreso(p);
+  const paso = pasoDeLaTarjeta(p, pasoDelDia);
   // La barra «Sigue» ofrece lo siguiente de la ficha que está a la vista.
   const resolverRef = useRef<() => void>(() => undefined);
   useEffect(() => {
@@ -1231,7 +1239,10 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
             ) : null}
             <FilaLista
               titulo="Médico tratante"
-              valor={p.medico_tratante?.nombre ?? "Sin asignar"}
+              valor={
+                p.medico_tratante?.nombre ??
+                (faltan.includes("tratante") ? TRATANTE_POR_ELEGIR : "Sin asignar")
+              }
               detalle={
                 p.suplenciaTexto ??
                 (p.tratanteTemporal && p.medico_tratante
@@ -1372,6 +1383,12 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
                     : ""}
                 </span>
               </p>
+              {/* En el paciente grave el botón azul conserva su paso: la marca lleva a completarlo. */}
+              <MarcaPorCompletar
+                faltan={faltan}
+                estanciaId={p.grave ? p.estancia_id : undefined}
+                className="self-start"
+              />
               {/* Operado tal día, tal procedimiento; y la suspensión vigente (E1, Q3B). */}
               <QuirofanoEnFicha q={p.quirofano} pendientes={p.pendientes} />
               {/* Programado al que le salió algo serio: sigue programado; la burbuja se cierra (0640). */}
@@ -1520,7 +1537,7 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
           </div>
           <div className="flex min-w-0 flex-col gap-2 self-end [grid-area:paso]">
             {botonPaso}
-            {paso.accion === "egresar" ? (
+            {pasoDelDia.accion === "egresar" ? (
               // Ya puede irse (0422): la causa de que siga se anota aparte (la alta demorada llega
               // sola a las 24 h) y, si empeoró, «Actualizar hoy» lo regresa a en evolución.
               <div className="-mt-2 flex flex-wrap items-center justify-center">
@@ -1565,6 +1582,17 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
                   : undefined
               }
             />
+            {/* Debajo de todo, para no mover el botón azul ni las acciones: discreto, no otro botón. */}
+            {enlaceActualizarHoy(p, pasoDelDia) ? (
+              <EnlaceTransicion
+                href={rutaSiguientePaso("actualizar_hoy", p.estancia_id) ?? ""}
+                transicion="presentar"
+                data-enlace-actualizar=""
+                className="-my-1 -ml-0.5 inline-flex min-h-11 items-center self-start text-pie font-semibold text-acento"
+              >
+                Actualizar hoy
+              </EnlaceTransicion>
+            ) : null}
           </div>
         </div>
       </div>

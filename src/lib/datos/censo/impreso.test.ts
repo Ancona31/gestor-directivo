@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createElement } from "react";
 import { describe, expect, it } from "vitest";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import type { CensoCrudo, FilaCenso, OcupacionCruda } from "@/lib/dominio/censo";
@@ -9,7 +10,16 @@ import { AHORA, filaPrueba, horasAntes } from "@/lib/dominio/censo/fixtura.test-
 import { marcaDePie } from "@/lib/marca";
 import { contextoVista, SIN_FILTROS_RAPIDOS } from "@/lib/dominio/censo/vista";
 import { enOrdenDePantalla, ErrorImpreso, generarCensoImpreso } from "@/lib/servidor/censo-impreso";
-import { compararCamas, datosDelImpreso, diaDe, ordenarPorCama, textoGuardia } from "./impreso";
+import { PlantillaCenso } from "@/lib/pdf/plantillas/censo";
+import { renderizarPDF } from "@/lib/pdf/renderizar";
+import {
+  compararCamas,
+  datosDelImpreso,
+  diaDe,
+  ordenarPorCama,
+  pacienteImpreso,
+  textoGuardia,
+} from "./impreso";
 import { armarCenso } from "./lectura";
 
 /** Texto del PDF con pdftotext (poppler-utils: en el CI se instala en el trabajo de pruebas). */
@@ -274,6 +284,33 @@ describe("mapeo del censo al impreso", () => {
     expect(p.cirugia).toBe("Operado 28/11: Osteosíntesis de radio distal");
     expect(p.nss).toBe("9900000003");
     expect(p.ingreso).toBe("2026-11-28");
+  });
+
+  it("ingreso por completar: «Lado por confirmar» y «Tratante por elegir», también en la hoja", async () => {
+    const censo = censoVariado();
+    const p = {
+      ...censo.pacientes[0],
+      medico_tratante: null,
+      faltan_ingreso: ["lado", "alergias", "tratante"] as const,
+    };
+    expect(pacienteImpreso(p, AHORA)).toMatchObject({
+      medicoTratante: "Tratante por elegir",
+      porCompletar: ["Lado por confirmar", "Tratante por elegir"],
+    });
+    // Sin tratante por otra razón, la celda sigue vacía como siempre.
+    expect(pacienteImpreso({ ...p, faltan_ingreso: undefined }, AHORA)).toMatchObject({
+      medicoTratante: null,
+      porCompletar: [],
+    });
+    const hoja = datosDelImpreso(
+      { ...censo, pacientes: [p] },
+      { unidad: null, guardia: null, ahora: AHORA },
+    );
+    const texto = textoPDF(await renderizarPDF(createElement(PlantillaCenso, { datos: hoja })))
+      .join(" ")
+      .replace(/\s+/g, " ");
+    expect(texto).toContain("Lado por confirmar.");
+    expect(texto).toMatch(/Tratante por .*elegir/);
   });
 
   it("traslado a otra unidad con instante: se imprime su día", () => {
@@ -579,6 +616,7 @@ describe("generar el censo impreso (servidor)", () => {
       "fn_impreso_censo",
       "guardia_en",
       "hilos_de_valoracion",
+      "ingresos_por_completar",
       "prioritarios",
       "registrar_lectura",
       "solicitudes_de_pendientes",
