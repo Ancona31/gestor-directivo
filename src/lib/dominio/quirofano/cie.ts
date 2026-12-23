@@ -34,6 +34,8 @@ export interface OpcionCie {
    * (procedimientos del servicio). Es lo que se ve al elegir, para confirmar el código.
    */
   nombreCatalogo?: string;
+  /** CIE-10: el diagnóstico lleva lado (cat_diagnosticos.admite_lado) y se pregunta. */
+  admiteLado?: boolean;
   /** CIE-9: viene del catálogo de procedimientos del servicio (con su nombre de siempre). */
   delServicio?: boolean;
   /** CIE-9 del servicio: su renglón en el catálogo de procedimientos. */

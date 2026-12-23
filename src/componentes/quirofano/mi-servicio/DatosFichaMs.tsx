@@ -50,6 +50,30 @@ export function FaltaComoSaleMs({
   );
 }
 
+/** «Falta ingresarlo»: operada de consulta externa cuyo ingreso no se pudo crear (1261). */
+export function FaltaIngresarMs({
+  cirugia: c,
+  sinIngresar,
+}: {
+  cirugia: CirugiaMs;
+  sinIngresar: readonly string[];
+}) {
+  if (c.estadoChip !== "operada" || !sinIngresar.includes(c.cirugiaId)) return null;
+  return (
+    <div className="msd-aviso" role="note" data-ms-aviso="falta-ingresar">
+      <Icono nombre="atencion" tamano={16} />
+      <span>Falta ingresarlo a Piso.</span>
+      <EnlaceTransicion
+        href={`${RUTA_CIERRE}/${c.cirugiaId}`}
+        transicion="avanzar"
+        className="msd-boton"
+      >
+        Ingresarlo
+      </EnlaceTransicion>
+    </div>
+  );
+}
+
 /** «Sin código · Poner código»: el código del catálogo y su complemento, sin salir de la ficha. */
 export function CodigoFichaMs({
   cirugia: c,

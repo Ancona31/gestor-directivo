@@ -208,6 +208,7 @@ async function sembrar(): Promise<Sembrado> {
         diagnostico_texto: `${p.dx[1]} derecha`,
         procedimiento_cie9: p.cx[0],
         procedimiento_texto: `${p.cx[1]} derecha`,
+        lado: "derecho",
         prioritaria: !!p.prioritaria,
         ruta: i % 3 ? "ambulatoria" : "con_ingreso",
       },

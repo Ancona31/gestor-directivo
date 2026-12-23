@@ -10,6 +10,7 @@
  */
 
 import { validarAgregado } from "../agregado";
+import { ladoDeTexto } from "../censo/diagnostico";
 import { nssParaGuardar, validarNssQuirofano } from "./nss";
 import { errorComplementoDe, type OpcionCie } from "./cie";
 import { diasEntre, fechaDiaMes } from "./dia";
@@ -26,6 +27,15 @@ import {
 } from "./vigencias";
 
 export type Ruta = "ambulatoria" | "con_ingreso";
+
+/** El lado del diagnóstico: se pregunta si el código lo admite (Ángel, 23-dic); nunca se deduce. */
+export type LadoSolicitud = "derecho" | "izquierdo" | "bilateral";
+
+export const LADOS: readonly { valor: LadoSolicitud; etiqueta: string }[] = [
+  { valor: "derecho", etiqueta: "Derecho" },
+  { valor: "izquierdo", etiqueta: "Izquierdo" },
+  { valor: "bilateral", etiqueta: "Bilateral" },
+];
 
 export const NOMBRE_RUTA: Record<Ruta, string> = {
   ambulatoria: "Ambulatoria",
@@ -57,6 +67,7 @@ export interface FormularioExterna {
   nombre: string;
   edad: string;
   diagnostico: { codigo: OpcionCie | null; texto: string };
+  lado: LadoSolicitud | null;
   operacion: { codigo: OpcionCie | null; texto: string };
   sangre: { requiere: boolean; paquetes: number | null; tipo: TipoSangre | null };
   material: { requiere: boolean | null; texto: string };
@@ -73,6 +84,7 @@ export function formularioVacio(): FormularioExterna {
     nombre: "",
     edad: "",
     diagnostico: { codigo: null, texto: "" },
+    lado: null,
     operacion: { codigo: null, texto: "" },
     sangre: { requiere: false, paquetes: null, tipo: null },
     material: { requiere: null, texto: "" },
@@ -85,6 +97,18 @@ export function formularioVacio(): FormularioExterna {
       vpa: { ok: false, fecha: "" },
     },
   };
+}
+
+/** ¿Hay que preguntar el lado? Lo dice el catálogo de diagnósticos. */
+export const pideLado = (f: Pick<FormularioExterna, "diagnostico">) =>
+  f.diagnostico.codigo?.admiteLado === true;
+
+/** El complemento dice otro lado que el elegido: se avisa, no se corrige solo. */
+export function ladoDistinto(
+  f: Pick<FormularioExterna, "diagnostico" | "lado">,
+): LadoSolicitud | null {
+  const escrito = ladoDeTexto(f.diagnostico.texto);
+  return pideLado(f) && f.lado && escrito && escrito !== f.lado ? (escrito as LadoSolicitud) : null;
 }
 
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
@@ -139,6 +163,7 @@ export function faltasSolicitud(
   if (!f.diagnostico.codigo) l.push("El diagnóstico: búscalo y elígelo del catálogo");
   const dx = errorComplementoDe("cie10", f.diagnostico);
   if (dx) l.push(dx);
+  if (pideLado(f) && !f.lado) l.push("El lado: derecho, izquierdo o bilateral");
   if (!f.operacion.codigo) l.push("La operación planeada: búscala y elígela del catálogo");
   const op = errorComplementoDe("cie9", f.operacion);
   if (op) l.push(op);
@@ -180,6 +205,7 @@ export interface CargaSolicitud {
   p_cirugia: {
     diagnostico_cie10: string | null;
     diagnostico_texto: string;
+    lado: LadoSolicitud | null;
     procedimiento_cie9: string | null;
     procedimiento_texto: string;
     procedimiento_id: string | null;
@@ -207,6 +233,7 @@ export function cargaSolicitud(f: FormularioExterna): CargaSolicitud {
     p_cirugia: {
       diagnostico_cie10: f.diagnostico.codigo?.codigo ?? null,
       diagnostico_texto: f.diagnostico.texto.replace(/\s+/g, " ").trim(),
+      lado: pideLado(f) ? f.lado : null,
       procedimiento_cie9: f.operacion.codigo?.codigo ?? null,
       procedimiento_texto: f.operacion.texto.replace(/\s+/g, " ").trim(),
       procedimiento_id: f.operacion.codigo?.procedimientoId ?? null,

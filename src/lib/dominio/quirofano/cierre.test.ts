@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   conCodigo,
+  defuncionEn,
   datosCierre,
   datosNoRealizada,
   estadoInicial,
@@ -36,6 +37,68 @@ const normal = (): EstadoCierre => {
   return e;
 };
 
+/** Consulta externa: lo de la solicitud viene contestado (Ángel, 23-dic). */
+describe("¿A dónde va? (consulta externa)", () => {
+  const externa = (destino: "interna" | "casa" | null | undefined) => {
+    const i = estadoInicial({
+      inicio: "2026-12-11T14:00:00Z",
+      fin: "2026-12-11T16:00:00Z",
+      cirujanoId: "c1",
+      mayor: true,
+      material: [],
+      ahora: Date.parse("2026-12-11T20:00:00Z"),
+      destino,
+      zona: "America/Mexico_City",
+    });
+    return {
+      ...normal(),
+      pideDestino: i.pideDestino,
+      destino: i.destino,
+      como: i.como,
+      zona: i.zona,
+    };
+  };
+
+  it("cero toques en el caso normal: se manda lo de la solicitud", () => {
+    expect(faltan(externa("interna"))).toEqual([]);
+    expect(datosCierre(externa("interna"))).toMatchObject({
+      destino: "interna",
+      como: "en_evolucion",
+      defuncion_en: null,
+    });
+    expect(datosCierre(externa("casa"))).toMatchObject({ destino: "casa", como: null });
+  });
+
+  it("al internado no se le pregunta ni se manda", () => {
+    expect(faltan(externa(undefined))).toEqual([]);
+    expect(datosCierre(externa(undefined))).not.toHaveProperty("destino");
+  });
+
+  it("cierre tardío: se pregunta", () => {
+    expect(faltan(externa(null))).toEqual(["a dónde va"]);
+    expect(textoFalta(externa(null))).toBe("Falta: ¿A dónde va?");
+  });
+
+  it("falleció: pide la hora y la ubica desde que entró, en la zona de la unidad", () => {
+    const e: EstadoCierre = { ...externa("interna"), destino: "defuncion" };
+    expect(faltan(e)).toEqual(["hora de la defunción"]);
+    // Entró a las 08:00 de la Ciudad de México (14:00Z).
+    e.horaDefuncion = "09:32";
+    expect(faltan(e)).toEqual([]);
+    expect(datosCierre(e)).toMatchObject({
+      destino: "defuncion",
+      defuncion_en: "2026-12-11T15:32:00.000Z",
+    });
+    // Cruza la medianoche; y la misma hora de la entrada no queda antes de ella.
+    expect(new Date(defuncionEn({ ...e, horaDefuncion: "00:10" })!).toISOString()).toBe(
+      "2026-12-12T06:10:00.000Z",
+    );
+    const entrada = Date.parse("2026-12-11T14:00:40Z");
+    expect(defuncionEn({ ...e, entrada, horaDefuncion: "08:00" })).toBe(entrada);
+    expect(defuncionEn({ ...e, horaDefuncion: "9:3" })).toBeNull();
+  });
+});
+
 describe("formulario de cierre", () => {
   it("arranca sin tipo de herida (nunca precargado), con horas, cirujano y mayor puestos", () => {
     const e = base();
@@ -69,6 +132,7 @@ describe("formulario de cierre", () => {
       "cirugía realizada",
       "complicaciones",
       "sangrado",
+      "quién operó",
       "tipo de herida",
     ]);
   });
@@ -112,6 +176,18 @@ describe("formulario de cierre", () => {
       "material usado",
     ]);
     expect(faltan({ ...e, salida: e.entrada })).toEqual(["horas"]);
+    // 1241: quién operó es obligatorio; suspender o cancelar no lo pide.
+    expect(faltan({ ...e, cirujanoId: null })).toEqual(["quién operó"]);
+    expect(textoFalta({ ...e, cirujanoId: null })).toBe("Falta: Quién operó");
+    expect(
+      faltan({
+        ...e,
+        cirujanoId: null,
+        realizada: false,
+        tipo: "suspendida",
+        causa: "falta_insumos",
+      }),
+    ).toEqual([]);
   });
 
   it("no realizada: suspendida o cancelada y su causa de la lista de su tipo", () => {

@@ -113,6 +113,7 @@ test.describe("Cola de consulta externa en «Mi servicio» (1280)", () => {
         diagnostico_texto: "Fractura de radio derecho",
         procedimiento_cie9: "79.32",
         procedimiento_texto: "RAFI de radio",
+        lado: "derecho",
         prioritaria: true,
         ruta: "ambulatoria",
       },

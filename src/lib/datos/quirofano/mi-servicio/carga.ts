@@ -12,7 +12,7 @@ import type {
   DiaMesMs,
   LecturaMiServicio,
 } from "@/lib/dominio/quirofano/mi-servicio/tipos";
-import { leerSinCierre, leerSinComoSale } from "../cierre";
+import { leerSinCierre, leerSinComoSale, leerSinIngresar } from "../cierre";
 import { leerCirugiasSinCodigo } from "../programar";
 import { leerUrgenciasDeLaGuardia, type UrgenciasDeLaGuardia } from "../urgencias";
 import { esFecha } from "../mesa/comun";
@@ -45,6 +45,8 @@ export interface CargaMiServicio {
   hojasImpresas: string[];
   /** cirugia_id de las operadas de un internado sin «¿Cómo sale?». */
   sinComoSale: string[];
+  /** Operadas de consulta externa cuyo ingreso no se pudo crear (1261). */
+  sinIngresar: string[];
 }
 
 /** «Sin cierre» y «sin código» (las pastillas de la barra). */
@@ -104,6 +106,7 @@ export async function cargarMiServicio(
     cirujanos,
     hojasImpresas: [],
     sinComoSale: [],
+    sinIngresar: [],
   });
   if (!hoy) return vacia(d?.fecha && esFecha(d.fecha) ? d.fecha : "");
   // Abre en la semana de hoy; el domingo, en la siguiente (como hoy).
@@ -133,7 +136,10 @@ export async function cargarMiServicio(
       cirugia_id: c.cirugiaId,
       estancia_id: c.ref.tipo === "estancia" ? c.ref.id : null,
     }));
-  const sinComoSale = await leerSinComoSale(cliente, operadas).catch(() => new Set<string>());
+  const [sinComoSale, sinIngresar] = await Promise.all([
+    leerSinComoSale(cliente, operadas).catch(() => new Set<string>()),
+    leerSinIngresar(cliente, operadas).catch(() => new Set<string>()),
+  ]);
   return {
     lectura,
     cola,
@@ -149,5 +155,6 @@ export async function cargarMiServicio(
     cirujanos,
     hojasImpresas: cirugias.filter((c) => c.hojaImpresa).map((c) => c.cirugiaId),
     sinComoSale: [...sinComoSale],
+    sinIngresar: [...sinIngresar],
   };
 }

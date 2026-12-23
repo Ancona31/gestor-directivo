@@ -1395,6 +1395,7 @@ export function MiServicioTelefono({
             lectura={lectura}
             cirujanos={carga.cirujanos}
             sinComoSale={carga.sinComoSale}
+            sinIngresar={carga.sinIngresar}
             ocupado={ocupado}
             error={errorFicha}
             alCerrar={() => {

@@ -100,6 +100,7 @@ async function llenarSinProtocolo(page: Page, nss: string, nombre: string) {
   await expect(page.locator('[data-campo="edad"]')).not.toHaveValue("");
   await page.locator('[data-campo="nombre"]').fill(nombre);
   await elegirCie(page, "CIE-10", "fractura radio", "S52");
+  await eleccion(page, "¿De qué lado?", "Derecho");
   await elegirCie(page, "CIE-9", "reduccion abierta radio", "79.");
   await eleccion(page, "¿Requiere material de osteosíntesis?", "Sí");
   await page.locator('[data-campo="material"]').fill("Placa de compresión de radio");

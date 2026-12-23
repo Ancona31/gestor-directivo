@@ -6,6 +6,8 @@ import {
   faltasSolicitud,
   fechaEnLlano,
   formularioVacio,
+  ladoDistinto,
+  pideLado,
   pacienteDeColaExterna,
   textoEnCola,
   type FilaColaExterna,
@@ -54,6 +56,28 @@ describe("faltasSolicitud", () => {
       "Valoración preoperatoria: palomita y fecha",
       "Valoración preanestésica: palomita y fecha",
     ]);
+  });
+
+  it("el lado: se pide si el diagnóstico lo admite, nunca se deduce del complemento", () => {
+    const f = completo();
+    f.diagnostico = {
+      codigo: { codigo: "S52.3", descripcion: "Fractura de radio", admiteLado: true },
+      texto: "Fractura de radio derecho",
+    };
+    expect(pideLado(f)).toBe(true);
+    expect(faltasSolicitud(f, HOY, VIGENCIAS_DE_FABRICA)).toEqual([
+      "El lado: derecho, izquierdo o bilateral",
+    ]);
+    f.lado = "izquierdo";
+    expect(faltasSolicitud(f, HOY, VIGENCIAS_DE_FABRICA)).toEqual([]);
+    expect(cargaSolicitud(f).p_cirugia.lado).toBe("izquierdo");
+    // El complemento dice otro: se avisa, no se cambia.
+    expect(ladoDistinto(f)).toBe("derecho");
+    f.lado = "derecho";
+    expect(ladoDistinto(f)).toBeNull();
+    // Un código que no lo admite no lo pide ni lo manda.
+    f.diagnostico.codigo = { codigo: "M48.0", descripcion: "Estenosis", admiteLado: false };
+    expect(cargaSolicitud(f).p_cirugia.lado).toBeNull();
   });
 
   it("completo y vigente: nada", () => {
