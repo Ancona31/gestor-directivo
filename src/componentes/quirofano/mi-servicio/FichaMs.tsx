@@ -230,6 +230,11 @@ export function FichaMs({ cirugia: c, alCerrar }: { cirugia: CirugiaMs; alCerrar
                     );
                   }}
                 />
+                {t?.turnoCompleto && !c.turnoCompleto ? (
+                  <small className="ms-ficha-lleno">
+                    Su tiempo llena el turno: ya cuenta como completo.
+                  </small>
+                ) : null}
               </dd>
             </>
           ) : null}

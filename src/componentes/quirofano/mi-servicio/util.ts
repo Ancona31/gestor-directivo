@@ -3,6 +3,7 @@
  * órdenes de la cola y textos cortos. Cortesía para la pantalla: lo que manda es la base.
  */
 import { fechaCorta } from "@/lib/dominio/quirofano/dia";
+import { hayLugar } from "@/lib/dominio/quirofano/mesa/lleno";
 import type { Turno } from "@/lib/dominio/quirofano/mesa/tipos";
 import { porReimprimir, textoCambio } from "@/lib/dominio/quirofano/publicacion";
 import type {
@@ -40,9 +41,9 @@ export function renglonesDeTurno(t: TurnoMs | undefined, n: number): number {
   return Math.max(n, t.espacios.length);
 }
 
-/** Los espacios libres de un turno que se pueden ocupar (sin cirugía, préstamo ni bloqueo). */
+/** Los espacios libres de un turno que se pueden ocupar (lleno o con 0 minutos, ninguno). */
 export function libresDe(t: TurnoMs | undefined): number {
-  if (!t || !t.abierto || t.turnoCompleto) return 0;
+  if (!t || !hayLugar(t)) return 0;
   return t.espacios.filter((e) => !e.cirugia && !e.prestamo && !e.bloqueo).length;
 }
 
@@ -88,7 +89,7 @@ export function textoSalaDia(turnos: Map<string, TurnoMs>, salaId: string, fecha
 
 /**
  * El ancho de cada día en Semana: con el ancho visible, cuántos días ENTEROS caben (al menos uno, a lo
- * más siete) y cuánto mide cada uno para llenarlo sin cortar el siguiente.
+ * más `dias`) y cuánto mide cada uno para llenarlo sin cortar el siguiente.
  */
 export function anchoDeDia(
   visible: number,
@@ -98,7 +99,7 @@ export function anchoDeDia(
   const disp = visible - etiqueta - 2;
   const n = Math.max(1, Math.min(dias, Math.floor((disp + hueco) / (min + hueco))));
   const w = (disp - hueco * (n - 1)) / n;
-  return Math.max(min, Math.min(max, Math.floor(w)));
+  return Math.max(min, Math.min(max, Math.floor(w * 100) / 100));
 }
 
 /** «2 h», «1 h 30», «45 min». */

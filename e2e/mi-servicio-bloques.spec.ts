@@ -6,6 +6,7 @@ import {
   capturar,
   chip,
   clave,
+  diasALaVista,
   entrarJefe,
   espacio,
   fecha,
@@ -119,13 +120,10 @@ test("Semana, Día y Mes: solo salas propias, sin desborde, recorte ni encimados
       await expect(page.locator(`[data-ms-sala='${e.sala3}']`)).toHaveCount(0);
       await expect(page.locator(`[data-ms-colegiada]`)).toHaveCount(1);
       await expect(page.locator(`[data-ms-colegiada]`)).toContainText("Sala 3");
-      // Con 2 salas, los siete días caben desde 1280 (sin desplazar de lado).
-      const lienzo = page.locator("[data-ms-lienzo]");
+      // Días enteros y legibles (≥ 224 px); los demás, de lado dentro del calendario.
       await expect
-        .poll(() => lienzo.evaluate((el) => el.scrollWidth - el.clientWidth), {
-          message: `${ancho}: la semana completa cabe`,
-        })
-        .toBeLessThanOrEqual(1);
+        .poll(() => diasALaVista(page), { message: `${ancho}: días enteros a la vista` })
+        .toEqual({ enteros: ancho === 1920 ? 5 : 3, cortados: 0 });
       // Festivo, cerrada, estado del chip.
       await expect(page.locator(`[data-ms-dia='${e.dia(4)}']`)).toContainText("Día ficticio");
       await expect(page.locator(`[data-ms-turno='${e.sala2}|${e.dia(3)}|matutino']`)).toContainText(

@@ -1,10 +1,10 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { libresEnLaMesa } from "@/lib/dominio/quirofano/mesa/contadores";
 import { Icono } from "@/componentes/ui";
 import { EnlaceTransicion } from "@/componentes/ui/navegacion-transicion";
 import { RUTA_CONFIGURACION_MESA_COLEGIADA } from "@/lib/navegacion/configuracion";
-import { libresEnLaMesa } from "@/lib/dominio/quirofano/mesa/contadores";
 import { abrevTurno, rotuloTurno } from "@/lib/dominio/quirofano/mesa/horario";
 import type { FaseMesa } from "@/lib/dominio/quirofano/mesa/tipos";
 import { useMesa } from "./contexto";
