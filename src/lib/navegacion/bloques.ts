@@ -231,6 +231,18 @@ export function puedeSolicitarExterna(
   return tipo === "jefe" || tipo === "medico_base";
 }
 
+/**
+ * «Más» del bloque Quirófano en el teléfono (maqueta «Quirófano en celular», 23-dic): Ajustes de
+ * quirófano, solicitar cirugía, sus solicitudes, las vigencias, y volver a Piso o a su cuenta.
+ */
+export const RUTA_QUIROFANO_MAS = `${RUTA_QUIROFANO}/mas`;
+
+const QUIROFANO_MAS: DestinoNavegacion = {
+  href: RUTA_QUIROFANO_MAS,
+  etiqueta: "Más",
+  icono: "mas-opciones",
+};
+
 export const BLOQUES: readonly Bloque[] = [
   {
     clave: "piso",
@@ -252,7 +264,7 @@ export const BLOQUES: readonly Bloque[] = [
     icono: "bisturi",
     // La configuración solo la ven el jefe y su suplente; la consulta externa, todos menos los
     // residentes; «Vigencias» suelta, solo quien no entra a Configuración (`destinosDe`). Las
-    // pestañas del teléfono de un bloque solo las tiene el jefe.
+    // pestañas del teléfono son las de la jefatura; las de los demás, `pestanasDeQuirofano`.
     destinos: [
       QUIROFANO_MI_SERVICIO,
       QUIROFANO_SOLICITUDES,
@@ -263,10 +275,10 @@ export const BLOQUES: readonly Bloque[] = [
       QUIROFANO_CONFIGURACION,
     ],
     pestanas: [
-      { ...QUIROFANO_MI_SERVICIO, etiqueta: "Quirófano" },
-      QUIROFANO_SOLICITUDES,
-      QUIROFANO_CONFIGURACION,
-      { href: RUTA_MAS, etiqueta: "Más", icono: "mas-opciones" },
+      QUIROFANO_MI_SERVICIO,
+      { ...QUIROFANO_COLEGIADA, icono: "cuadricula" },
+      { ...QUIROFANO_SOLICITUDES, icono: "bandeja" },
+      QUIROFANO_MAS,
     ],
     rutas: [RUTA_QUIROFANO],
   },
@@ -292,6 +304,40 @@ export function destinosDe(
       (d.href !== RUTA_SOLICITUDES_SERVICIO || esJefe) &&
       (!SOLO_QUIEN_SOLICITA.has(d.href) || puedeSolicitarExterna(tipo)) &&
       (d.href !== RUTA_VIGENCIAS_EXTERNA || (!esJefe && puedeSolicitarExterna(tipo))),
+  );
+}
+
+/**
+ * La barra de abajo del bloque Quirófano en el teléfono (maqueta «Quirófano en celular», 23-dic). La
+ * jefatura: Mi servicio, Colegiada, Solicitudes y Más. El médico de base, lo suyo: Mi servicio,
+ * Solicitar, Mis solicitudes y Más. El residente: Mi servicio y Más. Nadie ve lo que no puede abrir.
+ */
+export function pestanasDeQuirofano(
+  tipo: "jefe" | "medico_base" | "residente" | null | undefined,
+  esJefe = false,
+): DestinoNavegacion[] {
+  if (esJefe) return BLOQUES.find((b) => b.clave === "quirofano")!.pestanas;
+  return [
+    QUIROFANO_MI_SERVICIO,
+    ...destinosDe(
+      [
+        { ...QUIROFANO_SOLICITAR, etiquetaCorta: "Solicitar" },
+        { ...QUIROFANO_MIS_SOLICITUDES, etiquetaCorta: "Solicitudes" },
+      ],
+      tipo,
+    ),
+    QUIROFANO_MAS,
+  ];
+}
+
+/** Los renglones de «Más» de Quirófano: lo que no cabe en la barra y esa persona sí puede abrir. */
+export function destinosDeQuirofanoMas(
+  tipo: "jefe" | "medico_base" | "residente" | null | undefined,
+  esJefe = false,
+): DestinoNavegacion[] {
+  const enBarra = new Set(pestanasDeQuirofano(tipo, esJefe).map((d) => d.href));
+  return destinosDe(BLOQUES.find((b) => b.clave === "quirofano")!.destinos, tipo, esJefe).filter(
+    (d) => !enBarra.has(d.href),
   );
 }
 

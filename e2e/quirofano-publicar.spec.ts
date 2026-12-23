@@ -218,8 +218,12 @@ async function sinColisiones(page: Page, nombre: string, anchos = [1440, 1280, 8
       await page.emulateMedia({ colorScheme: tema });
       // Al cruzar a teléfono el tablero cambia de forma (cola y tablero en pestañas): se espera.
       await page.waitForTimeout(300);
-      await expect(banda(page)).toBeVisible();
-      await banda(page).evaluate((el) => el.scrollIntoView({ block: "start" }));
+      // El teléfono no lleva la banda del día: sus hojas están en su botón.
+      if (ancho < 700) await expect(page.locator("[data-ms-hojas]")).toBeVisible();
+      else {
+        await expect(banda(page)).toBeVisible();
+        await banda(page).evaluate((el) => el.scrollIntoView({ block: "start" }));
+      }
       await page.waitForTimeout(250);
       if (ancho === 1280 || ancho === 390)
         await foto(page, `${nombre}-${ancho}-${tema === "light" ? "claro" : "oscuro"}`);
@@ -376,9 +380,7 @@ test.describe("Publicar mañana y sus hojas (1280)", () => {
 test.describe("El médico de base ve, no publica (390)", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-  test("banda publicada, hoja del día sí, la hoja de una cirugía sí; todas y publicar no", async ({
-    page,
-  }) => {
+  test("hoja del día sí, la hoja de una cirugía sí; todas y publicar no", async ({ page }) => {
     const e = await sembrar();
     publicarAlLiberar(e.j.servicioId, e.manana);
     await page.goto(`/e/${await crearEnlacePersona(e.j.servicioId, e.j.medicos[0])}`);
@@ -386,10 +388,13 @@ test.describe("El médico de base ve, no publica (390)", () => {
     await page.goto("/quirofano");
     await page.getByRole("button", { name: /^Más opciones/ }).click();
     await page.getByRole("menuitem", { name: "Ver mañana" }).click();
-    await expect(banda(page)).toContainText("Publicada");
-    await expect(banda(page).getByRole("button", { name: /Publicar/ })).toHaveCount(0);
-    await expect(banda(page).getByRole("button", { name: "Hoja del día" })).toBeVisible();
-    await expect(banda(page).getByRole("button", { name: "Hojas quirúrgicas" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^Publicar/ })).toHaveCount(0);
+    await page.locator("[data-ms-hojas]").click();
+    const hojas = page.getByRole("dialog", { name: "Hojas" });
+    await expect(hojas.getByRole("button", { name: "Hoja del día" })).toBeVisible();
+    await expect(hojas.getByRole("button", { name: "Hojas quirúrgicas" })).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(page.locator("dialog[open]")).toHaveCount(0);
     await sinColisiones(page, "medico", [390, 320]);
     // La ruta tampoco se las da (lo decide la base).
     const r = await page.request.get(`/api/quirofano/pdf?tipo=hoja_quirurgica&fecha=${e.manana}`);

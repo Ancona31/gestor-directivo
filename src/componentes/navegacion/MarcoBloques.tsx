@@ -6,7 +6,13 @@ import {
   MarcaAutoria,
   ProveedorMarco,
 } from "@/componentes/ui";
-import { BLOQUE_DEL_PERSONAL, padreDeRuta, vistaDeRuta } from "@/lib/navegacion/bloques";
+import { BarraQuirofano } from "@/componentes/quirofano/telefono/BarraQuirofano";
+import {
+  BLOQUE_DEL_PERSONAL,
+  padreDeRuta,
+  pestanasDeQuirofano,
+  vistaDeRuta,
+} from "@/lib/navegacion/bloques";
 import { BarraLateralBloques, type PersonaMarco } from "./BarraLateralBloques";
 import { BarraSuperior } from "./BarraSuperior";
 import { PildoraBloque } from "./PildoraBloque";
@@ -44,7 +50,8 @@ export interface PropsMarcoBloques {
  *  - escritorio y tableta: barra lateral de vidrio con los destinos de la vista activa y, solo el
  *    jefe, la barra superior con Inicio y el selector de bloques.
  *  - teléfono: pestañas del bloque (Hoy · Censo · Ingresar · Más); el jefe además tiene la
- *    píldora de bloque arriba, y en Inicio y Configuración no hay pestañas.
+ *    píldora de bloque arriba, y en Inicio y Configuración no hay pestañas. Quirófano lleva su barra
+ *    (`BarraQuirofano`) con lo que cada persona puede ver.
  * Ambiente azul del piso; una sola capa de vidrio por barra.
  */
 export function MarcoBloques({
@@ -62,13 +69,19 @@ export function MarcoBloques({
 }: PropsMarcoBloques) {
   const vista = vistaDeRuta(activo);
   const esJefe = persona?.esJefe ?? false;
+  // Quirófano tiene su propia barra (Mi servicio, Colegiada, Solicitudes, Más), según quién mira.
+  const enQuirofano = vista.tipo === "bloque" && vista.bloque.clave === "quirofano";
   const pestanas = pantallaCompleta
     ? null
-    : esJefe
-      ? vista.tipo === "bloque"
-        ? vista.bloque.pestanas
-        : null
-      : BLOQUE_DEL_PERSONAL.pestanas;
+    : enQuirofano
+      ? persona
+        ? pestanasDeQuirofano(persona.tipo, esJefe)
+        : []
+      : esJefe
+        ? vista.tipo === "bloque"
+          ? vista.bloque.pestanas
+          : null
+        : BLOQUE_DEL_PERSONAL.pestanas;
 
   return (
     <div
@@ -104,7 +117,8 @@ export function MarcoBloques({
           "flex flex-1 flex-col md:pb-8 md:pl-(--reserva-barra-lateral)",
           // En el teléfono la marca de autoría (h-7, 1.75rem) va al final del contenido y ocupa
           // parte del relleno inferior: el alto total no cambia (sin desplazamiento nuevo).
-          pestanas ? "pb-[calc(env(safe-area-inset-bottom)+4.75rem)]" : "pb-1",
+          pestanas ? "pb-[calc(env(safe-area-inset-bottom)+var(--alto-pestanas))]" : "pb-1",
+          enQuirofano ? "[--alto-pestanas:3.5rem]" : "[--alto-pestanas:4.75rem]",
           denso && "md:pb-2",
           // Lo pegajoso del contenido (barra de herramientas del censo) queda debajo de la franja
           // del sistema y, en escritorio del jefe, de su barra superior (que ya la incluye).
@@ -117,7 +131,11 @@ export function MarcoBloques({
         <ProveedorMarco
           valor={{
             conBarraSuperior: esJefe,
-            pildoraTelefono: esJefe ? <PildoraBloque activo={activo} /> : null,
+            // Sin jefatura no hay selector en Piso; en Quirófano, para regresar.
+            pildoraTelefono:
+              esJefe || (persona && enQuirofano) ? (
+                <PildoraBloque activo={activo} personal={!esJefe} />
+              ) : null,
             // Botón de volver de las pantallas interiores, por la ruta (no por el historial).
             volver: padreDeRuta(activo),
           }}
@@ -129,7 +147,8 @@ export function MarcoBloques({
         {pantallaCompleta ? null : <MarcaAutoria lugar="contenido" />}
       </div>
 
-      {pestanas ? <BarraPestanas destinos={pestanas} activo={activo} /> : null}
+      {pestanas && enQuirofano ? <BarraQuirofano destinos={pestanas} activo={activo} /> : null}
+      {pestanas && !enQuirofano ? <BarraPestanas destinos={pestanas} activo={activo} /> : null}
     </div>
   );
 }

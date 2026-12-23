@@ -161,10 +161,15 @@ test("Teléfono 390: el dedo programa, mueve y reordena; la lista se desplaza; p
   await expect(page.locator("[data-ms='tablero']")).toHaveCount(0);
   // Un toque que se mueve es desplazar, no arrastrar.
   const cdp = await ctx.newCDPSession(page);
-  await cdp.send("Input.synthesizeScrollGesture", { x: 200, y: 500, yDistance: -260 });
-  expect(await page.locator(".mst-cuerpo").evaluate((x) => x.scrollTop)).toBeGreaterThan(100);
+  await page.setViewportSize({ width: 390, height: 520 });
+  await quieto(page);
+  await cdp.send("Input.synthesizeScrollGesture", { x: 200, y: 380, yDistance: -160 });
+  expect(await page.locator("[data-qt-calendario]").evaluate((x) => x.scrollTop)).toBeGreaterThan(
+    20,
+  );
   await expect(page.locator("body[data-ms-arrastrando]")).toHaveCount(0);
-  await page.locator(".mst-cuerpo").evaluate((x) => x.scrollTo(0, 0));
+  await page.locator("[data-qt-calendario]").evaluate((x) => x.scrollTo(0, 0));
+  await page.setViewportSize({ width: 390, height: 844 });
 
   // De la cola (una hoja) a un «+».
   await page.locator("[data-boton-por-programar]").click();
@@ -182,7 +187,7 @@ test("Teléfono 390: el dedo programa, mueve y reordena; la lista se desplaza; p
   await expect(page.locator("[data-ms-chip]", { hasText: "Pedro Ek" })).toBeVisible();
   // Otra, por toques, y se reordenan con el dedo.
   await page.locator(`[data-ms-libre='${k2}']`).click();
-  const elegir = page.getByRole("dialog", { name: "Elige la cirugía" });
+  const elegir = page.getByRole("dialog", { name: "¿A quién pones?" });
   await elegir.locator("[data-ms-pestana='externa']").click();
   await elegir.locator(`[data-ms-cola-item="${e.cx.karla}"]`).click();
   await expect.poll(() => vivo(e.cx.karla)).toBe(`${mar}|matutino|2`);
@@ -359,7 +364,7 @@ test("Una sala fija de antes con otro servicio adentro, préstamos y ofrecidos: 
   ] as const)
     for (const esquema of ancho === 820 ? (["light"] as const) : (["light", "dark"] as const)) {
       const { ctx, page } = await abrir(browser, ancho, alto, esquema);
-      for (const vista of ancho === 390 ? ["dia", "semana"] : ["semana", "dia", "mes"]) {
+      for (const vista of ["semana", "dia", "mes"]) {
         await page.goto(`/quirofano?vista=${vista}&fecha=${jue}`);
         await expect(page.locator(`[data-ms-vista='${vista}']`).first()).toBeVisible({
           timeout: 30_000,
@@ -410,6 +415,8 @@ test("Festivo: pide confirmar; médico de base y residente solo ven (sin «+» n
   await expect.poll(() => vivo(e.cx.maria)).toBe("");
 
   for (const quien of [e.j.medicos[0], e.j.residente]) {
+    // Fuera de la pantalla antes de quitarle la sesión: si aún lee algo, ella misma navega a la entrada.
+    await page.goto("about:blank");
     await ctx.clearCookies();
     await page.goto(`/e/${await crearEnlacePersona(e.servicioId, quien)}`);
     await expect(page).toHaveURL(/\/hoy$/);

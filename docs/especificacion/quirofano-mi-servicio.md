@@ -12,8 +12,8 @@
   al instante en los dos tableros. Lo del servicio en salas de la colegiada va en la franja «En la
   colegiada», en lectura.
 - Escritorio (≥ 1000 px): Semana, Día y Mes; «Por programar» en una tira con cajón (fija si cabe).
-  Plegable y tableta (700–999): Semana en rejilla, con días enteros, y la cola como hoja. Teléfono: Día
-  o Semana en lista. Una sola lectura de datos por visita.
+  Plegable y tableta (700–999): Semana en rejilla, con días enteros, y la cola como hoja. Teléfono: §7.
+  Una sola lectura de datos por visita.
 
 ## 2. Programar
 
@@ -67,3 +67,31 @@ con «Reimprimir su hoja».
 4. Reordenar o mover cambia también la hora de las demás del turno (se recorre la cadena): Piso ve la
    hora nueva.
 5. El turno de una hora se ubica con el horario en papel de entre semana (07:30 es matutino).
+
+## 7. Teléfono (menos de 700 px)
+
+Maqueta «Quirófano en celular», aprobada por Ángel (23-dic). Sustituye el Día por tarjetas y la Semana en
+lista; y lo del 10-dic de no llevar Mes al teléfono.
+
+- **Un calendario, el mismo para la colegiada** (`src/componentes/quirofano/telefono/`): columnas anchas
+  que se deslizan por dentro, el turno con su color y su riel fijo, la cirugía tan alta como su
+  duración. La página nunca se desplaza de lado; ningún texto se corta.
+- **Día:** una columna por sala (se asoma la siguiente). **Semana:** un día ancho con la orilla del
+  siguiente; al deslizar cambia el día elegido. **Mes:** la ocupación de cada turno (minutos usados
+  entre aprovechables de las salas propias) y abajo las cirugías del día que se toca.
+- Lo libre seguido es **un solo «+»** con lo que queda; lleno o sin minutos no hay «+» (`mesa/lleno.ts`).
+- Lo del servicio en la colegiada va en su propia columna (Día) o franja (Semana), en lectura.
+- **Arrastrar:** el dedo quieto 350 ms. Se suelta en cualquier parte del turno. Quedarse medio segundo
+  sobre un día de la tira (o del Mes) lo abre; sobre las flechas, cambia de semana. Soltarla donde estaba
+  no cambia nada. Siempre con «Deshacer». También se mueve por toques («Mover» en la ficha).
+- **Por programar:** diagnóstico y cirugía desde el primer renglón; el orden y RT / EG en un botón; el
+  asa acomoda a mano, sin otro modo, y al salir de la hoja lleva al calendario.
+- **«¿A quién pones?»** (tocar «+»): primero la cola; prestar queda al pie, siempre a la vista.
+- **Ficha:** la cirugía, sus acciones y el tiempo de sala; lo demás en «Más datos», que se abre solo si
+  hay material por confirmar.
+- La **campana** junta «Sin cierre» y «Sin código». Las hojas del día, en el botón de imprimir.
+  «Publicar» no está en el teléfono.
+- **Barra de abajo del bloque:** Mi servicio, Colegiada, Solicitudes y Más; «Ajustes de quirófano» está en
+  «Más». El médico de base ve Mi servicio, Solicitar, Solicitudes (las suyas) y Más; el residente, Mi
+  servicio y Más. El icono de arriba a la izquierda cambia de bloque (sin jefatura: Piso y Quirófano).
+- En ningún lado se muestra el nombre del catálogo: diagnóstico y cirugía son lo que se escribió.

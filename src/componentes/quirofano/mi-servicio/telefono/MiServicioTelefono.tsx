@@ -22,15 +22,24 @@ import {
   Notificacion,
   type ElementoMenu,
 } from "@/componentes/ui";
-import { EnlaceTransicion } from "@/componentes/ui/navegacion-transicion";
+import { EnlaceTransicion, useNavegar } from "@/componentes/ui/navegacion-transicion";
 import type { CargaMiServicio } from "@/lib/datos/quirofano/mi-servicio/carga";
 import { colorDe } from "@/lib/dominio/quirofano/colores";
 import { paredEnZona } from "@/lib/dominio/fechas";
 import type { FaltaCodigo } from "@/lib/dominio/quirofano/codigo-al-programar";
-import { lunesDe, sumarDias, sumarMeses } from "@/lib/dominio/quirofano/dia";
+import {
+  DIAS_SEMANA,
+  diaSemana,
+  lunesDe,
+  mayuscula,
+  MESES,
+  sumarDias,
+  sumarMeses,
+} from "@/lib/dominio/quirofano/dia";
+import { porReimprimir } from "@/lib/dominio/quirofano/publicacion";
 import { textoQuedan } from "@/lib/dominio/quirofano/mesa/suma";
 import { textoHoras } from "@/lib/dominio/quirofano/mesa/cadena";
-import type { ItemCola } from "@/lib/dominio/quirofano/mesa/tipos";
+import type { ItemCola, PacienteMesa } from "@/lib/dominio/quirofano/mesa/tipos";
 import {
   apilar,
   cambiarIdEnPila,
@@ -47,6 +56,7 @@ import type {
   CirugiaMs,
   ItemColaMs,
   LugarMs,
+  OcupacionDiaMs,
   PrestamoMs,
   ResultadoMs,
   TurnoMs,
@@ -55,6 +65,7 @@ import type { Turno } from "@/lib/dominio/quirofano/mesa/tipos";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import {
   RUTA_MIS_SOLICITUDES,
+  RUTA_QUIROFANO,
   RUTA_QUIROFANO_COLEGIADA,
   RUTA_SOLICITAR_EXTERNA,
 } from "@/lib/navegacion/bloques";
@@ -76,6 +87,17 @@ import { RetirarMs } from "../RetirarMs";
 import { AvisoJuntaMs } from "../prestamos/Etiquetas";
 import { mapaTurnos as mapa } from "../util";
 import { enlaceCirugias } from "../../mesa/util";
+import {
+  BarraToma,
+  BotonIcono,
+  CabeceraTelefono,
+  CalendarioTelefono,
+  MesTelefono,
+  PieTelefono,
+  RenglonDia,
+  TiraDias,
+  type DiaMesCal,
+} from "../../telefono";
 import { CapaArrastre } from "../arrastre/CapaArrastre";
 import {
   useArrastreMs,
@@ -100,11 +122,21 @@ import {
   type LugarElegir,
 } from "./Hojas";
 import {
+  calendarioDelDia,
+  calendarioDeSemana,
+  diasDeTira,
+  tarjetasDelDia,
+  type PropsCalendarioMs,
+} from "./Calendario";
+import { CampanaMs } from "./CampanaMs";
+import {
   colaVisible,
   cirugiaPorId,
+  diaCorto,
   duracionDeItem,
   FILTRO_INICIAL,
   ordenAlSubirBajar,
+  plural,
   totalCola,
   tituloPeriodo,
   turnoDeProgramacion,
@@ -113,7 +145,7 @@ import {
   type PestanaCola,
   type VistaTel,
 } from "./logica";
-import { useDatosMs, useMesMs } from "./useDatosMs";
+import { useDatosMs, useMesMs, useOcupacionMes } from "./useDatosMs";
 import { reacomodar } from "@/lib/dominio/quirofano/mi-servicio/cola";
 import { PendientesMs } from "../PendientesMs";
 import { useAcomodo } from "../useAcomodo";
@@ -121,7 +153,6 @@ import {
   SelectorDias,
   VistaDiaTel,
   VistaMesTel,
-  VistaSemanaLista,
   VistaSemanaRejilla,
   type PropsInteraccion,
 } from "./Vistas";
@@ -164,6 +195,12 @@ type Pregunta = {
 };
 type PideCodigo = { ref: RefMs; complemento: string; falta: FaltaCodigo; seguir: () => void };
 type Moviendo = { c: CirugiaMs; completo: boolean };
+type Levantada = {
+  paciente: PacienteMesa;
+  complemento: string;
+  duracionMin: number;
+  completo: boolean;
+};
 type OpcionesProgramar = { festivoOk?: boolean; sinProtocolo?: boolean; clave?: string };
 
 export interface PropsMiServicioTelefono {
@@ -182,8 +219,7 @@ export interface PropsMiServicioTelefono {
 const vistaDeLaDireccion = (modo: ModoPantalla, carga: CargaMiServicio): VistaTel => {
   const pedida =
     typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("vista");
-  if (pedida === "dia" || pedida === "semana") return pedida;
-  if (pedida === "mes") return modo === "telefono" ? "dia" : "mes";
+  if (pedida === "dia" || pedida === "semana" || pedida === "mes") return pedida;
   // Teléfono: abre en Día (hoy). Plegable: como el escritorio (la semana).
   return modo === "telefono" ? "dia" : carga.vista === "mes" ? "mes" : "semana";
 };
@@ -209,12 +245,14 @@ export function MiServicioTelefono({
 }: PropsMiServicioTelefono) {
   const modo = useModoMs();
   const router = useRouter();
+  const navegar = useNavegar();
   const datos = useDatosMs(carga);
   const lectura = datos.lectura;
   const hoy = lectura?.hoy ?? carga.hoy;
 
   const [vista, setVistaCruda] = useState<VistaTel>(() => vistaDeLaDireccion(modo, carga));
-  const vistaReal: VistaTel = modo === "telefono" && vista === "mes" ? "dia" : vista;
+  const telefono = modo === "telefono";
+  const vistaReal = vista;
   const [dia, setDia] = useState(() =>
     lectura && lectura.dias.includes(carga.dia) ? carga.dia : carga.dia || hoy,
   );
@@ -261,14 +299,20 @@ export function MiServicioTelefono({
     window.history.replaceState(null, "", url.pathname + url.search + url.hash);
   }, [programar]);
 
-  // La semana del día que se ve (Día y Semana); el mes no pide semana.
+  // La semana del día que se ve. El Mes del plegable no la pide; el del teléfono sí (lista del día).
   const lunesVer = lunesDe(dia);
   const { irASemana } = datos;
   const lunesLeido = lectura?.lunes ?? null;
   useEffect(() => {
-    if (lunesLeido && vistaReal !== "mes" && lunesLeido !== lunesVer) irASemana(lunesVer);
-  }, [lunesLeido, lunesVer, vistaReal, irASemana]);
-  const mes = useMesMs(carga, vistaReal === "mes", dia, lectura?.generadoEn ?? "");
+    if (lunesLeido && (telefono || vistaReal !== "mes") && lunesLeido !== lunesVer)
+      irASemana(lunesVer);
+  }, [lunesLeido, lunesVer, vistaReal, telefono, irASemana]);
+  const mes = useMesMs(carga, !telefono && vistaReal === "mes", dia, lectura?.generadoEn ?? "");
+  const ocupacion = useOcupacionMes(
+    telefono && vistaReal === "mes",
+    dia,
+    lectura?.generadoEn ?? "",
+  );
 
   const avisar = useCallback((a: Omit<Aviso, "n">) => setAviso({ ...a, n: Date.now() }), []);
 
@@ -687,10 +731,35 @@ export function MiServicioTelefono({
 
   // ── Arrastrar con el dedo (pulsación larga) ─────────────────────────────────
 
+  const [levantada, setLevantada] = useState<
+    (Levantada & { titulo: string; sub: string; programacionId: string | null }) | null
+  >(null);
+  const arrastreId = useRef<string | null>(null);
+  // Se vuelven a calcular al cambiar de semana a medio arrastre.
+  const destinosEnMano = useMemo(
+    () =>
+      lectura && levantada
+        ? destinosValidos(
+            lectura,
+            levantada.duracionMin,
+            levantada.completo ? "completo" : "espacio",
+            levantada.programacionId ?? undefined,
+          )
+        : null,
+    [lectura, levantada],
+  );
+
   const itemDe = (id: string) =>
     [...cola.piso, ...cola.externa, ...cola.suspendidas].find((x) => x.ref.id === id) ?? null;
+  /**
+   * Lo levantado, como estaba al tomarlo: al pasar a otro día o semana la lectura cambia y ya no lo trae.
+   */
+  const enMano = useRef<{ id: string; x: Levantada; c: CirugiaMs | null } | null>(null);
+  const idDe = (o: OrigenArrastreMs) => (o.tipo === "cola" ? o.refId : o.programacionId);
+  const levantar = (o: OrigenArrastreMs): Levantada | null =>
+    enMano.current?.id === idDe(o) ? enMano.current.x : leerLevantada(o);
   /** Lo que se levanta: su tiempo de sala y si va como turno completo (lo elegido al tomarla). */
-  const levantar = (o: OrigenArrastreMs) => {
+  const leerLevantada = (o: OrigenArrastreMs): Levantada | null => {
     if (o.tipo === "cola") {
       const item = itemDe(o.refId);
       const esta = tomada && tomada.tipo !== "mover" && tomada.item.ref.id === o.refId;
@@ -714,6 +783,7 @@ export function MiServicioTelefono({
       : null;
   };
   const destinosDe = (o: OrigenArrastreMs) => {
+    if (destinosEnMano && arrastreId.current === idDe(o)) return destinosEnMano;
     const x = levantar(o);
     return lectura && x
       ? destinosValidos(
@@ -750,15 +820,34 @@ export function MiServicioTelefono({
     }
     const completo = !!levantar(o)?.completo;
     const [salaId, fecha, turno, esp] = d.clave.split("|");
+    // Soltarla donde ya está no cambia nada.
+    const suyo = o.tipo === "chip" ? turnoDeProgramacion(lectura, o.programacionId) : null;
+    if (
+      suyo &&
+      !completo &&
+      claveDestino(suyo.turno.salaId, suyo.turno.fecha, suyo.turno.turno, suyo.espacio) === d.clave
+    )
+      return { ok: false, mensaje: "" };
     const x = destinosDe(o).get(claveDestino(salaId, fecha, turno, completo ? 1 : Number(esp)));
-    if (!x) return { ok: false, mensaje: "Ahí no se puede" };
+    if (!x) {
+      const t = lectura.turnos.find(
+        (y) => y.salaId === salaId && y.fecha === fecha && y.turno === turno,
+      );
+      return { ok: false, mensaje: t?.abierto ? "Turno lleno" : "Ahí no se puede" };
+    }
     return x.ok
       ? { ok: true, mensaje: completo ? "Turno completo" : "Cabe aquí" }
       : { ok: false, mensaje: x.motivo };
   };
+  const enEspera = useRef<{ o: OrigenArrastreMs; d: DestinoArrastreMs } | null>(null);
   const alSoltar = (o: OrigenArrastreMs, d: DestinoArrastreMs) => {
     const x = levantar(o);
-    if (!lectura || !x || ocupado) return;
+    if (!lectura || !x) return;
+    // Aún se guarda lo anterior: se coloca en cuanto termine, no se pierde.
+    if (ocupado) {
+      enEspera.current = { o, d };
+      return;
+    }
     if (d.tipo === "cola") {
       const ids = colaVisible(cola, d.cola, { ...filtro, rt: true, eg: true }).map((i) => i.ref.id);
       setFiltro((f) => ({ ...f, [d.cola]: "sugerido" }));
@@ -786,27 +875,37 @@ export function MiServicioTelefono({
       if (item) programarItem(item, lugar, x.duracionMin);
       return;
     }
-    const c = cirugiaPorId(lectura, o.programacionId);
+    const c = cirugiaPorId(lectura, o.programacionId) ?? enMano.current?.c;
     if (c) moverA({ c, completo: x.completo }, lugar);
   };
+  const alSoltarRef = useRef(alSoltar);
+  useEffect(() => {
+    alSoltarRef.current = alSoltar;
+  });
+  useEffect(() => {
+    const x = enEspera.current;
+    if (ocupado || !x) return;
+    enEspera.current = null;
+    alSoltarRef.current(x.o, x.d);
+  }, [ocupado]);
   const copia = useRef<HTMLDivElement>(null);
-  const [levantada, setLevantada] = useState<{
-    titulo: string;
-    sub: string;
-    completo: boolean;
-    destinos: Map<string, Destino>;
-  } | null>(null);
   const arrastre = useArrastreMs({
     habilitado: !!lectura?.puedeProgramar,
     copia,
     alIniciar: (o) => {
-      const x = levantar(o);
+      const x = leerLevantada(o);
       if (!x) return;
+      enMano.current = {
+        id: idDe(o),
+        x,
+        c: o.tipo === "chip" && lectura ? cirugiaPorId(lectura, o.programacionId) : null,
+      };
+      arrastreId.current = idDe(o);
       setLevantada({
+        ...x,
+        programacionId: o.tipo === "chip" ? o.programacionId : null,
         titulo: x.paciente.nombre ?? x.paciente.iniciales,
         sub: [textoQuedan(x.duracionMin), x.complemento].filter(Boolean).join(" · "),
-        completo: x.completo,
-        destinos: destinosDe(o),
       });
     },
     evaluar,
@@ -814,7 +913,18 @@ export function MiServicioTelefono({
     alRechazar: (_o, e) => {
       if (e.mensaje) avisar({ titulo: "Ahí no", mensaje: e.mensaje, tono: "naranja" });
     },
-    alTerminar: () => setLevantada(null),
+    alTerminar: () => {
+      arrastreId.current = null;
+      setLevantada(null);
+    },
+    alSobrevolar: (clave) => {
+      const [tipo, valor] = clave.split("|");
+      if (tipo === "dia") {
+        setDia(valor);
+        if (vistaReal === "mes") setVistaCruda("dia");
+      } else if (vistaReal === "mes") setDia(sumarMeses(`${dia.slice(0, 8)}01`, Number(valor)));
+      else setDia(masTarde(sumarDias(dia, 7 * Number(valor)), hoy));
+    },
     alSalirDeCajon: () => setColaAbierta(false),
   });
 
@@ -838,7 +948,7 @@ export function MiServicioTelefono({
     turnos: lectura ? mapa(lectura) : new Map(),
     puede: !!lectura?.puedeProgramar,
     ocupado,
-    destinos: levantada?.destinos ?? destinos,
+    destinos: destinosEnMano ?? destinos,
     destinosCompleto: null,
     arrastrando: arrastre.activo,
     refrescar: () => void datos.recargar(),
@@ -891,7 +1001,6 @@ export function MiServicioTelefono({
 
   // ── Pantalla ────────────────────────────────────────────────────────────────
 
-  const telefono = modo === "telefono";
   const enDia = !!lectura && lectura.lunes === lunesVer && lectura.dias.includes(dia);
   const servicio = lectura?.servicio ?? null;
   const color = colorDe({ color: servicio?.color ?? 0, opera: servicio?.opera ?? true });
@@ -937,7 +1046,8 @@ export function MiServicioTelefono({
       icono: "imprimir" as const,
       alElegir: () => setHojasFecha(manana),
     },
-    ...(puede
+    // En el teléfono van a un toque: las cirugías junto al día y la mesa en la barra de abajo.
+    ...(puede && !telefono
       ? [
           {
             etiqueta: "Cirugías de la semana",
@@ -946,11 +1056,15 @@ export function MiServicioTelefono({
           },
         ]
       : []),
-    {
-      etiqueta: "Ver la mesa",
-      icono: "cuadricula" as const,
-      alElegir: () => router.push(RUTA_QUIROFANO_COLEGIADA),
-    },
+    ...(telefono
+      ? []
+      : [
+          {
+            etiqueta: "Ver la mesa",
+            icono: "cuadricula" as const,
+            alElegir: () => router.push(RUTA_QUIROFANO_COLEGIADA),
+          },
+        ]),
     ...(solicitaExterna
       ? [
           "separador" as const,
@@ -1007,11 +1121,11 @@ export function MiServicioTelefono({
     <Menu
       etiqueta="Más opciones de Mi servicio"
       opciones={menu}
-      claseDisparador="mt-ib"
-      disparador={<Icono nombre="mas-opciones" tamano={20} />}
+      claseDisparador={telefono ? "qt-ib" : "mt-ib"}
+      disparador={<Icono nombre="mas-opciones" tamano={telefono ? 22 : 20} />}
     />
   );
-  const navegar = (
+  const flechas = (
     <span className="mst-nav">
       <button
         type="button"
@@ -1045,7 +1159,7 @@ export function MiServicioTelefono({
         opciones={[
           { valor: "dia", etiqueta: "Día" },
           { valor: "semana", etiqueta: "Semana" },
-          ...(telefono ? [] : [{ valor: "mes", etiqueta: "Mes" }]),
+          { valor: "mes", etiqueta: "Mes" },
         ]}
       />
     </span>
@@ -1056,12 +1170,12 @@ export function MiServicioTelefono({
     <EnlaceTransicion
       href={enlaceCirugias(lunesVer)}
       transicion="avanzar"
-      className={telefono ? "mt-ib" : "mst-pill"}
+      className={telefono ? "qt-ib" : "mst-pill"}
       aria-label={telefono ? "Cirugías de la semana" : undefined}
       data-pista="Cirugías de la semana"
       data-ms-cirugias=""
     >
-      {telefono ? <Icono nombre="lista" tamano={20} /> : "Cirugías"}
+      {telefono ? <Icono nombre="lista" tamano={21} /> : "Cirugías"}
     </EnlaceTransicion>
   ) : null;
   const botonHoy = (
@@ -1076,54 +1190,33 @@ export function MiServicioTelefono({
       Hoy
     </button>
   );
-  const botonCola = (flota: boolean) => (
+  const botonCola = (
     <button
       type="button"
-      className="mst-pill"
-      data-tono="acento"
-      data-flota={flota || undefined}
+      className={telefono ? "qt-bt" : "mst-pill"}
+      data-tono={telefono ? "solido" : "acento"}
+      data-crece={telefono ? "" : undefined}
       aria-haspopup="dialog"
       aria-expanded={colaAbierta}
       onClick={() => setColaAbierta(true)}
       data-boton-por-programar=""
       aria-label={`Por programar: ${n}`}
     >
-      Por programar <b>{n}</b>
+      Por programar <b className={telefono ? "qt-cuenta" : undefined}>{n}</b>
     </button>
   );
-
-  const barra = telefono ? (
-    <header className="mst-barra" data-modo="telefono">
-      <div className="mst-fila">
-        <h1>Mi servicio</h1>
-        {info}
-        <span className="mst-hueco" />
-        {verCirugias}
-        {botonDeshacer}
-        {botonMenu}
-      </div>
-      <div className="mst-fila">
-        {navegar}
-        <span className="mst-hueco" />
-        {botonHoy}
-      </div>
-      <div className="mst-fila mst-pills">
-        {segmentos}
-        <PendientesMs avisos={datos.avisos} zona={lectura?.zona ?? carga.zona} />
-      </div>
-    </header>
-  ) : (
+  const barra = (
     <header className="mst-barra" data-modo="plegable">
       <div className="mst-fila mst-envuelve">
         <h1>Mi servicio</h1>
         {info}
-        {navegar}
+        {flechas}
         {botonHoy}
         {verCirugias}
       </div>
       <div className="mst-fila mst-pills">
         {segmentos}
-        {botonCola(false)}
+        {botonCola}
         {urgencias}
         <PendientesMs avisos={datos.avisos} zona={lectura?.zona ?? carga.zona} />
         <span className="mst-hueco" />
@@ -1177,7 +1270,7 @@ export function MiServicioTelefono({
     ? {
         lectura,
         modo,
-        destinos: levantada?.destinos ?? destinos,
+        destinos: destinosEnMano ?? destinos,
         completo: levantada ? levantada.completo : completoTomada,
         moviendo: moviendo?.c.programacionId ?? null,
         alTocarChip: (c) => {
@@ -1280,10 +1373,177 @@ export function MiServicioTelefono({
         />
       </>
     );
-  else if (telefono)
-    cuerpoVista = <VistaSemanaLista p={interaccion} alVerDia={verDia} vacio={vacio} />;
   else
     cuerpoVista = <VistaSemanaRejilla p={interaccion} dia={dia} alVerDia={verDia} vacio={vacio} />;
+
+  const tomadaId = tomadaCola?.item.ref.id ?? moviendo?.c.programacionId ?? null;
+  const enfocar = tomadaId ? `${tomadaId}|${completoTomada}|${durTomada}` : null;
+  const reimprimir = porReimprimir(publicacion?.cambios ?? []).length;
+  const pantallaTelefono = () => {
+    if (!lectura || !interaccion) return <div className="mst-cuerpo">{vacio}</div>;
+    const p: PropsCalendarioMs = {
+      ...interaccion,
+      arrastrada: levantada?.programacionId ?? null,
+      alVerColegiada: (f) =>
+        navegar(`${RUTA_QUIROFANO_COLEGIADA}?vista=dia&dia=${encodeURIComponent(f)}`, "avanzar"),
+    };
+    const semanaDe = (l: string) => Array.from({ length: 7 }, (_, i) => sumarDias(l, i));
+    const enMes = vistaReal === "mes";
+    const irA = (f: string) => setDia(f);
+    const pasoAnterior = enMes ? sumarMeses(`${dia.slice(0, 8)}01`, -1) : sumarDias(dia, -7);
+    const pasoSiguiente = enMes ? sumarMeses(`${dia.slice(0, 8)}01`, 1) : sumarDias(dia, 7);
+    const enHoy = enMes ? dia.slice(0, 7) === hoy.slice(0, 7) : dia === hoy;
+    const lista = enDia ? tarjetasDelDia(p, dia) : null;
+    const cal =
+      !enDia || enMes || !lectura.salas.length
+        ? null
+        : vistaReal === "dia"
+          ? calendarioDelDia(p, dia)
+          : calendarioDeSemana(p, verDia);
+    return (
+      <>
+        {enMes ? null : (
+          <TiraDias
+            dias={diasDeTira(semanaDe(lunesVer), hoy, lectura)}
+            anterior={diasDeTira(semanaDe(sumarDias(lunesVer, -7)), hoy, null)}
+            siguiente={diasDeTira(semanaDe(sumarDias(lunesVer, 7)), hoy, null)}
+            elegido={dia}
+            alElegir={irA}
+            alSemana={(paso) => irA(sumarDias(dia, 7 * paso))}
+          />
+        )}
+        <RenglonDia
+          titulo={
+            enMes
+              ? tituloPeriodo("mes", dia, lunesVer)
+              : dia.slice(0, 7) === hoy.slice(0, 7)
+                ? `${mayuscula(DIAS_SEMANA[diaSemana(dia)])} ${Number(dia.slice(8))}`
+                : tituloPeriodo("dia", dia, lunesVer)
+          }
+          alHoy={enHoy ? undefined : () => irA(hoy)}
+          anterior={{
+            etiqueta: enMes ? "Mes anterior" : "Semana anterior",
+            alTocar: () => irA(pasoAnterior),
+          }}
+          siguiente={{
+            etiqueta: enMes ? "Mes siguiente" : "Semana siguiente",
+            alTocar: () => irA(pasoSiguiente),
+          }}
+          acciones={
+            <>
+              {verCirugias}
+              <BotonIcono
+                icono="imprimir"
+                etiqueta="Hojas del día"
+                cuenta={puede ? reimprimir : 0}
+                aria-haspopup="dialog"
+                onClick={() => setHojasFecha(dia)}
+                data-ms-hojas=""
+              />
+            </>
+          }
+        >
+          {!enMes && lectura.festivos[dia] ? (
+            <span className="qt-pil" data-tono="naranja">
+              {lectura.festivos[dia]}
+            </span>
+          ) : null}
+          {!enMes && pasado ? <span className="qt-pil">Pasado</span> : null}
+          <AvisoJuntaMs fase={lectura.faseJunta} />
+        </RenglonDia>
+        {!lectura.salas.length && !lectura.franjaColegiada.length ? (
+          <div className="mst-cuerpo">{vacio}</div>
+        ) : enMes ? (
+          <MesTelefono
+            mes={ocupacion.mes}
+            dias={celdasDelMes(ocupacion.mes, hoy, ocupacion.dias)}
+            elegido={dia}
+            alElegir={irA}
+            cargando={ocupacion.cargando}
+            titulo={`${mayuscula(DIAS_SEMANA[diaSemana(dia)])} ${Number(dia.slice(8))}`}
+            accion={
+              <button type="button" className="qt-bt" onClick={() => verDia(dia)}>
+                Abrir día
+              </button>
+            }
+            tarjetas={lista}
+          />
+        ) : cal && cal.columnas.length ? (
+          <CalendarioTelefono
+            key={vistaReal}
+            etiqueta={
+              vistaReal === "dia"
+                ? "Salas del día: desliza para ver las demás"
+                : "Semana: desliza para ver los demás días"
+            }
+            columnas={cal.columnas}
+            grupos={cal.grupos}
+            ancho={vistaReal === "dia" ? 0.86 : 0.7}
+            activa={vistaReal === "semana" ? dia : null}
+            alVer={irA}
+            enfocar={enfocar}
+            datos={
+              vistaReal === "dia" ? { "data-ms-vista-dia": dia } : { "data-ms-semana": lunesVer }
+            }
+          />
+        ) : (
+          <div className="mst-cuerpo">
+            {enDia ? (
+              lectura.salas.length ? (
+                <p className="mt-calma">Ninguna sala propia abre este día.</p>
+              ) : (
+                vacio
+              )
+            ) : (
+              <p className="mt-calma" aria-busy="true">
+                Cargando…
+              </p>
+            )}
+          </div>
+        )}
+      </>
+    );
+  };
+  const tomaTelefono =
+    tomadaCola || moviendo ? (
+      <BarraToma
+        titulo={`${moviendo ? "Mover a" : "Colocar a"} ${
+          (moviendo ? moviendo.c.paciente : tomadaCola!.item.paciente).nombre ??
+          (moviendo ? moviendo.c.paciente : tomadaCola!.item.paciente).iniciales
+        }`}
+        sub="Toca un lugar verde"
+        alCancelar={() => {
+          setTomada(null);
+          setMoviendo(null);
+        }}
+        datos={{ "data-ms-toma": moviendo ? "mover" : "colocar" }}
+      >
+        {tomadaCola && !moviendo ? (
+          <PasoDuracion
+            valor={tomadaCola.duracionMin}
+            alCambiar={(v) => setTomada({ ...tomadaCola, duracionMin: v })}
+          />
+        ) : null}
+        <BotonTurnoCompleto
+          activo={completoTomada}
+          alCambiar={(v) =>
+            moviendo
+              ? setMoviendo({ ...moviendo, completo: v })
+              : setTomada({ ...tomadaCola!, completo: v })
+          }
+          n={lectura?.reglas.espaciosPorTurno ?? 2}
+        />
+        {tomadaCola && !moviendo ? (
+          <RetirarMs
+            item={tomadaCola.item}
+            alHecho={() => {
+              setTomada(null);
+              void datos.recargar();
+            }}
+          />
+        ) : null}
+      </BarraToma>
+    ) : null;
 
   const fichaTurno = ficha && lectura ? turnoDeProgramacion(lectura, ficha.programacionId) : null;
 
@@ -1298,34 +1558,50 @@ export function MiServicioTelefono({
         aria-busy={datos.cargando || ocupado || undefined}
         style={estiloRaiz}
       >
-        {barra}
+        {telefono ? (
+          <CabeceraTelefono
+            ruta={RUTA_QUIROFANO}
+            titulo="Mi servicio"
+            vista={vistaReal}
+            alVista={(v) => setVistaCruda(v as VistaTel)}
+          >
+            {puede ? <CampanaMs avisos={datos.avisos} zona={lectura?.zona ?? carga.zona} /> : null}
+            {botonMenu}
+          </CabeceraTelefono>
+        ) : (
+          barra
+        )}
         {datos.error ? (
           <p className="mt-aviso mst-error" data-tono="error" role="alert">
             {datos.error}
           </p>
         ) : null}
-        <div ref={cuerpo} className="mst-cuerpo" data-ms-vista-cuerpo={vistaReal}>
-          {lectura ? <AvisoJuntaMs fase={lectura.faseJunta} /> : null}
-          {toma}
-          {cuerpoVista}
-        </div>
         {telefono ? (
-          <nav className="mst-flotantes" aria-label="Accesos">
-            {botonCola(true)}
-            {urgencias}
-            {puede ? (
-              <EnlaceTransicion
-                href={RUTA_QUIROFANO_COLEGIADA}
-                transicion="avanzar"
-                className="mst-pill"
-                data-flota=""
-                data-boton-colegiada=""
-              >
-                Colegiada
-              </EnlaceTransicion>
-            ) : null}
-          </nav>
-        ) : null}
+          <>
+            {pantallaTelefono()}
+            {tomaTelefono ?? (
+              <PieTelefono>
+                {puede ? (
+                  <BotonIcono
+                    icono="deshacer"
+                    etiqueta="Deshacer el último cambio"
+                    onClick={() => void deshacerUltimo()}
+                    disabled={!pila.length || ocupado}
+                    data-ms-deshacer=""
+                  />
+                ) : null}
+                {botonCola}
+                {urgencias}
+              </PieTelefono>
+            )}
+          </>
+        ) : (
+          <div ref={cuerpo} className="mst-cuerpo" data-ms-vista-cuerpo={vistaReal}>
+            {lectura ? <AvisoJuntaMs fase={lectura.faseJunta} /> : null}
+            {toma}
+            {cuerpoVista}
+          </div>
+        )}
         <CapaArrastre ref={copia} titulo={levantada?.titulo ?? ""} sub={levantada?.sub ?? ""} />
       </section>
 
@@ -1436,7 +1712,15 @@ export function MiServicioTelefono({
         fecha={hojasFecha}
         alCerrar={() => setHojasFecha(null)}
         puedePublicar={puede}
-      />
+      >
+        {hojasFecha ? (
+          <CambiosDelDiaMs
+            fecha={hojasFecha}
+            publicacion={lectura?.publicaciones?.[hojasFecha] ?? null}
+            puede={puede}
+          />
+        ) : null}
+      </HojaHojasDelDia>
       {pideCodigo ? (
         <Modal
           abierto
@@ -1505,6 +1789,35 @@ export function MiServicioTelefono({
       />
     </ContextoMs.Provider>
   );
+}
+
+const masTarde = (a: string, b: string) => (a > b ? a : b);
+
+/** Los días del Mes desde el lunes de su primera semana. */
+function celdasDelMes(mes: string, hoy: string, dias: OcupacionDiaMs[] | null): DiaMesCal[] {
+  const por = new Map((dias ?? []).map((d) => [d.fecha, d]));
+  const fin = sumarMeses(mes, 1);
+  const out: DiaMesCal[] = [];
+  for (let f = lunesDe(mes); f < fin; f = sumarDias(f, 1)) {
+    const d = por.get(f);
+    out.push({
+      fecha: f,
+      numero: Number(f.slice(8)),
+      fuera: f < mes,
+      hoy: f === hoy,
+      festivo: d?.festivo,
+      ocupacion: d?.ocupacion ?? {},
+      etiqueta: [
+        diaCorto(f),
+        d?.festivo,
+        d ? plural(d.cirugias, "cirugía", "cirugías") : null,
+        ...Object.entries(d?.ocupacion ?? {}).map(([t, n]) => `${t} ${n} % ocupado`),
+      ]
+        .filter(Boolean)
+        .join(" · "),
+    });
+  }
+  return out;
 }
 
 /** «10:30–12:29» de un inicio y fin ISO en la zona de la unidad. */
