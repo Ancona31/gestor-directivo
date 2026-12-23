@@ -53,6 +53,8 @@ export interface PersonaAcceso {
   telefonoTapado: string | null;
   /** Último envío de su código vigente, o null. */
   envio: EnvioDeCodigo | null;
+  /** Solo proveedores: su cuenta está ligada con una empresa de Material. */
+  ligada?: boolean;
 }
 
 /** Estado y su tono, como la maqueta (Activo, Falta crear PIN, Código vencido…). */

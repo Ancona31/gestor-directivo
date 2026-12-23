@@ -88,12 +88,16 @@ export function esReferencia(valor: unknown): valor is string {
   return typeof valor === "string" && UUID.test(valor);
 }
 
-/** Una empresa proveedora que ya existe en el servicio (para sugerirla al escribir). */
+/** Una empresa proveedora que ya existe en el servicio (para sugerirla en el campo «Empresa»). */
 export interface EmpresaProveedora {
   nombre: string;
-  /** La `referencia` de Quirófano de esa empresa, si alguno de sus proveedores la tiene. */
+  /** Su id en Material (empresas_proveedoras.id): con ella la cuenta queda ligada. Null: sin ligar. */
   referencia: string | null;
 }
+
+/** Bajo el campo «Empresa», cuando la cuenta quedaría sin ligar. */
+export const AVISO_SIN_LIGAR =
+  "Esta empresa no está activa en Material: no verá cirugías hasta que la agregues ahí y ligues su cuenta.";
 
 function normal(texto: string): string {
   return texto
@@ -124,9 +128,28 @@ export function empresasDe(
 }
 
 /**
- * Las que se sugieren al escribir (maqueta 9B: «Si ya existe, elígela de la lista que aparece al
- * escribir»): desde la primera letra, las que contienen cada palabra escrita; nunca la que ya quedó
- * escrita igual. Hasta `maximo`.
+ * Las que se ofrecen en Accesos: las activas de Material, con su nombre y su id, y las que solo
+ * existen en las cuentas ya dadas de alta (sin referencia: no hay con qué ligarlas). La misma
+ * empresa sale una vez y manda la de Material, aunque la cuenta la traiga escrita de otro modo.
+ */
+export function empresasParaAcceso(
+  material: readonly { id: string; nombre: string; activo: boolean }[],
+  proveedores: readonly { empresa: string; referencia: string | null }[],
+): EmpresaProveedora[] {
+  const activas = material.filter((m) => m.activo);
+  const ids = new Set(activas.map((m) => m.id));
+  return empresasDe([
+    ...activas.map((m) => ({ empresa: m.nombre, referencia: m.id })),
+    ...proveedores
+      .filter((p) => !p.referencia || !ids.has(p.referencia))
+      .map((p) => ({ empresa: p.empresa, referencia: null })),
+  ]);
+}
+
+/**
+ * Las que se sugieren en el campo «Empresa»: con el campo vacío, las primeras (antes las de
+ * Material); al escribir (maqueta 9B), desde la primera letra, las que contienen cada palabra
+ * escrita y nunca la que ya quedó escrita igual. Hasta `maximo`.
  */
 export function empresasParaSugerir(
   empresas: readonly EmpresaProveedora[],
@@ -134,7 +157,10 @@ export function empresasParaSugerir(
   maximo = 5,
 ): EmpresaProveedora[] {
   const q = normal(texto);
-  if (!q) return [];
+  if (!q)
+    return [...empresas]
+      .sort((a, b) => Number(Boolean(b.referencia)) - Number(Boolean(a.referencia)))
+      .slice(0, maximo);
   const palabras = q.split(" ");
   return empresas
     .filter((e) => {

@@ -402,3 +402,8 @@ decirle en llano qué se construye, luego la maqueta de todo; no se construye ha
   marcas anteriores vienen puestas; el concentrado suma todas las opciones; «No se usó» en el cierre;
   antes de aplicar un contrato se ven los pedidos que cambian; en la mesa, el material de Argus se lee
   del pedido.
+
+### Alta del proveedor (23-dic)
+
+- [Ángel] Eligió «Alta en un paso»: al darle acceso a un proveedor se elige su empresa y queda ligado.
+  Autorizó cambiar la pantalla de Accesos solo para esto.

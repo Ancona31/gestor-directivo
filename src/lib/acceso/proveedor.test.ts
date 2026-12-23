@@ -11,6 +11,7 @@ import {
   destinoDelProveedor,
   empresaElegida,
   empresasDe,
+  empresasParaAcceso,
   empresasParaSugerir,
   esReferencia,
   esRutaDelProveedor,
@@ -126,8 +127,33 @@ describe("empresas: sugerencias al escribir y la referencia de Quirófano", () =
       "Osteosíntesis Demo, S.A.",
     ]);
     expect(empresasParaSugerir(empresas, "clavos placas")).toHaveLength(1);
-    expect(empresasParaSugerir(empresas, "")).toEqual([]);
     expect(empresasParaSugerir(empresas, "osteosíntesis demo s.a.")).toEqual([]);
+  });
+
+  it("con el campo vacío se ven sin escribir, primero las que quedan ligadas", () => {
+    const orden = [{ nombre: "Alfa Demo", referencia: null }, ...empresas];
+    expect(empresasParaSugerir(orden, " ").map((e) => e.nombre)).toEqual([
+      "Osteosíntesis Demo, S.A.",
+      "Alfa Demo",
+      "Placas y Clavos Ejemplo",
+    ]);
+    expect(empresasParaSugerir(orden, "", 1)).toHaveLength(1);
+  });
+
+  it("las de Material mandan: una vez cada una, con su id; sin las desactivadas ni ids ajenos", () => {
+    const material = [
+      { id: REF, nombre: "Implantes Ficticios del Sur", activo: true },
+      { id: "00000000-0000-0000-0000-000000000072", nombre: "Clavos Demo", activo: false },
+    ];
+    const lista = empresasParaAcceso(material, [
+      { empresa: "IMPLANTES  ficticios del sur", referencia: null },
+      { empresa: "Implantes F. Sur", referencia: REF },
+      { empresa: "clavos demo", referencia: "00000000-0000-0000-0000-000000000072" },
+    ]);
+    expect(lista).toEqual([
+      { nombre: "clavos demo", referencia: null },
+      { nombre: "Implantes Ficticios del Sur", referencia: REF },
+    ]);
   });
 
   it("al guardar: la existente conserva su nombre y su referencia; una nueva va sin referencia", () => {

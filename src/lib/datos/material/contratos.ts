@@ -1,3 +1,4 @@
+import { empresaElegida, empresasParaAcceso, type EmpresaProveedora } from "@/lib/acceso/proveedor";
 import { cambioProveedorDe, type CambioProveedor } from "@/lib/material/cambios";
 import { formatearClave, limpiarTexto } from "@/lib/material/claves";
 import {
@@ -97,6 +98,36 @@ export async function ligarPersona(
   });
   if (error) return fallo(error, "No se guardó. Vuelve a cargar y revisa que siga dada de alta.");
   return escrito(await ficha(cliente, empresaId));
+}
+
+/**
+ * La empresa con la que queda cada cuenta al darle acceso o cambiar sus datos (Accesos). Se busca
+ * entre las activas de Material del servicio de la sesión (app.empresas_proveedoras): por su id si
+ * viene, y si no por su nombre. Un id que no está ahí no pasa; un nombre que no está queda como se
+ * escribió y sin referencia (la cuenta existe, pero no ve cirugías).
+ */
+export async function empresasDeCuentas(
+  cliente: ClienteSupabase,
+  pedidas: readonly { nombre: string; referencia: string | null }[],
+): Promise<Resultado<EmpresaProveedora[]>> {
+  const { data, error } = await cliente.schema("app").rpc("empresas_proveedoras");
+  if (error) return errorAlLeer(error, NO_LEYO);
+  const activas = (data ?? []).filter((e) => e.activo);
+  const porNombre = empresasParaAcceso(activas, []);
+  const valor: EmpresaProveedora[] = [];
+  for (const p of pedidas) {
+    const id = p.referencia?.toLowerCase();
+    const fila = id ? activas.find((e) => e.id === id) : null;
+    if (id && !fila)
+      return {
+        ok: false,
+        error: "Esa empresa no está activa en Material. Vuelve a cargar y elígela otra vez.",
+      };
+    valor.push(
+      fila ? { nombre: fila.nombre, referencia: fila.id } : empresaElegida(porNombre, p.nombre),
+    );
+  }
+  return { ok: true, valor };
 }
 
 /**

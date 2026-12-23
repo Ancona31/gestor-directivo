@@ -179,6 +179,7 @@ function Contenido({
       <CambiarDatosProveedor
         persona={{ id: p.id, nombre: p.nombre }}
         empresa={p.detalle ?? ""}
+        ligada={p.ligada === true}
         empresas={empresas}
         alCancelar={volver}
         alAviso={alAviso}

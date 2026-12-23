@@ -179,7 +179,8 @@ test("proveedores: alta con resultados mixtos, entrada hasta /proveedor, disposi
   await expect(
     ficha.getByRole("heading", { name: /^Datos de Lic\. Saúl Implantes/ }),
   ).toBeVisible();
-  await expect(ficha.getByText("Verá las solicitudes de material de esa empresa.")).toBeVisible();
+  // Su empresa no está en Material: la cuenta existe, pero lo dice.
+  await expect(ficha.getByText(/^Esta empresa no está activa en Material/)).toBeVisible();
   const nueva = `Placas y Clavos ${sufijo}`;
   await ficha.getByLabel("Empresa").fill(nueva);
   await ficha.getByRole("button", { name: "Guardar" }).click();
@@ -211,6 +212,52 @@ test("proveedores: alta con resultados mixtos, entrada hasta /proveedor, disposi
   await tel.goto("/proveedor");
   await expect(tel).not.toHaveURL(/\/proveedor$/);
   await contexto.close();
+});
+
+test("alta en un paso: con una empresa de Material la cuenta queda ligada, y cambiar el nombre no la suelta", async ({
+  page,
+}) => {
+  const j = await sembrarJefatura();
+  sembrarHospital(j.servicioId);
+  const sufijo = randomBytes(2).toString("hex");
+  const empresa = `Implantes Ficticios ${sufijo}`;
+  const nombre = `Lic. Nora Representante ${sufijo}`;
+  const jefe = `(select id from public.personal where servicio_id = '${uuid(j.servicioId)}'
+                  and tipo = 'medico_base' order by creado_en, id limit 1)`;
+  const id = psql(`insert into public.empresas_proveedoras
+                     (unidad_id, servicio_id, nombre, creado_por, actualizado_por)
+                   select unidad_id, id, '${empresa}', ${jefe}, ${jefe}
+                     from public.servicios where id = '${j.servicioId}' returning id`);
+  const ligadaA = () =>
+    psql(`select m.referencia_externa from public.proveedores_miembros m
+           where m.servicio_id = '${j.servicioId}'`);
+  await entrarJefe(page, j);
+  await page.goto("/jefatura/accesos");
+  const seccion = page.locator("[data-proveedores]");
+  await seccion.getByRole("button", { name: "Agregar proveedores" }).click();
+  const alta = page.getByRole("dialog", { name: "Agregar proveedores" });
+  await llenarPersonas(alta, [{ nombre }]);
+  // Sin escribir: al enfocar el campo vacío ya se ve la de Material.
+  await alta.getByLabel("Empresa").click();
+  await alta.getByRole("option").getByRole("button", { name: empresa }).click();
+  await expect(alta.getByText(/^Esta empresa no está activa/)).toHaveCount(0);
+  await alta.getByRole("button", { name: "Vista previa (1)" }).click();
+  await page
+    .getByRole("dialog", { name: "Revisa antes de enviar" })
+    .getByRole("button", { name: /^Agregar/ })
+    .click();
+  const resultado = await esperarResultado(page, "1 persona agregada");
+  expect(ligadaA()).toBe(id);
+  await resultado.getByRole("button", { name: "Listo" }).last().click();
+
+  await page.getByRole("button", { name: `Acciones para ${nombre}` }).click();
+  await page.getByRole("menuitem", { name: "Cambiar datos" }).click();
+  const ficha = page.getByRole("dialog", { name: nombre });
+  await expect(ficha.getByText("Verá las solicitudes de material de esa empresa.")).toBeVisible();
+  await ficha.getByLabel("Nombre").fill(`${nombre} Bis`);
+  await ficha.getByRole("button", { name: "Guardar" }).click();
+  await expect(page.getByText("Datos guardados.")).toBeVisible();
+  expect(ligadaA()).toBe(id);
 });
 
 test("«Entregar códigos a los N que faltan»: código nuevo a cada quien sin PIN, por Telegram si se puede", async ({
