@@ -52,23 +52,20 @@ create table public.cirugia_cierres_anulados (
   servicio_id uuid not null,
   cirugia_id uuid not null,
   motivo text not null check (length(btrim(motivo)) between 3 and 300),
-  -- Lo que decía el cierre (columnas de cirugias), para consultarlo.
+  -- Lo que decía el cierre (columnas de cirugias, también su estancia_id), para consultarlo. No avisa a
+  -- las pantallas por sí sola: anular cambia la cirugía y la estancia, que ya avisan (0690).
   cierre jsonb not null check (jsonb_typeof(cierre) = 'object'),
   -- La clave del envío anulado: un reintento tardío de ese envío no vuelve a cerrar.
   cierre_clave uuid,
-  estancia_id uuid,
   ingreso_retirado boolean not null default false,
   anulado_por uuid not null,
   anulado_en timestamptz not null default now(),
   foreign key (servicio_id, unidad_id) references public.servicios (id, unidad_id),
   foreign key (cirugia_id, servicio_id) references public.cirugias (id, servicio_id),
-  foreign key (estancia_id, servicio_id) references public.estancias (id, servicio_id),
   foreign key (anulado_por, servicio_id) references public.personal (id, servicio_id),
   unique (servicio_id, cierre_clave)
 );
 create index cirugia_cierres_anulados_cirugia on public.cirugia_cierres_anulados (cirugia_id, servicio_id);
-create index cirugia_cierres_anulados_estancia on public.cirugia_cierres_anulados (estancia_id, servicio_id)
-  where estancia_id is not null;
 create index cirugia_cierres_anulados_por on public.cirugia_cierres_anulados (anulado_por, servicio_id);
 
 alter table public.cirugia_cierres_anulados enable row level security;
@@ -83,10 +80,6 @@ create trigger inmutable before update or delete on public.cirugia_cierres_anula
 create trigger auditar after insert or update or delete on public.cirugia_cierres_anulados
   for each row execute function auditoria.registrar(
     '{actualizado_en,auth_user_id,chat_id,codigo_hash,correo_destino,telegram_usuario,token_hash,variables,version}', '{id}');
-
--- Toda tabla con estancia avisa a las pantallas abiertas de ese paciente (0690).
-create trigger en_vivo after insert on public.cirugia_cierres_anulados
-  for each row execute function app.en_vivo_avisar('estancia_id');
 
 -- ── La solicitud de consulta externa pregunta el lado ─────────────────────────────────────────
 -- Recreada desde su última definición (1136): solo lo marcado «1260».

@@ -100,9 +100,7 @@ declare
     'camas', 'configuracion_servicio', 'entregas_guardia', 'acuses_entrega', 'entregas_pedidas',
     'guardia_asignaciones', 'prioridad_no_se_pudo', 'pacientes',
     -- 0700: la confirmación de una subida (archivos) avisa a los pacientes que la adjuntan.
-    'archivos',
-    -- 1260: anular un cierre avisa al paciente cuyo ingreso se retiró.
-    'cirugia_cierres_anulados'];
+    'archivos'];
   v_faltan text[];
 begin
   select array_agg(t order by t) into v_faltan from unnest(v_tablas) t

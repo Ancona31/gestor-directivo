@@ -83,6 +83,8 @@ test("Semana: días enteros, desplazamiento interno, salas fijas y abre en el d�
   // Abre en el día elegido.
   await page.setViewportSize({ width: 1366, height: 800 });
   await page.goto(`/quirofano?vista=semana&fecha=${e.dia(3)}`);
+  // Oculta (mientras llega) todo mide 0 y «pegado a la columna» se cumpliría solo.
+  await expect(page.locator(`.ms-dia[data-dia="${e.dia(3)}"]`)).toBeVisible({ timeout: 20_000 });
   await expect.poll(() => primero(page, e.dia(3))).toBeLessThanOrEqual(1);
   // Y «Hoy» trae la semana de hoy con hoy a la vista.
   await page.locator("[data-ms-ir-hoy]").click();
@@ -91,6 +93,7 @@ test("Semana: días enteros, desplazamiento interno, salas fijas y abre en el d�
     psql("select extract(isodow from app.hoy_de_la_unidad('" + e.unidadId + "'))") === "7" ? 1 : 0,
     { timeout: 20_000 },
   );
+  await expect(page.locator(".ms-dia").first()).toBeVisible();
   await expect
     .poll(() =>
       page.evaluate(() => {
@@ -168,7 +171,10 @@ test("Día: una tarjeta por sala, separadas, y una línea entre turnos", async (
     const page = await ctx.newPage();
     await entrarJefe(page, e.j);
     await page.goto(`/quirofano?vista=dia&fecha=${e.lunes}`);
-    await expect(page.locator("[data-ms-rejilla='dia'] .ms-sala-f")).toHaveCount(2);
+    const tarjetas = page.locator("[data-ms-rejilla='dia'] .ms-sala-f");
+    await expect(tarjetas).toHaveCount(2);
+    // El servidor manda la pantalla por partes y llega oculta: contada no es pintada (mediría 0).
+    for (const t of await tarjetas.all()) await expect(t).toBeVisible();
     const m = await page.evaluate(() => {
       const [a, b] = [...document.querySelectorAll(".ms-sala-f")].map((x) =>
         x.getBoundingClientRect(),

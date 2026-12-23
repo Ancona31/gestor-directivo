@@ -451,7 +451,7 @@ begin
      and c.programacion_actual_id is not null and c.cirujano_id = pg_temp.u('c5');
   assert (pg_temp.est(e)).invalidada_en is not null and pg_temp.abiertos(e) = '{}';
   assert (select x.motivo = 'Era de otro paciente' and x.anulado_por = pg_temp.u('e1') and x.ingreso_retirado
-                 and (x.cierre ->> 'sangrado_ml')::int = 200 and x.estancia_id = e
+                 and (x.cierre ->> 'sangrado_ml')::int = 200 and (x.cierre ->> 'estancia_id')::uuid = e
             from public.cirugia_cierres_anulados x where x.cirugia_id = c.id), 'queda dicho';
   assert pg_temp.error_de(format('select app.fn_anular_cierre(%L, ''Otra vez'')', c.id)) like 'P0001:estado:%';
   -- El envío viejo que llega tarde no la vuelve a cerrar; un cierre nuevo, sí, con otro ingreso.

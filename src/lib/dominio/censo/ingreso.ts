@@ -611,6 +611,19 @@ export function medicoDelPosquirurgico(
     ? { ...medico, fuente: "elegido" }
     : null;
 }
+/**
+ * «¿Quién lo operó?» en la urgencia sin registrar: el jefe del servicio primero (como en Quirófano)
+ * y los médicos de base en su orden. Solo para el cirujano: el tratante y el titular suplido salen
+ * de `medicos`, donde el jefe no va.
+ */
+export function cirujanosDelPosquirurgico(
+  medicos: readonly Persona[],
+  jefes: readonly Persona[],
+): (Persona & { esJefe: boolean })[] {
+  const lista = (personas: readonly Persona[], esJefe: boolean) =>
+    personas.map(({ id, nombre }) => ({ id, nombre, esJefe }));
+  return [...lista(jefes, true), ...lista(medicos, false)];
+}
 /** Posquirúrgico cuyo tratante se elige porque quien operó no puede serlo (`medicoDelPosquirurgico`). */
 export const eligeTratante = (
   d: Pick<DatosEmbudoIngreso, "via" | "medico" | "cirujano" | "suplido">,
