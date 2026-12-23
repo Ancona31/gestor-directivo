@@ -407,6 +407,13 @@ begin
   perform app.fn_mesa_poner_anestesiologo(pg_temp.d(1), pg_temp.k('s2'), 'vespertino', null, 'Dra. Ana Ficticia');
   assert pg_temp.dia(1) -> 'cambios' = '[]'::jsonb;
   assert pg_temp.fila(pg_temp.papel(1) -> 'filas', 'Externa Ficticia Uno') ->> 'anestesiologo' = 'Dra. Ana Ficticia';
+  -- La cama tampoco (ni pasar de cama a externo o al revés): sale en la siguiente impresión.
+  perform app.fn_mesa_poner_procedencia(pg_temp.k('q1'), 'Externo');
+  perform app.fn_mesa_poner_procedencia(pg_temp.k('q2'), 'Cama 115');
+  assert pg_temp.dia(1) -> 'cambios' = '[]'::jsonb;
+  assert not (app.fn_mesa_version_oficial(pg_temp.d(1), 1) ->> 'nueva')::boolean;
+  assert pg_temp.fila(pg_temp.papel(1) -> 'filas', 'Paciente p1') ->> 'procedencia' = 'Externo';
+  assert pg_temp.fila(pg_temp.papel(1) -> 'filas', 'Paciente p2') ->> 'procedencia' = 'Cama 115';
 end $$;
 
 -- ── 5. Cambios contra la copia y versión 2 ──────────────────────────────────────────────────────
@@ -456,7 +463,9 @@ begin
   assert pg_temp.fila(r -> 'filas', 'Externa Ficticia Uno') -> 'marca' = '{"tipo": "quitada"}'::jsonb;
   assert pg_temp.fila(r -> 'filas', 'Paciente p3') ->> 'propiaDe' = 'GyO', 'salas propias incluidas';
   perform app.fn_mesa_poner_anestesiologo(pg_temp.d(1), pg_temp.k('s1'), 'matutino', null, 'Dr. Otro Ficticio');
-  assert pg_temp.papel(1, 1) = v1, 'la versión 1 sale exactamente igual, también con sus anestesiólogos';
+  perform app.fn_mesa_poner_procedencia(pg_temp.k('q1'), 'Cama 402');
+  assert pg_temp.papel(1, 1) = v1, 'la versión 1 sale exactamente igual, también con sus anestesiólogos y sus camas';
+  assert pg_temp.fila(pg_temp.papel(1) -> 'filas', 'Paciente p1') ->> 'procedencia' = 'Cama 402', 'la vigente, con la cama de ahora';
   assert pg_temp.fila(pg_temp.papel(1) -> 'filas', 'Paciente p1') ->> 'anestesiologo' = 'Dr. Otro Ficticio';
   assert pg_temp.dia(1) -> 'cambios' = '[]'::jsonb;
   assert pg_temp.error_de(format('select pg_temp.papel(1, 9)')) = 'P0002: Esa versión no existe';

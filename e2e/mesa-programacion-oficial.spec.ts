@@ -282,6 +282,17 @@ test.describe("programación oficial (1366)", () => {
     ])
       expect(v1).toContain(x);
 
+    // Cambia la cama: no es un cambio ni pide versión, y sale en la siguiente impresión.
+    psql(`update public.colegiada_pendientes set procedencia = 'Cama 305' where programacion_id = '${e.q1}';
+          update public.cirugias_otros_servicios o set procedencia = 'Cama 305'
+            from public.programaciones_quirofano p where p.id = '${e.q1}' and o.id = p.cirugia_otro_id`);
+    await page.reload();
+    await expect(po).toContainText("Cama 305");
+    await expect(po.locator("[data-ver-cambios]")).toHaveCount(0);
+    await expect(po.locator("[data-imprimir='liberada']:visible")).toBeVisible();
+    const v1ConCama = await pdfDe(page, `dias=${martes}&version=1`);
+    expect(v1ConCama).toContain("Cama 305");
+
     // Cambian el cirujano y el diagnóstico: se detecta contra la copia, y la 1 no se altera.
     psql(`update public.cirugias_otros_servicios o
              set cirujano_nombre = 'Dra. Nueva Ficticia', diagnostico_texto = 'Litiasis coraliforme ficticia'
@@ -301,7 +312,7 @@ test.describe("programación oficial (1366)", () => {
     const v2 = await pdfDe(page, `dias=${martes}`, "version-2");
     for (const x of ["Versión 2", "CAMBIÓ", "Dra. Nueva Ficticia", "1 cambio contra la versión 1"])
       expect(v2).toContain(x);
-    expect(await pdfDe(page, `dias=${martes}&version=1`)).toBe(v1);
+    expect(await pdfDe(page, `dias=${martes}&version=1`)).toBe(v1ConCama);
     await cerrarHoja(page);
     await po.locator("[data-version-oficial='2']").click();
     await expect(page.getByRole("dialog")).toContainText("Versión 1");

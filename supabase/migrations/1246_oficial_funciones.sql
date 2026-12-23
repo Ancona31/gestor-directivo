@@ -59,6 +59,34 @@ begin
 end $$;
 revoke all on function app.oficial_publicar_servicios(uuid, date, uuid) from public, anon, authenticated, service_role;
 
+-- ── Lo que no crea versión: anestesiólogo y procedencia ─────────────────────────────────────────
+-- La procedencia de una fila (de su `clave`), como está ahora. Interna.
+create or replace function app.oficial_procedencia(p_unidad uuid, p_fila jsonb) returns text
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select case when p_fila ->> 'clave' like 'p:%' then
+           (select x.procedencia from public.colegiada_pendientes x
+             where x.unidad_id = p_unidad and x.id = substr(p_fila ->> 'clave', 3)::uuid)
+         else
+           (select app.mesa_procedencia(p) from public.programaciones_quirofano p
+             where p.unidad_id = p_unidad and p.id = (p_fila ->> 'programacionId')::uuid) end
+$$;
+revoke all on function app.oficial_procedencia(uuid, jsonb) from public, anon, authenticated, service_role;
+
+-- Las filas con su anestesiólogo y su procedencia (cama o externo): los de ahora; si la versión ya se
+-- sustituyó (p_siguiente: la que le siguió), los que tenía en ese momento. Interna.
+create or replace function app.oficial_al_dia(p_unidad uuid, p_fecha date, p_filas jsonb, p_siguiente uuid) returns jsonb
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select coalesce(jsonb_agg(x || jsonb_build_object(
+           'anestesiologo', app.mesa_anestesiologo_de(p_unidad, p_fecha, (x ->> 'salaId')::uuid,
+                                                      (x ->> 'turno')::public.turno_quirurgico,
+                                                      (x ->> 'programacionId')::uuid, s.creado_en),
+           'procedencia', case when s.id is null then app.oficial_procedencia(p_unidad, x)
+                               else s.contenido -> 'procedencias' ->> (x ->> 'clave') end) order by n), '[]'::jsonb)
+    from jsonb_array_elements(p_filas) with ordinality t (x, n)
+    left join public.mesa_liberaciones s on s.id = p_siguiente and s.unidad_id = p_unidad
+$$;
+revoke all on function app.oficial_al_dia(uuid, date, jsonb, uuid) from public, anon, authenticated, service_role;
+
 -- Guarda la copia de un día (la 1, o la siguiente con lo que cambió marcado). Sin cambios no hace
 -- nada. Mientras tanto nadie mueve nada de ese día (los candados de sala y fecha de la mesa). Interna.
 create or replace function app.oficial_guardar(m public.personal, p_fecha date, p_ahora timestamptz)
@@ -102,7 +130,9 @@ begin
             'hospital', (select u.nombre from public.unidades u where u.id = v_unidad),
             'festivo', (select f.nombre from app.festivos_de_unidad(v_unidad, p_fecha, p_fecha) f limit 1),
             'acumulada', extract(isodow from p_fecha) >= 6,
-            'por', m.nombre_completo, 'cambios', jsonb_array_length(v_cambios), 'filas', v_filas),
+            'por', m.nombre_completo, 'cambios', jsonb_array_length(v_cambios), 'filas', v_filas,
+            'procedencias', (select jsonb_object_agg(x ->> 'clave', app.oficial_procedencia(v_unidad, x))
+                               from jsonb_array_elements(a.contenido -> 'filas') x)),
           m.id, p_ahora)
   returning * into a;
   perform app.oficial_publicar_servicios(v_unidad, p_fecha, m.id);
@@ -222,17 +252,6 @@ begin
 end $$;
 
 -- ── Leer ────────────────────────────────────────────────────────────────────────────────────────
--- Pone el anestesiólogo a cada fila, como estaba en p_en (nulo = ahora). Interna.
-create or replace function app.oficial_con_anestesiologo(p_unidad uuid, p_fecha date, p_filas jsonb, p_en timestamptz)
-returns jsonb
-language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
-  select coalesce(jsonb_agg(x || jsonb_build_object('anestesiologo',
-           app.mesa_anestesiologo_de(p_unidad, p_fecha, (x ->> 'salaId')::uuid, (x ->> 'turno')::public.turno_quirurgico,
-                                     (x ->> 'programacionId')::uuid, p_en)) order by n), '[]'::jsonb)
-    from jsonb_array_elements(p_filas) with ordinality t (x, n)
-$$;
-revoke all on function app.oficial_con_anestesiologo(uuid, date, jsonb, timestamptz) from public, anon, authenticated, service_role;
-
 create or replace function app.mesa_oficial(p_dia date default null) returns jsonb
 language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
@@ -280,7 +299,7 @@ begin
                'fecha', d.f,
                'festivo', (select x.nombre from app.festivos_de_unidad(v_unidad, d.f, d.f) x limit 1),
                'liberable', u.id is null and d.f between t.hoy and t.hasta,
-               'filas', app.oficial_con_anestesiologo(v_unidad, d.f, z.filas, null),
+               'filas', app.oficial_al_dia(v_unidad, d.f, z.filas, null),
                'versiones', coalesce((select jsonb_agg(jsonb_build_object(
                                         'version', y.version, 'en', y.liberada_en, 'por', y.contenido ->> 'por',
                                         'cambios', (y.contenido ->> 'cambios')::integer) order by y.version desc)
@@ -300,7 +319,7 @@ end $$;
 -- ── El papel ────────────────────────────────────────────────────────────────────────────────────
 -- Lo que llevan las hojas, día por día: la copia de la última versión (o la que se pida, de un solo
 -- día); lo no liberado, como está ahora y sin versión («Borrador»). Una versión ya sustituida sale
--- con los anestesiólogos que tenía. Queda anotado quién lo vio o lo imprimió.
+-- con los anestesiólogos y las camas que tenía. Queda anotado quién lo vio o lo imprimió.
 create or replace function app.fn_mesa_papel_oficial(p_dias date[], p_version integer default null,
                                                      p_accion text default 'exportar') returns jsonb
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
@@ -330,8 +349,8 @@ begin
         'fecha', f, 'hospital', a.contenido -> 'hospital', 'festivo', a.contenido -> 'festivo',
         'acumulada', a.contenido -> 'acumulada', 'version', a.version, 'en', a.liberada_en,
         'por', a.contenido -> 'por', 'cambios', a.contenido -> 'cambios',
-        'filas', app.oficial_con_anestesiologo(v_unidad, f, a.contenido -> 'filas',
-                   (select x.creado_en from public.mesa_liberaciones x
+        'filas', app.oficial_al_dia(v_unidad, f, a.contenido -> 'filas',
+                   (select x.id from public.mesa_liberaciones x
                      where x.unidad_id = v_unidad and x.fecha = f and x.version = a.version + 1))));
     else
       perform app.colegiada_anotar_lectura(v_unidad, 'mesa_borrador', v_unidad, p_accion);
@@ -339,7 +358,7 @@ begin
         'fecha', f, 'hospital', v_hospital,
         'festivo', (select x.nombre from app.festivos_de_unidad(v_unidad, f, f) x limit 1),
         'acumulada', extract(isodow from f) >= 6, 'version', null, 'en', v_ahora, 'por', null, 'cambios', 0,
-        'filas', app.oficial_con_anestesiologo(v_unidad, f, app.oficial_filas(v_unidad, f), null)));
+        'filas', app.oficial_al_dia(v_unidad, f, app.oficial_filas(v_unidad, f), null)));
     end if;
   end loop;
   return jsonb_build_object('zona', app.zona_horaria_unidad(v_unidad), 'dias', v);

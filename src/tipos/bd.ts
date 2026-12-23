@@ -3491,14 +3491,14 @@ export type Database = {
 "oficial_ahora":
 { Args: { "p_unidad": string }; Returns: string
                            },
+"oficial_al_dia":
+{ Args: { "p_fecha": string,"p_filas": Json,"p_siguiente": string,"p_unidad": string }; Returns: Json
+                           },
 "oficial_aviso":
 { Args: { "s": Json }; Returns: Json
                            },
 "oficial_cambios":
 { Args: { "p_antes": Json,"p_fecha": string,"p_hoy": Json }; Returns: Json
-                           },
-"oficial_con_anestesiologo":
-{ Args: { "p_en": string,"p_fecha": string,"p_filas": Json,"p_unidad": string }; Returns: Json
                            },
 "oficial_filas":
 { Args: { "p_fecha": string,"p_unidad": string }; Returns: Json
@@ -3530,6 +3530,9 @@ export type Database = {
                            },
 "oficial_paquete":
 { Args: { "p_fecha": string,"p_unidad": string }; Returns: (string)[]
+                           },
+"oficial_procedencia":
+{ Args: { "p_fila": Json,"p_unidad": string }; Returns: string
                            },
 "oficial_publicar_servicios":
 { Args: { "p_fecha": string,"p_quien": string,"p_unidad": string }; Returns: number

@@ -372,4 +372,7 @@ hora de cierre ni liberación de tiempo no usado.
   que cambió, con lo cambiado marcado para que se entienda en blanco y negro; anestesiólogo opcional
   por sala y turno que no crea versión; aviso a las 14:00 dentro de la app; lo que falta se señala y no
   bloquea; con festivos, el último día hábil libera hasta el siguiente hábil incluido.
+- [Ángel, 23-dic, decidido] Si después de liberar solo cambia la cama, no cuenta como cambio ni pide
+  versión 2: la cama actual sale en la siguiente impresión, igual que el anestesiólogo. (Pasar de
+  externo a cama o al revés se trata igual.)
 - [Descartado] «Publicar día» en Mi servicio: liberar deja publicado el día de todos los servicios.
