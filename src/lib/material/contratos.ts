@@ -11,7 +11,6 @@ import type {
   BorradorSistema,
   ClaveDeJuego,
   JuegoMaterial,
-  RenglonBorrador,
   RenglonSistema,
 } from "./sistemas";
 import { conUid, juegoComoRenglon, NOMBRE_SISTEMA_MAX, piezaComoRenglon } from "./sistemas";

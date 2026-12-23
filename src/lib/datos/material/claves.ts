@@ -19,7 +19,6 @@ import {
   fallo,
   lectura,
   mal,
-  nulo,
   type ClienteSupabase,
   type Resultado,
   type Salida,
