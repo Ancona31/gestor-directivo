@@ -116,7 +116,7 @@ export function PreguntaDestino({
                   <input
                     id={idHora}
                     type="time"
-                    className="cz-in cz-num"
+                    className="cz-in cz-num cz-hora"
                     value={e.horaDefuncion}
                     onChange={(ev) => alCambiar({ horaDefuncion: ev.target.value.slice(0, 5) })}
                   />
