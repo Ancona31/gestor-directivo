@@ -29,7 +29,10 @@ export function AvisosMesa({ lectura, alAbrirBandeja }: PropsAvisosMesa) {
     true,
     `${lectura.generadoEn}|${lectura.porAutorizar}`,
   );
-  const avisos: AvisoMesa[] = (leidos ?? []).filter((a) => !quitados.includes(a.id));
+  const avisos: AvisoMesa[] = (leidos ?? []).filter(
+    // El de las 14:00 tiene su lugar propio, arriba de la mesa (AvisoOficial).
+    (a) => a.tipo !== "mesa_oficial" && !quitados.includes(a.id),
+  );
 
   async function listo(ids: string[]) {
     setQuitados((l) => [...l, ...ids]);

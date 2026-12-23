@@ -58,7 +58,6 @@ import {
   RUTA_QUIROFANO_COLEGIADA,
   RUTA_SOLICITAR_EXTERNA,
 } from "@/lib/navegacion/bloques";
-import { publicarDiaAccion } from "@/lib/servidor/quirofano/publicar";
 import {
   cambiarDuracionMsAccion,
   desprogramarMsAccion,
@@ -71,11 +70,12 @@ import {
 } from "@/lib/servidor/quirofano/mi-servicio/acciones";
 import { CapturaCodigo } from "../../mesa/CapturaCodigo";
 import { BotonTurnoCompleto, PasoDuracion } from "../../mesa/TiempoDeSala";
-import { CambiosDelDiaMs, hayQuePublicar } from "../DiaPublicacion";
+import { CambiosDelDiaMs } from "../DiaPublicacion";
 import { FichaPrestado } from "../prestamos/FichaPrestado";
 import { RetirarMs } from "../RetirarMs";
 import { AvisoJuntaMs } from "../prestamos/Etiquetas";
 import { mapaTurnos as mapa } from "../util";
+import { enlaceCirugias } from "../../mesa/util";
 import { CapaArrastre } from "../arrastre/CapaArrastre";
 import {
   useArrastreMs,
@@ -102,7 +102,6 @@ import {
 import {
   colaVisible,
   cirugiaPorId,
-  cirugiasDelDia,
   duracionDeItem,
   FILTRO_INICIAL,
   ordenAlSubirBajar,
@@ -633,25 +632,6 @@ export function MiServicioTelefono({
     });
   }
 
-  function publicar(fecha: string) {
-    setPregunta({
-      titulo: fecha === sumarDias(hoy, 1) ? "¿Publicar mañana?" : "¿Publicar el día?",
-      mensaje: "Desde ahora, todo cambio queda marcado «cambió después de publicar».",
-      etiqueta: "Publicar",
-      hacer: () =>
-        iniciar(async () => {
-          const r = await publicarDiaAccion(fecha).catch(fallaDeAccionCallada);
-          if (!r) return fallo({ mensaje: NO_SE_PUDO, codigo: null });
-          if (!r.ok) return fallo({ mensaje: r.mensaje, codigo: null });
-          await datos.recargar();
-          avisar({
-            titulo: r.nueva ? "Publicada" : "No cambió nada desde la última publicación",
-            tono: r.nueva ? "verde" : "acento",
-          });
-        }),
-    });
-  }
-
   // ── Tocar ───────────────────────────────────────────────────────────────────
 
   const durTomada = moviendo ? moviendo.c.duracionMin : (tomada?.duracionMin ?? 0);
@@ -952,20 +932,20 @@ export function MiServicioTelefono({
 
   const menu: ElementoMenu[] = [
     { etiqueta: "Ver mañana", icono: "calendario" as const, alElegir: () => verDia(manana) },
-    ...(puede
-      ? [
-          {
-            etiqueta: "Publicar mañana",
-            icono: "enviar" as const,
-            alElegir: () => publicar(manana),
-          },
-        ]
-      : []),
     {
       etiqueta: "Hojas de mañana",
       icono: "imprimir" as const,
       alElegir: () => setHojasFecha(manana),
     },
+    ...(puede
+      ? [
+          {
+            etiqueta: "Cirugías de la semana",
+            icono: "lista" as const,
+            alElegir: () => router.push(enlaceCirugias(lunesVer)),
+          },
+        ]
+      : []),
     {
       etiqueta: "Ver la mesa",
       icono: "cuadricula" as const,
@@ -1070,6 +1050,20 @@ export function MiServicioTelefono({
       />
     </span>
   );
+  // Todas las del servicio en la semana. En el teléfono, un icono junto a Deshacer (con texto, la fila
+  // de Día y Semana pasaba a dos renglones y empujaba los espacios bajo la barra de abajo).
+  const verCirugias = puede ? (
+    <EnlaceTransicion
+      href={enlaceCirugias(lunesVer)}
+      transicion="avanzar"
+      className={telefono ? "mt-ib" : "mst-pill"}
+      aria-label={telefono ? "Cirugías de la semana" : undefined}
+      data-pista="Cirugías de la semana"
+      data-ms-cirugias=""
+    >
+      {telefono ? <Icono nombre="lista" tamano={20} /> : "Cirugías"}
+    </EnlaceTransicion>
+  ) : null;
   const botonHoy = (
     <button
       type="button"
@@ -1104,6 +1098,7 @@ export function MiServicioTelefono({
         <h1>Mi servicio</h1>
         {info}
         <span className="mst-hueco" />
+        {verCirugias}
         {botonDeshacer}
         {botonMenu}
       </div>
@@ -1124,6 +1119,7 @@ export function MiServicioTelefono({
         {info}
         {navegar}
         {botonHoy}
+        {verCirugias}
       </div>
       <div className="mst-fila mst-pills">
         {segmentos}
@@ -1140,7 +1136,6 @@ export function MiServicioTelefono({
   const publicada = lectura?.publicados[dia] ?? null;
   const publicacion = lectura?.publicaciones?.[dia] ?? null;
   const pasado = dia < hoy;
-  const nDia = lectura ? cirugiasDelDia(lectura, dia).length : 0;
   const banda = lectura ? (
     <div className="mst-banda" data-banda-del-dia={dia}>
       {pasado ? (
@@ -1160,11 +1155,6 @@ export function MiServicioTelefono({
       ) : null}
       <span className="mst-hueco" />
       <BotonesHojasDelDia fecha={dia} puedePublicar={puede} soloIconos />
-      {puede && !pasado && hayQuePublicar(publicacion, nDia) ? (
-        <button type="button" className="mst-pill" data-tono="solido" onClick={() => publicar(dia)}>
-          {publicada ? "Publicar cambios" : "Publicar"}
-        </button>
-      ) : null}
     </div>
   ) : null;
 

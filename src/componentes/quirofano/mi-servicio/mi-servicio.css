@@ -1295,3 +1295,21 @@ button.ms-qi:active {
   font-weight: 600;
   color: var(--color-naranja-texto);
 }
+
+/* «Cirugías» junto a Día, Semana y Mes: lleva a la lista de todas las del servicio. */
+.mesa-seg .ms-seg-enlace {
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 0 11px;
+  border-radius: 9px;
+  color: var(--color-acento);
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+@media (pointer: coarse) {
+  .mesa-seg .ms-seg-enlace {
+    min-height: 44px;
+  }
+}

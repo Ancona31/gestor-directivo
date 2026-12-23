@@ -21,7 +21,6 @@ import { leerConfiguracionQuirofano, leerUsoServicioHospital } from "./configura
 import { estrenarQuirofano } from "./configuracion-operaciones";
 import { agregarFestivo } from "./festivos-operaciones";
 import { NO_SE_PUDO_PROGRAMAR, pedirMaterial } from "./programar";
-import { publicarDia } from "./publicacion-operaciones";
 import {
   enviarSolicitud,
   guardarVigencias,
@@ -290,22 +289,6 @@ function mensajeExternaAntes(
   return { error: NO_SE_PUDO_CONEXION };
 }
 
-/** El `if (error || !data)` de `publicarDia`, congelado. */
-function publicarAntes(error: { code?: string; message?: string; hint?: string } | null) {
-  if (error?.code === "42501")
-    return {
-      ok: false,
-      mensaje: "Solo el jefe del servicio y su suplente publican la programación.",
-    };
-  if (error?.code === "P0001" || error?.code === "22023")
-    return {
-      ok: false,
-      mensaje:
-        textoReglaDeFecha(error.hint, error.message) ?? (error.message || "No se pudo publicar."),
-    };
-  return { ok: false, mensaje: "No se pudo publicar. Vuelve a intentarlo." };
-}
-
 function generarAnexoAntes(error: { code?: string; message?: string }) {
   if (error.code === "42501") return { ok: false, error: "Solo el moderador genera el anexo." };
   if (error.code === "P0001") return { ok: false, error: `${error.message}.` };
@@ -438,10 +421,6 @@ describe("Quirófano sobre codigoDeSqlstate = traductores de antes", () => {
           ? { ok: false, error: "Solo quien la mandó o la jefatura la retiran." }
           : { ok: false, ...mensajeExternaAntes(e) },
     );
-  });
-
-  it("publicación: publicarDia", async () => {
-    await comparar(CON_NULO, () => publicarDia(cliente, "2026-12-15"), publicarAntes);
   });
 
   it("acta de la colegiada: generarAnexo, quitarFotoActa y envioAutomatico", async () => {

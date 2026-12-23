@@ -9,8 +9,13 @@ import { actaDeLaBase } from "@/lib/dominio/quirofano/acta-colegiada";
 import { logoDePrueba } from "../../logoDePrueba";
 import { renderizarPDF } from "../../renderizar";
 import { COLOR_CABECERA_CENSO } from "../censo-estilos";
-import { ACTA_MESA_DE_PRUEBA } from "@/lib/dominio/quirofano/mesa/acta-de-prueba";
+import { actaMesaDeLaBase } from "@/lib/dominio/quirofano/mesa/acta";
+import {
+  ACTA_CON_ANEXO_DE_PRUEBA,
+  ACTA_MESA_DE_PRUEBA,
+} from "@/lib/dominio/quirofano/mesa/acta-de-prueba";
 import { PlantillaActaColegiada } from "./acta";
+import { PlantillaActaConAnexo } from "./acta-con-anexo";
 import { PlantillaActaMesa } from "./acta-mesa";
 import { MEMBRETE_QUIROFANO_FABRICA, type MembreteQuirofano } from "./hojas";
 
@@ -195,5 +200,32 @@ describe("acta de la colegiada (PDF)", () => {
     expect(t).toContain("Firmas");
     expect(t).not.toContain("No debe salir");
     expect(t).not.toContain("Paciente Uno");
+  }, 30_000);
+
+  it("desde la versión 2 termina en firmas y sigue el anexo semanal, en hoja aparte", async () => {
+    const pdf = await renderizarPDF(
+      createElement(PlantillaActaConAnexo, {
+        acta: actaMesaDeLaBase(ACTA_CON_ANEXO_DE_PRUEBA),
+        numero: "2/2027",
+        generadaEn: "2027-01-07T19:40:00Z",
+        membrete: MEMBRETE,
+      }),
+    );
+    const t = texto(pdf);
+    expect(t).toContain("anexo semanal «La semana como quedó» (1 hoja)");
+    expect(t.indexOf("7. Firmas")).toBeGreaterThan(t.indexOf("6. Compromisos nuevos"));
+    expect(t.indexOf("Anexo semanal: la semana como quedó")).toBeGreaterThan(
+      t.indexOf("7. Firmas"),
+    );
+    expect(t).toContain("Lunes 11 de enero · 1 cirugía");
+    expect(t).toContain("Nefrolitotomía ficticia (55.04)");
+    expect(t).toContain("PU 60 a");
+    expect(t).toContain("Dr. Cirujano Ficticio");
+    expect(t).toContain("Cirujano sin asignar");
+    expect(t).toContain("turno completo");
+    expect(t).toContain("Sin salas abiertas: mar 12, mié 13, jue 14 y vie 15.");
+    // Ni el nombre del paciente ni el nombre del anexo de los cambios posteriores.
+    expect(t).not.toContain("Paciente Uno");
+    expect(t).not.toContain("Anexo al acta");
   }, 30_000);
 });

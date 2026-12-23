@@ -281,33 +281,6 @@ export interface CompromisosMesa {
   actuales: CompromisoMesa[];
   pasados: CompromisoMesa[];
 }
-export interface FilaOficial {
-  fecha: string;
-  salaId: string;
-  sala: string;
-  salaOrden: number;
-  turno: Turno;
-  horario: string;
-  inicio: string;
-  servicio: string;
-  servicioHospitalId: string;
-  paciente: string | null;
-  nss: string | null;
-  codigo: string | null;
-  complemento: string;
-  cirujano: string | null;
-  duracionMin: number;
-  porAutorizar: AccionPorAutorizar | null;
-}
-export interface OficialMesa {
-  semana: string;
-  hospital: string;
-  ultimaImpresion: { id: string; en: string; por: string | null } | null;
-  cambiosDesde: number;
-  /** Zona de la unidad (1175). */
-  zona?: string | null;
-  filas: FilaOficial[];
-}
 /** Una cirugía en el acta (con su lugar y su hora). */
 export interface CirugiaActa {
   fecha: string;
@@ -319,6 +292,12 @@ export interface CirugiaActa {
   iniciales?: string;
   codigo: string | null;
   complemento: string;
+  /** 1257 (acta versión 2); faltan en las actas de antes. */
+  salaId?: string;
+  inicioMin?: number;
+  edad?: number | null;
+  cirujano?: string | null;
+  turnoCompleto?: boolean;
 }
 /** Lo que quedó en la cola, sin lugar. */
 export interface FueraActa {
@@ -336,6 +315,10 @@ export interface ActaMesa {
   actaId?: string | null;
   /** true: lo congelado al cerrar; false: la vista previa en vivo. */
   congelada?: boolean;
+  /** 2 desde 1257 (con anexo semanal); 1: de antes, se muestra e imprime como siempre. */
+  version?: number;
+  /** 1257: los turnos que abren en los días que reparte. Lo que no está, cerrado. */
+  turnos?: { fecha: string; salaId: string; turno: Turno }[];
   encabezado: {
     hospital: string;
     numero: string | null;
@@ -394,6 +377,8 @@ export interface AvisoMesa {
   solicitudId: string | null;
   /** Al moderador: piden algo después del cierre y aún espera. */
   porAutorizar: boolean;
+  /** El de las 14:00 (`mesa_oficial`, 1247): el primer día por liberar. */
+  dia?: string | null;
 }
 export interface HorarioConfigurado {
   jornada: Jornada;

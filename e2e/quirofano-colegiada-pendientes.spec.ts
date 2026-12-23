@@ -237,6 +237,11 @@ test.describe("el médico de la colegiada anota sus cirugías sin fecha", () => 
     const edad = Number(e.hoy.slice(0, 4)) - 1980;
     await expect(emb.getByLabel(/^Edad/)).toHaveValue(String(edad));
     await expect(emb.locator("[data-pista-agregado]")).toContainText(`${edad} años aprox.`);
+    // 1244: de dónde sale el paciente (un toque; en cama, además su número).
+    await expect(emb.locator("[data-falta]")).toHaveText("Falta cama o externo");
+    await emb.getByRole("button", { name: "En cama" }).click();
+    await expect(emb.locator("[data-falta]")).toHaveText("Falta la cama");
+    await emb.getByLabel("Número de cama").fill("218");
     await siguiente.click();
     // Paso 2: diagnóstico y operación con los buscadores de siempre.
     await emb.locator('[data-buscador-cie="cie10"] input[role="combobox"]').fill("N20");
@@ -293,6 +298,7 @@ test.describe("el médico de la colegiada anota sus cirugías sin fecha", () => 
     await emb.getByLabel("Nombre completo").fill("Paciente Prueba Anotada Dos");
     await emb.getByLabel(/^NSS/).fill(nssFicticio());
     await emb.getByLabel("Agregado").fill("2M1990ES");
+    await emb.getByRole("button", { name: "Externo" }).click();
     await siguiente.click();
     await emb.locator('[data-buscador-cie="cie10"] input[role="combobox"]').fill("N20");
     await page

@@ -1,5 +1,5 @@
 /*
- * Mesa de la colegiada · vista previa de la programación oficial y del acta (P4). La hoja
+ * Mesa de la colegiada · vista previa del acta (P4) y tarjeta de la programación oficial. La hoja
  * («papel») imita el impreso: tipografía de lectura, rejilla fina, nada se recorta (los textos
  * largos dan vuelta) y en el teléfono cada renglón se apila. Claro y oscuro con los tokens.
  */
@@ -58,74 +58,6 @@
   margin-right: 4px;
   color: var(--color-texto-secundario);
   font-variant-numeric: tabular-nums;
-}
-
-/* Renglones de la oficial: tabla en pantallas anchas; bloque apilado en el teléfono. */
-.mesa-of-tabla {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-.mesa-of-fila {
-  display: grid;
-  grid-template-columns:
-    minmax(6.4rem, 0.9fr) 3rem 6.6rem 4.4rem 3.6rem minmax(0, 1.2fr) minmax(0, 1.6fr)
-    minmax(0, 1fr);
-  gap: 0 10px;
-  align-items: baseline;
-  padding: 6px 4px;
-  border-bottom: 1px solid var(--color-separador);
-  font-size: 0.9375rem;
-}
-.mesa-of-fila > * {
-  min-width: 0;
-  overflow-wrap: break-word;
-}
-/* El nombre de la sala se corta entre palabras, nunca a media palabra («Quirófano de Cirugía…»). */
-.mesa-of-fila > [data-col="sala"] {
-  overflow-wrap: break-word;
-  hyphens: manual;
-}
-.mesa-of-fila[data-cabeza] {
-  color: var(--color-texto-secundario);
-  font-size: 0.8125rem;
-  font-weight: 600;
-}
-.mesa-of-fila .num {
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-@media (max-width: 899px) {
-  .mesa-of-fila {
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 2px 10px;
-  }
-  .mesa-of-fila[data-cabeza] {
-    display: none;
-  }
-  .mesa-of-fila > [data-col="lugar"] {
-    grid-column: 1;
-    font-weight: 600;
-  }
-  .mesa-of-fila > [data-col="horario"] {
-    grid-column: 2;
-    grid-row: 1;
-    text-align: right;
-  }
-  .mesa-of-fila > [data-col]:not([data-col="lugar"], [data-col="horario"]) {
-    grid-column: 1 / -1;
-  }
-  .mesa-of-fila > [data-col="sala"],
-  .mesa-of-fila > [data-col="turno"],
-  .mesa-of-fila > [data-col="tsala"],
-  .mesa-of-fila > [data-col="servicio"] {
-    display: none;
-  }
-}
-@media (min-width: 900px) {
-  .mesa-of-fila > [data-col="lugar"] {
-    display: none;
-  }
 }
 
 /* La semana del acta en bloques. */
@@ -236,4 +168,134 @@
   flex-direction: column;
   min-width: 0;
   overflow-wrap: break-word;
+}
+
+/* El acta con su anexo semanal, para leer (versión 2). Todo da vuelta; nada se corta. */
+.mesa-acta2 {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  max-width: 820px;
+  min-width: 0;
+  margin: 0 auto;
+  overflow-wrap: break-word;
+}
+.mesa-acta2 > header h3 {
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+.mesa-acta2 > header b {
+  color: var(--color-texto-secundario);
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+.mesa-acta2 > header p,
+.mesa-acta2 .nada {
+  color: var(--color-texto-secundario);
+  font-size: 0.9375rem;
+}
+.mesa-acta2 .nada {
+  padding: 2px 0 10px;
+}
+.mesa-acta2 > section {
+  padding: 4px 16px 6px;
+  border-radius: var(--radius-lg);
+  background: var(--color-superficie);
+  box-shadow: 0 0 0 1px var(--color-separador);
+}
+.mesa-acta2 h4 {
+  padding: 10px 0 5px;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.mesa-acta2 h5 {
+  padding: 8px 0 3px;
+  color: var(--color-texto-secundario);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.mesa-acta2 li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 0;
+  border-top: 0.5px solid var(--color-separador);
+}
+.mesa-acta2 li > span {
+  min-width: 0;
+}
+.mesa-acta2 li > span:nth-child(2) {
+  flex: none;
+  max-width: 42%;
+  color: var(--color-texto-secundario);
+  font-size: 0.9375rem;
+  text-align: right;
+}
+.mesa-acta2 li > span[data-tono="si"] {
+  color: var(--color-verde-texto);
+  font-weight: 600;
+}
+.mesa-acta2 li > span[data-tono="no"] {
+  color: var(--color-rojo-texto);
+  font-weight: 600;
+}
+.mesa-acta2 small {
+  display: block;
+  color: var(--color-texto-secundario);
+  font-size: 0.875rem;
+}
+.mesa-acta2 .cod {
+  margin-right: 5px;
+  color: var(--color-texto-secundario);
+  font-variant-numeric: tabular-nums;
+}
+.mesa-acta2 .mesa-firmas {
+  padding-bottom: 12px;
+}
+.mesa-acta2 details {
+  border-top: 0.5px solid var(--color-separador);
+}
+.mesa-acta2 details[open] {
+  padding-bottom: 8px;
+}
+.mesa-acta2 summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  cursor: pointer;
+  list-style: none;
+}
+.mesa-acta2 summary::-webkit-details-marker {
+  display: none;
+}
+.mesa-acta2 summary b {
+  min-width: 0;
+  font-weight: 600;
+}
+.mesa-acta2 summary span {
+  flex: none;
+  margin-left: auto;
+  color: var(--color-texto-secundario);
+}
+.mesa-acta2 summary svg {
+  flex: none;
+  color: var(--color-texto-terciario);
+  transition: transform var(--duracion-rapida) ease-out;
+}
+.mesa-acta2 details[open] > summary svg {
+  transform: rotate(180deg);
+}
+.mesa-acta2 summary:focus-visible {
+  outline: 2.5px solid var(--color-foco);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mesa-acta2 summary svg {
+    transition: none;
+  }
 }

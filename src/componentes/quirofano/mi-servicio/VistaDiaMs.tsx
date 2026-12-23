@@ -6,13 +6,7 @@ import { hhmm } from "@/lib/dominio/quirofano/mesa/cadena";
 import { rotuloTurno } from "@/lib/dominio/quirofano/mesa/horario";
 import { diaCortoTitulo, fechaTitulo, jornadaDeFecha, plural } from "../mesa/util";
 import { useMiServicio } from "./contexto";
-import {
-  CambiosDelDiaMs,
-  EstadoDelDia,
-  hayQuePublicar,
-  HojaDelDiaMs,
-  HojasQuirurgicasMs,
-} from "./DiaPublicacion";
+import { CambiosDelDiaMs, EstadoDelDia, HojaDelDiaMs, HojasQuirurgicasMs } from "./DiaPublicacion";
 import { FranjaColegiada } from "./FranjaColegiada";
 import { EtiquetaOfrecido } from "./prestamos/Etiquetas";
 import { TurnoMs } from "./TurnoMs";
@@ -25,11 +19,12 @@ const en = (col: number | string, fila: number | string): CSSProperties => ({
 
 /**
  * Día: los días de la semana arriba (con su número de cirugías), la franja del día (Tentativa o
- * Publicada, «Hoja del día», «Hojas quirúrgicas», «Publicar») y la rejilla: los turnos que abre
+ * Publicada —lo publica la colegiada al liberar la programación oficial—, «Hoja del día» y «Hojas
+ * quirúrgicas») y la rejilla: los turnos que abre
  * el día en columnas (divididos por una línea) y una tarjeta por sala propia; el chip grande lleva nombre, edad, código,
  * procedimiento y lo que falta. Abajo, «En la colegiada» en lectura.
  */
-export function VistaDiaMs({ alPublicar }: { alPublicar(fecha: string): void }) {
+export function VistaDiaMs() {
   const m = useMiServicio();
   const l = m.lectura!;
   const f = l.dias.includes(m.dia) ? m.dia : l.dias[0];
@@ -205,18 +200,6 @@ export function VistaDiaMs({ alPublicar }: { alPublicar(fecha: string): void }) 
               </button>
             }
           />
-        ) : null}
-        {m.puede && !pasado && hayQuePublicar(publicacion, r.cirugias) ? (
-          <button
-            type="button"
-            className="ms-boton"
-            data-primario
-            data-publicar={f}
-            onClick={() => alPublicar(f)}
-          >
-            <Icono nombre="enviar" tamano={16} />
-            {publicada ? "Publicar cambios" : "Publicar"}
-          </button>
         ) : null}
       </div>
       <CambiosDelDiaMs fecha={f} publicacion={publicacion} puede={m.puede} />

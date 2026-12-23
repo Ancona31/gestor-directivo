@@ -7,6 +7,7 @@ import { EnlaceTransicion } from "@/componentes/ui/navegacion-transicion";
 import { RUTA_CONFIGURACION_MESA_COLEGIADA } from "@/lib/navegacion/configuracion";
 import { abrevTurno, rotuloTurno } from "@/lib/dominio/quirofano/mesa/horario";
 import type { FaseMesa } from "@/lib/dominio/quirofano/mesa/tipos";
+import { veLasCirugias } from "./CirugiasSemana";
 import { useMesa } from "./contexto";
 import { BotonPresentes } from "./junta/BotonPresentes";
 import { PASOS_JUNTA, enJunta } from "./PanelModerador";
@@ -159,8 +160,10 @@ export function BarraMesa({
   }));
   const opciones: { v: VistaMesaUi; t: string; pista: string }[] = [
     ...(m.moderador
-      ? [{ v: "todos" as const, t: "Todos", pista: "Los servicios lado a lado" }]
-      : []),
+      ? [{ v: "todos" as const, t: "Todos", pista: "Las cirugías de todos los servicios" }]
+      : veLasCirugias(lectura)
+        ? [{ v: "todos" as const, t: "Cirugías", pista: "Todas las cirugías de tu servicio" }]
+        : []),
     { v: "dia", t: "Día", pista: "Un día, salas y turnos en grande" },
     { v: "semana", t: "Semana", pista: "Lunes a domingo lado a lado" },
     { v: "mes", t: "Mes", pista: "Espacios libres de cada día" },
