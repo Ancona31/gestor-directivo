@@ -305,26 +305,16 @@ begin
   assert pg_temp.error_de(format('select app.mesa_cirugias(%L)', pg_temp.d(0))) like '42501:%';
 end $$;
 
--- Con la columna de 1252 (programación oficial), la que anotó el servicio: externo o su cama.
-reset role;
-create or replace function pg_temp.poner_procedencia(prog uuid, v text) returns void
-language plpgsql security definer as $$
-begin
-  execute format('update public.cirugias_otros_servicios set procedencia = %L where id = %L', v,
-                 (select p.cirugia_otro_id from public.programaciones_quirofano p where p.id = prog));
-end $$;
-alter table public.cirugias_otros_servicios add column if not exists procedencia text;
-grant execute on all functions in schema pg_temp to public;
-set local role authenticated;
+-- La que anota el moderador (1244): la cama, o externo.
 do $$
 declare
   x jsonb;
 begin
-  perform pg_temp.como(pg_temp.u('da'));
-  perform pg_temp.poner_procedencia(pg_temp.k('q1'), 'Cama 302 B');
+  perform pg_temp.cuenta(pg_temp.u('f1'));
+  perform app.fn_mesa_poner_procedencia(pg_temp.k('q1'), 'Cama 302');
   x := pg_temp.fila(app.mesa_cirugias(pg_temp.d(0)), pg_temp.k('q1'));
-  assert x ->> 'procedencia' = 'piso' and x ->> 'cama' = '302 B', x::text;
-  perform pg_temp.poner_procedencia(pg_temp.k('q1'), 'Externo');
+  assert x ->> 'procedencia' = 'piso' and x ->> 'cama' = '302', x::text;
+  perform app.fn_mesa_poner_procedencia(pg_temp.k('q1'), 'Externo');
   x := pg_temp.fila(app.mesa_cirugias(pg_temp.d(0)), pg_temp.k('q1'));
   assert x ->> 'procedencia' = 'externa' and x -> 'cama' = 'null'::jsonb, x::text;
 end $$;

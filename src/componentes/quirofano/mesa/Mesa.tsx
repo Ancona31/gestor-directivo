@@ -57,6 +57,7 @@ import { FichaCirugia } from "./FichaCirugia";
 import { HojaCola } from "./HojaCola";
 import { HojaPedirLugar } from "./HojaPedirLugar";
 import { BotonOficial } from "./impresos/BotonOficial";
+import { AvisoOficial } from "./oficial/AvisoOficial";
 import { PanelBandeja, pendientesDeBandeja } from "./PanelBandeja";
 import { PanelJefe } from "./PanelJefe";
 import { TiraColas } from "./PanelColas";
@@ -777,6 +778,7 @@ function MesaEscritorio({
             </>
           }
         />
+        {moderador ? <AvisoOficial clave={lectura.generadoEn} zona={zona} /> : null}
         <AvisosMesa
           lectura={lectura}
           alAbrirBandeja={

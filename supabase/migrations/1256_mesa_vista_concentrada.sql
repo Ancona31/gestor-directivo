@@ -8,10 +8,9 @@
 --    suspendió (la programación liberada con su registro de suspensión vigente). Lo desprogramado,
 --    cancelado o anulado no sale.
 --  · Diagnóstico y procedimiento: el código y lo que escribió el médico; nunca el nombre del catálogo.
---  · Procedencia: de Argus, la de la cirugía (piso, externa o urgencia). De un servicio sin Argus, lo que
---    diga su registro: «Externo» o «Cama 302» en cirugias_otros_servicios.procedencia (1252, de la
---    programación oficial). Se lee con to_jsonb para no depender de que esa columna ya exista: mientras
---    no esté, o si el servicio no la anotó, nula («Sin dato»). No se infiere.
+--  · Procedencia (app.mesa_procedencia, 1244: «Cama 218» o «Externo»): con cama, piso; de un servicio sin
+--    Argus, la de su formulario. En Argus, la urgencia sigue siendo urgencia, y quien se operó desde piso
+--    conserva su cama aunque ya haya egresado. Sin anotar, nula («Sin dato»): no se infiere.
 --  · Turno completo: la regla única (app.mesa_horas: marcado, o una sola cirugía que lo llena).
 --
 -- Varias unidades: la sesión en la primera línea; cada búsqueda filtra por su unidad.
@@ -85,6 +84,8 @@ begin
     left join public.colegiada_solicitudes_cambio so
       on so.unidad_id = v_unidad and so.programacion_id = p.id and so.estado = 'pendiente' and so.mesa
     cross join lateral (
+      select app.mesa_procedencia(x) as texto from public.programaciones_quirofano x where x.id = p.id) pr
+    cross join lateral (
       select pa.nombre_completo as nombre, pa.nss::text as nss, pa.agregado::text as agregado,
              coalesce(pa.sexo::text, substring(pa.agregado::text from '^[0-9]([MF])')) as sexo,
              app.quirofano_edad(pa.id, p.fecha, coalesce(e.edad_al_ingreso,
@@ -94,7 +95,8 @@ begin
              coalesce(nullif(btrim(c.diagnostico_texto), ''), e.diagnostico_texto) as diagnostico,
              c.procedimiento_planeado_cie9::text as cie9, c.procedimiento_planeado_texto as procedimiento,
              (select y.nombre_completo from public.personal y where y.id = c.cirujano_id and y.unidad_id = v_unidad) as cirujano,
-             c.origen::text as procedencia, e.cama::text as cama, c.estado = 'realizada' as operada
+             case when c.origen <> 'urgencia' and pr.texto ~ '^Cama ' then 'piso' else c.origen::text end as procedencia,
+             e.cama::text as cama, c.estado = 'realizada' as operada
         from public.cirugias c
         join public.pacientes pa on pa.id = c.paciente_id and pa.unidad_id = v_unidad
         left join public.estancias e on e.id = c.estancia_id and e.unidad_id = v_unidad
@@ -102,9 +104,8 @@ begin
       union all
       select o.paciente_nombre, o.nss, o.agregado, substring(o.agregado from '^[0-9]([MF])'), o.edad::integer,
              o.diagnostico_cie10, o.diagnostico_texto, o.procedimiento_cie9, o.procedimiento_texto, o.cirujano_nombre,
-             case when to_jsonb(o) ->> 'procedencia' = 'Externo' then 'externa'
-                  when to_jsonb(o) ->> 'procedencia' ~ '^Cama ' then 'piso' end,
-             substring(to_jsonb(o) ->> 'procedencia' from '^Cama (.+)$'), false
+             case when pr.texto = 'Externo' then 'externa' when pr.texto ~ '^Cama ' then 'piso' end,
+             substring(pr.texto from '^Cama (.+)$'), false
         from public.cirugias_otros_servicios o
        where o.id = p.cirugia_otro_id and o.unidad_id = v_unidad
     ) d;
