@@ -67,9 +67,6 @@
 .mst[data-ms-modo="plegable"] .mst-nav {
   margin-left: 0;
 }
-.mst[data-ms-modo="telefono"] .mst-nav .mt-ib {
-  width: 38px;
-}
 .mst-rango {
   font-size: 17px;
   font-weight: 650;
@@ -142,33 +139,6 @@
 }
 .mst-error {
   margin: 8px 16px 0;
-}
-
-/* Abajo, en el teléfono: «Por programar», «Urgencias» y «Colegiada» en su propia franja. */
-.mst-flotantes {
-  display: flex;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  flex: none;
-  padding: 8px 12px 10px;
-  border-top: 0.5px solid var(--mst-borde);
-  background: color-mix(in srgb, var(--color-fondo) 90%, transparent);
-}
-.mst-flotantes .mst-pill,
-.mst-flotantes .qy-pill {
-  min-height: 44px;
-  padding: 0 11px;
-  border-radius: 22px;
-  font-size: 14px;
-  background: var(--color-superficie-elevada);
-  box-shadow:
-    var(--shadow-flotante),
-    0 0 0 0.5px var(--color-separador);
-}
-.mst-flotantes .mst-pill[data-tono="acento"] {
-  background: var(--color-acento-solido);
-  color: var(--color-sobre-acento);
 }
 
 /* ── Selector de días, banda del día, avisos ──────────────────────────── */
@@ -502,7 +472,6 @@
   color: var(--color-texto-secundario);
 }
 .mst-chip[data-tam="semana"] ~ .mst-celda[data-tipo="mas"],
-.mst-sturno .mst-celda[data-tipo="mas"],
 .mst-rj-cel .mst-celda[data-tipo="mas"] {
   justify-content: center;
 }
@@ -628,36 +597,6 @@
 }
 .mst-col .mst-chip-n b {
   color: var(--color-texto);
-}
-
-/* ── Semana en el teléfono ────────────────────────────────────────────── */
-.mst-ssala {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding-top: 8px;
-  border-top: 0.5px solid var(--mst-borde);
-}
-.mst-ssala-n {
-  font-size: 15px;
-  font-weight: 650;
-  color: var(--color-texto-secundario);
-}
-.mst-sturnos {
-  display: grid;
-  grid-template-columns: repeat(var(--nt, 2), minmax(0, 1fr));
-  gap: 8px;
-}
-.mst-sturno {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-}
-.mst-sturno-h {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--color-texto-terciario);
 }
 
 /* ── Semana en el plegable: rejilla con la columna de salas fija ──────── */
@@ -876,56 +815,6 @@
 .mst-hoja * {
   min-width: 0;
 }
-.mst-q {
-  min-height: 64px;
-}
-.mst-q-n {
-  font-size: 16px;
-  overflow-wrap: anywhere;
-}
-.mst-q-n b {
-  font-weight: 650;
-}
-.mst-q-n small {
-  color: var(--color-texto-terciario);
-  font-size: 13px;
-}
-.mst-q-3 {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 8px;
-  color: var(--color-texto-secundario);
-  font-size: 13px;
-}
-.mst-q-marcas {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-.mst-mk {
-  padding: 0 6px;
-  border-radius: 6px;
-  border: 1px solid var(--color-naranja-borde, var(--color-naranja));
-  background: var(--color-naranja-suave);
-  color: var(--color-naranja-texto);
-  font-size: 11.5px;
-  font-weight: 650;
-  line-height: 18px;
-}
-.mst-mk-ic {
-  display: inline-grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 7px;
-  background: var(--color-naranja-suave);
-  color: var(--color-naranja-texto);
-}
-.mst-q-sub {
-  color: var(--color-texto-terciario);
-  font-size: 12.5px;
-}
 .mst-cod {
   font-weight: 650;
   font-variant-numeric: tabular-nums;
@@ -939,7 +828,7 @@
 }
 .mst-tab {
   flex: 1 1 auto;
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 10px;
   border-radius: 10px;
   font-size: 14px;
@@ -956,59 +845,6 @@
   background: var(--color-superficie);
   box-shadow: 0 1px 4px color-mix(in srgb, #000 12%, transparent);
   font-weight: 650;
-}
-.mst-fl {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
-.mst-fl > span {
-  color: var(--color-texto-terciario);
-  font-size: 13px;
-  margin-right: 2px;
-}
-.mst-fb {
-  min-height: 36px;
-  padding: 0 13px;
-  border-radius: 18px;
-  background: var(--color-relleno);
-  font-size: 14px;
-  font-weight: 600;
-  transition: transform var(--duracion-instante, 100ms) var(--ease-salida);
-}
-.mst-fb:active {
-  transform: scale(0.96);
-}
-.mst-fb[aria-pressed="true"] {
-  background: var(--color-texto);
-  color: var(--color-fondo);
-}
-.mst-est-f {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.mst-req {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.mst-req > b {
-  color: var(--color-texto-secundario);
-  font-size: 13px;
-  font-weight: 600;
-}
-.mst-acs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding-top: 4px;
-}
-.mst-acs-par {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 8px;
 }
 .mst-ley {
   display: flex;
@@ -1030,6 +866,18 @@
 }
 .mst-ley-m[data-estado="suspendida"] {
   --mst-c: var(--color-rojo);
+}
+.mst-ley-m[data-turno="matutino"] {
+  border-color: transparent;
+  background: var(--qt-m);
+}
+.mst-ley-m[data-turno="vespertino"] {
+  border-color: transparent;
+  background: var(--qt-v);
+}
+.mst-ley-m[data-turno="nocturno"] {
+  border-color: transparent;
+  background: var(--qt-n);
 }
 .mst-ley-m[data-estado="libre"] {
   --mst-c: var(--color-verde);
@@ -1084,6 +932,242 @@ body[data-ms-arrastrando] .mst-rj {
   text-align: right;
 }
 
-.mst-ssala-n .ms-etq {
-  margin-left: 8px;
+/* ── Teléfono: de orilla a orilla (las piezas vienen de quirofano/telefono) ── */
+.qy-pantalla:has(> .mst[data-ms-modo="telefono"]) {
+  padding: var(--zona-superior) 0 0;
+}
+.mst[data-ms-modo="telefono"] > .qt-linea .ms-etq {
+  margin: 0;
+}
+.mst .qt-pie .qy-pill {
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 14px;
+  color: var(--color-acento);
+  font-size: 14px;
+}
+.mst .qt-toma .mesa-tc,
+.mst .qt-toma .mesa-paso {
+  background: var(--color-superficie);
+}
+.mst .qt-toma .mesa-tc[aria-checked="true"] {
+  background: var(--color-acento-solido);
+  color: var(--color-sobre-acento);
+}
+.mst .mesa-tc,
+.mst .qt-toma .qt-toma-c > button {
+  min-height: 44px;
+}
+:is(.mst, .mst-hoja) .mesa-paso {
+  padding: 0;
+  border-radius: 14px;
+}
+:is(.mst, .mst-hoja) .mesa-paso button {
+  width: 44px;
+  height: 44px;
+}
+.mst-apartado {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 13px;
+  background: var(--color-relleno);
+  color: var(--color-texto-secundario);
+  font-size: 13px;
+}
+.mst-apartado svg {
+  flex: none;
+}
+
+/* La cola: un renglón por paciente, con su asa */
+.mst-cola-o {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+.mst-cola-o > span {
+  color: var(--color-texto-secundario);
+  font-size: 13px;
+}
+.mst-orden {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.mst-liga {
+  min-height: 44px;
+  padding: 0 6px;
+  color: var(--color-acento);
+  font-size: 14px;
+  font-weight: 600;
+}
+.mst-it {
+  border-radius: 16px;
+  background: var(--color-superficie-elevada);
+  box-shadow: 0 0 0 0.5px var(--mt-borde, var(--color-separador));
+}
+.mst-it-f {
+  display: flex;
+  align-items: stretch;
+}
+.mst-it-c {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+  min-height: 56px;
+  padding: 9px 12px 10px 13px;
+  border-radius: 16px;
+  color: var(--color-texto);
+  font-size: 14px;
+  line-height: 1.32;
+  text-align: left;
+  overflow-wrap: break-word;
+  transition: transform var(--duracion-instante, 100ms) var(--ease-salida);
+}
+.mst-it-c:not(:disabled):active {
+  transform: scale(0.985);
+}
+.mst-it-c:disabled {
+  color: var(--color-texto-secundario);
+  cursor: default;
+}
+.mst-it-n {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.mst-it-n b {
+  font-size: 16px;
+  font-weight: 650;
+}
+.mst-it-n .mst-it-du {
+  flex: none;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+}
+.mst-it-d,
+.mst-it-w {
+  color: var(--color-texto-secundario);
+}
+.mst-it-w {
+  font-size: 13px;
+}
+.mst-it-p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 4px;
+}
+.mst-it-asa {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  color: var(--color-texto-terciario);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.mst-it-c[data-ms-lado="antes"] {
+  box-shadow: 0 -3px 0 var(--color-acento-solido);
+}
+.mst-it-c[data-ms-lado="despues"] {
+  box-shadow: 0 3px 0 var(--color-acento-solido);
+}
+
+/* La ficha: la cirugía, sus acciones y lo demás plegado */
+.mst-tarj {
+  overflow: hidden;
+  border-radius: 18px;
+  background: var(--color-superficie-elevada);
+  box-shadow: 0 0 0 0.5px var(--mt-borde, var(--color-separador));
+}
+.mst-cir {
+  display: grid;
+  gap: 2px;
+  padding: 12px 14px;
+  font-size: 15px;
+}
+.mst-cir > span:first-child:not(.mst-it-p),
+.mst-cir small {
+  color: var(--color-texto-secundario);
+}
+.mst-cir b {
+  font-size: 17px;
+  font-weight: 650;
+}
+.mst-cir small {
+  font-size: 13px;
+}
+.mst-acc {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
+  gap: 8px;
+}
+.mst-acc button {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 3px;
+  width: 100%;
+  min-height: 62px;
+  padding: 4px 2px;
+  border-radius: 16px;
+  background: var(--color-superficie-elevada);
+  box-shadow: 0 0 0 0.5px var(--mt-borde, var(--color-separador));
+  color: var(--color-acento);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  transition: transform var(--duracion-instante, 100ms) var(--ease-salida);
+}
+.mst-acc button:active {
+  transform: scale(0.96);
+}
+.mst-acc button[data-tono="solido"] {
+  background: var(--color-acento-solido);
+  color: var(--color-sobre-acento);
+}
+.mst-acc button:disabled {
+  opacity: 0.5;
+}
+.mst-fil {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  width: 100%;
+  min-height: 52px;
+  padding: 4px 14px;
+  font-size: 15px;
+  text-align: left;
+}
+.mst-fil + .mst-fil {
+  border-top: 0.5px solid var(--color-separador);
+}
+.mst-mas {
+  display: grid;
+  gap: 4px;
+  padding: 0 14px 12px;
+}
+.mst-mas[hidden] {
+  display: none;
+}
+.mst-pend {
+  display: grid;
+  gap: 8px;
+}
+.mst-pend h3 {
+  color: var(--color-texto-secundario);
+  font-size: 13px;
+  font-weight: 650;
 }

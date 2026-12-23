@@ -21,6 +21,8 @@ export interface PropsHojaPrestar {
   espacio: number;
   /** Fuera del tablero (sin `useMiServicio`): la semana de donde salen reglas, fase y hoy. */
   lectura?: LecturaMiServicio | null;
+  /** Al pie de una hoja: los botones y un renglón, sin recuadro. */
+  compacta?: boolean;
   /** Al prestar bien (p. ej., cerrar «Elige la cirugía»). */
   alHecho?: () => void;
 }
@@ -32,7 +34,13 @@ export interface PropsHojaPrestar {
  * la junta abierta (lo dice). Dentro del tablero va por `ejecutar` de «Mi servicio» (con «Deshacer»);
  * suelta, llama a la acción y refresca.
  */
-export function HojaPrestar({ turno, espacio, lectura: lecturaProp, alHecho }: PropsHojaPrestar) {
+export function HojaPrestar({
+  turno,
+  espacio,
+  lectura: lecturaProp,
+  compacta = false,
+  alHecho,
+}: PropsHojaPrestar) {
   const ms = useContext(ContextoMs);
   const router = useRouter();
   const lectura = lecturaProp ?? ms?.lectura ?? null;
@@ -92,6 +100,7 @@ export function HojaPrestar({ turno, espacio, lectura: lecturaProp, alHecho }: P
   return (
     <section
       className="ms-prestar"
+      data-compacta={compacta || undefined}
       data-ms-prestar={`${turno.salaId}|${turno.fecha}|${turno.turno}|${espacio}`}
       aria-label="Prestar a la mesa de la colegiada"
     >
@@ -120,8 +129,9 @@ export function HojaPrestar({ turno, espacio, lectura: lecturaProp, alHecho }: P
         ) : null}
       </div>
       <p>
-        Queda libre en la mesa de la colegiada; el primero que lo aparte se lo queda. Lo recuperas
-        mientras nadie lo tome.
+        {compacta
+          ? "Queda libre en la mesa; lo recuperas mientras nadie lo tome."
+          : "Queda libre en la mesa de la colegiada; el primero que lo aparte se lo queda. Lo recuperas mientras nadie lo tome."}
         {!motivoEspacio && cual !== null && cual !== espacio
           ? ` Se presta el espacio ${cual}, el último libre.`
           : ""}
