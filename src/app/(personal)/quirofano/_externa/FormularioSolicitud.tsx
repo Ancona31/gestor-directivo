@@ -72,7 +72,7 @@ import {
 import { PanelPedirMaterial, rutaDelVale, ValeDeMaterial } from "@/componentes/material";
 import { claveDeEnvio, SIN_CONEXION } from "@/componentes/material/fuentes";
 import { cargaDePedido, type PedidoBorrador } from "@/lib/material/pedido";
-import { siFallaLaAccion } from "@/lib/navegacion/acciones";
+import { fallaDeAccionCallada, siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { marcarValeImpreso, pedirMaterialDeSolicitud } from "../../_material/acciones";
 import { fuentesDePedir } from "../../_material/fuentes";
 import { Eleccion } from "./Eleccion";
@@ -301,7 +301,7 @@ export function FormularioSolicitud({
             <ValeDeMaterial
               ruta={rutaDelVale(vale)}
               paciente={enviada.paciente}
-              alImprimir={() => void marcarValeImpreso(vale).catch(() => undefined)}
+              alImprimir={() => void marcarValeImpreso(vale).catch(fallaDeAccionCallada)}
               disparador={
                 <Boton variante="gris" icono="imprimir" data-imprimir-solicitud="">
                   Imprimir solicitud

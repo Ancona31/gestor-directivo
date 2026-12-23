@@ -5,6 +5,7 @@ import { PanelPedirMaterial, rutaDelVale, ValeDeMaterial } from "@/componentes/m
 import { Boton, Icono } from "@/componentes/ui";
 import type { DestinoMaterial, MaterialPedido } from "@/lib/datos/material/pedido";
 import { folioDeVale, type PedidoMaterial } from "@/lib/material/pedido";
+import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import { marcarValeImpreso, pedirMaterial } from "./acciones";
 import { fuentesDePedir } from "./fuentes";
 
@@ -98,7 +99,7 @@ export function PanelConVale({
                     ruta={rutaDelVale(destino)}
                     paciente={paciente}
                     alImprimir={() => {
-                      void marcarValeImpreso(destino).catch(() => undefined);
+                      void marcarValeImpreso(destino).catch(fallaDeAccionCallada);
                       alImprimir?.();
                     }}
                     disparador={

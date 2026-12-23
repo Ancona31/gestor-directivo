@@ -50,7 +50,7 @@ import { solicitarUrgencia } from "@/lib/servidor/quirofano/urgencias";
 import { PanelPedirMaterial, rutaDelVale, ValeDeMaterial } from "@/componentes/material";
 import { claveDeEnvio, SIN_CONEXION } from "@/componentes/material/fuentes";
 import { cargaDePedido, type PedidoBorrador } from "@/lib/material/pedido";
-import { siFallaLaAccion } from "@/lib/navegacion/acciones";
+import { fallaDeAccionCallada, siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { completarPedido, marcarValeImpreso } from "../../_material/acciones";
 import { fuentesDePedir } from "../../_material/fuentes";
 import { Eleccion } from "../_externa/Eleccion";
@@ -225,7 +225,7 @@ export function FormularioUrgencia({
             ruta={rutaDelVale({ cirugiaId: u.cirugiaId })}
             paciente={u.paciente.nombre}
             alImprimir={() =>
-              void marcarValeImpreso({ cirugiaId: u.cirugiaId }).catch(() => undefined)
+              void marcarValeImpreso({ cirugiaId: u.cirugiaId }).catch(fallaDeAccionCallada)
             }
             disparador={
               <BotonImprimir

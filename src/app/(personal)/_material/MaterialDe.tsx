@@ -4,6 +4,7 @@ import { useState } from "react";
 import { rutaDelVale, TarjetaMaterial } from "@/componentes/material";
 import type { DestinoMaterial } from "@/lib/datos/material/pedido";
 import type { PedidoMaterial } from "@/lib/material/pedido";
+import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import { leerPedido, marcarOpcion, marcarValeImpreso } from "./acciones";
 import { PanelConVale, type ParaQuien } from "./PanelConVale";
 
@@ -59,7 +60,7 @@ export function MaterialDe({
         paciente={quien.paciente}
         rutaVale={rutaDelVale(destino)}
         alImprimirVale={() => {
-          void marcarValeImpreso(destino).catch(() => undefined);
+          void marcarValeImpreso(destino).catch(fallaDeAccionCallada);
           yaImpreso();
         }}
         alPedir={soloLectura ? undefined : () => setAbierto(true)}
