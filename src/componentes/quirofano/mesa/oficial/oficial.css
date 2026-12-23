@@ -92,6 +92,14 @@
   background: var(--color-material-barra);
   backdrop-filter: blur(18px) saturate(190%);
 }
+/* Con la barra de pestañas flotando abajo, la acción va encima de ella (y no detrás). */
+body:has(.borde-pestanas) .po-pie {
+  bottom: calc(80px + env(safe-area-inset-bottom));
+  margin-right: 8px;
+  margin-left: 8px;
+  padding: 8px;
+  border-radius: 34px;
+}
 .po-pie .po-accs > :last-child {
   flex: 1;
 }

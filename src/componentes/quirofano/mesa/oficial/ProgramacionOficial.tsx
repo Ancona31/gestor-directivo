@@ -391,10 +391,10 @@ export function ProgramacionOficial({
           alCerrar={() => setDetalle(null)}
         />
       ) : null}
-      {papel ? <HojaPapel key={papel.n} pedido={papel} lectura={l} fecha={f} /> : null}
+      {papel ? <HojaPapel key={`papel-${papel.n}`} pedido={papel} lectura={l} fecha={f} /> : null}
       {aviso ? (
         <Notificacion
-          key={aviso.n}
+          key={`aviso-${aviso.n}`}
           visible
           alCerrar={() => setAviso(null)}
           titulo={aviso.texto}

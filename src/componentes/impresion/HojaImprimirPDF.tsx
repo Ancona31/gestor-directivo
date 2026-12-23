@@ -235,8 +235,12 @@ export function HojaImprimirPDF({
   useEffect(() => {
     solos.current = { abrir, entregar };
   });
+  // Una sola vez: si Next oculta y vuelve a mostrar la pantalla, los efectos corren de nuevo.
+  const yaAbrio = useRef(false);
   useEffect(() => {
-    if (abrirAlMontar) solos.current.abrir();
+    if (!abrirAlMontar || yaAbrio.current) return;
+    yaAbrio.current = true;
+    solos.current.abrir();
   }, [abrirAlMontar]);
   const yaImprimio = useRef(false);
   useEffect(() => {
