@@ -374,3 +374,80 @@ test("la solicitud de consulta externa arma el pedido con el panel", async ({ pa
   };
   await enCadaMedida(browser, page, "30-solicitud", armar, '[data-campo="material"]');
 });
+
+test("la urgencia arma el pedido con el panel; si el pedido falla, no se duplica", async ({
+  page,
+  browser,
+}) => {
+  const e = await sembrarMiServicio();
+  ampliarDispositivos(e.servicioId);
+  await page.goto(`/e/${await crearEnlacePersona(e.servicioId, e.j.residente)}`);
+  await expect(page).toHaveURL(/\/hoy$/);
+  const nombre = `Paciente Prueba Urgencia Material ${Date.now() % 100000}`;
+  const cie = async (p: Page, catalogo: "CIE-10" | "CIE-9", texto: string, codigo: string) => {
+    await p.getByRole("combobox", { name: new RegExp(`código ${catalogo}`) }).fill(texto);
+    await p.getByRole("option").filter({ hasText: codigo }).first().click();
+    const complemento = p
+      .locator(`[data-buscador-cie="${catalogo === "CIE-10" ? "cie10" : "cie9"}"]`)
+      .getByLabel("Complemento");
+    if (!(await complemento.inputValue()).trim()) await complemento.fill(`${texto} de prueba`);
+  };
+  const armar = async (p: Page, telefono: boolean) => {
+    await p.goto("/quirofano/urgencia");
+    const paciente = p.locator('[data-campo="nombre"]');
+    await expect(async () => {
+      if (telefono) await p.locator("[data-paciente-nuevo]").click({ timeout: 2000 });
+      else
+        await p
+          .getByRole("radiogroup", { name: "Paciente" })
+          .locator("label")
+          .filter({ hasText: /^Nuevo$/ })
+          .click({ timeout: 2000 });
+      await expect(paciente).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 30_000 });
+    await paciente.fill(nombre);
+    await p.locator("[data-pedir-material]").click();
+    await elegirSistema(p, "DHS", "Listo");
+    const caja = p.locator('[data-campo="material"]');
+    await expect(caja).toContainText("DHS");
+    await caja.scrollIntoViewIfNeeded();
+  };
+  await enCadaMedida(browser, page, "40-urgencia", armar, '[data-campo="material"]');
+
+  await armar(page, false);
+  await cie(page, "CIE-10", "fractura tibia", "S82");
+  await cie(page, "CIE-9", "fijador externo", "78.1");
+  await page.getByRole("button", { name: "Fractura expuesta" }).click();
+  await page.locator('[data-campo="cirujano"]').selectOption({ label: e.j.medicos[0] });
+  // Se corta la conexión justo al pedir el material: la segunda acción que manda «Guardar».
+  let acciones = 0;
+  await page.route("**/quirofano/urgencia", (ruta) => {
+    if (ruta.request().method() !== "POST" || ++acciones !== 2) return ruta.continue();
+    return ruta.abort();
+  });
+  await page.locator("[data-guardar-urgencia]").click();
+  const hecha = page.locator("[data-urgencia-registrada]");
+  await expect(hecha).toContainText("Falta completar el material", { timeout: 20_000 });
+  const pedidos = () =>
+    psql(`select count(distinct c.id) || '|' || count(o.id) from public.cirugias c
+            join public.pacientes p on p.id = c.paciente_id
+            left join public.solicitudes_material m on m.cirugia_id = c.id and m.anulada_en is null
+            left join public.solicitud_material_opciones o on o.solicitud_id = m.id
+           where p.nombre_completo = '${nombre}'`);
+  expect(pedidos()).toBe("1|0");
+  await page.locator("[data-reintentar-material]").click();
+  await cerrarVale(page);
+  expect(pedidos()).toBe("1|1");
+  await expect(hecha.locator("[data-imprimir-paquete]")).toBeVisible();
+  await expect(hecha.locator("[data-ver-vale]")).toContainText("DHS");
+
+  // En la lista de la guardia: su estado, y quien no es jefatura lo ve sin cambiarlo.
+  await page.locator("[data-listo]").click();
+  await page.locator("[data-boton-urgencias]").filter({ visible: true }).first().click();
+  const renglon = page.locator("[data-urgencia]").filter({ hasText: nombre });
+  await expect(renglon).toContainText("Solicitado");
+  await renglon.getByRole("button", { name: "Ver material" }).click();
+  await expect(tarjeta(page, "solicitado")).toContainText("no se pide confirmación");
+  await expect(page.getByRole("button", { name: "Imprimir el vale" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Cambiar el pedido" })).toHaveCount(0);
+});
