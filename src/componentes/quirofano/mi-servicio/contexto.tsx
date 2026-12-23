@@ -40,8 +40,10 @@ export interface OpcionesEjecutarMs {
   deshacer?: PasoDeshacer;
   /** Texto del aviso al salir bien (además de los avisos de la base). */
   exito?: string;
-  /** Es un «Deshacer»: no se apila. */
-  esDeshacer?: boolean;
+  /** Es un «Deshacer» de este paso: no se apila (y regresa a la pila si no quedó). */
+  deshaciendo?: PasoDeshacer;
+  /** «Revisar» tras perder la respuesta: no vuelve a mandar nada, solo mira si quedó. */
+  soloRevisar?: boolean;
 }
 
 /**
