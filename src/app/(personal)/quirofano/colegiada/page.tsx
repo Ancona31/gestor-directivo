@@ -70,6 +70,7 @@ async function Contenido({
       <div className="mesa-pantalla">
         <MesaConectada
           carga={carga}
+          dentroDeLaApp
           rutaConfiguracion={grupoQuirofano("colegiada").href}
           inicioBarra={
             <span className="contents md:hidden">

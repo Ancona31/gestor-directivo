@@ -272,8 +272,8 @@ export function EncabezadoCiclo({
 }
 
 /**
- * «¿Iniciar la junta?»: no se puede deshacer, así que siempre se confirma (en pantalla grande, en
- * Configuración y en la mesa del teléfono).
+ * «¿Iniciar la junta?»: les quita a todos los servicios el apartar y mover, así que siempre se
+ * confirma (en pantalla grande, en Configuración y en la mesa del teléfono).
  */
 export function AlertaIniciarJunta({
   abierto,
@@ -291,7 +291,7 @@ export function AlertaIniciarJunta({
       icono="atencion"
       tonoIcono="naranja"
       titulo="¿Iniciar la junta?"
-      mensaje="Desde ese momento los servicios ya no apartan ni mueven: solo los moderadores. No se puede deshacer."
+      mensaje="Desde ese momento los servicios ya no apartan ni mueven: solo los moderadores."
       acciones={[
         { etiqueta: "Todavía no", estilo: "cancelar", alElegir: alCerrar },
         { etiqueta: "Sí, iniciar", alElegir: alIniciar },
