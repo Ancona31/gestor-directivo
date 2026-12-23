@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Genera la migración de datos de los prefijos CIE-9 de los sistemas sugeridos
-// (supabase/migrations/1313_material_sistemas_cie9.sql) a partir de:
+// (supabase/migrations/1274_material_sistemas_cie9.sql) a partir de:
 //   docs/referencias/catalogo-nacional/sistemas-cie9.csv       (sistema, cie9_prefijos, nota, revisar)
 //   docs/referencias/catalogo-nacional/sistemas-sugeridos.csv  (para comprobar los 141 nombres)
 // Es determinista: mismos archivos, mismo SQL, byte por byte. La migración define
@@ -9,7 +9,7 @@
 // migración NUEVA (una aplicada no se edita) con este guion y otra salida.
 //
 // Uso:
-//   node scripts/material/generar-cie9.mjs              → escribe la migración 1313
+//   node scripts/material/generar-cie9.mjs              → escribe la migración 1274
 //   node scripts/material/generar-cie9.mjs --verificar  → falla si la del repo no coincide
 //   node scripts/material/generar-cie9.mjs --salida RUTA → escribe en otra ruta
 import { readFileSync, writeFileSync } from "node:fs";
@@ -17,9 +17,9 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CARPETA_CSV, leerCsv, RAIZ } from "./generar-catalogo.mjs";
 
-export const SALIDA = join(RAIZ, "supabase/migrations/1313_material_sistemas_cie9.sql");
+export const SALIDA = join(RAIZ, "supabase/migrations/1274_material_sistemas_cie9.sql");
 
-/** Como app.prefijos_cie9_validos (1310): «NN», «NN.N» o «NN.NN»; aquí, al menos «NN.N». */
+/** Como app.prefijos_cie9_validos (1271): «NN», «NN.N» o «NN.NN»; aquí, al menos «NN.N». */
 export const PREFIJO = /^\d{2}\.\d{1,2}$/;
 export const PREFIJOS_MAX = 20;
 
@@ -60,7 +60,7 @@ export function cie9DeCsv(cie9Csv, sistemasCsv) {
 
 const lit = (v) => `'${String(v).replace(/'/g, "''")}'`;
 
-/** El texto completo de la migración 1313. */
+/** El texto completo de la migración 1274. */
 export function generarMigracion(cie9Csv, sistemasCsv) {
   const filas = cie9DeCsv(cie9Csv, sistemasCsv);
   const revisar = filas.filter((f) => f.revisar).length;
@@ -68,7 +68,7 @@ export function generarMigracion(cie9Csv, sistemasCsv) {
     (f) => `      (${lit(f.sistema)}, ${lit(`{${f.prefijos.join(",")}}`)}::text[])`,
   );
   return [
-    "-- 1313 · Material de osteosíntesis: operaciones (prefijos CIE-9) de los sistemas sugeridos.",
+    "-- 1274 · Material de osteosíntesis: operaciones (prefijos CIE-9) de los sistemas sugeridos.",
     "-- Origen: el jefe de servicio pidió «activas y luego corriges» (12-dic): los prefijos se siembran ya",
     "-- y la jefatura los corrige en el editor del sistema. Plan técnico",
     "-- docs/propuestas/material-plan-tecnico.md §10. ARCHIVO GENERADO por",
@@ -86,8 +86,8 @@ export function generarMigracion(cie9Csv, sistemasCsv) {
     "-- toca sistemas de origen «sugerido» de ese servicio, localizados por de_fabrica, y SOLO si sus",
     "-- prefijos están vacíos: lo que la jefatura ya puso no se pisa. Idempotente.",
     "-- Servicio nuevo: el disparador cie9_de_fabrica (BEFORE INSERT en sistemas_material) pone los",
-    "-- prefijos a cada sistema sugerido que la siembra de 1311 crea, si llega sin ellos: nace con su",
-    "-- versión 1 y respeta el interruptor de pruebas locales de 1311 (sin siembra, no hay filas).",
+    "-- prefijos a cada sistema sugerido que la siembra de 1272 crea, si llega sin ellos: nace con su",
+    "-- versión 1 y respeta el interruptor de pruebas locales de 1272 (sin siembra, no hay filas).",
     "--",
     "-- Varias unidades: servicio por servicio; los que ya existen, uno por uno; los nuevos, fila por",
     "-- fila con el servicio de la fila.",
@@ -159,11 +159,11 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   if (args.includes("--verificar")) {
     if (readFileSync(SALIDA, "utf8") !== texto) {
       console.error(
-        "La migración 1313 no coincide con el CSV: node scripts/material/generar-cie9.mjs",
+        "La migración 1274 no coincide con el CSV: node scripts/material/generar-cie9.mjs",
       );
       process.exit(1);
     }
-    console.log("La migración 1313 coincide con el CSV.");
+    console.log("La migración 1274 coincide con el CSV.");
   } else {
     const i = args.indexOf("--salida");
     const destino = i >= 0 ? args[i + 1] : SALIDA;

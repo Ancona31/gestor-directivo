@@ -1,5 +1,5 @@
 /**
- * La página del proveedor de material (migraciones 1342 y 1346): lo que devuelve la base, sus marcas
+ * La página del proveedor de material (migraciones 1285 y 1289): lo que devuelve la base, sus marcas
  * mientras contesta y los textos de cada momento. Puro: sin red ni pantallas. La base vuelve a validar
  * todo. Nunca llega aquí un precio, la operación ni que exista otra empresa.
  */

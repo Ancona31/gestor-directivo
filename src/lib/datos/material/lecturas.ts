@@ -19,7 +19,7 @@ import {
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 
 /**
- * Lecturas de Configuración › Material, con la sesión del jefe o del suplente en `cliente`: la base decide el servicio (app.categorias_claves_material, 1302).
+ * Lecturas de Configuración › Material, con la sesión del jefe o del suplente en `cliente`: la base decide el servicio (app.categorias_claves_material, 1267).
  */
 export interface ResumenCatalogo {
   total: number;
@@ -43,7 +43,7 @@ export interface DatosSistemas {
 /**
  * Sistemas de osteosíntesis del servicio (activos e inactivos: es la jefatura), sus regiones y los
  * juegos completos (app.sistemas_material, app.regiones_sistemas_material, app.juegos_material;
- * 1312). Sin precios ni proveedor.
+ * 1273). Sin precios ni proveedor.
  */
 export async function leerSistemas(cliente: ClienteSupabase): Promise<DatosSistemas> {
   const app = cliente.schema("app");
@@ -71,7 +71,7 @@ export async function leerConteoSistemas(cliente: ClienteSupabase): Promise<numb
 }
 
 /**
- * Proveedores con el resumen de su contrato (app.empresas_proveedoras, 1306). Solo la jefatura:
+ * Proveedores con el resumen de su contrato (app.empresas_proveedoras, 1269). Solo la jefatura:
  * hay precios detrás.
  */
 export async function leerEmpresas(cliente: ClienteSupabase): Promise<FilaEmpresa[]> {
@@ -83,7 +83,7 @@ export async function leerEmpresas(cliente: ClienteSupabase): Promise<FilaEmpres
 
 /**
  * El aviso de la pantalla de proveedores: las claves que cambian de proveedor, netas
- * (app.cambios_proveedor_material, 1332). Solo la jefatura; sin pedidos ni precios.
+ * (app.cambios_proveedor_material, 1282). Solo la jefatura; sin pedidos ni precios.
  */
 export async function leerCambiosProveedor(cliente: ClienteSupabase): Promise<CambioProveedor[]> {
   const { data, error } = await cliente.schema("app").rpc("cambios_proveedor_material", {});
@@ -96,7 +96,7 @@ export async function leerCambiosProveedor(cliente: ClienteSupabase): Promise<Ca
 
 /**
  * Quién trae cada clave hoy y cómo se reparte cada sistema (app.claves_contratadas_material y
- * app.reparto_sistemas_material, 1306): el «Este año lo trae…» de Sistemas de osteosíntesis.
+ * app.reparto_sistemas_material, 1269): el «Este año lo trae…» de Sistemas de osteosíntesis.
  */
 export async function leerQuienLoTrae(cliente: ClienteSupabase): Promise<{
   contratadas: ClaveContratada[];

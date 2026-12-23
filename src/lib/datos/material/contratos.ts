@@ -43,7 +43,7 @@ import { pedidosQueCambian } from "./pedido";
 
 /**
  * Proveedores y contratos de material (Configuración › Material;
- * 1306). Solo el jefe o el suplente vigente: la acción comprueba la sesión; aquí se valida lo que
+ * 1269). Solo el jefe o el suplente vigente: la acción comprueba la sesión; aquí se valida lo que
  * llega; la base vuelve a exigir la jefatura del servicio de la SESIÓN y busca cada id solo
  * dentro de ese servicio. Del cliente nunca llega un servicio ni una unidad.
  */
@@ -132,7 +132,7 @@ export async function empresasDeCuentas(
 
 /**
  * Qué cambió de proveedor con la última escritura de un contrato (app.cambios_proveedor_material,
- * 1332). Si no se pudo leer, nada: el aviso de la pantalla lo vuelve a leer al recargarse.
+ * 1282). Si no se pudo leer, nada: el aviso de la pantalla lo vuelve a leer al recargarse.
  */
 async function cambiosDe(cliente: ClienteSupabase, contratoId: string): Promise<CambioProveedor[]> {
   const { data, error } = await cliente
@@ -285,7 +285,7 @@ export async function agregarContrato(
   return escrito(await fichaConCambios(cliente, empresa, contratoId));
 }
 
-/** Qué pedidos abiertos cambiarían con ese contrato (1343); no queda nada hecho. */
+/** Qué pedidos abiertos cambiarían con ese contrato (1286); no queda nada hecho. */
 export async function ensayarContrato(
   cliente: ClienteSupabase,
   empresaId: unknown,
@@ -370,7 +370,7 @@ export async function agregarGrupos(
   return escrito(await fichaConCambios(cliente, empresaId, contratoId));
 }
 
-/** Qué pedidos abiertos cambiarían con esos grupos (1343); no queda nada hecho. */
+/** Qué pedidos abiertos cambiarían con esos grupos (1286); no queda nada hecho. */
 export async function ensayarGrupos(
   cliente: ClienteSupabase,
   contratoId: unknown,

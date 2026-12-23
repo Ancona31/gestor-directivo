@@ -281,7 +281,7 @@ export interface Urgencia {
   sangre: { paquetes: number; tipo: TipoSangre } | null;
   /** Lo que se dejó escrito o el nombre de la opción 1 del pedido. */
   material: { nombre: string; estado: string } | null;
-  /** Su pedido (1341), leído de una vez para toda la lista. */
+  /** Su pedido (1284), leído de una vez para toda la lista. */
   materialPedido?: EstadoEnLista;
 }
 

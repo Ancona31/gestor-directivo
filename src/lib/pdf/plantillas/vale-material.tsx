@@ -1,5 +1,5 @@
 /**
- * Vale de material de osteosíntesis del pedido nuevo (1341): UNO por paciente, con sus opciones en
+ * Vale de material de osteosíntesis del pedido nuevo (1284): UNO por paciente, con sus opciones en
  * orden. Misma estética e identidad que el vale de Piso (`formatos/hojas.tsx`, que no cambia): usa sus
  * mismas piezas. Lo que se pidió sin número sale con el espacio en blanco para llenarlo a mano. Nunca
  * lleva proveedor ni precios.

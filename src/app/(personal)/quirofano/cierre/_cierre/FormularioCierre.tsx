@@ -267,7 +267,7 @@ export function FormularioCierre({
         setGuardando(false);
         return setError(r ? r.mensaje : "No se pudo guardar. Vuelve a intentarlo.");
       }
-      // 1347: el material usado va después de cerrar y nunca lo deshace.
+      // 1290: el material usado va después de cerrar y nunca lo deshace.
       const errorMaterial = await guardarUsado();
       // Consulta externa: la misma página enseña cómo quedó su ingreso y deja cambiarlo.
       if (e.pideDestino && !errorMaterial) {

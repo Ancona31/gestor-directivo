@@ -8,7 +8,7 @@ import { textoDeEstado, type PedidoQueCambia } from "@/lib/material/pedido";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 
 /**
- * «Qué pedidos cambian», ANTES de aplicar un contrato (1343): la base ensaya el cambio y dice qué
+ * «Qué pedidos cambian», ANTES de aplicar un contrato (1286): la base ensaya el cambio y dice qué
  * pedidos abiertos pasan a otro proveedor. Sin pedidos que cambien, se aplica sin preguntar nada. Si
  * la base rechaza el ensayo, se sigue: repite su error donde siempre se ve. Sin conexión, se avisa que
  * no se pudo revisar y se pregunta.

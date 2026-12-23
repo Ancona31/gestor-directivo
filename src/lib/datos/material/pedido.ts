@@ -38,7 +38,7 @@ import {
 } from "./comun";
 
 /**
- * El pedido de material de osteosíntesis (1341): leerlo, pedir, marcar a mano y el vale; y lo que el
+ * El pedido de material de osteosíntesis (1284): leerlo, pedir, marcar a mano y el vale; y lo que el
  * panel necesita del catálogo. Lo usan médicos, residentes y la jefatura, cada quien con su sesión: la
  * base saca de ahí el servicio y la unidad, busca cada id dentro de ellos y decide qué puede ver
  * (proveedores y «sin contrato», solo la jefatura).
@@ -369,7 +369,7 @@ export async function leerQuienTrae(
   });
 }
 
-// ── Antes de aplicar un contrato (1343) ──────────────────────────────────────────────────────────
+// ── Antes de aplicar un contrato (1286) ──────────────────────────────────────────────────────────
 /** Lo mismo que se va a aplicar, con los datos ya validados por quien lo aplica. */
 export type CambioDeContrato =
   | {

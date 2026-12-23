@@ -265,7 +265,7 @@ describe("formulario de cierre", () => {
       cirujano_id: "c1",
       mayor: true,
       herida: "contaminada",
-      // 1347: el material usado va aparte y no detiene el cierre.
+      // 1290: el material usado va aparte y no detiene el cierre.
       material: [],
     });
   });

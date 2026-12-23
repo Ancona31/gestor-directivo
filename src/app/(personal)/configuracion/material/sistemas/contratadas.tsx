@@ -21,7 +21,7 @@ const Contexto = createContext<QuienLoTrae>({ mapa: new Map(), repartos: {}, hay
 
 /**
  * «Este año lo trae…» en Sistemas de osteosíntesis (maqueta material-configuracion.html): quién
- * trae cada clave hoy, de Proveedores y contratos (app.claves_contratadas_material, 1306).
+ * trae cada clave hoy, de Proveedores y contratos (app.claves_contratadas_material, 1269).
  */
 export function ProveedorDeQuienLoTrae({
   contratadas,

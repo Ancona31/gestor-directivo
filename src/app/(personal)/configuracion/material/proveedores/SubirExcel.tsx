@@ -257,7 +257,7 @@ export function SubirExcel({
     });
   }
 
-  /** Primero se ven los pedidos abiertos que cambian de proveedor (1343); si no hay, se aplica. */
+  /** Primero se ven los pedidos abiertos que cambian de proveedor (1286); si no hay, se aplica. */
   function aplicar() {
     if (!archivo || !lectura || !elementos) return;
     setError(null);
@@ -913,7 +913,7 @@ function PasoListo({
   alTerminar,
 }: {
   r: ResumenCarga;
-  /** Qué claves cambiaron de proveedor con esta carga (1332; los pedidos son de Quirófano). */
+  /** Qué claves cambiaron de proveedor con esta carga (1282; los pedidos son de Quirófano). */
   cambios: readonly CambioProveedor[];
   hoy: string;
   error: string | null;

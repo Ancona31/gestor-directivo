@@ -427,7 +427,7 @@ export function datosCierre(e: EstadoCierre) {
     cirujano_id: e.cirujanoId,
     mayor: e.mayor,
     herida: e.herida,
-    // Lo usado se guarda después de cerrar, con sus medidas (1345 y 1347).
+    // Lo usado se guarda después de cerrar, con sus medidas (1288 y 1290).
     material: [],
     ...(e.internado
       ? {

@@ -91,7 +91,7 @@ describe("material usado", () => {
   });
 });
 
-describe("medidas del catálogo en la base (1344)", () => {
+describe("medidas del catálogo en la base (1287)", () => {
   const dir = "supabase/migrations";
   const lee = (nombre: string) =>
     readFileSync(`${dir}/${readdirSync(dir).find((f) => f.endsWith(nombre))}`, "utf8");

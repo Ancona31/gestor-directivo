@@ -1,4 +1,4 @@
-// Los prefijos CIE-9 de los sistemas sugeridos (migración 1313) salen de
+// Los prefijos CIE-9 de los sistemas sugeridos (migración 1274) salen de
 // docs/referencias/catalogo-nacional/sistemas-cie9.csv con scripts/material/generar-cie9.mjs: el CSV
 // debe tener la forma acordada y los mismos 141 sistemas de sistemas-sugeridos.csv, y la migración
 // del repo debe ser exactamente lo que genera el guion.
@@ -50,7 +50,7 @@ describe("operaciones (CIE-9) de los sistemas sugeridos", () => {
     expect(de("TLIF")).toContain("81.08");
   });
 
-  it("la migración 1313 del repo coincide con lo que genera el guion", () => {
+  it("la migración 1274 del repo coincide con lo que genera el guion", () => {
     const generada = generarDesdeRepo();
     expect(readFileSync(SALIDA, "utf8")).toBe(generada);
     expect(generarDesdeRepo()).toBe(generada);

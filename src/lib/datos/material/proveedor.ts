@@ -15,7 +15,7 @@ import {
 import { esId, textoDe, type ClienteSupabase } from "./comun";
 
 /**
- * La página del proveedor de material (1342 y 1346): lo que le toca a su empresa y su respuesta. La
+ * La página del proveedor de material (1285 y 1289): lo que le toca a su empresa y su respuesta. La
  * base saca de la sesión el servicio, la unidad, la persona y la empresa; aquí no se recibe ninguno.
  */
 

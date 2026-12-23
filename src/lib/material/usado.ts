@@ -1,5 +1,5 @@
 /**
- * El material usado en una cirugía (migraciones 1344–1345): lo que devuelve la base, lo que se va
+ * El material usado en una cirugía (migraciones 1287–1288): lo que devuelve la base, lo que se va
  * anotando y lo que falta. Puro. Lo fino va aquí y no en el pedido: de cada tornillo, clavo o clavillo
  * su longitud, y de cada placa sus orificios (sin lado), escritos a mano, y cuántas de cada medida.
  * Incompleto se guarda; una medida fuera de lo que dice el catálogo avisa y no detiene.

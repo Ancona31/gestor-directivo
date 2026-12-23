@@ -1,4 +1,4 @@
-// Los sistemas sugeridos y juegos completos de fábrica (migración 1311) salen de los CSV de
+// Los sistemas sugeridos y juegos completos de fábrica (migración 1272) salen de los CSV de
 // docs/referencias/catalogo-nacional/ con scripts/material/generar-sistemas.mjs: la del repo debe
 // ser exactamente lo que genera el guion, y el guion debe ser determinista y detenerse ante datos
 // rotos.
@@ -20,7 +20,7 @@ const csv = (n) =>
 describe("sistemas de osteosíntesis sugeridos", () => {
   const generada = generarDesdeRepo();
 
-  it("la migración 1311 del repo coincide con lo que genera el guion", () => {
+  it("la migración 1272 del repo coincide con lo que genera el guion", () => {
     expect(readFileSync(SALIDA, "utf8")).toBe(generada);
   });
 

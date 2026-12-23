@@ -40,7 +40,7 @@ export interface CargaMiServicio {
   urgencias: UrgenciasDeLaGuardia | null;
   sinCierre: Awaited<ReturnType<typeof leerSinCierre>>;
   sinCodigo: Awaited<ReturnType<typeof leerCirugiasSinCodigo>>;
-  /** Cerradas a las que les falta el material usado (1345). */
+  /** Cerradas a las que les falta el material usado (1288). */
   faltaUsado: FaltaMaterialUsado[];
   /** Los médicos del servicio que pueden operar (para cambiar el cirujano en la ficha). */
   cirujanos: { id: string; nombre: string }[];

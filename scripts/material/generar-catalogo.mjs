@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Genera la migración de datos del catálogo nacional de claves de material de osteosíntesis
-// (supabase/migrations/1301_material_catalogo_datos.sql) a partir de:
+// (supabase/migrations/1266_material_catalogo_datos.sql) a partir de:
 //   docs/referencias/catalogo-nacional/catalogo-ortopedia.csv  (548 claves, descripción oficial)
 //   docs/referencias/catalogo-nacional/nombres-cortos.csv      (nombre corto, otros nombres…)
 // Es determinista: mismo par de archivos, mismo SQL, byte por byte. Queda en el repo para las
@@ -8,7 +8,7 @@
 // (una aplicada no se edita) con el mismo guion y otro nombre de salida.
 //
 // Uso:
-//   node scripts/material/generar-catalogo.mjs              → escribe la migración 1301
+//   node scripts/material/generar-catalogo.mjs              → escribe la migración 1266
 //   node scripts/material/generar-catalogo.mjs --verificar  → falla si la del repo no coincide
 //   node scripts/material/generar-catalogo.mjs --salida RUTA → escribe en otra ruta
 import { readFileSync, writeFileSync } from "node:fs";
@@ -17,7 +17,7 @@ import { fileURLToPath } from "node:url";
 
 export const RAIZ = fileURLToPath(new URL("../..", import.meta.url));
 export const CARPETA_CSV = join(RAIZ, "docs/referencias/catalogo-nacional");
-export const SALIDA = join(RAIZ, "supabase/migrations/1301_material_catalogo_datos.sql");
+export const SALIDA = join(RAIZ, "supabase/migrations/1266_material_catalogo_datos.sql");
 
 /** Edición del cuadro básico de la que salen los CSV (LEEME.md). */
 export const EDICION = "2025-12-30";
@@ -206,7 +206,7 @@ const COLUMNAS = [
   "edicion",
 ];
 
-/** El texto completo de la migración 1301. */
+/** El texto completo de la migración 1266. */
 export function generarMigracion(catalogoCsv, nombresCsv) {
   const filas = filasDelCatalogo(catalogoCsv, nombresCsv);
   const conteo = CATEGORIAS.map((c) => [c, filas.filter((f) => f.categoria === c).length]);
@@ -234,7 +234,7 @@ export function generarMigracion(catalogoCsv, nombresCsv) {
   );
   const actualizar = COLUMNAS.filter((c) => c !== "clave").map((c) => `      ${c} = excluded.${c}`);
   return [
-    "-- 1301 · Material de osteosíntesis: datos del catálogo nacional de claves (etapa 1).",
+    "-- 1266 · Material de osteosíntesis: datos del catálogo nacional de claves (etapa 1).",
     "-- Origen: docs/especificacion/material-de-osteosintesis.md §2 y §5; plan técnico",
     "-- docs/propuestas/material-plan-tecnico.md §3. ARCHIVO GENERADO por",
     "-- scripts/material/generar-catalogo.mjs a partir de docs/referencias/catalogo-nacional/",
@@ -254,7 +254,7 @@ export function generarMigracion(catalogoCsv, nombresCsv) {
     ...conteo.map(([c, n]) => `--    ${c}: ${n}`),
     "--",
     "-- Varias unidades: tabla global de solo lectura; la capa de cada servicio vive en",
-    "-- public.claves_material (1300).",
+    "-- public.claves_material (1265).",
     `insert into public.claves_material_nacional (${COLUMNAS.join(", ")}) values`,
     renglones.join(",\n"),
     "on conflict (clave) do update",
@@ -277,11 +277,11 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     const actual = readFileSync(SALIDA, "utf8");
     if (actual !== texto) {
       console.error(
-        "La migración 1301 no coincide con los CSV: node scripts/material/generar-catalogo.mjs",
+        "La migración 1266 no coincide con los CSV: node scripts/material/generar-catalogo.mjs",
       );
       process.exit(1);
     }
-    console.log("La migración 1301 coincide con los CSV.");
+    console.log("La migración 1266 coincide con los CSV.");
   } else {
     const i = args.indexOf("--salida");
     const destino = i >= 0 ? args[i + 1] : SALIDA;

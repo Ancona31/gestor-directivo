@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Proveedor" };
  * La página del proveedor de material (docs/especificacion/origen/proveedor-de-material.md; maqueta
  * docs/maquetas/material-completo.html). Solo la abre una sesión de ámbito 'proveedor' (el proxy manda
  * aquí cualquier otra pantalla suya y saca de aquí a todos los demás; exigirGrupo lo vuelve a
- * comprobar). Qué ve y qué puede contestar lo decide la base, por su empresa (1342 y 1346).
+ * comprobar). Qué ve y qué puede contestar lo decide la base, por su empresa (1285 y 1289).
  */
 export default function PaginaProveedor() {
   return (
