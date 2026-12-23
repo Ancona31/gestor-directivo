@@ -159,6 +159,8 @@ insert into vaciar_clase (tabla, clase, motivo) values
   ('public.mesa_peticiones', 'vaciar', '«Pedir este lugar» entre servicios: cirugías (Quirófano, 1150)'),
   ('public.mesa_prestamos', 'vaciar', 'espacios de salas propias prestados a la mesa, con la programación que los toma: cirugías (Quirófano, 1200)'),
   ('public.mesa_registro', 'vaciar', 'registro de la mesa (acta y programación oficial): cirugías (Quirófano, 1150)'),
+  ('public.mesa_liberaciones', 'vaciar', 'programación oficial liberada: la copia de cada día lleva pacientes (1253)'),
+  ('public.mesa_anestesiologos', 'vaciar', 'anestesiólogo por sala y turno o de una cirugía de la programación (1253)'),
   ('public.cirugias_otros_servicios', 'vaciar', 'cirugías de otros servicios del hospital: pacientes (Quirófano, 0900)'),
   ('public.solicitudes_externa', 'vaciar', 'solicitudes de cirugía de consulta externa con su protocolo (Quirófano, 0890)'),
   -- 0930 · Quirófano: publicar el día y sus impresos.
