@@ -797,7 +797,12 @@ export function FormularioCierre({
               ...(cirujano
                 ? [{ clave: "cirujano", k: "Operó", v: cirujano, cuerpo: p.cirujano }]
                 : []),
-              { clave: "mayor", k: "Cirugía", v: e.mayor ? "Mayor" : "Menor", cuerpo: p.mayor },
+              {
+                clave: "mayor",
+                k: "Tipo de cirugía",
+                v: e.mayor ? "Mayor" : "Menor",
+                cuerpo: p.mayor,
+              },
               {
                 clave: "material",
                 k: "Material",
@@ -989,7 +994,7 @@ export function FormularioCierre({
             {falta || "Guardar"}
           </span>
         </Boton>
-        <small className={falta && !resultado.subiendo ? "max-md:hidden" : undefined}>
+        <small className={falta && !resultado.subiendo ? "cz-en-grande" : undefined}>
           {resultado.subiendo
             ? `Guardando las fotos del resultado… ${Math.round(resultado.progreso * 100)}%`
             : lista.length && e.realizada !== null

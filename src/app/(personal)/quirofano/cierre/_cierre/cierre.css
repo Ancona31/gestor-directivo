@@ -751,6 +751,10 @@
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
+  /* Lo que falta ya lo dice el botón. */
+  .cz-g small.cz-en-grande {
+    display: none;
+  }
   .cz-guardar {
     height: auto;
     min-height: 3rem;

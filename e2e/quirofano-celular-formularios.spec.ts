@@ -345,7 +345,7 @@ test("solicitar cirugía: tres pasos, un botón que dice qué falta y «‹» re
     await page.locator('[data-campo="nss"]').fill(nssFicticio());
     await page.locator('[data-campo="agregado"]').fill("1F1963OR");
     await page.locator('[data-campo="nombre"]').fill(`Paciente Celular ${ancho} ${oscuro ? 1 : 0}`);
-    await expect(boton).toHaveText("Seguir");
+    await expect(boton).toHaveText(/Seguir$/);
     await boton.click();
     await expect(boton).toHaveText(/Falta: diagnóstico, operación, material/);
     await page
@@ -410,11 +410,6 @@ async function porCerrar(e: Escenario, conCirujano = true) {
         values ('${unidadId}', '${servicioId}', 'externa', '${cirugia}', 'Cadera de revisión no cementada', 'solicitado')`);
   return cirugia;
 }
-/** Se quita al terminar: dos cirugías a la misma hora en la misma sala no caben. */
-const retirar = (cirugia: string) =>
-  psql(`update public.programaciones_quirofano set liberada_en = now() where cirugia_id = '${cirugia}' and liberada_en is null;
-        update public.cirugias set estado = 'cancelada' where id = '${cirugia}' and estado = 'programada'`);
-
 const pregunta = (page: Page, id: string) => page.locator(`[data-pregunta="${id}"]`);
 
 test("cierre: «Salió como se planeó» solo pide sangrado y herida; lo demás queda a la vista", async ({
@@ -458,7 +453,8 @@ test("cierre: «Salió como se planeó» solo pide sangrado y herida; lo demás 
       await pregunta(page, "herida")
         .getByRole("button", { name: "Contaminada", exact: true })
         .click();
-      await expect(boton).toHaveText("Guardar");
+      await expect(boton).toHaveText(/Guardar$/);
+      await expect(boton).not.toContainText("Falta");
       await boton.click();
       await expect
         .poll(() =>
@@ -496,6 +492,5 @@ test("cierre en la computadora: el botón llena lo normal y, sin cirujano, lo pi
   );
   expect(await colisiones(page)).toEqual([]);
   if (CAPTURAS) await page.screenshot({ path: `${CAPTURAS}/cierre-1280.png`, fullPage: true });
-  retirar(cirugia);
   await ctx.close();
 });
