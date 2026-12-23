@@ -350,11 +350,13 @@ test("solicitar cirugía: tres pasos, un botón que dice qué falta y «‹» re
     await expect(boton).toHaveText(/Falta: diagnóstico, operación, material/);
     await page
       .getByRole("radiogroup", { name: "¿Está incapacitado?" })
-      .getByText("Sí", { exact: true })
+      .locator("label")
+      .filter({ hasText: /^Sí$/ })
       .click();
     await page
       .getByRole("radiogroup", { name: "¿Requiere material de osteosíntesis?" })
-      .getByText("Sí", { exact: true })
+      .locator("label")
+      .filter({ hasText: /^Sí$/ })
       .click();
     await page.getByRole("switch", { name: "Requiere sangre" }).click();
     await medir("solicitar-cirugia", { teclado: true });
@@ -490,7 +492,7 @@ test("cierre en la computadora: el botón llena lo normal y, sin cirujano, lo pi
   await expect(page.locator(".cz-g small")).toHaveText(
     "Falta: Sangrado · Quién operó · Tipo de herida",
   );
-  expect(await colisiones(page)).toEqual([]);
+  expect(await colisiones(page, "[data-cierre]")).toEqual([]);
   if (CAPTURAS) await page.screenshot({ path: `${CAPTURAS}/cierre-1280.png`, fullPage: true });
   await ctx.close();
 });

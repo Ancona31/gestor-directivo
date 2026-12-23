@@ -801,6 +801,10 @@
     height: 44px;
     transform: translate(-50%, -50%);
   }
+  /* Junto a un control: su área sube para no quitarle toque a lo de abajo. */
+  .cz-qt button::after {
+    top: calc(50% - 6px);
+  }
 }
 @media (min-width: 640px) and (max-width: 767px) {
   .cz-g {
