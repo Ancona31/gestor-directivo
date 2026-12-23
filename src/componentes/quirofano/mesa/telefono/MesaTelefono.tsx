@@ -14,7 +14,7 @@ import { Alerta, Icono, Modal, Notificacion } from "@/componentes/ui";
 import { paredEnZona } from "@/lib/dominio/fechas";
 import { lunesDe, sumarDias } from "@/lib/dominio/quirofano/dia";
 import { permisosMesa } from "@/lib/dominio/quirofano/mesa/permisos";
-import { diaCorto } from "@/lib/dominio/quirofano/mesa/textos";
+import { diaCorto, noSabemosSi } from "@/lib/dominio/quirofano/mesa/textos";
 import type {
   AvisoMesa,
   BandejaMesa,
@@ -48,6 +48,7 @@ import { useLectura } from "../autorizar/usar-lectura";
 import { CirugiasSemana, veLasCirugias, type Regreso } from "../CirugiasSemana";
 import { AvisoOficial } from "../oficial/AvisoOficial";
 import { CapturaCodigo, faltaCodigoDe } from "../CapturaCodigo";
+import { crearClaves } from "../claves";
 import { Contexto, type ContextoMesa, type OpcionesEjecutar } from "../contexto";
 import { HojaPedirLugar } from "../HojaPedirLugar";
 import {
@@ -217,6 +218,8 @@ export function MesaTelefono({
   const copia = useRef<HTMLDivElement>(null);
 
   // Llegó la mesa con el cambio: lo que se soltó ya está en su lugar.
+  const [claves] = useState(crearClaves);
+  useEffect(() => claves.olvidar(), [claves, lectura]);
   const [leida, setLeida] = useState(lectura);
   if (leida !== lectura) {
     setLeida(lectura);
@@ -278,6 +281,12 @@ export function MesaTelefono({
     return `${diaCorto(l.fecha)}, ${salas.get(l.salaId)?.nombre ?? "Sala"}${h ? `, ${h}` : ""}`;
   };
 
+  /** Reintentar lo mismo tras perder la respuesta manda la misma clave (`claves.ts`). */
+  const apartarConClave = (
+    envio: Omit<Parameters<typeof apartarAccion>[0], "forzar" | "clave">,
+    forzar?: boolean,
+  ) => claves.enviar(envio, (clave) => apartarAccion({ ...envio, forzar, clave }));
+
   /** Apartar o mover: el mismo camino para tocar, para «Mover» y para arrastrar. */
   function poner(x: Tomada, l: LugarTel, op: { forzar?: boolean; alListo?: () => void } = {}) {
     setError(null);
@@ -299,21 +308,16 @@ export function MesaTelefono({
       const lugar = { ...l, espacio: l.completo ? 1 : l.espacio };
       const r = await llamarAccion(
         x.tipo === "cola"
-          ? apartarAccion({
-              ref: x.item.ref,
-              lugar,
-              duracionMin: x.duracionMin,
-              forzar: op.forzar,
-              clave: crypto.randomUUID(),
-            })
+          ? apartarConClave({ ref: x.item.ref, lugar, duracionMin: x.duracionMin }, op.forzar)
           : moverAccion({
               programacionId: x.cirugia.programacionId,
               version: x.cirugia.version,
               lugar,
               forzar: op.forzar,
             }),
+        { callada: true },
       );
-      if (!r) return setMoviendo(null);
+      if (!r) return falla(noSabemosSi());
       if (!r.ok) {
         if (r.codigo === "confirmar_forzar") {
           setMoviendo(null);
@@ -512,13 +516,10 @@ export function MesaTelefono({
       let r: ResultadoMesa<{ colocada?: { programacionId: string } }> | null | undefined;
       if (paso.tipo === "liberar")
         r = await llamarAccion(
-          apartarAccion({
-            ref: paso.ref,
-            lugar: paso.desde,
-            duracionMin: paso.duracionMin,
+          apartarConClave(
+            { ref: paso.ref, lugar: paso.desde, duracionMin: paso.duracionMin },
             forzar,
-            clave: crypto.randomUUID(),
-          }),
+          ),
         );
       else if (paso.tipo === "apartar")
         r = await llamarAccion(
@@ -684,8 +685,11 @@ export function MesaTelefono({
       f: () => Promise<ResultadoMesa<object>>,
       op: OpcionesEjecutar = {},
     ): Promise<boolean> => {
-      const r = await llamarAccion(f());
-      if (!r) return false;
+      const r = await llamarAccion(f(), { callada: true });
+      if (!r) {
+        avisar({ titulo: noSabemosSi(), tono: "rojo" });
+        return false;
+      }
       avisar({
         titulo: r.ok ? (op.exito ?? "Listo") : "No se pudo",
         mensaje: r.ok ? r.avisos.join(" · ") || undefined : r.mensaje || NO_SE_PUDO,
@@ -694,6 +698,7 @@ export function MesaTelefono({
       semana.refrescar();
       return r.ok;
     },
+    claves,
     modoPanel: "hoja",
   };
 

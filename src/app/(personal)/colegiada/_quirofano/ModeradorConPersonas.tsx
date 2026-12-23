@@ -1,8 +1,10 @@
 "use client";
 
-import type { ReactNode } from "react";
-import { useTransition } from "react";
-import { Boton, Pantalla } from "@/componentes/ui";
+import { unstable_rethrow } from "next/navigation";
+import { useState, useTransition, type ReactNode } from "react";
+import { Aviso, Boton, Pantalla } from "@/componentes/ui";
+import { noSabemosSi } from "@/lib/dominio/quirofano/mesa/textos";
+import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { salirJefe } from "@/lib/servidor/jefatura";
 import type { Moderador } from "../Moderacion";
 import { Moderadores } from "../Moderadores";
@@ -35,7 +37,17 @@ export function ModeradorConPersonas({
   /** Lo de Quirófano: ciclo, accesos (Personas, actas) y tablero colegiado. */
   children: ReactNode;
 }) {
-  const [, iniciar] = useTransition();
+  const [saliendo, iniciar] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const salir = () =>
+    iniciar(async () => {
+      setError(null);
+      await salirJefe().catch((e: unknown) => {
+        // Salir bien llega como una redirección: esa sigue su camino.
+        unstable_rethrow(e);
+        siFallaLaAccion(() => setError(noSabemosSi("se cerró tu sesión")))(e);
+      });
+    });
   return (
     <Pantalla
       titulo="Colegiada"
@@ -46,8 +58,13 @@ export function ModeradorConPersonas({
       <div className="flex flex-col gap-8 pb-10">
         {children}
         <Moderadores moderadores={moderadores} />
+        {error ? (
+          <Aviso tono="error" anunciar="urgente">
+            {error}
+          </Aviso>
+        ) : null}
         {conCuentaPropia ? (
-          <Boton variante="plano" ancho="completo" onClick={() => iniciar(() => salirJefe())}>
+          <Boton variante="plano" ancho="completo" cargando={saliendo} onClick={salir}>
             Salir
           </Boton>
         ) : null}

@@ -92,6 +92,8 @@ export function HojaCola({ turno, espacio, extra, cambiar = null, alCerrar }: Pr
   const [completo, setCompleto] = useState(false);
   const [duraciones, setDuraciones] = useState<Record<string, number>>({});
   // 1185: la elegida no trae código: se pide antes de apartar.
+  /** La que se está apartando: dice «Guardando…» hasta que la base contesta. */
+  const [guardando, setGuardando] = useState<string | null>(null);
   const [pidiendo, setPidiendo] = useState<ItemCola | null>(null);
   const servicio = sh ? m.servicios.get(sh) : undefined;
   const items = ordenarCola(m.cola.filter((i) => i.servicioHospitalId === sh));
@@ -153,12 +155,15 @@ export function HojaCola({ turno, espacio, extra, cambiar = null, alCerrar }: Pr
       completo,
     };
     const duracionMin = i.duracionMin === null || d !== i.duracionMin ? d : undefined;
-    const clave = crypto.randomUUID();
-    const ok = await m.ejecutar(() => apartarAccion({ ref: i.ref, lugar, duracionMin, clave }), {
+    const envio = { ref: i.ref, lugar, duracionMin };
+    const mandar = (forzar?: boolean) =>
+      m.claves.enviar(envio, (clave) => apartarAccion({ ...envio, forzar, clave }));
+    setGuardando(i.ref.id);
+    const ok = await m.ejecutar(() => mandar(), {
       exito: `${servicio?.abreviatura ?? ""} · ${sala} · ${fechaNumerica(turno.fecha)}`,
-      conForzar: (forzar) =>
-        apartarAccion({ ref: i.ref, lugar, duracionMin, forzar, clave: crypto.randomUUID() }),
+      conForzar: mandar,
     });
+    setGuardando(null);
     if (ok) alCerrar();
   };
 
@@ -311,7 +316,7 @@ export function HojaCola({ turno, espacio, extra, cambiar = null, alCerrar }: Pr
                     tamano={13}
                     grosor={2.4}
                   />
-                  {j.texto}
+                  {guardando === i.ref.id ? "Guardando…" : j.texto}
                 </span>
                 {i.subidaEn ? (
                   <span className="mesa-eli-n4" data-subida="">

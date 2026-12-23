@@ -12,6 +12,7 @@ import type {
   ServicioMesa,
   TurnoMesa,
 } from "@/lib/dominio/quirofano/mesa/tipos";
+import type { ClavesDeEnvio } from "./claves";
 import type { Tomada } from "./util";
 
 /** Cómo va el panel de las colas: fijo a la izquierda, tira angosta con cajón, u hoja desde abajo. */
@@ -76,6 +77,8 @@ export interface ContextoMesa {
   /** Volver a leer la mesa (lo que cambió fuera de `ejecutar`: requisitos, compromisos…). */
   refrescar(): void;
   ejecutar(f: () => Promise<ResultadoMesa<object>>, opciones?: OpcionesEjecutar): Promise<boolean>;
+  /** La clave de cada envío: la misma al reintentar mientras no se conozca el resultado. */
+  claves: ClavesDeEnvio;
   /** Cómo va el panel de la izquierda (escritorio). */
   modoPanel: ModoPanel;
   /** Fijar, plegar o cerrar el panel: van en el encabezado de cada panel. */

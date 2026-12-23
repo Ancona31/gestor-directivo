@@ -38,7 +38,9 @@ import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import { BarraMesa, EncabezadoMesa, type VistaMesaUi } from "./BarraMesa";
 import { ControlTiempoSala } from "./TiempoDeSala";
 import { duracionDe } from "@/lib/dominio/quirofano/mesa/cola";
+import { noSabemosSi } from "@/lib/dominio/quirofano/mesa/textos";
 import { permisosMesa } from "@/lib/dominio/quirofano/mesa/permisos";
+import { crearClaves } from "./claves";
 import { CapturaCodigo, faltaCodigoDe } from "./CapturaCodigo";
 import { ChipServicio } from "./ChipServicio";
 import { veLasCirugias, type Regreso } from "./CirugiasSemana";
@@ -126,7 +128,6 @@ export interface PropsMesa {
 }
 
 const BANDEJA_VACIA: BandejaMesa = { porAutorizar: [], mePiden: [], propuestas: [] };
-const NO_SE_PUDO = "No se pudo. Vuelve a intentarlo.";
 
 /** Teléfono: bajo 700 px (un plegable abierto o una tableta ya llevan la mesa de escritorio). */
 const TELEFONO = "(max-width: 699px)";
@@ -249,6 +250,9 @@ function MesaEscritorio({
     null,
   );
 
+  const [claves] = useState(crearClaves);
+  useEffect(() => claves.olvidar(), [claves, lectura]);
+
   // Llegó otra vista o día desde la dirección (flechas, Mes): manda lo que leyó el servidor.
   const [pedida, setPedida] = useState({ vista: vistaInicial, dia: diaInicial });
   if (pedida.vista !== vistaInicial || pedida.dia !== diaInicial) {
@@ -344,7 +348,7 @@ function MesaEscritorio({
         r = await correr(() => conForzar(true));
       }
       if (!r) {
-        avisar(NO_SE_PUDO);
+        avisar(noSabemosSi());
         return false;
       }
       if (r.ok) {
@@ -481,14 +485,14 @@ function MesaEscritorio({
       const x = tomada;
       const correr =
         x.tipo === "cola"
-          ? (forzar: boolean) =>
-              apartarAccion({
+          ? (forzar: boolean) => {
+              const envio = {
                 ref: x.item.ref,
                 lugar,
                 duracionMin: x.duracionMin !== x.item.duracionMin ? x.duracionMin : undefined,
-                forzar,
-                clave: crypto.randomUUID(),
-              })
+              };
+              return claves.enviar(envio, (clave) => apartarAccion({ ...envio, forzar, clave }));
+            }
           : (forzar: boolean) =>
               moverAccion({
                 programacionId: x.cirugia.programacionId,
@@ -498,7 +502,7 @@ function MesaEscritorio({
               });
       return ejecutar(() => correr(false), { exito, conForzar: correr });
     },
-    [lectura, moderador, servicios, salas, avisar, ejecutar],
+    [lectura, moderador, servicios, salas, avisar, ejecutar, claves],
   );
   const tocarEspacio = useCallback(
     (t: TurnoMesa, espacio: number, extra: boolean) => {
@@ -609,22 +613,19 @@ function MesaEscritorio({
   );
   const enviarBorrador = async () => {
     if (!borrador) return;
+    const items = borrador.propuestas.map((p) => ({
+      ref: p.ref,
+      lugar: {
+        salaId: p.salaId,
+        fecha: p.fecha,
+        turno: p.turno,
+        espacio: p.espacio,
+        completo: p.completo,
+      },
+      duracionMin: p.duracionMin,
+    }));
     const ok = await ejecutar(
-      () =>
-        apartarLoteAccion({
-          items: borrador.propuestas.map((p) => ({
-            ref: p.ref,
-            lugar: {
-              salaId: p.salaId,
-              fecha: p.fecha,
-              turno: p.turno,
-              espacio: p.espacio,
-              completo: p.completo,
-            },
-            duracionMin: p.duracionMin,
-          })),
-          clave: crypto.randomUUID(),
-        }),
+      () => claves.enviar({ lote: items }, (clave) => apartarLoteAccion({ items, clave })),
       { exito: "Enviada al jefe" },
     );
     if (ok) setBorrador(null);
@@ -674,6 +675,7 @@ function MesaEscritorio({
     avisar,
     refrescar,
     ejecutar,
+    claves,
     modoPanel: modo,
     controlesPanel: (
       <ControlesPanel
@@ -1066,9 +1068,11 @@ function Banda({
       <div className="mesa-banda" data-mesa-banda="tomada" role="status">
         <Icono nombre="asa" tamano={18} />
         <span className="mesa-banda-t">
-          {tomada.tipo === "mover"
-            ? "Toca el espacio a donde la mueves"
-            : "Toca un espacio resaltado"}{" "}
+          {m.ocupado
+            ? "Guardando…"
+            : tomada.tipo === "mover"
+              ? "Toca el espacio a donde la mueves"
+              : "Toca un espacio resaltado"}{" "}
           · {s ? <ChipServicio servicio={s} tamano="semana" /> : null} {quien}
           {tomada.completo ? " · solo turnos vacíos" : ""}
         </span>
@@ -1105,7 +1109,7 @@ function Banda({
         <Boton tamano="compacto" variante="gris" onClick={alDescartar}>
           Descartar
         </Boton>
-        <Boton tamano="compacto" onClick={alEnviar} disabled={m.ocupado}>
+        <Boton tamano="compacto" onClick={alEnviar} cargando={m.ocupado} textoCargando="Guardando…">
           Enviar al jefe
         </Boton>
       </div>

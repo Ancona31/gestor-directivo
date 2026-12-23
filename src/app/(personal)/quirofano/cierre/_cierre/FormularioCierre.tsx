@@ -102,6 +102,10 @@ type Fin =
     }
   | { tipo: "suspendida" | "cancelada"; causa: string; inherente: boolean };
 
+/** La respuesta se perdió: pudo quedar. Repetir es seguro, va con la misma clave. */
+const SIN_RESPUESTA =
+  "No sabemos si se guardó: se cortó la conexión. Toca «Guardar» otra vez; si ya había quedado, no se repite.";
+
 const hora = (ms: number, zona: string) =>
   new Intl.DateTimeFormat("es-MX", {
     timeZone: zona,
@@ -265,7 +269,7 @@ export function FormularioCierre({
       );
       if (!r || !r.ok) {
         setGuardando(false);
-        return setError(r ? r.mensaje : "No se pudo guardar. Vuelve a intentarlo.");
+        return setError(r ? r.mensaje : SIN_RESPUESTA);
       }
       // 1290: el material usado va después de cerrar y nunca lo deshace.
       const errorMaterial = await guardarUsado();
@@ -297,7 +301,7 @@ export function FormularioCierre({
         clave.current,
       ).catch(fallaDeAccionCallada);
       setGuardando(false);
-      if (!r) return setError("No se pudo guardar. Vuelve a intentarlo.");
+      if (!r) return setError(SIN_RESPUESTA);
       if (!r.ok) return setError(r.mensaje);
       setFin({
         tipo: d.tipo!,
