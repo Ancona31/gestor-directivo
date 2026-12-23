@@ -116,9 +116,12 @@ export function ChipTel({
   tam,
   p,
   clave,
+  completo = c.turnoCompleto,
 }: {
   c: CirugiaMs;
   tam: "dia" | "semana";
+  /** Su turno cuenta como completo (marcado, o esta cirugía lo llena). */
+  completo?: boolean;
   p: Pick<PropsInteraccion, "alTocarChip" | "lectura" | "moviendo">;
   /** Su espacio («sala|fecha|turno|espacio»): soltar otro chip del turno encima lo reordena. */
   clave?: string;
@@ -137,7 +140,7 @@ export function ChipTel({
       data-ms-chip={c.programacionId}
       data-estado={c.estadoChip}
       data-tam={tam}
-      data-completo={c.turnoCompleto || undefined}
+      data-completo={completo || undefined}
       data-atenuada={atenuada || undefined}
       data-ms-arrastrable={movible ? `chip:${c.programacionId}` : undefined}
       data-ms-soltar={movible && clave ? `orden|${clave}|${c.programacionId}` : undefined}
@@ -201,9 +204,12 @@ export function CeldaTurno({
   t,
   tam,
   p,
+  tamChip = tam,
 }: {
   t: TurnoMs;
   tam: "dia" | "semana";
+  /** Los datos de cada cirugía (la rejilla del plegable los trae todos). */
+  tamChip?: "dia" | "semana";
   p: PropsInteraccion;
 }) {
   const l = p.lectura;
@@ -236,7 +242,16 @@ export function CeldaTurno({
       continue;
     }
     if (e.cirugia) {
-      nodos.push(<ChipTel key={clave} c={e.cirugia} tam={tam} p={p} clave={clave} />);
+      nodos.push(
+        <ChipTel
+          key={clave}
+          c={e.cirugia}
+          tam={tamChip}
+          p={p}
+          clave={clave}
+          completo={t.turnoCompleto}
+        />,
+      );
       continue;
     }
     if (e.bloqueo) {
@@ -304,7 +319,11 @@ export function CeldaTurno({
     );
   }
   return (
-    <div className="mst-pila" data-ms-turno={`${t.salaId}|${t.fecha}|${t.turno}`}>
+    <div
+      className="mst-pila"
+      data-ms-turno={`${t.salaId}|${t.fecha}|${t.turno}`}
+      data-completo={t.turnoCompleto || undefined}
+    >
       {nodos.length ? nodos : <span className="mst-celda" data-tipo="vacio" aria-hidden="true" />}
       {t.noRealizadas.map((c) => (
         <NoRealizada key={c.programacionId} c={c} p={p} />
@@ -569,10 +588,13 @@ export function VistaSemanaLista({
 
 export function VistaSemanaRejilla({
   p,
+  dia,
   alVerDia,
   vacio,
 }: {
   p: PropsInteraccion;
+  /** El día elegido (hoy, al abrir): queda a la vista. */
+  dia: string;
   alVerDia: (d: string) => void;
   vacio: ReactNode;
 }) {
@@ -585,13 +607,22 @@ export function VistaSemanaRejilla({
     if (!el) return;
     const calcular = () =>
       setAnchoDia(
-        anchoDeDia(el.clientWidth, { etiqueta: 92 + 8, hueco: 8, min: 172, max: 420 }) || null,
+        anchoDeDia(el.clientWidth, { etiqueta: 92 + 8, hueco: 8, min: 236, max: 480 }) || null,
       );
     calcular();
     const ro = new ResizeObserver(calcular);
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+  const lunes = l.dias[0];
+  useLayoutEffect(() => {
+    const el = caja.current;
+    if (!el || !anchoDia) return;
+    const k = Math.max(0, l.dias.indexOf(dia));
+    el.scrollTo({ left: k * (anchoDia + 8), behavior: "instant" });
+    // Solo al abrir, al cambiar de semana o de día (no con cada lectura nueva).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dia, lunes, !anchoDia]);
   if (!l.salas.length) return <>{vacio}</>;
   const filas: ReactNode[] = [];
   for (const s of l.salas) {
@@ -647,7 +678,7 @@ export function VistaSemanaRejilla({
             data-fest={l.festivos[d] ? "" : undefined}
           >
             {t ? (
-              <CeldaTurno t={t} tam="semana" p={p} />
+              <CeldaTurno t={t} tam="semana" tamChip="dia" p={p} />
             ) : (
               <div className="mst-celda" data-tipo="sin">
                 Sin turno

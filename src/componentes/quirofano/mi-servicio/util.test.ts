@@ -57,20 +57,25 @@ const turno = (x: Partial<TurnoMs>): TurnoMs =>
     turno: "matutino",
     abierto: true,
     turnoCompleto: false,
+    quedanMin: 330,
     espacios: [],
     noRealizadas: [],
     ...x,
   }) as TurnoMs;
 
 describe("Mi servicio · tablero", () => {
-  it("caben los siete días enteros cuando hay ancho; si no, días enteros con su mínimo", () => {
-    const m = { etiqueta: 92, hueco: 6, min: 98, max: 360 };
-    // 823 px (1280 con la barra lateral y la tira): 7 días de 98 o más.
-    const w = anchoDeDia(823, m);
-    expect(w).toBeGreaterThanOrEqual(98);
-    expect(92 + 7 * w + 6 * 6).toBeLessThanOrEqual(823);
-    // Angosto: menos días, cada uno con el mínimo o más (nunca uno cortado).
-    expect(anchoDeDia(500, m)).toBeGreaterThanOrEqual(98);
+  it("Semana: días enteros con su mínimo legible; tres en laptop, cinco (a lo más) en proyector", () => {
+    const m = { etiqueta: 92, hueco: 6, min: 224, max: 560 };
+    const caben = (visible: number) => {
+      const w = anchoDeDia(visible, m, 5);
+      expect(w).toBeGreaterThanOrEqual(m.min);
+      const n = (visible - m.etiqueta + m.hueco) / (w + m.hueco);
+      expect(Math.abs(n - Math.round(n))).toBeLessThan(0.02); // enteros: nunca uno cortado
+      return Math.round(n);
+    };
+    expect(caben(996)).toBe(3); // 1366 con la barra lateral y la tira
+    expect(caben(1306)).toBe(5); // 1920 con la cola fija
+    expect(caben(1550)).toBe(5); // 1920 con la cola plegada
   });
 
   it("renglones: al menos N; un turno completo o cerrado ocupa N", () => {
@@ -84,6 +89,9 @@ describe("Mi servicio · tablero", () => {
     expect(renglonesDeTurno({ ...tres, turnoCompleto: true }, 2)).toBe(2);
     expect(libresDe(tres)).toBe(3);
     expect(libresDe({ ...tres, abierto: false })).toBe(0);
+    // Con 0 minutos no hay lugar, aunque sobren espacios.
+    expect(libresDe({ ...tres, quedanMin: 0 })).toBe(0);
+    expect(libresDe({ ...tres, turnoCompleto: true })).toBe(0);
   });
 
   it("órdenes de la cola: sugerido (el de la base), espera, incapacidad y filtro RT/EG", () => {

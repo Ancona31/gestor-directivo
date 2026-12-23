@@ -1292,7 +1292,8 @@ export function MiServicioTelefono({
     );
   else if (telefono)
     cuerpoVista = <VistaSemanaLista p={interaccion} alVerDia={verDia} vacio={vacio} />;
-  else cuerpoVista = <VistaSemanaRejilla p={interaccion} alVerDia={verDia} vacio={vacio} />;
+  else
+    cuerpoVista = <VistaSemanaRejilla p={interaccion} dia={dia} alVerDia={verDia} vacio={vacio} />;
 
   const fichaTurno = ficha && lectura ? turnoDeProgramacion(lectura, ficha.programacionId) : null;
 

@@ -4,6 +4,7 @@ import { ordenarCola } from "./cola";
 import { espaciosDeServicio, libresDeTurno } from "./contadores";
 import { equilibrio, ordenarEquilibrio } from "./equilibrio";
 import { armarEspacios } from "./espacios";
+import { hayLugar, turnoLleno } from "./lleno";
 import { aMinutos, HORARIO_DE_FABRICA } from "./horario";
 import { diaCorto, lugarTexto } from "./textos";
 import type { CirugiaMesa, ItemCola, LecturaMesa, ProtocoloMesa, TurnoMesa } from "./tipos";
@@ -168,6 +169,44 @@ describe("espacios de un turno", () => {
     expect(t.espacios).toHaveLength(1);
     expect(t.extraLibre).toBeNull();
     expect(libresDeTurno(t, 2)).toBe(0);
+  });
+});
+
+describe("turno lleno (1234)", () => {
+  const F = "2026-12-28";
+  it("una sola que llena el tiempo cuenta como completo; acortada, ya no", () => {
+    const lleno = turno("s1", F, "matutino", [chip("uro", 330)]);
+    expect(
+      turnoLleno(lleno.horario, [
+        { espacio: 1, duracionMin: 330, turnoCompleto: false, horaFija: false },
+      ]),
+    ).toBe(true);
+    expect(lleno.espacios).toHaveLength(1);
+    expect(libresDeTurno({ ...lleno, turnoCompleto: true }, 2)).toBe(0);
+    expect(espaciosDeServicio(lectura([{ ...lleno, turnoCompleto: true }]), "uro")).toBe(2);
+    const corta = turno("s1", F, "matutino", [chip("uro", 315)]);
+    expect(corta.espacios).toHaveLength(2);
+    expect(libresDeTurno(corta, 2)).toBe(1);
+  });
+  it("marcado a mano: completo dure lo que dure", () => {
+    const t = turno("s1", F, "matutino", [chip("uro", 60, true)]);
+    expect(t.espacios).toHaveLength(1);
+    expect(libresDeTurno(t, 2)).toBe(0);
+  });
+  it("con 0 minutos no hay lugar aunque sobren espacios; un bloqueo solo no es turno completo", () => {
+    const h = aMinutos(HORARIO_DE_FABRICA.matutino);
+    const f = (espacio: number, duracionMin: number) => ({
+      espacio,
+      duracionMin,
+      turnoCompleto: false,
+      horaFija: false,
+    });
+    const a = armarEspacios({ horario: h } as never, [f(1, 150), f(2, 180)], 3, 180);
+    expect(a).toMatchObject({ quedanMin: 0, extraLibre: null });
+    expect(a.espacios).toHaveLength(2);
+    expect(turnoLleno(h, [f(1, 150), f(2, 180)])).toBe(false);
+    expect(turnoLleno(h, [{ ...f(1, 330), bloqueo: {} }])).toBe(false);
+    expect(hayLugar({ abierto: true, turnoCompleto: false, quedanMin: 0 })).toBe(false);
   });
 });
 
