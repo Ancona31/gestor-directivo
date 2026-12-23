@@ -45,7 +45,8 @@ export async function toquesChicos(page: Page, selector?: string): Promise<strin
       };
       const alto = mide(0, -1) + mide(0, 1) - 1;
       const ancho = mide(-1, 0) + mide(1, 0) - 1;
-      if (alto < 42.5 || ancho < 42.5)
+      // Se mide a pasos de 1 px: 44 px entre píxeles puede dar 42.
+      if (alto < 42 || ancho < 42)
         fallas.push(
           `${ancho}×${alto}: «${(el.getAttribute("aria-label") ?? el.textContent ?? "").trim().slice(0, 40) || el.outerHTML.slice(0, 80)}»`,
         );

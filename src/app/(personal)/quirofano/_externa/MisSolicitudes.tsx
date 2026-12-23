@@ -16,6 +16,7 @@ import { ElegirFotoOPdf } from "@/componentes/fotos/ElegirFotoOPdf";
 import { RecorteDocumento } from "@/componentes/fotos/RecorteDocumento";
 import { useEsTelefono } from "@/componentes/quirofano";
 import { CodigoYTexto } from "@/componentes/quirofano/CodigoYTexto";
+import { PalabrasEnteras } from "@/componentes/quirofano/PalabrasEnteras";
 import { PildoraIncapacidad } from "@/componentes/quirofano/Piezas";
 import { RetirarSolicitud } from "@/componentes/quirofano/RetirarSolicitud";
 import "@/componentes/quirofano/quirofano.css";
@@ -303,7 +304,9 @@ function GruposTelefono({
                 >
                   <span className="flex min-w-0 flex-1 flex-col items-start gap-1">
                     <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <b className="min-w-0 text-cuerpo break-words text-texto">{s.paciente}</b>
+                      <b className="min-w-0 text-cuerpo break-words text-texto">
+                        <PalabrasEnteras texto={s.paciente} />
+                      </b>
                       {s.incapacidad ? (
                         <PildoraIncapacidad
                           incapacidad={s.incapacidad}

@@ -325,7 +325,8 @@ for (const tamano of [
         await expect(lista).toHaveCount(18);
         await page.waitForTimeout(300);
         expect(await colisiones(page)).toEqual([]);
-        expect(await paginaQuieta(page)).toEqual({ ancho: true, alto: true });
+        // En el teléfono la lista usa toda la página (maqueta de celular, 23-dic).
+        expect(await paginaQuieta(page)).toEqual({ ancho: true, alto: !tamano.telefono });
 
         // Desplazada hasta el final (de lado y hacia abajo): la columna Paciente y el encabezado
         // siguen fijos y nada se encima.

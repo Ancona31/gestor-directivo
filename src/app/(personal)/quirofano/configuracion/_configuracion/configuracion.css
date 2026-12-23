@@ -844,4 +844,22 @@
   .cq-seg button {
     min-width: 44px;
   }
+  .cq-nuevo-festivo .nombre::placeholder {
+    font-size: 0.78rem;
+  }
+  /* Servicios: un renglón por servicio, con sus siglas al lado. */
+  .cq-cuadricula {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .cq-casilla:not(.cq-casilla-mas) {
+    flex-wrap: nowrap;
+    font-size: 1rem;
+  }
+  .cq-casilla .nm {
+    flex: 1 1 auto;
+  }
+  .cq-casilla .cq-ab {
+    min-width: 50px;
+  }
 }

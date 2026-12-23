@@ -454,6 +454,10 @@ test("sin elementos encimados ni recortados en ningún tamaño, claro y oscuro",
         "Sala de la colegiada",
       );
       await revisar("salas y horario");
+      // En el teléfono cada sala es un renglón que se abre al tocarlo.
+      if (ancho < 600)
+        for (const n of ["Sala 2", "Sala 3"])
+          await sala(page, n).locator("[data-abrir-sala]").click();
       // Horario propio de la Sala 2 (el editor de seis horarios dentro de la tarjeta).
       await sala(page, "Sala 2")
         .getByRole("radio", { name: "Horario propio" })
@@ -504,6 +508,7 @@ test("capturas 1280 y 390, claro y oscuro", async ({ browser }) => {
       await page.goto(RUTA);
       await expect(salas(page)).toHaveCount(3);
       await foto("salas");
+      if (ancho < 600) await sala(page, "Sala 1").locator("[data-abrir-sala]").click();
       await sala(page, "Sala 1").getByRole("button", { name: "Cerrar un día" }).click();
       await foto("salas-cerrar-por-fecha");
       await page.keyboard.press("Escape");

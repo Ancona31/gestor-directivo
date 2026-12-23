@@ -1119,6 +1119,16 @@
   .cs-marco .qx-dsl {
     overflow: visible;
   }
+  .cs-marco {
+    flex: none;
+  }
+  .cs-tj-l1 {
+    flex-wrap: wrap;
+    gap: 4px 10px;
+  }
+  .cs-tj-l1 .cs-nom {
+    flex: 1 1 auto;
+  }
   .cs-marco .qx-dslb {
     display: none;
   }
@@ -1263,6 +1273,10 @@
   .cs-vacio button,
   .cs-pat-panel input {
     min-height: 44px;
+  }
+  .cs-tog {
+    min-width: 48px;
+    justify-content: center;
   }
   .cs-chip {
     border-radius: 22px;

@@ -1113,4 +1113,22 @@ button.cm-icono-boton:focus-visible {
   .cm-chip {
     min-width: 44px;
   }
+  .cm-ayuda {
+    position: relative;
+  }
+  .cm-ayuda::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 44px;
+    height: 44px;
+    transform: translate(-50%, -50%);
+  }
+  .cm-encabezado > .cm-jornada-nombre {
+    grid-column: 1 / -1;
+  }
+  .cm-regla > [role="group"] {
+    margin-left: auto;
+  }
 }

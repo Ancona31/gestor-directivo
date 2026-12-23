@@ -223,7 +223,7 @@ export function CicloColegiada({
                   <label className="cq-fila">
                     <span className="cq-k">
                       Días que reparte
-                      <small>{textoRango(j.rango)}</small>
+                      <small className="max-[760px]:hidden">{textoRango(j.rango)}</small>
                     </span>
                     <Valor texto={textoRango(j.rango)}>
                       <select

@@ -13,6 +13,7 @@ import {
 import { BurbujaIcono, Icono, Notificacion, Pantalla, clases } from "@/componentes/ui";
 import { EnlaceTransicion } from "@/componentes/ui/navegacion-transicion";
 import { Desplazable } from "@/componentes/quirofano/Desplazable";
+import { PalabrasEnteras } from "@/componentes/quirofano/PalabrasEnteras";
 import { PildoraMaterial, SangreCorta } from "@/componentes/quirofano/Piezas";
 import "@/componentes/quirofano/quirofano.css";
 import "./solicitudes.css";
@@ -352,7 +353,10 @@ export function Concentrado({
             <span className="cs-solo-escritorio">
               <b>{r.suspendidas}</b> {r.suspendidas === 1 ? "suspendida" : "suspendidas"}
             </span>
-            <span data-rojo={r.largas ? "" : undefined}>
+            <span
+              data-rojo={r.largas ? "" : undefined}
+              className={r.largas ? undefined : "cs-solo-escritorio"}
+            >
               <b>{r.largas}</b> con {umbralEspera} días hábiles o más
             </span>
           </span>
@@ -1114,7 +1118,9 @@ function Tarjeta({
       data-estado={s.estado}
     >
       <span className="cs-tj-l1">
-        <span className="cs-nom">{s.paciente}</span>
+        <span className="cs-nom">
+          <PalabrasEnteras texto={s.paciente} />
+        </span>
         <PildoraEstado s={s} />
       </span>
       <span className="cs-tj-cx">
@@ -1204,7 +1210,9 @@ function Detalle({
     <>
       <header className="cs-det-cab">
         <div>
-          <h2>{s.paciente}</h2>
+          <h2>
+            <PalabrasEnteras texto={s.paciente} />
+          </h2>
           <p>
             {s.nss} · {s.agregado} · {s.edad} años
           </p>
