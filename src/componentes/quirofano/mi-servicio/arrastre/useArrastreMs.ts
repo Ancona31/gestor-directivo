@@ -117,6 +117,8 @@ export function useArrastreMs(op: OpcionesArrastreMs): ArrastreMs {
     };
     let e: Estado | null = null;
     let finEn = 0;
+    /** Se canceló con Escape sin soltar aún: el clic de al soltar no debe abrir la ficha. */
+    let cancelado = false;
 
     const copia = () => ref.current.copia.current;
     const estadoCopia = (texto: string, no: boolean) => {
@@ -237,6 +239,9 @@ export function useArrastreMs(op: OpcionesArrastreMs): ArrastreMs {
         e.oy = e.puntero === "mouse" ? Math.max(10, Math.min(e.y - r.top, gh - 10)) : gh + 14;
       }
       e.el.setAttribute("data-ms-origen", "");
+      // Si la pantalla cambia de día a medio arrastre, lo tomado sale del DOM y sus toques ya no
+      // llegan al documento: se frena el desplazamiento desde el propio elemento.
+      e.el.addEventListener("touchmove", alTocarMover, { passive: false });
       document.body.setAttribute("data-ms-arrastrando", "");
       try {
         navigator.vibrate?.(8);
@@ -279,6 +284,7 @@ export function useArrastreMs(op: OpcionesArrastreMs): ArrastreMs {
       if (e) {
         if (e.temporizador !== null) window.clearTimeout(e.temporizador);
         cancelAnimationFrame(e.cuadro);
+        e.el.removeEventListener("touchmove", alTocarMover);
       }
       e = null;
       if (fueActivo) {
@@ -289,6 +295,7 @@ export function useArrastreMs(op: OpcionesArrastreMs): ArrastreMs {
 
     const alBajar = (ev: PointerEvent) => {
       finEn = 0;
+      cancelado = false;
       if (ev.button > 0 || e) return;
       const t = ev.target as Element | null;
       const el = t?.closest<HTMLElement>("[data-ms-arrastrable]");
@@ -335,7 +342,11 @@ export function useArrastreMs(op: OpcionesArrastreMs): ArrastreMs {
     };
 
     const alSubir = (ev: PointerEvent) => {
-      if (!e) return;
+      if (!e) {
+        if (cancelado) finEn = Date.now();
+        cancelado = false;
+        return;
+      }
       if (!e.activo) {
         terminar();
         return;
@@ -369,6 +380,7 @@ export function useArrastreMs(op: OpcionesArrastreMs): ArrastreMs {
       if (ev.key === "Escape" && e?.activo) {
         ev.preventDefault();
         alCancelar();
+        cancelado = true;
       }
     };
     const alClic = (ev: MouseEvent) => {
@@ -378,9 +390,9 @@ export function useArrastreMs(op: OpcionesArrastreMs): ArrastreMs {
         ev.stopPropagation();
       }
     };
-    const alTocarMover = (ev: TouchEvent) => {
+    function alTocarMover(ev: TouchEvent) {
       if (e?.activo && ev.cancelable) ev.preventDefault();
-    };
+    }
     const alMenu = (ev: Event) => {
       if (e) ev.preventDefault();
     };

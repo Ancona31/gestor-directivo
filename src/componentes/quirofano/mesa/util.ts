@@ -10,10 +10,11 @@ import {
   type ClaseLibre,
 } from "@/lib/dominio/quirofano/mesa/salas";
 import { paredEnZona } from "@/lib/dominio/fechas";
-import { hhmm, horasDelTurno } from "@/lib/dominio/quirofano/mesa/cadena";
+import { hhmm, horasDelTurno, textoHoras } from "@/lib/dominio/quirofano/mesa/cadena";
 import { filasDeTurno } from "@/lib/dominio/quirofano/mesa/espacios";
 import { espacioExtra } from "@/lib/dominio/quirofano/mesa/extra";
 import { permisosMesa } from "@/lib/dominio/quirofano/mesa/permisos";
+import { libresEnLaMesa } from "@/lib/dominio/quirofano/mesa/contadores";
 import { cabe, conNueva, textoQuedan } from "@/lib/dominio/quirofano/mesa/suma";
 import type {
   CirugiaMesa,
@@ -276,6 +277,73 @@ export function revisarLugar(
     motivo: null,
   };
 }
+
+/**
+ * ¿Quien mira puede mover esta cirugía en la mesa? La misma regla para «Mover» de la ficha y para
+ * arrastrarla: la suya (o cualquiera, el moderador), con lugar en un turno, que no haya pasado, sin un
+ * cambio por autorizar, fuera de su propia sala (eso va en «Mi servicio») y según la fase. Lo que ya
+ * no está listo lo decide antes el moderador en su ficha (con la junta cerrada, se mueve como siempre).
+ */
+export function puedeMover(
+  lectura: LecturaMesa,
+  c: CirugiaMesa,
+  t: Pick<TurnoMesa, "propiaDe"> | undefined,
+  hoy: string,
+): boolean {
+  const moderador = lectura.rol === "moderador";
+  const mi = lectura.miServicioHospitalId;
+  const esSuyo = moderador || (!!mi && mi === c.servicioHospitalId);
+  if (!esSuyo || !c.turno || c.fecha < hoy) return false;
+  if (c.estado === "por_autorizar" || c.porAutorizar) return false;
+  if (t?.propiaDe && t.propiaDe === c.servicioHospitalId) return false;
+  if (moderador && !c.protocolo.completo && lectura.fase !== "cerrada") return false;
+  return permisosMesa(lectura.fase, lectura.rol, { esSuyo, turnoDeSuServicio: false }).mover;
+}
+
+/**
+ * Lo que se dice mientras se arrastra sobre un lugar: si se puede soltar ahí y a qué hora quedaría, o
+ * por qué no. Solo junta las reglas de siempre (`puedePonerEn` y `revisarLugar`).
+ */
+export function evaluarSoltar(
+  lectura: LecturaMesa,
+  t: TurnoMesa | undefined,
+  espacio: number,
+  x: Tomada,
+  hoy: string,
+): { ok: boolean; mensaje: string } {
+  const no = (mensaje: string) => ({ ok: false, mensaje });
+  if (!t || !t.abierto) return no("La sala no abre ese turno");
+  const e = t.espacios.find((y) => y.espacio === espacio);
+  if (x.tipo === "mover" && e?.cirugia?.programacionId === x.cirugia.programacionId)
+    return no("Aquí está ahora");
+  const p = puedePonerEn(lectura, t, hoy, espacio);
+  if (!p.ok) return no(porQueNoAparta(lectura, p.motivo));
+  if (e?.cirugia) return no("Ese espacio ya está ocupado");
+  if (e?.bloqueo) return no("Lugar guardado mientras el moderador decide un cambio");
+  const r = revisarLugar(lectura, t, espacio, x);
+  if (!r.valido) return no(r.motivo ?? "No se puede poner aquí");
+  const moderador = lectura.rol === "moderador";
+  if (!r.cabe)
+    return moderador
+      ? { ok: true, mensaje: `Terminaría a las ${hhmm(r.terminaMin - 1)} · quedaría con aviso` }
+      : no(`No cabe: terminaría a las ${hhmm(r.terminaMin - 1)}`);
+  const porAutorizar = permisosMesa(lectura.fase, lectura.rol, {
+    esSuyo: true,
+    turnoDeSuServicio: false,
+  }).extemporaneo;
+  return {
+    ok: true,
+    mensaje: `Cabe · ${textoHoras(r.inicioMin, r.inicioMin + duracionDeTomada(x))}${porAutorizar ? " · quedará por autorizar" : ""}`,
+  };
+}
+
+/** Al turno ya no le queda tiempo de sala: no se ofrece ningún «+» (lo puesto ocupa su lugar). */
+export const sinTiempo = (t: TurnoMesa) =>
+  t.quedanMin <= 0 && t.espacios.some((e) => e.cirugia || e.bloqueo);
+
+/** Los espacios libres que se ven en la mesa: los de siempre, y ninguno si ya no queda tiempo. */
+export const libresVisibles = (t: TurnoMesa, n: number) =>
+  sinTiempo(t) ? 0 : libresEnLaMesa(t, n);
 
 export const MENSAJE_NO_CABE = (terminaMin: number, h: HorarioMin) =>
   `No cabe: terminaría a las ${hhmm(terminaMin - 1)} (el turno acaba ${hhmm(h.F)})`;

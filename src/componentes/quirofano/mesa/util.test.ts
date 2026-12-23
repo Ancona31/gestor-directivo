@@ -1,12 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { HORARIO_DE_FABRICA, aMinutos } from "@/lib/dominio/quirofano/mesa/horario";
-import type { ItemCola, LecturaMesa, TurnoMesa } from "@/lib/dominio/quirofano/mesa/tipos";
+import type {
+  CirugiaMesa,
+  ItemCola,
+  LecturaMesa,
+  TurnoMesa,
+} from "@/lib/dominio/quirofano/mesa/tipos";
 import {
   anchoDeTurno,
+  evaluarSoltar,
   horasCortas,
   MOTIVO_JUNTA,
   MOTIVO_SALA_PROPIA,
+  libresVisibles,
   porQueNoAparta,
+  puedeMover,
   puedePonerEn,
   rangoSemana,
   revisarLugar,
@@ -267,5 +275,76 @@ describe("anchoDeTurno: días enteros en Semana", () => {
   it("nunca menos del mínimo legible ni más del máximo", () => {
     expect(anchoDeTurno(300, 7, medidas)).toBe(94);
     expect(anchoDeTurno(5000, 7, medidas)).toBe(170);
+  });
+});
+
+describe("arrastrar en la mesa: las reglas de siempre", () => {
+  const c = {
+    programacionId: "p1",
+    servicioHospitalId: "uro",
+    salaId: "s1",
+    fecha: "2027-01-11",
+    turno: "matutino",
+    espacio: 1,
+    duracionMin: 120,
+    estado: "apartado",
+    porAutorizar: null,
+    turnoCompleto: false,
+    protocolo: { completo: true },
+  } as unknown as CirugiaMesa;
+  const hoy = "2027-01-04";
+  const con = (x: CirugiaMesa, espacio = 1): TurnoMesa["espacios"][number] => ({
+    espacio,
+    extra: false,
+    cirugia: x,
+    bloqueo: null,
+    inicioMin: null,
+    finMin: null,
+  });
+  const libre = (espacio: number) => ({ ...con(c, espacio), cirugia: null });
+
+  it("solo se agarra lo que esa persona puede mover", () => {
+    expect(puedeMover(lectura("jefe"), c, turno(), hoy)).toBe(true);
+    expect(puedeMover(lectura("moderador"), c, turno(), hoy)).toBe(true);
+    expect(puedeMover(lectura("jefe"), { ...c, servicioHospitalId: "cg" }, turno(), hoy)).toBe(
+      false,
+    );
+    expect(puedeMover(lectura("lector"), c, turno(), hoy)).toBe(false);
+    expect(puedeMover(lectura("jefe", "en_sesion"), c, turno(), hoy)).toBe(false);
+    expect(puedeMover(lectura("moderador", "en_sesion"), c, turno(), hoy)).toBe(true);
+    expect(puedeMover(lectura("jefe", "cerrada"), c, turno(), hoy)).toBe(true);
+    expect(puedeMover(lectura("jefe"), c, turno(), "2027-01-12")).toBe(false);
+    expect(puedeMover(lectura("jefe"), { ...c, porAutorizar: "mover" }, turno(), hoy)).toBe(false);
+    expect(puedeMover(lectura("moderador"), c, { propiaDe: "uro" }, hoy)).toBe(false);
+  });
+
+  it("dice si cabe o por qué no", () => {
+    const x = { tipo: "mover" as const, cirugia: c, completo: false };
+    const otra = { ...c, programacionId: "p2", duracionMin: 270 } as CirugiaMesa;
+    const lleno = turno([con(otra), libre(2)]);
+    const ev = (l: LecturaMesa, t: TurnoMesa | undefined, e: number) =>
+      evaluarSoltar(l, t, e, x, hoy);
+    expect(ev(lectura("jefe"), turno([libre(1), libre(2)]), 1)).toEqual({
+      ok: true,
+      mensaje: "Cabe · 08:00–09:59",
+    });
+    expect(ev(lectura("jefe", "cerrada"), turno([libre(1), libre(2)]), 1).mensaje).toContain(
+      "quedará por autorizar",
+    );
+    expect(ev(lectura("moderador", "cerrada"), turno([libre(1), libre(2)]), 1).mensaje).toBe(
+      "Cabe · 08:00–09:59",
+    );
+    expect(ev(lectura("jefe"), lleno, 1).mensaje).toBe("Ese espacio ya está ocupado");
+    expect(ev(lectura("jefe"), lleno, 2)).toMatchObject({ ok: false });
+    expect(ev(lectura("jefe"), lleno, 2).mensaje).toMatch(/^No cabe: terminaría/);
+    expect(ev(lectura("moderador"), lleno, 2)).toMatchObject({ ok: true });
+    expect(ev(lectura("jefe"), turno([con(c), libre(2)]), 1).mensaje).toBe("Aquí está ahora");
+    expect(ev(lectura("jefe"), undefined, 1).mensaje).toBe("La sala no abre ese turno");
+  });
+
+  it("sin minutos no quedan libres", () => {
+    const t = { ...turno([con(c), libre(2)]), quedanMin: 0 };
+    expect(libresVisibles(t, 2)).toBe(0);
+    expect(libresVisibles({ ...t, quedanMin: 30 }, 2)).toBe(1);
   });
 });
