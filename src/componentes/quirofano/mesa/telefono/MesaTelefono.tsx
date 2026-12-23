@@ -1,9 +1,11 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
-import { Alerta, Modal, Notificacion } from "@/componentes/ui";
+import { Alerta, Icono, Modal, Notificacion } from "@/componentes/ui";
 import { paredEnZona } from "@/lib/dominio/fechas";
 import { fallaDeAccionCallada, llamarAccion } from "@/lib/navegacion/acciones";
+import { RUTA_QUIROFANO } from "@/lib/navegacion/bloques";
 import { lugarTexto, diaCorto } from "@/lib/dominio/quirofano/mesa/textos";
 import type {
   BandejaMesa,
@@ -28,6 +30,7 @@ import { AvisosMesa } from "../autorizar/AvisosMesa";
 import { BandejaPorAutorizar } from "../autorizar/BandejaPorAutorizar";
 import { CapturaCodigo, faltaCodigoDe } from "../CapturaCodigo";
 import { ChipServicio } from "../ChipServicio";
+import { CirugiasSemana, veLasCirugias, type Regreso } from "../CirugiasSemana";
 import { BotonOficial } from "../impresos/BotonOficial";
 import { AvisoOficial } from "../oficial/AvisoOficial";
 import { PasoCierre } from "../junta/PasoCierre";
@@ -38,6 +41,8 @@ import { cirugiaPorProgramacion, duracionDe, servicioDe } from "./logica";
 import { LoMio } from "./LoMio";
 import { MePiden } from "./MePiden";
 import { useSemana } from "./useSemana";
+import { enlaceMiServicio, rangoSemana } from "../util";
+import "../lista.css";
 import "../mesa.css";
 import "./telefono.css";
 
@@ -50,14 +55,18 @@ export interface PropsMesaTelefono {
   inicio?: ReactNode;
   /** Pestaña con la que abre. */
   pestanaInicial?: Pestana;
+  /** Abre con la lista de cirugías de la semana. */
+  conCirugias?: boolean;
+  regreso?: Regreso | null;
 }
 
-export type Pestana = "mio" | "piden" | "espacios";
+export type Pestana = "mio" | "piden" | "espacios" | "cirugias";
 
 const PESTANAS: { clave: Pestana; texto: string }[] = [
   { clave: "mio", texto: "Lo mío" },
   { clave: "piden", texto: "Me piden" },
   { clave: "espacios", texto: "Espacios" },
+  { clave: "cirugias", texto: "Cirugías" },
 ];
 /** El moderador no tiene «Me piden»: en su lugar, «Por autorizar» (bandeja, avisos, acta, oficial). */
 const PESTANAS_MODERADOR = PESTANAS.map((p) =>
@@ -108,12 +117,18 @@ export function MesaTelefono({
   zona,
   inicio,
   pestanaInicial,
+  conCirugias = false,
+  regreso = null,
 }: PropsMesaTelefono) {
   const semana = useSemana(inicial, zona);
   const lectura = semana.lectura;
   const rol = inicial.rol;
   const escribe = rol === "jefe" || rol === "moderador";
-  const [pestana, setPestana] = useState<Pestana>(escribe ? (pestanaInicial ?? "mio") : "espacios");
+  const veLista = veLasCirugias(inicial);
+  const [pestana, setPestana] = useState<Pestana>(
+    conCirugias && veLista ? "cirugias" : escribe ? (pestanaInicial ?? "mio") : "espacios",
+  );
+  const [diaVer, setDiaVer] = useState<string | null>(null);
   const [destino, setDestino] = useState<DestinoCola | null>(null);
   const [fichaId, setFichaId] = useState<string | null>(null);
   const [tomada, setTomada] = useState<ItemCola | null>(null);
@@ -131,6 +146,7 @@ export function MesaTelefono({
   const conCodigo = useRef(new Set<string>());
   const [ocupado, iniciar] = useTransition();
   const cuerpo = useRef<HTMLDivElement>(null);
+  const conMiServicio = (usePathname() ?? "").startsWith(RUTA_QUIROFANO);
 
   // Lo que le piden y lo que le proponen (de todas las semanas), al abrir y en cada refresco.
   useEffect(() => {
@@ -155,6 +171,11 @@ export function MesaTelefono({
 
   const cambiarPestana = (p: Pestana) => {
     setPestana(p);
+    // En la dirección: al desplegar el teléfono, la mesa de pantalla grande abre en lo mismo.
+    const url = new URL(window.location.href);
+    if (p === "cirugias") url.searchParams.set("vista", "todos");
+    else if (url.searchParams.get("vista") === "todos") url.searchParams.delete("vista");
+    window.history.replaceState(null, "", url);
     cuerpo.current?.scrollTo({ top: 0 });
   };
 
@@ -348,7 +369,9 @@ export function MesaTelefono({
 
   const mi = servicioDe(lectura, lectura.miServicioHospitalId);
   const moderador = rol === "moderador";
-  const pestanas = moderador ? PESTANAS_MODERADOR : PESTANAS;
+  const pestanas = (moderador ? PESTANAS_MODERADOR : PESTANAS).filter(
+    (p) => p.clave !== "cirugias" || veLista,
+  );
   const mePiden = (
     bandeja?.mePiden ??
     lectura.peticiones.filter((p) => p.aServicioHospitalId === lectura.miServicioHospitalId)
@@ -365,7 +388,7 @@ export function MesaTelefono({
         </span>
       </header>
       {escribe ? (
-        <nav className="mt-pestanas" role="tablist" aria-label="Secciones">
+        <nav className="mt-pestanas" data-n={pestanas.length} role="tablist" aria-label="Secciones">
           {pestanas.map((p) => {
             const n = p.clave === "piden" ? (moderador ? lectura.porAutorizar : mePiden.length) : 0;
             return (
@@ -397,7 +420,29 @@ export function MesaTelefono({
         role={escribe ? "tabpanel" : undefined}
         aria-label={pestanas.find((p) => p.clave === pestana)?.texto}
       >
-        {pestana === "mio" ? (
+        {pestana === "cirugias" ? (
+          <CirugiasSemana
+            lectura={lectura}
+            hoy={semana.hoy}
+            regreso={regreso}
+            semana={<SemanaLista semana={semana} />}
+            verEn={(c) => {
+              const mio = lectura.miServicioHospitalId;
+              const t = lectura.turnos.find(
+                (x) => x.salaId === c.salaId && x.fecha === c.fecha && x.turno === c.turno,
+              );
+              return conMiServicio && mio && t?.propiaDe === mio && c.servicioHospitalId === mio
+                ? { texto: "Ver en Mi servicio", href: enlaceMiServicio(c.fecha) }
+                : {
+                    texto: "Ver en la mesa",
+                    alIr: () => {
+                      setDiaVer(c.fecha);
+                      cambiarPestana("espacios");
+                    },
+                  };
+            }}
+          />
+        ) : pestana === "mio" ? (
           <LoMio
             lectura={lectura}
             cola={cola}
@@ -427,6 +472,7 @@ export function MesaTelefono({
         ) : (
           <EspaciosTelefono
             semana={semana}
+            diaInicial={diaVer}
             tomada={tomada}
             alSoltar={() => setTomada(null)}
             alTocarChip={(c) => setFichaId(c.programacionId)}
@@ -515,6 +561,25 @@ export function MesaTelefono({
         tono={notif?.tono ?? "verde"}
         duracion={3500}
       />
+    </div>
+  );
+}
+
+/** ‹ 11–17 ene ›, encima de la lista de cirugías. */
+function SemanaLista({ semana }: { semana: ReturnType<typeof useSemana> }) {
+  const { lectura, cargando, error } = semana;
+  const flecha = (texto: string, alIr: () => void, atras: boolean) => (
+    <button type="button" className="mt-ib" onClick={alIr} disabled={cargando} aria-label={texto}>
+      <Icono nombre="chevron-derecha" tamano={19} className={atras ? "rotate-180" : undefined} />
+    </button>
+  );
+  return (
+    <div className="mesa-lista-sem">
+      {flecha("Semana anterior", semana.anterior, true)}
+      <span role={error ? "alert" : undefined}>
+        {error ?? rangoSemana(lectura.lunes, lectura.dias[6] ?? lectura.lunes)}
+      </span>
+      {flecha("Semana siguiente", semana.siguiente, false)}
     </div>
   );
 }

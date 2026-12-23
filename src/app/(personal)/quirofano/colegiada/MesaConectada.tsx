@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { Mesa } from "@/componentes/quirofano/mesa/Mesa";
+import type { Regreso } from "@/componentes/quirofano/mesa/CirugiasSemana";
 import type { CargaMesa } from "@/lib/datos/quirofano/mesa/carga";
 import { useQuirofanoEnVivo } from "../_mi-servicio/enVivo";
 
@@ -14,11 +15,13 @@ export function MesaConectada({
   carga,
   enlaceSubir = null,
   inicioBarra,
+  regreso = null,
   rutaConfiguracion,
 }: {
   carga: CargaMesa;
   enlaceSubir?: string | null;
   inicioBarra?: ReactNode;
+  regreso?: Regreso | null;
   /** A dónde lleva el engrane del moderador (con jefatura, Configuración › Quirófano › Colegiada). */
   rutaConfiguracion?: string;
 }) {
@@ -36,6 +39,7 @@ export function MesaConectada({
       zona={carga.zona}
       enlaceSubir={enlaceSubir}
       inicioBarra={inicioBarra}
+      regreso={regreso}
       rutaConfiguracion={rutaConfiguracion}
     />
   );

@@ -230,3 +230,38 @@ Aprobada por Ángel sobre la maqueta «Programación oficial» (22-dic). Pantall
   del día se imprimen igual que antes, también antes de liberar.
 - **«Cama o externo»** en el formulario corto de los servicios sin Argus; en los que usan Argus se toma
   de Piso (la cama) o de consulta externa («Externo»).
+
+
+## 12. Todas las cirugías y el acta con anexo semanal (22-dic-2026)
+
+**Construido (1256–1257).** Maquetas aprobadas por Ángel: «vista concentrada» y «acta colegiada».
+
+### 12.1 Todas las cirugías de la semana
+
+- **Dónde:** en la mesa, donde ya están las vistas: «Todos» para el moderador, «Cirugías» para el jefe. En
+  «Mi servicio», «Cirugías» junto a Día, Semana y Mes (un toque) y «‹ Mi servicio» para regresar. En el
+  teléfono, la sección «Cirugías» de la mesa y la misma entrada en «Mi servicio».
+- **Quién ve qué (lo pone la base, `app.mesa_cirugias`):** el moderador, todos los servicios, agrupados por
+  servicio, con iniciales en la lista y el nombre al tocar. Cada jefe, suplente o médico de la colegiada,
+  solo su servicio, por día y con nombres. Apoyo, médicos de base y residentes no la ven.
+- **Filtros:** servicio (moderador), fecha, sala, turno, cirujano, procedencia y estado, con cuántas quedarían
+  al elegir. En angosto, en una hoja. Se quitan con un toque.
+- **Estados:** apartada, propuesta, programada, por autorizar, operada y suspendida (con su motivo). Lo
+  desprogramado, cancelado o anulado no sale.
+- **Procedencia:** piso (con cama), consulta externa o urgencia, de la cirugía. De un servicio sin Argus, la que
+  anotó en su formulario (externo o su cama, 1244); si no la anotó, «Sin dato»; no se deduce.
+- La vista de los servicios lado a lado con el Equilibrio sigue en «Resumen», dentro de «Todos»; durante la
+  junta «Todos» abre ahí. `_solicitudes/Concentrado.tsx` es otra cosa y no cambió.
+
+### 12.2 El acta
+
+- **Orden:** asistentes, compromisos de la sesión anterior, resumen por servicio, cesiones y desacuerdos,
+  quedaron fuera, compromisos nuevos y **firmas** (ahí termina). Reemplaza el orden de §7 para las actas nuevas.
+- **Anexo semanal «La semana como quedó»**, en hoja aparte: una hoja general (salas × días, con libre y
+  cerrada) y el detalle de cada cirugía por día, sala y turno: horario, servicio, iniciales y edad,
+  procedimiento con su código y cirujano. Quien firma acepta el acta y ese anexo (dice cuántas hojas tiene).
+- **No es el «Anexo al acta»**, que lista los cambios posteriores al cierre y sigue igual. En pantalla y en papel
+  se llaman distinto: «Anexo semanal» y «Anexo al acta».
+- **Se congela al cerrar** (`contenido.mesa`, `version: 2`): gana cirujano, edad, turno completo y los turnos
+  que abrían. Las actas guardadas antes se abren e imprimen con su formato de siempre, sin completarles nada.
+- **Turno completo:** la regla única (`app.mesa_horas`, `mesa/lleno.ts`): marcado, o una sola que lo llena.

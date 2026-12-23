@@ -54,6 +54,8 @@ export type VistaEspacios = "dia" | "semana" | "mes";
 
 export interface PropsEspaciosTelefono {
   semana: ReturnType<typeof useSemana>;
+  /** Con qué día abre («Ver en la mesa» de la lista de cirugías). */
+  diaInicial?: string | null;
   /** Tocar un «+». Sin esto, la mesa es de solo lectura (apoyo, médico de base). */
   alTocarMas?: (t: TurnoMesa, e: EspacioMesa) => void;
   alTocarChip: (c: CirugiaMesa) => void;
@@ -65,6 +67,7 @@ export interface PropsEspaciosTelefono {
 /** Espacios del teléfono: Día (por defecto), Semana y Mes, con sus flechas y el selector de días. */
 export function EspaciosTelefono({
   semana,
+  diaInicial = null,
   alTocarMas,
   alTocarChip,
   tomada = null,
@@ -72,7 +75,9 @@ export function EspaciosTelefono({
 }: PropsEspaciosTelefono) {
   const { lectura, hoy } = semana;
   const [vista, setVista] = useState<VistaEspacios>("dia");
-  const [elegido, setElegido] = useState<{ lunes: string; dia: string } | null>(null);
+  const [elegido, setElegido] = useState<{ lunes: string; dia: string } | null>(
+    diaInicial ? { lunes: lunesDe(diaInicial), dia: diaInicial } : null,
+  );
   const dia =
     elegido && elegido.lunes === lectura.lunes
       ? elegido.dia

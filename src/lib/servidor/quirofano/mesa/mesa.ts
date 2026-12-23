@@ -19,6 +19,9 @@ export async function leerMesaSemanaAccion(d: Datos<typeof lecturas.leerMesaSema
 export async function leerMesaMesAccion(d: Datos<typeof lecturas.leerMesaMes>) {
   return lecturas.leerMesaMes(await clienteServidor(), d);
 }
+export async function leerCirugiasMesaAccion(d: Datos<typeof lecturas.leerCirugiasMesa>) {
+  return lecturas.leerCirugiasMesa(await clienteServidor(), d);
+}
 export async function leerColaMesaAccion(d: Datos<typeof lecturas.leerColaMesa>) {
   return lecturas.leerColaMesa(await clienteServidor(), d);
 }

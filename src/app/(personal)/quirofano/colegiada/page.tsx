@@ -18,7 +18,8 @@ const texto = (v: string | string[] | undefined) => (typeof v === "string" ? v :
  * La mesa de la colegiada desde el bloque Quirófano (P1): el jefe y su suplente de cualquier
  * servicio de la unidad (y el moderador con jefatura) ven todas las salas con lo de todos los
  * servicios; apartan en un «+» y, el moderador, lleva la junta. Los médicos de base y los residentes
- * vuelven a «Mi servicio». `?vista=semana|dia|mes|todos|compromisos&semana=&dia=&mes=`.
+ * vuelven a «Mi servicio». `?vista=semana|dia|mes|todos|compromisos&semana=&dia=&mes=`; `desde=mi-servicio`
+ * pone el regreso a «Mi servicio» en la lista de cirugías.
  */
 export default function PaginaColegiadaQuirofano({
   searchParams,
@@ -71,6 +72,14 @@ async function Contenido({
         <MesaConectada
           carga={carga}
           rutaConfiguracion={grupoQuirofano("colegiada").href}
+          regreso={
+            texto(busqueda.desde) === "mi-servicio"
+              ? {
+                  texto: "Mi servicio",
+                  href: `${RUTA_QUIROFANO}?vista=semana&fecha=${carga.lectura.lunes}`,
+                }
+              : null
+          }
           inicioBarra={
             <span className="contents md:hidden">
               <PildoraDelMarco />
