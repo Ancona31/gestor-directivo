@@ -9,11 +9,13 @@ import { leerEstadoColegiada } from "@/lib/datos/quirofano/colegiada";
 import { leerVersionQuirofano } from "@/lib/datos/quirofano/en-vivo";
 import { diaSemana, esFecha, inicioDeMes, lunesDe, sumarDias } from "@/lib/dominio/quirofano/dia";
 import type {
+  AvisoMesa,
   BandejaMesa,
   DiaMes,
   ItemCola,
   LecturaMesa,
 } from "@/lib/dominio/quirofano/mesa/tipos";
+import { leerAvisosMesa } from "./avisos";
 import { leerBandejaMesa, leerColaMesa, leerMesaMes, leerMesaSemana } from "./lecturas";
 
 export type VistaMesa = "semana" | "dia" | "mes" | "todos" | "compromisos";
@@ -33,6 +35,8 @@ export interface CargaMesa {
   lectura: LecturaMesa;
   cola: ItemCola[];
   bandeja: BandejaMesa;
+  /** Los avisos sin leer de quien mira. */
+  avisos: AvisoMesa[];
   /** Solo en la vista Mes. */
   mes: DiaMes[] | null;
   /** Primer día del mes que se ve (vista Mes). */
@@ -85,10 +89,11 @@ export async function cargarMesa(
   const desde = vista === "mes" ? lunesDe(mesInicio) : lunes;
   const hasta = vista === "mes" ? sumarDias(desde, 41) : sumarDias(lunes, 6);
   const huella = await leerVersionQuirofano(cliente, desde, hasta);
-  const [lectura, cola, bandeja, mes] = await Promise.all([
+  const [lectura, cola, bandeja, avisos, mes] = await Promise.all([
     leerMesaSemana(cliente, { lunes }),
     leerColaMesa(cliente, {}).catch(() => [] as ItemCola[]),
     leerBandejaMesa(cliente).catch(() => BANDEJA_VACIA),
+    leerAvisosMesa(cliente).catch(() => [] as AvisoMesa[]),
     vista === "mes" ? leerMesaMes(cliente, { mes: mesInicio }) : Promise.resolve(null),
   ]);
   if (!lectura) return null;
@@ -96,6 +101,7 @@ export async function cargarMesa(
     lectura,
     cola,
     bandeja,
+    avisos,
     mes,
     mesInicio,
     vista,

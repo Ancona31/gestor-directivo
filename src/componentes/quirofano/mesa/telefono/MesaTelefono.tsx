@@ -16,6 +16,7 @@ import { lunesDe, sumarDias } from "@/lib/dominio/quirofano/dia";
 import { permisosMesa } from "@/lib/dominio/quirofano/mesa/permisos";
 import { diaCorto } from "@/lib/dominio/quirofano/mesa/textos";
 import type {
+  AvisoMesa,
   BandejaMesa,
   CirugiaMesa,
   ItemCola,
@@ -99,6 +100,8 @@ export interface PropsMesaTelefono {
   regreso?: Regreso | null;
   /** A dónde llevan los ajustes del moderador. */
   rutaConfiguracion?: string;
+  /** Los avisos sin leer, leídos con la mesa. */
+  avisos?: AvisoMesa[];
 }
 
 /** «Junta jue 24, 12:00», «Empezó 12:02», «Semana 28 dic–3 ene»… con su píldora. */
@@ -159,6 +162,7 @@ const NADA = () => undefined;
 export function MesaTelefono({
   lectura: inicial,
   cola,
+  avisos: avisosLeidos,
   zona = null,
   inicio,
   vista: vistaInicial,
@@ -237,6 +241,7 @@ export function MesaTelefono({
     () => leerAvisosMesaAccion().catch(fallaDeAccionCallada),
     escribe,
     `${inicial.generadoEn}|${inicial.porAutorizar}|${hoja === "pendientes"}`,
+    avisosLeidos,
   );
 
   // Presente solo al entrar durante la junta (la base no lo repite si el moderador lo quitó).
@@ -752,7 +757,14 @@ export function MesaTelefono({
             </>
           )}
         </div>
-        {moderador ? <AvisoOficial clave={lectura.generadoEn} zona={zona} /> : null}
+        {moderador ? (
+          <AvisoOficial
+            clave={lectura.generadoEn}
+            zona={zona}
+            inicial={avisosLeidos}
+            quieto={!!arrastrada}
+          />
+        ) : null}
         <div className="mt-lienzo">
           {enLista ? (
             <div className="mt-lista">

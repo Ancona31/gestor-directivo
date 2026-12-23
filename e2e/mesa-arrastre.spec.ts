@@ -267,10 +267,22 @@ async function sobre(page: Page, hasta: Locator) {
   await page.mouse.move(b.x, b.y, { steps: 10 });
 }
 
+/**
+ * La mesa ya responde: su HTML llega del servidor con las cirugías y sus marcas de arrastre, pero el
+ * gesto lo escucha un efecto de la pantalla. `data-modo-panel` sale hasta que la mesa se midió y se
+ * volvió a pintar, y React corre los efectos del primer pintado antes de ese segundo.
+ */
+const mesaLista = (page: Page) =>
+  expect(page.locator("[data-mesa][data-modo-panel]")).toBeVisible({ timeout: 20_000 });
+async function abrirMesa(page: Page, ruta: string) {
+  await page.goto(ruta);
+  await mesaLista(page);
+}
+
 async function abrirComoModerador(page: Page, e: Escenario, consulta: string) {
   await page.setViewportSize({ width: 1366, height: 1000 });
   await entrarJefe(page, e.j);
-  await page.goto(`/quirofano/colegiada?${consulta}`);
+  await abrirMesa(page, `/quirofano/colegiada?${consulta}`);
   await expect(page.locator("[data-mesa-rejilla]")).toBeVisible();
 }
 
@@ -386,7 +398,7 @@ test("jefe con el dedo: solo lo suyo, cambia de día, y con la junta cerrada que
   const uro = await apartar(e, pendiente(e, "URO", 120, 0), s2, 0, "matutino", 1);
   const cg = await apartar(e, pendiente(e, "CG", 60, 1), s2, 0, "matutino", 2);
   const { ctx, page } = await entrarConPin(browser, e, "Dra. Rosa Pech Uc", 820, true);
-  await page.goto(`/colegiada/tablero?vista=dia&dia=${e.lunes}`);
+  await abrirMesa(page, `/colegiada/tablero?vista=dia&dia=${e.lunes}`);
   await expect(chip(page, uro)).toBeVisible();
   await capturarTemas(page, "dia-820-jefe");
   // Lo de otro servicio no se agarra.
@@ -433,7 +445,7 @@ test("jefe con el dedo: solo lo suyo, cambia de día, y con la junta cerrada que
   psql(`update public.colegiada_ciclos set junta_en = now() - interval '5 minutes',
                limite_en = now() + interval '3 hours'
          where unidad_id = '${e.unidadId}' and rango @> '${e.lunes}'::date`);
-  await page.goto(`/colegiada/tablero?semana=${e.lunes}`);
+  await abrirMesa(page, `/colegiada/tablero?semana=${e.lunes}`);
   await expect(chip(page, uro)).toBeVisible();
   await expect(chip(page, uro)).not.toHaveAttribute("data-ms-arrastrable");
   await capturarTemas(page, "semana-820-jefe");
@@ -447,7 +459,7 @@ test("jefe con el dedo: solo lo suyo, cambia de día, y con la junta cerrada que
     ),
   } as never);
   expect(error).toBeNull();
-  await page.goto(`/colegiada/tablero?vista=dia&dia=${martes}`);
+  await abrirMesa(page, `/colegiada/tablero?vista=dia&dia=${martes}`);
   await expect(chip(page, uro)).toHaveAttribute("data-ms-arrastrable", /^chip:/);
   p = await centro(chip(page, uro));
   await tocar("touchStart", p.x, p.y);
@@ -479,6 +491,73 @@ test("jefe con el dedo: solo lo suyo, cambia de día, y con la junta cerrada que
     ),
   ).not.toBe("por_autorizar");
   await mctx.close();
+});
+
+test("los avisos no mueven el calendario: llegan con la mesa y, a medio arrastre, esperan", async ({
+  page,
+}) => {
+  const e = await sembrar();
+  const [, s2, s3] = e.salas;
+  const uro = await apartar(e, pendiente(e, "URO", 120, 0), s2, 0, "matutino", 1);
+  const cg = await apartar(e, pendiente(e, "CG", 60, 1), s2, 0, "vespertino", 1);
+  const gyo = await apartar(e, pendiente(e, "GyO", 60, 2), s3, 0, "vespertino", 1);
+  /** Un servicio pide un cambio después del cierre: aviso al moderador. */
+  const pedir = (titulo: string, programacion: string) => {
+    const solicitud = uuid(
+      psql(`insert into public.colegiada_solicitudes_cambio (unidad_id, servicio_id, ciclo_id, tipo, programacion_id,
+              servicio_hospital_id, solicitada_por, mesa)
+            select p.unidad_id, '${e.anfitrion}', c.id, 'liberar', p.id, p.servicio_hospital_id, '${e.jefePersonal}', true
+              from public.programaciones_quirofano p
+              join public.colegiada_ciclos c on c.unidad_id = p.unidad_id and c.rango @> p.fecha
+             where p.id = '${programacion}' returning id`),
+    );
+    psql(`insert into public.notificaciones (unidad_id, servicio_id, tipo, severidad, titulo, cuerpo, recurso_tipo,
+            recurso_id, clave_dedupe)
+          values ('${e.unidadId}', '${e.anfitrion}', 'mesa_por_autorizar', 'atencion', '${titulo}',
+            'Está en «Por autorizar» de la mesa de la colegiada.', 'colegiada_solicitud', '${solicitud}',
+            'prueba:${solicitud}')`);
+  };
+  pedir("Primera petición", cg);
+  // Lo que la pantalla lea del segundo aviso se retiene hasta que la prueba lo suelta.
+  let llego!: () => void;
+  let soltar!: () => void;
+  const enCamino = new Promise<void>((r) => (llego = r));
+  const suelto = new Promise<void>((r) => (soltar = r));
+  // Y las lecturas de la pantalla al abrir no contestan: el primero solo puede venir con la mesa.
+  let abierta = false;
+  await page.setViewportSize({ width: 1366, height: 1000 });
+  await entrarJefe(page, e.j);
+  await page.route("**/quirofano/colegiada?*", async (ruta) => {
+    if (ruta.request().method() !== "POST") return ruta.continue();
+    if (!abierta) return ruta.abort();
+    const r = await ruta.fetch();
+    if ((await r.text()).includes("Segunda petición")) {
+      llego();
+      await suelto;
+    }
+    await ruta.fulfill({ response: r });
+  });
+  await abrirMesa(page, `/quirofano/colegiada?vista=dia&dia=${e.lunes}`);
+  const avisos = page.locator("[data-aviso-mesa]");
+  await expect(avisos).toHaveCount(1);
+  await expect(avisos).toContainText("Primera petición");
+
+  // El segundo llega con la cirugía ya levantada: nada se mueve debajo del puntero.
+  abierta = true;
+  pedir("Segunda petición", gyo);
+  await enCamino;
+  await levantar(page, chip(page, uro));
+  await sobre(page, lugar(page, s3, e.lunes, "matutino", 1));
+  await expect(copia(page)).toContainText("Cabe");
+  const antes = await centro(lugar(page, s3, e.lunes, "matutino", 1));
+  soltar();
+  await page.waitForTimeout(600);
+  await expect(avisos).toHaveCount(1);
+  expect(await centro(lugar(page, s3, e.lunes, "matutino", 1))).toEqual(antes);
+  await page.mouse.up();
+  await expect.poll(() => dondeEsta(uro)).toBe(`${s3}|${e.lunes}|matutino|1`);
+  // Al soltarla, ya sale.
+  await expect(avisos).toHaveCount(2);
 });
 
 test("sin minutos no hay «+»; la vista Mes abre como moderador y como jefe", async ({
