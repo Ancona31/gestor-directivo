@@ -1,4 +1,4 @@
--- 1042 · Material de osteosíntesis, etapa 4: aplicar el Excel cotejado, deshacerlo y su registro.
+-- 1322 · Material de osteosíntesis, etapa 4: aplicar el Excel cotejado, deshacerlo y su registro.
 -- Origen: docs/especificacion/material-de-osteosintesis.md §4.4 («Aplicar, todo o nada, solo
 -- cuando no queda ninguna por decidir. Muestra el resumen… y qué sistemas quedaron completos o con
 -- piezas no contratadas. Se puede deshacer. Las decisiones quedan en "Discrepancias resueltas" del
@@ -15,9 +15,9 @@
 --                                 p_archivo jsonb, p_renglones jsonb, p_decisiones jsonb)
 --     → table (importacion_id uuid, contrato_version integer, repetido boolean)
 --     Vuelve a cotejar en la base (no confía en la pantalla) con app.cotejar_excel_material
---     (1041). Si falta alguna decisión: 22023 hint 'faltan_decisiones' y nada cambia. Si no, todo
+--     (1321). Si falta alguna decisión: 22023 hint 'faltan_decisiones' y nada cambia. Si no, todo
 --     o nada: crea o completa los grupos del contrato con sus claves (app.poner_grupos_contrato_
---     material, 1026: «Pasarlo a este proveedor» corta al otro desde el inicio de este contrato),
+--     material, 1306: «Pasarlo a este proveedor» corta al otro desde el inicio de este contrato),
 --     pone precio unitario sin IVA y lo opcional (cantidad máxima, marca, fabricante, registro
 --     sanitario) a cada clave, y deja el rastro: la carga, sus renglones y cada decisión.
 --     p_archivo {nombre, hoja, fila_encabezado, acomodo}. p_version: la del contrato (40001 con

@@ -1,4 +1,4 @@
--- 1051 · Material de osteosíntesis, etapa 5: aviso de cambio de proveedor.
+-- 1331 · Material de osteosíntesis, etapa 5: aviso de cambio de proveedor.
 -- Origen: docs/especificacion/material-de-osteosintesis.md §8 («Cambio de contrato o de proveedor
 -- con pedidos abiertos: manda la fecha de la cirugía; con fecha dentro del contrato anterior, se
 -- queda con su proveedor; con fecha posterior o sin fecha, pasa solo al proveedor nuevo y vuelve a
@@ -19,7 +19,7 @@
 --
 -- ═══ Cuándo se emite (de raíz: un solo punto para la etapa 2, la etapa 4 y lo que venga) ═══════
 -- · «Quién trae qué» = el reparto: por clave, los tramos de fechas con la empresa que la trae, tal
---   como lo resuelve app.contratos_de_claves_en (1026; se evalúa en cada fecha donde algo puede
+--   como lo resuelve app.contratos_de_claves_en (1306; se evalúa en cada fecha donde algo puede
 --   cambiar, sin copiar la regla): periodo nominal, «Pasarlo a este proveedor» y extensión.
 -- · Antes de la PRIMERA escritura de una transacción sobre contratos_material, contrato_grupos,
 --   contrato_claves o contrato_extensiones de un servicio (disparador BEFORE por fila), se toma el
@@ -79,7 +79,7 @@ create table public.material_cambios_proveedor (
   foreign key (creado_por, servicio_id) references public.personal (id, servicio_id)
 );
 comment on table public.material_cambios_proveedor is
-  'Material (1051): bitácora de solo inserción de cada cambio efectivo de quién trae unas claves desde vigente_desde (hasta vigente_hasta, exclusivo; nulo = sin fin). La escribe solo el disparador diferido avisar_cambio_proveedor; Quirófano cuelga ahí su regreso a «Solicitado».';
+  'Material (1331): bitácora de solo inserción de cada cambio efectivo de quién trae unas claves desde vigente_desde (hasta vigente_hasta, exclusivo; nulo = sin fin). La escribe solo el disparador diferido avisar_cambio_proveedor; Quirófano cuelga ahí su regreso a «Solicitado».';
 create index material_cambios_proveedor_servicio on public.material_cambios_proveedor (servicio_id, creado_en);
 
 alter table public.material_cambios_proveedor enable row level security;

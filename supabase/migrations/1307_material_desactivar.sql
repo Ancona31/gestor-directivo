@@ -1,4 +1,4 @@
--- 1027 · Material de osteosíntesis: desactivar desde la pantalla (proveedor, contrato y una clave).
+-- 1307 · Material de osteosíntesis: desactivar desde la pantalla (proveedor, contrato y una clave).
 -- Origen: docs/especificacion/material-de-osteosintesis.md §2 («no se borran»), §3 (fin del
 -- contrato y extensión) y §14.3 (pasar o quitar una sola clave); decisión del jefe de servicio
 -- (12-dic): desactivar un contrato o quitar una clave cuenta «desde hoy», sin pregunta de fecha;
@@ -11,7 +11,7 @@
 --   desactiva antes de empezar (desactivado_en ≤ vigente_desde), nunca trajo nada: no cuenta como
 --   «otro contrato de la empresa» que corte la extensión del anterior.
 -- · Quitar UNA clave de un grupo: contrato_claves.pasa_en = hoy (la misma columna de «Pasarlo a
---   este proveedor», 1025: desde ese día ya no la trae); si su periodo aún no empezaba, activo =
+--   este proveedor», 1305: desde ese día ya no la trae); si su periodo aún no empezaba, activo =
 --   false (como lo que pasa desde el primer día del contrato). En la pantalla se distingue
 --   «quitada» de «pasó a otro proveedor» porque nadie la trae desde ese día.
 -- · El periodo de cada grupo y clave (app.recalcular_vigencias_contrato) se corta también en
@@ -19,7 +19,7 @@
 --   (pasa_en del grupo o de la clave, o desactivado_en del contrato) aunque caiga después del fin.
 -- · Estado de un contrato en una fecha: además de proximo | vigente | extension | anterior,
 --   'desactivado' desde desactivado_en (o siempre, si se desactivó antes de empezar).
--- · Proveedor: empresas_proveedoras.activo (1025). Desactivado no recibe contratos nuevos; su
+-- · Proveedor: empresas_proveedoras.activo (1305). Desactivado no recibe contratos nuevos; su
 --   historia se queda.
 --
 -- ═══ Contrato ══════════════════════════════════════════════════════════════════════════════════
@@ -34,7 +34,7 @@
 --     contrato…»).
 --   app.fn_activar_contrato_material(p_id uuid, p_activo boolean, p_version integer) → integer
 --     Desactivar: desactivado_en = hoy (sus claves quedan libres desde hoy; el aviso de cambio de
---     proveedor, 1051, sale solo si eso cambia quién trae algo). Reactivar: vuelve a traer lo suyo
+--     proveedor, 1331, sale solo si eso cambia quién trae algo). Reactivar: vuelve a traer lo suyo
 --     en su periodo, si nadie lo tomó mientras (22023, hint exclusividad) y si su proveedor está
 --     activo (22023). Devuelve la versión nueva del contrato.
 --   app.fn_quitar_clave_contrato(p_fila uuid, p_version integer) → integer
@@ -46,7 +46,7 @@
 --   Un contrato desactivado no se cambia (22023: «reactívalo para cambiarlo»): ni datos, ni
 --   grupos, ni claves, ni Excel; un proveedor desactivado no recibe contratos nuevos.
 --
--- Cambian (misma firma; ver 1026): app.estado_contrato_material, app.contratos_de_claves_en,
+-- Cambian (misma firma; ver 1306): app.estado_contrato_material, app.contratos_de_claves_en,
 -- app.recalcular_vigencias_contrato, app.contrato_para_cambiar, app.empresas_proveedoras (prefiere
 -- un contrato no desactivado para el resumen), app.empresa_proveedora (contratos con
 -- desactivado_en) y app.grupo_contrato_material (cada clave con «quitada»).
@@ -57,7 +57,7 @@
 -- ── 1. Columna ───────────────────────────────────────────────────────────────────────────────────
 alter table public.contratos_material add column desactivado_en date;
 comment on column public.contratos_material.desactivado_en is
-  'Material (1027): desde ese día el contrato no trae nada (desactivado desde la pantalla; nulo = activo). Lo anterior se queda en la historia.';
+  'Material (1307): desde ese día el contrato no trae nada (desactivado desde la pantalla; nulo = activo). Lo anterior se queda en la historia.';
 
 -- ── 2. Las reglas de la etapa 2, con el corte ────────────────────────────────────────────────────
 -- ¿Este contrato llegó a traer algo? (desactivado antes de empezar = nunca).
@@ -167,8 +167,8 @@ begin
 end $$;
 
 -- ── 3. Respaldo en la base: nada entra a un contrato desactivado ni a un proveedor desactivado ──
--- (la carga por Excel, 1042, busca el contrato por su cuenta: este disparador la detiene igual;
--- 1043 lo cuelga también de importaciones_contrato, que nace después).
+-- (la carga por Excel, 1322, busca el contrato por su cuenta: este disparador la detiene igual;
+-- 1323 lo cuelga también de importaciones_contrato, que nace después).
 create or replace function app.material_contrato_desactivado() returns trigger
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 begin
@@ -486,7 +486,7 @@ begin
     raise exception 'Esa clave ya no está en el contrato desde el %', to_char(k.pasa_en, 'DD/MM/YYYY')
       using errcode = '22023';
   end if;
-  -- El motivo del aviso de cambio de proveedor (1052).
+  -- El motivo del aviso de cambio de proveedor (1332).
   perform set_config('app.material_accion', 'clave quitada', true);
   if v_hoy <= k.vigente_desde then
     update public.contrato_claves x set activo = false, actualizado_por = j.id where x.id = k.id;

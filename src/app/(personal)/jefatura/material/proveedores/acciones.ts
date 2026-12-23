@@ -29,7 +29,7 @@ import type { Resultado } from "../../acciones";
 
 /**
  * Proveedores y contratos de material (Jefatura › Configuración › Material de osteosíntesis;
- * 1026). Solo el jefe o el suplente vigente: aquí se comprueba la sesión y se valida lo que
+ * 1306). Solo el jefe o el suplente vigente: aquí se comprueba la sesión y se valida lo que
  * llega; la base vuelve a exigir la jefatura del servicio de la SESIÓN y busca cada id solo
  * dentro de ese servicio. Del cliente nunca llega un servicio ni una unidad.
  */
@@ -74,7 +74,7 @@ async function ficha(cliente: Cliente, id: string): Promise<Resultado<FichaEmpre
 
 /**
  * Qué cambió de proveedor con la última escritura de un contrato (app.cambios_proveedor_material,
- * 1052). Si no se pudo leer, nada: el aviso de la pantalla lo vuelve a leer al recargarse.
+ * 1332). Si no se pudo leer, nada: el aviso de la pantalla lo vuelve a leer al recargarse.
  */
 async function cambiosDe(cliente: Cliente, contratoId: string): Promise<CambioProveedor[]> {
   const { data, error } = await cliente

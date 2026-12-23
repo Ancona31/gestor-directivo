@@ -334,7 +334,7 @@ const trazos = {
       <path d="M8 20h8M12 16v4" />
     </>
   ),
-  // Material de osteosíntesis (1020): la etiqueta de una clave y «es la misma pieza».
+  // Material de osteosíntesis (1300): la etiqueta de una clave y «es la misma pieza».
   etiqueta: (
     <>
       <path d="M20.5 12.5 12.5 20.5a1.6 1.6 0 0 1-2.3 0L3.5 13.8V3.5h10.3l6.7 6.7a1.6 1.6 0 0 1 0 2.3Z" />

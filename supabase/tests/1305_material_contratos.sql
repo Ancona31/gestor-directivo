@@ -1,4 +1,4 @@
--- Pruebas de 1025–1026 (Material de osteosíntesis, etapa 2: proveedores y contratos a mano). Dos
+-- Pruebas de 1305–1306 (Material de osteosíntesis, etapa 2: proveedores y contratos a mano). Dos
 -- unidades: A (Ortopedia A, la que se prueba) y B (Ortopedia B, la vecina). Empresas, números de
 -- contrato y precios inventados. Las fechas van relativas a hoy (h) del servicio.
 -- 0. Privilegios y forma: RLS activo y forzado, sin escritura directa, auditadas, quién ejecuta
@@ -64,7 +64,7 @@ $$;
 create or replace function pg_temp.u(n text) returns uuid
 language sql as $$ select ('00000000-0000-0000-0000-0000001025' || n)::uuid $$;
 create or replace function pg_temp.eq(n text) returns bytea
-language sql as $$ select sha256(convert_to('equipo-1025-' || n, 'UTF8')) $$;
+language sql as $$ select sha256(convert_to('equipo-1305-' || n, 'UTF8')) $$;
 create or replace function pg_temp.h(dias integer default 0) returns date
 language sql security definer set search_path = pg_catalog, public as $$ select app.hoy_del_servicio(pg_temp.u('b1')) + dias $$;
 -- Foto de las cinco tablas de un servicio, para ver que nada cambió.

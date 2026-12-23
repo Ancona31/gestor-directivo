@@ -16,7 +16,7 @@ import { Grupo } from "./piezas";
 const CLAVES_A_LA_VISTA = 6;
 
 /**
- * «N claves cambian de proveedor desde <fecha>» (1052): una fila plegada por día; al tocarla, de
+ * «N claves cambian de proveedor desde <fecha>» (1332): una fila plegada por día; al tocarla, de
  * quién a quién y qué claves. Sin pedidos (eso es de Quirófano) ni precios. Nada si no hay cambios.
  */
 export function AvisoCambios({

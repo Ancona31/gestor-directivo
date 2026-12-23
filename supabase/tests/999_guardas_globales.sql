@@ -134,8 +134,8 @@ begin
     ('rol_tratante', 'puntero técnico del rol que mueve app.asignar_medico_rol; cada asignación queda en la auditoría de estancias (medico_tratante_id)'),
     ('valoracion_pelotas', 'tramos derivados (quién tiene la pelota y desde cuándo) que escribe solo app.hilo_anotar_pelota; no son captura de nadie y se deducen de pendientes, solicitudes y respuestas, ya auditadas'),
     ('pendientera_presencias', 'latido del modo pendientes (quién trabaja ahora y desde qué aparato) que refresca solo el sondeo cada 30 s; no es captura de nadie'),
-    ('claves_material_nacional', 'catálogo nacional de claves de material (IMSS), global; solo cambia por migración (1021), como cat_diagnosticos'),
-    ('material_cambios_proveedor', 'bitácora de solo inserción de cada cambio de proveedor de unas claves (1051); la escribe solo el disparador diferido desde las tablas de contrato, que ya están auditadas');
+    ('claves_material_nacional', 'catálogo nacional de claves de material (IMSS), global; solo cambia por migración (1301), como cat_diagnosticos'),
+    ('material_cambios_proveedor', 'bitácora de solo inserción de cada cambio de proveedor de unas claves (1331); la escribe solo el disparador diferido desde las tablas de contrato, que ya están auditadas');
 
   select string_agg(c.relname, ', ' order by c.relname) into culpables
     from pg_class c join pg_namespace n on n.oid = c.relnamespace
@@ -1148,7 +1148,7 @@ begin
     ('app.hospital_de_codigo(text)', '{service_role}'),
     -- Acceso, dirección del hospital para la hoja de códigos de Jefatura › Accesos (0812).
     ('app.direccion_del_hospital()', '{authenticated}'),
-    -- 1020–1022 · Material: catálogo de claves (texto de búsqueda en columnas generadas, lecturas
+    -- 1300–1302 · Material: catálogo de claves (texto de búsqueda en columnas generadas, lecturas
     -- para jefe, personal y quirófano; edición y equivalencias solo de la jefatura).
     ('app.texto_material(text, text[])', '{authenticated,service_role}'),
     ('app.clave_material_canonica(text)', '{}'),
@@ -1159,7 +1159,7 @@ begin
     ('app.clave_material(text)', '{authenticated}'),
     ('app.fn_editar_clave_material(text, text, text[], boolean, integer)', '{authenticated}'),
     ('app.fn_marcar_equivalencia(text, text, text)', '{authenticated}'),
-    -- 1030–1032 · Material: sistemas de osteosíntesis y juegos completos (comparar nombres y
+    -- 1310–1312 · Material: sistemas de osteosíntesis y juegos completos (comparar nombres y
     -- prefijos CIE-9 en columnas generadas y CHECK; siembra interna por servicio; lecturas para
     -- jefe, personal y quirófano; escrituras solo de la jefatura).
     ('app.nombre_material_comparable(text)', '{authenticated,service_role}'),
@@ -1174,7 +1174,7 @@ begin
     ('app.fn_guardar_sistema_material(uuid, text, text, text, jsonb, text[], integer)', '{authenticated}'),
     ('app.fn_activar_sistema_material(uuid, boolean, integer)', '{authenticated}'),
     ('app.fn_guardar_juego_material(uuid, text, text[], integer)', '{authenticated}'),
-    -- 1025–1026 · Material: proveedores y contratos a mano (piezas internas sin conceder; todo,
+    -- 1305–1306 · Material: proveedores y contratos a mano (piezas internas sin conceder; todo,
     -- lecturas incluidas, solo de la jefatura: hay precios).
     ('app.estado_contrato_material(public.contratos_material, date)', '{}'),
     ('app.contratos_de_claves_en(uuid, date)', '{}'),
@@ -1199,7 +1199,7 @@ begin
     ('app.fn_poner_precio_contrato(uuid, numeric, integer)', '{authenticated}'),
     ('app.fn_anotar_extension_contrato(uuid, date, numeric, text)', '{authenticated}'),
     ('app.fn_anular_extension_contrato(uuid, integer)', '{authenticated}'),
-    -- 1050–1051 · Material: resolver el proveedor y aviso de cambio de proveedor (internas: las
+    -- 1330–1331 · Material: resolver el proveedor y aviso de cambio de proveedor (internas: las
     -- llaman las funciones security definer de Quirófano y los disparadores; nadie de la app).
     ('app.claves_pedidas_material(text[])', '{}'),
     ('app.proveedores_de_claves(uuid, text[], date)', '{}'),
@@ -1208,7 +1208,7 @@ begin
     ('app.reparto_claves_material(uuid)', '{}'),
     ('app.reparto_material_json(uuid)', '{}'),
     ('app.cambios_de_reparto_material(jsonb, jsonb)', '{}'),
-    -- 1040–1042 · Material: subir el Excel del contrato y cotejarlo (comparar textos y el cotejo
+    -- 1320–1322 · Material: subir el Excel del contrato y cotejarlo (comparar textos y el cotejo
     -- son piezas internas sin conceder; todo lo demás, solo de la jefatura: hay precios).
     ('app.ficha_material(text)', '{}'),
     ('app.fichas_material(text)', '{}'),
@@ -1223,7 +1223,7 @@ begin
     ('app.carga_excel_material(uuid)', '{authenticated}'),
     ('app.cargas_excel_material(uuid)', '{authenticated}'),
     ('app.acomodo_excel_material(uuid)', '{authenticated}'),
-    -- 1027, 1033, 1034 y 1052 · Material: desactivar desde la pantalla, prefijos CIE-9 de fábrica
+    -- 1307, 1313, 1314 y 1332 · Material: desactivar desde la pantalla, prefijos CIE-9 de fábrica
     -- (siembra interna) y el aviso de cambio de proveedor (lectura solo de la jefatura).
     ('app.fn_activar_empresa_proveedora(uuid, boolean, integer)', '{authenticated}'),
     ('app.fn_activar_contrato_material(uuid, boolean, integer)', '{authenticated}'),
@@ -1998,7 +1998,7 @@ insert into exentas_pertenencia values
   ('cat_diagnosticos', '{}', 'catálogo CIE-10 global, sin datos de pacientes; solo cambia por migración'),
   ('cat_cie9', '{}', 'catálogo CIE-9 global, sin datos de pacientes; solo cambia por migración'),
   ('telegram_entrantes', '{}', 'bitácora de lo que llega al bot: un chat desconocido no tiene servicio (null = nadie lo ve)'),
-  ('claves_material_nacional', '{}', 'catálogo nacional de claves de material (IMSS), global, sin datos de pacientes; solo cambia por migración (1021); la capa de cada servicio es claves_material');
+  ('claves_material_nacional', '{}', 'catálogo nacional de claves de material (IMSS), global, sin datos de pacientes; solo cambia por migración (1301); la capa de cada servicio es claves_material');
 
 create function pg_temp.guarda_pertenencia() returns text language sql stable as $$
   select string_agg(format('%s (%s)', t.relname, t.faltan), ', ' order by t.relname)

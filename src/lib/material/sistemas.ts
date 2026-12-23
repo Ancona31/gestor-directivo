@@ -1,5 +1,5 @@
 /**
- * Lógica pura de los sistemas de osteosíntesis y los juegos completos (migraciones 1030–1032):
+ * Lógica pura de los sistemas de osteosíntesis y los juegos completos (migraciones 1310–1312):
  * la forma de lo que devuelven app.sistemas_material, app.sistema_material, app.juegos_material y
  * app.regiones_sistemas_material; el borrador que edita la jefatura (interruptores, principal,
  * complemento, agregar pieza o juego) y lo que se manda a guardar; prefijos CIE-9; regiones. La base

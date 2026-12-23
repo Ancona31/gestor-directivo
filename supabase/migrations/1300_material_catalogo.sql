@@ -1,4 +1,4 @@
--- 1020 · Material de osteosíntesis, etapa 1: tablas del catálogo de claves.
+-- 1300 · Material de osteosíntesis, etapa 1: tablas del catálogo de claves.
 -- Origen: docs/especificacion/material-de-osteosintesis.md §1, §2, §5 y §10;
 -- docs/especificacion/origen/material-de-osteosintesis.md («Catálogo nacional y crítica a la
 -- primera maqueta»: «primeramente tenemos que dar de alta todo el catálogo del material en base a
@@ -7,7 +7,7 @@
 --
 -- ═══ Modelo ════════════════════════════════════════════════════════════════════════════════════
 -- · public.claves_material_nacional: el catálogo nacional del IMSS (osteosíntesis y endoprótesis),
---   solo trauma, ortopedia y columna: 548 claves que carga la migración 1021 (generada por
+--   solo trauma, ortopedia y columna: 548 claves que carga la migración 1301 (generada por
 --   scripts/material/generar-catalogo.mjs). GLOBAL y de solo lectura, con el mismo criterio que
 --   cat_diagnosticos: las claves son las mismas en todo el país y no llevan datos de pacientes. Trae
 --   la descripción oficial y la propuesta «de fábrica» del nombre corto y de los otros nombres con
@@ -16,7 +16,7 @@
 --   básico como la maqueta (14 categorías).
 -- · public.claves_material: la capa de CADA servicio, solo para las claves que su jefatura tocó:
 --   nombre corto propio y otros nombres propios (nulos = los de fábrica) y oculta. Una por servicio
---   y clave. La escribe solo la jefatura, por app.fn_editar_clave_material (1022).
+--   y clave. La escribe solo la jefatura, por app.fn_editar_clave_material (1302).
 -- · public.claves_equivalentes: dos claves que la jefatura del servicio declaró «son la misma
 --   pieza» (veredicto 'misma') o, al quitarla, «son distintas» ('distinta'). Par ordenado
 --   (clave_a < clave_b), uno por servicio y par; nunca se borra: se cambia el veredicto.
@@ -81,7 +81,7 @@ create table public.claves_material_nacional (
   actualizado_en timestamptz not null default now()
 );
 comment on table public.claves_material_nacional is
-  'Catálogo nacional de claves de osteosíntesis y endoprótesis (IMSS, solo trauma, ortopedia y columna; 1020–1021). Global, solo lectura, cargado por migración; sin datos de pacientes.';
+  'Catálogo nacional de claves de osteosíntesis y endoprótesis (IMSS, solo trauma, ortopedia y columna; 1300–1301). Global, solo lectura, cargado por migración; sin datos de pacientes.';
 create index claves_material_nacional_categoria on public.claves_material_nacional (categoria, nombre_corto);
 
 create trigger tocar before update on public.claves_material_nacional
@@ -122,7 +122,7 @@ create table public.claves_material (
   foreign key (actualizado_por, servicio_id) references public.personal (id, servicio_id)
 );
 comment on table public.claves_material is
-  'Material (1020): nombre corto y otros nombres propios del servicio para una clave del catálogo nacional (nulos = los de fábrica). Solo las claves que la jefatura tocó.';
+  'Material (1300): nombre corto y otros nombres propios del servicio para una clave del catálogo nacional (nulos = los de fábrica). Solo las claves que la jefatura tocó.';
 
 create trigger tocar before update on public.claves_material
   for each row execute function app.tocar_fila();
@@ -156,7 +156,7 @@ create table public.claves_equivalentes (
   foreign key (actualizado_por, servicio_id) references public.personal (id, servicio_id)
 );
 comment on table public.claves_equivalentes is
-  'Material (1020): dos claves que la jefatura del servicio declaró la misma pieza (misma) o distintas (distinta). Par ordenado; nunca se borra.';
+  'Material (1300): dos claves que la jefatura del servicio declaró la misma pieza (misma) o distintas (distinta). Par ordenado; nunca se borra.';
 create index claves_equivalentes_b on public.claves_equivalentes (servicio_id, clave_b);
 
 create trigger tocar before update on public.claves_equivalentes

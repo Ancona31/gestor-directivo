@@ -1,4 +1,4 @@
--- 1050 · Material de osteosíntesis, etapa 5: resolver el proveedor de cada clave para el pedido.
+-- 1330 · Material de osteosíntesis, etapa 5: resolver el proveedor de cada clave para el pedido.
 -- Origen: docs/especificacion/material-de-osteosintesis.md §2 («el proveedor sale de la clave»),
 -- §3 (fin del contrato sin contrato nuevo: sigue «en extensión»; «la app nunca impide pedir
 -- material»), §6 (los sistemas se piden aunque no haya contrato: «Sin proveedor este año»), §7, §8
@@ -11,7 +11,7 @@
 --
 -- ═══ Contrato (para Quirófano) ═════════════════════════════════════════════════════════════════
 -- Las tres son INTERNAS: sin EXECUTE para authenticated, anon ni service_role (como las internas de
--- 1026: app.contratos_de_claves_en). Quirófano las llama desde SUS funciones security definer, que
+-- 1306: app.contratos_de_claves_en). Quirófano las llama desde SUS funciones security definer, que
 -- ya sacaron el servicio de la SESIÓN en su primera línea y se lo pasan en p_servicio. Nunca reciben
 -- el servicio del cliente. Todo se busca SOLO dentro de p_servicio (su unidad va implícita: la llave
 -- compuesta (servicio_id, unidad_id) → servicios de cada tabla). p_servicio nulo → 22023. Sin
@@ -26,7 +26,7 @@
 --     espacios a los lados) y sin proveedor; los nulos y vacíos no salen. empresa_id, empresa y
 --     contrato_id nulos y en_extension false = nadie la trae en esa fecha («Sin proveedor»; se
 --     pide igual). en_extension true = la trae un contrato vencido que sigue solo (§3).
---     La regla es la de la etapa 2 (app.contratos_de_claves_en, 1026), sin copiarla: el periodo
+--     La regla es la de la etapa 2 (app.contratos_de_claves_en, 1306), sin copiarla: el periodo
 --     nominal de cada clave contratada (con lo que ya pasó a otro proveedor desde el inicio de su
 --     contrato) y, si nadie la trae así, la extensión.
 --     Equivalentes: NO cuentan solas. La especificación (§2 y §8) dice que cada clave conserva su
@@ -47,7 +47,7 @@
 --
 -- Referencia de la sesión del proveedor (Acceso): public.proveedores_miembros.referencia_externa
 -- ya es de tipo uuid (0819) y Material la compara contra empresas_proveedoras.id filtrando los dos
--- lados por el servicio de la sesión (app.empresa_proveedora, 1026): no hay conversión de texto que
+-- lados por el servicio de la sesión (app.empresa_proveedora, 1306): no hay conversión de texto que
 -- pueda reventar. No se cambia nada aquí.
 --
 -- Varias unidades: p_servicio viene de otra función security definer que lo sacó de la sesión; cada

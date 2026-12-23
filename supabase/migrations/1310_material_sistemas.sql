@@ -1,4 +1,4 @@
--- 1030 · Material de osteosíntesis, etapa de sistemas: tablas de juegos completos y sistemas.
+-- 1310 · Material de osteosíntesis, etapa de sistemas: tablas de juegos completos y sistemas.
 -- Origen: docs/especificacion/material-de-osteosintesis.md §2, §6, §7 y §10;
 -- docs/especificacion/origen/material-de-osteosintesis.md («Crítica a la segunda maqueta»: «la
 -- plantilla no tiene por qué mandar sobre el médico»; «Respuestas clínicas y uso sin contrato»: los
@@ -25,7 +25,7 @@
 --   quien pide («¿Cuántas vas a ocupar?» y el complemento de medidas), nunca el sistema. Quitar un
 --   renglón lo marca activo = false; volver a ponerlo lo reactiva. Sin repetidos dentro del sistema.
 -- · de_fabrica: el nombre de fábrica con que se sembró (nulo en lo propio). Es la llave de la
---   siembra (app.sembrar_sistemas_material, 1031): no cambia aunque la jefatura renombre, así que
+--   siembra (app.sembrar_sistemas_material, 1311): no cambia aunque la jefatura renombre, así que
 --   volver a sembrar nunca duplica ni pisa lo que la jefatura cambió.
 -- · creado_por / actualizado_por: nulos en lo sembrado de fábrica (no lo escribió nadie).
 --
@@ -33,7 +33,7 @@
 -- · Sesión con servicio y unidad y ámbito jefe, personal o quirófano (médicos de base y residentes
 --   piden con estos sistemas). Los inactivos, solo la jefatura (también en las políticas). Nunca el
 --   proveedor ni la colegiada (sin servicio en su sesión), el kiosko ni la pantalla. Sin insert,
---   update ni delete directos para nadie: todo por las funciones de 1032.
+--   update ni delete directos para nadie: todo por las funciones de 1312.
 --
 -- Varias unidades: las cuatro tablas con unidad_id y servicio_id obligatorios, llave compuesta a
 -- servicios, a su padre (id, servicio_id) y a personal; únicos con servicio_id; RLS activo y
@@ -83,7 +83,7 @@ create table public.juegos_material (
   foreign key (actualizado_por, servicio_id) references public.personal (id, servicio_id)
 );
 comment on table public.juegos_material is
-  'Material (1030): juego completo de tornillería con nombre («Tornillería 3.5 completa»), por servicio. de_fabrica = nombre con que se sembró (nulo si es propio).';
+  'Material (1310): juego completo de tornillería con nombre («Tornillería 3.5 completa»), por servicio. de_fabrica = nombre con que se sembró (nulo si es propio).';
 
 create table public.juego_claves (
   id uuid primary key default gen_random_uuid(),
@@ -105,7 +105,7 @@ create table public.juego_claves (
   foreign key (actualizado_por, servicio_id) references public.personal (id, servicio_id)
 );
 comment on table public.juego_claves is
-  'Material (1030): claves de un juego completo. Quitar = activo false (nunca se borra).';
+  'Material (1310): claves de un juego completo. Quitar = activo false (nunca se borra).';
 create index juego_claves_servicio on public.juego_claves (servicio_id, juego_id, orden);
 
 -- ── 2. Sistemas de osteosíntesis ─────────────────────────────────────────────────────────────────
@@ -141,7 +141,7 @@ create table public.sistemas_material (
   foreign key (actualizado_por, servicio_id) references public.personal (id, servicio_id)
 );
 comment on table public.sistemas_material is
-  'Material (1030): sistema de osteosíntesis que el médico escoge al pedir. Sin cantidades, medidas ni proveedor. Sugerido (de fábrica, de_fabrica = su nombre de siembra) o propio; desactivar en vez de borrar.';
+  'Material (1310): sistema de osteosíntesis que el médico escoge al pedir. Sin cantidades, medidas ni proveedor. Sugerido (de fábrica, de_fabrica = su nombre de siembra) o propio; desactivar en vez de borrar.';
 create index sistemas_material_region on public.sistemas_material (servicio_id, region, nombre);
 
 create table public.sistema_renglones (
@@ -172,7 +172,7 @@ create table public.sistema_renglones (
   foreign key (actualizado_por, servicio_id) references public.personal (id, servicio_id)
 );
 comment on table public.sistema_renglones is
-  'Material (1030): renglón de un sistema: una pieza (clave) o un juego completo; principal o complemento opcional. Quitar = activo false (nunca se borra).';
+  'Material (1310): renglón de un sistema: una pieza (clave) o un juego completo; principal o complemento opcional. Quitar = activo false (nunca se borra).';
 create unique index sistema_renglones_pieza on public.sistema_renglones (sistema_id, clave)
   where clave is not null;
 create unique index sistema_renglones_juego on public.sistema_renglones (sistema_id, juego_id)

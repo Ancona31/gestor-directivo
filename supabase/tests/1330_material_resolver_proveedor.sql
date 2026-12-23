@@ -1,4 +1,4 @@
--- Pruebas de 1050–1051 (Material de osteosíntesis, etapa 5: resolver el proveedor y aviso de
+-- Pruebas de 1330–1331 (Material de osteosíntesis, etapa 5: resolver el proveedor y aviso de
 -- cambio de proveedor). Dos unidades: A (Ortomédica A, la que se prueba) y B (la vecina). Empresas,
 -- números de contrato y precios inventados. Las fechas van relativas a hoy (h) del servicio.
 -- 0. Privilegios y forma: funciones internas sin EXECUTE para la app; la tabla de avisos con RLS
@@ -42,7 +42,7 @@ $$;
 create or replace function pg_temp.u(n text) returns uuid
 language sql as $$ select ('00000000-0000-0000-0000-0000001050' || n)::uuid $$;
 create or replace function pg_temp.eq(n text) returns bytea
-language sql as $$ select sha256(convert_to('equipo-1050-' || n, 'UTF8')) $$;
+language sql as $$ select sha256(convert_to('equipo-1330-' || n, 'UTF8')) $$;
 create or replace function pg_temp.h(dias integer default 0) returns date
 language sql security definer set search_path = pg_catalog, public as $$ select app.hoy_del_servicio(pg_temp.u('b1')) + dias $$;
 create or replace function pg_temp.contrato(servicio uuid, num text) returns uuid
@@ -203,11 +203,11 @@ begin
   -- Alta de contrato: Ortomédica, [h-100, h+100], dos grupos. Un aviso: nadie → Ortomédica desde
   -- h-100 y sin fin (al vencer sigue en extensión).
   perform app.fn_agregar_contrato_material(null, '{"nombre":"Ortomédica Ficticia"}',
-    jsonb_build_object('numero', 'LP-OST-1050-001', 'anio', extract(year from pg_temp.h())::int,
+    jsonb_build_object('numero', 'LP-OST-1330-001', 'anio', extract(year from pg_temp.h())::int,
                        'vigente_desde', pg_temp.h(-100), 'vigente_hasta', pg_temp.h(100)),
     '[{"nombre":"Grupo 3 · Placas y tornillos para pequeños fragmentos","claves":["060.725.1642","060.899.0305","060.899.0370"]},
       {"nombre":"Grupo 6 · Clavo cefalomedular","claves":["060.211.1718"]}]');
-  o1 := pg_temp.contrato(a, 'LP-OST-1050-001');
+  o1 := pg_temp.contrato(a, 'LP-OST-1330-001');
   v := pg_temp.nuevos(a);
   assert v = array['060.211.1718,060.725.1642,060.899.0305,060.899.0370|-100|∞|-→Ortomédica Ficticia|Contrato nuevo, grupo agregado, clave agregada'], v::text;
   assert (select creado_por = pg_temp.u('e1') and unidad_id = pg_temp.u('a1')
@@ -228,10 +228,10 @@ begin
 
   -- Contrato próximo: Implantes, [h+10, h+200]. Aviso: nadie → Implantes desde h+10.
   perform app.fn_agregar_contrato_material(null, '{"nombre":"Implantes Ficticios"}',
-    jsonb_build_object('numero', 'LP-OST-1050-002', 'anio', extract(year from pg_temp.h())::int,
+    jsonb_build_object('numero', 'LP-OST-1330-002', 'anio', extract(year from pg_temp.h())::int,
                        'vigente_desde', pg_temp.h(10), 'vigente_hasta', pg_temp.h(200)),
     '[{"nombre":"Grupo 9 · Radio distal","claves":["060.725.1741"]}]');
-  ip := pg_temp.contrato(a, 'LP-OST-1050-002');
+  ip := pg_temp.contrato(a, 'LP-OST-1330-002');
   v := pg_temp.nuevos(a);
   assert v = array['060.725.1741|10|∞|-→Implantes Ficticios|Contrato nuevo, grupo agregado, clave agregada'], v::text;
   assert pg_temp.quien(a, '060.725.1741', pg_temp.h()) = '-', 'hoy nadie';
@@ -259,7 +259,7 @@ begin
   -- Contrato nuevo de Ortomédica desde h+120 sin esa clave: corta la extensión. Un aviso aunque el
   -- contrato nuevo no trae nada.
   perform app.fn_agregar_contrato_material((select id from public.empresas_proveedoras where servicio_id = a and nombre = 'Ortomédica Ficticia'),
-    null, jsonb_build_object('numero', 'LP-OST-1050-003', 'anio', extract(year from pg_temp.h(120))::int,
+    null, jsonb_build_object('numero', 'LP-OST-1330-003', 'anio', extract(year from pg_temp.h(120))::int,
                              'vigente_desde', pg_temp.h(120), 'vigente_hasta', pg_temp.h(300)), '[]');
   v := pg_temp.nuevos(a);
   assert v = array['060.211.1718|120|∞|Ortomédica Ficticia→-|Contrato nuevo'], v::text;
@@ -275,11 +275,11 @@ begin
   assert pg_temp.nuevos(a) = '{}', 'precio';
 
   -- Cambio de vigencia que no cambia quién trae nada (al vencer sigue en extensión): sin aviso.
-  ver := app.fn_guardar_contrato_material(ip, 'LP-OST-1050-002', extract(year from pg_temp.h())::int,
+  ver := app.fn_guardar_contrato_material(ip, 'LP-OST-1330-002', extract(year from pg_temp.h())::int,
     pg_temp.h(10), pg_temp.h(150), null, null, null, pg_temp.version_contrato(ip));
   assert pg_temp.nuevos(a) = '{}', 'vigencia sin cambio de proveedor';
   -- Empezar diez días después: en [h+10, h+20) ya nadie trae esas cuatro claves. Un aviso con fin.
-  ver := app.fn_guardar_contrato_material(ip, 'LP-OST-1050-002', extract(year from pg_temp.h())::int,
+  ver := app.fn_guardar_contrato_material(ip, 'LP-OST-1330-002', extract(year from pg_temp.h())::int,
     pg_temp.h(20), pg_temp.h(150), null, null, null, ver);
   v := pg_temp.nuevos(a);
   assert v = array['060.725.1642,060.725.1741,060.899.0305,060.899.0370|10|20|Implantes Ficticios→-|Cambio de vigencia'], v::text;
@@ -309,7 +309,7 @@ begin
   -- Una escritura que falla (exclusividad) no deja aviso.
   assert pg_temp.error_de(format($q$select * from app.fn_agregar_contrato_material(null, '{"nombre":"Traumasur Ficticia"}', %L,
       '[{"nombre":"Grupo 6 · Clavo cefalomedular","claves":["060.211.1718"]}]')$q$,
-      jsonb_build_object('numero', 'AD-OST-1050-007', 'anio', extract(year from pg_temp.h())::int,
+      jsonb_build_object('numero', 'AD-OST-1330-007', 'anio', extract(year from pg_temp.h())::int,
                          'vigente_desde', pg_temp.h(), 'vigente_hasta', pg_temp.h(50)))) = '22023';
   assert pg_temp.nuevos(a) = '{}', 'escritura fallida';
 
@@ -330,9 +330,9 @@ begin
   assert pg_temp.nuevos(a) = '{}', 'las equivalencias no tocan el reparto';
 
   -- Juego completo: sus claves activas en orden; las quitadas y las ocultas no salen.
-  x := app.fn_guardar_juego_material(null, 'Tornillería de prueba 1050', array['060.899.0305', '060.899.0370', '060.722.0597'], 0);
+  x := app.fn_guardar_juego_material(null, 'Tornillería de prueba 1330', array['060.899.0305', '060.899.0370', '060.722.0597'], 0);
   assert (select array_agg(clave) from pg_temp.jg(a, x)) = array['060.899.0305', '060.899.0370', '060.722.0597'];
-  perform app.fn_guardar_juego_material(x, 'Tornillería de prueba 1050', array['060.899.0305', '060.899.0370'],
+  perform app.fn_guardar_juego_material(x, 'Tornillería de prueba 1330', array['060.899.0305', '060.899.0370'],
                                         (select version from app.juegos_material() where id = x));
   assert (select array_agg(clave) from pg_temp.jg(a, x)) = array['060.899.0305', '060.899.0370'];
   perform app.fn_editar_clave_material('060.899.0370', null, null, true, 0);
@@ -390,7 +390,7 @@ begin
   assert (select count(*) from public.material_cambios_proveedor) = 0;
   -- Lo mismo en B (mismo nombre, número, claves y fechas): su aviso es suyo.
   perform app.fn_agregar_contrato_material(null, '{"nombre":"Ortomédica Ficticia"}',
-    jsonb_build_object('numero', 'LP-OST-1050-001', 'anio', extract(year from pg_temp.h())::int,
+    jsonb_build_object('numero', 'LP-OST-1330-001', 'anio', extract(year from pg_temp.h())::int,
                        'vigente_desde', pg_temp.h(-100), 'vigente_hasta', pg_temp.h(100)),
     '[{"nombre":"Grupo 3 · Placas y tornillos para pequeños fragmentos","claves":["060.725.1642"]}]');
   v := pg_temp.nuevos(b);

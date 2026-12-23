@@ -1,4 +1,4 @@
--- 1033 · Material de osteosíntesis: operaciones (prefijos CIE-9) de los sistemas sugeridos.
+-- 1313 · Material de osteosíntesis: operaciones (prefijos CIE-9) de los sistemas sugeridos.
 -- Origen: el jefe de servicio pidió «activas y luego corriges» (12-dic): los prefijos se siembran ya
 -- y la jefatura los corrige en el editor del sistema. Plan técnico
 -- docs/propuestas/material-plan-tecnico.md §10. ARCHIVO GENERADO por
@@ -16,8 +16,8 @@
 -- toca sistemas de origen «sugerido» de ese servicio, localizados por de_fabrica, y SOLO si sus
 -- prefijos están vacíos: lo que la jefatura ya puso no se pisa. Idempotente.
 -- Servicio nuevo: el disparador cie9_de_fabrica (BEFORE INSERT en sistemas_material) pone los
--- prefijos a cada sistema sugerido que la siembra de 1031 crea, si llega sin ellos: nace con su
--- versión 1 y respeta el interruptor de pruebas locales de 1031 (sin siembra, no hay filas).
+-- prefijos a cada sistema sugerido que la siembra de 1311 crea, si llega sin ellos: nace con su
+-- versión 1 y respeta el interruptor de pruebas locales de 1311 (sin siembra, no hay filas).
 --
 -- Varias unidades: servicio por servicio; los que ya existen, uno por uno; los nuevos, fila por
 -- fila con el servicio de la fila.

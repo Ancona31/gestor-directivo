@@ -1,4 +1,4 @@
--- 1025 · Material de osteosíntesis, etapa 2: proveedores y contratos a mano (tablas).
+-- 1305 · Material de osteosíntesis, etapa 2: proveedores y contratos a mano (tablas).
 -- Origen: docs/especificacion/material-de-osteosintesis.md §2, §3 y §10;
 -- docs/especificacion/origen/material-de-osteosintesis.md («Partida opcional, sistema exclusivo»:
 -- «el mismo sistema no se puede traer entre proveedores»; tanda 2: «del contrato se guardan también
@@ -15,7 +15,7 @@
 --   hasta (las dos incluidas), partida OPCIONAL y montos mínimo y máximo si se conocen.
 -- · public.contrato_extensiones: cada extensión anotada (desde, dinero autorizado sin IVA, nota).
 --   Anotarla no cambia la vigencia: un contrato vencido sigue solo «en extensión» mientras su
---   empresa no tenga contrato nuevo (lo calcula app.contratos_de_claves_en, 1026). Anularla =
+--   empresa no tenga contrato nuevo (lo calcula app.contratos_de_claves_en, 1306). Anularla =
 --   activo false.
 -- · public.contrato_grupos: la agrupación con que viene el contrato («Grupo 3 · Placas y tornillos
 --   para pequeños fragmentos»); dato del contrato, el médico no lo ve. Nombre único dentro del
@@ -28,7 +28,7 @@
 --   contrato queda activo = false.
 -- · vigente_desde / vigente_hasta (grupo y clave; hasta EXCLUSIVO): el periodo nominal en que la
 --   fila vale = [inicio del contrato, mínimo de (fin del contrato + 1, pasa_en del grupo, pasa_en
---   de la clave)). Los escribe solo app.recalcular_vigencias_contrato (1026) tras cada cambio.
+--   de la clave)). Los escribe solo app.recalcular_vigencias_contrato (1306) tras cada cambio.
 --
 -- ═══ Exclusividad (una clave y un grupo, un proveedor a la vez) ═══════════════════════════════
 -- · Restricciones de exclusión: dos filas activas de contrato_claves con la misma clave, o de
@@ -36,20 +36,20 @@
 --   (aunque sean de la misma empresa: así el precio de una clave en una fecha es uno solo). Las
 --   funciones lo revisan antes con mensaje claro; la restricción es el respaldo.
 -- · Se revisa con el periodo NOMINAL. La extensión no ocupa: un contrato en extensión cede cada
---   clave al primer contrato que la traiga después (1026).
+--   clave al primer contrato que la traiga después (1306).
 --
 -- ═══ Quién lee ═════════════════════════════════════════════════════════════════════════════════
 -- · Solo la jefatura (ámbito 'jefe': jefe titular o suplente vigente) de su servicio y unidad: hay
 --   precios, y los precios se filtran en la base. Médicos, residentes, quirófano, proveedor,
 --   colegiada, kiosko y pantalla: cero filas. Sin insert, update ni delete directos para nadie:
---   todo por las funciones de 1026.
+--   todo por las funciones de 1306.
 --
 -- Varias unidades: las cinco tablas con unidad_id y servicio_id obligatorios, llave compuesta a
 -- servicios, a su padre (id, servicio_id) y a personal; únicos y exclusiones con servicio_id; RLS
 -- activo y forzado por app.servicio_id() y app.unidad_id(); auditadas.
 
 -- ── 0. Pieza compartida ──────────────────────────────────────────────────────────────────────────
--- Nombre para comparar (un nombre, una cosa). Es la MISMA definición de 1030 (que corre después en
+-- Nombre para comparar (un nombre, una cosa). Es la MISMA definición de 1310 (que corre después en
 -- el orden de archivos): se repite aquí porque estas tablas la usan en columnas generadas.
 create or replace function app.nombre_material_comparable(t text) returns text
 language sql immutable parallel safe set search_path = pg_catalog, pg_temp as $$
@@ -84,7 +84,7 @@ create table public.empresas_proveedoras (
   foreign key (actualizado_por, servicio_id) references public.personal (id, servicio_id)
 );
 comment on table public.empresas_proveedoras is
-  'Material (1025): empresa que trae material de osteosíntesis, por servicio. Sus personas entran por Acceso (proveedores_miembros.referencia_externa = id, sin llave).';
+  'Material (1305): empresa que trae material de osteosíntesis, por servicio. Sus personas entran por Acceso (proveedores_miembros.referencia_externa = id, sin llave).';
 
 -- ── 2. Contratos ─────────────────────────────────────────────────────────────────────────────────
 create table public.contratos_material (
@@ -117,7 +117,7 @@ create table public.contratos_material (
   foreign key (actualizado_por, servicio_id) references public.personal (id, servicio_id)
 );
 comment on table public.contratos_material is
-  'Material (1025): contrato de una empresa: número, año, vigencia (incluida), partida opcional y montos si se conocen.';
+  'Material (1305): contrato de una empresa: número, año, vigencia (incluida), partida opcional y montos si se conocen.';
 create index contratos_material_empresa on public.contratos_material (servicio_id, empresa_id, vigente_desde);
 
 -- ── 3. Extensiones ───────────────────────────────────────────────────────────────────────────────
@@ -141,7 +141,7 @@ create table public.contrato_extensiones (
   foreign key (actualizado_por, servicio_id) references public.personal (id, servicio_id)
 );
 comment on table public.contrato_extensiones is
-  'Material (1025): extensión anotada de un contrato (desde, dinero autorizado sin IVA, nota). No cambia la vigencia; anular = activo false.';
+  'Material (1305): extensión anotada de un contrato (desde, dinero autorizado sin IVA, nota). No cambia la vigencia; anular = activo false.';
 create index contrato_extensiones_contrato on public.contrato_extensiones (servicio_id, contrato_id, desde);
 
 -- ── 4. Grupos del contrato ───────────────────────────────────────────────────────────────────────
@@ -177,7 +177,7 @@ create table public.contrato_grupos (
   foreign key (actualizado_por, servicio_id) references public.personal (id, servicio_id)
 );
 comment on table public.contrato_grupos is
-  'Material (1025): grupo con que viene el contrato. pasa_en = desde ese día lo trae otro proveedor; vigente_desde/hasta (hasta exclusivo) los escribe app.recalcular_vigencias_contrato.';
+  'Material (1305): grupo con que viene el contrato. pasa_en = desde ese día lo trae otro proveedor; vigente_desde/hasta (hasta exclusivo) los escribe app.recalcular_vigencias_contrato.';
 create index contrato_grupos_contrato on public.contrato_grupos (servicio_id, contrato_id, orden);
 
 -- ── 5. Claves contratadas ────────────────────────────────────────────────────────────────────────
@@ -218,7 +218,7 @@ create table public.contrato_claves (
   foreign key (actualizado_por, servicio_id) references public.personal (id, servicio_id)
 );
 comment on table public.contrato_claves is
-  'Material (1025): clave del catálogo nacional dentro de un contrato y uno de sus grupos, con precio unitario sin IVA (nulo = sin precio todavía). Una clave, un proveedor a la vez (exclusión por periodo).';
+  'Material (1305): clave del catálogo nacional dentro de un contrato y uno de sus grupos, con precio unitario sin IVA (nulo = sin precio todavía). Una clave, un proveedor a la vez (exclusión por periodo).';
 create index contrato_claves_grupo on public.contrato_claves (servicio_id, grupo_id, orden);
 create index contrato_claves_por_clave on public.contrato_claves (servicio_id, clave, vigente_desde);
 

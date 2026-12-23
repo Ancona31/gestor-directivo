@@ -1,4 +1,4 @@
--- 1026 · Material de osteosíntesis, etapa 2: lecturas y escrituras de proveedores y contratos.
+-- 1306 · Material de osteosíntesis, etapa 2: lecturas y escrituras de proveedores y contratos.
 -- Origen: docs/especificacion/material-de-osteosintesis.md §2 («una clave, y un grupo, solo puede
 -- estar con un proveedor en un mismo periodo… "Pasarlo a este proveedor" o "Dejarlo donde
 -- está". El cambio cuenta desde la fecha de inicio del contrato nuevo»), §3 (embudo y extensión:
@@ -7,7 +7,7 @@
 --
 -- ═══ Contrato ══════════════════════════════════════════════════════════════════════════════════
 -- Todo, lecturas incluidas, solo para el jefe titular o el suplente vigente del servicio de la
--- sesión (app.exigir_jefatura_de_material, 1022): aquí hay precios. Cualquier otro, 42501. Un id
+-- sesión (app.exigir_jefatura_de_material, 1302): aquí hay precios. Cualquier otro, 42501. Un id
 -- que no es del servicio de la sesión, 42501. «Hoy» = app.hoy_del_servicio(servicio).
 --
 -- Estado de un contrato en una fecha (app.estado_contrato_material): 'proximo' (empieza después),
@@ -93,7 +93,7 @@
 -- se buscan dentro de ese servicio.
 
 -- ── 1. Piezas internas ───────────────────────────────────────────────────────────────────────────
--- Texto de una sola línea (MISMA definición de 1032, que corre después en el orden de archivos).
+-- Texto de una sola línea (MISMA definición de 1312, que corre después en el orden de archivos).
 create or replace function app.renglon_de_texto(t text) returns text
 language sql immutable parallel safe set search_path = pg_catalog, pg_temp as $$
   select nullif(btrim(regexp_replace(coalesce(t, ''), '\s+', ' ', 'g')), '')

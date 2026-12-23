@@ -1,4 +1,4 @@
--- 1021 · Material de osteosíntesis: datos del catálogo nacional de claves (etapa 1).
+-- 1301 · Material de osteosíntesis: datos del catálogo nacional de claves (etapa 1).
 -- Origen: docs/especificacion/material-de-osteosintesis.md §2 y §5; plan técnico
 -- docs/propuestas/material-plan-tecnico.md §3. ARCHIVO GENERADO por
 -- scripts/material/generar-catalogo.mjs a partir de docs/referencias/catalogo-nacional/
@@ -31,7 +31,7 @@
 --    Brocas, fresas y guías: 56
 --
 -- Varias unidades: tabla global de solo lectura; la capa de cada servicio vive en
--- public.claves_material (1020).
+-- public.claves_material (1300).
 insert into public.claves_material_nacional (clave, seccion, categoria, subgrupo, descripcion, descripcion_completa, unidad_medida, pagina, nombre_corto, otros_nombres, region, tipo, tornilleria, por_revisar, nota_extraccion, nota_nombre, edicion) values
   ('060.046.1263', 'Agujas', 'Agujas, alambres y cable', null, 'Agujas para hueso, tipo kirschner, no roscado con punta de trocar. Diámetro de 1.0 mm a 2.5 mm y Longitud de 100.0 mm a 350.0 mm. Incluye medidas intermedias entre las especificadas.', 'Agujas para hueso, tipo kirschner, no roscado con punta de trocar. Diámetro de 1.0 mm a 2.5 mm y Longitud de 100.0 mm a 350.0 mm. Incluye medidas intermedias entre las especificadas.', 'Pieza', 4, 'Clavillo de Kirschner liso 1.0–2.5 mm', array['alambre de k', 'aguja de kirschner', 'clavillo liso', 'k-wire'], 'general', 'clavillo o alambre', null, false, null, 'Hasta 350 mm de longitud; se distingue de 060.046.1321 por el rango.', date '2025-12-30'),
   ('060.046.1321', 'Agujas', 'Agujas, alambres y cable', null, 'Agujas para hueso, tipo kirschner, no roscado con punta de trocar. Diámetro de 1.0 mm a 3.0 mm longitud de 100.0 mm a 450 mm. Incluye medidas intermedias entre las especificadas.', 'Agujas para hueso, tipo kirschner, no roscado con punta de trocar. Diámetro de 1.0 mm a 3.0 mm longitud de 100.0 mm a 450 mm. Incluye medidas intermedias entre las especificadas.', 'Pieza', 4, 'Clavillo de Kirschner liso 1.0–3.0 mm', array['alambre de k', 'aguja de kirschner', 'clavillo liso', 'k-wire largo'], 'general', 'clavillo o alambre', null, false, null, 'Hasta 450 mm de longitud; rango más amplio que 060.046.1263.', date '2025-12-30'),

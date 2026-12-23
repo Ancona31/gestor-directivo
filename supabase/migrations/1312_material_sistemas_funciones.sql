@@ -1,4 +1,4 @@
--- 1032 · Material de osteosíntesis, etapa de sistemas: lecturas y escrituras de sistemas y juegos.
+-- 1312 · Material de osteosíntesis, etapa de sistemas: lecturas y escrituras de sistemas y juegos.
 -- Origen: docs/especificacion/material-de-osteosintesis.md §6, §7 y §10 («Para el pedido
 -- (Quirófano): … listar sistemas con sus renglones»); plan técnico
 -- docs/propuestas/material-plan-tecnico.md §5; maqueta docs/maquetas/material-configuracion.html
@@ -6,7 +6,7 @@
 --
 -- ═══ Contrato ══════════════════════════════════════════════════════════════════════════════════
 -- Lecturas: sesión con servicio y unidad y ámbito jefe, personal o quirófano (app.lector_de_material,
--- 1022). El proveedor, la colegiada, el kiosko y la pantalla reciben 42501. Nada de precios ni de
+-- 1302). El proveedor, la colegiada, el kiosko y la pantalla reciben 42501. Nada de precios ni de
 -- proveedor. Lo inactivo (sistemas desactivados, renglones y claves quitados) y las claves que el
 -- servicio ocultó solo los ve la jefatura. El nombre corto de cada pieza es el EFECTIVO del servicio
 -- (el suyo si lo puso; si no, el de fábrica).
@@ -44,7 +44,7 @@
 --     su orden; sistemas: cuántos sistemas activos lo llevan.
 --
 -- Escrituras: solo el jefe titular o el suplente vigente del servicio de la sesión
--- (app.exigir_jefatura_de_material, 1022); cualquier otro, 42501. Un id que no es del servicio de
+-- (app.exigir_jefatura_de_material, 1302); cualquier otro, 42501. Un id que no es del servicio de
 -- la sesión también es 42501. Nada se borra: lo quitado queda activo = false.
 --   app.fn_guardar_sistema_material(p_id uuid, p_nombre text, p_region text, p_para text,
 --                                   p_renglones jsonb, p_cie9_prefijos text[], p_version integer)

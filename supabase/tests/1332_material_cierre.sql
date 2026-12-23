@@ -1,4 +1,4 @@
--- Pruebas del cierre de pendientes de Material (1027, 1033, 1034, 1043 y 1052). Dos unidades: A
+-- Pruebas del cierre de pendientes de Material (1307, 1313, 1314, 1323 y 1332). Dos unidades: A
 -- (Ortopedia A, la que se prueba) y B (Ortopedia B, la vecina). Empresas, números de contrato y
 -- precios inventados; las claves son del catálogo nacional público. Fechas relativas a hoy (h).
 -- 0. Privilegios y forma: quién ejecuta cada función nueva; disparadores.
@@ -55,7 +55,7 @@ $$;
 create or replace function pg_temp.u(n text) returns uuid
 language sql as $$ select ('00000000-0000-0000-0000-0000001052' || n)::uuid $$;
 create or replace function pg_temp.eq(n text) returns bytea
-language sql as $$ select sha256(convert_to('equipo-1052-' || n, 'UTF8')) $$;
+language sql as $$ select sha256(convert_to('equipo-1332-' || n, 'UTF8')) $$;
 create or replace function pg_temp.h(dias integer default 0) returns date
 language sql security definer set search_path = pg_catalog, public as $$ select app.hoy_del_servicio(pg_temp.u('b1')) + dias $$;
 create or replace function pg_temp.desc_de(cla text) returns text
@@ -158,7 +158,7 @@ select jsonb_build_array(
 ) as renglones;
 grant select on excel to public;
 create temp table archivo on commit drop as
-select jsonb_build_object('nombre', 'anexo-prueba-1052.xlsx', 'hoja', 'Anexo', 'fila_encabezado', 3,
+select jsonb_build_object('nombre', 'anexo-prueba-1332.xlsx', 'hoja', 'Anexo', 'fila_encabezado', 3,
                           'acomodo', jsonb_build_object('hoja', 'Anexo', 'fila', 3, 'clave', 'B',
                                                         'descripcion', 'C', 'grupo', 'A', 'precio', 'D')) as archivo;
 grant select on archivo to public;
@@ -245,18 +245,18 @@ declare
 begin
   -- Ortomédica [h-100, h+200]: grupo 3 (dos claves) y grupo 7 (una).
   perform app.fn_agregar_contrato_material(null, '{"nombre":"Ortomédica Ficticia"}',
-    jsonb_build_object('numero', 'LP-OST-1052-001', 'anio', extract(year from pg_temp.h())::int,
+    jsonb_build_object('numero', 'LP-OST-1332-001', 'anio', extract(year from pg_temp.h())::int,
                        'vigente_desde', pg_temp.h(-100), 'vigente_hasta', pg_temp.h(200)),
     '[{"nombre":"Grupo 3 · Placas y tornillos","claves":["060.725.1642","060.899.0305"]},
       {"nombre":"Grupo 7 · Tornillería","claves":["060.899.0370"]}]');
-  orto := pg_temp.contrato(a, 'LP-OST-1052-001');
+  orto := pg_temp.contrato(a, 'LP-OST-1332-001');
   v := pg_temp.nuevos(a);
   assert v = array['060.725.1642,060.899.0305,060.899.0370|-100|∞|-→Ortomédica Ficticia|Contrato nuevo, grupo agregado, clave agregada'], v::text;
   -- Traumasur [h+10, h+200], sin nada todavía: no cambia quién trae nada.
   perform app.fn_agregar_contrato_material(null, '{"nombre":"Traumasur Ficticia"}',
-    jsonb_build_object('numero', 'LP-TRA-1052-002', 'anio', extract(year from pg_temp.h())::int,
+    jsonb_build_object('numero', 'LP-TRA-1332-002', 'anio', extract(year from pg_temp.h())::int,
                        'vigente_desde', pg_temp.h(10), 'vigente_hasta', pg_temp.h(200)), '[]');
-  tra := pg_temp.contrato(a, 'LP-TRA-1052-002');
+  tra := pg_temp.contrato(a, 'LP-TRA-1332-002');
   assert pg_temp.nuevos(a) = '{}';
 
   -- El Excel de Traumasur trae el grupo 3 y, en él, la clave del grupo 7: «Pasarlo a este
@@ -296,8 +296,8 @@ end $$;
 do $$
 declare
   a uuid := pg_temp.u('b1');
-  orto uuid := pg_temp.contrato(a, 'LP-OST-1052-001');
-  tra uuid := pg_temp.contrato(a, 'LP-TRA-1052-002');
+  orto uuid := pg_temp.contrato(a, 'LP-OST-1332-001');
+  tra uuid := pg_temp.contrato(a, 'LP-TRA-1332-002');
   ver integer;
   v text[];
   n integer;
@@ -322,7 +322,7 @@ begin
   assert app.fn_activar_contrato_material(orto, false, ver) = ver;
   assert pg_temp.nuevos(a) = '{}';
   -- Un contrato desactivado no se cambia: datos, grupos, claves, Excel.
-  assert pg_temp.error_de(format($q$select app.fn_guardar_contrato_material(%L, 'LP-OST-1052-001', 2026, %L, %L, null, null, null, %s)$q$,
+  assert pg_temp.error_de(format($q$select app.fn_guardar_contrato_material(%L, 'LP-OST-1332-001', 2026, %L, %L, null, null, null, %s)$q$,
       orto, pg_temp.h(-100), pg_temp.h(200), ver)) = '22023';
   assert pg_temp.error_de(format($q$select app.fn_agregar_grupos_contrato(%L, '[{"nombre":"Grupo 9","claves":["060.725.1741"]}]', %s)$q$, orto, ver)) = '22023';
   assert pg_temp.error_de(format('select app.fn_quitar_clave_contrato(%L, %s)', (pg_temp.fila(orto, '060.725.1642')).id, ver)) = '22023';
@@ -345,12 +345,12 @@ begin
 
   -- Un contrato próximo desactivado nunca trajo nada.
   perform app.fn_agregar_contrato_material(pg_temp.empresa_de(a, 'Traumasur Ficticia'), null,
-    jsonb_build_object('numero', 'LP-TRA-1052-003', 'anio', extract(year from pg_temp.h(300))::int,
+    jsonb_build_object('numero', 'LP-TRA-1332-003', 'anio', extract(year from pg_temp.h(300))::int,
                        'vigente_desde', pg_temp.h(300), 'vigente_hasta', pg_temp.h(400)),
     '[{"nombre":"Grupo 9 · Radio distal","claves":["060.725.1741"]}]');
   perform pg_temp.nuevos(a);
-  perform app.fn_activar_contrato_material(pg_temp.contrato(a, 'LP-TRA-1052-003'), false,
-                                           pg_temp.version_contrato(pg_temp.contrato(a, 'LP-TRA-1052-003')));
+  perform app.fn_activar_contrato_material(pg_temp.contrato(a, 'LP-TRA-1332-003'), false,
+                                           pg_temp.version_contrato(pg_temp.contrato(a, 'LP-TRA-1332-003')));
   v := pg_temp.nuevos(a);
   assert v = array['060.725.1741|300|∞|Traumasur Ficticia→-|Contrato desactivado'], v::text;
   assert pg_temp.quien(a, '060.725.1741', pg_temp.h(350)) = '-';
@@ -364,10 +364,10 @@ declare
   v text[];
 begin
   perform app.fn_agregar_contrato_material(null, '{"nombre":"Implantes Ficticios"}',
-    jsonb_build_object('numero', 'LP-IMP-1052-004', 'anio', extract(year from pg_temp.h(-200))::int,
+    jsonb_build_object('numero', 'LP-IMP-1332-004', 'anio', extract(year from pg_temp.h(-200))::int,
                        'vigente_desde', pg_temp.h(-200), 'vigente_hasta', pg_temp.h(-20)),
     '[{"nombre":"Grupo 6 · Clavo cefalomedular","claves":["060.211.1718"]}]');
-  ext := pg_temp.contrato(a, 'LP-IMP-1052-004');
+  ext := pg_temp.contrato(a, 'LP-IMP-1332-004');
   perform pg_temp.nuevos(a);
   assert pg_temp.quien(a, '060.211.1718', pg_temp.h()) = 'Implantes Ficticios (extensión)';
   perform app.fn_activar_contrato_material(ext, false, pg_temp.version_contrato(ext));
@@ -381,8 +381,8 @@ end $$;
 do $$
 declare
   a uuid := pg_temp.u('b1');
-  orto uuid := pg_temp.contrato(a, 'LP-OST-1052-001');
-  k public.contrato_claves := pg_temp.fila(pg_temp.contrato(a, 'LP-OST-1052-001'), '060.899.0305');
+  orto uuid := pg_temp.contrato(a, 'LP-OST-1332-001');
+  k public.contrato_claves := pg_temp.fila(pg_temp.contrato(a, 'LP-OST-1332-001'), '060.899.0305');
   ver integer;
   v text[];
 begin
@@ -423,8 +423,8 @@ begin
   -- Con su contrato vigente: no.
   assert pg_temp.pista_de(format('select app.fn_activar_empresa_proveedora(%L, false, %s)', e, pg_temp.version_empresa(e)))
        = '22023:contrato_vivo';
-  perform app.fn_activar_contrato_material(pg_temp.contrato(a, 'LP-OST-1052-001'), false,
-                                           pg_temp.version_contrato(pg_temp.contrato(a, 'LP-OST-1052-001')));
+  perform app.fn_activar_contrato_material(pg_temp.contrato(a, 'LP-OST-1332-001'), false,
+                                           pg_temp.version_contrato(pg_temp.contrato(a, 'LP-OST-1332-001')));
   perform pg_temp.nuevos(a);
   assert pg_temp.pista_de(format('select app.fn_activar_empresa_proveedora(%L, false, %s)', e, pg_temp.version_empresa(e) + 1))
        = '40001:conflicto_version';
@@ -433,14 +433,14 @@ begin
   assert pg_temp.nuevos(a) = '{}', 'desactivar al proveedor no cambia quién trae nada';
   -- Sin contratos nuevos ni reactivar los suyos mientras esté desactivado.
   assert pg_temp.error_de(format($q$select * from app.fn_agregar_contrato_material(%L, null, %L, '[]')$q$, e,
-      jsonb_build_object('numero', 'LP-OST-1052-009', 'anio', 2030, 'vigente_desde', '2030-01-01', 'vigente_hasta', '2030-12-31'))) = '22023';
-  assert pg_temp.error_de(format('select app.fn_activar_contrato_material(%L, true, %s)', pg_temp.contrato(a, 'LP-OST-1052-001'),
-      pg_temp.version_contrato(pg_temp.contrato(a, 'LP-OST-1052-001')))) = '22023';
+      jsonb_build_object('numero', 'LP-OST-1332-009', 'anio', 2030, 'vigente_desde', '2030-01-01', 'vigente_hasta', '2030-12-31'))) = '22023';
+  assert pg_temp.error_de(format('select app.fn_activar_contrato_material(%L, true, %s)', pg_temp.contrato(a, 'LP-OST-1332-001'),
+      pg_temp.version_contrato(pg_temp.contrato(a, 'LP-OST-1332-001')))) = '22023';
   -- Reactivar.
   ver := app.fn_activar_empresa_proveedora(e, true, ver);
   assert (select activo and version = ver from app.empresas_proveedoras() where id = e);
-  perform app.fn_activar_contrato_material(pg_temp.contrato(a, 'LP-OST-1052-001'), true,
-                                           pg_temp.version_contrato(pg_temp.contrato(a, 'LP-OST-1052-001')));
+  perform app.fn_activar_contrato_material(pg_temp.contrato(a, 'LP-OST-1332-001'), true,
+                                           pg_temp.version_contrato(pg_temp.contrato(a, 'LP-OST-1332-001')));
   perform pg_temp.nuevos(a);
   assert pg_temp.error_de(format('select app.fn_activar_empresa_proveedora(%L, null, 1)', e)) = '22023';
 end $$;
@@ -466,7 +466,7 @@ begin
     ('[{"tipo":"pieza","clave":"060.425.2932","principal":true},{"tipo":"juego","juego_id":"' || j || '"}]')::jsonb,
     f.cie9_prefijos, f.version);
   -- Uno nuevo no lo puede agregar.
-  assert pg_temp.error_de(format($q$select app.fn_guardar_sistema_material(null, 'Nuevo 1052', 'mano', null,
+  assert pg_temp.error_de(format($q$select app.fn_guardar_sistema_material(null, 'Nuevo 1332', 'mano', null,
       '[{"tipo":"pieza","clave":"060.725.1642","principal":true},{"tipo":"juego","juego_id":"%s"}]', '{}', 0)$q$, j)) = '22023';
   assert pg_temp.error_de(format('select app.fn_activar_juego_material(%L, true, %s)', j, ver + 3)) = '40001';
 end $$;
@@ -494,9 +494,9 @@ end $$;
 -- ── 7. La vecina B ─────────────────────────────────────────────────────────────────────────────
 reset role;
 create temp table ids on commit drop as
-  select pg_temp.contrato(pg_temp.u('b1'), 'LP-OST-1052-001') as contrato,
+  select pg_temp.contrato(pg_temp.u('b1'), 'LP-OST-1332-001') as contrato,
          pg_temp.empresa_de(pg_temp.u('b1'), 'Ortomédica Ficticia') as empresa,
-         (pg_temp.fila(pg_temp.contrato(pg_temp.u('b1'), 'LP-OST-1052-001'), '060.725.1642')).id as fila,
+         (pg_temp.fila(pg_temp.contrato(pg_temp.u('b1'), 'LP-OST-1332-001'), '060.725.1642')).id as fila,
          (select id from public.juegos_material where servicio_id = pg_temp.u('b1') and de_fabrica = 'Tornillería 3.5 completa') as juego;
 grant select on ids to public;
 create temp table antes_a on commit drop as

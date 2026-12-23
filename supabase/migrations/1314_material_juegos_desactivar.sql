@@ -1,4 +1,4 @@
--- 1034 · Material de osteosíntesis: desactivar un juego completo desde la pantalla.
+-- 1314 · Material de osteosíntesis: desactivar un juego completo desde la pantalla.
 -- Origen: docs/especificacion/material-de-osteosintesis.md §2 («Juego completo… definida una vez
 -- con sus claves»; nada se borra) y §6; plan técnico docs/propuestas/material-plan-tecnico.md §6
 -- («los juegos no se desactivan desde la pantalla: la columna activo queda lista») y §10.
@@ -15,7 +15,7 @@
 --     Solo el jefe o el suplente vigente del servicio de la sesión (42501 si no, o si el juego es de
 --     otro servicio); 40001 (hint conflicto_version) si la versión no es la vigente. Devuelve la
 --     versión nueva.
---   Cambian (misma firma; ver 1032): app.sistema_material y app.fn_guardar_sistema_material.
+--   Cambian (misma firma; ver 1312): app.sistema_material y app.fn_guardar_sistema_material.
 --
 -- Varias unidades: servicio y unidad de la SESIÓN en la primera línea de cada función; cada id se
 -- busca solo dentro de ellos.
@@ -165,7 +165,7 @@ begin
         raise exception 'Ese juego completo no existe en tu servicio' using errcode = '22023';
       end if;
       -- Un juego desactivado ya no se ofrece para sistemas nuevos, pero el sistema que ya lo
-      -- lleva se sigue guardando con él (1034).
+      -- lleva se sigue guardando con él (1314).
       if not exists (select from public.juegos_material x
                       where x.id = v_juego and x.servicio_id = v_servicio and x.activo)
          and not exists (select from public.sistema_renglones r

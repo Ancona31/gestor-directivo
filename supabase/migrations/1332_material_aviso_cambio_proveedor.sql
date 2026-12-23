@@ -1,4 +1,4 @@
--- 1052 · Material de osteosíntesis: el aviso de cambio de proveedor, a la vista de la jefatura.
+-- 1332 · Material de osteosíntesis: el aviso de cambio de proveedor, a la vista de la jefatura.
 -- Origen: docs/especificacion/material-de-osteosintesis.md §4.4 y §8 («la lista se ve antes de
 -- aplicar»); plan técnico docs/propuestas/material-plan-tecnico.md §8 («Pendiente: el aviso visible
 -- para la jefatura, "N claves cambian de proveedor"… La tabla ya la puede leer la jefatura») y §10.
@@ -22,8 +22,8 @@
 --       cambios a quién la trae HOY en esa fecha (app.contratos_de_claves_en); si quedó igual (se
 --       quitó y se volvió a poner) no sale.
 --
--- Cambian (ver 1051): app.reparto_claves_material corta también en pasa_en y desactivado_en (la
--- extensión termina ahí, 1027); app.material_reparto_antes nombra «contrato desactivado» /
+-- Cambian (ver 1331): app.reparto_claves_material corta también en pasa_en y desactivado_en (la
+-- extensión termina ahí, 1307); app.material_reparto_antes nombra «contrato desactivado» /
 -- «reactivado» y acepta el motivo que deja la función que escribe (app.material_accion); los
 -- disparadores de contratos_material miran también desactivado_en.
 --
@@ -33,7 +33,7 @@
 -- ── 0. Orden de llegada de los avisos (dos en la misma transacción llevan la misma hora) ─────────
 alter table public.material_cambios_proveedor add column orden bigint generated always as identity;
 comment on column public.material_cambios_proveedor.orden is
-  'Material (1052): orden de llegada; desempata los avisos de una misma transacción (misma creado_en).';
+  'Material (1332): orden de llegada; desempata los avisos de una misma transacción (misma creado_en).';
 
 -- ── 1. El reparto corta también donde termina una extensión ──────────────────────────────────────
 create or replace function app.reparto_claves_material(p_servicio uuid)
@@ -88,7 +88,7 @@ declare
   v_hechos text;
   v_hecho text;
   v_lista text[] := '{}';
-  -- Una función que sabe qué hizo lo dice (1027: «clave quitada», «clave vuelta a poner»).
+  -- Una función que sabe qué hizo lo dice (1307: «clave quitada», «clave vuelta a poner»).
   v_accion text := nullif(current_setting('app.material_accion', true), '');
 begin
   if coalesce(current_setting('app.material_reparto_' || v_llave, true), '') = '' then

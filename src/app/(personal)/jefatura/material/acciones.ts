@@ -21,7 +21,7 @@ import {
 import type { Resultado } from "../acciones";
 
 /**
- * Catálogo de claves de material (Jefatura › Configuración › Material de osteosíntesis; 1022).
+ * Catálogo de claves de material (Jefatura › Configuración › Material de osteosíntesis; 1302).
  * Solo el jefe o el suplente vigente: aquí se comprueba la sesión y se valida lo que llega; la base
  * vuelve a exigir la jefatura del servicio de la SESIÓN (app.exigir_jefatura_de_material). Del
  * cliente solo llegan la clave y el cambio; nunca un servicio, una unidad ni un id de fila.

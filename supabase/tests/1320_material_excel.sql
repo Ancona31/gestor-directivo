@@ -1,4 +1,4 @@
--- Pruebas de 1040–1042 (Material de osteosíntesis, etapa 4: subir el Excel del contrato y
+-- Pruebas de 1320–1322 (Material de osteosíntesis, etapa 4: subir el Excel del contrato y
 -- cotejarlo). Dos unidades: A (Ortopedia A, la que se prueba) y B (Ortopedia B, la vecina).
 -- Empresas, números de contrato, descripciones inventadas y precios: ficticios. Las claves son del
 -- catálogo nacional público. Fechas relativas a hoy (h) del servicio.
@@ -64,7 +64,7 @@ $$;
 create or replace function pg_temp.u(n text) returns uuid
 language sql as $$ select ('00000000-0000-0000-0000-0000001040' || n)::uuid $$;
 create or replace function pg_temp.eq(n text) returns bytea
-language sql as $$ select sha256(convert_to('equipo-1040-' || n, 'UTF8')) $$;
+language sql as $$ select sha256(convert_to('equipo-1320-' || n, 'UTF8')) $$;
 create or replace function pg_temp.h(dias integer default 0) returns date
 language sql security definer set search_path = pg_catalog, public as $$ select app.hoy_del_servicio(pg_temp.u('b1')) + dias $$;
 create or replace function pg_temp.desc_de(cla text) returns text

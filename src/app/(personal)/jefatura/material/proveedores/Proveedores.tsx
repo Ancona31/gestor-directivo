@@ -39,7 +39,7 @@ export function Proveedores({
   hoy,
 }: {
   empresas: FilaEmpresa[];
-  /** El aviso «N claves cambian de proveedor» (1052), neto. */
+  /** El aviso «N claves cambian de proveedor» (1332), neto. */
   cambios: CambioProveedor[];
   hoy: string;
 }) {

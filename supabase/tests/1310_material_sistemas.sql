@@ -1,4 +1,4 @@
--- Pruebas de 1030–1032 (Material de osteosíntesis: sistemas y juegos completos). Dos unidades:
+-- Pruebas de 1310–1312 (Material de osteosíntesis: sistemas y juegos completos). Dos unidades:
 -- A (Ortopedia A, la que se prueba) y B (Ortopedia B, la vecina).
 -- 0. Privilegios y forma: RLS activo y forzado, sin escritura directa, quién ejecuta cada función,
 --    columnas del contrato con Quirófano; 140 sistemas y 12 juegos sembrados en CADA servicio.
@@ -49,7 +49,7 @@ $$;
 create or replace function pg_temp.u(n text) returns uuid
 language sql as $$ select ('00000000-0000-0000-0000-0000001030' || n)::uuid $$;
 create or replace function pg_temp.eq(n text) returns bytea
-language sql as $$ select sha256(convert_to('equipo-1030-' || n, 'UTF8')) $$;
+language sql as $$ select sha256(convert_to('equipo-1310-' || n, 'UTF8')) $$;
 -- Foto de las cuatro tablas de un servicio (filas y contenido), para ver que nada cambió.
 create or replace function pg_temp.foto(servicio uuid) returns text
 language sql security definer set search_path = pg_catalog, public as $$

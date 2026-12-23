@@ -24,7 +24,7 @@ import type { Resultado } from "../../acciones";
 
 /**
  * Sistemas de osteosíntesis y juegos completos (Jefatura › Configuración › Material de
- * osteosíntesis; 1032). Solo el jefe o el suplente vigente: aquí se comprueba la sesión y se valida
+ * osteosíntesis; 1312). Solo el jefe o el suplente vigente: aquí se comprueba la sesión y se valida
  * lo que llega; la base vuelve a exigir la jefatura del servicio de la SESIÓN y busca cada id solo
  * dentro de ese servicio. Del cliente nunca llega un servicio ni una unidad.
  */

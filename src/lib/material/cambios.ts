@@ -1,5 +1,5 @@
 /**
- * El aviso de cambio de proveedor para la jefatura (migración 1052, app.cambios_proveedor_material):
+ * El aviso de cambio de proveedor para la jefatura (migración 1332, app.cambios_proveedor_material):
  * «N claves cambian de proveedor desde <fecha>» y, al tocar, qué claves y de quién a quién. Sin
  * pedidos (eso es de Quirófano) ni precios. Lógica pura: sin red, sin React.
  */

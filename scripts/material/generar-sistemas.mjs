@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Genera la migración de datos de los sistemas de osteosíntesis sugeridos y sus juegos completos
-// (supabase/migrations/1031_material_sistemas_datos.sql) a partir de:
+// (supabase/migrations/1311_material_sistemas_datos.sql) a partir de:
 //   docs/referencias/catalogo-nacional/sistemas-sugeridos.csv  (140 sistemas, una fila por renglón)
 //   docs/referencias/catalogo-nacional/juegos-completos.csv    (12 juegos de tornillería)
 //   docs/referencias/catalogo-nacional/catalogo-ortopedia.csv  (para comprobar que cada clave existe)
@@ -10,7 +10,7 @@
 // aplicada no se edita) con este guion y otra salida.
 //
 // Uso:
-//   node scripts/material/generar-sistemas.mjs              → escribe la migración 1031
+//   node scripts/material/generar-sistemas.mjs              → escribe la migración 1311
 //   node scripts/material/generar-sistemas.mjs --verificar  → falla si la del repo no coincide
 //   node scripts/material/generar-sistemas.mjs --salida RUTA → escribe en otra ruta
 import { readFileSync, writeFileSync } from "node:fs";
@@ -18,7 +18,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CARPETA_CSV, leerCsv, RAIZ } from "./generar-catalogo.mjs";
 
-export const SALIDA = join(RAIZ, "supabase/migrations/1031_material_sistemas_datos.sql");
+export const SALIDA = join(RAIZ, "supabase/migrations/1311_material_sistemas_datos.sql");
 
 /** Nota de los desechables de artroscopia que Ángel pidió «como extras o agregados». */
 export const NOTA_COMPLEMENTO = /^Desechable: complemento/;
@@ -129,7 +129,7 @@ export function sistemasDeCsv(sistemasCsv, juegos, clavesValidas) {
 const lit = (v) =>
   v === null ? "null" : typeof v === "boolean" ? String(v) : `'${String(v).replace(/'/g, "''")}'`;
 
-/** El texto completo de la migración 1031. */
+/** El texto completo de la migración 1311. */
 export function generarMigracion(sistemasCsv, juegosCsv, catalogoCsv) {
   const clavesValidas = catalogoCsv
     ? new Set(leerCsv(catalogoCsv).map((f) => limpio(f.clave)))
@@ -154,7 +154,7 @@ export function generarMigracion(sistemasCsv, juegosCsv, catalogoCsv) {
   );
 
   return [
-    "-- 1031 · Material de osteosíntesis: sistemas sugeridos y juegos completos de fábrica.",
+    "-- 1311 · Material de osteosíntesis: sistemas sugeridos y juegos completos de fábrica.",
     "-- Origen: docs/especificacion/material-de-osteosintesis.md §6 («Los sistemas sugeridos quedan",
     "-- activos desde el primer día… y se pueden pedir aunque no haya contrato cargado»); plan técnico",
     "-- docs/propuestas/material-plan-tecnico.md §5. ARCHIVO GENERADO por",
@@ -283,11 +283,11 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   if (args.includes("--verificar")) {
     if (readFileSync(SALIDA, "utf8") !== texto) {
       console.error(
-        "La migración 1031 no coincide con los CSV: node scripts/material/generar-sistemas.mjs",
+        "La migración 1311 no coincide con los CSV: node scripts/material/generar-sistemas.mjs",
       );
       process.exit(1);
     }
-    console.log("La migración 1031 coincide con los CSV.");
+    console.log("La migración 1311 coincide con los CSV.");
   } else {
     const i = args.indexOf("--salida");
     const destino = i >= 0 ? args[i + 1] : SALIDA;

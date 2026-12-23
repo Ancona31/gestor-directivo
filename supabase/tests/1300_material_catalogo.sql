@@ -1,4 +1,4 @@
--- Pruebas de 1020–1022 (Material de osteosíntesis, etapa 1: catálogo de claves). Dos unidades:
+-- Pruebas de 1300–1302 (Material de osteosíntesis, etapa 1: catálogo de claves). Dos unidades:
 -- A (Ortopedia A, la que se prueba) y B (Ortopedia B, la vecina).
 -- 0. Privilegios: RLS activo y forzado, sin insert, update ni delete directos para nadie, quién
 --    ejecuta cada función; las 548 claves y sus 14 categorías.
@@ -49,7 +49,7 @@ $$;
 create or replace function pg_temp.u(n text) returns uuid
 language sql as $$ select ('00000000-0000-0000-0000-0000001020' || n)::uuid $$;
 create or replace function pg_temp.eq(n text) returns bytea
-language sql as $$ select sha256(convert_to('equipo-1020-' || n, 'UTF8')) $$;
+language sql as $$ select sha256(convert_to('equipo-1300-' || n, 'UTF8')) $$;
 -- Las claves de una búsqueda, en su orden.
 create or replace function pg_temp.claves(texto text, categoria text default null, limite integer default 30)
 returns text[] language sql as $$

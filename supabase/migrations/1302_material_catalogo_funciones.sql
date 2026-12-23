@@ -1,4 +1,4 @@
--- 1022 · Material de osteosíntesis, etapa 1: búsqueda, ficha y edición del catálogo de claves.
+-- 1302 · Material de osteosíntesis, etapa 1: búsqueda, ficha y edición del catálogo de claves.
 -- Origen: docs/especificacion/material-de-osteosintesis.md §1, §5 y §10 («Para el pedido
 -- (Quirófano): buscar claves por texto (sin precios)»); plan técnico
 -- docs/propuestas/material-plan-tecnico.md §3; maqueta docs/maquetas/material-configuracion.html.

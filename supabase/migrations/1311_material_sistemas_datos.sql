@@ -1,4 +1,4 @@
--- 1031 · Material de osteosíntesis: sistemas sugeridos y juegos completos de fábrica.
+-- 1311 · Material de osteosíntesis: sistemas sugeridos y juegos completos de fábrica.
 -- Origen: docs/especificacion/material-de-osteosintesis.md §6 («Los sistemas sugeridos quedan
 -- activos desde el primer día… y se pueden pedir aunque no haya contrato cargado»); plan técnico
 -- docs/propuestas/material-plan-tecnico.md §5. ARCHIVO GENERADO por

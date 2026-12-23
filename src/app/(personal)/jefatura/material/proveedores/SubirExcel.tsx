@@ -896,7 +896,7 @@ function PasoListo({
   alTerminar,
 }: {
   r: ResumenCarga;
-  /** Qué claves cambiaron de proveedor con esta carga (1052; los pedidos son de Quirófano). */
+  /** Qué claves cambiaron de proveedor con esta carga (1332; los pedidos son de Quirófano). */
   cambios: readonly CambioProveedor[];
   hoy: string;
   error: string | null;

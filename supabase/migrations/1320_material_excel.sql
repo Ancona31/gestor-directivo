@@ -1,4 +1,4 @@
--- 1040 · Material de osteosíntesis, etapa 4: subir el Excel del contrato y cotejarlo (tablas).
+-- 1320 · Material de osteosíntesis, etapa 4: subir el Excel del contrato y cotejarlo (tablas).
 -- Origen: docs/especificacion/material-de-osteosintesis.md §4 («se lee en el navegador; no se
 -- guarda el archivo, solo sus renglones»; «Discrepancias: decide el humano»; «Las decisiones
 -- quedan en "Discrepancias resueltas" del contrato, como respaldo de jefatura»; «Se puede
@@ -27,7 +27,7 @@
 --
 -- ═══ Quién lee ═════════════════════════════════════════════════════════════════════════════════
 -- · Solo la jefatura (ámbito 'jefe') de su servicio y unidad: hay precios. Sin insert, update ni
---   delete directos para nadie: todo por las funciones de 1042.
+--   delete directos para nadie: todo por las funciones de 1322.
 --
 -- Varias unidades: las tres tablas con unidad_id y servicio_id obligatorios, llave compuesta a
 -- servicios, a su padre (id, servicio_id) y a personal; idempotencia única por servicio; RLS
@@ -71,7 +71,7 @@ create table public.importaciones_contrato (
   foreign key (actualizado_por, servicio_id) references public.personal (id, servicio_id)
 );
 comment on table public.importaciones_contrato is
-  'Material (1040): un Excel de contrato aplicado (el archivo no se guarda: solo sus renglones confirmados). Acomodo de columnas por empresa, conteos, idempotencia por servicio y la foto para deshacer.';
+  'Material (1320): un Excel de contrato aplicado (el archivo no se guarda: solo sus renglones confirmados). Acomodo de columnas por empresa, conteos, idempotencia por servicio y la foto para deshacer.';
 create index importaciones_contrato_contrato on public.importaciones_contrato (servicio_id, contrato_id, creado_en);
 create index importaciones_contrato_empresa on public.importaciones_contrato (servicio_id, empresa_id, creado_en);
 
@@ -113,7 +113,7 @@ create table public.importacion_renglones (
   foreign key (actualizado_por, servicio_id) references public.personal (id, servicio_id)
 );
 comment on table public.importacion_renglones is
-  'Material (1040): lo que decía cada renglón de un Excel aplicado, cómo cotejó contra el catálogo nacional y si entró al contrato.';
+  'Material (1320): lo que decía cada renglón de un Excel aplicado, cómo cotejó contra el catálogo nacional y si entró al contrato.';
 
 -- ── 3. Discrepancias resueltas ───────────────────────────────────────────────────────────────────
 create table public.contrato_discrepancias (
@@ -143,7 +143,7 @@ create table public.contrato_discrepancias (
   actualizado_en timestamptz not null default now(),
   creado_por uuid not null,
   actualizado_por uuid not null,
-  -- Qué decisión vale para cada tipo (las mismas reglas de 1041).
+  -- Qué decisión vale para cada tipo (las mismas reglas de 1321).
   check (case tipo
            when 'otra' then decision in ('homologar', 'otra_clave', 'excepcion', 'fuera')
            when 'noesta' then decision in ('otra_clave', 'fuera')
@@ -162,7 +162,7 @@ create table public.contrato_discrepancias (
   foreign key (actualizado_por, servicio_id) references public.personal (id, servicio_id)
 );
 comment on table public.contrato_discrepancias is
-  'Material (1040): cada diferencia del Excel contra el catálogo (o contra el precio de antes, o contra otro proveedor) y lo que decidió la jefatura: quién, cuándo y qué decía cada lado. Respaldo; nunca se borra.';
+  'Material (1320): cada diferencia del Excel contra el catálogo (o contra el precio de antes, o contra otro proveedor) y lo que decidió la jefatura: quién, cuándo y qué decía cada lado. Respaldo; nunca se borra.';
 create index contrato_discrepancias_contrato on public.contrato_discrepancias (servicio_id, contrato_id, importacion_id);
 
 -- ── 4. Disparadores, seguridad y auditoría ───────────────────────────────────────────────────────

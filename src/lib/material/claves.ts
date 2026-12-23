@@ -1,5 +1,5 @@
 /**
- * Lógica pura del catálogo de claves de material de osteosíntesis (etapa 1; migraciones 1020–1022):
+ * Lógica pura del catálogo de claves de material de osteosíntesis (etapa 1; migraciones 1300–1302):
  * lo que el usuario teclea, la clave de 10 dígitos, el nombre corto y los «otros nombres con que la
  * buscan». La base vuelve a validar todo (app.fn_editar_clave_material); aquí se avisa antes, con
  * las mismas reglas, para no gastar un viaje.

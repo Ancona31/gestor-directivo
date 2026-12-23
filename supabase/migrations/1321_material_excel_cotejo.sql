@@ -1,4 +1,4 @@
--- 1041 · Material de osteosíntesis, etapa 4: cotejo del Excel del contrato contra el catálogo.
+-- 1321 · Material de osteosíntesis, etapa 4: cotejo del Excel del contrato contra el catálogo.
 -- Origen: docs/especificacion/material-de-osteosintesis.md §4.3 («Cotejo contra el catálogo
 -- nacional, por clave y por descripción (palabras y medidas en común)… Nada se aplica solo: tú
 -- decides cada diferencia») y §2 («Sin inteligencia artificial dentro de la app… el cotejo es por
@@ -60,7 +60,7 @@
 --     obligatorio). Datos malos: 22023 con mensaje llano.
 --   Internas (sin conceder): app.ficha_material, app.fichas_material, app.parecido_material,
 --   app.medidas_faltantes_material, app.un_digito_material, app.cotejar_excel_material (deja el
---   resultado en tablas temporales de la transacción para que 1042 lo aplique).
+--   resultado en tablas temporales de la transacción para que 1322 lo aplique).
 --
 -- Varias unidades: la función pública obtiene servicio y unidad de la SESIÓN en su primera línea;
 -- el cotejo lee solo contratos, claves y nombres de ese servicio y unidad (el catálogo nacional es
@@ -404,7 +404,7 @@ begin
 end $$;
 
 -- ── 3. Lectura para la pantalla ──────────────────────────────────────────────────────────────────
--- Los elementos del cotejo ya hecho en esta transacción (interna: la usan 3 y 1042).
+-- Los elementos del cotejo ya hecho en esta transacción (interna: la usan 3 y 1322).
 create or replace function app.elementos_cotejo_excel(c public.contratos_material)
 returns table (id text, tipo text, fila integer, grupo text, region text, clave_excel text,
                clave text, descripcion text, precio numeric, catalogo jsonb, parecido numeric,
