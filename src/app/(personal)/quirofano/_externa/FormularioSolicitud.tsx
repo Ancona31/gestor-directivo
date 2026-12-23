@@ -151,6 +151,8 @@ export function FormularioSolicitud({
   const [pidiendo, setPidiendo] = useState(false);
   const [reintentando, setReintentando] = useState(false);
   const claveMaterial = useRef("");
+  /** Lo último en «¿Requiere material?» fue una flecha: cambia la respuesta sin abrir el panel. */
+  const conFlechas = useRef(false);
   const refFaltas = useRef<HTMLDivElement>(null);
 
   const raiz = useRef<HTMLDivElement>(null);
@@ -301,8 +303,8 @@ export function FormularioSolicitud({
               paciente={enviada.paciente}
               alImprimir={() => void marcarValeImpreso(vale).catch(() => undefined)}
               disparador={
-                <Boton variante="gris" icono="imprimir" data-ver-vale="">
-                  Ver el vale
+                <Boton variante="gris" icono="imprimir" data-imprimir-solicitud="">
+                  Imprimir solicitud
                 </Boton>
               }
             />
@@ -532,18 +534,34 @@ export function FormularioSolicitud({
           <FilaLista
             titulo="¿Requiere material?"
             accesorio={
-              <Eleccion
-                etiqueta="¿Requiere material de osteosíntesis?"
-                opciones={[
-                  { valor: "no", etiqueta: "No" },
-                  { valor: "si", etiqueta: "Sí" },
-                ]}
-                valor={f.material.requiere === null ? null : f.material.requiere ? "si" : "no"}
-                invalida={marca(f.material.requiere === null)}
-                alCambiar={(v) =>
-                  cambiar((x) => ({ ...x, material: { ...x.material, requiere: v === "si" } }))
-                }
-              />
+              // Con «Sí», lo que sigue es elegir cuál: el paciente nace con su material (Ángel, 23-dic). El
+              // panel se abre solo con el toque; con las flechas, que solo recorren, hasta Enter o Espacio.
+              <span
+                className="contents"
+                onPointerDown={() => (conFlechas.current = false)}
+                onKeyDown={(e) => {
+                  conFlechas.current = e.key.startsWith("Arrow");
+                  const enSi = (e.target as HTMLInputElement).value === "si" && f.material.requiere;
+                  if ((e.key === "Enter" || e.key === " ") && enSi && !pedido) {
+                    e.preventDefault();
+                    setPidiendo(true);
+                  }
+                }}
+              >
+                <Eleccion
+                  etiqueta="¿Requiere material de osteosíntesis?"
+                  opciones={[
+                    { valor: "no", etiqueta: "No" },
+                    { valor: "si", etiqueta: "Sí" },
+                  ]}
+                  valor={f.material.requiere === null ? null : f.material.requiere ? "si" : "no"}
+                  invalida={marca(f.material.requiere === null)}
+                  alCambiar={(v) => {
+                    cambiar((x) => ({ ...x, material: { ...x.material, requiere: v === "si" } }));
+                    if (v === "si" && !pedido && !conFlechas.current) setPidiendo(true);
+                  }}
+                />
+              </span>
             }
           />
           {f.material.requiere ? (
@@ -563,14 +581,18 @@ export function FormularioSolicitud({
                   </Boton>
                 </>
               ) : (
-                <Boton
-                  variante="primario"
-                  onClick={() => setPidiendo(true)}
-                  data-falta={marca(!f.material.texto.trim()) ? "" : undefined}
-                  data-pedir-material=""
-                >
-                  Pedir material
-                </Boton>
+                <>
+                  <span className="mto-falta" data-falta-material="">
+                    Falta elegir el material
+                  </span>
+                  <Boton
+                    variante="primario"
+                    onClick={() => setPidiendo(true)}
+                    data-pedir-material=""
+                  >
+                    Pedir material
+                  </Boton>
+                </>
               )}
             </li>
           ) : null}

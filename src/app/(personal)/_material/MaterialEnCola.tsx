@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Boton, Modal } from "@/componentes/ui";
 import { SIN_CONEXION } from "@/componentes/material/fuentes";
 import type { DestinoMaterial } from "@/lib/datos/material/pedido";
-import type { EstadoPedido, PedidoMaterial } from "@/lib/material/pedido";
+import { TEXTO_NO_CAMBIA, type EstadoPedido, type PedidoMaterial } from "@/lib/material/pedido";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { leerPedido, noRequiereMaterial } from "./acciones";
 import { MaterialDeFicha } from "./MaterialDeFicha";
@@ -19,7 +19,7 @@ const soloSeVe = (p: PedidoMaterial) => !p.esJefe && p.opciones.length > 0;
 /**
  * Lo que se hace con el material desde un renglón de «Por programar»: pedirlo en un toque (el panel se
  * abre directo), decir que no requiere, o ver el que ya se pidió. Va siempre en el mismo lugar del
- * renglón, aunque cambie de estado: así el vale recién pedido no se cierra solo.
+ * renglón, aunque cambie de estado: así «Material guardado» no se cierra solo.
  */
 export function MaterialEnCola({
   destino,
@@ -50,6 +50,8 @@ export function MaterialEnCola({
     const r = await leerPedido(destino).catch(siFallaLaAccion(SIN_CONEXION));
     setOcupado(false);
     if (!r.ok) return setError(r.error);
+    // Le acaban de dar fecha, o alguien más ya lo pidió.
+    if (r.valor.motivoNoCambia) return setError(TEXTO_NO_CAMBIA[r.valor.motivoNoCambia]);
     setPedido(r.valor);
     setPanel(true);
   }

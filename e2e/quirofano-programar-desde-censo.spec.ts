@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
-import { cerrarVale, elegirSistema } from "./apoyo/material";
+import { cerrarGuardado, elegirSistema } from "./apoyo/material";
 import { elegirOperacion, filaDeCola } from "./apoyo/mi-servicio";
 import { completarProtocolo, pacienteEn } from "./apoyo/salidas";
 import {
@@ -153,8 +153,8 @@ test("jefe con su cuenta, listo con recomendaciones: desde el censo Â«ProgramarÂ
   // El material se pide desde su ficha.
   await page.locator("[data-ms-chip]").first().click();
   await page.getByRole("dialog").getByRole("button", { name: "Pedir material" }).click();
-  await elegirSistema(page, "DHS", "Pedir e imprimir vale");
-  await cerrarVale(page);
+  await elegirSistema(page, "DHS", "Guardar material");
+  await cerrarGuardado(page);
   await expect.poll(() => material(e.pa)).toBe("DHS|solicitado|true");
   await page.keyboard.press("Escape");
 
@@ -164,8 +164,8 @@ test("jefe con su cuenta, listo con recomendaciones: desde el censo Â«ProgramarÂ
   await expect(fila).toContainText("Falta pedir el material", { timeout: 30_000 });
   const renglon = page.locator(".ms-qi-caja").filter({ has: fila });
   await renglon.locator("[data-ms-pedir-material]").click();
-  await elegirSistema(page, "DCS", "Pedir e imprimir vale");
-  await cerrarVale(page);
+  await elegirSistema(page, "DCS", "Guardar material");
+  await cerrarGuardado(page);
   await expect
     .poll(() =>
       psql(`select estado || '|' || coalesce(cierre_nota, '') from public.pendientes

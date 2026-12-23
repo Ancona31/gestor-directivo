@@ -6,6 +6,7 @@ import {
   folioDeVale,
   notaDePedido,
   sinContratoDe,
+  TEXTO_NO_CAMBIA,
   textoDePedido,
   type EstadoPedido,
   type OpcionPedida,
@@ -22,7 +23,10 @@ export interface PropsTarjetaMaterial {
   pedido: PedidoMaterial;
   /** «Tomás Prueba Uc». */
   paciente: string;
-  /** Pedir o cambiar (abre el panel). Sin esto, la tarjeta es de solo lectura. */
+  /**
+   * Pedir o cambiar (abre el panel). Sin esto, la tarjeta es de solo lectura. Quien no puede cambiarlo
+   * (lo dice el pedido) no ve el botón: ve por qué.
+   */
   alPedir?: () => void;
   /** «No requiere», mientras no haya pedido (lo guarda quien la usa). */
   alNoRequerir?: () => void;
@@ -64,7 +68,11 @@ export function TarjetaMaterial({
   const [marcando, setMarcando] = useState(false);
   const nota = notaDePedido(p);
   const sinContrato = sinContratoDe(p);
-  const pedir = p.abierto ? alPedir : undefined;
+  const pedir = p.puedeCambiar ? alPedir : undefined;
+  const porQueNo =
+    alPedir && p.motivoNoCambia && p.motivoNoCambia !== "cerrado"
+      ? TEXTO_NO_CAMBIA[p.motivoNoCambia]
+      : null;
   const mano = p.esJefe && p.abierto && alMarcar && p.opciones.length > 0;
   const marcada = p.opciones.some((o) => o.aMano);
   const pedido = p.opciones.length > 0;
@@ -106,8 +114,8 @@ export function TarjetaMaterial({
                       <button
                         type="button"
                         className="mto-icono"
-                        aria-label="Imprimir el vale"
-                        title="Imprimir el vale"
+                        aria-label="Imprimir solicitud"
+                        title="Imprimir solicitud"
                       >
                         <Icono nombre="imprimir" tamano={19} />
                       </button>
@@ -161,6 +169,12 @@ export function TarjetaMaterial({
           <p className="mto-nota" data-aviso={nota.aviso || undefined}>
             <Icono nombre={nota.aviso ? "atencion" : "info"} tamano={15} />
             <span>{nota.texto}</span>
+          </p>
+        ) : null}
+        {porQueNo ? (
+          <p className="mto-nota" data-no-cambia={p.motivoNoCambia}>
+            <Icono nombre="candado" tamano={15} />
+            <span>{porQueNo}</span>
           </p>
         ) : null}
         {sinContrato.length ? <SinContrato piezas={sinContrato} /> : null}
@@ -360,7 +374,7 @@ export function VerPedido({
         {p.solicitadaPor ? <p className="mto-mini mt-3!">Lo pidió {p.solicitadaPor}</p> : null}
         {p.folio ? (
           <p className="mto-mini">
-            Vale {folioDeVale(p.folio)}, {p.impreso ? "impreso" : "sin imprimir"}
+            Solicitud {folioDeVale(p.folio)}, {p.impreso ? "impresa" : "sin imprimir"}
           </p>
         ) : null}
       </div>

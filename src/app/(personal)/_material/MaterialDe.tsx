@@ -7,7 +7,7 @@ import type { PedidoMaterial } from "@/lib/material/pedido";
 import { leerPedido, marcarOpcion, marcarValeImpreso } from "./acciones";
 import { PanelConVale, type ParaQuien } from "./PanelConVale";
 
-/** Se ve y se imprime el vale, sin pedir ni cambiar; puede depender de lo que ya se pidió. */
+/** Se ve y se imprime la solicitud, sin pedir ni cambiar; puede depender de lo que ya se pidió. */
 export type SoloLectura = boolean | ((p: PedidoMaterial) => boolean);
 
 /**
@@ -49,7 +49,7 @@ export function MaterialDe({
     alCambiar?.(r.valor);
   }
 
-  // Sin volver a leer: refrescaría la ficha con la hoja del vale todavía abierta.
+  // Sin volver a leer: refrescaría la ficha con la hoja de imprimir todavía abierta.
   const yaImpreso = () => setPedido((p) => ({ ...p, impreso: true }));
 
   return (

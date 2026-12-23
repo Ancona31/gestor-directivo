@@ -608,7 +608,6 @@ lecturas en `@/lib/datos/material/{pedido,usado}` (`(cliente, datos) → Salida`
 | Tarjeta + panel + vale en una ficha que se abre en el navegador | `<MaterialDeFicha destino paciente … marca soloLectura estanciaId />` (`_material/MaterialDeFicha`): la lee sola; con `estanciaId` ofrece «No requiere» mientras no haya pedido. |
 | Tarjeta + panel + vale en una ficha | `<MaterialDe destino={{cirugiaId} \| {estanciaId}} pedido paciente operacion diagnostico cie9 alCambiar alNoRequerir />` (`_material/MaterialDe`). El `pedido` lo lee la página con `leerPedido(cliente, destino)`. |
 | Solo el panel (consulta externa, urgencias: la cirugía aún no existe) | `<PanelPedirMaterial fuentes={fuentesDePedir(esJefe)} borrador alGuardar alGuardado textoGuardar />`. `alGuardar` no manda nada y `alGuardado(borrador)` lo entrega; al crear la cirugía, `pedirMaterial({cirugiaId}, cargaDePedido(borrador), version, clave)`, con la versión que dé `leerPedido` si ya hay pedido. |
-| Acción secundaria en el pie del panel | `accionExtra={<…/>}` en `MaterialDe`, `MaterialDeFicha`, `MaterialEnCola` o `PanelPedirMaterial`. Por omisión no hay nada. |
 | Insignia | `<InsigniaMaterial estado opcion nombre />`; en bloques chicos, `<MarcaMaterial … />`. Datos: `leerEstados(cliente, {cirugias, estancias})`, una sola consulta por lista. |
 | Requisito de la mesa | `<RequisitoMaterial estado opcion nombre>` dentro de la lista de requisitos (`<ul>`); a la derecha, sus hijos. |
 | Material usado en el cierre | `<CapturaMaterialUsado vista valor alCambiar piezas={buscarPiezasUsadas} />`, controlado: `borradorDeUsado(vista)` para empezar y `cargaDeUsado(b)` para guardar con `guardarMaterialUsado` tras cerrar. No detiene el cierre. |
@@ -642,10 +641,10 @@ cerrado con la lista de antes no se vuelve pendiente. Prueba: 1288 (§2 bis) y 9
 | Dónde | Qué quedó |
 |---|---|
 | Mi servicio, listas y bloques | `leerMiServicioSemana` y `leerColaMiServicio` pegan `materialPedido` con UN `leerEstados` cada una (la franja «En la colegiada» necesita además su `cirugia_id`). `marcaMaterial` en los bloques, `InsigniaMaterial` en la cola. |
-| Mi servicio, cola | `MaterialEnCola`: «Pedir material» (el panel directo), «No requiere», «Ver material». Va siempre en el mismo lugar del renglón para que el vale no se cierre al refrescar. |
+| Mi servicio, cola | `MaterialEnCola`: «Pedir material» (el panel directo), «No requiere», «Ver material». Va siempre en el mismo lugar del renglón para que «Material guardado» no se cierre al refrescar. |
 | Mi servicio, ficha | `MaterialFichaMs`: `MaterialDeFicha`, o `MaterialUsadoDe` si ya se operó. Piden y cambian jefe y suplente; los demás ven e imprimen el vale. |
 | Mi servicio, pendiente | `leerFaltaMaterialUsado` en `leerAvisosMs`: pastilla «Falta material usado» y campana del teléfono, para todos. |
-| Mesa | `MaterialEnRequisitos` dentro de `RequisitosCirugia`, solo en las del servicio de quien mira. Las de otro servicio, como siempre. |
+| Mesa | `MaterialEnRequisitos` dentro de `RequisitosCirugia`, solo en las del servicio de quien mira. Con `pedir`, la jefatura pide ahí lo que falte. Las de otro servicio, como siempre. |
 | Solicitud externa | `PanelPedirMaterial` sin guardar. Al enviar, `p_material.texto` lleva el nombre de la opción 1 y luego `pedirMaterialDeSolicitud` lo cambia por el pedido completo. Si falla, la cirugía ya está en la cola con ese nombre y se reintenta con lo elegido (misma clave). |
 | Cierre | `CapturaMaterialUsado`; se guarda después de cerrar. Si falla, `MaterialTrasCerrar` lo reintenta sin volver a escribir. `MaterialUsadoDe` en el cierre recién hecho y en su página. |
 
@@ -665,7 +664,7 @@ lee lo suyo. `fn_pedir_material_simple` y `fn_marcar_material` siguen, con su ca
   recibe el nombre de la opción 1 y luego `completarPedido(cirugiaId, carga, clave)` lo cambia por el pedido
   completo (es lo mismo que usa `pedirMaterialDeSolicitud`). Si falla, la urgencia ya está registrada y se
   pide otra vez con lo elegido y la misma clave.
-- **Impresión:** el vale se abre solo al guardar y queda junto a «Imprimir paquete de urgencia». El paquete no
+- **Impresión:** «Imprimir solicitud» queda junto a «Imprimir paquete de urgencia». El paquete no
   cambia de hojas. En una urgencia sin cama, el vale dice «Urgencias» y no «C. ext.».
 - **«Urgencias de la guardia»:** `leerUrgenciasDeLaGuardia` pega `materialPedido` con UN `leerEstadosPorId`
   para las dos listas; `InsigniaMaterial` y `MaterialEnCola puede="urgencia"`: mientras no haya pedido (o solo
@@ -686,3 +685,13 @@ Las funciones de Piso no cambian: `fn_pedir_material` deja el rastro que ya leen
 - **Vale viejo de Piso:** el panel recibe siempre el pedido y dice «Se había pedido escrito: …».
 - **Sugeridos:** sin CIE-9 (o si ningún sistema lo lleva), `sugeridosPorDiagnostico` compara el diagnóstico
   con la región y el «para» de cada sistema.
+- **Guardar y luego imprimir** (todas las pantallas): «Guardar material» → «Material guardado», con «Imprimir
+  solicitud» y «Listo». La propiedad `modo` ya no cambia nada: se puede quitar.
+- **Al guardar:** `alCambiar(pedido)` en `MaterialDe` (ya releído); en `PanelConVale`, `alPedir({solicitudId,
+  version, folio, estado})` con el panel todavía abierto y `alCerrar()` cuando la persona termina. La base ya
+  cerró el pendiente: el panel no puede vivir dentro de algo que desaparezca con él.
+- **Quién cambia (1293):** `pedido.puedeCambiar` y `pedido.motivoNoCambia` (`cerrado`, `sin_nombre`,
+  `con_fecha`, `externa`, `urgencia`; textos en `TEXTO_NO_CAMBIA`). La tarjeta quita sola el botón y dice por
+  qué. `fn_pedir_material` lo exige: P0001 con pista `solo_jefatura`. Toma la estancia y su cirugía viva antes
+  de mirar la fecha, como quien programa. Pruebas: `supabase/tests/1293_*` y `concurrencia_material.sh`.
+- **Con fecha y sin pedido:** el primero lo hace cualquiera del servicio; desde ahí, solo la jefatura.

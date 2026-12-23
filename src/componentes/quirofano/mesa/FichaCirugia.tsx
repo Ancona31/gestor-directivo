@@ -421,6 +421,8 @@ export function FichaCirugia({ cirugia: c, lectura, alCerrar }: PropsFichaCirugi
             version={c.version}
             soloLectura={pasado}
             paciente={pacienteCorto(c.paciente, true)}
+            operacion={c.complemento}
+            cie9={c.codigo}
           />
           {avisos.length ? (
             <section className="mesa-avisos" aria-label="Avisos">

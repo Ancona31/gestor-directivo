@@ -14,6 +14,7 @@ const nada = () => {};
 const base = {
   estado: "solicitado",
   abierto: true,
+  puede_cambiar: true,
   solicitud_id: "m1",
   version: 1,
   nombre: "DHS",
@@ -44,11 +45,32 @@ describe("tarjeta de material", () => {
     expect(tarjeta(sinPedir)).toMatch(/Pedir/);
     expect(tarjeta(sinPedir, false)).not.toMatch(/>[^<]*Pedir material/);
   });
+  it("quien no puede cambiarlo no ve el botón, y se le dice por qué", () => {
+    expect(tarjeta({})).toContain('aria-label="Cambiar el pedido"');
+    for (const [motivo, texto] of [
+      ["con_fecha", "Ya tiene fecha: el material solo lo cambia la jefatura."],
+      ["externa", "Ya se envió"],
+      ["urgencia", "Ya se pidió"],
+      ["sin_nombre", "Elige tu nombre"],
+    ]) {
+      const html = tarjeta({ puede_cambiar: false, motivo_no_cambia: motivo });
+      expect(html).not.toContain("Cambiar el pedido");
+      expect(html).toContain(texto);
+      expect(html).toContain("Imprimir solicitud");
+    }
+    // Donde de por sí es de solo lectura (Mi servicio), nada nuevo.
+    expect(tarjeta({ puede_cambiar: false, motivo_no_cambia: "con_fecha" }, false)).not.toContain(
+      "jefatura",
+    );
+    expect(tarjeta({ puede_cambiar: false, motivo_no_cambia: "cerrado" })).not.toContain(
+      "Ya no admite",
+    );
+  });
   it("«No requiere» sale mientras no haya pedido, también tras decir «Sí» por error", () => {
     const ver = (estado: string, extra: object = {}) =>
       renderToStaticMarkup(
         <TarjetaMaterial
-          pedido={pedidoDe({ estado, abierto: true, opciones: [], ...extra })}
+          pedido={pedidoDe({ estado, abierto: true, puede_cambiar: true, opciones: [], ...extra })}
           paciente="Ana Prueba"
           alPedir={nada}
           alNoRequerir={nada}

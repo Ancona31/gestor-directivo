@@ -1257,6 +1257,8 @@ begin
     ('app.fn_marcar_vale_impreso(uuid, uuid)', '{authenticated}'),
     ('app.fn_material_no_requiere(uuid)', '{authenticated}'),
     ('app.material_estado_de(public.cirugias, public.estancias, public.solicitudes_material)', '{}'),
+    -- 1293: quién puede cambiar un pedido (interna; la leen pedido_material y fn_pedir_material).
+    ('app.material_motivo_no_cambia(uuid, public.cirugias, public.estancias, public.solicitudes_material)', '{}'),
     ('app.material_sin_confirmar(public.cirugias, date)', '{}'),
     ('app.material_nombre_de(uuid, text)', '{}'),
     ('app.pedido_material(uuid, uuid)', '{authenticated}'),

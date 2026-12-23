@@ -3254,6 +3254,9 @@ export type Database = {
 "material_folio":
 { Args: { "p_folio": number }; Returns: string
                            },
+"material_motivo_no_cambia":
+{ Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']>,"e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"m": Omit<Database["public"]['Tables']["solicitudes_material"]['Row'], Database["public"]['Tables']["solicitudes_material"]['ComputedFields']>,"p_servicio": string }; Returns: string
+                           },
 "material_nombre_con_medida":
 { Args: { "p_medida": string,"p_nombre": string }; Returns: string
                            },

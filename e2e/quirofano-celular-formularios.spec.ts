@@ -367,6 +367,13 @@ test("solicitar cirugía: tres pasos, un botón que dice qué falta y «‹» re
       .locator("label")
       .filter({ hasText: /^Sí$/ })
       .click();
+    // El panel se abre solo; al cerrarlo sin elegir se ve que falta.
+    const panel = page
+      .locator("dialog[open]")
+      .filter({ has: page.locator("[data-panel-material]") });
+    await panel.getByRole("button", { name: "Cerrar" }).click();
+    await expect(panel).toHaveCount(0);
+    await expect(page.locator("[data-falta-material]")).toBeVisible();
     await page.getByRole("switch", { name: "Requiere sangre" }).click();
     await medir("solicitar-cirugia", { teclado: true });
     // «‹ Paciente» regresa un paso sin perder lo escrito.

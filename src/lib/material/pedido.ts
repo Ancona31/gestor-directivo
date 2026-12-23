@@ -78,12 +78,31 @@ export interface OpcionPedida {
   sinContrato: { clave: string; nombre: string; juego: string | null }[];
 }
 
+/**
+ * Por qué no se puede pedir o cambiar (app.material_motivo_no_cambia, 1293). Los tres últimos: ya se pidió
+ * y desde ahí solo lo cambia la jefatura.
+ */
+export type MotivoNoCambia = "cerrado" | "sin_nombre" | "con_fecha" | "externa" | "urgencia";
+export const TEXTO_NO_CAMBIA: Record<MotivoNoCambia, string> = {
+  cerrado: "Ya no admite cambios de material.",
+  sin_nombre: "Elige tu nombre para pedir o cambiar el material.",
+  con_fecha: "Ya tiene fecha: el material solo lo cambia la jefatura.",
+  externa: "Ya se envió: el material solo lo cambia la jefatura.",
+  urgencia: "Ya se pidió: solo lo cambia la jefatura.",
+};
+const motivoDe = (v: unknown): MotivoNoCambia | null =>
+  typeof v === "string" && Object.hasOwn(TEXTO_NO_CAMBIA, v) ? (v as MotivoNoCambia) : null;
+
 /** app.pedido_material: siempre dice el estado; con pedido, sus opciones. */
 export interface PedidoMaterial {
   estado: EstadoPedido;
   esJefe: boolean;
-  /** Se puede pedir o cambiar (la cirugía sigue viva). */
+  /** La cirugía sigue viva (o el paciente, internado). */
   abierto: boolean;
+  /** Quien mira puede pedirlo, si no hay pedido, o cambiarlo, si ya lo hay (1293). Lo decide la base. */
+  puedeCambiar: boolean;
+  /** Por qué no; null si puede. */
+  motivoNoCambia: MotivoNoCambia | null;
   solicitudId: string | null;
   version: number | null;
   nombre: string | null;
@@ -146,6 +165,8 @@ export function pedidoDe(v: unknown): PedidoMaterial {
     estado: estadoDe(p.estado),
     esJefe: p.es_jefe === true,
     abierto: p.abierto === true,
+    puedeCambiar: p.puede_cambiar === true,
+    motivoNoCambia: motivoDe(p.motivo_no_cambia),
     solicitudId: textoONulo(p.solicitud_id),
     version: numeroONulo(p.version),
     nombre: textoONulo(p.nombre),

@@ -43,12 +43,12 @@ export interface PropsPanelPedirMaterial {
   borrador?: PedidoBorrador | null;
   fuentes: FuentesDePedir;
   alGuardar: GuardarPedido;
-  /** Ya guardado: quien lo usa cierra y, si toca, imprime el vale. */
+  /** Ya guardado: quien lo usa cierra o enseña lo que sigue (`despues`). */
   alGuardado: (borrador: PedidoBorrador) => void;
-  /** Por omisión, «Pedir e imprimir vale» (o «Guardar e imprimir vale»). */
+  /** Por omisión, «Guardar material»; en un formulario que todavía no se envía, otro. */
   textoGuardar?: string;
-  /** Una acción secundaria de quien lo usa, debajo del botón. Por omisión, nada. */
-  accionExtra?: ReactNode;
+  /** Ya guardado sin cerrar el panel: lo que se ve en lugar del pedido (`PanelConVale`). */
+  despues?: { titulo: string; contenido: ReactNode; acciones: ReactNode } | null;
 }
 
 /**
@@ -57,7 +57,7 @@ export interface PropsPanelPedirMaterial {
  * proveedor; solo la jefatura ve quién trae cada cosa y puede guardar lo armado como sistema.
  */
 export function PanelPedirMaterial(props: PropsPanelPedirMaterial) {
-  const { abierto, alCerrar, descripcion, accionExtra } = props;
+  const { abierto, alCerrar, descripcion, despues } = props;
   // Cada vez que se abre empieza de lo guardado.
   const [vez, setVez] = useState(0);
   const [antes, setAntes] = useState(abierto);
@@ -71,21 +71,12 @@ export function PanelPedirMaterial(props: PropsPanelPedirMaterial) {
       abierto={abierto}
       alCerrar={alCerrar}
       tamano="grande"
-      cerrarConVelo={false}
-      titulo="Material de osteosíntesis"
+      cerrarConVelo={Boolean(despues)}
+      titulo={despues?.titulo ?? "Material de osteosíntesis"}
       descripcion={descripcion}
-      acciones={
-        accionExtra ? (
-          <>
-            {pie}
-            {accionExtra}
-          </>
-        ) : (
-          pie
-        )
-      }
+      acciones={despues ? despues.acciones : pie}
     >
-      <Contenido key={vez} {...props} ponerPie={setPie} />
+      {despues ? despues.contenido : <Contenido key={vez} {...props} ponerPie={setPie} />}
     </Modal>
   );
 }
@@ -99,7 +90,7 @@ function Contenido({
   fuentes,
   alGuardar,
   alGuardado,
-  textoGuardar,
+  textoGuardar = "Guardar material",
   ponerPie,
 }: PropsPanelPedirMaterial & { ponerPie: (pie: ReactNode) => void }) {
   const [b, setB] = useState<PedidoBorrador>(() => inicial ?? borradorDePedido(pedido));
@@ -214,7 +205,6 @@ function Contenido({
     else setError(r.error);
   }
 
-  const yaPedido = pedido !== null && pedido.opciones.length > 0;
   const accion = useRef(guardar);
   useEffect(() => {
     accion.current = guardar;
@@ -236,15 +226,14 @@ function Contenido({
           tamano="grande"
           disabled={falta !== null}
           cargando={guardando}
-          textoCargando="Pidiendo…"
+          textoCargando="Guardando…"
           onClick={() => void accion.current()}
         >
-          {textoGuardar ? null : <Icono nombre="imprimir" tamano={17} className="mr-1.5" />}
-          {textoGuardar ?? (yaPedido ? "Guardar e imprimir vale" : "Pedir e imprimir vale")}
+          {textoGuardar}
         </Boton>
       </>,
     );
-  }, [ponerPie, error, falta, guardando, textoGuardar, yaPedido]);
+  }, [ponerPie, error, falta, guardando, textoGuardar]);
 
   const elector = (
     <ElegirSistema

@@ -142,8 +142,21 @@ excluye queda marcada «excluida» y un contrato vivo puede seguir usándola.
 - **Cambia el día:** vuelve a «Solicitado». **Cambia la hora, el turno o la sala:** sigue confirmado,
   con aviso. **El mismo día** no se pide confirmación: vale el papel.
 - **Vale:** uno por paciente, con sus opciones en orden y su folio propio, con prefijo para no
-  confundirlo con el vale de Piso («M-000005»); se abre solo al pedir y queda anotado si se imprimió. Lo que no
-  lleva número sale en blanco para llenarse a mano.
+  confundirlo con el vale de Piso («M-000005»); queda anotado si se imprimió. Lo que no lleva número sale en
+  blanco para llenarse a mano.
+- **Guardar y luego imprimir,** en toda la app: «Guardar material» y, ya guardado, «Imprimir solicitud», sin
+  obligar. Nada se abre solo.
+- **Quién lo pide y quién lo cambia** (lo decide la base; la jefatura es el jefe o su suplente vigente):
+
+  | | Sin pedido | Ya pedido |
+  |---|---|---|
+  | Internado sin fecha | Cualquiera del servicio | Cualquiera del servicio, aunque ya esté confirmado |
+  | Internado con fecha | Cualquiera del servicio | Solo la jefatura |
+  | Consulta externa, ya enviada | Quien la envía (o completa el pedido si falló) | Solo la jefatura |
+  | Urgencia | Cualquiera del servicio | Solo la jefatura |
+
+  «Con fecha» es que ya ocupa un lugar en el quirófano; si se le quita, vuelve a poder cambiarse. Ver e
+  imprimir es de todos. Quien no puede cambiarlo ve por qué.
 - **Lo consumido es fino** (Administrativo): pieza por pieza, con su medida y cuántas, escogida del
   catálogo y no escrita, para que clave y descripción vayan siempre juntas. Se dice qué opción se
   usó, o «No se usó»; longitud en mm u orificios. Lo que falta se marca en la lista «Material usado»
@@ -165,7 +178,8 @@ excluye queda marcada «excluida» y un contrato vivo puede seguir usándola.
   la sesión terminada, sus marcas siguen a la vista.
 - **Concentrado:** «Esta semana» o «Hasta un mes»; suma todas las opciones y cuenta aparte lo pedido sin
   número; se imprime.
-- **Próximos por programar:** aparte y discreto, solo lectura, con los textos de Ángel.
+- **Próximos por programar:** aparte y discreto, solo lectura, con los textos de Ángel y «Sin fecha». Sale
+  desde que se guarda en Piso.
 - **Ligar la cuenta con su empresa:** alta en un paso: en Accesos, al dar el acceso (o en «Cambiar
   datos») se elige su empresa de Material y queda ligada. Si la empresa no está activa en Material, la
   cuenta se crea y Accesos avisa que no verá cirugías. De respaldo, Configuración › Material ›
@@ -177,14 +191,16 @@ excluye queda marcada «excluida» y un contrato vivo puede seguir usándola.
 - **Mi servicio:** cada bloque lleva una caja con su color (verde confirmado, naranja por confirmar o por
   pedir, rojo sin existencia) y cada renglón de «Por programar», su estado. Desde ahí, «Pedir material» o
   «Ver material»; en la ficha, la tarjeta completa. Pide, cambia y confirma a mano la jefatura; médicos y
-  residentes ven el pedido e imprimen el vale.
-- **Mesa de la colegiada:** «Material» entre los requisitos, leído del pedido, con «Ver pedido». No impide
-  apartar. En las cirugías de otros servicios, como siempre.
-- **Solicitud de consulta externa:** el médico arma el pedido con el panel y se pide al enviar. Si algo
+  residentes ven el pedido e imprimen la solicitud.
+- **Mesa de la colegiada:** «Material» entre los requisitos, leído del pedido, con «Ver pedido»; si falta, la
+  jefatura lo pide ahí mismo, también en el teléfono. No impide apartar. En las cirugías de otros servicios, como siempre.
+- **Solicitud de consulta externa:** al tocar «Sí», lo que sigue es elegir el material: el panel se abre solo
+  (con las flechas del teclado, hasta Enter o Espacio). Sin material elegido no se envía; con «No», ningún
+  toque de más. Se pide al enviar y, al final, queda «Imprimir solicitud». Si algo
   falla, el paciente ya quedó en la cola y se reintenta con lo mismo que eligió; no se duplica. Ya enviada
   la solicitud, su material solo lo cambia la jefatura.
-- **Urgencia:** «Pedir material» en el formulario, solo si aplica; al guardar sale el vale, junto al paquete
-  de urgencia, y queda «Solicitado» sin pedir confirmación. Si el pedido falla, la urgencia ya quedó y se
+- **Urgencia:** «Pedir material» en el formulario, solo si aplica; se pide al guardar. Al final queda
+  «Imprimir solicitud» junto al paquete de urgencia, y el material, «Solicitado» sin pedir confirmación. Si el pedido falla, la urgencia ya quedó y se
   pide otra vez con lo mismo. En «Urgencias de la guardia», su estado y «Ver material»; mientras no se haya
   pedido, lo pide cualquiera del servicio; después lo cambia la jefatura.
 - **Cierre:** qué opción se usó, o «No se usó», con sus medidas. **Nunca detiene el cierre.** «Salió como se
