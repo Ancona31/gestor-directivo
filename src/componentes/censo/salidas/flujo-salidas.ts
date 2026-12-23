@@ -1376,7 +1376,7 @@ export function pasoMaterial(depende?: string): PasoSalida {
       {
         valor: "si",
         titulo: "Sí requiere material",
-        descripcion: "Nace el pendiente «Pedir material de osteosíntesis»",
+        descripcion: "Nace el pendiente «Elegir material de osteosíntesis»",
         icono: "clip",
         color: "azul",
       },

@@ -4,6 +4,7 @@ import {
   desdeElUltimoPase,
   esperaResultado,
   leerResultado,
+  notaDelCierre,
   resumenResultado,
   SIN_RESULTADO,
   textoResultado,
@@ -40,6 +41,31 @@ describe("texto de un valor", () => {
     expect(textoValor({ clave: "plaquetas", valor: 120000 })).toBe("Plaq 120,000 /µL");
     expect(textoValor({ clave: "tp", valor: 13 })).toBe("TP 13 s");
     expect(textoValor({ clave: "tsh", valor: 4.125 })).toBe("TSH 4.125 mUI/L");
+  });
+});
+
+describe("el material elegido (1295)", () => {
+  const hecho = (cierre_nota: string | null, resultado: unknown): RenglonHistorial => ({
+    ...base,
+    tipo: "material_osteosintesis",
+    cierre_nota,
+    resultado,
+  });
+  const nota = "Material solicitado · vale M-000005";
+  it("sin imprimir dice «Material guardado»; impreso, su folio", () => {
+    expect(textoResultado(hecho(nota, { material: { folio: 5 } }))).toBe("Material guardado");
+    expect(
+      textoResultado(
+        hecho(`${nota}, impreso`, { material: { folio: 5, impreso_en: "2026-12-23T12:00:00Z" } }),
+      ),
+    ).toBe("Vale impreso · M-000005");
+  });
+  it("el vale de antes conserva su nota, y lo que escribió alguien no se esconde", () => {
+    expect(textoResultado(hecho("Material solicitado", {}))).toBe("Material solicitado");
+    expect(notaDelCierre("Lo trae el proveedor", { material: { folio: 5 } })).toBe(
+      "Lo trae el proveedor",
+    );
+    expect(notaDelCierre(nota, { material: { folio: 5 } })).toBeNull();
   });
 });
 

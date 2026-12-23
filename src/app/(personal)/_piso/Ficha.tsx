@@ -23,8 +23,11 @@ import type { CambioRegistro, PacienteDelCenso } from "@/lib/datos/censo";
 import { TarjetaEspera } from "./EsperaCama";
 import { TarjetaFuera } from "./FueraDeUnidad";
 import {
+  abreMaterial,
   accionSinProtocolo,
   leyendaLabsAlterados,
+  llevaMaterial,
+  materialEscrito,
   leyendaSinProtocolo,
   ofrecerSinProtocolo,
   ETIQUETA_ESTADO,
@@ -142,6 +145,7 @@ import { paredEnZona } from "@/lib/dominio/fechas";
 import { registrarPaso } from "./barra-sigue";
 import { LabsPorBateria } from "./LabsPorBateria";
 import { PlacasDelPaciente } from "./PlacasDelPaciente";
+import { MaterialDeFicha } from "../_material/MaterialDeFicha";
 import { ReticulaPareja } from "./ReticulaPareja";
 import { abrirSeccionQueContiene, SeccionPlegableFicha, useSeccionesFicha } from "./SeccionesFicha";
 import {
@@ -431,6 +435,19 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
         ? [{ tipo: x.r.tipo, vencido: true }]
         : [],
   );
+  // El material: con su bloque una vez que se vio en este paciente (si se quitara mientras se releen
+  // los datos, se cerraría lo que tenga abierto adentro).
+  const vivo = useVersionEnVivo(p.estancia_id);
+  const conMaterial = llevaMaterial({
+    pendientes: p.pendientes,
+    hechos: historial?.otros ?? [],
+    enProtocolo: p.requiere_protocolo === true,
+    operado: p.operado === true,
+  });
+  const [materialVisto, setMaterialVisto] = useState<string | null>(null);
+  if (conMaterial && materialVisto !== p.estancia_id) setMaterialVisto(p.estancia_id);
+  const porElegir = pendientes.filter(abreMaterial);
+  const loEscrito = materialEscrito(porElegir);
   const resumenDePendientes = resumenPendientes(
     abiertosOtros.length,
     abiertosOtros.filter((x) => x.prioritario).length,
@@ -463,7 +480,9 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
     const asigna = piso.rol === "jefe" || piso.rol === "medico_base";
     // «Cerrar la cirugía»: tocarlo abre el cierre (cualquiera); el jefe o el médico de base además
     // lo asignan con su botón aparte (p2). Nunca «No aplica»: sale de Quirófano (0971).
-    const asignaAparte = asigna && Boolean(cirugiaPorCerrar(x));
+    // El material, igual: tocarlo abre su panel, a quien sea.
+    const elige = abreMaterial(x);
+    const asignaAparte = asigna && (elige || Boolean(cirugiaPorCerrar(x)));
     const noAplica = ofreceNoAplica(x);
     const lineaCiclo =
       x.tipo === "programar_cirugia" && p.programar
@@ -474,23 +493,25 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
         key={x.id}
         id={`pendiente-${x.id}`}
         className={className}
-        chevron={Boolean(embudo || pregunta)}
+        chevron={Boolean(embudo || pregunta || elige)}
         href={embudo?.href}
         transicion="presentar"
         etiqueta={
-          asigna && !embudo
-            ? `Asignar: ${texto}`
-            : embudo
-              ? `${embudo.etiqueta}: ${texto}`
-              : tiempo === "pedir"
-                ? `Imprimir solicitud: ${texto}`
-                : tiempo === "recabar"
-                  ? `Cerrar: ${texto}`
-                  : pregunta
-                    ? `Contestar: ${texto}`
-                    : esPendienteDeDiagnostico(x.tipo)
-                      ? `Corregir: ${texto}`
-                      : `Resolver: ${texto}`
+          elige
+            ? `Elegir: ${texto}`
+            : asigna && !embudo
+              ? `Asignar: ${texto}`
+              : embudo
+                ? `${embudo.etiqueta}: ${texto}`
+                : tiempo === "pedir"
+                  ? `Imprimir solicitud: ${texto}`
+                  : tiempo === "recabar"
+                    ? `Cerrar: ${texto}`
+                    : pregunta
+                      ? `Contestar: ${texto}`
+                      : esPendienteDeDiagnostico(x.tipo)
+                        ? `Corregir: ${texto}`
+                        : `Resolver: ${texto}`
         }
         extremo={
           // «⋯» (0640): anular lo escrito a mano por error; «No aplica» con motivo lo que nació
@@ -542,13 +563,13 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
         inicio={
           <span className="flex items-center gap-3">
             {asigna ? null : tiempo === "pedir" ? (
-              // Primer tiempo: se imprime la solicitud (no se palomea).
+              // Primer tiempo: se imprime la solicitud, o se elige el material (no se palomea).
               <span
                 aria-hidden="true"
                 data-tiempo="pedir"
                 className="flex size-6 shrink-0 items-center justify-center rounded-[7px] border-2 border-borde-control text-texto-secundario"
               >
-                <Icono nombre="imprimir" tamano={13} grosor={2.4} />
+                <Icono nombre={elige ? "clip" : "imprimir"} tamano={13} grosor={2.4} />
               </span>
             ) : (
               <span
@@ -767,7 +788,10 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
     <BotonSiguientePaso
       paso={
         // El jefe y el médico de base asignan primero (completar es secundario, 1000).
-        (piso.rol === "medico_base" || piso.rol === "jefe") && paso.accion === "resolver_pendientes"
+        (piso.rol === "medico_base" || piso.rol === "jefe") &&
+        paso.accion === "resolver_pendientes" &&
+        // Solo queda elegir su material: tocarlo abre el panel, también a ellos.
+        !(pendientes.length === 1 && porElegir.length === 1)
           ? { ...paso, texto: paso.texto.replace(/^Resolver/, "Asignar") }
           : paso
       }
@@ -938,6 +962,45 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
           },
         ]
       : []),
+    ...(conMaterial || materialVisto === p.estancia_id
+      ? [
+          {
+            clave: "material",
+            nodo: (
+              <SeccionPlegableFicha
+                key={p.estancia_id}
+                seccion="material"
+                secciones={secciones}
+                titulo="Material de osteosíntesis"
+                etiqueta="Material de osteosíntesis"
+                icono="clip"
+                color="morado"
+                cuerpo="libre"
+                montarAlAbrir
+                resumen={porElegir.length ? "Falta elegir" : null}
+              >
+                <div className="px-2">
+                  {loEscrito ? (
+                    <p
+                      data-material-escrito=""
+                      className="px-1 pb-2 text-pie [overflow-wrap:anywhere] text-texto-secundario"
+                    >
+                      Se había pedido escrito: «{loEscrito}»
+                    </p>
+                  ) : null}
+                  <MaterialDeFicha
+                    destino={{ estanciaId: p.estancia_id }}
+                    estanciaId={p.estancia_id}
+                    paciente={p.paciente.nombre}
+                    diagnostico={textoDiagnostico(p)}
+                    marca={`${p.pendientes.map((x) => x.id).join(",")}|${vivo}|${piso.versionMaterial}`}
+                  />
+                </div>
+              </SeccionPlegableFicha>
+            ),
+          },
+        ]
+      : []),
     {
       clave: "laboratorios",
       nodo: (
@@ -1019,7 +1082,7 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
               icono="imprimir"
               colorIcono="azul"
               titulo="Formatos"
-              detalle="Solicitudes, consentimiento, vale de material y hemoderivados"
+              detalle="Solicitudes, consentimiento, material y hemoderivados"
               chevron
               onClick={() =>
                 piso.abrirFormatos({ estanciaId: p.estancia_id, paciente: p.paciente.nombre })

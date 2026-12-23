@@ -177,6 +177,22 @@ describe("clasificación de cada tarea", () => {
       claseDePendiente(pend("vpo", { tiempo: "pedir", formato: "servicios", texto: "x" })).clase,
     ).toBe("imprimir:servicios");
   });
+  it("el material se elige, no se imprime: en cualquier lugar", () => {
+    expect(
+      claseDePendiente(
+        pend("material_osteosintesis", {
+          tiempo: "pedir",
+          formato: "material",
+          texto: "Elegir material de osteosíntesis",
+        }),
+      ),
+    ).toEqual({
+      clase: "elegir:material",
+      titulo: "Elegir material de osteosíntesis",
+      lugar: "ambos",
+      agrupa: "clase",
+    });
+  });
   it("recabar va a cualquier lugar; transfundir es de pie de cama", () => {
     expect(claseDePendiente(recabarLabs())).toMatchObject({
       clase: "recabar:laboratorios",

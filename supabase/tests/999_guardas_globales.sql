@@ -1260,6 +1260,12 @@ begin
     -- 1293: quién puede cambiar un pedido (interna; la leen pedido_material y fn_pedir_material).
     ('app.material_motivo_no_cambia(uuid, public.cirugias, public.estancias, public.solicitudes_material)', '{}'),
     ('app.material_sin_confirmar(public.cirugias, date)', '{}'),
+    -- 1295 · Piso: elegir el material y confirmar que llegó. La primera la usa el historial, con la sesión de
+    -- quien lo lee; las demás, internas.
+    ('app.material_es_llegada(public.pendientes)', '{authenticated}'),
+    ('app.material_se_eligio(public.pendientes)', '{}'),
+    ('app.material_nace_llegada(public.pendiente_solicitudes, uuid)', '{}'),
+    ('app.material_pendiente_de_detencion(uuid, uuid, uuid, uuid)', '{}'),
     ('app.material_nombre_de(uuid, text)', '{}'),
     ('app.pedido_material(uuid, uuid)', '{authenticated}'),
     ('app.estados_material(uuid[], uuid[])', '{authenticated}'),

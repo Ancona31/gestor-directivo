@@ -135,12 +135,12 @@ function useRenglon(p: PacienteDelCenso, x: PendienteAbierto) {
   // El círculo: lo que se da por hecho con un toque (sin trámite de por medio).
   const circulo = accion.como === "resolver" && accion.etiqueta === "Hecho" && sePalomea(x);
   const directo = circulo && !contexto.exigeFoto && !contexto.hilo;
-  const resolver = (opciones?: { conEvidencia?: boolean }) =>
+  const resolver = (opciones?: { conEvidencia?: boolean; yaLlego?: boolean }) =>
     piso.resolver(x.id, texto, contexto, { comoResidente: true, ...opciones });
   const hacer = () => {
     if (accion.como === "embudo" && accion.ruta) router.push(accion.ruta);
     else if (accion.como === "asignar") piso.asignar(x.id, texto, contexto);
-    else resolver();
+    else resolver({ yaLlego: true });
   };
   const evidencia = () => {
     if (circulo && x.tipo === "otro") {

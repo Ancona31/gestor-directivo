@@ -10,7 +10,7 @@ import {
   type Page,
 } from "@playwright/test";
 import { nssFicticio } from "./apoyo/censo";
-import { imprimirFormato } from "./apoyo/impresion";
+import { elegirYGuardar, panelDeMaterial } from "./apoyo/material-piso";
 import { agregarPendiente } from "./apoyo/agregar-pendiente";
 import { esperarHidratacion } from "./apoyo/reposo";
 import {
@@ -24,11 +24,11 @@ import {
   type Jefatura,
 } from "./apoyo/supabase";
 
-// «Iniciar protocolo quirúrgico» y «Pedir material de osteosíntesis» (0510; Ángel, t3:
+// «Iniciar protocolo quirúrgico» y «Elegir material de osteosíntesis» (0510; Ángel, t3:
 // docs/especificacion/origen/iniciar-protocolo-y-material.md). El infectado en evolución que no
 // mejora: una pantalla con lo que lleva el protocolo (lo que ya tiene, desmarcado), se desmarca la
 // radiografía y se confirma → pendientes en «pedir», VPO/VPA con su hilo y «Completar protocolo»;
-// «Deshacer»; volver a pedirlo sin duplicar; el material imprime su vale y se confirma que llegó.
+// «Deshacer»; volver a pedirlo sin duplicar; el material se elige en su panel y ahí termina (23 dic).
 // Con CAPTURAS_T3=1 deja capturas a 390 y 1280. Datos ficticios.
 test.skip(!haySupabase, motivoSinSupabase);
 test.describe.configure({ timeout: 180_000 });
@@ -230,7 +230,7 @@ test("«Volver a pedir el protocolo» desde «Más»: lo ya pedido no se duplica
   await ctx.close();
 });
 
-test("«Pedir material de osteosíntesis»: un toque lo agrega e imprime su vale; ahí termina: «Material solicitado»", async ({
+test("«Elegir material de osteosíntesis»: un toque lo agrega y otro abre su panel; al guardarlo ahí termina, sin imprimir", async ({
   browser,
 }) => {
   const e = await escenario("Paciente Prueba Material", { protocolo: true });
@@ -248,43 +248,35 @@ test("«Pedir material de osteosíntesis»: un toque lo agrega e imprime su vale
   const id = psql(`select id from public.pendientes where estancia_id = '${e.estanciaId}'
                      and tipo = 'material_osteosintesis' and estado = 'abierto'`);
   const r = f.locator(`[id="pendiente-${id}"] > button`);
-  await expect(r).toHaveAccessibleName(/^Imprimir solicitud: Placa de compresión de 4\.5 mm/, {
+  await expect(r).toHaveAccessibleName(/^Elegir: Placa de compresión de 4\.5 mm/, {
     timeout: 20_000,
   });
   await r.click();
-  const hoja = page.getByRole("dialog", { name: /Imprimir solicitud · Vale de material/ });
-  await expect(hoja).toBeVisible({ timeout: 20_000 });
-  await expect(hoja.locator("[data-vista-previa-formato]")).not.toHaveAttribute(
-    "aria-busy",
-    "true",
-    { timeout: 45_000 },
+  // Directo el panel. Lo escrito se enseña, pero no entra como pieza: hay que elegir.
+  const panel = panelDeMaterial(page);
+  await expect(panel).toContainText("Se había pedido escrito: «Placa de compresión de 4.5 mm»", {
+    timeout: 20_000,
+  });
+  await expect(panel.locator("[data-editor-opcion]")).toHaveCount(0);
+  await foto(page, "04-panel-de-material-1280");
+  await elegirYGuardar(page, "DHS");
+  // Ya no se emite el vale de Piso, y guardar (sin imprimir) termina el pendiente.
+  expect(psql(`select count(*) from public.formatos_emitidos where pendiente_id = '${id}'`)).toBe(
+    "0",
   );
-  await foto(page, "04-vale-de-material-1280");
-  // «Imprimir» abre el diálogo de impresión; con él abierto se marca sin preguntar (t2-impresion).
-  const pdf = await imprimirFormato(page, hoja);
-  expect(pdf.subarray(0, 5).toString("latin1")).toBe("%PDF-");
-  expect(
-    psql(
-      `select formato || ' ' || (folio > 0) from public.formatos_emitidos where pendiente_id = '${id}'`,
-    ),
-  ).toBe("material true");
-  // Ángel (6 dic): «al imprimir la hoja o al entregarla ahí se termina el pendiente, debe salir
-  // como material solicitado, no es necesario recabar nada» (0642).
   await expect
     .poll(
       () =>
-        psql(
-          `select estado || ' · ' || coalesce(cierre_nota, '') from public.pendientes where id = '${id}'`,
-        ),
+        psql(`select estado || ' · ' || cierre_decision from public.pendientes where id = '${id}'`),
       { timeout: 15_000 },
     )
-    .toBe("resuelto · Material solicitado");
+    .toBe("resuelto · hecho");
   // El dato queda para Quirófano: solicitado, cuándo y quién.
   expect(
     psql(`select (app.material_solicitado_de(e) ->> 'solicitado') || ' · ' ||
                  (app.material_solicitado_de(e) ->> 'modo')
             from public.estancias e where e.id = '${e.estanciaId}'`),
-  ).toBe("true · impresa");
+  ).toBe("true · sin_imprimir");
   await ctx.close();
 });
 

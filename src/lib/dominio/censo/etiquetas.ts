@@ -13,7 +13,7 @@ import type {
   ViaIngreso,
 } from "./tipos";
 import { leyendaPendiente, type AsignacionPendiente } from "./solicitud";
-import { textoRecabar, type SolicitudPendiente } from "./ciclo";
+import { CICLO_DE_SOLICITUD, textoRecabar, type SolicitudPendiente } from "./ciclo";
 import { leyendaHilo, textoHilo, type NodoHilo } from "./hilo";
 import {
   donacionDe,
@@ -78,8 +78,8 @@ export const ETIQUETA_PENDIENTE: Record<TipoPendiente, string> = {
   otra_unidad: "Envío a otra unidad",
   hoja_quirurgica: "Imprimir hoja quirúrgica",
   consentimiento: "Consentimiento informado",
-  // «Pedir material de síntesis tiene que generar: imprimir la solicitud y entregarla» (Ángel, t3).
-  material_osteosintesis: "Pedir material de osteosíntesis",
+  // Se cumple eligiéndolo en su panel (Ángel, 23 dic).
+  material_osteosintesis: "Elegir material de osteosíntesis",
   // Lo que pidió un valorador (0460): estudio de gabinete o especial, y esperar a que mejore.
   estudio_gabinete: "Estudio de gabinete",
   en_condiciones: "Revisar si ya está en condiciones",
@@ -127,6 +127,7 @@ export function textoPendiente(p: {
   asignacion?: AsignacionPendiente | null;
   solicitud?: SolicitudPendiente | null;
   hilo?: NodoHilo | null;
+  resultado?: unknown;
 }): string {
   const base = textoBasePendiente(p);
   const leyenda = [leyendaHilo(p.hilo), leyendaPendiente(p)].filter(Boolean).join(" · ");
@@ -143,7 +144,15 @@ export function textoBasePendiente(p: {
   solicitud?: SolicitudPendiente | null;
   hilo?: NodoHilo | null;
   datos?: unknown;
+  /** Lo que se registró al cerrarlo (historial, pendientes de hoy). */
+  resultado?: unknown;
 }): string {
+  // Ya cerrado, el que confirmó que llegó el material no es el que se eligió (1295).
+  if (
+    p.tipo === "material_osteosintesis" &&
+    (p.resultado as { llegada?: unknown } | null | undefined)?.llegada === true
+  )
+    return CICLO_DE_SOLICITUD.material_osteosintesis!.recabar;
   // La VPO/VPA viva y sus interconsultas se leen según su fase (0462): «Solicitar revaloración…».
   const delHilo = p.hilo ? textoHilo(p.hilo) : null;
   if (delHilo) return delHilo;

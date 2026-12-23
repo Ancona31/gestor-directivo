@@ -297,6 +297,25 @@ describe("textos del renglón", () => {
       "Hablar con la familia",
     );
     expect(textoPedido({ tipo: "rx_torax", descripcion: null })).toMatch(/t[oó]rax/i);
+    // El material, ya elegido y con «Material no disponible»: lo que falta es confirmar que llegó.
+    const m = pedido({
+      tipo: "material_osteosintesis",
+      descripcion: null,
+      estado: "abierto",
+      solicitud: {
+        modo: "sin_imprimir",
+        folio: null,
+        formato: null,
+        formatoEmitidoId: null,
+        desde: "2026-12-06T18:00:00Z",
+        por: null,
+      },
+    });
+    expect(textoPedido(m)).toBe("Confirmar que llegó el material");
+    expect(tiempoDelPedido(m, MERIDA)?.texto).toMatch(
+      /^Material guardado · .+ · falta confirmar que llegó$/,
+    );
+    expect(textoPedido({ ...m, estado: "resuelto" })).toBe("Elegir material de osteosíntesis");
   });
 
   it("dos tiempos en el mismo renglón: falta la solicitud o ya se pidió y falta recabar", () => {

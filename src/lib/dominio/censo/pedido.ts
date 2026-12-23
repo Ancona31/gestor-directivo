@@ -113,7 +113,8 @@ export const CATEGORIAS_ESCRITAS: readonly TipoDeLaLista[] = [
     valor: "material",
     titulo: "Material de osteosíntesis",
     tipo: "material_osteosintesis",
-    ayuda: "Imprime la solicitud de material con este texto; después se confirma que llegó.",
+    ayuda:
+      "Se cumple al elegir el material en su panel, con este texto a la vista; imprimir es opcional.",
     nombre: "Material de osteosíntesis",
   },
   {

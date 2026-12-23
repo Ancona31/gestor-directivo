@@ -1113,7 +1113,7 @@ describe("material de osteosíntesis Sí / No", () => {
     expect(si.despues).toContainEqual({ tipo: "material", requiere: true });
     expect(
       pendientesPrevistos(base("urgencias", { preq: "si", material: "si" })).map((x) => x.texto),
-    ).toContain("Pedir material de osteosíntesis");
+    ).toContain("Elegir material de osteosíntesis");
   });
 });
 

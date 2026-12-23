@@ -42,7 +42,20 @@ export function esFormatoRetirado(f: Formato): boolean {
   return FORMATOS_RETIRADOS.includes(f);
 }
 
-/** Los que Piso emite (ficha, pendientes y plantillas en blanco). */
+/**
+ * Ya no se emiten para un paciente (Ángel, 23 dic): el material se elige en su panel, que imprime su
+ * propio vale. No están retirados: los ya impresos se reimprimen y la plantilla en blanco sigue.
+ */
+export const FORMATOS_QUE_YA_NO_SE_EMITEN: readonly Formato[] = ["material"];
+
+export function seEmite(f: Formato): boolean {
+  return !esFormatoRetirado(f) && !FORMATOS_QUE_YA_NO_SE_EMITEN.includes(f);
+}
+
+export const AVISO_VALE_DE_MATERIAL =
+  "El vale de material ya no se llena aquí: elige el material del paciente y de ahí se imprime. Los ya impresos se pueden reimprimir.";
+
+/** Los de Piso: en la ficha (se emite o, el material, se elige) y como plantilla en blanco. */
 export const FORMATOS_DE_PISO: readonly Formato[] = FORMATOS.filter((f) => !esFormatoRetirado(f));
 
 export const AVISO_HOJA_QUIRURGICA =
@@ -143,7 +156,7 @@ export const FORMATOS_DE_PENDIENTE: Partial<Record<TipoPendiente, readonly Forma
 export function formatoAlCompletar(tipo: TipoPendiente): Formato | null {
   if (tipo === "otro" || tipo === "programar_cirugia") return null;
   const f = FORMATOS_DE_PENDIENTE[tipo]?.[0] ?? null;
-  return f && !esFormatoRetirado(f) ? f : null;
+  return f && seEmite(f) ? f : null;
 }
 
 export function pendienteAdmiteFormato(tipo: TipoPendiente, formato: Formato): boolean {
@@ -741,8 +754,7 @@ export function conCamposFijos<F extends Formato>(
   const f = camposFijos(formato, datos);
   const c = { ...contenido } as Record<string, unknown>;
   if ("diagnostico" in f) c.diagnostico = textoLimpio(f.diagnostico, LIMITE.diagnostico, true);
-  if ("procedimiento" in f)
-    c.procedimiento = textoLimpio(f.procedimiento, LIMITE.diagnostico);
+  if ("procedimiento" in f) c.procedimiento = textoLimpio(f.procedimiento, LIMITE.diagnostico);
   return sinIndefinidos(c) as unknown as ContenidoPorFormato[F];
 }
 
@@ -1153,11 +1165,8 @@ export function contenidoInicial<F extends Formato>(
       }) as ContenidoPorFormato[F];
     case "material":
       return sinIndefinidos<ContenidoMaterial>({
-        // Lo que se escribió al pedirlo (ficha o «Iniciar protocolo quirúrgico», t3), en el primer
-        // renglón del vale; la clave y la cantidad se completan en la hoja.
-        material: pendiente?.descripcion?.trim()
-          ? [{ descripcion: pendiente.descripcion.trim().slice(0, 160) }]
-          : [],
+        // Lo escrito en el pendiente nunca se convierte en pieza (Ángel, 23 dic).
+        material: [],
         alternativo: [],
         fecha_cirugia: datos.cirugia?.fecha ?? undefined,
         diagnostico: diagnosticoCirugia(datos) || undefined,

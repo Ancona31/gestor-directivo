@@ -31,6 +31,7 @@ import {
   type HistorialPendientes,
   type RenglonHistorial,
 } from "@/lib/dominio/censo";
+import { folioDeVale } from "@/lib/material/pedido";
 import { fechaCorta, hora } from "./formato";
 
 const vivas = (r: Pick<RenglonHistorial, "fotos">) => (r.fotos ?? []).filter((a) => !a.anulado_en);
@@ -252,9 +253,20 @@ export function DetalleResultado({
           </Lista>
         </div>
       ) : null}
-      {res?.solicitud || res?.actualizacion ? (
+      {res?.solicitud || res?.actualizacion || res?.material ? (
         <Lista>
-          {res.solicitud ? (
+          {res.material ? (
+            // El material se eligió en su panel: el papel es opcional (el folio es de Material).
+            <FilaLista
+              titulo={res.material.impresoEn ? "Vale impreso" : "Material guardado"}
+              valor={res.material.impresoEn ? folioDeVale(res.material.folio) : undefined}
+              detalle={
+                res.material.impresoEn
+                  ? `${fechaCorta(res.material.impresoEn)} ${hora(res.material.impresoEn)}`
+                  : "Sin imprimir la solicitud"
+              }
+            />
+          ) : res.solicitud ? (
             <FilaLista
               titulo={
                 res.solicitud.modo === "impresa" ? "Solicitud impresa" : "Solicitud entregada"

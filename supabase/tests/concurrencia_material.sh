@@ -75,7 +75,8 @@ create temp table e as select (app.fn_ingresar_paciente(gen_random_uuid(), 'Paci
 select app.fn_capturar_laboratorios(id, 13, 12, 250000, 100, null, now() - interval '1 hour', 'prequirurgico', null, gen_random_uuid()) is null from e;
 select app.fn_resolver_pendiente(p.id, 'Ya está') is null from public.pendientes p, e
  where p.estancia_id = e.id and p.estado = 'abierto' and p.tipo in ('ecg', 'rx_torax', 'rx_lesion');
-select app.fn_capturar_valoracion(id, 'vpa', 'apto', (now() at time zone 'America/Mexico_City')::date, null, null, gen_random_uuid(), null) is null from e;
+-- La fecha de Tijuana, que va atrás: con la de México, a medianoche la vecina la vería futura.
+select app.fn_capturar_valoracion(id, 'vpa', 'apto', (now() at time zone 'America/Tijuana')::date, null, null, gen_random_uuid(), null) is null from e;
 select 'E:' || id from e;
 SQL
   } | q | sed -n 's/^E://p'

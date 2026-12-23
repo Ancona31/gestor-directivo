@@ -70,6 +70,7 @@ describe("lo que se recuerda", () => {
       pendientes: true,
       mas: false,
       resultado: true,
+      material: true,
       laboratorios: true,
       estudios: true,
       acciones: true,

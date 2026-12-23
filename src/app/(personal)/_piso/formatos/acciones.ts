@@ -3,11 +3,13 @@
 import { capturaVigente } from "@/lib/datos/censo/exigir-captura";
 import {
   AVISO_HOJA_QUIRURGICA,
+  AVISO_VALE_DE_MATERIAL,
   camposFijos,
   contenidoInicial,
   esFormato,
   esFormatoRetirado,
   resumenContenido,
+  seEmite,
   type CatalogosFormato,
   type Contenido,
   type Formato,
@@ -57,6 +59,7 @@ export async function prepararFormatoAccion(
     return { ok: false, error: "No se entendió qué imprimir." };
   // La hoja quirúrgica de Piso se retiró (Q3A): la única es la de Quirófano.
   if (esFormatoRetirado(formato)) return { ok: false, error: AVISO_HOJA_QUIRURGICA };
+  if (!seEmite(formato)) return { ok: false, error: AVISO_VALE_DE_MATERIAL };
   const s = await capturaVigente();
   if (!s) return SIN_SESION;
   try {
