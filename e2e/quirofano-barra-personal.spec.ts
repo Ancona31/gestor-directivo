@@ -8,6 +8,7 @@ import {
   sembrarJefatura,
   type Jefatura,
 } from "./apoyo/supabase";
+import { quitarSesion } from "./apoyo/sesion";
 
 // QX (decisión del jefe, 11 dic): médicos de base y residentes tienen su propio «Quirófano» en la
 // barra lateral, como el jefe en su Inicio (una sección por bloque), pero solo con lo que tienen
@@ -23,13 +24,13 @@ test.beforeEach(async ({ context }) => {
 });
 
 async function entrarComo(page: Page, j: Jefatura, nombre: string) {
-  await page.context().clearCookies();
+  await quitarSesion(page);
   await page.goto(`/e/${await crearEnlacePersona(j.servicioId, nombre)}`);
   await expect(page).toHaveURL(/\/hoy$/);
 }
 
 async function entrarJefe(page: Page, j: Jefatura) {
-  await page.context().clearCookies();
+  await quitarSesion(page);
   await page.goto("/entrar");
   await page.getByLabel("Correo").fill(j.correo);
   await page.getByLabel("Contraseña").fill(j.contrasena);
@@ -54,6 +55,7 @@ async function contenidoDeBarra(page: Page) {
 
 /** Ningún renglón de la barra encima de otro. */
 async function sinEncimados(page: Page) {
+  await expect(barra(page).getByRole("listitem").first()).toBeVisible();
   const cajas = await barra(page)
     .getByRole("listitem")
     .evaluateAll((li) => li.map((x) => x.getBoundingClientRect().toJSON() as DOMRect));
@@ -210,9 +212,7 @@ test.describe("teléfono 390", () => {
     viewport: { width: 390, height: 844 },
   });
 
-  test("médico de base y residente: como estaba (pestañas de Piso; «Más» → Quirófano)", async ({
-    page,
-  }) => {
+  test("médico de base y residente: «Más» → Quirófano, con su propia barra", async ({ page }) => {
     const j = await sembrarJefatura();
     for (const persona of [j.medicos[0], j.residente]) {
       await entrarComo(page, j, persona);
@@ -236,7 +236,16 @@ test.describe("teléfono 390", () => {
           .getByRole("navigation", { name: "Secciones" })
           .filter({ visible: true })
           .getByRole("link"),
-      ).toHaveText(["Resumen", "Censo", "Ingresar", "Más"]);
+      ).toHaveText(
+        persona === j.residente
+          ? ["Mi servicio", "Más"]
+          : ["Mi servicio", "Solicitar", "Solicitudes", "Más"],
+      );
+      // El selector de bloques solo le da Piso y Quirófano, y por ahí regresa.
+      await page.getByRole("button", { name: /Bloque: Quirófano/ }).click();
+      await expect(page.getByRole("menuitem")).toHaveText(["Piso", "Quirófano"]);
+      await page.getByRole("menuitem", { name: "Piso" }).click();
+      await expect(page).toHaveURL(/\/hoy$/);
     }
   });
 
@@ -249,8 +258,8 @@ test.describe("teléfono 390", () => {
         .getByRole("navigation", { name: "Secciones" })
         .filter({ visible: true })
         .getByRole("link"),
-    ).toHaveText(["Quirófano", "Solicitudes", "Ajustes", "Más"]);
-    // Cuatro pestañas caben a 390 px sin recortar «Ajustes» (nombre corto de la pestaña) ni salirse, claro y oscuro.
+    ).toHaveText(["Mi servicio", "Colegiada", "Solicitudes", "Más"]);
+    // Cuatro pestañas caben a 390 px sin recortarse ni salirse, claro y oscuro.
     for (const esquema of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme: esquema });
       expect(await colisiones(page, 'nav[aria-label="Secciones"][data-fijo-abajo]')).toEqual([]);

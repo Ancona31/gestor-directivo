@@ -2285,6 +2285,9 @@ export type Database = {
 "fn_reimprimir_hoja_quirurgica":
 { Args: { "p_cirugia": string }; Returns: Json
                            },
+"fn_renovar_estudio_externa":
+{ Args: { "p_cirugia": string,"p_fecha": string,"p_punto": string }; Returns: Json
+                           },
 "fn_reprogramar":
 { Args: { "p_cirugia": string,"p_clave"?: string,"p_duracion_min": number,"p_inicio": string,"p_sala": string,"p_sin_protocolo"?: boolean }; Returns: Json
                            },

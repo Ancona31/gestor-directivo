@@ -922,3 +922,219 @@ button.cm-icono-boton:focus-visible {
     text-overflow: clip;
   }
 }
+
+/* ── Teléfono (maqueta de celular, 23-dic): un renglón por turno y por sala ─────────────────── */
+.cm-abrir,
+.cm-sala-abrir,
+.cm-solo-telefono {
+  display: none;
+}
+@media (max-width: 760px) {
+  p.cm-solo-telefono {
+    display: block;
+  }
+  button.cm-solo-telefono {
+    display: inline-flex;
+  }
+  /* Lo que ya no está: era para la computadora, al estrenar esta pantalla. */
+  .cm-seccion[data-ya-no-esta] {
+    display: none;
+  }
+
+  /* Turnos: nombre, lo aprovechable y sus horas; al abrir, los campos. */
+  .cm-horario {
+    gap: 6px;
+  }
+  .cm-fila:not(.cm-encabezado) {
+    position: relative;
+    padding: 0;
+    row-gap: 0;
+  }
+  .cm-fila:not(.cm-encabezado):not([data-plegada]) {
+    padding-bottom: 12px;
+  }
+  .cm-turno {
+    grid-column: 1;
+    grid-row: 1;
+    justify-content: center;
+    min-height: 56px;
+    font-size: 16px;
+  }
+  .cm-turno small {
+    font-size: 13px;
+  }
+  .cm-abrir {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    min-height: 56px;
+    border-radius: 10px;
+    font-size: 16px;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-texto-secundario);
+  }
+  .cm-abrir svg,
+  .cm-sala-abrir svg {
+    flex: none;
+    color: var(--color-texto-terciario);
+    transition: transform var(--duracion-rapida) var(--ease-control);
+  }
+  .cm-abrir[aria-expanded="true"] svg,
+  .cm-sala-abrir[aria-expanded="true"] svg {
+    transform: rotate(180deg);
+  }
+  .cm-abrir:active,
+  .cm-sala-abrir:active {
+    opacity: 0.6;
+  }
+  .cm-abrir:focus-visible,
+  .cm-sala-abrir:focus-visible {
+    outline: 2px solid var(--color-foco);
+    outline-offset: 2px;
+  }
+  .cm-fila[data-plegada] > .cm-campo {
+    display: none;
+  }
+  .cm-campo {
+    margin-top: 8px;
+  }
+
+  /* Salas. */
+  .cm-seccion > .cm-sala + .cm-sala {
+    margin-top: 0;
+  }
+  .cm-sala {
+    padding: 0 12px 12px;
+  }
+  .cm-sala[data-plegada] {
+    padding-bottom: 0;
+  }
+  .cm-sala[data-plegada] > :not(.cm-sala-abrir):not(dialog) {
+    display: none;
+  }
+  .cm-sala-abrir {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 60px;
+    padding: 8px 2px;
+    border-radius: 10px;
+    text-align: left;
+    font-size: 16px;
+    line-height: 21px;
+  }
+  .cm-sala-abrir > span:first-child {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .cm-sala-abrir b {
+    font-weight: 600;
+  }
+  .cm-sala-abrir small {
+    font-size: 13px;
+    line-height: 17px;
+    color: var(--color-texto-secundario);
+  }
+  .cm-sala-nombre {
+    display: none;
+  }
+
+  /* Días y turnos: el turno arriba de sus siete días, que así miden 44 px a 360. */
+  .cm-dias {
+    margin-inline: -8px;
+    max-width: none;
+    gap: 2px;
+  }
+  .cm-dias-fila {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 0;
+  }
+  .cm-dias-fila > .cm-dias-k[aria-label] {
+    display: none;
+  }
+  .cm-dias-k {
+    grid-column: 1 / -1;
+    padding: 6px 8px 0;
+    font-weight: 600;
+    color: var(--color-texto-secundario);
+  }
+  .cm-largo {
+    display: inline;
+  }
+  .cm-corto {
+    display: none;
+  }
+  .cm-celda-caja {
+    padding: 2px;
+  }
+  .cm-celda {
+    height: 40px;
+  }
+  .cm-celda::after {
+    content: "";
+    position: absolute;
+    inset: -2px;
+  }
+  .cm-celda[data-con-cirugias] > svg {
+    display: none;
+  }
+  .cm-celda-n {
+    position: static;
+    min-width: 0;
+    height: auto;
+    padding: 0;
+    background: none;
+    color: inherit;
+    font-size: 16px;
+    line-height: 1;
+  }
+  .cm-quitar {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  /* Toques de 44 px. */
+  .cm-hora,
+  .cm-chip {
+    height: 44px;
+  }
+  .cm-hora {
+    font-size: 16px;
+  }
+  .cm-chip {
+    min-width: 44px;
+  }
+  .cm-ayuda {
+    position: relative;
+  }
+  .cm-ayuda::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 44px;
+    height: 44px;
+    transform: translate(-50%, -50%);
+  }
+  /* Junto a un control: su área crece hacia arriba, sin quitarle toque a lo de abajo. */
+  .cm-sub .cm-ayuda::after {
+    top: auto;
+    bottom: -8px;
+    transform: translateX(-50%);
+  }
+  .cm-encabezado > .cm-jornada-nombre {
+    grid-column: 1 / -1;
+  }
+  .cm-regla > [role="group"] {
+    margin-left: auto;
+  }
+}

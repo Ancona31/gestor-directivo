@@ -73,7 +73,14 @@ export function PantallaDeConfiguracion({
 }
 
 /** Los grupos de una parte (Piso, Quirófano), cada uno a su página. */
-export function ListaGrupos({ grupos = GRUPOS_PISO }: { grupos?: readonly GrupoDeParte[] }) {
+export function ListaGrupos({
+  grupos = GRUPOS_PISO,
+  resumen = {},
+}: {
+  grupos?: readonly GrupoDeParte[];
+  /** Teléfono: lo que el grupo tiene puesto, en vez de su descripción (por clave). */
+  resumen?: Partial<Record<string, string>>;
+}) {
   return (
     <Lista>
       {grupos.map((g) => (
@@ -83,7 +90,16 @@ export function ListaGrupos({ grupos = GRUPOS_PISO }: { grupos?: readonly GrupoD
           icono={g.icono}
           colorIcono={g.color}
           titulo={g.etiqueta}
-          detalle={g.descripcion}
+          detalle={
+            resumen[g.clave] ? (
+              <>
+                <span className="md:hidden">{resumen[g.clave]}</span>
+                <span className="max-md:hidden">{g.descripcion}</span>
+              </>
+            ) : (
+              g.descripcion
+            )
+          }
         />
       ))}
     </Lista>

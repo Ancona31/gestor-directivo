@@ -71,3 +71,18 @@ export function Segmentos<T extends string>({
     </div>
   );
 }
+
+/**
+ * Un selector nativo con su valor en llano: en el teléfono el valor se lee completo (da vuelta si es
+ * largo, ya no se corta) y todo el renglón abre el selector; en escritorio, el selector de siempre.
+ */
+export function Valor({ texto, children }: { texto: string; children: ReactNode }) {
+  return (
+    <span className="cq-valor">
+      <span className="cq-valor-t" aria-hidden="true">
+        {texto}
+      </span>
+      {children}
+    </span>
+  );
+}

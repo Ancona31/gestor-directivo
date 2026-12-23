@@ -3,7 +3,8 @@
  * formas de `src/lib/dominio/quirofano/mi-servicio/tipos.ts` (camelCase); aquí solo se valida lo
  * mínimo y se devuelve null (o lo vacío) si la sesión no puede leer o algo falla. Sin Next.
  */
-import { sumarDias } from "@/lib/dominio/quirofano/dia";
+import { inicioDeMes, lunesDe, sumarDias } from "@/lib/dominio/quirofano/dia";
+import { ocupacionDeSemana } from "@/lib/dominio/quirofano/mi-servicio/ocupacion";
 import { compararPisoSugerido, conAcomodo } from "@/lib/dominio/quirofano/mi-servicio/cola";
 import { leerColaPiso } from "../programacion";
 import { leerPublicaciones } from "../publicacion";
@@ -13,6 +14,7 @@ import type {
   DiaMesMs,
   ItemColaMs,
   LecturaMiServicio,
+  OcupacionDiaMs,
 } from "@/lib/dominio/quirofano/mi-servicio/tipos";
 import { esFecha } from "../mesa/comun";
 
@@ -49,6 +51,26 @@ export async function leerMiServicioMes(
   return error || !Array.isArray(data) ? [] : (data as unknown as DiaMesMs[]);
 }
 
+/** Lo ocupado de cada turno en el mes (Mes del teléfono): sale de sus semanas, sin otra cuenta. */
+export async function leerOcupacionMes(
+  cliente: ClienteSupabase,
+  d: { mes: string },
+): Promise<OcupacionDiaMs[] | null> {
+  if (!esFecha(d?.mes)) return null;
+  const mes = inicioDeMes(d.mes).slice(0, 7);
+  const lunes: string[] = [];
+  for (let l = lunesDe(inicioDeMes(d.mes)); l.slice(0, 7) <= mes; l = sumarDias(l, 7))
+    lunes.push(l);
+  const semanas = await Promise.all(
+    lunes.map((l) => cliente.schema("app").rpc("ms_semana", { p_lunes: l })),
+  );
+  if (semanas.some((s) => s.error || !esObjeto(s.data) || !Array.isArray(s.data.turnos)))
+    return null;
+  return semanas
+    .flatMap((s) => ocupacionDeSemana(s.data as unknown as LecturaMiServicio))
+    .filter((x) => x.fecha.slice(0, 7) === mes);
+}
+
 /** La cola «Por programar»: Piso, Consulta externa y Suspendidas, en su orden de siempre. */
 export async function leerColaMiServicio(cliente: ClienteSupabase): Promise<ColaMs> {
   // El reloj de cadera y la causa de la suspensión vienen de las colas de siempre.
@@ -60,19 +82,48 @@ export async function leerColaMiServicio(cliente: ClienteSupabase): Promise<Cola
   if (error || !esObjeto(data)) return COLA_VACIA;
   const lista = (k: keyof ColaMs) =>
     Array.isArray(data[k]) ? (data[k] as unknown as ColaMs[typeof k]) : [];
+  const ids = (l: ItemColaMs[], tipo: string) =>
+    l.filter((i) => i.ref.tipo === tipo).map((i) => i.ref.id);
+  const todos = [...lista("piso"), ...lista("externa"), ...lista("suspendidas")];
+  const diagnosticos = await leerDiagnosticos(
+    cliente,
+    ids(todos, "estancia"),
+    ids(todos, "cirugia"),
+  );
+  const conDx = (i: ItemColaMs) => ({ ...i, diagnostico: diagnosticos.get(i.ref.id) ?? null });
   const reloj = new Map(piso.map((p) => [p.estancia_id, p.reloj?.horas ?? null]));
   return {
     piso: conAcomodo(
       lista("piso")
-        .map((i) => ({ ...i, relojHoras: reloj.get(i.ref.id) ?? null }))
+        .map((i) => ({ ...conDx(i), relojHoras: reloj.get(i.ref.id) ?? null }))
         .sort(compararPisoSugerido),
     ),
-    externa: conAcomodo(lista("externa")),
+    externa: conAcomodo(lista("externa").map(conDx)),
     suspendidas: lista("suspendidas").map((i) => ({
-      ...i,
+      ...conDx(i),
       suspension: suspendidas.get(i.ref.id) ?? null,
     })),
   };
+}
+
+/** El complemento del diagnóstico tal como se escribió (las colas de antes ponen el del catálogo). */
+async function leerDiagnosticos(
+  cliente: ClienteSupabase,
+  estancias: string[],
+  cirugias: string[],
+): Promise<Map<string, string>> {
+  const leer = async (tabla: "estancias" | "cirugias", ids: string[]) => {
+    if (!ids.length) return [];
+    const { data } = await cliente.from(tabla).select("id, diagnostico_texto").in("id", ids);
+    return data ?? [];
+  };
+  const filas = await Promise.all([leer("estancias", estancias), leer("cirugias", cirugias)]);
+  const out = new Map<string, string>();
+  for (const f of filas.flat()) {
+    const texto = f.diagnostico_texto?.trim();
+    if (texto) out.set(f.id, texto);
+  }
+  return out;
 }
 
 type Suspension = NonNullable<ItemColaMs["suspension"]>;

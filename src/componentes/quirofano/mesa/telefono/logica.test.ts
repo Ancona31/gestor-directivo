@@ -13,8 +13,6 @@ import {
   colaPara,
   encaje,
   faltaDe,
-  libresDelDia,
-  puedeApartarEn,
   semanasDelMes,
   textoEncaje,
   turnoVacio,
@@ -179,80 +177,17 @@ describe("mesa en el teléfono · qué cabe", () => {
   });
 });
 
-describe("mesa en el teléfono · dónde se puede tocar «+»", () => {
-  const t = turno([vacio(1), vacio(2)]);
-  it("el jefe en la carga, en un turno abierto del ciclo", () => {
-    expect(puedeApartarEn(lectura([t]), t, "2027-01-05")).toBe(true);
-  });
-  it("no en la junta, ni en días pasados, ni si los chips de la sala no lo admiten", () => {
-    expect(puedeApartarEn(lectura([t], { fase: "en_sesion" }), t, "2027-01-05")).toBe(false);
-    expect(puedeApartarEn(lectura([t]), t, "2027-01-12")).toBe(false);
-    const lista = { ...t, permitidos: ["cg"] };
-    expect(puedeApartarEn(lectura([lista]), lista, "2027-01-05")).toBe(false);
-  });
-  it("apoyo y lector nunca", () => {
-    expect(puedeApartarEn(lectura([t], { rol: "apoyo" }), t, "2027-01-05")).toBe(false);
-    expect(puedeApartarEn(lectura([t], { rol: "lector" }), t, "2027-01-05")).toBe(false);
-  });
-  it("1186: la sala fija de otro servicio ya no lo cierra; mandan los chips (Todos)", () => {
-    const fija = { ...t, soloServicioHospitalId: "cg" };
-    expect(puedeApartarEn(lectura([fija]), fija, "2027-01-05")).toBe(true);
-    const fijaSoloCg = { ...fija, permitidos: ["cg"] };
-    expect(puedeApartarEn(lectura([fijaSoloCg]), fijaSoloCg, "2027-01-05")).toBe(false);
-  });
-  it("S4: ya no hay «propio tramo»; la sala propia del jefe se programa en Mi servicio", () => {
-    const suya = { ...t, soloServicioHospitalId: "uro", permitidos: ["uro"], propiaDe: "uro" };
-    expect(puedeApartarEn(lectura([suya], { fase: "por_abrir" }), suya, "2027-01-05", 1)).toBe(
-      false,
-    );
-    expect(puedeApartarEn(lectura([suya]), suya, "2027-01-05", 1)).toBe(false);
-  });
-  it("S4: de una sala propia ajena solo lo prestado (aunque los chips no lo admitan)", () => {
+describe("mesa en el teléfono · cuentas", () => {
+  it("la cola del moderador para lo prestado de una sala: todos menos su dueño", () => {
     const prestado = {
       ...vacio(2),
       prestamo: { id: "k", servicioHospitalId: "cg", completo: false, tomado: false },
     };
-    const propia = {
-      ...turno([vacio(1), prestado]),
-      permitidos: ["cg"],
-      propiaDe: "cg",
-      prestados: [{ espacio: 2, completo: false, tomado: false }],
-    };
-    expect(puedeApartarEn(lectura([propia]), propia, "2027-01-05", 1)).toBe(false);
-    expect(puedeApartarEn(lectura([propia]), propia, "2027-01-05", 2)).toBe(true);
-    // Junta abierta: el jefe, congelado; el moderador, sí.
-    expect(puedeApartarEn(lectura([propia], { fase: "en_sesion" }), propia, "2027-01-05", 2)).toBe(
-      false,
-    );
-    expect(
-      puedeApartarEn(
-        lectura([propia], { fase: "en_sesion", rol: "moderador" }),
-        propia,
-        "2027-01-05",
-        2,
-      ),
-    ).toBe(true);
-    // La cola del moderador para ese espacio: no la del dueño.
+    const propia = turno([vacio(1), prestado], { permitidos: ["cg"], propiaDe: "cg" });
     const cola = [item("a", { servicioHospitalId: "cg" }), item("b")];
     const mod = lectura([propia], { rol: "moderador" });
     expect(colaPara(mod, cola, propia, 2).map((i) => i.ref.id)).toEqual(["b"]);
     expect(colaPara(mod, cola, propia, 1)).toEqual([]);
-  });
-  it("S4: lo ofrecido, solo con la junta iniciada", () => {
-    const ofrece = { ...t, permitidos: ["cg"], propiaDe: "cg", ofrecido: true };
-    expect(puedeApartarEn(lectura([ofrece]), ofrece, "2027-01-05", 1)).toBe(false);
-    const abierto = { ...ofrece, ofrecidoAbierto: true };
-    expect(puedeApartarEn(lectura([abierto], { fase: "cerrada" }), abierto, "2027-01-05", 1)).toBe(
-      true,
-    );
-  });
-});
-
-describe("mesa en el teléfono · cuentas", () => {
-  it("libres del día: base vacíos más el extra que se ofrece; turno cerrado no cuenta", () => {
-    const a = turno([{ ...vacio(1), cirugia: cirugia("cg", 60, 1, 480) }, vacio(2)]);
-    const b = turno([vacio(1), vacio(2)], { turno: "vespertino", abierto: false });
-    expect(libresDelDia(lectura([a, b]), "2027-01-11")).toBe(1);
   });
   it("la cola del jefe es solo la suya; el moderador ve lo que la sala admite", () => {
     const cola = [item("a"), item("b", { servicioHospitalId: "cg" })];

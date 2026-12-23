@@ -10,7 +10,7 @@ import {
 } from "@/lib/navegacion/bloques";
 import { capturaDeLaPeticion, leerQuien } from "../../_piso/datos";
 import { CargandoPiso, MarcoPiso } from "../../_piso/MarcoPiso";
-import { FormularioSolicitud } from "../_externa/FormularioSolicitud";
+import { PantallaSolicitud, TITULO_SOLICITUD } from "../_externa/PantallaSolicitud";
 
 export const metadata: Metadata = { title: "Solicitud de consulta externa" };
 
@@ -24,7 +24,7 @@ export default function PaginaSolicitar() {
   return (
     <Suspense
       fallback={
-        <MarcoPiso activo={RUTA_SOLICITAR_EXTERNA} quien={null}>
+        <MarcoPiso activo={RUTA_SOLICITAR_EXTERNA} quien={null} pantallaCompleta>
           <CargandoPiso titulo="Solicitud de consulta externa" />
         </MarcoPiso>
       }
@@ -39,19 +39,16 @@ async function Contenido() {
   if (!puedeSolicitarExterna(quien.tipo)) redirect(RUTA_QUIROFANO);
   const vigencias = await leerVigenciasExterna(cliente).catch(() => null);
   return (
-    <MarcoPiso activo={RUTA_SOLICITAR_EXTERNA} quien={quien}>
-      <Pantalla
-        titulo="Solicitud de consulta externa"
-        subtitulo="Manda a un paciente a la cola de programación. Solo con el protocolo completo y vigente."
-      >
-        {vigencias ? (
-          <FormularioSolicitud hoy={vigencias.hoy} vigencias={vigencias.vigencias} puedeEnviar />
-        ) : (
+    <MarcoPiso activo={RUTA_SOLICITAR_EXTERNA} quien={quien} pantallaCompleta>
+      {vigencias ? (
+        <PantallaSolicitud hoy={vigencias.hoy} vigencias={vigencias.vigencias} puedeEnviar />
+      ) : (
+        <Pantalla titulo={TITULO_SOLICITUD}>
           <Aviso tono="error" titulo="No se pudo cargar">
             Revisa la conexión y vuelve a intentarlo.
           </Aviso>
-        )}
-      </Pantalla>
+        </Pantalla>
+      )}
     </MarcoPiso>
   );
 }

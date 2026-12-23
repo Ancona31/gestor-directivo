@@ -39,8 +39,6 @@ export interface PropsCirugiasSemana {
   lectura: LecturaMesa;
   hoy: string;
   regreso?: Regreso | null;
-  /** Teléfono: la semana con sus flechas (en pantalla grande van en la barra de la mesa). */
-  semana?: ReactNode;
   /** «Ver en la mesa» (o en «Mi servicio», si es de su sala propia). */
   verEn(c: CirugiaLista): { texto: string; href?: string; alIr?: () => void };
 }
@@ -72,13 +70,7 @@ const ICONO: Record<EstadoLista, NombreIcono> = {
  * día y con nombres: así las manda la base. Filtros por servicio, fecha, sala, turno, cirujano,
  * procedencia y estado; en angosto se abren en una hoja. Lo que no cabe da vuelta, nunca se corta.
  */
-export function CirugiasSemana({
-  lectura,
-  hoy,
-  regreso = null,
-  semana,
-  verEn,
-}: PropsCirugiasSemana) {
+export function CirugiasSemana({ lectura, hoy, regreso = null, verEn }: PropsCirugiasSemana) {
   const [leida, recargar] = useLectura(
     () => leerCirugiasMesaAccion({ lunes: lectura.lunes }).catch(fallaDeAccionCallada),
     true,
@@ -147,7 +139,7 @@ export function CirugiasSemana({
       data-lista-cirugias={mod ? "todos" : "servicio"}
       aria-busy={!lista || undefined}
     >
-      {regreso || semana || todas.length ? (
+      {regreso || todas.length ? (
         <div className="mesa-lista-cab">
           {regreso ? (
             <EnlaceTransicion
@@ -160,7 +152,6 @@ export function CirugiasSemana({
               {regreso.texto}
             </EnlaceTransicion>
           ) : null}
-          {semana}
           {todas.length ? (
             <button
               type="button"

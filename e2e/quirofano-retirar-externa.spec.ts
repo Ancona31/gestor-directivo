@@ -12,6 +12,7 @@ import {
   sembrarJefatura,
   type Jefatura,
 } from "./apoyo/supabase";
+import { quitarSesion } from "./apoyo/sesion";
 
 /**
  * QX · Retirar una solicitud de consulta externa (decisión del jefe, 11 dic; 0891). El médico de
@@ -74,13 +75,13 @@ async function solicitar(j: Jefatura, medico: string, paciente: string): Promise
 }
 
 async function entrarComo(page: Page, j: Jefatura, nombre: string) {
-  await page.context().clearCookies();
+  await quitarSesion(page);
   await page.goto(`/e/${await crearEnlacePersona(j.servicioId, nombre)}`);
   await expect(page).toHaveURL(/\/hoy$/);
 }
 
 async function entrarJefe(page: Page, j: Jefatura) {
-  await page.context().clearCookies();
+  await quitarSesion(page);
   await page.goto("/entrar");
   await page.getByLabel("Correo").fill(j.correo);
   await page.getByLabel("Contraseña").fill(j.contrasena);

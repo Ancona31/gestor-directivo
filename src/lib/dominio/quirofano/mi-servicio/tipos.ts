@@ -132,6 +132,8 @@ export interface ItemColaMs {
   diasEstancia: number | null;
   codigo: string | null;
   complemento: string;
+  /** Complemento del diagnóstico (nunca el nombre del catálogo); null si no se escribió. */
+  diagnostico?: string | null;
   duracionMin: number | null;
   duracionSugeridaMin: number;
   protocolo: ProtocoloMesa;
@@ -165,6 +167,14 @@ export interface DiaMesMs {
   libres: number;
   festivo: string | null;
   publicado: boolean;
+}
+
+/** Un día del Mes con lo ocupado de cada turno (0–100); sin dato, ninguna sala propia lo abre. */
+export interface OcupacionDiaMs {
+  fecha: string;
+  cirugias: number;
+  festivo: string | null;
+  ocupacion: Partial<Record<Turno, number>>;
 }
 
 export type LugarMs = {

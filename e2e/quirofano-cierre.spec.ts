@@ -266,8 +266,12 @@ test.describe("cierre en el teléfono (390)", () => {
       "Falta elegir el tipo de herida.",
     );
     // «Falta:» nombra cada pregunta tal como se lee en la pantalla.
+    await expect(page.locator(".cz-g small")).toHaveText(
+      "Falta: Tipo de herida · Material usado · ¿Cómo sale?",
+    );
+    // En el teléfono lo dice el mismo botón (maqueta de celular, 23-dic).
     await expect(
-      page.getByText("Falta: Tipo de herida · Material usado · ¿Cómo sale?"),
+      page.getByRole("button", { name: "Faltan 3 · sigue: tipo de herida" }),
     ).toBeVisible();
     expect(estadoDe(cirugia)).toBe("programada|-|-");
     await t.toca(
@@ -463,7 +467,7 @@ test.describe("cierre en el teléfono (390)", () => {
       await page.getByRole("button", { name: "Guardar" }).click();
       await expect(quien).toHaveAttribute("data-falta", "");
       await expect(quien.getByRole("alert")).toHaveText("Falta decir quién operó.");
-      await expect(page.getByText("Falta: Quién operó")).toBeVisible();
+      await expect(page.getByRole("button", { name: "Falta: quién operó" })).toBeVisible();
       expect(estadoDe(cirugia)).toBe("programada|-|-");
       await sinColisiones(page, "cierre-quien-opero");
       await page.setViewportSize({ width: 390, height: 844 });

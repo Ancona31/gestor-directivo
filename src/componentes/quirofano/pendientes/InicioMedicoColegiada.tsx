@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { Boton, Hoja, Icono, Notificacion } from "@/componentes/ui";
 import { EnlaceTransicion } from "@/componentes/ui/navegacion-transicion";
 import { RUTA_MI_ACCESO_COLEGIADA } from "@/lib/acceso/colegiada";
@@ -33,6 +33,8 @@ import "./pendientes.css";
 /** La dirección del embudo «Anotar cirugía» y de la mesa de la gente de la colegiada. */
 export const RUTA_ANOTAR = "/colegiada/anotar";
 const RUTA_TABLERO = "/colegiada/tablero";
+/** Ya se abrió la mesa sola en esta visita: al volver con «‹» se queda en su inicio. */
+const YA_ENTRO = "colegiada:mesa-abierta";
 
 type Aviso = { titulo: string; tono: "verde" | "naranja"; deshacer?: () => void; n: number };
 
@@ -42,15 +44,30 @@ type Aviso = { titulo: string; tono: "verde" | "naranja"; deshacer?: () => void;
  * «Pendientes de programar» (las de todo su servicio del hospital) con su detalle al tocar, lo de
  * su servicio «Ya en la mesa» y «Mi acceso». Va en el lugar de Quirófano de la vista de Acceso
  * (sin tocarla): «Mi acceso» lleva a sus piezas, que siguen debajo.
+ *
+ * En el teléfono (maqueta de celular, 22-dic) entra directo a la mesa la primera vez de cada visita
+ * (`directo`: sin avisos por ver); «‹» lo regresa aquí, a sus pendientes y su acceso.
  */
 export function InicioMedicoColegiada({
   datos,
   ciclo,
+  directo = false,
 }: {
   datos: MisPendientes;
   ciclo: EstadoColegiada;
+  directo?: boolean;
 }) {
   const router = useRouter();
+  useEffect(() => {
+    if (!directo || !window.matchMedia("(max-width: 699px)").matches) return;
+    try {
+      if (window.sessionStorage.getItem(YA_ENTRO)) return;
+      window.sessionStorage.setItem(YA_ENTRO, "1");
+    } catch {
+      return; // Sin memoria de la visita no se podría volver aquí: se queda en su inicio.
+    }
+    router.push(RUTA_TABLERO);
+  }, [directo, router]);
   const [, iniciar] = useTransition();
   const [orden, setOrden] = useState<OrdenPendientes>("dias");
   const [verId, setVerId] = useState<string | null>(null);

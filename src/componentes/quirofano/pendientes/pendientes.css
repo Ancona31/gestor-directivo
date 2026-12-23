@@ -1059,3 +1059,18 @@
   min-height: 0;
   overflow-y: auto;
 }
+
+/* Teléfono: primero la mesa, luego anotar; sin la tira de pasos (ya la vio la primera vez, vacío). */
+@media (max-width: 699px) {
+  .qp-acts [data-entrada-mesa] {
+    order: -1;
+  }
+  .qp-pasos {
+    display: none;
+  }
+  .qp-sel {
+    height: 44px;
+    border-radius: 12px;
+    font-size: 15px;
+  }
+}

@@ -4,6 +4,9 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 import { Aviso, Boton, BurbujaIcono, Icono, clasesBoton } from "@/componentes/ui";
 import { EnlaceTransicion } from "@/componentes/ui/navegacion-transicion";
+import { useEsTelefono } from "@/componentes/quirofano";
+import { textoFaltas } from "@/componentes/quirofano/formulario/faltas";
+import { PalabrasEnteras } from "@/componentes/quirofano/PalabrasEnteras";
 import { BuscadorProcedimiento } from "@/componentes/quirofano/BuscadorProcedimiento";
 import { nombreDelCatalogo } from "@/lib/dominio/quirofano/cie";
 import type { CierreBd } from "@/lib/datos/quirofano/cierre";
@@ -22,8 +25,10 @@ import {
   PREGUNTA_CUAL_SE_HIZO,
   PREGUNTA_PLANEADA,
   PASO_MINUTOS,
+  DESTINOS,
   SALIDAS_OPERADO,
   SANGRADO_RAPIDO,
+  conLoPlaneado,
   conCodigo,
   datosCierre,
   datosNoRealizada,
@@ -31,7 +36,10 @@ import {
   estadoInicial,
   faltaSale,
   faltan,
+  faltanEnCorto,
   pideHb,
+  preguntaDe,
+  salioComoSePlaneo,
   sangradoMl,
   textoFalta,
   todoLoPedido,
@@ -49,6 +57,7 @@ import { PreguntasSale } from "./ComoSale";
 import { PreguntaDestino } from "./Destino";
 import { FilasCirugia, TarjetaPlaneada } from "./Planeada";
 import { Pregunta } from "./Pregunta";
+import { Precargado } from "./Precargado";
 import {
   BloqueResultado,
   ReintentarResultado,
@@ -170,6 +179,9 @@ export function FormularioCierre({
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [cambiarCirujano, setCambiarCirujano] = useState(false);
+  // Teléfono, tras «Salió como se planeó»: primero lo que falta y lo demás en renglones que se abren.
+  const [corto, setCorto] = useState(false);
+  const telefono = useEsTelefono();
   const [fin, setFin] = useState<Fin | null>(null);
   const resultado = useResultadoPosquirurgico();
   const clave = useRef<string | null>(null);
@@ -178,6 +190,7 @@ export function FormularioCierre({
     setE(f);
   };
   const lista = faltan(e);
+  const falta = e.realizada === null ? "" : textoFaltas(faltanEnCorto(e));
   const marca = (k: string) => intento && lista.includes(k);
 
   if (fin)
@@ -200,9 +213,13 @@ export function FormularioCierre({
   async function guardar() {
     if (lista.length) {
       setIntento(true);
-      document
-        .querySelector("[data-falta]")
-        ?.scrollIntoView({ behavior: "smooth", block: "center" });
+      // A la que dice el botón, ya marcada (en el teléfono puede estar plegada en «Ya contestado»).
+      const id = preguntaDe(lista[0], e);
+      requestAnimationFrame(() =>
+        document
+          .querySelector(`[data-pregunta="${id}"]`)
+          ?.scrollIntoView({ behavior: "smooth", block: "center" }),
+      );
       return;
     }
     setGuardando(true);
@@ -255,10 +272,443 @@ export function FormularioCierre({
 
   const grupo = GRUPOS_SUSPENSION.find((g) => g.clave === e.grupo) ?? null;
 
+  // Cada pregunta, una vez: el orden cambia en el teléfono tras «Salió como se planeó».
+  const p = {
+    planeada: (
+      <Pregunta
+        titulo={PREGUNTA_PLANEADA}
+        pendiente={
+          e.planeada === null ||
+          (e.planeada === false && (!e.realizadaCie9 || !!errorComplementoRealizada(e)))
+        }
+        falta={
+          marca("cirugía realizada")
+            ? e.planeada === false
+              ? "Falta buscar la cirugía que se hizo."
+              : "Falta decir si se hizo la planeada."
+            : marca("complemento de la cirugía realizada")
+              ? errorComplementoRealizada(e)
+              : null
+        }
+        id="planeada"
+      >
+        <TarjetaPlaneada
+          procedimiento={planeada}
+          diagnostico={c.diagnostico || c.diagnostico_cie10 ? `Dx ${diagnostico}` : ""}
+        />
+        <SiNo
+          etiqueta={PREGUNTA_PLANEADA}
+          si="Sí, esa"
+          no="No, fue otra"
+          valor={e.planeada}
+          alElegir={(v) =>
+            cambiar((x) => ({ ...x, planeada: v, realizadaCie9: v ? null : x.realizadaCie9 }))
+          }
+        />
+        {e.planeada === false ? (
+          <div className="cz-otra" data-cual-se-hizo="">
+            <h4 className="cz-qt">{PREGUNTA_CUAL_SE_HIZO}</h4>
+            <div className="cz-grp p-3">
+              <BuscadorProcedimiento
+                precargarComplemento={false}
+                buscar={buscarCie9Cierre}
+                codigo={
+                  e.realizadaCie9
+                    ? {
+                        codigo: e.realizadaCie9.codigo,
+                        descripcion: e.realizadaCie9.descripcion ?? "",
+                      }
+                    : null
+                }
+                texto={e.realizadaCie9?.texto ?? ""}
+                maxTexto={300}
+                error={
+                  (marca("complemento de la cirugía realizada") && errorComplementoRealizada(e)) ||
+                  undefined
+                }
+                autoFocus
+                alCambiar={(v) =>
+                  cambiar((x) => ({
+                    ...x,
+                    realizadaCie9: v.codigo
+                      ? {
+                          codigo: v.codigo.codigo,
+                          texto: v.texto,
+                          descripcion: nombreDelCatalogo(v.codigo),
+                        }
+                      : null,
+                  }))
+                }
+              />
+            </div>
+          </div>
+        ) : null}
+      </Pregunta>
+    ),
+    complicaciones: (
+      <Pregunta
+        titulo="Complicaciones"
+        pendiente={e.complicaciones === null}
+        falta={
+          marca("complicaciones")
+            ? e.complicaciones
+              ? "Escribe cuál complicación."
+              : "Falta decir si hubo complicaciones."
+            : null
+        }
+        id="complicaciones"
+      >
+        <SiNo
+          etiqueta="Complicaciones"
+          valor={e.complicaciones}
+          noPrimero
+          alElegir={(v) => cambiar((x) => ({ ...x, complicaciones: v }))}
+        />
+        {e.complicaciones ? (
+          <div className="cz-grp mt-2">
+            <div className="cz-set">
+              <input
+                className="cz-in"
+                value={e.complicacionesTexto}
+                maxLength={300}
+                placeholder="Cuál, en pocas palabras"
+                aria-label="Cuál complicación"
+                onChange={(ev) => cambiar((x) => ({ ...x, complicacionesTexto: ev.target.value }))}
+              />
+            </div>
+          </div>
+        ) : null}
+      </Pregunta>
+    ),
+    sangrado: (
+      <Pregunta
+        titulo="Sangrado"
+        nota={pideHb(sangrado) ? "se pedirá Hb de control" : undefined}
+        pendiente={sangrado === null}
+        falta={marca("sangrado") ? "Falta el sangrado." : null}
+        id="sangrado"
+      >
+        <div className="cz-quick" role="group" aria-label="Sangrado">
+          {SANGRADO_RAPIDO.map((v) => (
+            <button
+              key={v}
+              type="button"
+              aria-pressed={e.sangrado === v}
+              onClick={() => cambiar((x) => ({ ...x, sangrado: v }))}
+            >
+              {v} ml
+            </button>
+          ))}
+          <button
+            type="button"
+            aria-pressed={e.sangrado === "otro"}
+            onClick={() => cambiar((x) => ({ ...x, sangrado: "otro" }))}
+          >
+            Otro
+          </button>
+        </div>
+        {e.sangrado === "otro" ? (
+          <div className="cz-grp mt-2">
+            <label className="cz-set">
+              <span className="cz-k">Mililitros</span>
+              <input
+                className="cz-in cz-num"
+                inputMode="numeric"
+                autoFocus
+                value={e.sangradoOtro}
+                aria-label="Sangrado en mililitros"
+                onChange={(ev) =>
+                  cambiar((x) => ({ ...x, sangradoOtro: ev.target.value.replace(/\D/g, "") }))
+                }
+              />
+            </label>
+          </div>
+        ) : null}
+      </Pregunta>
+    ),
+    horas: (
+      <Pregunta
+        titulo="Entrada y salida de quirófano"
+        nota={
+          c.inicio ? (
+            <span className="cz-pre">
+              <Icono nombre="reloj" tamano={13} />
+              precargadas con la hora programada
+            </span>
+          ) : undefined
+        }
+        falta={marca("horas") ? "La salida debe ser después de la entrada." : null}
+        id="horas"
+      >
+        <div className="cz-hrs">
+          {(["entrada", "salida"] as const).map((k) => (
+            <div className="cz-hr" key={k}>
+              <span>{k === "entrada" ? "Entró" : "Salió"}</span>
+              <div className="cz-stp">
+                <button
+                  type="button"
+                  aria-label={`${k === "entrada" ? "Entrada" : "Salida"}: ${PASO_MINUTOS} minutos antes`}
+                  onClick={() => cambiar((x) => ({ ...x, [k]: x[k] - PASO_MINUTOS * 60_000 }))}
+                >
+                  −
+                </button>
+                <b data-hora={k}>{hora(e[k], c.zona)}</b>
+                <button
+                  type="button"
+                  aria-label={`${k === "entrada" ? "Entrada" : "Salida"}: ${PASO_MINUTOS} minutos después`}
+                  onClick={() => cambiar((x) => ({ ...x, [k]: x[k] + PASO_MINUTOS * 60_000 }))}
+                >
+                  +
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </Pregunta>
+    ),
+    cirujano: (
+      <Pregunta
+        titulo={
+          <>
+            Quién operó
+            <BurbujaIcono titulo="Quién operó" texto={AYUDA_CIRUJANO}>
+              <Icono nombre="pregunta" tamano={18} />
+            </BurbujaIcono>
+          </>
+        }
+        nota={
+          cirujano && e.cirujanoId === c.cirujano_id ? (
+            <span className="cz-pre">precargado</span>
+          ) : undefined
+        }
+        pendiente={!cirujano}
+        falta={marca("quién operó") ? "Falta decir quién operó." : null}
+        id="cirujano"
+      >
+        <div className="cz-grp">
+          {cirujano ? (
+            <div className="cz-set">
+              <span className="cz-k">{cirujano}</span>
+              <Boton
+                variante="plano"
+                tamano="compacto"
+                onClick={() => setCambiarCirujano((v) => !v)}
+              >
+                {cambiarCirujano ? "Listo" : "Cambiar"}
+              </Boton>
+            </div>
+          ) : null}
+          {!c.cirujanos.length ? (
+            <div className="cz-set">
+              <span className="cz-k text-texto-secundario">
+                No hay médicos en la lista. El jefe del servicio los da de alta.
+              </span>
+            </div>
+          ) : cambiarCirujano || !cirujano ? (
+            <div className="cz-set">
+              <div className="cz-quick" role="group" aria-label="Quién operó">
+                {c.cirujanos.map((x) => (
+                  <button
+                    key={x.id}
+                    type="button"
+                    aria-pressed={e.cirujanoId === x.id}
+                    onClick={() => {
+                      cambiar((y) => ({ ...y, cirujanoId: x.id }));
+                      setCambiarCirujano(false);
+                    }}
+                  >
+                    {x.nombre}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
+        </div>
+      </Pregunta>
+    ),
+    mayor: (
+      <Pregunta titulo="Cirugía mayor" nota={<span className="cz-pre">precargada</span>}>
+        <SiNo
+          etiqueta="Cirugía mayor"
+          valor={e.mayor}
+          si="Mayor"
+          no="Menor"
+          alElegir={(v) => cambiar((x) => ({ ...x, mayor: v }))}
+        />
+      </Pregunta>
+    ),
+    herida: (
+      <Pregunta
+        titulo={
+          <>
+            Tipo de herida
+            <BurbujaIcono titulo="Tipo de herida" texto={AYUDA_HERIDA}>
+              <Icono nombre="pregunta" tamano={18} />
+            </BurbujaIcono>
+          </>
+        }
+        nota="siempre se elige"
+        pendiente={e.herida === null}
+        falta={marca("tipo de herida") ? "Falta elegir el tipo de herida." : null}
+        id="herida"
+      >
+        <div className="cz-yn" role="group" aria-label="Tipo de herida">
+          {HERIDAS.map((h) => (
+            <button
+              key={h.clave}
+              type="button"
+              aria-pressed={e.herida === h.clave}
+              onClick={() => cambiar((x) => ({ ...x, herida: h.clave }))}
+            >
+              {h.texto}
+            </button>
+          ))}
+        </div>
+      </Pregunta>
+    ),
+    material: (
+      <Pregunta
+        titulo="Material usado"
+        nota={e.material.length ? undefined : undefined}
+        pendiente={e.material.length > 0 && !e.material.some((m) => m.usado)}
+        falta={marca("material usado") ? "Falta palomear el material usado." : null}
+        id="material"
+      >
+        {e.material.length ? (
+          <>
+            <div className="cz-grp">
+              {e.material.map((m, i) => (
+                <div className="cz-mr" key={i}>
+                  <button
+                    type="button"
+                    className="cz-mk"
+                    role="checkbox"
+                    aria-checked={m.usado}
+                    aria-label={`Usé ${m.descripcion}`}
+                    onClick={() =>
+                      cambiar((x) => ({
+                        ...x,
+                        material: x.material.map((y, j) =>
+                          j === i
+                            ? { ...y, usado: !y.usado, cantidad: y.cantidad || y.pedido || 1 }
+                            : y,
+                        ),
+                      }))
+                    }
+                  >
+                    {m.usado ? <Icono nombre="cheque" tamano={16} /> : null}
+                  </button>
+                  <span className="cz-d">
+                    {m.descripcion}
+                    <small>{[m.clave, `pedido ${m.pedido}`].filter(Boolean).join(" · ")}</small>
+                  </span>
+                  <div className="cz-stp cz-chico">
+                    <button
+                      type="button"
+                      aria-label={`${m.descripcion}: uno menos`}
+                      disabled={m.cantidad <= 0}
+                      onClick={() =>
+                        cambiar((x) => ({
+                          ...x,
+                          material: x.material.map((y, j) =>
+                            j === i
+                              ? {
+                                  ...y,
+                                  cantidad: Math.max(0, y.cantidad - 1),
+                                  usado: y.cantidad - 1 > 0,
+                                }
+                              : y,
+                          ),
+                        }))
+                      }
+                    >
+                      −
+                    </button>
+                    <b>{m.cantidad}</b>
+                    <button
+                      type="button"
+                      aria-label={`${m.descripcion}: uno más`}
+                      disabled={m.cantidad >= 999}
+                      onClick={() =>
+                        cambiar((x) => ({
+                          ...x,
+                          material: x.material.map((y, j) =>
+                            j === i ? { ...y, cantidad: y.cantidad + 1, usado: true } : y,
+                          ),
+                        }))
+                      }
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="cz-yn cz-1 mt-2">
+              <button
+                type="button"
+                aria-pressed={todoLoPedido(e)}
+                onClick={() =>
+                  cambiar((x) => ({
+                    ...x,
+                    material: x.material.map((y) => ({
+                      ...y,
+                      usado: true,
+                      cantidad: y.pedido,
+                    })),
+                  }))
+                }
+              >
+                Usé todo lo pedido
+              </button>
+            </div>
+          </>
+        ) : (
+          <div className="cz-grp">
+            <div className="cz-set">
+              <span className="cz-k text-texto-secundario">
+                No se pidió material de osteosíntesis.
+              </span>
+            </div>
+          </div>
+        )}
+      </Pregunta>
+    ),
+    aqui:
+      c.externa?.situacion === "aqui" ? (
+        <Aviso
+          tono="info"
+          titulo={c.cama ? `Ya está internado, cama ${c.cama}` : "Ya está internado"}
+          className="mt-4"
+        >
+          La cirugía queda en ese ingreso. No se crea otro.
+        </Aviso>
+      ) : null,
+    resultado: e.internado ? <BloqueResultado r={resultado} /> : null,
+    sale: e.internado ? (
+      <PreguntasSale
+        valor={e}
+        marca={intento ? faltaSale(e) : null}
+        alCambiar={(v) => cambiar((x) => ({ ...x, ...v }))}
+      />
+    ) : null,
+    destino:
+      e.pideDestino && c.externa ? (
+        <PreguntaDestino
+          valor={e}
+          externa={c.externa}
+          marca={marca}
+          alCambiar={(v) => cambiar((x) => ({ ...x, ...v }))}
+        />
+      ) : null,
+  };
+
   return (
     <div className="cz" data-cierre={c.cirugia_id}>
       <header className="cz-top">
-        <b>{c.paciente}</b>
+        <b>
+          <PalabrasEnteras texto={c.paciente} />
+        </b>
         <small>
           {[
             c.origen === "urgencia" ? "Urgencia" : c.sala,
@@ -275,6 +725,30 @@ export function FormularioCierre({
         </Aviso>
       ) : null}
 
+      {c.cerrable ? (
+        <button
+          type="button"
+          className="cz-plan-ok"
+          aria-pressed={salioComoSePlaneo(e)}
+          onClick={() => {
+            cambiar(conLoPlaneado);
+            setIntento(false);
+            setCorto(true);
+          }}
+          data-como-se-planeo=""
+        >
+          <span>
+            Salió como se planeó
+            <small>
+              {c.material.length
+                ? "Sin complicaciones y con lo pedido"
+                : "La cirugía planeada, sin complicaciones"}
+            </small>
+          </span>
+          {salioComoSePlaneo(e) ? <Icono nombre="cheque" tamano={20} grosor={2.6} /> : null}
+        </button>
+      ) : null}
+
       <Pregunta
         titulo="¿Se operó?"
         pendiente={e.realizada === null}
@@ -286,437 +760,95 @@ export function FormularioCierre({
           no="No se operó"
           valor={e.realizada}
           siDeshabilitado={!c.cerrable}
-          alElegir={(v) => cambiar((x) => ({ ...x, realizada: v }))}
+          alElegir={(v) => {
+            setCorto(false);
+            cambiar((x) => ({ ...x, realizada: v }));
+          }}
         />
       </Pregunta>
 
-      {e.realizada ? (
+      {!e.realizada ? null : corto && telefono ? (
         <>
-          <Pregunta
-            titulo={PREGUNTA_PLANEADA}
-            pendiente={
-              e.planeada === null ||
-              (e.planeada === false && (!e.realizadaCie9 || !!errorComplementoRealizada(e)))
-            }
-            falta={
-              marca("cirugía realizada")
-                ? e.planeada === false
-                  ? "Falta buscar la cirugía que se hizo."
-                  : "Falta decir si se hizo la planeada."
-                : marca("complemento de la cirugía realizada")
-                  ? errorComplementoRealizada(e)
-                  : null
-            }
-            id="planeada"
-          >
-            <TarjetaPlaneada
-              procedimiento={planeada}
-              diagnostico={c.diagnostico || c.diagnostico_cie10 ? `Dx ${diagnostico}` : ""}
-            />
-            <SiNo
-              etiqueta={PREGUNTA_PLANEADA}
-              si="Sí, esa"
-              no="No, fue otra"
-              valor={e.planeada}
-              alElegir={(v) =>
-                cambiar((x) => ({ ...x, planeada: v, realizadaCie9: v ? null : x.realizadaCie9 }))
-              }
-            />
-            {e.planeada === false ? (
-              <div className="cz-otra" data-cual-se-hizo="">
-                <h4 className="cz-qt">{PREGUNTA_CUAL_SE_HIZO}</h4>
-                <div className="cz-grp p-3">
-                  <BuscadorProcedimiento
-                    precargarComplemento={false}
-                    buscar={buscarCie9Cierre}
-                    codigo={
-                      e.realizadaCie9
-                        ? {
-                            codigo: e.realizadaCie9.codigo,
-                            descripcion: e.realizadaCie9.descripcion ?? "",
-                          }
-                        : null
-                    }
-                    texto={e.realizadaCie9?.texto ?? ""}
-                    maxTexto={300}
-                    error={
-                      (marca("complemento de la cirugía realizada") &&
-                        errorComplementoRealizada(e)) ||
-                      undefined
-                    }
-                    autoFocus
-                    alCambiar={(v) =>
-                      cambiar((x) => ({
-                        ...x,
-                        realizadaCie9: v.codigo
-                          ? {
-                              codigo: v.codigo.codigo,
-                              texto: v.texto,
-                              descripcion: nombreDelCatalogo(v.codigo),
-                            }
-                          : null,
-                      }))
-                    }
-                  />
-                </div>
-              </div>
-            ) : null}
-          </Pregunta>
-
-          <Pregunta
-            titulo="Complicaciones"
-            pendiente={e.complicaciones === null}
-            falta={
-              marca("complicaciones")
-                ? e.complicaciones
-                  ? "Escribe cuál complicación."
-                  : "Falta decir si hubo complicaciones."
-                : null
-            }
-            id="complicaciones"
-          >
-            <SiNo
-              etiqueta="Complicaciones"
-              valor={e.complicaciones}
-              noPrimero
-              alElegir={(v) => cambiar((x) => ({ ...x, complicaciones: v }))}
-            />
-            {e.complicaciones ? (
-              <div className="cz-grp mt-2">
-                <div className="cz-set">
-                  <input
-                    className="cz-in"
-                    value={e.complicacionesTexto}
-                    maxLength={300}
-                    placeholder="Cuál, en pocas palabras"
-                    aria-label="Cuál complicación"
-                    onChange={(ev) =>
-                      cambiar((x) => ({ ...x, complicacionesTexto: ev.target.value }))
-                    }
-                  />
-                </div>
-              </div>
-            ) : null}
-          </Pregunta>
-
-          <Pregunta
-            titulo="Sangrado"
-            nota={pideHb(sangrado) ? "se pedirá Hb de control" : undefined}
-            pendiente={sangrado === null}
-            falta={marca("sangrado") ? "Falta el sangrado." : null}
-            id="sangrado"
-          >
-            <div className="cz-quick" role="group" aria-label="Sangrado">
-              {SANGRADO_RAPIDO.map((v) => (
-                <button
-                  key={v}
-                  type="button"
-                  aria-pressed={e.sangrado === v}
-                  onClick={() => cambiar((x) => ({ ...x, sangrado: v }))}
-                >
-                  {v} ml
-                </button>
-              ))}
-              <button
-                type="button"
-                aria-pressed={e.sangrado === "otro"}
-                onClick={() => cambiar((x) => ({ ...x, sangrado: "otro" }))}
-              >
-                Otro
-              </button>
-            </div>
-            {e.sangrado === "otro" ? (
-              <div className="cz-grp mt-2">
-                <label className="cz-set">
-                  <span className="cz-k">Mililitros</span>
-                  <input
-                    className="cz-in cz-num"
-                    inputMode="numeric"
-                    autoFocus
-                    value={e.sangradoOtro}
-                    aria-label="Sangrado en mililitros"
-                    onChange={(ev) =>
-                      cambiar((x) => ({ ...x, sangradoOtro: ev.target.value.replace(/\D/g, "") }))
-                    }
-                  />
-                </label>
-              </div>
-            ) : null}
-          </Pregunta>
-
-          <Pregunta
-            titulo="Entrada y salida de quirófano"
-            nota={
-              c.inicio ? (
-                <span className="cz-pre">
-                  <Icono nombre="reloj" tamano={13} />
-                  precargadas con la hora programada
-                </span>
-              ) : undefined
-            }
-            falta={marca("horas") ? "La salida debe ser después de la entrada." : null}
-            id="horas"
-          >
-            <div className="cz-hrs">
-              {(["entrada", "salida"] as const).map((k) => (
-                <div className="cz-hr" key={k}>
-                  <span>{k === "entrada" ? "Entró" : "Salió"}</span>
-                  <div className="cz-stp">
-                    <button
-                      type="button"
-                      aria-label={`${k === "entrada" ? "Entrada" : "Salida"}: ${PASO_MINUTOS} minutos antes`}
-                      onClick={() => cambiar((x) => ({ ...x, [k]: x[k] - PASO_MINUTOS * 60_000 }))}
-                    >
-                      −
-                    </button>
-                    <b data-hora={k}>{hora(e[k], c.zona)}</b>
-                    <button
-                      type="button"
-                      aria-label={`${k === "entrada" ? "Entrada" : "Salida"}: ${PASO_MINUTOS} minutos después`}
-                      onClick={() => cambiar((x) => ({ ...x, [k]: x[k] + PASO_MINUTOS * 60_000 }))}
-                    >
-                      +
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </Pregunta>
-
-          <Pregunta
-            titulo={
-              <>
-                Quién operó
-                <BurbujaIcono titulo="Quién operó" texto={AYUDA_CIRUJANO}>
-                  <Icono nombre="pregunta" tamano={18} />
-                </BurbujaIcono>
-              </>
-            }
-            nota={
-              cirujano && e.cirujanoId === c.cirujano_id ? (
-                <span className="cz-pre">precargado</span>
-              ) : undefined
-            }
-            pendiente={!cirujano}
-            falta={marca("quién operó") ? "Falta decir quién operó." : null}
-            id="cirujano"
-          >
-            <div className="cz-grp">
-              {cirujano ? (
-                <div className="cz-set">
-                  <span className="cz-k">{cirujano}</span>
-                  <Boton
-                    variante="plano"
-                    tamano="compacto"
-                    onClick={() => setCambiarCirujano((v) => !v)}
-                  >
-                    {cambiarCirujano ? "Listo" : "Cambiar"}
-                  </Boton>
-                </div>
-              ) : null}
-              {!c.cirujanos.length ? (
-                <div className="cz-set">
-                  <span className="cz-k text-texto-secundario">
-                    No hay médicos en la lista. El jefe del servicio los da de alta.
-                  </span>
-                </div>
-              ) : cambiarCirujano || !cirujano ? (
-                <div className="cz-set">
-                  <div className="cz-quick" role="group" aria-label="Quién operó">
-                    {c.cirujanos.map((x) => (
-                      <button
-                        key={x.id}
-                        type="button"
-                        aria-pressed={e.cirujanoId === x.id}
-                        onClick={() => {
-                          cambiar((y) => ({ ...y, cirujanoId: x.id }));
-                          setCambiarCirujano(false);
-                        }}
-                      >
-                        {x.nombre}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ) : null}
-            </div>
-          </Pregunta>
-
-          <Pregunta titulo="Cirugía mayor" nota={<span className="cz-pre">precargada</span>}>
-            <SiNo
-              etiqueta="Cirugía mayor"
-              valor={e.mayor}
-              si="Mayor"
-              no="Menor"
-              alElegir={(v) => cambiar((x) => ({ ...x, mayor: v }))}
-            />
-          </Pregunta>
-
-          <Pregunta
-            titulo={
-              <>
-                Tipo de herida
-                <BurbujaIcono titulo="Tipo de herida" texto={AYUDA_HERIDA}>
-                  <Icono nombre="pregunta" tamano={18} />
-                </BurbujaIcono>
-              </>
-            }
-            nota="siempre se elige"
-            pendiente={e.herida === null}
-            falta={marca("tipo de herida") ? "Falta elegir el tipo de herida." : null}
-            id="herida"
-          >
-            <div className="cz-yn" role="group" aria-label="Tipo de herida">
-              {HERIDAS.map((h) => (
-                <button
-                  key={h.clave}
-                  type="button"
-                  aria-pressed={e.herida === h.clave}
-                  onClick={() => cambiar((x) => ({ ...x, herida: h.clave }))}
-                >
-                  {h.texto}
-                </button>
-              ))}
-            </div>
-          </Pregunta>
-
-          <Pregunta
-            titulo="Material usado"
-            nota={e.material.length ? undefined : undefined}
-            pendiente={e.material.length > 0 && !e.material.some((m) => m.usado)}
-            falta={marca("material usado") ? "Falta palomear el material usado." : null}
-            id="material"
-          >
-            {e.material.length ? (
-              <>
-                <div className="cz-grp">
-                  {e.material.map((m, i) => (
-                    <div className="cz-mr" key={i}>
-                      <button
-                        type="button"
-                        className="cz-mk"
-                        role="checkbox"
-                        aria-checked={m.usado}
-                        aria-label={`Usé ${m.descripcion}`}
-                        onClick={() =>
-                          cambiar((x) => ({
-                            ...x,
-                            material: x.material.map((y, j) =>
-                              j === i
-                                ? { ...y, usado: !y.usado, cantidad: y.cantidad || y.pedido || 1 }
-                                : y,
-                            ),
-                          }))
-                        }
-                      >
-                        {m.usado ? <Icono nombre="cheque" tamano={16} /> : null}
-                      </button>
-                      <span className="cz-d">
-                        {m.descripcion}
-                        <small>{[m.clave, `pedido ${m.pedido}`].filter(Boolean).join(" · ")}</small>
-                      </span>
-                      <div className="cz-stp cz-chico">
-                        <button
-                          type="button"
-                          aria-label={`${m.descripcion}: uno menos`}
-                          disabled={m.cantidad <= 0}
-                          onClick={() =>
-                            cambiar((x) => ({
-                              ...x,
-                              material: x.material.map((y, j) =>
-                                j === i
-                                  ? {
-                                      ...y,
-                                      cantidad: Math.max(0, y.cantidad - 1),
-                                      usado: y.cantidad - 1 > 0,
-                                    }
-                                  : y,
-                              ),
-                            }))
-                          }
-                        >
-                          −
-                        </button>
-                        <b>{m.cantidad}</b>
-                        <button
-                          type="button"
-                          aria-label={`${m.descripcion}: uno más`}
-                          disabled={m.cantidad >= 999}
-                          onClick={() =>
-                            cambiar((x) => ({
-                              ...x,
-                              material: x.material.map((y, j) =>
-                                j === i ? { ...y, cantidad: y.cantidad + 1, usado: true } : y,
-                              ),
-                            }))
-                          }
-                        >
-                          +
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-                <div className="cz-yn cz-1 mt-2">
-                  <button
-                    type="button"
-                    aria-pressed={todoLoPedido(e)}
-                    onClick={() =>
-                      cambiar((x) => ({
-                        ...x,
-                        material: x.material.map((y) => ({
-                          ...y,
-                          usado: true,
-                          cantidad: y.pedido,
-                        })),
-                      }))
-                    }
-                  >
-                    Usé todo lo pedido
-                  </button>
-                </div>
-              </>
-            ) : (
-              <div className="cz-grp">
-                <div className="cz-set">
-                  <span className="cz-k text-texto-secundario">
-                    No se pidió material de osteosíntesis.
-                  </span>
-                </div>
-              </div>
-            )}
-          </Pregunta>
-
-          {c.externa?.situacion === "aqui" ? (
-            <Aviso
-              tono="info"
-              titulo={c.cama ? `Ya está internado, cama ${c.cama}` : "Ya está internado"}
-              className="mt-4"
-            >
-              La cirugía queda en ese ingreso. No se crea otro.
-            </Aviso>
-          ) : null}
-
-          {e.internado ? <BloqueResultado r={resultado} /> : null}
-
-          {e.internado ? (
-            <PreguntasSale
-              valor={e}
-              marca={intento ? faltaSale(e) : null}
-              alCambiar={(v) => cambiar((x) => ({ ...x, ...v }))}
-            />
-          ) : null}
-
-          {e.pideDestino && c.externa ? (
-            <PreguntaDestino
-              valor={e}
-              externa={c.externa}
-              marca={marca}
-              alCambiar={(v) => cambiar((x) => ({ ...x, ...v }))}
-            />
-          ) : null}
+          {cirujano ? null : p.cirujano}
+          {p.sangrado}
+          {p.herida}
+          {p.aqui}
+          {p.resultado}
+          {p.sale}
+          {e.pideDestino && !c.externa?.sugerido ? p.destino : null}
+          <Precargado
+            filas={[
+              {
+                clave: "planeada",
+                k: "Cirugía",
+                v: e.planeada ? planeada || "La planeada" : "Fue otra",
+                cuerpo: p.planeada,
+                abierta: marca("cirugía realizada") || marca("complemento de la cirugía realizada"),
+              },
+              {
+                clave: "complicaciones",
+                k: "Complicaciones",
+                v: e.complicaciones ? e.complicacionesTexto || "Sí" : "No",
+                cuerpo: p.complicaciones,
+                abierta: marca("complicaciones"),
+              },
+              {
+                clave: "horas",
+                k: "Entró y salió",
+                v: `${hora(e.entrada, c.zona)}–${hora(e.salida, c.zona)}`,
+                cuerpo: p.horas,
+                abierta: marca("horas"),
+              },
+              ...(cirujano
+                ? [{ clave: "cirujano", k: "Operó", v: cirujano, cuerpo: p.cirujano }]
+                : []),
+              {
+                clave: "mayor",
+                k: "Tipo de cirugía",
+                v: e.mayor ? "Mayor" : "Menor",
+                cuerpo: p.mayor,
+              },
+              {
+                clave: "material",
+                k: "Material",
+                v: !e.material.length
+                  ? "No se pidió"
+                  : todoLoPedido(e)
+                    ? "Como se pidió"
+                    : `${e.material.filter((m) => m.usado).length} de ${e.material.length}`,
+                cuerpo: p.material,
+                abierta: marca("material usado"),
+              },
+              ...(e.pideDestino && c.externa?.sugerido
+                ? [
+                    {
+                      clave: "destino",
+                      k: "A dónde va",
+                      v: DESTINOS.find((d) => d.clave === e.destino)?.texto ?? "Por elegir",
+                      cuerpo: p.destino,
+                      abierta: marca("a dónde va") || marca("hora de la defunción"),
+                    },
+                  ]
+                : []),
+            ]}
+          />
         </>
-      ) : null}
+      ) : (
+        <>
+          {p.planeada}
+          {p.complicaciones}
+          {p.sangrado}
+          {p.horas}
+          {p.cirujano}
+          {p.mayor}
+          {p.herida}
+          {p.material}
+          {p.aqui}
+          {p.resultado}
+          {p.sale}
+          {p.destino}
+        </>
+      )}
 
       {e.realizada === false ? (
         <>
@@ -857,12 +989,17 @@ export function FormularioCierre({
           tamano="grande"
           ancho="completo"
           disabled={e.realizada === null || guardando}
+          className={falta ? "cz-guardar cz-falta" : "cz-guardar"}
           cargando={guardando}
           onClick={() => void guardar()}
         >
-          Guardar
+          <span className="max-md:hidden">Guardar</span>
+          <span className="md:hidden">
+            {falta ? <span className="sr-only">Guardar. </span> : null}
+            {falta || "Guardar"}
+          </span>
         </Boton>
-        <small>
+        <small className={falta && !resultado.subiendo ? "cz-en-grande" : undefined}>
           {resultado.subiendo
             ? `Guardando las fotos del resultado… ${Math.round(resultado.progreso * 100)}%`
             : lista.length && e.realizada !== null

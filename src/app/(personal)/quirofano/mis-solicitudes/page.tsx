@@ -54,7 +54,9 @@ async function Contenido() {
             className={clasesBoton({ variante: "tintado", tamano: "compacto" }) + " gap-1 px-3.5"}
           >
             <Icono nombre="mas" tamano={17} />
-            Nueva solicitud
+            <span>
+              Nueva<span className="max-md:sr-only"> solicitud</span>
+            </span>
           </EnlaceTransicion>
         }
       >
@@ -64,6 +66,7 @@ async function Contenido() {
             hoy={vigencias.hoy}
             espera={vigencias.espera}
             prolongada={vigencias.prolongada}
+            vigencias={vigencias.vigencias}
             zona={vigencias.zona}
           />
         ) : (

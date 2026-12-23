@@ -20,6 +20,7 @@ import {
   sembrarJefatura,
   type Jefatura,
 } from "./apoyo/supabase";
+import { quitarSesion } from "./apoyo/sesion";
 
 // Q2B · Solicitud de consulta externa (plan técnico §7.3): el médico de base manda a un paciente a
 // la cola con el protocolo completo y vigente; lo que falta o venció se dice en llano; los archivos
@@ -52,13 +53,13 @@ function haceDias(dias: number): string {
 }
 
 async function entrarComo(page: Page, j: Jefatura, nombre: string) {
-  await page.context().clearCookies();
+  await quitarSesion(page);
   await page.goto(`/e/${await crearEnlacePersona(j.servicioId, nombre)}`);
   await expect(page).toHaveURL(/\/hoy$/);
 }
 
 async function entrarJefe(page: Page, j: Jefatura) {
-  await page.context().clearCookies();
+  await quitarSesion(page);
   await page.goto("/entrar");
   await page.getByLabel("Correo").fill(j.correo);
   await page.getByLabel("Contraseña").fill(j.contrasena);
@@ -92,13 +93,35 @@ async function eleccion(page: Page, grupo: string, opcion: string) {
   await expect(grupoLoc.getByRole("radio", { name: opcion, exact: true })).toBeChecked();
 }
 
+/** En el teléfono el formulario va en tres pasos (maqueta de celular, 23-dic); en grande, entero. */
+async function irAPaso(page: Page, paso: 0 | 1 | 2) {
+  await expect(page.locator("[data-formulario-externa]")).toBeVisible();
+  const boton = page.locator(`[data-paso="${paso}"]`);
+  if (!(await boton.isVisible())) return;
+  await expect(async () => {
+    await boton.click();
+    await expect(boton).toHaveAttribute("aria-current", "step", { timeout: 500 });
+  }).toPass();
+}
+
+/** En el teléfono los archivos de un punto se adjuntan desde un solo botón, en su hoja. */
+async function abrirAdjuntar(page: Page, punto: "laboratorios" | "vpo" | "vpa") {
+  const boton = page.locator(`[data-adjuntar="${punto}"]`);
+  if (!(await boton.count())) return;
+  await boton.click();
+  await expect(page.locator(`[data-subir="${punto}"] [data-elegir="pdf"]`)).toBeVisible();
+  await page.waitForTimeout(400);
+}
+
 /** Llena todo menos el protocolo. */
 async function llenarSinProtocolo(page: Page, nss: string, nombre: string) {
+  await irAPaso(page, 0);
   await page.locator('[data-campo="nss"]').fill(nss);
   await page.locator('[data-campo="agregado"]').fill("1m1985or");
   // La edad se propone con el año del agregado.
   await expect(page.locator('[data-campo="edad"]')).not.toHaveValue("");
   await page.locator('[data-campo="nombre"]').fill(nombre);
+  await irAPaso(page, 1);
   await elegirCie(page, "CIE-10", "fractura radio", "S52");
   await eleccion(page, "¿De qué lado?", "Derecho");
   await elegirCie(page, "CIE-9", "reduccion abierta radio", "79.");
@@ -109,11 +132,14 @@ async function llenarSinProtocolo(page: Page, nss: string, nombre: string) {
   await page.locator('[data-campo="inicio-incapacidad"]').fill(haceDias(132));
   await eleccion(page, "Prioridad", "Prioritario");
   await eleccion(page, "Ruta", "Ambulatoria");
+  await irAPaso(page, 2);
 }
 
 async function palomear(page: Page, punto: "laboratorios" | "vpo" | "vpa", fecha: string) {
   const fila = page.locator(`[data-punto="${punto}"]`);
-  await fila.getByRole("checkbox").click();
+  // En el teléfono poner la fecha ya es palomearlo.
+  const palomita = fila.getByRole("checkbox");
+  if (await palomita.count()) await palomita.click();
   await fila.locator(`[data-fecha="${punto}"]`).fill(fecha);
 }
 
@@ -158,7 +184,10 @@ for (const tamano of [
       }
       await expect(page).toHaveURL(/\/quirofano\/solicitar$/);
       await expect(
-        page.getByRole("heading", { level: 1, name: "Solicitud de consulta externa" }),
+        page.getByRole("heading", {
+          level: 1,
+          name: tamano.telefono ? "Solicitar cirugía" : "Solicitud de consulta externa",
+        }),
       ).toBeVisible();
       await expect(page.locator("[data-mensaje-archivos]")).toHaveText(
         "Se recomienda ampliamente subir el documento o una captura para corroborar el protocolo si hiciera falta.",
@@ -184,7 +213,9 @@ for (const tamano of [
       );
       // Con el verificador bueno se acepta y se guardan solo los 10.
       await llenarSinProtocolo(page, "43162077580", "Paciente Prueba Externa Uno");
+      await irAPaso(page, 0);
       await expect(page.getByText("Verificador correcto")).toBeVisible();
+      await irAPaso(page, 2);
       await palomear(page, "laboratorios", haceDias(20));
       await palomear(page, "vpo", haceDias(30));
       // La VPA de hace cuatro meses ya venció (3 meses de fábrica).
@@ -193,14 +224,18 @@ for (const tamano of [
       await expect(faltas).toHaveText(
         /Valoración preanestésica: venció el .+; hace falta una nueva/,
       );
-      await expect(faltas.getByRole("listitem")).toHaveCount(1);
+      await expect(faltas.locator("li")).toHaveCount(1);
+      if (tamano.telefono)
+        await expect(page.locator("[data-enviar]")).toHaveText(/Falta: preanestésica vigente$/);
       await page.locator('[data-fecha="vpa"]').fill(haceDias(10));
       // Archivos: un PDF en laboratorios y una foto en la VPA (pasa por el recorte de Piso).
+      await abrirAdjuntar(page, "laboratorios");
       await elegirCon(page.locator('[data-subir="laboratorios"]'), "pdf", {
         name: "laboratorios.pdf",
         mimeType: "application/pdf",
         buffer: PDF,
       });
+      await abrirAdjuntar(page, "vpa");
       await elegirCon(page.locator('[data-subir="vpa"]'), "camara", {
         name: "foto-vpa.jpg",
         mimeType: "image/jpeg",
@@ -208,7 +243,9 @@ for (const tamano of [
       });
       await usarRecorte(page, { detectada: true });
       await expect(page.locator("[data-archivo]")).toHaveCount(2);
-      await expect(page.getByText("Todo completo y vigente.")).toBeVisible();
+      if (tamano.telefono)
+        await expect(page.locator("[data-enviar]")).toHaveText(/Enviar a la cola$/);
+      else await expect(page.getByText("Todo completo y vigente.")).toBeVisible();
       if (tamano.telefono) expect(await colisiones(page)).toEqual([]);
 
       await page.locator("[data-enviar]").click();
@@ -240,8 +277,14 @@ for (const tamano of [
       await expect(page).toHaveURL(/\/quirofano\/mis-solicitudes$/);
       const lista = page.locator("[data-mis-solicitudes]");
       await expect(lista).toContainText("Paciente Prueba Externa Uno");
-      await expect(lista).toContainText("En cola");
-      await expect(lista).toContainText(/En la cola desde el .+ · espera 0 de 20 días hábiles/);
+      if (tamano.telefono) {
+        await expect(lista.locator('[data-grupo="en_espera"]')).toContainText(
+          "0 de 20 días hábiles",
+        );
+      } else {
+        await expect(lista).toContainText("En cola");
+        await expect(lista).toContainText(/En la cola desde el .+ · espera 0 de 20 días hábiles/);
+      }
       // La píldora RT sale en rojo (más de 100 días).
       await expect(lista.locator('[data-incapacidad="RT"]')).toHaveAttribute(
         "data-tono",
@@ -483,10 +526,20 @@ test("recorte de las fotos sin encimados (solicitud y «Mis solicitudes»): 1440
       if (!enviada) await llenarSinProtocolo(page, "4567890123", "Paciente Prueba Recorte Dos");
       const foto = await fotoDeHoja(page);
       // Los tres botones de cada punto, completos y sin encimarse, antes de elegir nada.
-      for (const k of ["laboratorios", "vpo", "vpa"] as const)
-        fallas.push(
-          ...(await tresBotonesEnOrden(page.locator(`[data-subir="${k}"]`), `${marca} ${k}`)),
-        );
+      await irAPaso(page, 2);
+      for (const k of ["laboratorios", "vpo", "vpa"] as const) {
+        await abrirAdjuntar(page, k);
+        // En la hoja del teléfono van uno debajo del otro, a todo lo ancho.
+        if (!telefono)
+          fallas.push(
+            ...(await tresBotonesEnOrden(page.locator(`[data-subir="${k}"]`), `${marca} ${k}`)),
+          );
+        else {
+          for (const f of await colisiones(page)) fallas.push(`${marca} adjuntar ${k}: ${f}`);
+          await page.keyboard.press("Escape");
+          await expect(page.locator("dialog[open]")).toHaveCount(0);
+        }
+      }
       for (const f of await colisiones(page, FORMULARIO)) fallas.push(`${marca} solicitud: ${f}`);
       if (ancho === 390 || ancho === 1280)
         await captura(

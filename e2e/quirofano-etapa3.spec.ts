@@ -18,6 +18,7 @@ import {
   type Jefatura,
   publicarAlLiberar,
 } from "./apoyo/supabase";
+import { quitarSesion } from "./apoyo/sesion";
 
 /**
  * Etapa 3 de Quirófano de punta a punta (integración I4): lo que Q3A, Q3B y Q3C construyeron por
@@ -167,7 +168,7 @@ async function entrarJefe(page: Page, j: Jefatura) {
 }
 
 async function entrarComo(page: Page, j: Jefatura, nombre: string) {
-  await page.context().clearCookies();
+  await quitarSesion(page);
   await page.goto(`/e/${await crearEnlacePersona(j.servicioId, nombre)}`);
   await expect(page).toHaveURL(/\/hoy$/);
 }
@@ -378,11 +379,8 @@ test.describe("urgencia → paquete → cierre (el residente)", () => {
     await abrirUrgencias(page);
     await page.locator("[data-solicitar-urgencia]").click();
     await expect(page).toHaveURL(/\/quirofano\/urgencia$/);
-    const g = page.getByRole("radiogroup", { name: "Paciente" });
-    await g
-      .locator("label")
-      .filter({ hasText: /^Nuevo$/ })
-      .click();
+    // En el teléfono primero sale el censo; el nuevo, con «No está en el censo».
+    await page.locator("[data-paciente-nuevo]").click();
     await page.locator('[data-campo="nombre"]').fill(nombre);
     for (const [cat, texto, codigo] of [
       ["CIE-10", "fractura tibia", "S82"],
@@ -514,7 +512,10 @@ test.describe("«Mi servicio» con todo lo de la etapa 3, sin choques", () => {
           // QY: urgencias y «sin cierre» son botones compactos con su hoja: abierta, sin choques.
           for (const [boton, hoja] of [
             ["[data-boton-urgencias]", "Urgencias de la guardia"],
-            ["[data-sin-cierre]", "Sin cierre registrado"],
+            // En el teléfono, la campana junta lo que falta de cierre y de código.
+            ancho < 700
+              ? ["[data-ms-pendientes]", "Pendientes de quirófano"]
+              : ["[data-sin-cierre]", "Sin cierre registrado"],
           ] as const) {
             if (!(await page.locator(boton).count())) continue;
             await page.locator(boton).filter({ visible: true }).first().click();

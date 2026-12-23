@@ -262,8 +262,15 @@ test("un jefe entra desde Mi servicio, ve solo lo suyo con nombres y regresa", a
   await fila(page, NOMBRES.colegiada[0]).click();
   await page.locator("[data-lista-ver]").click();
   await expect(page.locator("[data-espacios]")).toBeVisible();
-  await page.locator("[data-pestana='cirugias']").click();
+  await page.locator("[data-ver-cirugias]").click();
   await expect(fila(page, NOMBRES.ana[0])).toHaveCount(1);
+  // La semana se cambia con las mismas flechas; el mismo botón regresa al calendario.
+  await page.getByRole("button", { name: "Semana anterior" }).click();
+  await expect(fila(page, "Suspendida")).toHaveCount(1);
+  for (const width of [360, 390, 430])
+    await revisar(page, `lista-${width}`, [{ n: `${width}`, width, height: 844 }]);
+  await page.locator("[data-ver-cirugias]").click();
+  await expect(page.locator("[data-espacios]")).toBeVisible();
 });
 
 const textoPdf = (pdf: Buffer, nombre: string) => {
@@ -303,9 +310,9 @@ test("el acta termina en firmas y lleva el anexo semanal; una de antes abre igua
   await expect(anexo).toContainText("Dr. Maximiliano Fernández de la Concepción");
   await expect(anexo).toContainText("turno completo");
   await expect(acta).not.toContainText("Silvia Ek");
-  // En el teléfono, desde «Por autorizar».
+  // En el teléfono, desde el momento de la junta.
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.locator("[data-pestana='piden']").click();
+  await page.locator("[data-momento]").click();
   await page.getByRole("button", { name: "Ver acta y cerrar" }).click();
   await anexo.locator("summary").first().click();
   await revisar(page, "acta-anexo", [TAMANOS[0]]);

@@ -33,6 +33,7 @@ import { confirmarSubida, urlDeLectura } from "@/lib/servidor/archivos";
  *  - buscarDiagnosticoExterna / buscarOperacionExterna  buscadores CIE-10 y CIE-9.
  *  - guardarVigenciasExterna(valores, version)      jefe y suplente.
  *  - retirarSolicitudExterna(cirugia, motivo, version)  quien la mandó (sin fecha) o la jefatura.
+ *  - renovarEstudioExterna(cirugia, punto, fecha)    la fecha del estudio nuevo, solo quien la mandó.
  * El archivo nunca pasa por aquí: el navegador lo sube directo a Storage.
  *
  * Aquí solo se comprueba la sesión y se refresca: validación, llamada a la base y mensajes viven en
@@ -141,6 +142,19 @@ export async function retirarSolicitudExterna(
   const s = await capturaConNombre();
   if (!s) return { ok: false, error: SESION_VENCIDA, sesionVencida: true };
   const r = await casos.retirarSolicitud(s.cliente, cirugiaId, motivo, version);
+  if (r.ok) refresh();
+  return r;
+}
+
+/** La fecha del estudio nuevo de una solicitud propia (1264); la base decide quién y qué fecha. */
+export async function renovarEstudioExterna(
+  cirugiaId: string,
+  punto: PuntoProtocolo,
+  fecha: string,
+): Promise<Hecho> {
+  const s = await capturaConNombre();
+  if (!s) return { ok: false, error: SESION_VENCIDA, sesionVencida: true };
+  const r = await casos.renovarEstudio(s.cliente, cirugiaId, punto, fecha);
   if (r.ok) refresh();
   return r;
 }

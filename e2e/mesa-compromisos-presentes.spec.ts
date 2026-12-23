@@ -12,6 +12,7 @@ import {
   sembrarJefatura,
   type Jefatura,
 } from "./apoyo/supabase";
+import { quitarSesion } from "./apoyo/sesion";
 
 /**
  * Mesa de la colegiada · P3 (mesa-decisiones.md §9–§11; maqueta v6 y v10): compromisos, junta pasada
@@ -185,7 +186,7 @@ async function sembrar(): Promise<Escenario> {
 }
 
 async function entrarJefe(page: Page, j: Jefatura) {
-  await page.context().clearCookies();
+  await quitarSesion(page);
   await page.goto("/entrar");
   await page.getByLabel("Correo").fill(j.correo);
   await page.getByLabel("Contraseña").fill(j.contrasena);

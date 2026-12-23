@@ -41,10 +41,9 @@ export function ControlSegmentado({
   const nombre = useId();
   const [interno, setInterno] = useState(valorInicial ?? opciones[0]?.valor);
   const actual = valor ?? interno;
-  const indice = Math.max(
-    0,
-    opciones.findIndex((o) => o.valor === actual),
-  );
+  const hallado = opciones.findIndex((o) => o.valor === actual);
+  // `valor=""` sin esa opción: se ve otra cosa, ninguna marcada.
+  const indice = hallado < 0 && valor !== "" ? 0 : hallado;
   const n = opciones.length;
 
   return (
@@ -61,6 +60,7 @@ export function ControlSegmentado({
       {/* La píldora: ancho de un segmento, se traslada en múltiplos de su propio ancho. */}
       <span
         aria-hidden="true"
+        hidden={indice < 0}
         className="absolute inset-y-[2px] left-[2px] -z-10 rounded-[8px] bg-superficie shadow-[0_3px_8px_var(--sombra-1),0_3px_1px_rgb(0_0_0/0.04),0_0_0_0.5px_var(--vidrio-canto)] transition-transform duration-(--duracion-control) ease-(--ease-control) dark:bg-[#636366]"
         style={{ width: `calc((100% - 4px) / ${n})`, transform: `translateX(${indice * 100}%)` }}
       />

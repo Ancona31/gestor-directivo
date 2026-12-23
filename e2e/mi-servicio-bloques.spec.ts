@@ -16,6 +16,7 @@ import {
 } from "./apoyo/mi-servicio-bloques";
 import { recortes } from "./apoyo/recortes";
 import { haySupabase, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supabase";
+import { cajaVisible } from "./apoyo/caja-visible";
 
 /**
  * S1 · «Mi servicio» por bloques en escritorio (miservicio-decisiones §5–§6; maqueta aprobada v2):
@@ -283,7 +284,7 @@ test("Arrastre con el dedo: pulsación larga de la cola a un «+»", async ({ br
   await abrirCola(page, "piso");
   const fila = page.locator(`[data-ms-cola-item='${e.piso}']`);
   const kMieS1 = clave(e.sala1, e.dia(2), "matutino", 1);
-  const a = (await fila.boundingBox())!;
+  const a = await cajaVisible(fila);
   const cdp = await ctx.newCDPSession(page);
   const tocar = (type: string, x: number, y: number) =>
     cdp.send("Input.dispatchTouchEvent", {
@@ -296,7 +297,7 @@ test("Arrastre con el dedo: pulsación larga de la cola a un «+»", async ({ br
   await page.waitForTimeout(500);
   await expect(page.locator("body[data-ms-arrastrando]")).toHaveCount(1);
   const destino = espacio(page, kMieS1);
-  const b = (await destino.boundingBox())!;
+  const b = await cajaVisible(destino);
   for (let i = 1; i <= 14; i++)
     await tocar(
       "touchMove",

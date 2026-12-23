@@ -71,6 +71,7 @@ async function Contenido({
       <div className="mesa-pantalla">
         <MesaConectada
           carga={carga}
+          dentroDeLaApp
           rutaConfiguracion={grupoQuirofano("colegiada").href}
           regreso={
             texto(busqueda.desde) === "mi-servicio"
