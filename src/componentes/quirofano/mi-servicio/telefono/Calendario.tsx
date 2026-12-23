@@ -29,6 +29,8 @@ import {
 } from "../../telefono";
 import { CeldaPrestado } from "../prestamos/CeldaPrestado";
 import { EtiquetaOfrecido } from "../prestamos/Etiquetas";
+import { MarcaMaterial, textoDeMarca } from "@/componentes/material";
+import { marcaMaterial } from "../marcaMaterial";
 import { cambioTrasPublicar } from "../util";
 import {
   cirugiasDelDia,
@@ -88,8 +90,8 @@ export function tarjetaMs(
       texto: `Falta ${c.protocoloIncompleto.join(", ")}`,
       tono: "naranja",
     });
-  if (c.protocolo.material === "sin_confirmar" && c.estadoChip === "programada")
-    marcas.push({ icono: "bandeja", texto: "Material sin confirmar", tono: "naranja" });
+  const material = marcaMaterial(c, p.faltaUsado.has(c.cirugiaId));
+  if (material) marcas.push(material);
   const etiquetas: NonNullable<TarjetaCal["etiquetas"]> = [];
   if (c.estadoChip === "operada") etiquetas.push({ texto: "Operada", tono: "verde" });
   if (noVa)
@@ -123,7 +125,7 @@ export function tarjetaMs(
     marcas,
     etiquetas,
     aspecto: noVa ? "apagada" : "normal",
-    etiqueta: etiquetaChip(c, cambio),
+    etiqueta: etiquetaChip(c, cambio, material?.texto),
     arrastre: movible ? `chip:${c.programacionId}` : undefined,
     soltar: reordena && clave ? `orden|${clave}|${c.programacionId}` : undefined,
     moviendo: p.moviendo === c.programacionId,
@@ -143,6 +145,7 @@ function tarjetaColegiada(c: ColegiadaMs, p: PropsCalendarioMs, corto: boolean):
   const fin = paredEnZona(new Date(new Date(c.fin).getTime() - 60_000), zona).slice(11, 16);
   const apartada = textoMarca(c.apartadaEn, zona);
   const quien = nombreDe(c.paciente);
+  const material = c.materialPedido?.estado === "no_requiere" ? undefined : c.materialPedido;
   return {
     tipo: "tarjeta",
     clave: `col-${c.programacionId}`,
@@ -153,12 +156,16 @@ function tarjetaColegiada(c: ColegiadaMs, p: PropsCalendarioMs, corto: boolean):
     diagnostico: corto || !apartada ? c.salaNombre : `${c.salaNombre} · apartada ${apartada}`,
     cirugia: c.complemento,
     candado: true,
+    marcas: material
+      ? [{ nodo: <MarcaMaterial {...material} tamano={16} />, texto: textoDeMarca(material) }]
+      : undefined,
     etiqueta: [
       `En la colegiada, solo lectura: ${hora}–${fin}`,
       quien,
       c.salaNombre,
       c.complemento,
       apartada ? `apartada ${apartada}` : null,
+      material ? textoDeMarca(material) : null,
       "Abrir la mesa",
     ]
       .filter(Boolean)

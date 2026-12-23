@@ -12,6 +12,7 @@ import type {
   DiaMesMs,
   LecturaMiServicio,
 } from "@/lib/dominio/quirofano/mi-servicio/tipos";
+import { leerFaltaMaterialUsado, type FaltaMaterialUsado } from "@/lib/datos/material/usado";
 import { leerSinCierre, leerSinComoSale, leerSinIngresar } from "../cierre";
 import { leerCirugiasSinCodigo } from "../programar";
 import { leerUrgenciasDeLaGuardia, type UrgenciasDeLaGuardia } from "../urgencias";
@@ -39,6 +40,8 @@ export interface CargaMiServicio {
   urgencias: UrgenciasDeLaGuardia | null;
   sinCierre: Awaited<ReturnType<typeof leerSinCierre>>;
   sinCodigo: Awaited<ReturnType<typeof leerCirugiasSinCodigo>>;
+  /** Cerradas a las que les falta el material usado (1345). */
+  faltaUsado: FaltaMaterialUsado[];
   /** Los médicos del servicio que pueden operar (para cambiar el cirujano en la ficha). */
   cirujanos: { id: string; nombre: string }[];
   /** cirugia_id de las que ya tienen su hoja quirúrgica impresa. */
@@ -49,16 +52,20 @@ export interface CargaMiServicio {
   sinIngresar: string[];
 }
 
-/** «Sin cierre» y «sin código» (las pastillas de la barra). */
-export type AvisosMs = Pick<CargaMiServicio, "sinCierre" | "sinCodigo">;
+/** «Sin cierre», «sin código» y «falta material usado» (las pastillas de la barra). */
+export type AvisosMs = Pick<CargaMiServicio, "sinCierre" | "sinCodigo" | "faltaUsado">;
 
-/** Los pendientes de la barra, para quien programa (los demás, nada). */
-export async function leerAvisosMs(cliente: ClienteSupabase): Promise<AvisosMs> {
-  const [sinCierre, sinCodigo] = await Promise.all([
-    leerSinCierre(cliente).catch(() => []),
-    leerCirugiasSinCodigo(cliente).catch(() => []),
+/**
+ * Los pendientes de la barra. «Sin cierre» y «sin código», solo para quien programa; el material usado
+ * lo completa cualquiera del servicio.
+ */
+export async function leerAvisosMs(cliente: ClienteSupabase, programa = true): Promise<AvisosMs> {
+  const [sinCierre, sinCodigo, falta] = await Promise.all([
+    programa ? leerSinCierre(cliente).catch(() => []) : [],
+    programa ? leerCirugiasSinCodigo(cliente).catch(() => []) : [],
+    leerFaltaMaterialUsado(cliente).catch(() => null),
   ]);
-  return { sinCierre, sinCodigo };
+  return { sinCierre, sinCodigo, faltaUsado: falta?.resultado.ok ? falta.resultado.valor : [] };
 }
 
 const VISTAS: readonly VistaMs[] = ["dia", "semana", "mes"];
@@ -103,6 +110,7 @@ export async function cargarMiServicio(
     urgencias,
     sinCierre: [],
     sinCodigo: [],
+    faltaUsado: [],
     cirujanos,
     hojasImpresas: [],
     sinComoSale: [],
@@ -126,9 +134,7 @@ export async function cargarMiServicio(
   ]);
   // Sin quirófano estrenado (el servicio aún no está en el hospital) no hay tablero que mostrar.
   if (!lectura || !lectura.servicio) return vacia(dia);
-  const { sinCierre, sinCodigo } = lectura.puedeProgramar
-    ? await leerAvisosMs(cliente)
-    : { sinCierre: [], sinCodigo: [] };
+  const avisos = await leerAvisosMs(cliente, lectura.puedeProgramar);
   const cirugias = cirugiasDeLectura(lectura);
   const operadas = cirugias
     .filter((c) => c.estadoChip === "operada")
@@ -150,8 +156,7 @@ export async function cargarMiServicio(
     zona: lectura.zona || zona,
     huella: typeof huella === "string" ? huella : null,
     urgencias,
-    sinCierre,
-    sinCodigo,
+    ...avisos,
     cirujanos,
     hojasImpresas: cirugias.filter((c) => c.hojaImpresa).map((c) => c.cirugiaId),
     sinComoSale: [...sinComoSale],

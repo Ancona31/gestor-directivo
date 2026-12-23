@@ -119,3 +119,20 @@
   color: var(--color-acento);
   background: var(--color-superficie);
 }
+
+/* «Falta material usado»: cada cirugía con lo suyo, para completarlo ahí mismo. */
+.msd-usado {
+  display: grid;
+  gap: 18px;
+}
+.msd-usado p {
+  margin: 0 2px 6px;
+}
+.msd-usado b,
+.msd-usado p > small {
+  display: block;
+}
+.msd-usado p > small {
+  font-size: 13.5px;
+  color: var(--color-texto-secundario);
+}

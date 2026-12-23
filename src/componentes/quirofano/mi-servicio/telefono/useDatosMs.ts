@@ -92,7 +92,7 @@ export function useDatosMs(carga: CargaMiServicio) {
     const [r, c, a] = await Promise.all([
       l ? leerMiServicioSemanaAccion({ lunes: l }).catch(fallaDeAccionCallada) : null,
       leerColaMiServicioAccion().catch(fallaDeAccionCallada),
-      programa ? leerAvisosMsAccion().catch(fallaDeAccionCallada) : null,
+      leerAvisosMsAccion(programa).catch(fallaDeAccionCallada),
     ]);
     if (r && pedida.current === l) setPropia(r);
     if (c) setColaPropia(c);

@@ -6,6 +6,7 @@ import { paredEnZona } from "@/lib/dominio/fechas";
 import { textoMarca } from "@/lib/dominio/quirofano/mi-servicio/fechas";
 import type { ColegiadaMs } from "@/lib/dominio/quirofano/mi-servicio/tipos";
 import { RUTA_QUIROFANO_COLEGIADA } from "@/lib/navegacion/bloques";
+import { MarcaMaterial, textoDeMarca } from "@/componentes/material";
 import { useMiServicio } from "./contexto";
 
 const hora = (iso: string, zona: string) => {
@@ -64,7 +65,8 @@ function ChipColegiada({
   const nombre = c.paciente.nombre ?? c.paciente.iniciales;
   const apartada = textoMarca(c.apartadaEn, zona).split(" · ")[0];
   const inicio = hora(c.inicio, zona);
-  const pista = `En la colegiada · ${c.salaNombre} · ${inicio} · ${nombre}${apartada ? ` · Apartada ${apartada}` : ""}. Toca para verla en la mesa`;
+  const conMaterial = c.materialPedido?.estado === "no_requiere" ? undefined : c.materialPedido;
+  const pista = `En la colegiada · ${c.salaNombre} · ${inicio} · ${nombre}${apartada ? ` · Apartada ${apartada}` : ""}${conMaterial ? ` · ${textoDeMarca(conMaterial)}` : ""}. Toca para verla en la mesa`;
   return (
     <button
       type="button"
@@ -80,7 +82,10 @@ function ChipColegiada({
             ? `${inicio}–${hora(new Date(Date.parse(c.fin) - 60_000).toISOString(), zona)}`
             : inicio}
         </span>
-        <Icono nombre="candado" tamano={12} />
+        <span className="ms-col-mk" aria-hidden="true">
+          {conMaterial ? <MarcaMaterial {...conMaterial} tamano={15} /> : null}
+          <Icono nombre="candado" tamano={12} />
+        </span>
       </span>
       <b>{nombre}</b>
       <span className="ms-col-s">

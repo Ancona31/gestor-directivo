@@ -6,6 +6,7 @@
  * Mismo cálculo que la mesa de la colegiada (cadena, suma, extra, turno completo, minuto 59): los tipos
  * de turno y cirugía extienden los de `../mesa/tipos`.
  */
+import type { EstadoEnLista } from "@/lib/material/pedido";
 import type { PublicacionDia } from "../publicacion";
 import type {
   CirugiaMesa,
@@ -63,6 +64,8 @@ export interface CirugiaMs extends CirugiaMesa {
   /** Tipo de sangre del expediente (se precarga al pedir sangre). */
   tipoSangre?: string | null;
   notas?: string | null;
+  /** Su material (1341), leído de una vez para toda la semana. */
+  materialPedido?: EstadoEnLista;
 }
 
 export interface TurnoMs extends Omit<TurnoMesa, "espacios"> {
@@ -99,6 +102,7 @@ export interface ColegiadaMs {
   estado: CirugiaMesa["estado"];
   apartadaEn: string | null;
   apartadaPor: string | null;
+  materialPedido?: EstadoEnLista;
 }
 
 export interface LecturaMiServicio {
@@ -141,6 +145,8 @@ export interface ItemColaMs {
   sinProtocolo: { motivo: string; falta: string[] } | null;
   labsAlterados: boolean;
   material: "no_requiere" | "pedido" | "falta_pedir" | "confirmado";
+  /** Su material (1341), leído de una vez para toda la cola. */
+  materialPedido?: EstadoEnLista;
   sinCodigo: boolean;
   incapacidad: "RT" | "EG" | null;
   esperaDias: number | null;

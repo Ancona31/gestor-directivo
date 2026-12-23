@@ -1093,7 +1093,7 @@ function MiServicioEscritorio({
             <>
               <AvisoJuntaMs fase={lectura.faseJunta} />
               {urgencias}
-              <PendientesMs avisos={carga} zona={zona} />
+              <PendientesMs avisos={carga} zona={zona} alGuardar={refrescar} />
             </>
           }
           puedeDeshacer={!!ultimo && !ocupado}

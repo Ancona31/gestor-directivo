@@ -4,14 +4,23 @@ import { useState } from "react";
 import { ListaSinCierre } from "@/app/(personal)/quirofano/cierre/_cierre/SinCierre";
 import { Hoja } from "@/componentes/ui";
 import type { AvisosMs } from "@/lib/datos/quirofano/mi-servicio/carga";
+import { ListaFaltaUsado } from "../FaltaUsadoMs";
 import { ListaSinCodigo } from "../../SinCodigo";
 import { BotonIcono } from "../../telefono";
 
-/** La campana: lo que quedó sin cierre y sin código, en una sola hoja (jefe y suplente). */
-export function CampanaMs({ avisos, zona }: { avisos: AvisosMs; zona: string }) {
+/** La campana: lo que quedó sin cierre y sin código, y lo que le falta el material usado, en una sola hoja. */
+export function CampanaMs({
+  avisos,
+  zona,
+  alGuardar,
+}: {
+  avisos: AvisosMs;
+  zona: string;
+  alGuardar: () => void;
+}) {
   const [abierta, setAbierta] = useState(false);
-  const { sinCierre, sinCodigo } = avisos;
-  const n = sinCierre.length + sinCodigo.length;
+  const { sinCierre, sinCodigo, faltaUsado } = avisos;
+  const n = sinCierre.length + sinCodigo.length + faltaUsado.length;
   return (
     <>
       <BotonIcono
@@ -35,6 +44,12 @@ export function CampanaMs({ avisos, zona }: { avisos: AvisosMs; zona: string }) 
             <section className="mst-pend" data-sin-cierre="" aria-label="Sin cierre">
               <h3>Sin cierre ({sinCierre.length})</h3>
               <ListaSinCierre lista={sinCierre} zona={zona} />
+            </section>
+          ) : null}
+          {faltaUsado.length ? (
+            <section className="mst-pend" aria-label="Falta material usado">
+              <h3>Falta material usado ({faltaUsado.length})</h3>
+              <ListaFaltaUsado lista={faltaUsado} alGuardar={alGuardar} />
             </section>
           ) : null}
           {sinCodigo.length ? (

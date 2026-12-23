@@ -21,6 +21,7 @@ import type {
   LecturaMiServicio,
   TurnoMs,
 } from "@/lib/dominio/quirofano/mi-servicio/tipos";
+import { faltaSinMaterial } from "../util";
 
 export type VistaTel = "dia" | "semana" | "mes";
 export type ModoPantalla = "telefono" | "plegable";
@@ -174,11 +175,12 @@ export function marcasDeItem(i: ItemColaMs): { clave: string; texto: string; cor
       texto: "Falta pedir el material",
       corto: "Falta pedir material",
     });
-  if (!i.protocolo.completo && i.protocolo.falta.length)
+  const falta = faltaSinMaterial(i);
+  if (!i.protocolo.completo && falta.length)
     out.push({
       clave: "protocolo",
-      texto: `Falta ${i.protocolo.falta.join(", ").toLowerCase()}: en tu sala propia se programa con aviso`,
-      corto: `Falta ${i.protocolo.falta.join(", ")}`,
+      texto: `Falta ${falta.join(", ").toLowerCase()}: en tu sala propia se programa con aviso`,
+      corto: `Falta ${falta.join(", ")}`,
     });
   if (i.labsAlterados)
     out.push({

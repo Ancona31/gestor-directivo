@@ -29,8 +29,8 @@ export async function leerOcupacionMesMsAccion(d: Datos<typeof lecturas.leerOcup
 export async function leerColaMiServicioAccion() {
   return lecturas.leerColaMiServicio(await clienteServidor());
 }
-export async function leerAvisosMsAccion() {
-  return leerAvisosMs(await clienteServidor());
+export async function leerAvisosMsAccion(programa: boolean) {
+  return leerAvisosMs(await clienteServidor(), programa);
 }
 export async function ordenarColaMsAccion(d: Datos<typeof casos.ordenarCola>) {
   return casos.ordenarCola(await clienteServidor(), d);

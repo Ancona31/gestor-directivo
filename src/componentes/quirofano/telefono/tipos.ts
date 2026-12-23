@@ -6,7 +6,9 @@ import type { NombreIcono } from "@/lib/dominio/iconos";
 export type DatosCal = Record<`data-${string}`, string | undefined>;
 
 export interface MarcaCal {
-  icono: NombreIcono;
+  icono?: NombreIcono;
+  /** En lugar del icono, un dibujo propio (la caja del material). */
+  nodo?: ReactNode;
   /** Lo que significa (en la etiqueta de la tarjeta y en su burbuja). */
   texto: string;
   tono?: "naranja" | "verde" | "gris";

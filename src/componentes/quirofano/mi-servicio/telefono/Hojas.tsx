@@ -28,6 +28,7 @@ import type {
   LecturaMiServicio,
   TurnoMs,
 } from "@/lib/dominio/quirofano/mi-servicio/tipos";
+import { InsigniaMaterial, MarcaMaterial, textoDeMarca } from "@/componentes/material";
 import { RUTA_CIERRE } from "@/lib/navegacion/bloques";
 import { RanuraRequisitos } from "../../mesa/RanuraRequisitos";
 import { PasoDuracion } from "../../mesa/TiempoDeSala";
@@ -36,7 +37,8 @@ import {
   DatosFichaMs,
   FaltaComoSaleMs,
   FaltaIngresarMs,
-  PedirMaterialMs,
+  MaterialColaMs,
+  MaterialFichaMs,
 } from "../DatosFichaMs";
 import { RetirarMs } from "../RetirarMs";
 import { HojaPrestar } from "../prestamos/HojaPrestar";
@@ -93,7 +95,10 @@ function RenglonCola({
   asa = false,
   soltar,
   alGuardar,
+  verMaterial = false,
 }: {
+  /** Se puede ver (y pedir, con `alGuardar`) su material desde aquí. */
+  verMaterial?: boolean;
   /** Al arrastrar otra de su cola: soltarla aquí la acomoda. */
   soltar?: string;
   i: ItemColaMs;
@@ -111,6 +116,9 @@ function RenglonCola({
 }) {
   const no = porQueNoSeToma(i);
   const marcas = marcasDeItem(i);
+  const mat = i.materialPedido;
+  const insignia =
+    mat && mat.estado !== "no_requiere" && mat.estado !== "falta_pedir" ? mat : undefined;
   const subida = textoSubida(i.subidaEn, zona);
   const dur = duracionDeItem(i);
   const motivo = no ?? (estado && !estado.ok ? estado.texto : null);
@@ -155,6 +163,7 @@ function RenglonCola({
             motivo ?? estado?.texto,
             ...donde,
             ...marcas.map((m) => m.texto),
+            insignia ? textoDeMarca(insignia) : null,
             subida,
           ]
             .filter(Boolean)
@@ -170,8 +179,9 @@ function RenglonCola({
           {i.diagnostico ? <span className="mst-it-d">{i.diagnostico}</span> : null}
           {i.complemento ? <span>{i.complemento}</span> : null}
           <span className="mst-it-w">{donde.filter(Boolean).join(" · ")}</span>
-          {marcas.length || motivo ? (
+          {marcas.length || motivo || insignia ? (
             <span className="mst-it-p">
+              {insignia ? <InsigniaMaterial {...insignia} /> : null}
               {marcas.map((m) => (
                 <span key={m.clave} className="qt-pil" data-tono="naranja" data-marca={m.clave}>
                   {m.corto}
@@ -203,9 +213,9 @@ function RenglonCola({
           <RetirarMs item={i} alHecho={alGuardar} />
         </div>
       ) : null}
-      {alGuardar && i.material === "falta_pedir" && i.ref.tipo === "estancia" ? (
+      {verMaterial ? (
         <div className="mst-q-pedir">
-          <PedirMaterialMs estanciaId={i.ref.id} alGuardar={alGuardar} />
+          <MaterialColaMs item={i} puede={!!alGuardar} alCambiar={alGuardar ?? (() => undefined)} />
         </div>
       ) : null}
     </div>
@@ -387,6 +397,7 @@ export function HojaPorProgramar({
                 : undefined
             }
             alGuardar={puedeProgramar ? alGuardar : undefined}
+            verMaterial
           />
         ))}
       </div>
@@ -594,8 +605,15 @@ function CuerpoFicha({
   const unica = !!lugar && unicaDelTurno(lugar.turno, c.programacionId);
   const subida = textoMarca(c.subidaEn, zona);
   const colocada = textoColocada(c.colocadaEn, c.colocadaPor, zona);
-  // Con material por confirmar se abre solo: ahí se confirma.
-  const [masDatos, setMasDatos] = useState(puede && c.protocolo.material === "sin_confirmar");
+  const [masDatos, setMasDatos] = useState(false);
+  const material = suya ? (
+    <MaterialFichaMs
+      cirugia={c}
+      puede={lectura.puedeProgramar}
+      marca={lectura.generadoEn}
+      alGuardar={acciones.alGuardar}
+    />
+  ) : null;
   return (
     <div
       className="mt-hoja mst-hoja qt-hoja"
@@ -638,6 +656,7 @@ function CuerpoFicha({
       </div>
       <FaltaComoSaleMs cirugia={c} sinComoSale={sinComoSale} />
       <FaltaIngresarMs cirugia={c} sinIngresar={sinIngresar} />
+      {c.estadoChip === "programada" ? null : material}
       {suya ? (
         <CodigoFichaMs
           cirugia={c}
@@ -757,6 +776,12 @@ function CuerpoFicha({
           <span>Falta {c.protocoloIncompleto.join(", ").toLowerCase()}. Queda programada así.</span>
         </p>
       ) : null}
+      {c.estadoChip === "programada" && material ? (
+        <section className="mst-material" aria-label="Material">
+          <h3>Material</h3>
+          {material}
+        </section>
+      ) : null}
       <RanuraRequisitos
         cirugia={c.ref}
         servicioHospitalId={c.servicioHospitalId}
@@ -826,8 +851,8 @@ export function HojaLeyenda({ abierta, alCerrar }: { abierta: boolean; alCerrar:
         {fila(<span className="mst-ley-m" data-estado="libre" />, "Libre: toca para programar")}
         {fila(<Icono nombre="lapiz" tamano={15} className="mst-ic-nar" />, "Cambió")}
         {fila(
-          <Icono nombre="bandeja" tamano={15} className="mst-ic-nar" />,
-          "Material sin confirmar",
+          <MarcaMaterial estado="solicitado" tamano={17} />,
+          "Material: verde confirmado, naranja por confirmar, rojo sin existencia",
         )}
         {fila(<Icono nombre="reloj" tamano={15} />, "Hora fija: se programó por horas")}
         {fila(

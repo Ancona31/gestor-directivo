@@ -1014,7 +1014,7 @@ body[data-ms-arrastrando] {
   -webkit-touch-callout: none;
   user-select: none;
 }
-.ms-qi + .ms-qi {
+.ms-qi-caja + .ms-qi-caja {
   border-top: 0.5px solid var(--mesa-sepa2);
 }
 button.ms-qi {
@@ -1231,7 +1231,18 @@ button.ms-qi:active {
   opacity: 0.55;
 }
 .ms-qi-pedir {
-  grid-column: 2 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  padding: 0 6px 6px 30px;
+}
+.ms-qi-pedir:empty {
+  display: none;
+}
+.ms-col-mk {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
 }
 /* El servidor pinta el escritorio; bajo 1000 px se cambia al teléfono al despertar: que no se vea. */
 @media (max-width: 999px) {

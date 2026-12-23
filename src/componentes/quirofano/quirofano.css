@@ -486,6 +486,10 @@
   background: var(--color-rojo-suave);
   color: var(--color-rojo-texto);
 }
+.qy-pill[data-tono="naranja"] {
+  background: var(--color-naranja-suave);
+  color: var(--color-naranja-texto);
+}
 .qy-cuenta {
   min-width: 20px;
   padding: 1px 6px;
@@ -496,6 +500,10 @@
   font-variant-numeric: tabular-nums;
   background: var(--color-acento-solido);
   color: var(--color-sobre-acento);
+}
+.qy-pill[data-tono="naranja"] .qy-cuenta {
+  background: var(--color-naranja-texto);
+  color: var(--color-superficie);
 }
 .qy-pill[data-tono="urgencia"] .qy-cuenta {
   background: var(--color-rojo);
