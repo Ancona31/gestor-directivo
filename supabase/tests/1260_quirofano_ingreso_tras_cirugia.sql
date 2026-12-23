@@ -14,7 +14,10 @@
 -- 11. Cierre tardío: pregunta a dónde va. 12. Reingreso posterior.
 -- 13. Tratante: quien pidió, quien operó, o por elegir; nunca quien cerró.
 -- 14. Un error inesperado del ingreso no impide cerrar; se reintenta.
--- 15. Cirujano: ni un residente ni uno de la vecina. 16. La vecina no ve ni toca nada.
+-- 15. Cirujano: ni un residente ni uno de la vecina.
+-- 16. Alergias ya conocidas: no se preguntan ni se pierden; crónicas y anticoagulante no pisan nada.
+-- 17. Complemento de más de 300 letras o igual al nombre oficial: se pide a mano, sin recortar.
+-- 18. Una clave ya usada no es «ya internado». 19. La vecina no ve ni toca nada; sin Quirófano, vacío.
 begin;
 set constraints all immediate;
 set constraints public.datos_propios deferred;
@@ -128,14 +131,15 @@ update public.configuracion_servicio set quirofano = coalesce(quirofano, '{}') |
 insert into auth.users (id, is_anonymous)
   select pg_temp.u(x), false from unnest(array['f1', 'f2']) x;
 insert into auth.users (id, is_anonymous)
-  select pg_temp.u(x), true from unnest(array['d5', 'd6', 'd8']) x;
+  select pg_temp.u(x), true from unnest(array['d5', 'd6', 'd8', 'd9']) x;
 insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, auth_user_id) values
   (pg_temp.u('e1'), pg_temp.u('a1'), pg_temp.u('b1'), 'jefe', 'Jefe Ortopedia A', pg_temp.u('f1')),
   (pg_temp.u('e2'), pg_temp.u('a2'), pg_temp.u('b2'), 'jefe', 'Jefe Ortopedia B', pg_temp.u('f2')),
   (pg_temp.u('c5'), pg_temp.u('a1'), pg_temp.u('b1'), 'medico_base', 'Base Cinco', null),
   (pg_temp.u('c6'), pg_temp.u('a1'), pg_temp.u('b1'), 'residente', 'Residente Seis', null),
   (pg_temp.u('c7'), pg_temp.u('a1'), pg_temp.u('b1'), 'medico_base', 'Base Siete', null),
-  (pg_temp.u('c8'), pg_temp.u('a2'), pg_temp.u('b2'), 'residente', 'Residente Ocho', null);
+  (pg_temp.u('c8'), pg_temp.u('a2'), pg_temp.u('b2'), 'residente', 'Residente Ocho', null),
+  (pg_temp.u('c9'), pg_temp.u('a1'), pg_temp.u('b3'), 'medico_base', 'Internista Nueve', null);
 insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula) values
   (pg_temp.u('c5'), pg_temp.u('a1'), pg_temp.u('b1'), '91260005'),
   (pg_temp.u('c7'), pg_temp.u('a1'), pg_temp.u('b1'), '91260007');
@@ -146,7 +150,8 @@ insert into public.sesiones_dispositivo (id, servicio_id, unidad_id, ambito, per
                                          nombre_fijo, compartida, origen, recordado) values
   (pg_temp.u('d5'), pg_temp.u('b1'), pg_temp.u('a1'), 'personal', pg_temp.u('c5'), true, false, 'pin', true),
   (pg_temp.u('d6'), pg_temp.u('b1'), pg_temp.u('a1'), 'personal', pg_temp.u('c6'), true, false, 'pin', true),
-  (pg_temp.u('d8'), pg_temp.u('b2'), pg_temp.u('a2'), 'personal', pg_temp.u('c8'), true, false, 'pin', true);
+  (pg_temp.u('d8'), pg_temp.u('b2'), pg_temp.u('a2'), 'personal', pg_temp.u('c8'), true, false, 'pin', true),
+  (pg_temp.u('d9'), pg_temp.u('b3'), pg_temp.u('a1'), 'personal', pg_temp.u('c9'), true, false, 'pin', true);
 grant execute on all functions in schema pg_temp to public;
 grant select, insert, update on k to authenticated;
 grant select on dias to authenticated;
@@ -187,9 +192,9 @@ begin
     pg_temp.solicitar('a1', '9000012600', 'No Admite', 'con_ingreso', 'derecho', pg_temp.no_admite())));
   assert (pg_temp.cx(pg_temp.k('sinlado'))).lado is null;
   -- Las de cada caso.
-  foreach n in array array['int', 'cas', 'lad', 'aqui', 'otro', 'def', 'sus', 'anu', 'cama', 'tarde', 'rein', 'err', 'dato'] loop
+  foreach n in array array['int', 'cas', 'lad', 'aqui', 'otro', 'def', 'sus', 'anu', 'cama', 'tarde', 'rein', 'err', 'dato', 'alc', 'aln', 'lar', 'ofi', 'rep'] loop
     perform pg_temp.guardar(n, pg_temp.cirugia_de(pg_temp.solicitar('a1',
-      '90000126' || lpad((array_position(array['int', 'cas', 'lad', 'aqui', 'otro', 'def', 'sus', 'anu', 'cama', 'tarde', 'rein', 'err', 'dato'], n))::text, 2, '0'),
+      '90000126' || lpad((array_position(array['int', 'cas', 'lad', 'aqui', 'otro', 'def', 'sus', 'anu', 'cama', 'tarde', 'rein', 'err', 'dato', 'alc', 'aln', 'lar', 'ofi', 'rep'], n))::text, 2, '0'),
       'Externa ' || n)));
   end loop;
   perform pg_temp.guardar('amb', pg_temp.cirugia_de(pg_temp.solicitar('a1', '9000012620', 'Ambulatoria', 'ambulatoria')));
@@ -215,7 +220,7 @@ declare
   i integer := 0;
 begin
   perform pg_temp.cuenta(pg_temp.u('f1'));
-  foreach n in array array['int', 'cas', 'lad', 'aqui', 'otro', 'def', 'sus', 'anu', 'cama', 'tarde', 'rein', 'err', 'dato',
+  foreach n in array array['int', 'cas', 'lad', 'aqui', 'otro', 'def', 'sus', 'anu', 'cama', 'tarde', 'rein', 'err', 'dato', 'alc', 'aln', 'lar', 'ofi', 'rep',
                            'amb', 'tr1', 'tr2', 'tr3', 'sinlado'] loop
     perform app.fn_programar(pg_temp.k(n), null, pg_temp.k('s' || (i % 3 + 1)),
                              pg_temp.t('a1', pg_temp.hoy('a1'), 480 + (i / 3) * 60), 60);
@@ -574,10 +579,83 @@ set local role authenticated;
 do $$
 begin
   perform pg_temp.como(pg_temp.u('d6'));
-  assert app.fn_destino_tras_cirugia(pg_temp.k('err'), 'interna') ->> 'ingreso' = 'creado', 'el reintento entra';
+  -- Elegir tratante a mano solo vale si la regla no tiene a nadie: a esta la pidió Base Cinco.
+  assert app.fn_destino_tras_cirugia(pg_temp.k('err'), 'interna', pg_temp.u('c7')) ->> 'ingreso' = 'creado', 'el reintento entra';
+  assert (pg_temp.est((pg_temp.cx(pg_temp.k('err'))).estancia_id)).medico_tratante_id = pg_temp.u('c5'),
+    'quien captura no le gana a la regla';
 end $$;
 
--- ── 16. La vecina ──────────────────────────────────────────────────────────────────────────────
+-- ── 16 a 18 ────────────────────────────────────────────────────────────────────────────────────
+reset role;
+update public.pacientes set alergias = '{Penicilina}' where id = (pg_temp.cx(pg_temp.k('alc'))).paciente_id;
+update public.pacientes set sin_alergias_conocidas = true where id = (pg_temp.cx(pg_temp.k('aln'))).paciente_id;
+-- El de alergias conocidas ya estuvo internado, con diabetes y anticoagulante.
+insert into public.estancias (unidad_id, servicio_id, paciente_id, clave_idempotencia, via_ingreso, edad_al_ingreso,
+                              diagnostico_cie10, diagnostico_texto, comorbilidades, anticoagulante, anticoagulante_detalle,
+                              ingreso_en, egreso_en, egreso_tipo, egreso_medio)
+  select pg_temp.u('a1'), pg_temp.u('b1'), (pg_temp.cx(pg_temp.k('alc'))).paciente_id, gen_random_uuid(), 'urgencias', 41,
+         'S52.3', 'La de antes', '{diabetes}', true, 'Warfarina', now() - interval '40 days', now() - interval '30 days', 'alta', 'propios_medios';
+-- Solicitudes de antes de 1260: un complemento de 420 letras y uno que era solo el nombre oficial (vacío).
+update public.cirugias set diagnostico_texto = rpad('Fractura en tres partes ', 420, 'con trazo largo ') where id = pg_temp.k('lar');
+update public.cirugias set diagnostico_texto = null where id = pg_temp.k('ofi');
+-- La clave del primer ingreso de «rep», ya usada por otro.
+insert into public.pacientes (id, unidad_id, servicio_id, nss, agregado, nombre_completo)
+  values (pg_temp.u('cc'), pg_temp.u('a1'), pg_temp.u('b1'), app.nss_canonico('9000012677'), '1M1985OR', 'Otro Paciente');
+insert into public.estancias (unidad_id, servicio_id, paciente_id, clave_idempotencia, via_ingreso, edad_al_ingreso,
+                              diagnostico_cie10, diagnostico_texto)
+  values (pg_temp.u('a1'), pg_temp.u('b1'), pg_temp.u('cc'), md5('ingreso_tras_cirugia:' || pg_temp.k('rep') || ':0')::uuid,
+          'urgencias', 41, 'S52.3', 'De otro');
+set local role authenticated;
+do $$
+declare
+  c public.cirugias;
+  e public.estancias;
+  r jsonb;
+  n text;
+begin
+  perform pg_temp.como(pg_temp.u('d6'));
+  -- Alergias conocidas: no se preguntan y siguen ahí.
+  e := pg_temp.est((pg_temp.cerrar('alc') ->> 'estancia_id')::uuid);
+  assert pg_temp.faltan('alc') = '["cronicas", "anticoagulante", "imagen"]', pg_temp.faltan('alc')::text;
+  assert (select p.alergias = '{Penicilina}' and not p.sin_alergias_conocidas from public.pacientes p where p.id = e.paciente_id);
+  -- Crónicas y anticoagulante son de este internamiento: contestar «ninguna» no toca el de antes.
+  assert e.comorbilidades = '{}' and not e.anticoagulante;
+  perform app.fn_contestar_antecedente(e.id, 'cronicas', '{}');
+  perform app.fn_contestar_antecedente(e.id, 'anticoagulante', '{}');
+  assert (select x.comorbilidades = '{diabetes}' and x.anticoagulante and x.anticoagulante_detalle = 'Warfarina'
+            from public.estancias x where x.id = e.reingreso_de_id), 'el internamiento de antes, intacto';
+  assert (select p.alergias = '{Penicilina}' from public.pacientes p where p.id = e.paciente_id);
+  -- Ya consta que no tiene: tampoco se pregunta.
+  e := pg_temp.est((pg_temp.cerrar('aln') ->> 'estancia_id')::uuid);
+  assert pg_temp.faltan('aln') = '["cronicas", "anticoagulante", "imagen"]';
+  assert (select p.sin_alergias_conocidas from public.pacientes p where p.id = e.paciente_id);
+
+  -- Complemento largo y complemento que falta: se cierra, se pide y se escribe a mano.
+  foreach n in array array['lar', 'ofi'] loop
+    c := pg_temp.cx(pg_temp.k(n));
+    r := pg_temp.cerrar(n);
+    assert r ->> 'estado' = 'realizada' and r ->> 'ingreso' = 'falta_complemento' and r -> 'estancia_id' = 'null', r::text;
+    assert app.cierre_de_cirugia(c.id) #>> '{externa,complemento}' = coalesce(c.diagnostico_texto, ''), 'se ve entero';
+    assert app.fn_destino_tras_cirugia(c.id, 'interna') ->> 'ingreso' = 'falta_complemento', 'reintentar sin escribirlo no basta';
+    assert pg_temp.error_de(format('select app.fn_destino_tras_cirugia(%L, ''interna'', null, %L)', c.id, repeat('a', 301))) like '22023:complemento:%';
+    r := app.fn_destino_tras_cirugia(c.id, 'interna', null, '  Fractura en tres   partes, diáfisis ');
+    assert r ->> 'ingreso' = 'creado', r::text;
+    assert (pg_temp.est((r ->> 'estancia_id')::uuid)).diagnostico_texto = 'Fractura en tres partes, diáfisis';
+    assert (pg_temp.cx(c.id)).diagnostico_texto is not distinct from c.diagnostico_texto, 'el de la cirugía no se recorta';
+  end loop;
+  -- Lo nuevo no pasa de 300.
+  perform pg_temp.como(pg_temp.u('d5'));
+  assert pg_temp.error_de(format($q$select app.fn_solicitar_externa('{"nss": "9000012688", "agregado": "1M1985OR", "nombre": "Largo", "edad": 41}',
+    jsonb_build_object('diagnostico_cie10', 'S52.3', 'procedimiento_cie9', '79.32', 'procedimiento_texto', 'RAFI', 'diagnostico_texto', %L::text), '{}', '{}', '{}', gen_random_uuid())$q$, repeat('a', 301)))
+    like '22023:diagnostico:%300 letras%';
+
+  -- La clave ya usada: error (con reintento), nunca «ya internado» ni el paciente de otro.
+  perform pg_temp.como(pg_temp.u('d6'));
+  r := pg_temp.cerrar('rep');
+  assert r ->> 'ingreso' = 'error' and r -> 'estancia_id' = 'null', r::text;
+end $$;
+
+-- ── 19. La vecina ──────────────────────────────────────────────────────────────────────────────
 do $$
 declare
   r jsonb;
@@ -597,6 +675,10 @@ begin
   perform pg_temp.como(pg_temp.u('d6'));
   assert app.ingresos_por_completar()::text not like '%Externa Vecina%';
   assert exists (select from public.cirugia_cierres_anulados);
+  -- Medicina Interna A no ha estrenado Quirófano: vacío, no 42501.
+  perform pg_temp.como(pg_temp.u('d9'));
+  assert app.ingresos_por_completar() = '{"por_completar": [], "sin_ingresar": []}';
+  perform pg_temp.como(pg_temp.u('d6'));
   assert pg_temp.error_de('delete from public.cirugia_cierres_anulados') like '42501:%';
   assert pg_temp.error_de(format('select app.ingreso_tras_cirugia(c) from public.cirugias c where id = %L', pg_temp.k('int'))) like '42501:%';
 end $$;

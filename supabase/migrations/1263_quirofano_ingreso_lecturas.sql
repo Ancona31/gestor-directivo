@@ -27,9 +27,13 @@ revoke all on function app.faltan_del_ingreso(public.estancias) from public, ano
 create function app.ingresos_por_completar() returns jsonb
 language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
-  v_servicio uuid := app.quirofano_exigir_servicio();
+  v_servicio uuid := case when coalesce(app.ambito(), '') in ('jefe', 'personal') then app.servicio_id() end;
   v_unidad uuid := app.unidad_id();
 begin
+  -- Es de Piso: un servicio que no ha estrenado Quirófano recibe las listas vacías, no un error.
+  if v_servicio is null then
+    raise exception 'Sin sesión del servicio' using errcode = '42501';
+  end if;
   return jsonb_build_object(
     'por_completar', (
       select coalesce(jsonb_agg(jsonb_build_object(
@@ -52,7 +56,7 @@ begin
                order by c.salida_quirofano, c.id), '[]')
         from public.cirugias c join public.pacientes pa on pa.id = c.paciente_id
        where c.servicio_id = v_servicio and c.unidad_id = v_unidad and c.estado = 'realizada' and c.estancia_id is null
-         and c.ingreso_resultado in ('otro_servicio', 'falta_tratante', 'falta_dato', 'error')
+         and c.ingreso_resultado in ('otro_servicio', 'falta_tratante', 'falta_complemento', 'falta_dato', 'error')
          and c.cerrada_en > now() - interval '30 days'));
 end $$;
 revoke all on function app.ingresos_por_completar() from public, anon, authenticated, service_role;
@@ -112,8 +116,10 @@ begin
                        else case c.modalidad when 'hospitalizacion' then 'interna' when 'ambulatoria' then 'casa' end end,
       'destino', c.destino_tras_cirugia, 'resultado', c.ingreso_resultado, 'como', c.ingreso_sale,
       'defuncion_en', c.defuncion_en,
-      'falta_ingresar', coalesce(c.ingreso_resultado in ('falta_tratante', 'falta_dato', 'error') and c.estancia_id is null, false),
+      'falta_ingresar', coalesce(c.ingreso_resultado in ('falta_tratante', 'falta_complemento', 'falta_dato', 'error') and c.estancia_id is null, false),
       'retirado', coalesce(e.invalidada_en is not null, false),
+      -- El complemento de la solicitud cuando no sirve para ingresar (largo, o solo el nombre oficial).
+      'complemento', case when c.ingreso_resultado = 'falta_complemento' then coalesce(c.diagnostico_texto, '') end,
       'desde', case when e.ingreso_de_cirugia_id = c.id then e.ingreso_en end,
       'tratante', (select x.nombre_completo from public.personal x where x.id = e.medico_tratante_id),
       'faltan', case when e.ingreso_de_cirugia_id = c.id and e.egreso_en is null then to_jsonb(app.faltan_del_ingreso(e)) else '[]'::jsonb end,
@@ -154,6 +160,7 @@ begin
     'suspendible', app.cirugia_abierta(c),
     -- 1263: consulta externa y «Anular cierre» (solo jefe y suplente).
     'externa', v_externa,
+    'estancia_id', c.estancia_id,
     'puede_anular', c.estado = 'realizada' and app.es_jefe(),
     'sin_cierre', app.cirugia_abierta(c) and v_tope is not null and v_tope < now(),
     'tope', v_tope,

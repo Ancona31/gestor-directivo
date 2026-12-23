@@ -10,8 +10,9 @@ de 100 ml, su Hb de control. No cambia el significado de ninguna columna ni esta
 
 ## 1. Cómo se sabe que está por completar y qué falta
 
-**Lectura:** `app.ingresos_por_completar()`, sin parámetros, para jefe y personal del servicio (Quirófano ya
-estrenado; si no, 42501). El servicio sale de la sesión. Devuelve `jsonb`:
+**Lectura:** `app.ingresos_por_completar()`, sin parámetros, para jefe y personal del servicio. El servicio sale
+de la sesión. Si el servicio no ha estrenado Quirófano, devuelve las dos listas vacías (no un error). Devuelve
+`jsonb`:
 
 ```json
 {
@@ -32,8 +33,10 @@ estrenado; si no, 42501). El servicio sale de la sesión. Devuelve `jsonb`:
 - `por_completar`: solo internamientos vivos a los que les falta algo. `faltan` trae solo lo que falta,
   siempre en ese orden. Al contestar lo último, el renglón desaparece solo: no hay marca que apagar.
 - `sin_ingresar`: operados de los últimos 30 días que debían quedarse y no tienen ingreso aquí. `motivo`:
-  `otro_servicio` (está internado en otro servicio; decidir quién lo lleva), `falta_dato`, `error` o, solo
-  mientras no entre §3, `falta_tratante`. El reintento vive en el cierre de Quirófano.
+  `otro_servicio` (está internado en otro servicio; decidir quién lo lleva), `falta_complemento` (el de la
+  solicitud pasa de 300 letras o era solo el nombre oficial: se escribe a mano, no se recorta), `falta_dato`
+  (solicitud vieja sin código CIE-10), `error` o, solo mientras no entre §3, `falta_tratante`. El reintento y el
+  complemento viven en el cierre de Quirófano.
 
 **Columna nueva en Piso:** `estancias.ingreso_de_cirugia_id uuid` (nula). Dice de qué cierre nació el ingreso;
 nadie la escribe fuera del cierre. No quiere decir por sí sola «por completar».
@@ -49,13 +52,18 @@ nadie la escribe fuera del cierre. No quiere decir por sí sola «por completar�
 
 `preguntar_…` y `rx_lesion` son los pendientes de siempre: hoy ya se ven en la pendientera.
 
+**Alergias ya conocidas no se preguntan.** `fn_contestar_antecedente` reemplaza `pacientes.alergias`, así que si la
+ficha ya tiene alergias, o ya consta que no tiene, el ingreso no trae `alergias` en `faltan` ni nace su pendiente:
+muéstrenlas desde la ficha. Crónicas y anticoagulante sí se preguntan siempre: son de cada internamiento, el nuevo
+nace en blanco y contestarlas no pisa lo de internamientos anteriores.
+
 ## 2. Con qué se guarda cada dato (todo existe ya)
 
 | Dato | Función | Nota |
 |---|---|---|
 | Lado | `app.fn_corregir_diagnostico(p_estancia, p_diagnostico_cie10, p_complemento, p_lado, p_version)` | Mandar el mismo código y texto que trae `diagnostico`, y **siempre** `p_lado`: sin él, esa función lo lee del texto. Mostrar «Quirófano escribió «…». Confírmalo» |
-| Crónicas, alergias, anticoagulante | `app.fn_contestar_antecedente(p_estancia, 'cronicas' \| 'alergias' \| 'anticoagulante', p_respuesta text[])` | `{}` = ninguna. Cierra su pendiente |
-| Imagen de la lesión | `app.fn_preparar_estudio_de_imagen('rx_lesion', p_estancia)` da el pendiente; `app.fn_cerrar_estudio_de_imagen(p_pendiente, 'fotos' \| 'sin_estudio', p_motivo, p_texto)` | `sin_estudio` deja el pendiente abierto, como hoy, pero ya no cuenta como falta |
+| Crónicas, alergias, anticoagulante | `app.fn_contestar_antecedente(p_estancia, 'cronicas' \| 'alergias' \| 'anticoagulante', p_respuesta text[])` | `{}` = ninguna. Cierra su pendiente. **No devuelve la versión** de la estancia, y crónicas y anticoagulante la mueven: relean `ingresos_por_completar` antes de guardar el lado con `p_version`, o da conflicto (40001) |
+| Imagen de la lesión | `app.fn_preparar_estudio_de_imagen('rx_lesion', p_estancia)` da el pendiente; `app.fn_cerrar_estudio_de_imagen(p_pendiente, 'fotos' \| 'sin_estudio' \| 'no_aplica', p_motivo, p_texto)` | `fotos` y `no_aplica` lo cierran. `sin_estudio` (motivo `urgencia`, `tomando` u `otro`) deja el pendiente abierto, como hoy, pero ya no cuenta como falta |
 | Cama | `app.fn_cambiar_cama` | No está en `faltan`: es la espera de cama de siempre |
 | Tratante por elegir | `app.fn_reasignar_medico_tratante(p_estancia, p_medico)` | **Solo la puede usar el jefe.** `app.fn_asignar_tratante_rol(p_estancia)` la usa cualquiera, pero lo pone el rol, no se elige |
 
@@ -70,7 +78,8 @@ cuenta como tocarlo.
 
 Regla de Ángel (22-dic): 1) quien pidió la cirugía; 2) si no puede ser tratante, quien operó, si puede; 3) si
 tampoco, entra igual con el tratante por elegir. Nunca quien cerró. Los casos 1 y 2 los resuelve Quirófano
-antes de llamar (`app.tratante_tras_cirugia`). El 3 solo falla hoy cuando quien cierra es médico de base,
+antes de llamar (`app.tratante_tras_cirugia`); un tratante elegido a mano en el reintento solo vale si la regla
+no tiene a nadie. El 3 solo falla hoy cuando quien cierra es médico de base,
 porque con tratante nulo la función pone a `app.personal_declarado()`.
 
 **El cambio, una condición** en la rama `consulta_externa` (probado sobre la versión con la 1240):

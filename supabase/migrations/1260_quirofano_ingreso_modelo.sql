@@ -23,17 +23,17 @@ alter table public.cirugias
   add column ingreso_resultado text
     constraint cirugias_ingreso_resultado_check check (ingreso_resultado in
       ('creado', 'ligado', 'retirado', 'otro_servicio', 'ya_internado', 'egreso_posterior',
-       'falta_tratante', 'falta_dato', 'error')),
+       'falta_tratante', 'falta_complemento', 'falta_dato', 'error')),
   add column ingreso_version integer,
   add constraint cirugias_destino_cerrada check (destino_tras_cirugia is null or estado = 'realizada'),
   add constraint cirugias_defuncion_hora check ((destino_tras_cirugia is not distinct from 'defuncion') = (defuncion_en is not null));
 
 comment on column public.cirugias.lado is 'Lado del diagnóstico, preguntado en la solicitud de consulta externa (1260). Nulo = no lo admite o no se preguntó.';
 comment on column public.cirugias.destino_tras_cirugia is 'A dónde fue el paciente al terminar (1260). Solo consulta externa sin internamiento previo.';
-comment on column public.cirugias.ingreso_resultado is 'Cómo quedó su ingreso a Piso (1261). falta_tratante, falta_dato y error = «Falta ingresarlo».';
+comment on column public.cirugias.ingreso_resultado is 'Cómo quedó su ingreso a Piso (1261). falta_tratante, falta_complemento, falta_dato y error = «Falta ingresarlo».';
 
 create index cirugias_falta_ingresar on public.cirugias (servicio_id)
-  where ingreso_resultado in ('falta_tratante', 'falta_dato', 'error', 'otro_servicio');
+  where ingreso_resultado in ('falta_tratante', 'falta_complemento', 'falta_dato', 'error', 'otro_servicio');
 
 alter table public.estancias
   add column ingreso_de_cirugia_id uuid,
@@ -181,9 +181,8 @@ begin
     raise exception 'Falta el diagnóstico: búscalo y elígelo del catálogo' using errcode = '22023';
   end if;
   v_dx_texto := nullif(regexp_replace(btrim(coalesce(p_cirugia ->> 'diagnostico_texto', '')), '\s+', ' ', 'g'), '');
-  if length(v_dx_texto) > 500 then
-    raise exception 'El diagnóstico es demasiado largo (500 letras)' using errcode = '22023';
-  end if;
+  -- El tope del complemento es 300 letras, el mismo del ingreso a Piso: lo exige app.exigir_complemento
+  -- (abajo). 1260 quita el «500» que ya no mandaba.
   v_cie9 := app.normalizar_cie9(p_cirugia ->> 'procedimiento_cie9');
   if v_cie9 is null or not exists (select from public.cat_cie9 c where c.codigo = v_cie9) then
     raise exception 'Falta la operación planeada: búscala y elígela del catálogo' using errcode = '22023';
