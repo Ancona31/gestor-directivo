@@ -620,7 +620,8 @@ begin
     select u.nombre,
            coalesce((select jsonb_agg(jsonb_build_object('clave', l.clave,
                                                          'nombre_corto', coalesce(m.nombre_corto, n.nombre_corto),
-                                                         'tipo_clave', n.tipo)
+                                                         'tipo_clave', n.tipo,
+                                                         'descripcion', n.descripcion_completa)
                                       order by l.o)
                        from unnest(u.lista) with ordinality l (clave, o)
                        join public.claves_material_nacional n on n.clave = l.clave

@@ -485,7 +485,7 @@ declare
   r record;
 begin
   s := app.fn_guardar_sistema_material(null, 'Sistema de prueba', 'mano', null,
-    '[{"tipo":"pieza","clave":"060.725.1642","principal":true},{"tipo":"pieza","clave":"060.046.1263"},{"tipo":"pieza","clave":"060.725.2988"}]',
+    '[{"tipo":"pieza","clave":"060.725.1642"},{"tipo":"pieza","clave":"060.046.1263"},{"tipo":"pieza","clave":"060.725.2988"}]',
     '{}', 0);
   select * into r from app.reparto_sistemas_material() where sistema_id = s;
   assert r.sin_contrato = 1 and jsonb_array_length(r.empresas) = 2, r::text;

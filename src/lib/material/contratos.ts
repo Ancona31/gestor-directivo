@@ -4,6 +4,7 @@
  * pantalla, validaciones del lado del cliente y «quién lo trae» de un sistema. Lógica pura: sin
  * red, sin React. Solo la jefatura ve esto (hay precios).
  */
+import { codigoDeSqlstate } from "@/lib/datos/errores";
 import type { CambioProveedor } from "./cambios";
 import type { CargaExcel } from "./cotejo";
 import type {
@@ -13,7 +14,7 @@ import type {
   RenglonBorrador,
   RenglonSistema,
 } from "./sistemas";
-import { juegoComoRenglon, NOMBRE_SISTEMA_MAX, piezaComoRenglon } from "./sistemas";
+import { conUid, juegoComoRenglon, NOMBRE_SISTEMA_MAX, piezaComoRenglon } from "./sistemas";
 
 export const NOMBRE_EMPRESA_MAX = 120;
 export const NUMERO_CONTRATO_MAX = 60;
@@ -509,12 +510,12 @@ export function contratoParaGuardar(c: DatosContrato) {
 }
 
 export function mensajeDeErrorContratos(error: { code?: string; message?: string }): string {
-  switch (error.code) {
-    case "42501":
+  switch (codigoDeSqlstate(error.code)) {
+    case "sin_permiso":
       return "Solo el jefe del servicio o su suplente cambian los contratos. Si lo eres, vuelve a entrar.";
-    case "40001":
+    case "conflicto_version":
       return "Alguien cambió esto al mismo tiempo. Se recargó: revisa y vuelve a intentarlo.";
-    case "22023":
+    case "dato_invalido":
       return error.message ? `${error.message.replace(/\.$/, "")}.` : "Revisa los datos.";
     default:
       return "No se pudo guardar. Vuelve a intentarlo.";
@@ -594,8 +595,8 @@ export function loTraeCorto(r: RepartoSistema | undefined): string {
 /**
  * Un sistema nuevo «De un grupo del contrato» (maqueta: llega armado con las piezas del grupo).
  * Los juegos completos cuyas claves vienen TODAS en el grupo se proponen prendidos y sus piezas
- * llegan apagadas (ya van en el juego); las demás piezas, prendidas; la primera de ellas,
- * principal. Nombre propuesto: el del grupo sin «Grupo N ·».
+ * no se repiten (ya van en el juego); las demás piezas, sueltas. Todo viene puesto. Nombre
+ * propuesto: el del grupo sin «Grupo N ·».
  */
 export function borradorDeGrupo(
   grupo: GrupoDisponible,
@@ -607,16 +608,10 @@ export function borradorDeGrupo(
   );
   const enJuego = new Set(propuestos.flatMap((j) => j.claves.map((c) => c.clave)));
   const sueltas = grupo.claves.filter((c) => !enJuego.has(c.clave));
-  const apagadas = grupo.claves.filter((c) => enJuego.has(c.clave));
-  const renglones: RenglonBorrador[] = [
-    ...sueltas.map((c, i) => ({ ...piezaComoRenglon(c, i === 0), encendido: true })),
-    ...propuestos.map((j, i) => ({
-      ...juegoComoRenglon(j),
-      principal: sueltas.length === 0 && i === 0,
-      encendido: true,
-    })),
-    ...apagadas.map((c) => ({ ...piezaComoRenglon(c), encendido: false })),
-  ];
+  const renglones = conUid([
+    ...sueltas.map((c) => piezaComoRenglon(c)),
+    ...propuestos.map((j) => juegoComoRenglon(j)),
+  ]);
   return {
     id: null,
     version: 0,

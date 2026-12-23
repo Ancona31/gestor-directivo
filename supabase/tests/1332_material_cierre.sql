@@ -204,11 +204,11 @@ declare
   a uuid := pg_temp.u('b1');
   b uuid := pg_temp.u('b2');
 begin
-  -- Los dos servicios nacieron con sus 140 sistemas sugeridos, cada uno con sus prefijos.
+  -- Los dos servicios nacieron con sus 141 sistemas sugeridos, cada uno con sus prefijos.
   assert (select count(*) from public.sistemas_material where servicio_id = a and origen = 'sugerido'
-            and cardinality(cie9_prefijos) > 0) = 140;
+            and cardinality(cie9_prefijos) > 0) = 141;
   assert (select count(*) from public.sistemas_material where servicio_id = b and origen = 'sugerido'
-            and cardinality(cie9_prefijos) > 0) = 140;
+            and cardinality(cie9_prefijos) > 0) = 141;
   assert (select cie9_prefijos from public.sistemas_material where servicio_id = a and de_fabrica = 'DHS')
        = '{79.35,79.15,78.55}';
   assert (select version from public.sistemas_material where servicio_id = a and de_fabrica = 'DHS') = 1,
@@ -463,11 +463,11 @@ begin
   -- El sistema que ya lo lleva se sigue guardando con él.
   select * into f from app.sistema_material(dhs);
   perform app.fn_guardar_sistema_material(dhs, f.nombre, f.region, f.para,
-    ('[{"tipo":"pieza","clave":"060.425.2932","principal":true},{"tipo":"juego","juego_id":"' || j || '"}]')::jsonb,
+    ('[{"tipo":"pieza","clave":"060.425.2932"},{"tipo":"juego","juego_id":"' || j || '"}]')::jsonb,
     f.cie9_prefijos, f.version);
   -- Uno nuevo no lo puede agregar.
   assert pg_temp.error_de(format($q$select app.fn_guardar_sistema_material(null, 'Nuevo 1332', 'mano', null,
-      '[{"tipo":"pieza","clave":"060.725.1642","principal":true},{"tipo":"juego","juego_id":"%s"}]', '{}', 0)$q$, j)) = '22023';
+      '[{"tipo":"pieza","clave":"060.725.1642"},{"tipo":"juego","juego_id":"%s"}]', '{}', 0)$q$, j)) = '22023';
   assert pg_temp.error_de(format('select app.fn_activar_juego_material(%L, true, %s)', j, ver + 3)) = '40001';
 end $$;
 -- El médico: el juego ya no se le ofrece, pero el sistema lo sigue trayendo.

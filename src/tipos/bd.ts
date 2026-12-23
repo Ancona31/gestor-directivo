@@ -3134,6 +3134,9 @@ export type Database = {
 "medico_tratante_valido":
 { Args: { "medico": string,"servicio": string }; Returns: boolean
                            },
+"medida_material_comparable":
+{ Args: { "t": string }; Returns: string
+                           },
 "medidas_faltantes_material":
 { Args: { "a": (string)[],"b": (string)[] }; Returns: (string)[]
                            },
@@ -11299,14 +11302,14 @@ isOneToOne: false
                   ]
                 },"sistema_renglones": {
                   Row: {
-                    "activo": boolean,"actualizado_en": string,"actualizado_por": string | null,"clave": string | null,"complemento": boolean,"creado_en": string,"creado_por": string | null,"id": string,"juego_id": string | null,"nota": string | null,"orden": number,"principal": boolean,"servicio_id": string,"sistema_id": string,"tipo": string,"unidad_id": string,"version": number
+                    "activo": boolean,"actualizado_en": string,"actualizado_por": string | null,"clave": string | null,"creado_en": string,"creado_por": string | null,"id": string,"juego_id": string | null,"medida": string | null,"medida_comparable": string | null,"nota": string | null,"opcional": boolean,"orden": number,"servicio_id": string,"sistema_id": string,"tipo": string,"unidad_id": string,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "activo"?: boolean,"actualizado_en"?: string,"actualizado_por"?: string | null,"clave"?: string | null,"complemento"?: boolean,"creado_en"?: string,"creado_por"?: string | null,"id"?: string,"juego_id"?: string | null,"nota"?: string | null,"orden": number,"principal"?: boolean,"servicio_id": string,"sistema_id": string,"tipo": string,"unidad_id": string,"version"?: number
+                    "activo"?: boolean,"actualizado_en"?: string,"actualizado_por"?: string | null,"clave"?: string | null,"creado_en"?: string,"creado_por"?: string | null,"id"?: string,"juego_id"?: string | null,"medida"?: string | null,"medida_comparable"?: never,"nota"?: string | null,"opcional"?: boolean,"orden": number,"servicio_id": string,"sistema_id": string,"tipo": string,"unidad_id": string,"version"?: number
                   }
                   Update: {
-                    "activo"?: boolean,"actualizado_en"?: string,"actualizado_por"?: string | null,"clave"?: string | null,"complemento"?: boolean,"creado_en"?: string,"creado_por"?: string | null,"id"?: string,"juego_id"?: string | null,"nota"?: string | null,"orden"?: number,"principal"?: boolean,"servicio_id"?: string,"sistema_id"?: string,"tipo"?: string,"unidad_id"?: string,"version"?: number
+                    "activo"?: boolean,"actualizado_en"?: string,"actualizado_por"?: string | null,"clave"?: string | null,"creado_en"?: string,"creado_por"?: string | null,"id"?: string,"juego_id"?: string | null,"medida"?: string | null,"medida_comparable"?: never,"nota"?: string | null,"opcional"?: boolean,"orden"?: number,"servicio_id"?: string,"sistema_id"?: string,"tipo"?: string,"unidad_id"?: string,"version"?: number
                   }
                   Relationships: [
                     {

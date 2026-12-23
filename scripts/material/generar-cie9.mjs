@@ -2,7 +2,7 @@
 // Genera la migración de datos de los prefijos CIE-9 de los sistemas sugeridos
 // (supabase/migrations/1313_material_sistemas_cie9.sql) a partir de:
 //   docs/referencias/catalogo-nacional/sistemas-cie9.csv       (sistema, cie9_prefijos, nota, revisar)
-//   docs/referencias/catalogo-nacional/sistemas-sugeridos.csv  (para comprobar los 140 nombres)
+//   docs/referencias/catalogo-nacional/sistemas-sugeridos.csv  (para comprobar los 141 nombres)
 // Es determinista: mismos archivos, mismo SQL, byte por byte. La migración define
 // app.cie9_de_fabrica(sistema) con los datos dentro, los pone en los servicios que ya existen
 // (app.sembrar_cie9_material) y a cada sistema sugerido que nace después (disparador). Una revisión futura del CSV va en una

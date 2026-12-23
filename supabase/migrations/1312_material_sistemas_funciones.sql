@@ -26,12 +26,17 @@
 --     → table (id uuid, nombre text, region text, para text, origen text, por_revisar boolean,
 --              activo boolean, cie9_prefijos text[], version integer, renglones jsonb)
 --     Un sistema con sus renglones activos en su orden. renglones es un arreglo de:
---       pieza: {"tipo": "pieza", "clave": "060.725.1642", "nombre_corto": "Placa DCP 3.5",
---               "tipo_clave": "placa", "principal": true, "complemento": false,
---               "nota": null | "texto", "excluida": false}
+--       pieza: {"tipo": "pieza", "clave": "060.046.1263", "nombre_corto": "Clavillo de Kirschner…",
+--               "medida": "2.0 mm" | null, "opcional": false, "tipo_clave": "clavillo o alambre",
+--               "descripcion": "<la del catálogo nacional>", "nota": null | "texto",
+--               "excluida": false}
 --       juego: {"tipo": "juego", "juego_id": "<uuid>", "nombre": "Tornillería 3.5 completa",
 --               "claves": [{"clave": "060.899.0305", "nombre_corto": "Tornillo cortical 3.5"}, …],
---               "principal": false, "complemento": false, "nota": null | "texto"}
+--               "opcional": false, "nota": null | "texto"}
+--     Al pedir, los renglones con opcional = false entran de golpe y los opcionales quedan a un
+--     toque. medida: solo la trae la pieza a la que la medida define; la misma clave puede venir
+--     varias veces con distinta medida (cada una, su renglón también en el pedido). descripcion: de
+--     ahí salen los rangos del catálogo (src/lib/material/rangos.ts).
 --     tipo_clave es el tipo de la clave en el catálogo nacional («placa», «clavo intramedular»,
 --     «tornillo», «prótesis de cadera»…; nulo si no lo trae): de ahí salen las sugerencias de
 --     llenado del complemento de medidas. Cero filas si no existe en el servicio de la sesión o
@@ -53,14 +58,19 @@
 --     con p_version (la de app.sistema_material); 40001 (hint conflicto_version) si alguien lo cambió
 --     antes. Guardarlo lo da por revisado (por_revisar = false).
 --     p_renglones: arreglo en el orden en que se ven, de 1 a 80, cada uno
---       {"tipo": "pieza", "clave": "060.725.1642", "principal": bool, "complemento": bool,
---        "nota": texto opcional} o {"tipo": "juego", "juego_id": "<uuid>", …lo mismo}.
+--       {"tipo": "pieza", "clave": "060.046.1263", "medida": "2.0 mm" | nulo, "opcional": bool,
+--        "nota": texto o nulo} o {"tipo": "juego", "juego_id": "<uuid>", "opcional": bool, "nota"}.
+--     opcional ausente = viene puesta. La medida fuera del rango del catálogo NO se rechaza: solo
+--     avisa la pantalla.
 --     Los renglones que ya no vienen quedan activo = false; los que vuelven, se reactivan.
 --     p_cie9_prefijos: «79.3», «81.5»… (se quitan los espacios; hasta 20, sin repetir).
 --     22023 con mensaje llano: nombre (2 a 40 letras) o región (2 a 40) o «para» (hasta 120)
---     inválidos, nombre que ya usa otro sistema del servicio, sin renglones, sin renglón
---     principal, principal y complemento a la vez, renglón repetido, clave inexistente, juego
---     desconocido, prefijo CIE-9 inválido o repetido.
+--     inválidos, nombre que ya usa otro sistema del servicio, sin renglones, sin nada que venga
+--     puesto, misma clave con la misma medida, juego repetido o con medida, medida de más de 20
+--     letras, clave inexistente, juego desconocido o desactivado (salvo que el sistema ya lo lleve),
+--     prefijo CIE-9 inválido o repetido.
+--     Es también la función del atajo «Guardar como sistema» del panel de pedir (etapa B): con p_id
+--     nulo y los renglones del pedido; médicos y residentes reciben 42501 aquí, no en la pantalla.
 --   app.fn_activar_sistema_material(p_id uuid, p_activo boolean, p_version integer) → integer
 --     [authenticated] Desactivar (los médicos dejan de verlo) o reactivar. Devuelve la versión
 --     nueva (la misma si no cambió nada). 40001 si p_version no es la vigente.
@@ -160,9 +170,9 @@ begin
                         case r.tipo when 'pieza' then jsonb_build_object(
                           'tipo', 'pieza', 'clave', r.clave,
                           'nombre_corto', coalesce(m.nombre_corto, n.nombre_corto),
-                          'tipo_clave', n.tipo, 'principal', r.principal,
-                          'complemento', r.complemento, 'nota', r.nota,
-                          'excluida', n.excluida_en is not null)
+                          'medida', r.medida, 'opcional', r.opcional,
+                          'tipo_clave', n.tipo, 'descripcion', n.descripcion_completa,
+                          'nota', r.nota, 'excluida', n.excluida_en is not null)
                         else jsonb_build_object(
                           'tipo', 'juego', 'juego_id', r.juego_id, 'nombre', j.nombre,
                           'claves', coalesce((
@@ -178,8 +188,7 @@ begin
                              where jc.servicio_id = l.servicio and jc.juego_id = r.juego_id
                                and jc.activo
                                and (l.es_jefe or not coalesce(jm.oculta, false))), '[]'::jsonb),
-                          'principal', r.principal, 'complemento', r.complemento,
-                          'nota', r.nota) end as renglon
+                          'opcional', r.opcional, 'nota', r.nota) end as renglon
                    from public.sistema_renglones r
                    left join public.claves_material_nacional n on n.clave = r.clave
                    left join public.claves_material m
@@ -188,7 +197,7 @@ begin
                      on j.id = r.juego_id and j.servicio_id = l.servicio
                   where r.servicio_id = l.servicio and r.sistema_id = s.id and r.activo
                     and (l.es_jefe or not coalesce(m.oculta, false))
-                    and (r.tipo = 'pieza' or l.es_jefe or j.activo)
+                    and (r.tipo = 'pieza' or j.id is not null)
                ) x), '[]'::jsonb)
       from public.sistemas_material s
      where s.id = p_id and s.servicio_id = l.servicio and s.unidad_id = l.unidad
@@ -298,11 +307,11 @@ declare
   v_tipo text;
   v_clave text;
   v_juego uuid;
-  v_principal boolean;
-  v_complemento boolean;
+  v_medida text;
+  v_opcional boolean;
   v_nota text;
-  v_hay_principal boolean := false;
-  -- Los renglones ya validados: [{orden, tipo, clave, juego_id, principal, complemento, nota}].
+  v_hay_puesta boolean := false;
+  -- Los renglones ya validados: [{orden, tipo, clave, medida, comparable, juego_id, opcional, nota}].
   v_filas jsonb := '[]';
 begin
   -- Cabecera.
@@ -328,22 +337,23 @@ begin
     if jsonb_typeof(e) <> 'object' then
       raise exception 'Renglón inválido' using errcode = '22023';
     end if;
-    if coalesce(jsonb_typeof(e -> 'principal'), 'null') not in ('boolean', 'null')
-       or coalesce(jsonb_typeof(e -> 'complemento'), 'null') not in ('boolean', 'null')
+    if coalesce(jsonb_typeof(e -> 'opcional'), 'null') not in ('boolean', 'null')
+       or coalesce(jsonb_typeof(e -> 'medida'), 'null') not in ('string', 'null')
        or coalesce(jsonb_typeof(e -> 'nota'), 'null') not in ('string', 'null') then
       raise exception 'Renglón inválido' using errcode = '22023';
     end if;
     v_tipo := e ->> 'tipo';
-    v_principal := coalesce((e ->> 'principal')::boolean, false);
-    v_complemento := coalesce((e ->> 'complemento')::boolean, false);
+    v_opcional := coalesce((e ->> 'opcional')::boolean, false);
+    v_medida := app.renglon_de_texto(e ->> 'medida');
     v_nota := app.renglon_de_texto(e ->> 'nota');
     v_clave := null;
     v_juego := null;
     if v_nota is not null and length(v_nota) > 300 then
       raise exception 'La nota de un renglón lleva hasta 300 letras' using errcode = '22023';
     end if;
-    if v_principal and v_complemento then
-      raise exception 'Un renglón es principal o complemento, no las dos cosas' using errcode = '22023';
+    if v_medida is not null and (length(v_medida) > 20
+                                 or app.medida_material_comparable(v_medida) = '') then
+      raise exception 'La medida de una pieza lleva hasta 20 letras: «2.0 mm»' using errcode = '22023';
     end if;
     if v_tipo = 'pieza' then
       v_clave := app.clave_material_canonica(e ->> 'clave');
@@ -352,10 +362,17 @@ begin
         raise exception 'Esa clave no está en el catálogo: %', coalesce(e ->> 'clave', 'vacía')
           using errcode = '22023';
       end if;
-      if exists (select from jsonb_array_elements(v_filas) x where x ->> 'clave' = v_clave) then
-        raise exception 'La clave % está dos veces en el sistema', v_clave using errcode = '22023';
+      -- La misma pieza cabe varias veces, cada una con su medida.
+      if exists (select from jsonb_array_elements(v_filas) x
+                  where x ->> 'clave' = v_clave
+                    and x ->> 'comparable' = app.medida_material_comparable(v_medida)) then
+        raise exception 'La clave % está dos veces con la misma medida: ponle otra', v_clave
+          using errcode = '22023';
       end if;
     elsif v_tipo = 'juego' then
+      if v_medida is not null then
+        raise exception 'Un juego completo va con todas sus medidas' using errcode = '22023';
+      end if;
       begin
         v_juego := (e ->> 'juego_id')::uuid;
       exception when invalid_text_representation then
@@ -363,8 +380,17 @@ begin
       end;
       if v_juego is null or not exists (select from public.juegos_material x
                                          where x.id = v_juego and x.servicio_id = v_servicio
-                                           and x.unidad_id = v_unidad and x.activo) then
+                                           and x.unidad_id = v_unidad) then
         raise exception 'Ese juego completo no existe en tu servicio' using errcode = '22023';
+      end if;
+      -- Un juego desactivado ya no se ofrece para sistemas nuevos, pero el sistema que ya lo
+      -- lleva se sigue guardando con él (1314).
+      if not exists (select from public.juegos_material x
+                      where x.id = v_juego and x.servicio_id = v_servicio and x.activo)
+         and not exists (select from public.sistema_renglones r
+                          where r.servicio_id = v_servicio and r.sistema_id = p_id
+                            and r.juego_id = v_juego and r.activo) then
+        raise exception 'Ese juego completo está desactivado: reactívalo para agregarlo' using errcode = '22023';
       end if;
       if exists (select from jsonb_array_elements(v_filas) x where (x ->> 'juego_id')::uuid = v_juego) then
         raise exception 'Un juego está dos veces en el sistema' using errcode = '22023';
@@ -372,13 +398,15 @@ begin
     else
       raise exception 'Renglón inválido: va una pieza o un juego' using errcode = '22023';
     end if;
-    v_hay_principal := v_hay_principal or v_principal;
+    v_hay_puesta := v_hay_puesta or not v_opcional;
     v_filas := v_filas || jsonb_build_object('orden', i, 'tipo', v_tipo, 'clave', v_clave,
-                                             'juego_id', v_juego, 'principal', v_principal,
-                                             'complemento', v_complemento, 'nota', v_nota);
+                                             'medida', v_medida,
+                                             'comparable', app.medida_material_comparable(v_medida),
+                                             'juego_id', v_juego, 'opcional', v_opcional,
+                                             'nota', v_nota);
   end loop;
-  if not v_hay_principal then
-    raise exception 'Marca al menos un renglón como principal (el implante que define el sistema)'
+  if not v_hay_puesta then
+    raise exception 'Al menos una pieza o un juego tiene que venir puesto'
       using errcode = '22023';
   end if;
 
@@ -422,31 +450,34 @@ begin
     end;
   end if;
 
-  -- Renglones: los que vienen quedan activos y en su orden; los demás, quitados.
+  -- Renglones: los que vienen quedan activos y en su orden; los demás, quitados. Una pieza se
+  -- reconoce por su clave Y su medida; un juego, por su id.
   update public.sistema_renglones r
-     set principal = n.principal, complemento = n.complemento, orden = n.orden, nota = n.nota,
-         activo = true, actualizado_por = j.id
-    from jsonb_to_recordset(v_filas) n (orden integer, tipo text, clave text, juego_id uuid,
-                                        principal boolean, complemento boolean, nota text)
+     set medida = n.medida, opcional = n.opcional, orden = n.orden, nota = n.nota, activo = true,
+         actualizado_por = j.id
+    from jsonb_to_recordset(v_filas) n (orden integer, clave text, medida text, comparable text,
+                                        juego_id uuid, opcional boolean, nota text)
    where r.servicio_id = v_servicio and r.sistema_id = v_id
-     and ((n.clave is not null and r.clave = n.clave) or (n.juego_id is not null and r.juego_id = n.juego_id))
-     and (r.principal, r.complemento, r.orden, r.nota, r.activo)
-         is distinct from (n.principal, n.complemento, n.orden, n.nota, true);
-  insert into public.sistema_renglones (unidad_id, servicio_id, sistema_id, tipo, clave, juego_id,
-                                        principal, complemento, orden, nota, creado_por,
+     and ((r.clave = n.clave and r.medida_comparable = n.comparable) or r.juego_id = n.juego_id)
+     and (r.medida, r.opcional, r.orden, r.nota, r.activo)
+         is distinct from (n.medida, n.opcional, n.orden, n.nota, true);
+  insert into public.sistema_renglones (unidad_id, servicio_id, sistema_id, tipo, clave, medida,
+                                        juego_id, opcional, orden, nota, creado_por,
                                         actualizado_por)
-  select v_unidad, v_servicio, v_id, n.tipo, n.clave, n.juego_id, n.principal, n.complemento,
-         n.orden, n.nota, j.id, j.id
-    from jsonb_to_recordset(v_filas) n (orden integer, tipo text, clave text, juego_id uuid,
-                                        principal boolean, complemento boolean, nota text)
+  select v_unidad, v_servicio, v_id, n.tipo, n.clave, n.medida, n.juego_id, n.opcional, n.orden,
+         n.nota, j.id, j.id
+    from jsonb_to_recordset(v_filas) n (orden integer, tipo text, clave text, medida text,
+                                        comparable text, juego_id uuid, opcional boolean, nota text)
    where not exists (select from public.sistema_renglones r
                       where r.servicio_id = v_servicio and r.sistema_id = v_id
-                        and (r.clave = n.clave or r.juego_id = n.juego_id));
+                        and ((r.clave = n.clave and r.medida_comparable = n.comparable)
+                             or r.juego_id = n.juego_id));
   update public.sistema_renglones r
      set activo = false, actualizado_por = j.id
    where r.servicio_id = v_servicio and r.sistema_id = v_id and r.activo
-     and not exists (select from jsonb_to_recordset(v_filas) n (clave text, juego_id uuid)
-                      where r.clave = n.clave or r.juego_id = n.juego_id);
+     and not exists (select from jsonb_to_recordset(v_filas) n (clave text, comparable text, juego_id uuid)
+                      where (r.clave = n.clave and r.medida_comparable = n.comparable)
+                         or r.juego_id = n.juego_id);
   return v_id;
 end $$;
 

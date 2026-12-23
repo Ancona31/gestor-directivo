@@ -5,9 +5,9 @@ import { UMBRALES_EDITABLES } from "@/lib/dominio/configuracion";
 /**
  * Configuración en siete partes (propuesta aprobada `docs/propuestas/configuracion-organizacion.md`;
  * maqueta `docs/maquetas/configuracion-organizacion.html`). Entrega 1: el marco, la parte Piso
- * repartida por grupos, Hospital e identidad y Mi cuenta montan las piezas de siempre; Material y
- * Avisos solo guardan su lugar. Entrega 2A: Personas y acceso en pestañas por tipo (con la ficha
- * única de cada persona) y Quirófano dentro del marco.
+ * repartida por grupos, Hospital e identidad y Mi cuenta montan las piezas de siempre; Avisos solo
+ * guarda su lugar. Entrega 2A: Personas y acceso en pestañas por tipo (con la ficha única de cada
+ * persona) y Quirófano dentro del marco. Material (migraciones 1300–1332): sus tres secciones.
  *
  * Reglas puras: sin React ni red. No decide permisos: quién ve qué lo decide la sesión (el jefe y
  * su suplente ven las siete; el resto del personal, solo Mi cuenta) y la base vuelve a decidirlo.
@@ -78,8 +78,7 @@ export const PARTES: readonly Parte[] = [
     etiqueta: "Material",
     icono: "capas",
     color: "naranja",
-    descripcion: "Claves, sistemas de osteosíntesis y contratos",
-    rotulo: "Pronto",
+    descripcion: "Proveedores y contratos, claves y sistemas",
   },
   {
     clave: "avisos",
@@ -287,6 +286,40 @@ export function grupoQuirofano(clave: ClaveGrupoQuirofano): GrupoDeParte<ClaveGr
   return GRUPOS_QUIROFANO.find((g) => g.clave === clave)!;
 }
 
+/** Las tres secciones de Material, del mismo peso y en este orden (Ángel, 10-dic). */
+export type ClaveGrupoMaterial = "proveedores" | "claves" | "sistemas";
+
+export const GRUPOS_MATERIAL: readonly GrupoDeParte<ClaveGrupoMaterial>[] = [
+  {
+    clave: "proveedores",
+    href: `${RUTA_PARTE.material}/proveedores`,
+    etiqueta: "Proveedores y contratos",
+    icono: "edificio",
+    color: "naranja",
+    descripcion: "Empresas, contratos y precios",
+  },
+  {
+    clave: "claves",
+    href: `${RUTA_PARTE.material}/claves`,
+    etiqueta: "Catálogo de claves",
+    icono: "etiqueta",
+    color: "naranja",
+    descripcion: "El catálogo nacional con los nombres del servicio",
+  },
+  {
+    clave: "sistemas",
+    href: `${RUTA_PARTE.material}/sistemas`,
+    etiqueta: "Sistemas de osteosíntesis",
+    icono: "documento",
+    color: "naranja",
+    descripcion: "Lo que el médico elige al pedir",
+  },
+];
+
+export function grupoMaterial(clave: ClaveGrupoMaterial): GrupoDeParte<ClaveGrupoMaterial> {
+  return GRUPOS_MATERIAL.find((g) => g.clave === clave)!;
+}
+
 /** Páginas dentro de una parte que no son un grupo de Piso. */
 export const RUTA_GUARDIAS_RESIDENTES = `${grupo("guardias")}/residentes`;
 export const RUTA_ROL_TRATANTE = `${grupo("guardias")}/rol`;
@@ -341,6 +374,7 @@ const NOMBRES: Record<string, string> = Object.fromEntries([
   ...PARTES.map((p) => [p.href, p.etiqueta]),
   ...GRUPOS_PISO.map((g) => [g.href, g.etiqueta]),
   ...GRUPOS_QUIROFANO.map((g) => [g.href, g.etiqueta]),
+  ...GRUPOS_MATERIAL.map((g) => [g.href, g.etiqueta]),
   ...PESTANAS_PERSONAS.map((p) => [p.href, p.etiqueta]),
 ]);
 
@@ -401,6 +435,7 @@ function ajustes(
 
 const PISO = (g: ClaveGrupoPiso) => `Piso › ${grupoPiso(g).etiqueta}`;
 const QUIROFANO = (g: ClaveGrupoQuirofano) => `Quirófano › ${grupoQuirofano(g).etiqueta}`;
+const MATERIAL = (g: ClaveGrupoMaterial) => `Material › ${grupoMaterial(g).etiqueta}`;
 const PERSONAS = (p: ClavePestanaPersonas) => `Personas y acceso › ${pestanaPersonas(p).etiqueta}`;
 
 /** El índice del buscador: los nombres de los ajustes tal como se ven en su pantalla. */
@@ -551,10 +586,20 @@ export const AJUSTES: readonly Ajuste[] = [
     "Actas de la colegiada",
     "Enlace público de la programación",
   ]),
-  ...ajustes("material", "Material", RUTA_PARTE.material, [
-    "Catálogo de claves",
-    "Sistemas de osteosíntesis",
+  ...ajustes("material", MATERIAL("proveedores"), grupoMaterial("proveedores").href, [
+    "Proveedores y contratos",
     "Contratos de proveedores",
+    "Precios del contrato",
+    "Subir el Excel del contrato",
+  ]),
+  ...ajustes("material", MATERIAL("claves"), grupoMaterial("claves").href, [
+    "Catálogo de claves",
+    "Nombre corto de una clave",
+  ]),
+  ...ajustes("material", MATERIAL("sistemas"), grupoMaterial("sistemas").href, [
+    "Sistemas de osteosíntesis",
+    "Crear sistema",
+    "Juegos completos de tornillería",
   ]),
   ...ajustes("avisos", "Avisos", RUTA_PARTE.avisos, ["Telegram", "Correo"]),
   ...ajustes("cuenta", "Mi cuenta", RUTA_PARTE.cuenta, ["Mi cuenta", "Mi acceso"]),

@@ -19,11 +19,14 @@
 --   la jefatura no ha revisado; se apaga al guardarlo), activo (desactivar en vez de borrar) y
 --   cie9_prefijos: prefijos de procedimientos CIE-9 («79.3», «81.5») para que Quirófano lo sugiera
 --   según la operación, SIN llave a ningún catálogo (el de procedimientos es de Quirófano).
--- · public.sistema_renglones: cada renglón es una PIEZA (una clave) o un JUEGO; principal (el
---   implante que define el sistema) o complemento (opcional: llega apagado al pedido, como los
---   desechables de artroscopia); orden y nota. Sin cantidades, medidas ni proveedor: eso lo dice
---   quien pide («¿Cuántas vas a ocupar?» y el complemento de medidas), nunca el sistema. Quitar un
---   renglón lo marca activo = false; volver a ponerlo lo reactiva. Sin repetidos dentro del sistema.
+-- · public.sistema_renglones: cada renglón es una PIEZA (una clave) o un JUEGO; «viene puesta»
+--   (opcional = false: al elegir el sistema entra de golpe) u opcional (queda a un toque, como los
+--   desechables de artroscopia o las otras placas del DHS); orden y nota. Sin cantidades ni
+--   proveedor: eso lo dice quien pide. medida: SOLO cuando la medida define la pieza («2.0 mm» del
+--   clavo Kirschner; Ángel, 22-dic, cerclaje obenque); nula en lo demás. La misma clave puede ir
+--   varias veces con distinta medida; lo que no se repite es clave Y medida (medida_comparable: «2
+--   mm» = «2.0 mm»; vacía = sin medida). Quitar un renglón lo marca activo = false; volver a ponerlo
+--   lo reactiva.
 -- · de_fabrica: el nombre de fábrica con que se sembró (nulo en lo propio). Es la llave de la
 --   siembra (app.sembrar_sistemas_material, 1311): no cambia aunque la jefatura renombre, así que
 --   volver a sembrar nunca duplica ni pisa lo que la jefatura cambió.
@@ -58,6 +61,18 @@ language sql immutable parallel safe set search_path = pg_catalog, pg_temp as $$
      and coalesce((select bool_and(x is not null and x ~ '^\d{2}(\.\d{1,2})?$')
                           and count(distinct x) = count(*)
                      from unnest(p) x), true)
+$$;
+
+-- Medida para comparar ─────────────────────────────────────────────────────────────────────
+-- «2.0 mm», «2 mm», «2,0» y «2.0MM» son la misma: sin espacios ni acentos, coma = punto, sin ceros
+-- de sobra y sin «mm» al final. Nula → ''.
+create or replace function app.medida_material_comparable(t text) returns text
+language sql immutable parallel safe set search_path = pg_catalog, pg_temp as $$
+  select regexp_replace(regexp_replace(regexp_replace(
+           replace(regexp_replace(lower(app.sin_acentos(coalesce(t, ''))), '\s+', '', 'g'), ',', '.'),
+           '(\.\d*?)0+(?!\d)', '\1', 'g'),
+           '\.(?!\d)', '', 'g'),
+           '(\d)mm$', '\1')
 $$;
 
 -- ── 1. Juegos completos ──────────────────────────────────────────────────────────────────────────
@@ -141,7 +156,7 @@ create table public.sistemas_material (
   foreign key (actualizado_por, servicio_id) references public.personal (id, servicio_id)
 );
 comment on table public.sistemas_material is
-  'Material (1310): sistema de osteosíntesis que el médico escoge al pedir. Sin cantidades, medidas ni proveedor. Sugerido (de fábrica, de_fabrica = su nombre de siembra) o propio; desactivar en vez de borrar.';
+  'Material (1310): sistema de osteosíntesis que el médico escoge al pedir. Sin cantidades ni proveedor. Sugerido (de fábrica, de_fabrica = su nombre de siembra) o propio; desactivar en vez de borrar.';
 create index sistemas_material_region on public.sistemas_material (servicio_id, region, nombre);
 
 create table public.sistema_renglones (
@@ -152,8 +167,9 @@ create table public.sistema_renglones (
   tipo text not null check (tipo in ('pieza', 'juego')),
   clave text references public.claves_material_nacional (clave),
   juego_id uuid,
-  principal boolean not null default false,
-  complemento boolean not null default false,
+  medida text check (medida is null or (length(medida) between 1 and 20 and medida = btrim(medida))),
+  medida_comparable text generated always as (app.medida_material_comparable(medida)) stored,
+  opcional boolean not null default false,
   orden smallint not null check (orden >= 0),
   nota text check (nota is null or (length(nota) between 1 and 300 and nota = btrim(nota))),
   activo boolean not null default true,
@@ -164,7 +180,7 @@ create table public.sistema_renglones (
   actualizado_por uuid,
   check (case tipo when 'pieza' then clave is not null and juego_id is null
                    else juego_id is not null and clave is null end),
-  check (not (principal and complemento)),
+  check (medida is null or (tipo = 'pieza' and app.medida_material_comparable(medida) <> '')),
   foreign key (servicio_id, unidad_id) references public.servicios (id, unidad_id),
   foreign key (sistema_id, servicio_id) references public.sistemas_material (id, servicio_id),
   foreign key (juego_id, servicio_id) references public.juegos_material (id, servicio_id),
@@ -172,8 +188,8 @@ create table public.sistema_renglones (
   foreign key (actualizado_por, servicio_id) references public.personal (id, servicio_id)
 );
 comment on table public.sistema_renglones is
-  'Material (1310): renglón de un sistema: una pieza (clave) o un juego completo; principal o complemento opcional. Quitar = activo false (nunca se borra).';
-create unique index sistema_renglones_pieza on public.sistema_renglones (sistema_id, clave)
+  'Material (1310): renglón de un sistema: una pieza (clave, con medida fija solo si la medida la define) o un juego completo; viene puesto u opcional. Quitar = activo false (nunca se borra).';
+create unique index sistema_renglones_pieza on public.sistema_renglones (sistema_id, clave, medida_comparable)
   where clave is not null;
 create unique index sistema_renglones_juego on public.sistema_renglones (sistema_id, juego_id)
   where juego_id is not null;
@@ -234,3 +250,5 @@ revoke all on function app.nombre_material_comparable(text) from public, anon;
 grant execute on function app.nombre_material_comparable(text) to authenticated, service_role;
 revoke all on function app.prefijos_cie9_validos(text[]) from public, anon;
 grant execute on function app.prefijos_cie9_validos(text[]) to authenticated, service_role;
+revoke all on function app.medida_material_comparable(text) from public, anon;
+grant execute on function app.medida_material_comparable(text) to authenticated, service_role;

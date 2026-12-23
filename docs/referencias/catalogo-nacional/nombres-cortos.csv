@@ -1,7 +1,7 @@
 clave,nombre_corto,otros_nombres,region,tipo,tornilleria,seguro,nota
 060.046.1263,Clavillo de Kirschner liso 1.0–2.5 mm,alambre de k|aguja de kirschner|clavillo liso|k-wire,general,clavillo o alambre,,sí,Hasta 350 mm de longitud; se distingue de 060.046.1321 por el rango.
 060.046.1321,Clavillo de Kirschner liso 1.0–3.0 mm,alambre de k|aguja de kirschner|clavillo liso|k-wire largo,general,clavillo o alambre,,sí,Hasta 450 mm de longitud; rango más amplio que 060.046.1263.
-060.046.0315,Alambre de cerclaje en rollo 1.0–1.25 mm,alambre blando|alambre quirúrgico|alambre para cerclaje|rollo de alambre,general,clavillo o alambre,,sí,
+060.046.0315,Alambre de cerclaje en rollo 1.0–1.25 mm,alambre blando|alambre quirúrgico|alambre para cerclaje|rollo de alambre|obenque|banda de tensión,general,clavillo o alambre,,sí,
 060.046.1362,Clavillo de Kirschner roscado 2.5 × 150 mm,alambre de k roscado|kirschner con rosca|clavillo roscado,general,clavillo o alambre,,sí,Rosca de 15 mm.
 060.046.1438,Clavillo de Kirschner roscado 1.6 × 150 mm,alambre de k roscado|kirschner con rosca|clavillo roscado,general,clavillo o alambre,,sí,Rosca de 5 mm.
 060.046.1446,Clavillo de Kirschner roscado 2.5 × 200 mm,alambre de k roscado|kirschner con rosca|clavillo roscado,general,clavillo o alambre,,sí,Rosca de 15 mm.
@@ -335,7 +335,7 @@ clave,nombre_corto,otros_nombres,region,tipo,tornilleria,seguro,nota
 060.725.5338,"Placa DHS 135°, cilindro estándar",placa de tornillo dinámico de cadera|placa dhs,cadera y fémur proximal,placa,,sí,4–12 orificios.
 060.725.5486,"Placa DHS 150°, cilindro estándar",placa de tornillo dinámico de cadera|placa dhs de 150,cadera y fémur proximal,placa,,sí,4–10 orificios.
 060.725.6633,"Placa DCS 95°, cilindro corto",placa de tornillo dinámico condíleo|placa dcs,fémur distal,placa,,sí,6–12 orificios.
-060.899.0818,Tornillo de compresión para DHS y DCS,tornillo de compresión dhs|tornillito de compresión,cadera y fémur proximal,tornillo,,sí,30–45 mm; va dentro del tornillo deslizante.
+060.899.0818,Tornillo de compresión para DHS y DCS,tornillo de compresión dhs|tornillito de compresión|tornillo de bloqueo del dhs,cadera y fémur proximal,tornillo,,sí,30–45 mm; va dentro del tornillo deslizante.
 060.899.1428,Tornillo deslizante DHS y DCS,tornillo de tracción|tornillo cefálico|tornillo dhs|tornillo lag,cadera y fémur proximal,tornillo,,sí,50–135 mm; para placas de cadera y cóndilos.
 060.722.0316,Placa femoral proximal de mínima invasión,placa de compresión percutánea de cadera,cadera y fémur proximal,placa,,sí,Acero; 2 orificios proximales de ángulo fijo y 3 diafisarios.
 060.722.0324,Tornillo 4.5 de placa femoral proximal,tornillo cortical de placa percutánea,cadera y fémur proximal,tornillo,,sí,"Cortical autorroscante de acero, 31–43 mm; del sistema de mínima invasión."

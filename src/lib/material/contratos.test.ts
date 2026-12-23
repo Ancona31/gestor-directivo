@@ -142,7 +142,7 @@ describe("quién lo trae", () => {
     contratada("060.725.1642", "Ortomédica Ficticia"),
     contratada("060.899.0305", "Implantes Ficticios"),
   ]);
-  const placa = piezaComoRenglon({ clave: "060.725.1642", nombreCorto: "Placa" }, true);
+  const placa = piezaComoRenglon({ clave: "060.725.1642", nombreCorto: "Placa" });
   const tornillo = piezaComoRenglon({ clave: "060.899.0305", nombreCorto: "Tornillo" });
   const otra = piezaComoRenglon({ clave: "060.046.1263", nombreCorto: "Aguja" });
 
@@ -180,10 +180,9 @@ describe("quién lo trae", () => {
     });
     const b = borradorDeGrupo(grupo, [juego]);
     expect(b.nombre).toBe("Placas y tornillos para pequeños");
-    expect(b.renglones.map((r) => [r.tipo, r.encendido, r.principal])).toEqual([
-      ["pieza", true, true],
+    expect(b.renglones.map((r) => [r.tipo, r.encendido, r.opcional])).toEqual([
+      ["pieza", true, false],
       ["juego", true, false],
-      ["pieza", false, false],
     ]);
     expect(quienTraeGrupo(grupo, mapa)).toBe("repartido entre 2 proveedores");
     expect(nombreCortoDeGrupo("Grupo 12 · Placas anatómicas de clavícula")).toBe(

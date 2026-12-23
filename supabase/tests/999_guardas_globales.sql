@@ -1163,6 +1163,7 @@ begin
     -- prefijos CIE-9 en columnas generadas y CHECK; siembra interna por servicio; lecturas para
     -- jefe, personal y quirófano; escrituras solo de la jefatura).
     ('app.nombre_material_comparable(text)', '{authenticated,service_role}'),
+    ('app.medida_material_comparable(text)', '{authenticated,service_role}'),
     ('app.prefijos_cie9_validos(text[])', '{authenticated,service_role}'),
     ('app.sembrar_sistemas_material(uuid)', '{}'),
     ('app.renglon_de_texto(text)', '{}'),

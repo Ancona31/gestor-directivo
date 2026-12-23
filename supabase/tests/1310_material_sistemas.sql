@@ -1,7 +1,7 @@
 -- Pruebas de 1310–1312 (Material de osteosíntesis: sistemas y juegos completos). Dos unidades:
 -- A (Ortopedia A, la que se prueba) y B (Ortopedia B, la vecina).
 -- 0. Privilegios y forma: RLS activo y forzado, sin escritura directa, quién ejecuta cada función,
---    columnas del contrato con Quirófano; 140 sistemas y 12 juegos sembrados en CADA servicio.
+--    columnas del contrato con Quirófano; 141 sistemas y 12 juegos sembrados en CADA servicio.
 -- 1. Quién lee: jefa, suplente, médico de base y residente (sus teléfonos), quirófano; el
 --    proveedor, la colegiada, el kiosko y una cuenta sin jefatura reciben 42501 y ven 0 filas.
 -- 2. Lecturas: la forma del jsonb de renglones, búsqueda, región, juegos.
@@ -168,35 +168,43 @@ begin
                                       'app.sistema_material(uuid)'::regprocedure,
                                       'app.juegos_material()'::regprocedure)
                         and a ~ 'precio|proveedor');
-  -- Cada servicio, A y B, con sus 140 sistemas activos y sus 12 juegos.
+  -- Cada servicio, A y B, con sus 141 sistemas activos y sus 12 juegos.
   foreach s in array array[pg_temp.u('b1'), pg_temp.u('b2')] loop
-    assert (select count(*) from public.sistemas_material where servicio_id = s) = 140, s::text;
+    assert (select count(*) from public.sistemas_material where servicio_id = s) = 141, s::text;
     assert (select count(*) from public.sistemas_material where servicio_id = s and activo and origen = 'sugerido'
-              and creado_por is null and de_fabrica = nombre) = 140;
+              and creado_por is null and de_fabrica = nombre) = 141;
     assert (select count(*) from public.sistemas_material where servicio_id = s and por_revisar) = 47;
-    assert (select count(*) from public.sistema_renglones where servicio_id = s) = 614;
-    assert (select count(*) from public.sistema_renglones where servicio_id = s and complemento) = 18;
-    assert (select count(*) from public.sistema_renglones where servicio_id = s and principal) = 310;
+    assert (select count(*) from public.sistema_renglones where servicio_id = s) = 618;
+    assert (select count(*) from public.sistema_renglones where servicio_id = s and opcional) = 20;
+    assert (select count(*) from public.sistema_renglones where servicio_id = s and medida is not null) = 3;
     assert (select count(*) from public.juegos_material where servicio_id = s) = 12;
     assert (select count(*) from public.juego_claves where servicio_id = s) = 36;
-    -- Todo sistema con al menos un renglón principal; las unidades cuadran.
+    -- Todo sistema con al menos un renglón que viene puesto; las unidades cuadran.
     assert not exists (select from public.sistemas_material x where x.servicio_id = s
-                         and not exists (select from public.sistema_renglones r where r.sistema_id = x.id and r.principal));
+                         and not exists (select from public.sistema_renglones r where r.sistema_id = x.id and not r.opcional));
     assert not exists (select from public.sistema_renglones r join public.sistemas_material x on x.id = r.sistema_id
                         where r.servicio_id = s and (r.unidad_id <> x.unidad_id or x.servicio_id <> s));
   end loop;
-  -- Los desechables de artroscopia, complementos (nunca principales).
-  assert (select bool_and(r.complemento and not r.principal) from public.sistema_renglones r
+  -- Los desechables de artroscopia, opcionales.
+  assert (select bool_and(r.opcional) from public.sistema_renglones r
             join public.sistemas_material x on x.id = r.sistema_id
            where x.servicio_id = pg_temp.u('b1') and r.nota like 'Desechable: complemento%');
-  -- Forma: tipo con exactamente una de clave o juego; no principal y complemento a la vez;
-  -- prefijos CIE-9.
+  -- Forma: tipo con exactamente una de clave o juego; un juego no lleva medida; misma clave con la
+  -- misma medida (escrita distinto), no; prefijos CIE-9.
   assert pg_temp.error_de(format($q$insert into public.sistema_renglones (unidad_id, servicio_id, sistema_id, tipo, clave, juego_id, orden)
       values (%L, %L, %L, 'pieza', '060.725.1642', %L, 9)$q$, pg_temp.u('a1'), pg_temp.u('b1'),
       pg_temp.sistema(pg_temp.u('b1'), 'DHS'), pg_temp.juego(pg_temp.u('b1'), 'Tornillería 3.5 completa'))) = '23514';
-  assert pg_temp.error_de(format($q$insert into public.sistema_renglones (unidad_id, servicio_id, sistema_id, tipo, clave, orden, principal, complemento)
-      values (%L, %L, %L, 'pieza', '060.725.1642', 9, true, true)$q$, pg_temp.u('a1'), pg_temp.u('b1'),
-      pg_temp.sistema(pg_temp.u('b1'), 'DHS'))) = '23514';
+  assert pg_temp.error_de(format($q$insert into public.sistema_renglones (unidad_id, servicio_id, sistema_id, tipo, juego_id, orden, medida)
+      values (%L, %L, %L, 'juego', %L, 9, '2.0 mm')$q$, pg_temp.u('a1'), pg_temp.u('b1'),
+      pg_temp.sistema(pg_temp.u('b1'), 'DHS'), pg_temp.juego(pg_temp.u('b1'), 'Tornillería 3.5 completa'))) = '23514';
+  assert pg_temp.error_de(format($q$insert into public.sistema_renglones (unidad_id, servicio_id, sistema_id, tipo, clave, orden, medida)
+      values (%L, %L, %L, 'pieza', '060.046.1263', 9, '2 MM')$q$, pg_temp.u('a1'), pg_temp.u('b1'),
+      pg_temp.sistema(pg_temp.u('b1'), 'DHS'))) = '23505';
+  -- La medida se compara sin espacios, coma, ceros de sobra ni «mm».
+  assert (select bool_and(app.medida_material_comparable(x.a) = x.b)
+            from (values ('2.0 mm', '2'), ('2 mm', '2'), ('2,0', '2'), ('2.00MM', '2'), ('1.6 mm', '1.6'), ('1.60', '1.6'),
+                         ('10 mm', '10'), ('1.25 mm', '1.25'), ('2.50 x 150 mm', '2.5x150'), ('6 orificios', '6orificios'),
+                         ('Rosca Médial', 'roscamedial'), (null, ''), ('  ', '')) x (a, b));
   assert pg_temp.error_de(format($q$update public.sistemas_material set cie9_prefijos = '{7}' where id = %L$q$,
       pg_temp.sistema(pg_temp.u('b1'), 'DHS'))) = '23514';
   assert pg_temp.error_de(format($q$update public.sistemas_material set cie9_prefijos = '{79.3,79.3}' where id = %L$q$,
@@ -225,10 +233,10 @@ set local role authenticated;
 select pg_temp.cuenta(pg_temp.u('f1'), pg_temp.u('91'));
 do $$
 begin
-  assert (select count(*) from app.sistemas_material()) = 140;
-  assert (select count(*) from public.sistemas_material) = 140, 'la jefa ve los de su servicio';
+  assert (select count(*) from app.sistemas_material()) = 141;
+  assert (select count(*) from public.sistemas_material) = 141, 'la jefa ve los de su servicio';
   assert (select count(*) from public.juegos_material) = 12;
-  assert (select sum(sistemas) from app.regiones_sistemas_material()) = 140;
+  assert (select sum(sistemas) from app.regiones_sistemas_material()) = 141;
   assert (select count(*) from app.regiones_sistemas_material()) = 25;
   assert (select count(*) from app.juegos_material()) = 12;
 end $$;
@@ -237,12 +245,12 @@ select pg_temp.como(pg_temp.u('d1'));
 do $$
 begin
   assert app.ambito() = 'personal';
-  assert (select count(*) from app.sistemas_material()) = 140;
-  assert (select count(*) from public.sistema_renglones) = 614;
+  assert (select count(*) from app.sistemas_material()) = 141;
+  assert (select count(*) from public.sistema_renglones) = 618;
   assert (select count(*) from app.sistema_material((select gancho from ids))) = 1;
 end $$;
 select pg_temp.como(pg_temp.u('d4'));
-do $$ begin assert (select count(*) from app.sistemas_material()) = 140; end $$;
+do $$ begin assert (select count(*) from app.sistemas_material()) = 141; end $$;
 select pg_temp.como(pg_temp.u('d6'));
 do $$
 begin
@@ -296,7 +304,7 @@ end $$;
 select pg_temp.como(pg_temp.u('d9'));
 do $$
 begin
-  assert (select count(*) from app.sistemas_material()) = 140;
+  assert (select count(*) from app.sistemas_material()) = 141;
   assert not exists (select from app.sistemas_material() where id = (select dhs from ids));
   assert not exists (select from app.sistema_material((select dhs from ids))), 'id de A desde B: 0 filas';
   assert not exists (select from public.sistemas_material where servicio_id = pg_temp.u('b1'));
@@ -316,22 +324,42 @@ begin
   assert jsonb_array_length(f.renglones) = 2, f.renglones::text;
   r := f.renglones -> 0;
   assert r = jsonb_build_object('tipo', 'pieza', 'clave', '060.425.2932', 'nombre_corto', r ->> 'nombre_corto',
-                                'tipo_clave', 'placa', 'principal', true, 'complemento', false,
+                                'medida', null, 'opcional', false, 'tipo_clave', 'placa',
+                                'descripcion', (select n.descripcion_completa from public.claves_material_nacional n
+                                                 where n.clave = '060.425.2932'),
                                 'nota', null, 'excluida', false), r::text;
   assert r ->> 'nombre_corto' <> '';
   r := f.renglones -> 1;
   assert r - 'claves' = jsonb_build_object('tipo', 'juego', 'juego_id', (select t35 from ids),
-                                           'nombre', 'Tornillería 3.5 completa', 'principal', false,
-                                           'complemento', false, 'nota', null), r::text;
+                                           'nombre', 'Tornillería 3.5 completa', 'opcional', false,
+                                           'nota', null), r::text;
   assert (select array_agg(c ->> 'clave' order by o) from jsonb_array_elements(r -> 'claves') with ordinality x (c, o))
        = array['060.899.0305', '060.899.3291', '060.899.0370'];
   assert (r -> 'claves' -> 0) = jsonb_build_object('clave', '060.899.0305', 'nombre_corto', 'Tornillo cortical 3.5');
   -- Conteos de la lista.
   select * into f from app.sistemas_material() where id = (select dhs from ids);
-  assert f.piezas = 5 and f.juegos = 1 and f.region = 'cadera y fémur proximal', f::text;
-  -- Complementos de la artroscopia: en su lugar, apagables al pedir.
+  assert f.piezas = 6 and f.juegos = 1 and f.region = 'cadera y fémur proximal', f::text;
+  -- DHS (Ángel, 22-dic): entran de golpe la placa de cilindro corto, el deslizante, el de bloqueo, el
+  -- clavo K de 2.0 mm y la tornillería 4.5; las otras dos placas, a un toque.
+  select * into f from app.sistema_material((select dhs from ids));
+  assert (select array_agg(coalesce(x ->> 'clave', x ->> 'nombre') || coalesce(' ' || (x ->> 'medida'), '') order by o)
+            from jsonb_array_elements(f.renglones) with ordinality y (x, o) where not (x ->> 'opcional')::boolean)
+       = array['060.725.6609', '060.899.1428', '060.899.0818', '060.046.1263 2.0 mm', 'Tornillería 4.5 completa'], f.renglones::text;
+  assert (select array_agg(x ->> 'clave' order by o)
+            from jsonb_array_elements(f.renglones) with ordinality y (x, o) where (x ->> 'opcional')::boolean)
+       = array['060.725.5338', '060.725.5486'], f.renglones::text;
+  -- Cerclaje obenque: la misma clave en dos medidas; se encuentra como lo diría cada quien.
+  select d.* into f from app.sistemas_material('obenque') l, app.sistema_material(l.id) d where l.nombre = 'Cerclaje obenque';
+  assert (select array_agg((x ->> 'clave') || coalesce(' ' || (x ->> 'medida'), '') order by o)
+            from jsonb_array_elements(f.renglones) with ordinality y (x, o))
+       = array['060.046.1263 2.0 mm', '060.046.1263 1.6 mm', '060.046.0315'], f.renglones::text;
+  assert cardinality(f.cie9_prefijos) > 0;
+  assert (select count(*) from unnest(array['banda de tensión', 'obenque', 'cerclaje', 'olecranon']) q
+           where exists (select from app.sistemas_material(q) where nombre = 'Cerclaje obenque')) = 4;
+  assert exists (select from app.buscar_claves_material('tornillo de bloqueo del DHS') where clave = '060.899.0818');
+  -- Desechables de la artroscopia: opcionales.
   assert (select count(*) from jsonb_array_elements((select renglones from app.sistema_material((select lca from ids)))) x
-           where (x ->> 'complemento')::boolean) = 6;
+           where (x ->> 'opcional')::boolean) = 6;
   -- Búsqueda: por nombre (primero), por pieza, por clave y sin acentos; región exacta.
   assert (select nombre from app.sistemas_material('dhs') limit 1) = 'DHS';
   assert exists (select from app.sistemas_material('clavicula gancho') where nombre = 'Clavícula placa gancho');
@@ -350,13 +378,14 @@ begin
 end $$;
 
 -- ── 3. Escrituras ──────────────────────────────────────────────────────────────────────────────
--- Médico de base, residente y la suplencia vencida: 42501.
+-- Médico de base, residente y la suplencia vencida: 42501 (también el atajo «Guardar como sistema»
+-- del panel de pedir, etapa B: es esta misma función con p_id nulo).
 select pg_temp.como(pg_temp.u('d4'));
 do $$
 begin
   assert pg_temp.error_de(format('select app.fn_activar_sistema_material(%L, false, 1)', (select dhs from ids))) = '42501';
   assert pg_temp.error_de($q$select app.fn_guardar_sistema_material(null, 'Mío', 'mano', null,
-      '[{"tipo":"pieza","clave":"060.725.1642","principal":true}]', '{}', 0)$q$) = '42501';
+      '[{"tipo":"pieza","clave":"060.725.1642"}]', '{}', 0)$q$) = '42501';
 end $$;
 select pg_temp.como(pg_temp.u('d1'));
 do $$
@@ -376,7 +405,7 @@ declare
   v_id uuid;
   f record;
   n integer;
-  pieza constant text := '{"tipo":"pieza","clave":"060.725.1642","principal":true}';
+  pieza constant text := '{"tipo":"pieza","clave":"060.725.1642"}';
 begin
   -- Validaciones (22023, con mensaje llano).
   assert pg_temp.mensaje_de(format($q$select app.fn_guardar_sistema_material(null, ' dhs ', 'mano', null, '[%s]', '{}', 0)$q$, pieza))
@@ -386,20 +415,27 @@ begin
   assert pg_temp.error_de(format($q$select app.fn_guardar_sistema_material(null, %L, 'mano', null, '[%s]', '{}', 0)$q$, repeat('x', 41), pieza)) = '22023', 'nombre largo';
   assert pg_temp.error_de(format($q$select app.fn_guardar_sistema_material(null, 'Mano propia', '', null, '[%s]', '{}', 0)$q$, pieza)) = '22023', 'región';
   assert pg_temp.mensaje_de($q$select app.fn_guardar_sistema_material(null, 'Mano propia', 'mano', null,
-      '[{"tipo":"pieza","clave":"060.725.1642","principal":false}]', '{}', 0)$q$)
-       = 'Marca al menos un renglón como principal (el implante que define el sistema)', 'sin principal';
+      '[{"tipo":"pieza","clave":"060.725.1642","opcional":true}]', '{}', 0)$q$)
+       = 'Al menos una pieza o un juego tiene que venir puesto', 'todo opcional';
   assert pg_temp.error_de($q$select app.fn_guardar_sistema_material(null, 'Mano propia', 'mano', null, '[]', '{}', 0)$q$) = '22023', 'sin renglones';
   assert pg_temp.error_de($q$select app.fn_guardar_sistema_material(null, 'Mano propia', 'mano', null, null, '{}', 0)$q$) = '22023', 'renglones nulos';
   assert pg_temp.error_de($q$select app.fn_guardar_sistema_material(null, 'Mano propia', 'mano', null,
-      '[{"tipo":"pieza","clave":"060.999.9999","principal":true}]', '{}', 0)$q$) = '22023', 'clave inexistente';
+      '[{"tipo":"pieza","clave":"060.999.9999"}]', '{}', 0)$q$) = '22023', 'clave inexistente';
   assert pg_temp.error_de($q$select app.fn_guardar_sistema_material(null, 'Mano propia', 'mano', null,
-      '[{"tipo":"pieza","clave":"060.725.1642","principal":true,"complemento":true}]', '{}', 0)$q$) = '22023', 'principal y complemento';
+      '[{"tipo":"pieza","clave":"060.046.1263","medida":"xxxxxxxxxxxxxxxxxxxxx"}]', '{}', 0)$q$) = '22023', 'medida larga';
   assert pg_temp.error_de($q$select app.fn_guardar_sistema_material(null, 'Mano propia', 'mano', null,
-      '[{"tipo":"pieza","clave":"060.725.1642","principal":true},{"tipo":"pieza","clave":"0607251642"}]', '{}', 0)$q$) = '22023', 'renglón repetido';
+      '[{"tipo":"pieza","clave":"060.046.1263","medida":2}]', '{}', 0)$q$) = '22023', 'medida que no es texto';
+  assert pg_temp.mensaje_de($q$select app.fn_guardar_sistema_material(null, 'Mano propia', 'mano', null,
+      '[{"tipo":"pieza","clave":"060.046.1263","medida":"2.0 mm"},{"tipo":"pieza","clave":"060.046.1263","medida":"2 mm"}]', '{}', 0)$q$)
+       = 'La clave 060.046.1263 está dos veces con la misma medida: ponle otra', 'clave y medida repetidas';
+  assert pg_temp.error_de(format($q$select app.fn_guardar_sistema_material(null, 'Mano propia', 'mano', null,
+      '[{"tipo":"juego","juego_id":"%s","medida":"2.0 mm"}]', '{}', 0)$q$, (select t35 from ids))) = '22023', 'juego con medida';
   assert pg_temp.error_de($q$select app.fn_guardar_sistema_material(null, 'Mano propia', 'mano', null,
-      '[{"tipo":"pieza","clave":"060.725.1642","principal":"sí"}]', '{}', 0)$q$) = '22023', 'principal no booleano';
+      '[{"tipo":"pieza","clave":"060.725.1642"},{"tipo":"pieza","clave":"0607251642"}]', '{}', 0)$q$) = '22023', 'renglón repetido';
   assert pg_temp.error_de($q$select app.fn_guardar_sistema_material(null, 'Mano propia', 'mano', null,
-      '[{"tipo":"instrumental","clave":"060.725.1642","principal":true}]', '{}', 0)$q$) = '22023', 'tipo desconocido';
+      '[{"tipo":"pieza","clave":"060.725.1642","opcional":"sí"}]', '{}', 0)$q$) = '22023', 'opcional no booleano';
+  assert pg_temp.error_de($q$select app.fn_guardar_sistema_material(null, 'Mano propia', 'mano', null,
+      '[{"tipo":"instrumental","clave":"060.725.1642"}]', '{}', 0)$q$) = '22023', 'tipo desconocido';
   assert pg_temp.error_de(format($q$select app.fn_guardar_sistema_material(null, 'Mano propia', 'mano', null,
       '[%s,{"tipo":"juego","juego_id":"%s"}]', '{}', 0)$q$, pieza, (select t35_b from ids))) = '22023', 'juego de la vecina';
   assert pg_temp.error_de(format($q$select app.fn_guardar_sistema_material(null, 'Mano propia', 'mano', null,
@@ -409,29 +445,43 @@ begin
   assert pg_temp.error_de(format($q$select app.fn_guardar_sistema_material(null, 'Mano propia', 'mano', null, '[%s]', '{79.3," 79.3"}', 0)$q$, pieza)) = '22023', 'CIE-9 repetido';
   assert pg_temp.error_de(format('select app.fn_guardar_sistema_material(null, ''Mano propia'', ''mano'', null, ''[%s]'', %L, 0)',
       pieza, (select array_agg(g::text) from generate_series(10, 30) g))) = '22023', 'más de 20 prefijos';
-  assert (select count(*) from public.sistemas_material) = 140, 'nada se creó con datos inválidos';
+  assert (select count(*) from public.sistemas_material) = 141, 'nada se creó con datos inválidos';
 
-  -- Crear uno propio (del catálogo, con un juego y un complemento) con prefijos CIE-9.
+  -- Crear uno propio (del catálogo, con un juego y una opcional) con prefijos CIE-9.
   v_id := app.fn_guardar_sistema_material(null, '  Mano   propia ', 'mano', 'fracturas de metacarpianos',
-    format('[{"tipo":"pieza","clave":"060.725.1642","principal":true},
+    format('[{"tipo":"pieza","clave":"060.725.1642"},
              {"tipo":"juego","juego_id":"%s"},
-             {"tipo":"pieza","clave":"060.046.1263","complemento":true,"nota":"si hace falta"}]', (select t35 from ids))::jsonb,
+             {"tipo":"pieza","clave":"060.046.1263","medida":"1.6 mm","opcional":true,"nota":"si hace falta"}]', (select t35 from ids))::jsonb,
     array[' 79.3', '79. 34', '81'], 0);
   select * into f from app.sistema_material(v_id);
   assert f.nombre = 'Mano propia' and f.origen = 'propio' and f.region = 'mano' and f.version = 1
      and f.cie9_prefijos = array['79.3', '79.34', '81'] and jsonb_array_length(f.renglones) = 3, f::text;
   assert (f.renglones -> 1 ->> 'tipo') = 'juego' and (f.renglones -> 2 ->> 'nota') = 'si hace falta'
-     and (f.renglones -> 2 ->> 'complemento')::boolean;
+     and (f.renglones -> 2 ->> 'opcional')::boolean and (f.renglones -> 2 ->> 'medida') = '1.6 mm';
+  -- La misma clave en otra medida es otro renglón; reescribir «1.6 mm» como «1.60 mm» es el mismo;
+  -- quitar una medida no toca la otra. Fuera del rango del catálogo no se rechaza.
+  n := (select count(*) from public.sistema_renglones where sistema_id = v_id);
+  perform app.fn_guardar_sistema_material(v_id, 'Mano propia', 'mano', null,
+    '[{"tipo":"pieza","clave":"060.046.1263","medida":"2.0 mm"},{"tipo":"pieza","clave":"060.046.1263","medida":"1.60 mm"},
+      {"tipo":"pieza","clave":"060.046.1263"},{"tipo":"pieza","clave":"060.046.1263","medida":"9 mm","opcional":true}]',
+    array['79.3', '79.34', '81'], 1);
+  assert (select array_agg(x ->> 'medida' order by o) from jsonb_array_elements((select renglones from app.sistema_material(v_id)))
+            with ordinality y (x, o)) is not distinct from array['2.0 mm', '1.60 mm', null, '9 mm'];
+  assert (select count(*) from public.sistema_renglones where sistema_id = v_id) = n + 3, 'reusa el renglón de 1.6';
+  perform app.fn_guardar_sistema_material(v_id, 'Mano propia', 'mano', null,
+    '[{"tipo":"pieza","clave":"060.046.1263","medida":"1.6 mm"}]', array['79.3', '79.34', '81'], 2);
+  assert (select array_agg(medida) from public.sistema_renglones where sistema_id = v_id and activo) = array['1.6 mm'];
+  assert (select version from app.sistema_material(v_id)) = 3;
   assert (select creado_por from public.sistemas_material where id = v_id) = pg_temp.u('e1');
   assert (select cie9_prefijos from app.sistemas_material('mano propia') where id = v_id) = array['79.3', '79.34', '81'];
 
-  -- Editar uno sugerido: renombrar, quitar el juego, cambiar el orden y el principal. No se borra
+  -- Editar uno sugerido: renombrar, quitar el juego, cambiar el orden. No se borra
   -- nada: el renglón quitado queda inactivo. Guardarlo lo da por revisado.
   n := (select count(*) from public.sistema_renglones where sistema_id = (select dhs from ids));
   assert pg_temp.error_de(format($q$select app.fn_guardar_sistema_material(%L, 'DHS de A', 'cadera', null,
-      '[{"tipo":"pieza","clave":"060.725.5338","principal":true}]', '{}', 7)$q$, (select dhs from ids))) = '40001', 'choque de versión';
+      '[{"tipo":"pieza","clave":"060.725.5338"}]', '{}', 7)$q$, (select dhs from ids))) = '40001', 'choque de versión';
   perform app.fn_guardar_sistema_material((select dhs from ids), 'DHS de A', 'cadera y fémur proximal', null,
-    '[{"tipo":"pieza","clave":"060.899.1428","principal":true},{"tipo":"pieza","clave":"060.725.5338","principal":true}]',
+    '[{"tipo":"pieza","clave":"060.899.1428"},{"tipo":"pieza","clave":"060.725.5338"}]',
     '{79.15}', 1);
   select * into f from app.sistema_material((select dhs from ids));
   assert f.nombre = 'DHS de A' and f.version = 2 and not f.por_revisar and f.para is null
@@ -443,10 +493,10 @@ begin
   assert (select origen from public.sistemas_material where id = (select dhs from ids)) = 'sugerido';
   assert (select de_fabrica from public.sistemas_material where id = (select dhs from ids)) = 'DHS';
   assert pg_temp.error_de(format($q$select app.fn_guardar_sistema_material(%L, 'Mano propia', 'cadera', null,
-      '[{"tipo":"pieza","clave":"060.725.5338","principal":true}]', '{}', 2)$q$, (select dhs from ids))) = '22023', 'renombrar a un nombre ocupado';
+      '[{"tipo":"pieza","clave":"060.725.5338"}]', '{}', 2)$q$, (select dhs from ids))) = '22023', 'renombrar a un nombre ocupado';
   -- Volver a poner el juego lo reactiva (la misma fila).
   perform app.fn_guardar_sistema_material((select dhs from ids), 'DHS de A', 'cadera y fémur proximal', null,
-    format('[{"tipo":"pieza","clave":"060.899.1428","principal":true},{"tipo":"juego","juego_id":"%s"}]', (select t45 from ids))::jsonb,
+    format('[{"tipo":"pieza","clave":"060.899.1428"},{"tipo":"juego","juego_id":"%s"}]', (select t45 from ids))::jsonb,
     '{79.15}', 2);
   assert (select count(*) from public.sistema_renglones where sistema_id = (select dhs from ids)) = n;
   assert (select activo from public.sistema_renglones where sistema_id = (select dhs from ids) and juego_id = (select t45 from ids));
@@ -454,7 +504,7 @@ begin
 
   -- Un id de la vecina: 42501 (no se toca).
   assert pg_temp.error_de(format($q$select app.fn_guardar_sistema_material(%L, 'DHS ajeno', 'cadera', null,
-      '[{"tipo":"pieza","clave":"060.725.5338","principal":true}]', '{}', 1)$q$, (select dhs_b from ids))) = '42501';
+      '[{"tipo":"pieza","clave":"060.725.5338"}]', '{}', 1)$q$, (select dhs_b from ids))) = '42501';
   assert pg_temp.error_de(format('select app.fn_activar_sistema_material(%L, false, 1)', (select dhs_b from ids))) = '42501';
   assert pg_temp.error_de(format('select app.fn_guardar_juego_material(%L, ''Juego ajeno'', array[''060.899.0305''], 1)', (select t35_b from ids))) = '42501';
 
@@ -462,7 +512,7 @@ begin
   assert pg_temp.error_de(format('select app.fn_activar_sistema_material(%L, false, 7)', (select gancho from ids))) = '40001';
   assert app.fn_activar_sistema_material((select gancho from ids), false, 1) = 2;
   assert not (select activo from app.sistema_material((select gancho from ids)));
-  assert (select count(*) from app.sistemas_material()) = 141, 'la jefa ve el inactivo';
+  assert (select count(*) from app.sistemas_material()) = 142, 'la jefa ve el inactivo';
   assert app.fn_activar_sistema_material((select gancho from ids), false, 2) = 2, 'sin cambios, la misma versión';
 end $$;
 select pg_temp.como(pg_temp.u('d1'));
@@ -470,9 +520,9 @@ do $$
 begin
   assert not exists (select from app.sistema_material((select gancho from ids))), 'el residente no ve el inactivo';
   assert not exists (select from app.sistemas_material() where id = (select gancho from ids));
-  assert (select count(*) from app.sistemas_material()) = 140;
-  assert (select count(*) from public.sistemas_material) = 140;
-  assert (select sum(sistemas) from app.regiones_sistemas_material()) = 140;
+  assert (select count(*) from app.sistemas_material()) = 141;
+  assert (select count(*) from public.sistemas_material) = 141;
+  assert (select sum(sistemas) from app.regiones_sistemas_material()) = 141;
   -- Ve lo que guardó su jefatura.
   assert (select nombre from app.sistema_material((select dhs from ids))) = 'DHS de A';
   assert (select count(*) from public.sistema_renglones where sistema_id = (select dhs from ids)) = 2, 'no ve los renglones quitados';
@@ -533,8 +583,8 @@ begin
   -- Lo editado de A, antes de volver a sembrar.
   assert app.sembrar_sistemas_material(pg_temp.u('b1')) = 0, 'volver a sembrar no crea nada';
   assert app.sembrar_sistemas_material(pg_temp.u('b2')) = 0;
-  assert (select count(*) from public.sistemas_material where servicio_id = pg_temp.u('b1')) = 141;
-  assert (select count(*) from public.sistemas_material where servicio_id = pg_temp.u('b1') and de_fabrica is not null) = 140;
+  assert (select count(*) from public.sistemas_material where servicio_id = pg_temp.u('b1')) = 142;
+  assert (select count(*) from public.sistemas_material where servicio_id = pg_temp.u('b1') and de_fabrica is not null) = 141;
   assert (select count(*) from public.juegos_material where servicio_id = pg_temp.u('b1')) = 13;
   assert (select nombre from public.sistemas_material where id = (select dhs from ids)) = 'DHS de A', 'no pisa el nombre';
   assert (select count(*) from public.sistema_renglones where sistema_id = (select dhs from ids) and activo) = 2, 'no revive renglones quitados';
@@ -548,15 +598,15 @@ begin
   update public.sistemas_material set activo = false where id = (select lca from ids);
   perform app.sembrar_sistemas_material(pg_temp.u('b1'));
   assert not (select activo from public.sistemas_material where id = (select lca from ids));
-  assert (select count(*) from public.sistemas_material where servicio_id = pg_temp.u('b1')) = 141;
+  assert (select count(*) from public.sistemas_material where servicio_id = pg_temp.u('b1')) = 142;
 end $$;
 -- Un servicio nuevo (otra unidad) recibe los suyos al crearse.
 do $$
 begin
   insert into public.unidades (id, nombre) values (pg_temp.u('a3'), 'Hospital de prueba C');
   insert into public.servicios (id, unidad_id, nombre, clave) values (pg_temp.u('b3'), pg_temp.u('a3'), 'Ortopedia C', 'ortopedia');
-  assert (select count(*) from public.sistemas_material where servicio_id = pg_temp.u('b3')) = 140, 'un servicio nuevo recibe sus sistemas';
-  assert (select count(*) from public.sistema_renglones where servicio_id = pg_temp.u('b3')) = 614;
+  assert (select count(*) from public.sistemas_material where servicio_id = pg_temp.u('b3')) = 141, 'un servicio nuevo recibe sus sistemas';
+  assert (select count(*) from public.sistema_renglones where servicio_id = pg_temp.u('b3')) = 618;
   assert (select count(*) from public.juegos_material where servicio_id = pg_temp.u('b3')) = 12;
   assert (select bool_and(unidad_id = pg_temp.u('a3')) from public.sistemas_material where servicio_id = pg_temp.u('b3'));
   assert not exists (select from public.sistema_renglones r join public.juegos_material j on j.id = r.juego_id
@@ -575,7 +625,7 @@ begin
   assert pg_temp.error_de('delete from public.juegos_material') = '42501';
   assert pg_temp.error_de('delete from public.juego_claves') = '42501';
   assert pg_temp.error_de('update public.sistemas_material set activo = false') = '42501';
-  assert pg_temp.error_de('update public.sistema_renglones set principal = false') = '42501';
+  assert pg_temp.error_de('update public.sistema_renglones set opcional = false') = '42501';
   assert pg_temp.error_de('update public.juegos_material set nombre = ''x''') = '42501';
   assert pg_temp.error_de(format($q$insert into public.juegos_material (unidad_id, servicio_id, nombre)
       values (%L, %L, 'Directo')$q$, pg_temp.u('a1'), pg_temp.u('b1'))) = '42501';

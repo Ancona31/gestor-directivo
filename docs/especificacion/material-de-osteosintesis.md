@@ -102,7 +102,7 @@ excluye queda marcada «excluida» y un contrato vivo puede seguir usándola.
 - **Nuevo sistema** → «¿De dónde tomamos las piezas?»: de un grupo del contrato (llega armado) o del
   catálogo (se buscan y se tocan) → se prenden o apagan piezas y juegos, nombre corto propuesto →
   Guardar. No se permiten dos sistemas con el mismo nombre.
-- **Los sistemas sugeridos quedan activos desde el primer día** (140, en
+- **Los sistemas sugeridos quedan activos desde el primer día** (141, en
   `docs/referencias/catalogo-nacional/sistemas-sugeridos.csv`) y **se pueden pedir aunque no haya
   contrato cargado**: sin contrato, el pedido sale sin proveedor («Sin proveedor este año») y lo
   confirma jefatura a mano; al subir los contratos se homologan solos por clave.

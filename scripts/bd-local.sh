@@ -27,7 +27,7 @@ probar() {
   REGISTRO="$(mktemp)"
   trap 'rm -f "$REGISTRO"' RETURN
   shopt -s nullglob
-  # Las pruebas crean cientos de servicios; sin esto cada uno nacería con sus 140 sistemas de
+  # Las pruebas crean cientos de servicios; sin esto cada uno nacería con sus 141 sistemas de
   # material de fábrica y la corrida tardaría el doble. La prueba que sí los necesita lo apaga
   # con «set app.sin_siembra_material = off» (ver supabase/tests/1310_material_sistemas.sql).
   export PGOPTIONS="${PGOPTIONS:-} -c app.sin_siembra_material=on"

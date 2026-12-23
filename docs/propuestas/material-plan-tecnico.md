@@ -154,7 +154,7 @@ haya contrato**, y es lo que Quirófano necesita para su formulario.
 - Lectura: jefe, personal y quirófano (los inactivos, solo jefatura). Escritura: solo jefatura, por
   función. Proveedor y colegiada: nada.
 
-**Datos de fábrica.** Los 140 sistemas y 12 juegos de
+**Datos de fábrica.** Los 141 sistemas y 12 juegos de
 `docs/referencias/catalogo-nacional/sistemas-sugeridos.csv` y `juegos-completos.csv` se siembran
 **activos** en cada servicio: guion `scripts/material/generar-sistemas.mjs` → migración de datos con
 `app.sembrar_sistemas_material(p_servicio)` (idempotente, no pisa lo que jefatura ya cambió), bucle
@@ -518,7 +518,7 @@ jefatura.
   lo dice y no hay botón. Quitar una clave: menú «…» de la fila (mover a otro grupo / quitar / volver
   a ponerla).
 
-**Prefijos CIE-9 (1313).** `docs/referencias/catalogo-nacional/sistemas-cie9.csv` (140 sistemas, 20
+**Prefijos CIE-9 (1313).** `docs/referencias/catalogo-nacional/sistemas-cie9.csv` (141 sistemas, 20
 con `revisar=sí`) → `scripts/material/generar-cie9.mjs` (`--verificar`) → 1313:
 `app.cie9_de_fabrica(p_sistema text) → text[]`, `app.sembrar_cie9_material(p_servicio uuid) →
 integer` (internas). Los sistemas sugeridos de cada servicio existente reciben prefijos SOLO si los

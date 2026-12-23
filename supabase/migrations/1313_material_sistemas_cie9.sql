@@ -5,7 +5,7 @@
 -- scripts/material/generar-cie9.mjs a partir de docs/referencias/catalogo-nacional/sistemas-cie9.csv:
 -- no se edita a mano; su prueba (vitest) falla si no coincide con lo que genera el guion.
 --
---  · 140 sistemas sugeridos con sus prefijos CIE-9-MC de procedimientos (20 marcados
+--  · 141 sistemas sugeridos con sus prefijos CIE-9-MC de procedimientos (20 marcados
 --    «revisar» en el CSV: la nota dice por qué). Quirófano los usa para sugerir el sistema según la
 --    operación programada; no hay llave a ningún catálogo.
 --
@@ -164,7 +164,8 @@ language sql immutable parallel safe set search_path = pg_catalog, pg_temp as $$
       ('Fijador axial pequeño', '{78.3,78.1}'::text[]),
       ('Sustituto óseo en gránulos', '{78.0,77.6}'::text[]),
       ('Sustituto óseo en bloques', '{78.0,77.2,77.3}'::text[]),
-      ('Matriz ósea desmineralizada', '{78.0,78.4}'::text[])
+      ('Matriz ósea desmineralizada', '{78.0,78.4}'::text[]),
+      ('Cerclaje obenque', '{79.32,79.39,78.56}'::text[])
     ) d (sistema, prefijos)
    where d.sistema = p_sistema
 $$;

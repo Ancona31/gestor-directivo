@@ -10,6 +10,8 @@ export interface ResultadoClave {
   categoria: CategoriaMaterial;
   /** Tipo de la pieza en el catálogo («placa», «tornillo»…): da las sugerencias de llenado. */
   tipo: string | null;
+  /** Descripción del catálogo nacional: de ahí salen los rangos de medida (`rangos.ts`). */
+  descripcion: string;
   porRevisar: boolean;
   excluida: boolean;
   oculta: boolean;
@@ -61,6 +63,7 @@ export function resultadoDeFila(f: Record<string, unknown>): ResultadoClave {
     nombreCorto: texto(f.nombre_corto),
     categoria: categoria(f.categoria),
     tipo: textoONulo(f.tipo),
+    descripcion: texto(f.descripcion),
     porRevisar: f.por_revisar === true,
     excluida: f.excluida === true,
     oculta: f.oculta === true,

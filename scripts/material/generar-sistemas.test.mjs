@@ -10,6 +10,7 @@ import {
   generarDesdeRepo,
   generarMigracion,
   juegosDeCsv,
+  medidaComparable,
   sistemasDeCsv,
 } from "./generar-sistemas.mjs";
 
@@ -27,13 +28,13 @@ describe("sistemas de osteosíntesis sugeridos", () => {
     expect(generarDesdeRepo()).toBe(generada);
   });
 
-  it("trae 140 sistemas, 614 renglones y 12 juegos, sembrados por servicio", () => {
+  it("trae 141 sistemas, 618 renglones y 12 juegos, sembrados por servicio", () => {
     const juegos = juegosDeCsv(csv("juegos-completos.csv"));
     const sistemas = sistemasDeCsv(csv("sistemas-sugeridos.csv"), juegos);
     expect(juegos).toHaveLength(12);
     expect(juegos.flatMap((j) => j.claves)).toHaveLength(36);
-    expect(sistemas).toHaveLength(140);
-    expect(sistemas.flatMap((s) => s.renglones)).toHaveLength(614);
+    expect(sistemas).toHaveLength(141);
+    expect(sistemas.flatMap((s) => s.renglones)).toHaveLength(618);
     expect(sistemas.filter((s) => s.porRevisar)).toHaveLength(47);
     expect(generada).toContain(
       "create or replace function app.sembrar_sistemas_material(p_servicio uuid)",
@@ -43,17 +44,50 @@ describe("sistemas de osteosíntesis sugeridos", () => {
     expect(generada).toContain("on conflict do nothing");
   });
 
-  it("los desechables de artroscopia son complementos, nunca principales", () => {
+  it("opcionales: los desechables de artroscopia y las otras dos placas del DHS", () => {
     const juegos = juegosDeCsv(csv("juegos-completos.csv"));
     const renglones = sistemasDeCsv(csv("sistemas-sugeridos.csv"), juegos).flatMap(
       (s) => s.renglones,
     );
-    const complementos = renglones.filter((r) => r.complemento);
-    expect(complementos).toHaveLength(18);
-    expect(complementos.every((r) => !r.principal && /^Desechable/.test(r.nota))).toBe(true);
+    const opcionales = renglones.filter((r) => r.opcional);
+    expect(opcionales.filter((r) => /^Desechable: complemento/.test(r.nota))).toHaveLength(18);
+    expect(opcionales.filter((r) => !r.nota).map((r) => r.clave)).toEqual([
+      "060.725.5338",
+      "060.725.5486",
+    ]);
   });
 
-  it("un sistema de fábrica con su pieza principal y su juego", () => {
+  it("DHS y cerclaje obenque como los pidió Ángel (22-dic)", () => {
+    const sistemas = sistemasDeCsv(
+      csv("sistemas-sugeridos.csv"),
+      juegosDeCsv(csv("juegos-completos.csv")),
+    );
+    const de = (nombre) =>
+      sistemas
+        .find((s) => s.nombre === nombre)
+        .renglones.map((r) => [r.clave ?? r.juego, r.medida, r.opcional]);
+    expect(de("DHS")).toEqual([
+      ["060.725.6609", null, false],
+      ["060.899.1428", null, false],
+      ["060.899.0818", null, false],
+      ["060.046.1263", "2.0 mm", false],
+      ["Tornillería 4.5 completa", null, false],
+      ["060.725.5338", null, true],
+      ["060.725.5486", null, true],
+    ]);
+    expect(de("Cerclaje obenque")).toEqual([
+      ["060.046.1263", "2.0 mm", false],
+      ["060.046.1263", "1.6 mm", false],
+      ["060.046.0315", null, false],
+    ]);
+  });
+
+  it("compara medidas como la base", () => {
+    for (const m of ["2.0 mm", "2 mm", "2,0", "2"]) expect(medidaComparable(m)).toBe("2");
+    expect(medidaComparable("1.25 mm")).toBe("1.25");
+  });
+
+  it("un sistema de fábrica con su pieza y su juego", () => {
     const juegos = juegosDeCsv(csv("juegos-completos.csv"));
     const gancho = sistemasDeCsv(csv("sistemas-sugeridos.csv"), juegos).find(
       (s) => s.nombre === "Clavícula placa gancho",
@@ -64,16 +98,16 @@ describe("sistemas de osteosíntesis sugeridos", () => {
         tipo: "pieza",
         clave: "060.425.2932",
         juego: null,
-        principal: true,
-        complemento: false,
+        medida: null,
+        opcional: false,
         nota: null,
       },
       {
         tipo: "juego",
         clave: null,
         juego: "Tornillería 3.5 completa",
-        principal: false,
-        complemento: false,
+        medida: null,
+        opcional: false,
         nota: null,
       },
     ]);
@@ -90,9 +124,9 @@ describe("sistemas de osteosíntesis sugeridos", () => {
   it("escapa comillas simples", () => {
     const juegos = "juego,clave,nombre_pieza\nJuego d'prueba,060.000.0001,Tornillo\n";
     const sistemas =
-      "sistema,region,para,tipo_renglon,clave,juego,nombre_pieza,principal,seguro,nota\n" +
-      "Placa d'Ángel,mano,uso,pieza,060.000.0002,,Placa,sí,sí,\n" +
-      "Placa d'Ángel,mano,uso,juego,,Juego d'prueba,Juego,no,revisar,Nota con 'comillas'\n";
+      "sistema,region,para,tipo_renglon,clave,juego,nombre_pieza,medida,opcional,seguro,nota\n" +
+      "Placa d'Ángel,mano,uso,pieza,060.000.0002,,Placa,,no,sí,\n" +
+      "Placa d'Ángel,mano,uso,juego,,Juego d'prueba,Juego,,no,revisar,Nota con 'comillas'\n";
     const sql = generarMigracion(sistemas, juegos);
     expect(sql).toContain("('Juego d''prueba', '060.000.0001', 0)");
     expect(sql).toContain("('Placa d''Ángel', 'mano', 'uso', true)");
@@ -102,7 +136,7 @@ describe("sistemas de osteosíntesis sugeridos", () => {
   it("se detiene ante datos rotos", () => {
     const encJ = "juego,clave,nombre_pieza\n";
     const encS =
-      "sistema,region,para,tipo_renglon,clave,juego,nombre_pieza,principal,seguro,nota\n";
+      "sistema,region,para,tipo_renglon,clave,juego,nombre_pieza,medida,opcional,seguro,nota\n";
     const juego = encJ + "Juego,060.000.0001,T\n";
     const fila = (o = {}) => {
       const f = {
@@ -112,15 +146,22 @@ describe("sistemas de osteosíntesis sugeridos", () => {
         tipo: "pieza",
         clave: "060.000.0002",
         juego: "",
-        principal: "sí",
+        medida: "",
+        opcional: "no",
         seguro: "sí",
         nota: "",
         ...o,
       };
-      return `${f.sistema},${f.region},${f.para},${f.tipo},${f.clave},${f.juego},P,${f.principal},${f.seguro},${f.nota}\n`;
+      return `${f.sistema},${f.region},${f.para},${f.tipo},${f.clave},${f.juego},P,${f.medida},${f.opcional},${f.seguro},${f.nota}\n`;
     };
     expect(() => generarMigracion(encS + fila({ clave: "060.1.1" }), juego)).toThrow(/forma/);
-    expect(() => generarMigracion(encS + fila({ principal: "no" }), juego)).toThrow(/principal/);
+    expect(() => generarMigracion(encS + fila({ opcional: "sí" }), juego)).toThrow(/puesto/);
+    expect(() =>
+      generarMigracion(encS + fila({ medida: "2 mm" }) + fila({ medida: "2.0 mm" }), juego),
+    ).toThrow(/repetido/);
+    expect(() =>
+      generarMigracion(encS + fila({ medida: "2 mm" }) + fila({ medida: "1.6 mm" }), juego),
+    ).not.toThrow();
     expect(() => generarMigracion(encS + fila() + fila(), juego)).toThrow(/repetido/);
     expect(() =>
       generarMigracion(encS + fila({ tipo: "juego", clave: "", juego: "Otro" }), juego),
@@ -136,7 +177,7 @@ describe("sistemas de osteosíntesis sugeridos", () => {
     expect(() =>
       generarMigracion(
         encS +
-          fila({ principal: "no", nota: "Desechable: complemento opcional" }) +
+          fila({ opcional: "sí", nota: "Desechable: complemento opcional" }) +
           fila({ clave: "060.000.0003" }),
         juego,
       ),

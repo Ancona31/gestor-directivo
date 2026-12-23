@@ -437,9 +437,9 @@ declare
 begin
   -- Un sistema que usa una clave de la carga y otra que nadie trae.
   s := app.fn_guardar_sistema_material(null, 'Diáfisis de radio de prueba', 'antebrazo', null,
-    '[{"tipo":"pieza","clave":"060.725.1642","principal":true},{"tipo":"pieza","clave":"060.899.0446"}]', '{}', 0);
+    '[{"tipo":"pieza","clave":"060.725.1642"},{"tipo":"pieza","clave":"060.899.0446"}]', '{}', 0);
   perform app.fn_guardar_sistema_material(null, 'Sin claves de la carga', 'mano', null,
-    '[{"tipo":"pieza","clave":"060.899.0446","principal":true}]', '{}', 0);
+    '[{"tipo":"pieza","clave":"060.899.0446"}]', '{}', 0);
   select * into r from app.carga_excel_material((select id from public.importaciones_contrato where contrato_id = c));
   assert r.claves = 8 and r.grupos = 3 and r.fuera = 3 and r.discrepancias = 8 and r.estado = 'aplicada'
      and r.quien = 'Jefa Ortopedia A' and r.empresa_id = emp, r::text;

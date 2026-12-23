@@ -295,10 +295,11 @@ describe("padre lógico de cada pantalla (botón de volver, punto 34)", () => {
       soloTelefono: false,
     });
     expect(padreDeRuta("/jefatura/plantilla/abc/ausencia")?.etiqueta).toBe("Médicos de base");
-    expect(padreDeRuta("/jefatura/material/claves?clave=060.899.1808")).toEqual({
-      href: "/jefatura/material",
-      etiqueta: "Material de osteosíntesis",
-      soloTelefono: false,
+    // Material: sus secciones vuelven a la parte.
+    expect(padreDeRuta("/configuracion/material/claves?clave=060.899.1808")).toEqual({
+      href: "/configuracion/material",
+      etiqueta: "Material",
+      soloTelefono: true,
     });
   });
 
