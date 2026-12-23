@@ -135,7 +135,7 @@ begin
                       where p.pronamespace = 'app'::regnamespace
                         and (p.proname like 'fn\_mesa\_%' or p.proname in ('mesa_semana', 'mesa_mes', 'mesa_cola',
                              'mesa_bandeja', 'mesa_compromisos', 'mesa_presentes', 'mesa_oficial', 'mesa_acta_datos',
-                             'mesa_configuracion'))
+                             'mesa_configuracion', 'mesa_cirugias'))
                         and exists (select from unnest(p.proargnames) a
                                      where a in ('p_unidad', 'p_servicio', 'p_anfitrion')));
   -- Las internas no se ejecutan desde la app.

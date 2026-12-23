@@ -1,11 +1,12 @@
 /**
  * Avisos de la mesa dentro de la app (1175; el mecanismo de siempre, `public.notificaciones`):
  * al moderador, lo que un jefe pide después del cierre (mientras espera); a quien lo pidió, la
- * respuesta. La sesión decide de quién son. Sin Next (patrón MCP: `(cliente, datos)`).
+ * respuesta; y a cada moderador, desde las 14:00, que falta liberar la programación oficial (1247). La
+ * sesión decide de quién son. Sin Next (patrón MCP: `(cliente, datos)`).
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import type { AvisoMesa, ResultadoMesa } from "@/lib/dominio/quirofano/mesa/tipos";
-import { DATOS, esId, fallo } from "./comun";
+import { DATOS, esFecha, esId, fallo } from "./comun";
 
 export async function leerAvisosMesa(cliente: ClienteSupabase): Promise<AvisoMesa[]> {
   const { data, error } = await cliente.schema("app").rpc("mesa_avisos");
@@ -22,6 +23,7 @@ export async function leerAvisosMesa(cliente: ClienteSupabase): Promise<AvisoMes
         creadoEn: String(a.creadoEn ?? ""),
         solicitudId: esId(a.solicitudId) ? a.solicitudId : null,
         porAutorizar: a.porAutorizar === true,
+        dia: esFecha(a.dia) ? a.dia : null,
       },
     ];
   });

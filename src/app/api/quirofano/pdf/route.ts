@@ -25,8 +25,8 @@ import { ErrorPaquete, generarPaqueteUrgencia } from "@/lib/servidor/quirofano/p
  * su suplente (la base responde 403 con su mensaje en llano). Todo se normaliza contra
  * listas cerradas; el servicio y la unidad salen de la sesión (la base), nunca del cuerpo. Nada se
  * guarda en caché (`no-store`). `{ tipo: "acta", acta: uuid }` (E4C): el acta o un anexo de la
- * colegiada, tal como se guardó; `{ tipo: "programacion_oficial", semana: "AAAA-MM-DD" }` (mesa,
- * P4): la programación oficial de la semana (su lunes). Los dos, SOLO moderadores: lo comprueba la
+ * colegiada, tal como se guardó; `{ tipo: "programacion_oficial", dias: ["AAAA-MM-DD"…], version?, ver? }`
+ * (1246): la programación oficial de esos días, o una versión de uno. Los dos, SOLO moderadores: lo comprueba la
  * base con la sesión (403 si no). Vale y concentrado llegan con sus paquetes.
  *
  * FRONTERA: hojas en papel que se entregan en mano. Nada se envía a ningún sistema.
@@ -60,7 +60,9 @@ export async function GET(peticion: Request) {
     clave: q.get("clave"),
     cirugia: q.get("cirugia"),
     acta: q.get("acta"),
-    semana: q.get("semana"),
+    dias: q.get("dias"),
+    version: q.get("version"),
+    ver: q.get("ver"),
   });
 }
 
@@ -69,14 +71,14 @@ async function imprimir(cuerpo: unknown): Promise<Response> {
   if (!pedido) return fallo(400, "No se entendió qué imprimir.");
   // E4C / P4: el acta y la programación oficial de la colegiada las imprimen SOLO los moderadores
   // (con o sin jefatura, sin captura de Piso): la base decide con la sesión (app.acta_colegiada
-  // con «exportar», app.fn_mesa_imprimir_oficial) y responde 403 a los demás.
+  // con «exportar», app.fn_mesa_papel_oficial) y responde 403 a los demás.
   if (pedido.tipo === "acta" || pedido.tipo === "programacion_oficial") {
     try {
       const cliente = await clienteServidor();
       return pdfDe(
         pedido.tipo === "acta"
           ? await generarActaColegiada(cliente, pedido.acta)
-          : await generarProgramacionOficial(cliente, pedido.semana),
+          : await generarProgramacionOficial(cliente, pedido),
       );
     } catch (e) {
       if (e instanceof ErrorImpresoQuirofano) return fallo(e.estado, e.message);

@@ -330,6 +330,9 @@ Lo que falta decidir se marca en su lugar con un recuadro corto que remite al **
 
 ## 6. Publicación
 
+> **22-dic:** publicar ya no es del jefe: ocurre al liberar la programación oficial
+> (`quirofano-colegiada-mesa.md` §11).
+
 1. La programación de mañana **la publica el jefe**. Antes de publicarse es **tentativa**; los cambios posteriores **quedan marcados**. [Decidido 1-dic]
 2. Publicar da el momento claro para imprimir la hoja del día y para que el residente prepare a los pacientes. [Propuesta del cuaderno, pregunta 11 (el porqué); lo decidido el 1-dic es que el jefe publica]
 3. Cada publicación guarda una **versión** con la foto de la programación de ese día (quién, qué, dónde, a qué hora) y la hora en que se publicó. [Agregado de Claude por confirmar]

@@ -15,7 +15,13 @@ import {
   type Escenario,
 } from "./apoyo/mi-servicio-bloques";
 import { recortes } from "./apoyo/recortes";
-import { haySupabase, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supabase";
+import {
+  haySupabase,
+  ipDePrueba,
+  motivoSinSupabase,
+  psql,
+  publicarAlLiberar,
+} from "./apoyo/supabase";
 
 /**
  * Lo que el tablero anterior ya decía y vuelve a «Mi servicio» (datos ficticios): la cola muestra por
@@ -115,8 +121,7 @@ test("Teléfono: se acomoda con el dedo, y «sin código» y «cambió tras publ
   const { ctx, page } = await abrir(browser, 390, 844);
   const lun = e.dia(0);
   const jefe = await clienteJefe(e.j);
-  const { error } = await jefe.schema("app").rpc("fn_publicar_dia", { p_fecha: lun } as never);
-  expect(error).toBeNull();
+  publicarAlLiberar(e.j.servicioId, lun);
   await page.goto(`/quirofano?vista=dia&fecha=${lun}`);
   const ana = page.locator(`[data-ms-chip='${e.prog.ana}']`);
   await expect(ana).toBeVisible({ timeout: 30_000 });

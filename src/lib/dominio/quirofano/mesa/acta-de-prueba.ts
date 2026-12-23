@@ -166,3 +166,31 @@ export const ACTA_MESA_DE_PRUEBA = {
   ],
   firmas: ["Dr. Moderador de Prueba"],
 };
+
+/**
+ * La misma acta como se guarda desde 1257 (versión 2): cirujano, edad, turnos abiertos y, el sábado,
+ * una sola que llena el turno. La Sala 1 abre el lunes en los tres turnos; la 2, lunes y sábado.
+ */
+export const ACTA_CON_ANEXO_DE_PRUEBA = {
+  ...ACTA_MESA_DE_PRUEBA,
+  version: 2,
+  turnos: [
+    { fecha: "2027-01-11", salaId: "s1", turno: "matutino" },
+    { fecha: "2027-01-11", salaId: "s1", turno: "vespertino" },
+    { fecha: "2027-01-11", salaId: "s1", turno: "nocturno" },
+    { fecha: "2027-01-11", salaId: "s2", turno: "matutino" },
+    { fecha: "2027-01-16", salaId: "s2", turno: "vespertino" },
+    { fecha: "2027-01-17", salaId: "s1", turno: "matutino" },
+  ],
+  cirugias: ACTA_MESA_DE_PRUEBA.cirugias.map((s) => ({
+    ...s,
+    lista: s.lista.map((c, i) => ({
+      ...c,
+      salaId: i ? "s2" : "s1",
+      inicioMin: i ? 900 : 480,
+      edad: i ? null : 60,
+      cirujano: i ? null : "Dr. Cirujano Ficticio",
+      turnoCompleto: i === 1,
+    })),
+  })),
+};

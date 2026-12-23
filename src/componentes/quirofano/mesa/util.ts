@@ -142,6 +142,10 @@ export const MOTIVO_SALA_PROPIA = "Tu sala propia: se programa en Mi servicio";
 /** La dirección de «Mi servicio» en ese día (lo de la sala propia del dueño). */
 export const enlaceMiServicio = (fecha: string) => `/quirofano?vista=dia&fecha=${fecha}`;
 
+/** Todas las cirugías del servicio en esa semana, con regreso a «Mi servicio». */
+export const enlaceCirugias = (lunes: string) =>
+  `/quirofano/colegiada?vista=todos&semana=${lunes}&desde=mi-servicio`;
+
 /** Siglas del dueño de una sala propia («TyO»), o null si es de la colegiada. */
 export function siglasDueno(lectura: LecturaMesa, t: Pick<TurnoMesa, "propiaDe">): string | null {
   if (!t.propiaDe) return null;
