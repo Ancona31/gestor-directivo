@@ -4,7 +4,13 @@
  * y residente leen; cualquier otro (o un id ajeno) da error y aquí null o [].
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
-import type { Herida } from "@/lib/dominio/quirofano/cierre";
+import {
+  SIN_INGRESAR,
+  type ComoSeQueda,
+  type Destino,
+  type Herida,
+  type ResultadoIngreso,
+} from "@/lib/dominio/quirofano/cierre";
 import type { SuspendidaBd } from "@/lib/dominio/quirofano/tablero/adaptador";
 import type { EstadoMaterial } from "@/lib/dominio/quirofano/tipos";
 
@@ -22,6 +28,31 @@ export interface SuspensionBd {
   via: "qr" | "mano";
   resuelta: boolean;
   por: string | null;
+}
+
+/** 1263: consulta externa, a dónde va y cómo quedó su ingreso a Piso. */
+export interface ExternaBd {
+  /** Por cerrar: ya está internado aquí (se liga) o en otro servicio (no se crea otro ingreso). */
+  situacion: "aqui" | "otro_servicio" | null;
+  ruta: "con_ingreso" | "ambulatoria" | null;
+  /** Lo de la solicitud; null si pasó el tope del cierre y hay que preguntarlo. */
+  sugerido: "interna" | "casa" | null;
+  destino: Destino | null;
+  resultado: ResultadoIngreso | null;
+  como: ComoSeQueda | null;
+  defuncion_en: string | null;
+  falta_ingresar: boolean;
+  /** El jefe retiró su ingreso por error en Piso. */
+  retirado: boolean;
+  /** El complemento que no sirve para ingresar (muy largo o vacío): se corrige a mano. */
+  complemento: string | null;
+  desde: string | null;
+  tratante: string | null;
+  faltan: string[];
+  /** Piso ya le puso cama o datos: no se retira desde aquí. */
+  tocado: "cama" | "datos" | null;
+  puede_retirar: boolean;
+  tratantes: { id: string; nombre: string }[];
 }
 
 export interface CierreBd {
@@ -55,6 +86,10 @@ export interface CierreBd {
     cantidad: number;
     estado: EstadoMaterial;
   }[];
+  estancia_id: string | null;
+  externa: ExternaBd | null;
+  /** Jefe o suplente, con la cirugía cerrada. */
+  puede_anular: boolean;
   cerrable: boolean;
   suspendible: boolean;
   sin_cierre: boolean;
@@ -116,6 +151,22 @@ export interface SinCierreBd {
 export async function leerSinCierre(cliente: ClienteSupabase): Promise<SinCierreBd[]> {
   const { data, error } = await cliente.schema("app").rpc("sin_cierre_registrado");
   return error || !Array.isArray(data) ? [] : (data as unknown as SinCierreBd[]);
+}
+
+/** Operadas de consulta externa cuyo ingreso no se pudo crear («Falta ingresarlo», 1261). */
+export async function leerSinIngresar(
+  cliente: ClienteSupabase,
+  realizadas: readonly { cirugia_id: string }[],
+): Promise<Set<string>> {
+  const ids = realizadas.map((c) => c.cirugia_id).filter((id) => UUID.test(id));
+  if (!ids.length) return new Set();
+  const { data, error } = await cliente
+    .from("cirugias")
+    .select("id")
+    .in("id", ids)
+    .is("estancia_id", null)
+    .in("ingreso_resultado", [...SIN_INGRESAR]);
+  return error ? new Set() : new Set((data ?? []).map((x) => x.id));
 }
 
 /**

@@ -83,7 +83,6 @@ function pedidos(sufijo: string): Pedido[] {
       dx: ["M16.0", "Coxartrosis primaria bilateral"],
       cx: ["81.51", "Reemplazo total de cadera"],
       inc: ["enfermedad_general", 20],
-      lado: "derecho",
       prioritaria: true,
     },
     {

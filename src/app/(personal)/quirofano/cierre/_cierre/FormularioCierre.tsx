@@ -1,6 +1,7 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useRef, useState, useTransition } from "react";
 import { Aviso, Boton, BurbujaIcono, Icono, clasesBoton } from "@/componentes/ui";
 import { EnlaceTransicion } from "@/componentes/ui/navegacion-transicion";
 import { BuscadorProcedimiento } from "@/componentes/quirofano/BuscadorProcedimiento";
@@ -15,6 +16,7 @@ import {
   type GrupoCausa,
 } from "@/lib/dominio/quirofano/causas";
 import {
+  AYUDA_CIRUJANO,
   AYUDA_HERIDA,
   HERIDAS,
   PREGUNTA_CUAL_SE_HIZO,
@@ -44,6 +46,7 @@ import {
   type ResultadoCerrar,
 } from "@/lib/servidor/quirofano/cierre";
 import { PreguntasSale } from "./ComoSale";
+import { PreguntaDestino } from "./Destino";
 import { FilasCirugia, TarjetaPlaneada } from "./Planeada";
 import { Pregunta } from "./Pregunta";
 import {
@@ -149,8 +152,20 @@ export function FormularioCierre({
       ahora,
       internado: c.internado === true,
       cerrable: c.cerrable,
+      // Consulta externa: lo de la solicitud. Internado en otro servicio no hay nada que preguntar.
+      destino:
+        !c.externa || c.internado
+          ? undefined
+          : c.externa.situacion === "otro_servicio"
+            ? c.externa.ruta === "ambulatoria"
+              ? "casa"
+              : "interna"
+            : c.externa.sugerido,
+      zona: c.zona,
     }),
   );
+  const router = useRouter();
+  const [, iniciar] = useTransition();
   const [intento, setIntento] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -200,6 +215,11 @@ export function FormularioCierre({
       if (!r || !r.ok) {
         setGuardando(false);
         return setError(r ? r.mensaje : "No se pudo guardar. Vuelve a intentarlo.");
+      }
+      // Consulta externa: la misma página enseña cómo quedó su ingreso y deja cambiarlo.
+      if (e.pideDestino) {
+        window.scrollTo(0, 0);
+        return iniciar(() => router.refresh());
       }
       // 1129: la cirugía ya quedó cerrada; las fotos del resultado van después y nunca la deshacen.
       const d = e.internado ? await resultado.guardar(c.cirugia_id) : null;
@@ -464,7 +484,14 @@ export function FormularioCierre({
           </Pregunta>
 
           <Pregunta
-            titulo="Quién operó"
+            titulo={
+              <>
+                Quién operó
+                <BurbujaIcono titulo="Quién operó" texto={AYUDA_CIRUJANO}>
+                  <Icono nombre="pregunta" tamano={18} />
+                </BurbujaIcono>
+              </>
+            }
             nota={
               cirujano && e.cirujanoId === c.cirujano_id ? (
                 <span className="cz-pre">precargado</span>
@@ -660,12 +687,31 @@ export function FormularioCierre({
             )}
           </Pregunta>
 
+          {c.externa?.situacion === "aqui" ? (
+            <Aviso
+              tono="info"
+              titulo={c.cama ? `Ya está internado, cama ${c.cama}` : "Ya está internado"}
+              className="mt-4"
+            >
+              La cirugía queda en ese ingreso. No se crea otro.
+            </Aviso>
+          ) : null}
+
           {e.internado ? <BloqueResultado r={resultado} /> : null}
 
           {e.internado ? (
             <PreguntasSale
               valor={e}
               marca={intento ? faltaSale(e) : null}
+              alCambiar={(v) => cambiar((x) => ({ ...x, ...v }))}
+            />
+          ) : null}
+
+          {e.pideDestino && c.externa ? (
+            <PreguntaDestino
+              valor={e}
+              externa={c.externa}
+              marca={marca}
               alCambiar={(v) => cambiar((x) => ({ ...x, ...v }))}
             />
           ) : null}

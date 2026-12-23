@@ -627,3 +627,24 @@
     transition: none;
   }
 }
+
+/* «¿A dónde va?» y cómo quedó su ingreso (consulta externa). */
+.cz-dest {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.cz-ml .cz-op:has(.cz-dest) {
+  min-height: 54px;
+  font-weight: 600;
+}
+.cz-nota {
+  margin: 8px 4px 0;
+  font-size: 13.5px;
+  color: var(--color-texto-secundario);
+}
+.cz-destino {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+}

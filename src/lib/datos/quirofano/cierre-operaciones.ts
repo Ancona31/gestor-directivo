@@ -9,11 +9,14 @@ import { errorComplemento } from "@/lib/dominio/complemento";
 import { causasDe, type TipoNoRealizada } from "@/lib/dominio/quirofano/causas";
 import { textoReglaDeFecha } from "@/lib/dominio/quirofano/mensajes-fecha";
 import {
+  DESTINOS,
   faltaSale,
   motivoDeSalida,
   RAZONES_EVOLUCION,
   SALIDAS_OPERADO,
   type ComoSale,
+  type Destino,
+  type ResultadoIngreso,
   type datosCierre,
 } from "@/lib/dominio/quirofano/cierre";
 
@@ -71,6 +74,9 @@ export interface ResultadoCerrar {
   /** 0964: cómo salió el internado (alta, prealta o en evolución) y su motivo; null sin estancia. */
   sale: string | null;
   saleMotivo: string | null;
+  /** 1262: a dónde fue el de consulta externa y cómo quedó su ingreso. */
+  destino: Destino | null;
+  ingreso: ResultadoIngreso | null;
 }
 
 /** Cierra una cirugía realizada (`app.fn_cerrar_cirugia`). */
@@ -84,6 +90,8 @@ export async function cerrarCirugia(
   if (!esId(cirugiaId) || !esId(clave) || (via !== "qr" && via !== "mano")) return DATOS;
   if (!datos || typeof datos !== "object" || !Array.isArray(datos.material)) return DATOS;
   if (datos.material.length > 60) return DATOS;
+  if (datos.destino === null)
+    return { ok: false, mensaje: "Falta decir a dónde va el paciente.", campo: "destino" };
   // 1136: si no fue la planeada, el complemento de lo que se hizo es obligatorio (la base además
   // rechaza el que es solo el nombre oficial del código).
   if (datos.fue_la_planeada === false) {
@@ -105,6 +113,8 @@ export async function cerrarCirugia(
       material?: number;
       sale?: string | null;
       sale_motivo?: string | null;
+      destino?: Destino | null;
+      ingreso?: ResultadoIngreso | null;
     };
     return {
       ok: true,
@@ -114,6 +124,71 @@ export async function cerrarCirugia(
       material: r.material ?? 0,
       sale: r.sale ?? null,
       saleMotivo: r.sale_motivo ?? null,
+      destino: r.destino ?? null,
+      ingreso: r.ingreso ?? null,
+    };
+  } catch {
+    return fallo(null);
+  }
+}
+
+export interface DatosDestino {
+  destino: Destino;
+  /** Solo cuando la regla no encuentra tratante. */
+  tratanteId?: string | null;
+  /** Solo cuando el complemento de la solicitud no sirve para ingresar. */
+  complemento?: string | null;
+}
+
+/**
+ * Cambia a dónde fue el operado de consulta externa, ya cerrada su cirugía
+ * (`app.fn_destino_tras_cirugia`): «Se quedó internado», «Se fue a casa» (solo si nadie tocó su
+ * ingreso) y el reintento de «Falta ingresarlo», con lo que haga falta escribir o elegir.
+ */
+export async function cambiarDestino(
+  cliente: ClienteSupabase,
+  cirugiaId: string,
+  d: DatosDestino,
+): Promise<ResultadoCierre<{ destino: Destino | null; ingreso: ResultadoIngreso | null }>> {
+  if (!esId(cirugiaId) || !d || !DESTINOS.some((x) => x.clave === d.destino)) return DATOS;
+  if (d.tratanteId && !esId(d.tratanteId)) return DATOS;
+  if (d.complemento) {
+    const falta = errorComplemento("cie10", d.complemento);
+    if (falta) return { ok: false, mensaje: falta, campo: "complemento" };
+  }
+  try {
+    const { data, error } = await cliente.schema("app").rpc("fn_destino_tras_cirugia", {
+      p_cirugia: cirugiaId,
+      p_destino: d.destino,
+      ...(d.tratanteId ? { p_tratante: d.tratanteId } : {}),
+      ...(d.complemento ? { p_complemento: d.complemento } : {}),
+    });
+    if (error) return fallo(error);
+    const r = (data ?? {}) as { destino?: Destino | null; ingreso?: ResultadoIngreso | null };
+    return { ok: true, destino: r.destino ?? null, ingreso: r.ingreso ?? null };
+  } catch {
+    return fallo(null);
+  }
+}
+
+/** Anula un cierre (`app.fn_anular_cierre`): solo jefe y suplente, con motivo. */
+export async function anularCierre(
+  cliente: ClienteSupabase,
+  cirugiaId: string,
+  motivo: string,
+): Promise<ResultadoCierre<{ ingresoRetirado: boolean }>> {
+  if (!esId(cirugiaId) || typeof motivo !== "string") return DATOS;
+  const m = motivo.trim();
+  if (m.length < 3 || m.length > 300)
+    return { ok: false, mensaje: "Escribe por qué se anula.", campo: "motivo" };
+  try {
+    const { data, error } = await cliente
+      .schema("app")
+      .rpc("fn_anular_cierre", { p_cirugia: cirugiaId, p_motivo: m });
+    if (error) return fallo(error, "Solo el jefe o su suplente anulan un cierre.");
+    return {
+      ok: true,
+      ingresoRetirado: !!(data as { ingreso_retirado?: boolean } | null)?.ingreso_retirado,
     };
   } catch {
     return fallo(null);
@@ -285,6 +360,18 @@ export async function prepararResultado(
   if (!esId(cirugiaId)) return DATOS;
   try {
     const r = await prepararEstudioDeImagen(cliente, { tipo: "rx_control", cirugiaId });
+    // Cerrada de nuevo tras anular su cierre (1262): el suyo se canceló y hay uno encadenado abierto.
+    if (r.estado === "cancelado") {
+      const { data } = await cliente
+        .from("pendientes")
+        .select("id")
+        .eq("estancia_id", r.estanciaId)
+        .eq("tipo", "rx_control")
+        .eq("estado", "abierto")
+        .eq("datos->>cirugia_id", cirugiaId)
+        .limit(1);
+      if (data?.length) return { ok: true, pendienteId: data[0].id, estanciaId: r.estanciaId };
+    }
     return { ok: true, pendienteId: r.pendienteId, estanciaId: r.estanciaId };
   } catch (e) {
     return falloEstudio(e);
