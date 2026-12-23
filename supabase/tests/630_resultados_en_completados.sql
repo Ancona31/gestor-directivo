@@ -34,6 +34,8 @@ language sql as $$
   select (app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente ' || nombre,
     p_via_ingreso => via, p_nss => nss, p_agregado => '1M1990OR', p_requiere_protocolo => protocolo,
     p_cirujano_id => case when via = 'posquirurgico' then '00000000-0000-0000-0000-0000000630e1'::uuid end,
+    -- 1242: opera el jefe, que no puede ser tratante: se elige a un médico de base.
+    p_medico_tratante_id => case when via = 'posquirurgico' then '00000000-0000-0000-0000-0000000630e2'::uuid end,
     p_comorbilidades => '{}', p_sin_alergias_conocidas => true, p_anticoagulante => false,
     p_ingreso_en => now() - interval '2 days',
     p_diagnostico_texto => 'Fractura de prueba') ->> 'estancia_id')::uuid
@@ -103,6 +105,7 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, 
   ('00000000-0000-0000-0000-0000000630e1', '00000000-0000-0000-0000-0000000630a1',
    '00000000-0000-0000-0000-0000000630b1', 'jefe', 'Jefe Prueba A', '00000000-0000-0000-0000-0000000630f1');
 insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) values
+  ('00000000-0000-0000-0000-0000000630e2', '00000000-0000-0000-0000-0000000630a1', '00000000-0000-0000-0000-0000000630b1', 'medico_base', 'Base Prueba A'),
   ('00000000-0000-0000-0000-0000000630c1', '00000000-0000-0000-0000-0000000630a1', '00000000-0000-0000-0000-0000000630b1', 'residente', 'Res Uno Prueba'),
   ('00000000-0000-0000-0000-0000000630c9', '00000000-0000-0000-0000-0000000630a2', '00000000-0000-0000-0000-0000000630b2', 'residente', 'Res Vecino Prueba');
 insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado)
