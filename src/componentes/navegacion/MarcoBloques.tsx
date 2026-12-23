@@ -131,7 +131,11 @@ export function MarcoBloques({
         <ProveedorMarco
           valor={{
             conBarraSuperior: esJefe,
-            pildoraTelefono: esJefe ? <PildoraBloque activo={activo} /> : null,
+            // Sin jefatura no hay selector en Piso; en Quirófano, para regresar.
+            pildoraTelefono:
+              esJefe || (persona && enQuirofano) ? (
+                <PildoraBloque activo={activo} personal={!esJefe} />
+              ) : null,
             // Botón de volver de las pantallas interiores, por la ruta (no por el historial).
             volver: padreDeRuta(activo),
           }}

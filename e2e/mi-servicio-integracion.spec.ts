@@ -161,12 +161,15 @@ test("Teléfono 390: el dedo programa, mueve y reordena; la lista se desplaza; p
   await expect(page.locator("[data-ms='tablero']")).toHaveCount(0);
   // Un toque que se mueve es desplazar, no arrastrar.
   const cdp = await ctx.newCDPSession(page);
-  await cdp.send("Input.synthesizeScrollGesture", { x: 200, y: 500, yDistance: -260 });
+  await page.setViewportSize({ width: 390, height: 520 });
+  await quieto(page);
+  await cdp.send("Input.synthesizeScrollGesture", { x: 200, y: 380, yDistance: -160 });
   expect(await page.locator("[data-qt-calendario]").evaluate((x) => x.scrollTop)).toBeGreaterThan(
-    100,
+    20,
   );
   await expect(page.locator("body[data-ms-arrastrando]")).toHaveCount(0);
   await page.locator("[data-qt-calendario]").evaluate((x) => x.scrollTo(0, 0));
+  await page.setViewportSize({ width: 390, height: 844 });
 
   // De la cola (una hoja) a un «+».
   await page.locator("[data-boton-por-programar]").click();

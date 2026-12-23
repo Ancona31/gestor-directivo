@@ -843,7 +843,7 @@
   font-variant-numeric: tabular-nums;
 }
 .mst-tab[aria-selected="true"] {
-  background: var(--color-superficie);
+  background: light-dark(var(--color-superficie), #636366);
   box-shadow: 0 1px 4px color-mix(in srgb, #000 12%, transparent);
   font-weight: 650;
 }

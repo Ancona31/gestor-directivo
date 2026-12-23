@@ -859,9 +859,15 @@ export function MiServicioTelefono({
       ? { ok: true, mensaje: completo ? "Turno completo" : "Cabe aquí" }
       : { ok: false, mensaje: x.motivo };
   };
+  const enEspera = useRef<{ o: OrigenArrastreMs; d: DestinoArrastreMs } | null>(null);
   const alSoltar = (o: OrigenArrastreMs, d: DestinoArrastreMs) => {
     const x = levantar(o);
-    if (!lectura || !x || ocupado) return;
+    if (!lectura || !x) return;
+    // Aún se guarda lo anterior: se coloca en cuanto termine, no se pierde.
+    if (ocupado) {
+      enEspera.current = { o, d };
+      return;
+    }
     if (d.tipo === "cola") {
       const ids = colaVisible(cola, d.cola, { ...filtro, rt: true, eg: true }).map((i) => i.ref.id);
       setFiltro((f) => ({ ...f, [d.cola]: "sugerido" }));
@@ -892,6 +898,16 @@ export function MiServicioTelefono({
     const c = cirugiaPorId(lectura, o.programacionId) ?? enMano.current?.c;
     if (c) moverA({ c, completo: x.completo }, lugar);
   };
+  const alSoltarRef = useRef(alSoltar);
+  useEffect(() => {
+    alSoltarRef.current = alSoltar;
+  });
+  useEffect(() => {
+    const x = enEspera.current;
+    if (ocupado || !x) return;
+    enEspera.current = null;
+    alSoltarRef.current(x.o, x.d);
+  }, [ocupado]);
   const copia = useRef<HTMLDivElement>(null);
   const arrastre = useArrastreMs({
     habilitado: !!lectura?.puedeProgramar,
