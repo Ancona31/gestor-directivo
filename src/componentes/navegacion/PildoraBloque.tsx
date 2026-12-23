@@ -118,7 +118,7 @@ export function PildoraBloque({
         className={
           compacta
             ? "inline-flex h-11 shrink-0 items-center gap-1 rounded-full bg-relleno pr-1.5 pl-2.5 text-[0.875rem] font-bold text-acento active:scale-95"
-            : "vidrio vidrio-pestanas boton-resorte texto-sobre-vidrio relative inline-flex h-[34px] max-w-full items-center gap-1.5 rounded-full pr-2.5 pl-3 text-[0.875rem] font-semibold text-texto after:absolute after:-inset-1 after:content-['']"
+            : "vidrio vidrio-pestanas boton-resorte texto-sobre-vidrio relative inline-flex h-[34px] max-w-full items-center gap-1.5 rounded-full pr-2.5 pl-3 text-[0.875rem] font-semibold text-texto after:absolute after:-inset-[5px] after:content-['']"
         }
       >
         <Icono

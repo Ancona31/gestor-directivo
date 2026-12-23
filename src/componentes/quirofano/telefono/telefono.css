@@ -17,6 +17,7 @@
   --qt-ve-b: light-dark(#8fd0a0, #2f6d3f);
   --qt-sep: var(--color-separador);
 }
+/* Las piezas con ancho mínimo van con su clase doble: ganan a este y a «.mt *» de la mesa. */
 .qt * {
   min-width: 0;
 }
@@ -64,7 +65,14 @@
 .qt-seg label {
   padding: 0 2px;
 }
-.qt-ib {
+@media (max-width: 350px) {
+  .qt-seg label {
+    padding: 0;
+    font-size: 12.5px;
+    letter-spacing: -0.02em;
+  }
+}
+.qt-ib.qt-ib {
   position: relative;
   flex: none;
   display: inline-grid;
@@ -80,11 +88,11 @@
 .qt-bt:active {
   transform: scale(0.95);
 }
-.qt-ib:disabled {
+.qt-ib.qt-ib:disabled {
   color: var(--color-texto-terciario);
   opacity: 0.45;
 }
-.qt-n {
+.qt-n.qt-n {
   position: absolute;
   top: 3px;
   right: 1px;
@@ -203,7 +211,7 @@
   letter-spacing: -0.01em;
   line-height: 1.25;
 }
-.qt-hoy {
+.qt-hoy.qt-hoy {
   min-width: 44px;
   min-height: 44px;
   padding: 0 6px;
@@ -664,7 +672,7 @@ button.qt-libre:active {
 }
 
 /* ── Pie y lo tomado ── */
-.qt-bt {
+.qt-bt.qt-bt {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -681,7 +689,7 @@ button.qt-libre:active {
   text-decoration: none;
   transition: transform var(--duracion-instante, 100ms) var(--ease-salida);
 }
-.qt-bt[data-tono="solido"] {
+.qt-bt.qt-bt[data-tono="solido"] {
   background: var(--color-acento-solido);
   color: var(--color-sobre-acento);
 }
@@ -691,7 +699,7 @@ button.qt-libre:active {
 .qt-bt:disabled {
   opacity: 0.45;
 }
-.qt-cuenta {
+.qt-cuenta.qt-cuenta {
   min-width: 20px;
   padding: 0 6px;
   border-radius: 10px;
@@ -701,11 +709,11 @@ button.qt-libre:active {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
-.qt-cuenta[data-cero] {
+.qt-cuenta.qt-cuenta[data-cero] {
   background: var(--color-relleno-fuerte);
   color: var(--color-texto-secundario);
 }
-.qt-bt[data-tono="solido"] .qt-cuenta {
+.qt-bt[data-tono="solido"] .qt-cuenta.qt-cuenta {
   background: rgb(255 255 255 / 0.2);
   color: inherit;
 }

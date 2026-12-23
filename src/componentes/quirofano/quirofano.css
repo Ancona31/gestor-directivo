@@ -501,6 +501,10 @@
   background: var(--color-rojo);
   color: var(--color-sobre-rojo);
 }
+.qy-pill[data-tono="urgencia"] .qy-cuenta[data-cero] {
+  background: var(--color-relleno-fuerte);
+  color: var(--color-texto-secundario);
+}
 .qy-punto-av {
   position: absolute;
   top: 4px;

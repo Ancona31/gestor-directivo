@@ -278,7 +278,8 @@ export function useArrastreMs(op: OpcionesArrastreMs): ArrastreMs {
 
     const bucle = () => {
       if (!e?.activo) return;
-      if (autoDesplazar(e.lx, e.ly)) mover(e.lx, e.ly);
+      // Sobre un día o una flecha no se desplaza: ya se está eligiendo a dónde ir.
+      if (!e.sobre && autoDesplazar(e.lx, e.ly)) mover(e.lx, e.ly);
       e.cuadro = requestAnimationFrame(bucle);
     };
 

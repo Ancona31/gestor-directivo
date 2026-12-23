@@ -216,7 +216,10 @@ function Celda({ c, turno }: { c: CeldaCal; turno: string | null }) {
   if (!c.abierto)
     return (
       <div {...comunes} data-cerrada="">
-        {c.motivo ?? "Sin turno"}
+        <span>{c.motivo ?? "Sin turno"}</span>
+        {c.piezas.map((p) => (
+          <Pieza key={p.clave} p={p} />
+        ))}
       </div>
     );
   return (

@@ -87,7 +87,7 @@ function IconosChip({ c, cambio }: { c: CirugiaMs; cambio: string | null }) {
 }
 
 /** Lo que se lee en voz alta de un chip (y su burbuja corta). */
-function etiquetaChip(c: CirugiaMs, cambio: string | null = null): string {
+export function etiquetaChip(c: CirugiaMs, cambio: string | null = null): string {
   const estado = {
     programada: "Programada",
     operada: "Operada",
@@ -502,84 +502,6 @@ export function VistaDiaTel({
         </section>
       ) : null}
       <FranjaDelDia l={l} fecha={dia} tam="dia" />
-    </div>
-  );
-}
-
-// ── Semana en el teléfono: un renglón por día ─────────────────────────────────
-
-export function VistaSemanaLista({
-  p,
-  alVerDia,
-  vacio,
-}: {
-  p: PropsInteraccion;
-  alVerDia: (d: string) => void;
-  vacio: ReactNode;
-}) {
-  const l = p.lectura;
-  if (!l.salas.length) return <>{vacio}</>;
-  return (
-    <div className="mst-semana-l">
-      {l.dias.map((d) => {
-        const salas = salasDelDia(l, d);
-        const fest = l.festivos[d];
-        const libres = libresDelDia(l, d);
-        return (
-          <section key={d} className="mst-sala" data-ms-dia={d} data-fest={fest ? "" : undefined}>
-            <header className="mst-sala-h">
-              <button
-                type="button"
-                className="mst-dia-b"
-                onClick={() => alVerDia(d)}
-                aria-label={`Ver ${diaCorto(d)} en Día`}
-              >
-                <h3>{diaCorto(d)}</h3>
-                <Icono nombre="chevron-derecha" tamano={14} />
-              </button>
-              {d === l.hoy ? (
-                <span className="mst-tag" data-tono="hoy">
-                  Hoy
-                </span>
-              ) : null}
-              {fest ? (
-                <span className="mst-tag" data-tono="fest">
-                  {fest}
-                </span>
-              ) : null}
-              {esPasado(l, d) ? <span className="mst-tag">Pasado</span> : null}
-              {!esPasado(l, d) && salas.length ? (
-                <span className="mst-libres">{plural(libres, "libre", "libres")}</span>
-              ) : null}
-            </header>
-            {!salas.length ? <p className="mst-nota">Ninguna sala propia abre.</p> : null}
-            {salas.map((s) => {
-              const turnos = turnosALaVista(l, s.id, d);
-              return (
-                <div key={s.id} className="mst-ssala" data-ms-sala={s.id}>
-                  <div className="mst-ssala-n">
-                    {s.nombre}
-                    <EtiquetaOfrecido ofrece={s.ofreceLibres} fase={l.faseJunta} />
-                  </div>
-                  <div className="mst-sturnos" style={{ "--nt": turnos.length } as CSSProperties}>
-                    {turnos.map((t) => (
-                      <div key={t.turno} className="mst-sturno" data-turno={t.turno}>
-                        <div className="mst-sturno-h">
-                          {t.cerrado && turnos.length === 1
-                            ? "Todo el día"
-                            : rotuloTurno(t.turno, t.jornada)}
-                        </div>
-                        <CeldaTurno t={t} tam="semana" p={p} />
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
-            <FranjaDelDia l={l} fecha={d} tam="semana" />
-          </section>
-        );
-      })}
     </div>
   );
 }

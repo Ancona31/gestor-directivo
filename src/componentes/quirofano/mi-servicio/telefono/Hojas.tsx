@@ -3,11 +3,19 @@
 import { aMano, type ColaAcomodable } from "@/lib/dominio/quirofano/mi-servicio/cola";
 import { textoSuspension } from "../util";
 import { useState, type ReactNode } from "react";
-import { Boton, Hoja, Icono, Interruptor } from "@/componentes/ui";
+import {
+  Boton,
+  Hoja,
+  Icono,
+  Interruptor,
+  Menu,
+  type ElementoMenu,
+  type NombreIcono,
+} from "@/componentes/ui";
 import { EnlaceTransicion } from "@/componentes/ui/navegacion-transicion";
 import { HojaImprimirPDF } from "@/componentes/impresion/HojaImprimirPDF";
 import { fechaLarga, mayuscula } from "@/lib/dominio/quirofano/dia";
-import { hhmm, textoHoras } from "@/lib/dominio/quirofano/mesa/cadena";
+import { textoHoras } from "@/lib/dominio/quirofano/mesa/cadena";
 import { rotuloTurno } from "@/lib/dominio/quirofano/mesa/horario";
 import { textoQuedan } from "@/lib/dominio/quirofano/mesa/suma";
 import { destinosDeTurno } from "@/lib/dominio/quirofano/mi-servicio/destinos";
@@ -22,7 +30,7 @@ import type {
 } from "@/lib/dominio/quirofano/mi-servicio/tipos";
 import { RUTA_CIERRE } from "@/lib/navegacion/bloques";
 import { RanuraRequisitos } from "../../mesa/RanuraRequisitos";
-import { BotonTurnoCompleto, PasoDuracion } from "../../mesa/TiempoDeSala";
+import { PasoDuracion } from "../../mesa/TiempoDeSala";
 import { CodigoFichaMs, DatosFichaMs, FaltaComoSaleMs, PedirMaterialMs } from "../DatosFichaMs";
 import { RetirarMs } from "../RetirarMs";
 import { HojaPrestar } from "../prestamos/HojaPrestar";
@@ -33,6 +41,7 @@ import {
   editable,
   marcasDeItem,
   ordenAlSubirBajar,
+  plural,
   porQueNoSeToma,
   totalCola,
   turnoDeProgramacion,
@@ -62,6 +71,10 @@ export function textoLugar(
     .join(" · ");
 }
 
+/** «10:30–11:59» en un solo renglón (el guion no lo parte). */
+const horasJuntas = (c: CirugiaMs) =>
+  textoHoras(c.inicioMin, c.finMin).replace("–", "\u2060–\u2060");
+
 // ── Un renglón de la cola ─────────────────────────────────────────────────────
 
 function RenglonCola({
@@ -71,18 +84,21 @@ function RenglonCola({
   alElegir,
   deshabilitado,
   arrastrable = false,
+  asa = false,
   soltar,
   alGuardar,
 }: {
   /** Al arrastrar otra de su cola: soltarla aquí la acomoda. */
   soltar?: string;
   i: ItemColaMs;
-  /** En «Por programar»: pulsación larga la levanta. */
+  /** En «Por programar»: pulsación larga la levanta y la lleva al calendario. */
   arrastrable?: boolean;
+  /** Con asa para acomodar la cola a mano. */
+  asa?: boolean;
   /** Tras pedir el material que la detenía. */
   alGuardar?: () => void;
   zona: string;
-  /** «Cabe · 10:30–12:29» o el motivo de no (hoja «Elige la cirugía»). */
+  /** Si no cabe, el motivo (hoja «¿A quién pones?»). */
   estado?: { ok: boolean; texto: string } | null;
   alElegir: () => void;
   deshabilitado: boolean;
@@ -91,187 +107,168 @@ function RenglonCola({
   const marcas = marcasDeItem(i);
   const subida = textoSubida(i.subidaEn, zona);
   const dur = duracionDeItem(i);
-  const n3 =
+  const motivo = no ?? (estado && !estado.ok ? estado.texto : null);
+  const nombre = i.paciente.nombre ?? i.paciente.iniciales;
+  const donde =
     i.cola === "piso"
-      ? [i.cama ? `Cama ${i.cama}` : null, i.diasEstancia !== null ? `${i.diasEstancia} d` : null]
+      ? [
+          i.cama ? `Cama ${i.cama}` : null,
+          i.diasEstancia !== null ? plural(i.diasEstancia, "día", "días") : null,
+        ]
       : i.cola === "externa"
         ? [
             i.incapacidad === "RT"
               ? "Riesgo de trabajo"
               : i.incapacidad === "EG"
-                ? "Enf. general"
+                ? "Enfermedad general"
                 : null,
-            i.esperaDias !== null ? `Espera ${i.esperaDias} d` : null,
+            i.esperaDias !== null ? `Espera ${plural(i.esperaDias, "día", "días")}` : null,
           ]
         : [textoSuspension(i) ?? "Suspendida"];
-  const boton = (
-    <button
-      type="button"
-      className="mt-item mst-q"
-      data-ms-cola-item={i.ref.id}
-      data-ms-arrastrable={arrastrable && !deshabilitado && !no ? `cola:${i.ref.id}` : undefined}
-      data-ms-soltar={soltar}
-      data-ms-suspension={i.suspension ? "" : undefined}
-      data-detenido={no ? "" : undefined}
-      disabled={deshabilitado || !!no}
-      onClick={alElegir}
-      aria-label={[
-        i.paciente.nombre ?? i.paciente.iniciales,
-        i.paciente.edad !== null ? `${i.paciente.edad} años` : null,
-        i.codigo,
-        i.complemento,
-        textoQuedan(dur),
-        no,
-        estado?.texto,
-        ...marcas.map((m) => m.texto),
-        subida,
-      ]
-        .filter(Boolean)
-        .join(" · ")}
-    >
-      <span className="mt-item-t">
-        <span className="mst-q-n">
-          <b>{i.paciente.nombre ?? i.paciente.iniciales}</b>
-          {i.paciente.edad !== null ? <small> {i.paciente.edad} a</small> : null}
-        </span>
-        <span className="mt-l3">
-          {i.codigo ? <b className="mst-cod">{i.codigo} </b> : null}
-          {i.complemento}
-        </span>
-        <span className="mst-q-3">
-          {n3.filter(Boolean).join(" · ")}
-          {marcas.length ? (
-            <span className="mst-q-marcas" aria-hidden="true">
-              {marcas.map((m) =>
-                m.clave === "codigo" || m.clave === "reloj" ? (
-                  <span key={m.clave} className="mst-mk" data-pista={m.texto}>
-                    {m.clave === "reloj" ? m.texto : "Sin código"}
-                  </span>
-                ) : (
-                  <span
-                    key={m.clave}
-                    className="mst-mk-ic"
-                    data-marca={m.clave}
-                    data-pista={m.texto}
-                  >
-                    <Icono
-                      nombre={
-                        m.clave === "material"
-                          ? "bandeja"
-                          : m.clave === "protocolo"
-                            ? "documento"
-                            : m.clave === "labs"
-                              ? "matraz"
-                              : "atencion"
-                      }
-                      tamano={12}
-                    />
-                  </span>
-                ),
-              )}
+  return (
+    <div className="mst-it" data-detenido={no ? "" : undefined} data-ms-soltar={soltar}>
+      <div className="mst-it-f">
+        <button
+          type="button"
+          className="mst-it-c"
+          data-ms-cola-item={i.ref.id}
+          data-ms-arrastrable={
+            arrastrable && !deshabilitado && !no ? `cola:${i.ref.id}` : undefined
+          }
+          data-ms-suspension={i.suspension ? "" : undefined}
+          data-detenido={no ? "" : undefined}
+          disabled={deshabilitado || !!no}
+          onClick={alElegir}
+          aria-label={[
+            nombre,
+            i.paciente.edad !== null ? `${i.paciente.edad} años` : null,
+            i.diagnostico,
+            i.codigo,
+            i.complemento,
+            textoQuedan(dur),
+            motivo ?? estado?.texto,
+            ...donde,
+            ...marcas.map((m) => m.texto),
+            subida,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        >
+          <span className="mst-it-n">
+            <b>
+              {nombre}
+              {i.paciente.edad !== null ? `, ${i.paciente.edad} a` : ""}
+            </b>
+            <b className="mst-it-du">{textoQuedan(dur)}</b>
+          </span>
+          {i.diagnostico ? <span className="mst-it-d">{i.diagnostico}</span> : null}
+          {i.complemento ? <span>{i.complemento}</span> : null}
+          <span className="mst-it-w">{donde.filter(Boolean).join(" · ")}</span>
+          {marcas.length || motivo ? (
+            <span className="mst-it-p">
+              {marcas.map((m) => (
+                <span key={m.clave} className="qt-pil" data-tono="naranja" data-marca={m.clave}>
+                  {m.corto}
+                </span>
+              ))}
+              {motivo ? (
+                <span className="qt-pil" data-tono={no ? "rojo" : "gris"}>
+                  {motivo}
+                </span>
+              ) : null}
             </span>
           ) : null}
-        </span>
-        {no ? <span className="mt-falta">{no}</span> : null}
-        {!no && estado ? (
-          <span className={estado.ok ? "mt-cabe" : "mt-falta"}>{estado.texto}</span>
+        </button>
+        {asa ? (
+          <span
+            className="mst-it-asa"
+            data-ms-asa={no ? undefined : `cola:${i.ref.id}`}
+            data-ms-asa-de={i.ref.id}
+            role="img"
+            aria-label={`Arrastra para acomodar a ${nombre}`}
+            data-pista="Arrastra para acomodar"
+          >
+            <Icono nombre="asa" tamano={20} />
+          </span>
         ) : null}
-        {subida ? <span className="mst-q-sub">{subida}</span> : null}
-      </span>
-      <span className="mt-item-du">{textoQuedan(dur)}</span>
-    </button>
-  );
-  if (alGuardar && no && i.cola === "externa")
-    return (
-      <>
-        {boton}
+      </div>
+      {alGuardar && no && i.cola === "externa" ? (
         <div className="mst-q-pedir">
           <RetirarMs item={i} alHecho={alGuardar} />
         </div>
-      </>
-    );
-  if (alGuardar && i.material === "falta_pedir" && i.ref.tipo === "estancia")
-    return (
-      <>
-        {boton}
+      ) : null}
+      {alGuardar && i.material === "falta_pedir" && i.ref.tipo === "estancia" ? (
         <div className="mst-q-pedir">
           <PedirMaterialMs estanciaId={i.ref.id} alGuardar={alGuardar} />
         </div>
-      </>
-    );
-  return boton;
+      ) : null}
+    </div>
+  );
 }
 
-function FiltrosCola({
+/** Un solo botón con el orden (y, en Externa, qué incapacidad se ve). */
+function OrdenCola({
   pestana,
   filtro,
   alFiltro,
   cola,
 }: {
-  pestana: PestanaCola;
+  pestana: ColaAcomodable;
   filtro: FiltroCola;
   alFiltro: (f: FiltroCola) => void;
   cola: ColaMs;
 }) {
-  if (pestana === "suspendidas") return null;
   const sugerido = aMano(cola[pestana]) ? "A mano" : "Sugerido";
-  const boton = (activo: boolean, texto: string, al: () => void, pista?: string) => (
-    <button
-      key={texto}
-      type="button"
-      className="mst-fb"
-      aria-pressed={activo}
-      onClick={al}
-      data-pista={pista}
-      aria-label={pista ? `${texto}: ${pista}` : undefined}
-    >
-      {texto}
-    </button>
-  );
-  if (pestana === "piso")
-    return (
-      <div className="mst-fl" role="group" aria-label="Orden">
-        <span>Orden</span>
-        {boton(filtro.piso === "sugerido", sugerido, () =>
-          alFiltro({ ...filtro, piso: "sugerido" }),
-        )}
-        {boton(filtro.piso === "estancia", "Estancia", () =>
-          alFiltro({ ...filtro, piso: "estancia" }),
-        )}
-      </div>
+  const orden = (
+    pestana === "piso"
+      ? [
+          ["sugerido", sugerido],
+          ["estancia", "Más días de estancia"],
+        ]
+      : [
+          ["sugerido", sugerido],
+          ["incapacidad", "Incapacidad"],
+          ["espera", "Más espera"],
+        ]
+  ) as [string, string][];
+  const cuantos = (x: "RT" | "EG") => cola.externa.filter((i) => i.incapacidad === x).length;
+  const opciones: ElementoMenu[] = orden.map(([valor, etiqueta]) => ({
+    etiqueta,
+    marcada: filtro[pestana] === valor,
+    alElegir: () => alFiltro({ ...filtro, [pestana]: valor } as FiltroCola),
+  }));
+  if (pestana === "externa")
+    opciones.push(
+      "separador",
+      {
+        etiqueta: `Riesgo de trabajo (${cuantos("RT")})`,
+        marcada: filtro.rt,
+        alElegir: () => alFiltro({ ...filtro, rt: !filtro.rt }),
+      },
+      {
+        etiqueta: `Enfermedad general (${cuantos("EG")})`,
+        marcada: filtro.eg,
+        alElegir: () => alFiltro({ ...filtro, eg: !filtro.eg }),
+      },
     );
-  const rt = cola.externa.filter((i) => i.incapacidad === "RT").length;
-  const eg = cola.externa.filter((i) => i.incapacidad === "EG").length;
+  const texto = orden.find(([v]) => v === filtro[pestana])?.[1] ?? sugerido;
+  const oculta =
+    pestana === "externa"
+      ? [filtro.rt ? null : "sin RT", filtro.eg ? null : "sin EG"].filter(Boolean).join(", ")
+      : "";
   return (
-    <>
-      <div className="mst-fl" role="group" aria-label="Orden">
-        <span>Orden</span>
-        {boton(filtro.externa === "sugerido", sugerido, () =>
-          alFiltro({ ...filtro, externa: "sugerido" }),
-        )}
-        {boton(filtro.externa === "incapacidad", "Incapacidad", () =>
-          alFiltro({ ...filtro, externa: "incapacidad" }),
-        )}
-        {boton(filtro.externa === "espera", "Espera", () =>
-          alFiltro({ ...filtro, externa: "espera" }),
-        )}
-      </div>
-      <div className="mst-fl" role="group" aria-label="Incapacidad">
-        <span>Incapacidad</span>
-        {boton(
-          filtro.rt,
-          `RT ${rt}`,
-          () => alFiltro({ ...filtro, rt: !filtro.rt }),
-          "Riesgo de trabajo",
-        )}
-        {boton(
-          filtro.eg,
-          `EG ${eg}`,
-          () => alFiltro({ ...filtro, eg: !filtro.eg }),
-          "Enfermedad general",
-        )}
-      </div>
-    </>
+    <Menu
+      etiqueta={`Orden: ${texto}${oculta ? ` · ${oculta}` : ""}. Cambiar`}
+      opciones={opciones}
+      claseDisparador="qt-bt"
+      disparador={
+        <span className="mst-orden" data-ms-orden-tel="">
+          <Icono nombre="ordenar" tamano={18} />
+          {texto}
+          {oculta ? ` · ${oculta}` : ""}
+        </span>
+      }
+    />
   );
 }
 
@@ -336,54 +333,36 @@ export function HojaPorProgramar({
   alGuardar: () => void;
 }) {
   const lista = colaVisible(cola, pestana, filtro);
-  const [acomodar, setAcomodar] = useState(false);
-  const acomodando = acomodar && pestana !== "suspendidas";
+  const acomodable = pestana === "suspendidas" ? null : pestana;
   return (
     <Hoja
       abierto={abierta}
       alCerrar={alCerrar}
       titulo="Por programar"
-      descripcion={
-        puedeProgramar
-          ? "Toca una y luego un espacio verde, o mantenla apretada y arrástrala."
-          : "Solo el jefe y su suplente programan."
-      }
-      detentes={["media", "completa"]}
+      descripcion={puedeProgramar ? undefined : "Solo el jefe y su suplente programan."}
+      detentes={["completa"]}
       tamano="mediano"
     >
-      <div
-        className="mt-hoja mst-hoja"
-        data-ms-cola={totalCola(cola)}
-        data-ms-cajon=""
-        data-ms-acomodar={acomodando || undefined}
-      >
+      <div className="mt-hoja mst-hoja qt-hoja" data-ms-cola={totalCola(cola)} data-ms-cajon="">
         <PestanasCola cola={cola} pestana={pestana} alCambiar={alPestana} />
-        <FiltrosCola pestana={pestana} filtro={filtro} alFiltro={alFiltro} cola={cola} />
-        {puedeProgramar && pestana !== "suspendidas" && lista.length > 1 ? (
-          <div className="mst-fl">
-            <button
-              type="button"
-              className="mst-fb"
-              aria-pressed={acomodando}
-              onClick={() => setAcomodar(!acomodar)}
-              data-ms-acomodar-boton=""
-            >
-              Acomodar
-            </button>
-            {aMano(cola[pestana]) ? (
+        {acomodable ? (
+          <div className="mst-cola-o">
+            <OrdenCola pestana={acomodable} filtro={filtro} alFiltro={alFiltro} cola={cola} />
+            {puedeProgramar && aMano(cola[acomodable]) ? (
               <button
                 type="button"
-                className="mst-fb"
+                className="mst-liga"
                 data-ms-volver-sugerido=""
                 onClick={() => {
-                  alFiltro({ ...filtro, [pestana]: "sugerido" });
-                  alSugerido(pestana);
+                  alFiltro({ ...filtro, [acomodable]: "sugerido" });
+                  alSugerido(acomodable);
                 }}
               >
                 Volver al sugerido
               </button>
+            ) : puedeProgramar && lista.length ? (
+              <span>Tócala o arrástrala</span>
             ) : null}
-            {acomodando ? <span>Mantén apretada una y súbela o bájala.</span> : null}
           </div>
         ) : null}
         {lista.length === 0 ? <p className="mt-calma">Nadie aquí.</p> : null}
@@ -395,9 +374,10 @@ export function HojaPorProgramar({
             deshabilitado={!puedeProgramar}
             alElegir={() => alTomar(i)}
             arrastrable
+            asa={puedeProgramar && !!acomodable && lista.length > 1}
             soltar={
-              acomodando && arrastrandoId && arrastrandoId !== i.ref.id
-                ? `cola|${pestana}|${i.ref.id}`
+              acomodable && arrastrandoId && arrastrandoId !== i.ref.id
+                ? `cola|${acomodable}|${i.ref.id}`
                 : undefined
             }
             alGuardar={puedeProgramar ? alGuardar : undefined}
@@ -408,7 +388,7 @@ export function HojaPorProgramar({
   );
 }
 
-// ── «Elige la cirugía» (tocar un «+» sin tener una tomada) ────────────────────
+// ── «¿A quién pones?» (tocar un «+» sin tener una tomada) ────────────────────
 
 export interface LugarElegir {
   turno: TurnoMs;
@@ -448,39 +428,30 @@ export function HojaElegir({
     <Hoja
       abierto={!!lugar}
       alCerrar={cerrar}
-      titulo="Elige la cirugía"
+      titulo="¿A quién pones?"
       descripcion={
-        t && lugar
-          ? textoLugar(lectura, t, usarCompleto ? "turno completo" : `espacio ${lugar.espacio}`)
-          : undefined
+        t && lugar ? textoLugar(lectura, t, `quedan ${textoQuedan(t.quedanMin)}`) : undefined
       }
-      detentes={["media", "completa"]}
+      detentes={["completa"]}
+      tituloLargo
       tamano="mediano"
+      acciones={t && lugar ? <HojaPrestar turno={t} espacio={lugar.espacio} compacta /> : undefined}
     >
       {t && lugar ? (
         <div
-          className="mt-hoja mst-hoja"
+          className="mt-hoja mst-hoja qt-hoja"
           data-ms-elegir={claveDestino(t.salaId, t.fecha, t.turno, lugar.espacio)}
         >
-          {/* Ranura de S4: «Prestar este espacio» / «Prestar el turno completo». */}
-          <HojaPrestar turno={t} espacio={lugar.espacio} />
           {vacio ? (
             <div className="mt-op">
               <Interruptor
                 className="flex-1"
-                etiqueta="Turno completo"
-                descripcion={`Junta los ${lectura.reglas.espaciosPorTurno} espacios en uno`}
+                etiqueta="Que ocupe el turno completo"
                 checked={completo}
                 onChange={(ev) => setCompleto(ev.currentTarget.checked)}
               />
             </div>
           ) : null}
-          <p className="mt-quedan">
-            <Icono nombre="reloj" tamano={15} />
-            <span>
-              Quedan <b>{textoQuedan(t.quedanMin)}</b> · {hhmm(t.horario.P)}–{hhmm(t.horario.F)}
-            </span>
-          </p>
           <PestanasCola cola={cola} pestana={p} alCambiar={setPestana} />
           {cola[p].length === 0 ? <p className="mt-calma">Nadie aquí.</p> : null}
           {cola[p].map((i) => {
@@ -536,23 +507,28 @@ const ESTADO: Record<CirugiaMs["estadoChip"], string> = {
 
 function Dato({ k, children }: { k: string; children: ReactNode }) {
   return (
-    <div className="mt-dato">
+    <div className="msd-fila">
       <span>{k}</span>
       <span>{children}</span>
     </div>
   );
 }
 
-export function FichaTel({
-  cirugia: c,
-  lectura,
-  ocupado,
-  error,
-  alCerrar,
-  acciones,
-  cirujanos,
-  sinComoSale,
-}: {
+/** Acción grande de la ficha: icono y una palabra. */
+function Accion({
+  icono,
+  children,
+  ...props
+}: { icono: NombreIcono; children: ReactNode } & React.ComponentProps<"button">) {
+  return (
+    <button type="button" {...props}>
+      <Icono nombre={icono} tamano={21} />
+      {children}
+    </button>
+  );
+}
+
+interface PropsFichaTel {
   sinComoSale: readonly string[];
   cirujanos: readonly { id: string; nombre: string }[];
   cirugia: CirugiaMs | null;
@@ -561,111 +537,244 @@ export function FichaTel({
   error: string | null;
   alCerrar: () => void;
   acciones: AccionesFicha;
-}) {
+}
+
+/** La ficha: primero la cirugía y lo que se hace con ella; lo demás, en «Más datos». */
+export function FichaTel(props: PropsFichaTel) {
+  const { cirugia: c, lectura, alCerrar } = props;
   const lugar = c ? turnoDeProgramacion(lectura, c.programacionId) : null;
-  const suya = !!c && c.servicioHospitalId === lectura.servicio.id;
-  const puede = suya && editable(lectura, c);
-  const n = lectura.reglas.espaciosPorTurno;
-  const zona = lectura.zona;
-  const subir = c && lugar ? ordenAlSubirBajar(lugar.turno, c.programacionId, -1) : null;
-  const bajar = c && lugar ? ordenAlSubirBajar(lugar.turno, c.programacionId, 1) : null;
-  const unica = !!c && !!lugar && unicaDelTurno(lugar.turno, c.programacionId);
-  const pasadoOHoy = !!c && c.fecha <= lectura.hoy;
-  const desdeManana = !!c && c.fecha > lectura.hoy;
-  const subida = c ? textoMarca(c.subidaEn, zona) : "";
-  const colocada = c ? textoColocada(c.colocadaEn, c.colocadaPor, zona) : "";
   return (
     <Hoja
       abierto={!!c}
       alCerrar={alCerrar}
       titulo={
         c
-          ? `${c.paciente.nombre ?? c.paciente.iniciales}${c.paciente.edad !== null ? ` · ${c.paciente.edad} a` : ""}`
+          ? `${c.paciente.nombre ?? c.paciente.iniciales}${c.paciente.edad !== null ? `, ${c.paciente.edad} a` : ""}`
           : ""
       }
       descripcion={
         c && lugar
-          ? `${textoLugar(lectura, lugar.turno)} · ${textoHoras(c.inicioMin, c.finMin)}`
+          ? `${textoLugar(lectura, lugar.turno)} · ${horasJuntas(c)}`
           : c
-            ? `${mayuscula(fechaLarga(c.fecha))} · ${textoHoras(c.inicioMin, c.finMin)}`
+            ? `${mayuscula(fechaLarga(c.fecha))} · ${horasJuntas(c)}`
             : undefined
       }
       detentes={["completa"]}
       tituloLargo
       tamano="grande"
     >
-      {c ? (
-        <div
-          className="mt-hoja mst-hoja"
-          data-ms-ficha={c.programacionId}
-          data-estado={c.estadoChip}
-        >
-          <div className="mst-est-f">
-            <span className="mst-tag" data-tono={c.estadoChip}>
-              {ESTADO[c.estadoChip]}
-              {c.fecha === lectura.hoy ? " · hoy" : ""}
-            </span>
-            {c.turnoCompleto ? <span className="mst-tag">Turno completo</span> : null}
+      {c ? <CuerpoFicha key={c.programacionId} {...props} cirugia={c} /> : null}
+    </Hoja>
+  );
+}
+
+function CuerpoFicha({
+  cirugia: c,
+  lectura,
+  ocupado,
+  error,
+  acciones,
+  cirujanos,
+  sinComoSale,
+}: Omit<PropsFichaTel, "cirugia"> & { cirugia: CirugiaMs }) {
+  const lugar = turnoDeProgramacion(lectura, c.programacionId);
+  const suya = c.servicioHospitalId === lectura.servicio.id;
+  const puede = suya && editable(lectura, c);
+  const zona = lectura.zona;
+  const subir = lugar ? ordenAlSubirBajar(lugar.turno, c.programacionId, -1) : null;
+  const bajar = lugar ? ordenAlSubirBajar(lugar.turno, c.programacionId, 1) : null;
+  const unica = !!lugar && unicaDelTurno(lugar.turno, c.programacionId);
+  const subida = textoMarca(c.subidaEn, zona);
+  const colocada = textoColocada(c.colocadaEn, c.colocadaPor, zona);
+  // Con material por confirmar se abre solo: ahí se confirma.
+  const [masDatos, setMasDatos] = useState(puede && c.protocolo.material === "sin_confirmar");
+  return (
+    <div
+      className="mt-hoja mst-hoja qt-hoja"
+      data-ms-ficha={c.programacionId}
+      data-estado={c.estadoChip}
+    >
+      {error ? (
+        <p className="mt-aviso" data-tono="error" role="alert">
+          {error}
+        </p>
+      ) : null}
+      <div className="mst-tarj mst-cir">
+        {c.diagnostico?.texto ? <span>{c.diagnostico.texto}</span> : null}
+        <p>
+          <b>{c.complemento || "Sin cirugía escrita"}</b>
+          {c.codigo ? <small> {c.codigo}</small> : null}
+        </p>
+        {c.estadoChip !== "programada" || c.horaFija || c.turnoCompleto ? (
+          <span className="mst-it-p">
+            {c.estadoChip !== "programada" ? (
+              <span className="qt-pil" data-tono={c.estadoChip === "operada" ? "verde" : "rojo"}>
+                {ESTADO[c.estadoChip]}
+              </span>
+            ) : null}
+            {c.turnoCompleto ? (
+              <span className="qt-pil" data-tono="azul">
+                Turno completo
+              </span>
+            ) : null}
             {c.horaFija ? (
               <span
-                className="mst-tag"
+                className="qt-pil"
                 data-pista="Programada por horas antes del cambio: al moverla entra a la cadena"
               >
                 <Icono nombre="reloj" tamano={12} /> Hora fija
               </span>
             ) : null}
-          </div>
-          {error ? (
-            <p className="mt-aviso" data-tono="error" role="alert">
-              {error}
-            </p>
+          </span>
+        ) : null}
+      </div>
+      <FaltaComoSaleMs cirugia={c} sinComoSale={sinComoSale} />
+      {suya ? (
+        <CodigoFichaMs
+          cirugia={c}
+          puede={lectura.puedeProgramar && c.estadoChip === "programada"}
+          alGuardar={acciones.alGuardar}
+        />
+      ) : null}
+      {puede || c.estadoChip === "programada" ? (
+        <div className="mst-acc" data-ocupado={ocupado || undefined}>
+          {puede ? (
+            <Accion
+              icono="flecha-derecha"
+              data-tono="solido"
+              onClick={acciones.alMover}
+              disabled={ocupado}
+            >
+              Mover
+            </Accion>
           ) : null}
-          {c.protocoloIncompleto.length ? (
-            <p className="mt-aviso" data-ms-aviso="protocolo">
-              <Icono nombre="atencion" tamano={16} />
-              <span>
-                Protocolo incompleto: falta {c.protocoloIncompleto.join(", ").toLowerCase()}. En tu
-                sala propia queda programada con este aviso.
-              </span>
-            </p>
+          {puede && subir ? (
+            <Accion
+              icono="chevron-arriba"
+              aria-label="Subir en el turno"
+              onClick={() => acciones.alSubirBajar(-1)}
+              disabled={ocupado}
+            >
+              Subir
+            </Accion>
           ) : null}
-          <FaltaComoSaleMs cirugia={c} sinComoSale={sinComoSale} />
-          {suya ? (
-            <CodigoFichaMs
-              cirugia={c}
-              puede={lectura.puedeProgramar && c.estadoChip === "programada"}
-              alGuardar={acciones.alGuardar}
+          {puede && bajar ? (
+            <Accion
+              icono="chevron-abajo"
+              aria-label="Bajar en el turno"
+              onClick={() => acciones.alSubirBajar(1)}
+              disabled={ocupado}
+            >
+              Bajar
+            </Accion>
+          ) : null}
+          {c.estadoChip === "programada" ? (
+            <HojaImprimirPDF
+              ruta={pdf({
+                tipo: "hoja_quirurgica",
+                fecha: c.fecha,
+                programaciones: c.programacionId,
+              })}
+              titulo={c.hojaImpresa ? "Reimprimir su hoja" : "Imprimir su hoja"}
+              descripcion={
+                c.hojaImpresa
+                  ? "Lleva la marca «Reimpresa»: sustituye a la que ya se entregó."
+                  : "Carta vertical, con su QR para registrar cómo terminó."
+              }
+              orientacion="vertical"
+              sujeto="La hoja"
+              tituloVista="Vista previa de la hoja quirúrgica"
+              archivo={`hoja-quirurgica-${c.fecha}.pdf`}
+              errorGenerico="No se pudo generar la hoja quirúrgica. Vuelve a intentarlo."
+              disparador={
+                <Accion
+                  icono="imprimir"
+                  aria-label={c.hojaImpresa ? "Reimprimir hoja" : "Imprimir hoja"}
+                >
+                  Hoja
+                </Accion>
+              }
+              datosBoton={{ "data-ms-imprimir": c.programacionId }}
             />
           ) : null}
-          <div>
-            <Dato k="Procedimiento">
-              {c.codigo ? <b className="mst-cod">{c.codigo} </b> : null}
-              {c.complemento || "—"}
-            </Dato>
+          {puede && c.fecha > lectura.hoy ? (
+            <Accion
+              icono="deshacer"
+              aria-label="A la cola: desprogramar"
+              onClick={acciones.alDesprogramar}
+              disabled={ocupado}
+            >
+              A la cola
+            </Accion>
+          ) : null}
+        </div>
+      ) : null}
+      <div className="mst-tarj">
+        <div className="mst-fil">
+          <span>Tiempo de sala</span>
+          {puede ? (
+            <PasoDuracion valor={c.duracionMin} alCambiar={acciones.alDuracion} />
+          ) : (
+            <b className="tabular-nums">{textoQuedan(c.duracionMin)}</b>
+          )}
+        </div>
+        {puede && unica ? (
+          <div className="mst-fil">
+            <Interruptor
+              className="flex-1"
+              etiqueta="Turno completo"
+              checked={c.turnoCompleto}
+              disabled={ocupado}
+              onChange={(ev) => acciones.alCompleto(ev.currentTarget.checked)}
+            />
+          </div>
+        ) : null}
+      </div>
+      {suya && c.estadoChip === "programada" && c.fecha <= lectura.hoy ? (
+        <EnlaceTransicion
+          href={`${RUTA_CIERRE}/${c.cirugiaId}`}
+          transicion="avanzar"
+          className="mst-enlace-b"
+          data-ms-cierre={c.cirugiaId}
+          aria-label="Registrar cierre: cómo terminó, suspendida o cancelada"
+        >
+          <Icono nombre="sello" tamano={17} />
+          Registrar cierre
+        </EnlaceTransicion>
+      ) : null}
+      {c.protocoloIncompleto.length ? (
+        <p className="mt-aviso" data-ms-aviso="protocolo">
+          <Icono nombre="atencion" tamano={16} />
+          <span>Falta {c.protocoloIncompleto.join(", ").toLowerCase()}. Queda programada así.</span>
+        </p>
+      ) : null}
+      <RanuraRequisitos
+        cirugia={c.ref}
+        servicioHospitalId={c.servicioHospitalId}
+        protocolo={c.protocolo}
+        version={c.version}
+        compacto
+        soloLectura
+      />
+      <div className="mst-tarj">
+        <button
+          type="button"
+          className="mst-fil"
+          aria-expanded={masDatos}
+          onClick={() => setMasDatos(!masDatos)}
+          data-ms-mas-datos=""
+        >
+          <span>Más datos</span>
+          <Icono nombre={masDatos ? "chevron-arriba" : "chevron-abajo"} tamano={18} />
+        </button>
+        <div className="mst-mas" hidden={!masDatos}>
+          <div className="msd">
             <Dato k="Origen">
               {ORIGEN[c.origenCola]}
               {c.cama ? ` · cama ${c.cama}` : ""}
             </Dato>
             {subida ? <Dato k="Subida a la cola">{subida}</Dato> : null}
             {colocada ? <Dato k="Colocada">{colocada.replace(/^Programada /, "")}</Dato> : null}
-            <div className="mt-dato">
-              <span>Tiempo de sala</span>
-              {puede ? (
-                <PasoDuracion valor={c.duracionMin} alCambiar={acciones.alDuracion} />
-              ) : (
-                <b className="tabular-nums">{textoQuedan(c.duracionMin)}</b>
-              )}
-            </div>
-            {puede && unica ? (
-              <div className="mt-dato">
-                <span>Turno completo</span>
-                <BotonTurnoCompleto
-                  activo={c.turnoCompleto}
-                  alCambiar={acciones.alCompleto}
-                  n={n}
-                />
-              </div>
-            ) : null}
           </div>
           {suya ? (
             <DatosFichaMs
@@ -675,108 +784,9 @@ export function FichaTel({
               alGuardar={acciones.alGuardar}
             />
           ) : null}
-          <div className="mst-req">
-            <b>Requisitos</b>
-            <RanuraRequisitos
-              cirugia={c.ref}
-              servicioHospitalId={c.servicioHospitalId}
-              protocolo={c.protocolo}
-              version={c.version}
-              compacto
-              soloLectura
-            />
-          </div>
-          <div className="mst-acs" data-ocupado={ocupado || undefined}>
-            {puede ? (
-              <>
-                <Boton
-                  variante="primario"
-                  tamano="normal"
-                  icono="flecha-derecha"
-                  onClick={acciones.alMover}
-                  disabled={ocupado}
-                >
-                  Mover a…
-                </Boton>
-                {subir || bajar ? (
-                  <span className="mst-acs-par">
-                    <Boton
-                      variante="gris"
-                      tamano="normal"
-                      icono="chevron-arriba"
-                      onClick={() => acciones.alSubirBajar(-1)}
-                      disabled={ocupado || !subir}
-                      aria-label="Subir en el turno"
-                    >
-                      Subir
-                    </Boton>
-                    <Boton
-                      variante="gris"
-                      tamano="normal"
-                      icono="chevron-abajo"
-                      onClick={() => acciones.alSubirBajar(1)}
-                      disabled={ocupado || !bajar}
-                      aria-label="Bajar en el turno"
-                    >
-                      Bajar
-                    </Boton>
-                  </span>
-                ) : null}
-              </>
-            ) : null}
-            {c.estadoChip === "programada" ? (
-              <HojaImprimirPDF
-                ruta={pdf({
-                  tipo: "hoja_quirurgica",
-                  fecha: c.fecha,
-                  programaciones: c.programacionId,
-                })}
-                titulo={c.hojaImpresa ? "Reimprimir su hoja" : "Imprimir su hoja"}
-                descripcion={
-                  c.hojaImpresa
-                    ? "Lleva la marca «Reimpresa»: sustituye a la que ya se entregó."
-                    : "Carta vertical, con su QR para registrar cómo terminó."
-                }
-                orientacion="vertical"
-                sujeto="La hoja"
-                tituloVista="Vista previa de la hoja quirúrgica"
-                archivo={`hoja-quirurgica-${c.fecha}.pdf`}
-                errorGenerico="No se pudo generar la hoja quirúrgica. Vuelve a intentarlo."
-                disparador={
-                  <Boton variante="gris" tamano="normal" icono="imprimir">
-                    {c.hojaImpresa ? "Reimprimir hoja" : "Imprimir hoja"}
-                  </Boton>
-                }
-                datosBoton={{ "data-ms-imprimir": c.programacionId }}
-              />
-            ) : null}
-            {suya && c.estadoChip === "programada" && pasadoOHoy ? (
-              <EnlaceTransicion
-                href={`${RUTA_CIERRE}/${c.cirugiaId}`}
-                transicion="avanzar"
-                className="mst-enlace-b"
-                data-ms-cierre={c.cirugiaId}
-                aria-label="Cierre: cómo terminó, suspendida o cancelada"
-              >
-                <Icono nombre="sello" tamano={17} />
-                Cierre
-              </EnlaceTransicion>
-            ) : null}
-            {puede && desdeManana ? (
-              <Boton
-                variante="gris"
-                tamano="normal"
-                icono="deshacer"
-                onClick={acciones.alDesprogramar}
-                disabled={ocupado}
-              >
-                Desprogramar
-              </Boton>
-            ) : null}
-          </div>
         </div>
-      ) : null}
-    </Hoja>
+      </div>
+    </div>
   );
 }
 
@@ -791,7 +801,10 @@ export function HojaLeyenda({ abierta, alCerrar }: { abierta: boolean; alCerrar:
   );
   return (
     <Hoja abierto={abierta} alCerrar={alCerrar} titulo="Qué significa" tamano="chico">
-      <div className="mt-hoja mst-hoja">
+      <div className="mt-hoja mst-hoja qt-hoja">
+        {fila(<span className="mst-ley-m" data-turno="matutino" />, "Matutino")}
+        {fila(<span className="mst-ley-m" data-turno="vespertino" />, "Vespertino")}
+        {fila(<span className="mst-ley-m" data-turno="nocturno" />, "Nocturno")}
         {fila(
           <span className="mst-ley-m" data-estado="programada" />,
           "Programada (color del servicio)",
@@ -802,6 +815,11 @@ export function HojaLeyenda({ abierta, alCerrar }: { abierta: boolean; alCerrar:
           "Suspendida o cancelada (no ocupa)",
         )}
         {fila(<span className="mst-ley-m" data-estado="libre" />, "Libre: toca para programar")}
+        {fila(<Icono nombre="lapiz" tamano={15} className="mst-ic-nar" />, "Cambió")}
+        {fila(
+          <Icono nombre="bandeja" tamano={15} className="mst-ic-nar" />,
+          "Material sin confirmar",
+        )}
         {fila(<Icono nombre="reloj" tamano={15} />, "Hora fija: se programó por horas")}
         {fila(
           <Icono nombre="atencion" tamano={15} className="mst-ic-nar" />,
@@ -890,22 +908,27 @@ export function HojaHojasDelDia({
   fecha,
   alCerrar,
   puedePublicar,
+  children,
 }: {
   fecha: string | null;
   alCerrar: () => void;
   puedePublicar: boolean;
+  /** Lo que cambió y pide reimprimir su hoja. */
+  children?: ReactNode;
 }) {
   return (
     <Hoja
       abierto={!!fecha}
       alCerrar={alCerrar}
       titulo="Hojas"
+      detentes={["media", "completa"]}
       descripcion={fecha ? mayuscula(fechaLarga(fecha)) : undefined}
       tamano="chico"
     >
       {fecha ? (
         <div className="mt-hoja mst-hoja">
           <BotonesHojasDelDia fecha={fecha} puedePublicar={puedePublicar} soloIconos={false} />
+          {children}
         </div>
       ) : null}
     </Hoja>
