@@ -13,6 +13,7 @@ vi.mock("./acciones", () => ({
 }));
 vi.mock("./acciones-excel", () => ({
   cotejarExcel: vi.fn(),
+  ensayarExcel: vi.fn(),
   aplicarExcel: vi.fn(),
   deshacerCarga: vi.fn(),
   leerAcomodo: vi.fn(async () => ({ ok: true, valor: null })),

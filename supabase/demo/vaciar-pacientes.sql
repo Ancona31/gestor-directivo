@@ -166,6 +166,14 @@ insert into vaciar_clase (tabla, clase, motivo) values
   ('public.impresos_quirofano', 'vaciar', 'hojas del día y quirúrgicas impresas: pacientes (Quirófano, 0930)'),
   ('public.cirugia_suspensiones', 'vaciar', 'cirugías suspendidas o canceladas con su causa (Quirófano, 0940)'),
   ('public.cirugia_material_usado', 'vaciar', 'material que se usó en cada cirugía cerrada (Quirófano, 0940)'),
+  -- 1340 y 1345 · Material: el pedido y lo usado (los contratos y el catálogo se conservan).
+  ('public.solicitud_material_pedidos', 'vaciar', 'pedidos de material hechos con el panel: folio y observaciones (1340)'),
+  ('public.solicitud_material_opciones', 'vaciar', 'opciones 1–3 de cada pedido de material (1340)'),
+  ('public.solicitud_material_renglones', 'vaciar', 'piezas y juegos de cada opción pedida (1340)'),
+  ('public.solicitud_material_claves', 'vaciar', 'claves de cada pedido con quién las trae y su respuesta (1340)'),
+  ('public.material_usado', 'vaciar', 'qué opción de material se usó en cada cirugía (1345)'),
+  ('public.material_usado_renglones', 'vaciar', 'piezas usadas en cada cirugía con sus medidas (1345)'),
+  ('public.material_usado_costos', 'vaciar', 'contrato y precio del día de cada pieza usada (1345)'),
   ('public.cirugia_urgencias', 'vaciar', 'cirugías de urgencia: registro de la petición y su guardia (Quirófano, 0950)'),
   -- Historial operativo (contadores en cero)
   ('public.entregas_guardia', 'vaciar', 'entregas de guardia'),

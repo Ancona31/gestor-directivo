@@ -8,6 +8,7 @@ import {
   type ResumenCarga,
 } from "@/lib/material/cotejo";
 import { acomodoGuardadoDe, renglonesValidos, type AcomodoGuardado } from "@/lib/material/excel";
+import type { PedidoQueCambia } from "@/lib/material/pedido";
 import {
   bien,
   DATOS,
@@ -20,6 +21,7 @@ import {
   type ClienteSupabase,
   type Salida,
 } from "./comun";
+import { pedidosQueCambian } from "./pedido";
 
 /**
  * Subir el Excel del contrato y cotejarlo (Configuración › Material;
@@ -70,23 +72,17 @@ export interface ArchivoAplicado {
   acomodo: AcomodoGuardado;
 }
 
-/**
- * Aplica el Excel, todo o nada, solo si no queda nada por decidir. `idempotencia`: la misma por
- * intento (un doble toque o un reintento devuelve la misma carga).
- */
-export async function aplicarExcel(
-  cliente: ClienteSupabase,
+/** Lo que recibe app.fn_aplicar_excel_material, ya validado; null = datos inválidos. */
+function datosDeCarga(
   contratoId: unknown,
   version: unknown,
-  idempotencia: unknown,
   archivo: unknown,
   renglones: unknown,
   decisiones: unknown,
-): Promise<Salida<{ carga: ResumenCarga; repetido: boolean; cambios?: CambioProveedor[] }>> {
+) {
   const lista = renglonesValidos(renglones);
   const dec = decisionesValidas(decisiones);
-  if (!esId(contratoId) || !esVersion(version) || !esId(idempotencia) || !lista || !dec)
-    return mal(DATOS);
+  if (!esId(contratoId) || !esVersion(version) || !lista || !dec) return null;
   const a = archivo as Partial<ArchivoAplicado> | null;
   const acomodo = acomodoGuardadoDe(a?.acomodo);
   if (
@@ -102,20 +98,60 @@ export async function aplicarExcel(
     a.filaEncabezado < 1 ||
     !acomodo
   )
-    return mal(DATOS);
-  const app = cliente.schema("app");
-  const { data, error } = await app.rpc("fn_aplicar_excel_material", {
-    p_contrato: contratoId,
-    p_version: version,
-    p_idempotencia: idempotencia,
-    p_archivo: {
+    return null;
+  return {
+    contrato_id: contratoId,
+    version,
+    archivo: {
       nombre: a.nombre.trim(),
       hoja: a.hoja,
       fila_encabezado: a.filaEncabezado,
       acomodo,
-    } as never,
-    p_renglones: lista as never,
-    p_decisiones: dec as never,
+    },
+    renglones: lista,
+    decisiones: dec,
+  };
+}
+
+/** Qué pedidos abiertos cambiarían al aplicar el Excel (1343); no queda nada hecho. */
+export async function ensayarExcel(
+  cliente: ClienteSupabase,
+  contratoId: unknown,
+  version: unknown,
+  archivo: unknown,
+  renglones: unknown,
+  decisiones: unknown,
+): Promise<Salida<PedidoQueCambia[]>> {
+  const d = datosDeCarga(contratoId, version, archivo, renglones, decisiones);
+  if (!d) return mal(DATOS);
+  const r = await pedidosQueCambian(cliente, { accion: "excel", datos: d });
+  if (r.error) return fallo(r.error, mensaje(r.error));
+  return lectura({ ok: true, valor: r.pedidos });
+}
+
+/**
+ * Aplica el Excel, todo o nada, solo si no queda nada por decidir. `idempotencia`: la misma por
+ * intento (un doble toque o un reintento devuelve la misma carga).
+ */
+export async function aplicarExcel(
+  cliente: ClienteSupabase,
+  contratoId: unknown,
+  version: unknown,
+  idempotencia: unknown,
+  archivo: unknown,
+  renglones: unknown,
+  decisiones: unknown,
+): Promise<Salida<{ carga: ResumenCarga; repetido: boolean; cambios?: CambioProveedor[] }>> {
+  const d = datosDeCarga(contratoId, version, archivo, renglones, decisiones);
+  if (!d || !esId(idempotencia)) return mal(DATOS);
+  const app = cliente.schema("app");
+  const { data, error } = await app.rpc("fn_aplicar_excel_material", {
+    p_contrato: d.contrato_id,
+    p_version: d.version,
+    p_idempotencia: idempotencia,
+    p_archivo: d.archivo as never,
+    p_renglones: d.renglones as never,
+    p_decisiones: d.decisiones as never,
   });
   if (error) return fallo(error, mensaje(error));
   const hecho = data?.[0];
@@ -125,7 +161,7 @@ export async function aplicarExcel(
     // Qué claves cambiaron de proveedor con esta carga (1332); en un doble envío, nada nuevo.
     hecho.repetido
       ? Promise.resolve({ data: [], error: null })
-      : app.rpc("cambios_proveedor_material", { p_contrato: contratoId }),
+      : app.rpc("cambios_proveedor_material", { p_contrato: d.contrato_id }),
   ]);
   const fila = carga.data?.[0];
   if (carga.error || !fila)

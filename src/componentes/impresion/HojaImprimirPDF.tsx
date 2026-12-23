@@ -37,6 +37,8 @@ export interface PropsHojaImprimirPDF {
   /** Atributos de datos para las pruebas: el botón «Imprimir» y la vista previa. */
   datosBoton?: Record<`data-${string}`, string>;
   datosVista?: Record<`data-${string}`, string>;
+  /** Se abre sola al aparecer (p. ej. el vale, justo después de pedir). */
+  abrirAlMontar?: boolean;
   /** Se llama al cerrar la hoja (p. ej. para volver a leer «Última impresión»). */
   alCerrar?: () => void;
 }
@@ -62,6 +64,7 @@ export function HojaImprimirPDF({
   disparador,
   datosBoton,
   datosVista,
+  abrirAlMontar = false,
   alCerrar,
 }: PropsHojaImprimirPDF) {
   const [abierto, setAbierto] = useState(false);
@@ -147,6 +150,11 @@ export function HojaImprimirPDF({
     setAbierto(true);
     void generar();
   };
+  const alMontar = useRef(abrirAlMontar ? abrir : null);
+  useEffect(() => {
+    const id = window.setTimeout(() => alMontar.current?.(), 0);
+    return () => window.clearTimeout(id);
+  }, []);
   const cerrar = () => {
     control.current?.abort();
     setCargando(false);

@@ -1,0 +1,658 @@
+/**
+ * El pedido de material de osteosíntesis (migraciones 1340–1343): lo que devuelve la base, el borrador
+ * que edita el panel de pedir, lo que se manda a guardar y los textos de cada estado. Puro: sin red ni
+ * pantallas. La base vuelve a validar todo; aquí se avisa antes con las mismas reglas.
+ *
+ * Hasta tres opciones, la primera obligatoria; cada una, un sistema (entra de golpe lo que viene
+ * puesto; lo opcional, a un toque) o «Material a medida». De cada pieza, cuántas y sus medidas, las dos
+ * opcionales: sin número se pide igual. Nadie elige proveedor.
+ */
+import { comparable, limpiarTexto } from "./claves";
+import { fechaCorta } from "./contratos";
+import { rangoDeDiametro, rangoDeLongitud } from "./rangos";
+import {
+  clavesDeJuegoDe,
+  medidaComparable,
+  nombreDeRenglon,
+  type ClaveDeJuego,
+  type DetalleSistema,
+  type FilaSistema,
+  type RenglonSistema,
+} from "./sistemas";
+import { sugerenciasDeLlenado } from "./sugerencias";
+
+export const OPCIONES_MAX = 3;
+export const RENGLONES_PEDIDO_MAX = 80;
+export const CANTIDAD_MAX = 99;
+export const COMPLEMENTO_MAX = 120;
+export const OBSERVACIONES_MAX = 300;
+export const A_MEDIDA = "Material a medida";
+
+// ── Lo que devuelve la base ──────────────────────────────────────────────────────────────────────
+export type EstadoPedido =
+  "solicitado" | "confirmado" | "sin_existencia" | "falta_pedir" | "no_requiere" | "sin_contestar";
+export type EstadoOpcion = "pendiente" | "confirmada" | "sin_existencia";
+
+export interface RenglonPedido {
+  tipo: "pieza" | "juego";
+  clave: string | null;
+  juegoId: string | null;
+  /** Ya con su medida: «Clavillo de Kirschner liso 2.0 mm». */
+  nombre: string;
+  medida: string | null;
+  cantidad: number | null;
+  complemento: string | null;
+  /** Las claves del juego completo (vacío en una pieza). */
+  claves: ClaveDeJuego[];
+}
+
+export interface RespuestaDeOpcion {
+  /** Solo a la jefatura. */
+  empresa: string | null;
+  estado: EstadoOpcion;
+  nota: string | null;
+  /** No tiene ninguna pieza de esta opción. */
+  sinNada: boolean;
+  faltan: string[];
+}
+
+export interface OpcionPedida {
+  id: string;
+  orden: number;
+  sistemaId: string | null;
+  nombre: string;
+  estado: EstadoOpcion;
+  /** Quién de la jefatura la marcó a mano. */
+  aMano: string | null;
+  renglones: RenglonPedido[];
+  respuestas: RespuestaDeOpcion[];
+  /** Lo que nadie trae por contrato ese día (vacío si quien lee no es la jefatura). */
+  sinContrato: { clave: string; nombre: string; juego: string | null }[];
+}
+
+/** app.pedido_material: siempre dice el estado; con pedido, sus opciones. */
+export interface PedidoMaterial {
+  estado: EstadoPedido;
+  esJefe: boolean;
+  /** Se puede pedir o cambiar (la cirugía sigue viva). */
+  abierto: boolean;
+  solicitudId: string | null;
+  version: number | null;
+  nombre: string | null;
+  opcionConfirmada: number | null;
+  solicitadaEn: string | null;
+  solicitadaPor: string | null;
+  /** Se pidió escrito (vale de Piso o antes del panel): solo se sabe su nombre. */
+  enTexto: boolean;
+  folio: number | null;
+  observaciones: string | null;
+  dia: string | null;
+  diaAntes: string | null;
+  /** Cambió de hora, turno o sala el mismo día. */
+  cambioDeHora: boolean;
+  sinConfirmar: boolean;
+  reconfirmar: boolean;
+  masDeUnMes: boolean;
+  opciones: OpcionPedida[];
+}
+
+const texto = (v: unknown): string => (typeof v === "string" ? v : "");
+const textoONulo = (v: unknown): string | null => (typeof v === "string" && v ? v : null);
+const numeroONulo = (v: unknown): number | null =>
+  typeof v === "number" && Number.isFinite(v) ? v : null;
+const objetos = (v: unknown): Record<string, unknown>[] =>
+  Array.isArray(v)
+    ? v.filter((x): x is Record<string, unknown> => typeof x === "object" && x !== null)
+    : [];
+const ESTADOS: readonly EstadoPedido[] = [
+  "solicitado",
+  "confirmado",
+  "sin_existencia",
+  "falta_pedir",
+  "no_requiere",
+  "sin_contestar",
+];
+export const estadoDe = (v: unknown): EstadoPedido =>
+  ESTADOS.find((e) => e === v) ?? "sin_contestar";
+const estadoOpcionDe = (v: unknown): EstadoOpcion =>
+  v === "confirmada" || v === "sin_existencia" ? v : "pendiente";
+
+export function renglonesPedidosDe(v: unknown): RenglonPedido[] {
+  return objetos(v).map((r) => ({
+    tipo: r.tipo === "juego" ? "juego" : "pieza",
+    clave: textoONulo(r.clave),
+    juegoId: textoONulo(r.juego_id),
+    nombre: texto(r.nombre),
+    medida: textoONulo(r.medida),
+    cantidad: numeroONulo(r.cantidad),
+    complemento: textoONulo(r.complemento),
+    claves: clavesDeJuegoDe(objetos(r.claves).map((k) => ({ ...k, nombre_corto: k.nombre }))),
+  }));
+}
+
+export function pedidoDe(v: unknown): PedidoMaterial {
+  const p = (typeof v === "object" && v !== null ? v : {}) as Record<string, unknown>;
+  return {
+    estado: estadoDe(p.estado),
+    esJefe: p.es_jefe === true,
+    abierto: p.abierto === true,
+    solicitudId: textoONulo(p.solicitud_id),
+    version: numeroONulo(p.version),
+    nombre: textoONulo(p.nombre),
+    opcionConfirmada: numeroONulo(p.opcion_confirmada),
+    solicitadaEn: textoONulo(p.solicitada_en),
+    solicitadaPor: textoONulo(p.solicitada_por),
+    enTexto: p.en_texto === true,
+    folio: numeroONulo(p.folio),
+    observaciones: textoONulo(p.observaciones),
+    dia: textoONulo(p.dia),
+    diaAntes: textoONulo(p.dia_antes),
+    cambioDeHora: textoONulo(p.inicio_antes) !== null,
+    sinConfirmar: p.sin_confirmar === true,
+    reconfirmar: p.reconfirmar === true,
+    masDeUnMes: p.mas_de_un_mes === true,
+    opciones: objetos(p.opciones).map((o) => ({
+      id: texto(o.id),
+      orden: numeroONulo(o.orden) ?? 1,
+      sistemaId: textoONulo(o.sistema_id),
+      nombre: texto(o.nombre),
+      estado: estadoOpcionDe(o.estado),
+      aMano: textoONulo(o.a_mano),
+      renglones: renglonesPedidosDe(o.renglones),
+      respuestas: objetos(o.respuestas).map((r) => ({
+        empresa: textoONulo(r.empresa),
+        estado: estadoOpcionDe(r.estado),
+        nota: textoONulo(r.nota),
+        sinNada: r.completa === true,
+        faltan: Array.isArray(r.faltan) ? r.faltan.map(texto).filter(Boolean) : [],
+      })),
+      sinContrato: objetos(o.sin_contrato).map((k) => ({
+        clave: texto(k.clave),
+        nombre: texto(k.nombre),
+        juego: textoONulo(k.juego),
+      })),
+    })),
+  };
+}
+
+// ── Textos del estado ────────────────────────────────────────────────────────────────────────────
+export const NOMBRE_ESTADO: Record<EstadoPedido, string> = {
+  solicitado: "Solicitado",
+  confirmado: "Confirmado",
+  sin_existencia: "Sin existencia",
+  falta_pedir: "Falta pedir el material",
+  no_requiere: "No requiere",
+  sin_contestar: "Sin contestar",
+};
+
+/** «Confirmado · opción 2: DCS»; con la primera, solo «Confirmado». */
+export function textoDeEstado(
+  estado: EstadoPedido,
+  opcion: number | null = null,
+  nombre: string | null = null,
+): string {
+  if (estado !== "confirmado" || !opcion || opcion < 2) return NOMBRE_ESTADO[estado];
+  return `Confirmado · opción ${opcion}${nombre ? `: ${nombre}` : ""}`;
+}
+
+export function textoDePedido(p: PedidoMaterial): string {
+  const o = p.opciones.find((x) => x.orden === p.opcionConfirmada);
+  return textoDeEstado(p.estado, p.opcionConfirmada, o?.nombre ?? null);
+}
+
+/** Lo que conviene saber del momento del pedido (o null). `aviso` va en naranja. */
+export function notaDePedido(p: PedidoMaterial): { texto: string; aviso: boolean } | null {
+  if (p.estado === "solicitado" && p.sinConfirmar)
+    return {
+      texto: "Es para hoy: no se pide confirmación. Vale el papel.",
+      aviso: false,
+    };
+  if (p.reconfirmar && p.diaAntes)
+    return p.dia
+      ? {
+          texto: `Cambió de día (era ${fechaCorta(p.diaAntes)}): el proveedor confirma otra vez.`,
+          aviso: true,
+        }
+      : { texto: "Se quedó sin fecha: se confirma otra vez cuando la tenga.", aviso: false };
+  if (p.cambioDeHora && p.estado === "confirmado")
+    return { texto: "Cambió de hora el mismo día: sigue confirmado.", aviso: false };
+  if (p.masDeUnMes && p.estado === "solicitado")
+    return { texto: "Le aparece al proveedor cuando falte un mes.", aviso: false };
+  return null;
+}
+
+/** Las claves sin contrato del pedido, sin repetir, con las opciones donde van. */
+export function sinContratoDe(
+  p: PedidoMaterial,
+): { clave: string; nombre: string; donde: string }[] {
+  const m = new Map<string, { clave: string; nombre: string; donde: string[] }>();
+  for (const o of p.opciones)
+    for (const k of o.sinContrato) {
+      const x = m.get(`${k.clave}|${k.nombre}`) ?? { clave: k.clave, nombre: k.nombre, donde: [] };
+      const lugar = `opción ${o.orden}${k.juego ? `, en ${k.juego}` : ""}`;
+      if (!x.donde.includes(lugar)) x.donde.push(lugar);
+      m.set(`${k.clave}|${k.nombre}`, x);
+    }
+  return [...m.values()].map((x) => ({ ...x, donde: x.donde.join("; ") }));
+}
+
+// ── El borrador del panel ────────────────────────────────────────────────────────────────────────
+export interface PiezaBorrador {
+  uid: string;
+  tipo: "pieza" | "juego";
+  clave: string | null;
+  juegoId: string | null;
+  nombre: string;
+  medida: string | null;
+  tipoClave: string | null;
+  /** Del catálogo nacional: de ahí sale el diámetro (vacía si no se ha leído). */
+  descripcion: string;
+  claves: ClaveDeJuego[];
+  /** Va en el pedido. */
+  puesta: boolean;
+  /** Opcional en su sistema: sale en «También tiene». */
+  opcional: boolean;
+  cantidad: number | null;
+  complemento: string;
+}
+
+export interface OpcionBorrador {
+  uid: string;
+  /** null: «Material a medida». */
+  sistemaId: string | null;
+  nombre: string;
+  piezas: PiezaBorrador[];
+}
+
+export interface PedidoBorrador {
+  opciones: OpcionBorrador[];
+  observaciones: string;
+}
+
+let consecutivo = 0;
+const uid = () => `p${++consecutivo}`;
+
+export const pedidoVacio = (): PedidoBorrador => ({ opciones: [], observaciones: "" });
+
+const deSistema = (r: RenglonSistema): PiezaBorrador => ({
+  uid: uid(),
+  tipo: r.tipo,
+  clave: r.tipo === "pieza" ? r.clave : null,
+  juegoId: r.tipo === "juego" ? r.juegoId : null,
+  nombre: nombreDeRenglon(r),
+  medida: r.tipo === "pieza" ? r.medida : null,
+  tipoClave: r.tipo === "pieza" ? r.tipoClave : null,
+  descripcion: r.tipo === "pieza" ? r.descripcion : "",
+  claves: r.tipo === "juego" ? r.claves : [],
+  puesta: !r.opcional,
+  opcional: r.opcional,
+  cantidad: null,
+  complemento: "",
+});
+
+/** Elegir un sistema: entra de golpe lo que viene puesto; lo opcional queda a un toque. */
+export function opcionDeSistema(s: DetalleSistema): OpcionBorrador {
+  return {
+    uid: uid(),
+    sistemaId: s.id,
+    nombre: s.nombre,
+    // Una clave que el catálogo nacional excluyó ya no se ofrece sola.
+    piezas: s.renglones.filter((r) => r.tipo === "juego" || !r.excluida).map(deSistema),
+  };
+}
+
+export const opcionAMedida = (): OpcionBorrador => ({
+  uid: uid(),
+  sistemaId: null,
+  nombre: A_MEDIDA,
+  piezas: [],
+});
+
+const llaveBase = (r: Pick<PiezaBorrador, "tipo" | "clave" | "juegoId" | "medida">): string =>
+  r.tipo === "juego" ? `j:${r.juegoId}` : `p:${r.clave}|${medidaComparable(r.medida)}`;
+
+/** Para cambiar un pedido: lo que se pidió, puesto. */
+export function borradorDePedido(p: PedidoMaterial | null): PedidoBorrador {
+  if (!p) return pedidoVacio();
+  return {
+    observaciones: p.observaciones ?? "",
+    opciones: p.opciones.map((o) => ({
+      uid: uid(),
+      sistemaId: o.sistemaId,
+      nombre: o.nombre,
+      piezas: o.renglones.map((r) => ({
+        uid: uid(),
+        tipo: r.tipo,
+        clave: r.clave,
+        juegoId: r.juegoId,
+        nombre: r.nombre,
+        medida: r.medida,
+        tipoClave: null,
+        descripcion: "",
+        claves: r.claves,
+        puesta: true,
+        opcional: false,
+        cantidad: r.cantidad,
+        complemento: r.complemento ?? "",
+      })),
+    })),
+  };
+}
+
+/** Al cambiar un pedido: ofrece también lo que su sistema tiene y no se pidió. */
+export function completarConSistema(o: OpcionBorrador, s: DetalleSistema): OpcionBorrador {
+  const suyas = s.renglones.map(deSistema);
+  const porLlave = new Map(suyas.map((x) => [llaveBase(x), x]));
+  const ya = new Set(o.piezas.map(llaveBase));
+  return {
+    ...o,
+    piezas: [
+      ...o.piezas.map((x) => {
+        const d = porLlave.get(llaveBase(x));
+        return d ? { ...x, tipoClave: d.tipoClave, descripcion: d.descripcion } : x;
+      }),
+      ...suyas
+        .filter((x) => !ya.has(llaveBase(x)))
+        .map((x) => ({ ...x, puesta: false, opcional: true })),
+    ],
+  };
+}
+
+export interface PiezaDelBuscador {
+  clave: string;
+  nombreCorto: string;
+  tipo?: string | null;
+  descripcion?: string;
+}
+
+/** Agrega del catálogo; si ya estaba quitada, la vuelve a poner en su lugar. */
+export function agregarPieza(o: OpcionBorrador, c: PiezaDelBuscador): OpcionBorrador {
+  const quitada = o.piezas.find((x) => x.tipo === "pieza" && x.clave === c.clave && !x.puesta);
+  if (quitada) return cambiarPieza(o, quitada.uid, { puesta: true });
+  if (o.piezas.length >= RENGLONES_PEDIDO_MAX) return o;
+  return {
+    ...o,
+    piezas: [
+      ...o.piezas,
+      {
+        uid: uid(),
+        tipo: "pieza",
+        clave: c.clave,
+        juegoId: null,
+        nombre: c.nombreCorto,
+        medida: null,
+        tipoClave: c.tipo ?? null,
+        descripcion: c.descripcion ?? "",
+        claves: [],
+        puesta: true,
+        opcional: false,
+        cantidad: null,
+        complemento: "",
+      },
+    ],
+  };
+}
+
+export const cambiarPieza = (
+  o: OpcionBorrador,
+  id: string,
+  cambio: Partial<Pick<PiezaBorrador, "puesta" | "cantidad" | "complemento">>,
+): OpcionBorrador => ({
+  ...o,
+  piezas: o.piezas.map((x) => (x.uid === id ? { ...x, ...cambio } : x)),
+});
+
+/**
+ * Qué se puede escribir en las medidas de una pieza: lo de su tipo, afinado con lo que ya se sabe (con
+ * el calibre fijo, el largo; en tornillos y pernos, el largo que dice el catálogo).
+ */
+export function sugerenciasDePieza(x: PiezaBorrador): string[] {
+  if (x.tipo === "juego") return [];
+  if (x.medida && /clavillo|alambre|aguja|kirschner/i.test(`${x.tipoClave} ${x.nombre}`))
+    return ["largo 150 mm", "largo 230 mm"];
+  const largo = rangoDeLongitud(x.descripcion);
+  if (largo && largo.max > largo.min && /^(tornillo|perno)/i.test(x.nombre))
+    return ["todas las medidas", `largo ${largo.min} a ${largo.max} mm`];
+  return sugerenciasDeLlenado(x.tipoClave, x.nombre);
+}
+
+/** La misma clave otra vez, con otra medida, justo debajo. */
+export function otraMedida(o: OpcionBorrador, id: string): { opcion: OpcionBorrador; uid: string } {
+  const i = o.piezas.findIndex((x) => x.uid === id);
+  if (i < 0) return { opcion: o, uid: id };
+  const nueva = { ...o.piezas[i], uid: uid(), cantidad: null, complemento: "" };
+  return { opcion: { ...o, piezas: o.piezas.toSpliced(i + 1, 0, nueva) }, uid: nueva.uid };
+}
+
+export const puestas = (o: OpcionBorrador): PiezaBorrador[] => o.piezas.filter((x) => x.puesta);
+
+/** Dos renglones iguales (misma clave, medida y complemento) no caben en una opción. */
+export function piezaRepetida(o: OpcionBorrador): PiezaBorrador | null {
+  const vistas = new Set<string>();
+  for (const x of puestas(o)) {
+    const k = `${llaveBase(x)}|${medidaComparable(x.complemento)}`;
+    if (vistas.has(k)) return x;
+    vistas.add(k);
+  }
+  return null;
+}
+
+/** Lo que impide pedir, en llano; null = listo. */
+export function faltaParaPedir(p: PedidoBorrador, eligiendo = false): string | null {
+  if (!p.opciones.length || eligiendo) return "Elige el sistema";
+  if (p.opciones.some((o) => !puestas(o).length)) return "Deja al menos una pieza en cada opción";
+  for (const o of p.opciones) {
+    const x = piezaRepetida(o);
+    if (x) return `${x.nombre} está dos veces: ponle otra medida`;
+  }
+  return null;
+}
+
+/** p_opciones y p_observaciones de app.fn_pedir_material. */
+export interface CargaPedido {
+  opciones: {
+    sistema_id: string | null;
+    renglones: (
+      | {
+          tipo: "pieza";
+          clave: string;
+          medida: string | null;
+          cantidad: number | null;
+          complemento: string | null;
+        }
+      | { tipo: "juego"; juego_id: string }
+    )[];
+  }[];
+  observaciones: string | null;
+}
+
+export function cargaDePedido(p: PedidoBorrador): CargaPedido {
+  return {
+    opciones: p.opciones.slice(0, OPCIONES_MAX).map((o) => ({
+      sistema_id: o.sistemaId,
+      renglones: puestas(o).map((x) =>
+        x.tipo === "juego"
+          ? { tipo: "juego" as const, juego_id: x.juegoId ?? "" }
+          : {
+              tipo: "pieza" as const,
+              clave: x.clave ?? "",
+              medida: x.medida,
+              cantidad: x.cantidad,
+              complemento: limpiarTexto(x.complemento).slice(0, COMPLEMENTO_MAX) || null,
+            },
+      ),
+    })),
+    observaciones: limpiarTexto(p.observaciones).slice(0, OBSERVACIONES_MAX) || null,
+  };
+}
+
+// ── «Guardar como sistema» (solo jefatura) ───────────────────────────────────────────────────────
+/** El diámetro escrito en el campo («2.0» en un clavillo de 1.0 a 2.5) es lo que define la pieza. */
+function medidaQueDefine(x: PiezaBorrador): string | null {
+  if (x.medida) return x.medida;
+  const m = /^\s*(\d+(?:[.,]\d+)?)\s*(?:mm)?\s*$/.exec(x.complemento);
+  const r = rangoDeDiametro(x.descripcion);
+  if (!m || !r || r.max <= r.min) return null;
+  const n = m[1].replace(",", ".");
+  return Number(n) >= r.min && Number(n) <= r.max ? `${n} mm` : null;
+}
+
+export type RenglonParaSistema =
+  | { clave: string; medida?: string | null; opcional?: boolean }
+  | { juegoId: string; opcional?: boolean };
+
+/** Lo puesto queda «viene puesto»; lo demás, opcional. Sin cantidades ni complementos. */
+export function comoSistema(o: OpcionBorrador): RenglonParaSistema[] {
+  const vistas = new Set<string>();
+  return o.piezas.flatMap((x): RenglonParaSistema[] => {
+    const medida = medidaQueDefine(x);
+    const llave = llaveBase({ ...x, medida });
+    if (vistas.has(llave)) return [];
+    vistas.add(llave);
+    return x.tipo === "juego"
+      ? [{ juegoId: x.juegoId ?? "", opcional: !x.puesta }]
+      : [{ clave: x.clave ?? "", medida, opcional: !x.puesta }];
+  });
+}
+
+/** ¿Lo armado difiere de su sistema? Entonces la jefatura puede guardarlo como otro. */
+export function ajustada(o: OpcionBorrador): boolean {
+  if (!puestas(o).length) return false;
+  if (!o.sistemaId) return true;
+  return o.piezas.some((x) => x.puesta === x.opcional);
+}
+
+// ── Elegir sistema ───────────────────────────────────────────────────────────────────────────────
+/**
+ * Los sugeridos para la operación (prefijos CIE-9 del sistema), primero los que nombran el hueso o la
+ * palabra del diagnóstico y la operación.
+ */
+export function sugeridosPara(
+  sistemas: readonly FilaSistema[],
+  cie9: string | null | undefined,
+  contexto = "",
+): FilaSistema[] {
+  const c = (cie9 ?? "").trim();
+  if (!c) return [];
+  const palabras = comparable(contexto)
+    .split(/[^a-z0-9]+/)
+    .filter((w) => w.length > 4);
+  const puntos = (s: FilaSistema) => {
+    const t = comparable(`${s.nombre} ${s.para ?? ""} ${s.region}`);
+    return palabras.reduce((n, w) => n + (t.includes(w) ? 1 : 0), 0);
+  };
+  return sistemas
+    .filter((s) => s.activo && s.cie9Prefijos.some((p) => c.startsWith(p)))
+    .map((s, i) => ({ s, i, n: puntos(s) }))
+    .sort((a, b) => b.n - a.n || a.i - b.i)
+    .map((x) => x.s);
+}
+
+/** Busca en lo que ya se tiene (nombre, para qué y región), sin acentos. */
+export function buscarEnSistemas(sistemas: readonly FilaSistema[], q: string): FilaSistema[] {
+  const palabras = comparable(q).split(/\s+/).filter(Boolean);
+  if (!palabras.length) return [];
+  return sistemas.filter((s) => {
+    const t = comparable(`${s.nombre} ${s.para ?? ""} ${s.region}`);
+    return s.activo && palabras.every((w) => t.includes(w));
+  });
+}
+
+// ── El vale ──────────────────────────────────────────────────────────────────────────────────────
+/** app.vale_material: lo que lleva el papel. */
+export interface ValeMaterial {
+  folio: number;
+  solicitadaEn: string;
+  /** Zona horaria del hospital. */
+  zona: string | null;
+  solicita: {
+    nombre: string;
+    tipo: string | null;
+    grado: string | null;
+    matricula: string | null;
+  } | null;
+  observaciones: string | null;
+  dia: string | null;
+  urgencia: boolean;
+  paciente: {
+    nombre: string;
+    nss: string | null;
+    agregado: string | null;
+    edad: number | null;
+    sexo: string | null;
+    cama: string | null;
+    internado: boolean;
+  };
+  diagnostico: string;
+  procedimiento: string;
+  cie9: string | null;
+  opciones: { orden: number; nombre: string; renglones: RenglonPedido[] }[];
+}
+
+export function valeDe(v: unknown): ValeMaterial | null {
+  const x = (typeof v === "object" && v !== null ? v : {}) as Record<string, unknown>;
+  const folio = numeroONulo(x.folio);
+  if (folio === null) return null;
+  const [quien] = objetos([x.solicita]);
+  return {
+    folio,
+    solicitadaEn: texto(x.solicitada_en),
+    zona: textoONulo(x.zona),
+    solicita: quien
+      ? {
+          nombre: texto(quien.nombre),
+          tipo: textoONulo(quien.tipo),
+          grado: textoONulo(quien.grado),
+          matricula: textoONulo(quien.matricula),
+        }
+      : null,
+    observaciones: textoONulo(x.observaciones),
+    dia: textoONulo(x.dia),
+    urgencia: x.urgencia === true,
+    paciente: {
+      nombre: texto(x.paciente),
+      nss: textoONulo(x.nss),
+      agregado: textoONulo(x.agregado),
+      edad: numeroONulo(x.edad),
+      sexo: textoONulo(x.sexo),
+      cama: textoONulo(x.cama),
+      internado: x.internado === true,
+    },
+    diagnostico: texto(x.diagnostico),
+    procedimiento: texto(x.procedimiento),
+    cie9: textoONulo(x.cie9),
+    opciones: objetos(x.opciones).map((o) => ({
+      orden: numeroONulo(o.orden) ?? 1,
+      nombre: texto(o.nombre),
+      renglones: renglonesPedidosDe(o.renglones),
+    })),
+  };
+}
+
+// ── «Qué pedidos cambian» antes de aplicar un contrato (1343) ────────────────────────────────────
+export interface PedidoQueCambia {
+  solicitudId: string;
+  paciente: string;
+  dia: string | null;
+  nombre: string;
+  estado: EstadoPedido;
+  despues: EstadoPedido;
+  piezas: { clave: string; nombre: string; de: string | null; a: string | null }[];
+}
+
+export function pedidosQueCambianDe(v: unknown): PedidoQueCambia[] {
+  return objetos(v).map((p) => ({
+    solicitudId: texto(p.solicitud_id),
+    paciente: texto(p.paciente),
+    dia: textoONulo(p.dia),
+    nombre: texto(p.nombre),
+    estado: estadoDe(p.estado),
+    despues: estadoDe(p.despues),
+    piezas: objetos(p.piezas).map((k) => ({
+      clave: texto(k.clave),
+      nombre: texto(k.nombre),
+      de: textoONulo(k.de),
+      a: textoONulo(k.a),
+    })),
+  }));
+}

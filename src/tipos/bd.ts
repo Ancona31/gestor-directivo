@@ -781,6 +781,11 @@ export type Database = {
 "comprobar_pin":
 { Args: { "p_clase": string,"p_origen_frenado"?: boolean,"p_persona": string,"p_pin_v1"?: string,"p_prehash": string }; Returns: string
                            },
+"concentrado_material_proveedor":
+{ Args: { "p_hasta"?: string }; Returns: {
+              "cantidad": number,"cirugias": number,"clave": string,"claves": (string)[],"complementos": (string)[],"nombre": string,"sin_numero": number,"tipo": string
+            }[]
+                           },
 "config_censo":
 { Args: { "servicio": string }; Returns: Json
                            },
@@ -797,6 +802,15 @@ export type Database = {
                            },
 "configuracion_quirofano":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"configurar_almacenamiento":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
+"configurar_almacenamiento_identidad":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
+"configurar_almacenamiento_perfiles":
+{ Args: Record<PropertyKey, never>; Returns: undefined
                            },
 "congelar_censo":
 { Args: { "p_servicio": string }; Returns: Json
@@ -1158,6 +1172,11 @@ export type Database = {
                            },
 "estados_de_alta":
 { Args: Record<PropertyKey, never>; Returns: (Database["public"]['Enums']["estado_estancia"])[]
+                           },
+"estados_material":
+{ Args: { "p_cirugias": (string)[],"p_estancias"?: (string)[] }; Returns: {
+              "cirugia_id": string,"estado": string,"estancia_id": string,"nombre": string,"opcion": number,"sin_confirmar": boolean
+            }[]
                            },
 "estancia_operada":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: boolean
@@ -1918,6 +1937,9 @@ export type Database = {
 "fn_guardar_junta":
 { Args: { "p_datos": Json,"p_junta": string,"p_version"?: number }; Returns: string
                            },
+"fn_guardar_material_usado":
+{ Args: { "p_cirugia": string,"p_clave"?: string,"p_datos": Json,"p_version"?: number }; Returns: Json
+                           },
 "fn_guardar_persona_colegiada":
 { Args: { "p_datos": Json,"p_personal": string,"p_version"?: number }; Returns: Json
                            },
@@ -2031,6 +2053,9 @@ export type Database = {
       } },
 "fn_marcar_material":
 { Args: { "p_cirugia": string,"p_estado": Database["public"]['Enums']["estado_material"],"p_estancia": string }; Returns: Json
+                           },
+"fn_marcar_opcion_material":
+{ Args: { "p_estado": string,"p_opcion": string,"p_version"?: number }; Returns: Json
                            },
 "fn_marcar_pendientes_vistos":
 { Args: { "p_estancia": string }; Returns: number
@@ -2248,6 +2273,9 @@ export type Database = {
                            },
 "fn_pedir_entrega":
 { Args: { "p_clave_idempotencia": string,"p_nota": string }; Returns: Json
+                           },
+"fn_pedir_material":
+{ Args: { "p_cirugia": string,"p_clave"?: string,"p_estancia": string,"p_observaciones"?: string,"p_opciones": Json,"p_version"?: number }; Returns: Json
                            },
 "fn_pedir_material_simple":
 { Args: { "p_clave"?: string,"p_estancia": string,"p_material": string }; Returns: Json
@@ -2496,6 +2524,9 @@ export type Database = {
                            },
 "fn_responder_cirugia":
 { Args: { "p_estancia": string,"p_requiere": boolean }; Returns: Json
+                           },
+"fn_responder_material":
+{ Args: { "p_fecha": string,"p_no_tengo": (string)[],"p_nota"?: string,"p_solicitud": string,"p_tengo": (string)[] }; Returns: Json
                            },
 "fn_restablecer_pin":
 { Args: { "persona": string }; Returns: undefined
@@ -3122,14 +3153,110 @@ export type Database = {
 "marcar_segundo_factor":
 { Args: { "sesion_auth": string,"usuario": string }; Returns: undefined
                            },
+"material_al_dia":
+{ Args: { "p_solicitud": string }; Returns: undefined
+                           },
+"material_claves_de_empresa":
+{ Args: { "p_empresa": string,"p_servicio": string,"p_solicitud": string }; Returns: Database["public"]['Tables']["solicitud_material_claves"]['Row'][]
+                          SetofOptions: {
+        from: "*"
+        to: "solicitud_material_claves"
+        isOneToOne: false
+        isSetofReturn: true
+      } },
+"material_con_fecha_de_empresa":
+{ Args: { "p_desde": string,"p_empresa": string,"p_hasta": string,"p_hoy": string,"p_servicio": string,"p_unidad": string }; Returns: {
+              "cirugia_id": string,"fecha": string,"fin": string,"inicio": string,"solicitud_id": string,"turno": Database["public"]['Enums']["turno_quirurgico"],"urgencia": boolean
+            }[]
+                           },
 "material_contestado_de":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: Json
+                           },
+"material_cuando":
+{ Args: { "m": Omit<Database["public"]['Tables']["solicitudes_material"]['Row'], Database["public"]['Tables']["solicitudes_material"]['ComputedFields']> }; Returns: Record<string, unknown>
                            },
 "material_de_estancia":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: Json
                            },
+"material_destino":
+{ Args: { "p_cirugia": string,"p_estancia": string,"p_servicio": string,"p_unidad": string }; Returns: Record<string, unknown>
+                           },
+"material_dia_sin_fecha":
+{ Args: { "p_servicio": string }; Returns: string
+                           },
+"material_estado_de":
+{ Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']>,"e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"m": Omit<Database["public"]['Tables']["solicitudes_material"]['Row'], Database["public"]['Tables']["solicitudes_material"]['ComputedFields']> }; Returns: string
+                           },
+"material_firma_opcion":
+{ Args: { "p_renglones": Json,"p_sistema": string }; Returns: string
+                           },
+"material_nombre_con_medida":
+{ Args: { "p_medida": string,"p_nombre": string }; Returns: string
+                           },
+"material_nombre_de":
+{ Args: { "p_clave": string,"p_servicio": string }; Returns: string
+                           },
+"material_opciones_de_empresa":
+{ Args: { "p_empresa": string,"p_servicio": string,"p_solicitud": string }; Returns: Json
+                           },
+"material_opciones_validas":
+{ Args: { "p_opciones": Json,"p_servicio": string,"p_unidad": string }; Returns: Json
+                           },
+"material_paciente_para_proveedor":
+{ Args: { "p_servicio": string,"p_solicitud": string }; Returns: Json
+                           },
+"material_pedido_de":
+{ Args: { "p_servicio": string,"p_solicitud": string }; Returns: Database["public"]['Tables']["solicitud_material_pedidos"]['Row']
+                          SetofOptions: {
+        from: "*"
+        to: "solicitud_material_pedidos"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"material_poner_opciones":
+{ Args: { "m": Omit<Database["public"]['Tables']["solicitudes_material"]['Row'], Database["public"]['Tables']["solicitudes_material"]['ComputedFields']>,"p_opciones": Json,"p_quien": string }; Returns: number
+                           },
+"material_recalcular":
+{ Args: { "p_solicitud": string }; Returns: Database["public"]['Tables']["solicitudes_material"]['Row']
+                          SetofOptions: {
+        from: "*"
+        to: "solicitudes_material"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"material_reconfirmar":
+{ Args: { "p_servicio": string,"p_solicitud": string }; Returns: undefined
+                           },
+"material_renglones_de":
+{ Args: { "p_opcion": string,"p_servicio": string }; Returns: Json
+                           },
+"material_resolver":
+{ Args: { "p_solicitud": string }; Returns: Database["public"]['Tables']["solicitudes_material"]['Row']
+                          SetofOptions: {
+        from: "*"
+        to: "solicitudes_material"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"material_sin_confirmar":
+{ Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']>,"p_dia": string }; Returns: boolean
+                           },
 "material_solicitado_de":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: Json
+                           },
+"material_texto_corto":
+{ Args: { "p_texto": string }; Returns: string
+                           },
+"material_usado_de":
+{ Args: { "p_cirugia": string }; Returns: Json
+                           },
+"material_usado_falta":
+{ Args: { "p_cirugia": string,"p_servicio": string }; Returns: (string)[]
+                           },
+"material_usado_pendiente":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "cirugia_id": string,"dia": string,"falta": (string)[],"paciente": string,"procedimiento": string
+            }[]
                            },
 "medico_tratante_valido":
 { Args: { "medico": string,"servicio": string }; Returns: boolean
@@ -3739,6 +3866,12 @@ export type Database = {
               "contador": number,"id": string,"llave_publica": string,"transportes": (string)[]
             }[]
                            },
+"pedido_material":
+{ Args: { "p_cirugia": string,"p_estancia": string }; Returns: Json
+                           },
+"pedidos_que_cambian":
+{ Args: { "p_accion": string,"p_datos": Json }; Returns: Json
+                           },
 "pendiente_anulable_hasta":
 { Args: { "x": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: string
                            },
@@ -4148,6 +4281,9 @@ export type Database = {
 "protocolo_vpa_abierta":
 { Args: { "p_estancia": string }; Returns: boolean
                            },
+"proveedor_de_la_sesion":
+{ Args: Record<PropertyKey, never>; Returns: Record<string, unknown>
+                           },
 "proveedor_del_servicio":
 { Args: { "p_con_bajas"?: boolean,"p_persona": string,"p_servicio": string,"p_unidad": string }; Returns: Database["public"]['Tables']["personal"]['Row']
                           SetofOptions: {
@@ -4165,6 +4301,9 @@ export type Database = {
 { Args: Record<PropertyKey, never>; Returns: {
               "activo": boolean,"codigo_tipo": string,"codigo_vence_en": string,"codigo_vencio_en": string,"empresa_nombre": string,"envio_canal": string,"envio_en": string,"envio_estado": string,"equipos": number,"estado": string,"nombre": string,"personal_id": string,"referencia": string,"telefono_tapado": string,"tiene_pin": boolean,"tiene_telefono": boolean,"ultimo_ingreso": string
             }[]
+                           },
+"proximos_por_programar":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "publicacion_vigente":
 { Args: { "p_fecha": string,"p_servicio": string }; Returns: Json
@@ -4725,6 +4864,9 @@ export type Database = {
 "solicitudes_de_pendientes":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"solicitudes_del_proveedor":
+{ Args: { "p_desde"?: string,"p_hasta"?: string }; Returns: Json
+                           },
 "solicitudes_del_servicio":
 { Args: { "p_desde"?: string,"p_hasta"?: string }; Returns: {
               "agregado": string,"archivos": number,"cerrada_el": string,"cerrada_por": string,"cirugia_id": string,"cirujano": string,"cirujano_id": string,"diagnostico": string,"diagnostico_catalogo": string,"diagnostico_cie10": string,"diagnostico_grupo": string,"diagnostico_grupo_texto": string,"dias_incapacidad": number,"edad": number,"enviada_el": string,"enviada_en": string,"espera_corre": boolean,"espera_dias_habiles": number,"espera_semaforo": string,"estado": string,"estado_cirugia": Database["public"]['Enums']["estado_cirugia"],"fecha_cirugia": string,"historial": Json,"incapacidad_inicio": string,"incapacidad_tipo": string,"inicio": string,"laboratorios_fecha": string,"laboratorios_vence": string,"material_estado": Database["public"]['Enums']["estado_material"],"material_nombre": string,"medico": string,"medico_id": string,"mia": boolean,"motivo": string,"nss": string,"operada_el": string,"paciente": string,"paciente_id": string,"prioritaria": boolean,"procedimiento": string,"procedimiento_catalogo": string,"procedimiento_cie9": string,"programacion_estado": string,"programada_el": string,"prolongada": boolean,"que_falta": string,"requiere_material": boolean,"ruta": string,"sala": string,"sangre_paquetes": number,"sangre_tipo": string,"solicitud_id": string,"suspendida_el": string,"turno": string,"veces_suspendida": number,"version": number,"vpa_fecha": string,"vpa_vence": string,"vpo_fecha": string,"vpo_vence": string
@@ -4973,6 +5115,9 @@ export type Database = {
                            },
 "uso_servicio_hospital":
 { Args: { "p_servicio": string }; Returns: Json
+                           },
+"vale_material":
+{ Args: { "p_cirugia": string,"p_estancia": string }; Returns: Json
                            },
 "validar_contrato_material":
 { Args: { "p_anio": number,"p_desde": string,"p_hasta": string,"p_id": string,"p_monto_maximo": number,"p_monto_minimo": number,"p_numero": string,"p_partida": string,"p_servicio": string }; Returns: Record<string, unknown>
@@ -6138,14 +6283,14 @@ isOneToOne: false
                   ]
                 },"claves_material_nacional": {
                   Row: {
-                    "actualizado_en": string,"categoria": string,"clave": string,"clave_digitos": string | null,"creado_en": string,"descripcion": string,"descripcion_completa": string,"edicion": string,"excluida_en": string | null,"nombre_corto": string,"nota_extraccion": string | null,"nota_nombre": string | null,"otros_nombres": (string)[],"pagina": number,"por_revisar": boolean,"region": string | null,"seccion": string,"subgrupo": string | null,"texto_descripcion": string | null,"texto_nombre": string | null,"texto_otros": string | null,"texto_seccion": string | null,"tipo": string | null,"tornilleria": string | null,"unidad_medida": string | null
+                    "actualizado_en": string,"categoria": string,"clave": string,"clave_digitos": string | null,"creado_en": string,"descripcion": string,"descripcion_completa": string,"edicion": string,"excluida_en": string | null,"medida_max": number | null,"medida_min": number | null,"nombre_corto": string,"nota_extraccion": string | null,"nota_nombre": string | null,"otros_nombres": (string)[],"pagina": number,"pide_medida": string | null,"por_revisar": boolean,"region": string | null,"seccion": string,"subgrupo": string | null,"texto_descripcion": string | null,"texto_nombre": string | null,"texto_otros": string | null,"texto_seccion": string | null,"tipo": string | null,"tornilleria": string | null,"unidad_medida": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "actualizado_en"?: string,"categoria": string,"clave": string,"clave_digitos"?: never,"creado_en"?: string,"descripcion": string,"descripcion_completa": string,"edicion": string,"excluida_en"?: string | null,"nombre_corto": string,"nota_extraccion"?: string | null,"nota_nombre"?: string | null,"otros_nombres"?: (string)[],"pagina": number,"por_revisar"?: boolean,"region"?: string | null,"seccion": string,"subgrupo"?: string | null,"texto_descripcion"?: never,"texto_nombre"?: never,"texto_otros"?: never,"texto_seccion"?: never,"tipo"?: string | null,"tornilleria"?: string | null,"unidad_medida"?: string | null
+                    "actualizado_en"?: string,"categoria": string,"clave": string,"clave_digitos"?: never,"creado_en"?: string,"descripcion": string,"descripcion_completa": string,"edicion": string,"excluida_en"?: string | null,"medida_max"?: number | null,"medida_min"?: number | null,"nombre_corto": string,"nota_extraccion"?: string | null,"nota_nombre"?: string | null,"otros_nombres"?: (string)[],"pagina": number,"pide_medida"?: string | null,"por_revisar"?: boolean,"region"?: string | null,"seccion": string,"subgrupo"?: string | null,"texto_descripcion"?: never,"texto_nombre"?: never,"texto_otros"?: never,"texto_seccion"?: never,"tipo"?: string | null,"tornilleria"?: string | null,"unidad_medida"?: string | null
                   }
                   Update: {
-                    "actualizado_en"?: string,"categoria"?: string,"clave"?: string,"clave_digitos"?: never,"creado_en"?: string,"descripcion"?: string,"descripcion_completa"?: string,"edicion"?: string,"excluida_en"?: string | null,"nombre_corto"?: string,"nota_extraccion"?: string | null,"nota_nombre"?: string | null,"otros_nombres"?: (string)[],"pagina"?: number,"por_revisar"?: boolean,"region"?: string | null,"seccion"?: string,"subgrupo"?: string | null,"texto_descripcion"?: never,"texto_nombre"?: never,"texto_otros"?: never,"texto_seccion"?: never,"tipo"?: string | null,"tornilleria"?: string | null,"unidad_medida"?: string | null
+                    "actualizado_en"?: string,"categoria"?: string,"clave"?: string,"clave_digitos"?: never,"creado_en"?: string,"descripcion"?: string,"descripcion_completa"?: string,"edicion"?: string,"excluida_en"?: string | null,"medida_max"?: number | null,"medida_min"?: number | null,"nombre_corto"?: string,"nota_extraccion"?: string | null,"nota_nombre"?: string | null,"otros_nombres"?: (string)[],"pagina"?: number,"pide_medida"?: string | null,"por_revisar"?: boolean,"region"?: string | null,"seccion"?: string,"subgrupo"?: string | null,"texto_descripcion"?: never,"texto_nombre"?: never,"texto_otros"?: never,"texto_seccion"?: never,"tipo"?: string | null,"tornilleria"?: string | null,"unidad_medida"?: string | null
                   }
                   Relationships: [
                     
@@ -7294,6 +7439,50 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"empresas_proveedoras": {
+                  Row: {
+                    "activo": boolean,"actualizado_en": string,"actualizado_por": string,"contacto": string | null,"correo": string | null,"creado_en": string,"creado_por": string,"id": string,"nombre": string,"nombre_comparable": string | null,"servicio_id": string,"telefono": string | null,"unidad_id": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "activo"?: boolean,"actualizado_en"?: string,"actualizado_por": string,"contacto"?: string | null,"correo"?: string | null,"creado_en"?: string,"creado_por": string,"id"?: string,"nombre": string,"nombre_comparable"?: never,"servicio_id": string,"telefono"?: string | null,"unidad_id": string,"version"?: number
+                  }
+                  Update: {
+                    "activo"?: boolean,"actualizado_en"?: string,"actualizado_por"?: string,"contacto"?: string | null,"correo"?: string | null,"creado_en"?: string,"creado_por"?: string,"id"?: string,"nombre"?: string,"nombre_comparable"?: never,"servicio_id"?: string,"telefono"?: string | null,"unidad_id"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "empresas_proveedoras_actualizado_por_servicio_id_fkey"
+      columns: ["actualizado_por","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "empresas_proveedoras_creado_por_servicio_id_fkey"
+      columns: ["creado_por","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "empresas_proveedoras_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "empresas_proveedoras_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "empresas_proveedoras_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"entrega_vigilar": {
                   Row: {
                     "actualizado_en": string,"creado_en": string,"escrito_por": string,"estancia_id": string,"etiquetas": (string)[],"id": string,"relevo": string,"servicio_id": string,"texto": string | null,"unidad_id": string,"version": number
@@ -8372,6 +8561,50 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"juegos_material": {
+                  Row: {
+                    "activo": boolean,"actualizado_en": string,"actualizado_por": string | null,"creado_en": string,"creado_por": string | null,"de_fabrica": string | null,"id": string,"nombre": string,"nombre_comparable": string | null,"servicio_id": string,"unidad_id": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "activo"?: boolean,"actualizado_en"?: string,"actualizado_por"?: string | null,"creado_en"?: string,"creado_por"?: string | null,"de_fabrica"?: string | null,"id"?: string,"nombre": string,"nombre_comparable"?: never,"servicio_id": string,"unidad_id": string,"version"?: number
+                  }
+                  Update: {
+                    "activo"?: boolean,"actualizado_en"?: string,"actualizado_por"?: string | null,"creado_en"?: string,"creado_por"?: string | null,"de_fabrica"?: string | null,"id"?: string,"nombre"?: string,"nombre_comparable"?: never,"servicio_id"?: string,"unidad_id"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "juegos_material_actualizado_por_servicio_id_fkey"
+      columns: ["actualizado_por","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "juegos_material_creado_por_servicio_id_fkey"
+      columns: ["creado_por","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "juegos_material_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "juegos_material_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "juegos_material_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"laboratorios": {
                   Row: {
                     "actualizado_en": string,"anulado_en": string | null,"anulado_motivo": string | null,"bateria_id": string | null,"capturado_por": string | null,"cirugia_id": string | null,"clave_idempotencia": string | null,"contexto": Database["public"]['Enums']["contexto_laboratorio"],"creado_en": string,"creatinina": number | null,"estancia_id": string,"glucosa": number | null,"hb": number | null,"id": string,"inr": number | null,"pcr": number | null,"pcr_unidad": string | null,"plaquetas": number | null,"procalcitonina": number | null,"secuencia": number,"servicio_id": string,"tomado_en": string,"tp_seg": number | null,"tsh": number | null,"ttpa_seg": number | null,"unidad_id": string,"version": number
@@ -8640,6 +8873,156 @@ isOneToOne: false
       referencedColumns: ["id","unidad_id"]
     },{
       foreignKeyName: "material_cambios_proveedor_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"material_usado": {
+                  Row: {
+                    "actualizado_en": string,"cirugia_id": string,"clave_idempotencia": string | null,"creado_en": string,"id": string,"no_se_uso": boolean,"opcion_id": string | null,"registrado_en": string,"registrado_por": string,"servicio_id": string,"unidad_id": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actualizado_en"?: string,"cirugia_id": string,"clave_idempotencia"?: string | null,"creado_en"?: string,"id"?: string,"no_se_uso"?: boolean,"opcion_id"?: string | null,"registrado_en"?: string,"registrado_por": string,"servicio_id": string,"unidad_id": string,"version"?: number
+                  }
+                  Update: {
+                    "actualizado_en"?: string,"cirugia_id"?: string,"clave_idempotencia"?: string | null,"creado_en"?: string,"id"?: string,"no_se_uso"?: boolean,"opcion_id"?: string | null,"registrado_en"?: string,"registrado_por"?: string,"servicio_id"?: string,"unidad_id"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "material_usado_cirugia_id_servicio_id_fkey"
+      columns: ["cirugia_id","servicio_id"]
+isOneToOne: true
+      referencedRelation: "cirugias"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "material_usado_opcion_id_servicio_id_fkey"
+      columns: ["opcion_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "solicitud_material_opciones"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "material_usado_registrado_por_servicio_id_fkey"
+      columns: ["registrado_por","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "material_usado_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "material_usado_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "material_usado_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"material_usado_costos": {
+                  Row: {
+                    "contrato_id": string | null,"creado_en": string,"dia": string,"empresa_id": string | null,"id": string,"precio_unitario": number | null,"renglon_id": string,"servicio_id": string,"unidad_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "contrato_id"?: string | null,"creado_en"?: string,"dia": string,"empresa_id"?: string | null,"id"?: string,"precio_unitario"?: number | null,"renglon_id": string,"servicio_id": string,"unidad_id": string
+                  }
+                  Update: {
+                    "contrato_id"?: string | null,"creado_en"?: string,"dia"?: string,"empresa_id"?: string | null,"id"?: string,"precio_unitario"?: number | null,"renglon_id"?: string,"servicio_id"?: string,"unidad_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "material_usado_costos_contrato_id_servicio_id_fkey"
+      columns: ["contrato_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "contratos_material"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "material_usado_costos_empresa_id_servicio_id_fkey"
+      columns: ["empresa_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "empresas_proveedoras"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "material_usado_costos_renglon_id_servicio_id_fkey"
+      columns: ["renglon_id","servicio_id"]
+isOneToOne: true
+      referencedRelation: "material_usado_renglones"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "material_usado_costos_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "material_usado_costos_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "material_usado_costos_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"material_usado_renglones": {
+                  Row: {
+                    "anulado_en": string | null,"cantidad": number | null,"clave": string,"creado_en": string,"creado_por": string,"id": string,"medida": string | null,"nombre": string,"orden": number,"pide": string | null,"registro_id": string,"servicio_id": string,"unidad_id": string,"valor": number | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "anulado_en"?: string | null,"cantidad"?: number | null,"clave": string,"creado_en"?: string,"creado_por": string,"id"?: string,"medida"?: string | null,"nombre": string,"orden": number,"pide"?: string | null,"registro_id": string,"servicio_id": string,"unidad_id": string,"valor"?: number | null
+                  }
+                  Update: {
+                    "anulado_en"?: string | null,"cantidad"?: number | null,"clave"?: string,"creado_en"?: string,"creado_por"?: string,"id"?: string,"medida"?: string | null,"nombre"?: string,"orden"?: number,"pide"?: string | null,"registro_id"?: string,"servicio_id"?: string,"unidad_id"?: string,"valor"?: number | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "material_usado_renglones_clave_fkey"
+      columns: ["clave"]
+isOneToOne: false
+      referencedRelation: "claves_material_nacional"
+      referencedColumns: ["clave"]
+    },{
+      foreignKeyName: "material_usado_renglones_creado_por_servicio_id_fkey"
+      columns: ["creado_por","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "material_usado_renglones_registro_id_servicio_id_fkey"
+      columns: ["registro_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "material_usado"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "material_usado_renglones_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "material_usado_renglones_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "material_usado_renglones_unidad_id_fkey"
       columns: ["unidad_id"]
 isOneToOne: false
       referencedRelation: "unidades"
@@ -11356,6 +11739,286 @@ isOneToOne: false
       referencedColumns: ["id","servicio_id"]
     },{
       foreignKeyName: "sistema_renglones_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"sistemas_material": {
+                  Row: {
+                    "activo": boolean,"actualizado_en": string,"actualizado_por": string | null,"cie9_prefijos": (string)[],"creado_en": string,"creado_por": string | null,"de_fabrica": string | null,"id": string,"nombre": string,"nombre_comparable": string | null,"origen": string,"para": string | null,"por_revisar": boolean,"region": string,"servicio_id": string,"texto_busqueda": string | null,"unidad_id": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "activo"?: boolean,"actualizado_en"?: string,"actualizado_por"?: string | null,"cie9_prefijos"?: (string)[],"creado_en"?: string,"creado_por"?: string | null,"de_fabrica"?: string | null,"id"?: string,"nombre": string,"nombre_comparable"?: never,"origen": string,"para"?: string | null,"por_revisar"?: boolean,"region": string,"servicio_id": string,"texto_busqueda"?: never,"unidad_id": string,"version"?: number
+                  }
+                  Update: {
+                    "activo"?: boolean,"actualizado_en"?: string,"actualizado_por"?: string | null,"cie9_prefijos"?: (string)[],"creado_en"?: string,"creado_por"?: string | null,"de_fabrica"?: string | null,"id"?: string,"nombre"?: string,"nombre_comparable"?: never,"origen"?: string,"para"?: string | null,"por_revisar"?: boolean,"region"?: string,"servicio_id"?: string,"texto_busqueda"?: never,"unidad_id"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "sistemas_material_actualizado_por_servicio_id_fkey"
+      columns: ["actualizado_por","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "sistemas_material_creado_por_servicio_id_fkey"
+      columns: ["creado_por","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "sistemas_material_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "sistemas_material_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "sistemas_material_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"solicitud_material_claves": {
+                  Row: {
+                    "actualizado_en": string,"clave": string,"contrato_id": string | null,"creado_en": string,"empresa_id": string | null,"estado": string,"estado_anterior": string | null,"id": string,"nota": string | null,"nota_anterior": string | null,"opcion_id": string,"renglon_id": string,"respondida_en": string | null,"respondida_por": string | null,"servicio_id": string,"solicitud_id": string,"unidad_id": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actualizado_en"?: string,"clave": string,"contrato_id"?: string | null,"creado_en"?: string,"empresa_id"?: string | null,"estado"?: string,"estado_anterior"?: string | null,"id"?: string,"nota"?: string | null,"nota_anterior"?: string | null,"opcion_id": string,"renglon_id": string,"respondida_en"?: string | null,"respondida_por"?: string | null,"servicio_id": string,"solicitud_id": string,"unidad_id": string,"version"?: number
+                  }
+                  Update: {
+                    "actualizado_en"?: string,"clave"?: string,"contrato_id"?: string | null,"creado_en"?: string,"empresa_id"?: string | null,"estado"?: string,"estado_anterior"?: string | null,"id"?: string,"nota"?: string | null,"nota_anterior"?: string | null,"opcion_id"?: string,"renglon_id"?: string,"respondida_en"?: string | null,"respondida_por"?: string | null,"servicio_id"?: string,"solicitud_id"?: string,"unidad_id"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "solicitud_material_claves_clave_fkey"
+      columns: ["clave"]
+isOneToOne: false
+      referencedRelation: "claves_material_nacional"
+      referencedColumns: ["clave"]
+    },{
+      foreignKeyName: "solicitud_material_claves_contrato_id_servicio_id_fkey"
+      columns: ["contrato_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "contratos_material"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "solicitud_material_claves_empresa_id_servicio_id_fkey"
+      columns: ["empresa_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "empresas_proveedoras"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "solicitud_material_claves_opcion_id_servicio_id_fkey"
+      columns: ["opcion_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "solicitud_material_opciones"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "solicitud_material_claves_renglon_id_servicio_id_fkey"
+      columns: ["renglon_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "solicitud_material_renglones"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "solicitud_material_claves_respondida_por_servicio_id_fkey"
+      columns: ["respondida_por","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "solicitud_material_claves_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "solicitud_material_claves_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "solicitud_material_claves_solicitud_id_servicio_id_fkey"
+      columns: ["solicitud_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "solicitudes_material"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "solicitud_material_claves_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"solicitud_material_opciones": {
+                  Row: {
+                    "actualizado_en": string,"anulada_en": string | null,"creado_en": string,"creado_por": string | null,"estado": string,"id": string,"mano": string | null,"mano_en": string | null,"mano_por": string | null,"nombre": string,"orden": number,"servicio_id": string,"sistema_id": string | null,"solicitud_id": string,"unidad_id": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actualizado_en"?: string,"anulada_en"?: string | null,"creado_en"?: string,"creado_por"?: string | null,"estado"?: string,"id"?: string,"mano"?: string | null,"mano_en"?: string | null,"mano_por"?: string | null,"nombre": string,"orden": number,"servicio_id": string,"sistema_id"?: string | null,"solicitud_id": string,"unidad_id": string,"version"?: number
+                  }
+                  Update: {
+                    "actualizado_en"?: string,"anulada_en"?: string | null,"creado_en"?: string,"creado_por"?: string | null,"estado"?: string,"id"?: string,"mano"?: string | null,"mano_en"?: string | null,"mano_por"?: string | null,"nombre"?: string,"orden"?: number,"servicio_id"?: string,"sistema_id"?: string | null,"solicitud_id"?: string,"unidad_id"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "solicitud_material_opciones_creado_por_servicio_id_fkey"
+      columns: ["creado_por","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "solicitud_material_opciones_mano_por_servicio_id_fkey"
+      columns: ["mano_por","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "solicitud_material_opciones_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "solicitud_material_opciones_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "solicitud_material_opciones_sistema_id_servicio_id_fkey"
+      columns: ["sistema_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "sistemas_material"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "solicitud_material_opciones_solicitud_id_servicio_id_fkey"
+      columns: ["solicitud_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "solicitudes_material"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "solicitud_material_opciones_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"solicitud_material_pedidos": {
+                  Row: {
+                    "actualizado_en": string,"anulado_en": string | null,"clave_idempotencia": string | null,"creado_en": string,"creado_por": string | null,"dia": string | null,"dia_antes": string | null,"folio": number,"hora_cambio_en": string | null,"id": string,"inicio": string | null,"inicio_antes": string | null,"observaciones": string | null,"sala_antes": string | null,"sala_id": string | null,"servicio_id": string,"solicitud_id": string,"turno": Database["public"]['Enums']["turno_quirurgico"] | null,"turno_antes": Database["public"]['Enums']["turno_quirurgico"] | null,"unidad_id": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actualizado_en"?: string,"anulado_en"?: string | null,"clave_idempotencia"?: string | null,"creado_en"?: string,"creado_por"?: string | null,"dia"?: string | null,"dia_antes"?: string | null,"folio": number,"hora_cambio_en"?: string | null,"id"?: string,"inicio"?: string | null,"inicio_antes"?: string | null,"observaciones"?: string | null,"sala_antes"?: string | null,"sala_id"?: string | null,"servicio_id": string,"solicitud_id": string,"turno"?: Database["public"]['Enums']["turno_quirurgico"] | null,"turno_antes"?: Database["public"]['Enums']["turno_quirurgico"] | null,"unidad_id": string,"version"?: number
+                  }
+                  Update: {
+                    "actualizado_en"?: string,"anulado_en"?: string | null,"clave_idempotencia"?: string | null,"creado_en"?: string,"creado_por"?: string | null,"dia"?: string | null,"dia_antes"?: string | null,"folio"?: number,"hora_cambio_en"?: string | null,"id"?: string,"inicio"?: string | null,"inicio_antes"?: string | null,"observaciones"?: string | null,"sala_antes"?: string | null,"sala_id"?: string | null,"servicio_id"?: string,"solicitud_id"?: string,"turno"?: Database["public"]['Enums']["turno_quirurgico"] | null,"turno_antes"?: Database["public"]['Enums']["turno_quirurgico"] | null,"unidad_id"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "solicitud_material_pedidos_creado_por_servicio_id_fkey"
+      columns: ["creado_por","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "solicitud_material_pedidos_sala_antes_unidad_id_fkey"
+      columns: ["sala_antes","unidad_id"]
+isOneToOne: false
+      referencedRelation: "salas"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "solicitud_material_pedidos_sala_id_unidad_id_fkey"
+      columns: ["sala_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "salas"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "solicitud_material_pedidos_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "solicitud_material_pedidos_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "solicitud_material_pedidos_solicitud_id_servicio_id_fkey"
+      columns: ["solicitud_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "solicitudes_material"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "solicitud_material_pedidos_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"solicitud_material_renglones": {
+                  Row: {
+                    "cantidad": number | null,"clave": string | null,"complemento": string | null,"creado_en": string,"id": string,"juego_id": string | null,"medida": string | null,"nombre": string,"opcion_id": string,"orden": number,"servicio_id": string,"tipo": string,"unidad_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "cantidad"?: number | null,"clave"?: string | null,"complemento"?: string | null,"creado_en"?: string,"id"?: string,"juego_id"?: string | null,"medida"?: string | null,"nombre": string,"opcion_id": string,"orden": number,"servicio_id": string,"tipo": string,"unidad_id": string
+                  }
+                  Update: {
+                    "cantidad"?: number | null,"clave"?: string | null,"complemento"?: string | null,"creado_en"?: string,"id"?: string,"juego_id"?: string | null,"medida"?: string | null,"nombre"?: string,"opcion_id"?: string,"orden"?: number,"servicio_id"?: string,"tipo"?: string,"unidad_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "solicitud_material_renglones_clave_fkey"
+      columns: ["clave"]
+isOneToOne: false
+      referencedRelation: "claves_material_nacional"
+      referencedColumns: ["clave"]
+    },{
+      foreignKeyName: "solicitud_material_renglones_juego_id_servicio_id_fkey"
+      columns: ["juego_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "juegos_material"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "solicitud_material_renglones_opcion_id_servicio_id_fkey"
+      columns: ["opcion_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "solicitud_material_opciones"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "solicitud_material_renglones_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "solicitud_material_renglones_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "solicitud_material_renglones_unidad_id_fkey"
       columns: ["unidad_id"]
 isOneToOne: false
       referencedRelation: "unidades"

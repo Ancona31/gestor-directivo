@@ -5,6 +5,7 @@ import type { Resultado } from "@/lib/datos/material/comun";
 import type { CambioProveedor } from "@/lib/material/cambios";
 import type { ElementoCotejo, ResumenCarga } from "@/lib/material/cotejo";
 import type { AcomodoGuardado } from "@/lib/material/excel";
+import type { PedidoQueCambia } from "@/lib/material/pedido";
 import { conJefe } from "../_comun/conJefe";
 
 /**
@@ -19,6 +20,19 @@ export async function cotejarExcel(
   decisiones: unknown,
 ): Promise<Resultado<ElementoCotejo[]>> {
   return conJefe((cliente) => casos.cotejarExcel(cliente, contratoId, renglones, decisiones));
+}
+
+/** Antes de aplicar: qué pedidos abiertos cambiarían (no queda nada hecho). */
+export async function ensayarExcel(
+  contratoId: unknown,
+  version: unknown,
+  archivo: unknown,
+  renglones: unknown,
+  decisiones: unknown,
+): Promise<Resultado<PedidoQueCambia[]>> {
+  return conJefe((cliente) =>
+    casos.ensayarExcel(cliente, contratoId, version, archivo, renglones, decisiones),
+  );
 }
 
 /**
