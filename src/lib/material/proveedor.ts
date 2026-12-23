@@ -201,10 +201,10 @@ export const mayuscula = (t: string): string => t.charAt(0).toUpperCase() + t.sl
 export const rangoDeSemana = (lunes: string): string =>
   `${DIA_SIN_SEMANA.format(aFecha(lunes))} al ${DIA_SIN_SEMANA.format(aFecha(sumarDias(lunes, 6)))}`;
 
-/** «08:00 a 09:30», en la hora de su hospital. */
+/** «08:00–09:30», en la hora de su hospital. */
 export function horario(s: Pick<SolicitudDelProveedor, "inicio" | "fin">, zona: string): string {
   const hora = (iso: string | null) => (iso ? paredEnZona(new Date(iso), zona).slice(11, 16) : "");
-  return [hora(s.inicio), hora(s.fin)].filter(Boolean).join(" a ");
+  return [hora(s.inicio), hora(s.fin)].filter(Boolean).join("–");
 }
 
 /** «0000 00 0121»: los diez dígitos en grupos, para leerlos sin perderse. */

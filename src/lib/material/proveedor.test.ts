@@ -128,7 +128,7 @@ describe("qué se le avisa", () => {
   it("otra hora el mismo día: solo se avisa", () => {
     expect(
       textos(una({ estado: "confirmado", inicio_antes: "2026-06-17T13:00:00+00:00" })),
-    ).toEqual(["Hora nueva: matutino, 08:00 a 09:30. No tienes que confirmar de nuevo."]);
+    ).toEqual(["Hora nueva: matutino, 08:00–09:30. No tienes que confirmar de nuevo."]);
   });
   it("una opción nueva entre las que ya contestó", () => {
     const s = una({}, [
@@ -149,7 +149,7 @@ it("días, horas, NSS y concentrado", () => {
   expect(lunesDe("2026-06-21")).toBe("2026-06-15");
   expect(lunesDe("2026-06-15")).toBe("2026-06-15");
   expect(rangoDeSemana("2026-06-29")).toBe("29 de junio al 5 de julio");
-  expect(horario(una(), "America/Tijuana")).toBe("07:00 a 08:30");
+  expect(horario(una(), "America/Tijuana")).toBe("07:00–08:30");
   expect(horario({ inicio: null, fin: null }, "America/Tijuana")).toBe("");
   expect(nssEnGrupos("0000000121")).toBe("0000 00 0121");
   expect(

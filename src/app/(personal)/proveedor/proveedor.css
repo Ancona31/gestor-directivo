@@ -313,6 +313,7 @@ button.prv-fila:active {
   color: var(--color-rojo-texto);
 }
 .prv-nota em {
+  font-style: normal;
   font-weight: 400;
 }
 .prv-nota input {

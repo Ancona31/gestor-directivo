@@ -584,7 +584,8 @@ cada sesión. Lo único conectado aquí es «qué pedidos cambian», en Proveedo
 | `fn_marcar_material(…)` | La de siempre, misma firma; con pedido del panel mueve sus opciones. |
 | `pedidos_que_cambian(p_accion, p_datos)` | Jefatura. Aplica en seco (`excel`, `contrato` o `grupos`) y dice qué pedidos cambian. No guarda nada. |
 | `solicitudes_del_proveedor(p_desde, p_hasta)` · `proximos_por_programar()` · `concentrado_material_proveedor(p_hasta)` | Solo la sesión del proveedor: lo de su empresa, sin precios ni otras empresas. |
-| `fn_responder_material(p_solicitud, p_fecha, p_tengo[], p_no_tengo[], p_nota)` | El proveedor contesta por opción. No se admite el día de la cirugía ni si el día ya cambió. |
+| `dia_del_proveedor()` (1346) | Hoy, hasta dónde ve y la zona de su hospital. |
+| `fn_responder_material(p_solicitud, p_fecha, p_tengo[], p_no_tengo[], p_nota)` | El proveedor contesta clave por clave. No se admite el día de la cirugía ni si el día ya cambió. |
 | `material_usado_de(p_cirugia)` · `fn_guardar_material_usado(p_cirugia, p_datos, p_version, p_clave)` | Lo usado. `p_datos`: `{opcion_id, no_se_uso, renglones: [{clave, medida, medidas: [{valor, cantidad}], cantidad}]}`. Contrato, empresa y precio se congelan en `material_usado_costos` (solo jefatura). |
 | `material_usado_pendiente()` | A quién le falta y qué, exactamente. |
 
@@ -611,5 +612,19 @@ lecturas en `@/lib/datos/material/{pedido,usado}` (`(cliente, datos) → Salida`
 | Pendiente «Material usado» | `leerFaltaMaterialUsado(cliente)` y `<InsigniaFaltaUsado />` |
 | Vale | `rutaDelVale(destino)` → `GET /api/material/vale?cirugia=` o `?estancia=` |
 
-`fn_cerrar_cirugia` no se tocó: conectar el cierre es de su etapa. La página del proveedor es la
-etapa D (su base ya está). Al vaciar pacientes se vacían también estas tablas.
+`fn_cerrar_cirugia` no se tocó: conectar el cierre es de su etapa. Al vaciar pacientes se vacían también estas tablas.
+
+### Etapa D: la página del proveedor (rama `material-d`, 23-dic)
+
+- **1346:** `dia_del_proveedor()`, y `contestada` en cada clave de `solicitudes_del_proveedor` (para que
+  «No la tengo» también venga puesto al reconfirmar). Prueba: `supabase/tests/1346_*` y la 1340.
+- **Pantalla:** `src/app/(personal)/proveedor/`. Lectura y respuesta en `@/lib/datos/material/proveedor`;
+  marcas, días y textos en `@/lib/material/proveedor` (puro). Los avisos de Acceso (equipo nuevo, código
+  de PIN) siguen igual, en `AvisosDeAcceso`. Se pone al día al volver a la app, sin sondeo: un sondeo
+  contaría como uso y la sesión no se bloquearía sola.
+- **Ligar cuenta y empresa:** `ligarPersona` (`@/lib/datos/material/contratos`) llama a
+  `app.fn_cambiar_datos_proveedor` de Acceso con la sola `referencia`; nada de Acceso cambió. Antes
+  comprueba que la empresa sea del servicio. Si después, en Accesos, se cambia a la persona a una empresa
+  escrita de otra forma, la liga se pierde y hay que ponerla otra vez.
+- **Límite conocido:** si el médico cambia una opción ya contestada, esa opción es nueva para la base y
+  sale «Por confirmar» sin sus marcas anteriores.

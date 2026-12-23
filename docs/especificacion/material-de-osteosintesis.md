@@ -2,8 +2,8 @@
 
 Estado: **configuración construida** (etapa A, 23-dic, rama `material-a`); **construidos el
 pedido, el vale, la base del proveedor y el material usado** (etapa B, 23-dic, rama `material-b`), sin
-ponerlos todavía en las pantallas de Piso, Quirófano ni consulta externa. Faltan conectarlos y la
-página del proveedor. El origen de cada punto,
+ponerlos todavía en las pantallas de Piso, Quirófano ni consulta externa; **construida la página del
+proveedor** (etapa D, 23-dic, rama `material-d`; §7 bis). Falta conectar el pedido. El origen de cada punto,
 con las palabras de Ángel, está en `origen/material-de-osteosintesis.md` y
 `origen/proveedor-de-material.md`. Maqueta que manda: `docs/maquetas/material-completo.html`
 (autorizada por Ángel el 22-dic; antes, `material-configuracion.html`). Este documento sustituye lo que dicen de material
@@ -147,6 +147,28 @@ excluye queda marcada «excluida» y un contrato vivo puede seguir usándola.
   usó, o «No se usó»; longitud en mm u orificios. Lo que falta se marca en la lista «Material usado»
   y nunca detiene el cierre.
 
+## 7 bis. La página del proveedor (`/proveedor`)
+
+- **Al entrar:** solo lo que ya tiene fecha, de hoy a un mes, por semana o por día. En la computadora,
+  lista y cirugía lado a lado; en el teléfono, una y luego la otra.
+- **Cada cirugía:** paciente, NSS y agregado, diagnóstico, día, turno y hora, médico, observaciones y
+  su material por opciones en orden. Nunca precios, ni la operación, ni nombres de otras empresas.
+- **Confirmar:** una casilla por renglón (un juego completo es una sola), «Tengo todo» o «No la tengo»
+  por opción, nota opcional y un botón. Lo que no se marca cuenta como que no lo tiene. No se confirma
+  hasta que cada opción diga algo. Puede cambiar su respuesta hasta el día anterior.
+- **Cambió de día:** sus marcas vienen puestas (también «No la tengo») y dice qué día era. **Cambió de
+  hora o turno:** solo se avisa. **Opción nueva** entre las ya contestadas: dice cuál es. **Hoy y
+  urgencias:** solo se ven.
+- **Si el pedido cambia mientras marca,** no se guarda nada: se pone al día y lo dice. Sin conexión o con
+  la sesión terminada, sus marcas siguen a la vista.
+- **Concentrado:** «Esta semana» o «Hasta un mes»; suma todas las opciones y cuenta aparte lo pedido sin
+  número; se imprime.
+- **Próximos por programar:** aparte y discreto, solo lectura, con los textos de Ángel.
+- **Ligar la cuenta con su empresa:** Accesos da de alta a la persona (nombre, PIN); después, en
+  Configuración › Material › Proveedores, ficha de la empresa › Personas con acceso › «Ligar una
+  persona». Sin eso, el proveedor ve «Falta ligar tu cuenta: avisa a la jefatura». Una cuenta ve una
+  sola empresa; una empresa puede tener varias cuentas.
+
 ## 8. Cambio de contrato o de proveedor con pedidos abiertos
 
 Manda la fecha de la cirugía: con fecha dentro del contrato anterior, se queda con su proveedor;
@@ -178,7 +200,7 @@ datos por clave) · `contrato_discrepancias` · `importaciones_contrato` e `impo
 - **Para la página del proveedor:** sus renglones y las observaciones. La `referencia` de su sesión
   (Acceso) es el id de `empresas_proveedoras`.
 - **Para Administrativo:** la clave contratada y su precio en una fecha.
-- Migraciones: 1300–1345 (rango provisional 1300–1349; se renumeran al integrar). Plan técnico: `docs/propuestas/material-plan-tecnico.md`.
+- Migraciones: 1300–1346 (rango provisional 1300–1349; se renumeran al integrar). Plan técnico: `docs/propuestas/material-plan-tecnico.md`.
 
 ## 11. Plan de construcción por etapas
 
