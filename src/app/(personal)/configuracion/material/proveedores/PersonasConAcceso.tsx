@@ -165,11 +165,11 @@ export function PersonasConAcceso({
       <Alerta
         abierto={mover !== null}
         alCerrar={() => setMover(null)}
-        titulo={`¿Pasar a ${mover?.nombre ?? ""}?`}
+        titulo={`¿Cambiar de empresa a ${mover?.nombre ?? ""}?`}
         mensaje={`Deja de ver lo de ${nombreDe(mover?.ligadaA ?? null) ?? "su empresa"} y ve lo de ${ficha.nombre}.`}
         acciones={[
           { etiqueta: "Cancelar", estilo: "cancelar", alElegir: () => setMover(null) },
-          { etiqueta: "Pasar", alElegir: () => mover && cambiar(mover, true) },
+          { etiqueta: "Cambiar", alElegir: () => mover && cambiar(mover, true) },
         ]}
       />
       <Alerta

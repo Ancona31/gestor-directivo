@@ -174,16 +174,15 @@ test("el proveedor entra con nombre, código y PIN, y solo ve /proveedor", async
   await expect(tel.getByText(/foto/i)).toHaveCount(0);
   await tel.getByRole("button", { name: "Empezar" }).click();
   await expect(tel).toHaveURL(/\/proveedor$/);
-  await expect(tel.getByRole("heading", { name: "Hola, Pedro" })).toBeVisible();
-  await expect(tel.getByText(`Proveedor · ${empresa}`)).toBeVisible();
-  await expect(tel.locator("[data-reservado-quirofano]")).toContainText(
-    "Aquí verás las solicitudes de material.",
-  );
+  // Su empresa y su nombre; mientras la jefatura no ligue la cuenta con la empresa de Material, lo dice.
+  await expect(tel.getByRole("heading", { name: empresa })).toBeVisible();
+  await expect(tel.getByText(`${nombre} · Proveedor de material`)).toBeVisible();
+  await expect(tel.getByText("Falta ligar tu cuenta", { exact: true })).toBeVisible();
   expect(
     psql(`select ambito from public.sesiones_dispositivo
            where personal_declarado_id = '${persona}' and revocada_en is null`),
   ).toBe("proveedor");
-  await revisarAnchos(browser, tel, "proveedor", "Aquí verás las solicitudes de material.");
+  await revisarAnchos(browser, tel, "proveedor", "Falta ligar tu cuenta");
 
   // Piso y la colegiada lo regresan a /proveedor; la jefatura no lo deja pasar.
   for (const ruta of ["/hoy", "/censo", "/colegiada", "/tema", "/inicio", "/"]) {

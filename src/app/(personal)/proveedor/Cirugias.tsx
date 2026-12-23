@@ -197,7 +197,7 @@ export function Cirugias({
         <DetalleCirugia
           key={abierta.id}
           s={abierta}
-          zona={dia.zona}
+          dia={dia}
           marcas={marcas}
           mensaje={suMensaje}
           alMarcar={(m) => {

@@ -519,8 +519,8 @@ button.prv-fila:active {
     grid-template-columns: 1fr 1fr;
   }
   .prv-pie {
-    margin-inline: 0;
-    padding-inline: 4px;
+    margin-inline: -4px;
+    padding-inline: 8px;
   }
   .prv-pie > button {
     min-width: 170px;
@@ -542,6 +542,9 @@ button.prv-fila:active {
   }
 }
 @media print {
+  :is(html, body):has(.prv) {
+    background: #fff;
+  }
   .prv [data-no-imprimir] {
     display: none !important;
   }

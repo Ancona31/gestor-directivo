@@ -19,6 +19,7 @@ import {
   respuestaDe,
   sinTocar,
   tieneTodo,
+  type DiaDelProveedor,
   type Marcas,
   type OpcionDelProveedor,
   type RenglonDelProveedor,
@@ -44,7 +45,7 @@ const SIN_RED = (): ResultadoRespuesta => ({
 /** Una cirugía: lo que necesita saber y, si es para mañana o después, sus casillas y «Confirmar». */
 export function DetalleCirugia({
   s,
-  zona,
+  dia,
   marcas,
   mensaje,
   alMarcar,
@@ -53,7 +54,7 @@ export function DetalleCirugia({
   alContestar,
 }: {
   s: SolicitudDelProveedor;
-  zona: string;
+  dia: DiaDelProveedor;
   marcas: Marcas;
   mensaje: Mensaje | null;
   alMarcar: (m: Marcas) => void;
@@ -66,7 +67,7 @@ export function DetalleCirugia({
   const enviando = useRef(false);
   const falta = leFaltaContestar(s);
   const pendientes = sinTocar(s, marcas);
-  const hora = horario(s, zona);
+  const hora = horario(s, dia.zona);
 
   function enviar() {
     // Un doble toque no manda dos veces.
@@ -113,13 +114,19 @@ export function DetalleCirugia({
           ) : (
             <>
               <b>{mayuscula(diaLargo(s.fecha))}</b>
-              {[s.turno, hora].filter(Boolean).map((x) => ` · ${x}`)}
+              {s.turno ? ` · ${s.turno}` : ""}
+              {hora ? (
+                <>
+                  {" · "}
+                  <span className="whitespace-nowrap">{hora}</span>
+                </>
+              ) : null}
             </>
           ),
         )}
         {dato("Médico", s.medico)}
       </dl>
-      {avisosDeSolicitud(s, zona).map((a) => (
+      {avisosDeSolicitud(s, dia.zona).map((a) => (
         <p key={a.texto} className="mto-nota" data-aviso={a.aviso || undefined}>
           <Icono nombre={a.aviso ? "atencion" : "info"} tamano={16} />
           {a.texto}
@@ -166,7 +173,11 @@ export function DetalleCirugia({
               ) : pendientes.length && pendientes.length < s.opciones.length ? (
                 `Falta marcar la ${pendientes.map((o) => `opción ${o.orden}`).join(" y la ")}.`
               ) : (
-                `${falta ? "Contesta" : "Puedes cambiar tu respuesta"} hasta el ${diaLargo(s.contestaHasta ?? s.fecha)}`
+                `${falta ? "Contesta" : "Puedes cambiar tu respuesta"} ${
+                  s.contestaHasta === dia.hoy
+                    ? "hoy: es para mañana"
+                    : `hasta el ${diaLargo(s.contestaHasta ?? s.fecha)}`
+                }`
               )}
             </p>
             <Boton
@@ -216,6 +227,7 @@ function Opcion({
         {alMarcar ? (
           <Boton
             variante={todo ? "plano" : "tintado"}
+            tamano="compacto"
             icono={todo ? undefined : "cheque"}
             onClick={() => alMarcar(alternarTodo(marcas, o))}
           >
@@ -258,7 +270,11 @@ function Opcion({
             <span />
           )}
           {suya.no ? null : (
-            <Boton variante="plano" onClick={() => alMarcar(marcarNinguna(marcas, o))}>
+            <Boton
+              variante="plano"
+              tamano="compacto"
+              onClick={() => alMarcar(marcarNinguna(marcas, o))}
+            >
               No la tengo
             </Boton>
           )}

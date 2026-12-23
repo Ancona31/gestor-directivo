@@ -40,7 +40,7 @@ export function Concentrado({
             valor={rango}
             alCambiar={(v) => setRango(v === "mes" ? "mes" : "semana")}
           />
-          <Boton variante="gris" icono="imprimir" onClick={() => window.print()}>
+          <Boton variante="gris" tamano="compacto" icono="imprimir" onClick={() => window.print()}>
             Imprimir
           </Boton>
         </div>
