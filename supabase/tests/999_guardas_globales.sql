@@ -1268,6 +1268,8 @@ begin
     ('app.proximos_por_programar()', '{authenticated}'),
     ('app.fn_responder_material(uuid, date, uuid[], uuid[], text)', '{authenticated}'),
     ('app.concentrado_material_proveedor(date)', '{authenticated}'),
+    -- 1346 · Material, etapa D: el día y la zona de su hospital, para su página.
+    ('app.dia_del_proveedor()', '{authenticated}'),
     ('app.pedidos_que_cambian(text, jsonb)', '{authenticated}'),
     ('app.material_usado_falta(uuid, uuid)', '{}'),
     ('app.material_usado_pendiente()', '{authenticated}'),
