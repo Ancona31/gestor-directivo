@@ -291,7 +291,7 @@ export function FilaCampo({
         <input
           {...resto}
           id={id}
-          aria-invalid={error ? true : undefined}
+          aria-invalid={error ? true : resto["aria-invalid"]}
           aria-describedby={error ? `${id}-error` : ayuda ? `${id}-ayuda` : undefined}
           className="min-w-0 flex-1 bg-transparent py-[11px] text-right text-cuerpo text-texto-secundario tabular-nums outline-none placeholder:text-texto-terciario focus:text-texto"
         />

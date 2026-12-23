@@ -75,11 +75,11 @@ describe("casos de uso de Quirófano con un cliente recibido", () => {
       p_cirugia: ID,
       p_destino: "interna",
     });
-    await cambiarDestino(cliente, ID, { destino: "interna", tratanteId: SALA });
+    await cambiarDestino(cliente, ID, { destino: "interna", complemento: "Grado 4 derecha" });
     expect(rpc).toHaveBeenLastCalledWith("fn_destino_tras_cirugia", {
       p_cirugia: ID,
       p_destino: "interna",
-      p_tratante: SALA,
+      p_complemento: "Grado 4 derecha",
     });
     rpc.mockClear();
     // Un complemento largo no se recorta: se dice.

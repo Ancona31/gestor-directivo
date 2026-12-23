@@ -377,11 +377,8 @@ test.describe("urgencia → paquete → cierre (el residente)", () => {
     await abrirUrgencias(page);
     await page.locator("[data-solicitar-urgencia]").click();
     await expect(page).toHaveURL(/\/quirofano\/urgencia$/);
-    const g = page.getByRole("radiogroup", { name: "Paciente" });
-    await g
-      .locator("label")
-      .filter({ hasText: /^Nuevo$/ })
-      .click();
+    // En el teléfono primero sale el censo; el nuevo, con «No está en el censo».
+    await page.locator("[data-paciente-nuevo]").click();
     await page.locator('[data-campo="nombre"]').fill(nombre);
     for (const [cat, texto, codigo] of [
       ["CIE-10", "fractura tibia", "S82"],

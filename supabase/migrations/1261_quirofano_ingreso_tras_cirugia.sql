@@ -89,10 +89,9 @@ end $$;
 
 -- Crea el ingreso de una cirugía ya cerrada y lo deja como lo espera Piso. Devuelve la cirugía con su
 -- ingreso_resultado. No lanza por un problema del ingreso: lo deja dicho.
--- `p_tratante` solo vale si la regla queda vacía. `p_complemento` es el que se escribe a mano cuando el
+-- `p_complemento` es el que se escribe a mano cuando el
 -- de la solicitud no sirve: va al ingreso; el de la cirugía se queda como lo escribió el médico.
-create function app.ingreso_tras_cirugia(c public.cirugias, p_tratante uuid default null, p_complemento text default null)
-returns public.cirugias
+create function app.ingreso_tras_cirugia(c public.cirugias, p_complemento text default null) returns public.cirugias
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
   pa public.pacientes;
@@ -101,12 +100,11 @@ declare
   v_muere boolean := c.destino_tras_cirugia = 'defuncion';
   v_ingreso timestamptz := least(c.salida_quirofano, c.defuncion_en, now());
   v_resultado text;
-  v_tratante uuid := coalesce(app.tratante_tras_cirugia(c), p_tratante);
+  v_tratante uuid := app.tratante_tras_cirugia(c);
   v_admite boolean;
   v_edad integer;
   v_vez integer;
   v_clave uuid;
-  v_falla text := 'error';
 begin
   v_resultado := app.impedimento_de_ingreso(c, v_ingreso, p_complemento);
   if v_resultado is null then
@@ -124,7 +122,7 @@ begin
     begin
       -- Sin tratante: la marca le dice a Piso que lo deje vacío EN ESTE ingreso (lleva su clave) en vez
       -- de poner a quien captura. Vive solo en esta transacción y se borra al volver; ningún cliente
-      -- puede ponerla (set_config no está expuesto). Piso la leerá en app.fn_ingresar_paciente.
+      -- puede ponerla (set_config no está expuesto). La lee app.fn_ingresar_paciente (1243).
       perform set_config('app.ingreso_sin_tratante', case when v_tratante is null then v_clave::text else '' end, true);
       r := app.fn_ingresar_paciente(
         p_clave_idempotencia => v_clave,
@@ -150,9 +148,8 @@ begin
                                                                          then 'alergias' end, 'anticoagulante'], null) end);
       perform set_config('app.ingreso_sin_tratante', '', true);
       if v_tratante is null and r ->> 'resultado' = 'creada' and r ->> 'medico_tratante_id' is not null then
-        -- Mientras Piso no lea la marca, pone a quien cierra si es médico de base: ese ingreso no vale.
-        v_falla := 'falta_tratante';
-        raise exception 'Falta elegir al médico tratante' using errcode = 'P0001';
+        -- Nunca queda quien cerró: si Piso no dejó vacío al tratante, ese ingreso no vale.
+        raise exception 'El ingreso quedó con un tratante que nadie eligió' using errcode = 'P0001';
       end if;
       if r ->> 'resultado' = 'repetida' then
         -- Esa clave ya se usó: no es «ya internado». No se adivina de quién es: se dice y se reintenta.
@@ -194,11 +191,9 @@ begin
         raise;  -- se reintenta el envío completo, con su misma clave
       when others then
         perform set_config('app.ingreso_sin_tratante', '', true);
-        if v_falla = 'error' then
-          raise warning 'Ingreso tras la cirugía %: % (%)', c.id, sqlerrm, sqlstate;
-        end if;
+        raise warning 'Ingreso tras la cirugía %: % (%)', c.id, sqlerrm, sqlstate;
         e := null;
-        v_resultado := v_falla;
+        v_resultado := 'error';
     end;
   end if;
   update public.cirugias
@@ -267,15 +262,14 @@ revoke all on function app.estancia_para_ligar(public.cirugias, timestamptz) fro
 revoke all on function app.impedimento_de_ingreso(public.cirugias, timestamptz, text) from public, anon, authenticated, service_role;
 revoke all on function app.complemento_sirve_para_ingresar(text, text) from public, anon, authenticated, service_role;
 revoke all on function app.quirofano_tomar_externa(uuid, uuid) from public, anon, authenticated, service_role;
-revoke all on function app.ingreso_tras_cirugia(public.cirugias, uuid, text) from public, anon, authenticated, service_role;
+revoke all on function app.ingreso_tras_cirugia(public.cirugias, text) from public, anon, authenticated, service_role;
 revoke all on function app.ingreso_tocado(public.estancias, public.cirugias) from public, anon, authenticated, service_role;
 revoke all on function app.retirar_ingreso_de_cirugia(public.estancias, public.cirugias, text) from public, anon, authenticated, service_role;
 
 -- ── Cambiar a dónde fue, ya cerrada (y reintentar el ingreso) ─────────────────────────────────
 -- «Se quedó internado» y «Falta ingresarlo» → interna; «No se quedó, se fue a casa» → casa, solo si
 -- nadie tocó el ingreso y lo pide quien lo hizo (quien cerró) o el jefe, como en Piso.
-create function app.fn_destino_tras_cirugia(p_cirugia uuid, p_destino text, p_tratante uuid default null,
-                                            p_complemento text default null)
+create function app.fn_destino_tras_cirugia(p_cirugia uuid, p_destino text, p_complemento text default null)
 returns jsonb
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
@@ -287,9 +281,6 @@ declare
 begin
   if p_destino is null or p_destino not in ('interna', 'casa', 'defuncion') then
     raise exception 'Di a dónde va el paciente' using errcode = '22023', hint = 'destino';
-  end if;
-  if p_tratante is not null and not app.medico_tratante_valido(p_tratante, v_servicio) then
-    raise exception 'El médico tratante debe ser médico de base activo del servicio' using errcode = '22023', hint = 'tratante';
   end if;
   -- Candados en el orden de Piso: internamiento o paciente, y al final la cirugía.
   select x.* into e from public.estancias x join public.cirugias y on y.estancia_id = x.id
@@ -342,10 +333,10 @@ begin
     if v_complemento is not null then
       perform app.exigir_complemento(v_complemento, 'cie10', c.diagnostico_cie10, 'complemento');
     end if;
-    c := app.ingreso_tras_cirugia(c, p_tratante, v_complemento);
+    c := app.ingreso_tras_cirugia(c, v_complemento);
   end if;
   return jsonb_build_object('cirugia_id', c.id, 'destino', c.destino_tras_cirugia, 'ingreso', c.ingreso_resultado,
                             'estancia_id', c.estancia_id, 'repetido', false);
 end $$;
-revoke all on function app.fn_destino_tras_cirugia(uuid, text, uuid, text) from public, anon, authenticated, service_role;
-grant execute on function app.fn_destino_tras_cirugia(uuid, text, uuid, text) to authenticated;
+revoke all on function app.fn_destino_tras_cirugia(uuid, text, text) from public, anon, authenticated, service_role;
+grant execute on function app.fn_destino_tras_cirugia(uuid, text, text) to authenticated;

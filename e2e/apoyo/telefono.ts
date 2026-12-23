@@ -40,7 +40,7 @@ export async function toquesChicos(page: Page, selector?: string): Promise<strin
       };
       const mide = (dx: number, dy: number) => {
         let n = 0;
-        while (n < 22 && da(dx * n, dy * n)) n++;
+        while (n < 44 && da(dx * n, dy * n)) n++;
         return n;
       };
       const alto = mide(0, -1) + mide(0, 1) - 1;

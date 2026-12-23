@@ -1128,7 +1128,7 @@ button.cm-icono-boton:focus-visible {
   /* Junto a un control: su área crece hacia arriba, sin quitarle toque a lo de abajo. */
   .cm-sub .cm-ayuda::after {
     top: auto;
-    bottom: -5px;
+    bottom: -8px;
     transform: translateX(-50%);
   }
   .cm-encabezado > .cm-jornada-nombre {

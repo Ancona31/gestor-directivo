@@ -95,7 +95,11 @@ async function eleccion(page: Page, grupo: string, opcion: string) {
 /** En el teléfono el formulario va en tres pasos (maqueta de celular, 23-dic); en grande, entero. */
 async function irAPaso(page: Page, paso: 0 | 1 | 2) {
   const boton = page.locator(`[data-paso="${paso}"]`);
-  if (await boton.isVisible()) await boton.click();
+  if (!(await boton.isVisible())) return;
+  await expect(async () => {
+    await boton.click();
+    await expect(boton).toHaveAttribute("aria-current", "step", { timeout: 500 });
+  }).toPass();
 }
 
 /** En el teléfono los archivos de un punto se adjuntan desde un solo botón, en su hoja. */
@@ -215,7 +219,9 @@ for (const tamano of [
       await expect(faltas).toHaveText(
         /Valoración preanestésica: venció el .+; hace falta una nueva/,
       );
-      await expect(faltas.getByRole("listitem")).toHaveCount(1);
+      await expect(faltas.locator("li")).toHaveCount(1);
+      if (tamano.telefono)
+        await expect(page.locator("[data-enviar]")).toHaveText(/Falta: preanestésica vigente$/);
       await page.locator('[data-fecha="vpa"]').fill(haceDias(10));
       // Archivos: un PDF en laboratorios y una foto en la VPA (pasa por el recorte de Piso).
       await abrirAdjuntar(page, "laboratorios");

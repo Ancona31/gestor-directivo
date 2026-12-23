@@ -648,6 +648,10 @@
   gap: 10px;
   margin-top: 12px;
 }
+/* La hora con «a. m./p. m.» del sistema cabe entera. */
+.cz-in.cz-num.cz-hora {
+  width: 160px;
+}
 
 /* «Salió como se planeó»: un toque contesta lo normal (todos los tamaños). */
 .cz-plan-ok {

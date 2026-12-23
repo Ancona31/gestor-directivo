@@ -465,14 +465,12 @@ export type ResultadoIngreso =
   | "otro_servicio"
   | "ya_internado"
   | "egreso_posterior"
-  | "falta_tratante"
   | "falta_complemento"
   | "falta_dato"
   | "error";
 
 /** Los que dejan «Falta ingresarlo» a la vista (el resto no es un error). */
 export const SIN_INGRESAR: readonly ResultadoIngreso[] = [
-  "falta_tratante",
   "falta_complemento",
   "falta_dato",
   "error",
@@ -480,7 +478,6 @@ export const SIN_INGRESAR: readonly ResultadoIngreso[] = [
 
 /** Por qué «Falta ingresarlo», en llano. */
 export const FALTA_INGRESAR: Partial<Record<ResultadoIngreso, string>> = {
-  falta_tratante: "Elige a su médico tratante para que entre a la bitácora.",
   falta_complemento: "Escribe el complemento de su diagnóstico para que entre a la bitácora.",
   falta_dato: "Su solicitud no tiene código de diagnóstico. Ingrésalo desde Piso.",
   error: "La cirugía quedó cerrada, pero no se pudo crear su ingreso.",
