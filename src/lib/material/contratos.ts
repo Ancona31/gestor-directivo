@@ -7,12 +7,7 @@
 import { codigoDeSqlstate } from "@/lib/datos/errores";
 import type { CambioProveedor } from "./cambios";
 import type { CargaExcel } from "./cotejo";
-import type {
-  BorradorSistema,
-  ClaveDeJuego,
-  JuegoMaterial,
-  RenglonSistema,
-} from "./sistemas";
+import type { BorradorSistema, ClaveDeJuego, JuegoMaterial, RenglonSistema } from "./sistemas";
 import { conUid, juegoComoRenglon, NOMBRE_SISTEMA_MAX, piezaComoRenglon } from "./sistemas";
 
 export const NOMBRE_EMPRESA_MAX = 120;

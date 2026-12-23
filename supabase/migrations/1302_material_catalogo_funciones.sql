@@ -122,6 +122,16 @@ begin
      order by c.n;
 end $$;
 
+-- La búsqueda trae «set pg_trgm.word_similarity_threshold»: en el Supabase alojado (sin superusuario)
+-- ese parámetro solo se puede fijar con la biblioteca ya cargada en la sesión, así que primero se
+-- llama una función de pg_trgm en su esquema (igual que 0989).
+do $$
+begin
+  execute format('select %I.word_similarity(%L, %L)',
+                 (select n.nspname from pg_extension x join pg_namespace n on n.oid = x.extnamespace
+                   where x.extname = 'pg_trgm'), 'a', 'a');
+end $$;
+
 create or replace function app.buscar_claves_material(p_texto text, p_categoria text default null,
                                                       p_limite integer default 30)
 returns table (clave text, nombre_corto text, otros_nombres text[], descripcion text,
