@@ -46,7 +46,7 @@ export function AnularCierre({ c }: { c: CierreBd }) {
   return (
     <>
       <Boton
-        variante="peligro"
+        variante="peligro-tintado"
         tamano="grande"
         ancho="completo"
         className="mt-5"

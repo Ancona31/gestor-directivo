@@ -116,7 +116,7 @@ export function PreguntaDestino({
                   <input
                     id={idHora}
                     type="time"
-                    className="cz-in cz-num"
+                    className="cz-in cz-num cz-hora"
                     value={e.horaDefuncion}
                     onChange={(ev) => alCambiar({ horaDefuncion: ev.target.value.slice(0, 5) })}
                   />
@@ -154,7 +154,6 @@ export function DestinoRegistrado({ c }: { c: CierreBd }) {
   const [refrescando, iniciar] = useTransition();
   const [enviando, setEnviando] = useState<Destino | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [tratante, setTratante] = useState<string | null>(null);
   const [complemento, setComplemento] = useState(x?.complemento ?? "");
   const idComplemento = useId();
   if (!x || (!x.destino && !x.resultado)) return null;
@@ -164,7 +163,6 @@ export function DestinoRegistrado({ c }: { c: CierreBd }) {
     setError(null);
     const r = await cambiarDestinoAccion(c.cirugia_id, {
       destino,
-      tratanteId: tratante,
       complemento: x?.resultado === "falta_complemento" ? complemento.trim() : null,
     }).catch(fallaDeAccionCallada);
     setEnviando(null);
@@ -199,20 +197,6 @@ export function DestinoRegistrado({ c }: { c: CierreBd }) {
         <Aviso tono="atencion" titulo="Falta ingresarlo">
           {FALTA_INGRESAR[x.resultado!]}
         </Aviso>
-        {x.resultado === "falta_tratante" ? (
-          <div className="cz-quick" role="group" aria-label="Médico tratante">
-            {x.tratantes.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                aria-pressed={tratante === t.id}
-                onClick={() => setTratante(t.id)}
-              >
-                {t.nombre}
-              </button>
-            ))}
-          </div>
-        ) : null}
         {x.resultado === "falta_complemento" ? (
           <div className="flex flex-col gap-1.5">
             <label htmlFor={idComplemento} className="px-1 text-pie text-texto-secundario">
@@ -244,7 +228,7 @@ export function DestinoRegistrado({ c }: { c: CierreBd }) {
             variante="relleno"
             tamano="grande"
             ancho="completo"
-            disabled={ocupado || (x.resultado === "falta_tratante" && !tratante) || malo !== null}
+            disabled={ocupado || malo !== null}
             cargando={enviando === "interna" || enviando === "defuncion"}
             onClick={() => void mandar(x.destino === "defuncion" ? "defuncion" : "interna")}
           >

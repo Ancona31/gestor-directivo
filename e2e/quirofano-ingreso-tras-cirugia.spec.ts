@@ -19,7 +19,8 @@ import {
  *  3. Falleció: pide la hora; entra y egresa en el mismo acto.
  *  4. Anular: solo el jefe, con motivo; con cama, primero se retira en Piso.
  *  5. «Falta ingresarlo»: complemento de más de 300 letras, se ve entero y se acorta a mano.
- *  6. Ya internado aquí: se liga y pregunta «¿Cómo sale?».
+ *  6. La solicitud pregunta el lado, sin deducirlo del complemento.
+ *  7. Ya internado aquí: se liga y pregunta «¿Cómo sale?».
  * Sin encimarse a 390, plegable (600 y 820) y 1366, claro y oscuro. Datos ficticios.
  */
 test.skip(!haySupabase, motivoSinSupabase);
@@ -322,4 +323,36 @@ test("ya internado aquí: se liga a su ingreso y pregunta cómo sale", async ({ 
   expect(estancia(cirugia)).toBe(previa);
   await page.reload();
   await expect(destino(page)).toContainText("mismo ingreso, cama 308");
+});
+
+test("solicitud externa: pregunta el lado si el diagnóstico lo admite", async ({ page }) => {
+  const e = await sembrar();
+  await page.goto(`/e/${await crearEnlacePersona(e.servicioId, e.j.medicos[0])}`);
+  await expect(page).toHaveURL(/\/hoy$/);
+  await page.goto("/quirofano/solicitar");
+  const dx = page.locator('[data-buscador-cie="cie10"]');
+  const lado = page.locator("[data-lado]");
+  const buscar = async (texto: string, codigo: string) => {
+    await dx.getByRole("combobox").fill(texto);
+    await page.getByRole("option").filter({ hasText: codigo }).first().click();
+  };
+  await buscar("coxartrosis", "M16.1");
+  await expect(lado).toBeVisible();
+  // Lo escrito no lo contesta por el médico.
+  await dx.getByLabel("Complemento").fill("Coxartrosis primaria derecha grado 4");
+  await expect(lado.locator("input:checked")).toHaveCount(0);
+  await page.locator("[data-enviar]").click();
+  await expect(lado.getByRole("alert")).toHaveText("Falta el lado.");
+  await lado.locator("label").filter({ hasText: "Izquierdo" }).click();
+  await expect(lado).toContainText("Escribiste «derecho» en el complemento. Revísalo.");
+  await revisar(page, "solicitud-lado", 'section[aria-label="Cirugía"]');
+  await lado.locator("label").filter({ hasText: "Derecho" }).click();
+  await expect(lado).not.toContainText("Revísalo");
+  // Otro diagnóstico es otra pregunta; el que no lo admite no la hace.
+  await dx.getByRole("button", { name: "Cambiar" }).click();
+  await buscar("fractura radio", "S52");
+  await expect(lado.locator("input:checked")).toHaveCount(0);
+  await dx.getByRole("button", { name: "Cambiar" }).click();
+  await buscar("estenosis espinal", "M48.0");
+  await expect(lado).toHaveCount(0);
 });

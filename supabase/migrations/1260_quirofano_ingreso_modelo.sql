@@ -23,17 +23,17 @@ alter table public.cirugias
   add column ingreso_resultado text
     constraint cirugias_ingreso_resultado_check check (ingreso_resultado in
       ('creado', 'ligado', 'retirado', 'otro_servicio', 'ya_internado', 'egreso_posterior',
-       'falta_tratante', 'falta_complemento', 'falta_dato', 'error')),
+       'falta_complemento', 'falta_dato', 'error')),
   add column ingreso_version integer,
   add constraint cirugias_destino_cerrada check (destino_tras_cirugia is null or estado = 'realizada'),
   add constraint cirugias_defuncion_hora check ((destino_tras_cirugia is not distinct from 'defuncion') = (defuncion_en is not null));
 
 comment on column public.cirugias.lado is 'Lado del diagnóstico, preguntado en la solicitud de consulta externa (1260). Nulo = no lo admite o no se preguntó.';
 comment on column public.cirugias.destino_tras_cirugia is 'A dónde fue el paciente al terminar (1260). Solo consulta externa sin internamiento previo.';
-comment on column public.cirugias.ingreso_resultado is 'Cómo quedó su ingreso a Piso (1261). falta_tratante, falta_complemento, falta_dato y error = «Falta ingresarlo».';
+comment on column public.cirugias.ingreso_resultado is 'Cómo quedó su ingreso a Piso (1261). falta_complemento, falta_dato y error = «Falta ingresarlo».';
 
 create index cirugias_falta_ingresar on public.cirugias (servicio_id)
-  where ingreso_resultado in ('falta_tratante', 'falta_complemento', 'falta_dato', 'error', 'otro_servicio');
+  where ingreso_resultado in ('falta_complemento', 'falta_dato', 'error', 'otro_servicio');
 
 alter table public.estancias
   add column ingreso_de_cirugia_id uuid,

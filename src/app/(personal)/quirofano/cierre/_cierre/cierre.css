@@ -648,3 +648,7 @@
   gap: 10px;
   margin-top: 12px;
 }
+/* La hora con «a. m./p. m.» del sistema cabe entera. */
+.cz-in.cz-num.cz-hora {
+  width: 160px;
+}
