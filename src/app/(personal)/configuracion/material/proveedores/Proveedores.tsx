@@ -235,6 +235,7 @@ export function Proveedores({
         key={f.id}
         ficha={f}
         resumen={empresas.find((e) => e.id === f.id) ?? null}
+        empresas={empresas}
         hoy={hoy}
         aviso={avisoHecho}
         alCambiar={fichaLista}

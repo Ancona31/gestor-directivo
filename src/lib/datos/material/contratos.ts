@@ -3,6 +3,7 @@ import { formatearClave, limpiarTexto } from "@/lib/material/claves";
 import {
   CLAVES_GRUPO_MAX,
   contratoParaGuardar,
+  cuentasDeEmpresa,
   errorDeContrato,
   errorDeProveedor,
   esFecha,
@@ -50,9 +51,10 @@ const NO_LEYO = "No se pudo leer. Vuelve a intentarlo.";
 
 async function ficha(cliente: ClienteSupabase, id: string): Promise<Resultado<FichaEmpresa>> {
   const app = cliente.schema("app");
-  const [empresa, cargas] = await Promise.all([
+  const [empresa, cargas, cuentas] = await Promise.all([
     app.rpc("empresa_proveedora", { p_id: id }),
     app.rpc("cargas_excel_material", { p_empresa: id }),
+    app.rpc("proveedores_del_servicio"),
   ]);
   const error = empresa.error ?? cargas.error;
   if (error) return errorAlLeer(error, NO_LEYO);
@@ -60,8 +62,41 @@ async function ficha(cliente: ClienteSupabase, id: string): Promise<Resultado<Fi
   if (!fila) return { ok: false, error: "Ese proveedor no existe en tu servicio." };
   return {
     ok: true,
-    valor: { ...fichaEmpresaDe(fila), cargas: (cargas.data ?? []).map((c) => cargaDe(c)) },
+    valor: {
+      ...fichaEmpresaDe(fila),
+      // Sin las cuentas, la ficha sigue sirviendo: se ven los nombres y no se puede ligar.
+      ...(cuentas.data ? cuentasDeEmpresa(cuentas.data, fila) : {}),
+      cargas: (cargas.data ?? []).map((c) => cargaDe(c)),
+    },
   };
+}
+
+/**
+ * Liga una cuenta de proveedor (ya dada de alta en Accesos) con esta empresa, o la quita: de ahí sale
+ * qué ve en su página. Es la `referencia` de Acceso (app.fn_cambiar_datos_proveedor), que solo la
+ * jefatura cambia y solo en personas de su servicio; no toca su nombre, su PIN ni sus equipos.
+ */
+export async function ligarPersona(
+  cliente: ClienteSupabase,
+  empresaId: unknown,
+  personaId: unknown,
+  ligar: unknown,
+): Promise<Salida<FichaEmpresa>> {
+  if (!esId(empresaId) || !esId(personaId) || typeof ligar !== "boolean") return mal(DATOS);
+  // La empresa tiene que ser de este servicio: la base solo busca ahí.
+  const antes = await ficha(cliente, empresaId);
+  if (!antes.ok) return lectura(antes);
+  if (ligar && !antes.valor.activo) return mal("Ese proveedor está desactivado.");
+  if (!ligar && !antes.valor.personas.some((p) => p.id === personaId)) return escrito(antes); // Ya no estaba ligada: se ve como quedó.
+  const { error } = await cliente.schema("app").rpc("fn_cambiar_datos_proveedor", {
+    p_persona: personaId,
+    p_nombre: nulo<string>(null),
+    p_empresa_nombre: nulo<string>(null),
+    // Vacío = sin empresa ligada (así lo entiende la base).
+    p_referencia: ligar ? empresaId : "",
+  });
+  if (error) return fallo(error, "No se guardó. Vuelve a cargar y revisa que siga dada de alta.");
+  return escrito(await ficha(cliente, empresaId));
 }
 
 /**

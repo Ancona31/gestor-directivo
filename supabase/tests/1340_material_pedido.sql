@@ -494,6 +494,15 @@ begin
                       where not (k ->> 'marcada')::boolean or k ->> 'estado' <> 'pendiente'), l::text;
   perform pg_temp.responder('da', cx, array['*']);
   assert pg_temp.pedido(cx) ->> 'estado' = 'confirmado';
+  -- «No la tengo» también viene puesto al cambiar de día (1346: `contestada`).
+  perform pg_temp.responder('da', cx, '{}', 'No llega a tiempo');
+  perform pg_temp.cuenta(pg_temp.u('f1'));
+  perform app.fn_mover_programacion(pg_temp.prog_de(cx), pg_temp.k('s1'), pg_temp.t('a1', h + 5, 480));
+  l := pg_temp.vista('da', cx);
+  assert l ->> 'estado' = 'otra_vez' and l ->> 'nota' = 'No llega a tiempo', l::text;
+  assert not exists (select from jsonb_array_elements(l -> 'opciones') o cross join jsonb_array_elements(o -> 'renglones') x
+                      cross join jsonb_array_elements(x -> 'claves') k
+                      where (k ->> 'marcada')::boolean or not (k ->> 'contestada')::boolean), l::text;
   -- Quitar la fecha: «Solicitado», y pasa a «Próximos por programar».
   perform pg_temp.cuenta(pg_temp.u('f1'));
   perform app.fn_desprogramar(pg_temp.prog_de(cx), 'Prueba');

@@ -939,6 +939,11 @@ export type Database = {
 "dia_de_guardia_de":
 { Args: { "p_instante": string,"p_servicio": string }; Returns: string
                            },
+"dia_del_proveedor":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "hoy": string,"tope": string,"zona": string
+            }[]
+                           },
 "diagnostico_capturado":
 { Args: { "p_cie10": string,"p_texto": string }; Returns: Json
                            },
