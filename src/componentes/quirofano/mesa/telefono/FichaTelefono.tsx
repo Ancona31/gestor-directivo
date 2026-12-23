@@ -349,6 +349,11 @@ export function FichaTelefono({
                   ? undefined
                   : edicionRequisitos(lectura, c.servicioHospitalId, c.protocolo)
               }
+              propia={
+                suya
+                  ? { paciente: quienEs(c.paciente, true), marca: lectura.generadoEn }
+                  : undefined
+              }
               alCambiar={() => router.refresh()}
             />
             <div className="mt-rens">

@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useTransition, type ReactNode } from "react";
+import { MaterialEnRequisitos } from "@/app/(personal)/_material/MaterialEnRequisitos";
 import { BurbujaIcono, Icono, clases } from "@/componentes/ui";
 import {
   protocoloTras,
@@ -32,6 +33,11 @@ export interface PropsRequisitosCirugia {
    * moderador. Sin él, solo se lee. La base lo vuelve a decidir.
    */
   edicion?: { protocolo: boolean; donadores: boolean };
+  /**
+   * La cirugía es del servicio de quien mira: su material se lee de su pedido en Argus. Sin esto (la de
+   * otro servicio), el renglón dice lo que dice su protocolo. `marca` cambia al leerse de nuevo la mesa.
+   */
+  propia?: { paciente: string; marca: string };
   /** El protocolo ya guardado (para que la cola o la ficha se pongan al día sin recargar). */
   alCambiar?(protocolo: ProtocoloMesa): void;
 }
@@ -51,6 +57,7 @@ export function RequisitosCirugia({
   version,
   compacto = false,
   edicion,
+  propia,
   alCambiar,
 }: PropsRequisitosCirugia) {
   void version;
@@ -85,6 +92,24 @@ export function RequisitosCirugia({
     });
   }
 
+  const material = lista.find((r) => r.clave === "material");
+  const renglonMaterial = (respaldo: ReactNode) =>
+    propia && material && cirugia.tipo !== "pendiente" ? (
+      <MaterialEnRequisitos
+        key="material"
+        destino={
+          cirugia.tipo === "estancia" ? { estanciaId: cirugia.id } : { cirugiaId: cirugia.id }
+        }
+        paciente={propia.paciente}
+        marca={propia.marca}
+        respaldo={respaldo}
+      >
+        <Ayuda r={material} />
+      </MaterialEnRequisitos>
+    ) : (
+      respaldo
+    );
+
   const estado = (
     <p
       className="rq-estado"
@@ -118,6 +143,9 @@ export function RequisitosCirugia({
             alCambiar={(n) => palomear({ donadores: n as 0 | 1 | 2 })}
           />
         </div>
+        {propia && p.material !== "no_requiere" ? (
+          <ul className="rq-lista">{renglonMaterial(null)}</ul>
+        ) : null}
         {p.completo ? null : <p className="rq-falta">{falta}</p>}
         {error ? (
           <p className="rq-error" role="alert">
@@ -152,20 +180,22 @@ export function RequisitosCirugia({
               />
             </li>
           ) : r.clave === "material" ? (
-            <li key={r.clave} className="rq-fila" data-requisito={r.clave}>
-              <Marca r={r} aviso />
-              <span className="rq-k">
-                <b>{r.nombre}</b>
-                <small>
-                  {p.material === "no_requiere"
-                    ? "No pide"
-                    : p.material === "confirmado"
-                      ? "Confirmado"
-                      : "Sin confirmar · no impide apartar"}
-                </small>
-              </span>
-              <Ayuda r={r} />
-            </li>
+            renglonMaterial(
+              <li key={r.clave} className="rq-fila" data-requisito={r.clave}>
+                <Marca r={r} aviso />
+                <span className="rq-k">
+                  <b>{r.nombre}</b>
+                  <small>
+                    {p.material === "no_requiere"
+                      ? "No pide"
+                      : p.material === "confirmado"
+                        ? "Confirmado"
+                        : "Sin confirmar · no impide apartar"}
+                  </small>
+                </span>
+                <Ayuda r={r} />
+              </li>,
+            )
           ) : (
             <li key={r.clave} className="rq-fila" data-requisito={r.clave}>
               {puedeProtocolo ? (

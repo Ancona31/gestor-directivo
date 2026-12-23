@@ -1280,6 +1280,7 @@ function HojaDetalle({
           servicioHospitalId={i.servicioHospitalId}
           protocolo={i.protocolo}
           version={i.version}
+          paciente={pacienteCorto(i.paciente, true)}
         />
       </div>
     </Modal>
