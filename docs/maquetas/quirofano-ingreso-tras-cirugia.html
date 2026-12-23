@@ -1,0 +1,146 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Ingreso al terminar la cirugía · maqueta</title><style>:root{color-scheme:light dark;--bg:#f2f2f7;--sup:#fff;--el:#fff;--t1:#000;--t2:#58585d;--t3:#616166;--sep:rgb(60 60 67/.17);--rel:rgb(118 118 128/.12);--rel2:rgb(120 120 128/.2);
+--az:#0060c9;--azs:#0071e3;--ve:#1b7a34;--na:#a33f00;--ro:#c4140c;--sel:rgb(0 113 227/.13);--selt:#0057b8;--linea:0 0 0 .5px rgb(0 0 0/.09);--vid:rgb(255 255 255/.78);
+--fna:rgb(255 149 0/.15);--fve:rgb(52 199 89/.15);--fro:rgb(255 59 48/.11);--velo:rgb(0 0 0/.28);--amb1:rgb(16 70 150/.2);--amb2:rgb(140 190 235/.22);--sobre:#fff;
+--c0:#1d5fd0;--c1:#18793a;--c2:#b8186a;--c3:#b54800;--c4:#7a3cc2;--c5:#00727a;--c6:#c42727;--c7:#7b5634;--c8:#3a3fae;--c9:#557000;
+--muelle:cubic-bezier(.32,.72,0,1)}
+@media(prefers-color-scheme:dark){:root:not([data-tema=claro]){--bg:#000;--sup:#1c1c1e;--el:#2c2c2e;--t1:#fff;--t2:#aeaeb2;--t3:#98989f;--sep:rgb(84 84 88/.6);--rel:rgb(118 118 128/.24);--rel2:rgb(120 120 128/.36);
+--az:#5caeff;--azs:#0071e3;--ve:#30d158;--na:#ff9f0a;--ro:#ff6961;--sel:rgb(0 113 227/.28);--selt:#7ab8ff;--linea:0 0 0 .5px rgb(255 255 255/.1);--vid:rgb(38 38 42/.8);
+--fna:rgb(255 159 10/.16);--fve:rgb(48 209 88/.15);--fro:rgb(255 105 97/.15);--velo:rgb(0 0 0/.55);--amb1:rgb(20 80 170/.36);--amb2:rgb(70 140 210/.13);--sobre:#111;
+--c0:#7fb0ff;--c1:#5fd38a;--c2:#ff86bd;--c3:#ffa25e;--c4:#c79bff;--c5:#4fd6d6;--c6:#ff8a80;--c7:#d6ab80;--c8:#a9adff;--c9:#b9d95a}}
+:root[data-tema=oscuro]{color-scheme:dark;--bg:#000;--sup:#1c1c1e;--el:#2c2c2e;--t1:#fff;--t2:#aeaeb2;--t3:#98989f;--sep:rgb(84 84 88/.6);--rel:rgb(118 118 128/.24);--rel2:rgb(120 120 128/.36);
+--az:#5caeff;--azs:#0071e3;--ve:#30d158;--na:#ff9f0a;--ro:#ff6961;--sel:rgb(0 113 227/.28);--selt:#7ab8ff;--linea:0 0 0 .5px rgb(255 255 255/.1);--vid:rgb(38 38 42/.8);
+--fna:rgb(255 159 10/.16);--fve:rgb(48 209 88/.15);--fro:rgb(255 105 97/.15);--velo:rgb(0 0 0/.55);--amb1:rgb(20 80 170/.36);--amb2:rgb(70 140 210/.13);--sobre:#111;
+--c0:#7fb0ff;--c1:#5fd38a;--c2:#ff86bd;--c3:#ffa25e;--c4:#c79bff;--c5:#4fd6d6;--c6:#ff8a80;--c7:#d6ab80;--c8:#a9adff;--c9:#b9d95a}
+:root[data-tema=claro]{color-scheme:light}
+*{box-sizing:border-box;margin:0}
+html{-webkit-text-size-adjust:100%;overflow-x:clip}
+body{font:400 15px/1.4 Inter,-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;color:var(--t1);background:radial-gradient(70vw 50vh at 0 0,var(--amb1),transparent 72%),radial-gradient(60vw 50vh at 100% 100%,var(--amb2),transparent 72%),var(--bg);background-attachment:fixed;min-height:100dvh;overflow-x:clip;overflow-wrap:break-word}
+button,select,input{font:inherit;color:inherit}button{border:0;background:none;cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:2.5px solid var(--azs);outline-offset:2px}
+svg.i{width:1.15em;height:1.15em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none;vertical-align:-.2em}
+.num{font-variant-numeric:tabular-nums}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.pil{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:8px 15px;border-radius:22px;background:var(--vid);box-shadow:var(--linea),0 4px 14px -6px rgb(0 0 0/.25);backdrop-filter:blur(18px) saturate(1.6);-webkit-backdrop-filter:blur(18px) saturate(1.6);font-weight:500;color:var(--az);white-space:nowrap;transition:transform .16s var(--muelle)}
+.pil:active,.btn:active,.op:active{transform:scale(.97)}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;width:100%;padding:11px 16px;border-radius:14px;background:var(--rel);color:var(--az);font-weight:600;transition:transform .16s var(--muelle)}
+.btn.p{background:var(--azs);color:#fff}.btn.ro{color:var(--ro)}.btn[disabled]{opacity:.45}
+.maq{display:flex;align-items:center;gap:8px;padding:8px 16px;font-size:13px;color:var(--t2)}.maq b{white-space:nowrap}.maq select{min-width:0;flex:0 1 auto}
+.maq b{font-weight:600}.maq .sp{flex:1}.maq select,.maq button{min-height:36px;border-radius:10px;background:var(--rel);border:0;padding:6px 10px;color:var(--t1);max-width:100%}
+.seg{display:flex;background:var(--rel);border-radius:11px;padding:2px;gap:2px}.seg button{flex:1;min-height:40px;padding:6px 14px;border-radius:9px;font-weight:500;font-size:14px;color:var(--t1)}
+.seg button[aria-pressed=true]{background:var(--el);box-shadow:0 1px 4px rgb(0 0 0/.18);font-weight:600}
+.velo{position:fixed;inset:0;z-index:40;background:var(--velo);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);opacity:0;pointer-events:none;transition:opacity .28s}
+.velo.on{opacity:1;pointer-events:auto}
+.hoja{position:fixed;z-index:41;left:0;right:0;bottom:0;max-height:88dvh;overflow:auto;overscroll-behavior:contain;background:var(--bg);border-radius:20px 20px 0 0;padding:10px 16px calc(18px + env(safe-area-inset-bottom));transform:translateY(102%);visibility:hidden;transition:transform .42s var(--muelle),visibility 0s .42s}
+.hoja.on{transform:none;visibility:visible;transition:transform .42s var(--muelle)}
+.asa{width:36px;height:5px;border-radius:3px;background:var(--rel2);margin:0 auto 8px}
+.hoja header{display:flex;align-items:center;gap:10px;margin-bottom:12px}.hoja header h2{flex:1;font-size:19px;line-height:1.25;letter-spacing:-.01em}
+@media(min-width:760px){.hoja{left:auto;right:12px;top:12px;bottom:12px;width:min(420px,46vw);max-height:none;border-radius:20px;transform:translateX(105%);padding:18px 18px 20px;box-shadow:0 20px 60px -10px rgb(0 0 0/.4)}.asa{display:none}}
+.tosta{position:fixed;z-index:60;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translate(-50%,160%);max-width:min(92vw,460px);width:max-content;padding:12px 18px;border-radius:16px;background:var(--t1);color:var(--bg);font-weight:500;transition:transform .4s var(--muelle),visibility .4s;pointer-events:none;visibility:hidden}
+.tosta.on{transform:translate(-50%,0);visibility:visible}.hoja:focus{outline:none}
+@media(prefers-reduced-motion:reduce){*{transition-duration:.01ms!important;animation:none!important}}
+@media(prefers-reduced-transparency:reduce){.pil{background:var(--sup);backdrop-filter:none}}
+
+.app{max-width:1320px;margin:0 auto;padding:4px 16px 40px}#paso{max-width:620px;margin:0 auto 14px}
+.pan{min-width:0;display:none;max-width:620px;margin:0 auto}.pan.on{display:block}.pan>.rot{display:none}
+@media(min-width:1180px){#paso{display:none}#tres{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px;align-items:start}.pan{display:block;max-width:none;margin:0}.pan>.rot{display:block;font-size:13px;font-weight:600;color:var(--t2);margin-bottom:8px}.pan+.pan{border-left:.5px solid var(--sep);padding-left:26px}}
+.cab{display:flex;align-items:center;gap:10px;margin-bottom:12px}.cab .sp{flex:1}h1{font-size:27px;letter-spacing:-.02em;line-height:1.15}.sub{color:var(--t2);margin:3px 0 14px}
+.t{background:var(--sup);border-radius:16px;box-shadow:var(--linea);margin-bottom:14px;overflow:clip}.t .l{display:flex;gap:12px;align-items:center;padding:11px 14px;border-top:.5px solid var(--sep);width:100%;text-align:left;min-height:48px}.t>.l:first-child{border-top:0}.t .l>span:first-of-type{flex:1;min-width:0}.t .l small{display:block;color:var(--t2);font-size:14px}.t .l .v{color:var(--t2);text-align:right;max-width:58%}
+h3{font-size:18px;letter-spacing:-.01em;margin:18px 0 8px}h4{font-size:13px;font-weight:600;color:var(--t2);margin:16px 4px 6px}
+.op{display:flex;width:100%;align-items:center;gap:12px;text-align:left;min-height:56px;padding:10px 14px;border-radius:14px;background:var(--sup);box-shadow:var(--linea);margin-bottom:8px;font-weight:600;transition:transform .16s var(--muelle)}.op small{display:block;font-weight:400;color:var(--t2);font-size:14px}.op span{flex:1}
+.op .ck{flex:none;width:24px;height:24px;border-radius:50%;border:2px solid var(--t3);display:grid;place-items:center;color:transparent;font-size:14px}.op.m .ck{border-radius:7px}.op[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--azs)}.op[aria-pressed=true] .ck{background:var(--azs);border-color:var(--azs);color:#fff}
+.av{border-radius:14px;padding:11px 14px;margin-bottom:14px;background:var(--fna);display:flex;gap:10px}.av svg{color:var(--na);margin-top:2px}.av.v{background:var(--fve)}.av.v svg{color:var(--ve)}.av.r{background:var(--fro)}.av.r svg{color:var(--ro)}.av.g{background:var(--rel)}.av.g svg{color:var(--t2)}.av b{display:block}
+.cama{flex:none;width:64px;min-height:50px;border-radius:12px;background:var(--rel);display:grid;place-items:center;text-align:center;font-weight:700;font-size:15px;line-height:1.2;padding:4px}.cama.e{background:var(--fna);color:var(--na);font-size:12.5px}.cama.s{background:var(--rel);color:var(--t2)}
+.fa{display:inline-flex;align-items:center;gap:5px;margin-top:5px;padding:3px 9px;border-radius:9px;background:var(--sel);color:var(--selt);font-weight:600;font-size:13px}.fa.ok{background:var(--fve);color:var(--ve)}
+.hero{display:flex;width:100%;align-items:center;gap:12px;text-align:left;background:var(--azs);color:#fff;border-radius:16px;padding:14px 16px;font-weight:600;font-size:17px;margin-bottom:10px}.hero span{flex:1}.hero small{display:block;font-weight:400;font-size:14px}
+.pro{height:5px;border-radius:3px;background:var(--rel2);margin-bottom:16px;overflow:hidden}.pro i{display:block;height:100%;background:var(--azs);border-radius:3px;transition:width .3s var(--muelle)}
+.chs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}.chs button{min-height:44px;padding:8px 15px;border-radius:22px;background:var(--sup);box-shadow:var(--linea);font-weight:500}.chs button[aria-pressed=true]{background:var(--azs);color:#fff}
+.q{text-align:center;color:var(--t2);padding:40px 10px}.q b{display:block;color:var(--t1);font-size:17px;margin-bottom:3px}.q svg{font-size:30px;margin-bottom:8px;color:var(--t3)}
+.btn+.btn{margin-top:8px}input[type=time]{min-height:48px;border-radius:12px;border:0;background:var(--sup);box-shadow:var(--linea);padding:8px 14px;font-size:17px;width:100%;margin:6px 0 14px}
+@media(max-width:480px){.maq b{display:none}}
+</style></head><body>
+<div class="maq"><b>Maqueta C</b><select id="caso" aria-label="Caso"></select><span class="sp"></span><button onclick="tema()">Tema</button></div>
+<main class="app"><div class="seg" id="paso" role="group" aria-label="Recorrido"><button data-p="1">Cierre</button><button data-p="2">Bitácora</button><button data-p="3">Completar</button></div>
+<div id="tres"><section class="pan" id="p1"></section><section class="pan" id="p2"></section><section class="pan" id="p3"></section></div></main>
+<div class="velo"></div><section class="hoja" id="hj" role="dialog" aria-modal="true" aria-label="Confirmar"></section><div class="tosta" role="status"></div>
+<script>
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const IC={at:'<path d="m15 5-7 7 7 7"/>',ad:'<path d="m9 5 7 7-7 7"/>',ab:'<path d="m5 9 7 7 7-7"/>',x:'<path d="M6 6l12 12M18 6 6 18"/>',ok:'<path d="m5 12.5 4.5 4.5L19 7.5"/>',fil:'<path d="M4 7h16M7 12h10M10 17h4"/>',cama:'<path d="M3 18V7M3 14h18v4M21 14v-2a3 3 0 0 0-3-3h-7v5"/><circle cx="7" cy="10.5" r="1.6"/>',cita:'<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/>',rel:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',al:'<path d="M12 4 2.8 19.5h18.4z"/><path d="M12 10v4M12 16.8v.2"/>',no:'<circle cx="12" cy="12" r="8.5"/><path d="m6.5 6.5 11 11"/>',imp:'<path d="M7 9V4h10v5M7 17H4v-6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v6h-3"/><path d="M7 14h10v6H7z"/>',casa:'<path d="M4 11 12 4l8 7v9H4zM10 20v-6h4v6"/>',info:'<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8v.2"/>',des:'<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',luna:'<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/>',mas:'<path d="M12 5v14M5 12h14"/>',tab:'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M4 10h16M10 10v10"/>'};
+const ic=n=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${IC[n]}</svg>`;
+const DS=['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'],DL=['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+const fd=f=>new Date(f+'T12:00:00Z'),dc=f=>`${DS[fd(f).getUTCDay()]} ${+f.slice(8)}`,dl=f=>`${DL[fd(f).getUTCDay()]} ${+f.slice(8)} de enero`;
+const finde=f=>[0,6].includes(fd(f).getUTCDay());
+const TA=(t,f)=>finde(f)?{M:'Mañana',V:'Tarde',N:'Noche'}[t]:{M:'TM',V:'TV',N:'TN'}[t],TN=(t,f)=>f&&finde(f)?{M:'Mañana',V:'Tarde',N:'Noche'}[t]:{M:'Matutino',V:'Vespertino',N:'Nocturno'}[t];
+const dur=m=>[m>=60?`${Math.floor(m/60)} h`:'',m%60?`${m%60} min`:''].filter(Boolean).join(' ');
+let tt;function tosta(t){const e=$('.tosta');e.textContent=t;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),2600)}
+function tema(){const r=document.documentElement,o=r.dataset.tema||(matchMedia('(prefers-color-scheme:dark)').matches?'oscuro':'claro');r.dataset.tema=o==='oscuro'?'claro':'oscuro'}
+let _f=null;
+function abrir(id){_f=document.activeElement;$$('.hoja.on').forEach(h=>h.classList.remove('on'));$('#'+id).classList.add('on');$('.velo').classList.add('on');const h=$('#'+id);h.tabIndex=-1;h.scrollTop=0;setTimeout(()=>h.focus({preventScroll:true}),60)}
+function cerrar(){$$('.hoja.on').forEach(h=>h.classList.remove('on'));$('.velo')?.classList.remove('on');_f?.isConnected&&_f.focus({preventScroll:true})}
+addEventListener('keydown',e=>e.key==='Escape'&&cerrar());addEventListener('click',e=>{if(e.target.matches('.velo')||e.target.closest('[data-c]'))cerrar()});
+
+const R={n:'Ramón Poot Cen',e:63,s:'Hombre',nss:'9900374247',ag:'1M1963OR',dx:'Coxartrosis primaria derecha',c10:'M16.1',cx:'Artroplastia total de cadera derecha no cementada',c9:'81.51',md:'Dra. Lucía Sabido Peón',lado:'Derecho'};
+const T={n:'Norma Balam Itzá',e:49,s:'Mujer',nss:'9900372192',ag:'2F1977OR',dx:'Síndrome del túnel del carpo derecho',c10:'G56.0',cx:'Liberación de túnel del carpo derecho',c9:'04.43',md:'Dra. Lucía Sabido Peón',lado:'Derecho'};
+const CASOS=[
+{t:'1. Con ingreso',p:R,ruta:'int'},{t:'2. Ambulatoria',p:T,ruta:'casa'},{t:'3. Era ambulatoria y se queda',p:T,ruta:'casa',d:'int'},{t:'4. Era con ingreso y se va',p:R,ruta:'int',d:'casa'},
+{t:'5. Ya estaba internado aquí',p:R,ruta:'int',esta:'aqui'},{t:'6. Internado en otro servicio',p:R,ruta:'int',esta:'otro'},{t:'7. Falleció en quirófano',p:R,ruta:'int',d:'def'},{t:'8. Se suspendió',p:R,ruta:'int',susp:1},
+{t:'9. Anular el cierre, nadie lo tocó',p:R,ruta:'int',hecho:1},{t:'10. Anular el cierre, ya con cama',p:R,ruta:'int',hecho:1,cama:'312'}];
+let k,st,vista=1;const FALTAN=[['lado','Lado'],['cron','Enfermedades crónicas'],['aler','Alergias'],['anti','Anticoagulante'],['foto','Imagen de la lesión']];
+const faltan=()=>FALTAN.filter(f=>st.r[f[0]]==null);
+function iniciar(i){k=CASOS[i];st={d:k.d||k.ruta,como:'evo',ok:!!k.hecho,ing:k.hecho?1:0,r:k.cama?{lado:'Derecho',cron:['Hipertensión']}:{},cama:k.cama||null,emb:null,sale:null,anulado:0,ml:200};vista=1;pinta()}
+const li=(a,b,c)=>`<div class="l"><span>${a}${b?`<small>${b}</small>`:''}</span>${c?`<span class="v">${c}</span>`:''}</div>`;
+const op=(v,t,s,on,at,m)=>`<button class="op ${m?'m':''}" ${at}="${v}" aria-pressed="${on}"><i class="ck">${ic('ok')}</i><span>${t}${s?`<small>${s}</small>`:''}</span></button>`;
+const av=(c,i,b,t)=>`<div class="av ${c}">${ic(i)}<span><b>${b}</b>${t||''}</span></div>`;
+const pac=()=>`<h1>${k.p.n}</h1><p class="sub">${k.p.e} años · ${k.p.cx}</p>`;
+function p1(){const c=`<p class="rot">1. Quirófano: cerrar la cirugía</p><div class="cab"><button class="pil" onclick="tosta('Regresa a Mi servicio')">${ic('at')}Mi servicio</button></div>${pac()}`;
+if(st.anulado)return c+av('g','des','Cierre anulado','La cirugía vuelve a estar por cerrar.')+`<button class="btn p" onclick="reabrir()">Cerrar de nuevo</button>`;
+if(st.ok)return c+hecho();
+if(k.susp)return c+`<h3>¿Se operó?</h3>${op('s','Sí','',false,'data-x')}${op('n','No se operó','Se suspendió',true,'data-x')}<div class="t">${li('Causa','Recursos del hospital','Falta de tiempo quirúrgico')}</div><button class="btn p" onclick="guardar()">Guardar</button>`;
+let h=c+`<div class="t">${li('¿Se operó?','','Sí')}${li('Cirugía planeada','','Sí, la misma')}${li('Complicaciones','',k.d==='def'?'Paro cardiorrespiratorio':'No')}${li('Sangrado','',st.ml+' ml')}${li('Entrada y salida','','08:05 a 10:40')}${li('Herida','','Limpia')}</div>`;
+if(k.esta==='aqui')h+=av('','cama','Ya está internado, cama 308','La cirugía se liga a ese ingreso. No se crea otro.')+`<h3>¿Cómo sale?</h3>${[['evo','En evolución'],['pre','Prealta, 24 horas'],['alta','Alta, se va hoy']].map(x=>op(x[0],x[1],'',st.sale===x[0],'data-sale')).join('')}`;
+else if(k.esta==='otro')h+=av('','info','Está internado en Medicina Interna, cama 214','Aquí no se crea otro ingreso. La cirugía queda cerrada y Piso recibe el aviso para decidir quién lo lleva.');
+else{h+=`<h3>¿A dónde va?</h3>`+op('int','Se queda internado','Entra a la bitácora y espera cama',st.d==='int','data-d')+(st.d==='int'?`<div class="seg" style="margin:0 0 8px" role="group" aria-label="Cómo sale"><button data-como="evo" aria-pressed="${st.como==='evo'}">En evolución</button><button data-como="pre" aria-pressed="${st.como==='pre'}">Prealta, 24 h</button></div>`:'')+op('casa','Se va a casa','No genera ingreso',st.d==='casa','data-d')+op('def','Falleció','',st.d==='def','data-d')+(st.d!==k.ruta&&st.d!=='def'?`<p class="sub" style="margin:4px 4px 12px">La solicitud decía «${k.ruta==='int'?'con ingreso':'ambulatoria'}».</p>`:'')}
+return h+`<button class="btn p" onclick="guardar()" ${k.esta==='aqui'&&!st.sale?'disabled':''}>Guardar</button>${k.esta==='aqui'&&!st.sale?'<p class="sub" style="text-align:center;margin-top:8px">Falta: ¿Cómo sale?</p>':''}`}
+function hecho(){const an=k.susp?'':`<button class="btn" onclick="corregir()">Corregir un dato</button><button class="btn ro" onclick="anular()">Anular cierre</button>`;
+if(k.susp)return av('','no','Cirugía suspendida','Falta de tiempo quirúrgico. Vuelve a «Suspendidas» para darle otra fecha. No generó ingreso.');
+if(k.esta==='aqui')return av('v','ok','Cirugía cerrada','Quedó ligada a su ingreso, cama 308.')+an;
+if(k.esta==='otro')return av('v','ok','Cirugía cerrada','No se creó ingreso: sigue en Medicina Interna, cama 214.')+an;
+if(st.d==='def')return av('g','ok','Cirugía cerrada','Defunción registrada a las '+(st.hora||'10:32')+'.')+an;
+if(st.d==='casa')return av('v','ok','Cirugía cerrada','Se va a casa. No generó ingreso.')+`<button class="btn" onclick="cambiar('int')">Se quedó internado</button>`+an;
+return av('v','ok','Cirugía cerrada','Ya está en la bitácora.')+`<div class="t">${li('Lugar','',st.cama?'Cama '+st.cama:'Recuperación, espera cama')}${li('Desde','','10:40')}${li('Médico tratante','',k.p.md)}${li('Por completar en Piso','',faltan().length?faltan().length+' datos':'Nada')}</div><button class="btn p" onclick="ir(2)">Ver en la bitácora</button><button class="btn" onclick="cambiar('casa')">No se quedó, se fue a casa</button>`+an}
+const OT=[['306','Kevin Cauich May','27 a · 3 días','Fractura diafisaria de fémur derecho'],['322','Amalia Can Chan','88 a · 2 días','Fractura intertrocantérica izquierda, inestable'],['301','Esteban Cab Puc','36 a · 1 día','Fractura de clavícula derecha, desplazada']];
+const rot=(a,b,c,d,x='',at='')=>`<${at?'button':'div'} class="l" ${at}>${a}<span><b>${b}</b><small>${c}</small><small>${d}</small>${x}</span>${at?ic('ad'):''}</${at?'button':'div'}>`;
+function p2(){let g='',otros=OT.map(o=>rot(`<span class="cama" style="flex:none">${o[0]}</span>`,...o.slice(1)).replace('<span class="cama"','<i class="cama" style="font-style:normal"').replace(`${o[0]}</span>`,`${o[0]}</i>`)).join('');
+const c=`<p class="rot">2. Piso: la bitácora</p><div class="cab"><button class="pil" onclick="tosta('Regresa a Hoy en el piso')">${ic('at')}Hoy</button></div><h1>Censo</h1>`;let n=OT.length,nota='';
+if(st.ing){n++;const f=faltan().length;g=`<h4>${f?'Por completar':'Recién llegado de quirófano'}</h4><div class="t">${rot(`<i class="cama ${st.cama?'':'e'}" style="font-style:normal">${st.cama||'Recup.<br>20 min'}</i>`,k.p.n,`${k.p.e} a · ${st.como==='pre'?'Prealta, 24 h':'En evolución, vigilancia posquirúrgica'}`,'Operado hoy: '+k.p.cx,`<i class="fa ${f?'':'ok'}" style="font-style:normal">${f?`Faltan ${f} datos`:'Completo'}</i>`,'onclick="ficha()"')}</div>`}
+else if(k.esta==='aqui'){n++;otros=rot(`<i class="cama" style="font-style:normal">308</i>`,k.p.n,`${k.p.e} a · 2 días`,st.ok?'Operado hoy: '+k.p.cx:k.p.dx,st.ok?`<i class="fa ok" style="font-style:normal">Mismo ingreso</i>`:'')+otros}
+else if(st.ok&&k.esta==='otro')nota=av('','info',k.p.n+' se operó y está en Medicina Interna','Cama 214. ¿Quién lo lleva?')+`<button class="btn" style="margin-bottom:14px" onclick="tosta('Abre el ingreso «De otro servicio» con sus datos')">Resolver</button>`;
+else if(st.ok&&st.d==='def'&&!k.susp)g=`<h4>Egresos de hoy</h4><div class="t">${rot(`<i class="cama s" style="font-style:normal">—</i>`,k.p.n,`${k.p.e} a · Defunción en quirófano, ${st.hora||'10:32'}`,k.p.cx)}</div>`;
+else if(st.ok&&!k.susp)nota=av('g','casa',k.p.n+' no ingresó','Se fue a casa después de su cirugía.');else if(st.anulado)nota=av('g','des','El ingreso se retiró con el cierre','No cuenta en la estadística.');else if(st.ok&&k.susp)nota=av('g','no','Sin cambios en el censo','La cirugía se suspendió.');
+return c+`<p class="sub">Traumatología y Ortopedia · ${n} pacientes</p>${nota}${g}<h4>Internados</h4><div class="t">${otros}</div>`}
+const trajo=()=>`<h4>Ya lo trajo Quirófano</h4><div class="t">${li('Diagnóstico','',`${k.p.dx} (${k.p.c10})`)}${li('Operado hoy','',`${k.p.cx} (${k.p.c9})`)}${li('Sangrado','',st.ml+' ml')}${li('Médico tratante','',k.p.md)}${li('Afiliación y agregado','',`${k.p.nss} · ${k.p.ag}`)}${li('Ingresó','','Hoy, 10:40')}</div>`;
+function p3(){const c='<p class="rot">3. Piso: completar solo lo que falta</p>';if(!st.ing)return c+`<div class="cab"><button class="pil" onclick="ir(2)">${ic('at')}Censo</button></div><div class="q">${ic('ok')}<b>Nada que completar</b>${k.esta==='aqui'?'Sus datos ya estaban en su ingreso.':st.ok||st.anulado?'Este paciente no generó un ingreso nuevo.':'Aparece al guardar el cierre.'}</div>`;
+const f=faltan();if(st.emb!=null)return c+paso(st.emb);
+return c+`<div class="cab"><button class="pil" onclick="ir(2)">${ic('at')}Censo</button></div>${pac()}${f.length?`<button class="hero" onclick="emb('${f[0][0]}')"><span>Completar ingreso, faltan ${f.length}<small>${f.map(x=>x[1]).join(', ')}</small></span>${ic('ad')}</button>`:av('v','ok','Ingreso completo','')}
+${st.cama?`<div class="t">${li('Cama','',st.cama)}</div>`:`<button class="btn" onclick="cama()">${ic('cama')}Asignar cama</button>`}
+${Object.keys(st.r).length?`<h4>Completado en Piso</h4><div class="t">${FALTAN.filter(x=>st.r[x[0]]!=null).map(x=>`<button class="l" onclick="emb('${x[0]}')"><span>${x[1]}</span><span class="v">${[].concat(st.r[x[0]]).join(', ')}</span>${ic('ad')}</button>`).join('')}</div>`:''}${trajo()}`}
+const Q={lado:['¿De qué lado?',['Derecho','Izquierdo','Bilateral']],cron:['¿Tiene enfermedades crónicas?',['Ninguna','Hipertensión','Diabetes','Tiroides','Cardiopatía','Otra']],aler:['¿Es alérgico a algo?',['Ninguna','Penicilina','AINE','Yodo','Látex','Otra']],anti:['¿Toma anticoagulante?',['No','Ácido acetilsalicílico','Clopidogrel','Warfarina','Otro']],foto:['Imagen de la lesión',['Agregar fotos','No tiene estudio']]};
+function paso(q){const i=FALTAN.findIndex(x=>x[0]===q),m=q==='cron'||q==='aler',v=[].concat(st.tmp||[]);
+return `<div class="cab"><button class="pil" onclick="atras()">${ic('at')}Atrás</button><span class="sp"></span><button class="pil" onclick="st.emb=null;pinta()">Seguir después</button></div><div class="pro"><i style="width:${(FALTAN.length-faltan().length)/FALTAN.length*100}%"></i></div><h1>${Q[q][0]}</h1><p class="sub">${q==='lado'?`Quirófano escribió «${k.p.dx}». Confírmalo.`:q==='foto'?'Radiografía, tomografía o resonancia de antes de operar.':k.p.n}</p>${Q[q][1].map(o=>op(o,o,'',v.includes(o),'data-r',m)).join('')}${m?`<button class="btn p" onclick="resp()" ${v.length?'':'disabled'}>Continuar</button>`:''}`}
+function emb(q){st.emb=q;st.tmp=st.r[q]??null;pinta();scrollTo(0,0)}
+function atras(){const i=FALTAN.findIndex(x=>x[0]===st.emb);i?emb(FALTAN[i-1][0]):(st.emb=null,pinta())}
+function resp(v){if(v)st.tmp=v;st.r[st.emb]=st.tmp;const f=faltan();st.emb=null;if(f.length)emb(f[0][0]);else{pinta();tosta('Ingreso completo')}}
+function ir(n){vista=n;pinta();scrollTo(0,0)}function ficha(){st.emb=null;ir(3)}
+function guardar(){if(st.d==='def'&&!st.hora&&!k.susp&&!k.esta)return hoja('Registrar la defunción',`<label for="hd">Hora de la defunción</label><input id="hd" type="time" value="10:32"><p class="sub">Entra y egresa en el mismo acto. No ocupa cama.</p><button class="btn p" onclick="st.hora=$('#hd').value;cerrar();guardar()">Registrar</button>`);
+st.ok=1;st.ing=!k.susp&&!k.esta&&st.d==='int'?1:0;pinta();scrollTo(0,0)}
+function reabrir(){st.anulado=0;st.ok=0;st.ing=0;st.cama=null;st.r={};st.hora=null;pinta()}
+function hoja(t,h){$('#hj').innerHTML=`<div class="asa"></div><header><h2>${t}</h2><button class="pil" data-c>Cancelar</button></header>${h}`;abrir('hj')}
+const tocado=()=>st.ing&&(st.cama||Object.keys(st.r).length);
+function bloqueado(t){hoja(t,av('','al','Piso ya trabajó en este ingreso',`${st.cama?'Tiene la cama '+st.cama+'. ':''}${Object.keys(st.r).length?'Ya le completaron datos. ':''}`)+`<p class="sub">Primero lo resuelve Piso: si se fue, se egresa; si fue un error, lo retira el jefe.</p><button class="btn p" onclick="cerrar();ficha()">Ir a su ingreso</button>`)}
+function anular(){if(tocado())return bloqueado('No se puede anular todavía');hoja('¿Anular el cierre?',`<p class="sub">${st.ing?'También se retira su ingreso, que nadie ha tocado.':'La cirugía vuelve a estar por cerrar.'}</p><button class="btn ro" onclick="cerrar();st.anulado=1;st.ok=0;st.ing=0;pinta()">Anular cierre</button>`)}
+function cambiar(d){if(d==='casa'&&tocado())return bloqueado('Ya está ingresado');st.d=d;st.ing=d==='int'?1:0;pinta();tosta(d==='int'?'Entró a la bitácora, espera cama':'Se retiró el ingreso')}
+function corregir(){hoja('Corregir el sangrado',`<p class="sub">Piso ve el dato corregido. El ingreso no cambia.</p><div class="chs">${[50,100,200,300,500].map(m=>`<button data-ml="${m}" aria-pressed="${m===st.ml}">${m} ml</button>`).join('')}</div>`)}
+function cama(){hoja('Asignar cama',`<div class="chs">${['305','309','312','318'].map(c=>`<button data-cama="${c}">${c}</button>`).join('')}</div>`)}
+function pinta(){$('#p1').innerHTML=p1();$('#p2').innerHTML=p2();$('#p3').innerHTML=p3();$$('.pan').forEach((p,i)=>p.classList.toggle('on',i+1===vista));$$('#paso button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.p===vista))}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;if(d.p)ir(+d.p);else if(d.d){st.d=d.d;pinta()}else if(d.como){st.como=d.como;pinta()}else if(d.sale){st.sale=d.sale;pinta()}else if(d.ml){st.ml=+d.ml;cerrar();pinta();tosta('Corregido: '+d.ml+' ml')}else if(d.cama){st.cama=d.cama;cerrar();pinta();tosta('Cama '+d.cama)}
+else if(d.r){if(st.emb==='cron'||st.emb==='aler'){let v=[].concat(st.tmp||[]);const n='Ninguna';if(d.r===n)v=v.includes(n)?[]:[n];else{v=v.filter(x=>x!==n);v=v.includes(d.r)?v.filter(x=>x!==d.r):[...v,d.r]}st.tmp=v;pinta()}else resp(d.r)}});
+$('#caso').innerHTML=CASOS.map((c,i)=>`<option value="${i}">${c.t}</option>`).join('');$('#caso').onchange=e=>{iniciar(+e.target.value);scrollTo(0,0)};iniciar(0);
+</script></body></html>
