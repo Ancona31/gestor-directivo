@@ -66,8 +66,10 @@ import { RanuraRequisitos } from "./RanuraRequisitos";
 import { MesaTelefono } from "./telefono/MesaTelefono";
 import {
   claveTurno,
+  diaCortoTitulo,
   duracionDeTomada,
   duracionTexto,
+  evaluarSoltar,
   mapaServicios,
   pacienteCorto,
   plural,
@@ -79,7 +81,15 @@ import { VistaDia } from "./VistaDia";
 import { VistaMes } from "./VistaMes";
 import { VistaSemana } from "./VistaSemana";
 import { VistaTodos } from "./VistaTodos";
+import { CapaArrastre } from "../mi-servicio/arrastre/CapaArrastre";
+import {
+  useArrastreMs,
+  type DestinoArrastreMs,
+  type OrigenArrastreMs,
+} from "../mi-servicio/arrastre/useArrastreMs";
 import "./mesa.css";
+// La copia que sigue al puntero y las marcas de los destinos son las de «Mi servicio».
+import "../mi-servicio/mi-servicio.css";
 
 export interface PropsMesa {
   lectura: LecturaMesa;
@@ -175,6 +185,9 @@ function MesaEscritorio({
     diaInicial && lectura.dias.includes(diaInicial) ? diaInicial : (lectura.dias[0] ?? hoy),
   );
   const [tomada, setTomada] = useState<Tomada | null>(null);
+  const [arrastrada, setArrastrada] = useState<Tomada | null>(null);
+  const [moviendo, setMoviendo] = useState<string | null>(null);
+  const copia = useRef<HTMLDivElement>(null);
   const [hoja, setHoja] = useState<HojaMesa | null>(null);
   const [paso, setPaso] = useState(2);
   const [servicioEnTurno, setServicioEnTurno] = useState<string | null>(null);
@@ -208,6 +221,12 @@ function MesaEscritorio({
     setPedida({ vista: vistaInicial, dia: diaInicial });
     setVista(vistaInicial === "todos" && !moderador ? "semana" : vistaInicial);
     if (diaInicial && lectura.dias.includes(diaInicial)) setDia(diaInicial);
+  }
+  // Llegó la mesa con el cambio: lo que se soltó ya está en su lugar.
+  const [leida, setLeida] = useState(lectura);
+  if (leida !== lectura) {
+    setLeida(lectura);
+    setMoviendo(null);
   }
   // La lectura cambió (otra semana, o en vivo): lo tomado y el borrador ya no valen.
   const lunes = lectura.lunes;
@@ -256,6 +275,12 @@ function MesaEscritorio({
     }
     return out;
   }, [lectura, mapaBorrador]);
+
+  const cirugiaDe = (id: string): CirugiaMesa | null => {
+    for (const t of lectura.turnos)
+      for (const e of t.espacios) if (e.cirugia?.programacionId === id) return e.cirugia;
+    return lectura.fueraDeTurno.find((c) => c.programacionId === id) ?? null;
+  };
 
   const refrescar = useCallback(() => iniciar(() => router.refresh()), [router]);
   const avisar = useCallback(
@@ -370,7 +395,11 @@ function MesaEscritorio({
       if (mes && vistaInicial === "mes") {
         setVista("mes");
         recordar({ vista: "mes", mes: mesVisto });
-      } else router.push(url({ vista: "mes", mes: inicioDeMes(dia), semana: lectura.lunes }));
+      } else {
+        // Se abre al momento y dice que carga: la lectura del mes puede tardar.
+        setVista("mes");
+        router.push(url({ vista: "mes", mes: inicioDeMes(dia), semana: lectura.lunes }));
+      }
       return;
     }
     setVista(v);
@@ -386,22 +415,19 @@ function MesaEscritorio({
     else router.push(url({ vista, semana: sumarDias(lectura.lunes, 7 * sentido) }));
   };
 
-  const tocarEspacio = useCallback(
-    (t: TurnoMesa, espacio: number, extra: boolean) => {
-      if (!tomada) {
-        setHoja({ tipo: "cola", turno: t, espacio, extra });
-        return;
-      }
+  /** Poner lo tomado (o lo arrastrado) en ese espacio: el mismo camino y las mismas revisiones. */
+  const colocar = useCallback(
+    async (tomada: Tomada, t: TurnoMesa, espacio: number): Promise<boolean> => {
       const r = revisarLugar(lectura, t, espacio, tomada);
       if (!r.valido) {
         avisar(r.motivo ?? "No se puede poner aquí");
-        return;
+        return false;
       }
       if (!r.cabe && !moderador) {
         avisar(
           `No cabe: terminaría a las ${hhmm(r.terminaMin - 1)}; quedan ${duracionTexto(t.quedanMin)} en este turno`,
         );
-        return;
+        return false;
       }
       const lugar = {
         salaId: t.salaId,
@@ -411,7 +437,12 @@ function MesaEscritorio({
         completo: tomada.completo,
       };
       const s = servicios.get(servicioDeTomada(tomada));
-      const exito = `${s?.abreviatura ?? ""} · ${salas.get(t.salaId)?.nombre ?? ""}`;
+      // Con la junta cerrada, lo del jefe queda por autorizar (lo del moderador entra directo).
+      const porAutorizar = permisosMesa(lectura.fase, lectura.rol, {
+        esSuyo: true,
+        turnoDeSuServicio: false,
+      }).extemporaneo;
+      const exito = `${s?.abreviatura ?? ""} · ${salas.get(t.salaId)?.nombre ?? ""}${porAutorizar ? " · queda por autorizar" : ""}`;
       const x = tomada;
       const correr =
         x.tipo === "cola"
@@ -430,15 +461,99 @@ function MesaEscritorio({
                 lugar,
                 forzar,
               });
-      void ejecutar(() => correr(false), { exito, conForzar: correr }).then((ok) => {
+      return ejecutar(() => correr(false), { exito, conForzar: correr });
+    },
+    [lectura, moderador, servicios, salas, avisar, ejecutar],
+  );
+  const tocarEspacio = useCallback(
+    (t: TurnoMesa, espacio: number, extra: boolean) => {
+      if (!tomada) {
+        setHoja({ tipo: "cola", turno: t, espacio, extra });
+        return;
+      }
+      void colocar(tomada, t, espacio).then((ok) => {
         if (ok) {
           setTomada(null);
           setReabrir(false);
         }
       });
     },
-    [tomada, lectura, moderador, servicios, salas, avisar, ejecutar],
+    [tomada, colocar],
   );
+
+  // ── Arrastrar una cirugía a otro lugar (el motor de «Mi servicio»; las reglas son las de tocar) ──
+  const cirugiaArrastrada = (o: OrigenArrastreMs): Tomada | null => {
+    const c = o.tipo === "chip" ? cirugiaDe(o.programacionId) : null;
+    return c ? { tipo: "mover", cirugia: c, completo: c.turnoCompleto } : null;
+  };
+  const lugarDe = (d: DestinoArrastreMs) => {
+    if (d.tipo !== "espacio") return null;
+    const [salaId, fecha, turno, espacio] = d.clave.split("|");
+    if (salaId === "dia") return { dia: fecha };
+    return {
+      turno: turnos.get(`${salaId}|${fecha}|${turno}`),
+      espacio: Number(espacio),
+      propuesta: !!mapaBorrador.get(`${salaId}|${fecha}|${turno}`)?.has(Number(espacio)),
+    };
+  };
+  // Mantener la cirugía sobre otro día (vista Día) lo abre sin soltarla.
+  const esperaDia = useRef<{ fecha: string; reloj: number } | null>(null);
+  const olvidarDia = () => {
+    if (esperaDia.current) window.clearTimeout(esperaDia.current.reloj);
+    esperaDia.current = null;
+  };
+  const esperarDia = (fecha: string) => {
+    if (esperaDia.current?.fecha === fecha) return;
+    olvidarDia();
+    const reloj = window.setTimeout(() => {
+      esperaDia.current = null;
+      const encima = document.querySelector(
+        `[data-ms-encima][data-ms-soltar="espacio|dia|${fecha}|-|0"]`,
+      );
+      if (encima && document.body.hasAttribute("data-ms-arrastrando")) irADia(fecha);
+    }, 600);
+    esperaDia.current = { fecha, reloj };
+  };
+  const evaluar = (o: OrigenArrastreMs, d: DestinoArrastreMs) => {
+    const x = cirugiaArrastrada(o);
+    const l = lugarDe(d);
+    if (!x || !l) return { ok: false, mensaje: "No se puede poner aquí" };
+    if (l.dia !== undefined) {
+      if (l.dia === dia) return { ok: false, mensaje: "Suelta en un espacio de este día" };
+      esperarDia(l.dia);
+      return {
+        ok: false,
+        mensaje: `Mantenla aquí para abrir el ${diaCortoTitulo(l.dia).toLowerCase()}`,
+      };
+    }
+    olvidarDia();
+    if (l.propuesta) return { ok: false, mensaje: "Ahí hay una propuesta sin enviar" };
+    return evaluarSoltar(lectura, l.turno, l.espacio, x, hoy);
+  };
+  useArrastreMs({
+    habilitado:
+      (moderador || lectura.rol === "jefe") && (vista === "semana" || vista === "dia") && !ocupado,
+    copia,
+    alIniciar: (o) => {
+      setTomada(null);
+      setArrastrada(cirugiaArrastrada(o));
+    },
+    evaluar,
+    alSoltar: (o, d) => {
+      const x = cirugiaArrastrada(o);
+      const l = lugarDe(d);
+      if (x?.tipo !== "mover" || !l?.turno) return;
+      setMoviendo(x.cirugia.programacionId);
+      void colocar(x, l.turno, l.espacio).then((ok) => {
+        if (!ok) setMoviendo(null);
+      });
+    },
+    alRechazar: (_o, e) => avisar(e.mensaje),
+    alTerminar: () => {
+      olvidarDia();
+      setArrastrada(null);
+    },
+  });
 
   const proponer = useCallback(
     (sh: string) => {
@@ -490,7 +605,8 @@ function MesaEscritorio({
     salas,
     turnos,
     borrador: mapaBorrador,
-    tomada,
+    tomada: tomada ?? arrastrada,
+    moviendo,
     resaltar,
     moderador,
     servicioEnTurno,
@@ -542,19 +658,23 @@ function MesaEscritorio({
 
   const pendientes = pendientesDeBandeja(contexto);
   const tieneIzq = moderador || lectura.rol === "jefe";
-  const cirugiaDe = (id: string): CirugiaMesa | null => {
-    for (const t of lectura.turnos)
-      for (const e of t.espacios) if (e.cirugia?.programacionId === id) return e.cirugia;
-    return lectura.fueraDeTurno.find((c) => c.programacionId === id) ?? null;
-  };
 
   let cuerpo: ReactNode;
   if (vista === "dia") cuerpo = <VistaDia dia={dia} />;
   else if (vista === "mes")
-    cuerpo = mes ? (
+    cuerpo = mes?.length ? (
       <VistaMes mes={mes} mesInicio={mesVisto} />
+    ) : mes && vistaInicial === "mes" ? (
+      <div className="mesa-calma" role="alert">
+        <p>No se pudo leer el mes.</p>
+        <Boton tamano="compacto" variante="gris" onClick={refrescar}>
+          Volver a intentar
+        </Boton>
+      </div>
     ) : (
-      <p className="mesa-calma">Cargando el mes…</p>
+      <p className="mesa-calma" role="status">
+        Cargando el mes…
+      </p>
     );
   else if (vista === "todos") cuerpo = <VistaTodos />;
   else if (vista === "compromisos")
@@ -589,7 +709,7 @@ function MesaEscritorio({
       <div
         ref={raiz}
         className="mesa"
-        data-sosteniendo={tomada ? "" : undefined}
+        data-sosteniendo={tomada || arrastrada ? "" : undefined}
         data-mesa
         data-rol={lectura.rol}
         data-modo-panel={ancho > 0 ? modo : undefined}
@@ -722,7 +842,12 @@ function MesaEscritorio({
               alEnviar={() => void enviarBorrador()}
               contexto={contexto}
             />
-            <div className="mesa-lienzo mesa-scroll" data-mesa-lienzo data-vista={vista}>
+            <div
+              className="mesa-lienzo mesa-scroll"
+              data-mesa-lienzo
+              data-ms-desplaza=""
+              data-vista={vista}
+            >
               {cuerpo}
             </div>
           </section>
@@ -794,10 +919,21 @@ function MesaEscritorio({
           duracion={3200}
           posicion="pantalla"
         />
+        <CapaArrastre
+          ref={copia}
+          titulo={arrastrada ? tituloDe(arrastrada, servicios) : ""}
+          sub={arrastrada ? `${duracionTexto(duracionDeTomada(arrastrada))} de sala` : ""}
+        />
         <Pistas />
       </div>
     </Contexto.Provider>
   );
+}
+
+/** «URO · R.C.P. · 67 a»: lo que dice la copia que sigue al puntero. */
+function tituloDe(x: Tomada, servicios: ContextoMesa["servicios"]): string {
+  const p = x.tipo === "cola" ? x.item.paciente : x.cirugia.paciente;
+  return `${servicios.get(servicioDeTomada(x))?.abreviatura ?? "Cirugía"} · ${pacienteCorto(p)}`;
 }
 
 /** Fijar, plegar o cerrar el panel de la izquierda (van en el encabezado de cada panel). */
