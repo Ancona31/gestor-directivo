@@ -89,7 +89,11 @@ async function pacienteListo(e: Escenario, nombre: string, cama: string): Promis
   return uuid(estanciaId);
 }
 
-/** Lo programa como app.fn_programar (sala, inicio = expresión SQL, 2 h). */
+/**
+ * Lo programa como app.fn_programar (sala, inicio = expresión SQL, 2 h). Entre el nocturno (acaba a
+ * las 07:00) y el matutino (abre a las 07:30) no hay turno, y la vista Día acomoda por turno: si la
+ * hora relativa cae a las 07:00 (correr de 10:00 a 10:59 con «hace 3 horas»), empieza una hora antes.
+ */
 function programar(e: Escenario, estanciaId: string, inicio: string) {
   const cirugia = uuid(
     psql(`insert into public.cirugias (unidad_id, servicio_id, paciente_id, estancia_id, origen, estado,
@@ -100,7 +104,9 @@ function programar(e: Escenario, estanciaId: string, inicio: string) {
           returning id`),
   );
   const dia = fecha(
-    psql(`with i as (select date_trunc('hour', ${inicio}) as t),
+    psql(`with h as (select date_trunc('hour', ${inicio}) as t),
+               i as (select case when x.turno is null then h.t - interval '1 hour' else h.t end as t
+                       from h, app.quirofano_ubicar('${e.unidadId}', h.t) x),
                u as (select x.* from i, app.quirofano_ubicar('${e.unidadId}', i.t) x),
                p as (insert into public.programaciones_quirofano (unidad_id, servicio_id, servicio_hospital_id,
                                                                   sala_id, fecha, turno, inicio, fin, cirugia_id, estado)
