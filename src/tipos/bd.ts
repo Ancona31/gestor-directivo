@@ -1638,7 +1638,7 @@ export type Database = {
 { Args: { "p_motivo"?: string,"p_programacion": string,"p_version"?: number }; Returns: Json
                            },
 "fn_destino_tras_cirugia":
-{ Args: { "p_cirugia": string,"p_complemento"?: string,"p_destino": string,"p_tratante"?: string }; Returns: Json
+{ Args: { "p_cirugia": string,"p_complemento"?: string,"p_destino": string }; Returns: Json
                            },
 "fn_detener_programar":
 { Args: { "p_clave_idempotencia"?: string,"p_motivo": string,"p_pendiente": string,"p_texto"?: string }; Returns: Json
@@ -2695,7 +2695,7 @@ export type Database = {
 { Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']>,"e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: string
                            },
 "ingreso_tras_cirugia":
-{ Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']>,"p_complemento"?: string,"p_tratante"?: string }; Returns: Database["public"]['Tables']["cirugias"]['Row']
+{ Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']>,"p_complemento"?: string }; Returns: Database["public"]['Tables']["cirugias"]['Row']
                           SetofOptions: {
         from: "*"
         to: "cirugias"
@@ -5437,14 +5437,14 @@ isOneToOne: false
                   ]
                 },"cirugia_cierres_anulados": {
                   Row: {
-                    "anulado_en": string,"anulado_por": string,"cierre": NonNullable<Json>,"cierre_clave": string | null,"cirugia_id": string,"estancia_id": string | null,"id": string,"ingreso_retirado": boolean,"motivo": string,"servicio_id": string,"unidad_id": string
+                    "anulado_en": string,"anulado_por": string,"cierre": NonNullable<Json>,"cierre_clave": string | null,"cirugia_id": string,"id": string,"ingreso_retirado": boolean,"motivo": string,"servicio_id": string,"unidad_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "anulado_en"?: string,"anulado_por": string,"cierre": NonNullable<Json>,"cierre_clave"?: string | null,"cirugia_id": string,"estancia_id"?: string | null,"id"?: string,"ingreso_retirado"?: boolean,"motivo": string,"servicio_id": string,"unidad_id": string
+                    "anulado_en"?: string,"anulado_por": string,"cierre": NonNullable<Json>,"cierre_clave"?: string | null,"cirugia_id": string,"id"?: string,"ingreso_retirado"?: boolean,"motivo": string,"servicio_id": string,"unidad_id": string
                   }
                   Update: {
-                    "anulado_en"?: string,"anulado_por"?: string,"cierre"?: NonNullable<Json>,"cierre_clave"?: string | null,"cirugia_id"?: string,"estancia_id"?: string | null,"id"?: string,"ingreso_retirado"?: boolean,"motivo"?: string,"servicio_id"?: string,"unidad_id"?: string
+                    "anulado_en"?: string,"anulado_por"?: string,"cierre"?: NonNullable<Json>,"cierre_clave"?: string | null,"cirugia_id"?: string,"id"?: string,"ingreso_retirado"?: boolean,"motivo"?: string,"servicio_id"?: string,"unidad_id"?: string
                   }
                   Relationships: [
                     {
@@ -5458,12 +5458,6 @@ isOneToOne: false
       columns: ["cirugia_id","servicio_id"]
 isOneToOne: false
       referencedRelation: "cirugias"
-      referencedColumns: ["id","servicio_id"]
-    },{
-      foreignKeyName: "cirugia_cierres_anulados_estancia_id_servicio_id_fkey"
-      columns: ["estancia_id","servicio_id"]
-isOneToOne: false
-      referencedRelation: "estancias"
       referencedColumns: ["id","servicio_id"]
     },{
       foreignKeyName: "cirugia_cierres_anulados_servicio_id_unidad_id_fkey"
