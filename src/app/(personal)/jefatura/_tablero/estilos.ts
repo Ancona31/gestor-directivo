@@ -28,9 +28,9 @@ export const COLOR_PASTILLA: Record<EstadoEvento, string> = {
 /** Muestra de color de la leyenda (el color de sistema de cada tipo). */
 export const LEYENDA: { color: string; texto: string; grupo: "cx" | "ev" }[] = [
   { color: "var(--color-sistema-verde)", texto: "Realizada", grupo: "cx" },
-  { color: "var(--color-sistema-azul)", texto: "Por operar o publicada", grupo: "cx" },
+  { color: "var(--color-sistema-azul)", texto: "Por operar o liberada", grupo: "cx" },
   { color: "var(--color-sistema-rojo)", texto: "Suspendida", grupo: "cx" },
-  { color: "var(--color-sistema-naranja)", texto: "Sin publicar", grupo: "cx" },
+  { color: "var(--color-sistema-naranja)", texto: "Sin liberar", grupo: "cx" },
   { color: "var(--color-texto-cuaternario)", texto: "Tentativa", grupo: "cx" },
   { color: "var(--color-sistema-indigo)", texto: "Guardia", grupo: "ev" },
   { color: "var(--color-sistema-turquesa)", texto: "Ausencia o rotación", grupo: "ev" },
