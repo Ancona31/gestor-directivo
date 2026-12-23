@@ -183,43 +183,6 @@ export function decisionesDeRelojes(cola: readonly RelojFuente[], ahora: string)
     });
 }
 
-/**
- * Mañana tiene cirugías y no se ha publicado: naranja todo el día (sin cambio a rojo por hora:
- * decisión por defecto). Dice cuántas llevan material sin existencia.
- */
-export function decisionPublicarManana(e: {
-  hoy: string;
-  cirugias: readonly { fecha: string; material: { nombre: string; estado: string } | null }[];
-  publicados: ReadonlySet<string>;
-}): ItemDecision[] {
-  const manana = sumarDias(e.hoy, 1);
-  const lista = e.cirugias.filter((c) => c.fecha === manana);
-  if (!lista.length || e.publicados.has(manana)) return [];
-  const sin = lista.filter((c) => c.material?.estado === "sin_existencia");
-  return [
-    {
-      clave: `publicar:${manana}`,
-      tipo: "publicar",
-      bloque: "quirofano",
-      tono: "hoy",
-      desde: null,
-      cuando: fechaLarga(manana).replace(/ de \S+$/, ""),
-      titulo: "Mañana está sin publicar",
-      detalle: [
-        plural(lista.length, "cirugía", "cirugías"),
-        sin.length
-          ? `${sin.length} con material sin existencia (${sin
-              .map((c) => c.material!.nombre)
-              .join(", ")})`
-          : null,
-      ]
-        .filter(Boolean)
-        .join(" · "),
-      accion: { texto: "Revisar y publicar", href: rutaDiaQuirofano(manana) },
-    },
-  ];
-}
-
 /** Solicitudes de consulta externa que ya pasaron su plazo de días hábiles sin fecha: vencido. */
 export function decisionPlazosVencidos(
   cola: readonly { espera_dias_habiles: number; enviada_el: string; paciente: string }[],
