@@ -175,13 +175,13 @@ export function cambioTrasPublicar(l: LecturaMiServicio | null, c: CirugiaMs): s
 export function porQueNoSeToma(i: ItemColaMs): string | null {
   if (i.detenido)
     return `${i.detenido.titulo}${i.detenido.detalle ? ` · ${i.detenido.detalle}` : ""}`;
-  if (i.material === "falta_pedir") return "Falta pedir el material";
+  if (i.material === "falta_pedir") return "Falta elegir el material";
   return null;
 }
 
 /** Lo que falta del protocolo, sin el material: ese lo dicen su insignia y su botón. */
 export const faltaSinMaterial = (i: ItemColaMs): string[] =>
-  i.protocolo.falta.filter((x) => x !== "Falta pedir el material");
+  i.protocolo.falta.filter((x) => x !== "Falta elegir el material");
 
 /** Marcas cortas de una de la cola (para el renglón y su burbuja). */
 export function marcasItem(i: ItemColaMs): string[] {

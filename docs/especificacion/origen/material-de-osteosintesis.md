@@ -416,3 +416,34 @@ decirle en llano qué se construye, luego la maqueta de todo; no se construye ha
   lo que usó.
 - [Ángel] Autorizó subir material al ambiente de pruebas de una vez y correr después las pruebas en
   GitHub: «Súbelo de una vez a pruebas y después inicia las pruebas».
+
+### Piso, fecha quirúrgica, impresión y consulta externa (23-dic)
+
+Lo marcado «por Piso» lo respondió Ángel a la sesión de Piso, que nos transmitió sus palabras.
+
+- [Ángel, por Piso] Ingreso: «cuando se selecciona que sí, nada más continúa el flujo del ingreso. Y al
+  último […] se va a generar el pendiente de elegir material de osteosíntesis. […] dentro de ese
+  pendiente, ahí se tiene que abrir directamente la petición […] al elegir ese material, se queda guardado
+  como tal en el paciente. Y ahí hay 2 opciones. 1, imprimir el vale. 2, no imprimir.»
+- [Ángel, por Piso] «eso de ya lo entregué sin imprimir, no es necesario, solamente se selecciona el
+  material y guardar material. Después del guardado, que se presente el botón de imprimir la solicitud».
+- [Ángel] En toda la app: «Guardar y luego imprimir». Nada se abre solo. Sustituye lo de imprimir al pedir
+  (22-dic).
+- [Ángel, por Piso] Al programar: «si no tiene material, pues jefatura entonces tendrá que elegir el
+  material».
+- [Ángel, por Piso] Proveedor: «puede aparecerle al proveedor también, pero sin fecha […] para que sepa que
+  está presente, pero que aún no tiene fecha. Eso se me hace mejor.»
+- [Ángel, por Piso] «Cuando el paciente esté en piso sin fecha, el pedido del material se puede modificar.
+  Pero una vez que el jefe ya le haya asignado fecha quirúrgica, eso solo será intercambiable por parte de
+  jefatura. Residentes y médicos de base ya no pueden cambiar.»
+- [Ángel, por Piso] «está bien quitarlo de deshacer, y está la cuestión de cambiar siempre disponible ahí en
+  el piso. Evidentemente mientras no tenga fecha. Y sí, lo del vale en blanco pues lo puedes dejar.»
+- [Ángel, por Piso] Con fecha y sin material todavía: «que un paciente de piso se le asigne fecha por parte
+  de jefatura y todavía no se selecciona material, efectivamente cualquiera le puede poner su material
+  directamente desde piso.»
+- [Ángel, por Piso] Consulta externa: «desde que se genera la solicitud, y si van a ocupar material, deben de
+  venir ya con su material. […] En dado caso que el médico elija que sí se va a ocupar material, entonces el
+  siguiente paso en el flujo sería elegir qué material va a ocupar. Y entonces así el paciente siempre va a
+  nacer con material.»
+- [Claude] Un pedido que solo quedó escrito (el vale de antes) cuenta como ya pedido: con fecha, solo lo
+  completa la jefatura.

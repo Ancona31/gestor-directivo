@@ -50,7 +50,7 @@ import { solicitarUrgencia } from "@/lib/servidor/quirofano/urgencias";
 import { PanelPedirMaterial, rutaDelVale, ValeDeMaterial } from "@/componentes/material";
 import { claveDeEnvio, SIN_CONEXION } from "@/componentes/material/fuentes";
 import { cargaDePedido, type PedidoBorrador } from "@/lib/material/pedido";
-import { siFallaLaAccion } from "@/lib/navegacion/acciones";
+import { fallaDeAccionCallada, siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { completarPedido, marcarValeImpreso } from "../../_material/acciones";
 import { fuentesDePedir } from "../../_material/fuentes";
 import { Eleccion } from "../_externa/Eleccion";
@@ -76,7 +76,7 @@ function cirujanoDeFabrica(base: FormularioUrgenciaBase): string | null {
  * (un toque, con su diagnóstico, su tipo de sangre y su tratante precargados) o nuevo (sin NSS si
  * aún no lo tiene); cirugía del catálogo; motivo en un toque; sangre y material solo si aplica. La
  * hora de entrada es «ahora» salvo que se cambie. El material se arma con el panel de siempre y se
- * pide al guardar: sale su vale, sin esperar confirmación. El paquete se imprime de un toque.
+ * pide al guardar, sin esperar confirmación. El paquete y la solicitud se imprimen de un toque.
  * La base vuelve a revisar todo (`app.fn_solicitar_urgencia`).
  */
 export function FormularioUrgencia({
@@ -222,17 +222,16 @@ export function FormularioUrgencia({
         />
         {material === "pedido" ? (
           <ValeDeMaterial
-            abrirAlMontar
             ruta={rutaDelVale({ cirugiaId: u.cirugiaId })}
             paciente={u.paciente.nombre}
             alImprimir={() =>
-              void marcarValeImpreso({ cirugiaId: u.cirugiaId }).catch(() => undefined)
+              void marcarValeImpreso({ cirugiaId: u.cirugiaId }).catch(fallaDeAccionCallada)
             }
             disparador={
               <BotonImprimir
-                titulo="Imprimir vale de material"
-                detalle={pedido?.opciones.map((o) => o.nombre).join(" · ") ?? ""}
-                data-ver-vale=""
+                titulo="Imprimir solicitud"
+                detalle={`Material: ${pedido?.opciones.map((o) => o.nombre).join(" · ") ?? ""}`}
+                data-imprimir-solicitud=""
               />
             }
           />
@@ -615,7 +614,7 @@ export function FormularioUrgencia({
                       </li>
                     ))}
                   </ol>
-                  <small>No se pide confirmación: al guardar sale su vale.</small>
+                  <small>Se pide al guardar, sin esperar confirmación.</small>
                 </>
               ) : (
                 <small>Si aplica</small>
@@ -628,7 +627,7 @@ export function FormularioUrgencia({
                 onClick={() => setPidiendo(true)}
                 data-pedir-material=""
               >
-                {pedido ? "Cambiar" : "Pedir material"}
+                {pedido ? "Cambiar" : "Elegir material"}
               </Boton>
               {pedido ? (
                 <Boton

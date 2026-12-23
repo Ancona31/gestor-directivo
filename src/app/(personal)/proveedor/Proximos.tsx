@@ -1,3 +1,4 @@
+import { Icono } from "@/componentes/ui";
 import type { ProximoPorProgramar } from "@/lib/material/proveedor";
 import { Pieza } from "./piezas";
 
@@ -11,7 +12,13 @@ export function Proximos({ lista }: { lista: ProximoPorProgramar[] }) {
       <ul role="list" className="prv-proximos">
         {lista.map((p) => (
           <li key={p.id} className="prv-tarjeta">
-            <b>{p.paciente}</b>
+            <span className="prv-proximo-t">
+              <b>{p.paciente}</b>
+              <span className="mto-est" data-tono="gris">
+                <Icono nombre="calendario" tamano={12} grosor={2.2} />
+                Sin fecha
+              </span>
+            </span>
             <small>{[p.diagnostico, p.medico].filter(Boolean).join(" · ")}</small>
             <p>{p.texto}</p>
             <details>

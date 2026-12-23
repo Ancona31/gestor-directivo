@@ -51,7 +51,6 @@ async function llenar(page: Page) {
   await eleccion(page, "¿De qué lado?", "Derecho");
   await elegirCie(page, "CIE-9", "reduccion abierta radio", "79.");
   await eleccion(page, "¿Requiere material de osteosíntesis?", "Sí");
-  await page.locator("[data-pedir-material]").click();
   await elegirSistema(page, "DHS", "Listo");
   await eleccion(page, "¿Está incapacitado?", "Sí");
   await eleccion(page, "Tipo de incapacidad", "Riesgo de trabajo");

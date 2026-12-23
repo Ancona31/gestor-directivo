@@ -84,10 +84,16 @@ export async function elegirSistema(page: Page, sistema: string, boton: RegExp |
   await expect(panel).toHaveCount(0);
 }
 
-/** Cierra el vale que se abre solo al pedir. */
-export async function cerrarVale(page: Page) {
-  const vale = page.getByRole("dialog", { name: "Vale de material" });
-  await expect(vale).toBeVisible({ timeout: 20_000 });
-  await vale.getByRole("button", { name: "Cerrar" }).click();
-  await expect(vale).toHaveCount(0);
+/** «Material guardado»: ofrece imprimir, sin abrir nada solo, y se cierra con «Listo». */
+export async function cerrarGuardado(page: Page) {
+  const hoja = page.getByRole("dialog", { name: "Material guardado" });
+  await expect(hoja).toBeVisible({ timeout: 20_000 });
+  await expect(hoja.getByRole("button", { name: "Imprimir solicitud" })).toBeVisible();
+  await expect(solicitudAbierta(page)).toHaveCount(0);
+  await hoja.getByRole("button", { name: "Listo" }).click();
+  await expect(hoja).toHaveCount(0);
 }
+
+/** La solicitud en papel, ya abierta. */
+export const solicitudAbierta = (page: Page) =>
+  page.getByRole("dialog", { name: "Solicitud de material" });

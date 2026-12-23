@@ -1281,6 +1281,8 @@ function HojaDetalle({
           protocolo={i.protocolo}
           version={i.version}
           paciente={pacienteCorto(i.paciente, true)}
+          operacion={i.complemento}
+          cie9={i.codigo}
         />
       </div>
     </Modal>

@@ -351,7 +351,17 @@ export function FichaTelefono({
               }
               propia={
                 suya
-                  ? { paciente: quienEs(c.paciente, true), marca: lectura.generadoEn }
+                  ? {
+                      paciente: quienEs(c.paciente, true),
+                      marca: lectura.generadoEn,
+                      pedir: pasada
+                        ? undefined
+                        : {
+                            operacion: c.complemento,
+                            cie9: c.codigo,
+                            alCambiar: () => router.refresh(),
+                          },
+                    }
                   : undefined
               }
               alCambiar={() => router.refresh()}

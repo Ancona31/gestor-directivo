@@ -3,34 +3,32 @@
 import type { ReactNode } from "react";
 import { HojaImprimirPDF } from "@/componentes/impresion/HojaImprimirPDF";
 
-/** El vale de un pedido: su vista previa y un botón para imprimirlo. */
+/** La solicitud de un pedido en papel (su vale): vista previa y un botón para imprimirla. No se abre sola. */
 export function ValeDeMaterial({
   ruta,
   paciente,
   disparador,
-  abrirAlMontar,
   alImprimir,
 }: {
   /** `rutaDelVale(destino)`. */
   ruta: string;
   paciente: string;
-  disparador?: ReactNode;
-  abrirAlMontar?: boolean;
+  /** El botón que la abre: «Imprimir solicitud» en todas las pantallas. */
+  disparador: ReactNode;
   /** Salió: se compartió o se abrió el diálogo de impresión. */
   alImprimir?: () => void;
 }) {
   return (
     <HojaImprimirPDF
       ruta={ruta}
-      titulo="Vale de material"
-      descripcion={`${paciente}. Uno por paciente, con sus opciones en orden.`}
+      titulo="Solicitud de material"
+      descripcion={`${paciente}. Una por paciente, con sus opciones en orden.`}
       orientacion="vertical"
-      sujeto="El vale"
-      tituloVista="Vale de material"
+      sujeto="El documento"
+      tituloVista="Solicitud de material"
       archivo="vale-material.pdf"
-      errorGenerico="No se pudo generar el vale. Vuelve a intentarlo."
+      errorGenerico="No se pudo generar la solicitud. Vuelve a intentarlo."
       disparador={disparador}
-      abrirAlMontar={abrirAlMontar}
       alImprimir={alImprimir}
     />
   );

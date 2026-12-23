@@ -384,6 +384,13 @@ button.prv-fila:active {
 .prv-proximos > li {
   padding: 13px 16px 6px;
 }
+.prv-proximo-t {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: center;
+  justify-content: space-between;
+}
 .prv-proximos > li > p {
   margin-top: 6px;
   font-size: 14px;

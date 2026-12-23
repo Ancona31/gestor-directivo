@@ -124,7 +124,7 @@ export function UrgenciasDeLaGuardia({
 
 /**
  * El material de la urgencia: su estado mientras siga abierta y, a un toque, verlo, imprimir su vale o
- * cambiarlo. Sin material, solo «Pedir material» por si se necesita después.
+ * cambiarlo. Sin material, solo «Elegir material» por si se necesita después.
  */
 function MaterialDeUrgencia({ u, abierta }: { u: Urgencia; abierta: boolean }) {
   const m = u.materialPedido;
