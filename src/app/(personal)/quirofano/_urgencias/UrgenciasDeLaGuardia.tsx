@@ -11,6 +11,8 @@ import {
 } from "@/lib/dominio/quirofano/urgencias";
 import { tipoVisible } from "@/lib/dominio/quirofano/sangre";
 import { codigoConTexto } from "@/lib/dominio/quirofano/cie";
+import { InsigniaMaterial } from "@/componentes/material";
+import { MaterialEnCola } from "../../_material/MaterialEnCola";
 import { ImprimirPaquete } from "./ImprimirPaquete";
 
 /**
@@ -120,6 +122,31 @@ export function UrgenciasDeLaGuardia({
   );
 }
 
+/**
+ * El material de la urgencia: su estado mientras siga abierta y, a un toque, verlo, imprimir su vale o
+ * cambiarlo. Sin material, solo «Pedir material» por si se necesita después.
+ */
+function MaterialDeUrgencia({ u, abierta }: { u: Urgencia; abierta: boolean }) {
+  const m = u.materialPedido;
+  if (!m || (!abierta && u.estado !== "realizada")) return null;
+  return (
+    <div className="mto-urgencia" data-material-urgencia={m.estado}>
+      {abierta && m.estado !== "no_requiere" ? <InsigniaMaterial {...m} /> : null}
+      <MaterialEnCola
+        destino={{ cirugiaId: u.cirugiaId }}
+        estado={m.estado}
+        puede={abierta ? "urgencia" : false}
+        paciente={u.paciente.nombre}
+        operacion={u.procedimiento.texto ?? ""}
+        diagnostico={u.diagnostico.texto ?? ""}
+        cie9={u.procedimiento.cie9}
+        // La acción ya refresca la página, y con ella la lista.
+        alCambiar={() => undefined}
+      />
+    </div>
+  );
+}
+
 function Renglon({
   u,
   zona,
@@ -152,14 +179,15 @@ function Renglon({
           {conGuardia ? u.guardia.slice(5).split("-").reverse().join("/") : "Entró"}
         </small>
       </span>
-      <span className="flex min-w-[9rem] flex-1 basis-[9rem] flex-col">
+      <div className="flex min-w-[9rem] flex-1 basis-[9rem] flex-col">
         <span className="text-cuerpo font-semibold break-words text-texto">
           {u.paciente.nombre}
         </span>
         <span className="text-pie break-words text-texto-secundario">
           {codigoConTexto(u.procedimiento.cie9, u.procedimiento.texto, null) || "—"}
         </span>
-      </span>
+        <MaterialDeUrgencia u={u} abierta={abierta} />
+      </div>
       <span className="ml-auto flex shrink-0 items-center gap-2">
         <BurbujaIcono
           titulo={`Urgencia · ${u.motivoTexto}`}

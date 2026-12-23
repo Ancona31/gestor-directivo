@@ -135,6 +135,12 @@
   font-size: 12.5px;
   white-space: nowrap;
 }
+/* En el teléfono más angosto, «Opción 2, si no hay la 1» se metía bajo «Cambiar». */
+@media (max-width: 400px) {
+  .mto .mto-op-t small {
+    white-space: normal;
+  }
+}
 .mto-op-t b {
   font-size: 17px;
   letter-spacing: -0.02em;
@@ -620,6 +626,55 @@
   width: 1em;
   font-style: normal;
   color: var(--color-texto-secundario);
+}
+
+/* El material en el formulario de urgencia: qué se eligió y, a la derecha, sus botones. */
+.mto-pedido-urgencia {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 11px 16px;
+  border-bottom: var(--grosor-linea) solid var(--color-separador);
+}
+.mto-pedido-urgencia > div {
+  flex: 1 1 8rem;
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.mto-pedido-urgencia > span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.mto-pedido-urgencia ol {
+  display: grid;
+  gap: 4px;
+  list-style: none;
+}
+.mto-pedido-urgencia ol > li {
+  display: flex;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.mto-pedido-urgencia i {
+  flex: none;
+  width: 1em;
+  font-style: normal;
+  color: var(--color-texto-secundario);
+}
+.mto-pedido-urgencia small {
+  font-size: 13px;
+  color: var(--color-texto-secundario);
+}
+/* En «Urgencias de la guardia»: el estado y qué se hace con él. */
+.mto-urgencia {
+  margin-top: 4px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 10px;
 }
 
 /* «Ver pedido» entre los requisitos de la mesa. */

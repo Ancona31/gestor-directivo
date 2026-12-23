@@ -11,6 +11,12 @@ import { MaterialDeFicha } from "./MaterialDeFicha";
 import { PanelConVale, type ParaQuien } from "./PanelConVale";
 
 /**
+ * En una urgencia abierta: la pide cualquiera del servicio mientras no haya pedido (también completa el
+ * que solo quedó escrito); ya pedido, lo cambia solo la jefatura.
+ */
+const soloSeVe = (p: PedidoMaterial) => !p.esJefe && p.opciones.length > 0;
+
+/**
  * Lo que se hace con el material desde un renglón de «Por programar»: pedirlo en un toque (el panel se
  * abre directo), decir que no requiere, o ver el que ya se pidió. Va siempre en el mismo lugar del
  * renglón, aunque cambie de estado: así el vale recién pedido no se cierra solo.
@@ -24,8 +30,8 @@ export function MaterialEnCola({
 }: ParaQuien & {
   destino: DestinoMaterial;
   estado: EstadoPedido;
-  /** Jefe o suplente: pide y contesta. Los demás, solo ven. */
-  puede: boolean;
+  /** Jefe o suplente: pide y contesta. Los demás, solo ven. `urgencia`: ver `soloSeVe`. */
+  puede: boolean | "urgencia";
   alCambiar: () => void;
 }) {
   const [pedido, setPedido] = useState<PedidoMaterial | null>(null);
@@ -33,7 +39,10 @@ export function MaterialEnCola({
   const [viendo, setViendo] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const falta = estado === "falta_pedir" || estado === "sin_contestar";
+  const falta =
+    estado === "falta_pedir" ||
+    estado === "sin_contestar" ||
+    (estado === "no_requiere" && puede === "urgencia");
 
   async function pedir() {
     setOcupado(true);
@@ -54,13 +63,13 @@ export function MaterialEnCola({
     alCambiar();
   }
 
-  if (estado === "no_requiere" || (falta && !puede)) return null;
+  if ((estado === "no_requiere" && !falta) || (falta && !puede)) return null;
   return (
     <div className="mto-cola" data-material-cola={estado}>
       {falta && puede ? (
         <>
           <Boton
-            variante="tintado"
+            variante={estado === "no_requiere" ? "gris" : "tintado"}
             tamano="compacto"
             disabled={ocupado}
             onClick={() => void pedir()}
@@ -114,7 +123,7 @@ export function MaterialEnCola({
           <MaterialDeFicha
             {...quien}
             destino={destino}
-            soloLectura={!puede}
+            soloLectura={puede === "urgencia" ? soloSeVe : !puede}
             alCambiar={alCambiar}
           />
         ) : null}

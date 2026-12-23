@@ -7,6 +7,9 @@ import type { PedidoMaterial } from "@/lib/material/pedido";
 import { leerPedido, marcarOpcion } from "./acciones";
 import { PanelConVale, type ParaQuien } from "./PanelConVale";
 
+/** Se ve y se imprime el vale, sin pedir ni cambiar; puede depender de lo que ya se pidió. */
+export type SoloLectura = boolean | ((p: PedidoMaterial) => boolean);
+
 /**
  * La tarjeta «Material» y su panel, ya conectados a las acciones: lo único que hace falta para poner
  * el material en una ficha. Quien la usa lee el pedido (`leerPedido` de `@/lib/datos/material/pedido`)
@@ -16,15 +19,14 @@ import { PanelConVale, type ParaQuien } from "./PanelConVale";
 export function MaterialDe({
   destino,
   pedido: inicial,
-  soloLectura = false,
+  soloLectura: regla = false,
   alCambiar,
   alNoRequerir,
   ...quien
 }: ParaQuien & {
   destino: DestinoMaterial;
   pedido: PedidoMaterial;
-  /** Se ve y se imprime el vale, sin pedir ni cambiar. */
-  soloLectura?: boolean;
+  soloLectura?: SoloLectura;
   /** Se pidió, se cambió o se marcó. */
   alCambiar?: (p: PedidoMaterial) => void;
   alNoRequerir?: () => void;
@@ -37,6 +39,8 @@ export function MaterialDe({
     setRecibido(inicial);
     setPedido(inicial);
   }
+
+  const soloLectura = typeof regla === "function" ? regla(pedido) : regla;
 
   async function releer() {
     const r = await leerPedido(destino);

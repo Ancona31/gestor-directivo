@@ -7,7 +7,7 @@ import type { DestinoMaterial } from "@/lib/datos/material/pedido";
 import type { PedidoMaterial } from "@/lib/material/pedido";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { leerPedido, noRequiereMaterial } from "./acciones";
-import { MaterialDe } from "./MaterialDe";
+import { MaterialDe, type SoloLectura } from "./MaterialDe";
 import type { ParaQuien } from "./PanelConVale";
 
 const claveDe = (d: DestinoMaterial) => ("cirugiaId" in d ? d.cirugiaId : d.estanciaId);
@@ -50,7 +50,7 @@ export function MaterialDeFicha({
   /** Paciente de Piso: así puede contestarse «No requiere». */
   estanciaId?: string | null;
   marca?: string;
-  soloLectura?: boolean;
+  soloLectura?: SoloLectura;
   alCambiar?: () => void;
 }) {
   const { pedido, error, releer } = usePedido(destino, marca);
