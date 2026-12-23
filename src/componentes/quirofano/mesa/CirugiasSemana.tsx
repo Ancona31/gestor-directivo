@@ -70,12 +70,7 @@ const ICONO: Record<EstadoLista, NombreIcono> = {
  * día y con nombres: así las manda la base. Filtros por servicio, fecha, sala, turno, cirujano,
  * procedencia y estado; en angosto se abren en una hoja. Lo que no cabe da vuelta, nunca se corta.
  */
-export function CirugiasSemana({
-  lectura,
-  hoy,
-  regreso = null,
-  verEn,
-}: PropsCirugiasSemana) {
+export function CirugiasSemana({ lectura, hoy, regreso = null, verEn }: PropsCirugiasSemana) {
   const [leida, recargar] = useLectura(
     () => leerCirugiasMesaAccion({ lunes: lectura.lunes }).catch(fallaDeAccionCallada),
     true,

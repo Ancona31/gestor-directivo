@@ -345,6 +345,10 @@ test.describe("teléfono 390", () => {
     await expect(page.getByRole("dialog", { name: "Acta de la junta" })).toBeVisible();
     await sinEncimados(page, "390-acta");
     await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog", { name: "Acta de la junta" })).toBeHidden();
+    await page.keyboard.press("Escape");
+    await expect(page.locator("dialog[open]")).toHaveCount(0);
+    await page.locator("[data-mas]").click();
     // El movimiento por autorizar sale en su lugar anterior; el «liberar» por autorizar sigue.
     await page.locator("[data-tarjeta-oficial]").click();
     const oficial = page.locator("[data-programacion-oficial]");
