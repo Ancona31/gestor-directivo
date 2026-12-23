@@ -75,7 +75,7 @@ import type { ModoPanel } from "../mesa/contexto";
 import { Pistas } from "../mesa/Pistas";
 import { PREF_PANEL_MS, usePreferencia } from "../mesa/preferencias";
 import { ControlTiempoSala } from "../mesa/TiempoDeSala";
-import { fechaTitulo, rangoSemana, tituloDelMes } from "../mesa/util";
+import { enlaceCirugias, fechaTitulo, rangoSemana, tituloDelMes } from "../mesa/util";
 import { CapaArrastre } from "./arrastre/CapaArrastre";
 import {
   useArrastreMs,
@@ -1128,6 +1128,7 @@ function MiServicioEscritorio({
           alDeshacer={() => void deshacerUltimo()}
           menu={menu}
           rutaAjustes={rutaAjustes}
+          rutaCirugias={lectura.puedeProgramar ? enlaceCirugias(lectura.lunes) : null}
         />
         <div className="mesa-cuerpo" data-izq data-modo={modo}>
           <ColaMs

@@ -40,6 +40,7 @@ import { duracionDe } from "@/lib/dominio/quirofano/mesa/cola";
 import { permisosMesa } from "@/lib/dominio/quirofano/mesa/permisos";
 import { CapturaCodigo, faltaCodigoDe } from "./CapturaCodigo";
 import { ChipServicio } from "./ChipServicio";
+import { veLasCirugias, type Regreso } from "./CirugiasSemana";
 import { AvisosMesa } from "./autorizar/AvisosMesa";
 import { ProveedorCompromisos } from "./compromisos/contexto";
 import { HojaCompromiso } from "./compromisos/HojaCompromiso";
@@ -109,6 +110,8 @@ export interface PropsMesa {
   enlaceSubir?: string | null;
   /** Lo que va al inicio de la barra (volver, píldora del marco). */
   inicioBarra?: ReactNode;
+  /** Se llegó a las cirugías desde «Mi servicio»: el regreso, con un toque. */
+  regreso?: Regreso | null;
   /** A dónde lleva el engrane del moderador (por omisión, /colegiada/configuracion). */
   rutaConfiguracion?: string;
 }
@@ -150,6 +153,8 @@ export function Mesa(props: PropsMesa) {
           cola={props.cola}
           zona={props.zona ?? null}
           inicio={props.inicioBarra}
+          conCirugias={props.vista === "todos"}
+          regreso={props.regreso}
         />
       ) : (
         <MesaEscritorio {...props} />
@@ -170,6 +175,7 @@ function MesaEscritorio({
   zona = null,
   enlaceSubir = null,
   inicioBarra,
+  regreso = null,
   rutaConfiguracion,
 }: PropsMesa) {
   const router = useRouter();
@@ -179,7 +185,7 @@ function MesaEscritorio({
   const moderador = lectura.rol === "moderador";
   const juntaViva = moderador && enJunta(lectura.fase);
   const [vista, setVista] = useState<VistaMesaUi>(
-    vistaInicial === "todos" && !moderador ? "semana" : vistaInicial,
+    vistaInicial === "todos" && !veLasCirugias(lectura) ? "semana" : vistaInicial,
   );
   const [dia, setDia] = useState(
     diaInicial && lectura.dias.includes(diaInicial) ? diaInicial : (lectura.dias[0] ?? hoy),
@@ -219,7 +225,7 @@ function MesaEscritorio({
   const [pedida, setPedida] = useState({ vista: vistaInicial, dia: diaInicial });
   if (pedida.vista !== vistaInicial || pedida.dia !== diaInicial) {
     setPedida({ vista: vistaInicial, dia: diaInicial });
-    setVista(vistaInicial === "todos" && !moderador ? "semana" : vistaInicial);
+    setVista(vistaInicial === "todos" && !veLasCirugias(lectura) ? "semana" : vistaInicial);
     if (diaInicial && lectura.dias.includes(diaInicial)) setDia(diaInicial);
   }
   // Llegó la mesa con el cambio: lo que se soltó ya está en su lugar.
@@ -362,8 +368,9 @@ function MesaEscritorio({
   }, [tomada, encima, derecha]);
 
   const url = useCallback(
-    (q: Record<string, string>) => `${ruta}?${new URLSearchParams(q).toString()}`,
-    [ruta],
+    (q: Record<string, string>) =>
+      `${ruta}?${new URLSearchParams(regreso && q.vista === "todos" ? { ...q, desde: "mi-servicio" } : q).toString()}`,
+    [ruta, regreso],
   );
   const recordar = useCallback(
     (q: Record<string, string>) => window.history.replaceState(null, "", url(q)),
@@ -676,7 +683,7 @@ function MesaEscritorio({
         Cargando el mes…
       </p>
     );
-  else if (vista === "todos") cuerpo = <VistaTodos />;
+  else if (vista === "todos") cuerpo = <VistaTodos regreso={regreso} />;
   else if (vista === "compromisos")
     cuerpo = (
       <VistaCompromisos

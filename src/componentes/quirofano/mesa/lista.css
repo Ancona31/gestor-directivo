@@ -1,0 +1,476 @@
+/*
+ * Mesa de la colegiada · todas las cirugías de la semana (vista concentrada). Se acomoda al ancho de
+ * SU caja (no de la ventana): tabla de seis columnas, tres columnas en el plegable y renglón
+ * apilado en el teléfono. Nada se corta: los textos dan vuelta y los filtros crecen con lo elegido.
+ */
+.mesa-lista {
+  container: mesa-lista / inline-size;
+  max-width: 1360px;
+  width: 100%;
+  min-width: 0;
+  margin: 0 auto;
+  overflow-wrap: break-word;
+}
+.mesa-lista-cab {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.mesa-lista-cab:not(:has(.mesa-lista-pil:not(.mesa-lista-bf), .mesa-lista-sem)) {
+  justify-content: flex-end;
+}
+.mesa-lista-pil {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px 15px 8px 12px;
+  border-radius: 22px;
+  background: var(--color-superficie);
+  box-shadow: var(--shadow-sutil);
+  color: var(--color-acento);
+  font-size: 15px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: transform var(--duracion-instante) ease-out;
+}
+.mesa-lista-pil:active,
+.mesa-lista-ir:active {
+  transform: scale(0.97);
+}
+.mesa-lista-bf {
+  margin-left: auto;
+}
+.mesa-lista-sem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  order: 3;
+  flex: 1 1 100%;
+  border-radius: 14px;
+  background: var(--color-superficie);
+  font-weight: 600;
+}
+.mesa-lista > h2 {
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.022em;
+}
+.mesa-lista-sub {
+  margin: 2px 0 12px;
+  color: var(--color-texto-secundario);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.mesa-lista-svs,
+.mesa-lista-act {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.mesa-lista-svs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 6px 11px;
+  border-radius: 12px;
+  background: var(--color-superficie);
+  box-shadow: var(--shadow-sutil);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: transform var(--duracion-instante) ease-out;
+}
+.mesa-lista-svs button:active {
+  transform: scale(0.97);
+}
+.mesa-lista-svs i {
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  background: var(--mesa-serv);
+}
+.mesa-lista-svs span {
+  color: var(--color-texto-secundario);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.mesa-lista-svs button[aria-pressed="true"] {
+  background: var(--mesa-solido);
+  color: #fff;
+}
+.mesa-lista-svs button[data-todos][aria-pressed="true"] {
+  background: var(--color-texto);
+  color: var(--color-fondo);
+}
+.mesa-lista-svs button[aria-pressed="true"] span {
+  color: inherit;
+}
+.mesa-lista-svs button[aria-pressed="true"] i {
+  background: currentColor;
+}
+
+.mesa-lista-fil {
+  display: none;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.mesa-lista-fil label {
+  flex: 1 1 auto;
+  min-width: 128px;
+  max-width: 100%;
+}
+.mesa-lista-fil label > span,
+.mesa-lista-hf label > span {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--color-texto-secundario);
+  font-size: 13px;
+  font-weight: 500;
+}
+.mesa-lista-fil select,
+.mesa-lista-hf select {
+  display: block;
+  width: 100%;
+  min-height: 42px;
+  padding: 6px 10px;
+  border-radius: 11px;
+  background-color: var(--color-superficie);
+  box-shadow: var(--shadow-sutil);
+  color: var(--color-texto);
+  font-size: 15px;
+  /* Crece con lo elegido (un nombre largo no se corta). */
+  field-sizing: content;
+}
+.mesa-lista-hf {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.mesa-lista-hf select {
+  min-height: 48px;
+  background-color: var(--color-relleno);
+  font-size: 16px;
+}
+.mesa-lista-fil select[data-puesto],
+.mesa-lista-hf select[data-puesto] {
+  background-color: var(--color-acento-suave);
+  color: var(--color-acento);
+  font-weight: 600;
+}
+.mesa-lista select:focus-visible,
+.mesa-lista button:focus-visible,
+.mesa-lista a:focus-visible {
+  outline: 2.5px solid var(--color-foco);
+  outline-offset: 2px;
+}
+.mesa-lista-act button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 4px 12px;
+  border-radius: 18px;
+  background: var(--color-acento-suave);
+  color: var(--color-acento);
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+}
+.mesa-lista-act button[data-todo] {
+  background: none;
+}
+
+.mesa-lista-cols {
+  display: none;
+}
+.mesa-lista-g {
+  margin-bottom: 16px;
+  border-radius: 16px;
+  background: var(--color-superficie);
+  box-shadow: var(--shadow-sutil);
+  overflow: clip;
+}
+.mesa-lista-g h3 button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  padding: 10px 14px;
+  text-align: left;
+}
+.mesa-lista-g h3 b {
+  min-width: 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.mesa-lista-g h3 .mesa-chip {
+  flex: none;
+  font-size: 12.5px;
+}
+.mesa-lista-g h3 svg:last-child {
+  flex: none;
+  color: var(--color-texto-terciario);
+  transition: transform var(--duracion-rapida) ease-out;
+}
+.mesa-lista-g h3 [aria-expanded="false"] svg:last-child {
+  transform: rotate(-90deg);
+}
+.mesa-lista-n {
+  flex: none;
+  max-width: 45%;
+  margin-left: auto;
+  color: var(--color-texto-secundario);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.mesa-lista-f {
+  display: grid;
+  grid-template: "q e" "c c" "p o" / minmax(0, 1fr) auto;
+  gap: 2px 14px;
+  align-items: start;
+  width: 100%;
+  padding: 11px 14px;
+  border-top: 0.5px solid var(--color-separador);
+  color: var(--color-texto-secundario);
+  font-size: 14px;
+  text-align: left;
+}
+.mesa-lista-f:active {
+  background: var(--color-superficie-presionada);
+}
+@media (hover: hover) {
+  .mesa-lista-f:hover {
+    background: var(--color-relleno-suave);
+  }
+}
+.mesa-lista-f > span {
+  min-width: 0;
+}
+.mesa-lista-f [data-c="q"] {
+  grid-area: q;
+  font-variant-numeric: tabular-nums;
+}
+.mesa-lista-f [data-c="c"] {
+  grid-area: c;
+  margin: 2px 0;
+  color: var(--color-texto);
+  font-size: 15px;
+  font-weight: 600;
+}
+.mesa-lista-f [data-c="p"] {
+  grid-area: p;
+}
+.mesa-lista-f [data-c="o"] {
+  grid-area: o;
+  justify-self: end;
+}
+.mesa-lista-f [data-c="e"] {
+  grid-area: e;
+}
+.mesa-lista-f [data-c="m"],
+.mesa-lista-f [data-c="c"] small {
+  display: none;
+}
+.mesa-lista-f b {
+  color: var(--color-texto);
+  font-weight: 600;
+}
+.mesa-lista-f [data-c="p"] b {
+  font-weight: 500;
+}
+.mesa-lista-f small {
+  color: var(--color-texto-secundario);
+  font-size: 13px;
+  font-weight: 400;
+}
+.mesa-lista-cod {
+  margin-right: 5px;
+  color: var(--color-texto-terciario);
+  font-size: 0.92em;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.mesa-lista-est {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--color-texto-secundario);
+  font-size: 13px;
+  font-weight: 600;
+}
+.mesa-lista-est svg {
+  flex: none;
+}
+.mesa-lista-est[data-estado="operada"] {
+  color: var(--color-verde-texto);
+}
+.mesa-lista-est[data-estado="suspendida"] {
+  color: var(--color-rojo-texto);
+}
+.mesa-lista-est[data-estado="por_autorizar"] {
+  color: var(--color-naranja-texto);
+}
+
+/* Plegable abierto y tableta: tres columnas. */
+@container mesa-lista (min-width: 640px) {
+  .mesa-lista-bf {
+    display: none;
+  }
+  .mesa-lista-fil {
+    display: flex;
+  }
+  .mesa-lista-sem {
+    order: 0;
+    flex: 0 1 auto;
+  }
+  .mesa-lista-f {
+    grid-template: "q c p" "e c o" / 126px minmax(0, 1fr) 178px;
+  }
+  .mesa-lista-f [data-c="o"] {
+    justify-self: start;
+  }
+  .mesa-lista-f [data-c="q"] b,
+  .mesa-lista-f [data-c="q"] small,
+  .mesa-lista-f [data-c="c"] small {
+    display: block;
+  }
+}
+/* Laptop y proyector: la tabla completa. */
+@container mesa-lista (min-width: 1000px) {
+  .mesa-lista-f,
+  .mesa-lista-cols {
+    grid-template: "q c p m o e" / 126px minmax(0, 1fr) 178px 160px 104px 124px;
+  }
+  .mesa-lista-f [data-c="c"] {
+    margin: 0;
+  }
+  .mesa-lista-f [data-c="m"] {
+    display: block;
+    grid-area: m;
+  }
+  .mesa-lista-cols {
+    display: grid;
+    gap: 0 14px;
+    padding: 0 14px 7px;
+    color: var(--color-texto-secundario);
+    font-size: 13px;
+    font-weight: 600;
+  }
+}
+
+.mesa-lista-vacia {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 56px 20px;
+  color: var(--color-texto-secundario);
+  text-align: center;
+}
+.mesa-lista-vacia b {
+  color: var(--color-texto);
+  font-size: 18px;
+}
+.mesa-lista-vacia button {
+  margin-top: 12px;
+}
+
+.mesa-lista-det {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-wrap: break-word;
+}
+.mesa-lista-nota {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--color-relleno-suave);
+  font-size: 15px;
+}
+.mesa-lista-nota .mesa-lista-est {
+  font-size: 15px;
+}
+.mesa-lista-nota > span {
+  min-width: 0;
+}
+.mesa-lista-nota[data-estado="suspendida"] {
+  background: var(--color-rojo-suave);
+}
+.mesa-lista-nota[data-estado="por_autorizar"] {
+  background: var(--color-naranja-suave);
+}
+.mesa-lista-det dl > div {
+  padding: 9px 0;
+  border-top: 0.5px solid var(--color-separador);
+}
+.mesa-lista-det dl > div:first-child {
+  border-top: 0;
+}
+.mesa-lista-det dt {
+  color: var(--color-texto-secundario);
+  font-size: 13px;
+}
+.mesa-lista-det dd {
+  font-size: 16px;
+  font-weight: 500;
+}
+.mesa-lista-ir {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 50px;
+  padding: 10px 16px;
+  border-radius: 14px;
+  background: var(--color-acento-solido);
+  color: var(--color-sobre-acento);
+  font-weight: 600;
+  transition: transform var(--duracion-instante) ease-out;
+}
+
+/* «Cirugías | Resumen» del moderador. */
+.mesa-todos-marco > .mesa-seg {
+  align-self: flex-start;
+}
+/* La entrada en el encabezado del teléfono. */
+.mt-cirugias {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  padding: 0 13px;
+  border-radius: 22px;
+  background: var(--color-relleno);
+  color: var(--color-acento);
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.mt-cirugias[aria-pressed="true"] {
+  background: var(--color-acento-solido);
+  color: var(--color-sobre-acento);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mesa-lista *,
+  .mesa-lista-ir {
+    transition: none !important;
+  }
+}

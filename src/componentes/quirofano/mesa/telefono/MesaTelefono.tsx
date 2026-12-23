@@ -1,9 +1,11 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
-import { Alerta, Modal, Notificacion } from "@/componentes/ui";
+import { Alerta, Icono, Modal, Notificacion } from "@/componentes/ui";
 import { paredEnZona } from "@/lib/dominio/fechas";
 import { fallaDeAccionCallada, llamarAccion } from "@/lib/navegacion/acciones";
+import { RUTA_QUIROFANO } from "@/lib/navegacion/bloques";
 import { lugarTexto, diaCorto } from "@/lib/dominio/quirofano/mesa/textos";
 import type {
   BandejaMesa,
@@ -28,6 +30,7 @@ import { AvisosMesa } from "../autorizar/AvisosMesa";
 import { BandejaPorAutorizar } from "../autorizar/BandejaPorAutorizar";
 import { CapturaCodigo, faltaCodigoDe } from "../CapturaCodigo";
 import { ChipServicio } from "../ChipServicio";
+import { CirugiasSemana, veLasCirugias, type Regreso } from "../CirugiasSemana";
 import { BotonOficial } from "../impresos/BotonOficial";
 import { PasoCierre } from "../junta/PasoCierre";
 import { EspaciosTelefono } from "./EspaciosTelefono";
@@ -37,6 +40,8 @@ import { cirugiaPorProgramacion, duracionDe, servicioDe } from "./logica";
 import { LoMio } from "./LoMio";
 import { MePiden } from "./MePiden";
 import { useSemana } from "./useSemana";
+import { enlaceMiServicio, rangoSemana } from "../util";
+import "../lista.css";
 import "../mesa.css";
 import "./telefono.css";
 
@@ -49,6 +54,9 @@ export interface PropsMesaTelefono {
   inicio?: ReactNode;
   /** Pestaña con la que abre. */
   pestanaInicial?: Pestana;
+  /** Abre con la lista de cirugías de la semana. */
+  conCirugias?: boolean;
+  regreso?: Regreso | null;
 }
 
 export type Pestana = "mio" | "piden" | "espacios";
@@ -107,12 +115,17 @@ export function MesaTelefono({
   zona,
   inicio,
   pestanaInicial,
+  conCirugias = false,
+  regreso = null,
 }: PropsMesaTelefono) {
   const semana = useSemana(inicial, zona);
   const lectura = semana.lectura;
   const rol = inicial.rol;
   const escribe = rol === "jefe" || rol === "moderador";
   const [pestana, setPestana] = useState<Pestana>(escribe ? (pestanaInicial ?? "mio") : "espacios");
+  const veLista = veLasCirugias(inicial);
+  const [enLista, setEnLista] = useState(conCirugias && veLista);
+  const [diaVer, setDiaVer] = useState<string | null>(null);
   const [destino, setDestino] = useState<DestinoCola | null>(null);
   const [fichaId, setFichaId] = useState<string | null>(null);
   const [tomada, setTomada] = useState<ItemCola | null>(null);
@@ -130,6 +143,7 @@ export function MesaTelefono({
   const conCodigo = useRef(new Set<string>());
   const [ocupado, iniciar] = useTransition();
   const cuerpo = useRef<HTMLDivElement>(null);
+  const conMiServicio = (usePathname() ?? "").startsWith(RUTA_QUIROFANO);
 
   // Lo que le piden y lo que le proponen (de todas las semanas), al abrir y en cada refresco.
   useEffect(() => {
@@ -362,8 +376,23 @@ export function MesaTelefono({
           <b>{mi?.nombre ?? (rol === "moderador" ? "Moderador" : "Mesa de la colegiada")}</b>
           <small data-momento="">{textoMomento(inicial, zona)}</small>
         </span>
+        {veLista ? (
+          <button
+            type="button"
+            className="mt-cirugias"
+            aria-pressed={enLista}
+            onClick={() => {
+              setEnLista((x) => !x);
+              cuerpo.current?.scrollTo({ top: 0 });
+            }}
+            data-mt-cirugias=""
+          >
+            <Icono nombre="lista" tamano={17} />
+            Cirugías
+          </button>
+        ) : null}
       </header>
-      {escribe ? (
+      {escribe && !enLista ? (
         <nav className="mt-pestanas" role="tablist" aria-label="Secciones">
           {pestanas.map((p) => {
             const n = p.clave === "piden" ? (moderador ? lectura.porAutorizar : mePiden.length) : 0;
@@ -392,10 +421,33 @@ export function MesaTelefono({
       <div
         ref={cuerpo}
         className="mt-cuerpo"
-        role={escribe ? "tabpanel" : undefined}
-        aria-label={pestanas.find((p) => p.clave === pestana)?.texto}
+        role={escribe && !enLista ? "tabpanel" : undefined}
+        aria-label={enLista ? undefined : pestanas.find((p) => p.clave === pestana)?.texto}
       >
-        {pestana === "mio" ? (
+        {enLista ? (
+          <CirugiasSemana
+            lectura={lectura}
+            hoy={semana.hoy}
+            regreso={regreso}
+            semana={<SemanaLista semana={semana} />}
+            verEn={(c) => {
+              const mio = lectura.miServicioHospitalId;
+              const t = lectura.turnos.find(
+                (x) => x.salaId === c.salaId && x.fecha === c.fecha && x.turno === c.turno,
+              );
+              return conMiServicio && mio && t?.propiaDe === mio && c.servicioHospitalId === mio
+                ? { texto: "Ver en Mi servicio", href: enlaceMiServicio(c.fecha) }
+                : {
+                    texto: "Ver en la mesa",
+                    alIr: () => {
+                      setEnLista(false);
+                      setDiaVer(c.fecha);
+                      cambiarPestana("espacios");
+                    },
+                  };
+            }}
+          />
+        ) : pestana === "mio" ? (
           <LoMio
             lectura={lectura}
             cola={cola}
@@ -425,6 +477,7 @@ export function MesaTelefono({
         ) : (
           <EspaciosTelefono
             semana={semana}
+            diaInicial={diaVer}
             tomada={tomada}
             alSoltar={() => setTomada(null)}
             alTocarChip={(c) => setFichaId(c.programacionId)}
@@ -513,6 +566,25 @@ export function MesaTelefono({
         tono={notif?.tono ?? "verde"}
         duracion={3500}
       />
+    </div>
+  );
+}
+
+/** ‹ 11–17 ene ›, encima de la lista de cirugías. */
+function SemanaLista({ semana }: { semana: ReturnType<typeof useSemana> }) {
+  const { lectura, cargando, error } = semana;
+  const flecha = (texto: string, alIr: () => void, atras: boolean) => (
+    <button type="button" className="mt-ib" onClick={alIr} disabled={cargando} aria-label={texto}>
+      <Icono nombre="chevron-derecha" tamano={19} className={atras ? "rotate-180" : undefined} />
+    </button>
+  );
+  return (
+    <div className="mesa-lista-sem">
+      {flecha("Semana anterior", semana.anterior, true)}
+      <span role={error ? "alert" : undefined}>
+        {error ?? rangoSemana(lectura.lunes, lectura.dias[6] ?? lectura.lunes)}
+      </span>
+      {flecha("Semana siguiente", semana.siguiente, false)}
     </div>
   );
 }

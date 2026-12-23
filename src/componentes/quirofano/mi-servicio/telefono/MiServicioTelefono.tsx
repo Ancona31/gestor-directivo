@@ -76,6 +76,7 @@ import { FichaPrestado } from "../prestamos/FichaPrestado";
 import { RetirarMs } from "../RetirarMs";
 import { AvisoJuntaMs } from "../prestamos/Etiquetas";
 import { mapaTurnos as mapa } from "../util";
+import { enlaceCirugias } from "../../mesa/util";
 import { CapaArrastre } from "../arrastre/CapaArrastre";
 import {
   useArrastreMs,
@@ -1070,6 +1071,16 @@ export function MiServicioTelefono({
       />
     </span>
   );
+  const verCirugias = puede ? (
+    <EnlaceTransicion
+      href={enlaceCirugias(lunesVer)}
+      transicion="avanzar"
+      className="mst-pill"
+      data-ms-cirugias=""
+    >
+      Cirugías
+    </EnlaceTransicion>
+  ) : null;
   const botonHoy = (
     <button
       type="button"
@@ -1114,6 +1125,7 @@ export function MiServicioTelefono({
       </div>
       <div className="mst-fila mst-pills">
         {segmentos}
+        {verCirugias}
         <PendientesMs avisos={datos.avisos} zona={lectura?.zona ?? carga.zona} />
       </div>
     </header>
@@ -1127,6 +1139,7 @@ export function MiServicioTelefono({
       </div>
       <div className="mst-fila mst-pills">
         {segmentos}
+        {verCirugias}
         {botonCola(false)}
         {urgencias}
         <PendientesMs avisos={datos.avisos} zona={lectura?.zona ?? carga.zona} />
