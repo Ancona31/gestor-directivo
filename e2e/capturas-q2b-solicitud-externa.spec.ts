@@ -8,6 +8,7 @@ import {
   sembrarJefatura,
   type Jefatura,
 } from "./apoyo/supabase";
+import { elegirSistema } from "./apoyo/material";
 import { quitarSesion } from "./apoyo/sesion";
 
 /**
@@ -50,7 +51,8 @@ async function llenar(page: Page) {
   await eleccion(page, "¿De qué lado?", "Derecho");
   await elegirCie(page, "CIE-9", "reduccion abierta radio", "79.");
   await eleccion(page, "¿Requiere material de osteosíntesis?", "Sí");
-  await page.locator('[data-campo="material"]').fill("Placa de compresión de radio");
+  await page.locator("[data-pedir-material]").click();
+  await elegirSistema(page, "DHS", "Listo");
   await eleccion(page, "¿Está incapacitado?", "Sí");
   await eleccion(page, "Tipo de incapacidad", "Riesgo de trabajo");
   await page.locator('[data-campo="inicio-incapacidad"]').fill(haceDias(132));

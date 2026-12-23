@@ -442,7 +442,7 @@ test("cierre: «Salió como se planeó» solo pide sangrado y herida; lo demás 
     const plan = page.locator("[data-como-se-planeo]");
     await expect(plan).toHaveAttribute("aria-pressed", "false");
     await expect(page.locator(".cz-g button")).toHaveText(
-      /Faltan 5 · sigue: si se hizo la planeada$/,
+      /Faltan 4 · sigue: si se hizo la planeada$/,
     );
     await medir("cierre-antes", { teclado: true });
     await page.locator(".cz-g button").click();
@@ -457,7 +457,7 @@ test("cierre: «Salió como se planeó» solo pide sangrado y herida; lo demás 
       await expect(pregunta(page, id).locator('[aria-pressed="true"]')).toHaveCount(0);
     const ya = page.locator("[data-precargado]");
     await expect(ya.locator('[data-fila="complicaciones"]')).toContainText("No");
-    await expect(ya.locator('[data-fila="material"]')).toContainText("Como se pidió");
+    await expect(ya.locator('[data-fila="material"]')).toContainText("Falta anotarlo");
     await expect(ya.locator('[data-fila="cirujano"]')).toContainText(e.medico);
     await medir("cierre-plan", { teclado: true });
     // Se puede cambiar: deja de decir que salió como se planeó.

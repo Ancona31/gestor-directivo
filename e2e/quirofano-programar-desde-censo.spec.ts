@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
+import { cerrarVale, elegirSistema } from "./apoyo/material";
 import { elegirOperacion, filaDeCola } from "./apoyo/mi-servicio";
 import { completarProtocolo, pacienteEn } from "./apoyo/salidas";
 import {
@@ -16,9 +17,9 @@ import {
 /**
  * «Programar» desde el censo y material al programar (QD; Ángel, 16-dic): el jefe toca «Programar»
  * en la pantalla del censo y el tablero de Quirófano abre con el paciente ya tomado («Toca un turno
- * para …»); en la hoja pide el material con un toque («Sí requiere» y qué material) y programa. Un
- * «Detenido · Falta pedir el material» (Piso contestó «Sí» y no hay vale) se destraba desde su
- * detalle con «Pedir material» y se programa. Datos ficticios; no depende del día ni de la hora.
+ * para …»); en su ficha pide el material con el panel (sistema y vale) y programa. Un «Falta pedir el
+ * material» (Piso contestó «Sí» y no hay vale) se destraba desde su renglón con «Pedir material», y el
+ * pendiente de Piso pasa a «Material solicitado». Datos ficticios; no depende del día ni de la hora.
  */
 test.skip(!haySupabase, motivoSinSupabase);
 test.setTimeout(180_000);
@@ -151,19 +152,20 @@ test("jefe con su cuenta, listo con recomendaciones: desde el censo «Programar�
   await expect.poll(() => estado(e.pa)).toBe("programado");
   // El material se pide desde su ficha.
   await page.locator("[data-ms-chip]").first().click();
-  await page.getByRole("dialog").locator("[data-ms-pedir-material]").click();
-  await page.getByLabel("¿Qué material?").fill("DHS 135°");
-  await page.getByRole("button", { name: "Pedir", exact: true }).click();
-  await expect.poll(() => material(e.pa)).toBe("DHS 135°|solicitado|true");
+  await page.getByRole("dialog").getByRole("button", { name: "Pedir material" }).click();
+  await elegirSistema(page, "DHS", "Pedir e imprimir vale");
+  await cerrarVale(page);
+  await expect.poll(() => material(e.pa)).toBe("DHS|solicitado|true");
   await page.keyboard.press("Escape");
 
   // 3. Detenido por material: llega desde la dirección, se abre «Por programar» y dice por qué.
   await page.goto(`/quirofano?programar=${e.pb}`);
   const fila = filaDeCola(page, e.pb);
   await expect(fila).toContainText("Falta pedir el material", { timeout: 30_000 });
-  await fila.locator("[data-ms-pedir-material]").click();
-  await page.getByLabel("¿Qué material?").fill("Placa bloqueada 3.5");
-  await page.getByRole("button", { name: "Pedir", exact: true }).click();
+  const renglon = page.locator(".ms-qi-caja").filter({ has: fila });
+  await renglon.locator("[data-ms-pedir-material]").click();
+  await elegirSistema(page, "DCS", "Pedir e imprimir vale");
+  await cerrarVale(page);
   await expect
     .poll(() =>
       psql(`select estado || '|' || coalesce(cierre_nota, '') from public.pendientes
@@ -176,7 +178,7 @@ test("jefe con su cuenta, listo con recomendaciones: desde el censo «Programar�
   await tocarLibre(page);
   await ponerCodigo(page);
   await expect.poll(() => estado(e.pb)).toBe("programado");
-  expect(material(e.pb)).toBe("Placa bloqueada 3.5|solicitado|true");
+  expect(material(e.pb)).toBe("DCS|solicitado|true");
 
   // 4. Mover la recién programada (con «Mover» de su ficha) y «Deshacer»: regresa a donde estaba.
   const antes = lugar(e.pb);

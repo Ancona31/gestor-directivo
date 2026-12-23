@@ -36,8 +36,8 @@ import {
 /**
  * Cierre, suspensión y cancelación (Q3B; quirofano-dia.md §3 y §4):
  *  1. El residente escanea el QR de la hoja con su teléfono ya registrado y cierra a su internado en
- *     7 toques («¿Se operó?» ya viene en Sí: Sí · No · 200 ml · herida · Usé todo lo pedido · Prealta ·
- *     Guardar). La herida no viene marcada; nace la Rx de control y, con más de 100 ml, la Hb. «¿Cómo sale?» (0964) deja la
+ *     6 toques («¿Se operó?» ya viene en Sí: Sí · No · 200 ml · herida · Prealta · Guardar). El
+ *     material pedido no lo detiene: queda «Falta material usado». La herida no viene marcada; nace la Rx de control y, con más de 100 ml, la Hb. «¿Cómo sale?» (0964) deja la
  *     salida del operado en Piso (ya no la pide). El QR ya no sirve después.
  *  2. Un teléfono sin registrar: el QR pide nombre y PIN (la entrada de Acceso) y abre el cierre.
  *  3. El jefe: «Sin cierre registrado» (fin + 6 h) con su «Cerrar»; «Cerrar a mano» desde el detalle
@@ -223,7 +223,7 @@ async function sinColisiones(page: Page, nombre: string) {
 test.describe("cierre en el teléfono (390)", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
-  test("el residente cierra por QR en 7 toques (internado); el QR ya no sirve", async ({
+  test("el residente cierra por QR en 6 toques (internado); el QR ya no sirve", async ({
     page,
   }) => {
     const e = await sembrar();
@@ -266,18 +266,17 @@ test.describe("cierre en el teléfono (390)", () => {
       "Falta elegir el tipo de herida.",
     );
     // «Falta:» nombra cada pregunta tal como se lee en la pantalla.
-    await expect(page.locator(".cz-g small")).toHaveText(
-      "Falta: Tipo de herida · Material usado · ¿Cómo sale?",
-    );
+    await expect(page.locator(".cz-g small")).toHaveText("Falta: Tipo de herida · ¿Cómo sale?");
     // En el teléfono lo dice el mismo botón (maqueta de celular, 23-dic).
     await expect(
-      page.getByRole("button", { name: "Faltan 3 · sigue: tipo de herida" }),
+      page.getByRole("button", { name: /Falta: tipo de herida y cómo sale$/ }),
     ).toBeVisible();
     expect(estadoDe(cirugia)).toBe("programada|-|-");
     await t.toca(
       pregunta(page, "herida").getByRole("button", { name: "Contaminada", exact: true }),
     );
-    await t.toca(page.getByRole("button", { name: "Usé todo lo pedido" }));
+    // El material usado no detiene (Ángel, 22-dic): dice qué quedará pendiente.
+    await expect(pregunta(page, "material")).toContainText("Se pidió escrito: DHS.");
     // «¿Cómo sale?» (internado): en evolución pide por qué; «por petición del médico de base», su
     // razón. Sin encimarse a ningún ancho; luego se queda en prealta (un toque).
     await pregunta(page, "sale")
@@ -293,7 +292,10 @@ test.describe("cierre en el teléfono (390)", () => {
     await expect(pregunta(page, "razon")).toHaveCount(0);
     await t.toca(page.getByRole("button", { name: "Guardar" }));
     await expect(page.getByRole("heading", { name: "Cirugía cerrada" })).toBeVisible();
-    expect(t.n).toBe(7);
+    expect(t.n).toBe(6);
+    await expect(page.locator(`[data-material-usado-de="${cirugia}"]`)).toContainText(
+      "Falta material usado",
+    );
     await expect(page.getByText("Sale: Prealta")).toBeVisible();
     // Piso ya tiene su salida del operado (no vuelve a preguntar) y el paciente está en prealta.
     expect(
@@ -320,9 +322,6 @@ test.describe("cierre en el teléfono (390)", () => {
       psql(`select string_agg(tipo::text, ',' order by tipo::text) from public.pendientes
              where estancia_id = '${estancia}' and regla_clave in ('rxc_${clave}', 'hbc_${clave}')`),
     ).toBe("hb_posquirurgica,rx_control");
-    expect(
-      psql(`select count(*) from public.cirugia_material_usado where cirugia_id = '${cirugia}'`),
-    ).toBe("1");
 
     // El QR ya no sirve.
     await page.goto(`/q/${token}`);

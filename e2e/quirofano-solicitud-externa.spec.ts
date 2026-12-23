@@ -20,6 +20,7 @@ import {
   sembrarJefatura,
   type Jefatura,
 } from "./apoyo/supabase";
+import { elegirSistema } from "./apoyo/material";
 import { quitarSesion } from "./apoyo/sesion";
 
 // Q2B · Solicitud de consulta externa (plan técnico §7.3): el médico de base manda a un paciente a
@@ -113,6 +114,9 @@ async function abrirAdjuntar(page: Page, punto: "laboratorios" | "vpo" | "vpa") 
   await page.waitForTimeout(400);
 }
 
+/** El sistema que se pide en el panel. */
+const SISTEMA = "DHS";
+
 /** Llena todo menos el protocolo. */
 async function llenarSinProtocolo(page: Page, nss: string, nombre: string) {
   await irAPaso(page, 0);
@@ -126,7 +130,9 @@ async function llenarSinProtocolo(page: Page, nss: string, nombre: string) {
   await eleccion(page, "¿De qué lado?", "Derecho");
   await elegirCie(page, "CIE-9", "reduccion abierta radio", "79.");
   await eleccion(page, "¿Requiere material de osteosíntesis?", "Sí");
-  await page.locator('[data-campo="material"]').fill("Placa de compresión de radio");
+  await page.locator("[data-pedir-material]").click();
+  await elegirSistema(page, SISTEMA, "Listo");
+  await expect(page.locator('[data-campo="material"]')).toContainText(SISTEMA);
   await eleccion(page, "¿Está incapacitado?", "Sí");
   await eleccion(page, "Tipo de incapacidad", "Riesgo de trabajo");
   await page.locator('[data-campo="inicio-incapacidad"]').fill(haceDias(132));
@@ -255,6 +261,12 @@ for (const tamano of [
         { timeout: 30_000 },
       );
       await expect(enviada).not.toContainText("no se subieron");
+      // El pedido completo quedó con su folio: su vale está a un toque.
+      await expect(enviada.locator("[data-ver-vale]")).toBeVisible();
+      expect(
+        psql(`select string_agg(o.orden || ':' || o.nombre, ',') from public.solicitud_material_opciones o
+               where o.servicio_id = '${j.servicioId}' and o.anulada_en is null`),
+      ).toBe(`1:${SISTEMA}`);
 
       // La base: la cirugía en cola, su incapacidad, el material solicitado y dos archivos.
       const fila =
@@ -308,6 +320,35 @@ for (const tamano of [
     });
   });
 }
+
+test("si el material no se guarda, no se pierde lo elegido ni se duplica la cirugía", async ({
+  page,
+}) => {
+  const j = await sembrarJefatura();
+  await entrarComo(page, j, j.medicos[1]);
+  await page.goto("/quirofano/solicitar");
+  await llenarSinProtocolo(page, "1234567890", "Paciente Prueba Externa Material");
+  for (const k of ["laboratorios", "vpo", "vpa"] as const) await palomear(page, k, haceDias(5));
+  // Entre elegir y enviar, la jefatura desactivó el sistema: la cirugía entra y el pedido no.
+  const activo = (v: boolean) =>
+    psql(`update public.sistemas_material set activo = ${v}
+           where servicio_id = '${j.servicioId}' and nombre = '${SISTEMA}'`);
+  activo(false);
+  await page.locator("[data-enviar]").click();
+  const enviada = page.locator("[data-solicitud-enviada]");
+  await expect(enviada).toContainText("Falta completar el material", { timeout: 30_000 });
+  await expect(enviada).toContainText("Ese sistema ya no se puede pedir");
+  const cuenta = () =>
+    psql(`select (select count(*) from public.cirugias where servicio_id = '${j.servicioId}') || '|' ||
+                 (select count(*) from public.solicitudes_material where servicio_id = '${j.servicioId}') || '|' ||
+                 (select count(*) from public.solicitud_material_opciones where servicio_id = '${j.servicioId}')`);
+  expect(cuenta()).toBe("1|1|0");
+  activo(true);
+  await enviada.locator("[data-reintentar-material]").click();
+  await expect(enviada.locator("[data-ver-vale]")).toBeVisible();
+  await expect(enviada).not.toContainText("Falta completar el material");
+  expect(cuenta()).toBe("1|1|1");
+});
 
 test("el mismo paciente no entra dos veces; la misma clave no duplica", async ({ page }) => {
   const j = await sembrarJefatura();
