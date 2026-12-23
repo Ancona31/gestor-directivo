@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, useState, useTransition, type ReactNode } fro
 import { Aviso, Boton, clases, EnlaceTransicion, Icono, Modal } from "@/componentes/ui";
 import { RUTA_ENTREGA_GUARDIA } from "@/lib/navegacion/bloques";
 import {
+  abreMaterial,
   destinoDePendiente,
   esPendienteDeDiagnostico,
   textoBasePendiente,
@@ -183,6 +184,8 @@ export function BotonesPrioritario({
   const puedeNoSePudo = p.loTengo || (p.paraMi && !p.loTiene);
   // Lo que se cumple en su pantalla (embudo, cierre de la cirugía) no dice «Hecho»: la abre (p1).
   const destino = destinoDePendiente(p, p.estanciaId);
+  // El material tampoco: se elige en su panel.
+  const elige = abreMaterial(p);
   return (
     <div className="flex flex-wrap items-center gap-2" data-botones-prioritario="">
       {boton === "voy_yo" ? (
@@ -203,8 +206,12 @@ export function BotonesPrioritario({
           data-hecho-prioritario=""
           onClick={() => acciones.hecho(p)}
         >
-          <Icono nombre={destino ? "chevron-derecha" : "cheque"} tamano={16} grosor={2.4} />
-          {destino ? destino.etiqueta : "Hecho"}
+          <Icono
+            nombre={destino || elige ? "chevron-derecha" : "cheque"}
+            tamano={16}
+            grosor={2.4}
+          />
+          {destino ? destino.etiqueta : elige ? "Elegir material" : "Hecho"}
         </button>
       )}
       {puedeNoSePudo ? (

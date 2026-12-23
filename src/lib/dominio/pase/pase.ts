@@ -8,6 +8,7 @@
 import {
   CATEGORIAS_ESCRITAS,
   CONFIG_CENSO_FABRICA,
+  abreMaterial,
   cirugiaPorCerrar,
   destinoDePendiente,
   ETIQUETA_DECISION,
@@ -335,6 +336,8 @@ export function accionDeRenglon(
   // Su embudo o el cierre de Quirófano.
   const embudo = destinoDePendiente(x, estanciaId);
   if (embudo) return { etiqueta: embudo.etiqueta, como: "embudo", ruta: embudo.href };
+  // El material se elige en su panel, para todos; asignarlo va aparte.
+  if (abreMaterial(x)) return { etiqueta: "Elegir", como: "resolver" };
   if (asigna) return { etiqueta: "Asignar", como: "asignar" };
   if (esPendienteDeDiagnostico(x.tipo)) return { etiqueta: "Corregir", como: "diagnostico" };
   if (PREGUNTA_DE_PENDIENTE[x.tipo]) return { etiqueta: "Contestar", como: "resolver" };

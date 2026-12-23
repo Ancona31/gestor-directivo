@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Boton, clases, Hoja, Icono, Menu, type NombreIcono } from "@/componentes/ui";
 import { compartir, descargar, puedeCompartir } from "@/componentes/impresion/entrega";
 import { HojaImprimirPDF } from "@/componentes/impresion/HojaImprimirPDF";
-import { CICLO_DE_SOLICITUD } from "@/lib/dominio/censo";
+import { abreMaterial, CICLO_DE_SOLICITUD } from "@/lib/dominio/censo";
 import {
   lugarDelPaciente,
   textoPedido,
@@ -154,7 +154,7 @@ function HojaSolicitudes({
   const piso = usePiso();
   const v = useVista();
   const asigna = piso.rol === "jefe" || piso.rol === "medico_base";
-  const faltan = useMemo(
+  const porPedir = useMemo(
     () =>
       pedidos
         .filter(
@@ -168,6 +168,13 @@ function HojaSolicitudes({
         .map((p) => ({ p, vigente: v.delCenso.get(p.id)! })),
     [pedidos, piso, v],
   );
+  // El material no se imprime de aquí: se elige, uno por paciente aunque tenga varios pendientes.
+  const faltan = porPedir.filter((f) => !abreMaterial(f.p));
+  const sinMaterial = [
+    ...new Map(
+      porPedir.filter((f) => abreMaterial(f.p)).map((f) => [f.p.estanciaId, f] as const),
+    ).values(),
+  ];
   return (
     <Hoja
       abierto={abierto}
@@ -232,6 +239,51 @@ function HojaSolicitudes({
           No hay solicitudes por imprimir.
         </p>
       )}
+      {sinMaterial.length ? (
+        <section className="mt-4" data-material-por-elegir={sinMaterial.length}>
+          <h3 className="text-subencabezado font-semibold text-texto">
+            {sinMaterial.length === 1
+              ? "1 paciente sin elegir material"
+              : `${sinMaterial.length} pacientes sin elegir material`}
+          </h3>
+          <p className="text-pie text-texto-secundario">
+            No va con las solicitudes: primero se elige y, si quieres, se imprime.
+          </p>
+          <ul role="list" className="flex list-none flex-col pl-0">
+            {sinMaterial.map(({ p, vigente }) => {
+              const paciente = v.pacienteDe(p.estanciaId);
+              return (
+                <li
+                  key={p.estanciaId}
+                  className="flex min-h-toque items-center gap-3 border-b-[0.5px] border-separador py-2 last:border-b-0"
+                >
+                  <span className="min-w-11 rounded-[8px] bg-acento-suave px-1.5 py-1 text-center font-[family-name:var(--font-redondeada)] text-subencabezado font-bold text-acento tabular-nums">
+                    {paciente ? lugarDelPaciente(paciente) : "—"}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate text-subencabezado text-texto">
+                    {paciente?.nombre}
+                  </span>
+                  <Boton
+                    variante="gris"
+                    tamano="compacto"
+                    aria-label={`Elegir material: ${paciente?.nombre ?? ""}`}
+                    onClick={() => {
+                      alCerrar();
+                      piso.elegirMaterial({
+                        estanciaId: p.estanciaId,
+                        paciente: paciente?.nombre,
+                        escrito: vigente.x.descripcion,
+                      });
+                    }}
+                  >
+                    Elegir
+                  </Boton>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ) : null}
     </Hoja>
   );
 }

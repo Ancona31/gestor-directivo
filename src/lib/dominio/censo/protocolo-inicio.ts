@@ -63,7 +63,7 @@ export const ETIQUETA_RENGLON: Record<RenglonTipo, string> = {
   vpo: "Valoración preoperatoria (VPO)",
   vpa: "Valoración preanestésica (VPA)",
   tomar_tsh: "TSH",
-  material_osteosintesis: "Pedir material de osteosíntesis",
+  material_osteosintesis: "Elegir material de osteosíntesis",
 };
 
 const LAB: Record<string, string> = {
@@ -142,7 +142,7 @@ export function leyendaRenglon(r: RenglonProtocolo, ahora: Date): string {
         ? `La regla no la pide (${r.edadRegla} años o menos, sin crónicas)`
         : "La regla no la pide";
     case "opcional":
-      return "Opcional · imprime el vale de material";
+      return "Opcional · se elige en su pendiente";
   }
 }
 

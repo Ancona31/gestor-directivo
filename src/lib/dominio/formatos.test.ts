@@ -13,12 +13,15 @@ import {
   ErrorContenido,
   FORMATOS,
   FORMATOS_DE_PENDIENTE,
+  FORMATOS_DE_PISO,
+  esFormatoRetirado,
   formatoAlCompletar,
   LIMITE,
   normalizarCatalogos,
   normalizarContenido,
   normalizarDatosFormato,
   resumenContenido,
+  seEmite,
 } from "./formatos";
 
 describe("qué formato pide cada pendiente", () => {
@@ -48,6 +51,14 @@ describe("qué formato pide cada pendiente", () => {
     expect(formatoAlCompletar("otro")).toBeNull();
     expect(formatoAlCompletar("programar_cirugia")).toBeNull();
     expect(formatoAlCompletar("curacion")).toBeNull();
+  });
+
+  it("el vale de material ya no se emite, pero no está retirado: se reimprime y sigue en blanco", () => {
+    expect(seEmite("material")).toBe(false);
+    expect(esFormatoRetirado("material")).toBe(false);
+    expect(FORMATOS_DE_PISO).toContain("material");
+    expect(formatoAlCompletar("material_osteosintesis")).toBeNull();
+    expect(FORMATOS.filter((f) => !seEmite(f))).toEqual(["hoja_quirurgica", "material"]);
   });
 });
 
@@ -121,14 +132,14 @@ describe("lo que llega marcado", () => {
     expect(c.laboratorio?.otros).toBe("procalcitonina, Ferritina");
   });
 
-  it("vale de material: lo escrito al pedirlo va en el primer renglón (t3)", () => {
+  it("vale de material: lo escrito en el pendiente nunca se convierte en pieza (23 dic)", () => {
     expect(
       contenidoInicial("material", d, CATALOGOS_FABRICA, {
         id: "x",
         tipo: "material_osteosintesis",
         descripcion: " Placa DCP 4.5 de 8 orificios ",
       }).material,
-    ).toEqual([{ descripcion: "Placa DCP 4.5 de 8 orificios" }]);
+    ).toEqual([]);
     expect(
       contenidoInicial("material", d, CATALOGOS_FABRICA, {
         id: "x",

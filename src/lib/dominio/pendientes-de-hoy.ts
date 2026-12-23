@@ -306,7 +306,11 @@ export function tiempoDelPedido(
   zona: string | null | undefined,
 ): { paso: "pedir" | "recabar"; texto: string } | null {
   if (p.estado !== "abierto" || !esDeSolicitud(p.tipo)) return null;
-  if (!p.solicitud) return { paso: "pedir", texto: "Falta la solicitud" };
+  if (!p.solicitud)
+    return {
+      paso: "pedir",
+      texto: p.tipo === "material_osteosintesis" ? "Falta elegir" : "Falta la solicitud",
+    };
   return {
     paso: "recabar",
     texto: `${detalleSolicitud(p.solicitud)} · ${horaEnZona(p.solicitud.desde, zona)} · falta recabar`,

@@ -6,6 +6,7 @@ import { Boton, clases, EnlaceTransicion, Hoja, Icono, type NombreIcono } from "
 import { TextoCama } from "@/componentes/censo/TextoCama";
 import type { CensoDelDia } from "@/lib/datos/censo";
 import {
+  abreMaterial,
   cierreDe,
   EMBUDO_DE_PENDIENTE,
   esPendienteDeDiagnostico,
@@ -132,6 +133,7 @@ function accionDe(t: Tarea): AccionTarea {
     };
   if (esPendienteDeDiagnostico(p.tipo))
     return { texto: "Corregir", icono: "lapiz", href: `/censo?paciente=${e}&pendiente=${p.id}` };
+  if (abreMaterial(p)) return { texto: "Elegir material", icono: "clip" };
   if (p.tiempo === "pedir") return { texto: "Imprimir solicitud", icono: "imprimir" };
   if (p.tiempo === "recabar")
     return cierreDe(p.tipo) === "laboratorios"

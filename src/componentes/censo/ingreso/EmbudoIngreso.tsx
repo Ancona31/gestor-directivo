@@ -1786,7 +1786,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
               <OpcionEmbudo
                 id="o-material-si"
                 titulo="Sí requiere material"
-                descripcion="Nace el pendiente «Pedir material de osteosíntesis»"
+                descripcion="Nace el pendiente «Elegir material de osteosíntesis»"
                 icono="clip"
                 color="azul"
                 seleccionada={d.material === "si"}

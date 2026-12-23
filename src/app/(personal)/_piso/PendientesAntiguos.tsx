@@ -1,5 +1,6 @@
 import { clases, EnlaceTransicion, IconoRecuadro } from "@/componentes/ui";
 import {
+  faltaDelPrimerTiempo,
   detalleSolicitud,
   duracionCorta,
   haceCuanto,
@@ -78,7 +79,7 @@ export function RenglonAntiguo({
               p.nombre,
               // Su tiempo (0401): «Falta pedir» o «Solicitud impresa · folio … · R2 Tun».
               tiempoDe(p) === "pedir"
-                ? "Falta pedir"
+                ? faltaDelPrimerTiempo(p)
                 : p.solicitud
                   ? detalleSolicitud(p.solicitud)
                   : null,

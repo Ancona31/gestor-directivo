@@ -112,10 +112,9 @@ export const CICLO_DE_SOLICITUD: Partial<Record<TipoPendiente, CicloDeSolicitud>
     recabar: "Recabar firma del consentimiento",
     cierre: "ya_esta",
   },
-  // Ángel (t3): «imprimir la solicitud y entregarla». Y el 6 dic (0642): «al imprimir la hoja o al
-  // entregarla ahí se termina el pendiente, debe salir como material solicitado, no es necesario
-  // recabar nada». La base lo cierra al registrar la solicitud («Material solicitado»); el segundo
-  // tiempo queda solo para los que ya estaban en él (y un reabierto con «Deshacer»).
+  // El primer tiempo ya no imprime nada: tocarlo abre el panel de material y elegirlo cierra el
+  // pendiente (Ángel, 23 dic; `abreMaterial` en material.ts). El segundo tiempo queda solo para los
+  // que ya estaban en él: se confirma que llegó y su vale viejo se puede reimprimir.
   material_osteosintesis: {
     formato: "material",
     recabar: "Confirmar que llegó el material",
@@ -181,6 +180,11 @@ export function tiempoDe(p: {
   if (p.tipo === "labs_tomados") return "recabar";
   if (!esDeSolicitud(p.tipo)) return null;
   return p.solicitud ? "recabar" : "pedir";
+}
+
+/** Lo que se lee de un pendiente en su primer tiempo: «Falta pedir»; el material se elige. */
+export function faltaDelPrimerTiempo(p: { tipo: TipoPendiente }): string {
+  return p.tipo === "material_osteosintesis" ? "Falta elegir" : "Falta pedir";
 }
 
 /** Cómo se cierra el segundo tiempo de un pendiente (labs_tomados: con los resultados). */

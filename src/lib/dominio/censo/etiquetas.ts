@@ -78,8 +78,8 @@ export const ETIQUETA_PENDIENTE: Record<TipoPendiente, string> = {
   otra_unidad: "Envío a otra unidad",
   hoja_quirurgica: "Imprimir hoja quirúrgica",
   consentimiento: "Consentimiento informado",
-  // «Pedir material de síntesis tiene que generar: imprimir la solicitud y entregarla» (Ángel, t3).
-  material_osteosintesis: "Pedir material de osteosíntesis",
+  // Se cumple eligiéndolo en su panel (Ángel, 23 dic).
+  material_osteosintesis: "Elegir material de osteosíntesis",
   // Lo que pidió un valorador (0460): estudio de gabinete o especial, y esperar a que mejore.
   estudio_gabinete: "Estudio de gabinete",
   en_condiciones: "Revisar si ya está en condiciones",

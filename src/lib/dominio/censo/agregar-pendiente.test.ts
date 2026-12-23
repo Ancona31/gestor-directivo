@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { puedeExigirFoto, seRepiteTipo } from "@/lib/dominio/pendientes-recurrentes";
 import { porQueNoSePide, residentesDeLaLista, tiposDeLaLista } from "./agregar-pendiente";
+import { CATEGORIAS_ESCRITAS } from "./pedido";
 import type { TipoPendiente } from "./tipos";
 
 const sinSerie = { activa: false, admite: () => true };
@@ -43,6 +44,12 @@ describe("«Tipo»: la lista completa, sin rápidos (n1, Ángel 6-dic)", () => {
       "donadores",
     ] as const)
       expect(porQueNoSePide(c, sinSerie)).toBeNull();
+  });
+
+  it("el material dice que se elige; ya no promete imprimir ni «confirmar que llegó»", () => {
+    const m = CATEGORIAS_ESCRITAS.find((t) => t.valor === "material");
+    expect(m?.ayuda).toMatch(/elegir el material/);
+    expect(m?.ayuda).not.toMatch(/llegó/);
   });
 
   it("con «Se repite», solo los que admite la serie; con foto, solo los de un paso", () => {

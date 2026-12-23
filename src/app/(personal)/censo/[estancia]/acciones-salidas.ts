@@ -324,7 +324,7 @@ export async function responderCirugiaAccion(
 export async function iniciarProtocoloAccion(
   estanciaId: string,
   /** `requiereMaterial` null: ya estaba contestado en la estancia y no se volvió a preguntar. */
-  d: { tipos: string[]; requiereMaterial: boolean | null; material?: string; clave?: string },
+  d: { tipos: string[]; requiereMaterial: boolean | null; clave?: string },
 ): Promise<
   RespuestaSalida<{
     inicioId: string;

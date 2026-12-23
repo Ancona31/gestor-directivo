@@ -15,10 +15,13 @@ import {
 } from "react";
 import { Notificacion, type NombreIcono } from "@/componentes/ui";
 import {
+  abreMaterial,
   CICLO_DE_SOLICITUD,
   cierreDe,
   deAlta,
   estudiosDePendiente,
+  formatoDiagnostico,
+  materialEscrito,
   cirugiaPorCerrar,
   destinoDePendiente,
   ofreceNoAplica,
@@ -64,7 +67,7 @@ import {
   type TareasOptimistas,
 } from "./tareas-optimistas";
 import { mostrarSigue } from "./barra-sigue";
-import { FICHA_FORMATO, folioImpreso, formatoAlCompletar } from "@/lib/dominio/formatos";
+import { FICHA_FORMATO, folioImpreso, formatoAlCompletar, seEmite } from "@/lib/dominio/formatos";
 import { HojaSolicitud, type SolicitudAbierta } from "./formatos/HojaSolicitud";
 import { HojaFormatos, type FormatosAbiertos } from "./formatos/HojaFormatos";
 import {
@@ -83,6 +86,7 @@ import {
   solicitarSinImprimirAccion,
 } from "./acciones-ciclo";
 import { HojaHilo, type HiloAbierto } from "./HojaHilo";
+import { PanelMaterial, type MaterialDePaciente } from "./PanelMaterial";
 import { CONFIG_LABS_FABRICA, type ConfigLabs } from "@/lib/dominio/historico-labs";
 import { CapturarLabs } from "./LabsPorBateria";
 import { HojaDiferirAlta, type PacienteParaDiferir, type PreguntaDiferir } from "./DarDeAlta";
@@ -169,7 +173,7 @@ interface ValorPiso {
   ) => void;
   /**
    * Abrir la hoja de asignar (jefe o médico de base) aunque tocar el renglón lleve a otra pantalla:
-   * «Cerrar la cirugía» se abre en Quirófano y se asigna aparte (p2). Para quien no asigna, lo
+   * «Cerrar la cirugía» se abre en Quirófano y el material en su panel. Para quien no asigna, lo
    * mismo que `resolver`.
    */
   asignar: (pendienteId: string, texto: string, de?: ContextoPendiente) => void;
@@ -215,6 +219,13 @@ interface ValorPiso {
   umbralEspera: number;
   /** Abre la hoja de captura y vista previa de un formato imprimible (0391). */
   imprimirSolicitud: (s: SolicitudAbierta) => void;
+  /**
+   * Abre el panel de material del paciente (Ángel, 23 dic): elegirlo o cambiarlo. Uno por paciente:
+   * todos sus pendientes de material abren el mismo pedido.
+   */
+  elegirMaterial: (m: { estanciaId: string; paciente?: string; escrito?: string | null }) => void;
+  /** Sube cada vez que se guarda material: quien lo enseña lo vuelve a leer. */
+  versionMaterial: number;
   /** «Formatos» de la ficha: emitir sin pendiente o reimprimir. */
   abrirFormatos: (f: FormatosAbiertos) => void;
   /**
@@ -296,6 +307,7 @@ export function ProveedorPiso({
     ingreso_en: string;
     paciente: { nombre: string };
     pendientes: readonly PendienteAbierto[];
+    diagnostico?: Parameters<typeof formatoDiagnostico>[0];
   }[];
   /** Rol de quien mira (0401). Sin él, como hasta ahora (el jefe por `esJefe`). */
   rol?: RolPiso;
@@ -428,10 +440,33 @@ export function ProveedorPiso({
   // Formatos imprimibles: «Imprimir solicitud» tras «Hecho» y «Formatos» de la ficha.
   const [solicitud, setSolicitud] = useState<SolicitudAbierta | null>(null);
   const [formatosDe, setFormatosDe] = useState<FormatosAbiertos | null>(null);
-  const imprimirSolicitud = useCallback((x: SolicitudAbierta) => {
-    setFormatosDe(null);
-    setSolicitud(x);
-  }, []);
+  // El material de un paciente: `n` lo vuelve a montar en cada apertura.
+  const [material, setMaterial] = useState<{ de: MaterialDePaciente; n: number } | null>(null);
+  const [versionMaterial, setVersionMaterial] = useState(0);
+  const elegirMaterial = useCallback<ValorPiso["elegirMaterial"]>(
+    ({ estanciaId, paciente, escrito }) => {
+      const p = pacientes?.find((x) => x.estancia_id === estanciaId);
+      setMaterial((m) => ({
+        de: {
+          estanciaId,
+          paciente: paciente ?? p?.paciente.nombre ?? "",
+          diagnostico: p?.diagnostico ? formatoDiagnostico(p.diagnostico) : undefined,
+          escrito: (p && materialEscrito(p.pendientes)) ?? escrito,
+        },
+        n: (m?.n ?? 0) + 1,
+      }));
+    },
+    [pacientes],
+  );
+  const imprimirSolicitud = useCallback(
+    (x: SolicitudAbierta) => {
+      setFormatosDe(null);
+      // El vale de material ya no se emite aquí: se elige en su panel. Los viejos se reimprimen.
+      if (!x.hojaId && !seEmite(x.formato)) elegirMaterial(x);
+      else setSolicitud(x);
+    },
+    [elegirMaterial],
+  );
   const abrirFormatos = useCallback((f: FormatosAbiertos) => setFormatosDe(f), []);
 
   // Pregunta del ingreso que se está contestando (D1: sin respuesta no se cierra).
@@ -579,6 +614,16 @@ export function ProveedorPiso({
       const asigna = rolEfectivo === "jefe" || rolEfectivo === "medico_base";
       if (de?.destino && !(opciones?.asignar && asigna)) {
         router.push(de.destino);
+        return;
+      }
+      // El material (Ángel, 23 dic): «ahí se tiene que abrir directamente la petición… para elegirlo»,
+      // a quien lo toque. Asignarlo es la acción aparte del jefe o el médico de base.
+      if (de && abreMaterial(de) && !(opciones?.asignar && asigna)) {
+        elegirMaterial({
+          estanciaId: de.estanciaId,
+          paciente: de.paciente,
+          escrito: de.descripcion,
+        });
         return;
       }
       // La VPO/VPA viva (entregas 3 y 4): en espera o en la jefatura no se palomea; se ve qué
@@ -841,6 +886,7 @@ export function ProveedorPiso({
       mostrar,
       router,
       imprimirSolicitud,
+      elegirMaterial,
       rolEfectivo,
       registro,
       tomarFoto,
@@ -896,6 +942,8 @@ export function ProveedorPiso({
       umbralFuera,
       umbralEspera,
       imprimirSolicitud,
+      elegirMaterial,
+      versionMaterial,
       abrirFormatos,
       lugarAviso,
       preguntarSiDifiere,
@@ -921,6 +969,8 @@ export function ProveedorPiso({
       umbralFuera,
       umbralEspera,
       imprimirSolicitud,
+      elegirMaterial,
+      versionMaterial,
       abrirFormatos,
       lugarAviso,
       preguntarSiDifiere,
@@ -1040,6 +1090,13 @@ export function ProveedorPiso({
           });
         }}
       />
+      {material ? (
+        <PanelMaterial
+          key={material.n}
+          de={material.de}
+          alGuardar={() => setVersionMaterial((v) => v + 1)}
+        />
+      ) : null}
       <HojaHilo
         abierto={hiloAbierto}
         alCerrar={() => setHiloAbierto(null)}

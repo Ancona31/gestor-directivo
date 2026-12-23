@@ -1,0 +1,65 @@
+import { describe, expect, it } from "vitest";
+import type { SolicitudPendiente } from "./ciclo";
+import { abreMaterial, llevaMaterial, materialEscrito, textoMaterialGuardado } from "./material";
+
+const solicitud: SolicitudPendiente = {
+  modo: "impresa",
+  folio: 5,
+  formato: "material",
+  formatoEmitidoId: "f1",
+  desde: "2026-12-01T12:00:00Z",
+  por: null,
+};
+const mat = (descripcion: string | null = null, s: SolicitudPendiente | null = null) => ({
+  tipo: "material_osteosintesis" as const,
+  descripcion,
+  solicitud: s,
+});
+
+describe("qué abre cada pendiente", () => {
+  it("el de material abre el panel; el de antes, ya solicitado, se cierra como siempre", () => {
+    expect(abreMaterial(mat())).toBe(true);
+    expect(abreMaterial(mat("Placa DCP"))).toBe(true);
+    expect(abreMaterial(mat(null, solicitud))).toBe(false);
+  });
+  it("los demás siguen con lo suyo", () => {
+    for (const tipo of ["vpo", "labs_prequirurgicos", "transfundir", "donadores", "otro"] as const)
+      expect(abreMaterial({ tipo }), tipo).toBe(false);
+  });
+});
+
+describe("«Se había pedido escrito: …»", () => {
+  it("junta lo de todos los abiertos, sin repetir; un solo pedido por paciente", () => {
+    expect(materialEscrito([mat(" Placa DCP "), mat("Clavo"), mat("Placa DCP"), mat()])).toBe(
+      "Placa DCP · Clavo",
+    );
+  });
+  it("sin texto, o ya solicitado, nada", () => {
+    expect(materialEscrito([mat(), mat("  "), mat("Vale viejo", solicitud)])).toBeNull();
+    expect(materialEscrito([{ tipo: "otro", descripcion: "Llamar" }])).toBeNull();
+  });
+});
+
+it("lo hecho: el folio solo cuando se imprimió", () => {
+  expect(textoMaterialGuardado({ folio: 5, impresoEn: null })).toBe("Material guardado");
+  expect(textoMaterialGuardado({ folio: 5, impresoEn: "2026-12-23T12:00:00Z" })).toBe(
+    "Vale impreso · M-000005",
+  );
+});
+
+describe("el bloque de la tarjeta", () => {
+  const nada = { pendientes: [], hechos: [], enProtocolo: false, operado: false };
+  const m = { tipo: "material_osteosintesis" as const };
+  it("con pendiente, con material ya elegido o camino a cirugía", () => {
+    expect(llevaMaterial(nada)).toBe(false);
+    expect(llevaMaterial({ ...nada, pendientes: [m] })).toBe(true);
+    expect(llevaMaterial({ ...nada, operado: true, hechos: [{ ...m, estado: "resuelto" }] })).toBe(
+      true,
+    );
+    expect(llevaMaterial({ ...nada, enProtocolo: true })).toBe(true);
+  });
+  it("lo que no aplicó no cuenta, ni el operado que nunca lo tuvo", () => {
+    expect(llevaMaterial({ ...nada, hechos: [{ ...m, estado: "cancelado" }] })).toBe(false);
+    expect(llevaMaterial({ ...nada, enProtocolo: true, operado: true })).toBe(false);
+  });
+});

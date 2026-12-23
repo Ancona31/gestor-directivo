@@ -3,7 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import { clases, EnlaceTransicion, Icono } from "@/componentes/ui";
 import { textoSeRepite } from "@/lib/dominio/pendientes-recurrentes";
-import { destinoDePendiente, rutaFichaPendiente, sePalomea } from "@/lib/dominio/censo";
+import {
+  notaDelCierre,
+  destinoDePendiente,
+  rutaFichaPendiente,
+  sePalomea,
+} from "@/lib/dominio/censo";
 import { accionDeRenglon } from "@/lib/dominio/pase/pase";
 import {
   lugarDelPaciente,
@@ -100,8 +105,7 @@ export function RenglonPendiente({
   // hecho. En el simple abierto, «¿Quedó hecho?» con nota y fotos; en lo demás, foto (cámara o
   // galería) y, en lo hecho, la nota que se añade.
   const conHoja = abierto && palomeable && !!vigente && !!contexto && vigente.x.tipo === "otro";
-  const evidencia =
-    !paciente?.egresado && ((abierto && !!vigente && !destino) || s === "hecho");
+  const evidencia = !paciente?.egresado && ((abierto && !!vigente && !destino) || s === "hecho");
   const agregarEvidencia = () => {
     if (conHoja) {
       piso.resolver(vigente!.x.id, texto, contexto!, { conEvidencia: true });
@@ -134,6 +138,7 @@ export function RenglonPendiente({
   const guardia = textoGuardia(p.guardia, v.fecha);
   const tiempo = abierto ? tiempoDelPedido(p, v.zona) : null;
   const cierre = optimista || completando ? "Hecho · ahora" : textoCierre(p, v.zona, v.fecha);
+  const nota = notaDelCierre(p.nota, p.resultado);
   const cancelado = s === "no_aplica" || s === "anulado";
   const tuyo = !!v.yo && p.asignadoA?.id === v.yo;
 
@@ -236,8 +241,8 @@ export function RenglonPendiente({
             data-cierre-hoy=""
           >
             {cierre}
-            {p.nota && !optimista ? (
-              <span className="font-normal text-texto-secundario"> · {p.nota}</span>
+            {nota && !optimista ? (
+              <span className="font-normal text-texto-secundario"> · {nota}</span>
             ) : null}
           </p>
         ) : null}
@@ -245,7 +250,7 @@ export function RenglonPendiente({
           <LineaResultado
             tipo={p.tipo}
             decision={p.decision}
-            nota={p.nota}
+            nota={nota}
             resultado={p.resultado}
             notaYaVisible
           />

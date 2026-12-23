@@ -22,6 +22,7 @@ import { Aviso, Boton, Icono, Modal } from "@/componentes/ui";
 import { RecorteDocumento } from "@/componentes/fotos/RecorteDocumento";
 import { useFotoComoPdf } from "@/componentes/fotos/useFotoComoPdf";
 import {
+  faltaDelPrimerTiempo,
   CICLO_DE_SOLICITUD,
   cierreDe,
   desdeDelTiempo,
@@ -112,7 +113,7 @@ export function lineaDelTiempo(p: {
   creado_en: string;
 }): string | null {
   const t = tiempoDe(p);
-  if (t === "pedir") return "Falta pedir";
+  if (t === "pedir") return faltaDelPrimerTiempo(p);
   if (t !== "recabar") return null;
   const desde = haceCuanto(desdeDelTiempo(p));
   return p.solicitud ? `${detalleSolicitud(p.solicitud)} · pedida ${desde}` : `Pedido ${desde}`;

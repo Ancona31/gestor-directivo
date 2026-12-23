@@ -13,10 +13,12 @@ import { paredEnZona } from "@/lib/dominio/fechas";
 import {
   ErrorContenido,
   AVISO_HOJA_QUIRURGICA,
+  AVISO_VALE_DE_MATERIAL,
   conCamposFijos,
   contenidoInicial,
   esFormato,
   esFormatoRetirado,
+  seEmite,
   FICHA_FORMATO,
   folioImpreso,
   normalizarCatalogos,
@@ -203,6 +205,13 @@ export async function generarFormato(
   // La hoja quirúrgica de Piso se retiró (Q3A): ni nueva, ni en blanco, ni reimpresa.
   if (pedido.formato && esFormatoRetirado(pedido.formato))
     throw new ErrorFormato(409, AVISO_HOJA_QUIRURGICA);
+  // El vale de material ya no se emite; reimprimir los viejos y la plantilla en blanco, sí.
+  if (
+    (pedido.modo === "vista" || pedido.modo === "emitir") &&
+    pedido.formato &&
+    !seEmite(pedido.formato)
+  )
+    throw new ErrorFormato(409, AVISO_VALE_DE_MATERIAL);
   if (pedido.modo === "reimprimir" && pedido.hojaId) {
     const { data } = await cliente
       .from("formatos_emitidos")
@@ -450,7 +459,8 @@ export interface SolicitudesJuntas {
  * registrada con su folio (`fn_emitir_formato`, idempotente con su clave). El pendiente NO pasa a
  * «recabar» aquí: pasa cuando la hoja salió (`fn_marcar_solicitud_impresa`, 0540), como la de una.
  * Los pendientes se buscan con la sesión de quien pide (la RLS limita al servicio); servicio,
- * unidad y persona salen de la sesión. Lo que ya no está abierto o no tiene hoja se omite.
+ * unidad y persona salen de la sesión. Lo que ya no está abierto o no tiene hoja se omite,
+ * y el material también: se elige en su panel.
  */
 export async function generarSolicitudesJuntas(
   cliente: ClienteSupabase,
@@ -488,7 +498,7 @@ export async function generarSolicitudesJuntas(
         ? elegido
         : (CICLO_DE_SOLICITUD[f.tipo]?.formato ?? null)
       : null;
-    if (!f || f.estado !== "abierto" || !formato || esFormatoRetirado(formato)) {
+    if (!f || f.estado !== "abierto" || !formato || !seEmite(formato)) {
       omitidas.push(pedido.pendienteId);
       continue;
     }

@@ -142,7 +142,7 @@ export const MOTIVOS_DETENCION: {
   {
     motivo: "material",
     titulo: "Material no disponible",
-    sub: "Sigue en Listos · nace el vale de material",
+    sub: "Sigue en Listos · nace «Elegir material de osteosíntesis»",
     pideTexto: false,
   },
   {
