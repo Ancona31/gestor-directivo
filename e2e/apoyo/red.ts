@@ -20,3 +20,13 @@ export async function perderLaSiguienteRespuesta(page: Page): Promise<{ ocurrio:
   });
   return { ocurrio };
 }
+
+/** Demora cada viaje al servidor de la app (acciones y API), como una red de teléfono. */
+export async function demorarViajes(page: Page, ms: number) {
+  await page.route("**/*", async (ruta) => {
+    const r = ruta.request();
+    if (esAccion(r) || new URL(r.url()).pathname.startsWith("/api/"))
+      await new Promise((ok) => setTimeout(ok, ms));
+    await ruta.fallback();
+  });
+}

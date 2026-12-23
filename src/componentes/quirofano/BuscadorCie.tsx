@@ -5,6 +5,7 @@ import {
   useEffect,
   useId,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type KeyboardEvent,
@@ -26,6 +27,8 @@ import {
   type CatalogoCie,
   type OpcionCie,
 } from "@/lib/dominio/quirofano/cie";
+import { soloLaUltima } from "@/lib/dominio/solo-la-ultima";
+import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import {
   admiteSugerencias,
   complementoTrasElegir,
@@ -52,8 +55,11 @@ const TEXTOS: Record<CatalogoCie, { buscar: string; ejemplo: string; sinResultad
 
 export interface PropsBuscadorCie {
   catalogo: CatalogoCie;
-  /** Búsqueda en la base (una acción del servidor). null = no se pudo buscar ahora. */
-  buscar: (texto: string) => Promise<OpcionCie[] | null>;
+  /**
+   * Búsqueda en la base: una ruta que se cancela con la señal (fuente-cie) o una acción del
+   * servidor, que la ignora. null = no se pudo buscar ahora.
+   */
+  buscar: (texto: string, senal: AbortSignal) => Promise<OpcionCie[] | null>;
   /** Código elegido (null = todavía ninguno). */
   codigo: OpcionCie | null;
   /** El complemento: texto del médico que acompaña al código (obligatorio, 1136). */
@@ -115,7 +121,8 @@ export function BuscadorCie({
   const [buscando, setBuscando] = useState(codigo === null);
   const [q, setQ] = useState(codigo === null ? busquedaInicial.replace(/\s+/g, " ").trim() : "");
   const [resultados, setResultados] = useState<{ q: string; opciones: OpcionCie[] } | null>(null);
-  const [fallo, setFallo] = useState(false);
+  /** El texto cuya búsqueda falló. */
+  const [falloDe, setFalloDe] = useState<string | null>(null);
   // La opción resaltada se recuerda por su clave, no por su lugar: al llegar las sugerencias
   // (arriba) la selección con el teclado sigue en la misma opción.
   const [resaltadoClave, setResaltadoClave] = useState<string | null>(null);
@@ -129,26 +136,36 @@ export function BuscadorCie({
   const pedidaPara = useRef<string | null>(null);
 
   const consulta = consultaCie(q);
+  const buscador = useMemo(
+    () =>
+      soloLaUltima(
+        buscar,
+        (texto, r) => {
+          setFalloDe(r === null ? texto : null);
+          // Sin respuesta nueva se queda a la vista (atenuado) lo ya encontrado.
+          if (r === null) return;
+          setResultados({ q: texto, opciones: r });
+          setResaltadoClave(null);
+        },
+        (texto, error) => {
+          fallaDeAccionCallada(error);
+          setFalloDe(texto);
+        },
+      ),
+    [buscar],
+  );
   useEffect(() => {
     if (!consulta) return;
-    let vigente = true;
-    const id = window.setTimeout(() => {
-      buscar(consulta)
-        .then((r) => {
-          if (!vigente) return;
-          setFallo(r === null);
-          setResultados({ q: consulta, opciones: r ?? [] });
-          setResaltadoClave(null);
-        })
-        .catch(() => {
-          if (vigente) setFallo(true);
-        });
-    }, ESPERA_BUSQUEDA_MS);
+    const id = window.setTimeout(() => buscador.pedir(consulta), ESPERA_BUSQUEDA_MS);
     return () => {
-      vigente = false;
       window.clearTimeout(id);
+      buscador.soltar();
     };
-  }, [consulta, buscar]);
+  }, [consulta, buscador]);
+  const fallo = falloDe !== null && falloDe === consulta;
+  /** Lo que se ve en la lista es de un texto anterior: se atenúa y Enter no elige nada solo. */
+  const atrasada = !!consulta && resultados !== null && resultados.q !== consulta;
+  const esperando = !!consulta && resultados?.q !== consulta && !fallo;
 
   // Tras elegir, el cursor pasa al complemento, al final de lo que ya tenga (no se selecciona:
   // lo escrito por el médico no se pierde con la siguiente tecla).
@@ -255,6 +272,11 @@ export function BuscadorCie({
       return;
     }
     if (e.key === "Enter") {
+      // Con la lista de un texto anterior, Enter solo elige lo que se resaltó a propósito.
+      if (atrasada && resaltado < 0) {
+        e.preventDefault();
+        return;
+      }
       const o = opcionConEnter(opciones, resaltado);
       if (o) {
         e.preventDefault();
@@ -315,10 +337,23 @@ export function BuscadorCie({
               autoFocus={autoFocus}
               placeholder={t.ejemplo}
               value={q}
-              onChange={(e) => setQ(e.target.value)}
+              onChange={(e) => {
+                setQ(e.target.value);
+                // Texto borrado: lo encontrado ya no viene al caso de lo que se escriba después.
+                if (!consultaCie(e.target.value)) setResultados(null);
+              }}
               onKeyDown={alTeclear}
-              className={clases(clasesControl, "pl-9")}
+              className={clases(clasesControl, "pl-9", esperando && "pr-28")}
             />
+            {esperando ? (
+              <span
+                className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 bg-inherit text-pie text-texto-secundario"
+                role="status"
+                data-buscando=""
+              >
+                Buscando…
+              </span>
+            ) : null}
           </div>
           <ListaOpcionesCie
             id={idLista}
@@ -326,6 +361,7 @@ export function BuscadorCie({
             opciones={opciones}
             grupos={grupos}
             abierta={abierta}
+            atrasada={atrasada}
             esperandoSugerencias={buscando && deEstaConsulta === "cargando"}
             resaltado={resaltado}
             alElegir={elegir}
@@ -479,6 +515,8 @@ export interface PropsListaOpcionesCie {
   /** Varios procedimientos: un encabezado por cada uno (su nombre claro). */
   grupos?: readonly GrupoSugerencias[];
   abierta: boolean;
+  /** Lo que se ve es de un texto anterior (viene en camino lo de ahora): atenuada. */
+  atrasada?: boolean;
   /** Se están pidiendo sugerencias: un aviso discreto ARRIBA de la lista, donde llegarán. */
   esperandoSugerencias?: boolean;
   resaltado: number;
@@ -500,6 +538,7 @@ export function ListaOpcionesCie({
   opciones,
   grupos,
   abierta,
+  atrasada = false,
   esperandoSugerencias = false,
   resaltado,
   alElegir,
@@ -621,6 +660,9 @@ export function ListaOpcionesCie({
         id={id}
         role="listbox"
         aria-label={`Opciones ${catalogo === "cie10" ? "CIE-10" : "CIE-9"}`}
+        aria-busy={atrasada || undefined}
+        data-atrasada={atrasada ? "" : undefined}
+        className={clases("transition-opacity duration-150", atrasada && "opacity-50")}
         hidden={!abierta}
       >
         {tramos(opciones, grupos).map((t, k) =>
