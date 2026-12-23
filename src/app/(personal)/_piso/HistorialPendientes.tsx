@@ -250,6 +250,7 @@ export function DetallePendiente({
   alCambiar,
   alVerEstudios,
   reloj = null,
+  alAgregarEvidencia,
 }: {
   r: RenglonHistorial | null;
   alCerrar: () => void;
@@ -261,6 +262,11 @@ export function DetallePendiente({
   alVerEstudios?: () => void;
   /** Día de guardia y zona del servicio (de la evolución de fotos), para «hoy», «ayer» y la hora. */
   reloj?: RelojDelServicio | null;
+  /**
+   * «Agregar evidencia» (p16, historial del pase): foto o nota a cualquier pendiente cerrado. Sin
+   * él, como siempre: solo la foto de los que tienen lugar fijo.
+   */
+  alAgregarEvidencia?: (r: RenglonHistorial) => void;
 }) {
   const piso = usePiso();
   const detalles = useDetallesPersonal();
@@ -327,6 +333,19 @@ export function DetallePendiente({
                   }
                 >
                   {fotos.length ? "Agregar otra foto" : "Agregar foto"}
+                </Boton>
+              ) : null}
+              {alAgregarEvidencia &&
+              !(conFoto && r.tipo !== "labs_tomados") &&
+              e !== "anulado" &&
+              e !== "no_aplica" ? (
+                <Boton
+                  variante="gris"
+                  icono="clip"
+                  onClick={() => alAgregarEvidencia(r)}
+                  data-evidencia-detalle=""
+                >
+                  Agregar evidencia
                 </Boton>
               ) : null}
               {e === "hecho" ? (

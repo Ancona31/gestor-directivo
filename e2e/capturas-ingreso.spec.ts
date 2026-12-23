@@ -7,6 +7,7 @@ import {
   prepararCirugia,
   prepararRecienIngresado,
   sembrarCensoIngreso,
+  estudioDeImagen,
 } from "./apoyo/censo";
 
 /**
@@ -81,6 +82,7 @@ for (const [ancho, alto, etiqueta] of [
       await boton(page, "Continuar").click();
       if (completo) await foto(page, n("03b-urg-complemento"));
       await boton(page, /Derecho/).click();
+      await estudioDeImagen(page);
       await expect(pregunta(page)).toHaveText("¿En qué cama queda?");
       if (completo) await foto(page, n("04-urg-cama"));
       // Glucosa > 190: bloque rojo una vez (camino largo: protocolo y laboratorios)
@@ -93,6 +95,9 @@ for (const [ancho, alto, etiqueta] of [
       await expect(pregunta(page)).toHaveText("¿Requiere protocolo prequirúrgico?");
       if (completo) await foto(page, n("05-urg-protocolo"));
       await boton(page, /^Sí, se va a operar/).click();
+      // Queda para cirugía: «¿Requiere material de osteosíntesis?» Sí / No (0968).
+      await expect(pregunta(page)).toHaveText("¿Requiere material de osteosíntesis?");
+      await boton(page, /^No requiere material/).click();
       // Batería (30-nov): fecha de un toque y los renglones en una pantalla.
       await actual(page).getByRole("radio", { name: "Hoy", exact: true }).click();
       await expect(pregunta(page)).toHaveText("Resultados de laboratorio");
@@ -124,6 +129,8 @@ for (const [ancho, alto, etiqueta] of [
         await expect(pregunta(page)).toHaveText("¿De qué cirugía viene?");
         await foto(page, n("10-posqx-cirugia"));
         await boton(page, new RegExp(cx.nombre)).click();
+        await estudioDeImagen(page);
+        await estudioDeImagen(page, "en_espera", "resultado");
         await boton(page, /^Espera cama en urgencias/).click();
         await boton(page, /^Acaba de llegar/).click();
         await boton(page, /Sí, cirugía mayor/).click();
@@ -157,6 +164,7 @@ for (const [ancho, alto, etiqueta] of [
           .fill("Fractura de diáfisis tibial");
         await boton(page, "Continuar").click();
         await boton(page, /Izquierdo/).click();
+        await estudioDeImagen(page);
         await boton(page, /Medicina Interna/).click();
         await page.getByRole("dialog").getByLabel("Cama del otro servicio").fill("214-B");
         await foto(page, n("20-otro-cama-escrita"));

@@ -614,3 +614,286 @@ export function moverEsquina(q: Cuadrilatero, i: number, p: Punto): Cuadrilatero
   nuevo[i] = { x: Math.min(1, Math.max(0, p.x)), y: Math.min(1, Math.max(0, p.y)) };
   return esConvexo(nuevo) ? [nuevo[0], nuevo[1], nuevo[2], nuevo[3]] : q;
 }
+
+// ── Marco recto (recorte rectangular, como el del celular) ─────────────────────
+//
+// El marco es un rectángulo de ángulos rectos alineado con la foto. Todo en las unidades del
+// `lienzo` que se pase (el componente usa los píxeles de la foto orientada completa, así
+// «Cuadrado» es 1:1 en la foto de verdad); `minimo` es el lado más chico permitido en esas
+// unidades. Nunca sale del lienzo.
+
+export interface Marco {
+  x: number;
+  y: number;
+  ancho: number;
+  alto: number;
+}
+
+export interface Lienzo {
+  ancho: number;
+  alto: number;
+}
+
+/** De dónde se tomó el marco: moverlo entero, un borde (n, s, e, o) o una esquina. */
+export type ZonaMarco = "mover" | "n" | "s" | "e" | "o" | "no" | "ne" | "se" | "so";
+
+export type FormaMarco = "libre" | "cuadrado";
+
+/** Esquinas del marco en el orden de siempre (superior izquierda, derecha, inferior…). */
+export const ESQUINAS_MARCO = ["no", "ne", "se", "so"] as const;
+
+const limitar = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+
+/** El lado mínimo no puede pasar del lienzo (una foto diminuta). */
+const minimoEn = (minimo: number, lienzo: Lienzo) =>
+  Math.max(0, Math.min(minimo, lienzo.ancho, lienzo.alto));
+
+/** El marco con margen de `m` (fracción de cada lado), como arrancan hoy las esquinas. */
+export function marcoConMargen(lienzo: Lienzo, m: number = MARGEN_SIN_DETECCION): Marco {
+  return {
+    x: lienzo.ancho * m,
+    y: lienzo.alto * m,
+    ancho: lienzo.ancho * (1 - 2 * m),
+    alto: lienzo.alto * (1 - 2 * m),
+  };
+}
+
+export const marcoCompleto = (lienzo: Lienzo): Marco => marcoConMargen(lienzo, 0);
+
+/** ¿El marco abarca toda la foto? (con tolerancia de una milésima del lado). */
+export function esMarcoCompleto(m: Marco, lienzo: Lienzo): boolean {
+  const tx = lienzo.ancho * 1e-3;
+  const ty = lienzo.alto * 1e-3;
+  return m.x <= tx && m.y <= ty && m.ancho >= lienzo.ancho - tx && m.alto >= lienzo.alto - ty;
+}
+
+/** Lleva el marco a que quepa en el lienzo (tamaño y posición), sin deformarlo si cabe. */
+export function ajustarMarco(m: Marco, lienzo: Lienzo, minimo = 0): Marco {
+  const min = minimoEn(minimo, lienzo);
+  const ancho = limitar(m.ancho, min, lienzo.ancho);
+  const alto = limitar(m.alto, min, lienzo.alto);
+  return {
+    x: limitar(m.x, 0, lienzo.ancho - ancho),
+    y: limitar(m.y, 0, lienzo.alto - alto),
+    ancho,
+    alto,
+  };
+}
+
+/** Mueve el marco entero `dx`, `dy` sin que salga de la foto (se detiene en la orilla). */
+export function moverMarco(m: Marco, dx: number, dy: number, lienzo: Lienzo): Marco {
+  return {
+    x: limitar(m.x + dx, 0, Math.max(0, lienzo.ancho - m.ancho)),
+    y: limitar(m.y + dy, 0, Math.max(0, lienzo.alto - m.alto)),
+    ancho: m.ancho,
+    alto: m.alto,
+  };
+}
+
+/** El cuadrado más grande que cabe en el marco, centrado en él (al pasar a «Cuadrado»). */
+export function marcoCuadrado(m: Marco, lienzo: Lienzo, minimo = 0): Marco {
+  const lado = Math.min(
+    Math.max(minimoEn(minimo, lienzo), Math.min(m.ancho, m.alto)),
+    lienzo.ancho,
+    lienzo.alto,
+  );
+  const cx = m.x + m.ancho / 2;
+  const cy = m.y + m.alto / 2;
+  return {
+    x: limitar(cx - lado / 2, 0, lienzo.ancho - lado),
+    y: limitar(cy - lado / 2, 0, lienzo.alto - lado),
+    ancho: lado,
+    alto: lado,
+  };
+}
+
+/**
+ * Estira el marco desde una esquina o un borde. `inicial` es el marco al tomarlo y `dx`, `dy` el
+ * desplazamiento TOTAL desde entonces (así no se acumula redondeo). La esquina o el borde
+ * opuesto queda fijo. En «cuadrado» sigue 1:1: desde una esquina manda el eje que más se movió;
+ * desde un borde, el otro eje crece parejo alrededor de su centro. Nunca baja de `minimo` ni sale
+ * de la foto.
+ */
+export function estirarMarco(
+  inicial: Marco,
+  zona: Exclude<ZonaMarco, "mover">,
+  dx: number,
+  dy: number,
+  lienzo: Lienzo,
+  { forma = "libre", minimo = 0 }: { forma?: FormaMarco; minimo?: number } = {},
+): Marco {
+  const min = minimoEn(minimo, lienzo);
+  const W = lienzo.ancho;
+  const H = lienzo.alto;
+  let x0 = inicial.x;
+  let y0 = inicial.y;
+  let x1 = inicial.x + inicial.ancho;
+  let y1 = inicial.y + inicial.alto;
+  const oeste = zona.includes("o");
+  const este = zona.includes("e");
+  const norte = zona.includes("n");
+  const sur = zona.includes("s");
+
+  if (forma === "libre") {
+    if (oeste) x0 = limitar(x0 + dx, 0, x1 - min);
+    if (este) x1 = limitar(x1 + dx, x0 + min, W);
+    if (norte) y0 = limitar(y0 + dy, 0, y1 - min);
+    if (sur) y1 = limitar(y1 + dy, y0 + min, H);
+    return { x: x0, y: y0, ancho: x1 - x0, alto: y1 - y0 };
+  }
+
+  if (zona.length === 2) {
+    // Esquina: la opuesta queda fija; el lado es la mayor de las dos proyecciones.
+    const ax = oeste ? x1 : x0;
+    const ay = norte ? y1 : y0;
+    const sx = oeste ? -1 : 1;
+    const sy = norte ? -1 : 1;
+    const cx = (oeste ? x0 : x1) + dx;
+    const cy = (norte ? y0 : y1) + dy;
+    const max = Math.min(sx > 0 ? W - ax : ax, sy > 0 ? H - ay : ay);
+    const lado = limitar(Math.max((cx - ax) * sx, (cy - ay) * sy), Math.min(min, max), max);
+    return {
+      x: sx > 0 ? ax : ax - lado,
+      y: sy > 0 ? ay : ay - lado,
+      ancho: lado,
+      alto: lado,
+    };
+  }
+  const cxm = (x0 + x1) / 2;
+  const cym = (y0 + y1) / 2;
+  if (este || oeste) {
+    const ax = este ? x0 : x1;
+    const sx = este ? 1 : -1;
+    const max = Math.min(sx > 0 ? W - ax : ax, 2 * Math.min(cym, H - cym));
+    const lado = limitar(inicial.ancho + dx * sx, Math.min(min, max), max);
+    return { x: sx > 0 ? ax : ax - lado, y: cym - lado / 2, ancho: lado, alto: lado };
+  }
+  const ay = sur ? y0 : y1;
+  const sy = sur ? 1 : -1;
+  const max = Math.min(sy > 0 ? H - ay : ay, 2 * Math.min(cxm, W - cxm));
+  const lado = limitar(inicial.alto + dy * sy, Math.min(min, max), max);
+  return { x: cxm - lado / 2, y: sy > 0 ? ay : ay - lado, ancho: lado, alto: lado };
+}
+
+/**
+ * Qué parte del marco queda bajo el dedo `p` (mismas unidades que el marco): una esquina si está
+ * a menos de `radioEsquina`, un borde a menos de `radioBorde`, dentro para moverlo; null fuera.
+ */
+export function zonaDelMarco(
+  m: Marco,
+  p: Punto,
+  { radioEsquina, radioBorde }: { radioEsquina: number; radioBorde: number },
+): ZonaMarco | null {
+  const x0 = m.x;
+  const y0 = m.y;
+  const x1 = m.x + m.ancho;
+  const y1 = m.y + m.alto;
+  const esquinas: [ZonaMarco, number, number][] = [
+    ["no", x0, y0],
+    ["ne", x1, y0],
+    ["se", x1, y1],
+    ["so", x0, y1],
+  ];
+  let mejor: ZonaMarco | null = null;
+  let dist = radioEsquina;
+  for (const [z, x, y] of esquinas) {
+    const d = Math.hypot(p.x - x, p.y - y);
+    if (d < dist) {
+      dist = d;
+      mejor = z;
+    }
+  }
+  if (mejor) return mejor;
+  const dentroX = p.x > x0 && p.x < x1;
+  const dentroY = p.y > y0 && p.y < y1;
+  const bordes: [ZonaMarco, number, boolean][] = [
+    ["n", Math.abs(p.y - y0), dentroX],
+    ["s", Math.abs(p.y - y1), dentroX],
+    ["o", Math.abs(p.x - x0), dentroY],
+    ["e", Math.abs(p.x - x1), dentroY],
+  ];
+  let borde: ZonaMarco | null = null;
+  let dBorde = radioBorde;
+  for (const [z, d, dentro] of bordes) {
+    if (dentro && d < dBorde) {
+      dBorde = d;
+      borde = z;
+    }
+  }
+  if (borde) return borde;
+  return dentroX && dentroY ? "mover" : null;
+}
+
+/**
+ * Teclado: las flechas mueven el marco («mover») o estiran desde una esquina, `paso` unidades.
+ * En «cuadrado», desde una esquina la flecha cambia el lado (hacia fuera crece, hacia dentro
+ * encoge) y la esquina opuesta queda fija. Devuelve null si la tecla no es una flecha.
+ */
+export function marcoConTecla(
+  m: Marco,
+  objetivo: "mover" | (typeof ESQUINAS_MARCO)[number],
+  tecla: string,
+  paso: number,
+  lienzo: Lienzo,
+  opciones: { forma?: FormaMarco; minimo?: number } = {},
+): Marco | null {
+  const d: Record<string, [number, number]> = {
+    ArrowLeft: [-paso, 0],
+    ArrowRight: [paso, 0],
+    ArrowUp: [0, -paso],
+    ArrowDown: [0, paso],
+  };
+  const v = d[tecla];
+  if (!v) return null;
+  const [dx, dy] = v;
+  if (objetivo === "mover") return moverMarco(m, dx, dy, lienzo);
+  if (opciones.forma !== "cuadrado") return estirarMarco(m, objetivo, dx, dy, lienzo, opciones);
+  // Cuadrado: el cambio del lado sale del eje de la flecha y se aplica en los dos.
+  const sx = objetivo.includes("o") ? -1 : 1;
+  const sy = objetivo.includes("n") ? -1 : 1;
+  const cambio = dx !== 0 ? dx * sx : dy * sy;
+  return estirarMarco(m, objetivo, cambio * sx, cambio * sy, lienzo, opciones);
+}
+
+/** El marco (en unidades del lienzo) como cuadrilátero normalizado, para la misma tubería. */
+export function cuadrilateroDeMarco(m: Marco, lienzo: Lienzo): Cuadrilatero {
+  const x0 = m.x / lienzo.ancho;
+  const y0 = m.y / lienzo.alto;
+  const x1 = (m.x + m.ancho) / lienzo.ancho;
+  const y1 = (m.y + m.alto) / lienzo.alto;
+  return [
+    { x: x0, y: y0 },
+    { x: x1, y: y0 },
+    { x: x1, y: y1 },
+    { x: x0, y: y1 },
+  ];
+}
+
+/**
+ * Recorte recto a resolución de salida: el marco (en unidades de `lienzo`) llevado a los píxeles
+ * de la `fuente` (la foto ya leída a su escala) como rectángulo de píxeles enteros dentro de ella,
+ * y el tamaño de salida con el lado mayor ≤ `ladoSalida`, sin agrandar y con la MISMA proporción
+ * del marco (un cuadrado sale cuadrado). Sin perspectiva: se copia tal cual, no se deforma.
+ */
+export function recorteRecto(
+  m: Marco,
+  lienzo: Lienzo,
+  fuente: Lienzo,
+  ladoSalida: number,
+): { sx: number; sy: number; sw: number; sh: number; ancho: number; alto: number } {
+  const kx = fuente.ancho / lienzo.ancho;
+  const ky = fuente.alto / lienzo.alto;
+  const sx = limitar(Math.round(m.x * kx), 0, fuente.ancho - 1);
+  const sy = limitar(Math.round(m.y * ky), 0, fuente.alto - 1);
+  const sw = limitar(Math.round(m.ancho * kx), 1, fuente.ancho - sx);
+  const sh = limitar(Math.round(m.alto * ky), 1, fuente.alto - sy);
+  // La proporción sale del marco (no de los píxeles redondeados): 1:1 queda 1:1.
+  const ancho = m.ancho * kx;
+  const alto = m.alto * ky;
+  const escala = Math.min(1, ladoSalida / Math.max(ancho, alto));
+  const proporcion = m.ancho / m.alto;
+  let salidaAncho = Math.max(1, Math.round(ancho * escala));
+  let salidaAlto = Math.max(1, Math.round(alto * escala));
+  if (Math.abs(proporcion - 1) < 1e-6) salidaAncho = salidaAlto = Math.min(salidaAncho, salidaAlto);
+  return { sx, sy, sw, sh, ancho: salidaAncho, alto: salidaAlto };
+}

@@ -11,12 +11,14 @@
 import { useRef, useState, type ChangeEvent } from "react";
 import { Boton, TarjetaNota } from "@/componentes/ui";
 import { RecorteDocumento } from "@/componentes/fotos/RecorteDocumento";
+import { modoDeRecorte } from "@/lib/dominio/censo";
 import { useFotoComoPdf } from "@/componentes/fotos/useFotoComoPdf";
 
 export const TITULO_FORMATO_ALTA_VOLUNTARIA = "Formato de alta voluntaria firmado";
 
 export function FotoFormato({ estanciaId }: { estanciaId: string }) {
   const camara = useRef<HTMLInputElement>(null);
+  const galeria = useRef<HTMLInputElement>(null);
   const subida = useFotoComoPdf(estanciaId);
   const [problema, setProblema] = useState<string | null>(null);
   // Foto recién tomada, en el paso de recorte: lo que se guarda es solo el formato.
@@ -47,6 +49,16 @@ export function FotoFormato({ estanciaId }: { estanciaId: string }) {
         tabIndex={-1}
         aria-hidden="true"
         data-entrada="formato-alta-voluntaria"
+        onChange={elegir}
+      />
+      <input
+        ref={galeria}
+        type="file"
+        accept="image/*"
+        className="sr-only"
+        tabIndex={-1}
+        aria-hidden="true"
+        data-entrada="formato-alta-voluntaria-galeria"
         onChange={elegir}
       />
       <TarjetaNota
@@ -86,9 +98,20 @@ export function FotoFormato({ estanciaId }: { estanciaId: string }) {
           {fase === "error" ? "Tomar otra foto" : "Tomar foto del formato"}
         </Boton>
       ) : null}
+      {fase !== "listo" && !ocupado ? (
+        <Boton
+          variante="plano"
+          icono="cuadricula"
+          ancho="completo"
+          onClick={() => galeria.current?.click()}
+        >
+          Elegir de la galería
+        </Boton>
+      ) : null}
       <RecorteDocumento
         foto={recortar}
         titulo="Recortar el formato"
+        modoInicial={modoDeRecorte("formato_egreso")}
         ladoSalida={1600}
         alUsar={(b) => {
           setRecortar(null);

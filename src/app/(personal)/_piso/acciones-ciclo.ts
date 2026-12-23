@@ -36,7 +36,7 @@ import type { Resultado } from "./acciones";
 /**
  * Pendientes que cierran su ciclo con un formato (0401): el primer tiempo sin hoja, el cierre del
  * segundo («Ya está», «Ya se transfundió», la valoración) y asignar (jefe y médico de base). Con la
- * sesión de quien toca; la base decide quién puede (los médicos de base no completan).
+ * sesión de quien toca; la base decide quién puede (completan el jefe, el médico de base y el residente).
  */
 
 const SESION_VENCIDA = "Tu sesión terminó. Vuelve a entrar para seguir.";
@@ -113,8 +113,9 @@ export async function cerrarPendienteAccion(
 }
 
 /**
- * Agrega el resultado a un laboratorio especial ya cerrado (g1, 0671): el texto del reporte queda
- * con quién y cuándo, sin reescribir el cierre. Mismo permiso que completar (la base lo decide).
+ * Agrega el resultado a un laboratorio especial ya cerrado (g1, 0671) o una nota a cualquier
+ * pendiente hecho (p9, 0979): el texto queda con quién y cuándo, sin reescribir el cierre. Mismo
+ * permiso que completar (la base lo decide).
  */
 export async function agregarResultadoAccion(
   pendienteId: string,
@@ -123,7 +124,7 @@ export async function agregarResultadoAccion(
 ): Promise<Resultado<{ repetido: boolean }>> {
   if (!UUID.test(pendienteId)) return { ok: false, error: "Pendiente desconocido." };
   const t = limpio(texto, 300);
-  if (!t) return { ok: false, error: "Escribe lo que dice el reporte." };
+  if (!t) return { ok: false, error: "Escribe la nota." };
   return conCaptura((c) =>
     agregarResultadoPendiente(c, pendienteId, t, clave && UUID.test(clave) ? clave : undefined),
   );

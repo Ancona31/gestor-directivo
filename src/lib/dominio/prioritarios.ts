@@ -470,6 +470,37 @@ export function estadoParaJefe(
 }
 
 /**
+ * Resumen de «Mis prioritarios» para la cabeza de su tarjeta o celda: «1 prioritario abierto» ·
+ * «1 no se pudo · 1 sin tomar · 2 hechos hoy». Regla pura: la usan el tablero (componente de
+ * servidor) y la zona del jefe (cliente).
+ */
+export function resumenMisPrioritarios(l: LecturaPrioritarios, ahora: string) {
+  const activos = l.activos;
+  const estados = activos.map((p) => estadoParaJefe(p, ahora, l.sinTomarMin));
+  const sinTomar = estados.filter((e) => e.sinTomar).length;
+  const noSePudo = activos.filter((p) => p.noSePudo).length;
+  const hechos = (l.delDia ?? []).filter((c) => c.estado === "resuelto").length;
+  return {
+    hay: activos.length > 0 || (l.delDia ?? []).length > 0,
+    titulo:
+      activos.length === 0
+        ? "Mis prioritarios · al corriente"
+        : activos.length === 1
+          ? "1 prioritario abierto"
+          : `${activos.length} prioritarios abiertos`,
+    detalle:
+      [
+        noSePudo ? `${noSePudo} no se pudo` : null,
+        sinTomar ? `${sinTomar} sin tomar` : null,
+        hechos ? `${hechos} ${hechos === 1 ? "hecho" : "hechos"} hoy` : null,
+      ]
+        .filter(Boolean)
+        .join(" · ") || "en curso",
+    atencion: noSePudo > 0 || sinTomar > 0,
+  };
+}
+
+/**
  * «Hecho por R2 Ku en 42 min» / «Egresó sin resolverse». Con un prioritario abierto solo se sale
  * por defunción, alta voluntaria, traslado a otra unidad (0602) o retiro por error (0593), y ahí
  * se cierra solo: se dice cuál.

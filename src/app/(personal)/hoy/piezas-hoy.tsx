@@ -17,7 +17,12 @@ import type { PacienteDelCenso } from "@/lib/datos/censo";
 import type { BorradorAMedias, TarjetaAhora } from "@/lib/dominio/hoy/ahora";
 import { buscarPacientes } from "@/lib/dominio/hoy/piso";
 import { camaAjena, formatoDiagnostico } from "@/lib/dominio/censo";
-import { CajaCama } from "../_piso/piezas";
+import { CajaCama, fechaCorta, hora } from "../_piso/piezas";
+import {
+  motivoDeSuspension,
+  textoReprogramada,
+  type SuspensionDelPiso,
+} from "@/lib/dominio/hoy/tablero";
 import { acusarEntregaAccion } from "@/app/(personal)/censo/[estancia]/acciones-salidas";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 
@@ -455,5 +460,68 @@ export function RenglonAtencion({
         <div className="mt-2 flex flex-wrap gap-1.5 pl-[42px] lg:mt-1 lg:pl-9">{acciones}</div>
       ) : null}
     </li>
+  );
+}
+
+// ── Cirugía suspendida o cancelada (bloque de Quirófano) ─────────────────────────
+/**
+ * Una cirugía del día que se suspendió o canceló: sigue en su día, atenuada (nombre y
+ * procedimiento con un tachado ligero) y con su etiqueta, el motivo completo (pasa a otro renglón,
+ * nunca se corta), el día al que se reprogramó si ya, y quién y cuándo en tercer plano. Abre la
+ * ficha como los demás renglones; sin acciones (suspender y reprogramar son de Quirófano).
+ */
+export function RenglonSuspendida({
+  s,
+  cama,
+  hoy,
+  alAbrir,
+}: {
+  s: SuspensionDelPiso;
+  /** La cama como la escriben los demás renglones («302», «URG»). */
+  cama: string;
+  /** El día de la lectura (AAAA-MM-DD). */
+  hoy: string;
+  alAbrir: () => void;
+}) {
+  const reprogramada = textoReprogramada(s, hoy);
+  const quien = [s.por, `${fechaCorta(s.registradaEn)} ${hora(s.registradaEn)}`]
+    .filter(Boolean)
+    .join(" · ");
+  return (
+    <button
+      type="button"
+      data-suspendida={s.tipo}
+      data-estancia={s.estanciaId}
+      onClick={alAbrir}
+      className="flex min-w-0 flex-col text-left text-subencabezado text-texto-secundario lg:text-pie"
+    >
+      <span className="min-w-0">
+        <b className="mr-1.5 font-bold text-texto-secundario tabular-nums">{cama}</b>
+        <span className="line-through decoration-texto-terciario decoration-1">
+          {s.nombre}
+          {s.procedimiento ? ` · ${s.procedimiento}` : null}
+        </span>{" "}
+        <span
+          className={clases(
+            "ml-0.5 inline-block rounded-full px-1.5 align-[1px] text-[11px] leading-[17px] font-semibold whitespace-nowrap",
+            s.tipo === "suspendida"
+              ? "bg-naranja-suave text-naranja-texto"
+              : "bg-relleno text-texto-secundario",
+          )}
+        >
+          {s.tipo === "suspendida" ? "Suspendida" : "Cancelada"}
+        </span>
+      </span>
+      <span data-motivo="" className="block text-texto">
+        {motivoDeSuspension(s)}
+        {reprogramada ? (
+          <span data-reprogramada="" className="font-semibold text-acento">
+            {" "}
+            {reprogramada}
+          </span>
+        ) : null}
+      </span>
+      <span className="block text-pie text-texto-terciario lg:text-[11.5px]">{quien}</span>
+    </button>
   );
 }

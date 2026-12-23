@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, type Page } from "@playwright/test";
+import { esperarHidratacion } from "./reposo";
 
 /**
  * Apoyo del paso de recorte (src/componentes/fotos/RecorteDocumento.tsx): imágenes SINTÉTICAS
@@ -119,6 +120,21 @@ export async function fotoDeHoja(
 
 /** El paso de recorte abierto. */
 export const pasoRecorte = (page: Page) => page.locator("dialog[data-recorte][open]");
+
+/**
+ * Estudio de imagen: el recorte abre en el marco recto (Ángel, 18 dic). Toca «Enderezar hoja» y
+ * espera los cuatro puntos (la hoja se busca en ese toque).
+ */
+export async function enderezarHoja(page: Page) {
+  const paso = pasoRecorte(page);
+  await expect(paso).toHaveAttribute("data-modo-recorte", "marco", { timeout: 20_000 });
+  const boton = paso.getByRole("button", { name: "Enderezar hoja" });
+  await expect(boton).toBeEnabled({ timeout: 20_000 });
+  await esperarHidratacion(boton);
+  await boton.click();
+  await expect(paso).toHaveAttribute("data-modo-recorte", "hoja");
+  await expect(paso.locator("[data-esquina]")).toHaveCount(4);
+}
 
 /** Espera el recorte con la hoja detectada (o no) y toca "Usar así". */
 export async function usarRecorte(
@@ -307,4 +323,13 @@ export async function pdfSinMargen(page: Page, pdf: Buffer, n = 0) {
   expect(r.pagina.w / r.pagina.h, JSON.stringify(r)).toBeCloseTo(r.imagen.ancho / r.imagen.alto, 3);
   expect(r.blancosEnBorde, JSON.stringify(r)).toBe(0);
   return r;
+}
+
+/**
+ * «Agregar evidencia» (p9): los botones de foto de un pendiente abren primero «Tomar foto» o
+ * «Elegir de la galería». Elige la cámara (el selector de archivo se abre en ese toque).
+ */
+export async function elegirCamara(page: Page) {
+  const hoja = page.getByRole("dialog", { name: "Agregar evidencia" });
+  await hoja.getByRole("button", { name: "Tomar foto", exact: true }).click();
 }

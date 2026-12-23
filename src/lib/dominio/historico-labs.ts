@@ -612,7 +612,8 @@ export interface HistoricoCrudo {
   config: unknown;
   fijos: RenglonFijosCrudo[];
   otros: OtroCrudo[];
-  cirugias: { id: string; en: string; texto: string | null }[];
+  /** El procedimiento y su código CIE-9-MC (1137). */
+  cirugias: { id: string; en: string; texto: string | null; procedimiento_cie9?: string | null }[];
 }
 
 // ── Lo que dibuja la pantalla ──────────────────────────────────────────────────
@@ -683,7 +684,8 @@ export interface Historico {
   /** Los «otros» sin clave con al menos un número: gráfica simple, sin banda. */
   otros: SerieOtro[];
   filas: FilaTabla[];
-  cirugias: { id: string; en: string; texto: string | null }[];
+  /** El procedimiento y su código CIE-9-MC (1137). */
+  cirugias: { id: string; en: string; texto: string | null; procedimiento_cie9?: string | null }[];
 }
 
 const idToma = (bateria: string | null, tomadoEn: string) => bateria ?? `legado:${tomadoEn}`;

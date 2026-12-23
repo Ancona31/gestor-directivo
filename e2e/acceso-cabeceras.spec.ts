@@ -52,6 +52,7 @@ test("dirección del hospital, entrada, jefatura y pantallas de acceso: sin cach
     "/desbloquear",
     "/colegiada",
     "/jefatura/accesos",
+    "/configuracion/personas",
   ]) {
     const r = await peticion.get(ruta, { maxRedirects: 0 });
     sinRastro(r.headers(), ruta);

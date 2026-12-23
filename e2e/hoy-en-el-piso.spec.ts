@@ -32,7 +32,7 @@ test("tarjeta «Ahora», tipos en cero ocultos, listos vacío y buscador", async
   // El marcador «Prioritarios del jefe · Próximamente» de la maqueta no lo ve el personal.
   await expect(page.getByText("Próximamente")).toHaveCount(0);
 
-  // Pendientes por tipo: ningún tipo en cero (se abren las secciones plegadas, como la persona).
+  // Pendientes por tipo: ningún tipo en cero («Listos» es una pestaña de Quirófano: se elige).
   await abrirSeccion(page, "pendientes", "listos");
   const tipos = page.getByRole("region", { name: "Pendientes del piso" }).getByRole("button");
   expect(await tipos.count()).toBeGreaterThan(0);
@@ -43,7 +43,7 @@ test("tarjeta «Ahora», tipos en cero ocultos, listos vacío y buscador", async
 
   // Nadie listo: la sección se queda en un renglón.
   await expect(
-    page.getByRole("region", { name: "Listos para programar" }).getByText("Nadie espera fecha"),
+    page.locator('[data-seccion="listos"]').getByText("Nadie espera fecha"),
   ).toBeVisible();
 
   // Buscador: por nombre, sin acentos; un toque abre la ficha.
@@ -53,7 +53,7 @@ test("tarjeta «Ahora», tipos en cero ocultos, listos vacío y buscador", async
   const resultados = page.locator("[data-resultados-busqueda]");
   await expect(resultados.getByRole("button")).toHaveCount(1);
   await resultados.getByRole("button", { name: new RegExp(nombre) }).click();
-  await expect(page.getByRole("complementary", { name: nombre })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: nombre, exact: true })).toBeVisible();
 
   // «Entrar a modo pendientes» lleva al modo, que propone lo mismo que la tarjeta.
   await page.goto("/hoy");
@@ -63,6 +63,6 @@ test("tarjeta «Ahora», tipos en cero ocultos, listos vacío y buscador", async
   await expect(ahora).toHaveAttribute("data-ahora", "sugerencia");
   const titulo = (await ahora.locator("span.text-encabezado").textContent())?.trim() ?? "";
   await entrar.click();
-  await expect(page).toHaveURL(/\/pendientes$/);
+  await expect(page).toHaveURL(/\/pendientes\?vista=modo$/);
   await expect(page.locator("[data-propuesta]:visible").first()).toContainText(titulo);
 });

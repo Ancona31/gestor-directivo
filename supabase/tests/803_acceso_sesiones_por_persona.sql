@@ -100,6 +100,11 @@ insert into public.servicios (id, unidad_id, nombre, clave) values
   (pg_temp.u('b2'), pg_temp.u('a2'), 'Cirugía B', 'cirugia');
 insert into public.configuracion_servicio (servicio_id, unidad_id, camas_censables, banderas)
   select id, unidad_id, 4, '{}' from public.servicios where id in (pg_temp.u('b1'), pg_temp.u('b2'));
+-- Desde 0822 cada unidad nace con su dirección al azar: aquí se usa una conocida (la prueba
+-- termina con rollback: la guarda «nunca sin dirección» se prueba en 822).
+set constraints privado.codigo_hospital_siempre deferred;
+update privado.codigos_hospital set revocado_en = now()
+ where revocado_en is null and unidad_id in (pg_temp.u('a1'), pg_temp.u('a2'));
 insert into privado.codigos_hospital (unidad_id, codigo) values
   (pg_temp.u('a1'), 'hgz-prueba-803-a'), (pg_temp.u('a2'), 'hgz-prueba-803-b');
 insert into auth.users (id, is_anonymous) values (pg_temp.u('f1'), false), (pg_temp.u('f2'), false);
@@ -197,21 +202,24 @@ begin
   for i in 1 .. 4 loop
     assert pg_temp.res('hgz-prueba-803-a', pg_temp.u('c4'), '000111', 'p') = 'incorrecto';
   end loop;
-  r := pg_temp.entrar('hgz-prueba-803-a', pg_temp.u('c4'), '000111', 'p');
+  -- 0825: desde ese mismo origen (sin IP, el equipo) ya no se prueba a c4; el quinto llega de otro.
+  assert pg_temp.res('hgz-prueba-803-a', pg_temp.u('c4'), '000111', 'p') = 'frenado';
+  r := pg_temp.entrar('hgz-prueba-803-a', pg_temp.u('c4'), '000111', 'p-otro');
   assert r.resultado = 'pausado' and r.pausado_hasta = now() + interval '10 minutes';
-  r := pg_temp.entrar('hgz-prueba-803-a', pg_temp.u('c4'), '135792', 'p');
+  r := pg_temp.entrar('hgz-prueba-803-a', pg_temp.u('c4'), '135792', 'p-otro');
   assert r.resultado = 'pausado' and r.boleto is null, 'pausado aunque ponga el bueno';
-  -- c6: 10 fallos sin acierto desde equipos nuevos apagan su PIN (con la pausa vencida).
+  -- c6: 10 fallos sin acierto desde equipos nuevos (de 10 orígenes) apagan su PIN (con la pausa
+  -- vencida).
   for i in 1 .. 5 loop
-    perform pg_temp.res('hgz-prueba-803-a', pg_temp.u('c6'), '000111', 'q');
+    perform pg_temp.res('hgz-prueba-803-a', pg_temp.u('c6'), '000111', 'q' || i);
   end loop;
   perform pg_temp.expirar(pg_temp.u('c6'));
-  for i in 1 .. 4 loop
-    assert pg_temp.res('hgz-prueba-803-a', pg_temp.u('c6'), '000111', 'q') = 'incorrecto';
+  for i in 6 .. 9 loop
+    assert pg_temp.res('hgz-prueba-803-a', pg_temp.u('c6'), '000111', 'q' || i) = 'incorrecto';
   end loop;
-  assert pg_temp.res('hgz-prueba-803-a', pg_temp.u('c6'), '000111', 'q') = 'apagado';
-  assert pg_temp.res('hgz-prueba-803-a', pg_temp.u('c6'), '135792', 'q2') = 'apagado';
-  -- El mismo equipo: 20 intentos por 10 min en la unidad (ya lleva 10).
+  assert pg_temp.res('hgz-prueba-803-a', pg_temp.u('c6'), '000111', 'q10') = 'apagado';
+  assert pg_temp.res('hgz-prueba-803-a', pg_temp.u('c6'), '135792', 'q11') = 'apagado';
+  -- El mismo equipo: 20 intentos por 10 min en la unidad (cuentan también los frenados).
   e := null;
   for i in 1 .. 30 loop
     begin

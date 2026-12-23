@@ -115,3 +115,17 @@ describe("proxy: nadie más entra a /proveedor (0819)", () => {
     expect(await abrir("/proveedor")).toBe("/sin-acceso");
   });
 });
+
+describe("proxy: «Más» y Quirófano (Q0B, decisión del jefe 11 dic)", () => {
+  it("el personal (médico de base, residente) abre «Más» y Quirófano con su sesión normal", async () => {
+    base.dispositivo = proveedor({ ambito: "personal" });
+    for (const ruta of ["/mas", "/quirofano"]) expect(await abrir(ruta)).toBeNull();
+  });
+
+  it("la colegiada y el proveedor no abren «Más» ni Quirófano: cada quien va a su pantalla", async () => {
+    base.dispositivo = proveedor({ ambito: "colegiada" });
+    for (const ruta of ["/mas", "/quirofano"]) expect(await abrir(ruta)).toBe("/colegiada");
+    base.dispositivo = proveedor();
+    for (const ruta of ["/mas", "/quirofano"]) expect(await abrir(ruta)).toBe("/proveedor");
+  });
+});

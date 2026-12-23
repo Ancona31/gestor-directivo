@@ -1,0 +1,102 @@
+"use client";
+
+import { useState } from "react";
+import { Aviso, FilaLista, Lista, Stepper } from "@/componentes/ui";
+import { fechaDiaMes } from "@/lib/dominio/quirofano/dia";
+import { NOMBRE_PUNTO, venceEl, type VigenciasMeses } from "@/lib/dominio/quirofano/vigencias";
+import { guardarVigenciasExterna } from "@/lib/servidor/quirofano/solicitud-externa";
+
+type Valores = VigenciasMeses & { espera: number };
+
+const meses = (n: number) => `${n} ${n === 1 ? "mes" : "meses"}`;
+const dias = (n: number) => `${n} ${n === 1 ? "día hábil" : "días hábiles"}`;
+
+/**
+ * Vigencias del protocolo de consulta externa (maqueta `quirofano-servicio.html`, «Vigencias»):
+ * cuánto vale cada estudio desde su fecha y el semáforo de espera. Solo la jefatura y su suplente
+ * las cambian (cada toque se guarda); los médicos las ven. Piso no cambia aquí (30 días).
+ */
+export function Vigencias({
+  inicial,
+  puedeEditar,
+  prolongada,
+  hoy,
+}: {
+  inicial: Valores;
+  puedeEditar: boolean;
+  prolongada: number;
+  hoy: string;
+}) {
+  const [v, setV] = useState<Valores>(inicial);
+  const [estado, setEstado] = useState<{ tono: "exito" | "error"; texto: string } | null>(null);
+
+  async function cambiar(clave: keyof Valores, valor: number) {
+    const anterior = v;
+    const nuevo = { ...v, [clave]: valor };
+    setV(nuevo);
+    setEstado(null);
+    const r = await guardarVigenciasExterna(nuevo, null);
+    if (r.ok) setEstado({ tono: "exito", texto: "Guardado." });
+    else {
+      setV(anterior);
+      setEstado({ tono: "error", texto: r.error });
+    }
+  }
+
+  const paso = (clave: keyof Valores, min: number, max: number, formato: (n: number) => string) =>
+    puedeEditar ? (
+      <Stepper
+        etiqueta={clave === "espera" ? "Semáforo de espera" : NOMBRE_PUNTO[clave]}
+        valor={v[clave]}
+        minimo={min}
+        maximo={max}
+        formato={formato}
+        alCambiar={(n) => void cambiar(clave, n)}
+      />
+    ) : (
+      <span className="text-cuerpo text-texto-secundario tabular-nums">{formato(v[clave])}</span>
+    );
+
+  return (
+    <div className="flex flex-col gap-7 pb-10" data-vigencias="">
+      {!puedeEditar ? (
+        <Aviso tono="info" titulo="Solo la jefatura y su suplente las cambian">
+          Tú las ves para saber hasta cuándo vale cada estudio.
+        </Aviso>
+      ) : null}
+      <Lista
+        titulo="Consulta externa · desde la fecha de cada estudio"
+        pie={`Son más largas que en piso porque son pacientes programados, no hospitalizados. Por ejemplo, una valoración preanestésica de hoy vale hasta el ${fechaDiaMes(venceEl(hoy, v.vpa))} de ${venceEl(hoy, v.vpa).slice(0, 4)}.`}
+      >
+        <FilaLista titulo="Valoración preoperatoria" accesorio={paso("vpo", 1, 12, meses)} />
+        <FilaLista titulo="Valoración preanestésica" accesorio={paso("vpa", 1, 12, meses)} />
+        <FilaLista titulo="Laboratorios" accesorio={paso("laboratorios", 1, 12, meses)} />
+      </Lista>
+      <Lista titulo="Piso">
+        <FilaLista
+          titulo="Laboratorios"
+          detalle="Pacientes hospitalizados; no cambia aquí"
+          valor="30 días"
+        />
+      </Lista>
+      <Lista titulo="Incapacidad">
+        <FilaLista
+          titulo="Prolongada"
+          detalle="La calcula la app, sea riesgo de trabajo o enfermedad general; el médico no la marca"
+          valor={`Más de ${prolongada} días`}
+        />
+      </Lista>
+      <Lista
+        titulo="Espera en consulta externa"
+        pie="Días hábiles desde que el médico la mandó, mientras no tenga fecha. Se pone naranja y luego rojo al acercarse."
+      >
+        <FilaLista titulo="Semáforo de espera" accesorio={paso("espera", 5, 60, dias)} />
+      </Lista>
+      {estado ? (
+        <Aviso tono={estado.tono} anunciar="cortes">
+          {estado.texto}
+        </Aviso>
+      ) : null}
+    </div>
+  );
+}

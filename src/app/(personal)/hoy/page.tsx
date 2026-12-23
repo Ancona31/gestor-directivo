@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Pantalla } from "@/componentes/ui";
-import { leerPendientesAntiguos } from "@/lib/datos/censo";
+import { leerPendientesAntiguos, leerSuspendidasDelPiso } from "@/lib/datos/censo";
 import { armarAntiguos } from "@/lib/dominio/censo";
 import {
   lesFaltaAlgo,
   listosParaProgramar,
   programadosPorDia,
 } from "@/lib/dominio/hoy/programacion";
+import { programadosConSuspendidas } from "@/lib/dominio/hoy/tablero";
 import {
   capturaDeLaPeticion,
   cargarGuardiaHoy,
@@ -21,22 +22,18 @@ import { ErrorCarga } from "../_piso/Estados";
 import { CargandoPiso, MarcoPiso } from "../_piso/MarcoPiso";
 import { HoyEnElPiso } from "./HoyEnElPiso";
 import { leerPaseDeVisita } from "@/lib/datos/pase";
-import { cifrasPaseGuardia, resumenPase } from "@/lib/dominio/pase/pase";
-import {
-  ContinuarPase,
-  EnlacePase,
-  EnlacePendientesDeHoy,
-  LineaPaseGuardia,
-} from "./pase/AccesoPase";
+import { cifrasPaseGuardia, ordenPase, resumenPase } from "@/lib/dominio/pase/pase";
+import { ContinuarPase, EnlacePase, EnlacePendientesDeHoy } from "./pase/AccesoPase";
 
 export const metadata: Metadata = { title: "Resumen de piso" };
 
 /**
- * Resumen de piso (antes «Hoy en el piso»; decisión 30 del 2 dic), opción B «Lo urgente primero»:
- * la pantalla de entrada del personal (y visible para el jefe). Tarjeta «Ahora», requiere atención,
- * listos para programar, les falta algo, el piso ahora, pendientes por tipo con los más antiguos,
- * cómo va la guardia, salidas, preparar para mañana y programados (`app.hoy_en_el_piso()`, el censo
- * del día y, aparte, `app.pendientes_antiguos()` para el renglón de los más antiguos).
+ * Resumen de piso (antes «Hoy en el piso»; decisión 30 del 2 dic), como tablero (propuesta A,
+ * aprobada el 16 dic): la pantalla de entrada del personal (y visible para el jefe). Arriba, cómo va
+ * la guardia y las cifras clave (ocupación, ingresos que entregó la guardia pasada, ingresos de hoy,
+ * programados, salidas y pendientes); abajo, requiere atención, quirófano en pestañas (mañana,
+ * programados, listos, les falta algo), salidas y pendientes por tipo con los más antiguos
+ * (`app.hoy_en_el_piso()`, el censo del día y, aparte, `app.pendientes_antiguos()`).
  */
 export default function PaginaHoy({ searchParams }: PageProps<"/hoy">) {
   return (
@@ -64,6 +61,7 @@ async function Hoy({ searchParams }: Pick<PageProps<"/hoy">, "searchParams">) {
     modo,
     pase,
     asignados,
+    suspendidas,
   ] = await Promise.all([
     leerQuien(),
     cargarHoy(),
@@ -86,13 +84,22 @@ async function Hoy({ searchParams }: Pick<PageProps<"/hoy">, "searchParams">) {
       .catch(() => null),
     // Lo asignado a quien mira (0595): la franja «El jefe te asignó…».
     cargarMisAsignados(),
+    // Las cirugías suspendidas o canceladas (Quirófano, 0940), con su motivo: siguen a la vista en
+    // su día y avisan en «Requiere atención». Si falla, no se ven.
+    capturaDeLaPeticion()
+      .then(({ cliente }) => leerSuspendidasDelPiso(cliente))
+      .catch(() => []),
   ]);
   // Listos para programar (con los días que llevan listos) y programados por día: se arman aquí,
   // en la lectura del servidor, con los renglones del censo que ya recibe todo el personal.
   const ahora = lectura.ok ? lectura.datos.hoy.generado_en : "";
   const listos = lectura.ok ? listosParaProgramar(lectura.datos.censo.pacientes, ahora) : [];
   const programados = lectura.ok
-    ? programadosPorDia(lectura.datos.censo.pacientes, ahora)
+    ? programadosConSuspendidas(
+        programadosPorDia(lectura.datos.censo.pacientes, ahora),
+        suspendidas,
+        ahora,
+      )
     : { total: 0, dias: [] };
   // «Les falta algo» (a «Programar» le falta algo o algo lo detiene): la otra mitad de lo que espera fecha, con el
   // umbral de pendientes antiguos del servicio para el naranja.
@@ -105,6 +112,19 @@ async function Hoy({ searchParams }: Pick<PageProps<"/hoy">, "searchParams">) {
     : [];
   const paciente = typeof params.paciente === "string" ? params.paciente : null;
   const pacientes = lectura.ok ? lectura.datos.censo.pacientes : [];
+  // Las cifras del pase para «Cómo va la guardia» (el jefe): vistos, pendientes nuevos y las camas
+  // que no se vieron ayer en pase (en el orden del pase).
+  const cifrasPase =
+    pase && quien.esJefe
+      ? {
+          ...cifrasPaseGuardia(pase, pacientes),
+          ayerSinVer: pase.hubo_pase_ayer
+            ? ordenPase(pacientes.filter((p) => pase.ayer_sin_ver.includes(p.estancia_id))).map(
+                (p) => p.cama ?? (p.espera_cama ? "Esp." : "s/c"),
+              )
+            : [],
+        }
+      : null;
   return (
     <MarcoPiso
       activo="/hoy"
@@ -129,6 +149,7 @@ async function Hoy({ searchParams }: Pick<PageProps<"/hoy">, "searchParams">) {
           lesFalta={lesFalta}
           antiguos={antiguos}
           programados={programados}
+          suspendidas={suspendidas}
           prioritarios={prioritarios}
           modo={modo}
           pase={{
@@ -141,20 +162,8 @@ async function Hoy({ searchParams }: Pick<PageProps<"/hoy">, "searchParams">) {
             continuar: pase ? (
               <ContinuarPase resumen={resumenPase(pacientes, pase)} lectura={pase} />
             ) : null,
-            guardia:
-              pase && quien.esJefe ? (
-                <LineaPaseGuardia lectura={pase} pacientes={pacientes} />
-              ) : null,
-            guardiaCifras: pase && quien.esJefe ? cifrasPaseGuardia(pase, pacientes) : null,
+            guardiaCifras: cifrasPase,
           }}
-          // Qué secciones deja abiertas, recordado en este aparato por persona (S1).
-          usuario={
-            captura.tipo === "jefe"
-              ? `jefe:${captura.jefe.id}`
-              : captura.personalId
-                ? `personal:${captura.personalId}`
-                : null
-          }
         />
       ) : (
         <Pantalla titulo="Resumen de piso">

@@ -70,6 +70,8 @@ export interface PropsMiAcceso {
    * piso». Los mismos textos que la bienvenida (Bienvenida.tsx, `sinPiso`).
    */
   sinPiso?: boolean;
+  /** Título grande (Configuración › «Mi cuenta» la monta con el suyo). Por omisión, «Mi acceso». */
+  titulo?: string;
 }
 
 export function MiAcceso({
@@ -84,6 +86,7 @@ export function MiAcceso({
   volver = { href: "/hoy", etiqueta: "Resumen" },
   conTema = true,
   sinPiso = false,
+  titulo = "Mi acceso",
 }: PropsMiAcceso) {
   const router = useRouter();
   const [vista, setVista] = useState<Vista>({ v: "base" });
@@ -434,7 +437,7 @@ export function MiAcceso({
     );
 
   return (
-    <Pantalla titulo="Mi acceso" volver={volver}>
+    <Pantalla titulo={titulo} volver={volver}>
       <div key={vista.v} className={`flex flex-col gap-6 ${animacion}`} data-vista={vista.v}>
         {contenido}
       </div>

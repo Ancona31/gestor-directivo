@@ -107,11 +107,27 @@ export function Pantalla({
   }, []);
 
   return (
-    <div className="flex flex-1 flex-col">
+    <div
+      className={clases(
+        "flex flex-1 flex-col",
+        // Hasta dónde llega lo fijo de arriba (la franja del sistema y esta barra; en escritorio del
+        // jefe, su barra superior): lo pegajoso del contenido se pega justo debajo, no detrás.
+        "[--alto-barra-pantalla:calc(var(--zona-superior)+3.5rem)]",
+        conBarraSuperior
+          ? "md:[--alto-barra-pantalla:var(--alto-barra-superior)]"
+          : compactoEscritorio
+            ? "md:[--alto-barra-pantalla:calc(var(--zona-superior)+3.25rem)] lg:[--alto-barra-pantalla:var(--alto-barra-superior)]"
+            : "md:[--alto-barra-pantalla:calc(var(--zona-superior)+3.25rem)]",
+      )}
+    >
       <header
         className={clases(
-          "sticky top-0 z-20 pt-[env(safe-area-inset-top)]",
-          conBarraSuperior && "md:static",
+          "sticky top-0 z-20 pt-[var(--zona-superior)]",
+          // Teléfono: 12 px de aire entre la franja del sistema y la píldora o «volver» (h-9 en una
+          // fila de 3.25rem ya deja 8 px; esto suma 4).
+          "max-md:pt-[calc(var(--zona-superior)+0.25rem)]",
+          // Con la barra superior del jefe, esa barra ya libra la franja del sistema.
+          conBarraSuperior && "md:static md:pt-0",
           // Sin nada que mostrar en escritorio (ni volver ni acciones), la barra no ocupa lugar.
           conBarraSuperior &&
             (!volver || volver.soloTelefono) &&
@@ -176,10 +192,11 @@ export function Pantalla({
       </header>
       <div className={clases("mx-auto flex w-full flex-1 flex-col px-4 sm:px-6", anchos[ancho])}>
         {compactoEscritorio ? (
-          <div className="pb-4 lg:flex lg:items-center lg:gap-4 lg:pt-5 lg:pb-3">
-            {/* El título y el subtítulo van en un renglón y no ceden: si falta ancho, cede lo de la
-                derecha (el buscador se angosta hasta su mínimo) y, al final, el subtítulo se trunca. */}
-            <div className="min-w-0 lg:flex lg:shrink-0 lg:items-baseline lg:gap-x-3 lg:whitespace-nowrap">
+          <div data-encabezado-pantalla="" className="pb-4 lg:pt-5 lg:pb-3">
+            {/* El título (y su subtítulo) va en su propio renglón; el buscador y las acciones, en el
+                de abajo. Nada comparte renglón con el título: a ningún ancho, con la barra lateral
+                abierta o plegada, se le enciman (regla del jefe, 16 dic). */}
+            <div className="min-w-0 lg:flex lg:flex-wrap lg:items-baseline lg:gap-x-3">
               <h1
                 ref={tituloRef}
                 className="titulo-grande-colapsable text-titulo-grande text-texto lg:text-titulo-1"
@@ -187,22 +204,30 @@ export function Pantalla({
                 {titulo}
               </h1>
               {subtitulo ? (
-                <p className="mt-0.5 text-subencabezado text-texto-secundario lg:mt-0 lg:min-w-0 lg:truncate">
+                <p className="mt-0.5 text-subencabezado text-texto-secundario lg:mt-0 lg:min-w-0">
                   {subtitulo}
                 </p>
               ) : null}
             </div>
-            {aLaDerecha ? (
-              <div className="max-lg:mt-4 lg:ml-auto lg:max-w-[23rem] lg:min-w-48 lg:flex-1 lg:basis-[23rem] lg:shrink-[100]">
-                {aLaDerecha}
+            {aLaDerecha || (accionesEnLinea && acciones) ? (
+              // El buscador se angosta hasta su mínimo y, si aun así no cabe, las acciones bajan a
+              // otro renglón (envuelven): nunca se enciman entre sí.
+              <div className="max-lg:mt-4 lg:mt-3 lg:flex lg:flex-wrap lg:items-center lg:gap-2">
+                {aLaDerecha ? (
+                  <div className="lg:max-w-[23rem] lg:min-w-48 lg:flex-1 lg:basis-[23rem]">
+                    {aLaDerecha}
+                  </div>
+                ) : null}
+                {accionesEnLinea && acciones ? (
+                  <div className="flex min-w-0 flex-wrap items-center gap-2 max-lg:hidden lg:ml-auto">
+                    {acciones}
+                  </div>
+                ) : null}
               </div>
-            ) : null}
-            {accionesEnLinea && acciones ? (
-              <div className="flex shrink-0 items-center gap-2 max-lg:hidden">{acciones}</div>
             ) : null}
           </div>
         ) : (
-          <div className="pb-4">
+          <div data-encabezado-pantalla="" className="pb-4">
             <h1 ref={tituloRef} className="titulo-grande-colapsable text-titulo-grande text-texto">
               {titulo}
             </h1>

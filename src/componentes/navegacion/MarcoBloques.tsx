@@ -83,6 +83,8 @@ export function MarcoBloques({
       >
         Saltar al contenido
       </a>
+      {/* Franja de la hora del sistema (app instalada): lo que se desplaza pasa por debajo. */}
+      <div aria-hidden="true" data-franja-sistema="" className="franja-sistema" />
 
       <BarraLateralBloques
         activo={activo}
@@ -98,14 +100,17 @@ export function MarcoBloques({
         data-escena
         id="contenido"
         className={clases(
-          "flex flex-1 flex-col md:pb-8 md:pl-[15.75rem]",
+          // El espacio de la barra lateral (abierta o plegada): globals.css, --reserva-barra-lateral.
+          "flex flex-1 flex-col md:pb-8 md:pl-(--reserva-barra-lateral)",
           // En el teléfono la marca de autoría (h-7, 1.75rem) va al final del contenido y ocupa
           // parte del relleno inferior: el alto total no cambia (sin desplazamiento nuevo).
           pestanas ? "pb-[calc(env(safe-area-inset-bottom)+4.75rem)]" : "pb-1",
           denso && "md:pb-2",
-          // Lo pegajoso del contenido (barra de herramientas del censo) queda debajo de la barra
-          // superior del jefe.
-          esJefe && "md:[--alto-barra-superior:3.375rem]",
+          // Lo pegajoso del contenido (barra de herramientas del censo) queda debajo de la franja
+          // del sistema y, en escritorio del jefe, de su barra superior (que ya la incluye).
+          "[--alto-barra-superior:var(--zona-superior)] [--relleno-superior:var(--zona-superior)]",
+          esJefe &&
+            "md:[--alto-barra-superior:calc(var(--zona-superior)+3.375rem)] md:[--relleno-superior:0px]",
         )}
       >
         {esJefe ? <BarraSuperior activo={activo} fecha={fecha} /> : null}

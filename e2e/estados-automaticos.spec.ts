@@ -138,7 +138,7 @@ for (const ancho of [1280, 390] as const)
     const estadoFicha = page.locator("[data-estado-ficha]:visible").first();
     await expect(estadoFicha).toContainText("Completar protocolo");
     await foto(page, `ficha-completar-protocolo-${ancho}`);
-    await page.getByRole("button", { name: /^Más/ }).first().click();
+    await page.getByRole("button", { name: "Abrir todo" }).first().click();
     await expect(page.getByText("Cambiar estado a mano")).toHaveCount(0);
     const voluntaria = page.getByRole("link", { name: /^Alta voluntaria/ }).first();
     await expect(voluntaria).toBeVisible();
@@ -161,7 +161,7 @@ test("médico de base: tampoco hay «Cambiar estado a mano»", async ({ page }) 
   await page.goto(`/e/${await crearEnlacePersona(s.servicioId, s.medicos[0].nombre)}`);
   await expect(page).toHaveURL(/\/(hoy|inicio)$/);
   await page.goto(`/censo?paciente=${p.estanciaId}`);
-  await page.getByRole("button", { name: /^Más/ }).first().click();
+  await page.getByRole("button", { name: "Abrir todo" }).first().click();
   await expect(page.getByText("Cambiar estado a mano")).toHaveCount(0);
   await expect(page.locator("[data-cambiar-estado]")).toHaveCount(0);
 });
@@ -232,7 +232,7 @@ test("«Alta voluntaria» desde «Más»: el egreso con ese tipo y el protocolo 
   });
   await entrarComoResidente(page, s);
   await page.goto(`/censo?paciente=${estanciaId}`);
-  await page.getByRole("button", { name: /^Más/ }).first().click();
+  await page.getByRole("button", { name: "Abrir todo" }).first().click();
   await page
     .getByRole("link", { name: /^Alta voluntaria/ })
     .first()

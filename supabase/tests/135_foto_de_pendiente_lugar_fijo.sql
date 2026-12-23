@@ -26,7 +26,7 @@ create or replace function pg_temp.guardar(n text, v uuid) returns uuid
 language sql as $$ insert into k values (n, v) on conflict (nombre) do update set id = excluded.id returning id $$;
 create or replace function pg_temp.ingresar(nombre text, nss text) returns uuid
 language sql as $$
-  select (app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente ' || nombre,
+  select (app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente ' || nombre,
     p_via_ingreso => 'urgencias', p_nss => nss, p_agregado => '1M2000OR', p_diagnostico_texto => 'Fractura') ->> 'estancia_id')::uuid
 $$;
 create or replace function pg_temp.subir(archivo uuid) returns void
@@ -73,8 +73,10 @@ begin
   assert not has_table_privilege('authenticated', 'public.adjuntos', 'INSERT, UPDATE, DELETE');
   assert app.pendientes_con_foto('estudio') = array['rx_lesion', 'rx_torax', 'rx_control']::public.tipo_pendiente[];
   -- 0650 (u1): también la curación suelta y el laboratorio especial (foto del reporte).
+  -- 0979 (p9): cualquier pendiente menos las radiografías (esas siguen como estudio).
   assert app.pendientes_con_foto('documento')
-         = array['vpo', 'vpa', 'ecg', 'otro', 'curacion', 'lab_especial']::public.tipo_pendiente[];
+         @> array['vpo', 'vpa', 'ecg', 'otro', 'curacion', 'lab_especial', 'labs_prequirurgicos']::public.tipo_pendiente[];
+  assert not app.pendientes_con_foto('documento') && array['rx_lesion', 'rx_torax', 'rx_control']::public.tipo_pendiente[];
   assert app.pendientes_con_foto('cartilla') = '{}';
 end $$;
 

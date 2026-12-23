@@ -97,10 +97,10 @@ test("integración de Piso con la demo: capturas", async ({ browser }) => {
         await page.evaluate(() => window.scrollTo(0, 0));
         primeraVista[`1280x800-${momento}`] = Object.fromEntries(
           await page
-            .locator("section[data-seccion] > h2")
+            .locator("section[data-seccion] h2, section[data-bloque-tablero] h2")
             .evaluateAll((hs) =>
               hs.map((h) => [
-                h.parentElement!.getAttribute("aria-label"),
+                h.closest("section")!.getAttribute("data-seccion") ?? h.textContent,
                 h.getBoundingClientRect().bottom <= window.innerHeight,
               ]),
             ),
@@ -295,7 +295,8 @@ test("integración de Piso con la demo: tablero del jefe con el acuse", async ({
     await page.getByLabel("Contraseña").fill(contrasena);
     await page.getByRole("button", { name: "Entrar" }).click();
     await page.waitForURL(/\/jefatura/, { timeout: 30_000 });
-    await page.goto("/jefatura");
+    // Tablero del servicio (17 dic): el acuse de la última entrega vive en Entregas anteriores.
+    await page.goto("/hoy/entregas");
     await page.locator("[data-acuse-entrega]:visible").first().waitFor({ timeout: 30_000 });
     await foto(page, `tablero-jefe-acuse-${ancho}`);
     await ctx.close();

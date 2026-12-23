@@ -45,14 +45,14 @@ export function EnlacePendientesDeHoy() {
       data-acceso-pendientes-de-hoy=""
       href={RUTA_PENDIENTES_DE_HOY}
       transicion="presentar"
-      aria-label="Pendientes de hoy"
-      title="Pendientes de hoy"
+      aria-label="Pendientes"
+      title="Pendientes"
       className="vidrio vidrio-barra boton-resorte texto-sobre-vidrio relative inline-flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-full px-2.5 text-subencabezado font-semibold text-acento after:absolute after:-inset-1 after:content-[''] 2xl:px-3.5"
     >
       <Icono nombre="lista" tamano={16} grosor={2.2} />
       {/* Solo el ícono salvo con anchura de sobra: con «Pase», la entrega y el buscador, la barra
           no cabe a 390 ni a 1280 con el nombre completo. */}
-      <span className="hidden whitespace-nowrap 2xl:inline">Pendientes de hoy</span>
+      <span className="hidden whitespace-nowrap 2xl:inline">Pendientes</span>
     </EnlaceTransicion>
   );
 }

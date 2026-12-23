@@ -124,7 +124,9 @@ export function GuardiaSinEntregar({
                 href={RUTA_ENTREGA_GUARDIA}
                 transicion="avanzar"
                 data-entregar-desde-nota=""
-                className="inline-flex h-9 items-center rounded-full bg-acento-solido px-4 font-semibold text-sobre-acento"
+                // Tintado, no relleno: en Resumen de piso el único botón relleno es el de la tarjeta
+                // «Ahora» (que ya lleva a la entrega cuando toca); este bloque ya no se pliega.
+                className="inline-flex h-9 items-center rounded-full bg-acento-suave px-4 font-semibold text-acento"
               >
                 Entregar guardia
               </EnlaceTransicion>

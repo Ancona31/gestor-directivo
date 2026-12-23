@@ -10,9 +10,9 @@ import { BLOQUES, BLOQUES_PRONTO, RUTA_INICIO_JEFE, vistaDeRuta } from "@/lib/na
  * del escritorio del jefe: al desplazar aparece el borde de desplazamiento detrás (la Pantalla deja
  * de fijar la suya). Ningún desenfoque se anima: solo la opacidad de esa capa.
  *
- * Con un solo bloque (hoy, Piso) el selector conserva la composición aprobada, dice en qué bloque
- * está el jefe y es el clic directo a Resumen de piso. Los bloques que aún no existen se ven a su
- * lado, atenuados y con «pronto», sin llevar a ningún lado (decisión 29 del 2 dic).
+ * El selector dice en qué bloque está el jefe y lleva al primer destino de cada uno (Piso → Resumen
+ * de piso; Quirófano → Mi servicio, desde 0850). Los bloques que aún no existen se ven a su lado,
+ * atenuados y con «pronto», sin llevar a ningún lado (decisión 29 del 2 dic).
  */
 export function BarraSuperior({ activo, fecha }: { activo: string; fecha: ReactNode }) {
   const vista = vistaDeRuta(activo);
@@ -29,7 +29,7 @@ export function BarraSuperior({ activo, fecha }: { activo: string; fecha: ReactN
   return (
     <div
       data-barra-superior
-      className="sticky top-0 z-20 hidden pt-[env(safe-area-inset-top)] md:block"
+      className="@container sticky top-0 z-20 hidden pt-[var(--zona-superior)] md:block"
     >
       <div
         aria-hidden="true"
@@ -88,13 +88,17 @@ export function BarraSuperior({ activo, fecha }: { activo: string; fecha: ReactN
               className="texto-sobre-vidrio flex min-h-[30px] cursor-default items-center gap-1.5 rounded-full px-3 text-[0.84375rem] font-semibold text-texto-terciario select-none"
             >
               <Icono nombre={b.icono} tamano={15} />
-              {b.etiqueta}
-              <small className="text-[0.6875rem] font-semibold">pronto</small>
+              <span className="flex items-center gap-1.5 @max-[42rem]:sr-only">
+                {b.etiqueta}
+                <small className="text-[0.6875rem] font-semibold">pronto</small>
+              </span>
             </span>
           ))}
         </nav>
 
-        <span className="texto-sobre-vidrio justify-self-end text-[0.78125rem] whitespace-nowrap text-texto-secundario tabular-nums">
+        {/* Sin lugar (iPad vertical con la barra lateral abierta), la fecha se va y los bloques que
+            aún no existen quedan en su ícono: nada se recorta ni se encima. */}
+        <span className="texto-sobre-vidrio justify-self-end text-[0.78125rem] whitespace-nowrap text-texto-secundario tabular-nums @max-[56rem]:hidden">
           {fecha}
         </span>
       </div>

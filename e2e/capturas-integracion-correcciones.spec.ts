@@ -2,7 +2,12 @@ import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { devices, expect, test, type Browser, type Page } from "@playwright/test";
 import { relojEnVentanaEntrega } from "./apoyo/entrega";
-import { entrarComoResidente, prepararCirugia, sembrarCensoIngreso } from "./apoyo/censo";
+import {
+  entrarComoResidente,
+  prepararCirugia,
+  sembrarCensoIngreso,
+  estudioDeImagen,
+} from "./apoyo/censo";
 import { esperarHidratacion } from "./apoyo/reposo";
 import { camasDelCatalogo } from "./apoyo/salidas";
 import { entrarJefeSemilla } from "./apoyo/semilla";
@@ -127,6 +132,7 @@ for (const ancho of ANCHOS) {
     if ((await pregunta(page).textContent())?.includes("lado")) {
       await opcion(page, /^Izquierd/).click();
     }
+    await estudioDeImagen(page);
     await expect(pregunta(page)).toHaveText("¿En qué cama queda?");
     await foto(page, ancho, "04-ingreso-paso-de-cama");
     await ctx.close();
@@ -152,6 +158,7 @@ for (const ancho of ANCHOS) {
       .getByLabel("Complemento diagnóstico")
       .fill("Fractura de radio distal izquierdo");
     await opcion(page, "Continuar").click();
+    await estudioDeImagen(page);
     await expect(pregunta(page)).toHaveText("¿En qué cama queda?");
     await expect(actual(page).locator('[data-cama="101"]')).toBeVisible();
     await foto(page, ancho, "04b-ingreso-paso-de-cama-con-libres");
@@ -167,6 +174,8 @@ for (const ancho of ANCHOS) {
     await page.goto("/censo/ingresar?via=posquirurgico");
     await page.waitForLoadState("load");
     await opcion(page, new RegExp(cx.nombre)).click();
+    await estudioDeImagen(page);
+    await estudioDeImagen(page, "en_espera", "resultado");
     await embudo(page).locator('[data-cama="305-A"]').click();
     await expect(pregunta(page)).toHaveText("¿Fue cirugía mayor?");
     await opcion(page, /Sí, cirugía mayor/).click();
@@ -229,7 +238,12 @@ for (const ancho of ANCHOS) {
     await page.goto("/jefatura/residentes");
     await foto(page, ancho, "09-residentes", true);
     await page.goto("/jefatura");
-    await page.getByRole("region", { name: "Altas recientes" }).waitFor();
+    // «Pide tu decisión»: el renglón de las altas recientes, con su panel abierto.
+    await page
+      .locator("[data-decision='altas']:visible")
+      .getByRole("button", { name: /Enterado/ })
+      .click();
+    await page.locator("[data-panel-decision='altas']").waitFor();
     await foto(page, ancho, "10-tablero-altas-recientes", true);
     // Interior: un destino de Configuración. A 390 lleva «‹ Configuración»; a 1280 no (la barra
     // lateral ya lo lista): se comprueba que no se duplique ni tape el encabezado.

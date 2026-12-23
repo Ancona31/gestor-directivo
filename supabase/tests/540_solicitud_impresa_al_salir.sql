@@ -1,7 +1,7 @@
 -- Pruebas de 0540: la solicitud cuenta como impresa cuando la hoja salió. La app emite la hoja con
 -- folio SIN cumplir el primer tiempo (p_marcar_solicitud = false) y lo cumple después con
 -- app.fn_marcar_solicitud_impresa (compartida o diálogo de impresión abierto). Lo de antes (cinco parámetros) sigue
--- igual. Idempotente; médicos de base no marcan; solo la hoja original de su pendiente; «Deshacer»
+-- igual. Idempotente; los médicos de base también marcan (1000); solo la hoja original de su pendiente; «Deshacer»
 -- regresa a «pedir»; la unidad vecina no ve ni toca nada. Sin hora fija.
 begin;
 set constraints all immediate;
@@ -25,7 +25,7 @@ create or replace function pg_temp.guardar(n text, v uuid) returns uuid
 language sql as $$ insert into k values (n, v) on conflict (nombre) do update set id = excluded.id returning id $$;
 create or replace function pg_temp.ingresar(nombre text, nss text) returns uuid
 language sql as $$
-  select (app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente ' || nombre,
+  select (app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente ' || nombre,
     p_via_ingreso => 'urgencias', p_nss => nss, p_agregado => '1M1990OR',
     p_diagnostico_texto => 'Fractura de prueba') ->> 'estancia_id')::uuid
 $$;
@@ -163,11 +163,19 @@ begin
   assert (pg_temp.sol(p.id)).id is null;
 end $$;
 
--- ── 3. Quién: médico de base no; la unidad vecina ni ve ni toca ─────────────────
+-- ── 3. Quién: el médico de base también (1000); la unidad vecina ni ve ni toca ─────
 select pg_temp.como('00000000-0000-0000-0000-0000000540d3');
 do $$
+declare r text;
 begin
-  assert pg_temp.error_de(format('select app.fn_marcar_solicitud_impresa(%L)', pg_temp.k('h_torax'))) like '42501:%';
+  -- La marca; se deshace aquí mismo para que lo que sigue no cambie.
+  begin
+    perform app.fn_marcar_solicitud_impresa(pg_temp.k('h_torax'));
+    raise exception using errcode = 'P0099', message = 'marcó';
+  exception when sqlstate 'P0099' then
+    r := 'marcó';
+  end;
+  assert r = 'marcó';
 end $$;
 select pg_temp.como('00000000-0000-0000-0000-0000000540d9');
 do $$

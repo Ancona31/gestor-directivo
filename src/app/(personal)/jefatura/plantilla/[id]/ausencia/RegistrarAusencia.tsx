@@ -21,20 +21,25 @@ export function RegistrarAusencia({
   persona,
   hoy,
   desdeGuardias = false,
+  volverA,
 }: {
   persona: { id: string; nombre: string; esBase: boolean };
   hoy: string;
   /** Se abrió desde Guardias: al terminar vuelve ahí. */
   desdeGuardias?: boolean;
+  /** A dónde volver al terminar o cancelar (la ficha de Configuración, entrega 2A). */
+  volverA?: string;
 }) {
   const navegar = useNavegar();
   const [listo, setListo] = useState<{ id: string; texto: string } | null>(null);
   const [deshecho, setDeshecho] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [deshaciendo, iniciar] = useTransition();
-  const volver = desdeGuardias
-    ? "/jefatura/guardias"
-    : `${persona.esBase ? "/jefatura/plantilla" : "/jefatura/residentes"}?persona=${persona.id}`;
+  const volver = volverA
+    ? volverA
+    : desdeGuardias
+      ? "/jefatura/guardias"
+      : `${persona.esBase ? "/jefatura/plantilla" : "/jefatura/residentes"}?persona=${persona.id}`;
   const anio = Number(hoy.slice(0, 4));
 
   const pasos: PasoEmbudo[] = [

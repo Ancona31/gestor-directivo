@@ -63,7 +63,7 @@ describe("alertas de laboratorio", () => {
       { clave: "hb_baja", estudio: "hb", nivel: "rojo", texto: "Hb menor de 10 g/dL" },
     ]);
   });
-  it("Hb posquirúrgica < 10: rojo; < 8: además valorar transfusión", () => {
+  it("Hb < 10: rojo; < 8 (en cualquier contexto, 0961): además valorar transfusión", () => {
     expect(
       alertasLaboratorio({ hb: { valor: 9, contexto: "posquirurgico" } }).map((a) => a.clave),
     ).toEqual(["hb_posquirurgica_baja"]);
@@ -71,7 +71,11 @@ describe("alertas de laboratorio", () => {
       alertasLaboratorio({ hb: { valor: 7.9, contexto: "posquirurgico" } }).map((a) => a.clave),
     ).toEqual(["hb_posquirurgica_baja", "valorar_transfusion"]);
     expect(alertasLaboratorio({ hb: { valor: 8, contexto: "posquirurgico" } })).toHaveLength(1);
-    expect(alertasLaboratorio({ hb: { valor: 7, contexto: "prequirurgico" } })).toHaveLength(1);
+    // Ángel, 11 dic: «Valorar transfusión» para cualquier Hb menor del corte.
+    expect(
+      alertasLaboratorio({ hb: { valor: 7, contexto: "prequirurgico" } }).map((a) => a.clave),
+    ).toEqual(["hb_baja", "valorar_transfusion"]);
+    expect(alertasLaboratorio({ hb: { valor: 8 } }).map((a) => a.clave)).toEqual(["hb_baja"]);
   });
   it("TP > 15, plaquetas < 150,000, glucosa > 190; TSH > 10 rojo", () => {
     expect(

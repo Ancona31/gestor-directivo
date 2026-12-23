@@ -17,6 +17,7 @@ import { VisorAdjuntos } from "@/componentes/censo/VisorAdjuntos";
 import { CapturaBateria } from "@/componentes/censo/bateria/CapturaBateria";
 import { FotoHoja } from "@/componentes/censo/bateria/FotoHoja";
 import { RecorteDocumento } from "@/componentes/fotos/RecorteDocumento";
+import { modoDeRecorte } from "@/lib/dominio/censo";
 import { useFotoComoPdf } from "@/componentes/fotos/useFotoComoPdf";
 import type { PacienteDelCenso } from "@/lib/datos/censo";
 import {
@@ -45,7 +46,7 @@ import {
 import { capturarBateriaAccion, leerBateriasAccion } from "./acciones-adjuntos";
 import { usePiso } from "./contexto";
 import { useVersionEnVivo } from "./EnVivo";
-import { abrirCamara } from "./FotoDePendiente";
+import { abrirCamara, abrirGaleria } from "./FotoDePendiente";
 import { ErrorDeLectura, sinRespuesta } from "./HistorialPendientes";
 import { EditarLab } from "./LabsPersonalizados";
 import {
@@ -265,13 +266,22 @@ export function LabsPorBateria({
                 />
               ))}
               {b.id && fotos.length === 0 ? (
-                <FilaLista
-                  accion
-                  titulo="Agregar foto de la hoja"
-                  onClick={() =>
-                    abrirCamara((foto) => setHojaPara({ bateriaId: b.id as string, foto }))
-                  }
-                />
+                <>
+                  <FilaLista
+                    accion
+                    titulo="Agregar foto de la hoja"
+                    onClick={() =>
+                      abrirCamara((foto) => setHojaPara({ bateriaId: b.id as string, foto }))
+                    }
+                  />
+                  <FilaLista
+                    accion
+                    titulo="Elegir la hoja de la galería"
+                    onClick={() =>
+                      abrirGaleria((f) => setHojaPara({ bateriaId: b.id as string, foto: f[0] }))
+                    }
+                  />
+                </>
               ) : null}
             </Lista>
           );
@@ -353,6 +363,7 @@ function HojaDeBateria({
       <RecorteDocumento
         foto={foto}
         titulo="Recortar · Hoja de laboratorio"
+        modoInicial={modoDeRecorte("hoja_laboratorio")}
         ladoSalida={1600}
         alUsar={(b) => {
           setFoto(null);
@@ -425,6 +436,7 @@ export function CapturarLabs({
   sugerencias,
   alCerrar,
   alGuardar,
+  estudios,
 }: {
   abierto: boolean;
   /** Solo el internamiento y su ingreso (la toma no puede ser anterior a dos años). */
@@ -439,9 +451,15 @@ export function CapturarLabs({
   alCerrar: () => void;
   /** `cerrado`: el pendiente que se recababa quedó cerrado (la tarjeta se puede quitar). */
   alGuardar: (cerrado: boolean) => void;
+  /**
+   * «Laboratorio» con estudios marcados (0962; Ángel, 11 dic): solo los que le faltan, en su orden;
+   * sus números entran a laboratorios como cualquier toma.
+   */
+  estudios?: readonly FijoBateria[];
 }) {
   const piso = usePiso();
-  const renglones = renglonesHabituales(true);
+  const renglones = estudios?.length ? [...estudios] : renglonesHabituales(true);
+  const ampliados = estudios?.length ? [] : RENGLONES_AMPLIADOS;
   const cfg = piso.configLabs;
   const [b, setB] = useState<BorradorBateria>(bateriaEnBlanco);
   const [clave, setClave] = useState(() => crypto.randomUUID());
@@ -612,7 +630,7 @@ export function CapturarLabs({
               setB(c);
             }}
             renglones={renglones}
-            ampliados={RENGLONES_AMPLIADOS}
+            ampliados={ampliados}
             unidades={{ pcr: unidadDe("pcr", cfg) }}
             juzgar={(k, v) => {
               // La glucosa en tres bandas (0711): rojo o amarillo, con sus límites.
@@ -644,6 +662,7 @@ export function CapturarLabs({
                 hoja={hoja}
                 hayValores={bateriaTieneValores(b)}
                 alTomar={() => abrirCamara(setTomada)}
+                alGaleria={() => abrirGaleria((f) => setTomada(f[0]))}
                 alQuitar={() => setHoja(null)}
               />
             }
@@ -653,6 +672,7 @@ export function CapturarLabs({
       <RecorteDocumento
         foto={tomada}
         titulo="Recortar · Hoja de laboratorio"
+        modoInicial={modoDeRecorte("hoja_laboratorio")}
         ladoSalida={1600}
         alUsar={(r) => {
           setTomada(null);

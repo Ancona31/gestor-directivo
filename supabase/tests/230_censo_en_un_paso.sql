@@ -24,6 +24,7 @@
 --
 -- 0580 (recién ingresado e ingresos nuevos) también: el censo trae la zona de la unidad y su
 -- contador «Ingresos» es del día de guardia anterior; Hoy trae «guardia_anterior». Marcado «0580».
+-- Hoy trae también «egresos» (0969, probados en su prueba): aquí se toman de la lectura.
 --
 -- 0640 (r1: un solo juez del protocolo; anular y «No aplica» según el origen real) también: el
 -- renglón trae `protocolo` (app.protocolo_juicio), `operado` y, por pendiente, `puede_no_aplica`; lo
@@ -31,6 +32,13 @@
 --
 -- 0710 (histórico de laboratorios) también: el renglón trae `labs_ultimos` (app.labs_ultimos, los
 -- dos últimos valores de cada parámetro para el pase y la ficha). La copia lo lleva.
+--
+-- 0960 (Ángel, 11 dic) también: Hb menor del corte de transfusión y glucosa no operable son rojo con
+-- su número y detienen «Programar» (primero); el programado trae `labs_alterados`. Marcado «0960».
+--
+-- 1137 (el código CIE-9 junto al procedimiento) también: el renglón y el censo del día traen
+-- `procedimiento_cie9`, `planeada_cie9` y `realizada_cie9`, y el procedimiento sin complemento sale
+-- con el nombre oficial de su código antes que el de la lista. Las copias lo llevan (marcado «1137»).
 --
 -- Las copias anteriores llaman a las funciones de una sola consulta que app.censo_filas repite por
 -- dentro (espera de cama, salidas, labs vigentes, valoraciones, metas, estancia
@@ -135,6 +143,8 @@ AS $function$
                        e.estado, e.estado_desde, e.prealta_hasta,
                        app.horas_demora_alta(app.config_censo(e.servicio_id)), now())) as d) x),
     'labs', app.censo_labs_vigentes(e.id)) || jsonb_build_object('labs_ultimos', app.labs_ultimos(e.id),
+    -- 0960: el programado lleva su letrero de laboratorios alterados.
+    'labs_alterados', case when e.estado = 'programado' then app.labs_alterados_con(e) end,
     'vigencia_labs', pg_temp.vigencia_labs(e),
     'hb_posquirurgica', (
       select jsonb_build_object('valor', l.hb, 'tomado_en', l.tomado_en, 'cirugia_id', l.cirugia_id)
@@ -179,10 +189,14 @@ AS $function$
                'id', c.id, 'estado', c.estado, 'entrada_quirofano', c.entrada_quirofano,
                'salida_quirofano', c.salida_quirofano, 'sangrado_ml', c.sangrado_ml,
                'mayor', pg_temp.cirugia_hb_control(c),
-               'procedimiento', coalesce(c.procedimiento_realizado_texto,
-                                         (select p.nombre from public.cat_procedimientos p where p.id = c.procedimiento_realizado_id),
-                                         c.procedimiento_planeado_texto,
-                                         (select p.nombre from public.cat_procedimientos p where p.id = c.procedimiento_planeado_id)),
+               -- 1137: sin complemento, el nombre oficial del código va antes que el de la lista.
+               'procedimiento', coalesce(app.procedimiento_de_cirugia(c.procedimiento_realizado_texto, c.procedimiento_realizado_id,
+                                                                      c.procedimiento_realizado_cie9),
+                                         app.procedimiento_de_cirugia(c.procedimiento_planeado_texto, c.procedimiento_planeado_id,
+                                                                      c.procedimiento_planeado_cie9)),
+               -- 1137: el código del procedimiento mostrado.
+               'procedimiento_cie9', app.cie9_de_cirugia_mostrada(c.procedimiento_realizado_texto, c.procedimiento_realizado_id,
+                                       c.procedimiento_realizado_cie9, c.procedimiento_planeado_cie9, c.procedimiento_planeado_id),
                'fecha_programada', (select cp.fecha_cirugia from public.cirugia_preparacion cp where cp.cirugia_id = c.id),
                'salida', (select jsonb_build_object('salida', so.salida, 'motivo', so.motivo, 'creado_en', so.creado_en)
                             from public.salidas_operado so where so.cirugia_id = c.id
@@ -257,9 +271,15 @@ select jsonb_build_object(
              'cirugia_id', c.id, 'estancia_id', c.estancia_id, 'paciente', pa.nombre_completo,
              'cama', e.cama, 'estancia_activa', e.id is not null and e.egreso_en is null,
              'estado_paciente', e.estado,
-             'planeada', coalesce(c.procedimiento_planeado_texto, pp.nombre),
+             -- 1137: sin complemento, el nombre oficial del código va antes que el de la lista.
+             'planeada', app.procedimiento_de_cirugia(c.procedimiento_planeado_texto, c.procedimiento_planeado_id,
+                                                      c.procedimiento_planeado_cie9),
              'fue_la_planeada', c.fue_la_planeada,
-             'realizada', coalesce(c.procedimiento_realizado_texto, pr.nombre),
+             'realizada', app.procedimiento_de_cirugia(c.procedimiento_realizado_texto, c.procedimiento_realizado_id,
+                                                       c.procedimiento_realizado_cie9),
+             -- 1137: los códigos de lo planeado y lo realizado.
+             'planeada_cie9', app.cie9_de_cirugia(c.procedimiento_planeado_cie9, c.procedimiento_planeado_id),
+             'realizada_cie9', app.cie9_de_cirugia(c.procedimiento_realizado_cie9, c.procedimiento_realizado_id),
              'mayor', pg_temp.cirugia_hb_control(c),
              'sangrado_ml', c.sangrado_ml, 'sangrado', c.sangrado, 'paciente_estable', c.paciente_estable,
              'entrada_quirofano', c.entrada_quirofano, 'salida_quirofano', c.salida_quirofano,
@@ -412,6 +432,7 @@ select jsonb_build_object(
   'guardia', (select jsonb_build_object('fecha', hoy, 'desde', desde, 'hasta', hasta) from g),
   'generado_en', now(),
   'guardia_anterior', app.guardia_anterior_del_piso(),  -- 0580
+  'egresos', app.hoy_en_el_piso() -> 'egresos',  -- 0969 (se prueba en 969_egresos_y_entrega_de_guardia.sql)
   'graves', coalesce((select jsonb_agg(jsonb_build_object('estancia_id', a.id, 'nombre', a.nombre, 'cama', a.cama,
                                                           'motivo', a.grave_motivo, 'desde', a.grave_desde)
                                        order by a.grave_desde)
@@ -477,23 +498,7 @@ select jsonb_build_object(
     'prealtas', coalesce((select jsonb_agg(jsonb_build_object('estancia_id', a.id, 'nombre', a.nombre, 'cama', a.cama,
                                                               'prealta_hasta', a.prealta_hasta) order by a.prealta_hasta)
                             from act a where a.estado = 'prealta' and a.prealta_hasta > now()), '[]'::jsonb)),
-  'preparar_manana', coalesce((
-    select jsonb_agg(jsonb_build_object(
-             'cirugia_id', cp.cirugia_id, 'estancia_id', a.id, 'nombre', a.nombre, 'cama', a.cama,
-             'fecha_cirugia', cp.fecha_cirugia,
-             'procedimiento', coalesce(c.procedimiento_planeado_texto,
-                                       (select p.nombre from public.cat_procedimientos p where p.id = c.procedimiento_planeado_id)),
-             'anticoagulante', a.anticoagulante, 'anticoagulante_detalle', a.anticoagulante_detalle,
-             'tareas', jsonb_build_object(
-               'ayuno', cp.ayuno_en is not null,
-               'indicaciones', cp.indicaciones_en is not null,
-               'suspender_anticoagulante', case when a.anticoagulante then cp.suspender_anticoagulante_en is not null end,
-               'antibiotico', cp.antibiotico_en is not null))
-           order by a.cama nulls last, a.nombre)
-      from public.cirugia_preparacion cp
-      join public.cirugias c on c.id = cp.cirugia_id and c.estado = 'programada'
-      join act a on a.id = cp.estancia_id
-     where cp.fecha_cirugia = (select hoy from g) + 1), '[]'::jsonb),
+  'preparar_manana', app.hoy_en_el_piso() -> 'preparar_manana',  -- p3 (0974): de los pendientes (se prueba en 973_pendientes_fuente_unica.sql)
   'ocupacion', (select to_jsonb(o) from app.ocupacion_servicio((select id from s)) o)
 )
 $function$
@@ -523,10 +528,17 @@ begin
     motivos := motivos || jsonb_build_object('clave', 'grave', 'nivel', 'rojo', 'texto',
       'Grave' || coalesce(': ' || nullif(trim(e.grave_motivo), ''), ''));
   end if;
+  -- 0960: Hb menor de hb_baja y glucosa no operable, con su número.
+  v := (labs #>> '{hb,valor}')::numeric;
+  if v < (cfg ->> 'hb_baja')::numeric then
+    motivos := motivos || jsonb_build_object('clave', 'hb_baja', 'nivel', 'rojo',
+      'texto', format('Corregir Hb %s, menor de %s', trim_scale(v), trim_scale((cfg ->> 'hb_baja')::numeric))
+               || case when v < (cfg ->> 'hb_transfusion')::numeric then ' · anemia severa' else '' end);
+  end if;
   v := (labs #>> '{glucosa,valor}')::numeric;
   if v > (cfg ->> 'glucosa_no_operable')::numeric then
     motivos := motivos || jsonb_build_object('clave', 'glucosa_alta', 'nivel', 'rojo',
-      'texto', format('Glucosa mayor de %s mg/dL', cfg ->> 'glucosa_no_operable'));
+      'texto', format('Glucosa %s mg/dL, mayor de %s', trim_scale(v), trim_scale((cfg ->> 'glucosa_no_operable')::numeric)));
   end if;
   tsh := (labs #>> '{tsh,valor}')::numeric;
   if tsh > (cfg ->> 'tsh_critica')::numeric then
@@ -548,10 +560,7 @@ begin
   v := (labs #>> '{hb,valor}')::numeric;
   if v is null then
     motivos := motivos || jsonb_build_object('clave', 'falta_hb', 'nivel', 'amarillo', 'texto', 'Falta hemoglobina');
-  elsif v < (cfg ->> 'hb_baja')::numeric then
-    motivos := motivos || jsonb_build_object('clave', 'hb_baja', 'nivel', 'amarillo',
-      'texto', format('Hb menor de %s g/dL', cfg ->> 'hb_baja'));
-  end if;
+  end if; -- 0960: la Hb menor de hb_baja ya salió arriba, roja.
   v := (labs #>> '{tp,valor}')::numeric;
   if v is null then
     motivos := motivos || jsonb_build_object('clave', 'falta_tp', 'nivel', 'amarillo', 'texto', 'Falta tiempo de protrombina');
@@ -679,6 +688,7 @@ declare
   m jsonb;
   t text;
   vencidos boolean := false;
+  graves text[] := '{}';
 begin
   if not e.requiere_protocolo then
     return jsonb_build_object('cumple', false, 'motivos', jsonb_build_array('No requiere protocolo prequirúrgico'));
@@ -689,9 +699,14 @@ begin
       when 'programado' then 'Ya está programado'
       else 'Ya no está en protocolo (' || replace(e.estado::text, '_', ' ') || ')' end;
   end if;
+  -- 0960: los graves (sin «Programar de todos modos») primero.
+  graves := array(select g ->> 'texto' from jsonb_array_elements(pg_temp.semaforo_prequirurgico(e) -> 'motivos') g
+                   where g ->> 'clave' in ('hb_baja', 'glucosa_alta')
+                     and not coalesce((app.labs_excepcion_vigente(e) -> 'claves') ? (g ->> 'clave'), false));
   for m in select * from jsonb_array_elements(pg_temp.semaforo_prequirurgico(e) -> 'motivos') loop
     -- 0640: lo anormal avisa, no falta.
     continue when app.protocolo_es_aviso(m ->> 'clave');
+    continue when m ->> 'clave' in ('hb_baja', 'glucosa_alta');
     motivos := motivos || (m ->> 'texto');
     vencidos := vencidos or m ->> 'clave' = 'labs_vencidos';
   end loop;
@@ -707,6 +722,7 @@ begin
       when 'actualizar_labs' then 'Faltan laboratorios actualizados'
       else 'Falta TSH' end;
   end loop;
+  motivos := graves || motivos;
   return jsonb_build_object('cumple', cardinality(motivos) = 0, 'motivos', to_jsonb(motivos));
 end $function$
 ;
@@ -934,10 +950,9 @@ create function pg_temp.puede_no_aplica(x pendientes, e estancias)
  STABLE SECURITY DEFINER
  SET search_path TO 'pg_catalog', 'public', 'pg_temp'
 AS $function$
+  -- 1000: quien completa, la regla única (también el médico de base).
   select app.puede_no_aplica_de(x, e, coalesce(app.es_jefe(), false), app.personal_actual(),
-                                coalesce(app.es_jefe(), false) or not exists (
-                                  select from public.personal m where m.id = app.personal_actual()
-                                     and m.servicio_id = app.servicio_id() and m.tipo = 'medico_base'))
+                                app.puedo_completar())
 $function$
 ;
 

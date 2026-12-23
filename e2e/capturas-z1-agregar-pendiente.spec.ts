@@ -49,6 +49,7 @@ async function escenario(): Promise<{ j: Jefatura; estanciaId: string; paciente:
   const d = await dispositivoDe(j.servicioId, j.residente);
   const paciente = `Paciente Prueba Ajustes ${sufijo}`;
   const { data, error } = await d.schema("app").rpc("fn_ingresar_paciente", {
+    p_diagnostico_cie10: "T14.2",
     p_clave_idempotencia: randomUUID(),
     p_nombre_completo: paciente,
     p_via_ingreso: "urgencias",
@@ -95,9 +96,7 @@ async function entrar(
 
 async function abrirModal(page: Page, estanciaId: string, paciente: string) {
   await page.goto(`/censo?paciente=${estanciaId}`);
-  const f = page
-    .getByRole("complementary", { name: paciente })
-    .or(page.getByRole("region", { name: paciente, exact: true }));
+  const f = page.getByRole("dialog", { name: paciente, exact: true });
   await expect(f).toBeVisible({ timeout: 30_000 });
   const boton = f.getByRole("button", { name: "Agregar pendiente", exact: true });
   await esperarHidratacion(boton);

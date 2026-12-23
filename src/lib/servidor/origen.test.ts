@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { enVercel, ipDelCliente, origenesPermitidos, origenPublico } from "./origen";
+import { enVercel, ipDelCliente, origenDeIp, origenesPermitidos, origenPublico } from "./origen";
 
 const VERCEL = { VERCEL: "1", VERCEL_ENV: "production" };
 
@@ -106,5 +106,26 @@ describe("origenesPermitidos", () => {
     expect(origenesPermitidos({ VERCEL: "1", VERCEL_URL: "x.vercel.app" })).toEqual([
       "https://x.vercel.app",
     ]);
+  });
+});
+
+describe("origenDeIp (cuarta auditoría, E: igual que app.origen_de_ip)", () => {
+  it("IPv4 tal cual; IPv6 por su /48", () => {
+    expect(origenDeIp("203.0.113.5")).toBe("203.0.113.5");
+    expect(origenDeIp("2001:db8:aa:1::5")).toBe("2001:db8:aa::/48");
+    expect(origenDeIp("2001:0db8:00aa:ff00:1:2:3:4")).toBe("2001:db8:aa::/48");
+    expect(origenDeIp("2001:db8::1")).toBe("2001:db8:0::/48");
+    expect(origenDeIp("::1")).toBe("0:0:0::/48");
+    expect(origenDeIp("::ffff:192.0.2.7")).toBe("192.0.2.7");
+    expect(origenDeIp("fe80::1%eth0")).toBe("fe80:0:0::/48");
+  });
+  it("el /64 y el /56 de un cliente son un solo origen", () => {
+    expect(origenDeIp("2001:db8:aa:1::1")).toBe(origenDeIp("2001:db8:aa:ff00::9"));
+    expect(origenDeIp("2001:db8:aa::1")).not.toBe(origenDeIp("2001:db8:ab::1"));
+  });
+  it("sin IP o algo que no es IP: null", () => {
+    expect(origenDeIp(null)).toBeNull();
+    expect(origenDeIp("")).toBeNull();
+    expect(origenDeIp("no-es-ip")).toBeNull();
   });
 });

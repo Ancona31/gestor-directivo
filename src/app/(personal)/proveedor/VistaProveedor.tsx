@@ -5,19 +5,12 @@ import { Avatar, Aviso, Boton, FilaLista, Lista } from "@/componentes/ui";
 import { hace } from "@/lib/acceso/colegiada";
 import { nombreCorto } from "@/lib/acceso/nombres";
 import { etiquetaProveedor } from "@/lib/acceso/proveedor";
+import type { AvisoProveedor } from "@/lib/datos/proveedor";
 import { RUTA_MI_ACCESO } from "@/lib/acceso/rutas-acceso";
 import { iniciales } from "@/lib/dominio/plantilla";
 import { cerrarEquipoDelAvisoProveedor, marcarAvisoProveedor } from "@/lib/servidor/proveedores";
 
-export interface AvisoProveedor {
-  id: string;
-  tipo: string;
-  titulo: string;
-  cuerpo: string | null;
-  creado: string;
-  /** Equipo nuevo: la sesión de ese equipo (para «Cerrar ese equipo»). */
-  sesionId: string | null;
-}
+export type { AvisoProveedor } from "@/lib/datos/proveedor";
 
 /**
  * Vista del proveedor de material (sesión de ámbito 'proveedor', 0819): nunca ve Piso ni la
@@ -134,7 +127,7 @@ export function VistaProveedor({
           href={RUTA_MI_ACCESO}
           icono="candado"
           colorIcono="gris"
-          titulo="Mi acceso"
+          titulo="Mi cuenta"
           detalle="Tu PIN, tu huella o cara y tus equipos"
         />
       </Lista>

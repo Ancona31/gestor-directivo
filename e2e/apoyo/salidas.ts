@@ -15,7 +15,10 @@ function sinError<T>(r: { data: T | null; error: { message: string } | null }, q
 export interface OpcionesPaciente {
   nombre: string;
   cie10?: string;
-  /** Complemento diagnóstico; por omisión, uno de radio distal (con el código por omisión). */
+  /**
+   * Complemento diagnóstico (obligatorio al ingresar, 1127); por omisión, uno de radio distal con
+   * el código por omisión y uno genérico si se da otro código.
+   */
   complemento?: string;
   cama?: string;
   /**
@@ -52,7 +55,8 @@ export async function pacienteEn(s: ServicioCenso, o: OpcionesPaciente) {
       p_nss: nss,
       p_agregado: "1M1970OR",
       p_diagnostico_cie10: o.cie10 ?? "S52.5",
-      p_diagnostico_texto: o.complemento ?? (o.cie10 ? null : "Fractura de radio distal izquierdo"),
+      p_diagnostico_texto:
+        o.complemento ?? (o.cie10 ? "Fractura de prueba" : "Fractura de radio distal izquierdo"),
       p_lado: "izquierdo",
       p_cama: o.cama ?? null,
       p_comorbilidades: [],
@@ -236,6 +240,8 @@ export async function estudioFicticio(
   estanciaId: string,
   jpeg: Buffer,
   descripcion = "Muñeca izquierda AP",
+  /** Ligado a un pendiente de imagen con su vista (1129): la foto del estudio de la lesión o del resultado. */
+  liga?: { pendienteId: string; vista?: "ap" | "lateral" },
 ) {
   const cliente = await dispositivoDe(s.servicioId, s.residente);
   const r = sinError(
@@ -246,6 +252,8 @@ export async function estudioFicticio(
       p_bytes: jpeg.length,
       p_modalidad: "rx",
       p_descripcion: descripcion,
+      ...(liga ? { p_pendiente: liga.pendienteId } : {}),
+      ...(liga?.vista ? { p_vista: liga.vista } : {}),
     } as never),
     "reserva",
   ) as unknown as { archivo_id: string; bucket: string; ruta: string };
@@ -266,6 +274,40 @@ export async function estudioFicticio(
     "confirmar",
   );
   return r.archivo_id;
+}
+
+/**
+ * El resultado posquirúrgico de un paciente ya internado con sus fotos (1129), como lo deja el
+ * cierre de Quirófano: el «Estudio de imagen» del resultado y una foto ficticia por vista, cerrado
+ * con ellas. Con la sesión del residente (la base toma el servicio de la sesión).
+ */
+export async function resultadoFicticio(
+  s: ServicioCenso,
+  estanciaId: string,
+  jpeg: Buffer,
+  vistas: readonly ("ap" | "lateral")[] = ["ap", "lateral"],
+) {
+  const cliente = await dispositivoDe(s.servicioId, s.residente);
+  const p = sinError(
+    await cliente.schema("app").rpc("fn_preparar_estudio_de_imagen", {
+      p_tipo: "rx_control",
+      p_estancia: estanciaId,
+    } as never),
+    "preparar",
+  ) as unknown as { pendiente_id: string };
+  for (const vista of vistas)
+    await estudioFicticio(s, estanciaId, jpeg, `Resultado ${vista}`, {
+      pendienteId: p.pendiente_id,
+      vista,
+    });
+  sinError(
+    await cliente.schema("app").rpc("fn_cerrar_estudio_de_imagen", {
+      p_pendiente: p.pendiente_id,
+      p_decision: "fotos",
+    } as never),
+    "cerrar",
+  );
+  return p.pendiente_id;
 }
 
 /** La lista de unidades de destino que teclea el jefe (banderas.censo.unidades_destino). */

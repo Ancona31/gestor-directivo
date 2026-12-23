@@ -1,6 +1,8 @@
 # Especificación · Modo colegiado de Quirófano (borrador 5, 9-dic-2026)
 
-**Estado: aprobado por Ángel para construir (11-dic-2026); ver `quirofano.md`.** El origen de cada punto está
+**Estado: aprobado por Ángel para construir (11-dic-2026); ver `quirofano.md`.** Desde el 19-dic-2026 el
+reparto (§3–§6: horas, «propuesto» por horas, arrastre en el tablero colegiado, panel de la junta) lo
+reemplaza la **mesa de la colegiada** por espacios: `quirofano-colegiada-mesa.md`. El origen de cada punto está
 en `docs/especificacion/origen/colegiada.md` (etiquetas [Ángel], [Aceptada], [Claude], [No se habló]).
 Aquí, lo que no salió de Ángel va marcado **(por confirmar)**.
 
@@ -88,12 +90,16 @@ semana; se puede configurar más de una, cada una con su rango.
   tiempo indefinido** (las semanas en pausa no abren ciclo; las salas colegiadas quedan sin
   autorizar hasta reanudar).
 - Si el moderador no cierra: la carga queda congelada y la app le avisa; nada se autoriza solo.
+  - **Pendiente para la sesión de Telegram:** el aviso de junta sin cerrar irá también por Telegram
+    cuando se construya Telegram (hoy sale dentro de la aplicación).
 - Todo cambio queda registrado con quién, cuándo y de dónde a dónde, y se ve en vivo en todas las
   pantallas.
 - Al iniciar la junta, el primer paso del moderador es **«Revisar compromisos de la sesión pasada»**:
   marca cada uno cumplido o no cumplido. Nadie más los marca. Queda en el acta.
 - Suspendidas de la semana pasada: salen solas las del servicio dueño de la plataforma (las registra
   en la app); de los demás servicios, el moderador puede anotar una a mano.
+  - **Decidido por Ángel (16-dic-2026):** jefe y suplente pueden quitar del concentrado una cirugía
+    suspendida, no solo las que esperan fecha (ya construido).
 
 ### 5.1 Cambios después del cierre
 
@@ -101,6 +107,8 @@ semana; se puede configurar más de una, cada una con su rango.
 - Sala colegiada: el servicio toca **«Solicitar cambio»** (mover, cancelar o agregar en un hueco
   libre) con motivo. Al moderador le llega para **aprobar o rechazar con un toque**; el rechazo lleva
   motivo de un toque (sin hueco, afecta a otro servicio, falta material, otro).
+- **Decidido por Ángel (16-dic-2026):** con su «agregar» pendiente, el paciente de la cola sale «Ya
+  solicitado» y la base impide pedirlo otra vez hasta que el moderador conteste (rechazada → se pide).
 - El moderador también cambia directo, con motivo.
 - Todo queda marcado «cambio posterior», se avisa a los servicios afectados y se imprime un
   **«Anexo al acta»** con los cambios.
@@ -123,6 +131,12 @@ semana; se puede configurar más de una, cada una con su rango.
   mientras se desplaza.
 - Cada cirugía: hora y duración, servicio (color y abreviatura), paciente, operación, cirujano,
   marcas (propuesta / autorizada, material, sangre, compromiso pendiente, cambio posterior).
+  - **Ángel, 17-dic (QC1):** «el evento tiene un chip de un color del servicio, pero el evento global
+    debe ser del color del estado». El evento: programada (también autorizada o en sala propia)
+    pizarra, propuesta morada, operada verde; el servicio, un chip con su abreviatura sobre su
+    color. Leyenda «Colores» en Filtros (con suspendida, cancelada y «Libre»).
+  - **Ángel, 18-dic (QT1, 1141):** suspendidas y canceladas de hoy y días pasados atenuadas en su
+    lugar, con el chip del servicio, igual que en «Mi servicio»; «Libre» azul grisáceo.
 - Dueño de cada tramo a la vista («Ortopedia», «Colegiada», «Disponible», «No se ofrece»).
 - Filtros: servicio, usuario («mis cirugías»), sala, día. Huecos libres resaltados.
 - Encabezado con el momento del ciclo («Carga preliminar · la junta es el jueves 12:00»).
@@ -139,13 +153,46 @@ semana; se puede configurar más de una, cada una con su rango.
   («Sangre 2 · O−»), en el detalle, en el acta y en el enlace público (con su botón de copiar).
 - Diagnóstico y operación con el buscador de Piso, sin cambios: se escribe («fractura húmero»), salen
   al instante las opciones que traen esas palabras, se elige el código (CIE-10 para el diagnóstico,
-  CIE-9 para la operación) y después se escribe el texto como se quiera que aparezca. Catálogos
+  CIE-9 para la operación) y aparte, si se quiere, el complemento (decisión de Ángel, 18-dic: se
+  guardan código y complemento; ver quirofano.md, «Código y complemento»). Catálogos
   CIE-10 y CIE-9 completos, uno solo para toda la app (Piso incluido), con los sinónimos de
   ortopedia que ya existen.
 - La app propone el primer horario libre del tramo; se puede cambiar la hora. El día se muestra en
   columnas por sala con sus bloques de horas, igual que el tablero.
 - Mover: arrastrar y soltar; «Mover a…» abre un mini tablero de salas y horas donde se toca el
   lugar, con los huecos sugeridos resaltados. No se limita a los sugeridos.
+
+### 6.2 bis Cirugías pendientes del médico de la colegiada (decidido por Ángel, 17-dic-2026)
+
+Maqueta aceptada «Mis cirugías, colegiada» (construida en E4K, migración 1121).
+
+- El médico de la colegiada entra a su **inicio** (en `/colegiada`): el ciclo, «Anotar cirugía»
+  (principal), «Abrir tablero colegiado», la tira «Anota · Arrastra · Elige la hora», sus
+  **«Pendientes de programar»** (ordenables: más días esperando, más recientes, más largas; los días
+  en naranja de 15 a 30 y en rojo de más), lo de su servicio **«Ya en el tablero»** y «Mi acceso».
+  Al tocar una pendiente: su detalle con «Programar en el tablero», «Editar» y «Quitar» (con
+  confirmación y «Deshacer»).
+- **«Anotar cirugía»**: embudo de tres pasos SIN fecha (paciente; diagnóstico y operación; detalles)
+  con los campos del formulario corto. Al guardar: «Anotada» con «Anotar otra» (conserva el
+  cirujano y cuenta las de hoy), «Ir al tablero» y «Volver al inicio». El mismo embudo edita.
+- **NSS: 10 dígitos obligatorios; el 11.º (verificador) opcional y comprobado** (Ángel, 17-dic;
+  regla única de Quirófano en `lib/dominio/quirofano/nss.ts`: «n de 10 dígitos» → «NSS completo»
+  o «Verificador correcto»; si no cuadra, «El dígito verificador no coincide; revisa el número» y
+  no deja guardar; se guardan solo los 10). **El agregado calcula la edad** (reglas del ingreso de
+  Piso). También en el formulario corto del tablero; lo revisa también la base.
+- La lista es **por servicio del hospital**: todos sus médicos de la colegiada ven y editan las
+  mismas. El **moderador** ve las de todos los servicios, solo para consultar (cajón
+  «Pendientes» del tablero).
+- **Tablero**: cajón «Mis pendientes (n)», discreto como «Por programar» de «Mi servicio» (se quita
+  al empezar a arrastrar). Arrastrar a un hueco → hoja corta (lugar, hora de inicio que propone el
+  primer momento libre, duración, avisos) → queda en el tablero con «Deshacer». En teléfono: tocar
+  la pendiente → «Elegir hueco» → tocar el hueco. Su tramo propio queda programado; «Colegiada» y
+  «Disponible», propuesta según la fase (las mismas reglas que el formulario corto: nada se encima,
+  «No alcanza el tiempo quirúrgico para esta cirugía», «Ese tramo es de otro servicio»); después
+  del cierre, en sala colegiada, se pide al moderador con motivo.
+- Una cirugía de su servicio ya acomodada tiene **«Regresar a mis pendientes»** (vuelve sin fecha,
+  con sus días de espera). Una pendiente que no se programa se queda para la siguiente colegiada:
+  sin caducidad.
 
 ### 6.3 Panel del moderador (solo en sesión y después)
 
@@ -189,6 +236,8 @@ de cada día) y, opcional, la foto del acta firmada.
 - Al cerrar la colegiada el enlace se comparte solo, por correo o Telegram, a las personas del
   directorio. El moderador puede copiarlo, apagarlo o cambiarlo. Caduca solo al terminar la semana
   que cubre. No aparece en buscadores.
+- **Decidido por Ángel (16-dic-2026):** si el moderador apagó el enlace, cerrar no lo enciende: el
+  resumen dice «El enlace está apagado» y ofrece «Encender enlace». Si nunca se apagó, se crea.
 
 ### 6.6 Configuración (moderador)
 

@@ -109,9 +109,7 @@ async function entrar(ctx: BrowserContext, j: Jefatura): Promise<Page> {
 
 async function ficha(page: Page, e: Escenario): Promise<Locator> {
   await page.goto(`/censo?paciente=${e.estanciaId}`);
-  const f = page
-    .getByRole("complementary", { name: e.paciente })
-    .or(page.getByRole("region", { name: e.paciente, exact: true }));
+  const f = page.getByRole("dialog", { name: e.paciente, exact: true });
   await expect(f).toBeVisible({ timeout: 20_000 });
   return f;
 }
@@ -151,8 +149,11 @@ test("en evolución → «Iniciar protocolo quirúrgico»: sin la radiografía; 
     await expect(renglon(d, t)).toHaveAttribute("aria-pressed", "true");
   await expect(renglon(d, "labs_prequirurgicos")).toHaveAttribute("aria-pressed", "false");
   await expect(renglon(d, "labs_prequirurgicos")).toContainText(/Ya tiene · (hoy|ayer) \d\d:\d\d/);
-  await expect(renglon(d, "material_osteosintesis")).toHaveAttribute("aria-pressed", "false");
+  // El material ya no es casilla: Sí / No obligatoria, sin valor por omisión (0968).
+  await expect(renglon(d, "material_osteosintesis")).toHaveCount(0);
   await expect(d.locator("#f-iniciar-protocolo")).toHaveText("Iniciar protocolo · 5");
+  await expect(d.locator("#f-iniciar-protocolo")).toBeDisabled();
+  await d.locator("#o-material-no").click();
   // «Ya no se ocupa»: un toque desmarca la radiografía de la lesión.
   await renglon(d, "rx_lesion").click();
   await expect(renglon(d, "rx_lesion")).toHaveAttribute("aria-pressed", "false");
@@ -164,6 +165,11 @@ test("en evolución → «Iniciar protocolo quirúrgico»: sin la radiografía; 
   for (const t of ["ecg", "rx_torax", "vpo", "vpa"]) expect(abiertos(e, t)).toBe("1");
   expect(abiertos(e, "rx_lesion")).toBe("0");
   expect(abiertos(e, "labs_prequirurgicos")).toBe("0");
+  // «No» queda distinto de «sin contestar».
+  expect(psql(`select requiere_material from public.estancias where id = '${e.estanciaId}'`)).toBe(
+    "f",
+  );
+  expect(abiertos(e, "material_osteosintesis")).toBe("0");
   expect(
     psql(`select array_to_string(omitidos, ',') from public.protocolo_inicios
            where estancia_id = '${e.estanciaId}'`),
@@ -201,7 +207,7 @@ test("«Volver a pedir el protocolo» desde «Más»: lo ya pedido no se duplica
   const page = await entrar(ctx, e.j);
   const f = await ficha(page, e);
   await expect(f.locator('[data-accion-ficha="iniciar-protocolo"]')).toHaveCount(0);
-  const mas = f.getByRole("button", { name: /^Más/ });
+  const mas = f.getByRole("button", { name: "Abrir todo" });
   await esperarHidratacion(mas);
   await mas.click();
   await f.getByRole("link", { name: /^Volver a pedir el protocolo/ }).click();
@@ -213,6 +219,7 @@ test("«Volver a pedir el protocolo» desde «Más»: lo ya pedido no se duplica
   }
   await expect(renglon(d, "rx_lesion")).toHaveAttribute("aria-pressed", "true");
   await expect(d.locator("#f-iniciar-protocolo")).toHaveText("Volver a pedir · 1");
+  await d.locator("#o-material-no").click();
   await foto(page, "03-volver-a-pedir-390");
   await d.locator("#f-iniciar-protocolo").click();
   await expect(d).toBeHidden({ timeout: 20_000 });
@@ -294,7 +301,7 @@ test("capturas a 390: la pantalla del protocolo y la ficha en evolución", async
   await accion.click();
   const d = page.getByRole("dialog", { name: "Iniciar protocolo quirúrgico" });
   await expect(d).toBeVisible({ timeout: 20_000 });
-  await renglon(d, "material_osteosintesis").click();
+  await d.locator("#o-material-si").click();
   await foto(page, "07-iniciar-protocolo-con-material-390");
   await ctx.close();
 });

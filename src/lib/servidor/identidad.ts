@@ -37,7 +37,7 @@ export class ErrorIdentidad extends Error {
 
 function errorDeBase(e: { code?: string; message?: string } | null, que: string): ErrorIdentidad {
   if (e?.code === "42501")
-    return new ErrorIdentidad(403, "Solo el jefe cambia la identidad de la unidad.");
+    return new ErrorIdentidad(403, "Solo el jefe titular cambia el logo y el membrete.");
   if (e?.code === "22023") return new ErrorIdentidad(400, `${que}: revisa lo escrito.`);
   return new ErrorIdentidad(500, `No se pudo guardar: ${que.toLowerCase()}. Vuelve a intentarlo.`);
 }
@@ -111,6 +111,8 @@ export async function subirLogo(
 ): Promise<Identidad> {
   const jefe = await jefeVigente(cliente).catch(() => null);
   if (!jefe) throw new ErrorIdentidad(403, "Solo el jefe cambia el logo.");
+  if (!jefe.titular)
+    throw new ErrorIdentidad(403, "Solo el jefe titular cambia el logo y el membrete.");
   const png = await logoComoPNG(bytes);
   const ruta = `${jefe.servicioId}/logo-${ranura}-${randomUUID()}.png`;
   const { error: errorSubida } = await cliente.storage

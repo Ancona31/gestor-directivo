@@ -140,7 +140,7 @@ test.describe("punto 3: el acceso a la entrega de las 05:00 a las 07:00 siguient
       await relojALas(page, s.servicioId, hora);
       await entrarComoResidente(page, s);
       await page.goto("/mas");
-      await expect(page.getByRole("link", { name: /Mi acceso|Tema/ }).first()).toBeVisible();
+      await expect(page.getByRole("link", { name: /Mi cuenta/ }).first()).toBeVisible();
       await page.waitForLoadState("networkidle");
       await expect(page.getByRole("link", { name: "Entrega de guardia" })).toHaveCount(
         visible ? 1 : 0,
@@ -185,7 +185,7 @@ test.describe("punto 4: Preparar para mañana", () => {
     // La página termina de cargar (y de pedir lo suyo) antes de abrir la sección plegada.
     await page.waitForLoadState("networkidle");
     await abrirSeccion(page, "manana");
-    const seccion = page.getByRole("region", { name: "Preparar para mañana" });
+    const seccion = page.locator('[data-seccion="manana"]');
     const ayuno = seccion.getByRole("checkbox", { name: "Ayuno" });
     await expect(ayuno).not.toBeChecked();
     await page.waitForLoadState("networkidle");
@@ -206,7 +206,10 @@ test.describe("punto 4: Preparar para mañana", () => {
     await expect
       .poll(() =>
         psql(
-          `select ayuno_en is not null from public.cirugia_preparacion where cirugia_id = '${cirugia}'`,
+          // p3 (0974): la casilla palomea el pendiente «Indicar ayuno» de la cirugía.
+          `select exists (select from public.pendientes where estado = 'resuelto'
+                             and datos #>> '{preparacion,cirugia_id}' = '${cirugia}'
+                             and datos #>> '{preparacion,tarea}' = 'ayuno')`,
         ),
       )
       .toBe("t");
@@ -221,12 +224,12 @@ test.describe("punto 4: Preparar para mañana", () => {
     expect(cuadros.slice(desde).every(Boolean)).toBe(true);
     await expect(ayuno).toBeChecked();
     // Y al recargar sigue marcada (lo dice la base).
-    // (La sección sigue abierta: lo abierto se recuerda en el aparato.)
+    // (Tablero: tras recargar se vuelve a elegir la pestaña «Mañana».)
     await page.reload();
+    await page.waitForLoadState("networkidle");
+    await abrirSeccion(page, "manana");
     await expect(
-      page
-        .getByRole("region", { name: "Preparar para mañana" })
-        .getByRole("checkbox", { name: "Ayuno" }),
+      page.locator('[data-seccion="manana"]').getByRole("checkbox", { name: "Ayuno" }),
     ).toBeChecked();
   });
 });

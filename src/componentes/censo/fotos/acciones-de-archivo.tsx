@@ -12,7 +12,11 @@ import { createPortal } from "react-dom";
 import { Alerta, Boton, Campo, Modal, Notificacion } from "@/componentes/ui";
 import type { Adjunto } from "@/lib/dominio/censo";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
-import { anularAdjunto, registrarCompartido, urlAdjunto } from "../adjuntos-acciones";
+import {
+  anularAdjunto,
+  registrarCompartido,
+  urlAdjunto,
+} from "@/app/(personal)/_piso/acciones-visor-adjuntos";
 
 const SIN_CONEXION = "No hubo respuesta del servidor. Revisa la conexión.";
 

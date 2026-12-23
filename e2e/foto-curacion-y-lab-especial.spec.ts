@@ -3,7 +3,7 @@ import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 import { nssFicticio } from "./apoyo/censo";
-import { fotoDeHoja, usarRecorte } from "./apoyo/recorte";
+import { elegirCamara, fotoDeHoja, usarRecorte } from "./apoyo/recorte";
 import {
   crearEnlacePersona,
   dispositivoDe,
@@ -139,9 +139,7 @@ async function entrar(
 async function ficha(page: Page, e: Escena) {
   await page.goto(`/censo?paciente=${e.estanciaId}`);
   await page.waitForLoadState("load");
-  const f = page
-    .getByRole("complementary", { name: e.paciente })
-    .or(page.getByRole("region", { name: e.paciente, exact: true }));
+  const f = page.getByRole("dialog", { name: e.paciente, exact: true });
   await expect(f).toBeVisible({ timeout: 20_000 });
   return f;
 }
@@ -166,10 +164,12 @@ const fotos = (id: string) =>
   );
 
 /** Toma la foto: el selector de archivo que abre la cámara, y «Usar así» en el recorte. */
-async function tomarFoto(page: Page, boton: Locator, nombre: string) {
+async function tomarFoto(page: Page, boton: Locator, nombre: string, menu = true) {
   const imagen = await fotoDeHoja(page);
   const elegir = page.waitForEvent("filechooser");
   await boton.click();
+  // «Agregar evidencia» (p9): cámara o galería; la hoja del reporte abre la cámara directo.
+  if (menu) await elegirCamara(page);
   await (await elegir).setFiles({ name: nombre, mimeType: "image/jpeg", buffer: imagen });
   await usarRecorte(page, { completa: true });
 }
@@ -187,7 +187,8 @@ test("la curación suelta se cierra con un toque, con o sin foto, y la foto sale
   // Sin foto: un toque y listo, sin hoja de por medio.
   await renglon(f, /Curación de la herida/).click();
   await expect.poll(() => estado(sin), { timeout: 15_000 }).toMatch(/^resuelto/);
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  // Ninguna hoja abierta (la tarjeta del paciente sí).
+  await expect(page.locator("dialog[open]:not([data-tarjeta-paciente])")).toHaveCount(0);
   // La barra «Sigue» ofrece «Foto» (opcional): no se toca.
   await expect(page.getByRole("button", { name: "Tomar foto: Curación" })).toBeVisible();
   expect(fotos(sin)).toBe("0");
@@ -230,7 +231,9 @@ test("el laboratorio especial pide su resultado: texto o foto del reporte, y sal
 
   // Con texto.
   await renglon(f, /Ferritina sérica/).click();
-  let hoja = page.locator("dialog[open]").filter({ has: page.locator("[data-hoja-especial]") });
+  let hoja = page
+    .locator("dialog[open]:not([data-tarjeta-paciente])")
+    .filter({ has: page.locator("[data-hoja-especial]") });
   await expect(hoja).toBeVisible();
   await expect(hoja.locator("[data-cerrar-especial]")).toBeDisabled();
   await expect(hoja.locator("[data-falta-resultado]")).toBeVisible();
@@ -247,9 +250,11 @@ test("el laboratorio especial pide su resultado: texto o foto del reporte, y sal
   // Con solo la foto del reporte.
   f = await ficha(page, e);
   await renglon(f, /Procalcitonina/).click();
-  hoja = page.locator("dialog[open]").filter({ has: page.locator("[data-hoja-especial]") });
+  hoja = page
+    .locator("dialog[open]:not([data-tarjeta-paciente])")
+    .filter({ has: page.locator("[data-hoja-especial]") });
   await expect(hoja.locator("[data-cerrar-especial]")).toBeDisabled();
-  await tomarFoto(page, hoja.locator("[data-foto-reporte]"), "reporte.jpg");
+  await tomarFoto(page, hoja.locator("[data-foto-reporte]"), "reporte.jpg", false);
   await expect(hoja.locator("[data-foto-reporte]")).toHaveAttribute("data-foto-guardada", "", {
     timeout: 30_000,
   });
@@ -277,6 +282,9 @@ test("el laboratorio especial pide su resultado: texto o foto del reporte, y sal
   // «Pendientes de hoy»: lo hecho con su resultado.
   const hoy = await entrar(browser, e.j, { ancho: 1280, alto: 900 });
   await hoy.goto("/pendientes?vista=hoy");
+  // Lo hecho va plegado al pie de su tarjeta («N hechos»).
+  await expect(hoy.locator("[data-plegados]").first()).toBeVisible({ timeout: 20_000 });
+  for (const b of await hoy.locator("[data-plegados]").all()) await b.click();
   const pedido = hoy.locator("[data-pedido-hoy]").filter({ hasText: "Ferritina sérica" });
   await expect(pedido).toContainText("Ferritina 480 ng/mL", { timeout: 20_000 });
   await hoy.context().close();
@@ -298,7 +306,7 @@ for (const { nombre, ancho, alto } of [
       // La hoja del laboratorio especial: vacía (botón apagado) y con el resultado escrito.
       await renglon(f, /Ferritina sérica/).click();
       const hoja = page
-        .locator("dialog[open]")
+        .locator("dialog[open]:not([data-tarjeta-paciente])")
         .filter({ has: page.locator("[data-hoja-especial]") });
       await expect(hoja.locator("[data-cerrar-especial]")).toBeDisabled();
       await captura(page, `01-especial-vacia-${sufijo}`);

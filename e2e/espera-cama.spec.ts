@@ -1,7 +1,14 @@
 import { expect, test, type Page } from "@playwright/test";
 import { abrirSeccion } from "./apoyo/secciones";
 import { dispositivoDe, haySupabase, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supabase";
-import { entrarComoResidente, estanciaDe, nssFicticio, sembrarCensoIngreso } from "./apoyo/censo";
+import {
+  materialSiLoPide,
+  entrarComoResidente,
+  estanciaDe,
+  nssFicticio,
+  sembrarCensoIngreso,
+  estudioDeImagen,
+} from "./apoyo/censo";
 import { camasDelCatalogo, estancia, pacienteEn } from "./apoyo/salidas";
 import { enLaEntrega } from "./apoyo/entrega";
 
@@ -28,9 +35,7 @@ const pregunta = (page: Page) => actual(page).locator("[data-pregunta]");
 const opcion = (page: Page, n: string | RegExp) =>
   actual(page).getByRole("button", { name: n }).first();
 const ficha = (page: Page, nombre: string) =>
-  page
-    .getByRole("complementary", { name: nombre })
-    .or(page.getByRole("region", { name: nombre, exact: true }));
+  page.getByRole("dialog", { name: nombre, exact: true });
 
 const uuid = (x: string) => {
   if (!/^[0-9a-f-]{36}$/.test(x)) throw new Error("id inválido");
@@ -77,6 +82,7 @@ test("ingreso sin cama: un botón y «Acaba de llegar» (2 toques), con dónde e
   await embudo(page).getByLabel("Complemento diagnóstico").fill("Fractura de radio distal");
   await opcion(page, "Continuar").click();
   await opcion(page, /Izquierdo/).click();
+  await estudioDeImagen(page);
   await expect(pregunta(page)).toHaveText("¿En qué cama queda?");
   // Primero escribirla y las camas libres; lo de sin cama va al final, en un solo botón.
   await expect(actual(page).locator("[data-cama='101']")).toBeVisible();
@@ -105,6 +111,7 @@ test("ingreso sin cama: un botón y «Acaba de llegar» (2 toques), con dónde e
   await embudo(page)
     .getByRole("button", { name: /Ir al resumen/ })
     .click();
+  await materialSiLoPide(page);
   await expect(embudo(page).getByText("Espera cama · Urgencias · Pasillo 1")).toBeVisible();
   await opcion(page, "Ingresar al censo").click();
   await expect(page.locator("[data-prueba=resultado-ingreso]")).toBeVisible({ timeout: 15_000 });
@@ -132,6 +139,7 @@ test("ingreso sin cama, llegó antes: la hora anotada (nunca futura) es el inici
   await embudo(page).getByLabel("Complemento diagnóstico").fill("Fractura de radio distal");
   await opcion(page, "Continuar").click();
   await opcion(page, /Izquierdo/).click();
+  await estudioDeImagen(page);
   await expect(pregunta(page)).toHaveText("¿En qué cama queda?");
   await opcion(page, /^Espera cama en urgencias/).click();
   await expect(pregunta(page)).toHaveText("¿Desde qué hora está en urgencias?");
@@ -144,6 +152,7 @@ test("ingreso sin cama, llegó antes: la hora anotada (nunca futura) es el inici
   await embudo(page)
     .getByRole("button", { name: /Ir al resumen/ })
     .click();
+  await materialSiLoPide(page);
   await expect(embudo(page).getByText(/^Espera cama · Urgencias · llegó/)).toBeVisible();
   await opcion(page, "Ingresar al censo").click();
   await expect(page.locator("[data-prueba=resultado-ingreso]")).toBeVisible({ timeout: 15_000 });
@@ -174,6 +183,7 @@ test("ingreso sin cama, no se sabe cuándo llegó: cuenta desde el ingreso, marc
   await embudo(page).getByLabel("Complemento diagnóstico").fill("Fractura de radio distal");
   await opcion(page, "Continuar").click();
   await opcion(page, /Izquierdo/).click();
+  await estudioDeImagen(page);
   await expect(pregunta(page)).toHaveText("¿En qué cama queda?");
   // La aproximada vive dentro de «Poner la hora» (lo discreto): no se sabe la hora.
   await opcion(page, /^Espera cama en urgencias/).click();
@@ -183,6 +193,7 @@ test("ingreso sin cama, no se sabe cuándo llegó: cuenta desde el ingreso, marc
   await embudo(page)
     .getByRole("button", { name: /Ir al resumen/ })
     .click();
+  await materialSiLoPide(page);
   await expect(
     embudo(page).getByText("Espera cama · Urgencias · llegada aprox. (ingreso)"),
   ).toBeVisible();
@@ -256,9 +267,10 @@ test("censo, ficha, Hoy y entrega: se lee dónde espera y cuánto; «Asignar cam
   const renglon = page.locator('[data-atencion="espera"]');
   await expect(renglon).toContainText("1 esperando cama más de 8 h", { timeout: 20_000 });
   await expect(renglon.getByRole("link", { name: `Asignar cama: ${viejo}` })).toBeVisible();
+  // La cifra chica del mosaico de Ocupación (tablero, 16 dic) abre la lista.
   await page
-    .getByRole("region", { name: "El piso ahora" })
-    .getByRole("button", { name: "2 esperando cama" })
+    .locator('[data-seccion="piso"]')
+    .getByRole("button", { name: "2 esperan cama" })
     .click();
   const lista = page.getByRole("dialog", { name: /Esperando cama/ });
   await expect(lista.getByText(/URG · Camilla 4/)).toBeVisible();
@@ -325,7 +337,7 @@ test("cadera: el reloj corre desde la llegada a urgencias y no se reinicia al su
   await page.reload();
   await expect(ficha(page, nombre)).toBeVisible({ timeout: 20_000 });
   await expect(ficha(page, nombre).locator("[data-tarjeta-espera]")).toHaveCount(0);
-  await page.getByRole("button", { name: /^Más/ }).first().click();
+  await page.getByRole("button", { name: "Abrir todo" }).first().click();
   await expect(page.getByText(/Desde la llegada a urgencias/)).toBeVisible();
   expect(espera(estanciaId)).toMatchObject({ cierre: "cama", cama: "MI-30" });
 });
@@ -354,10 +366,13 @@ test("ocupación única (0243): el que espera y la cama fuera del catálogo no o
   await entrarComoResidente(page, s);
   await page.goto("/hoy");
   await page.waitForLoadState("load");
-  // «El piso ahora» (opción B, maqueta v2): la carga real sobre las camas, con lo que la forma:
+  // El mosaico de Ocupación (tablero, 16 dic): la carga real sobre las camas, con lo que la forma:
   // 1 en cama propia, 1 en cama ajena (fuera del catálogo) y 1 esperando cama.
-  const piso = page.getByRole("region", { name: "El piso ahora" });
-  await expect(piso.getByText("3/2 camas · 150 %")).toBeVisible({ timeout: 20_000 });
+  const piso = page.locator('[data-seccion="piso"]');
+  await expect(piso.getByRole("link", { name: /^Ocupación: 150 %, 3 de 2 camas/ })).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(piso).toContainText("· 3/2");
   await expect(piso.getByText("Sobreocupación +50 %")).toBeVisible();
   await expect(
     piso.getByRole("img", { name: "1 en piso, 1 en otro servicio, 1 esperando cama" }),

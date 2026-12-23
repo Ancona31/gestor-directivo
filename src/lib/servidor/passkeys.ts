@@ -29,11 +29,13 @@ import {
 } from "@/lib/servidor/privilegiado/credenciales";
 import {
   entrarConPasskey,
+  esLimiteDeAnonimos,
   personaDeCredencial,
   sujetoDeEntrada,
 } from "@/lib/servidor/privilegiado/entrada";
 import type { Adentro } from "@/lib/servidor/entrada";
 import { configuracionWebAuthn } from "@/lib/servidor/webauthn-config";
+import { DEMASIADAS_ENTRADAS } from "@/lib/acceso/configuracion-acceso";
 import { SESION_SIN_HUELLA } from "@/lib/acceso/mensajes-passkey";
 import { recordarConfirmarCon } from "@/lib/servidor/confirmar-con";
 
@@ -310,7 +312,13 @@ export async function entrarConHuella(
   } catch {
     return { ok: false, error: NO_SIRVE };
   }
-  const entrada = await entrarConPasskey(respuesta.id, contador);
+  let entrada: Awaited<ReturnType<typeof entrarConPasskey>>;
+  try {
+    entrada = await entrarConPasskey(respuesta.id, contador);
+  } catch (e) {
+    if (esLimiteDeAnonimos(e)) return { ok: false, error: DEMASIADAS_ENTRADAS };
+    throw e;
+  }
   if (entrada.resultado === "terminado")
     return { ok: false, error: "Tu acceso terminó. Si es un error, habla con la jefatura." };
   if (!entrada.canje) return { ok: false, error: NO_RECONOCIDA };

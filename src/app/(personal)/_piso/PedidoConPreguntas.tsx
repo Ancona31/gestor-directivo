@@ -1,9 +1,16 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { IconoRecuadro } from "@/componentes/ui";
+import { Icono, IconoRecuadro } from "@/componentes/ui";
 import {
   AMBITO_INICIAL,
+  ESTUDIOS_DEL_PENDIENTE,
+  ESTUDIOS_PRIMEROS,
+  botonEstudio,
+  estudiosOrdenados,
+  sugerirEstudios,
+  textoSoloEstudios,
+  type FijoBateria,
   AMBITOS,
   CATEGORIA_INICIAL,
   CATEGORIAS_ESCRITAS,
@@ -45,6 +52,9 @@ import { fallaDeAccion } from "@/lib/navegacion/acciones";
  *    «Servicio» (los del catálogo y «Otro» con texto), como renglones del mismo grupo.
  *  - Donadores: «Tipo de sangre» (solo si el expediente no lo trae) y «Paquetes globulares»
  *    (1·2·3·4 o «Más», hasta 10), también en el grupo.
+ *  - Laboratorio (t1, 0962; Ángel, 11 dic): los estudios con botón para marcar varios a la vez
+ *    (primero Hb, TP, plaquetas, glucosa, creatinina, TSH; después INR, TTPa, PCR, procalcitonina).
+ *    Lo escrito es el estudio raro; si nombra uno que ya tiene botón, se sugiere marcarlo.
  */
 
 /** Servicios para «¿A qué servicio?»: los de fábrica de inmediato y los del catálogo al llegar. */
@@ -116,13 +126,21 @@ export interface EstadoEscrito {
   elegida: boolean;
   interconsulta: EstadoInterconsulta;
   donacion: EstadoDonacion;
+  /** «Laboratorio»: los estudios marcados (0962). */
+  estudios: FijoBateria[];
 }
 export const ESCRITO_INICIAL: EstadoEscrito = {
   categoria: CATEGORIA_INICIAL,
   elegida: false,
   interconsulta: INTERCONSULTA_VACIA,
   donacion: DONACION_VACIA,
+  estudios: [],
 };
+
+/** ¿Ya hay algo que mostrar en «Tipo»? (Con estudios marcados, el texto puede quedar vacío.) */
+export function hayPedidoEscrito(texto: string, e: EstadoEscrito): boolean {
+  return Boolean(texto.trim()) || (e.categoria === "laboratorio" && e.elegida);
+}
 
 /**
  * El pedido del texto con su tipo; null si falta algo (texto, servicio o paquetes). El tipo de
@@ -133,6 +151,9 @@ export function pedidoEscrito(
   e: EstadoEscrito,
   conTipoSangre = true,
 ): PedidoPendiente | null {
+  // «Laboratorio» con estudios marcados: el texto (el raro) es opcional.
+  if (e.categoria === "laboratorio" && e.estudios.length)
+    return { texto, categoria: "laboratorio", estudios: estudiosOrdenados(e.estudios) };
   if (!texto.trim()) return null;
   if (e.categoria === "interconsulta") {
     const i = interconsultaElegida(e.interconsulta);
@@ -190,6 +211,7 @@ export function TipoDelPendiente({
   paciente,
   tipoSangreExpediente,
   deshabilitado,
+  alUsarSugerencia,
 }: {
   texto: string;
   valor: EstadoEscrito;
@@ -202,6 +224,11 @@ export function TipoDelPendiente({
   /** El del expediente: si lo hay, no se pregunta. */
   tipoSangreExpediente?: string | null;
   deshabilitado?: boolean;
+  /**
+   * Se marcó lo sugerido y lo escrito era solo eso («nueva hemoglobina»): quien tiene el texto lo
+   * vacía para que no quede como estudio raro.
+   */
+  alUsarSugerencia?: () => void;
 }) {
   const lista = tiposDeLaLista(serie, paciente);
   const elegida = CATEGORIAS_ESCRITAS.find((c) => c.valor === valor.categoria)!;
@@ -396,6 +423,15 @@ export function TipoDelPendiente({
             ) : null}
           </>
         ) : null}
+        {valor.categoria === "laboratorio" ? (
+          <EstudiosDelLaboratorio
+            texto={texto}
+            marcados={valor.estudios}
+            alCambiar={(estudios) => alCambiar({ ...valor, estudios })}
+            alUsarSugerencia={alUsarSugerencia}
+            deshabilitado={deshabilitado}
+          />
+        ) : null}
       </GrupoAjustes>
       {noVa ? (
         <p role="alert" className="px-4 text-pie text-rojo-texto" data-tipo-no-va="">
@@ -406,6 +442,81 @@ export function TipoDelPendiente({
           {tipoSangreExpediente && valor.categoria === "donadores"
             ? `${elegida.ayuda} Tipo de sangre del expediente: ${tipoSangreExpediente}.`
             : elegida.ayuda}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * Los estudios del «Laboratorio» (0962): botones para marcar varios a la vez y, si lo escrito nombra
+ * uno con botón, «¿Es Hb? Marcarlo». Un toque marca o desmarca; nada más que elegir.
+ */
+function EstudiosDelLaboratorio({
+  texto,
+  marcados,
+  alCambiar,
+  alUsarSugerencia,
+  deshabilitado,
+}: {
+  texto: string;
+  marcados: readonly FijoBateria[];
+  alCambiar: (estudios: FijoBateria[]) => void;
+  alUsarSugerencia?: () => void;
+  deshabilitado?: boolean;
+}) {
+  const sugeridos = sugerirEstudios(texto, marcados);
+  const marcar = (k: FijoBateria) =>
+    alCambiar(
+      estudiosOrdenados(marcados.includes(k) ? marcados.filter((x) => x !== k) : [...marcados, k]),
+    );
+  const boton = (k: FijoBateria) => {
+    const si = marcados.includes(k);
+    return (
+      <button
+        key={k}
+        type="button"
+        aria-pressed={si}
+        disabled={deshabilitado}
+        onClick={() => marcar(k)}
+        data-estudio={k}
+        data-marcado={si ? "" : undefined}
+        className={`boton-resorte inline-flex min-h-[36px] items-center gap-1 rounded-full px-3.5 text-subencabezado font-semibold ${
+          si ? "bg-acento-solido text-sobre-acento" : "bg-relleno text-texto"
+        }`}
+      >
+        {si ? <Icono nombre="cheque" tamano={13} grosor={2.6} /> : null}
+        {botonEstudio(k)}
+      </button>
+    );
+  };
+  return (
+    <div className="flex flex-col gap-2.5 px-4 py-3" data-estudios-laboratorio="">
+      <p className="text-pie text-texto-secundario">Estudios (marca los que quieras)</p>
+      <div className="flex flex-wrap gap-2">{ESTUDIOS_PRIMEROS.map(boton)}</div>
+      <div className="flex flex-wrap gap-2">
+        {ESTUDIOS_DEL_PENDIENTE.filter((k) => !ESTUDIOS_PRIMEROS.includes(k)).map(boton)}
+      </div>
+      {sugeridos.length ? (
+        <button
+          type="button"
+          disabled={deshabilitado}
+          data-sugerir-estudio={sugeridos.join(",")}
+          onClick={() => {
+            const solo = textoSoloEstudios(texto);
+            alCambiar(estudiosOrdenados([...marcados, ...sugeridos]));
+            if (solo) alUsarSugerencia?.();
+          }}
+          className="boton-resorte flex items-center gap-2 self-start rounded-[10px] bg-acento-suave px-3 py-2 text-left text-pie font-semibold text-acento"
+        >
+          <Icono nombre="atencion" tamano={14} grosor={2.4} />
+          <span>
+            «{texto.trim()}» ya tiene botón: marcar {sugeridos.map(botonEstudio).join(", ")}
+          </span>
+        </button>
+      ) : marcados.length && texto.trim() ? (
+        <p className="text-pie text-texto-secundario" data-estudio-raro="">
+          «{texto.trim()}» va aparte: se recaba con su resultado o foto.
         </p>
       ) : null}
     </div>

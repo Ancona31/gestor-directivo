@@ -16,7 +16,7 @@ export const metadata: Metadata = { title: "PIN de la computadora · Jefatura" }
  */
 export default function PaginaMiPin() {
   return (
-    <MarcoJefatura activo="/jefatura/configuracion">
+    <MarcoJefatura activo="/jefatura/mi-pin">
       <Suspense fallback={<CargandoPantalla titulo="PIN de la computadora" />}>
         <Contenido />
       </Suspense>

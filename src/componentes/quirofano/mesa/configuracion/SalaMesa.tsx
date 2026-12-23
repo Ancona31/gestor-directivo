@@ -1,0 +1,607 @@
+"use client";
+
+import { useState, type CSSProperties } from "react";
+import {
+  Boton,
+  BurbujaIcono,
+  Campo,
+  ControlSegmentado,
+  Hoja,
+  Icono,
+  Interruptor,
+} from "@/componentes/ui";
+import { colorDe } from "@/lib/dominio/quirofano/colores";
+import {
+  abiertasTrasAlternar,
+  celdaDe,
+  chipsTrasTocar,
+  DIAS_SEMANA,
+  errorDeHorarios,
+  etiquetaDeSala,
+  horariosCompletos,
+  horariosParaGuardar,
+  mismosHorarios,
+  porQueNoCierra,
+  resumenHorario,
+  versionDeHorarios,
+  type HorariosPorTurno,
+  type SalaConfigurada,
+} from "@/lib/dominio/quirofano/mesa/configuracion";
+import { rotuloTurno, TURNOS } from "@/lib/dominio/quirofano/mesa/horario";
+import type { ConfiguracionMesa, ServicioMesa, Turno } from "@/lib/dominio/quirofano/mesa/tipos";
+import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
+import {
+  devolverTramosAccion,
+  guardarDiasSalaAccion,
+  guardarHorarioAccion,
+  guardarPermitidosAccion,
+  quitarSalaAccion,
+  renombrarSalaAccion,
+  restaurarSalaAccion,
+} from "@/lib/servidor/quirofano/mesa/configuracion";
+import { ofrecerMsAccion } from "@/lib/servidor/quirofano/mi-servicio/acciones";
+import { CerrarPorFecha } from "./CerrarPorFecha";
+import type { AvisarMesa } from "./comun";
+import { EditorHorario } from "./EditorHorario";
+
+const CORTO: Record<Turno, string> = { matutino: "TM", vespertino: "TV", nocturno: "TN" };
+
+export function estiloServicio(s: Pick<ServicioMesa, "color" | "opera">): CSSProperties {
+  const c = colorDe(s);
+  return { "--cm-serv": `light-dark(${c.claro}, ${c.oscuro})` } as CSSProperties;
+}
+
+/** «08:00–13:30 · 15:00–20:30 · 21:00–07:00»: lo aprovechable de cada turno, entre semana. */
+function horasDeLosTurnos(h: HorariosPorTurno): string {
+  return TURNOS.map((t) => `${h.entre_semana[t].primera}–${h.entre_semana[t].fin}`).join(" · ");
+}
+
+/**
+ * Una sala en «Salas y horario» (S5; maqueta v2, lámina «Configuración»): nombre, «Igual que el
+ * hospital | Horario propio» (con «Restablecer»), la etiqueta llana de lo que es (sala propia de un
+ * servicio o de la colegiada, que dicen los chips), los servicios que pueden usarla, los días y
+ * turnos que abre (el ÚNICO lugar donde se abre o cierra un turno, 1187), «Ofrecer los espacios
+ * libres en la mesa» (solo sala propia), «Cerrar por fecha» y «Quitar la sala». Cada cambio se
+ * guarda al momento; los que quitan algo avisan con «Deshacer» y los que no proceden, con su motivo.
+ */
+export function SalaMesa({
+  config,
+  sala,
+  editable,
+  gestionaSalas,
+  alGuardar,
+  avisar,
+}: {
+  config: ConfiguracionMesa;
+  sala: SalaConfigurada;
+  editable: boolean;
+  /** Renombrar y quitar la sala (la jefatura que configura el quirófano). */
+  gestionaSalas: boolean;
+  alGuardar(): Promise<void>;
+  avisar: AvisarMesa;
+}) {
+  const horarioSala = config.salas.find((s) => s.salaId === sala.salaId);
+  const propioGuardado = !!horarioSala?.propio;
+  const vigente = horariosCompletos(propioGuardado ? horarioSala!.horarios : config.hospital);
+  const [modo, setModo] = useState<"hospital" | "propio">(propioGuardado ? "propio" : "hospital");
+  const [borrador, setBorrador] = useState<HorariosPorTurno>(vigente);
+  const [guardando, setGuardando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [renombrar, setRenombrar] = useState(false);
+  const [previo, setPrevio] = useState({ propioGuardado, vigente: resumenHorario(vigente) });
+  // Otra lectura (guardado propio, otra sesión): el borrador vuelve a lo guardado.
+  if (previo.propioGuardado !== propioGuardado || previo.vigente !== resumenHorario(vigente)) {
+    setPrevio({ propioGuardado, vigente: resumenHorario(vigente) });
+    setModo(propioGuardado ? "propio" : "hospital");
+    setBorrador(vigente);
+  }
+
+  const servicios = config.servicios.filter((s) => s.opera);
+  const siglasDe = (id: string) => config.servicios.find((s) => s.id === id)?.abreviatura;
+  const etiqueta = etiquetaDeSala(sala, siglasDe);
+  const duena = etiqueta.propia ? servicios.find((s) => s.id === etiqueta.propia) : null;
+  const sucio = modo === "propio" && (!propioGuardado || !mismosHorarios(borrador, vigente));
+  const errorHorario = sucio ? errorDeHorarios(borrador) : null;
+
+  async function restablecer() {
+    setGuardando(true);
+    const r = await guardarHorarioAccion({ salaId: sala.salaId, horarios: null }).catch(
+      fallaDeAccionCallada,
+    );
+    setGuardando(false);
+    if (!r) return;
+    if (!r.ok) return setError(r.mensaje);
+    setError(null);
+    await alGuardar();
+    avisar(`${sala.nombre}: igual que el hospital`);
+  }
+
+  async function guardarPropio() {
+    if (errorHorario) return setError(errorHorario.texto);
+    setGuardando(true);
+    const r = await guardarHorarioAccion({
+      salaId: sala.salaId,
+      horarios: horariosParaGuardar(borrador),
+      version: propioGuardado ? versionDeHorarios(horarioSala!.horarios) : undefined,
+    }).catch(fallaDeAccionCallada);
+    setGuardando(false);
+    if (!r) return;
+    if (!r.ok) return setError(r.mensaje);
+    setError(null);
+    await alGuardar();
+    avisar(
+      `Horario propio de la ${sala.nombre} guardado`,
+      "verde",
+      r.recalculados ? `Se recalcularon ${r.recalculados} turnos.` : undefined,
+    );
+  }
+
+  async function alternar(dia: number, turno: Turno) {
+    const c = celdaDe(sala.celdas, dia, turno);
+    const no = porQueNoCierra(c);
+    if (no) return avisar("No se puede cerrar ese turno", "naranja", no);
+    // Para deshacer un cierre: las mismas abiertas de antes.
+    const antes = sala.celdas
+      .filter((x) => x.abierto)
+      .map((x) => ({
+        dia: x.dia,
+        turno: x.turno,
+        servicio: sala.fijaServicioHospitalId ? null : x.servicioHospitalId,
+      }));
+    const r = await guardarDiasSalaAccion({
+      salaId: sala.salaId,
+      abiertas: abiertasTrasAlternar(sala.celdas, dia, turno),
+      version: sala.version,
+    }).catch(fallaDeAccionCallada);
+    if (!r) return;
+    if (!r.ok) {
+      avisar(
+        r.codigo === "regla" ? "No se puede cerrar ese turno" : "No se guardó",
+        "naranja",
+        r.mensaje,
+      );
+      await alGuardar();
+      return;
+    }
+    await alGuardar();
+    if (!c?.abierto) return;
+    const nombre = `${DIAS_SEMANA.find((d) => d.dia === dia)?.nombre ?? ""} ${rotuloTurno(
+      turno,
+      dia >= 6 ? "acumulada" : "entre_semana",
+    ).toLowerCase()}`;
+    avisar(`${sala.nombre}: se cerró el ${nombre}`, "verde", undefined, async () => {
+      const d = await guardarDiasSalaAccion({ salaId: sala.salaId, abiertas: antes }).catch(
+        fallaDeAccionCallada,
+      );
+      if (d && !d.ok) avisar("No se pudo deshacer", "naranja", d.mensaje);
+      await alGuardar();
+    });
+  }
+
+  async function tocarChip(tocado: string | "todos") {
+    const antes = { todos: sala.admite === "todos", servicios: [...sala.permitidos] };
+    const n = chipsTrasTocar(sala, tocado);
+    const r = await guardarPermitidosAccion({
+      salaId: sala.salaId,
+      todos: n.todos,
+      servicios: n.servicios,
+      version: sala.version,
+    }).catch(fallaDeAccionCallada);
+    if (!r) return;
+    if (!r.ok) {
+      // P. ej. pasar a propia una sala con cirugías futuras de otros servicios (1205).
+      avisar("No se puede cambiar", "naranja", r.mensaje);
+      await alGuardar();
+      return;
+    }
+    await alGuardar();
+    const despues = etiquetaDeSala(
+      { admite: n.todos ? "todos" : "lista", permitidos: n.servicios },
+      siglasDe,
+    );
+    const cambioDeTipo = despues.propia !== etiqueta.propia;
+    // Deshacer cuando se quita alguien (un servicio, o «Todos» que pasa a una lista) o cambia lo que
+    // es la sala: la lista como estaba y, si algo se soltó, de vuelta a su servicio.
+    if (!n.quitado && !(antes.todos && !n.todos) && !cambioDeTipo) return;
+    const quitado = n.quitado ? siglasDe(n.quitado) : null;
+    avisar(
+      cambioDeTipo
+        ? `La ${sala.nombre} ahora es ${
+            despues.propia
+              ? `sala propia de ${siglasDe(despues.propia) ?? "un servicio"}`
+              : "de la colegiada"
+          }`
+        : quitado
+          ? `${quitado} ya no usa la ${sala.nombre}`
+          : `La ${sala.nombre} ya no es de todos`,
+      "verde",
+      cambioDeTipo ? despues.texto : undefined,
+      async () => {
+        const a = await guardarPermitidosAccion({
+          salaId: sala.salaId,
+          todos: antes.todos,
+          servicios: antes.servicios,
+        }).catch(fallaDeAccionCallada);
+        if (a && !a.ok) avisar("No se pudo deshacer", "naranja", a.mensaje);
+        else if (a && r.soltados.casillas.length + r.soltados.excepciones.length) {
+          const b = await devolverTramosAccion({
+            salaId: sala.salaId,
+            soltados: r.soltados,
+          }).catch(fallaDeAccionCallada);
+          if (b && !b.ok) avisar("No se pudo deshacer", "naranja", b.mensaje);
+        }
+        await alGuardar();
+      },
+    );
+  }
+
+  async function ofrecer(si: boolean) {
+    const r = await ofrecerMsAccion({ salaId: sala.salaId, ofrecer: si }).catch(
+      fallaDeAccionCallada,
+    );
+    if (!r) return;
+    if (!r.ok) {
+      avisar("No se guardó", "naranja", r.mensaje);
+      await alGuardar();
+      return;
+    }
+    await alGuardar();
+    avisar(
+      si
+        ? `La ${sala.nombre} ofrece sus espacios libres`
+        : `La ${sala.nombre} ya no ofrece sus libres`,
+      "verde",
+      si ? "Aparecen con «+» en la mesa al iniciar la junta." : undefined,
+    );
+  }
+
+  async function quitar() {
+    const r = await quitarSalaAccion({ salaId: sala.salaId }).catch(fallaDeAccionCallada);
+    if (!r) return;
+    if (!r.ok) return avisar("No se puede quitar la sala", "naranja", r.mensaje);
+    await alGuardar();
+    avisar(
+      `Se quitó la ${sala.nombre}`,
+      "verde",
+      "Ya no sale en «Mi servicio» ni en la mesa.",
+      async () => {
+        const d = await restaurarSalaAccion({ salaId: sala.salaId }).catch(fallaDeAccionCallada);
+        if (d && !d.ok) avisar("No se pudo deshacer", "naranja", d.mensaje);
+        await alGuardar();
+      },
+    );
+  }
+
+  return (
+    <article
+      className="cm-sala"
+      aria-label={sala.nombre}
+      data-sala={sala.nombre}
+      data-tipo={etiqueta.propia ? "propia" : "colegiada"}
+    >
+      <header className="cm-sala-cabeza">
+        <span className="cm-sala-nombre">
+          <h3>{sala.nombre}</h3>
+          {gestionaSalas ? (
+            <button
+              type="button"
+              className="cm-ib"
+              aria-label={`Cambiar el nombre de la ${sala.nombre}`}
+              data-cm-pista="Cambiar el nombre"
+              onClick={() => setRenombrar(true)}
+            >
+              <Icono nombre="lapiz" tamano={15} />
+            </button>
+          ) : null}
+          {duena ? (
+            <span className="cm-insignia cm-duena" style={estiloServicio(duena)}>
+              {duena.abreviatura}
+            </span>
+          ) : (
+            <span className="cm-insignia">
+              {sala.admite === "todos" ? "Todos" : `${sala.permitidos.length} servicios`}
+            </span>
+          )}
+        </span>
+        <ControlSegmentado
+          etiqueta={`Horario de la ${sala.nombre}`}
+          opciones={[
+            { valor: "hospital", etiqueta: "Igual que el hospital" },
+            { valor: "propio", etiqueta: "Horario propio" },
+          ]}
+          valor={modo}
+          alCambiar={(v) => {
+            if (!editable) return;
+            setError(null);
+            if (v === "hospital") {
+              setModo("hospital");
+              setBorrador(vigente);
+              if (propioGuardado) void restablecer();
+            } else {
+              setModo("propio");
+              setBorrador(horariosCompletos(config.hospital));
+            }
+          }}
+          className="cm-segmento"
+        />
+      </header>
+
+      {modo === "propio" ? (
+        <div className="cm-propio">
+          <EditorHorario
+            valor={borrador}
+            alCambiar={(h) => {
+              setError(null);
+              setBorrador(h);
+            }}
+            soloLectura={!editable}
+            prefijo={sala.nombre}
+          />
+          {editable ? (
+            <div className="cm-acciones">
+              {propioGuardado ? (
+                <Boton variante="gris" tamano="compacto" cargando={guardando} onClick={restablecer}>
+                  Restablecer al del hospital
+                </Boton>
+              ) : null}
+              {sucio ? (
+                <Boton tamano="compacto" cargando={guardando} onClick={guardarPropio}>
+                  Guardar horario propio
+                </Boton>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+      {error ? (
+        <p className="cm-error" role="alert">
+          {error}
+        </p>
+      ) : null}
+
+      <div
+        className="cm-etiqueta"
+        data-etiqueta-sala={etiqueta.propia ? "propia" : "colegiada"}
+        role="note"
+      >
+        <Icono nombre={etiqueta.propia ? "candado" : "personas"} tamano={18} />
+        <span>
+          <b>{etiqueta.titulo}</b>
+          <span>{etiqueta.texto}</span>
+        </span>
+      </div>
+
+      <div className="cm-bloque">
+        <div className="cm-sub">
+          <span>Servicios que pueden usarla</span>
+          <BurbujaIcono
+            titulo="Servicios que pueden usarla"
+            texto="Un solo servicio: es su sala propia y se programa en su «Mi servicio». Varios o «Todos»: es de la colegiada y se reparte en la mesa."
+            className="cm-ayuda"
+          >
+            <Icono nombre="info" tamano={14} />
+          </BurbujaIcono>
+        </div>
+        <div className="cm-chips" role="group" aria-label={`Servicios de la ${sala.nombre}`}>
+          <button
+            type="button"
+            className="cm-chip"
+            aria-pressed={sala.admite === "todos"}
+            disabled={!editable || sala.admite === "todos"}
+            onClick={() => void tocarChip("todos")}
+          >
+            Todos
+          </button>
+          {servicios.map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              className="cm-chip"
+              style={estiloServicio(s)}
+              aria-pressed={sala.admite === "lista" && sala.permitidos.includes(s.id)}
+              aria-label={`${s.abreviatura} (${s.nombre})`}
+              disabled={!editable}
+              onClick={() => void tocarChip(s.id)}
+            >
+              {s.abreviatura}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="cm-bloque">
+        <div className="cm-sub cm-sub-columna">
+          <span className="cm-sub-fila">
+            <span>Días y turnos que abre</span>
+            <BurbujaIcono
+              titulo="Días y turnos"
+              texto="Es el único lugar donde se abre o se cierra un turno de la sala: vale para «Mi servicio» y la mesa. Un turno con cirugías no se cierra: primero muévelas o libéralas."
+              className="cm-ayuda"
+            >
+              <Icono nombre="info" tamano={14} />
+            </BurbujaIcono>
+          </span>
+          <small className="cm-horas">{horasDeLosTurnos(vigente)}</small>
+        </div>
+        <div
+          className="cm-dias"
+          role="grid"
+          aria-label={`Días y turnos de la ${sala.nombre}`}
+          aria-readonly={!editable || undefined}
+        >
+          <div role="row" className="cm-dias-fila">
+            <span role="columnheader" className="cm-dias-k" aria-label="Turno" />
+            {DIAS_SEMANA.map((d) => (
+              <span key={d.dia} role="columnheader" className="cm-dias-dia" aria-label={d.nombre}>
+                {d.letra}
+              </span>
+            ))}
+          </div>
+          {TURNOS.map((t) => (
+            <div key={t} role="row" className="cm-dias-fila">
+              <span role="rowheader" className="cm-dias-k">
+                <span className="cm-largo">{rotuloTurno(t, "entre_semana")}</span>
+                <span className="cm-corto" aria-hidden="true">
+                  {CORTO[t]}
+                </span>
+              </span>
+              {DIAS_SEMANA.map((d) => {
+                const c = celdaDe(sala.celdas, d.dia, t);
+                const nombre = `${d.nombre} ${rotuloTurno(t, d.dia >= 6 ? "acumulada" : "entre_semana").toLowerCase()}`;
+                return (
+                  <span key={d.dia} role="gridcell" className="cm-celda-caja">
+                    <button
+                      type="button"
+                      className="cm-celda"
+                      aria-pressed={!!c?.abierto}
+                      aria-label={`${nombre}: ${c?.abierto ? "abierto" : "cerrado"}${
+                        c?.cirugias ? ` · ${c.cirugias} cirugías` : ""
+                      }`}
+                      disabled={!editable}
+                      data-dia={d.dia}
+                      data-turno={t}
+                      onClick={() => void alternar(d.dia, t)}
+                    >
+                      {c?.abierto ? <Icono nombre="cheque" tamano={16} grosor={2.6} /> : null}
+                      {c?.cirugias ? (
+                        <span className="cm-celda-n" aria-hidden="true">
+                          {c.cirugias}
+                        </span>
+                      ) : null}
+                    </button>
+                  </span>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {etiqueta.propia ? (
+        <div className="cm-bloque">
+          <Interruptor
+            etiqueta={<b className="cm-interruptor-k">Ofrecer sus espacios libres en la mesa</b>}
+            descripcion={`Durante la semana la sala es solo de ${duena?.abreviatura ?? "su servicio"}. Lo que siga libre se ofrece con «+» al iniciar la junta.`}
+            checked={!!sala.ofreceLibres}
+            disabled={!editable}
+            onChange={(e) => void ofrecer(e.target.checked)}
+            data-ofrecer=""
+          />
+        </div>
+      ) : null}
+
+      <CerrarPorFecha
+        sala={sala}
+        editable={editable}
+        propia={!!etiqueta.propia}
+        alGuardar={alGuardar}
+        avisar={avisar}
+      />
+
+      {gestionaSalas ? (
+        <div className="cm-bloque cm-quitar">
+          <Boton
+            variante="sutil"
+            tamano="compacto"
+            className="cm-rojo"
+            onClick={() => void quitar()}
+          >
+            Quitar la sala
+          </Boton>
+        </div>
+      ) : null}
+
+      {gestionaSalas ? (
+        <Renombrar
+          abierto={renombrar}
+          sala={sala}
+          alCerrar={() => setRenombrar(false)}
+          alGuardar={alGuardar}
+          avisar={avisar}
+        />
+      ) : null}
+    </article>
+  );
+}
+
+function Renombrar({
+  abierto,
+  sala,
+  alCerrar,
+  alGuardar,
+  avisar,
+}: {
+  abierto: boolean;
+  sala: SalaConfigurada;
+  alCerrar(): void;
+  alGuardar(): Promise<void>;
+  avisar: AvisarMesa;
+}) {
+  const [nombre, setNombre] = useState(sala.nombre);
+  const [error, setError] = useState<string | null>(null);
+  const [guardando, setGuardando] = useState(false);
+  const [antes, setAntes] = useState(abierto);
+  if (abierto !== antes) {
+    setAntes(abierto);
+    if (abierto) {
+      setNombre(sala.nombre);
+      setError(null);
+    }
+  }
+  const limpio = nombre.trim();
+
+  async function guardar() {
+    if (!limpio || limpio === sala.nombre) return alCerrar();
+    setGuardando(true);
+    const r = await renombrarSalaAccion({ salaId: sala.salaId, nombre: limpio }).catch(
+      fallaDeAccionCallada,
+    );
+    setGuardando(false);
+    if (!r) return;
+    if (!r.ok) return setError(r.mensaje);
+    alCerrar();
+    await alGuardar();
+    avisar(`${sala.nombre} ahora se llama ${limpio}`, "verde", undefined, async () => {
+      const d = await renombrarSalaAccion({ salaId: sala.salaId, nombre: sala.nombre }).catch(
+        fallaDeAccionCallada,
+      );
+      if (d && !d.ok) avisar("No se pudo deshacer", "naranja", d.mensaje);
+      await alGuardar();
+    });
+  }
+
+  return (
+    <Hoja
+      abierto={abierto}
+      alCerrar={alCerrar}
+      titulo="Nombre de la sala"
+      tamano="chico"
+      acciones={
+        <>
+          <Boton variante="gris" onClick={alCerrar}>
+            Cancelar
+          </Boton>
+          <Boton cargando={guardando} disabled={!limpio} onClick={() => void guardar()}>
+            Guardar
+          </Boton>
+        </>
+      }
+    >
+      <div className="cm-hoja">
+        <Campo
+          etiqueta="Nombre de la sala"
+          value={nombre}
+          maxLength={40}
+          error={error ?? undefined}
+          onChange={(e) => {
+            setError(null);
+            setNombre(e.target.value);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") void guardar();
+          }}
+        />
+      </div>
+    </Hoja>
+  );
+}

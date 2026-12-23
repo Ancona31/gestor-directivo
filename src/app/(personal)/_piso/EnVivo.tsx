@@ -64,7 +64,7 @@ export function ProveedorEnVivo({
             <div
               data-fijo-abajo=""
               data-aviso-en-vivo=""
-              className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)_+_4.75rem_-_var(--desfase-viewport,0px))] z-30 flex justify-center lg:bottom-3"
+              className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)_+_4.75rem)] z-30 flex justify-center pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] lg:bottom-3"
             >
               <SinConexionEnVivo visible={en.sinConexion} flotante />
             </div>,

@@ -37,6 +37,8 @@ export interface PropsHojaImprimirPDF {
   /** Atributos de datos para las pruebas: el botón «Imprimir» y la vista previa. */
   datosBoton?: Record<`data-${string}`, string>;
   datosVista?: Record<`data-${string}`, string>;
+  /** Se llama al cerrar la hoja (p. ej. para volver a leer «Última impresión»). */
+  alCerrar?: () => void;
 }
 
 /**
@@ -60,6 +62,7 @@ export function HojaImprimirPDF({
   disparador,
   datosBoton,
   datosVista,
+  alCerrar,
 }: PropsHojaImprimirPDF) {
   const [abierto, setAbierto] = useState(false);
   const [vista, setVista] = useState<{ blob: Blob; url: string; nombre: string } | null>(null);
@@ -150,6 +153,7 @@ export function HojaImprimirPDF({
     setAbierto(false);
     setEntrega(null);
     limpiarImpresion();
+    alCerrar?.();
   };
 
   const entregar = async () => {

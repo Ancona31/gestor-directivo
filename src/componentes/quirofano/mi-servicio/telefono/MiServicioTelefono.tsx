@@ -1,0 +1,1530 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  useTransition,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
+import {
+  Alerta,
+  BurbujaIcono,
+  ControlSegmentado,
+  Icono,
+  Menu,
+  Modal,
+  Notificacion,
+  type ElementoMenu,
+} from "@/componentes/ui";
+import { EnlaceTransicion } from "@/componentes/ui/navegacion-transicion";
+import type { CargaMiServicio } from "@/lib/datos/quirofano/mi-servicio/carga";
+import { colorDe } from "@/lib/dominio/quirofano/colores";
+import { paredEnZona } from "@/lib/dominio/fechas";
+import type { FaltaCodigo } from "@/lib/dominio/quirofano/codigo-al-programar";
+import { lunesDe, sumarDias, sumarMeses } from "@/lib/dominio/quirofano/dia";
+import { textoQuedan } from "@/lib/dominio/quirofano/mesa/suma";
+import { textoHoras } from "@/lib/dominio/quirofano/mesa/cadena";
+import type { ItemCola } from "@/lib/dominio/quirofano/mesa/tipos";
+import {
+  apilar,
+  cambiarIdEnPila,
+  idCreado,
+  inverso,
+  type PasoDeshacer,
+  type RefMs,
+} from "@/lib/dominio/quirofano/mi-servicio/deshacer";
+import { destinosValidos, type Destino } from "@/lib/dominio/quirofano/mi-servicio/destinos";
+import { claveDestino } from "@/lib/dominio/quirofano/mi-servicio/filas";
+import { completarPaso } from "@/lib/dominio/quirofano/mi-servicio/prestamos";
+import { ordenTrasSoltar } from "@/lib/dominio/quirofano/mi-servicio/reordenar";
+import type {
+  CirugiaMs,
+  ItemColaMs,
+  LugarMs,
+  PrestamoMs,
+  ResultadoMs,
+  TurnoMs,
+} from "@/lib/dominio/quirofano/mi-servicio/tipos";
+import type { Turno } from "@/lib/dominio/quirofano/mesa/tipos";
+import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
+import {
+  RUTA_MIS_SOLICITUDES,
+  RUTA_QUIROFANO_COLEGIADA,
+  RUTA_SOLICITAR_EXTERNA,
+} from "@/lib/navegacion/bloques";
+import { publicarDiaAccion } from "@/lib/servidor/quirofano/publicar";
+import {
+  cambiarDuracionMsAccion,
+  desprogramarMsAccion,
+  moverMsAccion,
+  ordenarTurnoMsAccion,
+  prestarMsAccion,
+  programarMsAccion,
+  recuperarMsAccion,
+  reprogramarMsAccion,
+} from "@/lib/servidor/quirofano/mi-servicio/acciones";
+import { CapturaCodigo } from "../../mesa/CapturaCodigo";
+import { BotonTurnoCompleto, PasoDuracion } from "../../mesa/TiempoDeSala";
+import { CambiosDelDiaMs, hayQuePublicar } from "../DiaPublicacion";
+import { FichaPrestado } from "../prestamos/FichaPrestado";
+import { RetirarMs } from "../RetirarMs";
+import { AvisoJuntaMs } from "../prestamos/Etiquetas";
+import { mapaTurnos as mapa } from "../util";
+import { CapaArrastre } from "../arrastre/CapaArrastre";
+import {
+  useArrastreMs,
+  type DestinoArrastreMs,
+  type EvaluacionMs,
+  type OrigenArrastreMs,
+} from "../arrastre/useArrastreMs";
+import {
+  ContextoMs,
+  type ContextoMiServicio,
+  type HojaMs,
+  type OpMs,
+  type TomadaMs,
+} from "../contexto";
+import {
+  BotonesHojasDelDia,
+  FichaTel,
+  HojaElegir,
+  HojaHojasDelDia,
+  HojaLeyenda,
+  HojaPorProgramar,
+  type LugarElegir,
+} from "./Hojas";
+import {
+  colaVisible,
+  cirugiaPorId,
+  cirugiasDelDia,
+  duracionDeItem,
+  FILTRO_INICIAL,
+  ordenAlSubirBajar,
+  totalCola,
+  tituloPeriodo,
+  turnoDeProgramacion,
+  type FiltroCola,
+  type ModoPantalla,
+  type PestanaCola,
+  type VistaTel,
+} from "./logica";
+import { useDatosMs, useMesMs } from "./useDatosMs";
+import { reacomodar } from "@/lib/dominio/quirofano/mi-servicio/cola";
+import { PendientesMs } from "../PendientesMs";
+import { useAcomodo } from "../useAcomodo";
+import {
+  SelectorDias,
+  VistaDiaTel,
+  VistaMesTel,
+  VistaSemanaLista,
+  VistaSemanaRejilla,
+  type PropsInteraccion,
+} from "./Vistas";
+import "../../quirofano.css";
+import "../../mesa/mesa.css";
+import "../../mesa/telefono/telefono.css";
+import "./telefono.css";
+
+/** Bajo 700 px, el teléfono; de ahí a 999 px, el plegable abierto o la tableta. */
+const CONSULTA_TELEFONO = "(max-width: 699px)";
+const suscribirAncho = (cb: () => void) => {
+  const q = window.matchMedia(CONSULTA_TELEFONO);
+  q.addEventListener("change", cb);
+  return () => q.removeEventListener("change", cb);
+};
+export function useModoMs(): ModoPantalla {
+  const tel = useSyncExternalStore(
+    suscribirAncho,
+    () => window.matchMedia(CONSULTA_TELEFONO).matches,
+    () => true,
+  );
+  return tel ? "telefono" : "plegable";
+}
+
+const NO_SE_PUDO = "No se pudo. Vuelve a intentarlo.";
+
+type Aviso = {
+  titulo: string;
+  mensaje?: string;
+  tono: "verde" | "naranja" | "rojo" | "acento";
+  deshacer?: boolean;
+  n: number;
+};
+type Pregunta = {
+  titulo: string;
+  mensaje: string;
+  etiqueta: string;
+  destructiva?: boolean;
+  hacer: () => void;
+};
+type PideCodigo = { ref: RefMs; complemento: string; falta: FaltaCodigo; seguir: () => void };
+type Moviendo = { c: CirugiaMs; completo: boolean };
+type OpcionesProgramar = { festivoOk?: boolean; sinProtocolo?: boolean; clave?: string };
+
+export interface PropsMiServicioTelefono {
+  carga: CargaMiServicio;
+  /** «Urgencias N» con su hoja (lo arma la página). */
+  urgencias?: ReactNode;
+  /** «N sin cierre», «N sin código» (lo arma la página). */
+  /** `?programar=<estancia|cirugía>`: llega tomada (una vez). */
+  programar?: string | null;
+  /** Manda pacientes de consulta externa: «Mis solicitudes» y «Solicitar cirugía» en el menú. */
+  solicitaExterna?: boolean;
+  /** «Salas y horario» de Configuración, en el menú (quien puede configurar). */
+  rutaAjustes?: string | null;
+}
+
+const vistaDeLaDireccion = (modo: ModoPantalla, carga: CargaMiServicio): VistaTel => {
+  const pedida =
+    typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("vista");
+  if (pedida === "dia" || pedida === "semana") return pedida;
+  if (pedida === "mes") return modo === "telefono" ? "dia" : "mes";
+  // Teléfono: abre en Día (hoy). Plegable: como el escritorio (la semana).
+  return modo === "telefono" ? "dia" : carga.vista === "mes" ? "mes" : "semana";
+};
+
+/**
+ * «Mi servicio» en el teléfono (< 700 px) y en el plegable abierto o la tableta (700–999 px), solo
+ * con las salas propias (miservicio-decisiones §5–§6; maqueta v2, pantallas «Teléfono» y
+ * «Plegable»). Teléfono: Día por defecto con el selector de siete días (libres por día), o Semana
+ * por día; tarjeta por sala con sus turnos y espacios apilados (≥ 44 px), «Por programar» con un
+ * toque abajo (hoja con Piso, Externa y Suspendidas). Plegable: el calendario a todo el ancho (Semana
+ * con la columna de salas fija y desplazamiento propio, Día, Mes) y la cola como hoja desde abajo.
+ *
+ * Programar: tocar «+» → «Elige la cirugía», o tomar una de la cola → tocar un «+» verde. Mover y
+ * reordenar con toques en la ficha («Mover a…», «Subir», «Bajar») o con el dedo: pulsación larga sobre
+ * un chip o una de la cola y soltar en un «+» o sobre otra del turno (`useArrastreMs`). Deshacer: pila de 10 en la pestaña.
+ */
+export function MiServicioTelefono({
+  carga,
+  urgencias = null,
+  programar = null,
+  solicitaExterna = false,
+  rutaAjustes = null,
+}: PropsMiServicioTelefono) {
+  const modo = useModoMs();
+  const router = useRouter();
+  const datos = useDatosMs(carga);
+  const lectura = datos.lectura;
+  const hoy = lectura?.hoy ?? carga.hoy;
+
+  const [vista, setVistaCruda] = useState<VistaTel>(() => vistaDeLaDireccion(modo, carga));
+  const vistaReal: VistaTel = modo === "telefono" && vista === "mes" ? "dia" : vista;
+  const [dia, setDia] = useState(() =>
+    lectura && lectura.dias.includes(carga.dia) ? carga.dia : carga.dia || hoy,
+  );
+  // `?programar=` de una detenida: la cola se abre en su pestaña para que se vea por qué.
+  const [detenidoInicial] = useState<PestanaCola | null>(() => {
+    if (!programar) return null;
+    for (const p of ["piso", "externa", "suspendidas"] as const) {
+      const i = carga.cola[p].find((x) => x.ref.id.toLowerCase() === programar.toLowerCase());
+      if (i?.detenido) return p;
+    }
+    return null;
+  });
+  const [pestana, setPestana] = useState<PestanaCola>(detenidoInicial ?? "piso");
+  const [filtro, setFiltro] = useState<FiltroCola>(FILTRO_INICIAL);
+  const [colaAbierta, setColaAbierta] = useState(!!detenidoInicial);
+  const [tomada, setTomada] = useState<TomadaMs | null>(() => {
+    if (!programar) return null;
+    const i = [...carga.cola.piso, ...carga.cola.externa, ...carga.cola.suspendidas].find(
+      (x) => x.ref.id.toLowerCase() === programar.toLowerCase(),
+    );
+    return i && !i.detenido ? { item: i, duracionMin: duracionDeItem(i), completo: false } : null;
+  });
+  const [moviendo, setMoviendo] = useState<Moviendo | null>(null);
+  const [elegir, setElegir] = useState<LugarElegir | null>(null);
+  const [fichaId, setFichaId] = useState<string | null>(null);
+  const [prestado, setPrestado] = useState<PrestamoMs | null>(null);
+  const [leyenda, setLeyenda] = useState(false);
+  const [hojasFecha, setHojasFecha] = useState<string | null>(null);
+  const [pregunta, setPregunta] = useState<Pregunta | null>(null);
+  const [pideCodigo, setPideCodigo] = useState<PideCodigo | null>(null);
+  const [aviso, setAviso] = useState<Aviso | null>(null);
+  const [errorFicha, setErrorFicha] = useState<string | null>(null);
+  const [pila, setPila] = useState<PasoDeshacer[]>([]);
+  const [ocupado, iniciar] = useTransition();
+  const conCodigo = useRef(new Set<string>());
+  const cuerpo = useRef<HTMLDivElement>(null);
+
+  // `?programar=` ya tomado: fuera de la dirección (recargar no lo repite).
+  useEffect(() => {
+    if (!programar) return;
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has("programar")) return;
+    url.searchParams.delete("programar");
+    window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+  }, [programar]);
+
+  // La semana del día que se ve (Día y Semana); el mes no pide semana.
+  const lunesVer = lunesDe(dia);
+  const { irASemana } = datos;
+  const lunesLeido = lectura?.lunes ?? null;
+  useEffect(() => {
+    if (lunesLeido && vistaReal !== "mes" && lunesLeido !== lunesVer) irASemana(lunesVer);
+  }, [lunesLeido, lunesVer, vistaReal, irASemana]);
+  const mes = useMesMs(carga, vistaReal === "mes", dia, lectura?.generadoEn ?? "");
+
+  const avisar = useCallback((a: Omit<Aviso, "n">) => setAviso({ ...a, n: Date.now() }), []);
+
+  const { cola, acomodar } = useAcomodo(
+    datos.cola,
+    () => void datos.recargar(),
+    (mensaje) => avisar({ titulo: mensaje, tono: "naranja" }),
+  );
+
+  // ── Escrituras ──────────────────────────────────────────────────────────────
+
+  /** Corre una operación (también las de «Deshacer» y las de préstamos) y vuelve a leer. */
+  const correr = useCallback(
+    async (op: OpMs): Promise<ResultadoMs<object>> => {
+      const clave = crypto.randomUUID();
+      const lanzar = (): Promise<ResultadoMs<object>> => {
+        switch (op.op) {
+          case "desprogramar":
+            return desprogramarMsAccion({ programacionId: op.programacionId, version: op.version });
+          case "programar": {
+            const d = {
+              lugar: op.lugar,
+              duracionMin: op.duracionMin,
+              sinProtocolo: op.sinProtocolo,
+              festivoOk: op.festivoOk,
+              clave,
+            };
+            return cola.suspendidas.some((x) => x.ref.id === op.ref.id)
+              ? reprogramarMsAccion({ cirugiaId: op.ref.id, ...d })
+              : programarMsAccion({ ref: op.ref, codigos: op.codigos, ...d });
+          }
+          case "mover":
+            return moverMsAccion({
+              programacionId: op.programacionId,
+              version: op.version,
+              lugar: op.lugar,
+              festivoOk: op.festivoOk,
+            });
+          case "ordenarTurno":
+            return ordenarTurnoMsAccion({
+              salaId: op.salaId,
+              fecha: op.fecha,
+              turno: op.turno,
+              orden: op.orden,
+              arrastrada: op.arrastrada,
+              versiones: op.versiones,
+            });
+          case "duracion":
+            return cambiarDuracionMsAccion({
+              programacionId: op.programacionId,
+              version: op.version,
+              duracionMin: op.duracionMin,
+            });
+          case "recuperar":
+            return recuperarMsAccion({ prestamoId: op.prestamoId });
+          case "prestar":
+            return prestarMsAccion({
+              salaId: op.salaId,
+              fecha: op.fecha,
+              turno: op.turno,
+              completo: op.completo,
+              clave,
+            });
+        }
+      };
+      const r = await lanzar().catch(fallaDeAccionCallada);
+      await datos.recargar();
+      return r ?? { ok: false, mensaje: NO_SE_PUDO, codigo: null };
+    },
+    [datos, cola],
+  );
+
+  const deshacer = useCallback(
+    async (paso: PasoDeshacer, sinProtocolo = false) => {
+      const inv = inverso(paso);
+      // El festivo ya se había confirmado; lo clínico (sin protocolo, laboratorios) se vuelve a preguntar.
+      const r = await correr(
+        inv.op === "programar"
+          ? { ...inv, festivoOk: true, sinProtocolo }
+          : inv.op === "mover"
+            ? { ...inv, festivoOk: true }
+            : inv,
+      );
+      if (r.ok) {
+        const x = idCreado(paso, r);
+        if (x) setPila((p) => cambiarIdEnPila(p, x.viejo, x.nuevo));
+        avisar({ titulo: "Deshecho", tono: "acento" });
+      } else if ((r.codigo === "sin_protocolo" || r.codigo === "labs_alterados") && !sinProtocolo)
+        setPregunta({
+          titulo:
+            r.codigo === "labs_alterados" ? "Laboratorios alterados" : "Sin protocolo completo",
+          mensaje: `${r.mensaje} ¿La programas de todos modos?`,
+          etiqueta: "Programar",
+          hacer: () => void deshacerRef.current(paso, true),
+        });
+      else
+        avisar({
+          titulo: "Ya no se puede deshacer",
+          mensaje: r.codigo === "ocupado" ? "Ese lugar se ocupó." : r.mensaje,
+          tono: "rojo",
+        });
+    },
+    [correr, avisar],
+  );
+  const deshacerRef = useRef(deshacer);
+  useEffect(() => {
+    deshacerRef.current = deshacer;
+  }, [deshacer]);
+  const deshacerUltimo = useCallback(async () => {
+    const paso = pila[pila.length - 1];
+    if (!paso) return;
+    setPila((p) => p.slice(0, -1));
+    await deshacer(paso);
+  }, [pila, deshacer]);
+
+  const hecho = useCallback(
+    (paso: PasoDeshacer | null, titulo: string, mensaje?: string, avisos: string[] = []) => {
+      if (paso) setPila((p) => apilar(p, paso));
+      avisar({
+        titulo,
+        mensaje: [mensaje, ...avisos].filter(Boolean).join(" · ") || undefined,
+        tono: avisos.length ? "naranja" : "verde",
+        deshacer: !!paso,
+      });
+    },
+    [avisar],
+  );
+
+  const fallo = useCallback(
+    (r: { mensaje: string; codigo: string | null }) => {
+      if (r.codigo === "ocupado") void datos.recargar();
+      avisar({ titulo: "No se pudo", mensaje: r.mensaje, tono: "rojo" });
+    },
+    [avisar, datos],
+  );
+
+  const sala = (id: string) => lectura?.salas.find((s) => s.id === id)?.nombre ?? "Sala";
+
+  function programarItem(
+    item: ItemColaMs,
+    lugar: LugarMs,
+    duracionMin: number,
+    o: OpcionesProgramar = {},
+  ) {
+    if (!lectura) return;
+    if (item.sinCodigo && !conCodigo.current.has(item.ref.id)) {
+      setPideCodigo({
+        ref: item.ref,
+        complemento: item.complemento,
+        falta: { operacion: true, diagnostico: false },
+        seguir: () => {
+          conCodigo.current.add(item.ref.id);
+          programarItem(item, lugar, duracionMin, o);
+        },
+      });
+      return;
+    }
+    const clave = o.clave ?? crypto.randomUUID();
+    iniciar(async () => {
+      const r =
+        item.cola === "suspendidas"
+          ? await reprogramarMsAccion({
+              cirugiaId: item.ref.id,
+              lugar,
+              duracionMin,
+              festivoOk: o.festivoOk,
+              sinProtocolo: o.sinProtocolo,
+              clave,
+            }).catch(fallaDeAccionCallada)
+          : await programarMsAccion({
+              ref: item.ref,
+              lugar,
+              duracionMin,
+              festivoOk: o.festivoOk,
+              sinProtocolo: o.sinProtocolo,
+              clave,
+            }).catch(fallaDeAccionCallada);
+      if (!r) return fallo({ mensaje: NO_SE_PUDO, codigo: null });
+      if (!r.ok) {
+        if (r.codigo === "festivo")
+          return setPregunta({
+            titulo: `Es ${lectura.festivos[lugar.fecha] ?? "día festivo"}`,
+            mensaje: "Se puede, pero confírmalo.",
+            etiqueta: "Programar",
+            hacer: () => programarItem(item, lugar, duracionMin, { ...o, festivoOk: true, clave }),
+          });
+        if (r.codigo === "sin_protocolo" || r.codigo === "labs_alterados")
+          return setPregunta({
+            titulo:
+              r.codigo === "labs_alterados" ? "Laboratorios alterados" : "Sin protocolo completo",
+            mensaje: `${r.mensaje} ¿La programas de todos modos?`,
+            etiqueta: "Programar",
+            hacer: () =>
+              programarItem(item, lugar, duracionMin, { ...o, sinProtocolo: true, clave }),
+          });
+        if (r.codigo === "procedimiento" || r.codigo === "diagnostico")
+          return setPideCodigo({
+            ref: item.ref,
+            complemento: item.complemento,
+            falta: {
+              operacion: r.codigo === "procedimiento",
+              diagnostico: r.codigo === "diagnostico",
+            },
+            seguir: () => programarItem(item, lugar, duracionMin, { ...o, clave: undefined }),
+          });
+        return fallo(r);
+      }
+      setTomada(null);
+      setElegir(null);
+      await datos.recargar();
+      router.refresh();
+      hecho(
+        {
+          tipo: "programar",
+          programacionId: r.programacionId,
+          ref: item.ref,
+          lugar,
+          duracionMin,
+        },
+        "Programada",
+        `${sala(lugar.salaId)} · ${r.inicio ? textoHorasIso(r.inicio, r.fin, lectura.zona) : ""}`,
+        r.avisos,
+      );
+    });
+  }
+
+  function moverA(m: Moviendo, lugar: LugarMs, o: { festivoOk?: boolean } = {}) {
+    if (!lectura) return;
+    const antes = turnoDeProgramacion(lectura, m.c.programacionId);
+    const desde: LugarMs = {
+      salaId: m.c.salaId,
+      fecha: m.c.fecha,
+      turno: (m.c.turno ?? "matutino") as Turno,
+      espacio: antes?.espacio ?? m.c.espacio ?? 1,
+      completo: m.c.turnoCompleto,
+    };
+    iniciar(async () => {
+      const r = await moverMsAccion({
+        programacionId: m.c.programacionId,
+        version: m.c.version,
+        lugar,
+        festivoOk: o.festivoOk,
+      }).catch(fallaDeAccionCallada);
+      if (!r) return fallo({ mensaje: NO_SE_PUDO, codigo: null });
+      if (!r.ok) {
+        if (r.codigo === "festivo")
+          return setPregunta({
+            titulo: `Es ${lectura.festivos[lugar.fecha] ?? "día festivo"}`,
+            mensaje: "Se puede, pero confírmalo.",
+            etiqueta: "Mover",
+            hacer: () => moverA(m, lugar, { festivoOk: true }),
+          });
+        setErrorFicha(r.mensaje);
+        return fallo(r);
+      }
+      setMoviendo(null);
+      setErrorFicha(null);
+      await datos.recargar();
+      hecho(
+        { tipo: "mover", programacionId: m.c.programacionId, desde, hacia: lugar },
+        lugar.salaId === desde.salaId && lugar.fecha === desde.fecha && lugar.turno === desde.turno
+          ? lugar.completo
+            ? "Ocupa el turno completo"
+            : "Cambió de lugar"
+          : "Movida",
+        `${sala(lugar.salaId)} · ${r.inicio ? textoHorasIso(r.inicio, r.fin, lectura.zona) : ""}`,
+        r.avisos,
+      );
+    });
+  }
+
+  function ordenar(t: TurnoMs, antes: string[], orden: string[], arrastrada: string) {
+    iniciar(async () => {
+      const r = await ordenarTurnoMsAccion({
+        salaId: t.salaId,
+        fecha: t.fecha,
+        turno: t.turno,
+        orden,
+        arrastrada,
+      }).catch(fallaDeAccionCallada);
+      if (!r) return fallo({ mensaje: NO_SE_PUDO, codigo: null });
+      if (!r.ok) {
+        setErrorFicha(r.mensaje);
+        return fallo(r);
+      }
+      setErrorFicha(null);
+      await datos.recargar();
+      hecho(
+        {
+          tipo: "ordenar",
+          salaId: t.salaId,
+          fecha: t.fecha,
+          turno: t.turno,
+          antes,
+          despues: orden,
+        },
+        "Orden del turno cambiado",
+      );
+    });
+  }
+
+  function desprogramar(c: CirugiaMs) {
+    if (!lectura) return;
+    const lugar = turnoDeProgramacion(lectura, c.programacionId);
+    setPregunta({
+      titulo: "¿Desprogramar?",
+      mensaje: "La cirugía vuelve a «Por programar».",
+      etiqueta: "Desprogramar",
+      destructiva: true,
+      hacer: () =>
+        iniciar(async () => {
+          const r = await desprogramarMsAccion({
+            programacionId: c.programacionId,
+            version: c.version,
+          }).catch(fallaDeAccionCallada);
+          if (!r) return fallo({ mensaje: NO_SE_PUDO, codigo: null });
+          if (!r.ok) {
+            setErrorFicha(r.mensaje);
+            return fallo(r);
+          }
+          setFichaId(null);
+          await datos.recargar();
+          router.refresh();
+          hecho(
+            lugar
+              ? {
+                  tipo: "desprogramar",
+                  programacionId: c.programacionId,
+                  ref:
+                    c.ref.tipo === "estancia"
+                      ? { tipo: "estancia", id: c.ref.id }
+                      : { tipo: "cirugia", id: c.cirugiaId },
+                  lugar: {
+                    salaId: lugar.turno.salaId,
+                    fecha: lugar.turno.fecha,
+                    turno: lugar.turno.turno,
+                    espacio: lugar.espacio,
+                    completo: c.turnoCompleto,
+                  },
+                  duracionMin: c.duracionMin,
+                }
+              : null,
+            "Volvió a «Por programar»",
+          );
+        }),
+    });
+  }
+
+  function duracion(c: CirugiaMs, min: number) {
+    if (ocupado) return;
+    iniciar(async () => {
+      const r = await cambiarDuracionMsAccion({
+        programacionId: c.programacionId,
+        version: c.version,
+        duracionMin: min,
+      }).catch(fallaDeAccionCallada);
+      if (!r) return setErrorFicha(NO_SE_PUDO);
+      if (!r.ok) return setErrorFicha(r.mensaje);
+      setErrorFicha(null);
+      await datos.recargar();
+    });
+  }
+
+  function publicar(fecha: string) {
+    setPregunta({
+      titulo: fecha === sumarDias(hoy, 1) ? "¿Publicar mañana?" : "¿Publicar el día?",
+      mensaje: "Desde ahora, todo cambio queda marcado «cambió después de publicar».",
+      etiqueta: "Publicar",
+      hacer: () =>
+        iniciar(async () => {
+          const r = await publicarDiaAccion(fecha).catch(fallaDeAccionCallada);
+          if (!r) return fallo({ mensaje: NO_SE_PUDO, codigo: null });
+          if (!r.ok) return fallo({ mensaje: r.mensaje, codigo: null });
+          await datos.recargar();
+          avisar({
+            titulo: r.nueva ? "Publicada" : "No cambió nada desde la última publicación",
+            tono: r.nueva ? "verde" : "acento",
+          });
+        }),
+    });
+  }
+
+  // ── Tocar ───────────────────────────────────────────────────────────────────
+
+  const durTomada = moviendo ? moviendo.c.duracionMin : (tomada?.duracionMin ?? 0);
+  const completoTomada = moviendo ? moviendo.completo : !!tomada?.completo;
+  const destinos = useMemo(
+    () =>
+      lectura && (tomada || moviendo)
+        ? destinosValidos(
+            lectura,
+            durTomada,
+            completoTomada ? "completo" : "espacio",
+            moviendo?.c.programacionId,
+          )
+        : null,
+    [lectura, tomada, moviendo, durTomada, completoTomada],
+  );
+
+  function alTocarLibre(t: TurnoMs, espacio: number, extra: boolean) {
+    // Guardando algo, no se coloca otra encima; abrir «Elige la cirugía» sí se puede.
+    if (!lectura || (ocupado && (tomada || moviendo))) return;
+    const k = claveDestino(t.salaId, t.fecha, t.turno, completoTomada ? 1 : espacio);
+    const lugar: LugarMs = {
+      salaId: t.salaId,
+      fecha: t.fecha,
+      turno: t.turno,
+      espacio: completoTomada ? 1 : espacio,
+      ...(completoTomada ? { completo: true } : {}),
+    };
+    if (tomada || moviendo) {
+      const d = destinos?.get(k);
+      if (!d || !d.ok) {
+        avisar({
+          titulo: "Ahí no",
+          mensaje: d && !d.ok ? d.motivo : "Elige un espacio verde.",
+          tono: "naranja",
+        });
+        return;
+      }
+      if (moviendo) moverA(moviendo, lugar);
+      else if (tomada && tomada.tipo !== "mover")
+        programarItem(tomada.item, lugar, tomada.duracionMin);
+      return;
+    }
+    setElegir({ turno: t, espacio, extra });
+  }
+
+  function tomar(i: ItemColaMs) {
+    setMoviendo(null);
+    setTomada({ item: i, duracionMin: duracionDeItem(i), completo: false });
+    setColaAbierta(false);
+    cuerpo.current?.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  // ── Arrastrar con el dedo (pulsación larga) ─────────────────────────────────
+
+  const itemDe = (id: string) =>
+    [...cola.piso, ...cola.externa, ...cola.suspendidas].find((x) => x.ref.id === id) ?? null;
+  /** Lo que se levanta: su tiempo de sala y si va como turno completo (lo elegido al tomarla). */
+  const levantar = (o: OrigenArrastreMs) => {
+    if (o.tipo === "cola") {
+      const item = itemDe(o.refId);
+      const esta = tomada && tomada.tipo !== "mover" && tomada.item.ref.id === o.refId;
+      return item
+        ? {
+            paciente: item.paciente,
+            complemento: item.complemento,
+            duracionMin: esta ? tomada.duracionMin : duracionDeItem(item),
+            completo: !!esta && tomada.completo,
+          }
+        : null;
+    }
+    const c = lectura ? cirugiaPorId(lectura, o.programacionId) : null;
+    return c
+      ? {
+          paciente: c.paciente,
+          complemento: c.complemento,
+          duracionMin: c.duracionMin,
+          completo: moviendo?.c.programacionId === c.programacionId && moviendo.completo,
+        }
+      : null;
+  };
+  const destinosDe = (o: OrigenArrastreMs) => {
+    const x = levantar(o);
+    return lectura && x
+      ? destinosValidos(
+          lectura,
+          x.duracionMin,
+          x.completo ? "completo" : "espacio",
+          o.tipo === "chip" ? o.programacionId : undefined,
+        )
+      : new Map<string, Destino>();
+  };
+  const lugarDeClave = (clave: string, completo: boolean): LugarMs => {
+    const [salaId, fecha, turno, esp] = clave.split("|");
+    return {
+      salaId,
+      fecha,
+      turno: turno as Turno,
+      espacio: completo ? 1 : Number(esp),
+      ...(completo ? { completo: true } : {}),
+    };
+  };
+  const evaluar = (o: OrigenArrastreMs, d: DestinoArrastreMs): EvaluacionMs => {
+    if (!lectura) return { ok: false, mensaje: "" };
+    if (d.tipo === "cola") {
+      const misma = o.tipo === "cola" && itemDe(o.refId)?.cola === d.cola;
+      return { ok: misma, mensaje: misma ? "Acomodar aquí" : "" };
+    }
+    if (d.tipo === "orden") {
+      if (o.tipo === "chip" && d.programacionId === o.programacionId)
+        return { ok: false, mensaje: "" };
+      const t = o.tipo === "chip" ? turnoDeProgramacion(lectura, o.programacionId)?.turno : null;
+      if (o.tipo !== "chip" || !t || !d.clave.startsWith(`${t.salaId}|${t.fecha}|${t.turno}|`))
+        return { ok: false, mensaje: "Ese espacio ya está ocupado" };
+      return { ok: true, mensaje: "Reordenar aquí" };
+    }
+    const completo = !!levantar(o)?.completo;
+    const [salaId, fecha, turno, esp] = d.clave.split("|");
+    const x = destinosDe(o).get(claveDestino(salaId, fecha, turno, completo ? 1 : Number(esp)));
+    if (!x) return { ok: false, mensaje: "Ahí no se puede" };
+    return x.ok
+      ? { ok: true, mensaje: completo ? "Turno completo" : "Cabe aquí" }
+      : { ok: false, mensaje: x.motivo };
+  };
+  const alSoltar = (o: OrigenArrastreMs, d: DestinoArrastreMs) => {
+    const x = levantar(o);
+    if (!lectura || !x || ocupado) return;
+    if (d.tipo === "cola") {
+      const ids = colaVisible(cola, d.cola, { ...filtro, rt: true, eg: true }).map((i) => i.ref.id);
+      setFiltro((f) => ({ ...f, [d.cola]: "sugerido" }));
+      acomodar(d.cola, reacomodar(ids, o.tipo === "cola" ? o.refId : "", d.refId, d.despues));
+      return;
+    }
+    if (d.tipo === "orden") {
+      const donde = o.tipo === "chip" ? turnoDeProgramacion(lectura, o.programacionId) : null;
+      if (!donde || o.tipo !== "chip") return;
+      const antes = donde.turno.espacios
+        .filter((e) => e.cirugia && !e.prestamo)
+        .map((e) => e.cirugia!.programacionId);
+      const espacio = Number(d.clave.split("|")[3]);
+      ordenar(
+        donde.turno,
+        antes,
+        ordenTrasSoltar(donde.turno, o.programacionId, espacio),
+        o.programacionId,
+      );
+      return;
+    }
+    const lugar = lugarDeClave(d.clave, x.completo);
+    if (o.tipo === "cola") {
+      const item = itemDe(o.refId);
+      if (item) programarItem(item, lugar, x.duracionMin);
+      return;
+    }
+    const c = cirugiaPorId(lectura, o.programacionId);
+    if (c) moverA({ c, completo: x.completo }, lugar);
+  };
+  const copia = useRef<HTMLDivElement>(null);
+  const [levantada, setLevantada] = useState<{
+    titulo: string;
+    sub: string;
+    completo: boolean;
+    destinos: Map<string, Destino>;
+  } | null>(null);
+  const arrastre = useArrastreMs({
+    habilitado: !!lectura?.puedeProgramar,
+    copia,
+    alIniciar: (o) => {
+      const x = levantar(o);
+      if (!x) return;
+      setLevantada({
+        titulo: x.paciente.nombre ?? x.paciente.iniciales,
+        sub: [textoQuedan(x.duracionMin), x.complemento].filter(Boolean).join(" · "),
+        completo: x.completo,
+        destinos: destinosDe(o),
+      });
+    },
+    evaluar,
+    alSoltar,
+    alRechazar: (_o, e) => {
+      if (e.mensaje) avisar({ titulo: "Ahí no", mensaje: e.mensaje, tono: "naranja" });
+    },
+    alTerminar: () => setLevantada(null),
+    alSalirDeCajon: () => setColaAbierta(false),
+  });
+
+  // ── Contexto para las piezas compartidas (S4: prestar / recuperar) ────────────
+
+  const hoja: HojaMs | null = fichaId
+    ? { tipo: "ficha", programacionId: fichaId }
+    : prestado
+      ? { tipo: "prestado", prestamoId: prestado.id }
+      : leyenda
+        ? { tipo: "leyenda" }
+        : null;
+  const contexto: ContextoMiServicio = {
+    lectura,
+    cola,
+    carga,
+    vista: vistaReal,
+    dia,
+    hoy,
+    zona: lectura?.zona ?? carga.zona,
+    turnos: lectura ? mapa(lectura) : new Map(),
+    puede: !!lectura?.puedeProgramar,
+    ocupado,
+    destinos: levantada?.destinos ?? destinos,
+    destinosCompleto: null,
+    arrastrando: arrastre.activo,
+    refrescar: () => void datos.recargar(),
+    irADia: (f) => {
+      setDia(f);
+      setVistaCruda("dia");
+    },
+    irAVista: (v, f) => {
+      if (f) setDia(f);
+      setVistaCruda(v);
+    },
+    tocarLibre: (t, espacio) =>
+      alTocarLibre(t, espacio, espacio > (lectura?.reglas.espaciosPorTurno ?? 2)),
+    tocarCompleto: () => undefined,
+    cirugiaDe: (id) => (lectura ? cirugiaPorId(lectura, id) : null),
+    tomada,
+    hoja,
+    pilaDeshacer: pila,
+    tomar: (t) => {
+      setMoviendo(null);
+      setTomada(t);
+    },
+    abrir: (h) => {
+      setFichaId(h?.tipo === "ficha" ? h.programacionId : null);
+      setLeyenda(h?.tipo === "leyenda");
+      if (h?.tipo === "elegir")
+        setElegir({ turno: h.turno, espacio: h.lugar.espacio, extra: false });
+      if (!h) {
+        setPrestado(null);
+        setElegir(null);
+      }
+    },
+    ejecutar: async (op, o) => {
+      const r = await correr(op);
+      if (r.ok) {
+        setElegir(null);
+        setPrestado(null);
+        hecho(
+          o?.deshacer ? completarPaso(o.deshacer, r) : null,
+          o?.exito ?? "Listo",
+          undefined,
+          r.avisos,
+        );
+      } else fallo(r);
+      return r;
+    },
+    deshacerUltimo,
+    avisar: (texto) => avisar({ titulo: texto, tono: "acento" }),
+  };
+
+  // ── Pantalla ────────────────────────────────────────────────────────────────
+
+  const telefono = modo === "telefono";
+  const enDia = !!lectura && lectura.lunes === lunesVer && lectura.dias.includes(dia);
+  const servicio = lectura?.servicio ?? null;
+  const color = colorDe({ color: servicio?.color ?? 0, opera: servicio?.opera ?? true });
+  const estiloRaiz = {
+    ["--mst-serv" as string]: `light-dark(${color.claro}, ${color.oscuro})`,
+  } as CSSProperties;
+  const ficha = fichaId && lectura ? cirugiaPorId(lectura, fichaId) : null;
+  const n = totalCola(cola);
+  const manana = sumarDias(hoy, 1);
+  const puede = !!lectura?.puedeProgramar;
+
+  const irAnterior = () => {
+    if (vistaReal === "dia") setDia(sumarDias(dia, -1));
+    else if (vistaReal === "semana") setDia(sumarDias(lunesDe(dia), -7));
+    else setDia(sumarMeses(`${dia.slice(0, 8)}01`, -1));
+  };
+  const irSiguiente = () => {
+    if (vistaReal === "dia") setDia(sumarDias(dia, 1));
+    else if (vistaReal === "semana") setDia(sumarDias(lunesDe(dia), 7));
+    else setDia(sumarMeses(`${dia.slice(0, 8)}01`, 1));
+  };
+  const ant =
+    vistaReal === "dia"
+      ? "Día anterior"
+      : vistaReal === "semana"
+        ? "Semana anterior"
+        : "Mes anterior";
+  const sig = ant.replace("anterior", "siguiente");
+  const cambiarVista = (v: VistaTel) => {
+    setVistaCruda(v);
+    cuerpo.current?.scrollTo({ top: 0 });
+  };
+  const verDia = (d: string) => {
+    setDia(d);
+    setVistaCruda("dia");
+    cuerpo.current?.scrollTo({ top: 0 });
+  };
+
+  const menu: ElementoMenu[] = [
+    { etiqueta: "Ver mañana", icono: "calendario" as const, alElegir: () => verDia(manana) },
+    ...(puede
+      ? [
+          {
+            etiqueta: "Publicar mañana",
+            icono: "enviar" as const,
+            alElegir: () => publicar(manana),
+          },
+        ]
+      : []),
+    {
+      etiqueta: "Hojas de mañana",
+      icono: "imprimir" as const,
+      alElegir: () => setHojasFecha(manana),
+    },
+    {
+      etiqueta: "Ver la mesa",
+      icono: "cuadricula" as const,
+      alElegir: () => router.push(RUTA_QUIROFANO_COLEGIADA),
+    },
+    ...(solicitaExterna
+      ? [
+          "separador" as const,
+          {
+            etiqueta: "Solicitar cirugía",
+            icono: "documento" as const,
+            alElegir: () => router.push(RUTA_SOLICITAR_EXTERNA),
+          },
+          {
+            etiqueta: "Mis solicitudes",
+            icono: "bandeja" as const,
+            alElegir: () => router.push(RUTA_MIS_SOLICITUDES),
+          },
+        ]
+      : []),
+    ...(rutaAjustes
+      ? [
+          "separador" as const,
+          {
+            etiqueta: "Salas y horario",
+            icono: "engrane" as const,
+            alElegir: () => router.push(rutaAjustes),
+          },
+        ]
+      : []),
+    "separador",
+    { etiqueta: "Qué significa", icono: "info" as const, alElegir: () => setLeyenda(true) },
+  ];
+
+  const salasPropias = lectura?.salas.map((s) => s.nombre).join(", ") || "ninguna";
+  const info = (
+    <BurbujaIcono
+      titulo="Qué se ve aquí"
+      texto={`Solo las salas propias de ${servicio?.abreviatura ?? "tu servicio"} (${salasPropias}). Aquí se programa directo. Lo de ${servicio?.abreviatura ?? "tu servicio"} en salas de la colegiada se ve aparte, en lectura.`}
+      className="mt-ib mst-info"
+    >
+      <Icono nombre="info" tamano={19} />
+    </BurbujaIcono>
+  );
+  const botonDeshacer = (
+    <button
+      type="button"
+      className="mt-ib"
+      onClick={() => void deshacerUltimo()}
+      disabled={!pila.length || ocupado}
+      aria-label="Deshacer el último cambio"
+      data-pista="Deshacer el último cambio"
+      data-ms-deshacer=""
+    >
+      <Icono nombre="deshacer" tamano={19} />
+    </button>
+  );
+  const botonMenu = (
+    <Menu
+      etiqueta="Más opciones de Mi servicio"
+      opciones={menu}
+      claseDisparador="mt-ib"
+      disparador={<Icono nombre="mas-opciones" tamano={20} />}
+    />
+  );
+  const navegar = (
+    <span className="mst-nav">
+      <button
+        type="button"
+        className="mt-ib"
+        onClick={irAnterior}
+        aria-label={ant}
+        data-pista={ant}
+      >
+        <Icono nombre="chevron-derecha" tamano={19} className="rotate-180" />
+      </button>
+      <h2 className="mst-rango" aria-live="polite">
+        {tituloPeriodo(vistaReal, dia, lunesDe(dia))}
+      </h2>
+      <button
+        type="button"
+        className="mt-ib"
+        onClick={irSiguiente}
+        aria-label={sig}
+        data-pista={sig}
+      >
+        <Icono nombre="chevron-derecha" tamano={19} />
+      </button>
+    </span>
+  );
+  const segmentos = (
+    <span className="mst-seg">
+      <ControlSegmentado
+        etiqueta="Vista"
+        valor={vistaReal}
+        alCambiar={(v) => cambiarVista(v as VistaTel)}
+        opciones={[
+          { valor: "dia", etiqueta: "Día" },
+          { valor: "semana", etiqueta: "Semana" },
+          ...(telefono ? [] : [{ valor: "mes", etiqueta: "Mes" }]),
+        ]}
+      />
+    </span>
+  );
+  const botonHoy = (
+    <button
+      type="button"
+      className="mst-hoy"
+      onClick={() => {
+        setDia(hoy);
+        cuerpo.current?.scrollTo({ top: 0 });
+      }}
+    >
+      Hoy
+    </button>
+  );
+  const botonCola = (flota: boolean) => (
+    <button
+      type="button"
+      className="mst-pill"
+      data-tono="acento"
+      data-flota={flota || undefined}
+      aria-haspopup="dialog"
+      aria-expanded={colaAbierta}
+      onClick={() => setColaAbierta(true)}
+      data-boton-por-programar=""
+      aria-label={`Por programar: ${n}`}
+    >
+      Por programar <b>{n}</b>
+    </button>
+  );
+
+  const barra = telefono ? (
+    <header className="mst-barra" data-modo="telefono">
+      <div className="mst-fila">
+        <h1>Mi servicio</h1>
+        {info}
+        <span className="mst-hueco" />
+        {botonDeshacer}
+        {botonMenu}
+      </div>
+      <div className="mst-fila">
+        {navegar}
+        <span className="mst-hueco" />
+        {botonHoy}
+      </div>
+      <div className="mst-fila mst-pills">
+        {segmentos}
+        <PendientesMs avisos={datos.avisos} zona={lectura?.zona ?? carga.zona} />
+      </div>
+    </header>
+  ) : (
+    <header className="mst-barra" data-modo="plegable">
+      <div className="mst-fila mst-envuelve">
+        <h1>Mi servicio</h1>
+        {info}
+        {navegar}
+        {botonHoy}
+      </div>
+      <div className="mst-fila mst-pills">
+        {segmentos}
+        {botonCola(false)}
+        {urgencias}
+        <PendientesMs avisos={datos.avisos} zona={lectura?.zona ?? carga.zona} />
+        <span className="mst-hueco" />
+        {botonDeshacer}
+        {botonMenu}
+      </div>
+    </header>
+  );
+
+  const publicada = lectura?.publicados[dia] ?? null;
+  const publicacion = lectura?.publicaciones?.[dia] ?? null;
+  const pasado = dia < hoy;
+  const nDia = lectura ? cirugiasDelDia(lectura, dia).length : 0;
+  const banda = lectura ? (
+    <div className="mst-banda" data-banda-del-dia={dia}>
+      {pasado ? (
+        <span className="mst-tag">Día pasado</span>
+      ) : publicada ? (
+        <span className="mst-tag" data-tono="operada">
+          <Icono nombre="cheque" tamano={12} /> Publicada
+          {publicacion && publicacion.version > 1 ? ` · versión ${publicacion.version}` : ""}
+        </span>
+      ) : (
+        <span className="mst-tag">Tentativa</span>
+      )}
+      {lectura.festivos[dia] ? (
+        <span className="mst-tag" data-tono="fest">
+          {lectura.festivos[dia]}
+        </span>
+      ) : null}
+      <span className="mst-hueco" />
+      <BotonesHojasDelDia fecha={dia} puedePublicar={puede} soloIconos />
+      {puede && !pasado && hayQuePublicar(publicacion, nDia) ? (
+        <button type="button" className="mst-pill" data-tono="solido" onClick={() => publicar(dia)}>
+          {publicada ? "Publicar cambios" : "Publicar"}
+        </button>
+      ) : null}
+    </div>
+  ) : null;
+
+  const vacio = (
+    <div className="mst-vacio" data-ms-vacio="">
+      <Icono nombre="bisturi" tamano={28} />
+      <b>Tu servicio no tiene salas propias</b>
+      <span>Lo tuyo en salas de la colegiada se ve en la mesa.</span>
+      <EnlaceTransicion
+        href={RUTA_QUIROFANO_COLEGIADA}
+        transicion="avanzar"
+        className="mst-enlace-b"
+      >
+        Ver la mesa
+      </EnlaceTransicion>
+    </div>
+  );
+
+  const interaccion: PropsInteraccion | null = lectura
+    ? {
+        lectura,
+        modo,
+        destinos: levantada?.destinos ?? destinos,
+        completo: levantada ? levantada.completo : completoTomada,
+        moviendo: moviendo?.c.programacionId ?? null,
+        alTocarChip: (c) => {
+          setErrorFicha(null);
+          setFichaId(c.programacionId);
+        },
+        alTocarLibre,
+        alTocarPrestado: (t, e) => {
+          const x = t.espacios.find((y) => y.espacio === e)?.prestamo ?? null;
+          setPrestado(x);
+        },
+      }
+    : null;
+
+  const tomadaCola = tomada && tomada.tipo !== "mover" ? tomada : null;
+  const toma =
+    tomadaCola || moviendo ? (
+      <div className="mst-toma" role="status" data-ms-toma={moviendo ? "mover" : "colocar"}>
+        <div
+          className="mst-toma-t"
+          data-ms-arrastrable={
+            moviendo ? `chip:${moviendo.c.programacionId}` : `cola:${tomadaCola!.item.ref.id}`
+          }
+        >
+          <b>
+            {moviendo ? "Moviendo a " : "Colocando a "}
+            {moviendo
+              ? (moviendo.c.paciente.nombre ?? moviendo.c.paciente.iniciales)
+              : (tomadaCola!.item.paciente.nombre ?? tomadaCola!.item.paciente.iniciales)}
+          </b>
+          <small>Toca un espacio verde</small>
+        </div>
+        {tomadaCola && !moviendo ? (
+          <div className="mst-toma-c">
+            <PasoDuracion
+              valor={tomadaCola.duracionMin}
+              alCambiar={(v) => setTomada({ ...tomadaCola, duracionMin: v })}
+            />
+            <BotonTurnoCompleto
+              activo={tomadaCola.completo}
+              alCambiar={(v) => setTomada({ ...tomadaCola, completo: v })}
+              n={lectura?.reglas.espaciosPorTurno ?? 2}
+            />
+          </div>
+        ) : null}
+        {tomadaCola && !moviendo ? (
+          <RetirarMs
+            item={tomadaCola.item}
+            alHecho={() => {
+              setTomada(null);
+              void datos.recargar();
+            }}
+          />
+        ) : null}
+        <button
+          type="button"
+          className="mst-pill"
+          onClick={() => {
+            setTomada(null);
+            setMoviendo(null);
+          }}
+        >
+          Cancelar
+        </button>
+      </div>
+    ) : null;
+
+  let cuerpoVista: ReactNode = null;
+  if (!lectura || !interaccion) cuerpoVista = vacio;
+  else if (vistaReal === "mes")
+    cuerpoVista = (
+      <VistaMesTel
+        mes={mes.mes}
+        dias={mes.dias}
+        hoy={hoy}
+        cargando={mes.cargando}
+        alVerDia={verDia}
+      />
+    );
+  else if (!enDia)
+    cuerpoVista = (
+      <p className="mt-calma" aria-busy="true">
+        Cargando…
+      </p>
+    );
+  else if (vistaReal === "dia")
+    cuerpoVista = (
+      <>
+        <SelectorDias l={lectura} dia={dia} alElegir={setDia} />
+        <VistaDiaTel
+          p={interaccion}
+          dia={dia}
+          banda={
+            <>
+              {banda}
+              <CambiosDelDiaMs fecha={dia} publicacion={publicacion} puede={puede} />
+            </>
+          }
+          vacio={vacio}
+        />
+      </>
+    );
+  else if (telefono)
+    cuerpoVista = <VistaSemanaLista p={interaccion} alVerDia={verDia} vacio={vacio} />;
+  else
+    cuerpoVista = <VistaSemanaRejilla p={interaccion} dia={dia} alVerDia={verDia} vacio={vacio} />;
+
+  const fichaTurno = ficha && lectura ? turnoDeProgramacion(lectura, ficha.programacionId) : null;
+
+  return (
+    <ContextoMs.Provider value={contexto}>
+      <section
+        className="mt mst"
+        data-ms="telefono"
+        data-ms-modo={modo}
+        data-ms-vista={vistaReal}
+        aria-label="Mi servicio"
+        aria-busy={datos.cargando || ocupado || undefined}
+        style={estiloRaiz}
+      >
+        {barra}
+        {datos.error ? (
+          <p className="mt-aviso mst-error" data-tono="error" role="alert">
+            {datos.error}
+          </p>
+        ) : null}
+        <div ref={cuerpo} className="mst-cuerpo" data-ms-vista-cuerpo={vistaReal}>
+          {lectura ? <AvisoJuntaMs fase={lectura.faseJunta} /> : null}
+          {toma}
+          {cuerpoVista}
+        </div>
+        {telefono ? (
+          <nav className="mst-flotantes" aria-label="Accesos">
+            {botonCola(true)}
+            {urgencias}
+            {puede ? (
+              <EnlaceTransicion
+                href={RUTA_QUIROFANO_COLEGIADA}
+                transicion="avanzar"
+                className="mst-pill"
+                data-flota=""
+                data-boton-colegiada=""
+              >
+                Colegiada
+              </EnlaceTransicion>
+            ) : null}
+          </nav>
+        ) : null}
+        <CapaArrastre ref={copia} titulo={levantada?.titulo ?? ""} sub={levantada?.sub ?? ""} />
+      </section>
+
+      <HojaPorProgramar
+        abierta={colaAbierta}
+        alCerrar={() => setColaAbierta(false)}
+        cola={cola}
+        pestana={pestana}
+        alPestana={setPestana}
+        filtro={filtro}
+        alFiltro={setFiltro}
+        zona={lectura?.zona ?? carga.zona}
+        puedeProgramar={puede}
+        alTomar={tomar}
+        alGuardar={() => void datos.recargar()}
+        arrastrandoId={arrastre.activo?.tipo === "cola" ? arrastre.activo.refId : null}
+        alSugerido={(p) => acomodar(p, [])}
+      />
+      {lectura ? (
+        <>
+          <HojaElegir
+            lugar={
+              elegir && {
+                ...elegir,
+                // Siempre el turno de la lectura más nueva (otro pudo ocupar algo mientras).
+                turno:
+                  lectura.turnos.find(
+                    (t) =>
+                      t.salaId === elegir.turno.salaId &&
+                      t.fecha === elegir.turno.fecha &&
+                      t.turno === elegir.turno.turno,
+                  ) ?? elegir.turno,
+              }
+            }
+            lectura={lectura}
+            cola={cola}
+            ocupado={ocupado}
+            alCerrar={() => setElegir(null)}
+            alElegir={(i, completo) => {
+              if (!elegir) return;
+              const t = elegir.turno;
+              programarItem(
+                i,
+                {
+                  salaId: t.salaId,
+                  fecha: t.fecha,
+                  turno: t.turno,
+                  espacio: completo ? 1 : elegir.espacio,
+                  ...(completo ? { completo: true } : {}),
+                },
+                duracionDeItem(i),
+              );
+            }}
+          />
+          <FichaTel
+            cirugia={ficha}
+            lectura={lectura}
+            cirujanos={carga.cirujanos}
+            sinComoSale={carga.sinComoSale}
+            ocupado={ocupado}
+            error={errorFicha}
+            alCerrar={() => {
+              setFichaId(null);
+              setErrorFicha(null);
+            }}
+            acciones={{
+              alMover: () => {
+                if (!ficha) return;
+                setTomada(null);
+                setMoviendo({ c: ficha, completo: false });
+                setFichaId(null);
+              },
+              alSubirBajar: (paso) => {
+                if (!ficha || !fichaTurno) return;
+                const x = ordenAlSubirBajar(fichaTurno.turno, ficha.programacionId, paso);
+                if (x) ordenar(fichaTurno.turno, x.antes, x.orden, ficha.programacionId);
+              },
+              alDesprogramar: () => ficha && desprogramar(ficha),
+              alDuracion: (v) => ficha && duracion(ficha, v),
+              alCompleto: (v) => {
+                if (!ficha || !fichaTurno) return;
+                moverA(
+                  { c: ficha, completo: v },
+                  {
+                    salaId: fichaTurno.turno.salaId,
+                    fecha: fichaTurno.turno.fecha,
+                    turno: fichaTurno.turno.turno,
+                    espacio: 1,
+                    completo: v,
+                  },
+                );
+              },
+              alGuardar: () => {
+                void datos.recargar();
+                // «N sin código» y «N sin cierre» de la barra los arma la página.
+                router.refresh();
+              },
+            }}
+          />
+          {prestado ? (
+            <FichaPrestado prestamo={prestado} alCerrar={() => setPrestado(null)} />
+          ) : null}
+        </>
+      ) : null}
+      <HojaLeyenda abierta={leyenda} alCerrar={() => setLeyenda(false)} />
+      <HojaHojasDelDia
+        fecha={hojasFecha}
+        alCerrar={() => setHojasFecha(null)}
+        puedePublicar={puede}
+      />
+      {pideCodigo ? (
+        <Modal
+          abierto
+          alCerrar={() => setPideCodigo(null)}
+          titulo="Falta el código"
+          descripcion={pideCodigo.complemento || "Cirugía"}
+        >
+          <CapturaCodigo
+            item={
+              {
+                ref: pideCodigo.ref,
+                complemento: pideCodigo.complemento,
+                codigo: null,
+                faltaCodigo: pideCodigo.falta,
+              } as unknown as ItemCola
+            }
+            falta={pideCodigo.falta}
+            textoBoton="Guardar y seguir"
+            alCancelar={() => setPideCodigo(null)}
+            alListo={() => {
+              const x = pideCodigo;
+              setPideCodigo(null);
+              x.seguir();
+            }}
+          />
+        </Modal>
+      ) : null}
+      <Alerta
+        abierto={!!pregunta}
+        alCerrar={() => setPregunta(null)}
+        titulo={pregunta?.titulo ?? ""}
+        mensaje={pregunta?.mensaje}
+        acciones={[
+          { etiqueta: "Cancelar", estilo: "cancelar", alElegir: () => setPregunta(null) },
+          {
+            etiqueta: pregunta?.etiqueta ?? "Aceptar",
+            estilo: pregunta?.destructiva ? "destructiva" : "normal",
+            alElegir: () => {
+              const p = pregunta;
+              setPregunta(null);
+              p?.hacer();
+            },
+          },
+        ]}
+      />
+      <Notificacion
+        key={aviso?.n}
+        visible={!!aviso}
+        alCerrar={() => setAviso(null)}
+        titulo={aviso?.titulo ?? ""}
+        mensaje={aviso?.mensaje}
+        icono={aviso?.tono === "rojo" ? "error" : aviso?.tono === "naranja" ? "atencion" : "exito"}
+        tono={aviso?.tono ?? "verde"}
+        duracion={5000}
+        accion={
+          aviso?.deshacer
+            ? {
+                etiqueta: "Deshacer",
+                alElegir: () => {
+                  setAviso(null);
+                  void deshacerUltimo();
+                },
+              }
+            : undefined
+        }
+      />
+    </ContextoMs.Provider>
+  );
+}
+
+/** «10:30–12:29» de un inicio y fin ISO en la zona de la unidad. */
+function textoHorasIso(inicio: string, fin: string, zona: string): string {
+  const aMin = (iso: string) => {
+    const t = new Date(iso);
+    if (Number.isNaN(t.getTime())) return null;
+    const p = paredEnZona(t, zona);
+    return Number(p.slice(11, 13)) * 60 + Number(p.slice(14, 16));
+  };
+  const a = aMin(inicio);
+  const b = aMin(fin);
+  return a === null || b === null ? "" : textoHoras(a, b < a ? b + 1440 : b);
+}

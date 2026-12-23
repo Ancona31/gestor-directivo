@@ -13,7 +13,7 @@ import {
   sembrarJefatura,
   type Jefatura,
 } from "./apoyo/supabase";
-import { fotoDeHoja, jpegDePdf, pdfSinMargen, usarRecorte } from "./apoyo/recorte";
+import { elegirCamara, fotoDeHoja, jpegDePdf, pdfSinMargen, usarRecorte } from "./apoyo/recorte";
 
 // Historial de pendientes en la ficha (docs/decisiones/2026-11-30-historial-de-pendientes.md):
 // el protocolo prequirúrgico siempre a la vista (pendiente o hecho con fecha y quién), los demás
@@ -32,6 +32,7 @@ async function servicio(nombre: string) {
   const j = await sembrarJefatura();
   const dispositivo = await dispositivoDe(j.servicioId, j.residente);
   const { data, error } = await dispositivo.schema("app").rpc("fn_ingresar_paciente", {
+    p_diagnostico_cie10: "T14.2",
     p_clave_idempotencia: crypto.randomUUID(),
     p_nombre_completo: nombre,
     p_via_ingreso: "urgencias",
@@ -89,9 +90,7 @@ async function entrar(ctx: BrowserContext, j: Jefatura) {
 
 async function ficha(page: Page, estanciaId: string, nombre: string) {
   await page.goto(`/censo?paciente=${estanciaId}`);
-  const f = page
-    .getByRole("complementary", { name: nombre })
-    .or(page.getByRole("region", { name: nombre, exact: true }));
+  const f = page.getByRole("dialog", { name: nombre, exact: true });
   // La ficha (inspector en escritorio, hoja empujada en el teléfono) se pinta en el cliente, al
   // hidratar: el servidor entrega el censo y la ficha entra después. En CI, WebKit con 2 vCPU y
   // tres trabajadores puede tardar más de los 5 s por omisión en hidratar la página (la prueba
@@ -164,6 +163,7 @@ test("protocolo siempre a la vista: palomear lo deja hecho con fecha y quién; f
   // Agregar la foto después: cámara → recorte → PDF ligado al pendiente.
   const espera = page.waitForEvent("filechooser");
   await detalle.getByRole("button", { name: "Agregar foto" }).click();
+  await elegirCamara(page);
   await (
     await espera
   ).setFiles({ name: "ecg.jpg", mimeType: "image/jpeg", buffer: await fotoDeHoja(page) });
@@ -221,11 +221,8 @@ test("otros pendientes: salen de la lista al resolverse, viven en su historial p
     lista.getByRole("button", { name: "Resolver: Pedir cita de rehabilitación" }),
   ).toBeVisible();
   await expect(lista.getByRole("button", { name: "Resolver: Llamar a familiar" })).toHaveCount(0);
-  // Se resuelve aquí diciendo cómo (0401): sale de la lista activa.
+  // Se resuelve aquí con un toque (p9): sale de la lista activa.
   await lista.getByRole("button", { name: "Resolver: Pedir cita de rehabilitación" }).click();
-  const como = page.getByRole("dialog", { name: "¿Quedó hecho?" });
-  await como.getByRole("button", { name: "Hecho, sin novedad" }).click();
-  await como.getByRole("button", { name: "Hecho", exact: true }).click();
   await expect(
     lista.getByRole("button", { name: "Resolver: Pedir cita de rehabilitación" }),
   ).toHaveCount(0);
@@ -339,6 +336,7 @@ test("radiografías: la de la lesión es renglón del protocolo (pendiente aunqu
   const foto = await fotoDeHoja(page);
   const espera = page.waitForEvent("filechooser");
   await resultado.getByRole("button", { name: "Tomar foto: Estudio de imagen" }).click();
+  await elegirCamara(page);
   await (await espera).setFiles({ name: "rx.jpg", mimeType: "image/jpeg", buffer: foto });
   const tarjeta = page.getByRole("dialog", { name: "Agregar estudio" });
   await expect(tarjeta.getByText("Foto completa.", { exact: false })).toBeVisible({

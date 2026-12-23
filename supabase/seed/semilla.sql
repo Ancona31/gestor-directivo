@@ -202,7 +202,7 @@ insert into semilla_pacientes values
   (12, '9900000012', '1M1963PE', 63, 'urgencias', null, '307-B', 3, '17:50', 'S52.5', '{diabetes}', null, null, null, 'prealta', null, null, null, 12.9, '{radiografia}'),
   (13, '9900000013', '1M1990OR', 36, 'urgencias', null, '308-A', 2, '19:40', 'S83.2', '{}', null, null, null, 'listo_para_alta', 'Operado ayer; buenas condiciones', null, null, 13.5, '{radiografia,rm}'),
   (14, '9900000014', '2F1971OR', 55, 'urgencias', null, '308-B', 5, '10:00', 'S42.0', '{}', '{aine}', null, null, 'listo_para_alta', null, null, null, 12.2, '{radiografia}'),
-  (15, '9900000015', '2F1938ES', 88, 'urgencias', null, '309-A', 12, '07:30', 'S72.0', '{hipertension,tiroides}', null, null, null, 'alta_demorada', 'Sin ambulancia para el traslado a su domicilio', null, null, 10.1, '{radiografia}'),
+  (15, '9900000015', '2F1938ES', 88, 'urgencias', null, '309-A', 12, '07:30', 'S72.0', '{hipertension,tiroides}', null, null, null, 'alta_demorada', 'Sin ambulancia', null, null, 10.1, '{radiografia}'),
   (16, '9900000016', '1M1947OR', 79, 'urgencias', null, '309-B', 8, '14:45', 'S72.1', '{diabetes,hipertension}', null, 'Apixabán', null, 'alta_demorada', 'Familiar no ha acudido por el paciente', null, null, 10.8, '{radiografia}'),
   (17, '9900000017', '1M1977OR', 49, 'urgencias', null, '310-A', 4, '15:20', 'S32.0', '{}', null, null, null, 'en_evolucion', 'Espera de envío a tercer nivel (columna)', 'ENVIO-PRUEBA-0001', null, 13.1, '{radiografia,tac,rm}'),
   (18, '9900000018', '2F1960OR', 66, 'consulta_externa', null, '310-B', 1, '12:00', 'M16.1', '{hipertension}', null, null, null, 'listo_para_programar', null, null, '5e3d0000-0000-4000-8000-000000000212', 13.0, '{radiografia}'),
@@ -218,10 +218,15 @@ insert into semilla_pacientes values
 -- se ve el código y su descripción y tiene el pendiente de escribirlo); el 23 dejó el código para
 -- "Después" (solo complemento, con el pendiente de anotar el código). El lado de la tabla de
 -- arriba (pares derecho, nones izquierdo) coincide con el que dice el texto.
+-- Desde 1127 la base exige el complemento al ingresar, así que el 2 también ingresa con uno y,
+-- ya ingresado, se le vacía (más abajo) para que quede como las estancias anteriores a la regla.
+-- Desde 1137 la base también exige el código, así que el 23 ingresa con uno de paso (T14.2) y,
+-- ya ingresado, se le quita (más abajo): queda como las estancias anteriores a esa regla.
 drop table if exists pg_temp.semilla_complementos;
 create temp table semilla_complementos (n int primary key, complemento text);
 insert into semilla_complementos values
   (  1, 'Fractura subcapital de cadera izquierda, Garden IV'),
+  (  2, 'Fractura de peroné distal derecho'),
   (  3, 'Fractura de radio distal izquierdo tipo Colles'),
   (  4, 'Fractura de diáfisis de tibia derecha expuesta, Gustilo II'),
   (  5, 'Fractura de diáfisis femoral izquierda'),
@@ -293,7 +298,7 @@ begin
       p_via_ingreso => p.via, p_via_ingreso_detalle => p.via_detalle,
       p_nss => p.nss, p_agregado => p.agregado, p_edad_al_ingreso => p.edad,
       p_cama => p.cama, p_ingreso_en => pg_temp.semilla_hora(p.dias, p.hora),
-      p_diagnostico_cie10 => p.cie10,
+      p_diagnostico_cie10 => coalesce(p.cie10, 'T14.2'),
       p_diagnostico_texto => (select c.complemento from semilla_complementos c where c.n = p.n),
       p_comorbilidades => p.comorbilidades,
       p_comorbilidad_otra => case when 'otra' = any (p.comorbilidades) then 'Enfermedad renal crónica' end,
@@ -326,6 +331,17 @@ declare p semilla_pacientes;
 begin
   for p in select * from semilla_pacientes where n <> 19 order by n loop
     perform pg_temp.semilla_ingresar(p);
+    -- El 2, paciente "de antes" de 1127: código sin complemento. Ya no se puede ingresar así; se
+    -- vacía aquí, directo y auditado (solo si lo tiene: otra corrida no escribe nada).
+    if p.n = 2 then
+      update public.estancias set diagnostico_texto = null
+       where id = pg_temp.semilla_estancia(2) and diagnostico_texto is not null;
+    end if;
+    -- El 23, paciente "de antes" de 1137: complemento sin código (igual, solo si lo tiene).
+    if p.n = 23 then
+      update public.estancias set diagnostico_cie10 = null, lado = null
+       where id = pg_temp.semilla_estancia(23) and diagnostico_cie10 is not null;
+    end if;
     -- Lo que falte del diagnóstico (código o complemento) queda como pendiente, como en la app.
     perform app.fn_pendientes_diagnostico(pg_temp.semilla_estancia(p.n));
   end loop;
@@ -496,7 +512,8 @@ begin
   perform app.fn_ingresar_paciente(
     p_clave_idempotencia => pg_temp.semilla_clave(126), p_nombre_completo => 'Paciente Prueba 26',
     p_via_ingreso => 'urgencias', p_nss => '9900000026', p_agregado => '1M1975OR', p_edad_al_ingreso => 51,
-    p_diagnostico_texto => 'Captura duplicada (prueba)', p_sin_alergias_conocidas => true);
+    p_diagnostico_cie10 => 'T14.2', p_diagnostico_texto => 'Captura duplicada (prueba)',
+    p_sin_alergias_conocidas => true);
   if exists (select from public.estancias where id = pg_temp.semilla_estancia(126) and invalidada_en is null) then
     perform app.fn_retirar_por_error(pg_temp.semilla_estancia(126), 'Captura duplicada del paciente 2 (prueba)');
   end if;

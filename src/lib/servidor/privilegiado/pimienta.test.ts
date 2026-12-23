@@ -1,7 +1,9 @@
 import { createHmac, randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import {
+  codigosNuevos,
   comoBytea,
+  esFaltaDePimienta,
   hmacPin,
   huellaCodigo,
   huellaParaBuscar,
@@ -10,6 +12,7 @@ import {
   pimientaAnterior,
   pimientas,
   prehashParaBase,
+  problemaDePimienta,
   versionDePimienta,
 } from "./pimienta";
 
@@ -36,6 +39,24 @@ describe("pimienta del PIN", () => {
   it("solo PIN de 6 y persona con forma de uuid", () => {
     expect(() => hmacPin(pimienta, PERSONA, "2468")).toThrow();
     expect(() => hmacPin(pimienta, "x", "246810")).toThrow();
+  });
+
+  it("sin pimienta o mal formada: FaltaPimienta con su problema, y problemaDePimienta no lanza", () => {
+    expect(problemaDePimienta({})).toBe("falta");
+    expect(problemaDePimienta({ ACCESO_PIMIENTA: "no es base64!" })).toBe("mal_formada");
+    expect(problemaDePimienta({ ACCESO_PIMIENTA: randomBytes(16).toString("base64") })).toBe(
+      "mal_formada",
+    );
+    expect(problemaDePimienta({ ACCESO_PIMIENTA: base64, ACCESO_PIMIENTA_ANTERIOR: "x!" })).toBe(
+      "anterior_mal_formada",
+    );
+    expect(problemaDePimienta({ ACCESO_PIMIENTA: base64 })).toBeNull();
+    try {
+      pimientaActual({});
+      throw new Error("debió fallar");
+    } catch (e) {
+      expect(esFaltaDePimienta(e)).toBe(true);
+    }
   });
 
   it("falla cerrada sin pimienta o con una mal formada", () => {
@@ -133,11 +154,38 @@ describe("rotación de la pimienta (0815)", () => {
     expect(() => prehashParaBase(PERSONA, "246810", {})).toThrow(/ACCESO_PIMIENTA/);
   });
 
-  it("huella para buscar un código: 32 bytes, o 64 (vigente ‖ anterior) rotando", () => {
-    expect(huellaParaBuscar("4829", sinRotar).equals(huellaCodigo(vieja, "4829"))).toBe(true);
+  it("huella para buscar un código, con la versión de cada pimienta (0824): 34 bytes, o 68 rotando", () => {
+    const sola = huellaParaBuscar("4829", sinRotar);
+    expect(sola).toHaveLength(34);
+    expect(sola.subarray(0, 32).equals(huellaCodigo(vieja, "4829"))).toBe(true);
+    expect(sola.readUInt16BE(32)).toBe(versionDePimienta(vieja));
     const doble = huellaParaBuscar("4829", rotando);
-    expect(doble).toHaveLength(64);
+    expect(doble).toHaveLength(68);
     expect(doble.subarray(0, 32).equals(huellaCodigo(nueva, "4829"))).toBe(true);
-    expect(doble.subarray(32).equals(huellaCodigo(vieja, "4829"))).toBe(true);
+    expect(doble.readUInt16BE(32)).toBe(versionDePimienta(nueva));
+    expect(doble.subarray(34, 66).equals(huellaCodigo(vieja, "4829"))).toBe(true);
+    expect(doble.readUInt16BE(66)).toBe(versionDePimienta(vieja));
+  });
+});
+
+describe("códigos nuevos con su versión (0824)", () => {
+  it("huella de 34 bytes: HMAC de la vigente y su versión; 64 hex sin versión para el alta en bloque", () => {
+    const pimienta = randomBytes(32);
+    const antes = process.env.ACCESO_PIMIENTA;
+    process.env.ACCESO_PIMIENTA = pimienta.toString("base64");
+    try {
+      const [c] = codigosNuevos(1);
+      // Para las altas en bloque (contrato con Quirófano): 64 hex, sin versión.
+      expect(c.huellaHex).toBe(huellaCodigo(pimienta, c.codigo).toString("hex"));
+      const bytes = Buffer.from(c.huella.slice(2), "hex");
+      expect(bytes).toHaveLength(34);
+      expect(bytes.subarray(0, 32).equals(huellaCodigo(pimienta, c.codigo))).toBe(true);
+      expect(bytes.readUInt16BE(32)).toBe(versionDePimienta(pimienta));
+      delete process.env.ACCESO_PIMIENTA;
+      expect(() => codigosNuevos(1)).toThrow(/ACCESO_PIMIENTA/);
+    } finally {
+      if (antes === undefined) delete process.env.ACCESO_PIMIENTA;
+      else process.env.ACCESO_PIMIENTA = antes;
+    }
   });
 });

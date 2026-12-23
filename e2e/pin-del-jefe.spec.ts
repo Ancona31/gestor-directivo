@@ -78,7 +78,7 @@ test("PIN del jefe: lo crea con passkey, entra con él, 5 fallos lo bloquean sin
   await expect(page).toHaveURL(/\/entrar\/segundo-factor/);
   await page.getByRole("button", { name: "Registrar huella o cara" }).click();
   await expect(page).toHaveURL(/\/jefatura$/);
-  await page.goto(`${LOCAL}/jefatura/configuracion`);
+  await page.goto(`${LOCAL}/configuracion/cuenta`);
   await page.getByRole("link", { name: /PIN de la computadora/ }).click();
   await expect(page).toHaveURL(/\/jefatura\/mi-pin$/);
   await page.getByRole("button", { name: "Crear mi PIN" }).click();
@@ -213,7 +213,7 @@ test("PIN del jefe: rechaza los obvios, a las 12 h sin uso pide el PIN y regresa
   await expect(page).toHaveURL(/\/jefatura$/);
 
   // El renglón siempre a la vista; un PIN obvio no se acepta.
-  await page.goto(`${LOCAL}/jefatura/configuracion`);
+  await page.goto(`${LOCAL}/configuracion/cuenta`);
   await expect(page.getByRole("link", { name: /PIN de la computadora/ })).toBeVisible();
   await page.goto(`${LOCAL}/jefatura/mi-pin`);
   await page.getByRole("button", { name: "Crear mi PIN" }).click();

@@ -1,0 +1,422 @@
+"use client";
+
+/**
+ * Arrastre de «Mi servicio» (S1b), con eventos de puntero y sin librería (motor adaptado de
+ * `quirofano/arrastre.ts` a espacios):
+ *  - Ratón: basta moverse 5 px. Dedo o pluma: pulsación larga de 350 ms (si se mueve antes, es
+ *    desplazar); un toque abre la ficha o toma de la cola como siempre.
+ *  - La copia (`CapaArrastre`) va fija a la ventana, por encima de todo, y se mueve solo con
+ *    `transform`, respetando dónde se tomó; con el dedo queda arriba del dedo.
+ *  - Al levantar algo, la pantalla pinta los destinos (válidos en verde, los demás con su motivo);
+ *    al pasar encima, la copia dice si cabe y a qué hora quedaría.
+ *  - Cerca del borde del calendario o de la cola, se desplazan solos (la página nunca de lado).
+ *  - Escape cancela. Al soltar, la copia se asienta sobre el destino (o se desvanece).
+ *
+ * Marcas que lee en el DOM: `data-ms-arrastrable="cola:<ref>|chip:<programación>"` (lo que se toma),
+ * `data-ms-soltar="espacio|<clave>" | "completo|<clave>" | "orden|<clave>|<programación>"`
+ * (destinos), `cola|<pestaña>|<ref>` (acomodar la cola), `data-ms-desplaza` (cajas que se desplazan
+ * solas) y `data-ms-cajon` (el cajón de la cola: se pliega solo al levantar algo, salvo con
+ * `data-ms-acomodar`).
+ */
+import { useEffect, useRef, useState, type RefObject } from "react";
+import type { ColaAcomodable } from "@/lib/dominio/quirofano/mi-servicio/cola";
+
+/** Qué se arrastra: una cirugía de la cola (ref) o un chip ya programado. */
+export type OrigenArrastreMs =
+  { tipo: "cola"; refId: string } | { tipo: "chip"; programacionId: string };
+
+/** A dónde se suelta: un «+», la pastilla «Turno completo» o el lugar de otro chip del turno. */
+export type DestinoArrastreMs =
+  | { tipo: "espacio"; clave: string }
+  | { tipo: "completo"; clave: string }
+  | { tipo: "orden"; clave: string; programacionId: string }
+  /** Otro renglón de la cola: acomodarla a mano (antes o después de él). */
+  | { tipo: "cola"; cola: ColaAcomodable; refId: string; despues: boolean };
+
+export interface EvaluacionMs {
+  ok: boolean;
+  mensaje: string;
+}
+
+export interface OpcionesArrastreMs {
+  habilitado: boolean;
+  copia: RefObject<HTMLDivElement | null>;
+  /** Se tomó algo: la pantalla calcula y pinta sus destinos. */
+  alIniciar: (o: OrigenArrastreMs) => void;
+  evaluar: (o: OrigenArrastreMs, d: DestinoArrastreMs) => EvaluacionMs;
+  alSoltar: (o: OrigenArrastreMs, d: DestinoArrastreMs) => void;
+  /** Se soltó donde no se puede: el motivo. */
+  alRechazar: (o: OrigenArrastreMs, e: EvaluacionMs) => void;
+  /** Terminó (soltado o no): la pantalla quita los destinos. */
+  alTerminar: () => void;
+  /** Se levantó algo del cajón de la cola: se pliega para dejar libre el calendario. */
+  alSalirDeCajon?: () => void;
+}
+
+export interface ArrastreMs {
+  activo: OrigenArrastreMs | null;
+}
+
+const UMBRAL_RATON = 5;
+const UMBRAL_DEDO = 8;
+export const PULSACION_MS = 350;
+
+export function origenDe(valor: string): OrigenArrastreMs | null {
+  const [tipo, id] = valor.split(":");
+  if (!id) return null;
+  if (tipo === "cola") return { tipo: "cola", refId: id };
+  if (tipo === "chip") return { tipo: "chip", programacionId: id };
+  return null;
+}
+
+export function destinoDe(valor: string): DestinoArrastreMs | null {
+  const [tipo, ...resto] = valor.split("|");
+  if (tipo === "espacio" && resto.length === 4) return { tipo, clave: resto.join("|") };
+  if (tipo === "completo" && resto.length === 4) return { tipo, clave: resto.join("|") };
+  if (tipo === "orden" && resto.length === 5)
+    return { tipo, clave: resto.slice(0, 4).join("|"), programacionId: resto[4] };
+  if (tipo === "cola" && resto.length === 2 && (resto[0] === "piso" || resto[0] === "externa"))
+    return { tipo, cola: resto[0], refId: resto[1], despues: false };
+  return null;
+}
+
+/** La caja con desplazamiento vertical que contiene a `el` dentro de su hoja (null si no hay). */
+function cajaQueDesplaza(el: HTMLElement): HTMLElement | null {
+  if (!el.closest("dialog")) return null;
+  for (let x = el.parentElement; x && x.tagName !== "DIALOG"; x = x.parentElement)
+    if (x.scrollHeight > x.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(x).overflowY))
+      return x;
+  return null;
+}
+
+export function useArrastreMs(op: OpcionesArrastreMs): ArrastreMs {
+  const ref = useRef(op);
+  useEffect(() => {
+    ref.current = op;
+  });
+  const [activo, setActivo] = useState<OrigenArrastreMs | null>(null);
+
+  useEffect(() => {
+    if (!op.habilitado) return;
+    type Estado = {
+      origen: OrigenArrastreMs;
+      el: HTMLElement;
+      x: number;
+      y: number;
+      lx: number;
+      ly: number;
+      puntero: string;
+      activo: boolean;
+      temporizador: number | null;
+      ox: number;
+      oy: number;
+      cuadro: number;
+      marcado: HTMLElement | null;
+      cajon: HTMLElement | null;
+      salio: boolean;
+    };
+    let e: Estado | null = null;
+    let finEn = 0;
+    /** Se canceló con Escape sin soltar aún: el clic de al soltar no debe abrir la ficha. */
+    let cancelado = false;
+
+    const copia = () => ref.current.copia.current;
+    const estadoCopia = (texto: string, no: boolean) => {
+      const c = copia();
+      if (!c) return;
+      c.toggleAttribute("data-no", no);
+      const s = c.querySelector("[data-ms-fantasma-estado]");
+      if (s) s.textContent = texto;
+    };
+    const posicionar = (x: number, y: number) => {
+      const c = copia();
+      if (c && e)
+        c.style.transform = `translate3d(${Math.round(x - e.ox)}px,${Math.round(y - e.oy)}px,0)`;
+    };
+    const limpiarMarca = () => {
+      e?.marcado?.removeAttribute("data-ms-encima");
+      e?.marcado?.removeAttribute("data-ms-lado");
+      if (e) e.marcado = null;
+    };
+    const destinoEn = (x: number, y: number) => {
+      const el = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-ms-soltar]");
+      if (!el) return null;
+      const d = destinoDe(el.dataset.msSoltar ?? "");
+      if (d?.tipo === "cola") {
+        const b = el.getBoundingClientRect();
+        d.despues = y > b.top + b.height / 2;
+      }
+      return d ? { d, el } : null;
+    };
+
+    /** La cola se está acomodando: el cajón (o la hoja) se queda abierto. */
+    const acomoda = () => !!e?.cajon?.hasAttribute("data-ms-acomodar");
+    const salirDeCajon = () => {
+      if (!e || e.salio) return;
+      e.salio = true;
+      ref.current.alSalirDeCajon?.();
+    };
+
+    const mover = (x: number, y: number) => {
+      if (!e) return;
+      e.lx = x;
+      e.ly = y;
+      posicionar(x, y);
+      const h = destinoEn(x, y);
+      if (!h) {
+        limpiarMarca();
+        estadoCopia("Suelta en un lugar resaltado", false);
+        return;
+      }
+      const ev = ref.current.evaluar(e.origen, h.d);
+      if (e.marcado !== h.el) limpiarMarca();
+      h.el.setAttribute("data-ms-encima", ev.ok ? "ok" : "no");
+      if (h.d.tipo === "cola") h.el.setAttribute("data-ms-lado", h.d.despues ? "despues" : "antes");
+      e.marcado = h.el;
+      estadoCopia(ev.mensaje, !ev.ok);
+    };
+
+    const autoDesplazar = (x: number, y: number) => {
+      let movio = false;
+      document.querySelectorAll<HTMLElement>("[data-ms-desplaza]").forEach((el) => {
+        const b = el.getBoundingClientRect();
+        if (y < b.top - 24 || y > b.bottom + 24 || x < b.left - 48 || x > b.right + 48) return;
+        const l0 = el.scrollLeft;
+        const t0 = el.scrollTop;
+        const fija = parseFloat(getComputedStyle(el).getPropertyValue("--ms-fija")) || 0;
+        const B = 56;
+        if (el.scrollWidth > el.clientWidth + 1) {
+          if (x < b.left + fija + B)
+            el.scrollLeft -= Math.min(22, Math.ceil((b.left + fija + B - x) / 4));
+          else if (x > b.right - B)
+            el.scrollLeft += Math.min(22, Math.ceil((x - (b.right - B)) / 4));
+        }
+        if (el.scrollHeight > el.clientHeight + 1) {
+          if (y < b.top + 48 && y > b.top - 24)
+            el.scrollTop -= Math.min(18, Math.ceil((b.top + 48 - y) / 5));
+          else if (y > b.bottom - 40)
+            el.scrollTop += Math.min(18, Math.ceil((y - (b.bottom - 40)) / 5));
+        }
+        if (el.scrollLeft !== l0 || el.scrollTop !== t0) movio = true;
+      });
+      // Acomodando la cola en una hoja: la hoja se desplaza al llegar a su borde.
+      const hoja = acomoda() ? cajaQueDesplaza(e!.el) : null;
+      if (hoja) {
+        const b = hoja.getBoundingClientRect();
+        const t0 = hoja.scrollTop;
+        if (y < b.top + 36) hoja.scrollTop -= 8;
+        else if (y > b.bottom - 36) hoja.scrollTop += 8;
+        if (hoja.scrollTop !== t0) movio = true;
+      }
+      return movio;
+    };
+
+    const bucle = () => {
+      if (!e?.activo) return;
+      if (autoDesplazar(e.lx, e.ly)) mover(e.lx, e.ly);
+      e.cuadro = requestAnimationFrame(bucle);
+    };
+
+    const iniciar = () => {
+      if (!e) return;
+      e.activo = true;
+      const r = e.el.getBoundingClientRect();
+      const origen = e.origen;
+      ref.current.alIniciar(origen);
+      setActivo(origen);
+      const c = copia();
+      if (c) {
+        c.removeAttribute("data-asienta");
+        c.hidden = false;
+        // Sobre una hoja modal, la copia sube a la capa de arriba para que se vea.
+        if (e.el.closest("dialog") && acomoda()) {
+          c.popover = "manual";
+          c.showPopover?.();
+        }
+        const w = c.offsetWidth || 220;
+        const gh = c.offsetHeight || 72;
+        e.ox = Math.max(14, Math.min(e.x - r.left, w - 14));
+        e.oy = e.puntero === "mouse" ? Math.max(10, Math.min(e.y - r.top, gh - 10)) : gh + 14;
+      }
+      e.el.setAttribute("data-ms-origen", "");
+      // Si la pantalla cambia de día a medio arrastre, lo tomado sale del DOM y sus toques ya no
+      // llegan al documento: se frena el desplazamiento desde el propio elemento.
+      e.el.addEventListener("touchmove", alTocarMover, { passive: false });
+      document.body.setAttribute("data-ms-arrastrando", "");
+      try {
+        navigator.vibrate?.(8);
+      } catch {
+        /* sin vibración */
+      }
+      // El cajón (o la hoja) de la cola se quita de en medio al levantar: lo que tapaba también es destino.
+      if (e.cajon && !acomoda()) salirDeCajon();
+      mover(e.x, e.y);
+      e.cuadro = requestAnimationFrame(bucle);
+    };
+
+    const asentar = (destino: HTMLElement | null) => {
+      const c = copia();
+      if (!c) return;
+      const ocultar = () => {
+        if (c.popover) c.popover = null;
+        c.hidden = true;
+        c.removeAttribute("data-asienta");
+      };
+      if (!destino || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        ocultar();
+        return;
+      }
+      const r = destino.getBoundingClientRect();
+      const w = c.offsetWidth;
+      const h = c.offsetHeight;
+      c.setAttribute("data-asienta", "");
+      c.style.transform = `translate3d(${Math.round(r.left + r.width / 2 - w / 2)}px,${Math.round(r.top + r.height / 2 - h / 2)}px,0)`;
+      window.setTimeout(ocultar, 220);
+    };
+
+    const terminar = () => {
+      limpiarMarca();
+      document.body.removeAttribute("data-ms-arrastrando");
+      document
+        .querySelectorAll("[data-ms-origen]")
+        .forEach((x) => x.removeAttribute("data-ms-origen"));
+      const fueActivo = !!e?.activo;
+      if (e) {
+        if (e.temporizador !== null) window.clearTimeout(e.temporizador);
+        cancelAnimationFrame(e.cuadro);
+        e.el.removeEventListener("touchmove", alTocarMover);
+      }
+      e = null;
+      if (fueActivo) {
+        setActivo(null);
+        ref.current.alTerminar();
+      }
+    };
+
+    const alBajar = (ev: PointerEvent) => {
+      finEn = 0;
+      cancelado = false;
+      if (ev.button > 0 || e) return;
+      const t = ev.target as Element | null;
+      const el = t?.closest<HTMLElement>("[data-ms-arrastrable]");
+      if (!t || !el) return;
+      // Con una hoja abierta solo se toma de la cola que vive en ella (`data-ms-cajon`).
+      if (document.querySelector("dialog[open]") && !el.closest("dialog [data-ms-cajon]")) return;
+      const origen = origenDe(el.dataset.msArrastrable ?? "");
+      if (!origen) return;
+      e = {
+        origen,
+        el,
+        x: ev.clientX,
+        y: ev.clientY,
+        lx: ev.clientX,
+        ly: ev.clientY,
+        puntero: ev.pointerType,
+        activo: false,
+        temporizador: null,
+        ox: 0,
+        oy: 0,
+        cuadro: 0,
+        marcado: null,
+        cajon: el.closest<HTMLElement>("[data-ms-cajon]"),
+        salio: false,
+      };
+      if (ev.pointerType !== "mouse")
+        e.temporizador = window.setTimeout(() => {
+          if (e && !e.activo) iniciar();
+        }, PULSACION_MS);
+    };
+
+    const alMover = (ev: PointerEvent) => {
+      if (!e) return;
+      if (!e.activo) {
+        const dist = Math.hypot(ev.clientX - e.x, ev.clientY - e.y);
+        if (e.puntero !== "mouse") {
+          if (dist > UMBRAL_DEDO) terminar(); // era desplazar
+          return;
+        }
+        if (dist < UMBRAL_RATON) return;
+        iniciar();
+      }
+      mover(ev.clientX, ev.clientY);
+    };
+
+    const alSubir = (ev: PointerEvent) => {
+      if (!e) {
+        if (cancelado) finEn = Date.now();
+        cancelado = false;
+        return;
+      }
+      if (!e.activo) {
+        terminar();
+        return;
+      }
+      finEn = Date.now();
+      const origen = e.origen;
+      const h = destinoEn(ev.clientX, ev.clientY);
+      if (h) {
+        const r = ref.current.evaluar(origen, h.d);
+        if (r.ok) {
+          asentar(h.el);
+          terminar();
+          ref.current.alSoltar(origen, h.d);
+          return;
+        }
+        asentar(null);
+        terminar();
+        ref.current.alRechazar(origen, r);
+        return;
+      }
+      asentar(null);
+      terminar();
+    };
+
+    const alCancelar = () => {
+      if (!e) return;
+      asentar(null);
+      terminar();
+    };
+    const alTecla = (ev: KeyboardEvent) => {
+      if (ev.key === "Escape" && e?.activo) {
+        ev.preventDefault();
+        alCancelar();
+        cancelado = true;
+      }
+    };
+    const alClic = (ev: MouseEvent) => {
+      // El clic que sigue a un arrastre no abre la ficha.
+      if (Date.now() - finEn < 350) {
+        ev.preventDefault();
+        ev.stopPropagation();
+      }
+    };
+    function alTocarMover(ev: TouchEvent) {
+      if (e?.activo && ev.cancelable) ev.preventDefault();
+    }
+    const alMenu = (ev: Event) => {
+      if (e) ev.preventDefault();
+    };
+
+    document.addEventListener("pointerdown", alBajar, true);
+    document.addEventListener("pointermove", alMover);
+    document.addEventListener("pointerup", alSubir);
+    document.addEventListener("pointercancel", alCancelar);
+    document.addEventListener("keydown", alTecla);
+    document.addEventListener("click", alClic, true);
+    document.addEventListener("touchmove", alTocarMover, { passive: false });
+    document.addEventListener("contextmenu", alMenu);
+    return () => {
+      terminar();
+      document.removeEventListener("pointerdown", alBajar, true);
+      document.removeEventListener("pointermove", alMover);
+      document.removeEventListener("pointerup", alSubir);
+      document.removeEventListener("pointercancel", alCancelar);
+      document.removeEventListener("keydown", alTecla);
+      document.removeEventListener("click", alClic, true);
+      document.removeEventListener("touchmove", alTocarMover);
+      document.removeEventListener("contextmenu", alMenu);
+    };
+  }, [op.habilitado]);
+
+  return { activo };
+}

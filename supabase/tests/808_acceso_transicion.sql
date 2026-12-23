@@ -1,7 +1,8 @@
 -- Pruebas de 0808 (Acceso, transición desde los enlaces personales). Dos unidades: A (la que se
 -- prueba; su transición termina a media prueba) y B (la vecina: sus enlaces siguen y nada de A la
 -- toca).
--- · transicion_acceso: una fila por servicio (también los nuevos), hoy + 30; RLS forzada y sin
+-- · transicion_acceso: una fila por servicio (también los nuevos), sin plazo hasta que la entrada
+--   nueva funcione (0823); RLS forzada y sin
 --   grants. pin_v1_vigente sigue a la fecha de cada servicio.
 -- · canjear_enlace: el teléfono de un enlace de persona cuenta para el máximo de 2 por persona.
 -- · mi_transicion y fn_migrar_mi_equipo: sin PIN de 6 no migra; con él queda migrada (por persona,
@@ -76,6 +77,11 @@ insert into public.servicios (id, unidad_id, nombre, clave) values
   (pg_temp.u('b2'), pg_temp.u('a2'), 'Cirugía B', 'cirugia');
 insert into public.configuracion_servicio (servicio_id, unidad_id, camas_censables, banderas)
   select id, unidad_id, 4, '{}' from public.servicios where id in (pg_temp.u('b1'), pg_temp.u('b2'));
+-- Desde 0822 cada unidad nace con su dirección al azar: aquí se usa una conocida (la prueba
+-- termina con rollback: la guarda «nunca sin dirección» se prueba en 822).
+set constraints privado.codigo_hospital_siempre deferred;
+update privado.codigos_hospital set revocado_en = now()
+ where revocado_en is null and unidad_id in (pg_temp.u('a1'), pg_temp.u('a2'));
 insert into privado.codigos_hospital (unidad_id, codigo) values
   (pg_temp.u('a1'), 'hgz-prueba-808-a'), (pg_temp.u('a2'), 'hgz-prueba-808-b');
 insert into auth.users (id, is_anonymous) values (pg_temp.u('f1'), false), (pg_temp.u('f2'), false);
@@ -112,7 +118,9 @@ begin
   assert not has_table_privilege('service_role', 'privado.transicion_acceso', 'SELECT');
   assert (select count(*) from privado.transicion_acceso
            where servicio_id in (pg_temp.u('b1'), pg_temp.u('b2'))) = 2, 'cada servicio nuevo tiene su fecha';
-  assert (select enlaces_hasta from privado.transicion_acceso where servicio_id = pg_temp.u('b1')) = pg_temp.hoy(pg_temp.u('b1')) + 30;
+  -- 0823: el plazo no empieza hasta que la entrada nueva funcione (lo prueba 823).
+  assert (select enlaces_hasta is null and plazo_desde is null from privado.transicion_acceso
+           where servicio_id = pg_temp.u('b1'));
   assert not exists (select from public.servicios s where not exists
                        (select from privado.transicion_acceso t where t.servicio_id = s.id and t.unidad_id = s.unidad_id)),
     'todos los servicios tienen su fila, con su unidad';
@@ -151,7 +159,7 @@ declare
   t record;
 begin
   select * into t from app.mi_transicion();
-  assert t.migrable and t.vigente and t.enlaces_hasta > current_date, 'teléfono de enlace sin migrar';
+  assert t.migrable and t.vigente and t.enlaces_hasta is null, 'teléfono de enlace sin migrar';
   assert pg_temp.error_de('select app.fn_migrar_mi_equipo()') = '42501', 'sin PIN de 6 no migra';
   perform app.fn_definir_pin(pg_temp.ph(pg_temp.u('c1'), '258036'));
   assert app.fn_migrar_mi_equipo(), 'Ana tenía lugar: queda recordada';
@@ -187,7 +195,8 @@ begin
 end $$;
 
 -- ── 3. Termina la transición de A (la de B sigue) ──────────────────────────────
-update privado.transicion_acceso set enlaces_hasta = pg_temp.hoy(pg_temp.u('b1')) where servicio_id = pg_temp.u('b1');
+update privado.transicion_acceso set enlaces_hasta = pg_temp.hoy(pg_temp.u('b1')), plazo_desde = now() - interval '30 days'
+ where servicio_id = pg_temp.u('b1');
 do $$
 declare
   r record;
@@ -264,7 +273,7 @@ declare
   r record;
 begin
   select * into r from app.resumen_accesos_del_servicio();
-  assert r.total = 1 and r.con_pin = 0 and r.enlaces_hasta = pg_temp.hoy(pg_temp.u('b2')) + 30, format('%s', r);
+  assert r.total = 1 and r.con_pin = 0 and r.enlaces_hasta is null and not r.plazo_iniciado, format('%s', r);
 end $$;
 reset role;
 

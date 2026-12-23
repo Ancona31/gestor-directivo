@@ -1,0 +1,631 @@
+/*
+ * Tablero del servicio de Quirófano (Q2T). Fiel a la maqueta aprobada
+ * docs/maquetas/quirofano-servicio.html, con los tokens del sistema de diseño (globals.css).
+ * Claro y oscuro salen solos de los tokens; aquí no hay manejo de tema.
+ *
+ * Variables locales (derivadas de tokens; cambian solas con el tema):
+ *   --qx-piso      barra de la cirugía de piso (azul de sistema)
+ *   --qx-externa   barra de la cirugía de consulta externa (turquesa)
+ *   --qx-eg        color de «EG» (turquesa oscuro, legible sobre superficie)
+ *   --qx-trazo     líneas punteadas y casillas sin turno
+ *   --qx-barra     pulgar de las barras de desplazamiento (sigue el tema)
+ */
+
+.qx {
+  --qx-piso: var(--color-acento-solido);
+  --qx-externa: var(--color-sistema-turquesa);
+  --qx-eg: color-mix(in oklab, var(--color-sistema-turquesa) 62%, var(--color-texto));
+  --qx-trazo: color-mix(in srgb, var(--color-texto) 26%, transparent);
+  --qx-rayado: color-mix(in srgb, var(--color-texto) 8%, transparent);
+  --qx-barra: color-mix(in srgb, var(--color-texto) 44%, transparent);
+  --qx-barra-fuerte: color-mix(in srgb, var(--color-texto) 64%, transparent);
+  --qx-celda: var(--color-superficie);
+  color: var(--color-texto);
+}
+
+/* ── Píldoras e iconos con burbuja ─────────────────────────────────────── */
+.qx-pl {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.qx-pl svg {
+  width: 12px;
+  height: 12px;
+}
+.qx-pl[data-tono="gris"] {
+  background: var(--color-relleno);
+  color: var(--color-texto-secundario);
+}
+.qx-pl[data-tono="naranja"] {
+  background: var(--color-naranja-suave);
+  color: var(--color-naranja-texto);
+}
+.qx-pl[data-tono="rojo"] {
+  background: var(--color-rojo-suave);
+  color: var(--color-rojo-texto);
+}
+.qx-pl[data-tono="verde"] {
+  background: var(--color-verde-suave);
+  color: var(--color-verde-texto);
+}
+.qx-pl[data-tono="linea"] {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--qx-trazo);
+  color: var(--color-texto-secundario);
+}
+.qx-pl[data-tono="rt"] {
+  background: var(--color-naranja-suave);
+  color: var(--color-naranja-texto);
+  min-width: 32px;
+  justify-content: center;
+}
+.qx-pl[data-tono="eg"] {
+  background: color-mix(in srgb, var(--qx-eg) 15%, var(--qx-celda));
+  color: var(--qx-eg);
+  min-width: 32px;
+  justify-content: center;
+}
+.qx-pl[data-tono="prolongada"] {
+  background: var(--color-rojo-texto);
+  color: var(--qx-celda);
+  min-width: 32px;
+  justify-content: center;
+}
+.qx-pl[data-tono="nada"] {
+  background: none;
+  color: var(--color-texto-terciario);
+  min-width: 16px;
+  padding: 0 4px;
+  justify-content: center;
+}
+.qx-pl .qx-dn {
+  font-weight: 600;
+  opacity: 0.9;
+}
+
+/* Sangre «2 · O−»: Rh negativo relleno; sin tipificar, punteado */
+.qx-sg {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 5px;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--color-rojo-texto);
+  background: var(--color-rojo-suave);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.qx-sg svg {
+  width: 10px;
+  height: 10px;
+}
+.qx-sg b {
+  font-weight: 800;
+}
+.qx-sg[data-rh="negativo"] b {
+  padding: 1px 3px;
+  border-radius: 3px;
+  background: var(--color-rojo-texto);
+  color: var(--color-rojo-suave);
+}
+.qx-sg[data-rh="sin"] {
+  background: none;
+  outline: 1px dashed currentColor;
+  outline-offset: -1px;
+  color: var(--color-naranja-texto);
+}
+
+/* ── Barra del calendario ──────────────────────────────────────────────── */
+.qx-cnb {
+  width: 38px;
+  height: 38px;
+  border-radius: 99px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  color: var(--color-acento);
+  background: var(--color-relleno);
+}
+.qx-cnb:disabled {
+  color: var(--color-texto-cuaternario);
+}
+
+/* ── Desplazable: barras propias, solo al desplazar ────────────────────── */
+.qx-dslw {
+  position: relative;
+  min-width: 0;
+}
+.qx-dsl {
+  overflow: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.qx-dsl::-webkit-scrollbar {
+  display: none;
+}
+.qx-dslb {
+  position: absolute;
+  z-index: 6;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.6s ease-out;
+}
+.qx-dslb[data-visible] {
+  opacity: 1;
+  transition-duration: 0.12s;
+}
+.qx-dslb[data-eje="x"] {
+  height: 8px;
+}
+.qx-dslb[data-eje="y"] {
+  width: 8px;
+}
+.qx-dslb i {
+  position: absolute;
+  border-radius: 8px;
+  background: var(--qx-barra);
+  will-change: transform;
+}
+.qx-dslb[data-eje="x"] i {
+  top: 1.5px;
+  bottom: 1.5px;
+  left: 0;
+}
+.qx-dslb[data-eje="y"] i {
+  left: 1.5px;
+  right: 1.5px;
+  top: 0;
+}
+.qx-dslb[data-visible] i {
+  pointer-events: auto;
+}
+.qx-dslb i:hover,
+.qx-dslb[data-arrastrando] i {
+  background: var(--qx-barra-fuerte);
+}
+/* Sombra en el borde por donde hay más */
+.qx-dslw[data-mas-izq]::before,
+.qx-dslw[data-mas-der]::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 14px;
+  z-index: 5;
+  pointer-events: none;
+}
+.qx-dslw[data-mas-izq]::before {
+  left: var(--qx-fija, 0px);
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--color-texto) 10%, transparent),
+    transparent
+  );
+}
+.qx-dslw[data-mas-der]::after {
+  right: 0;
+  background: linear-gradient(
+    270deg,
+    color-mix(in srgb, var(--color-texto) 10%, transparent),
+    transparent
+  );
+}
+[data-encima="ok"] {
+  background-color: color-mix(in srgb, var(--color-acento-solido) 16%, transparent) !important;
+  box-shadow: inset 0 0 0 2.5px var(--color-acento-solido) !important;
+  opacity: 1 !important;
+}
+[data-encima="no"] {
+  background-color: color-mix(in srgb, var(--color-rojo) 10%, transparent) !important;
+  box-shadow: inset 0 0 0 2.5px var(--color-rojo) !important;
+  opacity: 1 !important;
+}
+
+/* Lista de ajustes dentro del detalle y la hoja */
+.qx-grp {
+  background: var(--color-superficie);
+  border-radius: 14px;
+  box-shadow: 0 0 0 0.5px var(--color-separador);
+  overflow: hidden;
+}
+[data-elevado] .qx-grp {
+  background: var(--color-superficie-hundida);
+}
+.qx-set {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  width: 100%;
+  min-height: 46px;
+  padding: 9px 16px;
+  font-size: 15px;
+  text-align: left;
+}
+.qx-set + .qx-set::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 16px;
+  right: 0;
+  height: 0.5px;
+  background: var(--color-separador);
+}
+.qx-set .qx-k {
+  flex: 1 1 140px;
+  min-width: 0;
+}
+/* Ya solicitado (1007): se lee, no se toca. */
+.qx-set[data-solicitado] {
+  cursor: default;
+}
+.qx-set[data-solicitado] .qx-k {
+  color: var(--color-texto-secundario);
+}
+.qx-set .qx-k small {
+  display: block;
+  font-size: 12.5px;
+  color: var(--color-texto-secundario);
+  line-height: 16px;
+  margin-top: 1px;
+}
+.qx-set .qx-v {
+  color: var(--color-texto-secundario);
+  text-align: right;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: flex-end;
+  min-width: 0;
+  max-width: 100%;
+}
+.qx-set select {
+  border: 0;
+  border-radius: 9px;
+  min-height: 34px;
+  padding: 0 10px;
+  font-size: 15px;
+  color: var(--color-texto);
+  background: var(--color-relleno);
+  max-width: 100%;
+  width: 230px;
+}
+.qx-gt {
+  margin: 14px 8px 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-texto-secundario);
+  text-transform: none;
+}
+.qx-res {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  font-size: 14px;
+}
+.qx-res svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  margin-top: 1px;
+}
+.qx-res small {
+  display: block;
+  font-size: 13px;
+  margin-top: 2px;
+  color: var(--color-texto-secundario);
+}
+/* El aviso que lleva a algo («Falta decir cómo sale»): todo el renglón es el botón. */
+.qx-res[data-tono="ok"] {
+  background: var(--color-verde-suave);
+  color: var(--color-verde-texto);
+}
+.qx-res[data-tono="aviso"] {
+  background: var(--color-naranja-suave);
+  color: var(--color-naranja-texto);
+}
+.qx-res[data-tono="mal"] {
+  background: var(--color-rojo-suave);
+  color: var(--color-rojo-texto);
+}
+.qx-res[data-tono="gris"] {
+  background: var(--color-relleno-suave);
+  color: var(--color-texto-secundario);
+}
+
+/* Botones rápidos (duración, paquetes, tipo) */
+.qx-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.qx-quick button {
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--color-relleno);
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.qx-quick button[aria-pressed="true"] {
+  background: var(--color-acento-solido);
+  color: var(--color-sobre-acento);
+}
+.qx-obl {
+  margin-left: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--color-naranja-texto);
+}
+
+/* Pista de los botones con solo icono (en lugar del title del navegador) */
+[data-pista] {
+  position: relative;
+}
+@media (hover: hover) {
+  [data-pista]:hover::after,
+  [data-pista]:focus-visible::after {
+    content: attr(data-pista);
+    position: absolute;
+    left: 50%;
+    top: calc(100% + 6px);
+    z-index: 40;
+    transform: translateX(-50%);
+    padding: 5px 9px;
+    border-radius: 9px;
+    white-space: nowrap;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--color-texto);
+    background: var(--color-superficie-elevada);
+    box-shadow: var(--shadow-flotante);
+    pointer-events: none;
+    animation: qx-pista 0.15s ease-out 0.15s both;
+  }
+}
+@keyframes qx-pista {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Fila «clave: valor» (detalle): la clave a la izquierda, el valor a la derecha y en renglones */
+.qx-set[data-fila] {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+}
+.qx-set[data-fila] .qx-k {
+  flex: 0 0 auto;
+  max-width: 45%;
+  color: var(--color-texto);
+}
+.qx-set[data-fila] .qx-v {
+  display: block;
+  flex: 1 1 auto;
+  text-align: right;
+}
+.qx-set[data-fila] .qx-v > .qx-pl {
+  margin-right: 6px;
+  vertical-align: 1px;
+}
+/* Fila en columna (duración, sangre) */
+.qx-set[data-columna] {
+  flex-direction: column;
+  align-items: stretch;
+}
+.qx-set[data-columna] .qx-k {
+  flex: none;
+}
+
+/* La pantalla: exactamente el alto que queda (sin la barra del jefe ni las pestañas). */
+.qy-pantalla {
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - var(--alto-barra-superior, var(--zona-superior)) - 2rem);
+  min-height: 420px;
+  /* Sin la barra superior del jefe (que ya baja de la franja del sistema), la franja la libra
+     este relleno. */
+  padding: calc(12px + var(--relleno-superior, var(--zona-superior))) 16px 0 14px;
+}
+@media (max-width: 767px) {
+  .qy-pantalla {
+    height: calc(100dvh - 4.75rem - env(safe-area-inset-bottom));
+    /* 12 px de aire bajo la franja del sistema: la píldora de bloque no queda pegada al borde. */
+    padding: calc(var(--zona-superior) + 12px) max(10px, env(safe-area-inset-right)) 0
+      max(10px, env(safe-area-inset-left));
+  }
+}
+
+/* ── La barra ── */
+.qy-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  height: 34px;
+  padding: 0 11px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--color-texto);
+  background: var(--color-relleno);
+  transition:
+    transform var(--duracion-instante, 100ms) ease-out,
+    background-color var(--duracion-rapida, 160ms);
+}
+.qy-pill:active {
+  transform: scale(0.96);
+}
+.qy-pill[aria-expanded="true"] {
+  background: var(--color-acento-suave);
+  color: var(--color-acento);
+}
+.qy-pill[data-tono="rojo"] {
+  background: var(--color-rojo-suave);
+  color: var(--color-rojo-texto);
+}
+.qy-cuenta {
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: 9px;
+  font-size: 12px;
+  line-height: 16px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  background: var(--color-acento-solido);
+  color: var(--color-sobre-acento);
+}
+.qy-pill[data-tono="urgencia"] .qy-cuenta {
+  background: var(--color-rojo);
+  color: var(--color-sobre-rojo);
+}
+.qy-punto-av {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 7px;
+  height: 7px;
+  border-radius: 99px;
+  background: var(--color-naranja);
+}
+
+/* ── El lienzo y el tablero ── */
+.qx-dslw-llena > .qx-dsl {
+  flex: 1 1 auto;
+  min-height: 0;
+  overscroll-behavior: contain;
+}
+
+/* Soltar y «tocar paciente → tocar turno»: destinos iluminados. */
+[data-eligiendo] [data-celda],
+[data-eligiendo] [data-dia] {
+  cursor: pointer;
+}
+[data-eligiendo] [data-celda][data-destino="no"],
+[data-eligiendo] [data-dia][data-destino="no"] {
+  opacity: 0.55;
+}
+[data-eligiendo] [data-celda][data-destino="ok"],
+[data-eligiendo] [data-dia][data-destino="ok"] {
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--color-acento-solido) 55%, transparent);
+}
+
+/* ── La capa fija: el cajón «Por programar» y los botones flotantes del teléfono ── */
+.qy-ocultar {
+  width: 30px;
+  height: 30px;
+  margin-left: auto;
+  color: var(--color-texto-secundario);
+}
+
+/* Código CIE junto al texto en tarjetas y listas (1134: código + complemento). */
+.qx-codigo {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Qué significa cada color (QC1; 1141): una muestra del evento por estado, la no realizada, el
+   hueco «Libre» y, en el colegiado, el chip del servicio. En la hoja de filtros del colegiado y en
+   «Qué significa cada color» de «Mi servicio». */
+.qc-ley {
+  margin-top: 14px;
+}
+.qc-ley ul {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 6px 0 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--color-relleno-suave);
+  list-style: none;
+  font-size: 0.875rem;
+  color: var(--color-texto);
+}
+.qc-ley li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.qc-ley-m {
+  flex: none;
+  width: 28px;
+  height: 16px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--oc) 14%, var(--color-superficie));
+  box-shadow:
+    inset 3px 0 0 var(--oc),
+    inset 0 0 0 0.5px color-mix(in srgb, var(--oc) 40%, transparent);
+}
+.qc-ley-m[data-tono-evento="programada"] {
+  --oc: var(--color-cirugia-programada);
+}
+.qc-ley-m[data-tono-evento="propuesta"] {
+  --oc: var(--color-cirugia-propuesta);
+  background-image: repeating-linear-gradient(
+    135deg,
+    transparent 0 4px,
+    color-mix(in srgb, var(--oc) 22%, transparent) 4px 6px
+  );
+}
+.qc-ley-m[data-tono-evento="operada"] {
+  --oc: var(--color-cirugia-operada);
+}
+.qc-ley .qc-ab {
+  min-width: 28px;
+  justify-content: center;
+}
+.qc-ley-m[data-tono-evento="piso"] {
+  --oc: var(--color-cirugia-piso);
+}
+.qc-ley-m[data-tono-evento="externa"] {
+  --oc: var(--color-cirugia-externa);
+}
+.qc-ley-m.qc-ley-nr {
+  background: color-mix(in srgb, var(--oc) 6%, var(--color-superficie));
+  box-shadow: inset 2px 0 0 color-mix(in srgb, var(--oc) 60%, transparent);
+  border: 1px dashed color-mix(in srgb, var(--oc) 45%, transparent);
+}
+.qc-ley-m[data-tono-evento="suspendida"] {
+  --oc: var(--color-cirugia-suspendida);
+}
+.qc-ley-m[data-tono-evento="cancelada"] {
+  --oc: var(--color-cirugia-cancelada);
+}
+.qc-ley-m.qc-ley-libre {
+  background: color-mix(in srgb, var(--color-hueco-libre) 8%, var(--color-superficie));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-hueco-libre) 55%, transparent);
+}
+.qc-ley small {
+  color: var(--color-texto-secundario);
+  font-size: 0.8125rem;
+}
+.qc-ley s {
+  text-decoration-thickness: 1.5px;
+  text-decoration-color: color-mix(in srgb, var(--color-cirugia-cancelada) 75%, transparent);
+}

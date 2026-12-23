@@ -1,0 +1,2676 @@
+/*
+ * Mesa de la colegiada: estilos compartidos (P1 los completa; P2–P5 agregan su propio *.css en su
+ * carpeta). Tokens y movimiento según .claude/skills/apple-design/. P0 deja el chip del servicio.
+ */
+.mesa-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--mesa-solido, var(--mesa-serv));
+  color: #fff;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.mesa-chip[data-tamano="dia"] {
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 8px;
+}
+.mesa-chip svg {
+  flex: none;
+}
+.mesa-chip-siglas {
+  /* Siglas de 2 a 4 letras (validadas en Configuración y en la base): caben siempre, sin recorte. */
+  flex: none;
+}
+.mesa-chip[data-estado="apartado"] {
+  box-shadow: inset 0 0 0 2px light-dark(rgb(255 255 255 / 0.65), rgb(0 0 0 / 0.45));
+}
+.mesa-chip[data-estado="propuesto"] {
+  background: transparent;
+  color: var(--mesa-serv);
+  outline: 2px dashed var(--mesa-serv);
+  outline-offset: -2px;
+}
+.mesa-chip[data-estado="por_autorizar"] {
+  background-image: repeating-linear-gradient(
+    135deg,
+    rgb(255 255 255 / 0.3) 0 4px,
+    transparent 4px 8px
+  );
+}
+
+/* ── P1 · La mesa (moderador en proyección y jefe en PC) ─────────────────────────────────────── */
+.mesa {
+  --mesa-verde: light-dark(#1b7a34, #30d158);
+  --mesa-verde-linea: light-dark(rgb(27 122 52 / 0.42), rgb(48 209 88 / 0.42));
+  --mesa-verde-suave: light-dark(rgb(40 167 69 / 0.07), rgb(48 209 88 / 0.05));
+  --mesa-verde-suave2: light-dark(rgb(40 167 69 / 0.13), rgb(48 209 88 / 0.14));
+  --mesa-sepa: var(--color-separador);
+  --mesa-sepa2: light-dark(rgb(60 60 67 / 0.09), rgb(84 84 88 / 0.34));
+  --mesa-canto: 0 0 0 0.5px light-dark(rgb(0 0 0 / 0.07), rgb(255 255 255 / 0.08));
+  /* Las rayas entre salas y entre turnos: se distinguen de un vistazo en claro y oscuro. */
+  --mesa-division: light-dark(rgb(60 60 67 / 0.32), rgb(235 235 245 / 0.3));
+  --ms-verde: var(--mesa-verde);
+  --mesa-tinte: light-dark(rgb(0 0 0 / 0.028), rgb(255 255 255 / 0.035));
+  --mesa-salida: cubic-bezier(0.22, 1, 0.36, 1);
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  background: var(--color-fondo);
+  color: var(--color-texto);
+  font-size: 15px;
+}
+.mesa-pantalla {
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - var(--alto-barra-superior, var(--zona-superior, 0px)) - 1rem);
+  min-height: 480px;
+  min-width: 0;
+}
+/* En escritorio el marco deja 2 rem abajo (md:pb-8): la mesa cabe sin que la página se desplace. */
+@media (min-width: 768px) {
+  .mesa-pantalla {
+    height: calc(100dvh - var(--alto-barra-superior, var(--zona-superior, 0px)) - 2rem);
+  }
+}
+.mesa-pantalla-completa {
+  height: 100dvh;
+  min-height: 480px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.mesa button {
+  -webkit-tap-highlight-color: transparent;
+}
+.mesa-gap {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* Barras de desplazamiento: delgadas y casi invisibles hasta que se desplaza o se pasa encima. */
+.mesa-scroll {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+  transition: scrollbar-color var(--duracion-rapida);
+}
+.mesa-scroll:hover,
+.mesa-scroll:focus-within,
+.mesa-scroll[data-desplazando] {
+  scrollbar-color: light-dark(rgb(0 0 0 / 0.28), rgb(255 255 255 / 0.3)) transparent;
+}
+
+/* ── barra superior ── */
+.mesa-tb {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 4px 12px;
+  background: var(--color-superficie);
+  border-bottom: 0.5px solid var(--mesa-sepa);
+  flex: none;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.mesa-tb h1 {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  white-space: nowrap;
+}
+.mesa-tb-quien {
+  font-size: 14px;
+  color: var(--color-texto-secundario);
+  white-space: nowrap;
+}
+.mesa-fase {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--color-relleno);
+  color: var(--color-texto-secundario);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.mesa-fase i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.mesa-fase[data-viva] {
+  background: var(--color-acento-suave);
+  color: var(--color-acento);
+}
+.mesa-pasos {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.mesa-paso-b {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 3px;
+  border-radius: 999px;
+  color: var(--color-texto-secundario);
+  font-weight: 600;
+  font-size: 14px;
+  white-space: nowrap;
+  transition:
+    background-color var(--duracion-rapida),
+    transform var(--duracion-instante) var(--mesa-salida);
+}
+.mesa-paso-b:active {
+  transform: scale(0.96);
+}
+.mesa-paso-n {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--color-relleno);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.mesa-paso-b[data-estado="on"] {
+  padding-right: 14px;
+  background: var(--color-acento-suave);
+  color: var(--color-acento);
+}
+.mesa-paso-b[data-estado="on"] .mesa-paso-n {
+  background: var(--color-acento-solido);
+  color: var(--color-sobre-acento);
+}
+.mesa-presentes {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  white-space: nowrap;
+}
+/* Avisos de la mesa dentro de la app (P4): una franja corta bajo la barra superior. */
+.mesa > .mesa-avapp {
+  flex: none;
+  padding: 8px 16px 0;
+}
+
+/* ── cuerpo: panel izquierdo (fijo, tira con cajón u hoja) · centro; los cajones van encima ── */
+.mesa-cuerpo {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+.mesa-cuerpo[data-izq][data-modo="fijo"] {
+  grid-template-columns: clamp(280px, 20vw, 316px) minmax(0, 1fr);
+}
+.mesa-cuerpo[data-izq][data-modo="tira"] {
+  grid-template-columns: 72px minmax(0, 1fr);
+}
+.mesa-izq {
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-superficie);
+  border-right: 0.5px solid var(--mesa-sepa);
+}
+.mesa-cuerpo[data-modo="tira"] > .mesa-izq {
+  position: relative;
+  z-index: 21;
+}
+.mesa-cuerpo[data-modo="hoja"] > .mesa-izq {
+  position: absolute;
+  inset: 0;
+  z-index: 21;
+  pointer-events: none;
+  background: none;
+  border: 0;
+}
+.mesa-cen {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  container: mesa-cen / inline-size;
+}
+
+/* El cajón: fijo, dentro de su columna; plegado, una capa de material encima de la mesa. */
+.mesa-cajon {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.mesa-cuerpo[data-modo="tira"] .mesa-cajon,
+.mesa-cajon[data-lado="der"],
+.mesa-cuerpo[data-modo="hoja"] .mesa-cajon {
+  position: absolute;
+  z-index: 22;
+  pointer-events: auto;
+  background: color-mix(in srgb, var(--color-superficie) 84%, transparent);
+  -webkit-backdrop-filter: blur(26px) saturate(180%);
+  backdrop-filter: blur(26px) saturate(180%);
+  box-shadow:
+    0 0 0 0.5px light-dark(rgb(0 0 0 / 0.1), rgb(255 255 255 / 0.12)),
+    0 18px 48px light-dark(rgb(0 0 0 / 0.16), rgb(0 0 0 / 0.5));
+  overflow: hidden;
+  transition:
+    transform var(--duracion-media) var(--mesa-salida),
+    opacity var(--duracion-rapida) ease-out,
+    visibility 0s linear var(--duracion-media);
+}
+.mesa-cuerpo[data-modo="tira"] .mesa-cajon[data-lado="izq"] {
+  top: 6px;
+  bottom: 6px;
+  left: calc(100% + 6px);
+  width: 340px;
+  border-radius: 18px;
+  transform-origin: left center;
+  transform: translateX(-14px) scale(0.98);
+}
+.mesa-cajon[data-lado="der"] {
+  top: 6px;
+  bottom: 6px;
+  right: 6px;
+  width: min(360px, calc(100% - 24px));
+  border-radius: 18px;
+  transform-origin: right center;
+  transform: translateX(14px) scale(0.98);
+}
+.mesa-cuerpo[data-modo="hoja"] .mesa-cajon {
+  top: auto;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  width: auto;
+  max-width: 680px;
+  height: min(78%, 760px);
+  margin: 0 auto;
+  border-radius: 22px 22px 0 0;
+  transform-origin: center bottom;
+  transform: translateY(28px);
+}
+.mesa-cuerpo[data-modo="hoja"] .mesa-cajon::before {
+  content: "";
+  flex: none;
+  align-self: center;
+  width: 36px;
+  height: 5px;
+  margin-top: 6px;
+  border-radius: 3px;
+  background: var(--color-relleno-fuerte);
+}
+.mesa-cuerpo .mesa-cajon:not([data-abierto]) {
+  opacity: 0;
+  visibility: hidden;
+}
+.mesa-cuerpo[data-modo="fijo"] .mesa-cajon[data-lado="izq"]:not([data-abierto]) {
+  opacity: 1;
+  visibility: visible;
+}
+.mesa-cuerpo .mesa-cajon[data-abierto] {
+  transform: none;
+  opacity: 1;
+  visibility: visible;
+  transition:
+    transform var(--duracion-media) var(--mesa-salida),
+    opacity var(--duracion-rapida) ease-out,
+    visibility 0s;
+}
+.mesa-cuerpo[data-modo="fijo"] .mesa-cajon[data-lado="izq"] {
+  transition: none;
+}
+/* Fuera de lo que está encima: tocar cierra (en la hoja, además, atenúa la mesa). */
+.mesa-velo {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  animation: mesa-pista var(--duracion-rapida) ease-out both;
+}
+.mesa-velo[data-modo="hoja"] {
+  background: light-dark(rgb(0 0 0 / 0.16), rgb(0 0 0 / 0.42));
+}
+@media (prefers-reduced-transparency: reduce) {
+  .mesa-cuerpo .mesa-cajon {
+    background: var(--color-superficie) !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+}
+@media (prefers-contrast: more) {
+  .mesa-cuerpo .mesa-cajon {
+    background: var(--color-superficie) !important;
+    box-shadow: 0 0 0 1px var(--color-texto-secundario) !important;
+  }
+}
+/* En la tira, los servicios ya están a la izquierda: el cajón no los repite. */
+.mesa-cuerpo[data-modo="tira"] .mesa-izq .mesa-stabs {
+  display: none;
+}
+
+/* La tira angosta: abrir el panel y un chip por servicio con su cola. */
+.mesa-tira {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  height: 100%;
+  min-height: 0;
+  padding: 8px 5px;
+}
+.mesa-tira-b {
+  display: grid;
+  place-items: center;
+  flex: none;
+  height: 44px;
+  border-radius: 12px;
+  color: var(--color-texto-secundario);
+  transition:
+    background-color var(--duracion-rapida),
+    transform var(--duracion-instante) var(--mesa-salida);
+}
+.mesa-tira-b[aria-expanded="true"] {
+  background: var(--color-relleno);
+  color: var(--color-texto);
+}
+.mesa-tira-b[data-primario] {
+  margin-top: auto;
+  background: var(--color-acento-solido);
+  color: var(--color-sobre-acento);
+}
+.mesa-tira-s {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.mesa-tira-c {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 6px 2px;
+  border-radius: 12px;
+  transition:
+    background-color var(--duracion-rapida),
+    transform var(--duracion-instante) var(--mesa-salida);
+}
+.mesa-tira-c .mesa-chip {
+  font-size: 12.5px;
+  padding: 2px 6px;
+}
+.mesa-tira-c .mesa-cnt {
+  min-width: 22px;
+  height: 18px;
+  padding: 0 5px;
+  font-size: 12px;
+}
+.mesa-tira-c .mesa-cnt[data-hay] {
+  color: var(--color-texto);
+}
+.mesa-tira-c[aria-pressed="true"] {
+  background: var(--color-relleno-suave);
+  box-shadow: inset 0 0 0 1.5px var(--color-texto-secundario);
+}
+.mesa-tira-b:active,
+.mesa-tira-c:active {
+  transform: scale(0.95);
+}
+@media (hover: hover) {
+  .mesa-tira-b:not([data-primario]):hover,
+  .mesa-tira-c:hover {
+    background: var(--color-relleno-suave);
+  }
+}
+
+/* La bandeja (por autorizar, me piden) en la barra de arriba, con su número o ✓. */
+.mesa-bandeja-b {
+  position: relative;
+}
+.mesa-bandeja-n {
+  position: absolute;
+  top: 1px;
+  right: 0;
+  display: inline-grid;
+  place-items: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--mesa-verde);
+  color: light-dark(#fff, #000);
+  font-size: 10.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 0 0 2px var(--color-superficie);
+}
+.mesa-bandeja-n[data-hay] {
+  background: var(--color-acento-solido);
+  color: var(--color-sobre-acento);
+}
+
+/* ── paneles ── */
+.mesa-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1 1 auto;
+}
+.mesa-ph {
+  padding: 8px 8px 6px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  flex: none;
+}
+.mesa-ph-l {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: 34px;
+}
+.mesa-ph-ayuda {
+  margin: 2px 6px 2px 0;
+  font-size: 13px;
+  color: var(--color-texto-secundario);
+}
+.mesa-ph[data-con-boton] {
+  flex-direction: row;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+.mesa-ph h2 {
+  min-width: 0;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  overflow-wrap: break-word;
+}
+.mesa-ph small {
+  display: block;
+  font-size: 13px;
+  color: var(--color-texto-secundario);
+}
+.mesa-pb {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 0 12px 14px;
+}
+.mesa-pf {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px 14px;
+  border-top: 0.5px solid var(--mesa-sepa);
+}
+.mesa-sub {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 16px 6px 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-texto-secundario);
+}
+.mesa-sub-t {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.mesa-sub .mesa-cnt {
+  margin-left: auto;
+}
+.mesa-cnt {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 12px;
+  background: var(--color-relleno);
+  color: var(--color-texto-secundario);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.mesa-calma {
+  padding: 12px 8px;
+  color: var(--color-texto-secundario);
+  font-size: 14px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.mesa-nota {
+  font-size: 13.5px;
+  color: var(--color-texto-secundario);
+  margin: 4px 6px 6px;
+}
+.mesa-stabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 14px 10px;
+}
+.mesa-hoja .mesa-stabs {
+  padding: 0 0 10px;
+}
+.mesa-stab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px 4px 4px;
+  border-radius: 12px;
+  font-size: 14px;
+  transition: background-color var(--duracion-rapida);
+}
+.mesa-chip {
+  flex: none;
+}
+.mesa-stab .mesa-chip {
+  font-size: 14px;
+  padding: 3px 8px;
+}
+.mesa-stab[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px var(--color-texto-secundario);
+  background: var(--color-relleno-suave);
+}
+.mesa-cuenta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--color-superficie-hundida);
+  margin: 2px 2px 4px;
+}
+.mesa-cuenta b {
+  display: block;
+  font-size: 15px;
+}
+.mesa-cuenta small {
+  display: block;
+  font-size: 12.5px;
+  color: var(--color-texto-secundario);
+}
+.mesa-carga {
+  padding: 6px 6px 2px;
+}
+.mesa-carga > div:first-child {
+  display: flex;
+  justify-content: space-between;
+  font-size: 14px;
+  margin-bottom: 6px;
+}
+.mesa-barra {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--color-relleno);
+  overflow: hidden;
+}
+.mesa-barra i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--mesa-serv);
+  transition: width var(--duracion-media) var(--mesa-salida);
+}
+.mesa-boton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 12px;
+  font-weight: 600;
+  background: var(--color-relleno);
+  color: var(--color-acento);
+}
+.mesa-boton[data-primario] {
+  background: var(--color-acento-solido);
+  color: var(--color-sobre-acento);
+}
+
+/* fila de la cola / de lo puesto */
+.mesa-qi {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto 36px;
+  align-items: start;
+  gap: 6px;
+  padding: 8px 4px;
+  border-radius: 12px;
+}
+.mesa-qi + .mesa-qi {
+  border-top: 0.5px solid var(--mesa-sepa2);
+}
+.mesa-qi[aria-current] {
+  background: var(--color-acento-suave);
+  box-shadow: inset 0 0 0 1.5px var(--color-acento);
+}
+.mesa-qi-ord {
+  padding-top: 2px;
+  text-align: center;
+  font-size: 15px;
+  color: var(--color-texto-terciario);
+  font-variant-numeric: tabular-nums;
+}
+.mesa-qi-t {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  text-align: left;
+  border-radius: 8px;
+}
+.mesa-qi-n1 {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+}
+.mesa-qi-n1 .mesa-chip {
+  font-size: 12.5px;
+}
+.mesa-qi-n2 {
+  font-size: 14px;
+  color: var(--color-texto-secundario);
+  overflow-wrap: break-word;
+}
+.mesa-qi-n3 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  font-size: 12.5px;
+  color: var(--color-texto-terciario);
+}
+.mesa-qi-n3 [data-falta] {
+  color: var(--color-rojo-texto);
+}
+.mesa-qi-du {
+  padding-top: 2px;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--color-texto-secundario);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.mesa-cod {
+  font-size: 0.86em;
+  color: var(--color-texto-terciario);
+  font-variant-numeric: tabular-nums;
+  margin-right: 5px;
+}
+.mesa-glifo {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 4px;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1.5px currentColor;
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 800;
+  margin-left: 4px;
+}
+.mesa-glifo[data-negro] {
+  background: var(--color-texto);
+  color: var(--color-superficie);
+  box-shadow: none;
+}
+.mesa-ib {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  color: var(--color-texto-secundario);
+  flex: none;
+  transition:
+    background-color var(--duracion-rapida),
+    transform var(--duracion-instante) var(--mesa-salida);
+}
+@media (hover: hover) {
+  .mesa-ib:hover {
+    background: var(--color-relleno-suave);
+  }
+}
+.mesa-ib:active {
+  transform: scale(0.94);
+}
+.mesa-ib[data-chico] {
+  width: 32px;
+  height: 32px;
+}
+
+/* tarjetas del panel derecho */
+.mesa-tarj {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  margin: 8px 2px;
+  border-radius: 14px;
+  background: var(--color-superficie-hundida);
+}
+.mesa-tarj[data-destacada] {
+  box-shadow: inset 0 0 0 1.5px var(--color-acento-borde);
+}
+.mesa-tarj-l1 {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 14.5px;
+}
+.mesa-tarj-l1 .mesa-chip {
+  font-size: 12.5px;
+}
+.mesa-tarj-lug {
+  font-weight: 650;
+  font-size: 14.5px;
+  font-variant-numeric: tabular-nums;
+}
+.mesa-tarj-l3 {
+  font-size: 13.5px;
+  color: var(--color-texto-secundario);
+  overflow-wrap: break-word;
+}
+.mesa-tarj-mv {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  font-size: 13.5px;
+  color: var(--color-texto-secundario);
+}
+.mesa-tarj-mv svg {
+  flex: none;
+  margin-top: 3px;
+}
+.mesa-tarj-acs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+/* ── barra del centro: un renglón (el selector de vistas baja solo en anchos chicos) ── */
+.mesa-ct {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  padding: 6px 12px;
+  flex: none;
+  min-width: 0;
+}
+.mesa-ct-a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  white-space: nowrap;
+}
+.mesa-ct-b {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  min-width: 0;
+}
+.mesa-ct-t {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.022em;
+  white-space: nowrap;
+}
+.mesa-nav {
+  display: flex;
+  gap: 0;
+}
+.mesa-libres {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--mesa-verde-suave2);
+  color: var(--mesa-verde);
+  font-weight: 600;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.mesa-libres b {
+  font-size: 14.5px;
+  font-variant-numeric: tabular-nums;
+}
+.mesa-porturno {
+  display: inline-flex;
+  gap: 10px;
+  font-size: 12.5px;
+  color: var(--color-texto-terciario);
+  white-space: nowrap;
+}
+.mesa-porturno b {
+  color: var(--color-texto);
+  font-variant-numeric: tabular-nums;
+  margin-left: 2px;
+}
+@container mesa-cen (max-width: 1100px) {
+  .mesa-porturno {
+    display: none;
+  }
+}
+/* Plegable o tableta: la cola se abre desde aquí, como hoja desde abajo. */
+.mesa-colas-b {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 6px 0 10px;
+  border-radius: 10px;
+  background: var(--color-relleno);
+  color: var(--color-acento);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: transform var(--duracion-instante) var(--mesa-salida);
+}
+.mesa-colas-b:active {
+  transform: scale(0.96);
+}
+.mesa-colas-b .mesa-cnt {
+  min-width: 22px;
+  height: 22px;
+  font-size: 12px;
+  background: var(--color-superficie);
+}
+.mesa-seg {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--color-relleno);
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+.mesa-seg button {
+  min-height: 30px;
+  padding: 0 11px;
+  border-radius: 9px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--color-texto-secundario);
+  white-space: nowrap;
+  transition:
+    background-color var(--duracion-rapida),
+    color var(--duracion-rapida);
+}
+.mesa-seg button[aria-pressed="true"] {
+  background: var(--color-superficie-elevada);
+  color: var(--color-texto);
+  font-weight: 600;
+  box-shadow: var(--shadow-sutil);
+}
+.mesa-dias {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px;
+  margin: 0 0 8px;
+  border-radius: 12px;
+  background: var(--color-relleno);
+  max-width: 100%;
+}
+.mesa-dias button {
+  min-height: 30px;
+  padding: 0 11px;
+  border-radius: 9px;
+  font-size: 14px;
+  color: var(--color-texto-secundario);
+  white-space: nowrap;
+}
+.mesa-dias button b {
+  color: var(--mesa-verde);
+  font-variant-numeric: tabular-nums;
+  margin-left: 2px;
+}
+.mesa-dias button b[data-cero] {
+  color: var(--color-texto-terciario);
+}
+.mesa-dias button[aria-pressed="true"] {
+  background: var(--color-superficie-elevada);
+  color: var(--color-texto);
+  font-weight: 600;
+  box-shadow: var(--shadow-sutil);
+}
+
+/* franja de «toca un espacio» y del borrador */
+.mesa-banda {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin: 0 12px 6px;
+  padding: 3px 4px 3px 12px;
+  border-radius: 12px;
+  background: var(--color-acento-suave);
+  color: var(--color-texto);
+  font-size: 14px;
+  flex: none;
+  animation: mesa-entra var(--duracion-media) var(--mesa-salida) both;
+}
+.mesa-banda[data-borrador] {
+  background: var(--color-naranja-suave);
+}
+.mesa-banda-t {
+  flex: 1 1 220px;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.mesa-banda-t .mesa-chip {
+  font-size: 12.5px;
+}
+.mesa-banda-punto {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--color-naranja);
+}
+@keyframes mesa-entra {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+/* ── lienzo: desplazamiento propio (la página no se mueve de lado) ── */
+.mesa-lienzo {
+  /* Canal a la izquierda y columna de salas de Semana (la rejilla y el desplazamiento por días). */
+  --mesa-g: 8px;
+  --mesa-sw: 108px;
+  /* Lo fijo a la izquierda (canal + salas): ahí empieza el borde que desplaza al arrastrar. */
+  --ms-fija: 116px;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  padding: 0 12px 12px;
+}
+.mesa[data-modo-panel="hoja"] .mesa-lienzo {
+  --mesa-sw: 100px;
+  --ms-fija: 108px;
+}
+.mesa .mesa-lienzo[data-vista="dia"] {
+  --ms-fija: 132px;
+}
+/* Mientras se arrastra, el imán de los días no pelea con el desplazamiento del borde. */
+body[data-ms-arrastrando] .mesa-lienzo {
+  scroll-snap-type: none;
+}
+/* Semana: se desplaza de lado por días enteros (se detiene al inicio de cada día). */
+.mesa-lienzo[data-vista="semana"] {
+  padding-left: 0;
+  scroll-snap-type: x mandatory;
+  scroll-padding-left: calc(var(--mesa-g) + var(--mesa-sw));
+}
+
+/* ── rejilla ── */
+.mesa-rej {
+  /* --mesa-tw sale del ancho visible (días enteros); este es el de antes de medir. */
+  --mesa-tw: 160px;
+  /* Con menos de 150 px no se leen horas, paciente y procedimiento: antes caben menos días. */
+  --mesa-tw-min: 150px;
+  /* Con un solo día a la vista, sus turnos llenan el ancho: nunca asoma cortado el siguiente. */
+  --mesa-tw-max: 305px;
+  --mesa-bh: 58px;
+  --mesa-gb: 6px;
+  --mesa-cp: 8px;
+  --mesa-dg: 10px;
+  --mesa-h1: 46px;
+  --mesa-h2: 28px;
+  --mesa-fs: 13px;
+  display: grid;
+  width: max-content;
+  grid-template-rows: var(--mesa-h1) var(--mesa-h2);
+  grid-auto-rows: auto;
+  position: relative;
+  isolation: isolate;
+}
+.mesa-rej[data-grande] {
+  /* Día: tres turnos de ≥ 160 px que crecen con el ancho, hasta 1400. */
+  --mesa-g: 0px;
+  --mesa-sw: 132px;
+  --mesa-tw: 160px;
+  --mesa-bh: 56px;
+  --mesa-cp: 12px;
+  --mesa-gb: 8px;
+  --mesa-h1: 64px;
+  --mesa-h2: 58px;
+  --mesa-fs: 16px;
+  width: 100%;
+  min-width: min-content;
+  max-width: 1400px;
+  background: var(--color-superficie);
+  border-radius: 22px;
+  box-shadow: var(--mesa-canto);
+}
+.mesa-tarjeta {
+  background: var(--color-superficie);
+  border-radius: 22px;
+  box-shadow: var(--mesa-canto);
+  z-index: -1;
+}
+.mesa-tarjeta[data-salas] {
+  position: sticky;
+  left: 0;
+  z-index: 3;
+}
+/* Semana: la columna de salas deja un canal a su izquierda (lo que pasa por debajo no asoma) y
+   cada día se detiene al inicio al desplazar. */
+.mesa-rej:not([data-grande]) :is(.mesa-tarjeta[data-salas], .mesa-esq, .mesa-rl) {
+  margin-left: var(--mesa-g);
+  left: var(--mesa-g);
+}
+.mesa-canal {
+  position: sticky;
+  left: 0;
+  z-index: 9;
+  width: var(--mesa-g);
+  justify-self: start;
+  background: var(--color-fondo);
+}
+.mesa-rej:not([data-grande]) .mesa-tarjeta:not([data-salas]) {
+  scroll-snap-align: start;
+  scroll-margin-left: var(--mesa-dg);
+}
+.mesa-rej[data-grande] .mesa-tarjeta {
+  display: none;
+}
+.mesa-esq {
+  position: sticky;
+  left: 0;
+  top: 0;
+  z-index: 7;
+  background: var(--color-superficie);
+  border-radius: 22px 22px 0 0;
+}
+.mesa-esq[data-dos] {
+  top: var(--mesa-h1);
+  border-radius: 0;
+  border-bottom: 0.5px solid var(--mesa-sepa);
+}
+.mesa-hd {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  padding: 0 12px;
+  background: var(--color-superficie);
+  border-radius: 22px 22px 0 0;
+  border-bottom: 0.5px solid var(--mesa-sepa2);
+  text-align: left;
+  white-space: nowrap;
+  min-width: 0;
+  transition: background-color var(--duracion-rapida);
+}
+@media (hover: hover) {
+  button.mesa-hd:hover {
+    background: color-mix(in srgb, var(--color-superficie) 94%, var(--color-texto));
+  }
+}
+.mesa-hd-l1 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+button.mesa-hd {
+  container-type: inline-size;
+}
+/* Encabezado de día de Semana: día, jornada y libres en una línea si cabe; si no, en dos. */
+.mesa-hd-in {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "dn lb" "sb sb";
+  align-items: baseline;
+  gap: 0 8px;
+}
+.mesa-hd-in .mesa-hd-dn {
+  grid-area: dn;
+}
+.mesa-hd-in .mesa-hd-sb {
+  grid-area: sb;
+}
+.mesa-hd-in .mesa-hd-lb {
+  grid-area: lb;
+}
+@container (min-width: 290px) {
+  .mesa-hd-in {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "dn sb lb";
+  }
+}
+.mesa-hd-dn {
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+.mesa-hd[data-hoy] .mesa-hd-dn {
+  color: var(--color-acento);
+}
+.mesa-hd-lb {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--mesa-verde);
+  font-variant-numeric: tabular-nums;
+}
+.mesa-hd-lb[data-cero] {
+  color: var(--color-texto-terciario);
+}
+.mesa-hd-sb {
+  font-size: 12.5px;
+  color: var(--color-texto-terciario);
+  white-space: nowrap;
+}
+.mesa-hd[data-grande] {
+  z-index: 8;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 18px;
+  border-radius: 22px 22px 0 0;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+.mesa-hd[data-grande] .mesa-hd-l1 {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 10px;
+}
+.mesa-hd[data-grande] .mesa-hd-dn {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+.mesa-hd-res {
+  display: flex;
+  gap: 10px;
+}
+.mesa-pildora {
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: var(--color-relleno);
+  color: var(--color-texto-secundario);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.mesa-pildora b {
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.mesa-pildora[data-verde] {
+  background: var(--mesa-verde-suave2);
+  color: var(--mesa-verde);
+}
+.mesa-ht {
+  position: sticky;
+  top: var(--mesa-h1);
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 var(--mesa-cp);
+  background: var(--color-superficie);
+  border-bottom: 0.5px solid var(--mesa-sepa);
+  font-size: 11.5px;
+  color: var(--color-texto-terciario);
+  white-space: nowrap;
+  min-width: 0;
+}
+.mesa-ht b {
+  font-weight: 650;
+  color: var(--color-texto-secundario);
+}
+.mesa-ht span {
+  font-variant-numeric: tabular-nums;
+}
+.mesa-ht[data-sep] {
+  box-shadow: inset 1px 0 0 var(--mesa-division);
+}
+.mesa-ht[data-grande] {
+  justify-content: space-between;
+  padding: 0 calc(var(--mesa-cp) + 6px);
+}
+.mesa-ht-tn {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.mesa-ht-tn b {
+  font-size: 15px;
+  color: var(--color-texto);
+}
+.mesa-ht-tn span {
+  font-size: 14px;
+}
+.mesa-ht-lt {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--mesa-verde);
+}
+.mesa-ht-lt[data-cero] {
+  color: var(--color-texto-terciario);
+}
+.mesa-rl {
+  position: sticky;
+  left: 0;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: calc(var(--mesa-cp) + 6px) 8px 8px 12px;
+  background: var(--color-superficie);
+  min-width: 0;
+}
+.mesa-rl b {
+  /* Nombre completo: salta por palabra y la franja de la sala crece; los espacios siguen arriba. */
+  display: block;
+  max-width: 100%;
+  font-size: 14.5px;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  overflow-wrap: break-word;
+  hyphens: manual;
+  line-height: 1.25;
+}
+.mesa-rl[data-franja] {
+  background: color-mix(in srgb, var(--color-superficie) 97%, var(--color-texto));
+}
+.mesa-rl-lb {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--mesa-verde);
+}
+.mesa-rl-lb[data-cero] {
+  color: var(--color-texto-terciario);
+}
+.mesa-rl-solo {
+  font-size: 11.5px;
+  color: var(--color-texto-terciario);
+}
+.mesa-rl[data-grande] .mesa-rl-solo {
+  margin-top: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--color-relleno);
+  font-weight: 600;
+  color: var(--color-texto-secundario);
+}
+.mesa-rl[data-grande] b {
+  display: block;
+  font-size: 17px;
+}
+.mesa-tu {
+  display: grid;
+  grid-template-rows: repeat(var(--ne, 2), minmax(var(--mesa-bh), auto));
+  row-gap: var(--mesa-gb);
+  align-content: start;
+  padding: var(--mesa-cp);
+  min-width: 0;
+}
+.mesa-tu[data-franja] {
+  background: var(--mesa-tinte);
+}
+.mesa-tu[data-sep] {
+  box-shadow: inset 1px 0 0 var(--mesa-division);
+}
+:is(.mesa-rl, .mesa-tu)[data-division] {
+  border-top: 1px solid var(--mesa-division);
+}
+/* Día: la columna de salas también se separa del primer turno, y el encabezado de la rejilla. */
+.mesa-rl[data-grande] {
+  border-right: 1px solid var(--mesa-division);
+}
+.mesa-rej[data-grande] :is(.mesa-ht, .mesa-esq[data-dos]) {
+  border-bottom: 1px solid var(--mesa-division);
+}
+.mesa-rej[data-grande] .mesa-esq[data-dos] {
+  border-right: 1px solid var(--mesa-division);
+}
+.mesa-cel {
+  display: grid;
+  min-width: 0;
+  border-radius: 9px;
+}
+
+/* ── el espacio ── */
+.mesa-bl {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  border-radius: 9px;
+  font-size: var(--mesa-fs, 13px);
+  font-weight: 650;
+  line-height: 1.1;
+  transition:
+    transform var(--duracion-instante) var(--mesa-salida),
+    background-color var(--duracion-rapida),
+    box-shadow var(--duracion-rapida),
+    opacity var(--duracion-media);
+}
+.mesa-bl:focus-visible {
+  outline: 2px solid var(--color-foco);
+  outline-offset: 2px;
+}
+button.mesa-bl:active {
+  transform: scale(0.97);
+}
+.mesa-bl[data-grande] {
+  border-radius: 13px;
+  place-items: center start;
+  justify-content: flex-start;
+}
+.mesa-bl[data-libre] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--mesa-verde);
+  background: var(--mesa-verde-suave);
+  box-shadow: inset 0 0 0 1px var(--mesa-verde-linea);
+}
+/* «Libre · quedan 4 h 30» salta de renglón en columnas angostas (plegable), nunca se sale. */
+.mesa-bl[data-grande] :is(.mesa-bl-lt, .mesa-bl-sub:not([data-partible])) {
+  min-width: 0;
+  white-space: normal;
+  text-align: left;
+  line-height: 1.2;
+}
+.mesa-bl[data-libre][data-grande] {
+  justify-content: flex-start;
+  padding-left: 18px;
+  background: transparent;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mesa-verde) 32%, transparent);
+}
+.mesa-bl-lt {
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+@media (hover: hover) {
+  button.mesa-bl[data-libre]:hover {
+    background: var(--mesa-verde-suave2);
+    box-shadow: inset 0 0 0 1.25px var(--mesa-verde);
+  }
+}
+/* Libre que quien mira no toma (junta, lectura, apoyo): sigue viéndose libre, sin «+». */
+.mesa-bl[data-libre][data-tenue] {
+  background: color-mix(in srgb, var(--mesa-verde-suave) 55%, transparent);
+  box-shadow: inset 0 0 0 1px var(--mesa-verde-linea);
+  color: var(--mesa-verde);
+  cursor: default;
+}
+.mesa-bl[data-libre][data-tenue][data-pasado] {
+  opacity: 0.55;
+}
+/* S4 · sala propia en la mesa: libre con candado y las siglas del dueño (sin «+»); prestado u
+   ofrecido con su marca discreta. El dueño toca y va a «Mi servicio». */
+.mesa-bl[data-libre] .mesa-bl-lt[data-marca] {
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+.mesa-bl[data-libre][data-grande] .mesa-bl-lt[data-marca] {
+  font-size: 14px;
+}
+.mesa-bl[data-libre][data-tenue][data-propia] {
+  gap: 4px;
+  background: light-dark(#fff, rgb(255 255 255 / 0.03));
+  box-shadow: inset 0 0 0 1px var(--color-gris-borde);
+  color: var(--color-texto-secundario);
+}
+.mesa-bl[data-libre][data-tenue][data-prestado],
+.mesa-bl[data-libre][data-tenue][data-ofrecido]:not([data-propia]) {
+  background: transparent;
+}
+a.mesa-bl[data-mi-servicio] {
+  cursor: pointer;
+  text-decoration: none;
+}
+@media (hover: hover) {
+  a.mesa-bl[data-mi-servicio]:hover {
+    box-shadow: inset 0 0 0 1.25px var(--color-acento);
+    color: var(--color-acento);
+  }
+}
+a.mesa-bl[data-mi-servicio]:active {
+  transform: scale(0.97);
+}
+.mesa-bl[data-sin] {
+  background: light-dark(rgb(0 0 0 / 0.035), rgb(255 255 255 / 0.045));
+  color: var(--color-texto-terciario);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.mesa-bl[data-sin][data-grande] {
+  place-items: center;
+  justify-content: center;
+  font-size: 14px;
+}
+.mesa-bl[data-bloqueo] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: repeating-linear-gradient(135deg, var(--color-relleno) 0 6px, transparent 6px 10px);
+  box-shadow: inset 0 0 0 1px var(--color-gris-borde);
+  color: var(--color-texto-secundario);
+}
+/* El lugar que dejó un movimiento por autorizar: color de su servicio, atenuado, aro ámbar, candado. */
+.mesa-bl[data-bloqueo][data-con-servicio] {
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--mesa-solido, var(--mesa-serv)) 55%, var(--color-superficie));
+  color: #fff;
+  box-shadow:
+    0 0 0 2px var(--color-superficie),
+    0 0 0 3.5px var(--mesa-ambar, #f59e0b);
+}
+.mesa-bl[data-bloqueo][data-grande] .mesa-bl-ctr {
+  padding-block: 8px;
+}
+.mesa-bl[data-bloqueo] .mesa-bl-ab {
+  gap: 4px;
+}
+/* El número de compromisos de la cirugía: abajo a la derecha del chip. */
+.mesa-bl-comp {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+}
+.mesa-bl[data-grande] .mesa-bl-comp {
+  right: 9px;
+  bottom: 8px;
+}
+.mesa-bl[data-chip],
+.mesa-bl[data-estado="borrador"] {
+  background: var(--mesa-solido, var(--mesa-serv));
+  color: #fff;
+}
+.mesa-bl[data-estado="apartado"] {
+  box-shadow:
+    inset 0 0 0 2px var(--mesa-serv),
+    inset 0 0 0 3.5px light-dark(rgb(255 255 255 / 0.8), rgb(0 0 0 / 0.55));
+}
+.mesa-bl[data-estado="propuesto"] {
+  outline: 2px dashed var(--mesa-serv);
+  outline-offset: 2px;
+}
+.mesa-bl[data-estado="por_autorizar"] {
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--mesa-solido, var(--mesa-serv)) 0 7px,
+    color-mix(in srgb, var(--mesa-solido, var(--mesa-serv)) 84%, light-dark(#fff, #000)) 7px 10px
+  );
+  box-shadow:
+    0 0 0 2px var(--color-superficie),
+    0 0 0 3.5px var(--color-naranja);
+}
+.mesa-bl[data-estado="borrador"] {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--mesa-solido, var(--mesa-serv)) 0 6px,
+    color-mix(in srgb, var(--mesa-solido, var(--mesa-serv)) 78%, #000) 6px 8px
+  );
+  outline: 1.5px dashed color-mix(in srgb, var(--mesa-serv) 60%, var(--color-superficie));
+  outline-offset: 1.5px;
+}
+.mesa-bl[data-desacuerdo] {
+  box-shadow:
+    0 0 0 2px var(--color-superficie),
+    0 0 0 3.5px var(--color-naranja);
+}
+.mesa-bl-ctr {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0 8px;
+  overflow: hidden;
+}
+/* La cirugía en Semana: siglas, horas y paciente, y el procedimiento completo, desde arriba. */
+.mesa-bl[data-chip] .mesa-bl-ctr {
+  align-items: flex-start;
+  padding-block: 7px;
+  text-align: left;
+}
+.mesa-bl[data-chip]:not([data-grande]) {
+  place-items: start;
+}
+.mesa-bl[data-chip][data-grande] .mesa-bl-ctr {
+  padding-block: 11px;
+}
+.mesa-bl[data-chip][data-chip]:has(.mesa-bl-comp) .mesa-bl-ctr {
+  padding-bottom: 24px;
+}
+.mesa-bl-proc {
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.25;
+  overflow-wrap: break-word;
+  max-width: 100%;
+}
+.mesa-bl[data-grande] .mesa-bl-proc {
+  font-size: 14px;
+}
+.mesa-bl[data-chip]:not([data-grande]) .mesa-bl-sub {
+  font-size: 12.5px;
+  font-weight: 600;
+  opacity: 1;
+}
+.mesa-bl[data-grande] .mesa-bl-ctr {
+  align-items: flex-start;
+  padding: 0 16px;
+  gap: 4px;
+}
+.mesa-bl-ab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  font-weight: 700;
+}
+.mesa-bl-sub[data-partible] {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 4px;
+  line-height: 1.15;
+}
+.mesa-bl-sub {
+  font-size: 13.5px;
+  font-weight: 500;
+  opacity: 0.9;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.mesa-bl[data-grande]:has(.mesa-bl-ic) {
+  grid-template-columns: auto minmax(0, 1fr);
+  padding-left: 10px;
+}
+.mesa-bl[data-grande]:has(.mesa-bl-ic) .mesa-bl-ctr {
+  padding-inline: 10px 12px;
+}
+.mesa-bl-ic {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  background: light-dark(rgb(255 255 255 / 0.18), rgb(0 0 0 / 0.12));
+}
+.mesa-mk {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: flex;
+  gap: 3px;
+  align-items: center;
+}
+.mesa-bl[data-grande] .mesa-mk {
+  top: 8px;
+  right: 9px;
+}
+.mesa-mk-punto {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #ff9500;
+  box-shadow: 0 0 0 1.5px light-dark(#fff, #1c1c1e);
+}
+.mesa-mk-letra,
+.mesa-mk-candado,
+.mesa-mk-reloj {
+  display: inline-grid;
+  place-items: center;
+  min-width: 13px;
+  height: 13px;
+  padding: 0 2px;
+  border-radius: 4px;
+  background: light-dark(#fff, #1c1c1e);
+  color: light-dark(#1c1c1e, #fff);
+  font-style: normal;
+  font-size: 9.5px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+/* La que se puede arrastrar: sin menú del navegador ni selección al mantener el dedo. */
+.mesa-bl[data-ms-arrastrable] {
+  cursor: grab;
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+body[data-ms-arrastrando] .mesa .mesa-bl {
+  cursor: grabbing;
+}
+.mesa .mesa-bl[data-moviendo] {
+  opacity: 0.35;
+}
+
+/* colocar: lo que cabe resaltado, lo demás atenuado */
+.mesa[data-sosteniendo] .mesa-bl[data-chip],
+.mesa[data-sosteniendo] .mesa-bl[data-cabe="no"],
+.mesa[data-sosteniendo] .mesa-bl[data-tenue] {
+  opacity: 0.3;
+}
+.mesa-bl[data-libre][data-cabe="si"],
+.mesa-bl[data-libre][data-grande][data-cabe="si"] {
+  background: var(--color-acento-suave);
+  color: var(--color-acento);
+  box-shadow: inset 0 0 0 1.5px var(--color-acento);
+}
+.mesa-bl[data-libre][data-cabe="forzar"],
+.mesa-bl[data-libre][data-grande][data-cabe="forzar"] {
+  background: var(--color-naranja-suave);
+  color: var(--color-naranja-texto);
+  box-shadow: inset 0 0 0 1.5px var(--color-naranja-borde);
+}
+.mesa-bl[data-atenuado]:not(:focus-visible) {
+  opacity: 0.3;
+}
+.mesa[data-sosteniendo] .mesa-bl[data-atenuado] {
+  opacity: 0.3;
+}
+
+/* ── día: fuera de turno ── */
+.mesa-fuera {
+  margin-top: 16px;
+  max-width: 1400px;
+  background: var(--color-superficie);
+  border-radius: 22px;
+  padding: 14px;
+  box-shadow: var(--mesa-canto);
+}
+.mesa-fuera h3 {
+  font-size: 15px;
+  font-weight: 650;
+  margin: 0 4px 8px;
+}
+.mesa-fila {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px;
+  border-radius: 10px;
+  text-align: left;
+}
+.mesa-fila-t {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.mesa-fila-t small {
+  color: var(--color-texto-secundario);
+}
+.mesa-chip-mini {
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--mesa-solido, var(--mesa-serv));
+  color: #fff;
+  font-weight: 700;
+  font-size: 12.5px;
+}
+
+/* ── mes ── */
+.mesa-mes {
+  display: grid;
+  grid-template-columns: minmax(96px, 140px) repeat(7, minmax(0, 1fr));
+  background: var(--color-superficie);
+  border-radius: 22px;
+  box-shadow: var(--mesa-canto);
+  min-width: 600px;
+}
+.mesa-mes-h:first-child {
+  border-top-left-radius: 22px;
+}
+.mesa-mes-h:nth-child(8) {
+  border-top-right-radius: 22px;
+}
+.mesa-mes-h {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 8px 12px 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--color-texto-terciario);
+  background: var(--color-superficie);
+  border-bottom: 0.5px solid var(--mesa-sepa);
+}
+.mesa-msem {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 10px 10px 10px 14px;
+  text-align: left;
+  border-top: 0.5px solid var(--mesa-sepa2);
+  min-width: 0;
+}
+.mesa-msem > b {
+  font-size: 14.5px;
+  font-weight: 600;
+}
+.mesa-msem span {
+  font-size: 13px;
+  color: var(--color-texto-terciario);
+}
+.mesa-msem span b {
+  color: var(--mesa-verde);
+}
+.mesa-msem em {
+  font-style: normal;
+  margin-top: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-acento);
+  background: var(--color-acento-suave);
+}
+.mesa-msem[data-junta],
+.mesa-mdia[data-junta] {
+  background: color-mix(in srgb, var(--color-acento) 5%, var(--color-superficie));
+}
+.mesa-mdia {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 88px;
+  min-width: 0;
+  padding: 8px 10px 10px;
+  text-align: left;
+  border-top: 0.5px solid var(--mesa-sepa2);
+  box-shadow: inset 0.5px 0 0 var(--mesa-sepa2);
+  transition:
+    background-color var(--duracion-rapida),
+    transform var(--duracion-instante) var(--mesa-salida);
+}
+button.mesa-mdia:active {
+  transform: scale(0.98);
+}
+.mesa-mdia[data-finde] {
+  background: var(--mesa-tinte);
+}
+.mesa-mdia[data-otro] {
+  background: transparent;
+}
+.mesa-mdia-f {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-texto-secundario);
+}
+.mesa-mdia-f b {
+  display: inline-grid;
+  place-items: center;
+  min-width: 26px;
+  height: 26px;
+  border-radius: 13px;
+  margin-left: -6px;
+  font-variant-numeric: tabular-nums;
+}
+.mesa-mdia[data-hoy] .mesa-mdia-f b {
+  background: var(--color-acento-solido);
+  color: var(--color-sobre-acento);
+}
+.mesa-mdia-f span {
+  font-size: 11px;
+  color: var(--color-texto-terciario);
+}
+.mesa-mdia-nb {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.mesa-mdia-nb b {
+  font-size: 23px;
+  line-height: 1;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  color: var(--mesa-verde);
+  font-variant-numeric: tabular-nums;
+}
+.mesa-mdia-nb b[data-cero],
+.mesa-mdia[data-pasado] .mesa-mdia-nb b {
+  color: var(--color-texto-terciario);
+}
+.mesa-mdia-nb span {
+  font-size: 13px;
+  color: var(--color-texto-terciario);
+}
+.mesa-mdia-barra {
+  display: flex;
+  gap: 2px;
+  height: 6px;
+  margin-top: auto;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.mesa-mdia-barra i {
+  display: block;
+  min-width: 3px;
+  background: var(--mesa-serv);
+}
+.mesa-mdia-barra i[data-libre] {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--mesa-verde-linea);
+  border-radius: 3px;
+}
+.mesa-mdia[data-pasado] .mesa-mdia-barra {
+  opacity: 0.45;
+}
+
+/* ── todos y equilibrio ── */
+.mesa-todos-marco {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.mesa-todos-equi {
+  max-width: 1000px;
+  background: var(--color-superficie);
+  border-radius: 22px;
+  box-shadow: var(--mesa-canto);
+  padding: 4px 6px;
+}
+.mesa-todos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 12px;
+}
+.mesa-tcol {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 18px;
+  border-radius: 22px;
+  background: var(--color-superficie);
+  box-shadow: var(--mesa-canto);
+  min-width: 0;
+}
+.mesa-tcol h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 6px 8px;
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  overflow-wrap: break-word;
+}
+.mesa-tcol h3 .mesa-chip {
+  font-size: 13px;
+  margin-top: 2px;
+}
+.mesa-tcol-big {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.mesa-tcol-big b {
+  font-size: 40px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+.mesa-tcol-big span {
+  font-size: 17px;
+  color: var(--color-texto-secundario);
+}
+.mesa-tcol-l {
+  display: flex;
+  justify-content: space-between;
+  font-size: 15px;
+  color: var(--color-texto-secundario);
+}
+.mesa-tcol-l b {
+  color: var(--color-texto);
+}
+.mesa-tcol-dias {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  height: 64px;
+  align-items: end;
+}
+.mesa-tcol-dias span {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: stretch;
+  height: 100%;
+  gap: 4px;
+}
+.mesa-tcol-dias i {
+  display: block;
+  min-height: 2px;
+  border-radius: 3px 3px 1px 1px;
+  background: var(--mesa-serv);
+}
+.mesa-tcol-dias small {
+  text-align: center;
+  font-size: 11px;
+  color: var(--color-texto-terciario);
+}
+.mesa-tcol-lst {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 15px;
+}
+.mesa-tcol-lst div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.mesa-tcol-lst dt {
+  color: var(--color-texto-secundario);
+}
+.mesa-tcol-lst dd {
+  font-weight: 650;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.mesa-tcol-lst dd[data-aviso] {
+  color: var(--color-naranja-texto);
+}
+.mesa-equi {
+  display: flex;
+  flex-direction: column;
+  padding: 10px 6px 6px;
+}
+.mesa-panel .mesa-equi {
+  margin: 4px 2px 0;
+  border-radius: 16px;
+  background: var(--color-superficie-hundida);
+}
+.mesa-equi-h {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 2px 8px 8px;
+}
+.mesa-equi-h > b {
+  font-size: 17px;
+  font-weight: 650;
+}
+.mesa-equi-h .mesa-seg button {
+  min-height: 30px;
+  font-size: 14px;
+  padding: 0 10px;
+}
+.mesa-equi-ley {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  padding: 0 8px 6px;
+  font-size: 13px;
+  color: var(--color-texto-secundario);
+}
+.mesa-equi-ley i {
+  display: inline-block;
+  width: 14px;
+  height: 6px;
+  border-radius: 3px;
+  margin-right: 6px;
+  vertical-align: middle;
+  background: var(--color-texto-secundario);
+}
+.mesa-equi-ley i[data-k="2"] {
+  background: var(--color-relleno-fuerte);
+}
+.mesa-equi-f {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 8px;
+  border-radius: 12px;
+  text-align: left;
+  transition: background-color var(--duracion-rapida);
+}
+.mesa-equi-f + .mesa-equi-f {
+  border-top: 0.5px solid var(--mesa-sepa2);
+}
+.mesa-equi-f[aria-pressed="true"] {
+  background: var(--color-acento-suave);
+}
+.mesa-equi-f .mesa-chip {
+  font-size: 14px;
+  padding: 3px 8px;
+}
+.mesa-equi-b {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+.mesa-equi-b > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.mesa-equi-b i {
+  display: block;
+  height: 7px;
+  min-width: 4px;
+  border-radius: 4px;
+  background: var(--mesa-serv);
+  flex: none;
+  max-width: calc(100% - 44px);
+}
+.mesa-equi-b [data-b="2"] i {
+  height: 5px;
+  background: var(--color-relleno-fuerte);
+}
+.mesa-equi-b b {
+  font-size: 14px;
+  font-weight: 650;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.mesa-equi-b [data-b="2"] b {
+  font-weight: 500;
+  color: var(--color-texto-secundario);
+}
+.mesa-equi-n {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 0 4px;
+  align-items: baseline;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.mesa-equi-n b {
+  font-size: 17px;
+}
+.mesa-equi-n small {
+  font-size: 13px;
+  color: var(--color-texto-secundario);
+  text-align: left;
+}
+.mesa-equi-pie {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 8px 4px;
+  margin-top: 4px;
+  border-top: 0.5px solid var(--mesa-sepa);
+  font-size: 14px;
+  color: var(--color-texto-secundario);
+}
+.mesa-equi-pie b {
+  color: var(--color-texto);
+}
+.mesa-equi-pie b[data-verde] {
+  color: var(--mesa-verde);
+}
+
+/* ── hojas (cola, ficha, pedir, leyenda) ── */
+.mesa-hoja {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 2px 4px 8px;
+  font-size: 15px;
+}
+.mesa-hoja .mesa-chip {
+  font-size: 13px;
+}
+.mesa-opfull {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--color-superficie-hundida);
+}
+.mesa-prev {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 48px;
+  height: 34px;
+  flex: none;
+}
+.mesa-prev i {
+  flex: 1;
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 1px var(--mesa-verde-linea, rgb(27 122 52 / 0.42));
+  transition: background-color var(--duracion-media);
+}
+.mesa-prev[data-completo] {
+  gap: 0;
+}
+.mesa-prev[data-completo] i {
+  background: var(--color-acento-solido);
+  box-shadow: none;
+  border-radius: 0;
+}
+.mesa-prev[data-completo] i:first-child {
+  border-radius: 6px 6px 0 0;
+}
+.mesa-prev[data-completo] i:last-child {
+  border-radius: 0 0 6px 6px;
+}
+/* El icono chico (botón «Turno completo»): los cuadros del turno que se funden. */
+.mesa-prev[data-chico] {
+  width: 18px;
+  height: 16px;
+  gap: 2px;
+}
+.mesa-prev[data-chico] i {
+  border-radius: 3px;
+}
+.mesa-prev[data-chico][data-completo] {
+  gap: 0;
+}
+.mesa-prev[data-chico][data-completo] i:first-child {
+  border-radius: 4px 4px 0 0;
+}
+.mesa-prev[data-chico][data-completo] i:last-child {
+  border-radius: 0 0 4px 4px;
+}
+/* «Turno completo» compacto: una píldora que se prende (mismo lugar en hoja, detalle, aviso y ficha). */
+.mesa-tc {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 32px;
+  padding: 0 12px 0 9px;
+  border-radius: 999px;
+  background: var(--color-relleno);
+  color: var(--color-texto);
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  flex: none;
+  transition:
+    background-color var(--duracion-rapida),
+    transform var(--duracion-rapida) var(--ease-resorte);
+}
+.mesa-tc[aria-checked="true"] {
+  background: var(--color-acento-suave);
+  color: var(--color-acento);
+}
+.mesa-tc:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.mesa-tc:disabled {
+  opacity: 0.5;
+}
+.mesa-tc:focus-visible {
+  outline: 3px solid var(--color-foco);
+  outline-offset: 2px;
+}
+.mesa-ts {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+.mesa-quedan {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14.5px;
+  color: var(--color-texto-secundario);
+}
+.mesa-quedan b {
+  color: var(--color-texto);
+}
+.mesa-eli-lista {
+  display: flex;
+  flex-direction: column;
+}
+.mesa-eli {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 6px;
+  border-radius: 12px;
+}
+.mesa-eli + .mesa-eli {
+  border-top: 0.5px solid var(--mesa-sepa2);
+  border-radius: 0;
+}
+.mesa-eli-t {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  text-align: left;
+  border-radius: 8px;
+}
+.mesa-eli-t:disabled {
+  cursor: not-allowed;
+}
+.mesa-eli[data-tono="no"] .mesa-eli-n1,
+.mesa-eli[data-tono="no"] .mesa-eli-n2 {
+  color: var(--color-texto-terciario);
+}
+@media (hover: hover) {
+  .mesa-eli:has(.mesa-eli-t:enabled:hover) {
+    background: var(--color-relleno-suave);
+  }
+}
+.mesa-eli-n1 {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  font-size: 16px;
+  font-weight: 650;
+}
+.mesa-eli-n2 {
+  font-size: 14.5px;
+  color: var(--color-texto-secundario);
+  overflow-wrap: break-word;
+}
+.mesa-eli-n3 {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.mesa-eli-n3 svg {
+  flex: none;
+  margin-top: 2px;
+}
+.mesa-eli-n3[data-tono="ok"] {
+  color: var(--color-verde-texto);
+}
+.mesa-eli-n3[data-tono="aviso"] {
+  color: var(--color-naranja-texto);
+}
+.mesa-eli-n3[data-tono="no"] {
+  color: var(--color-rojo-texto);
+}
+/* S4 · cuándo subió a la cola (marca de fecha). */
+.mesa-eli-n4 {
+  font-size: 12.5px;
+  color: var(--color-texto-terciario);
+  font-variant-numeric: tabular-nums;
+}
+/* S4 · «Prestado por TyO» arriba de la hoja del «+». */
+.mesa-nota[data-hoja-prestado] {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--mesa-verde-suave);
+  color: var(--mesa-verde);
+  font-weight: 600;
+}
+.mesa-nota[data-hoja-prestado] svg {
+  flex: none;
+}
+.mesa-eli-du {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--color-texto-secundario);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.mesa-enlace {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--color-acento);
+  min-height: 32px;
+}
+.mesa-paso {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px;
+  border-radius: 10px;
+  background: var(--color-relleno);
+}
+.mesa-paso button {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  color: var(--color-acento);
+}
+.mesa-paso button:disabled {
+  color: var(--color-texto-cuaternario);
+}
+.mesa-paso b {
+  min-width: 52px;
+  text-align: center;
+  font-size: 14.5px;
+  color: var(--color-texto);
+}
+.mesa-ficha-tit {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.mesa-ficha-tit .mesa-chip {
+  flex: none;
+  font-size: 14px;
+  padding: 3px 8px;
+  margin-top: 3px;
+}
+.mesa-dl {
+  display: grid;
+  grid-template-columns: minmax(110px, auto) minmax(0, 1fr);
+  gap: 10px 16px;
+  font-size: 15.5px;
+}
+.mesa-dl dt {
+  color: var(--color-texto-secundario);
+  font-weight: 500;
+}
+.mesa-dl dd {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.mesa-dd-nota {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--color-texto-terciario);
+}
+.mesa-dd-no {
+  color: var(--color-rojo-texto);
+}
+.mesa-dur-edita {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.mesa-avisos h3,
+.mesa-ficha-comp h3 {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--color-texto-secundario);
+  margin: 4px 0 6px;
+}
+.mesa-aviso {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--color-naranja-suave);
+  color: var(--color-naranja-texto);
+}
+.mesa-aviso + .mesa-aviso {
+  margin-top: 6px;
+}
+.mesa-aviso svg {
+  flex: none;
+  margin-top: 1px;
+}
+.mesa-aviso small {
+  display: block;
+  color: var(--color-texto-secundario);
+  font-size: 13.5px;
+}
+.mesa-ficha-comp {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.mesa-ficha-pie {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.mesa-ficha-pie .mesa-nota {
+  margin: 0;
+}
+.mesa-ficha-botones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+.mesa-ley {
+  gap: 12px;
+}
+.mesa-ley-f {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  font-size: 14.5px;
+}
+.mesa-ley-f .mesa-bl {
+  height: 34px;
+  --mesa-fs: 13px;
+}
+
+/* burbuja (una sola, en la capa superior) */
+.mesa-pista {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  max-width: 320px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--color-superficie-elevada);
+  color: var(--color-texto);
+  box-shadow: var(--shadow-flotante);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.3;
+  pointer-events: none;
+  animation: mesa-pista var(--duracion-rapida) ease-out both;
+}
+@keyframes mesa-pista {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mesa *,
+  .mesa-pista {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Moderador, junta cerrada: el acta y la oficial arriba de las colas. */
+.mesa-cerrada {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 4px 0 14px;
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--color-superficie);
+  box-shadow: 0 0 0 1px var(--mesa-sepa);
+}
+
+/* Equilibrio compacto (panel del paso 2): renglones bajos, la leyenda en una línea. */
+.mesa-equi[data-compacto] .mesa-equi-h > b {
+  font-size: 15px;
+}
+.mesa-equi[data-compacto] .mesa-equi-ley {
+  gap: 2px 12px;
+  font-size: 12px;
+}
+.mesa-equi[data-compacto] .mesa-equi-ley span {
+  white-space: nowrap;
+}
+.mesa-equi[data-compacto] .mesa-equi-f {
+  padding: 6px 8px;
+  gap: 8px;
+}
+.mesa-equi[data-compacto] .mesa-equi-b {
+  gap: 3px;
+}
+.mesa-equi[data-compacto] .mesa-equi-b b {
+  font-size: 13px;
+}
+.mesa-equi[data-compacto] .mesa-equi-n b {
+  font-size: 15px;
+}
+.mesa-equi[data-compacto] .mesa-equi-n small {
+  font-size: 12px;
+}
+.mesa-equi[data-compacto] .mesa-equi-pie {
+  font-size: 13px;
+  padding-top: 8px;
+}
+
+/* Sin código (1185): se pide antes de apartar. */
+.mesa-cod[data-sin-codigo] {
+  padding: 0 5px;
+  border-radius: 5px;
+  font-weight: 600;
+  color: var(--color-naranja-texto);
+  background: var(--color-naranja-suave);
+}
+.mesa-codigo .qx-grp {
+  margin: 0;
+}
+
+/* Día en una columna angosta (1440 con el panel abierto): sin el cuadro del icono, para que
+   iniciales y horario quepan en una línea; con más ancho vuelve el icono grande. */
+.mesa-cel:has(> .mesa-bl[data-grande]) {
+  container-type: inline-size;
+}
+@container (max-width: 205px) {
+  .mesa-bl[data-grande] .mesa-bl-ic {
+    display: none;
+  }
+  .mesa-bl[data-grande]:has(.mesa-bl-ic) {
+    grid-template-columns: minmax(0, 1fr);
+    padding-left: 4px;
+  }
+  .mesa-bl[data-grande] .mesa-bl-sub {
+    font-size: 13px;
+  }
+}
+
+/* Todos: aire al final, para que la última fila no quede pegada al borde al desplazar. */
+.mesa-todos-marco {
+  padding-bottom: 40px;
+}
+
+/* Equilibrio en el panel: plegado, un renglón con el resumen; desplegado, la tabla compacta. */
+.mesa-equi[data-plegado] {
+  padding: 0;
+}
+.mesa-equi-pl {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 40px;
+  padding: 4px 10px;
+  border-radius: 12px;
+  text-align: left;
+  color: var(--color-texto-secundario);
+}
+.mesa-equi[data-plegado] .mesa-equi-pl {
+  width: 100%;
+}
+.mesa-equi-pl b {
+  color: var(--color-texto);
+  font-size: 14.5px;
+  font-weight: 650;
+}
+.mesa-equi-pl span {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.mesa-panel .mesa-equi[data-plegado] {
+  margin-bottom: 4px;
+}
+
+/* Táctil: objetivos de al menos 44 px. */
+@media (pointer: coarse) {
+  .mesa-ib,
+  .mesa-ib[data-chico] {
+    width: 44px;
+    height: 44px;
+  }
+  .mesa-seg button,
+  .mesa-dias button,
+  .mesa-colas-b,
+  .mesa-paso-b,
+  .mesa-equi-pl {
+    min-height: 44px;
+  }
+}

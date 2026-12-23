@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { entregaAbierta, hastaElCambio, type VentanaEntrega } from "@/lib/dominio/entrega";
-import { leerVentanaEntregaAccion } from "./ventana-entrega-accion";
+import { leerVentanaEntregaAccion } from "@/app/(personal)/_piso/acciones-ventana-entrega";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 
 /**

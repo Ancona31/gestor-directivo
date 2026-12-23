@@ -267,7 +267,7 @@ export function Embudo({
         className={clases(
           "flex flex-col gap-2",
           pantallaCompleta
-            ? "borde-desplazamiento sticky top-0 z-10 -mx-4 px-4 pt-[env(safe-area-inset-top)] sm:mx-0 sm:px-0"
+            ? "borde-desplazamiento sticky top-0 z-10 -mx-4 px-4 pt-[var(--zona-superior)] sm:mx-0 sm:px-0"
             : "pb-4",
         )}
       >

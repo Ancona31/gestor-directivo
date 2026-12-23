@@ -37,7 +37,7 @@ create or replace function pg_temp.est(n text) returns public.estancias
 language sql as $$ select * from public.estancias where id = pg_temp.k(n) $$;
 create or replace function pg_temp.ingresar(nombre text, nss text, cama text default null) returns uuid
 language sql as $$
-  select (app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente ' || nombre,
+  select (app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente ' || nombre,
     p_via_ingreso => 'urgencias', p_nss => nss, p_agregado => '1M1970OR', p_diagnostico_texto => 'Fractura',
     p_cama => cama) ->> 'estancia_id')::uuid
 $$;
@@ -191,8 +191,8 @@ begin
   assert pg_temp.fila('concama') is null, 'fuera del censo';
   assert ((app.fn_anular_ingreso(pg_temp.k('concama'))) ->> 'repetida')::boolean;
   -- La cama B8 quedó libre: el siguiente toma el turno devuelto y no es reingreso
-  r := app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente ConCama',
-    p_via_ingreso => 'urgencias', p_nss => '7600000004', p_agregado => '1M1970OR', p_diagnostico_texto => 'Fx',
+  r := app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente ConCama',
+    p_via_ingreso => 'urgencias', p_nss => '7600000004', p_agregado => '1M1970OR', p_diagnostico_texto => 'Fractura de prueba',
     p_cama => 'B8');
   assert r ->> 'reingreso_de_id' is null, 'un ingreso anulado no es estancia previa';
   assert pg_temp.puntero() = 3;

@@ -1026,9 +1026,19 @@ export function EmbudoRegresa({
 }
 
 // ── ¿Va a requerir cirugía? (pregunta pendiente) ───────────────────────────────
-export function EmbudoRequiereCirugia({ p }: { p: PacienteSalida }) {
+export function EmbudoRequiereCirugia({
+  p,
+  materialContestado,
+}: {
+  p: PacienteSalida;
+  /** «¿Requiere material?» ya contestado en la estancia (0968): no se vuelve a preguntar. */
+  materialContestado: boolean | null;
+}) {
   const borrador = useBorradorSalida(p, "requiere-cirugia", "¿Va a requerir cirugía?");
-  const pasos = useCallback(() => pasosRequiereCirugia(), []);
+  const pasos = useCallback(
+    (a: Respuestas) => pasosRequiereCirugia(a, materialContestado),
+    [materialContestado],
+  );
   return (
     <ConHecho
       estanciaId={p.estanciaId}
@@ -1042,7 +1052,8 @@ export function EmbudoRequiereCirugia({ p }: { p: PacienteSalida }) {
           unaPregunta
           alGuardar={async (a, o) => {
             const si = (o?.valor ?? a.r) === "si";
-            const r = await responderCirugiaAccion(p.estanciaId, si);
+            const material = si && a.material ? a.material === "si" : undefined;
+            const r = await responderCirugiaAccion(p.estanciaId, si, material);
             if (r.ok)
               listo({
                 titulo: si ? "Entra al protocolo prequirúrgico" : "Seguimiento diario",

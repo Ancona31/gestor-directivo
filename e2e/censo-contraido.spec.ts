@@ -5,6 +5,7 @@ import {
   esperarHidratacion,
   esperarInspectorVisible,
   esperarReposo,
+  esperarTarjetaVisible,
   geometria,
   type Geometria,
 } from "./apoyo/reposo";
@@ -23,6 +24,8 @@ import {
 // al inspector) con la fila resaltada y sin panel hasta recargar. Recorre las vías de apertura y
 // cierre y exige, tras cada una, la geometría de reposo exacta o un inspector que de verdad se
 // ve; además, que una ficha que truena o un cliente desactualizado se recuperen. Datos ficticios.
+// Desde el 18 dic la ficha del censo y de Hoy es la tarjeta flotante del paciente (modal): la
+// tabla ya no se angosta, pero tras cada vía la tarjeta se ve de verdad o todo queda en reposo.
 test.skip(!haySupabase, motivoSinSupabase);
 test.describe.configure({ timeout: 240_000 });
 
@@ -62,6 +65,7 @@ async function escenario(): Promise<Escenario> {
   const ids: Record<string, string> = {};
   for (const p of pacientes) {
     const { data, error } = await d.schema("app").rpc("fn_ingresar_paciente", {
+      p_diagnostico_cie10: "T14.2",
       p_clave_idempotencia: crypto.randomUUID(),
       p_nombre_completo: p.nombre,
       p_via_ingreso: p.via,
@@ -94,33 +98,49 @@ const fila = (page: Page, nombre: string) =>
 const celda = (page: Page, nombre: string) =>
   fila(page, nombre).locator('td[data-columna="nombre"]');
 
+/** La tarjeta del paciente abierta (no la que va saliendo). */
+const tarjeta = (page: Page) =>
+  page.locator("dialog[data-tarjeta-paciente][open]:not([data-cerrando])");
+
 /** Abre la ficha con un clic en la fila (lo que hizo Ángel) y exige verla. */
 async function abrir(page: Page, nombre: string) {
   await celda(page, nombre).click();
-  await esperarInspectorVisible(tabla(page));
-  await expect(page.locator("aside[data-inspector] h2")).toHaveText(nombre);
+  await esperarTarjetaVisible(page);
+  await expect(tarjeta(page).locator("[data-ficha-tarjeta] h2").first()).toHaveText(nombre);
 }
 
-const cerrarConBoton = (page: Page) =>
+const cerrarConBoton = (page: Page) => tarjeta(page).locator("[data-cerrar-tarjeta]").click();
+/** El inspector que sigue en Plantilla (no es ficha de paciente). */
+const cerrarInspector = (page: Page) =>
   page.getByRole("button", { name: "Cerrar el inspector" }).click();
 
-/** Escape con el foco dentro del inspector (así se cierra: ver Inspector.tsx). */
+/** Pasa al paciente vecino dentro de la tarjeta (el siguiente o, al final, el anterior). */
+async function vecino(page: Page, teclado = false) {
+  const antes = await tarjeta(page).getAttribute("data-tarjeta-paciente");
+  const alFinal = await tarjeta(page).locator("[data-tarjeta-siguiente]").isDisabled();
+  if (teclado) await page.keyboard.press(alFinal ? "ArrowLeft" : "ArrowRight");
+  else
+    await tarjeta(page)
+      .locator(alFinal ? "[data-tarjeta-anterior]" : "[data-tarjeta-siguiente]")
+      .click();
+  await expect(tarjeta(page)).not.toHaveAttribute("data-tarjeta-paciente", antes!);
+  await esperarTarjetaVisible(page);
+}
+
+/** Escape con el foco dentro de la tarjeta (el <dialog> lo convierte en «cancelar»). */
 async function cerrarConEscape(page: Page) {
-  await page.locator("aside[data-inspector='abierto'] header button").first().focus();
+  await tarjeta(page).locator("[data-cerrar-tarjeta]").focus();
   await page.keyboard.press("Escape");
 }
 
 /** Cierra si quedó abierta (al volver por navegación la ficha puede seguir abierta). */
 async function cerrarSiAbierta(page: Page) {
-  if (await page.locator("aside[data-inspector='abierto']").count()) await cerrarConBoton(page);
+  if (await tarjeta(page).count()) await cerrarConBoton(page);
 }
 
-/** Con sitio reservado, el inspector se ve; sin él, todo en reposo. Nunca a medias. */
+/** Con la tarjeta abierta, se ve; sin ella, todo en reposo. Nunca a medias. */
 async function coherente(page: Page, reposo: Geometria) {
-  const reserva = await page
-    .locator("[data-reserva-inspector]:visible")
-    .getAttribute("data-reserva-inspector");
-  if (reserva === "si") await esperarInspectorVisible(tabla(page));
+  if (await tarjeta(page).count()) await esperarTarjetaVisible(page);
   else await esperarReposo(tabla(page), reposo);
 }
 
@@ -170,11 +190,12 @@ async function recorrerVias(page: Page, e: Escenario) {
   await cerrarConBoton(page);
   await esperarReposo(tabla(page), reposo);
 
-  // 2. Cambiar de paciente con la ficha abierta, y doble clic.
+  // 2. Cambiar de paciente con la tarjeta abierta (su flecha) y doble clic en una fila.
   await abrir(page, DOS);
-  await abrir(page, OTRO);
+  await vecino(page);
+  await cerrarConBoton(page);
   await celda(page, UNO).dblclick();
-  await esperarInspectorVisible(tabla(page));
+  await esperarTarjetaVisible(page);
   await cerrarConBoton(page);
   await esperarReposo(tabla(page), reposo);
 
@@ -182,41 +203,37 @@ async function recorrerVias(page: Page, e: Escenario) {
   await abrir(page, UNO);
   await cerrarConBoton(page);
   await celda(page, DOS).click();
-  await esperarInspectorVisible(tabla(page));
+  await esperarTarjetaVisible(page);
   await cerrarConBoton(page);
-  // Segundo cierre durante la salida; el botón puede ya no estar (no se espera a que vuelva).
-  await page
-    .getByRole("button", { name: "Cerrar el inspector" })
-    .click({ timeout: 1_000 })
-    .catch(() => {});
+  // Segundo Escape durante la salida: no debe dejar nada colgado.
+  await page.keyboard.press("Escape");
   await esperarReposo(tabla(page), reposo);
 
-  // 4. Teclado: flechas cambian de paciente, Escape dentro del inspector cierra, Enter abre.
+  // 4. Teclado: → cambia de paciente dentro de la tarjeta, Escape cierra, Enter en la fila abre.
   await abrir(page, DOS);
-  await fila(page, DOS).focus();
-  await page.keyboard.press("ArrowDown");
-  await esperarInspectorVisible(tabla(page));
+  await vecino(page, true);
   await cerrarConEscape(page);
   await esperarReposo(tabla(page), reposo);
   await fila(page, OTRO).focus();
   await page.keyboard.press("Enter");
-  await esperarInspectorVisible(tabla(page));
+  await esperarTarjetaVisible(page);
   await cerrarConBoton(page);
   await esperarReposo(tabla(page), reposo);
 
   // 5. Navegación con la ficha abierta (Inicio; atrás y adelante; Ctrl 1 y Ctrl 2). Al volver,
   //    ficha visible o reposo, nunca a medias; y después se puede abrir otra.
   await abrir(page, OTRO);
-  await page.getByRole("link", { name: "Inicio" }).click();
-  await expect(page).toHaveURL(/\/jefatura$/);
+  // Con la tarjeta abierta (modal) la barra lateral no se toca: se sale con el atajo.
+  await atajo(page, "Control+1", /\/hoy$/);
   await irAlCenso(page, "lateral");
   await coherente(page, reposo);
   await cerrarSiAbierta(page);
   await esperarReposo(tabla(page), reposo);
 
   await abrir(page, UNO);
+  // Atrás: a donde se salió con Ctrl 1 (antes se salía con «Inicio», al tablero).
   await page.goBack();
-  await expect(page).toHaveURL(/\/jefatura$/);
+  await expect(page).toHaveURL(/\/hoy$/);
   await page.goForward();
   await expect(page).toHaveURL(/\/censo$/);
   await esperarHidratacion(fila(page, OTRO));
@@ -238,7 +255,7 @@ async function recorrerVias(page: Page, e: Escenario) {
   // 6. Llegar con ?paciente=<id> (enlace directo a la ficha), cerrar y abrir otra.
   await page.goto(`/censo?paciente=${e.ids[OTRO]}`);
   await esperarHidratacion(fila(page, OTRO));
-  await esperarInspectorVisible(tabla(page));
+  await esperarTarjetaVisible(page);
   await cerrarConBoton(page);
   await esperarReposo(tabla(page), reposo);
   await abrir(page, UNO);
@@ -276,7 +293,7 @@ for (const ancho of [1440, 1920, 2000] as const) {
       await esperarReposo(tabla(page), reposo);
       // …y el clic en la fila completa del paciente de otro servicio muestra su ficha.
       await abrir(page, OTRO);
-      await expect(page.locator("aside[data-inspector] p").first()).toContainText(/otro servicio/i);
+      await expect(tarjeta(page).locator("[data-ficha-tarjeta]")).toContainText(/otro servicio/i);
       await cerrarConBoton(page);
       await esperarReposo(tabla(page), reposo);
       for (const n of [DOS, OTRO, UNO]) {
@@ -344,19 +361,19 @@ test.describe("la ficha que falla al cargar", () => {
     };
     await page.route("**/censo**", romper);
 
-    const panel = page.locator("aside[data-inspector='abierto']");
+    const panel = tarjeta(page);
     await celda(page, OTRO).click();
-    await esperarInspectorVisible(tabla(page));
+    await esperarTarjetaVisible(page);
     await expect(panel.locator("[data-ficha-error]")).toBeVisible();
     await expect(panel).toContainText("No se pudo mostrar la ficha");
     await expect(panel).toContainText(/referencia F-[0-9A-Z]{8}/);
-    await expect(panel.locator("h2")).toHaveText(OTRO);
+    await expect(panel).toHaveAccessibleName(OTRO);
     // La tabla y su barra siguen vivas: cerrar deja el reposo y otra ficha (también rota) se
     // muestra con su mensaje, sin dejar la tabla angosta.
     await cerrarConBoton(page);
     await esperarReposo(tabla(page), reposo);
     await celda(page, UNO).click();
-    await esperarInspectorVisible(tabla(page));
+    await esperarTarjetaVisible(page);
     await expect(panel.locator("[data-ficha-error]")).toBeVisible();
 
     // Reintentar con el servidor ya sano: la ficha aparece en el mismo panel.
@@ -411,7 +428,7 @@ test.describe("la ficha que falla al cargar", () => {
     const esElCenso = (u: URL) => u.pathname === "/censo";
     await page.route(esElCenso, recarga);
     await celda(page, OTRO).click();
-    await esperarInspectorVisible(tabla(page));
+    await esperarTarjetaVisible(page);
     const aviso = page.locator("[data-version-nueva]");
     await expect(aviso).toBeVisible();
     await expect(aviso).toContainText("Hay una versión nueva de la app");
@@ -456,7 +473,7 @@ test.describe("escritorio con CPU limitada", () => {
       await celda(page, a).click();
       await cerrarConBoton(page);
       await celda(page, b).click();
-      await esperarInspectorVisible(tabla(page));
+      await esperarTarjetaVisible(page);
       await cerrarConBoton(page);
       await esperarReposo(tabla(page), reposo);
     }
@@ -474,7 +491,7 @@ test.describe("las otras pantallas con inspector (mismo componente)", () => {
     // Hoy en el piso: graves → ficha, dos veces.
     await page.goto("/hoy");
     await abrirSeccion(page, "atencion");
-    const contenido = page.locator("[data-reserva-inspector]:visible");
+    const contenido = page.locator('[data-seccion="atencion"]');
     const graves = page.getByRole("button", { name: /^Pacientes graves: 1/ });
     await esperarHidratacion(graves);
     const reposoHoy = await geometria(contenido);
@@ -484,7 +501,8 @@ test.describe("las otras pantallas con inspector (mismo componente)", () => {
         .getByRole("dialog")
         .getByRole("button", { name: new RegExp(UNO) })
         .click();
-      await esperarInspectorVisible(contenido);
+      await esperarTarjetaVisible(page);
+      await expect(tarjeta(page)).toHaveAccessibleName(UNO);
       await cerrarConBoton(page);
       await esperarReposo(contenido, reposoHoy);
     }
@@ -499,13 +517,13 @@ test.describe("las otras pantallas con inspector (mismo componente)", () => {
     for (const n of [e.j.medicos[0], e.j.medicos[1]]) {
       await filaPersona(n).getByText(n, { exact: true }).click();
       await esperarInspectorVisible(tablaPlantilla);
-      await cerrarConBoton(page);
+      await cerrarInspector(page);
       await esperarReposo(tablaPlantilla, reposoPlantilla);
     }
   });
 });
 
-test.describe("teléfono (ficha empujada)", () => {
+test.describe("teléfono (tarjeta a pantalla completa)", () => {
   const { userAgent, deviceScaleFactor, isMobile, hasTouch } = devices["Pixel 7"];
   test.use({
     viewport: { width: 412, height: 839 },
@@ -523,27 +541,31 @@ test.describe("teléfono (ficha empujada)", () => {
     await page.goto("/censo");
     const escena = page.locator("[data-escena]:visible");
     const filaTel = (n: string) => page.getByRole("button", { name: new RegExp(`^${n}`) });
-    const volver = () => page.getByRole("button", { name: "Censo", exact: true }).click();
+    // El «‹ Censo» de la tarjeta (en el teléfono, a pantalla completa).
+    const volver = () =>
+      tarjeta(page)
+        .getByRole("button", { name: /^Volver a Censo/ })
+        .click();
     await esperarHidratacion(filaTel(OTRO));
     const reposo = await geometria(escena);
     for (const n of [UNO, OTRO, DOS]) {
       await filaTel(n).click();
-      await expect(page.getByRole("region", { name: n })).toBeVisible();
+      await expect(page.getByRole("dialog", { name: n, exact: true })).toBeVisible();
       await volver();
       await esperarReposo(escena, reposo);
     }
     // Atrás del navegador con la ficha encima, y de vuelta: la escena no queda corrida ni inerte.
     await filaTel(OTRO).click();
-    await expect(page.getByRole("region", { name: OTRO })).toBeVisible();
+    await expect(page.getByRole("dialog", { name: OTRO, exact: true })).toBeVisible();
     await page.goBack();
     await expect(page).toHaveURL(/\/jefatura$/);
     await page.goForward();
     await expect(page).toHaveURL(/\/censo$/);
     await esperarHidratacion(filaTel(OTRO));
-    if (await page.getByRole("region", { name: OTRO }).isVisible()) await volver();
+    if (await page.getByRole("dialog", { name: OTRO, exact: true }).isVisible()) await volver();
     await esperarReposo(escena, reposo);
     await filaTel(DOS).click();
-    await expect(page.getByRole("region", { name: DOS })).toBeVisible();
+    await expect(page.getByRole("dialog", { name: DOS, exact: true })).toBeVisible();
     await volver();
     await esperarReposo(escena, reposo);
   });
@@ -610,21 +632,23 @@ for (const motor of ["chromium", "webkit"] as const)
       await esperarHidratacion(enlaceCensoDelTablero(page));
       await irAlCenso(page, "tablero");
       const reposo = await geometria(tabla(page));
-      const cerrar = page.getByRole("button", { name: "Cerrar el inspector" });
+      const cerrar = () => tarjeta(page).locator("[data-cerrar-tarjeta]").click();
       for (let i = 0; i < 3; i++) {
         // Abrir y, sin esperar a que llegue, cerrar: sale desde donde iba.
         await celda(page, UNO).click();
-        await cerrar.click();
-        // Abrir otra mientras la anterior aún sale, y con doble clic.
+        await cerrar();
+        // Abrir otra mientras la anterior aún sale (la tarjeta que sale ya no tapa la tabla), y
+        // con doble clic: el segundo clic no cierra la que acaba de abrir.
         await celda(page, OTRO).click();
+        await cerrar();
         await celda(page, DOS).dblclick();
-        await esperarInspectorVisible(tabla(page));
-        await expect(page.locator("aside[data-inspector] h2")).toHaveText(DOS);
+        await esperarTarjetaVisible(page);
+        await expect(tarjeta(page)).toHaveAccessibleName(DOS);
         // Cerrar y reabrir de inmediato la misma: debe quedar abierta y visible.
-        await cerrar.click();
+        await cerrar();
         await celda(page, DOS).click();
-        await esperarInspectorVisible(tabla(page));
-        await cerrar.click();
+        await esperarTarjetaVisible(page);
+        await cerrar();
         await esperarReposo(tabla(page), reposo);
       }
       // Ni siquiera el AbortError de una View Transition saltada (ya se atiende).

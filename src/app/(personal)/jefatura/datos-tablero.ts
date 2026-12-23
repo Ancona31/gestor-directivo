@@ -9,6 +9,7 @@ import type { LecturaPrioritarios } from "@/lib/dominio/prioritarios";
 import { leerHuellaEnVivo } from "@/lib/datos/en-vivo";
 import { leerEntregasRecientes } from "@/lib/datos/entregas-recientes";
 import { leerGuardiaYVentana, type EstadoEntrega, type GuardiaEn } from "@/lib/datos/guardias";
+import { leerEntregasNoHechas } from "@/lib/datos/jefatura/lecturas";
 import type { CensoCrudo, HoyEnElPisoCrudo } from "@/lib/dominio/censo";
 import {
   armarTablero,
@@ -95,17 +96,6 @@ function censoVacio(ahora: string): CensoCrudo {
     egresos_del_dia: [],
     cirugias_dia_previo: [],
   };
-}
-
-async function leerEntregasNoHechas(
-  cliente: Awaited<ReturnType<typeof jefeDeLaPeticion>>["cliente"],
-): Promise<EntregasNoHechasMes | null> {
-  try {
-    const { data, error } = await cliente.schema("app").rpc("entregas_no_hechas_mes");
-    return error || !data ? null : (data as unknown as EntregasNoHechasMes);
-  } catch {
-    return null;
-  }
 }
 
 /**

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition, type ReactNode } from "react";
 import {
   Alerta,
   Avatar,
@@ -18,22 +18,23 @@ import {
   Pantalla,
   type ElementoMenu,
 } from "@/componentes/ui";
-import { textoEnvio, type EnvioDeCodigo } from "@/lib/acceso/accesos-jefatura";
+import { textoEnvio } from "@/lib/acceso/accesos-jefatura";
 import {
   diaCorto,
   ESTADOS_COLEGIADA,
   etiquetaColegiada,
   NOMBRE_GRUPO_COLEGIADA,
-  type EstadoColegiada,
   type GrupoColegiada,
 } from "@/lib/acceso/colegiada";
 import type { TipoCodigo } from "@/lib/acceso/codigos";
 import { iniciales } from "@/lib/dominio/plantilla";
 import { cuandoCorto } from "@/lib/dominio/tablero";
+import type { Moderador, PersonaColegiada } from "@/lib/datos/colegiada/moderacion";
 import {
   bajaColegiada,
   cambiarDatosColegiada,
   cerrarEquiposColegiada,
+  quitarEsperaColegiada,
 } from "@/lib/servidor/colegiada";
 import { salirJefe } from "@/lib/servidor/jefatura";
 import { CambiarTelefono } from "../_acceso/CambiarTelefono";
@@ -43,37 +44,7 @@ import { GrupoAjustes, RenglonCampo, RenglonSegmentos } from "../_piso/AjustesDe
 import { AgregarPersonas } from "./AgregarPersonas";
 import { Moderadores } from "./Moderadores";
 
-export interface PersonaColegiada {
-  id: string;
-  nombre: string;
-  grupo: GrupoColegiada;
-  servicioOrigen: string | null;
-  estado: EstadoColegiada;
-  codigoVence: string | null;
-  /** Código vencido: cuándo venció su código de alta (0814). */
-  vencioEn: string | null;
-  ultimoIngreso: string | null;
-  equipos: number;
-  /** Tipo de su código vigente, si tiene. */
-  codigoTipo: TipoCodigo | null;
-  /** «···· 0177», o null sin teléfono (0816). */
-  telefonoTapado: string | null;
-  /** Último envío de su código vigente. */
-  envio: EnvioDeCodigo | null;
-}
-
-export interface Moderador {
-  /** Membresía (nulo: el jefe titular del anfitrión, de fábrica). */
-  id: string | null;
-  personaId: string;
-  nombre: string;
-  servicio: string;
-  desde: string | null;
-  deFabrica: boolean;
-  esYo: boolean;
-  /** Moderador sin cuenta en otro servicio: se le puede dar el enlace de su cuenta. */
-  conEnlace: boolean;
-}
+export type { Moderador, PersonaColegiada } from "@/lib/datos/colegiada/moderacion";
 
 const GRUPOS = [
   { valor: "colegiada_medico", titulo: "Médico" },
@@ -125,6 +96,7 @@ export function Moderacion({
   moderadores,
   conCuentaPropia,
   telegram,
+  incrustada = false,
 }: {
   hospital: string | null;
   anfitrion: string | null;
@@ -138,6 +110,12 @@ export function Moderacion({
   conCuentaPropia: boolean;
   /** ¿Está configurado el envío de códigos por Telegram? */
   telegram: boolean;
+  /**
+   * Dentro de otra pantalla (Configuración › Personas y acceso › Colegiada, entrega 2A, cuando el
+   * quirófano aún no se estrena): sin Pantalla propia, sin los moderadores (allá van arriba) ni
+   * «Salir»; «Agregar personas» va arriba de la lista. Por omisión, la pantalla de siempre.
+   */
+  incrustada?: boolean;
 }) {
   const [ahora] = useState(() => new Date());
   const [filtro, setFiltro] = useState("");
@@ -198,11 +176,21 @@ export function Moderacion({
           else setError(r.error);
         }),
     };
+    const esperar = {
+      etiqueta: "Quitar la espera del PIN",
+      icono: "candado" as const,
+      alElegir: () =>
+        iniciar(async () => {
+          const r = await quitarEsperaColegiada(p.id);
+          if (r.ok) setAviso("Ya puede volver a intentar con su PIN.");
+          else setError(r.error);
+        }),
+    };
     if (p.estado === "baja") return [];
     return [
       mandar,
       tel,
-      ...(p.estado === "activo" ? [cerrar] : []),
+      ...(p.estado === "activo" ? [cerrar, esperar] : []),
       { etiqueta: "Cambiar datos", icono: "lapiz", alElegir: () => setDatos(p) },
       "separador",
       { etiqueta: "Dar de baja", icono: "basura", destructiva: true, alElegir: () => setBaja(p) },
@@ -222,18 +210,29 @@ export function Moderacion({
     return "Aún no entra";
   }
 
-  return (
-    <Pantalla
-      titulo="Colegiada"
-      subtitulo={[anfitrion, hospital].filter(Boolean).join(" · ") || undefined}
-      ancho="amplio"
-      acciones={
-        <Boton icono="mas" tamano="compacto" onClick={() => setAgregar(true)}>
-          Agregar personas
-        </Boton>
-      }
-    >
+  const botonAgregar = (
+    <Boton icono="mas" tamano="compacto" onClick={() => setAgregar(true)}>
+      Agregar personas
+    </Boton>
+  );
+  const envolver = (contenido: ReactNode) =>
+    incrustada ? (
+      <>{contenido}</>
+    ) : (
+      <Pantalla
+        titulo="Colegiada"
+        subtitulo={[anfitrion, hospital].filter(Boolean).join(" · ") || undefined}
+        ancho="amplio"
+        acciones={botonAgregar}
+      >
+        {contenido}
+      </Pantalla>
+    );
+
+  return envolver(
+    <>
       <div className="flex flex-col gap-8 pb-10">
+        {incrustada ? <div className="self-start">{botonAgregar}</div> : null}
         {error ? (
           <Aviso tono="error" anunciar="urgente">
             {error}
@@ -318,9 +317,9 @@ export function Moderacion({
           )}
         </div>
 
-        <Moderadores moderadores={moderadores} />
+        {incrustada ? null : <Moderadores moderadores={moderadores} />}
 
-        {conCuentaPropia ? (
+        {conCuentaPropia && !incrustada ? (
           <Boton variante="plano" ancho="completo" onClick={() => iniciar(() => salirJefe())}>
             Salir
           </Boton>
@@ -440,7 +439,7 @@ export function Moderacion({
         tono="verde"
         duracion={2600}
       />
-    </Pantalla>
+    </>,
   );
 }
 

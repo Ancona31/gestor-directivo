@@ -2,6 +2,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { devices, test, type Browser, type Page } from "@playwright/test";
 import { relojALas } from "./apoyo/entrega";
+import { esperarHidratacion } from "./apoyo/reposo";
 import { crearEnlacePersona, haySupabase, ipDePrueba, psql } from "./apoyo/supabase";
 
 /**
@@ -47,7 +48,7 @@ async function foto(page: Page, nombre: string) {
   await page.screenshot({ path: `${RAIZ}/${nombre}-completa.png`, fullPage: true });
 }
 
-/** Un residente de la guardia de hoy (de la franja «El piso ahora»), o el primero que haya. */
+/** Un residente de la guardia de hoy (la letra de la guardia despliega quiénes), o el primero. */
 async function residenteDeGuardia(page: Page, servicio: string): Promise<string> {
   const cualquiera = psql(
     `select nombre_completo from public.personal where servicio_id = '${servicio}'
@@ -56,12 +57,14 @@ async function residenteDeGuardia(page: Page, servicio: string): Promise<string>
   await page.goto(`/e/${await crearEnlacePersona(servicio, cualquiera)}`);
   await page.waitForURL(/\/(hoy|inicio)$/);
   await page.goto("/hoy");
-  const texto = (await page.locator("[data-guardia-hoy]").first().innerText()).split("\n").pop()!;
-  const primero = texto
-    .split(",")[0]
-    ?.replace(/\s*\(R\d\)\s*$/, "")
-    .trim();
-  return primero && !/rol|Nadie/.test(primero) ? primero : cualquiera;
+  const chip = page.locator("[data-chip-guardia]");
+  await esperarHidratacion(chip);
+  await chip.click();
+  await page.locator("[data-guardia-hoy]").first().waitFor();
+  const cubre = page.locator("[data-guardia-hoy] [data-cubre]").first();
+  if ((await cubre.count()) === 0) return cualquiera;
+  const primero = (await cubre.innerText()).replace(/\s*\(R\d\)\s*$/, "").trim();
+  return primero || cualquiera;
 }
 
 const ANCHOS = [390, 1024, 1280, 1440] as const;
@@ -95,14 +98,19 @@ for (const momento of ["normal", "ventana"] as const) {
         // Primera vista: qué bloques tienen su encabezado completo dentro de la ventana, sin desplazar.
         await page.evaluate(() => window.scrollTo(0, 0));
         const alto = page.viewportSize()!.height;
-        const bloques = await page.locator("section[data-seccion] > h2").evaluateAll(
-          (hs, a) =>
-            hs.map((h) => ({
-              bloque: h.parentElement!.getAttribute("aria-label"),
-              dentro: h.getBoundingClientRect().bottom <= (a as number),
-            })),
-          alto,
-        );
+        // Tablero (16 dic): cada bloque con su título (h2) adentro; se nombra por su clave.
+        const bloques = await page
+          .locator("section[data-bloque-tablero], section[data-seccion]")
+          .evaluateAll(
+            (ss, a) =>
+              ss
+                .map((x) => x.querySelector("h2") ?? x)
+                .map((h) => ({
+                  bloque: h.closest("section")!.getAttribute("data-seccion") ?? h.textContent,
+                  dentro: h.getBoundingClientRect().bottom <= (a as number),
+                })),
+            alto,
+          );
         medicion[`${ancho}-${momento}`] = Object.fromEntries(
           bloques.map((b) => [b.bloque, b.dentro]),
         );

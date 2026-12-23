@@ -14,6 +14,7 @@ import {
   situacionDe,
   textoCierre,
   textoPedido,
+  textoGuardia,
   textoQuienPidio,
   tiempoDelPedido,
   type LecturaPendientesDeHoy,
@@ -105,40 +106,19 @@ describe("día de guardia (corte de las 07:00, zona de la unidad)", () => {
   });
 });
 
-describe("hoy y «Quedó de ayer»", () => {
-  const casos = [
-    { pared: "2026-12-04T06:55", dia: "ayer" },
-    { pared: "2026-12-04T07:02", dia: "hoy" },
-    { pared: "2026-12-04T23:55", dia: "hoy" },
-    { pared: "2026-12-05T00:05", dia: "hoy" },
-  ];
-  it.each(casos)("pedido a las $pared → $dia", ({ pared, dia }) => {
-    const abierto = pedido({ pedidoEn: en(pared) });
-    const r = armarPendientesDeHoy(lectura({ pedidos: [abierto] }));
-    expect(r.hoy.length).toBe(dia === "hoy" ? 1 : 0);
-    expect(r.quedoDeAyer.length).toBe(dia === "ayer" ? 1 : 0);
-  });
-
-  it("a las 07:02 del día siguiente lo de hoy pasa a «Quedó de ayer», solo lo abierto", () => {
+describe("una sola lista (p3)", () => {
+  it("todo lo que llega va en la lista, sea de hoy o de días anteriores", () => {
     const pedidos = [
-      pedido({ pedidoEn: en("2026-12-04T08:00") }),
-      pedido({
-        pedidoEn: en("2026-12-04T09:00"),
-        estado: "resuelto",
-        decision: "hecho",
-        cerradoEn: en("2026-12-04T10:00"),
-        cerradoPor: RES,
-      }),
-      pedido({ pedidoEn: en("2026-12-05T07:02") }),
-      // De anteayer: ya no sale.
-      pedido({ pedidoEn: en("2026-12-03T22:00") }),
+      pedido({ pedidoEn: en("2026-12-02T08:00") }),
+      pedido({ pedidoEn: en("2026-12-04T07:02") }),
+      pedido({ pedidoEn: en("2026-12-04T09:00"), origen: "regla", pedidoPor: null }),
     ];
-    const r = armarPendientesDeHoy(lectura({ fecha: "2026-12-05", pedidos }));
-    expect(r.hoy.flatMap((g) => g.pedidos.map((p) => p.pedidoId))).toEqual([pedidos[2].pedidoId]);
-    expect(r.quedoDeAyer.flatMap((g) => g.pedidos.map((p) => p.pedidoId))).toEqual([
-      pedidos[0].pedidoId,
-    ]);
-    expect(r.cuentas.deAyer).toBe(1);
+    const r = armarPendientesDeHoy(lectura({ pedidos }));
+    expect(r.grupos.flatMap((g) => g.pedidos.map((p) => p.pedidoId)).sort()).toEqual(
+      pedidos.map((p) => p.pedidoId).sort(),
+    );
+    expect(r.cuentas.faltan).toBe(3);
+    expect(textoQuienPidio(pedidos[2], MERIDA)).toBe("Automático · 09:00");
   });
 });
 
@@ -168,18 +148,18 @@ describe("orden y grupos", () => {
     const r = armarPendientesDeHoy(
       lectura({ pedidos: [hecho, anulado, noAplica, tarde, temprano] }),
     );
-    expect(r.hoy).toHaveLength(1);
-    expect(r.hoy[0].pedidos.map((p) => situacionDe(p))).toEqual([
+    expect(r.grupos).toHaveLength(1);
+    expect(r.grupos[0].pedidos.map((p) => situacionDe(p))).toEqual([
       "pendiente",
       "pendiente",
       "hecho",
       "no_aplica",
       "anulado",
     ]);
-    expect(r.hoy[0].pedidos[0].pedidoId).toBe(temprano.pedidoId);
-    expect(r.hoy[0].pendientes).toBe(2);
-    expect(r.cuentas).toEqual({ pedidos: 5, hechos: 1, faltan: 2, cancelados: 2, deAyer: 0 });
-    expect(resumenDeHoy(r.cuentas)).toBe("5 pedidos · 1 hecho · faltan 2 · 2 cancelados");
+    expect(r.grupos[0].pedidos[0].pedidoId).toBe(temprano.pedidoId);
+    expect(r.grupos[0].pendientes).toBe(2);
+    expect(r.cuentas).toEqual({ hechos: 1, faltan: 2, cancelados: 2 });
+    expect(resumenDeHoy(r.cuentas)).toBe("2 por hacer · 1 hecho en esta guardia · 2 cancelados");
   });
 
   it("primero los pacientes con algo sin hacer; cada parte por cama (orden natural), espera y egreso al final", () => {
@@ -203,7 +183,7 @@ describe("orden y grupos", () => {
       pedido({ estanciaId: "e", ...hecho }),
     ];
     const r = armarPendientesDeHoy(lectura({ pacientes, pedidos }));
-    expect(r.hoy.map((g) => g.paciente.estanciaId)).toEqual(["b", "a", "c", "d", "e"]);
+    expect(r.grupos.map((g) => g.paciente.estanciaId)).toEqual(["b", "a", "c", "d", "e"]);
     expect(lugarDelPaciente(pacientes[2])).toBe("URG");
     expect(lugarDelPaciente(pacientes[3])).toBe("Egresó");
     expect(lugarDelPaciente(paciente({ cama: null }))).toBe("Sin cama");
@@ -214,35 +194,100 @@ describe("orden y grupos", () => {
     const r = armarPendientesDeHoy(
       lectura({ pacientes: [], pedidos: [pedido({ estanciaId: "x" })] }),
     );
-    expect(r.hoy[0].paciente).toMatchObject({ estanciaId: "x", nombre: "Paciente", cama: null });
+    expect(r.grupos[0].paciente).toMatchObject({ estanciaId: "x", nombre: "Paciente", cama: null });
   });
 });
 
-describe("«Mis pacientes»", () => {
+describe("filtros de un toque: Todos, Míos, Prioritarios (p3)", () => {
   const pacientes = [
     paciente({ estanciaId: "mio", tratanteId: "b1", cama: "301" }),
     paciente({ estanciaId: "otro", tratanteId: "b2", cama: "302" }),
   ];
-  const pedidos = [pedido({ estanciaId: "mio" }), pedido({ estanciaId: "otro" })];
+  const deMiPaciente = pedido({ estanciaId: "mio" });
+  const asignadoAMi = pedido({ estanciaId: "otro", asignadoA: BASE });
+  const prioritario = pedido({ estanciaId: "otro", prioritario: true });
+  const delJefe = pedido({ estanciaId: "otro", delJefe: true });
+  const ajeno = pedido({ estanciaId: "otro" });
+  const pedidos = [deMiPaciente, asignadoAMi, prioritario, delJefe, ajeno];
+  const ids = (r: ReturnType<typeof armarPendientesDeHoy>) =>
+    r.grupos.flatMap((g) => g.pedidos.map((p) => p.pedidoId)).sort();
 
-  it("deja los de quien mira como tratante; sin pacientes suyos, todo", () => {
+  it("Míos: asignado a quien mira o de un paciente suyo", () => {
     const r = armarPendientesDeHoy(lectura({ pacientes, pedidos }), { filtro: "mios" });
+    expect(ids(r)).toEqual([deMiPaciente.pedidoId, asignadoAMi.pedidoId].sort());
     expect(r.misPacientes).toBe(1);
-    expect(r.hoy.map((g) => g.paciente.estanciaId)).toEqual(["mio"]);
-    const ajeno = armarPendientesDeHoy(lectura({ pacientes, pedidos, yo: "r9" }), {
-      filtro: "mios",
-    });
-    expect(ajeno.misPacientes).toBe(0);
-    expect(ajeno.hoy).toHaveLength(2);
   });
 
-  it("el médico de base abre en «Mis pacientes» si tiene alguno; los demás en todo", () => {
+  it("Prioritarios: los del jefe y los marcados prioritarios; arriba en su paciente", () => {
+    const r = armarPendientesDeHoy(lectura({ pacientes, pedidos }), { filtro: "prioritarios" });
+    expect(ids(r)).toEqual([prioritario.pedidoId, delJefe.pedidoId].sort());
+    const todos = armarPendientesDeHoy(lectura({ pacientes, pedidos }));
+    expect(todos.grupos.find((g) => g.paciente.estanciaId === "otro")?.pedidos[0].pedidoId).toBe(
+      prioritario.pedidoId,
+    );
+  });
+
+  it("la misma lectura para todos: cada filtro dice cuántos abiertos deja ver", () => {
+    const r = armarPendientesDeHoy(lectura({ pacientes, pedidos }));
+    expect(r.porFiltro).toEqual({ todos: 5, mios: 2, prioritarios: 2 });
+    // Otro que mira (un residente sin pacientes ni asignados): mismo «Todos», nada «Mío».
+    const otro = armarPendientesDeHoy(lectura({ pacientes, pedidos, yo: "r9" }));
+    expect(otro.porFiltro).toEqual({ todos: 5, mios: 0, prioritarios: 2 });
+    expect(ids(otro)).toEqual(ids(r));
+  });
+
+  it("con qué filtro abre: el médico de base en «Míos» si tiene algo; el pedido manda", () => {
     expect(filtroInicialDeHoy("medico_base", null, 1)).toBe("mios");
     expect(filtroInicialDeHoy("medico_base", null, 0)).toBe("todos");
     expect(filtroInicialDeHoy("jefe", null, 3)).toBe("todos");
-    expect(filtroInicialDeHoy("residente", "mios", 2)).toBe("mios");
+    expect(filtroInicialDeHoy("residente", null, 3)).toBe("todos");
+    expect(filtroInicialDeHoy("residente", "prioritarios", 0)).toBe("prioritarios");
     expect(filtroInicialDeHoy("medico_base", "todos", 2)).toBe("todos");
-    expect(filtroInicialDeHoy("residente", "mios", 0)).toBe("todos");
+    expect(filtroInicialDeHoy("jefe", "otra-cosa", 0)).toBe("todos");
+  });
+});
+
+describe("qué guardia lo dejó (p3)", () => {
+  it("con guardias: «Guardia A» la de hoy, con día si fue otra", () => {
+    expect(textoGuardia({ dia: "2026-12-04", nombre: "A" }, "2026-12-04")).toBe("Guardia A");
+    expect(textoGuardia({ dia: "2026-12-03", nombre: "C" }, "2026-12-04")).toBe(
+      "Guardia C · jue 3",
+    );
+  });
+  it("sin guardias configuradas: «Esta guardia» o el día", () => {
+    expect(textoGuardia({ dia: "2026-12-04", nombre: null }, "2026-12-04")).toBe("Esta guardia");
+    expect(textoGuardia({ dia: "2026-11-30", nombre: null }, "2026-12-04")).toBe(
+      "Guardia del lun 30",
+    );
+    expect(textoGuardia(null, "2026-12-04")).toBeNull();
+  });
+  it("la lectura trae la guardia de cada renglón", () => {
+    const l = leerPendientesDeHoy({
+      fecha: "2026-12-04",
+      guardia: { dia: "2026-12-04", nombre: "A" },
+      pedidos: [
+        {
+          pedido_id: "x",
+          id: "x",
+          estancia_id: "e1",
+          tipo: "otro",
+          descripcion: "Indicar ayuno",
+          pedido_en: en("2026-12-04T08:00"),
+          estado: "abierto",
+          origen: "regla",
+          prioritario: true,
+          guardia: { dia: "2026-12-04", nombre: "A" },
+          asignado_a: { id: "r1", nombre: "Valeria Chi Puc", tipo: "residente", grado: "R4" },
+        },
+      ],
+    });
+    expect(l.guardia).toEqual({ dia: "2026-12-04", nombre: "A" });
+    expect(l.pedidos[0]).toMatchObject({
+      origen: "regla",
+      prioritario: true,
+      guardia: { dia: "2026-12-04", nombre: "A" },
+      asignadoA: { id: "r1" },
+    });
   });
 });
 

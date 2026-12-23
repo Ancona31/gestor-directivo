@@ -55,6 +55,7 @@ async function escenario(texto = "Interconsulta a Hematología"): Promise<Escena
   const d = await dispositivoDe(j.servicioId, j.residente);
   const paciente = `Paciente Prueba Prioritario ${sufijo}`;
   const { data, error } = await d.schema("app").rpc("fn_ingresar_paciente", {
+    p_diagnostico_cie10: "T14.2",
     p_clave_idempotencia: crypto.randomUUID(),
     p_nombre_completo: paciente,
     p_via_ingreso: "urgencias",
@@ -111,7 +112,10 @@ async function entrarJefe(page: Page, j: Jefatura) {
 }
 
 const aviso = (page: Page) =>
-  page.getByRole("dialog").filter({ has: page.locator("[data-aviso-prioritario]") });
+  page
+    .getByRole("dialog")
+    .filter({ has: page.locator("[data-aviso-prioritario]") })
+    .last();
 
 /** Hoy con el aviso respondido («Enterado»), si lo hay. */
 async function hoyEnterado(page: Page, titulo: RegExp) {
@@ -152,9 +156,7 @@ test("el jefe marca desde la ficha → aviso a todos con «Enterado» → «Voy 
   // El jefe marca desde la ficha (bandera del renglón), «a quien lo tome», con nota.
   await entrarJefe(page, e.j);
   await page.goto(`/censo?paciente=${e.estanciaId}`);
-  const ficha = page
-    .getByRole("complementary", { name: e.paciente })
-    .or(page.getByRole("region", { name: e.paciente, exact: true }));
+  const ficha = page.getByRole("dialog", { name: e.paciente, exact: true });
   await expect(ficha).toBeVisible({ timeout: 20_000 });
   const bandera = ficha.locator(`[data-marcar-prioritario="${e.pendienteId}"]`);
   await esperarHidratacion(bandera);
@@ -204,17 +206,14 @@ test("el jefe marca desde la ficha → aviso a todos con «Enterado» → «Voy 
   await expect(rellenos(tres)).toHaveCount(1);
 
   await hecho.click();
-  // «Otro» se cierra diciendo cómo (0401): una frase de un toque.
-  const como = dos.getByRole("dialog", { name: "¿Quedó hecho?" });
-  await como.getByRole("button", { name: "Hecho, sin novedad" }).click();
-  await como.getByRole("button", { name: "Hecho", exact: true }).click();
+  // «Otro» se cierra con un toque (p9): sin «¿Quedó hecho?».
+  await expect(dos.getByRole("dialog", { name: "¿Quedó hecho?" })).toHaveCount(0);
   await expect(dos.locator("[data-franja-prioritarios]")).toHaveCount(0, { timeout: 20_000 });
 
   // El jefe: «Mis prioritarios» dice el hecho del día y cuánto tardó.
   await page.goto("/jefatura");
-  const celda = page.locator('[data-celda-jefe="prioritarios"]');
-  await expect(celda).toContainText("1 hecho hoy");
-  await celda.click();
+  const tarjeta = page.locator("[data-prioritarios-tablero]");
+  await expect(tarjeta.locator("[data-resumen-prioritarios]")).toContainText("1 hecho hoy");
   await expect(page.locator("[data-prioritarios-del-dia]")).toContainText(
     /Hecho por R1 \S+ en \d+ min/,
   );
@@ -316,9 +315,8 @@ test("«No se pudo» con motivo le llega al jefe; sigue fijo hasta que él decid
   );
 
   await entrarJefe(page, e.j);
-  const celda = page.locator('[data-celda-jefe="prioritarios"]');
-  await expect(celda).toContainText("1 no se pudo");
-  await celda.click();
+  const tarjeta = page.locator("[data-prioritarios-tablero]");
+  await expect(tarjeta.locator("[data-resumen-prioritarios]")).toContainText("1 no se pudo");
   const renglon = page.locator(`[data-prioritario-jefe="${e.pendienteId}"]`);
   await expect(renglon).toHaveAttribute("data-estado-jefe", "no-se-pudo");
   await expect(renglon).toContainText("No se pudo · R2");

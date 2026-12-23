@@ -9,11 +9,26 @@
  * - «Algo lo detiene» es opcional, para quien programa: material lo deja en Listos con su
  *   leyenda; piel o infección y «Otro» lo sacan hasta resolverse su pendiente. Deshacer en 10 min.
  *   («Sin tiempo quirúrgico» ya no es motivo: no es algo del paciente; 0466.)
- * - La fecha la pone quien programa, en el bloque de Quirófano (aún no existe).
+ * - La fecha la pone quien programa (jefe o suplente), en el tablero de Quirófano: «Programar» abre
+ *   «Mi servicio» con el paciente ya tomado (`/quirofano?programar=<estancia>`; Ángel, 16-dic: «debe
+ *   aparecerme un botón que diga programar y debe desplegarme el flujo de programación»). «Algo lo
+ *   detiene» queda como secundario. Quien no programa ve el texto de siempre.
  */
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
-import { Aviso, Boton, EstadoResumen, FilaLista, Lista, Pantalla } from "@/componentes/ui";
+import { useEffect, useState, useTransition } from "react";
+import {
+  Aviso,
+  Boton,
+  EstadoResumen,
+  FilaLista,
+  Lista,
+  Pantalla,
+  clasesBoton,
+} from "@/componentes/ui";
+import { siFallaLaAccion } from "@/lib/navegacion/acciones";
+import { RUTA_QUIROFANO } from "@/lib/navegacion/bloques";
+import { puedoProgramarAccion } from "@/lib/servidor/quirofano/programar";
 import {
   avisoLabs,
   estadoProgramar,
@@ -158,6 +173,22 @@ function EstadoProgramar({
   const [ahora] = useState(() => new Date().toISOString());
   const recomendaciones = recomendacionesDeFila(fila);
   const labs = avisoLabs(fila.vigencia_labs);
+  // ¿Programa la sesión? Solo el rol (jefe o suplente, `app.es_jefe()`): el estado del quirófano lo
+  // valida y lo explica el tablero. Si no se pudo saber, el botón se muestra igual (nunca silencio).
+  // Mientras se sabe (`undefined`), no se pinta ni el texto ni el botón: sin parpadeo de uno a otro.
+  const [programa, setPrograma] = useState<boolean | null | undefined>(undefined);
+  useEffect(() => {
+    if (condicion !== "listo") return;
+    let vivo = true;
+    void puedoProgramarAccion()
+      .catch(siFallaLaAccion(() => null))
+      .then((v) => {
+        if (vivo) setPrograma(v);
+      });
+    return () => {
+      vivo = false;
+    };
+  }, [condicion]);
   function quitar(id: string) {
     iniciar(async () => {
       const r = await quitarDetencionAccion(p.estanciaId, id);
@@ -252,7 +283,22 @@ function EstadoProgramar({
             {error}
           </Aviso>
         ) : null}
-        {condicion === "listo" ? (
+        {condicion === "listo" && programa === undefined ? (
+          <div className="min-h-toque" aria-busy="true" data-programar-pendiente="" />
+        ) : condicion === "listo" && programa !== false ? (
+          <div className="flex flex-col gap-3">
+            <Link
+              href={`${RUTA_QUIROFANO}?programar=${encodeURIComponent(p.estanciaId)}`}
+              className={clasesBoton({ ancho: "completo" })}
+              data-programar-en-quirofano=""
+            >
+              Programar
+            </Link>
+            <Boton variante="tintado" ancho="completo" onClick={alDetener}>
+              Algo lo detiene
+            </Boton>
+          </div>
+        ) : condicion === "listo" ? (
           <>
             <Boton variante="tintado" ancho="completo" onClick={alDetener}>
               Algo lo detiene

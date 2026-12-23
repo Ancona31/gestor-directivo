@@ -127,9 +127,7 @@ async function entrar(ctx: BrowserContext, j: Jefatura, nombre = j.residente): P
 
 async function ficha(page: Page, p: Paciente): Promise<Locator> {
   await page.goto(`/censo?paciente=${p.estanciaId}`);
-  const f = page
-    .getByRole("complementary", { name: p.paciente })
-    .or(page.getByRole("region", { name: p.paciente, exact: true }));
+  const f = page.getByRole("dialog", { name: p.paciente, exact: true });
   await expect(f).toBeVisible({ timeout: 20_000 });
   return f;
 }
@@ -373,6 +371,8 @@ test("390 pase: «Dar de alta» e «Iniciar protocolo» en un renglón; el proto
   const d = page.getByRole("dialog", { name: "Iniciar protocolo quirúrgico" });
   await expect(d).toBeVisible({ timeout: 20_000 });
   await foto(page, "390-6-protocolo-desde-el-pase");
+  // «¿Requiere material de osteosíntesis?» es obligatoria y sin valor por omisión (0968).
+  await d.locator("#o-material-no").tap();
   await d.locator("#f-iniciar-protocolo").tap();
   await expect(d).toBeHidden({ timeout: 20_000 });
   // De vuelta en el pase, en el mismo paciente.

@@ -31,7 +31,7 @@ create or replace function pg_temp.ingresar(nombre text, nss text) returns uuid
 language plpgsql as $$
 declare e uuid;
 begin
-  e := (app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente ' || nombre,
+  e := (app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente ' || nombre,
     p_via_ingreso => 'urgencias', p_nss => nss, p_agregado => '1M1990OR',
     p_diagnostico_texto => 'Fractura de prueba', p_requiere_protocolo => false,
     p_sin_alergias_conocidas => true) ->> 'estancia_id')::uuid;

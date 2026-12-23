@@ -20,6 +20,7 @@ import type { PacienteDelCenso } from "@/lib/datos/censo";
 import {
   ETIQUETA_MODALIDAD,
   ETIQUETA_PENDIENTE,
+  modoDeRecorte,
   type TipoPendiente,
   textoAdjunto,
   type Adjunto,
@@ -161,7 +162,8 @@ export function SeccionAdjuntos({ p }: { p: PacienteDelCenso }) {
   });
 
   return (
-    <section className="flex flex-col gap-2" aria-label="Estudios y documentos">
+    // La región «Estudios y documentos» es el bloque de la tarjeta que la contiene.
+    <div className="flex flex-col gap-2">
       <Lista titulo={`Estudios y documentos${adjuntos ? ` · ${vivos.length}` : ""}`}>
         {error ? (
           <FilaLista
@@ -252,7 +254,7 @@ export function SeccionAdjuntos({ p }: { p: PacienteDelCenso }) {
           });
         }}
       />
-    </section>
+    </div>
   );
 }
 
@@ -705,6 +707,8 @@ export function SubirEstudio({
       <RecorteDocumento
         foto={recortar}
         titulo="Recortar el estudio"
+        // Estudio de imagen (Rx, TAC, RM): abre en el marco recto (Ángel, 18 dic).
+        modoInicial={modoDeRecorte("estudio")}
         ladoSalida={OBJETIVO_ESTUDIO.ladoMaximo}
         alUsar={(b) => void comprimir(b, true)}
         alCancelar={() => setRecortar(null)}
@@ -1017,6 +1021,7 @@ function SubirDocumento({
       <RecorteDocumento
         foto={cola[0] ?? null}
         titulo={`Recortar la página ${paginas.length + (preparando ? 1 : 0) + 1}`}
+        modoInicial={modoDeRecorte("documento")}
         ladoSalida={1600}
         alUsar={(b) => void agregarPagina(b)}
         alCancelar={() => setCola([])}

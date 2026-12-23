@@ -6,7 +6,7 @@
 --     sin capturar sigue faltando, pero no renace (0643): se captura en «Completar protocolo».
 --  B. Anular y «No aplica» según el origen real: quien escribió cada uno de los 10 tipos lo anula en
 --     10 min; el jefe siempre; lo nacido por regla, «No aplica» con motivo de cualquiera (queda
---     quién y por qué); el médico de base no completa.
+--     quién y por qué); el médico de base también completa (1000).
 --  C. La Hb posquirúrgica solo en un operado (cirugía realizada o ingreso posquirúrgico).
 --  D. Con dos Hb posquirúrgicas abiertas, una captura cierra una sola.
 -- Dos unidades: la vecina no ve ni toca nada. Sin hora fija (todo relativo a now()).
@@ -33,7 +33,7 @@ language sql as $$ insert into k values (n, v) on conflict (nombre) do update se
 create or replace function pg_temp.ingresar(nombre text, nss text, via public.via_ingreso default 'urgencias',
                                             grave boolean default false) returns uuid
 language sql as $$
-  select (app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente ' || nombre,
+  select (app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente ' || nombre,
     p_via_ingreso => via, p_nss => nss, p_agregado => '1M2000OR', p_diagnostico_texto => 'Fractura de prueba',
     p_ingreso_en => now() - interval '1 day', p_comorbilidades => '{}', p_sin_alergias_conocidas => true,
     p_anticoagulante => false, p_requiere_protocolo => via <> 'posquirurgico',
@@ -245,6 +245,9 @@ begin
   -- Cada FALTA sola: no listo, con su clave.
   for c in select * from (values ('grave', 'grave'), ('vpa_no', 'vpa_no_apto'), ('vpa_na', 'falta_vpa'),
                                  ('act', 'actualizar_labs'),
+                                 -- 0960 (Ángel, 11 dic): la glucosa no operable y la Hb menor de 10
+                                 -- ya no avisan: detienen.
+                                 ('glu', 'glucosa_alta'), ('hb', 'hb_baja'),
                                  ('piel', 'detencion')) x (n, clave) loop
     assert pg_temp.claves(pg_temp.k(c.n)) = array[c.clave], c.n || ': ' || pg_temp.claves(pg_temp.k(c.n))::text;
     select * into e from public.estancias where id = pg_temp.k(c.n);
@@ -252,8 +255,8 @@ begin
   end loop;
   -- Cada AVISO solo (Ángel, 6 dic: «solo aviso, de que tienen el protocolo completo pero con
   -- analíticas anormales»; «están alterados, no quiere decir que no existan»): listo, con su aviso.
-  for c in select * from (values ('hb', 'hb_baja'), ('tp', 'tp_prolongado'), ('plt', 'plaquetas_bajas'),
-                                 ('glu', 'glucosa_alta'), ('tsh_c', 'tsh_critica'),
+  for c in select * from (values ('tp', 'tp_prolongado'), ('plt', 'plaquetas_bajas'),
+                                 ('tsh_c', 'tsh_critica'),
                                  ('tsh_e', 'tsh_elevada'), ('tsh_b', 'tsh_baja')) x (n, clave) loop
     assert pg_temp.claves(pg_temp.k(c.n)) = '{}', c.n || ': ' || pg_temp.claves(pg_temp.k(c.n))::text;
     assert pg_temp.avisos(pg_temp.k(c.n)) = array[c.clave], c.n || ': ' || pg_temp.avisos(pg_temp.k(c.n))::text;
@@ -274,18 +277,23 @@ begin
   assert (select estado = 'en_evolucion' and estado_manual from public.estancias where id = pg_temp.k('manual'));
   -- La lectura del censo trae el juicio (con claves) y «operado».
   assert (select (app.censo_fila(x) #>> '{protocolo,listo}')::boolean from public.estancias x where x.id = pg_temp.k('listo'));
-  assert (select app.censo_fila(x) #> '{protocolo,avisos,0,clave}' = '"hb_baja"'
+  assert (select app.censo_fila(x) #> '{protocolo,avisos,0,clave}' = '"tp_prolongado"'
                  and (app.censo_fila(x) #>> '{protocolo,listo}')::boolean from public.estancias x
-           where x.id = pg_temp.k('hb'));
-  -- La glucosa no operable avisa en rojo (su nivel), sin bloquear.
-  assert (select app.censo_fila(x) #> '{protocolo,avisos,0}' @> '{"clave": "glucosa_alta", "nivel": "rojo"}'
-                 and (app.censo_fila(x) #>> '{protocolo,listo}')::boolean
+           where x.id = pg_temp.k('tp'));
+  assert (select app.censo_fila(x) #> '{protocolo,motivos,0}' @> '{"clave": "hb_baja", "texto": "Corregir Hb 9.1, menor de 10"}'
+                 and not (app.censo_fila(x) #>> '{protocolo,listo}')::boolean
+                 and app.censo_fila(x) #> '{protocolo,avisos}' = '[]'
+            from public.estancias x where x.id = pg_temp.k('hb'));
+  -- 0960 (Ángel, 11 dic): la glucosa no operable detiene, con su número, y ya no es aviso.
+  assert (select app.censo_fila(x) #> '{protocolo,motivos,0}' @> '{"clave": "glucosa_alta", "texto": "Glucosa 250 mg/dL, mayor de 190"}'
+                 and not (app.censo_fila(x) #>> '{protocolo,listo}')::boolean
+                 and app.censo_fila(x) #> '{protocolo,avisos}' = '[]'
             from public.estancias x where x.id = pg_temp.k('glu'));
   -- La lista de avisos es UNA (app.protocolo_es_aviso): solo las analíticas fuera de rango.
   assert (select array_agg(cl order by cl) from unnest(array['hb_baja', 'tp_prolongado', 'plaquetas_bajas',
             'glucosa_alta', 'tsh_elevada', 'tsh_baja', 'tsh_critica', 'grave', 'vpo_no_apto', 'vpa_no_apto',
             'falta_vpa', 'falta_hb', 'labs_vencidos', 'detencion']) cl where app.protocolo_es_aviso(cl))
-         = '{glucosa_alta,hb_baja,plaquetas_bajas,tp_prolongado,tsh_baja,tsh_critica,tsh_elevada}';
+         = '{plaquetas_bajas,tp_prolongado,tsh_baja,tsh_critica,tsh_elevada}';
   assert (select not (app.censo_fila(x) ->> 'operado')::boolean from public.estancias x where x.id = pg_temp.k('hb'));
 end $$;
 
@@ -421,15 +429,16 @@ begin
                      or true);
 end $$;
 set local role authenticated;
--- El médico de base no completa (ni «No aplica»).
+-- El médico de base también completa (1000): se le ofrece «No aplica» y lo da.
 select pg_temp.como('00000000-0000-0000-0000-0000000640d3');
 do $$
+declare x uuid := pg_temp.abierto(pg_temp.k('regla'), 'rx_torax');
 begin
-  assert pg_temp.error_de(format('select app.fn_decidir_pendiente(%L, %L, %L)',
-                                 pg_temp.abierto(pg_temp.k('regla'), 'rx_torax'), 'no_aplica', 'x')) like '42501:%';
-  assert (select not (y ->> 'puede_no_aplica')::boolean
+  assert (select (y ->> 'puede_no_aplica')::boolean
             from public.estancias z, jsonb_array_elements(app.censo_fila(z) -> 'pendientes') y
            where z.id = pg_temp.k('regla') and y ->> 'tipo' = 'rx_torax');
+  perform app.fn_decidir_pendiente(x, 'no_aplica', 'Ya no se requiere');
+  assert (select estado from public.pendientes where id = x) = 'cancelado';
 end $$;
 -- El jefe anula siempre, también lo de otro y pasado el plazo.
 select pg_temp.como('00000000-0000-0000-0000-0000000640f1');

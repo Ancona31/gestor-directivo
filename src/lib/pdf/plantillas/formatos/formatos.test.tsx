@@ -7,7 +7,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createElement } from "react";
 import { describe, expect, it } from "vitest";
-import { CATALOGOS_FABRICA, FORMATOS, type Formato } from "@/lib/dominio/formatos";
+import { CATALOGOS_FABRICA, FORMATOS_DE_PISO, type Formato } from "@/lib/dominio/formatos";
 import { renderizarPDF } from "../../renderizar";
 import { contenidoDemo, contenidoLargo, datosDemo, datosLargos, hojaDemo } from "./demo";
 import {
@@ -43,7 +43,7 @@ async function pdfDe(hojas: HojaFormato[], nombre: string): Promise<Buffer> {
 }
 
 describe("formatos imprimibles: una hoja carta vertical", { timeout: 60_000 }, () => {
-  for (const formato of FORMATOS) {
+  for (const formato of FORMATOS_DE_PISO) {
     it(`${formato}: lleno, en blanco y con datos largos`, async () => {
       for (const [nombre, h] of [
         ["lleno", hojaDemo(formato)],
@@ -80,12 +80,12 @@ describe("formatos imprimibles: una hoja carta vertical", { timeout: 60_000 }, (
 
   it("el paquete prequirúrgico sale en un PDF de varias hojas, una por formato", async () => {
     const pdf = await pdfDe(
-      (["hoja_quirurgica", "consentimiento", "material", "transfusion"] as const).map(
+      (["consentimiento", "material", "transfusion"] as const).map(
         (f) => hojaDemo(f) as HojaFormato,
       ),
       "paquete-prequirurgico",
     );
-    expect(paginas(pdf)).toBe(4);
+    expect(paginas(pdf)).toBe(3);
   });
 
   it("el consentimiento cita la NOM-004 con la ortografía corregida", () => {

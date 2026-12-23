@@ -85,7 +85,8 @@ export interface AlertaLab {
 /**
  * Qué se pinta y qué se avisa con los laboratorios vigentes. Solo referencia; nunca bloquea.
  * - Hb < 10: rojo (posquirúrgica: rojo + un solo aviso breve, que manda la base).
- * - Hb posquirúrgica < 8: "valorar transfusión" (urgente).
+ * - Hb < 8 (corte de transfusión del servicio), en cualquier contexto: "valorar transfusión"
+ *   (urgente; Ángel, 11 dic: al tratante y al jefe, uno por laboratorio, 0961).
  * - TP > 15 s, plaquetas < 150,000: rojo.
  * - Glucosa en tres bandas (Ángel, 9 dic; `glucosa.ts`): > 190 rojo (descontrol metabólico, no
  *   operable); 126–190 amarillo (alerta, no bloquea); 60–125 normal; < 60 rojo (hipoglucemia).
@@ -106,7 +107,7 @@ export function alertasLaboratorio(
       nivel: "rojo",
       texto: `${posq ? "Hb posquirúrgica" : "Hb"} menor de ${cfg.hb_baja} g/dL`,
     });
-    if (posq && hb.valor < cfg.hb_transfusion) {
+    if (hb.valor < cfg.hb_transfusion) {
       alertas.push({
         clave: "valorar_transfusion",
         estudio: "hb",

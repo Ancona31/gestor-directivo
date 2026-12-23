@@ -62,7 +62,9 @@ language sql security definer set search_path = pg_catalog, public as $$
 $$;
 create or replace function pg_temp.fallos(persona uuid) returns integer
 language sql security definer set search_path = pg_catalog, public as $$
-  select coalesce((select fallos from privado.codigo_fallos where personal_id = persona), 0)
+  -- 0824: los fallos son de cada código vigente (sin reinicio): el mayor.
+  select coalesce((select max(fallos) from privado.codigos_acceso
+                    where personal_id = persona and usado_en is null and anulado_en is null), 0)
 $$;
 create or replace function pg_temp.eventos(servicio uuid, tipo text, persona uuid) returns bigint
 language sql security definer set search_path = pg_catalog, public as $$
@@ -108,6 +110,11 @@ insert into public.servicios (id, unidad_id, nombre, clave) values
   (pg_temp.u('b2'), pg_temp.u('a2'), 'Cirugía B', 'cirugia');
 insert into public.configuracion_servicio (servicio_id, unidad_id, camas_censables, banderas)
   select id, unidad_id, 4, '{}' from public.servicios where id in (pg_temp.u('b1'), pg_temp.u('b2'), pg_temp.u('b3'));
+-- Desde 0822 cada unidad nace con su dirección al azar: aquí se usa una conocida (la prueba
+-- termina con rollback: la guarda «nunca sin dirección» se prueba en 822).
+set constraints privado.codigo_hospital_siempre deferred;
+update privado.codigos_hospital set revocado_en = now()
+ where revocado_en is null and unidad_id in (pg_temp.u('a1'), pg_temp.u('a2'));
 insert into privado.codigos_hospital (unidad_id, codigo) values
   (pg_temp.u('a1'), 'hgz-prueba-816-a'), (pg_temp.u('a2'), 'hgz-prueba-816-b');
 insert into privado.colegiada_anfitrion (unidad_id, servicio_id) values
@@ -200,12 +207,13 @@ reset role;
 set local role service_role;
 do $$
 begin
-  -- Raúl: 2 fallos y luego el bueno: la cuenta vuelve a cero.
+  -- Raúl: 2 fallos y luego el bueno. 0824: la cuenta es del código durante toda su vida; revisarlo
+  -- bien no la borra.
   assert pg_temp.res('hgz-prueba-816-a', pg_temp.u('c2'), '0001') = 'incorrecto:3', 'ya llevaba uno';
   assert pg_temp.res('hgz-prueba-816-a', pg_temp.u('c2'), '0002') = 'incorrecto:2';
   assert pg_temp.res('hgz-prueba-816-a', pg_temp.u('c2'), '4829') = 'ok';
-  assert pg_temp.fallos(pg_temp.u('c2')) = 0;
-  assert pg_temp.res('hgz-prueba-816-a', pg_temp.u('c2'), '0003') = 'incorrecto:4';
+  assert pg_temp.fallos(pg_temp.u('c2')) = 3;
+  assert pg_temp.res('hgz-prueba-816-a', pg_temp.u('c2'), '0003') = 'incorrecto:1';
   -- Rosa: 4 restantes, 3, 2, 1 y al quinto, anulado.
   assert pg_temp.res('hgz-prueba-816-a', pg_temp.u('c1'), '0001', 'e1') = 'incorrecto:4';
   assert pg_temp.res('hgz-prueba-816-a', pg_temp.u('c1'), '0002', 'e2') = 'incorrecto:3';
@@ -248,7 +256,7 @@ begin
   assert pg_temp.eventos(pg_temp.u('b2'), 'codigo_anulado_fallos', pg_temp.u('c9')) = 0;
   assert (select count(*) from public.notificaciones where servicio_id = pg_temp.u('b2')) = 0, 'B: sin avisos';
 end $$;
--- Un código nuevo de la jefa deja a Rosa con la cuenta en cero y entra.
+-- Un código nuevo de la jefa empieza con su cuenta en cero, y Rosa entra.
 set local role authenticated;
 select pg_temp.como(pg_temp.u('f1'));
 do $$
@@ -264,7 +272,8 @@ begin
   assert pg_temp.res('hgz-prueba-816-a', pg_temp.u('c1'), '0009') = 'incorrecto:4';
   r := app.canjear_codigo('hgz-prueba-816-a', pg_temp.u('c1'), pg_temp.h('7304'), pg_temp.eq('nuevo'), 'Tel', null);
   assert r.resultado = 'ok' and r.persona = pg_temp.u('c1') and r.boleto is not null and r.tipo = 'alta';
-  assert pg_temp.fallos(pg_temp.u('c1')) = 0;
+  -- 0824: el fallo de antes es de ese código (se gasta al canjear el boleto, no aquí).
+  assert pg_temp.fallos(pg_temp.u('c1')) = 1;
 end $$;
 reset role;
 

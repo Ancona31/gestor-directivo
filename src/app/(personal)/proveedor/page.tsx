@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Esqueleto } from "@/componentes/ui";
 import { exigirGrupo } from "@/lib/datos/acceso";
-import { VistaProveedor, type AvisoProveedor } from "./VistaProveedor";
+import { leerAvisosDelProveedor } from "@/lib/datos/proveedor";
+import { VistaProveedor } from "./VistaProveedor";
 
 export const metadata: Metadata = { title: "Proveedor" };
 
@@ -25,22 +26,6 @@ export default function PaginaProveedor() {
 
 async function Contenido() {
   const { cliente, contexto } = await exigirGrupo(["proveedor"]);
-  const [avisos, claims] = await Promise.all([
-    cliente.schema("app").rpc("avisos_del_proveedor"),
-    cliente.auth.getClaims(),
-  ]);
-  // La sesión de este equipo es la del usuario anónimo (sesiones_dispositivo.id = auth.uid()).
-  const este = claims.data?.claims?.sub ?? null;
-  const lista: AvisoProveedor[] = (avisos.data ?? [])
-    // Sin leer, y nunca el de su propia entrada en este mismo equipo.
-    .filter((a) => !a.leida_en && !(a.tipo === "equipo_nuevo" && a.recurso_id === este))
-    .map((a) => ({
-      id: a.id,
-      tipo: a.tipo,
-      titulo: a.titulo,
-      cuerpo: a.cuerpo,
-      creado: a.creado_en,
-      sesionId: a.recurso_tipo === "sesion_dispositivo" ? a.recurso_id : null,
-    }));
+  const lista = await leerAvisosDelProveedor(cliente);
   return <VistaProveedor nombre={contexto.nombre} empresa={contexto.empresa} avisos={lista} />;
 }

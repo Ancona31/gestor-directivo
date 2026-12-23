@@ -9,6 +9,7 @@ import {
   type Identidad as DatosIdentidad,
   type RanuraLogo,
 } from "@/lib/dominio/identidad";
+import { CandadoTitular } from "../../configuracion/_comun/candado";
 import { useCambios } from "../_componentes/useCambios";
 import { guardarIdentidadAccion, quitarLogoAccion } from "./acciones";
 
@@ -35,12 +36,18 @@ const igual = (a: Textos, b: Textos) => JSON.stringify(a) === JSON.stringify(b);
  * impreso y en los siete formatos. Renglones de la institución, nombre de la unidad como se
  * imprime, delegación y ciudad, y los logos (uno principal y, opcional, uno secundario). La
  * plataforma no trae ninguno: cada jefatura sube el suyo. Vista previa en vivo de la cabecera.
+ *
+ * Solo el jefe titular la cambia (1100). El suplente la ve en solo lectura, con el candado «Solo el
+ * jefe titular» y sin botones que fallen; los catálogos de los formatos (si vienen) siguen suyos.
  */
 export function Identidad({
   identidad,
+  titular,
   catalogos,
 }: {
   identidad: DatosIdentidad;
+  /** El jefe titular (no su suplente): solo él cambia logos y membrete (1100). */
+  titular: boolean;
   catalogos?: ReactNode;
 }) {
   const router = useRouter();
@@ -162,6 +169,16 @@ export function Identidad({
           </p>
         </section>
 
+        {titular ? null : (
+          <p
+            className="mx-4 flex items-center gap-2 text-pie text-texto-secundario"
+            data-identidad-solo-lectura=""
+          >
+            <CandadoTitular />
+            Logo y membrete: los ves igual que en el papel; los cambia el jefe titular.
+          </p>
+        )}
+
         <Lista
           titulo="Logos"
           pie="PNG, JPG o SVG de hasta 1 MB. Argus lo guarda como PNG en un espacio privado del servicio; no hay enlaces públicos. La plataforma no trae ningún logo."
@@ -194,28 +211,31 @@ export function Identidad({
                       ? "Sin logo: el hueco queda vacío"
                       : "Sin segundo logo"
                 }
+                accesorio={titular ? undefined : <CandadoTitular />}
                 extremo={
-                  <span className="flex items-center gap-1.5">
-                    {src ? (
+                  titular ? (
+                    <span className="flex items-center gap-1.5">
+                      {src ? (
+                        <Boton
+                          variante="plano"
+                          tamano="compacto"
+                          onClick={() => quitar(ranura)}
+                          disabled={ocupado}
+                        >
+                          Quitar
+                        </Boton>
+                      ) : null}
                       <Boton
-                        variante="plano"
+                        variante="tintado"
                         tamano="compacto"
-                        onClick={() => quitar(ranura)}
-                        disabled={ocupado}
+                        onClick={() => elegir(ranura)}
+                        cargando={subiendo === ranura}
+                        data-subir-logo={ranura}
                       >
-                        Quitar
+                        {src ? "Cambiar" : "Subir"}
                       </Boton>
-                    ) : null}
-                    <Boton
-                      variante="tintado"
-                      tamano="compacto"
-                      onClick={() => elegir(ranura)}
-                      cargando={subiendo === ranura}
-                      data-subir-logo={ranura}
-                    >
-                      {src ? "Cambiar" : "Subir"}
-                    </Boton>
-                  </span>
+                    </span>
+                  ) : undefined
                 }
               />
             );
@@ -251,6 +271,7 @@ export function Identidad({
               etiqueta={`Renglón ${i + 1}`}
               value={t.instituciones[i]}
               maxLength={LIMITES_IDENTIDAD.institucion}
+              readOnly={!titular}
               placeholder={i === 0 ? "Nombre de la institución" : "Opcional"}
               onChange={(e) => {
                 const v = e.currentTarget.value;
@@ -272,6 +293,7 @@ export function Identidad({
             etiqueta="Nombre de la unidad como se imprime"
             value={t.unidad}
             maxLength={LIMITES_IDENTIDAD.unidad}
+            readOnly={!titular}
             placeholder={identidad.unidadRegistrada}
             ayuda={`Vacío: «${identidad.unidadRegistrada}», el nombre registrado.`}
             onChange={(e) => {
@@ -284,6 +306,7 @@ export function Identidad({
               etiqueta="Delegación"
               value={t.delegacion}
               maxLength={LIMITES_IDENTIDAD.delegacion}
+              readOnly={!titular}
               onChange={(e) => {
                 const v = e.currentTarget.value;
                 setT((x) => ({ ...x, delegacion: v }));
@@ -293,6 +316,7 @@ export function Identidad({
               etiqueta="Ciudad"
               value={t.ciudad}
               maxLength={LIMITES_IDENTIDAD.ciudad}
+              readOnly={!titular}
               ayuda="Sale en «Lugar y fecha» del consentimiento."
               onChange={(e) => {
                 const v = e.currentTarget.value;
@@ -306,26 +330,29 @@ export function Identidad({
           titulo="Servicio"
           pie="El nombre del servicio se cambia en Configuración › Servicio."
         >
-          <FilaLista titulo="Servicio" valor={identidad.servicio} />
+          {/* El nombre, abajo y entero: a 390 px no cabe como valor (se recortaba). */}
+          <FilaLista titulo="Servicio" detalle={identidad.servicio} />
         </Lista>
 
-        <div className="flex flex-wrap items-center justify-end gap-2 px-4">
-          {cambiado ? (
-            <Boton variante="plano" onClick={() => setT(guardados)} disabled={ocupado}>
-              Descartar
+        {titular ? (
+          <div className="flex flex-wrap items-center justify-end gap-2 px-4">
+            {cambiado ? (
+              <Boton variante="plano" onClick={() => setT(guardados)} disabled={ocupado}>
+                Descartar
+              </Boton>
+            ) : null}
+            <Boton
+              variante="relleno"
+              ancho="movil"
+              onClick={guardarTextos}
+              disabled={!cambiado}
+              cargando={ocupado}
+              data-guardar-identidad=""
+            >
+              Guardar
             </Boton>
-          ) : null}
-          <Boton
-            variante="relleno"
-            ancho="movil"
-            onClick={guardarTextos}
-            disabled={!cambiado}
-            cargando={ocupado}
-            data-guardar-identidad=""
-          >
-            Guardar
-          </Boton>
-        </div>
+          </div>
+        ) : null}
 
         {catalogos}
       </div>

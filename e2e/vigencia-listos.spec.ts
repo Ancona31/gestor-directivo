@@ -13,16 +13,19 @@ import {
   type Jefatura,
 } from "./apoyo/supabase";
 import {
+  materialSiLoPide,
   entrarComoResidente,
   estanciaDe,
   irAlCensoTrasIngresar,
   nssFicticio,
   sembrarCensoIngreso,
   type ServicioCenso,
+  estudioDeImagen,
 } from "./apoyo/censo";
 import { pacienteEn } from "./apoyo/salidas";
 import { esperarHidratacion } from "./apoyo/reposo";
 import { fotoDeHoja, usarRecorte } from "./apoyo/recorte";
+import { abrirBloque } from "./apoyo/tarjeta";
 
 /**
  * Vigencia de los laboratorios prequirúrgicos (30 días desde la toma), "Listos para programar" y
@@ -196,18 +199,13 @@ async function entrarJefe(page: Page, j: Jefatura) {
 async function ficha(page: Page, ruta: string, nombre: string) {
   await page.goto(ruta);
   await page.waitForLoadState("load");
-  const f = page
-    .getByRole("complementary", { name: nombre })
-    .or(page.getByRole("region", { name: nombre, exact: true }));
+  const f = page.getByRole("dialog", { name: nombre, exact: true });
   await expect(f).toBeVisible({ timeout: 20_000 });
   return f;
 }
 
 async function estudios(f: Locator) {
-  const r = f.getByRole("radio", { name: /^Estudios y laboratorios/ });
-  await esperarHidratacion(r);
-  await r.evaluate((x: HTMLInputElement) => x.click());
-  await expect(r).toBeChecked();
+  await abrirBloque(f, "laboratorios");
   await expect(f.locator("[data-baterias]")).toBeVisible();
 }
 
@@ -273,16 +271,16 @@ test.describe("escritorio", () => {
   }) => {
     const e = await escenario();
     await entrarJefe(page, e.j);
-    // El tablero ya no enlista la programación (2 dic, puntos 28–31): da la cifra con la MISMA
-    // definición de «listo» que Resumen de piso, y la lista vive allá.
-    const cifra = page.locator("[data-bloque='piso'] [data-cifra='por-programar']");
-    await expect(cifra).toContainText("2 de 4", { timeout: 30_000 });
-    await expect(cifra).toContainText("2 les falta algo");
+    // Tablero del servicio (17 dic): «Por programar» es una cifra de arriba (Piso, Externa,
+    // Suspendidas) que lleva a Quirófano; los listos y «les falta algo» viven en Resumen de piso.
+    await expect(page.locator("[data-kpi='por-programar']")).toContainText("Piso", {
+      timeout: 30_000,
+    });
     await page.goto("/hoy");
-    // Secciones plegadas (S1): plegada, «Listos» ya dice cuántos en su cuenta; se abre de un toque.
-    await expect(page.locator('[data-seccion="listos"] [data-cuenta]')).toHaveText("2");
+    // Tablero (16 dic): la pestaña «Listos» de Quirófano ya dice cuántos; se elige de un toque.
+    await expect(page.locator('[data-pestana="listos"]')).toContainText("Listos2");
     await abrirSeccion(page, "listos");
-    const listos = page.getByRole("region", { name: "Listos para programar" });
+    const listos = page.locator('[data-seccion="listos"]');
     await expect(listos.locator("[data-listo]")).toHaveCount(2);
     await expect(listos).toContainText(e.listo.nombre);
     await expect(listos).toContainText(e.porVencer.nombre);
@@ -296,13 +294,11 @@ test.describe("escritorio", () => {
     ).toHaveCount(0);
     // Los que no están listos NO van en listos: el vencido (en la lectura) y el detenido.
     await expect(listos).not.toContainText(e.vencido.nombre);
-    // Empieza plegada en un renglón con su cuenta y su línea; se despliega al tocar el título.
-    const plegada = page.locator('[data-seccion="les-falta"]');
-    await expect(plegada).toHaveAttribute("data-abierta", "no");
-    await expect(plegada.locator("[data-cuenta]")).toHaveText("2");
-    await expect(plegada.locator("[data-linea]")).toContainText("1 pasa del límite");
+    // La pestaña «Les falta» dice su cuenta; elegida, su línea de resumen y sus renglones.
+    await expect(page.locator('[data-pestana="les-falta"]')).toContainText("Les falta2");
     await abrirSeccion(page, "les-falta");
-    const cond = page.getByRole("region", { name: "Les falta algo" });
+    const cond = page.locator('[data-seccion="les-falta"]');
+    await expect(cond.locator("[data-linea]")).toContainText("1 pasa del límite");
     const c1 = cond.locator(`[data-le-falta="${e.leFalta.estanciaId}"]`);
     // Entrega 6: el renglón dice quién tiene la pelota y, debajo, qué es.
     await expect(c1.locator("[data-pelota]")).toHaveText("Falta que pidamos");
@@ -324,17 +320,15 @@ test.describe("escritorio", () => {
 
     // Cada renglón abre la ficha en ese pendiente.
     await page.goto("/hoy");
-    // Lo que abrió se recuerda en el aparato: «Les falta algo» sigue abierta.
-    await expect(page.locator('[data-seccion="les-falta"]')).toHaveAttribute("data-abierta", "si");
-    const cond2 = page.getByRole("region", { name: "Les falta algo" });
+    // Tablero: nada se recuerda en el aparato; la pestaña «Les falta» se vuelve a elegir.
+    await abrirSeccion(page, "les-falta");
+    const cond2 = page.locator('[data-seccion="les-falta"]');
     await esperarHidratacion(cond2.locator("[data-le-falta]").first().getByRole("link"));
     await cond2.locator(`[data-le-falta="${e.leFalta.estanciaId}"]`).getByRole("link").click();
     await expect(page).toHaveURL(
       new RegExp(`/censo\\?paciente=${e.leFalta.estanciaId}&pendiente=${e.leFalta.programarId}`),
     );
-    const f = page
-      .getByRole("complementary", { name: e.leFalta.nombre })
-      .or(page.getByRole("region", { name: e.leFalta.nombre, exact: true }));
+    const f = page.getByRole("dialog", { name: e.leFalta.nombre, exact: true });
     await expect(f).toBeVisible({ timeout: 20_000 });
     await expect(f.getByRole("link", { name: /^Abrir: Programar cirugía/ })).toBeFocused({
       timeout: 10_000,
@@ -355,10 +349,10 @@ test.describe("escritorio", () => {
     );
     await page.goto("/hoy");
     await page.waitForLoadState("load");
-    await expect(page.getByRole("region", { name: "Listos para programar" })).toContainText(
-      e.vencido.nombre,
-      { timeout: 30_000 },
-    );
+    await abrirSeccion(page, "listos");
+    await expect(page.locator('[data-seccion="listos"]')).toContainText(e.vencido.nombre, {
+      timeout: 30_000,
+    });
   });
 });
 
@@ -371,11 +365,12 @@ test.describe("teléfono del residente", () => {
     const e = await escenario();
     await page.goto(`/e/${await crearEnlacePersona(e.j.servicioId, e.j.residente)}`);
     await expect(page).toHaveURL(/\/hoy$/);
-    // En el teléfono «Les falta algo» va bajo «Listos para programar»; ambas se abren de un toque.
-    await abrirSeccion(page, "listos", "les-falta");
-    const cond = page.getByRole("region", { name: "Les falta algo" });
+    // Tablero (16 dic): «Les falta» y «Listos» son pestañas de Quirófano, a un toque cada una.
+    await abrirSeccion(page, "les-falta");
+    const cond = page.locator('[data-seccion="les-falta"]');
     await expect(cond.locator("[data-le-falta]")).toHaveCount(2, { timeout: 30_000 });
-    const listos = page.getByRole("region", { name: "Listos para programar" });
+    await abrirSeccion(page, "listos");
+    const listos = page.locator('[data-seccion="listos"]');
     await expect(listos.locator("[data-listo]")).toHaveCount(2);
     const r = listos.locator("[data-listo]").first();
     const id = await r.getAttribute("data-listo");
@@ -414,12 +409,15 @@ test.describe("ingreso con foto de la hoja", () => {
       .getByLabel("Complemento diagnóstico")
       .fill("Fractura de radio distal izquierdo");
     await opcion(page, "Continuar").click();
+    await estudioDeImagen(page, "sin_estudio");
     await opcion(page, /^Espera cama en urgencias/).click();
     await opcion(page, /^Acaba de llegar/).click();
     await opcion(page, /No, ninguna/).click();
     await opcion(page, /Sin alergias conocidas/).click();
     await opcion(page, /No toma/).click();
     await opcion(page, /^Sí, se va a operar/).click();
+    await expect(pregunta(page)).toHaveText("¿Requiere material de osteosíntesis?");
+    await opcion(page, /^No requiere material/).click();
     await expect(pregunta(page)).toHaveText("¿Ya tiene laboratorios?");
 
     // Camino medido (igual que sin foto): Hoy (1) · Hb ⏎ TP ⏎ (2) · Plaquetas y Siguiente (1).
@@ -457,6 +455,7 @@ test.describe("ingreso con foto de la hoja", () => {
     await embudo(page)
       .getByRole("button", { name: /Ir al resumen/ })
       .click();
+    await materialSiLoPide(page);
     await expect(embudo(page).locator("[data-resumen-hoja]")).toBeVisible();
     await opcion(page, "Ingresar al censo").click();
     await irAlCensoTrasIngresar(page);

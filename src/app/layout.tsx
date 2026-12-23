@@ -3,9 +3,9 @@ import { Suspense } from "react";
 import { RastreadorRuta, ResortePresion } from "@/componentes/ui";
 import { guionApariencia } from "@/lib/apariencia/apariencia";
 import { guionEfectos } from "@/lib/apariencia/efectos";
+import { guionBarraLateral } from "@/lib/navegacion/barra-lateral";
 import { AplicadorApariencia } from "./AplicadorApariencia";
 import { AplicadorEfectos } from "./AplicadorEfectos";
-import { AnclaViewport } from "@/componentes/ui/AnclaViewport";
 import { AvisoVersionNueva, VigiaRuta } from "./AvisoVersionNueva";
 import { RegistroServicio } from "./RegistroServicio";
 import { NOMBRE_PRODUCTO } from "@/lib/marca";
@@ -42,6 +42,8 @@ export const viewport: Viewport = {
 const GUION_APARIENCIA = guionApariencia();
 // Nivel de efectos del dispositivo (completo, ligero o mínimo): localStorage, sin servidor.
 const GUION_EFECTOS = guionEfectos();
+// Barra lateral plegada o abierta en este aparato (localStorage), antes del primer pintado.
+const GUION_BARRA = guionBarraLateral();
 
 /**
  * El <html> es estático (con Cache Components, leer cookies aquí volvería dinámica toda la app).
@@ -55,6 +57,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         <script id="guion-apariencia" dangerouslySetInnerHTML={{ __html: GUION_APARIENCIA }} />
         <script id="guion-efectos" dangerouslySetInnerHTML={{ __html: GUION_EFECTOS }} />
+        <script id="guion-barra" dangerouslySetInnerHTML={{ __html: GUION_BARRA }} />
       </head>
       <body className="flex min-h-full flex-col">
         {children}
@@ -62,8 +65,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <AvisoVersionNueva />
         <ResortePresion />
         <AplicadorEfectos />
-        {/* Fijos de abajo en su lugar tras girar en la app instalada del iPhone (b1). */}
-        <AnclaViewport />
         <Suspense fallback={null}>
           <RastreadorRuta />
           <AplicadorApariencia />

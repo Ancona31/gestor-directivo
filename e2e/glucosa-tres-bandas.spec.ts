@@ -13,6 +13,7 @@ import {
   sembrarJefatura,
   type Jefatura,
 } from "./apoyo/supabase";
+import { abrirBloque } from "./apoyo/tarjeta";
 
 /**
  * s1 · Glucosa en tres bandas (Ángel, 9 dic; docs/estado/reportes/s1-glucosa-tres-bandas.md),
@@ -133,13 +134,9 @@ async function captura(page: Page, nombre: string) {
 async function fichaEstudios(page: Page, p: Paciente) {
   await page.goto(`/censo?paciente=${p.estanciaId}`);
   await page.waitForLoadState("load");
-  const f = page
-    .getByRole("complementary", { name: p.nombre })
-    .or(page.getByRole("region", { name: p.nombre, exact: true }));
+  const f = page.getByRole("dialog", { name: p.nombre, exact: true });
   await expect(f).toBeVisible({ timeout: 20_000 });
-  const r = f.getByRole("radio", { name: /^Estudios y laboratorios/ });
-  await r.evaluate((x: HTMLInputElement) => x.click());
-  await expect(r).toBeChecked();
+  await abrirBloque(f, "laboratorios");
   await expect(f.locator("[data-baterias]")).toBeVisible();
   return f;
 }

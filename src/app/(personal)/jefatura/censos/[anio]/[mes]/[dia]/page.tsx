@@ -2,7 +2,11 @@ import type { Metadata } from "next";
 import { notFound, unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 import { clases, clasesBoton, EnlaceTransicion, Icono, Pantalla } from "@/componentes/ui";
-import { leerCensoCongelado, type CensoCongelado } from "@/lib/datos/censo/historial";
+import {
+  leerCensoCongelado,
+  registrarLecturaDeCopia,
+  type CensoCongelado,
+} from "@/lib/datos/censo/historial";
 import { ordenarPorCama, pacienteImpreso, textoGuardia } from "@/lib/datos/censo/impreso";
 import { ETIQUETA_ESTADO } from "@/lib/dominio/censo/etiquetas";
 import { formatoDiagnostico } from "@/lib/dominio/censo/diagnostico";
@@ -74,17 +78,7 @@ async function Contenido({
     [congelado, copias] = await Promise.all([leerCensoCongelado(cliente, fecha), leerHistorial()]);
     if (congelado) {
       // La consulta queda en la bitácora de lecturas (quién, cuándo, desde dónde), como el impreso.
-      await cliente
-        .schema("app")
-        .rpc("registrar_lectura", {
-          objeto_tipo: "censo_historico",
-          objeto_id: congelado.copia.id,
-          accion: "ver",
-        })
-        .then(
-          () => undefined,
-          () => undefined,
-        );
+      await registrarLecturaDeCopia(cliente, congelado.copia.id);
     }
   } catch (e) {
     unstable_rethrow(e);

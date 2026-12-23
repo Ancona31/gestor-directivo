@@ -239,6 +239,14 @@ describe("Requiere atención", () => {
     expect(r.rojo).toBe(true);
     expect(lineaDe(r)).toBe("4 graves · 3 caderas pasan de 48 h · 2 faltan en la guardia");
   });
+  it("suspendidas o canceladas hoy: un renglón por cirugía, en gris (informa, no apura)", () => {
+    const filas = renglonesDeAtencion({ ...NADA, suspendidas: 2, faltan: 1 });
+    expect(filas.map((f) => f.clave)).toEqual(["suspendidas", "falta"]);
+    const r = resumenAtencion(filas);
+    expect(r.cuenta).toBe("3");
+    expect(r.rojo).toBe(false);
+    expect(lineaDe(r)).toBe("2 cirugías suspendidas o canceladas · 1 falta en la guardia");
+  });
   it("lo urgente va primero aunque en la lista esté abajo", () => {
     const r = resumenAtencion(
       renglonesDeAtencion({ ...NADA, sinActualizar: 5, nuevos: 2, fueraMucho: 1 }),
@@ -704,6 +712,15 @@ describe("Cómo va la guardia", () => {
         cirugias: { programadas: 0, realizadas: 0, porOperar: 0 },
       }).partes,
     ).toEqual(["sin ingresos", "sin cirugías hoy"]);
+  });
+  it("los egresos de la guardia (0969) entran después de las cirugías; sin egresos, nada", () => {
+    const sinCirugias = { programadas: 0, realizadas: 0, porOperar: 0 };
+    expect(resumenGuardia({ ...g, cirugias: sinCirugias, egresos: 1 }).partes).toEqual([
+      "3 ingresos",
+      "sin cirugías hoy",
+      "1 egreso",
+    ]);
+    expect(resumenGuardia({ ...g, egresos: 0 }).partes).toEqual(resumenGuardia(g).partes);
   });
   it("con la línea del pase (jefe, p2): sus cifras, las mismas que la línea de adentro", () => {
     const lectura = { vistos_servicio: 3, agregados_servicio: 2 };

@@ -17,6 +17,7 @@ import {
 } from "@/lib/acceso/canje";
 import { COOKIE_HOSPITAL, esRutaSinRastro } from "@/lib/acceso/rutas-acceso";
 import { destinoDeLaColegiada, esRutaColegiada, RUTA_COLEGIADA } from "@/lib/acceso/colegiada";
+import { esRutaProgramacionPublica } from "@/lib/dominio/quirofano/acta-colegiada";
 import { destinoDelProveedor, esRutaProveedor } from "@/lib/acceso/proveedor";
 import { clienteConCookies, type CookieAEscribir } from "@/lib/datos/cookies";
 import { demostracionesDisponibles, esRutaDeDemostracion } from "@/lib/demostraciones";
@@ -61,7 +62,12 @@ import {
  */
 export async function proxy(request: NextRequest) {
   const respuesta = await decidir(request);
-  if (esRutaSinRastro(request.nextUrl.pathname))
+  // E4C: el enlace público de la programación (sin sesión) también va sin caché, sin Referer y
+  // fuera de buscadores.
+  if (
+    esRutaSinRastro(request.nextUrl.pathname) ||
+    esRutaProgramacionPublica(request.nextUrl.pathname)
+  )
     for (const [nombre, valor] of Object.entries(CABECERAS_SIN_RASTRO))
       respuesta.headers.set(nombre, valor);
   return respuesta;

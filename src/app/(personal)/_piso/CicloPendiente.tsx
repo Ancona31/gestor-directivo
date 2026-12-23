@@ -27,6 +27,7 @@ import {
   desdeDelTiempo,
   detalleSolicitud,
   haceCuanto,
+  modoDeRecorte,
   residenteCorto,
   tiempoDe,
   type AsignacionPendiente,
@@ -41,7 +42,7 @@ import {
   residentesParaAsignarAccion,
 } from "./acciones-ciclo";
 import { marcarPrioritarioAccion } from "./acciones-prioritarios";
-import { abrirCamara } from "./FotoDePendiente";
+import { abrirCamara, abrirGaleria } from "./FotoDePendiente";
 import { esFraseACompletar, fraseDeLaNota, FRASES_OTRO, textoDeFrase } from "./frases-del-cierre";
 import { RenglonPara } from "./PedirPendiente";
 import type { ResidenteParaPedir } from "./residentes-para-asignar";
@@ -387,7 +388,7 @@ export function HojaOtro({
   const faltaFoto = Boolean(abierta?.exigeFoto) && !conFoto;
   const listo = !nota.trim().endsWith(":") && !faltaFoto;
 
-  async function guardarFoto(recortada: Blob) {
+  async function guardarFoto(recortada: Blob | readonly Blob[]) {
     if (!abierta) return;
     setTomada(null);
     setError(null);
@@ -492,6 +493,24 @@ export function HojaOtro({
               data-foto-evidencia=""
               data-foto-guardada={conFoto ? "" : undefined}
             />
+            {/* De la galería (p9): una pasa por el recorte; varias van juntas en un PDF. */}
+            <RenglonAccion
+              etiqueta="Elegir de la galería"
+              valor={
+                <span className="flex items-center gap-1.5 text-acento">
+                  {conFoto ? "Agregar más" : "Fotos"}
+                  <Icono nombre="cuadricula" tamano={17} grosor={2.2} />
+                </span>
+              }
+              onClick={() =>
+                abrirGaleria(
+                  (fotos) => (fotos.length > 1 ? void guardarFoto(fotos) : setTomada(fotos[0])),
+                  true,
+                )
+              }
+              deshabilitado={subiendo || guardando}
+              data-galeria-evidencia=""
+            />
           </GrupoAjustes>
           <p
             className="px-1 text-pie text-texto-secundario"
@@ -512,6 +531,8 @@ export function HojaOtro({
         <RecorteDocumento
           foto={tomada}
           titulo="Recortar · evidencia"
+          // Por su tipo: la herida de una curación, en el marco recto; un papel, en la hoja.
+          modoInicial={abierta ? modoDeRecorte(abierta.tipo) : undefined}
           ladoSalida={1600}
           alUsar={(b) => void guardarFoto(b)}
           alCancelar={() => setTomada(null)}
@@ -545,7 +566,10 @@ export function HojaAsignar({
    * nota; al guardar se marca para quien diga «Para». Aquí llega el aviso.
    */
   alPrioritario?: (p: PendienteDeHoja, para: ResidenteParaPedir | null, activos: number) => void;
-  /** Solo el jefe, secundaria: completarlo él (es administrador, aunque no es lo suyo). */
+  /**
+   * Secundaria: completarlo quien asigna (el jefe o el médico de base; 1000: «Todo lo pueden
+   * hacer»).
+   */
   alCompletar?: (p: PendienteDeHoja) => void;
 }) {
   const [residentes, setResidentes] = useState<ResidenteParaPedir[]>([]);
@@ -647,7 +671,7 @@ export function HojaAsignar({
           <Boton variante="gris" onClick={alCerrar}>
             Cerrar
           </Boton>
-          {esJefe && abierta && alCompletar ? (
+          {abierta && alCompletar ? (
             <Boton variante="plano" onClick={() => alCompletar(abierta)} data-completar-yo="">
               Completarlo yo
             </Boton>
@@ -696,11 +720,6 @@ export function HojaAsignar({
               />
             ) : null}
           </GrupoAjustes>
-        ) : null}
-        {!esJefe ? (
-          <p className="px-1 text-pie text-texto-secundario">
-            Los médicos de base agregan y asignan; lo completa el residente.
-          </p>
         ) : null}
         {error ? (
           <Aviso tono="error" anunciar="urgente">

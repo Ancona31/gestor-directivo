@@ -9,15 +9,18 @@ import type { Page } from "@playwright/test";
  *  - encimados: dos palabras visibles cuyas cajas se cruzan;
  *  - la página se sale a lo ancho.
  * Se salta lo oculto a lectores (aria-hidden), lo solo para lectores (sr-only) y la hoja impresa.
+ * Con `selector`, mira solo ese bloque (si existe).
  */
-export async function colisiones(page: Page): Promise<string[]> {
-  return page.evaluate(() => {
+export async function colisiones(page: Page, selector?: string): Promise<string[]> {
+  return page.evaluate((selector) => {
     const fallas: string[] = [];
     const dialogos = [...document.querySelectorAll<HTMLElement>("dialog[open]")].filter(
       (d) => !d.inert,
     );
+    // Con `selector`: solo ese bloque (la pantalla de un paquete dentro del marco de la app).
+    const propio = selector ? document.querySelector<HTMLElement>(selector) : null;
     const raiz: HTMLElement =
-      dialogos[dialogos.length - 1] ?? document.querySelector("main") ?? document.body;
+      propio ?? dialogos[dialogos.length - 1] ?? document.querySelector("main") ?? document.body;
     const fuera = (el: Element) =>
       Boolean(el.closest("[aria-hidden='true'], .sr-only, svg, [data-hoja-codigos]"));
     const visible = (el: HTMLElement) => {
@@ -39,11 +42,12 @@ export async function colisiones(page: Page): Promise<string[]> {
         fallas.push(`con puntos suspensivos: «${el.textContent?.trim().slice(0, 50)}»`);
     }
     // Una palabra tapada por una barra fija o pegada (la barra de pestañas, el encabezado al
-    // desplazar) no se ve: no cuenta como encimada.
+    // desplazar) o por una capa que se abre encima (`data-capa-encima`: el cajón de la cola de la
+    // mesa y su velo) no se ve: no cuenta como encimada.
     const fija = (el: Element | null) => {
       for (let x = el; x; x = x.parentElement) {
         const p = getComputedStyle(x).position;
-        if (p === "fixed" || p === "sticky") return x;
+        if (p === "fixed" || p === "sticky" || x.hasAttribute("data-capa-encima")) return x;
       }
       return null;
     };
@@ -59,12 +63,36 @@ export async function colisiones(page: Page): Promise<string[]> {
       }
       return false;
     };
-    const tapada = (padre: HTMLElement, r: DOMRect) => {
-      if (escondida(padre, r)) return true;
-      const arriba = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    // Lo pegado de una caja que se desplaza por dentro (encabezados de día y columna de turnos del
+    // tablero): al desplazarla, lo de abajo pasa por debajo y puede quedar tapado solo en parte.
+    const desplazada = (barra: Element) => {
+      for (let x = barra.parentElement; x; x = x.parentElement) {
+        const e = getComputedStyle(x);
+        if (e.overflowX === "visible" && e.overflowY === "visible") continue;
+        return x.scrollLeft > 0 || x.scrollTop > 0;
+      }
+      return false;
+    };
+    const tapadaEn = (padre: HTMLElement, x: number, y: number, soloDesplazada: boolean) => {
+      const arriba = document.elementFromPoint(x, y);
       if (!arriba || padre.contains(arriba) || arriba.contains(padre)) return false;
       const barra = fija(arriba);
-      return Boolean(barra && !barra.contains(padre));
+      if (!barra || barra.contains(padre)) return false;
+      return (
+        !soloDesplazada || (getComputedStyle(barra).position === "sticky" && desplazada(barra))
+      );
+    };
+    const tapada = (padre: HTMLElement, r: DOMRect) => {
+      if (escondida(padre, r)) return true;
+      if (tapadaEn(padre, r.left + r.width / 2, r.top + r.height / 2, false)) return true;
+      // Tapada en parte por algo pegado de una caja ya desplazada (no es un choque: pasa por debajo).
+      const m = 1;
+      return [
+        [r.left + m, r.top + m],
+        [r.right - m, r.top + m],
+        [r.left + m, r.bottom - m],
+        [r.right - m, r.bottom - m],
+      ].some(([x, y]) => tapadaEn(padre, x, y, true));
     };
     // Una casilla de una línea con más texto del que cabe: lo escrito se corta.
     for (const c of raiz.querySelectorAll<HTMLInputElement>(
@@ -109,5 +137,5 @@ export async function colisiones(page: Page): Promise<string[]> {
     if (document.documentElement.scrollWidth > window.innerWidth + 1)
       fallas.push(`la página se sale a lo ancho (${document.documentElement.scrollWidth}px)`);
     return fallas;
-  });
+  }, selector ?? null);
 }

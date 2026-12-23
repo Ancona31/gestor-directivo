@@ -17,7 +17,7 @@
  *   5. Al corriente.
  *
  * El médico de base no recibe sugerencias del piso: su tarjeta es «Tus pacientes» (entrevista,
- * punto 17), después de los escalones 1 y 2; sin acciones de completar (0401: no completa).
+ * punto 17), después de los escalones 1 y 2 (completa desde su ficha o el pase, 1000).
  *
  * El jefe (decisión 3 del 3 dic) no recibe una tarea: su tarjeta muestra LO ATORADO (solicitudes
  * impresas hace más de N horas sin recabar, prioritarios sin tomar) para asignar y dirigir.
@@ -133,7 +133,7 @@ export interface Atorados {
 export type Rol = "jefe" | "medico_base" | "residente" | null;
 
 /** La pantalla del modo pendientes. */
-export const RUTA_MODO = "/pendientes";
+export const RUTA_MODO = "/pendientes?vista=modo";
 
 export interface EntradaAhora {
   rol: Rol;
@@ -271,6 +271,9 @@ export function fraseDeMiPaciente(p: PacienteParaAhora): string {
         : `${a} le falta completar el protocolo`;
     case "egresar":
       return `${el} puede egresar`;
+    case "esperar_salida":
+      // Alta demorada guardada (p20): no necesita nada de nadie; se dice por qué sigue.
+      return `${el} no se ha ido: ${enMinuscula(s.texto.replace(/^En espera:\s*/, "") || "en espera")}`;
     case "marcar_salida":
       return `${a} le falta marcar su salida de quirófano`;
     case "actualizar_hoy":

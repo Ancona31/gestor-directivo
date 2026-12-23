@@ -64,6 +64,9 @@ const RUTAS_SIN_RASTRO = [
   RUTA_MI_ACCESO,
   RUTA_ENLACE_APAGADO,
   RUTA_JEFATURA_ACCESOS,
+  // Configuración › Personas y acceso (entrega 2A): la bandeja, el enlace y QR del servicio, los
+  // teléfonos y los códigos que antes solo se veían en Jefatura › Accesos.
+  "/configuracion/personas",
   RUTA_MI_PIN,
   "/colegiada",
   "/proveedor",

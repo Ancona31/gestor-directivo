@@ -69,6 +69,7 @@ async function escenario() {
   const ids: { estancia: string; prioridad: string }[] = [];
   for (const [nombre, cama, texto] of pacientes) {
     const r = await d.schema("app").rpc("fn_ingresar_paciente", {
+      p_diagnostico_cie10: "T14.2",
       p_clave_idempotencia: crypto.randomUUID(),
       p_nombre_completo: `${nombre} ${s}`,
       p_via_ingreso: "urgencias",
@@ -140,7 +141,10 @@ async function capturas(ancho: number, j: Jefatura, paciente: string, estancia: 
     await page.goto(`/e/${await crearEnlacePersona(j.servicioId, j.residente)}`);
     await page.waitForURL(/\/(hoy|inicio)$/, { timeout: 30_000 });
     await page.goto("/hoy");
-    const hoja = page.getByRole("dialog").filter({ has: page.locator("[data-aviso-prioritario]") });
+    const hoja = page
+      .getByRole("dialog")
+      .filter({ has: page.locator("[data-aviso-prioritario]") })
+      .last();
     await expect(hoja).toBeVisible();
     await foto(page, `${sfx}-aviso`);
     await esperarHidratacion(hoja.getByRole("button", { name: "Enterado" }));
@@ -169,9 +173,8 @@ async function capturas(ancho: number, j: Jefatura, paciente: string, estancia: 
     await jefe.getByLabel("Contraseña").fill(j.contrasena);
     await jefe.getByRole("button", { name: "Entrar" }).click();
     await jefe.waitForURL(/\/jefatura$/);
-    const celda = jefe.locator('[data-celda-jefe="prioritarios"]');
-    await esperarHidratacion(celda);
-    await celda.click();
+    const tarjeta = jefe.locator("[data-prioritarios-tablero]");
+    await expect(tarjeta).toBeVisible();
     await expect(jefe.locator("[data-mis-prioritarios]")).toBeVisible();
     await foto(jefe, `${sfx}-tablero-jefe`);
     await jefe.goto(`/censo?paciente=${estancia}`);

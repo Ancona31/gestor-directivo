@@ -18,11 +18,16 @@ import {
   CICLO_DE_SOLICITUD,
   cierreDe,
   deAlta,
-  EMBUDO_DE_PENDIENTE,
+  estudiosDePendiente,
+  cirugiaPorCerrar,
+  destinoDePendiente,
+  ofreceNoAplica,
   PREGUNTA_DE_PENDIENTE,
   residenteCorto,
   tiempoDe,
   type AsignacionPendiente,
+  type EstudiosDelPendiente,
+  type FijoBateria,
   type NodoHilo,
   type PendienteAbierto,
   type SolicitudPendiente,
@@ -40,6 +45,7 @@ import {
   type ControlFotoPendiente,
   type ObjetivoFoto,
 } from "./FotoDePendiente";
+import { HojaEvidencia, type ObjetivoEvidencia } from "./HojaEvidencia";
 import { HojaPregunta, type PreguntaAbierta } from "./HojaPregunta";
 import {
   contestarPreguntaAccion,
@@ -71,12 +77,17 @@ import {
 import { ModalQuitar } from "./AnularPendiente";
 import { HojaLabEspecial } from "./HojaLabEspecial";
 import { marcaDeSerie } from "@/lib/dominio/pendientes-recurrentes";
-import { deshacerValoracionAccion, solicitarSinImprimirAccion } from "./acciones-ciclo";
+import {
+  agregarResultadoAccion,
+  deshacerValoracionAccion,
+  solicitarSinImprimirAccion,
+} from "./acciones-ciclo";
 import { HojaHilo, type HiloAbierto } from "./HojaHilo";
 import { CONFIG_LABS_FABRICA, type ConfigLabs } from "@/lib/dominio/historico-labs";
 import { CapturarLabs } from "./LabsPorBateria";
 import { HojaDiferirAlta, type PacienteParaDiferir, type PreguntaDiferir } from "./DarDeAlta";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
+import { tarjetaAbierta } from "./tarjeta-abierta";
 
 interface AvisoPiso {
   titulo: string;
@@ -87,7 +98,8 @@ interface AvisoPiso {
   accionIcono?: { etiqueta: string; icono: NombreIcono; texto?: string; alElegir: () => void };
   /**
    * Siempre en la página, aunque haya un diálogo abierto: para avisos que se dan al cerrar una
-   * hoja que puede desmontarse con los datos nuevos (p. ej. anular un pendiente).
+   * hoja que puede desmontarse con los datos nuevos (p. ej. anular un pendiente). Con la tarjeta
+   * del paciente abierta, «la página» es la tarjeta: detrás del modal no se podría tocar.
    */
   enPagina?: boolean;
 }
@@ -119,9 +131,20 @@ export interface ContextoPendiente {
   formato?: "servicios" | "referencia";
   /** Vuelta de una serie que pide foto (0599): no se marca hecha sin ella. */
   exigeFoto?: boolean;
+  /**
+   * «Laboratorio» con estudios marcados (0962): los que faltan se capturan como números (entran a
+   * laboratorios); el estudio escrito aparte, con su resultado o foto.
+   */
+  estudios?: EstudiosDelPendiente;
+  /**
+   * «Cerrar la cirugía» de Quirófano (p1, 0970): la pantalla donde se cumple (el cierre). No se
+   * palomea: tocarlo lleva ahí, a quien sea del servicio. El jefe o el médico de base lo asignan
+   * aparte (`asignar`, p2).
+   */
+  destino?: string;
 }
 
-/** Rol de quien mira: el jefe dirige, el médico de base asigna, el residente completa (0401). */
+/** Rol de quien mira: el jefe dirige y el médico de base asigna; los tres completan (0401, 1000). */
 export type RolPiso = "jefe" | "medico_base" | "residente" | null;
 
 interface ValorPiso {
@@ -135,11 +158,24 @@ interface ValorPiso {
     pendienteId: string,
     texto: string,
     de?: ContextoPendiente,
-    opciones?: { comoResidente?: boolean },
+    opciones?: {
+      comoResidente?: boolean;
+      /**
+       * Completar dejando evidencia (p9): el pendiente simple abre «¿Quedó hecho?» con su nota y
+       * sus fotos en vez de cerrarse con el toque.
+       */
+      conEvidencia?: boolean;
+    },
   ) => void;
-  /** Rol de quien mira (0401): el médico de base no completa; el jefe asigna primero. */
+  /**
+   * Abrir la hoja de asignar (jefe o médico de base) aunque tocar el renglón lleve a otra pantalla:
+   * «Cerrar la cirugía» se abre en Quirófano y se asigna aparte (p2). Para quien no asigna, lo
+   * mismo que `resolver`.
+   */
+  asignar: (pendienteId: string, texto: string, de?: ContextoPendiente) => void;
+  /** Rol de quien mira (0401): el jefe y el médico de base asignan primero fuera del pase. */
   rol: RolPiso;
-  /** Quien mira completa pendientes (no es médico de base). */
+  /** Quien mira completa pendientes (1000: el jefe, el médico de base y el residente). */
   completa: boolean;
   /**
    * Contestar una pregunta del ingreso (alergias, crónicas, anticoagulante): abre la hoja de
@@ -159,10 +195,16 @@ interface ValorPiso {
   /** Cuota de adjuntos por internamiento (banderas.censo): para avisar antes de subir. */
   cuotaAdjuntos: { archivos: number; mb: number };
   /**
-   * Foto de un pendiente (VPO, VPA, ECG, tele, Rx de control) desde su lugar fijo: abre la
-   * cámara en el mismo toque. Siempre disponible, también después de resuelto.
+   * Foto de un pendiente desde su lugar fijo (VPO, VPA, ECG, tele, Rx de control) o de cualquier
+   * otro (0979): «Tomar foto» o «Elegir de la galería» (p9). Siempre disponible, también después de
+   * resuelto.
    */
   tomarFoto: (o: ObjetivoFoto) => void;
+  /**
+   * «Agregar evidencia» de cualquier pendiente (p9): foto (cámara o galería) y, si ya está hecho y
+   * quien mira completa (`conNota`), una nota que se añade al cierre.
+   */
+  evidencia: (o: ObjetivoEvidencia) => void;
   /** Sube cada vez que se guarda una foto de pendiente: las listas de adjuntos se vuelven a leer. */
   versionFotos: number;
   /** Horas a partir de las cuales un pendiente abierto es alerta (banderas.censo, 0142). */
@@ -305,14 +347,20 @@ export function ProveedorPiso({
   }, []);
   const foto = useRef<ControlFotoPendiente>(null);
   const [versionFotos, setVersionFotos] = useState(0);
-  const tomarFoto = useCallback((o: ObjetivoFoto) => foto.current?.tomar(o), []);
+  // «Agregar evidencia» (p9): cámara, galería y, en lo hecho, la nota. Se conserva el último
+  // pedido al cerrarse para que la hoja se vaya con su contenido.
+  const [evidenciaDe, setEvidenciaDe] = useState<{
+    o: ObjetivoEvidencia;
+    abierto: boolean;
+  } | null>(null);
+  const evidencia = useCallback((o: ObjetivoEvidencia) => setEvidenciaDe({ o, abierto: true }), []);
+  const tomarFoto = useCallback((o: ObjetivoFoto) => evidencia(o), [evidencia]);
   const mostrar = useCallback((a: AvisoPiso | null) => {
     // Al cerrarse se queda donde está, para irse con su animación.
     if (a) {
       // Uno que ya se está cerrando (data-cerrando, useDialogo) no cuenta: el aviso se iría con él.
-      const dialogo = a.enPagina
-        ? null
-        : document.querySelector("dialog[open]:not([data-cerrando])");
+      // El de más arriba: una hoja abierta dentro de la tarjeta del paciente va después de ella.
+      const dialogo = a.enPagina ? tarjetaAbierta() : dialogoDeArriba();
       const l = lugar.current;
       setDestino(dialogo ?? (l?.isConnected && l.getClientRects().length > 0 ? l : null));
     }
@@ -320,12 +368,28 @@ export function ProveedorPiso({
   }, []);
   const avisar = useCallback((a: AvisoPiso) => mostrar(a), [mostrar]);
   // Si el diálogo donde se pintó el aviso se cierra (p. ej. la hoja desde la que se actuó), el
-  // aviso pasa a la página: no se va con él.
+  // aviso pasa a la página: no se va con él. Desde que EMPIEZA a salir (la hoja se vuelve inerte,
+  // useDialogo pone data-cerrando), no solo al final: el aviso se da justo antes de que la hoja
+  // se cierre y, si se quedaba en ella, dependía de que el «close» llegara después de este efecto.
   useEffect(() => {
-    if (!destino) return;
-    const alCerrarDialogo = () => setDestino(null);
-    destino.addEventListener("close", alCerrarDialogo);
-    return () => destino.removeEventListener("close", alCerrarDialogo);
+    if (!(destino instanceof HTMLDialogElement)) return;
+    // Si queda otro abierto debajo (la tarjeta del paciente bajo su hoja), el aviso pasa a él:
+    // en la página quedaría detrás del modal.
+    const revisarDestino = () => {
+      if (!destino.open || destino.inert || destino.hasAttribute("data-cerrando"))
+        setDestino(dialogoDeArriba());
+    };
+    revisarDestino();
+    const observador = new MutationObserver(revisarDestino);
+    observador.observe(destino, {
+      attributes: true,
+      attributeFilter: ["open", "inert", "data-cerrando"],
+    });
+    destino.addEventListener("close", revisarDestino);
+    return () => {
+      observador.disconnect();
+      destino.removeEventListener("close", revisarDestino);
+    };
   }, [destino]);
 
   const revisar = useCallback(
@@ -431,7 +495,8 @@ export function ProveedorPiso({
     ): QuitarDesdeHoja | undefined => {
       const r = h ? abiertosPorId.get(h.pendienteId) : undefined;
       if (!r) return undefined;
-      const noAplica = !!r.x.puede_no_aplica;
+      // «Cerrar la cirugía» nunca dice «No aplica»: sale de Quirófano (p2, 0971).
+      const noAplica = ofreceNoAplica(r.x);
       const anular = !r.x.nace_solo && !!r.x.puede_anular;
       if (!noAplica && !anular) return undefined;
       return {
@@ -457,6 +522,8 @@ export function ProveedorPiso({
     paciente: { nombre: string };
     /** El pendiente que se recaba (0593): la base cierra ESE con lo suyo. */
     pendiente: { id: string; tipo: TipoPendiente; texto: string };
+    /** Solo estos renglones («Laboratorio» con estudios marcados, 0962). */
+    estudios?: readonly FijoBateria[];
   } | null>(null);
   const [diferir, setDiferir] = useState<PreguntaDiferir | null>(null);
   const preguntarSiDifiere = useCallback((p: PacienteParaDiferir, pendienteId?: string) => {
@@ -501,22 +568,28 @@ export function ProveedorPiso({
       pendienteId: string,
       texto: string,
       deLlamada?: ContextoPendiente,
-      opciones?: { comoResidente?: boolean },
+      opciones?: { comoResidente?: boolean; asignar?: boolean; conEvidencia?: boolean },
     ) => {
       // Lo que no diga quien llama (tiempo, asignación, ingreso) sale del censo a la vista.
       const delCenso = registro.get(pendienteId);
       if (deLlamada && delCenso) deLlamada = { ...delCenso, ...deLlamada };
       const de = deLlamada;
+      // «Cerrar la cirugía» (p1): se cumple en el cierre de Quirófano, no con una palomita. Asignarlo
+      // (p2) es la acción aparte del jefe o el médico de base.
+      const asigna = rolEfectivo === "jefe" || rolEfectivo === "medico_base";
+      if (de?.destino && !(opciones?.asignar && asigna)) {
+        router.push(de.destino);
+        return;
+      }
       // La VPO/VPA viva (entregas 3 y 4): en espera o en la jefatura no se palomea; se ve qué
       // falta y quién tiene la pelota (y «Agregar algo que pidieron»).
       const h = de?.hilo ?? null;
       // «¿Qué se decide con este paciente?» (solo la jefatura) y «No se pudo: … ¿Qué hacemos?»
       // (el residente, o la jefatura si se le pasó): una pregunta por pantalla (0467).
       if (de && h?.madre && h.decision) {
+        // «No se pudo» lo decide quien completa (1000: también el médico de base).
         const decide =
-          h.decision.sobre === "no_candidato" || h.decision.aJefatura
-            ? rolEfectivo === "jefe"
-            : rolEfectivo !== "medico_base";
+          !(h.decision.sobre === "no_candidato" || h.decision.aJefatura) || rolEfectivo === "jefe";
         if (decide) {
           router.push(
             `/censo/${de.estanciaId}/valoracion?pendiente=${pendienteId}&modo=${h.decision.sobre === "no_candidato" ? "decidir" : "no_se_pudo"}`,
@@ -528,8 +601,8 @@ export function ProveedorPiso({
         setHiloAbierto({ pendienteId, estanciaId: de.estanciaId, paciente: de.paciente, hilo: h });
         return;
       }
-      // El médico de base no completa: asigna. El jefe asigna y dirige primero; completar es
-      // su acción secundaria («Completarlo yo») (decisiones 3 y 5 del 3 dic).
+      // Fuera del pase, el jefe y el médico de base asignan y dirigen primero; completar es su
+      // acción secundaria («Completarlo yo»; decisión 3 del 3 dic y 1000: los tres completan).
       if (
         de &&
         !opciones?.comoResidente &&
@@ -544,9 +617,9 @@ export function ProveedorPiso({
         return;
       }
       // Los que no se palomean (Programar, "¿Va a requerir cirugía?", anotar cama): a su embudo.
-      const embudo = de ? EMBUDO_DE_PENDIENTE[de.tipo] : undefined;
-      if (de && embudo) {
-        router.push(`/censo/${de.estanciaId}/${embudo.embudo}`);
+      const embudo = de ? destinoDePendiente(de, de.estanciaId) : null;
+      if (embudo) {
+        router.push(embudo.href);
         return;
       }
       // Las preguntas del ingreso se contestan: la hoja de opciones, no una palomita (D1).
@@ -602,14 +675,28 @@ export function ProveedorPiso({
           });
           return;
         }
+        // «Laboratorio» con estudios marcados (0962; Ángel, 11 dic): primero sus números, que
+        // entran a laboratorios por la captura de siempre; después, si lo hay, el escrito aparte.
+        if (de.tipo === "lab_especial" && de.estudios?.faltan.length) {
+          setLabs({
+            estancia_id: de.estanciaId,
+            ingreso_en: de.ingresoEn ?? new Date(0).toISOString(),
+            paciente: { nombre: de.paciente ?? "" },
+            pendiente: { id: pendienteId, tipo: de.tipo, texto },
+            estudios: de.estudios.faltan,
+          });
+          return;
+        }
         // Laboratorio especial (u1, 0650): pide su resultado (texto y/o foto del reporte).
         if (de.tipo === "lab_especial") setEspecial(hojaDe(pendienteId, texto, de));
         else setCierre(hojaDe(pendienteId, texto, de));
         return;
       }
-      // «Pendiente simple» (otro): «¿Quedó hecho?», con nota o foto opcionales (u2, 0565). La
-      // vuelta de una serie que pide foto (0599) va por la misma hoja, con la foto obligatoria.
-      if (de && (de.tipo === "otro" || de.exigeFoto)) {
+      // «Pendiente simple»: un toque y ya (p9; Ángel, 16 dic: «los pendientes simples deben de ser
+      // con un toque»). «¿Quedó hecho?», con nota o fotos opcionales (u2, 0565), cuando se pide
+      // dejar evidencia al completarlo (`conEvidencia`). La vuelta de una serie que pide foto (0599)
+      // siempre va por esa hoja: la foto es obligatoria.
+      if (de && (de.exigeFoto || (opciones?.conEvidencia && de.tipo === "otro"))) {
         setOtro(hojaDe(pendienteId, texto, de));
         return;
       }
@@ -637,13 +724,25 @@ export function ProveedorPiso({
         const tomarFotoDe =
           de && tipoFoto
             ? () =>
-                foto.current?.tomar({
+                tomarFoto({
                   pendienteId,
                   estanciaId: de.estanciaId,
                   tipo: tipoFoto,
                   paciente: de.paciente,
                 })
             : null;
+        // Cualquier otro (p9): «Evidencia» abre foto (cámara o galería) y la nota que se añade.
+        const evidenciaDeEste = de
+          ? () =>
+              evidencia({
+                pendienteId,
+                estanciaId: de.estanciaId,
+                tipo: de.tipo,
+                texto,
+                paciente: de.paciente,
+                conNota: true,
+              })
+          : null;
         if (de?.enFicha) {
           // Barra «Sigue» (mesa de Piso, paquete 1): lo hecho, «Deshacer» y lo siguiente.
           mostrar(null);
@@ -659,7 +758,14 @@ export function ProveedorPiso({
                     icono: "camara",
                     alElegir: tomarFotoDe,
                   }
-                : null,
+                : !formato && evidenciaDeEste
+                  ? {
+                      etiqueta: `Agregar evidencia: ${texto}`,
+                      texto: "Evidencia",
+                      icono: "clip",
+                      alElegir: evidenciaDeEste,
+                    }
+                  : null,
             imprimir:
               formato && imprimirDe
                 ? {
@@ -695,20 +801,21 @@ export function ProveedorPiso({
                   icono: "imprimir",
                   alElegir: imprimirDe,
                 }
-              : de && tipoFoto
+              : de && tipoFoto && tomarFotoDe
                 ? {
                     etiqueta: `Tomar foto: ${tituloFotoPendiente(tipoFoto)}`,
                     texto: "Foto",
                     icono: "camara",
-                    alElegir: () =>
-                      foto.current?.tomar({
-                        pendienteId,
-                        estanciaId: de.estanciaId,
-                        tipo: tipoFoto,
-                        paciente: de.paciente,
-                      }),
+                    alElegir: tomarFotoDe,
                   }
-                : undefined,
+                : !formato && evidenciaDeEste
+                  ? {
+                      etiqueta: `Agregar evidencia: ${texto}`,
+                      texto: "Evidencia",
+                      icono: "clip",
+                      alElegir: evidenciaDeEste,
+                    }
+                  : undefined,
           accion: {
             etiqueta: "Deshacer",
             alElegir: () =>
@@ -728,7 +835,17 @@ export function ProveedorPiso({
         });
       });
     },
-    [revisar, quitar, mostrar, router, imprimirSolicitud, rolEfectivo, registro],
+    [
+      revisar,
+      quitar,
+      mostrar,
+      router,
+      imprimirSolicitud,
+      rolEfectivo,
+      registro,
+      tomarFoto,
+      evidencia,
+    ],
   );
 
   // Lo optimista se queda hasta la siguiente lectura del servidor (ver tareas-optimistas.ts:
@@ -760,8 +877,10 @@ export function ProveedorPiso({
     () => ({
       oculto: (id) => ocultos.has(id),
       resolver,
+      asignar: (id, texto, de) => resolver(id, texto, de, { asignar: true }),
       rol: rolEfectivo,
-      completa: rolEfectivo !== "medico_base",
+      // 1000: el jefe, el médico de base y el residente completan (la base decide).
+      completa: true,
       contestar,
       tarea: (cirugiaId, t, servidor) => valorTarea(tareas, claveTarea(cirugiaId, t), servidor),
       marcarTarea,
@@ -771,6 +890,7 @@ export function ProveedorPiso({
       esJefe,
       cuotaAdjuntos,
       tomarFoto,
+      evidencia,
       versionFotos,
       umbralAntiguedad,
       umbralFuera,
@@ -795,6 +915,7 @@ export function ProveedorPiso({
       esJefe,
       cuotaAdjuntos,
       tomarFoto,
+      evidencia,
       versionFotos,
       umbralAntiguedad,
       umbralFuera,
@@ -964,8 +1085,9 @@ export function ProveedorPiso({
                 etiqueta: `Tomar foto: ${tituloFotoPendiente(tipoFoto)}`,
                 texto: "Foto",
                 icono: "camara" as NombreIcono,
+                // Como los demás botones de foto (p9): primero «Tomar foto» o «Elegir de la galería».
                 alElegir: () =>
-                  foto.current?.tomar({
+                  tomarFoto({
                     pendienteId: p.pendienteId,
                     estanciaId: p.estanciaId,
                     tipo: tipoFoto,
@@ -1102,6 +1224,7 @@ export function ProveedorPiso({
           abierto
           p={labs}
           pendiente={labs.pendiente}
+          estudios={labs.estudios}
           sugerencias={[]}
           alCerrar={() => setLabs(null)}
           alGuardar={(cerrado) => {
@@ -1112,6 +1235,27 @@ export function ProveedorPiso({
         />
       ) : null}
       <HojaDiferirAlta pregunta={diferir} alCerrar={() => setDiferir(null)} />
+      <HojaEvidencia
+        objetivo={evidenciaDe?.o ?? null}
+        abierto={evidenciaDe?.abierto ?? false}
+        alCerrar={() => setEvidenciaDe((e) => (e ? { ...e, abierto: false } : e))}
+        alTomar={(o, origen) => foto.current?.tomar(o, origen)}
+        alGuardarNota={async (o, texto, clave) => {
+          const r = await agregarResultadoAccion(o.pendienteId, texto, clave);
+          if (!r.ok) {
+            if (r.sesionVencida) setSesionVencida(true);
+            return r.error;
+          }
+          mostrar({
+            titulo: "Nota agregada",
+            mensaje: [texto, o.paciente].filter(Boolean).join(" · "),
+            icono: "cheque",
+            tono: "verde",
+          });
+          iniciar(() => router.refresh());
+          return null;
+        }}
+      />
       <FotoDePendiente
         ref={foto}
         alGuardando={() =>
@@ -1121,7 +1265,7 @@ export function ProveedorPiso({
           if (aviso)
             mostrar({
               titulo: "Foto guardada",
-              mensaje: `${tituloFotoPendiente(o.tipo)}${o.paciente ? ` · ${o.paciente}` : ""} · en Estudios y labs`,
+              mensaje: `${tituloFotoPendiente(o.tipo, o.texto)}${o.paciente ? ` · ${o.paciente}` : ""} · en Estudios y labs`,
               icono: "documento",
               tono: "verde",
             });
@@ -1159,5 +1303,16 @@ export function contextoPendiente(
       : {}),
     ...(enFicha ? { enFicha: true } : {}),
     ...(marcaDeSerie(x.datos)?.exige_foto ? { exigeFoto: true } : {}),
+    ...((e) => (e ? { estudios: e } : {}))(estudiosDePendiente(x)),
+    ...((c) => (c ? { destino: destinoDePendiente(x, p.estancia_id)!.href } : {}))(
+      cirugiaPorCerrar(x),
+    ),
   };
+}
+
+/** El último <dialog> abierto que no se está cerrando (el de más arriba), o nada. */
+function dialogoDeArriba(): Element | null {
+  // Ni uno que ya se está cerrando: con data-cerrando (useDialogo, la tarjeta) o inerte (Hoja).
+  const abiertos = document.querySelectorAll("dialog[open]:not([data-cerrando]):not([inert])");
+  return abiertos.length ? abiertos[abiertos.length - 1] : null;
 }

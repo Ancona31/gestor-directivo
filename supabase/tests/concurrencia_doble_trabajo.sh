@@ -81,7 +81,7 @@ esperar_barrera() {
 
 # Un paciente con pendientes, ingresado por Residente Uno.
 E="$( { como "$D1"; echo "select app.fn_ingresar_paciente(gen_random_uuid(), 'Paciente Doble', 'urgencias',
-        p_nss => lpad(floor(random() * 1e10)::bigint::text, 10, '0'), p_agregado => '1M1970OR',
+        p_diagnostico_cie10 => 'T14.2', p_nss => lpad(floor(random() * 1e10)::bigint::text, 10, '0'), p_agregado => '1M1970OR',
         p_diagnostico_texto => 'Fractura', p_cama => 'D1', p_requiere_protocolo => false) ->> 'estancia_id';"; } \
         | q | tail -1)"
 crear() { # $1 tipo, $2 descripción (o vacío)

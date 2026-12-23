@@ -13,7 +13,7 @@ import path from "node:path";
 import { createElement } from "react";
 import { describe, expect, it } from "vitest";
 import { COLUMNAS_PREAJUSTE } from "@/lib/dominio/censo/opciones-impreso";
-import { CATALOGOS_FABRICA, FORMATOS } from "@/lib/dominio/formatos";
+import { CATALOGOS_FABRICA, FORMATOS_DE_PISO, type Formato } from "@/lib/dominio/formatos";
 import { LIMITES_IDENTIDAD } from "@/lib/dominio/identidad";
 import { ajustarTexto, guardiaQueCabe } from "../ajustar-texto";
 import { logoDePrueba } from "../logoDePrueba";
@@ -294,11 +294,7 @@ const INSTITUCIONES_REALES = [
   "Órgano de Operación Administrativa Desconcentrada Regional de Prueba",
 ];
 
-async function formatoPDF(
-  formato: (typeof FORMATOS)[number],
-  instituciones: string[],
-  unidad: string,
-) {
+async function formatoPDF(formato: Formato, instituciones: string[], unidad: string) {
   const h = hojaDemo(formato);
   const hoja = { ...h, identidad: { ...h.identidad, instituciones, unidad } } as HojaFormato;
   const pdf = await renderizarPDF(
@@ -322,7 +318,7 @@ async function formatoPDF(
 
 describe("cabecera de los siete formatos (j1)", { timeout: 180_000 }, () => {
   it("institución y unidad completas con lo más largo permitido; una hoja con una identidad real", async () => {
-    for (const formato of FORMATOS) {
+    for (const formato of FORMATOS_DE_PISO) {
       const largo = await formatoPDF(formato, INSTITUCIONES, UNIDAD_LARGA);
       expect(largo.completo(UNIDAD_LARGA), `${formato}: unidad en «${largo.arriba}»`).toBe(true);
       expect(

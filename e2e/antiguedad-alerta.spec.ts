@@ -43,6 +43,7 @@ async function escenario(nombre: string): Promise<Escenario> {
   const j = await sembrarJefatura();
   const d = await dispositivoDe(j.servicioId, j.residente);
   const { data, error } = await d.schema("app").rpc("fn_ingresar_paciente", {
+    p_diagnostico_cie10: "T14.2",
     p_clave_idempotencia: crypto.randomUUID(),
     p_nombre_completo: nombre,
     p_via_ingreso: "urgencias",
@@ -83,9 +84,7 @@ async function entrarJefe(page: Page, j: Jefatura) {
 
 async function ficha(page: Page, ruta: string, nombre: string) {
   await page.goto(ruta);
-  const f = page
-    .getByRole("complementary", { name: nombre })
-    .or(page.getByRole("region", { name: nombre, exact: true }));
+  const f = page.getByRole("dialog", { name: nombre, exact: true });
   // La ficha se pinta en el cliente al hidratar (portal): se espera la carga y su aparición.
   await page.waitForLoadState("load");
   await expect(f).toBeVisible({ timeout: 20_000 });
@@ -167,12 +166,10 @@ test.describe("residente", () => {
     await expect(opciones).toBeHidden();
 
     // Lo marca hecho y lo deshace: vuelve con sus 4 días (antes volvía a "hace un momento").
-    // «Otro» se cierra diciendo cómo (0401): una frase de un toque y «Hecho».
+    // «Otro» se cierra con un toque (p9): sin hoja; la barra «Sigue» ofrece «Deshacer».
     await renglon.click();
-    const como = page.getByRole("dialog", { name: "¿Quedó hecho?" });
-    await como.getByRole("button", { name: "Hecho, sin novedad" }).click();
-    await como.getByRole("button", { name: "Hecho", exact: true }).click();
-    const aviso = page.getByRole("status").filter({ hasText: "Hecho, sin novedad" });
+    await expect(page.getByRole("dialog", { name: "¿Quedó hecho?" })).toHaveCount(0);
+    const aviso = page.locator("[data-barra-sigue]").filter({ hasText: e.viejo });
     await aviso.getByRole("button", { name: "Deshacer" }).click();
     await expect(f.getByRole("button", { name: `Resolver: ${e.viejo}` })).toContainText(
       "hace 4 días",
@@ -266,9 +263,7 @@ test.describe("jefe", () => {
     await expect(page).toHaveURL(
       new RegExp(`/censo\\?paciente=${e.estanciaId}&pendiente=${e.viejoId}`),
     );
-    const f = page
-      .getByRole("complementary", { name: e.nombre })
-      .or(page.getByRole("region", { name: e.nombre, exact: true }));
+    const f = page.getByRole("dialog", { name: e.nombre, exact: true });
     await expect(f).toBeVisible({ timeout: 20_000 });
     // Para el jefe, el toque del renglón es «Asignar» (0401: asignar y dirigir).
     await expect(f.getByRole("button", { name: `Asignar: ${e.viejo}` })).toBeFocused({
@@ -398,6 +393,7 @@ test("capturas: tablero, vista completa, ficha con más de 72 h y anulado", asyn
   const residente = await idDe(e.j.servicioId, e.j.residente);
   // Más contenido: otro paciente con labs de hace 3 días y medio y uno de hace 5 h; y un anulado.
   const { data } = await e.d.schema("app").rpc("fn_ingresar_paciente", {
+    p_diagnostico_cie10: "T14.2",
     p_clave_idempotencia: crypto.randomUUID(),
     p_nombre_completo: "Paciente Prueba Dos",
     p_via_ingreso: "urgencias",

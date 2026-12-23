@@ -168,12 +168,20 @@ const tablaCenso = (page: Page) =>
 async function abrirFicha(page: Page, nombre: string): Promise<Locator> {
   if (!/\/censo(\?|$)/.test(page.url())) await page.goto("/censo");
   await sinAviso(page);
+  const ficha = page.getByRole("dialog", { name: nombre, exact: true });
+  // La tarjeta es modal: si ya está abierta la de este paciente, es esa; si es la de otro, se
+  // cierra antes de tocar su fila (con la ficha lateral de antes bastaba tocar la otra fila).
+  const abierta = page.locator("dialog[data-tarjeta-paciente][open]:not([data-cerrando])");
+  if (await ficha.isVisible()) return ficha;
+  if (await abierta.count()) {
+    await page.keyboard.press("Escape");
+    await expect(abierta).toHaveCount(0);
+  }
   const celda = tablaCenso(page)
     .locator("tr[data-clave]", { hasText: nombre })
     .locator('td[data-columna="edad"]');
   await esperarHidratacion(celda);
   await celda.click();
-  const ficha = page.getByRole("complementary", { name: nombre });
   await expect(ficha).toBeVisible();
   return ficha;
 }
@@ -191,7 +199,7 @@ async function agregarDesdeLaFicha(page: Page, nombre: string, texto: string) {
 /** «Marcar grave» con un motivo sugerido, desde la ficha (en el navegador de quien cambia). */
 async function marcarGrave(page: Page, nombre: string) {
   const ficha = await abrirFicha(page, nombre);
-  const mas = ficha.getByRole("button", { name: /^Más/ });
+  const mas = ficha.getByRole("button", { name: "Abrir todo" });
   if ((await mas.getAttribute("aria-expanded")) !== "true") await mas.click();
   await ficha.getByRole("link", { name: /^Marcar grave/ }).click();
   const tarjeta = page.getByRole("dialog", { name: /^Marcar grave/ });
@@ -354,8 +362,8 @@ test("modo pendientes: lo que toma la compañera en su navegador sale de mi prop
   const uno = await entrarPersona(browser, e.j, e.j.residente);
   const dos = await entrarPersona(browser, e.j, e.otra);
   const errores = sinErrores(dos);
-  await uno.goto("/pendientes");
-  await dos.goto("/pendientes");
+  await uno.goto("/pendientes?vista=modo");
+  await dos.goto("/pendientes?vista=modo");
   const e1 = uno.locator("[data-modo-escritorio]");
   const e2 = dos.locator("[data-modo-escritorio]");
   await expect(e1.locator("[data-caja=mio] [data-propuesta]")).toContainText(
@@ -380,7 +388,7 @@ test("modo pendientes: lo que toma la compañera en su navegador sale de mi prop
   expect(errores).toEqual([]);
 });
 
-test("Pendientes de hoy: lo que pide otra residente aparece solo en la lista del jefe", async ({
+test("Pendientes: lo que pide otra residente aparece solo en la lista del jefe", async ({
   browser,
 }) => {
   const e = await escenario();
@@ -389,8 +397,8 @@ test("Pendientes de hoy: lo que pide otra residente aparece solo en la lista del
   const errores = sinErrores(jefe);
   await jefe.goto("/pendientes");
   await sinAviso(jefe);
-  await expect(jefe.getByRole("heading", { name: "Pendientes de hoy" })).toBeVisible();
-  const todo = jefe.locator("label").filter({ hasText: "Todo el servicio" });
+  await expect(jefe.getByRole("heading", { name: "Pendientes", exact: true })).toBeVisible();
+  const todo = jefe.locator('[data-filtro="todos"]');
   if (await todo.isVisible().catch(() => false)) await todo.click();
   const pedidos = jefe.locator("[data-pedido-hoy]");
   await expect(pedidos.filter({ hasText: "Hablar con el familiar" })).toHaveCount(1);
@@ -404,7 +412,7 @@ test("Pendientes de hoy: lo que pide otra residente aparece solo en la lista del
   expect(errores).toEqual([]);
 });
 
-test("Resumen de piso: la cuenta de pendientes sube sola, con la sección abierta", async ({
+test("Resumen de piso: la cuenta de pendientes sube sola, con el bloque a la vista", async ({
   browser,
 }) => {
   const e = await escenario();
@@ -421,11 +429,10 @@ test("Resumen de piso: la cuenta de pendientes sube sola, con la sección abiert
   await agregarDesdeLaFicha(otra, b.nombre, "Revisar el vendaje");
   await enLaBase(e, "Revisar el vendaje");
   await expect(res.getByRole("button", { name: /^Otros: 2\b/ })).toBeVisible(EN_VIVO);
-  // La sección sigue abierta: nada se reacomodó.
-  await expect(res.locator('[data-seccion="pendientes"] > h2 > button')).toHaveAttribute(
-    "aria-expanded",
-    "true",
-  );
+  // Tablero (16 dic): nada se pliega; el bloque sigue a la vista y en su lugar, sin reacomodarse.
+  const bloque = res.locator('[data-seccion="pendientes"]');
+  await expect(bloque).toBeVisible();
+  await expect(bloque.getByRole("button", { name: /^Otros: 2\b/ })).toBeVisible();
   expect(await sinRecargar(res)).toBe(true);
   expect(errores).toEqual([]);
 });

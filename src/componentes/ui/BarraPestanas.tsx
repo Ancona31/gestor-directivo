@@ -152,7 +152,7 @@ export function BarraPestanas({ destinos, activo }: PropsBarraPestanas) {
     <nav
       aria-label="Secciones"
       data-fijo-abajo=""
-      className="borde-pestanas fixed inset-x-0 bottom-[calc(0px_-_var(--desfase-viewport,0px))] z-30 px-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] md:hidden"
+      className="borde-pestanas fixed inset-x-0 bottom-0 z-30 pr-[max(0.875rem,env(safe-area-inset-right))] pb-[max(0.875rem,env(safe-area-inset-bottom))] pl-[max(0.875rem,env(safe-area-inset-left))] md:hidden"
     >
       <ul
         ref={barra}
@@ -196,12 +196,12 @@ export function BarraPestanas({ destinos, activo }: PropsBarraPestanas) {
                   ir(j);
                 }}
                 className={clases(
-                  "texto-sobre-vidrio flex flex-1 flex-col items-center justify-center gap-0.5 rounded-full text-[0.65625rem]/[0.8125rem] font-semibold tracking-normal select-none",
+                  "texto-sobre-vidrio flex flex-1 flex-col items-center justify-center gap-0.5 rounded-full text-center text-[0.65625rem]/[0.8125rem] font-semibold tracking-normal select-none",
                   actual ? "text-acento" : "text-texto",
                 )}
               >
                 <Icono nombre={d.icono} tamano={24} grosor={actual ? 2.1 : 1.9} />
-                {d.etiqueta}
+                {d.etiquetaCorta ?? d.etiqueta}
               </a>
             </li>
           );

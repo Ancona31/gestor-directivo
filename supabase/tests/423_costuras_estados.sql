@@ -4,7 +4,7 @@
 --     con solicitud impresa o entregada) como protocolo pendiente; «se va sin operarse» lo cierra
 --     como «ya no aplica» y «deshacer» lo reabre todavía en «recabar» (misma hoja, folio y desde).
 --  c) El jefe tampoco cambia el estado a mano; sigue asignando (0401).
---  d) El médico de base no completa pendientes (0401) pero el candado le aplica igual: «Ya puede
+--  d) El médico de base completa pendientes (1000; antes no, 0401) y el candado le aplica igual: «Ya puede
 --     irse» con el protocolo abierto se niega con el mismo error; puede elegir por qué se va sin
 --     operarse (decisión clínica, como el egreso), y después sí «Ya puede irse».
 --  b) Un paciente que espera cama (0410) con protocolo abierto sigue guardado «recién ingresado»
@@ -33,7 +33,7 @@ language sql as $$ insert into k values (n, v) on conflict (nombre) do update se
 create or replace function pg_temp.ingresar(nombre text, nss text, cama text,
                                             hace interval default interval '20 hours') returns uuid
 language sql as $$
-  select (app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente ' || nombre,
+  select (app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente ' || nombre,
     p_via_ingreso => 'urgencias', p_nss => nss, p_agregado => '1M1990OR', p_diagnostico_texto => 'Fractura',
     p_cama => cama, p_ingreso_en => now() - hace,
     p_comorbilidades => '{}', p_sin_alergias_conocidas => true, p_anticoagulante => false) ->> 'estancia_id')::uuid
@@ -204,7 +204,7 @@ begin
   assert (select origen from public.pendiente_asignaciones where pendiente_id = p and retirada_en is null) = 'jefe';
 end $$;
 
--- ── d) Médico de base: no completa, el candado le aplica igual ──────────────────
+-- ── d) Médico de base: completa (1000), el candado le aplica igual ──────────────
 select pg_temp.como('00000000-0000-0000-0000-0000000423d3');
 select app.declarar_personal('00000000-0000-0000-0000-0000000423c3');
 do $$
@@ -212,9 +212,8 @@ declare
   e uuid := pg_temp.k('c');
   p uuid := (pg_temp.abierto(pg_temp.k('c'), 'rx_torax')).id;
 begin
-  -- No completa pendientes (0401).
-  assert pg_temp.error_de(format('select app.fn_resolver_pendiente(%L)', p)) like '42501:%médicos de base%';
-  assert pg_temp.error_de(format('select app.fn_decidir_pendiente(%L, %L, %L)', p, 'no_aplica', 'x')) like '42501:%';
+  -- Completa pendientes (1000): el paso no le es ajeno; aquí lo deja abierto para probar el candado.
+  assert app.puedo_completar();
   -- «Ya puede irse» con el protocolo abierto: el mismo candado, el mismo error.
   assert pg_temp.error_de(format($q$select app.fn_actualizacion_diaria(%L, 'puede_irse')$q$, e))
     like 'P0001:%protocolo prequirúrgico abierto%', 'candado para el médico de base';

@@ -1,0 +1,229 @@
+/* Requisitos de una cirugía en la mesa (P5). Tokens de .claude/skills/apple-design/. */
+.rq {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.rq[aria-busy="true"] {
+  cursor: progress;
+}
+.rq-estado {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--color-rojo-texto);
+}
+.rq-estado svg {
+  flex: none;
+  margin-top: 2px;
+}
+.rq-estado[data-listo] {
+  color: var(--color-verde-texto);
+}
+.rq-lista {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-radius: 12px;
+  background: var(--color-superficie);
+  border: 1px solid var(--color-separador);
+  overflow: hidden;
+}
+.rq-fila {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 6px 10px 6px 12px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.rq-fila + .rq-fila {
+  border-top: 0.5px solid var(--color-separador);
+}
+.rq-palomita {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1 1 160px;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  border-radius: 8px;
+}
+.rq-palomita:focus-visible {
+  outline: 2px solid var(--color-foco);
+  outline-offset: 2px;
+}
+.rq-palomita:active .rq-marca {
+  transform: scale(0.9);
+}
+.rq-k {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 140px;
+  min-width: 0;
+  font-size: 15px;
+  line-height: 20px;
+}
+.rq-k b {
+  font-weight: 500;
+  overflow-wrap: break-word;
+}
+.rq-k small {
+  font-size: 12.5px;
+  line-height: 16px;
+  color: var(--color-texto-secundario);
+}
+.rq-marca {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1.5px solid var(--color-borde-control);
+  color: transparent;
+  transition: transform var(--duracion-instante) ease-out;
+}
+.rq-marca[data-tono="si"] {
+  background: var(--color-verde);
+  border-color: var(--color-verde);
+  color: var(--color-sobre-verde);
+}
+.rq-marca[data-tono="no"] {
+  border-color: var(--color-rojo);
+}
+.rq-marca[data-tono="aviso"] {
+  border-color: var(--color-naranja);
+  background: var(--color-naranja-suave);
+}
+.rq-marca[data-tono="nose"] {
+  background: var(--color-relleno);
+  color: var(--color-texto-secundario);
+}
+.rq-ayuda {
+  flex: none;
+  color: var(--color-texto-terciario);
+}
+.rq-donadores {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--color-relleno);
+  flex: none;
+  margin-left: auto;
+}
+.rq-donadores button {
+  min-width: 40px;
+  height: 32px;
+  border-radius: 999px;
+  border: 0;
+  background: transparent;
+  color: var(--color-texto);
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.rq-donadores button[aria-checked="true"] {
+  background: var(--color-superficie-elevada);
+  box-shadow: var(--sombra-1);
+}
+.rq-donadores button:focus-visible {
+  outline: 2px solid var(--color-foco);
+  outline-offset: -2px;
+}
+.rq-don-lectura {
+  margin-left: auto;
+  font-size: 15px;
+  color: var(--color-texto-secundario);
+  white-space: nowrap;
+}
+.rq-piso,
+.rq-falta {
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--color-texto-secundario);
+  overflow-wrap: break-word;
+}
+.rq-error {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-rojo-texto);
+}
+
+/* Compacto (la cola): pastillas en una línea que da vuelta. */
+.rq-compacto {
+  gap: 4px;
+}
+.rq-pastillas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.rq-pastilla {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid var(--color-separador);
+  background: var(--color-superficie);
+  color: var(--color-texto-secundario);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  margin-left: 0;
+}
+button.rq-pastilla {
+  cursor: pointer;
+}
+button.rq-pastilla:focus-visible {
+  outline: 2px solid var(--color-foco);
+  outline-offset: 1px;
+}
+.rq-pastilla[data-tono="si"] {
+  background: var(--color-verde-suave);
+  border-color: var(--color-verde-borde);
+  color: var(--color-verde-texto);
+}
+.rq-pastilla[data-tono="no"] {
+  border-color: var(--color-rojo-borde);
+  color: var(--color-rojo-texto);
+}
+.rq-pastilla[data-tono="aviso"] {
+  border-color: var(--color-naranja-borde);
+  color: var(--color-naranja-texto);
+}
+.rq-donadores-compacto {
+  margin-left: 0;
+}
+.rq-donadores-compacto button {
+  min-width: 30px;
+  height: 22px;
+  font-size: 12.5px;
+}
+.rq-don-k {
+  padding: 0 4px 0 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--color-texto-secundario);
+}

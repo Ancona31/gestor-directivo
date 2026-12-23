@@ -16,7 +16,10 @@
  *   · escrito (true): el texto es el nombre del pendiente (todos los tipos salvo el simple, que
  *     siempre se leyó por su texto);
  *   · servicio, ambito ('dentro'|'fuera') y formato ('servicios'|'referencia'): la interconsulta;
- *   · paquetes (1–10) y tipo_sangre: los donadores.
+ *   · paquetes (1–10) y tipo_sangre: los donadores;
+ *   · estudios (las claves marcadas) y raro (lo escrito): el «Laboratorio» con lista (t1, 0962; Ángel,
+ *     11 dic). Con estudios marcados el texto es opcional: es el estudio raro; el nombre del pendiente
+ *     es «Labs: Hb, glucosa» (· el raro).
  *
  * Cómo se lee el texto (regla de n1, `nombreEscrito`): tal cual, como los escritos de u2 («si el jefe
  * desea poner “Solicitar PCR de tuberculosis”, para que salga con dicho nombre»). Solo si empieza con
@@ -26,6 +29,8 @@
  * y las hojas impresas leen exactamente lo mismo. Puro.
  */
 import type { Json } from "@/tipos/bd";
+import type { FijoBateria } from "./bateria";
+import { estudiosOrdenados, tituloLabs } from "./estudios-pendiente";
 import type { TipoPendiente } from "./tipos";
 
 // ── Tipos del pendiente ───────────────────────────────────────────────────────
@@ -65,7 +70,8 @@ export const CATEGORIAS_ESCRITAS: readonly TipoDeLaLista[] = [
     valor: "laboratorio",
     titulo: "Laboratorio",
     tipo: "lab_especial",
-    ayuda: "Imprime la solicitud de laboratorio con este texto; después se recaba el resultado.",
+    ayuda:
+      "Marca los estudios: al recabarlo piden su número y entran a laboratorios. Lo escrito va como estudio aparte, con su resultado o foto.",
     nombre: "Laboratorio",
   },
   {
@@ -177,6 +183,8 @@ export function nombreEscrito(categoria: CategoriaEscrita, texto: string): strin
 
 /** Largo del texto del pendiente (igual que la base: `left(…, 300)`). */
 export const MAX_TEXTO = 300;
+/** Largo del estudio raro (igual que la base, 0962: `left(…, 120)`). */
+export const MAX_RARO = 120;
 
 // ── Interconsulta ─────────────────────────────────────────────────────────────
 export type AmbitoInterconsulta = "dentro" | "fuera";
@@ -250,6 +258,8 @@ export interface PedidoPendiente {
   categoria?: CategoriaEscrita;
   interconsulta?: Interconsulta;
   donacion?: Donacion;
+  /** «Laboratorio» (0962): los estudios marcados; el texto, si lo hay, es el estudio raro. */
+  estudios?: readonly FijoBateria[];
 }
 
 /** Lo que se manda a la base: tipo, descripción y datos, más su nombre para el aviso. */
@@ -300,10 +310,23 @@ export function armarPedido(
     return { ok: false, error: "No se entendió el pendiente." };
   const o = crudo as Record<string, unknown>;
   const texto = limpio(o.texto, MAX_TEXTO);
-  if (!texto) return { ok: false, error: "Escribe el pendiente." };
   const categoria = o.categoria === undefined ? CATEGORIA_INICIAL : o.categoria;
   if (!esCategoria(categoria)) return { ok: false, error: "Elige el tipo del pendiente." };
   const tipo = tipoDeCategoria(categoria);
+  // «Laboratorio» con estudios marcados (0962): el texto es el estudio raro (opcional).
+  if (categoria === "laboratorio" && o.estudios !== undefined) {
+    if (!Array.isArray(o.estudios) || o.estudios.some((k) => !estudiosOrdenados([k]).length))
+      return { ok: false, error: "Estudio desconocido." };
+    const estudios = estudiosOrdenados(o.estudios);
+    if (estudios.length) {
+      const raro = texto ? texto.slice(0, MAX_RARO) : null;
+      const descripcion = tituloLabs(estudios, raro).slice(0, MAX_TEXTO);
+      const datos: Record<string, Json> = { escrito: true, estudios: [...estudios] };
+      if (raro) datos.raro = raro;
+      return { ok: true, valor: { tipo, descripcion, datos, nombre: descripcion } };
+    }
+  }
+  if (!texto) return { ok: false, error: "Escribe el pendiente." };
   // También el simple lleva la marca de escrito (q1, 0605): lo escrito admite varios abiertos del
   // mismo tipo y texto; lo que evita duplicar un doble toque es la clave del envío.
   if (categoria === "simple")
