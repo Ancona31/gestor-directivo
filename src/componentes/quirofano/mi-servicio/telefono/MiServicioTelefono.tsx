@@ -1045,8 +1045,7 @@ export function MiServicioTelefono({
       icono: "imprimir" as const,
       alElegir: () => setHojasFecha(manana),
     },
-    // En el teléfono van a un toque: las cirugías junto al día y la mesa en la barra de abajo.
-    ...(puede && !telefono
+    ...(puede
       ? [
           {
             etiqueta: "Cirugías de la semana",
@@ -1055,6 +1054,7 @@ export function MiServicioTelefono({
           },
         ]
       : []),
+    // En el teléfono, la mesa va a un toque en la barra de abajo.
     ...(telefono
       ? []
       : [
@@ -1163,8 +1163,8 @@ export function MiServicioTelefono({
       />
     </span>
   );
-  // Todas las del servicio en la semana. En el teléfono, un icono junto a Deshacer (con texto, la fila
-  // de Día y Semana pasaba a dos renglones y empujaba los espacios bajo la barra de abajo).
+  // Todas las del servicio en la semana. En el teléfono, un icono en el renglón del día (con texto,
+  // el renglón crecería y bajaría los espacios) y su renglón en «⋯».
   const verCirugias = puede ? (
     <EnlaceTransicion
       href={enlaceCirugias(lunesVer)}

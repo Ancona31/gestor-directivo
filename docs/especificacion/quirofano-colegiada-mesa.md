@@ -81,6 +81,8 @@ lo propio vive en `mesa/telefono/`. Reemplaza las pestañas «Lo mío · Me pide
 - **Moderador en el teléfono:** iniciar la junta, autorizar, mover, y acta y cierre. Presentes, junta
   pasada, compromisos por lista, proponer espacios, equilibrio y decidir lo que «ya no está lista» se
   llevan en pantalla grande, y la pantalla lo dice. Un compromiso sí se levanta desde la ficha.
+- **Programación oficial en el teléfono:** cuando toca liberar, su aviso sale bajo el renglón de la junta
+  (un toque); siempre está en «Más opciones» (dos toques).
 - **Iniciar la junta siempre pide confirmación** («Todavía no» / «Sí, iniciar»), también en pantalla
   grande y en Configuración.
 - **Gente de la colegiada (nombre y PIN):** el médico entra directo a la mesa una vez por visita (si no
@@ -274,8 +276,9 @@ Aprobada por Ángel sobre la maqueta «Programación oficial» (22-dic). Pantall
 
 - **Dónde:** en la mesa, donde ya están las vistas: «Todos» para el moderador, «Cirugías» para el jefe. En
   «Mi servicio», «Cirugías» junto a Día, Semana y Mes (un toque) y «‹ Mi servicio» para regresar. En el
-  teléfono, la sección «Cirugías» de la mesa y la misma entrada en «Mi servicio» (ahí, un icono arriba y su
-  renglón en el menú: con texto, la barra crecía y tapaba espacios al arrastrar).
+  teléfono, un icono de lista en el renglón de la junta (un toque; otro regresa al calendario) y, en «Mi
+  servicio», un icono en el renglón del día y su renglón en el menú: con texto, la barra crecía y tapaba
+  espacios al arrastrar.
 - **Quién ve qué (lo pone la base, `app.mesa_cirugias`):** el moderador, todos los servicios, agrupados por
   servicio, con iniciales en la lista y el nombre al tocar. Cada jefe, suplente o médico de la colegiada,
   solo su servicio, por día y con nombres. Apoyo, médicos de base y residentes no la ven.

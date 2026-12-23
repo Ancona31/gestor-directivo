@@ -1,6 +1,8 @@
+import { randomUUID } from "node:crypto";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import {
   clave,
+  clienteJefe,
   entrarJefe,
   quieto as quietoDelTodo,
   sembrarMiServicio,
@@ -23,7 +25,9 @@ import {
  *  2. Con el dedo: mover a otro día quedándose sobre la tira, a otra semana con su flecha, y «Deshacer»;
  *     soltarla donde estaba no cambia nada.
  *  3. Deslizar: la Semana cambia el día elegido y la tira pasa de semana.
- *  4. La barra y «Más» dicen solo lo que cada quien puede abrir.
+ *  4. A 360 (también en un teléfono bajito), con «sin código» presente, la barra de abajo no tapa ningún
+ *     espacio ni destino: ni al desplazar, ni al arrastrar, ni al colocar.
+ *  5. La barra y «Más» dicen solo lo que cada quien puede abrir.
  * Datos ficticios; nada depende de la hora.
  */
 test.skip(!haySupabase, motivoSinSupabase);
@@ -265,6 +269,130 @@ test("Con el dedo: a otro día por la tira, a otra semana por su flecha, y «Des
   await expect(page.locator(`[data-dia='${e.dia(8)}']`)).toHaveAttribute("aria-pressed", "true");
   await ctx.close();
 });
+
+for (const alto of [740, 640] as const)
+  test(`360×${alto} con «sin código»: la barra no tapa espacios ni destinos al desplazar, arrastrar ni colocar`, async ({
+    browser,
+  }) => {
+    // Una de Piso, programada antes de pedir el código.
+    const dx = psql(`select cie10 from public.cat_diagnosticos order by cie10 limit 1`);
+    if (!Number(psql(`select count(*) from public.cirugias where estancia_id = '${e.piso}'`))) {
+      const { error } = await (await clienteJefe(e.j)).schema("app").rpc("fn_ms_programar", {
+        p_ref_tipo: "estancia",
+        p_ref_id: e.piso,
+        p_sala: e.sala1,
+        p_fecha: e.dia(3),
+        p_turno: "matutino",
+        p_espacio: 1,
+        p_duracion_min: 60,
+        p_codigos: {
+          procedimiento_cie9: "81.54",
+          procedimiento_texto: "Rodilla der.",
+          diagnostico_cie10: dx,
+          diagnostico_texto: "Dolor ficticio",
+        },
+        p_clave: randomUUID(),
+      } as never);
+      expect(error).toBeNull();
+      psql(`update public.cirugias set diagnostico_cie10 = null where estancia_id = '${e.piso}'`);
+    }
+    const { ctx, page } = await abrir(browser, 360);
+    await page.setViewportSize({ width: 360, height: alto });
+    const cdp = await ctx.newCDPSession(page);
+    const tocar = (type: "touchStart" | "touchMove" | "touchEnd", x = 0, y = 0) =>
+      cdp.send("Input.dispatchTouchEvent", {
+        type,
+        touchPoints: type === "touchEnd" ? [] : [{ x, y }],
+      });
+    const chip = page.locator(`[data-ms-chip='${e.prog.luis}']`);
+    const calendario = page.locator("[data-qt-calendario]");
+    const ultimo = page.locator(`[data-qt-celda='${e.sala1}|${e.dia(0)}|vespertino']`);
+    /** Lo que se ve del calendario termina donde empieza lo de abajo, y su final se alcanza entero. */
+    const libreDeBarra = async (donde: string) => {
+      const r = await page.evaluate(() => {
+        const cal = document.querySelector<HTMLElement>("[data-qt-calendario]")!;
+        const barra = [...document.querySelectorAll("nav[data-fijo-abajo]")]
+          .map((x) => x.getBoundingClientRect())
+          .find((x) => x.height > 0)!;
+        const c = cal.getBoundingClientRect();
+        const pie = [...document.querySelectorAll("[data-ms-toma], .qt-pie")]
+          .map((x) => x.getBoundingClientRect())
+          .find((x) => x.height > 0);
+        return {
+          tapaCalendario: Math.max(0, Math.round(c.bottom - barra.top)),
+          tapaPie: pie ? Math.max(0, Math.round(pie.bottom - barra.top)) : "sin pie",
+          pieEncima: pie ? Math.max(0, Math.round(c.bottom - pie.top)) : "sin pie",
+        };
+      });
+      expect(r, donde).toEqual({ tapaCalendario: 0, tapaPie: 0, pieEncima: 0 });
+    };
+    /** El último espacio, entero a la vista y sin nada encima. */
+    const ultimoEntero = async (donde: string) => {
+      const r = await ultimo.evaluate((x) => {
+        const b = x.getBoundingClientRect();
+        return [
+          [b.left + 8, b.top + 4],
+          [b.left + b.width / 2, b.top + b.height / 2],
+          [b.left + b.width / 2, b.bottom - 4],
+        ].map(([px, py]) => !!document.elementFromPoint(px, py)?.closest("[data-qt-celda]"));
+      });
+      expect(r, donde).toEqual([true, true, true]);
+    };
+
+    await page.goto(`/quirofano?vista=dia&fecha=${e.dia(0)}`);
+    await expect(chip).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator("[data-ms-pendientes]")).not.toHaveAttribute(
+      "data-ms-pendientes",
+      "0",
+    );
+    await quieto(page);
+    await libreDeBarra("día");
+    await calendario.evaluate((x) => x.scrollTo(0, 9999));
+    await ultimoEntero("día, hasta abajo");
+
+    // Con el dedo, de la mañana al último espacio de la tarde.
+    await calendario.evaluate((x) => x.scrollTo(0, 0));
+    await quieto(page);
+    const a = (await chip.boundingBox())!;
+    const [x0, y0] = [a.x + a.width / 2, a.y + a.height / 2];
+    await tocar("touchStart", x0, y0);
+    await expect(page.locator("body[data-ms-arrastrando]")).toHaveCount(1);
+    await libreDeBarra("arrastrando");
+    // A la orilla de abajo del calendario: se desplaza solo hasta el final.
+    const c = (await calendario.boundingBox())!;
+    const orilla = c.y + c.height - 6;
+    for (let i = 1; i <= 10; i++) await tocar("touchMove", x0, y0 + ((orilla - y0) * i) / 10);
+    await expect
+      .poll(() => calendario.evaluate((x) => x.scrollHeight - x.clientHeight - x.scrollTop), {
+        timeout: 8_000,
+      })
+      .toBeLessThan(2);
+    await ultimoEntero("arrastrando, hasta abajo");
+    if (process.env.MS_CAPTURAS)
+      await page.screenshot({ path: `${process.env.MS_CAPTURAS}/360x${alto}-arrastrando.png` });
+    const b = (await ultimo.boundingBox())!;
+    for (let i = 1; i <= 5; i++)
+      await tocar("touchMove", x0, orilla + ((b.y + b.height / 2 - orilla) * i) / 5);
+    await expect(ultimo).toHaveAttribute("data-ms-encima", "ok");
+    await tocar("touchEnd");
+    await expect.poll(() => vivo(e.cx.luis)).toContain(`${e.dia(0)}|vespertino|`);
+    await page.locator("[data-ms-deshacer]").click();
+    await expect.poll(() => vivo(e.cx.luis)).toBe(`${e.dia(0)}|matutino|2`);
+
+    // Al colocar desde la cola, la barra de la toma tampoco tapa el último.
+    await page.locator("[data-boton-por-programar]").click();
+    await page.locator("[data-ms-pestana='externa']").click();
+    await page.locator(`[data-ms-cola-item='${e.cx.pedro}']`).click();
+    await expect(page.locator("[data-ms-toma='colocar']")).toBeVisible();
+    await expect(page.locator("dialog[open]")).toHaveCount(0);
+    await quieto(page);
+    await libreDeBarra("colocar");
+    await calendario.evaluate((x) => x.scrollTo(0, 9999));
+    await ultimoEntero("colocar, hasta abajo");
+    if (process.env.MS_CAPTURAS)
+      await page.screenshot({ path: `${process.env.MS_CAPTURAS}/360x${alto}-colocar.png` });
+    await ctx.close();
+  });
 
 test("Médico de base y residente: ven sin tocar, y su barra solo trae lo suyo", async ({
   browser,

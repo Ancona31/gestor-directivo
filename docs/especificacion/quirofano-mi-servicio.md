@@ -91,6 +91,9 @@ lista; y lo del 10-dic de no llevar Mes al teléfono.
   hay material por confirmar.
 - La **campana** junta «Sin cierre» y «Sin código». Las hojas del día, en el botón de imprimir.
   «Publicar» no está en el teléfono.
+- **«Cirugías» (§12.1 de la colegiada):** un icono en el renglón del día, un toque, y su renglón en «⋯»;
+  no agrega renglón a la cabecera. La barra de abajo no tapa espacios ni destinos: el calendario termina
+  arriba de ella y, al arrastrar a su orilla, se desplaza solo hasta el final.
 - **Barra de abajo del bloque:** Mi servicio, Colegiada, Solicitudes y Más; «Ajustes de quirófano» está en
   «Más». El médico de base ve Mi servicio, Solicitar, Solicitudes (las suyas) y Más; el residente, Mi
   servicio y Más. El icono de arriba a la izquierda cambia de bloque (sin jefatura: Piso y Quirófano).
