@@ -71,6 +71,10 @@ export function textoLugar(
     .join(" · ");
 }
 
+/** «10:30–11:59» en un solo renglón (el guion no lo parte). */
+const horasJuntas = (c: CirugiaMs) =>
+  textoHoras(c.inicioMin, c.finMin).replace("–", "\u2060–\u2060");
+
 // ── Un renglón de la cola ─────────────────────────────────────────────────────
 
 function RenglonCola({
@@ -551,9 +555,9 @@ export function FichaTel(props: PropsFichaTel) {
       }
       descripcion={
         c && lugar
-          ? `${textoLugar(lectura, lugar.turno)} · ${textoHoras(c.inicioMin, c.finMin)}`
+          ? `${textoLugar(lectura, lugar.turno)} · ${horasJuntas(c)}`
           : c
-            ? `${mayuscula(fechaLarga(c.fecha))} · ${textoHoras(c.inicioMin, c.finMin)}`
+            ? `${mayuscula(fechaLarga(c.fecha))} · ${horasJuntas(c)}`
             : undefined
       }
       detentes={["completa"]}
@@ -918,6 +922,7 @@ export function HojaHojasDelDia({
       abierto={!!fecha}
       alCerrar={alCerrar}
       titulo="Hojas"
+      detentes={["media", "completa"]}
       descripcion={fecha ? mayuscula(fechaLarga(fecha)) : undefined}
       tamano="chico"
     >

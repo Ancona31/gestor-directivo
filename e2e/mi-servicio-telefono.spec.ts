@@ -21,8 +21,8 @@ import {
  *  1. Teléfono: Día con el selector de siete días; «Por programar» con un toque (hoja con Piso,
  *     Externa y Suspendidas); toma a una de Piso, toca un «+» verde, pone el código que le falta y
  *     queda programada (origen Mi servicio, por espacios); su ficha dice «Subida» y «Colocada»;
- *     «Mover a…» la lleva a otro turno y «Deshacer» la regresa; tocar un «+» sin tomada abre «Elige
- *     la cirugía»; «Subir» cambia el orden del turno; Semana por día; «Desprogramar» la regresa.
+ *     «Mover» la lleva a otro turno y «Deshacer» la regresa; tocar un «+» sin tomada abre «¿A
+ *     quién pones?»; «Subir» cambia el orden del turno; Semana por día; «Desprogramar» la regresa.
  *  2. Plegable: Semana en rejilla (salas fijas, desplazamiento propio), Día y Mes, la cola como hoja.
  * En cada pantalla: nada recortado ni encimado y la página nunca se desplaza de lado. Datos
  * ficticios; nada depende de la hora: el día que se usa es hábil, futuro y no festivo.
@@ -196,7 +196,7 @@ for (const tema of ["claro", "oscuro"] as const) {
     await expect(ms).toHaveAttribute("data-ms-modo", "telefono", { timeout: 30_000 });
     await expect(ms).toHaveAttribute("data-ms-vista", "dia");
     await expect(page.locator(`[data-ms-vista-dia="${e.dia}"]`)).toBeVisible();
-    await expect(page.locator(".mst-dias .mt-dia")).toHaveCount(7);
+    await expect(page.locator("[data-tira-actual] button")).toHaveCount(7);
     await expect(page.locator(`[data-dia="${e.dia}"]`)).toHaveAttribute("aria-pressed", "true");
     await sinChoques(page, `390-${tema}-dia`);
 
@@ -220,20 +220,24 @@ for (const tema of ["claro", "oscuro"] as const) {
     await expect(page.locator("[data-ms-toma]")).toHaveCount(0);
     await enTurno(page, "matutino", e.a.nombre);
 
-    // Su ficha: subida, colocada, tiempo de sala; «Mover a…» al vespertino y «Deshacer».
+    // Su ficha: subida, colocada, tiempo de sala; «Mover» al vespertino y «Deshacer».
     const chipA = page.locator("[data-ms-chip]", { hasText: e.a.nombre });
     await expect(chipA).toBeVisible();
     await sinAviso(page);
     await chipA.click();
     const ficha = page.getByRole("dialog", { name: new RegExp(e.a.nombre) });
     await expect(ficha).toBeVisible();
+    // Primero lo que se hace; lo demás, en «Más datos».
+    await sinChoques(page, `390-${tema}-ficha`);
+    await expect(ficha.getByText("Subida a la cola")).toBeHidden();
+    await ficha.locator("[data-ms-mas-datos]").click();
     await expect(ficha.getByText("Subida a la cola")).toBeVisible();
     await expect(ficha.getByText("Colocada")).toBeVisible();
     await expect(
       ficha.locator("[data-tiempo-sala], [role='group'][aria-label='Tiempo de sala']").first(),
     ).toBeVisible();
-    await sinChoques(page, `390-${tema}-ficha`);
-    await ficha.getByRole("button", { name: "Mover a…" }).click();
+    await sinChoques(page, `390-${tema}-ficha-datos`);
+    await ficha.getByRole("button", { name: "Mover" }).click();
     await expect(page.locator("[data-ms-toma='mover']")).toContainText(e.a.nombre);
     await page
       .locator(`[data-ms-libre^="${e.salaId}|${e.dia}|vespertino|"][data-ms-destino="ok"]`)
@@ -246,9 +250,9 @@ for (const tema of ["claro", "oscuro"] as const) {
     await expect.poll(() => programacion(e.a.estancia)).toBe("matutino|1|mi_servicio|false");
     await enTurno(page, "matutino", e.a.nombre);
 
-    // Tocar un «+» sin tomada: «Elige la cirugía» con la cola; un toque la programa.
+    // Tocar un «+» sin tomada: «¿A quién pones?» con la cola; un toque la programa.
     await page.locator(`[data-ms-libre="${e.salaId}|${e.dia}|matutino|2"]`).click();
-    const elegir = page.getByRole("dialog", { name: "Elige la cirugía" });
+    const elegir = page.getByRole("dialog", { name: "¿A quién pones?" });
     await expect(elegir).toBeVisible();
     await sinChoques(page, `390-${tema}-elegir`);
     await elegir.locator(`[data-ms-cola-item="${e.b.estancia}"]`).click();
@@ -266,12 +270,12 @@ for (const tema of ["claro", "oscuro"] as const) {
     await page.keyboard.press("Escape");
     await expect(fichaB).toBeHidden();
 
-    // Semana: un renglón por día; la página no se desplaza de lado.
+    // Semana: un día ancho con la orilla del siguiente; la página no se desplaza de lado.
     await vista(page, "Semana");
     await expect(ms).toHaveAttribute("data-ms-vista", "semana");
     await expect(page.locator(`[data-ms-dia="${e.dia}"]`)).toBeVisible();
     await sinChoques(page, `390-${tema}-semana`);
-    await page.locator(`[data-ms-dia="${e.dia}"] .mst-dia-b`).click();
+    await page.locator(`button[data-ms-dia="${e.dia}"]`).click();
     await expect(ms).toHaveAttribute("data-ms-vista", "dia");
 
     // «Desprogramar» (de mañana en adelante): vuelve a «Por programar».

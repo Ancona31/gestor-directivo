@@ -90,6 +90,7 @@ export function RenglonDia({
   alHoy,
   anterior,
   siguiente,
+  acciones,
   children,
 }: {
   titulo: string;
@@ -97,6 +98,9 @@ export function RenglonDia({
   alHoy?: () => void;
   anterior: { etiqueta: string; alTocar: () => void };
   siguiente: { etiqueta: string; alTocar: () => void };
+  /** Botones junto a las flechas. */
+  acciones?: ReactNode;
+  /** Avisos cortos junto al título. */
   children?: ReactNode;
 }) {
   const paso = (x: { etiqueta: string; alTocar: () => void }, dir: -1 | 1) => (
@@ -122,6 +126,7 @@ export function RenglonDia({
       ) : null}
       {children}
       <span className="qt-linea-f">
+        {acciones}
         {paso(anterior, -1)}
         {paso(siguiente, 1)}
       </span>

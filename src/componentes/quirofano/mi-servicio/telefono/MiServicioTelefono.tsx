@@ -1426,6 +1426,16 @@ export function MiServicioTelefono({
             etiqueta: enMes ? "Mes siguiente" : "Semana siguiente",
             alTocar: () => irA(pasoSiguiente),
           }}
+          acciones={
+            <BotonIcono
+              icono="imprimir"
+              etiqueta="Hojas del día"
+              cuenta={puede ? reimprimir : 0}
+              aria-haspopup="dialog"
+              onClick={() => setHojasFecha(dia)}
+              data-ms-hojas=""
+            />
+          }
         >
           {!enMes && lectura.festivos[dia] ? (
             <span className="qt-pil" data-tono="naranja">
@@ -1434,14 +1444,6 @@ export function MiServicioTelefono({
           ) : null}
           {!enMes && pasado ? <span className="qt-pil">Pasado</span> : null}
           <AvisoJuntaMs fase={lectura.faseJunta} />
-          <BotonIcono
-            icono="imprimir"
-            etiqueta="Hojas del día"
-            cuenta={puede ? reimprimir : 0}
-            aria-haspopup="dialog"
-            onClick={() => setHojasFecha(dia)}
-            data-ms-hojas=""
-          />
         </RenglonDia>
         {!lectura.salas.length && !lectura.franjaColegiada.length ? (
           <div className="mst-cuerpo">{vacio}</div>

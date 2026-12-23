@@ -64,6 +64,13 @@
 .qt-seg label {
   padding: 0 2px;
 }
+@media (max-width: 350px) {
+  .qt-seg label {
+    padding: 0;
+    font-size: 12.5px;
+    letter-spacing: -0.02em;
+  }
+}
 .qt-ib {
   position: relative;
   flex: none;

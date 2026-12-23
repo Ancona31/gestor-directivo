@@ -23,7 +23,12 @@ export function CampanaMs({ avisos, zona }: { avisos: AvisosMs; zona: string }) 
         onClick={() => setAbierta(true)}
         data-ms-pendientes={n}
       />
-      <Hoja abierto={abierta} alCerrar={() => setAbierta(false)} titulo="Pendientes de quirófano">
+      <Hoja
+        abierto={abierta}
+        alCerrar={() => setAbierta(false)}
+        titulo="Pendientes de quirófano"
+        detentes={["media", "completa"]}
+      >
         <div className="mt-hoja mst-hoja" data-ms-hoja-pendientes="">
           {n ? null : <p className="mt-calma">Nada pendiente.</p>}
           {sinCierre.length ? (

@@ -210,9 +210,7 @@ test.describe("teléfono 390", () => {
     viewport: { width: 390, height: 844 },
   });
 
-  test("médico de base y residente: como estaba (pestañas de Piso; «Más» → Quirófano)", async ({
-    page,
-  }) => {
+  test("médico de base y residente: «Más» → Quirófano, con su propia barra", async ({ page }) => {
     const j = await sembrarJefatura();
     for (const persona of [j.medicos[0], j.residente]) {
       await entrarComo(page, j, persona);
@@ -236,7 +234,16 @@ test.describe("teléfono 390", () => {
           .getByRole("navigation", { name: "Secciones" })
           .filter({ visible: true })
           .getByRole("link"),
-      ).toHaveText(["Resumen", "Censo", "Ingresar", "Más"]);
+      ).toHaveText(
+        persona === j.residente
+          ? ["Mi servicio", "Más"]
+          : ["Mi servicio", "Solicitar", "Solicitudes", "Más"],
+      );
+      // El selector de bloques solo le da Piso y Quirófano, y por ahí regresa.
+      await page.getByRole("button", { name: /Bloque: Quirófano/ }).click();
+      await expect(page.getByRole("menuitem")).toHaveText(["Piso", "Quirófano"]);
+      await page.getByRole("menuitem", { name: "Piso" }).click();
+      await expect(page).toHaveURL(/\/hoy$/);
     }
   });
 
@@ -249,8 +256,8 @@ test.describe("teléfono 390", () => {
         .getByRole("navigation", { name: "Secciones" })
         .filter({ visible: true })
         .getByRole("link"),
-    ).toHaveText(["Quirófano", "Solicitudes", "Ajustes", "Más"]);
-    // Cuatro pestañas caben a 390 px sin recortar «Ajustes» (nombre corto de la pestaña) ni salirse, claro y oscuro.
+    ).toHaveText(["Mi servicio", "Colegiada", "Solicitudes", "Más"]);
+    // Cuatro pestañas caben a 390 px sin recortarse ni salirse, claro y oscuro.
     for (const esquema of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme: esquema });
       expect(await colisiones(page, 'nav[aria-label="Secciones"][data-fijo-abajo]')).toEqual([]);

@@ -99,10 +99,14 @@ for (const tamano of [
         await abrirMas(page);
         await deMasAQuirofano(page, tamano.telefono);
         if (tamano.telefono) {
-          // Sigue con las pestañas de Piso para volver.
+          // La barra es la de Quirófano, solo con lo suyo; por el bloque se regresa a Piso.
           await expect(
             page.getByRole("navigation", { name: "Secciones" }).getByRole("link"),
-          ).toHaveText(["Resumen", "Censo", "Ingresar", "Más"]);
+          ).toHaveText(
+            persona === j.residente
+              ? ["Mi servicio", "Más"]
+              : ["Mi servicio", "Solicitar", "Solicitudes", "Más"],
+          );
         }
       }
     });

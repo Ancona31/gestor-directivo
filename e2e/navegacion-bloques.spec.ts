@@ -261,14 +261,19 @@ test.describe("teléfono", () => {
     // Quirófano: sus pestañas.
     await menu.getByRole("menuitem", { name: "Quirófano" }).click();
     await expect(page).toHaveURL(/\/quirofano$/);
-    // El jefe tiene además el concentrado de solicitudes (E4D) y la configuración del quirófano
-    // del hospital (Q1P).
     await expect(page.getByRole("navigation", { name: "Secciones" }).getByRole("link")).toHaveText([
-      "Quirófano",
+      "Mi servicio",
+      "Colegiada",
       "Solicitudes",
-      "Ajustes",
       "Más",
     ]);
+    // «Ajustes de quirófano» está dentro de «Más» del bloque.
+    await page
+      .getByRole("navigation", { name: "Secciones" })
+      .getByRole("link", { name: "Más" })
+      .click();
+    await expect(page).toHaveURL(/\/quirofano\/mas$/);
+    await expect(page.getByRole("link", { name: "Ajustes de quirófano" })).toBeVisible();
     await page.getByRole("button", { name: /Bloque: Quirófano/ }).click();
     await menu.getByRole("menuitem", { name: "Piso" }).click();
     await expect(page).toHaveURL(/\/hoy$/);

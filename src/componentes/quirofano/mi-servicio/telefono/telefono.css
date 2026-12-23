@@ -526,7 +526,7 @@
 }
 
 /* Suspendidas y canceladas: atenuadas junto a su turno (no ocupan espacio) */
-.mst-nr {
+.mst-nr:not(.qt-tar) {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -541,10 +541,11 @@
   text-align: left;
   opacity: 0.8;
 }
-.mst-nr span {
+.mst-nr:not(.qt-tar) span {
   overflow-wrap: anywhere;
 }
-.mst-nr[data-estado="cancelada"] span {
+.mst-nr:not(.qt-tar)[data-estado="cancelada"] span,
+.qt-tar[data-estado="cancelada"] .qt-tar-p {
   text-decoration: line-through;
 }
 
