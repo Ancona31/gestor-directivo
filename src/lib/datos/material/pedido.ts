@@ -52,7 +52,7 @@ function mensaje(error: ErrorDeBase, otro: string): string {
   switch (codigoDeSqlstate(error.code)) {
     case "sin_permiso":
       return error.hint === "sin_nombre"
-        ? "Elige tu nombre antes de pedir material."
+        ? "Elige tu nombre antes de elegir el material."
         : "Tu sesión no puede hacer esto. Vuelve a entrar.";
     case "conflicto_version":
       return "Alguien cambió este pedido. Vuelve a abrirlo.";

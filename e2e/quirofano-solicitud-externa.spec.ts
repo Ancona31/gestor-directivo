@@ -20,7 +20,7 @@ import {
   sembrarJefatura,
   type Jefatura,
 } from "./apoyo/supabase";
-import { elegirSistema } from "./apoyo/material";
+import { elegirSistema, solicitudAbierta } from "./apoyo/material";
 import { quitarSesion } from "./apoyo/sesion";
 
 // Q2B · Solicitud de consulta externa (plan técnico §7.3): el médico de base manda a un paciente a
@@ -119,6 +119,14 @@ const SISTEMA = "DHS";
 
 /** Llena todo menos el protocolo. */
 async function llenarSinProtocolo(page: Page, nss: string, nombre: string) {
+  await llenarHastaMaterial(page, nss, nombre);
+  // Con «Sí», el panel se abre solo: es el paso siguiente.
+  await elegirSistema(page, SISTEMA, "Listo");
+  await expect(page.locator('[data-campo="material"]')).toContainText(SISTEMA);
+  await llenarTrasMaterial(page);
+}
+
+async function llenarHastaMaterial(page: Page, nss: string, nombre: string) {
   await irAPaso(page, 0);
   await page.locator('[data-campo="nss"]').fill(nss);
   await page.locator('[data-campo="agregado"]').fill("1m1985or");
@@ -130,9 +138,9 @@ async function llenarSinProtocolo(page: Page, nss: string, nombre: string) {
   await eleccion(page, "¿De qué lado?", "Derecho");
   await elegirCie(page, "CIE-9", "reduccion abierta radio", "79.");
   await eleccion(page, "¿Requiere material de osteosíntesis?", "Sí");
-  await page.locator("[data-pedir-material]").click();
-  await elegirSistema(page, SISTEMA, "Listo");
-  await expect(page.locator('[data-campo="material"]')).toContainText(SISTEMA);
+}
+
+async function llenarTrasMaterial(page: Page) {
   await eleccion(page, "¿Está incapacitado?", "Sí");
   await eleccion(page, "Tipo de incapacidad", "Riesgo de trabajo");
   await page.locator('[data-campo="inicio-incapacidad"]').fill(haceDias(132));
@@ -262,7 +270,9 @@ for (const tamano of [
       );
       await expect(enviada).not.toContainText("no se subieron");
       // El pedido completo quedó con su folio: su vale está a un toque.
-      await expect(enviada.locator("[data-ver-vale]")).toBeVisible();
+      // Se ofrece imprimir; nada se abre solo.
+      await expect(enviada.locator("[data-imprimir-solicitud]")).toHaveText("Imprimir solicitud");
+      await expect(solicitudAbierta(page)).toHaveCount(0);
       expect(
         psql(`select string_agg(o.orden || ':' || o.nombre, ',') from public.solicitud_material_opciones o
                where o.servicio_id = '${j.servicioId}' and o.anulada_en is null`),
@@ -321,6 +331,74 @@ for (const tamano of [
   });
 }
 
+test("con «Sí» sigue elegir el material, y sin él no se envía; con «No», ningún toque de más", async ({
+  page,
+}) => {
+  const j = await sembrarJefatura();
+  await entrarComo(page, j, j.medicos[1]);
+  await page.goto("/quirofano/solicitar");
+  await llenarSinProtocolo(page, "1234567890", "Paciente Prueba Externa Elegir");
+  for (const k of ["laboratorios", "vpo", "vpa"] as const) await palomear(page, k, haceDias(5));
+  const cirugias = () =>
+    psql(`select count(*) from public.cirugias where servicio_id = '${j.servicioId}'`);
+  const panel = page.locator("dialog[open]").filter({ has: page.locator("[data-panel-material]") });
+  // Lo ya elegido no se vuelve a preguntar al ir y venir.
+  await eleccion(page, "¿Requiere material de osteosíntesis?", "No");
+  await expect(panel).toHaveCount(0);
+  await eleccion(page, "¿Requiere material de osteosíntesis?", "Sí");
+  await expect(panel).toHaveCount(0);
+  const elegido = page.locator('[data-campo="material"]');
+  await expect(elegido).toContainText(SISTEMA);
+  await expect(elegido.getByRole("button", { name: "Cambiar" })).toBeVisible();
+  // Tampoco al salir de la pantalla y volver: solo lo abre el toque.
+  await page.goto("/quirofano");
+  await page.goBack();
+  await expect(page.locator("[data-formulario-externa]")).toBeVisible();
+  await expect(panel).toHaveCount(0);
+
+  // De nuevo desde cero: se abre solo; si se cierra sin elegir, queda «Sí» y se ve que falta.
+  await page.reload();
+  await llenarHastaMaterial(page, "1234567890", "Paciente Prueba Externa Elegir");
+  await expect(panel).toBeVisible();
+  await panel.getByRole("button", { name: "Cerrar" }).click();
+  await expect(panel).toHaveCount(0);
+  await expect(page.locator("[data-falta-material]")).toBeVisible();
+  await expect(
+    page
+      .getByRole("radiogroup", { name: "¿Requiere material de osteosíntesis?" })
+      .getByRole("radio", { name: "Sí", exact: true }),
+  ).toBeChecked();
+  await llenarTrasMaterial(page);
+  for (const k of ["laboratorios", "vpo", "vpa"] as const) await palomear(page, k, haceDias(5));
+  await page.locator("[data-enviar]").click();
+  await expect(page.getByText("Qué material de osteosíntesis").first()).toBeVisible();
+  expect(cirugias()).toBe("0");
+
+  // Con el teclado: las flechas solo recorren «No / Sí»; Espacio o Enter en «Sí» abre el panel.
+  const grupo = page.getByRole("radiogroup", { name: "¿Requiere material de osteosíntesis?" });
+  const si = grupo.getByRole("radio", { name: "Sí", exact: true });
+  for (const tecla of ["Space", "Enter"]) {
+    await grupo.getByRole("radio", { checked: true }).focus();
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("ArrowRight");
+    if (!(await si.isChecked())) await page.keyboard.press("ArrowRight");
+    await expect(si).toBeChecked();
+    await expect(page.locator("[data-falta-material]")).toBeVisible();
+    await expect(panel).toHaveCount(0);
+    await page.keyboard.press(tecla);
+    await expect(panel).toBeVisible();
+    await panel.getByRole("button", { name: "Cerrar" }).click();
+    await expect(panel).toHaveCount(0);
+  }
+
+  // Con «No» se envía sin más.
+  await eleccion(page, "¿Requiere material de osteosíntesis?", "No");
+  await expect(panel).toHaveCount(0);
+  await page.locator("[data-enviar]").click();
+  await expect(page.locator("[data-solicitud-enviada]")).toBeVisible({ timeout: 30_000 });
+  expect(cirugias()).toBe("1");
+});
+
 test("si el material no se guarda, no se pierde lo elegido ni se duplica la cirugía", async ({
   page,
 }) => {
@@ -345,7 +423,7 @@ test("si el material no se guarda, no se pierde lo elegido ni se duplica la ciru
   expect(cuenta()).toBe("1|1|0");
   activo(true);
   await enviada.locator("[data-reintentar-material]").click();
-  await expect(enviada.locator("[data-ver-vale]")).toBeVisible();
+  await expect(enviada.locator("[data-imprimir-solicitud]")).toBeVisible();
   await expect(enviada).not.toContainText("Falta completar el material");
   expect(cuenta()).toBe("1|1|1");
 });

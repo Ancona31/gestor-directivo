@@ -355,6 +355,9 @@ begin
   -- El residente también pide. Sin la versión que tenía a la vista, no pisa lo de otro.
   perform pg_temp.como(pg_temp.u('d6'));
   assert app.fn_pedir_material(pg_temp.u('82'), null, jsonb_build_array(sincon)) ->> 'folio' = '2';
+  -- Ya enviada, la de consulta externa solo la cambia la jefatura (1293).
+  assert pg_temp.pista_de(format(v_q, pg_temp.u('81'), jsonb_build_array(medida))) = 'P0001:solo_jefatura';
+  perform pg_temp.cuenta(pg_temp.u('f1'));
   assert pg_temp.pista_de(format(v_q, pg_temp.u('81'), jsonb_build_array(medida))) = '40001:conflicto_version';
   assert pg_temp.pista_de(format($q$select app.fn_pedir_material(%L, null, %L, null, %s)$q$, pg_temp.u('81'), jsonb_build_array(medida),
            (pg_temp.sol(pg_temp.u('81'))).version - 1)) = '40001:conflicto_version';
@@ -446,7 +449,7 @@ declare
   r jsonb;
   v_ops jsonb;
 begin
-  perform pg_temp.como(pg_temp.u('d5'));
+  perform pg_temp.cuenta(pg_temp.u('f1'));
   -- La 2 pasa a primera, igual; la vieja 1 cambia cuántas; la 3 se va.
   v_ops := jsonb_build_array(p #> '{opciones,1}', jsonb_set(p #> '{opciones,0}', '{renglones,0,cantidad}', '2'));
   r := app.fn_pedir_material(cx, null, v_ops, 'Otra cosa', (p ->> 'version')::int);
@@ -761,11 +764,11 @@ begin
   assert pg_temp.error_de(format($q$select app.fn_pedir_material(%L, null, '[{"renglones":[{"tipo":"pieza","clave":"060.725.1642"}]}]')$q$, a)) like 'P0002:%';
   assert pg_temp.error_de(format($q$select app.fn_pedir_material(null, %L, '[{"renglones":[{"tipo":"pieza","clave":"060.725.1642"}]}]')$q$, pg_temp.k('p1'))) like 'P0002:%';
   assert not exists (select from app.estados_material(array[a], array[pg_temp.k('p1')]));
+  assert (select count(*) from public.solicitud_material_claves) = 0, 'el residente no lee quién la trae';
+  perform pg_temp.cuenta(pg_temp.u('f2'));
   assert pg_temp.error_de(format($q$select app.fn_pedir_material(%L, null, %L, null, %s)$q$, pg_temp.u('89'),
            jsonb_build_array(jsonb_build_object('renglones', jsonb_build_array(jsonb_build_object('tipo', 'juego', 'juego_id', pg_temp.k('juego'))))),
            (pg_temp.sol(pg_temp.u('89'))).version)) like '22023: Ese juego completo%';
-  assert (select count(*) from public.solicitud_material_claves) = 0, 'el residente no lee quién la trae';
-  perform pg_temp.cuenta(pg_temp.u('f2'));
   foreach t in array array['pedidos', 'opciones', 'renglones', 'claves'] loop
     execute format('select count(*) from public.solicitud_material_%s', t) into v_huella;
     assert v_huella = '1', t || ': ' || v_huella;

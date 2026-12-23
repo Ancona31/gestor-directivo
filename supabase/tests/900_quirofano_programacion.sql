@@ -2,7 +2,7 @@
 --   A (a1): Ortopedia A (b1, anfitrión al estrenar) y Cirugía A (b3, otro servicio de la misma unidad).
 --   B (a2): Ortopedia B (b2, anfitrión sembrado por operador), la vecina.
 -- 0. Forma: RLS forzada, solo lectura, sin escritura directa, exclusión diferible, auditoría, en vivo.
--- 1. Piso: no listo no se programa; «Falta pedir el material» detiene; residente y médico de base no
+-- 1. Piso: no listo no se programa; «Falta elegir el material» detiene; residente y médico de base no
 --    programan; el jefe programa (programada, «Programado», preparación, «Programar» se cierra, nombre).
 -- 2. Nada se encima: lo impone la base (23P01 directo); las funciones dicen «No alcanza…» sin DETAIL;
 --    dos servicios de la misma unidad chocan en la sala colegiada aunque no se vean; otra unidad no.
@@ -304,7 +304,7 @@ begin
   assert exists (select from jsonb_array_elements(c) x where (x ->> 'estancia_id')::uuid = pg_temp.k('p1')
                    and x -> 'detenido' = 'null'::jsonb and x ->> 'paciente' = 'Paciente Uno'), c::text;
   assert exists (select from jsonb_array_elements(c) x where (x ->> 'estancia_id')::uuid = pg_temp.k('p2')
-                   and x -> 'detenido' ->> 'titulo' = 'Falta pedir el material'
+                   and x -> 'detenido' ->> 'titulo' = 'Falta elegir el material'
                    and (x -> 'detenido' ->> 'por_material')::boolean), c::text;
   -- El residente y el médico de base ven la cola pero no programan.
   perform pg_temp.como(pg_temp.u('d6'));
@@ -319,7 +319,7 @@ begin
   assert pg_temp.error_de(format($q$select app.fn_programar(null, %L, %L, %L, 60)$q$,
            pg_temp.k('p3'), pg_temp.k('s1'), pg_temp.t('a1', d, 480))) like 'P0001: Todavía no está listo para programar:%';
   assert pg_temp.error_de(format($q$select app.fn_programar(null, %L, %L, %L, 60)$q$,
-           pg_temp.k('p2'), pg_temp.k('s1'), pg_temp.t('a1', d, 480))) = 'P0001: Falta pedir el material';
+           pg_temp.k('p2'), pg_temp.k('s1'), pg_temp.t('a1', d, 480))) = 'P0001: Falta elegir el material';
   assert pg_temp.error_de(format($q$select app.fn_programar(null, %L, %L, %L, null)$q$,
            pg_temp.k('p1'), pg_temp.k('s1'), pg_temp.t('a1', d, 480))) like '22023: Pon la duración%';
   assert pg_temp.error_de(format($q$select app.fn_programar(null, %L, %L, %L, 60)$q$,

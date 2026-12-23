@@ -255,7 +255,7 @@ test("urgencia: primero el paciente y un solo botón que dice qué falta", async
       .click();
     await page.getByRole("button", { name: "Aumentar Paquetes globulares" }).click();
     await page.getByRole("switch", { name: "Sin NSS por ahora" }).click();
-    await expect(page.locator("[data-pedir-material]")).toHaveText("Pedir material");
+    await expect(page.locator("[data-pedir-material]")).toHaveText("Elegir material");
     await medir("urgencia-nuevo", { teclado: true });
     // Regresar está siempre a la vista.
     await expect(page.getByRole("link", { name: "Mi servicio" })).toBeVisible();
@@ -367,6 +367,13 @@ test("solicitar cirugía: tres pasos, un botón que dice qué falta y «‹» re
       .locator("label")
       .filter({ hasText: /^Sí$/ })
       .click();
+    // El panel se abre solo; al cerrarlo sin elegir se ve que falta.
+    const panel = page
+      .locator("dialog[open]")
+      .filter({ has: page.locator("[data-panel-material]") });
+    await panel.getByRole("button", { name: "Cerrar" }).click();
+    await expect(panel).toHaveCount(0);
+    await expect(page.locator("[data-falta-material]")).toBeVisible();
     await page.getByRole("switch", { name: "Requiere sangre" }).click();
     await medir("solicitar-cirugia", { teclado: true });
     // «‹ Paciente» regresa un paso sin perder lo escrito.

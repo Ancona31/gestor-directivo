@@ -172,8 +172,8 @@ export function marcasDeItem(i: ItemColaMs): { clave: string; texto: string; cor
   if (i.material === "falta_pedir")
     out.push({
       clave: "material",
-      texto: "Falta pedir el material",
-      corto: "Falta pedir material",
+      texto: "Falta elegir el material",
+      corto: "Falta elegir material",
     });
   const falta = faltaSinMaterial(i);
   if (!i.protocolo.completo && falta.length)
