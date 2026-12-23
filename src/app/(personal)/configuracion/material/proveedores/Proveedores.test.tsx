@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { fichaEmpresaDe, filaEmpresaDe } from "@/lib/material/contratos";
+import { cuentasDeEmpresa, fichaEmpresaDe, filaEmpresaDe } from "@/lib/material/contratos";
 
 // Las acciones de servidor no corren aquí: solo se pinta.
 vi.mock("./acciones", () => ({
@@ -11,6 +11,7 @@ vi.mock("./acciones", () => ({
   agregarGrupos: vi.fn(),
   agregarClavesAGrupo: vi.fn(),
   guardarEmpresa: vi.fn(),
+  ligarPersona: vi.fn(),
   guardarContrato: vi.fn(),
   quitarGrupo: vi.fn(),
   moverClave: vi.fn(),
@@ -129,12 +130,48 @@ describe("ficha del proveedor", () => {
     expect(html).toContain("Agregar grupos a mano");
   });
 
-  it("anteriores plegados, agregar contrato, contacto y personas en solo lectura", () => {
+  it("anteriores plegados, agregar contrato, contacto y personas con acceso", () => {
     expect(html).toContain("Anteriores");
     expect(html).toContain("Agregar contrato");
     expect(html).toContain('value="Persona Ficticia"');
     expect(html).toContain("Persona con acceso");
-    expect(html).toContain("Solo lectura: las cuentas se administran en Acceso.");
+    // Sin las cuentas de Accesos (no se pudieron leer), solo se ven: ni ligar ni quitar.
+    expect(html).not.toContain("Ligar una persona");
+    expect(html).not.toContain("Quitar a Persona con acceso");
+  });
+
+  it("con las cuentas de Accesos, se liga y se quita desde aquí", () => {
+    const cuentas = cuentasDeEmpresa(
+      [
+        { personal_id: "p1", nombre: "Raúl Ejemplo", referencia: "e1", activo: true },
+        { personal_id: "p2", nombre: "Otra Persona", empresa_nombre: "Otra", activo: true },
+        {
+          personal_id: "p3",
+          nombre: "Con Su Nombre",
+          empresa_nombre: "ortomedica  ficticia",
+          activo: true,
+        },
+        { personal_id: "p4", nombre: "De Baja", empresa_nombre: "Otra", activo: false },
+      ],
+      ficha,
+    );
+    expect(cuentas.personas).toEqual([{ id: "p1", nombre: "Raúl Ejemplo", activo: true }]);
+    // Primero la que se dio de alta con el nombre de esta empresa; las de baja, no.
+    expect(cuentas.porLigar.map((p) => p.id)).toEqual(["p3", "p2"]);
+    const con = renderToStaticMarkup(
+      <FichaDeEmpresa
+        ficha={{ ...ficha, ...cuentas }}
+        resumen={fila}
+        hoy="2026-06-15"
+        alCambiar={nada}
+        alAbrirGrupo={nada}
+        alAgregarContrato={nada}
+        alAgregarGrupos={nada}
+        alSubirExcel={nada}
+      />,
+    );
+    expect(con).toContain("Ligar una persona");
+    expect(con).toContain("Quitar a Raúl Ejemplo");
   });
 
   it("todo ícono con nombre y burbuja", () => {

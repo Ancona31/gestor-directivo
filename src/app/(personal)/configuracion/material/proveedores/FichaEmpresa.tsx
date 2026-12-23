@@ -35,6 +35,7 @@ import {
   guardarEmpresa,
 } from "./acciones";
 import { DiscrepanciasResueltas, discrepanciasDe } from "./DiscrepanciasResueltas";
+import { PersonasConAcceso } from "./PersonasConAcceso";
 import {
   Apartado,
   BotonIcono,
@@ -69,11 +70,12 @@ const datosDe = (f: FichaEmpresa): DatosProveedor => ({
 /**
  * La ficha de un proveedor (maqueta material-configuracion.html): nombre, su contrato vigente
  * abierto y los anteriores plegados, cada uno con su vigencia, partida, extensión y los grupos
- * que trae; «Agregar contrato»; contacto; personas con acceso en solo lectura.
+ * que trae; «Agregar contrato»; contacto; y qué personas entran a su página.
  */
 export function FichaDeEmpresa({
   ficha,
   resumen,
+  empresas = [],
   hoy,
   aviso,
   alCambiar,
@@ -84,6 +86,8 @@ export function FichaDeEmpresa({
 }: {
   ficha: FichaEmpresa;
   resumen: FilaEmpresa | null;
+  /** Las del servicio: para decir a cuál está ligada hoy una cuenta. */
+  empresas?: readonly FilaEmpresa[];
   hoy: string;
   aviso?: ReactNode;
   alCambiar: (f: FichaEmpresa, mensaje?: string) => void;
@@ -288,43 +292,7 @@ export function FichaDeEmpresa({
         </div>
       ) : null}
 
-      <Apartado
-        extra={
-          <span title="Solo lectura" className="text-texto-secundario">
-            <Icono nombre="candado" tamano={14} grosor={2.4} titulo="Solo lectura" />
-          </span>
-        }
-      >
-        Personas con acceso
-      </Apartado>
-      <Grupo>
-        {ficha.personas.length === 0 ? (
-          <p className="px-4 py-3.5 text-subencabezado text-texto-secundario">Nadie todavía</p>
-        ) : (
-          <ul role="list" className="flex list-none flex-col pl-0">
-            {ficha.personas.map((p, i) => (
-              <li
-                key={`${p.nombre}-${i}`}
-                className="flex min-h-[3.25rem] items-center gap-3 px-4 [&+&]:border-t [&+&]:border-separador"
-              >
-                <Icono
-                  nombre="persona"
-                  tamano={18}
-                  grosor={2.2}
-                  className="shrink-0 text-texto-secundario"
-                />
-                <span className="min-w-0 flex-1 text-cuerpo text-texto [overflow-wrap:anywhere]">
-                  {p.nombre}
-                </span>
-                {p.activo ? null : <Insignia tono="gris">De baja</Insignia>}
-              </li>
-            ))}
-          </ul>
-        )}
-      </Grupo>
-      <p className="px-4 pt-1.5 text-pie text-texto-secundario">
-        Solo lectura: las cuentas se administran en Acceso.
-      </p>
+      <PersonasConAcceso ficha={ficha} empresas={empresas} alCambiar={alCambiar} />
 
       <div className="pt-4">
         <Grupo>

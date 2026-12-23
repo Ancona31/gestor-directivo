@@ -5,6 +5,7 @@
  * red, sin React. Solo la jefatura ve esto (hay precios).
  */
 import { codigoDeSqlstate } from "@/lib/datos/errores";
+import { comparable } from "./claves";
 import type { CambioProveedor } from "./cambios";
 import type { CargaExcel } from "./cotejo";
 import type { BorradorSistema, ClaveDeJuego, JuegoMaterial, RenglonSistema } from "./sistemas";
@@ -75,8 +76,19 @@ export interface ContratoDeEmpresa {
 }
 
 export interface PersonaConAcceso {
+  /** Null si no se pudieron leer las cuentas: entonces solo se ven. */
+  id: string | null;
   nombre: string;
   activo: boolean;
+}
+/** Una cuenta de proveedor ya dada de alta en Accesos que no está ligada a esta empresa. */
+export interface PersonaPorLigar {
+  id: string;
+  nombre: string;
+  /** La empresa como la escribieron al darla de alta. */
+  empresa: string;
+  /** La empresa a la que está ligada hoy (null: a ninguna). */
+  ligadaA: string | null;
 }
 
 export interface FichaEmpresa {
@@ -89,6 +101,8 @@ export interface FichaEmpresa {
   version: number;
   contratos: ContratoDeEmpresa[];
   personas: PersonaConAcceso[];
+  /** Cuentas activas que se pueden ligar a esta empresa. */
+  porLigar?: PersonaPorLigar[];
   /** Los Excel aplicados a sus contratos, con sus discrepancias resueltas (etapa 4). */
   cargas?: CargaExcel[];
   /** Quién trae qué cambió con la escritura que devolvió esta ficha (1332). */
@@ -229,6 +243,34 @@ export function contratoDe(c: Record<string, unknown>): ContratoDeEmpresa {
   };
 }
 
+/**
+ * Las cuentas de proveedor del servicio (app.proveedores_del_servicio, de Acceso), vistas desde una
+ * empresa: las suyas y las que se le pueden ligar, primero las que se dieron de alta con su nombre.
+ */
+export function cuentasDeEmpresa(
+  filas: readonly Record<string, unknown>[],
+  empresa: { id: string; nombre: string },
+): { personas: PersonaConAcceso[]; porLigar: PersonaPorLigar[] } {
+  const suyas = filas.filter((f) => f.referencia === empresa.id);
+  const igual = (n: string) => comparable(n) === comparable(empresa.nombre);
+  return {
+    personas: suyas.map((f) => ({
+      id: texto(f.personal_id),
+      nombre: texto(f.nombre),
+      activo: f.activo !== false,
+    })),
+    porLigar: filas
+      .filter((f) => f.referencia !== empresa.id && f.activo !== false)
+      .map((f) => ({
+        id: texto(f.personal_id),
+        nombre: texto(f.nombre),
+        empresa: texto(f.empresa_nombre),
+        ligadaA: textoONulo(f.referencia),
+      }))
+      .sort((a, b) => Number(igual(b.empresa)) - Number(igual(a.empresa))),
+  };
+}
+
 export function fichaEmpresaDe(f: Record<string, unknown>): FichaEmpresa {
   return {
     id: texto(f.id),
@@ -240,6 +282,7 @@ export function fichaEmpresaDe(f: Record<string, unknown>): FichaEmpresa {
     version: numero(f.version),
     contratos: objetos(f.contratos).map(contratoDe),
     personas: objetos(f.personas).map((p) => ({
+      id: null,
       nombre: texto(p.nombre),
       activo: p.activo !== false,
     })),

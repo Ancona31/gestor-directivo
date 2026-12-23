@@ -84,7 +84,7 @@ describe("lectura de filas", () => {
     expect(f.contratos[0].montoMaximo).toBe(900000);
     expect(f.contratos[0].extensiones[0].monto).toBe(400000);
     expect(f.contratos[0].grupos[0].sinPrecio).toBe(1);
-    expect(f.personas).toEqual([{ nombre: "Persona Ficticia", activo: true }]);
+    expect(f.personas).toEqual([{ id: null, nombre: "Persona Ficticia", activo: true }]);
   });
 });
 

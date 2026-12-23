@@ -64,6 +64,15 @@ export async function guardarEmpresa(
   return conJefe((cliente) => casos.guardarEmpresa(cliente, id, datos, version));
 }
 
+/** Ligar una cuenta de proveedor con esta empresa, o quitarla (ligar = false). */
+export async function ligarPersona(
+  empresaId: unknown,
+  personaId: unknown,
+  ligar: unknown,
+): Promise<Resultado<FichaEmpresa>> {
+  return conJefe((cliente) => casos.ligarPersona(cliente, empresaId, personaId, ligar));
+}
+
 /** Número, año, vigencia, partida y montos de un contrato. */
 export async function guardarContrato(
   id: unknown,
