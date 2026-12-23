@@ -81,7 +81,7 @@ export function RenglonAntiguo({
               tiempoDe(p) === "pedir"
                 ? faltaDelPrimerTiempo(p)
                 : p.solicitud
-                  ? detalleSolicitud(p.solicitud)
+                  ? detalleSolicitud(p.solicitud, p.tipo)
                   : null,
               p.creado_por?.nombre ? `Lo pidió ${p.creado_por.nombre}` : "Automático",
               p.del_jefe ? "Del jefe" : null,

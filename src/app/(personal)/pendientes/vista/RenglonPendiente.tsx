@@ -87,7 +87,7 @@ export function RenglonPendiente({
   const completar = () => {
     if (!palomeable || !vigente || !contexto) return;
     if (!directo) {
-      piso.resolver(vigente.x.id, texto, contexto);
+      piso.resolver(vigente.x.id, texto, contexto, { yaLlego: true });
       return;
     }
     setCompletando(true);
@@ -132,7 +132,7 @@ export function RenglonPendiente({
           ? { etiqueta: accion.etiqueta, href: accion.ruta }
           : {
               etiqueta: accion.etiqueta,
-              alTocar: () => piso.resolver(vigente!.x.id, texto, contexto!),
+              alTocar: () => piso.resolver(vigente!.x.id, texto, contexto!, { yaLlego: true }),
             };
 
   const guardia = textoGuardia(p.guardia, v.fecha);

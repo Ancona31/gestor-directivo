@@ -9,6 +9,7 @@ import {
   CATEGORIAS_ESCRITAS,
   CONFIG_CENSO_FABRICA,
   abreMaterial,
+  esperaQueLlegue,
   cirugiaPorCerrar,
   destinoDePendiente,
   ETIQUETA_DECISION,
@@ -343,6 +344,7 @@ export function accionDeRenglon(
   if (PREGUNTA_DE_PENDIENTE[x.tipo]) return { etiqueta: "Contestar", como: "resolver" };
   const tiempo = tiempoDe(x);
   if (tiempo === "pedir") return { etiqueta: "Imprimir", como: "resolver" };
+  if (esperaQueLlegue(x)) return { etiqueta: "Ya llegó", como: "resolver" };
   if (tiempo === "recabar") {
     const cierre = cierreDe(x.tipo);
     return {

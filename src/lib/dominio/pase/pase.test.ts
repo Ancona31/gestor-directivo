@@ -215,6 +215,10 @@ describe("pendientes de la tarjeta", () => {
         etiqueta: "Elegir",
         como: "resolver",
       });
+    const llego = { ...material, solicitud: { ...recabarRx.solicitud! } };
+    expect(accionDeRenglon(llego, "residente", "e").etiqueta).toBe("Ya llegó");
+    for (const rol of ["jefe", "medico_base", "residente"] as const)
+      expect(accionDeRenglon(llego, rol, "e", { enPase: true }).etiqueta, rol).toBe("Ya llegó");
     // Los de embudo van a su pantalla para todos.
     expect(
       accionDeRenglon(pendiente({ id: "f", tipo: "programar_cirugia" }), "jefe", "e9"),

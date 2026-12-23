@@ -16,6 +16,8 @@ import {
 import { Notificacion, type NombreIcono } from "@/componentes/ui";
 import {
   abreMaterial,
+  esperaQueLlegue,
+  YA_LLEGO_MATERIAL,
   CICLO_DE_SOLICITUD,
   cierreDe,
   deAlta,
@@ -82,6 +84,7 @@ import { HojaLabEspecial } from "./HojaLabEspecial";
 import { marcaDeSerie } from "@/lib/dominio/pendientes-recurrentes";
 import {
   agregarResultadoAccion,
+  cerrarPendienteAccion,
   deshacerValoracionAccion,
   solicitarSinImprimirAccion,
 } from "./acciones-ciclo";
@@ -169,6 +172,8 @@ interface ValorPiso {
        * sus fotos en vez de cerrarse con el toque.
        */
       conEvidencia?: boolean;
+      /** El botón «Ya llegó» del material: se confirma en ese toque, con «Deshacer». */
+      yaLlego?: boolean;
     },
   ) => void;
   /**
@@ -603,7 +608,12 @@ export function ProveedorPiso({
       pendienteId: string,
       texto: string,
       deLlamada?: ContextoPendiente,
-      opciones?: { comoResidente?: boolean; asignar?: boolean; conEvidencia?: boolean },
+      opciones?: {
+        comoResidente?: boolean;
+        asignar?: boolean;
+        conEvidencia?: boolean;
+        yaLlego?: boolean;
+      },
     ) => {
       // Lo que no diga quien llama (tiempo, asignación, ingreso) sale del censo a la vista.
       const delCenso = registro.get(pendienteId);
@@ -711,6 +721,20 @@ export function ProveedorPiso({
         return;
       }
       if (de && tiempo === "recabar") {
+        if (opciones?.yaLlego && esperaQueLlegue(de)) {
+          setOcultos((s) => new Set(s).add(pendienteId));
+          iniciar(async () => {
+            const r = await cerrarPendienteAccion(pendienteId, YA_LLEGO_MATERIAL).catch(
+              siFallaLaAccion(() => ({
+                ok: false as const,
+                error: "No se pudo guardar. Revisa la conexión y vuelve a intentarlo.",
+              })),
+            );
+            if (!revisar(r)) return quitar(pendienteId);
+            avisarConDeshacer(YA_LLEGO_MATERIAL, de.paciente ?? texto, pendienteId, "cheque");
+          });
+          return;
+        }
         if (cierreDe(de.tipo) === "laboratorios") {
           setLabs({
             estancia_id: de.estanciaId,
@@ -887,6 +911,7 @@ export function ProveedorPiso({
       router,
       imprimirSolicitud,
       elegirMaterial,
+      avisarConDeshacer,
       rolEfectivo,
       registro,
       tomarFoto,

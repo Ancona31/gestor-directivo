@@ -11,6 +11,8 @@
  * jefe sigue siendo esta lista, en pantalla y en papel.
  */
 import { FRECUENCIAS, type FrecuenciaSerie } from "./pendientes-recurrentes";
+import { CICLO_DE_SOLICITUD } from "@/lib/dominio/censo/ciclo";
+import { esperaQueLlegue } from "@/lib/dominio/censo/material";
 import {
   esDeSolicitud,
   ETIQUETA_DECISION,
@@ -293,8 +295,18 @@ export function quienCorto(p: PersonaDeHoy | null): string | null {
 }
 
 /** Lo que se pidió, con sus palabras (sin el texto del segundo tiempo: ese va aparte). */
-export function textoPedido(p: Pick<PedidoDeHoy, "tipo" | "descripcion">): string {
-  return textoBasePendiente({ tipo: p.tipo, descripcion: p.descripcion });
+export function textoPedido(
+  p: Pick<PedidoDeHoy, "tipo" | "descripcion"> &
+    Partial<Pick<PedidoDeHoy, "estado" | "solicitud" | "resultado">>,
+): string {
+  // El material sí cambia de texto: ya elegido, lo que falta es confirmar que llegó.
+  if (p.estado === "abierto" && esperaQueLlegue(p))
+    return CICLO_DE_SOLICITUD.material_osteosintesis!.recabar;
+  return textoBasePendiente({
+    tipo: p.tipo,
+    descripcion: p.descripcion,
+    resultado: p.resultado,
+  });
 }
 
 /**
@@ -313,7 +325,9 @@ export function tiempoDelPedido(
     };
   return {
     paso: "recabar",
-    texto: `${detalleSolicitud(p.solicitud)} · ${horaEnZona(p.solicitud.desde, zona)} · falta recabar`,
+    texto: `${detalleSolicitud(p.solicitud, p.tipo)} · ${horaEnZona(p.solicitud.desde, zona)} · ${
+      esperaQueLlegue(p) ? "falta confirmar que llegó" : "falta recabar"
+    }`,
   };
 }
 

@@ -88,6 +88,44 @@ language sql as $$
     from jsonb_array_elements(app.historial_pendientes(pg_temp.k(n)) -> 'otros') x
    where x ->> 'tipo' = 'material_osteosintesis'
 $$;
+create or replace function pg_temp.prog(n text) returns uuid
+language sql security definer as $$
+  select id from public.pendientes where estancia_id = pg_temp.k(n) and tipo = 'programar_cirugia' and estado = 'abierto' $$;
+-- Protocolo completo: nace «Programar cirugía», listo.
+create or replace function pg_temp.completar(n text) returns void
+language plpgsql as $$
+begin
+  perform app.fn_capturar_laboratorios(pg_temp.k(n), 13, 12, 250000, 100, null, now() - interval '1 hour', 'prequirurgico', null,
+                                       gen_random_uuid());
+  perform app.fn_resolver_pendiente(p.id, 'Ya está') from public.pendientes p
+   where p.estancia_id = pg_temp.k(n) and p.estado = 'abierto' and p.tipo in ('ecg', 'rx_torax', 'rx_lesion');
+  perform app.fn_capturar_valoracion(pg_temp.k(n), 'vpa', 'apto', (now() at time zone 'America/Tijuana')::date, null, null,
+                                     gen_random_uuid(), null);
+  assert pg_temp.prog(n) is not null, n || ': debía quedar listo';
+end $$;
+create or replace function pg_temp.detener(n text) returns jsonb
+language sql as $$ select app.fn_detener_programar(pg_temp.prog(n), 'material') $$;
+-- Los de material de un paciente: «estado/fase» («elegir», «confirmar»), con «*» el que lleva la detención viva.
+create or replace function pg_temp.fases(n text) returns text[]
+language sql security definer as $$
+  select array_agg(p.estado || '/' || case when p.estado <> 'abierto' then coalesce(p.cierre_nota, '')
+                     when exists (select from public.pendiente_solicitudes s
+                                   where s.pendiente_id = p.id and s.deshecha_en is null) then 'confirmar' else 'elegir' end
+                   || case when exists (select from public.programar_detenciones d
+                                         where d.pendiente_id = p.id and d.terminada_en is null
+                                           and d.id = (p.datos ->> 'detencion_id')::uuid) then '*' else '' end
+                   order by p.estado, p.cierre_nota, p.datos ? 'escrito')
+    from public.pendientes p where p.estancia_id = pg_temp.k(n) and p.tipo = 'material_osteosintesis' $$;
+create or replace function pg_temp.abierto(n text) returns uuid
+language sql security definer as $$
+  select id from public.pendientes where estancia_id = pg_temp.k(n) and tipo = 'material_osteosintesis' and estado = 'abierto' $$;
+-- Las detenciones de un paciente, como las lee la ficha.
+create or replace function pg_temp.espera(n text) returns jsonb
+language sql as $$
+  select app.censo_fila(e) #> '{programar,detenciones}' from public.estancias e where e.id = pg_temp.k(n) $$;
+-- El pedido y lo del proveedor, para comprobar que «Ya llegó» no los toca.
+create or replace function pg_temp.pedido(n text) returns jsonb
+language sql as $$ select app.pedido_material(null, pg_temp.k(n)) $$;
 grant execute on all functions in schema pg_temp to public;
 
 set local role authenticated;
@@ -214,6 +252,194 @@ set local role authenticated;
 do $$
 begin
   assert not (app.resultado_de_pendiente((select fila from ajeno)) ? 'material'), 'la RLS lo esconde';
+end $$;
+
+reset role;
+-- ═══ «Algo lo detiene · Material no disponible» (0451) con el flujo de elegir ═══════════════════════════════════
+set local role authenticated;
+select pg_temp.como('d6');
+select pg_temp.ingresar(x.n, x.nss) from (values ('nuevo', '9000000102'), ('ya', '9000000110'), ('liga', '9000000128'),
+  ('escrito', '9000000136'), ('deshace', '9000000144'), ('programa', '9000000151'), ('egresa', '9000000169'),
+  ('legado', '9000000177'), ('varios', '9000000185')) x (n, nss);
+select pg_temp.completar(n) from unnest(array['nuevo', 'ya', 'liga', 'escrito', 'deshace', 'programa', 'egresa', 'legado', 'varios']) n;
+
+-- ── 7. Sin elegir: nace «Elegir»; guardarlo no quita la espera, solo «Ya llegó»; los días no se reinician ───────
+select pg_temp.detener('nuevo');
+reset role;
+alter table public.programar_detenciones disable trigger solo_terminar;
+update public.programar_detenciones set creado_en = creado_en - interval '3 days' where estancia_id = pg_temp.k('nuevo');
+alter table public.programar_detenciones enable trigger solo_terminar;
+set local role authenticated;
+do $$
+declare
+  v_desde text := pg_temp.espera('nuevo') #>> '{0,desde}';
+  v_confirma uuid;
+  a jsonb;
+begin
+  assert pg_temp.fases('nuevo') = array['abierto/elegir*'], pg_temp.fases('nuevo')::text;
+  perform pg_temp.pedir('nuevo');
+  assert (pg_temp.fases('nuevo'))[1] = 'abierto/confirmar*' and (pg_temp.fases('nuevo'))[2] like 'resuelto/Material solicitado%'
+     and array_length(pg_temp.fases('nuevo'), 1) = 2, pg_temp.fases('nuevo')::text;
+  v_confirma := pg_temp.abierto('nuevo');
+  assert jsonb_array_length(pg_temp.espera('nuevo')) = 1 and pg_temp.espera('nuevo') #>> '{0,desde}' = v_desde
+     and pg_temp.espera('nuevo') #>> '{0,pendiente_id}' = v_confirma::text, pg_temp.espera('nuevo')::text;
+  assert (pg_temp.solicitado('nuevo') ->> 'solicitado')::boolean, '0642';
+  assert (pg_temp.resultados('nuevo'))[1] -> 'material' ? 'folio', 'elegido: con su folio';
+
+  -- Caso 1: cambiar el material mientras se espera, dos veces y por otra persona: lo mismo.
+  for i in 1 .. 2 loop
+    perform pg_temp.como(case i when 1 then 'd7' else 'd5' end);
+    perform pg_temp.pedir('nuevo', (pg_temp.pedido('nuevo') ->> 'version')::int);
+    assert pg_temp.abierto('nuevo') = v_confirma and array_length(pg_temp.fases('nuevo'), 1) = 2, pg_temp.fases('nuevo')::text;
+    assert pg_temp.espera('nuevo') #>> '{0,desde}' = v_desde, 'sigue con sus días';
+  end loop;
+
+  -- Caso 5: «Ya llegó» lo cierra y quita la espera; el pedido y lo del proveedor, igual. Aquí, el médico de base.
+  a := pg_temp.pedido('nuevo');
+  perform app.fn_resolver_pendiente(v_confirma, 'Ya llegó el material');
+  assert pg_temp.abierto('nuevo') is null and pg_temp.espera('nuevo') = '[]', pg_temp.espera('nuevo')::text;
+  assert pg_temp.pedido('nuevo') = a, 'no toca el pedido';
+  assert (select r -> 'llegada' = 'true' and not r ? 'material' from public.pendientes p, app.resultado_de_pendiente(p) r where p.id = v_confirma);
+
+  -- «Deshacer» de «Ya llegó»: regresa el pendiente y la espera, con su fecha.
+  perform app.fn_deshacer_pendiente(v_confirma);
+  assert pg_temp.espera('nuevo') #>> '{0,desde}' = v_desde and 'abierto/confirmar*' = any (pg_temp.fases('nuevo')),
+         pg_temp.fases('nuevo')::text || pg_temp.espera('nuevo')::text;
+  perform pg_temp.pedir('nuevo', (pg_temp.pedido('nuevo') ->> 'version')::int);
+  assert 'abierto/confirmar*' = any (pg_temp.fases('nuevo')), 'sigue esperando';
+  -- Los tres roles: ahora la jefatura.
+  perform set_config('request.jwt.claim.sub', pg_temp.u('f1')::text, true),
+          set_config('request.jwt.claims', format('{"session_id": "%s"}', gen_random_uuid()), true);
+  perform app.fn_resolver_pendiente(pg_temp.abierto('nuevo'), 'Ya llegó el material');
+  assert pg_temp.espera('nuevo') = '[]';
+  perform pg_temp.como('d6');
+end $$;
+
+-- ── 8. Ya elegido: nace directo en «confirmar», con la solicitud de antes ───────────────────────────────────────
+do $$
+declare
+  a jsonb;
+begin
+  perform pg_temp.pedir('ya');
+  a := pg_temp.solicitado('ya');
+  perform pg_temp.como('d7');
+  perform pg_temp.detener('ya');
+  assert 'abierto/confirmar*' = any (pg_temp.fases('ya')) and array_length(pg_temp.fases('ya'), 1) = 2, pg_temp.fases('ya')::text;
+  assert pg_temp.solicitado('ya') - 'pendiente_id' = a - 'pendiente_id', 'quién y cuándo se pidió no cambian';
+  assert exists (select from jsonb_array_elements(app.solicitudes_de_pendientes()) x where x ->> 'pendiente_id' = pg_temp.abierto('ya')::text);
+  perform app.fn_resolver_pendiente(pg_temp.abierto('ya'), 'Ya llegó el material · en ceye');
+  assert pg_temp.espera('ya') = '[]' and pg_temp.abierto('ya') is null;
+  perform pg_temp.como('d6');
+end $$;
+
+-- ── 9. Con un «Elegir» ya abierto (del ingreso o escrito a mano): se liga, no se duplica (caso 2) ───────────────
+do $$
+declare
+  v uuid := (app.fn_contestar_material(pg_temp.k('liga'), true) ->> 'pendiente_id')::uuid;
+  w uuid := (app.fn_crear_pendiente(pg_temp.k('escrito'), 'material_osteosintesis', 'Placa de prueba', '{"escrito": true}', gen_random_uuid())).id;
+begin
+  assert pg_temp.detener('liga') ->> 'pendiente_id' = v::text and pg_temp.fases('liga') = array['abierto/elegir*'];
+  assert pg_temp.detener('escrito') ->> 'pendiente_id' = w::text and pg_temp.fases('escrito') = array['abierto/elegir*'];
+  perform pg_temp.pedir('escrito');
+  assert 'abierto/confirmar*' = any (pg_temp.fases('escrito')) and array_length(pg_temp.fases('escrito'), 1) = 2;
+  -- Dos abiertos: elegir cierra los dos y queda uno solo de confirmar.
+  perform app.fn_crear_pendiente(pg_temp.k('varios'), 'material_osteosintesis', x, '{"escrito": true}', gen_random_uuid())
+    from unnest(array['Placa', 'Clavo']) x;
+  perform pg_temp.detener('varios');
+  perform app.fn_contestar_material(pg_temp.k('varios'), true);
+  perform pg_temp.pedir('varios');
+  assert (select count(*) from unnest(pg_temp.fases('varios')) x where x like 'abierto%') = 1
+     and 'abierto/confirmar*' = any (pg_temp.fases('varios')) and jsonb_array_length(pg_temp.espera('varios')) = 1, pg_temp.fases('varios')::text;
+end $$;
+
+-- ── 10. Caso 4: deshacer la detención, programar o egresar no dejan un «confirmar» huérfano ─────────────────────
+do $$
+declare
+  d uuid := (pg_temp.detener('deshace') ->> 'detencion_id')::uuid;
+begin
+  perform pg_temp.pedir('deshace');
+  perform app.fn_quitar_detencion(d);
+  assert pg_temp.abierto('deshace') is null and pg_temp.espera('deshace') = '[]', pg_temp.fases('deshace')::text;
+  assert (pg_temp.solicitado('deshace') ->> 'solicitado')::boolean, 'lo elegido se queda';
+  -- La que se ligó al «Elegir» del ingreso: deshacerla lo deja como estaba.
+  perform app.fn_quitar_detencion((pg_temp.espera('liga') #>> '{0,id}')::uuid);
+  assert pg_temp.fases('liga') = array['abierto/elegir'] and pg_temp.espera('liga') = '[]', pg_temp.fases('liga')::text;
+  perform pg_temp.pedir('liga');
+  assert pg_temp.abierto('liga') is null, 'sin detención, elegir lo cierra y no se confirma nada';
+
+  perform pg_temp.detener('programa');
+  perform pg_temp.pedir('programa');
+  perform pg_temp.detener('egresa');
+  perform pg_temp.pedir('egresa');
+  perform app.fn_egresar_censo(pg_temp.k('egresa'), p_tipo => 'alta', p_medio => 'propios_medios', p_pendientes => 'resueltos');
+  assert pg_temp.abierto('egresa') is null and not exists (select from public.programar_detenciones x
+            where x.estancia_id = pg_temp.k('egresa') and x.terminada_en is null), pg_temp.fases('egresa')::text;
+end $$;
+reset role;
+insert into public.cirugias (unidad_id, servicio_id, paciente_id, estancia_id, origen, estado, diagnostico_texto,
+                             procedimiento_planeado_texto, requiere_material)
+  select e.unidad_id, e.servicio_id, e.paciente_id, e.id, 'piso', 'programada', 'Fractura de prueba', 'Osteosíntesis', true
+    from public.estancias e where e.id = pg_temp.k('programa');
+set local role authenticated;
+do $$
+begin
+  assert pg_temp.abierto('programa') is null and 'cancelado/Cirugía programada' = any (pg_temp.fases('programa')), pg_temp.fases('programa')::text;
+  assert not exists (select from public.programar_detenciones x where x.estancia_id = pg_temp.k('programa') and x.terminada_en is null);
+  assert (pg_temp.solicitado('programa') ->> 'solicitado')::boolean;
+end $$;
+
+-- ── 11. Caso 7: el «Confirmar que llegó» de antes, sin detención y con ella ─────────────────────────────────────
+reset role;
+alter table public.pendiente_solicitudes disable trigger material_solicitado;
+set local role authenticated;
+select app.fn_pendiente_solicitar((app.fn_contestar_material(pg_temp.k('legado'), true) ->> 'pendiente_id')::uuid, gen_random_uuid());
+reset role;
+alter table public.pendiente_solicitudes enable trigger material_solicitado;
+set local role authenticated;
+do $$
+declare
+  v uuid := pg_temp.abierto('legado');
+begin
+  assert pg_temp.fases('legado') = array['abierto/confirmar'];
+  assert pg_temp.detener('legado') ->> 'pendiente_id' = v::text and pg_temp.fases('legado') = array['abierto/confirmar*'];
+  perform app.fn_resolver_pendiente(v, 'Ya llegó el material');
+  assert pg_temp.abierto('legado') is null and pg_temp.espera('legado') = '[]';
+  -- Sin detención, igual que siempre.
+  perform app.fn_deshacer_pendiente(v);
+  perform app.fn_quitar_detencion((pg_temp.espera('legado') #>> '{0,id}')::uuid);
+  assert pg_temp.fases('legado') = array['abierto/confirmar', 'resuelto/Ya llegó el material'], pg_temp.fases('legado')::text;
+  perform app.fn_resolver_pendiente(pg_temp.abierto('legado'), 'Ya llegó el material');
+  assert pg_temp.abierto('legado') is null;
+end $$;
+
+-- ── 12. Caso 6: Quirófano, al suspender por falta de material, no crea detención; con causa del paciente, de «otro» ──
+reset role;
+do $$
+declare
+  v uuid := pg_temp.prog('ya');
+begin
+  assert v is not null;
+  assert exists (select from app.causas_oficiales() c where c.texto ~* 'insumo|material')
+     and not exists (select from app.causas_oficiales() c where c.texto ~* 'insumo|material'
+                        and app.quirofano_detener_por_causa(pg_temp.k('ya'), pg_temp.u('b1'), 'suspendida', c.clave, pg_temp.u('c6')) is not null);
+  assert (select count(*) from public.programar_detenciones where estancia_id = pg_temp.k('ya') and terminada_en is null) = 0;
+  perform app.quirofano_detener_por_causa(pg_temp.k('ya'), pg_temp.u('b1'), 'suspendida', 'patologia_agregada', pg_temp.u('c6'));
+  assert (select motivo from public.programar_detenciones where estancia_id = pg_temp.k('ya') and terminada_en is null) = 'otro';
+end $$;
+
+-- ── 13. La vecina: el mismo recorrido en lo suyo, y nada de A ───────────────────────────────────────────────────
+set local role authenticated;
+select pg_temp.como('d8');
+do $$
+begin
+  assert not exists (select from public.programar_detenciones);
+  assert pg_temp.pista_de(format('select app.fn_detener_programar(%L, %L)', pg_temp.prog('escrito'), 'material')) like 'P0002:%';
+  assert pg_temp.pista_de(format('select app.fn_resolver_pendiente(%L)', pg_temp.abierto('escrito'))) like 'P0002:%';
+  perform pg_temp.completar('vecino');
+  perform pg_temp.detener('vecino');
+  assert 'abierto/confirmar*' = any (pg_temp.fases('vecino')), 'el suyo ya estaba elegido';
+  perform app.fn_resolver_pendiente(pg_temp.abierto('vecino'), 'Ya llegó el material');
+  assert pg_temp.espera('vecino') = '[]' and 'abierto/confirmar*' = any (pg_temp.fases('escrito')), 'el de A sigue esperando';
 end $$;
 
 reset role;

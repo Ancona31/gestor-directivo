@@ -352,7 +352,7 @@ export function DetallePendiente({
                   Agregar evidencia
                 </Boton>
               ) : null}
-              {/* El material no se deshace: se cambia (Ángel, 23 dic). */}
+              {/* Elegir el material no se deshace: se cambia (Ángel, 23 dic). «Ya llegó», sí. */}
               {e === "hecho" && guardado ? (
                 <Boton
                   variante="gris"
@@ -366,7 +366,8 @@ export function DetallePendiente({
                   Cambiar material
                 </Boton>
               ) : null}
-              {e === "hecho" && r.tipo !== "material_osteosintesis" ? (
+              {e === "hecho" &&
+              (r.tipo !== "material_osteosintesis" || leerResultado(r.resultado)?.llegada) ? (
                 <Boton variante="plano" onClick={deshacer} cargando={ocupado}>
                   Deshacer
                 </Boton>

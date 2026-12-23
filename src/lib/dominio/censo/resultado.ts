@@ -62,6 +62,8 @@ export interface ResultadoPendiente {
   actualizacion: { texto: string; en: string } | null;
   /** El material elegido con que se cumplió (1295): su folio y, si se imprimió, cuándo. */
   material: MaterialGuardado | null;
+  /** Era confirmar que llegó el material (1295). */
+  llegada: boolean;
   /** Fotos vivas ligadas (para las listas que no traen las fotos: pase, pendientes de hoy). */
   fotos: number;
   /** La nota con que se cerró (para las listas que no la traen). */
@@ -200,6 +202,7 @@ export function leerResultado(crudo: unknown): ResultadoPendiente | null {
           ]
         : [];
     }),
+    llegada: c.llegada === true,
     serie: c.serie === true,
     deValoracion: c.de_valoracion === true,
   };

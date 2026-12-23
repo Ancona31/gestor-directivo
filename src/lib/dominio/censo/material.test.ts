@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { SolicitudPendiente } from "./ciclo";
-import { abreMaterial, llevaMaterial, materialEscrito, textoMaterialGuardado } from "./material";
+import {
+  abreMaterial,
+  esperaQueLlegue,
+  llevaMaterial,
+  materialEscrito,
+  textoMaterialGuardado,
+} from "./material";
+import { textoPendiente } from "./etiquetas";
+import { detalleSolicitud } from "./ciclo";
+import { MOTIVOS_DETENCION } from "./recomendaciones";
 
 const solicitud: SolicitudPendiente = {
   modo: "impresa",
@@ -25,6 +34,41 @@ describe("qué abre cada pendiente", () => {
   it("los demás siguen con lo suyo", () => {
     for (const tipo of ["vpo", "labs_prequirurgicos", "transfundir", "donadores", "otro"] as const)
       expect(abreMaterial({ tipo }), tipo).toBe(false);
+  });
+});
+
+describe("«Material no disponible»: elegir y luego confirmar que llegó (0451, 1295)", () => {
+  const sinHoja: SolicitudPendiente = {
+    ...solicitud,
+    modo: "sin_imprimir",
+    folio: null,
+    formatoEmitidoId: null,
+    por: { id: "c1", nombre: "Res Uno Prueba", grado: "R2" },
+  };
+  it("cada paso se lee distinto y nunca es los dos", () => {
+    expect(textoPendiente(mat())).toBe("Elegir material de osteosíntesis");
+    const espera = { ...mat("DHS", sinHoja), datos: { confirma_llegada: true } };
+    expect(textoPendiente(espera)).toBe("Confirmar que llegó el material");
+    for (const p of [mat(), espera]) expect(abreMaterial(p)).toBe(!esperaQueLlegue(p));
+    expect(esperaQueLlegue({ tipo: "vpo", solicitud: sinHoja })).toBe(false);
+  });
+  it("debajo dice que ya se eligió; el vale de antes conserva su folio", () => {
+    expect(detalleSolicitud(sinHoja, "material_osteosintesis")).toBe("Material guardado · R2 Uno");
+    expect(detalleSolicitud(sinHoja, "ecg")).toBe("Entregada sin hoja de Argus · R2 Uno");
+    expect(detalleSolicitud(solicitud, "material_osteosintesis")).toContain("folio 000005");
+  });
+  it("cerrados, en el historial no se confunden", () => {
+    expect(textoPendiente({ ...mat(), resultado: { material: { folio: 5 } } })).toBe(
+      "Elegir material de osteosíntesis",
+    );
+    expect(textoPendiente({ ...mat("DHS"), resultado: { llegada: true } })).toBe(
+      "Confirmar que llegó el material",
+    );
+  });
+  it("al detener ya no promete el vale", () => {
+    expect(MOTIVOS_DETENCION.find((m) => m.motivo === "material")?.sub).toBe(
+      "Sigue en Listos · se elige, si falta, y se confirma que llegó",
+    );
   });
 });
 

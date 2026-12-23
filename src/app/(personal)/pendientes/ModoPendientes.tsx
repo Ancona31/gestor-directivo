@@ -7,6 +7,7 @@ import { TextoCama } from "@/componentes/censo/TextoCama";
 import type { CensoDelDia } from "@/lib/datos/censo";
 import {
   abreMaterial,
+  esperaQueLlegue,
   cierreDe,
   EMBUDO_DE_PENDIENTE,
   esPendienteDeDiagnostico,
@@ -135,6 +136,7 @@ function accionDe(t: Tarea): AccionTarea {
     return { texto: "Corregir", icono: "lapiz", href: `/censo?paciente=${e}&pendiente=${p.id}` };
   if (abreMaterial(p)) return { texto: "Elegir material", icono: "clip" };
   if (p.tiempo === "pedir") return { texto: "Imprimir solicitud", icono: "imprimir" };
+  if (esperaQueLlegue(p)) return { texto: "Ya llegó", icono: "cheque" };
   if (p.tiempo === "recabar")
     return cierreDe(p.tipo) === "laboratorios"
       ? { texto: "Capturar resultados", icono: "matraz" }
@@ -263,11 +265,12 @@ function Modo({ censo, estado, prioritarios, nombre, version }: PropsModo) {
       return;
     }
     const p = t.pendiente!;
-    piso.resolver(p.id, p.texto, {
-      estanciaId: t.paciente.estanciaId,
-      tipo: p.tipo,
-      paciente: t.paciente.nombre,
-    });
+    piso.resolver(
+      p.id,
+      p.texto,
+      { estanciaId: t.paciente.estanciaId, tipo: p.tipo, paciente: t.paciente.nombre },
+      { yaLlego: true },
+    );
   }
 
   function pedirNoAhora(tareas: Tarea[], titulo: string) {

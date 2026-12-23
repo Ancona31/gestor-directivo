@@ -33,6 +33,13 @@ export function materialEscrito(pendientes: readonly PendienteDeMaterial[]): str
   return textos.length ? [...new Set(textos)].join(" · ") : null;
 }
 
+/** El segundo paso, solo con «Material no disponible» (0451, 1295) o en los de antes: ya se eligió. */
+export const esperaQueLlegue = (p: Pick<PendienteDeMaterial, "tipo" | "solicitud">): boolean =>
+  p.tipo === "material_osteosintesis" && !!p.solicitud;
+
+/** Cómo se cierra ese segundo paso: la nota que queda y el botón de su hoja. */
+export const YA_LLEGO_MATERIAL = "Ya llegó el material";
+
 /** Con qué se cumplió un pendiente de material (`app.resultado_de_pendiente`, 1295). */
 export interface MaterialGuardado {
   folio: number;

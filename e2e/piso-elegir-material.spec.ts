@@ -18,6 +18,7 @@ import {
   terminarSinImprimir,
 } from "./apoyo/material-piso";
 import { esperarHidratacion } from "./apoyo/reposo";
+import { completarProtocolo, pacienteEn } from "./apoyo/salidas";
 import { dispositivoDe, haySupabase, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supabase";
 import { abrirBloque, tarjetaPaciente } from "./apoyo/tarjeta";
 
@@ -220,4 +221,58 @@ test("un vale viejo se reimprime; uno nuevo ya no se llena: «Formatos» abre el
   }).toPass({ timeout: 30_000 });
   await lista.getByRole("button", { name: /^Elegir material de osteosíntesis/ }).click();
   await expect(panelDeMaterial(page)).toBeVisible({ timeout: 20_000 });
+});
+
+test("«Material no disponible» → elegir → «Confirmar que llegó»: la espera solo se quita con «Ya llegó»", async ({
+  page,
+}) => {
+  const s = await sembrarCensoIngreso();
+  const nombre = "Paciente Prueba Detenido";
+  const { estanciaId } = await pacienteEn(s, { nombre, cama: "107", protocolo: true });
+  await completarProtocolo(s, estanciaId);
+  const espera = () =>
+    psql(`select coalesce(string_agg(motivo || ' ' || creado_en, ','), '-') from public.programar_detenciones
+           where estancia_id = '${uuid(estanciaId)}' and terminada_en is null`);
+  const programar = page.locator("[data-estado-programar]");
+  await entrarComoResidente(page, s);
+
+  // 1. Detener: sigue en Listos y nace el de elegir.
+  await page.goto(`/censo/${estanciaId}/programar`);
+  const detener = page.getByRole("button", { name: "Algo lo detiene" });
+  await esperarHidratacion(detener);
+  await detener.click();
+  await page
+    .getByRole("dialog")
+    .locator("[data-paso]:not([data-saliente])")
+    .getByRole("button", { name: /^Material no disponible/ })
+    .click();
+  await expect.poll(espera, { timeout: 15_000 }).toMatch(/^material /);
+  const desde = espera();
+  expect(pendientes(estanciaId)).toBe("abierto");
+
+  // 2. Elegirlo no quita la espera: enseguida toca confirmar que llegó, con los mismos días.
+  let f = await ficha(page, estanciaId, nombre);
+  const elegir = f.getByRole("button", { name: /^Elegir: Elegir material de osteosíntesis/ });
+  await esperarHidratacion(elegir);
+  await elegir.click();
+  await elegirYGuardar(page, "DHS");
+  await expect(elegir).toHaveCount(0, { timeout: 20_000 });
+  const confirmar = f.getByRole("button", { name: /Confirmar que llegó el material/ }).first();
+  await expect(confirmar).toBeVisible({ timeout: 20_000 });
+  expect(espera()).toBe(desde);
+  await page.goto(`/censo/${estanciaId}/programar`);
+  await expect(programar).toContainText(/Espera material · (hoy|1 d)/, { timeout: 20_000 });
+
+  // 3. «Ya llegó»: se cierra, deja de esperar y el pedido no cambia.
+  const antes = pedido(estanciaId);
+  f = await ficha(page, estanciaId, nombre);
+  await esperarHidratacion(confirmar);
+  await confirmar.click();
+  await page.getByRole("button", { name: "Ya llegó el material", exact: true }).click();
+  await expect.poll(espera, { timeout: 15_000 }).toBe("-");
+  expect(pendientes(estanciaId)).toBe("resuelto,resuelto");
+  expect(pedido(estanciaId)).toBe(antes);
+  await page.goto(`/censo/${estanciaId}/programar`);
+  await expect(programar).toHaveAttribute("data-estado-programar", "listo", { timeout: 20_000 });
+  await expect(programar).not.toContainText("Espera material");
 });
