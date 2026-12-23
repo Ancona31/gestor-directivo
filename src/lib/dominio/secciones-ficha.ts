@@ -14,6 +14,7 @@ export type SeccionFicha =
   | "pendientes"
   | "mas"
   | "resultado"
+  | "material"
   | "laboratorios"
   | "estudios"
   | "acciones"
@@ -30,6 +31,7 @@ export const BLOQUES_TARJETA: readonly SeccionFicha[] = [
   "pendientes",
   "resultado",
   "protocolo",
+  "material",
   "laboratorios",
   "estudios",
   "acciones",
@@ -49,6 +51,7 @@ export const ABIERTA_DE_FABRICA: Readonly<Record<SeccionFicha, boolean>> = {
   pendientes: true,
   mas: false,
   resultado: true,
+  material: true,
   laboratorios: true,
   estudios: true,
   acciones: true,

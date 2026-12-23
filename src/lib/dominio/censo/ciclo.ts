@@ -16,6 +16,7 @@
  */
 import type { TipoPendiente } from "./tipos";
 import { donacionDe, esEscrito, RECABAR_ESCRITO } from "./pedido";
+import { YA_LLEGO_MATERIAL } from "./material";
 import {
   capturadoDelLaboratorio,
   estudiosDePendiente,
@@ -112,15 +113,15 @@ export const CICLO_DE_SOLICITUD: Partial<Record<TipoPendiente, CicloDeSolicitud>
     recabar: "Recabar firma del consentimiento",
     cierre: "ya_esta",
   },
-  // Ángel (t3): «imprimir la solicitud y entregarla». Y el 6 dic (0642): «al imprimir la hoja o al
-  // entregarla ahí se termina el pendiente, debe salir como material solicitado, no es necesario
-  // recabar nada». La base lo cierra al registrar la solicitud («Material solicitado»); el segundo
-  // tiempo queda solo para los que ya estaban en él (y un reabierto con «Deshacer»).
+  // El primer tiempo ya no imprime nada: tocarlo abre el panel de material y elegirlo cierra el
+  // pendiente (Ángel, 23 dic; `abreMaterial` en material.ts). El segundo tiempo es
+  // solo de «Algo lo detiene · Material no disponible» (1295) y de los que ya estaban en él: se
+  // confirma que llegó.
   material_osteosintesis: {
     formato: "material",
     recabar: "Confirmar que llegó el material",
     cierre: "ya_esta",
-    confirmar: "Ya llegó el material",
+    confirmar: YA_LLEGO_MATERIAL,
   },
   // Ángel (t5, u2): los donadores llevan su «Solicitud de donación» (la hoja de hemoderivados con
   // «Se requieren N paquetes globulares · gestionar donación de sangre»); ya no comparten la de
@@ -183,6 +184,11 @@ export function tiempoDe(p: {
   return p.solicitud ? "recabar" : "pedir";
 }
 
+/** Lo que se lee de un pendiente en su primer tiempo: «Falta pedir»; el material se elige. */
+export function faltaDelPrimerTiempo(p: { tipo: TipoPendiente }): string {
+  return p.tipo === "material_osteosintesis" ? "Falta elegir" : "Falta pedir";
+}
+
 /** Cómo se cierra el segundo tiempo de un pendiente (labs_tomados: con los resultados). */
 export function cierreDe(t: TipoPendiente): CierreSolicitud {
   if (t === "labs_tomados") return "laboratorios";
@@ -201,6 +207,9 @@ export function textoRecabar(p: {
   const c = CICLO_DE_SOLICITUD[p.tipo];
   if (!c) return null;
   const desc = p.descripcion?.trim();
+  // El de una detención (1295): lo que se espera ya se ve en el material del paciente.
+  if ((p.datos as { confirma_llegada?: unknown } | null | undefined)?.confirma_llegada)
+    return c.recabar;
   if (p.tipo === "transfundir") {
     const estado =
       p.solicitud?.modo === "impresa"
@@ -250,12 +259,14 @@ function quienCorto(por: SolicitudPendiente["por"]): string | null {
  * «Solicitud impresa · folio 000012 · R1 Tun» o «Entregada sin hoja de Argus · R1 Tun»: lo que se
  * lee debajo de un pendiente en «recabar». Sin hora: quien lo pinta agrega «desde hace…».
  */
-export function detalleSolicitud(s: SolicitudPendiente): string {
+export function detalleSolicitud(s: SolicitudPendiente, tipo?: TipoPendiente): string {
   const quien = quienCorto(s.por);
   const que =
     s.modo === "impresa"
       ? ["Solicitud impresa", s.folio ? folioCorto(s.folio) : null].filter(Boolean).join(" · ")
-      : "Entregada sin hoja de Argus";
+      : tipo === "material_osteosintesis"
+        ? "Material guardado"
+        : "Entregada sin hoja de Argus";
   return quien ? `${que} · ${quien}` : que;
 }
 

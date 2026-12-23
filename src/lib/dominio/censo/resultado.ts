@@ -9,6 +9,7 @@
  * en el detalle. Puro y probado.
  */
 import type { TipoPendiente } from "./tipos";
+import { textoMaterialGuardado, type MaterialGuardado } from "./material";
 import { estadoRenglon, type HistorialPendientes, type RenglonHistorial } from "./historial";
 
 export type ClaveValorLab = "hb" | "tp" | "plaquetas" | "glucosa" | "tsh";
@@ -59,6 +60,10 @@ export interface ResultadoPendiente {
   valoraciones: ValoracionResultado[];
   solicitud: { modo: "impresa" | "sin_imprimir"; folio: number | null; desde: string } | null;
   actualizacion: { texto: string; en: string } | null;
+  /** El material elegido con que se cumplió (1295): su folio y, si se imprimió, cuándo. */
+  material: MaterialGuardado | null;
+  /** Era confirmar que llegó el material (1295). */
+  llegada: boolean;
   /** Fotos vivas ligadas (para las listas que no traen las fotos: pase, pendientes de hoy). */
   fotos: number;
   /** La nota con que se cerró (para las listas que no la traen). */
@@ -158,6 +163,7 @@ export function leerResultado(crudo: unknown): ResultadoPendiente | null {
   );
   const s = objeto(c.solicitud);
   const a = objeto(c.actualizacion);
+  const m = objeto(c.material);
   return {
     ligado:
       c.ligado === "id" || c.ligado === "misma_captura" || c.ligado === "aproximado"
@@ -175,6 +181,8 @@ export function leerResultado(crudo: unknown): ResultadoPendiente | null {
         : null,
     actualizacion:
       a && texto(a.texto) && texto(a.en) ? { texto: texto(a.texto)!, en: texto(a.en)! } : null,
+    material:
+      m && typeof m.folio === "number" ? { folio: m.folio, impresoEn: texto(m.impreso_en) } : null,
     fotos: typeof c.fotos === "number" && c.fotos > 0 ? Math.floor(c.fotos) : 0,
     nota: texto(c.nota),
     agregados: lista(c.agregados).flatMap((g): AgregadoResultado[] => {
@@ -194,6 +202,7 @@ export function leerResultado(crudo: unknown): ResultadoPendiente | null {
           ]
         : [];
     }),
+    llegada: c.llegada === true,
     serie: c.serie === true,
     deValoracion: c.de_valoracion === true,
   };
@@ -317,6 +326,17 @@ export function esperaResultado(
 /** Notas de cierre que pone la base y no dicen nada que corroborar. */
 const NOTAS_GENERICAS = [/^resultados capturados/i, /^valoración capturada/i];
 
+/**
+ * La nota de cierre que se enseña: con el material elegido, la que pone la base («Material solicitado
+ * · vale …») sobra; lo dice el resultado.
+ */
+export function notaDelCierre(nota: string | null | undefined, resultado: unknown): string | null {
+  const n = nota?.trim() || null;
+  return n && /^material (solicitado|guardado)/i.test(n) && leerResultado(resultado)?.material
+    ? null
+    : n;
+}
+
 /** Pieza de texto del resultado; `rojo`: fuera de rango; `alerta`: la glucosa en amarillo (0711). */
 export interface PiezaResultado {
   texto: string;
@@ -383,8 +403,9 @@ export function resumenResultado(r: ConResultado): ResumenResultado {
     for (const v of res.valoraciones)
       if (!v.anulada) piezas.push({ texto: textoValoracion(v), rojo: v.resultado === "no_apto" });
     if (res.actualizacion) piezas.push({ texto: res.actualizacion.texto });
+    if (res.material) piezas.push({ texto: textoMaterialGuardado(res.material) });
   }
-  const nota = (r.cierre_nota !== undefined ? r.cierre_nota : res?.nota)?.trim();
+  const nota = notaDelCierre(r.cierre_nota !== undefined ? r.cierre_nota : res?.nota, r.resultado);
   // La nota sale si dice algo propio (la de «Resultados capturados» es de la base) y no repite lo
   // que ya se mostró (la valoración ya dice «Apto»).
   if (nota && !NOTAS_GENERICAS.some((x) => x.test(nota))) piezas.push({ texto: nota });

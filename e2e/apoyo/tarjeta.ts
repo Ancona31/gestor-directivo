@@ -15,6 +15,7 @@ export type BloqueTarjeta =
   | "pendientes"
   | "resultado"
   | "protocolo"
+  | "material"
   | "laboratorios"
   | "estudios"
   | "acciones"

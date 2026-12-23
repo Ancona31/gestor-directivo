@@ -6,6 +6,7 @@ import {
   esFormatoRetirado,
   FICHA_FORMATO,
   FORMATOS_DE_PISO,
+  seEmite,
   folioImpreso,
   type Formato,
 } from "@/lib/dominio/formatos";
@@ -94,8 +95,12 @@ export function HojaFormatos({
                 key={f}
                 icono={ICONO[f]}
                 colorIcono="azul"
-                titulo={FICHA_FORMATO[f].nombre}
-                detalle={FICHA_FORMATO[f].detalle}
+                titulo={seEmite(f) ? FICHA_FORMATO[f].nombre : "Elegir material de osteosíntesis"}
+                detalle={
+                  seEmite(f)
+                    ? FICHA_FORMATO[f].detalle
+                    : "Se guarda en el paciente; imprimir la solicitud es opcional"
+                }
                 chevron
                 onClick={() =>
                   alElegir({

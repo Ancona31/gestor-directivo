@@ -1652,12 +1652,11 @@ export async function contestarMaterial(
   cliente: ClienteSupabase,
   estanciaId: string,
   requiere: boolean,
-  material?: string,
 ): Promise<void> {
   await llamar(
     cliente,
     "fn_contestar_material",
-    sinVacios({ p_estancia: estanciaId, p_requiere: requiere, p_material: material }),
+    sinVacios({ p_estancia: estanciaId, p_requiere: requiere }),
   );
 }
 
@@ -1997,7 +1996,7 @@ export async function leerProtocoloPropuesto(
 export async function iniciarProtocolo(
   cliente: ClienteSupabase,
   estanciaId: string,
-  d: { tipos: readonly RenglonTipo[]; material?: string; clave?: string },
+  d: { tipos: readonly RenglonTipo[]; clave?: string },
 ): Promise<{ inicioId: string; pedidos: string[]; omitidos: string[]; estado: EstadoEstancia }> {
   const r = (await llamar(
     cliente,
@@ -2005,7 +2004,6 @@ export async function iniciarProtocolo(
     sinVacios({
       p_estancia: estanciaId,
       p_tipos: [...d.tipos],
-      p_material: d.material,
       p_clave: d.clave,
     }),
   )) as unknown as {

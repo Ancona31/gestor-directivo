@@ -19,6 +19,7 @@ import {
 } from "@/componentes/ui";
 import type { CensoDelDia, PacienteDelCenso } from "@/lib/datos/censo";
 import {
+  abreMaterial,
   cirugiaPorCerrar,
   destinoDePendiente,
   PENDIENTES_PROTOCOLO,
@@ -3341,7 +3342,9 @@ function accionDeRenglon(
   rol: Rol,
   tipo: TipoPendiente,
   solicitud: PacienteDelCenso["pendientes"][number]["solicitud"],
-): "Asignar" | "Imprimir solicitud" | "Cerrar" | "Contestar" | "Resolver" {
+): "Elegir" | "Asignar" | "Imprimir solicitud" | "Cerrar" | "Contestar" | "Resolver" {
+  // El material se elige en su panel, para todos.
+  if (abreMaterial({ tipo, solicitud })) return "Elegir";
   if (rol === "jefe" || rol === "medico_base") return "Asignar";
   const t = tiempoDe({ tipo, solicitud });
   if (t === "pedir") return "Imprimir solicitud";
@@ -3501,6 +3504,7 @@ function ListaModal({
                 <Icono
                   nombre={
                     {
+                      Elegir: "clip",
                       Asignar: "persona",
                       "Imprimir solicitud": "imprimir",
                       Cerrar: "cheque",

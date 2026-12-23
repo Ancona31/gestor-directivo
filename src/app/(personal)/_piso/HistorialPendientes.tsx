@@ -24,6 +24,8 @@ import { useEffect, useState, useTransition } from "react";
 import { avisarVersionNueva, esClienteDesactualizado } from "@/lib/navegacion/version-nueva";
 import { Aviso, Boton, FilaLista, Icono, IconoRecuadro, Lista, Modal } from "@/componentes/ui";
 import {
+  leerResultado,
+  notaDelCierre,
   agruparPorDia,
   cuantoTardo,
   fechaHoraMerida,
@@ -281,6 +283,8 @@ export function DetallePendiente({
   const agregaResultado =
     r?.tipo === "lab_especial" && r.estado === "resuelto" && e !== "anulado" && piso.completa;
   const [agregando, setAgregando] = useState(false);
+  const nota = r ? notaDelCierre(r.cierre_nota, r.resultado) : null;
+  const guardado = r ? leerResultado(r.resultado)?.material : null;
 
   function deshacer() {
     if (!r) return;
@@ -348,7 +352,22 @@ export function DetallePendiente({
                   Agregar evidencia
                 </Boton>
               ) : null}
-              {e === "hecho" ? (
+              {/* Elegir el material no se deshace: se cambia (Ángel, 23 dic). «Ya llegó», sí. */}
+              {e === "hecho" && guardado ? (
+                <Boton
+                  variante="gris"
+                  icono="lapiz"
+                  onClick={() => {
+                    alCerrar();
+                    piso.elegirMaterial({ estanciaId, paciente });
+                  }}
+                  data-cambiar-material=""
+                >
+                  Cambiar material
+                </Boton>
+              ) : null}
+              {e === "hecho" &&
+              (r.tipo !== "material_osteosintesis" || leerResultado(r.resultado)?.llegada) ? (
                 <Boton variante="plano" onClick={deshacer} cargando={ocupado}>
                   Deshacer
                 </Boton>
@@ -391,10 +410,10 @@ export function DetallePendiente({
                   detalle={detalles[r.cerrado_por.id]}
                 />
               ) : null}
-              {r.cierre_nota ? (
+              {nota ? (
                 <FilaLista
                   titulo={e === "anulado" ? "Motivo" : "Comentario"}
-                  detalle={<span className="select-text">{r.cierre_nota}</span>}
+                  detalle={<span className="select-text">{nota}</span>}
                 />
               ) : null}
             </Lista>

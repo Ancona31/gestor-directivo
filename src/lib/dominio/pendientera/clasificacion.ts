@@ -5,6 +5,7 @@
  * de cama, de recorrido; lo demás, de cualquiera.
  */
 import { cierreDe } from "../censo/ciclo";
+import { abreMaterial } from "../censo/material";
 import type { TipoPendiente } from "../censo/tipos";
 import type { LugarTarea, PendienteDelPiso } from "./tipos";
 
@@ -56,9 +57,9 @@ export const CLASES: Record<string, { uno: string; varios: (n: number) => string
     uno: "Imprimir consentimiento informado",
     varios: (n) => `Imprimir ${n} consentimientos informados`,
   },
-  "imprimir:material": {
-    uno: "Imprimir vale de material",
-    varios: (n) => `Imprimir ${n} vales de material`,
+  "elegir:material": {
+    uno: "Elegir material de osteosíntesis",
+    varios: (n) => `Elegir material de osteosíntesis (${n})`,
   },
   "recabar:laboratorios": {
     uno: "Recabar laboratorios",
@@ -107,7 +108,7 @@ export function tituloDeClase(clase: string, n: number, unaSola?: string): strin
 }
 
 const VERBO =
-  /^(Imprimir|Pedir|Solicitar|Recabar|Revisar|Confirmar|Tomar|Transfundir|Anotar|Escribir|Preguntar|Esperar|Entregar|Egresar|Marcar|Actualizar|Completar|Programar|¿)/;
+  /^(Elegir|Imprimir|Pedir|Solicitar|Recabar|Revisar|Confirmar|Tomar|Transfundir|Anotar|Escribir|Preguntar|Esperar|Entregar|Egresar|Marcar|Actualizar|Completar|Programar|¿)/;
 
 /** «Valoración preoperatoria (VPO)» → «Pedir valoración preoperatoria (VPO)». */
 export function enVerbo(texto: string, verbo = "Pedir"): string {
@@ -127,6 +128,14 @@ export function claseDePendiente(
   p: Pick<PendienteDelPiso, "tipo" | "tiempo" | "formato" | "texto">,
 ): ClaseDeTarea {
   const t = p.tipo;
+  // El material se elige en su panel: no hace falta impresora.
+  if (abreMaterial({ tipo: t }) && p.tiempo === "pedir")
+    return {
+      clase: "elegir:material",
+      titulo: enVerbo(p.texto, "Elegir"),
+      lugar: "ambos",
+      agrupa: "clase",
+    };
   if (p.tiempo === "pedir") {
     const f = p.formato ?? "estudios";
     const clase =

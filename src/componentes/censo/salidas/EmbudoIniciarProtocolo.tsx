@@ -5,7 +5,7 @@
  * lleva el protocolo, marcado lo que falta; lo que ya tiene, desmarcado con su leyenda («ya tiene ·
  * ayer 21:52») y se puede volver a marcar; lo ya pedido, sin casilla (no se duplica). Debajo,
  * «¿Requiere material de osteosíntesis?» Sí / No, obligatoria y sin valor por omisión (0968): con
- * «Sí» se pide el material con su texto libre; si ya estaba pedido, queda «Sí» sin preguntar, y si
+ * «Sí» nace su pendiente, donde se elige; si ya estaba pedido, queda «Sí» sin preguntar, y si
  * la estancia ya lo tiene contestado (Sí o No), tampoco se pregunta ni se vuelve a guardar. Un
  * toque confirma; la barra «Sigue» trae «Deshacer» (10 minutos, quien lo inició o el jefe).
  */
@@ -13,7 +13,6 @@ import { useMemo, useState } from "react";
 import {
   Aviso,
   BotonPie,
-  CampoEmbudo,
   CasillaEmbudo,
   EmbudoGuiado,
   GrupoOpcionesEmbudo,
@@ -111,7 +110,6 @@ function Pantalla({
   const [requiere, setRequiere] = useState<boolean | null>(
     yaContestado ? materialContestado : materialYaPedido ? true : null,
   );
-  const [material, setMaterial] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<{ texto: string; tono: "atencion" | "error" } | null>(null);
   const [clave] = useState(() => crypto.randomUUID());
@@ -143,7 +141,6 @@ function Pantalla({
     const r = await iniciarProtocoloAccion(p.estanciaId, {
       tipos: pedir,
       requiereMaterial: yaContestado ? null : requiere,
-      material: material.trim() || undefined,
       clave,
     });
     setEnviando(false);
@@ -157,7 +154,6 @@ function Pantalla({
     alTerminar(r.valor.pedidos, r.valor.inicioId);
   }
 
-  const conMaterial = requiere === true && !materialYaPedido && !yaContestado;
   return (
     <EmbudoGuiado
       abierto={abierto}
@@ -222,7 +218,7 @@ function Pantalla({
               <OpcionEmbudo
                 id="o-material-si"
                 titulo="Sí requiere material"
-                descripcion="Nace el pendiente «Pedir material de osteosíntesis»"
+                descripcion="Nace el pendiente «Elegir material de osteosíntesis»"
                 icono="clip"
                 color="azul"
                 seleccionada={requiere === true}
@@ -247,19 +243,6 @@ function Pantalla({
             </GrupoOpcionesEmbudo>
           )}
         </div>
-        {conMaterial ? (
-          <div className="mt-1">
-            <CampoEmbudo
-              etiqueta="Material que se pide (opcional)"
-              etiquetaVisible
-              valor={material}
-              alCambiar={(t) => setMaterial(t.slice(0, 300))}
-              placeholder="Ej. Placa DCP 4.5 de 8 orificios"
-              nombreCampo="material"
-              pista="El detalle va en el vale de material al imprimirlo."
-            />
-          </div>
-        ) : null}
         {pedir.length === 0 && !error ? (
           <p className="px-1 pt-1 text-pie text-texto-secundario" data-nada-que-pedir="">
             {propuesta.renglones.every((r) => r.estado === "abierto")
