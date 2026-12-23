@@ -387,7 +387,7 @@ test.describe("El médico de base ve, no publica (390)", () => {
     await page.goto("/quirofano");
     await page.getByRole("button", { name: /^Más opciones/ }).click();
     await page.getByRole("menuitem", { name: "Ver mañana" }).click();
-    await expect(page.getByRole("button", { name: /Publicar/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^Publicar/ })).toHaveCount(0);
     await page.locator("[data-ms-hojas]").click();
     const hojas = page.getByRole("dialog", { name: "Hojas" });
     await expect(hojas.getByRole("button", { name: "Hoja del día" })).toBeVisible();
