@@ -146,5 +146,7 @@ export interface DiaMesCal {
   festivo?: string | null;
   /** Porcentaje ocupado (0–100) de cada turno; sin dato, el turno no abre. */
   ocupacion: Partial<Record<Turno, number>>;
+  /** En lugar de la ocupación por turno, si no se tiene: «12 lib.», «lleno». */
+  nota?: { texto: string; tono: "verde" | "gris" };
   etiqueta: string;
 }

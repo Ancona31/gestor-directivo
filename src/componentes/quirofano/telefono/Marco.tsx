@@ -19,6 +19,7 @@ export function CabeceraTelefono({
   ruta,
   siglas,
   titulo,
+  inicio,
   vista,
   alVista,
   vistas = VISTAS,
@@ -30,6 +31,8 @@ export function CabeceraTelefono({
   siglas?: string;
   /** Nombre de la pantalla, para lectores de pantalla. */
   titulo: string;
+  /** En lugar del selector de bloques: «‹» para quien no tiene más app que esta pantalla. */
+  inicio?: ReactNode;
   vista: string;
   alVista: (v: string) => void;
   vistas?: { valor: string; etiqueta: string }[];
@@ -40,7 +43,7 @@ export function CabeceraTelefono({
   return (
     <header className="qt qt-cab">
       <h1 className="sr-only">{titulo}</h1>
-      <PildoraBloque activo={ruta} compacta siglas={siglas} personal={!esJefe} />
+      {inicio ?? <PildoraBloque activo={ruta} compacta siglas={siglas} personal={!esJefe} />}
       <span className="qt-seg">
         <ControlSegmentado
           etiqueta="Vista"
