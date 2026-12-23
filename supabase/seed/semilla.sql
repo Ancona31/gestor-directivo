@@ -380,7 +380,7 @@ insert into semilla_cirugias values
 insert into public.cirugias
   (id, unidad_id, servicio_id, paciente_id, estancia_id, origen, solicitada_en, solicitante_id,
    diagnostico_cie10, diagnostico_texto, procedimiento_planeado_id, requiere_material, valoracion_preop, estado,
-   veces_suspendida, cerrada_en, cerrada_por, fue_la_planeada, procedimiento_realizado_id, sangrado,
+   veces_suspendida, cerrada_en, cerrada_por, cirujano_id, fue_la_planeada, procedimiento_realizado_id, sangrado,
    sangrado_ml, paciente_estable, entrada_quirofano, salida_quirofano, modalidad, notas)
 select c.id, e.unidad_id, e.servicio_id, e.paciente_id, e.id, c.origen,
        greatest(e.ingreso_en, least(now(), e.ingreso_en + interval '2 hours')),
@@ -388,7 +388,7 @@ select c.id, e.unidad_id, e.servicio_id, e.paciente_id, e.id, c.origen,
        case when e.edad_al_ingreso > 45 or cardinality(e.comorbilidades) > 0 then 'si' else 'no_requiere' end::public.valoracion_preop,
        c.estado, case when c.estado = 'suspendida' then 1 else 0 end,
        case when c.estado = 'realizada' then t.salida + interval '30 minutes' end,
-       c.cirujano, case when c.estado = 'realizada' then true end,
+       c.cirujano, c.cirujano, case when c.estado = 'realizada' then true end,
        case when c.estado = 'realizada' then pr.id end,
        c.sangrado, c.sangrado_ml, case when c.estado = 'realizada' then true end,
        t.entrada, t.salida,
@@ -406,11 +406,11 @@ on conflict (id) do nothing;
 -- Cirugía de la estancia previa del paciente 19 (antes de su egreso)
 insert into public.cirugias
   (id, unidad_id, servicio_id, paciente_id, estancia_id, origen, solicitada_en, diagnostico_cie10,
-   diagnostico_texto, procedimiento_planeado_id, estado, cerrada_en, cerrada_por, fue_la_planeada, procedimiento_realizado_id,
+   diagnostico_texto, procedimiento_planeado_id, estado, cerrada_en, cerrada_por, cirujano_id, fue_la_planeada, procedimiento_realizado_id,
    sangrado, sangrado_ml, paciente_estable, entrada_quirofano, salida_quirofano, modalidad)
 select '5e3d0000-0000-4000-8000-00000000c119', e.unidad_id, e.servicio_id, e.paciente_id, e.id, 'piso',
        e.ingreso_en + interval '1 hour', e.diagnostico_cie10, e.diagnostico_texto, pr.id, 'realizada',
-       pg_temp.semilla_hora(23, '12:00'), '5e3d0000-0000-4000-8000-000000000211', true, pr.id, 'minimo', 50,
+       pg_temp.semilla_hora(23, '12:00'), '5e3d0000-0000-4000-8000-000000000211', '5e3d0000-0000-4000-8000-000000000211', true, pr.id, 'minimo', 50,
        true, pg_temp.semilla_hora(23, '10:00'), pg_temp.semilla_hora(23, '11:30'), 'hospitalizacion'
   from public.estancias e
   join public.cat_procedimientos pr on pr.servicio_id = e.servicio_id and pr.nombre = 'RAFI de tobillo'
