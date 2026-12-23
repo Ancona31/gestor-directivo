@@ -140,8 +140,6 @@ function MaterialDeUrgencia({ u, abierta }: { u: Urgencia; abierta: boolean }) {
         operacion={u.procedimiento.texto ?? ""}
         diagnostico={u.diagnostico.texto ?? ""}
         cie9={u.procedimiento.cie9}
-        // La acción ya refresca la página, y con ella la lista.
-        alCambiar={() => undefined}
       />
     </div>
   );
