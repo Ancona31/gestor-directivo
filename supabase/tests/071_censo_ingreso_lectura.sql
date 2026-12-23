@@ -117,15 +117,15 @@ end $$;
 reset role;
 -- La cirugía realizada del egresado (sin internamiento nuevo) y una vieja que ya no se ofrece.
 insert into public.cirugias (unidad_id, servicio_id, paciente_id, origen, estado, diagnostico_cie10,
-  procedimiento_realizado_texto, cerrada_en, cerrada_por, entrada_quirofano, salida_quirofano, sangrado_ml)
+  procedimiento_realizado_texto, cerrada_en, cerrada_por, cirujano_id, entrada_quirofano, salida_quirofano, sangrado_ml)
 select '00000000-0000-0000-0000-0000000060a1', '00000000-0000-0000-0000-0000000060b1', e.paciente_id, 'externa',
        'realizada', 'S72.0', 'Hemiartroplastia de cadera izquierda', now() - interval '1 hour',
-       '00000000-0000-0000-0000-000000006103', now() - interval '3 hours', now() - interval '1 hour', 420
+       '00000000-0000-0000-0000-000000006103', '00000000-0000-0000-0000-000000006103', now() - interval '3 hours', now() - interval '1 hour', 420
   from public.estancias e where e.id = pg_temp.k('egresado');
 insert into public.cirugias (unidad_id, servicio_id, paciente_id, origen, estado, diagnostico_cie10,
-  procedimiento_realizado_texto, cerrada_en, cerrada_por, entrada_quirofano, salida_quirofano, sangrado_ml)
+  procedimiento_realizado_texto, cerrada_en, cerrada_por, cirujano_id, entrada_quirofano, salida_quirofano, sangrado_ml)
 select '00000000-0000-0000-0000-0000000060a1', '00000000-0000-0000-0000-0000000060b1', e.paciente_id, 'externa',
-       'realizada', 'S52.5', 'RAFI de radio derecho', now() - interval '3 days', '00000000-0000-0000-0000-000000006101',
+       'realizada', 'S52.5', 'RAFI de radio derecho', now() - interval '3 days', '00000000-0000-0000-0000-000000006101', '00000000-0000-0000-0000-000000006101',
        now() - interval '3 days 2 hours', now() - interval '3 days', 30
   from public.estancias e where e.id = pg_temp.k('egresado');
 set local role authenticated;

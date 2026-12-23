@@ -593,7 +593,7 @@ begin
   insert into public.cirugias
     (id, unidad_id, servicio_id, paciente_id, estancia_id, origen, solicitada_en, solicitante_id,
      diagnostico_cie10, diagnostico_texto, procedimiento_planeado_id, requiere_material, valoracion_preop, estado,
-     cerrada_en, cerrada_por, fue_la_planeada, procedimiento_realizado_id, sangrado, sangrado_ml, paciente_estable,
+     cerrada_en, cerrada_por, cirujano_id, fue_la_planeada, procedimiento_realizado_id, sangrado, sangrado_ml, paciente_estable,
      entrada_quirofano, salida_quirofano, modalidad, creado_en)
   select v_id, e.unidad_id, e.servicio_id, e.paciente_id, e.id, p_origen,
          v_solicitada, e.medico_tratante_id,
@@ -601,6 +601,7 @@ begin
          case when e.edad_al_ingreso > 45 or cardinality(e.comorbilidades) > 0 then 'si' else 'no_requiere' end::public.valoracion_preop,
          p_estado,
          case when p_estado = 'realizada' then pg_temp.demo_momento(p_e, v_salida + interval '30 minutes') end,
+         case when p_estado = 'realizada' then coalesce(p_cirujano, e.medico_tratante_id) end,
          case when p_estado = 'realizada' then coalesce(p_cirujano, e.medico_tratante_id) end,
          case when p_estado = 'realizada' then true end,
          case when p_estado = 'realizada' then pr.id end,
