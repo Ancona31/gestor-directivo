@@ -24,7 +24,7 @@ import {
   quitarJuntaAccion,
   type CambiosJunta,
 } from "@/lib/servidor/quirofano/colegiada";
-import { Pie, Titulo } from "./Piezas";
+import { Pie, Titulo, Valor } from "./Piezas";
 import { useAviso } from "./estado";
 // También la usa /colegiada (el moderador sin jefatura edita ahí sus juntas): lleva su hoja.
 import "./configuracion.css";
@@ -183,65 +183,71 @@ export function CicloColegiada({
                       Día de la junta
                       <small>De lunes a viernes</small>
                     </span>
-                    <select
-                      className="cq-campo qc-selector"
-                      value={j.dia}
-                      disabled={!puede || ocupado}
-                      onChange={(e) =>
-                        void guardar(j, { dia: Number(e.target.value) }, `dia-${j.id}`)
-                      }
-                    >
-                      {DIAS_JUNTA.map((d) => (
-                        <option key={d} value={d}>
-                          {mayuscula(nombreDiaIso(d))}
-                        </option>
-                      ))}
-                    </select>
+                    <Valor texto={mayuscula(nombreDiaIso(j.dia))}>
+                      <select
+                        className="cq-campo qc-selector"
+                        value={j.dia}
+                        disabled={!puede || ocupado}
+                        onChange={(e) =>
+                          void guardar(j, { dia: Number(e.target.value) }, `dia-${j.id}`)
+                        }
+                      >
+                        {DIAS_JUNTA.map((d) => (
+                          <option key={d} value={d}>
+                            {mayuscula(nombreDiaIso(d))}
+                          </option>
+                        ))}
+                      </select>
+                    </Valor>
                   </label>
                   <label className="cq-fila">
                     <span className="cq-k">
                       Hora de la junta
                       <small>A esta hora empieza «En sesión» y se corta la carga</small>
                     </span>
-                    <select
-                      className="cq-campo qc-selector"
-                      value={j.hora}
-                      disabled={!puede || ocupado}
-                      onChange={(e) => void guardar(j, { hora: e.target.value }, `hora-${j.id}`)}
-                    >
-                      {[...new Set([...HORAS_JUNTA, j.hora])].sort().map((h) => (
-                        <option key={h} value={h}>
-                          {h}
-                        </option>
-                      ))}
-                    </select>
+                    <Valor texto={j.hora}>
+                      <select
+                        className="cq-campo qc-selector"
+                        value={j.hora}
+                        disabled={!puede || ocupado}
+                        onChange={(e) => void guardar(j, { hora: e.target.value }, `hora-${j.id}`)}
+                      >
+                        {[...new Set([...HORAS_JUNTA, j.hora])].sort().map((h) => (
+                          <option key={h} value={h}>
+                            {h}
+                          </option>
+                        ))}
+                      </select>
+                    </Valor>
                   </label>
                   <label className="cq-fila">
                     <span className="cq-k">
                       Días que reparte
                       <small>{textoRango(j.rango)}</small>
                     </span>
-                    <select
-                      className="cq-campo qc-selector"
-                      aria-label="Días que reparte"
-                      value={
-                        rangoPropio
-                          ? "propio"
-                          : RANGOS_JUNTA.find((r) => mismoRango(r.dias, j.rango))!.clave
-                      }
-                      disabled={!puede || ocupado}
-                      onChange={(e) => {
-                        const r = RANGOS_JUNTA.find((x) => x.clave === e.target.value);
-                        if (r) void guardar(j, { rango: r.dias }, `rango-${j.id}`);
-                      }}
-                    >
-                      {rangoPropio ? <option value="propio">{textoRango(j.rango)}</option> : null}
-                      {RANGOS_JUNTA.map((r) => (
-                        <option key={r.clave} value={r.clave}>
-                          {r.texto}
-                        </option>
-                      ))}
-                    </select>
+                    <Valor texto={textoRango(j.rango)}>
+                      <select
+                        className="cq-campo qc-selector"
+                        aria-label="Días que reparte"
+                        value={
+                          rangoPropio
+                            ? "propio"
+                            : RANGOS_JUNTA.find((r) => mismoRango(r.dias, j.rango))!.clave
+                        }
+                        disabled={!puede || ocupado}
+                        onChange={(e) => {
+                          const r = RANGOS_JUNTA.find((x) => x.clave === e.target.value);
+                          if (r) void guardar(j, { rango: r.dias }, `rango-${j.id}`);
+                        }}
+                      >
+                        {rangoPropio ? <option value="propio">{textoRango(j.rango)}</option> : null}
+                        {RANGOS_JUNTA.map((r) => (
+                          <option key={r.clave} value={r.clave}>
+                            {r.texto}
+                          </option>
+                        ))}
+                      </select>
+                    </Valor>
                   </label>
                 </div>
                 <Titulo>{varias ? `Carga y cierre · junta ${i + 1}` : "Carga y cierre"}</Titulo>
@@ -252,33 +258,35 @@ export function CicloColegiada({
                 >
                   <label className="cq-fila">
                     <span className="cq-k">Apertura de la carga preliminar</span>
-                    <select
-                      className="cq-campo qc-selector"
-                      value={claveApertura}
-                      disabled={!puede || ocupado}
-                      onChange={(e) => {
-                        const a = APERTURAS.find((x) => x.clave === e.target.value);
-                        if (!a) return;
-                        void guardar(
-                          j,
-                          a.apertura === "al_cerrar"
-                            ? { apertura: "al_cerrar" }
-                            : { apertura: "dia", aperturaDia: a.dia, aperturaHora: a.hora },
-                          `apertura-${j.id}`,
-                        );
-                      }}
-                    >
-                      {aperturaPropia ? (
-                        <option value={claveApertura}>{textoApertura(j)}</option>
-                      ) : null}
-                      {APERTURAS.map((a) => (
-                        <option key={a.clave} value={a.clave}>
-                          {a.apertura === "al_cerrar"
-                            ? "Al cerrar la junta anterior"
-                            : `${mayuscula(nombreDiaIso(a.dia))} ${a.hora}`}
-                        </option>
-                      ))}
-                    </select>
+                    <Valor texto={mayuscula(textoApertura(j))}>
+                      <select
+                        className="cq-campo qc-selector"
+                        value={claveApertura}
+                        disabled={!puede || ocupado}
+                        onChange={(e) => {
+                          const a = APERTURAS.find((x) => x.clave === e.target.value);
+                          if (!a) return;
+                          void guardar(
+                            j,
+                            a.apertura === "al_cerrar"
+                              ? { apertura: "al_cerrar" }
+                              : { apertura: "dia", aperturaDia: a.dia, aperturaHora: a.hora },
+                            `apertura-${j.id}`,
+                          );
+                        }}
+                      >
+                        {aperturaPropia ? (
+                          <option value={claveApertura}>{textoApertura(j)}</option>
+                        ) : null}
+                        {APERTURAS.map((a) => (
+                          <option key={a.clave} value={a.clave}>
+                            {a.apertura === "al_cerrar"
+                              ? "Al cerrar la junta anterior"
+                              : `${mayuscula(nombreDiaIso(a.dia))} ${a.hora}`}
+                          </option>
+                        ))}
+                      </select>
+                    </Valor>
                   </label>
                   <label className="cq-fila">
                     <span className="cq-k">
@@ -288,20 +296,22 @@ export function CicloColegiada({
                         moderadores; nada se autoriza solo
                       </small>
                     </span>
-                    <select
-                      className="cq-campo qc-selector"
-                      value={j.limiteHora}
-                      disabled={!puede || ocupado}
-                      onChange={(e) =>
-                        void guardar(j, { limiteHora: e.target.value }, `limite-${j.id}`)
-                      }
-                    >
-                      {[...new Set([...HORAS_LIMITE, j.limiteHora])].sort().map((h) => (
-                        <option key={h} value={h}>
-                          {h}
-                        </option>
-                      ))}
-                    </select>
+                    <Valor texto={j.limiteHora}>
+                      <select
+                        className="cq-campo qc-selector"
+                        value={j.limiteHora}
+                        disabled={!puede || ocupado}
+                        onChange={(e) =>
+                          void guardar(j, { limiteHora: e.target.value }, `limite-${j.id}`)
+                        }
+                      >
+                        {[...new Set([...HORAS_LIMITE, j.limiteHora])].sort().map((h) => (
+                          <option key={h} value={h}>
+                            {h}
+                          </option>
+                        ))}
+                      </select>
+                    </Valor>
                   </label>
                 </div>
               </div>

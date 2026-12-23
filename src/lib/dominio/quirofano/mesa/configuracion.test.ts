@@ -13,6 +13,7 @@ import {
   porQueNoCierra,
   protocoloTras,
   requisitosDe,
+  resumenDias,
   resumenHorario,
   textoAprovechable,
   textoCierre,
@@ -23,7 +24,7 @@ import {
   type CeldaSala,
 } from "./configuracion";
 import { HORARIO_DE_FABRICA } from "./horario";
-import type { ConfiguracionMesa, ProtocoloMesa } from "./tipos";
+import type { ConfiguracionMesa, ProtocoloMesa, Turno } from "./tipos";
 
 const P: ProtocoloMesa = {
   completo: false,
@@ -259,5 +260,29 @@ describe("Salas y horario (S5): sala propia o de la colegiada", () => {
     expect(textoCierre({ fecha: "2026-12-26", turno: "matutino" })).toBe("sáb 26 dic · Mañana");
     expect(textoTiempoSala(120)).toBe("2 h");
     expect(textoTiempoSala(135)).toBe("2 h 15");
+  });
+});
+
+describe("lo que abre una sala, en un renglón", () => {
+  const celdas = (abre: (dia: number, turno: Turno) => boolean): CeldaSala[] =>
+    [1, 2, 3, 4, 5, 6, 7].flatMap((dia) =>
+      (["matutino", "vespertino", "nocturno"] as const).map((turno) => ({
+        dia,
+        turno,
+        abierto: abre(dia, turno),
+        servicioHospitalId: null,
+        cirugias: 0,
+      })),
+    );
+  it("lo dice en llano y, si es irregular, cuenta los turnos", () => {
+    expect(resumenDias(celdas(() => true))).toBe("Todos los días");
+    expect(resumenDias(celdas(() => false))).toBe("Cerrada");
+    expect(resumenDias(celdas((_, t) => t !== "nocturno"))).toBe("Sin nocturno");
+    expect(resumenDias(celdas((_, t) => t === "matutino"))).toBe("Solo matutino");
+    expect(resumenDias(celdas((d) => d <= 5))).toBe("De lunes a viernes");
+    expect(resumenDias(celdas((d, t) => d <= 5 && t === "matutino"))).toBe(
+      "De lunes a viernes, solo matutino",
+    );
+    expect(resumenDias(celdas((d, t) => t !== "nocturno" || d <= 5))).toBe("19 turnos a la semana");
   });
 });

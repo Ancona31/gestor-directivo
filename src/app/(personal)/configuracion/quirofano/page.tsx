@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
+import type { ClienteSupabase } from "@/lib/datos/cookies";
+import { leerResumenQuirofano } from "@/lib/datos/quirofano/resumen-configuracion";
 import { GRUPOS_QUIROFANO, RUTA_PARTE } from "@/lib/navegacion/configuracion";
 import { jefeDeLaPeticion } from "../../jefatura/datos";
 import { ListaGrupos, PaginaDelJefe, PantallaDeConfiguracion } from "../_comun/piezas";
@@ -20,10 +23,17 @@ export default function PaginaQuirofano() {
 }
 
 async function Contenido() {
-  await jefeDeLaPeticion();
+  const { cliente } = await jefeDeLaPeticion();
   return (
     <PantallaDeConfiguracion titulo="Quirófano">
-      <ListaGrupos grupos={GRUPOS_QUIROFANO} />
+      <Suspense fallback={<ListaGrupos grupos={GRUPOS_QUIROFANO} />}>
+        <GruposConResumen cliente={cliente} />
+      </Suspense>
     </PantallaDeConfiguracion>
   );
+}
+
+/** En el teléfono cada grupo dice lo que tiene puesto (maqueta de celular, 23-dic). */
+async function GruposConResumen({ cliente }: { cliente: ClienteSupabase }) {
+  return <ListaGrupos grupos={GRUPOS_QUIROFANO} resumen={await leerResumenQuirofano(cliente)} />;
 }
