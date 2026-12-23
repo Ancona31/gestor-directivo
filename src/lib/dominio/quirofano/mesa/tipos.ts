@@ -281,33 +281,6 @@ export interface CompromisosMesa {
   actuales: CompromisoMesa[];
   pasados: CompromisoMesa[];
 }
-export interface FilaOficial {
-  fecha: string;
-  salaId: string;
-  sala: string;
-  salaOrden: number;
-  turno: Turno;
-  horario: string;
-  inicio: string;
-  servicio: string;
-  servicioHospitalId: string;
-  paciente: string | null;
-  nss: string | null;
-  codigo: string | null;
-  complemento: string;
-  cirujano: string | null;
-  duracionMin: number;
-  porAutorizar: AccionPorAutorizar | null;
-}
-export interface OficialMesa {
-  semana: string;
-  hospital: string;
-  ultimaImpresion: { id: string; en: string; por: string | null } | null;
-  cambiosDesde: number;
-  /** Zona de la unidad (1175). */
-  zona?: string | null;
-  filas: FilaOficial[];
-}
 /** Una cirugía en el acta (con su lugar y su hora). */
 export interface CirugiaActa {
   fecha: string;
@@ -394,6 +367,8 @@ export interface AvisoMesa {
   solicitudId: string | null;
   /** Al moderador: piden algo después del cierre y aún espera. */
   porAutorizar: boolean;
+  /** El de las 14:00 (`mesa_oficial`, 1247): el primer día por liberar. */
+  dia?: string | null;
 }
 export interface HorarioConfigurado {
   jornada: Jornada;

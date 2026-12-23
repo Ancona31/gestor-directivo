@@ -16,12 +16,13 @@ import {
   psql,
   sembrarJefatura,
   type Jefatura,
+  publicarAlLiberar,
 } from "./apoyo/supabase";
 
 /**
  * Etapa 3 de Quirófano de punta a punta (integración I4): lo que Q3A, Q3B y Q3C construyeron por
  * separado, junto y con datos reales.
- *  1. Programar → publicar (la banda del día, un toque) → imprimir la hoja quirúrgica (la ruta de
+ *  1. Programar → liberar (el día queda publicado) → imprimir la hoja quirúrgica (la ruta de
  *     impresos, sin caché) → llega el día → el residente abre `/q/<token>` en su teléfono → cierra.
  *     Un solo QR por cirugía (0966): la reimpresión lleva el mismo; cerrada, el QR ya no sirve.
  *  2. Suspender: por causa del paciente (patología agregada) el internado vuelve DETENIDO; por causa
@@ -208,7 +209,7 @@ async function cerrarRealizada(page: Page) {
 test.describe("de la programación al cierre por QR", () => {
   test.use({ viewport: { width: 1280, height: 900 } });
 
-  test("programar → publicar → hoja quirúrgica → /q/<token> en el teléfono → cerrar", async ({
+  test("programar → liberar → hoja quirúrgica → /q/<token> en el teléfono → cerrar", async ({
     page,
     browser,
   }) => {
@@ -219,13 +220,13 @@ test.describe("de la programación al cierre por QR", () => {
     const { cirugia, programacion } = await programar(e, estancia, manana, 480);
     expect(psql(`select estado from public.estancias where id = '${estancia}'`)).toBe("programado");
 
-    // Publicar mañana: un toque en la banda del día.
+    // Al liberar la programación oficial, el día queda publicado (aquí nadie lo publica).
     await entrarJefe(page, e.j);
     await page.goto(`/quirofano?vista=dia&fecha=${manana}`);
     const banda = page.locator("[data-ms-dia-cab]");
     await expect(banda).toContainText("Tentativa");
-    await banda.locator(`[data-publicar="${manana}"]`).click();
-    await page.getByRole("alertdialog").getByRole("button", { name: "Publicar" }).click();
+    publicarAlLiberar(e.servicioId, manana);
+    await page.reload();
     await expect(banda).toContainText("Publicada");
     expect(
       psql(`select count(*) from public.publicaciones_dia

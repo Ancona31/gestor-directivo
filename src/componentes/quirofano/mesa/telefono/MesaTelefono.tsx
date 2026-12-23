@@ -29,6 +29,7 @@ import { BandejaPorAutorizar } from "../autorizar/BandejaPorAutorizar";
 import { CapturaCodigo, faltaCodigoDe } from "../CapturaCodigo";
 import { ChipServicio } from "../ChipServicio";
 import { BotonOficial } from "../impresos/BotonOficial";
+import { AvisoOficial } from "../oficial/AvisoOficial";
 import { PasoCierre } from "../junta/PasoCierre";
 import { EspaciosTelefono } from "./EspaciosTelefono";
 import { FichaTelefono, type AccionFicha } from "./FichaTelefono";
@@ -389,6 +390,7 @@ export function MesaTelefono({
           })}
         </nav>
       ) : null}
+      {moderador ? <AvisoOficial clave={lectura.generadoEn} zona={zona ?? null} /> : null}
       <div
         ref={cuerpo}
         className="mt-cuerpo"

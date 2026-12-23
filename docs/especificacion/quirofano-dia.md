@@ -5,7 +5,11 @@
 `docs/decisiones/2026-11-30-cirugias-sin-salida.md` y `docs/especificacion/censo.md` §15 (formulario de
 cierre). Lo que no salió de Ángel va marcado **(por confirmar)**.
 
-## 1. Publicar la programación de mañana (jefe o suplente)
+## 1. Publicar la programación de mañana
+
+> **22-dic:** ya no la publica el jefe. El día de todos los servicios queda publicado cuando un
+> moderador libera la programación oficial (`quirofano-colegiada-mesa.md` §11). Lo demás de esta
+> sección sigue igual.
 
 - La programación de un día es **tentativa** hasta que el jefe la **publica**; después, todo cambio
   queda marcado («cambió después de publicar»).
