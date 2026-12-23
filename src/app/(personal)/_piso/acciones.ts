@@ -284,7 +284,10 @@ export async function leerCargaAccion(): Promise<Resultado<CargaPorMedico>> {
   return conCaptura((c) => leerCargaPorMedico(c), false);
 }
 
-/** Solo el jefe: reasignar el médico tratante (no mueve el rol). */
+/**
+ * Médico tratante (no mueve el rol): cambiar uno ya puesto es solo del jefe; vacío, lo elige
+ * cualquiera que captura (1243; se ofrece en «Completar ingreso»). Lo decide la base.
+ */
 export async function reasignarAccion(estanciaId: string, medicoId: string): Promise<Resultado> {
   return conCaptura(async (c) => {
     await reasignarTratante(c, estanciaId, medicoId);

@@ -226,7 +226,7 @@ function crearColumnas(ctx: ContextoVista): ColumnaDatos<PacienteDelCenso>[] {
           <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
             <span className="font-semibold">{p.paciente.nombre}</span>
             {p.recienIngresado ? <MarcaRecienIngresado /> : null}
-            <MarcaPorCompletar faltan={faltanDelIngreso(p)} />
+            <MarcaPorCompletar faltan={faltanDelIngreso(p)} corta />
             <MarcaParaTi estanciaId={p.estancia_id} />
             <AlertasDeFila p={p} />
             <MarcaAdjuntos p={p} />

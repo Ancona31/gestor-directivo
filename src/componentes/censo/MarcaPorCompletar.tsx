@@ -12,10 +12,13 @@ export const rutaCompletarIngreso = (estanciaId: string) => `/censo/${estanciaId
 export function MarcaPorCompletar({
   faltan,
   estanciaId,
+  corta = false,
   className,
 }: {
   faltan: readonly FaltaIngreso[];
   estanciaId?: string;
+  /** «Por completar · 4», para la celda del nombre de la tabla. */
+  corta?: boolean;
   className?: string;
 }) {
   const texto = textoPorCompletar(faltan);
@@ -27,7 +30,7 @@ export function MarcaPorCompletar({
   const cuerpo = (
     <>
       <Icono nombre="lista" tamano={11} grosor={2.6} />
-      {texto}
+      {corta ? `Por completar · ${faltan.length}` : texto}
     </>
   );
   const comun = { "data-marca-por-completar": faltan.length, title: listaDeFaltas(faltan) };

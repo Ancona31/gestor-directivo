@@ -5,7 +5,7 @@
  * Pregunta solo lo que falta, con las piezas del ingreso, y guarda cada respuesta al tocarla: se
  * puede dejar en cualquier paso sin perder lo contestado. La cama va aparte (espera de cama).
  */
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   AlertaEnLinea,
   Aviso,
@@ -92,6 +92,8 @@ function Recorrido({
   const [hojaSinEstudio, setHojaSinEstudio] = useState(false);
   const [otroMotivo, setOtroMotivo] = useState<string | null>(null);
   const subida = useFotosDeEstudio();
+  /** Contra el doble toque: el segundo se compararía con lo que el primero ya guardó. */
+  const enCurso = useRef(false);
 
   if (!paso)
     return (
@@ -132,7 +134,8 @@ function Recorrido({
   }
 
   async function guardar(respuesta: RespuestaIngreso) {
-    if (ocupado) return;
+    if (ocupado || enCurso.current) return;
+    enCurso.current = true;
     setEnviando(true);
     setError(null);
     const r = await completarIngresoAccion(p.estanciaId, respuesta).catch(
@@ -141,6 +144,7 @@ function Recorrido({
         error: "No hubo conexión. Vuelve a tocar tu respuesta.",
       })),
     );
+    enCurso.current = false;
     setEnviando(false);
     if (!r.ok) {
       setError({ titulo: r.sesionVencida ? "Tu sesión terminó" : "No se guardó", texto: r.error });
@@ -194,7 +198,7 @@ function Recorrido({
           contenido: <OpcionesLado valor={dicho} alElegir={elegir} />,
           boton: dicho ? (
             <BotonPie id="f-ok" cargando={enviando} onClick={() => elegir(dicho)}>
-              Confirmar: {ETIQUETA_LADO[dicho].toLowerCase()}
+              Confirmar
             </BotonPie>
           ) : null,
         };

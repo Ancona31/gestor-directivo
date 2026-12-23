@@ -247,6 +247,14 @@ describe("Requiere atención", () => {
     expect(r.rojo).toBe(false);
     expect(lineaDe(r)).toBe("2 cirugías suspendidas o canceladas · 1 falta en la guardia");
   });
+  it("ingresos por completar: un renglón, en gris y después de los que esperan cama", () => {
+    const filas = renglonesDeAtencion({ ...NADA, porCompletar: 2, esperanMucho: 1, sinAyuno: 1 });
+    expect(filas.map((f) => f.clave)).toEqual(["espera", "por-completar", "ayuno"]);
+    expect(filas[1]).toMatchObject({ parte: "2 ingresos por completar", rojo: false });
+    expect(renglonesDeAtencion({ ...NADA, porCompletar: 1 })[0].parte).toBe(
+      "1 ingreso por completar",
+    );
+  });
   it("lo urgente va primero aunque en la lista esté abajo", () => {
     const r = resumenAtencion(
       renglonesDeAtencion({ ...NADA, sinActualizar: 5, nuevos: 2, fueraMucho: 1 }),
