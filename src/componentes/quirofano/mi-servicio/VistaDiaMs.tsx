@@ -25,8 +25,8 @@ const en = (col: number | string, fila: number | string): CSSProperties => ({
 
 /**
  * Día: los días de la semana arriba (con su número de cirugías), la franja del día (Tentativa o
- * Publicada, «Hoja del día», «Hojas quirúrgicas», «Publicar») y una tarjeta con los turnos que abre
- * el día en columnas y las salas propias en renglones; el chip grande lleva nombre, edad, código,
+ * Publicada, «Hoja del día», «Hojas quirúrgicas», «Publicar») y la rejilla: los turnos que abre
+ * el día en columnas (divididos por una línea) y una tarjeta por sala propia; el chip grande lleva nombre, edad, código,
  * procedimiento y lo que falta. Abajo, «En la colegiada» en lectura.
  */
 export function VistaDiaMs({ alPublicar }: { alPublicar(fecha: string): void }) {
@@ -45,7 +45,14 @@ export function VistaDiaMs({ alPublicar }: { alPublicar(fecha: string): void }) 
   const pasado = f < m.hoy;
   const r = resumenDia(m.turnos, salas, f, m.hoy);
 
-  const celdas: ReactNode[] = [];
+  const celdas: ReactNode[] = [
+    <div
+      key="th"
+      className="ms-th-f"
+      style={en(`1 / span ${1 + cols.length}`, 1)}
+      aria-hidden="true"
+    />,
+  ];
   cols.forEach((tn, k) => {
     const ts = salas.map((s) => m.turnos.get(claveTurnoMs(s.id, f, tn)));
     const h = ts.find((t) => t?.abierto)?.horario;
@@ -73,12 +80,32 @@ export function VistaDiaMs({ alPublicar }: { alPublicar(fecha: string): void }) 
     const renglones = Math.max(...ts.map((t) => renglonesDeTurno(t, n)));
     const conNr = ts.some((t) => t && t.noRealizadas.length > 0);
     const alto = renglones + (conNr ? 1 : 0);
+    // La tarjeta de la sala: un renglón sin contenido de aire arriba y otro abajo.
+    const arriba = fila++;
+    celdas.push(
+      <div
+        key={`f-${s.id}`}
+        className="ms-sala-f"
+        style={en(`1 / span ${1 + cols.length}`, `${arriba} / span ${alto + 2}`)}
+        aria-hidden="true"
+      />,
+      ...cols
+        .slice(1)
+        .map((tn, k) => (
+          <div
+            key={`d-${s.id}-${tn}`}
+            className="ms-div-t"
+            style={en(3 + k, `${arriba} / span ${alto + 2}`)}
+            aria-hidden="true"
+          />
+        )),
+    );
     celdas.push(
       <div
         key={`s-${s.id}`}
         className="ms-rl"
         data-ms-sala={s.id}
-        style={{ gridColumn: 1, gridRow: `${fila} / span ${alto}` }}
+        style={{ gridColumn: 1, gridRow: `${arriba} / span ${alto + 2}` }}
       >
         <b>{s.nombre}</b>
         <small>{textoSalaDia(m.turnos, s.id, f)}</small>
@@ -102,7 +129,8 @@ export function VistaDiaMs({ alPublicar }: { alPublicar(fecha: string): void }) 
         />,
       ),
     );
-    fila += alto;
+    // El renglón de abajo y uno más: la separación con la siguiente sala.
+    fila += alto + 2;
   }
   const franja = l.franjaColegiada.filter((c) => c.fecha === f);
   if (franja.length) {
@@ -195,14 +223,8 @@ export function VistaDiaMs({ alPublicar }: { alPublicar(fecha: string): void }) 
       <div
         className="ms-rej"
         data-grande
-        style={{ gridTemplateColumns: `var(--ms-lw) repeat(${cols.length}, minmax(0, 1fr)) 0` }}
+        style={{ gridTemplateColumns: `var(--ms-lw) repeat(${cols.length}, minmax(0, 1fr))` }}
       >
-        <div
-          className="ms-dia"
-          data-grande
-          style={en(`1 / span ${2 + cols.length}`, `1 / span ${fila - 1}`)}
-          aria-hidden="true"
-        />
         {celdas}
       </div>
     </div>

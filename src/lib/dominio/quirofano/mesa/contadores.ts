@@ -2,6 +2,7 @@
  * Contadores de la mesa: «TyO · 7 espacios esta semana» (sin tope). Un turno completo cuenta como
  * N espacios (los que funde).
  */
+import { hayLugar } from "./lleno";
 import { prestamoLibreEn } from "./salas";
 import type { LecturaMesa, TurnoMesa } from "./tipos";
 
@@ -16,16 +17,16 @@ export function espaciosDeServicio(lectura: LecturaMesa, servicioHospitalId: str
     if (t.propiaDe && t.propiaDe === servicioHospitalId) continue;
     for (const e of t.espacios) {
       if (e.cirugia && e.cirugia.servicioHospitalId === servicioHospitalId) {
-        total += e.cirugia.turnoCompleto ? n : 1;
+        total += t.turnoCompleto || e.cirugia.turnoCompleto ? n : 1;
       }
     }
   }
   return total;
 }
 
-/** Espacios libres de un turno abierto: base vacíos (sin turno completo) más el extra que se ofrece. */
+/** Espacios libres de un turno: base vacíos más el extra; lleno o con 0 minutos, ninguno (`hayLugar`). */
 export function libresDeTurno(t: TurnoMesa, n: number): number {
-  if (!t.abierto || t.turnoCompleto) return 0;
+  if (!hayLugar(t)) return 0;
   let libres = 0;
   for (let e = 1; e <= n; e++) {
     const x = t.espacios.find((s) => s.espacio === e);
@@ -48,10 +49,11 @@ export function ocupadosDeTurno(t: TurnoMesa, n: number): number {
 export function libresEnLaMesa(t: TurnoMesa, n: number): number {
   if (!t.propiaDe) return libresDeTurno(t, n);
   if (!t.abierto) return 0;
-  const usa = (e: number) => !!t.ofrecidoAbierto || prestamoLibreEn(t, e) !== null;
+  // Lo prestado y libre se puede tomar aunque su reserva llene el turno.
+  const usa = (e: number) => (!!t.ofrecidoAbierto && hayLugar(t)) || prestamoLibreEn(t, e) !== null;
   if (t.turnoCompleto) {
     const x = t.espacios[0];
-    return x && !x.cirugia && !x.bloqueo && usa(x.espacio) ? 1 : 0;
+    return x && !x.cirugia && !x.bloqueo && prestamoLibreEn(t, x.espacio) !== null ? 1 : 0;
   }
   let libres = 0;
   for (let e = 1; e <= n; e++) {

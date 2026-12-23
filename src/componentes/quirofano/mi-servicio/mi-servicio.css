@@ -5,11 +5,13 @@
   --ms-lw: 86px;
   --ms-hueco: 6px;
   --ms-pad: 10px;
-  --ms-dw-min: 98px;
-  --ms-dw-max: 360px;
-  --ms-dw: 150px;
+  /* Lo que pide un procedimiento para leerse (horario, nombre, código y operación). */
+  --ms-dw-min: 224px;
+  --ms-dw-max: 560px;
+  --ms-dw: 280px;
   --ms-alto: 66px;
   --ms-verde: var(--mesa-verde);
+  --ms-division: light-dark(rgb(60 60 67 / 0.26), rgb(235 235 245 / 0.28));
 }
 
 /* ── barra en un renglón ── */
@@ -96,7 +98,24 @@
 /* ── lienzo ── */
 .ms-lienzo {
   position: relative;
-  --ms-fija: var(--ms-lw);
+  /* Lo que tapa la columna fija (margen, salas y hueco): ahí empieza la orilla al arrastrar. */
+  --ms-fija: 102px;
+}
+/* La barra solo se ve al moverse (lo pone MiServicio en `data-desplazando`). */
+.ms-lienzo.mesa-scroll:not([data-desplazando]) {
+  scrollbar-color: transparent transparent;
+}
+/* Semana: de lado por días enteros; el imán se quita mientras se arrastra una cirugía. */
+.ms-lienzo[data-vista="semana"] {
+  scroll-snap-type: x mandatory;
+  scroll-padding-left: calc(var(--ms-pad) + var(--ms-lw) + var(--ms-hueco));
+}
+body[data-ms-arrastrando] .ms-lienzo {
+  scroll-snap-type: none;
+}
+.ms-lienzo[aria-busy] > * {
+  opacity: 0.6;
+  transition: opacity var(--duracion-media) 150ms;
 }
 .mesa-lienzo.ms-lienzo {
   padding: 0;
@@ -108,14 +127,14 @@
   display: grid;
   column-gap: var(--ms-hueco);
   row-gap: 6px;
-  padding: 0 var(--ms-pad) 16px;
+  padding: 0 var(--ms-hueco) 16px var(--ms-pad);
   width: max-content;
   min-width: 100%;
   grid-auto-rows: minmax(min-content, auto);
 }
 .ms-rej[data-grande] {
   width: auto;
-  column-gap: 14px;
+  column-gap: 13px;
   padding: 0 0 14px;
 }
 .ms-dia {
@@ -123,6 +142,7 @@
   background: var(--color-superficie);
   box-shadow: var(--mesa-canto);
   z-index: 0;
+  scroll-snap-align: start;
 }
 .ms-dia[data-hoy] {
   box-shadow:
@@ -136,14 +156,23 @@
   position: sticky;
   top: 0;
   left: 0;
-  z-index: 4;
+  z-index: 6;
+  margin: 0 calc(-1 * var(--ms-hueco)) 0 calc(-1 * var(--ms-pad));
+  background: var(--color-fondo);
+}
+/* Fondo de la columna fija, de arriba a abajo: los días pasan por detrás. */
+.ms-canal {
+  position: sticky;
+  left: 0;
+  z-index: 5;
+  margin: 0 calc(-1 * var(--ms-hueco)) 0 calc(-1 * var(--ms-pad));
   background: var(--color-fondo);
 }
 /* Encabezado de día: fijo arriba al desplazar. */
 .ms-hd {
   position: sticky;
   top: 0;
-  z-index: 3;
+  z-index: 4;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -227,14 +256,13 @@
 .ms-rl,
 .ms-tl {
   position: sticky;
-  left: 0;
-  z-index: 2;
-  background: var(--color-fondo);
+  left: var(--ms-pad);
+  z-index: 5;
   min-width: 0;
 }
 .ms-rej[data-grande] :is(.ms-rl, .ms-tl) {
   position: static;
-  background: none;
+  z-index: 1;
 }
 .ms-rl {
   display: flex;
@@ -243,7 +271,33 @@
   padding: 10px 4px 2px 2px;
 }
 .ms-rej[data-grande] .ms-rl {
-  padding: 14px 6px 0 16px;
+  padding: 14px 10px 0 16px;
+  border-radius: 16px 0 0 16px;
+  background: var(--color-relleno-suave);
+  border-right: 1px solid var(--ms-division);
+}
+.ms-rej[data-grande] .ms-rl[data-ms-sala] b {
+  font-size: 18px;
+}
+/* Día: una tarjeta por sala y una línea entre turnos. */
+.ms-sala-f {
+  z-index: 0;
+  border-radius: 16px;
+  background: var(--color-superficie);
+  box-shadow: 0 0 0 1px var(--ms-division);
+}
+.ms-div-t {
+  z-index: 1;
+  justify-self: start;
+  width: 1px;
+  margin-left: -13px;
+  background: var(--ms-division);
+}
+.ms-th-f {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--color-fondo);
 }
 .ms-rl b {
   font-size: 15px;
@@ -275,12 +329,13 @@
   color: var(--color-texto-secundario);
 }
 .ms-th {
-  z-index: 1;
+  position: sticky;
+  top: 0;
+  z-index: 4;
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 14px 4px 10px;
-  border-bottom: 0.5px solid var(--mesa-sepa);
+  padding: 8px 4px;
 }
 .ms-th > b {
   font-size: 16px;
@@ -290,9 +345,12 @@
   font-size: 13px;
   color: var(--color-texto-secundario);
 }
-.ms-th > span b,
-.ms-hd-l2 b[data-cero] {
+.ms-th > span b {
   color: var(--ms-verde);
+}
+.ms-th > span b[data-cero],
+.ms-hd-l2 b[data-cero] {
+  color: var(--color-texto-secundario);
 }
 
 /* ── celdas y espacios ── */
@@ -309,8 +367,8 @@
   padding: 0;
   min-height: 74px;
 }
-.ms-rej[data-grande] .ms-cel:last-of-type {
-  padding-right: 12px;
+.ms-rej[data-grande] > :is(.ms-cel, .ms-nrs, .ms-pastilla-w) {
+  margin-right: 12px;
 }
 .ms-bl,
 .ms-chip {
@@ -346,7 +404,7 @@ button.ms-bl:active,
   margin: 0 5px;
 }
 .ms-rej[data-grande] > .ms-bl[data-sin] {
-  margin: 0;
+  margin: 0 12px 0 0;
 }
 .ms-bl {
   align-items: center;
@@ -1119,6 +1177,12 @@ button.ms-qi:active {
   font-size: 14.5px;
 }
 .ms-dl dt {
+  color: var(--color-texto-secundario);
+}
+.ms-ficha-lleno {
+  display: block;
+  margin-top: 6px;
+  font-size: 13px;
   color: var(--color-texto-secundario);
 }
 .ms-ficha-acc {

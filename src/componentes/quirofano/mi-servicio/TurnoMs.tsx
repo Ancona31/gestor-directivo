@@ -3,6 +3,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { Icono } from "@/componentes/ui";
 import { hhmm } from "@/lib/dominio/quirofano/mesa/cadena";
+import { espaciosALaVista, hayLugar } from "@/lib/dominio/quirofano/mesa/lleno";
 import { rotuloTurno } from "@/lib/dominio/quirofano/mesa/horario";
 import type { Turno } from "@/lib/dominio/quirofano/mesa/tipos";
 import { claveDestino } from "@/lib/dominio/quirofano/mi-servicio/filas";
@@ -85,13 +86,17 @@ export function TurnoMs(p: PropsTurnoMs) {
       </div>,
     );
   } else {
-    t.espacios.forEach((e, i) =>
+    // Lleno o con 0 minutos no se ofrece lugar; la última cirugía ocupa lo que queda de la celda.
+    const lugares = espaciosALaVista(t);
+    const alto = (i: number) =>
+      !hayLugar(t) && i === lugares.length - 1 ? Math.max(1, renglones - i) : 1;
+    lugares.forEach((e, i) =>
       celdas.push(
         <div
           key={`${base}-${e.espacio}-${e.extra ? "x" : "b"}`}
           className="ms-cel"
           data-ms-turno={llave}
-          style={en(col, fila + i)}
+          style={en(col, fila + i, alto(i))}
         >
           <EspacioMs
             turno={t}

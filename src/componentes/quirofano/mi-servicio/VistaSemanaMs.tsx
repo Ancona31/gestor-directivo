@@ -24,12 +24,19 @@ const en = (col: number | string, fila: number | string): CSSProperties => ({
 });
 
 /**
- * Semana (por defecto): una tarjeta por día (L–D, todas de la misma medida; si no caben las siete,
- * días enteros con desplazamiento lateral interno) y, por sala propia, sus turnos en renglones (cada
+ * Los días que se ven a la vez, a lo más (los demás, de lado): tres en laptop, cinco en proyector o
+ * monitor grande. Así cada procedimiento se lee completo.
+ */
+const diasALaVista = (ancho: number) => (ancho < 1200 ? 3 : 5);
+
+/**
+ * Semana (por defecto): una tarjeta por día (L–D, todas de la misma medida: días enteros a la vista,
+ * unos tres en laptop y cinco en proyector, y los demás de lado dentro del calendario; abre en hoy o
+ * en el día elegido) y, por sala propia, sus turnos en renglones (cada
  * espacio un renglón, igual en todos los días: nada se encima). Debajo, la franja «En la colegiada»
  * en lectura. Encabezados de día y columna de salas fijos al desplazar.
  */
-export function VistaSemanaMs() {
+export function VistaSemanaMs({ senalHoy }: { senalHoy: number }) {
   const m = useMiServicio();
   const l = m.lectura!;
   const ref = useRef<HTMLDivElement>(null);
@@ -42,12 +49,16 @@ export function VistaSemanaMs() {
       const cs = getComputedStyle(rej);
       const v = (k: string) => parseFloat(cs.getPropertyValue(k)) || 0;
       setDw(
-        anchoDeDia(lienzo.clientWidth - v("--ms-pad") * 2, {
-          etiqueta: v("--ms-lw") + v("--ms-hueco"),
-          hueco: v("--ms-hueco"),
-          min: v("--ms-dw-min"),
-          max: v("--ms-dw-max"),
-        }),
+        anchoDeDia(
+          lienzo.clientWidth - v("--ms-pad") - v("--ms-hueco") + 2,
+          {
+            etiqueta: v("--ms-lw") + v("--ms-hueco"),
+            hueco: v("--ms-hueco"),
+            min: v("--ms-dw-min"),
+            max: v("--ms-dw-max"),
+          },
+          diasALaVista(lienzo.clientWidth),
+        ),
       );
     };
     calcular();
@@ -55,6 +66,25 @@ export function VistaSemanaMs() {
     ro.observe(lienzo);
     return () => ro.disconnect();
   }, []);
+  // Hoy (o el día elegido) a la vista: al abrir, al cambiar de semana y al tocar «Hoy».
+  const vistoHoy = useRef(senalHoy);
+  const listo = dw !== null;
+  const lunes = l.dias[0];
+  const elegido = l.dias.includes(m.dia) ? m.dia : lunes;
+  useLayoutEffect(() => {
+    const lienzo = ref.current?.parentElement;
+    if (!listo || !lienzo) return;
+    const dia = (f: string) =>
+      ref.current?.querySelector<HTMLElement>(`.ms-dia[data-dia="${f}"]`)?.offsetLeft ?? 0;
+    const suave =
+      vistoHoy.current !== senalHoy &&
+      !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    vistoHoy.current = senalHoy;
+    lienzo.scrollTo({
+      left: dia(elegido) - dia(lunes),
+      behavior: suave ? "smooth" : "instant",
+    });
+  }, [listo, lunes, elegido, senalHoy]);
 
   const n = l.reglas.espaciosPorTurno;
   const dias = l.dias;
@@ -136,6 +166,7 @@ export function VistaSemanaMs() {
       <div
         key={`d-${f}`}
         className="ms-dia"
+        data-dia={f}
         data-hoy={hoy || undefined}
         data-festivo={festivo ? "" : undefined}
         style={en(2 + k, `1 / span ${filas}`)}
@@ -191,6 +222,7 @@ export function VistaSemanaMs() {
       }}
     >
       <div className="ms-esq" style={en(1, 1)} aria-hidden="true" />
+      <div className="ms-canal" style={en(1, `1 / span ${filas}`)} aria-hidden="true" />
       {fondos}
       {celdas}
     </div>

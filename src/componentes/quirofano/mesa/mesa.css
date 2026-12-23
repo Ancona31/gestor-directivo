@@ -53,6 +53,9 @@
   --mesa-sepa: var(--color-separador);
   --mesa-sepa2: light-dark(rgb(60 60 67 / 0.09), rgb(84 84 88 / 0.34));
   --mesa-canto: 0 0 0 0.5px light-dark(rgb(0 0 0 / 0.07), rgb(255 255 255 / 0.08));
+  /* Las rayas entre salas y entre turnos: se distinguen de un vistazo en claro y oscuro. */
+  --mesa-division: light-dark(rgb(60 60 67 / 0.32), rgb(235 235 245 / 0.3));
+  --ms-verde: var(--mesa-verde);
   --mesa-tinte: light-dark(rgb(0 0 0 / 0.028), rgb(255 255 255 / 0.035));
   --mesa-salida: cubic-bezier(0.22, 1, 0.36, 1);
   display: flex;
@@ -1016,6 +1019,8 @@
   /* Canal a la izquierda y columna de salas de Semana (la rejilla y el desplazamiento por días). */
   --mesa-g: 8px;
   --mesa-sw: 108px;
+  /* Lo fijo a la izquierda (canal + salas): ahí empieza el borde que desplaza al arrastrar. */
+  --ms-fija: 116px;
   flex: 1 1 auto;
   min-height: 0;
   min-width: 0;
@@ -1023,6 +1028,14 @@
 }
 .mesa[data-modo-panel="hoja"] .mesa-lienzo {
   --mesa-sw: 100px;
+  --ms-fija: 108px;
+}
+.mesa .mesa-lienzo[data-vista="dia"] {
+  --ms-fija: 132px;
+}
+/* Mientras se arrastra, el imán de los días no pelea con el desplazamiento del borde. */
+body[data-ms-arrastrando] .mesa-lienzo {
+  scroll-snap-type: none;
 }
 /* Semana: se desplaza de lado por días enteros (se detiene al inicio de cada día). */
 .mesa-lienzo[data-vista="semana"] {
@@ -1034,10 +1047,12 @@
 /* ── rejilla ── */
 .mesa-rej {
   /* --mesa-tw sale del ancho visible (días enteros); este es el de antes de medir. */
-  --mesa-tw: 112px;
-  --mesa-tw-min: 94px;
-  --mesa-tw-max: 170px;
-  --mesa-bh: 36px;
+  --mesa-tw: 160px;
+  /* Con menos de 150 px no se leen horas, paciente y procedimiento: antes caben menos días. */
+  --mesa-tw-min: 150px;
+  /* Con un solo día a la vista, sus turnos llenan el ancho: nunca asoma cortado el siguiente. */
+  --mesa-tw-max: 305px;
+  --mesa-bh: 58px;
   --mesa-gb: 6px;
   --mesa-cp: 8px;
   --mesa-dg: 10px;
@@ -1060,7 +1075,7 @@
   --mesa-cp: 12px;
   --mesa-gb: 8px;
   --mesa-h1: 64px;
-  --mesa-h2: 48px;
+  --mesa-h2: 58px;
   --mesa-fs: 16px;
   width: 100%;
   min-width: min-content;
@@ -1253,7 +1268,7 @@ button.mesa-hd {
   font-variant-numeric: tabular-nums;
 }
 .mesa-ht[data-sep] {
-  box-shadow: inset 0.5px 0 0 var(--mesa-sepa2);
+  box-shadow: inset 1px 0 0 var(--mesa-division);
 }
 .mesa-ht[data-grande] {
   justify-content: space-between;
@@ -1331,7 +1346,7 @@ button.mesa-hd {
 }
 .mesa-tu {
   display: grid;
-  grid-template-rows: repeat(var(--ne, 2), var(--mesa-bh));
+  grid-template-rows: repeat(var(--ne, 2), minmax(var(--mesa-bh), auto));
   row-gap: var(--mesa-gb);
   align-content: start;
   padding: var(--mesa-cp);
@@ -1341,14 +1356,28 @@ button.mesa-hd {
   background: var(--mesa-tinte);
 }
 .mesa-tu[data-sep] {
-  box-shadow: inset 0.5px 0 0 var(--mesa-sepa2);
+  box-shadow: inset 1px 0 0 var(--mesa-division);
+}
+:is(.mesa-rl, .mesa-tu)[data-division] {
+  border-top: 1px solid var(--mesa-division);
+}
+/* Día: la columna de salas también se separa del primer turno, y el encabezado de la rejilla. */
+.mesa-rl[data-grande] {
+  border-right: 1px solid var(--mesa-division);
+}
+.mesa-rej[data-grande] :is(.mesa-ht, .mesa-esq[data-dos]) {
+  border-bottom: 1px solid var(--mesa-division);
+}
+.mesa-rej[data-grande] .mesa-esq[data-dos] {
+  border-right: 1px solid var(--mesa-division);
 }
 .mesa-cel {
   display: grid;
   min-width: 0;
+  border-radius: 9px;
 }
 
-/* ── el espacio: la misma medida para todos ── */
+/* ── el espacio ── */
 .mesa-bl {
   position: relative;
   display: grid;
@@ -1386,6 +1415,13 @@ button.mesa-bl:active {
   color: var(--mesa-verde);
   background: var(--mesa-verde-suave);
   box-shadow: inset 0 0 0 1px var(--mesa-verde-linea);
+}
+/* «Libre · quedan 4 h 30» salta de renglón en columnas angostas (plegable), nunca se sale. */
+.mesa-bl[data-grande] :is(.mesa-bl-lt, .mesa-bl-sub:not([data-partible])) {
+  min-width: 0;
+  white-space: normal;
+  text-align: left;
+  line-height: 1.2;
 }
 .mesa-bl[data-libre][data-grande] {
   justify-content: flex-start;
@@ -1478,6 +1514,9 @@ a.mesa-bl[data-mi-servicio]:active {
     0 0 0 2px var(--color-superficie),
     0 0 0 3.5px var(--mesa-ambar, #f59e0b);
 }
+.mesa-bl[data-bloqueo][data-grande] .mesa-bl-ctr {
+  padding-block: 8px;
+}
 .mesa-bl[data-bloqueo] .mesa-bl-ab {
   gap: 4px;
 }
@@ -1509,7 +1548,7 @@ a.mesa-bl[data-mi-servicio]:active {
   background: repeating-linear-gradient(
     -45deg,
     var(--mesa-solido, var(--mesa-serv)) 0 7px,
-    color-mix(in srgb, var(--mesa-solido, var(--mesa-serv)) 70%, light-dark(#fff, #000)) 7px 10px
+    color-mix(in srgb, var(--mesa-solido, var(--mesa-serv)) 84%, light-dark(#fff, #000)) 7px 10px
   );
   box-shadow:
     0 0 0 2px var(--color-superficie),
@@ -1538,6 +1577,36 @@ a.mesa-bl[data-mi-servicio]:active {
   max-width: 100%;
   padding: 0 8px;
   overflow: hidden;
+}
+/* La cirugía en Semana: siglas, horas y paciente, y el procedimiento completo, desde arriba. */
+.mesa-bl[data-chip] .mesa-bl-ctr {
+  align-items: flex-start;
+  padding-block: 7px;
+  text-align: left;
+}
+.mesa-bl[data-chip]:not([data-grande]) {
+  place-items: start;
+}
+.mesa-bl[data-chip][data-grande] .mesa-bl-ctr {
+  padding-block: 11px;
+}
+.mesa-bl[data-chip][data-chip]:has(.mesa-bl-comp) .mesa-bl-ctr {
+  padding-bottom: 24px;
+}
+.mesa-bl-proc {
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.25;
+  overflow-wrap: break-word;
+  max-width: 100%;
+}
+.mesa-bl[data-grande] .mesa-bl-proc {
+  font-size: 14px;
+}
+.mesa-bl[data-chip]:not([data-grande]) .mesa-bl-sub {
+  font-size: 12.5px;
+  font-weight: 600;
+  opacity: 1;
 }
 .mesa-bl[data-grande] .mesa-bl-ctr {
   align-items: flex-start;
@@ -1569,7 +1638,7 @@ a.mesa-bl[data-mi-servicio]:active {
   padding-left: 10px;
 }
 .mesa-bl[data-grande]:has(.mesa-bl-ic) .mesa-bl-ctr {
-  padding: 0 12px 0 10px;
+  padding-inline: 10px 12px;
 }
 .mesa-bl-ic {
   display: grid;
@@ -1615,18 +1684,35 @@ a.mesa-bl[data-mi-servicio]:active {
   line-height: 1;
 }
 
+/* La que se puede arrastrar: sin menú del navegador ni selección al mantener el dedo. */
+.mesa-bl[data-ms-arrastrable] {
+  cursor: grab;
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+body[data-ms-arrastrando] .mesa .mesa-bl {
+  cursor: grabbing;
+}
+.mesa .mesa-bl[data-moviendo] {
+  opacity: 0.35;
+}
+
 /* colocar: lo que cabe resaltado, lo demás atenuado */
 .mesa[data-sosteniendo] .mesa-bl[data-chip],
 .mesa[data-sosteniendo] .mesa-bl[data-cabe="no"],
 .mesa[data-sosteniendo] .mesa-bl[data-tenue] {
   opacity: 0.3;
 }
-.mesa-bl[data-cabe="si"] {
+.mesa-bl[data-libre][data-cabe="si"],
+.mesa-bl[data-libre][data-grande][data-cabe="si"] {
   background: var(--color-acento-suave);
   color: var(--color-acento);
   box-shadow: inset 0 0 0 1.5px var(--color-acento);
 }
-.mesa-bl[data-cabe="forzar"] {
+.mesa-bl[data-libre][data-cabe="forzar"],
+.mesa-bl[data-libre][data-grande][data-cabe="forzar"] {
   background: var(--color-naranja-suave);
   color: var(--color-naranja-texto);
   box-shadow: inset 0 0 0 1.5px var(--color-naranja-borde);

@@ -22,6 +22,8 @@ type IconoMarcaMs = "atencion" | "caja" | "reloj" | "completo" | "lapiz";
 export function marcasChip(
   c: CirugiaMs,
   cambio: string | null = null,
+  /** El turno cuenta como completo (marcado, o esta cirugía lo llena). */
+  completo = c.turnoCompleto,
 ): { k: string; icono: IconoMarcaMs; texto: string }[] {
   const out: { k: string; icono: IconoMarcaMs; texto: string }[] = [];
   if (cambio) out.push({ k: "c", icono: "lapiz", texto: cambio });
@@ -33,7 +35,7 @@ export function marcasChip(
     });
   if (c.protocolo.material === "sin_confirmar")
     out.push({ k: "m", icono: "caja", texto: "Material sin confirmar" });
-  if (c.turnoCompleto) out.push({ k: "t", icono: "completo", texto: "Turno completo" });
+  if (completo) out.push({ k: "t", icono: "completo", texto: "Turno completo" });
   if (c.horaFija) out.push({ k: "h", icono: "reloj", texto: "Hora puesta antes de los espacios" });
   return out;
 }
@@ -72,8 +74,8 @@ function IconoMarca({ icono }: { icono: IconoMarcaMs }) {
 
 /**
  * El chip de una cirugía de Mi servicio con el color de su ESTADO: programada (color del servicio),
- * operada (verde con ✓), suspendida (rojo), cancelada (rojo tachado). Semana: hora, nombre corto y
- * complemento breve; Día: nombre, edad, código, procedimiento y requisitos. Tocar abre la ficha;
+ * operada (verde con ✓), suspendida (rojo), cancelada (rojo tachado). Semana: horario, nombre,
+ * edad, código y procedimiento; Día: además, lo que le falta. Tocar abre la ficha;
  * arrastrar (ratón, o pulsación larga con el dedo) lo mueve o lo reordena.
  */
 export function ChipMs({
@@ -92,7 +94,8 @@ export function ChipMs({
   const m = useMiServicio();
   const servicio = m.lectura?.servicio;
   const horas = textoHoras(c.inicioMin, c.finMin);
-  const marcas = marcasChip(c, cambioTrasPublicar(m.lectura, c));
+  const completo = turno?.turnoCompleto ?? c.turnoCompleto;
+  const marcas = marcasChip(c, cambioTrasPublicar(m.lectura, c), completo);
   const suya = c.servicioHospitalId === m.lectura?.servicio.id;
   const movible = suya && m.puede && c.estadoChip === "programada" && c.fecha >= m.hoy;
   const arr = m.arrastrando;
@@ -129,7 +132,7 @@ export function ChipMs({
       data-ms-chip={c.programacionId}
       data-estado={c.estadoChip}
       data-grande={grande || undefined}
-      data-completo={c.turnoCompleto || undefined}
+      data-completo={completo || undefined}
       data-ms-arrastrable={movible ? `chip:${c.programacionId}` : undefined}
       data-ms-soltar={reordena && clave ? `orden|${clave}|${c.programacionId}` : undefined}
       data-ms-destino={reordena ? "ok" : undefined}
@@ -175,8 +178,14 @@ export function ChipMs({
         </>
       ) : (
         <>
-          <b className="ms-chip-n">{nombreCorto(c)}</b>
-          <span className="ms-chip-c">{c.complemento}</span>
+          <span className="ms-chip-n">
+            <b>{nombre}</b>
+            {edad ? <span className="ms-chip-edad"> · {edad}</span> : null}
+          </span>
+          <span className="ms-chip-c">
+            {c.codigo ? <b className="ms-cod">{c.codigo}</b> : null}
+            {c.complemento}
+          </span>
         </>
       )}
     </button>

@@ -470,9 +470,10 @@ test.describe("mesa de la colegiada", () => {
       });
       expect(medida.parte, `${w}: el calendario ocupa ≥ 80 %`).toBeGreaterThanOrEqual(0.8);
       expect(medida.cortados, `${w}: ningún día cortado`).toBe(0);
-      // Laptop ≈ 3 días, plegable o laptop con zoom ≈ 2, proyector ≈ 5.
-      const esperados: Record<number, number> = { 820: 2, 1100: 2, 1280: 3, 1440: 3, 1920: 5 };
-      expect(medida.completos, `${w}: días enteros`).toBeGreaterThanOrEqual(esperados[w] ?? 2);
+      // Pedido de Ángel (22-dic): menos días a la vez y columnas donde se lee cada procedimiento.
+      const esperados: Record<number, number> = { 820: 1, 1100: 1, 1280: 2, 1440: 2, 1920: 3 };
+      expect(medida.completos, `${w}: días enteros`).toBeGreaterThanOrEqual(esperados[w] ?? 1);
+      expect(medida.anchos[0], `${w}: cada turno mide 150 px o más`).toBeGreaterThanOrEqual(450);
       expect(medida.anchos, `${w}: todos los días miden igual`).toHaveLength(1);
       expect(medida.vertical, `${w}: la página no se desplaza a lo alto`).toBe(true);
       // Al desplazar de lado se detiene al inicio de un día: tampoco queda uno cortado.

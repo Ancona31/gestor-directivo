@@ -310,3 +310,21 @@ export async function abrirCola(page: Page, cola: "piso" | "externa" | "suspendi
   } else await page.locator(`[data-ms-pestana='${cola}']`).click();
   await quieto(page);
 }
+
+/** Semana en escritorio: cuántos días se ven enteros y cuántos cortados en el calendario. */
+export const diasALaVista = (page: Page) =>
+  page.evaluate(() => {
+    const l = document.querySelector<HTMLElement>("[data-ms-lienzo]")!;
+    const b = l.getBoundingClientRect();
+    // Lo que tapa la columna fija de salas (margen, columna y hueco).
+    const izq = document.querySelector(".ms-canal")!.getBoundingClientRect().right;
+    let enteros = 0;
+    let cortados = 0;
+    for (const d of document.querySelectorAll(".ms-dia[data-dia]")) {
+      const r = d.getBoundingClientRect();
+      const ve = Math.min(r.right, b.left + l.clientWidth) - Math.max(r.left, izq);
+      if (ve >= r.width - 1) enteros++;
+      else if (ve > 1) cortados++;
+    }
+    return { enteros, cortados };
+  });

@@ -25,7 +25,8 @@ export function Pistas() {
     };
     const mostrar = (el: HTMLElement) => {
       const texto = el.getAttribute("data-mesa-pista");
-      if (!texto) return;
+      // Arrastrando, lo dice la copia que sigue al puntero.
+      if (!texto || document.body.hasAttribute("data-ms-arrastrando")) return;
       b.textContent = texto;
       try {
         if (!b.matches(":popover-open")) b.showPopover();
