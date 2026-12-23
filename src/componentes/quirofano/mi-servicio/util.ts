@@ -5,6 +5,10 @@
 import { fechaCorta } from "@/lib/dominio/quirofano/dia";
 import { hayLugar } from "@/lib/dominio/quirofano/mesa/lleno";
 import type { Turno } from "@/lib/dominio/quirofano/mesa/tipos";
+import {
+  cirugiasDelDia,
+  cirugiasDelTurno,
+} from "@/lib/dominio/quirofano/mi-servicio/fuera-de-turno";
 import { porReimprimir, textoCambio } from "@/lib/dominio/quirofano/publicacion";
 import type {
   CirugiaMs,
@@ -48,33 +52,22 @@ export function libresDe(t: TurnoMs | undefined): number {
 }
 
 /** Cirugías vivas (con lugar) del servicio en el turno (lo prestado a otro no cuenta). */
-export const cirugiasDe = (t: TurnoMs | undefined): CirugiaMs[] =>
-  t
-    ? t.espacios
-        .filter((e) => !e.prestamo)
-        .map((e) => e.cirugia)
-        .filter((c): c is CirugiaMs => !!c)
-    : [];
+export const cirugiasDe = (t: TurnoMs | undefined): CirugiaMs[] => (t ? cirugiasDelTurno(t) : []);
 
-/** Resumen de un día: cirugías con lugar, operadas, libres (de hoy en adelante). */
+/** Resumen de un día: cirugías (también las de fuera de turno), operadas, libres (de hoy en adelante). */
 export function resumenDia(
-  turnos: Map<string, TurnoMs>,
-  salas: readonly { id: string }[],
+  l: LecturaMiServicio,
   fecha: string,
-  hoy: string,
 ): { cirugias: number; operadas: number; libres: number } {
-  let cirugias = 0;
-  let operadas = 0;
-  let libres = 0;
-  for (const s of salas)
-    for (const tn of TURNOS) {
-      const t = turnos.get(claveTurnoMs(s.id, fecha, tn));
-      const cs = cirugiasDe(t);
-      cirugias += cs.length;
-      operadas += cs.filter((c) => c.estadoChip === "operada").length;
-      if (fecha >= hoy) libres += libresDe(t);
-    }
-  return { cirugias, operadas, libres };
+  const cs = cirugiasDelDia(l, fecha);
+  return {
+    cirugias: cs.length,
+    operadas: cs.filter((c) => c.estadoChip === "operada").length,
+    libres:
+      fecha < l.hoy
+        ? 0
+        : l.turnos.filter((t) => t.fecha === fecha).reduce((n, t) => n + libresDe(t), 0),
+  };
 }
 
 /** «3 cirugías», «1 cirugía», «no abre». */

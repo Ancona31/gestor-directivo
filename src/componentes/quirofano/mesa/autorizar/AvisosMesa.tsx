@@ -3,18 +3,19 @@
 import { useState } from "react";
 import { Boton, Icono } from "@/componentes/ui";
 import type { AvisoMesa, LecturaMesa } from "@/lib/dominio/quirofano/mesa/tipos";
-import { fallaDeAccion, fallaDeAccionCallada } from "@/lib/navegacion/acciones";
-import {
-  leerAvisosMesaAccion,
-  marcarAvisosMesaAccion,
-} from "@/lib/servidor/quirofano/mesa/extemporanea";
-import { useLectura } from "./usar-lectura";
+import { fallaDeAccion } from "@/lib/navegacion/acciones";
+import { marcarAvisosMesaAccion } from "@/lib/servidor/quirofano/mesa/extemporanea";
+import { useAvisosMesa } from "./usar-avisos";
 import "./extemporanea.css";
 
 export interface PropsAvisosMesa {
   lectura: Pick<LecturaMesa, "generadoEn" | "porAutorizar">;
   /** «Ver»: abre la bandeja «Por autorizar» (moderador). */
   alAbrirBandeja?: () => void;
+  /** Los que ya leyó el servidor con la mesa. */
+  inicial?: AvisoMesa[];
+  /** Se está arrastrando una cirugía: nada entra ni sale hasta soltarla. */
+  quieto?: boolean;
 }
 
 /**
@@ -22,14 +23,14 @@ export interface PropsAvisosMesa {
  * pausado): al moderador, lo que un jefe pide después del cierre; a quien lo pidió, si se autorizó
  * o no (y por qué). «Listo» lo marca leído. Se vuelven a leer cuando la mesa se refresca.
  */
-export function AvisosMesa({ lectura, alAbrirBandeja }: PropsAvisosMesa) {
+export function AvisosMesa({ lectura, alAbrirBandeja, inicial, quieto }: PropsAvisosMesa) {
   const [quitados, setQuitados] = useState<string[]>([]);
-  const [leidos, recargar] = useLectura(
-    () => leerAvisosMesaAccion().catch(fallaDeAccionCallada),
-    true,
+  const [leidos, recargar] = useAvisosMesa(
+    inicial,
     `${lectura.generadoEn}|${lectura.porAutorizar}`,
+    quieto,
   );
-  const avisos: AvisoMesa[] = (leidos ?? []).filter(
+  const avisos: AvisoMesa[] = leidos.filter(
     // El de las 14:00 tiene su lugar propio, arriba de la mesa (AvisoOficial).
     (a) => a.tipo !== "mesa_oficial" && !quitados.includes(a.id),
   );

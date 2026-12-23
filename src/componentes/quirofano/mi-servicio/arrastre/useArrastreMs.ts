@@ -22,6 +22,7 @@
  */
 import { useEffect, useRef, useState, type RefObject } from "react";
 import type { ColaAcomodable } from "@/lib/dominio/quirofano/mi-servicio/cola";
+import { avanceDeOrilla } from "./orilla";
 
 /** Qué se arrastra: una cirugía de la cola (ref) o un chip ya programado. */
 export type OrigenArrastreMs =
@@ -121,6 +122,8 @@ export function useArrastreMs(op: OpcionesArrastreMs): ArrastreMs {
       ox: number;
       oy: number;
       cuadro: number;
+      /** Cuándo fue el cuadro anterior (null: aún no hay). */
+      cuadroEn: number | null;
       marcado: HTMLElement | null;
       cajon: HTMLElement | null;
       salio: boolean;
@@ -246,7 +249,23 @@ export function useArrastreMs(op: OpcionesArrastreMs): ArrastreMs {
       estadoCopia(ev.mensaje, !ev.ok);
     };
 
-    const autoDesplazar = (x: number, y: number) => {
+    /** Lo que sobró del último cuadro en cada caja (menos de un píxel). */
+    const restos = {
+      scrollLeft: new WeakMap<Element, number>(),
+      scrollTop: new WeakMap<Element, number>(),
+    };
+    /** Avanza una caja `v` píxeles por cada cuadro de 60 Hz que haya pasado. */
+    const avanzar = (
+      el: HTMLElement,
+      eje: "scrollLeft" | "scrollTop",
+      v: number,
+      pasaron: number,
+    ) => {
+      const a = avanceDeOrilla(v, pasaron, restos[eje].get(el) ?? 0);
+      restos[eje].set(el, a.resto);
+      if (a.px) el[eje] += a.px;
+    };
+    const autoDesplazar = (x: number, y: number, pasaron: number) => {
       let movio = false;
       document.querySelectorAll<HTMLElement>("[data-ms-desplaza]").forEach((el) => {
         const b = el.getBoundingClientRect();
@@ -255,18 +274,18 @@ export function useArrastreMs(op: OpcionesArrastreMs): ArrastreMs {
         const t0 = el.scrollTop;
         const fija = parseFloat(getComputedStyle(el).getPropertyValue("--ms-fija")) || 0;
         const B = 56;
+        let vx = 0;
+        let vy = 0;
         if (el.scrollWidth > el.clientWidth + 1) {
-          if (x < b.left + fija + B)
-            el.scrollLeft -= Math.min(22, Math.ceil((b.left + fija + B - x) / 4));
-          else if (x > b.right - B)
-            el.scrollLeft += Math.min(22, Math.ceil((x - (b.right - B)) / 4));
+          if (x < b.left + fija + B) vx = -Math.min(22, Math.ceil((b.left + fija + B - x) / 4));
+          else if (x > b.right - B) vx = Math.min(22, Math.ceil((x - (b.right - B)) / 4));
         }
         if (el.scrollHeight > el.clientHeight + 1) {
-          if (y < b.top + 48 && y > b.top - 24)
-            el.scrollTop -= Math.min(18, Math.ceil((b.top + 48 - y) / 5));
-          else if (y > b.bottom - 40)
-            el.scrollTop += Math.min(18, Math.ceil((y - (b.bottom - 40)) / 5));
+          if (y < b.top + 48 && y > b.top - 24) vy = -Math.min(18, Math.ceil((b.top + 48 - y) / 5));
+          else if (y > b.bottom - 40) vy = Math.min(18, Math.ceil((y - (b.bottom - 40)) / 5));
         }
+        avanzar(el, "scrollLeft", vx, pasaron);
+        avanzar(el, "scrollTop", vy, pasaron);
         if (el.scrollLeft !== l0 || el.scrollTop !== t0) movio = true;
       });
       // Acomodando la cola en una hoja: la hoja se desplaza al llegar a su borde.
@@ -274,17 +293,19 @@ export function useArrastreMs(op: OpcionesArrastreMs): ArrastreMs {
       if (hoja) {
         const b = hoja.getBoundingClientRect();
         const t0 = hoja.scrollTop;
-        if (y < b.top + 36) hoja.scrollTop -= 8;
-        else if (y > b.bottom - 36) hoja.scrollTop += 8;
+        const v = y < b.top + 36 ? -8 : y > b.bottom - 36 ? 8 : 0;
+        avanzar(hoja, "scrollTop", v, pasaron);
         if (hoja.scrollTop !== t0) movio = true;
       }
       return movio;
     };
 
-    const bucle = () => {
+    const bucle = (ahora: number) => {
       if (!e?.activo) return;
+      const pasaron = e.cuadroEn === null ? 0 : ahora - e.cuadroEn;
+      e.cuadroEn = ahora;
       // Sobre un día o una flecha no se desplaza: ya se está eligiendo a dónde ir.
-      if (!e.sobre && autoDesplazar(e.lx, e.ly)) mover(e.lx, e.ly);
+      if (!e.sobre && autoDesplazar(e.lx, e.ly, pasaron)) mover(e.lx, e.ly);
       e.cuadro = requestAnimationFrame(bucle);
     };
 
@@ -390,6 +411,7 @@ export function useArrastreMs(op: OpcionesArrastreMs): ArrastreMs {
         ox: 0,
         oy: 0,
         cuadro: 0,
+        cuadroEn: null,
         marcado: null,
         cajon: el.closest<HTMLElement>("[data-ms-cajon]"),
         salio: false,

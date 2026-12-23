@@ -4,9 +4,14 @@ import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode }
 import { abrevTurno, rotuloTurno } from "@/lib/dominio/quirofano/mesa/horario";
 import { hhmm } from "@/lib/dominio/quirofano/mesa/cadena";
 import type { Turno } from "@/lib/dominio/quirofano/mesa/tipos";
+import {
+  cirugiasFueraDeTurno,
+  FUERA_DE_TURNO,
+} from "@/lib/dominio/quirofano/mi-servicio/fuera-de-turno";
 import { diaCortoTitulo, fechaTitulo, jornadaDeFecha, plural } from "../mesa/util";
 import { useMiServicio } from "./contexto";
 import { FranjaColegiada } from "./FranjaColegiada";
+import { FueraDeTurnoMs } from "./FueraDeTurnoMs";
 import { EtiquetaOfrecido } from "./prestamos/Etiquetas";
 import { TurnoMs } from "./TurnoMs";
 import {
@@ -33,7 +38,8 @@ const diasALaVista = (ancho: number) => (ancho < 1200 ? 3 : 5);
  * Semana (por defecto): una tarjeta por día (L–D, todas de la misma medida: días enteros a la vista,
  * unos tres en laptop y cinco en proyector, y los demás de lado dentro del calendario; abre en hoy o
  * en el día elegido) y, por sala propia, sus turnos en renglones (cada
- * espacio un renglón, igual en todos los días: nada se encima). Debajo, la franja «En la colegiada»
+ * espacio un renglón, igual en todos los días: nada se encima). Debajo, «Fuera de turno» (solo si hay
+ * alguna) y la franja «En la colegiada»
  * en lectura. Encabezados de día y columna de salas fijos al desplazar.
  */
 export function VistaSemanaMs({ senalHoy }: { senalHoy: number }) {
@@ -141,6 +147,26 @@ export function VistaSemanaMs({ senalHoy }: { senalHoy: number }) {
       fila += renglones + (conNr ? 1 : 0);
     }
   }
+  // Solo si hay alguna: lo que no tiene un turno abierto donde pintarse.
+  const fuera = cirugiasFueraDeTurno(l);
+  if (fuera.length) {
+    const filaFuera = fila++;
+    celdas.push(
+      <div key="fu" className="ms-rl" data-ms-fuera-titulo style={en(1, filaFuera)}>
+        <b>{FUERA_DE_TURNO}</b>
+      </div>,
+    );
+    dias.forEach((f, k) =>
+      celdas.push(
+        <FueraDeTurnoMs
+          key={`fu-${f}`}
+          cirugias={fuera.filter((c) => c.fecha === f)}
+          fecha={f}
+          estilo={en(2 + k, filaFuera)}
+        />,
+      ),
+    );
+  }
   const filaFranja = fila++;
   celdas.push(
     <div key="fr" className="ms-rl" data-ms-franja-titulo style={en(1, filaFranja)}>
@@ -161,7 +187,7 @@ export function VistaSemanaMs({ senalHoy }: { senalHoy: number }) {
   dias.forEach((f, k) => {
     const hoy = f === m.hoy;
     const festivo = l.festivos[f] ?? null;
-    const r = resumenDia(m.turnos, salas, f, m.hoy);
+    const r = resumenDia(l, f);
     fondos.push(
       <div
         key={`d-${f}`}

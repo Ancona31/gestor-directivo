@@ -119,13 +119,32 @@ test("Arrastrar a la orilla desplaza el calendario", async ({ page }) => {
   await page.mouse.down();
   await page.mouse.move(a.x + 60, a.y + 26, { steps: 4 });
   await page.mouse.move(l.x + l.width - 12, a.y + 26, { steps: 10 });
-  await expect
-    .poll(() => lienzo(page).evaluate((el) => el.scrollLeft), { timeout: 10_000 })
-    .toBeGreaterThan(500);
-  // Ya se ve el jueves: se suelta ahí.
+  await page.waitForFunction(
+    () => document.querySelector("[data-ms-lienzo]")!.scrollLeft > 500,
+    undefined,
+    { timeout: 10_000 },
+  );
+  // Junto a la orilla el calendario no se detiene: como una persona, primero se sale de ella y, si el
+  // jueves ya se pasó de largo, se regresa por la otra. Con el calendario quieto se mide y se suelta.
   const k = clave(e.sala1, e.dia(3), "matutino", 1);
-  const b = await cajaVisible(espacio(page, k));
+  const jueves = espacio(page, k);
+  const fija = await page.locator(".ms-canal").evaluate((el) => el.getBoundingClientRect().right);
+  await expect(async () => {
+    await page.mouse.move(l.x + l.width / 2, a.y + 26, { steps: 4 });
+    const x0 = await lienzo(page).evaluate((el) => el.scrollLeft);
+    await page.waitForTimeout(100);
+    expect(await lienzo(page).evaluate((el) => el.scrollLeft)).toBe(x0);
+    const b = await cajaVisible(jueves);
+    const centro = b.x + b.width / 2;
+    // Lejos de las dos orillas (56 px): llevarlo ahí ya no desplaza nada.
+    const falta = centro < fija + 60 ? -1 : centro > l.x + l.width - 60 ? 1 : 0;
+    if (falta)
+      await page.mouse.move(falta < 0 ? fija + 12 : l.x + l.width - 12, a.y + 26, { steps: 4 });
+    expect(falta).toBe(0);
+  }).toPass({ timeout: 20_000, intervals: [100] });
+  const b = await cajaVisible(jueves);
   await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 8 });
+  await expect(jueves).toHaveAttribute("data-ms-encima", "ok");
   await page.mouse.up();
   await expect(
     page.locator(`[data-ms-turno='${e.sala1}|${e.dia(3)}|matutino'] [data-ms-chip]`),

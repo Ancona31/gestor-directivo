@@ -19,6 +19,7 @@ import { ETIQUETA_TIEMPO_SALA } from "@/lib/dominio/quirofano/tiempo-sala";
 import { hhmm } from "@/lib/dominio/quirofano/mesa/cadena";
 import { armarEspacios, filasDeTurno } from "@/lib/dominio/quirofano/mesa/espacios";
 import type {
+  AvisoMesa,
   BandejaMesa,
   CirugiaMesa,
   DiaMes,
@@ -101,6 +102,8 @@ export interface PropsMesa {
   dia?: string;
   /** Lo que espera a quien mira (Me piden, propuestas, por autorizar). */
   bandeja?: BandejaMesa;
+  /** Los avisos sin leer, leídos con la mesa (llegar después movería el calendario). */
+  avisos?: AvisoMesa[];
   /** La vista Mes: los días del mes y su primer día. */
   mes?: DiaMes[] | null;
   mesInicio?: string;
@@ -170,6 +173,7 @@ export function Mesa(props: PropsMesa) {
         <MesaTelefono
           lectura={props.lectura}
           cola={props.cola}
+          avisos={props.avisos}
           zona={props.zona ?? null}
           inicio={props.dentroDeLaApp ? undefined : props.inicioBarra}
           vista={vistaDeLaDireccion(props.vista, ruta)}
@@ -191,6 +195,7 @@ function MesaEscritorio({
   vista: vistaInicial,
   dia: diaInicial,
   bandeja = BANDEJA_VACIA,
+  avisos,
   mes = null,
   mesInicio,
   hoy: hoyDado,
@@ -786,9 +791,18 @@ function MesaEscritorio({
             </>
           }
         />
-        {moderador ? <AvisoOficial clave={lectura.generadoEn} zona={zona} /> : null}
+        {moderador ? (
+          <AvisoOficial
+            clave={lectura.generadoEn}
+            zona={zona}
+            inicial={avisos}
+            quieto={!!arrastrada}
+          />
+        ) : null}
         <AvisosMesa
           lectura={lectura}
+          inicial={avisos}
+          quieto={!!arrastrada}
           alAbrirBandeja={
             moderador
               ? () => {

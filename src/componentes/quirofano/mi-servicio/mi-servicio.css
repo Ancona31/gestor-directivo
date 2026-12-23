@@ -764,6 +764,19 @@ body[data-ms-arrastrando] {
 .ms-rej[data-grande] .ms-fr-cel {
   padding: 10px 12px 0 0;
 }
+/* Fuera de turno: los mismos chips, sin renglones de turno. */
+.ms-fuera {
+  z-index: 1;
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+  padding-top: 8px;
+}
+.ms-rej[data-grande] .ms-fuera {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  padding: 10px 12px 0 0;
+}
 .ms-fr {
   display: flex;
   flex-direction: column;

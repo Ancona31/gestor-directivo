@@ -217,8 +217,11 @@ test.describe("Tablero del jefe (1280)", () => {
     await panel.getByRole("button", { name: "Otro" }).click();
     await panel.locator("[data-motivo-otro]").fill("Lo valorará otro servicio");
     await panel.locator("[data-confirmar-retiro]").click();
+    // Al tomarla se guarda la cola y su renglón ya no se ve: se espera el retiro mismo y, con la cola
+    // abierta otra vez (vuelve sola), que ya no esté.
+    await expect.poll(() => retiro(cb)).toBe("Lo valorará otro servicio|cancelada");
+    await expect(page.locator("[data-ms-cajon]")).toHaveAttribute("data-abierto");
     await expect(filaDeCola(page, cb)).toHaveCount(0);
-    expect(retiro(cb)).toBe("Lo valorará otro servicio|cancelada");
     expect(
       psql(`select p.tipo from public.solicitudes_externa se
               join public.personal p on p.id = se.retirada_por

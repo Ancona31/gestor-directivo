@@ -4,10 +4,15 @@ import type { CSSProperties, ReactNode } from "react";
 import { Icono } from "@/componentes/ui";
 import { hhmm } from "@/lib/dominio/quirofano/mesa/cadena";
 import { rotuloTurno } from "@/lib/dominio/quirofano/mesa/horario";
+import {
+  cirugiasFueraDeTurno,
+  FUERA_DE_TURNO,
+} from "@/lib/dominio/quirofano/mi-servicio/fuera-de-turno";
 import { diaCortoTitulo, fechaTitulo, jornadaDeFecha, plural } from "../mesa/util";
 import { useMiServicio } from "./contexto";
 import { CambiosDelDiaMs, EstadoDelDia, HojaDelDiaMs, HojasQuirurgicasMs } from "./DiaPublicacion";
 import { FranjaColegiada } from "./FranjaColegiada";
+import { FueraDeTurnoMs } from "./FueraDeTurnoMs";
 import { EtiquetaOfrecido } from "./prestamos/Etiquetas";
 import { TurnoMs } from "./TurnoMs";
 import { TURNOS, claveTurnoMs, libresDe, renglonesDeTurno, resumenDia, textoSalaDia } from "./util";
@@ -22,7 +27,7 @@ const en = (col: number | string, fila: number | string): CSSProperties => ({
  * Publicada —lo publica la colegiada al liberar la programación oficial—, «Hoja del día» y «Hojas
  * quirúrgicas») y la rejilla: los turnos que abre
  * el día en columnas (divididos por una línea) y una tarjeta por sala propia; el chip grande lleva nombre, edad, código,
- * procedimiento y lo que falta. Abajo, «En la colegiada» en lectura.
+ * procedimiento y lo que falta. Abajo, «Fuera de turno» (solo si hay alguna) y «En la colegiada» en lectura.
  */
 export function VistaDiaMs() {
   const m = useMiServicio();
@@ -38,7 +43,7 @@ export function VistaDiaMs() {
   const publicada = l.publicados[f] ?? null;
   const publicacion = l.publicaciones?.[f] ?? null;
   const pasado = f < m.hoy;
-  const r = resumenDia(m.turnos, salas, f, m.hoy);
+  const r = resumenDia(l, f);
 
   const celdas: ReactNode[] = [
     <div
@@ -127,6 +132,22 @@ export function VistaDiaMs() {
     // El renglón de abajo y uno más: la separación con la siguiente sala.
     fila += alto + 2;
   }
+  const fuera = cirugiasFueraDeTurno(l, f);
+  if (fuera.length) {
+    celdas.push(
+      <div key="fu" className="ms-rl" data-ms-fuera-titulo style={en(1, fila)}>
+        <b>{FUERA_DE_TURNO}</b>
+      </div>,
+      <FueraDeTurnoMs
+        key="fu-c"
+        cirugias={fuera}
+        fecha={f}
+        grande
+        estilo={en(`2 / span ${cols.length}`, fila)}
+      />,
+    );
+    fila++;
+  }
   const franja = l.franjaColegiada.filter((c) => c.fecha === f);
   if (franja.length) {
     celdas.push(
@@ -149,7 +170,7 @@ export function VistaDiaMs() {
     <div className="ms-dia-v" data-ms-rejilla="dia">
       <div className="ms-dias" role="group" aria-label="Días de la semana">
         {l.dias.map((d) => {
-          const x = resumenDia(m.turnos, salas, d, m.hoy);
+          const x = resumenDia(l, d);
           return (
             <button
               key={d}

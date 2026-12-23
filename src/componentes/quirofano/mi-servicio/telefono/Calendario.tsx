@@ -7,6 +7,11 @@ import { rotuloTurno, TURNOS } from "@/lib/dominio/quirofano/mesa/horario";
 import type { Turno } from "@/lib/dominio/quirofano/mesa/tipos";
 import { textoMarca } from "@/lib/dominio/quirofano/mi-servicio/fechas";
 import { claveDestino } from "@/lib/dominio/quirofano/mi-servicio/filas";
+import {
+  cirugiasDelDia,
+  cirugiasFueraDeTurno,
+  FUERA_DE_TURNO,
+} from "@/lib/dominio/quirofano/mi-servicio/fuera-de-turno";
 import type {
   CirugiaMs,
   ColegiadaMs,
@@ -32,14 +37,7 @@ import { EtiquetaOfrecido } from "../prestamos/Etiquetas";
 import { MarcaMaterial, textoDeMarca } from "@/componentes/material";
 import { marcaMaterial } from "../marcaMaterial";
 import { cambioTrasPublicar } from "../util";
-import {
-  cirugiasDelDia,
-  diaCorto,
-  plural,
-  salaAbreElDia,
-  turnoDeProgramacion,
-  turnosALaVista,
-} from "./logica";
+import { diaCorto, plural, salaAbreElDia, turnoDeProgramacion, turnosALaVista } from "./logica";
 import { etiquetaChip, type PropsInteraccion } from "./Vistas";
 
 /**
@@ -302,33 +300,38 @@ const turnoSuelto = (t: { turno: Turno; jornada: TurnoMs["jornada"] }) =>
 const lugaresDe = (l: LecturaMiServicio, f: (t: TurnoMs) => boolean) =>
   l.turnos.filter(f).reduce((n, t) => n + lugaresDeTurno(t, t.fecha < l.hoy), 0);
 
-/** Cirugías sin turno (de antes de los bloques): su propia franja. */
+/** Cirugías sin un turno abierto donde pintarse: su propia franja. */
 function grupoFuera(
   lista: CirugiaMs[],
+  deColegiada: ColegiadaMs[],
   columnas: ColumnaCal[],
-  columnaDe: (c: CirugiaMs) => string,
+  columnaDe: (c: CirugiaMs | ColegiadaMs) => string,
   p: PropsCalendarioMs,
   corto: boolean,
 ): GrupoCal[] {
-  if (!lista.length) return [];
+  const sinTurno = deColegiada.filter((c) => c.turno === null);
+  if (!lista.length && !sinTurno.length) return [];
   const claves = columnas.map((c) => c.clave);
-  const en = (c: CirugiaMs) => Math.max(0, claves.indexOf(columnaDe(c)));
+  const en = (c: CirugiaMs | ColegiadaMs) => Math.max(0, claves.indexOf(columnaDe(c)));
   return [
     {
       clave: "fuera",
-      titulo: "Fuera de turno",
+      titulo: FUERA_DE_TURNO,
       filas: [
         {
           clave: "fuera",
           turno: null,
           rotulo: "",
           celdas: claves.map((k, i) => {
-            const suyas = lista.filter((c) => en(c) === i);
-            return suyas.length
+            const piezas = [
+              ...lista.filter((c) => en(c) === i).map((c) => tarjetaMs(c, p, { corto })),
+              ...sinTurno.filter((c) => en(c) === i).map((c) => tarjetaColegiada(c, p, corto)),
+            ];
+            return piezas.length
               ? {
                   clave: `fuera|${k}`,
                   abierto: true,
-                  piezas: suyas.map((c) => tarjetaMs(c, p, { corto })),
+                  piezas,
                 }
               : null;
           }),
@@ -345,7 +348,7 @@ export function calendarioDelDia(
   const l = p.lectura;
   const salas = l.salas.filter((s) => salaAbreElDia(l, s.id, dia));
   const deColegiada = l.franjaColegiada.filter((c) => c.fecha === dia);
-  const fuera = l.fueraDeTurno.filter((c) => c.fecha === dia);
+  const fuera = cirugiasFueraDeTurno(l, dia);
   const columnas: ColumnaCal[] = salas.map((s) => {
     const n = lugaresDe(l, (t) => t.salaId === s.id && t.fecha === dia);
     return {
@@ -396,7 +399,17 @@ export function calendarioDelDia(
   }));
   return {
     columnas,
-    grupos: [{ clave: "dia", filas }, ...grupoFuera(fuera, columnas, (c) => c.salaId, p, false)],
+    grupos: [
+      { clave: "dia", filas },
+      ...grupoFuera(
+        fuera,
+        deColegiada,
+        columnas,
+        (c) => ("salaId" in c ? c.salaId : "colegiada"),
+        p,
+        false,
+      ),
+    ],
   };
 }
 
@@ -441,7 +454,7 @@ export function calendarioDeSemana(
       })),
     };
   });
-  if (l.franjaColegiada.length)
+  if (l.franjaColegiada.some((c) => c.turno))
     grupos.push({
       clave: "colegiada",
       titulo: "En la colegiada",
@@ -464,7 +477,10 @@ export function calendarioDeSemana(
     });
   return {
     columnas,
-    grupos: [...grupos, ...grupoFuera(l.fueraDeTurno, columnas, (c) => c.fecha, p, true)],
+    grupos: [
+      ...grupos,
+      ...grupoFuera(cirugiasFueraDeTurno(l), l.franjaColegiada, columnas, (c) => c.fecha, p, true),
+    ],
   };
 }
 
@@ -475,7 +491,6 @@ export function tarjetasDelDia(p: PropsCalendarioMs, dia: string): TarjetaCal[] 
   return [
     ...cirugiasDelDia(l, dia),
     ...l.turnos.filter((t) => t.fecha === dia).flatMap((t) => t.noRealizadas),
-    ...l.fueraDeTurno.filter((c) => c.fecha === dia),
   ]
     .sort((a, b) => a.inicioMin - b.inicioMin || sala(a.salaId).localeCompare(sala(b.salaId)))
     .map((c) =>
