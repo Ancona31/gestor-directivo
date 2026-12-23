@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useEsTelefono } from "@/componentes/quirofano";
 import { Pantalla } from "@/componentes/ui";
 import { PASOS_SOLICITUD, type PasoSolicitud } from "@/lib/dominio/quirofano/solicitud-externa";
 import type { VigenciasMeses } from "@/lib/dominio/quirofano/vigencias";
@@ -19,13 +20,14 @@ export function PantallaSolicitud(props: {
   puedeEnviar: boolean;
 }) {
   const [paso, setPaso] = useState<PasoSolicitud>(0);
+  const telefono = useEsTelefono();
   const irA = (p: PasoSolicitud) => {
     setPaso(p);
     window.scrollTo({ top: 0, behavior: "instant" });
   };
   return (
     <Pantalla
-      titulo={TITULO_SOLICITUD}
+      titulo={telefono ? "Solicitar cirugía" : TITULO_SOLICITUD}
       subtitulo={
         <span className="max-md:hidden">
           Manda a un paciente a la cola de programación. Solo con el protocolo completo y vigente.

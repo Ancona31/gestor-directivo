@@ -15,6 +15,7 @@ import "./formulario.css";
  */
 export function BarraFormulario({
   faltas,
+  donde,
   children,
   etiqueta,
   etiquetaTelefono,
@@ -28,6 +29,8 @@ export function BarraFormulario({
 }: {
   /** Teléfono: lo que falta de lo que se ve (la urgencia pide primero al paciente). */
   faltas: readonly string[];
+  /** El paso en que están, si no es el que se ve. */
+  donde?: string;
   /** Escritorio: la cuenta de lo que falta. */
   children: ReactNode;
   etiqueta: string;
@@ -41,7 +44,7 @@ export function BarraFormulario({
   /** Solo en el teléfono, arriba del botón (p. ej. el error al guardar). */
   aviso?: ReactNode;
 }) {
-  const falta = textoFaltas(faltas);
+  const falta = textoFaltas(faltas, donde);
   // Su alto cambia con lo que falta: lo que se enfoca se detiene justo encima (formulario.css).
   const barra = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -77,7 +80,7 @@ export function BarraFormulario({
         disabled={deshabilitado}
         cargando={cargando}
         textoCargando={textoCargando}
-        className={clases("bf-boton", falta && "bf-falta")}
+        className={clases("bf-boton", falta && "bf-falta", faltas.length > 4 && "bf-largo")}
         {...datosBoton}
       >
         <span className="max-md:hidden">{etiqueta}</span>

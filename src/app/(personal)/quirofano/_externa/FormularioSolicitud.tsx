@@ -139,8 +139,10 @@ export function FormularioSolicitud({
   const raiz = useRef<HTMLDivElement>(null);
   const porPaso = useMemo(() => faltasPorPaso(f, hoy, vigencias), [f, hoy, vigencias]);
   const faltas = useMemo(() => porPaso.map((x) => x.aviso), [porPaso]);
-  // Teléfono: cada paso pide lo suyo; el último, todo lo que quede.
-  const delPaso = porPaso.filter((x) => (paso === 2 ? true : x.paso === paso));
+  // Teléfono: cada paso pide lo suyo; el último, además, lo que se haya quedado en otro.
+  const propias = porPaso.filter((x) => x.paso === paso);
+  const otroPaso = paso === 2 && !propias.length ? porPaso[0]?.paso : undefined;
+  const delPaso = otroPaso === undefined ? propias : porPaso.filter((x) => x.paso === otroPaso);
   const anio = Number(hoy.slice(0, 4));
 
   function cambiar(cambio: (x: FormularioExterna) => FormularioExterna) {
@@ -736,6 +738,7 @@ export function FormularioSolicitud({
 
       <BarraFormulario
         faltas={delPaso.map((x) => x.corto)}
+        donde={otroPaso === undefined ? undefined : PASOS_SOLICITUD[otroPaso]}
         etiqueta="Enviar a la cola"
         etiquetaTelefono={paso < 2 ? "Seguir" : "Enviar a la cola"}
         variante="primario"

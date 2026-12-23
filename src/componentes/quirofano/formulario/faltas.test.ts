@@ -10,6 +10,9 @@ describe("lo que dice el botón del formulario", () => {
       "Falta: cirugía, motivo y cirujano",
     );
   });
+  it("dice en qué paso se quedó", () => {
+    expect(textoFaltas(["lado"], "Cirugía")).toBe("Falta en Cirugía: lado");
+  });
   it("usa «e» antes de i", () => {
     expect(textoFaltas(["prioridad", "incapacidad"])).toBe("Falta: prioridad e incapacidad");
   });

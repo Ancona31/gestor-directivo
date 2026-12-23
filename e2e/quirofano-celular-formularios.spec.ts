@@ -369,8 +369,15 @@ test("solicitar cirugía: tres pasos, un botón que dice qué falta y «‹» re
     const labs = page.locator('[data-punto="laboratorios"]');
     await labs.getByRole("button", { name: "Hoy" }).click();
     await expect(labs).toContainText("vigente hasta");
-    await expect(boton).toHaveText(/Falta: diagnóstico, .+, preoperatoria y preanestésica$/);
+    await expect(boton).toHaveText(/Falta: preoperatoria y preanestésica$/);
     await medir("solicitar-protocolo");
+    for (const k of ["vpo", "vpa"])
+      await page.locator(`[data-punto="${k}"]`).getByRole("button", { name: "Ayer" }).click();
+    // Con el protocolo completo dice lo que se quedó atrás y, al tocarlo, lleva ahí.
+    await expect(boton).toHaveText(/Falta en Cirugía: diagnóstico, operación, .+$/);
+    await boton.click();
+    await expect(page.locator('[data-paso="1"]')).toHaveAttribute("aria-current", "step");
+    await page.locator('[data-paso="2"]').click();
     await labs.locator("[data-adjuntar]").click();
     await page.waitForTimeout(400);
     await medir("solicitar-adjuntar", { selector: "dialog[open]" });

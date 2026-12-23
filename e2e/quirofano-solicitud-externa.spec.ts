@@ -183,7 +183,10 @@ for (const tamano of [
       }
       await expect(page).toHaveURL(/\/quirofano\/solicitar$/);
       await expect(
-        page.getByRole("heading", { level: 1, name: "Solicitud de consulta externa" }),
+        page.getByRole("heading", {
+          level: 1,
+          name: tamano.telefono ? "Solicitar cirugía" : "Solicitud de consulta externa",
+        }),
       ).toBeVisible();
       await expect(page.locator("[data-mensaje-archivos]")).toHaveText(
         "Se recomienda ampliamente subir el documento o una captura para corroborar el protocolo si hiciera falta.",
