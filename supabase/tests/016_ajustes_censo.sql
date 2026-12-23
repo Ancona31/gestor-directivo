@@ -393,11 +393,12 @@ begin
     'el reingreso avanzó el rol (tras M3 → M2, con M1 ausente)';
 end $$;
 
--- El jefe reasigna sin mover el rol; nadie más
+-- El jefe reasigna sin mover el rol; nadie más cambia a uno ya puesto (1243: vacío sí se elige)
 do $$
 begin
   assert pg_temp.error_de(format('select app.fn_reasignar_medico_tratante(%L, %L)', pg_temp.k('e_ana'),
-    '00000000-0000-0000-0000-000000000103')) like '42501:%', 'el residente no reasigna';
+    '00000000-0000-0000-0000-000000000103')) = 'P0001: Ya tiene médico tratante: solo el jefe puede cambiarlo',
+    'el residente no reasigna';
 end $$;
 select pg_temp.como('00000000-0000-0000-0000-0000000000f1');
 do $$

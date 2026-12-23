@@ -283,7 +283,7 @@ select jsonb_build_object(
              'mayor', pg_temp.cirugia_hb_control(c),
              'sangrado_ml', c.sangrado_ml, 'sangrado', c.sangrado, 'paciente_estable', c.paciente_estable,
              'entrada_quirofano', c.entrada_quirofano, 'salida_quirofano', c.salida_quirofano,
-             'cirujano', (select m.nombre_completo from public.personal m where m.id = c.cerrada_por),
+             'cirujano', (select m.nombre_completo from public.personal m where m.id = c.cirujano_id),
              'salida', (select jsonb_build_object('salida', so.salida, 'motivo', so.motivo, 'creado_en', so.creado_en)
                           from public.salidas_operado so where so.cirugia_id = c.id
                          order by so.secuencia desc limit 1))
@@ -328,7 +328,7 @@ select jsonb_build_object(
                                          c.procedimiento_planeado_texto),
                'fue_la_planeada', c.fue_la_planeada, 'sangrado_ml', c.sangrado_ml,
                'paciente_estable', c.paciente_estable,
-               'cirujano', (select m.nombre_completo from public.personal m where m.id = c.cerrada_por)))
+               'cirujano', (select m.nombre_completo from public.personal m where m.id = c.cirujano_id)))
              order by c.entrada_quirofano)
         from public.cirugias c join act e on e.id = c.estancia_id
        where c.estado = 'realizada'
@@ -1217,11 +1217,11 @@ begin
 
   e6 := pg_temp.ingresar('Seis A', '9930700006', null, 'S72.1', '{}', true, interval '70 hours');
   insert into public.cirugias (unidad_id, servicio_id, paciente_id, estancia_id, origen, solicitada_en, diagnostico_cie10,
-                               procedimiento_planeado_id, procedimiento_realizado_id, estado, cerrada_en, cerrada_por,
+                               procedimiento_planeado_id, procedimiento_realizado_id, estado, cerrada_en, cerrada_por, cirujano_id,
                                fue_la_planeada, sangrado, sangrado_ml, paciente_estable, entrada_quirofano, salida_quirofano,
                                modalidad)
   select e.unidad_id, e.servicio_id, e.paciente_id, e.id, 'piso', now() - interval '60 hours', e.diagnostico_cie10,
-         p.id, p.id, 'realizada', now() - interval '20 hours', '00000000-0000-0000-0000-0000000230e1',
+         p.id, p.id, 'realizada', now() - interval '20 hours', '00000000-0000-0000-0000-0000000230e1', '00000000-0000-0000-0000-0000000230e1',
          true, 'moderado', 300, true, now() - interval '23 hours', now() - interval '21 hours', 'hospitalizacion'
     from public.estancias e cross join public.cat_procedimientos p
    where e.id = e6 and p.servicio_id = e.servicio_id;

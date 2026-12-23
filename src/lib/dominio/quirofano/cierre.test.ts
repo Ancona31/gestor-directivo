@@ -69,6 +69,7 @@ describe("formulario de cierre", () => {
       "cirugía realizada",
       "complicaciones",
       "sangrado",
+      "quién operó",
       "tipo de herida",
     ]);
   });
@@ -112,6 +113,18 @@ describe("formulario de cierre", () => {
       "material usado",
     ]);
     expect(faltan({ ...e, salida: e.entrada })).toEqual(["horas"]);
+    // 1241: quién operó es obligatorio; suspender o cancelar no lo pide.
+    expect(faltan({ ...e, cirujanoId: null })).toEqual(["quién operó"]);
+    expect(textoFalta({ ...e, cirujanoId: null })).toBe("Falta: Quién operó");
+    expect(
+      faltan({
+        ...e,
+        cirujanoId: null,
+        realizada: false,
+        tipo: "suspendida",
+        causa: "falta_insumos",
+      }),
+    ).toEqual([]);
   });
 
   it("no realizada: suspendida o cancelada y su causa de la lista de su tipo", () => {

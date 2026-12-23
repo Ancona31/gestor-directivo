@@ -189,9 +189,9 @@ values ('00000000-0000-0000-0000-00000000aa01', '00000000-0000-0000-0000-0000000
        ('00000000-0000-0000-0000-00000000aa02', '00000000-0000-0000-0000-0000000000a1',
         '00000000-0000-0000-0000-0000000000b1', '3000000002', '1M1960OR', 'Paciente Suplido', 'M');
 insert into public.cirugias (id, unidad_id, servicio_id, paciente_id, origen, estado, procedimiento_planeado_id,
-                             cerrada_por, entrada_quirofano, salida_quirofano, sangrado_ml, diagnostico_cie10)
+                             cerrada_por, cirujano_id, entrada_quirofano, salida_quirofano, sangrado_ml, diagnostico_cie10)
 select x.id, '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1', x.paciente, 'urgencia',
-       'realizada', (select id from public.cat_procedimientos where servicio_id = '00000000-0000-0000-0000-0000000000b1' and nombre = x.proc), x.cirujano,
+       'realizada', (select id from public.cat_procedimientos where servicio_id = '00000000-0000-0000-0000-0000000000b1' and nombre = x.proc), x.cirujano, x.cirujano,
        app.guardia_desde() + (now() - app.guardia_desde()) / 3, app.guardia_desde() + (now() - app.guardia_desde()) * 2 / 3,
        x.sangrado, x.cie10
   from (values ('00000000-0000-0000-0000-00000000cc01'::uuid, '00000000-0000-0000-0000-00000000aa01'::uuid,

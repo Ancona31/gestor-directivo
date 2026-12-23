@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { haySupabase, ipDePrueba, motivoSinSupabase } from "./apoyo/supabase";
+import { esperarHidratacion } from "./apoyo/reposo";
 import {
   cirugiaMayorMarcada,
   entrarComoResidente,
@@ -20,6 +21,7 @@ import {
  *   urgencias 10 toques / 1 escrito con foto (el Sí/No del material, 0968) · posquirúrgico 11 · con suplencia 13 (la cirugía
  *   mayor Sí/No la marca el médico: entrevista 3) ·
  *   de otro servicio 9 / 1 escrito con "Ir al resumen" · completar protocolo 7.
+ * Si quien operó no puede ser tratante (el jefe), el posquirúrgico pide elegirlo: un toque más (12).
  * El estudio de imagen (1129) es un paso obligatorio: aquí se contesta por su camino más corto
  * («No aplica», un toque; el resultado posquirúrgico «Aún no hay», otro); las fotos se prueban
  * en estudio-de-imagen.spec.ts.
@@ -212,6 +214,99 @@ test("posquirúrgico de una cirugía registrada: 11 toques; cirugía mayor Sí/N
   // Lo que se pidió queda escrito (biometría hemática, marcada de entrada).
   expect(pend.find((x) => x.tipo === "hb_posquirurgica")?.descripcion).toBe("biometría hemática");
   expect(tipos).not.toContain("labs_prequirurgicos");
+});
+
+test("posquirúrgico operado por el jefe: pide elegir al tratante entre los médicos de base (12 toques)", async ({
+  page,
+}) => {
+  const s = await sembrarCensoIngreso();
+  const cx = await prepararCirugia(s, s.jefe.id);
+  await entrarComoResidente(page, s);
+  const m = new Medidor(page);
+  await m.abrir("/censo/ingresar");
+  const via = page.getByRole("button", { name: /^Posquirúrgico/ });
+  await esperarHidratacion(via);
+  await expect(async () => {
+    if (!(await pregunta(page).isVisible())) await via.click({ timeout: 2_000 });
+    await expect(pregunta(page)).toHaveText("¿De qué cirugía viene?", { timeout: 2_000 });
+  }).toPass();
+  m.toques++;
+  // Quien operó se sigue viendo como cirujano.
+  await expect(opcion(page, new RegExp(cx.nombre))).toContainText(s.jefe.nombre);
+  await m.toca(opcion(page, new RegExp(cx.nombre)));
+
+  await expect(pregunta(page)).toHaveText("¿Quién es su médico tratante?");
+  await expect(
+    embudo(page).getByText(
+      `Lo operó ${s.jefe.nombre}, que no puede ser su médico tratante. Elige a un médico de base.`,
+    ),
+  ).toBeVisible();
+  await expect(embudo(page).getByText("tratante: falta elegirlo")).toBeVisible();
+  await expect(opcion(page, s.jefe.nombre)).toHaveCount(0);
+  await expect(embudo(page).getByRole("button", { name: /Ir al resumen/ })).toHaveCount(0);
+  await m.toca(opcion(page, s.medicos[1].nombre));
+
+  await m.estudio();
+  await m.estudio("en_espera", "resultado");
+  await m.toca(embudo(page).locator('[data-cama="305-A"]'));
+  await m.toca(opcion(page, /Sí, cirugía mayor/));
+  await m.toca(opcion(page, "Pedir Hb posquirúrgica"));
+  await m.toca(opcion(page, /^Ninguno/));
+  await m.toca(opcion(page, /^Prealta/));
+  await expect(embudo(page).locator("#s-med")).toContainText(s.medicos[1].nombre);
+  await expect(embudo(page).locator("#s-med")).toContainText(`Elegido; lo operó ${s.jefe.nombre}`);
+  await m.toca(opcion(page, "Ingresar al censo"));
+  await irAlCensoTrasIngresar(page);
+  expect(m.toques).toBeLessThanOrEqual(12);
+  expect(m.escritos.size).toBe(0);
+  const e = (await estanciaDe(cx.nss, s.unidadId))?.estancias?.find((x) => !x.egreso_en);
+  expect(e?.medico_tratante_id).toBe(s.medicos[1].id);
+  expect(e?.suplente_cirujano_id).toBeNull();
+});
+
+test("urgencia sin registrar operada por el jefe: se elige en «¿Quién lo operó?» y se pide al tratante", async ({
+  page,
+}) => {
+  const s = await sembrarCensoIngreso();
+  await entrarComoResidente(page, s);
+  await page.goto("/censo/ingresar");
+  const via = page.getByRole("button", { name: /^Posquirúrgico/ });
+  await esperarHidratacion(via);
+  /** Toca hasta llegar a la pregunta que sigue (un toque antes de tiempo no cuenta). */
+  const tocaHasta = async (de: string | null, l: Locator, a: string) =>
+    expect(async () => {
+      const visible = await pregunta(page).isVisible();
+      const actual = visible ? await pregunta(page).textContent({ timeout: 2_000 }) : null;
+      if (actual === de) await l.click({ timeout: 2_000 });
+      await expect(pregunta(page)).toHaveText(a, { timeout: 2_000 });
+    }).toPass();
+  await tocaHasta(null, via, "¿De qué cirugía viene?");
+  await tocaHasta(
+    "¿De qué cirugía viene?",
+    opcion(page, /^Cirugía de urgencia sin programar/),
+    "¿Quién lo operó?",
+  );
+  const jefe = opcion(page, s.jefe.nombre);
+  await expect(jefe).toContainText("Jefe de servicio · después eliges a su médico tratante");
+  for (const m of s.medicos) await expect(opcion(page, m.nombre)).toBeVisible();
+  await tocaHasta("¿Quién lo operó?", jefe, "Número de seguridad social");
+
+  await embudo(page).getByLabel("NSS").fill(nssFicticio());
+  await expect(embudo(page).getByText("NSS completo.")).toBeVisible();
+  await opcion(page, "Continuar").click();
+  await embudo(page).getByLabel("Agregado").fill("2f1980or");
+  await expect(embudo(page).getByText(/Mujer · nació en 1980/)).toBeVisible();
+  await opcion(page, "Continuar").click();
+  await page.getByLabel("Nombre completo").fill("Paciente Prueba Urgencia");
+  await opcion(page, "Continuar").click();
+
+  await expect(pregunta(page)).toHaveText("¿Quién es su médico tratante?");
+  await expect(opcion(page, s.jefe.nombre)).toHaveCount(0);
+  await tocaHasta(
+    "¿Quién es su médico tratante?",
+    opcion(page, s.medicos[1].nombre),
+    "¿Cuál es el diagnóstico?",
+  );
 });
 
 test("posquirúrgico con suplencia: 13 toques; el titular queda de tratante", async ({ page }) => {
