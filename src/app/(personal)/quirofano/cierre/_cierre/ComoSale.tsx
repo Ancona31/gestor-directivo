@@ -11,6 +11,7 @@ import {
   nombreDeLoQueFalta,
   type ComoSale as ValorComoSale,
 } from "@/lib/dominio/quirofano/cierre";
+import { SIN_SABER_SI_SE_GUARDO } from "@/lib/dominio/quirofano/sin-respuesta";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import { comoSaleAccion } from "@/lib/servidor/quirofano/cierre";
 import { Pregunta } from "./Pregunta";
@@ -139,7 +140,7 @@ export function ComoSale({ c, nombre }: { c: CierreBd; nombre: string | null }) 
     const r = await comoSaleAccion(c.cirugia_id, e).catch(fallaDeAccionCallada);
     if (!r || !r.ok) {
       setGuardando(false);
-      return setError(r ? r.mensaje : "No se pudo guardar. Vuelve a intentarlo.");
+      return setError(r ? r.mensaje : SIN_SABER_SI_SE_GUARDO);
     }
     // 1129: el resultado posquirúrgico, después de la salida y sin deshacerla.
     const d = await resultado.guardar(c.cirugia_id);
