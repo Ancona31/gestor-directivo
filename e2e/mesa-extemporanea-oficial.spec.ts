@@ -358,6 +358,7 @@ test.describe("teléfono 390", () => {
       page
         .getByRole("dialog", { name: nombre })
         .getByRole("button", { name: "Cerrar", exact: true })
+        .first()
         .click();
     await cerrarHoja("Por autorizar");
     await page.locator("[data-mas]").click();

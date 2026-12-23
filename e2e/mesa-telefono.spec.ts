@@ -377,7 +377,8 @@ const turno = (page: Page, sala: string, dia: string, t: string) =>
 const mas = (page: Page, sala: string, dia: string, t: string) =>
   turno(page, sala, dia, t).locator('[data-tipo="mas"]');
 const hoja = (page: Page, nombre: string | RegExp) => page.getByRole("dialog", { name: nombre });
-const cerrar = (d: Locator) => d.getByRole("button", { name: "Cerrar", exact: true }).click();
+const cerrar = (d: Locator) =>
+  d.getByRole("button", { name: "Cerrar", exact: true }).first().click();
 const dia = (page: Page, f: string) => page.locator(`[data-tira-actual] [data-dia="${f}"]`);
 
 /** El dedo de verdad: pulsación, movimiento y soltar por el protocolo del navegador. */
