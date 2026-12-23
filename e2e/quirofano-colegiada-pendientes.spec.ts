@@ -300,6 +300,8 @@ test.describe("el médico de la colegiada anota sus cirugías sin fecha", () => 
     // «Anotar otra»: conserva al cirujano y cuenta las de hoy.
     await page.locator("[data-anotar-otra]").click();
     await expect(emb.locator("[data-anotadas-hoy]")).toHaveText("Llevas 1 anotada hoy");
+    // El foco llega un momento después: escribir antes mandaba el NSS al nombre.
+    await expect(emb.getByLabel("Nombre completo")).toBeFocused();
     await emb.getByLabel("Nombre completo").fill("Paciente Prueba Anotada Dos");
     await emb.getByLabel(/^NSS/).fill(nssFicticio());
     await emb.getByLabel("Agregado").fill("2M1990ES");
