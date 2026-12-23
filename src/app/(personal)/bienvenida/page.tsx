@@ -37,7 +37,7 @@ export default function PaginaBienvenida() {
 async function Contenido() {
   await connection();
   const cliente = await clienteServidor();
-  const estado = await estadoDispositivo(cliente).catch(() => null);
+  const estado = await estadoDispositivo(cliente);
   if (!estado?.nombreFijo || estado.compartida || estado.estado === "cerrada")
     redirect(RUTA_SIN_ACCESO);
   if (estado.estado !== "vigente") redirect(RUTA_DESBLOQUEAR);

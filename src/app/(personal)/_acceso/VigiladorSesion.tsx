@@ -5,6 +5,8 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { Alerta, Boton } from "@/componentes/ui";
 import { fechaHoraMerida } from "@/lib/dominio/fechas";
 import { RUTA_DESBLOQUEAR, rutaDeAcceso } from "@/lib/acceso/rutas-acceso";
+import { crearVigilante, esUsoReal, EVENTOS_DE_USO } from "@/lib/acceso/vigilante-inactividad";
+import { fallaDeAccion } from "@/lib/navegacion/acciones";
 import {
   bloquearAhora,
   cerrarMiDispositivo,
@@ -23,61 +25,93 @@ interface Estado {
   porTope?: boolean;
 }
 
-const LATIDO_MS = 30_000;
+const REVISAR_MS = 10_000;
+
+/** El estado de la sesión según el servidor (GET: solo lee; POST: avisa uso), o null si falló. */
+async function preguntar(method: "GET" | "POST"): Promise<Estado | null> {
+  try {
+    const r = await fetch("/api/actividad", { method, cache: "no-store" });
+    return r.ok ? ((await r.json()) as Estado) : null;
+  } catch {
+    return null;
+  }
+}
+
+const irADesbloquear = (ruta: string) =>
+  // Navegación completa: descarta lo que el navegador guardaba de las pantallas.
+  window.location.replace(`${RUTA_DESBLOQUEAR}?siguiente=${encodeURIComponent(ruta)}`);
 
 /**
- * Bloqueo por inactividad del lado del cliente: avisa al servidor de la actividad (como mucho cada
- * 30 s) y, pasado el tiempo sin uso, lleva a la pantalla de desbloqueo. Es solo comodidad: el
- * bloqueo de verdad lo aplica la base (0080), que deja de reconocer la sesión. En la computadora
- * del piso muestra "Terminar" siempre a la vista. Con la cuenta del jefe (sin dispositivo), vigila
- * su confirmación de 12 h desde el último uso (VigiladorCuenta, 0603).
+ * Bloqueo por inactividad del lado del cliente: avisa al servidor del uso real de la persona
+ * (como mucho cada 30 s) y, pasado el tiempo sin uso, lleva a la pantalla de desbloqueo
+ * (vigilante-inactividad.ts). Es solo comodidad: el bloqueo de verdad lo aplica la base (0080), que
+ * deja de reconocer la sesión. En las pantallas de primer ingreso avisa el uso pero no saca de ahí.
+ * En la computadora del piso muestra "Terminar" siempre a la vista. Con la cuenta del jefe (sin
+ * dispositivo), vigila su confirmación de 12 h desde el último uso (VigiladorCuenta, 0603).
  */
 export function VigiladorSesion() {
   const ruta = usePathname();
   const [estado, setEstado] = useState<Estado | null>(null);
   const [terminando, iniciar] = useTransition();
-  const ultimoToque = useRef(0);
-  const ultimoLatido = useRef(0);
+  const rutaActual = useRef(ruta);
   const [atendidos, setAtendidos] = useState<string[]>([]);
   const aviso = estado?.avisos?.find((a) => !atendidos.includes(a.id)) ?? null;
 
+  // Lee el estado al cambiar de pantalla (no es uso); si falla, lo vuelve a intentar.
   useEffect(() => {
+    rutaActual.current = ruta;
     let vivo = true;
-    fetch("/api/actividad", { cache: "no-store" })
-      .then((r) => r.json() as Promise<Estado>)
-      .then((e) => vivo && setEstado(e))
-      .catch(() => undefined);
+    let reintento: number | undefined;
+    const leer = async () => {
+      const e = await preguntar("GET");
+      if (!vivo) return;
+      if (!e) {
+        reintento = window.setTimeout(() => void leer(), REVISAR_MS);
+        return;
+      }
+      setEstado(e);
+      if ((e.estado === "bloqueada" || e.estado === "requiere_pin") && !rutaDeAcceso(ruta))
+        irADesbloquear(ruta);
+    };
+    void leer();
     return () => {
       vivo = false;
+      window.clearTimeout(reintento);
     };
   }, [ruta]);
 
+  const vigilar = estado?.estado === "vigente" && ruta !== RUTA_DESBLOQUEAR;
+  const minutos = rutaDeAcceso(ruta) ? null : (estado?.bloqueoMin ?? null);
   useEffect(() => {
-    if (!estado || estado.estado !== "vigente" || !estado.bloqueoMin || rutaDeAcceso(ruta)) return;
-    const limite = estado.bloqueoMin * 60_000;
-    ultimoToque.current = Date.now();
-    const alTocar = () => {
-      const ahora = Date.now();
-      ultimoToque.current = ahora;
-      if (ahora - ultimoLatido.current > LATIDO_MS) {
-        ultimoLatido.current = ahora;
-        void fetch("/api/actividad", { method: "POST", cache: "no-store" }).catch(() => undefined);
-      }
+    if (!vigilar) return;
+    const vigilante = crearVigilante({
+      limiteMs: minutos ? minutos * 60_000 : null,
+      latir: async () => (await preguntar("POST"))?.estado ?? null,
+      leer: async () => (await preguntar("GET"))?.estado ?? null,
+      alBloquear: () => irADesbloquear(rutaActual.current),
+    });
+    const alUsar = (e: Event) => {
+      if (esUsoReal(e as KeyboardEvent)) vigilante.usar();
     };
-    const reloj = window.setInterval(() => {
-      if (Date.now() - ultimoToque.current > limite) {
-        // Navegación completa: descarta lo que el navegador guardaba de las pantallas.
-        window.location.replace(`${RUTA_DESBLOQUEAR}?siguiente=${encodeURIComponent(ruta)}`);
-      }
-    }, 10_000);
-    window.addEventListener("pointerdown", alTocar, { passive: true });
-    window.addEventListener("keydown", alTocar);
+    const alVolver = () => {
+      if (document.visibilityState === "visible") vigilante.revisar();
+    };
+    const reloj = window.setInterval(vigilante.revisar, REVISAR_MS);
+    // En captura: cuenta aunque un componente detenga el evento. Pasivos: no frenan el desplazarse.
+    const opciones = { capture: true, passive: true } as const;
+    for (const ev of EVENTOS_DE_USO) window.addEventListener(ev, alUsar, opciones);
+    document.addEventListener("visibilitychange", alVolver);
+    window.addEventListener("focus", alVolver);
+    window.addEventListener("pageshow", alVolver);
     return () => {
+      vigilante.detener();
       window.clearInterval(reloj);
-      window.removeEventListener("pointerdown", alTocar);
-      window.removeEventListener("keydown", alTocar);
+      for (const ev of EVENTOS_DE_USO) window.removeEventListener(ev, alUsar, opciones);
+      document.removeEventListener("visibilitychange", alVolver);
+      window.removeEventListener("focus", alVolver);
+      window.removeEventListener("pageshow", alVolver);
     };
-  }, [estado, ruta]);
+  }, [vigilar, minutos]);
 
   const alertaDispositivo = aviso ? (
     <Alerta
@@ -125,7 +159,9 @@ export function VigiladorSesion() {
         textoCargando="Terminando…"
         onClick={() =>
           iniciar(async () => {
-            await bloquearAhora();
+            // Si no se pudo cerrar, se avisa y se queda aquí: irse haría creer que ya terminó.
+            const cerro = await bloquearAhora().then(() => true, fallaDeAccion);
+            if (!cerro) return;
             // Navegación completa: quien sigue no hereda nada de la pantalla ni del nombre elegido.
             window.location.replace(RUTA_DESBLOQUEAR);
           })

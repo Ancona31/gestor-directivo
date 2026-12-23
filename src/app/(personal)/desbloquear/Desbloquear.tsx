@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { Avatar, Aviso, Boton, IconoRecuadro } from "@/componentes/ui";
 import { esPinAnterior, LARGO_PIN } from "@/lib/acceso/pin";
 import { RUTA_ENTRADA } from "@/lib/acceso/rutas-acceso";
+import { TEXTO_SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
+import { fallaDeAccion, siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { iniciales } from "@/lib/dominio/plantilla";
 import {
   buscarEnPiso,
@@ -72,7 +74,9 @@ export function Desbloquear({
   function conHuella() {
     setError(null);
     iniciar(async () => {
-      const e = await usarPasskey(opcionesDesbloqueo, verificarDesbloqueo);
+      const e = await usarPasskey(opcionesDesbloqueo, verificarDesbloqueo).catch(
+        siFallaLaAccion(() => TEXTO_SIN_COMPROBAR),
+      );
       if (e === SESION_SIN_HUELLA) {
         // La pantalla era de una sesión ya cerrada: se vuelve a cargar completa con la de ahora
         // (su PIN, proteger el teléfono o, si no está bloqueada, a donde iba). Carga completa y
@@ -91,10 +95,13 @@ export function Desbloquear({
     setError(null);
     iniciar(async () => {
       try {
-        const r: RespuestaPin =
+        // Si no hubo respuesta (o no se pudo comprobar el acceso), se avisa y se queda aquí.
+        const r: RespuestaPin | null = await (
           modo === "piso" && persona
-            ? await desbloquearPiso(persona.ref, valor)
-            : await desbloquearConPin(valor);
+            ? desbloquearPiso(persona.ref, valor)
+            : desbloquearConPin(valor)
+        ).catch(fallaDeAccion);
+        if (!r) return setPin("");
         if (r.resultado === "ok") return seguir();
         setPin("");
         setError(r.mensaje);
@@ -107,7 +114,9 @@ export function Desbloquear({
   function confirmarOlvido() {
     setError(null);
     iniciar(async () => {
-      const e = await usarPasskey(opcionesOlvido, verificarOlvido);
+      const e = await usarPasskey(opcionesOlvido, verificarOlvido).catch(
+        siFallaLaAccion(() => TEXTO_SIN_COMPROBAR),
+      );
       if (e) setError(e);
       else setOlvido("nuevo");
     });
