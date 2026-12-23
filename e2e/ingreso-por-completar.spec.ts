@@ -136,7 +136,7 @@ test("de la marca a la hoja: se completa todo y la marca desaparece", async ({ p
   const fila = page.getByRole("button", { name: new RegExp(`^${paciente}`) }).first();
   await expect(fila).toContainText("Por completar · faltan 6", { timeout: 20_000 });
   await expect(fila).toContainText("Espera cama · Recuperación");
-  await expect(page.getByText("Esperando cama").first()).toBeVisible();
+  await expect(page.getByText("Esperando cama").locator("visible=true").first()).toBeVisible();
 
   // Tarjeta: una acción principal y, debajo, las de siempre.
   await page.goto(`/censo?paciente=${estancia}`);
@@ -156,7 +156,8 @@ test("de la marca a la hoja: se completa todo y la marca desaparece", async ({ p
   await expect(paso(page, "lado")).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText("Quirófano escribió «Coxartrosis primaria grado 4».")).toBeVisible();
   await expect(page.locator("#f-ok")).toHaveCount(0);
-  expect(await colisiones(page, "dialog[open]")).toEqual([]);
+  // Solo la pregunta: la línea de arriba (nombre · cama · diagnóstico) se corta con «…» por diseño.
+  expect(await colisiones(page, "[data-completar]")).toEqual([]);
   await tocar(page, "#o-lado-derecho", ver(page, "cronicas"));
   await tocar(page, "#o-cronicas-ninguna", ver(page, "alergias"));
   await tocar(page, "#o-alergias-ninguna", ver(page, "anticoagulante"));
