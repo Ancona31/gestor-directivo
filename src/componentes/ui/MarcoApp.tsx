@@ -3,23 +3,9 @@ import { ActivadorToque } from "./ActivadorToque";
 import { BarraLateral } from "./BarraLateral";
 import { BarraPestanas } from "./BarraPestanas";
 import { clases } from "./clases";
-import type { NombreIcono } from "./Icono";
-import type { ColorSistema } from "./Lista";
-import type { TipoTransicion } from "./navegacion-transicion";
+import type { DestinoNavegacion } from "@/lib/navegacion/destino";
 
-export interface DestinoNavegacion {
-  href: string;
-  etiqueta: string;
-  icono: NombreIcono;
-  /** Cómo se anima al ir ahí. Por omisión "pestana"; "presentar" para pantallas completas. */
-  transicion?: TipoTransicion;
-  /** Sección de la barra lateral de escritorio (p. ej. "Servicio", "Ajustes"). */
-  seccion?: string;
-  /** Color del recuadro del ícono en la barra lateral. Por omisión azul. */
-  color?: ColorSistema;
-  /** Número del atajo ⌘1…⌘9 (se asigna solo por orden si se omite). */
-  atajo?: number;
-}
+export type { DestinoNavegacion };
 
 export type Ambiente = "clinico" | "quirurgico" | "administrativo" | "neutro";
 
@@ -71,6 +57,8 @@ export function MarcoApp({
       >
         Saltar al contenido
       </a>
+      {/* Franja de la hora del sistema (app instalada): lo que se desplaza pasa por debajo. */}
+      <div aria-hidden="true" data-franja-sistema="" className="franja-sistema" />
 
       <BarraLateral nombre={nombre} destinos={destinos} activo={activo} pie={pieLateral} />
 
@@ -79,7 +67,10 @@ export function MarcoApp({
         id="contenido"
         className={clases(
           "flex flex-1 flex-col pb-[calc(env(safe-area-inset-bottom)+6.5rem)] md:pb-8",
-          denso ? "md:pb-2 md:pl-[15.5rem] lg:pl-[16.25rem]" : "md:pl-[16rem] lg:pl-[18.5rem]",
+          // El espacio de la barra lateral (abierta o plegada) sale de --reserva-barra-lateral.
+          denso
+            ? "md:pb-2 md:pl-(--reserva-barra-lateral)"
+            : "md:pl-[calc(var(--reserva-barra-lateral)+0.25rem)] lg:pl-[calc(var(--reserva-barra-lateral)+2.75rem)]",
         )}
       >
         {children}

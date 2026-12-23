@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { Esqueleto, MarcaAutoria } from "@/componentes/ui";
 import { destinoTrasCanje, RUTA_DESBLOQUEAR, RUTA_SIN_ACCESO } from "@/lib/acceso/canje";
+import { leerMiFotoVigente, leerMiTransicion } from "@/lib/datos/mi-cuenta";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { estadoDispositivo } from "@/lib/datos/sesion";
 import { Bienvenida, type ModoBienvenida } from "./Bienvenida";
@@ -43,15 +44,9 @@ async function Contenido() {
   const destino = destinoTrasCanje(estado.ambito, estado.personaId);
 
   const [transicion, foto] = await Promise.all([
-    cliente
-      .schema("app")
-      .rpc("mi_transicion")
-      .then(({ data }) => data?.[0] ?? null),
+    leerMiTransicion(cliente),
     // La foto vigente según la base (su ruta), no según si se pudo firmar su URL.
-    cliente
-      .schema("app")
-      .rpc("mi_foto")
-      .then(({ data }) => data?.[0] ?? null),
+    leerMiFotoVigente(cliente),
   ]);
 
   let modo: ModoBienvenida;

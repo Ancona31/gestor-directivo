@@ -10,15 +10,19 @@ import {
   prepararRecienIngresado,
   sembrarCensoIngreso,
   irAlCensoTrasIngresar,
+  estudioDeImagen,
 } from "./apoyo/censo";
 
 /**
  * Embudos de INGRESO y COMPLETAR PROTOCOLO contra el Supabase local (datos ficticios), con la
  * fricción medida: cada prueba cuenta los toques y los campos escritos del camino más corto y
  * falla si pasan del tope acordado (docs/maquetas/embudos-ingreso.REPORTE.md):
- *   urgencias 8 toques / 1 escrito con foto · posquirúrgico 9 · con suplencia 11 (la cirugía
+ *   urgencias 10 toques / 1 escrito con foto (el Sí/No del material, 0968) · posquirúrgico 11 · con suplencia 13 (la cirugía
  *   mayor Sí/No la marca el médico: entrevista 3) ·
- *   de otro servicio 8 / 1 escrito con "Ir al resumen" · completar protocolo 7.
+ *   de otro servicio 9 / 1 escrito con "Ir al resumen" · completar protocolo 7.
+ * El estudio de imagen (1129) es un paso obligatorio: aquí se contesta por su camino más corto
+ * («No aplica», un toque; el resultado posquirúrgico «Aún no hay», otro); las fotos se prueban
+ * en estudio-de-imagen.spec.ts.
  * El escrito es el complemento diagnóstico (obligatorio desde el 30-nov); si dice el lado
  * ("…derecho"), el paso del lado no se pregunta, así que los toques no suben.
  * El primer toque es el + del censo, que abre /censo/ingresar (aquí: la navegación).
@@ -50,6 +54,14 @@ class Medidor {
     await l.fill(texto);
     this.escritos.add(campo);
   }
+  /** 1129: el paso del estudio de imagen, con los toques que cuesta. */
+  async estudio(
+    como: "no_aplica" | "sin_estudio" | "en_espera" | "ap" | "ap_lateral" = "no_aplica",
+    momento: "lesion" | "resultado" = "lesion",
+  ) {
+    await estudioDeImagen(this.page, como, momento);
+    this.toques += { no_aplica: 1, sin_estudio: 2, en_espera: 1, ap: 2, ap_lateral: 3 }[como];
+  }
   async foto(archivo: string) {
     const elegir = this.page.waitForEvent("filechooser");
     await this.toca(this.page.getByRole("button", { name: /Tomar foto de la cartilla/ }));
@@ -66,7 +78,7 @@ const opcion = (page: Page, nombre: string | RegExp) =>
     .getByRole("button", { name: nombre })
     .first();
 
-test("urgencias con foto: 8 toques y 1 escrito (complemento con el lado, Ir al resumen)", async ({
+test("urgencias con foto: 10 toques y 1 escrito (complemento con el lado, Ir al resumen)", async ({
   page,
 }) => {
   const s = await sembrarCensoIngreso();
@@ -101,9 +113,17 @@ test("urgencias con foto: 8 toques y 1 escrito (complemento con el lado, Ir al r
   ).toBeVisible();
   // Dice "derecha": el lado no se pregunta.
   await m.toca(opcion(page, "Continuar"));
+  // El estudio de la lesión (1129): obligatorio, sin "Ir al resumen".
+  await expect(embudo(page).getByRole("button", { name: /Ir al resumen/ })).toHaveCount(0);
+  await m.estudio();
   await expect(pregunta(page)).toHaveText("¿En qué cama queda?");
   await m.toca(embudo(page).getByRole("button", { name: /Ir al resumen/ }));
+  // Queda para cirugía: «Ir al resumen» pasa antes por el Sí/No del material (0968), un toque.
+  await expect(pregunta(page)).toHaveText("¿Requiere material de osteosíntesis?");
+  await expect(embudo(page).getByRole("button", { name: /Ir al resumen/ })).toHaveCount(0);
+  await m.toca(opcion(page, /^No requiere material/));
   await expect(pregunta(page)).toHaveText("Revisa y confirma");
+  await expect(embudo(page).locator("#s-material")).toContainText("No");
   await expect(embudo(page).getByText("Entrará como: Recién ingresado")).toBeVisible();
   await expect(embudo(page).getByText("Sugerido; no se confirmó")).toBeVisible();
   await expect(embudo(page).locator("#s-dx")).toContainText(
@@ -116,7 +136,7 @@ test("urgencias con foto: 8 toques y 1 escrito (complemento con el lado, Ir al r
   ).toContainText("S72.0 - Fractura subcapital de cadera derecha", { timeout: 15_000 });
   await irAlCensoTrasIngresar(page);
 
-  expect(m.toques, "toques del camino más corto").toBeLessThanOrEqual(8);
+  expect(m.toques, "toques del camino más corto").toBeLessThanOrEqual(10);
   expect(m.escritos.size, "campos escritos").toBe(1);
 
   const p = await estanciaDe("9900000012", s.unidadId);
@@ -140,7 +160,7 @@ test("urgencias con foto: 8 toques y 1 escrito (complemento con el lado, Ir al r
   );
 });
 
-test("posquirúrgico de una cirugía registrada: 9 toques; cirugía mayor Sí/No; su cirujano queda de tratante", async ({
+test("posquirúrgico de una cirugía registrada: 11 toques; cirugía mayor Sí/No; su cirujano queda de tratante", async ({
   page,
 }) => {
   const s = await sembrarCensoIngreso();
@@ -151,6 +171,9 @@ test("posquirúrgico de una cirugía registrada: 9 toques; cirugía mayor Sí/No
   await m.toca(page.getByRole("button", { name: /^Posquirúrgico/ }));
   await expect(pregunta(page)).toHaveText("¿De qué cirugía viene?");
   await m.toca(opcion(page, new RegExp(cx.nombre)));
+  // Ya operado: el estudio de la lesión y el resultado posquirúrgico (1129).
+  await m.estudio();
+  await m.estudio("en_espera", "resultado");
   await expect(pregunta(page)).toHaveText("¿En qué cama queda?");
   await expect(embudo(page).getByText(s.medicos[2].nombre, { exact: true })).toBeVisible();
   await m.toca(embudo(page).locator('[data-cama="305-A"]'));
@@ -171,7 +194,7 @@ test("posquirúrgico de una cirugía registrada: 9 toques; cirugía mayor Sí/No
   await expect(embudo(page).locator("#s-mayor")).toContainText("Sí");
   await m.toca(opcion(page, "Ingresar al censo"));
   await irAlCensoTrasIngresar(page);
-  expect(m.toques).toBeLessThanOrEqual(9);
+  expect(m.toques).toBeLessThanOrEqual(11);
   expect(m.escritos.size).toBe(0);
   expect(await cirugiaMayorMarcada(cx.cirugiaId)).toBe(true);
 
@@ -184,12 +207,14 @@ test("posquirúrgico de una cirugía registrada: 9 toques; cirugía mayor Sí/No
   const pend = await pendientesDe(e!.id);
   const tipos = pend.map((x) => x.tipo);
   expect(tipos).toContain("hb_posquirurgica");
+  // El resultado posquirúrgico en espera: su estudio de imagen sigue abierto.
+  expect(pend.some((x) => x.tipo === "rx_control" && x.estado === "abierto")).toBe(true);
   // Lo que se pidió queda escrito (biometría hemática, marcada de entrada).
   expect(pend.find((x) => x.tipo === "hb_posquirurgica")?.descripcion).toBe("biometría hemática");
   expect(tipos).not.toContain("labs_prequirurgicos");
 });
 
-test("posquirúrgico con suplencia: 11 toques; el titular queda de tratante", async ({ page }) => {
+test("posquirúrgico con suplencia: 13 toques; el titular queda de tratante", async ({ page }) => {
   const s = await sembrarCensoIngreso();
   const cx = await prepararCirugia(s);
   await entrarComoResidente(page, s);
@@ -202,6 +227,8 @@ test("posquirúrgico con suplencia: 11 toques; el titular queda de tratante", as
   // El cirujano no se ofrece como su propio titular.
   await expect(opcion(page, s.medicos[2].nombre)).toHaveCount(0);
   await m.toca(opcion(page, s.medicos[1].nombre));
+  await m.estudio();
+  await m.estudio("en_espera", "resultado");
   await m.toca(embudo(page).locator('[data-cama="305-A"]'));
   await m.toca(opcion(page, /Sí, cirugía mayor/));
   await m.toca(opcion(page, "Pedir Hb posquirúrgica"));
@@ -210,7 +237,7 @@ test("posquirúrgico con suplencia: 11 toques; el titular queda de tratante", as
   await expect(embudo(page).getByText(`Operó ${s.medicos[2].nombre} en suplencia`)).toBeVisible();
   await m.toca(opcion(page, "Ingresar al censo"));
   await irAlCensoTrasIngresar(page);
-  expect(m.toques).toBeLessThanOrEqual(11);
+  expect(m.toques).toBeLessThanOrEqual(13);
   expect(m.escritos.size).toBe(0);
   const e = (await estanciaDe(cx.nss, s.unidadId))?.estancias?.find((x) => !x.egreso_en);
   expect(e?.medico_tratante_id).toBe(s.medicos[1].id);
@@ -218,7 +245,7 @@ test("posquirúrgico con suplencia: 11 toques; el titular queda de tratante", as
   expect(e?.suplente_de_id).toBe(s.medicos[1].id);
 });
 
-test("de otro servicio con Ir al resumen: 8 toques y 1 escrito con foto", async ({ page }) => {
+test("de otro servicio con Ir al resumen: 9 toques y 1 escrito con foto", async ({ page }) => {
   const s = await sembrarCensoIngreso();
   await entrarComoResidente(page, s);
   const m = new Medidor(page);
@@ -234,6 +261,7 @@ test("de otro servicio con Ir al resumen: 8 toques y 1 escrito con foto", async 
     "complemento",
   );
   await m.toca(opcion(page, "Continuar"));
+  await m.estudio();
   // "¿En qué servicio está internado?" solo en esta vía.
   await expect(pregunta(page)).toHaveText("¿En qué servicio está internado?");
   await m.toca(embudo(page).getByRole("button", { name: /Ir al resumen/ }));
@@ -241,7 +269,7 @@ test("de otro servicio con Ir al resumen: 8 toques y 1 escrito con foto", async 
   await expect(embudo(page).getByText("Queda como pregunta pendiente")).toBeVisible();
   await m.toca(opcion(page, "Ingresar al censo"));
   await irAlCensoTrasIngresar(page);
-  expect(m.toques).toBeLessThanOrEqual(8);
+  expect(m.toques).toBeLessThanOrEqual(9);
   expect(m.escritos.size).toBe(1);
   const e = (await estanciaDe("9900000029", s.unidadId))?.estancias?.[0];
   expect(e?.via_ingreso).toBe("otro_servicio");
@@ -289,7 +317,8 @@ test("consulta externa sin protocolo: entra En evolución · manejo médico, sin
   for (const lado of ["Derecho", "Izquierdo", "Bilateral", "No aplica"])
     await expect(opcion(page, lado)).toBeVisible();
   await m.toca(opcion(page, /Bilateral/));
-  await m.toca(opcion(page, /Toma de estudios/));
+  await m.estudio();
+  await m.toca(opcion(page, /^Otra razón/));
   await m.toca(opcion(page, /^Espera cama en urgencias/));
   await m.toca(opcion(page, /^Acaba de llegar/));
   await m.toca(opcion(page, /No, ninguna/));
@@ -298,8 +327,7 @@ test("consulta externa sin protocolo: entra En evolución · manejo médico, sin
   await expect(pregunta(page)).toHaveText("¿Requiere protocolo prequirúrgico?");
   await expect(opcion(page, /^No/)).toContainText("Sugerido");
   await m.toca(opcion(page, /^No/));
-  await expect(pregunta(page)).toHaveText("¿Qué estudios de imagen ya tiene?");
-  await m.toca(opcion(page, /Ninguno todavía/));
+  // Sin protocolo ya no se pregunta «¿Qué estudios ya tiene?» (la lesión tiene su paso de fotos).
   await expect(embudo(page).getByText("Entrará como: En evolución · manejo médico")).toBeVisible();
   await m.toca(opcion(page, "Ingresar al censo"));
   await irAlCensoTrasIngresar(page);
@@ -308,10 +336,12 @@ test("consulta externa sin protocolo: entra En evolución · manejo médico, sin
   expect(e?.requiere_protocolo).toBe(false);
   expect(e?.estado).toBe("en_evolucion");
   expect(e?.via_ingreso_detalle).toBeNull();
-  expect(e?.tratamiento_requerido).toBe("Toma de estudios");
+  expect(e?.tratamiento_requerido).toBe("Otra razón (no es cirugía)");
   const tipos = (await pendientesDe(e!.id)).map((x) => x.tipo);
   expect(tipos).not.toContain("labs_prequirurgicos");
   expect(tipos).not.toContain("ecg");
+  // «No aplica»: sin radiografía de la lesión pendiente.
+  expect(tipos).not.toContain("rx_lesion");
   expect(m.escritos.size).toBe(5);
   expect(e?.diagnostico_texto).toBe("Gonartrosis grado IV");
   expect(e?.lado).toBe("bilateral");

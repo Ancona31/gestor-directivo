@@ -73,14 +73,19 @@ import {
   type PestanaCenso,
 } from "@/lib/dominio/censo/vista";
 import type { MiVistaCenso } from "@/lib/datos/censo/vista";
-import { ordenarFilas } from "@/componentes/ui/tabla-orden";
+import { ordenarFilas, type Orden } from "@/componentes/ui/tabla-orden";
+import { useConsultaMedia } from "@/componentes/calendario/useConsultaMedia";
 import { ProveedorPiso, usePiso } from "../_piso/contexto";
 import { medicoCorto } from "@/lib/dominio/censo/medicos";
 import { AvisoFiltrado, BotonFiltroColumna, FiltrosTelefono } from "./FiltroColumna";
 import { useVistaCenso } from "./vista-cliente";
 import { ChipEstado } from "@/componentes/censo/ChipEstado";
-import { MarcaReprogramar, MarcaSinProtocolo } from "@/componentes/censo/MarcaReprogramar";
-import { leyendaSinProtocolo } from "@/lib/dominio/censo/sin-protocolo";
+import {
+  MarcaLabsAlterados,
+  MarcaReprogramar,
+  MarcaSinProtocolo,
+} from "@/componentes/censo/MarcaReprogramar";
+import { leyendaLabsAlterados, leyendaSinProtocolo } from "@/lib/dominio/censo/sin-protocolo";
 import { MarcaRecienIngresado } from "@/componentes/censo/MarcaRecienIngresado";
 import { NombrePaciente } from "@/componentes/censo/NombrePaciente";
 import { TextoCama, type TamanosCama } from "@/componentes/censo/TextoCama";
@@ -96,7 +101,7 @@ import { MarcaEspera, TiempoEspera } from "../_piso/EsperaCama";
 import { MarcaFuera } from "../_piso/FueraDeUnidad";
 import { MarcaConjunto } from "../_piso/ManejoConjunto";
 import { AgregarPendiente, ENCABEZADO_COPIA, textoCopia, textoDiagnostico } from "../_piso/Ficha";
-import { ANCHO_INSPECTOR, PanelFicha } from "../_piso/PanelFicha";
+import { TarjetaPaciente } from "../_piso/TarjetaPaciente";
 import { useLlevarAlPendiente } from "../_piso/llevar-al-pendiente";
 import { FranjaAsignados, MarcaParaTi, useAbrirAsignado, useAsignados } from "../_piso/Asignados";
 import { marcaParaTi } from "@/lib/dominio/asignados";
@@ -326,7 +331,15 @@ function crearColumnas(ctx: ContextoVista): ColumnaDatos<PacienteDelCenso>[] {
         const s = semaforoDe(p);
         // El semáforo abre su burbuja; el estado ya no se cambia a mano (Ángel, 3 dic, 0422).
         return (
-          <span className="inline-flex max-w-full min-w-0 items-center gap-1">
+          <span
+            className="inline-flex max-w-full min-w-0 items-center gap-1"
+            // Programado: día, turno y hora completos de Quirófano (E1); el chip dice el día.
+            title={
+              p.estadoEfectivo === "programado"
+                ? (p.quirofano?.programacion?.texto ?? undefined)
+                : undefined
+            }
+          >
             {s ? <BurbujaSemaforo p={p} estado={s} /> : null}
             <ChipEstado
               estado={p.estadoEfectivo}
@@ -551,7 +564,6 @@ function Contenido({
   useAbrirAsignado(abrirAsignado);
   const [densidad, setDensidad] = useState<"compacta" | "comoda">("compacta");
   const buscador = useRef<HTMLInputElement>(null);
-  const [arribaInspector, setArribaInspector] = useState(68);
   const [agregarA, setAgregarA] = useState<string | null>(null);
   // Orden de columnas del servicio: la cama fija al inicio; solo el jefe las mueve.
   const ordenColumnas = useOrdenColumnas(censo.config.orden_columnas, esJefe);
@@ -707,11 +719,16 @@ function Contenido({
 
   const elegido = activa ? (pacientes.find((p) => p.estancia_id === activa) ?? null) : null;
 
-  const abrirEnEscritorio = useCallback((p: PacienteDelCenso) => {
-    const barra = document.querySelector("header.vidrio-herramientas");
-    if (barra) setArribaInspector(Math.round(barra.getBoundingClientRect().bottom + 6));
-    setActiva(p.estancia_id);
-  }, []);
+  const abrirEnEscritorio = useCallback((p: PacienteDelCenso) => setActiva(p.estancia_id), []);
+  // El orden de la tabla en la vista oficial vive aquí (no dentro de la tabla) para que la tarjeta
+  // pase de paciente en el mismo orden que se ve; vuelve al de fábrica al cambiar de pestaña.
+  const [ordenOficial, setOrdenOficial] = useState<Orden | null>(ORDEN_OFICIAL);
+  const [pestanaOrden, setPestanaOrden] = useState(vc.pestana);
+  if (pestanaOrden !== vc.pestana) {
+    setPestanaOrden(vc.pestana);
+    setOrdenOficial(ORDEN_OFICIAL);
+  }
+  const ordenTabla: Orden | null = enMiVista ? vista.ordenFilas : ordenOficial;
 
   // ⌘F / Ctrl+F enfoca la búsqueda de la barra de herramientas (escritorio). ⌘P / Ctrl+P imprime
   // el censo real (PDF del servicio) en lugar de la página.
@@ -889,6 +906,27 @@ function Contenido({
     ].filter((g) => g.filas.length > 0);
   }, [visibles, ordenTelefono, ctx]);
 
+  // La lista de la tarjeta: los pacientes en el orden que se ven (con el filtro de la pantalla).
+  // En escritorio, el de la tabla; en el teléfono, los grupos de arriba abajo.
+  const escritorio = useConsultaMedia("(min-width: 1024px)");
+  const listaTarjeta = useMemo(() => {
+    let filas: readonly PacienteDelCenso[];
+    if (escritorio === false) filas = grupos.flatMap((g) => g.filas);
+    else {
+      const col = ordenTabla ? columnasVista.find((c) => c.clave === ordenTabla.clave) : undefined;
+      filas =
+        ordenTabla && col?.valor
+          ? ordenarFilas(visibles, col.valor, ordenTabla.direccion)
+          : visibles;
+    }
+    const filtro = filtrosEnPalabras.length > 0 ? filtrosEnPalabras.join(" · ") : "Todos";
+    return {
+      titulo: "Censo",
+      subtitulo: `${filtro.charAt(0).toUpperCase()}${filtro.slice(1)} · ${filas.length}`,
+      pacientes: filas,
+    };
+  }, [escritorio, grupos, ordenTabla, columnasVista, visibles, filtrosEnPalabras]);
+
   // Menú de filtro de cada columna (solo «Mi vista»): tabla y teléfono usan el mismo.
   const menuFiltro = (clave: ClaveFiltrable) => ({
     clave,
@@ -996,7 +1034,7 @@ function Contenido({
         >
           <div className="flex flex-col gap-6 pb-8">
             {aviso ? (
-              <div className="sticky top-[calc(env(safe-area-inset-top)+3.5rem)] z-10 -mb-3">
+              <div className="sticky top-[calc(var(--zona-superior)+3.5rem)] z-10 -mb-3">
                 {aviso}
               </div>
             ) : null}
@@ -1170,11 +1208,7 @@ function Contenido({
           {filtros}
         </BarraHerramientas>
 
-        <div
-          className="flex min-w-0 flex-col gap-2"
-          data-reserva-inspector={elegido ? "si" : "no"}
-          style={{ paddingRight: elegido ? ANCHO_INSPECTOR + 8 : undefined }}
-        >
+        <div className="flex min-w-0 flex-col gap-2">
           <AvisoSesionVencida esJefe={esJefe} />
           <FranjaAsignados alAbrir={abrirAsignado} />
           <div className="flex min-h-9 items-center gap-3">
@@ -1230,8 +1264,7 @@ function Contenido({
               encabezadoCopia={ENCABEZADO_COPIA}
               alCopiar={(m) => piso.avisar({ titulo: m, icono: "copiar", tono: "verde" })}
               etiquetaFila={etiquetaFila}
-              ordenInicial={{ clave: "estado", direccion: "asc" }}
-              orden={enMiVista ? vista.ordenFilas : undefined}
+              orden={ordenTabla}
               alCambiarOrden={
                 enMiVista
                   ? (o) =>
@@ -1240,7 +1273,7 @@ function Contenido({
                           ? { clave: o.clave, direccion: o.direccion }
                           : null,
                       )
-                  : undefined
+                  : setOrdenOficial
               }
               colapsadas={colapsadas}
               alAlternarColapso={alternarColapso}
@@ -1326,15 +1359,19 @@ function Contenido({
         />
       ) : null}
 
-      <PanelFicha
+      <TarjetaPaciente
         p={elegido}
+        lista={listaTarjeta}
+        alElegir={setActiva}
         alCerrar={() => setActiva(null)}
         volverEtiqueta="Censo"
-        arriba={arribaInspector}
       />
     </>
   );
 }
+
+/** El orden de fábrica de la tabla oficial: por estado. */
+const ORDEN_OFICIAL: Orden = { clave: "estado", direccion: "asc" };
 
 /** Segmentos de la barra que en el teléfono van como chips (sin «Todos»: se quita con otro toque). */
 const SEGMENTOS_TELEFONO: { valor: Filtro; etiqueta: string; accesible?: string }[] = [
@@ -1462,6 +1499,18 @@ function FilaPaciente({ p, alAbrir }: { p: PacienteDelCenso; alAbrir: () => void
             <MarcaSinProtocolo
               leyenda={leyendaSinProtocolo(p.protocolo)}
               faltan={(p.protocolo?.sin_protocolo_completo?.faltan ?? []).map((x) => x.texto)}
+              dentroDeControl
+            />
+            <MarcaSinProtocolo
+              leyenda={leyendaLabsAlterados(p.protocolo)}
+              faltan={(p.protocolo?.labs_alterados?.registrado ?? []).map((x) => x.texto)}
+              etiqueta="Labs alterados"
+              dentroDeControl
+            />
+            <MarcaLabsAlterados
+              motivos={
+                p.labs_alterados?.alterado ? p.labs_alterados.motivos.map((x) => x.texto) : null
+              }
               dentroDeControl
             />
             <AlertasClinicasConBurbuja p={p} dentroDeControl />

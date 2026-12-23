@@ -42,6 +42,7 @@ async function escenario(): Promise<{ j: Jefatura; nombres: string[] }> {
   for (const [i, texto] of dx.entries()) {
     const nombre = `Paciente Prueba Vistas ${i + 1} ${j.servicioId.slice(0, 6)}`;
     const { error } = await d.schema("app").rpc("fn_ingresar_paciente", {
+      p_diagnostico_cie10: "T14.2",
       p_clave_idempotencia: crypto.randomUUID(),
       p_nombre_completo: nombre,
       p_via_ingreso: "urgencias",

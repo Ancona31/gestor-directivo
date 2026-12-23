@@ -3,12 +3,17 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { CargandoEmbudo, ErrorAlCargar } from "@/componentes/censo/ingreso/Estados";
-import { ProgramarSinProtocolo } from "@/componentes/censo/salidas/ProgramarSinProtocolo";
+import {
+  ProgramarSinProtocolo,
+  type MarcaSinProtocolo,
+} from "@/componentes/censo/salidas/ProgramarSinProtocolo";
 import { EstadoVacio, clasesBoton } from "@/componentes/ui";
 import { leerQuien } from "@/app/(personal)/_piso/datos";
 import { leerCensoDelDia, type CensoDelDia } from "@/lib/datos/censo";
 import { exigirCaptura } from "@/lib/datos/censo/exigir-captura";
 import {
+  gravesSinCubrir,
+  leyendaLabsAlterados,
   leyendaSinProtocolo,
   motivosDelProtocolo,
   puedeProgramarSinProtocolo,
@@ -19,6 +24,8 @@ export const metadata: Metadata = { title: "Programar sin protocolo · Censo" };
 /**
  * Camino 2 (0641): «Programar sin protocolo / de urgencia». Solo jefe y médicos de base (la base lo
  * comprueba desde la sesión; aquí solo no se ofrece a los demás). Lo que falta lo dice la base.
+ * Con Hb para transfundir o glucosa no operable (0960; Ángel, 11 dic) es «Programar de todos modos»:
+ * los mismos, el mismo motivo, y queda registrado con el valor.
  */
 export default function Pagina({ params }: PageProps<"/censo/[estancia]/sin-protocolo">) {
   return (
@@ -68,24 +75,62 @@ async function Contenido({ params }: { params: Promise<{ estancia: string }> }) 
     glucosa: f.labs.glucosa,
     tsh: f.labs.tsh,
   };
+  const graves = f.estado_manual ? [] : gravesSinCubrir(j);
+  if (j && graves.length > 0) {
+    if (!puedeProgramarSinProtocolo(rol))
+      return (
+        <EstadoVacio
+          icono="candado"
+          titulo="Solo el jefe y los médicos de base"
+          descripcion={`${graves.map((g) => g.texto).join(" · ")}. Programar de todos modos es una excepción con motivo; pídesela a ellos.`}
+          className="mt-16"
+          accion={ficha}
+        />
+      );
+    const detienen = motivosDelProtocolo(j, f.estancia_id, labs, censo.config).filter(
+      (m) => m.clave !== "estado" && m.clave !== "detencion",
+    );
+    return (
+      <ProgramarSinProtocolo
+        estanciaId={f.estancia_id}
+        nombre={f.paciente.nombre}
+        faltan={detienen.map((m) => ({ texto: m.texto, rojo: m.nivel === "rojo" }))}
+        marcas={[]}
+        graves
+      />
+    );
+  }
   const s = j?.sin_protocolo_completo;
+  const la = j?.labs_alterados;
+  const marcas: MarcaSinProtocolo[] = [];
+  if (la)
+    marcas.push({
+      tipo: "labs",
+      id: la.id,
+      leyenda: leyendaLabsAlterados(j) ?? "Programar con labs alterados",
+      puedeDeshacer: la.puede_deshacer,
+      esUrgenciaAceptada: false,
+    });
   if (s)
+    marcas.push({
+      tipo: "protocolo",
+      id: s.id,
+      leyenda: leyendaSinProtocolo(j) ?? "Sin protocolo completo",
+      puedeDeshacer: s.puede_deshacer,
+      esUrgenciaAceptada: s.origen === "urgencia_aceptada",
+    });
+  if (j && marcas.length)
     return (
       <ProgramarSinProtocolo
         estanciaId={f.estancia_id}
         nombre={f.paciente.nombre}
         faltan={motivosDelProtocolo(
-          { ...j, motivos: s.faltan },
+          { ...j, motivos: [...(la?.valores ?? []), ...(s?.faltan ?? [])] },
           f.estancia_id,
           labs,
           censo.config,
         ).map((m) => ({ texto: m.texto, rojo: m.nivel === "rojo" }))}
-        marca={{
-          id: s.id,
-          leyenda: leyendaSinProtocolo(j) ?? "Sin protocolo completo",
-          puedeDeshacer: s.puede_deshacer,
-          esUrgenciaAceptada: s.origen === "urgencia_aceptada",
-        }}
+        marcas={marcas}
       />
     );
   if (!j || j.requiere === false || f.estado_manual)
@@ -126,7 +171,7 @@ async function Contenido({ params }: { params: Promise<{ estancia: string }> }) 
       estanciaId={f.estancia_id}
       nombre={f.paciente.nombre}
       faltan={faltan.map((m) => ({ texto: m.texto, rojo: m.nivel === "rojo" }))}
-      marca={null}
+      marcas={[]}
     />
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useState, useTransition, type ReactNode } from "react";
 import {
   Alerta,
   Avatar,
@@ -14,6 +14,7 @@ import {
 } from "@/componentes/ui";
 import {
   etiquetaColegiada,
+  RUTA_MI_ACCESO_COLEGIADA,
   hace,
   NOMBRE_GRUPO_COLEGIADA,
   type GrupoColegiada,
@@ -22,6 +23,7 @@ import { describirEquipo } from "@/lib/acceso/equipo";
 import { nombreCorto } from "@/lib/acceso/nombres";
 import { passkeyDisponible, registrarPasskey } from "@/lib/acceso/passkey-cliente";
 import { RUTA_DESBLOQUEAR, RUTA_ENTRADA } from "@/lib/acceso/rutas-acceso";
+import type { AvisoColegiada, Equipo } from "@/lib/datos/colegiada-acceso";
 import { iniciales } from "@/lib/dominio/plantilla";
 import { bloquearAhora, cerrarMiDispositivo, definirPin } from "@/lib/servidor/acceso-personal";
 import { cerrarEquipoDelAviso, marcarAvisoColegiada } from "@/lib/servidor/colegiada";
@@ -29,29 +31,17 @@ import { cerrarTodosMisAccesos } from "@/lib/servidor/mi-acceso";
 import { opcionesRegistroDispositivo, verificarRegistroDispositivo } from "@/lib/servidor/passkeys";
 import { FlujoCrearPin } from "../_acceso/FlujoCrearPin";
 
-export interface AvisoColegiada {
-  id: string;
-  tipo: string;
-  titulo: string;
-  cuerpo: string | null;
-  creado: string;
-  /** Equipo nuevo: la sesión de ese equipo (para «Cerrar ese equipo»). */
-  sesionId: string | null;
-}
-
-export interface Equipo {
-  id: string;
-  navegador: string | null;
-  creado: string;
-  ultimoUso: string | null;
-  esEste: boolean;
-}
+export type { AvisoColegiada, Equipo };
 
 /**
  * Vista de la persona de la colegiada (sesión de ámbito colegiada, 0810): nunca ve Piso. Su
  * bienvenida, sus avisos (equipo nuevo, código de PIN dado), el lugar reservado donde Quirófano
  * pondrá lo suyo y su acceso: cambiar PIN, huella o cara, sus equipos y bloquear (maqueta H1, en
  * corto; «Mi acceso» completo es del personal de Piso).
+ *
+ * `compacto` (/colegiada): sin saludo ni listas; sus avisos, lo de Quirófano y, al final, una sola
+ * fila «Mi acceso» que abre el detalle (/colegiada/mi-acceso, esta misma vista sin `compacto`). Si
+ * lo de Quirófano ya trae esa fila (`filaMiAcceso={false}`), solo sus avisos.
  */
 export function VistaColegiada({
   nombre,
@@ -62,6 +52,9 @@ export function VistaColegiada({
   maximoEquipos,
   tienePasskey,
   recordado,
+  quirofano,
+  compacto = false,
+  filaMiAcceso = true,
 }: {
   nombre: string;
   grupo: GrupoColegiada;
@@ -72,6 +65,18 @@ export function VistaColegiada({
   maximoEquipos: number;
   tienePasskey: boolean;
   recordado: boolean;
+  /**
+   * Lo de Quirófano en el lugar reservado (Q4A: el encabezado del ciclo); sin él, el aviso de
+   * espera; con `null`, nada (el detalle de «Mi acceso»).
+   */
+  quirofano?: ReactNode;
+  /** Una sola fila «Mi acceso» al final en vez del saludo y las listas (aprobado por Ángel). */
+  compacto?: boolean;
+  /**
+   * Con `compacto`: pinta la fila «Mi acceso». Apagada cuando lo de Quirófano ya trae la suya (el
+   * inicio del médico de la colegiada), para que quede una sola.
+   */
+  filaMiAcceso?: boolean;
 }) {
   const router = useRouter();
   const [ahora] = useState(() => new Date());
@@ -152,15 +157,19 @@ export function VistaColegiada({
 
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col gap-8 pb-8">
-      <header className="flex flex-col items-center gap-3 pt-2 text-center">
-        <Avatar texto={iniciales(nombre)} semilla={nombre} tamano="grande" />
-        <div className="flex flex-col gap-1">
-          <h1 className="text-titulo-1 text-balance text-texto">Hola, {nombreCorto(nombre)}</h1>
-          <p className="text-subencabezado text-texto-secundario">
-            {NOMBRE_GRUPO_COLEGIADA[grupo]} · {etiquetaColegiada(servicioOrigen)}
-          </p>
-        </div>
-      </header>
+      {compacto ? (
+        <h1 className="sr-only">Colegiada</h1>
+      ) : (
+        <header className="flex flex-col items-center gap-3 pt-2 text-center">
+          <Avatar texto={iniciales(nombre)} semilla={nombre} tamano="grande" />
+          <div className="flex flex-col gap-1">
+            <h1 className="text-titulo-1 text-balance text-texto">Hola, {nombreCorto(nombre)}</h1>
+            <p className="text-subencabezado text-texto-secundario">
+              {NOMBRE_GRUPO_COLEGIADA[grupo]} · {etiquetaColegiada(servicioOrigen)}
+            </p>
+          </div>
+        </header>
+      )}
 
       {hecho ? (
         <Aviso tono="exito" anunciar="cortes">
@@ -180,105 +189,132 @@ export function VistaColegiada({
       ) : null}
 
       {/* Lugar reservado: aquí pone Quirófano lo de la colegiada (calendario y compromisos). */}
-      <section
-        data-reservado-quirofano=""
-        aria-label="Quirófano"
-        className="esquina-continua flex flex-col items-center gap-3 rounded-grupo bg-superficie px-6 py-8 text-center shadow-tarjeta"
-      >
-        <IconoRecuadro icono="calendario" color="indigo" className="size-12! rounded-[12px]!" />
-        <div className="flex flex-col gap-1">
-          <h2 className="text-titulo-3 text-texto">Quirófano</h2>
-          <p className="text-subencabezado text-balance text-texto-secundario">
-            Aquí verás lo de la colegiada en Quirófano.
-          </p>
-        </div>
-      </section>
+      {quirofano === null ? null : quirofano ? (
+        <section data-reservado-quirofano="" aria-label="Quirófano" className="flex flex-col gap-3">
+          {quirofano}
+        </section>
+      ) : (
+        <section
+          data-reservado-quirofano=""
+          aria-label="Quirófano"
+          className="esquina-continua flex flex-col items-center gap-3 rounded-grupo bg-superficie px-6 py-8 text-center shadow-tarjeta"
+        >
+          <IconoRecuadro icono="calendario" color="indigo" className="size-12! rounded-[12px]!" />
+          <div className="flex flex-col gap-1">
+            <h2 className="text-titulo-3 text-texto">Quirófano</h2>
+            <p className="text-subencabezado text-balance text-texto-secundario">
+              Aquí verás lo de la colegiada en Quirófano.
+            </p>
+          </div>
+        </section>
+      )}
 
-      <Lista
-        titulo="Entrar"
-        pie="Tu PIN son 6 números. Te sirve en un equipo nuevo, con tu nombre."
-      >
-        <FilaLista
-          icono="candado"
-          colorIcono="azul"
-          titulo="Cambiar mi PIN"
-          chevron
-          onClick={() => {
-            setError(null);
-            setHecho(null);
-            setCambiarPin(true);
-          }}
-        />
-        <FilaLista
-          icono="escudo"
-          colorIcono="verde"
-          titulo="Huella o cara en este equipo"
-          valor={conHuella ? "Activada" : undefined}
-          accesorio={
-            conHuella || huellaAqui === false || !recordado ? undefined : (
-              <Boton
-                tamano="compacto"
-                cargando={ocupado}
-                onClick={() =>
-                  iniciar(async () => {
-                    setError(null);
-                    const e = await registrarPasskey(
-                      opcionesRegistroDispositivo,
-                      verificarRegistroDispositivo,
-                    );
-                    if (e) return setError(e);
-                    setConHuella(true);
-                    setHecho("Listo. La próxima vez abre con tu huella o cara.");
-                  })
+      {compacto ? (
+        filaMiAcceso ? (
+          <Lista aria-label="Mi acceso">
+            <FilaLista
+              icono="candado"
+              colorIcono="gris"
+              titulo="Mi acceso"
+              detalle="PIN, huella y equipos"
+              href={RUTA_MI_ACCESO_COLEGIADA}
+              chevron
+            />
+          </Lista>
+        ) : null
+      ) : (
+        <>
+          <Lista
+            titulo="Entrar"
+            pie="Tu PIN son 6 números. Te sirve en un equipo nuevo, con tu nombre."
+          >
+            <FilaLista
+              icono="candado"
+              colorIcono="azul"
+              titulo="Cambiar mi PIN"
+              chevron
+              onClick={() => {
+                setError(null);
+                setHecho(null);
+                setCambiarPin(true);
+              }}
+            />
+            <FilaLista
+              icono="escudo"
+              colorIcono="verde"
+              titulo="Huella o cara en este equipo"
+              valor={conHuella ? "Activada" : undefined}
+              accesorio={
+                conHuella || huellaAqui === false || !recordado ? undefined : (
+                  <Boton
+                    tamano="compacto"
+                    cargando={ocupado}
+                    onClick={() =>
+                      iniciar(async () => {
+                        setError(null);
+                        const e = await registrarPasskey(
+                          opcionesRegistroDispositivo,
+                          verificarRegistroDispositivo,
+                        );
+                        if (e) return setError(e);
+                        setConHuella(true);
+                        setHecho("Listo. La próxima vez abre con tu huella o cara.");
+                      })
+                    }
+                  >
+                    Activar
+                  </Boton>
+                )
+              }
+            />
+          </Lista>
+
+          <Lista
+            titulo={`Mis equipos · ${recordados} de ${maximoEquipos}`}
+            pie={`Puedes tener hasta ${maximoEquipos} ${maximoEquipos === 1 ? "equipo recordado" : "equipos recordados"}. Si ves uno que no reconoces, ciérralo.`}
+          >
+            {equipos.map((d) => (
+              <FilaLista
+                key={d.id}
+                icono="telefono"
+                colorIcono="gris"
+                titulo={describirEquipo(d.navegador)}
+                detalle={
+                  d.esEste
+                    ? `Este equipo · desde ${hace(d.creado, ahora)}`
+                    : `Desde ${hace(d.creado, ahora)}${d.ultimoUso ? ` · usado ${hace(d.ultimoUso, ahora)}` : ""}`
                 }
-              >
-                Activar
-              </Boton>
-            )
-          }
-        />
-      </Lista>
+                accesorio={
+                  d.esEste ? undefined : (
+                    <Boton
+                      variante="peligro-tintado"
+                      tamano="compacto"
+                      onClick={() => setCerrar(d)}
+                    >
+                      Cerrar
+                    </Boton>
+                  )
+                }
+              />
+            ))}
+          </Lista>
 
-      <Lista
-        titulo={`Mis equipos · ${recordados} de ${maximoEquipos}`}
-        pie={`Puedes tener hasta ${maximoEquipos} ${maximoEquipos === 1 ? "equipo recordado" : "equipos recordados"}. Si ves uno que no reconoces, ciérralo.`}
-      >
-        {equipos.map((d) => (
-          <FilaLista
-            key={d.id}
-            icono="telefono"
-            colorIcono="gris"
-            titulo={describirEquipo(d.navegador)}
-            detalle={
-              d.esEste
-                ? `Este equipo · desde ${hace(d.creado, ahora)}`
-                : `Desde ${hace(d.creado, ahora)}${d.ultimoUso ? ` · usado ${hace(d.ultimoUso, ahora)}` : ""}`
-            }
-            accesorio={
-              d.esEste ? undefined : (
-                <Boton variante="peligro-tintado" tamano="compacto" onClick={() => setCerrar(d)}>
-                  Cerrar
-                </Boton>
-              )
-            }
-          />
-        ))}
-      </Lista>
-
-      <Lista>
-        <FilaLista
-          icono="candado"
-          colorIcono="azul"
-          titulo="Bloquear ahora"
-          accion
-          onClick={() =>
-            iniciar(async () => {
-              await bloquearAhora();
-              window.location.replace(RUTA_DESBLOQUEAR);
-            })
-          }
-        />
-      </Lista>
+          <Lista>
+            <FilaLista
+              icono="candado"
+              colorIcono="azul"
+              titulo="Bloquear ahora"
+              accion
+              onClick={() =>
+                iniciar(async () => {
+                  await bloquearAhora();
+                  window.location.replace(RUTA_DESBLOQUEAR);
+                })
+              }
+            />
+          </Lista>
+        </>
+      )}
 
       <Modal
         abierto={cambiarPin}

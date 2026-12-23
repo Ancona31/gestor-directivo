@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Esqueleto } from "@/componentes/ui";
 import { deFilaBase } from "@/lib/apariencia/apariencia";
-import { RUTA_MI_ACCESO } from "@/lib/acceso/rutas-acceso";
+import { leerMiApariencia } from "@/lib/datos/mi-cuenta";
+import { RUTA_PARTE } from "@/lib/navegacion/configuracion";
 import { capturaDeLaPeticion, leerQuien } from "../_piso/datos";
 import { EditorTema } from "./EditorTema";
 
@@ -34,16 +35,11 @@ export default function PaginaTema() {
 
 async function Contenido() {
   const { cliente } = await capturaDeLaPeticion();
-  const [quien, { data }] = await Promise.all([
-    leerQuien(),
-    cliente.schema("app").rpc("fn_mi_apariencia"),
-  ]);
-  const fila = data?.[0];
+  const [quien, fila] = await Promise.all([leerQuien(), leerMiApariencia(cliente)]);
   const volver = quien.esJefe
-    ? { href: "/jefatura/configuracion", etiqueta: "Configuración" }
-    : quien.miAcceso
-      ? { href: RUTA_MI_ACCESO, etiqueta: "Mi acceso" }
-      : { href: "/hoy", etiqueta: "Resumen" };
+    ? { href: RUTA_PARTE.cuenta, etiqueta: "Mi cuenta" }
+    : // Mi cuenta (entrega 2A): ahí se llega al tema desde «Más».
+      { href: RUTA_PARTE.cuenta, etiqueta: "Mi cuenta" };
   return (
     <EditorTema inicial={deFilaBase(fila)} editable={Boolean(fila?.editable)} volver={volver} />
   );

@@ -4,6 +4,7 @@ import { useId, type ReactNode } from "react";
 import { clases } from "./clases";
 import { Icono, type NombreIcono } from "./Icono";
 import { useDialogo } from "./useDialogo";
+import { cancelPropio } from "./cancelar-dialogo";
 
 export interface AccionHoja {
   etiqueta: string;
@@ -44,6 +45,7 @@ export function HojaAcciones({
       aria-labelledby={titulo ? idTitulo : undefined}
       aria-label={titulo ? undefined : "Acciones"}
       onCancel={(e) => {
+        if (!cancelPropio(e)) return;
         e.preventDefault();
         alCerrar();
       }}

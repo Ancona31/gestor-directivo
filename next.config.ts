@@ -28,7 +28,76 @@ const nextConfig: NextConfig = {
   // «Pendientes más antiguos» se mudó del tablero del jefe a Resumen de piso (2 dic, punto 31):
   // la ruta anterior lleva a la nueva, con su filtro (la consulta pasa sola), sin romper enlaces.
   async redirects() {
-    return [{ source: "/jefatura/pendientes", destination: "/hoy/pendientes", permanent: false }];
+    return [
+      { source: "/jefatura/pendientes", destination: "/hoy/pendientes", permanent: false },
+      // Configuración en siete partes (propuesta configuracion-organizacion, entrega 1): la de
+      // antes lleva a la nueva. Las pantallas de /jefatura/* siguen en su ruta.
+      { source: "/jefatura/configuracion", destination: "/configuracion", permanent: false },
+      // Entrega 2A: Dispositivos es la pestaña Equipos de Personas y acceso, y los ajustes del
+      // quirófano viven en Configuración › Quirófano (las personas de la colegiada, en Personas y
+      // acceso › Colegiada). Las demás pantallas de /jefatura/* siguen en su ruta; las vigencias de
+      // solo lectura del médico de base, también (su página manda al jefe a la nueva).
+      {
+        source: "/jefatura/dispositivos",
+        destination: "/configuracion/personas/equipos",
+        permanent: false,
+      },
+      // Material de osteosíntesis vive en Configuración › Material.
+      {
+        source: "/jefatura/material/:seccion(proveedores|claves|sistemas)",
+        destination: "/configuracion/material/:seccion",
+        permanent: false,
+      },
+      { source: "/jefatura/material", destination: "/configuracion/material", permanent: false },
+      {
+        source: "/quirofano/configuracion",
+        destination: "/configuracion/quirofano/salas",
+        permanent: false,
+      },
+      {
+        source: "/quirofano/configuracion/:grupo(servicios|festivos|colegiada)",
+        destination: "/configuracion/quirofano/:grupo",
+        permanent: false,
+      },
+      // S5 (Mi servicio por bloques): «Salas y turnos del quirófano» se volvió «Salas y horario»
+      // (misma dirección, una sola configuración de salas). Las direcciones de antes de sus partes
+      // —salas, turnos, semana tipo, excepciones— llevan ahí.
+      {
+        source: "/quirofano/configuracion/:parte(salas|turnos|semana-tipo|excepciones)",
+        destination: "/configuracion/quirofano/salas",
+        permanent: false,
+      },
+      {
+        source: "/configuracion/quirofano/:parte(turnos|horario|salas-y-turnos|salas-y-horario)",
+        destination: "/configuracion/quirofano/salas",
+        permanent: false,
+      },
+      // Correcciones (19-dic): «Mesa de la colegiada» y «Junta colegiada» son un solo grupo.
+      {
+        source: "/configuracion/quirofano/mesa",
+        destination: "/configuracion/quirofano/colegiada",
+        permanent: false,
+      },
+      {
+        source: "/quirofano/configuracion/personas",
+        destination: "/configuracion/personas/colegiada",
+        permanent: false,
+      },
+      // Mesa de la colegiada (integración): todo vive dentro de la mesa. Las direcciones de prueba
+      // de cada pieza llevan a ella (la consulta, p. ej. ?semana=, pasa sola).
+      { source: "/colegiada/mesa", destination: "/colegiada/tablero", permanent: false },
+      { source: "/colegiada/autorizar", destination: "/colegiada/tablero", permanent: false },
+      {
+        source: "/quirofano/colegiada/junta",
+        destination: "/quirofano/colegiada",
+        permanent: false,
+      },
+      {
+        source: "/quirofano/colegiada/compromisos",
+        destination: "/quirofano/colegiada?vista=compromisos",
+        permanent: false,
+      },
+    ];
   },
   turbopack: {
     // onnxruntime-web (motor opcional PaddleOCR): la variante sin el runtime empaquetado. Así el

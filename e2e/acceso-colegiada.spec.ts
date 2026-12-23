@@ -160,11 +160,19 @@ test("estrenar, alta en bloque, la persona entra con su código, no abre Piso, y
   const zoe = `Enf. Zoe Ejemplo ${sufijo}`;
   const jefe = await entrarJefeConHuella(browser, j);
 
-  // Jefatura › Configuración lleva a la colegiada; el jefe titular la estrena.
-  await jefe.page.goto("/jefatura/configuracion");
-  await jefe.page.getByRole("link", { name: /Colegiada/ }).click();
-  await expect(jefe.page).toHaveURL(/\/colegiada$/);
+  // Configuración › Personas y acceso › Colegiada (entrega 2A): el jefe titular la estrena ahí y
+  // la lista de la colegiada aparece en la misma pestaña.
+  await jefe.page.goto("/configuracion/personas");
+  await jefe.page
+    .getByRole("navigation", { name: "Tipos de persona" })
+    .getByRole("link", { name: "Colegiada" })
+    .click();
+  await expect(jefe.page).toHaveURL(/\/configuracion\/personas\/colegiada$/);
   await jefe.page.getByRole("button", { name: "Estrenar la colegiada" }).click();
+  await expect(jefe.page.getByRole("region", { name: "Moderadores" })).toBeVisible();
+  await expect(jefe.page.getByText("Aún no hay nadie en la colegiada")).toBeVisible();
+  // Y en /colegiada, como siempre.
+  await jefe.page.goto("/colegiada");
   await expect(jefe.page.getByRole("heading", { name: "Colegiada", exact: true })).toBeVisible();
   await expect(jefe.page.getByText("Aún no hay nadie en la colegiada")).toBeVisible();
 
@@ -225,9 +233,23 @@ test("estrenar, alta en bloque, la persona entra con su código, no abre Piso, y
   await expect(tel.getByRole("heading", { name: /^Listo, / })).toBeVisible();
   await tel.getByRole("button", { name: "Empezar" }).click();
   await expect(tel).toHaveURL(/\/colegiada$/);
-  await expect(tel.getByRole("heading", { name: /^Hola, / })).toBeVisible();
-  await expect(tel.getByText("Médico · Colegiada · Anestesiología E2E")).toBeVisible();
   await expect(tel.locator("[data-reservado-quirofano]")).toBeVisible();
+  // Su acceso, en una sola fila al final (sin saludo ni listas aquí): abre el detalle.
+  await expect(tel.getByRole("heading", { name: /^Hola, / })).toHaveCount(0);
+  await expect(tel.getByRole("button", { name: "Cambiar mi PIN" })).toHaveCount(0);
+  const miAcceso = tel.getByRole("link", { name: /^Mi acceso/ });
+  await expect(miAcceso).toHaveCount(1);
+  await expect(miAcceso).toContainText("PIN, huella y equipos");
+  await miAcceso.click();
+  await expect(tel).toHaveURL(/\/colegiada\/mi-acceso$/);
+  await expect(tel.getByRole("heading", { name: /^Hola, / })).toHaveCount(1);
+  await expect(tel.getByText("Médico · Colegiada · Anestesiología E2E")).toBeVisible();
+  await expect(tel.getByRole("button", { name: "Cambiar mi PIN" })).toBeVisible();
+  await expect(tel.getByRole("heading", { name: /^Mis equipos · / })).toBeVisible();
+  // (La pantalla anterior queda oculta en el DOM al navegar: Next 16 la conserva.)
+  await expect(tel.locator("[data-reservado-quirofano]")).toBeHidden();
+  await tel.getByRole("link", { name: "Colegiada" }).click();
+  await expect(tel).toHaveURL(/\/colegiada$/);
   const sesion = psql(`select ambito from public.sesiones_dispositivo
                         where personal_declarado_id = '${await idDe(j.servicioId, vic)}' and revocada_en is null`);
   expect(sesion).toBe("colegiada");
@@ -270,8 +292,9 @@ test("estrenar, alta en bloque, la persona entra con su código, no abre Piso, y
   await expect(
     renglon(jefe.page, vic).getByText(/Asistente · Colegiada · Urología E2E/),
   ).toBeVisible();
-  await tel.reload();
+  await tel.goto("/colegiada/mi-acceso");
   await expect(tel.getByText("Asistente · Colegiada · Urología E2E")).toBeVisible();
+  await tel.goto("/colegiada");
 
   // Otro código que ella no pidió: «Cerrar mis accesos» desde el aviso cierra su teléfono, apaga su
   // PIN y la deja en la entrada (nada de Piso cambia: prueba SQL 810).

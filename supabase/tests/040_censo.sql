@@ -46,7 +46,7 @@ create or replace function pg_temp.ingresar(clave text, nss text, agregado text,
   detalle text default null) returns jsonb
 language sql as $$
   select app.fn_ingresar_paciente(p_clave_idempotencia => clave::uuid, p_nombre_completo => 'Paciente ' || right(clave, 3),
-    p_via_ingreso => via, p_nss => nss, p_agregado => agregado, p_diagnostico_cie10 => 'S72.0', p_lado => 'derecho',
+    p_via_ingreso => via, p_nss => nss, p_agregado => agregado, p_diagnostico_cie10 => 'S72.0', p_diagnostico_texto => 'Fractura de prueba', p_lado => 'derecho',
     p_cama => cama, p_comorbilidades => comorb, p_via_ingreso_detalle => detalle, p_requiere_protocolo => true)
 $$;
 create or replace function pg_temp.est(n text) returns public.estancias
@@ -252,9 +252,10 @@ begin
   r := app.fn_capturar_laboratorios(pg_temp.k('joven'), p_tomado_en => now(), p_hb => 9.4);
   l := (r ->> 'laboratorio_id')::uuid;
   assert r ->> 'contexto' = 'prequirurgico' and r -> 'alertas' = '[]'::jsonb, 'Hb baja prequirúrgica: solo rojo';
-  -- 0640 (Ángel, 6 dic): lo anormal avisa, no bloquea.
-  assert (pg_temp.est('joven')).estado = 'listo_para_programar', 'Hb < 10: avisa, sigue listo';
+  -- 0960 (Ángel, 11 dic): «programar con menos de 10 de hemoglobina, esa es la regla»: detiene.
+  assert (pg_temp.est('joven')).estado = 'recien_ingresado', 'Hb < 10: detiene (0960)';
   assert pg_temp.claves('joven') = array['hb_baja'];
+  assert pg_temp.semaforo('joven') ->> 'color' = 'rojo';
   perform app.fn_anular_laboratorio(l, 'Era de otro paciente');
   assert (pg_temp.est('joven')).estado = 'listo_para_programar' and (pg_temp.est('joven')).hb_ultima = 13.5,
     'al anular vuelve el valor anterior';
@@ -268,7 +269,8 @@ begin
   -- Glucosa > 200: no operable
   perform app.fn_capturar_laboratorios(pg_temp.k('joven'), p_tomado_en => now(), p_glucosa => 201);
   assert pg_temp.semaforo('joven') ->> 'color' = 'rojo' and pg_temp.claves('joven') = array['glucosa_alta'];
-  assert (pg_temp.est('joven')).estado = 'listo_para_programar', 'glucosa no operable: avisa (0640)';
+  -- 0960 (Ángel, 11 dic): la glucosa no operable saca del «listo»; la corregida lo regresa solo.
+  assert (pg_temp.est('joven')).estado = 'recien_ingresado', 'glucosa no operable: detiene (0960)';
   perform app.fn_capturar_laboratorios(pg_temp.k('joven'), p_tomado_en => now(), p_glucosa => 110);
   assert (pg_temp.est('joven')).estado = 'listo_para_programar';
   -- Sin valores, fecha futura
@@ -453,9 +455,15 @@ do $$
 begin
   assert (select count(*) from public.notificaciones where tipo = 'hb_posquirurgica_baja' and servicio_id = '00000000-0000-0000-0000-0000000000b1') = 1;
   assert (select count(*) from public.notificaciones where tipo = 'valorar_transfusion' and severidad = 'urgente'
-            and servicio_id = '00000000-0000-0000-0000-0000000000b1') = 2;
+            and servicio_id = '00000000-0000-0000-0000-0000000000b1') = 4;
+  -- 0961 (Ángel, 11 dic): «Valorar transfusión» al tratante y al jefe (destinatario nulo), uno por laboratorio.
+  assert (select count(*) filter (where destinatario_id = (pg_temp.est('tiroides')).medico_tratante_id) = 2
+                 and count(*) filter (where destinatario_id is null) = 2
+            from public.notificaciones
+           where tipo = 'valorar_transfusion' and servicio_id = '00000000-0000-0000-0000-0000000000b1'),
+    'al médico tratante y al jefe';
   assert (select bool_and(destinatario_id = (pg_temp.est('tiroides')).medico_tratante_id) from public.notificaciones
-           where servicio_id = '00000000-0000-0000-0000-0000000000b1'),
+           where servicio_id = '00000000-0000-0000-0000-0000000000b1' and tipo <> 'valorar_transfusion'),
     'al médico tratante';
   assert (select count(*) from public.salidas_operado where estancia_id = pg_temp.k('tiroides')) = 3;
 end $$;
@@ -636,9 +644,9 @@ begin
     (select id from k where nombre = 'joven'))) like 'P0002:%';
   assert pg_temp.error_de(format($q$select app.fn_cambiar_cama(%L, '3')$q$, pg_temp.k('joven'))) like 'P0002:%';
   -- Su propio servicio: la cama 1 de B no choca con la cama 1 de A
-  assert app.fn_ingresar_paciente(p_clave_idempotencia => '00000000-0000-0000-0000-00000000b001',
+  assert app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', p_clave_idempotencia => '00000000-0000-0000-0000-00000000b001',
     p_nombre_completo => 'Paciente B', p_via_ingreso => 'urgencias', p_nss => '2000000001',
-    p_agregado => '1M1980OR', p_diagnostico_texto => 'Fx', p_cama => '1') ->> 'resultado' = 'creada';
+    p_agregado => '1M1980OR', p_diagnostico_texto => 'Fractura de prueba', p_cama => '1') ->> 'resultado' = 'creada';
 end $$;
 -- Jefe de B: tampoco
 select pg_temp.como('00000000-0000-0000-0000-0000000000f2');
@@ -652,7 +660,7 @@ select pg_temp.como('00000000-0000-0000-0000-0000000000f1');
 do $$
 begin
   assert (select count(*) from public.pendientes) > 0 and (select count(*) from public.salidas_operado) = 3;
-  assert (select count(*) from public.notificaciones where tipo = 'valorar_transfusion') = 2, 'el jefe ve los avisos';
+  assert (select count(*) from public.notificaciones where tipo = 'valorar_transfusion') = 4, 'el jefe ve los avisos';
   assert (app.fn_crear_pendiente(pg_temp.k('joven'), 'curacion')).creado_por = '00000000-0000-0000-0000-0000000000c1',
     'el jefe captura a su nombre';
 end $$;

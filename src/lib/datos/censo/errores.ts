@@ -7,7 +7,10 @@
  *   la entrega la cierran residentes) u otra_guardia (0187: la cierra la guardia que entrega); es
  *   regla, la sesión sigue sirviendo · 42501 + hint sin_nombre (0252: el dispositivo no eligió su
  *   nombre; tampoco es sesión vencida: las acciones mandan antes a «Elige tu nombre»).
+ * La clasificación vive en la pieza común (src/lib/datos/errores.ts, `clasificarError`); aquí
+ * quedan los textos y los tipos del censo.
  */
+import { clasificarError, type CodigoError, type ErrorDeBase } from "@/lib/datos/errores";
 import {
   leerDetalleYaHecho,
   mensajeYaHecho,
@@ -47,12 +50,7 @@ export class ErrorCenso extends Error {
   }
 }
 
-interface ErrorPostgrest {
-  code?: string | null;
-  message: string;
-  hint?: string | null;
-  details?: string | null;
-}
+type ErrorPostgrest = ErrorDeBase & { message: string };
 
 /**
  * El resultado fallido de una acción con un ErrorCenso: el mensaje y, si otra persona ya lo hizo,
@@ -64,45 +62,45 @@ export function fallaCenso(e: ErrorCenso): { ok: false; error: string; yaHecho?:
     : { ok: false, error: e.message };
 }
 
-/** Traduce el error de PostgREST. El mensaje de la base se muestra tal cual (ya es para el usuario). */
+/**
+ * El código del censo a partir del común (src/lib/datos/errores.ts): restricción (23514) y formato
+ * (22P02) son dato inválido, como 22023; 23505 sin pista es la cama ocupada (el `unique` que la
+ * persona puede chocar en el censo); lo que el censo no distingue (traslape, y sesión o red, que la
+ * base no da) es desconocido.
+ */
+function codigoCenso(codigo: CodigoError): CodigoErrorCenso {
+  switch (codigo) {
+    case "restriccion":
+    case "formato":
+      return "dato_invalido";
+    case "repetido":
+      return "cama_ocupada";
+    case "traslape":
+    case "sesion":
+    case "red":
+      return "desconocido";
+    default:
+      return codigo;
+  }
+}
+
+/**
+ * Traduce el error de PostgREST. Clasifica la pieza común (`clasificarError`); el texto es del
+ * censo: el mensaje de la base se muestra tal cual (ya es para el usuario).
+ */
 export function errorCenso(error: ErrorPostgrest): ErrorCenso {
   const code = error.code ?? null;
+  const codigo = codigoCenso(clasificarError(error));
   // Doble trabajo (0591): «Ya lo cerró Dra. Cámara · hace 2 min», corto y con la hora de ahora.
-  const ya = yaHechoDeHint(error.hint);
-  if (ya) {
+  if (codigo === "ya_hecho") {
     const detalle = leerDetalleYaHecho(error.details);
-    return new ErrorCenso("ya_hecho", detalle ? mensajeYaHecho(detalle) : error.message, code, ya);
+    return new ErrorCenso(
+      "ya_hecho",
+      detalle ? mensajeYaHecho(detalle) : error.message,
+      code,
+      yaHechoDeHint(error.hint),
+    );
   }
-  const codigo: CodigoErrorCenso =
-    error.hint === "cama_ocupada"
-      ? "cama_ocupada"
-      : error.hint === "conflicto_version" || code === "40001"
-        ? "conflicto_version"
-        : error.hint === "cuota_adjuntos"
-          ? "cuota_adjuntos"
-          : // Permiso del papel, no de la sesión (0185: la entrega la cierran residentes): la
-            // sesión sigue sirviendo, así que no se manda a abrir el enlace de nuevo.
-            error.hint === "solo_residentes" ||
-              error.hint === "otra_guardia" ||
-              error.hint === "sin_nombre" ||
-              // 0401: el médico de base no completa pendientes (asigna).
-              error.hint === "medico_base_no_completa" ||
-              // 0599: ya se repite ese pendiente / la vuelta pide foto / la serie ya terminó.
-              error.hint === "serie_repetida" ||
-              error.hint === "falta_foto" ||
-              error.hint === "serie_terminada"
-            ? "regla"
-            : code === "22023" || code === "23514" || code === "22P02"
-              ? "dato_invalido"
-              : code === "42501"
-                ? "sin_permiso"
-                : code === "P0002"
-                  ? "no_encontrado"
-                  : code === "P0001"
-                    ? "regla"
-                    : code === "23505"
-                      ? "cama_ocupada"
-                      : "desconocido";
   const mensaje =
     codigo === "sin_permiso" && /permission denied/i.test(error.message)
       ? "Tu sesión no tiene permiso para esta acción."
@@ -110,4 +108,31 @@ export function errorCenso(error: ErrorPostgrest): ErrorCenso {
         ? `No se pudo completar la operación (${error.message}).`
         : error.message;
   return new ErrorCenso(codigo, mensaje, code);
+}
+
+/**
+ * Lo que responden los casos de uso del piso con la sesión de captura (salidas e ingreso): el
+ * código grueso que recibe la pantalla.
+ */
+export type CodigoFalla = "sesion" | "dato" | "regla" | "red" | "otro";
+
+/**
+ * El código grueso de un ErrorCenso (el de la red lo pone quien atrapa algo que no es ErrorCenso):
+ * sin permiso → sesión · dato inválido o cama ocupada → dato · regla, no encontrado o conflicto de
+ * versión → regla · lo demás → otro.
+ */
+export function codigoFalla(e: ErrorCenso): Exclude<CodigoFalla, "red"> {
+  switch (e.codigo) {
+    case "sin_permiso":
+      return "sesion";
+    case "dato_invalido":
+    case "cama_ocupada":
+      return "dato";
+    case "regla":
+    case "no_encontrado":
+    case "conflicto_version":
+      return "regla";
+    default:
+      return "otro";
+  }
 }

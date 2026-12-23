@@ -134,6 +134,22 @@
    (15 px, filas de 48). Las tabletas táctiles conservan el tamaño de teléfono. */
 @custom-variant escritorio (@media (min-width: 64rem) and (pointer: fine));
 
+/* Barra lateral plegada (src/lib/navegacion/barra-lateral.ts): de 768 a 1023 px de fábrica
+   (iPad vertical) salvo que en ese ancho la abrieran; desde 1024 px solo si ahí la plegaron. Los
+   atributos de <html> los pone el guion del <head> y el botón de la barra. */
+@custom-variant plegada {
+  @media (width >= 48rem) and (width < 64rem) {
+    :root:not([data-barra-angosta="abierta"]) & {
+      @slot;
+    }
+  }
+  @media (width >= 64rem) {
+    :root[data-barra-amplia="plegada"] & {
+      @slot;
+    }
+  }
+}
+
 /* Oscuro según la apariencia de cada persona (src/lib/apariencia/): forzado con
    data-apariencia="oscura" en <html>, o el del sistema con "automatica" (o sin atributo). Con
    "clara" nunca. La usan el bloque de tokens oscuros y las utilidades dark:. */
@@ -295,6 +311,26 @@
   --color-sistema-cafe: #a2845e;
   --color-sistema-amarillo: #ffcc00;
   --color-sistema-gris: #8e8e93;
+
+  /* ── Estado de una cirugía en los tableros de Quirófano (QC1, Ángel 17-dic) ──
+     Barra y tinte del evento. Programada: de piso azul y de consulta externa turquesa (los de
+     siempre); en el tablero colegiado, «programada» pizarra y «propuesta» morada (el servicio va en
+     su chip). Operada verde; suspendida roja; cancelada roja y tachada. Texto sobre el tinte del 8 %:
+     ≥ 6:1 (AA). `-texto`: letra de las píldoras sobre su tinte del 16 % (≥ 5.7:1). */
+  --color-cirugia-piso: var(--color-acento-solido);
+  --color-cirugia-externa: var(--color-sistema-turquesa);
+  --color-cirugia-programada: #5f6b80;
+  --color-cirugia-programada-texto: #4b5567;
+  --color-cirugia-propuesta: #9542c8;
+  --color-cirugia-propuesta-texto: #7d2fae;
+  --color-cirugia-operada: #1e7f37;
+  --color-cirugia-suspendida: #d70015;
+  --color-cirugia-cancelada: #d70015;
+  /* Hueco «Libre» de los tableros (1141, Ángel 18-dic: «azul grisáceo, no solo gris»; el verde es
+     solo «operada»). Borde y tinte; `-texto` sobre su tinte del 8 % ≥ 6:1 (AA). Más azul que la
+     pizarra de «programada», más gris que el azul de piso. */
+  --color-hueco-libre: #6f93bd;
+  --color-hueco-libre-texto: #3a5c85;
 
   --color-interruptor: #34c759;
   /* Barras de "Carga por tratante" (tablero del jefe). En oscuro, las del tema. */
@@ -1134,6 +1170,16 @@
     --color-sistema-amarillo: #ffd60a;
     --color-sistema-gris: #8e8e93;
 
+    --color-cirugia-programada: #97a3b8;
+    --color-cirugia-programada-texto: #b7c1d3;
+    --color-cirugia-propuesta: #c58af9;
+    --color-cirugia-propuesta-texto: #d8adff;
+    --color-cirugia-operada: #30d158;
+    --color-cirugia-suspendida: #ff453a;
+    --color-cirugia-cancelada: #ff453a;
+    --color-hueco-libre: #8aabd3;
+    --color-hueco-libre-texto: #aac6e8;
+
     --color-interruptor: #30d158;
     --color-velo: rgb(0 0 0 / 0.22);
     --color-clinica: var(--o-clinica);
@@ -1208,7 +1254,97 @@
 /* La pantalla de atrás se retrae un poco mientras hay una alerta, hoja de
    acciones o menú abiertos (las Hojas la mueven ellas mismas, con el dedo). */
 [data-escena] {
-  transition: scale var(--duracion-lenta) var(--ease-resorte);
+  transition:
+    scale var(--duracion-lenta) var(--ease-resorte),
+    padding-left var(--duracion-media) var(--ease-salida);
+}
+
+/* Ancho de la barra lateral (tableta y escritorio) y el espacio que el contenido y lo fijo le
+   dejan a la izquierda: una sola variable para todos (--reserva-barra-lateral; 0 en el teléfono).
+   Plegada, tira de 60 px solo con íconos; la variante `plegada:` sigue las mismas reglas.
+   Cada regla da el ancho y la reserva juntos, en valores directos (sin una variable calculada con
+   otra): así la barra y el contenido cambian siempre a la par. La barra flota a 0.625rem de la
+   orilla más la zona segura izquierda (iPhone acostado: la cámara), y la reserva la incluye. */
+:root {
+  /* Abierta 14.5rem; plegada 3.75rem (60 px). */
+  --ancho-barra-lateral: 14.5rem;
+  --reserva-barra-lateral: 0px;
+}
+@media (width >= 48rem) {
+  :root {
+    /* 0.625rem de margen a cada lado de la barra flotante. */
+    --reserva-barra-lateral: calc(15.75rem + env(safe-area-inset-left, 0px));
+  }
+}
+@media (width >= 48rem) and (width < 64rem) {
+  :root:not([data-barra-angosta="abierta"]) {
+    --ancho-barra-lateral: 3.75rem;
+    --reserva-barra-lateral: calc(5rem + env(safe-area-inset-left, 0px));
+  }
+}
+@media (width >= 64rem) {
+  :root[data-barra-amplia="plegada"] {
+    --ancho-barra-lateral: 3.75rem;
+    --reserva-barra-lateral: calc(5rem + env(safe-area-inset-left, 0px));
+  }
+}
+/* Dónde flota la barra lateral: por debajo de la barra de estado (app instalada en iPad o iPhone,
+   que pinta la hora encima del contenido) y fuera de la cámara y del indicador de inicio. */
+[data-barra-lateral] {
+  top: calc(var(--zona-superior) + 0.625rem);
+  /* A todo el alto, abierta y plegada: `top` y `bottom` fijos contra la ventana, sin ninguna
+     compensación medida por JavaScript (la medida de WebKit era la que la despegaba). */
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 0.625rem);
+  left: calc(env(safe-area-inset-left, 0px) + 0.625rem);
+}
+
+/* Franja superior que pinta el sistema encima del contenido en la app instalada (hora, batería y,
+   en iPadOS con ventanas, fecha, nombre de la app y sus controles). `env(safe-area-inset-top)` no
+   siempre la cubre: en la ventana de iPadOS vale 0 o menos de lo que ocupa (y el sistema difumina
+   lo que pasa debajo de su franja). En la app instalada en un aparato táctil se reserva al menos
+   2rem; en una pantalla de tableta (≥ 48rem de ancho y ≥ 31.25rem de alto, o un iPad en cualquier
+   ventana: `data-ipad`), al menos 3rem, lo que ocupa la franja de iPadOS en modo ventana. En el
+   iPhone la zona segura ya es la real (vertical) y acostado no hay franja: queda en 2rem como
+   mínimo, sin hueco de tableta. En el navegador queda la zona segura tal cual (0 en escritorio).
+   `data-instalada` y `data-ipad` los pone el guion del <head>. Todo lo fijo o pegajoso de arriba
+   empieza por debajo de esta variable. */
+:root {
+  --zona-superior: env(safe-area-inset-top, 0px);
+}
+@media (display-mode: standalone) and (any-pointer: coarse) {
+  :root {
+    --zona-superior: max(env(safe-area-inset-top, 0px), 2rem);
+  }
+}
+@media (any-pointer: coarse) {
+  :root[data-instalada] {
+    --zona-superior: max(env(safe-area-inset-top, 0px), 2rem);
+  }
+}
+@media (display-mode: standalone) and (any-pointer: coarse) and (min-width: 48rem) and (min-height: 31.25rem) {
+  :root {
+    --zona-superior: max(env(safe-area-inset-top, 0px), 3rem);
+  }
+}
+@media (any-pointer: coarse) and (min-width: 48rem) and (min-height: 31.25rem) {
+  :root[data-instalada] {
+    --zona-superior: max(env(safe-area-inset-top, 0px), 3rem);
+  }
+}
+:root[data-instalada][data-ipad] {
+  --zona-superior: max(env(safe-area-inset-top, 0px), 3rem);
+}
+/* El marco tapa esa franja con su fondo: lo que se desplaza pasa por debajo y la hora del sistema
+   nunca queda encima del contenido. Por debajo de las barras (z-30), encima del contenido. */
+.franja-sistema {
+  position: fixed;
+  inset: 0 0 auto;
+  height: var(--zona-superior);
+  z-index: 25;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--color-fondo) 82%, transparent);
+  -webkit-backdrop-filter: blur(12px) saturate(1.4);
+  backdrop-filter: blur(12px) saturate(1.4);
 }
 html:has(dialog[data-retrae][open]:not([data-cerrando])) [data-escena],
 html[data-menu-abierto] [data-escena] {
@@ -1231,6 +1367,15 @@ html[data-menu-abierto] [data-escena] {
 }
 
 @layer base {
+  /* Sin rebote del documento (iOS y Android): al estirar más allá del principio o del final, WebKit
+     arrastraba también lo fijo (barra lateral, pestañas, el resplandor de fondo) y dejaba ver
+     dónde termina el color de la app. Las cajas con desplazamiento propio llevan su
+     overscroll-behavior: contain; no hay «tirar para recargar» propio. */
+  html,
+  body {
+    overscroll-behavior: none;
+  }
+
   html {
     overflow-x: clip;
     -webkit-text-size-adjust: 100%;
@@ -2195,7 +2340,8 @@ kbd.tecla {
 @media (min-width: 48rem) {
   .lienzo-ambiente::before {
     position: fixed;
-    inset: 0;
+    /* Sobra 6rem arriba y abajo: si el sistema rebota aun así, no se ve dónde termina. */
+    inset: -6rem 0;
     height: auto;
     opacity: 1;
     /* Geometría de docs/maquetas/modo-claro-color.html (.mac-amb): resplandores más grandes y

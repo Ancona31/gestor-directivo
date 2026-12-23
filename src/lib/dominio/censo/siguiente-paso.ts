@@ -4,7 +4,9 @@
  *
  * 1. Operado sin salida marcada (cirugía realizada; aún no alta/prealta/en evolución) → marcar
  *    salida (§12).
- * 2. Listo para alta (incluida la prealta cumplida) o alta demorada → egresar.
+ * 2. Listo para alta (incluida la prealta cumplida y la alta demorada AUTOMÁTICA, que se guarda
+ *    como listo para alta) → egresar. La alta demorada GUARDADA (con su causa: sin ambulancia,
+ *    familiar no llega…) no: está en espera (7) y la tarea es lo que la detiene (p20, 1126).
  * 3. A cargo de otro servicio sin la actualización de hoy → actualizar hoy (§7, a diario).
  * 4. En evolución sin la actualización de hoy → actualizar hoy.
  * 5. Prequirúrgico (recién ingresado o listo para programar):
@@ -14,7 +16,8 @@
  *      con lo que falta; listo → «Listo para programar» (sin pregunta: espera la fecha);
  *    - listo para programar en verde (aún sin el pendiente) → programar.
  * 6. Con pendientes abiertos → resolverlos ("Resolver: X" o "Resolver pendientes · n").
- * 7. Nada que tocar: se informa (cirugía programada, prealta corriendo o "Al corriente").
+ * 7. Nada que tocar: se informa (cirugía programada, prealta corriendo, alta demorada en espera
+ *    con su causa, quién y cuándo, o "Al corriente").
  *
  * Paciente GRAVE: nunca se le ofrece egresar, marcar salida ni programar como paso principal.
  * Solo actualizar hoy (3–4) o resolver sus pendientes (6); si no hay nada, "Al corriente".
@@ -24,8 +27,11 @@ import { textoPendiente } from "./etiquetas";
 import { textoCirugiaProgramada } from "./cirugia-programada";
 import { estadoProgramar, recomendacionesDeFila } from "./recomendaciones";
 import { estadoEfectivo } from "./reglas";
+import { RUTA_CIERRE } from "@/lib/navegacion/bloques";
+import { esPendienteDeDiagnostico } from "./diagnostico";
+import { quienYCuandoDemora, textoEnEspera } from "./demora";
 import type { FilaCenso } from "./fila";
-import type { TipoPendiente } from "./tipos";
+import type { OrigenPendiente, TipoPendiente } from "./tipos";
 
 export type AccionPrincipal =
   | "actualizar_hoy"
@@ -35,6 +41,7 @@ export type AccionPrincipal =
   | "programar"
   | "esperar_cirugia"
   | "esperar_prealta"
+  | "esperar_salida"
   | "egresar"
   | "resolver_pendientes"
   | "al_corriente";
@@ -83,7 +90,9 @@ const CON_OPERACION_PROPIA: readonly TipoPendiente[] = [
 
 /**
  * Pendientes que no se palomean con un toque: se resuelven en su embudo (0150–0152). Tocar el
- * renglón (ficha, Hoy en el piso) lleva ahí.
+ * renglón (ficha, Hoy en el piso) lleva ahí. El otro servicio y el traslado se cumplen con su
+ * trámite (p2, 0971): la actualización de hoy («Regresa a Ortopedia» incluido) y el traslado
+ * (egresar por traslado o cancelar el envío).
  */
 export const EMBUDO_DE_PENDIENTE: Partial<
   Record<TipoPendiente, { embudo: string; etiqueta: string }>
@@ -91,7 +100,67 @@ export const EMBUDO_DE_PENDIENTE: Partial<
   programar_cirugia: { embudo: "programar", etiqueta: "Abrir" },
   preguntar_cirugia: { embudo: "requiere-cirugia", etiqueta: "Responder" },
   anotar_cama: { embudo: "cama", etiqueta: "Anotar" },
+  a_cargo_otro_servicio: { embudo: "actualizar", etiqueta: "Actualizar" },
+  envio_tercer_nivel: { embudo: "tercer-nivel", etiqueta: "Abrir" },
 };
+
+/**
+ * ¿Ofrecer «No aplica» en este pendiente? Lo que la base dice (`puede_no_aplica`, 0640), salvo
+ * «Cerrar la cirugía»: solo sale de Quirófano, cerrándola, suspendiéndola o cancelándola (p2, 0971).
+ */
+export function ofreceNoAplica(p: {
+  tipo: TipoPendiente;
+  origen?: OrigenPendiente;
+  datos?: unknown;
+  puede_no_aplica?: boolean;
+}): boolean {
+  return Boolean(p.puede_no_aplica) && !cirugiaPorCerrar(p);
+}
+
+/**
+ * «Cerrar la cirugía del …» (Quirófano, 0941/0953: tipo «otro» nacido por regla con
+ * `datos.cirugia_id`): la cirugía de la que falta el cierre, o null si el pendiente es otro. Piso no
+ * lo palomea: lleva al cierre y Quirófano lo cumple al registrarlo (p1, decisión de Ángel; 0970).
+ */
+export function cirugiaPorCerrar(p: {
+  tipo: TipoPendiente;
+  origen?: OrigenPendiente;
+  datos?: unknown;
+}): string | null {
+  if (p.tipo !== "otro" || p.origen === "manual" || p.origen === "cadena") return null;
+  const id = (p.datos as { cirugia_id?: unknown } | null | undefined)?.cirugia_id;
+  return typeof id === "string" && id ? id : null;
+}
+
+/**
+ * Adónde lleva tocar un pendiente que se cumple en su pantalla (su embudo o el cierre de la
+ * cirugía), con el verbo del botón. null: se resuelve en el piso (hoja, pregunta o palomita).
+ */
+export function destinoDePendiente(
+  p: { tipo: TipoPendiente; origen?: OrigenPendiente; datos?: unknown },
+  estanciaId: string,
+): { href: string; etiqueta: string } | null {
+  const cirugia = cirugiaPorCerrar(p);
+  if (cirugia) return { href: `${RUTA_CIERRE}/${cirugia}`, etiqueta: "Abrir" };
+  const embudo = EMBUDO_DE_PENDIENTE[p.tipo];
+  return embudo
+    ? { href: `/censo/${estanciaId}/${embudo.embudo}`, etiqueta: embudo.etiqueta }
+    : null;
+}
+
+/**
+ * ¿Se puede dar por hecho con un toque? Lo que tiene su pantalla se cumple haciéndolo ahí: el
+ * cierre de la cirugía, los embudos, las preguntas del ingreso y el diagnóstico (espejo de
+ * app.pendiente_se_cierra_haciendo, 0970). Lo escrito a mano y lo demás, sí.
+ */
+export function sePalomea(p: { tipo: TipoPendiente; origen?: OrigenPendiente; datos?: unknown }) {
+  return (
+    !cirugiaPorCerrar(p) &&
+    !EMBUDO_DE_PENDIENTE[p.tipo] &&
+    !PREGUNTA_DE_PENDIENTE[p.tipo] &&
+    !esPendienteDeDiagnostico(p.tipo)
+  );
+}
 
 /** Preguntas del ingreso que se pueden dejar para después y contestar luego (0310). */
 export const PREGUNTAS_ANTECEDENTE = ["alergias", "cronicas", "anticoagulante"] as const;
@@ -118,7 +187,7 @@ type Entrada = Pick<
   | "grave"
   | "pendientes"
 > &
-  Partial<Pick<FilaCenso, "actualizacion" | "programar" | "valoraciones">>;
+  Partial<Pick<FilaCenso, "actualizacion" | "programar" | "valoraciones" | "demora">>;
 
 export function siguientePaso(f: Entrada, ahora: Date): SiguientePaso {
   const estado = estadoEfectivo(f.estado, f.prealta_hasta, ahora);
@@ -143,14 +212,9 @@ export function siguientePaso(f: Entrada, ahora: Date): SiguientePaso {
     };
   }
 
-  // 2. Puede irse.
-  if (!grave && (estado === "listo_para_alta" || estado === "alta_demorada")) {
-    return {
-      accion: "egresar",
-      texto: "Egresar",
-      detalle: estado === "alta_demorada" ? f.estado_motivo : "Listo para alta",
-      accionable: true,
-    };
+  // 2. Puede irse. La alta demorada guardada espera lo que la detiene (7).
+  if (!grave && estado === "listo_para_alta") {
+    return { accion: "egresar", texto: "Egresar", detalle: "Listo para alta", accionable: true };
   }
 
   // 3–4. Actualización diaria.
@@ -241,6 +305,16 @@ export function siguientePaso(f: Entrada, ahora: Date): SiguientePaso {
       // Con su fecha (Ángel, 3 dic): «Cirugía programada · jueves 3 de diciembre».
       texto: textoCirugiaProgramada(f.cirugia?.fecha_programada, ahora),
       detalle: null,
+      accionable: false,
+    };
+  }
+  if (estado === "alta_demorada") {
+    // «En espera: sin ambulancia · la marcó R2 Fulano a las 10:40» (p20): no se le propone egresar;
+    // «Ya se fue» está donde se ve la detenida (ficha, Resumen de piso).
+    return {
+      accion: "esperar_salida",
+      texto: textoEnEspera(f.demora?.motivo ?? f.estado_motivo),
+      detalle: f.demora ? quienYCuandoDemora(f.demora, ahora) : null,
       accionable: false,
     };
   }

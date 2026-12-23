@@ -22,6 +22,7 @@ import {
   sembrarJefatura,
   type Jefatura,
 } from "./apoyo/supabase";
+import { abrirBloque } from "./apoyo/tarjeta";
 
 /**
  * Los diálogos chicos del piso, ordenados (m3; docs/especificacion/dialogos-del-piso.md):
@@ -125,9 +126,7 @@ async function entrarJefe(ctx: BrowserContext, j: Jefatura): Promise<Page> {
 
 async function ficha(page: Page, e: Escenario): Promise<Locator> {
   await page.goto(`/censo?paciente=${e.estanciaId}`);
-  const f = page
-    .getByRole("complementary", { name: e.paciente })
-    .or(page.getByRole("region", { name: e.paciente, exact: true }));
+  const f = page.getByRole("dialog", { name: e.paciente, exact: true });
   await expect(f).toBeVisible({ timeout: 20_000 });
   return f;
 }
@@ -184,10 +183,12 @@ test("«¿Quedó hecho?»: «No fue posible: …» sigue marcada al escribir el 
   const id = await e.crear("otro", "Hablar con el familiar");
   const ctx = await contexto(browser);
   const page = await entrarPersona(ctx, e.j, e.j.residente);
-  const f = await ficha(page, e);
-  const r = renglon(f, id);
-  await esperarHidratacion(r);
-  await r.click();
+  // El pendiente simple se completa con un toque (p9); la hoja se abre al dejar evidencia (el clip
+  // del renglón en Pendientes).
+  await page.goto("/pendientes");
+  const clip = page.locator(`[data-vigente="${id}"] [data-evidencia="hoja"]`);
+  await esperarHidratacion(clip);
+  await clip.click();
   const hoja = page.getByRole("dialog", { name: "¿Quedó hecho?" });
   const frase = hoja.getByRole("button", { name: "No fue posible: …" });
   await frase.click();
@@ -344,23 +345,33 @@ test.describe("capturas m3", () => {
         // Residente: ¿Quedó hecho?, cierres, serie, laboratorio.
         const cr = await contexto(browser, vista.viewport, tema);
         const pr = await entrarPersona(cr, e.j, e.j.residente);
-        f = await ficha(pr, e);
-        await esperarHidratacion(renglon(f, otro));
-        await renglon(f, otro).click();
+        // «¿Quedó hecho?» se abre al dejar evidencia (p9): el clip del renglón en Pendientes.
+        await pr.goto("/pendientes");
+        const clip = pr.locator(`[data-vigente="${otro}"] [data-evidencia="hoja"]`);
+        await esperarHidratacion(clip);
+        await clip.click();
         const hecho = pr.getByRole("dialog", { name: "¿Quedó hecho?" });
         await hecho.getByRole("button", { name: "No fue posible: …" }).click();
         await hecho.getByLabel("Nota del resultado (opcional)").pressSequentially("en tomografía");
         await sinDesborde(pr);
         await foto(pr, "08-quedo-hecho");
         await salir(pr);
+        f = await ficha(pr, e);
+        await esperarHidratacion(renglon(f, transfundir));
         await renglon(f, transfundir).click();
-        const cierreT = pr.getByRole("dialog").filter({ has: pr.locator("[data-hoja-cierre]") });
+        const cierreT = pr
+          .getByRole("dialog")
+          .filter({ has: pr.locator("[data-hoja-cierre]") })
+          .last();
         await cierreT.getByRole("button", { name: "2", exact: true }).click();
         await sinDesborde(pr);
         await foto(pr, "09-cierre-transfusion");
         await salir(pr);
         await renglon(f, vpo).click();
-        const cierreV = pr.getByRole("dialog").filter({ has: pr.locator("[data-hoja-cierre]") });
+        const cierreV = pr
+          .getByRole("dialog")
+          .filter({ has: pr.locator("[data-hoja-cierre]") })
+          .last();
         await cierreV.getByRole("button", { name: "Apto con recomendaciones" }).click();
         await cierreV
           .locator("[data-recomendaciones-texto]")
@@ -378,8 +389,7 @@ test.describe("capturas m3", () => {
         // Corregir laboratorio: pestaña de estudios y un lab agregado a mano (Escape pudo cerrar
         // la ficha en el teléfono: se vuelve a abrir).
         f = await ficha(pr, e);
-        const pestana = f.getByRole("radio", { name: /^Estudios y laboratorios/ });
-        await pestana.evaluate((x: HTMLInputElement) => x.click());
+        await abrirBloque(f, "laboratorios");
         await f
           .getByRole("region", { name: "Laboratorios" })
           .getByRole("button", { name: /^Troponina I/ })

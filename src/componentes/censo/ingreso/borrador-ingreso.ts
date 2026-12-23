@@ -37,7 +37,7 @@ export interface ContenidoBorrador {
  * "detalle" opcional pasan al complemento, y un diagnóstico sin código deja el código para después.
  */
 export function datosDeBorrador(dato: DatosEmbudoIngreso): DatosEmbudoIngreso {
-  const d = conValoracionesEnEstudios(conBateria(dato));
+  const d = sinFotosDeEstudio(conValoracionesEnEstudios(conBateria(dato)));
   const viejo = d as DatosEmbudoIngreso & {
     dxDetalle?: string;
     dx: (Omit<NonNullable<DatosEmbudoIngreso["dx"]>, "cie10"> & { cie10: string | null }) | null;
@@ -52,6 +52,29 @@ export function datosDeBorrador(dato: DatosEmbudoIngreso): DatosEmbudoIngreso {
       typeof viejo.complemento === "string"
         ? viejo.complemento
         : [libre, dxDetalle?.trim()].filter(Boolean).join(" · "),
+  };
+}
+
+/**
+ * Las fotos del estudio de imagen nunca se guardan en el borrador (1129): al retomar, lo que se
+ * había decidido con fotos vuelve a preguntarse (se toman otra vez). Sin estudio y no aplica se
+ * conservan. Borradores de antes: la imagen de la lesión marcada en «¿Qué estudios ya tiene?»
+ * (rx, tac, rm) ya no cuenta y se quita.
+ */
+function sinFotosDeEstudio(d: DatosEmbudoIngreso): DatosEmbudoIngreso {
+  const fuera = (e: DatosEmbudoIngreso["estudioLesion"] | undefined) =>
+    !e || e.decision === "fotos" ? null : e;
+  const estudios = d.estudios?.filter((x) => !["rx", "tac", "rm"].includes(x)) ?? null;
+  const igual =
+    (d.estudios?.length ?? 0) === (estudios?.length ?? 0) &&
+    d.estudioLesion === fuera(d.estudioLesion) &&
+    d.estudioResultado === fuera(d.estudioResultado);
+  if (igual) return d;
+  return {
+    ...d,
+    estudios: d.estudios && d.estudios.length > 0 && estudios?.length === 0 ? null : estudios,
+    estudioLesion: fuera(d.estudioLesion),
+    estudioResultado: fuera(d.estudioResultado),
   };
 }
 

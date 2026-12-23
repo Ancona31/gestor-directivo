@@ -1607,6 +1607,74 @@ export async function marcarCirugiaMayor(
   await llamar(cliente, "fn_marcar_cirugia_mayor", { p_cirugia: cirugiaId, p_mayor: mayor });
 }
 
+/**
+ * Ingreso «Posquirúrgico · cirugía de urgencia sin programar» (0967): registra su urgencia en
+ * Quirófano (o liga la que Quirófano ya tenía de ese paciente). Idempotente por clave y por estancia.
+ */
+export async function urgenciaDelIngreso(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+  datos: {
+    diagnosticoCie10: string;
+    diagnosticoTexto?: string;
+    procedimientoCie9: string;
+    procedimientoTexto?: string;
+    motivo: string;
+    motivoTexto?: string;
+    cirujanoId: string;
+  },
+  clave: string,
+): Promise<{ cirugiaId: string; ligada: boolean; folio: string | null }> {
+  const r = (await llamar(cliente, "fn_urgencia_del_ingreso", {
+    p_estancia: estanciaId,
+    p_datos: sinVacios({
+      diagnostico_cie10: datos.diagnosticoCie10,
+      diagnostico_texto: datos.diagnosticoTexto,
+      procedimiento_cie9: datos.procedimientoCie9,
+      procedimiento_texto: datos.procedimientoTexto,
+      motivo: datos.motivo,
+      motivo_texto: datos.motivoTexto,
+      cirujano_id: datos.cirujanoId,
+    }),
+    p_clave: clave,
+  })) as unknown as { cirugia_id: string; ligada?: boolean; folio?: string | null };
+  return { cirugiaId: r.cirugia_id, ligada: r.ligada === true, folio: r.folio ?? null };
+}
+
+/**
+ * «¿Requiere material de osteosíntesis? Sí / No» (0968). Con Sí nace el pendiente
+ * `material_osteosintesis` si no hay uno abierto; con No, nada. Se puede volver a contestar.
+ */
+export async function contestarMaterial(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+  requiere: boolean,
+  material?: string,
+): Promise<void> {
+  await llamar(
+    cliente,
+    "fn_contestar_material",
+    sinVacios({ p_estancia: estanciaId, p_requiere: requiere, p_material: material }),
+  );
+}
+
+/**
+ * Lo ya contestado de «¿Requiere material?» en la estancia (0968): true = Sí, false = No, null =
+ * sin contestar. Con la estancia leída por RLS (solo la del servicio de la sesión).
+ */
+export async function leerMaterialContestado(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+): Promise<boolean | null> {
+  const { data, error } = await cliente
+    .from("estancias")
+    .select("requiere_material")
+    .eq("id", estanciaId)
+    .maybeSingle();
+  if (error) throw errorCenso(error);
+  return data?.requiere_material ?? null;
+}
+
 /** Entrega de guardia cerrada: de qué guardia a cuál (lo decide la base con la rotación). */
 export interface EntregaCerrada {
   id: string;
@@ -1879,6 +1947,35 @@ export async function deshacerSinProtocolo(
   const r = (await llamar(cliente, "fn_deshacer_sin_protocolo", { p_excepcion: excepcionId })) as {
     estado: EstadoEstancia;
   };
+  return { estado: r.estado };
+}
+
+/**
+ * «Programar de todos modos» con laboratorios alterados (0960): jefe y médicos de base, motivo
+ * obligatorio; si además falta protocolo, la base pone también la marca de 0641. Idempotente.
+ */
+export async function programarConLabsAlterados(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+  d: { motivo: MotivoSinProtocolo; nota?: string; clave?: string },
+): Promise<{ excepcionId: string; estado: EstadoEstancia }> {
+  const r = (await llamar(cliente, "fn_programar_con_labs_alterados", {
+    p_estancia: estanciaId,
+    p_motivo: d.motivo,
+    p_nota: d.nota,
+    p_clave_idempotencia: d.clave,
+  })) as { excepcion_id: string; estado: EstadoEstancia };
+  return { excepcionId: r.excepcion_id, estado: r.estado };
+}
+
+/** Deshace «Programar de todos modos» (quien la puso o el jefe): los valores vuelven a detener. */
+export async function deshacerLabsAlterados(
+  cliente: ClienteSupabase,
+  excepcionId: string,
+): Promise<{ estado: EstadoEstancia }> {
+  const r = (await llamar(cliente, "fn_deshacer_labs_alterados", {
+    p_excepcion: excepcionId,
+  })) as { estado: EstadoEstancia };
   return { estado: r.estado };
 }
 

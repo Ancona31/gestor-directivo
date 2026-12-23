@@ -10,8 +10,10 @@ import {
   Boton,
   ControlSegmentado,
   EstadoVacio,
+  FilaLista,
   Hoja,
   Insignia,
+  Lista,
   Menu,
   Notificacion,
   Pantalla,
@@ -30,6 +32,7 @@ import {
   type AccionAcceso,
   type PersonaAcceso,
 } from "@/lib/acceso/accesos-jefatura";
+import { TEXTO_FALTA } from "@/lib/acceso/configuracion-acceso";
 import { fechaMerida } from "@/lib/dominio/fechas";
 import { fechaCorta, iniciales } from "@/lib/dominio/plantilla";
 import { etiquetaProveedor } from "@/lib/acceso/proveedor";
@@ -40,7 +43,10 @@ import { bajaProveedor } from "@/lib/servidor/proveedores";
 import { EntregarCodigos } from "../../_acceso/AgregarYEnviar";
 import { ImprimirHojaCodigos, type TiraCodigo } from "../../_acceso/HojaCodigos";
 import { cambiarActivo, cambiarRotacion, cerrarDispositivosDe } from "../acciones";
+import { cambiarDireccionHospital } from "./acciones";
 import { AgregarPersonas } from "./AgregarPersonas";
+import { BandejaSolicitudes } from "./BandejaSolicitudes";
+import { InvitarConEnlace } from "./InvitarConEnlace";
 import { AgregarProveedores } from "./AgregarProveedores";
 import { FichaAcceso, type PedidoFicha, type VistaFicha } from "./FichaAcceso";
 import type { LecturaAccesos } from "./datos";
@@ -77,13 +83,21 @@ export function Accesos({
   lectura,
   arriba,
   abajo,
+  vista = "todo",
 }: {
   lectura: LecturaAccesos;
   /** Avisos de acceso sin leer (los arma el servidor). */
   arriba?: ReactNode;
   /** Camino a Dispositivos. */
   abajo?: ReactNode;
+  /**
+   * «proveedores»: solo la lista de proveedores con su «⋯», su ficha y «Agregar proveedores», sin
+   * Pantalla propia (Configuración › Personas y acceso › Proveedores, entrega 2A). Por omisión,
+   * la pantalla completa de siempre.
+   */
+  vista?: "todo" | "proveedores";
 }) {
+  const todo = vista === "todo";
   const router = useRouter();
   const parametros = useSearchParams();
   const {
@@ -96,7 +110,12 @@ export function Accesos({
     fotos,
     origen,
     telegram,
+    faltan: faltasDelAcceso,
+    titular,
+    invitacion,
+    solicitudes,
   } = lectura;
+  const [cambiarDireccion, setCambiarDireccion] = useState(false);
   const [filtro, setFiltro] = useState<Filtro>("");
   const [busqueda, setBusqueda] = useState("");
   const [ficha, setFicha] = useState<{ id: string; vista: VistaFicha } | null>(() => {
@@ -214,68 +233,161 @@ export function Accesos({
   }
 
   const porcentaje = resumen.total ? Math.round((resumen.conPin / resumen.total) * 100) : 0;
+  const sinPin = Math.max(0, resumen.total - resumen.conPin);
+  const plazo = textoDelPlazo(resumen, sinPin, anio);
+  // La dirección sin «https://», como la escribe la gente («entrar.ejemplo.mx/h/…»).
+  const hostVisible = origen.replace(/^https?:\/\//, "");
   const subtitulo = [direccion.servicio, direccion.hospital].filter(Boolean).join(" · ");
 
-  return (
-    <Pantalla
-      titulo="Accesos"
-      subtitulo={subtitulo}
-      ancho="amplio"
-      compactoEscritorio
-      aLaDerecha={
-        <Boton icono="mas" onClick={() => setAgregar(true)} data-agregar-personas="">
-          Agregar personas
-        </Boton>
-      }
-    >
-      <div className="flex flex-col gap-6 pb-8">
-        {arriba}
+  const envolver = (contenido: ReactNode) =>
+    todo ? (
+      <Pantalla
+        titulo="Accesos"
+        subtitulo={subtitulo}
+        ancho="amplio"
+        compactoEscritorio
+        aLaDerecha={
+          <Boton icono="mas" onClick={() => setAgregar(true)} data-agregar-personas="">
+            Agregar personas
+          </Boton>
+        }
+      >
+        {contenido}
+      </Pantalla>
+    ) : (
+      contenido
+    );
 
-        <section
-          aria-label="Cambio a PIN"
-          className="esquina-continua flex flex-col gap-2 rounded-grupo bg-superficie px-4 py-3"
-        >
-          <span className="text-cuerpo text-texto">
-            <b className="font-redondeada text-titulo-3 tabular-nums">
-              {resumen.conPin} de {resumen.total}
-            </b>{" "}
-            ya crearon su PIN
-          </span>
-          <span
-            className="h-2 overflow-hidden rounded-full bg-relleno-fuerte"
-            role="progressbar"
-            aria-valuenow={porcentaje}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-label="Ya crearon su PIN"
-          >
-            <span
-              className="block h-full rounded-full bg-verde transition-[width] duration-(--duracion-media) motion-reduce:transition-none"
-              style={{ width: `${porcentaje}%` }}
-            />
-          </span>
-          {resumen.enlacesHasta ? (
-            <small className="text-pie text-texto-secundario">
-              Los enlaces anteriores se apagan el {fechaCorta(resumen.enlacesHasta, anio)}.
-            </small>
-          ) : null}
-          {faltan.length ? (
-            <div className="pt-1">
-              <Boton
-                variante="tintado"
-                tamano="compacto"
-                icono="enviar"
-                onClick={() => setFaltantes(true)}
-                data-entregar-faltantes=""
-                className="h-auto min-h-9 py-1.5 text-left whitespace-normal"
+  return envolver(
+    <>
+      <div className="flex flex-col gap-6 pb-8">
+        {todo && faltasDelAcceso.length ? (
+          <Aviso tono="error" titulo="Falta configurar el acceso" className="text-pretty">
+            <ul className="flex list-none flex-col gap-1.5 pl-0" data-faltas-del-acceso="">
+              {faltasDelAcceso.map((f) => (
+                <li key={f} data-falta={f}>
+                  {TEXTO_FALTA[f]}
+                </li>
+              ))}
+              {/* El plazo de los enlaces no se pausa en silencio: si ya corre y la clave falta, se
+                  dice que la fecha sigue y que hoy nadie puede crear su PIN. */}
+              {resumen.enlacesHasta &&
+              resumen.conEnlace > 0 &&
+              faltasDelAcceso.some((f) => f.startsWith("pimienta_")) ? (
+                <li data-falta="plazo_corre">
+                  Los enlaces anteriores se apagan el {fechaCorta(resumen.enlacesHasta, anio)} y hoy
+                  nadie puede crear su PIN.
+                </li>
+              ) : null}
+            </ul>
+          </Aviso>
+        ) : null}
+        {todo ? arriba : null}
+
+        {todo && invitacion ? (
+          <InvitarConEnlace
+            codigo={invitacion.codigo}
+            recibe={invitacion.recibe}
+            esperan={solicitudes.filter((x) => x.estado === "pendiente").length}
+            origen={origen}
+            servicio={direccion.servicio}
+            hospital={direccion.hospital}
+            titular={titular}
+            alAviso={avisar}
+            alError={(e) => {
+              setAviso(null);
+              setError(e);
+            }}
+          />
+        ) : null}
+
+        {todo ? (
+          <>
+            <section
+              aria-label="Cambio a PIN"
+              className="esquina-continua flex flex-col gap-2 rounded-grupo bg-superficie px-4 py-3"
+            >
+              <span className="text-cuerpo text-texto">
+                <b className="font-redondeada text-titulo-3 tabular-nums">
+                  {resumen.conPin} de {resumen.total}
+                </b>{" "}
+                ya crearon su PIN
+              </span>
+              <span
+                className="h-2 overflow-hidden rounded-full bg-relleno-fuerte"
+                role="progressbar"
+                aria-valuenow={porcentaje}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-label="Ya crearon su PIN"
               >
-                {faltan.length === 1
-                  ? "Entregar código a la persona que falta"
-                  : `Entregar códigos a los ${faltan.length} que faltan`}
-              </Boton>
-            </div>
-          ) : null}
-        </section>
+                <span
+                  className="block h-full rounded-full bg-verde transition-[width] duration-(--duracion-media) motion-reduce:transition-none"
+                  style={{ width: `${porcentaje}%` }}
+                />
+              </span>
+              {plazo ? (
+                <small className="text-pie text-pretty text-texto-secundario" data-plazo-enlaces="">
+                  {plazo}
+                </small>
+              ) : null}
+              {faltan.length ? (
+                <div className="pt-1">
+                  <Boton
+                    variante="tintado"
+                    tamano="compacto"
+                    icono="enviar"
+                    onClick={() => setFaltantes(true)}
+                    data-entregar-faltantes=""
+                    className="h-auto min-h-9 py-1.5 text-left whitespace-normal"
+                  >
+                    {faltan.length === 1
+                      ? "Entregar código a la persona que falta"
+                      : `Entregar códigos a los ${faltan.length} que faltan`}
+                  </Boton>
+                </div>
+              ) : null}
+            </section>
+
+            <Lista
+              titulo="Dirección para entrar"
+              pie={
+                titular
+                  ? "Cada quien la abre una vez en su teléfono (o escanea el QR de su hoja). Si se filtra, cámbiala."
+                  : "Cada quien la abre una vez en su teléfono (o escanea el QR de su hoja)."
+              }
+            >
+              <FilaLista
+                icono="edificio"
+                colorIcono="azul"
+                titulo={
+                  direccion.codigo ? (
+                    // Se parte solo después de una «/» (o dentro de un dominio muy largo); el código
+                    // nunca se parte.
+                    <span className="select-all" data-direccion="">
+                      <span className="[overflow-wrap:anywhere]">{hostVisible}/</span>
+                      <wbr />
+                      h/
+                      <wbr />
+                      <span className="whitespace-nowrap">{direccion.codigo}</span>
+                    </span>
+                  ) : (
+                    "Sin dirección"
+                  )
+                }
+                detalle={direccion.hospital || undefined}
+              />
+              {titular ? (
+                <FilaLista
+                  titulo="Cambiar dirección…"
+                  accion
+                  onClick={() => setCambiarDireccion(true)}
+                  deshabilitada={ocupado}
+                />
+              ) : null}
+            </Lista>
+          </>
+        ) : null}
 
         {pendientes.length && !hojaAbierta ? (
           <Aviso
@@ -297,77 +409,91 @@ export function Accesos({
           </Aviso>
         ) : null}
 
-        <div className="flex flex-col gap-3 @container">
-          <h2 className="-mb-1.5 px-4 text-pie font-semibold tracking-[0.02em] text-texto-secundario uppercase">
-            Personal
-          </h2>
-          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-            <ControlSegmentado
-              etiqueta="Grupo"
-              opciones={[
-                { valor: "", etiqueta: "Todos" },
-                {
-                  valor: "medico_base",
-                  // En el teléfono los segmentos miden lo mismo: «De base» cabe entero.
-                  etiqueta: (
-                    <>
-                      <span className="sm:hidden">De base</span>
-                      <span className="hidden sm:inline">Médicos de base</span>
-                    </>
-                  ),
-                  etiquetaAccesible: "Médicos de base",
-                },
-                { valor: "residente", etiqueta: "Residentes" },
-                ...(colegiada ? [{ valor: "colegiada", etiqueta: "Colegiada" }] : []),
-              ]}
-              valor={filtro}
-              alCambiar={(v) => setFiltro(v as Filtro)}
-              className="max-w-full overflow-x-auto"
-            />
-            <BarraBusqueda
-              valor={busqueda}
-              alCambiar={setBusqueda}
-              marcador="Buscar por nombre"
-              etiqueta="Buscar por nombre"
-              className="md:max-w-xs"
-            />
-          </div>
+        {todo && solicitudes.length ? (
+          <BandejaSolicitudes
+            solicitudes={solicitudes}
+            servicio={direccion.servicio}
+            generadoEn={lectura.generadoEn}
+            alError={(e) => {
+              setAviso(null);
+              setError(e);
+            }}
+          />
+        ) : null}
 
-          <div className="esquina-continua @container overflow-visible rounded-grupo bg-superficie">
-            <Encabezados segunda="Grupo" />
-            {visibles.length === 0 ? (
-              <div className="px-4 py-8">
-                <EstadoVacio
-                  icono="personas"
-                  titulo={busqueda ? "Nadie con ese nombre" : "Nadie en este grupo"}
-                  descripcion={
-                    busqueda
-                      ? "Revisa cómo lo escribiste."
-                      : "Agrega personas pegando la lista de nombres."
-                  }
-                />
-              </div>
-            ) : (
-              <ul aria-label="Personas" className="divide-y divide-separador">
-                {visibles.map((p) => (
-                  <Renglon
-                    key={p.id}
-                    p={p}
-                    foto={fotos[p.id] ?? null}
-                    anio={anio}
-                    ahora={ahora}
-                    opciones={p.grupo === "colegiada" ? null : opciones(p)}
-                    alAbrir={() => setFicha({ id: p.id, vista: "ficha" })}
+        {todo ? (
+          <div className="flex flex-col gap-3 @container">
+            <h2 className="-mb-1.5 px-4 text-pie font-semibold tracking-[0.02em] text-texto-secundario uppercase">
+              Personal
+            </h2>
+            <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+              <ControlSegmentado
+                etiqueta="Grupo"
+                opciones={[
+                  { valor: "", etiqueta: "Todos" },
+                  {
+                    valor: "medico_base",
+                    // En el teléfono los segmentos miden lo mismo: «De base» cabe entero.
+                    etiqueta: (
+                      <>
+                        <span className="sm:hidden">De base</span>
+                        <span className="hidden sm:inline">Médicos de base</span>
+                      </>
+                    ),
+                    etiquetaAccesible: "Médicos de base",
+                  },
+                  { valor: "residente", etiqueta: "Residentes" },
+                  ...(colegiada ? [{ valor: "colegiada", etiqueta: "Colegiada" }] : []),
+                ]}
+                valor={filtro}
+                alCambiar={(v) => setFiltro(v as Filtro)}
+                className="max-w-full overflow-x-auto"
+              />
+              <BarraBusqueda
+                valor={busqueda}
+                alCambiar={setBusqueda}
+                marcador="Buscar por nombre"
+                etiqueta="Buscar por nombre"
+                className="md:max-w-xs"
+              />
+            </div>
+
+            <div className="esquina-continua @container overflow-visible rounded-grupo bg-superficie">
+              <Encabezados segunda="Grupo" />
+              {visibles.length === 0 ? (
+                <div className="px-4 py-8">
+                  <EstadoVacio
+                    icono="personas"
+                    titulo={busqueda ? "Nadie con ese nombre" : "Nadie en este grupo"}
+                    descripcion={
+                      busqueda
+                        ? "Revisa cómo lo escribiste."
+                        : "Agrega personas pegando la lista de nombres."
+                    }
                   />
-                ))}
-              </ul>
-            )}
+                </div>
+              ) : (
+                <ul aria-label="Personas" className="divide-y divide-separador">
+                  {visibles.map((p) => (
+                    <Renglon
+                      key={p.id}
+                      p={p}
+                      foto={fotos[p.id] ?? null}
+                      anio={anio}
+                      ahora={ahora}
+                      opciones={p.grupo === "colegiada" ? null : opciones(p)}
+                      alAbrir={() => setFicha({ id: p.id, vista: "ficha" })}
+                    />
+                  ))}
+                </ul>
+              )}
+            </div>
+            <p className="px-4 text-pie text-texto-secundario">
+              Los PIN olvidados los resuelve cada quien con su huella. Solo si alguien no trae su
+              teléfono, le mandas un código desde «⋯».
+            </p>
           </div>
-          <p className="px-4 text-pie text-texto-secundario">
-            Los PIN olvidados los resuelve cada quien con su huella. Solo si alguien no trae su
-            teléfono, le mandas un código desde «⋯».
-          </p>
-        </div>
+        ) : null}
 
         <section
           aria-labelledby="titulo-proveedores"
@@ -420,7 +546,7 @@ export function Accesos({
           </div>
         </section>
 
-        {abajo}
+        {todo ? abajo : null}
       </div>
 
       <FichaAcceso
@@ -640,6 +766,31 @@ export function Accesos({
         </div>
       </Hoja>
 
+      <Alerta
+        abierto={cambiarDireccion}
+        alCerrar={() => setCambiarDireccion(false)}
+        icono="atencion"
+        tonoIcono="naranja"
+        titulo="¿Cambiar la dirección del hospital?"
+        mensaje="La dirección anterior deja de servir; hay que volver a compartir la nueva. Quien ya tiene su sesión abierta sigue entrando."
+        acciones={[
+          { etiqueta: "Cancelar", estilo: "cancelar", alElegir: () => setCambiarDireccion(false) },
+          {
+            etiqueta: "Cambiar",
+            estilo: "destructiva",
+            alElegir: () => {
+              setCambiarDireccion(false);
+              iniciar(async () => {
+                const r = await cambiarDireccionHospital();
+                if (!r.ok) return setError(r.error);
+                avisar("Dirección cambiada. Compártela de nuevo.");
+                router.refresh();
+              });
+            },
+          },
+        ]}
+      />
+
       <Notificacion
         visible={aviso !== null}
         alCerrar={() => setAviso(null)}
@@ -648,7 +799,7 @@ export function Accesos({
         tono="verde"
         duracion={2600}
       />
-    </Pantalla>
+    </>,
   );
 }
 
@@ -735,4 +886,35 @@ function Renglon({
       </span>
     </li>
   );
+}
+
+const UN_DIA = 24 * 60 * 60 * 1000;
+
+/**
+ * El renglón del plazo de los enlaces bajo el contador (0823): cuándo se apagan y cuántos días
+ * faltan; con 7 días o menos, también cuántas personas no han creado su PIN. Si el plazo aún no
+ * empieza y hay enlaces vivos, cuándo empezará. Nada si no hay enlaces de qué hablar.
+ */
+function textoDelPlazo(
+  resumen: LecturaAccesos["resumen"],
+  sinPin: number,
+  anio: number,
+): string | null {
+  if (!resumen.enlacesHasta) {
+    return resumen.conEnlace > 0
+      ? "Los enlaces anteriores siguen activos hasta que alguien entre con su PIN nuevo; desde entonces sirven 30 días más."
+      : null;
+  }
+  const fecha = fechaCorta(resumen.enlacesHasta, anio);
+  const dias = resumen.hoy
+    ? Math.round((Date.parse(resumen.enlacesHasta) - Date.parse(resumen.hoy)) / UN_DIA)
+    : null;
+  if (dias === null || dias < 0) return `Los enlaces anteriores se apagan el ${fecha}.`;
+  if (dias === 0) return `Los enlaces anteriores se apagaron hoy (${fecha}).`;
+  const cuantos = dias === 1 ? "falta 1 día" : `faltan ${dias} días`;
+  if (dias <= 7 && sinPin > 0)
+    return `Los enlaces anteriores se apagan el ${fecha}: ${cuantos} y ${
+      sinPin === 1 ? "1 persona no ha creado su PIN" : `${sinPin} personas no han creado su PIN`
+    }.`;
+  return `Los enlaces anteriores se apagan el ${fecha} (${cuantos}).`;
 }

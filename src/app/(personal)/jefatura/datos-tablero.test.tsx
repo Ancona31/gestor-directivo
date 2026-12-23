@@ -102,6 +102,7 @@ beforeEach(() => {
   lecturas.guardia.mockResolvedValue(null);
   lecturas.accesos.mockResolvedValue({
     avisos: [],
+    solicitudes: [],
     otros: [],
     pinesSinAviso: [],
     total: 0,

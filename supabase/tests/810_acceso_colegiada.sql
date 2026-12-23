@@ -131,6 +131,11 @@ insert into public.servicios (id, unidad_id, nombre, clave) values
   (pg_temp.u('b2'), pg_temp.u('a2'), 'Cirugía B', 'cirugia');
 insert into public.configuracion_servicio (servicio_id, unidad_id, camas_censables, banderas)
   select id, unidad_id, 4, '{}' from public.servicios where id in (pg_temp.u('b1'), pg_temp.u('b2'), pg_temp.u('b3'));
+-- Desde 0822 cada unidad nace con su dirección al azar: aquí se usa una conocida (la prueba
+-- termina con rollback: la guarda «nunca sin dirección» se prueba en 822).
+set constraints privado.codigo_hospital_siempre deferred;
+update privado.codigos_hospital set revocado_en = now()
+ where revocado_en is null and unidad_id in (pg_temp.u('a1'), pg_temp.u('a2'));
 insert into privado.codigos_hospital (unidad_id, codigo) values
   (pg_temp.u('a1'), 'hgz-prueba-810-a'), (pg_temp.u('a2'), 'hgz-prueba-810-b');
 insert into auth.users (id, is_anonymous)
@@ -382,10 +387,14 @@ declare
 begin
   assert app.servicio_id() is null and app.unidad_id() is null and app.personal_declarado() is null;
   assert app.ambito() = 'colegiada';
+  -- Salvo la CIE-9 (1120): catálogo global y público, sin datos de nadie, para el formulario corto
+  -- del tablero colegiado.
   select string_agg(format('%s (%s)', tabla, filas), ', ') into v_tablas
     from pg_temp.visibles()
-   where filas <> case when tabla = 'sesiones_dispositivo' then 1 else 0 end;
+   where filas <> case when tabla = 'sesiones_dispositivo' then 1 else 0 end
+     and tabla <> 'cat_cie9';
   assert v_tablas is null, 'La colegiada lee filas de: ' || v_tablas;
+  assert (select count(*) from public.cat_cie9) > 0, 'la CIE-9 sí (1120)';
   assert (select count(*) from pg_temp.visibles()) > 80, 'recorre todo el catálogo de public';
   assert (select id from public.sesiones_dispositivo) = pg_temp.u('d2'), 'solo su propia sesión';
 end $$;
@@ -468,7 +477,9 @@ declare
 begin
   assert app.es_moderador();
   assert app.servicio_id() is null and app.unidad_id() is null and not app.es_jefe();
-  select string_agg(format('%s (%s)', tabla, filas), ', ') into v_tablas from pg_temp.visibles() where filas <> 0;
+  -- Salvo la CIE-9 (1120), catálogo global y público.
+  select string_agg(format('%s (%s)', tabla, filas), ', ') into v_tablas from pg_temp.visibles()
+   where filas <> 0 and tabla <> 'cat_cie9';
   assert v_tablas is null, 'El moderador sin jefatura lee filas de: ' || v_tablas;
 end $$;
 
@@ -596,7 +607,9 @@ begin
        -- Disparador que conserva al jefe titular; compara el tipo de la fila, no lista.
        'app.conservar_jefe()',
        -- Nombres de quien pidió o cerró pendientes del día (m.id in (…autores…)); no lista.
-       'app.pendientes_de_hoy_en(timestamp with time zone)');
+       'app.pendientes_de_hoy_en(timestamp with time zone)',
+       -- La lista única de pendientes (p3, 0976): igual, solo nombres de autores y asignados.
+       'app.pendientes_del_servicio_en(timestamp with time zone)');
   assert v_culpables is null, 'Funciones que listan personal sin filtrar tipo: ' || v_culpables;
   select string_agg(policyname, ', ') into v_culpables
     from pg_policies where schemaname = 'public' and tablename = 'personal'
@@ -805,7 +818,9 @@ begin
   select * into c from app.contexto_acceso();
   assert c.grupo = 'moderador' and c.servicio_id is null and c.servicio_origen_nombre is null
      and c.servicio_anfitrion_id = pg_temp.u('b1') and c.es_moderador, c::text;
-  select string_agg(format('%s (%s)', tabla, filas), ', ') into v_tablas from pg_temp.visibles() where filas <> 0;
+  -- Salvo la CIE-9 (1120), catálogo global y público.
+  select string_agg(format('%s (%s)', tabla, filas), ', ') into v_tablas from pg_temp.visibles()
+   where filas <> 0 and tabla <> 'cat_cie9';
   assert v_tablas is null, 'La moderadora lee filas de: ' || v_tablas;
   -- Quita a Carlos; a la jefa titular no se le quita (no tiene fila).
   v_id := (select id from app.moderadores_de_la_colegiada() where personal_id = pg_temp.u('c5'));
@@ -947,7 +962,8 @@ declare
   v_tablas text;
 begin
   select string_agg(format('%s (%s)', tabla, filas), ', ') into v_tablas
-    from pg_temp.visibles() where filas <> case when tabla = 'sesiones_dispositivo' then 1 else 0 end;
+    from pg_temp.visibles() where filas <> case when tabla = 'sesiones_dispositivo' then 1 else 0 end
+                               and tabla <> 'cat_cie9';  -- 1120: catálogo global y público
   assert v_tablas is null, 'La colegiada de B lee filas de: ' || v_tablas;
   assert (select servicio_anfitrion_id from app.contexto_acceso()) = pg_temp.u('b2');
   assert pg_temp.error_de('select * from app.personas_de_la_colegiada()') = '42501';

@@ -286,14 +286,18 @@ for (const [ancho, alto] of VENTANAS)
       await medir("entrega: atrás", () => boton(page, "Atrás").click());
       await medir("embudo: cerrar (✕)", () => boton(page, "Cerrar y guardar borrador").click());
 
-      // Censo: abrir y cerrar la ficha (inspector en escritorio, empuje en el teléfono).
+      // Censo: abrir y cerrar la tarjeta del paciente (modal; en el teléfono, a pantalla completa).
       await page.goto("/censo");
       const fila = page.getByText("Paciente Prueba Alfa").locator("visible=true").first();
       await expect(fila).toBeVisible({ timeout: 30_000 });
       await page.waitForTimeout(900);
       await medir("ficha: abrir", () => fila.click());
       await medir("ficha: cerrar", async () => {
-        if (telefono) await page.getByRole("button", { name: "Censo" }).first().click();
+        if (telefono)
+          await page
+            .getByRole("button", { name: /^Volver a Censo/ })
+            .first()
+            .click();
         else await page.keyboard.press("Escape");
       });
 

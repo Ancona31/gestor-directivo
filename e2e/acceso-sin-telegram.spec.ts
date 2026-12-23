@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import {
+  compartirCodigoDe,
   esperarResultado,
   llenarPersonas,
   simularMenuDeCompartir,
@@ -73,7 +74,7 @@ test("sin Telegram: agregar, compartir el código a mano, imprimir la hoja y ent
   await expect(resultado.getByRole("button", { name: "Imprimir hoja (2)" })).toBeVisible();
 
   // Compartir a mano: el mensaje completo, con la dirección y el código de 4.
-  await resultado.getByRole("button", { name: `Compartir el código de ${ana}` }).click();
+  await compartirCodigoDe(page, resultado, ana);
   const [mensaje] = await textosCompartidos(page);
   expect(mensaje).toContain(`/h/${hospital}`);
   expect(mensaje).toContain("Toca «Tengo un código» y escribe tu nombre");

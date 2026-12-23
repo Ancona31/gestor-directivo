@@ -29,6 +29,7 @@ export function AgregarPersonas({
   existentes,
   telegram,
   datosHoja,
+  grupoInicial = "residente",
 }: {
   abierta: boolean;
   alCerrar: () => void;
@@ -36,9 +37,11 @@ export function AgregarPersonas({
   existentes: string[];
   telegram: boolean;
   datosHoja: DatosHoja;
+  /** El grupo que viene elegido (la pestaña de Configuración que lo abre). Por omisión, residente. */
+  grupoInicial?: Grupo;
 }) {
   const id = useId();
-  const [grupo, setGrupo] = useState<Grupo>("residente");
+  const [grupo, setGrupo] = useState<Grupo>(grupoInicial);
   const [fin, setFin] = useState("");
   const hoy = fechaMerida(new Date());
   const finDeGrupo = grupo === "residente" && fin ? fin : null;
@@ -102,8 +105,8 @@ export function AgregarPersonas({
       }
       pieCampos={
         <p className="px-4 text-pie text-texto-secundario">
-          Ese día su acceso se apaga solo. Matrícula, guardia y lo demás se completan después en
-          Plantilla.
+          Ese día su acceso se apaga solo. Matrícula, guardia y lo demás se completan después en su
+          ficha, en «Personas y acceso».
         </p>
       }
     />

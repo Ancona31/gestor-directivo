@@ -182,6 +182,27 @@ export async function leerCensoCongelado(
   return { copia: c, ...armarCensoCongelado(data.contenido, c.tomadoEn) };
 }
 
+/**
+ * Deja la consulta de una copia en la bitácora de lecturas (quién, cuándo, desde dónde), como el
+ * impreso. Nunca falla: si la base no la registra, la consulta sigue.
+ */
+export function registrarLecturaDeCopia(
+  cliente: ClienteSupabase,
+  copiaId: string,
+): PromiseLike<void> {
+  return cliente
+    .schema("app")
+    .rpc("registrar_lectura", {
+      objeto_tipo: "censo_historico",
+      objeto_id: copiaId,
+      accion: "ver",
+    })
+    .then(
+      () => undefined,
+      () => undefined,
+    );
+}
+
 type Contenido = {
   censo?: CensoCrudo;
   asignaciones?: unknown;

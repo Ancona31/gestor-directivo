@@ -14,6 +14,17 @@
  *    recortado; "Tomar otra" abre la cámara aquí mismo. Con teclado: cada esquina es un botón que
  *    se mueve con las flechas (Mayús: pasos grandes).
  *  - Nada se sube aquí: el flujo que lo usa comprime el recorte y lo guarda como siempre.
+ *
+ * Dos modos en la misma pantalla (Ángel, 18 dic: «papel con los cuatro puntos como hoy, estudios
+ * con marco recto»):
+ *  - «Enderezar hoja»: lo de arriba, tal cual (cuatro puntos, detección, lupa).
+ *  - Marco recto: un rectángulo de ángulos rectos, como el recorte de fotos del celular. Se
+ *    arrastra para moverlo y se estira desde una esquina o un borde (cuadrícula de tercios
+ *    mientras se arrastra); forma Libre o Cuadrado (1:1). Sin lupa ni detección: la hoja se
+ *    busca solo al tocar «Enderezar hoja». Con teclado: el marco y cada esquina son botones que
+ *    se mueven con las flechas (Mayús: pasos grandes). La geometría es pura (recorte.ts).
+ *  Quien llama elige con qué modo abre (`modoInicial`) con `modoDeRecorte` (src/lib/dominio/censo/
+ *  recorte-fotos.ts): los documentos en papel, en la hoja; estudios y curación, en el marco.
  */
 import {
   useCallback,
@@ -30,18 +41,36 @@ import { Aviso, Boton, Esqueleto } from "@/componentes/ui";
 import { useDialogo } from "@/componentes/ui/useDialogo";
 import {
   CUADRILATERO_COMPLETO,
+  ESQUINAS_MARCO,
   cuadrilateroConMargen,
+  esMarcoCompleto,
+  estirarMarco,
+  marcoCompleto,
+  marcoConMargen,
+  marcoConTecla,
+  marcoCuadrado,
   moverEsquina,
+  moverMarco,
+  zonaDelMarco,
   type Cuadrilatero,
+  type Deteccion,
+  type FormaMarco,
+  type Lienzo,
+  type Marco,
   type Punto,
+  type ZonaMarco,
 } from "@/lib/archivos/recorte";
 import {
   ErrorRecorte,
   aplicarRecorte,
+  aplicarRecorteRecto,
+  detectarEnVista,
   prepararFoto,
   soltarLienzo,
   type FotoPreparada,
 } from "@/lib/archivos/recortar";
+import { cancelPropio } from "@/componentes/ui/cancelar-dialogo";
+import type { ModoRecorte } from "@/lib/dominio/censo/recorte-fotos";
 
 const NOMBRES = [
   "superior izquierda",
@@ -56,6 +85,24 @@ const LUPA = 116;
 const AUMENTO = 3;
 /** Espacio alrededor de la foto para poder tomar una esquina pegada al borde. */
 const HOLGURA = 22;
+/** Marco recto (px de pantalla): radio para tomar una esquina, franja de un borde, lado mínimo. */
+const RADIO_ESQUINA_MARCO = 32;
+const FRANJA_BORDE_MARCO = 22;
+const LADO_MINIMO_MARCO = 56;
+const CURSOR_ZONA: Record<ZonaMarco, string> = {
+  mover: "move",
+  no: "nwse-resize",
+  se: "nwse-resize",
+  ne: "nesw-resize",
+  so: "nesw-resize",
+  n: "ns-resize",
+  s: "ns-resize",
+  e: "ew-resize",
+  o: "ew-resize",
+};
+
+/** Con qué abre: el marco recto (estudios de imagen) o los cuatro puntos de la hoja (papel). */
+export type { ModoRecorte };
 
 export interface PropsRecorte {
   /** La foto recién tomada o elegida; con foto, el paso está abierto. */
@@ -67,6 +114,12 @@ export interface PropsRecorte {
   ladoSalida?: number;
   /** Qué se fotografió, para el título ("Recortar la VPA"). */
   titulo?: string;
+  /**
+   * Con qué modo abre: "hoja" (por omisión: cuatro puntos con la hoja detectada al abrir, para
+   * documentos en papel) o "marco" (marco recto, para estudios de imagen; la hoja se busca solo
+   * si tocan «Enderezar hoja»).
+   */
+  modoInicial?: ModoRecorte;
 }
 
 type Fase =
@@ -80,6 +133,7 @@ export function RecorteDocumento({
   alCancelar,
   ladoSalida = 2000,
   titulo = "Recortar",
+  modoInicial = "hoja",
 }: PropsRecorte) {
   const abierto = foto !== null;
   const { ref, alTeclear } = useDialogo(abierto);
@@ -94,6 +148,27 @@ export function RecorteDocumento({
   const [errorAplicar, setErrorAplicar] = useState<string | null>(null);
   const [arrastre, setArrastre] = useState<number | null>(null);
   const camara = useRef<HTMLInputElement>(null);
+  // Modo y marco recto. El marco va en píxeles de la foto orientada completa (así «Cuadrado» es
+  // 1:1 en la foto de verdad); null = el de arranque (margen de siempre).
+  const [modo, setModo] = useState<ModoRecorte>(modoInicial);
+  const [forma, setForma] = useState<FormaMarco>("libre");
+  const [marcoElegido, setMarcoElegido] = useState<Marco | null>(null);
+  const [marcoPrevio, setMarcoPrevio] = useState<Marco | null>(null);
+  const [arrastrandoMarco, setArrastrandoMarco] = useState(false);
+  // La hoja propuesta: al preparar (papel) o al tocar «Enderezar hoja» (marco).
+  const [deteccion, setDeteccion] = useState<Deteccion | null>(null);
+  // Cada foto que llega de quien llama abre con su modo; «Tomar otra» conserva el que se eligió.
+  const [abiertaCon, setAbiertaCon] = useState<Blob | null>(null);
+  if (foto !== abiertaCon) {
+    setAbiertaCon(foto);
+    setModo(modoInicial);
+    setForma("libre");
+  }
+  // La detección al preparar: la de siempre en la hoja; en el marco, solo si se pide.
+  const detectarAlPreparar = useRef(modo === "hoja");
+  useEffect(() => {
+    detectarAlPreparar.current = modo === "hoja";
+  }, [modo]);
 
   // Preparar la foto (vista y detección) cada vez que cambia.
   const [preparadaDe, setPreparadaDe] = useState<Blob | null>(null);
@@ -102,19 +177,26 @@ export function RecorteDocumento({
     setFase({ tipo: "preparando" });
     setErrorAplicar(null);
     setArrastre(null);
+    setArrastrandoMarco(false);
+    setDeteccion(null);
+    setMarcoElegido(null);
+    setMarcoPrevio(null);
   }
   useEffect(() => {
     if (!actual) return;
     let vigente = true;
     let lista: FotoPreparada | null = null;
-    prepararFoto(actual).then(
+    prepararFoto(actual, { detectar: detectarAlPreparar.current }).then(
       (f) => {
         if (!vigente) {
           soltarLienzo(f.vista);
           return;
         }
         lista = f;
-        setEsquinas(f.deteccion.esquinas);
+        if (f.deteccion) {
+          setDeteccion(f.deteccion);
+          setEsquinas(f.deteccion.esquinas);
+        }
         setFase({ tipo: "listo", foto: f });
       },
       (e) => {
@@ -155,6 +237,18 @@ export function RecorteDocumento({
     return { ancho: Math.max(1, preparada.ancho * e), alto: Math.max(1, preparada.alto * e) };
   })();
 
+  // Marco recto en píxeles de la foto; `porPx`: píxeles de la foto por px de pantalla.
+  const lienzoFoto: Lienzo | null = preparada
+    ? { ancho: preparada.ancho, alto: preparada.alto }
+    : null;
+  const porPx = preparada && medida ? preparada.ancho / medida.ancho : 1;
+  const minimoMarco = LADO_MINIMO_MARCO * porPx;
+  const marcoDeArranque = (l: Lienzo, f: FormaMarco) =>
+    f === "cuadrado" ? marcoCuadrado(marcoConMargen(l), l, minimoMarco) : marcoConMargen(l);
+  const marco: Marco | null = lienzoFoto
+    ? (marcoElegido ?? marcoDeArranque(lienzoFoto, forma))
+    : null;
+
   const hayMedida = medida !== null;
   useEffect(() => {
     const destino = lienzoVista.current;
@@ -166,6 +260,13 @@ export function RecorteDocumento({
 
   // ── Arrastre ──────────────────────────────────────────────────────────────────
   const toma = useRef<{ i: number; id: number; dx: number; dy: number } | null>(null);
+  // Marco: de dónde se tomó, el punto (px de la foto) y el marco en ese momento.
+  const tomaMarco = useRef<{
+    zona: ZonaMarco;
+    id: number;
+    inicio: Punto;
+    inicial: Marco;
+  } | null>(null);
   const lupa = useRef<HTMLCanvasElement>(null);
   const [ladoLupa, setLadoLupa] = useState<"izquierda" | "derecha">("derecha");
 
@@ -230,8 +331,33 @@ export function RecorteDocumento({
     return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height };
   }
 
+  /** El punto del dedo en píxeles de la foto (para el marco). */
+  function puntoEnFoto(e: { clientX: number; clientY: number }): Punto | null {
+    const p = puntoDe(e);
+    if (!p || !lienzoFoto) return null;
+    return { x: p.x * lienzoFoto.ancho, y: p.y * lienzoFoto.alto };
+  }
+
+  function zonaBajo(p: Punto) {
+    if (!marco) return null;
+    return zonaDelMarco(marco, p, {
+      radioEsquina: RADIO_ESQUINA_MARCO * porPx,
+      radioBorde: FRANJA_BORDE_MARCO * porPx,
+    });
+  }
+
   function alPresionar(e: PointerEvent<HTMLDivElement>) {
-    if (!medida || aplicando || toma.current) return;
+    if (!medida || aplicando || toma.current || tomaMarco.current) return;
+    if (modo === "marco") {
+      const p = puntoEnFoto(e);
+      const zona = p ? zonaBajo(p) : null;
+      if (!p || !zona || !marco) return;
+      e.preventDefault();
+      escenario.current?.setPointerCapture(e.pointerId);
+      tomaMarco.current = { zona, id: e.pointerId, inicio: p, inicial: marco };
+      setArrastrandoMarco(true);
+      return;
+    }
     const p = puntoDe(e);
     if (!p) return;
     let mejor = -1;
@@ -257,6 +383,30 @@ export function RecorteDocumento({
   }
 
   function alMover(e: PointerEvent<HTMLDivElement>) {
+    const tm = tomaMarco.current;
+    if (modo === "marco" && lienzoFoto) {
+      const p = puntoEnFoto(e);
+      if (!p) return;
+      if (!tm) {
+        // Ratón: el cursor dice qué hará el arrastre (mover o estirar).
+        if (e.pointerType === "mouse" && escenario.current) {
+          const z = zonaBajo(p);
+          escenario.current.style.cursor = z ? CURSOR_ZONA[z] : "";
+        }
+        return;
+      }
+      if (tm.id !== e.pointerId) return;
+      e.preventDefault();
+      const dx = p.x - tm.inicio.x;
+      const dy = p.y - tm.inicio.y;
+      setMarcoElegido(
+        tm.zona === "mover"
+          ? moverMarco(tm.inicial, dx, dy, lienzoFoto)
+          : estirarMarco(tm.inicial, tm.zona, dx, dy, lienzoFoto, { forma, minimo: minimoMarco }),
+      );
+      setMarcoPrevio(null);
+      return;
+    }
     const t = toma.current;
     if (!t || t.id !== e.pointerId) return;
     const p = puntoDe(e);
@@ -266,6 +416,12 @@ export function RecorteDocumento({
   }
 
   function alSoltar(e: PointerEvent<HTMLDivElement>) {
+    const tm = tomaMarco.current;
+    if (tm && tm.id === e.pointerId) {
+      tomaMarco.current = null;
+      setArrastrandoMarco(false);
+      return;
+    }
     const t = toma.current;
     if (!t || t.id !== e.pointerId) return;
     toma.current = null;
@@ -286,17 +442,87 @@ export function RecorteDocumento({
     setEsquinas((q) => moverEsquina(q, i, { x: q[i].x + m.x, y: q[i].y + m.y }));
   }
 
+  function alTeclaMarco(
+    objetivo: "mover" | (typeof ESQUINAS_MARCO)[number],
+    e: KeyboardEvent<HTMLButtonElement>,
+  ) {
+    if (!marco || !lienzoFoto) return;
+    const paso = (e.shiftKey ? 0.02 : 0.004) * Math.max(lienzoFoto.ancho, lienzoFoto.alto);
+    const nuevo = marcoConTecla(marco, objetivo, e.key, paso, lienzoFoto, {
+      forma,
+      minimo: minimoMarco,
+    });
+    if (!nuevo) return;
+    e.preventDefault();
+    setMarcoElegido(nuevo);
+    setMarcoPrevio(null);
+  }
+
   // ── Acciones ──────────────────────────────────────────────────────────────────
-  const completa = esquinas.every(
+  const completaHoja = esquinas.every(
     (p, i) => p.x === CUADRILATERO_COMPLETO[i].x && p.y === CUADRILATERO_COMPLETO[i].y,
   );
+  const completoMarco = marco && lienzoFoto ? esMarcoCompleto(marco, lienzoFoto) : false;
+  const completa = modo === "marco" ? completoMarco : completaHoja;
+
+  /** «Toda la foto» ↔ «Restablecer» (marco) o «Ajustar a la hoja» (hoja, como siempre). */
+  function alternarToda() {
+    if (modo === "hoja") {
+      setEsquinas(completa && deteccion ? deteccion.esquinas : CUADRILATERO_COMPLETO);
+      return;
+    }
+    if (!marco || !lienzoFoto) return;
+    if (completa) {
+      setMarcoElegido(marcoPrevio ?? marcoDeArranque(lienzoFoto, forma));
+      setMarcoPrevio(null);
+    } else {
+      // Una foto entera casi nunca es cuadrada: pasa a Libre.
+      setMarcoPrevio(marco);
+      setForma("libre");
+      setMarcoElegido(marcoCompleto(lienzoFoto));
+    }
+  }
+
+  /** Libre o Cuadrado; desde la hoja, también regresa al marco. */
+  function ponerForma(f: FormaMarco) {
+    setModo("marco");
+    setForma(f);
+    if (f === "cuadrado" && marco && lienzoFoto) {
+      setMarcoElegido(marcoCuadrado(marco, lienzoFoto, minimoMarco));
+      setMarcoPrevio(null);
+    }
+  }
+
+  /** «Enderezar hoja» (busca la hoja la primera vez) ↔ «Volver al marco». */
+  function alternarModo() {
+    if (modo === "hoja") {
+      setModo("marco");
+      return;
+    }
+    if (!preparada) return;
+    if (!deteccion) {
+      let d: Deteccion;
+      try {
+        d = detectarEnVista(preparada.vista);
+      } catch {
+        d = { esquinas: cuadrilateroConMargen(), confiable: false, motivo: "lienzo" };
+      }
+      setDeteccion(d);
+      setEsquinas(d.esquinas);
+    }
+    setModo("hoja");
+  }
 
   async function usar(sinRecortar = false) {
     if (!actual || !preparada) return;
     setAplicando(true);
     setErrorAplicar(null);
     try {
-      const blob = sinRecortar ? actual : await aplicarRecorte(actual, esquinas, ladoSalida);
+      const blob = sinRecortar
+        ? actual
+        : modo === "marco" && marco && lienzoFoto
+          ? await aplicarRecorteRecto(actual, marco, lienzoFoto, ladoSalida)
+          : await aplicarRecorte(actual, esquinas, ladoSalida);
       await alUsar(blob);
     } catch (e) {
       const codigo = e instanceof ErrorRecorte ? e.codigo : "aplicar";
@@ -314,14 +540,32 @@ export function RecorteDocumento({
     if (f && foto && f.type.startsWith("image/")) setOtra({ de: foto, foto: f });
   }
 
-  const confiable = preparada?.deteccion.confiable ?? false;
-  const ayuda = !preparada
-    ? "Buscando la hoja…"
-    : completa
-      ? "Se usará la foto completa."
-      : confiable
-        ? "Se encontró la hoja. Ajusta las esquinas si hace falta."
-        : "No se encontró la hoja con certeza: lleva cada esquina al borde del documento.";
+  const confiable = deteccion?.confiable ?? false;
+  const ayuda =
+    modo === "marco"
+      ? !preparada
+        ? "Abriendo la foto…"
+        : completa
+          ? "Se usará la foto completa."
+          : `Arrastra ${forma === "cuadrado" ? "el cuadro" : "el marco"} para moverlo; estíralo desde una esquina o un borde.`
+      : !preparada
+        ? "Buscando la hoja…"
+        : completa
+          ? "Se usará la foto completa."
+          : confiable
+            ? "Se encontró la hoja. Ajusta las esquinas si hace falta."
+            : "No se encontró la hoja con certeza: lleva cada esquina al borde del documento.";
+
+  // Marco en px de pantalla (dentro de la caja de la foto).
+  const marcoPx =
+    marco && medida && lienzoFoto
+      ? {
+          x: (marco.x / lienzoFoto.ancho) * medida.ancho,
+          y: (marco.y / lienzoFoto.alto) * medida.alto,
+          ancho: (marco.ancho / lienzoFoto.ancho) * medida.ancho,
+          alto: (marco.alto / lienzoFoto.alto) * medida.alto,
+        }
+      : null;
 
   const ruta = medida
     ? (() => {
@@ -340,10 +584,12 @@ export function RecorteDocumento({
       aria-describedby={idAyuda}
       onKeyDown={alTeclear}
       onCancel={(e) => {
+        if (!cancelPropio(e)) return;
         e.preventDefault();
         if (!aplicando) alCancelar();
       }}
       data-recorte=""
+      data-modo-recorte={modo}
       // Los gestos de aquí no llegan a la hoja o el embudo de atrás (que se cierran arrastrando).
       onPointerDown={(e) => e.stopPropagation()}
       onPointerMove={(e) => e.stopPropagation()}
@@ -363,7 +609,7 @@ export function RecorteDocumento({
         data-entrada="recorte-otra"
         onChange={elegirOtra}
       />
-      <header className="flex shrink-0 items-center gap-2 px-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-1">
+      <header className="flex shrink-0 items-center gap-2 px-2 pt-[max(0.5rem,var(--zona-superior))] pb-1">
         <Boton variante="plano" tamano="compacto" onClick={alCancelar} disabled={aplicando}>
           Cancelar
         </Boton>
@@ -374,13 +620,13 @@ export function RecorteDocumento({
           variante="plano"
           tamano="compacto"
           disabled={!preparada || aplicando}
-          onClick={() =>
-            setEsquinas(
-              completa && preparada ? preparada.deteccion.esquinas : CUADRILATERO_COMPLETO,
-            )
-          }
+          onClick={alternarToda}
         >
-          {completa ? (confiable ? "Ajustar a la hoja" : "Restablecer") : "Toda la foto"}
+          {!completa
+            ? "Toda la foto"
+            : modo === "hoja" && confiable
+              ? "Ajustar a la hoja"
+              : "Restablecer"}
         </Boton>
       </header>
 
@@ -405,7 +651,7 @@ export function RecorteDocumento({
             <Esqueleto
               forma="bloque"
               className="h-3/4 w-3/4 opacity-40"
-              etiqueta="Buscando la hoja"
+              etiqueta={modo === "marco" ? "Abriendo la foto" : "Buscando la hoja"}
             />
           </div>
         ) : (
@@ -420,7 +666,17 @@ export function RecorteDocumento({
             }}
           >
             <div ref={lienzoVista} className="absolute inset-0" />
-            {ruta ? (
+            {modo === "marco" && marcoPx ? (
+              <MarcoRecto
+                m={marcoPx}
+                medida={medida}
+                tercios={arrastrandoMarco}
+                cuadrado={forma === "cuadrado"}
+                idAyuda={idAyuda}
+                alTecla={alTeclaMarco}
+              />
+            ) : null}
+            {modo === "hoja" && ruta ? (
               <svg
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-0 overflow-visible"
@@ -437,7 +693,7 @@ export function RecorteDocumento({
                 />
               </svg>
             ) : null}
-            {esquinas.map((p, i) => (
+            {(modo === "hoja" ? esquinas : []).map((p, i) => (
               <button
                 key={NOMBRES[i]}
                 type="button"
@@ -472,6 +728,74 @@ export function RecorteDocumento({
             }}
           />
         ) : null}
+      </div>
+
+      <div className="flex shrink-0 items-center justify-between gap-2 px-4 pt-3">
+        <div
+          role="group"
+          aria-label="Forma del recorte"
+          data-forma-recorte=""
+          className={
+            "grid h-[34px] shrink-0 grid-cols-2 rounded-[10px] bg-relleno p-[2px] select-none transition-opacity duration-(--duracion-rapida) " +
+            (modo === "hoja" ? "opacity-55" : "")
+          }
+        >
+          {(
+            [
+              ["libre", "Libre"],
+              ["cuadrado", "Cuadrado"],
+            ] as const
+          ).map(([valor, texto]) => {
+            const marcada = modo === "marco" && forma === valor;
+            return (
+              <button
+                key={valor}
+                type="button"
+                aria-pressed={marcada}
+                disabled={!preparada || aplicando}
+                onClick={() => ponerForma(valor)}
+                className={
+                  "relative min-w-0 rounded-[8px] px-3.5 text-[0.875rem] tracking-[-0.01em] whitespace-nowrap text-texto transition-[background-color,box-shadow] duration-(--duracion-rapida) disabled:cursor-not-allowed " +
+                  // Área táctil de 44 px aunque el dibujo mida 30.
+                  "after:absolute after:inset-x-0 after:-inset-y-[7px] after:content-[''] focus-visible:outline-2 focus-visible:outline-foco " +
+                  (marcada
+                    ? "bg-superficie font-semibold shadow-[0_3px_8px_var(--sombra-1),0_0_0_0.5px_var(--vidrio-canto)] dark:bg-[#636366]"
+                    : "font-medium active:opacity-60")
+                }
+              >
+                {texto}
+              </button>
+            );
+          })}
+        </div>
+        <Boton
+          variante="tintado"
+          tamano="compacto"
+          className="min-w-0"
+          data-alternar-modo=""
+          disabled={!preparada || aplicando}
+          onClick={alternarModo}
+        >
+          {modo === "marco" ? (
+            <svg
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+              className="size-[17px] shrink-0 max-[379px]:hidden"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={1.9}
+              strokeLinejoin="round"
+              strokeLinecap="round"
+            >
+              <path d="M6 4.5 18.5 6 20 19.5 4 18Z" />
+              <circle cx="6" cy="4.5" r="1.6" fill="currentColor" />
+              <circle cx="18.5" cy="6" r="1.6" fill="currentColor" />
+              <circle cx="20" cy="19.5" r="1.6" fill="currentColor" />
+              <circle cx="4" cy="18" r="1.6" fill="currentColor" />
+            </svg>
+          ) : null}
+          {modo === "marco" ? "Enderezar hoja" : "Volver al marco"}
+        </Boton>
       </div>
 
       <footer className="flex shrink-0 flex-col gap-2.5 px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
@@ -512,5 +836,115 @@ export function RecorteDocumento({
         </Boton>
       </footer>
     </dialog>
+  );
+}
+
+const NOMBRES_MARCO = [
+  "Esquina superior izquierda del marco",
+  "Esquina superior derecha del marco",
+  "Esquina inferior derecha del marco",
+  "Esquina inferior izquierda del marco",
+] as const;
+
+/**
+ * El marco recto dibujado (px de pantalla, dentro de la caja de la foto): velo fuera, borde
+ * blanco, esquinas en L y marcas a la mitad de cada borde; tercios solo mientras se arrastra. El
+ * marco y sus esquinas son botones para el teclado; los gestos los maneja el escenario.
+ */
+function MarcoRecto({
+  m,
+  medida,
+  tercios,
+  cuadrado,
+  idAyuda,
+  alTecla,
+}: {
+  m: { x: number; y: number; ancho: number; alto: number };
+  medida: { ancho: number; alto: number };
+  tercios: boolean;
+  cuadrado: boolean;
+  idAyuda: string;
+  alTecla: (
+    objetivo: "mover" | (typeof ESQUINAS_MARCO)[number],
+    e: KeyboardEvent<HTMLButtonElement>,
+  ) => void;
+}) {
+  const { x, y, ancho: w, alto: h } = m;
+  const grueso = 4;
+  const o = grueso / 2;
+  const L = Math.min(22, w / 3, h / 3);
+  const B = Math.min(18, w / 4, h / 4);
+  const puntas = [
+    { x, y },
+    { x: x + w, y },
+    { x: x + w, y: y + h },
+    { x, y: y + h },
+  ];
+  return (
+    <>
+      <svg
+        aria-hidden="true"
+        data-marco-recto=""
+        className="pointer-events-none absolute inset-0 overflow-visible"
+        width={medida.ancho}
+        height={medida.alto}
+      >
+        <path
+          d={`M0 0H${medida.ancho}V${medida.alto}H0Z M${x} ${y}h${w}v${h}h${-w}Z`}
+          fillRule="evenodd"
+          fill="rgb(0 0 0 / 0.5)"
+        />
+        {tercios
+          ? [1, 2].map((k) => (
+              <g key={k} stroke="rgb(255 255 255 / 0.6)" strokeWidth={1}>
+                <line x1={x + (w * k) / 3} y1={y} x2={x + (w * k) / 3} y2={y + h} />
+                <line x1={x} y1={y + (h * k) / 3} x2={x + w} y2={y + (h * k) / 3} />
+              </g>
+            ))
+          : null}
+        <rect x={x} y={y} width={w} height={h} fill="none" stroke="#fff" strokeWidth={1.5} />
+        <path
+          d={[
+            `M${x - o} ${y + L}V${y - o}H${x + L}`,
+            `M${x + w - L} ${y - o}H${x + w + o}V${y + L}`,
+            `M${x + w + o} ${y + h - L}V${y + h + o}H${x + w - L}`,
+            `M${x + L} ${y + h + o}H${x - o}V${y + h - L}`,
+          ].join(" ")}
+          fill="none"
+          stroke="#fff"
+          strokeWidth={grueso}
+          strokeLinecap="square"
+        />
+        {B > 6 ? (
+          <path
+            d={`M${x + w / 2 - B / 2} ${y - o}h${B} M${x + w / 2 - B / 2} ${y + h + o}h${B} M${x - o} ${y + h / 2 - B / 2}v${B} M${x + w + o} ${y + h / 2 - B / 2}v${B}`}
+            stroke="#fff"
+            strokeWidth={grueso}
+            strokeLinecap="round"
+          />
+        ) : null}
+      </svg>
+      <button
+        type="button"
+        data-marco=""
+        aria-label={cuadrado ? "Cuadro de recorte" : "Marco de recorte"}
+        aria-describedby={idAyuda}
+        onKeyDown={(e) => alTecla("mover", e)}
+        className="absolute rounded-[2px] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-foco"
+        style={{ left: x, top: y, width: w, height: h }}
+      />
+      {puntas.map((p, i) => (
+        <button
+          key={NOMBRES_MARCO[i]}
+          type="button"
+          data-esquina-marco={i}
+          aria-label={NOMBRES_MARCO[i]}
+          aria-describedby={idAyuda}
+          onKeyDown={(e) => alTecla(ESQUINAS_MARCO[i], e)}
+          className="absolute -mt-[22px] -ml-[22px] size-11 rounded-full focus-visible:outline-2 focus-visible:outline-foco"
+          style={{ left: p.x, top: p.y }}
+        />
+      ))}
+    </>
   );
 }

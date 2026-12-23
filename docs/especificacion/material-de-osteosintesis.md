@@ -1,15 +1,16 @@
 # Material de osteosíntesis: catálogo, proveedores, contratos y sistemas (especificación)
 
-Estado: **planeación cerrada, nada construido** (11 de diciembre de 2026). El origen de cada punto,
+Estado: **configuración construida** (etapa A, 23-dic, rama `material-a`); el pedido, el cierre y la
+página del proveedor son etapas posteriores. El origen de cada punto,
 con las palabras de Ángel, está en `origen/material-de-osteosintesis.md` y
-`origen/proveedor-de-material.md`. Maqueta aprobada: `docs/maquetas/material-configuracion.html`
-(«Se siente bien. Creo que ya es lo correcto»). Este documento sustituye lo que dicen de material
+`origen/proveedor-de-material.md`. Maqueta que manda: `docs/maquetas/material-completo.html`
+(autorizada por Ángel el 22-dic; antes, `material-configuracion.html`). Este documento sustituye lo que dicen de material
 `quirofano-servicio.md` §6 bis, `auditoria/MODELO-DE-DATOS.md` §5 y la maqueta
 `quirofano-material.html` (ver §12).
 
 ## 1. Dónde vive y quién entra
 
-- **Jefatura → Configuración → Material de osteosíntesis.** Solo jefe y suplente. Mudarlo a
+- **Configuración → Material** (`/configuracion/material`). Solo jefe y suplente. Mudarlo a
   Administrativo se valorará cuando ese bloque exista.
 - Tres secciones, en este orden: **Proveedores y contratos · Catálogo de claves · Sistemas de
   osteosíntesis**.
@@ -27,7 +28,7 @@ con las palabras de Ángel, está en `origen/material-de-osteosintesis.md` y
 | **Contrato** | De un proveedor: número, año, vigencia desde–hasta, partida (dato opcional), montos mínimo y máximo si se conocen, extensiones anotadas. |
 | **Grupo del contrato** | La agrupación con que viene el Excel del proveedor («Grupo 3 · Placas y tornillos para pequeños fragmentos»). Dato del contrato; el médico no lo ve. |
 | **Clave contratada** | Una clave dentro de un contrato: precio unitario sin IVA, grupo, y si vienen: cantidad máxima, marca, fabricante, registro sanitario. |
-| **Sistema de osteosíntesis** | Lo que el médico escoge al pedir («DHS», «Diáfisis de radio», «Clavo de tibia»): nombre corto, para qué se sugiere, y una lista de **piezas** (claves) y **juegos completos**. Sin cantidades, medidas ni proveedor. Solo jefatura los crea. |
+| **Sistema de osteosíntesis** | Lo que el médico escoge al pedir («DHS», «Diáfisis de radio», «Clavo de tibia»): nombre corto, para qué se sugiere, y una lista de **piezas** (claves) y **juegos completos**. Sin cantidades ni proveedor; medida fija solo si define la pieza. Solo jefatura los crea. |
 | **Juego completo** | Una tornillería con nombre («Tornillería 3.5 completa» = corticales 3.5 y esponjosa 4.0, todas las medidas), definida una vez con sus claves. Solo tornillería. |
 | **Equivalencia** | Dos claves que jefatura declaró «son la misma pieza». |
 
@@ -99,15 +100,21 @@ excluye queda marcada «excluida» y un contrato vivo puede seguir usándola.
 - Lista con buscador; cada sistema dice quién lo trae este año («Repartido entre 2 proveedores»,
   «1 sin contrato» si aplica). **Sistemas sugeridos** ya preparados (por hueso y tipo de fractura, y
   endoprótesis), con «Usar», «Ajustar» o «Descartar».
-- **Nuevo sistema** → «¿De dónde tomamos las piezas?»: de un grupo del contrato (llega armado) o del
-  catálogo (se buscan y se tocan) → se prenden o apagan piezas y juegos, nombre corto propuesto →
-  Guardar. No se permiten dos sistemas con el mismo nombre.
-- **Los sistemas sugeridos quedan activos desde el primer día** (140, en
+- **Crear sistema**: nombre y región (o tomar las piezas de un grupo del contrato) → piezas y juegos,
+  buscar y tocar → qué viene puesto y qué es opcional → Guardar. **Duplicar y ajustar** hace lo mismo
+  a partir de otro. No se permiten dos sistemas con el mismo nombre. Cada uno dice «De fábrica» o «De
+  la jefatura».
+- **«Viene puesta» u «Opcional»** en cada renglón: al elegir el sistema entra de golpe todo lo que
+  viene puesto; lo opcional queda a un toque. Al menos algo tiene que venir puesto.
+- **Medida fija**, opcional y solo cuando define la pieza («2.0 mm» del clavo Kirschner). La misma
+  clave puede ir varias veces con distinta medida; lo que no se repite es clave y medida. Fuera del
+  rango del catálogo se avisa, no se impide.
+- **Los sistemas sugeridos quedan activos desde el primer día** (141, en
   `docs/referencias/catalogo-nacional/sistemas-sugeridos.csv`) y **se pueden pedir aunque no haya
   contrato cargado**: sin contrato, el pedido sale sin proveedor («Sin proveedor este año») y lo
   confirma jefatura a mano; al subir los contratos se homologan solos por clave.
-- Un sistema puede llevar **complementos opcionales** (piezas no principales, apagadas de inicio en
-  el pedido), como los desechables de artroscopia de rodilla.
+- De fábrica son opcionales los desechables de artroscopia y las otras dos placas del DHS; lo demás
+  viene puesto. «Cerclaje obenque»: clavo K de 2.0 y de 1.6 mm y alambre de cerclaje.
 - No se pide instrumental ni equipo de colocación: el proveedor está obligado a traerlo.
 - Vista previa «Así lo verá el médico» y «Así lo verá el proveedor».
 
@@ -157,7 +164,7 @@ datos por clave) · `contrato_discrepancias` · `importaciones_contrato` e `impo
 - **Para la página del proveedor:** sus renglones y las observaciones. La `referencia` de su sesión
   (Acceso) es el id de `empresas_proveedoras`.
 - **Para Administrativo:** la clave contratada y su precio en una fecha.
-- Migraciones: 1020–1069 (acordado con Quirófano). Plan técnico: `docs/propuestas/material-plan-tecnico.md`.
+- Migraciones: 1300–1332 (rango provisional 1300–1349; se renumeran al integrar). Plan técnico: `docs/propuestas/material-plan-tecnico.md`.
 
 ## 11. Plan de construcción por etapas
 

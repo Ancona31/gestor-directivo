@@ -95,6 +95,15 @@ export interface EstadoInstalacion {
   error: string | null;
 }
 
+/** Lo que ve quien instala su cuenta, verdadero sobre su enlace en cada caso. */
+const MENSAJE_INSTALACION = {
+  enlace_no_sirve: "Este enlace ya no sirve. Pide uno nuevo.",
+  correo_en_uso: "Ese correo ya tiene una cuenta. Usa otro; tu enlace sigue sirviendo.",
+  fallo_enlace_intacto:
+    "No se pudo crear la cuenta. Vuelve a intentarlo; tu enlace sigue sirviendo.",
+  fallo_enlace_gastado: "No se pudo terminar y el enlace ya se usó. Pide a tu jefe uno nuevo.",
+} as const;
+
 /**
  * Enlace de instalación (o restablecimiento) de una cuenta (0082): consume el enlace, crea la
  * cuenta (o cambia su contraseña), entra y manda a registrar o confirmar su huella o cara.
@@ -120,13 +129,10 @@ export async function instalarCuentaJefatura(
   if (!vigente) return { error: "Este enlace ya no sirve. Pide uno nuevo." };
   if (!vigente.restablecer && !correo) return { error: "Escribe tu correo." };
 
-  let cuenta: Awaited<ReturnType<typeof instalarCuenta>>;
-  try {
-    cuenta = await instalarCuenta(token, correo, contrasena);
-  } catch {
-    return { error: "No se pudo crear la cuenta. Revisa el correo (quizá ya está en uso)." };
-  }
-  if (!cuenta?.correo) return { error: "Este enlace ya no sirve. Pide uno nuevo." };
+  const cuenta = await instalarCuenta(token, correo, contrasena);
+  if (!cuenta.ok) return { error: MENSAJE_INSTALACION[cuenta.motivo] };
+  // Cuenta lista pero sin correo que leer (no debería pasar): que entre a mano.
+  if (!cuenta.correo) redirect(RUTA_ENTRAR_JEFE);
 
   const cliente = await clienteServidor();
   const { error } = await cliente.auth.signInWithPassword({

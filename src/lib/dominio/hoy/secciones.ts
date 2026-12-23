@@ -167,6 +167,7 @@ export type ClaveAtencion =
   | "caderas"
   | "espera"
   | "fuera"
+  | "suspendidas"
   | "falta"
   | "ayuno"
   | "nuevos"
@@ -185,6 +186,11 @@ export interface EntradaAtencion {
   umbralEspera: number;
   fueraMucho: number;
   umbralFuera: number;
+  /**
+   * Cirugías de hoy o mañana que se suspendieron o cancelaron hoy (un renglón por cirugía, con su
+   * motivo; Quirófano, 0940). Informa: no pone el bloque en rojo.
+   */
+  suspendidas?: number;
   /** Quienes faltan en la guardia de hoy (un renglón por persona). */
   faltan: number;
   sinAyuno: number;
@@ -246,6 +252,17 @@ export function renglonesDeAtencion(e: EntradaAtencion): RenglonDeAtencion[] {
       renglones: 1,
       parte: `${e.fueraMucho} fuera de la unidad más de ${e.umbralFuera} h`,
       rojo: true,
+    });
+  if ((e.suspendidas ?? 0) > 0)
+    r.push({
+      clave: "suspendidas",
+      renglones: e.suspendidas!,
+      parte: plural(
+        e.suspendidas!,
+        "cirugía suspendida o cancelada",
+        "cirugías suspendidas o canceladas",
+      ),
+      rojo: false,
     });
   if (e.faltan > 0)
     r.push({
@@ -524,6 +541,8 @@ export function resumenPendientes(
 export function resumenGuardia(g: {
   letra: string | null;
   ingresos: number;
+  /** Egresos de la guardia (0969): después del pase; sin egresos no se dice nada. */
+  egresos?: number;
   cirugias: { programadas: number; realizadas: number; porOperar: number };
   noSeEntrego: { guardia: string } | null;
   sinEntregar?: { guardia: string | null } | null;
@@ -548,6 +567,7 @@ export function resumenGuardia(g: {
         ? null
         : "sin cirugías hoy",
     g.pase ? `pase ${g.pase.vistos} de ${g.pase.total} vistos` : null,
+    g.egresos ? plural(g.egresos, "egreso", "egresos") : null,
     g.cirugias.porOperar ? `${g.cirugias.porOperar} por operar` : null,
   ].filter((x): x is string => Boolean(x));
   return {

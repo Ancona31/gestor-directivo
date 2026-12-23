@@ -7,11 +7,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { marcaDeSerie } from "@/lib/dominio/pendientes-recurrentes";
+import { formatoProcedimiento } from "@/lib/dominio/censo/diagnostico";
 import { CargandoEmbudo, ErrorAlCargar } from "@/componentes/censo/ingreso/Estados";
 import { EstadoVacio, clasesBoton } from "@/componentes/ui";
 import {
   leerCamasLibres,
   leerCensoDelDia,
+  leerMaterialContestado,
   leerProtocoloPropuesto,
   leerServiciosInterconsulta,
   type CensoDelDia,
@@ -203,6 +205,8 @@ async function Contenido({
   const { estancia } = await params;
   const b = await busqueda;
   const horaAhora = b?.hora === "ahora";
+  // «Ya se fue» de una alta demorada guardada (p20): la ambulancia ya estuvo, no se pregunta.
+  const yaSeFue = b?.se_fue === "1";
   // «Alta voluntaria» del menú «Más» (o «se va sin operarse»): el egreso con ese tipo ya elegido.
   // «Pasa a su cargo» (otro servicio, 0556): el egreso por cambio de servicio, con su servicio.
   const tipoInicial = TIPOS_EGRESO_INICIAL.find((t) => t === b?.tipo) ?? null;
@@ -234,6 +238,7 @@ async function Contenido({
         horaAhora={horaAhora}
         tipoInicial={tipoInicial}
         servicioInicial={servicioInicial}
+        yaSeFue={yaSeFue}
         valoracion={valoracion}
       />
     </MarcoSalida>
@@ -246,6 +251,7 @@ async function Cuerpo({
   horaAhora,
   tipoInicial,
   servicioInicial,
+  yaSeFue,
   valoracion,
 }: {
   estancia: string;
@@ -253,6 +259,7 @@ async function Cuerpo({
   horaAhora: boolean;
   tipoInicial: TipoEgresoInicial | null;
   servicioInicial: string | null;
+  yaSeFue: boolean;
   valoracion: {
     pendiente: string;
     modo: "agregar" | "todavia_no" | "decidir" | "no_se_pudo" | null;
@@ -368,7 +375,10 @@ async function Cuerpo({
         <EmbudoSalida
           p={p}
           cirugiaId={c.id}
-          procedimiento={c.procedimiento ?? "Cirugía"}
+          procedimiento={formatoProcedimiento(
+            { cie9: c.procedimiento_cie9, texto: c.procedimiento },
+            "Cirugía",
+          )}
           contexto={{
             sugerirHb: f.sugerirHbPosquirurgica,
             sangradoMl: c.sangrado_ml,
@@ -425,6 +435,7 @@ async function Cuerpo({
             servicioInicial: servicioInicial ?? f.manejo_conjunto?.servicio ?? null,
             servicios: tipoInicial === "cambio_servicio" ? await serviciosDe(cliente) : undefined,
             camaActual: f.cama,
+            yaSeFue,
           }}
         />
       );
@@ -514,13 +525,27 @@ async function Cuerpo({
         />
       );
     }
-    case "requiere-cirugia":
-      return <EmbudoRequiereCirugia p={p} />;
+    case "requiere-cirugia": {
+      // «¿Requiere material?» ya contestado en esta estancia (0968): no se vuelve a preguntar.
+      let materialContestado;
+      try {
+        materialContestado = await leerMaterialContestado(cliente, f.estancia_id);
+      } catch {
+        return (
+          <ErrorAlCargar mensaje="No hubo respuesta del servidor. Revisa la conexión e intenta de nuevo." />
+        );
+      }
+      return <EmbudoRequiereCirugia p={p} materialContestado={materialContestado} />;
+    }
     case "iniciar-protocolo": {
       // Lo que ya tiene sale de la base (laboratorios vigentes, valoración apta, ya pedido).
       let propuesta;
+      let materialContestado;
       try {
-        propuesta = await leerProtocoloPropuesto(cliente, f.estancia_id);
+        [propuesta, materialContestado] = await Promise.all([
+          leerProtocoloPropuesto(cliente, f.estancia_id),
+          leerMaterialContestado(cliente, f.estancia_id),
+        ]);
       } catch {
         return (
           <ErrorAlCargar mensaje="No hubo respuesta del servidor. Revisa la conexión e intenta de nuevo." />
@@ -530,6 +555,7 @@ async function Cuerpo({
         <EmbudoIniciarProtocolo
           p={p}
           propuesta={propuesta}
+          materialContestado={materialContestado}
           accion={accionProtocolo({ requiere_protocolo: f.requiere_protocolo, estado: f.estado })}
         />
       );

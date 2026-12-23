@@ -1,0 +1,179 @@
+/*
+ * Mesa de la colegiada · lo extemporáneo y la bandeja «Por autorizar» (P4). Tokens y movimiento de
+ * .claude/skills/apple-design/: respuesta al presionar, sin animaciones largas; claro y oscuro con
+ * light-dark().
+ *
+ * Señales para la mesa (P1/P6 las ponen en el chip con `datosExtemporaneos(senal)`):
+ *   [data-extemporanea="por_autorizar"]  rayado diagonal + aro ámbar
+ *   [data-extemporanea="bloqueado"]      aro ámbar (el lugar que dejó: nadie lo toma) + flecha
+ */
+.mesa-chip[data-extemporanea],
+.mesa-ext-marco[data-extemporanea] {
+  outline: 2.5px solid var(--mesa-ambar);
+  outline-offset: 1px;
+}
+:root {
+  --mesa-ambar: light-dark(#f59e0b, #fbbf24);
+  --mesa-ambar-suave: light-dark(#fff4dc, #3b2a07);
+  --mesa-ambar-texto: light-dark(#8a5200, #fcd34d);
+}
+.mesa-chip[data-extemporanea="por_autorizar"],
+.mesa-ext-marco[data-extemporanea="por_autorizar"] {
+  background-image: repeating-linear-gradient(
+    135deg,
+    light-dark(rgb(255 255 255 / 0.34), rgb(0 0 0 / 0.3)) 0 5px,
+    transparent 5px 10px
+  );
+}
+
+/* La flecha «mover por autorizar» (esquina superior derecha, con burbuja). */
+.mesa-ext-flecha {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 5px;
+  background: var(--mesa-ambar);
+  color: light-dark(#1c1c1e, #1c1c1e);
+  flex: none;
+}
+
+/* ── Bandeja «Por autorizar» ─────────────────────────────────────────────────────────────────── */
+.mesa-bandeja {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.mesa-bandeja-titulo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.mesa-sol {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 12px 14px;
+  border-radius: var(--radius-lg);
+  background: var(--color-superficie);
+  box-shadow: 0 0 0 1px var(--color-separador);
+}
+.mesa-sol-fila {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  min-width: 0;
+}
+.mesa-sol-fila > * {
+  min-width: 0;
+}
+.mesa-sol-tipo {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--color-relleno);
+  color: var(--color-texto);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.mesa-sol-tipo[data-accion="mover"] {
+  background: var(--color-acento-suave);
+  color: var(--color-acento);
+}
+.mesa-sol-tipo[data-accion="liberar"] {
+  background: var(--mesa-ambar-suave);
+  color: var(--mesa-ambar-texto);
+}
+.mesa-sol-lugar {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: break-word;
+}
+.mesa-sol-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.mesa-sol-motivos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.mesa-sol-motivo {
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--color-relleno);
+  color: var(--color-texto);
+  font-size: 0.9375rem;
+  transition: transform var(--duracion-instante) ease-out;
+}
+.mesa-sol-motivo:active {
+  transform: scale(0.97);
+}
+
+/* ── Avisos de la mesa ──────────────────────────────────────────────────────────────────────── */
+.mesa-avapp {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.mesa-avapp-f {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--color-acento-suave);
+  color: var(--color-texto);
+}
+.mesa-avapp-f[data-por-autorizar] {
+  background: var(--mesa-ambar-suave);
+}
+.mesa-avapp-texto {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.mesa-avapp-acciones {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+/* ── Acciones extemporáneas (ficha) ─────────────────────────────────────────────────────────── */
+.mesa-ext {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.mesa-ext-nota {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  background: var(--mesa-ambar-suave);
+  color: var(--mesa-ambar-texto);
+  font-size: 0.9375rem;
+  overflow-wrap: break-word;
+}
+.mesa-ext-botones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

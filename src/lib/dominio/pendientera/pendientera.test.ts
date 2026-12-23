@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { AHORA, filaPrueba, horasAntes } from "../censo/fixtura.test-util";
 import type { NodoHilo } from "../censo/hilo";
-import type { SiguientePaso } from "../censo/siguiente-paso";
+import { siguientePaso, type SiguientePaso } from "../censo/siguiente-paso";
 import type { TipoPendiente } from "../censo/tipos";
 import {
   AJUSTES_FABRICA,
@@ -918,6 +918,33 @@ describe("del censo al modo", () => {
     expect(p.esperaPasaUmbral).toBe(true);
     expect(p.lugarEspera).toBe("urgencias");
     expect(p.pendientes.map((x) => x.tiempo)).toEqual(["pedir", "recabar", "pedir"]);
+  });
+});
+
+describe("alta demorada guardada: en espera, no «Egresar» (p20)", () => {
+  const demorada = (estado: "alta_demorada" | "listo_para_alta") => {
+    const f = filaPrueba({
+      cama: "302",
+      estado,
+      estado_motivo: estado === "alta_demorada" ? "Sin ambulancia" : null,
+      pendientes: [],
+    });
+    return pacienteParaModo({ ...f, siguientePaso: siguientePaso(f, AHORA) }, 12, ISO);
+  };
+  it("guardada: ni tarea ni razón «ya puede irse»; la tarjeta «Ahora» no la propone", () => {
+    const p = demorada("alta_demorada");
+    expect(p.siguientePaso).toMatchObject({ accion: "esperar_salida", accionable: false });
+    expect(
+      tareasDelPiso([p], { ahora: AHORA.getTime(), activos: new Set(), alertaHoras: null }),
+    ).toEqual([]);
+    const s = pantallaDelModo(entrada([p]));
+    expect(s.propuesta).toBeNull();
+    expect(sugerenciaDelModo(s).propuesta).toBeNull();
+  });
+  it("la automática (listo para alta > 24 h, sin causa) sigue proponiendo «Egresar»", () => {
+    const p = primera(entrada([demorada("listo_para_alta")]));
+    expect(p?.titulo).toBe("Egresar · la 302");
+    expect(p?.razones[0]).toBe("La 302 ya puede irse: libera cama.");
   });
 });
 

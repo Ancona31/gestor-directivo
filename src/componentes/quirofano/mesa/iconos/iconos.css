@@ -1,0 +1,87 @@
+/* Selector del icono de un servicio (P5). Tokens de .claude/skills/apple-design/. */
+.sel-icono {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: 16px;
+  min-width: 0;
+}
+.sel-cabeza {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+  min-width: 0;
+}
+.sel-buscar {
+  flex: 1 1 auto;
+  min-width: 0;
+  align-self: center;
+}
+.sel-cat {
+  margin: 6px 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-texto-secundario);
+}
+.sel-rejilla {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 8px;
+}
+.sel-op {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 84px;
+  min-width: 0;
+  padding: 10px 6px;
+  border-radius: 14px;
+  background: var(--color-superficie);
+  border: 1px solid var(--color-separador);
+  color: var(--color-texto);
+  text-align: center;
+  cursor: pointer;
+  transition:
+    transform var(--duracion-instante) ease-out,
+    background-color var(--duracion-rapida) ease-out;
+}
+.sel-op:active {
+  transform: scale(0.97);
+}
+.sel-op:focus-visible {
+  outline: 2px solid var(--color-foco);
+  outline-offset: 2px;
+}
+.sel-op[aria-pressed="true"] {
+  background: var(--sel-serv);
+  border-color: var(--sel-serv);
+  color: light-dark(#fff, #1c1c1e);
+}
+.sel-nombre {
+  font-size: 12.5px;
+  line-height: 15px;
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+.sel-sin {
+  flex: none;
+  width: 92px;
+  min-height: 64px;
+}
+.sel-siglas {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.sel-vacio {
+  margin: 8px 0;
+  color: var(--color-texto-secundario);
+  font-size: 15px;
+}
+@media (max-width: 420px) {
+  .sel-rejilla {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

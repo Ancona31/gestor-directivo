@@ -4,16 +4,15 @@ import { useState, type ReactNode } from "react";
 import { FilaLista, Lista, Pantalla } from "@/componentes/ui";
 import {
   errorCamas,
-  errorQuirofano,
   errorUmbral,
-  leerQuirofano,
   UMBRALES_EDITABLES,
   valorUmbral,
-  type ConfigQuirofano,
   type DefinicionUmbral,
 } from "@/lib/dominio/configuracion";
 import { fechaHoraMerida } from "@/lib/dominio/fechas";
 import type { CargaReal } from "@/lib/dominio/tablero";
+import { RUTA_QUIROFANO_CONFIGURACION } from "@/lib/navegacion/bloques";
+import type { ClaveGrupoPiso } from "@/lib/navegacion/configuracion";
 import { guardarConfiguracion } from "../acciones";
 import type { VersionConfig } from "../datos";
 import {
@@ -35,7 +34,11 @@ function formato(n: number, def: { paso: number; unidad: string }) {
   return `${def.paso < 1 ? n.toFixed(1) : n} ${def.unidad}`;
 }
 
-/** Parámetros versionados del servicio: camas censables, umbrales y quirófano. */
+/**
+ * Parámetros versionados del servicio: camas censables y umbrales. Los turnos del quirófano ya no se
+ * editan aquí (decisión del jefe, 11 dic): son del hospital y viven en Quirófano › Configuración;
+ * queda un renglón que lleva ahí. Lo guardado en `configuracion_servicio.quirofano` no se borra.
+ */
 export function Servicio({
   config,
   ocupacion,
@@ -44,8 +47,9 @@ export function Servicio({
   censo,
   tipo,
   labs,
+  grupo,
 }: {
-  config: { version: number; camas: number | null; umbrales: unknown; quirofano: unknown };
+  config: { version: number; camas: number | null; umbrales: unknown };
   ocupacion: {
     estancias_activas: number;
     en_cama_ajena: number;
@@ -61,12 +65,18 @@ export function Servicio({
   tipo?: ReactNode;
   /** «Rangos de laboratorio» y los 5 de la tarjeta del pase (0710). */
   labs?: ReactNode;
+  /**
+   * Configuración › Piso (siete partes): solo ese grupo, sin la Pantalla (la pone la página del
+   * grupo). Sin él, la pantalla «Servicio» completa, como siempre. Las piezas recibidas (tipo,
+   * censo, labs) se pintan si llegan: la página decide cuáles manda.
+   */
+  grupo?: ClaveGrupoPiso;
 }) {
   const [edicion, setEdicion] = useState<Edicion | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const { guardar, ocupado, avisos, error } = useCambios();
-  const quirofano = leerQuirofano(config.quirofano);
   const grupos = [...new Set(UMBRALES_EDITABLES.map((u) => u.grupo))];
+  const ver = (g: ClaveGrupoPiso) => !grupo || grupo === g;
 
   type Cambio = Parameters<typeof guardarConfiguracion>[1];
   function cambiar(cambio: Cambio, mensaje: string) {
@@ -125,55 +135,13 @@ export function Servicio({
     });
   }
 
-  function editarQuirofano(campo: keyof ConfigQuirofano) {
-    const titulos: Record<keyof ConfigQuirofano, string> = {
-      matutino: "Inicio del turno matutino",
-      vespertino: "Inicio del turno vespertino",
-      tiempoMuertoMin: "Tiempo muerto entre cirugías",
-      cirugiasPorTurno: "Cirugías por turno sin aviso",
-    };
-    const definicion: DefinicionPregunta =
-      campo === "matutino" || campo === "vespertino"
-        ? { tipo: "hora", valor: quirofano[campo] }
-        : campo === "tiempoMuertoMin"
-          ? {
-              tipo: "numero",
-              valor: quirofano.tiempoMuertoMin,
-              sufijo: "min",
-              minimo: 0,
-              maximo: 180,
-              paso: 5,
-            }
-          : {
-              tipo: "numero",
-              valor: quirofano.cirugiasPorTurno,
-              sufijo: "cirugías",
-              minimo: 1,
-              maximo: 10,
-            };
-    abrir({
-      titulo: titulos[campo],
-      descripcion:
-        campo === "cirugiasPorTurno"
-          ? "A partir de la siguiente, la programación avisa (no bloquea)."
-          : undefined,
-      definicion,
-      guardar: (v) => {
-        const nuevo = { ...quirofano, [campo]: v } as ConfigQuirofano;
-        const error = errorQuirofano(nuevo);
-        if (error) return setAviso(error);
-        cambiar({ tipo: "quirofano", valor: nuevo }, `${titulos[campo]}: ${v}.`);
-      },
-    });
-  }
+  const contenido = (
+    <div className="flex flex-col gap-8 pb-8">
+      {avisos}
 
-  return (
-    <Pantalla titulo="Servicio" subtitulo={`Configuración · versión ${config.version}`}>
-      <div className="flex flex-col gap-8 pb-8">
-        {avisos}
+      {tipo}
 
-        {tipo}
-
+      {ver("camas") ? (
         <Lista
           titulo="Camas"
           pie="Carga real: todos los pacientes a cargo del servicio, en sus camas, en camas prestadas de otro servicio (o fuera del catálogo) y los que esperan cama (en urgencias o en recuperación), entre las camas censables; puede pasar de 100 %. Camas propias: las camas del servicio ocupadas. Quien salió de la unidad y liberó su cama no cuenta mientras está fuera."
@@ -248,54 +216,50 @@ export function Servicio({
             />
           )}
         </Lista>
+      ) : null}
 
-        {censo}
+      {censo}
 
-        {grupos.map((grupo) => (
-          <Lista
-            key={grupo}
-            titulo={grupo}
-            pie={grupo === "Clínicos" ? "Solo señalan en el censo; nunca bloquean." : undefined}
-          >
-            {UMBRALES_EDITABLES.filter((u) => u.grupo === grupo).map((def) => {
-              const actual = valorUmbral(config.umbrales, def.clave);
-              return (
-                <FilaLista
-                  key={def.clave}
-                  titulo={def.titulo}
-                  valor={actual === null ? "—" : formato(actual, def)}
-                  onClick={() => editarUmbral(def, actual)}
-                />
-              );
-            })}
-          </Lista>
-        ))}
+      {ver("alertas")
+        ? grupos.map((grupo) => (
+            <Lista
+              key={grupo}
+              titulo={grupo}
+              pie={grupo === "Clínicos" ? "Solo señalan en el censo; nunca bloquean." : undefined}
+            >
+              {UMBRALES_EDITABLES.filter((u) => u.grupo === grupo).map((def) => {
+                const actual = valorUmbral(config.umbrales, def.clave);
+                return (
+                  <FilaLista
+                    key={def.clave}
+                    titulo={def.titulo}
+                    valor={actual === null ? "—" : formato(actual, def)}
+                    onClick={() => editarUmbral(def, actual)}
+                  />
+                );
+              })}
+            </Lista>
+          ))
+        : null}
 
-        {labs}
+      {labs}
 
-        <Lista titulo="Quirófano">
+      {!grupo ? (
+        <Lista
+          titulo="Quirófano"
+          pie="Las salas, los turnos y los festivos son del hospital; las vigencias del protocolo, del servicio."
+        >
           <FilaLista
-            titulo="Turno matutino"
-            valor={quirofano.matutino}
-            onClick={() => editarQuirofano("matutino")}
-          />
-          <FilaLista
-            titulo="Turno vespertino"
-            valor={quirofano.vespertino}
-            onClick={() => editarQuirofano("vespertino")}
-          />
-          <FilaLista
-            titulo="Tiempo muerto"
-            valor={`${quirofano.tiempoMuertoMin} min`}
-            onClick={() => editarQuirofano("tiempoMuertoMin")}
-          />
-          <FilaLista
-            titulo="Cirugías por turno sin aviso"
-            valor={String(quirofano.cirugiasPorTurno)}
-            onClick={() => editarQuirofano("cirugiasPorTurno")}
+            icono="bisturi"
+            colorIcono="rosa"
+            titulo="Configuración del quirófano"
+            href={RUTA_QUIROFANO_CONFIGURACION}
+            transicion="pestana"
           />
         </Lista>
+      ) : null}
 
+      {ver("historial") ? (
         <Lista
           titulo="Versiones"
           pie="Cada cambio guarda una versión: así se sabe con qué valores se veía el censo de una fecha pasada."
@@ -311,19 +275,35 @@ export function Servicio({
             />
           ))}
         </Lista>
-      </div>
+      ) : null}
+    </div>
+  );
 
-      <Pregunta
-        abierta={edicion !== null}
-        titulo={edicion?.titulo ?? ""}
-        descripcion={edicion?.descripcion}
-        definicion={edicion?.definicion ?? null}
-        vaciable={edicion?.vaciable}
-        alCerrar={() => setEdicion(null)}
-        alGuardar={(v) => edicion?.guardar(v)}
-        guardando={ocupado}
-        error={aviso ?? error}
-      />
+  const pregunta = (
+    <Pregunta
+      abierta={edicion !== null}
+      titulo={edicion?.titulo ?? ""}
+      descripcion={edicion?.descripcion}
+      definicion={edicion?.definicion ?? null}
+      vaciable={edicion?.vaciable}
+      alCerrar={() => setEdicion(null)}
+      alGuardar={(v) => edicion?.guardar(v)}
+      guardando={ocupado}
+      error={aviso ?? error}
+    />
+  );
+
+  if (grupo)
+    return (
+      <>
+        {contenido}
+        {pregunta}
+      </>
+    );
+  return (
+    <Pantalla titulo="Servicio" subtitulo={`Configuración · versión ${config.version}`}>
+      {contenido}
+      {pregunta}
     </Pantalla>
   );
 }

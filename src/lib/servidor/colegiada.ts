@@ -10,7 +10,10 @@ import {
 } from "@/lib/acceso/colegiada";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { crearInstalacionSuplente } from "@/lib/servidor/jefatura";
+import { CODIGO_SIN_CLAVE } from "@/lib/acceso/configuracion-acceso";
 import { codigosParaModerador } from "@/lib/servidor/privilegiado/codigos-colegiada";
+import { SIN_CLAVE } from "@/lib/servidor/privilegiado/pimienta";
+import { ponerVersion } from "@/lib/servidor/privilegiado/version-codigos";
 
 /**
  * Acciones de la pantalla /colegiada (0810, 0813; plan técnico de Acceso §8): las del moderador
@@ -105,6 +108,7 @@ export async function agregarALaColegiada(
   const referencias = limpios.map(() => randomUUID());
   for (let intento = 0; intento < INTENTOS_23505; intento++) {
     const codigos = await codigosParaModerador(cliente, "alta", limpios.length);
+    if (codigos === SIN_CLAVE) return { ok: false, error: CODIGO_SIN_CLAVE };
     if (!codigos) return { ok: false, error: SIN_MODERADOR };
     const { data, error } = await cliente.schema("app").rpc("fn_alta_colegiada_en_bloque", {
       p_personas: limpios.map((nombre, i) => ({
@@ -118,6 +122,7 @@ export async function agregarALaColegiada(
     });
     if (error?.code === "23505") continue;
     if (error || !data) return { ok: false, error: mensaje(error) };
+    await ponerVersion(cliente, codigos);
     refresh();
     const porReferencia = new Map<string, number>(referencias.map((r, i) => [r, i]));
     return {
@@ -150,6 +155,7 @@ async function crearCodigo(personaId: string, tipo: TipoCodigo): Promise<Resulta
   const cliente = await clienteServidor();
   for (let intento = 0; intento < INTENTOS_23505; intento++) {
     const codigos = await codigosParaModerador(cliente, tipo);
+    if (codigos === SIN_CLAVE) return { ok: false, error: CODIGO_SIN_CLAVE };
     if (!codigos) return { ok: false, error: SIN_MODERADOR };
     const args = { p_persona: personaId, p_huella: codigos[0].huella };
     const { data, error } =
@@ -192,6 +198,20 @@ export async function anularCodigoColegiada(personaId: string): Promise<Hecho> {
 export async function cerrarEquiposColegiada(personaId: string): Promise<Hecho> {
   const cliente = await clienteServidor();
   const { error } = await cliente.schema("app").rpc("fn_cerrar_equipos_de", { persona: personaId });
+  if (error) return { ok: false, error: mensaje(error) };
+  refresh();
+  return { ok: true };
+}
+
+/**
+ * «Quitar la espera del PIN» (cuarta auditoría, L): la pausa por intentos fallidos y las esperas
+ * por red de esa persona (app.fn_quitar_espera_colegiada, 0825). El conteo hacia el apagado sigue.
+ */
+export async function quitarEsperaColegiada(personaId: string): Promise<Hecho> {
+  const cliente = await clienteServidor();
+  const { error } = await cliente
+    .schema("app")
+    .rpc("fn_quitar_espera_colegiada", { persona: personaId });
   if (error) return { ok: false, error: mensaje(error) };
   refresh();
   return { ok: true };

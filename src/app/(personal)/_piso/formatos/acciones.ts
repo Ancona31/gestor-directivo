@@ -2,18 +2,22 @@
 
 import { capturaVigente } from "@/lib/datos/censo/exigir-captura";
 import {
+  AVISO_HOJA_QUIRURGICA,
+  camposFijos,
   contenidoInicial,
   esFormato,
-  pendienteAdmiteFormato,
+  esFormatoRetirado,
   resumenContenido,
   type CatalogosFormato,
   type Contenido,
   type Formato,
-  type PendienteDeFormato,
 } from "@/lib/dominio/formatos";
-import { redaccionDelHilo } from "@/lib/dominio/censo/hilo";
-import { leerHilos } from "@/lib/datos/censo/lectura";
-import { ErrorFormato, leerCatalogos, leerDatosFormato } from "@/lib/servidor/formatos";
+import {
+  ErrorFormato,
+  leerCatalogos,
+  leerDatosFormato,
+  leerPendienteDeFormato,
+} from "@/lib/servidor/formatos";
 
 type Resultado<T> = { ok: true; valor: T } | { ok: false; error: string; sesionVencida?: boolean };
 
@@ -32,6 +36,11 @@ export interface Preparado {
   paciente: { nombre: string; cama: string | null; edad: number | null; diagnostico: string };
   /** Hay cirugía en curso (consentimiento, hoja quirúrgica, vale). */
   conCirugia: boolean;
+  /**
+   * Lo que la hoja toma fijo del paciente y no se edita (`camposFijos`, 1137): el diagnóstico y,
+   * con cirugía, el procedimiento proyectado. El servidor lo vuelve a poner al dibujar y al emitir.
+   */
+  fijos: { diagnostico?: string; procedimiento?: string };
 }
 
 /**
@@ -46,42 +55,15 @@ export async function prepararFormatoAccion(
 ): Promise<Resultado<Preparado>> {
   if (typeof estanciaId !== "string" || !UUID.test(estanciaId) || !esFormato(formato))
     return { ok: false, error: "No se entendió qué imprimir." };
+  // La hoja quirúrgica de Piso se retiró (Q3A): la única es la de Quirófano.
+  if (esFormatoRetirado(formato)) return { ok: false, error: AVISO_HOJA_QUIRURGICA };
   const s = await capturaVigente();
   if (!s) return SIN_SESION;
   try {
-    let pendiente: PendienteDeFormato | null = null;
-    if (typeof pendienteId === "string" && UUID.test(pendienteId)) {
-      const { data } = await s.cliente
-        .from("pendientes")
-        .select("id, tipo, descripcion, datos")
-        .eq("id", pendienteId)
-        .eq("estancia_id", estanciaId)
-        .maybeSingle();
-      if (data && pendienteAdmiteFormato(data.tipo, formato)) {
-        // Del hilo de una VPO/VPA viva (0462): la 4-30-200 ya redactada (revaloración, eco…).
-        const delHilo =
-          ["vpo", "vpa", "interconsulta", "estudio_gabinete"].includes(data.tipo) &&
-          formato === "servicios"
-            ? redaccionDelHilo(
-                {
-                  tipo: data.tipo,
-                  descripcion: data.descripcion,
-                  datos: (data.datos ?? {}) as Record<string, unknown>,
-                },
-                (await leerHilos(s.cliente)).nodos.get(data.id),
-              )
-            : null;
-        pendiente = {
-          id: data.id,
-          tipo: data.tipo,
-          descripcion: data.descripcion,
-          // Servicio y ámbito de la interconsulta, texto escrito, paquetes de donación (u2).
-          datos: (data.datos ?? {}) as Record<string, unknown>,
-          para: delHilo?.para,
-          motivo: delHilo?.motivo,
-        };
-      }
-    }
+    const pendiente =
+      typeof pendienteId === "string" && UUID.test(pendienteId)
+        ? await leerPendienteDeFormato(s.cliente, estanciaId, pendienteId, formato)
+        : null;
     const [datos, catalogos] = await Promise.all([
       leerDatosFormato(s.cliente, estanciaId),
       leerCatalogos(s.cliente),
@@ -99,6 +81,7 @@ export async function prepararFormatoAccion(
           diagnostico: datos.estancia.diagnosticoTexto ?? "",
         },
         conCirugia: Boolean(datos.cirugia),
+        fijos: camposFijos(formato, datos),
       },
     };
   } catch (e) {

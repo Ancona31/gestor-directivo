@@ -35,7 +35,7 @@ end \$f\$;"
 CONSERVADAS="public.unidades public.servicios public.configuracion_servicio public.configuracion_historial
   public.personal public.residentes public.medicos_base public.suplencias_jefatura public.ausentismos
   public.asignaciones_semanales public.camas public.guardias public.guardia_rotaciones public.guardia_asignaciones
-  public.cat_diagnosticos public.cat_procedimientos public.cat_servicios_interconsulta public.estancia_esperada
+  public.cat_diagnosticos public.cat_cie9 public.cat_procedimientos public.cat_servicios_interconsulta public.estancia_esperada
   public.metas_tiempo public.preferencias_apariencia public.vistas_de_censo public.sesiones_dispositivo
   public.eventos_acceso public.telegram_entrantes privado.actividad_sesiones privado.codigos_vinculo_telegram
   privado.credenciales_webauthn privado.enlaces_acceso privado.instalaciones_cuenta privado.limites_intentos
@@ -52,15 +52,28 @@ CONSERVADAS+=" privado.colegiada_anfitrion public.colegiada_miembros public.mode
 CONSERVADAS+=" privado.codigo_fallos privado.telefonos_personal public.envios_codigo"
 # 0819 · Acceso: grupo «Proveedores».
 CONSERVADAS+=" public.proveedores_miembros"
-# 1020 · Material: catálogo de claves.
+# 1003 · Acceso: registro con un enlace o un QR (enlace del servicio y solicitudes del personal).
+CONSERVADAS+=" privado.invitaciones_registro privado.solicitudes_acceso"
+# 0860 · Quirófano: el hospital (salas, turnos, servicios y reparto).
+CONSERVADAS+=" public.servicios_hospital public.quirofano_unidad public.quirofano_turnos public.salas"
+CONSERVADAS+=" public.sala_servicios_permitidos public.sala_semana_tipo public.sala_excepciones"
+# 0870 · Quirófano: festivos de la unidad.
+CONSERVADAS+=" public.festivos"
+# 0981 · Quirófano: el ciclo de la colegiada.
+CONSERVADAS+=" public.colegiada_juntas public.colegiada_pausas public.colegiada_ciclos"
+# 0985 · Quirófano: asistentes de cada junta de la colegiada.
+CONSERVADAS+=" public.colegiada_asistencias"
+# 0990 · Quirófano: el directorio de la colegiada (sin pacientes).
+CONSERVADAS+=" public.colegiada_personas"
+# 1300 · Material: catálogo de claves.
 CONSERVADAS+=" public.claves_material_nacional public.claves_material public.claves_equivalentes"
-# 1030 · Material: sistemas de osteosíntesis y juegos completos.
+# 1310 · Material: sistemas de osteosíntesis y juegos completos.
 CONSERVADAS+=" public.juegos_material public.juego_claves public.sistemas_material public.sistema_renglones"
-# 1025 · Material: proveedores y contratos.
+# 1305 · Material: proveedores y contratos.
 CONSERVADAS+=" public.empresas_proveedoras public.contratos_material public.contrato_extensiones public.contrato_grupos public.contrato_claves"
-# 1051 · Material: aviso de cambio de proveedor.
+# 1331 · Material: aviso de cambio de proveedor.
 CONSERVADAS+=" public.material_cambios_proveedor"
-# 1040 · Material: Excel del contrato y su cotejo.
+# 1320 · Material: Excel del contrato y su cotejo.
 CONSERVADAS+=" public.importaciones_contrato public.importacion_renglones public.contrato_discrepancias"
 foto_conservadas() {
   local t salida=""
@@ -114,11 +127,13 @@ begin
     p_clave_idempotencia => '5e3d0000-0000-4000-8000-0000000db101', p_nombre_completo => 'Paciente Vecino Uno',
     p_via_ingreso => 'urgencias', p_nss => '8811223344', p_agregado => '1M1970OR', p_cama => '1',
     p_ingreso_en => now() - interval '2 hours', p_diagnostico_cie10 => 'S72.0', p_lado => 'izquierdo',
+    p_diagnostico_texto => 'Fractura de cuello femoral izquierdo',
     p_sin_alergias_conocidas => true) ->> 'estancia_id')::uuid;
   perform app.fn_ingresar_paciente(
     p_clave_idempotencia => '5e3d0000-0000-4000-8000-0000000db102', p_nombre_completo => 'Paciente Vecino Dos',
     p_via_ingreso => 'urgencias', p_nss => '8811223355', p_agregado => '1F1975OR', p_cama => '2',
     p_ingreso_en => now() - interval '1 hour', p_diagnostico_cie10 => 'S82.6', p_lado => 'derecho',
+    p_diagnostico_texto => 'Fractura de tobillo derecho',
     p_sin_alergias_conocidas => true);
   perform app.fn_crear_pendiente(v_estancia, 'otro', 'Revisar la herida');
   perform app.registrar_lectura('censo_impreso', '5e3d0000-0000-4000-8000-0000000dbb01', 'exportar');
@@ -145,6 +160,7 @@ begin
     p_clave_idempotencia => '5e3d0000-0000-4000-8000-0000000da103', p_nombre_completo => 'Paciente Otro A Mano',
     p_via_ingreso => 'urgencias', p_nss => '9911223355', p_agregado => '1F1985OR',
     p_ingreso_en => now() - interval '3 hours', p_diagnostico_cie10 => 'S82.6', p_lado => 'izquierdo',
+    p_diagnostico_texto => 'Fractura de tobillo izquierdo',
     p_sin_alergias_conocidas => true);
   perform app.registrar_lectura('pendientes_de_hoy_impreso', (select id from public.servicios
                                 where id <> '5e3d0000-0000-4000-8000-0000000dbb01'), 'exportar');
@@ -285,7 +301,8 @@ begin
   v_r := app.fn_ingresar_paciente(
     p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente Nuevo Tras Vaciar',
     p_via_ingreso => 'urgencias', p_nss => '8811229999', p_agregado => '1M1990OR', p_cama => '1',
-    p_diagnostico_cie10 => 'S72.0', p_lado => 'derecho', p_sin_alergias_conocidas => true);
+    p_diagnostico_cie10 => 'S72.0', p_lado => 'derecho',
+    p_diagnostico_texto => 'Fractura de cuello femoral derecho', p_sin_alergias_conocidas => true);
   assert (select count(*) from public.estancias) = 1, 'ingreso tras vaciar';
 end $$;
 rollback;

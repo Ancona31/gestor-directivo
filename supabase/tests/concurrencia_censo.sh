@@ -110,7 +110,7 @@ como() { echo "set role authenticated; select set_config('request.jwt.claim.sub'
 nss_azar="lpad(floor(random() * 1e10)::bigint::text, 10, '0')"
 ingreso() { # $1 dispositivo, $2 cama, $3 etiqueta
   como "$1"
-  echo "select app.fn_ingresar_paciente(gen_random_uuid(), 'Censo $3', 'urgencias', p_nss => $nss_azar,
+  echo "select app.fn_ingresar_paciente(gen_random_uuid(), 'Censo $3', 'urgencias', p_diagnostico_cie10 => 'T14.2', p_nss => $nss_azar,
           p_agregado => '1M1970OR', p_diagnostico_texto => 'Fractura', p_cama => '$2') ->> 'medico_tratante_id';"
 }
 bloqueos() { cat "$@" | grep -c 'deadlock detected' || true; }
@@ -209,7 +209,7 @@ echo "d) modo rol al asignar cama: 8 asignaciones de cama simultáneas"
 q -c "update public.configuracion_servicio set banderas = banderas || '{\"censo\": {\"tratante_modo\": \"rol_al_asignar_cama\"}}'
       where servicio_id = '$SERVICIO'" >/dev/null
 for i in $(seq 8); do
-  { como "${D[$(( i % 4 ))]}"; echo "select app.fn_ingresar_paciente(gen_random_uuid(), 'Censo espera $i', 'urgencias', p_nss => $nss_azar,
+  { como "${D[$(( i % 4 ))]}"; echo "select app.fn_ingresar_paciente(gen_random_uuid(), 'Censo espera $i', 'urgencias', p_diagnostico_cie10 => 'T14.2', p_nss => $nss_azar,
       p_agregado => '1M1970OR', p_diagnostico_texto => 'Fractura') is null;"; } | q >/dev/null
 done
 temporales=$(q -c "select count(*) from public.estancias e join public.pacientes p on p.id = e.paciente_id

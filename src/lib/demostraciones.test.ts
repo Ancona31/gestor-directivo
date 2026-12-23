@@ -26,6 +26,11 @@ describe("demostraciones (/muestra, /api/pdf/demo)", () => {
       expect(esRutaDeDemostracion(r)).toBe(false);
   });
 
+  it("el diagnóstico del marco (sin datos) existe también en producción", () => {
+    expect(esRutaDeDemostracion("/muestra/diagnostico")).toBe(false);
+    expect(esRutaDeDemostracion("/muestra/diagnostico/otra")).toBe(true);
+  });
+
   it("en producción responde 404 sin caché", () => {
     const r = demostracionNoDisponible();
     expect(r.status).toBe(404);

@@ -18,6 +18,7 @@ export function FotoHoja({
   hoja,
   hayValores,
   alTomar,
+  alGaleria,
   alQuitar,
 }: {
   /** La foto ya recortada que espera al guardado. */
@@ -25,6 +26,8 @@ export function FotoHoja({
   /** La batería tiene al menos un valor escrito (fijo o agregado). */
   hayValores: boolean;
   alTomar: () => void;
+  /** La foto de la hoja desde la galería (p9; también pasa por el recorte). */
+  alGaleria?: () => void;
   alQuitar: () => void;
 }) {
   const [vista, setVista] = useState<string | null>(null);
@@ -73,14 +76,27 @@ export function FotoHoja({
           Quitar
         </button>
       ) : (
-        <button
-          type="button"
-          onClick={alTomar}
-          disabled={!hayValores}
-          className="boton-resorte min-h-9 px-2 text-subencabezado font-medium text-acento disabled:text-texto-terciario"
-        >
-          Tomar foto
-        </button>
+        <span className="flex shrink-0 items-center">
+          <button
+            type="button"
+            onClick={alTomar}
+            disabled={!hayValores}
+            className="boton-resorte min-h-9 px-2 text-subencabezado font-medium text-acento disabled:text-texto-terciario"
+          >
+            Tomar foto
+          </button>
+          {alGaleria ? (
+            <button
+              type="button"
+              onClick={alGaleria}
+              disabled={!hayValores}
+              data-galeria-hoja=""
+              className="boton-resorte min-h-9 px-2 text-subencabezado font-medium text-acento disabled:text-texto-terciario"
+            >
+              Galería
+            </button>
+          ) : null}
+        </span>
       )}
     </div>
   );

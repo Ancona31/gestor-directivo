@@ -1,6 +1,6 @@
 import { createHmac, randomBytes } from "node:crypto";
 import { expect, type Browser, type Page } from "@playwright/test";
-import { ipDePrueba, psql } from "./supabase";
+import { ipDePrueba, psql, versionDePimientaDePrueba } from "./supabase";
 
 /**
  * Apoyo de la entrada en equipo nuevo (tanda 2b de Acceso): dirección fija del hospital, códigos
@@ -12,11 +12,16 @@ function uuid(valor: string): string {
   return valor;
 }
 
-/** Código del hospital (dirección /h/<código>) para la unidad del servicio. */
+/**
+ * Código de la dirección del hospital (/h/<código>) de la unidad del servicio. Desde 0822 la unidad
+ * nace con el suyo, al azar: aquí solo se LEE (nada del acceso se siembra a mano).
+ */
 export function sembrarHospital(servicioId: string): string {
-  const codigo = `hgz-e2e-${randomBytes(4).toString("hex")}`;
-  psql(`insert into privado.codigos_hospital (unidad_id, codigo)
-        select unidad_id, '${codigo}' from public.servicios where id = '${uuid(servicioId)}'`);
+  const codigo = psql(`select c.codigo from privado.codigos_hospital c
+                         join public.servicios s on s.unidad_id = c.unidad_id
+                        where s.id = '${uuid(servicioId)}' and c.revocado_en is null`);
+  if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(codigo))
+    throw new Error("La unidad no tiene dirección del hospital (¿faltan las migraciones 0822?).");
   return codigo;
 }
 
@@ -43,13 +48,21 @@ function codigoAlAzar(): string {
  * Código de un solo uso para alguien del servicio, como lo deja la jefatura (0805, 0816): de alta
  * (7 días) o de PIN (10 min), los dos de 4 números. Devuelve el código.
  */
-export function crearCodigo(personaId: string, tipo: "alta" | "pin"): string {
+export function crearCodigo(
+  personaId: string,
+  tipo: "alta" | "pin",
+  { sinVersion = false }: { sinVersion?: boolean } = {},
+): string {
   const codigo = codigoAlAzar();
   const id = uuid(personaId);
+  // Como la app desde 0824: con la versión de la pimienta. `sinVersion` solo para la prueba de
+  // compatibilidad (las altas en bloque de colegiada y proveedores siguen sin versión).
+  const version = sinVersion ? "null" : String(versionDePimientaDePrueba());
   psql(`update privado.codigos_acceso set anulado_en = now()
          where personal_id = '${id}' and tipo = '${tipo}' and usado_en is null and anulado_en is null;
-        insert into privado.codigos_acceso (unidad_id, servicio_id, personal_id, tipo, huella, creado_por, vence_en)
-        select p.unidad_id, p.servicio_id, p.id, '${tipo}', '\\x${huella(codigo)}'::bytea, p.id,
+        insert into privado.codigos_acceso (unidad_id, servicio_id, personal_id, tipo, huella,
+                                            pimienta_version, creado_por, vence_en)
+        select p.unidad_id, p.servicio_id, p.id, '${tipo}', '\\x${huella(codigo)}'::bytea, ${version}, p.id,
                now() + ${tipo === "alta" ? "interval '7 days'" : "interval '10 minutes'"}
           from public.personal p where p.id = '${id}'`);
   return codigo;

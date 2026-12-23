@@ -67,3 +67,33 @@ Después: agenda del servicio con ausencias y guardias, estadística por cirujan
     expediente.
 - Pendientes de preguntar (plan técnico §8.1): una sola hoja quirúrgica (3), «sin cierre registrado»
   sin botón de entrada (3), cancelar a un hospitalizado (7).
+
+## Decisiones del 11-dic (segunda tanda de entrevista)
+
+- **Entrada a Quirófano para médicos de base y residentes** [Ángel]: «mejor que tengan su propio botón en la barra lateral así como el jefe, pero solo verán lo que tienen autorizado: sus peticiones… la colegiada no la ven ellos; de quirófano solo verán lo que cada uno programó y el tablero de cirugías del servicio». «Solicitar cirugía» y «Mis solicitudes» van dentro de la pestaña de Quirófano, no en «Más».
+- **Turnos viejos en Jefatura › Servicio** [Ángel, autorizado]: Quirófano los quita y deja un enlace a la configuración nueva.
+- **Retirar una solicitud de externa** [Aceptada]: el médico de base puede, mientras no tenga fecha; ya programada, solo jefe o suplente.
+- **Jornadas electorales** [Aceptada]: solo 2027 de fábrica; las siguientes las agrega el jefe.
+- **Una sola hoja quirúrgica** [Aceptada]: la de Quirófano con QR; la de Piso se retira (encargo a Piso).
+- **Cirugía sin cierre** [Ángel]: «El cierre debe agregarse como pendiente prioritario a la guardia donde se realizaron estas cirugías, incluidas las de urgencias; debe haber aviso al jefe de que no están cerradas».
+- **Cirugía que no se hace a un internado** [Ángel]: «Debe regresar a la cola, pero no siempre listo para programar; solo debe regresar a listo para programar si los motivos de suspensión no fueron inherentes al paciente… Si la suspensión fue por falta de material, falta de tiempo, falla en la infraestructura del quirófano, etc., entonces sí regresa como listo para programar; tienes que coordinarte con Piso para esto». Pendiente de confirmar: la clasificación causa por causa.
+- **Causas y regreso a la cola** [Aceptada, 11-dic]: suspensión por Material, Recursos del hospital, Fuerza mayor y «Mal programado» → regresa listo; «Por indicación médica», «Protocolo administrativo incompleto» y todo el grupo Paciente (incluidas «No se presentó» y «Sin vigencia de derechos») → regresa detenido. **La cancelación es definitiva y no regresa a ninguna cola**; el internado sigue en el censo sin cirugía pendiente.
+
+## Código y complemento (decisión de Ángel, 18-dic)
+
+- [Ángel] «Se guardan dos datos, tanto del diagnóstico como del CIE-9: el código… y aparte el
+  complemento». Ejemplo: diagnóstico **M48.0** (catálogo: «Estenosis espinal») + complemento
+  «Estenosis L4-L5 Schizas C»; operación CIE-9 de fusión lumbar por técnica posterior + complemento
+  «Instrumentación transpedicular L4-L5 con resección del arco posterior».
+- [Ángel] El código es lo que estandariza la estadística (quién opera más, qué se opera: columna,
+  rodilla, cadera, mano); el complemento es para que el médico lo identifique y para el expediente.
+- [Aceptada] Se guardan **solo el código y el complemento**; el nombre oficial vive una vez en el
+  catálogo y se obtiene por el código. Nunca un código con el nombre de otro.
+- Buscador (CIE-10 y CIE-9, igual): al elegir se ve el código con su nombre del catálogo; el
+  complemento es aparte, **opcional**, y empieza vacío; lo tecleado en la búsqueda se ofrece con
+  un toque («También escribiste: … · Añadir al complemento»), nunca se escribe solo. «Cambiar»
+  reemplaza código y nombre; lo que escribió el médico se queda (lo puede borrar él).
+- Se muestra código + complemento; sin complemento, código + nombre del catálogo (pantallas e
+  impresos: hoja quirúrgica, hoja del día, paquete de urgencia, acta).
+- Construcción: migraciones 1134–1135 (las columnas `*_texto` conservan su nombre porque Piso las
+  lee, y significan el complemento).

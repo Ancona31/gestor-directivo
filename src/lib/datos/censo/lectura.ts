@@ -6,6 +6,8 @@
  * necesitan las vistas lista, tabla y tablero, la entrega de guardia y el impreso.
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
+import type { QuirofanoEnPiso } from "@/lib/dominio/censo/quirofano-en-piso";
+import { leerQuirofanoEnPiso } from "./quirofano-en-piso";
 import {
   motivoVigente,
   alertaTiempoEnEstado,
@@ -36,7 +38,9 @@ import {
   motivoDelEstado,
   SIN_HILOS,
   altasDesdeBase,
+  demorasDesdeBase,
   type AltaIniciada,
+  type DemoraDeAlta,
   type HilosDeValoracion,
   ETIQUETA_ESTADO,
   type SolicitudPendiente,
@@ -230,14 +234,23 @@ export async function leerCensoDelDia(
     prioritarios?: Promise<LecturaPrioritarios>;
   } = {},
 ): Promise<CensoDelDia> {
-  const [crudo, asignaciones, prioritarios, solicitudes, hilos, altas] = await Promise.all([
-    leerCensoCrudo(cliente),
-    leerAsignaciones(cliente),
-    opciones.prioritarios ?? leerPrioritarios(cliente),
-    leerSolicitudes(cliente),
-    leerHilos(cliente),
-    leerAltasIniciadas(cliente),
-  ]);
+  const crudoP = leerCensoCrudo(cliente);
+  // Lo de Quirófano (E1, Q3B) necesita las estancias: sale en cuanto llega el censo.
+  const quirofanoP = crudoP.then(
+    (c) => leerQuirofanoEnPiso(cliente, c.pacientes),
+    () => new Map<string, QuirofanoEnPiso>(),
+  );
+  const [crudo, asignaciones, prioritarios, solicitudes, hilos, altas, quirofano, demoras] =
+    await Promise.all([
+      crudoP,
+      leerAsignaciones(cliente),
+      opciones.prioritarios ?? leerPrioritarios(cliente),
+      leerSolicitudes(cliente),
+      leerHilos(cliente),
+      leerAltasIniciadas(cliente),
+      quirofanoP,
+      leerDemoras(cliente),
+    ]);
   // El papel lo leen todos: ni «Para ti» ni el «visto» de quien asignó.
   if (opciones.sinParaMi)
     for (const a of asignaciones.values()) {
@@ -252,6 +265,8 @@ export async function leerCensoDelDia(
     solicitudes,
     hilos,
     altas,
+    quirofano,
+    demoras,
   );
 }
 
@@ -270,6 +285,26 @@ export async function leerAltasIniciadas(
   }
 }
 
+/**
+ * Altas demoradas guardadas (1126): causa, quién la marcó y cuándo. Lectura pequeña aparte, en
+ * paralelo. Si falla, la espera se ve sin quién ni cuándo.
+ */
+export async function leerDemoras(cliente: ClienteSupabase): Promise<Map<string, DemoraDeAlta>> {
+  try {
+    const { data, error } = await cliente.schema("app").rpc("demoras_de_alta");
+    return error ? new Map() : demorasDesdeBase(data);
+  } catch {
+    return new Map();
+  }
+}
+
+function quirofanoDe(
+  q: QuirofanoEnPiso | undefined,
+  zona: string | null | undefined,
+): QuirofanoEnPiso | null {
+  return q ? { ...q, zona: zona ?? null } : null;
+}
+
 export function armarCenso(
   c: CensoCrudo,
   ahora: Date,
@@ -278,6 +313,8 @@ export function armarCenso(
   solicitudes: ReadonlyMap<string, SolicitudPendiente> = new Map(),
   hilos: HilosDeValoracion = SIN_HILOS,
   altas: ReadonlyMap<string, AltaIniciada> = new Map(),
+  quirofano: ReadonlyMap<string, QuirofanoEnPiso> = new Map(),
+  demoras: ReadonlyMap<string, DemoraDeAlta> = new Map(),
 ): CensoDelDia {
   const config = normalizarConfig(c.config);
   const pacientes = c.pacientes.map((crudo, i): PacienteDelCenso => {
@@ -291,6 +328,8 @@ export function armarCenso(
     const anteriores = hilos.anteriores?.get(crudo.estancia_id);
     // Y el alta iniciada (0530), si la tiene.
     const alta = altas.get(crudo.estancia_id);
+    // Y su alta demorada guardada con quién y cuándo (1126).
+    const demora = crudo.estado === "alta_demorada" ? demoras.get(crudo.estancia_id) : undefined;
     const f =
       asignaciones.size ||
       prioritarios.size ||
@@ -299,10 +338,12 @@ export function armarCenso(
       recomendacionesServicios ||
       decisionesRecientes ||
       anteriores ||
-      alta
+      alta ||
+      demora
         ? {
             ...crudo,
             ...(alta ? { alta_iniciada: alta } : {}),
+            ...(demora ? { demora } : {}),
             ...(recomendacionesServicios
               ? { recomendaciones_servicios: recomendacionesServicios }
               : {}),
@@ -332,6 +373,7 @@ export function armarCenso(
     const estado = estadoDelPaciente(f, ahora, config.alerta_listo_alta_dias * 24);
     return {
       ...f,
+      quirofano: quirofanoDe(quirofano.get(f.estancia_id), c.zona_horaria),
       // «En evolución · no apto (VPO)»: el motivo sale de la valoración vigente, no se guarda.
       estado_motivo:
         estado === "en_evolucion" && f.estado !== "en_evolucion"
@@ -440,9 +482,30 @@ export function armarCenso(
  * salidas, preparación para mañana y ocupación. Respeta la RLS.
  */
 export async function leerHoyEnElPiso(cliente: ClienteSupabase): Promise<HoyEnElPisoCrudo> {
-  const { data, error } = await cliente.schema("app").rpc("hoy_en_el_piso");
+  const [{ data, error }, demoras] = await Promise.all([
+    cliente.schema("app").rpc("hoy_en_el_piso"),
+    leerDemoras(cliente),
+  ]);
   if (error) throw errorCenso(error);
-  return data as unknown as HoyEnElPisoCrudo;
+  return conDemoras(data as unknown as HoyEnElPisoCrudo, demoras);
+}
+
+/** Las altas detenidas con causa guardada llevan quién la marcó y cuándo (1126). */
+export function conDemoras(
+  hoy: HoyEnElPisoCrudo,
+  demoras: ReadonlyMap<string, DemoraDeAlta>,
+): HoyEnElPisoCrudo {
+  if (!demoras.size || !hoy?.salidas?.altas_detenidas?.length) return hoy;
+  return {
+    ...hoy,
+    salidas: {
+      ...hoy.salidas,
+      altas_detenidas: hoy.salidas.altas_detenidas.map((x) => {
+        const demora = x.causa ? demoras.get(x.estancia_id) : undefined;
+        return demora ? { ...x, demora } : x;
+      }),
+    },
+  };
 }
 
 /**

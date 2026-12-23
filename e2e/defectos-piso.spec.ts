@@ -2,13 +2,16 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { devices, expect, test, type Browser, type Page } from "@playwright/test";
+import { esperarTarjetaVisible } from "./apoyo/reposo";
 import { abrirSeccion } from "./apoyo/secciones";
 import {
+  materialSiLoPide,
   entrarComoResidente,
   estanciaDe,
   nssFicticio,
   sembrarCensoIngreso,
   type ServicioCenso,
+  estudioDeImagen,
 } from "./apoyo/censo";
 import {
   cierreAbiertoEnBD,
@@ -98,7 +101,7 @@ const pendienteAbierto = (estanciaId: string, tipo: string) =>
 async function ficha(page: Page, estanciaId: string, nombre: string) {
   await page.goto(`/censo?paciente=${estanciaId}`);
   await page.waitForLoadState("load");
-  const f = page.getByRole("region", { name: nombre, exact: true });
+  const f = page.getByRole("dialog", { name: nombre, exact: true });
   await expect(f).toBeVisible({ timeout: 20_000 });
   return f;
 }
@@ -189,15 +192,13 @@ test.describe("D1: las preguntas del ingreso se contestan", () => {
     const s = await sembrarCensoIngreso();
     const nombre = `Paciente Prueba Sin Respuesta ${s.sufijo}`;
     const e = await ingresoConPreguntas(s, nombre);
-    // Como quedaron los cerrados con un toque antes de D1 (no se tocan por migración).
-    const d = await dispositivoDe(s.servicioId, s.residente);
+    // Como quedaron los cerrados con un toque antes de D1 (no se tocan por migración). Desde 0970
+    // la base ya no deja palomearla: se siembra cerrada directo.
     const id = psql(
       `select id from public.pendientes where estancia_id = '${e}' and tipo = 'preguntar_alergias'`,
     );
-    const { error } = await d
-      .schema("app")
-      .rpc("fn_resolver_pendiente", { p_pendiente: uuid(id) } as never);
-    if (error) throw new Error(error.message);
+    psql(`update public.pendientes set estado = 'resuelto', cerrado_en = now(), cierre_decision = 'hecho'
+           where id = '${uuid(id)}'`);
     const { ctx, page } = await telefono(browser);
     await entrarComoResidente(page, s);
     const f = await ficha(page, e, nombre);
@@ -283,6 +284,7 @@ test.describe("ingreso (D4, D8, D9, D10)", () => {
       .getByLabel("Complemento diagnóstico")
       .fill("Fractura de radio distal izquierdo");
     await opcion(page, "Continuar").click();
+    await estudioDeImagen(page, "sin_estudio");
     await expect(pregunta(page)).toHaveText("¿En qué cama queda?");
     await medir();
     await captura(page, "390-D4-ingreso-sin-contador");
@@ -295,6 +297,8 @@ test.describe("ingreso (D4, D8, D9, D10)", () => {
     await opcion(page, /No toma/).click();
     await medir();
     await opcion(page, /^Sí, se va a operar/).click();
+    await expect(pregunta(page)).toHaveText("¿Requiere material de osteosíntesis?");
+    await opcion(page, /^No requiere material/).click();
     await expect(pregunta(page)).toHaveText("¿Ya tiene laboratorios?");
     await medir();
     await actual(page).getByRole("radio", { name: "Ayer", exact: true }).click();
@@ -316,6 +320,7 @@ test.describe("ingreso (D4, D8, D9, D10)", () => {
     await embudo(page)
       .getByRole("button", { name: /Ir al resumen/ })
       .click();
+    await materialSiLoPide(page);
     await expect(pregunta(page)).toHaveText("Revisa y confirma");
     await opcion(page, "Ingresar al censo").click();
     // D10: ya existen («Quedaron»), y las tres salidas a la vista a 390 px.
@@ -337,7 +342,7 @@ test.describe("ingreso (D4, D8, D9, D10)", () => {
 });
 
 test.describe("ficha y censo (D5, D6, D11)", () => {
-  test("D5: con nombre largo, el título compacto no queda debajo de «‹ Censo»", async ({
+  test("D5: con nombre largo, la barra de la tarjeta cabe y el nombre no se sale a los lados", async ({
     browser,
   }) => {
     const s = await sembrarCensoIngreso();
@@ -346,19 +351,20 @@ test.describe("ficha y censo (D5, D6, D11)", () => {
     const { ctx, page } = await telefono(browser);
     await entrarComoResidente(page, s);
     const f = await ficha(page, e, nombre);
-    // La ficha entra empujada desde la derecha (resorte de 0.4 s, más bajo carga). Mientras llega,
-    // la rueda en (0, 0) no cae en la ficha sino en la lista de atrás, la ficha no se desplaza y el
-    // título compacto nunca aparece: se espera a que la ficha esté en su lugar y se desplaza con el
-    // puntero encima de ella. («Agregar pendiente» ya está arriba, e3: no sirve para desplazar.)
-    await expect.poll(async () => Math.round((await f.boundingBox())?.x ?? -1)).toBe(0);
-    await page.mouse.move(195, 500);
-    await page.mouse.wheel(0, 900);
-    const volver = page.getByRole("button", { name: "Censo", exact: true });
-    const titulo = page.locator(`p[id]`, { hasText: nombre }).last();
-    await expect(titulo).toHaveCSS("opacity", "1", { timeout: 5_000 });
+    // La tarjeta del paciente (a pantalla completa en el teléfono) ya quieta.
+    await esperarTarjetaVisible(page);
+    // «‹ Censo», la posición y las flechas caben en la barra.
+    const volver = f.getByRole("button", { name: /^Volver a Censo/ });
+    const siguiente = f.locator("[data-tarjeta-siguiente]");
     const a = (await volver.boundingBox())!;
-    const b = (await titulo.boundingBox())!;
-    expect(b.x, "el título empieza después de «‹ Censo»").toBeGreaterThanOrEqual(a.x + a.width);
+    const b = (await siguiente.boundingBox())!;
+    expect(a.x, "«‹ Censo» dentro de la pantalla").toBeGreaterThanOrEqual(0);
+    expect(b.x + b.width, "las flechas dentro de la pantalla").toBeLessThanOrEqual(390);
+    // El nombre largo baja de renglón: el cuerpo no se desplaza a los lados.
+    const sobra = await f
+      .locator("[data-cuerpo-tarjeta]")
+      .evaluate((el) => el.scrollWidth - el.clientWidth);
+    expect(sobra).toBeLessThanOrEqual(0);
     await captura(page, "390-D5-ficha-titulo");
     await ctx.close();
   });

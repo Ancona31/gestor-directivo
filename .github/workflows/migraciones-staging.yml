@@ -97,9 +97,10 @@ jobs:
 
       # ── Demo de datos ficticios (supabase/demo/) ───────────────────────────────────────────
       # Corre solo en un push a develop que cambió supabase/demo/EJECUTAR y con accion=sembrar,
-      # retirar o vaciar. Es idempotente: volver a correr la misma corrida no duplica nada. vaciar
-      # (borra TODOS los pacientes de staging) además exige una corrida= distinta de la anterior:
-      # tocar un comentario de EJECUTAR con accion=vaciar no vuelve a vaciar.
+      # mesa (solo la mesa de la colegiada), retirar o vaciar. Es idempotente: volver a correr la
+      # misma corrida no duplica nada. vaciar (borra TODOS los pacientes de staging) además exige
+      # una corrida= distinta de la anterior: tocar un comentario de EJECUTAR con accion=vaciar no
+      # vuelve a vaciar.
       - name: ¿Pide la demo este push?
         id: demo
         run: |
@@ -116,7 +117,7 @@ jobs:
             corrida="$(sed -n 's/^corrida=//p' supabase/demo/EJECUTAR | tr -d '[:space:]' | head -1)"
             corrida_antes="$(git show "${antes}:supabase/demo/EJECUTAR" 2>/dev/null | sed -n 's/^corrida=//p' | tr -d '[:space:]' | head -1 || true)"
             case "$accion" in
-              sembrar | retirar) correr=si; echo "accion=$accion" >> "$GITHUB_OUTPUT" ;;
+              sembrar | mesa | retirar) correr=si; echo "accion=$accion" >> "$GITHUB_OUTPUT" ;;
               vaciar)
                 if [[ "$corrida" == "$corrida_antes" ]]; then
                   echo "::warning::accion=vaciar con la misma corrida ($corrida): no se vacía. Pon una corrida= nueva."
@@ -156,7 +157,7 @@ jobs:
 
       - name: Cliente psql
         if: steps.demo.outputs.correr == 'si'
-        run: command -v psql >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q postgresql-client; }
+        run: command -v psql >/dev/null || { { sudo apt-get update -q || true; } && sudo apt-get install -y -q postgresql-client; }
 
       - name: Demo (${{ steps.demo.outputs.accion }})
         if: steps.demo.outputs.correr == 'si'

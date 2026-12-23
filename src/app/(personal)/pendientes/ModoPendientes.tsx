@@ -5,7 +5,12 @@ import { useEffect, useLayoutEffect, useRef, useState, useTransition, type React
 import { Boton, clases, EnlaceTransicion, Hoja, Icono, type NombreIcono } from "@/componentes/ui";
 import { TextoCama } from "@/componentes/censo/TextoCama";
 import type { CensoDelDia } from "@/lib/datos/censo";
-import { cierreDe, EMBUDO_DE_PENDIENTE, PREGUNTA_DE_PENDIENTE } from "@/lib/dominio/censo";
+import {
+  cierreDe,
+  EMBUDO_DE_PENDIENTE,
+  esPendienteDeDiagnostico,
+  PREGUNTA_DE_PENDIENTE,
+} from "@/lib/dominio/censo";
 import {
   MOTIVO_TEXTO,
   razonesDe,
@@ -23,7 +28,7 @@ import {
   haceCuanto,
   type LecturaPrioritarios,
 } from "@/lib/dominio/prioritarios";
-import { RUTA_RESUMEN_PISO } from "@/lib/navegacion/bloques";
+import { RUTA_CIERRE, RUTA_RESUMEN_PISO } from "@/lib/navegacion/bloques";
 import { ProveedorPiso, usePiso } from "../_piso/contexto";
 import { hora } from "../_piso/formato";
 import {
@@ -117,6 +122,16 @@ function accionDe(t: Tarea): AccionTarea {
     return { texto: "Actualizar", icono: "lapiz", href: `/censo/${e}/actualizar` };
   }
   const p = t.pendiente;
+  // Lo que se cumple en su pantalla no se palomea (p1): el cierre de la cirugía, en Quirófano;
+  // el código CIE-10 y el complemento, corrigiendo el diagnóstico en la ficha.
+  if (p.cirugiaPorCerrar)
+    return {
+      texto: "Abrir",
+      icono: "chevron-derecha",
+      href: `${RUTA_CIERRE}/${p.cirugiaPorCerrar}`,
+    };
+  if (esPendienteDeDiagnostico(p.tipo))
+    return { texto: "Corregir", icono: "lapiz", href: `/censo?paciente=${e}&pendiente=${p.id}` };
   if (p.tiempo === "pedir") return { texto: "Imprimir solicitud", icono: "imprimir" };
   if (p.tiempo === "recabar")
     return cierreDe(p.tipo) === "laboratorios"
@@ -396,8 +411,9 @@ function Marco({
 }) {
   return (
     <div className="flex flex-col">
-      <header className="hidden items-center gap-3 px-6 pt-6 pb-3 lg:flex">
-        <div className="flex min-w-0 flex-col">
+      <header className="hidden flex-wrap items-center gap-x-3 gap-y-2 px-6 pt-6 pb-3 lg:flex">
+        {/* El título en su renglón; el estado del piso y los controles, en el de abajo. */}
+        <div data-encabezado-pantalla="" className="flex min-w-0 basis-full flex-col">
           <h1 className="text-titulo-2 font-bold tracking-[-0.02em] text-texto">Modo pendientes</h1>
           <span className="text-subencabezado text-texto-secundario">
             {nombre} · {dispositivo === "computadora" ? "en computadora" : "de recorrido"}
@@ -455,7 +471,7 @@ function NavTelefono({
   enCurso: PantallaModo["enCurso"];
 }) {
   return (
-    <nav className="flex items-center justify-between gap-3 px-4 pt-[max(env(safe-area-inset-top),0.75rem)] pb-2">
+    <nav className="flex items-center justify-between gap-3 px-4 pt-[calc(var(--zona-superior)+0.75rem)] pb-2">
       <EnlaceTransicion
         href={RUTA_RESUMEN_PISO}
         transicion="volver"

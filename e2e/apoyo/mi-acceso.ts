@@ -82,8 +82,19 @@ export function enlacesHastaCorto(servicioId: string): string {
                  from privado.transicion_acceso where servicio_id = '${uuid(servicioId)}'`);
 }
 
+/**
+ * Empieza hoy el plazo de 30 días de los enlaces del servicio, como lo hace la base con la primera
+ * entrada con código o PIN (0823).
+ */
+export function iniciarPlazo(servicioId: string) {
+  psql(`update privado.transicion_acceso
+           set plazo_desde = now(), enlaces_hasta = app.hoy_del_servicio(servicio_id) + 30
+         where servicio_id = '${uuid(servicioId)}'`);
+}
+
 /** Termina la transición del servicio hoy (sus enlaces personales se apagan). */
 export function terminarTransicion(servicioId: string) {
-  psql(`update privado.transicion_acceso set enlaces_hasta = app.hoy_del_servicio(servicio_id)
+  psql(`update privado.transicion_acceso
+           set plazo_desde = now() - interval '30 days', enlaces_hasta = app.hoy_del_servicio(servicio_id)
          where servicio_id = '${uuid(servicioId)}'`);
 }

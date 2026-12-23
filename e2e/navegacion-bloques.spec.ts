@@ -34,7 +34,7 @@ test.describe("escritorio", () => {
   test("el jefe aterriza en el tablero del servicio, con estado vacío digno", async ({ page }) => {
     const j = await sembrarJefatura();
     // Nada que resolver: la guardia que se debe (0592: de 07:00 a 07:00, a cualquier hora) ya la
-    // entregó su residente, a tiempo; si no, sale en «Solo tú lo resuelves» (0581) y, entregada
+    // entregó su residente, a tiempo; si no, sale en «Pide tu decisión» (0581) y, entregada
     // tarde o por el jefe, cuenta en «Entregas no hechas» (0222, 0592).
     horaLocalDelServicio(j.servicioId, 3);
     psql(`insert into public.entregas_guardia (unidad_id, servicio_id, clave_idempotencia, guardia_desde,
@@ -49,20 +49,20 @@ test.describe("escritorio", () => {
     await expect(
       page.getByRole("heading", { level: 1, name: "Tablero del servicio" }),
     ).toBeVisible();
-    // Tablero v2 (2 dic, puntos 28–31): «Solo tú lo resuelves» y los cuatro bloques.
-    await expect(page.getByRole("region", { name: "Solo tú lo resuelves" })).toContainText(
-      "Nada por resolver",
+    // Tablero del servicio (17 dic): «Pide tu decisión», el calendario, Piso, Administrativo e
+    // Indicadores.
+    await expect(page.getByRole("region", { name: "Pide tu decisión" })).toContainText(
+      "Nada espera tu decisión.",
     );
+    await expect(page.getByRole("region", { name: "Calendario del servicio" })).toBeVisible();
     const piso = page.getByRole("region", { name: "Piso", exact: true });
     await expect(piso).toBeVisible();
     await expect(piso.locator("[data-cifra='graves']")).toContainText("Ninguno");
     await expect(page.getByRole("region", { name: "Administrativo" })).toBeVisible();
-    // Los que aún no existen: punteados, «En construcción», sin una sola cifra.
-    for (const n of ["Quirófano", "Indicadores"]) {
-      const b = page.getByRole("region", { name: `${n}: en construcción` });
-      await expect(b).toContainText("En construcción");
-      await expect(b).not.toContainText(/\d/);
-    }
+    // Lo que aún no existe: punteado, «En construcción», sin una sola cifra.
+    const indicadores = page.getByRole("region", { name: "Indicadores: en construcción" });
+    await expect(indicadores).toContainText("En construcción");
+    await expect(indicadores).not.toContainText(/\d/);
     // Sin listas de pacientes ni pendientes en el tablero.
     await expect(page.getByRole("region", { name: "Pendientes del piso" })).toHaveCount(0);
     // Una sola puerta por bloque: Piso lleva a Resumen de piso.
@@ -79,17 +79,16 @@ test.describe("escritorio", () => {
     await entrarJefe(page, j);
     const lateral = page.getByRole("navigation", { name: "Secciones" });
     const bloques = page.getByRole("navigation", { name: "Bloque" });
-    // Solo existe Piso: los demás se ven atenuados, con «pronto», y no son enlaces (decisión 29).
-    await expect(bloques.getByRole("link")).toHaveText(["Piso"]);
+    // Piso y Quirófano (0850); los que aún no existen se ven atenuados, con «pronto», y no son
+    // enlaces (decisión 29).
+    await expect(bloques.getByRole("link")).toHaveText(["Piso", "Quirófano"]);
     await expect(bloques.locator("[data-bloque-pronto]")).toHaveText([
-      "Quirófanopronto",
       "Administrativopronto",
       "Indicadorespronto",
     ]);
-    await expect(lateral.locator("[data-bloque-pronto]")).toHaveCount(3);
-    await expect(lateral.getByRole("link", { name: /Quirófano/ })).toHaveCount(0);
-    // Inicio lleva directo a los destinos del piso.
-    for (const n of ["Resumen de piso", "Censo", "Ingresar", "Entrega de guardia"]) {
+    await expect(lateral.locator("[data-bloque-pronto]")).toHaveCount(2);
+    // Inicio lleva directo a los destinos de cada bloque.
+    for (const n of ["Resumen de piso", "Censo", "Ingresar", "Entrega de guardia", "Mi servicio"]) {
       await expect(lateral.getByRole("link", { name: n, exact: true })).toBeVisible();
     }
     await lateral.getByRole("link", { name: "Censo", exact: true }).click();
@@ -107,6 +106,18 @@ test.describe("escritorio", () => {
 
     await page.getByRole("link", { name: "Inicio" }).click();
     await expect(page).toHaveURL(/\/jefatura$/);
+    // Quirófano: su bloque, con su destino elegido y la pantalla en llano (aún sin tablero).
+    await bloques.getByRole("link", { name: "Quirófano" }).click();
+    await expect(page).toHaveURL(/\/quirofano$/);
+    await expect(bloques.getByRole("link", { name: "Quirófano" })).toHaveAttribute(
+      "aria-current",
+      "true",
+    );
+    await expect(lateral.getByRole("link", { name: "Mi servicio" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    await expect(page.getByRole("heading", { level: 1, name: "Mi servicio" })).toBeVisible();
     await bloques.getByRole("link", { name: "Piso" }).click();
     await expect(page).toHaveURL(/\/hoy$/);
 
@@ -120,7 +131,7 @@ test.describe("escritorio", () => {
     await atajo("Control+2", /\/censo$/);
     await atajo("Control+1", /\/hoy$/);
     await expect(page.locator("[data-engrane]:visible")).toHaveCount(1); // el marco del jefe ya cargó
-    await atajo("Control+Comma", /\/jefatura\/configuracion$/);
+    await atajo("Control+Comma", /\/configuracion$/);
   });
 
   test("engrane → Configuración → volver al bloque", async ({ page }) => {
@@ -129,37 +140,54 @@ test.describe("escritorio", () => {
     await page.goto("/censo");
     const lateral = page.getByRole("navigation", { name: "Secciones" });
     await lateral.getByRole("link", { name: /^Configuración/ }).click();
-    await expect(page).toHaveURL(/\/jefatura\/configuracion$/);
+    await expect(page).toHaveURL(/\/configuracion$/);
     await expect(page.getByRole("heading", { level: 1, name: "Configuración" })).toBeVisible();
+    // Las siete partes (propuesta configuracion-organizacion), en la barra lateral.
     for (const n of [
-      "Médicos de base",
-      "Residentes",
-      "Guardias",
-      "Rol",
-      "Turnos",
-      "Servicio",
-      "Accesos",
-      "Dispositivos",
+      "Personas y acceso",
+      "Hospital e identidad",
+      "Piso",
+      "Quirófano",
+      "Material",
+      "Avisos",
+      "Mi cuenta",
     ]) {
       await expect(lateral.getByRole("link", { name: new RegExp(`^${n}`) })).toBeVisible();
     }
-    await lateral.getByRole("link", { name: /^Médicos de base/ }).click();
-    await expect(page).toHaveURL(/\/jefatura\/plantilla$/);
-    await expect(lateral.getByRole("link", { name: /^Médicos de base/ })).toHaveAttribute(
+    await lateral.getByRole("link", { name: /^Personas y acceso/ }).click();
+    await expect(page).toHaveURL(/\/configuracion\/personas$/);
+    // Entrega 2A: Personas y acceso en pestañas (Solicitudes es la de entrada).
+    await page
+      .getByRole("navigation", { name: "Tipos de persona" })
+      .getByRole("link", { name: /^Médicos de base/ })
+      .click();
+    await expect(page).toHaveURL(/\/configuracion\/personas\/medicos$/);
+    await expect(lateral.getByRole("link", { name: /^Personas y acceso/ })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    // La pantalla de antes sigue en su ruta y marca su parte.
+    await page.goto("/jefatura/plantilla");
+    await expect(lateral.getByRole("link", { name: /^Personas y acceso/ })).toHaveAttribute(
       "aria-current",
       "page",
     );
     // Hoy en el piso sigue a un clic con el selector de bloque.
     await expect(page.getByRole("navigation", { name: "Bloque" })).toBeVisible();
-    await lateral.getByRole("link", { name: "Volver a Piso" }).click();
+    // Tras una carga completa, «Volver a» sale primero con el destino de fábrica y toma el
+    // recordado al hidratar: se espera a que apunte al censo antes de tocarlo.
+    const volver = lateral.getByRole("link", { name: "Volver a Piso" });
+    await expect(volver).toHaveAttribute("href", /\/censo$/);
+    await volver.click();
     await expect(page).toHaveURL(/\/censo$/);
 
     // Accesos: la pantalla nueva, con el camino a Dispositivos (lo que antes vivía ahí).
     await page.goto("/jefatura/accesos");
     await expect(page.getByRole("heading", { level: 1, name: "Accesos" })).toBeVisible();
+    // Dispositivos es la pestaña Equipos de Personas y acceso (la ruta de antes lleva ahí).
     await page.getByRole("link", { name: /Dispositivos con acceso/ }).click();
-    await expect(page).toHaveURL(/\/jefatura\/dispositivos$/);
-    await expect(page.getByRole("heading", { level: 1, name: "Dispositivos" })).toBeVisible();
+    await expect(page).toHaveURL(/\/configuracion\/personas\/equipos$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Personas y acceso" })).toBeVisible();
   });
 
   test("médico: solo Piso, sin selector, sin Inicio ni Configuración", async ({ page }) => {
@@ -175,11 +203,18 @@ test.describe("escritorio", () => {
     await expect(page.getByRole("navigation", { name: "Bloque" })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Inicio" })).toHaveCount(0);
     await expect(page.locator("[data-engrane]")).toHaveCount(0);
-    // Las rutas de Configuración no le responden: van a la entrada del jefe.
-    for (const ruta of ["/jefatura", "/jefatura/configuracion", "/jefatura/accesos"]) {
+    // Las rutas de la jefatura no le responden: van a la entrada del jefe.
+    for (const ruta of ["/jefatura", "/jefatura/accesos", "/configuracion/piso"]) {
       await page.goto(ruta);
       await expect(page).toHaveURL(/\/entrar/);
       await expect(page.getByRole("heading", { name: "Configuración" })).toHaveCount(0);
+    }
+    // Su Configuración es solo «Mi cuenta», directo, sin lista de partes (también la ruta de antes).
+    for (const ruta of ["/configuracion", "/jefatura/configuracion"]) {
+      await page.goto(ruta);
+      await expect(page).toHaveURL(/\/configuracion$/);
+      await expect(page.getByRole("heading", { level: 1, name: "Mi cuenta" })).toBeVisible();
+      await expect(page.getByRole("link", { name: /Personas y acceso/ })).toHaveCount(0);
     }
   });
 });
@@ -194,7 +229,7 @@ test.describe("teléfono", () => {
     viewport: { width: 390, height: 844 },
   });
 
-  test("jefe: píldora de bloque con Inicio, Piso y Configuración; pestañas por bloque", async ({
+  test("jefe: píldora de bloque con Inicio, Piso, Quirófano y Configuración; pestañas por bloque", async ({
     page,
   }) => {
     const j = await sembrarJefatura();
@@ -211,25 +246,37 @@ test.describe("teléfono", () => {
     await expect(menu.getByRole("menuitem")).toHaveText([
       "Inicio",
       "Piso",
-      "Quirófanopronto",
+      "Quirófano",
       "Administrativopronto",
       "Indicadorespronto",
       "Configuración",
     ]);
-    await expect(menu.getByRole("menuitem", { name: /Quirófano/ })).toHaveAttribute(
+    await expect(menu.getByRole("menuitem", { name: /Indicadores/ })).toHaveAttribute(
       "aria-disabled",
       "true",
     );
-    await menu.getByRole("menuitem", { name: /Quirófano/ }).dispatchEvent("click");
+    await menu.getByRole("menuitem", { name: /Indicadores/ }).dispatchEvent("click");
     await expect(page).toHaveURL(/\/jefatura$/);
     await expect(menu).toBeVisible();
+    // Quirófano: sus pestañas.
+    await menu.getByRole("menuitem", { name: "Quirófano" }).click();
+    await expect(page).toHaveURL(/\/quirofano$/);
+    // El jefe tiene además el concentrado de solicitudes (E4D) y la configuración del quirófano
+    // del hospital (Q1P).
+    await expect(page.getByRole("navigation", { name: "Secciones" }).getByRole("link")).toHaveText([
+      "Quirófano",
+      "Solicitudes",
+      "Ajustes",
+      "Más",
+    ]);
+    await page.getByRole("button", { name: /Bloque: Quirófano/ }).click();
     await menu.getByRole("menuitem", { name: "Piso" }).click();
     await expect(page).toHaveURL(/\/hoy$/);
     const pestanas = page.getByRole("navigation", { name: "Secciones" });
     await expect(pestanas.getByRole("link")).toHaveText(["Resumen", "Censo", "Ingresar", "Más"]);
     await page.getByRole("button", { name: /Bloque: Piso/ }).click();
     await page.getByRole("menuitem", { name: "Configuración" }).click();
-    await expect(page).toHaveURL(/\/jefatura\/configuracion$/);
+    await expect(page).toHaveURL(/\/configuracion$/);
     await expect(page.getByRole("navigation", { name: "Secciones" })).toHaveCount(0);
   });
 
@@ -245,7 +292,8 @@ test.describe("teléfono", () => {
     await pestanas.getByRole("link", { name: "Más" }).click();
     await expect(page).toHaveURL(/\/mas$/);
     await expect(page.getByRole("link", { name: "Entrega de guardia" })).toBeVisible();
-    await expect(page.getByRole("link", { name: /Mi acceso/ })).toBeVisible();
+    // «Mi acceso» y «Tema» se reúnen en «Mi cuenta» (entrega 2A).
+    await expect(page.getByRole("link", { name: /Mi cuenta/ })).toBeVisible();
     await expect(page.getByRole("button", { name: /Cerrar sesión/ })).toBeVisible();
     await expect(page.getByText("Configuración")).toHaveCount(0);
   });

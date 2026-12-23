@@ -40,6 +40,8 @@ export interface PendienteDelPiso {
   delJefe: boolean;
   /** Prioritario del jefe activo: va aparte (la cola del jefe), nunca en el puntaje. */
   prioritario: boolean;
+  /** «Cerrar la cirugía» de Quirófano (p1): la cirugía; se cumple en su cierre, no se palomea. */
+  cirugiaPorCerrar?: string | null;
 }
 
 /** Un paciente del piso, con lo que el orden necesita saber de él. */

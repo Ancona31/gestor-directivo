@@ -2,7 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { FilaLista, Hoja, IndicadorActividad, Lista } from "@/componentes/ui";
-import { FICHA_FORMATO, FORMATOS, folioImpreso, type Formato } from "@/lib/dominio/formatos";
+import {
+  esFormatoRetirado,
+  FICHA_FORMATO,
+  FORMATOS_DE_PISO,
+  folioImpreso,
+  type Formato,
+} from "@/lib/dominio/formatos";
 import { hojasEmitidasAccion, type HojaEmitida } from "./acciones";
 import type { SolicitudAbierta } from "./HojaSolicitud";
 
@@ -36,7 +42,7 @@ function cuando(iso: string): string {
 }
 
 /**
- * «Formatos» de la ficha: emitir cualquiera de los siete sin pendiente y reimprimir lo ya emitido
+ * «Formatos» de la ficha: emitir cualquiera de los de Piso sin pendiente y reimprimir lo ya emitido
  * (mismo folio, leyenda «Reimpresión»). Hojas en papel que se entregan en mano.
  */
 export function HojaFormatos({
@@ -60,7 +66,8 @@ export function HojaFormatos({
     /* eslint-enable react-hooks/set-state-in-effect */
     void hojasEmitidasAccion(abierta.estanciaId).then((r) => {
       if (!vigente) return;
-      if (r.ok) setEmitidas(r.valor);
+      // La hoja quirúrgica de Piso se retiró (Q3A): sus emitidas ya no se reimprimen aquí.
+      if (r.ok) setEmitidas(r.valor.filter((h) => !esFormatoRetirado(h.formato)));
       else setError(r.error);
     });
     return () => {
@@ -82,7 +89,7 @@ export function HojaFormatos({
             titulo="Imprimir"
             pie="Hoja en papel: se imprime y se entrega en mano. Lo que Argus ya sabe sale solo."
           >
-            {FORMATOS.map((f) => (
+            {FORMATOS_DE_PISO.map((f) => (
               <FilaLista
                 key={f}
                 icono={ICONO[f]}

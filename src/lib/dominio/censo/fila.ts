@@ -3,6 +3,7 @@
  * (timestamptz) o AAAA-MM-DD (date). Es el contrato entre la base y las vistas lista, tabla y
  * tablero; las reglas de este directorio derivan lo demás sobre estas filas.
  */
+import type { QuirofanoEnPiso } from "./quirofano-en-piso";
 import type { Prioritario } from "../prioritarios";
 import type { LabsUltimos } from "../historico-labs";
 import type {
@@ -15,6 +16,7 @@ import type {
   OrigenPendiente,
   SalidaOperado,
   TipoEgreso,
+  TareaPreparacion,
   TipoPendiente,
   ValoracionVigente,
   ViaIngreso,
@@ -29,6 +31,7 @@ import type { AsignacionPendiente } from "./solicitud";
 import type { SolicitudPendiente } from "./ciclo";
 import type { DecisionReciente, NodoHilo, RecomendacionServicio, ValoracionAnterior } from "./hilo";
 import type { AltaIniciada } from "./alta";
+import type { DemoraDeAlta } from "./demora";
 import type { ManejoConjunto } from "./conjunto";
 
 /**
@@ -182,6 +185,33 @@ export interface SinProtocoloCompleto {
   faltan: MotivoProtocolo[];
 }
 
+/**
+ * «Programar de todos modos» con laboratorios alterados (0960; Ángel, 11 dic): quién, cuándo, por
+ * qué y los valores que tenía al ponerse (`registrado`); `valores` son los graves vigentes que cubre.
+ */
+export interface LabsAlteradosCubiertos {
+  origen: "excepcion";
+  id: string;
+  motivo: string;
+  motivo_texto: string;
+  nota: string | null;
+  en: string;
+  por: string | null;
+  puede_deshacer: boolean;
+  registrado: { clave: string; valor: number; texto: string }[];
+  valores: MotivoProtocolo[];
+}
+
+/**
+ * El letrero rojo del programado (app.labs_alterados_con, 0960): Hb para transfundir o glucosa no
+ * operable vigentes. No lo desprograma («Programado» es un hecho); se dice y se avisa.
+ */
+export interface LabsAlterados {
+  alterado: boolean;
+  motivos: { clave: string; texto: string }[];
+  desde: string | null;
+}
+
 export interface JuicioProtocolo {
   listo: boolean;
   requiere: boolean;
@@ -194,6 +224,8 @@ export interface JuicioProtocolo {
   avisos?: MotivoProtocolo[];
   /** Camino 2 vigente: lo que falta ya no detiene el paso; se dice aquí. */
   sin_protocolo_completo?: SinProtocoloCompleto;
+  /** «Programar de todos modos» vigente: los graves que cubre ya no detienen; se dicen aquí. */
+  labs_alterados?: LabsAlteradosCubiertos;
 }
 
 export interface SalidaMarcada {
@@ -311,6 +343,8 @@ export interface FilaCenso {
    * reconocidos por su nombre: la tarjeta del pase y los mosaicos de la ficha (flecha ▴▾).
    */
   labs_ultimos?: LabsUltimos;
+  /** Solo el programado (0960): su letrero rojo de laboratorios alterados. */
+  labs_alterados?: LabsAlterados | null;
   /** Vigencia de los laboratorios requeridos (app.vigencia_labs, 0155), calculada al leer. */
   vigencia_labs?: VigenciaLabs | null;
   hb_posquirurgica: { valor: number; tomado_en: string; cirugia_id: string | null } | null;
@@ -341,6 +375,8 @@ export interface FilaCenso {
   decisiones_recientes?: DecisionReciente[];
   /** «Dar de alta» iniciado y vigente (0530): el día tentativo. La lectura lo junta aparte. */
   alta_iniciada?: AltaIniciada | null;
+  /** Alta demorada guardada (1126): causa, quién la marcó y cuándo. La lectura la junta aparte. */
+  demora?: DemoraDeAlta | null;
   /** Reingreso: la valoración vigente de la estancia anterior (referencia; 0469). */
   valoraciones_anteriores?: ValoracionAnterior[];
   /** "Programar cirugía" abierto (0152): condición, faltantes e historial; null si no hay. */
@@ -356,11 +392,18 @@ export interface FilaCenso {
     salida_quirofano: string | null;
     sangrado_ml: number | null;
     procedimiento: string | null;
+    /** Código CIE-9-MC del procedimiento (1137); se muestra junto a él. */
+    procedimiento_cie9?: string | null;
     /** Cirugía mayor (Hb de control). */
     mayor?: boolean;
     fecha_programada?: string | null;
     salida: SalidaMarcada | null;
   } | null;
+  /**
+   * Lo de Quirófano (encargos E1 y Q3B): «Operado», la programación con día, turno y hora y la
+   * suspensión vigente. La lectura lo junta aparte (`leerQuirofanoEnPiso`).
+   */
+  quirofano?: QuirofanoEnPiso | null;
   meta_tiempo: { nombre: string; horas_amarillo: number; horas_rojo: number } | null;
   /** Ronda 3: laboratorios personalizados (no entran al semáforo). */
   labs_personalizados?: ResumenLabsPersonalizados;
@@ -388,8 +431,11 @@ export interface CirugiaDiaPrevio {
   estancia_activa: boolean;
   estado_paciente: EstadoEstancia | null;
   planeada: string | null;
+  /** Código CIE-9-MC de la planeada y de la realizada (1137). */
+  planeada_cie9?: string | null;
   fue_la_planeada: boolean | null;
   realizada: string | null;
+  realizada_cie9?: string | null;
   mayor?: boolean;
   cirujano?: string | null;
   sangrado_ml: number | null;
@@ -494,7 +540,17 @@ export interface CirugiasDeGuardia {
     cama: string | null;
     estado: EstadoCirugia;
     procedimiento: string | null;
+    /** Código CIE-9-MC del procedimiento (1137); se muestra junto a él. */
+    procedimiento_cie9?: string | null;
   }[];
+}
+
+/**
+ * Los egresos de un día de guardia (0969): cada uno cuenta en la guardia en turno cuando ocurrió.
+ */
+export interface EgresosDeGuardia {
+  total: number;
+  lista: (PacienteBreve & { egreso_tipo: TipoEgreso; egreso_en: string })[];
 }
 
 /**
@@ -507,6 +563,8 @@ export interface GuardiaAnteriorCruda {
   hasta: string;
   ingresos: IngresosDeGuardia;
   cirugias: CirugiasDeGuardia;
+  /** Sin la migración 0969: ausente. */
+  egresos?: EgresosDeGuardia;
 }
 
 export interface HoyEnElPisoCrudo {
@@ -516,6 +574,8 @@ export interface HoyEnElPisoCrudo {
   guardia_anterior?: GuardiaAnteriorCruda | null;
   graves: (PacienteBreve & { motivo: string | null; desde: string | null })[];
   ingresos: IngresosDeGuardia;
+  /** Egresos de la guardia en curso (0969); sin la migración, ausente. */
+  egresos?: EgresosDeGuardia;
   cirugias_hoy: CirugiasDeGuardia;
   pendientes_por_tipo: {
     grupo: string;
@@ -555,6 +615,11 @@ export interface HoyEnElPisoCrudo {
     altas_detenidas: (PacienteBreve & {
       causa: string | null;
       dias_cama_perdidos: number | null;
+      /**
+       * Alta demorada guardada (con causa; 1126): quién la marcó y cuándo. La lectura la junta
+       * aparte; la automática (sin causa) no la tiene.
+       */
+      demora?: DemoraDeAlta | null;
     })[];
     prealtas: (PacienteBreve & { prealta_hasta: string })[];
   };
@@ -565,15 +630,15 @@ export interface HoyEnElPisoCrudo {
     cama: string | null;
     fecha_cirugia: string;
     procedimiento: string | null;
+    /** Código CIE-9-MC del procedimiento (1137); se muestra junto a él. */
+    procedimiento_cie9?: string | null;
     anticoagulante: boolean;
     anticoagulante_detalle: string | null;
-    /** null en suspender_anticoagulante = no aplica (no toma). */
-    tareas: {
-      ayuno: boolean;
-      indicaciones: boolean;
-      suspender_anticoagulante: boolean | null;
-      antibiotico: boolean;
-    };
+    /**
+     * Las tareas de la cirugía, leídas de sus pendientes (p3, 0974: una sola fuente). Solo vienen
+     * las que aplican (suspender el anticoagulante, si toma): true = hecha, false = por hacer.
+     */
+    tareas: Partial<Record<TareaPreparacion, boolean>>;
   }[];
   ocupacion: CensoCrudo["ocupacion"];
 }
@@ -625,6 +690,8 @@ export interface EntregaDeGuardiaCrudo {
       cirugia_guardia?: {
         cirugia_id: string;
         procedimiento: string | null;
+        /** Código CIE-9-MC del procedimiento (1137); se muestra junto a él. */
+        procedimiento_cie9?: string | null;
         fue_la_planeada: boolean | null;
         sangrado_ml: number | null;
         paciente_estable: boolean | null;
@@ -637,6 +704,8 @@ export interface EntregaDeGuardiaCrudo {
       tambien?: SeccionEntrega[];
       /** «Qué vigilar» que anotó la guardia que entrega en este relevo (0330); null si nada. */
       vigilar?: VigilarEntrega | null;
+      /** Ya egresó (0969): sigue en la entrega de su guardia (ingreso, posoperado, prealta). */
+      egreso?: { egreso_en: string; egreso_tipo: TipoEgreso } | null;
     })[];
   }[];
 }

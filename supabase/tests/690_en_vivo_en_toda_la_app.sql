@@ -18,7 +18,7 @@ create or replace function pg_temp.guardar(n text, v uuid) returns uuid
 language sql as $$ insert into k values (n, v) on conflict (nombre) do update set id = excluded.id returning id $$;
 create or replace function pg_temp.ingresar(nombre text, nss text, cama text) returns uuid
 language sql as $$
-  select (app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente ' || nombre,
+  select (app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente ' || nombre,
     p_via_ingreso => 'urgencias', p_nss => nss, p_agregado => '1M1990OR', p_cama => cama,
     p_requiere_protocolo => false,
     p_diagnostico_texto => 'Fractura secreta de prueba') ->> 'estancia_id')::uuid
@@ -95,7 +95,7 @@ declare
     'pendiente_aplazamientos', 'pendiente_serie_cambios', 'adjuntos', 'baterias_laboratorio',
     'estancia_estados', 'estancia_egresos_deshechos', 'salidas_de_unidad', 'salidas_operado',
     'cambios_de_servicio', 'cirugias', 'cirugia_preparacion', 'programar_eventos',
-    'programar_detenciones', 'protocolo_excepciones', 'formatos_emitidos', 'entrega_vigilar',
+    'programar_detenciones', 'protocolo_excepciones', 'labs_alterados_excepciones', 'formatos_emitidos', 'entrega_vigilar',
     'valoracion_pedidos', 'valoracion_vueltas', 'valoracion_pelotas', 'valoracion_decisiones',
     'camas', 'configuracion_servicio', 'entregas_guardia', 'acuses_entrega', 'entregas_pedidas',
     'guardia_asignaciones', 'prioridad_no_se_pudo', 'pacientes',
@@ -113,7 +113,10 @@ begin
   select array_agg(c.relname::text order by c.relname) into v_faltan
     from pg_class c join pg_attribute a on a.attrelid = c.oid and a.attname = 'estancia_id' and not a.attisdropped
    where c.relnamespace = 'public'::regnamespace and c.relkind = 'r'
-     and not exists (select from pg_trigger g where g.tgname = 'en_vivo' and g.tgrelid = c.oid);
+     and not exists (select from pg_trigger g where g.tgname = 'en_vivo' and g.tgrelid = c.oid)
+     -- Las de Quirófano (0850+) avisan por su tema `quirofano:<unidad>` (disparador `quirofano`):
+     -- ninguna pantalla de Piso las enseña. Si Piso empieza a leer una, va a la lista de arriba.
+     and not exists (select from pg_trigger g where g.tgname = 'quirofano' and g.tgrelid = c.oid);
   assert v_faltan is null, 'tabla de paciente sin aviso: ' || v_faltan::text;
   -- Lo que NO debe avisar: el latido del modo (cada 8 s por persona) y lo que es de una persona.
   assert not exists (select from pg_trigger g where g.tgname = 'en_vivo' and g.tgrelid in (

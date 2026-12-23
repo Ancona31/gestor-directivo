@@ -5,6 +5,7 @@ import {
   crearPin,
   elegirFotoGenerada,
   enlacesHastaCorto,
+  iniciarPlazo,
   sesionesDe,
   terminarTransicion,
 } from "./apoyo/mi-acceso";
@@ -34,6 +35,8 @@ test("enlace de antes sin PIN de 6: aviso con la fecha, crear PIN, foto del resi
   const s = await sembrarServicio();
   const residente = await idDe(s.servicioId, s.residente);
   const token = await crearEnlacePersona(s.servicioId, s.residente, { pin: null });
+  // 0823: el plazo empieza con la primera entrada con código o PIN del servicio.
+  iniciarPlazo(s.servicioId);
   const fecha = enlacesHastaCorto(s.servicioId);
 
   await page.goto(`/e/${token}`);
@@ -70,19 +73,20 @@ test("enlace de antes sin PIN de 6: aviso con la fecha, crear PIN, foto del resi
   await expect(page).toHaveURL(/\/hoy$/);
 });
 
-test("«Después» deja entrar con el enlace esta vez", async ({ page }) => {
+test("«Después» deja entrar con el enlace esta vez (sin plazo todavía: sin fecha)", async ({
+  page,
+}) => {
   const s = await sembrarServicio();
   const medico = await idDe(s.servicioId, s.medico);
   const token = await crearEnlacePersona(s.servicioId, s.medico, { pin: null });
-  const fecha = enlacesHastaCorto(s.servicioId);
 
   await page.goto(`/e/${token}`);
+  // 0823: nadie del servicio ha entrado aún con código o PIN: el plazo no corre y no hay fecha.
+  await expect(page.getByRole("heading", { name: "Los enlaces se van a apagar" })).toBeVisible();
   await page.getByRole("button", { name: "Después" }).click();
   await expect(page.getByRole("heading", { name: "Entraste con tu enlace" })).toBeVisible();
   await expect(
-    page.getByText(
-      `Te lo volveremos a pedir la próxima vez. El ${fecha} el enlace deja de servir.`,
-    ),
+    page.getByText("Te lo volveremos a pedir la próxima vez. Pronto el enlace dejará de servir."),
   ).toBeVisible();
   await page.getByRole("button", { name: "Continuar" }).click();
   // Sin huella ni PIN en este teléfono: primero lo protege (como hoy).

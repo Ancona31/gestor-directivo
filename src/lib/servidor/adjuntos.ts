@@ -32,6 +32,8 @@ export type EntradaAdjunto =
       fecha?: string;
       /** Pendiente de imagen (tele de tórax, Rx de control) al que queda ligado (0135). */
       pendienteId?: string;
+      /** Vista de la foto del estudio de la lesión o del resultado (1129): AP, lateral o corte. */
+      vista?: "ap" | "lateral" | "corte";
     }
   | {
       tipo: "documento";
@@ -72,6 +74,7 @@ export async function prepararSubidaAdjunto(
       p_paginas: entrada.tipo === "documento" ? entrada.paginas : undefined,
       p_fecha: entrada.fecha,
       p_pendiente: entrada.pendienteId,
+      p_vista: entrada.tipo === "estudio" ? entrada.vista : undefined,
     }).filter(([, v]) => v !== undefined),
   ) as Database["app"]["Functions"]["fn_reservar_adjunto"]["Args"];
   const { data, error } =

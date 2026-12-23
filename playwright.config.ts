@@ -10,6 +10,8 @@ const PUERTO = Number(process.env.E2E_PUERTO ?? 3100);
 const URL_BASE = `http://127.0.0.1:${PUERTO}`;
 // Segunda copia de la app, sin Telegram (ver webServer).
 const PUERTO_SIN_TELEGRAM = Number(process.env.E2E_PUERTO_SIN_TELEGRAM ?? PUERTO + 1);
+// Tercera copia, sin la clave de los PIN (ACCESO_PIMIENTA): e2e/acceso-sin-pimienta.spec.ts.
+const PUERTO_SIN_PIMIENTA = Number(process.env.E2E_PUERTO_SIN_PIMIENTA ?? PUERTO + 2);
 
 // En el contenedor de desarrollo los navegadores ya vienen instalados en /opt/pw-browsers;
 // en CI los instala `playwright install`. Aquí se usa el mismo tipo de binario que el CI: el
@@ -67,6 +69,21 @@ export default defineConfig({
         CONFIAR_X_FORWARDED_FOR: "1",
         TELEGRAM_GATEWAY_SIMULADO: "",
         TELEGRAM_GATEWAY_TOKEN: "",
+      },
+    },
+    {
+      // La misma app SIN ACCESO_PIMIENTA (un despliegue donde se olvidó ponerla): la jefatura ve el
+      // aviso rojo, la persona el mensaje claro y /api/salud falla (503). Por eso se espera a
+      // /entrar y no a /api/salud. Solo la usa e2e/acceso-sin-pimienta.spec.ts.
+      command: `npm run start -- --port ${PUERTO_SIN_PIMIENTA} --hostname 127.0.0.1`,
+      url: `http://127.0.0.1:${PUERTO_SIN_PIMIENTA}/entrar`,
+      reuseExistingServer: false,
+      timeout: 60_000,
+      env: {
+        CONFIAR_X_FORWARDED_FOR: "1",
+        TELEGRAM_GATEWAY_SIMULADO: "1",
+        ACCESO_PIMIENTA: "",
+        ACCESO_PIMIENTA_ANTERIOR: "",
       },
     },
   ],

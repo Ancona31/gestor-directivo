@@ -8,8 +8,7 @@ import { MEMBRETE_DE_FABRICA, aclarar, colorSeguro, textoSobre } from "./membret
 import { MEMBRETE_CENSO_FABRICA } from "./membrete-censo";
 import { PlantillaCenso } from "./plantillas/censo";
 import { COLUMNAS_CENSO_FABRICA } from "./plantillas/censo-datos";
-import { datosCensoDemo, datosHojaCirugiaDemo, pacientesDemo } from "./plantillas/demo";
-import { PlantillaHojaCirugia } from "./plantillas/hoja-cirugia";
+import { datosCensoDemo, pacientesDemo } from "./plantillas/demo";
 import { PlantillaPruebaMotor } from "./plantillas/prueba-motor";
 import { paletaImpresion } from "./paleta";
 import { renderizarPDF } from "./renderizar";
@@ -186,41 +185,6 @@ describe("censo", () => {
   it("sin pacientes ni cirugías no truena", async () => {
     const datos = { ...datosCensoDemo(FECHA, GENERADO), pacientes: [], cirugiasDiaPrevio: [] };
     const pdf = await renderizarPDF(<PlantillaCenso datos={datos} />);
-    expect(paginas(pdf)).toBe(1);
-  }, 30_000);
-});
-
-describe("hoja de cirugía", () => {
-  it("carta vertical en una sola hoja", async () => {
-    const pdf = await renderizarPDF(
-      <PlantillaHojaCirugia datos={datosHojaCirugiaDemo("2026-11-30", GENERADO)} />,
-    );
-    expect(texto(pdf).startsWith("%PDF-")).toBe(true);
-    expect(cajas(pdf)[0]).toEqual([612, 792]);
-    expect(paginas(pdf)).toBe(1);
-  }, 30_000);
-
-  it("a color también en una hoja", async () => {
-    const pdf = await renderizarPDF(
-      <PlantillaHojaCirugia
-        datos={datosHojaCirugiaDemo("2026-11-30", GENERADO)}
-        opciones={{ tinta: "color" }}
-      />,
-    );
-    expect(paginas(pdf)).toBe(1);
-  }, 30_000);
-
-  it("sin alergias, anticoagulado y sin material sigue en una hoja", async () => {
-    const base = datosHojaCirugiaDemo("2026-11-30", GENERADO);
-    const datos = {
-      ...base,
-      alergias: [],
-      sinAlergiasConocidas: true,
-      anticoagulante: "Rivaroxabán 20 mg",
-      material: [],
-      ayudantes: [],
-    };
-    const pdf = await renderizarPDF(<PlantillaHojaCirugia datos={datos} />);
     expect(paginas(pdf)).toBe(1);
   }, 30_000);
 });

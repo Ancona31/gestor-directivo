@@ -3,11 +3,12 @@ import {
   agregarPrefijoCie9,
   agregarRenglon,
   agruparPorRegion,
-  alternarComplemento,
-  alternarPrincipal,
   alternarRenglon,
+  avisoDeRepetido,
   borradorDe,
-  borradorNuevo,
+  borradorVacio,
+  cerrarMedida,
+  copiaDe,
   detalleSistemaDe,
   erroresDeBorrador,
   filaSistemaDe,
@@ -15,18 +16,25 @@ import {
   juegoComoRenglon,
   juegoDe,
   lineaDelProveedor,
-  llenadoInicial,
+  LLENADO_VACIO,
+  medidaComparable,
   mensajeDeErrorSistemas,
   nombreComparable,
   nombreDeRegion,
+  nombreDeRenglon,
   nombreOcupado,
   normalizarPrefijoCie9,
+  otraMedida,
+  piezaComoRenglon,
+  ponerMedida,
+  ponerOpcional,
   prefijosCie9Validos,
   quitarAgregado,
   regionesDe,
   renglonesParaGuardar,
   renglonesValidos,
   resumenRenglones,
+  sacarDelSistema,
   sinErrores,
   type DetalleSistema,
   type FilaSistema,
@@ -52,8 +60,9 @@ const renglonesBase = [
     clave: "060.425.2932",
     nombre_corto: "Placa clavicular con gancho",
     tipo_clave: "placa",
-    principal: true,
-    complemento: false,
+    medida: null,
+    opcional: false,
+    descripcion: "Placa clavicular con gancho. Número de orificios: de 6 a 9.",
     nota: null,
     excluida: false,
   },
@@ -62,8 +71,7 @@ const renglonesBase = [
     juego_id: "j35",
     nombre: "Tornillería 3.5 completa",
     claves: [{ clave: "060.899.0305", nombre_corto: "Tornillo cortical 3.5" }],
-    principal: false,
-    complemento: false,
+    opcional: false,
     nota: null,
   },
 ];
@@ -99,8 +107,9 @@ describe("lectura de filas", () => {
         clave: "060.425.2932",
         nombreCorto: "Placa clavicular con gancho",
         tipoClave: "placa",
-        principal: true,
-        complemento: false,
+        medida: null,
+        opcional: false,
+        descripcion: "Placa clavicular con gancho. Número de orificios: de 6 a 9.",
         nota: null,
         excluida: false,
       },
@@ -109,8 +118,7 @@ describe("lectura de filas", () => {
         juegoId: "j35",
         nombre: "Tornillería 3.5 completa",
         claves: [{ clave: "060.899.0305", nombreCorto: "Tornillo cortical 3.5", tipoClave: null }],
-        principal: false,
-        complemento: false,
+        opcional: false,
         nota: null,
       },
     ]);
@@ -204,6 +212,54 @@ describe("prefijos CIE-9", () => {
   });
 });
 
+/** El clavo Kirschner del catálogo: una clave, muchas medidas. */
+const KIRSCHNER = piezaComoRenglon({
+  clave: "060.046.1263",
+  nombreCorto: "Clavillo de Kirschner liso 1.0–2.5 mm",
+  descripcion: "Agujas para hueso, tipo kirschner. Diámetro de 1.0 mm a 2.5 mm.",
+});
+
+describe("medida fija", () => {
+  it("se compara como la base: sin espacios, coma, ceros de sobra ni «mm»", () => {
+    for (const m of ["2.0 mm", "2 mm", "2,0", "2.00MM"]) expect(medidaComparable(m)).toBe("2");
+    expect(medidaComparable("1.6 mm")).toBe("1.6");
+    expect(medidaComparable("10 mm")).toBe("10");
+    expect(medidaComparable("2.50 x 150 mm")).toBe("2.5x150");
+    expect(medidaComparable("6 orificios")).toBe("6orificios");
+    expect(medidaComparable(null)).toBe("");
+  });
+
+  it("en el nombre, sin repetir el rango de la clave", () => {
+    expect(nombreDeRenglon({ ...KIRSCHNER, medida: "2.0 mm" })).toBe(
+      "Clavillo de Kirschner liso 2.0 mm",
+    );
+    expect(nombreDeRenglon(KIRSCHNER)).toBe("Clavillo de Kirschner liso 1.0–2.5 mm");
+  });
+
+  it("la misma clave cabe varias veces; clave Y medida, no", () => {
+    let b = agregarRenglon({ ...borradorVacio(), nombre: "Obenque", region: "codo" }, KIRSCHNER);
+    b = cerrarMedida(ponerMedida(b, b.renglones[0].uid, "2.0"), b.renglones[0].uid);
+    const otra = otraMedida(b, b.renglones[0].uid);
+    b = otra.borrador;
+    expect(b.renglones.map((r) => r.uid)).toEqual(["n1", "n2"]);
+    expect(b.renglones[1]).toMatchObject({ clave: "060.046.1263", medida: null, agregado: true });
+    expect(avisoDeRepetido(b)).toBeNull();
+    b = ponerMedida(b, otra.uid, "2");
+    expect(avisoDeRepetido(b)).toBe(
+      "Clavillo de Kirschner liso 2 está repetida: ponle otra medida.",
+    );
+    expect(erroresDeBorrador(b).renglones).toMatch(/repetida/);
+    b = ponerMedida(b, otra.uid, "1.6");
+    expect(sinErrores(erroresDeBorrador(b))).toBe(true);
+    expect(renglonesParaGuardar(b)).toEqual([
+      { tipo: "pieza", clave: "060.046.1263", medida: "2.0 mm", opcional: false, nota: null },
+      { tipo: "pieza", clave: "060.046.1263", medida: "1.6 mm", opcional: false, nota: null },
+    ]);
+    // Sacar la pieza se lleva todas sus medidas.
+    expect(sacarDelSistema(b, (r) => r.tipo === "pieza").renglones).toEqual([]);
+  });
+});
+
 describe("borrador del editor", () => {
   it("parte del detalle con todo encendido y no cambia si no se toca", () => {
     const b = borradorDe(detalle);
@@ -213,41 +269,24 @@ describe("borrador del editor", () => {
   });
 
   it("interruptores: lo apagado no se manda a guardar", () => {
-    const b = alternarRenglon(borradorDe(detalle), 1);
+    const b = alternarRenglon(borradorDe(detalle), "r1");
     expect(renglonesParaGuardar(b)).toEqual([
-      {
-        tipo: "pieza",
-        clave: "060.425.2932",
-        principal: true,
-        complemento: false,
-        nota: null,
-      },
+      { tipo: "pieza", clave: "060.425.2932", medida: null, opcional: false, nota: null },
     ]);
     expect(firmaBorrador(b)).not.toBe(firmaBorrador(borradorDe(detalle)));
   });
 
-  it("principal y complemento se excluyen", () => {
-    let b = borradorDe(detalle);
-    b = alternarComplemento(b, 0);
-    expect(b.renglones[0]).toMatchObject({ principal: false, complemento: true });
-    b = alternarPrincipal(b, 0);
-    expect(b.renglones[0]).toMatchObject({ principal: true, complemento: false });
-    b = alternarPrincipal(b, 0);
-    expect(b.renglones[0]).toMatchObject({ principal: false, complemento: false });
+  it("viene puesta u opcional; algo tiene que venir puesto", () => {
+    let b = ponerOpcional(borradorDe(detalle), "r1", true);
+    expect(b.renglones.map((r) => r.opcional)).toEqual([false, true]);
+    expect(sinErrores(erroresDeBorrador(b))).toBe(true);
+    b = ponerOpcional(b, "r0", true);
+    expect(erroresDeBorrador(b).renglones).toMatch(/venir puesto/);
   });
 
   it("agregar: una pieza nueva al final; una que ya estaba apagada se vuelve a prender", () => {
-    let b = alternarRenglon(borradorDe(detalle), 0);
-    b = agregarRenglon(b, {
-      tipo: "pieza",
-      clave: "060.425.2932",
-      nombreCorto: "x",
-      tipoClave: null,
-      principal: false,
-      complemento: false,
-      nota: null,
-      excluida: false,
-    });
+    let b = alternarRenglon(borradorDe(detalle), "r0");
+    b = agregarRenglon(b, piezaComoRenglon({ clave: "060.425.2932", nombreCorto: "x" }));
     expect(b.renglones).toHaveLength(2);
     expect(b.renglones[0].encendido).toBe(true);
     b = agregarRenglon(
@@ -263,21 +302,33 @@ describe("borrador del editor", () => {
     );
     expect(b.renglones).toHaveLength(3);
     expect(b.renglones[2]).toMatchObject({ tipo: "juego", agregado: true, encendido: true });
-    expect(quitarAgregado(b, 2).renglones).toHaveLength(2);
-    expect(quitarAgregado(b, 0).renglones).toHaveLength(3);
+    expect(quitarAgregado(b, b.renglones[2].uid).renglones).toHaveLength(2);
+    expect(quitarAgregado(b, "r0").renglones).toHaveLength(3);
   });
 
-  it("nuevo desde el catálogo: la primera pieza es la principal", () => {
-    const b = borradorNuevo([
-      { clave: "060.725.1642", nombreCorto: "Placa DCP 3.5" },
-      { clave: "060.899.0305", nombreCorto: "Tornillo cortical 3.5", tipoClave: "tornillo" },
+  it("duplicar: todo menos el nombre, lo apagado y los juegos desactivados", () => {
+    const b = agregarRenglon(alternarRenglon(borradorDe(detalle), "r1"), KIRSCHNER);
+    const copia = copiaDe(b, []);
+    expect(copia).toMatchObject({
+      id: null,
+      version: 0,
+      nombre: "",
+      region: "clavícula y escápula",
+      cie9: ["79.39"],
+    });
+    expect(copia.renglones.map((r) => r.tipo === "pieza" && r.clave)).toEqual([
+      "060.425.2932",
+      "060.046.1263",
     ]);
-    expect(b.id).toBeNull();
-    expect(b.renglones.map((r) => r.principal)).toEqual([true, false]);
+    const apagado = { id: "j35", nombre: "T", activo: false, version: 1, claves: [], sistemas: 0 };
+    expect(copiaDe(borradorDe(detalle), [apagado]).renglones).toHaveLength(1);
   });
 
-  it("errores: nombre, región, sin renglones, sin principal, nombre ocupado", () => {
-    const b = borradorNuevo([{ clave: "060.725.1642", nombreCorto: "Placa DCP 3.5" }]);
+  it("errores: nombre, región, sin renglones, nombre ocupado", () => {
+    const b = agregarRenglon(
+      borradorVacio(),
+      piezaComoRenglon({ clave: "060.725.1642", nombreCorto: "Placa DCP 3.5" }),
+    );
     expect(erroresDeBorrador(b)).toEqual({
       nombre: "El nombre corto lleva de 2 a 40 letras.",
       region: "Elige la región.",
@@ -287,38 +338,39 @@ describe("borrador del editor", () => {
     expect(erroresDeBorrador(listo, [{ id: "x", nombre: "diafisis de RADIO" }]).nombre).toBe(
       "Ya hay un sistema que se llama «diafisis de RADIO». Ponle otro.",
     );
-    expect(erroresDeBorrador(alternarPrincipal(listo, 0)).renglones).toMatch(/principal/);
-    expect(erroresDeBorrador(alternarRenglon(listo, 0)).renglones).toMatch(/al menos una/);
+    expect(erroresDeBorrador(alternarRenglon(listo, "n1")).renglones).toMatch(/al menos una/);
     expect(erroresDeBorrador({ ...listo, para: "x".repeat(121) }).para).toBeDefined();
   });
 
-  it("la acción revisa la forma de los renglones", () => {
+  it("el caso de uso revisa la forma de los renglones", () => {
     expect(renglonesValidos(renglonesParaGuardar(borradorDe(detalle)))).toBe(true);
     expect(renglonesValidos([])).toBe(false);
+    expect(renglonesValidos([{ tipo: "pieza", clave: 1, opcional: false }])).toBe(false);
+    expect(renglonesValidos([{ tipo: "pieza", clave: "x" }])).toBe(false);
     expect(
-      renglonesValidos([{ tipo: "pieza", clave: 1, principal: true, complemento: false }]),
+      renglonesValidos([{ tipo: "pieza", clave: "x", medida: "y".repeat(21), opcional: false }]),
     ).toBe(false);
-    expect(renglonesValidos([{ tipo: "otro", principal: true, complemento: false }])).toBe(false);
+    expect(
+      renglonesValidos([{ tipo: "juego", juego_id: "j", medida: "2 mm", opcional: false }]),
+    ).toBe(false);
+    expect(renglonesValidos([{ tipo: "otro", opcional: false }])).toBe(false);
   });
 });
 
 describe("vista previa", () => {
-  it("¿Cuántas? y complemento vacíos; los complementos opcionales llegan apagados", () => {
-    const [pieza] = detalle.renglones;
-    expect(llenadoInicial(pieza)).toEqual({ cuantas: null, complemento: "", pedir: true });
-    expect(llenadoInicial({ ...pieza, complemento: true }).pedir).toBe(false);
-  });
-
   it("la línea del proveedor refleja lo que escribió el médico, sin precios", () => {
     const [pieza, juego] = detalle.renglones;
-    expect(lineaDelProveedor(pieza, llenadoInicial(pieza))).toBe("Placa clavicular con gancho");
-    expect(
-      lineaDelProveedor(pieza, { cuantas: 1, complemento: " 5, 6 y 7  orificios", pedir: true }),
-    ).toBe("Placa clavicular con gancho · 5, 6 y 7 orificios · se usará 1");
-    expect(lineaDelProveedor(pieza, { cuantas: 2, complemento: "", pedir: true })).toBe(
+    expect(lineaDelProveedor(pieza, LLENADO_VACIO)).toBe("Placa clavicular con gancho");
+    expect(lineaDelProveedor(pieza, { cuantas: 1, complemento: " 5, 6 y 7  orificios" })).toBe(
+      "Placa clavicular con gancho · 5, 6 y 7 orificios · se usará 1",
+    );
+    expect(lineaDelProveedor(pieza, { cuantas: 2, complemento: "" })).toBe(
       "Placa clavicular con gancho · se usarán 2",
     );
-    expect(lineaDelProveedor(juego, llenadoInicial(juego))).toBe("Tornillería 3.5 completa");
+    expect(lineaDelProveedor({ ...KIRSCHNER, medida: "2.0 mm" }, LLENADO_VACIO)).toBe(
+      "Clavillo de Kirschner liso 2.0 mm",
+    );
+    expect(lineaDelProveedor(juego, LLENADO_VACIO)).toBe("Tornillería 3.5 completa");
   });
 });
 

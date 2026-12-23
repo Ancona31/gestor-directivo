@@ -1,0 +1,550 @@
+import { devices, expect, test, type Locator, type Page } from "@playwright/test";
+import { colisiones } from "./apoyo/colisiones";
+import { fotoDeHoja, jpegDePdf, pasoRecorte, usarRecorte } from "./apoyo/recorte";
+import { esperarHidratacion } from "./apoyo/reposo";
+import {
+  cancelarRecorte,
+  cambiarDeModo,
+  descargarArchivo,
+  elegirCon,
+  esLaHojaRecortada,
+  recorteSinColisiones,
+  tresBotonesEnOrden,
+} from "./apoyo/recorte-quirofano";
+import {
+  crearEnlacePersona,
+  haySupabase,
+  ipDePrueba,
+  motivoSinSupabase,
+  psql,
+  sembrarJefatura,
+  type Jefatura,
+} from "./apoyo/supabase";
+
+// Q2B · Solicitud de consulta externa (plan técnico §7.3): el médico de base manda a un paciente a
+// la cola con el protocolo completo y vigente; lo que falta o venció se dice en llano; los archivos
+// del protocolo se suben (PDF, o una captura que el teléfono vuelve PDF); «Mis solicitudes» lo
+// muestra en cola; el residente no envía; el jefe cambia las vigencias. Contra el Supabase local,
+// con datos ficticios.
+test.skip(!haySupabase, motivoSinSupabase);
+test.setTimeout(120_000);
+
+test.beforeEach(async ({ context }) => {
+  await context.setExtraHTTPHeaders({ "x-forwarded-for": ipDePrueba() });
+});
+
+/** Un PDF mínimo (su contenido no importa: Storage lo guarda tal cual). */
+const PDF = Buffer.from(
+  "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[]/Count 0>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n",
+);
+/**
+ * El formulario (la página no tiene <main>: sin esto se mira también la barra lateral, cuyo nombre
+ * de la persona se recorta con «…» a propósito según lo largo del nombre ficticio).
+ */
+const FORMULARIO = "[data-formulario-externa]";
+/** Capturas del recorte (390 y 1280), solo con QR1_CAPTURAS=<carpeta>; nunca en el repo. */
+const CAPTURAS = process.env.QR1_CAPTURAS;
+
+/** «AAAA-MM-DD» de hace `dias` días (la base revisa con el día de la unidad: margen amplio). */
+function haceDias(dias: number): string {
+  const d = new Date(Date.now() - dias * 86_400_000);
+  return d.toISOString().slice(0, 10);
+}
+
+async function entrarComo(page: Page, j: Jefatura, nombre: string) {
+  await page.context().clearCookies();
+  await page.goto(`/e/${await crearEnlacePersona(j.servicioId, nombre)}`);
+  await expect(page).toHaveURL(/\/hoy$/);
+}
+
+async function entrarJefe(page: Page, j: Jefatura) {
+  await page.context().clearCookies();
+  await page.goto("/entrar");
+  await page.getByLabel("Correo").fill(j.correo);
+  await page.getByLabel("Contraseña").fill(j.contrasena);
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page).toHaveURL(/\/jefatura$/);
+}
+
+async function elegirCie(page: Page, catalogo: "CIE-10" | "CIE-9", texto: string, codigo: string) {
+  const campo = page.getByRole("combobox", { name: new RegExp(`código ${catalogo}`) });
+  await campo.fill(texto);
+  const opcion = page.getByRole("option").filter({ hasText: codigo }).first();
+  await expect(opcion).toBeVisible();
+  await opcion.click();
+  await expect(page.getByRole("combobox", { name: new RegExp(`código ${catalogo}`) })).toHaveCount(
+    0,
+  );
+  // 1136: el complemento es obligatorio; si no se ofreció nada, se escribe uno.
+  const complemento = page
+    .locator(`[data-buscador-cie="${catalogo === "CIE-10" ? "cie10" : "cie9"}"]`)
+    .getByLabel("Complemento");
+  if (!(await complemento.inputValue()).trim()) await complemento.fill(`${texto} de prueba`);
+}
+
+async function eleccion(page: Page, grupo: string, opcion: string) {
+  // Se toca el segmento (la etiqueta con su área táctil), como con el dedo.
+  const grupoLoc = page.getByRole("radiogroup", { name: grupo });
+  await grupoLoc
+    .locator("label")
+    .filter({ hasText: new RegExp(`^${opcion}$`) })
+    .click();
+  await expect(grupoLoc.getByRole("radio", { name: opcion, exact: true })).toBeChecked();
+}
+
+/** Llena todo menos el protocolo. */
+async function llenarSinProtocolo(page: Page, nss: string, nombre: string) {
+  await page.locator('[data-campo="nss"]').fill(nss);
+  await page.locator('[data-campo="agregado"]').fill("1m1985or");
+  // La edad se propone con el año del agregado.
+  await expect(page.locator('[data-campo="edad"]')).not.toHaveValue("");
+  await page.locator('[data-campo="nombre"]').fill(nombre);
+  await elegirCie(page, "CIE-10", "fractura radio", "S52");
+  await elegirCie(page, "CIE-9", "reduccion abierta radio", "79.");
+  await eleccion(page, "¿Requiere material de osteosíntesis?", "Sí");
+  await page.locator('[data-campo="material"]').fill("Placa de compresión de radio");
+  await eleccion(page, "¿Está incapacitado?", "Sí");
+  await eleccion(page, "Tipo de incapacidad", "Riesgo de trabajo");
+  await page.locator('[data-campo="inicio-incapacidad"]').fill(haceDias(132));
+  await eleccion(page, "Prioridad", "Prioritario");
+  await eleccion(page, "Ruta", "Ambulatoria");
+}
+
+async function palomear(page: Page, punto: "laboratorios" | "vpo" | "vpa", fecha: string) {
+  const fila = page.locator(`[data-punto="${punto}"]`);
+  await fila.getByRole("checkbox").click();
+  await fila.locator(`[data-fecha="${punto}"]`).fill(fecha);
+}
+
+for (const tamano of [
+  { nombre: "escritorio 1280", viewport: { width: 1280, height: 800 }, telefono: false },
+  { nombre: "teléfono 390", viewport: { width: 390, height: 844 }, telefono: true },
+] as const) {
+  test.describe(tamano.nombre, () => {
+    const { userAgent, deviceScaleFactor, isMobile, hasTouch } = devices["iPhone 15"];
+    test.use(
+      tamano.telefono
+        ? { userAgent, deviceScaleFactor, isMobile, hasTouch, viewport: tamano.viewport }
+        : { viewport: tamano.viewport },
+    );
+
+    test("el médico de base la envía completa y la ve en «Mis solicitudes»", async ({ page }) => {
+      const j = await sembrarJefatura();
+      await entrarComo(page, j, j.medicos[0]);
+      if (tamano.telefono) {
+        // En el teléfono: «Más» → Quirófano → «Solicitar cirugía» (en «Mi servicio»; «Más» de
+        // Piso no cambia).
+        await page
+          .getByRole("navigation", { name: "Secciones" })
+          .getByRole("link", { name: "Más" })
+          .click();
+        await expect(
+          page.locator("#contenido").getByRole("link", { name: "Solicitar cirugía" }),
+        ).toHaveCount(0);
+        await page.locator("#contenido").getByRole("link", { name: "Quirófano" }).click();
+        await expect(page).toHaveURL(/\/quirofano$/);
+        await expect(
+          page.locator("#contenido").getByRole("link", { name: "Mis solicitudes" }),
+        ).toBeVisible();
+        expect(await colisiones(page)).toEqual([]);
+        await page.locator("#contenido").getByRole("link", { name: "Solicitar cirugía" }).click();
+      } else {
+        await page.goto("/quirofano");
+        await page
+          .getByRole("navigation", { name: "Secciones" })
+          .getByRole("link", { name: "Solicitar cirugía" })
+          .click();
+      }
+      await expect(page).toHaveURL(/\/quirofano\/solicitar$/);
+      await expect(
+        page.getByRole("heading", { level: 1, name: "Solicitud de consulta externa" }),
+      ).toBeVisible();
+      await expect(page.locator("[data-mensaje-archivos]")).toHaveText(
+        "Se recomienda ampliamente subir el documento o una captura para corroborar el protocolo si hiciera falta.",
+      );
+
+      // Vacío: dice todo lo que falta, en llano, y no manda nada.
+      await page.locator("[data-enviar]").click();
+      const faltas = page.locator("[data-faltas]");
+      await expect(faltas).toContainText("El NSS, de 10 dígitos");
+      await expect(faltas).toContainText("Laboratorios: palomita y fecha");
+
+      // NSS: 10 dígitos; el 11.º (verificador) es opcional y se comprueba: si no cuadra, se dice.
+      const nss = page.locator('[data-campo="nss"]');
+      await nss.fill("4316207");
+      await expect(page.getByText("7 de 10 dígitos")).toBeVisible();
+      await nss.fill("43162077581");
+      await expect(
+        page.getByText("El dígito verificador no coincide; revisa el número."),
+      ).toBeVisible();
+      await page.locator("[data-enviar]").click();
+      await expect(faltas).toContainText(
+        "El NSS: el dígito verificador no coincide; revisa el número",
+      );
+      // Con el verificador bueno se acepta y se guardan solo los 10.
+      await llenarSinProtocolo(page, "43162077580", "Paciente Prueba Externa Uno");
+      await expect(page.getByText("Verificador correcto")).toBeVisible();
+      await palomear(page, "laboratorios", haceDias(20));
+      await palomear(page, "vpo", haceDias(30));
+      // La VPA de hace cuatro meses ya venció (3 meses de fábrica).
+      await palomear(page, "vpa", haceDias(125));
+      await page.locator("[data-enviar]").click();
+      await expect(faltas).toHaveText(
+        /Valoración preanestésica: venció el .+; hace falta una nueva/,
+      );
+      await expect(faltas.getByRole("listitem")).toHaveCount(1);
+      await page.locator('[data-fecha="vpa"]').fill(haceDias(10));
+      // Archivos: un PDF en laboratorios y una foto en la VPA (pasa por el recorte de Piso).
+      await elegirCon(page.locator('[data-subir="laboratorios"]'), "pdf", {
+        name: "laboratorios.pdf",
+        mimeType: "application/pdf",
+        buffer: PDF,
+      });
+      await elegirCon(page.locator('[data-subir="vpa"]'), "camara", {
+        name: "foto-vpa.jpg",
+        mimeType: "image/jpeg",
+        buffer: await fotoDeHoja(page),
+      });
+      await usarRecorte(page, { detectada: true });
+      await expect(page.locator("[data-archivo]")).toHaveCount(2);
+      await expect(page.getByText("Todo completo y vigente.")).toBeVisible();
+      if (tamano.telefono) expect(await colisiones(page)).toEqual([]);
+
+      await page.locator("[data-enviar]").click();
+      const enviada = page.locator("[data-solicitud-enviada]");
+      await expect(enviada).toContainText(
+        "Paciente Prueba Externa Uno ya está en la cola de consulta externa",
+        { timeout: 30_000 },
+      );
+      await expect(enviada).not.toContainText("no se subieron");
+
+      // La base: la cirugía en cola, su incapacidad, el material solicitado y dos archivos.
+      const fila =
+        psql(`select c.estado || '|' || c.origen || '|' || (select count(*) from public.incapacidades i
+                                where i.cirugia_id = c.id) || '|' || coalesce(m.estado::text, '-') || '|'
+                               || (select count(*) from public.archivos a where a.recurso_id = s.id
+                                     and a.subido_en is not null and a.tipo = 'documento')
+                           from public.solicitudes_externa s join public.cirugias c on c.id = s.cirugia_id
+                           left join public.solicitudes_material m on m.cirugia_id = c.id
+                          where s.servicio_id = '${j.servicioId}'`);
+      expect(fila).toBe("en_cola|externa|1|solicitado|2");
+      expect(
+        psql(`select p.nss from public.solicitudes_externa s
+                join public.cirugias c on c.id = s.cirugia_id
+                join public.pacientes p on p.id = c.paciente_id
+               where s.servicio_id = '${j.servicioId}'`),
+      ).toBe("4316207758");
+
+      await enviada.locator("[data-ver-mis]").click();
+      await expect(page).toHaveURL(/\/quirofano\/mis-solicitudes$/);
+      const lista = page.locator("[data-mis-solicitudes]");
+      await expect(lista).toContainText("Paciente Prueba Externa Uno");
+      await expect(lista).toContainText("En cola");
+      await expect(lista).toContainText(/En la cola desde el .+ · espera 0 de 20 días hábiles/);
+      // La píldora RT sale en rojo (más de 100 días).
+      await expect(lista.locator('[data-incapacidad="RT"]')).toHaveAttribute(
+        "data-tono",
+        "prolongada",
+      );
+      await lista.locator("[data-solicitud]").first().click();
+      const detalle = page.locator("[data-detalle-solicitud]");
+      await expect(detalle.locator('[data-archivos-punto="laboratorios"]')).toContainText("Ver");
+      await expect(detalle.locator('[data-archivos-punto="vpa"]')).toContainText("Ver");
+      await expect(detalle.locator('[data-archivos-punto="vpo"]')).not.toContainText("Ver");
+      // Se sube después lo que faltó.
+      await elegirCon(detalle.locator('[data-subir-despues="vpo"]'), "pdf", {
+        name: "vpo.pdf",
+        mimeType: "application/pdf",
+        buffer: PDF,
+      });
+      await expect(detalle.locator('[data-archivos-punto="vpo"]')).toContainText("Ver", {
+        timeout: 20_000,
+      });
+      if (tamano.telefono) expect(await colisiones(page)).toEqual([]);
+    });
+  });
+}
+
+test("el mismo paciente no entra dos veces; la misma clave no duplica", async ({ page }) => {
+  const j = await sembrarJefatura();
+  await entrarComo(page, j, j.medicos[1]);
+  await page.goto("/quirofano/solicitar");
+  await llenarSinProtocolo(page, "1234567890", "Paciente Prueba Externa Dos");
+  await palomear(page, "laboratorios", haceDias(5));
+  await palomear(page, "vpo", haceDias(5));
+  await palomear(page, "vpa", haceDias(5));
+  // Doble toque: una sola solicitud.
+  await page.locator("[data-enviar]").dblclick();
+  await expect(page.locator("[data-solicitud-enviada]")).toBeVisible({ timeout: 30_000 });
+  expect(
+    psql(`select count(*) from public.solicitudes_externa where servicio_id = '${j.servicioId}'`),
+  ).toBe("1");
+  await page.getByRole("button", { name: "Mandar otra" }).click();
+  await llenarSinProtocolo(page, "1234567890", "Paciente Prueba Externa Dos");
+  await palomear(page, "laboratorios", haceDias(5));
+  await palomear(page, "vpo", haceDias(5));
+  await palomear(page, "vpa", haceDias(5));
+  await page.locator("[data-enviar]").click();
+  await expect(page.locator("[data-formulario-externa]").getByRole("alert")).toContainText(
+    "Este paciente ya está en la cola",
+  );
+});
+
+test("el residente no la manda: por la URL vuelve a «Mi servicio»; no ve los destinos", async ({
+  page,
+}) => {
+  const j = await sembrarJefatura();
+  await entrarComo(page, j, j.residente);
+  // Decisión del jefe (11 dic, QX): lo que no le toca lo regresa a «Mi servicio».
+  await page.goto("/quirofano/solicitar");
+  await expect(page).toHaveURL(/\/quirofano$/);
+  await page.goto("/quirofano");
+  await expect(page.getByRole("heading", { level: 1, name: "Mi servicio" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Solicitar cirugía" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Mis solicitudes" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Vigencias" })).toHaveCount(0);
+});
+
+test("el jefe cambia las vigencias en Configuración y el médico las ve al solicitar", async ({
+  page,
+}) => {
+  const j = await sembrarJefatura();
+  await entrarJefe(page, j);
+  // Una sola pantalla: Configuración › Quirófano › Vigencias del protocolo (entrega 2A; la ruta de
+  // antes lleva ahí), aunque el servicio no sea el anfitrión ni el quirófano esté estrenado (las
+  // vigencias son del servicio; este grupo no estrena nada).
+  await page.goto("/quirofano/configuracion/vigencias");
+  await expect(page).toHaveURL(/\/configuracion\/quirofano\/vigencias$/);
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Vigencias del protocolo" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Disminuir Laboratorios" }).click();
+  await expect(page.getByText("Guardado.")).toBeVisible();
+  expect(
+    psql(`select quirofano ->> 'vigencia_labs_meses' from public.configuracion_servicio
+           where servicio_id = '${j.servicioId}'`),
+  ).toBe("2");
+  // El médico de base las ve, sin poder cambiarlas.
+  await entrarComo(page, j, j.medicos[0]);
+  await page.goto("/quirofano");
+  await page
+    .getByRole("navigation", { name: "Secciones" })
+    .getByRole("link", { name: "Vigencias" })
+    .click();
+  await expect(page).toHaveURL(/\/quirofano\/configuracion\/vigencias$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Vigencias" })).toBeVisible();
+  await expect(page.getByText("Solo la jefatura y su suplente las cambian")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Disminuir Laboratorios" })).toHaveCount(0);
+  await page.goto("/quirofano/solicitar");
+  await expect(page.getByText(/laboratorios 2 meses/)).toBeVisible();
+});
+
+// ── Recorte de las fotos del protocolo (Ángel, 18 dic: «quiero todo como lo tiene Piso») ──────────
+// La foto pasa por el mismo recorte de Piso: abre en los cuatro puntos (es papel), se cambia al
+// marco recto (libre o cuadrado) y de vuelta; «Usar así» deja la hoja enderezada, «Cancelar» no
+// agrega nada y el PDF pasa sin recorte. Foto sintética (fotoDeHoja), nunca real.
+
+/** Ids de los archivos subidos de un punto de la solicitud del servicio, en orden. */
+function archivosDelPunto(servicioId: string, punto: "laboratorios" | "vpo" | "vpa"): string[] {
+  const r = psql(`select a.id || '|' || a.mime from public.archivos a
+                    join public.solicitudes_externa s on s.id = a.recurso_id
+                   where s.servicio_id = '${servicioId}' and a.subido_en is not null
+                     and a.recurso_tipo = 'solicitud_externa_${punto}'
+                   order by a.subido_en`);
+  return r ? r.split("\n") : [];
+}
+
+/** Captura (solo con QR1_CAPTURAS); con `centro`, la desplaza antes para que se vea ese bloque. */
+async function captura(page: Page, nombre: string, centro?: Locator) {
+  if (!CAPTURAS) return;
+  if (centro) await centro.first().scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `${CAPTURAS}/${nombre}.png` });
+}
+
+test.describe("recorte de las fotos · escritorio 1280", () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  test("solicitud y «Mis solicitudes»: la foto abre el recorte en cuatro puntos, cambia de modo, cancelar no sube, «Recortar» rehace, el PDF pasa directo y se sube la hoja recortada", async ({
+    page,
+  }) => {
+    const j = await sembrarJefatura();
+    await entrarComo(page, j, j.medicos[0]);
+    await page.goto("/quirofano/solicitar");
+    await llenarSinProtocolo(page, "3216549870", "Paciente Prueba Recorte");
+    for (const k of ["laboratorios", "vpo", "vpa"] as const) await palomear(page, k, haceDias(5));
+    const foto = await fotoDeHoja(page);
+    const jpg = (name: string) => ({ name, mimeType: "image/jpeg", buffer: foto });
+
+    // Tres botones por punto, como en Piso: «Tomar foto» (cámara), «Galería» y «PDF».
+    expect(await tresBotonesEnOrden(page.locator('[data-subir="vpa"]'), "solicitud")).toEqual([]);
+    // VPA con «Tomar foto»: se abre el recorte (papel: cuatro puntos), se cambia de modo y se usa.
+    await elegirCon(page.locator('[data-subir="vpa"]'), "camara", jpg("vpa.jpg"));
+    await cambiarDeModo(page, "hoja");
+    await expect(pasoRecorte(page).getByRole("heading")).toHaveText("Recortar la VPA");
+    await usarRecorte(page);
+    const chipVpa = page.locator('[data-archivo="vpa"]');
+    await expect(chipVpa).toHaveCount(1);
+    await expect(chipVpa.locator("img[data-vista-recorte]")).toBeVisible();
+
+    // Laboratorios con «Galería»: también al recorte; cancelarlo no agrega nada.
+    await elegirCon(page.locator('[data-subir="laboratorios"]'), "galeria", jpg("labs.jpg"));
+    await expect(pasoRecorte(page)).toHaveAttribute("data-modo-recorte", "hoja");
+    await cancelarRecorte(page);
+    await expect(page.locator('[data-archivo="laboratorios"]')).toHaveCount(0);
+    // «PDF» pasa sin recorte.
+    await elegirCon(page.locator('[data-subir="laboratorios"]'), "pdf", {
+      name: "laboratorios.pdf",
+      mimeType: "application/pdf",
+      buffer: PDF,
+    });
+    await expect(page.locator('[data-archivo="laboratorios"]')).toHaveCount(1);
+    await expect(pasoRecorte(page)).toHaveCount(0);
+    await expect(page.locator('[data-recortar-archivo="laboratorios"]')).toHaveCount(0);
+
+    // «Recortar» sobre la foto ya elegida: el recorte vuelve a abrir desde la original.
+    await chipVpa.getByRole("button", { name: "Recortar la foto 1" }).click();
+    await expect(pasoRecorte(page)).toHaveAttribute("data-modo-recorte", "hoja");
+    await usarRecorte(page, { detectada: true });
+    await expect(chipVpa).toHaveCount(1);
+    expect(await colisiones(page, FORMULARIO)).toEqual([]);
+
+    await page.locator("[data-enviar]").click();
+    const enviada = page.locator("[data-solicitud-enviada]");
+    await expect(enviada).toBeVisible({ timeout: 30_000 });
+    await expect(enviada).not.toContainText("no se subieron");
+
+    // Lo subido: la VPA es la hoja recortada y enderezada (otras medidas que la foto); el PDF, tal
+    // cual.
+    const [vpa] = archivosDelPunto(j.servicioId, "vpa");
+    expect(vpa).toMatch(/\|application\/pdf$/);
+    await esLaHojaRecortada(page, jpegDePdf((await descargarArchivo(vpa.split("|")[0])).bytes));
+    const [labs] = archivosDelPunto(j.servicioId, "laboratorios");
+    expect((await descargarArchivo(labs.split("|")[0])).bytes.equals(PDF)).toBe(true);
+    expect(archivosDelPunto(j.servicioId, "vpo")).toEqual([]);
+
+    // «Mis solicitudes»: los mismos tres botones; la foto de la VPO pasa por el mismo recorte.
+    await page.goto("/quirofano/mis-solicitudes");
+    await page.locator("[data-mis-solicitudes] [data-solicitud]").first().click();
+    const detalle = page.locator("[data-detalle-solicitud]");
+    expect(
+      await tresBotonesEnOrden(detalle.locator('[data-subir-despues="vpo"]'), "mis solicitudes"),
+    ).toEqual([]);
+    await elegirCon(detalle.locator('[data-subir-despues="vpo"]'), "camara", jpg("vpo.jpg"));
+    await cambiarDeModo(page, "hoja");
+    await expect(pasoRecorte(page).getByRole("heading")).toHaveText("Recortar la VPO");
+    await cancelarRecorte(page);
+    await expect(detalle.locator('[data-archivos-punto="vpo"]')).not.toContainText("Ver");
+    await page.waitForTimeout(1500);
+    expect(archivosDelPunto(j.servicioId, "vpo")).toEqual([]);
+    await elegirCon(detalle.locator('[data-subir-despues="vpo"]'), "galeria", jpg("vpo.jpg"));
+    await usarRecorte(page, { detectada: true });
+    await expect(detalle.locator('[data-archivos-punto="vpo"]')).toContainText("Ver", {
+      timeout: 20_000,
+    });
+    const [vpo] = archivosDelPunto(j.servicioId, "vpo");
+    await esLaHojaRecortada(page, jpegDePdf((await descargarArchivo(vpo.split("|")[0])).bytes));
+    // «PDF», sin recorte.
+    await elegirCon(detalle.locator('[data-subir-despues="vpa"]'), "pdf", {
+      name: "vpa.pdf",
+      mimeType: "application/pdf",
+      buffer: PDF,
+    });
+    await expect(pasoRecorte(page)).toHaveCount(0);
+    await expect(detalle.locator('[data-archivos-punto="vpa"]')).toContainText("Ver 2", {
+      timeout: 20_000,
+    });
+    expect(archivosDelPunto(j.servicioId, "vpa")).toHaveLength(2);
+  });
+});
+
+test("recorte de las fotos sin encimados (solicitud y «Mis solicitudes»): 1440, 1280, 820 y 390, claro y oscuro", async ({
+  browser,
+}) => {
+  test.setTimeout(480_000);
+  const j = await sembrarJefatura();
+  const fallas: string[] = [];
+  let enviada = false;
+  for (const ancho of [1440, 1280, 820, 390] as const)
+    for (const tema of ["light", "dark"] as const) {
+      const marca = `${ancho} ${tema === "light" ? "claro" : "oscuro"}`;
+      const telefono = ancho < 600;
+      const { userAgent } = devices["iPhone 15"];
+      const contexto = await browser.newContext({
+        viewport: { width: ancho, height: telefono ? 844 : 900 },
+        deviceScaleFactor: 2,
+        colorScheme: tema,
+        ...(telefono ? { userAgent, isMobile: true, hasTouch: true } : {}),
+        extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+      });
+      const page = await contexto.newPage();
+      await entrarComo(page, j, j.medicos[0]);
+      await page.goto("/quirofano/solicitar");
+      if (!enviada) await llenarSinProtocolo(page, "4567890123", "Paciente Prueba Recorte Dos");
+      const foto = await fotoDeHoja(page);
+      // Los tres botones de cada punto, completos y sin encimarse, antes de elegir nada.
+      for (const k of ["laboratorios", "vpo", "vpa"] as const)
+        fallas.push(
+          ...(await tresBotonesEnOrden(page.locator(`[data-subir="${k}"]`), `${marca} ${k}`)),
+        );
+      for (const f of await colisiones(page, FORMULARIO)) fallas.push(`${marca} solicitud: ${f}`);
+      if (ancho === 390 || ancho === 1280)
+        await captura(
+          page,
+          `botones-solicitud-${ancho}-${tema === "light" ? "claro" : "oscuro"}`,
+          page.locator('[data-subir="vpo"]'),
+        );
+      await esperarHidratacion(page.locator('[data-subir="vpo"] [data-elegir]').first());
+      await page.locator('[data-subir="vpo"] [data-entrada="camara"]').setInputFiles({
+        name: "valoracion-preoperatoria.jpg",
+        mimeType: "image/jpeg",
+        buffer: foto,
+      });
+      fallas.push(...(await recorteSinColisiones(page, `${marca} solicitud`)));
+      if (ancho === 390 || ancho === 1280)
+        await captura(page, `solicitud-${ancho}-${tema === "light" ? "claro" : "oscuro"}`);
+      await usarRecorte(page);
+      await expect(page.locator('[data-archivo="vpo"]')).toHaveCount(1);
+      await page.waitForTimeout(250);
+      for (const f of await colisiones(page, FORMULARIO))
+        fallas.push(`${marca} solicitud con la foto: ${f}`);
+      if (!enviada) {
+        // Una solicitud para «Mis solicitudes» (sin archivos: lo de arriba fue solo para mirar).
+        for (const k of ["laboratorios", "vpo", "vpa"] as const)
+          await palomear(page, k, haceDias(5));
+        await page
+          .locator('[data-archivo="vpo"]')
+          .getByRole("button", { name: /^Quitar/ })
+          .click();
+        await page.locator("[data-enviar]").click();
+        await expect(page.locator("[data-solicitud-enviada]")).toBeVisible({ timeout: 30_000 });
+        enviada = true;
+      }
+      await page.goto("/quirofano/mis-solicitudes");
+      await page.locator("[data-mis-solicitudes] [data-solicitud]").first().click();
+      const detalle = page.locator("[data-detalle-solicitud]");
+      await esperarHidratacion(detalle.locator('[data-subir-despues="vpa"] [data-elegir]').first());
+      for (const k of ["laboratorios", "vpo", "vpa"] as const)
+        fallas.push(
+          ...(await tresBotonesEnOrden(
+            detalle.locator(`[data-subir-despues="${k}"]`),
+            `${marca} mis solicitudes ${k}`,
+          )),
+        );
+      for (const f of await colisiones(page)) fallas.push(`${marca} mis solicitudes: ${f}`);
+      if (ancho === 390 || ancho === 1280)
+        await captura(
+          page,
+          `botones-mis-solicitudes-${ancho}-${tema === "light" ? "claro" : "oscuro"}`,
+          detalle,
+        );
+      await detalle
+        .locator('[data-subir-despues="vpa"] [data-entrada="galeria"]')
+        .setInputFiles({ name: "vpa.jpg", mimeType: "image/jpeg", buffer: foto });
+      fallas.push(...(await recorteSinColisiones(page, `${marca} mis solicitudes`)));
+      if (ancho === 390 || ancho === 1280)
+        await captura(page, `mis-solicitudes-${ancho}-${tema === "light" ? "claro" : "oscuro"}`);
+      await cancelarRecorte(page);
+      await contexto.close();
+    }
+  expect(fallas).toEqual([]);
+});

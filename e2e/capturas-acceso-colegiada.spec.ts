@@ -114,7 +114,7 @@ for (const tamano of ["telefono", "escritorio"] as const) {
     await p.goto("/entrar");
     await foto(p, tamano, "01-entrar");
     await entrarJefa(p, d);
-    await p.goto("/jefatura/configuracion");
+    await p.goto("/configuracion/personas");
     await foto(p, tamano, "02-configuracion-colegiada");
     await p.goto("/colegiada");
     await foto(p, tamano, "03-estrenar");
@@ -226,6 +226,8 @@ for (const tamano of ["telefono", "escritorio"] as const) {
     await t.page.reload();
     await expect(t.page.getByText("El moderador te dio un código")).toBeVisible();
     await foto(t.page, tamano, "22-persona-avisos");
+    await t.page.getByRole("link", { name: /^Mi acceso/ }).click();
+    await expect(t.page).toHaveURL(/\/colegiada\/mi-acceso$/);
     await t.page.getByRole("button", { name: "Cambiar mi PIN" }).click();
     await foto(t.page, tamano, "23-cambiar-pin");
     await t.page.keyboard.press("Escape");

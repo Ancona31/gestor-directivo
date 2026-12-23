@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Pantalla } from "@/componentes/ui";
-import { leerPaseDeVisita } from "@/lib/datos/pase";
+import { leerNovedadesDelPase, leerPaseDeVisita } from "@/lib/datos/pase";
 import { capturaDeLaPeticion, cargarCenso, cargarMisAsignados, leerQuien } from "../../_piso/datos";
 import { ErrorCarga } from "../../_piso/Estados";
 import { CargandoPiso, MarcoPiso } from "../../_piso/MarcoPiso";
@@ -14,8 +14,9 @@ export const metadata: Metadata = { title: "Pase de visita" };
  * Pase de visita (propuesta pase-de-visita-modo-pendientes-y-secciones §2, V1–V4): una tarjeta
  * por paciente, cama por cama, que se desliza como galería en el teléfono y es lista más tarjeta
  * grande en la computadora. Lee el censo del día (lo mismo que la ficha) y, aparte, los vistos de
- * hoy y «Lo último» (`app.pase_de_visita()`, 0480). Si esa segunda lectura falla, el pase sirve
- * igual: sin vistos de otros y sin «Lo último».
+ * hoy y lo cerrado en los últimos días (`app.pase_de_visita()`, 0480: el avance del riel). Si esa
+ * segunda lectura falla, el pase sirve igual: sin vistos de otros ni avance. El historial completo
+ * de cada paciente lo pide la tarjeta a la vista (acciones.ts, `leerHistorialDelPaseAccion`).
  */
 export default function PaginaPase({ searchParams }: PageProps<"/hoy/pase">) {
   return (
@@ -40,7 +41,11 @@ async function Pase({ searchParams }: Pick<PageProps<"/hoy/pase">, "searchParams
     // Lo asignado a quien mira (0595): la marca «para ti» de la tarjeta.
     cargarMisAsignados(),
   ]);
-  const lectura = await leerPaseDeVisita(cliente).catch(() => null);
+  const [lectura, novedades] = await Promise.all([
+    leerPaseDeVisita(cliente).catch(() => null),
+    // Lo nuevo desde el último pase, por cama (1001); si falla, el riel sale sin el número.
+    leerNovedadesDelPase(cliente).catch(() => null),
+  ]);
   const paciente = typeof params.paciente === "string" ? params.paciente : null;
   const filtro = typeof params.filtro === "string" ? params.filtro : null;
   const yo = lectura?.yo ?? (captura.tipo === "jefe" ? null : (captura.personalId ?? null));
@@ -58,6 +63,7 @@ async function Pase({ searchParams }: Pick<PageProps<"/hoy/pase">, "searchParams
         <PaseDeVisita
           censo={censo.datos}
           lectura={lectura}
+          novedades={novedades}
           rol={quien.tipo ?? (quien.esJefe ? "jefe" : null)}
           esJefe={quien.esJefe}
           yo={yo}

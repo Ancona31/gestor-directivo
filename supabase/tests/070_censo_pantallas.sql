@@ -84,7 +84,7 @@ declare
   tomados uuid;
   nuevo uuid;
 begin
-  e := pg_temp.guardar('e', (app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(),
+  e := pg_temp.guardar('e', (app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', p_clave_idempotencia => gen_random_uuid(),
          p_nombre_completo => 'Paciente Prueba 70', p_via_ingreso => 'urgencias', p_nss => '7000000001',
          p_agregado => '1M1970OR', p_diagnostico_texto => 'Fractura', p_cama => '701') ->> 'estancia_id')::uuid);
   labs := pg_temp.abierto(e, 'labs_prequirurgicos');

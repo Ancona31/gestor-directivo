@@ -27,6 +27,7 @@
     "tipos:bd:verificar": "scripts/supabase-local.sh tipos-verificar",
     "e2e": "playwright test",
     "humo": "node scripts/humo.mjs",
+    "evaluar:sugerencias": "vitest run --config scripts/evaluar-sugerencias.config.mts",
     "e2e:primer-arranque": "scripts/e2e-primer-arranque.sh",
     "formato": "node scripts/formato.mjs --escribir",
     "formato:verificar": "node scripts/formato.mjs",
@@ -34,9 +35,11 @@
     "verificar:frontera": "node scripts/verificar-frontera.mjs",
     "verificar:secretos": "node scripts/verificar-secretos.mjs",
     "verificar:aislamiento": "node scripts/verificar-aislamiento.mjs",
-    "verificar": "npm run verificar:migraciones && npm run verificar:frontera && npm run verificar:secretos && npm run verificar:aislamiento"
+    "verificar:capas": "node scripts/verificar-capas.mjs",
+    "verificar": "npm run verificar:migraciones && npm run verificar:frontera && npm run verificar:secretos && npm run verificar:aislamiento && npm run verificar:capas"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.17.0",
     "@fullcalendar/core": "6.1.22",
     "@fullcalendar/daygrid": "6.1.22",
     "@fullcalendar/interaction": "6.1.22",

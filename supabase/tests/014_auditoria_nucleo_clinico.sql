@@ -72,7 +72,7 @@ do $$
 declare
   r jsonb;
 begin
-  r := app.fn_ingresar_paciente(
+  r := app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', 
     p_clave_idempotencia => '00000000-0000-0000-0000-00000000e001', p_nombre_completo => 'José Pérez',
     p_via_ingreso => 'urgencias', p_nss => '12345678903', p_agregado => '1M1956OR',
     p_diagnostico_texto => 'Fractura de cadera', p_edad_al_ingreso => 70, p_cama => '12A');
@@ -159,7 +159,7 @@ select pg_temp.como('00000000-0000-0000-0000-0000000000d1');
 do $$
 declare r jsonb;
 begin
-  r := app.fn_ingresar_paciente(
+  r := app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', 
     p_clave_idempotencia => '00000000-0000-0000-0000-00000000e002', p_nombre_completo => 'Ana Corte',
     p_via_ingreso => 'urgencias', p_nss => '00000000000', p_agregado => '1F1976OR',
     p_diagnostico_texto => 'Fractura', p_edad_al_ingreso => 50,

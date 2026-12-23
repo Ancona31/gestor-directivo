@@ -157,13 +157,24 @@ begin
             and suplente_de_id = medico_tratante_id and medico_tratante_id = '5e3d0000-0000-4000-8000-000000000214') = 1,
     'posquirúrgico operado en suplencia del titular';
   assert (select count(*) from public.cirugia_preparacion where servicio_id = s) = 2;
-  assert (select count(*) from public.cirugia_preparacion where servicio_id = s and ayuno_en is not null) = 1;
+  -- p3 (0974): la preparación son pendientes reales; la semilla palomea el ayuno de una.
+  assert (select count(*) from public.pendientes where servicio_id = s and cierre_decision = 'hecho'
+            and datos #>> '{preparacion,tarea}' = 'ayuno') = 1;
   assert (select count(*) from public.pendientes where servicio_id = s and estado = 'abierto'
             and tipo in ('preguntar_alergias', 'preguntar_anticoagulante')) = 2;
   assert exists (select from public.pendientes where servicio_id = s and tipo = 'lab_especial' and estado = 'abierto');
   assert not exists (select from public.estancias where servicio_id = s and egreso_en is null
                        and diagnostico_cie10 in (select cie10 from public.cat_diagnosticos where admite_lado) and lado is null),
     'lado en todo diagnóstico que lo admite';
+  -- (1127) Un solo paciente "de antes" (el 2): código sin complemento, con su pendiente de
+  -- escribirlo; todos los demás tienen complemento.
+  assert (select array_agg(p.nss order by p.nss) from public.estancias e join public.pacientes p on p.id = e.paciente_id
+           where e.servicio_id = s and nullif(trim(coalesce(e.diagnostico_texto, '')), '') is null)
+         = array['9900000002'], 'solo el 2 queda sin complemento';
+  assert (select array_agg(p.nss order by p.nss) from public.pendientes x
+            join public.estancias e on e.id = x.estancia_id join public.pacientes p on p.id = e.paciente_id
+           where x.servicio_id = s and x.tipo = 'complemento_diagnostico' and x.estado = 'abierto')
+         = array['9900000002'], 'y solo él tiene el pendiente de escribirlo';
   assert (select count(*) from public.estancias where servicio_id = s and egreso_en is not null and egreso_medio is not null) = 2;
   assert exists (select from public.notificaciones where servicio_id = s and tipo = 'hb_posquirurgica_baja'),
     'aviso de Hb posquirúrgica baja (paciente 20)';

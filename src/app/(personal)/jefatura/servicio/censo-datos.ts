@@ -1,65 +1,16 @@
-import { leerCamas, type Cama } from "@/lib/datos/censo/camas";
 import {
-  leerCargaPorMedico,
-  leerEstanciasInvalidadas,
-  type CargaPorMedico,
-  type EstanciaInvalidada,
-} from "@/lib/datos/censo";
-import { normalizarConfig, umbralEsperaCama } from "@/lib/dominio/censo";
+  leerCensoServicio as leerCensoServicioDe,
+  type LecturaCensoServicio,
+} from "@/lib/datos/jefatura/lecturas-censo";
 import { jefeDeLaPeticion } from "../datos";
-import { leerEstiloImpreso } from "@/lib/datos/censo/estilo-impreso";
-import { leerAlmacenamientoCensos } from "@/lib/datos/censo/historial";
-import { ESTILO_IMPRESO_FABRICA, type EstiloImpreso } from "@/lib/dominio/censo/opciones-impreso";
+
+export type { LecturaCensoServicio } from "@/lib/datos/jefatura/lecturas-censo";
 
 /**
  * Lo del censo que configura el jefe en Servicio: catálogo de camas, cómo se asigna el médico
  * tratante con la carga de cada médico, las unidades de destino de los traslados y los ingresos
- * retirados o anulados. Con su sesión.
+ * retirados o anulados. Con su sesión (la lectura vive en src/lib/datos/jefatura/lecturas-censo.ts).
  */
-export async function leerCensoServicio(): Promise<{
-  camas: Cama[];
-  carga: CargaPorMedico | null;
-  invalidadas: EstanciaInvalidada[];
-  unidades: string[];
-  alertaHoras: number;
-  fueraHoras: number;
-  esperaHoras: number;
-  corteEntrega: string;
-  vigenciaDias: number;
-  /** Espacio de adjuntos por internamiento (f1, 0660). */
-  espacioArchivos: number;
-  espacioMb: number;
-  /** Estilo con que abre «Imprimir» para todo el servicio (0360). */
-  estiloImpreso: EstiloImpreso;
-  /** Límite del archivo de censos (m1, 0691); undefined: el de fábrica. */
-  limiteCensosMb: number | undefined;
-}> {
-  const { cliente, jefe } = await jefeDeLaPeticion();
-  const [camas, carga, invalidadas, config, impreso, archivo] = await Promise.all([
-    leerCamas(cliente),
-    leerCargaPorMedico(cliente).catch(() => null),
-    leerEstanciasInvalidadas(cliente),
-    cliente
-      .schema("app")
-      .rpc("config_censo", { servicio: jefe.servicioId })
-      .then((r) => r.data),
-    leerEstiloImpreso(cliente).catch(() => null),
-    leerAlmacenamientoCensos(cliente).catch(() => null),
-  ]);
-  const cfg = normalizarConfig(config);
-  return {
-    camas,
-    carga,
-    invalidadas,
-    unidades: cfg.unidades_destino,
-    alertaHoras: cfg.alerta_pendiente_horas,
-    fueraHoras: cfg.fuera_alerta_horas,
-    esperaHoras: umbralEsperaCama(cfg),
-    corteEntrega: cfg.entrega_hora_corte,
-    vigenciaDias: cfg.vigencia_labs_dias,
-    espacioArchivos: cfg.adjuntos_max_por_estancia,
-    espacioMb: cfg.adjuntos_mb_por_estancia,
-    estiloImpreso: impreso?.servicio ?? ESTILO_IMPRESO_FABRICA,
-    limiteCensosMb: archivo?.limiteMb,
-  };
+export async function leerCensoServicio(): Promise<LecturaCensoServicio> {
+  return leerCensoServicioDe(await jefeDeLaPeticion());
 }

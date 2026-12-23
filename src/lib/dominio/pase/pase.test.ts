@@ -202,7 +202,7 @@ describe("pendientes de la tarjeta", () => {
       accionDeRenglon(pendiente({ id: "d", tipo: "preguntar_alergias" }), "residente", "e")
         .etiqueta,
     ).toBe("Contestar");
-    // El médico de base y el jefe asignan; no completan.
+    // Fuera del pase, el médico de base y el jefe asignan primero (completar es secundario).
     expect(accionDeRenglon(pedir, "medico_base", "e")).toEqual({
       etiqueta: "Asignar",
       como: "asignar",
@@ -216,6 +216,22 @@ describe("pendientes de la tarjeta", () => {
       como: "embudo",
       ruta: "/censo/e9/programar",
     });
+  });
+
+  it("en el pase completan el jefe, el médico de base y el residente (p16, 1000)", () => {
+    const simple = pendiente({ id: "s", tipo: "otro" });
+    for (const rol of ["jefe", "medico_base", "residente"] as const)
+      expect(accionDeRenglon(simple, rol, "e", { enPase: true })).toMatchObject({
+        etiqueta: "Hecho",
+        como: "resolver",
+      });
+    expect(
+      accionDeRenglon(pendiente({ id: "p", tipo: "preguntar_alergias" }), "jefe", "e", {
+        enPase: true,
+      }).etiqueta,
+    ).toBe("Contestar");
+    // Fuera del pase no cambia: el jefe sigue asignando desde Pendientes.
+    expect(accionDeRenglon(simple, "jefe", "e").como).toBe("asignar");
   });
 });
 

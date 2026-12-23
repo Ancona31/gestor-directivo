@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import {
   devices,
   expect,
@@ -6,9 +7,11 @@ import {
   type BrowserContext,
   type Page,
 } from "@playwright/test";
-import { irAlCensoTrasIngresar } from "./censo";
+import { estudioDeImagen, irAlCensoTrasIngresar, materialSiLoPide } from "./censo";
+import { crearPin } from "./mi-acceso";
 import { ipDePrueba, psql, clienteDePruebas } from "./supabase";
 import { usarRecorte } from "./recorte";
+import { abrirBloque } from "./tarjeta";
 
 /**
  * El piso en una base instalada con /instalar (0091) y SIN semilla, como staging: el jefe arma
@@ -74,16 +77,18 @@ async function telefono(
     });
   }
   await page.goto(ruta);
-  await expect(page).toHaveURL(/\/proteger$/);
+  // Desde 0808 el enlace de alguien sin PIN de 6 lleva a crearlo (transición): aviso, PIN de 6,
+  // foto (opcional para el médico de base) y, con autenticador, la huella o cara.
+  await expect(page).toHaveURL(/\/bienvenida$/);
+  await page.getByRole("button", { name: "Crear mi PIN ahora" }).click();
+  await crearPin(page, "583920");
+  await expect(page.getByRole("heading", { name: "Tu foto" })).toBeVisible();
+  await page.getByRole("button", { name: "Ahora no" }).click();
   if (passkey) {
-    await page.getByRole("button", { name: "Usar huella o cara" }).click();
-    await page.getByRole("button", { name: "Ahora no" }).click();
-  } else {
-    await page.getByRole("button", { name: /Crear mi PIN|Prefiero un PIN/ }).click();
-    await page.getByLabel("PIN nuevo").fill("583920");
-    await page.getByLabel("Escríbelo otra vez").fill("583920");
-    await page.getByRole("button", { name: "Guardar PIN" }).click();
+    await page.getByRole("button", { name: "Activar" }).click();
   }
+  await expect(page.getByRole("heading", { name: "Listo", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Empezar" }).click();
   await expect(page).toHaveURL(/\/hoy$/);
 
   await page.goto("/censo/ingresar?via=urgencias");
@@ -98,19 +103,20 @@ async function telefono(
   await embudo(page).getByLabel("Complemento diagnóstico").fill("Fractura de radio distal");
   await opcion(page, "Continuar").click();
   await opcion(page, /Izquierdo/).click();
+  await estudioDeImagen(page);
   await expect(pregunta(page)).toHaveText("¿En qué cama queda?");
   await embudo(page)
     .getByRole("button", { name: /Ir al resumen/ })
     .click();
+  // Queda para cirugía: «Ir al resumen» pasa antes por «¿Requiere material?» (0968).
+  await materialSiLoPide(page);
   await opcion(page, "Ingresar al censo").click();
   await irAlCensoTrasIngresar(page);
 
-  // En el teléfono la ficha es una hoja (región); en escritorio, un panel lateral.
-  const ficha = page.getByRole("region", { name: paciente, exact: true });
+  // La tarjeta flotante del paciente (un diálogo modal con su nombre).
+  const ficha = page.getByRole("dialog", { name: paciente, exact: true });
   await expect(ficha).toBeVisible();
-  const pestana = ficha.getByRole("radio", { name: /^Estudios y laboratorios/ });
-  await pestana.evaluate((r: HTMLInputElement) => r.click());
-  await expect(pestana).toBeChecked();
+  await abrirBloque(ficha, "estudios");
   await ficha
     .getByRole("region", { name: "Estudios y documentos" })
     .getByRole("button", { name: "Agregar estudio" })
@@ -208,8 +214,9 @@ async function comprobarOrientacion(page: Page, nombre: string) {
 export async function pisoTrasPrimerArranque(jefe: BrowserContext, navegador: Browser) {
   const pagina = jefe.pages()[0] ?? (await jefe.newPage());
   const origen = new URL(pagina.url()).origin;
-  // Nada sembrado: solo lo que creó /instalar.
-  expect(psql("select count(*) from public.personal")).toBe("1");
+  // Nada sembrado: solo lo que creó /instalar (el jefe) y, antes de esta prueba, la persona que
+  // agregó el jefe en «despliegue vacío» (e2e/primer-arranque.spec.ts), nada por psql.
+  expect(psql("select count(*) from public.personal where tipo = 'jefe'")).toBe("1");
 
   const motores: {
     nombre: string;
@@ -229,7 +236,14 @@ export async function pisoTrasPrimerArranque(jefe: BrowserContext, navegador: Br
       }),
     },
   ];
-  if (process.env.E2E_WEBKIT !== "0") {
+  // WebKit: en CI siempre (si falta, la prueba falla); en local, solo si está instalado (si no, se
+  // omite ese motor y se dice). E2E_WEBKIT=0 lo omite en cualquier lado.
+  const hayWebkit = existsSync(webkit.executablePath());
+  if (process.env.E2E_WEBKIT !== "0" && !process.env.CI && !hayWebkit)
+    console.warn(
+      "primer arranque, piso sin semilla: WebKit no está instalado; se prueba solo con Chromium.",
+    );
+  if (process.env.E2E_WEBKIT !== "0" && (process.env.CI || hayWebkit)) {
     motores.push({
       nombre: "webkit",
       // WebKit no tiene autenticador virtual: PIN.

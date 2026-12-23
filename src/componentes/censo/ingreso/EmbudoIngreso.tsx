@@ -13,6 +13,7 @@ import {
   AlertaEnLinea,
   Aviso,
   BloqueRiesgo,
+  HojaAcciones,
   Boton,
   BotonPie,
   CampoEmbudo,
@@ -64,16 +65,14 @@ import {
   precargarLectorLocal,
   type RespuestaLectura,
 } from "@/lib/cartilla/cliente";
-import type {
-  DatosParaIngreso,
-  DiagnosticoIngreso,
-  PacientePorNss,
-} from "@/lib/datos/censo/ingreso";
+import type { DatosParaIngreso, PacientePorNss } from "@/lib/datos/censo/ingreso";
 import { ZONA_HORARIA } from "@/lib/dominio/fechas";
 import {
   COMPLEMENTO_MAX,
   ETIQUETA_LADO,
+  repiteDescripcionOficial,
   formatoDiagnostico,
+  formatoProcedimiento,
   ladoDeTexto,
   ETIQUETA_RESULTADO_VALORACION,
   MOTIVOS_GRAVE,
@@ -89,16 +88,21 @@ import {
   type ContenidoBorrador,
 } from "./borrador-ingreso";
 import { validarAgregado } from "@/lib/dominio/agregado";
-import { digitoVerificadorNss, validarNss } from "@/lib/dominio/nss";
+import { MENSAJE_VERIFICADOR_NSS, validarNss, validarNssCaptura } from "@/lib/dominio/nss";
 import {
-  buscarDiagnosticos,
+  buscarCirugiasLigables,
   buscarPorNss,
   confirmarIngreso,
   type ClavesIngreso,
 } from "@/app/(personal)/censo/ingresar/acciones";
+import { BuscadorProcedimiento } from "@/componentes/quirofano/BuscadorProcedimiento";
+import { nombreDelCatalogo } from "@/lib/dominio/quirofano/cie";
+import { EXPLICACION_COMPLEMENTO } from "@/lib/dominio/complemento";
+import { useBuscadorDiagnosticos } from "@/componentes/censo/useBuscadorDiagnosticos";
+import { buscarOperacionExterna } from "@/lib/servidor/quirofano/solicitud-externa";
+import { MOTIVOS_URGENCIA, nombreMotivo } from "@/lib/dominio/quirofano/urgencias";
 import {
   CRONICAS,
-  ESTUDIOS_LESION,
   ESTUDIOS_PROTOCOLO,
   LABS_ESPECIALES_OPCIONES,
   MOTIVOS_EVOLUCION_POSQX,
@@ -112,6 +116,7 @@ import {
   agregadoNuevoOk,
   agregadoOk,
   complementoOk,
+  complementoDxOk,
   conciliarConocido,
   familiarParecido,
   conocerPaciente,
@@ -125,6 +130,7 @@ import {
   datosEnBlanco,
   definicionIngreso,
   definicionesLabs,
+  flujoAlRetomar,
   edadDe,
   estadoPrevisto,
   formatoLab,
@@ -144,6 +150,9 @@ import {
   nombreOk,
   nssOk,
   obligatoriosOk,
+  obligatoriosSalvoMaterial,
+  operacionOk,
+  materialOk,
   pedidoHbPosqx,
   pendientesPrevistos,
   preqSugerido,
@@ -155,6 +164,13 @@ import {
   esperaDetalleDe,
   lugarEsperaDe,
   textoEsperaCamaIngreso,
+  TRATAMIENTO_DE_PROPOSITO,
+  cirugiaALigar,
+  ligablesDelProposito,
+  pideMaterial,
+  posoperadoDeExterna,
+  urgenciaRegistrada,
+  urgenciaSinRegistro,
 } from "./flujo-ingreso";
 import { DetalleEspera } from "@/componentes/censo/LugarEspera";
 import {
@@ -181,8 +197,20 @@ import {
 } from "@/lib/dominio/censo";
 import { FotoHoja } from "@/componentes/censo/bateria/FotoHoja";
 import { RecorteDocumento } from "@/componentes/fotos/RecorteDocumento";
+import { modoDeRecorte } from "@/lib/dominio/censo";
 import { useFotoComoPdf } from "@/componentes/fotos/useFotoComoPdf";
-import { abrirCamara } from "@/app/(personal)/_piso/FotoDePendiente";
+import { RanurasDeEstudio, type FotoTomada } from "@/componentes/fotos/RanurasDeEstudio";
+import { useFotosDeEstudio } from "@/componentes/fotos/useFotosDeEstudio";
+import { cerrarEstudioConFotosAccion } from "@/app/(personal)/_piso/acciones-adjuntos";
+import {
+  MOTIVOS_SIN_ESTUDIO,
+  MAX_MOTIVO_SIN_ESTUDIO,
+  estudioContestado,
+  lineaDeEstudio,
+  motivoOtroValido,
+  type EstudioCapturado,
+} from "@/lib/dominio/censo/estudios-de-imagen";
+import { abrirCamara, abrirGaleria } from "@/app/(personal)/_piso/FotoDePendiente";
 import { liberarCamaFueraAccion } from "@/app/(personal)/censo/[estancia]/acciones-salidas";
 import { CamasApartadas } from "@/componentes/censo/salidas/CamasApartadas";
 import { camaApartadaDe } from "@/componentes/censo/salidas/camas-apartadas";
@@ -340,14 +368,27 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
   const [hoja, setHoja] = useState<Blob | null>(null);
   const subidaHoja = useFotoComoPdf("");
   const [fallaHoja, setFallaHoja] = useState<{ ir: () => void } | null>(null);
+  // Fotos del estudio de la lesión y del resultado (1129): solo en memoria, nunca en el borrador.
+  // Se suben al confirmar, al pendiente que deja listo el ingreso, y lo cierran.
+  const [fotosLesion, setFotosLesion] = useState<FotoTomada[]>([]);
+  const [fotosResultado, setFotosResultado] = useState<FotoTomada[]>([]);
+  const subidaLesion = useFotosDeEstudio();
+  const subidaResultado = useFotosDeEstudio();
+  const [hojaSinEstudio, setHojaSinEstudio] = useState(false);
+  const [subiendoEstudio, setSubiendoEstudio] = useState(false);
+  const [fallaEstudio, setFallaEstudio] = useState<{
+    reintentar: () => void;
+    seguir: () => void;
+    error: string | null;
+  } | null>(null);
   const [hechos, setHechos] = useState<string[]>([]);
   const [enviando, setEnviando] = useState(false);
   const enviandoRef = useRef(false);
   const [errorEnvio, setErrorEnvio] = useState<{ codigo: string; texto: string } | null>(null);
   const [errorLectura, setErrorLectura] = useState<string | null>(null);
   const [dxQ, setDxQ] = useState("");
-  const [dxRes, setDxRes] = useState<DiagnosticoIngreso[] | null>(null);
-  const [dxError, setDxError] = useState(false);
+  // Búsqueda en CIE-10 (texto desde 3 letras, código desde 2; la vieja se cancela al escribir).
+  const { consulta: dxConsulta, resultados: dxRes, error: dxError } = useBuscadorDiagnosticos(dxQ);
   /** Lo que el servicio ya tiene con ese NSS (y agregado): la respuesta, con las claves que pidió. */
   const [nssInfo, setNssInfo] = useState<
     (PacientePorNss & { nss: string; agregado: string }) | null
@@ -459,7 +500,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
       titulo: `Borrador · ${via}`,
       detalle: `${nombreDe(d) || "Sin nombre aún"} · ${faltan ? `faltan ${faltan}` : "en el resumen"}`,
       // Sin fotos ni lo que el servidor puede volver a dar (cirugías, búsquedas por NSS).
-      datos: { d: { ...d, dudosos: {} }, flujo, claves, hechos },
+      datos: { d: { ...d, dudosos: {}, ligables: undefined }, flujo, claves, hechos },
     });
   };
   const guardarRef = useRef(guardarAhora);
@@ -557,38 +598,31 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
     };
   }, [faltaFamilia, nssClave]);
   const familiares = familia?.nss === nssClave ? familia.pacientes : [];
+
+  // ── Su cirugía en Quirófano (0951, 0967): consulta externa y urgencia sin programar ──
+  // Con NSS y agregado válidos, las cirugías ligables de ese paciente (en el servicio de la sesión).
+  const quiereLigables = d.via === "consulta_externa" || urgenciaSinRegistro(d);
+  useEffect(() => {
+    if (!abierto || !quiereLigables || !nssClave || !agrClave) return;
+    let vigente = true;
+    void buscarCirugiasLigables(nssClave, agrClave)
+      .then((r) => {
+        if (vigente)
+          enviar({ tipo: "cambiar", cambio: (x) => ({ ...x, ligables: r.ok ? r.valor : [] }) });
+      })
+      .catch((e: unknown) => {
+        fallaDeAccionCallada(e);
+        if (vigente) enviar({ tipo: "cambiar", cambio: (x) => ({ ...x, ligables: [] }) });
+      });
+    return () => {
+      vigente = false;
+    };
+  }, [abierto, quiereLigables, nssClave, agrClave]);
   /** Escribió un agregado casi igual al de alguien ya guardado: ¿es la misma persona? */
   const parecido =
     paso === "agregado" && !d.conocido && agregadoOk(d.agregado) && !esperandoNss
       ? familiarParecido(d.agregado, familiares)
       : null;
-
-  // ── Diagnóstico: búsqueda en CIE-10 ──
-  useEffect(() => {
-    const q = dxQ.trim();
-    if (q.length < 2) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- sin consulta: vuelven los frecuentes
-      setDxRes(null);
-      return;
-    }
-    let vigente = true;
-    const t = window.setTimeout(() => {
-      void buscarDiagnosticos(q)
-        .then((r) => {
-          if (!vigente) return;
-          setDxError(!r.ok);
-          if (r.ok) setDxRes(r.valor);
-        })
-        .catch((e: unknown) => {
-          fallaDeAccionCallada(e);
-          if (vigente) setDxError(true);
-        });
-    }, 220);
-    return () => {
-      vigente = false;
-      window.clearTimeout(t);
-    };
-  }, [dxQ]);
 
   // ── Cartilla ──
   const leer = useMemo(() => leerConLectorLocal(), []);
@@ -664,7 +698,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
    * queda resuelto y no se pregunta (un toque menos).
    */
   function terminarComplemento() {
-    if (ocupado || !complementoOk(e.d)) return;
+    if (ocupado || !complementoDxOk(e.d)) return;
     const leido = e.d.dx?.admiteLado ? ladoDeTexto(e.d.complemento) : null;
     if (leido)
       enviar({
@@ -686,6 +720,8 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
     setVerHb(false);
     setLlegoAntes(false);
     setHoraLlego("");
+    setFotosLesion([]);
+    setFotosResultado([]);
     enviar({ tipo: "reiniciar", estado: estadoInicial(via) });
     setAbierto(true);
   }
@@ -699,11 +735,16 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
     setHechos(c.hechos ?? []);
     setErrorEnvio(null);
     setDxQ("");
+    // Las fotos no se guardan en el borrador: al retomar se toman otra vez (datosDeBorrador).
+    setFotosLesion([]);
+    setFotosResultado([]);
+    const dRetomado = datosDeBorrador(c.d);
     enviar({
       tipo: "reiniciar",
       estado: {
-        d: datosDeBorrador(c.d),
-        flujo: c.flujo,
+        d: dRetomado,
+        // Borradores de antes del complemento obligatorio de la cirugía: se vuelve a preguntar.
+        flujo: flujoAlRetomar(def, dRetomado, c.flujo),
         dir: 0,
         kp: "",
         ocupado: false,
@@ -764,10 +805,59 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
         if (b && r.valor.resultado !== "ya_internado")
           marcarConfirmado(espacio, b, r.valor.estanciaId);
         else quitarBorrador(espacio, idBorrador);
-        const ir = () =>
+        const aviso = r.valor.avisos?.[0];
+        const ir = (otroAviso?: string) => {
+          const a = aviso ?? otroAviso;
           router.replace(
-            `/censo/ingresar/listo?e=${r.valor.estanciaId}&r=${r.valor.resultado}&b=${idBorrador}`,
+            `/censo/ingresar/listo?e=${r.valor.estanciaId}&r=${r.valor.resultado}&b=${idBorrador}${a ? `&aviso=${encodeURIComponent(a)}` : ""}`,
           );
+        };
+        // 1129: las fotos del estudio, a su pendiente (con su vista), y lo cierran. Si falla, el
+        // ingreso ya quedó y el pendiente sigue abierto: se ofrece reintentar o seguir.
+        const estudios = r.valor.estudios ?? {};
+        const porSubir = (
+          [
+            ["lesion", fotosLesion, subidaLesion, d.estudioLesion],
+            ["resultado", fotosResultado, subidaResultado, d.estudioResultado],
+          ] as const
+        ).filter(([m, f, , est]) => est?.decision === "fotos" && f.length > 0 && !!estudios[m]);
+        const subirEstudios = async () => {
+          setFallaEstudio(null);
+          setSubiendoEstudio(true);
+          try {
+            for (const [m, f, subida] of porSubir) {
+              const pendienteId = estudios[m] as string;
+              const ok = await subida.subir(
+                { estanciaId: r.valor.estanciaId, pendienteId },
+                f,
+                async () => {
+                  const c = await cerrarEstudioConFotosAccion(pendienteId);
+                  return c.ok ? { ok: true } : { ok: false, error: c.error };
+                },
+              );
+              if (!ok) return false;
+            }
+            return true;
+          } finally {
+            setSubiendoEstudio(false);
+          }
+        };
+        const seguirConEstudios = async () => {
+          setFallaHoja(null);
+          if (porSubir.length && !(await subirEstudios())) {
+            const fallida = porSubir.find(([, , s]) => s.fase === "error") ?? porSubir[0];
+            setFallaEstudio({
+              error: null,
+              reintentar: () => void seguirConEstudios(),
+              seguir: () =>
+                ir(
+                  `No se guardaron las fotos del estudio de ${fallida[0] === "lesion" ? "la lesión" : "el resultado posquirúrgico"}: su pendiente quedó abierto para subirlas.`,
+                ),
+            });
+            return;
+          }
+          ir();
+        };
         // La hoja va junto a la batería ya guardada (con valores). Si falla, el paciente y los
         // laboratorios ya quedaron: se ofrece reintentar la foto o seguir sin ella.
         if (hoja && r.valor.bateriaId && bateriaTieneValores(d.bateria)) {
@@ -777,11 +867,11 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
             estanciaId: r.valor.estanciaId,
           });
           if (!ok) {
-            setFallaHoja({ ir });
+            setFallaHoja({ ir: () => void seguirConEstudios() });
             return;
           }
         }
-        ir();
+        await seguirConEstudios();
         return;
       }
       if (r.parcial) setHechos(r.parcial.hechos);
@@ -913,7 +1003,8 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                     data-cirugia={c.id}
                     titulo={c.paciente.nombre}
                     descripcion={[
-                      c.procedimiento,
+                      // Con su código (1137), como el diagnóstico.
+                      formatoProcedimiento({ cie9: c.procedimientoCie9, texto: c.procedimiento }),
                       c.fin ? `terminó ${hora(c.fin)}` : null,
                       c.cirujano?.nombre,
                     ]
@@ -1425,14 +1516,12 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
         };
       }
       case "dx": {
-        const q = dxQ.trim();
-        const lista = q.length >= 2 ? (dxRes ?? []) : datos.frecuentes;
-        // "Después" con una búsqueda en palabras (no un código): esas palabras empiezan el complemento.
-        const deBusqueda = q.length >= 3 && !/^[a-z]\d/i.test(q) ? q : "";
+        const lista = dxConsulta ? (dxRes ?? []) : datos.frecuentes;
         return {
           seccion: "Diagnóstico",
           pregunta: "¿Cuál es el diagnóstico?",
-          ayuda: "Código CIE-10: toca uno frecuente o búscalo. En seguida escribes el complemento.",
+          ayuda:
+            "Código CIE-10 (obligatorio): toca uno frecuente o búscalo. En seguida escribes el complemento.",
           contenido: (
             <>
               <CampoEmbudo
@@ -1445,9 +1534,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                 enterKeyHint="search"
                 alCambiar={setDxQ}
               />
-              <GrupoOpcionesEmbudo
-                titulo={q.length >= 2 ? "Resultados" : "Frecuentes en ortopedia"}
-              >
+              <GrupoOpcionesEmbudo titulo={dxConsulta ? "Resultados" : "Frecuentes en ortopedia"}>
                 {lista.map((c) => (
                   <OpcionEmbudo
                     key={c.cie10}
@@ -1474,33 +1561,200 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                   />
                 ))}
               </GrupoOpcionesEmbudo>
-              {q.length >= 2 && dxRes && dxRes.length === 0 ? (
+              {dxConsulta && dxRes && dxRes.length === 0 ? (
                 <p className="m-1.5 text-subencabezado text-texto-secundario">
-                  Sin resultados en CIE-10. Deja el código para después y escribe el diagnóstico en
-                  el siguiente paso.
+                  Sin resultados en CIE-10. Prueba con otra palabra o con el código (p. ej. S72).
                 </p>
               ) : null}
               {dxError ? (
                 <p className="m-1.5 text-subencabezado text-texto-secundario">
-                  No se pudo buscar ahora. Deja el código para después.
+                  No se pudo buscar ahora. Vuelve a intentarlo o elige uno frecuente.
                 </p>
               ) : null}
             </>
           ),
-          pie: (
-            <Despues
-              onClick={() =>
-                despues((x) => ({
-                  ...x,
-                  dx: null,
-                  lado: null,
-                  complemento: x.complemento.trim() ? x.complemento : deBusqueda,
-                }))
-              }
-            />
-          ),
+          // El código es obligatorio (1137: «el código es obligatorio en todos lados»): ya no hay
+          // «Después»; se avanza al elegir uno.
         };
       }
+      case "operacion":
+        return {
+          seccion: "Cirugía",
+          pregunta: "¿Qué cirugía se le hizo?",
+          ayuda: "Queda registrada como cirugía de urgencia de la guardia en Quirófano.",
+          contenido: (
+            <>
+              {/* El buscador de procedimientos de Quirófano (solo cirugías, jerga del cirujano y
+                  sugerencias), el mismo de «Solicitar cirugía de urgencia». */}
+              <BuscadorProcedimiento
+                buscar={buscarOperacionExterna}
+                codigo={
+                  d.operacion
+                    ? { codigo: d.operacion.cie9, descripcion: d.operacion.descripcion }
+                    : null
+                }
+                texto={d.operacionTexto ?? ""}
+                alCambiar={({ codigo, texto }) =>
+                  cambiar((x) => ({
+                    ...x,
+                    // El nombre OFICIAL del código (1137), no el nombre común de la lista del
+                    // servicio: es el respaldo que se muestra y contra el que se compara el
+                    // complemento.
+                    operacion: codigo
+                      ? { cie9: codigo.codigo, descripcion: nombreDelCatalogo(codigo) }
+                      : null,
+                    operacionTexto: texto,
+                  }))
+                }
+                autoFocus
+              />
+              {/* El aviso es del embudo (el buscador es de Quirófano). Que es obligatorio ya lo dice
+                  la etiqueta del complemento (1136); aquí queda solo lo que la etiqueta no dice. */}
+              {d.operacion &&
+              !operacionOk(d) &&
+              repiteDescripcionOficial(d.operacionTexto, d.operacion.descripcion) ? (
+                <p
+                  className="mx-1.5 text-subencabezado text-texto-secundario"
+                  data-falta="complemento-operacion"
+                >
+                  El complemento no puede ser solo el nombre del código: escribe la cirugía como la
+                  dices tú (técnica, niveles, lado).
+                </p>
+              ) : null}
+            </>
+          ),
+          // El complemento es obligatorio (decisión de Ángel): sin él no se continúa.
+          pie: (
+            <BotonPie id="f-operacion" disabled={!operacionOk(d)} onClick={() => listo()}>
+              Continuar
+            </BotonPie>
+          ),
+        };
+      case "motivoUrg":
+        return {
+          seccion: "Cirugía",
+          pregunta: "¿Por qué fue de urgencia?",
+          contenido: (
+            <>
+              <GrupoOpcionesEmbudo etiqueta="Motivo de la urgencia">
+                {MOTIVOS_URGENCIA.map((m) => (
+                  <OpcionEmbudo
+                    key={m.valor}
+                    tamano="chica"
+                    titulo={m.etiqueta}
+                    seleccionada={d.motivoUrg === m.valor}
+                    onClick={() =>
+                      m.valor === "otro"
+                        ? cambiar((x) => ({ ...x, motivoUrg: "otro" }))
+                        : elegir((x) => ({ ...x, motivoUrg: m.valor, motivoUrgTexto: "" }))
+                    }
+                  />
+                ))}
+              </GrupoOpcionesEmbudo>
+              {d.motivoUrg === "otro" ? (
+                <CampoEmbudo
+                  etiqueta="¿Cuál?"
+                  nombreCampo="motivoUrgTexto"
+                  enfocar
+                  valor={d.motivoUrgTexto ?? ""}
+                  maxLength={120}
+                  placeholder="p. ej. Herida por proyectil"
+                  autoCapitalize="sentences"
+                  enterKeyHint="next"
+                  alEnter={() => (d.motivoUrgTexto ?? "").trim().length >= 3 && listo()}
+                  alCambiar={(v) => cambiar((x) => ({ ...x, motivoUrgTexto: v }))}
+                />
+              ) : null}
+            </>
+          ),
+          pie:
+            d.motivoUrg === "otro" ? (
+              <BotonPie
+                id="f-motivo-urgencia"
+                disabled={(d.motivoUrgTexto ?? "").trim().length < 3}
+                onClick={() => listo()}
+              >
+                Continuar
+              </BotonPie>
+            ) : undefined,
+        };
+      case "ligar": {
+        const lista = ligablesDelProposito(d);
+        const elegida = cirugiaALigar(d);
+        return {
+          seccion: "Consulta externa",
+          pregunta:
+            d.proposito === "posoperado" ? "¿De qué cirugía viene?" : "¿Cuál es su cirugía?",
+          ayuda:
+            d.proposito === "posoperado"
+              ? "Ya está cerrada en Quirófano: se liga y no se captura dos veces."
+              : "Ya está programada en Quirófano: entra «Programado» con su día.",
+          contenido: (
+            <GrupoOpcionesEmbudo etiqueta="Cirugías en Quirófano">
+              {lista.map((c) => (
+                <OpcionEmbudo
+                  key={c.cirugiaId}
+                  data-ligable={c.cirugiaId}
+                  titulo={
+                    formatoProcedimiento(c.procedimiento) || (c.diagnostico.texto ?? "Cirugía")
+                  }
+                  descripcion={[c.programada?.texto, c.cirujano?.nombre]
+                    .filter(Boolean)
+                    .join(" · ")}
+                  icono={d.proposito === "posoperado" ? "tijeras" : "calendario"}
+                  color={d.proposito === "posoperado" ? "morado" : "turquesa"}
+                  seleccionada={elegida?.cirugiaId === c.cirugiaId}
+                  onClick={() => elegir((x) => ({ ...x, ligar: c.cirugiaId }))}
+                />
+              ))}
+              <OpcionEmbudo
+                id="o-ligar-ninguna"
+                titulo="Ninguna de estas"
+                descripcion="Ingresa sin ligar una cirugía"
+                icono="cruz"
+                color="gris"
+                seleccionada={d.ligar === ""}
+                onClick={() => elegir((x) => ({ ...x, ligar: "" }))}
+              />
+            </GrupoOpcionesEmbudo>
+          ),
+          pie: elegida ? (
+            <BotonPie
+              id="f-ligar"
+              onClick={() => listo((x) => ({ ...x, ligar: elegida.cirugiaId }))}
+            >
+              Continuar
+            </BotonPie>
+          ) : undefined,
+        };
+      }
+      case "material":
+        return {
+          seccion: "Protocolo",
+          pregunta: "¿Requiere material de osteosíntesis?",
+          ayuda: "Quirófano lo pide antes de programar. Contesta Sí o No.",
+          contenido: (
+            <GrupoOpcionesEmbudo etiqueta="Material de osteosíntesis">
+              <OpcionEmbudo
+                id="o-material-si"
+                titulo="Sí requiere material"
+                descripcion="Nace el pendiente «Pedir material de osteosíntesis»"
+                icono="clip"
+                color="azul"
+                seleccionada={d.material === "si"}
+                onClick={() => elegir((x) => ({ ...x, material: "si" }))}
+              />
+              <OpcionEmbudo
+                id="o-material-no"
+                titulo="No requiere material"
+                icono="cruz"
+                color="gris"
+                seleccionada={d.material === "no"}
+                onClick={() => elegir((x) => ({ ...x, material: "no" }))}
+              />
+            </GrupoOpcionesEmbudo>
+          ),
+        };
       case "complemento": {
         const vista = formatoDiagnostico({
           cie10: d.dx?.cie10,
@@ -1512,11 +1766,14 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
           pregunta: "Complemento diagnóstico",
           ayuda: d.dx
             ? `${d.dx.cie10} · escribe el diagnóstico como lo maneja el servicio.`
-            : "Sin código por ahora: escribe el diagnóstico como lo maneja el servicio.",
+            : "Escribe el diagnóstico como lo maneja el servicio.",
           contenido: (
             <>
+              {/* La etiqueta lleva el paréntesis común de qué es y por qué es obligatorio
+                  (src/lib/dominio/complemento.ts, el mismo de Quirófano). */}
               <CampoEmbudo
-                etiqueta="Complemento diagnóstico"
+                etiqueta={`Complemento diagnóstico ${EXPLICACION_COMPLEMENTO.cie10}`}
+                etiquetaVisible
                 nombreCampo="complemento"
                 enfocar
                 valor={d.complemento}
@@ -1527,15 +1784,24 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                 alEnter={terminarComplemento}
                 alCambiar={(v) => cambiar((x) => ({ ...x, complemento: v }))}
               />
-              {complementoOk(d) ? (
+              {complementoDxOk(d) ? (
                 <p className="mx-1.5 text-subencabezado text-texto-secundario">
                   En el censo: <span className="text-texto">{vista}</span>
+                </p>
+              ) : complementoOk(d) ? (
+                // La regla de la base (app.exigir_complemento): no solo el nombre del código.
+                <p
+                  className="mx-1.5 text-subencabezado text-texto-secundario"
+                  data-falta="complemento-diagnostico"
+                >
+                  El complemento no puede ser solo el nombre del código: escríbelo con tus palabras
+                  (lado, grado, nivel o clasificación).
                 </p>
               ) : null}
             </>
           ),
           pie: (
-            <BotonPie id="f-ok" disabled={!complementoOk(d)} onClick={terminarComplemento}>
+            <BotonPie id="f-ok" disabled={!complementoDxOk(d)} onClick={terminarComplemento}>
               Continuar
             </BotonPie>
           ),
@@ -1563,6 +1829,9 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
             </GrupoOpcionesEmbudo>
           ),
         };
+      case "imagenLesion":
+      case "imagenResultado":
+        return pantallaEstudio(paso === "imagenLesion" ? "lesion" : "resultado");
       case "servicio":
         return {
           seccion: "Otro servicio",
@@ -1747,20 +2016,31 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
           contenido: (
             <GrupoOpcionesEmbudo etiqueta="Propósito">
               <OpcionEmbudo
-                titulo="Cirugía programada"
-                descripcion="Protocolo y fecha"
+                id="o-proposito-posoperado"
+                titulo="Posoperado"
+                descripcion="Entró programado a quirófano y sube ya operado"
+                icono="tijeras"
+                color="morado"
+                seleccionada={d.proposito === "posoperado"}
+                onClick={() => elegir((x) => ({ ...x, proposito: "posoperado", ligar: undefined }))}
+              />
+              <OpcionEmbudo
+                id="o-proposito-cirugia"
+                titulo="Se interna para operarse"
+                descripcion="Al día siguiente o en fecha próxima"
                 icono="calendario"
                 color="turquesa"
                 seleccionada={d.proposito === "cirugia"}
-                onClick={() => elegir((x) => ({ ...x, proposito: "cirugia" }))}
+                onClick={() => elegir((x) => ({ ...x, proposito: "cirugia", ligar: undefined }))}
               />
               <OpcionEmbudo
-                titulo="Toma de estudios"
-                descripcion="Laboratorios, imagen o valoraciones"
+                id="o-proposito-otra"
+                titulo="Otra razón (no es cirugía)"
+                descripcion="Impregnación antibiótica, toma de un estudio…"
                 icono="radiografia"
                 color="gris"
                 seleccionada={d.proposito === "estudios"}
-                onClick={() => elegir((x) => ({ ...x, proposito: "estudios" }))}
+                onClick={() => elegir((x) => ({ ...x, proposito: "estudios", ligar: undefined }))}
               />
             </GrupoOpcionesEmbudo>
           ),
@@ -2311,6 +2591,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                     hoja={hoja}
                     hayValores={bateriaTieneValores(d.bateria)}
                     alTomar={() => abrirCamara(setHojaTomada)}
+                    alGaleria={() => abrirGaleria((f) => setHojaTomada(f[0]))}
                     alQuitar={() => setHoja(null)}
                   />
                 </>
@@ -2352,10 +2633,9 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
         );
         return {
           seccion: "Estudios",
-          pregunta: proto ? "¿Qué estudios ya tiene?" : "¿Qué estudios de imagen ya tiene?",
-          ayuda: proto
-            ? "Marca lo que ya está hecho. Radiografía, TAC o RM cuentan como imagen de la lesión. Lo que falte del protocolo queda pendiente; de la valoración marcada se anota el resultado."
-            : "De la lesión. Sin protocolo no se crean pendientes.",
+          pregunta: "¿Qué estudios ya tiene?",
+          ayuda:
+            "Marca lo que ya está hecho. Lo que falte del protocolo queda pendiente; de la valoración marcada se anota el resultado.",
           contenido: (
             <>
               <GrupoOpcionesEmbudo etiqueta="Ninguno">
@@ -2368,17 +2648,6 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                   seleccionada={d.estudios !== null && d.estudios.length === 0}
                   onClick={() => elegir((x) => ({ ...x, estudios: [] }))}
                 />
-              </GrupoOpcionesEmbudo>
-              <GrupoOpcionesEmbudo titulo="De la lesión">
-                {ESTUDIOS_LESION.map((o) => (
-                  <CasillaEmbudo
-                    key={o.valor}
-                    id={`o-estudios-${o.valor}`}
-                    titulo={o.titulo}
-                    marcada={marcadas.includes(o.valor)}
-                    onClick={() => alternar(o.valor)}
-                  />
-                ))}
               </GrupoOpcionesEmbudo>
               {proto ? (
                 <GrupoOpcionesEmbudo titulo="Del protocolo">
@@ -2796,7 +3065,12 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
     )
       pre.push("nss", "revisar", "agregado", "nombre");
     if (c.diagnostico.cie10) pre.push("dx");
-    if (complementoOk({ complemento: c.diagnostico.texto ?? "" })) pre.push("complemento");
+    // El complemento que acepta la base (1137): no solo el nombre oficial del código.
+    if (
+      complementoOk({ complemento: c.diagnostico.texto ?? "" }) &&
+      !repiteDescripcionOficial(c.diagnostico.texto, c.diagnostico.descripcion)
+    )
+      pre.push("complemento");
     if (c.lado || !c.diagnostico.admiteLado || ladoDeTexto(c.diagnostico.texto)) pre.push("lado");
     if (c.antecedentes) pre.push("cronicas", "anticoag");
     if (c.paciente.alergias.length || c.paciente.sinAlergiasConocidas) pre.push("alergias");
@@ -2808,6 +3082,135 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
    * (biometría hemática marcada de entrada); «Ya tiene resultados» es lo discreto y abre la captura
    * de siempre. Nunca bloquea: «Pedir Hb posquirúrgica» siempre avanza.
    */
+  /**
+   * «Fotos del estudio de la lesión» y, ya operado, «Resultado posquirúrgico · AP y lateral»
+   * (1129). Obligatorio: con fotos (una proyección basta), sin estudio (con motivo; solo la
+   * lesión), aún no hay (solo el resultado) o no aplica.
+   */
+  function pantallaEstudio(momento: "lesion" | "resultado") {
+    const lesion = momento === "lesion";
+    const est = lesion ? d.estudioLesion : d.estudioResultado;
+    const fotos = lesion ? fotosLesion : fotosResultado;
+    const poner =
+      (v: EstudioCapturado | null) =>
+      (x: DatosEmbudoIngreso): DatosEmbudoIngreso =>
+        lesion ? { ...x, estudioLesion: v } : { ...x, estudioResultado: v };
+    const conFotos = (f: readonly FotoTomada[]): EstudioCapturado | null =>
+      f.length
+        ? { decision: "fotos", vistas: f.map((x) => ({ vista: x.vista, modalidad: x.modalidad })) }
+        : null;
+    const alCambiarFotos = (f: FotoTomada[]) => {
+      if (lesion) setFotosLesion(f);
+      else setFotosResultado(f);
+      // Ya se había contestado con fotos: lo contestado sigue a las fotos.
+      if (est?.decision === "fotos") cambiar(poner(conFotos(f)));
+    };
+    const escribiendoOtro = est?.decision === "sin_estudio" && est.motivo === "otro";
+    return {
+      seccion: lesion ? "Estudio de la lesión" : "Resultado posquirúrgico",
+      pregunta: lesion
+        ? "Fotos del estudio de la lesión"
+        : "Resultado posquirúrgico · AP y lateral",
+      ayuda: lesion
+        ? "Para ingresar hace falta. Toma la foto de la placa o de la pantalla."
+        : "La foto del fluoroscopio o de la placa. Si todavía no hay, queda pendiente en Piso.",
+      contenido: (
+        <div className="flex flex-col gap-4">
+          <RanurasDeEstudio
+            prefijo={momento}
+            fotos={fotos}
+            alCambiar={alCambiarFotos}
+            tipos={lesion ? ["rx", "tac", "rm"] : ["rx"]}
+          />
+          {escribiendoOtro ? (
+            <CampoEmbudo
+              etiqueta="Por qué ingresa sin estudio"
+              etiquetaVisible
+              nombreCampo="motivo-sin-estudio"
+              enfocar
+              valor={est.texto ?? ""}
+              maxLength={MAX_MOTIVO_SIN_ESTUDIO}
+              enterKeyHint="done"
+              alEnter={() => motivoOtroValido(est.texto) && listo()}
+              alCambiar={(v) => cambiar(poner({ ...est, texto: v }))}
+            />
+          ) : est && est.decision !== "fotos" ? (
+            <p className="text-pie text-texto-secundario" data-decision-estudio={momento}>
+              {lineaDeEstudio(est)}
+            </p>
+          ) : null}
+          <button
+            type="button"
+            id={`o-${momento}-no-aplica`}
+            onClick={() => elegir(poner({ decision: "no_aplica" }))}
+            className="inline-flex min-h-11 items-center self-start text-subencabezado text-acento"
+          >
+            {lesion
+              ? "No aplica: la lesión no requiere estudio de imagen"
+              : "No aplica: no requiere radiografía de control"}
+          </button>
+          {lesion ? (
+            <HojaAcciones
+              abierto={hojaSinEstudio}
+              alCerrar={() => setHojaSinEstudio(false)}
+              titulo="¿Ingresa sin estudio?"
+              mensaje="Es excepcional. Queda el pendiente «Radiografía de la lesión», ligado a este ingreso."
+              textoCancelar="Mejor tomo la foto"
+              acciones={MOTIVOS_SIN_ESTUDIO.map((m) => ({
+                etiqueta: m.titulo,
+                alElegir: () => {
+                  setHojaSinEstudio(false);
+                  if (m.clave === "otro")
+                    cambiar(poner({ decision: "sin_estudio", motivo: "otro", texto: "" }));
+                  else elegir(poner({ decision: "sin_estudio", motivo: m.clave }));
+                },
+              }))}
+            />
+          ) : null}
+        </div>
+      ),
+      pie: escribiendoOtro ? (
+        <>
+          <BotonPie variante="despues" id="f-tomar-foto" onClick={() => cambiar(poner(null))}>
+            Tomar foto
+          </BotonPie>
+          <BotonPie id="f-ok" disabled={!motivoOtroValido(est.texto)} onClick={() => listo()}>
+            Listo
+          </BotonPie>
+        </>
+      ) : (
+        <>
+          {lesion ? (
+            <BotonPie
+              variante="despues"
+              id="f-sin-estudio"
+              icono="reloj"
+              onClick={() => !ocupado && setHojaSinEstudio(true)}
+            >
+              Sin estudio
+            </BotonPie>
+          ) : (
+            <BotonPie
+              variante="despues"
+              id="f-en-espera"
+              icono="reloj"
+              onClick={() => elegir(poner({ decision: "en_espera" }))}
+            >
+              Aún no hay
+            </BotonPie>
+          )}
+          <BotonPie
+            id="f-ok"
+            disabled={!fotos.length}
+            onClick={() => listo(poner(conFotos(fotos)))}
+          >
+            Listo
+          </BotonPie>
+        </>
+      ),
+    };
+  }
+
   function pantallaPedirHb() {
     const marcados = d.hbpqPedido ?? PEDIDO_HB_POSQX_FABRICA;
     const alternar = (v: string) =>
@@ -3040,7 +3443,10 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                 clave="Cirugía"
                 valor={
                   cirugia
-                    ? (cirugia.procedimiento ?? "Cirugía registrada")
+                    ? formatoProcedimiento(
+                        { cie9: cirugia.procedimientoCie9, texto: cirugia.procedimiento },
+                        "Cirugía registrada",
+                      )
                     : d.cirugia === "urgencia"
                       ? "De urgencia, sin programar"
                       : "—"
@@ -3053,6 +3459,47 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                 etiqueta={pendiente(!d.cirugia)}
                 onClick={editar("qx")}
               />
+              {urgenciaSinRegistro(d) ? (
+                urgenciaRegistrada(d) ? (
+                  <FilaResumen
+                    id="s-urgencia"
+                    clave="En Quirófano"
+                    valor="Ya registrada: se liga"
+                    detalle={
+                      formatoProcedimiento(
+                        urgenciaRegistrada(d)?.procedimiento ?? { cie9: null, texto: null },
+                      ) || undefined
+                    }
+                    disabled
+                    aria-disabled="true"
+                  />
+                ) : (
+                  <>
+                    <FilaResumen
+                      id="s-operacion"
+                      clave="Operación"
+                      valor={
+                        d.operacion
+                          ? (d.operacionTexto ?? "").trim() || d.operacion.descripcion
+                          : "—"
+                      }
+                      detalle={d.operacion ? `CIE-9 ${d.operacion.cie9}` : undefined}
+                      etiqueta={etiquetaObligatorio(operacionOk(d))}
+                      onClick={editar("operacion")}
+                    />
+                    <FilaResumen
+                      id="s-motivo-urgencia"
+                      clave="Urgencia por"
+                      valor={d.motivoUrg ? nombreMotivo(d.motivoUrg, d.motivoUrgTexto) : "—"}
+                      etiqueta={etiquetaObligatorio(
+                        !!d.motivoUrg &&
+                          (d.motivoUrg !== "otro" || (d.motivoUrgTexto ?? "").trim().length >= 3),
+                      )}
+                      onClick={editar("motivoUrg")}
+                    />
+                  </>
+                )
+              ) : null}
               <FilaResumen
                 id="s-salida"
                 clave="Salida"
@@ -3157,15 +3604,15 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                   })
                 : "—"
             }
-            etiqueta={etiquetaObligatorio(complementoOk(d))}
+            etiqueta={etiquetaObligatorio(complementoDxOk(d))}
             onClick={editar("complemento")}
           />
           <FilaResumen
             id="s-cie"
             clave="Código CIE-10"
-            valor={d.dx?.cie10 ?? "Después"}
-            tono={d.dx ? undefined : "apagado"}
-            etiqueta={pendiente(!d.dx)}
+            valor={d.dx?.cie10 ?? "—"}
+            // Obligatorio en todas las vías (1137).
+            etiqueta={etiquetaObligatorio(!!d.dx)}
             onClick={editar("dx")}
           />
           {d.dx?.admiteLado ? (
@@ -3175,6 +3622,22 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
               valor={d.lado ? ETIQUETA_LADO[d.lado] : "—"}
               etiqueta={etiquetaObligatorio(d.lado !== null)}
               onClick={editar("lado")}
+            />
+          ) : null}
+          <FilaResumen
+            id="s-imagen-lesion"
+            clave="Estudio de la lesión"
+            valor={d.estudioLesion ? lineaDeEstudio(d.estudioLesion) : "—"}
+            etiqueta={etiquetaObligatorio(estudioContestado(d.estudioLesion))}
+            onClick={editar("imagenLesion")}
+          />
+          {d.via === "posquirurgico" ? (
+            <FilaResumen
+              id="s-imagen-resultado"
+              clave="Resultado posquirúrgico"
+              valor={d.estudioResultado ? lineaDeEstudio(d.estudioResultado) : "—"}
+              etiqueta={etiquetaObligatorio(estudioContestado(d.estudioResultado))}
+              onClick={editar("imagenResultado")}
             />
           ) : null}
           {d.via === "otro_servicio" ? (
@@ -3234,14 +3697,14 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
             <FilaResumen
               id="s-proposito"
               clave="Para qué"
-              valor={
-                d.proposito === "cirugia"
-                  ? "Cirugía programada"
-                  : d.proposito === "estudios"
-                    ? "Toma de estudios"
-                    : "—"
+              valor={d.proposito ? TRATAMIENTO_DE_PROPOSITO[d.proposito] : "—"}
+              detalle={
+                cirugiaALigar(d)
+                  ? `Se liga: ${cirugiaALigar(d)?.programada?.texto ?? (formatoProcedimiento(cirugiaALigar(d)?.procedimiento ?? { cie9: null, texto: null }) ||
+                      "su cirugía de Quirófano")}`
+                  : undefined
               }
-              onClick={editar("proposito")}
+              onClick={editar(ligablesDelProposito(d).length ? "ligar" : "proposito")}
             />
           ) : null}
           {d.via !== "otro_servicio" ? (
@@ -3333,15 +3796,33 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                 clave="Protocolo"
                 valor={proto ? "Sí, se va a operar" : "Sin protocolo prequirúrgico"}
                 detalle={
-                  !proto
-                    ? "No se crean pendientes de protocolo"
-                    : d.preq === null
-                      ? "Sugerido; no se confirmó"
-                      : undefined
+                  posoperadoDeExterna(d)
+                    ? "Sube ya operado"
+                    : !proto
+                      ? "No se crean pendientes de protocolo"
+                      : d.preq === null
+                        ? "Sugerido; no se confirmó"
+                        : undefined
                 }
-                onClick={editar("preq")}
+                disabled={posoperadoDeExterna(d)}
+                onClick={posoperadoDeExterna(d) ? undefined : editar("preq")}
               />
             )}
+            {pideMaterial(d) ? (
+              <FilaResumen
+                id="s-material"
+                clave="Material"
+                valor={
+                  d.material === "si"
+                    ? "Sí requiere material"
+                    : d.material === "no"
+                      ? "No requiere material"
+                      : "—"
+                }
+                etiqueta={etiquetaObligatorio(d.material === "si" || d.material === "no")}
+                onClick={editar("material")}
+              />
+            ) : null}
             {proto ? (
               <FilaResumen
                 id="s-labs"
@@ -3351,27 +3832,25 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                 onClick={editar("labs")}
               />
             ) : null}
-            <FilaResumen
-              id="s-estudios"
-              clave={proto ? "Estudios" : "Imagen"}
-              valor={
-                d.estudios === null
-                  ? "—"
-                  : d.estudios.some((x) => x !== "vpo" && x !== "vpa")
-                    ? d.estudios
-                        // Las valoraciones van en su renglón, con su resultado.
-                        .filter((x) => x !== "vpo" && x !== "vpa")
-                        .map(
-                          (x) =>
-                            [...ESTUDIOS_LESION, ...ESTUDIOS_PROTOCOLO].find((y) => y.valor === x)
-                              ?.titulo ?? x,
-                        )
-                        .join(", ")
-                    : "Ninguno todavía"
-              }
-              etiqueta={pendiente(d.estudios === null)}
-              onClick={editar("estudios")}
-            />
+            {proto ? (
+              <FilaResumen
+                id="s-estudios"
+                clave="Estudios"
+                valor={
+                  d.estudios === null
+                    ? "—"
+                    : d.estudios.some((x) => x !== "vpo" && x !== "vpa")
+                      ? d.estudios
+                          // Las valoraciones van en su renglón, con su resultado.
+                          .filter((x) => x !== "vpo" && x !== "vpa")
+                          .map((x) => ESTUDIOS_PROTOCOLO.find((y) => y.valor === x)?.titulo ?? x)
+                          .join(", ")
+                      : "Ninguno todavía"
+                }
+                etiqueta={pendiente(d.estudios === null)}
+                onClick={editar("estudios")}
+              />
+            ) : null}
             {proto ? (
               <>
                 {valoracionesDelIngreso(d, cfg).map((k) => {
@@ -3447,7 +3926,8 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
       )}
     </>
   );
-  const puedeSaltar = obligatoriosOk(d) && paso !== "resumen" && !SIN_IR_AL_RESUMEN.has(paso);
+  const puedeSaltar =
+    obligatoriosSalvoMaterial(d) && paso !== "resumen" && !SIN_IR_AL_RESUMEN.has(paso);
   const titulo = `Ingreso · ${VIAS.find((v) => v.via === d.via)?.titulo ?? ""}`;
 
   return (
@@ -3519,7 +3999,14 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
         ayuda={p.ayuda}
         pie={p.pie}
         posicion={posicion}
-        alIrAlResumen={puedeSaltar ? () => !ocupado && enviar({ tipo: "resumen" }) : undefined}
+        alIrAlResumen={
+          puedeSaltar
+            ? () =>
+                !ocupado &&
+                // Falta el Sí/No del material: primero esa pregunta y, al contestarla, el resumen.
+                enviar(materialOk(d) ? { tipo: "resumen" } : { tipo: "editar", paso: "material" })
+            : undefined
+        }
         resuelto={resuelto}
         alAtras={() => {
           if (ocupado) return;
@@ -3530,7 +4017,42 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
         alCerrado={alCerrado}
         ocupado={enviando}
         superposicion={
-          fallaHoja ? (
+          subiendoEstudio ? (
+            <CapaProceso
+              texto="Guardando las fotos del estudio…"
+              detalle="El paciente ya ingresó."
+              progreso={Math.round(
+                ((subidaLesion.fase === "listo" ? 1 : subidaLesion.progreso) +
+                  (fotosResultado.length && d.estudioResultado?.decision === "fotos"
+                    ? subidaResultado.progreso
+                    : 0)) *
+                  (fotosResultado.length && d.estudioResultado?.decision === "fotos" ? 50 : 100),
+              )}
+            />
+          ) : fallaEstudio ? (
+            <CapaProceso
+              texto="No se guardaron las fotos del estudio"
+              detalle={`El paciente ya ingresó; su pendiente del estudio queda abierto hasta subirlas. ${subidaLesion.error?.texto ?? subidaResultado.error?.texto ?? ""}`}
+              acciones={
+                <>
+                  {subidaLesion.error?.reintentable !== false &&
+                  subidaResultado.error?.reintentable !== false ? (
+                    <Boton variante="vidrio" ancho="completo" onClick={fallaEstudio.reintentar}>
+                      Reintentar las fotos
+                    </Boton>
+                  ) : null}
+                  <Boton
+                    variante="plano"
+                    ancho="completo"
+                    className="text-white"
+                    onClick={fallaEstudio.seguir}
+                  >
+                    Seguir: queda pendiente subirlas
+                  </Boton>
+                </>
+              }
+            />
+          ) : fallaHoja ? (
             <CapaProceso
               texto="No se guardó la foto de la hoja"
               detalle={`El paciente ya ingresó y sus laboratorios quedaron guardados; solo falta la foto. ${subidaHoja.error?.texto ?? ""}`}
@@ -3607,6 +4129,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
       <RecorteDocumento
         foto={hojaTomada}
         titulo="Recortar · Hoja de laboratorio"
+        modoInicial={modoDeRecorte("hoja_laboratorio")}
         ladoSalida={1600}
         alUsar={(r) => {
           setHojaTomada(null);
@@ -3744,8 +4267,8 @@ export function pistaDeNss(d: Pick<DatosEmbudoIngreso, "nss" | "dudosos">): {
         </>
       ),
     };
-  const ok = digitoVerificadorNss(s.slice(0, 10)) === Number(s[10]);
-  return ok
+  // Con el 11.º dígito: la regla de captura (la de Quirófano) lo comprueba.
+  return validarNssCaptura(s).valido
     ? {
         tono: "ok",
         texto: (
@@ -3760,7 +4283,7 @@ export function pistaDeNss(d: Pick<DatosEmbudoIngreso, "nss" | "dudosos">): {
         texto: (
           <>
             <Icono nombre="atencion" tamano={15} />
-            El verificador no coincide; revisa los dígitos o escribe solo 10.
+            {MENSAJE_VERIFICADOR_NSS}
           </>
         ),
       };

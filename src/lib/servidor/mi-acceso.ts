@@ -2,7 +2,8 @@
 
 import { esPinValido, problemaPinNuevo } from "@/lib/acceso/pin";
 import { clienteServidor } from "@/lib/datos/servidor";
-import { prehashPropio } from "@/lib/servidor/privilegiado/pimienta";
+import { PIN_NO_DISPONIBLE } from "@/lib/acceso/configuracion-acceso";
+import { prehashPropio, SIN_CLAVE } from "@/lib/servidor/privilegiado/pimienta";
 
 /**
  * Acciones de «Mi acceso» (0806) y del paso del teléfono del enlace al acceso nuevo (0808). Todas
@@ -31,6 +32,7 @@ export async function cambiarPinConActual(actual: string, nuevo: string): Promis
     prehashPropio(cliente, actual),
     prehashPropio(cliente, nuevo),
   ]);
+  if (pActual === SIN_CLAVE || pNuevo === SIN_CLAVE) return { ok: false, error: PIN_NO_DISPONIBLE };
   if (!pActual || !pNuevo) return { ok: false, error: SIN_SESION };
   const { data, error } = await cliente
     .schema("app")
@@ -56,6 +58,8 @@ export async function cambiarPinConActual(actual: string, nuevo: string): Promis
         ok: false,
         error: "Por seguridad apagamos este PIN. Hubo muchos intentos fallidos. Crea uno nuevo.",
       };
+    case "configuracion":
+      return { ok: false, error: PIN_NO_DISPONIBLE };
     default:
       return { ok: false, error: "No se pudo guardar. Vuelve a intentarlo." };
   }

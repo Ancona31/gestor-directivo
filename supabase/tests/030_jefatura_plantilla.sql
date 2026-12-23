@@ -194,7 +194,7 @@ begin
     select p.nombre_completo into real
       from public.personal p
      where p.id = (app.fn_ingresar_paciente(gen_random_uuid(), 'Paciente Rol ' || i, 'urgencias',
-                     p_nss => lpad((1000000000 + i)::text, 10, '0'), p_agregado => '1M1980OR',
+                     p_diagnostico_cie10 => 'T14.2', p_nss => lpad((1000000000 + i)::text, 10, '0'), p_agregado => '1M1980OR',
                      p_diagnostico_texto => 'Fractura') ->> 'medico_tratante_id')::uuid;
     assert previsto = real, format('vuelta %s: previsto %s, asignado %s', i, previsto, real);
     assert real <> 'Dr. Prueba 1', 'el ausente no recibe pacientes';

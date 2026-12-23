@@ -196,10 +196,11 @@ test("el proveedor entra con nombre, código y PIN, y solo ve /proveedor", async
   await tel.goto(`/h/${hospital}`);
   await expect(tel).toHaveURL(/\/proveedor$/);
 
-  // «Mi acceso»: su PIN y sus equipos, sin foto ni tema; «‹» vuelve a /proveedor.
-  await tel.getByRole("link", { name: /Mi acceso/ }).click();
+  // «Mi cuenta» (antes «Mi acceso»; entrega 2A de la Configuración, la misma pantalla /mi-acceso):
+  // su PIN y sus equipos, sin foto ni tema; «‹» vuelve a /proveedor.
+  await tel.getByRole("link", { name: /Mi cuenta/ }).click();
   await expect(tel).toHaveURL(/\/mi-acceso$/);
-  await expect(tel.getByRole("heading", { name: "Mi acceso" })).toBeVisible();
+  await expect(tel.getByRole("heading", { name: "Mi cuenta" })).toBeVisible();
   await expect(tel.getByText(`Proveedor · ${empresa}`).filter({ visible: true })).toHaveCount(1);
   await expect(tel.getByText("Tema", { exact: true })).toHaveCount(0);
   await expect(tel.getByText(/Agregar foto|Cambiar foto/)).toHaveCount(0);

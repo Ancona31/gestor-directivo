@@ -9,6 +9,7 @@ import {
   motivoSinSupabase,
 } from "./apoyo/supabase";
 import {
+  materialSiLoPide,
   entrarComoResidente,
   estanciaDe,
   irAlCensoTrasIngresar,
@@ -17,8 +18,10 @@ import {
   prepararCirugia,
   prepararRecienIngresado,
   sembrarCensoIngreso,
+  estudioDeImagen,
 } from "./apoyo/censo";
 import { fotoDeHoja, jpegDePdf, pasoRecorte, revisarPdf, usarRecorte } from "./apoyo/recorte";
+import { abrirBloque } from "./apoyo/tarjeta";
 
 /**
  * Laboratorios por batería (docs/decisiones/2026-11-30-prueba-jefe-otro-servicio-labs-programar.md,
@@ -110,6 +113,7 @@ async function hastaElProtocolo(page: Page, nss: string, nombre: string) {
     .getByLabel("Complemento diagnóstico")
     .fill("Fractura de radio distal izquierdo");
   await opcion(page, "Continuar").click();
+  await estudioDeImagen(page, "sin_estudio");
   await opcion(page, /^Espera cama en urgencias/).click();
   await opcion(page, /^Acaba de llegar/).click();
   await opcion(page, /No, ninguna/).click();
@@ -117,6 +121,8 @@ async function hastaElProtocolo(page: Page, nss: string, nombre: string) {
   await opcion(page, /No toma/).click();
   await expect(pregunta(page)).toHaveText("¿Requiere protocolo prequirúrgico?");
   await opcion(page, /^Sí, se va a operar/).click();
+  await expect(pregunta(page)).toHaveText("¿Requiere material de osteosíntesis?");
+  await opcion(page, /^No requiere material/).click();
   await expect(pregunta(page)).toHaveText("¿Ya tiene laboratorios?");
 }
 
@@ -170,6 +176,7 @@ test("ingreso: la batería en una pantalla con la fecha elegida, sin subir los t
   await embudo(page)
     .getByRole("button", { name: /Ir al resumen/ })
     .click();
+  await materialSiLoPide(page);
   await expect(pregunta(page)).toHaveText("Revisa y confirma");
   await expect(embudo(page).locator("#s-labs")).toContainText("Ayer");
   await opcion(page, "Ingresar al censo").click();
@@ -221,6 +228,7 @@ test("ingreso: sin fecha no avanza; «Otra fecha» con hora opcional", async ({ 
   await embudo(page)
     .getByRole("button", { name: /Ir al resumen/ })
     .click();
+  await materialSiLoPide(page);
   await opcion(page, "Ingresar al censo").click();
   await irAlCensoTrasIngresar(page);
   const e = (await estanciaDe(nss, s.unidadId))!.estancias![0];
@@ -247,6 +255,8 @@ test("posquirúrgico: la Hb de control es una batería de un renglón con su fec
   await page.goto("/censo/ingresar?via=posquirurgico");
   await page.waitForLoadState("load");
   await opcion(page, new RegExp(cx.nombre)).click();
+  await estudioDeImagen(page);
+  await estudioDeImagen(page, "en_espera", "resultado");
   await embudo(page).locator('[data-cama="305-A"]').click();
   await opcion(page, /Sí, cirugía mayor/).click();
   await expect(pregunta(page)).toHaveText("Hemoglobina posquirúrgica");
@@ -319,13 +329,9 @@ test("completar protocolo: «Hoy» abre la batería con lo que falta marcado", a
 async function fichaEstudios(page: Page, estanciaId: string, nombre: string) {
   await page.goto(`/censo?paciente=${estanciaId}`);
   await page.waitForLoadState("load");
-  const f = page
-    .getByRole("complementary", { name: nombre })
-    .or(page.getByRole("region", { name: nombre, exact: true }));
+  const f = page.getByRole("dialog", { name: nombre, exact: true });
   await expect(f).toBeVisible({ timeout: 20_000 });
-  const r = f.getByRole("radio", { name: /^Estudios y laboratorios/ });
-  await r.evaluate((x: HTMLInputElement) => x.click());
-  await expect(r).toBeChecked();
+  await abrirBloque(f, "laboratorios");
   await expect(f.locator("[data-baterias]")).toBeVisible();
   return f;
 }
@@ -364,6 +370,10 @@ for (const ancho of [390, 1440] as const) {
     await (
       await elegir
     ).setFiles({ name: "hoja.jpg", mimeType: "image/jpeg", buffer: await fotoDeHoja(page) });
+    // Papel: el recorte abre en la hoja (cuatro puntos), no en el marco de los estudios.
+    await expect(pasoRecorte(page)).toHaveAttribute("data-modo-recorte", "hoja", {
+      timeout: 20_000,
+    });
     await expect(pasoRecorte(page).getByText("Se encontró la hoja.", { exact: false })).toBeVisible(
       {
         timeout: 20_000,

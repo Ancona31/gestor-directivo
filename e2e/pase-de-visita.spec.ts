@@ -26,8 +26,8 @@ import {
 
 /**
  * p2 · Pase de visita (docs/estado/reportes/p2-pase-de-visita.md): una tarjeta por paciente, cama
- * por cama; «Visto ›» deja el registro y avanza; el renglón completa (residente) o asigna (médico
- * de base, jefe); «＋ Pendiente» con el diálogo de la ficha; ida y vuelta al censo con la pastilla;
+ * por cama; «Visto ›» deja el registro y avanza; el renglón completa (residente, jefe y médico de
+ * base: p16 y 1000); el jefe y el médico de base asignan desde el detalle del pendiente; «＋ Pendiente» con el diálogo de la ficha; ida y vuelta al censo con la pastilla;
  * «Continuar en la …» en Resumen de piso; computadora con teclado. Navega dentro de la app sin
  * recargar y vuelve a entrar al pase. Datos ficticios; nada depende de la hora.
  * Con CAPTURAS_P2=1 deja capturas en docs/capturas/p2-pase-de-visita/.
@@ -170,13 +170,18 @@ const vistosDe = (estancia: string) =>
 
 const tarjetaActual = (page: Page) => page.locator("[data-tarjeta-pase][data-actual]:visible");
 
-/** Ni la página ni la tarjeta se desplazan (regla dura de la propuesta, §2.4). */
+/**
+ * La página de atrás no se desplaza (regla dura de la propuesta, §2.4). La tarjeta sí puede
+ * desplazarse por dentro (p16: pestañas fijas arriba y la sección completa debajo).
+ */
 async function sinDesplazar(page: Page) {
   const r = await page.evaluate(() => {
     const t = document.querySelector<HTMLElement>("[data-tarjeta-pase][data-actual]");
     return {
-      pagina: document.scrollingElement!.scrollHeight <= window.innerHeight + 1,
-      tarjeta: t ? t.scrollHeight <= t.clientHeight + 1 : false,
+      pagina:
+        document.scrollingElement!.scrollHeight <= window.innerHeight + 1 ||
+        getComputedStyle(document.documentElement).overflowY === "hidden",
+      tarjeta: t ? getComputedStyle(t).overflowY === "auto" : false,
     };
   });
   expect(r).toEqual({ pagina: true, tarjeta: true });
@@ -217,8 +222,8 @@ test("390 residente: tarjeta sin desplazar, completa, «Visto ›», censo y de 
   await expect(t).toHaveAttribute("data-tarjeta-pase", b.estanciaId, { timeout: 10_000 });
   await expect(pase.locator("[data-cuenta-pase]")).toContainText("2 de 4 · faltan 3 de ver");
 
-  // El renglón: el residente completa («Hecho» de la curación: un toque).
-  await tocar(page, t.getByRole("button", { name: /^Hecho: Curación/ }), true);
+  // El renglón: el residente completa (el círculo de la curación: un toque).
+  await tocar(page, t.getByRole("button", { name: /^Marcar hecho: Curación/ }), true);
   await expect
     .poll(() => psql(`select estado from public.pendientes where id = '${e.curacion}'`))
     .not.toBe("abierto");
@@ -290,7 +295,7 @@ test("390 residente: tarjeta sin desplazar, completa, «Visto ›», censo y de 
   await ctx.close();
 });
 
-test("390 médico de base: abre en «Mis pacientes», asigna y no ve «Sigue igual»", async ({
+test("390 médico de base: abre en «Mis pacientes», completa, asigna desde el detalle y no ve «Sigue igual»", async ({
   browser,
 }) => {
   const e = await escenario();
@@ -308,14 +313,18 @@ test("390 médico de base: abre en «Mis pacientes», asigna y no ve «Sigue igu
   await expect(pase.locator("[data-cuenta-pase]")).toContainText(`1 de ${suyos}`);
   const t = tarjetaActual(page);
   await expect(t).toHaveAttribute("data-tarjeta-pase", a.estanciaId);
-  await expect(t.locator('[data-renglon-accion="asignar"]').first()).toHaveText("Asignar");
-  await expect(t.locator('[data-renglon-accion="resolver"]')).toHaveCount(0);
+  // Completa desde el pase como el jefe y el residente (1000): sin «Asignar» en el renglón.
+  await expect(t.locator('[data-renglon-accion="asignar"]')).toHaveCount(0);
+  await expect(t.locator('[data-renglon-accion="resolver"]').first()).toBeVisible();
   await expect(t.locator("[data-sigue-igual]")).toHaveCount(0);
   await sinDesplazar(page);
   await foto(page, "390-7-medico-de-base");
-  await tocar(page, t.locator('[data-renglon-accion="asignar"]').first(), true);
+  // «Asignar» queda en el detalle del pendiente.
+  await tocar(page, t.getByRole("button", { name: "Ver detalle: Hablar con el familiar" }), true);
+  await tocar(page, page.locator("[data-detalle-pendiente-pase] [data-asignar-detalle]"), true);
   await expect(page.locator("[data-hoja-asignar]")).toBeVisible();
   await page.keyboard.press("Escape");
+  await expect(page.locator("[data-hoja-asignar]")).toBeHidden();
   // Un toque pasa a todo el piso.
   await tocar(page, pase.locator("label").filter({ hasText: "Todo el piso" }), true);
   await expect(pase.locator("[data-cuenta-pase]")).toContainText("1 de 4");
@@ -324,7 +333,7 @@ test("390 médico de base: abre en «Mis pacientes», asigna y no ve «Sigue igu
   await ctx.close();
 });
 
-test("1280 jefe: lista y tarjeta grande con el teclado, asignar, deshacer el visto y la línea del jefe", async ({
+test("1280 jefe: riel y tarjeta grande con el teclado, completa en el pase, asigna desde el detalle, deshacer el visto y la línea del jefe", async ({
   browser,
 }) => {
   const e = await escenario();
@@ -345,12 +354,17 @@ test("1280 jefe: lista y tarjeta grande con el teclado, asignar, deshacer el vis
   let t = tarjetaActual(page);
   await expect(t).toHaveAttribute("data-tarjeta-pase", a.estanciaId, { timeout: 20_000 });
   await expect(page.locator("[data-cama-lista]")).toHaveCount(4);
-  // El jefe asigna: «Asignar» en cada renglón; Enter abre el primero.
-  await expect(t.locator('[data-renglon-accion="asignar"]').first()).toHaveText("Asignar");
+  // El jefe completa desde el pase (p16): sin «Asignar» en el renglón; «Asignar a…» va en el
+  // detalle del pendiente.
+  await expect(t.locator('[data-renglon-accion="asignar"]')).toHaveCount(0);
+  await expect(t.getByRole("button", { name: /^Imprimir: / })).toHaveCount(3);
   await foto(page, "1280-1-mesa-jefe");
-  await page.locator("body").press("Enter");
+  await t.getByRole("button", { name: "Ver detalle: Hablar con el familiar" }).click();
+  const detalle = page.locator("[data-detalle-pendiente-pase]");
+  await expect(detalle).toBeVisible();
+  await detalle.locator("[data-asignar-detalle]").click();
   await expect(page.locator("[data-hoja-asignar]")).toBeVisible();
-  await foto(page, "1280-2-asignar-desde-el-pase");
+  await foto(page, "1280-2-asignar-desde-el-detalle");
   await page.keyboard.press("Escape");
   await expect(page.locator("[data-hoja-asignar]")).toBeHidden();
 
@@ -371,8 +385,10 @@ test("1280 jefe: lista y tarjeta grande con el teclado, asignar, deshacer el vis
   await page.locator("body").press("ArrowDown");
   await page.locator("body").press("v");
   await expect.poll(() => vistosDe(b.estanciaId)).toBe("1");
-  // La lista marca la cama vista.
-  await expect(page.locator(`[data-cama-lista="${b.estanciaId}"]`)).toContainText("visto");
+  // El riel marca la cama vista.
+  await expect(
+    page.locator(`[data-cama-lista="${b.estanciaId}"] [data-marca-visto="mio"]`),
+  ).toBeVisible();
   await foto(page, "1280-3-visto-y-siguiente");
 
   // P: «＋ Pendiente» con el diálogo de la ficha (residente y prioritario del jefe).
@@ -385,25 +401,23 @@ test("1280 jefe: lista y tarjeta grande con el teclado, asignar, deshacer el vis
   // Esc sale a Resumen de piso: la línea del jefe en «Cómo va la guardia».
   await page.locator("body").press("Escape");
   await expect(page).toHaveURL(/\/hoy$/, { timeout: 20_000 });
-  // «Continuar en la X» queda a la vista, fuera de las secciones plegadas (S1).
+  // «Continuar en la X» queda a la vista, fuera de los bloques del tablero.
   await expect(page.locator("[data-continuar-pase]")).toBeVisible();
   await expect(page.locator("[data-seccion] [data-continuar-pase]")).toHaveCount(0);
-  // Plegada, la línea de «Cómo va la guardia» ya dice las mismas cifras que hay adentro.
-  await expect(page.locator('[data-seccion="guardia"] [data-linea]')).toHaveAttribute(
-    "title",
-    /pase 1 de 4 vistos/,
-  );
+  // Tablero (16 dic): la celda «Pase» de «Cómo va la guardia», a la vista, con sus cifras.
   await abrirSeccion(page, "guardia");
-  await expect(page.locator("[data-pase-guardia]:visible")).toContainText(
-    "Pase de hoy: 1 de 4 vistos",
-  );
+  const pase = page.locator("[data-pase-guardia]:visible");
+  await expect(pase.getByRole("link", { name: "Pase de hoy: 1 de 4 vistos" })).toBeVisible();
+  await expect(pase).toContainText("faltan 3");
   await foto(page, "1280-4-linea-del-jefe");
 
   // Y vuelve a entrar al pase por la barra lateral (sin recargar): empieza de nuevo, limpio.
   await page.locator('a[href="/hoy/pase"]:visible').first().click();
   await expect(page).toHaveURL(/\/hoy\/pase/, { timeout: 20_000 });
   await expect(tarjetaActual(page)).toHaveAttribute("data-tarjeta-pase", a.estanciaId);
-  await expect(page.locator(`[data-cama-lista="${b.estanciaId}"]`)).toContainText("visto");
+  await expect(
+    page.locator(`[data-cama-lista="${b.estanciaId}"] [data-marca-visto="mio"]`),
+  ).toBeVisible();
   expect(errores).toEqual([]);
   await ctx.close();
 });
@@ -528,7 +542,7 @@ for (const [ancho, alto] of [
       return {
         bloques: bloques.map(caja),
         pendientes: caja(art.querySelector("[data-bloque-pendientes]")!),
-        ultimo: caja(art.querySelector("[data-bloque-ultimo]")!),
+        pestanas: caja(art.querySelector("[data-pestanas-pase]")!),
         // Ningún bloque quedó más bajo que su contenido (salvo los recortes a propósito).
         encogidos: bloques
           .filter((b) => b.scrollHeight > b.getBoundingClientRect().height + 1)
@@ -557,7 +571,7 @@ for (const [ancho, alto] of [
     expect(medida.pagina, "la página no se desplaza").toBe(true);
     expect(medida.anchoDesborda, "nada se sale a lo ancho").toBe(false);
     expect(medida.encogidos, "ningún bloque encogido").toEqual([]);
-    expect(seCruzan(medida.pendientes, medida.ultimo), "«Pendientes» y «Lo último»").toBe(false);
+    expect(seCruzan(medida.pendientes, medida.pestanas), "Pestañas y «Pendientes»").toBe(false);
     for (let i = 1; i < medida.bloques.length; i++)
       expect(medida.bloques[i].top, `bloque ${i} después del ${i - 1}`).toBeGreaterThanOrEqual(
         medida.bloques[i - 1].bottom - 0.5,
@@ -610,9 +624,8 @@ for (const [ancho, alto] of [
     expect(rt0.y + rt0.height, "y termina sobre «Visto»").toBeLessThanOrEqual(rVisto.y + 0.5);
     expect(rt0.height, "la tarjeta conserva alto útil").toBeGreaterThanOrEqual(120);
 
-    // Si no cabe, la tarjeta se desplaza por dentro (con la rueda o el dedo): al fondo, el último
-    // bloque queda entero dentro de la tarjeta (n2: ya no hay «y N más · abrir ficha»; los
-    // pendientes se desplazan dentro de su recuadro).
+    // Si no cabe, la tarjeta se desplaza por dentro (con la rueda o el dedo): al fondo, el renglón
+    // de agregar queda entero dentro de la tarjeta y las pestañas siguen arriba (p16).
     const sobra = await t.evaluate((art) => art.scrollHeight - art.clientHeight);
     if (sobra > 1) {
       await page.mouse.move(rt0.x + rt0.width / 2, rt0.y + rt0.height / 2);
@@ -620,7 +633,7 @@ for (const [ancho, alto] of [
       await expect.poll(() => t.evaluate((art) => art.scrollTop)).toBeGreaterThan(0);
     }
     await t.evaluate((art) => art.scrollTo({ top: art.scrollHeight, behavior: "instant" }));
-    for (const l of [t.locator("[data-bloque-ultimo]")]) {
+    for (const l of [t.locator("[data-agregar-en-linea]"), t.locator("[data-pestanas-pase]")]) {
       if ((await l.count()) === 0) continue;
       const [rm, rt] = [(await l.boundingBox())!, (await t.boundingBox())!];
       expect(rm.y).toBeGreaterThanOrEqual(rt.y - 0.5);

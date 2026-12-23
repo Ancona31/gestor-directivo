@@ -1,7 +1,8 @@
 /**
  * Diagnóstico del paciente en dos partes (decisión del 30-nov, docs/decisiones/2026-11-30-entrevista-3.md):
  *
- *   · Código CIE-10 del catálogo (opcional al ingresar: "Después" lo deja como pendiente).
+ *   · Código CIE-10 del catálogo (obligatorio al ingresar y al corregir, 1137; los internados de
+ *     antes sin código conservan su pendiente «Anotar código CIE-10»).
  *   · Complemento diagnóstico: texto libre, como lo maneja el servicio (obligatorio).
  *
  * Donde se MUESTRA el diagnóstico (censo, ficha, Hoy en el piso, entrega de guardia, resúmenes,
@@ -71,6 +72,22 @@ export function formatoDiagnostico(d: PartesDiagnostico, sinNada = SIN_DIAGNOSTI
   return cie10 ? `${cie10}${SEPARADOR_DIAGNOSTICO}${conElLado}` : conElLado;
 }
 
+/**
+ * El procedimiento con su código, como el diagnóstico: `CÓDIGO - Complemento` ("81.54 - ATR
+ * derecha"). El texto ya viene resuelto por la base (complemento o, sin él, el nombre oficial del
+ * código: app.procedimiento_de_cirugia, 1137). Sin código: solo el texto; sin texto: el código; sin
+ * nada: `sinNada`.
+ */
+export function formatoProcedimiento(
+  p: { cie9?: string | null; texto?: string | null },
+  sinNada = "",
+): string {
+  const cie9 = limpio(p.cie9);
+  const texto = limpio(p.texto);
+  if (!texto) return cie9 || sinNada;
+  return cie9 ? `${cie9}${SEPARADOR_DIAGNOSTICO}${texto}` : texto;
+}
+
 /** ¿Falta escribir el complemento? (obligatorio; los de antes pueden no tenerlo). */
 export function faltaComplemento(d: PartesDiagnostico): boolean {
   return limpio(d.complemento ?? d.texto) === "";
@@ -83,6 +100,30 @@ export const COMPLEMENTO_MAX = 300;
 export function complementoValido(t: string | null | undefined): boolean {
   const x = limpio(t);
   return x.length >= 3 && x.length <= COMPLEMENTO_MAX;
+}
+
+/** Para comparar textos: sin mayúsculas, acentos ni espacios de sobra. */
+const comparable = (t: string | null | undefined) => sinAcentos(limpio(t)).toLowerCase();
+
+/** ¿El complemento es solo el nombre oficial del código elegido (sin contar mayúsculas ni acentos)? */
+export function repiteDescripcionOficial(
+  texto: string | null | undefined,
+  descripcionOficial: string | null | undefined,
+): boolean {
+  const x = comparable(texto);
+  return x !== "" && x === comparable(descripcionOficial);
+}
+
+/**
+ * Complemento obligatorio de un código (p. ej. el procedimiento CIE-9): la misma regla que el
+ * complemento diagnóstico (3 a 300 letras) y, además, no puede ser solo el nombre oficial del
+ * código: es lo que escribe el médico, no la copia del catálogo.
+ */
+export function complementoDeCodigoValido(
+  texto: string | null | undefined,
+  descripcionOficial: string | null | undefined,
+): boolean {
+  return complementoValido(texto) && !repiteDescripcionOficial(texto, descripcionOficial);
 }
 
 /**

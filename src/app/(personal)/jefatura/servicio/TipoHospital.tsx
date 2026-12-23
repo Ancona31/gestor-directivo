@@ -13,6 +13,7 @@ import {
   type TipoDelServicio,
   type TipoHospital as Tipo,
 } from "@/lib/dominio/tipo-hospital";
+import { CandadoTitular } from "../../configuracion/_comun/candado";
 import { Pregunta } from "../_componentes/Pregunta";
 import { useCambios } from "../_componentes/useCambios";
 import { tipoHospitalAccion } from "./acciones-tipo";
@@ -20,13 +21,17 @@ import { tipoHospitalAccion } from "./acciones-tipo";
 /**
  * Tipo de hospital (Configuración › Servicio; 0205). El jefe lo elige con un toque y de él salen
  * solos el nivel de atención, el juego de indicadores y el umbral de espera de cama en urgencias.
- * Sin elegirlo todo sigue como hoy; un aviso sobrio invita a hacerlo.
+ * Sin elegirlo todo sigue como hoy; un aviso sobrio invita a hacerlo. Solo el jefe titular lo
+ * cambia (1100): el suplente lo ve con candado, sin la hoja de elegir.
  */
 export function TipoHospital({
   actual,
   esperaHoras,
+  titular,
 }: {
   actual: TipoDelServicio;
+  /** El jefe titular (no su suplente): solo él elige el tipo de hospital (1100). */
+  titular: boolean;
   /** Umbral vigente de espera de cama (app.umbral_espera_cama): distinto si el jefe lo ajustó. */
   esperaHoras?: number;
 }) {
@@ -53,9 +58,13 @@ export function TipoHospital({
   return (
     <div className="flex flex-col gap-2">
       {actual.tipo === null ? (
-        <Aviso tono="info" titulo="Elige el tipo de hospital">
+        <Aviso
+          tono="info"
+          titulo={titular ? "Elige el tipo de hospital" : "Falta el tipo de hospital"}
+        >
           De él dependen el nivel de atención, el juego de indicadores y el aviso de espera de cama
           en urgencias. Mientras tanto todo sigue con los valores de hoy.
+          {titular ? null : " Lo elige el jefe titular."}
         </Aviso>
       ) : null}
       {avisos}
@@ -73,7 +82,8 @@ export function TipoHospital({
           titulo="Tipo de hospital"
           valor={actual.tipo ? TIPO_HOSPITAL[actual.tipo].sigla : "Sin elegir"}
           detalle={actual.tipo ? TIPO_HOSPITAL[actual.tipo].nombre : undefined}
-          onClick={() => setAbierta(true)}
+          onClick={titular ? () => setAbierta(true) : undefined}
+          accesorio={titular ? undefined : <CandadoTitular />}
         />
         <FilaLista
           titulo="Nivel de atención"
@@ -103,7 +113,7 @@ export function TipoHospital({
       </Lista>
 
       <Pregunta
-        abierta={abierta}
+        abierta={titular && abierta}
         titulo="Tipo de hospital"
         descripcion="Con un toque se guarda. De aquí salen el nivel, los indicadores y la espera en urgencias."
         definicion={{

@@ -52,7 +52,7 @@ $$;
 create or replace function pg_temp.ingresar(nombre text, nss text, via public.via_ingreso,
   protocolo boolean default null, cama text default null) returns uuid
 language sql as $$
-  select (app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente ' || nombre,
+  select (app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente ' || nombre,
     p_via_ingreso => via, p_nss => nss, p_agregado => '1M1970OR', p_diagnostico_texto => 'Fractura',
     p_requiere_protocolo => protocolo, p_cama => cama) ->> 'estancia_id')::uuid
 $$;
@@ -161,20 +161,20 @@ declare r jsonb;
 begin
   assert pg_temp.error_de($q$select app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(),
     p_nombre_completo => 'Sin Lado', p_via_ingreso => 'urgencias', p_nss => '2000000010', p_agregado => '1M1970OR',
-    p_diagnostico_cie10 => 'S72.0')$q$) like '22023:%lado%';
+    p_diagnostico_cie10 => 'S72.0', p_diagnostico_texto => 'Fractura de prueba')$q$) like '22023:%lado%';
   r := app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Lumbago',
-    p_via_ingreso => 'urgencias', p_nss => '2000000011', p_agregado => '1M1970OR', p_diagnostico_cie10 => 'M54.5');
+    p_via_ingreso => 'urgencias', p_nss => '2000000011', p_agregado => '1M1970OR', p_diagnostico_cie10 => 'M54.5', p_diagnostico_texto => 'Fractura de prueba');
   assert r ->> 'resultado' = 'creada', 'sin lado si el diagnóstico no lo admite';
   r := app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Resumen',
-    p_via_ingreso => 'urgencias', p_nss => '2000000012', p_agregado => '1M1970OR', p_diagnostico_cie10 => 'S82.6',
+    p_via_ingreso => 'urgencias', p_nss => '2000000012', p_agregado => '1M1970OR', p_diagnostico_cie10 => 'S82.6', p_diagnostico_texto => 'Fractura de prueba',
     p_lado => 'bilateral', p_sin_contestar => array['cronicas', 'alergias', 'anticoagulante'],
     p_manejo_inicial => 'Férula posterior', p_tratamiento_requerido => 'Analgesia');
   perform pg_temp.guardar('resumen', (r ->> 'estancia_id')::uuid);
   assert (pg_temp.est('resumen')).lado = 'bilateral' and (pg_temp.est('resumen')).manejo_inicial = 'Férula posterior';
   assert pg_temp.abiertos('resumen') @> array['preguntar_alergias', 'preguntar_anticoagulante', 'preguntar_cronicas'];
-  assert pg_temp.error_de($q$select app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(),
+  assert pg_temp.error_de($q$select app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', p_clave_idempotencia => gen_random_uuid(),
     p_nombre_completo => 'Raro', p_via_ingreso => 'urgencias', p_nss => '2000000013', p_agregado => '1M1970OR',
-    p_diagnostico_texto => 'Fx', p_sin_contestar => array['tipo_sangre'])$q$) like '22023:%';
+    p_diagnostico_texto => 'Fractura de prueba', p_sin_contestar => array['tipo_sangre'])$q$) like '22023:%';
 end $$;
 reset role;
 
@@ -206,10 +206,10 @@ begin
   antes := (select ultimo_orden from public.rol_tratante where servicio_id = '00000000-0000-0000-0000-0000000000b1');
   assert pg_temp.error_de($q$select app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(),
     p_nombre_completo => 'Paciente Operado', p_via_ingreso => 'posquirurgico', p_nss => '3000000001',
-    p_agregado => '1M1960OR', p_diagnostico_cie10 => 'S72.3', p_lado => 'derecho',
+    p_agregado => '1M1960OR', p_diagnostico_cie10 => 'S72.3', p_diagnostico_texto => 'Fractura de prueba', p_lado => 'derecho',
     p_cirugia_id => '00000000-0000-0000-0000-00000000cc02')$q$) like '22023:%no es de este paciente%';
   r := app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente Operado',
-    p_via_ingreso => 'posquirurgico', p_nss => '3000000001', p_agregado => '1M1960OR', p_diagnostico_cie10 => 'S72.3',
+    p_via_ingreso => 'posquirurgico', p_nss => '3000000001', p_agregado => '1M1960OR', p_diagnostico_cie10 => 'S72.3', p_diagnostico_texto => 'Fractura de prueba',
     p_lado => 'derecho', p_cirugia_id => '00000000-0000-0000-0000-00000000cc01', p_requiere_protocolo => true);
   perform pg_temp.guardar('posqx', (r ->> 'estancia_id')::uuid);
   e := pg_temp.est('posqx');
@@ -225,20 +225,20 @@ begin
   -- Suplencia: M2 operó en suplencia de M3 (ausente); el tratante es el titular
   assert pg_temp.error_de($q$select app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(),
     p_nombre_completo => 'Paciente Suplido', p_via_ingreso => 'posquirurgico', p_nss => '3000000002',
-    p_agregado => '1M1960OR', p_diagnostico_cie10 => 'S42.0', p_lado => 'izquierdo',
+    p_agregado => '1M1960OR', p_diagnostico_cie10 => 'S42.0', p_diagnostico_texto => 'Fractura de prueba', p_lado => 'izquierdo',
     p_cirugia_id => '00000000-0000-0000-0000-00000000cc02', p_tratante_suplido => true)$q$) like '22023:%titular%';
   assert pg_temp.error_de($q$select app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(),
     p_nombre_completo => 'Paciente Suplido', p_via_ingreso => 'posquirurgico', p_nss => '3000000002',
-    p_agregado => '1M1960OR', p_diagnostico_cie10 => 'S42.0', p_lado => 'izquierdo',
+    p_agregado => '1M1960OR', p_diagnostico_cie10 => 'S42.0', p_diagnostico_texto => 'Fractura de prueba', p_lado => 'izquierdo',
     p_cirugia_id => '00000000-0000-0000-0000-00000000cc02', p_tratante_suplido => true,
     p_medico_tratante_id => '00000000-0000-0000-0000-000000000102')$q$) like '22023:%distintos%';
   assert pg_temp.error_de($q$select app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(),
     p_nombre_completo => 'Paciente Suplido', p_via_ingreso => 'posquirurgico', p_nss => '3000000002',
-    p_agregado => '1M1960OR', p_diagnostico_cie10 => 'S42.0', p_lado => 'izquierdo',
+    p_agregado => '1M1960OR', p_diagnostico_cie10 => 'S42.0', p_diagnostico_texto => 'Fractura de prueba', p_lado => 'izquierdo',
     p_cirugia_id => '00000000-0000-0000-0000-00000000cc02', p_tratante_suplido => true,
     p_medico_tratante_id => '00000000-0000-0000-0000-000000000104')$q$) like '22023:%activo%', 'titular inactivo';
   r := app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente Suplido',
-    p_via_ingreso => 'posquirurgico', p_nss => '3000000002', p_agregado => '1M1960OR', p_diagnostico_cie10 => 'S42.0',
+    p_via_ingreso => 'posquirurgico', p_nss => '3000000002', p_agregado => '1M1960OR', p_diagnostico_cie10 => 'S42.0', p_diagnostico_texto => 'Fractura de prueba',
     p_lado => 'izquierdo', p_cirugia_id => '00000000-0000-0000-0000-00000000cc02', p_tratante_suplido => true,
     p_medico_tratante_id => '00000000-0000-0000-0000-000000000103');
   perform pg_temp.guardar('suplido', (r ->> 'estancia_id')::uuid);
@@ -246,13 +246,13 @@ begin
   assert e.medico_tratante_id = '00000000-0000-0000-0000-000000000103' and e.suplente_de_id = e.medico_tratante_id
      and e.suplente_cirujano_id = '00000000-0000-0000-0000-000000000102', 'titular ausente, suplido por M2';
   -- Sin registro de cirugía (urgencia sin programar): el cirujano indicado
-  r := app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Sin Registro',
-    p_via_ingreso => 'posquirurgico', p_nss => '3000000003', p_agregado => '1M1960OR', p_diagnostico_texto => 'Fx',
+  r := app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Sin Registro',
+    p_via_ingreso => 'posquirurgico', p_nss => '3000000003', p_agregado => '1M1960OR', p_diagnostico_texto => 'Fractura de prueba',
     p_cirujano_id => '00000000-0000-0000-0000-000000000102');
   assert (r ->> 'medico_tratante_id')::uuid = '00000000-0000-0000-0000-000000000102';
-  assert pg_temp.error_de($q$select app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(),
+  assert pg_temp.error_de($q$select app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', p_clave_idempotencia => gen_random_uuid(),
     p_nombre_completo => 'No Posqx', p_via_ingreso => 'urgencias', p_nss => '3000000004', p_agregado => '1M1960OR',
-    p_diagnostico_texto => 'Fx', p_cirujano_id => '00000000-0000-0000-0000-000000000102')$q$) like '22023:%posquirúrgico%';
+    p_diagnostico_texto => 'Fractura de prueba', p_cirujano_id => '00000000-0000-0000-0000-000000000102')$q$) like '22023:%posquirúrgico%';
   assert (select ultimo_orden from public.rol_tratante where servicio_id = '00000000-0000-0000-0000-0000000000b1')
          is not distinct from antes, 'el rol no avanza con posquirúrgicos';
   -- La lectura muestra la suplencia
@@ -301,7 +301,8 @@ begin
   perform app.fn_capturar_laboratorios(pg_temp.k('urg'), p_tomado_en => now(), p_tsh => 0.3);
   assert pg_temp.claves('urg') = array['tsh_baja'];
   perform app.fn_capturar_laboratorios(pg_temp.k('urg'), p_tomado_en => now(), p_tsh => 1.5, p_hb => 9.5);
-  assert (app.semaforo_prequirurgico(pg_temp.est('urg')) ->> 'color') = 'amarillo' and pg_temp.claves('urg') = array['hb_baja'];
+  -- 0960 (Ángel, 11 dic): la Hb menor de 10 ya no es amarilla: detiene, roja, con su número.
+  assert (app.semaforo_prequirurgico(pg_temp.est('urg')) ->> 'color') = 'rojo' and pg_temp.claves('urg') = array['hb_baja'];
   perform app.fn_capturar_laboratorios(pg_temp.k('urg'), p_tomado_en => now(), p_hb => 12);
   -- Con recomendaciones cuenta como hecha
   perform app.fn_capturar_valoracion(pg_temp.k('urg'), 'vpa', 'apto_con_recomendaciones', p_nota => 'Con monitoreo invasivo');
@@ -400,9 +401,17 @@ begin
   -- Defunción: sin medio
   r := app.fn_egresar_censo(pg_temp.k('suplido'), 'defuncion', p_pendientes => 'no_aplican');
   assert (r ->> 'egresado')::boolean and (pg_temp.est('suplido')).egreso_medio is null;
-  -- Decidir uno por uno fuera del egreso
-  r := app.fn_decidir_pendiente((select id from public.pendientes where estancia_id = pg_temp.k('resumen')
-                                   and tipo = 'preguntar_alergias'), 'hecho');
+  -- Decidir uno por uno fuera del egreso (0970: la pregunta del ingreso ya no se da por hecha, se
+  -- contesta; lo escrito a mano sí).
+  begin
+    perform app.fn_decidir_pendiente((select id from public.pendientes where estancia_id = pg_temp.k('resumen')
+                                        and tipo = 'preguntar_alergias'), 'hecho');
+    raise exception 'debió rechazarse';
+  exception when sqlstate 'P0001' then
+    assert sqlerrm = 'Se cumple al contestar la pregunta', sqlerrm;
+  end;
+  r := app.fn_decidir_pendiente((app.fn_crear_pendiente(pg_temp.k('resumen'), 'otro', 'Llamar a familiar')).id,
+                                'hecho');
   assert r #>> '{pendiente,cierre_decision}' = 'hecho';
 end $$;
 
@@ -424,22 +433,29 @@ declare r public.cirugia_preparacion; h jsonb;
 begin
   r := app.fn_preparar_cirugia('00000000-0000-0000-0000-00000000cc10', app.fecha_merida(app.guardia_desde()) + 1);
   assert (pg_temp.est('urg')).estado = 'programado', 'con fecha: programado';
+  -- p3 (0974): la fecha crea los pendientes reales (sin anticoagulante: tres; 0978) y la casilla los palomea.
+  assert (select count(*) from public.pendientes where estado = 'abierto'
+            and datos #>> '{preparacion,cirugia_id}' = '00000000-0000-0000-0000-00000000cc10') = 3;
   r := app.fn_marcar_preparacion('00000000-0000-0000-0000-00000000cc10', 'ayuno');
-  assert r.ayuno_en is not null and r.ayuno_por = '00000000-0000-0000-0000-0000000000c1';
+  assert exists (select from public.pendientes where datos #>> '{preparacion,tarea}' = 'ayuno'
+                   and datos #>> '{preparacion,cirugia_id}' = '00000000-0000-0000-0000-00000000cc10'
+                   and cierre_decision = 'hecho' and cerrado_por = '00000000-0000-0000-0000-0000000000c1');
   assert pg_temp.error_de($q$select app.fn_marcar_preparacion('00000000-0000-0000-0000-00000000cc10',
-    'suspender_anticoagulante')$q$) like '22023:%anticoagulante%', 'solo si lo toma';
-  r := app.fn_marcar_preparacion('00000000-0000-0000-0000-00000000cc10', 'antibiotico');
-  r := app.fn_marcar_preparacion('00000000-0000-0000-0000-00000000cc10', 'antibiotico', false);
-  assert r.antibiotico_en is null, 'se desmarca';
+    'suspender_anticoagulante')$q$) like '22023:%no aplica%', 'solo si lo toma';
+  r := app.fn_marcar_preparacion('00000000-0000-0000-0000-00000000cc10', 'cruzar_paquetes');
+  r := app.fn_marcar_preparacion('00000000-0000-0000-0000-00000000cc10', 'cruzar_paquetes', false);
+  assert exists (select from public.pendientes where datos #>> '{preparacion,tarea}' = 'cruzar_paquetes'
+                   and datos #>> '{preparacion,cirugia_id}' = '00000000-0000-0000-0000-00000000cc10'
+                   and estado = 'abierto'), 'se desmarca (Deshacer)';
   h := app.hoy_en_el_piso();
   assert jsonb_array_length(h -> 'preparar_manana') = 1
-     and h #> '{preparar_manana,0,tareas}' = '{"ayuno": true, "indicaciones": false, "suspender_anticoagulante": null, "antibiotico": false}'::jsonb,
+     and h #> '{preparar_manana,0,tareas}' = '{"ayuno": true, "preparar_quirofano": false, "cruzar_paquetes": false}'::jsonb,
     h -> 'preparar_manana';
 end $$;
 reset role;
 do $$
 begin
-  assert (select count(*) from auditoria.cambios where tabla = 'public.cirugia_preparacion') >= 3, 'marcas auditadas';
+  assert (select count(*) from auditoria.cambios where tabla = 'public.pendientes') >= 3, 'marcas auditadas';
 end $$;
 
 -- ── 9. Hoy en el piso y entrega de guardia ─────────────────────────────────────

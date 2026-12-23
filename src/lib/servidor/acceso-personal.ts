@@ -2,7 +2,8 @@
 
 import { esPinAnterior, esPinValido, problemaPinNuevo } from "@/lib/acceso/pin";
 import { clienteServidor } from "@/lib/datos/servidor";
-import { prehashEnPiso, prehashPropio } from "@/lib/servidor/privilegiado/pimienta";
+import { PIN_NO_DISPONIBLE } from "@/lib/acceso/configuracion-acceso";
+import { prehashEnPiso, prehashPropio, SIN_CLAVE } from "@/lib/servidor/privilegiado/pimienta";
 
 /**
  * Acciones del acceso del personal que la base verifica por sí sola (PIN con bcrypt, fallos por
@@ -13,7 +14,9 @@ import { prehashEnPiso, prehashPropio } from "@/lib/servidor/privilegiado/pimien
  * «sin PIN» e «incorrecto» responden igual.
  */
 
-export type ResultadoPin = "ok" | "incorrecto" | "pausado" | "apagado" | "terminado" | "error";
+/** «configuracion»: la clave de los PIN del servidor falta o no es con la que se guardó (0824). */
+export type ResultadoPin =
+  "ok" | "incorrecto" | "pausado" | "apagado" | "terminado" | "configuracion" | "error";
 
 export interface RespuestaPin {
   resultado: ResultadoPin;
@@ -42,6 +45,8 @@ function mensaje(r: ResultadoPin, donde: "piso" | "propio", pausadoHasta: string
       return "Por seguridad apagamos este PIN. Hubo muchos intentos fallidos. Crea uno nuevo.";
     case "terminado":
       return "Tu acceso terminó. Si es un error, habla con la jefatura.";
+    case "configuracion":
+      return PIN_NO_DISPONIBLE;
     default:
       return "No se pudo comprobar. Vuelve a intentarlo.";
   }
@@ -52,7 +57,8 @@ function comoResultado(valor: unknown): ResultadoPin {
     valor === "incorrecto" ||
     valor === "pausado" ||
     valor === "apagado" ||
-    valor === "terminado"
+    valor === "terminado" ||
+    valor === "configuracion"
     ? valor
     : "error";
 }
@@ -73,6 +79,7 @@ export async function definirPin(
   if (problema) return { ok: false, error: problema };
   const cliente = await clienteServidor();
   const prehash = await prehashPropio(cliente, pin);
+  if (prehash === SIN_CLAVE) return { ok: false, error: PIN_NO_DISPONIBLE };
   if (!prehash)
     return { ok: false, error: "El PIN se crea desde tu propio teléfono, desbloqueado." };
   const { error } = await cliente.schema("app").rpc("fn_definir_pin", { prehash });
@@ -102,6 +109,7 @@ export async function desbloquearConPin(pin: string): Promise<RespuestaPin> {
   }
   if (!esPinValido(pin)) return { resultado: "incorrecto", mensaje: "El PIN son 6 números." };
   const prehash = await prehashPropio(cliente, pin);
+  if (prehash === SIN_CLAVE) return { resultado: "configuracion", mensaje: PIN_NO_DISPONIBLE };
   if (!prehash) return respuesta("propio", null, true);
   const { data, error } = await cliente.schema("app").rpc("fn_desbloquear_con_pin", { prehash });
   return respuesta("propio", data, error);
@@ -118,6 +126,7 @@ export async function desbloquearPiso(personaId: string, pin: string): Promise<R
   }
   if (!esPinValido(pin)) return { resultado: "incorrecto", mensaje: "El PIN son 6 números." };
   const prehash = await prehashEnPiso(cliente, personaId, pin);
+  if (prehash === SIN_CLAVE) return { resultado: "configuracion", mensaje: PIN_NO_DISPONIBLE };
   if (!prehash) return respuesta("piso", null, true);
   const { data, error } = await cliente
     .schema("app")
@@ -198,6 +207,7 @@ export async function olvideConPasskey(
   if (problema) return { ok: false, error: problema };
   const cliente = await clienteServidor();
   const prehash = await prehashPropio(cliente, pin);
+  if (prehash === SIN_CLAVE) return { ok: false, error: PIN_NO_DISPONIBLE };
   if (!prehash) return { ok: false, error: "El PIN se crea desde tu propio teléfono." };
   const { error } = await cliente.schema("app").rpc("fn_olvide_con_passkey", { prehash });
   if (error)

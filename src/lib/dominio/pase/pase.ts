@@ -8,7 +8,8 @@
 import {
   CATEGORIAS_ESCRITAS,
   CONFIG_CENSO_FABRICA,
-  EMBUDO_DE_PENDIENTE,
+  cirugiaPorCerrar,
+  destinoDePendiente,
   ETIQUETA_DECISION,
   ETIQUETA_PENDIENTE,
   PREGUNTA_DE_PENDIENTE,
@@ -312,24 +313,29 @@ export type RolPase = "jefe" | "medico_base" | "residente" | null;
 /**
  * El botón de un renglón (§2.2 y §2.5). `como`:
  * - "embudo": se resuelve en su pantalla (`ruta`), para todos.
- * - "asignar": el médico de base y el jefe asignan (decisiones 3 y 5 del 3 dic); la hoja es la
- *   de la ficha (`piso.resolver`).
+ * - "asignar": fuera del pase, el médico de base y el jefe asignan primero (decisión 3 del 3 dic;
+ *   completar es su acción secundaria); la hoja es la de la ficha (`piso.resolver`). En el pase
+ *   (`enPase`, p16) los tres completan (decisión de Ángel, 16 dic: «Jefe, médico de base y
+ *   residente deben poder completar pendientes desde el pase. Todo lo pueden hacer.»; la base lo
+ *   permite desde 1000) y «Asignar» queda en el detalle.
  * - "diagnostico": el residente lo resuelve corrigiendo el diagnóstico.
  * - "resolver": el ciclo del pendiente (imprimir, recabar, capturar, contestar, hecho).
  */
 export function accionDeRenglon(
-  x: Pick<PendienteAbierto, "tipo" | "solicitud">,
+  x: Pick<PendienteAbierto, "tipo" | "solicitud"> &
+    Partial<Pick<PendienteAbierto, "origen" | "datos">>,
   rol: RolPase,
   estanciaId: string,
+  o: { enPase?: boolean } = {},
 ): { etiqueta: string; como: "embudo" | "asignar" | "diagnostico" | "resolver"; ruta?: string } {
-  const embudo = EMBUDO_DE_PENDIENTE[x.tipo];
-  if (embudo)
-    return {
-      etiqueta: embudo.etiqueta,
-      como: "embudo",
-      ruta: `/censo/${estanciaId}/${embudo.embudo}`,
-    };
-  if (rol === "jefe" || rol === "medico_base") return { etiqueta: "Asignar", como: "asignar" };
+  const asigna = !o.enPase && (rol === "jefe" || rol === "medico_base");
+  // «Cerrar la cirugía»: el jefe y el médico de base lo asignan como los demás (p2); quien completa
+  // abre el cierre de Quirófano (p1: se cierra haciendo).
+  if (asigna && cirugiaPorCerrar(x)) return { etiqueta: "Asignar", como: "asignar" };
+  // Su embudo o el cierre de Quirófano.
+  const embudo = destinoDePendiente(x, estanciaId);
+  if (embudo) return { etiqueta: embudo.etiqueta, como: "embudo", ruta: embudo.href };
+  if (asigna) return { etiqueta: "Asignar", como: "asignar" };
   if (esPendienteDeDiagnostico(x.tipo)) return { etiqueta: "Corregir", como: "diagnostico" };
   if (PREGUNTA_DE_PENDIENTE[x.tipo]) return { etiqueta: "Contestar", como: "resolver" };
   const tiempo = tiempoDe(x);
@@ -399,6 +405,12 @@ export function resumirFalta(titulo: string, maximo = 2): { texto: string; mas: 
   return { texto: partes.slice(0, maximo).join(", "), mas: partes.length - maximo };
 }
 
+/** «En espera: sin ambulancia» → «Sin ambulancia». */
+function causaEnEspera(texto: string): string {
+  const t = texto.replace(/^En espera:\s*/, "");
+  return t ? t[0].toUpperCase() + t.slice(1) : "En espera";
+}
+
 export function franjaDe(p: PacientePase, ahora: string | Date = new Date()): Franja {
   // El grave manda sobre la pelota: es lo primero que hay que ver en el pase.
   const pelota = p.grave ? null : pelotaDe(p, ahora);
@@ -464,6 +476,15 @@ export function franjaDe(p: PacientePase, ahora: string | Date = new Date()): Fr
         tono: "verde",
         rotulo: "Sigue",
         titulo: paso.texto,
+        detalle: paso.detalle,
+        recomendaciones: null,
+      };
+    case "esperar_salida":
+      // Alta demorada guardada (p20): la causa, y quién la marcó y cuándo.
+      return {
+        tono: "gris",
+        rotulo: "No se ha ido",
+        titulo: causaEnEspera(paso.texto),
         detalle: paso.detalle,
         recomendaciones: null,
       };

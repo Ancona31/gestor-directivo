@@ -1,7 +1,8 @@
 -- Pruebas de 0812 (acceso, dirección del hospital para la hoja de códigos). Dos unidades: A (la
 -- que se prueba) y B (la vecina: su jefe solo ve su propio código; nunca el de A).
 -- · direccion_del_hospital: solo jefe o suplente; el código vigente de la unidad de la sesión (el
---   revocado no), el hospital y el servicio. Sin código vigente: nulo. Un residente: 42501.
+--   revocado no), el hospital y el servicio. Desde 0822 toda unidad tiene el suyo (al azar). Un
+--   residente: 42501.
 begin;
 set constraints all immediate;
 set constraints public.datos_propios deferred;
@@ -37,6 +38,11 @@ insert into public.servicios (id, unidad_id, nombre, clave) values
 insert into public.configuracion_servicio (servicio_id, unidad_id, camas_censables, banderas)
   select id, unidad_id, 4, '{}' from public.servicios
    where id in (pg_temp.u('b1'), pg_temp.u('b2'), pg_temp.u('b3'));
+-- Desde 0822 cada unidad nace con su dirección al azar: aquí se usa una conocida (la prueba
+-- termina con rollback: la guarda «nunca sin dirección» se prueba en 822).
+set constraints privado.codigo_hospital_siempre deferred;
+update privado.codigos_hospital set revocado_en = now()
+ where revocado_en is null and unidad_id in (pg_temp.u('a1'), pg_temp.u('a2'));
 insert into privado.codigos_hospital (unidad_id, codigo, creado_en, revocado_en) values
   (pg_temp.u('a1'), 'hgz-viejo-812', now() - interval '1 day', now() - interval '1 hour'),
   (pg_temp.u('a1'), 'hgz-prueba-812-a', now(), null),
@@ -101,14 +107,15 @@ begin
   assert r.codigo = 'hgz-prueba-812-b' and r.hospital = 'Hospital de prueba B 812';
 end $$;
 
--- ── 4. Unidad sin código: nulo, con su hospital ────────────────────────────────
+-- ── 4. Unidad sin código propio de la prueba: la suya, nacida al azar (0822) ───
 select pg_temp.como(pg_temp.u('f3'));
 do $$
 declare
   r record;
 begin
   select * into r from app.direccion_del_hospital();
-  assert r.codigo is null and r.hospital = 'Hospital de prueba C 812' and r.servicio = 'Cirugía C';
+  assert r.codigo ~ '^[2-9a-hjkmnp-z]{4}-[2-9a-hjkmnp-z]{4}-[2-9a-hjkmnp-z]{4}$', r.codigo;
+  assert r.hospital = 'Hospital de prueba C 812' and r.servicio = 'Cirugía C';
 end $$;
 reset role;
 

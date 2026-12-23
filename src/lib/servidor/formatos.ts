@@ -12,18 +12,27 @@ import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { paredEnZona } from "@/lib/dominio/fechas";
 import {
   ErrorContenido,
+  AVISO_HOJA_QUIRURGICA,
+  conCamposFijos,
+  contenidoInicial,
   esFormato,
+  esFormatoRetirado,
   FICHA_FORMATO,
   folioImpreso,
   normalizarCatalogos,
   normalizarContenido,
   normalizarDatosFormato,
+  pendienteAdmiteFormato,
   type CatalogosFormato,
   type Contenido,
   type DatosFormato,
   type Formato,
+  type PendienteDeFormato,
   type PersonaFormato,
 } from "@/lib/dominio/formatos";
+import { CICLO_DE_SOLICITUD } from "@/lib/dominio/censo";
+import { redaccionDelHilo } from "@/lib/dominio/censo/hilo";
+import { leerHilos } from "@/lib/datos/censo/lectura";
 import { leerDetalleYaHecho, mensajeYaHecho, yaHechoDeHint } from "@/lib/dominio/censo/ya-hecho";
 import { unidadImpresa, type Identidad } from "@/lib/dominio/identidad";
 import { marcaDePie } from "@/lib/marca";
@@ -191,6 +200,18 @@ export async function generarFormato(
   pedido: PedidoFormato,
   ahora = new Date(),
 ): Promise<FormatoImpreso> {
+  // La hoja quirúrgica de Piso se retiró (Q3A): ni nueva, ni en blanco, ni reimpresa.
+  if (pedido.formato && esFormatoRetirado(pedido.formato))
+    throw new ErrorFormato(409, AVISO_HOJA_QUIRURGICA);
+  if (pedido.modo === "reimprimir" && pedido.hojaId) {
+    const { data } = await cliente
+      .from("formatos_emitidos")
+      .select("formato")
+      .eq("id", pedido.hojaId)
+      .maybeSingle();
+    if (data && esFormato(data.formato) && esFormatoRetirado(data.formato))
+      throw new ErrorFormato(409, AVISO_HOJA_QUIRURGICA);
+  }
   const [identidad, catalogos] = await Promise.all([
     identidadImpresa(cliente),
     leerCatalogos(cliente).catch(() => normalizarCatalogos(null)),
@@ -247,6 +268,7 @@ export async function generarFormato(
       if (!fila) throw new ErrorFormato(404, "No se encontró la hoja en tu servicio.");
     }
     if (!esFormato(fila.formato)) throw new ErrorFormato(500, "Hoja con un formato desconocido.");
+    if (esFormatoRetirado(fila.formato)) throw new ErrorFormato(409, AVISO_HOJA_QUIRURGICA);
     formato = fila.formato;
     contenido = normalizarContenido(formato, fila.contenido);
     estanciaId = fila.estancia_id;
@@ -266,6 +288,10 @@ export async function generarFormato(
   }
 
   const datos = await leerDatosFormato(cliente, estanciaId);
+  // Lo fijo del paciente (diagnóstico y procedimiento proyectado; camposFijos) no se toma del
+  // navegador: se pone aquí, antes de dibujar y de emitir. Lo emitido guarda el texto ya resuelto
+  // (la reimpresión usa el guardado, no lo vuelve a calcular).
+  if (!reimpresion) contenido = conCamposFijos(formato, contenido, datos);
 
   if (pedido.modo === "emitir") {
     if (!pedido.clave) throw new ErrorFormato(400, "Falta la clave de la impresión.");
@@ -333,4 +359,202 @@ async function dibujar(
     }),
   );
   return { pdf, archivo, hojas: contarHojasPDF(pdf), folio, id, formato };
+}
+
+/**
+ * El pendiente que originó una hoja, tal como lo usa la captura para marcar lo que ya implica
+ * (`contenidoInicial`): con la sesión de quien llama (la RLS limita al servicio de la sesión) y solo
+ * si es de ese paciente y admite ese formato. De una VPO/VPA viva, la 4-30-200 ya redactada (0462).
+ */
+export async function leerPendienteDeFormato(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+  pendienteId: string,
+  formato: Formato,
+): Promise<PendienteDeFormato | null> {
+  const { data } = await cliente
+    .from("pendientes")
+    .select("id, tipo, descripcion, datos")
+    .eq("id", pendienteId)
+    .eq("estancia_id", estanciaId)
+    .maybeSingle();
+  if (!data || !pendienteAdmiteFormato(data.tipo, formato)) return null;
+  const delHilo =
+    ["vpo", "vpa", "interconsulta", "estudio_gabinete"].includes(data.tipo) &&
+    formato === "servicios"
+      ? redaccionDelHilo(
+          {
+            tipo: data.tipo,
+            descripcion: data.descripcion,
+            datos: (data.datos ?? {}) as Record<string, unknown>,
+          },
+          (await leerHilos(cliente)).nodos.get(data.id),
+        )
+      : null;
+  return {
+    id: data.id,
+    tipo: data.tipo,
+    descripcion: data.descripcion,
+    // Servicio y ámbito de la interconsulta, texto escrito, paquetes de donación (u2).
+    datos: (data.datos ?? {}) as Record<string, unknown>,
+    para: delHilo?.para,
+    motivo: delHilo?.motivo,
+  };
+}
+
+/** Cuántas solicitudes caben en un «Imprimir todas». */
+export const MAX_SOLICITUDES_JUNTAS = 40;
+
+/** Una solicitud de «Imprimir todas»: el pendiente y la clave de su impresión (idempotente). */
+export interface PedidoSolicitudJunta {
+  pendienteId: string;
+  clave: string;
+}
+
+export function normalizarSolicitudesJuntas(crudo: unknown): PedidoSolicitudJunta[] {
+  const o =
+    crudo && typeof crudo === "object" && !Array.isArray(crudo)
+      ? (crudo as Record<string, unknown>)
+      : {};
+  const lista = Array.isArray(o.pendientes) ? o.pendientes : [];
+  const vistos = new Set<string>();
+  const pedidos: PedidoSolicitudJunta[] = [];
+  for (const x of lista) {
+    const r = x && typeof x === "object" ? (x as Record<string, unknown>) : {};
+    const pendienteId = uuid(r.pendienteId);
+    const clave = uuid(r.clave);
+    if (!pendienteId || !clave || vistos.has(pendienteId)) continue;
+    vistos.add(pendienteId);
+    pedidos.push({ pendienteId, clave });
+  }
+  if (!pedidos.length) throw new ErrorFormato(400, "No hay solicitudes que imprimir.");
+  if (pedidos.length > MAX_SOLICITUDES_JUNTAS)
+    throw new ErrorFormato(400, `Hasta ${MAX_SOLICITUDES_JUNTAS} solicitudes a la vez.`);
+  return pedidos;
+}
+
+export interface SolicitudesJuntas {
+  pdf: Buffer;
+  archivo: string;
+  hojas: number;
+  /** Las hojas registradas (formatos_emitidos), en el orden del PDF. */
+  emitidas: { pendienteId: string; id: string; folio: number }[];
+  /** Los pendientes que no se incluyeron (ya no están abiertos o no tienen formato). */
+  omitidas: string[];
+}
+
+/**
+ * «Imprimir todas» (p9; Ángel, 16 dic: «en las solicitudes basta imprimir una por una, pero también
+ * que haya la opción de imprimir todas»): UN PDF con la hoja de cada solicitud pendiente, cada una
+ * con lo que su pendiente ya implica marcado (`contenidoInicial`, lo mismo que abre la captura) y
+ * registrada con su folio (`fn_emitir_formato`, idempotente con su clave). El pendiente NO pasa a
+ * «recabar» aquí: pasa cuando la hoja salió (`fn_marcar_solicitud_impresa`, 0540), como la de una.
+ * Los pendientes se buscan con la sesión de quien pide (la RLS limita al servicio); servicio,
+ * unidad y persona salen de la sesión. Lo que ya no está abierto o no tiene hoja se omite.
+ */
+export async function generarSolicitudesJuntas(
+  cliente: ClienteSupabase,
+  pedidos: readonly PedidoSolicitudJunta[],
+  ahora = new Date(),
+): Promise<SolicitudesJuntas> {
+  const [identidad, catalogos] = await Promise.all([
+    identidadImpresa(cliente),
+    leerCatalogos(cliente).catch(() => normalizarCatalogos(null)),
+  ]);
+  const marca = marcaDePie();
+  const { data: filas, error } = await cliente
+    .from("pendientes")
+    .select("id, tipo, estado, estancia_id, datos")
+    .in(
+      "id",
+      pedidos.map((p) => p.pendienteId),
+    );
+  if (error) throw new ErrorFormato(500, "No se pudieron leer las solicitudes.");
+  const porId = new Map((filas ?? []).map((f) => [f.id, f]));
+  const datosPorEstancia = new Map<string, DatosFormato>();
+  const hojas: HojaFormato[] = [];
+  const emitidas: SolicitudesJuntas["emitidas"] = [];
+  const omitidas: string[] = [];
+
+  for (const pedido of pedidos) {
+    const f = porId.get(pedido.pendienteId);
+    const datosPendiente = (f?.datos ?? {}) as Record<string, unknown>;
+    const elegido =
+      datosPendiente.formato === "referencia" || datosPendiente.formato === "servicios"
+        ? datosPendiente.formato
+        : null;
+    const formato: Formato | null = f
+      ? elegido && pendienteAdmiteFormato(f.tipo, elegido)
+        ? elegido
+        : (CICLO_DE_SOLICITUD[f.tipo]?.formato ?? null)
+      : null;
+    if (!f || f.estado !== "abierto" || !formato || esFormatoRetirado(formato)) {
+      omitidas.push(pedido.pendienteId);
+      continue;
+    }
+    let datos = datosPorEstancia.get(f.estancia_id);
+    if (!datos) {
+      datos = await leerDatosFormato(cliente, f.estancia_id);
+      datosPorEstancia.set(f.estancia_id, datos);
+    }
+    const pendiente = await leerPendienteDeFormato(cliente, f.estancia_id, f.id, formato);
+    let contenido = contenidoInicial(formato, datos, catalogos, pendiente) as Contenido;
+    const { data, error: errorEmitir } = await cliente.schema("app").rpc("fn_emitir_formato", {
+      p_estancia: f.estancia_id,
+      p_formato: formato,
+      p_contenido: contenido as unknown as Json,
+      p_pendiente: f.id,
+      p_clave: pedido.clave,
+      // Pasa a «recabar» cuando la hoja salió (0540), no aquí.
+      p_marcar_solicitud: false,
+    });
+    if (errorEmitir || !data) throw errorDeBase(errorEmitir);
+    const fila = data as unknown as FilaEmitida;
+    if (esFormato(fila.formato)) contenido = normalizarContenido(fila.formato, fila.contenido);
+    emitidas.push({ pendienteId: f.id, id: fila.id, folio: fila.folio });
+    hojas.push({
+      formato,
+      datos,
+      contenido,
+      identidad,
+      pie: {
+        impreso: fechaHora(ahora, datos.zona),
+        quien: quienImprime(datos.quien),
+        folio: folioImpreso(fila.folio),
+        reimpresion: false,
+        vistaPrevia: false,
+        leyenda: LEYENDA_IMPRESO,
+      },
+      blanco: false,
+      marca,
+    });
+  }
+  if (!hojas.length)
+    throw new ErrorFormato(409, "Ya no hay solicitudes por imprimir: se pusieron al día.");
+
+  // Queda en la bitácora de lecturas: quién generó el PDF de cada paciente, cuándo y desde dónde.
+  for (const estanciaId of datosPorEstancia.keys()) {
+    const { error: errorBitacora } = await cliente.schema("app").rpc("registrar_lectura", {
+      objeto_tipo: "formato_impreso",
+      objeto_id: estanciaId,
+      accion: "exportar",
+    });
+    if (errorBitacora)
+      throw new ErrorFormato(500, "No se pudo registrar la impresión. Vuelve a intentarlo.");
+  }
+
+  const pdf = await renderizarPDF(
+    createElement(DocumentoFormatos, {
+      hojas,
+      titulo: "Solicitudes",
+      catalogo: catalogos.laboratorio,
+    }),
+  );
+  return {
+    pdf,
+    archivo: "solicitudes.pdf",
+    hojas: contarHojasPDF(pdf),
+    emitidas,
+    omitidas,
+  };
 }

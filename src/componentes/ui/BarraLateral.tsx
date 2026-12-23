@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useSyncExternalStore, type ReactNode } from "react";
+import { BotonPlegarBarra } from "./BotonPlegarBarra";
 import { clases } from "./clases";
 import { IconoRecuadro } from "./Lista";
 import type { DestinoNavegacion } from "./MarcoApp";
@@ -28,7 +29,8 @@ export function useTeclaMando() {
  * Barra lateral de escritorio y tableta, estilo macOS con Liquid Glass: panel
  * de vidrio flotante separado del borde, secciones con rótulo pequeño, íconos
  * en recuadro de color y atajos de teclado visibles (⌘1…⌘9 o Ctrl+1…9).
- * Filas de 36 px con puntero fino y de 44 px en pantallas táctiles.
+ * Filas de 36 px con puntero fino y de 44 px en pantallas táctiles. Plegable a una tira de íconos
+ * (BotonPlegarBarra; variante `plegada:` de globals.css).
  */
 export function BarraLateral({ nombre, destinos, activo, pie }: PropsBarraLateral) {
   const navegar = useNavegar();
@@ -61,16 +63,27 @@ export function BarraLateral({ nombre, destinos, activo, pie }: PropsBarraLatera
     <nav
       aria-label="Secciones"
       style={{ viewTransitionName: "barra-lateral" }}
-      className="vidrio esquina-continua fixed top-2.5 bottom-2.5 left-2.5 z-30 hidden w-[14.25rem] flex-col rounded-[1.5rem] px-2.5 pt-3.5 pb-2.5 md:flex lg:w-[15.125rem]"
+      data-barra-lateral=""
+      className={clases(
+        "vidrio esquina-continua fixed z-30 hidden w-(--ancho-barra-lateral) flex-col rounded-[1.5rem] px-2.5 pt-3.5 pb-2.5 md:flex",
+        "plegada:px-1.5 plegada:pt-3",
+        "transition-[width,padding] duration-(--duracion-media) ease-(--ease-salida)",
+      )}
     >
-      <p className="texto-sobre-vidrio px-1.5 pt-0.5 pb-1 text-[1.0625rem]/[1.375rem] font-bold tracking-[-0.02em] text-texto">
-        {nombre}
-      </p>
+      <div className="flex items-center gap-2 pl-1.5 plegada:justify-center plegada:pl-0">
+        <p className="texto-sobre-vidrio min-w-0 flex-1 truncate pt-0.5 pb-1 text-[1.0625rem]/[1.375rem] font-bold tracking-[-0.02em] text-texto plegada:sr-only">
+          {nombre}
+        </p>
+        <BotonPlegarBarra className="-my-1 plegada:m-0" />
+      </div>
       <div className="-mx-1 flex min-h-0 flex-1 flex-col overflow-y-auto px-1 pb-1.5 [scrollbar-width:none]">
         {secciones.map((s, k) => (
-          <div key={s.titulo ?? `s${k}`} className="flex flex-col gap-px">
+          <div
+            key={s.titulo ?? `s${k}`}
+            className="flex flex-col gap-px plegada:not-first:mt-2 plegada:not-first:pt-2 plegada:not-first:shadow-[inset_0_0.5px_0_var(--color-separador)]"
+          >
             {s.titulo ? (
-              <p className="texto-sobre-vidrio px-2 pt-3 pb-1 text-[0.6875rem]/[0.8125rem] font-bold tracking-[0.04em] text-texto-secundario uppercase">
+              <p className="plegada:sr-only texto-sobre-vidrio px-2 pt-3 pb-1 text-[0.6875rem]/[0.8125rem] font-bold tracking-[0.04em] text-texto-secundario uppercase">
                 {s.titulo}
               </p>
             ) : null}
@@ -84,10 +97,12 @@ export function BarraLateral({ nombre, destinos, activo, pie }: PropsBarraLatera
                       transicion={d.transicion ?? "pestana"}
                       aria-current={actual ? "page" : undefined}
                       aria-keyshortcuts={n <= 9 ? `Meta+${n} Control+${n}` : undefined}
+                      title={n <= 9 ? `${d.etiqueta} (${mando}${n})` : d.etiqueta}
                       className={clases(
                         // Como .sb-item de las maquetas: 30 px con puntero fino, 44 px táctil.
                         "group flex min-h-toque items-center gap-[9px] rounded-[9px] px-2 py-[3px] text-subencabezado tracking-[-0.01em] [@media(pointer:fine)]:min-h-[30px] [@media(pointer:fine)]:text-[0.8125rem]",
                         "transition-colors duration-(--duracion-instante)",
+                        "plegada:justify-center plegada:gap-0 plegada:px-0",
                         // Elegido: tinte suave del tema con su texto (no un bloque sólido); en el
                         // tema "Actual" y en oscuro, azul.
                         actual
@@ -100,11 +115,11 @@ export function BarraLateral({ nombre, destinos, activo, pie }: PropsBarraLatera
                         color={d.color ?? "azul"}
                         className="size-6! rounded-[7px]! [@media(pointer:fine)]:size-5! [@media(pointer:fine)]:rounded-[6px]! [&_svg]:size-[15px] [@media(pointer:fine)]:[&_svg]:size-3"
                       />
-                      <span className="min-w-0 flex-1 truncate">{d.etiqueta}</span>
+                      <span className="min-w-0 flex-1 truncate plegada:sr-only">{d.etiqueta}</span>
                       {n <= 9 ? (
                         <kbd
                           aria-hidden="true"
-                          className="font-sans text-leyenda font-normal text-texto-secundario tabular-nums"
+                          className="font-sans text-leyenda font-normal text-texto-secundario tabular-nums plegada:hidden"
                         >
                           {mando}
                           {n}
@@ -119,7 +134,8 @@ export function BarraLateral({ nombre, destinos, activo, pie }: PropsBarraLatera
         ))}
       </div>
       {pie ? (
-        <div className="mt-1 px-0.5 pt-2.5 shadow-[inset_0_0.5px_0_var(--color-separador)]">
+        // Plegado, el pie (persona, servicio) no cabe en 60 px: se quita hasta desplegar.
+        <div className="mt-1 px-0.5 pt-2.5 shadow-[inset_0_0.5px_0_var(--color-separador)] plegada:hidden">
           {pie}
         </div>
       ) : null}

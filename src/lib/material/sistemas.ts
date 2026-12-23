@@ -1,20 +1,24 @@
 /**
- * Lógica pura de los sistemas de osteosíntesis y los juegos completos (migraciones 1030–1032):
+ * Lógica pura de los sistemas de osteosíntesis y los juegos completos (migraciones 1310–1312):
  * la forma de lo que devuelven app.sistemas_material, app.sistema_material, app.juegos_material y
- * app.regiones_sistemas_material; el borrador que edita la jefatura (interruptores, principal,
- * complemento, agregar pieza o juego) y lo que se manda a guardar; prefijos CIE-9; regiones. La base
- * vuelve a validar todo; aquí se avisa antes con las mismas reglas.
+ * app.regiones_sistemas_material; el borrador que edita la jefatura (interruptores, «viene puesta» u
+ * opcional, medida fija, agregar pieza o juego) y lo que se manda a guardar; prefijos CIE-9;
+ * regiones. La base vuelve a validar todo; aquí se avisa antes con las mismas reglas.
  *
- * Un sistema NO lleva cantidades, medidas ni proveedor: eso lo escribe quien pide («¿Cuántas vas a
- * ocupar?» y el complemento de medidas). Ángel: «la plantilla no tiene por qué mandar sobre el
- * médico».
+ * Al elegir el sistema entra de golpe todo lo que «viene puesta»; lo opcional queda a un toque. Un
+ * sistema NO lleva cantidades ni proveedor: eso lo dice quien pide (Ángel: «la plantilla no tiene
+ * por qué mandar sobre el médico»). La medida solo se fija cuando define la pieza («2.0 mm» del
+ * clavo Kirschner), y la misma clave puede ir varias veces con distinta medida.
  */
+import { codigoDeSqlstate } from "@/lib/datos/errores";
 import { comparable, limpiarTexto } from "./claves";
+import { medidaConUnidad } from "./rangos";
 
 export const NOMBRE_SISTEMA_MIN = 2;
 export const NOMBRE_SISTEMA_MAX = 40;
 export const NOMBRE_JUEGO_MAX = 60;
 export const REGION_MAX = 40;
+export const MEDIDA_MAX = 20;
 export const PARA_MAX = 120;
 export const RENGLONES_MAX = 80;
 export const CLAVES_JUEGO_MAX = 60;
@@ -41,6 +45,8 @@ export interface ClaveDeJuego {
   clave: string;
   nombreCorto: string;
   tipoClave: string | null;
+  /** Descripción del catálogo (solo en los grupos del contrato). */
+  descripcion?: string;
 }
 
 export interface RenglonPieza {
@@ -49,8 +55,12 @@ export interface RenglonPieza {
   nombreCorto: string;
   /** Tipo de la clave en el catálogo nacional: de ahí salen las sugerencias de llenado. */
   tipoClave: string | null;
-  principal: boolean;
-  complemento: boolean;
+  /** Medida fija («2.0 mm»), solo cuando define la pieza; null: la pone quien pide. */
+  medida: string | null;
+  /** false: viene puesta (entra de golpe al elegir el sistema). */
+  opcional: boolean;
+  /** Descripción del catálogo nacional: de ahí sale el rango de medidas (`rangos.ts`). */
+  descripcion: string;
   nota: string | null;
   excluida: boolean;
 }
@@ -60,8 +70,7 @@ export interface RenglonJuego {
   juegoId: string;
   nombre: string;
   claves: ClaveDeJuego[];
-  principal: boolean;
-  complemento: boolean;
+  opcional: boolean;
   nota: string | null;
 }
 
@@ -130,6 +139,7 @@ export function clavesDeJuegoDe(v: unknown): ClaveDeJuego[] {
       clave: texto(c.clave),
       nombreCorto: texto(c.nombre_corto),
       tipoClave: textoONulo(c.tipo_clave),
+      ...(texto(c.descripcion) ? { descripcion: texto(c.descripcion) } : {}),
     }))
     .filter((c) => c.clave !== "");
 }
@@ -138,8 +148,7 @@ export function renglonesDe(v: unknown): RenglonSistema[] {
   const salida: RenglonSistema[] = [];
   for (const r of objetos(v)) {
     const comun = {
-      principal: r.principal === true,
-      complemento: r.complemento === true,
+      opcional: r.opcional === true,
       nota: textoONulo(r.nota),
     };
     if (r.tipo === "pieza" && texto(r.clave))
@@ -148,6 +157,8 @@ export function renglonesDe(v: unknown): RenglonSistema[] {
         clave: texto(r.clave),
         nombreCorto: texto(r.nombre_corto) || texto(r.clave),
         tipoClave: textoONulo(r.tipo_clave),
+        medida: textoONulo(r.medida),
+        descripcion: texto(r.descripcion),
         excluida: r.excluida === true,
         ...comun,
       });
@@ -330,9 +341,42 @@ export function prefijosCie9Validos(v: unknown): v is string[] {
   );
 }
 
+// ── Nombre y medida de un renglón ────────────────────────────────────────────────────────────────
+/** Como la base (app.medida_material_comparable): «2.0 mm» = «2 mm» = «2,0»; sin medida = "". */
+export function medidaComparable(t: string | null): string {
+  return comparable(t ?? "")
+    .replace(/\s+/g, "")
+    .replaceAll(",", ".")
+    .replace(/(\.\d*?)0+(?!\d)/g, "$1")
+    .replace(/\.(?!\d)/g, "")
+    .replace(/(\d)mm$/, "$1");
+}
+
+/** El rango con que terminan algunos nombres cortos: «Clavillo de Kirschner liso 1.0–2.5 mm». */
+const RANGO_AL_FINAL = /\s+\d+(?:\.\d+)?\s*[–-]\s*\d+(?:\.\d+)?\s*mm$/;
+
+/** Nombre y medida fija por separado; con medida, el nombre ya no repite el rango de la clave. */
+export function partesDeRenglon(r: RenglonSistema): { nombre: string; medida: string | null } {
+  if (r.tipo === "juego") return { nombre: r.nombre, medida: null };
+  const medida = limpiarTexto(r.medida ?? "") || null;
+  return { nombre: medida ? r.nombreCorto.replace(RANGO_AL_FINAL, "") : r.nombreCorto, medida };
+}
+
+/** «Clavillo de Kirschner liso 2.0 mm». */
+export function nombreDeRenglon(r: RenglonSistema): string {
+  const { nombre, medida } = partesDeRenglon(r);
+  return medida ? `${nombre} ${medida}` : nombre;
+}
+
+/** Qué es un renglón: la clave CON su medida, o el juego. Dos iguales no caben en un sistema. */
+export const llaveRenglon = (r: RenglonSistema): string =>
+  r.tipo === "pieza" ? `p:${r.clave}|${medidaComparable(r.medida)}` : `j:${r.juegoId}`;
+
 // ── Borrador del editor ──────────────────────────────────────────────────────────────────────────
 /** Un renglón en el editor: encendido (va en el sistema) o apagado (se quita al guardar). */
 export type RenglonBorrador = RenglonSistema & {
+  /** Identidad en la pantalla: no cambia aunque cambie la medida. */
+  uid: string;
   encendido: boolean;
   /** Agregado en esta edición (se puede quitar del todo antes de guardar). */
   agregado?: boolean;
@@ -349,13 +393,6 @@ export interface BorradorSistema {
   renglones: RenglonBorrador[];
 }
 
-export const llaveRenglon = (r: RenglonSistema): string =>
-  r.tipo === "pieza" ? `p:${r.clave}` : `j:${r.juegoId}`;
-
-export function nombreDeRenglon(r: RenglonSistema): string {
-  return r.tipo === "pieza" ? r.nombreCorto : r.nombre;
-}
-
 export function borradorDe(d: DetalleSistema): BorradorSistema {
   return {
     id: d.id,
@@ -364,8 +401,17 @@ export function borradorDe(d: DetalleSistema): BorradorSistema {
     region: d.region,
     para: d.para ?? "",
     cie9: [...d.cie9Prefijos],
-    renglones: d.renglones.map((r) => ({ ...r, encendido: true })),
+    renglones: conUid(d.renglones),
   };
+}
+
+/** Renglones encendidos de un borrador, cada uno con su identidad. */
+export const conUid = (renglones: readonly RenglonSistema[]): RenglonBorrador[] =>
+  renglones.map((r, i) => ({ ...r, uid: `r${i}`, encendido: true }));
+
+function uidNuevo(b: BorradorSistema): string {
+  const usados = b.renglones.map((r) => /^n(\d+)$/.exec(r.uid)?.[1]).filter((x) => x);
+  return `n${Math.max(0, ...usados.map(Number)) + 1}`;
 }
 
 /** Pieza del catálogo para agregar (lo que da la búsqueda de claves). */
@@ -373,16 +419,18 @@ export interface PiezaDelCatalogo {
   clave: string;
   nombreCorto: string;
   tipoClave?: string | null;
+  descripcion?: string;
 }
 
-export function piezaComoRenglon(p: PiezaDelCatalogo, principal = false): RenglonPieza {
+export function piezaComoRenglon(p: PiezaDelCatalogo): RenglonPieza {
   return {
     tipo: "pieza",
     clave: p.clave,
     nombreCorto: p.nombreCorto,
     tipoClave: p.tipoClave ?? null,
-    principal,
-    complemento: false,
+    medida: null,
+    opcional: false,
+    descripcion: p.descripcion ?? "",
     nota: null,
     excluida: false,
   };
@@ -394,90 +442,160 @@ export function juegoComoRenglon(j: JuegoMaterial): RenglonJuego {
     juegoId: j.id,
     nombre: j.nombre,
     claves: j.claves,
-    principal: false,
-    complemento: false,
+    opcional: false,
     nota: null,
   };
 }
 
-/** Sistema nuevo desde las piezas tocadas en el catálogo: la primera queda como principal. */
-export function borradorNuevo(piezas: readonly PiezaDelCatalogo[]): BorradorSistema {
+/** «Crear sistema»: en blanco. */
+export const borradorVacio = (): BorradorSistema => ({
+  id: null,
+  version: 0,
+  nombre: "",
+  region: "",
+  para: "",
+  cie9: [],
+  renglones: [],
+});
+
+/**
+ * «Duplicar y ajustar»: uno nuevo con todo lo del otro menos el nombre. Un juego desactivado ya no
+ * se ofrece para sistemas nuevos, así que no pasa a la copia.
+ */
+export function copiaDe(b: BorradorSistema, juegos: readonly JuegoMaterial[]): BorradorSistema {
+  const inactivos = new Set(juegos.filter((j) => !j.activo).map((j) => j.id));
   return {
+    ...b,
     id: null,
     version: 0,
     nombre: "",
-    region: "",
-    para: "",
-    cie9: [],
-    renglones: piezas.map((p, i) => ({ ...piezaComoRenglon(p, i === 0), encendido: true })),
+    cie9: [...b.cie9],
+    renglones: conUid(
+      encendidos(b).filter((r) => r.tipo === "pieza" || !inactivos.has(r.juegoId)),
+    ).map((r) => ({ ...r, agregado: undefined })),
   };
 }
 
 const conRenglon = (
   b: BorradorSistema,
-  i: number,
+  uid: string,
   f: (r: RenglonBorrador) => RenglonBorrador,
-): BorradorSistema => ({ ...b, renglones: b.renglones.map((r, j) => (j === i ? f(r) : r)) });
+): BorradorSistema => ({ ...b, renglones: b.renglones.map((r) => (r.uid === uid ? f(r) : r)) });
 
-export function alternarRenglon(b: BorradorSistema, i: number): BorradorSistema {
-  return conRenglon(b, i, (r) => ({ ...r, encendido: !r.encendido }));
+export function alternarRenglon(b: BorradorSistema, uid: string): BorradorSistema {
+  return conRenglon(b, uid, (r) => ({ ...r, encendido: !r.encendido }));
 }
 
-/** Principal sí o no (un principal no es complemento). */
-export function alternarPrincipal(b: BorradorSistema, i: number): BorradorSistema {
-  return conRenglon(b, i, (r) => ({
+/** «Viene puesta» (entra de golpe al elegir el sistema) u «Opcional» (a un toque). */
+export function ponerOpcional(b: BorradorSistema, uid: string, opcional: boolean): BorradorSistema {
+  return conRenglon(b, uid, (r) => ({ ...r, opcional }));
+}
+
+/** La medida fija tal como se teclea; vacía = la pone quien pide. */
+export function ponerMedida(b: BorradorSistema, uid: string, medida: string): BorradorSistema {
+  return conRenglon(b, uid, (r) =>
+    r.tipo === "pieza" ? { ...r, medida: medida.slice(0, MEDIDA_MAX) || null } : r,
+  );
+}
+
+/** Al salir del campo: «2.0» queda «2.0 mm». */
+export function cerrarMedida(b: BorradorSistema, uid: string): BorradorSistema {
+  return conRenglon(b, uid, (r) =>
+    r.tipo === "pieza"
+      ? { ...r, medida: medidaConUnidad(r.medida ?? "", r.descripcion) || null }
+      : r,
+  );
+}
+
+/** La misma pieza en otra medida, justo debajo y con la medida por escribir. */
+export function otraMedida(
+  b: BorradorSistema,
+  uid: string,
+): { borrador: BorradorSistema; uid: string } {
+  const i = b.renglones.findIndex((r) => r.uid === uid);
+  const r = b.renglones[i];
+  if (!r || r.tipo !== "pieza") return { borrador: b, uid };
+  const nuevo: RenglonBorrador = {
     ...r,
-    principal: !r.principal,
-    complemento: r.principal ? r.complemento : false,
-  }));
+    uid: uidNuevo(b),
+    medida: null,
+    nota: null,
+    encendido: true,
+    agregado: true,
+  };
+  return { borrador: { ...b, renglones: b.renglones.toSpliced(i + 1, 0, nuevo) }, uid: nuevo.uid };
 }
 
-/** Complemento opcional sí o no (un complemento no es principal). */
-export function alternarComplemento(b: BorradorSistema, i: number): BorradorSistema {
-  return conRenglon(b, i, (r) => ({
-    ...r,
-    complemento: !r.complemento,
-    principal: r.complemento ? r.principal : false,
-  }));
-}
-
-/** Agrega un renglón; si ya estaba (apagado o no), lo enciende en su lugar. */
+/** Agrega un renglón al final; si ya estaba apagado, lo enciende en su lugar. */
 export function agregarRenglon(b: BorradorSistema, r: RenglonSistema): BorradorSistema {
   const llave = llaveRenglon(r);
-  const i = b.renglones.findIndex((x) => llaveRenglon(x) === llave);
-  if (i >= 0) return conRenglon(b, i, (x) => ({ ...x, encendido: true }));
-  return { ...b, renglones: [...b.renglones, { ...r, encendido: true, agregado: true }] };
+  const ya = b.renglones.find((x) => llaveRenglon(x) === llave);
+  if (ya) return conRenglon(b, ya.uid, (x) => ({ ...x, encendido: true }));
+  return {
+    ...b,
+    renglones: [...b.renglones, { ...r, uid: uidNuevo(b), encendido: true, agregado: true }],
+  };
 }
 
 /** Quita del todo un renglón agregado en esta edición. */
-export function quitarAgregado(b: BorradorSistema, i: number): BorradorSistema {
-  return { ...b, renglones: b.renglones.filter((r, j) => j !== i || !r.agregado) };
+export function quitarAgregado(b: BorradorSistema, uid: string): BorradorSistema {
+  return { ...b, renglones: b.renglones.filter((r) => r.uid !== uid || !r.agregado) };
+}
+
+/** Saca una pieza (en todas sus medidas) o un juego: lo agregado se va; lo guardado se apaga. */
+export function sacarDelSistema(
+  b: BorradorSistema,
+  es: (r: RenglonBorrador) => boolean,
+): BorradorSistema {
+  return {
+    ...b,
+    renglones: b.renglones
+      .filter((r) => !(es(r) && r.agregado))
+      .map((r) => (es(r) ? { ...r, encendido: false } : r)),
+  };
 }
 
 export function encendidos(b: BorradorSistema): RenglonBorrador[] {
   return b.renglones.filter((r) => r.encendido);
 }
 
-/** Lo que recibe app.fn_guardar_sistema_material en p_renglones: los encendidos, en su orden. */
-export function renglonesParaGuardar(b: BorradorSistema): Record<string, unknown>[] {
-  return encendidos(b).map((r) =>
+/** El renglón encendido que repite clave Y medida (o el juego) de otro; null si no hay. */
+export function renglonRepetido(b: BorradorSistema): RenglonBorrador | null {
+  const vistas = new Set<string>();
+  for (const r of encendidos(b)) {
+    const llave = llaveRenglon(r);
+    if (vistas.has(llave)) return r;
+    vistas.add(llave);
+  }
+  return null;
+}
+
+/** «Clavillo de Kirschner liso está repetida: ponle otra medida.» */
+export function avisoDeRepetido(b: BorradorSistema): string | null {
+  const r = renglonRepetido(b);
+  if (!r) return null;
+  return r.tipo === "juego"
+    ? `${r.nombre} está dos veces: quita uno.`
+    : `${nombreDeRenglon(r)} está repetida: ponle otra medida.`;
+}
+
+/** Lo que recibe app.fn_guardar_sistema_material en p_renglones, en su orden. */
+export function renglonesDeBase(renglones: readonly RenglonSistema[]): Record<string, unknown>[] {
+  return renglones.map((r) =>
     r.tipo === "pieza"
       ? {
           tipo: "pieza",
           clave: r.clave,
-          principal: r.principal,
-          complemento: r.complemento,
+          medida: medidaConUnidad(r.medida ?? "", r.descripcion) || null,
+          opcional: r.opcional,
           nota: r.nota,
         }
-      : {
-          tipo: "juego",
-          juego_id: r.juegoId,
-          principal: r.principal,
-          complemento: r.complemento,
-          nota: r.nota,
-        },
+      : { tipo: "juego", juego_id: r.juegoId, opcional: r.opcional, nota: r.nota },
   );
 }
+
+/** Los encendidos, listos para guardar. */
+export const renglonesParaGuardar = (b: BorradorSistema) => renglonesDeBase(encendidos(b));
 
 /** Firma del estado que importa al guardar (para saber si hay cambios). */
 export function firmaBorrador(b: BorradorSistema): string {
@@ -516,27 +634,29 @@ export function erroresDeBorrador(
   const on = encendidos(b);
   if (!on.length) e.renglones = "Prende al menos una pieza o un juego.";
   else if (on.length > RENGLONES_MAX) e.renglones = `Caben hasta ${RENGLONES_MAX} renglones.`;
-  else if (!on.some((r) => r.principal))
-    e.renglones = "Marca al menos una pieza como principal (el implante que define el sistema).";
+  else if (renglonRepetido(b)) e.renglones = avisoDeRepetido(b)!;
+  else if (on.every((r) => r.opcional))
+    e.renglones = "Al menos una pieza o un juego tiene que venir puesto.";
   return e;
 }
 
 export const sinErrores = (e: ErroresBorrador) => Object.keys(e).length === 0;
 
-/** La forma del cambio que llega a la acción de servidor (se revisa otra vez allá). */
+/** La forma de los renglones que llegan al caso de uso (la base los vuelve a revisar). */
 export function renglonesValidos(v: unknown): v is Record<string, unknown>[] {
   if (!Array.isArray(v) || v.length === 0 || v.length > RENGLONES_MAX) return false;
-  return v.every(
-    (r) =>
-      typeof r === "object" &&
-      r !== null &&
-      (((r as Record<string, unknown>).tipo === "pieza" &&
-        typeof (r as Record<string, unknown>).clave === "string") ||
-        ((r as Record<string, unknown>).tipo === "juego" &&
-          typeof (r as Record<string, unknown>).juego_id === "string")) &&
-      typeof (r as Record<string, unknown>).principal === "boolean" &&
-      typeof (r as Record<string, unknown>).complemento === "boolean",
-  );
+  return v.every((x) => {
+    if (typeof x !== "object" || x === null) return false;
+    const r = x as Record<string, unknown>;
+    const medida = r.medida ?? null;
+    return (
+      typeof r.opcional === "boolean" &&
+      ((r.tipo === "pieza" &&
+        typeof r.clave === "string" &&
+        (medida === null || (typeof medida === "string" && medida.length <= MEDIDA_MAX))) ||
+        (r.tipo === "juego" && typeof r.juego_id === "string" && medida === null))
+    );
+  });
 }
 
 // ── Vista previa: lo que llena quien pide ────────────────────────────────────────────────────────
@@ -545,34 +665,30 @@ export interface LlenadoPieza {
   cuantas: number | null;
   /** Complemento de medidas: vacío de inicio. */
   complemento: string;
-  /** Los complementos opcionales llegan apagados al pedido. */
-  pedir: boolean;
 }
 
-export function llenadoInicial(r: RenglonSistema): LlenadoPieza {
-  return { cuantas: null, complemento: "", pedir: !r.complemento };
-}
+export const LLENADO_VACIO: LlenadoPieza = { cuantas: null, complemento: "" };
 
 /** El renglón como lo lee el proveedor («Placa DCP 3.5 · 5, 6 y 7 orificios · se usará 1»). */
 export function lineaDelProveedor(r: RenglonSistema, l: LlenadoPieza): string {
   if (r.tipo === "juego") return r.nombre;
-  const partes = [r.nombreCorto];
+  const partes = [nombreDeRenglon(r)];
   if (l.complemento.trim()) partes.push(limpiarTexto(l.complemento));
   if (l.cuantas) partes.push(`${l.cuantas === 1 ? "se usará" : "se usarán"} ${l.cuantas}`);
   return partes.join(" · ");
 }
 
-/** Errores de la base, en llano (42501 permiso, 22023 datos, 40001 choque). */
+/** Errores de la base, en llano. */
 export function mensajeDeErrorSistemas(
   error: { code?: string; message?: string },
   que: "sistema" | "juego" = "sistema",
 ): string {
-  switch (error.code) {
-    case "42501":
+  switch (codigoDeSqlstate(error.code)) {
+    case "sin_permiso":
       return "Solo el jefe del servicio o su suplente cambian los sistemas. Si lo eres, vuelve a entrar.";
-    case "40001":
+    case "conflicto_version":
       return `Alguien cambió este ${que} al mismo tiempo. Se recargó: revisa y vuelve a intentarlo.`;
-    case "22023":
+    case "dato_invalido":
       return error.message ? `${error.message.replace(/\.$/, "")}.` : "Revisa los datos.";
     default:
       return "No se pudo guardar. Vuelve a intentarlo.";

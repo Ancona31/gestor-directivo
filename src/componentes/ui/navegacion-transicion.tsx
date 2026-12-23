@@ -18,6 +18,7 @@ import {
   modoNavegacion,
   type ModoNavegacion,
 } from "./navegacion-modo";
+import type { TipoTransicion } from "@/lib/navegacion/destino";
 
 /**
  * Transiciones de navegación. Regla (docs/estado/reportes/f1-navegacion-webkit.md): NADA en el
@@ -38,7 +39,7 @@ import {
  *   (CAPTURA_LENTA_MS, se recuerda por dispositivo) y en navegadores sin "types".
  * - "directa": movimiento reducido o nivel Mínimo: sin animación, como antes.
  */
-export type TipoTransicion = "pestana" | "avanzar" | "volver" | "presentar" | "despedir";
+export type { TipoTransicion };
 
 /** Transición en curso esperando a que la ruta cambie (el `update` de la View Transition). */
 let resolverPendiente: (() => void) | null = null;

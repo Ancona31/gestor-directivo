@@ -3,7 +3,8 @@
 import { refresh } from "next/cache";
 import { formatearCodigo, type TipoCodigo } from "@/lib/acceso/codigos";
 import { clienteServidor } from "@/lib/datos/servidor";
-import { codigosParaJefatura } from "@/lib/servidor/privilegiado/pimienta";
+import { CODIGO_SIN_CLAVE } from "@/lib/acceso/configuracion-acceso";
+import { codigosParaJefatura, SIN_CLAVE } from "@/lib/servidor/privilegiado/pimienta";
 
 /**
  * Códigos de un solo uso que da la jefatura (0805; docs/especificacion/acceso.md §3 y §4.5): el
@@ -34,6 +35,7 @@ async function crear(personaId: string, tipo: TipoCodigo): Promise<ResultadoCodi
   const cliente = await clienteServidor();
   for (let intento = 0; intento < INTENTOS_23505; intento++) {
     const codigos = await codigosParaJefatura(cliente);
+    if (codigos === SIN_CLAVE) return { ok: false, error: CODIGO_SIN_CLAVE };
     if (!codigos) return { ok: false, error: SIN_JEFATURA };
     const [{ codigo, huella }] = codigos;
     const args = { p_persona: personaId, p_huella: huella };
@@ -105,6 +107,7 @@ export async function agregarPersonas(
   const cliente = await clienteServidor();
   for (let intento = 0; intento < INTENTOS_23505; intento++) {
     const codigos = await codigosParaJefatura(cliente, limpios.length);
+    if (codigos === SIN_CLAVE) return { ok: false, error: CODIGO_SIN_CLAVE };
     if (!codigos) return { ok: false, error: SIN_JEFATURA };
     const { data, error } = await cliente.schema("app").rpc("fn_agregar_personas", {
       p_nombres: limpios,

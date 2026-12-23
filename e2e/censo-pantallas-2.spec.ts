@@ -37,6 +37,7 @@ async function servicio(nombres = ["Paciente Prueba R2 Uno"]) {
   const estancias: string[] = [];
   for (const [i, nombre] of nombres.entries()) {
     const { data, error } = await dispositivo.schema("app").rpc("fn_ingresar_paciente", {
+      p_diagnostico_cie10: "T14.2",
       p_clave_idempotencia: crypto.randomUUID(),
       p_nombre_completo: nombre,
       p_via_ingreso: "urgencias",
@@ -78,13 +79,13 @@ async function abrirFicha(page: Page, nombre: string) {
     .locator("tr[data-clave]", { hasText: nombre })
     .locator('td[data-columna="edad"]')
     .click();
-  const ficha = page.getByRole("complementary", { name: nombre });
+  const ficha = page.getByRole("dialog", { name: nombre, exact: true });
   await expect(ficha).toBeVisible();
   return ficha;
 }
 
 async function abrirMas(ficha: ReturnType<Page["getByRole"]>) {
-  const mas = ficha.getByRole("button", { name: /^Más/ });
+  const mas = ficha.getByRole("button", { name: "Abrir todo" });
   if ((await mas.getAttribute("aria-expanded")) !== "true") await mas.click();
 }
 

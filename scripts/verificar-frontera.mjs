@@ -41,6 +41,10 @@ export const LISTA_BLANCA = [
   // Lector de cartilla (Gemini, solo desde el servidor: src/lib/cartilla/gemini.ts). AUDITORIA
   // H-29 y plan maestro (IA: Google Gemini). Solo la foto que toma el usuario; nada del IMSS.
   "generativelanguage.googleapis.com",
+  // Sugerencias del buscador de procedimientos de Quirófano (Claude, solo desde el servidor:
+  // src/lib/servidor/quirofano/sugerencias-procedimiento.ts). Solo el texto del buscador y códigos
+  // del catálogo CIE-9; nada del paciente ni del IMSS.
+  "api.anthropic.com",
   "www.w3.org", // espacios de nombres de SVG/XML, no son peticiones
   // Lector de Excel del contrato (SheetJS CE, versión fija y huella de integridad: material de
   // osteosíntesis, etapa 4, src/lib/material/sheetjs.ts). Solo se DESCARGA el lector; el Excel se

@@ -2,8 +2,8 @@
 -- imprimir su hoja (folio, quién, cuándo) o con «Ya la entregué sin imprimir»; el MISMO pendiente pasa a
 -- «recabar» (fila intacta, nacio_en intacto) y se cierra con su captura o «Ya está»; «Deshacer»
 -- regresa al tiempo anterior y el reabierto hereda la solicitud; la cadena de laboratorios ya no abre
--- «¿Ya se tomaron?»; «Otro» («Pendiente simple» desde 0565) se cierra con o sin nota, o con foto; médicos de base no completan (ni por la
--- base) pero asignan; el jefe asigna y dirige; la unidad vecina no ve ni toca nada. Sin hora fija.
+-- «¿Ya se tomaron?»; «Otro» («Pendiente simple» desde 0565) se cierra con o sin nota, o con foto; médicos de base completan (1000; antes
+-- no) y asignan; el jefe asigna y dirige; la unidad vecina no ve ni toca nada. Sin hora fija.
 begin;
 set constraints all immediate;
 set constraints public.datos_propios deferred;
@@ -26,7 +26,7 @@ create or replace function pg_temp.guardar(n text, v uuid) returns uuid
 language sql as $$ insert into k values (n, v) on conflict (nombre) do update set id = excluded.id returning id $$;
 create or replace function pg_temp.ingresar(nombre text, nss text) returns uuid
 language sql as $$
-  select (app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente ' || nombre,
+  select (app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente ' || nombre,
     p_via_ingreso => 'urgencias', p_nss => nss, p_agregado => '1M1990OR',
     p_diagnostico_texto => 'Fractura de prueba') ->> 'estancia_id')::uuid
 $$;
@@ -277,7 +277,7 @@ begin
   assert (app.fn_resolver_pendiente(pg_temp.k('o2')) #>> '{pendiente,estado}') = 'resuelto', 'con foto, igual';
 end $$;
 
--- ── 5. Médico de base: no completa (ni por la base); sí agrega y asigna ───────────
+-- ── 5. Médico de base: completa (1000; antes no), agrega y asigna ─────────────────
 select pg_temp.como('00000000-0000-0000-0000-0000000401d3');
 do $$
 declare
@@ -287,13 +287,12 @@ declare
   r jsonb;
 begin
   perform pg_temp.guardar('ecg', p);
-  assert pg_temp.error_de(format('select app.fn_resolver_pendiente(%L)', p)) like '42501:%médicos de base%';
-  assert pg_temp.error_de(format('select app.fn_decidir_pendiente(%L, %L, %L)', p, 'no_aplica', 'Ya no aplica'))
-    like '42501:%';
-  assert pg_temp.error_de(format('select app.fn_pendiente_solicitar(%L)', p)) like '42501:%';
-  assert pg_temp.error_de(format($q$select app.fn_emitir_formato(%L, 'servicios', '{"para": "Cardiología"}', %L, %L)$q$,
-                                 e, p, gen_random_uuid())) like '42501:%', 'ni imprime ligado al pendiente';
-  -- Sin pendiente sí imprime (Formatos de la ficha).
+  -- Completa como el residente (1000): un pendiente simple se da por hecho a su nombre.
+  c := (app.fn_pedir_pendiente(e, 'otro', 'Hablar con la familia') ->> 'pendiente_id')::uuid;
+  r := app.fn_resolver_pendiente(c);
+  assert r #>> '{pendiente,estado}' = 'resuelto', r::text;
+  assert (pg_temp.p(c)).cerrado_por = '00000000-0000-0000-0000-0000000401c3';
+  -- Sin pendiente imprime (Formatos de la ficha).
   assert (app.fn_emitir_formato(e, 'servicios', '{"para": "Cardiología"}', null, gen_random_uuid())).id is not null;
   assert (pg_temp.sol(p)).id is null and (pg_temp.p(p)).estado = 'abierto';
   -- Asigna a un residente (y lo cambia); no a un médico de base ni a la vecina.

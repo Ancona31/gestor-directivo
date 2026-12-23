@@ -1,6 +1,6 @@
-// Los prefijos CIE-9 de los sistemas sugeridos (migración 1033) salen de
+// Los prefijos CIE-9 de los sistemas sugeridos (migración 1313) salen de
 // docs/referencias/catalogo-nacional/sistemas-cie9.csv con scripts/material/generar-cie9.mjs: el CSV
-// debe tener la forma acordada y los mismos 140 sistemas de sistemas-sugeridos.csv, y la migración
+// debe tener la forma acordada y los mismos 141 sistemas de sistemas-sugeridos.csv, y la migración
 // del repo debe ser exactamente lo que genera el guion.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
@@ -34,10 +34,10 @@ describe("operaciones (CIE-9) de los sistemas sugeridos", () => {
     }
   });
 
-  it("trae los mismos 140 sistemas que sistemas-sugeridos.csv, sin repetir", () => {
+  it("trae los mismos 141 sistemas que sistemas-sugeridos.csv, sin repetir", () => {
     const nombres = [...new Set(leerCsv(sugeridos).map((f) => f.sistema))];
     const filas = cie9DeCsv(cie9, sugeridos);
-    expect(nombres).toHaveLength(140);
+    expect(nombres).toHaveLength(141);
     expect(filas.map((f) => f.sistema)).toEqual(nombres);
     expect(filas.filter((f) => f.revisar)).toHaveLength(20);
   });
@@ -50,7 +50,7 @@ describe("operaciones (CIE-9) de los sistemas sugeridos", () => {
     expect(de("TLIF")).toContain("81.08");
   });
 
-  it("la migración 1033 del repo coincide con lo que genera el guion", () => {
+  it("la migración 1313 del repo coincide con lo que genera el guion", () => {
     const generada = generarDesdeRepo();
     expect(readFileSync(SALIDA, "utf8")).toBe(generada);
     expect(generarDesdeRepo()).toBe(generada);
@@ -62,8 +62,8 @@ describe("operaciones (CIE-9) de los sistemas sugeridos", () => {
   it("se detiene ante datos rotos", () => {
     const enc = "sistema,cie9_prefijos,nota,revisar\n";
     const sug =
-      "sistema,region,para,tipo_renglon,clave,juego,nombre_pieza,principal,seguro,nota\n" +
-      "Placa d'Ángel,mano,uso,pieza,060.000.0002,,Placa,sí,sí,\n";
+      "sistema,region,para,tipo_renglon,clave,juego,nombre_pieza,medida,opcional,seguro,nota\n" +
+      "Placa d'Ángel,mano,uso,pieza,060.000.0002,,Placa,,no,sí,\n";
     const ok = enc + "Placa d'Ángel,79.33|79.13,Nota,no\n";
     expect(generarMigracion(ok, sug)).toContain("('Placa d''Ángel', '{79.33,79.13}'::text[])");
     expect(() => generarMigracion(enc + "Placa d'Ángel,793,Nota,no\n", sug)).toThrow(/forma/);

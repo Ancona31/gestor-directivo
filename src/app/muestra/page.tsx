@@ -16,6 +16,7 @@ import {
   DemoAmbientes,
   DemoEscritorio,
   DemoAlertas,
+  DemoBuscadorOperacion,
   DemoBotones,
   DemoBurbujas,
   DemoCampos,
@@ -190,6 +191,14 @@ export default function Muestra() {
 
           <Seccion id="campos" titulo="Campos">
             <DemoCampos />
+          </Seccion>
+
+          <Seccion
+            id="buscador-operacion"
+            titulo="Buscador de operaciones"
+            descripcion="Con sugerencias: llegan arriba, sin mover lo que ya se está mirando."
+          >
+            <DemoBuscadorOperacion />
           </Seccion>
 
           <Seccion

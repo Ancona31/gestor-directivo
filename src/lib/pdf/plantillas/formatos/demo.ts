@@ -84,6 +84,7 @@ export function datosDemo(
       diagnosticoTexto: "Fractura transtrocantérica de fémur derecho",
       diagnosticoCie10: "S72.1",
       procedimiento: "Osteosíntesis con clavo centromedular de fémur derecho",
+      procedimientoCie9: "79.35",
       requiereMaterial: true,
       fecha: "2026-12-04",
       duracionMin: 90,

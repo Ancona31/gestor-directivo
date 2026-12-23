@@ -1,0 +1,1105 @@
+/*
+ * Concentrado de solicitudes de cirugía (E4D). Fiel a la maqueta aprobada
+ * docs/maquetas/quirofano-solicitudes-concentrado.html, con los tokens del sistema de diseño
+ * (globals.css): claro y oscuro salen solos. Prefijo «cs-».
+ *
+ * Reglas del jefe: nada encimado ni recortado; cada columna con su ancho mínimo; lo que no cabe se
+ * desplaza DENTRO de la tabla (encabezado y columna Paciente fijos), nunca la página; las barras de
+ * desplazamiento solo se ven al desplazar.
+ */
+
+/* La pantalla ocupa el alto de la ventana: la tabla llena lo que queda y se desplaza por dentro
+   (mismas cuentas que el tablero, .qy-pantalla). */
+.cs-alto {
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - var(--alto-barra-superior, var(--zona-superior)) - 2rem);
+  min-height: 440px;
+}
+@media (max-width: 767px) {
+  /* Bajo la pantalla, la barra de pestañas (4.75rem) y la marca de autoría (1.75rem). */
+  .cs-alto {
+    height: calc(100dvh - 6.5rem - env(safe-area-inset-bottom));
+  }
+}
+/* La pantalla y su contenido se encogen a lo que queda (si no, la tabla estiraría la página). */
+.cs-alto > div,
+.cs-alto > div > div {
+  min-height: 0;
+}
+.cs-cuerpo {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 4px;
+}
+
+/* ── Resumen y buscador ─────────────────────────────────────────────── */
+.cs-resumen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  font-size: 13px;
+  color: var(--color-texto-secundario);
+}
+.cs-resumen b {
+  color: var(--color-texto);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.cs-resumen [data-rojo] b {
+  color: var(--color-rojo-texto);
+}
+.cs-busca {
+  position: relative;
+  width: 100%;
+}
+.cs-busca input {
+  width: 100%;
+  height: 36px;
+  border-radius: 10px;
+  border: 0;
+  background: var(--color-relleno);
+  padding: 0 34px 0 34px;
+  font-size: 15px;
+  color: var(--color-texto);
+  outline: none;
+}
+.cs-busca input::placeholder {
+  color: var(--color-texto-terciario);
+}
+.cs-busca input:focus-visible {
+  outline: 2px solid var(--color-foco);
+  outline-offset: 1px;
+}
+.cs-busca input::-webkit-search-cancel-button {
+  display: none;
+}
+.cs-busca > svg {
+  position: absolute;
+  left: 11px;
+  top: 50%;
+  translate: 0 -50%;
+  color: var(--color-texto-terciario);
+  pointer-events: none;
+}
+.cs-busca .cs-x {
+  position: absolute;
+  right: 5px;
+  top: 50%;
+  translate: 0 -50%;
+}
+@media (max-width: 639px) {
+  .cs-busca input {
+    height: 40px;
+    font-size: 16px;
+  }
+}
+
+/* ── Filtros ────────────────────────────────────────────────────────── */
+.cs-filtros {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.cs-chips,
+.cs-fila2 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.cs-chip,
+.cs-tog,
+.cs-sel {
+  height: 32px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--color-texto-secundario);
+  background: var(--color-relleno);
+}
+.cs-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  border-radius: 16px;
+}
+.cs-chip b {
+  font-weight: 600;
+  color: var(--color-texto-terciario);
+  font-variant-numeric: tabular-nums;
+}
+.cs-chip[aria-pressed="true"] {
+  background: var(--color-acento-solido);
+  color: var(--color-sobre-acento);
+}
+.cs-chip[aria-pressed="true"] b {
+  color: var(--color-sobre-acento);
+  opacity: 0.85;
+}
+.cs-tog {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 11px;
+}
+.cs-tog[aria-pressed="true"] {
+  background: var(--color-acento-suave);
+  color: var(--color-acento);
+  font-weight: 600;
+}
+.cs-sel {
+  appearance: none;
+  -webkit-appearance: none;
+  border: 0;
+  padding: 0 28px 0 10px;
+  cursor: pointer;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--color-texto-terciario) 50%),
+    linear-gradient(135deg, var(--color-texto-terciario) 50%, transparent 50%);
+  background-position:
+    calc(100% - 14px) 14px,
+    calc(100% - 9px) 14px;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+  max-width: 100%;
+}
+.cs-sel option {
+  background: var(--color-superficie);
+  color: var(--color-texto);
+}
+@media (hover: hover) {
+  .cs-chip:hover,
+  .cs-tog:hover,
+  .cs-sel:hover {
+    filter: brightness(0.97);
+  }
+}
+.cs-chip:focus-visible,
+.cs-tog:focus-visible,
+.cs-sel:focus-visible,
+.cs-boton:focus-visible,
+.cs-fila:focus-visible,
+.cs-tj:focus-visible {
+  outline: 2px solid var(--color-foco);
+  outline-offset: 2px;
+}
+.cs-sep {
+  width: 1px;
+  height: 20px;
+  background: var(--color-separador);
+  margin: 0 4px;
+}
+.cs-lbl {
+  font-size: 12.5px;
+  color: var(--color-texto-terciario);
+  white-space: nowrap;
+}
+.cs-gap {
+  flex: 1;
+}
+.cs-limpiar {
+  height: 32px;
+  padding: 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-acento);
+  white-space: nowrap;
+}
+
+/* Patología: botón, ✕ y el panel con búsqueda */
+.cs-pat {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.cs-pat-x {
+  width: 30px;
+  height: 32px;
+  border-radius: 9px;
+  display: inline-grid;
+  place-items: center;
+  color: var(--color-acento);
+}
+.cs-pat-panel {
+  /* Fijo (lo coloca el componente bajo su botón): queda encima de la tabla sin recortarse. */
+  position: fixed;
+  z-index: 30;
+  width: min(400px, calc(100vw - 32px));
+  background: var(--color-superficie-elevada);
+  border-radius: 12px;
+  box-shadow:
+    0 0 0 0.5px var(--color-separador),
+    0 14px 40px rgb(0 0 0 / 0.18);
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.cs-pat-panel input {
+  width: 100%;
+  height: 34px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--color-relleno);
+  padding: 0 10px;
+  font-size: 15px;
+  color: var(--color-texto);
+  outline: none;
+}
+.cs-pat-panel input:focus-visible {
+  outline: 2px solid var(--color-foco);
+}
+.cs-pat-lista {
+  max-height: 340px;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  overscroll-behavior: contain;
+}
+.cs-po {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  padding: 7px 8px;
+  border-radius: 8px;
+  font-size: 13px;
+  color: var(--color-texto);
+}
+.cs-po > span {
+  overflow-wrap: break-word;
+}
+@media (hover: hover) {
+  .cs-po:hover {
+    background: var(--color-relleno-suave);
+  }
+}
+.cs-po[aria-selected="true"] {
+  background: var(--color-acento-suave);
+  color: var(--color-acento);
+}
+.cs-po[data-grupo] {
+  font-weight: 600;
+}
+.cs-po[data-hijo] {
+  padding-left: 22px;
+}
+.cs-po[data-cero] {
+  opacity: 0.5;
+}
+.cs-po b {
+  font-weight: 600;
+  color: var(--color-texto-terciario);
+  font-variant-numeric: tabular-nums;
+}
+.cs-cod {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-texto-terciario);
+  font-variant-numeric: tabular-nums;
+  margin-right: 6px;
+  white-space: nowrap;
+}
+.cs-pnota {
+  font-size: 12px;
+  color: var(--color-texto-terciario);
+  padding: 2px 8px;
+}
+
+/* Etiquetas de los filtros puestos (teléfono) */
+.cs-activos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.cs-act {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  max-width: 100%;
+  padding: 5px 6px 5px 12px;
+  border-radius: 16px;
+  background: var(--color-acento-suave);
+  color: var(--color-acento);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+}
+.cs-act span {
+  overflow-wrap: anywhere;
+}
+.cs-act i {
+  font-style: normal;
+  width: 22px;
+  height: 22px;
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  background: var(--color-relleno);
+}
+
+/* ── Marco de la tabla ──────────────────────────────────────────────── */
+.cs-marco {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  background: var(--color-superficie);
+  box-shadow: 0 0 0 0.5px var(--color-separador);
+  overflow: hidden;
+}
+.cs-marco > .qx-dslw {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.cs-tabla {
+  border-collapse: separate;
+  border-spacing: 0;
+  width: 100%;
+  font-size: 13px;
+  color: var(--color-texto);
+}
+.cs-tabla th,
+.cs-tabla td {
+  padding: 9px 12px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 0.5px solid var(--color-separador);
+  background: var(--color-superficie);
+}
+.cs-tabla thead th {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-texto-terciario);
+  white-space: nowrap;
+  padding-top: 10px;
+  padding-bottom: 9px;
+}
+.cs-tabla th:first-child,
+.cs-tabla td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  box-shadow: inset -0.5px 0 0 var(--color-separador);
+}
+.cs-tabla thead th:first-child {
+  z-index: 4;
+}
+.cs-orden {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font: inherit;
+  color: inherit;
+  white-space: nowrap;
+}
+@media (hover: hover) {
+  .cs-orden:hover {
+    color: var(--color-texto);
+  }
+}
+.cs-orden svg {
+  color: var(--color-acento);
+}
+.cs-fila {
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .cs-fila:hover td {
+    background: color-mix(in srgb, var(--color-relleno-suave) 60%, var(--color-superficie));
+  }
+}
+.cs-fila[aria-selected="true"] td {
+  background: color-mix(in srgb, var(--color-acento-suave) 70%, var(--color-superficie));
+}
+.cs-fila[data-cerrada] td > * {
+  opacity: 0.66;
+}
+/* Anchos mínimos: el contenido cabe sin recortar. */
+.cs-c-pac {
+  min-width: 236px;
+  max-width: 300px;
+}
+.cs-c-est {
+  min-width: 178px;
+}
+.cs-c-med {
+  min-width: 168px;
+}
+.cs-c-sol {
+  min-width: 118px;
+}
+.cs-c-inc {
+  min-width: 96px;
+}
+.cs-c-dx {
+  min-width: 196px;
+  max-width: 260px;
+}
+.cs-c-cx {
+  min-width: 206px;
+  max-width: 270px;
+}
+.cs-c-pro {
+  min-width: 156px;
+}
+.cs-c-mat {
+  min-width: 136px;
+}
+.cs-nom {
+  font-weight: 600;
+  font-size: 13.5px;
+  overflow-wrap: break-word;
+}
+.cs-nss {
+  font-size: 12px;
+  color: var(--color-texto-terciario);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  margin-top: 2px;
+}
+.cs-med {
+  white-space: nowrap;
+}
+.cs-txt {
+  display: block;
+  margin-top: 1px;
+  overflow-wrap: break-word;
+}
+.cs-fecha {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.cs-est2 {
+  font-size: 12px;
+  color: var(--color-texto-secundario);
+  margin-top: 4px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.cs-esp {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-texto-secundario);
+}
+.cs-esp i {
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+  flex: none;
+  background: var(--color-texto-terciario);
+}
+.cs-esp[data-tono="verde"] i {
+  background: var(--color-sistema-verde);
+}
+.cs-esp[data-tono="naranja"] {
+  color: var(--color-naranja-texto);
+}
+.cs-esp[data-tono="naranja"] i {
+  background: var(--color-sistema-naranja);
+}
+.cs-esp[data-tono="rojo"] {
+  color: var(--color-rojo-texto);
+}
+.cs-esp[data-tono="rojo"] i {
+  background: var(--color-sistema-rojo);
+}
+.cs-esp[data-tono="quieta"] {
+  color: var(--color-texto-terciario);
+  font-weight: 500;
+}
+
+/* Píldoras propias (las demás son .qx-pl del tablero) */
+.cs-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.cs-pill[data-estado="en_cola"] {
+  background: var(--color-relleno);
+  color: var(--color-texto);
+}
+.cs-pill[data-estado="programada"] {
+  background: var(--color-verde-suave);
+  color: var(--color-verde-texto);
+}
+.cs-pill[data-estado="suspendida"] {
+  background: var(--color-naranja-suave);
+  color: var(--color-naranja-texto);
+}
+.cs-pill[data-estado="operada"] {
+  background: var(--color-acento-suave);
+  color: var(--color-acento);
+}
+.cs-pill[data-estado="retirada"],
+.cs-pill[data-estado="cancelada"] {
+  background: var(--color-relleno);
+  color: var(--color-texto-terciario);
+}
+.cs-pill[data-tono="rt"] {
+  background: color-mix(in srgb, var(--color-sistema-morado) 16%, var(--color-superficie));
+  color: color-mix(in oklab, var(--color-sistema-morado) 70%, var(--color-texto));
+}
+.cs-pill[data-tono="eg"] {
+  background: var(--color-acento-suave);
+  color: var(--color-acento);
+}
+.cs-pill[data-tono="prolongada"] {
+  background: var(--color-rojo);
+  color: var(--color-sobre-rojo);
+}
+.cs-pill[data-tono="sin"] {
+  color: var(--color-texto-terciario);
+  font-weight: 500;
+  padding: 0 2px;
+}
+.cs-prot {
+  display: inline-flex;
+  gap: 4px;
+}
+.cs-pt {
+  display: inline-grid;
+  place-items: center;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.cs-pt[data-estado="vigente"] {
+  background: var(--color-verde-suave);
+  color: var(--color-verde-texto);
+}
+.cs-pt[data-estado="por_vencer"] {
+  background: var(--color-naranja-suave);
+  color: var(--color-naranja-texto);
+}
+.cs-pt[data-estado="vencido"] {
+  background: var(--color-rojo-suave);
+  color: var(--color-rojo-texto);
+}
+.cs-pt[data-estado="no_aplica"] {
+  background: var(--color-relleno);
+  color: var(--color-texto-terciario);
+}
+.cs-pmsg {
+  font-size: 12px;
+  color: var(--color-texto-terciario);
+  margin-top: 4px;
+  white-space: nowrap;
+}
+.cs-pmsg[data-tono="naranja"] {
+  color: var(--color-naranja-texto);
+  font-weight: 600;
+}
+.cs-pmsg[data-tono="rojo"] {
+  color: var(--color-rojo-texto);
+  font-weight: 600;
+}
+.cs-mat-no {
+  font-size: 12px;
+  color: var(--color-texto-terciario);
+  white-space: nowrap;
+}
+.cs-sang {
+  margin-top: 4px;
+}
+.cs-vacio {
+  padding: 40px 16px;
+  text-align: center;
+  color: var(--color-texto-terciario);
+}
+.cs-vacio button {
+  display: block;
+  margin: 8px auto 0;
+  color: var(--color-acento);
+  font-weight: 600;
+}
+
+/* ── Tarjetas (teléfono) ────────────────────────────────────────────── */
+.cs-tarjetas {
+  display: none;
+}
+.cs-tj {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 12px 14px;
+  border-bottom: 0.5px solid var(--color-separador);
+  background: var(--color-superficie);
+  color: var(--color-texto);
+}
+.cs-tj[aria-current="true"] {
+  background: color-mix(in srgb, var(--color-acento-suave) 70%, var(--color-superficie));
+}
+.cs-tj-l1 {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.cs-tj-l1 .cs-nom {
+  flex: 1;
+  min-width: 0;
+  white-space: normal;
+  font-size: 15px;
+  overflow-wrap: break-word;
+}
+.cs-tj-dx {
+  font-size: 13px;
+  color: var(--color-texto-secundario);
+  margin-top: 4px;
+  overflow-wrap: break-word;
+}
+.cs-tj-l3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-top: 8px;
+  font-size: 12.5px;
+  color: var(--color-texto-secundario);
+}
+.cs-tj-l3 .cs-esp {
+  margin-top: 0;
+}
+
+/* ── Panel de detalle y hoja de filtros ─────────────────────────────── */
+.cs-velo {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: var(--color-velo);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--duracion-media, 0.25s) ease;
+}
+.cs-velo[data-abierto] {
+  opacity: 1;
+  pointer-events: auto;
+}
+.cs-det {
+  position: fixed;
+  top: var(--zona-superior, 0px);
+  right: 0;
+  bottom: 0;
+  z-index: 61;
+  width: min(440px, 100%);
+  display: flex;
+  flex-direction: column;
+  background: var(--color-superficie-elevada);
+  color: var(--color-texto);
+  box-shadow:
+    -0.5px 0 0 var(--color-separador),
+    -12px 0 40px rgb(0 0 0 / 0.16);
+  transform: translateX(105%);
+  visibility: hidden;
+  transition:
+    transform 0.32s cubic-bezier(0.2, 0.8, 0.2, 1),
+    visibility 0s linear 0.32s;
+}
+.cs-det[data-abierto] {
+  transform: none;
+  visibility: visible;
+  transition:
+    transform 0.32s cubic-bezier(0.2, 0.8, 0.2, 1),
+    visibility 0s;
+}
+@media (max-width: 639px) {
+  .cs-det {
+    top: auto;
+    left: 0;
+    width: 100%;
+    height: 88%;
+    border-radius: 16px 16px 0 0;
+    transform: translateY(105%);
+    box-shadow: 0 -10px 40px rgb(0 0 0 / 0.2);
+  }
+}
+.cs-det-cab {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 16px 16px 12px;
+  border-bottom: 0.5px solid var(--color-separador);
+}
+.cs-det-cab > div {
+  flex: 1;
+  min-width: 0;
+}
+.cs-det-cab h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  overflow-wrap: break-word;
+}
+.cs-det-cab p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--color-texto-terciario);
+  font-variant-numeric: tabular-nums;
+}
+.cs-cerrar {
+  width: 32px;
+  height: 32px;
+  border-radius: 16px;
+  background: var(--color-relleno);
+  display: grid;
+  place-items: center;
+  flex: none;
+  color: var(--color-texto-secundario);
+}
+.cs-det-cuerpo {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 4px 16px 16px;
+}
+.cs-sec {
+  padding: 12px 0;
+  border-bottom: 0.5px solid var(--color-separador);
+}
+.cs-sec:last-child {
+  border-bottom: 0;
+}
+.cs-sec h3 {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-texto-terciario);
+}
+.cs-kv {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 6px 12px;
+  font-size: 13.5px;
+  margin: 0;
+}
+.cs-kv dt {
+  color: var(--color-texto-terciario);
+}
+.cs-kv dd {
+  margin: 0;
+  overflow-wrap: break-word;
+}
+.cs-nota {
+  font-size: 12.5px;
+  color: var(--color-texto-terciario);
+}
+.cs-estado-big {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+}
+.cs-bloque {
+  font-size: 13.5px;
+  overflow-wrap: break-word;
+}
+.cs-bloque .cs-cod {
+  display: block;
+  margin-bottom: 2px;
+}
+.cs-comp {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: var(--color-superficie-hundida);
+  font-size: 13px;
+  color: var(--color-texto-secundario);
+  overflow-wrap: break-word;
+}
+.cs-comp b {
+  display: block;
+  font-size: 12px;
+  color: var(--color-texto-terciario);
+  font-weight: 600;
+  margin-bottom: 2px;
+}
+.cs-ptab {
+  width: 100%;
+  font-size: 13px;
+  border-collapse: collapse;
+}
+.cs-ptab td {
+  padding: 6px 0;
+  border-bottom: 0.5px solid var(--color-separador);
+  vertical-align: middle;
+}
+.cs-ptab tr:last-child td {
+  border-bottom: 0;
+}
+.cs-ptab td:nth-child(2),
+.cs-ptab td:nth-child(3) {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  padding-left: 10px;
+}
+.cs-ptab td:last-child {
+  text-align: right;
+  padding-left: 10px;
+}
+.cs-arch {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.cs-arch-fila {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.cs-arch-fila > span {
+  flex: 1;
+  min-width: 140px;
+}
+.cs-ver {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--color-relleno);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--color-acento);
+}
+.cs-hist {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 14px;
+  border-left: 2px solid var(--color-separador);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.cs-hist li {
+  position: relative;
+  font-size: 13px;
+  overflow-wrap: break-word;
+}
+.cs-hist li::before {
+  content: "";
+  position: absolute;
+  left: -21px;
+  top: 4px;
+  width: 10px;
+  height: 10px;
+  border-radius: 5px;
+  background: var(--color-superficie-elevada);
+  border: 2px solid var(--color-texto-terciario);
+}
+.cs-hist li[data-ultimo]::before {
+  border-color: var(--color-acento-solido);
+  background: var(--color-acento-solido);
+}
+.cs-hist span {
+  display: block;
+  color: var(--color-texto-terciario);
+  font-size: 12px;
+  margin-top: 1px;
+}
+.cs-acciones {
+  border-top: 0.5px solid var(--color-separador);
+  padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.cs-acc {
+  display: flex;
+  gap: 8px;
+}
+.cs-boton {
+  flex: 1;
+  min-height: 42px;
+  padding: 0 10px;
+  border-radius: 11px;
+  font-weight: 600;
+  font-size: 14px;
+  background: var(--color-relleno);
+  color: var(--color-texto);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+.cs-boton[data-tipo="principal"] {
+  background: var(--color-acento-solido);
+  color: var(--color-sobre-acento);
+}
+.cs-boton[data-tipo="peligro"] {
+  color: var(--color-rojo-texto);
+}
+.cs-boton[data-tipo="peligro-lleno"] {
+  background: var(--color-rojo);
+  color: var(--color-sobre-rojo);
+}
+.cs-boton:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.cs-motivos {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.cs-motivos label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  font-size: 14px;
+  padding: 0 4px;
+  border-radius: 8px;
+}
+.cs-motivos input[type="radio"] {
+  accent-color: var(--color-acento-solido);
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  flex: none;
+}
+.cs-motivos textarea {
+  width: 100%;
+  min-height: 60px;
+  border-radius: 9px;
+  border: 0.5px solid var(--color-separador);
+  background: var(--color-superficie-hundida);
+  color: var(--color-texto);
+  padding: 8px;
+  font-size: 15px;
+  resize: vertical;
+  margin-top: 4px;
+}
+.cs-error {
+  font-size: 13px;
+  color: var(--color-rojo-texto);
+  font-weight: 600;
+}
+.cs-hojaf .cs-det-cuerpo {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-top: 12px;
+}
+.cs-hojaf h3 {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-texto-terciario);
+}
+.cs-hojaf .cs-pat {
+  display: flex;
+  flex-wrap: wrap;
+}
+.cs-hojaf .cs-pat-panel {
+  position: static;
+  width: 100%;
+  box-shadow: 0 0 0 0.5px var(--color-separador);
+  margin-top: 6px;
+  flex-basis: 100%;
+}
+.cs-hojaf .cs-pat-lista {
+  max-height: 300px;
+}
+
+/* Barras de desplazamiento: solo mientras se desplaza. */
+.cs-scr {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+.cs-scr[data-desplazando] {
+  scrollbar-color: var(--qx-barra) transparent;
+}
+.cs-scr::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.cs-scr::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 4px;
+}
+.cs-scr[data-desplazando]::-webkit-scrollbar-thumb {
+  background: var(--qx-barra);
+}
+.cs-scr::-webkit-scrollbar-track,
+.cs-scr::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* ── Teléfono: tarjetas, filtros en una hoja ────────────────────────── */
+.cs-solo-telefono {
+  display: none;
+}
+@media (max-width: 639px) {
+  .cs-solo-telefono {
+    display: inline-flex;
+  }
+  .cs-solo-escritorio {
+    display: none !important;
+  }
+  .cs-tabla {
+    display: none;
+  }
+  .cs-tarjetas {
+    display: block;
+  }
+  .cs-marco {
+    border-radius: 12px;
+  }
+  .cs-chip,
+  .cs-tog,
+  .cs-sel {
+    height: 38px;
+  }
+  .cs-sel {
+    background-position:
+      calc(100% - 14px) 17px,
+      calc(100% - 9px) 17px;
+  }
+  .cs-pat-x {
+    height: 38px;
+  }
+}
+@media (min-width: 640px) {
+  .cs-activos {
+    display: none;
+  }
+}

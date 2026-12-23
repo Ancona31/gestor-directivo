@@ -120,6 +120,7 @@ begin
   insert into exentas_auditoria values
     ('configuracion_historial', 'ya es el historial inmutable de la configuración'),
     ('cat_diagnosticos', 'catálogo global CIE-10; solo cambia por migración'),
+    ('cat_cie9', 'catálogo global CIE-9 de procedimientos; solo cambia por migración'),
     ('mensajes_salientes', 'outbox técnico que mueve el worker; su contenido es reservado'),
     ('telegram_entrantes', 'ya es un registro de solo inserción de lo que llega al bot'),
     ('estancia_estados', 'historial que escribe solo el disparador desde estancias; la auditoría de estancias ya registra cada cambio de estado con su autoría'),
@@ -133,8 +134,8 @@ begin
     ('rol_tratante', 'puntero técnico del rol que mueve app.asignar_medico_rol; cada asignación queda en la auditoría de estancias (medico_tratante_id)'),
     ('valoracion_pelotas', 'tramos derivados (quién tiene la pelota y desde cuándo) que escribe solo app.hilo_anotar_pelota; no son captura de nadie y se deducen de pendientes, solicitudes y respuestas, ya auditadas'),
     ('pendientera_presencias', 'latido del modo pendientes (quién trabaja ahora y desde qué aparato) que refresca solo el sondeo cada 30 s; no es captura de nadie'),
-    ('claves_material_nacional', 'catálogo nacional de claves de material (IMSS), global; solo cambia por migración (1021), como cat_diagnosticos'),
-    ('material_cambios_proveedor', 'bitácora de solo inserción de cada cambio de proveedor de unas claves (1051); la escribe solo el disparador diferido desde las tablas de contrato, que ya están auditadas');
+    ('claves_material_nacional', 'catálogo nacional de claves de material (IMSS), global; solo cambia por migración (1301), como cat_diagnosticos'),
+    ('material_cambios_proveedor', 'bitácora de solo inserción de cada cambio de proveedor de unas claves (1331); la escribe solo el disparador diferido desde las tablas de contrato, que ya están auditadas');
 
   select string_agg(c.relname, ', ' order by c.relname) into culpables
     from pg_class c join pg_namespace n on n.oid = c.relnamespace
@@ -238,6 +239,8 @@ begin
     ('app.lecturas_del_servicio(timestamptz, timestamptz, integer)', '{authenticated}'),
     ('app.buscar_diagnosticos(text, integer)', '{authenticated}'),
     ('app.buscar_procedimientos(uuid, text, integer)', '{authenticated}'),
+    ('app.normalizar_cie9(text)', '{authenticated,service_role}'),
+    ('app.buscar_cie9(text, integer)', '{authenticated}'),
     ('app.dias_estancia_esperados(uuid, text)', '{authenticated}'),
     ('app.meta_tiempo_para(uuid, text)', '{authenticated}'),
     ('app.dias_estancia(public.estancias)', '{authenticated}'),
@@ -342,6 +345,9 @@ begin
     ('app.fn_cambiar_fecha_alta(uuid, integer, date)', '{authenticated}'),
     ('app.fn_cancelar_alta(uuid)', '{authenticated}'),
     ('app.altas_iniciadas_vigentes()', '{authenticated}'),
+    -- 1126: alta demorada guardada, con quién y cuándo.
+    ('app.es_sin_ambulancia(text)', '{}'),
+    ('app.demoras_de_alta()', '{authenticated}'),
     -- 0550: «Diferir alta».
     ('app.estados_de_alta()', '{}'),
     ('app.fn_diferir_alta(uuid, boolean, text, uuid, uuid)', '{authenticated}'),
@@ -384,6 +390,14 @@ begin
     ('app.lado_de_texto(text)', '{authenticated,service_role}'),
     ('app.datos_para_ingreso()', '{authenticated}'),
     ('app.buscar_diagnosticos_ingreso(text, integer)', '{authenticated}'),
+    -- Buscador de diagnósticos por raíces (1005): «Frecuentes» para Corregir diagnóstico; internas.
+    ('app.diagnosticos_frecuentes_ingreso()', '{authenticated}'),
+    ('app.raiz_busqueda(text)', '{}'),
+    ('app.tsquery_diagnosticos(text, boolean)', '{}'),
+    ('app.texto_raices(text)', '{}'),
+    ('app.uso_diagnosticos_servicio(uuid)', '{}'),
+    ('app.lista_diagnosticos_frecuentes(uuid)', '{}'),
+    ('app.buscar_diagnosticos_orden(text, integer, uuid)', '{}'),
     ('app.paciente_por_nss(text, text)', '{authenticated}'),
     ('app.fn_actualizar_agregado(uuid, text, text, text)', '{authenticated}'),
     -- Pantallas del censo (0070)
@@ -442,9 +456,12 @@ begin
     ('app.censo_labs_personalizados(uuid)', '{authenticated}'),
     ('app.sugerencias_laboratorio(text)', '{authenticated}'),
     ('app.adjuntos_ocupacion(uuid)', '{}'),
-    ('app.fn_reservar_adjunto(uuid, public.tipo_archivo, text, bigint, public.modalidad_estudio, text, text, date, integer, uuid)', '{authenticated}'),
+    ('app.fn_reservar_adjunto(uuid, public.tipo_archivo, text, bigint, public.modalidad_estudio, text, text, date, integer, uuid, text)', '{authenticated}'),
     ('app.fotos_de_pendientes(uuid)', '{authenticated}'),
     ('app.historial_pendientes(uuid)', '{authenticated}'),
+    ('app.historial_de_estancia(uuid, timestamptz, integer)', '{authenticated}'),
+    ('app.entradas_de_estancia(uuid, timestamptz, boolean)', '{}'),
+    ('app.novedades_del_pase()', '{authenticated}'),
     ('app.pendiente_historial_json(public.pendientes)', '{authenticated}'),
     -- Antigüedad sin falseo y alerta de pendientes antiguos (0141–0142)
     ('app.pendiente_nace_solo(public.pendientes)', '{authenticated}'),
@@ -485,6 +502,25 @@ begin
     ('app.protocolo_excepcion_terminar(uuid)', '{}'),
     ('app.fn_programar_sin_protocolo(uuid, text, text, uuid)', '{authenticated}'),
     ('app.fn_deshacer_sin_protocolo(uuid)', '{authenticated}'),
+    -- Hb para transfundir y glucosa no operable detienen el «listo»; «Programar de todos modos» (0960).
+    ('app.num_corto(numeric)', '{authenticated,service_role}'),
+    ('app.labs_graves(jsonb, jsonb)', '{authenticated,service_role}'),
+    ('app.labs_graves_motivos(jsonb, jsonb)', '{authenticated,service_role}'),
+    ('app.protocolo_es_grave(text)', '{authenticated,service_role}'),
+    ('app.protocolo_graves(jsonb)', '{authenticated,service_role}'),
+    ('app.labs_excepcion_vigente(public.estancias)', '{authenticated,service_role}'),
+    ('app.protocolo_graves_de(public.estancias, jsonb)', '{authenticated,service_role}'),
+    ('app.labs_alterados_con(public.estancias)', '{authenticated,service_role}'),
+    ('app.labs_excepcion_terminar(uuid)', '{}'),
+    ('app.fn_programar_con_labs_alterados(uuid, text, text, uuid)', '{authenticated}'),
+    ('app.fn_deshacer_labs_alterados(uuid)', '{authenticated}'),
+    ('app.labs_alterados_de(uuid)', '{authenticated}'),
+    -- «Laboratorio» con estudios marcados (0962).
+    ('app.estudios_de_pendiente()', '{authenticated,service_role}'),
+    ('app.estudio_etiqueta(text)', '{authenticated,service_role}'),
+    ('app.estudio_valor(public.laboratorios, text)', '{authenticated,service_role}'),
+    ('app.estudios_faltantes(jsonb)', '{authenticated,service_role}'),
+    ('app.estudios_resumen(jsonb)', '{authenticated,service_role}'),
     ('app.material_solicitado_de(public.estancias)', '{authenticated,service_role}'),
     ('app.fn_capturar_bateria(uuid, timestamptz, uuid, jsonb, jsonb, boolean, public.contexto_laboratorio, uuid, uuid)', '{authenticated}'),
     ('app.fn_reservar_hoja_laboratorio(uuid, bigint, integer)', '{authenticated}'),
@@ -950,6 +986,7 @@ begin
     ('app.pendiente_de_solicitud(public.tipo_pendiente)', '{authenticated,service_role}'),
     ('app.tipos_de_laboratorio_con_resultado()', '{authenticated,service_role}'),
     ('app.exigir_quien_completa()', '{}'),
+    ('app.puedo_completar()', '{authenticated}'),
     ('app.registrar_solicitud(public.pendientes, text, uuid, integer, uuid)', '{}'),
     ('app.fn_pendiente_solicitar(uuid, uuid)', '{authenticated}'),
     -- La solicitud cuenta como impresa cuando la hoja salió (0540).
@@ -997,7 +1034,7 @@ begin
     ('app.pin_v1_vigente(uuid)', '{}'),
     ('app.tope_hospital_vigente(uuid)', '{}'),
     ('app.tope_hospital_contar(uuid)', '{}'),
-    ('app.comprobar_pin(uuid, text, text, text)', '{}'),
+    ('app.comprobar_pin(uuid, text, text, text, boolean)', '{}'),
     ('app.fn_desbloquear_con_pin(text, text)', '{authenticated}'),
     ('app.fn_desbloquear_piso(uuid, text, text)', '{authenticated}'),
     ('app.palabras_de_busqueda(text)', '{}'),
@@ -1111,7 +1148,7 @@ begin
     ('app.hospital_de_codigo(text)', '{service_role}'),
     -- Acceso, dirección del hospital para la hoja de códigos de Jefatura › Accesos (0812).
     ('app.direccion_del_hospital()', '{authenticated}'),
-    -- 1020–1022 · Material: catálogo de claves (texto de búsqueda en columnas generadas, lecturas
+    -- 1300–1302 · Material: catálogo de claves (texto de búsqueda en columnas generadas, lecturas
     -- para jefe, personal y quirófano; edición y equivalencias solo de la jefatura).
     ('app.texto_material(text, text[])', '{authenticated,service_role}'),
     ('app.clave_material_canonica(text)', '{}'),
@@ -1122,10 +1159,11 @@ begin
     ('app.clave_material(text)', '{authenticated}'),
     ('app.fn_editar_clave_material(text, text, text[], boolean, integer)', '{authenticated}'),
     ('app.fn_marcar_equivalencia(text, text, text)', '{authenticated}'),
-    -- 1030–1032 · Material: sistemas de osteosíntesis y juegos completos (comparar nombres y
+    -- 1310–1312 · Material: sistemas de osteosíntesis y juegos completos (comparar nombres y
     -- prefijos CIE-9 en columnas generadas y CHECK; siembra interna por servicio; lecturas para
     -- jefe, personal y quirófano; escrituras solo de la jefatura).
     ('app.nombre_material_comparable(text)', '{authenticated,service_role}'),
+    ('app.medida_material_comparable(text)', '{authenticated,service_role}'),
     ('app.prefijos_cie9_validos(text[])', '{authenticated,service_role}'),
     ('app.sembrar_sistemas_material(uuid)', '{}'),
     ('app.renglon_de_texto(text)', '{}'),
@@ -1137,7 +1175,7 @@ begin
     ('app.fn_guardar_sistema_material(uuid, text, text, text, jsonb, text[], integer)', '{authenticated}'),
     ('app.fn_activar_sistema_material(uuid, boolean, integer)', '{authenticated}'),
     ('app.fn_guardar_juego_material(uuid, text, text[], integer)', '{authenticated}'),
-    -- 1025–1026 · Material: proveedores y contratos a mano (piezas internas sin conceder; todo,
+    -- 1305–1306 · Material: proveedores y contratos a mano (piezas internas sin conceder; todo,
     -- lecturas incluidas, solo de la jefatura: hay precios).
     ('app.estado_contrato_material(public.contratos_material, date)', '{}'),
     ('app.contratos_de_claves_en(uuid, date)', '{}'),
@@ -1162,7 +1200,7 @@ begin
     ('app.fn_poner_precio_contrato(uuid, numeric, integer)', '{authenticated}'),
     ('app.fn_anotar_extension_contrato(uuid, date, numeric, text)', '{authenticated}'),
     ('app.fn_anular_extension_contrato(uuid, integer)', '{authenticated}'),
-    -- 1050–1051 · Material: resolver el proveedor y aviso de cambio de proveedor (internas: las
+    -- 1330–1331 · Material: resolver el proveedor y aviso de cambio de proveedor (internas: las
     -- llaman las funciones security definer de Quirófano y los disparadores; nadie de la app).
     ('app.claves_pedidas_material(text[])', '{}'),
     ('app.proveedores_de_claves(uuid, text[], date)', '{}'),
@@ -1171,7 +1209,7 @@ begin
     ('app.reparto_claves_material(uuid)', '{}'),
     ('app.reparto_material_json(uuid)', '{}'),
     ('app.cambios_de_reparto_material(jsonb, jsonb)', '{}'),
-    -- 1040–1042 · Material: subir el Excel del contrato y cotejarlo (comparar textos y el cotejo
+    -- 1320–1322 · Material: subir el Excel del contrato y cotejarlo (comparar textos y el cotejo
     -- son piezas internas sin conceder; todo lo demás, solo de la jefatura: hay precios).
     ('app.ficha_material(text)', '{}'),
     ('app.fichas_material(text)', '{}'),
@@ -1186,7 +1224,7 @@ begin
     ('app.carga_excel_material(uuid)', '{authenticated}'),
     ('app.cargas_excel_material(uuid)', '{authenticated}'),
     ('app.acomodo_excel_material(uuid)', '{authenticated}'),
-    -- 1027, 1033, 1034 y 1052 · Material: desactivar desde la pantalla, prefijos CIE-9 de fábrica
+    -- 1307, 1313, 1314 y 1332 · Material: desactivar desde la pantalla, prefijos CIE-9 de fábrica
     -- (siembra interna) y el aviso de cambio de proveedor (lectura solo de la jefatura).
     ('app.fn_activar_empresa_proveedora(uuid, boolean, integer)', '{authenticated}'),
     ('app.fn_activar_contrato_material(uuid, boolean, integer)', '{authenticated}'),
@@ -1195,7 +1233,600 @@ begin
     ('app.cie9_de_fabrica(text)', '{}'),
     ('app.sembrar_cie9_material(uuid)', '{}'),
     ('app.fn_activar_juego_material(uuid, boolean, integer)', '{authenticated}'),
-    ('app.cambios_proveedor_material(uuid)', '{authenticated}');
+    ('app.cambios_proveedor_material(uuid)', '{authenticated}'),
+    -- Acceso, auditoría de arranque (0822–0826): dirección al azar, plazo de la transición, clave
+    -- equivocada, códigos por vida, frenos por origen y salud. Internas sin grants.
+    ('app.agregar_tipos_evento_acceso(text[])', '{}'),
+    ('app.codigo_hospital_al_azar()', '{}'),
+    ('app.crear_codigo_hospital(uuid)', '{}'),
+    ('app.fn_cambiar_direccion_hospital()', '{authenticated}'),
+    ('app.iniciar_plazo_transicion(uuid, timestamp with time zone)', '{}'),
+    ('app.huella_partes(bytea)', '{}'),
+    ('app.contar_desde_el_primero(text, interval)', '{}'),
+    ('app.origen_de_ip(inet)', '{}'),
+    ('app.sumar_al_minuto(text)', '{}'),
+    ('app.cuenta_reciente(text, interval)', '{}'),
+    ('app.liberar_frenos_de_persona(uuid, uuid)', '{}'),
+    ('app.freno_por_ip(text, integer, interval, boolean)', '{service_role}'),
+    ('app.registrar_freno_ip(text, text)', '{service_role}'),
+    ('app.fn_quitar_espera_colegiada(uuid)', '{authenticated}'),
+    ('app.libre_desde(text, integer)', '{}'),
+    ('app.version_de_codigos_nuevos(bytea[], smallint)', '{service_role}'),
+    ('app.tarea_de_accesos_programada()', '{}'),
+    ('app.salud_acceso()', '{service_role}'),
+    ('app.registrar_limite_anonimos(text, text)', '{service_role}'),
+    ('app.salud_acceso_del_servicio()', '{authenticated}'),
+    -- 1003–1004 · Acceso: registro con un enlace o un QR y bandeja de autorización.
+    ('app.crear_invitacion_registro(uuid, uuid)', '{}'),
+    ('app.invitacion_vigente_de_codigo(text)', '{}'),
+    ('app.invitacion_de_codigo(text)', '{service_role}'),
+    ('app.fn_registrar_solicitud(text, uuid, text, text, text, boolean, text, bytea, uuid)', '{service_role}'),
+    ('app.estado_de_mi_solicitud(text, bytea)', '{service_role}'),
+    ('app.fn_retirar_solicitud(text, bytea)', '{service_role}'),
+    ('app.jefatura_de_la_sesion()', '{}'),
+    ('app.invitacion_de_mi_servicio()', '{authenticated}'),
+    ('app.fn_invitacion_recibir(boolean)', '{authenticated}'),
+    ('app.fn_cambiar_invitacion()', '{authenticated}'),
+    ('app.solicitudes_de_mi_servicio()', '{authenticated}'),
+    ('app.fn_autorizar_solicitudes(uuid[])', '{authenticated}'),
+    ('app.fn_rechazar_solicitudes(uuid[])', '{authenticated}'),
+    ('app.mantener_registro_servicio(uuid)', '{}'),
+    -- 1101 · Acceso: registro con enlace, la colegiada.
+    ('app.servicios_de_registro(text)', '{service_role}'),
+    ('app.renglones_de_solicitudes(uuid, uuid, boolean)', '{}'),
+    ('app.dar_alta_solicitud(privado.solicitudes_acceso, uuid)', '{}'),
+    ('app.solicitudes_de_mi_colegiada()', '{authenticated}'),
+    ('app.fn_autorizar_solicitudes_colegiada(uuid[])', '{authenticated}'),
+    ('app.fn_rechazar_solicitudes_colegiada(uuid[])', '{authenticated}'),
+    -- 0850 · Quirófano, contrato: zona y «hoy» de la unidad (internas), contexto y tomar cirugía.
+    ('app.zona_horaria_unidad(uuid)', '{}'),
+    ('app.hoy_de_la_unidad(uuid)', '{}'),
+    ('app.unidad_quirofano()', '{authenticated}'),
+    ('app.anfitrion_quirofano()', '{authenticated}'),
+    ('app.puede_configurar_quirofano()', '{authenticated}'),
+    ('app.cirugia_tomar(uuid, integer)', '{}'),
+    ('app.solicitud_material_fija()', '{}'),  -- disparador
+    -- 0851 · Quirófano en vivo: tema `quirofano:<unidad>`.
+    ('app.quirofano_enviar(uuid, uuid, date, uuid)', '{}'),
+    ('app.quirofano_avisar()', '{}'),  -- disparador
+    ('app.quirofano_canal()', '{authenticated}'),
+    ('app.quirofano_version(date, date)', '{authenticated}'),
+    ('app.instalar_en_vivo_quirofano()', '{}'),
+    -- 0860 · Quirófano, el hospital: de fábrica, siembra y contexto (internas salvo el contexto).
+    ('app.quirofano_fila_fija()', '{}'),  -- disparador
+    ('app.servicios_hospital_de_fabrica()', '{}'),
+    ('app.turnos_quirofano_de_fabrica()', '{}'),
+    ('app.texto_comparable(text)', '{}'),
+    ('app.abreviatura_libre(uuid, text)', '{}'),
+    ('app.color_libre(uuid)', '{}'),
+    ('app.quirofano_ligar_servicios(uuid, uuid)', '{}'),
+    ('app.quirofano_sembrar(uuid, uuid)', '{}'),
+    ('app.servicio_hospital_propio()', '{authenticated}'),
+    -- 0861 · Quirófano, configurar el hospital (solo el jefe y su suplente del anfitrión).
+    ('app.quirofano_exigir_configurar(uuid)', '{}'),
+    ('app.programaciones_vivas(uuid, uuid, uuid, date, public.turno_quirurgico, boolean)', '{}'),
+    ('app.personas_de_servicio_hospital(uuid, uuid)', '{}'),
+    ('app.uso_de_servicio_hospital(uuid, uuid)', '{}'),
+    ('app.lista_en_llano(text[])', '{}'),
+    ('app.texto_uso_servicio(jsonb)', '{}'),
+    ('app.servicio_hospital_que_opera(uuid, uuid)', '{}'),
+    ('app.sala_tomar(uuid, uuid, integer)', '{}'),
+    ('app.hora_de_texto(text)', '{}'),
+    ('app.servicio_hospital_no_se_quita(uuid, public.servicios_hospital)', '{}'),
+    ('app.sala_soltar_servicio(uuid, uuid, uuid)', '{}'),
+    ('app.fn_estrenar_quirofano()', '{authenticated}'),
+    ('app.fn_guardar_turnos(jsonb, integer, integer)', '{authenticated}'),
+    ('app.fn_guardar_servicio_hospital(uuid, jsonb, integer)', '{authenticated}'),
+    ('app.fn_quitar_servicio_hospital(uuid)', '{authenticated}'),
+    ('app.fn_elegir_servicios_hospital(uuid[])', '{authenticated}'),
+    ('app.fn_guardar_sala(uuid, jsonb, integer)', '{authenticated}'),
+    ('app.fn_quitar_sala(uuid)', '{authenticated}'),
+    ('app.fn_guardar_semana_tipo(uuid, jsonb, integer)', '{authenticated}'),
+    ('app.fn_guardar_excepcion(uuid, date, public.turno_quirurgico, public.asignacion_tramo, uuid, text)', '{authenticated}'),
+    ('app.fn_anular_excepcion(uuid)', '{authenticated}'),
+    -- 0862 · Quirófano, lecturas del hospital.
+    ('app.tramos_de_la_unidad(uuid, date, date, uuid)', '{}'),
+    ('app.tramos_quirofano(date, date)', '{authenticated}'),
+    ('app.dueno_del_tramo(uuid, date, public.turno_quirurgico)', '{authenticated}'),
+    ('app.configuracion_quirofano()', '{authenticated}'),
+    ('app.uso_servicio_hospital(uuid)', '{authenticated}'),
+    ('app.cirugias_futuras_en_sala(uuid)', '{authenticated}'),
+    -- 0870 · Quirófano, festivos y días hábiles: de fábrica (puras), de la unidad (internas),
+    -- lecturas y escrituras de la sesión, siembra de la jornada electoral.
+    ('app.domingo_de_pascua(integer)', '{}'),
+    ('app.n_esimo_lunes(integer, integer, integer)', '{}'),
+    ('app.festivos_de_fabrica(integer)', '{}'),
+    ('app.festivo_fijo()', '{}'),  -- disparador
+    ('app.festivos_de_unidad(uuid, date, date)', '{}'),
+    ('app.dias_habiles_entre_unidad(uuid, date, date)', '{}'),
+    ('app.festivos_rango_valido(date, date)', '{}'),
+    ('app.festivos_de(date, date)', '{authenticated}'),
+    ('app.dias_habiles_entre(date, date)', '{authenticated}'),
+    ('app.fn_guardar_festivo(date, text, text, integer)', '{authenticated}'),
+    ('app.fn_anular_festivo(uuid, integer)', '{authenticated}'),
+    ('app.sembrar_festivos(uuid)', '{}'),
+    -- 0900–0903 · Quirófano, programación (Q2A): internas sin grant; lo de la sesión, authenticated.
+    ('app.programacion_tomar(uuid, integer)', '{}'),
+    ('app.quirofano_turnos_minutos(uuid)', '{}'),
+    ('app.quirofano_ubicar(uuid, timestamptz)', '{}'),
+    ('app.quirofano_turno_dueno(uuid, public.turno_quirurgico, integer)', '{}'),
+    ('app.instante_en_unidad(uuid, date, integer)', '{}'),
+    ('app.instante_quirofano(date, integer)', '{authenticated}'),
+    ('app.preparar_cirugia_interna(uuid, date)', '{}'),
+    ('app.soltar_programado(uuid)', '{}'),
+    ('app.fecha_dia_mes(date)', '{authenticated,service_role}'),
+    ('app.ordinal_femenino(integer)', '{authenticated,service_role}'),
+    ('app.nombre_de_programacion(public.programaciones_quirofano)', '{}'),
+    ('app.cirugia_programada_de(uuid)', '{authenticated}'),
+    ('app.quirofano_candados(text[])', '{}'),
+    ('app.quirofano_libre(uuid, timestamptz, timestamptz, uuid[])', '{}'),
+    ('app.quirofano_exigir_programar(uuid)', '{}'),
+    ('app.quirofano_lugar(uuid, uuid, timestamptz, uuid, boolean)', '{}'),
+    ('app.quirofano_avisos(uuid, uuid, jsonb, timestamptz, timestamptz, uuid[])', '{}'),
+    ('app.quirofano_aviso_cirujano(uuid, uuid, date)', '{}'),
+    ('app.quirofano_aviso_vigencia(uuid, date)', '{}'),
+    ('app.material_de_estancia(public.estancias)', '{}'),
+    ('app.quirofano_material_de_cirugia(public.cirugias, boolean)', '{}'),
+    ('app.programacion_foto(public.programaciones_quirofano)', '{}'),
+    ('app.quirofano_cambio_de_dia(public.programaciones_quirofano, date)', '{}'),
+    ('app.quirofano_puede_mover(uuid, date, date)', '{}'),
+    ('app.quirofano_tomar_propia(uuid, integer, uuid)', '{}'),
+    ('app.quirofano_es_piso(public.programaciones_quirofano)', '{}'),
+    ('app.fn_programar(uuid, uuid, uuid, timestamptz, integer, uuid, jsonb, text, boolean, uuid, text, text, text, text)', '{authenticated}'),
+    ('app.fn_mover_programacion(uuid, uuid, timestamptz, integer)', '{authenticated}'),
+    ('app.fn_intercambiar(uuid, uuid, integer, integer)', '{authenticated}'),
+    ('app.fn_recorrer(uuid, uuid, timestamptz, integer)', '{authenticated}'),
+    ('app.fn_desprogramar(uuid, text, integer)', '{authenticated}'),
+    ('app.fn_deshacer_cambio(uuid)', '{authenticated}'),
+    ('app.fn_ordenar_cola(text, uuid[])', '{authenticated}'),
+    ('app.fn_marcar_material(uuid, uuid, public.estado_material)', '{authenticated}'),
+    ('app.quirofano_edad(uuid, date, smallint)', '{}'),
+    ('app.quirofano_exigir_servicio()', '{}'),
+    ('app.cola_piso()', '{authenticated}'),
+    -- 1138 · El código se pide al programar: la regla de cirugía y la captura (internas), lo
+    -- programado sin código y su completar (jefe o suplente, lo comprueba la función).
+    ('app.cie9_quirurgico(text)', '{}'),
+    ('app.operacion_capturada(text, text)', '{}'),
+    ('app.diagnostico_capturado(text, text)', '{}'),
+    ('app.cirugias_sin_codigo()', '{authenticated}'),
+    ('app.fn_completar_codigo(uuid, text, text, text, text)', '{authenticated}'),
+    ('app.quirofano_cirugia_vista(public.programaciones_quirofano, uuid)', '{}'),
+    ('app.tablero_servicio(date, date)', '{authenticated}'),
+    ('app.quirofano_mes(date)', '{authenticated}'),
+    -- 0890 · Quirófano, solicitud de consulta externa: reglas puras e internas sin grant; lecturas
+    -- y escrituras de la sesión.
+    ('app.fecha_en_llano(date)', '{}'),
+    ('app.entero_en_rango(jsonb, integer, integer, integer)', '{}'),
+    ('app.config_externa(uuid)', '{}'),
+    ('app.vence_protocolo(date, integer)', '{}'),
+    ('app.estado_vigencia(date, date)', '{}'),
+    ('app.dias_de_incapacidad(date, date)', '{}'),
+    ('app.semaforo_espera(integer, integer)', '{}'),
+    ('app.solicitud_externa_fija()', '{}'),  -- disparador
+    ('app.externa_solicitante(uuid)', '{}'),
+    ('app.vigencias_externa()', '{authenticated}'),
+    ('app.fn_configurar_vigencias_externa(integer, integer, integer, integer, integer)', '{authenticated}'),
+    ('app.fn_solicitar_externa(jsonb, jsonb, jsonb, jsonb, jsonb, uuid)', '{authenticated}'),
+    -- Retirar la solicitud (QX, 0891): quien la mandó (sin fecha) o la jefatura.
+    ('app.fn_retirar_externa(uuid, text, integer)', '{authenticated}'),
+    ('app.fn_reservar_archivo_externa(uuid, text, text, bigint)', '{authenticated}'),
+    ('app.archivos_de_solicitud_externa(uuid)', '{authenticated}'),
+    ('app.cola_externa()', '{authenticated}'),
+    ('app.mis_solicitudes()', '{authenticated}'),
+    -- Concentrado de solicitudes de la jefatura (E4D, 0995).
+    ('app.solicitudes_del_servicio(date, date)', '{authenticated}'),
+    -- 0930–0931 · Quirófano, publicar el día y sus impresos (Q3A): internas sin grant; publicar,
+    -- emitir y leer con la sesión.
+    ('app.candado_publicar(uuid, date)', '{}'),
+    ('app.hoja_del_dia_entrada(public.programaciones_quirofano, uuid)', '{}'),
+    ('app.hoja_del_dia_contenido(uuid, uuid, date)', '{}'),
+    ('app.huella_hoja_quirurgica(jsonb)', '{}'),
+    ('app.cambios_tras_publicar(jsonb, jsonb, uuid, timestamp with time zone)', '{}'),
+    ('app.salas_del_dia(uuid, date, uuid, jsonb)', '{}'),
+    ('app.turnos_del_dia(uuid)', '{}'),
+    ('app.publicacion_vigente(uuid, date)', '{}'),
+    ('app.fn_publicar_dia(date)', '{authenticated}'),
+    ('app.publicaciones_rango(date, date)', '{authenticated}'),
+    ('app.fn_emitir_hoja_del_dia(date, uuid)', '{authenticated}'),
+    ('app.fn_emitir_hojas_quirurgicas(date, uuid[], uuid)', '{authenticated}'),
+    -- 0940–0942 · Quirófano, cierre, suspensión y cancelación (Q3B): causas oficiales (puras),
+    -- internas sin grant, lecturas y escrituras de la sesión.
+    ('app.causas_oficiales()', '{authenticated,service_role}'),
+    ('app.causas_de(text)', '{authenticated,service_role}'),
+    ('app.causa_grupo(text)', '{authenticated,service_role}'),
+    ('app.causa_texto(text)', '{authenticated,service_role}'),
+    ('app.causa_con_grupo(text)', '{authenticated,service_role}'),
+    ('app.suspension_fija()', '{}'),  -- disparador
+    ('app.material_usado_fijo()', '{}'),  -- disparador
+    ('app.quirofano_sin_cierre_horas(uuid)', '{}'),
+    ('app.programacion_viva_de(public.cirugias)', '{}'),
+    ('app.cirugia_tope_cierre(public.cirugias)', '{}'),
+    ('app.cirugia_abierta(public.cirugias)', '{}'),
+    ('app.cirugia_para_cerrar(uuid, uuid)', '{}'),
+    ('app.consumir_tokens_cierre(uuid, uuid)', '{}'),
+    ('app.causa_inherente(text)', '{authenticated,service_role}'),
+    ('app.quirofano_detener_por_causa(uuid, uuid, text, text, uuid)', '{}'),
+    ('app.quirofano_pendiente_sin_cierre(uuid)', '{}'),
+    ('app.quirofano_pendientes_sin_cierre_todos()', '{}'),
+    ('app.quirofano_cumplir_pendiente_cierre(public.cirugias, uuid, text)', '{}'),
+    ('app.cierre_de_cirugia(uuid)', '{authenticated}'),
+    ('app.fn_cerrar_cirugia(uuid, jsonb, text, uuid)', '{authenticated}'),
+    ('app.fn_suspender(uuid, text, text, text, text, text, uuid)', '{authenticated}'),
+    ('app.fn_reprogramar(uuid, uuid, timestamptz, integer, boolean, uuid)', '{authenticated}'),
+    ('app.cola_suspendidas()', '{authenticated}'),
+    ('app.sin_cierre_registrado()', '{authenticated}'),
+    -- 0950–0951 · Quirófano, urgencias y paso de la consulta externa al censo (Q3C): internas sin
+    -- grant; lo de la sesión, authenticated.
+    ('app.guardia_de_la_unidad(uuid, timestamptz)', '{}'),
+    ('app.inicio_guardia_unidad(uuid, date)', '{}'),
+    ('app.guardia_en_llano(date)', '{}'),
+    ('app.motivo_urgencia_en_llano(text, text)', '{}'),
+    ('app.cirugia_urgencia_fija()', '{}'),  -- disparador
+    ('app.urgencia_solicitante(uuid)', '{}'),
+    ('app.urgencia_exigir_servicio()', '{}'),
+    ('app.urgencia_json(public.cirugia_urgencias)', '{}'),
+    ('app.token_cierre_nuevo(uuid, uuid, uuid)', '{}'),
+    ('app.fn_solicitar_urgencia(jsonb, jsonb, uuid)', '{authenticated}'),
+    ('app.urgencia_formulario()', '{authenticated}'),
+    ('app.urgencias_de_la_guardia()', '{authenticated}'),
+    ('app.fn_paquete_urgencia(uuid)', '{authenticated}'),
+    ('app.cirugia_ligable_json(public.cirugias)', '{}'),
+    ('app.cirugia_es_ligable(public.cirugias)', '{}'),
+    ('app.cirugia_ligada_a_estancia()', '{}'),  -- disparador
+    ('app.cirugias_ligables(text, text)', '{authenticated}'),
+    ('app.fn_ligar_cirugia(uuid, uuid, integer)', '{authenticated}'),
+    -- 0952–0954 · Quirófano, costuras de la etapa 3 (I4): internas sin grant.
+    ('app.cirugia_urgencia_de(public.cirugias)', '{}'),
+    ('app.quirofano_soltar_cancelada(uuid, uuid, text)', '{}'),
+    ('app.quirofano_avisar_urgencia()', '{}'),  -- disparador
+    -- 0966 · Quirófano, un solo QR por cirugía: la validación y reimprimir una hoja, de la sesión.
+    ('app.cirugia_de_qr(text)', '{authenticated}'),
+    ('app.fn_reimprimir_hoja_quirurgica(uuid)', '{authenticated}'),
+    -- 0967–0968 · Piso: ingreso posquirúrgico con su urgencia y material Sí/No.
+    ('app.fn_urgencia_del_ingreso(uuid, jsonb, uuid)', '{authenticated}'),
+    ('app.fn_contestar_material(uuid, boolean, text)', '{authenticated}'),
+    ('app.material_contestado_de(public.estancias)', '{authenticated,service_role}'),
+    -- 0970 · Piso: lo que tiene su pantalla no se da por hecho con un toque (interna, sin grant).
+    ('app.pendiente_se_cierra_haciendo(public.pendientes)', '{}'),
+    -- 0971 · Piso: «Cerrar la cirugía» solo sale de Quirófano (la leen las funciones de pantalla).
+    ('app.pendiente_es_cierre_de_cirugia(public.pendientes)', '{authenticated}'),
+    -- 0974 · Piso: la preparación del día previo son pendientes (internas y la tarea programada).
+    ('app.preparacion_tareas(public.estancias)', '{}'),
+    ('app.preparacion_texto(public.tarea_preparacion, public.estancias, date)', '{}'),
+    ('app.preparacion_clave(public.tarea_preparacion)', '{}'),
+    ('app.preparacion_asegurar(uuid)', '{}'),
+    ('app.preparacion_del_servicio(uuid)', '{}'),
+    ('app.preparar_cirugias_de_manana()', '{}'),
+    -- 0976 · Piso: la lista única de pendientes (de la sesión) y lo que se deja en la entrega (interna).
+    ('app.pendientes_del_servicio()', '{authenticated}'),
+    ('app.pendientes_del_servicio_en(timestamptz)', '{}'),
+    ('app.pendientes_que_se_dejan(uuid)', '{}'),
+    -- 0972 · Quirófano: quitar la urgencia de un ingreso anulado (interna, la llamará Piso).
+    ('app.quirofano_anular_urgencia_de_estancia(uuid)', '{}'),
+    -- 0980 · Quirófano: el jefe o su suplente pide el material al programar (de la sesión).
+    ('app.fn_pedir_material_simple(uuid, text, uuid)', '{authenticated}'),
+    -- 0981–0983 · Quirófano, ciclo de la colegiada (Q4A): reglas puras e internas sin grant;
+    -- lo del moderador y la lectura, authenticated.
+    ('app.rango_dias_valido(smallint[])', '{authenticated,service_role}'),  -- restricción CHECK
+    ('app.ve_colegiada()', '{authenticated}'),  -- política
+    ('app.colegiada_fila_fija()', '{}'),  -- disparador
+    ('app.colegiada_al_estrenar()', '{}'),  -- disparador
+    ('app.colegiada_sembrar(uuid, uuid)', '{}'),
+    ('app.lunes_de(date)', '{}'),
+    ('app.minutos_de(time)', '{}'),
+    ('app.colegiada_pausada(uuid)', '{}'),
+    ('app.fase_ciclo(timestamptz, timestamptz, timestamptz, timestamptz, boolean, timestamptz)', '{}'),
+    ('app.colegiada_horario(uuid, public.colegiada_juntas, date)', '{}'),
+    ('app.colegiada_servicio_de_persona(uuid, uuid)', '{}'),
+    ('app.colegiada_exigir(uuid)', '{}'),
+    ('app.colegiada_junta_tomar(uuid, uuid, integer)', '{}'),
+    ('app.colegiada_ciclo_tomar(uuid, uuid, integer)', '{}'),
+    ('app.colegiada_abrir_interna(uuid, public.colegiada_juntas, date, timestamptz, uuid)', '{}'),
+    ('app.colegiada_proximo(uuid, uuid, timestamptz)', '{}'),
+    ('app.colegiada_motivo_fase(public.fase_ciclo)', '{}'),
+    ('app.colegiada_permisos_de(public.fase_ciclo, boolean, text, uuid)', '{}'),
+    ('app.colegiada_regla_carga(uuid, date, boolean)', '{}'),
+    ('app.colegiada_ciclo_json(public.colegiada_ciclos, boolean, timestamptz, boolean, text, uuid)', '{}'),
+    ('app.fn_guardar_junta(uuid, jsonb, integer)', '{authenticated}'),
+    ('app.fn_quitar_junta(uuid, integer)', '{authenticated}'),
+    ('app.fn_pausar_colegiada(boolean)', '{authenticated}'),
+    ('app.fn_abrir_ciclo(uuid)', '{authenticated}'),
+    ('app.fn_mover_junta(uuid, timestamptz, integer)', '{authenticated}'),
+    ('app.fn_iniciar_junta(uuid, integer)', '{authenticated}'),
+    ('app.fn_cerrar_colegiada(uuid, integer)', '{authenticated}'),
+    ('app.estado_colegiada()', '{authenticated}'),
+    ('app.colegiada_al_dia(uuid, timestamptz)', '{}'),
+    ('app.colegiada_al_dia_todas()', '{}'),
+    -- 0985–0989 · Quirófano, etapa 4 (E4B): tablero colegiado, junta y cambios después del cierre.
+    -- Internas sin ejecución (la unidad la toman de la sesión las de la app); la app, las de la
+    -- sesión (moderador, jefe y suplente, gente de la colegiada: lo comprueba cada función).
+    ('app.colegiada_directorio(uuid)', '{}'),
+    ('app.colegiada_sesion()', '{}'),
+    ('app.colegiada_lugar(uuid, uuid, timestamptz, uuid, boolean, boolean, text)', '{}'),
+    ('app.colegiada_tramo_de(public.programaciones_quirofano)', '{}'),
+    ('app.colegiada_tras_cierre(public.programaciones_quirofano)', '{}'),
+    ('app.colegiada_tomar(uuid, uuid, integer, boolean, uuid, uuid)', '{}'),
+    ('app.colegiada_puede_tocar(public.programaciones_quirofano, boolean)', '{}'),
+    ('app.colegiada_avisar_cambio(public.programaciones_quirofano, uuid, text, text, uuid)', '{}'),
+    ('app.colegiada_cirugia_corta(jsonb)', '{}'),
+    ('app.colegiada_crear_corta(uuid, uuid, uuid, jsonb, uuid, timestamptz, jsonb, uuid, text, uuid)', '{}'),
+    ('app.fn_cargar_colegiada(jsonb, uuid, timestamptz, text, uuid)', '{authenticated}'),
+    ('app.fn_mover_colegiada(uuid, uuid, timestamptz, integer, text)', '{authenticated}'),
+    ('app.fn_intercambiar_colegiada(uuid, uuid, integer, integer, text)', '{authenticated}'),
+    ('app.fn_recorrer_colegiada(uuid, uuid, timestamptz, integer, text)', '{authenticated}'),
+    ('app.fn_cancelar_colegiada(uuid, text, integer)', '{authenticated}'),
+    ('app.colegiada_en_directorio(uuid, uuid)', '{}'),
+    ('app.colegiada_compromiso_tomar(uuid, uuid, integer)', '{}'),
+    ('app.colegiada_resumen_cierre(public.colegiada_ciclos)', '{}'),
+    ('app.fn_guardar_compromiso(uuid, jsonb, integer, uuid)', '{authenticated}'),
+    ('app.fn_anular_compromiso(uuid, integer)', '{authenticated}'),
+    ('app.fn_revisar_compromiso(uuid, text, integer)', '{authenticated}'),
+    ('app.fn_marcar_asistencia(uuid, uuid, boolean)', '{authenticated}'),
+    ('app.fn_anotar_suspendida(uuid, jsonb, uuid)', '{authenticated}'),
+    ('app.fn_anular_suspendida(uuid)', '{authenticated}'),
+    ('app.colegiada_programar_cirugia(uuid, uuid, uuid, timestamptz, integer, uuid, text)', '{}'),
+    ('app.colegiada_avisar_solicitante(public.colegiada_solicitudes_cambio, text, text)', '{}'),
+    ('app.fn_solicitar_cambio(text, uuid, jsonb, text, uuid)', '{authenticated}'),
+    ('app.fn_resolver_cambio(uuid, boolean, text, text, integer)', '{authenticated}'),
+    ('app.colegiada_cirugia_vista(public.programaciones_quirofano, boolean, uuid, uuid, uuid)', '{}'),
+    ('app.colegiada_labs_de(public.cirugias, public.estancias)', '{}'),
+    ('app.tablero_colegiado(date, date)', '{authenticated}'),
+    ('app.colegiada_compromiso_json(public.colegiada_compromisos)', '{}'),
+    ('app.colegiada_lugar_json(uuid, uuid, timestamptz)', '{}'),
+    ('app.panel_colegiada(uuid)', '{authenticated}'),
+    -- 0990–0993 · Quirófano, personas, acta y enlace de la colegiada (E4C): internas sin grant; las
+    -- de la sesión, authenticated (moderador o quien ve la colegiada, lo decide la base); la página
+    -- pública, SOLO service_role (privilegiado/enlace-colegiada.ts, tras validar el token).
+    ('app.colegiada_persona_fija()', '{}'),  -- disparador
+    ('app.colegiada_servicio_por_texto(uuid, text)', '{}'),
+    ('app.colegiada_moderador_unidad()', '{}'),
+    ('app.envio_de(boolean, boolean)', '{}'),
+    ('app.correo_colegiada(text, text)', '{}'),
+    ('app.telegram_colegiada(text, text)', '{}'),
+    ('app.cargo_colegiada(text, text)', '{}'),
+    ('app.colegiada_servicio_hospital(uuid, uuid, text)', '{}'),
+    ('app.colegiada_moderadores_de(uuid)', '{}'),
+    ('app.colegiada_persona_del_panel(uuid, uuid)', '{}'),
+    ('app.colegiada_persona_json(uuid, public.personal, text, boolean, jsonb)', '{}'),
+    ('app.directorio_colegiada()', '{authenticated}'),
+    ('app.fn_agregar_personas_colegiada(jsonb)', '{authenticated}'),
+    ('app.fn_guardar_persona_colegiada(uuid, jsonb, integer)', '{authenticated}'),
+    ('app.fn_quitar_persona_colegiada(uuid)', '{authenticated}'),
+    ('app.colegiada_destinatarios_enlace(uuid)', '{}'),
+    ('app.colegiada_acta_fija()', '{}'),  -- disparador
+    ('app.colegiada_cirugia_json(public.programaciones_quirofano)', '{}'),
+    ('app.colegiada_tablero_semana(uuid, date, date, timestamptz)', '{}'),
+    ('app.colegiada_acta_datos(uuid)', '{}'),
+    ('app.colegiada_cambios_posteriores(uuid, uuid, timestamptz, timestamptz)', '{}'),
+    ('app.colegiada_numero_acta(uuid, timestamptz)', '{}'),
+    ('app.colegiada_encabezado_acta(public.colegiada_ciclos)', '{}'),
+    ('app.colegiada_acta_al_cerrar()', '{}'),  -- disparador
+    ('app.colegiada_generar_acta(public.colegiada_ciclos)', '{}'),
+    ('app.colegiada_anotar_lectura(uuid, text, uuid, text)', '{}'),
+    ('app.colegiada_unidad_que_ve()', '{}'),
+    ('app.actas_colegiada()', '{authenticated}'),
+    ('app.acta_colegiada(uuid, text)', '{authenticated}'),
+    ('app.fn_generar_anexo(uuid, uuid)', '{authenticated}'),
+    ('app.colegiada_acta_del_moderador(uuid)', '{}'),
+    ('app.fn_reservar_foto_acta(uuid, text, bigint)', '{authenticated}'),
+    ('app.fn_poner_foto_acta(uuid, uuid)', '{authenticated}'),
+    ('app.fn_quitar_foto_acta(uuid)', '{authenticated}'),
+    ('app.foto_acta(uuid)', '{authenticated}'),
+    ('app.colegiada_enlace_caduca(public.colegiada_ciclos)', '{}'),
+    ('app.colegiada_enlace_json(uuid, public.colegiada_ciclos)', '{}'),
+    ('app.colegiada_clave_publica(bytea, uuid)', '{}'),
+    ('app.enlace_publico_de(uuid)', '{authenticated}'),
+    ('app.fn_enlace_publico(text, uuid, uuid, bytea, integer)', '{authenticated}'),
+    ('app.fn_enlace_envio_automatico(boolean)', '{authenticated}'),
+    ('app.programacion_publica(bytea, text)', '{service_role}'),
+    -- 1002 · Identidad (logos) del acta de la colegiada: quien ve la colegiada, solo lectura (E4G).
+    ('app.identidad_de_la_colegiada()', '{authenticated}'),
+    -- 1007 · Autorregistro de la colegiada (piezas de Quirófano para Acceso). La ficha recibe la
+    -- unidad como parámetro (excepción a «la unidad nunca viene del cliente»): no se concede a
+    -- nadie; solo la llama una función security definer de Acceso que ya comprobó sesión y unidad.
+    ('app.colegiada_ficha_de_registro(uuid, uuid, uuid, text)', '{}'),
+    -- La lista de servicios del hospital: solo el servidor de Acceso, tras validar el código del enlace.
+    ('app.colegiada_servicios_del_hospital(uuid)', '{service_role}'),
+    -- 1121 · Pendientes de programar de la colegiada (E4K): internas sin ejecución; las de la sesión
+    -- (médico de la colegiada de su servicio del hospital; el moderador solo lee), authenticated.
+    ('app.colegiada_pendientes_quien()', '{}'),
+    ('app.colegiada_pendiente_tomar(uuid, uuid, uuid, integer)', '{}'),
+    ('app.colegiada_pendiente_libre(public.colegiada_pendientes)', '{}'),
+    ('app.colegiada_pendiente_corta(public.colegiada_pendientes, integer)', '{}'),
+    ('app.colegiada_pendiente_json(public.colegiada_pendientes)', '{}'),
+    ('app.colegiada_pendiente_fija()', '{}'),  -- disparador
+    ('app.colegiada_pendiente_por_solicitud()', '{}'),  -- disparador
+    ('app.fn_anotar_pendiente(jsonb, uuid)', '{authenticated}'),
+    ('app.fn_editar_pendiente(uuid, jsonb, integer)', '{authenticated}'),
+    ('app.fn_quitar_pendiente(uuid, integer)', '{authenticated}'),
+    ('app.fn_restaurar_pendiente(uuid)', '{authenticated}'),
+    ('app.fn_programar_pendiente(uuid, uuid, timestamp with time zone, integer, integer, uuid)', '{authenticated}'),
+    ('app.fn_solicitar_pendiente(uuid, uuid, timestamp with time zone, integer, text, uuid)', '{authenticated}'),
+    ('app.fn_regresar_a_pendientes(uuid, integer)', '{authenticated}'),
+    ('app.colegiada_mis_pendientes()', '{authenticated}'),
+    ('app.colegiada_pendientes_de_todos()', '{authenticated}'),
+    -- 1129 · Fotos del estudio de imagen con su vista: el pendiente al que se ligan y cómo queda.
+    ('app.momento_de_estudio(public.pendientes)', '{authenticated}'),
+    ('app.fn_preparar_estudio_de_imagen(public.tipo_pendiente, uuid, uuid)', '{authenticated}'),
+    ('app.fn_cerrar_estudio_de_imagen(uuid, text, text, text)', '{authenticated}'),
+    -- 1133 · Piso pinta el procedimiento y el diagnóstico de la cirugía desde el catálogo.
+    ('app.procedimiento_de_cirugia(text, uuid, text)', '{authenticated}'),
+    ('app.diagnostico_de_cirugia(text, text)', '{authenticated}'),
+    -- 1134 · Código y complemento: la regla pura que usa el disparador app.complemento_aparte
+    -- (corre con el rol de quien escribe).
+    ('app.complemento_limpio(text, text[])', '{authenticated,service_role}'),
+    -- 1136 · El nombre oficial CIE-9 de Quirófano y el disparador que pone el código desde la lista
+    -- del servicio (internos).
+    ('app.quirofano_nombre_cie9(text, text)', '{}'),
+    ('app.codigo_desde_la_lista()', '{}'),
+    -- 1136 · Comunes (Quirófano y Piso): nombre oficial por código y el complemento obligatorio.
+    ('app.nombre_oficial_cie9(text)', '{authenticated}'),
+    ('app.nombre_oficial_cie10(text)', '{authenticated}'),
+    ('app.exigir_complemento(text, text, text, text)', '{authenticated}'),
+    -- 1137 · El código CIE-9 del procedimiento que leen las lecturas de Piso (invoker).
+    ('app.cie9_de_cirugia(text, uuid)', '{authenticated}'),
+    ('app.cie9_de_cirugia_mostrada(text, uuid, text, text, uuid)', '{authenticated}'),
+    -- 1136 · El formulario corto de la colegiada cuando captura (interna).
+    ('app.colegiada_cirugia_capturada(jsonb)', '{}'),
+    -- 1150–1156 · Mesa de la colegiada: RPC de la app (authenticated) e internas.
+    ('app.fn_mesa_adelantar(text,uuid,boolean)', '{authenticated}'),
+    ('app.fn_mesa_apartar(text,uuid,uuid,date,turno_quirurgico,smallint,boolean,integer,boolean,uuid)', '{authenticated}'),
+    ('app.fn_mesa_apartar_lote(jsonb,uuid)', '{authenticated}'),
+    ('app.fn_mesa_completar_codigo(text,uuid,text,text,text,text)', '{authenticated}'),
+    ('app.fn_mesa_autorizar(uuid,boolean,text)', '{authenticated}'),
+    ('app.fn_mesa_decidir(uuid,text)', '{authenticated}'),
+    ('app.fn_mesa_duracion(uuid,integer,integer,boolean)', '{authenticated}'),
+    ('app.fn_mesa_guardar_compromiso(uuid,jsonb,integer,uuid)', '{authenticated}'),
+    ('app.fn_mesa_guardar_horario(uuid,jsonb,integer)', '{authenticated}'),
+    ('app.fn_mesa_guardar_reglas(smallint,smallint,integer,smallint)', '{authenticated}'),
+    ('app.fn_mesa_guardar_servicio(uuid,jsonb,integer)', '{authenticated}'),
+    ('app.fn_mesa_imprimir_oficial(date)', '{authenticated}'),
+    ('app.fn_mesa_liberar(uuid,integer)', '{authenticated}'),
+    ('app.fn_mesa_llegue(uuid)', '{authenticated}'),
+    ('app.fn_mesa_mover(uuid,integer,uuid,date,turno_quirurgico,smallint,boolean,boolean)', '{authenticated}'),
+    ('app.fn_mesa_no_listo(uuid,text,text,uuid)', '{authenticated}'),
+    ('app.fn_mesa_pedir_lugar(uuid,text,uuid,uuid)', '{authenticated}'),
+    ('app.fn_mesa_presente(uuid,uuid,boolean,text)', '{authenticated}'),
+    ('app.fn_mesa_requisitos(text,uuid,jsonb,integer)', '{authenticated}'),
+    ('app.fn_mesa_responder_peticion(uuid,boolean)', '{authenticated}'),
+    ('app.fn_mesa_responder_propuesta(uuid,boolean)', '{authenticated}'),
+    ('app.fn_mesa_subir(text,uuid,boolean)', '{authenticated}'),
+    ('app.mesa_acta_datos(uuid)', '{authenticated}'),
+    ('app.mesa_apartar_interno(jsonb,text,uuid,uuid,date,turno_quirurgico,integer,boolean,integer,boolean,uuid)', '{}'),
+    ('app.mesa_avisar_moderadores(uuid,text,text,uuid)', '{}'),
+    ('app.mesa_bandeja()', '{authenticated}'),
+    ('app.mesa_bloquear_turno(uuid,date,uuid,date)', '{}'),
+    ('app.mesa_ciclo_json(colegiada_ciclos)', '{}'),
+    ('app.mesa_cirugia_json(programaciones_quirofano,boolean)', '{}'),
+    ('app.mesa_cola(uuid)', '{authenticated}'),
+    ('app.mesa_compromiso_json(colegiada_compromisos)', '{}'),
+    ('app.mesa_compromisos(uuid)', '{authenticated}'),
+    ('app.mesa_configuracion()', '{authenticated}'),
+    ('app.mesa_contexto()', '{}'),
+    ('app.mesa_crear_programacion(uuid,text,uuid,uuid,uuid,date,turno_quirurgico,integer,boolean,timestamp with time zone,timestamp with time zone,estado_programacion,text,text,text,boolean,uuid,uuid,uuid)', '{}'),
+    ('app.mesa_datos_tomar(uuid,jsonb,jsonb,uuid)', '{}'),
+    ('app.mesa_diferir()', '{}'),
+    ('app.mesa_duracion_sugerida(uuid,text,uuid)', '{}'),
+    ('app.mesa_es_suyo(jsonb,uuid,uuid)', '{}'),
+    ('app.mesa_exigir_configurar(jsonb)', '{}'),
+    ('app.mesa_filas_turno(uuid,uuid,date,turno_quirurgico,uuid)', '{}'),
+    ('app.mesa_hhmm(integer)', '{}'),
+    ('app.mesa_horario(uuid,uuid,date,turno_quirurgico)', '{}'),
+    ('app.mesa_horario_invalido(time without time zone,time without time zone,time without time zone,time without time zone,time without time zone)', '{}'),
+    ('app.mesa_horario_json(time without time zone,time without time zone,time without time zone,time without time zone,time without time zone)', '{}'),
+    ('app.mesa_horarios_de_fabrica()', '{}'),
+    ('app.mesa_horas(uuid,uuid,date,turno_quirurgico,jsonb)', '{}'),
+    ('app.mesa_icono_de_fabrica(text)', '{}'),
+    ('app.mesa_iniciales(text)', '{}'),
+    ('app.mesa_item_json(uuid,text,uuid,boolean)', '{}'),
+    ('app.mesa_jornada(date)', '{}'),
+    ('app.mesa_liberar_interno(uuid,programaciones_quirofano,uuid,text)', '{}'),
+    ('app.mesa_lugar(jsonb,date,jsonb,uuid)', '{}'),
+    ('app.mesa_lugar_texto(uuid,uuid,date,turno_quirurgico)', '{}'),
+    ('app.mesa_mes(date)', '{authenticated}'),
+    ('app.mesa_min(time without time zone)', '{}'),
+    ('app.mesa_minuto_de(uuid,date,timestamp with time zone)', '{}'),
+    ('app.mesa_mover_interno(jsonb,programaciones_quirofano,uuid,date,turno_quirurgico,integer,boolean,boolean,boolean)', '{}'),
+    ('app.mesa_no_permitido(jsonb,uuid,integer,boolean)', '{}'),
+    ('app.mesa_oficial(date)', '{authenticated}'),
+    ('app.mesa_paciente_json(text,integer,text,boolean)', '{}'),
+    ('app.mesa_peticion_json(jsonb,mesa_peticiones)', '{}'),
+    ('app.mesa_por_autorizar(programaciones_quirofano)', '{}'),
+    ('app.mesa_presentes(uuid)', '{authenticated}'),
+    ('app.mesa_primer_lugar(uuid,uuid,integer,date,date)', '{}'),
+    ('app.mesa_protocolo(uuid,text,uuid)', '{}'),
+    ('app.mesa_protocolo_json(jsonb)', '{}'),
+    ('app.mesa_recalcular(uuid,uuid,date,turno_quirurgico,uuid,uuid)', '{}'),
+    ('app.mesa_ref_de(programaciones_quirofano)', '{}'),
+    ('app.mesa_ref_normal(uuid,text,uuid)', '{}'),
+    ('app.mesa_registrar(uuid,uuid,text,uuid,uuid,uuid,uuid,text,uuid,date)', '{}'),
+    ('app.mesa_reglas(uuid)', '{}'),
+    ('app.mesa_respuesta(programaciones_quirofano,jsonb)', '{}'),
+    ('app.mesa_revisar_destino(uuid,uuid,date,turno_quirurgico,integer,boolean,integer,uuid,boolean,boolean)', '{}'),
+    ('app.mesa_rol()', '{}'),
+    ('app.mesa_semana(date)', '{authenticated}'),
+    ('app.mesa_servicios_json(uuid)', '{}'),
+    ('app.mesa_sesion()', '{}'),
+    ('app.mesa_sesion_json()', '{}'),
+    ('app.mesa_solicitar(jsonb,programaciones_quirofano,text,uuid,jsonb)', '{}'),
+    ('app.mesa_terminar()', '{}'),
+    ('app.mesa_tomar(jsonb,uuid,integer)', '{}'),
+    ('app.mesa_turno_abierto(uuid,uuid,date,turno_quirurgico)', '{}'),
+    ('app.mesa_turno_json(jsonb,uuid,date,turno_quirurgico)', '{}'),
+    ('app.mesa_ve_nombre(jsonb,uuid)', '{}'),
+    -- 1180 · Mesa (P5): salas y servicios de apoyo desde la configuración de la colegiada.
+    ('app.mesa_configuracion_salas()', '{authenticated}'),
+    ('app.fn_mesa_guardar_dias_sala(uuid,jsonb,integer)', '{authenticated}'),
+    ('app.fn_mesa_guardar_permitidos(uuid,boolean,jsonb,integer)', '{authenticated}'),
+    ('app.fn_mesa_agregar_apoyo(text,text,text)', '{authenticated}'),
+    ('app.mesa_casilla_abierta(salas,integer,turno_quirurgico,asignacion_tramo)', '{}'),
+    ('app.mesa_cirugias_casilla(uuid,uuid,integer,turno_quirurgico,date)', '{}'),
+    ('app.mesa_rotulo_turno(turno_quirurgico,integer)', '{}'),
+    -- 1187 · Colegiada: deshacer lo que soltó quitar un servicio de la lista de una sala.
+    ('app.fn_mesa_devolver_tramos(uuid,jsonb)', '{authenticated}'),
+    -- 1170 · Mesa (P3): junta pasada y «Otro» servicio al dar de alta en la junta.
+    ('app.mesa_junta_pasada(uuid)', '{authenticated}'),
+    ('app.fn_mesa_servicio_otro(text)', '{authenticated}'),
+    -- 1175 · Mesa (P4): contenido del acta (interna) y avisos de la mesa en la app.
+    ('app.mesa_acta_contenido(uuid,uuid,text)', '{}'),
+    ('app.mesa_aviso_mio(jsonb,notificaciones)', '{}'),
+    ('app.mesa_avisos()', '{authenticated}'),
+    ('app.fn_mesa_avisos_vistos(uuid[])', '{authenticated}'),
+    -- 1200–1205 · «Mi servicio» por bloques (S0): sala propia, préstamos y lecturas.
+    ('app.programacion_colocada()', '{}'),
+    ('app.ms_convertir_fijas(uuid)', '{}'),
+    ('app.prestamo_soltar()', '{}'),
+    ('app.sala_propia_de(uuid,uuid)', '{}'),
+    ('app.ms_tiempo_sala(uuid)', '{}'),
+    ('app.ms_prestamo_en(uuid,uuid,date,turno_quirurgico,integer)', '{}'),
+    ('app.programar_paciente(uuid,uuid,uuid,uuid,uuid,uuid,jsonb,boolean,boolean,text,text,text,text)', '{}'),
+    ('app.programar_exigir_codigo(text)', '{}'),
+    ('app.programar_efectos(programaciones_quirofano,jsonb,text,uuid,uuid)', '{}'),
+    ('app.ms_contexto()', '{}'),
+    ('app.ms_exigir_programar(jsonb)', '{}'),
+    ('app.ms_validar_destino(jsonb,uuid,date,turno_quirurgico)', '{}'),
+    ('app.ms_festivo(uuid,date)', '{}'),
+    ('app.ms_exigir_festivo(uuid,date,boolean)', '{}'),
+    ('app.ms_duracion_sugerida(uuid,text,uuid)', '{}'),
+    ('app.ms_subida(text,uuid)', '{}'),
+    ('app.ms_respuesta(programaciones_quirofano,jsonb,boolean)', '{}'),
+    ('app.ms_crear_programacion(jsonb,text,uuid,uuid,date,turno_quirurgico,integer,boolean,timestamp with time zone,timestamp with time zone,uuid,jsonb,text,boolean,jsonb,uuid)', '{}'),
+    ('app.ms_tomar(jsonb,uuid,integer)', '{}'),
+    ('app.fn_ms_programar(text,uuid,uuid,date,turno_quirurgico,smallint,boolean,integer,uuid,jsonb,text,boolean,boolean,jsonb,uuid)', '{authenticated}'),
+    ('app.fn_ms_mover(uuid,integer,uuid,date,turno_quirurgico,smallint,boolean,boolean)', '{authenticated}'),
+    ('app.fn_ms_ordenar_turno(uuid,date,turno_quirurgico,jsonb,jsonb)', '{authenticated}'),
+    ('app.fn_ms_desprogramar(uuid,integer)', '{authenticated}'),
+    ('app.fn_ms_duracion(uuid,integer,integer)', '{authenticated}'),
+    ('app.fn_ms_reprogramar(uuid,uuid,date,turno_quirurgico,smallint,boolean,integer,uuid,boolean,boolean)', '{authenticated}'),
+    ('app.ms_exigir_sin_junta(uuid,date)', '{}'),
+    ('app.ms_avisar_prestamo(uuid,mesa_prestamos)', '{}'),
+    ('app.ms_prestamo_respuesta(mesa_prestamos,boolean)', '{}'),
+    ('app.ms_tomar_prestamo(uuid,uuid,date,turno_quirurgico,integer,uuid)', '{}'),
+    ('app.fn_ms_prestar(uuid,date,turno_quirurgico,boolean,uuid)', '{authenticated}'),
+    ('app.fn_ms_recuperar(uuid,integer)', '{authenticated}'),
+    ('app.mesa_cirugia_json_1155(programaciones_quirofano,boolean)', '{}'),
+    ('app.mesa_turno_json_1155(jsonb,uuid,date,turno_quirurgico)', '{}'),
+    ('app.ms_cirugia_json(programaciones_quirofano,boolean)', '{}'),
+    ('app.ms_prestamo_json(mesa_prestamos,uuid)', '{}'),
+    ('app.ms_turno_json(jsonb,uuid,date,turno_quirurgico)', '{}'),
+    ('app.ms_sesion_json()', '{}'),
+    ('app.ms_semana(date)', '{authenticated}'),
+    ('app.ms_mes(date)', '{authenticated}'),
+    ('app.ms_material(boolean,boolean,text)', '{}'),
+    ('app.ms_cola()', '{authenticated}'),
+    ('app.ms_tomar_sala(uuid,integer,boolean)', '{}'),
+    ('app.fn_ms_ofrecer(uuid,boolean,integer)', '{authenticated}'),
+    ('app.fn_ms_cerrar_fecha(uuid,date,turno_quirurgico,text)', '{authenticated}'),
+    ('app.fn_ms_quitar_cierre(uuid,integer)', '{authenticated}'),
+    ('app.fn_mesa_guardar_permitidos_1187(uuid,boolean,jsonb,integer)', '{}'),
+    ('app.mesa_configuracion_salas_1180()', '{}'),
+    -- 1225 · Configuración única de salas (S5): tiempo de sala en la lectura y «Deshacer» de quitar.
+    ('app.mesa_configuracion_1155()', '{}'),
+    ('app.fn_ms_restaurar_sala(uuid)', '{authenticated}'),
+    -- 1230 · Mi servicio (S6): lo que ya estaba en las salas y los datos de la ficha.
+    ('app.ms_heredar_ajenas(uuid)', '{}'),
+    ('app.ms_cirugia_json_1204(programaciones_quirofano,boolean)', '{}'),
+    ('app.fn_ms_datos(uuid,integer,uuid,jsonb,text)', '{authenticated}');
 
   select string_agg(firma, ', ') into culpables
     from lista_blanca where to_regprocedure(firma) is null;
@@ -1366,8 +1997,9 @@ insert into exentas_pertenencia values
   ('unidades', '{}', 'raíz: la unidad es ella misma; su política compara su id con app.unidad_id()'),
   ('servicios', '{unidad_id}', 'raíz del servicio: su servicio_id sería su propio id; lleva unidad_id obligatorio'),
   ('cat_diagnosticos', '{}', 'catálogo CIE-10 global, sin datos de pacientes; solo cambia por migración'),
+  ('cat_cie9', '{}', 'catálogo CIE-9 global, sin datos de pacientes; solo cambia por migración'),
   ('telegram_entrantes', '{}', 'bitácora de lo que llega al bot: un chat desconocido no tiene servicio (null = nadie lo ve)'),
-  ('claves_material_nacional', '{}', 'catálogo nacional de claves de material (IMSS), global, sin datos de pacientes; solo cambia por migración (1021); la capa de cada servicio es claves_material');
+  ('claves_material_nacional', '{}', 'catálogo nacional de claves de material (IMSS), global, sin datos de pacientes; solo cambia por migración (1301); la capa de cada servicio es claves_material');
 
 create function pg_temp.guarda_pertenencia() returns text language sql stable as $$
   select string_agg(format('%s (%s)', t.relname, t.faltan), ', ' order by t.relname)
@@ -1426,6 +2058,7 @@ insert into unicos_exentos values
   ('archivos_bucket_ruta_key', 'ruta única en el bucket compartido; la arma la base y empieza con el servicio'),
   ('unidades_clues_key', 'CLUES: clave nacional del establecimiento, única por definición'),
   ('cat_diagnosticos_pkey', 'catálogo global CIE-10: la clave es el código'),
+  ('cat_cie9_pkey', 'catálogo global CIE-9: la clave es el código'),
   ('claves_material_nacional_pkey', 'catálogo nacional de claves de material (IMSS): la clave de 10 dígitos es única en todo el país');
 
 create function pg_temp.guarda_unicos() returns text language sql stable as $$
@@ -1482,12 +2115,15 @@ create temp table politicas_exentas (tabla text, politica text, motivo text not 
                                      primary key (tabla, politica)) on commit drop;
 insert into politicas_exentas values
   ('cat_diagnosticos', 'diagnosticos_leer', 'catálogo CIE-10 común, sin datos de pacientes, solo lectura'),
+  ('cat_cie9', 'cie9_leer', 'catálogo CIE-9 común, sin datos de pacientes, solo lectura'),
   ('sesiones_dispositivo', 'sesiones_leer_propia', 'compara con el id de la propia sesión (app.sesion()), que ya es de un servicio');
 
--- Funciones envolventes admitidas en lugar de app.servicio_id()/app.unidad_id(). Hoy ninguna
--- política las necesita. Para agregar una: su cuerpo debe llamar a app.servicio_id() o
+-- Funciones envolventes admitidas en lugar de app.servicio_id()/app.unidad_id() (desde 0850, las de
+-- Quirófano, que es de la unidad, filtran con app.unidad_quirofano()). Para agregar una: su cuerpo debe llamar a app.servicio_id() o
 -- app.unidad_id() (se comprueba abajo) y filtrar con ella.
 create temp table politicas_envolventes (funcion text primary key, motivo text not null) on commit drop;
+insert into politicas_envolventes values
+  ('app.unidad_quirofano', 'Quirófano es de la unidad (0850): app.unidad_id() del jefe y del personal; la de Acceso solo para la colegiada y el moderador con anfitrión; nula para proveedor y kiosko');
 
 -- Parte una expresión deparseada por un operador lógico de nivel superior (fuera de paréntesis y
 -- de literales entre comillas).
@@ -1669,6 +2305,41 @@ begin
   assert culpables is null, 'Políticas de escritura en tablas sin escritura directa: ' || culpables;
 end $$;
 
+-- 22. Quirófano en vivo (0851): toda tabla de public con el disparador `quirofano` (avisa por el
+--     tema `quirofano:<unidad>`) entra en la huella app.quirofano_version, que es lo que mira el
+--     sondeo de respaldo cuando el aviso se pierde. Cada paquete que agrega una tabla así vuelve a
+--     crear la huella sumándola (y conservando lo anterior); si no, sus cambios solo llegan en vivo.
+--     La tabla debe leerse en la huella filtrada por la unidad (`x.unidad_id = v_unidad`).
+--     Se prueba abajo que detecta una tabla nueva que la olvida.
+create or replace function pg_temp.guarda_huella_quirofano() returns text
+language sql stable as $$
+  select string_agg(c.relname::text, ', ' order by c.relname)
+    from pg_trigger g join pg_class c on c.oid = g.tgrelid
+   where g.tgname = 'quirofano' and not g.tgisinternal
+     and c.relnamespace = 'public'::regnamespace
+     and pg_get_functiondef('app.quirofano_version(date, date)'::regprocedure)
+         !~ ('from public\.' || c.relname || ' x\s+where (x\.servicio_id = v_servicio and )?x\.unidad_id = v_unidad')
+$$;
+do $$
+begin
+  assert (select count(*) from pg_trigger g where g.tgname = 'quirofano' and not g.tgisinternal) > 0,
+    'No hay tablas con el disparador quirofano: la guarda no está mirando nada';
+  assert pg_temp.guarda_huella_quirofano() is null,
+    'Tablas con el disparador quirofano fuera de la huella app.quirofano_version: '
+    || pg_temp.guarda_huella_quirofano();
+end $$;
+savepoint guarda_huella;
+create table public.zz_sin_huella (id uuid primary key, unidad_id uuid);
+create trigger quirofano after insert or update on public.zz_sin_huella
+  for each row execute function app.quirofano_avisar();
+do $$
+begin
+  assert pg_temp.guarda_huella_quirofano() = 'zz_sin_huella',
+    'La guarda 22 no detectó una tabla con el disparador quirofano fuera de la huella: '
+    || coalesce(pg_temp.guarda_huella_quirofano(), '(nada)');
+end $$;
+rollback to savepoint guarda_huella;
+
 -- 20. Las guardas 17–19 detectan infractores: se siembran tablas, únicos y políticas que las
 --     violan (y otros que las cumplen) y se deshace todo.
 savepoint guardas_infractores;
@@ -1702,6 +2373,9 @@ create policy zz_check_abierto on public.zz_correcta for update
   using (servicio_id = (select app.servicio_id())) with check (true);
 create policy zz_alta_buena on public.zz_correcta for insert
   with check (unidad_id = (select app.unidad_id()) and servicio_id = (select app.servicio_id()));
+-- La envolvente de Quirófano (0850) filtra igual que app.unidad_id().
+create policy zz_por_unidad_quirofano on public.zz_correcta for select
+  using (unidad_id = (select app.unidad_quirofano()));
 
 do $$
 declare obtenido text;

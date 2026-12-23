@@ -136,7 +136,7 @@ function dePersona(p: PersonaBuscada): Persona {
 
 type Vista =
   | { v: "nombre" }
-  | { v: "pin"; persona: PersonaBuscada }
+  | { v: "pin"; persona: PersonaBuscada; autorizada?: boolean }
   | { v: "pausado"; minutos: number; tope: boolean; persona: Persona | null }
   | { v: "apagado"; persona: Persona | null }
   | { v: "terminado" }
@@ -182,12 +182,22 @@ function EncabezadoPersona({
 export function Entrada({
   hospital,
   inicial,
+  autorizada,
 }: {
   /** Nombre del hospital que este equipo recuerda (null: aún no abre su dirección). */
   hospital: string | null;
   inicial: VistaInicial;
+  /**
+   * Quien pidió acceso con el enlace de su servicio y Jefatura ya autorizó (/registro, 1003): la
+   * entrada de siempre con su nombre ya elegido; solo pone el PIN que creó al pedirlo.
+   */
+  autorizada?: PersonaBuscada;
 }) {
-  const [vista, setVistaCruda] = useState<Vista>(() => vistaInicial(inicial));
+  const [vista, setVistaCruda] = useState<Vista>(() =>
+    autorizada && hospital
+      ? { v: "pin", persona: autorizada, autorizada: true }
+      : vistaInicial(inicial),
+  );
   const [atras, setAtras] = useState(false);
   const [pin, setPin] = useState("");
   const [codigo, setCodigo] = useState("");
@@ -240,7 +250,11 @@ export function Entrada({
     if (r.resultado === "usado") return ir({ v: "usado" });
     if (delQr) {
       ir({ v: "tengo" });
-      setError("El código del QR no sirve. Escribe tu nombre y el código.");
+      setError(
+        r.resultado === "configuracion"
+          ? r.mensaje
+          : "El código del QR no sirve. Escribe tu nombre y el código.",
+      );
       return;
     }
     setCodigo("");
@@ -408,10 +422,19 @@ export function Entrada({
       contenido = (
         <>
           <Atras alTocar={() => ir({ v: "nombre" }, true)}>No soy yo</Atras>
-          <EncabezadoPersona
-            persona={dePersona(vista.persona)}
-            detalle={describirGrupo(vista.persona)}
-          />
+          {vista.autorizada ? (
+            <Encabezado
+              icono="cheque"
+              color="verde"
+              titulo={`Ya tienes acceso, ${vista.persona.nombre.trim().split(/\s+/)[0]}`}
+              detalle="Jefatura autorizó tu solicitud. Pon tu PIN para entrar en este teléfono."
+            />
+          ) : (
+            <EncabezadoPersona
+              persona={dePersona(vista.persona)}
+              detalle={describirGrupo(vista.persona)}
+            />
+          )}
           <CasillasPin
             etiqueta="Tu PIN"
             valor={pin}

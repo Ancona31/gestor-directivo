@@ -15,7 +15,9 @@ import {
   pasosOtroServicio,
   pasosDetener,
   pasosRegresa,
+  pasosRequiereCirugia,
   planDetencion,
+  preguntaMaterial,
   planEgreso,
   planOtroServicio,
   pasosSalida,
@@ -241,5 +243,31 @@ describe("el operado que sale a cargo de otro servicio (Ángel, 4 dic; u2 D1)", 
     expect(ops.map((o) => o.tipo)).toEqual(["salida", "otro_servicio"]);
     expect(ops[1]).toMatchObject({ servicio: "Cardiología", motivo: "Infarto" });
     expect(JSON.stringify(ops)).not.toMatch(/egreso|cambio_servicio/);
+  });
+});
+
+describe("¿Requiere material? al quedar para cirugía (0968)", () => {
+  it("otro servicio que se opera e «Iniciar protocolo» la preguntan; ya contestada, no", () => {
+    // «¿Va a requerir cirugía?» Sí → «¿Requiere material?» (un toque más); No guarda en ese toque.
+    expect(ids(pasosRequiereCirugia({}))).toEqual(["r"]);
+    expect(ids(pasosRequiereCirugia({ r: "si" }))).toEqual(["r", "material"]);
+    expect(pasosRequiereCirugia({ r: "si" })[1].pregunta).toBe(
+      "¿Requiere material de osteosíntesis?",
+    );
+    expect(
+      pasosRequiereCirugia({})
+        .at(0)
+        ?.opciones?.find((o) => o.valor === "si")?.inmediata,
+    ).toBe(false);
+    expect(ids(pasosRequiereCirugia({ r: "no" }))).toEqual(["r"]);
+    // Ya contestada en la estancia (Sí o No): no se vuelve a preguntar y «Sí» guarda en ese toque.
+    for (const ya of [true, false]) {
+      expect(ids(pasosRequiereCirugia({ r: "si" }, ya))).toEqual(["r"]);
+      expect(pasosRequiereCirugia({}, ya)[0].opciones?.[0].inmediata).toBe(true);
+    }
+    // «Iniciar protocolo quirúrgico» usa la misma regla.
+    expect(preguntaMaterial(null)).toBe(true);
+    expect(preguntaMaterial(false)).toBe(false);
+    expect(preguntaMaterial(true)).toBe(false);
   });
 });

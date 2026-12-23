@@ -122,6 +122,7 @@ insert into vaciar_clase (tabla, clase, motivo) values
   ('public.prioridad_no_se_pudo', 'vaciar', 'prioritarios que no se pudieron'),
   ('public.programar_detenciones', 'vaciar', '«Programar»: lo detiene'),
   ('public.protocolo_excepciones', 'vaciar', 'programar sin protocolo completo (camino 2)'),
+  ('public.labs_alterados_excepciones', 'vaciar', 'programar de todos modos con laboratorios alterados (0960)'),
   ('public.programar_eventos', 'vaciar', '«Programar»: eventos'),
   ('public.pendientera_presencias', 'vaciar', 'presencia y relevos del modo pendientes'),
   -- Laboratorios, valoraciones, formatos, archivos
@@ -141,6 +142,31 @@ insert into vaciar_clase (tabla, clase, motivo) values
   ('public.cirugia_preparacion', 'vaciar', 'preparación de cirugía'),
   ('public.incapacidades', 'vaciar', 'incapacidades'),
   ('privado.tokens_recurso', 'vaciar', 'tokens de cierre de cirugía y de proveedor'),
+  ('public.solicitudes_material', 'vaciar', 'material de osteosíntesis pedido para cada cirugía (Quirófano, 0850)'),
+  -- 0900 · Quirófano: la programación.
+  ('public.programaciones_quirofano', 'vaciar', 'ocupación de las salas: cirugías programadas (Quirófano, 0900)'),
+  ('public.programacion_cambios', 'vaciar', 'historial de la programación: quién movió qué (Quirófano, 0900)'),
+  ('public.cola_orden', 'vaciar', 'acomodo a mano de las colas por programar (Quirófano, 0900)'),
+  -- 0985 · Quirófano: la junta de la colegiada (E4B): lo que nombra pacientes o apunta a cirugías.
+  ('public.colegiada_compromisos', 'vaciar', 'compromisos de la junta: a veces de una cirugía programada (Quirófano, 0985)'),
+  ('public.colegiada_suspendidas_mano', 'vaciar', 'suspendidas de otros servicios anotadas a mano: pacientes (Quirófano, 0985)'),
+  ('public.colegiada_solicitudes_cambio', 'vaciar', 'solicitudes de cambio tras el cierre: cirugías y pacientes (Quirófano, 0985)'),
+  -- 1121 · Quirófano: las cirugías pendientes de programar de cada servicio del hospital (E4K).
+  ('public.colegiada_pendientes', 'vaciar', 'cirugías pendientes de programar en la colegiada: pacientes (Quirófano, 1121)'),
+  -- 1150 · Quirófano: la mesa de la colegiada (bloques).
+  ('public.mesa_bloqueos', 'vaciar', 'lugares bloqueados por un movimiento por autorizar: cirugías (Quirófano, 1150)'),
+  ('public.mesa_cirugia_datos', 'vaciar', 'requisitos, donadores y duración de cada cirugía de la cola: pacientes (Quirófano, 1150)'),
+  ('public.mesa_peticiones', 'vaciar', '«Pedir este lugar» entre servicios: cirugías (Quirófano, 1150)'),
+  ('public.mesa_prestamos', 'vaciar', 'espacios de salas propias prestados a la mesa, con la programación que los toma: cirugías (Quirófano, 1200)'),
+  ('public.mesa_registro', 'vaciar', 'registro de la mesa (acta y programación oficial): cirugías (Quirófano, 1150)'),
+  ('public.cirugias_otros_servicios', 'vaciar', 'cirugías de otros servicios del hospital: pacientes (Quirófano, 0900)'),
+  ('public.solicitudes_externa', 'vaciar', 'solicitudes de cirugía de consulta externa con su protocolo (Quirófano, 0890)'),
+  -- 0930 · Quirófano: publicar el día y sus impresos.
+  ('public.publicaciones_dia', 'vaciar', 'programación publicada de cada día con la hoja del día: pacientes (Quirófano, 0930)'),
+  ('public.impresos_quirofano', 'vaciar', 'hojas del día y quirúrgicas impresas: pacientes (Quirófano, 0930)'),
+  ('public.cirugia_suspensiones', 'vaciar', 'cirugías suspendidas o canceladas con su causa (Quirófano, 0940)'),
+  ('public.cirugia_material_usado', 'vaciar', 'material que se usó en cada cirugía cerrada (Quirófano, 0940)'),
+  ('public.cirugia_urgencias', 'vaciar', 'cirugías de urgencia: registro de la petición y su guardia (Quirófano, 0950)'),
   -- Historial operativo (contadores en cero)
   ('public.entregas_guardia', 'vaciar', 'entregas de guardia'),
   ('public.acuses_entrega', 'vaciar', 'acuses de entrega'),
@@ -175,6 +201,17 @@ insert into vaciar_clase (tabla, clase, motivo) values
   ('public.guardia_rotaciones', 'conservar', 'rotaciones de guardia'),
   ('public.guardia_asignaciones', 'conservar', 'asignaciones de guardia'),
   ('public.cat_diagnosticos', 'conservar', 'catálogo CIE-10'),
+  ('public.cat_cie9', 'conservar', 'catálogo CIE-9 de procedimientos'),
+  -- Quirófano, el hospital (0860): configuración de la unidad, sin pacientes.
+  ('public.servicios_hospital', 'conservar', 'catálogo de servicios del hospital (Quirófano)'),
+  ('public.quirofano_unidad', 'conservar', 'quirófano de la unidad: preparación de sala'),
+  ('public.quirofano_turnos', 'conservar', 'horario de los turnos quirúrgicos'),
+  ('public.salas', 'conservar', 'salas de quirófano del hospital'),
+  ('public.sala_servicios_permitidos', 'conservar', 'servicios que pueden usar cada sala'),
+  ('public.sala_semana_tipo', 'conservar', 'semana tipo de cada sala'),
+  ('public.sala_excepciones', 'conservar', 'excepciones por fecha al reparto de las salas'),
+  ('public.mesa_horarios', 'conservar', 'horarios de la mesa de la colegiada por hospital y sala (1150)'),
+  ('public.mesa_impresiones', 'conservar', 'impresiones de la programación oficial: quién y cuándo, sin pacientes (1150)'),
   ('public.cat_procedimientos', 'conservar', 'catálogo de procedimientos'),
   ('public.cat_servicios_interconsulta', 'conservar', 'catálogo de interconsultas'),
   ('public.estancia_esperada', 'conservar', 'días esperados por diagnóstico (catálogo)'),
@@ -209,27 +246,42 @@ insert into vaciar_clase (tabla, clase, motivo) values
   ('privado.codigo_fallos', 'conservar', 'fallos de código por persona (0816)'),
   ('privado.telefonos_personal', 'conservar', 'teléfono de cada persona para mandarle sus códigos (0816)'),
   ('public.envios_codigo', 'conservar', 'bitácora de envíos de códigos, sin el código ni el teléfono (0816)'),
+  -- 1003 · Acceso: registro con un enlace o un QR y bandeja de autorización (personal, sin pacientes).
+  ('privado.invitaciones_registro', 'conservar', 'enlace de invitación de cada servicio, como la dirección del hospital (1003)'),
+  ('privado.solicitudes_acceso', 'conservar', 'solicitudes de acceso del personal por el enlace, sin pacientes; la tarea diaria las vence y limpia (1003)'),
+  -- 0870 · Quirófano: festivos de la unidad.
+  ('public.festivos', 'conservar', 'festivos de la unidad: cambios sobre los de fábrica (Quirófano, 0870)'),
+  -- 0981 · Quirófano: el ciclo de la colegiada (sin pacientes: juntas, pausas y ciclos de la unidad).
+  ('public.colegiada_juntas', 'conservar', 'juntas de la colegiada de cada semana (Quirófano, 0981)'),
+  ('public.colegiada_pausas', 'conservar', 'pausas de la colegiada (Quirófano, 0981)'),
+  ('public.colegiada_ciclos', 'conservar', 'ciclos semanales de la colegiada: horas y cierre, sin pacientes (Quirófano, 0981)'),
+  -- 0985 · Quirófano: asistentes de cada junta (personas del directorio, sin pacientes).
+  ('public.colegiada_asistencias', 'conservar', 'asistentes de cada junta de la colegiada, sin pacientes (Quirófano, 0985)'),
+  -- 0990–0993 · Quirófano: personas, acta y enlace público de la colegiada.
+  ('public.colegiada_personas', 'conservar', 'directorio de la colegiada: cargo, servicio del hospital, correo y Telegram, sin pacientes (Quirófano, 0990)'),
+  ('public.colegiada_actas', 'vaciar', 'actas y anexos de la colegiada congelados: tablero con pacientes (Quirófano, 0992)'),
+  ('privado.colegiada_enlaces', 'vaciar', 'enlaces públicos de la programación colegiada: abren pacientes (Quirófano, 0993)'),
   -- 0819 · Acceso: grupo «Proveedores».
   ('public.proveedores_miembros', 'conservar', 'proveedores de material de cada servicio, su empresa y su referencia de Quirófano (0819)'),
-  -- 1020 · Material: catálogo de claves (sin pacientes).
-  ('public.claves_material_nacional', 'conservar', 'catálogo nacional de claves de material de osteosíntesis (1020–1021)'),
-  ('public.claves_material', 'conservar', 'nombre corto y otros nombres de cada clave que puso la jefatura del servicio (1020)'),
-  ('public.claves_equivalentes', 'conservar', 'claves que la jefatura declaró la misma pieza (1020)'),
-  -- 1030 · Material: sistemas de osteosíntesis y juegos completos (sin pacientes).
-  ('public.juegos_material', 'conservar', 'juegos completos de tornillería de cada servicio (1030)'),
-  ('public.juego_claves', 'conservar', 'claves de cada juego completo (1030)'),
-  ('public.sistemas_material', 'conservar', 'sistemas de osteosíntesis que se piden, sugeridos y propios del servicio (1030–1031)'),
-  ('public.sistema_renglones', 'conservar', 'piezas y juegos de cada sistema de osteosíntesis (1030)'),
-  -- 1025 · Material: proveedores y contratos (sin pacientes; datos ficticios en pruebas).
-  ('public.empresas_proveedoras', 'conservar', 'empresas que traen material de osteosíntesis al servicio (1025)'),
-  ('public.contratos_material', 'conservar', 'contratos de cada empresa con su vigencia (1025)'),
-  ('public.contrato_extensiones', 'conservar', 'extensiones anotadas de cada contrato (1025)'),
-  ('public.contrato_grupos', 'conservar', 'grupos con que viene cada contrato (1025)'),
-  ('public.contrato_claves', 'conservar', 'claves contratadas con su precio unitario sin IVA (1025)'),
-  -- 1040 · Material: Excel del contrato y su cotejo (sin pacientes; datos ficticios en pruebas).
-  ('public.importaciones_contrato', 'conservar', 'cada Excel de contrato aplicado: acomodo, conteos y foto para deshacer (1040)'),
-  ('public.importacion_renglones', 'conservar', 'lo que decía cada renglón del Excel aplicado y si entró (1040)'),
-  ('public.contrato_discrepancias', 'conservar', 'discrepancias del Excel contra el catálogo y la decisión de la jefatura (1040)'),
+  -- 1300 · Material: catálogo de claves (sin pacientes).
+  ('public.claves_material_nacional', 'conservar', 'catálogo nacional de claves de material de osteosíntesis (1300–1301)'),
+  ('public.claves_material', 'conservar', 'nombre corto y otros nombres de cada clave que puso la jefatura del servicio (1300)'),
+  ('public.claves_equivalentes', 'conservar', 'claves que la jefatura declaró la misma pieza (1300)'),
+  -- 1310 · Material: sistemas de osteosíntesis y juegos completos (sin pacientes).
+  ('public.juegos_material', 'conservar', 'juegos completos de tornillería de cada servicio (1310)'),
+  ('public.juego_claves', 'conservar', 'claves de cada juego completo (1310)'),
+  ('public.sistemas_material', 'conservar', 'sistemas de osteosíntesis que se piden, sugeridos y propios del servicio (1310–1311)'),
+  ('public.sistema_renglones', 'conservar', 'piezas y juegos de cada sistema de osteosíntesis (1310)'),
+  -- 1305 · Material: proveedores y contratos (sin pacientes; datos ficticios en pruebas).
+  ('public.empresas_proveedoras', 'conservar', 'empresas que traen material de osteosíntesis al servicio (1305)'),
+  ('public.contratos_material', 'conservar', 'contratos de cada empresa con su vigencia (1305)'),
+  ('public.contrato_extensiones', 'conservar', 'extensiones anotadas de cada contrato (1305)'),
+  ('public.contrato_grupos', 'conservar', 'grupos con que viene cada contrato (1305)'),
+  ('public.contrato_claves', 'conservar', 'claves contratadas con su precio unitario sin IVA (1305)'),
+  -- 1320 · Material: Excel del contrato y su cotejo (sin pacientes; datos ficticios en pruebas).
+  ('public.importaciones_contrato', 'conservar', 'cada Excel de contrato aplicado: acomodo, conteos y foto para deshacer (1320)'),
+  ('public.importacion_renglones', 'conservar', 'lo que decía cada renglón del Excel aplicado y si entró (1320)'),
+  ('public.contrato_discrepancias', 'conservar', 'discrepancias del Excel contra el catálogo y la decisión de la jefatura (1320)'),
   ('privado.pines_cuenta', 'conservar', 'PIN de la cuenta del jefe'),
   ('privado.pin_cuenta_equipos', 'conservar', 'equipos del PIN de la cuenta'),
   ('privado.pin_cuenta_fallos', 'conservar', 'fallos del PIN de la cuenta'),
@@ -239,8 +291,8 @@ insert into vaciar_clase (tabla, clase, motivo) values
   ('privado.segundo_factor_sesiones', 'conservar', 'segundo factor verificado'),
   ('privado.servicio_de_tarea', 'conservar', 'contexto de la tarea del historial de censos (siempre vacía fuera de su transacción)'),
   ('privado.depuracion_en_curso', 'conservar', 'contexto de la depuración del historial de censos (siempre vacía fuera de su transacción, 0691)'),
-  -- 1051 · Material: aviso de cambio de proveedor (sin pacientes).
-  ('public.material_cambios_proveedor', 'conservar', 'bitácora de cambios de proveedor de las claves contratadas (1051)');
+  -- 1331 · Material: aviso de cambio de proveedor (sin pacientes).
+  ('public.material_cambios_proveedor', 'conservar', 'bitácora de cambios de proveedor de las claves contratadas (1331)');
 
 -- Tablas que existen y nadie clasificó (una migración nueva): por su llave, o se detiene.
 do $$

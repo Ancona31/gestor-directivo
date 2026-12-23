@@ -177,13 +177,14 @@ for (const ancho of [390, 1280] as const) {
       { timeout: 20_000 },
     );
     await page.goto("/hoy");
-    // La línea plegada ya lo dice; adentro, el renglón va en su grupo.
+    // Tablero (16 dic): la pestaña «Les falta» de Quirófano; su línea de resumen ya lo dice y,
+    // abajo, el renglón va en su grupo.
+    await abrirSeccion(page, "les-falta");
     await expect(page.locator('[data-seccion="les-falta"] [data-linea]')).toContainText(
       "3 esperan decisión de jefatura",
       { timeout: 20_000 },
     );
-    await abrirSeccion(page, "les-falta");
-    const falta = page.getByRole("region", { name: "Les falta algo" });
+    const falta = page.locator('[data-seccion="les-falta"]');
     await expect(falta.locator(`[data-le-falta="${va}"] [data-pelota='jefatura']`)).toHaveText(
       "Decisión de jefatura",
       { timeout: 20_000 },
@@ -191,19 +192,18 @@ for (const ancho of [390, 1280] as const) {
     await foto(page, "02-les-falta-algo-por-pelota");
     await ctx.close();
 
-    // ── El jefe: «Solo tú lo resuelves» · «Decisiones de cirugía · 3» ──────────
+    // ── El jefe: «Pide tu decisión» · un renglón por decisión de cirugía ──────────
     const cj = await contexto(browser, ancho);
     const pj = await cj.newPage();
     await entrarJefe(pj, e.j);
-    const celda = pj.locator("[data-celda-jefe='decisiones']");
-    await expect(celda).toContainText("Decisiones de cirugía · 3", { timeout: 20_000 });
-    await esperarHidratacion(celda);
-    await celda.click();
-    await foto(pj, "03-solo-tu-lo-resuelves");
+    const decisiones = pj.locator("[data-pide-decision] [data-decision='valoracion']");
+    await expect(decisiones).toHaveCount(3, { timeout: 20_000 });
+    await esperarHidratacion(decisiones.first().locator("[data-decision-jefe]"));
+    await foto(pj, "03-pide-tu-decision");
     await expect(pj.locator("[data-decision-jefe]")).toHaveCount(3);
     await expect(pj.locator("[data-cifra='valoraciones-detenidas']")).toContainText("3");
 
-    // 1. «Se va sin operarse» (desde la celda).
+    // 1. «Se va sin operarse» (desde su renglón).
     await pj.locator(`[data-decision-jefe][href*="${madres[0]}"]`).first().click();
     await expect(pregunta(pj)).toHaveText("¿Qué se decide con este paciente?", {
       timeout: 20_000,

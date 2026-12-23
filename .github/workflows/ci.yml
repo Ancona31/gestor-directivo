@@ -24,14 +24,16 @@ jobs:
           cache: npm
       - run: npm ci
       # Las pruebas del censo impreso leen el texto del PDF con pdftotext (poppler-utils).
+      # `apt-get update || true`: un repositorio ajeno de la imagen del runner (packages.microsoft.com)
+      # puede responder 403 y tumbar el paso; si faltan los índices de Ubuntu, el install falla igual.
       - name: Poppler (pdftotext)
-        run: command -v pdftotext >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q poppler-utils; }
+        run: command -v pdftotext >/dev/null || { { sudo apt-get update -q || true; } && sudo apt-get install -y -q poppler-utils; }
       - run: npm run lint
       - run: npm run tipos
       - run: npm run pruebas
       - run: npm run build
 
-  # Barreras del repo: secretos, frontera PHEDS/IMSS, aislamiento por unidad, propiedad de
+  # Barreras del repo: secretos, frontera PHEDS/IMSS, aislamiento por unidad, capas, propiedad de
   # migraciones y formato.
   guardas:
     runs-on: ubuntu-latest
@@ -50,6 +52,8 @@ jobs:
         run: npm run verificar:frontera
       - name: Aislamiento por unidad (sin caché compartida ni "America/Merida" nuevos)
         run: npm run verificar:aislamiento
+      - name: Capas (pantallas sin consultas nuevas; src/lib sin pantallas ni Next nuevos)
+        run: npm run verificar:capas
       - name: Propiedad de migraciones
         run: npm run verificar:migraciones
         env:
@@ -66,8 +70,15 @@ jobs:
         env:
           BASE_REF: origin/${{ github.base_ref }}
 
+  # La suite de navegador repartida en 4 máquinas a la vez (`--shard`): son las mismas pruebas,
+  # cada máquina corre una cuarta parte. Cada una levanta su Supabase local y compila la app.
   e2e:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [1, 2, 3, 4]
+    name: e2e (${{ matrix.parte }} de 4)
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -83,9 +94,48 @@ jobs:
       # Las pruebas de fotos convierten a imagen el PDF descargado de Storage (pdftoppm) para
       # comprobar que la página no lleva márgenes ni relleno.
       - name: Poppler (pdftoppm)
-        run: command -v pdftoppm >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q poppler-utils; }
+        run: command -v pdftoppm >/dev/null || { { sudo apt-get update -q || true; } && sudo apt-get install -y -q poppler-utils; }
       # Supabase completo (Auth + PostgREST) con la misma CLI que staging; aplica las
       # migraciones y escribe .env.local con las claves de desarrollo del stack local.
+      # Los puertos de Supabase local (5432x) caen en el rango de puertos efímeros de Linux: si una
+      # conexión saliente toma 54322 justo antes, Docker no puede publicarlo («address already in
+      # use»). Se reservan para que el sistema no los reparta.
+      - name: Reservar los puertos de Supabase
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
+      - name: Supabase local
+        run: npm run supabase:local
+      # Después de levantar Supabase: NEXT_PUBLIC_* se incrustan al compilar.
+      - run: npm run build
+      - name: Pruebas de navegador (parte ${{ matrix.parte }} de 4)
+        run: npm run e2e -- --shard=${{ matrix.parte }}/4
+      - name: Guardar reporte si falla
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reporte-playwright-${{ matrix.parte }}
+          path: playwright-report/
+          retention-days: 7
+
+  # Lo que necesita el Supabase real pero no el navegador completo, en su propia máquina para no
+  # alargar la suite de navegador: las pruebas SQL contra el stack real (Realtime, Auth, roles de
+  # Supabase; distintas de `base-de-datos`, que corre sobre un Postgres llano), los tipos al día y
+  # el primer arranque.
+  supabase:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Instalar Chromium y WebKit de Playwright
+        run: npx playwright install --with-deps chromium webkit
+      # Los puertos de Supabase local (5432x) caen en el rango de puertos efímeros de Linux: si una
+      # conexión saliente toma 54322 justo antes, Docker no puede publicarlo («address already in
+      # use»). Se reservan para que el sistema no los reparta.
+      - name: Reservar los puertos de Supabase
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
       - name: Supabase local
         run: npm run supabase:local
       - name: Pruebas SQL contra Supabase real
@@ -94,12 +144,17 @@ jobs:
         run: npm run tipos:bd:verificar
       # Después de levantar Supabase: NEXT_PUBLIC_* se incrustan al compilar.
       - run: npm run build
-      - run: npm run e2e
+      # Despliegue vacío de punta a punta (auditoría de arranque): /instalar, la dirección que nace
+      # sola, agregar a una persona, compartirle su código y que entre por /h/ con su PIN. Necesita
+      # una base SIN ninguna cuenta (/instalar no existe en cuanto hay una), así que reinicia la base
+      # de Supabase local: va al final.
+      - name: Primer arranque y despliegue vacío
+        run: npm run e2e:primer-arranque
       - name: Guardar reporte si falla
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: reporte-playwright
+          name: reporte-playwright-primer-arranque
           path: playwright-report/
           retention-days: 7
 
@@ -127,7 +182,7 @@ jobs:
       # ubuntu-latest trae bash y el cliente de PostgreSQL; si una imagen futura no lo trae, se instala.
       - name: Cliente psql
         run: |
-          command -v psql >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q postgresql-client; }
+          command -v psql >/dev/null || { { sudo apt-get update -q || true; } && sudo apt-get install -y -q postgresql-client; }
           psql --version
           bash --version | head -1
           pg_isready
@@ -162,18 +217,21 @@ jobs:
   # el esquema: ver scripts/bd-reloj.sh.
   base-de-datos-horas:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # Corre la suite de base tres veces con reloj simulado; con 20 min se cancelaba al límite.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: PostgreSQL 16 (servidor) y libfaketime
         run: |
-          sudo apt-get update -q
+          sudo apt-get update -q || true
           sudo apt-get install -y -q faketime
           # La imagen del runner no siempre trae PostgreSQL 16 en sus repositorios: se toma del
           # repositorio oficial de PostgreSQL (PGDG), que conserva todas las versiones vigentes.
           if ! test -x /usr/lib/postgresql/16/bin/initdb; then
             sudo apt-get install -y -q postgresql-common
-            sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+            # `|| true`: el script corre su propio `apt-get update`, que sale con 100 si un repositorio
+            # ajeno (packages.microsoft.com) responde 403; si falta el paquete, el install de abajo falla.
+            sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y || true
             sudo apt-get install -y -q postgresql-16
           fi
           /usr/lib/postgresql/16/bin/initdb --version

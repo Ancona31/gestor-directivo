@@ -15,6 +15,7 @@ import {
   sembrarJefatura,
   type Jefatura,
 } from "./apoyo/supabase";
+import { abrirBloque } from "./apoyo/tarjeta";
 
 /**
  * f1 · Evolución de fotos (Ángel, 6 dic: «los pendientes que requieren una foto diaria, ¿cómo se
@@ -298,9 +299,7 @@ async function entrar(
 async function ficha(page: Page, e: Escena) {
   await page.goto(`/censo?paciente=${e.estanciaId}`);
   await page.waitForLoadState("load");
-  const f = page
-    .getByRole("complementary", { name: e.paciente })
-    .or(page.getByRole("region", { name: e.paciente, exact: true }));
+  const f = page.getByRole("dialog", { name: e.paciente, exact: true });
   await expect(f).toBeVisible({ timeout: 20_000 });
   return f;
 }
@@ -322,9 +321,7 @@ async function abrirCompletados(page: Page, f: Locator) {
 }
 
 async function abrirEstudios(f: Locator) {
-  const pestana = f.getByRole("radio", { name: /^Estudios y laboratorios/ });
-  await pestana.evaluate((r: HTMLInputElement) => r.click());
-  await expect(pestana).toBeChecked();
+  await abrirBloque(f, "estudios");
 }
 
 test("la serie con foto: ficha, un renglón en completados, tira con hueco, visor y comparar", async ({
@@ -364,7 +361,9 @@ test("la serie con foto: ficha, un renglón en completados, tira con hueco, viso
 
   // 3. La evolución: en orden, «Día N», el día sin foto como hueco y la de hoy «Falta».
   await renglonSerie.click();
-  const hoja = page.locator("dialog[open]").filter({ has: page.locator("[data-evolucion]") });
+  const hoja = page
+    .locator("dialog[open]:not([data-tarjeta-paciente])")
+    .filter({ has: page.locator("[data-evolucion]") });
   await expect(hoja).toBeVisible();
   const tira = hoja.locator("[data-tira-fotos] button");
   await expect(tira).toHaveCount(6);
@@ -506,7 +505,9 @@ test("capturas a 390 px y en escritorio, claro y oscuro", async ({ browser }) =>
     });
     await captura(page, `02-completados-${sufijo}`);
     await renglonSerie.click();
-    const hoja = page.locator("dialog[open]").filter({ has: page.locator("[data-evolucion]") });
+    const hoja = page
+      .locator("dialog[open]:not([data-tarjeta-paciente])")
+      .filter({ has: page.locator("[data-evolucion]") });
     await expect(hoja.locator("[data-tira-fotos] [data-miniatura='lista']").last()).toBeVisible({
       timeout: 20_000,
     });

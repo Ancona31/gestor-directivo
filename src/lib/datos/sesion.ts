@@ -22,6 +22,8 @@ export interface JefeVigente {
   nombre: string;
   servicioId: string;
   unidadId: string;
+  /** El jefe titular (no su suplente): solo él cambia la dirección del hospital (0822). */
+  titular: boolean;
 }
 
 /**
@@ -39,6 +41,7 @@ export async function jefeVigente(cliente: ClienteSupabase): Promise<JefeVigente
     nombre: data.nombre_completo,
     servicioId: data.servicio_id,
     unidadId: data.unidad_id,
+    titular: data.tipo === "jefe",
   };
 }
 

@@ -1,5 +1,8 @@
 # Material de osteosíntesis: plan técnico de construcción
 
+> Las secciones 1–10 cuentan cómo se construyó hasta el 11-dic; donde difieran, manda la §11 (rutas,
+> capas y renglones de los sistemas).
+
 Especificación: `docs/especificacion/material-de-osteosintesis.md` (manda). Origen:
 `docs/especificacion/origen/material-de-osteosintesis.md`. Maqueta aprobada:
 `docs/maquetas/material-configuracion.html`. Rama: `material` (parte de `origin/quirofano`; traerla
@@ -8,7 +11,7 @@ proveedor.
 
 ## 0. Acuerdos con Quirófano (11-dic)
 
-- **Migraciones de Material: 1020–1069.** 0850–1019 son de Quirófano; 0822+ de Acceso.
+- **Migraciones de Material: 1300–1349** (provisional; eran 1020–1052, ver §11)**.** 0850–1019 son de Quirófano; 0822+ de Acceso.
 - Orden de entrada a staging: Acceso → Quirófano → Material. No subir `material` a `develop` antes
   que Quirófano (camino a decidir con Ángel: Quirófano integra `material`, o Material sube después).
 - No tocar `public.solicitudes_material` ni nada de Quirófano. Sus columnas de referencia hacia
@@ -24,7 +27,7 @@ proveedor.
 
 ## 1. Convenciones del repo que hay que cumplir
 
-- Migración: encabezado `-- 1020 · Título.`, `Origen:`, viñetas del modelo y del contrato de cada
+- Migración: encabezado `-- 1300 · Título.`, `Origen:`, viñetas del modelo y del contrato de cada
   función, párrafo «Varias unidades». Modelo de tabla multiunidad: `0641_programar_sin_protocolo.sql`.
 - Tabla por servicio: `id uuid pk default gen_random_uuid()`, `unidad_id`, `servicio_id` not null,
   `foreign key (servicio_id, unidad_id) references public.servicios (id, unidad_id)`; el padre
@@ -47,7 +50,7 @@ proveedor.
   Clasificar cada tabla en `supabase/demo/vaciar-pacientes.sql` y `scripts/probar-vaciar.sh`.
   `scripts/pruebas/funciones-concedidas.test.mjs` exige que toda `app.fn_*` concedida se llame
   desde `src/` (o se justifique).
-- Prueba SQL: `supabase/tests/1020_material_catalogo.sql` (modelo: `818_acceso_proveedores.sql`):
+- Prueba SQL: `supabase/tests/1300_material_catalogo.sql` (modelo: `818_acceso_proveedores.sql`):
   dos unidades; jefe, suplente, médico de base, residente, proveedor y jefe de la otra unidad;
   privilegios, lecturas y cada función con ids ajenos → 42501 o 0 filas; `rollback`. La 818 exige
   que el proveedor vea 0 filas de toda tabla de `public`.
@@ -70,16 +73,16 @@ proveedor.
 
 | Etapa | Migraciones | Contenido |
 |---|---|---|
-| 1. Catálogo de claves | 1020–1022 | Catálogo nacional global, datos, capa por servicio, búsqueda, pantalla |
-| 2. Proveedores y contratos a mano | 1025–1029 | Empresas, contratos, extensiones, grupos, claves contratadas, exclusividad |
-| 3. Sistemas de osteosíntesis | 1030–1034 | Juegos, sistemas, sugeridos, vistas previas |
-| 4. Subir Excel y cotejo | 1040–1044 | Importación, cotejo, decisiones, aplicar, deshacer, registro |
-| 5. Proveedor solo y cambio de contrato | 1050–1054 | Resolver proveedor, pedidos que cambian, llaves hacia Quirófano |
+| 1. Catálogo de claves | 1300–1302 | Catálogo nacional global, datos, capa por servicio, búsqueda, pantalla |
+| 2. Proveedores y contratos a mano | 1305–1309 | Empresas, contratos, extensiones, grupos, claves contratadas, exclusividad |
+| 3. Sistemas de osteosíntesis | 1310–1314 | Juegos, sistemas, sugeridos, vistas previas |
+| 4. Subir Excel y cotejo | 1320–1324 | Importación, cotejo, decisiones, aplicar, deshacer, registro |
+| 5. Proveedor solo y cambio de contrato | 1330–1334 | Resolver proveedor, pedidos que cambian, llaves hacia Quirófano |
 | 6. Listo para devengo | 1060+ | Con Administrativo |
 
 ## 3. Etapa 1: catálogo de claves
 
-**1020 · tablas.**
+**1300 · tablas.**
 
 - `public.claves_material_nacional` (global, solo lectura, cargada por migración; mismo criterio
   que `cat_diagnosticos`: las claves son las mismas para todos y no llevan datos de pacientes):
@@ -96,12 +99,12 @@ proveedor.
 - `public.claves_equivalentes`: par ordenado (`clave_a < clave_b`), `veredicto` (`misma` |
   `distinta`), único `(servicio_id, clave_a, clave_b)`.
 
-**1021 · datos.** `insert … on conflict (clave) do update` con las 548 claves, generado de
+**1301 · datos.** `insert … on conflict (clave) do update` con las 548 claves, generado de
 `docs/referencias/catalogo-nacional/catalogo-ortopedia.csv` y `nombres-cortos.csv` por un guion en
 `scripts/material/generar-catalogo.mjs` (queda en el repo para futuras ediciones del catálogo; su
 salida es la migración).
 
-**1022 · funciones.**
+**1302 · funciones.**
 
 - `app.buscar_claves_material(p_texto text, p_categoria text default null, p_limite int default 30)`
   → clave, nombre_corto efectivo, descripcion, seccion, region, tipo, otros nombres. Para jefe,
@@ -120,12 +123,12 @@ salida es la migración).
 categorías con conteo y ficha de clave (nombre corto editable, nombre oficial plegado, otros
 nombres como chips, equivalentes). Igual a la maqueta en escritorio y teléfono, claro y oscuro.
 
-**Hecho cuando:** bd:todo en verde con la prueba 1020 (dos unidades); lint, tipos, pruebas, build
+**Hecho cuando:** bd:todo en verde con la prueba 1300 (dos unidades); lint, tipos, pruebas, build
 y verificar en verde; la pantalla recorrida con Playwright en escritorio y teléfono.
 
 ## 4. Etapa 1: hecha (11-dic)
 
-Migraciones 1020–1022, prueba `supabase/tests/1020_material_catalogo.sql`, pantalla
+Migraciones 1300–1302, prueba `supabase/tests/1300_material_catalogo.sql`, pantalla
 `/jefatura/material` y `/jefatura/material/claves`. Diferencias con el plan: sin columna `nota`;
 `oculta` sin control en pantalla; columna `categoria` (14 categorías); 5 claves 537; búsqueda con
 texto normalizado guardado en vez de índices GIN; quitar una equivalencia cambia el veredicto a
@@ -137,7 +140,7 @@ Contrato: `app.buscar_claves_material(p_texto, p_categoria, p_limite)`, `app.cla
 `app.fn_marcar_equivalencia(...)`; ayudantes `app.lector_de_material()` y
 `app.exigir_jefatura_de_material()`.
 
-## 5. Etapa 3 (va antes que la 2): sistemas de osteosíntesis — migraciones 1030–1034
+## 5. Etapa 3 (va antes que la 2): sistemas de osteosíntesis — migraciones 1310–1314
 
 Va primero porque Ángel pidió (11-dic) que los sistemas se puedan pedir y programar **aunque no
 haya contrato**, y es lo que Quirófano necesita para su formulario.
@@ -154,7 +157,7 @@ haya contrato**, y es lo que Quirófano necesita para su formulario.
 - Lectura: jefe, personal y quirófano (los inactivos, solo jefatura). Escritura: solo jefatura, por
   función. Proveedor y colegiada: nada.
 
-**Datos de fábrica.** Los 140 sistemas y 12 juegos de
+**Datos de fábrica.** Los 141 sistemas y 12 juegos de
 `docs/referencias/catalogo-nacional/sistemas-sugeridos.csv` y `juegos-completos.csv` se siembran
 **activos** en cada servicio: guion `scripts/material/generar-sistemas.mjs` → migración de datos con
 `app.sembrar_sistemas_material(p_servicio)` (idempotente, no pisa lo que jefatura ya cambió), bucle
@@ -188,15 +191,15 @@ apagados) y «Así lo verá el proveedor». La línea «Este año lo trae…» q
 ahora «Sin contrato cargado». En el inicio, la entrada «Sistemas de osteosíntesis» se activa con su
 conteo real.
 
-**Hecho cuando:** bd:todo en verde con `supabase/tests/1030_material_sistemas.sql` (dos unidades;
+**Hecho cuando:** bd:todo en verde con `supabase/tests/1310_material_sistemas.sql` (dos unidades;
 que sembrar en A no toca B; médico y residente leen activos y no editan; proveedor 0 filas y 42501;
 choque de versión; nada se borra); lint, tipos, pruebas, build y verificar en verde; pantalla
 recorrida en escritorio y teléfono, claro y oscuro.
 
 ## 6. Etapa 3: hecha (11-dic)
 
-Migraciones 1030 (tablas), 1031 (siembra generada por `scripts/material/generar-sistemas.mjs`) y
-1032 (funciones); prueba `supabase/tests/1030_material_sistemas.sql`; pantalla
+Migraciones 1310 (tablas), 1311 (siembra generada por `scripts/material/generar-sistemas.mjs`) y
+1312 (funciones); prueba `supabase/tests/1310_material_sistemas.sql`; pantalla
 `/jefatura/material/sistemas` y la entrada del inicio con su conteo. Diferencias con el plan:
 
 - `sistemas_material` lleva `de_fabrica` (nombre de siembra, llave de la siembra: renombrar o
@@ -224,7 +227,7 @@ Contrato (Quirófano):
 
 ## 7. Etapa 2: hecha (11-dic) — proveedores y contratos a mano
 
-Migraciones 1025 (tablas) y 1026 (funciones); prueba `supabase/tests/1025_material_contratos.sql`
+Migraciones 1305 (tablas) y 1306 (funciones); prueba `supabase/tests/1305_material_contratos.sql`
 (dos unidades); pantalla `/jefatura/material/proveedores`, la entrada del inicio con su conteo y lo
 que faltaba en Sistemas («De un grupo del contrato» y «Este año lo trae…»). No siembra nada por
 servicio. Lógica pura en `src/lib/material/contratos.ts`.
@@ -300,10 +303,10 @@ una página temporal que llamaba las mismas funciones en la base local) y `tipos
 
 ## 8. Etapa 5: hecha (11-dic) — resolver proveedor y aviso de cambio de proveedor
 
-Migraciones 1050 (resolver) y 1051 (aviso); prueba `supabase/tests/1050_material_resolver_proveedor.sql`
+Migraciones 1330 (resolver) y 1331 (aviso); prueba `supabase/tests/1330_material_resolver_proveedor.sql`
 (dos unidades). Solo base de datos: no toca la app ni `proveedores/` (etapa 4), ni nada de Quirófano.
 
-**Resolver (1050).** Todo interno: sin EXECUTE para `authenticated`, `anon` ni `service_role` (igual
+**Resolver (1330).** Todo interno: sin EXECUTE para `authenticated`, `anon` ni `service_role` (igual
 que `app.contratos_de_claves_en`); Quirófano lo llama desde sus funciones `security definer`, que
 sacan el servicio de la sesión y lo pasan en `p_servicio`. Todo filtra por `p_servicio`; nulo → 22023.
 Sin precios.
@@ -329,7 +332,7 @@ Sin precios.
   contra `empresas_proveedoras.id` filtrando por el servicio en los dos lados: no hay conversión de
   texto que pueda fallar; no se cambió nada.
 
-**Aviso (1051).** `public.material_cambios_proveedor`: `id, unidad_id, servicio_id, claves text[]`
+**Aviso (1331).** `public.material_cambios_proveedor`: `id, unidad_id, servicio_id, claves text[]`
 (canónicas, ordenadas), `vigente_desde date`, `vigente_hasta date` (exclusivo; nulo = sin fin; columna
 agregada al acuerdo para acotar el periodo), `empresa_anterior uuid` y `empresa_nueva uuid` (nula =
 nadie), `motivo text` (las escrituras que lo causaron, en llano: «Contrato nuevo, grupo agregado,
@@ -375,8 +378,8 @@ contratos por año es inmediato, a revisar si se acumulan muchos años.
 
 ## 9. Etapa 4: hecha (11-dic) — subir el Excel del contrato y cotejarlo
 
-Migraciones 1040 (tablas), 1041 (cotejo) y 1042 (aplicar, deshacer y lecturas); prueba
-`supabase/tests/1040_material_excel.sql` (dos unidades). Pantalla: «Subir su Excel» activo en cada
+Migraciones 1320 (tablas), 1321 (cotejo) y 1322 (aplicar, deshacer y lecturas); prueba
+`supabase/tests/1320_material_excel.sql` (dos unidades). Pantalla: «Subir su Excel» activo en cada
 contrato de la ficha y en el alta («¿Qué trae este contrato?» guarda proveedor y contrato y sigue
 con la carga); embudo Archivo → Columnas → Cotejo → Listo; «Discrepancias resueltas» en el
 contrato. Lógica pura: `src/lib/material/excel.ts` (lector), `cotejo.ts` (filas, cajas,
@@ -459,12 +462,12 @@ viejo y un Excel real de contrato (solo se probó con uno ficticio generado con 
 
 ## 10. Cierre de pendientes (12-dic)
 
-Migraciones nuevas, cada una junto a su tema, sin editar las aplicadas: 1027 (desactivar desde la
-pantalla), 1033 (prefijos CIE-9 de fábrica, generada), 1034 (desactivar un juego), 1043 (un Excel
-no entra a un contrato desactivado) y 1052 (aviso visible de cambio de proveedor). Prueba
-`supabase/tests/1052_material_cierre.sql` (dos unidades; la vecina no ve ni toca nada).
+Migraciones nuevas, cada una junto a su tema, sin editar las aplicadas: 1307 (desactivar desde la
+pantalla), 1313 (prefijos CIE-9 de fábrica, generada), 1314 (desactivar un juego), 1323 (un Excel
+no entra a un contrato desactivado) y 1332 (aviso visible de cambio de proveedor). Prueba
+`supabase/tests/1332_material_cierre.sql` (dos unidades; la vecina no ve ni toca nada).
 
-**Aviso de cambio de proveedor (1052).** `app.cambios_proveedor_material(p_contrato uuid default
+**Aviso de cambio de proveedor (1332).** `app.cambios_proveedor_material(p_contrato uuid default
 null)` → `vigente_desde, vigente_hasta, empresa_anterior, anterior, empresa_nueva, nueva, claves
 jsonb [{clave, nombre_corto}], motivo, creado_en, quien`; solo jefatura (42501). Con contrato: lo
 que causó su última escritura (los avisos y el `actualizado_en` del contrato comparten la hora de la
@@ -480,10 +483,10 @@ contrato y al quitar o volver a poner una clave. Sin contar pedidos (Quirófano)
 **Excel → aviso.** Probado: aplicar un Excel que se lleva un grupo y una clave de otro proveedor
 emite UNA fila (Ortomédica → Traumasur desde el inicio del contrato nuevo, las tres claves, motivo
 «Pasado a otro proveedor, grupo agregado, clave agregada»); deshacer la carga, la contraria («Clave
-quitada, grupo quitado, grupo recuperado, clave recuperada»). El disparador de 1051 ya lo hacía bien;
+quitada, grupo quitado, grupo recuperado, clave recuperada»). El disparador de 1331 ya lo hacía bien;
 no hubo que arreglar nada de raíz. Lo único que faltaba era leerlo neto (ida y vuelta).
 
-**Desactivar desde la pantalla (1027, 1034).** Nada se borra; todo con versión optimista y solo
+**Desactivar desde la pantalla (1307, 1314).** Nada se borra; todo con versión optimista y solo
 jefatura.
 
 - `app.fn_activar_empresa_proveedora(p_id uuid, p_activo boolean, p_version integer) → integer`. No
@@ -518,13 +521,44 @@ jefatura.
   lo dice y no hay botón. Quitar una clave: menú «…» de la fila (mover a otro grupo / quitar / volver
   a ponerla).
 
-**Prefijos CIE-9 (1033).** `docs/referencias/catalogo-nacional/sistemas-cie9.csv` (140 sistemas, 20
-con `revisar=sí`) → `scripts/material/generar-cie9.mjs` (`--verificar`) → 1033:
+**Prefijos CIE-9 (1313).** `docs/referencias/catalogo-nacional/sistemas-cie9.csv` (141 sistemas, 20
+con `revisar=sí`) → `scripts/material/generar-cie9.mjs` (`--verificar`) → 1313:
 `app.cie9_de_fabrica(p_sistema text) → text[]`, `app.sembrar_cie9_material(p_servicio uuid) →
 integer` (internas). Los sistemas sugeridos de cada servicio existente reciben prefijos SOLO si los
 tienen vacíos (por `de_fabrica`); los servicios nuevos nacen con ellos por un disparador BEFORE
 INSERT en `sistemas_material` (versión 1; sin siembra, por el interruptor de pruebas, no hay filas).
-La 1031 no se tocó; la prueba 1030 ahora espera los prefijos en el sugerido que revisa.
+La 1311 no se tocó; la prueba 1310 ahora espera los prefijos en el sugerido que revisa.
 
 Sin verificar aquí: sesión real de jefe (no hay Supabase Auth local; se recorrió con una página
 temporal que montaba los componentes reales con datos ficticios) y `tipos:bd:verificar` (CI).
+
+## 11. Etapa A: configuración como la maqueta del 22-dic (rama `material-a`, 23-dic)
+
+**Numeración.** Mismas migraciones, mismo orden, +280: 1020→1300, 1021→1301, 1022→1302, 1025→1305,
+1026→1306, 1027→1307, 1030→1310, 1031→1311, 1032→1312, 1033→1313, 1034→1314, 1040→1320, 1041→1321,
+1042→1322, 1043→1323, 1050→1330, 1051→1331, 1052→1332 (y sus pruebas). Sin aplicar en ningún
+ambiente: lo nuevo se corrigió en su propio archivo.
+
+**Rutas.** `/configuracion/material` y sus secciones `/proveedores`, `/claves`, `/sistemas`
+(`GRUPOS_MATERIAL` en `src/lib/navegacion/configuracion.ts`). `/jefatura/material…` redirige.
+
+**Capas.** Consultas y validación en `src/lib/datos/material/` (`lecturas`, `claves`, `sistemas`,
+`contratos`, `excel`): `(cliente, datos planos) → Salida`. Las acciones solo pasan por `conJefe`.
+
+**Renglones de un sistema.** `sistema_renglones`: `principal` y `complemento` se sustituyen por
+`opcional`; se agrega `medida` (hasta 20 letras) y `medida_comparable` (generada,
+`app.medida_material_comparable`); único `(sistema_id, clave, medida_comparable)`.
+
+- `app.sistema_material(p_id)` (misma firma): pieza `{tipo, clave, nombre_corto, medida, opcional,
+  tipo_clave, descripcion, nota, excluida}`; juego `{tipo, juego_id, nombre, claves, opcional, nota}`.
+- `app.fn_guardar_sistema_material(…)` (misma firma): `p_renglones` con `{tipo, clave, medida,
+  opcional, nota}` o `{tipo, juego_id, opcional, nota}`. 22023 si nada viene puesto, si se repite
+  clave y medida, o si un juego trae medida.
+- `app.grupos_material_disponibles`: cada clave trae además `descripcion`.
+
+**Para la etapa B.** `guardarComoSistema(cliente, {nombre, region, para?, renglones})` en
+`src/lib/datos/material/sistemas.ts`; quien no es jefatura recibe 42501 de la base. El nombre con su
+medida: `nombreDeRenglon`.
+
+**Rangos del catálogo.** `src/lib/material/rangos.ts`: `rangoDeLongitud`, `rangoDeDiametro`,
+`rangoDeOrificios` y `avisoDeMedida`, a partir de la descripción de la clave (servirán en el cierre).

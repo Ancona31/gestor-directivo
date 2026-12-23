@@ -43,7 +43,9 @@ Barras verdes, logo e identidad de la unidad configurados en Jefatura, texto aju
   quien lo llenó.
 - No hay botones de «entró» y «salió» en vivo: las horas se capturan en el cierre.
 - Formulario, en este orden y con el menor número de toques (objetivo: 7):
-  1. **¿Se realizó?** Sí / No.
+  1. **¿Se operó?** Sí / No se operó. Ya en su día viene en «Sí» (el caso común); desde la misma
+     pantalla se registra también que se suspendió o se canceló (QR, «Cerrar a mano» o el pendiente
+     de «sin cierre»: el jefe, 16-dic).
   2. Si sí: **¿Fue la planeada?** Sí / No (si no, cuál se hizo, con el buscador CIE-9).
   3. Complicaciones: No / Sí (cuál).
   4. Sangrado en ml (rápidos) y horas de entrada y salida de quirófano.
@@ -52,7 +54,10 @@ Barras verdes, logo e identidad de la unidad configurados en Jefatura, texto aju
   6. **Material usado**: la lista del sistema pedido, para palomear lo usado y ajustar cantidades;
      foto de la hoja de consumo.
   7. Guardar. Dispara lo ya decidido en Piso (radiografía y Hb de control, salidas del operado).
-- Si **no se realizó**: «Suspendida» (se reprograma) o «Cancelada» (ya no), y su causa.
+- Si **no se operó**: «Se suspendió» (se reprograma) o «Se canceló» (ya no), y su causa.
+- Internado: **¿Cómo sale?** (alta, prealta o en evolución y por qué) se decide en el cierre, no en
+  Piso. Si una cirugía ya cerrada se quedó sin decirlo, al abrirla en Quirófano pide solo eso y el
+  tablero lo marca en su detalle («Falta decir cómo sale»).
 - También se puede cerrar a mano desde el módulo de Quirófano.
 - Cirugía sin cierre: reglas del 30-nov (tope de 6 horas, «Sin cierre registrado», nunca se inventa
   una hora, lista para el jefe).

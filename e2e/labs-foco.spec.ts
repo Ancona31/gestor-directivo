@@ -7,6 +7,7 @@ import {
   motivoSinSupabase,
   sembrarJefatura,
 } from "./apoyo/supabase";
+import { abrirBloque } from "./apoyo/tarjeta";
 
 /**
  * Foco del diálogo «Capturar laboratorios» con el teléfono ocupado (f1-cierre-piso, punto 7a;
@@ -28,6 +29,7 @@ test("con los temporizadores atrasados, el valor no salta al nombre ni a otro re
   const j = await sembrarJefatura();
   const d = await dispositivoDe(j.servicioId, j.residente);
   const { error } = await d.schema("app").rpc("fn_ingresar_paciente", {
+    p_diagnostico_cie10: "T14.2",
     p_clave_idempotencia: crypto.randomUUID(),
     p_nombre_completo: PACIENTE,
     p_via_ingreso: "urgencias",
@@ -49,10 +51,8 @@ test("con los temporizadores atrasados, el valor no salta al nombre ni a otro re
     .locator("tr[data-clave]", { hasText: PACIENTE })
     .locator('td[data-columna="edad"]')
     .click();
-  const ficha = page.getByRole("complementary", { name: PACIENTE });
-  const pestana = ficha.getByRole("radio", { name: /^Estudios y laboratorios/ });
-  await pestana.evaluate((r: HTMLInputElement) => r.click());
-  await expect(pestana).toBeChecked();
+  const ficha = page.getByRole("dialog", { name: PACIENTE, exact: true });
+  await abrirBloque(ficha, "laboratorios");
   // Desde aquí, el hilo principal «ocupado»: los temporizadores de 0 ms llegan 400 ms tarde.
   await page.evaluate(() => {
     const original = window.setTimeout.bind(window);

@@ -13,7 +13,7 @@
  *  - Programados: las cirugías con fecha que aún no se operan, por día. Sin hora, sala ni cirujano
  *    (eso es de Quirófano, en espera).
  */
-import { formatoDiagnostico } from "../censo/diagnostico";
+import { formatoDiagnostico, formatoProcedimiento } from "../censo/diagnostico";
 import type { FilaCenso, ProgramarCirugia } from "../censo/fila";
 import { pasaDelUmbral, UMBRAL_ANTIGUEDAD_FABRICA } from "../censo/antiguedad";
 import { rutaProgramar, type RenglonProgramacion } from "../censo/programacion";
@@ -35,6 +35,7 @@ import {
 } from "../censo/recomendaciones";
 import { paredEnZona } from "../fechas";
 import { valoracionesAntiguas, type AvisoValoracionAntigua } from "../censo/revaloracion";
+import type { SuspensionDelPiso } from "./tablero";
 
 type Fila = Pick<
   FilaCenso,
@@ -270,6 +271,11 @@ export interface DiaProgramado {
   /** Días de calendario desde hoy (0 hoy, 1 mañana; negativo: la fecha ya pasó). */
   enDias: number;
   pacientes: ProgramadoDelDia[];
+  /**
+   * Las cirugías de ese día que se suspendieron o cancelaron (Quirófano, 0940): siguen a la vista,
+   * atenuadas, con su motivo; no cuentan entre las programadas. Ausente si no hay.
+   */
+  suspendidas?: SuspensionDelPiso[];
 }
 
 const DIAS = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
@@ -279,6 +285,48 @@ const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "o
 const diaSemana = (fecha: string) => new Date(`${fecha}T12:00:00Z`).getUTCDay();
 const diaMes = (fecha: string) =>
   `${Number(fecha.slice(8, 10))} ${MESES[Number(fecha.slice(5, 7)) - 1]}`;
+
+/** «Hoy · por operar», «Mañana · jue 3», «Viernes · 4 dic» o «Pendiente · lun 1 dic». */
+export function etiquetaDelDia(fecha: string, hoy: string): { etiqueta: string; sub: string } {
+  const d = diasEntre(hoy, fecha);
+  const [etiqueta, sub] =
+    d < 0
+      ? ["Pendiente", `${DIAS_CORTOS[diaSemana(fecha)]} ${diaMes(fecha)}`]
+      : d === 0
+        ? ["Hoy", "por operar"]
+        : d === 1
+          ? ["Mañana", `${DIAS_CORTOS[diaSemana(fecha)]} ${Number(fecha.slice(8, 10))}`]
+          : [DIAS[diaSemana(fecha)], diaMes(fecha)];
+  return { etiqueta, sub };
+}
+
+/** «mañana», «el vie 19 dic»: el día de una reprogramación, en frase. */
+export function diaEnFrase(fecha: string, hoy: string): string {
+  const d = diasEntre(hoy, fecha);
+  if (d === 0) return "hoy";
+  if (d === 1) return "mañana";
+  return `el ${DIAS_CORTOS[diaSemana(fecha)]} ${diaMes(fecha)}`;
+}
+
+/** Un día del bloque «Programados» con sus cirugías vigentes (por cama). */
+export function diaProgramado(
+  fecha: string,
+  hoy: string,
+  pacientes: readonly ProgramadoDelDia[],
+): DiaProgramado {
+  const d = diasEntre(hoy, fecha);
+  return {
+    fecha,
+    ...etiquetaDelDia(fecha, hoy),
+    remiteAManana: d === 1,
+    enDias: d,
+    pacientes: [...pacientes].sort(
+      (a, b) =>
+        (a.cama ?? "~").localeCompare(b.cama ?? "~", "es", { numeric: true }) ||
+        a.nombre.localeCompare(b.nombre, "es"),
+    ),
+  };
+}
 
 /** Cirugías con fecha que aún no se operan, por día (de la más próxima a la más lejana). */
 export function programadosPorDia(
@@ -296,7 +344,13 @@ export function programadosPorDia(
       estanciaId: f.estancia_id,
       cama: f.cama,
       nombre: f.paciente.nombre,
-      procedimiento: f.cirugia!.procedimiento,
+      // Con su código (1137), como el diagnóstico.
+      procedimiento: f.cirugia!.procedimiento
+        ? formatoProcedimiento({
+            cie9: f.cirugia!.procedimiento_cie9,
+            texto: f.cirugia!.procedimiento,
+          })
+        : f.cirugia!.procedimiento,
       labsVencidos: Boolean(f.vigencia_labs?.aplica && f.vigencia_labs.vencidos.length > 0),
       conRecomendaciones: recomendacionesDeFila(f).length > 0,
     });
@@ -304,28 +358,6 @@ export function programadosPorDia(
   }
   const dias = [...porFecha.entries()]
     .sort(([a], [b]) => a.localeCompare(b))
-    .map(([fecha, pacientes]): DiaProgramado => {
-      const d = diasEntre(hoy, fecha);
-      const [etiqueta, sub] =
-        d < 0
-          ? ["Pendiente", `${DIAS_CORTOS[diaSemana(fecha)]} ${diaMes(fecha)}`]
-          : d === 0
-            ? ["Hoy", "por operar"]
-            : d === 1
-              ? ["Mañana", `${DIAS_CORTOS[diaSemana(fecha)]} ${Number(fecha.slice(8, 10))}`]
-              : [DIAS[diaSemana(fecha)], diaMes(fecha)];
-      return {
-        fecha,
-        etiqueta,
-        sub,
-        remiteAManana: d === 1,
-        enDias: d,
-        pacientes: [...pacientes].sort(
-          (a, b) =>
-            (a.cama ?? "~").localeCompare(b.cama ?? "~", "es", { numeric: true }) ||
-            a.nombre.localeCompare(b.nombre, "es"),
-        ),
-      };
-    });
+    .map(([fecha, pacientes]) => diaProgramado(fecha, hoy, pacientes));
   return { total: dias.reduce((n, d) => n + d.pacientes.length, 0), dias };
 }

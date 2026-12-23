@@ -18,7 +18,8 @@ import { usarRecorte } from "./apoyo/recorte";
  * Embudos de salida reales (maqueta docs/maquetas/embudos-salida.html v2) contra el Supabase local,
  * con la fricción medida desde la ficha ("Fila" = abrir al paciente en el censo = 1 toque):
  *   salida por alta 4 · egreso de un listo para alta 3 (Fila, Egresar, cómo se va: guarda y deja
- *   «Deshacer» en la barra «Sigue», e3-embudos-cortos) · sin ambulancia → alta demorada 4 ·
+ *   «Deshacer» en la barra «Sigue», e3-embudos-cortos) · sin ambulancia → alta demorada 4 (y en
+ *   espera con quién y cuándo; «Ya se fue» egresa en 3, p20) ·
  *   defunción 5 · alta demorada 4 (la ficha no tiene el atajo directo) · actualizar hoy 3 ·
  *   cambio de cama 4 · traslado a otra unidad 8 (1 escrito; la unidad de destino es de un toque) · otro
  *   servicio 7 · traslado 7 (desde un listo para alta) · entrega: una pantalla por paciente (sin
@@ -57,7 +58,7 @@ const pregunta = (page: Page) => actual(page).locator("[data-pregunta]");
 const opcion = (page: Page, n: string | RegExp) =>
   actual(page).getByRole("button", { name: n }).first();
 const resultado = (page: Page) => page.locator("[data-prueba=resultado-salida]:visible");
-const masDeLaFicha = (page: Page) => page.getByRole("button", { name: /^Más/ }).first();
+const masDeLaFicha = (page: Page) => page.getByRole("button", { name: "Abrir todo" }).first();
 
 const preparar = () => sembrarCensoIngreso();
 async function entrar(page: Page, s: ServicioCenso) {
@@ -164,6 +165,54 @@ test("ambulancia sugerida por diagnóstico; sin ambulancia pasa a alta demorada 
   const e = await estancia(estanciaId);
   expect(e?.estado).toBe("alta_demorada");
   expect(e?.egreso_en).toBeNull();
+});
+
+test("alta demorada sin ambulancia: en espera con quién y cuándo; «Ya se fue» egresa sin volver a preguntar", async ({
+  page,
+}) => {
+  const s = await preparar();
+  const { estanciaId } = await pacienteEn(s, {
+    nombre: `Paciente Prueba Espera ${s.sufijo}`,
+    cie10: "S72.0",
+    complemento: "Fractura de cuello femoral derecho",
+    cama: "209",
+    estado: "listo_para_alta",
+  });
+  await entrar(page, s);
+  // Sin ambulancia: «Ya se pidió».
+  await page.goto(`/censo/${estanciaId}/egreso`);
+  await opcion(page, /^En ambulancia/).click();
+  await opcion(page, /^Ya se pidió, no hay ambulancia/).click();
+  await expect(resultado(page)).toHaveText("Alta demorada · sin ambulancia");
+
+  // El residente ya no ve «Egresar» como tarea: ni en «Ahora» ni en el modo pendientes.
+  await page.goto("/hoy");
+  await expect(page.locator("[data-ahora]")).toBeVisible();
+  await expect(page.locator("[data-ahora]")).not.toContainText("209");
+  await expect(page.locator("[data-ahora]")).not.toContainText("ya puede irse");
+  await page.goto("/pendientes?vista=modo");
+  await expect(page.locator("main")).not.toContainText("Egresar · la 209");
+
+  // La ficha: la espera con causa, quién y cuándo, y un solo «Ya se fue».
+  const m = new Medidor(page);
+  await m.fila(estanciaId);
+  const espera = page.getByRole("status").filter({ hasText: "En espera: sin ambulancia" });
+  await expect(espera).toBeVisible();
+  await expect(espera).toContainText(/la marcó .+ a las \d{2}:\d{2}/);
+  await expect(page.getByRole("link", { name: /^Egresar/ })).toHaveCount(0);
+  const tarjeta = page.locator("[data-demora]");
+  await expect(tarjeta).toContainText(/Sin ambulancia · la marcó/);
+  await expect(tarjeta.locator("[data-ambulancia-pedida]")).toContainText("Ambulancia pedida por");
+  await m.toca(tarjeta.getByRole("link", { name: "Ya se fue" }));
+  await expect(pregunta(page)).toHaveText("¿Cómo se va?");
+  await m.toca(opcion(page, /^En ambulancia/));
+  // No vuelve a preguntar por la ambulancia: egresa.
+  await expect(resultado(page)).toHaveText("Egresado · Alta");
+  expect(m.toques).toBeLessThanOrEqual(3);
+  const e = await estancia(estanciaId);
+  expect(e?.egreso_en).not.toBeNull();
+  expect(e?.egreso_medio).toBe("ambulancia");
+  expect(await pendientesAbiertos(estanciaId)).toEqual([]);
 });
 
 test("defunción desde un listo para alta: 5 toques, tono sobrio, sin medio de egreso", async ({

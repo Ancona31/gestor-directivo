@@ -1,0 +1,198 @@
+/**
+ * «Mi servicio» por bloques (S0): los tipos compartidos por la base (1200–1205), la capa de datos
+ * (`src/lib/datos/quirofano/mi-servicio/`) y las pantallas (`src/componentes/quirofano/mi-servicio/`).
+ * Las lecturas de la base (`app.ms_semana`, `app.ms_mes`, `app.ms_cola`) ya devuelven estas formas.
+ *
+ * Mismo cálculo que la mesa de la colegiada (cadena, suma, extra, turno completo, minuto 59): los tipos
+ * de turno y cirugía extienden los de `../mesa/tipos`.
+ */
+import type { PublicacionDia } from "../publicacion";
+import type {
+  CirugiaMesa,
+  CodigoMesa,
+  FaseMesa,
+  PacienteMesa,
+  ProtocoloMesa,
+  ReglasMesa,
+  ServicioMesa,
+  Turno,
+  TurnoMesa,
+} from "../mesa/tipos";
+
+export type EstadoChipMs = "programada" | "operada" | "suspendida" | "cancelada";
+
+/** Un espacio (o el turno completo) que el dueño prestó a la mesa. */
+export interface PrestamoMs {
+  id: string;
+  version: number;
+  salaId: string;
+  fecha: string;
+  turno: Turno;
+  espacio: number;
+  turnoCompleto: boolean;
+  prestadoEn: string;
+  /** Nombre de quien prestó. */
+  prestadoPor: string;
+  /** null: «Prestado · libre en la mesa»; si no, «Prestado a <servicio>» con la cirugía en lectura. */
+  tomado: {
+    servicioHospitalId: string;
+    /** 1220: siglas del servicio que lo apartó («Prestado a CG»). */
+    abreviatura?: string | null;
+    cirugia: Pick<CirugiaMesa, "paciente" | "codigo" | "complemento" | "inicio" | "fin">;
+    apartadoEn: string;
+    apartadoPor: string;
+  } | null;
+}
+
+export interface CirugiaMs extends CirugiaMesa {
+  cirugiaId: string;
+  estadoChip: EstadoChipMs;
+  origenCola: "piso" | "externa" | "urgencia";
+  cama: string | null;
+  subidaEn: string | null;
+  colocadaEn: string | null;
+  colocadaPor: string | null;
+  sinCodigo: boolean;
+  protocoloIncompleto: string[];
+  hojaImpresa: boolean;
+  publicada: boolean;
+  /** Datos de la ficha (1230): solo en las del servicio. */
+  diagnostico?: { codigo: string | null; texto: string } | null;
+  cirujanoId?: string | null;
+  sangre?: { paquetes: number; tipo: string } | null;
+  /** Tipo de sangre del expediente (se precarga al pedir sangre). */
+  tipoSangre?: string | null;
+  notas?: string | null;
+}
+
+export interface TurnoMs extends Omit<TurnoMesa, "espacios"> {
+  /** El préstamo de Mi servicio (PrestamoMs) reemplaza al de la mesa (PrestamoEspacioMesa). */
+  espacios: (Omit<TurnoMesa["espacios"][number], "cirugia" | "prestamo"> & {
+    cirugia: CirugiaMs | null;
+    prestamo: PrestamoMs | null;
+  })[];
+  /** Suspendidas y canceladas de hoy y días pasados (atenuadas junto a su turno; no ocupan ni suman). */
+  noRealizadas: CirugiaMs[];
+  /** La sala ofrece sus espacios libres a la mesa (al iniciar la junta). */
+  ofrece: boolean;
+  /** Cerrada por fecha (mantenimiento u otro motivo); si no abre por otra razón, «Sin turno». */
+  cerrado?: boolean;
+}
+
+export interface SalaMs {
+  id: string;
+  nombre: string;
+  orden: number;
+  ofreceLibres: boolean;
+}
+
+/** Lo del servicio en salas de la colegiada (la franja «En la colegiada», solo lectura). */
+export interface ColegiadaMs {
+  programacionId: string;
+  salaNombre: string;
+  fecha: string;
+  turno: Turno;
+  inicio: string;
+  fin: string;
+  paciente: PacienteMesa;
+  complemento: string;
+  estado: CirugiaMesa["estado"];
+  apartadaEn: string | null;
+  apartadaPor: string | null;
+}
+
+export interface LecturaMiServicio {
+  lunes: string;
+  dias: string[];
+  hoy: string;
+  zona: string;
+  servicio: ServicioMesa;
+  reglas: ReglasMesa & { tiempoSalaMin: number };
+  salas: SalaMs[];
+  turnos: TurnoMs[];
+  franjaColegiada: ColegiadaMs[];
+  fueraDeTurno: CirugiaMs[];
+  /** fecha → nombre del festivo. */
+  festivos: Record<string, string>;
+  /** fecha → cuándo se publicó (la última versión). */
+  publicados: Record<string, string>;
+  faseJunta: FaseMesa;
+  puedeProgramar: boolean;
+  generadoEn: string;
+  /** Días publicados de la semana, con su versión y lo que cambió después (S6). */
+  publicaciones?: Record<string, PublicacionDia>;
+}
+
+export interface ItemColaMs {
+  ref: { tipo: "estancia" | "cirugia"; id: string };
+  version: number;
+  cola: "piso" | "externa" | "suspendidas";
+  paciente: PacienteMesa;
+  cama: string | null;
+  diasEstancia: number | null;
+  codigo: string | null;
+  complemento: string;
+  duracionMin: number | null;
+  duracionSugeridaMin: number;
+  protocolo: ProtocoloMesa;
+  detenido: { titulo: string; detalle: string } | null;
+  sinProtocolo: { motivo: string; falta: string[] } | null;
+  labsAlterados: boolean;
+  material: "no_requiere" | "pedido" | "falta_pedir" | "confirmado";
+  sinCodigo: boolean;
+  incapacidad: "RT" | "EG" | null;
+  esperaDias: number | null;
+  posicion: number | null;
+  subidaEn: string | null;
+  urgente: boolean;
+  /** Piso: horas del reloj de cadera, si aplica. */
+  relojHoras?: number | null;
+  /** Suspendidas: cuándo, por qué y qué falta. */
+  suspension?: { fecha: string; causa: string; falta: string | null } | null;
+}
+
+/** La cola «Por programar» (app.ms_cola), en el orden de siempre de cada pestaña. */
+export interface ColaMs {
+  piso: ItemColaMs[];
+  externa: ItemColaMs[];
+  suspendidas: ItemColaMs[];
+}
+
+/** Un día del Mes (app.ms_mes). */
+export interface DiaMesMs {
+  fecha: string;
+  cirugias: number;
+  libres: number;
+  festivo: string | null;
+  publicado: boolean;
+}
+
+export type LugarMs = {
+  salaId: string;
+  fecha: string;
+  turno: Turno;
+  espacio: number;
+  completo?: boolean;
+};
+
+/** Los códigos de la mesa y los propios de la sala propia (pistas de la base). */
+export type CodigoMs =
+  | CodigoMesa
+  | "no_propia"
+  | "cerrada"
+  | "pasado"
+  | "prestado"
+  | "tomado"
+  | "junta"
+  | "no_vacio"
+  | "festivo"
+  | "protocolo"
+  | "sin_protocolo"
+  | "labs_alterados"
+  | "material"
+  | "procedimiento"
+  | "diagnostico";
+
+export type ResultadoMs<T = object> =
+  | ({ ok: true; avisos: string[] } & T)
+  | { ok: false; mensaje: string; codigo: CodigoMs | null; pista?: string | null };

@@ -56,6 +56,7 @@ async function escenario(): Promise<Escenario> {
     const d = await dispositivoDe(j.servicioId, medico);
     const nombre = `Paciente Prueba Mios ${i + 1} ${j.servicioId.slice(0, 6)}`;
     const { error } = await d.schema("app").rpc("fn_ingresar_paciente", {
+      p_diagnostico_cie10: "T14.2",
       p_clave_idempotencia: crypto.randomUUID(),
       p_nombre_completo: nombre,
       p_via_ingreso: "urgencias",
@@ -260,7 +261,7 @@ test("el médico de base pide un pendiente a su nombre y lo asigna a un resident
     .locator("tr[data-clave]", { hasText: nombres[0] })
     .locator('td[data-columna="diagnostico"]')
     .click();
-  const ficha = page.getByRole("complementary", { name: nombres[0] });
+  const ficha = page.getByRole("dialog", { name: nombres[0], exact: true });
   await expect(ficha).toBeVisible();
   await ficha.getByRole("button", { name: "Agregar pendiente" }).click();
   const dialogo = page.getByRole("dialog", { name: "Agregar pendiente" });

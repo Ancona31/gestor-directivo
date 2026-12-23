@@ -105,9 +105,7 @@ async function entrar(ctx: BrowserContext, j: Jefatura, nombre = j.residente): P
 
 async function ficha(page: Page, p: Paciente): Promise<Locator> {
   await page.goto(`/censo?paciente=${p.estanciaId}`);
-  const f = page
-    .getByRole("complementary", { name: p.paciente })
-    .or(page.getByRole("region", { name: p.paciente, exact: true }));
+  const f = page.getByRole("dialog", { name: p.paciente, exact: true });
   await expect(f).toBeVisible({ timeout: 20_000 });
   return f;
 }
@@ -287,7 +285,7 @@ test("1280 escrito: «Solicitar PCR de tuberculosis» como Laboratorio → solic
     { timeout: 20_000 },
   );
 
-  // Pendiente simple: sin categoría, un solo paso; se cierra sin nota.
+  // Pendiente simple: sin categoría; se cierra con un toque (p9), sin hoja.
   const otra = await abrirAgregar(page, f);
   await agregarPendiente(otra, { texto: "Llamar a trabajo social" });
   await expect(otra).toBeHidden({ timeout: 20_000 });
@@ -296,9 +294,7 @@ test("1280 escrito: «Solicitar PCR de tuberculosis» como Laboratorio → solic
     .toBe("Llamar a trabajo social");
   const simple = ultimo(p, "otro");
   await f.locator(`[id="pendiente-${simple.id}"] > button`).click();
-  const hecho = page.getByRole("dialog", { name: "¿Quedó hecho?" });
-  await expect(hecho).toBeVisible();
-  await hecho.getByRole("button", { name: "Hecho", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "¿Quedó hecho?" })).toHaveCount(0);
   await expect
     .poll(() => psql(`select estado from public.pendientes where id = '${simple.id}'`), {
       timeout: 15_000,
@@ -472,7 +468,7 @@ test("nombre largo: tarjeta del pase (390), modo pendientes (390 y 1280) y censo
       expect(await sinDesborde()).toBe(true);
       await foto(page, "390-3-pase-nombre-largo");
     }
-    await page.goto("/pendientes");
+    await page.goto("/pendientes?vista=modo");
     // El modo lo recorta con «…» donde no cabe: lo visible empieza igual.
     await expect(
       page
@@ -493,7 +489,10 @@ test("nombre largo: tarjeta del pase (390), modo pendientes (390 y 1280) y censo
       } finally {
         await soltar();
       }
-      const modal = page.getByRole("dialog").filter({ has: page.locator("[data-vista-previa]") });
+      const modal = page
+        .getByRole("dialog")
+        .filter({ has: page.locator("[data-vista-previa]") })
+        .last();
       await expect(modal.locator("[data-vista-previa]")).not.toHaveAttribute("aria-busy", "true", {
         timeout: 45_000,
       });

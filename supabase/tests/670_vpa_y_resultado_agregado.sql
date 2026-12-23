@@ -37,7 +37,7 @@ create or replace function pg_temp.guardar(n text, v uuid) returns uuid
 language sql as $$ insert into k values (n, v) on conflict (nombre) do update set id = excluded.id returning id $$;
 create or replace function pg_temp.ingresar(nombre text, nss text) returns uuid
 language sql as $$
-  select (app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente ' || nombre,
+  select (app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente ' || nombre,
     p_via_ingreso => 'urgencias', p_nss => nss, p_agregado => '1M2000OR', p_diagnostico_texto => 'Fractura de prueba',
     p_ingreso_en => now() - interval '1 day', p_comorbilidades => '{}', p_sin_alergias_conocidas => true,
     p_anticoagulante => false, p_requiere_protocolo => true) ->> 'estancia_id')::uuid
@@ -305,7 +305,8 @@ begin
   assert pg_temp.error_de(format('select app.fn_agregar_resultado_pendiente(%L, %L)', cancelado, 'x')) like 'P0001:%';
   curacion := (app.fn_crear_pendiente(e, 'curacion')).id;
   perform app.fn_resolver_pendiente(curacion);
-  assert pg_temp.error_de(format('select app.fn_agregar_resultado_pendiente(%L, %L)', curacion, 'x')) like '22023:%';
+  -- 0979 (p9): la nota agregada vale para cualquier pendiente hecho, no solo el laboratorio especial.
+  perform app.fn_agregar_resultado_pendiente(curacion, 'Herida limpia', null);
   assert pg_temp.error_de(format('select app.fn_agregar_resultado_pendiente(%L, %L)', pg_temp.k('lab_p'), '   '))
          like '22023:%';
   assert pg_temp.error_de(format('select app.fn_agregar_resultado_pendiente(%L, %L)', pg_temp.k('lab_p'), repeat('x', 301)))
@@ -318,12 +319,12 @@ begin
   assert pg_temp.error_de(format('delete from public.pendiente_resultados_agregados where pendiente_id = %L',
                                  pg_temp.k('lab_p'))) like '42501:%';
 end $$;
--- El médico de base no completa: tampoco agrega el resultado.
+-- El médico de base también completa (1000): agrega el resultado como el residente.
 select pg_temp.como('00000000-0000-0000-0000-0000000670d3');
 do $$
 begin
-  assert pg_temp.error_de(format('select app.fn_agregar_resultado_pendiente(%L, %L)', pg_temp.k('lab_p'), 'x'))
-         like '42501:%';
+  assert app.fn_agregar_resultado_pendiente(pg_temp.k('lab_p'), 'Procalcitonina 0.3 (control)', null)
+         -> 'agregado' ->> 'texto' = 'Procalcitonina 0.3 (control)';
 end $$;
 -- Inmutable aun para el dueño.
 reset role;
@@ -365,7 +366,7 @@ do $$
 begin
   -- En A nada cambió por la vecina.
   assert (select count(*) from public.pendiente_resultados_agregados
-           where servicio_id = '00000000-0000-0000-0000-0000000670b1') = 3;
+           where servicio_id = '00000000-0000-0000-0000-0000000670b1') = 5;  -- 3 + la curación (0979) + la del médico de base (1000)
   assert not exists (select from public.pendiente_resultados_agregados
                       where servicio_id = '00000000-0000-0000-0000-0000000670b1'
                         and creado_por = '00000000-0000-0000-0000-0000000670c9');

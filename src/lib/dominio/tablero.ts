@@ -142,6 +142,41 @@ export interface EntregaCruda {
   cerro_quien_recibe?: boolean | null;
   /** «Recibido» de la guardia que entra (0330); null o ausente: «Sin acuse». */
   recibida?: AcuseDeEntrega | null;
+  /** La lista de pendientes que quedaron abiertos al entregar (p3, 0976; crudo). */
+  pendientes_dejados?: unknown;
+}
+
+/** Un pendiente que quedó abierto al entregar la guardia (p3): cama, paciente, qué y quién lo dejó. */
+export interface PendienteDejado {
+  id: string;
+  cama: string | null;
+  nombre: string;
+  texto: string;
+  /** Nombre de la guardia que lo dejó («A»), si hay guardias configuradas. */
+  guardia: string | null;
+}
+
+/** La lista guardada en la entrega (jsonb de `app.pendientes_que_se_dejan`); lo mal formado se descarta. */
+export function pendientesDejadosDe(crudo: unknown): PendienteDejado[] {
+  if (!Array.isArray(crudo)) return [];
+  return crudo.flatMap((x) => {
+    if (!x || typeof x !== "object") return [];
+    const o = x as Record<string, unknown>;
+    const id = typeof o.pendiente_id === "string" ? o.pendiente_id : null;
+    const texto = typeof o.texto === "string" && o.texto ? o.texto : null;
+    if (!id || !texto) return [];
+    const g =
+      o.guardia && typeof o.guardia === "object" ? (o.guardia as Record<string, unknown>) : null;
+    return [
+      {
+        id,
+        cama: typeof o.cama === "string" && o.cama ? o.cama : null,
+        nombre: typeof o.nombre === "string" && o.nombre ? o.nombre : "Paciente",
+        texto,
+        guardia: g && typeof g.nombre === "string" && g.nombre ? g.nombre : null,
+      },
+    ];
+  });
 }
 
 export interface EntregaTablero {
@@ -160,6 +195,8 @@ export interface EntregaTablero {
   /** «Recibida por … a las …» o «Sin acuse» (0330). */
   acuse: string;
   recibida: boolean;
+  /** Los pendientes que quedaron abiertos al entregar (p3); vacío en entregas anteriores. */
+  pendientesDejados: PendienteDejado[];
 }
 
 /**
@@ -279,6 +316,7 @@ export function entregasDelTablero(
         cerroQuienRecibe: e.cerro_quien_recibe === true,
         acuse: textoAcuse(e.recibida),
         recibida: !!e.recibida,
+        pendientesDejados: pendientesDejadosDe(e.pendientes_dejados),
       };
     });
 }

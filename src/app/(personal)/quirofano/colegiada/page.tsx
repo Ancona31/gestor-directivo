@@ -1,0 +1,83 @@
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { Suspense } from "react";
+import { EstadoVacio, Pantalla, PildoraDelMarco } from "@/componentes/ui";
+import { RUTA_QUIROFANO, RUTA_QUIROFANO_COLEGIADA } from "@/lib/navegacion/bloques";
+import { cargarMesa } from "@/lib/datos/quirofano/mesa/carga";
+import { grupoQuirofano } from "@/lib/navegacion/configuracion";
+import { capturaDeLaPeticion, leerQuien } from "../../_piso/datos";
+import { CargandoPiso, MarcoPiso } from "../../_piso/MarcoPiso";
+import { MesaConectada } from "./MesaConectada";
+import "@/componentes/quirofano/mesa/mesa.css";
+
+export const metadata: Metadata = { title: "Colegiada" };
+
+const texto = (v: string | string[] | undefined) => (typeof v === "string" ? v : null);
+
+/**
+ * La mesa de la colegiada desde el bloque Quirófano (P1): el jefe y su suplente de cualquier
+ * servicio de la unidad (y el moderador con jefatura) ven todas las salas con lo de todos los
+ * servicios; apartan en un «+» y, el moderador, lleva la junta. Los médicos de base y los residentes
+ * vuelven a «Mi servicio». `?vista=semana|dia|mes|todos|compromisos&semana=&dia=&mes=`.
+ */
+export default function PaginaColegiadaQuirofano({
+  searchParams,
+}: PageProps<"/quirofano/colegiada">) {
+  return (
+    <Suspense
+      fallback={
+        <MarcoPiso activo={RUTA_QUIROFANO_COLEGIADA} quien={null}>
+          <CargandoPiso titulo="Colegiada" />
+        </MarcoPiso>
+      }
+    >
+      <Contenido searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+async function Contenido({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const [quien, { cliente }, busqueda] = await Promise.all([
+    leerQuien(),
+    capturaDeLaPeticion(),
+    searchParams,
+  ]);
+  if (!quien.esJefe) redirect(RUTA_QUIROFANO);
+  const carga = await cargarMesa(cliente, {
+    vista: texto(busqueda.vista),
+    semana: texto(busqueda.semana) ?? texto(busqueda.fecha),
+    dia: texto(busqueda.dia),
+    mes: texto(busqueda.mes),
+  });
+  if (!carga)
+    return (
+      <MarcoPiso activo={RUTA_QUIROFANO_COLEGIADA} quien={quien}>
+        <Pantalla titulo="Colegiada" subtitulo="Quirófano">
+          <EstadoVacio
+            icono="personas"
+            titulo="La colegiada aún no está lista"
+            descripcion="Cuando el quirófano del hospital esté configurado, aquí verás todas las salas con lo que aparta cada servicio."
+          />
+        </Pantalla>
+      </MarcoPiso>
+    );
+  return (
+    <MarcoPiso activo={RUTA_QUIROFANO_COLEGIADA} quien={quien} enVivo={{ yo: null }}>
+      <div className="mesa-pantalla">
+        <MesaConectada
+          carga={carga}
+          rutaConfiguracion={grupoQuirofano("colegiada").href}
+          inicioBarra={
+            <span className="contents md:hidden">
+              <PildoraDelMarco />
+            </span>
+          }
+        />
+      </div>
+    </MarcoPiso>
+  );
+}

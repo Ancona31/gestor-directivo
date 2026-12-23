@@ -15,8 +15,16 @@ export function demostracionesDisponibles(
 
 const PREFIJOS = ["/muestra", "/muestra-calendario", "/api/pdf/demo"] as const;
 
+/**
+ * El diagnóstico del marco (medidas de la pantalla del aparato: viewport, zonas seguras, modo
+ * instalado) no lleva datos ni sesión y hace falta justo en el aparato del usuario, contra la app
+ * instalada de producción: no cuenta como demostración.
+ */
+export const RUTA_DIAGNOSTICO = "/muestra/diagnostico";
+
 /** ¿La ruta es de una demostración? (exacta o debajo de uno de sus prefijos) */
 export function esRutaDeDemostracion(ruta: string): boolean {
+  if (ruta === RUTA_DIAGNOSTICO) return false;
   return PREFIJOS.some((p) => ruta === p || ruta.startsWith(`${p}/`));
 }
 

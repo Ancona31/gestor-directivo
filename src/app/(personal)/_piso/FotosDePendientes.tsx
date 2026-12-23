@@ -68,16 +68,21 @@ function detalle(f: FotosDePendiente) {
   return `${estado} · ${n === 0 ? "sin foto" : n === 1 ? "1 foto" : `${n} fotos`}`;
 }
 
-/** Sección de la pestaña "Estudios y labs". */
+/**
+ * Sección del bloque «Estudios» de la tarjeta. Recibe la lectura de quien la contiene (la tarjeta
+ * ya la hace para las placas): una sola lectura por paciente.
+ */
 export function SeccionFotosDePendientes({
   estanciaId,
   paciente,
+  fotos,
 }: {
   estanciaId: string;
   paciente: string;
+  fotos: ReturnType<typeof useFotosDePendientes>;
 }) {
   const piso = usePiso();
-  const { lista, error, recargar } = useFotosDePendientes(estanciaId);
+  const { lista, error, recargar } = fotos;
   const [visor, setVisor] = useState<{ tipo: TipoPendienteConFoto; id: string } | null>(null);
   if (error) {
     return (

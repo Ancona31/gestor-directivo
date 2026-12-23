@@ -73,7 +73,7 @@ test("capturas del modo pendientes con la demo", async ({ browser }) => {
     "select count(*) from public.pendiente_prioridades where retirada_en is null",
   );
   if (activos !== "0") {
-    await v.goto("/pendientes");
+    await v.goto("/pendientes?vista=modo");
     await sinAviso(v);
     await v.locator("[data-modo-prioritario]").waitFor();
     await foto(v, "390-0-prioritario-interrumpe");
@@ -83,7 +83,7 @@ test("capturas del modo pendientes con la demo", async ({ browser }) => {
   await v.goto("/hoy");
   await sinAviso(v);
   await foto(v, "390-1-resumen-puerta");
-  await v.goto("/pendientes");
+  await v.goto("/pendientes?vista=modo");
   await sinAviso(v);
   const t = v.locator("[data-modo-telefono]");
   await t.locator("[data-propuesta]").waitFor();
@@ -103,7 +103,7 @@ test("capturas del modo pendientes con la demo", async ({ browser }) => {
 
   // Ricardo, en la computadora, toma su tanda: la mesa.
   const r = await entrar(browser, servicio, RICARDO, 1280);
-  await r.goto("/pendientes");
+  await r.goto("/pendientes?vista=modo");
   await sinAviso(r);
   const e = r.locator("[data-modo-escritorio]");
   await e.locator("[data-caja=mio]").waitFor();
@@ -131,7 +131,7 @@ test("capturas del modo pendientes con la demo", async ({ browser }) => {
 
   // Oscuro, en el teléfono.
   const o = await entrar(browser, servicio, "Karla Itzel Kú Mena", 390, "dark");
-  await o.goto("/pendientes");
+  await o.goto("/pendientes?vista=modo");
   await sinAviso(o);
   await o.locator("[data-modo-telefono] [data-propuesta]").waitFor();
   await foto(o, "390-7-propuesta-oscuro");

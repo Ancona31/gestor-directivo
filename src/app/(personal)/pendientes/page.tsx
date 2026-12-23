@@ -20,22 +20,20 @@ import { PendientesDeHoy } from "./PendientesDeHoy";
 export const metadata: Metadata = { title: "Pendientes" };
 
 /**
- * Modo pendientes (Pieza 2 de docs/propuestas/pase-de-visita-modo-pendientes-y-secciones.md):
- * solo residentes. Argus propone la tanda que sigue y por qué; una tarea a la vez, con su acción
- * ahí mismo. El médico de base y el jefe no entran (la base tampoco los deja tomar ni aplazar).
- * Lee el censo del día, el estado del modo (`app.modo_estado`, 0491) y los prioritarios del jefe.
+ * Pendientes (p3): la lista del servicio, la MISMA para el jefe, el médico de base y los residentes
+ * (`app.pendientes_del_servicio`, 0976). Solo cambian las acciones por rol.
  *
- * «Pendientes de hoy» (`?vista=hoy`; 0575, docs/especificacion/origen/pendientes-de-hoy.md) vive en
- * esta misma pantalla: la hoja del jefe con lo pedido hoy, lo hecho palomeado y lo que quedó de
- * ayer. Es lo que ven aquí el médico de base y el jefe; el residente llega desde el modo (y desde el
- * final del pase y Resumen de piso, como todos).
+ * Modo pendientes «uno por uno» (`?vista=modo`; Pieza 2 de
+ * docs/propuestas/pase-de-visita-modo-pendientes-y-secciones.md): solo residentes. Argus propone la
+ * tanda que sigue y por qué; una tarea a la vez, con su acción ahí mismo. Lee el censo del día, el
+ * estado del modo (`app.modo_estado`, 0491) y los prioritarios del jefe.
  */
 export default function PaginaModoPendientes({ searchParams }: PageProps<"/pendientes">) {
   return (
     <Suspense
       fallback={
-        <MarcoPiso activo={RUTA_MODO_PENDIENTES} quien={null} pantallaCompleta>
-          <CargandoPiso titulo="Modo pendientes" />
+        <MarcoPiso activo={RUTA_MODO_PENDIENTES} quien={null}>
+          <CargandoPiso titulo="Pendientes" />
         </MarcoPiso>
       }
     >
@@ -46,7 +44,8 @@ export default function PaginaModoPendientes({ searchParams }: PageProps<"/pendi
 
 async function Contenido({ searchParams }: Pick<PageProps<"/pendientes">, "searchParams">) {
   const [params, quien] = await Promise.all([searchParams, leerQuien()]);
-  if (quien.tipo !== "residente" || params.vista === "hoy") {
+  // p3: la lista es la misma para todos; el residente entra al modo «uno por uno» desde ella.
+  if (quien.tipo !== "residente" || params.vista !== "modo") {
     return <Hoy quien={quien} filtro={typeof params.filtro === "string" ? params.filtro : null} />;
   }
   const [censo, estado, prioritarios, version, asignados] = await Promise.all([
@@ -87,7 +86,7 @@ async function Contenido({ searchParams }: Pick<PageProps<"/pendientes">, "searc
 }
 
 /**
- * «Pendientes de hoy»: la lectura de 0575 y el censo del día (de él sale la acción de cada renglón
+ * La lista: la lectura de 0976 y el censo del día (de él sale la acción de cada renglón
  * abierto, la misma del pase). Si el censo falla, la lista se ve igual, sin botones.
  */
 async function Hoy({

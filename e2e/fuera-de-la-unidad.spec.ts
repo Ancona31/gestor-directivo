@@ -46,16 +46,14 @@ class Medidor {
 }
 
 const ficha = (page: Page, nombre: string) =>
-  page
-    .getByRole("complementary", { name: nombre })
-    .or(page.getByRole("region", { name: nombre, exact: true }));
+  page.getByRole("dialog", { name: nombre, exact: true });
 const embudo = (page: Page) => page.getByRole("dialog");
 const actual = (page: Page) => embudo(page).locator("[data-paso]:not([data-saliente])");
 const pregunta = (page: Page) => actual(page).locator("[data-pregunta]");
 const opcion = (page: Page, n: string | RegExp) =>
   actual(page).getByRole("button", { name: n }).first();
 const resultado = (page: Page) => page.locator("[data-prueba=resultado-salida]:visible");
-const masDeLaFicha = (page: Page) => page.getByRole("button", { name: /^Más/ }).first();
+const masDeLaFicha = (page: Page) => page.getByRole("button", { name: "Abrir todo" }).first();
 
 const uuid = (x: string) => {
   if (!/^[0-9a-f-]{36}$/.test(x)) throw new Error("id inválido");
@@ -227,14 +225,12 @@ test("Deshacer la salida; regresó a otra hora; Hoy en el piso con «Regresó» 
   await page.goto("/hoy");
   await page.waitForLoadState("load");
   await abrirSeccion(page, "atencion");
-  // «Requiere atención» (opción B) dice quién pasó del umbral; la lista se abre desde «El piso ahora».
+  // «Requiere atención» (opción B) dice quién pasó del umbral; la lista se abre desde el mosaico de Ocupación.
   await expect(page.locator('[data-atencion="fuera"]')).toContainText(
     "1 fuera de la unidad más de 8 h",
     { timeout: 20_000 },
   );
-  const cifra = page
-    .getByRole("region", { name: "El piso ahora" })
-    .getByRole("button", { name: /1 fuera de la unidad/ });
+  const cifra = page.locator('[data-seccion="piso"]').getByRole("button", { name: "1 fuera" });
   await cifra.click();
   const lista = page.getByRole("dialog", { name: /Fuera de la unidad/ });
   await expect(lista.getByText("Interconsulta en HGZ de prueba 2 · desde")).toBeVisible();

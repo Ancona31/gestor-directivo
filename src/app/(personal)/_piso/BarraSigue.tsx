@@ -24,7 +24,9 @@ import {
   type Mostrado,
 } from "./barra-sigue";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
-import { EVENTO_VIEWPORT } from "@/lib/navegacion/viewport";
+import { useTarjetaAbierta } from "./tarjeta-abierta";
+
+const DIALOGO_ABIERTO = "dialog[open]:not([data-cerrando])";
 
 /** Cuánto se queda a la vista (la pendientera pide no menos de 10 s). */
 const DURACION_MS = 10_000;
@@ -49,12 +51,14 @@ function Contenido({ h, ruta }: { h: Mostrado; ruta: string }) {
   const [deshaciendo, iniciar] = useTransition();
   const [destino, setDestino] = useState<Element | null>(null);
   const [abajo, setAbajo] = useState(0);
+  // La tarjeta del paciente se abre y se cierra sin cambiar de ruta: también se vuelve a medir.
+  const tarjeta = useTarjetaAbierta();
 
   // Dentro del diálogo abierto (si lo hay) y sobre la barra de pestañas (si se ve y no la tapa
   // otra pantalla, como la ficha empujada del teléfono).
   useLayoutEffect(() => {
     const medir = () => {
-      const d = document.querySelector("dialog[open]:not([data-cerrando])");
+      const d = document.querySelector(DIALOGO_ABIERTO);
       setDestino(d);
       const x = window.innerWidth / 2;
       const y = window.innerHeight - 24;
@@ -67,24 +71,22 @@ function Contenido({ h, ruta }: { h: Mostrado; ruta: string }) {
     medir();
     // La pantalla de destino termina de pintarse un momento después del regreso.
     const t = window.setTimeout(medir, 350);
-    // Al girar o cambiar el alto visible (y cuando el ancla corrige el viewport, b1), se vuelve a
-    // medir: la altura de la barra de pestañas no se guarda de una orientación a otra.
+    // Al girar o cambiar el alto visible se vuelve a medir: la altura de la barra de pestañas no se guarda de una orientación a otra.
     const vv = window.visualViewport;
     window.addEventListener("resize", medir);
     window.addEventListener("orientationchange", medir);
-    window.addEventListener(EVENTO_VIEWPORT, medir);
     vv?.addEventListener("resize", medir);
     return () => {
       window.clearTimeout(t);
       window.removeEventListener("resize", medir);
       window.removeEventListener("orientationchange", medir);
-      window.removeEventListener(EVENTO_VIEWPORT, medir);
       vv?.removeEventListener("resize", medir);
     };
-  }, [ruta]);
+  }, [ruta, tarjeta]);
   useEffect(() => {
     if (!destino) return;
-    const alCerrar = () => setDestino(null);
+    // Si queda otro abierto (la tarjeta bajo la hoja que se cerró), pasa a él.
+    const alCerrar = () => setDestino(document.querySelector(DIALOGO_ABIERTO));
     destino.addEventListener("close", alCerrar);
     return () => destino.removeEventListener("close", alCerrar);
   }, [destino]);
@@ -159,10 +161,14 @@ function Contenido({ h, ruta }: { h: Mostrado; ruta: string }) {
       data-barra-sigue=""
       data-fijo-abajo=""
       style={{
-        bottom: `calc(${abajo}px + max(0.75rem, env(safe-area-inset-bottom)) - var(--desfase-viewport, 0px))`,
+        bottom: `calc(${abajo}px + max(0.75rem, env(safe-area-inset-bottom)))`,
+        // Centrada entre las zonas seguras laterales (cámara o franja del sistema a un lado).
+        left: "calc(50% + (env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)) / 2)",
+        width:
+          "min(26rem, calc(100% - 1.5rem - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)))",
       }}
       className={clases(
-        "vidrio vidrio-barra esquina-continua fixed left-1/2 z-[70] flex w-[min(26rem,calc(100%-1.5rem))] -translate-x-1/2 flex-col gap-2.5 rounded-[1.6rem] p-3",
+        "vidrio vidrio-barra esquina-continua fixed z-[70] flex -translate-x-1/2 flex-col gap-2.5 rounded-[1.6rem] p-3",
         "motion-safe:animate-[barra-sigue-entra_var(--duracion-media)_var(--ease-salida)_both]",
       )}
     >

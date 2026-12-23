@@ -2,8 +2,14 @@
  * Camino 2: «Programar sin protocolo / de urgencia» (0641), la única salida de lo que detiene el
  * camino normal (falta o vence algo, VPO/VPA «no apto», grave). Ángel: «la excepción la pueden usar
  * el jefe y los médicos de base, y el motivo sí obligatorio». Puro.
+ *
+ * «Programar de todos modos» (0960; Ángel, 11 dic) es el mismo camino para la Hb menor del corte de
+ * transfusión y la glucosa no operable: los mismos de 0641 (jefe y base, no el residente), motivo
+ * obligatorio de un toque, y queda registrado con el valor. Si además falta protocolo, la misma
+ * decisión pone las dos marcas.
  */
-import type { JuicioProtocolo } from "./fila";
+import type { JuicioProtocolo, MotivoProtocolo } from "./fila";
+import { esGraveDelProtocolo } from "./motivos-protocolo";
 
 export const MOTIVOS_SIN_PROTOCOLO = [
   "urgencia",
@@ -26,22 +32,36 @@ export function puedeProgramarSinProtocolo(rol: string | null | undefined): bool
   return rol === "jefe" || rol === "medico_base";
 }
 
+/** Los valores graves que hoy detienen (sin «Programar de todos modos» que los cubra). */
+export function gravesSinCubrir(juicio: JuicioProtocolo | null | undefined): MotivoProtocolo[] {
+  if (!juicio || juicio.requiere === false) return [];
+  return juicio.motivos.filter((m) => esGraveDelProtocolo(m.clave));
+}
+
 /**
- * ¿Se ofrece el camino 2? Solo con protocolo, cuando la base dice que NO está listo, sin una
- * excepción vigente, y a quien puede.
+ * ¿Se ofrece el camino 2? Solo con protocolo, cuando la base dice que NO está listo, a quien puede,
+ * y con algo que la excepción cubra: un valor grave sin cubrir («Programar de todos modos») o lo que
+ * falta sin la marca de 0641.
  */
 export function ofrecerSinProtocolo(
   juicio: JuicioProtocolo | null | undefined,
   rol: string | null | undefined,
 ): boolean {
+  if (!puedeProgramarSinProtocolo(rol) || !juicio || juicio.requiere === false || juicio.listo) {
+    return false;
+  }
+  if (gravesSinCubrir(juicio).length > 0) return true;
   return (
-    puedeProgramarSinProtocolo(rol) &&
-    !!juicio &&
-    juicio.requiere !== false &&
-    !juicio.listo &&
     !juicio.sin_protocolo_completo &&
     juicio.motivos.some((m) => m.clave !== "estado" && m.clave !== "detencion")
   );
+}
+
+/** El nombre de la acción: con valores graves, «Programar de todos modos». */
+export function accionSinProtocolo(juicio: JuicioProtocolo | null | undefined): string {
+  return gravesSinCubrir(juicio).length > 0
+    ? "Programar de todos modos"
+    : "Programar sin protocolo";
 }
 
 /** «Sin protocolo completo · Urgencia · Dra. X» (la marca visible). */
@@ -49,4 +69,14 @@ export function leyendaSinProtocolo(juicio: JuicioProtocolo | null | undefined):
   const s = juicio?.sin_protocolo_completo;
   if (!s) return null;
   return ["Sin protocolo completo", s.motivo_texto, s.nota, s.por].filter(Boolean).join(" · ");
+}
+
+/** «Programar con labs alterados · Hb 7.5 · Urgencia · Dra. X» (la marca visible; 0960). */
+export function leyendaLabsAlterados(juicio: JuicioProtocolo | null | undefined): string | null {
+  const l = juicio?.labs_alterados;
+  if (!l) return null;
+  const valores = l.registrado.map((r) => r.texto).join(", ");
+  return ["Programar con labs alterados", valores, l.motivo_texto, l.nota, l.por]
+    .filter(Boolean)
+    .join(" · ");
 }

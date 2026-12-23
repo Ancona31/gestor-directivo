@@ -30,6 +30,7 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import { clases, Icono } from "@/componentes/ui";
+import { cancelPropio } from "@/componentes/ui/cancelar-dialogo";
 import { useDialogo } from "@/componentes/ui/useDialogo";
 import {
   elastico,
@@ -46,7 +47,7 @@ import { useAccionesDeArchivo } from "./acciones-de-archivo";
 import { useBlobDe, useImagen, useVisible, useYaAbierto } from "./imagenes";
 
 /** Resolución de la foto en grande (las fotos de pendiente son PDF de una hoja). */
-const PPP_GRANDE = 160;
+export const PPP_GRANDE = 160;
 const PPP_MINIATURA = 96;
 
 // ── Miniatura ───────────────────────────────────────────────────────────────────
@@ -190,7 +191,7 @@ export function FotoGrande({ adjunto, alAbrir }: { adjunto: Adjunto; alAbrir: ()
 }
 
 // ── Capa a pantalla completa (visor y comparar) ─────────────────────────────────
-function CapaNegra({
+export function CapaNegra({
   abierta,
   alCerrar,
   etiqueta,
@@ -211,6 +212,7 @@ function CapaNegra({
       ref={ref}
       aria-label={etiqueta}
       onCancel={(e) => {
+        if (!cancelPropio(e)) return;
         e.preventDefault();
         alCerrar();
       }}
@@ -226,7 +228,7 @@ function CapaNegra({
   );
 }
 
-function BotonRedondo({
+export function BotonRedondo({
   etiqueta,
   onClick,
   disabled,
@@ -470,7 +472,7 @@ export function VisorFotos({
         }}
       >
         {actual ? (
-          <div className="flex h-full flex-col pt-[max(0.75rem,env(safe-area-inset-top))] pr-[max(0.75rem,env(safe-area-inset-right))] pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))]">
+          <div className="flex h-full flex-col pt-[max(0.75rem,var(--zona-superior))] pr-[max(0.75rem,env(safe-area-inset-right))] pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))]">
             <div className="flex items-center justify-between gap-3 pb-2.5">
               <BotonRedondo etiqueta="Cerrar" onClick={alCerrar}>
                 <Icono nombre="cruz" tamano={18} grosor={2.3} />
@@ -671,7 +673,7 @@ export function CompararFotos({
       datos={{ "data-comparar-fotos": "" }}
     >
       {a && b ? (
-        <div className="mx-auto flex h-full max-w-5xl flex-col pt-[max(0.75rem,env(safe-area-inset-top))] pr-[max(0.75rem,env(safe-area-inset-right))] pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))]">
+        <div className="mx-auto flex h-full max-w-5xl flex-col pt-[max(0.75rem,var(--zona-superior))] pr-[max(0.75rem,env(safe-area-inset-right))] pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))]">
           <div className="flex items-center justify-between gap-3 pb-2.5">
             <BotonRedondo etiqueta="Cerrar" onClick={alCerrar}>
               <Icono nombre="cruz" tamano={18} grosor={2.3} />

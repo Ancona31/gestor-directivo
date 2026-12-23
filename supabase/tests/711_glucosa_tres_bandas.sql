@@ -26,7 +26,7 @@ create or replace function pg_temp.guardar(n text, v uuid) returns uuid
 language sql as $$ insert into k values (n, v) on conflict (nombre) do update set id = excluded.id returning id $$;
 create or replace function pg_temp.ingresar(nombre text, nss text) returns uuid
 language sql as $$
-  select (app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente ' || nombre,
+  select (app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente ' || nombre,
     p_via_ingreso => 'urgencias', p_nss => nss, p_agregado => '1M1990OR',
     p_diagnostico_texto => 'Fractura de prueba') ->> 'estancia_id')::uuid
 $$;
@@ -163,9 +163,15 @@ begin
   assert pg_temp.motivos('a') ? 'glucosa_alta', '191: no operable: ' || pg_temp.motivos('a');
   assert exists (select from jsonb_array_elements(app.censo_del_dia() -> 'pacientes') f,
                              jsonb_array_elements(f #> '{semaforo,motivos}') m
-                  where f ->> 'estancia_id' = pg_temp.k('a')::text and m ->> 'texto' = 'Glucosa mayor de 190 mg/dL');
-  -- La alerta no genera pendientes.
-  assert not exists (select from public.pendientes where estancia_id = pg_temp.k('a') and descripcion ilike '%glucosa%');
+                  where f ->> 'estancia_id' = pg_temp.k('a')::text and m ->> 'texto' = 'Glucosa 191 mg/dL, mayor de 190'); -- 0960: con su número
+  -- La alerta no genera pendientes; solo la grave (191) deja uno para corregirla (p3, 0975).
+  -- La de 191 de hace 3 días se retiró al llegar la de 190; queda abierta solo la vigente.
+  assert (select count(*) from public.pendientes where estancia_id = pg_temp.k('a') and descripcion ilike '%glucosa%'
+            and estado = 'abierto') = 1;
+  assert (select descripcion from public.pendientes where estancia_id = pg_temp.k('a') and descripcion ilike '%glucosa%'
+            and estado = 'abierto') = 'Corregir glucosa 191 mg/dL, mayor de 190';
+  assert not exists (select from public.pendientes where estancia_id = pg_temp.k('a') and descripcion ilike '%glucosa%'
+                        and descripcion not like 'Corregir glucosa 19%');
 end $$;
 
 -- ── 4. La vecina no ve ni cambia nada ──────────────────────────────────────────

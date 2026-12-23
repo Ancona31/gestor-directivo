@@ -1,0 +1,42 @@
+"use client";
+
+import type { ReactNode } from "react";
+import { Mesa } from "@/componentes/quirofano/mesa/Mesa";
+import type { CargaMesa } from "@/lib/datos/quirofano/mesa/carga";
+import { useQuirofanoEnVivo } from "../_mi-servicio/enVivo";
+
+/**
+ * La mesa de la colegiada con datos reales (P1): lo que leyó el servidor y, en vivo, «leer de nuevo»
+ * cuando otra persona cambia algo de Quirófano en el rango que se ve (tema `quirofano:<unidad>`; sin
+ * canal, el sondeo de la huella). Lo usan las dos rutas: la del bloque Quirófano y la de PIN.
+ */
+export function MesaConectada({
+  carga,
+  enlaceSubir = null,
+  inicioBarra,
+  rutaConfiguracion,
+}: {
+  carga: CargaMesa;
+  enlaceSubir?: string | null;
+  inicioBarra?: ReactNode;
+  /** A dónde lleva el engrane del moderador (con jefatura, Configuración › Quirófano › Colegiada). */
+  rutaConfiguracion?: string;
+}) {
+  useQuirofanoEnVivo(carga.huella, carga.desde, carga.hasta);
+  return (
+    <Mesa
+      lectura={carga.lectura}
+      cola={carga.cola}
+      vista={carga.vista}
+      dia={carga.dia}
+      bandeja={carga.bandeja}
+      mes={carga.mes}
+      mesInicio={carga.mesInicio}
+      hoy={carga.hoy}
+      zona={carga.zona}
+      enlaceSubir={enlaceSubir}
+      inicioBarra={inicioBarra}
+      rutaConfiguracion={rutaConfiguracion}
+    />
+  );
+}

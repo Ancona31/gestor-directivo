@@ -1,11 +1,12 @@
 /**
- * Lógica pura del catálogo de claves de material de osteosíntesis (etapa 1; migraciones 1020–1022):
+ * Lógica pura del catálogo de claves de material de osteosíntesis (etapa 1; migraciones 1300–1302):
  * lo que el usuario teclea, la clave de 10 dígitos, el nombre corto y los «otros nombres con que la
  * buscan». La base vuelve a validar todo (app.fn_editar_clave_material); aquí se avisa antes, con
  * las mismas reglas, para no gastar un viaje.
  */
 
 /** Máximo de letras de la búsqueda que se manda (la base corta en 200). */
+import { codigoDeSqlstate } from "@/lib/datos/errores";
 export const LARGO_BUSQUEDA = 200;
 export const NOMBRE_CORTO_MIN = 2;
 export const NOMBRE_CORTO_MAX = 80;
@@ -125,14 +126,14 @@ export function contarClaves(n: number): string {
   return `${n.toLocaleString("es-MX")} ${n === 1 ? "clave" : "claves"}`;
 }
 
-/** Errores de la base, en llano (42501 sesión o permiso, 22023 datos, 40001 choque). */
+/** Errores de la base, en llano. */
 export function mensajeDeErrorMaterial(error: { code?: string; message?: string }): string {
-  switch (error.code) {
-    case "42501":
+  switch (codigoDeSqlstate(error.code)) {
+    case "sin_permiso":
       return "Solo el jefe del servicio o su suplente cambian el catálogo. Si lo eres, vuelve a entrar.";
-    case "40001":
+    case "conflicto_version":
       return "Alguien cambió esta clave al mismo tiempo. Se recargó: revisa y vuelve a intentarlo.";
-    case "22023":
+    case "dato_invalido":
       // Los mensajes de validación de la base ya están en español llano.
       return error.message ? `${error.message.replace(/\.$/, "")}.` : "Revisa los datos.";
     default:

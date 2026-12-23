@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Genera la migración de datos de los sistemas de osteosíntesis sugeridos y sus juegos completos
-// (supabase/migrations/1031_material_sistemas_datos.sql) a partir de:
-//   docs/referencias/catalogo-nacional/sistemas-sugeridos.csv  (140 sistemas, una fila por renglón)
+// (supabase/migrations/1311_material_sistemas_datos.sql) a partir de:
+//   docs/referencias/catalogo-nacional/sistemas-sugeridos.csv  (141 sistemas, una fila por renglón)
 //   docs/referencias/catalogo-nacional/juegos-completos.csv    (12 juegos de tornillería)
 //   docs/referencias/catalogo-nacional/catalogo-ortopedia.csv  (para comprobar que cada clave existe)
 // Es determinista: mismos archivos, mismo SQL, byte por byte. La migración define
@@ -10,7 +10,7 @@
 // aplicada no se edita) con este guion y otra salida.
 //
 // Uso:
-//   node scripts/material/generar-sistemas.mjs              → escribe la migración 1031
+//   node scripts/material/generar-sistemas.mjs              → escribe la migración 1311
 //   node scripts/material/generar-sistemas.mjs --verificar  → falla si la del repo no coincide
 //   node scripts/material/generar-sistemas.mjs --salida RUTA → escribe en otra ruta
 import { readFileSync, writeFileSync } from "node:fs";
@@ -18,10 +18,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CARPETA_CSV, leerCsv, RAIZ } from "./generar-catalogo.mjs";
 
-export const SALIDA = join(RAIZ, "supabase/migrations/1031_material_sistemas_datos.sql");
-
-/** Nota de los desechables de artroscopia que Ángel pidió «como extras o agregados». */
-export const NOTA_COMPLEMENTO = /^Desechable: complemento/;
+export const SALIDA = join(RAIZ, "supabase/migrations/1311_material_sistemas_datos.sql");
 
 const CLAVE = /^\d{3}\.\d{3}\.\d{4}$/;
 const limpio = (s) => (s ?? "").replace(/\s+/g, " ").trim();
@@ -35,6 +32,18 @@ export const comparable = (s) =>
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
+
+/** Como la base compara medidas (app.medida_material_comparable): «2.0 mm» = «2 mm» = «2». */
+export const medidaComparable = (s) =>
+  limpio(s)
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/\s+/g, "")
+    .replaceAll(",", ".")
+    .replace(/(\.\d*?)0+(?!\d)/g, "$1")
+    .replace(/\.(?!\d)/g, "")
+    .replace(/(\d)mm$/, "$1");
 
 function siNo(valor, donde) {
   const v = limpio(valor).toLowerCase();
@@ -86,6 +95,8 @@ export function sistemasDeCsv(sistemasCsv, juegos, clavesValidas) {
     const tipo = limpio(f.tipo_renglon);
     const nota = nulo(f.nota);
     if (nota && nota.length > 300) throw new Error(`${donde}: nota de más de 300 letras`);
+    const medida = nulo(f.medida);
+    if (medida && medida.length > 20) throw new Error(`${donde}: medida de más de 20 letras`);
     let renglon;
     if (tipo === "pieza") {
       const clave = limpio(f.clave);
@@ -93,16 +104,15 @@ export function sistemasDeCsv(sistemasCsv, juegos, clavesValidas) {
       if (clavesValidas && !clavesValidas.has(clave))
         throw new Error(`${donde}: clave fuera del catálogo ${clave}`);
       if (limpio(f.juego)) throw new Error(`${donde}: una pieza no lleva juego`);
-      renglon = { tipo, clave, juego: null };
+      renglon = { tipo, clave, juego: null, medida };
     } else if (tipo === "juego") {
       const juego = limpio(f.juego);
       if (!nombresJuego.has(juego)) throw new Error(`${donde}: juego desconocido «${juego}»`);
       if (limpio(f.clave)) throw new Error(`${donde}: un juego no lleva clave`);
-      renglon = { tipo, clave: null, juego };
+      if (medida) throw new Error(`${donde}: un juego no lleva medida`);
+      renglon = { tipo, clave: null, juego, medida: null };
     } else throw new Error(`${donde}: tipo de renglón desconocido «${f.tipo_renglon}»`);
-    const principal = siNo(f.principal, donde);
-    const complemento = !!nota && NOTA_COMPLEMENTO.test(nota);
-    if (principal && complemento) throw new Error(`${donde}: un complemento no es principal`);
+    const opcional = siNo(f.opcional, donde);
     let s = sistemas.get(nombre);
     if (!s) {
       s = { nombre, region, para, porRevisar: false, renglones: [] };
@@ -110,15 +120,23 @@ export function sistemasDeCsv(sistemasCsv, juegos, clavesValidas) {
     } else if (s.region !== region || s.para !== para) {
       throw new Error(`${donde}: «${nombre}» con otra región o «para»`);
     }
-    if (s.renglones.some((r) => r.clave === renglon.clave && r.juego === renglon.juego))
+    // La misma clave cabe varias veces, cada una con su medida.
+    if (
+      s.renglones.some(
+        (r) =>
+          r.clave === renglon.clave &&
+          r.juego === renglon.juego &&
+          medidaComparable(r.medida) === medidaComparable(renglon.medida),
+      )
+    )
       throw new Error(`${donde}: renglón repetido en «${nombre}»`);
     if (seguro === "revisar") s.porRevisar = true;
-    s.renglones.push({ ...renglon, principal, complemento, nota });
+    s.renglones.push({ ...renglon, opcional, nota });
   }
   const vistos = new Set();
   for (const s of sistemas.values()) {
-    if (!s.renglones.some((r) => r.principal))
-      throw new Error(`«${s.nombre}» no tiene renglón principal`);
+    if (s.renglones.every((r) => r.opcional))
+      throw new Error(`«${s.nombre}» no tiene ningún renglón que venga puesto`);
     const c = comparable(s.nombre);
     if (vistos.has(c)) throw new Error(`Nombre de sistema repetido: «${s.nombre}»`);
     vistos.add(c);
@@ -129,7 +147,7 @@ export function sistemasDeCsv(sistemasCsv, juegos, clavesValidas) {
 const lit = (v) =>
   v === null ? "null" : typeof v === "boolean" ? String(v) : `'${String(v).replace(/'/g, "''")}'`;
 
-/** El texto completo de la migración 1031. */
+/** El texto completo de la migración 1311. */
 export function generarMigracion(sistemasCsv, juegosCsv, catalogoCsv) {
   const clavesValidas = catalogoCsv
     ? new Set(leerCsv(catalogoCsv).map((f) => limpio(f.clave)))
@@ -149,12 +167,12 @@ export function generarMigracion(sistemasCsv, juegosCsv, catalogoCsv) {
   const filasRenglon = sistemas.flatMap((s) =>
     s.renglones.map(
       (r, i) =>
-        `      (${[lit(s.nombre), lit(r.tipo), lit(r.clave), lit(r.juego), lit(r.principal), lit(r.complemento), i, lit(r.nota)].join(", ")})`,
+        `      (${[lit(s.nombre), lit(r.tipo), lit(r.clave), lit(r.juego), lit(r.medida), lit(r.opcional), i, lit(r.nota)].join(", ")})`,
     ),
   );
 
   return [
-    "-- 1031 · Material de osteosíntesis: sistemas sugeridos y juegos completos de fábrica.",
+    "-- 1311 · Material de osteosíntesis: sistemas sugeridos y juegos completos de fábrica.",
     "-- Origen: docs/especificacion/material-de-osteosintesis.md §6 («Los sistemas sugeridos quedan",
     "-- activos desde el primer día… y se pueden pedir aunque no haya contrato cargado»); plan técnico",
     "-- docs/propuestas/material-plan-tecnico.md §5. ARCHIVO GENERADO por",
@@ -163,10 +181,10 @@ export function generarMigracion(sistemasCsv, juegosCsv, catalogoCsv) {
     "-- no coincide con lo que genera el guion.",
     "--",
     `--  · ${sistemas.length} sistemas (${renglones.length} renglones) y ${juegos.length} juegos completos, sembrados ACTIVOS en cada`,
-    "--    servicio. Sin cantidades, medidas ni proveedor.",
+    "--    servicio. Sin cantidades ni proveedor.",
     "--  · por_revisar: algún renglón del sistema vale «revisar» en la columna «seguro» (su nota dice",
-    "--    por qué). principal = columna «principal». complemento = la nota empieza con «Desechable:",
-    "--    complemento» (los desechables de artroscopia, opcionales y apagados de inicio al pedir).",
+    "--    por qué). opcional: columna «opcional» (los desechables de artroscopia y las otras dos",
+    "--    placas del DHS); lo demás viene puesto. medida: solo si la medida define la pieza.",
     sinUso.length
       ? `--  · Juegos sin sistema que los use: ${sinUso.join(", ")}.`
       : "--  · Todos los juegos los usa algún sistema.",
@@ -206,10 +224,10 @@ export function generarMigracion(sistemasCsv, juegosCsv, catalogoCsv) {
     "    from datos d join nuevos n on n.de_fabrica = d.juego;",
     "",
     "  -- Sistemas: (sistema, región, para, por revisar) y sus renglones",
-    "  -- (sistema, tipo, clave, juego, principal, complemento, orden, nota).",
+    "  -- (sistema, tipo, clave, juego, medida, opcional, orden, nota).",
     "  with sistemas (sistema, region, para, por_revisar) as (values",
     filasSistema.join(",\n"),
-    "  ), renglones (sistema, tipo, clave, juego, principal, complemento, orden, nota) as (values",
+    "  ), renglones (sistema, tipo, clave, juego, medida, opcional, orden, nota) as (values",
     filasRenglon.join(",\n"),
     "  ), nuevos as (",
     "    insert into public.sistemas_material (unidad_id, servicio_id, nombre, region, para, origen,",
@@ -220,8 +238,8 @@ export function generarMigracion(sistemasCsv, juegosCsv, catalogoCsv) {
     "    returning id, de_fabrica",
     "  ), puestos as (",
     "    insert into public.sistema_renglones (unidad_id, servicio_id, sistema_id, tipo, clave,",
-    "                                          juego_id, principal, complemento, orden, nota)",
-    "    select v_unidad, p_servicio, n.id, r.tipo, r.clave, j.id, r.principal, r.complemento,",
+    "                                          juego_id, medida, opcional, orden, nota)",
+    "    select v_unidad, p_servicio, n.id, r.tipo, r.clave, j.id, r.medida, r.opcional,",
     "           r.orden, r.nota",
     "      from renglones r",
     "      join nuevos n on n.de_fabrica = r.sistema",
@@ -283,11 +301,11 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   if (args.includes("--verificar")) {
     if (readFileSync(SALIDA, "utf8") !== texto) {
       console.error(
-        "La migración 1031 no coincide con los CSV: node scripts/material/generar-sistemas.mjs",
+        "La migración 1311 no coincide con los CSV: node scripts/material/generar-sistemas.mjs",
       );
       process.exit(1);
     }
-    console.log("La migración 1031 coincide con los CSV.");
+    console.log("La migración 1311 coincide con los CSV.");
   } else {
     const i = args.indexOf("--salida");
     const destino = i >= 0 ? args[i + 1] : SALIDA;

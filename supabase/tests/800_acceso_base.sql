@@ -117,6 +117,11 @@ begin
 end $$;
 
 -- ── 2. Código del hospital ─────────────────────────────────────────────────────
+-- Desde 0822 cada unidad nace con su dirección al azar: aquí se usa una conocida (la prueba
+-- termina con rollback: la guarda «nunca sin dirección» se prueba en 822).
+set constraints privado.codigo_hospital_siempre deferred;
+update privado.codigos_hospital set revocado_en = now()
+ where revocado_en is null and unidad_id in ('00000000-0000-0000-0000-0000000800a1', '00000000-0000-0000-0000-0000000800a2');
 insert into privado.codigos_hospital (unidad_id, codigo) values
   ('00000000-0000-0000-0000-0000000800a1', 'hgz-prueba-800a'),
   ('00000000-0000-0000-0000-0000000800a2', 'hgz-prueba-800b');

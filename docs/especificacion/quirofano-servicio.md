@@ -6,6 +6,9 @@
 Lo que no salió de Ángel va marcado **(por confirmar)**. El modo colegiado está en
 `quirofano-colegiada.md`; aquí solo lo del servicio.
 
+> **El tablero por horas se retiró (dic-2026).** «Mi servicio» va por bloques: manda
+> `quirofano-mi-servicio.md`. De aquí siguen vigentes las colas, la consulta externa y los catálogos.
+
 ## 1. Qué es
 
 La pantalla del jefe para programar las cirugías de su servicio: a un lado las colas «Por programar»
@@ -47,7 +50,8 @@ Dos colas separadas, en pestañas, más las suspendidas:
 Formulario corto, lista de ajustes:
 
 - Paciente: NSS y **agregado** (obligatorios), nombre, edad.
-- Diagnóstico (buscador CIE-10) y operación planeada (buscador CIE-9), con texto libre.
+- Diagnóstico (buscador CIE-10) y operación planeada (buscador CIE-9): código del catálogo y
+  complemento opcional del médico (ver quirofano.md, «Código y complemento», 18-dic).
 - Material de osteosíntesis: sí/no; si sí, se elige una **plantilla por cirugía** (p. ej. «DHS») que
   trae sus renglones con clave del catálogo y cantidad, ajustables; o se arma a mano buscando en el
   catálogo. Sangre: paquetes y tipo.
@@ -96,6 +100,20 @@ Formulario corto, lista de ajustes:
 - Cada cirugía: hora y duración, origen (piso con cama, o externa), paciente, operación, cirujano,
   material (sin pedir · solicitado · confirmado · no hay; en rojo si no está confirmado), sangre,
   estado («Programada», «Propuesta a la colegiada del jueves 10», «Cambió en la colegiada»).
+- **Color de estado del evento (Ángel, 17-dic; QC1):** programada de piso azul y de consulta externa
+  turquesa (como siempre); **operada** (cerrada como realizada, por QR o a mano) **verde**;
+  **suspendida roja**; **cancelada roja y con el texto tachado**. El resultado se dice además con
+  icono y burbuja («Operada», «Suspendida», «Cancelada»). Tokens `--color-cirugia-*` (claro y
+  oscuro).
+- **Suspendidas y canceladas en su lugar (Ángel, 18-dic; QT1, migración 1141):** suspender o
+  cancelar libera el hueco (se puede programar otra ahí), pero **hoy y en días pasados** se siguen
+  viendo **atenuadas en su lugar**: franja compacta en el borde de abajo de lo que haya ahí (la
+  cirugía real manda y se ve completa; el «Libre» sigue tocable), o sola en su hora si su lugar ya
+  no se dibuja. Suspendida roja con pausa; cancelada roja, tachada y con tache; «+N» si caen varias
+  sobre una real. Al tocar: causa, qué falta, quién y cuándo, y «Reprogramar» (la suspendida). En
+  días futuros no se ven. No cuentan para nada (encimarse, arrastre, hoja del día, publicación).
+- **«Libre» azul grisáceo (Ángel, 18-dic):** token `--color-hueco-libre` (el verde es solo
+  «operada»). Leyenda en «Más» → «Qué significa cada color».
 - Nombre de la cirugía en toda la app: día + turno + orden u hora («3 de diciembre, turno matutino,
   primera hora»).
 
@@ -113,6 +131,12 @@ Formulario corto, lista de ajustes:
   la cirugía»).
 - Piso: reglas del 6-dic (bloquean protocolo incompleto o vencido, «no apto» y grave; única salida,
   «programar sin protocolo / de urgencia»). El paciente pasa a «Programado» de inmediato.
+- **Código al programar (Ángel, 18-dic: «Pedirlo al programar»; 1138).** Si a la cirugía de un
+  paciente de Piso le falta el código CIE-9 de la operación (o la estancia no tiene CIE-10), la hoja
+  lo pide arriba, antes de la fecha, con su complemento obligatorio; el texto de Piso es la búsqueda
+  inicial y se ofrece al complemento con un toque. Sin ellos no se programa (lo impone la base). Si
+  no falta nada, la hoja es la de siempre. Lo programado antes sin código no se inventa: el jefe lo
+  ve en «N sin código» y lo completa ahí; no impide moverlo ni publicar.
 - Sala propia: queda programada. Sala colegiada o hueco disponible de otro servicio: entra como
   propuesta al ciclo de la colegiada de esa semana (los hospitalizados quedan programados directo).
 - Al terminar se ofrece el paquete de hojas (hoja quirúrgica, consentimiento, vale de material,
@@ -125,9 +149,26 @@ Formulario corto, lista de ajustes:
 
 ## 6 bis. Material de osteosíntesis
 
-- El material **se elige y se pide antes de programar**, no al programar: en Piso, al quedar listo
+- **Regla vigente desde el 16-dic (sustituye a la del 10-dic de abajo para los pacientes de Piso).**
+  Ángel: «necesito que al programar al paciente me dé la opción de agregar material de
+  osteosíntesis, ya sea desde piso o desde el tablero de programación… sale en el tablero que este
+  paciente no ocupa material de osteosíntesis. Pero si… en ese momento quiero agregarle un material,
+  no me debe bloquear.»
+  - En la hoja de programar de un paciente de Piso siempre está el renglón «Material de
+    osteosíntesis» con su estado (No requiere · Sin contestar · Solicitado: nombre · Confirmado ·
+    Sin existencia). El jefe y su suplente lo piden ahí con un toque («Sí requiere» y «¿Qué
+    material?»; sin texto, «Material a medida») y se pide junto con programar. Si ya estaba pedido,
+    «Cambiar» edita el texto. «No requiere» nunca bloquea. No hay «No» que borre un pedido.
+  - Un «Detenido · Falta pedir el material» (Piso contestó «Sí» y no se entregó el vale) se destraba
+    desde su detalle en el tablero: «Pedir material». El pendiente de Piso queda «Hecho · Material
+    solicitado» y el paciente se puede programar.
+  - La cola de consulta externa no cambia: su material se captura en la solicitud.
+  - Base: `app.fn_pedir_material_simple` (0980); `app.material_de_estancia` dice además si la
+    pregunta de Piso está contestada.
+- ~~El material **se elige y se pide antes de programar**, no al programar: en Piso, al quedar listo
   para programar (pendiente de material y su vale), y en consulta externa, en la solicitud del
-  médico. Programar es solo dar fecha.
+  médico. Programar es solo dar fecha.~~ *(Regla del 10-dic, sustituida el 16-dic por la de arriba
+  para Piso; para consulta externa sigue igual.)*
 - Catálogo precargado con claves y **plantillas por cirugía** con sus claves y cantidades (depende de
   los Exceles de contratos que entregará Ángel).
 - En la hoja de programar, en las tarjetas y en el detalle, el material aparece en una línea: nombre

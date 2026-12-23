@@ -114,6 +114,31 @@ async function Lista() {
                     />
                     {e.acuse}
                   </span>
+                  {/* Lo que la guardia dejó abierto al entregar (p3). */}
+                  {e.pendientesDejados.length ? (
+                    <details data-pendientes-dejados={e.pendientesDejados.length} className="mt-1">
+                      <summary className="cursor-pointer text-subencabezado font-semibold text-acento">
+                        {plural(
+                          e.pendientesDejados.length,
+                          "pendiente quedó abierto",
+                          "pendientes quedaron abiertos",
+                        )}
+                      </summary>
+                      <ul role="list" className="mt-1 flex list-none flex-col gap-1 pl-0">
+                        {e.pendientesDejados.map((p) => (
+                          <li key={p.id} className="text-subencabezado text-texto">
+                            <span className="font-semibold tabular-nums">
+                              {p.cama ?? "Sin cama"}
+                            </span>{" "}
+                            · {p.nombre} · {p.texto}
+                            {p.guardia ? (
+                              <span className="text-texto-secundario"> · Guardia {p.guardia}</span>
+                            ) : null}
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  ) : null}
                 </span>
               </li>
             ))}

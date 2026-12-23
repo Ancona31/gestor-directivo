@@ -1,8 +1,12 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { FilaLista, Lista, Pantalla } from "@/componentes/ui";
-import { RUTA_MI_ACCESO, RUTA_TEMA } from "@/lib/acceso/rutas-acceso";
-import { RUTA_MODO_PENDIENTES } from "@/lib/navegacion/bloques";
+import {
+  quirofanoEnMas,
+  RUTA_MODO_PENDIENTES,
+  RUTA_MODO_UNO_POR_UNO,
+} from "@/lib/navegacion/bloques";
+import { RUTA_PARTE } from "@/lib/navegacion/configuracion";
 import { leerQuien } from "../_piso/datos";
 import { CargandoPiso, MarcoPiso } from "../_piso/MarcoPiso";
 import { CerrarSesion } from "./CerrarSesion";
@@ -12,7 +16,8 @@ export const metadata: Metadata = { title: "Más" };
 
 /**
  * "Más" del bloque Piso (cuarta pestaña del teléfono): Modo pendientes (residentes), Entrega de
- * guardia, Mi acceso (dispositivo propio) y cerrar sesión. En escritorio todo esto ya está en la barra lateral.
+ * guardia, Quirófano (quien no tiene selector de bloques), Mi cuenta (su acceso y el tema) y cerrar
+ * sesión. En escritorio lo de Piso ya está en la barra lateral.
  */
 export default function PaginaMas() {
   return (
@@ -30,15 +35,24 @@ export default function PaginaMas() {
 
 async function Contenido() {
   const quien = await leerQuien();
+  const quirofano = quirofanoEnMas(quien);
   return (
     <MarcoPiso activo="/mas" quien={quien}>
       <Pantalla titulo="Más">
         <div className="flex flex-col gap-8 pb-8">
           <Lista>
-            {/* Modo pendientes: solo residentes (Pieza 2). */}
+            {/* Pendientes: la misma lista para todos (p3). */}
+            <FilaLista
+              href={RUTA_MODO_PENDIENTES}
+              icono="cheque"
+              colorIcono="naranja"
+              titulo="Pendientes"
+              detalle="La lista del servicio, con lo de cada guardia"
+            />
+            {/* Modo pendientes «uno por uno»: solo residentes (Pieza 2). */}
             {quien.tipo === "residente" ? (
               <FilaLista
-                href={RUTA_MODO_PENDIENTES}
+                href={RUTA_MODO_UNO_POR_UNO}
                 icono="cheque"
                 colorIcono="naranja"
                 titulo="Modo pendientes"
@@ -47,21 +61,29 @@ async function Contenido() {
             ) : null}
             {/* Solo de las 05:00 a la hora de corte (ronda del 2 dic, punto 3). */}
             <FilaEntrega />
-            {quien.miAcceso ? (
+            {/* Quirófano: médicos y residentes no tienen selector de bloques (decisión 11 dic). */}
+            {quirofano ? (
               <FilaLista
-                href={RUTA_MI_ACCESO}
-                icono="persona"
-                colorIcono="gris"
-                titulo="Mi acceso"
-                detalle="PIN y este teléfono"
+                href={quirofano.href}
+                transicion="pestana"
+                icono={quirofano.icono}
+                colorIcono={quirofano.color}
+                titulo={quirofano.etiqueta}
               />
             ) : null}
+            {/* Mi cuenta (Configuración, entrega 2A): reúne «Mi acceso» y «Tema». */}
             <FilaLista
-              href={RUTA_TEMA}
-              icono="luna"
-              colorIcono="indigo"
-              titulo="Tema"
-              detalle="Color del modo claro y claro u oscuro"
+              href={RUTA_PARTE.cuenta}
+              icono="persona"
+              colorIcono="gris"
+              titulo="Mi cuenta"
+              detalle={
+                quien.esJefe
+                  ? "Tu PIN, tu tema y salir"
+                  : quien.miAcceso
+                    ? "Tu PIN, tus equipos y el tema"
+                    : "Tema y salir"
+              }
             />
             <CerrarSesion esJefe={quien.esJefe} />
           </Lista>

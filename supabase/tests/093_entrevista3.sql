@@ -38,7 +38,7 @@ create or replace function pg_temp.fila(n text) returns jsonb
 language sql as $$ select app.censo_fila(e) from public.estancias e where e.id = pg_temp.k(n) $$;
 create or replace function pg_temp.ingresar(nombre text, nss text, cama text) returns uuid
 language sql as $$
-  select (app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => nombre,
+  select (app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => nombre,
             p_via_ingreso => 'urgencias', p_nss => nss, p_agregado => '1M1970OR',
             p_diagnostico_texto => 'Fractura', p_cama => cama) ->> 'estancia_id')::uuid
 $$;
@@ -117,9 +117,9 @@ begin
   -- El CIE admite lado: sin lado se rechaza; "No aplica" vale.
   assert pg_temp.error_de($q$select app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(),
     p_nombre_completo => 'Paciente Lado 93', p_via_ingreso => 'urgencias', p_nss => '9300000999',
-    p_agregado => '1M1970OR', p_diagnostico_cie10 => 'S72.0')$q$) like '22023:%';
+    p_agregado => '1M1970OR', p_diagnostico_cie10 => 'S72.0', p_diagnostico_texto => 'Fractura de prueba')$q$) like '22023:%';
   r := app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente Lado 93',
-    p_via_ingreso => 'urgencias', p_nss => '9300000999', p_agregado => '1M1970OR', p_diagnostico_cie10 => 'S72.0',
+    p_via_ingreso => 'urgencias', p_nss => '9300000999', p_agregado => '1M1970OR', p_diagnostico_cie10 => 'S72.0', p_diagnostico_texto => 'Fractura de prueba',
     p_lado => 'no_aplica', p_cama => '939');
   perform pg_temp.guardar('lado', (r ->> 'estancia_id')::uuid);
   assert pg_temp.fila('lado') -> 'diagnostico' ->> 'lado' = 'no_aplica';
