@@ -387,8 +387,10 @@ test.describe("mesa de la colegiada", () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await capturar(page, "mes-1440");
 
-    // Todos con el Equilibrio.
+    // Todos: la lista de cirugías y, en «Resumen», el Equilibrio.
     await page.getByRole("group", { name: "Vista" }).getByRole("button", { name: "Todos" }).click();
+    await expect(page.locator("[data-lista-cirugias='todos']")).toBeVisible();
+    await page.getByRole("button", { name: "Resumen", exact: true }).click();
     await expect(
       page.locator(".mesa-todos-equi").getByLabel("Equilibrio de cirugías"),
     ).toBeVisible();
