@@ -4,6 +4,9 @@ import type { CSSProperties, ReactNode } from "react";
 import { AlertaEnLinea, clases, Icono, type NombreIcono } from "@/componentes/ui";
 import {
   camaAjena,
+  faltanDelIngreso,
+  textoPorCompletar,
+  TRATANTE_POR_ELEGIR,
   esperaPasaDelUmbral,
   estadoDelPaciente,
   estanciaProlongada,
@@ -92,6 +95,7 @@ export function TarjetaEntrega({
   const estado = estadoDelPaciente(p, ahora);
   const color = p.grave ? "var(--color-sistema-rojo)" : ESTILO_ESTADO[estado].color;
   const pendientes = p.pendientes.length;
+  const faltan = faltanDelIngreso(p);
   const dias = p.dias_estancia;
   const largo = estanciaProlongada(dias);
   const alertas =
@@ -152,6 +156,8 @@ export function TarjetaEntrega({
           </b>
           {p.medico_tratante?.nombre ? (
             <span className="text-pie text-texto-secundario">{p.medico_tratante.nombre}</span>
+          ) : faltan.includes("tratante") ? (
+            <span className="text-pie font-semibold text-naranja-texto">{TRATANTE_POR_ELEGIR}</span>
           ) : null}
         </div>
         {etiqueta ? (
@@ -185,6 +191,11 @@ export function TarjetaEntrega({
         >
           {dias} {dias === 1 ? "día" : "días"}
         </Chip>
+        {faltan.length ? (
+          <Chip data-chip="por-completar" color="var(--color-sistema-naranja)" icono="lista">
+            {textoPorCompletar(faltan)}
+          </Chip>
+        ) : null}
         {pendientes ? (
           <Chip data-chip="pendientes" color="var(--color-sistema-azul)" icono="lista">
             {pendientes} {pendientes === 1 ? "pendiente" : "pendientes"}

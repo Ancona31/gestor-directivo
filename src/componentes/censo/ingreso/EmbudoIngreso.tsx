@@ -13,7 +13,6 @@ import {
   AlertaEnLinea,
   Aviso,
   BloqueRiesgo,
-  HojaAcciones,
   Boton,
   BotonPie,
   CampoEmbudo,
@@ -79,7 +78,9 @@ import {
   type ViaIngreso,
 } from "@/lib/dominio/censo";
 import { pantallaComentario } from "./ComentarioValoracion";
+import { HojaSinEstudio } from "./HojaSinEstudio";
 import { OpcionesAntecedente, TEXTO_PREGUNTA } from "./OpcionesAntecedente";
+import { OpcionesLado } from "./OpcionesLado";
 import {
   VERSION_BORRADOR,
   borradoresVisibles,
@@ -206,7 +207,6 @@ import { RanurasDeEstudio, type FotoTomada } from "@/componentes/fotos/RanurasDe
 import { useFotosDeEstudio } from "@/componentes/fotos/useFotosDeEstudio";
 import { cerrarEstudioConFotosAccion } from "@/app/(personal)/_piso/acciones-adjuntos";
 import {
-  MOTIVOS_SIN_ESTUDIO,
   MAX_MOTIVO_SIN_ESTUDIO,
   estudioContestado,
   lineaDeEstudio,
@@ -1861,20 +1861,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
           pregunta: "¿De qué lado?",
           ayuda: formatoDiagnostico({ cie10: d.dx?.cie10, complemento: d.complemento }),
           contenido: (
-            <GrupoOpcionesEmbudo etiqueta="Lado">
-              {(["derecho", "izquierdo", "bilateral", "no_aplica"] as const).map((l) => (
-                <OpcionEmbudo
-                  key={l}
-                  id={`o-lado-${l}`}
-                  letra={
-                    l === "derecho" ? "D" : l === "izquierdo" ? "I" : l === "bilateral" ? "B" : "–"
-                  }
-                  titulo={ETIQUETA_LADO[l]}
-                  seleccionada={d.lado === l}
-                  onClick={() => elegir((x) => ({ ...x, lado: l }))}
-                />
-              ))}
-            </GrupoOpcionesEmbudo>
+            <OpcionesLado valor={d.lado} alElegir={(l) => elegir((x) => ({ ...x, lado: l }))} />
           ),
         };
       case "imagenLesion":
@@ -3206,21 +3193,14 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
               : "No aplica: no requiere radiografía de control"}
           </button>
           {lesion ? (
-            <HojaAcciones
+            <HojaSinEstudio
               abierto={hojaSinEstudio}
               alCerrar={() => setHojaSinEstudio(false)}
-              titulo="¿Ingresa sin estudio?"
-              mensaje="Es excepcional. Queda el pendiente «Radiografía de la lesión», ligado a este ingreso."
-              textoCancelar="Mejor tomo la foto"
-              acciones={MOTIVOS_SIN_ESTUDIO.map((m) => ({
-                etiqueta: m.titulo,
-                alElegir: () => {
-                  setHojaSinEstudio(false);
-                  if (m.clave === "otro")
-                    cambiar(poner({ decision: "sin_estudio", motivo: "otro", texto: "" }));
-                  else elegir(poner({ decision: "sin_estudio", motivo: m.clave }));
-                },
-              }))}
+              alElegir={(motivo) => {
+                if (motivo === "otro")
+                  cambiar(poner({ decision: "sin_estudio", motivo: "otro", texto: "" }));
+                else elegir(poner({ decision: "sin_estudio", motivo }));
+              }}
             />
           ) : null}
         </div>
@@ -3767,8 +3747,13 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
               valor={d.proposito ? TRATAMIENTO_DE_PROPOSITO[d.proposito] : "—"}
               detalle={
                 cirugiaALigar(d)
-                  ? `Se liga: ${cirugiaALigar(d)?.programada?.texto ?? (formatoProcedimiento(cirugiaALigar(d)?.procedimiento ?? { cie9: null, texto: null }) ||
-                      "su cirugía de Quirófano")}`
+                  ? `Se liga: ${
+                      cirugiaALigar(d)?.programada?.texto ??
+                      (formatoProcedimiento(
+                        cirugiaALigar(d)?.procedimiento ?? { cie9: null, texto: null },
+                      ) ||
+                        "su cirugía de Quirófano")
+                    }`
                   : undefined
               }
               onClick={editar(ligablesDelProposito(d).length ? "ligar" : "proposito")}
