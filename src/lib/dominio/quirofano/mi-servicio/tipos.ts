@@ -94,7 +94,8 @@ export interface ColegiadaMs {
   programacionId: string;
   salaNombre: string;
   fecha: string;
-  turno: Turno;
+  /** null: fuera de turno. */
+  turno: Turno | null;
   inicio: string;
   fin: string;
   paciente: PacienteMesa;

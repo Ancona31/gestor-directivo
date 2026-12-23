@@ -11,6 +11,11 @@ import { nombreCorto } from "@/lib/dominio/quirofano/mi-servicio/chip";
 import type { Destino } from "@/lib/dominio/quirofano/mi-servicio/destinos";
 import { claveDestino } from "@/lib/dominio/quirofano/mi-servicio/filas";
 import { textoMarca } from "@/lib/dominio/quirofano/mi-servicio/fechas";
+import {
+  cirugiasDelDia,
+  cirugiasFueraDeTurno,
+  FUERA_DE_TURNO,
+} from "@/lib/dominio/quirofano/mi-servicio/fuera-de-turno";
 import type {
   CirugiaMs,
   ColegiadaMs,
@@ -26,7 +31,6 @@ import { marcaMaterial } from "../marcaMaterial";
 import { cambioTrasPublicar } from "../util";
 import { anchoDeDia } from "../util";
 import {
-  cirugiasDelDia,
   diaCorto,
   libresDelDia,
   libresDeTurno,
@@ -462,7 +466,7 @@ export function VistaDiaTel({
 }) {
   const l = p.lectura;
   const salas = salasDelDia(l, dia);
-  const fuera = l.fueraDeTurno.filter((c) => c.fecha === dia);
+  const fuera = cirugiasFueraDeTurno(l, dia);
   return (
     <div className="mst-dia" data-ms-vista-dia={dia}>
       {banda}
@@ -511,9 +515,9 @@ export function VistaDiaTel({
         );
       })}
       {fuera.length ? (
-        <section className="mst-sala" aria-label="Fuera de turno">
+        <section className="mst-sala" aria-label={FUERA_DE_TURNO}>
           <header className="mst-sala-h">
-            <h3>Fuera de turno</h3>
+            <h3>{FUERA_DE_TURNO}</h3>
           </header>
           <div className="mst-pila">
             {fuera.map((c) => (
@@ -633,6 +637,7 @@ export function VistaSemanaRejilla({
     }
   }
   const hayFranja = l.franjaColegiada.length > 0;
+  const fuera = cirugiasFueraDeTurno(l);
   return (
     <div
       ref={caja}
@@ -696,6 +701,24 @@ export function VistaSemanaRejilla({
           );
         })}
         {filas}
+        {fuera.length ? (
+          <>
+            <div className="mst-rj-sala">
+              <b>{FUERA_DE_TURNO}</b>
+            </div>
+            {l.dias.map((d) => (
+              <div key={`x-${d}`} className="mst-rj-cel" data-pasado={esPasado(l, d) || undefined}>
+                <div className="mst-pila">
+                  {fuera
+                    .filter((c) => c.fecha === d)
+                    .map((c) => (
+                      <ChipTel key={c.programacionId} c={c} tam="dia" p={p} />
+                    ))}
+                </div>
+              </div>
+            ))}
+          </>
+        ) : null}
         {hayFranja ? (
           <>
             <div className="mst-rj-sala">

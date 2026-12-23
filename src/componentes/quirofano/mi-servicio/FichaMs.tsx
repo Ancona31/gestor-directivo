@@ -102,13 +102,13 @@ export function FichaMs({ cirugia: c, alCerrar }: { cirugia: CirugiaMs; alCerrar
               data-ms-desprogramar=""
               onClick={() => {
                 alCerrar();
-                if (!lugar) return;
                 void m.ejecutar(
                   { op: "desprogramar", programacionId: c.programacionId, version: c.version },
                   {
                     exito: `${nombre} volvió a la cola`,
                     deshacer:
-                      c.ref.tipo === "estancia" || c.ref.tipo === "cirugia"
+                      // Fuera de turno no hay lugar al que regresarla.
+                      lugar && (c.ref.tipo === "estancia" || c.ref.tipo === "cirugia")
                         ? {
                             tipo: "desprogramar",
                             programacionId: c.programacionId,

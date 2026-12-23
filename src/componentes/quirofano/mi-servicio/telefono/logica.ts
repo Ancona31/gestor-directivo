@@ -63,17 +63,6 @@ export function libresDeTurno(t: TurnoMs, hoy: string): number {
 export const libresDelDia = (l: LecturaMiServicio, fecha: string): number =>
   l.turnos.filter((t) => t.fecha === fecha).reduce((s, t) => s + libresDeTurno(t, l.hoy), 0);
 
-/** Las cirugías vivas (programadas u operadas) de un día en las salas propias. */
-export const cirugiasDelDia = (l: LecturaMiServicio, fecha: string): CirugiaMs[] =>
-  l.turnos
-    .filter((t) => t.fecha === fecha)
-    .flatMap((t) =>
-      t.espacios
-        .filter((e) => !e.prestamo)
-        .map((e) => e.cirugia)
-        .filter((c): c is CirugiaMs => !!c),
-    );
-
 export const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
 
 /** «Lun 21». */
