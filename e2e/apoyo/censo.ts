@@ -29,7 +29,10 @@ export interface ServicioCenso {
   sufijo: string;
 }
 
-export async function sembrarCensoIngreso(): Promise<ServicioCenso> {
+/** Lo sembrado, con su jefe (opera, pero no puede ser médico tratante). */
+export async function sembrarCensoIngreso(): Promise<
+  ServicioCenso & { jefe: { id: string; nombre: string } }
+> {
   const b = bd();
   const unidadId = randomUUID();
   const servicioId = randomUUID();
@@ -61,9 +64,10 @@ export async function sembrarCensoIngreso(): Promise<ServicioCenso> {
     "catálogos",
   );
   const residente = `Residente E2E ${sufijo}`;
+  const jefe = `Jefe E2E ${sufijo}`;
   const nombres = ["Uno", "Dos", "Tres"].map((n) => `Dr. Prueba ${n} ${sufijo}`);
   const ids = sembrarPersonas(unidadId, servicioId, [
-    { tipo: "jefe", nombre: `Jefe E2E ${sufijo}` },
+    { tipo: "jefe", nombre: jefe },
     { tipo: "residente", nombre: residente, grado: "R2", guardia: "A" },
     ...nombres.map((nombre, i) => ({ tipo: "medico_base" as const, nombre, ordenRol: i + 1 })),
   ]);
@@ -71,7 +75,14 @@ export async function sembrarCensoIngreso(): Promise<ServicioCenso> {
     id: ids.get(n)!,
     nombre: n,
   }));
-  return { servicioId, unidadId, residente, medicos, sufijo };
+  return {
+    servicioId,
+    unidadId,
+    residente,
+    jefe: { id: ids.get(jefe)!, nombre: jefe },
+    medicos,
+    sufijo,
+  };
 }
 
 /** NSS ficticio (prefijo 99) de 10 dígitos, distinto en cada llamada. */
@@ -81,9 +92,9 @@ export function nssFicticio(): string {
 
 /**
  * Un paciente que ya estuvo internado (sus antecedentes se conocen) y al que hoy operó el
- * Dr. Prueba Tres: la cirugía realizada sin internamiento que ofrece el posquirúrgico.
+ * Dr. Prueba Tres (u otro, `cirujanoId`): la cirugía realizada sin internamiento que ofrece el posquirúrgico.
  */
-export async function prepararCirugia(s: ServicioCenso) {
+export async function prepararCirugia(s: ServicioCenso, cirujanoId = s.medicos[2].id) {
   const cliente = await dispositivoDe(s.servicioId, s.residente);
   const nss = nssFicticio();
   const nombre = `Paciente Prueba Posqx ${s.sufijo}`;
@@ -128,7 +139,9 @@ export async function prepararCirugia(s: ServicioCenso) {
         diagnostico_texto: "Fractura de cuello femoral izquierdo",
         procedimiento_realizado_texto: "Hemiartroplastia de cadera izquierda",
         cerrada_en: new Date(ahora - 3_600_000).toISOString(),
-        cerrada_por: s.medicos[2].id,
+        // Quien operó (1240): de aquí sale el tratante del posquirúrgico, no de quien cerró.
+        cirujano_id: cirujanoId,
+        cerrada_por: s.medicos[0].id,
         entrada_quirofano: new Date(ahora - 3 * 3_600_000).toISOString(),
         salida_quirofano: new Date(ahora - 3_600_000).toISOString(),
         sangrado_ml: 420,

@@ -356,6 +356,8 @@ export type FuenteMedico =
   | "manual"
   | "cirujano"
   | "suplencia"
+  /** Posquirúrgico: se eligió porque quien operó no puede ser tratante (1242). */
+  | "elegido"
   /** Modo "rol al asignar cama" sin cama: quien ingresa, hasta que le den cama. */
   | "temporal";
 export interface Persona {
@@ -460,6 +462,11 @@ export interface DatosEmbudoIngreso {
    * NSS y agregado. null o ausente = sin consultar. No se guarda en el borrador (la base las vuelve a dar).
    */
   ligables?: CirugiaLigable[] | null;
+  /**
+   * Ya está internado en el servicio (con ese NSS y agregado): conserva a su tratante y no se le
+   * pide elegir. Ausente = sin consultar. No se guarda en el borrador.
+   */
+  internado?: boolean;
   /**
    * Consulta externa: la cirugía de Quirófano que se liga al ingreso. Ausente = sin elegir (si hay
    * una sola, va preseleccionada); "" = ninguna de las ofrecidas.
@@ -578,9 +585,57 @@ export function textoFuente(fuente: FuenteMedico, cirujano?: string | null): str
     manual: "asignado por el jefe",
     cirujano: "lo operó",
     suplencia: `operó ${cirujano ?? "otro médico"} en suplencia`,
+    elegido: `elegido; lo operó ${cirujano ?? "otro médico"}`,
     temporal: "temporal: quien ingresa · se asigna al darle cama",
   }[fuente];
 }
+
+// ── Tratante del posquirúrgico cuando quien operó no puede serlo (1242) ──────────
+/**
+ * El tratante de un posquirúrgico: el elegido a mano, el titular suplido o quien operó. Si quien
+ * operó no está entre los `medicos` que pueden ser tratantes (los de base activos de
+ * app.datos_para_ingreso; el jefe no viene ahí), no se propone: queda el que se eligió, o null para
+ * que el embudo lo pida.
+ */
+export function medicoDelPosquirurgico(
+  d: Pick<DatosEmbudoIngreso, "medico" | "cirujano" | "suplido" | "titular">,
+  medicos: readonly Persona[],
+): DatosEmbudoIngreso["medico"] {
+  const { medico, cirujano } = d;
+  const puedeSerlo = !!cirujano && medicos.some((m) => m.id === cirujano.id);
+  if (medico?.fuente === "manual" && (!cirujano || puedeSerlo || d.suplido)) return medico;
+  if (d.suplido && d.titular) return { ...d.titular, fuente: "suplencia" };
+  if (!cirujano) return null;
+  if (puedeSerlo) return { ...cirujano, fuente: "cirujano" };
+  return medico?.fuente === "manual" || medico?.fuente === "elegido"
+    ? { ...medico, fuente: "elegido" }
+    : null;
+}
+/**
+ * «¿Quién lo operó?» en la urgencia sin registrar: el jefe del servicio primero (como en Quirófano)
+ * y los médicos de base en su orden. Solo para el cirujano: el tratante y el titular suplido salen
+ * de `medicos`, donde el jefe no va.
+ */
+export function cirujanosDelPosquirurgico(
+  medicos: readonly Persona[],
+  jefes: readonly Persona[],
+): (Persona & { esJefe: boolean })[] {
+  const lista = (personas: readonly Persona[], esJefe: boolean) =>
+    personas.map(({ id, nombre }) => ({ id, nombre, esJefe }));
+  return [...lista(jefes, true), ...lista(medicos, false)];
+}
+/** Posquirúrgico cuyo tratante se elige porque quien operó no puede serlo (`medicoDelPosquirurgico`). */
+export const eligeTratante = (
+  d: Pick<DatosEmbudoIngreso, "via" | "medico" | "cirujano" | "suplido">,
+) =>
+  d.via === "posquirurgico" &&
+  !d.suplido &&
+  !!d.cirujano &&
+  (!d.medico || d.medico.fuente === "elegido");
+/** Ese tratante ya se eligió. Quien ya está internado conserva al suyo: no le falta. */
+export const tratanteOk = (
+  d: Pick<DatosEmbudoIngreso, "via" | "medico" | "cirujano" | "suplido" | "internado">,
+) => !eligeTratante(d) || !!d.medico || !!d.internado;
 
 export function datosEnBlanco(
   via: ViaIngreso,
@@ -682,7 +737,8 @@ export const estudiosDeImagenOk = (
   (d.via !== "posquirurgico" || estudioContestado(d.estudioResultado));
 /**
  * Los obligatorios (nombre, NSS, agregado, el código CIE-10 —1137— y el complemento diagnóstico),
- * el lado si el CIE lo admite y, si se marcó grave, su motivo.
+ * el lado si el CIE lo admite, si se marcó grave, su motivo y, si quien operó no puede ser tratante,
+ * el que se eligió.
  */
 export const obligatoriosOk = (d: DatosEmbudoIngreso) =>
   obligatoriosSalvoMaterial(d) && materialOk(d);
@@ -697,6 +753,7 @@ export const obligatoriosSalvoMaterial = (d: DatosEmbudoIngreso) =>
   ladoOk(d) &&
   estudiosDeImagenOk(d) &&
   (!d.grave || d.graveMotivo.trim() !== "") &&
+  tratanteOk(d) &&
   urgenciaOk(d);
 
 // ── Cirugía de Quirófano en el ingreso (0951, 0967) y material (0968) ─────────────
@@ -1103,6 +1160,9 @@ export function pasosIngreso(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA):
   s.push("nss");
   if (d.ocr) s.push("revisar");
   else s.push("agregado", "nombre");
+  // Quien operó no puede ser tratante (1242): se elige. Después de la identidad, para no
+  // preguntarlo si ya está internado (el embudo lo marca «previo»).
+  if (eligeTratante(d)) s.push("med");
   s.push("dx", "complemento");
   if (d.dx?.admiteLado) s.push("lado");
   // 1129: las fotos del estudio de la lesión (y, ya operado, las del resultado), obligatorias.
@@ -1179,9 +1239,11 @@ export const DEPENDENCIAS_INGRESO: Record<string, readonly string[]> = {
   cargo: ["camaQueda", "cama", "motivoOtro"],
   camaQueda: ["cama"],
   cama: ["llegada"],
+  cirujano: ["med"],
   qx: [
     "cirujano",
     "titular",
+    "med",
     "nss",
     "revisar",
     "agregado",
@@ -1547,7 +1609,8 @@ export function planDeIngreso(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA)
   let medicoTratanteId: string | undefined;
   if (posqx) {
     if (d.suplido && d.titular) medicoTratanteId = d.titular.id;
-    else if (d.medico?.fuente === "manual") medicoTratanteId = d.medico.id;
+    else if (d.medico?.fuente === "manual" || d.medico?.fuente === "elegido")
+      medicoTratanteId = d.medico.id;
   } else if (d.via === "consulta_externa" && d.medico) medicoTratanteId = d.medico.id;
 
   const ingreso: Omit<DatosIngreso, "clave"> = {
