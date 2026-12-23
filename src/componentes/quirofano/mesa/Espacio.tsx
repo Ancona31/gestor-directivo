@@ -18,9 +18,11 @@ import {
   MOTIVO_SALA_PROPIA,
   pacienteCorto,
   porQueNoAparta,
+  puedeMover,
   puedePonerEn,
   revisarLugar,
   siglasDueno,
+  claveTurno,
   type Tomada,
 } from "./util";
 
@@ -299,7 +301,10 @@ function Libre({
   );
 }
 
-/** El chip de una cirugía: sólido del color del servicio, icono + siglas; marcas en la esquina. */
+/**
+ * El chip de una cirugía: sólido del color del servicio, con siglas, horas, paciente y procedimiento
+ * completo; marcas en la esquina. Tocarlo abre la ficha; arrastrarlo (ratón, o dedo mantenido) lo mueve.
+ */
 export function Chip({
   c,
   grande,
@@ -327,13 +332,22 @@ export function Chip({
     salaPropia ? `sala propia de ${salaPropia}: se cambia en Mi servicio` : "",
     prestadoPor ? `en un espacio de ${prestadoPor}` : "",
   ].filter(Boolean);
+  const movible = puedeMover(
+    m.lectura,
+    c,
+    c.turno ? m.turnos.get(claveTurno(c.salaId, c.fecha, c.turno)) : undefined,
+    m.hoy,
+  );
   const pista = [
     s?.nombre ?? "Servicio",
+    pacienteCorto(c.paciente),
+    c.complemento,
     horas,
     `tiempo de sala ${duracionTexto(c.duracionMin)}`,
     ESTADO[c.estado],
     c.turnoCompleto ? "turno completo" : "",
     ...extras,
+    movible ? "arrástrala para moverla" : "",
   ]
     .filter(Boolean)
     .join(" · ");
@@ -370,6 +384,9 @@ export function Chip({
       data-desacuerdo={c.aceptacion === "desacuerdo" || undefined}
       data-grande={grande || undefined}
       data-atenuado={atenuado || undefined}
+      data-moviendo={m.moviendo === c.programacionId || undefined}
+      data-ms-arrastrable={movible ? `chip:${c.programacionId}` : undefined}
+      data-programacion={c.programacionId}
       data-servicio={s?.abreviatura}
       data-propia={salaPropia ? "" : undefined}
       data-prestado={prestadoPor ? "" : undefined}
@@ -404,7 +421,13 @@ export function Chip({
             </span>
             <span>{horas}</span>
           </span>
-        ) : null}
+        ) : (
+          <span className="mesa-bl-sub" data-partible="">
+            <span>{horas}</span>
+            <span>{pacienteCorto(c.paciente)}</span>
+          </span>
+        )}
+        {c.complemento ? <span className="mesa-bl-proc">{c.complemento}</span> : null}
       </span>
       <ContadorCompromisos programacionId={c.programacionId} className="mesa-bl-comp" />
     </button>

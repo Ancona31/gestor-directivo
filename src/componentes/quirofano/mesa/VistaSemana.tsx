@@ -2,7 +2,6 @@
 
 import { servicioUnicoDeSala } from "@/lib/dominio/quirofano/mesa/salas";
 import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
-import { libresEnLaMesa } from "@/lib/dominio/quirofano/mesa/contadores";
 import {
   HORARIO_DE_FABRICA,
   aMinutos,
@@ -23,6 +22,7 @@ import {
   horasLargas,
   horasPapel,
   jornadaDeFecha,
+  libresVisibles,
   plural,
 } from "./util";
 
@@ -33,7 +33,7 @@ export function libresDelDia(m: ContextoMesa, fecha: string, turno?: TurnoNombre
   for (const s of m.lectura.salas)
     for (const t of turno ? [turno] : TURNOS_MESA) {
       const x = m.turnos.get(claveTurno(s.id, fecha, t));
-      if (x) total += libresEnLaMesa(x, n);
+      if (x) total += libresVisibles(x, n);
     }
   return total;
 }
@@ -245,13 +245,14 @@ export function Rejilla({ dias, grande }: { dias: string[]; grande: boolean }) {
       for (const f of dias)
         for (const t of TURNOS_MESA) {
           const x = m.turnos.get(claveTurno(sala.id, f, t));
-          if (x) libres += libresEnLaMesa(x, m.lectura.reglas.espaciosPorTurno);
+          if (x) libres += libresVisibles(x, m.lectura.reglas.espaciosPorTurno);
         }
     celdas.push(
       <div
         key={`s-${sala.id}`}
         className="mesa-rl"
         data-franja={franja || undefined}
+        data-division={k > 0 || undefined}
         data-grande={grande || undefined}
         style={en(1, fila)}
       >
@@ -274,6 +275,7 @@ export function Rejilla({ dias, grande }: { dias: string[]; grande: boolean }) {
           grande={grande}
           franja={franja}
           separador={o.ti > 0}
+          division={k > 0}
           estilo={en(o.col, fila)}
         />,
       );

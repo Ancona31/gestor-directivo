@@ -50,7 +50,10 @@ export interface ContextoMesa {
   turnos: Map<string, TurnoMesa>;
   /** «Proponer espacios» sin enviar: `sala|fecha|turno` → espacio → propuesta. */
   borrador: Map<string, Map<number, PropuestaMesa>>;
+  /** Lo que se está colocando: tomada para tocar un «+», o la que se arrastra. */
   tomada: Tomada | null;
+  /** La que se soltó en otro lugar y espera a que la mesa se vuelva a leer. */
+  moviendo: string | null;
   /** Servicio resaltado (Equilibrio): lo demás se atenúa. */
   resaltar: string | null;
   moderador: boolean;
