@@ -20,6 +20,8 @@ export function VistaDia({ dia }: { dia: string }) {
               key={f}
               type="button"
               aria-pressed={f === dia}
+              // Arrastrando una cirugía: mantenerla encima abre ese día.
+              data-ms-soltar={`espacio|dia|${f}|-|0`}
               onClick={() => m.irADia(f)}
               aria-label={`${fechaTitulo(f)}: ${n} ${plural(n, "espacio libre", "espacios libres")}`}
             >

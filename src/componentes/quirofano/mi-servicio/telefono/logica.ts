@@ -11,6 +11,7 @@ import {
   tituloMes,
 } from "@/lib/dominio/quirofano/dia";
 import { TURNOS } from "@/lib/dominio/quirofano/mesa/horario";
+import { hayLugar } from "@/lib/dominio/quirofano/mesa/lleno";
 import { textoQuedan } from "@/lib/dominio/quirofano/mesa/suma";
 import { propiasDelTurno } from "@/lib/dominio/quirofano/mi-servicio/reordenar";
 import type {
@@ -54,7 +55,7 @@ export const salaAbreElDia = (l: LecturaMiServicio, salaId: string, fecha: strin
 
 /** Los espacios libres de un turno (base y extra), sin préstamos ni bloqueos; 0 en el pasado. */
 export function libresDeTurno(t: TurnoMs, hoy: string): number {
-  if (!t.abierto || t.fecha < hoy) return 0;
+  if (!hayLugar(t) || t.fecha < hoy) return 0;
   return t.espacios.filter((e) => !e.cirugia && !e.prestamo && !e.bloqueo).length;
 }
 

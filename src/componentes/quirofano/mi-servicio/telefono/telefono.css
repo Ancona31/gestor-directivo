@@ -758,6 +758,13 @@
   padding: 6px 0;
   min-width: 0;
 }
+/* Turno completo: la cirugía ocupa todo el alto de su turno. */
+.mst-rj-cel > .mst-pila[data-completo] {
+  height: 100%;
+}
+.mst-rj-cel > .mst-pila[data-completo] > .mst-chip {
+  flex: 1 1 auto;
+}
 .mst-rj-cel[data-pasado],
 .mst-rj-sum[data-pasado] {
   opacity: 0.85;

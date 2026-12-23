@@ -1,8 +1,8 @@
 "use client";
 
+import { libresEnLaMesa } from "@/lib/dominio/quirofano/mesa/contadores";
 import { servicioUnicoDeSala } from "@/lib/dominio/quirofano/mesa/salas";
 import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
-import { libresEnLaMesa } from "@/lib/dominio/quirofano/mesa/contadores";
 import {
   HORARIO_DE_FABRICA,
   aMinutos,
@@ -252,6 +252,7 @@ export function Rejilla({ dias, grande }: { dias: string[]; grande: boolean }) {
         key={`s-${sala.id}`}
         className="mesa-rl"
         data-franja={franja || undefined}
+        data-division={k > 0 || undefined}
         data-grande={grande || undefined}
         style={en(1, fila)}
       >
@@ -274,6 +275,7 @@ export function Rejilla({ dias, grande }: { dias: string[]; grande: boolean }) {
           grande={grande}
           franja={franja}
           separador={o.ti > 0}
+          division={k > 0}
           estilo={en(o.col, fila)}
         />,
       );

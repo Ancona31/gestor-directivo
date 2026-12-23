@@ -30,6 +30,7 @@ import {
   fechaNumerica,
   MOTIVO_JUNTA,
   pacienteCorto,
+  puedeMover,
   siglasDueno,
 } from "./util";
 
@@ -218,7 +219,7 @@ export function FichaCirugia({ cirugia: c, lectura, alCerrar }: PropsFichaCirugi
             Liberar espacio
           </Boton>,
         );
-      if ((esSuyo || moderador) && permisos.mover && c.turno && !cerrada)
+      if (puedeMover(lectura, c, t, m.hoy) && !cerrada)
         acciones.push(
           <Boton
             key="mover"

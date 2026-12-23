@@ -1,10 +1,11 @@
 /**
  * Los espacios de un turno para pintar: «+», extras y horas, sin otra lógica en la pantalla.
- * Espejo de `app.mesa_turno_json` (1155). La lectura de la base ya los trae armados; esto sirve para
+ * Espejo de `app.mesa_turno_json` (1155, 1234). La lectura de la base ya los trae armados; esto sirve para
  * recalcular en el cliente (p. ej., el borrador de «Proponer espacios»).
  */
 import { horasDelTurno, siguienteInicio, type FilaTurno } from "./cadena";
 import { espacioExtra } from "./extra";
+import { turnoLleno } from "./lleno";
 import { quedanMin } from "./suma";
 import type { BloqueoMesa, CirugiaMesa, EspacioMesa, TurnoMesa } from "./tipos";
 
@@ -22,7 +23,8 @@ export function armarEspacios(
   const h = turno.horario;
   const horas = horasDelTurno(h, filas, n);
   const espacios: EspacioMesa[] = [];
-  const completo = filas.some((f) => f.turnoCompleto);
+  const completo = turnoLleno(h, filas);
+  const quedan = quedanMin(h, filas);
   const max = filas.reduce((m, f) => Math.max(m, f.espacio), 0);
   const tope = completo ? 0 : Math.max(n, max);
   if (completo) {
@@ -40,6 +42,8 @@ export function armarEspacios(
   }
   for (let e = 1; e <= tope; e++) {
     const f = filas.find((x) => x.espacio === e);
+    // Sin tiempo por aprovechar no hay lugar que ofrecer (ni «+»).
+    if (!f && quedan <= 0) continue;
     const x = horas.get(e);
     espacios.push({
       espacio: e,
@@ -61,7 +65,7 @@ export function armarEspacios(
       finMin: null,
     });
   }
-  return { espacios, extraLibre, quedanMin: quedanMin(h, filas) };
+  return { espacios, extraLibre, quedanMin: quedan };
 }
 
 /** Las filas de un turno de la lectura (programaciones y bloqueos) para la cadena. */
