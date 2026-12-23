@@ -1,5 +1,6 @@
 "use client";
 
+import { Boton } from "@/componentes/ui";
 import { inicioDeMes, lunesDe, sumarDias } from "@/lib/dominio/quirofano/dia";
 import type { DiaMesMs } from "@/lib/dominio/quirofano/mi-servicio/tipos";
 import { fechaTitulo, plural } from "../mesa/util";
@@ -13,9 +14,29 @@ const MAX_CUADROS = 12;
  * Mes: rejilla de días con un cuadrito por espacio (lleno: cirugía; vacío: libre), festivos y
  * publicados. Tocar un día abre su Día.
  */
-export function VistaMesMs({ mes }: { mes: DiaMesMs[] | undefined }) {
+export function VistaMesMs({
+  mes,
+  cargando,
+  alReintentar,
+}: {
+  mes: DiaMesMs[] | undefined;
+  cargando: boolean;
+  alReintentar(): void;
+}) {
   const m = useMiServicio();
-  if (!mes?.length) return <p className="mesa-calma">Cargando el mes…</p>;
+  if (!mes?.length)
+    return cargando ? (
+      <p className="mesa-calma" role="status">
+        Cargando el mes…
+      </p>
+    ) : (
+      <div className="ms-vacio" role="alert">
+        <p>No se pudo leer el mes.</p>
+        <Boton tamano="compacto" onClick={alReintentar}>
+          Volver a intentar
+        </Boton>
+      </div>
+    );
   const primero = inicioDeMes(mes[0].fecha);
   const porFecha = new Map(mes.map((d) => [d.fecha, d]));
   const inicio = lunesDe(primero);

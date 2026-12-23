@@ -1,5 +1,6 @@
 "use client";
 
+import { libresEnLaMesa } from "@/lib/dominio/quirofano/mesa/contadores";
 import { servicioUnicoDeSala } from "@/lib/dominio/quirofano/mesa/salas";
 import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import {
@@ -22,7 +23,6 @@ import {
   horasLargas,
   horasPapel,
   jornadaDeFecha,
-  libresVisibles,
   plural,
 } from "./util";
 
@@ -33,7 +33,7 @@ export function libresDelDia(m: ContextoMesa, fecha: string, turno?: TurnoNombre
   for (const s of m.lectura.salas)
     for (const t of turno ? [turno] : TURNOS_MESA) {
       const x = m.turnos.get(claveTurno(s.id, fecha, t));
-      if (x) total += libresVisibles(x, n);
+      if (x) total += libresEnLaMesa(x, n);
     }
   return total;
 }
@@ -245,7 +245,7 @@ export function Rejilla({ dias, grande }: { dias: string[]; grande: boolean }) {
       for (const f of dias)
         for (const t of TURNOS_MESA) {
           const x = m.turnos.get(claveTurno(sala.id, f, t));
-          if (x) libres += libresVisibles(x, m.lectura.reglas.espaciosPorTurno);
+          if (x) libres += libresEnLaMesa(x, m.lectura.reglas.espaciosPorTurno);
         }
     celdas.push(
       <div

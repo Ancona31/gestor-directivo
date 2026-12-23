@@ -1,11 +1,12 @@
 "use client";
 
 import type { CSSProperties } from "react";
+import { espaciosALaVista, hayLugar } from "@/lib/dominio/quirofano/mesa/lleno";
 import { rotuloTurno } from "@/lib/dominio/quirofano/mesa/horario";
 import type { Turno as TurnoNombre } from "@/lib/dominio/quirofano/mesa/tipos";
 import { useMesa } from "./contexto";
 import { Espacio } from "./Espacio";
-import { claveTurno, diaLargo, jornadaDeFecha, sinTiempo } from "./util";
+import { claveTurno, diaLargo, jornadaDeFecha } from "./util";
 
 export interface PropsTurno {
   salaId: string;
@@ -82,7 +83,7 @@ export function Turno({
     );
   }
   // Sin tiempo no hay «+»: lo último puesto se estira hasta llenar el turno.
-  const visibles = sinTiempo(t) ? t.espacios.filter((e) => e.cirugia || e.bloqueo) : t.espacios;
+  const visibles = espaciosALaVista(t);
   const filas = Math.max(n, visibles.length);
   return (
     <div {...comun} style={{ ...estilo, ["--ne" as string]: filas }}>
@@ -91,7 +92,7 @@ export function Turno({
           key={`${e.espacio}-${e.extra ? "x" : "b"}`}
           className="mesa-cel"
           style={{
-            gridRow: visibles !== t.espacios && i === visibles.length - 1 ? `${i + 1} / -1` : i + 1,
+            gridRow: !hayLugar(t) && i === visibles.length - 1 ? `${i + 1} / -1` : i + 1,
           }}
           data-ms-soltar={soltar(e.espacio)}
         >

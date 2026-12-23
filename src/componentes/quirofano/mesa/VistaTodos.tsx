@@ -6,7 +6,7 @@ import { ChipServicio } from "./ChipServicio";
 import { useMesa, type ContextoMesa } from "./contexto";
 import { Equilibrio } from "./Equilibrio";
 import { estiloServicio } from "./Espacio";
-import { diaCortoTitulo, marcasDe, momentoCorto, plural } from "./util";
+import { claveTurno, diaCortoTitulo, marcasDe, momentoCorto, plural } from "./util";
 
 /** Las cirugías puestas en la semana (sin borrador). */
 export function puestasDeLaSemana(m: ContextoMesa): CirugiaMesa[] {
@@ -30,11 +30,15 @@ export function VistaTodos() {
       (puestas.some((c) => c.servicioHospitalId === s.id) ||
         m.cola.some((i) => i.servicioHospitalId === s.id)),
   );
+  // Completo lo dice el turno (marcado, o la cirugía lo llena), como en los demás contadores.
+  const enTurnoCompleto = (c: CirugiaMesa) =>
+    c.turnoCompleto ||
+    (!!c.turno && !!m.turnos.get(claveTurno(c.salaId, c.fecha, c.turno))?.turnoCompleto);
   const porDia = (sh: string) =>
     m.lectura.dias.map((f) =>
       puestas
         .filter((c) => c.servicioHospitalId === sh && c.fecha === f)
-        .reduce((a, c) => a + (c.turnoCompleto ? n : 1), 0),
+        .reduce((a, c) => a + (enTurnoCompleto(c) ? n : 1), 0),
     );
   const max = Math.max(2, ...servicios.flatMap((s) => porDia(s.id)));
   return (
