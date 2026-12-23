@@ -1076,10 +1076,10 @@ body[data-ms-arrastrando] .mst-rj {
   -webkit-user-select: none;
   -webkit-touch-callout: none;
 }
-.mst-it-c[data-ms-lado="antes"] {
+.mst-it[data-ms-lado="antes"] {
   box-shadow: 0 -3px 0 var(--color-acento-solido);
 }
-.mst-it-c[data-ms-lado="despues"] {
+.mst-it[data-ms-lado="despues"] {
   box-shadow: 0 3px 0 var(--color-acento-solido);
 }
 

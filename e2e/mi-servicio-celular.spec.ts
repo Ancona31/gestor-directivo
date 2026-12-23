@@ -29,7 +29,6 @@ import {
 test.skip(!haySupabase, motivoSinSupabase);
 test.setTimeout(420_000);
 test.use({ actionTimeout: 15_000 });
-test.describe.configure({ mode: "serial" });
 
 let e: Escenario;
 test.beforeAll(async () => {

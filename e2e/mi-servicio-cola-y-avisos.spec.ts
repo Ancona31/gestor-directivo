@@ -151,7 +151,7 @@ test("Teléfono: se acomoda con el dedo, y «sin código» y «cambió tras publ
       "touchMove",
       a.y + a.height - 12 + ((b.y + b.height * 0.7 - a.y - a.height + 12) * i) / 8,
     );
-  await expect(page.locator(`[data-ms-cola-item='${antes[1]}']`)).toHaveAttribute(
+  await expect(page.locator(`[data-ms-soltar='cola|externa|${antes[1]}']`)).toHaveAttribute(
     "data-ms-lado",
     "despues",
   );

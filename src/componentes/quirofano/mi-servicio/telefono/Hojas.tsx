@@ -126,7 +126,7 @@ function RenglonCola({
           ]
         : [textoSuspension(i) ?? "Suspendida"];
   return (
-    <div className="mst-it" data-detenido={no ? "" : undefined}>
+    <div className="mst-it" data-detenido={no ? "" : undefined} data-ms-soltar={soltar}>
       <div className="mst-it-f">
         <button
           type="button"
@@ -135,7 +135,6 @@ function RenglonCola({
           data-ms-arrastrable={
             arrastrable && !deshabilitado && !no ? `cola:${i.ref.id}` : undefined
           }
-          data-ms-soltar={soltar}
           data-ms-suspension={i.suspension ? "" : undefined}
           data-detenido={no ? "" : undefined}
           disabled={deshabilitado || !!no}
