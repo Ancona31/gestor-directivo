@@ -84,6 +84,10 @@ create trigger auditar after insert or update or delete on public.cirugia_cierre
   for each row execute function auditoria.registrar(
     '{actualizado_en,auth_user_id,chat_id,codigo_hash,correo_destino,telegram_usuario,token_hash,variables,version}', '{id}');
 
+-- Toda tabla con estancia avisa a las pantallas abiertas de ese paciente (0690).
+create trigger en_vivo after insert on public.cirugia_cierres_anulados
+  for each row execute function app.en_vivo_avisar('estancia_id');
+
 -- ── La solicitud de consulta externa pregunta el lado ─────────────────────────────────────────
 -- Recreada desde su última definición (1136): solo lo marcado «1260».
 CREATE OR REPLACE FUNCTION app.fn_solicitar_externa(p_paciente jsonb, p_cirugia jsonb, p_protocolo jsonb, p_incapacidad jsonb, p_material jsonb, p_clave uuid)

@@ -83,6 +83,7 @@ function pedidos(sufijo: string): Pedido[] {
       dx: ["M16.0", "Coxartrosis primaria bilateral"],
       cx: ["81.51", "Reemplazo total de cadera"],
       inc: ["enfermedad_general", 20],
+      lado: "derecho",
       prioritaria: true,
     },
     {
@@ -208,6 +209,7 @@ async function sembrar(): Promise<Sembrado> {
         diagnostico_texto: `${p.dx[1]} derecha`,
         procedimiento_cie9: p.cx[0],
         procedimiento_texto: `${p.cx[1]} derecha`,
+        lado: "derecho",
         prioritaria: !!p.prioritaria,
         ruta: i % 3 ? "ambulatoria" : "con_ingreso",
       },
