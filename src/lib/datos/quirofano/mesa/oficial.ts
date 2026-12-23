@@ -1,5 +1,5 @@
 /**
- * Programación oficial (1253–1255): leer la semana, liberar, sacar versión, poner anestesiólogo,
+ * Programación oficial (1245–1247): leer la semana, liberar, sacar versión, poner anestesiólogo,
  * completar la cama y traer lo que llevan las hojas. Patrón MCP `(cliente, datos)`, sin Next. Solo
  * moderadores y solo de su hospital: lo decide la base con la sesión.
  */

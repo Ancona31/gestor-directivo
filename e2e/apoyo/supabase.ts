@@ -592,7 +592,7 @@ export function ipDePrueba(): string {
 
 /**
  * Publica el día de todos los servicios de la unidad, como hace la base al liberar la programación
- * oficial (1254); nadie publica a mano desde 1255.
+ * oficial (1246); nadie publica a mano desde 1247.
  */
 export function publicarAlLiberar(servicioId: string, fecha: string) {
   psql(`select app.oficial_publicar_servicios(

@@ -34,7 +34,7 @@ export interface PendienteColegiada {
   material: boolean;
   materialTexto: string | null;
   sangre: Sangre | null;
-  /** «Externo» o «Cama 218»; null en las anotadas antes de 1252. */
+  /** «Externo» o «Cama 218»; null en las anotadas antes de 1244. */
   procedencia: string | null;
   /** Ya se pidió al moderador (tras el cierre): espera su respuesta. */
   solicitada: boolean;

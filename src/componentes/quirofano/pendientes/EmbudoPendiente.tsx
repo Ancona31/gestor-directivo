@@ -55,7 +55,7 @@ interface Formulario {
   edad: string;
   /** La edad la escribió a mano (ya no se recalcula del agregado). */
   edadAMano: boolean;
-  /** De dónde sale el paciente (1252): de su cama o de su casa. null = sin elegir. */
+  /** De dónde sale el paciente (1244): de su cama o de su casa. null = sin elegir. */
   lugar: "externo" | "cama" | null;
   cama: string;
   dx: { codigo: OpcionCie | null; texto: string };

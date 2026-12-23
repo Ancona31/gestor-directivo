@@ -1,4 +1,4 @@
--- 1253 · Programación oficial (1 de 3): la copia de cada día liberado, los anestesiólogos y las
+-- 1245 · Programación oficial (1 de 3): la copia de cada día liberado, los anestesiólogos y las
 -- piezas que las arman (docs/especificacion/quirofano-colegiada-mesa.md, «Programación oficial»;
 -- maqueta aprobada por Ángel el 22-dic).
 --
@@ -14,7 +14,7 @@
 -- Unidad y servicio: la programación oficial es de TODO el hospital. Como las otras tablas de la
 -- mesa (mesa_registro, mesa_impresiones, 1150), `unidad_id` manda y `servicio_id` es el anfitrión
 -- del Quirófano de la unidad (app.anfitrion_de), con llave compuesta a servicios; los únicos llevan
--- la unidad. RLS activa y forzada, sin grant: se lee y se escribe por las funciones de 1254.
+-- la unidad. RLS activa y forzada, sin grant: se lee y se escribe por las funciones de 1246.
 
 create table public.mesa_liberaciones (
   id uuid primary key default gen_random_uuid(),
@@ -35,7 +35,7 @@ create table public.mesa_liberaciones (
   unique (id, unidad_id)
 );
 comment on table public.mesa_liberaciones is
-  'Programación oficial liberada (1253): una copia inmutable por día y versión, de todo el hospital (unidad_id manda; servicio_id = anfitrión, como mesa_registro y mesa_impresiones).';
+  'Programación oficial liberada (1245): una copia inmutable por día y versión, de todo el hospital (unidad_id manda; servicio_id = anfitrión, como mesa_registro y mesa_impresiones).';
 create trigger inmutable before update or delete on public.mesa_liberaciones
   for each row execute function app.impedir_cambios();
 
@@ -63,7 +63,7 @@ create table public.mesa_anestesiologos (
   unique (id, unidad_id)
 );
 comment on table public.mesa_anestesiologos is
-  'Anestesiólogo por sala y turno o de una cirugía (1253), de todo el hospital (servicio_id = anfitrión). Opcional. Nunca se borra: se anula y se pone otro.';
+  'Anestesiólogo por sala y turno o de una cirugía (1245), de todo el hospital (servicio_id = anfitrión). Opcional. Nunca se borra: se anula y se pone otro.';
 create unique index mesa_anestesiologos_turno on public.mesa_anestesiologos (unidad_id, fecha, sala_id, turno)
   nulls not distinct where programacion_id is null and anulado_en is null;
 create unique index mesa_anestesiologos_cirugia on public.mesa_anestesiologos (unidad_id, programacion_id)
@@ -217,7 +217,7 @@ begin
        from public.mesa_registro x where x.unidad_id = v_unidad),
     (select count(*) || '.' || coalesce(sum(hashtext(x.xmin::text)::bigint), 0)
        from public.mesa_impresiones x where x.unidad_id = v_unidad),
-    -- Programación oficial (1253): lo liberado y los anestesiólogos (se anulan, no se borran).
+    -- Programación oficial (1245): lo liberado y los anestesiólogos (se anulan, no se borran).
     (select count(*)::text
        from public.mesa_liberaciones x where x.unidad_id = v_unidad and x.fecha between p_desde and p_hasta),
     (select count(*) || '.' || count(x.anulado_en)

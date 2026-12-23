@@ -1,4 +1,4 @@
--- 1254 · Programación oficial (2 de 3): leer, liberar, sacar versión, anestesiólogo e imprimir.
+-- 1246 · Programación oficial (2 de 3): leer, liberar, sacar versión, anestesiólogo e imprimir.
 -- Todo SOLO para moderadores (app.exigir_moderador en la primera línea; la unidad sale de ahí).
 --
 --   app.mesa_oficial(p_dia) → la semana de ese día (y lo que alcance su jornada acumulada)
@@ -13,7 +13,7 @@
 drop function app.mesa_oficial(date);
 drop function app.fn_mesa_imprimir_oficial(date);
 comment on table public.mesa_impresiones is
-  'Histórica: impresiones semanales de la programación oficial hasta 1253. Desde entonces, public.mesa_liberaciones. Inmutable.';
+  'Histórica: impresiones semanales de la programación oficial hasta 1245. Desde entonces, public.mesa_liberaciones. Inmutable.';
 
 -- ── Liberar publica el día de cada servicio ─────────────────────────────────────────────────────
 -- «Publicado» significa lo mismo que siempre (0930): la hoja del día del servicio que quedó firme.

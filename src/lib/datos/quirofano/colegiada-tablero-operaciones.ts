@@ -112,7 +112,7 @@ export interface CirugiaCorta {
   material: boolean;
   materialTexto: string;
   sangre: { paquetes: number; tipo: string } | null;
-  /** «Externo» o «Cama 218» (1252). Sin dato: la base la guarda vacía. */
+  /** «Externo» o «Cama 218» (1244). Sin dato: la base la guarda vacía. */
   procedencia?: string | null;
 }
 

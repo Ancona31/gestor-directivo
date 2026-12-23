@@ -13,7 +13,7 @@ import {
 } from "./apoyo/supabase";
 
 /**
- * Programación oficial (1252–1255; maqueta aprobada por Ángel el 22-dic): antes de las 14:00 solo
+ * Programación oficial (1244–1247; maqueta aprobada por Ángel el 22-dic): antes de las 14:00 solo
  * borrador; a las 14:00 el aviso en la mesa; lo que falta se señala y se completa; el anestesiólogo
  * por turno; «Liberar e imprimir» de un toque; la versión 2 con lo cambiado marcado y la 1 idéntica;
  * y el viernes con lunes festivo, cuatro días juntos. Sin encimados ni desplazamiento lateral a 390,

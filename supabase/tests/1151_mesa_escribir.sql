@@ -613,7 +613,7 @@ declare
   o jsonb;
 begin
   perform pg_temp.cuenta(pg_temp.u('f1'));
-  -- La oficial (1253–1255 tienen su prueba): lo confirmado, por día.
+  -- La oficial (1245–1247 tienen su prueba): lo confirmado, por día.
   o := app.mesa_oficial(pg_temp.d(0));
   assert jsonb_path_exists(o, '$.dias[*].filas[*] ? (@.paciente == "Paciente Tres" && @.inicio == "15:00" && @.fin == "18:59")'), o::text;
   -- Acta: cesiones y desacuerdos.

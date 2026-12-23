@@ -200,7 +200,7 @@ export type PedidoImpresoQuirofano =
   | { tipo: "hoja_de_cirugia"; cirugia: string }
   /** E4C: el acta o un anexo de la colegiada, tal como se guardó (su id). */
   | { tipo: "acta"; acta: string }
-  /** Programación oficial (1254) de uno o varios días, o una versión de un día; solo moderadores. */
+  /** Programación oficial (1246) de uno o varios días, o una versión de un día; solo moderadores. */
   | { tipo: "programacion_oficial"; dias: string[]; version: number | null; ver: boolean };
 
 export function normalizarPedidoQuirofano(cuerpo: unknown): PedidoImpresoQuirofano | null {
@@ -318,7 +318,7 @@ async function membreteColegiada(
 }
 
 /**
- * Programación oficial en papel (1254): solo moderadores (lo decide `app.fn_mesa_papel_oficial`; si
+ * Programación oficial en papel (1246): solo moderadores (lo decide `app.fn_mesa_papel_oficial`; si
  * no, 403). Lo liberado sale de su copia —la misma versión, las mismas hojas, siempre— y lo demás
  * dice «Borrador». `ver` es la vista previa de la pantalla; sin él queda anotado como impreso.
  */

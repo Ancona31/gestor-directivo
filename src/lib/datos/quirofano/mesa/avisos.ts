@@ -1,7 +1,7 @@
 /**
  * Avisos de la mesa dentro de la app (1175; el mecanismo de siempre, `public.notificaciones`):
  * al moderador, lo que un jefe pide después del cierre (mientras espera); a quien lo pidió, la
- * respuesta; y a cada moderador, desde las 14:00, que falta liberar la programación oficial (1255). La
+ * respuesta; y a cada moderador, desde las 14:00, que falta liberar la programación oficial (1247). La
  * sesión decide de quién son. Sin Next (patrón MCP: `(cliente, datos)`).
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";

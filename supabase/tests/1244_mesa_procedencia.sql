@@ -1,4 +1,4 @@
--- Prueba de 1252 («Cama o externo»): la procedencia del formulario corto llega a la cirugía al
+-- Prueba de 1244 («Cama o externo»): la procedencia del formulario corto llega a la cirugía al
 -- apartarle lugar, se edita, la completa el moderador y se sabe sola en los servicios con Argus.
 -- Dos unidades (las de 1151): la vecina no ve ni toca nada.
 begin;
@@ -107,8 +107,8 @@ end $$;
 
 -- ── Datos ──────────────────────────────────────────────────────────────────────────────────────
 insert into public.unidades (id, nombre, zona_horaria) values
-  (pg_temp.u('a1'), 'Hospital de prueba A 1252', 'America/Mexico_City'),
-  (pg_temp.u('a2'), 'Hospital de prueba B 1252', 'America/Tijuana');
+  (pg_temp.u('a1'), 'Hospital de prueba A 1244', 'America/Mexico_City'),
+  (pg_temp.u('a2'), 'Hospital de prueba B 1244', 'America/Tijuana');
 insert into dias select x, app.lunes_de(app.hoy_de_la_unidad(pg_temp.u(x))) from unnest(array['a1', 'a2']) x;
 insert into public.servicios (id, unidad_id, nombre, clave) values
   (pg_temp.u('b1'), pg_temp.u('a1'), 'Ortopedia A', 'ortopedia'),

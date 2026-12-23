@@ -26,7 +26,7 @@ import { ErrorPaquete, generarPaqueteUrgencia } from "@/lib/servidor/quirofano/p
  * listas cerradas; el servicio y la unidad salen de la sesión (la base), nunca del cuerpo. Nada se
  * guarda en caché (`no-store`). `{ tipo: "acta", acta: uuid }` (E4C): el acta o un anexo de la
  * colegiada, tal como se guardó; `{ tipo: "programacion_oficial", dias: ["AAAA-MM-DD"…], version?, ver? }`
- * (1254): la programación oficial de esos días, o una versión de uno. Los dos, SOLO moderadores: lo comprueba la
+ * (1246): la programación oficial de esos días, o una versión de uno. Los dos, SOLO moderadores: lo comprueba la
  * base con la sesión (403 si no). Vale y concentrado llegan con sus paquetes.
  *
  * FRONTERA: hojas en papel que se entregan en mano. Nada se envía a ningún sistema.

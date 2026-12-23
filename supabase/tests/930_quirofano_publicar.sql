@@ -165,7 +165,7 @@ insert into public.sesiones_dispositivo (id, servicio_id, unidad_id, ambito, per
   (pg_temp.u('d5'), pg_temp.u('b1'), pg_temp.u('a1'), 'personal', pg_temp.u('c5'), true, false, 'pin', true),
   (pg_temp.u('d8'), pg_temp.u('b2'), pg_temp.u('a2'), 'personal', pg_temp.u('c8'), true, false, 'pin', true),
   (pg_temp.u('d6'), pg_temp.u('b1'), pg_temp.u('a1'), 'personal', pg_temp.u('c6'), true, false, 'pin', true);
--- Desde 1255 nadie publica a mano (lo hace liberar la programación oficial): aquí se prueba la
+-- Desde 1247 nadie publica a mano (lo hace liberar la programación oficial): aquí se prueba la
 -- función de siempre con el dueño de la base y la sesión de quien se diga.
 create or replace function pg_temp.publicar(f date) returns jsonb
 language sql security definer as $$ select app.fn_publicar_dia(f) $$;
@@ -190,7 +190,7 @@ begin
   assert exists (select from pg_trigger where tgname = 'publicada' and tgrelid = 'public.programaciones_quirofano'::regclass);
   assert exists (select from pg_trigger where tgname = 'publicada' and tgrelid = 'public.programacion_cambios'::regclass);
   assert exists (select from pg_trigger where tgname = 'folio' and tgrelid = 'public.cirugias'::regclass);
-  assert not has_function_privilege('authenticated', 'app.fn_publicar_dia(date)', 'EXECUTE'), '1255';
+  assert not has_function_privilege('authenticated', 'app.fn_publicar_dia(date)', 'EXECUTE'), '1247';
   assert has_function_privilege('authenticated', 'app.cirugia_de_qr(text)', 'EXECUTE');
   assert not has_function_privilege('anon', 'app.cirugia_de_qr(text)', 'EXECUTE');
   assert has_function_privilege('authenticated', 'app.fn_reimprimir_hoja_quirurgica(uuid)', 'EXECUTE');

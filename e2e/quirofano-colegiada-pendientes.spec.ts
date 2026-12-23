@@ -237,7 +237,7 @@ test.describe("el médico de la colegiada anota sus cirugías sin fecha", () => 
     const edad = Number(e.hoy.slice(0, 4)) - 1980;
     await expect(emb.getByLabel(/^Edad/)).toHaveValue(String(edad));
     await expect(emb.locator("[data-pista-agregado]")).toContainText(`${edad} años aprox.`);
-    // 1252: de dónde sale el paciente (un toque; en cama, además su número).
+    // 1244: de dónde sale el paciente (un toque; en cama, además su número).
     await expect(emb.locator("[data-falta]")).toHaveText("Falta cama o externo");
     await emb.getByRole("button", { name: "En cama" }).click();
     await expect(emb.locator("[data-falta]")).toHaveText("Falta la cama");

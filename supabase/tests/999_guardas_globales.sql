@@ -1738,12 +1738,12 @@ begin
     ('app.ms_heredar_ajenas(uuid)', '{}'),
     ('app.ms_cirugia_json_1204(programaciones_quirofano,boolean)', '{}'),
     ('app.fn_ms_datos(uuid,integer,uuid,jsonb,text)', '{authenticated}'),
-    -- 1252 · «Cama o externo» en la mesa.
+    -- 1244 · «Cama o externo» en la mesa.
     ('app.procedencia_normal(text)', '{}'),
     ('app.mesa_procedencia(programaciones_quirofano)', '{}'),
     ('app.pendiente_pasa_procedencia()', '{}'),
     ('app.fn_mesa_poner_procedencia(uuid,text)', '{authenticated}'),
-    -- 1253–1255 · Programación oficial: copia por día, anestesiólogo, liberar, papel y aviso.
+    -- 1245–1247 · Programación oficial: copia por día, anestesiólogo, liberar, papel y aviso.
     ('app.mesa_anestesiologo_fijo()', '{}'),
     ('app.oficial_ahora(uuid)', '{}'),
     ('app.oficial_minuto()', '{}'),

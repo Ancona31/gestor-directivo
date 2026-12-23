@@ -194,7 +194,7 @@ Va por bloques, con el mismo cálculo, y solo con las salas propias del servicio
 ## 11. Programación oficial (22-dic-2026)
 
 Aprobada por Ángel sobre la maqueta «Programación oficial» (22-dic). Pantalla propia de la mesa
-(`…/oficial`), solo moderadores. Base 1252–1255; `src/componentes/quirofano/mesa/oficial/`.
+(`…/oficial`), solo moderadores. Base 1244–1247; `src/componentes/quirofano/mesa/oficial/`.
 
 - **Cuándo se libera.** De lunes a jueves, a las 14:00, el día siguiente; el viernes a las 14:00, el
   sábado, el domingo y el lunes en un paquete (jornada acumulada). Con festivos (los de la unidad), el

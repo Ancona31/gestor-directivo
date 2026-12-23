@@ -367,7 +367,7 @@ export interface AvisoMesa {
   solicitudId: string | null;
   /** Al moderador: piden algo después del cierre y aún espera. */
   porAutorizar: boolean;
-  /** El de las 14:00 (`mesa_oficial`, 1255): el primer día por liberar. */
+  /** El de las 14:00 (`mesa_oficial`, 1247): el primer día por liberar. */
   dia?: string | null;
 }
 export interface HorarioConfigurado {

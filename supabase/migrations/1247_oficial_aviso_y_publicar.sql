@@ -1,16 +1,16 @@
--- 1255 · Programación oficial (3 de 3): el aviso de las 14:00 y el fin de «Publicar día».
+-- 1247 · Programación oficial (3 de 3): el aviso de las 14:00 y el fin de «Publicar día».
 --
 -- 1. El aviso sale con los de la mesa (app.mesa_avisos, 1175), dentro de la app: a cada moderador,
 --    desde las 14:00 de la unidad, mientras quede algo por liberar con cirugías. No necesita tarea
 --    programada ni se queda viejo: se calcula al leerlo y desaparece solo al liberar. «Listo» lo
 --    guarda leído (una fila de notificaciones por persona y día, el mecanismo de siempre).
 -- 2. Nadie publica a mano: app.fn_publicar_dia (0931) queda sin permiso; liberar publica el día de
---    todos los servicios (app.oficial_publicar_servicios, 1254). Lo demás que lee la publicación
+--    todos los servicios (app.oficial_publicar_servicios, 1246). Lo demás que lee la publicación
 --    sigue igual; las hojas quirúrgicas y la del día se imprimen cuando se quiera.
 
 revoke all on function app.fn_publicar_dia(date) from public, anon, authenticated, service_role;
 comment on function app.fn_publicar_dia(date) is
-  'Sin permiso desde 1255: el día se publica al liberar la programación oficial (app.fn_mesa_liberar_oficial).';
+  'Sin permiso desde 1247: el día se publica al liberar la programación oficial (app.fn_mesa_liberar_oficial).';
 
 -- El aviso de hoy para esta sesión, o nulo. Interna.
 create or replace function app.oficial_aviso(s jsonb) returns jsonb

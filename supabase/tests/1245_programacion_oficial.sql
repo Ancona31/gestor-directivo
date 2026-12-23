@@ -1,4 +1,4 @@
--- Prueba de 1253–1255 (programación oficial): lo que se libera cada día (lunes a jueves, viernes,
+-- Prueba de 1245–1247 (programación oficial): lo que se libera cada día (lunes a jueves, viernes,
 -- lunes festivo, a deshoras), la copia inmutable y sus versiones, los cambios contra la copia, el
 -- anestesiólogo, el papel, el aviso, y que liberar publica el día de cada servicio. Dos unidades (las de
 -- 1151, en zonas distintas): la vecina no ve ni toca nada, y su reloj es el suyo.
@@ -109,8 +109,8 @@ end $$;
 
 -- ── Datos ──────────────────────────────────────────────────────────────────────────────────────
 insert into public.unidades (id, nombre, zona_horaria) values
-  (pg_temp.u('a1'), 'Hospital de prueba A 1253', 'America/Mexico_City'),
-  (pg_temp.u('a2'), 'Hospital de prueba B 1253', 'America/Tijuana');
+  (pg_temp.u('a1'), 'Hospital de prueba A 1245', 'America/Mexico_City'),
+  (pg_temp.u('a2'), 'Hospital de prueba B 1245', 'America/Tijuana');
 insert into dias select x, app.lunes_de(app.hoy_de_la_unidad(pg_temp.u(x))) from unnest(array['a1', 'a2']) x;
 insert into public.servicios (id, unidad_id, nombre, clave) values
   (pg_temp.u('b1'), pg_temp.u('a1'), 'Ortopedia A', 'ortopedia'),

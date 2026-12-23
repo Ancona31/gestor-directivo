@@ -1,4 +1,4 @@
--- 1252 · «Cama o externo»: la procedencia del paciente en la mesa de la colegiada.
+-- 1244 · «Cama o externo»: la procedencia del paciente en la mesa de la colegiada.
 --
 -- La programación oficial y la vista concentrada dicen de dónde sale el paciente. De los servicios
 -- con Argus se sabe (la cama de su estancia; la externa, «Externo»); los demás lo escriben en su
@@ -16,11 +16,11 @@
 alter table public.cirugias_otros_servicios
   add column procedencia text check (procedencia = 'Externo' or procedencia ~ '^Cama [^ ].{0,19}$');
 comment on column public.cirugias_otros_servicios.procedencia is
-  'De dónde sale el paciente (1252): «Externo» o «Cama 218». Nulo = no se sabe. Se lee con app.mesa_procedencia.';
+  'De dónde sale el paciente (1244): «Externo» o «Cama 218». Nulo = no se sabe. Se lee con app.mesa_procedencia.';
 alter table public.colegiada_pendientes
   add column procedencia text check (procedencia = 'Externo' or procedencia ~ '^Cama [^ ].{0,19}$');
 comment on column public.colegiada_pendientes.procedencia is
-  'De dónde sale el paciente (1252), como en cirugias_otros_servicios: pasa sola a la cirugía al apartarle lugar.';
+  'De dónde sale el paciente (1244), como en cirugias_otros_servicios: pasa sola a la cirugía al apartarle lugar.';
 
 -- «externo» → Externo · «cama  218», «218» → Cama 218 · vacío → nulo. Error en llano si no cabe.
 create or replace function app.procedencia_normal(p text) returns text
@@ -103,7 +103,7 @@ declare
   v_material_texto text := nullif(btrim(coalesce(p ->> 'material_texto', '')), '');
   v_paquetes smallint;
   v_tipo text;
-  -- 1252: «Externo» o «Cama 218».
+  -- 1244: «Externo» o «Cama 218».
   v_proc text := app.procedencia_normal(p ->> 'procedencia');
 begin
   if p is null or jsonb_typeof(p) <> 'object' then

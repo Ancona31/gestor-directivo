@@ -152,7 +152,7 @@ insert into public.sesiones_dispositivo (id, servicio_id, unidad_id, ambito, per
   (pg_temp.u('d5'), pg_temp.u('b1'), pg_temp.u('a1'), 'personal', pg_temp.u('c5'), true, false, 'pin', true),
   (pg_temp.u('d6'), pg_temp.u('b1'), pg_temp.u('a1'), 'personal', pg_temp.u('c6'), true, false, 'pin', true),
   (pg_temp.u('d8'), pg_temp.u('b2'), pg_temp.u('a2'), 'personal', pg_temp.u('c8'), true, false, 'pin', true);
--- Desde 1255 nadie publica a mano (lo hace liberar la programación oficial): aquí se prueba la
+-- Desde 1247 nadie publica a mano (lo hace liberar la programación oficial): aquí se prueba la
 -- función de siempre con el dueño de la base y la sesión de quien se diga.
 create or replace function pg_temp.publicar(f date) returns jsonb
 language sql security definer as $$ select app.fn_publicar_dia(f) $$;
