@@ -140,11 +140,13 @@ export function SalasYHorario({
 function HorarioHospital({ config, editable, alGuardar, avisar }: PropsSeccion) {
   const guardado = horariosCompletos(config.hospital);
   const [borrador, setBorrador] = useState<HorariosPorTurno>(guardado);
-  const [base, setBase] = useState(config.hospital);
+  const [base, setBase] = useState(guardado);
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
-  if (base !== config.hospital) {
-    setBase(config.hospital);
+  // Otra lectura con otro horario (guardado propio, otra sesión): el borrador vuelve a lo guardado. Si
+  // es el mismo, lo que se está editando se queda.
+  if (!mismosHorarios(base, guardado)) {
+    setBase(guardado);
     setBorrador(guardado);
   }
   const sucio = !mismosHorarios(borrador, guardado);
