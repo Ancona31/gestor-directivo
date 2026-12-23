@@ -5,7 +5,7 @@
  */
 @media (max-width: 767px) {
   html:has(.bf) {
-    scroll-padding-block: calc(var(--zona-superior, 0px) + 4.5rem) 6.5rem;
+    scroll-padding-block: calc(var(--zona-superior, 0px) + 4.5rem) calc(var(--alto-bf, 5rem) + 1rem);
   }
   .bf.bf {
     position: sticky;

@@ -471,8 +471,9 @@ test("cierre: «Salió como se planeó» solo pide sangrado y herida; lo demás 
 test("cierre en la computadora: el botón llena lo normal y, sin cirujano, lo pide", async ({
   browser,
 }) => {
-  const e = await escenario();
-  const cirugia = await porCerrar(await escenario(), false);
+  // Propio: a la misma hora la sala ya está ocupada por la cirugía de la prueba anterior.
+  const e = await sembrar();
+  const cirugia = await porCerrar(e, false);
   const ctx = await browser.newContext({
     viewport: { width: 1280, height: 900 },
     extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },

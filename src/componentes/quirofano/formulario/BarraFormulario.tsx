@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { Boton, clases, type PropsBoton } from "@/componentes/ui";
 import { textoFaltas } from "./faltas";
 import "./formulario.css";
@@ -42,8 +42,24 @@ export function BarraFormulario({
   aviso?: ReactNode;
 }) {
   const falta = textoFaltas(faltas);
+  // Su alto cambia con lo que falta: lo que se enfoca se detiene justo encima (formulario.css).
+  const barra = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = barra.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const raiz = document.documentElement;
+    const ro = new ResizeObserver(() =>
+      raiz.style.setProperty("--alto-bf", `${Math.ceil(el.offsetHeight)}px`),
+    );
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      raiz.style.removeProperty("--alto-bf");
+    };
+  }, []);
   return (
     <div
+      ref={barra}
       className="bf vidrio fixed right-[calc(env(safe-area-inset-right)+0.625rem)] left-[calc(env(safe-area-inset-left)+0.625rem)] z-20 flex items-center gap-3 rounded-[1.25rem] px-4 py-2.5 md:bottom-4 md:left-[calc(var(--reserva-barra-lateral)+0.5rem)] lg:right-6"
       data-barra-formulario=""
     >
