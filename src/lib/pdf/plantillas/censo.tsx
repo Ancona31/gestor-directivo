@@ -565,6 +565,10 @@ function CeldaPendientes({ p, k }: { p: PacienteCenso; k: Kit }) {
   const antes = [
     // La marca «Recién ingresado» (Ángel, 4 dic), sobria, al inicio de la celda ancha.
     p.recienIngresado ? "Recién ingresado." : null,
+    // Sin repetir «Tratante por elegir» si ya lo dice la columna del médico.
+    ...(p.porCompletar ?? [])
+      .filter((t) => t !== p.medicoTratante || !k.visibles.has("medico"))
+      .map((t) => `${t}.`),
     p.fuera ? (/^fuera\b/i.test(p.fuera) ? `${p.fuera}.` : `Fuera · ${p.fuera}.`) : null,
     p.cirugia ? `${p.cirugia}.` : null,
     tercer ? `${tercer}.` : null,

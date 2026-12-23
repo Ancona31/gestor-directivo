@@ -147,6 +147,11 @@ export interface PacienteCenso {
    * de pendientes. Ausente = no.
    */
   recienIngresado?: boolean;
+  /**
+   * «Lado por confirmar», «Tratante por elegir» (ingreso que nació al cerrar su cirugía): al inicio
+   * de la celda de pendientes, que sale aunque se quite la columna del médico. Ausente = nada.
+   */
+  porCompletar?: string[];
   /** Bandera "grave": el paciente sale en la sección de graves. */
   grave: boolean;
   graveMotivo: string | null;

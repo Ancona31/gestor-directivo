@@ -27,6 +27,7 @@ import {
   ETIQUETA_ESTADO,
   ETIQUETA_GRUPO,
   camaAjena,
+  faltanDelIngreso,
   fueraSinCama,
   umbralEsperaCama,
   abreviaturaEspera,
@@ -132,6 +133,7 @@ import { textoAusencia } from "@/lib/dominio/plantilla";
 import { pendienteConFoto } from "../_piso/FotoDePendiente";
 import { ProveedorPiso, usePiso } from "../_piso/contexto";
 import { TiempoEspera } from "../_piso/EsperaCama";
+import { IngresosPorCompletar, tituloPorCompletar } from "../_piso/IngresosPorCompletar";
 import { HaceFuera, useLiberarCama, useRegresar } from "../_piso/FueraDeUnidad";
 import { EnlaceMiAcceso } from "../_piso/EnlaceMiAcceso";
 import { AvisoSesionVencida } from "../_piso/Estados";
@@ -489,6 +491,8 @@ function Contenido({
   const esperanMucho = enEspera.filter((p) =>
     esperaPasaDelUmbral(p.espera_cama, piso.umbralEspera),
   );
+  // Ingresos que nacieron al cerrar una cirugía y les faltan datos («Por completar»).
+  const porCompletar = censo.pacientes.filter((p) => faltanDelIngreso(p).length > 0);
   const enOtro = censo.pacientes.filter((p) => camaAjena(p));
   // Fuera de la unidad: siguen en su cama (apartada); solo se cuentan aparte.
   const fuera = censo.pacientes.filter((p) => p.fuera);
@@ -1233,6 +1237,7 @@ function Contenido({
     horasMetaCadera,
     esperanMucho: esperanMucho.length,
     umbralEspera: piso.umbralEspera,
+    porCompletar: porCompletar.length,
     fueraMucho: fueraMucho.length,
     umbralFuera: piso.umbralFuera,
     suspendidas: avisosSus.length,
@@ -1393,6 +1398,30 @@ function Contenido({
       />,
     );
   }
+  if (hay("por-completar")) {
+    atencion.push(
+      <RenglonAtencion
+        key="por-completar"
+        clave="por-completar"
+        urgente={urgenteAt("por-completar")}
+        icono="lista"
+        color="naranja"
+        titulo={tituloPorCompletar(porCompletar.length)}
+        detalle="Entraron al cerrar su cirugía"
+        acciones={
+          <IngresosPorCompletar
+            pacientes={porCompletar}
+            alAbrirFicha={(id) =>
+              abrirFicha(id, undefined, {
+                titulo: "Por completar",
+                ids: porCompletar.map((x) => x.estancia_id),
+              })
+            }
+          />
+        }
+      />,
+    );
+  }
   if (hay("fuera")) {
     const uno = fueraMucho.length === 1 ? fueraMucho[0] : null;
     atencion.push(
@@ -1536,6 +1565,7 @@ function Contenido({
       ...hoy.graves.map((x) => x.estancia_id),
       ...caderas.map((x) => x.estanciaId),
       ...esperanMucho.map((x) => x.estancia_id),
+      ...porCompletar.map((x) => x.estancia_id),
       ...fueraMucho.map((x) => x.estancia_id),
       ...avisosSus.map((x) => x.estanciaId),
       ...sinAyuno.map((x) => x.estancia_id),

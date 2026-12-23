@@ -33,6 +33,7 @@ import type { DecisionReciente, NodoHilo, RecomendacionServicio, ValoracionAnter
 import type { AltaIniciada } from "./alta";
 import type { DemoraDeAlta } from "./demora";
 import type { ManejoConjunto } from "./conjunto";
+import type { FaltaIngreso } from "./por-completar";
 
 /**
  * «Se opera aceptando el riesgo» (0467): la decisión de la jefatura con la que la cirugía entra
@@ -404,6 +405,11 @@ export interface FilaCenso {
    * suspensión vigente. La lectura lo junta aparte (`leerQuirofanoEnPiso`).
    */
   quirofano?: QuirofanoEnPiso | null;
+  /**
+   * «Por completar»: lo que falta del ingreso que nació al cerrar su cirugía (1263). La lectura lo
+   * junta aparte (`leerIngresosPorCompletar`); ausente si no le falta nada.
+   */
+  faltan_ingreso?: readonly FaltaIngreso[];
   meta_tiempo: { nombre: string; horas_amarillo: number; horas_rojo: number } | null;
   /** Ronda 3: laboratorios personalizados (no entran al semáforo). */
   labs_personalizados?: ResumenLabsPersonalizados;

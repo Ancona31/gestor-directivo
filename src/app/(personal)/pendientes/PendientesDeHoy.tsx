@@ -11,7 +11,7 @@ import {
   Pantalla,
 } from "@/componentes/ui";
 import type { CensoDelDia, PacienteDelCenso } from "@/lib/datos/censo";
-import { umbralEsperaCama, type PendienteAbierto } from "@/lib/dominio/censo";
+import { faltanDelIngreso, umbralEsperaCama, type PendienteAbierto } from "@/lib/dominio/censo";
 import type { RolPase } from "@/lib/dominio/pase/pase";
 import {
   diaLargo,
@@ -34,6 +34,7 @@ import {
   RUTA_RESUMEN_PISO,
 } from "@/lib/navegacion/bloques";
 import { ProveedorPiso, usePiso } from "../_piso/contexto";
+import { IngresosPorCompletar, tituloPorCompletar } from "../_piso/IngresosPorCompletar";
 import { Carrusel, ListaPorTipo } from "./vista/Celular";
 import { DosPaneles } from "./vista/Ipad";
 import { Tablero } from "./vista/Escritorio";
@@ -161,6 +162,14 @@ function Vista({ lectura, censo, rol, filtroPedido, conModo }: PropsPendientesDe
     };
   }, [lectura, censo, delCenso, disposicion]);
 
+  // Ingresos por completar (lado y tratante no son pendientes): con «Todos» y, los propios, con
+  // «Míos». No cuentan en el avance: son del ingreso, no renglones de la lista.
+  const porCompletar = (censo?.pacientes ?? []).filter(
+    (p) =>
+      faltanDelIngreso(p).length > 0 &&
+      (filtro === "todos" ||
+        (filtro === "mios" && !!lectura?.yo && p.medico_tratante?.id === lectura.yo)),
+  );
   const aLaVista = disposicion !== "celular" && !!disp?.horizontal;
   const internados = useMemo(
     () => pedidos.filter((p) => !valor.pacienteDe(p.estanciaId)?.egresado),
@@ -254,6 +263,18 @@ function Vista({ lectura, censo, rol, filtroPedido, conModo }: PropsPendientesDe
         }
       >
         <div className="@container flex flex-col gap-3 pb-8" data-pendientes-de-hoy="">
+          {porCompletar.length ? (
+            <section
+              aria-label="Ingresos por completar"
+              data-ingresos-por-completar={porCompletar.length}
+              className="esquina-continua flex flex-col gap-2 rounded-grupo bg-superficie px-4 py-3"
+            >
+              <h2 className="text-subencabezado font-semibold text-texto">
+                {tituloPorCompletar(porCompletar.length)}
+              </h2>
+              <IngresosPorCompletar pacientes={porCompletar} />
+            </section>
+          ) : null}
           {vacio ? (
             <Vacio />
           ) : (

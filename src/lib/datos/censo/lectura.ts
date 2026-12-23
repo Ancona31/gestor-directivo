@@ -54,6 +54,7 @@ import {
   type EgresoDelDia,
   type EstadoVisible,
   type FilaCenso,
+  type IngresoPorCompletar,
   type RelojMeta,
   type SiguientePaso,
 } from "@/lib/dominio/censo";
@@ -68,6 +69,7 @@ import { errorCenso } from "./errores";
 import { normalizarConfigLabs, type ConfigLabs } from "@/lib/dominio/historico-labs";
 import { esRecienIngresado } from "@/lib/dominio/corte-guardia";
 import { leerVistosDe } from "@/lib/datos/pase";
+import { conFaltasDelIngreso, leerIngresosPorCompletar } from "./por-completar";
 
 export interface PacienteDelCenso extends FilaCenso {
   /** 1, 2, 3… en el orden en que llega (cama; en espera al final). */
@@ -240,17 +242,27 @@ export async function leerCensoDelDia(
     (c) => leerQuirofanoEnPiso(cliente, c.pacientes),
     () => new Map<string, QuirofanoEnPiso>(),
   );
-  const [crudo, asignaciones, prioritarios, solicitudes, hilos, altas, quirofano, demoras] =
-    await Promise.all([
-      crudoP,
-      leerAsignaciones(cliente),
-      opciones.prioritarios ?? leerPrioritarios(cliente),
-      leerSolicitudes(cliente),
-      leerHilos(cliente),
-      leerAltasIniciadas(cliente),
-      quirofanoP,
-      leerDemoras(cliente),
-    ]);
+  const [
+    crudo,
+    asignaciones,
+    prioritarios,
+    solicitudes,
+    hilos,
+    altas,
+    quirofano,
+    demoras,
+    porCompletar,
+  ] = await Promise.all([
+    crudoP,
+    leerAsignaciones(cliente),
+    opciones.prioritarios ?? leerPrioritarios(cliente),
+    leerSolicitudes(cliente),
+    leerHilos(cliente),
+    leerAltasIniciadas(cliente),
+    quirofanoP,
+    leerDemoras(cliente),
+    leerIngresosPorCompletar(cliente),
+  ]);
   // El papel lo leen todos: ni «Para ti» ni el «visto» de quien asignó.
   if (opciones.sinParaMi)
     for (const a of asignaciones.values()) {
@@ -267,6 +279,7 @@ export async function leerCensoDelDia(
     altas,
     quirofano,
     demoras,
+    porCompletar,
   );
 }
 
@@ -315,9 +328,12 @@ export function armarCenso(
   altas: ReadonlyMap<string, AltaIniciada> = new Map(),
   quirofano: ReadonlyMap<string, QuirofanoEnPiso> = new Map(),
   demoras: ReadonlyMap<string, DemoraDeAlta> = new Map(),
+  porCompletar: ReadonlyMap<string, IngresoPorCompletar> = new Map(),
 ): CensoDelDia {
   const config = normalizarConfig(c.config);
-  const pacientes = c.pacientes.map((crudo, i): PacienteDelCenso => {
+  const pacientes = c.pacientes.map((fila, i): PacienteDelCenso => {
+    // Lo que falta de un ingreso que nació al cerrar su cirugía («Por completar», 1263).
+    const crudo = conFaltasDelIngreso(fila, porCompletar);
     // La asignación de cada pendiente que pidió un médico de base (0352) y, si el jefe lo marcó,
     // su prioritario (0380), junto al pendiente.
     // Y su primer tiempo cumplido si es una solicitud (0401): el texto se lee según su tiempo.
@@ -543,36 +559,43 @@ export async function leerEntregaDeGuardia(cliente: ClienteSupabase): Promise<
 > {
   // A quién asignó el médico de base cada pendiente (0352), como en el censo: la tarjeta dice
   // «Para ti · lo pidió…» o «Solicitado por… · para R2 Tun» con el mismo `textoPendiente`.
-  const [{ data, error }, asignaciones, solicitudes] = await Promise.all([
+  const [{ data, error }, asignaciones, solicitudes, porCompletar] = await Promise.all([
     cliente.schema("app").rpc("entrega_de_guardia"),
     leerAsignaciones(cliente),
     leerSolicitudes(cliente),
+    // «Lado por confirmar» y «Tratante por elegir», como en el censo.
+    leerIngresosPorCompletar(cliente),
   ]);
   if (error) throw errorCenso(error);
   const e = data as unknown as EntregaDeGuardiaCrudo;
   return {
     ...e,
-    secciones: e.secciones.map((s) => ({
-      ...s,
-      pacientes:
-        asignaciones.size || solicitudes.size
-          ? s.pacientes.map((p) => ({
-              ...p,
-              pendientes: p.pendientes.map((x) => {
-                const asignacion = asignaciones.get(x.id);
-                const solicitud = solicitudes.get(x.id);
-                return asignacion || solicitud
-                  ? {
-                      ...x,
-                      ...(asignacion ? { asignacion } : {}),
-                      ...(solicitud ? { solicitud } : {}),
-                    }
-                  : x;
-              }),
-            }))
-          : s.pacientes,
-      suplencias: s.pacientes.map((p) => textoSuplencia(p.suplencia ?? null)),
-    })),
+    secciones: e.secciones.map((s0) => {
+      const s = porCompletar.size
+        ? { ...s0, pacientes: s0.pacientes.map((p) => conFaltasDelIngreso(p, porCompletar)) }
+        : s0;
+      return {
+        ...s,
+        pacientes:
+          asignaciones.size || solicitudes.size
+            ? s.pacientes.map((p) => ({
+                ...p,
+                pendientes: p.pendientes.map((x) => {
+                  const asignacion = asignaciones.get(x.id);
+                  const solicitud = solicitudes.get(x.id);
+                  return asignacion || solicitud
+                    ? {
+                        ...x,
+                        ...(asignacion ? { asignacion } : {}),
+                        ...(solicitud ? { solicitud } : {}),
+                      }
+                    : x;
+                }),
+              }))
+            : s.pacientes,
+        suplencias: s.pacientes.map((p) => textoSuplencia(p.suplencia ?? null)),
+      };
+    }),
   };
 }
 

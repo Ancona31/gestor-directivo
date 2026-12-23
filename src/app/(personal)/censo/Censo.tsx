@@ -34,7 +34,10 @@ import {
   lugarDe,
   lugarEspera,
   porTiempoDeEspera,
+  faltanDelIngreso,
   textoEsperaCama,
+  textoPorCompletar,
+  TRATANTE_POR_ELEGIR,
   textoManejoConjunto,
   esOrdenable,
   esOrdenDeFabrica,
@@ -86,6 +89,7 @@ import {
   MarcaSinProtocolo,
 } from "@/componentes/censo/MarcaReprogramar";
 import { leyendaLabsAlterados, leyendaSinProtocolo } from "@/lib/dominio/censo/sin-protocolo";
+import { MarcaPorCompletar } from "@/componentes/censo/MarcaPorCompletar";
 import { MarcaRecienIngresado } from "@/componentes/censo/MarcaRecienIngresado";
 import { NombrePaciente } from "@/componentes/censo/NombrePaciente";
 import { TextoCama, type TamanosCama } from "@/componentes/censo/TextoCama";
@@ -222,11 +226,16 @@ function crearColumnas(ctx: ContextoVista): ColumnaDatos<PacienteDelCenso>[] {
           <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
             <span className="font-semibold">{p.paciente.nombre}</span>
             {p.recienIngresado ? <MarcaRecienIngresado /> : null}
+            <MarcaPorCompletar faltan={faltanDelIngreso(p)} />
             <MarcaParaTi estanciaId={p.estancia_id} />
             <AlertasDeFila p={p} />
             <MarcaAdjuntos p={p} />
             <MarcaCadera p={p} />
           </span>
+          {/* Dónde espera, con todas sus letras: la celda de la cama solo cabe abreviada. */}
+          {p.espera_cama && faltanDelIngreso(p).length ? (
+            <span className="text-pie text-texto-secundario">{textoEsperaCama(p.espera_cama)}</span>
+          ) : null}
           {/* Manejo conjunto (0556): la marca a la vista, bajo el nombre. */}
           {p.manejo_conjunto ? (
             <MarcaConjunto conjunto={p.manejo_conjunto} className="self-start" />
@@ -1440,6 +1449,7 @@ function claseBotonBarra(activo: boolean) {
 
 /** Fila del teléfono: una línea de datos y como máximo una etiqueta (jerarquía 29-nov). */
 function FilaPaciente({ p, alAbrir }: { p: PacienteDelCenso; alAbrir: () => void }) {
+  const faltan = faltanDelIngreso(p);
   const semaforo = semaforoDe(p);
   const paraTi = marcaParaTi(useAsignados().porEstancia.get(p.estancia_id) ?? []);
   // Lo que dicen las burbujas también va en el nombre de la fila (lector de pantalla, teclado).
@@ -1452,6 +1462,7 @@ function FilaPaciente({ p, alAbrir }: { p: PacienteDelCenso; alAbrir: () => void
     p.anticoagulante ? "anticoagulado" : null,
     p.manejo_conjunto ? textoManejoConjunto(p.manejo_conjunto) : null,
     p.recienIngresado ? "recién ingresado" : null,
+    textoPorCompletar(faltan)?.toLowerCase(),
   ].filter(Boolean);
   const datos = (
     <span>
@@ -1494,6 +1505,7 @@ function FilaPaciente({ p, alAbrir }: { p: PacienteDelCenso; alAbrir: () => void
             className="flex max-w-full flex-wrap items-center gap-x-2 gap-y-1 empty:hidden"
           >
             {p.recienIngresado ? <MarcaRecienIngresado /> : null}
+            <MarcaPorCompletar faltan={faltan} />
             <MarcaCadera p={p} dentroDeControl />
             <MarcaReprogramar texto={p.sugerirReprogramar} dentroDeControl />
             <MarcaSinProtocolo
@@ -1528,7 +1540,11 @@ function FilaPaciente({ p, alAbrir }: { p: PacienteDelCenso; alAbrir: () => void
             {p.fuera ? (
               <MarcaFueraFila f={p.fuera} sinCama={fueraSinCama(p)} className="max-w-full" />
             ) : p.espera_cama ? (
-              <MarcaEsperaFila e={p.espera_cama} className="max-w-full" />
+              <MarcaEsperaFila
+                e={p.espera_cama}
+                completa={faltan.length > 0}
+                className="max-w-full"
+              />
             ) : (
               datos
             )}
@@ -1537,7 +1553,7 @@ function FilaPaciente({ p, alAbrir }: { p: PacienteDelCenso; alAbrir: () => void
         p.fuera ? (
           <MarcaFueraFila f={p.fuera} sinCama={fueraSinCama(p)} className="max-w-full" />
         ) : p.espera_cama ? (
-          <MarcaEsperaFila e={p.espera_cama} className="max-w-full" />
+          <MarcaEsperaFila e={p.espera_cama} completa={faltan.length > 0} className="max-w-full" />
         ) : p.manejo_conjunto ? (
           <span className="flex min-w-0 flex-col items-start gap-0.5">
             <MarcaConjunto conjunto={p.manejo_conjunto} />
@@ -1649,6 +1665,8 @@ function CeldaMedico({
 }) {
   const t = p.medico_tratante;
   const corto = medicoCorto(medicos, t?.nombre);
+  if (!t && faltanDelIngreso(p).includes("tratante"))
+    return <span className="text-naranja-texto">{TRATANTE_POR_ELEGIR}</span>;
   if (!t?.temporal) return <span title={t?.nombre ?? undefined}>{corto ?? ""}</span>;
   return <CeldaTemporal id={t.id} nombre={corto} completo={t.nombre} />;
 }
