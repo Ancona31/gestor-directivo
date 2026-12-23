@@ -20,6 +20,10 @@ comment on table public.mesa_impresiones is
 -- Antes lo hacía cada jefe con «Publicar día»; ahora, al liberar, para todos. De eso siguen saliendo
 -- «Cambió después de publicar» y las reimpresiones de hojas quirúrgicas. Versión nueva solo si su
 -- hoja cambió. Quien publica queda anotado solo si es de ese servicio (su llave es de ahí).
+--
+-- El día queda publicado para TODOS los servicios de la unidad. El que no tiene cirugías ese día no
+-- recibe una publicación vacía (no llena sus lecturas); si después programa la primera, nace entonces
+-- (app.oficial_publicar_primera): su cirugía sale «se agregó después de publicar», no «tentativa».
 create or replace function app.oficial_publicar_servicios(p_unidad uuid, p_fecha date, p_quien uuid) returns integer
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
@@ -33,14 +37,11 @@ begin
                     where h.unidad_id = p_unidad and h.servicio_argus_id = sv.id and h.quitado_en is null limit 1) as sh
              from public.servicios sv
             where sv.unidad_id = p_unidad
-              and (exists (select from public.programaciones_quirofano p
-                            where p.servicio_id = sv.id and p.unidad_id = p_unidad and p.fecha = p_fecha
-                              and p.cirugia_id is not null and p.liberada_en is null)
-                   or exists (select from public.publicaciones_dia d where d.servicio_id = sv.id and d.fecha = p_fecha))
             order by sv.id loop
+    -- El candado, de todos: una primera cirugía a medio programar no se queda entre los dos caminos.
     perform pg_advisory_xact_lock(app.candado_publicar(s.id, p_fecha));
     select jsonb_build_object('fecha', p_fecha, 'cirugias',
-             coalesce(jsonb_agg(app.hoja_del_dia_entrada(p, s.sh) order by sa.orden, sa.nombre, p.inicio, p.id), '[]'))
+             coalesce(jsonb_agg(app.hoja_del_dia_entrada(p, s.sh) order by sa.orden, sa.nombre collate "C", p.inicio, p.id), '[]'))
       into v_contenido
       from public.programaciones_quirofano p
       join public.salas sa on sa.id = p.sala_id and sa.unidad_id = p.unidad_id
@@ -48,7 +49,7 @@ begin
        and p.liberada_en is null and p.cirugia_id is not null;
     select * into u from public.publicaciones_dia d
      where d.servicio_id = s.id and d.unidad_id = p_unidad and d.fecha = p_fecha order by d.version desc limit 1;
-    if u.id is null or u.huella <> md5(v_contenido::text) then
+    if (u.id is null and v_contenido -> 'cirugias' <> '[]'::jsonb) or u.huella <> md5(v_contenido::text) then
       insert into public.publicaciones_dia (unidad_id, servicio_id, fecha, version, contenido, huella, publicada_por)
       values (p_unidad, s.id, p_fecha, coalesce(u.version, 0) + 1, v_contenido, md5(v_contenido::text),
               (select x.id from public.personal x where x.id = p_quien and x.servicio_id = s.id));
@@ -87,6 +88,55 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
 $$;
 revoke all on function app.oficial_al_dia(uuid, date, jsonb, uuid) from public, anon, authenticated, service_role;
 
+-- La publicación vacía del día ya liberado de un servicio que no tenía cirugías, con la hora en que se
+-- liberó. Interna: la llama el disparador de las programaciones.
+create or replace function app.oficial_publicar_primera(p_unidad uuid, p_servicio uuid, p_fecha date) returns void
+language sql security definer set search_path = pg_catalog, public, pg_temp as $$
+  insert into public.publicaciones_dia (unidad_id, servicio_id, fecha, version, contenido, huella, publicada_en)
+  select p_unidad, p_servicio, p_fecha, 1, v.c, md5(v.c::text), l.liberada_en
+    from (select x.liberada_en from public.mesa_liberaciones x
+           where x.unidad_id = p_unidad and x.fecha = p_fecha order by x.version desc limit 1) l
+    cross join (select jsonb_build_object('fecha', p_fecha, 'cirugias', '[]'::jsonb) as c) v
+   where not exists (select from public.publicaciones_dia d where d.servicio_id = p_servicio and d.fecha = p_fecha)
+  on conflict (servicio_id, fecha, version) do nothing
+$$;
+revoke all on function app.oficial_publicar_primera(uuid, uuid, date) from public, anon, authenticated, service_role;
+
+-- El disparador de 0963, con ese paso: al llegar una cirugía a un día ya liberado.
+create or replace function app.programacion_tras_publicar() returns trigger
+language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  v_fechas date[] := case when tg_op = 'UPDATE' then array[old.fecha, new.fecha] else array[new.fecha] end;
+  f date;
+begin
+  if new.cirugia_id is null then
+    return new;
+  end if;
+  for f in select distinct x from unnest(v_fechas) x order by 1 loop
+    perform pg_advisory_xact_lock_shared(app.candado_publicar(new.servicio_id, f));
+  end loop;
+  if tg_op = 'UPDATE'
+     and (new.sala_id, new.fecha, new.inicio, new.fin, new.estado, new.liberada_en)
+         is not distinct from (old.sala_id, old.fecha, old.inicio, old.fin, old.estado, old.liberada_en) then
+    return new;
+  end if;
+  -- 0963: suspender o cancelar libera la programación, pero no es un cambio de la programación.
+  if tg_op = 'UPDATE' and old.liberada_en is null and new.liberada_en is not null
+     and new.liberada_motivo in ('suspendida', 'cancelada')
+     and (new.sala_id, new.fecha, new.inicio, new.fin) is not distinct from (old.sala_id, old.fecha, old.inicio, old.fin) then
+    return new;
+  end if;
+  if new.liberada_en is null then
+    perform app.oficial_publicar_primera(new.unidad_id, new.servicio_id, new.fecha);
+  end if;
+  if exists (select from public.publicaciones_dia d
+              where d.servicio_id = new.servicio_id and d.fecha = any (v_fechas)) then
+    new.cambio_tras_publicar_en := now();
+  end if;
+  return new;
+end $$;
+revoke all on function app.programacion_tras_publicar() from public, anon, authenticated, service_role;
+
 -- Guarda la copia de un día (la 1, o la siguiente con lo que cambió marcado). Sin cambios no hace
 -- nada. Mientras tanto nadie mueve nada de ese día (los candados de sala y fecha de la mesa). Interna.
 create or replace function app.oficial_guardar(m public.personal, p_fecha date, p_ahora timestamptz)
@@ -109,7 +159,8 @@ begin
     end if;
   end if;
   -- Cada fila con su marca; las que ya no van, tachadas en su lugar de antes.
-  select coalesce(jsonb_agg(z.f order by z.orden, z.sala, z.turno nulls last, z.minuto, z.quitada, z.clave), '[]')
+  select coalesce(jsonb_agg(z.f order by z.orden, z.sala collate "C", z.turno nulls last, z.minuto collate "C",
+                                     z.quitada, z.clave collate "C"), '[]')
     into v_filas
     from (select y.f, sa.orden, y.f ->> 'sala' as sala, (y.f ->> 'turno')::public.turno_quirurgico as turno,
                  -- La madrugada del nocturno va después de la noche.
@@ -291,7 +342,8 @@ begin
     'zona', app.zona_horaria_unidad(v_unidad), 'ahora', t.ahora, 'hoy', t.hoy, 'dia', v_dia,
     'horaDeLiberar', app.mesa_hhmm(app.oficial_minuto()), 'yaEsHora', t.corte = t.hoy,
     'paquete', to_jsonb(t.paquete), 'jornada', to_jsonb(v_jornada),
-    'anestesiologos', coalesce((select jsonb_agg(z.nombre order by z.nombre)
+    'anestesiologos', coalesce(-- Alfabético sin acentos ni mayúsculas, igual en cualquier base.
+                                (select jsonb_agg(z.nombre order by lower(app.sin_acentos(z.nombre)) collate "C", z.nombre collate "C")
                                   from (select a.nombre from public.mesa_anestesiologos a
                                          where a.unidad_id = v_unidad and a.nombre <> '' and a.fecha > t.hoy - 180
                                          group by a.nombre order by max(a.creado_en) desc limit 40) z), '[]'::jsonb),

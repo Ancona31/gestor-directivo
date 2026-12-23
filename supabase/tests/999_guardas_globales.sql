@@ -1756,6 +1756,7 @@ begin
     ('app.oficial_lugar(jsonb,date)', '{}'),
     ('app.oficial_cambios(jsonb,jsonb,date)', '{}'),
     ('app.oficial_publicar_servicios(uuid,date,uuid)', '{}'),
+    ('app.oficial_publicar_primera(uuid,uuid,date)', '{}'),
     ('app.oficial_guardar(personal,date,timestamp with time zone)', '{}'),
     ('app.oficial_procedencia(uuid,jsonb)', '{}'),
     ('app.oficial_al_dia(uuid,date,jsonb,uuid)', '{}'),

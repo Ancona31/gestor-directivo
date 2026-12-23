@@ -314,7 +314,8 @@ revoke all on function app.mesa_anestesiologo_de(uuid, date, uuid, public.turno_
 -- le autoricen un movimiento sigue en su lugar de antes. Sin urgencias: tienen su propio camino y no
 -- son parte de la programación. Diagnóstico y procedimiento: código y complemento, nunca el nombre
 -- del catálogo. `faltan` dice lo que va en blanco. `clave` sigue a la cirugía aunque se quite de la
--- mesa y se vuelva a poner.
+-- mesa y se vuelva a poner. Los textos se ordenan con intercalación fija (`collate "C"`): igual en
+-- cualquier base.
 create or replace function app.oficial_filas(p_unidad uuid, p_fecha date) returns jsonb
 language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
   with lugar as (
@@ -382,7 +383,7 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
              case when d.px is null then 'procedimiento' end, case when d.procedencia is null then 'cama' end,
              case when d.nss is null then 'afiliación' end, case when d.agregado is null then 'agregado' end,
              case when d.edad is null then 'edad' end, case when d.sexo is null then 'sexo' end], null)))
-         order by d.orden, d.sala, d.o_turno nulls last, d.o_inicio, d.id), '[]'::jsonb)
+         order by d.orden, d.sala collate "C", d.o_turno nulls last, d.o_inicio, d.id), '[]'::jsonb)
     from datos d
 $$;
 revoke all on function app.oficial_filas(uuid, date) from public, anon, authenticated, service_role;
