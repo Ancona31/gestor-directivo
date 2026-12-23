@@ -42,10 +42,9 @@ import {
   salioComoSePlaneo,
   sangradoMl,
   textoFalta,
-  todoLoPedido,
   type EstadoCierre,
 } from "@/lib/dominio/quirofano/cierre";
-import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
+import { fallaDeAccionCallada, siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { RUTA_QUIROFANO } from "@/lib/navegacion/bloques";
 import {
   buscarCie9Cierre,
@@ -53,6 +52,17 @@ import {
   noRealizadaAccion,
   type ResultadoCerrar,
 } from "@/lib/servidor/quirofano/cierre";
+import { CapturaMaterialUsado } from "@/componentes/material";
+import { claveDeEnvio, SIN_CONEXION } from "@/componentes/material/fuentes";
+import {
+  borradorDeUsado,
+  cargaDeUsado,
+  faltaDeUsado,
+  seDijo,
+  type MaterialUsadoVista,
+} from "@/lib/material/usado";
+import { buscarPiezasUsadas, guardarMaterialUsado } from "../../../_material/acciones";
+import { MaterialTrasCerrar } from "./MaterialTrasCerrar";
 import { PreguntasSale } from "./ComoSale";
 import { PreguntaDestino } from "./Destino";
 import { FilasCirugia, TarjetaPlaneada } from "./Planeada";
@@ -72,7 +82,8 @@ import "./cierre.css";
  * Cierre de una cirugía (quirofano-dia.md §3 y §4; maqueta «Cierre por QR»): el mismo formulario
  * para el QR de la hoja, «Cerrar a mano» y el pendiente «sin cierre». Empieza con «¿Se operó?»
  * (el jefe, 16-dic): los tres desenlaces en la misma pantalla. Ya en su día viene en «Sí»; en orden
- * y con el menor número de toques (caso normal: 6; internado, 7: «¿Cómo sale?», 0964). El tipo de
+ * y con el menor número de toques (caso normal: 5; internado, 6: «¿Cómo sale?», 0964). El material
+ * usado se anota aquí si se sabe y se guarda después de cerrar: nunca detiene el cierre. El tipo de
  * herida nunca viene marcado. «No se operó»: se suspendió (se reprograma) o se canceló (ya no se
  * opera) con su causa oficial, en dos toques (grupo y motivo).
  */
@@ -86,6 +97,8 @@ type Fin =
       realizada: string | null;
       /** 1129: cómo quedó el estudio de imagen del resultado (solo internado). */
       resultado: DesenlaceResultado | null;
+      /** Lo anotado del material no se guardó (la cirugía sí quedó cerrada). */
+      errorMaterial: string | null;
     }
   | { tipo: "suspendida" | "cancelada"; causa: string; inherente: boolean };
 
@@ -137,6 +150,7 @@ export function FormularioCierre({
   via,
   ahora,
   nombre,
+  usado: vistaUsado,
 }: {
   c: CierreBd;
   via: "qr" | "mano";
@@ -144,6 +158,8 @@ export function FormularioCierre({
   ahora: number;
   /** Quién llena (queda a su nombre). */
   nombre: string | null;
+  /** Lo pedido y, si el cierre se anuló, lo que ya se había anotado. null: no se pudo leer. */
+  usado: MaterialUsadoVista | null;
 }) {
   const [e, setE] = useState<EstadoCierre>(() =>
     estadoInicial({
@@ -153,11 +169,6 @@ export function FormularioCierre({
       // preguntar, porque la base no lo acepta. Nunca quien captura.
       cirujanoId: c.cirujanos.some((x) => x.id === c.cirujano_id) ? c.cirujano_id : null,
       mayor: c.mayor,
-      material: c.material.map((m) => ({
-        clave: m.clave,
-        descripcion: m.descripcion,
-        cantidad: m.cantidad,
-      })),
       ahora,
       internado: c.internado === true,
       cerrable: c.cerrable,
@@ -185,10 +196,27 @@ export function FormularioCierre({
   const [fin, setFin] = useState<Fin | null>(null);
   const resultado = useResultadoPosquirurgico();
   const clave = useRef<string | null>(null);
+  const [inicialUsado] = useState(() => vistaUsado && borradorDeUsado(vistaUsado));
+  const [borrador, setBorrador] = useState(inicialUsado);
+  const claveUsado = useRef<string | null>(null);
   const cambiar = (f: (x: EstadoCierre) => EstadoCierre) => {
     setError(null);
     setE(f);
   };
+  /** Guarda lo anotado (la misma clave por intento). null: nada que guardar, o ya quedó. */
+  async function guardarUsado(): Promise<string | null> {
+    // Sin tocar nada tras anular el cierre, lo de antes ya está guardado.
+    if (!borrador || !seDijo(borrador) || (vistaUsado?.version && borrador === inicialUsado))
+      return null;
+    claveUsado.current ??= claveDeEnvio();
+    const r = await guardarMaterialUsado(
+      c.cirugia_id,
+      cargaDeUsado(borrador),
+      vistaUsado?.version ?? null,
+      claveUsado.current,
+    ).catch(siFallaLaAccion(SIN_CONEXION));
+    return r.ok ? null : r.error;
+  }
   const lista = faltan(e);
   const falta = e.realizada === null ? "" : textoFaltas(faltanEnCorto(e));
   const marca = (k: string) => intento && lista.includes(k);
@@ -202,6 +230,12 @@ export function FormularioCierre({
         nombre={nombre}
         resultado={resultado}
         alReintentar={(d) => setFin((f) => (f?.tipo === "cerrada" ? { ...f, resultado: d } : f))}
+        guardarMaterial={guardarUsado}
+        alGuardarMaterial={() => {
+          setFin((f) => (f?.tipo === "cerrada" ? { ...f, errorMaterial: null } : f));
+          // Consulta externa: ya guardado, su página enseña además cómo quedó el ingreso.
+          if (e.pideDestino) iniciar(() => router.refresh());
+        }}
       />
     );
 
@@ -233,8 +267,10 @@ export function FormularioCierre({
         setGuardando(false);
         return setError(r ? r.mensaje : "No se pudo guardar. Vuelve a intentarlo.");
       }
+      // 1347: el material usado va después de cerrar y nunca lo deshace.
+      const errorMaterial = await guardarUsado();
       // Consulta externa: la misma página enseña cómo quedó su ingreso y deja cambiarlo.
-      if (e.pideDestino) {
+      if (e.pideDestino && !errorMaterial) {
         window.scrollTo(0, 0);
         return iniciar(() => router.refresh());
       }
@@ -250,6 +286,7 @@ export function FormularioCierre({
             ? conCodigo(e.realizadaCie9.codigo, e.realizadaCie9.texto)
             : null,
         resultado: d,
+        errorMaterial,
       });
     } else {
       const d = datosNoRealizada(e);
@@ -270,6 +307,17 @@ export function FormularioCierre({
     }
   }
 
+  const dicho = !!borrador && seDijo(borrador);
+  const faltaUsado = borrador && (dicho || c.material.length) ? faltaDeUsado(borrador) : [];
+  const resumenUsado = dicho
+    ? borrador.noSeUso
+      ? "No se usó"
+      : faltaUsado.length
+        ? "Falta una medida"
+        : "Anotado"
+    : c.material.length
+      ? "Falta anotarlo"
+      : "No se pidió";
   const grupo = GRUPOS_SUSPENSION.find((g) => g.clave === e.grupo) ?? null;
 
   // Cada pregunta, una vez: el orden cambia en el teléfono tras «Salió como se planeó».
@@ -569,106 +617,24 @@ export function FormularioCierre({
     material: (
       <Pregunta
         titulo="Material usado"
-        nota={e.material.length ? undefined : undefined}
-        pendiente={e.material.length > 0 && !e.material.some((m) => m.usado)}
-        falta={marca("material usado") ? "Falta palomear el material usado." : null}
+        nota={vistaUsado ? "si no lo sabes ahora, se completa después" : undefined}
         id="material"
       >
-        {e.material.length ? (
-          <>
-            <div className="cz-grp">
-              {e.material.map((m, i) => (
-                <div className="cz-mr" key={i}>
-                  <button
-                    type="button"
-                    className="cz-mk"
-                    role="checkbox"
-                    aria-checked={m.usado}
-                    aria-label={`Usé ${m.descripcion}`}
-                    onClick={() =>
-                      cambiar((x) => ({
-                        ...x,
-                        material: x.material.map((y, j) =>
-                          j === i
-                            ? { ...y, usado: !y.usado, cantidad: y.cantidad || y.pedido || 1 }
-                            : y,
-                        ),
-                      }))
-                    }
-                  >
-                    {m.usado ? <Icono nombre="cheque" tamano={16} /> : null}
-                  </button>
-                  <span className="cz-d">
-                    {m.descripcion}
-                    <small>{[m.clave, `pedido ${m.pedido}`].filter(Boolean).join(" · ")}</small>
-                  </span>
-                  <div className="cz-stp cz-chico">
-                    <button
-                      type="button"
-                      aria-label={`${m.descripcion}: uno menos`}
-                      disabled={m.cantidad <= 0}
-                      onClick={() =>
-                        cambiar((x) => ({
-                          ...x,
-                          material: x.material.map((y, j) =>
-                            j === i
-                              ? {
-                                  ...y,
-                                  cantidad: Math.max(0, y.cantidad - 1),
-                                  usado: y.cantidad - 1 > 0,
-                                }
-                              : y,
-                          ),
-                        }))
-                      }
-                    >
-                      −
-                    </button>
-                    <b>{m.cantidad}</b>
-                    <button
-                      type="button"
-                      aria-label={`${m.descripcion}: uno más`}
-                      disabled={m.cantidad >= 999}
-                      onClick={() =>
-                        cambiar((x) => ({
-                          ...x,
-                          material: x.material.map((y, j) =>
-                            j === i ? { ...y, cantidad: y.cantidad + 1, usado: true } : y,
-                          ),
-                        }))
-                      }
-                    >
-                      +
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-            <div className="cz-yn cz-1 mt-2">
-              <button
-                type="button"
-                aria-pressed={todoLoPedido(e)}
-                onClick={() =>
-                  cambiar((x) => ({
-                    ...x,
-                    material: x.material.map((y) => ({
-                      ...y,
-                      usado: true,
-                      cantidad: y.pedido,
-                    })),
-                  }))
-                }
-              >
-                Usé todo lo pedido
-              </button>
-            </div>
-          </>
+        {vistaUsado && borrador ? (
+          <CapturaMaterialUsado
+            vista={vistaUsado}
+            valor={borrador}
+            alCambiar={(b) => {
+              claveUsado.current = null;
+              setBorrador(b);
+            }}
+            piezas={buscarPiezasUsadas}
+            pedidoEscrito={c.material[0]?.descripcion}
+          />
         ) : (
           <div className="cz-grp">
             <div className="cz-set">
-              <span className="cz-k text-texto-secundario">
-                No se pidió material de osteosíntesis.
-              </span>
+              <span className="cz-k text-texto-secundario">Se anota después de cerrar.</span>
             </div>
           </div>
         )}
@@ -739,11 +705,7 @@ export function FormularioCierre({
         >
           <span>
             Salió como se planeó
-            <small>
-              {c.material.length
-                ? "Sin complicaciones y con lo pedido"
-                : "La cirugía planeada, sin complicaciones"}
-            </small>
+            <small>La cirugía planeada, sin complicaciones</small>
           </span>
           {salioComoSePlaneo(e) ? <Icono nombre="cheque" tamano={20} grosor={2.6} /> : null}
         </button>
@@ -810,14 +772,9 @@ export function FormularioCierre({
               },
               {
                 clave: "material",
-                k: "Material",
-                v: !e.material.length
-                  ? "No se pidió"
-                  : todoLoPedido(e)
-                    ? "Como se pidió"
-                    : `${e.material.filter((m) => m.usado).length} de ${e.material.length}`,
+                k: "Material usado",
+                v: resumenUsado,
                 cuerpo: p.material,
-                abierta: marca("material usado"),
               },
               ...(e.pideDestino && c.externa?.sugerido
                 ? [
@@ -1004,9 +961,11 @@ export function FormularioCierre({
             ? `Guardando las fotos del resultado… ${Math.round(resultado.progreso * 100)}%`
             : lista.length && e.realizada !== null
               ? textoFalta(e)
-              : nombre
-                ? `Queda a nombre de ${nombre}`
-                : "Queda a tu nombre"}
+              : e.realizada && faltaUsado.length
+                ? `Se puede guardar: quedará «Falta material usado»: ${faltaUsado.join(", ")}`
+                : nombre
+                  ? `Queda a nombre de ${nombre}`
+                  : "Queda a tu nombre"}
         </small>
       </footer>
     </div>
@@ -1020,7 +979,11 @@ function Terminado({
   nombre,
   resultado,
   alReintentar,
+  guardarMaterial,
+  alGuardarMaterial,
 }: {
+  guardarMaterial: () => Promise<string | null>;
+  alGuardarMaterial: () => void;
   c: CierreBd;
   fin: Fin;
   via: "qr" | "mano";
@@ -1062,9 +1025,6 @@ function Terminado({
             ]
           : []),
         ...(fin.resultado ? [renglonResultado(fin.resultado)] : []),
-        ...(fin.r.material
-          ? [{ icono: "cheque" as const, texto: `Material registrado: ${fin.r.material}` }]
-          : []),
         ...(fin.r.tardio
           ? [{ icono: "cheque" as const, texto: "Queda marcada como captura tardía" }]
           : []),
@@ -1148,6 +1108,17 @@ function Terminado({
           alTerminar={alReintentar}
           cirugiaId={c.cirugia_id}
         />
+      ) : null}
+      {ok ? (
+        <div className="mt-3">
+          <MaterialTrasCerrar
+            cirugiaId={c.cirugia_id}
+            pedidoEscrito={c.material[0]?.descripcion}
+            error={fin.errorMaterial}
+            reintentar={guardarMaterial}
+            alSeguir={alGuardarMaterial}
+          />
+        </div>
       ) : null}
       <div className="mt-5 grid">
         <EnlaceTransicion

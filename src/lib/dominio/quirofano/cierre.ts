@@ -7,8 +7,8 @@
  * pantalla): Sí, o «No se operó» → se suspendió o se canceló, con su causa oficial. Cuando ya es su
  * día viene en «Sí» (el caso común; la herida, en cambio, nunca viene marcada).
  *
- * Caso normal en 6 toques: Sí (la planeada) · No (complicaciones) · 200 ml · tipo de herida · Usé
- * todo lo pedido · Guardar. Horas, quién operó (el programado; si no hay, se pide: 1241, y nunca se
+ * Caso normal en 5 toques: Sí (la planeada) · No (complicaciones) · 200 ml · tipo de herida ·
+ * Guardar. El material usado se anota aparte (`src/lib/material/usado.ts`) y nunca detiene el cierre. Horas, quién operó (el programado; si no hay, se pide: 1241, y nunca se
  * propone a quien captura) y cirugía mayor ya vienen puestos; el tipo de herida
  * NUNCA viene marcado (Ángel, 10-dic: «que el médico elija»). El paciente internado dice además
  * «¿Cómo sale?» (el jefe, 15-dic: lo decide quien operó, no Piso; 0964): un toque más, y en
@@ -79,15 +79,6 @@ export const AYUDA_CIRUJANO =
 /** Paso de las horas de entrada y salida (minutos). */
 export const PASO_MINUTOS = 5;
 
-export interface RenglonMaterial {
-  clave: string | null;
-  descripcion: string;
-  /** Lo que se pidió. */
-  pedido: number;
-  cantidad: number;
-  usado: boolean;
-}
-
 export interface EstadoCierre {
   realizada: boolean | null;
   planeada: boolean | null;
@@ -104,7 +95,6 @@ export interface EstadoCierre {
   cirujanoId: string | null;
   mayor: boolean;
   herida: Herida | null;
-  material: RenglonMaterial[];
   /** Internado (estancia viva): pregunta «¿Cómo sale?». */
   internado: boolean;
   sale: SaleOperado | null;
@@ -130,7 +120,6 @@ export interface InicioCierre {
   fin: string | null;
   cirujanoId: string | null;
   mayor: boolean;
-  material: readonly { clave: string | null; descripcion: string; cantidad: number }[];
   ahora: number;
   internado?: boolean;
   /** Ya es su día (se puede cerrar): «¿Se operó?» viene en «Sí». */
@@ -163,13 +152,6 @@ export function estadoInicial(d: InicioCierre): EstadoCierre {
     cirujanoId: d.cirujanoId,
     mayor: d.mayor,
     herida: null,
-    material: d.material.map((m) => ({
-      clave: m.clave,
-      descripcion: m.descripcion,
-      pedido: m.cantidad,
-      cantidad: m.cantidad,
-      usado: false,
-    })),
     internado: d.internado === true,
     sale: null,
     razon: null,
@@ -194,10 +176,6 @@ export function sangradoMl(e: EstadoCierre): number | null {
   return Number.isInteger(n) && n >= 0 && n <= 20000 && e.sangradoOtro.trim() !== "" ? n : null;
 }
 
-/** «Usé todo lo pedido»: palomeado y con la cantidad pedida. */
-export const todoLoPedido = (e: EstadoCierre) =>
-  e.material.length > 0 && e.material.every((m) => m.usado && m.cantidad === m.pedido);
-
 /**
  * Si no fue la planeada, el complemento de lo que se hizo es obligatorio (1136: es lo que se ve);
  * con «sí, fue la planeada» no se vuelve a capturar nada.
@@ -209,9 +187,10 @@ export function errorComplementoRealizada(e: EstadoCierre): string | null {
 
 /**
  * «Salió como se planeó» (maqueta de celular aprobada por Ángel, 23-dic): un toque contesta lo normal
- * (se operó, la planeada, sin complicaciones y todo el material pedido). El sangrado y el tipo de
- * herida NUNCA se llenan («Limpia» de fábrica está descartado), ni quién operó ni a dónde va: lo que
- * no esté se sigue pidiendo. Lo ya contestado a mano de esas cosas se respeta.
+ * (se operó, la planeada y sin complicaciones). El material usado se anota aparte, con sus medidas, y
+ * no detiene el cierre (Ángel, 22-dic). El sangrado y el tipo de herida NUNCA se llenan («Limpia» de
+ * fábrica está descartado), ni quién operó ni a dónde va: lo que no esté se sigue pidiendo. Lo ya
+ * contestado a mano de esas cosas se respeta.
  */
 export function conLoPlaneado(e: EstadoCierre): EstadoCierre {
   return {
@@ -221,16 +200,12 @@ export function conLoPlaneado(e: EstadoCierre): EstadoCierre {
     realizadaCie9: null,
     complicaciones: false,
     complicacionesTexto: "",
-    material: e.material.map((m) => ({ ...m, usado: true, cantidad: m.pedido })),
   };
 }
 
 /** ¿Lo contestado es justo «como se planeó»? (Deja de serlo si algo se cambia.) */
 export const salioComoSePlaneo = (e: EstadoCierre): boolean =>
-  e.realizada === true &&
-  e.planeada === true &&
-  e.complicaciones === false &&
-  (e.material.length === 0 || todoLoPedido(e));
+  e.realizada === true && e.planeada === true && e.complicaciones === false;
 
 /** Lo que falta para guardar, en el orden del formulario (texto llano). */
 export function faltan(e: EstadoCierre): string[] {
@@ -247,8 +222,6 @@ export function faltan(e: EstadoCierre): string[] {
     if (e.salida <= e.entrada) f.push("horas");
     if (!e.cirujanoId) f.push("quién operó");
     if (e.herida === null) f.push("tipo de herida");
-    if (e.material.length && !e.material.some((m) => m.usado && m.cantidad > 0))
-      f.push("material usado");
     if (e.internado) {
       const s = faltaSale(e);
       if (s) f.push(s);
@@ -294,8 +267,6 @@ export function nombreDeLoQueFalta(
       return "Quién operó";
     case "tipo de herida":
       return "Tipo de herida";
-    case "material usado":
-      return "Material usado";
     case "cómo sale":
       return "¿Cómo sale?";
     case "por qué sigue en evolución":
@@ -325,8 +296,6 @@ export function preguntaDe(k: string, e: Pick<EstadoCierre, "tipo" | "grupo">): 
       return "cirujano";
     case "tipo de herida":
       return "herida";
-    case "material usado":
-      return "material";
     case "cómo sale":
       return "sale";
     case "por qué sigue en evolución":
@@ -458,14 +427,8 @@ export function datosCierre(e: EstadoCierre) {
     cirujano_id: e.cirujanoId,
     mayor: e.mayor,
     herida: e.herida,
-    material: e.material
-      .filter((m) => m.usado && m.cantidad > 0)
-      .map((m) => ({
-        clave: m.clave,
-        descripcion: m.descripcion,
-        cantidad: m.cantidad,
-        de_solicitud: true,
-      })),
+    // Lo usado se guarda después de cerrar, con sus medidas (1345 y 1347).
+    material: [],
     ...(e.internado
       ? {
           sale: e.sale,
