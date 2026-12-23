@@ -113,7 +113,7 @@ describe("formulario de cierre", () => {
       "material usado",
     ]);
     expect(faltan({ ...e, salida: e.entrada })).toEqual(["horas"]);
-    // 1250: quién operó es obligatorio; suspender o cancelar no lo pide.
+    // 1241: quién operó es obligatorio; suspender o cancelar no lo pide.
     expect(faltan({ ...e, cirujanoId: null })).toEqual(["quién operó"]);
     expect(textoFalta({ ...e, cirujanoId: null })).toBe("Falta: Quién operó");
     expect(

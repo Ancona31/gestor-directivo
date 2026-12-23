@@ -125,7 +125,7 @@ language sql stable as $$
     'fue_la_planeada', true, 'complicaciones', false, 'sangrado_ml', sangrado,
     'entrada', now() - interval '3 hours', 'salida', now() - interval '1 hour', 'mayor', true,
     'herida', herida, 'material', material, 'sale', sale,
-    -- 1250: quién operó es obligatorio (aquí no hay cirujano programado).
+    -- 1241: quién operó es obligatorio (aquí no hay cirujano programado).
     'cirujano_id', pg_temp.u('c5')))
 $$;
 create or replace function pg_temp.hash(token text) returns bytea

@@ -426,7 +426,7 @@ test.describe("cierre en el teléfono (390)", () => {
     });
 
   /**
-   * 1250: quién operó es obligatorio. Sin cirujano programado (o si el programado ya se dio de baja)
+   * 1241: quién operó es obligatorio. Sin cirujano programado (o si el programado ya se dio de baja)
    * se pide con la lista ya abierta, sin proponer a quien captura; suspender no lo pide.
    */
   for (const caso of ["sin programado", "programado dado de baja"] as const)

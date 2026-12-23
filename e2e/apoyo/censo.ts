@@ -128,7 +128,9 @@ export async function prepararCirugia(s: ServicioCenso) {
         diagnostico_texto: "Fractura de cuello femoral izquierdo",
         procedimiento_realizado_texto: "Hemiartroplastia de cadera izquierda",
         cerrada_en: new Date(ahora - 3_600_000).toISOString(),
-        cerrada_por: s.medicos[2].id,
+        // Quien operó (1240): de aquí sale el tratante del posquirúrgico, no de quien cerró.
+        cirujano_id: s.medicos[2].id,
+        cerrada_por: s.medicos[0].id,
         entrada_quirofano: new Date(ahora - 3 * 3_600_000).toISOString(),
         salida_quirofano: new Date(ahora - 3_600_000).toISOString(),
         sangrado_ml: 420,
