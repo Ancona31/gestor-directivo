@@ -359,3 +359,17 @@ hora de cierre ni liberación de tiempo no usado.
   tamaño seguro de amplitud para que salga bien el texto, y en dado caso que se pase de eso, debe de
   haber un scroll lateral. No quiero barras de scroll visibles: la barra únicamente aparece cuando
   se mueve hacia lateral y desaparece cuando se termina de scrollear.»
+
+## 19. Programación oficial (22 de diciembre)
+
+- [Ángel, 22-dic] «la programación oficial… regularmente esa se imprime por día, pero también se podría
+  imprimir por semana, la programación oficial del día siguiente regularmente se libera a las 2 pm… la
+  programación de la jornada acumulada sale el viernes a las 2 a 3 pm y esta programación incluye
+  sábado, domingo y lunes».
+- [Ángel, 22-dic] Aprobó la maqueta «Programación oficial» (pantalla y los dos PDF: un día y jornada
+  acumulada).
+- [Claude, aceptado con la maqueta] Copia inmutable por día y versión; «Sacar versión 2» solo del día
+  que cambió, con lo cambiado marcado para que se entienda en blanco y negro; anestesiólogo opcional
+  por sala y turno que no crea versión; aviso a las 14:00 dentro de la app; lo que falta se señala y no
+  bloquea; con festivos, el último día hábil libera hasta el siguiente hábil incluido.
+- [Descartado] «Publicar día» en Mi servicio: liberar deja publicado el día de todos los servicios.

@@ -146,9 +146,7 @@ servicio de apoyo ve solo los suyos.
 - Bandeja «Por autorizar» (panel derecho; en el teléfono del moderador, su pestaña): Autorizar / No
   autorizar con motivo de un toque. Avisos dentro de la app al moderador y al jefe cuando se resuelve
   (Telegram pausado).
-- **Programación oficial** (solo moderadores): PDF por día, sala y turno con horario, servicio,
-  paciente, código + complemento, cirujano y tiempo de sala; «Última impresión… · N cambios autorizados
-  desde entonces»; sin cambios se reimprime la misma.
+- **Programación oficial** (solo moderadores): §11.
 - **Acta** (solo moderadores la imprimen): asistentes con cómo se registraron, revisión de compromisos,
   cirugías por servicio, la semana como quedó, cesiones, desacuerdos, compromisos nuevos, lo que quedó
   fuera y firmas (en papel).
@@ -185,10 +183,48 @@ Va por bloques, con el mismo cálculo, y solo con las salas propias del servicio
    pendiente de Piso no se leen para esto.
 9. Encimado entre turnos por un forzado del moderador: la base lo rechaza.
 10. Días fuera del rango del ciclo: se ven, no se apartan.
-11. «No autorizar» con motivo opcional de un toque; reimpresión sin cambios no cuenta como nueva.
+11. «No autorizar» con motivo opcional de un toque.
 12. Abreviaturas con minúsculas (TyO): `^[A-Z][A-Za-z]{1,3}$`, únicas sin distinguir mayúsculas; las
     de fábrica son TyO y GyO (1185), también en Ajustes de quirófano.
 13. El enlace público se conserva y muestra lo confirmado.
 14. El moderador en el teléfono: «Lo mío», «Por autorizar» (bandeja, avisos, acta y oficial) y
     «Espacios»; la junta (pasos, presentes, compromisos) se lleva en pantalla grande.
 15. Mover no exige protocolo (apartar sí). Lo de «ofrecer huecos» caducó: ver «Mi servicio» §3.
+
+## 11. Programación oficial (22-dic-2026)
+
+Aprobada por Ángel sobre la maqueta «Programación oficial» (22-dic). Pantalla propia de la mesa
+(`…/oficial`), solo moderadores. Base 1252–1255; `src/componentes/quirofano/mesa/oficial/`.
+
+- **Cuándo se libera.** De lunes a jueves, a las 14:00, el día siguiente; el viernes a las 14:00, el
+  sábado, el domingo y el lunes en un paquete (jornada acumulada). Con festivos (los de la unidad), el
+  último día hábil libera todo hasta el siguiente día hábil, incluido. La hora es la de la unidad.
+  Antes solo se imprime borrador. Lo que no se liberó a tiempo se puede liberar después (el sábado, o
+  el mismo día); un día que ya pasó, no.
+- **Quién y cómo.** «Liberar e imprimir», un toque de un moderador; nunca se libera sola. A las 14:00
+  sale un aviso arriba de la mesa (los avisos de la mesa, dentro de la app; ni Telegram ni correo),
+  solo si hay cirugías por liberar; «×» lo quita por ese día.
+- **Lo que falta** (cirujano, CIE-10, CIE-9, diagnóstico, procedimiento, cama, afiliación, agregado,
+  edad, sexo) se señala y no bloquea; en la hoja va en blanco. «Cama o externo» de un servicio sin
+  Argus se completa ahí mismo.
+- **Copia y versiones.** Al liberar se guarda una copia inmutable de cada día: contenido, versión,
+  hora y quién. Los cambios se detectan comparando contra esa copia: sala, turno, hora, servicio,
+  cirujano, diagnóstico, procedimiento, procedencia y datos del paciente (la edad no), también en
+  salas propias. «Sacar versión 2» es solo del día que cambió y marca cada cambio con marco grueso y
+  franja negra: «CAMBIÓ» (antes y ahora), «NUEVA» o «YA NO VA» (tachada). Reimprimir una versión saca
+  lo mismo.
+- **Anestesiólogo**: opcional, por sala y turno, ajustable en una sola cirugía, con los nombres ya
+  usados o escribiendo otro, antes o después de liberar. No crea versión: sale en la siguiente
+  impresión. Una versión ya sustituida se reimprime con los que tenía.
+- **Imprimir**: un día, la jornada acumulada o la semana; cada día en hoja nueva; lo no liberado dice
+  «BORRADOR».
+- **La hoja**: carta horizontal, nada bajo 8 pt, encabezado y columnas en cada hoja, «Hoja 1 de 3», una
+  cirugía no se parte. Hora, procedencia, paciente (afiliación y agregado), edad, sexo, diagnóstico y
+  procedimiento (código y complemento, nunca el nombre del catálogo), servicio, cirujano y
+  anestesiólogo, por sala y turno. Todos los servicios, salas de la colegiada y propias. Sin
+  urgencias.
+- **Mi servicio ya no publica.** Liberar deja publicado el día de todos los servicios, y de ahí siguen
+  saliendo «Cambió después de publicar» y las reimpresiones. Las hojas quirúrgicas con QR y la hoja
+  del día se imprimen igual que antes, también antes de liberar.
+- **«Cama o externo»** en el formulario corto de los servicios sin Argus; en los que usan Argus se toma
+  de Piso (la cama) o de consulta externa («Externo»).

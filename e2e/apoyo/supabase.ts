@@ -589,3 +589,12 @@ export function ipDePrueba(): string {
   const [a, b] = [randomBytes(2).toString("hex"), randomBytes(2).toString("hex")];
   return `2001:${a}:${b}::1`;
 }
+
+/**
+ * Publica el día de todos los servicios de la unidad, como hace la base al liberar la programación
+ * oficial (1254); nadie publica a mano desde 1255.
+ */
+export function publicarAlLiberar(servicioId: string, fecha: string) {
+  psql(`select app.oficial_publicar_servicios(
+          (select unidad_id from public.servicios where id = '${servicioId}'), '${fecha}', null)`);
+}

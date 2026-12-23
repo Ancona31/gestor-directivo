@@ -44,8 +44,9 @@
 
 ## 4. Día de quirófano
 
-Publicar (un día o mañana), hoja del día y hojas quirúrgicas desde el Día. Lo que cambia después de
-publicar se dice ahí, con «Reimprimir su hoja» y «Publicar cambios».
+Hoja del día y hojas quirúrgicas desde el Día. Aquí no se publica (22-dic): el día queda publicado al
+liberar la programación oficial (`quirofano-colegiada-mesa.md` §11). Lo que cambia después se dice ahí,
+con «Reimprimir su hoja».
 
 ## 5. Lo que ya existía (conversión, 1200 y 1230)
 
