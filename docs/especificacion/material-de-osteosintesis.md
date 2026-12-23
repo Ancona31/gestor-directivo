@@ -141,7 +141,8 @@ excluye queda marcada «excluida» y un contrato vivo puede seguir usándola.
   medidas o cantidades vuelve a «Solicitado».
 - **Cambia el día:** vuelve a «Solicitado». **Cambia la hora, el turno o la sala:** sigue confirmado,
   con aviso. **El mismo día** no se pide confirmación: vale el papel.
-- **Vale:** uno por paciente, con sus opciones en orden y su folio; se abre solo al pedir. Lo que no
+- **Vale:** uno por paciente, con sus opciones en orden y su folio propio, con prefijo para no
+  confundirlo con el vale de Piso («M-000005»); se abre solo al pedir y queda anotado si se imprimió. Lo que no
   lleva número sale en blanco para llenarse a mano.
 - **Lo consumido es fino** (Administrativo): pieza por pieza, con su medida y cuántas, escogida del
   catálogo y no escrita, para que clave y descripción vayan siempre juntas. Se dice qué opción se

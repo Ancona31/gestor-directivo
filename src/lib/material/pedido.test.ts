@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   agregarPieza,
@@ -18,6 +19,7 @@ import {
   sinContratoDe,
   sugerenciasDePieza,
   sugeridosPara,
+  sugeridosPorDiagnostico,
   textoDePedido,
   valeDe,
 } from "./pedido";
@@ -252,5 +254,37 @@ describe("elegir sistema", () => {
     ]);
     expect(sugeridosPara(L, null)).toEqual([]);
     expect(buscarEnSistemas(L, "SUPRACONDILEA").map((s) => s.id)).toEqual(["a"]);
+  });
+  it("sin código de operación, por el diagnóstico (con los sistemas de fábrica)", () => {
+    const sql = readFileSync("supabase/migrations/1272_material_sistemas_datos.sql", "utf8");
+    const fabrica = [
+      ...sql.matchAll(/^ {6}\('([^']+)', '([^']+)', '([^']*)', (?:true|false)\)/gm),
+    ].map(([, nombre, region, para]) => f(nombre, nombre, para, { region, cie9Prefijos: [] }));
+    expect(fabrica.length).toBe(141);
+    const primeros = (dx: string) =>
+      sugeridosPorDiagnostico(fabrica, dx)
+        .slice(0, 4)
+        .map((s) => s.nombre);
+    expect(primeros("Fractura transtrocantérica izquierda")[0]).toBe("DHS");
+    expect(primeros("Fractura de cuello femoral derecho")).toContain(
+      "Cuello femoral canulados 7.0",
+    );
+    expect(primeros("Fractura de diáfisis femoral izquierda")[0]).toBe(
+      "Clavo de fémur anterógrado",
+    );
+    expect(primeros("FRACTURA DE LA EPIFISIS INFERIOR DEL RADIO")[0]).toBe(
+      "Radio distal placa volar",
+    );
+    expect(primeros("Fractura de peroné distal, Weber B")).toContain("Tobillo tercio de tubo");
+    // Lo que no dice dónde no sugiere nada.
+    for (const dx of [
+      "",
+      "Fractura expuesta, tercio medio",
+      "Fractura de C6 estable, con collarín",
+    ])
+      expect(primeros(dx), dx).toEqual([]);
+    expect(sugeridosPorDiagnostico(L, "Fractura transtrocantérica").map((s) => s.id)).toEqual([
+      "b",
+    ]);
   });
 });

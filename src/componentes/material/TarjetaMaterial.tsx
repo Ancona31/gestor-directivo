@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { HojaImprimirPDF } from "@/componentes/impresion/HojaImprimirPDF";
 import { Boton, Icono, Modal } from "@/componentes/ui";
 import {
+  folioDeVale,
   notaDePedido,
   sinContratoDe,
   textoDePedido,
@@ -14,6 +14,7 @@ import {
 } from "@/lib/material/pedido";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { InsigniaMaterial } from "./InsigniaMaterial";
+import { ValeDeMaterial } from "./ValeDeMaterial";
 import { SIN_CONEXION, type MarcarOpcion } from "./fuentes";
 import "./material.css";
 
@@ -23,12 +24,14 @@ export interface PropsTarjetaMaterial {
   paciente: string;
   /** Pedir o cambiar (abre el panel). Sin esto, la tarjeta es de solo lectura. */
   alPedir?: () => void;
-  /** «No requiere», cuando nadie ha contestado (lo guarda quien la usa). */
+  /** «No requiere», mientras no haya pedido (lo guarda quien la usa). */
   alNoRequerir?: () => void;
   /** Jefatura: confirmar a mano. */
   alMarcar?: MarcarOpcion;
   /** El PDF del vale (`rutaDelVale`). Sin esto no se imprime. */
   rutaVale?: string;
+  /** El vale salió a imprimir. */
+  alImprimirVale?: () => void;
 }
 
 /** Dónde vive el vale de una cirugía o de un paciente. */
@@ -55,6 +58,7 @@ export function TarjetaMaterial({
   alNoRequerir,
   alMarcar,
   rutaVale,
+  alImprimirVale,
 }: PropsTarjetaMaterial) {
   const [viendo, setViendo] = useState(false);
   const [marcando, setMarcando] = useState(false);
@@ -93,7 +97,23 @@ export function TarjetaMaterial({
                 >
                   <Icono nombre="lista" tamano={19} />
                 </button>
-                {rutaVale ? <ImprimirVale ruta={rutaVale} paciente={paciente} /> : null}
+                {rutaVale ? (
+                  <ValeDeMaterial
+                    ruta={rutaVale}
+                    paciente={paciente}
+                    alImprimir={alImprimirVale}
+                    disparador={
+                      <button
+                        type="button"
+                        className="mto-icono"
+                        aria-label="Imprimir el vale"
+                        title="Imprimir el vale"
+                      >
+                        <Icono nombre="imprimir" tamano={19} />
+                      </button>
+                    }
+                  />
+                ) : null}
                 {pedir ? (
                   <button
                     type="button"
@@ -112,6 +132,11 @@ export function TarjetaMaterial({
                   <Boton tamano="compacto" variante="gris" onClick={alNoRequerir}>
                     No requiere
                   </Boton>
+                ) : p.estado === "falta_pedir" && p.abierto && alNoRequerir ? (
+                  // Se contestó «Sí» por error: la salida, sin competir con «Pedir material».
+                  <button type="button" className="mto-plano" onClick={alNoRequerir}>
+                    No requiere
+                  </button>
                 ) : null}
                 {pedir ? (
                   <Boton
@@ -176,31 +201,6 @@ export function TarjetaMaterial({
         />
       ) : null}
     </div>
-  );
-}
-
-function ImprimirVale({ ruta, paciente }: { ruta: string; paciente: string }) {
-  return (
-    <HojaImprimirPDF
-      ruta={ruta}
-      titulo="Vale de material"
-      descripcion={`${paciente}. Uno por paciente, con sus opciones en orden.`}
-      orientacion="vertical"
-      sujeto="El vale"
-      tituloVista="Vale de material"
-      archivo="vale-material.pdf"
-      errorGenerico="No se pudo generar el vale. Vuelve a intentarlo."
-      disparador={
-        <button
-          type="button"
-          className="mto-icono"
-          aria-label="Imprimir el vale"
-          title="Imprimir el vale"
-        >
-          <Icono nombre="imprimir" tamano={19} />
-        </button>
-      }
-    />
   );
 }
 
@@ -358,6 +358,11 @@ export function VerPedido({
           </>
         ) : null}
         {p.solicitadaPor ? <p className="mto-mini mt-3!">Lo pidió {p.solicitadaPor}</p> : null}
+        {p.folio ? (
+          <p className="mto-mini">
+            Vale {folioDeVale(p.folio)}, {p.impreso ? "impreso" : "sin imprimir"}
+          </p>
+        ) : null}
       </div>
     </Modal>
   );

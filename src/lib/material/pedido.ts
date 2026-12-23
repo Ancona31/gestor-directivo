@@ -93,6 +93,8 @@ export interface PedidoMaterial {
   /** Se pidió escrito (vale de Piso o antes del panel): solo se sabe su nombre. */
   enTexto: boolean;
   folio: number | null;
+  /** El vale ya se imprimió. */
+  impreso: boolean;
   observaciones: string | null;
   dia: string | null;
   diaAntes: string | null;
@@ -152,6 +154,7 @@ export function pedidoDe(v: unknown): PedidoMaterial {
     solicitadaPor: textoONulo(p.solicitada_por),
     enTexto: p.en_texto === true,
     folio: numeroONulo(p.folio),
+    impreso: textoONulo(p.impreso_en) !== null,
     observaciones: textoONulo(p.observaciones),
     dia: textoONulo(p.dia),
     diaAntes: textoONulo(p.dia_antes),
@@ -556,6 +559,74 @@ export function sugeridosPara(
     .map((x) => x.s);
 }
 
+/** Palabras que no dicen de qué hueso se trata: solo desempatan. */
+const SIN_LUGAR = new Set(
+  (
+    "fractura fracturas luxacion lesion trauma expuesta cerrada abierta conminuta transversa inestable " +
+    "derecha derecho izquierda izquierdo bilateral lateral medial anterior posterior superior inferior " +
+    "proximal distal diafisis diafisaria metafisaria epifisis tercio medio extremo hueso huesos parte partes " +
+    "trazo requiere estable compresion " +
+    "osteosintesis reduccion fijacion fijador externo rafi placa placas clavo clavos tornillo tornillos " +
+    "canulado canulados clavillo clavillos alambre banda tension cerclaje bloqueo bloqueada expansivo " +
+    "protesis artrosis artritis artrodesis retiro material operado postoperado control danos"
+  ).split(" "),
+);
+const VACIAS = new Set(
+  "del las los una uno con sin por para que otra otro otras otros mas esta este".split(" "),
+);
+const palabrasDe = (t: string): string[] => [
+  ...new Set(
+    comparable(t)
+      // Como lo dicen el catálogo de diagnósticos y las notas, a como lo dicen los sistemas.
+      .replace(/\bfemoral/g, "femur")
+      .replace(/\bhumeral/g, "humero")
+      .replace(/\b(epifisis|extremo|extremidad|parte) inferior\b/g, "distal")
+      .replace(/\b(epifisis|extremo|extremidad|parte) superior\b/g, "proximal")
+      .replace(/\bperone distal\b/g, "perone distal maleolo")
+      .split(/[^a-z0-9]+/)
+      .filter((w) => w.length > 2 && !/^\d/.test(w) && !VACIAS.has(w)),
+  ),
+];
+/** Llevan prefijo: «transtrocantérica» e «intertrocantérica», «bimaleolar» y «maléolo». */
+const RAICES = ["trocanter", "maleol", "condil"];
+/** «tibia» y «tibial», «clavícula» y «clavicular»: la misma raíz. */
+const mismaRaiz = (a: string, b: string): boolean => {
+  if (a === b || RAICES.some((r) => a.includes(r) && b.includes(r))) return true;
+  const [corta, larga] = a.length < b.length ? [a, b] : [b, a];
+  return corta.length > 4 && larga.startsWith(corta.slice(0, 6));
+};
+
+/**
+ * Sin código de operación (lo común en Piso): los sistemas cuyo hueso o uso («para», región o nombre)
+ * nombra el diagnóstico, primero los que más se le parecen. Un diagnóstico que no dice dónde no
+ * sugiere nada.
+ */
+export function sugeridosPorDiagnostico(
+  sistemas: readonly FilaSistema[],
+  contexto: string,
+): FilaSistema[] {
+  const palabras = palabrasDe(contexto);
+  if (palabras.every((w) => SIN_LUGAR.has(w))) return [];
+  return sistemas
+    .filter((s) => s.activo)
+    .map((s, i) => {
+      const cuantas = (t: string, valen: string[]) => {
+        const suyas = palabrasDe(t);
+        return valen.filter((w) => suyas.some((x) => mismaRaiz(w, x))).length;
+      };
+      const uso = `${s.para ?? ""} ${s.region}`;
+      const lugares = palabras.filter(
+        (w) =>
+          !SIN_LUGAR.has(w) && palabrasDe(uso).some((x) => !SIN_LUGAR.has(x) && mismaRaiz(w, x)),
+      ).length;
+      const n = lugares + cuantas(s.region, palabras) + cuantas(`${s.nombre} ${uso}`, palabras);
+      return { s, i, lugares, n };
+    })
+    .filter((x) => x.lugares > 0)
+    .sort((a, b) => b.n - a.n || a.i - b.i)
+    .map((x) => x.s);
+}
+
 /** Busca en lo que ya se tiene (nombre, para qué y región), sin acentos. */
 export function buscarEnSistemas(sistemas: readonly FilaSistema[], q: string): FilaSistema[] {
   const palabras = comparable(q).split(/\s+/).filter(Boolean);
@@ -567,6 +638,9 @@ export function buscarEnSistemas(sistemas: readonly FilaSistema[], q: string): F
 }
 
 // ── El vale ──────────────────────────────────────────────────────────────────────────────────────
+/** «M-000005»: con su letra no se confunde con el vale de Piso, que lleva su propia cuenta. */
+export const folioDeVale = (folio: number): string => `M-${String(folio).padStart(6, "0")}`;
+
 /** app.vale_material: lo que lleva el papel. */
 export interface ValeMaterial {
   folio: number;

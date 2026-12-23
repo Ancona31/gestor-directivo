@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { Icono } from "@/componentes/ui";
 import type { QuienTrae } from "@/lib/datos/material/pedido";
-import { buscarEnSistemas, sugeridosPara } from "@/lib/material/pedido";
+import { buscarEnSistemas, sugeridosPara, sugeridosPorDiagnostico } from "@/lib/material/pedido";
 import { agruparPorRegion, nombreDeRegion, type FilaSistema } from "@/lib/material/sistemas";
 import { CampoBuscar, useBusqueda } from "./Buscador";
 import type { FuentesDePedir } from "./fuentes";
@@ -11,7 +11,8 @@ import type { FuentesDePedir } from "./fuentes";
 const A_LA_VISTA = 4;
 
 /**
- * Elegir el sistema de una opción: primero los de la operación (CIE-9), luego por nombre, por pieza,
+ * Elegir el sistema de una opción: primero los de la operación (CIE-9) o, sin ella, los del
+ * diagnóstico; luego por nombre, por pieza,
  * por clave o por región; al final, «Material a medida».
  */
 export function ElegirSistema({
@@ -50,7 +51,12 @@ export function ElegirSistema({
     () => (sistemas ?? []).filter((s) => !yaElegidos.has(s.id)),
     [sistemas, yaElegidos],
   );
-  const sugeridos = useMemo(() => sugeridosPara(libres, cie9, contexto), [libres, cie9, contexto]);
+  const { sugeridos, titulo } = useMemo(() => {
+    const deOperacion = sugeridosPara(libres, cie9, contexto);
+    return deOperacion.length
+      ? { sugeridos: deOperacion, titulo: `Para esta operación · ${cie9}` }
+      : { sugeridos: sugeridosPorDiagnostico(libres, contexto), titulo: "Para este diagnóstico" };
+  }, [libres, cie9, contexto]);
   const regiones = useMemo(() => agruparPorRegion(libres), [libres]);
   // Lo que ya se tiene sale al instante; lo que se busca por pieza o clave llega de la base.
   const hallados = useMemo(() => {
@@ -107,7 +113,7 @@ export function ElegirSistema({
         </div>
       ) : (
         <>
-          {sugeridos.length ? <p className="mto-mini">Para esta operación · {cie9}</p> : null}
+          {sugeridos.length ? <p className="mto-mini">{titulo}</p> : null}
           <div className="mto-lista">
             {sistemas === null && !error ? <p className="mto-vacio mx-2">Cargando…</p> : null}
             {(todosSug ? sugeridos : sugeridos.slice(0, A_LA_VISTA)).map(fila)}

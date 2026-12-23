@@ -580,6 +580,8 @@ Piso.
 | `pedido_material(p_cirugia, p_estancia)` | El pedido completo con su estado. Empresa solo a jefatura; precios, a nadie. |
 | `estados_material(p_cirugias[], p_estancias[])` | Estado de muchas de una vez: `(cirugia_id, estancia_id, estado, opcion, nombre, sin_confirmar)`. Para listas y programación. |
 | `vale_material(p_cirugia, p_estancia)` | Datos del vale. |
+| `fn_marcar_vale_impreso(p_cirugia, p_estancia)` (1291) | El vale salió a imprimir: `impreso_en` e `impreso_por` del pedido, y «, impreso» en la nota del pendiente de Piso. |
+| `fn_material_no_requiere(p_estancia)` (1292) | «No requiere», aunque antes se haya contestado «Sí»; quita su pendiente. Solo sin pedido. |
 | `fn_marcar_opcion_material(p_opcion, p_estado, p_version)` | Jefatura, a mano: `confirmada`, `sin_existencia` o `pendiente` (quita la marca). |
 | `fn_marcar_material(…)` | La de siempre, misma firma; con pedido del panel mueve sus opciones. |
 | `pedidos_que_cambian(p_accion, p_datos)` | Jefatura. Aplica en seco (`excel`, `contrato` o `grupos`) y dice qué pedidos cambian. No guarda nada. |
@@ -589,7 +591,7 @@ Piso.
 | `material_usado_de(p_cirugia)` · `fn_guardar_material_usado(p_cirugia, p_datos, p_version, p_clave)` | Lo usado. `p_datos`: `{opcion_id, no_se_uso, renglones: [{clave, medida, medidas: [{valor, cantidad}], cantidad}]}`. Contrato, empresa y precio se congelan en `material_usado_costos` (solo jefatura). |
 | `material_usado_pendiente()` | A quién le falta y qué, exactamente. |
 
-Estados: `sin_pedir`, `solicitado`, `confirmado`, `sin_existencia`, `no_requiere` y `por_contestar`.
+Estados: `falta_pedir`, `solicitado`, `confirmado`, `sin_existencia`, `no_requiere` y `sin_contestar`.
 `sin_confirmar`: es para hoy y nadie alcanzó a confirmar.
 
 **Cambios.** Otro día, o un contrato que cambia el proveedor de sus claves: lo confirmado vuelve a
@@ -603,15 +605,16 @@ lecturas en `@/lib/datos/material/{pedido,usado}` (`(cliente, datos) → Salida`
 
 | Pieza | Conexión |
 |---|---|
-| Tarjeta + panel + vale en una ficha que se abre en el navegador | `<MaterialDeFicha destino paciente … marca soloLectura estanciaId />` (`_material/MaterialDeFicha`): la lee sola; con `estanciaId` ofrece «No requiere». |
+| Tarjeta + panel + vale en una ficha que se abre en el navegador | `<MaterialDeFicha destino paciente … marca soloLectura estanciaId />` (`_material/MaterialDeFicha`): la lee sola; con `estanciaId` ofrece «No requiere» mientras no haya pedido. |
 | Tarjeta + panel + vale en una ficha | `<MaterialDe destino={{cirugiaId} \| {estanciaId}} pedido paciente operacion diagnostico cie9 alCambiar alNoRequerir />` (`_material/MaterialDe`). El `pedido` lo lee la página con `leerPedido(cliente, destino)`. |
 | Solo el panel (consulta externa, urgencias: la cirugía aún no existe) | `<PanelPedirMaterial fuentes={fuentesDePedir(esJefe)} borrador alGuardar alGuardado textoGuardar />`. `alGuardar` no manda nada y `alGuardado(borrador)` lo entrega; al crear la cirugía, `pedirMaterial({cirugiaId}, cargaDePedido(borrador), version, clave)`, con la versión que dé `leerPedido` si ya hay pedido. |
+| Acción secundaria en el pie del panel | `accionExtra={<…/>}` en `MaterialDe`, `MaterialDeFicha`, `MaterialEnCola` o `PanelPedirMaterial`. Por omisión no hay nada. |
 | Insignia | `<InsigniaMaterial estado opcion nombre />`; en bloques chicos, `<MarcaMaterial … />`. Datos: `leerEstados(cliente, {cirugias, estancias})`, una sola consulta por lista. |
 | Requisito de la mesa | `<RequisitoMaterial estado opcion nombre>` dentro de la lista de requisitos (`<ul>`); a la derecha, sus hijos. |
 | Material usado en el cierre | `<CapturaMaterialUsado vista valor alCambiar piezas={buscarPiezasUsadas} />`, controlado: `borradorDeUsado(vista)` para empezar y `cargaDeUsado(b)` para guardar con `guardarMaterialUsado` tras cerrar. No detiene el cierre. |
 | Material usado, después | `<HojaMaterialUsado abierto alCerrar vista fuentes={fuentesDeUsado(cirugiaId)} alGuardado />` |
 | Pendiente «Material usado» | `leerFaltaMaterialUsado(cliente)` y `<InsigniaFaltaUsado />` |
-| Vale | `rutaDelVale(destino)` → `GET /api/material/vale?cirugia=` o `?estancia=` |
+| Vale | `<ValeDeMaterial ruta={rutaDelVale(destino)} paciente disparador alImprimir />`; `alImprimir` llama a `marcarValeImpreso(destino)`. El PDF: `GET /api/material/vale?cirugia=` o `?estancia=` |
 
 Al vaciar pacientes se vacían también estas tablas.
 
@@ -667,3 +670,19 @@ lee lo suyo. `fn_pedir_material_simple` y `fn_marcar_material` siguen, con su ca
 - **«Urgencias de la guardia»:** `leerUrgenciasDeLaGuardia` pega `materialPedido` con UN `leerEstadosPorId`
   para las dos listas; `InsigniaMaterial` y `MaterialEnCola puede="urgencia"`: mientras no haya pedido (o solo
   esté escrito) lo pide cualquiera del servicio; ya pedido, lo cambia solo la jefatura.
+
+### Para conectar en Piso (rama `material-p`, 23-dic; 1291 y 1292)
+
+Las funciones de Piso no cambian: `fn_pedir_material` deja el rastro que ya leen. Prueba:
+`supabase/tests/1291_material_y_piso.sql`.
+
+- **Pendientes:** pedir cierra todos los de material abiertos de la estancia, también el reabierto con
+  «Deshacer» y el que espera «Confirmar que llegó». Si no había ninguno, lo crea ya cerrado: así
+  `material_solicitado_de` contesta que sí.
+- **Folio e impresión:** la nota de cierre dice «Material solicitado · vale M-000005» y, al imprimirlo,
+  «…, impreso». La solicitud de Piso sigue `sin_imprimir`: `impresa` exige una hoja de `formatos_emitidos`,
+  con otro folio y otro formato que el papel que se entregó.
+- **Folio:** `folioDeVale` y `app.material_folio` ponen el prefijo «M-»; el número guardado no cambia.
+- **Vale viejo de Piso:** el panel recibe siempre el pedido y dice «Se había pedido escrito: …».
+- **Sugeridos:** sin CIE-9 (o si ningún sistema lo lleva), `sugeridosPorDiagnostico` compara el diagnóstico
+  con la región y el «para» de cada sistema.
