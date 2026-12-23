@@ -380,3 +380,10 @@ decirle en llano qué se construye, luego la maqueta de todo; no se construye ha
 - [Claude] Se crean en Configuración › Material › Sistemas y, como atajo solo para la jefatura, desde
   el panel de pedir. «Guardar como plantilla» sigue descartado para médicos y residentes. «El jefe»
   incluye a su suplente vigente, como ya estaba aceptado.
+- [Ángel] «Una plantilla para un cerclaje obenque que incluya clavos K 2.0, 1.6 y alambre 2.0 mm por
+  ejemplo, no es un sistema como tal pero son materiales que se usan en conjunto para una cirugía.»
+- [Claude] Consecuencia: la misma clave puede ir varias veces en un sistema y en un pedido con distinta
+  medida (K liso 2.0 y 1.6 son la misma 060.046.1263). Lo construido hoy lo impide (el pedido a medias
+  no admite claves repetidas en la opción): hay que cambiarlo al construir.
+- [Claude] El alambre blando del catálogo (060.046.0315) solo cubre 1.0 a 1.25 mm; no hay de 2.0.
+  Preguntado a Ángel.
