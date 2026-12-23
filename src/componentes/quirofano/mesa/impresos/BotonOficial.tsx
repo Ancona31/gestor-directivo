@@ -1,91 +1,83 @@
 "use client";
 
-import { useState } from "react";
-import { Boton, Icono } from "@/componentes/ui";
-import { estadoImpresion, type EstadoImpresion } from "@/lib/dominio/quirofano/mesa/oficial";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { clasesBoton, Icono } from "@/componentes/ui";
+import {
+  contar,
+  diaMes,
+  rangoDias,
+  situacionOficial,
+  type LecturaOficial,
+} from "@/lib/dominio/quirofano/mesa/oficial";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
-import { leerOficialAccion } from "@/lib/servidor/quirofano/mesa/extemporanea";
+import { leerOficialAccion } from "@/lib/servidor/quirofano/mesa/oficial";
 import { useLectura } from "../autorizar/usar-lectura";
-import { VistaPreviaOficial } from "./VistaPreviaOficial";
 import "./impresos.css";
 
 export interface PropsBotonOficial {
-  /** Lunes de la semana («AAAA-MM-DD»). */
+  /** Lunes de la semana que se ve en la mesa («AAAA-MM-DD»). */
   lunes: string;
-  /**
-   * boton: «Programación oficial» (barra o pie del panel) · tarjeta: con «Última impresión: … · N
-   * cambios autorizados desde entonces» (panel del moderador fuera de la junta).
-   */
+  /** boton: en la barra o el pie del panel · tarjeta: con cómo va lo que toca liberar. */
   variante?: "boton" | "tarjeta";
   /** Texto del botón (p. ej. «Oficial» en el pie del paso 5). */
   texto?: string;
-  /** Solo los moderadores la imprimen: para los demás no se pinta (la base lo vuelve a comprobar). */
+  /** Solo los moderadores: para los demás no se pinta (la base lo vuelve a comprobar). */
   moderador?: boolean;
 }
 
-/**
- * Imprimir la programación oficial de la semana: abre la vista previa y, desde ella, el PDF. Solo
- * para moderadores (el servidor lo comprueba en la lectura y en la ruta del PDF).
- */
+/** «vie 15 ene · Es hora de liberarla», y si pide algo. */
+function comoVa(l: LecturaOficial): { texto: string; pide: boolean } {
+  const s = situacionOficial(l, l.dia);
+  const cuando = rangoDias(s.ambito.map((d) => d.fecha)) || diaMes(l.dia);
+  const cambios = s.conCambios.reduce((n, d) => n + d.cambios.length, 0);
+  if (s.porLiberar.length) return { texto: `${cuando} · Es hora de liberarla`, pide: true };
+  if (cambios)
+    return { texto: `${cuando} · ${contar(cambios, "cambio")} desde que se liberó`, pide: true };
+  if (s.liberada)
+    return { texto: `${cuando} · Versión ${s.ambito[0]?.versiones[0]?.version ?? 1}`, pide: false };
+  return { texto: `${cuando} · Borrador`, pide: false };
+}
+
+/** Abre la programación oficial (`…/oficial`), en la semana que se está viendo. */
 export function BotonOficial({
   lunes,
   variante = "boton",
   texto = "Programación oficial",
   moderador = true,
 }: PropsBotonOficial) {
-  const [abierta, setAbierta] = useState(false);
+  const href = `${usePathname()}/oficial?semana=${lunes}`;
   const conTarjeta = variante === "tarjeta" && moderador;
-  const [oficial, recargar] = useLectura(
-    () => leerOficialAccion({ lunes }).catch(fallaDeAccionCallada),
+  const [l] = useLectura(
+    () => leerOficialAccion({ semana: lunes }).catch(fallaDeAccionCallada),
     conTarjeta,
     lunes,
   );
-  const estado: EstadoImpresion | null = oficial ? estadoImpresion(oficial) : null;
-
   if (!moderador) return null;
+  if (!conTarjeta)
+    return (
+      <Link
+        href={href}
+        className={clasesBoton({ variante: "gris", tamano: "compacto" })}
+        data-boton-oficial=""
+      >
+        <Icono nombre="documento" tamano={18} />
+        {texto}
+      </Link>
+    );
+  const va = l ? comoVa(l) : null;
   return (
-    <>
-      {variante === "tarjeta" ? (
-        <button
-          type="button"
-          className="mesa-tarjeta-oficial"
-          onClick={() => setAbierta(true)}
-          data-tarjeta-oficial=""
+    <Link href={href} className="mesa-tarjeta-oficial" data-tarjeta-oficial="">
+      <Icono nombre="documento" tamano={20} className="mt-0.5 flex-none text-acento" />
+      <span>
+        <b className="text-cuerpo">Programación oficial</b>
+        <span
+          className={`text-subencabezado ${va?.pide ? "font-semibold text-naranja-texto" : "text-texto-secundario"}`}
         >
-          <Icono nombre="documento" tamano={20} className="mt-0.5 flex-none text-acento" />
-          <span>
-            <b className="text-cuerpo">Programación oficial</b>
-            <span className="text-subencabezado text-texto-secundario">
-              {estado
-                ? estado.impresa
-                  ? `${estado.titulo} · ${estado.detalle.toLowerCase()}`
-                  : estado.titulo
-                : "Ver e imprimir"}
-            </span>
-          </span>
-          <Icono
-            nombre="chevron-derecha"
-            tamano={16}
-            className="mt-1 flex-none text-texto-terciario"
-          />
-        </button>
-      ) : (
-        <Boton
-          variante="gris"
-          tamano="compacto"
-          icono="documento"
-          onClick={() => setAbierta(true)}
-          data-boton-oficial=""
-        >
-          {texto}
-        </Boton>
-      )}
-      <VistaPreviaOficial
-        lunes={lunes}
-        abierta={abierta}
-        alCerrar={() => setAbierta(false)}
-        alImprimir={recargar}
-      />
-    </>
+          {va?.texto ?? "Ver, liberar e imprimir"}
+        </span>
+      </span>
+      <Icono nombre="chevron-derecha" tamano={16} className="mt-1 flex-none text-texto-terciario" />
+    </Link>
   );
 }

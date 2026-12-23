@@ -12,7 +12,6 @@ import type {
   DiaMes,
   ItemCola,
   LecturaMesa,
-  OficialMesa,
   PresenteMesa,
 } from "@/lib/dominio/quirofano/mesa/tipos";
 import { actaMesaDeLaBase } from "@/lib/dominio/quirofano/mesa/acta";
@@ -76,15 +75,6 @@ export async function leerPresentesMesa(
   if (!esId(d?.cicloId)) return [];
   const { data, error } = await cliente.schema("app").rpc("mesa_presentes", { p_ciclo: d.cicloId });
   return error || !Array.isArray(data) ? [] : (data as unknown as PresenteMesa[]);
-}
-
-export async function leerOficialMesa(
-  cliente: ClienteSupabase,
-  d: { lunes: string },
-): Promise<OficialMesa | null> {
-  if (!esFecha(d?.lunes)) return null;
-  const { data, error } = await cliente.schema("app").rpc("mesa_oficial", { p_semana: d.lunes });
-  return error || !esObjeto(data) ? null : (data as unknown as OficialMesa);
 }
 
 export async function leerActaMesa(

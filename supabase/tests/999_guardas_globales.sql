@@ -1337,7 +1337,7 @@ begin
     ('app.salas_del_dia(uuid, date, uuid, jsonb)', '{}'),
     ('app.turnos_del_dia(uuid)', '{}'),
     ('app.publicacion_vigente(uuid, date)', '{}'),
-    ('app.fn_publicar_dia(date)', '{authenticated}'),
+    ('app.fn_publicar_dia(date)', '{}'),
     ('app.publicaciones_rango(date, date)', '{authenticated}'),
     ('app.fn_emitir_hoja_del_dia(date, uuid)', '{authenticated}'),
     ('app.fn_emitir_hojas_quirurgicas(date, uuid[], uuid)', '{authenticated}'),
@@ -1592,7 +1592,6 @@ begin
     ('app.fn_mesa_guardar_horario(uuid,jsonb,integer)', '{authenticated}'),
     ('app.fn_mesa_guardar_reglas(smallint,smallint,integer,smallint)', '{authenticated}'),
     ('app.fn_mesa_guardar_servicio(uuid,jsonb,integer)', '{authenticated}'),
-    ('app.fn_mesa_imprimir_oficial(date)', '{authenticated}'),
     ('app.fn_mesa_liberar(uuid,integer)', '{authenticated}'),
     ('app.fn_mesa_llegue(uuid)', '{authenticated}'),
     ('app.fn_mesa_mover(uuid,integer,uuid,date,turno_quirurgico,smallint,boolean,boolean)', '{authenticated}'),
@@ -1738,7 +1737,36 @@ begin
     -- 1230 · Mi servicio (S6): lo que ya estaba en las salas y los datos de la ficha.
     ('app.ms_heredar_ajenas(uuid)', '{}'),
     ('app.ms_cirugia_json_1204(programaciones_quirofano,boolean)', '{}'),
-    ('app.fn_ms_datos(uuid,integer,uuid,jsonb,text)', '{authenticated}');
+    ('app.fn_ms_datos(uuid,integer,uuid,jsonb,text)', '{authenticated}'),
+    -- 1244 · «Cama o externo» en la mesa.
+    ('app.procedencia_normal(text)', '{}'),
+    ('app.mesa_procedencia(programaciones_quirofano)', '{}'),
+    ('app.pendiente_pasa_procedencia()', '{}'),
+    ('app.fn_mesa_poner_procedencia(uuid,text)', '{authenticated}'),
+    -- 1245–1247 · Programación oficial: copia por día, anestesiólogo, liberar, papel y aviso.
+    ('app.mesa_anestesiologo_fijo()', '{}'),
+    ('app.oficial_ahora(uuid)', '{}'),
+    ('app.oficial_minuto()', '{}'),
+    ('app.oficial_habil(uuid,date)', '{}'),
+    ('app.oficial_habil_junto(uuid,date,integer)', '{}'),
+    ('app.oficial_paquete(uuid,date)', '{}'),
+    ('app.oficial_momento(uuid)', '{}'),
+    ('app.mesa_anestesiologo_de(uuid,date,uuid,turno_quirurgico,uuid,timestamp with time zone)', '{}'),
+    ('app.oficial_filas(uuid,date)', '{}'),
+    ('app.oficial_lugar(jsonb,date)', '{}'),
+    ('app.oficial_cambios(jsonb,jsonb,date)', '{}'),
+    ('app.oficial_publicar_servicios(uuid,date,uuid)', '{}'),
+    ('app.oficial_publicar_primera(uuid,uuid,date)', '{}'),
+    ('app.oficial_guardar(personal,date,timestamp with time zone)', '{}'),
+    ('app.oficial_procedencia(uuid,jsonb)', '{}'),
+    ('app.oficial_al_dia(uuid,date,jsonb,uuid)', '{}'),
+    ('app.fn_mesa_liberar_oficial(date[])', '{authenticated}'),
+    ('app.fn_mesa_version_oficial(date,integer)', '{authenticated}'),
+    ('app.fn_mesa_poner_anestesiologo(date,uuid,turno_quirurgico,uuid,text)', '{authenticated}'),
+    ('app.fn_mesa_papel_oficial(date[],integer,text)', '{authenticated}'),
+    ('app.oficial_aviso(jsonb)', '{}'),
+    ('app.mesa_avisos_1175()', '{}'),
+    ('app.fn_mesa_avisos_vistos_1175(uuid[])', '{}');
 
   select string_agg(firma, ', ') into culpables
     from lista_blanca where to_regprocedure(firma) is null;
