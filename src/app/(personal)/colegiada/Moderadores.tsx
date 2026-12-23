@@ -14,7 +14,9 @@ import {
   type ElementoMenu,
 } from "@/componentes/ui";
 import { diaCorto } from "@/lib/acceso/colegiada";
+import { noSabemosSi } from "@/lib/dominio/quirofano/mesa/textos";
 import { iniciales } from "@/lib/dominio/plantilla";
+import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import {
   altaModerador,
   buscarCandidatos,
@@ -33,7 +35,12 @@ type Candidato = PersonaBuscada & { servicioId: string; tieneCuenta: boolean };
 async function buscar(
   texto: string,
 ): Promise<{ ok: true; personas: Candidato[] } | { ok: false; error: string }> {
-  const r = await buscarCandidatos(texto);
+  const r = await buscarCandidatos(texto).catch(
+    siFallaLaAccion(() => ({
+      ok: false as const,
+      error: "No hubo conexión. Vuelve a intentarlo.",
+    })),
+  );
   if (!r.ok) return r;
   return {
     ok: true,
@@ -67,7 +74,9 @@ export function Moderadores({ moderadores }: { moderadores: Moderador[] }) {
   function pedirEnlace(m: Pick<Moderador, "personaId" | "nombre">) {
     setError(null);
     iniciar(async () => {
-      const r = await enlaceDeCuentaModerador(m.personaId);
+      const r = await enlaceDeCuentaModerador(m.personaId).catch(
+        siFallaLaAccion(() => ({ ok: false as const, error: noSabemosSi("se creó el enlace") })),
+      );
       if (r.ok) setEnlace({ url: r.enlace, nombre: m.nombre });
       else setError(r.error);
     });
@@ -127,7 +136,7 @@ export function Moderadores({ moderadores }: { moderadores: Moderador[] }) {
           );
         })}
       </Lista>
-      {error ? (
+      {error && nombrar !== "alta" ? (
         <Aviso tono="error" anunciar="urgente">
           {error}
         </Aviso>
@@ -154,11 +163,17 @@ export function Moderadores({ moderadores }: { moderadores: Moderador[] }) {
                   iniciar(async () => {
                     setError(null);
                     const nombre = nombreAlta.trim();
-                    const r = await altaModerador(nombre);
+                    const r = await altaModerador(nombre).catch(
+                      siFallaLaAccion(() => ({
+                        ok: false as const,
+                        error: noSabemosSi("se dio de alta"),
+                      })),
+                    );
+                    // Si no quedó, el nombre se conserva y el porqué sale aquí mismo.
+                    if (!r.ok) return setError(r.error);
                     setNombrar(null);
                     setNombreAlta("");
-                    if (r.ok) setEnlace({ url: r.enlace, nombre });
-                    else setError(r.error);
+                    setEnlace({ url: r.enlace, nombre });
                   })
                 }
               >
@@ -169,14 +184,21 @@ export function Moderadores({ moderadores }: { moderadores: Moderador[] }) {
               </Boton>
             </>
           ) : (
-            <Boton variante="plano" tamano="grande" onClick={() => setNombrar("alta")}>
+            <Boton
+              variante="plano"
+              tamano="grande"
+              onClick={() => {
+                setError(null);
+                setNombrar("alta");
+              }}
+            >
               No usa la app
             </Boton>
           )
         }
       >
         {nombrar === "alta" ? (
-          <div className="pb-2">
+          <div className="flex flex-col gap-3 pb-2">
             <GrupoAjustes>
               <RenglonCampo
                 etiqueta="Nombre completo"
@@ -186,6 +208,11 @@ export function Moderadores({ moderadores }: { moderadores: Moderador[] }) {
                 onChange={(e) => setNombreAlta(e.currentTarget.value)}
               />
             </GrupoAjustes>
+            {error ? (
+              <Aviso tono="error" anunciar="urgente">
+                {error}
+              </Aviso>
+            ) : null}
           </div>
         ) : nombrar === "buscar" ? (
           <div className="pb-2">
@@ -219,7 +246,13 @@ export function Moderadores({ moderadores }: { moderadores: Moderador[] }) {
               setElegido(null);
               if (!c) return;
               iniciar(async () => {
-                const r = await nombrarModerador(c.ref, c.servicioId);
+                setError(null);
+                const r = await nombrarModerador(c.ref, c.servicioId).catch(
+                  siFallaLaAccion(() => ({
+                    ok: false as const,
+                    error: noSabemosSi("quedó nombrado"),
+                  })),
+                );
                 if (r.ok) setAviso(`${c.nombre} ya es moderador.`);
                 else setError(r.error);
               });
@@ -244,7 +277,13 @@ export function Moderadores({ moderadores }: { moderadores: Moderador[] }) {
               if (!m?.id) return;
               const id = m.id;
               iniciar(async () => {
-                const r = await quitarModerador(id);
+                setError(null);
+                const r = await quitarModerador(id).catch(
+                  siFallaLaAccion(() => ({
+                    ok: false as const,
+                    error: noSabemosSi("dejó de moderar"),
+                  })),
+                );
                 if (r.ok) setAviso(`${m.nombre} ya no modera.`);
                 else setError(r.error);
               });

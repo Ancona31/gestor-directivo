@@ -1,5 +1,6 @@
 "use client";
 
+import { unstable_rethrow } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition, type ReactNode } from "react";
 import {
   Alerta,
@@ -27,9 +28,11 @@ import {
   type GrupoColegiada,
 } from "@/lib/acceso/colegiada";
 import type { TipoCodigo } from "@/lib/acceso/codigos";
+import { noSabemosSi } from "@/lib/dominio/quirofano/mesa/textos";
 import { iniciales } from "@/lib/dominio/plantilla";
 import { cuandoCorto } from "@/lib/dominio/tablero";
 import type { Moderador, PersonaColegiada } from "@/lib/datos/colegiada/moderacion";
+import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import {
   bajaColegiada,
   cambiarDatosColegiada,
@@ -171,7 +174,13 @@ export function Moderacion({
       icono: "telefono" as const,
       alElegir: () =>
         iniciar(async () => {
-          const r = await cerrarEquiposColegiada(p.id);
+          setError(null);
+          const r = await cerrarEquiposColegiada(p.id).catch(
+            siFallaLaAccion(() => ({
+              ok: false as const,
+              error: noSabemosSi("se cerraron sus equipos"),
+            })),
+          );
           if (r.ok) setAviso("Sus equipos se cerraron. Su PIN sigue sirviendo.");
           else setError(r.error);
         }),
@@ -181,7 +190,13 @@ export function Moderacion({
       icono: "candado" as const,
       alElegir: () =>
         iniciar(async () => {
-          const r = await quitarEsperaColegiada(p.id);
+          setError(null);
+          const r = await quitarEsperaColegiada(p.id).catch(
+            siFallaLaAccion(() => ({
+              ok: false as const,
+              error: noSabemosSi("se quitó la espera"),
+            })),
+          );
           if (r.ok) setAviso("Ya puede volver a intentar con su PIN.");
           else setError(r.error);
         }),
@@ -209,6 +224,16 @@ export function Moderacion({
     if (p.ultimoIngreso) return `Entró ${cuandoCorto(p.ultimoIngreso, ahora)}`;
     return "Aún no entra";
   }
+
+  const salir = () =>
+    iniciar(async () => {
+      setError(null);
+      await salirJefe().catch((e: unknown) => {
+        // Salir bien llega como una redirección: esa sigue su camino.
+        unstable_rethrow(e);
+        siFallaLaAccion(() => setError(noSabemosSi("se cerró tu sesión")))(e);
+      });
+    });
 
   const botonAgregar = (
     <Boton icono="mas" tamano="compacto" onClick={() => setAgregar(true)}>
@@ -320,7 +345,7 @@ export function Moderacion({
         {incrustada ? null : <Moderadores moderadores={moderadores} />}
 
         {conCuentaPropia && !incrustada ? (
-          <Boton variante="plano" ancho="completo" onClick={() => iniciar(() => salirJefe())}>
+          <Boton variante="plano" ancho="completo" onClick={salir}>
             Salir
           </Boton>
         ) : null}
@@ -422,7 +447,13 @@ export function Moderacion({
               setBaja(null);
               if (!p) return;
               iniciar(async () => {
-                const r = await bajaColegiada(p.id);
+                setError(null);
+                const r = await bajaColegiada(p.id).catch(
+                  siFallaLaAccion(() => ({
+                    ok: false as const,
+                    error: noSabemosSi("se dio de baja"),
+                  })),
+                );
                 if (r.ok) setAviso(`${nombreSinApellido2(p.nombre)} ya no puede entrar.`);
                 else setError(r.error);
               });
@@ -498,7 +529,7 @@ function FormularioDatos({
             nombre,
             grupo,
             servicioOrigen: origen,
-          });
+          }).catch(siFallaLaAccion(() => ({ ok: false as const, error: noSabemosSi() })));
           if (!r.ok) return setError(r.error);
           alCerrar();
           alGuardar("Datos guardados.");

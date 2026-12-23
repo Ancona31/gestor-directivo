@@ -47,6 +47,7 @@ export function HojaColaTelefono({
   alCerrar: () => void;
 }) {
   const [completo, setCompleto] = useState(false);
+  const [elegida, setElegida] = useState<string | null>(null);
   const n = lectura.reglas.espaciosPorTurno;
   const t = destino?.t ?? null;
   const espacio = destino?.espacio ?? null;
@@ -114,7 +115,10 @@ export function HojaColaTelefono({
                 className="mt-item"
                 disabled={deshabilitada}
                 data-item-cola={i.ref.id}
-                onClick={() => alElegir(i, usarCompleto)}
+                onClick={() => {
+                  setElegida(i.ref.id);
+                  alElegir(i, usarCompleto);
+                }}
                 aria-label={`${i.paciente.iniciales}, ${i.complemento || i.codigo || "cirugía"}, ${textoDuracion(dur)}: ${falta ?? textoEncaje(x)}`}
               >
                 <span className="mt-item-t">
@@ -130,7 +134,9 @@ export function HojaColaTelefono({
                     {i.complemento || (i.codigo ? "Sin complemento" : "Sin código")}
                     {i.codigo ? <span className="mt-cod"> {i.codigo}</span> : null}
                   </span>
-                  {falta ? (
+                  {ocupado && elegida === i.ref.id ? (
+                    <span className="mt-cabe">Guardando…</span>
+                  ) : falta ? (
                     <span className="mt-falta">{falta}</span>
                   ) : (
                     <span className={x.cabe ? "mt-cabe" : "mt-falta"}>{textoEncaje(x)}</span>
