@@ -1081,7 +1081,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
             ? `${d.cirujano?.nombre ?? "El cirujano"} operó en suplencia.`
             : d.suplido
               ? "Operó en suplencia; después eliges a su médico tratante."
-              : "Queda como su médico tratante. El rol no avanza.",
+              : "Si es médico de base, queda como su médico tratante. El rol no avanza.",
           contenido: (
             <GrupoOpcionesEmbudo etiqueta={titular ? "Médicos de base" : "Médicos del servicio"}>
               {lista.map((m) => (
