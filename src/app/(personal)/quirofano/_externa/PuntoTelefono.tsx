@@ -14,6 +14,7 @@ export function PuntoTelefono({
   punto,
   valor,
   hoy,
+  desde = "2000-01-01",
   estado,
   problema,
   invalido,
@@ -25,6 +26,8 @@ export function PuntoTelefono({
   punto: PuntoProtocolo;
   valor: { ok: boolean; fecha: string };
   hoy: string;
+  /** La fecha más vieja que se admite. */
+  desde?: string;
   /** «Vigencia: 3 meses…», «Del 3 de diciembre · vigente hasta…» o por qué no vale. */
   estado: ReactNode;
   problema: boolean;
@@ -73,9 +76,17 @@ export function PuntoTelefono({
             type="date"
             value={valor.fecha}
             max={hoy}
-            min="2000-01-01"
+            min={desde}
             aria-label={`Fecha de ${NOMBRE_PUNTO[punto].toLowerCase()}`}
             aria-invalid={(invalido && !valor.fecha) || problema || undefined}
+            // Con ratón, tocar el texto de un campo de fecha no abre el calendario: se pide.
+            onClick={(e) => {
+              try {
+                e.currentTarget.showPicker?.();
+              } catch {
+                /* El navegador ya lo abrió o no lo permite: se escribe. */
+              }
+            }}
             onChange={(e) => alCambiar({ ok: Boolean(e.target.value), fecha: e.target.value })}
             data-fecha={punto}
           />

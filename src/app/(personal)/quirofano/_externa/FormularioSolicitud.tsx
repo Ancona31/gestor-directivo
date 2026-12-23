@@ -429,6 +429,7 @@ export function FormularioSolicitud({
               <span className="text-pie text-texto-secundario">Paquetes globulares</span>
               <Rapidos
                 etiqueta="Paquetes de sangre"
+                falta={marca(!f.sangre.paquetes)}
                 opciones={[1, 2, 3, 4].map((n) => ({ valor: String(n), etiqueta: String(n) }))}
                 valor={f.sangre.paquetes ? String(f.sangre.paquetes) : null}
                 alElegir={(v) =>
@@ -770,19 +771,22 @@ function Rapidos({
   valor,
   alElegir,
   invalida = false,
+  falta = invalida,
 }: {
   etiqueta: string;
   opciones: { valor: string; etiqueta: string }[];
   valor: string | null;
   alElegir: (v: string) => void;
   invalida?: boolean;
+  /** Pendiente, para llevar ahí desde el botón del teléfono (sin marcarlo en rojo). */
+  falta?: boolean;
 }) {
   return (
     <div
       role="group"
       aria-label={etiqueta}
       className="flex flex-wrap gap-2"
-      data-falta={invalida && valor === null ? "" : undefined}
+      data-falta={falta && valor === null ? "" : undefined}
     >
       {opciones.map((o) => (
         <button

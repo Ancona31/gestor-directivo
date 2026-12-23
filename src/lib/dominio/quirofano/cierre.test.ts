@@ -11,6 +11,7 @@ import {
   faltanEnCorto,
   motivoDeSalida,
   pideHb,
+  preguntaDe,
   salioComoSePlaneo,
   sangradoMl,
   textoFalta,
@@ -349,6 +350,12 @@ describe("«Salió como se planeó»", () => {
   it("sin cirujano lo sigue pidiendo; no inventa quién operó ni cómo sale", () => {
     const e = conLoPlaneado({ ...base(), cirujanoId: null, internado: true });
     expect(e.cirujanoId).toBeNull();
+    expect(faltan(e).map((k) => preguntaDe(k, e))).toEqual([
+      "sangrado",
+      "cirujano",
+      "herida",
+      "sale",
+    ]);
     expect(faltan(e)).toEqual(["sangrado", "quién operó", "tipo de herida", "cómo sale"]);
   });
   it("respeta lo que ya se eligió y deja de decirlo si algo cambia", () => {

@@ -55,6 +55,12 @@ for (const caso of [
       await page.goto(`/e/${await crearEnlacePersona(j.servicioId, j.medicos[0])}`);
       await expect(page).toHaveURL(/\/hoy$/);
       await page.goto("/quirofano/solicitar");
+      // En el teléfono la operación va en el segundo paso del formulario.
+      if (caso.telefono)
+        await expect(async () => {
+          await page.locator('[data-paso="1"]').click();
+          await expect(campo(page)).toBeVisible({ timeout: 500 });
+        }).toPass();
       await expect(campo(page)).toBeVisible();
 
       // Un código exacto que no es cirugía (radiografía de tórax) no se ofrece.

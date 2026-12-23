@@ -38,6 +38,7 @@ import {
   faltan,
   faltanEnCorto,
   pideHb,
+  preguntaDe,
   salioComoSePlaneo,
   sangradoMl,
   textoFalta,
@@ -212,9 +213,13 @@ export function FormularioCierre({
   async function guardar() {
     if (lista.length) {
       setIntento(true);
-      document
-        .querySelector("[data-falta]")
-        ?.scrollIntoView({ behavior: "smooth", block: "center" });
+      // A la que dice el botón, ya marcada (en el teléfono puede estar plegada en «Ya contestado»).
+      const id = preguntaDe(lista[0], e);
+      requestAnimationFrame(() =>
+        document
+          .querySelector(`[data-pregunta="${id}"]`)
+          ?.scrollIntoView({ behavior: "smooth", block: "center" }),
+      );
       return;
     }
     setGuardando(true);

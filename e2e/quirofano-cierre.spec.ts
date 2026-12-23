@@ -271,7 +271,7 @@ test.describe("cierre en el teléfono (390)", () => {
     );
     // En el teléfono lo dice el mismo botón (maqueta de celular, 23-dic).
     await expect(
-      page.getByRole("button", { name: "Falta: tipo de herida, material usado y cómo sale" }),
+      page.getByRole("button", { name: "Faltan 3 · sigue: tipo de herida" }),
     ).toBeVisible();
     expect(estadoDe(cirugia)).toBe("programada|-|-");
     await t.toca(
