@@ -47,12 +47,11 @@ import {
   buscarOperacionExterna,
 } from "@/lib/servidor/quirofano/solicitud-externa";
 import { solicitarUrgencia } from "@/lib/servidor/quirofano/urgencias";
-import { HojaImprimirPDF } from "@/componentes/impresion/HojaImprimirPDF";
-import { PanelPedirMaterial, rutaDelVale } from "@/componentes/material";
+import { PanelPedirMaterial, rutaDelVale, ValeDeMaterial } from "@/componentes/material";
 import { claveDeEnvio, SIN_CONEXION } from "@/componentes/material/fuentes";
 import { cargaDePedido, type PedidoBorrador } from "@/lib/material/pedido";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
-import { completarPedido } from "../../_material/acciones";
+import { completarPedido, marcarValeImpreso } from "../../_material/acciones";
 import { fuentesDePedir } from "../../_material/fuentes";
 import { Eleccion } from "../_externa/Eleccion";
 import { ImprimirPaquete } from "./ImprimirPaquete";
@@ -222,16 +221,13 @@ export function FormularioUrgencia({
           }
         />
         {material === "pedido" ? (
-          <HojaImprimirPDF
+          <ValeDeMaterial
             abrirAlMontar
             ruta={rutaDelVale({ cirugiaId: u.cirugiaId })}
-            titulo="Vale de material"
-            descripcion={`${u.paciente.nombre}. Uno por paciente, con sus opciones en orden.`}
-            orientacion="vertical"
-            sujeto="El vale"
-            tituloVista="Vale de material"
-            archivo="vale-material.pdf"
-            errorGenerico="No se pudo generar el vale. Vuelve a intentarlo."
+            paciente={u.paciente.nombre}
+            alImprimir={() =>
+              void marcarValeImpreso({ cirugiaId: u.cirugiaId }).catch(() => undefined)
+            }
             disparador={
               <BotonImprimir
                 titulo="Imprimir vale de material"

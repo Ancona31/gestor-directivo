@@ -1,6 +1,4 @@
 import { codigoDeSqlstate, type ErrorDeBase } from "@/lib/datos/errores";
-import { ErrorCenso } from "@/lib/datos/censo/errores";
-import { contestarMaterial } from "@/lib/datos/censo/operaciones";
 import { consultaSuficiente, normalizarConsulta } from "@/lib/material/claves";
 import { claveContratadaDe, repartosDe } from "@/lib/material/contratos";
 import {
@@ -186,18 +184,29 @@ export async function pedirMaterial(
   });
 }
 
-/** «No requiere material», de un paciente de Piso al que nadie le ha contestado (0968). */
+/** El vale salió a imprimir: queda en su pedido y en el historial de Piso (1291). */
+export async function marcarValeImpreso(
+  cliente: ClienteSupabase,
+  destino: DestinoMaterial,
+): Promise<Salida<undefined>> {
+  const args = argsDe(destino);
+  if (!args) return mal(DATOS);
+  const { error } = await cliente.schema("app").rpc("fn_marcar_vale_impreso", args);
+  if (error) return fallo(error, mensaje(error, NO_SE_PUDO));
+  return lectura({ ok: true, valor: undefined });
+}
+
+/** «No requiere material», de un paciente de Piso sin pedido; aunque antes se dijera «Sí» (1292). */
 export async function noRequiere(
   cliente: ClienteSupabase,
   estanciaId: string,
 ): Promise<Salida<undefined>> {
   if (!esId(estanciaId)) return mal(DATOS);
-  try {
-    await contestarMaterial(cliente, estanciaId, false);
-    return escrito({ ok: true, valor: undefined });
-  } catch (e) {
-    return mal(e instanceof ErrorCenso && e.message ? e.message : NO_SE_PUDO);
-  }
+  const { error } = await cliente
+    .schema("app")
+    .rpc("fn_material_no_requiere", { p_estancia: estanciaId });
+  if (error) return fallo(error, mensaje(error, NO_SE_PUDO));
+  return escrito({ ok: true, valor: undefined });
 }
 
 /**

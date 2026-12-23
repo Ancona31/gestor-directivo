@@ -158,7 +158,8 @@ test("proveedores: alta con resultados mixtos, entrada hasta /proveedor, disposi
   await escribirPin(tel, "482615");
   await tel.getByRole("button", { name: "Empezar" }).click();
   await expect(tel).toHaveURL(/\/proveedor$/);
-  await expect(tel.getByText(`Proveedor · ${empresa}`)).toBeVisible();
+  await expect(tel.getByRole("heading", { name: empresa, exact: true })).toBeVisible();
+  await expect(tel.getByText(`${saul} · Proveedor de material`, { exact: true })).toBeVisible();
 
   // ── Jefatura › Dispositivos: su nombre y «Proveedor · empresa» (0820) ──
   await page.goto("/jefatura/dispositivos");
@@ -187,7 +188,7 @@ test("proveedores: alta con resultados mixtos, entrada hasta /proveedor, disposi
   await expect(page.getByText("Datos guardados.")).toBeVisible();
   await expect(seccion.locator("li[data-persona]", { hasText: saul })).toContainText(nueva);
   await tel.reload();
-  await expect(tel.getByText(`Proveedor · ${nueva}`)).toBeVisible();
+  await expect(tel.getByRole("heading", { name: nueva, exact: true })).toBeVisible();
   // Al agregar más, al escribir aparecen las empresas que ya existen.
   await seccion.getByRole("button", { name: "Agregar proveedores" }).click();
   await alta.getByLabel("Empresa").fill("osteo");
@@ -244,7 +245,7 @@ test("alta en un paso: con una empresa de Material la cuenta queda ligada, y cam
   await alta.getByRole("button", { name: "Vista previa (1)" }).click();
   await page
     .getByRole("dialog", { name: "Revisa antes de enviar" })
-    .getByRole("button", { name: /^Agregar/ })
+    .getByRole("button", { name: "Agregar y enviar códigos", exact: true })
     .click();
   const resultado = await esperarResultado(page, "1 persona agregada");
   expect(ligadaA()).toBe(id);

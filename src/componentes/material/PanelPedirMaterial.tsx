@@ -47,6 +47,8 @@ export interface PropsPanelPedirMaterial {
   alGuardado: (borrador: PedidoBorrador) => void;
   /** Por omisión, «Pedir e imprimir vale» (o «Guardar e imprimir vale»). */
   textoGuardar?: string;
+  /** Una acción secundaria de quien lo usa, debajo del botón. Por omisión, nada. */
+  accionExtra?: ReactNode;
 }
 
 /**
@@ -55,7 +57,7 @@ export interface PropsPanelPedirMaterial {
  * proveedor; solo la jefatura ve quién trae cada cosa y puede guardar lo armado como sistema.
  */
 export function PanelPedirMaterial(props: PropsPanelPedirMaterial) {
-  const { abierto, alCerrar, descripcion } = props;
+  const { abierto, alCerrar, descripcion, accionExtra } = props;
   // Cada vez que se abre empieza de lo guardado.
   const [vez, setVez] = useState(0);
   const [antes, setAntes] = useState(abierto);
@@ -72,7 +74,16 @@ export function PanelPedirMaterial(props: PropsPanelPedirMaterial) {
       cerrarConVelo={false}
       titulo="Material de osteosíntesis"
       descripcion={descripcion}
-      acciones={pie}
+      acciones={
+        accionExtra ? (
+          <>
+            {pie}
+            {accionExtra}
+          </>
+        ) : (
+          pie
+        )
+      }
     >
       <Contenido key={vez} {...props} ponerPie={setPie} />
     </Modal>

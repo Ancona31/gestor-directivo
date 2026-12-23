@@ -9,7 +9,7 @@
 import { Document, Page, Text, View } from "@react-pdf/renderer";
 import type { ReactNode } from "react";
 import { fechaCorta } from "@/lib/dominio/formatos";
-import type { RenglonPedido, ValeMaterial } from "@/lib/material/pedido";
+import { folioDeVale, type RenglonPedido, type ValeMaterial } from "@/lib/material/pedido";
 import { PESO, prepararTipografia } from "../tipografia";
 import { nssImpreso } from "./formatos/hojas";
 import { MARGEN, NEGRO, piezasDe, type IdentidadImpresa, type PieImpreso } from "./formatos/piezas";
@@ -19,8 +19,6 @@ prepararTipografia();
 const TITULO = "Solicitud de material de osteosíntesis y endoprótesis";
 const ANCHOS = { numero: 25.5, clave: 72, cuantas: 55.5 } as const;
 const ALTO_PIE = 16;
-
-export const folioDeVale = (folio: number) => String(folio).padStart(6, "0");
 
 export interface PropsValeMaterial {
   vale: ValeMaterial;

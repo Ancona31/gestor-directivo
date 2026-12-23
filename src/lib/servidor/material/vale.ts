@@ -2,9 +2,9 @@ import { createElement } from "react";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { leerVale, type DestinoMaterial } from "@/lib/datos/material/pedido";
 import { marcaDePie } from "@/lib/marca";
-import type { ValeMaterial } from "@/lib/material/pedido";
+import { folioDeVale, type ValeMaterial } from "@/lib/material/pedido";
 import { personaEnFirma } from "@/lib/pdf/plantillas/formatos/hojas";
-import { folioDeVale, PlantillaValeMaterial } from "@/lib/pdf/plantillas/vale-material";
+import { PlantillaValeMaterial } from "@/lib/pdf/plantillas/vale-material";
 import { renderizarPDF } from "@/lib/pdf/renderizar";
 import { LEYENDA_IMPRESO } from "../censo-impreso";
 import { fechaHora, identidadImpresa } from "../formatos";
@@ -12,7 +12,7 @@ import { fechaHora, identidadImpresa } from "../formatos";
 /**
  * El vale de un pedido de material, con la sesión de quien lo imprime: la base (app.vale_material)
  * busca el pedido dentro de su servicio. No se guarda: cada vez sale lo pedido en ese momento, con el
- * mismo folio. Imprimir no cambia nada: el pendiente de Piso ya quedó «Material solicitado» al pedir.
+ * mismo folio. Generarlo no cambia nada: cuando sale a imprimir, la pantalla llama a `marcarValeImpreso`.
  */
 export async function generarVale(
   cliente: ClienteSupabase,

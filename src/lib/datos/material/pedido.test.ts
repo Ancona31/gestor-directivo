@@ -1,7 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import type { CargaPedido } from "@/lib/material/pedido";
-import { completarPedido, leerEstadosPorId, pedirMaterialDeSolicitud } from "./pedido";
+import {
+  completarPedido,
+  leerEstadosPorId,
+  marcarValeImpreso,
+  noRequiere,
+  pedirMaterialDeSolicitud,
+} from "./pedido";
 
 const ID = "3f0e8b6a-1c2d-4e5f-8a9b-0c1d2e3f4a5b";
 const CIRUGIA = "4f0e8b6a-1c2d-4e5f-8a9b-0c1d2e3f4a5b";
@@ -84,5 +90,31 @@ describe("el material de una lista", () => {
     const rpc = vi.fn(async () => ({ data: null, error: { code: "57014", message: "tarde" } }));
     const c = { schema: () => ({ rpc }) } as unknown as ClienteSupabase;
     expect((await leerEstadosPorId(c, { cirugias: [CIRUGIA] })).size).toBe(0);
+  });
+});
+
+describe("«No requiere» y el vale impreso", () => {
+  const con = (error: object | null) => {
+    const rpc = vi.fn(async () => ({ data: {}, error }));
+    return { rpc, c: { schema: () => ({ rpc }) } as unknown as ClienteSupabase };
+  };
+  it("si la base no deja quitar el pendiente, dice por qué", async () => {
+    const { c, rpc } = con({ code: "P0001", hint: "estado", message: "El material ya se pidió" });
+    expect((await noRequiere(c, ID)).resultado).toEqual({
+      ok: false,
+      error: "El material ya se pidió.",
+    });
+    expect(rpc).toHaveBeenCalledWith("fn_material_no_requiere", { p_estancia: ID });
+  });
+  it("marcar el vale no refresca la ficha (su hoja sigue abierta)", async () => {
+    const { c, rpc } = con(null);
+    expect(await marcarValeImpreso(c, { cirugiaId: CIRUGIA })).toEqual({
+      resultado: { ok: true, valor: undefined },
+      refrescar: false,
+    });
+    expect(rpc).toHaveBeenCalledWith("fn_marcar_vale_impreso", {
+      p_cirugia: CIRUGIA,
+      p_estancia: null,
+    });
   });
 });

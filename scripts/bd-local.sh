@@ -30,6 +30,8 @@ probar() {
   # Las pruebas crean cientos de servicios; sin esto cada uno nacería con sus 141 sistemas de
   # material de fábrica y la corrida tardaría el doble. La prueba que sí los necesita lo apaga
   # con «set app.sin_siembra_material = off» (ver supabase/tests/1271_material_sistemas.sql).
+  # Solo lo respeta un superusuario: en Supabase («supabase:probar») la fábrica siempre entra, así que
+  # la prueba que cuenta sistemas exactos apaga el disparador (ver 1276_material_excel.sql).
   export PGOPTIONS="${PGOPTIONS:-} -c app.sin_siembra_material=on"
   for archivo in "$RAIZ"/supabase/tests/*.sql "$RAIZ"/supabase/tests/*.sh; do
     if [[ "$archivo" == *.sh ]]; then

@@ -14,6 +14,7 @@ export {
   textoDeMarca,
   type PropsInsigniaMaterial,
 } from "./InsigniaMaterial";
+export { ValeDeMaterial } from "./ValeDeMaterial";
 export { RequisitoMaterial } from "./RequisitoMaterial";
 export { CapturaMaterialUsado, HojaMaterialUsado } from "./MaterialUsado";
 export type { FuentesDePedir, FuentesDeUsado, GuardarPedido, MarcarOpcion } from "./fuentes";

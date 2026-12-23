@@ -4,7 +4,7 @@ import { useState } from "react";
 import { rutaDelVale, TarjetaMaterial } from "@/componentes/material";
 import type { DestinoMaterial } from "@/lib/datos/material/pedido";
 import type { PedidoMaterial } from "@/lib/material/pedido";
-import { leerPedido, marcarOpcion } from "./acciones";
+import { leerPedido, marcarOpcion, marcarValeImpreso } from "./acciones";
 import { PanelConVale, type ParaQuien } from "./PanelConVale";
 
 /** Se ve y se imprime el vale, sin pedir ni cambiar; puede depender de lo que ya se pidió. */
@@ -49,12 +49,19 @@ export function MaterialDe({
     alCambiar?.(r.valor);
   }
 
+  // Sin volver a leer: refrescaría la ficha con la hoja del vale todavía abierta.
+  const yaImpreso = () => setPedido((p) => ({ ...p, impreso: true }));
+
   return (
     <>
       <TarjetaMaterial
         pedido={pedido}
         paciente={quien.paciente}
         rutaVale={rutaDelVale(destino)}
+        alImprimirVale={() => {
+          void marcarValeImpreso(destino).catch(() => undefined);
+          yaImpreso();
+        }}
         alPedir={soloLectura ? undefined : () => setAbierto(true)}
         alNoRequerir={soloLectura ? undefined : alNoRequerir}
         alMarcar={async (id, estado, version) => {
@@ -70,6 +77,7 @@ export function MaterialDe({
         abierto={abierto}
         alCerrar={() => setAbierto(false)}
         alPedir={() => void releer()}
+        alImprimir={yaImpreso}
       />
     </>
   );
