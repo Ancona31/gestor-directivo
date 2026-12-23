@@ -702,7 +702,7 @@ begin
   r := app.fn_pedir_material(null, pg_temp.k('p1'), jsonb_build_array(jsonb_build_object('sistema_id', pg_temp.k('dhs'),
          'renglones', '[{"tipo":"pieza","clave":"060.725.1642"}]'::jsonb)));
   assert (select array_agg(estado || ':' || cierre_nota) from public.pendientes
-           where estancia_id = pg_temp.k('p1') and tipo = 'material_osteosintesis') = array['resuelto:Material solicitado'];
+           where estancia_id = pg_temp.k('p1') and tipo = 'material_osteosintesis') = array['resuelto:Material solicitado · vale M-' || lpad(r ->> 'folio', 6, '0')];
   assert app.vale_material(null, pg_temp.k('p1')) ->> 'paciente' = 'Paciente Piso';
   -- Lo leen igual que siempre Piso y Quirófano.
   perform pg_temp.cuenta(pg_temp.u('f1'));
