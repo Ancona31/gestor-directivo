@@ -149,7 +149,8 @@ for (const p of PANTALLAS) {
     expect(r.guardados).toBe(1);
     expect(donde(e.cx.rosa)).toBe(k);
     await expect(enLugar(page, k, "Rosa")).toBeVisible({ timeout: 20_000 });
-    await aviso(page).getByRole("button", { name: "Deshacer" }).click();
+    // El de la barra: el del aviso se quita solo a los 5 s.
+    await page.locator("[data-ms-deshacer]").click();
     await expect.poll(() => donde(e.cx.rosa)).toBe(estaba);
     // Programar.
     await expect(aviso(page)).toContainText("Deshecho");
@@ -159,7 +160,8 @@ for (const p of PANTALLAS) {
     expect(r.guardados).toBe(2);
     expect(donde(e.cx.maria)).toBe(k);
     await expect(enLugar(page, k, "María")).toBeVisible({ timeout: 20_000 });
-    await aviso(page).getByRole("button", { name: "Deshacer" }).click();
+    // El de la barra: el del aviso se quita solo a los 5 s.
+    await page.locator("[data-ms-deshacer]").click();
     await expect.poll(() => donde(e.cx.maria)).toBe("");
   });
 
@@ -191,7 +193,8 @@ for (const p of PANTALLAS) {
     await aviso(page).getByRole("button", { name: "Revisar" }).click();
     await expect(aviso(page)).toContainText("Movida", { timeout: 20_000 });
     await expect(enLugar(page, k, "Rosa")).toBeVisible({ timeout: 20_000 });
-    await aviso(page).getByRole("button", { name: "Deshacer" }).click();
+    // El de la barra: el del aviso se quita solo a los 5 s.
+    await page.locator("[data-ms-deshacer]").click();
     await expect.poll(() => donde(e.cx.rosa)).toBe(estaba);
   });
 
