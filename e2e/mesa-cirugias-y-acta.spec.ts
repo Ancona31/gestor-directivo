@@ -42,6 +42,9 @@ const TAMANOS = [
   { n: "1366", width: 1366, height: 768 },
 ];
 
+/** Plegable y laptop: la mesa de pantalla grande (cruzar 700 px monta la del teléfono). */
+const GRANDES = TAMANOS.slice(1);
+
 /** Encimados, recortes y desplazamiento lateral a los tres tamaños, claro y oscuro. */
 async function revisar(page: Page, nombre: string, tamanos = TAMANOS) {
   for (const { n, ...tamano } of tamanos) {
@@ -50,12 +53,14 @@ async function revisar(page: Page, nombre: string, tamanos = TAMANOS) {
       await page.emulateMedia({ colorScheme: esquema });
       await quieto(page);
       const donde = `${nombre} · ${n} · ${esquema}`;
-      expect(await colisiones(page), donde).toEqual([]);
-      expect(await recortes(page, "main"), `${donde}: texto recortado`).toEqual([]);
-      expect(
-        await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
-        `${donde}: la página se sale de lado`,
-      ).toBe(true);
+      expect.soft(await colisiones(page), donde).toEqual([]);
+      expect.soft(await recortes(page, "main"), `${donde}: texto recortado`).toEqual([]);
+      expect
+        .soft(
+          await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+          `${donde}: la página se sale de lado`,
+        )
+        .toBe(true);
       if (CAPTURAS) {
         mkdirSync(CAPTURAS, { recursive: true });
         await page.screenshot({ path: `${CAPTURAS}/${nombre}-${n}-${esquema}.png` });
@@ -106,6 +111,12 @@ const URO = "Nefrolitotomía percutánea izquierda con fragmentación por láser
 /** «Mi servicio» sembrado, más la semana de la colegiada con otros servicios y uno de Piso. */
 async function sembrar(): Promise<Escenario> {
   const e = await sembrarMiServicio();
+  // La Sala 3 abre de lunes a viernes para la colegiada, matutino y vespertino.
+  psql(`insert into public.sala_semana_tipo (unidad_id, servicio_id, sala_id, dia_semana, turno, asignacion)
+        select '${e.unidadId}', '${e.servicioId}', '${e.sala3}', d, t::public.turno_quirurgico, 'colegiada'
+          from generate_series(1, 5) d, unnest(array['matutino', 'vespertino']) t
+         where not exists (select from public.sala_semana_tipo x
+                            where x.sala_id = '${e.sala3}' and x.dia_semana = d and x.turno::text = t)`);
   psql(`insert into public.colegiada_ciclos (unidad_id, servicio_id, junta_id, semana, rango, carga_desde, junta_en, limite_en)
         select '${e.unidadId}', '${e.servicioId}', j.id, '${e.lunes}'::date, daterange('${e.lunes}'::date, '${e.lunes}'::date + 7),
                now() - interval '1 hour', now() + interval '1 day', now() + interval '1 day 3 hours'
@@ -183,12 +194,18 @@ test("el moderador ve todos los servicios; la lista filtra y abre el detalle", a
     .selectOption({ label: "Dr. Maximiliano Fernández de la Concepción (2)" });
   await page.locator(".mesa-lista-fil [data-filtro='procedencia']").selectOption("-");
   await expect(page.locator("[data-lista-fila]")).toHaveCount(2);
-  await revisar(page, "moderador-filtros");
+  await revisar(page, "moderador-filtros", GRANDES);
+  // Teléfono: los mismos filtros en una hoja.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.locator("[data-lista-filtros]").click();
-  await expect(page.getByRole("dialog", { name: "Filtros" })).toBeVisible();
+  const hoja = page.getByRole("dialog", { name: "Filtros" });
+  await hoja.locator("[data-filtro='procedencia']").selectOption("-");
   await revisar(page, "moderador-hoja-filtros", [TAMANOS[0]]);
   await page.getByRole("button", { name: "Ver 2 cirugías" }).click();
+  await expect(page.locator("[data-lista-fila]")).toHaveCount(2);
+  await fila(page, "Hemicolectomía derecha").click();
+  await revisar(page, "moderador-detalle", [TAMANOS[0]]);
+  await page.keyboard.press("Escape");
 
   // El detalle: nombre completo, códigos y turno completo por duración.
   await page.setViewportSize({ width: 1366, height: 768 });
@@ -197,7 +214,7 @@ test("el moderador ve todos los servicios; la lista filtra y abre el detalle", a
   await expect(detalle).toContainText("CIE-9 55.04");
   await expect(detalle).toContainText("CIE-10 N20.0");
   await expect(detalle).toContainText("turno completo");
-  await revisar(page, "moderador-detalle");
+  await revisar(page, "moderador-detalle", GRANDES);
   await page.setViewportSize({ width: 1366, height: 768 });
   await detalle.locator("[data-lista-ver]").click();
   await expect(page.locator("[data-mesa-lienzo][data-vista='dia']")).toBeVisible();
@@ -245,7 +262,7 @@ test("un jefe entra desde Mi servicio, ve solo lo suyo con nombres y regresa", a
   await fila(page, NOMBRES.colegiada[0]).click();
   await page.locator("[data-lista-ver]").click();
   await expect(page.locator("[data-espacios]")).toBeVisible();
-  await page.locator("[data-mt-cirugias]").click();
+  await page.locator("[data-pestana='cirugias']").click();
   await expect(fila(page, NOMBRES.ana[0])).toHaveCount(1);
 });
 
@@ -274,8 +291,16 @@ test("el acta termina en firmas y lleva el anexo semanal; una de antes abre igua
   await expect(anexo).toContainText("Dr. Maximiliano Fernández de la Concepción");
   await expect(anexo).toContainText("turno completo");
   await expect(acta).not.toContainText("Silvia Ek");
-  await revisar(page, "acta-antes");
+  await revisar(page, "acta-antes", GRANDES);
+  // En el teléfono, desde «Por autorizar».
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator("[data-pestana='piden']").click();
+  await page.getByRole("button", { name: "Ver acta y cerrar" }).click();
+  await anexo.locator("summary").first().click();
+  await revisar(page, "acta-antes", [TAMANOS[0]]);
   await page.setViewportSize({ width: 1366, height: 768 });
+  await page.locator('.mesa-pasos button[aria-label^="Paso 5:"]').click();
+  await page.getByRole("button", { name: "Ver acta y cerrar" }).click();
   await page.getByRole("button", { name: "Cerrar y generar el acta" }).click();
   await expect(page.getByRole("button", { name: "Imprimir acta" })).toBeVisible({
     timeout: 30_000,

@@ -136,6 +136,18 @@ const ANCHO_FIJO = 1500;
 const ANCHO_FIJO_JUNTA = 1300;
 
 /**
+ * La vista con que se monta: la de la dirección si ya cambió sin pasar por el servidor (al plegar o
+ * desplegar se monta la otra mesa y sigue en la lista de cirugías); si no, la que leyó el servidor.
+ */
+function vistaDeLaDireccion(leida: PropsMesa["vista"], ruta: string): PropsMesa["vista"] {
+  // Al llegar de otra pantalla la dirección aún es la de antes: manda el servidor.
+  if (typeof window === "undefined" || window.location.pathname !== ruta) return leida;
+  const v = new URLSearchParams(window.location.search).get("vista");
+  if (v === "todos") return "todos";
+  return leida === "todos" ? "semana" : leida;
+}
+
+/**
  * La mesa de la colegiada (P1): barra con el momento del ciclo y los pasos de la junta; panel
  * izquierdo (jefe: Mi cola; moderador: el orden del día); al centro la mesa en Semana, Día, Mes o
  * Todos con desplazamiento propio (encabezados y salas fijos); lo que espera respuesta se abre desde
@@ -145,6 +157,7 @@ const ANCHO_FIJO_JUNTA = 1300;
  */
 export function Mesa(props: PropsMesa) {
   const angosto = useSyncExternalStore(suscribirAncho, esAngosto, () => false);
+  const ruta = usePathname();
   return (
     <ProveedorCompromisos lectura={props.lectura}>
       {angosto ? (
@@ -153,7 +166,7 @@ export function Mesa(props: PropsMesa) {
           cola={props.cola}
           zona={props.zona ?? null}
           inicio={props.inicioBarra}
-          conCirugias={props.vista === "todos"}
+          conCirugias={vistaDeLaDireccion(props.vista, ruta) === "todos"}
           regreso={props.regreso}
         />
       ) : (
@@ -184,9 +197,10 @@ function MesaEscritorio({
   const hoy = hoyDado ?? lectura.generadoEn.slice(0, 10);
   const moderador = lectura.rol === "moderador";
   const juntaViva = moderador && enJunta(lectura.fase);
-  const [vista, setVista] = useState<VistaMesaUi>(
-    vistaInicial === "todos" && !veLasCirugias(lectura) ? "semana" : vistaInicial,
-  );
+  const [vista, setVista] = useState<VistaMesaUi>(() => {
+    const v = vistaDeLaDireccion(vistaInicial, ruta);
+    return v === "todos" && !veLasCirugias(lectura) ? "semana" : v;
+  });
   const [dia, setDia] = useState(
     diaInicial && lectura.dias.includes(diaInicial) ? diaInicial : (lectura.dias[0] ?? hoy),
   );

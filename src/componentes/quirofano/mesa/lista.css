@@ -328,7 +328,8 @@
     display: none;
   }
   .mesa-lista-fil {
-    display: flex;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .mesa-lista-sem {
     order: 0;
@@ -348,6 +349,9 @@
 }
 /* Laptop y proyector: la tabla completa. */
 @container mesa-lista (min-width: 1000px) {
+  .mesa-lista-fil {
+    display: flex;
+  }
   .mesa-lista-f,
   .mesa-lista-cols {
     grid-template: "q c p m o e" / 126px minmax(0, 1fr) 178px 160px 104px 124px;
@@ -448,24 +452,14 @@
 .mesa-todos-marco > .mesa-seg {
   align-self: flex-start;
 }
-/* La entrada en el encabezado del teléfono. */
-.mt-cirugias {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 5px;
-  min-height: 44px;
-  padding: 0 13px;
-  border-radius: 22px;
-  background: var(--color-relleno);
-  color: var(--color-acento);
-  font-size: 15px;
-  font-weight: 600;
-  white-space: nowrap;
+/* Teléfono: «Cirugías» es la cuarta sección; cada una toma lo que mide su texto. */
+.mt-pestanas[data-n="4"] {
+  grid-template-columns: repeat(4, auto);
 }
-.mt-cirugias[aria-pressed="true"] {
-  background: var(--color-acento-solido);
-  color: var(--color-sobre-acento);
+.mt-pestanas[data-n="4"] .mt-pestana {
+  gap: 4px;
+  padding: 0 4px;
+  font-size: 14px;
 }
 
 @media (prefers-reduced-motion: reduce) {

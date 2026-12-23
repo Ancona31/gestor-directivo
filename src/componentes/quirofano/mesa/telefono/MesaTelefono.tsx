@@ -59,12 +59,13 @@ export interface PropsMesaTelefono {
   regreso?: Regreso | null;
 }
 
-export type Pestana = "mio" | "piden" | "espacios";
+export type Pestana = "mio" | "piden" | "espacios" | "cirugias";
 
 const PESTANAS: { clave: Pestana; texto: string }[] = [
   { clave: "mio", texto: "Lo mío" },
   { clave: "piden", texto: "Me piden" },
   { clave: "espacios", texto: "Espacios" },
+  { clave: "cirugias", texto: "Cirugías" },
 ];
 /** El moderador no tiene «Me piden»: en su lugar, «Por autorizar» (bandeja, avisos, acta, oficial). */
 const PESTANAS_MODERADOR = PESTANAS.map((p) =>
@@ -122,9 +123,10 @@ export function MesaTelefono({
   const lectura = semana.lectura;
   const rol = inicial.rol;
   const escribe = rol === "jefe" || rol === "moderador";
-  const [pestana, setPestana] = useState<Pestana>(escribe ? (pestanaInicial ?? "mio") : "espacios");
   const veLista = veLasCirugias(inicial);
-  const [enLista, setEnLista] = useState(conCirugias && veLista);
+  const [pestana, setPestana] = useState<Pestana>(
+    conCirugias && veLista ? "cirugias" : escribe ? (pestanaInicial ?? "mio") : "espacios",
+  );
   const [diaVer, setDiaVer] = useState<string | null>(null);
   const [destino, setDestino] = useState<DestinoCola | null>(null);
   const [fichaId, setFichaId] = useState<string | null>(null);
@@ -168,6 +170,11 @@ export function MesaTelefono({
 
   const cambiarPestana = (p: Pestana) => {
     setPestana(p);
+    // En la dirección: al desplegar el teléfono, la mesa de pantalla grande abre en lo mismo.
+    const url = new URL(window.location.href);
+    if (p === "cirugias") url.searchParams.set("vista", "todos");
+    else if (url.searchParams.get("vista") === "todos") url.searchParams.delete("vista");
+    window.history.replaceState(null, "", url);
     cuerpo.current?.scrollTo({ top: 0 });
   };
 
@@ -361,7 +368,9 @@ export function MesaTelefono({
 
   const mi = servicioDe(lectura, lectura.miServicioHospitalId);
   const moderador = rol === "moderador";
-  const pestanas = moderador ? PESTANAS_MODERADOR : PESTANAS;
+  const pestanas = (moderador ? PESTANAS_MODERADOR : PESTANAS).filter(
+    (p) => p.clave !== "cirugias" || veLista,
+  );
   const mePiden = (
     bandeja?.mePiden ??
     lectura.peticiones.filter((p) => p.aServicioHospitalId === lectura.miServicioHospitalId)
@@ -376,24 +385,9 @@ export function MesaTelefono({
           <b>{mi?.nombre ?? (rol === "moderador" ? "Moderador" : "Mesa de la colegiada")}</b>
           <small data-momento="">{textoMomento(inicial, zona)}</small>
         </span>
-        {veLista ? (
-          <button
-            type="button"
-            className="mt-cirugias"
-            aria-pressed={enLista}
-            onClick={() => {
-              setEnLista((x) => !x);
-              cuerpo.current?.scrollTo({ top: 0 });
-            }}
-            data-mt-cirugias=""
-          >
-            <Icono nombre="lista" tamano={17} />
-            Cirugías
-          </button>
-        ) : null}
       </header>
-      {escribe && !enLista ? (
-        <nav className="mt-pestanas" role="tablist" aria-label="Secciones">
+      {escribe ? (
+        <nav className="mt-pestanas" data-n={pestanas.length} role="tablist" aria-label="Secciones">
           {pestanas.map((p) => {
             const n = p.clave === "piden" ? (moderador ? lectura.porAutorizar : mePiden.length) : 0;
             return (
@@ -421,10 +415,10 @@ export function MesaTelefono({
       <div
         ref={cuerpo}
         className="mt-cuerpo"
-        role={escribe && !enLista ? "tabpanel" : undefined}
-        aria-label={enLista ? undefined : pestanas.find((p) => p.clave === pestana)?.texto}
+        role={escribe ? "tabpanel" : undefined}
+        aria-label={pestanas.find((p) => p.clave === pestana)?.texto}
       >
-        {enLista ? (
+        {pestana === "cirugias" ? (
           <CirugiasSemana
             lectura={lectura}
             hoy={semana.hoy}
@@ -440,7 +434,6 @@ export function MesaTelefono({
                 : {
                     texto: "Ver en la mesa",
                     alIr: () => {
-                      setEnLista(false);
                       setDiaVer(c.fecha);
                       cambiarPestana("espacios");
                     },

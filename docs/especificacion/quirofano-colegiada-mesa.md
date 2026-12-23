@@ -201,7 +201,7 @@ Va por bloques, con el mismo cálculo, y solo con las salas propias del servicio
 
 - **Dónde:** en la mesa, donde ya están las vistas: «Todos» para el moderador, «Cirugías» para el jefe. En
   «Mi servicio», «Cirugías» junto a Día, Semana y Mes (un toque) y «‹ Mi servicio» para regresar. En el
-  teléfono, el botón «Cirugías» del encabezado de la mesa y el mismo de «Mi servicio».
+  teléfono, la sección «Cirugías» de la mesa y la misma entrada en «Mi servicio».
 - **Quién ve qué (lo pone la base, `app.mesa_cirugias`):** el moderador, todos los servicios, agrupados por
   servicio, con iniciales en la lista y el nombre al tocar. Cada jefe, suplente o médico de la colegiada,
   solo su servicio, por día y con nombres. Apoyo, médicos de base y residentes no la ven.
