@@ -1,7 +1,15 @@
 "use client";
 
 import { SIN_COMPLEMENTO } from "@/lib/dominio/complemento";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import { BurbujaIcono, Icono, Notificacion, Pantalla, clases } from "@/componentes/ui";
 import { EnlaceTransicion } from "@/componentes/ui/navegacion-transicion";
 import { Desplazable } from "@/componentes/quirofano/Desplazable";
@@ -131,10 +139,32 @@ function useBarrasAlDesplazar() {
   }, []);
 }
 
+/** El ancho en que la hoja de estilos cambia la tabla por tarjetas (solicitudes.css). */
+const ANGOSTO = "(max-width: 639px)";
+function suscribirAngosto(avisar: () => void) {
+  const q = window.matchMedia(ANGOSTO);
+  q.addEventListener("change", avisar);
+  return () => q.removeEventListener("change", avisar);
+}
+const useAngosto = () =>
+  useSyncExternalStore(
+    suscribirAngosto,
+    () => window.matchMedia(ANGOSTO).matches,
+    () => false,
+  );
+
+/** Los conteos del teléfono: al tocarlos filtran; otra vez, quitan el filtro (maqueta, 23-dic). */
+const CONTEOS = [
+  { estado: "en_cola", clave: "enCola", etiqueta: "En cola" },
+  { estado: "programada", clave: "programadas", etiqueta: "Programadas" },
+  { estado: "suspendida", clave: "suspendidas", etiqueta: "Suspendidas" },
+] as const;
+
 /**
  * «Solicitudes de cirugía» (E4D): el concentrado de TODAS las solicitudes de consulta externa del
  * servicio para el jefe y su suplente. En la computadora, una tabla que se desplaza por dentro con
- * el encabezado y la columna Paciente fijos; en el teléfono, tarjetas y los filtros en una hoja.
+ * el encabezado y la columna Paciente fijos; en el teléfono, tarjetas a toda la página (no se
+ * desplaza dentro de un recuadro), los conteos que filtran al tocarlos y lo demás en una hoja.
  * Detalle al tocar (panel a la derecha; hoja desde abajo en el teléfono) con «Programar» o
  * «Reprogramar» (abre el tablero con la cirugía tomada), «Ver en el tablero» y «Quitar de la cola».
  */
@@ -313,13 +343,13 @@ export function Concentrado({
         compactoEscritorio
         subtitulo={
           <span className="cs-resumen" aria-live="polite" data-resumen="">
-            <span>
+            <span className="cs-solo-escritorio">
               <b>{r.enCola}</b> en cola
             </span>
-            <span>
+            <span className="cs-solo-escritorio">
               <b>{r.programadas}</b> {r.programadas === 1 ? "programada" : "programadas"}
             </span>
-            <span>
+            <span className="cs-solo-escritorio">
               <b>{r.suspendidas}</b> {r.suspendidas === 1 ? "suspendida" : "suspendidas"}
             </span>
             <span data-rojo={r.largas ? "" : undefined}>
@@ -330,22 +360,36 @@ export function Concentrado({
         acciones={
           <button
             type="button"
-            className="cs-tog cs-solo-telefono"
+            className="cs-filtrar cs-solo-telefono vidrio vidrio-barra boton-resorte texto-sobre-vidrio"
             onClick={() => setHojaFiltros(true)}
             aria-haspopup="dialog"
+            aria-label={
+              nActivos
+                ? `Filtros y orden, ${nActivos} ${nActivos === 1 ? "puesto" : "puestos"}`
+                : "Filtros y orden"
+            }
             data-abrir-filtros=""
           >
-            Filtros
-            {nActivos ? (
-              <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-acento-solido px-1.5 text-leyenda-2 font-semibold text-sobre-acento">
-                {nActivos}
-              </span>
-            ) : null}
+            <Icono nombre="filtro" tamano={19} grosor={2.2} />
+            {nActivos ? <span className="cs-filtrar-n">{nActivos}</span> : null}
           </button>
         }
         aLaDerecha={<Buscador valor={f.q} alCambiar={(q) => cambiar({ q })} />}
       >
         <div className="cs-cuerpo">
+          <div className="cs-conteos" role="group" aria-label="Estado" data-conteos="">
+            {CONTEOS.map((c) => (
+              <button
+                key={c.estado}
+                type="button"
+                aria-pressed={f.estado === c.estado}
+                onClick={() => cambiar({ estado: f.estado === c.estado ? "todas" : c.estado })}
+                data-conteo={c.estado}
+              >
+                <b>{r[c.clave]}</b> {c.etiqueta}
+              </button>
+            ))}
+          </div>
           {f.medico !== null || f.patologia ? (
             <div className="cs-activos" data-activos="">
               {f.medico !== null ? (
@@ -1059,6 +1103,7 @@ function Tarjeta({
   abierta: boolean;
   alAbrir: () => void;
 }) {
+  const protocolo = esActiva(s) ? lineaProtocolo(protocoloDe(s, hoy), true) : null;
   return (
     <button
       type="button"
@@ -1072,12 +1117,9 @@ function Tarjeta({
         <span className="cs-nom">{s.paciente}</span>
         <PildoraEstado s={s} />
       </span>
-      <span className="cs-nss" style={{ display: "block" }}>
-        {s.nss} · {s.agregado}
-      </span>
-      <span className="cs-tj-dx" style={{ display: "block" }}>
-        {s.procedimientoCie9 ? <span className="cs-cod">{s.procedimientoCie9}</span> : null}
-        {s.procedimiento}
+      <span className="cs-tj-cx">
+        {s.procedimientoComplemento || SIN_COMPLEMENTO}{" "}
+        <span className="cs-cod">{s.procedimientoCie9}</span>
       </span>
       <span className="cs-tj-l3">
         {s.estado === "programada" && s.fechaCirugia ? (
@@ -1085,12 +1127,16 @@ function Tarjeta({
             {[diaCorto(s.fechaCirugia), hora(s.inicio, zona)].filter(Boolean).join(" · ")}
           </span>
         ) : (
-          <Espera s={s} corto />
+          <Espera s={s} />
         )}
         {s.incapacidad ? <Incapacidad s={s} /> : null}
-        {esActiva(s) ? <Protocolo s={s} hoy={hoy} solo /> : null}
         <span>{s.medico.replace(/^(dra?\.|doctora?)\s+/i, "")}</span>
       </span>
+      {protocolo && protocolo.tono !== "normal" ? (
+        <span className="cs-tj-alerta" data-tono={protocolo.tono}>
+          {protocolo.texto}
+        </span>
+      ) : null}
     </button>
   );
 }
@@ -1123,6 +1169,7 @@ function Detalle({
   alCerrar: () => void;
   alQuitar: (motivo: string) => void;
 }) {
+  const telefono = useAngosto();
   const cerrar = useRef<HTMLButtonElement>(null);
   const [quitando, setQuitando] = useState(false);
   useEffect(() => {
@@ -1179,6 +1226,7 @@ function Detalle({
             <span>{estadoTexto}</span>
           </div>
         </div>
+        {telefono ? <CirugiaTelefono s={s} /> : null}
         <div className="cs-sec">
           <dl className="cs-kv">
             <dt>Solicita</dt>
@@ -1225,42 +1273,46 @@ function Detalle({
             ) : null}
           </dl>
         </div>
-        <div className="cs-sec">
-          <h3>Diagnóstico</h3>
-          <div className="cs-bloque">
-            <span className="cs-cod">CIE-10 {s.diagnosticoCie10}</span>
-            {catalogoDx}
-          </div>
-          {s.diagnosticoComplemento ? (
-            <div className="cs-comp">
-              <b>Complemento del médico</b>
-              {s.diagnosticoComplemento}
+        {telefono ? null : (
+          <>
+            <div className="cs-sec">
+              <h3>Diagnóstico</h3>
+              <div className="cs-bloque">
+                <span className="cs-cod">CIE-10 {s.diagnosticoCie10}</span>
+                {catalogoDx}
+              </div>
+              {s.diagnosticoComplemento ? (
+                <div className="cs-comp">
+                  <b>Complemento del médico</b>
+                  {s.diagnosticoComplemento}
+                </div>
+              ) : (
+                // 1136: registro de antes sin complemento (se muestra el nombre oficial).
+                <div className="cs-comp" data-sin-complemento="">
+                  <b>{SIN_COMPLEMENTO}</b>
+                </div>
+              )}
             </div>
-          ) : (
-            // 1136: registro de antes sin complemento (se muestra el nombre oficial).
-            <div className="cs-comp" data-sin-complemento="">
-              <b>{SIN_COMPLEMENTO}</b>
+            <div className="cs-sec">
+              <h3>Cirugía propuesta</h3>
+              <div className="cs-bloque">
+                <span className="cs-cod">CIE-9 {s.procedimientoCie9}</span>
+                {catalogoCx}
+              </div>
+              {s.procedimientoComplemento ? (
+                <div className="cs-comp">
+                  <b>Complemento del médico</b>
+                  {s.procedimientoComplemento}
+                </div>
+              ) : (
+                // 1136: registro de antes sin complemento (se muestra el nombre oficial).
+                <div className="cs-comp" data-sin-complemento="">
+                  <b>{SIN_COMPLEMENTO}</b>
+                </div>
+              )}
             </div>
-          )}
-        </div>
-        <div className="cs-sec">
-          <h3>Cirugía propuesta</h3>
-          <div className="cs-bloque">
-            <span className="cs-cod">CIE-9 {s.procedimientoCie9}</span>
-            {catalogoCx}
-          </div>
-          {s.procedimientoComplemento ? (
-            <div className="cs-comp">
-              <b>Complemento del médico</b>
-              {s.procedimientoComplemento}
-            </div>
-          ) : (
-            // 1136: registro de antes sin complemento (se muestra el nombre oficial).
-            <div className="cs-comp" data-sin-complemento="">
-              <b>{SIN_COMPLEMENTO}</b>
-            </div>
-          )}
-        </div>
+          </>
+        )}
         <div className="cs-sec">
           <h3>Protocolo (declarado por el médico)</h3>
           <table className="cs-ptab">
@@ -1384,12 +1436,33 @@ function Detalle({
               className="cs-boton"
               data-ver-tablero=""
             >
-              Ver en el tablero
+              {telefono ? "Ver en el calendario" : "Ver en el tablero"}
             </EnlaceTransicion>
           </div>
         </div>
       ) : null}
     </>
+  );
+}
+
+/**
+ * Teléfono: diagnóstico y cirugía como los escribió el médico (su complemento), con el código al
+ * lado y nunca el nombre del catálogo.
+ */
+function CirugiaTelefono({ s }: { s: SolicitudServicio }) {
+  return (
+    <div className="cs-sec cs-cx-tel" data-cirugia-telefono="">
+      <h3>Diagnóstico</h3>
+      <p>
+        {s.diagnosticoComplemento || SIN_COMPLEMENTO}{" "}
+        <span className="cs-cod">{s.diagnosticoCie10}</span>
+      </p>
+      <h3>Cirugía</h3>
+      <p data-cirugia="">
+        {s.procedimientoComplemento || SIN_COMPLEMENTO}{" "}
+        <span className="cs-cod">{s.procedimientoCie9}</span>
+      </p>
+    </div>
   );
 }
 
