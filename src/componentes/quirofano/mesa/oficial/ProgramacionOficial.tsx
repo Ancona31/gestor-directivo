@@ -24,6 +24,7 @@ import {
   type LecturaOficial,
 } from "@/lib/dominio/quirofano/mesa/oficial";
 import { sumarDias } from "@/lib/dominio/quirofano/dia";
+import { noSabemosSi } from "@/lib/dominio/quirofano/mesa/textos";
 import type { ResultadoMesa } from "@/lib/dominio/quirofano/mesa/tipos";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import {
@@ -50,8 +51,6 @@ type Detalle =
   | { tipo: "faltan"; que: string }
   | { tipo: "ficha"; fecha: string; programacionId: string }
   | { tipo: "anestesiologo"; destino: DestinoAnestesiologo };
-
-const NO_SE_PUDO = "No se pudo. Vuelve a intentarlo.";
 
 /**
  * Programación oficial (maqueta aprobada por Ángel el 22-dic): la tira de días con el paquete que se
@@ -127,7 +126,7 @@ export function ProgramacionOficial({
       refrescar();
       return true;
     }
-    avisar(r?.mensaje ?? NO_SE_PUDO, true);
+    avisar(r?.mensaje ?? noSabemosSi(), true);
     if (r?.codigo === "conflicto" || r?.codigo === "no_existe" || r?.codigo === "regla")
       refrescar();
     return false;

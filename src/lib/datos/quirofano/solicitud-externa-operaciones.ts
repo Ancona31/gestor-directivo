@@ -79,6 +79,37 @@ export async function enviarSolicitud(
   return { ok: true, valor: { solicitudId: data } };
 }
 
+/** Qué pasó con un envío cuya respuesta se perdió. */
+export type EnvioAnterior =
+  | { estado: "quedo"; paciente: string }
+  | { estado: "no_quedo" }
+  /** La mandó otra persona del servicio (equipo compartido): a quien pregunta no se le dice nada. */
+  | { estado: "ajeno" };
+
+/**
+ * ¿Quedó la solicitud de esta clave de envío? Solo lee: la RLS deja ver las del servicio de la
+ * sesión y `personalId` (de la sesión, nunca del navegador) distingue las propias.
+ */
+export async function comprobarEnvio(
+  cliente: ClienteSupabase,
+  clave: string,
+  personalId: string,
+): Promise<Hecho<EnvioAnterior>> {
+  if (!UUID.test(clave)) return { ok: false, error: NO_SE_PUDO };
+  const { data, error } = await cliente
+    .from("solicitudes_externa")
+    .select("id, declarado_por")
+    .eq("clave_idempotencia", clave)
+    .maybeSingle();
+  if (error) return { ok: false, ...mensaje(error) };
+  if (!data) return { ok: true, valor: { estado: "no_quedo" } };
+  if (data.declarado_por !== personalId) return { ok: true, valor: { estado: "ajeno" } };
+  const { data: mias, error: errorMias } = await cliente.schema("app").rpc("mis_solicitudes");
+  if (errorMias) return { ok: false, ...mensaje(errorMias) };
+  const paciente = (mias ?? []).find((x) => x.solicitud_id === data.id)?.paciente;
+  return { ok: true, valor: { estado: "quedo", paciente: paciente ?? "El paciente" } };
+}
+
 /** Reserva un PDF de la solicitud y firma su subida directa a Storage. */
 export async function reservarArchivo(
   cliente: ClienteSupabase,

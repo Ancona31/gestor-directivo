@@ -12,6 +12,7 @@ import * as casos from "@/lib/datos/quirofano/solicitud-externa-operaciones";
 import {
   NO_SE_PUDO,
   SESION_VENCIDA,
+  type EnvioAnterior,
   type Hecho,
   type ValoresVigencias,
 } from "@/lib/datos/quirofano/solicitud-externa-operaciones";
@@ -26,6 +27,7 @@ import { confirmarSubida, urlDeLectura } from "@/lib/servidor/archivos";
  * que el protocolo esté completo y vigente, el paciente por NSS + agregado de la unidad.
  *
  *  - enviarSolicitudExterna(carga, clave)          manda a la cola; la misma clave no duplica.
+ *  - comprobarEnvioExterna(clave)                  si quedó un envío cuya respuesta se perdió.
  *  - prepararArchivoExterna(solicitud, punto, bytes) reserva un PDF y su URL firmada de subida.
  *  - confirmarArchivoExterna(archivo)               tras el PUT, el SHA-256 lo calcula el servidor.
  *  - abrirArchivoExterna(archivo)                   URL firmada de lectura de 60 s (queda anotado).
@@ -53,6 +55,12 @@ export async function enviarSolicitudExterna(
   const r = await casos.enviarSolicitud(s.cliente, carga, clave);
   if (r.ok) refresh();
   return r;
+}
+
+export async function comprobarEnvioExterna(clave: string): Promise<Hecho<EnvioAnterior>> {
+  const s = await capturaConNombre();
+  if (!s?.captura.personalId) return { ok: false, error: SESION_VENCIDA, sesionVencida: true };
+  return casos.comprobarEnvio(s.cliente, clave, s.captura.personalId);
 }
 
 export async function prepararArchivoExterna(
