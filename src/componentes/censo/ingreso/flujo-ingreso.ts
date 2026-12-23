@@ -14,6 +14,7 @@ import {
   operacionOk,
   pasosIngreso,
   pasosProtocolo,
+  tratanteOk,
   type DatosEmbudoIngreso,
   type DatosProtocolo,
   type FaltaProtocolo,
@@ -42,6 +43,8 @@ export function definicionProtocolo(f: FaltaProtocolo): DefinicionFlujo<DatosPro
  *    exigirlo): desde el resumen se vuelve a preguntar ese paso y, al contestarlo, regresa al
  *    resumen. Si el borrador quedó antes, el paso se pregunta al llegar a él; si quedó después, el
  *    resumen lo marca obligatorio y no deja ingresar sin él.
+ *  - Sin el tratante que hay que elegir porque quien operó no puede serlo (borradores de antes de
+ *    1242): igual, desde el resumen se pregunta y se regresa al resumen.
  */
 export function flujoAlRetomar(
   def: DefinicionFlujo<DatosEmbudoIngreso>,
@@ -62,12 +65,9 @@ export function flujoAlRetomar(
     }
     return flujo;
   }
-  if (
-    flujo.actual !== resumenDe(def, d) ||
-    !d.operacion ||
-    operacionOk(d) ||
-    !def.pasos(d).includes("operacion")
-  )
-    return flujo;
-  return editarDesdeResumen(def, d, flujo, "operacion");
+  if (flujo.actual !== resumenDe(def, d)) return flujo;
+  if (d.operacion && !operacionOk(d) && def.pasos(d).includes("operacion"))
+    return editarDesdeResumen(def, d, flujo, "operacion");
+  if (!tratanteOk(d)) return editarDesdeResumen(def, d, flujo, "med");
+  return flujo;
 }
