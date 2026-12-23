@@ -65,7 +65,7 @@ const renglon = (l: LecturaOficial, cirugias: Parameters<typeof decisionLiberar>
 
 describe("«Falta liberar la programación…»", () => {
   it("jueves: a las 13:59 no sale; a las 14:00, la de mañana con su día en el botón", () => {
-    const base = { hoy: JUE, paquete: [VIE], cx: { [JUE]: 2, [VIE]: 3 } };
+    const base = { hoy: JUE, paquete: [VIE], cx: { [JUE]: 2, [VIE]: 3 }, liberados: [JUE] };
     // 13:59: la base solo deja liberar hasta hoy.
     expect(renglon(lectura({ ...base, hasta: JUE }))).toBeNull();
     expect(renglon(lectura({ ...base, hasta: VIE }))).toEqual({
@@ -143,6 +143,49 @@ describe("«Falta liberar la programación…»", () => {
     );
     // Lo que falta no tiene cirugías.
     expect(renglon(lectura({ ...base, cx: { [SAB]: 1 }, liberados: [SAB] }))).toBeNull();
+  });
+
+  it("día hábil a las 08:00: la de hoy, si sigue sin liberar y tiene cirugías", () => {
+    // Antes de las 14:00 la base deja liberar hasta hoy; lo de mañana todavía no.
+    const base = { hoy: JUE, hasta: JUE, paquete: [VIE], ahora: `${JUE}T14:00:00Z` };
+    const cx = { [JUE]: 2, [VIE]: 3 };
+    expect(renglon(lectura({ ...base, cx }))).toMatchObject({
+      titulo: "Falta liberar la programación de hoy",
+      cuando: "jueves 14",
+      detalle: "2 cirugías",
+      accion: {
+        texto: "Revisar y liberar",
+        href: "/quirofano/colegiada/oficial?dia=2027-01-14",
+      },
+    });
+    expect(renglon(lectura({ ...base, cx, liberados: [JUE] }))).toBeNull();
+    expect(renglon(lectura({ ...base, cx: { [VIE]: 3 } }))).toBeNull();
+  });
+
+  it("desde las 14:00 con hoy y mañana pendientes: un renglón, con lo que libera el toque", () => {
+    const base = { hoy: JUE, hasta: VIE, paquete: [VIE], cx: { [JUE]: 2, [VIE]: 3 } };
+    const l = lectura(base);
+    expect(decisionLiberar(porLiberarOficial(l), [])).toHaveLength(1);
+    expect(renglon(l)).toMatchObject({
+      titulo: "Falta liberar la programación de mañana",
+      detalle: "3 cirugías · la de hoy también falta y se libera aparte",
+      accion: { href: "/quirofano/colegiada/oficial?dia=2027-01-15" },
+    });
+    // Liberado lo de mañana, queda la de hoy.
+    expect(renglon(lectura({ ...base, liberados: [VIE] }))).toMatchObject({
+      titulo: "Falta liberar la programación de hoy",
+      detalle: "2 cirugías",
+      accion: { href: "/quirofano/colegiada/oficial?dia=2027-01-14" },
+    });
+  });
+
+  it("lunes, si el viernes no se liberó nada: solo la de hoy (lo que ya pasó no se libera)", () => {
+    const cx = { [DOM]: 1, [LUN]: 4, [MAR]: 2 };
+    expect(renglon(lectura({ hoy: LUN, hasta: LUN, paquete: [MAR], cx }))).toMatchObject({
+      titulo: "Falta liberar la programación de hoy",
+      detalle: "4 cirugías",
+      accion: { href: "/quirofano/colegiada/oficial?dia=2027-01-18" },
+    });
   });
 
   it("dice cuántas del servicio llevan material sin existencia, solo de lo que se libera", () => {

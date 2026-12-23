@@ -17,18 +17,30 @@ export interface PorLiberar {
   dias: string[];
   /** Las cirugías que llevan (id de su programación). */
   programaciones: string[];
+  /** Además falta la de hoy, que se libera con otro toque (no va en `dias`). */
+  hoyAparte: boolean;
 }
 
-/**
- * Lo que toca liberar ya y tiene cirugías; si no, null. Un día hábil antes de las 14:00 no hay nada;
- * en fin de semana o festivo, lo que se quedó sin liberar desde el último día hábil.
- */
-export function porLiberarOficial(l: LecturaOficial): PorLiberar | null {
-  const dias = situacionOficial(l, l.dia).porLiberar;
+/** Lo que se libera con el toque en la pantalla de ese día, si tiene cirugías. */
+function conElToque(l: LecturaOficial, dia: string) {
+  const dias = situacionOficial(l, dia).porLiberar;
   const programaciones = l.dias
     .filter((d) => dias.includes(d.fecha))
     .flatMap((d) => d.filas.map((f) => f.programacionId));
-  return programaciones.length ? { hoy: l.hoy, dias, programaciones } : null;
+  return programaciones.length ? { dias, programaciones } : null;
+}
+
+/**
+ * Lo que falta liberar ya y tiene cirugías; si no, null. Primero lo que toca (desde las 14:00, lo que
+ * sigue; en fin de semana o festivo, lo que se quedó sin liberar), como el aviso de la mesa; si de
+ * eso no falta nada, la de hoy, que la base deja liberar todo el día. Un día hábil, la de hoy y lo que
+ * sigue son dos toques: sale un solo renglón y `hoyAparte` lo dice.
+ */
+export function porLiberarOficial(l: LecturaOficial): PorLiberar | null {
+  const toca = conElToque(l, l.dia);
+  const deHoy = conElToque(l, l.hoy);
+  const p = toca ?? deHoy;
+  return p && { hoy: l.hoy, ...p, hoyAparte: Boolean(deHoy) && !p.dias.includes(l.hoy) };
 }
 
 const sinMes = (fecha: string) => fechaLarga(fecha).replace(/ de \S+$/, "");
@@ -83,6 +95,7 @@ export function decisionLiberar(
               .map((c) => c.material!.nombre)
               .join(", ")})`
           : null,
+        p.hoyAparte ? "la de hoy también falta y se libera aparte" : null,
       ]
         .filter(Boolean)
         .join(" · "),
