@@ -20,6 +20,10 @@
   color: var(--color-texto);
   overflow: hidden;
 }
+/* A pantalla completa (sin la barra de abajo de la app): su aire para el gesto del teléfono. */
+.mesa-pantalla-completa .mt {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
 .mt *,
 .mt-hoja * {
   min-width: 0;

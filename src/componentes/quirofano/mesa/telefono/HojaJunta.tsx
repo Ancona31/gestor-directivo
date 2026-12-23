@@ -41,6 +41,9 @@ export function HojaJunta({
   alIniciada: () => void;
 }) {
   const [confirmar, setConfirmar] = useState(false);
+  // El acta se lee la primera vez que se abre (y desde ahí, con cada refresco).
+  const [vista, setVista] = useState(false);
+  if (abierta && !vista) setVista(true);
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const c = lectura.ciclo;
@@ -108,7 +111,7 @@ export function HojaJunta({
           ) : null}
           {moderador && c ? (
             <>
-              <PasoCierre lectura={lectura} />
+              {vista ? <PasoCierre lectura={lectura} /> : null}
               <EnPantallaGrande>
                 Presentes, junta pasada, proponer espacios y equilibrio: en pantalla grande.
               </EnPantallaGrande>

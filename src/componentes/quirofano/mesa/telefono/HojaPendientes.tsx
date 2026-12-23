@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { Hoja } from "@/componentes/ui";
 import type { CirugiaMesa, LecturaMesa, PeticionMesa } from "@/lib/dominio/quirofano/mesa/tipos";
 import { AvisosMesa } from "../autorizar/AvisosMesa";
@@ -28,6 +29,9 @@ export function HojaPendientes({
   alCerrar: () => void;
 }) {
   const moderador = lectura.rol === "moderador";
+  // Los avisos y la bandeja se leen la primera vez que se abre (y desde ahí, con cada refresco).
+  const [vista, setVista] = useState(false);
+  if (abierta && !vista) setVista(true);
   return (
     <Hoja
       abierto={abierta}
@@ -39,9 +43,9 @@ export function HojaPendientes({
       tamano="mediano"
     >
       <div className="mt-hoja" data-hoja-pendientes="">
-        {abierta ? <AvisosMesa lectura={lectura} /> : null}
+        {vista ? <AvisosMesa lectura={lectura} /> : null}
         {moderador ? (
-          abierta ? (
+          vista ? (
             <BandejaPorAutorizar lectura={lectura} alAbrirCirugia={alAbrirCirugia} />
           ) : null
         ) : (
