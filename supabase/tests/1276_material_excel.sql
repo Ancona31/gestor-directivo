@@ -102,6 +102,10 @@ language sql as $$ select empresa from app.claves_contratadas_material(fecha) wh
 -- B (a2): Ortopedia B (b2): jefe e2 (cuenta f2).
 insert into public.unidades (id, nombre) values
   (pg_temp.u('a1'), 'Hospital de prueba A'), (pg_temp.u('a2'), 'Hospital de prueba B');
+-- Sin los 141 sistemas de fábrica (1272): aquí se comprueban listas exactas de sistemas y juegos. Se
+-- apaga el disparador, no «app.sin_siembra_material»: ese interruptor pide superusuario y en Supabase
+-- la prueba corre como «postgres», que no lo es. Se deshace con el rollback.
+alter table public.servicios disable trigger sembrar_sistemas_material;
 insert into public.servicios (id, unidad_id, nombre, clave) values
   (pg_temp.u('b1'), pg_temp.u('a1'), 'Ortopedia A', 'ortopedia'),
   (pg_temp.u('b2'), pg_temp.u('a2'), 'Ortopedia B', 'ortopedia');
