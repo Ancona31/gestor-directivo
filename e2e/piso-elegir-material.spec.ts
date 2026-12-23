@@ -182,6 +182,12 @@ test("con fecha y sin material, el residente lo elige desde el pendiente", async
   await elegirYGuardar(page, "DHS");
   await expect.poll(() => pendientes(estanciaId), { timeout: 15_000 }).toBe("resuelto");
   expect(pedido(estanciaId)).toBe("1|false|");
+  // Ya guardado y con fecha, solo la jefatura lo cambia: la tarjeta dice por qué.
+  const bloque = await abrirBloque(f, "material");
+  await expect(bloque).toContainText("Ya tiene fecha: el material solo lo cambia la jefatura.", {
+    timeout: 20_000,
+  });
+  await expect(bloque.getByRole("button", { name: "Cambiar el pedido" })).toHaveCount(0);
 });
 
 test("un vale viejo se reimprime; uno nuevo ya no se llena: «Formatos» abre el panel", async ({

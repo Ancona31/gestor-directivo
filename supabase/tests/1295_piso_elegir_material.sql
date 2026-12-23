@@ -230,6 +230,8 @@ begin
   assert j ->> 'dia' = (current_date + 5)::text and j ->> 'estado' = 'solicitado', j::text;
   assert (pg_temp.resultados('fecha'))[1] -> 'material' ? 'folio', pg_temp.resultados('fecha')::text;
   assert (pg_temp.solicitado('fecha') ->> 'solicitado')::boolean;
+  -- Ya guardado y con fecha, quien no es jefatura no lo cambia (1293).
+  assert pg_temp.pista_de(format('select pg_temp.pedir(%L, %s)', 'fecha', j ->> 'version')) = 'P0001:solo_jefatura';
 end $$;
 
 -- ── 6. La vecina lleva su propia cuenta y no ve ni toca nada de A ───────────────────────────────────────────────

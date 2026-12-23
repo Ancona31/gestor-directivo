@@ -1,41 +1,26 @@
 import { expect, type Page } from "@playwright/test";
+import { cerrarGuardado } from "./material";
 
 /** Elegir el material desde Piso en las E2E: su panel, guardar y lo que se ofrece después. */
 
 export const panelDeMaterial = (page: Page) =>
   page.locator("dialog[open]").filter({ has: page.locator("[data-panel-material]") });
 
-/**
- * Lo que queda a la vista ya guardado. Con el modo «guardar» de Material, el mismo panel con «Imprimir
- * solicitud» y «Listo»; mientras ese modo no llegue, el vale que se abre solo.
- */
-const imprimirSolicitud = (page: Page) =>
-  page
-    .getByRole("button", { name: "Imprimir solicitud", exact: true })
-    .or(page.getByRole("dialog", { name: "Vale de material" }));
-
-/** Guarda lo que haya en el panel. Lo que sigue (imprimir, opcional) queda a la vista. */
+/** Guarda lo que haya en el panel. Queda a la vista «Imprimir solicitud» (opcional) y «Listo». */
 export async function guardarMaterial(page: Page) {
   await panelDeMaterial(page)
-    .getByRole("button", {
-      name: /^(Guardar material|Pedir e imprimir vale|Guardar e imprimir vale)$/,
-    })
+    .getByRole("button", { name: "Guardar material", exact: true })
     .click();
-  await expect(imprimirSolicitud(page)).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("button", { name: "Imprimir solicitud", exact: true })).toBeVisible({
+    timeout: 20_000,
+  });
 }
 
-/** Termina sin imprimir. */
-export async function terminarSinImprimir(page: Page) {
-  // La base ya cerró el pendiente y la lista se volvió a leer: lo de imprimir no se fue con él.
-  await expect(imprimirSolicitud(page)).toBeVisible();
-  const listo = page.getByRole("button", { name: "Listo", exact: true });
-  const vale = page.getByRole("dialog", { name: "Vale de material" });
-  await listo
-    .or(vale.getByRole("button", { name: "Cerrar" }))
-    .first()
-    .click();
-  await expect(imprimirSolicitud(page)).toHaveCount(0);
-}
+/**
+ * Termina sin imprimir. La base ya cerró el pendiente y la lista se volvió a leer: «Imprimir
+ * solicitud» sigue ahí, no se fue con él.
+ */
+export const terminarSinImprimir = cerrarGuardado;
 
 /** En el panel abierto: busca el sistema, lo toca, guarda y termina sin imprimir. */
 export async function elegirYGuardar(page: Page, sistema: string) {

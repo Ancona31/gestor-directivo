@@ -118,7 +118,7 @@ export function lineaDelTiempo(p: {
   if (t !== "recabar") return null;
   const desde = haceCuanto(desdeDelTiempo(p));
   return p.solicitud
-    ? `${detalleSolicitud(p.solicitud, p.tipo)}${esperaQueLlegue(p) ? "" : " · pedida"} ${desde}`
+    ? `${detalleSolicitud(p.solicitud, p.tipo)}${esperaQueLlegue(p) ? " ·" : " · pedida"} ${desde}`
     : `Pedido ${desde}`;
 }
 
