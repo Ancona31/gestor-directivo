@@ -658,7 +658,7 @@ test("moderador: autoriza lo que quedó pendiente", async ({ browser }) => {
   await cerrar(hoja(page, "Junta cerrada"));
   await page.locator("[data-mas]").click();
   await expect(page.locator("[data-tarjeta-oficial]")).toBeVisible();
-  await expect(page.locator("[data-en-pantalla-grande]")).toBeVisible();
+  await expect(page.locator("[data-hoja-mas] [data-en-pantalla-grande]")).toBeVisible();
   await medir(page, "mod-mas");
   await ctx.close();
 });

@@ -694,6 +694,11 @@ button.mt-tarj:active {
   flex: 1;
 }
 
+/* «Cierre y acta» dentro de la hoja de la junta: el título ya lo dice la hoja. */
+.mt-hoja [data-paso-cierre] > header {
+  display: none;
+}
+
 /* ── Leyenda ── */
 .mt-ley {
   flex: none;
