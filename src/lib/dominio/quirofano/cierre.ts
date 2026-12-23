@@ -8,7 +8,7 @@
  * día viene en «Sí» (el caso común; la herida, en cambio, nunca viene marcada).
  *
  * Caso normal en 6 toques: Sí (la planeada) · No (complicaciones) · 200 ml · tipo de herida · Usé
- * todo lo pedido · Guardar. Horas, quién operó (el programado; si no hay, se pide: 1250, y nunca se
+ * todo lo pedido · Guardar. Horas, quién operó (el programado; si no hay, se pide: 1241, y nunca se
  * propone a quien captura) y cirugía mayor ya vienen puestos; el tipo de herida
  * NUNCA viene marcado (Ángel, 10-dic: «que el médico elija»). El paciente internado dice además
  * «¿Cómo sale?» (el jefe, 15-dic: lo decide quien operó, no Piso; 0964): un toque más, y en

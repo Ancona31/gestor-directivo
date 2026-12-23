@@ -1,4 +1,4 @@
--- Pruebas de 1250 (Quirófano: no se cierra como realizada sin decir quién operó). Dos unidades: A
+-- Pruebas de 1241 (Quirófano: no se cierra como realizada sin decir quién operó). Dos unidades: A
 -- (Ortopedia A, la que se prueba) y B (Ortopedia B, la vecina, en otra zona horaria).
 -- 1. Sin cirujano programado ni en el formulario: 22023 con la pista «cirujano», y nada se guarda;
 --    diciéndolo se cierra, y quien operó queda aparte de quien capturó.

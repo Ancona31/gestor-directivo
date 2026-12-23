@@ -120,7 +120,7 @@ begin
   end if;
   -- Quién operó (del servicio; de fábrica, el programado).
   v_cirujano := coalesce(nullif(d ->> 'cirujano_id', '')::uuid, c.cirujano_id);
-  -- 1250: obligatorio (quirurgico.md §8, 1 bis). Quien captura no cuenta como quien operó.
+  -- 1241: obligatorio (quirurgico.md §8, 1 bis). Quien captura no cuenta como quien operó.
   if v_cirujano is null then
     raise exception 'Falta decir quién operó' using errcode = '22023', hint = 'cirujano';
   end if;
