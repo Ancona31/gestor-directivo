@@ -3534,6 +3534,9 @@ export type Database = {
 "oficial_procedencia":
 { Args: { "p_fila": Json,"p_unidad": string }; Returns: string
                            },
+"oficial_publicar_primera":
+{ Args: { "p_fecha": string,"p_servicio": string,"p_unidad": string }; Returns: undefined
+                           },
 "oficial_publicar_servicios":
 { Args: { "p_fecha": string,"p_quien": string,"p_unidad": string }; Returns: number
                            },
