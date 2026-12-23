@@ -387,8 +387,8 @@ begin
   end if;
 
   insert into public.cirugia_cierres_anulados (unidad_id, servicio_id, cirugia_id, motivo, cierre, cierre_clave,
-                                               estancia_id, ingreso_retirado, anulado_por)
-  values (c.unidad_id, v_servicio, c.id, v_motivo, v_cierre, c.cierre_clave, e.id, v_retirado, v_quien);
+                                               ingreso_retirado, anulado_por)
+  values (c.unidad_id, v_servicio, c.id, v_motivo, v_cierre, c.cierre_clave, v_retirado, v_quien);
   update public.cirugia_material_usado set anulado_en = now()
    where servicio_id = v_servicio and cirugia_id = c.id and anulado_en is null;
   -- Vuelve a «programada» (también la urgencia, que nace así). Quién operó y cirugía mayor se quedan
