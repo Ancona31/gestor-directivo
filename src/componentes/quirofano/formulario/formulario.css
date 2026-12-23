@@ -37,9 +37,6 @@
     line-height: 1.25;
     text-align: center;
   }
-  .bf .bf-largo {
-    font-size: 14px;
-  }
   .bf .bf-falta {
     background: var(--color-relleno);
     color: var(--color-texto);

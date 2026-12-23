@@ -313,6 +313,36 @@ export function nombreDeLoQueFalta(
   }
 }
 
+/** La pregunta de la pantalla (`data-pregunta`) donde se contesta cada cosa de `faltan`. */
+export function preguntaDe(k: string, e: Pick<EstadoCierre, "tipo" | "grupo">): string {
+  switch (k) {
+    case "si se operó":
+      return "realizada";
+    case "cirugía realizada":
+    case "complemento de la cirugía realizada":
+      return "planeada";
+    case "quién operó":
+      return "cirujano";
+    case "tipo de herida":
+      return "herida";
+    case "material usado":
+      return "material";
+    case "cómo sale":
+      return "sale";
+    case "por qué sigue en evolución":
+      return "razon";
+    case "a dónde va":
+    case "hora de la defunción":
+      return "destino";
+    case "suspendida o cancelada":
+      return "tipo";
+    case "la causa":
+      return e.tipo === "suspendida" && !e.grupo ? "grupo" : "causa";
+    default:
+      return k;
+  }
+}
+
 /** Lo mismo en corto, para el botón del teléfono: «Falta: sangrado y tipo de herida». */
 export function faltanEnCorto(e: EstadoCierre): string[] {
   return faltan(e).map((k) => {

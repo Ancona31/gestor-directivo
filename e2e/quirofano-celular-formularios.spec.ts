@@ -200,6 +200,15 @@ function medidor(page: Page, ancho: number, oscuro: boolean, fallas: string[]) {
     }
     anotar(await colisiones(page, opciones.selector));
     anotar((await toquesChicos(page, opciones.selector)).map((x) => `toque chico ${x}`));
+    // El botón del formulario nunca pasa de dos renglones.
+    const renglones = await page.evaluate(() => {
+      const b = document.querySelector<HTMLElement>(".bf-boton, .cz-guardar");
+      if (!b) return 0;
+      const e = getComputedStyle(b);
+      const alto = b.clientHeight - parseFloat(e.paddingTop) - parseFloat(e.paddingBottom);
+      return b.scrollHeight > 48 ? Math.round(alto / parseFloat(e.lineHeight)) : 1;
+    });
+    if (renglones > 2) anotar([`el botón ocupa ${renglones} renglones`]);
     if (opciones.teclado) anotar((await camposTapados(page)).map((x) => `teclado: ${x}`));
   };
 }
@@ -338,7 +347,7 @@ test("solicitar cirugía: tres pasos, un botón que dice qué falta y «‹» re
     await entrarMedico(page, e);
     await page.goto("/quirofano/solicitar");
     const boton = page.locator("[data-enviar]");
-    await expect(boton).toHaveText(/Falta: NSS, agregado, nombre y edad$/);
+    await expect(boton).toHaveText(/Faltan 4 · sigue: NSS$/);
     await medir("solicitar-paciente", { teclado: true });
     await boton.click();
     await expect(page.locator('[data-campo="nss"]')).toBeFocused();
@@ -347,7 +356,7 @@ test("solicitar cirugía: tres pasos, un botón que dice qué falta y «‹» re
     await page.locator('[data-campo="nombre"]').fill(`Paciente Celular ${ancho} ${oscuro ? 1 : 0}`);
     await expect(boton).toHaveText(/Seguir$/);
     await boton.click();
-    await expect(boton).toHaveText(/Falta: diagnóstico, operación, material/);
+    await expect(boton).toHaveText(/Faltan 6 · sigue: diagnóstico$/);
     await page
       .getByRole("radiogroup", { name: "¿Está incapacitado?" })
       .locator("label")
@@ -374,8 +383,9 @@ test("solicitar cirugía: tres pasos, un botón que dice qué falta y «‹» re
     for (const k of ["vpo", "vpa"])
       await page.locator(`[data-punto="${k}"]`).getByRole("button", { name: "Ayer" }).click();
     // Con el protocolo completo dice lo que se quedó atrás y, al tocarlo, lleva ahí.
-    await expect(boton).toHaveText(/Falta en Cirugía: diagnóstico, operación, .+$/);
+    await expect(boton).toHaveText(/Faltan \d+ en Cirugía · sigue: diagnóstico$/);
     await boton.click();
+    await expect(page.getByRole("combobox", { name: /código CIE-10/ })).toBeFocused();
     await expect(page.locator('[data-paso="1"]')).toHaveAttribute("aria-current", "step");
     await page.locator('[data-paso="2"]').click();
     await labs.locator("[data-adjuntar]").click();
@@ -431,7 +441,13 @@ test("cierre: «Salió como se planeó» solo pide sangrado y herida; lo demás 
     await page.goto(`/quirofano/cierre/${cirugia}`);
     const plan = page.locator("[data-como-se-planeo]");
     await expect(plan).toHaveAttribute("aria-pressed", "false");
+    await expect(page.locator(".cz-g button")).toHaveText(
+      /Faltan 5 · sigue: si se hizo la planeada$/,
+    );
     await medir("cierre-antes", { teclado: true });
+    await page.locator(".cz-g button").click();
+    await expect(pregunta(page, "planeada")).toBeInViewport({ ratio: 0.5 });
+    await expect(pregunta(page, "planeada")).toHaveAttribute("data-falta", "");
     await plan.click();
     await expect(plan).toHaveAttribute("aria-pressed", "true");
     const boton = page.locator(".cz-g button");

@@ -80,7 +80,7 @@ export function BarraFormulario({
         disabled={deshabilitado}
         cargando={cargando}
         textoCargando={textoCargando}
-        className={clases("bf-boton", falta && "bf-falta", faltas.length > 4 && "bf-largo")}
+        className={clases("bf-boton", falta && "bf-falta")}
         {...datosBoton}
       >
         <span className="max-md:hidden">{etiqueta}</span>

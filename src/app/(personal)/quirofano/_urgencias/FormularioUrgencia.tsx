@@ -332,6 +332,7 @@ export function FormularioUrgencia({ base }: { base: FormularioUrgenciaBase }) {
               placeholder="Años"
               sufijo={f.edad ? "años" : undefined}
               value={f.edad}
+              aria-invalid={marca(faltas.includes("edad (0 a 120)")) || undefined}
               onChange={(e) => {
                 const edad = e.target.value.replace(/[^\d]/g, "");
                 cambiar((x) => ({ ...x, edad }));
