@@ -9,19 +9,21 @@ import {
   tipoVisible,
   type TipoSangre,
 } from "@/lib/dominio/quirofano/sangre";
-import type { CirugiaMs } from "@/lib/dominio/quirofano/mi-servicio/tipos";
+import type { CirugiaMs, ItemColaMs } from "@/lib/dominio/quirofano/mi-servicio/tipos";
+import { MaterialDeFicha } from "@/app/(personal)/_material/MaterialDeFicha";
+import { MaterialEnCola } from "@/app/(personal)/_material/MaterialEnCola";
+import { MaterialUsadoDe } from "@/app/(personal)/_material/MaterialUsadoDe";
 import { EnlaceTransicion } from "@/componentes/ui/navegacion-transicion";
 import { RUTA_CIERRE } from "@/lib/navegacion/bloques";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import { guardarDatosMsAccion } from "@/lib/servidor/quirofano/mi-servicio/acciones";
-import { marcarMaterialAccion, pedirMaterialAccion } from "@/lib/servidor/quirofano/programar";
 import { CompletarCodigo } from "../SinCodigo";
 import "./datos-ficha.css";
 
 /**
  * Lo que la ficha de «Mi servicio» comparte entre escritorio y teléfono (S6): «Poner código» ahí
- * mismo, el material (pedirlo, cambiarlo o confirmarlo) y cirujano, sangre y notas (lo que tenía la
- * hoja de programar por horas), con «Cambiar». Cada escritura avisa con `alGuardar` para leer de nuevo.
+ * mismo, el material (su tarjeta y su panel) y cirujano, sangre y notas (lo que tenía la hoja de
+ * programar por horas), con «Cambiar». Cada escritura avisa con `alGuardar` para leer de nuevo.
  */
 
 const NO_SE_PUDO = "No se pudo. Vuelve a intentarlo.";
@@ -45,6 +47,30 @@ export function FaltaComoSaleMs({
         className="msd-boton"
       >
         Decirlo
+      </EnlaceTransicion>
+    </div>
+  );
+}
+
+/** «Falta ingresarlo»: operada de consulta externa cuyo ingreso no se pudo crear (1261). */
+export function FaltaIngresarMs({
+  cirugia: c,
+  sinIngresar,
+}: {
+  cirugia: CirugiaMs;
+  sinIngresar: readonly string[];
+}) {
+  if (c.estadoChip !== "operada" || !sinIngresar.includes(c.cirugiaId)) return null;
+  return (
+    <div className="msd-aviso" role="note" data-ms-aviso="falta-ingresar">
+      <Icono nombre="atencion" tamano={16} />
+      <span>Falta ingresarlo a Piso.</span>
+      <EnlaceTransicion
+        href={`${RUTA_CIERRE}/${c.cirugiaId}`}
+        transicion="avanzar"
+        className="msd-boton"
+      >
+        Ingresarlo
       </EnlaceTransicion>
     </div>
   );
@@ -96,76 +122,67 @@ export function CodigoFichaMs({
 }
 
 /**
- * «Pedir material» de un paciente de Piso (0980): un toque abre «¿Qué material?». También en la cola,
- * donde «Falta pedir el material» es lo único que detiene.
+ * El material de una cirugía del servicio, en la ficha: su pedido (pedirlo, cambiarlo o confirmarlo a
+ * mano, solo quien programa) y, ya operada, lo que se usó. Se lee solo.
  */
-export function PedirMaterialMs({
-  estanciaId,
-  etiqueta = "Pedir material",
+export function MaterialFichaMs({
+  cirugia: c,
+  puede,
+  marca,
   alGuardar,
 }: {
-  estanciaId: string;
-  etiqueta?: string;
+  cirugia: CirugiaMs;
+  puede: boolean;
+  /** Cambia cada vez que la pantalla se lee de nuevo. */
+  marca: string;
   alGuardar: () => void;
 }) {
-  const [abierto, setAbierto] = useState(false);
-  const [texto, setTexto] = useState("");
-  const [ocupado, setOcupado] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [clave] = useState(() => crypto.randomUUID());
-  if (!abierto)
+  if (c.estadoChip === "cancelada") return null;
+  if (c.estadoChip === "operada")
     return (
-      <Boton
-        variante="gris"
-        tamano="compacto"
-        onClick={() => setAbierto(true)}
-        data-ms-pedir-material=""
-      >
-        {etiqueta}
-      </Boton>
-    );
-  const pedir = async () => {
-    setOcupado(true);
-    setError(null);
-    const r = await pedirMaterialAccion(estanciaId, texto, clave).catch(fallaDeAccionCallada);
-    setOcupado(false);
-    if (!r) return setError(NO_SE_PUDO);
-    if (!r.ok) return setError(r.mensaje);
-    setAbierto(false);
-    alGuardar();
-  };
-  return (
-    <form
-      className="msd-material"
-      onSubmit={(e) => {
-        e.preventDefault();
-        void pedir();
-      }}
-    >
-      <input
-        type="text"
-        className="msd-campo"
-        aria-label="¿Qué material?"
-        placeholder="¿Qué material? Por ejemplo: DHS 135°"
-        maxLength={200}
-        autoFocus
-        value={texto}
-        onChange={(e) => setTexto(e.target.value)}
+      <MaterialUsadoDe
+        cirugiaId={c.cirugiaId}
+        pedidoEscrito={c.materialPedido?.nombre}
+        alGuardar={alGuardar}
       />
-      <span className="msd-pie">
-        <Boton type="button" variante="gris" tamano="compacto" onClick={() => setAbierto(false)}>
-          Cancelar
-        </Boton>
-        <Boton type="submit" tamano="compacto" disabled={ocupado}>
-          Pedir
-        </Boton>
-      </span>
-      {error ? (
-        <p className="msd-error" role="alert">
-          {error}
-        </p>
-      ) : null}
-    </form>
+    );
+  return (
+    <MaterialDeFicha
+      destino={{ cirugiaId: c.cirugiaId }}
+      estanciaId={c.ref.tipo === "estancia" ? c.ref.id : null}
+      paciente={c.paciente.nombre ?? c.paciente.iniciales}
+      operacion={c.complemento}
+      diagnostico={c.diagnostico?.texto}
+      cie9={c.codigo}
+      marca={marca}
+      soloLectura={!puede}
+      alCambiar={alGuardar}
+    />
+  );
+}
+
+/** Lo mismo desde un renglón de «Por programar». Solo si a esa cirugía le toca. */
+export function MaterialColaMs({
+  item: i,
+  puede,
+  alCambiar,
+}: {
+  item: ItemColaMs;
+  puede: boolean;
+  alCambiar: () => void;
+}) {
+  if (!i.materialPedido) return null;
+  return (
+    <MaterialEnCola
+      destino={i.ref.tipo === "estancia" ? { estanciaId: i.ref.id } : { cirugiaId: i.ref.id }}
+      estado={i.materialPedido.estado}
+      puede={puede}
+      paciente={i.paciente.nombre ?? i.paciente.iniciales}
+      operacion={i.complemento}
+      diagnostico={i.diagnostico ?? ""}
+      cie9={i.codigo}
+      alCambiar={alCambiar}
+    />
   );
 }
 
@@ -190,8 +207,6 @@ export function DatosFichaMs({
   alGuardar: () => void;
 }) {
   const [editando, setEditando] = useState(false);
-  const [ocupado, setOcupado] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const tipo = c.sangre && esTipoSangre(c.sangre.tipo) ? c.sangre.tipo : null;
   const sangre = c.sangre
     ? textoSangre({ paquetes: c.sangre.paquetes, tipo: tipo ?? "sin_tipificar" }).replace(
@@ -199,18 +214,6 @@ export function DatosFichaMs({
         "",
       )
     : "No";
-  const material = c.protocolo.material;
-  const confirmar = async () => {
-    setOcupado(true);
-    setError(null);
-    const r = await marcarMaterialAccion({ cirugiaId: c.cirugiaId }, "confirmado").catch(
-      fallaDeAccionCallada,
-    );
-    setOcupado(false);
-    if (!r) return setError(NO_SE_PUDO);
-    if (!r.ok) return setError(r.mensaje);
-    alGuardar();
-  };
   if (editando)
     return (
       <EditarDatos
@@ -229,37 +232,8 @@ export function DatosFichaMs({
         </Fila>
       ) : null}
       <Fila k="Cirujano">{c.cirujano || "Sin asignar"}</Fila>
-      <Fila k="Material">
-        {material === "sin_confirmar"
-          ? "Sin confirmar"
-          : material === "confirmado"
-            ? "Confirmado"
-            : "No requiere"}
-        {editable && material === "sin_confirmar" ? (
-          <Boton
-            variante="gris"
-            tamano="compacto"
-            disabled={ocupado}
-            onClick={() => void confirmar()}
-          >
-            Confirmar
-          </Boton>
-        ) : null}
-        {editable && c.ref.tipo === "estancia" ? (
-          <PedirMaterialMs
-            estanciaId={c.ref.id}
-            etiqueta={material === "no_requiere" ? "Pedir material" : "Cambiar"}
-            alGuardar={alGuardar}
-          />
-        ) : null}
-      </Fila>
       <Fila k="Sangre">{sangre}</Fila>
       <Fila k="Notas">{c.notas || "—"}</Fila>
-      {error ? (
-        <p className="msd-error" role="alert">
-          {error}
-        </p>
-      ) : null}
       {editable ? (
         <Boton
           variante="gris"

@@ -382,6 +382,62 @@ begin
   assert (u ->> 'no_se_uso')::boolean and u -> 'falta' = '[]' and u -> 'renglones' = '[]', u::text;
 end $$;
 
+-- ── 2 bis. 1347: anular el cierre y volver a cerrar; el material no lo detiene ───────────────────
+do $$
+declare
+  cx uuid := pg_temp.u('81');
+  u jsonb;
+  r jsonb;
+begin
+  -- Lo usado, a medias, y la cirugía cerrada: pendiente.
+  perform pg_temp.como(pg_temp.u('d6'));
+  u := app.material_usado_de(cx);
+  u := app.fn_guardar_material_usado(cx, jsonb_build_object('opcion_id', u #> '{opciones,0,id}', 'renglones',
+         '[{"clave":"060.725.1642","medidas":[{"valor":6,"cantidad":1}]},{"clave":"060.899.0305"}]'::jsonb), (u ->> 'version')::int);
+  assert (select count(*) from app.material_usado_pendiente()) = 1;
+  -- Se anula: lo anotado sigue ahí y deja de estar pendiente mientras no se cierre.
+  perform pg_temp.cuenta(pg_temp.u('f1'));
+  perform app.fn_anular_cierre(cx, 'Se cerró la que no era');
+  assert not exists (select from app.material_usado_pendiente()), 'no está cerrada';
+  perform pg_temp.como(pg_temp.u('d6'));
+  u := app.material_usado_de(cx);
+  assert not (u ->> 'operada')::boolean and jsonb_array_length(u -> 'renglones') = 2, u::text;
+  -- Se cierra otra vez sin mandar material: no se detiene, y el pendiente vuelve con lo que faltaba.
+  r := app.fn_cerrar_cirugia(cx, jsonb_build_object('fue_la_planeada', true, 'complicaciones', false, 'sangrado_ml', 50,
+         'entrada', now() - interval '3 hours', 'salida', now() - interval '1 hour', 'mayor', true, 'herida', 'limpia',
+         'cirujano_id', pg_temp.u('c5'), 'destino', 'casa', 'sale', 'alta', 'material', '[]'::jsonb), 'mano');
+  assert r ->> 'estado' = 'realizada', r::text;
+  assert (select cardinality(p.falta) from app.material_usado_pendiente() p where p.cirugia_id = cx) = 1;
+  -- Y se corrige encima de lo anotado.
+  u := app.fn_guardar_material_usado(cx, jsonb_build_object('opcion_id', u #> '{opciones,0,id}', 'renglones',
+         '[{"clave":"060.725.1642","medidas":[{"valor":6,"cantidad":1}]},{"clave":"060.899.0305","medidas":[{"valor":20,"cantidad":4}]}]'::jsonb),
+         (u ->> 'version')::int);
+  assert u -> 'falta' = '[]' and not exists (select from app.material_usado_pendiente());
+end $$;
+reset role;
+do $$
+begin
+  assert (select count(*) from public.material_usado_renglones where anulado_en is not null) > 0, 'nada se borra';
+end $$;
+-- Lo que se pidió solo en texto (Piso) también queda pendiente; lo cerrado con la lista de antes, no.
+insert into public.solicitudes_material (unidad_id, servicio_id, origen, cirugia_id, nombre, estado, solicitada_por)
+select c.unidad_id, c.servicio_id, 'externa', c.id, 'DHS', 'solicitado', pg_temp.u('c5') from public.cirugias c where c.id = pg_temp.u('82');
+set local role authenticated;
+do $$
+begin
+  perform pg_temp.como(pg_temp.u('d5'));
+  assert (select p.falta from app.material_usado_pendiente() p where p.cirugia_id = pg_temp.u('82')) = array['qué material se usó'];
+end $$;
+reset role;
+insert into public.cirugia_material_usado (unidad_id, servicio_id, cirugia_id, descripcion, cantidad, de_solicitud, registrado_por)
+select c.unidad_id, c.servicio_id, c.id, 'DHS', 1, true, pg_temp.u('c5') from public.cirugias c where c.id = pg_temp.u('82');
+set local role authenticated;
+do $$
+begin
+  perform pg_temp.como(pg_temp.u('d5'));
+  assert not exists (select from app.material_usado_pendiente());
+end $$;
+
 -- ── 3. Aislamiento ──────────────────────────────────────────────────────────────────────────────
 do $$
 declare

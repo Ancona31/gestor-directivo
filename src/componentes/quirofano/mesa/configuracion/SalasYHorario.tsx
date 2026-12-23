@@ -57,6 +57,8 @@ export function SalasYHorario({
 }) {
   const { datos, recargar, avisar, aviso } = useConfiguracionMesa(inicial);
   const [agregando, setAgregando] = useState(false);
+  // Las que ya estaban: una que no, se acaba de agregar (teléfono: sale abierta).
+  const [conocidas] = useState(() => new Set(inicial.salas.map((s) => s.salaId)));
   const config = datos.config;
   if (!config)
     return (
@@ -109,6 +111,7 @@ export function SalasYHorario({
               sala={s}
               editable={editable}
               gestionaSalas={puedeGestionar}
+              alInicioAbierta={!conocidas.has(s.salaId)}
               alGuardar={recargar}
               avisar={avisar}
             />

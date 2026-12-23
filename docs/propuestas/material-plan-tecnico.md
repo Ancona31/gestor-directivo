@@ -569,8 +569,8 @@ medida: `nombreDeRenglon`.
 `solicitud_material_pedidos`, `_opciones`, `_renglones` y `_claves`. `fn_pedir_material_simple`, el
 vale de Piso, `estado_material_de` y la regla de «sin contestar» (0642) siguen igual.
 
-**Ningún componente está puesto en pantallas de Piso, Acceso, Quirófano ni colegiada**: lo conecta
-cada sesión. Lo único conectado aquí es «qué pedidos cambian», en Proveedores.
+**Quirófano ya está conectado (etapa C, abajo).** En Piso y Acceso no hay ningún componente: lo conecta
+Piso.
 
 ### Funciones (esquema `app`; el servicio sale de la sesión)
 
@@ -603,6 +603,7 @@ lecturas en `@/lib/datos/material/{pedido,usado}` (`(cliente, datos) → Salida`
 
 | Pieza | Conexión |
 |---|---|
+| Tarjeta + panel + vale en una ficha que se abre en el navegador | `<MaterialDeFicha destino paciente … marca soloLectura estanciaId />` (`_material/MaterialDeFicha`): la lee sola; con `estanciaId` ofrece «No requiere». |
 | Tarjeta + panel + vale en una ficha | `<MaterialDe destino={{cirugiaId} \| {estanciaId}} pedido paciente operacion diagnostico cie9 alCambiar alNoRequerir />` (`_material/MaterialDe`). El `pedido` lo lee la página con `leerPedido(cliente, destino)`. |
 | Solo el panel (consulta externa, urgencias: la cirugía aún no existe) | `<PanelPedirMaterial fuentes={fuentesDePedir(esJefe)} borrador alGuardar alGuardado textoGuardar />`. `alGuardar` no manda nada y `alGuardado(borrador)` lo entrega; al crear la cirugía, `pedirMaterial({cirugiaId}, cargaDePedido(borrador), version, clave)`, con la versión que dé `leerPedido` si ya hay pedido. |
 | Insignia | `<InsigniaMaterial estado opcion nombre />`; en bloques chicos, `<MarcaMaterial … />`. Datos: `leerEstados(cliente, {cirugias, estancias})`, una sola consulta por lista. |
@@ -612,7 +613,7 @@ lecturas en `@/lib/datos/material/{pedido,usado}` (`(cliente, datos) → Salida`
 | Pendiente «Material usado» | `leerFaltaMaterialUsado(cliente)` y `<InsigniaFaltaUsado />` |
 | Vale | `rutaDelVale(destino)` → `GET /api/material/vale?cirugia=` o `?estancia=` |
 
-`fn_cerrar_cirugia` no se tocó: conectar el cierre es de su etapa. Al vaciar pacientes se vacían también estas tablas.
+Al vaciar pacientes se vacían también estas tablas.
 
 ### Etapa D: la página del proveedor (rama `material-d`, 23-dic)
 
@@ -628,3 +629,29 @@ lecturas en `@/lib/datos/material/{pedido,usado}` (`(cliente, datos) → Salida`
   escrita de otra forma, la liga se pierde y hay que ponerla otra vez.
 - **Límite conocido:** si el médico cambia una opción ya contestada, esa opción es nueva para la base y
   sale «Por confirmar» sin sus marcas anteriores.
+
+### Etapa C: conectado en Quirófano (rama `material-c`, 23-dic)
+
+**1347** (única migración): `fn_cerrar_cirugia` ya no exige palomear el material (se quita ese candado con
+`pg_get_functiondef`; lo demás, igual) y `material_usado_falta` también cuenta lo pedido solo en texto. Lo
+cerrado con la lista de antes no se vuelve pendiente. Prueba: 1345 (§2 bis) y 940.
+
+| Dónde | Qué quedó |
+|---|---|
+| Mi servicio, listas y bloques | `leerMiServicioSemana` y `leerColaMiServicio` pegan `materialPedido` con UN `leerEstados` cada una (la franja «En la colegiada» necesita además su `cirugia_id`). `marcaMaterial` en los bloques, `InsigniaMaterial` en la cola. |
+| Mi servicio, cola | `MaterialEnCola`: «Pedir material» (el panel directo), «No requiere», «Ver material». Va siempre en el mismo lugar del renglón para que el vale no se cierre al refrescar. |
+| Mi servicio, ficha | `MaterialFichaMs`: `MaterialDeFicha`, o `MaterialUsadoDe` si ya se operó. Piden y cambian jefe y suplente; los demás ven e imprimen el vale. |
+| Mi servicio, pendiente | `leerFaltaMaterialUsado` en `leerAvisosMs`: pastilla «Falta material usado» y campana del teléfono, para todos. |
+| Mesa | `MaterialEnRequisitos` dentro de `RequisitosCirugia`, solo en las del servicio de quien mira. Las de otro servicio, como siempre. |
+| Solicitud externa | `PanelPedirMaterial` sin guardar. Al enviar, `p_material.texto` lleva el nombre de la opción 1 y luego `pedirMaterialDeSolicitud` lo cambia por el pedido completo. Si falla, la cirugía ya está en la cola con ese nombre y se reintenta con lo elegido (misma clave). |
+| Cierre | `CapturaMaterialUsado`; se guarda después de cerrar. Si falla, `MaterialTrasCerrar` lo reintenta sin volver a escribir. `MaterialUsadoDe` en el cierre recién hecho y en su página. |
+
+**Anular el cierre (1262):** `material_usado` no se toca. Sin cierre no hay pendiente; al volver a cerrar,
+lo anotado viene puesto, y si nadie lo cambia no se guarda otra vez.
+
+`guardarMaterialUsado` no refresca la página (se perderían las fotos por subir del resultado): quien lo usa
+lee lo suyo. `fn_pedir_material_simple` y `fn_marcar_material` siguen, con su capa en
+`src/lib/datos/quirofano/programar.ts`, pero ninguna pantalla de Quirófano las llama ya.
+
+**Sin conectar:** el formulario de urgencia sigue pidiendo el material escrito (se completa después desde su
+cirugía); «Mis solicitudes» no muestra el pedido (la maqueta no lo trae). E2E: `quirofano-material.spec.ts`.

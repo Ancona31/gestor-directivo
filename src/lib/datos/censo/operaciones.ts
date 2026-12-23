@@ -313,7 +313,10 @@ export async function asignarTratantePorRol(
   return llamar(cliente, "fn_asignar_tratante_rol", { p_estancia: estanciaId });
 }
 
-/** Solo el jefe; no mueve el rol. */
+/**
+ * No mueve el rol. Vacío, lo elige cualquiera que captura con su nombre; cambiar uno ya puesto es
+ * solo del jefe (1243: P0001 para los demás, también si alguien se adelantó o se repite el mismo).
+ */
 export async function reasignarTratante(
   cliente: ClienteSupabase,
   estanciaId: string,

@@ -229,6 +229,7 @@ export function AlertasEnLinea({
  */
 export function rutaSiguientePaso(accion: AccionPrincipal, estanciaId: string): string | null {
   const embudo: Partial<Record<AccionPrincipal, string>> = {
+    completar_ingreso: "completar",
     actualizar_hoy: "actualizar",
     marcar_salida: "salida",
     resolver_impedimento: "protocolo",
@@ -241,6 +242,7 @@ export function rutaSiguientePaso(accion: AccionPrincipal, estanciaId: string): 
 }
 
 const ICONO_ACCION: Record<AccionPrincipal, NombreIcono> = {
+  completar_ingreso: "lista",
   actualizar_hoy: "lapiz",
   marcar_salida: "salir",
   resolver_impedimento: "atencion",

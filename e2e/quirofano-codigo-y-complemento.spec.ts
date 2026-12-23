@@ -19,6 +19,7 @@ import {
   sembrarJefatura,
   type Jefatura,
 } from "./apoyo/supabase";
+import { quitarSesion } from "./apoyo/sesion";
 
 /**
  * Código y complemento (1134–1135; decisión de Ángel, 18-dic-2026). De cada cirugía se guardan el
@@ -145,7 +146,7 @@ const guardado = (nombre: string) =>
          where p.nombre_completo = '${nombre}'`);
 
 async function entrarJefe(page: Page, j: Jefatura) {
-  await page.context().clearCookies();
+  await quitarSesion(page);
   await page.goto("/entrar");
   await page.getByLabel("Correo").fill(j.correo);
   await page.getByLabel("Contraseña").fill(j.contrasena);
@@ -242,6 +243,7 @@ test.describe("solicitud de consulta externa (1280)", () => {
     // ── 2. Sin complemento no se envía; el ofrecimiento lo llena con un toque ───────────────────
     await page.goto("/quirofano/solicitar");
     await elegir(bloque(page, "cie10"), "S52.5", "S52.5");
+    await eleccion(page, "¿De qué lado?", "Derecho");
     await elegir(bloque(page, "cie9"), "reduccion abierta femur", "79.35");
     await expect(bloque(page, "cie9").locator("[data-resto-complemento]")).toContainText(
       "reduccion abierta femur",
@@ -439,6 +441,7 @@ test.describe("Mis solicitudes (1280)", () => {
           values ('${q.unidadId}', '${q.servicioId}', '${propio}', '79.35', 'femur', 'mayor')`);
     await page.goto("/quirofano/solicitar");
     await elegir(bloque(page, "cie10"), "S52.5", "S52.5");
+    await eleccion(page, "¿De qué lado?", "Derecho");
     const op = bloque(page, "cie9");
     await op.getByRole("combobox").fill(propio);
     const delServicio = op.getByRole("option").filter({ hasText: "del servicio" }).first();

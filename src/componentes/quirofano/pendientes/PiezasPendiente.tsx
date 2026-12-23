@@ -101,6 +101,8 @@ export function CuerpoPendiente({ p }: { p: PendienteColegiada }) {
       </div>
       <div className="qp-bl">
         <dl className="qp-kv">
+          <dt>Cama o externo</dt>
+          <dd>{p.procedencia ?? "Sin anotar"}</dd>
           <dt>Cirujano</dt>
           <dd>{p.cirujano}</dd>
           <dt>{ETIQUETA_TIEMPO_SALA}</dt>

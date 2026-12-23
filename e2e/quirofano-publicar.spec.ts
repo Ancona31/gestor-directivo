@@ -17,15 +17,16 @@ import {
   psql,
   sembrarJefatura,
   type Jefatura,
+  publicarAlLiberar,
 } from "./apoyo/supabase";
 
 /**
  * Día de quirófano (Q3A): publicar la programación de mañana y sus impresos, con datos reales.
- * El jefe abre «Mañana» (un toque), ve la banda «Tentativa», publica (un toque) y queda «Publicada»;
+ * El jefe abre «Mañana» (un toque) y ve la banda «Tentativa»; al liberar la colegiada queda «Publicada»;
  * la hoja del día y las hojas quirúrgicas salen en PDF sin caché (`no-store`), con la estética del
  * censo y SIN el recuadro «Anotaciones en quirófano»; arrastra una cirugía a otro turno (el tablero
  * con arrastre sigue ahí) y queda marcada «cambió después de publicar» con «Reimprimir su hoja»;
- * publicar los cambios da la versión 2 (publicar otra vez sin cambios, no). El QR abre la cirugía
+ * la versión 2 de la oficial publica sus cambios (sin cambios, no hay otra). El QR abre la cirugía
  * con la sesión del servicio y no con la de la unidad vecina. El médico de base ve, no publica.
  * Sin colisiones a 1440, 1280, 820, 390 y 320, claro y oscuro.
  *
@@ -116,6 +117,7 @@ async function sembrar(): Promise<Escenario> {
         diagnostico_texto: "Fractura de radio derecho",
         procedimiento_cie9: "79.32",
         procedimiento_texto: "RAFI de radio",
+        lado: "derecho",
         prioritaria: false,
         ruta: "ambulatoria",
       },
@@ -216,8 +218,12 @@ async function sinColisiones(page: Page, nombre: string, anchos = [1440, 1280, 8
       await page.emulateMedia({ colorScheme: tema });
       // Al cruzar a teléfono el tablero cambia de forma (cola y tablero en pestañas): se espera.
       await page.waitForTimeout(300);
-      await expect(banda(page)).toBeVisible();
-      await banda(page).evaluate((el) => el.scrollIntoView({ block: "start" }));
+      // El teléfono no lleva la banda del día: sus hojas están en su botón.
+      if (ancho < 700) await expect(page.locator("[data-ms-hojas]")).toBeVisible();
+      else {
+        await expect(banda(page)).toBeVisible();
+        await banda(page).evaluate((el) => el.scrollIntoView({ block: "start" }));
+      }
       await page.waitForTimeout(250);
       if (ancho === 1280 || ancho === 390)
         await foto(page, `${nombre}-${ancho}-${tema === "light" ? "claro" : "oscuro"}`);
@@ -251,16 +257,21 @@ test.describe("Publicar mañana y sus hojas (1280)", () => {
     const tentativa = await pdfDe(page, { tipo: "hoja_dia", fecha: e.manana });
     expect(await textoDePdf(tentativa)).toContain("Tentativa");
 
-    // Publicar: un toque.
-    await banda(page).getByRole("button", { name: "Publicar", exact: true }).click();
-    await page.getByRole("alertdialog").getByRole("button", { name: "Publicar" }).click();
+    // Mi servicio no publica; las hojas quirúrgicas salen también antes de liberar.
+    await expect(page.getByRole("button", { name: /^Publicar/ })).toHaveCount(0);
+    expect(
+      await textoDePdf(await pdfDe(page, { tipo: "hoja_quirurgica", fecha: e.manana })),
+    ).toContain("Hoja quirúrgica");
+    // La colegiada libera: el día queda publicado para el servicio.
+    publicarAlLiberar(e.j.servicioId, e.manana);
+    await page.reload();
     await expect(banda(page)).toContainText("Publicada", { timeout: 15_000 });
     expect(versiones(e)).toBe("1");
     await sinColisiones(page, "publicada");
 
-    // 0972: su hoja aún no se imprime: el detalle de la cirugía dice «Imprimir hoja».
+    // 0972: su hoja ya se imprimió, antes de liberar: el detalle dice «Reimprimir hoja».
     await chipDe(page, e.pacientes[0]).click();
-    await expect(page.locator("[data-ms-imprimir-hoja]")).toHaveText("Imprimir hoja");
+    await expect(page.locator("[data-ms-imprimir-hoja]")).toHaveText("Reimprimir hoja");
     await page.keyboard.press("Escape");
     await expect(page.locator("[data-ms-imprimir-hoja]")).toHaveCount(0);
 
@@ -356,16 +367,12 @@ test.describe("Publicar mañana y sus hojas (1280)", () => {
     await page.keyboard.press("Escape");
     await expect(page.locator("[data-ms-imprimir-hoja]")).toHaveCount(0);
 
-    // Publicar los cambios: versión 2; otra vez sin cambios no crea la 3.
-    await banda(page).getByRole("button", { name: "Publicar cambios" }).click();
-    await page.getByRole("alertdialog").getByRole("button", { name: "Publicar" }).click();
+    // La colegiada saca la versión 2: también la del servicio; otra vez sin cambios no crea la 3.
+    publicarAlLiberar(e.j.servicioId, e.manana);
+    await page.reload();
     await expect(banda(page)).toContainText("versión 2", { timeout: 15_000 });
     expect(versiones(e)).toBe("1,2");
-    await expect(banda(page).getByRole("button", { name: "Publicar cambios" })).toHaveCount(0);
-    const { data: otraVez } = await jefe
-      .schema("app")
-      .rpc("fn_publicar_dia", { p_fecha: e.manana });
-    expect((otraVez as { version: number; nueva: boolean }).nueva).toBe(false);
+    publicarAlLiberar(e.j.servicioId, e.manana);
     expect(versiones(e)).toBe("1,2");
   });
 });
@@ -373,22 +380,21 @@ test.describe("Publicar mañana y sus hojas (1280)", () => {
 test.describe("El médico de base ve, no publica (390)", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-  test("banda publicada, hoja del día sí, la hoja de una cirugía sí; todas y publicar no", async ({
-    page,
-  }) => {
+  test("hoja del día sí, la hoja de una cirugía sí; todas y publicar no", async ({ page }) => {
     const e = await sembrar();
-    const jefe = await clienteJefe(e.j);
-    const { error } = await jefe.schema("app").rpc("fn_publicar_dia", { p_fecha: e.manana });
-    expect(error).toBeNull();
+    publicarAlLiberar(e.j.servicioId, e.manana);
     await page.goto(`/e/${await crearEnlacePersona(e.j.servicioId, e.j.medicos[0])}`);
     await expect(page).toHaveURL(/\/hoy$/);
     await page.goto("/quirofano");
     await page.getByRole("button", { name: /^Más opciones/ }).click();
     await page.getByRole("menuitem", { name: "Ver mañana" }).click();
-    await expect(banda(page)).toContainText("Publicada");
-    await expect(banda(page).getByRole("button", { name: /Publicar/ })).toHaveCount(0);
-    await expect(banda(page).getByRole("button", { name: "Hoja del día" })).toBeVisible();
-    await expect(banda(page).getByRole("button", { name: "Hojas quirúrgicas" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^Publicar/ })).toHaveCount(0);
+    await page.locator("[data-ms-hojas]").click();
+    const hojas = page.getByRole("dialog", { name: "Hojas" });
+    await expect(hojas.getByRole("button", { name: "Hoja del día" })).toBeVisible();
+    await expect(hojas.getByRole("button", { name: "Hojas quirúrgicas" })).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(page.locator("dialog[open]")).toHaveCount(0);
     await sinColisiones(page, "medico", [390, 320]);
     // La ruta tampoco se las da (lo decide la base).
     const r = await page.request.get(`/api/quirofano/pdf?tipo=hoja_quirurgica&fecha=${e.manana}`);

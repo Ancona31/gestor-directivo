@@ -36,18 +36,25 @@ export function CapturaMaterialUsado({
   valor,
   alCambiar,
   piezas,
+  pedidoEscrito,
 }: {
   vista: MaterialUsadoVista;
   valor: BorradorUsado;
   alCambiar: (b: BorradorUsado) => void;
   piezas: FuentesDeUsado["piezas"];
+  /** Lo que se pidió solo en texto, sin piezas: «DHS». */
+  pedidoEscrito?: string | null;
 }) {
   const [agregando, setAgregando] = useState(false);
   const b = valor;
   return (
     <div className="mto">
       <div className="mto-usado" data-material-usado="">
-        {vista.opciones.length ? null : <p className="mto-mini">No se pidió material.</p>}
+        {vista.opciones.length ? null : (
+          <p className="mto-mini">
+            {pedidoEscrito ? `Se pidió escrito: ${pedidoEscrito}.` : "No se pidió material."}
+          </p>
+        )}
         <div className="mto-cual" role="group" aria-label="¿Cuál se usó?">
           {vista.opciones.map((o) => (
             <button
@@ -277,12 +284,14 @@ export function HojaMaterialUsado({
   vista,
   fuentes,
   alGuardado,
+  pedidoEscrito,
 }: {
   abierto: boolean;
   alCerrar: () => void;
   vista: MaterialUsadoVista;
   fuentes: FuentesDeUsado;
   alGuardado: (v: MaterialUsadoVista) => void;
+  pedidoEscrito?: string | null;
 }) {
   const [b, setB] = useState(() => borradorDeUsado(vista));
   const [antes, setAntes] = useState({ abierto, version: vista.version });
@@ -350,6 +359,7 @@ export function HojaMaterialUsado({
           setB(x);
         }}
         piezas={fuentes.piezas}
+        pedidoEscrito={pedidoEscrito}
       />
     </Modal>
   );

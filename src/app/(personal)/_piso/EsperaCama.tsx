@@ -57,10 +57,13 @@ export function TiempoEspera({ e, umbral }: { e: EsperaCama; umbral: number }) {
 export function MarcaEspera({
   e,
   umbral,
+  completa = false,
   className,
 }: {
   e: EsperaCama;
   umbral: number;
+  /** El lugar con todas sus letras: «Espera cama · Recuperación» en vez de «REC». */
+  completa?: boolean;
   className?: string;
 }) {
   return (
@@ -71,13 +74,22 @@ export function MarcaEspera({
       className={clases("inline-flex min-w-0 items-center gap-1 text-texto-secundario", className)}
     >
       <Icono nombre="reloj-arena" tamano={13} grosor={2.2} className="shrink-0" />
-      <span className="min-w-0 truncate" aria-hidden="true">
-        {lugarEspera(e)}
-      </span>
-      <span className="shrink-0" aria-hidden="true" suppressHydrationWarning>
-        {" · "}
-        <TiempoEspera e={e} umbral={umbral} />
-      </span>
+      {completa ? (
+        // Con todas sus letras: pasa a otro renglón antes que cortarse.
+        <span className="min-w-0" aria-hidden="true" suppressHydrationWarning>
+          {textoEsperaCama(e)} · <TiempoEspera e={e} umbral={umbral} />
+        </span>
+      ) : (
+        <>
+          <span className="min-w-0 truncate" aria-hidden="true">
+            {lugarEspera(e)}
+          </span>
+          <span className="shrink-0" aria-hidden="true" suppressHydrationWarning>
+            {" · "}
+            <TiempoEspera e={e} umbral={umbral} />
+          </span>
+        </>
+      )}
     </span>
   );
 }

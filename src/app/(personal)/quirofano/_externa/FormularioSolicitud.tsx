@@ -16,7 +16,12 @@ import { EnlaceTransicion } from "@/componentes/ui/navegacion-transicion";
 import { ElegirFotoOPdf } from "@/componentes/fotos/ElegirFotoOPdf";
 import { RecorteDocumento } from "@/componentes/fotos/RecorteDocumento";
 import { RUTA_MIS_SOLICITUDES } from "@/lib/navegacion/bloques";
+import { useEsTelefono } from "@/componentes/quirofano";
 import { BuscadorCie } from "@/componentes/quirofano/BuscadorCie";
+import {
+  BarraFormulario,
+  irALaPrimeraFalta,
+} from "@/componentes/quirofano/formulario/BarraFormulario";
 import { BuscadorProcedimiento } from "@/componentes/quirofano/BuscadorProcedimiento";
 import { PildoraIncapacidad } from "@/componentes/quirofano/Piezas";
 import "@/componentes/quirofano/quirofano.css";
@@ -32,11 +37,16 @@ import {
   MATERIAL_MAX,
   MENSAJE_ARCHIVOS,
   NOMBRE_MAX,
+  LADOS,
   cargaSolicitud,
   diasIncapacidadFormulario,
   faltaDelPunto,
-  faltasSolicitud,
+  faltasPorPaso,
+  PASOS_SOLICITUD,
+  type PasoSolicitud,
   formularioVacio,
+  ladoDistinto,
+  pideLado,
   type FormularioExterna,
   type Ruta,
 } from "@/lib/dominio/quirofano/solicitud-externa";
@@ -59,7 +69,15 @@ import {
   subirArchivoDePunto,
   type ArchivoElegido,
 } from "./archivos";
+import { HojaImprimirPDF } from "@/componentes/impresion/HojaImprimirPDF";
+import { PanelPedirMaterial, rutaDelVale } from "@/componentes/material";
+import { claveDeEnvio, SIN_CONEXION } from "@/componentes/material/fuentes";
+import { cargaDePedido, type PedidoBorrador } from "@/lib/material/pedido";
+import { siFallaLaAccion } from "@/lib/navegacion/acciones";
+import { pedirMaterialDeSolicitud } from "../../_material/acciones";
+import { fuentesDePedir } from "../../_material/fuentes";
 import { Eleccion } from "./Eleccion";
+import { PuntoTelefono } from "./PuntoTelefono";
 
 type Archivos = Record<PuntoProtocolo, ArchivoElegido[]>;
 const SIN_ARCHIVOS = (): Archivos => ({ laboratorios: [], vpo: [], vpa: [] });
@@ -88,6 +106,9 @@ interface Enviada {
   paciente: string;
   /** Archivos que no se pudieron subir (se suben después en «Mis solicitudes»). */
   sinSubir: string[];
+  /** Con material: su cirugía (ya se pidió) o por qué no quedó completo. null: no requiere. */
+  material: { cirugiaId: string } | { error: string } | null;
+  solicitudId: string;
 }
 
 /**
@@ -100,11 +121,19 @@ export function FormularioSolicitud({
   hoy,
   vigencias,
   puedeEnviar,
+  esJefe,
+  paso,
+  alIrA,
 }: {
   hoy: string;
   vigencias: VigenciasMeses;
   /** Los residentes la ven, pero no la envían. */
   puedeEnviar: boolean;
+  /** La jefatura ve además quién trae cada pieza. */
+  esJefe: boolean;
+  /** Paso a la vista en el teléfono (en grande se ve todo el formulario). */
+  paso: PasoSolicitud;
+  alIrA: (p: PasoSolicitud) => void;
 }) {
   const [f, setF] = useState<FormularioExterna>(formularioVacio);
   const [archivos, setArchivos] = useState<Archivos>(SIN_ARCHIVOS);
@@ -118,9 +147,20 @@ export function FormularioSolicitud({
   // Fotos por recortar, en orden: cada una pasa por el recorte al elegirla (como en Piso).
   const [cola, setCola] = useState<PorRecortar[]>([]);
   const clave = useRef<string>("");
+  // El material se arma aquí y se pide ya creada la cirugía; mientras, solo se guarda su nombre.
+  const [pedido, setPedido] = useState<PedidoBorrador | null>(null);
+  const [pidiendo, setPidiendo] = useState(false);
+  const [reintentando, setReintentando] = useState(false);
+  const claveMaterial = useRef("");
   const refFaltas = useRef<HTMLDivElement>(null);
 
-  const faltas = useMemo(() => faltasSolicitud(f, hoy, vigencias), [f, hoy, vigencias]);
+  const raiz = useRef<HTMLDivElement>(null);
+  const porPaso = useMemo(() => faltasPorPaso(f, hoy, vigencias), [f, hoy, vigencias]);
+  const faltas = useMemo(() => porPaso.map((x) => x.aviso), [porPaso]);
+  // Teléfono: cada paso pide lo suyo; el último, además, lo que se haya quedado en otro.
+  const propias = porPaso.filter((x) => x.paso === paso);
+  const otroPaso = paso === 2 && !propias.length ? porPaso[0]?.paso : undefined;
+  const delPaso = otroPaso === undefined ? propias : porPaso.filter((x) => x.paso === otroPaso);
   const anio = Number(hoy.slice(0, 4));
 
   function cambiar(cambio: (x: FormularioExterna) => FormularioExterna) {
@@ -136,8 +176,41 @@ export function FormularioSolicitud({
     setIntentado(false);
     setErrorServidor(null);
     setEnviada(null);
+    setPedido(null);
     clave.current = "";
-    window.scrollTo({ top: 0 });
+    claveMaterial.current = "";
+    alIrA(0);
+  }
+
+  /** Teléfono: el botón dice qué falta y lleva ahí; con el paso completo, sigue. */
+  function avanzar() {
+    if (!window.matchMedia("(max-width: 767px)").matches) return void enviar();
+    if (delPaso.length) {
+      setIntentado(true);
+      if (delPaso[0].paso !== paso) alIrA(delPaso[0].paso);
+      requestAnimationFrame(() => irALaPrimeraFalta(raiz.current));
+      return;
+    }
+    if (paso < 2) {
+      setIntentado(false);
+      return alIrA((paso + 1) as PasoSolicitud);
+    }
+    void enviar();
+  }
+
+  /**
+   * El pedido completo, ya con cirugía. Si falla, la solicitud no se repite: queda con el nombre de la
+   * opción 1 («Solicitado») y se reintenta con lo mismo que se eligió.
+   */
+  async function pedirElMaterial(solicitudId: string): Promise<Enviada["material"]> {
+    if (!f.material.requiere || !pedido) return null;
+    claveMaterial.current ||= claveDeEnvio();
+    const r = await pedirMaterialDeSolicitud(
+      solicitudId,
+      cargaDePedido(pedido),
+      claveMaterial.current,
+    ).catch(siFallaLaAccion(SIN_CONEXION));
+    return r.ok ? { cirugiaId: r.valor.cirugiaId } : { error: r.error };
   }
 
   async function enviar() {
@@ -160,6 +233,7 @@ export function FormularioSolicitud({
       );
       return;
     }
+    const material = await pedirElMaterial(r.valor.solicitudId);
     setEnviando("subiendo");
     const sinSubir: string[] = [];
     for (const k of PUNTOS_PROTOCOLO)
@@ -168,7 +242,12 @@ export function FormularioSolicitud({
         if (e) sinSubir.push(`${a.nombre} (${PUNTO_MESES[k]}): ${e}`);
       }
     setEnviando(null);
-    setEnviada({ paciente: f.nombre.replace(/\s+/g, " ").trim(), sinSubir });
+    setEnviada({
+      paciente: f.nombre.replace(/\s+/g, " ").trim(),
+      sinSubir,
+      material,
+      solicitudId: r.valor.solicitudId,
+    });
     window.scrollTo({ top: 0 });
   }
 
@@ -193,7 +272,46 @@ export function FormularioSolicitud({
             Puedes subirlos desde «Mis solicitudes».
           </Aviso>
         ) : null}
+        {enviada.material && "error" in enviada.material ? (
+          <Aviso tono="atencion" titulo="Falta completar el material" anunciar="urgente">
+            <p>
+              El paciente ya está en la cola y su material quedó solo como «{f.material.texto}».{" "}
+              {enviada.material.error}
+            </p>
+            <Boton
+              className="mt-2"
+              tamano="compacto"
+              cargando={reintentando}
+              onClick={async () => {
+                setReintentando(true);
+                const material = await pedirElMaterial(enviada.solicitudId);
+                setReintentando(false);
+                setEnviada((x) => x && { ...x, material });
+              }}
+              data-reintentar-material=""
+            >
+              Pedir otra vez
+            </Boton>
+          </Aviso>
+        ) : null}
         <div className="flex flex-wrap gap-3">
+          {enviada.material && "cirugiaId" in enviada.material ? (
+            <HojaImprimirPDF
+              ruta={rutaDelVale(enviada.material)}
+              titulo="Vale de material"
+              descripcion={`${enviada.paciente}. Uno por paciente, con sus opciones en orden.`}
+              orientacion="vertical"
+              sujeto="El vale"
+              tituloVista="Vale de material"
+              archivo="vale-material.pdf"
+              errorGenerico="No se pudo generar el vale. Vuelve a intentarlo."
+              disparador={
+                <Boton variante="gris" icono="imprimir" data-ver-vale="">
+                  Ver el vale
+                </Boton>
+              }
+            />
+          ) : null}
           <Boton variante="primario" onClick={nueva} icono="mas">
             Mandar otra
           </Boton>
@@ -215,404 +333,497 @@ export function FormularioSolicitud({
   const diasInc = diasIncapacidadFormulario(f, hoy);
 
   return (
-    <div className="qx flex flex-col gap-7 pb-32" data-formulario-externa="">
+    <div
+      ref={raiz}
+      className="qx flex flex-col gap-7 pb-32 max-md:flex-1 max-md:gap-5 max-md:pb-0"
+      data-formulario-externa=""
+    >
+      <nav className="qf-pasos md:hidden" aria-label="Pasos">
+        {PASOS_SOLICITUD.map((nombre, i) => (
+          <button
+            key={nombre}
+            type="button"
+            aria-current={i === paso ? "step" : undefined}
+            data-hecho={porPaso.some((x) => x.paso === i) ? undefined : ""}
+            onClick={() => alIrA(i as PasoSolicitud)}
+            data-paso={i}
+          >
+            {porPaso.some((x) => x.paso === i) ? null : (
+              <Icono nombre="cheque" tamano={13} grosor={2.8} />
+            )}
+            {nombre}
+          </button>
+        ))}
+      </nav>
       {!puedeEnviar ? (
         <Aviso tono="info" titulo="Los residentes no mandan solicitudes">
           La ves como la llenan los médicos de base; no se puede enviar.
         </Aviso>
       ) : null}
 
-      <Lista titulo="Paciente">
-        <FilaCampo
-          etiqueta="NSS"
-          inputMode="numeric"
-          autoComplete="off"
-          maxLength={11}
-          placeholder="10 dígitos"
-          value={f.nss}
-          aria-invalid={marca(faltas.some((x) => x.startsWith("El NSS"))) || undefined}
-          error={pistaNss.tono === "error" ? (pistaNss.texto ?? undefined) : undefined}
-          ayuda={pistaNss.texto}
-          tonoAyuda={pistaNss.tono === "ok" ? "ok" : null}
-          onChange={(e) => {
-            const nss = limpiarNssCaptura(e.target.value);
-            cambiar((x) => ({ ...x, nss }));
-          }}
-          data-campo="nss"
-        />
-        <FilaCampo
-          etiqueta="Agregado"
-          autoComplete="off"
-          autoCapitalize="characters"
-          spellCheck={false}
-          maxLength={8}
-          placeholder="1M1985OR"
-          value={f.agregado}
-          aria-invalid={marca(!agregadoValido) || undefined}
-          onChange={(e) => {
-            const agregado = e.target.value.replace(/[\s-]/g, "").toUpperCase();
-            cambiar((x) => {
-              const v = validarAgregado(agregado, anio);
-              // La edad se propone con el año del agregado si aún no se escribió.
-              const edad = !x.edad && v.valido ? String(anio - v.anioNacimiento) : x.edad;
-              return { ...x, agregado, edad };
-            });
-          }}
-          data-campo="agregado"
-        />
-        <FilaCampo
-          etiqueta="Nombre"
-          autoComplete="off"
-          maxLength={NOMBRE_MAX}
-          placeholder="Nombre y apellidos"
-          value={f.nombre}
-          aria-invalid={marca(f.nombre.trim().length < 3) || undefined}
-          onChange={(e) => cambiar((x) => ({ ...x, nombre: e.target.value }))}
-          data-campo="nombre"
-        />
-        <FilaCampo
-          etiqueta="Edad"
-          inputMode="numeric"
-          maxLength={3}
-          placeholder="Años"
-          sufijo={f.edad ? "años" : undefined}
-          value={f.edad}
-          aria-invalid={marca(!/^\d{1,3}$/.test(f.edad)) || undefined}
-          onChange={(e) => {
-            const edad = e.target.value.replace(/[^\d]/g, "");
-            cambiar((x) => ({ ...x, edad }));
-          }}
-          data-campo="edad"
-        />
-      </Lista>
-
-      <section className="flex flex-col gap-1.5" aria-label="Cirugía">
-        <h3 className="px-4 text-pie font-semibold tracking-[0.02em] text-texto-secundario uppercase">
-          Cirugía
-        </h3>
-        <div className="esquina-continua flex flex-col gap-5 rounded-grupo bg-superficie p-4">
-          <BuscadorCie
-            catalogo="cie10"
-            buscar={buscarDiagnosticoExterna}
-            codigo={f.diagnostico.codigo}
-            texto={f.diagnostico.texto}
-            maxTexto={300}
-            error={
-              marca(!f.diagnostico.codigo)
-                ? "Búscalo y elígelo del catálogo."
-                : (intentado && errorComplementoDe("cie10", f.diagnostico)) || undefined
-            }
-            alCambiar={(v) => cambiar((x) => ({ ...x, diagnostico: v }))}
+      <div className={clases("contents", paso !== 0 && "max-md:hidden")}>
+        <Lista titulo="Paciente">
+          <FilaCampo
+            etiqueta="NSS"
+            inputMode="numeric"
+            autoComplete="off"
+            maxLength={11}
+            placeholder="10 dígitos"
+            value={f.nss}
+            aria-invalid={marca(faltas.some((x) => x.startsWith("El NSS"))) || undefined}
+            error={pistaNss.tono === "error" ? (pistaNss.texto ?? undefined) : undefined}
+            ayuda={pistaNss.texto}
+            tonoAyuda={pistaNss.tono === "ok" ? "ok" : null}
+            onChange={(e) => {
+              const nss = limpiarNssCaptura(e.target.value);
+              cambiar((x) => ({ ...x, nss }));
+            }}
+            data-campo="nss"
           />
-          <BuscadorProcedimiento
-            precargarComplemento={false}
-            buscar={buscarOperacionExterna}
-            codigo={f.operacion.codigo}
-            texto={f.operacion.texto}
-            error={
-              marca(!f.operacion.codigo)
-                ? "Búscala y elígela del catálogo."
-                : (intentado && errorComplementoDe("cie9", f.operacion)) || undefined
-            }
-            alCambiar={(v) => cambiar((x) => ({ ...x, operacion: v }))}
+          <FilaCampo
+            etiqueta="Agregado"
+            autoComplete="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+            maxLength={8}
+            placeholder="1M1985OR"
+            value={f.agregado}
+            aria-invalid={marca(!agregadoValido) || undefined}
+            onChange={(e) => {
+              const agregado = e.target.value.replace(/[\s-]/g, "").toUpperCase();
+              cambiar((x) => {
+                const v = validarAgregado(agregado, anio);
+                // La edad se propone con el año del agregado si aún no se escribió.
+                const edad = !x.edad && v.valido ? String(anio - v.anioNacimiento) : x.edad;
+                return { ...x, agregado, edad };
+              });
+            }}
+            data-campo="agregado"
           />
-        </div>
-      </section>
+          <FilaCampo
+            etiqueta="Nombre"
+            autoComplete="off"
+            maxLength={NOMBRE_MAX}
+            placeholder="Nombre y apellidos"
+            value={f.nombre}
+            aria-invalid={marca(f.nombre.trim().length < 3) || undefined}
+            onChange={(e) => cambiar((x) => ({ ...x, nombre: e.target.value }))}
+            data-campo="nombre"
+          />
+          <FilaCampo
+            etiqueta="Edad"
+            inputMode="numeric"
+            maxLength={3}
+            placeholder="Años"
+            sufijo={f.edad ? "años" : undefined}
+            value={f.edad}
+            aria-invalid={marca(!/^\d{1,3}$/.test(f.edad)) || undefined}
+            onChange={(e) => {
+              const edad = e.target.value.replace(/[^\d]/g, "");
+              cambiar((x) => ({ ...x, edad }));
+            }}
+            data-campo="edad"
+          />
+        </Lista>
+      </div>
 
-      <Lista titulo="Sangre">
-        <FilaLista
-          titulo="Requiere sangre"
-          accesorio={
-            <Interruptor
-              etiquetaAccesible="Requiere sangre"
-              checked={f.sangre.requiere}
-              onChange={(e) => {
-                const requiere = e.target.checked;
-                cambiar((x) => ({ ...x, sangre: { ...x.sangre, requiere } }));
-              }}
-              data-campo="sangre"
-            />
-          }
-        />
-        {f.sangre.requiere ? (
-          <li className="flex flex-col gap-3 px-4 py-3">
-            <span className="text-pie text-texto-secundario">Paquetes globulares</span>
-            <Rapidos
-              etiqueta="Paquetes de sangre"
-              opciones={[1, 2, 3, 4].map((n) => ({ valor: String(n), etiqueta: String(n) }))}
-              valor={f.sangre.paquetes ? String(f.sangre.paquetes) : null}
-              alElegir={(v) =>
-                cambiar((x) => ({ ...x, sangre: { ...x.sangre, paquetes: Number(v) } }))
+      <div className={clases("contents", paso !== 1 && "max-md:hidden")}>
+        <section className="flex flex-col gap-1.5" aria-label="Cirugía">
+          <h3 className="px-4 text-pie font-semibold tracking-[0.02em] text-texto-secundario uppercase">
+            Cirugía
+          </h3>
+          <div className="esquina-continua flex flex-col gap-5 rounded-grupo bg-superficie p-4">
+            <BuscadorCie
+              catalogo="cie10"
+              buscar={buscarDiagnosticoExterna}
+              codigo={f.diagnostico.codigo}
+              texto={f.diagnostico.texto}
+              maxTexto={300}
+              error={
+                marca(!f.diagnostico.codigo)
+                  ? "Búscalo y elígelo del catálogo."
+                  : (intentado && errorComplementoDe("cie10", f.diagnostico)) || undefined
               }
-            />
-            <span className="text-pie text-texto-secundario">Grupo y Rh</span>
-            <Rapidos
-              etiqueta="Tipo de sangre"
-              opciones={[
-                ...TIPOS_SANGRE.map((t) => ({ valor: t, etiqueta: tipoVisible(t) })),
-                { valor: "sin_tipificar", etiqueta: "Sin tipificar" },
-              ]}
-              valor={f.sangre.tipo}
-              alElegir={(v) =>
-                cambiar((x) => ({ ...x, sangre: { ...x.sangre, tipo: v as TipoSangre } }))
-              }
-              invalida={marca(!f.sangre.tipo)}
-            />
-          </li>
-        ) : null}
-      </Lista>
-
-      <Lista
-        titulo="Material de osteosíntesis"
-        pie="Se pide aquí, para que al programar ya esté listo. Escribe el sistema o la plantilla (por ejemplo, «DHS»); queda «Solicitado»."
-      >
-        <FilaLista
-          titulo="¿Requiere material?"
-          accesorio={
-            <Eleccion
-              etiqueta="¿Requiere material de osteosíntesis?"
-              opciones={[
-                { valor: "no", etiqueta: "No" },
-                { valor: "si", etiqueta: "Sí" },
-              ]}
-              valor={f.material.requiere === null ? null : f.material.requiere ? "si" : "no"}
-              invalida={marca(f.material.requiere === null)}
               alCambiar={(v) =>
-                cambiar((x) => ({ ...x, material: { ...x.material, requiere: v === "si" } }))
+                cambiar((x) => ({
+                  ...x,
+                  diagnostico: v,
+                  // Otro diagnóstico es otra pregunta: el lado se vuelve a elegir.
+                  lado: v.codigo?.codigo === x.diagnostico.codigo?.codigo ? x.lado : null,
+                }))
               }
             />
-          }
-        />
-        {f.material.requiere ? (
-          <li className="flex flex-col gap-1.5 px-4 py-3">
-            <label htmlFor="material-externa" className="text-pie text-texto-secundario">
-              Qué material
-            </label>
-            <textarea
-              id="material-externa"
-              rows={1}
-              placeholder="DHS, placa de radio…"
-              maxLength={MATERIAL_MAX}
-              value={f.material.texto}
-              aria-invalid={marca(!f.material.texto.trim()) || undefined}
-              onChange={(e) => {
-                const texto = e.target.value.replace(/\n/g, " ");
-                cambiar((x) => ({ ...x, material: { ...x.material, texto } }));
-              }}
-              data-campo="material"
-              className="min-h-[36px] w-full resize-none rounded-md bg-relleno px-3 py-1.5 text-cuerpo text-texto [field-sizing:content] placeholder:text-texto-terciario aria-invalid:ring-2 aria-invalid:ring-rojo"
-            />
-          </li>
-        ) : null}
-      </Lista>
-
-      <Lista
-        titulo="Incapacidad"
-        pie="«Prolongada» la calcula la app: más de 100 días desde el inicio, sea riesgo de trabajo o enfermedad general. Tú solo eliges el tipo y la fecha."
-      >
-        <FilaLista
-          titulo="¿Está incapacitado?"
-          accesorio={
-            <Eleccion
-              etiqueta="¿Está incapacitado?"
-              opciones={[
-                { valor: "no", etiqueta: "No" },
-                { valor: "si", etiqueta: "Sí" },
-              ]}
-              valor={f.incapacidad.tiene === null ? null : f.incapacidad.tiene ? "si" : "no"}
-              invalida={marca(f.incapacidad.tiene === null)}
-              alCambiar={(v) =>
-                cambiar((x) => ({ ...x, incapacidad: { ...x.incapacidad, tiene: v === "si" } }))
-              }
-            />
-          }
-        />
-        {f.incapacidad.tiene ? (
-          <>
-            <FilaLista
-              titulo="Tipo"
-              accesorio={
-                <Eleccion<TipoIncapacidad>
-                  etiqueta="Tipo de incapacidad"
-                  opciones={[
-                    { valor: "RT", etiqueta: "Riesgo de trabajo" },
-                    { valor: "EG", etiqueta: "Enfermedad general" },
-                  ]}
-                  valor={f.incapacidad.tipo}
-                  invalida={marca(!f.incapacidad.tipo)}
-                  alCambiar={(tipo) =>
-                    cambiar((x) => ({ ...x, incapacidad: { ...x.incapacidad, tipo } }))
-                  }
+            {pideLado(f) ? (
+              <div className="flex flex-col gap-2" data-lado="">
+                <span className="text-cuerpo font-semibold text-texto">¿De qué lado?</span>
+                <Eleccion
+                  etiqueta="¿De qué lado?"
+                  opciones={LADOS}
+                  valor={f.lado}
+                  invalida={marca(!f.lado)}
+                  alCambiar={(lado) => cambiar((x) => ({ ...x, lado }))}
                 />
+                {marca(!f.lado) ? (
+                  <p className="text-pie text-rojo-texto" role="alert">
+                    Falta el lado.
+                  </p>
+                ) : ladoDistinto(f) ? (
+                  <p className="text-pie text-naranja-texto" role="status">
+                    Escribiste «{ladoDistinto(f)}» en el complemento. Revísalo.
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+            <BuscadorProcedimiento
+              precargarComplemento={false}
+              buscar={buscarOperacionExterna}
+              codigo={f.operacion.codigo}
+              texto={f.operacion.texto}
+              error={
+                marca(!f.operacion.codigo)
+                  ? "Búscala y elígela del catálogo."
+                  : (intentado && errorComplementoDe("cie9", f.operacion)) || undefined
               }
+              alCambiar={(v) => cambiar((x) => ({ ...x, operacion: v }))}
             />
-            <FilaFecha
-              titulo="Fecha de inicio"
-              detalle={
-                diasInc !== null ? (
-                  <span className="inline-flex flex-wrap items-center gap-1.5">
-                    {f.incapacidad.tipo ? (
-                      <PildoraIncapacidad
-                        incapacidad={{ tipo: f.incapacidad.tipo, inicio: f.incapacidad.inicio }}
-                        hoy={hoy}
-                      />
-                    ) : null}
-                    Lleva {diasInc} día{diasInc === 1 ? "" : "s"}
-                    {diasInc > 100
-                      ? " · prolongada: la píldora sale en rojo"
-                      : f.incapacidad.tipo
-                        ? ` · ${NOMBRE_INCAPACIDAD[f.incapacidad.tipo].toLowerCase()}`
-                        : ""}
-                  </span>
-                ) : f.incapacidad.inicio > hoy ? (
-                  <span className="text-rojo-texto">La fecha no puede ser después de hoy</span>
-                ) : undefined
-              }
-              valor={f.incapacidad.inicio}
-              max={hoy}
-              invalida={marca(!f.incapacidad.inicio || f.incapacidad.inicio > hoy)}
-              alCambiar={(inicio) =>
-                cambiar((x) => ({ ...x, incapacidad: { ...x.incapacidad, inicio } }))
-              }
-              campo="inicio-incapacidad"
-            />
-          </>
-        ) : null}
-      </Lista>
+          </div>
+        </section>
 
-      <Lista titulo="Prioridad y ruta">
-        <FilaLista
-          titulo="Prioridad"
-          accesorio={
-            <Eleccion
-              etiqueta="Prioridad"
-              opciones={[
-                { valor: "si", etiqueta: "Prioritario" },
-                { valor: "no", etiqueta: "Puede esperar" },
-              ]}
-              valor={f.prioritaria === null ? null : f.prioritaria ? "si" : "no"}
-              invalida={marca(f.prioritaria === null)}
-              alCambiar={(v) => cambiar((x) => ({ ...x, prioritaria: v === "si" }))}
-            />
-          }
-        />
-        <FilaLista
-          titulo="Ruta"
-          accesorio={
-            <Eleccion<Ruta>
-              etiqueta="Ruta"
-              opciones={[
-                { valor: "ambulatoria", etiqueta: "Ambulatoria" },
-                { valor: "con_ingreso", etiqueta: "Con ingreso" },
-              ]}
-              valor={f.ruta}
-              invalida={marca(!f.ruta)}
-              alCambiar={(ruta) => cambiar((x) => ({ ...x, ruta }))}
-            />
-          }
-        />
-      </Lista>
+        <Lista titulo="Sangre">
+          <FilaLista
+            titulo="Requiere sangre"
+            accesorio={
+              <Interruptor
+                etiquetaAccesible="Requiere sangre"
+                checked={f.sangre.requiere}
+                onChange={(e) => {
+                  const requiere = e.target.checked;
+                  cambiar((x) => ({ ...x, sangre: { ...x.sangre, requiere } }));
+                }}
+                data-campo="sangre"
+              />
+            }
+          />
+          {f.sangre.requiere ? (
+            <li className="flex flex-col gap-3 px-4 py-3">
+              <span className="text-pie text-texto-secundario">Paquetes globulares</span>
+              <Rapidos
+                etiqueta="Paquetes de sangre"
+                falta={marca(!f.sangre.paquetes)}
+                opciones={[1, 2, 3, 4].map((n) => ({ valor: String(n), etiqueta: String(n) }))}
+                valor={f.sangre.paquetes ? String(f.sangre.paquetes) : null}
+                alElegir={(v) =>
+                  cambiar((x) => ({ ...x, sangre: { ...x.sangre, paquetes: Number(v) } }))
+                }
+              />
+              <span className="text-pie text-texto-secundario">Grupo y Rh</span>
+              <Rapidos
+                etiqueta="Tipo de sangre"
+                opciones={[
+                  ...TIPOS_SANGRE.map((t) => ({ valor: t, etiqueta: tipoVisible(t) })),
+                  { valor: "sin_tipificar", etiqueta: "Sin tipificar" },
+                ]}
+                valor={f.sangre.tipo}
+                alElegir={(v) =>
+                  cambiar((x) => ({ ...x, sangre: { ...x.sangre, tipo: v as TipoSangre } }))
+                }
+                invalida={marca(!f.sangre.tipo)}
+              />
+            </li>
+          ) : null}
+        </Lista>
 
-      <section className="flex flex-col gap-1.5" aria-label="Protocolo">
-        <h3 className="px-4 text-pie font-semibold tracking-[0.02em] text-texto-secundario uppercase">
-          Protocolo · palomea lo que ya tiene y pon la fecha de cada punto
-        </h3>
-        <ul className="esquina-continua flex list-none flex-col overflow-hidden rounded-grupo bg-superficie pl-0">
-          {PUNTOS_PROTOCOLO.map((k) => (
-            <PuntoDelProtocolo
-              key={k}
-              punto={k}
-              valor={f.protocolo[k]}
-              hoy={hoy}
-              meses={vigencias[k]}
-              invalido={marca(!f.protocolo[k].ok || !f.protocolo[k].fecha)}
-              archivos={archivos[k]}
-              alCambiar={(v) => cambiar((x) => ({ ...x, protocolo: { ...x.protocolo, [k]: v } }))}
-              alAgregarArchivos={(fs) => {
-                // Un PDF de más de 10 MB se avisa al elegirlo, no hasta enviar.
-                const pesado = fs.find(
-                  (x) => x.type === "application/pdf" && x.size > BYTES_POR_ARCHIVO,
-                );
-                const admitidos = fs.filter((x) => esArchivoAdmitido(x) && x !== pesado);
-                if (pesado)
-                  setAvisoArchivo(
-                    `El PDF pesa ${(pesado.size / 1024 / 1024).toFixed(1)} MB y el máximo es 10 MB.`,
-                  );
-                else if (admitidos.length < fs.length) setAvisoArchivo("Sube un PDF o una imagen.");
-                else setAvisoArchivo(null);
-                // El PDF entra tal cual; cada foto, al recorte (sin pasarse del tope del punto).
-                const libres = ARCHIVOS_POR_PUNTO - archivos[k].length;
-                const caben = admitidos.slice(0, Math.max(0, libres));
-                const pdfs = caben.filter((x) => x.type === "application/pdf");
-                const fotos = caben.filter((x) => x.type !== "application/pdf");
-                if (pdfs.length)
-                  setArchivos((a) => ({
-                    ...a,
-                    [k]: [...a[k], ...pdfs.map((archivo) => ({ nombre: archivo.name, archivo }))],
-                  }));
-                if (fotos.length)
-                  setCola((c) => [
-                    ...c,
-                    ...fotos.map((original) => ({ punto: k, original, indice: null })),
-                  ]);
-              }}
-              alRecortar={(i) => {
-                const original = archivos[k][i]?.original;
-                if (original) setCola([{ punto: k, original, indice: i }]);
-              }}
-              alQuitarArchivo={(i) =>
-                setArchivos((a) => {
-                  const vista = a[k][i]?.vista;
-                  if (vista) URL.revokeObjectURL(vista);
-                  return { ...a, [k]: a[k].filter((_, j) => j !== i) };
-                })
-              }
-            />
-          ))}
-        </ul>
-        <div
-          className="mt-1 flex items-start gap-2 rounded-grupo bg-acento-suave px-4 py-3 text-pie text-texto"
-          data-mensaje-archivos=""
-        >
-          <Icono nombre="info" tamano={17} className="mt-px shrink-0 text-acento" />
-          <span>{MENSAJE_ARCHIVOS}</span>
-        </div>
-        {avisoArchivo ? <p className="px-4 text-pie text-rojo-texto">{avisoArchivo}</p> : null}
-        <RecorteDocumento
-          foto={cola[0]?.original ?? null}
-          titulo={cola[0] ? TITULO_RECORTE[cola[0].punto] : undefined}
-          modoInicial={cola[0] ? modoDeRecorteQuirofano(cola[0].punto) : undefined}
-          ladoSalida={2000}
-          alUsar={(recortada) => {
-            const p = cola[0];
-            setCola((c) => c.slice(1));
-            if (!p) return;
-            const elegido: ArchivoElegido = {
-              nombre: p.original.name,
-              archivo: archivoRecortado(recortada, p.original.name),
-              original: p.original,
-              vista: URL.createObjectURL(recortada),
-            };
-            setArchivos((a) => {
-              const lista = [...a[p.punto]];
-              if (p.indice !== null && lista[p.indice]) {
-                const vieja = lista[p.indice].vista;
-                if (vieja) URL.revokeObjectURL(vieja);
-                lista[p.indice] = elegido;
-              } else lista.push(elegido);
-              return { ...a, [p.punto]: lista.slice(0, ARCHIVOS_POR_PUNTO) };
-            });
+        <Lista titulo="Material de osteosíntesis">
+          <FilaLista
+            titulo="¿Requiere material?"
+            accesorio={
+              <Eleccion
+                etiqueta="¿Requiere material de osteosíntesis?"
+                opciones={[
+                  { valor: "no", etiqueta: "No" },
+                  { valor: "si", etiqueta: "Sí" },
+                ]}
+                valor={f.material.requiere === null ? null : f.material.requiere ? "si" : "no"}
+                invalida={marca(f.material.requiere === null)}
+                alCambiar={(v) =>
+                  cambiar((x) => ({ ...x, material: { ...x.material, requiere: v === "si" } }))
+                }
+              />
+            }
+          />
+          {f.material.requiere ? (
+            <li className="mto-pedido-externa" data-campo="material">
+              {pedido ? (
+                <>
+                  <ol>
+                    {pedido.opciones.map((o, i) => (
+                      <li key={o.uid}>
+                        <i>{i + 1}</i>
+                        <b>{o.nombre}</b>
+                      </li>
+                    ))}
+                  </ol>
+                  <Boton variante="gris" tamano="compacto" onClick={() => setPidiendo(true)}>
+                    Cambiar
+                  </Boton>
+                </>
+              ) : (
+                <Boton
+                  variante="primario"
+                  onClick={() => setPidiendo(true)}
+                  data-falta={marca(!f.material.texto.trim()) ? "" : undefined}
+                  data-pedir-material=""
+                >
+                  Pedir material
+                </Boton>
+              )}
+            </li>
+          ) : null}
+        </Lista>
+
+        <PanelPedirMaterial
+          abierto={pidiendo}
+          alCerrar={() => setPidiendo(false)}
+          descripcion={[f.nombre.trim(), f.operacion.texto.trim()].filter(Boolean).join(" · ")}
+          cie9={f.operacion.codigo?.codigo ?? null}
+          contexto={`${f.diagnostico.texto} ${f.operacion.texto}`}
+          borrador={pedido}
+          fuentes={fuentesDePedir(esJefe)}
+          alGuardar={async () => ({ ok: true, valor: null })}
+          alGuardado={(b) => {
+            setPidiendo(false);
+            setPedido(b);
+            claveMaterial.current = "";
+            cambiar((x) => ({
+              ...x,
+              material: {
+                ...x.material,
+                texto: b.opciones[0]?.nombre.slice(0, MATERIAL_MAX) ?? "",
+              },
+            }));
           }}
-          alCancelar={() => setCola([])}
+          textoGuardar="Listo"
         />
-        <p className="px-4 pt-1 text-pie text-texto-secundario">
-          Al enviar queda registrado que tú lo declaraste completo. Vigencias: valoración
-          preoperatoria {vigencias.vpo} meses, preanestésica {vigencias.vpa} meses y laboratorios{" "}
-          {vigencias.laboratorios} meses (las configura la jefatura).
-        </p>
-      </section>
 
-      <div ref={refFaltas}>
+        <Lista
+          titulo="Incapacidad"
+          pie="«Prolongada» la calcula la app: más de 100 días desde el inicio, sea riesgo de trabajo o enfermedad general. Tú solo eliges el tipo y la fecha."
+        >
+          <FilaLista
+            titulo="¿Está incapacitado?"
+            accesorio={
+              <Eleccion
+                etiqueta="¿Está incapacitado?"
+                opciones={[
+                  { valor: "no", etiqueta: "No" },
+                  { valor: "si", etiqueta: "Sí" },
+                ]}
+                valor={f.incapacidad.tiene === null ? null : f.incapacidad.tiene ? "si" : "no"}
+                invalida={marca(f.incapacidad.tiene === null)}
+                alCambiar={(v) =>
+                  cambiar((x) => ({ ...x, incapacidad: { ...x.incapacidad, tiene: v === "si" } }))
+                }
+              />
+            }
+          />
+          {f.incapacidad.tiene ? (
+            <>
+              <FilaLista
+                titulo="Tipo"
+                className="qf-ancha"
+                accesorio={
+                  <Eleccion<TipoIncapacidad>
+                    etiqueta="Tipo de incapacidad"
+                    opciones={[
+                      { valor: "RT", etiqueta: "Riesgo de trabajo" },
+                      { valor: "EG", etiqueta: "Enfermedad general" },
+                    ]}
+                    valor={f.incapacidad.tipo}
+                    invalida={marca(!f.incapacidad.tipo)}
+                    alCambiar={(tipo) =>
+                      cambiar((x) => ({ ...x, incapacidad: { ...x.incapacidad, tipo } }))
+                    }
+                  />
+                }
+              />
+              <FilaFecha
+                titulo="Fecha de inicio"
+                detalle={
+                  diasInc !== null ? (
+                    <span className="inline-flex flex-wrap items-center gap-1.5">
+                      {f.incapacidad.tipo ? (
+                        <PildoraIncapacidad
+                          incapacidad={{ tipo: f.incapacidad.tipo, inicio: f.incapacidad.inicio }}
+                          hoy={hoy}
+                        />
+                      ) : null}
+                      Lleva {diasInc} día{diasInc === 1 ? "" : "s"}
+                      {diasInc > 100
+                        ? " · prolongada: la píldora sale en rojo"
+                        : f.incapacidad.tipo
+                          ? ` · ${NOMBRE_INCAPACIDAD[f.incapacidad.tipo].toLowerCase()}`
+                          : ""}
+                    </span>
+                  ) : f.incapacidad.inicio > hoy ? (
+                    <span className="text-rojo-texto">La fecha no puede ser después de hoy</span>
+                  ) : undefined
+                }
+                valor={f.incapacidad.inicio}
+                max={hoy}
+                invalida={marca(!f.incapacidad.inicio || f.incapacidad.inicio > hoy)}
+                alCambiar={(inicio) =>
+                  cambiar((x) => ({ ...x, incapacidad: { ...x.incapacidad, inicio } }))
+                }
+                campo="inicio-incapacidad"
+              />
+            </>
+          ) : null}
+        </Lista>
+
+        <Lista titulo="Prioridad y ruta">
+          <FilaLista
+            titulo="Prioridad"
+            className="qf-ancha"
+            accesorio={
+              <Eleccion
+                etiqueta="Prioridad"
+                opciones={[
+                  { valor: "si", etiqueta: "Prioritario" },
+                  { valor: "no", etiqueta: "Puede esperar" },
+                ]}
+                valor={f.prioritaria === null ? null : f.prioritaria ? "si" : "no"}
+                invalida={marca(f.prioritaria === null)}
+                alCambiar={(v) => cambiar((x) => ({ ...x, prioritaria: v === "si" }))}
+              />
+            }
+          />
+          <FilaLista
+            titulo="Ruta"
+            className="qf-ancha"
+            accesorio={
+              <Eleccion<Ruta>
+                etiqueta="Ruta"
+                opciones={[
+                  { valor: "ambulatoria", etiqueta: "Ambulatoria" },
+                  { valor: "con_ingreso", etiqueta: "Con ingreso" },
+                ]}
+                valor={f.ruta}
+                invalida={marca(!f.ruta)}
+                alCambiar={(ruta) => cambiar((x) => ({ ...x, ruta }))}
+              />
+            }
+          />
+        </Lista>
+      </div>
+
+      <div className={clases("contents", paso !== 2 && "max-md:hidden")}>
+        <section className="flex flex-col gap-1.5" aria-label="Protocolo">
+          <h3 className="px-4 text-pie font-semibold tracking-[0.02em] text-texto-secundario uppercase">
+            Protocolo
+            <span className="max-md:hidden">
+              {" "}
+              · palomea lo que ya tiene y pon la fecha de cada punto
+            </span>
+            <span className="md:hidden"> · fecha de cada estudio</span>
+          </h3>
+          <ul className="esquina-continua flex list-none flex-col overflow-hidden rounded-grupo bg-superficie pl-0">
+            {PUNTOS_PROTOCOLO.map((k) => (
+              <PuntoDelProtocolo
+                key={k}
+                punto={k}
+                valor={f.protocolo[k]}
+                hoy={hoy}
+                meses={vigencias[k]}
+                invalido={marca(!f.protocolo[k].ok || !f.protocolo[k].fecha)}
+                archivos={archivos[k]}
+                alCambiar={(v) => cambiar((x) => ({ ...x, protocolo: { ...x.protocolo, [k]: v } }))}
+                alAgregarArchivos={(fs) => {
+                  // Un PDF de más de 10 MB se avisa al elegirlo, no hasta enviar.
+                  const pesado = fs.find(
+                    (x) => x.type === "application/pdf" && x.size > BYTES_POR_ARCHIVO,
+                  );
+                  const admitidos = fs.filter((x) => esArchivoAdmitido(x) && x !== pesado);
+                  if (pesado)
+                    setAvisoArchivo(
+                      `El PDF pesa ${(pesado.size / 1024 / 1024).toFixed(1)} MB y el máximo es 10 MB.`,
+                    );
+                  else if (admitidos.length < fs.length)
+                    setAvisoArchivo("Sube un PDF o una imagen.");
+                  else setAvisoArchivo(null);
+                  // El PDF entra tal cual; cada foto, al recorte (sin pasarse del tope del punto).
+                  const libres = ARCHIVOS_POR_PUNTO - archivos[k].length;
+                  const caben = admitidos.slice(0, Math.max(0, libres));
+                  const pdfs = caben.filter((x) => x.type === "application/pdf");
+                  const fotos = caben.filter((x) => x.type !== "application/pdf");
+                  if (pdfs.length)
+                    setArchivos((a) => ({
+                      ...a,
+                      [k]: [...a[k], ...pdfs.map((archivo) => ({ nombre: archivo.name, archivo }))],
+                    }));
+                  if (fotos.length)
+                    setCola((c) => [
+                      ...c,
+                      ...fotos.map((original) => ({ punto: k, original, indice: null })),
+                    ]);
+                }}
+                alRecortar={(i) => {
+                  const original = archivos[k][i]?.original;
+                  if (original) setCola([{ punto: k, original, indice: i }]);
+                }}
+                alQuitarArchivo={(i) =>
+                  setArchivos((a) => {
+                    const vista = a[k][i]?.vista;
+                    if (vista) URL.revokeObjectURL(vista);
+                    return { ...a, [k]: a[k].filter((_, j) => j !== i) };
+                  })
+                }
+              />
+            ))}
+          </ul>
+          <div
+            className="mt-1 flex items-start gap-2 rounded-grupo bg-acento-suave px-4 py-3 text-pie text-texto"
+            data-mensaje-archivos=""
+          >
+            <Icono nombre="info" tamano={17} className="mt-px shrink-0 text-acento" />
+            <span>{MENSAJE_ARCHIVOS}</span>
+          </div>
+          {avisoArchivo ? <p className="px-4 text-pie text-rojo-texto">{avisoArchivo}</p> : null}
+          <RecorteDocumento
+            foto={cola[0]?.original ?? null}
+            titulo={cola[0] ? TITULO_RECORTE[cola[0].punto] : undefined}
+            modoInicial={cola[0] ? modoDeRecorteQuirofano(cola[0].punto) : undefined}
+            ladoSalida={2000}
+            alUsar={(recortada) => {
+              const p = cola[0];
+              setCola((c) => c.slice(1));
+              if (!p) return;
+              const elegido: ArchivoElegido = {
+                nombre: p.original.name,
+                archivo: archivoRecortado(recortada, p.original.name),
+                original: p.original,
+                vista: URL.createObjectURL(recortada),
+              };
+              setArchivos((a) => {
+                const lista = [...a[p.punto]];
+                if (p.indice !== null && lista[p.indice]) {
+                  const vieja = lista[p.indice].vista;
+                  if (vieja) URL.revokeObjectURL(vieja);
+                  lista[p.indice] = elegido;
+                } else lista.push(elegido);
+                return { ...a, [p.punto]: lista.slice(0, ARCHIVOS_POR_PUNTO) };
+              });
+            }}
+            alCancelar={() => setCola([])}
+          />
+          <p className="px-4 pt-1 text-pie text-texto-secundario">
+            Al enviar queda registrado que tú lo declaraste completo. Vigencias: valoración
+            preoperatoria {vigencias.vpo} meses, preanestésica {vigencias.vpa} meses y laboratorios{" "}
+            {vigencias.laboratorios} meses (las configura la jefatura).
+          </p>
+        </section>
+      </div>
+
+      <div ref={refFaltas} className={clases(!errorServidor && "max-md:hidden")}>
         {errorServidor ? (
           <Aviso tono="error" titulo={errorServidor.error} anunciar="urgente">
             {errorServidor.faltas?.length ? (
@@ -634,30 +845,29 @@ export function FormularioSolicitud({
         ) : null}
       </div>
 
-      <div className="vidrio fixed right-[calc(env(safe-area-inset-right)+0.625rem)] left-[calc(env(safe-area-inset-left)+0.625rem)] bottom-[calc(env(safe-area-inset-bottom)+5.25rem)] z-20 flex items-center gap-3 rounded-[1.25rem] px-4 py-2.5 md:bottom-4 md:left-[calc(var(--reserva-barra-lateral)+0.5rem)] lg:right-6">
-        <span className="min-w-0 flex-1 text-pie text-texto-secundario" aria-live="polite">
-          {faltas.length ? (
-            <>
-              Falta{faltas.length === 1 ? "" : "n"} <b className="text-texto">{faltas.length}</b>{" "}
-              cosa{faltas.length === 1 ? "" : "s"} para enviar
-            </>
-          ) : (
-            <>
-              <b className="text-texto">Todo completo y vigente.</b> Listo para enviar
-            </>
-          )}
-        </span>
-        <Boton
-          variante="primario"
-          onClick={enviar}
-          disabled={!puedeEnviar}
-          cargando={enviando !== null}
-          textoCargando={enviando === "subiendo" ? "Subiendo archivos…" : "Enviando…"}
-          data-enviar=""
-        >
-          Enviar a la cola
-        </Boton>
-      </div>
+      <BarraFormulario
+        faltas={delPaso.map((x) => x.corto)}
+        donde={otroPaso === undefined ? undefined : PASOS_SOLICITUD[otroPaso]}
+        etiqueta="Enviar a la cola"
+        etiquetaTelefono={paso < 2 ? "Seguir" : "Enviar a la cola"}
+        variante="primario"
+        alGuardar={avanzar}
+        deshabilitado={!puedeEnviar}
+        cargando={enviando !== null}
+        textoCargando={enviando === "subiendo" ? "Subiendo archivos…" : "Enviando…"}
+        datosBoton={{ "data-enviar": "" }}
+      >
+        {faltas.length ? (
+          <>
+            Falta{faltas.length === 1 ? "" : "n"} <b className="text-texto">{faltas.length}</b> cosa
+            {faltas.length === 1 ? "" : "s"} para enviar
+          </>
+        ) : (
+          <>
+            <b className="text-texto">Todo completo y vigente.</b> Listo para enviar
+          </>
+        )}
+      </BarraFormulario>
     </div>
   );
 }
@@ -669,15 +879,23 @@ function Rapidos({
   valor,
   alElegir,
   invalida = false,
+  falta = invalida,
 }: {
   etiqueta: string;
   opciones: { valor: string; etiqueta: string }[];
   valor: string | null;
   alElegir: (v: string) => void;
   invalida?: boolean;
+  /** Pendiente, para llevar ahí desde el botón del teléfono (sin marcarlo en rojo). */
+  falta?: boolean;
 }) {
   return (
-    <div role="group" aria-label={etiqueta} className="flex flex-wrap gap-2">
+    <div
+      role="group"
+      aria-label={etiqueta}
+      className="flex flex-wrap gap-2"
+      data-falta={falta && valor === null ? "" : undefined}
+    >
       {opciones.map((o) => (
         <button
           key={o.valor}
@@ -685,7 +903,7 @@ function Rapidos({
           aria-pressed={valor === o.valor}
           onClick={() => alElegir(o.valor)}
           className={clases(
-            "min-h-[36px] min-w-[44px] rounded-full px-3.5 text-subencabezado font-semibold transition-colors duration-(--duracion-rapida) active:scale-[0.97]",
+            "min-h-[36px] min-w-[44px] max-md:min-h-11 rounded-full px-3.5 text-subencabezado font-semibold transition-colors duration-(--duracion-rapida) active:scale-[0.97]",
             valor === o.valor
               ? "bg-acento-solido text-sobre-acento"
               : "bg-relleno text-texto [@media(hover:hover)]:hover:bg-relleno-fuerte",
@@ -732,7 +950,7 @@ function FilaFecha({
         aria-invalid={invalida || undefined}
         onChange={(e) => alCambiar(e.target.value)}
         data-campo={campo}
-        className="min-h-[36px] shrink-0 rounded-md bg-relleno px-2.5 text-subencabezado text-texto tabular-nums aria-invalid:ring-2 aria-invalid:ring-rojo"
+        className="min-h-[36px] shrink-0 rounded-md bg-relleno max-md:min-h-11 px-2.5 text-subencabezado text-texto tabular-nums aria-invalid:ring-2 aria-invalid:ring-rojo"
       />
     </li>
   );
@@ -762,6 +980,7 @@ function PuntoDelProtocolo({
   alRecortar: (i: number) => void;
   alQuitarArchivo: (i: number) => void;
 }) {
+  const telefono = useEsTelefono();
   const nombre = NOMBRE_PUNTO[punto];
   const problema = valor.fecha
     ? faltaDelPunto(punto, { ok: true, fecha: valor.fecha }, hoy, {
@@ -779,6 +998,71 @@ function PuntoDelProtocolo({
       Del {fechaDiaMes(valor.fecha)} · vigente hasta el {fechaDiaMes(venceEl(valor.fecha, meses))}
     </span>
   );
+  const elegidos = (
+    <>
+      {archivos.map((a, i) => {
+        // La foto se nombra por su lugar (como las páginas de Piso), no por el nombre que le
+        // puso la cámara; el PDF, por su nombre.
+        const nombre = a.original
+          ? `Foto ${archivos.slice(0, i + 1).filter((x) => x.original).length}`
+          : a.nombre;
+        return (
+          <span
+            key={`${a.nombre}-${i}`}
+            className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-relleno py-1 pr-1 pl-2.5 text-pie text-texto"
+            data-archivo={punto}
+          >
+            {a.vista ? (
+              // eslint-disable-next-line @next/next/no-img-element -- vista previa local (blob:)
+              <img
+                src={a.vista}
+                alt=""
+                className="-ml-1 size-6 shrink-0 rounded-[5px] bg-relleno-fuerte object-cover"
+                data-vista-recorte=""
+              />
+            ) : (
+              <Icono nombre="clip" tamano={13} className="shrink-0" />
+            )}
+            <span className="max-w-[14rem] min-w-0 truncate">{nombre}</span>
+            {a.original ? (
+              <button
+                type="button"
+                onClick={() => alRecortar(i)}
+                aria-label={`Recortar la ${nombre.toLowerCase()}`}
+                className="relative shrink-0 rounded-full px-1.5 text-pie font-semibold text-acento after:absolute after:inset-x-0 after:-inset-y-2.5 after:content-[''] [@media(hover:hover)]:hover:bg-relleno-fuerte"
+                data-recortar-archivo={punto}
+              >
+                Recortar
+              </button>
+            ) : null}
+            <button
+              type="button"
+              aria-label={`Quitar ${a.original ? `la ${nombre.toLowerCase()}` : a.nombre}`}
+              onClick={() => alQuitarArchivo(i)}
+              className="relative flex size-6 items-center justify-center rounded-full text-texto-secundario after:absolute after:-inset-2.5 after:content-[''] [@media(hover:hover)]:hover:bg-relleno-fuerte"
+            >
+              <Icono nombre="cruz" tamano={13} grosor={2.6} />
+            </button>
+          </span>
+        );
+      })}
+    </>
+  );
+  if (telefono)
+    return (
+      <PuntoTelefono
+        punto={punto}
+        valor={valor}
+        hoy={hoy}
+        estado={estado}
+        problema={Boolean(problema)}
+        invalido={invalido}
+        cabenArchivos={archivos.length < ARCHIVOS_POR_PUNTO}
+        elegidos={archivos.length ? elegidos : null}
+        alCambiar={alCambiar}
+        alAgregarArchivos={alAgregarArchivos}
+      />
+    );
   return (
     <li
       className="relative flex flex-col gap-2 px-4 py-3 after:absolute after:right-0 after:bottom-0 after:left-4 after:h-(--grosor-linea) after:bg-separador after:content-[''] last:after:hidden"
@@ -820,56 +1104,11 @@ function PuntoDelProtocolo({
           aria-invalid={(invalido && !valor.fecha) || Boolean(problema) || undefined}
           onChange={(e) => alCambiar({ ...valor, fecha: e.target.value })}
           data-fecha={punto}
-          className="min-h-[36px] shrink-0 rounded-md bg-relleno px-2.5 text-subencabezado text-texto tabular-nums aria-invalid:ring-2 aria-invalid:ring-rojo"
+          className="min-h-[36px] shrink-0 rounded-md bg-relleno max-md:min-h-11 px-2.5 text-subencabezado text-texto tabular-nums aria-invalid:ring-2 aria-invalid:ring-rojo"
         />
       </div>
       <div className="flex flex-wrap items-center gap-2 pl-[38px]">
-        {archivos.map((a, i) => {
-          // La foto se nombra por su lugar (como las páginas de Piso), no por el nombre que le
-          // puso la cámara; el PDF, por su nombre.
-          const nombre = a.original
-            ? `Foto ${archivos.slice(0, i + 1).filter((x) => x.original).length}`
-            : a.nombre;
-          return (
-            <span
-              key={`${a.nombre}-${i}`}
-              className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-relleno py-1 pr-1 pl-2.5 text-pie text-texto"
-              data-archivo={punto}
-            >
-              {a.vista ? (
-                // eslint-disable-next-line @next/next/no-img-element -- vista previa local (blob:)
-                <img
-                  src={a.vista}
-                  alt=""
-                  className="-ml-1 size-6 shrink-0 rounded-[5px] bg-relleno-fuerte object-cover"
-                  data-vista-recorte=""
-                />
-              ) : (
-                <Icono nombre="clip" tamano={13} className="shrink-0" />
-              )}
-              <span className="max-w-[14rem] min-w-0 truncate">{nombre}</span>
-              {a.original ? (
-                <button
-                  type="button"
-                  onClick={() => alRecortar(i)}
-                  aria-label={`Recortar la ${nombre.toLowerCase()}`}
-                  className="relative shrink-0 rounded-full px-1.5 text-pie font-semibold text-acento after:absolute after:inset-x-0 after:-inset-y-2.5 after:content-[''] [@media(hover:hover)]:hover:bg-relleno-fuerte"
-                  data-recortar-archivo={punto}
-                >
-                  Recortar
-                </button>
-              ) : null}
-              <button
-                type="button"
-                aria-label={`Quitar ${a.original ? `la ${nombre.toLowerCase()}` : a.nombre}`}
-                onClick={() => alQuitarArchivo(i)}
-                className="relative flex size-6 items-center justify-center rounded-full text-texto-secundario after:absolute after:-inset-2.5 after:content-[''] [@media(hover:hover)]:hover:bg-relleno-fuerte"
-              >
-                <Icono nombre="cruz" tamano={13} grosor={2.6} />
-              </button>
-            </span>
-          );
-        })}
+        {elegidos}
         {archivos.length < ARCHIVOS_POR_PUNTO ? (
           // Como en Piso: «Tomar foto» y «Galería» pasan por el recorte; «PDF», directo.
           <ElegirFotoOPdf

@@ -13,7 +13,6 @@ import {
   AlertaEnLinea,
   Aviso,
   BloqueRiesgo,
-  HojaAcciones,
   Boton,
   BotonPie,
   CampoEmbudo,
@@ -79,7 +78,9 @@ import {
   type ViaIngreso,
 } from "@/lib/dominio/censo";
 import { pantallaComentario } from "./ComentarioValoracion";
+import { HojaSinEstudio } from "./HojaSinEstudio";
 import { OpcionesAntecedente, TEXTO_PREGUNTA } from "./OpcionesAntecedente";
+import { OpcionesLado } from "./OpcionesLado";
 import {
   VERSION_BORRADOR,
   borradoresVisibles,
@@ -132,6 +133,9 @@ import {
   definicionesLabs,
   flujoAlRetomar,
   edadDe,
+  eligeTratante,
+  cirujanosDelPosquirurgico,
+  medicoDelPosquirurgico,
   estadoPrevisto,
   formatoLab,
   hbPosqxSugerida,
@@ -203,7 +207,6 @@ import { RanurasDeEstudio, type FotoTomada } from "@/componentes/fotos/RanurasDe
 import { useFotosDeEstudio } from "@/componentes/fotos/useFotosDeEstudio";
 import { cerrarEstudioConFotosAccion } from "@/app/(personal)/_piso/acciones-adjuntos";
 import {
-  MOTIVOS_SIN_ESTUDIO,
   MAX_MOTIVO_SIN_ESTUDIO,
   estudioContestado,
   lineaDeEstudio,
@@ -500,7 +503,12 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
       titulo: `Borrador · ${via}`,
       detalle: `${nombreDe(d) || "Sin nombre aún"} · ${faltan ? `faltan ${faltan}` : "en el resumen"}`,
       // Sin fotos ni lo que el servidor puede volver a dar (cirugías, búsquedas por NSS).
-      datos: { d: { ...d, dudosos: {}, ligables: undefined }, flujo, claves, hechos },
+      datos: {
+        d: { ...d, dudosos: {}, ligables: undefined, internado: undefined },
+        flujo,
+        claves,
+        hechos,
+      },
     });
   };
   const guardarRef = useRef(guardarAhora);
@@ -579,6 +587,32 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
   });
   /** Hasta saber si ya existe, no se avanza (decide si se pregunta el nombre). */
   const esperandoNss = !nssRespondido || porConciliar !== null;
+
+  // Ya internado en el servicio (con su agregado, que distingue a la persona): conserva a su
+  // tratante, así que «Médico tratante» no se pregunta aunque quien operó no pueda serlo (1242).
+  const internado =
+    nssClave && agrClave && nssInfo?.nss === nssClave && nssInfo.agregado === agrClave
+      ? !!nssInfo.activo && !nssInfo.activo.otroServicio
+      : undefined;
+  const tratantePrevio = flujo.marcas.med === "previo";
+  const porAnotarInternado =
+    d.via === "posquirurgico" &&
+    internado !== undefined &&
+    (d.internado !== internado || tratantePrevio !== internado);
+  useEffect(() => {
+    if (!porAnotarInternado) return;
+    enviar({
+      tipo: "cambiar",
+      cambio: (x) => ({ ...x, internado }),
+      previos: {
+        limpiar: tratantePrevio ? ["med"] : [],
+        marcar: internado ? ["med"] : [],
+      },
+    });
+  });
+
+  /** Posquirúrgico de quien ya está internado: la base no lo duplica ni le cambia al tratante. */
+  const conservaTratante = d.via === "posquirurgico" && !!d.internado;
 
   // La familia de este NSS (sin agregado), si aún no se tiene: al volver de un borrador o al
   // corregir el agregado desde el resumen. Sin red no hay aviso (la base no duplica a nadie).
@@ -738,7 +772,11 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
     // Las fotos no se guardan en el borrador: al retomar se toman otra vez (datosDeBorrador).
     setFotosLesion([]);
     setFotosResultado([]);
-    const dRetomado = datosDeBorrador(c.d);
+    const leido = datosDeBorrador(c.d);
+    // La plantilla pudo cambiar (o el borrador es de antes de 1242): se revisa si quien operó puede
+    // ser tratante.
+    const dRetomado =
+      leido.via === "posquirurgico" ? { ...leido, medico: medicoPosqx(leido) } : leido;
     enviar({
       tipo: "reiniciar",
       estado: {
@@ -979,14 +1017,14 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                 descripcion="Márcalo antes de elegir; luego eliges a su médico tratante"
                 marcada={d.suplido}
                 onClick={() =>
-                  cambiar((x) => {
-                    const suplido = !x.suplido;
-                    return {
-                      ...x,
-                      suplido,
-                      titular: suplido ? x.titular : null,
-                      medico: medicoPosqx({ ...x, suplido, titular: suplido ? x.titular : null }),
-                    };
+                  enviar({
+                    tipo: "cambiar",
+                    cambio: (x) => {
+                      const suplido = !x.suplido;
+                      const y = { ...x, suplido, titular: suplido ? x.titular : null };
+                      return { ...y, medico: medicoPosqx(y) };
+                    },
+                    previos: { limpiar: ["med"], marcar: [] },
                   })
                 }
               />
@@ -1032,7 +1070,10 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
       case "cirujano":
       case "titular": {
         const titular = paso === "titular";
-        const lista = datos.medicos.filter((m) => !titular || m.id !== d.cirujano?.id);
+        // El jefe solo se ofrece como quien operó, nunca como tratante.
+        const lista = titular
+          ? cirujanosDelPosquirurgico(datos.medicos, []).filter((m) => m.id !== d.cirujano?.id)
+          : cirujanosDelPosquirurgico(datos.medicos, datos.jefes);
         return {
           seccion: "Cirugía",
           pregunta: titular ? "¿Quién es su médico tratante?" : "¿Quién lo operó?",
@@ -1040,27 +1081,34 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
             ? `${d.cirujano?.nombre ?? "El cirujano"} operó en suplencia.`
             : d.suplido
               ? "Operó en suplencia; después eliges a su médico tratante."
-              : "Queda como su médico tratante. El rol no avanza.",
+              : "Si es médico de base, queda como su médico tratante. El rol no avanza.",
           contenido: (
-            <GrupoOpcionesEmbudo etiqueta="Médicos de base">
+            <GrupoOpcionesEmbudo etiqueta={titular ? "Médicos de base" : "Médicos del servicio"}>
               {lista.map((m) => (
                 <OpcionEmbudo
                   key={m.id}
                   titulo={m.nombre}
+                  descripcion={
+                    m.esJefe ? "Jefe de servicio · después eliges a su médico tratante" : undefined
+                  }
                   icono="persona"
                   color="azul"
                   seleccionada={(titular ? d.titular?.id : d.cirujano?.id) === m.id}
                   onClick={() =>
-                    elegir((x) => {
-                      const y = titular
-                        ? { ...x, titular: { id: m.id, nombre: m.nombre } }
-                        : {
-                            ...x,
-                            cirujano: { id: m.id, nombre: m.nombre },
-                            titular: x.titular?.id === m.id ? null : x.titular,
-                          };
-                      return { ...y, medico: medicoPosqx(y) };
-                    })
+                    elegir(
+                      (x) => {
+                        const y = titular
+                          ? { ...x, titular: { id: m.id, nombre: m.nombre } }
+                          : {
+                              ...x,
+                              cirujano: { id: m.id, nombre: m.nombre },
+                              titular: x.titular?.id === m.id ? null : x.titular,
+                            };
+                        return { ...y, medico: medicoPosqx(y) };
+                      },
+                      undefined,
+                      titular ? undefined : { limpiar: ["med"], marcar: [] },
+                    )
                   }
                 />
               ))}
@@ -1813,20 +1861,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
           pregunta: "¿De qué lado?",
           ayuda: formatoDiagnostico({ cie10: d.dx?.cie10, complemento: d.complemento }),
           contenido: (
-            <GrupoOpcionesEmbudo etiqueta="Lado">
-              {(["derecho", "izquierdo", "bilateral", "no_aplica"] as const).map((l) => (
-                <OpcionEmbudo
-                  key={l}
-                  id={`o-lado-${l}`}
-                  letra={
-                    l === "derecho" ? "D" : l === "izquierdo" ? "I" : l === "bilateral" ? "B" : "–"
-                  }
-                  titulo={ETIQUETA_LADO[l]}
-                  seleccionada={d.lado === l}
-                  onClick={() => elegir((x) => ({ ...x, lado: l }))}
-                />
-              ))}
-            </GrupoOpcionesEmbudo>
+            <OpcionesLado valor={d.lado} alElegir={(l) => elegir((x) => ({ ...x, lado: l }))} />
           ),
         };
       case "imagenLesion":
@@ -2893,12 +2928,14 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
           ),
         };
       }
-      case "med":
+      case "med": {
+        const elige = eligeTratante(d);
         return {
           seccion: "Ingreso",
-          pregunta: "Médico tratante",
-          ayuda:
-            d.via === "posquirurgico"
+          pregunta: elige ? "¿Quién es su médico tratante?" : "Médico tratante",
+          ayuda: elige
+            ? `Lo operó ${d.cirujano?.nombre}, que no puede ser su médico tratante. Elige a un médico de base.`
+            : d.via === "posquirurgico"
               ? "Es el cirujano que lo operó. Si lo cambias a mano, el rol no avanza."
               : d.via === "consulta_externa"
                 ? "Quien lo mandó a programar. El rol no avanza."
@@ -2925,7 +2962,9 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                           x.via === "posquirurgico"
                             ? m.id === x.cirujano?.id && !x.suplido
                               ? "cirujano"
-                              : "manual"
+                              : eligeTratante(x)
+                                ? "elegido"
+                                : "manual"
                             : x.via === "consulta_externa" && m.id === datos.yo?.id
                               ? "propio"
                               : "manual",
@@ -2937,6 +2976,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
             </GrupoOpcionesEmbudo>
           ),
         };
+      }
       case "resumen":
         return {
           seccion: "Último paso",
@@ -2965,9 +3005,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
   }
 
   function medicoPosqx(x: DatosEmbudoIngreso): DatosEmbudoIngreso["medico"] {
-    if (x.medico?.fuente === "manual") return x.medico;
-    if (x.suplido && x.titular) return { ...x.titular, fuente: "suplencia" };
-    return x.cirujano ? { ...x.cirujano, fuente: "cirujano" } : null;
+    return medicoDelPosquirurgico(x, datos.medicos);
   }
 
   function elegirCirugia(id: string) {
@@ -3007,7 +3045,8 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                 ocr: false,
               }
             : {}),
-          medico: x.medico?.fuente === "manual" ? x.medico : null,
+          medico: x.medico?.fuente === "manual" || x.cirugia === id ? x.medico : null,
+          internado: x.cirugia === id ? x.internado : undefined,
         };
         if (!c) return { ...limpio, medico: medicoPosqx(limpio) };
         const titularValido = x.titular && x.titular.id !== c.cirujano?.id ? x.titular : null;
@@ -3050,7 +3089,11 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
         return { ...y, medico: medicoPosqx(y) };
       },
       ["cirujano", "titular"],
-      { limpiar: previos, marcar: previosDe(c) },
+      {
+        // Otra cirugía es otro paciente: si hay que elegir a su tratante, se pregunta otra vez.
+        limpiar: c && d.cirugia === id ? previos : [...previos, "med"],
+        marcar: previosDe(c),
+      },
     );
   }
   /** Lo que vino de la cirugía no se pregunta (queda como "previo"). */
@@ -3150,21 +3193,14 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
               : "No aplica: no requiere radiografía de control"}
           </button>
           {lesion ? (
-            <HojaAcciones
+            <HojaSinEstudio
               abierto={hojaSinEstudio}
               alCerrar={() => setHojaSinEstudio(false)}
-              titulo="¿Ingresa sin estudio?"
-              mensaje="Es excepcional. Queda el pendiente «Radiografía de la lesión», ligado a este ingreso."
-              textoCancelar="Mejor tomo la foto"
-              acciones={MOTIVOS_SIN_ESTUDIO.map((m) => ({
-                etiqueta: m.titulo,
-                alElegir: () => {
-                  setHojaSinEstudio(false);
-                  if (m.clave === "otro")
-                    cambiar(poner({ decision: "sin_estudio", motivo: "otro", texto: "" }));
-                  else elegir(poner({ decision: "sin_estudio", motivo: m.clave }));
-                },
-              }))}
+              alElegir={(motivo) => {
+                if (motivo === "otro")
+                  cambiar(poner({ decision: "sin_estudio", motivo: "otro", texto: "" }));
+                else elegir(poner({ decision: "sin_estudio", motivo }));
+              }}
             />
           ) : null}
         </div>
@@ -3310,12 +3346,13 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
       return t[0].toUpperCase() + t.slice(1);
     };
     // El personal no reasigna en urgencias ni de otro servicio: solo el jefe (decisión del 29-nov).
-    const medEditable = d.via === "posquirurgico" || d.via === "consulta_externa" || esJefe;
+    const medEditable =
+      !conservaTratante && (d.via === "posquirurgico" || d.via === "consulta_externa" || esJefe);
     const pasoMed =
       d.via === "posquirurgico"
         ? d.suplido
           ? "titular"
-          : d.cirugia === "urgencia" && d.medico?.fuente !== "manual"
+          : d.cirugia === "urgencia" && d.medico?.fuente !== "manual" && !eligeTratante(d)
             ? "cirujano"
             : "med"
         : "med";
@@ -3422,15 +3459,25 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
           <FilaResumen
             id="s-med"
             clave="Médico tratante"
-            valor={med?.nombre ?? "—"}
+            valor={conservaTratante ? "El que ya tiene" : (med?.nombre ?? "—")}
             detalle={
-              med
-                ? medT(med.fuente)
-                : d.via === "posquirurgico"
-                  ? "Quien lo operó"
-                  : "Sin médico disponible en el rol: lo asigna el jefe"
+              conservaTratante
+                ? "Ya está internado: no cambia"
+                : med
+                  ? medT(med.fuente)
+                  : eligeTratante(d)
+                    ? `Lo operó ${d.cirujano?.nombre}, que no puede serlo: elige a un médico de base`
+                    : d.via === "posquirurgico"
+                      ? "Quien lo operó"
+                      : "Sin médico disponible en el rol: lo asigna el jefe"
             }
-            etiqueta={pendiente(!med)}
+            etiqueta={
+              conservaTratante
+                ? null
+                : eligeTratante(d)
+                  ? etiquetaObligatorio(!!med)
+                  : pendiente(!med)
+            }
             disabled={!medEditable}
             onClick={medEditable ? editar(pasoMed) : undefined}
           />
@@ -3700,8 +3747,13 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
               valor={d.proposito ? TRATAMIENTO_DE_PROPOSITO[d.proposito] : "—"}
               detalle={
                 cirugiaALigar(d)
-                  ? `Se liga: ${cirugiaALigar(d)?.programada?.texto ?? (formatoProcedimiento(cirugiaALigar(d)?.procedimiento ?? { cie9: null, texto: null }) ||
-                      "su cirugía de Quirófano")}`
+                  ? `Se liga: ${
+                      cirugiaALigar(d)?.programada?.texto ??
+                      (formatoProcedimiento(
+                        cirugiaALigar(d)?.procedimiento ?? { cie9: null, texto: null },
+                      ) ||
+                        "su cirugía de Quirófano")
+                    }`
                   : undefined
               }
               onClick={editar(ligablesDelProposito(d).length ? "ligar" : "proposito")}
@@ -3915,10 +3967,14 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
         </>
       ) : null}{" "}
       · hoy {lr.hora} ·{" "}
-      {lr.medico ? (
+      {conservaTratante ? (
+        "tratante: el que ya tiene"
+      ) : lr.medico ? (
         <>
           <b className="font-semibold text-texto">{lr.medico}</b> ({lr.fuente})
         </>
+      ) : eligeTratante(d) ? (
+        "tratante: falta elegirlo"
       ) : d.via === "posquirurgico" ? (
         "tratante: quien lo operó"
       ) : (

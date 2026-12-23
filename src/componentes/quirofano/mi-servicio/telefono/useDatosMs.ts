@@ -7,6 +7,7 @@ import type {
   ColaMs,
   DiaMesMs,
   LecturaMiServicio,
+  OcupacionDiaMs,
 } from "@/lib/dominio/quirofano/mi-servicio/tipos";
 import {
   suscribirQuirofano,
@@ -21,6 +22,7 @@ import {
   leerColaMiServicioAccion,
   leerMiServicioMesAccion,
   leerMiServicioSemanaAccion,
+  leerOcupacionMesMsAccion,
 } from "@/lib/servidor/quirofano/mi-servicio/acciones";
 
 function transporteDeSiempre(): TransporteQuirofano {
@@ -90,7 +92,7 @@ export function useDatosMs(carga: CargaMiServicio) {
     const [r, c, a] = await Promise.all([
       l ? leerMiServicioSemanaAccion({ lunes: l }).catch(fallaDeAccionCallada) : null,
       leerColaMiServicioAccion().catch(fallaDeAccionCallada),
-      programa ? leerAvisosMsAccion().catch(fallaDeAccionCallada) : null,
+      leerAvisosMsAccion(programa).catch(fallaDeAccionCallada),
     ]);
     if (r && pedida.current === l) setPropia(r);
     if (c) setColaPropia(c);
@@ -136,6 +138,25 @@ export function useMesMs(carga: CargaMiServicio, activo: boolean, dia: string, v
     iniciar(async () => {
       const dias = await leerMiServicioMesAccion({ mes }).catch(fallaDeAccionCallada);
       if (vivo && dias) setLeido({ mes, version, dias });
+    });
+    return () => {
+      vivo = false;
+    };
+  }, [activo, mes, version]);
+  return { mes, dias: leido?.mes === mes ? leido.dias : null, cargando };
+}
+
+/** Lo ocupado de cada turno en el mes (Mes del teléfono), leído al abrir la vista y tras cada cambio. */
+export function useOcupacionMes(activo: boolean, dia: string, version: string) {
+  const mes = inicioDeMes(dia);
+  const [leido, setLeido] = useState<{ mes: string; dias: OcupacionDiaMs[] } | null>(null);
+  const [cargando, iniciar] = useTransition();
+  useEffect(() => {
+    if (!activo) return;
+    let vivo = true;
+    iniciar(async () => {
+      const dias = await leerOcupacionMesMsAccion({ mes }).catch(fallaDeAccionCallada);
+      if (vivo && dias) setLeido({ mes, dias });
     });
     return () => {
       vivo = false;

@@ -397,6 +397,7 @@ describe("censo del día armado", () => {
       { esquema: "app", nombre: "altas_iniciadas_vigentes", args: {} },
       // Alta demorada guardada (1126): quién la marcó y cuándo.
       { esquema: "app", nombre: "demoras_de_alta", args: {} },
+      { esquema: "app", nombre: "ingresos_por_completar", args: {} },
     ]);
     expect(c.config.glucosa_no_operable).toBe(180);
     expect(c.contadores).toMatchObject({
@@ -590,6 +591,7 @@ describe("decisiones del 29-nov en la lectura", () => {
       "entrega_de_guardia",
       "asignaciones_de_pendientes",
       "solicitudes_de_pendientes",
+      "ingresos_por_completar",
     ]);
     expect(h.guardia.fecha).toBe("2026-11-29");
     expect(g.secciones[0].suplencias).toEqual(["Operó Dr. A en suplencia de Dr. B"]);

@@ -449,7 +449,7 @@
 }
 @media (max-width: 767px) {
   .qy-pantalla {
-    height: calc(100dvh - 4.75rem - env(safe-area-inset-bottom));
+    height: calc(100dvh - var(--alto-pestanas, 4.75rem) - env(safe-area-inset-bottom));
     /* 12 px de aire bajo la franja del sistema: la píldora de bloque no queda pegada al borde. */
     padding: calc(var(--zona-superior) + 12px) max(10px, env(safe-area-inset-right)) 0
       max(10px, env(safe-area-inset-left));
@@ -486,6 +486,10 @@
   background: var(--color-rojo-suave);
   color: var(--color-rojo-texto);
 }
+.qy-pill[data-tono="naranja"] {
+  background: var(--color-naranja-suave);
+  color: var(--color-naranja-texto);
+}
 .qy-cuenta {
   min-width: 20px;
   padding: 1px 6px;
@@ -497,9 +501,17 @@
   background: var(--color-acento-solido);
   color: var(--color-sobre-acento);
 }
+.qy-pill[data-tono="naranja"] .qy-cuenta {
+  background: var(--color-naranja-texto);
+  color: var(--color-superficie);
+}
 .qy-pill[data-tono="urgencia"] .qy-cuenta {
   background: var(--color-rojo);
   color: var(--color-sobre-rojo);
+}
+.qy-pill[data-tono="urgencia"] .qy-cuenta[data-cero] {
+  background: var(--color-relleno-fuerte);
+  color: var(--color-texto-secundario);
 }
 .qy-punto-av {
   position: absolute;
@@ -628,4 +640,11 @@
 .qc-ley s {
   text-decoration-thickness: 1.5px;
   text-decoration-color: color-mix(in srgb, var(--color-cirugia-cancelada) 75%, transparent);
+}
+
+/* Teléfono: «Tomar foto», «Galería» y «PDF» de los archivos del protocolo, con su toque de 44 px. */
+@media (max-width: 767px) {
+  .qx [data-elegir] {
+    min-height: 44px;
+  }
 }

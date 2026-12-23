@@ -9,7 +9,9 @@ export {
 export {
   InsigniaFaltaUsado,
   InsigniaMaterial,
+  MarcaFaltaUsado,
   MarcaMaterial,
+  textoDeMarca,
   type PropsInsigniaMaterial,
 } from "./InsigniaMaterial";
 export { RequisitoMaterial } from "./RequisitoMaterial";

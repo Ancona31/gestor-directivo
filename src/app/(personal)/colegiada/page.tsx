@@ -134,10 +134,17 @@ async function DeLaPersona({
       quirofano={
         ciclo?.estrenado && pendientes ? (
           // Su entrada a la mesa va dentro de su inicio («Abrir la mesa»): una sola.
-          <InicioMedicoColegiada datos={pendientes} ciclo={ciclo} />
+          <InicioMedicoColegiada
+            datos={pendientes}
+            ciclo={ciclo}
+            directo={acceso.avisos.length === 0}
+          />
         ) : apoyo ? (
           <>
-            <CicloVivo inicial={ciclo!} controles={false} />
+            {/* En el teléfono, sus compromisos van desde arriba. */}
+            <div className="max-[699px]:hidden">
+              <CicloVivo inicial={ciclo!} controles={false} />
+            </div>
             <MisCompromisos
               lectura={apoyo[0]}
               compromisos={apoyo[1]?.actuales ?? []}

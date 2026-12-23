@@ -86,7 +86,7 @@ language sql as $$
     jsonb_build_object('nss', nss, 'agregado', '1M1985OR', 'nombre', nombre, 'edad', 41),
     jsonb_build_object('diagnostico_cie10', 'S52.3', 'diagnostico_texto', 'Fractura de radio derecho',
                        'procedimiento_cie9', '79.32', 'procedimiento_texto', 'RAFI de radio',
-                       'prioritaria', false, 'ruta', 'ambulatoria'),
+                       'lado', 'derecho', 'prioritaria', false, 'ruta', 'ambulatoria'),
     jsonb_build_object('laboratorios', jsonb_build_object('ok', true, 'fecha', pg_temp.hoy(unidad) - 20),
                        'vpo', jsonb_build_object('ok', true, 'fecha', pg_temp.hoy(unidad) - 30),
                        'vpa', jsonb_build_object('ok', true, 'fecha', pg_temp.hoy(unidad) - 10)),
@@ -113,7 +113,7 @@ language sql stable as $$
   select jsonb_strip_nulls(jsonb_build_object(
     'fue_la_planeada', true, 'complicaciones', false, 'sangrado_ml', sangrado,
     'entrada', now() - interval '3 hours', 'salida', now() - interval '1 hour', 'mayor', true,
-    'herida', herida, 'material', material, 'sale', sale))
+    'herida', herida, 'material', material, 'sale', sale, 'destino', 'casa'))
 $$;
 create or replace function pg_temp.hash(token text) returns bytea
 language sql immutable as $$ select pg_catalog.sha256(convert_to(token, 'UTF8')) $$;
@@ -152,6 +152,10 @@ insert into public.sesiones_dispositivo (id, servicio_id, unidad_id, ambito, per
   (pg_temp.u('d5'), pg_temp.u('b1'), pg_temp.u('a1'), 'personal', pg_temp.u('c5'), true, false, 'pin', true),
   (pg_temp.u('d6'), pg_temp.u('b1'), pg_temp.u('a1'), 'personal', pg_temp.u('c6'), true, false, 'pin', true),
   (pg_temp.u('d8'), pg_temp.u('b2'), pg_temp.u('a2'), 'personal', pg_temp.u('c8'), true, false, 'pin', true);
+-- Desde 1247 nadie publica a mano (lo hace liberar la programación oficial): aquí se prueba la
+-- función de siempre con el dueño de la base y la sesión de quien se diga.
+create or replace function pg_temp.publicar(f date) returns jsonb
+language sql security definer as $$ select app.fn_publicar_dia(f) $$;
 grant execute on all functions in schema pg_temp to public;
 grant select, insert, update on k to authenticated;
 grant select on dias to authenticated;
@@ -351,7 +355,7 @@ declare
   r jsonb;
 begin
   perform pg_temp.cuenta(pg_temp.u('f1'));
-  r := app.fn_publicar_dia(pg_temp.hoy('a1'));
+  r := pg_temp.publicar(pg_temp.hoy('a1'));
   assert (r ->> 'version')::integer = 1, r::text;
   assert jsonb_array_length(pg_temp.cambios('a1')) = 0;
   -- El residente cierra P1 por QR y dice que operó el médico de base (no había cirujano programado):

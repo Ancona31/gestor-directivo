@@ -52,7 +52,7 @@ export function BotonSinCodigo({ lista }: { lista: readonly CirugiaSinCodigo[] }
   );
 }
 
-function ListaSinCodigo({ lista }: { lista: readonly CirugiaSinCodigo[] }) {
+export function ListaSinCodigo({ lista }: { lista: readonly CirugiaSinCodigo[] }) {
   const [abierta, setAbierta] = useState<string | null>(null);
   if (!lista.length)
     return (

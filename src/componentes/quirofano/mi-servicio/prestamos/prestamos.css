@@ -133,6 +133,21 @@ button.ms-pr:focus-visible {
   font-weight: 600;
 }
 
+.ms-prestar[data-compacta] {
+  gap: 6px;
+  width: 100%;
+  padding: 0;
+  background: none;
+}
+.ms-prestar[data-compacta] .ms-prestar-b {
+  flex: 1 1 140px;
+  justify-content: center;
+  min-height: 44px;
+}
+.ms-prestar[data-compacta] p {
+  text-align: center;
+}
+
 /* ── La ficha de un préstamo ── */
 .ms-fp {
   display: grid;

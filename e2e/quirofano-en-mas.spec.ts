@@ -8,6 +8,7 @@ import {
   sembrarJefatura,
   type Jefatura,
 } from "./apoyo/supabase";
+import { quitarSesion } from "./apoyo/sesion";
 
 // Q0B (decisión del jefe, 11 dic): médicos de base y residentes no tienen selector de bloques; un
 // renglón «Quirófano» en su «Más» los lleva a /quirofano. El jefe no lo tiene duplicado ahí: ya lo
@@ -48,6 +49,7 @@ async function deMasAQuirofano(page: Page, telefono: boolean) {
   if (titulos.includes("Modo pendientes"))
     expect(titulos.indexOf("Quirófano")).toBeGreaterThan(titulos.indexOf("Modo pendientes"));
   // Cero renglones encimados: cada uno empieza donde acaba el anterior.
+  await expect(page.locator("#contenido").getByRole("listitem").first()).toBeVisible();
   const cajas = await page
     .locator("#contenido")
     .getByRole("listitem")
@@ -90,7 +92,7 @@ for (const tamano of [
     test("médico de base y residente: «Más» → Quirófano", async ({ page }) => {
       const j = await sembrarJefatura();
       for (const persona of [j.medicos[0], j.residente]) {
-        await page.context().clearCookies();
+        await quitarSesion(page);
         await page.goto(`/e/${await crearEnlacePersona(j.servicioId, persona)}`);
         await expect(page).toHaveURL(/\/hoy$/);
         // Sin selector de bloques: la única entrada es «Más».
@@ -99,10 +101,14 @@ for (const tamano of [
         await abrirMas(page);
         await deMasAQuirofano(page, tamano.telefono);
         if (tamano.telefono) {
-          // Sigue con las pestañas de Piso para volver.
+          // La barra es la de Quirófano, solo con lo suyo; por el bloque se regresa a Piso.
           await expect(
             page.getByRole("navigation", { name: "Secciones" }).getByRole("link"),
-          ).toHaveText(["Resumen", "Censo", "Ingresar", "Más"]);
+          ).toHaveText(
+            persona === j.residente
+              ? ["Mi servicio", "Más"]
+              : ["Mi servicio", "Solicitar", "Solicitudes", "Más"],
+          );
         }
       }
     });

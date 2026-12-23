@@ -554,25 +554,6 @@ export async function cerrarJunta(
   };
 }
 
-export async function imprimirOficial(
-  cliente: ClienteSupabase,
-  d: { lunes: string },
-): Promise<ResultadoMesa<{ impresionId: string; impresaEn: string; nueva: boolean }>> {
-  if (!esFecha(d?.lunes)) return DATOS;
-  const { data, error } = await cliente
-    .schema("app")
-    .rpc("fn_mesa_imprimir_oficial", { p_semana: d.lunes });
-  if (error) return fallo(error);
-  const x = (data ?? {}) as { impresion_id?: string; impresa_en?: string; nueva?: boolean };
-  return {
-    ok: true,
-    avisos: [],
-    impresionId: String(x.impresion_id ?? ""),
-    impresaEn: String(x.impresa_en ?? ""),
-    nueva: x.nueva === true,
-  };
-}
-
 // ── Configuración ─────────────────────────────────────────────────────────────
 
 export async function guardarHorario(

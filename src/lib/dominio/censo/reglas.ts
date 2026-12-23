@@ -551,14 +551,16 @@ export function textoSuplencia(
 
 /**
  * Médico tratante del posquirúrgico (decisión del 29-nov, igual que app.fn_ingresar_paciente):
- * con suplencia, el titular (distinto del cirujano); si no, el indicado o el cirujano. El rol
- * nunca avanza. Devuelve el error en español si la combinación no vale.
+ * con suplencia, el titular (distinto del cirujano); si no, el indicado o el cirujano, que si no
+ * puede ser tratante (no es médico de base activo) obliga a indicar a otro (1242). El rol nunca avanza. Devuelve el error en español si la combinación no vale.
  */
 export function tratantePosquirurgico(e: {
   cirujanoId: string | null;
   suplido: boolean;
   titularId: string | null;
   indicadoId?: string | null;
+  /** ¿Es médico de base activo? Por omisión, sí. */
+  cirujanoPuedeSerTratante?: boolean;
 }):
   | { tratanteId: string | null; suplencia: { cirujanoId: string; titularId: string } | null }
   | { error: string } {
@@ -573,6 +575,8 @@ export function tratantePosquirurgico(e: {
       suplencia: { cirujanoId: e.cirujanoId, titularId: e.titularId },
     };
   }
+  if (!e.indicadoId && e.cirujanoId && e.cirujanoPuedeSerTratante === false)
+    return { error: "Quien lo operó no puede ser su médico tratante: elige a un médico de base" };
   return { tratanteId: e.indicadoId ?? e.cirujanoId ?? null, suplencia: null };
 }
 

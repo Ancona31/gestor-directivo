@@ -5,6 +5,7 @@ export * from "./reglas";
 export * from "./contadores";
 export * from "./ocupacion";
 export * from "./siguiente-paso";
+export * from "./por-completar";
 export * from "./etiquetas";
 export * from "./solicitud";
 export * from "./ya-hecho";

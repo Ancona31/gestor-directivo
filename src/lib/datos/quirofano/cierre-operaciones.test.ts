@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import {
+  anularCierre,
+  cambiarDestino,
   cerrarCirugia,
   decidirResultado,
   noRealizada,
@@ -48,6 +50,64 @@ describe("casos de uso de Quirófano con un cliente recibido", () => {
       material: 2,
       sale: "alta",
       saleMotivo: null,
+      destino: null,
+      ingreso: null,
+    });
+  });
+
+  it("el cierre tardío de consulta externa no va a la base sin decir a dónde va", async () => {
+    const datos = { material: [], destino: null } as never;
+    expect(await cerrarCirugia(cliente, ID, datos, "mano", CLAVE)).toMatchObject({
+      ok: false,
+      campo: "destino",
+    });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("cambiar el destino manda solo lo que haga falta", async () => {
+    rpc.mockResolvedValue({ data: { destino: "interna", ingreso: "creado" }, error: null });
+    expect(await cambiarDestino(cliente, ID, { destino: "interna" })).toEqual({
+      ok: true,
+      destino: "interna",
+      ingreso: "creado",
+    });
+    expect(rpc).toHaveBeenLastCalledWith("fn_destino_tras_cirugia", {
+      p_cirugia: ID,
+      p_destino: "interna",
+    });
+    await cambiarDestino(cliente, ID, { destino: "interna", complemento: "Grado 4 derecha" });
+    expect(rpc).toHaveBeenLastCalledWith("fn_destino_tras_cirugia", {
+      p_cirugia: ID,
+      p_destino: "interna",
+      p_complemento: "Grado 4 derecha",
+    });
+    rpc.mockClear();
+    // Un complemento largo no se recorta: se dice.
+    expect(
+      await cambiarDestino(cliente, ID, { destino: "interna", complemento: "a".repeat(301) }),
+    ).toMatchObject({ ok: false, campo: "complemento" });
+    expect(await cambiarDestino(cliente, ID, { destino: "otro" as never })).toMatchObject({
+      ok: false,
+    });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("anular pide motivo y dice quién puede", async () => {
+    expect(await anularCierre(cliente, ID, "  ")).toMatchObject({ ok: false, campo: "motivo" });
+    expect(rpc).not.toHaveBeenCalled();
+    rpc.mockResolvedValueOnce({ data: null, error: { code: "42501", message: "x" } });
+    expect(await anularCierre(cliente, ID, "Por error")).toMatchObject({
+      ok: false,
+      mensaje: "Solo el jefe o su suplente anulan un cierre.",
+    });
+    rpc.mockResolvedValueOnce({ data: { ingreso_retirado: true }, error: null });
+    expect(await anularCierre(cliente, ID, " Por error ")).toEqual({
+      ok: true,
+      ingresoRetirado: true,
+    });
+    expect(rpc).toHaveBeenLastCalledWith("fn_anular_cierre", {
+      p_cirugia: ID,
+      p_motivo: "Por error",
     });
   });
 

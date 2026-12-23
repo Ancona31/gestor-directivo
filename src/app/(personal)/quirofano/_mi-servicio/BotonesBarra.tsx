@@ -2,8 +2,6 @@
 
 import { useState } from "react";
 import { Hoja, Icono } from "@/componentes/ui";
-import { EnlaceTransicion } from "@/componentes/ui/navegacion-transicion";
-import { RUTA_QUIROFANO_COLEGIADA } from "@/lib/navegacion/bloques";
 import type { SinCierreBd } from "@/lib/datos/quirofano/cierre";
 import type { Urgencia } from "@/lib/dominio/quirofano/urgencias";
 import { ListaSinCierre } from "../cierre/_cierre/SinCierre";
@@ -43,7 +41,10 @@ export function BotonUrgencias({
         data-boton-urgencias=""
         aria-label={`Urgencias de la guardia: ${urgencias.length}${sinCerrar.length ? `; ${sinCerrar.length} de guardias anteriores sin cerrar` : ""}`}
       >
-        Urgencias <b className="qy-cuenta">{urgencias.length}</b>
+        Urgencias{" "}
+        <b className="qy-cuenta" data-cero={urgencias.length ? undefined : ""}>
+          {urgencias.length}
+        </b>
         {abiertas ? <i className="qy-punto-av" aria-hidden="true" /> : null}
       </button>
       <Hoja
@@ -93,23 +94,5 @@ export function BotonSinCierre({ lista, zona }: { lista: readonly SinCierreBd[];
         <ListaSinCierre lista={lista} zona={zona} />
       </Hoja>
     </>
-  );
-}
-
-/**
- * «Colegiada» (jefe y suplente, decisión del 17-dic): en el teléfono no hay otra entrada al tablero
- * colegiado (no está en las pestañas ni en «Más»); va flotando junto a «Por programar» y
- * «Urgencias». En la computadora no sale: la barra lateral ya la tiene.
- */
-export function BotonColegiada() {
-  return (
-    <EnlaceTransicion
-      href={RUTA_QUIROFANO_COLEGIADA}
-      transicion="avanzar"
-      className="qy-pill"
-      data-boton-colegiada=""
-    >
-      Colegiada
-    </EnlaceTransicion>
   );
 }

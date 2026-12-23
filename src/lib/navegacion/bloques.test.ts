@@ -7,8 +7,10 @@ import {
   DESTINOS_CONFIGURACION,
   destinoActivo,
   destinosDe,
+  destinosDeQuirofanoMas,
   nombreVista,
   padreDeRuta,
+  pestanasDeQuirofano,
   quirofanoEnMas,
   puedeSolicitarExterna,
   RUTA_MIS_SOLICITUDES,
@@ -143,11 +145,30 @@ describe("navegación por bloques", () => {
       "Ajustes de quirófano",
     ]);
     expect(qx.pestanas.map((d) => d.etiqueta)).toEqual([
-      "Quirófano",
+      "Mi servicio",
+      "Colegiada",
       "Solicitudes",
-      "Ajustes de quirófano",
       "Más",
     ]);
+  });
+
+  it("la barra de abajo de Quirófano dice solo lo que cada quien puede abrir", () => {
+    const barra = (...a: Parameters<typeof pestanasDeQuirofano>) =>
+      pestanasDeQuirofano(...a).map((d) => d.etiquetaCorta ?? d.etiqueta);
+    const mas = (...a: Parameters<typeof destinosDeQuirofanoMas>) =>
+      destinosDeQuirofanoMas(...a).map((d) => d.etiqueta);
+    expect(barra("jefe", true)).toEqual(["Mi servicio", "Colegiada", "Solicitudes", "Más"]);
+    expect(barra("medico_base")).toEqual(["Mi servicio", "Solicitar", "Solicitudes", "Más"]);
+    expect(barra("residente")).toEqual(["Mi servicio", "Más"]);
+    expect(barra(null)).toEqual(["Mi servicio", "Más"]);
+    // «Ajustes de quirófano» pasa a «Más», solo para la jefatura.
+    expect(mas("jefe", true)).toEqual([
+      "Solicitar cirugía",
+      "Mis solicitudes",
+      "Ajustes de quirófano",
+    ]);
+    expect(mas("medico_base")).toEqual(["Vigencias"]);
+    expect(mas("residente")).toEqual([]);
   });
 
   it("la configuración del quirófano solo la ven el jefe y su suplente (Q1P)", () => {

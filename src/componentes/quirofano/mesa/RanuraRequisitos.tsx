@@ -18,6 +18,9 @@ export function RanuraRequisitos({
   version,
   compacto,
   soloLectura = false,
+  paciente = "",
+  marca = "",
+  propia,
 }: {
   cirugia: RefCirugia;
   servicioHospitalId: string;
@@ -25,10 +28,16 @@ export function RanuraRequisitos({
   version: number;
   compacto?: boolean;
   soloLectura?: boolean;
+  /** Para «Ver pedido» de su material. */
+  paciente?: string;
+  marca?: string;
+  /** Es del servicio de quien mira. En la mesa se sabe solo. */
+  propia?: boolean;
 }) {
   const m = useMesaOpcional();
   const edicion =
     m && !soloLectura ? edicionRequisitos(m.lectura, servicioHospitalId, protocolo) : undefined;
+  const suya = propia ?? (!!m && m.lectura.miServicioHospitalId === servicioHospitalId);
   return (
     <RequisitosCirugia
       cirugia={cirugia}
@@ -36,6 +45,7 @@ export function RanuraRequisitos({
       version={version}
       compacto={compacto}
       edicion={edicion}
+      propia={suya ? { paciente, marca: marca || (m?.lectura.generadoEn ?? "") } : undefined}
       alCambiar={m ? () => m.refrescar() : undefined}
     />
   );

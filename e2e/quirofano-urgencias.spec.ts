@@ -12,6 +12,7 @@ import {
   sembrarJefatura,
   type Jefatura,
 } from "./apoyo/supabase";
+import { quitarSesion } from "./apoyo/sesion";
 
 /**
  * Cirugía de urgencia (Quirófano, Q3C; quirofano-dia.md §2 y §5): desde «Mi servicio», cualquiera
@@ -35,7 +36,7 @@ const hojasDe = (pdf: Buffer) =>
   pdf.toString("latin1").match(/\/Type\s*\/Page(?![a-zA-Z])/g)?.length ?? 0;
 
 async function entrarComo(page: Page, j: Jefatura, nombre: string) {
-  await page.context().clearCookies();
+  await quitarSesion(page);
   await page.goto(`/e/${await crearEnlacePersona(j.servicioId, nombre)}`);
   await expect(page).toHaveURL(/\/hoy$/);
 }
@@ -316,7 +317,9 @@ test.describe("Sin choques de texto", () => {
         expect(await colisionesPropias(page), `lista ${ancho} ${esquema}`).toEqual([]);
       }
       await page.goto("/quirofano/urgencia");
-      await eleccion(page, "Paciente", "Nuevo");
+      // En el teléfono primero sale el censo, con «No está en el censo»; en grande, los segmentos.
+      if (ancho < 768) await page.locator("[data-paciente-nuevo]").click();
+      else await eleccion(page, "Paciente", "Nuevo");
       await page
         .getByRole("group", { name: "Motivo de la urgencia" })
         .getByRole("button", { name: "Otro" })

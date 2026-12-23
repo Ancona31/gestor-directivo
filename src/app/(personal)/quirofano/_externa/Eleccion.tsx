@@ -58,7 +58,7 @@ export function Eleccion<T extends string>({
           <label
             key={o.valor}
             className={clases(
-              "relative flex min-w-0 cursor-pointer items-center justify-center rounded-[8px] px-3 text-[0.875rem] font-medium tracking-[-0.01em] whitespace-nowrap",
+              "relative flex min-w-0 max-md:min-w-12 cursor-pointer items-center justify-center rounded-[8px] px-3 text-[0.875rem] font-medium tracking-[-0.01em] whitespace-nowrap",
               "after:absolute after:inset-x-0 after:-inset-y-[7px] after:content-['']",
               "has-focus-visible:outline-2 has-focus-visible:outline-foco",
               marcada ? "font-semibold text-texto" : "text-texto active:opacity-60",

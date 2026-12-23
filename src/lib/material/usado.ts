@@ -33,6 +33,9 @@ export interface PiezaUsada extends PiezaParaUsar {
   medidas: MedidaUsada[];
 }
 
+/** Una pieza ya anotada, con sus medidas. */
+export type PiezaRegistrada = PiezaParaUsar & { cantidad: number | null; medidas: MedidaUsada[] };
+
 export interface OpcionUsable {
   id: string;
   orden: number;
@@ -52,7 +55,7 @@ export interface MaterialUsadoVista {
   registradoPor: string | null;
   registradoEn: string | null;
   falta: string[];
-  renglones: (PiezaParaUsar & { cantidad: number | null; medidas: MedidaUsada[] })[];
+  renglones: PiezaRegistrada[];
   opciones: OpcionUsable[];
 }
 
@@ -253,6 +256,10 @@ export function textoDeFalta(falta: readonly string[]): string {
   const t = falta.join(", ");
   return t ? t[0].toLocaleUpperCase("es-MX") + t.slice(1) : "";
 }
+
+/** «36 mm ×2, 40 mm ×1»; vacío si no lleva medida o le falta. */
+export const textoDeUsada = (r: PiezaRegistrada): string =>
+  r.medidas.map((m) => `${m.valor} ${unidadCorta(r)} ×${m.cantidad}`).join(", ");
 
 /** p_datos de app.fn_guardar_material_usado. */
 export function cargaDeUsado(b: BorradorUsado) {

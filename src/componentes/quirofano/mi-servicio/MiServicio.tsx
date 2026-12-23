@@ -68,14 +68,13 @@ import {
   reprogramarMsAccion,
 } from "@/lib/servidor/quirofano/mi-servicio/acciones";
 import { completarCodigoAccion } from "@/lib/servidor/quirofano/programar";
-import { publicarDiaAccion } from "@/lib/servidor/quirofano/publicar";
 import { cirugiasDeLectura } from "@/lib/datos/quirofano/mi-servicio/carga";
 import { PedirCodigo } from "../PedirCodigo";
 import type { ModoPanel } from "../mesa/contexto";
 import { Pistas } from "../mesa/Pistas";
 import { PREF_PANEL_MS, usePreferencia } from "../mesa/preferencias";
 import { ControlTiempoSala } from "../mesa/TiempoDeSala";
-import { fechaTitulo, rangoSemana, tituloDelMes } from "../mesa/util";
+import { enlaceCirugias, fechaTitulo, rangoSemana, tituloDelMes } from "../mesa/util";
 import { CapaArrastre } from "./arrastre/CapaArrastre";
 import {
   useArrastreMs,
@@ -869,27 +868,6 @@ function MiServicioEscritorio({
     return () => window.removeEventListener("keydown", tecla);
   }, [tomada, encima, soltarTomada]);
 
-  const publicar = async (f: string) => {
-    const si = await preguntar({
-      titulo:
-        f === sumarDias(hoy, 1) ? "Publicar mañana" : `Publicar el ${fechaTitulo(f).toLowerCase()}`,
-      mensaje: "La programación deja de ser tentativa. Lo que cambie después queda marcado.",
-      boton: "Publicar",
-    });
-    if (!si) return;
-    const r = await publicarDiaAccion(f).catch(fallaDeAccionCallada);
-    if (!r) return avisar(NO_SE_PUDO);
-    if (!r.ok) return avisar(r.mensaje);
-    refrescar();
-    avisar(
-      r.nueva
-        ? r.version > 1
-          ? `Cambios publicados · versión ${r.version}`
-          : "Programación publicada"
-        : "No cambió nada desde la última publicación",
-    );
-  };
-
   // Disparadores ocultos de las hojas de imprimir de mañana (los abre el menú).
   const manana = sumarDias(hoy, 1);
   const hojaDiaRef = useRef<HTMLButtonElement>(null);
@@ -967,11 +945,6 @@ function MiServicioEscritorio({
     { etiqueta: "Ver hoy", icono: "calendario", alElegir: () => irAVista("dia", hoy) },
     { etiqueta: "Ver mañana", icono: "calendario", alElegir: () => irAVista("dia", manana) },
     "separador",
-    ...(puede
-      ? ([
-          { etiqueta: "Publicar mañana", icono: "enviar", alElegir: () => void publicar(manana) },
-        ] satisfies ElementoMenu[])
-      : []),
     { etiqueta: "Hoja del día", icono: "documento", alElegir: () => hojaDiaRef.current?.click() },
     ...(puede
       ? ([
@@ -1007,7 +980,7 @@ function MiServicioEscritorio({
   ];
 
   let cuerpo: ReactNode;
-  if (vistaYa === "dia") cuerpo = <VistaDiaMs alPublicar={(f) => void publicar(f)} />;
+  if (vistaYa === "dia") cuerpo = <VistaDiaMs />;
   else if (vistaYa === "mes")
     cuerpo = <VistaMesMs mes={carga.mes} cargando={yendo} alReintentar={refrescar} />;
   else if (!lectura.salas.length)
@@ -1120,7 +1093,7 @@ function MiServicioEscritorio({
             <>
               <AvisoJuntaMs fase={lectura.faseJunta} />
               {urgencias}
-              <PendientesMs avisos={carga} zona={zona} />
+              <PendientesMs avisos={carga} zona={zona} alGuardar={refrescar} />
             </>
           }
           puedeDeshacer={!!ultimo && !ocupado}
@@ -1128,6 +1101,7 @@ function MiServicioEscritorio({
           alDeshacer={() => void deshacerUltimo()}
           menu={menu}
           rutaAjustes={rutaAjustes}
+          rutaCirugias={lectura.puedeProgramar ? enlaceCirugias(lectura.lunes) : null}
         />
         <div className="mesa-cuerpo" data-izq data-modo={modo}>
           <ColaMs

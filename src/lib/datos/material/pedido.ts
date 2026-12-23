@@ -1,4 +1,6 @@
 import { codigoDeSqlstate, type ErrorDeBase } from "@/lib/datos/errores";
+import { ErrorCenso } from "@/lib/datos/censo/errores";
+import { contestarMaterial } from "@/lib/datos/censo/operaciones";
 import { consultaSuficiente, normalizarConsulta } from "@/lib/material/claves";
 import { claveContratadaDe, repartosDe } from "@/lib/material/contratos";
 import {
@@ -161,6 +163,49 @@ export async function pedirMaterial(
       estado: estadoDe(r.estado),
     },
   });
+}
+
+/** «No requiere material», de un paciente de Piso al que nadie le ha contestado (0968). */
+export async function noRequiere(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+): Promise<Salida<undefined>> {
+  if (!esId(estanciaId)) return mal(DATOS);
+  try {
+    await contestarMaterial(cliente, estanciaId, false);
+    return escrito({ ok: true, valor: undefined });
+  } catch (e) {
+    return mal(e instanceof ErrorCenso && e.message ? e.message : NO_SE_PUDO);
+  }
+}
+
+/**
+ * Pide el material que se armó en la solicitud de consulta externa, una vez creada su cirugía. La
+ * solicitud ya dejó escrito el nombre de la opción 1 (0890); esto lo cambia por el pedido completo.
+ * Repetirlo no lo duplica: con la misma clave contesta igual, y si el pedido ya está completo (llegó la
+ * vez anterior y solo se perdió la respuesta, o alguien lo terminó) lo deja como está.
+ */
+export async function pedirMaterialDeSolicitud(
+  cliente: ClienteSupabase,
+  solicitudId: string,
+  carga: CargaPedido,
+  clave: string,
+): Promise<Salida<{ cirugiaId: string }>> {
+  if (!esId(solicitudId)) return mal(DATOS);
+  const { data, error } = await cliente
+    .from("solicitudes_externa")
+    .select("cirugia_id")
+    .eq("id", solicitudId)
+    .maybeSingle();
+  if (error) return fallo(error, mensaje(error, NO_SE_PUDO));
+  if (!data) return mal("Esa solicitud ya no está aquí. Vuelve a cargar.");
+  const destino = { cirugiaId: data.cirugia_id };
+  const leido = await leerPedido(cliente, destino);
+  if (!leido.resultado.ok) return { ...leido, resultado: leido.resultado };
+  const p = leido.resultado.valor;
+  if (p.opciones.length) return lectura({ ok: true, valor: destino });
+  const r = await pedirMaterial(cliente, destino, carga, p.version, clave);
+  return { ...r, resultado: r.resultado.ok ? { ok: true, valor: destino } : r.resultado };
 }
 
 /** Jefatura: confirma una opción a mano, la da por «sin existencia» o quita su marca («pendiente»). */

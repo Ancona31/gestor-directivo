@@ -116,7 +116,8 @@ function quien(c: { cama: string | null; origen: string; paciente: string }): st
 
 /**
  * Las cirugías de hoy, una por una (por sala y hora), y las de los próximos días resumidas por día
- * («5 cx», publicadas, tentativas o, mañana, sin publicar). `publicados`: días ya publicados.
+ * («5 cx», liberadas, tentativas o, mañana, sin liberar). `publicados`: días con la programación
+ * oficial ya liberada (al liberar, la base publica el día de cada servicio).
  */
 export function eventosDeCirugias(e: {
   cirugias: readonly CirugiaFuente[];
@@ -181,7 +182,7 @@ export function eventosDeCirugias(e: {
       salas.set(s, (salas.get(s) ?? 0) + 1);
     }
     const n = lista.length;
-    const rotulo = { publicada: "Publicada", sin_publicar: "Sin publicar", tentativa: "Tentativa" }[
+    const rotulo = { publicada: "Liberada", sin_publicar: "Sin liberar", tentativa: "Tentativa" }[
       estado as "publicada" | "sin_publicar" | "tentativa"
     ];
     out.push({
@@ -207,11 +208,7 @@ export function eventosDeCirugias(e: {
               (c) =>
                 `${textoHora(c.inicio_min)} · ${c.procedimiento || SIN_PROCEDIMIENTO} · ${quien(c)}`,
             ),
-          ...(estado === "sin_publicar"
-            ? ["Toca publicar hoy para que las hojas lleguen a anestesia"]
-            : estado === "tentativa"
-              ? ["Se publica el día anterior"]
-              : []),
+          ...(estado === "tentativa" ? ["Se libera el día hábil anterior"] : []),
         ],
       },
       enlace: { href: rutaDiaQuirofano(fecha), texto: "Abrir en Quirófano" },

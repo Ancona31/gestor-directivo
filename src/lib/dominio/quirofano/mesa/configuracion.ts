@@ -160,6 +160,32 @@ export interface SalaConfigurada {
 export const celdaDe = (celdas: readonly CeldaSala[], dia: number, turno: Turno) =>
   celdas.find((c) => c.dia === dia && c.turno === turno) ?? null;
 
+/** «Todos los días», «Sin nocturno», «Solo matutino», «De lunes a viernes»…: lo que abre una sala. */
+export function resumenDias(celdas: readonly CeldaSala[]): string {
+  const abiertas = celdas.filter((c) => c.abierto);
+  if (!abiertas.length) return "Cerrada";
+  const turnos = TURNOS.filter((t) => abiertas.some((c) => c.turno === t));
+  const dias = [...new Set(abiertas.map((c) => c.dia))].sort((a, b) => a - b);
+  // Los mismos días en todos sus turnos: se puede decir en llano; si no, la cuenta.
+  if (abiertas.length !== turnos.length * dias.length)
+    return `${abiertas.length} turnos a la semana`;
+  const nombre = (t: Turno) => rotuloTurno(t, "entre_semana").toLowerCase();
+  const cuales =
+    turnos.length === TURNOS.length
+      ? null
+      : turnos.length === 1
+        ? `solo ${nombre(turnos[0])}`
+        : `sin ${nombre(TURNOS.find((t) => !turnos.includes(t))!)}`;
+  const cuando =
+    dias.length === 7
+      ? null
+      : dias.join() === "1,2,3,4,5"
+        ? "de lunes a viernes"
+        : dias.map((d) => DIAS_SEMANA.find((x) => x.dia === d)?.nombre).join(", ");
+  const texto = [cuando, cuales].filter(Boolean).join(", ") || "todos los días";
+  return texto.charAt(0).toUpperCase() + texto.slice(1);
+}
+
 /** Las casillas abiertas tras abrir o cerrar una. */
 export function abiertasTrasAlternar(
   celdas: readonly CeldaSala[],

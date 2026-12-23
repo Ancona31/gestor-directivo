@@ -23,11 +23,14 @@ export async function leerMiServicioSemanaAccion(d: Datos<typeof lecturas.leerMi
 export async function leerMiServicioMesAccion(d: Datos<typeof lecturas.leerMiServicioMes>) {
   return lecturas.leerMiServicioMes(await clienteServidor(), d);
 }
+export async function leerOcupacionMesMsAccion(d: Datos<typeof lecturas.leerOcupacionMes>) {
+  return lecturas.leerOcupacionMes(await clienteServidor(), d);
+}
 export async function leerColaMiServicioAccion() {
   return lecturas.leerColaMiServicio(await clienteServidor());
 }
-export async function leerAvisosMsAccion() {
-  return leerAvisosMs(await clienteServidor());
+export async function leerAvisosMsAccion(programa: boolean) {
+  return leerAvisosMs(await clienteServidor(), programa);
 }
 export async function ordenarColaMsAccion(d: Datos<typeof casos.ordenarCola>) {
   return casos.ordenarCola(await clienteServidor(), d);

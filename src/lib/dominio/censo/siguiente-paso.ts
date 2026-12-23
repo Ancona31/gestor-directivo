@@ -34,6 +34,8 @@ import type { FilaCenso } from "./fila";
 import type { OrigenPendiente, TipoPendiente } from "./tipos";
 
 export type AccionPrincipal =
+  /** Solo en el botón de la tarjeta (`pasoDeLaTarjeta`, por-completar.ts); nunca de `siguientePaso`. */
+  | "completar_ingreso"
   | "actualizar_hoy"
   | "marcar_salida"
   | "resolver_impedimento"

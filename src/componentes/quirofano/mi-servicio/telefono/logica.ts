@@ -21,6 +21,7 @@ import type {
   LecturaMiServicio,
   TurnoMs,
 } from "@/lib/dominio/quirofano/mi-servicio/tipos";
+import { faltaSinMaterial } from "../util";
 
 export type VistaTel = "dia" | "semana" | "mes";
 export type ModoPantalla = "telefono" | "plegable";
@@ -153,20 +154,40 @@ export function porQueNoSeToma(i: ItemColaMs): string | null {
 }
 
 /** Marcas cortas de un renglón de la cola (para su burbuja y su lectura en voz). */
-export function marcasDeItem(i: ItemColaMs): { clave: string; texto: string }[] {
-  const out: { clave: string; texto: string }[] = [];
+export function marcasDeItem(i: ItemColaMs): { clave: string; texto: string; corto: string }[] {
+  const out: { clave: string; texto: string; corto: string }[] = [];
   if (i.relojHoras)
-    out.push({ clave: "reloj", texto: `Reloj de cadera ${Math.round(i.relojHoras)} h` });
-  if (i.urgente) out.push({ clave: "urgente", texto: "Urgente" });
-  if (i.sinCodigo) out.push({ clave: "codigo", texto: "Sin código: se pide al colocarla" });
+    out.push({
+      clave: "reloj",
+      texto: `Reloj de cadera ${Math.round(i.relojHoras)} h`,
+      corto: `Reloj de cadera ${Math.round(i.relojHoras)} h`,
+    });
+  if (i.urgente) out.push({ clave: "urgente", texto: "Urgente", corto: "Urgente" });
+  if (i.sinCodigo)
+    out.push({
+      clave: "codigo",
+      texto: "Sin código: se pide al colocarla",
+      corto: "Sin código",
+    });
   if (i.material === "falta_pedir")
-    out.push({ clave: "material", texto: "Falta pedir el material" });
-  if (!i.protocolo.completo && i.protocolo.falta.length)
+    out.push({
+      clave: "material",
+      texto: "Falta pedir el material",
+      corto: "Falta pedir material",
+    });
+  const falta = faltaSinMaterial(i);
+  if (!i.protocolo.completo && falta.length)
     out.push({
       clave: "protocolo",
-      texto: `Falta ${i.protocolo.falta.join(", ").toLowerCase()}: en tu sala propia se programa con aviso`,
+      texto: `Falta ${falta.join(", ").toLowerCase()}: en tu sala propia se programa con aviso`,
+      corto: `Falta ${falta.join(", ")}`,
     });
-  if (i.labsAlterados) out.push({ clave: "labs", texto: "Laboratorios alterados: pide confirmar" });
+  if (i.labsAlterados)
+    out.push({
+      clave: "labs",
+      texto: "Laboratorios alterados: pide confirmar",
+      corto: "Laboratorios alterados",
+    });
   return out;
 }
 

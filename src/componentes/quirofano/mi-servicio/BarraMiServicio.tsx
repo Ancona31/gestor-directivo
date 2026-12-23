@@ -29,6 +29,7 @@ export function BarraMiServicio({
   alDeshacer,
   menu,
   rutaAjustes = null,
+  rutaCirugias = null,
 }: {
   inicio?: ReactNode;
   ayuda: string;
@@ -43,6 +44,8 @@ export function BarraMiServicio({
   alDeshacer(): void;
   menu: ElementoMenu[];
   rutaAjustes?: string | null;
+  /** «Cirugías»: todas las del servicio en la semana (la vista concentrada de la mesa). */
+  rutaCirugias?: string | null;
 }) {
   const nombre = vista === "dia" ? "día" : vista === "mes" ? "mes" : "semana";
   return (
@@ -100,6 +103,16 @@ export function BarraMiServicio({
             {x.texto}
           </button>
         ))}
+        {rutaCirugias ? (
+          <EnlaceTransicion
+            href={rutaCirugias}
+            transicion="avanzar"
+            className="ms-seg-enlace"
+            data-ms-cirugias=""
+          >
+            Cirugías
+          </EnlaceTransicion>
+        ) : null}
       </div>
       {pastillas}
       <button

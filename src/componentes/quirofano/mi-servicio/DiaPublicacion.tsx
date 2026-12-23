@@ -101,10 +101,6 @@ export function EstadoDelDia({
   );
 }
 
-/** ¿Hay algo que publicar? (nada publicado con cirugías, o cambios después de publicar). */
-export const hayQuePublicar = (p: PublicacionDia | null, cirugias: number): boolean =>
-  p ? p.cambios.length > 0 : cirugias > 0;
-
 /**
  * Lo que cambió después de publicar el día (Q3A): qué, desde dónde y «Reimprimir su hoja»; y las que ya
  * no van. Nada si no hay cambios.

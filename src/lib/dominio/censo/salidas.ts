@@ -17,6 +17,7 @@ import { ETIQUETA_EGRESO, ETIQUETA_MEDIO_EGRESO, textoPendiente, ETIQUETA_VIA } 
 import type { MotivoDetencion, FilaCenso, SeccionEntrega } from "./fila";
 import { type SalidaDeUnidad, horaCorta, queYDonde, fueraSinCama } from "./fuera";
 import { formatoDiagnostico, formatoProcedimiento } from "./diagnostico";
+import { avisosDelIngreso, faltanDelIngreso } from "./por-completar";
 import { dondeEspera, tiempoEsperaDe } from "./espera";
 import { motivoManejoConjunto } from "./conjunto";
 import { camaAjena } from "./reglas";
@@ -686,6 +687,12 @@ function tieneTexto(f: FilaCenso): string {
   return [t.join(", "), e.join(", ")].filter(Boolean).join("; ");
 }
 
+/** «Lado por confirmar. Tratante por elegir.» (o nada). */
+function parrafoPorCompletar(f: FilaCenso): string[] {
+  const avisos = avisosDelIngreso(faltanDelIngreso(f));
+  return avisos.length ? [`${avisos.join(". ")}.`] : [];
+}
+
 /**
  * Párrafos de la tarjeta de lectura (se leen en voz alta), según la sección. Generados de los
  * datos del paciente; la primera línea es sexo y edad.
@@ -693,6 +700,8 @@ function tieneTexto(f: FilaCenso): string {
 export function parrafosEntrega(f: FilaEntrega, seccion: SeccionEntrega): string[] {
   if (seccion === "graves") return parrafosGrave(f);
   const p: string[] = [`${sexoTexto(f.paciente.sexo)} de ${f.paciente.edad} años.`];
+  // «Lado por confirmar. Tratante por elegir.»: no son pendientes; si no se dicen aquí, se pierden.
+  p.push(...parrafoPorCompletar(f));
   // Ya egresó (0969): es de esta guardia aunque ya no esté en el censo; se dice primero.
   const egreso = f.egreso ?? null;
   if (egreso)
@@ -755,7 +764,10 @@ export function parrafosEntrega(f: FilaEntrega, seccion: SeccionEntrega): string
     const proc = c?.procedimiento
       ? formatoProcedimiento({ cie9: c.procedimiento_cie9, texto: c.procedimiento })
       : f.cirugia?.procedimiento
-        ? formatoProcedimiento({ cie9: f.cirugia.procedimiento_cie9, texto: f.cirugia.procedimiento })
+        ? formatoProcedimiento({
+            cie9: f.cirugia.procedimiento_cie9,
+            texto: f.cirugia.procedimiento,
+          })
         : "cirugía";
     p.push(`Se operó ayer: ${minusculaInicial(proc)}${c?.cirujano ? ` (${c.cirujano})` : ""}.`);
     const sangro = c?.sangrado_ml ?? f.cirugia?.sangrado_ml;
@@ -840,6 +852,7 @@ function parrafosGrave(f: FilaEntrega): string[] {
   const p: string[] = [`${sexoTexto(f.paciente.sexo)} de ${f.paciente.edad} años.`];
   const tambien = (f.tambien ?? []).filter((s) => s !== "graves");
   if (!tambien.length) {
+    p.push(...parrafoPorCompletar(f));
     p.push(`${diagnosticoDe(f)}.`);
     if (f.espera_cama)
       p.push(`Espera cama ${dondeEspera(f.espera_cama)} (${tiempoEsperaDe(f.espera_cama)}).`);

@@ -789,3 +789,77 @@
     padding: 0 10px;
   }
 }
+
+/* ── Teléfono (maqueta de celular, 23-dic): valores completos y toques de 44 px ─────────────── */
+.cq-valor {
+  display: contents;
+}
+.cq-valor-t {
+  display: none;
+}
+@media (max-width: 760px) {
+  .cq-fila:has(> .cq-valor) {
+    position: relative;
+  }
+  .cq-fila:has(> .cq-valor):has(select:focus-visible) {
+    outline: 3px solid var(--color-foco);
+    outline-offset: -3px;
+  }
+  .cq-valor {
+    display: block;
+    margin-left: auto;
+    padding-right: 18px;
+    text-align: right;
+    color: var(--color-texto-secundario);
+  }
+  .cq-valor-t {
+    display: block;
+  }
+  .cq-valor::after {
+    content: "";
+    position: absolute;
+    right: 16px;
+    top: 50%;
+    width: 7px;
+    height: 7px;
+    border-right: 2px solid var(--color-texto-terciario);
+    border-bottom: 2px solid var(--color-texto-terciario);
+    transform: translateY(-70%) rotate(45deg);
+  }
+  .cq-valor > select {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .cq-campo,
+  .qc-quitar,
+  .pe-falta,
+  .pe-buscar,
+  .cq-atras {
+    min-height: 44px;
+  }
+  .cq-seg button {
+    min-width: 44px;
+  }
+  .cq-nuevo-festivo .nombre::placeholder {
+    font-size: 0.78rem;
+  }
+  /* Servicios: un renglón por servicio, con sus siglas al lado. */
+  .cq-cuadricula {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .cq-casilla:not(.cq-casilla-mas) {
+    flex-wrap: nowrap;
+    font-size: 1rem;
+  }
+  .cq-casilla .nm {
+    flex: 1 1 auto;
+  }
+  .cq-casilla .cq-ab {
+    min-width: 50px;
+  }
+}

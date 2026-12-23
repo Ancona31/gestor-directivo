@@ -67,7 +67,7 @@ language sql as $$
     jsonb_build_object('nss', nss, 'agregado', '1M1985OR', 'nombre', nombre, 'edad', 41),
     jsonb_build_object('diagnostico_cie10', 'S52.3', 'diagnostico_texto', 'Fractura de radio derecho',
                        'procedimiento_cie9', '79.32', 'procedimiento_texto', 'RAFI de radio',
-                       'prioritaria', false, 'ruta', 'ambulatoria'),
+                       'lado', 'derecho', 'prioritaria', false, 'ruta', 'ambulatoria'),
     jsonb_build_object('laboratorios', jsonb_build_object('ok', true, 'fecha', pg_temp.hoy(unidad) - 5),
                        'vpo', jsonb_build_object('ok', true, 'fecha', pg_temp.hoy(unidad) - 5),
                        'vpa', jsonb_build_object('ok', true, 'fecha', pg_temp.hoy(unidad) - 5)),
@@ -165,6 +165,10 @@ insert into public.sesiones_dispositivo (id, servicio_id, unidad_id, ambito, per
   (pg_temp.u('d5'), pg_temp.u('b1'), pg_temp.u('a1'), 'personal', pg_temp.u('c5'), true, false, 'pin', true),
   (pg_temp.u('d8'), pg_temp.u('b2'), pg_temp.u('a2'), 'personal', pg_temp.u('c8'), true, false, 'pin', true),
   (pg_temp.u('d6'), pg_temp.u('b1'), pg_temp.u('a1'), 'personal', pg_temp.u('c6'), true, false, 'pin', true);
+-- Desde 1247 nadie publica a mano (lo hace liberar la programación oficial): aquí se prueba la
+-- función de siempre con el dueño de la base y la sesión de quien se diga.
+create or replace function pg_temp.publicar(f date) returns jsonb
+language sql security definer as $$ select app.fn_publicar_dia(f) $$;
 grant execute on all functions in schema pg_temp to public;
 grant select, insert, update on k to authenticated;
 grant select on dias to authenticated;
@@ -186,7 +190,7 @@ begin
   assert exists (select from pg_trigger where tgname = 'publicada' and tgrelid = 'public.programaciones_quirofano'::regclass);
   assert exists (select from pg_trigger where tgname = 'publicada' and tgrelid = 'public.programacion_cambios'::regclass);
   assert exists (select from pg_trigger where tgname = 'folio' and tgrelid = 'public.cirugias'::regclass);
-  assert has_function_privilege('authenticated', 'app.fn_publicar_dia(date)', 'EXECUTE');
+  assert not has_function_privilege('authenticated', 'app.fn_publicar_dia(date)', 'EXECUTE'), '1247';
   assert has_function_privilege('authenticated', 'app.cirugia_de_qr(text)', 'EXECUTE');
   assert not has_function_privilege('anon', 'app.cirugia_de_qr(text)', 'EXECUTE');
   assert has_function_privilege('authenticated', 'app.fn_reimprimir_hoja_quirurgica(uuid)', 'EXECUTE');
@@ -257,15 +261,15 @@ begin
   assert (b -> 'dias') = '{}'::jsonb and (b ->> 'puede_publicar')::boolean, b::text;
   -- El médico de base no publica (ve la banda, sin «publicar»).
   perform pg_temp.como(pg_temp.u('d5'));
-  assert pg_temp.error_de(format('select app.fn_publicar_dia(%L)', d)) = '42501';
+  assert pg_temp.error_de(format('select pg_temp.publicar(%L)', d)) = '42501';
   assert not (app.publicaciones_rango(d - 3, d + 3) ->> 'puede_publicar')::boolean;
   -- El jefe publica: versión 1.
   perform pg_temp.cuenta(pg_temp.u('f1'));
-  r := app.fn_publicar_dia(d);
+  r := pg_temp.publicar(d);
   assert (r ->> 'version')::integer = 1 and (r ->> 'nueva')::boolean and (r ->> 'cirugias')::integer = 2, r::text;
   perform pg_temp.guardar('v1', (r ->> 'publicacion_id')::uuid);
   -- Otra vez, sin cambios: la misma versión 1.
-  r := app.fn_publicar_dia(d);
+  r := pg_temp.publicar(d);
   assert (r ->> 'version')::integer = 1 and not (r ->> 'nueva')::boolean
          and (r ->> 'publicacion_id')::uuid = pg_temp.k('v1'), r::text;
   assert pg_temp.versiones(pg_temp.u('b1'), d) = 1;
@@ -290,9 +294,9 @@ begin
          and cambio -> 'antes' ->> 'hora_inicio' = '11:00' and cambio -> 'ahora' ->> 'hora_inicio' = '14:00'
          and not (cambio ->> 'reimpresa')::boolean and cambio ->> 'paciente' = 'Paciente Publicar Dos', cambio::text;
   -- Publicar otra vez: versión 2; y otra más sin cambios: sigue la 2.
-  r := app.fn_publicar_dia(d);
+  r := pg_temp.publicar(d);
   assert (r ->> 'version')::integer = 2 and (r ->> 'nueva')::boolean, r::text;
-  r := app.fn_publicar_dia(d);
+  r := pg_temp.publicar(d);
   assert (r ->> 'version')::integer = 2 and not (r ->> 'nueva')::boolean, r::text;
   assert pg_temp.versiones(pg_temp.u('b1'), d) = 2;
   assert jsonb_array_length(app.publicaciones_rango(d - 3, d + 3) -> 'dias' -> d::text -> 'cambios') = 0;
@@ -303,8 +307,8 @@ begin
   assert (select x ->> 'tipo' from jsonb_array_elements(app.publicaciones_rango(d, d) -> 'dias' -> d::text -> 'cambios') x
            where (x ->> 'programacion_id')::uuid = pg_temp.k('p3')) = 'nueva';
   -- Día pasado: no. Día sin cirugías (nunca publicado): no.
-  assert pg_temp.error_de(format('select app.fn_publicar_dia(%L)', pg_temp.hoy('a1') - 1)) = 'P0001';
-  assert pg_temp.error_de(format('select app.fn_publicar_dia(%L)', d + 1)) = 'P0001';
+  assert pg_temp.error_de(format('select pg_temp.publicar(%L)', pg_temp.hoy('a1') - 1)) = 'P0001';
+  assert pg_temp.error_de(format('select pg_temp.publicar(%L)', d + 1)) = 'P0001';
 end $$;
 
 -- ── 4. Hoja del día ───────────────────────────────────────────────────────────────────────────
@@ -463,7 +467,7 @@ begin
   assert pg_temp.error_de(format('select app.fn_emitir_hojas_quirurgicas(%L, %L)', d,
                                  array[pg_temp.k('p1')])) = 'P0002';
   -- B publica su propio día (versión 1 de B); A sigue en su versión 2.
-  assert (app.fn_publicar_dia(pg_temp.hoy('a2') + 7) ->> 'version')::integer = 1;
+  assert (pg_temp.publicar(pg_temp.hoy('a2') + 7) ->> 'version')::integer = 1;
   assert (select count(*) from public.publicaciones_dia) = 1;
   -- Nadie escribe directo.
   assert pg_temp.error_de(format($q$insert into public.publicaciones_dia (unidad_id, servicio_id, fecha, version,

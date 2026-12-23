@@ -2,11 +2,15 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { Aviso, Esqueleto, Pantalla } from "@/componentes/ui";
+import { leerMaterialUsado } from "@/lib/datos/material/usado";
 import { leerCierre } from "@/lib/datos/quirofano/cierre";
 import { RUTA_QUIROFANO } from "@/lib/navegacion/bloques";
 import { capturaDeLaPeticion, leerQuien } from "../../../_piso/datos";
 import { MarcoPiso } from "../../../_piso/MarcoPiso";
+import { MaterialUsadoDe } from "../../../_material/MaterialUsadoDe";
+import { AnularCierre } from "../_cierre/AnularCierre";
 import { ComoSale } from "../_cierre/ComoSale";
+import { DestinoRegistrado } from "../_cierre/Destino";
 import { FormularioCierre } from "../_cierre/FormularioCierre";
 import { Registrado } from "../_cierre/Registrado";
 
@@ -56,6 +60,11 @@ async function Contenido({
   ]);
   const via = busqueda.via === "qr" ? "qr" : "mano";
   const c = await leerCierre(cliente, cirugia).catch(() => null);
+  const leido =
+    c && (c.cerrable || c.estado === "realizada")
+      ? await leerMaterialUsado(cliente, cirugia).catch(() => null)
+      : null;
+  const usado = leido?.resultado.ok ? leido.resultado.valor : null;
   const abierta =
     c && (c.estado === "programada" || (c.origen === "urgencia" && c.estado === "en_cola"));
   const sinComoSale = !!c && c.estado === "realizada" && c.internado === true && !c.cierre?.sale;
@@ -70,11 +79,36 @@ async function Contenido({
             Puede ser de otro servicio o ya no existir.
           </Aviso>
         ) : abierta ? (
-          <FormularioCierre c={c} via={via} ahora={Date.parse(c.ahora)} nombre={quien.nombre} />
+          <FormularioCierre
+            c={c}
+            via={via}
+            ahora={Date.parse(c.ahora)}
+            nombre={quien.nombre}
+            usado={usado}
+          />
         ) : (
           <Registrado
             c={c}
-            antes={sinComoSale ? <ComoSale c={c} nombre={quien.nombre} /> : undefined}
+            antes={
+              <>
+                {c.estado === "realizada" ? <DestinoRegistrado c={c} /> : null}
+                {sinComoSale ? <ComoSale c={c} nombre={quien.nombre} /> : null}
+              </>
+            }
+            despues={
+              <>
+                {c.estado === "realizada" ? (
+                  <div className="mt-3">
+                    <MaterialUsadoDe
+                      cirugiaId={c.cirugia_id}
+                      vista={usado}
+                      pedidoEscrito={c.material[0]?.descripcion}
+                    />
+                  </div>
+                ) : null}
+                <AnularCierre c={c} />
+              </>
+            }
           />
         )}
       </Pantalla>

@@ -94,7 +94,7 @@ language sql as $$
     jsonb_build_object('nss', nss, 'agregado', '1M1985OR', 'nombre', nombre, 'edad', 41),
     jsonb_build_object('diagnostico_cie10', 'S52.3', 'diagnostico_texto', 'Fractura de radio derecho',
                        'procedimiento_cie9', '79.32', 'procedimiento_texto', 'RAFI de radio',
-                       'prioritaria', false, 'ruta', 'con_ingreso'),
+                       'lado', 'derecho', 'prioritaria', false, 'ruta', 'con_ingreso'),
     jsonb_build_object('laboratorios', jsonb_build_object('ok', true, 'fecha', pg_temp.hoy(unidad) - 20),
                        'vpo', jsonb_build_object('ok', true, 'fecha', pg_temp.hoy(unidad) - 30),
                        'vpa', jsonb_build_object('ok', true, 'fecha', pg_temp.hoy(unidad) - 10)),
@@ -174,7 +174,7 @@ create or replace function pg_temp.cierre() returns jsonb
 language sql stable as $$
   select jsonb_build_object('fue_la_planeada', true, 'complicaciones', false, 'sangrado_ml', 50,
     'entrada', now() - interval '8 hours', 'salida', now() - interval '7 hours', 'mayor', true,
-    'herida', 'limpia', 'material', '[]'::jsonb,
+    'herida', 'limpia', 'material', '[]'::jsonb, 'destino', 'casa',
     -- 0964: el internado sale de quirófano con su salida del operado.
     'sale', 'alta')
 $$;

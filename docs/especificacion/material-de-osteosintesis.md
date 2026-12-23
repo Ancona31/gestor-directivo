@@ -2,8 +2,9 @@
 
 Estado: **configuración construida** (etapa A, 23-dic, rama `material-a`); **construidos el
 pedido, el vale, la base del proveedor y el material usado** (etapa B, 23-dic, rama `material-b`), sin
-ponerlos todavía en las pantallas de Piso, Quirófano ni consulta externa; **construida la página del
-proveedor** (etapa D, 23-dic, rama `material-d`; §7 bis). Falta conectar el pedido. El origen de cada punto,
+ponerlos todavía en las pantallas; **construida la página del
+proveedor** (etapa D, 23-dic, rama `material-d`; §7 bis); **conectados el pedido y el material usado en
+Quirófano** (etapa C, 23-dic, rama `material-c`; §7 ter). Falta Piso, que lo conecta su sesión. El origen de cada punto,
 con las palabras de Ángel, está en `origen/material-de-osteosintesis.md` y
 `origen/proveedor-de-material.md`. Maqueta que manda: `docs/maquetas/material-completo.html`
 (autorizada por Ángel el 22-dic; antes, `material-configuracion.html`). Este documento sustituye lo que dicen de material
@@ -170,6 +171,22 @@ excluye queda marcada «excluida» y un contrato vivo puede seguir usándola.
   Proveedores, ficha de la empresa › Personas con acceso › «Ligar una persona». Sin liga, el proveedor ve «Falta ligar tu cuenta: avisa a la jefatura». Una cuenta ve una
   sola empresa; una empresa puede tener varias cuentas.
 
+## 7 ter. Dónde se ve en Quirófano
+
+- **Mi servicio:** cada bloque lleva una caja con su color (verde confirmado, naranja por confirmar o por
+  pedir, rojo sin existencia) y cada renglón de «Por programar», su estado. Desde ahí, «Pedir material» o
+  «Ver material»; en la ficha, la tarjeta completa. Pide, cambia y confirma a mano la jefatura; médicos y
+  residentes ven el pedido e imprimen el vale.
+- **Mesa de la colegiada:** «Material» entre los requisitos, leído del pedido, con «Ver pedido». No impide
+  apartar. En las cirugías de otros servicios, como siempre.
+- **Solicitud de consulta externa:** el médico arma el pedido con el panel y se pide al enviar. Si algo
+  falla, el paciente ya quedó en la cola y se reintenta con lo mismo que eligió; no se duplica.
+- **Cierre:** qué opción se usó, o «No se usó», con sus medidas. **Nunca detiene el cierre.** Lo que falte
+  queda en «Falta material usado» (barra o campana de Mi servicio, y la página del cierre) y lo completa
+  cualquiera del servicio. También si el material se había pedido solo escrito.
+- **Si el jefe anula el cierre,** lo anotado no se borra: no sale pendiente mientras la cirugía no esté
+  cerrada, viene puesto al volver a cerrar y se puede corregir.
+
 ## 8. Cambio de contrato o de proveedor con pedidos abiertos
 
 Manda la fecha de la cirugía: con fecha dentro del contrato anterior, se queda con su proveedor;
@@ -201,7 +218,7 @@ datos por clave) · `contrato_discrepancias` · `importaciones_contrato` e `impo
 - **Para la página del proveedor:** sus renglones y las observaciones. La `referencia` de su sesión
   (Acceso) es el id de `empresas_proveedoras`.
 - **Para Administrativo:** la clave contratada y su precio en una fecha.
-- Migraciones: 1300–1346 (rango provisional 1300–1349; se renumeran al integrar). Plan técnico: `docs/propuestas/material-plan-tecnico.md`.
+- Migraciones: 1300–1347 (rango provisional 1300–1349; se renumeran al integrar). Plan técnico: `docs/propuestas/material-plan-tecnico.md`.
 
 ## 11. Plan de construcción por etapas
 

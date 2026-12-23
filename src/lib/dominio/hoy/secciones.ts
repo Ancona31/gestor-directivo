@@ -166,6 +166,7 @@ export type ClaveAtencion =
   | "graves"
   | "caderas"
   | "espera"
+  | "por-completar"
   | "fuera"
   | "suspendidas"
   | "falta"
@@ -184,6 +185,8 @@ export interface EntradaAtencion {
   horasMetaCadera: number;
   esperanMucho: number;
   umbralEspera: number;
+  /** Ingresos que nacieron al cerrar una cirugía y les faltan datos (un renglón con su lista). */
+  porCompletar?: number;
   fueraMucho: number;
   umbralFuera: number;
   /**
@@ -245,6 +248,13 @@ export function renglonesDeAtencion(e: EntradaAtencion): RenglonDeAtencion[] {
       renglones: 1,
       parte: `${plural(e.esperanMucho, "espera", "esperan")} cama más de ${e.umbralEspera} h`,
       rojo: true,
+    });
+  if ((e.porCompletar ?? 0) > 0)
+    r.push({
+      clave: "por-completar",
+      renglones: 1,
+      parte: plural(e.porCompletar!, "ingreso por completar", "ingresos por completar"),
+      rojo: false,
     });
   if (e.fueraMucho > 0)
     r.push({

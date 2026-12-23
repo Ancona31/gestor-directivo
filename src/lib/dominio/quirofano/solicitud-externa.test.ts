@@ -3,9 +3,12 @@ import {
   cargaSolicitud,
   diasIncapacidadFormulario,
   faltaDelPunto,
+  faltasPorPaso,
   faltasSolicitud,
   fechaEnLlano,
   formularioVacio,
+  ladoDistinto,
+  pideLado,
   pacienteDeColaExterna,
   textoEnCola,
   type FilaColaExterna,
@@ -54,6 +57,28 @@ describe("faltasSolicitud", () => {
       "Valoración preoperatoria: palomita y fecha",
       "Valoración preanestésica: palomita y fecha",
     ]);
+  });
+
+  it("el lado: se pide si el diagnóstico lo admite, nunca se deduce del complemento", () => {
+    const f = completo();
+    f.diagnostico = {
+      codigo: { codigo: "S52.3", descripcion: "Fractura de radio", admiteLado: true },
+      texto: "Fractura de radio derecho",
+    };
+    expect(pideLado(f)).toBe(true);
+    expect(faltasSolicitud(f, HOY, VIGENCIAS_DE_FABRICA)).toEqual([
+      "El lado: derecho, izquierdo o bilateral",
+    ]);
+    f.lado = "izquierdo";
+    expect(faltasSolicitud(f, HOY, VIGENCIAS_DE_FABRICA)).toEqual([]);
+    expect(cargaSolicitud(f).p_cirugia.lado).toBe("izquierdo");
+    // El complemento dice otro: se avisa, no se cambia.
+    expect(ladoDistinto(f)).toBe("derecho");
+    f.lado = "derecho";
+    expect(ladoDistinto(f)).toBeNull();
+    // Un código que no lo admite no lo pide ni lo manda.
+    f.diagnostico.codigo = { codigo: "M48.0", descripcion: "Estenosis", admiteLado: false };
+    expect(cargaSolicitud(f).p_cirugia.lado).toBeNull();
   });
 
   it("completo y vigente: nada", () => {
@@ -264,5 +289,25 @@ describe("pacienteDeColaExterna", () => {
       material_estado: null,
     });
     expect(p.requiereMaterial).toBe(true);
+  });
+});
+
+describe("faltas por paso (teléfono)", () => {
+  it("cada una con su paso y su nombre corto; los avisos son los de siempre", () => {
+    const vacias = faltasPorPaso(formularioVacio(), HOY, VIGENCIAS_DE_FABRICA);
+    expect(vacias.map((x) => x.aviso)).toEqual(
+      faltasSolicitud(formularioVacio(), HOY, VIGENCIAS_DE_FABRICA),
+    );
+    const cortas = (paso: number) => vacias.filter((x) => x.paso === paso).map((x) => x.corto);
+    expect(cortas(0)).toEqual(["NSS", "agregado", "nombre", "edad"]);
+    expect(cortas(1)).toEqual([
+      "diagnóstico",
+      "operación",
+      "material",
+      "incapacidad",
+      "prioridad",
+      "ruta",
+    ]);
+    expect(cortas(2)).toEqual(["laboratorios", "preoperatoria", "preanestésica"]);
   });
 });
