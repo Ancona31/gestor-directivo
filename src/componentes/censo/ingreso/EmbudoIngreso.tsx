@@ -134,6 +134,7 @@ import {
   flujoAlRetomar,
   edadDe,
   eligeTratante,
+  cirujanosDelPosquirurgico,
   medicoDelPosquirurgico,
   estadoPrevisto,
   formatoLab,
@@ -1069,7 +1070,10 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
       case "cirujano":
       case "titular": {
         const titular = paso === "titular";
-        const lista = datos.medicos.filter((m) => !titular || m.id !== d.cirujano?.id);
+        // El jefe solo se ofrece como quien operó, nunca como tratante.
+        const lista = titular
+          ? cirujanosDelPosquirurgico(datos.medicos, []).filter((m) => m.id !== d.cirujano?.id)
+          : cirujanosDelPosquirurgico(datos.medicos, datos.jefes);
         return {
           seccion: "Cirugía",
           pregunta: titular ? "¿Quién es su médico tratante?" : "¿Quién lo operó?",
@@ -1077,27 +1081,34 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
             ? `${d.cirujano?.nombre ?? "El cirujano"} operó en suplencia.`
             : d.suplido
               ? "Operó en suplencia; después eliges a su médico tratante."
-              : "Queda como su médico tratante. El rol no avanza.",
+              : "Si es médico de base, queda como su médico tratante. El rol no avanza.",
           contenido: (
-            <GrupoOpcionesEmbudo etiqueta="Médicos de base">
+            <GrupoOpcionesEmbudo etiqueta={titular ? "Médicos de base" : "Médicos del servicio"}>
               {lista.map((m) => (
                 <OpcionEmbudo
                   key={m.id}
                   titulo={m.nombre}
+                  descripcion={
+                    m.esJefe ? "Jefe de servicio · después eliges a su médico tratante" : undefined
+                  }
                   icono="persona"
                   color="azul"
                   seleccionada={(titular ? d.titular?.id : d.cirujano?.id) === m.id}
                   onClick={() =>
-                    elegir((x) => {
-                      const y = titular
-                        ? { ...x, titular: { id: m.id, nombre: m.nombre } }
-                        : {
-                            ...x,
-                            cirujano: { id: m.id, nombre: m.nombre },
-                            titular: x.titular?.id === m.id ? null : x.titular,
-                          };
-                      return { ...y, medico: medicoPosqx(y) };
-                    })
+                    elegir(
+                      (x) => {
+                        const y = titular
+                          ? { ...x, titular: { id: m.id, nombre: m.nombre } }
+                          : {
+                              ...x,
+                              cirujano: { id: m.id, nombre: m.nombre },
+                              titular: x.titular?.id === m.id ? null : x.titular,
+                            };
+                        return { ...y, medico: medicoPosqx(y) };
+                      },
+                      undefined,
+                      titular ? undefined : { limpiar: ["med"], marcar: [] },
+                    )
                   }
                 />
               ))}
