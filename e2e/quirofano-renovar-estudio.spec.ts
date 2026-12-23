@@ -77,9 +77,12 @@ async function sembrar() {
   psql(
     `update public.solicitudes_externa set labs_fecha = labs_fecha - 120 where id = '${solicitud}'`,
   );
+  const cirugia = uuid(
+    psql(`select cirugia_id from public.solicitudes_externa where id = '${solicitud}'`),
+  );
   const labs = () =>
     psql(`select labs_fecha from public.solicitudes_externa where id = '${solicitud}'`);
-  return { j, medico, hoy, menos, paciente, solicitud, labs };
+  return { j, medico, hoy, menos, solicitud, cirugia, labs };
 }
 
 async function entrarJefe(page: Page, j: Jefatura) {
@@ -185,7 +188,7 @@ for (const t of [
       // El jefe la ve vigente en «Solicitudes».
       await entrarJefe(page, e.j);
       await page.goto("/quirofano/solicitudes");
-      await page.locator(`[data-solicitud="${e.solicitud}"]:visible`).first().click();
+      await page.locator(`[data-solicitud="${e.cirugia}"]:visible`).first().click();
       const punto = page
         .locator(".cs-ptab tr", { hasText: "Laboratorios" })
         .locator("[data-estado]");
