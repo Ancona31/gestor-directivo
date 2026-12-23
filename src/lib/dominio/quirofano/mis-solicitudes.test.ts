@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { agruparSolicitudes, queNecesita, type SolicitudParaAgrupar } from "./mis-solicitudes";
+import {
+  agruparSolicitudes,
+  estudiosPorRenovar,
+  problemaDeRenovacion,
+  queNecesita,
+  type SolicitudParaAgrupar,
+} from "./mis-solicitudes";
 
 const HOY = "2026-12-23";
 const VIG = { laboratorios: 3, vpo: 6, vpa: 3 };
@@ -47,6 +53,25 @@ describe("qué necesita del médico", () => {
     expect(queNecesita(sol({ estado: "realizada", protocolo: viejo }), HOY, VIG)).toEqual([]);
     const retiro = { en: "2026-12-20T10:00:00Z", motivo: "x", porMi: true };
     expect(queNecesita(sol({ retiro, protocolo: viejo }), HOY, VIG)).toEqual([]);
+  });
+});
+
+describe("renovar un estudio", () => {
+  it("solo los que ya no valen, con su punto", () => {
+    const p = { laboratorios: "2026-08-01", vpo: "2026-12-01", vpa: "2026-08-01" };
+    expect(estudiosPorRenovar(sol({ protocolo: p }), HOY, VIG)).toEqual([
+      { punto: "laboratorios", texto: "Laboratorios vencidos" },
+      { punto: "vpa", texto: "Valoración preanestésica vencida" },
+    ]);
+    expect(estudiosPorRenovar(sol({ estado: "realizada", protocolo: p }), HOY, VIG)).toEqual([]);
+  });
+  it("la fecha nueva: ni futura, ni la de antes, ni ya vencida", () => {
+    const problema = (fecha: string) =>
+      problemaDeRenovacion("laboratorios", fecha, "2026-08-01", HOY, VIG);
+    expect(problema(HOY)).toBeNull();
+    expect(problema("2026-12-24")).toBe("Esa fecha es futura.");
+    expect(problema("2026-08-01")).toBe("Tiene que ser después del 1 de agosto.");
+    expect(problema("2026-09-01")).toBe("Con esa fecha también venció, el 1 de diciembre.");
   });
 });
 

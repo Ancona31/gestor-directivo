@@ -5,6 +5,7 @@
  * Necesita algo del médico: una suspendida que dice qué falta, o un punto del protocolo vencido (o
  * que vence antes de su cirugía). Las cerradas (operada, cancelada, retirada) van al final.
  */
+import { fechaDiaMes } from "./dia";
 import { estadoVisible, type EstadoSolicitud, type RetiroSolicitud } from "./solicitud-externa";
 import {
   PUNTOS_PROTOCOLO,
@@ -34,6 +35,47 @@ const VENCE_ANTES: Record<PuntoProtocolo, string> = {
   vpa: "La valoración preanestésica vence antes de la cirugía",
 };
 
+/** Un estudio que ya no vale (o no valdrá el día de la cirugía), con su aviso. */
+export interface EstudioPorRenovar {
+  punto: PuntoProtocolo;
+  texto: string;
+}
+
+/** Los estudios que el médico tiene que renovar (1264), en el orden del protocolo. */
+export function estudiosPorRenovar(
+  s: SolicitudParaAgrupar,
+  hoy: string,
+  vigencias: VigenciasMeses,
+): EstudioPorRenovar[] {
+  const estado = estadoVisible(s);
+  const p = s.protocolo;
+  if (!p || !hoy) return [];
+  if (estado !== "en_cola" && estado !== "programada" && estado !== "suspendida") return [];
+  const cirugia = estado === "programada" ? s.programada?.fecha : undefined;
+  return PUNTOS_PROTOCOLO.flatMap((punto) => {
+    const vence = venceEl(p[punto], vigencias[punto]);
+    if (vence <= hoy) return [{ punto, texto: VENCIDO[punto] }];
+    return cirugia && vence <= cirugia ? [{ punto, texto: VENCE_ANTES[punto] }] : [];
+  });
+}
+
+/**
+ * Por qué no sirve la fecha del estudio nuevo; null = sirve. Cortesía de la pantalla: la regla es la
+ * de la base (app.fn_renovar_estudio_externa).
+ */
+export function problemaDeRenovacion(
+  punto: PuntoProtocolo,
+  fecha: string,
+  anterior: string,
+  hoy: string,
+  vigencias: VigenciasMeses,
+): string | null {
+  if (fecha > hoy) return "Esa fecha es futura.";
+  if (fecha <= anterior) return `Tiene que ser después del ${fechaDiaMes(anterior)}.`;
+  const vence = venceEl(fecha, vigencias[punto]);
+  return vence <= hoy ? `Con esa fecha también venció, el ${fechaDiaMes(vence)}.` : null;
+}
+
 /** Lo que el médico tiene que resolver, un renglón por cosa; vacío = nada. */
 export function queNecesita(
   s: SolicitudParaAgrupar,
@@ -43,17 +85,9 @@ export function queNecesita(
   const estado = estadoVisible(s);
   if (estado !== "en_cola" && estado !== "programada" && estado !== "suspendida") return [];
   const falta = estado === "suspendida" ? s.suspension?.queFalta?.trim() : null;
-  const cirugia = estado === "programada" ? s.programada?.fecha : undefined;
-  const p = s.protocolo;
   return [
     ...(falta ? [`Falta: ${falta}`] : []),
-    ...(p && hoy
-      ? PUNTOS_PROTOCOLO.flatMap((k) => {
-          const vence = venceEl(p[k], vigencias[k]);
-          if (vence <= hoy) return [VENCIDO[k]];
-          return cirugia && vence <= cirugia ? [VENCE_ANTES[k]] : [];
-        })
-      : []),
+    ...estudiosPorRenovar(s, hoy, vigencias).map((x) => x.texto),
   ];
 }
 

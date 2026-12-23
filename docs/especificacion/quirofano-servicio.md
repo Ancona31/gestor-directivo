@@ -73,6 +73,11 @@ Formulario corto, lista de ajustes:
   meses, preanestésica 3 meses, laboratorios 3 meses. Son más largas que en Piso (laboratorios 30
   días) porque son pacientes programados, no hospitalizados; la de Piso no cambia.
 - El médico ve sus solicitudes y su estado (en cola, programada con fecha, suspendida).
+- **Estudio vencido**: mientras no se opere, quien mandó la solicitud pone desde «Mis solicitudes» la
+  fecha del estudio nuevo (laboratorios, preoperatoria o preanestésica): Hoy, Ayer u otra, y un
+  archivo opcional. Ni futura, ni anterior a la que había, ni ya vencida. Nadie más la cambia (la
+  jefatura, solo en las que ella mandó). Quién, cuándo y la fecha anterior quedan en la bitácora. Al
+  quedar vigente, el aviso desaparece ahí, en la cola y en la ficha.
 
 ## 5. Tablero del servicio
 
