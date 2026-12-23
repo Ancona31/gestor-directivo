@@ -633,3 +633,10 @@
   text-decoration-thickness: 1.5px;
   text-decoration-color: color-mix(in srgb, var(--color-cirugia-cancelada) 75%, transparent);
 }
+
+/* Teléfono: «Tomar foto», «Galería» y «PDF» de los archivos del protocolo, con su toque de 44 px. */
+@media (max-width: 767px) {
+  .qx [data-elegir] {
+    min-height: 44px;
+  }
+}

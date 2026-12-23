@@ -1,14 +1,17 @@
 import { describe, expect, it } from "vitest";
 import {
   conCodigo,
+  conLoPlaneado,
   defuncionEn,
   datosCierre,
   datosNoRealizada,
   estadoInicial,
   faltaSale,
   faltan,
+  faltanEnCorto,
   motivoDeSalida,
   pideHb,
+  salioComoSePlaneo,
   sangradoMl,
   textoFalta,
   todoLoPedido,
@@ -322,5 +325,39 @@ describe("«Falta:» con el nombre de cada pregunta (18-dic)", () => {
     expect(conCodigo("", "Osteosíntesis")).toBe("Osteosíntesis");
     expect(conCodigo("79.32", " ")).toBe("79.32");
     expect(conCodigo(null, null)).toBe("");
+  });
+});
+
+describe("«Salió como se planeó»", () => {
+  it("llena lo normal y deja pendientes el sangrado y el tipo de herida", () => {
+    const e = conLoPlaneado(base());
+    expect(e.sangrado).toBeNull();
+    expect(e.herida).toBeNull();
+    expect(faltan(e)).toEqual(["sangrado", "tipo de herida"]);
+    expect(faltanEnCorto(e)).toEqual(["sangrado", "tipo de herida"]);
+    expect(salioComoSePlaneo(e)).toBe(true);
+    expect(todoLoPedido(e)).toBe(true);
+    expect(datosCierre({ ...e, sangrado: 100, herida: "contaminada" })).toMatchObject({
+      fue_la_planeada: true,
+      complicaciones: false,
+      sangrado_ml: 100,
+      herida: "contaminada",
+      cirujano_id: "c1",
+      material: [{ descripcion: "DHS", cantidad: 1 }],
+    });
+  });
+  it("sin cirujano lo sigue pidiendo; no inventa quién operó ni cómo sale", () => {
+    const e = conLoPlaneado({ ...base(), cirujanoId: null, internado: true });
+    expect(e.cirujanoId).toBeNull();
+    expect(faltan(e)).toEqual(["sangrado", "quién operó", "tipo de herida", "cómo sale"]);
+  });
+  it("respeta lo que ya se eligió y deja de decirlo si algo cambia", () => {
+    const e = conLoPlaneado({ ...base(), sangrado: 300, herida: "limpia_contaminada" });
+    expect([e.sangrado, e.herida]).toEqual([300, "limpia_contaminada"]);
+    expect(salioComoSePlaneo({ ...e, complicaciones: true })).toBe(false);
+    expect(
+      salioComoSePlaneo({ ...e, material: e.material.map((m) => ({ ...m, cantidad: 0 })) }),
+    ).toBe(false);
+    expect(salioComoSePlaneo({ ...e, realizada: false })).toBe(false);
   });
 });

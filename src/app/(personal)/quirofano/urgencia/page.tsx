@@ -19,7 +19,7 @@ export default function PaginaUrgencia() {
   return (
     <Suspense
       fallback={
-        <MarcoPiso activo={RUTA_URGENCIA} quien={null}>
+        <MarcoPiso activo={RUTA_URGENCIA} quien={null} pantallaCompleta>
           <CargandoPiso titulo="Cirugía de urgencia" />
         </MarcoPiso>
       }
@@ -33,7 +33,7 @@ async function Contenido() {
   const [{ cliente }, quien] = await Promise.all([capturaDeLaPeticion(), leerQuien()]);
   const base = await leerFormularioUrgencia(cliente);
   return (
-    <MarcoPiso activo={RUTA_URGENCIA} quien={quien}>
+    <MarcoPiso activo={RUTA_URGENCIA} quien={quien} pantallaCompleta>
       <Pantalla
         titulo="Cirugía de urgencia"
         subtitulo="Es un registro: no aparta sala. La hoja oficial sale del sistema institucional."

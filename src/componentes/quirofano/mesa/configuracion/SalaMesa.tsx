@@ -22,6 +22,7 @@ import {
   horariosParaGuardar,
   mismosHorarios,
   porQueNoCierra,
+  resumenDias,
   resumenHorario,
   versionDeHorarios,
   type HorariosPorTurno,
@@ -69,6 +70,7 @@ export function SalaMesa({
   sala,
   editable,
   gestionaSalas,
+  alInicioAbierta = false,
   alGuardar,
   avisar,
 }: {
@@ -77,6 +79,8 @@ export function SalaMesa({
   editable: boolean;
   /** Renombrar y quitar la sala (la jefatura que configura el quirófano). */
   gestionaSalas: boolean;
+  /** Teléfono: la recién agregada sale abierta, para ponerle nombre. */
+  alInicioAbierta?: boolean;
   alGuardar(): Promise<void>;
   avisar: AvisarMesa;
 }) {
@@ -88,6 +92,8 @@ export function SalaMesa({
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [renombrar, setRenombrar] = useState(false);
+  // Teléfono: cada sala es un renglón que se abre al tocarlo (en escritorio siempre está abierta).
+  const [abierta, setAbierta] = useState(alInicioAbierta);
   const [previo, setPrevio] = useState({ propioGuardado, vigente: resumenHorario(vigente) });
   // Otra lectura (guardado propio, otra sesión): el borrador vuelve a lo guardado.
   if (previo.propioGuardado !== propioGuardado || previo.vigente !== resumenHorario(vigente)) {
@@ -278,7 +284,24 @@ export function SalaMesa({
       aria-label={sala.nombre}
       data-sala={sala.nombre}
       data-tipo={etiqueta.propia ? "propia" : "colegiada"}
+      data-plegada={abierta ? undefined : ""}
     >
+      <button
+        type="button"
+        className="cm-sala-abrir"
+        aria-expanded={abierta}
+        onClick={() => setAbierta((v) => !v)}
+        data-abrir-sala=""
+      >
+        <span>
+          <b>{sala.nombre}</b>
+          <small>{resumenDias(sala.celdas)}</small>
+        </span>
+        <span className="cm-insignia" data-propio={etiqueta.propia ? "" : undefined}>
+          {etiqueta.propia ? `Propia de ${duena?.abreviatura ?? "un servicio"}` : "Colegiada"}
+        </span>
+        <Icono nombre="chevron-abajo" tamano={14} grosor={2.4} />
+      </button>
       <header className="cm-sala-cabeza">
         <span className="cm-sala-nombre">
           <h3>{sala.nombre}</h3>
@@ -460,6 +483,7 @@ export function SalaMesa({
                       disabled={!editable}
                       data-dia={d.dia}
                       data-turno={t}
+                      data-con-cirugias={c?.cirugias ? "" : undefined}
                       onClick={() => void alternar(d.dia, t)}
                     >
                       {c?.abierto ? <Icono nombre="cheque" tamano={16} grosor={2.6} /> : null}
@@ -475,6 +499,9 @@ export function SalaMesa({
             </div>
           ))}
         </div>
+        {sala.celdas.some((c) => c.cirugias) ? (
+          <p className="cm-nota cm-solo-telefono">El número son cirugías ya puestas.</p>
+        ) : null}
       </div>
 
       {etiqueta.propia ? (
@@ -500,6 +527,14 @@ export function SalaMesa({
 
       {gestionaSalas ? (
         <div className="cm-bloque cm-quitar">
+          <Boton
+            variante="gris"
+            className="cm-solo-telefono"
+            onClick={() => setRenombrar(true)}
+            data-renombrar-sala=""
+          >
+            Cambiar el nombre
+          </Boton>
           <Boton
             variante="sutil"
             tamano="compacto"

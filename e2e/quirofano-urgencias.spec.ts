@@ -316,7 +316,9 @@ test.describe("Sin choques de texto", () => {
         expect(await colisionesPropias(page), `lista ${ancho} ${esquema}`).toEqual([]);
       }
       await page.goto("/quirofano/urgencia");
-      await eleccion(page, "Paciente", "Nuevo");
+      // En el teléfono primero sale el censo, con «No está en el censo»; en grande, los segmentos.
+      if (ancho < 768) await page.locator("[data-paciente-nuevo]").click();
+      else await eleccion(page, "Paciente", "Nuevo");
       await page
         .getByRole("group", { name: "Motivo de la urgencia" })
         .getByRole("button", { name: "Otro" })

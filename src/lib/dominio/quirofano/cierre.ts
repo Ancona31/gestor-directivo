@@ -207,6 +207,31 @@ export function errorComplementoRealizada(e: EstadoCierre): string | null {
   return errorComplemento("cie9", e.realizadaCie9.texto, [e.realizadaCie9.descripcion]);
 }
 
+/**
+ * «Salió como se planeó» (maqueta de celular aprobada por Ángel, 23-dic): un toque contesta lo normal
+ * (se operó, la planeada, sin complicaciones y todo el material pedido). El sangrado y el tipo de
+ * herida NUNCA se llenan («Limpia» de fábrica está descartado), ni quién operó ni a dónde va: lo que
+ * no esté se sigue pidiendo. Lo ya contestado a mano de esas cosas se respeta.
+ */
+export function conLoPlaneado(e: EstadoCierre): EstadoCierre {
+  return {
+    ...e,
+    realizada: true,
+    planeada: true,
+    realizadaCie9: null,
+    complicaciones: false,
+    complicacionesTexto: "",
+    material: e.material.map((m) => ({ ...m, usado: true, cantidad: m.pedido })),
+  };
+}
+
+/** ¿Lo contestado es justo «como se planeó»? (Deja de serlo si algo se cambia.) */
+export const salioComoSePlaneo = (e: EstadoCierre): boolean =>
+  e.realizada === true &&
+  e.planeada === true &&
+  e.complicaciones === false &&
+  (e.material.length === 0 || todoLoPedido(e));
+
 /** Lo que falta para guardar, en el orden del formulario (texto llano). */
 export function faltan(e: EstadoCierre): string[] {
   if (e.realizada === null) return ["si se operó"];
@@ -286,6 +311,24 @@ export function nombreDeLoQueFalta(
     default:
       return k;
   }
+}
+
+/** Lo mismo en corto, para el botón del teléfono: «Falta: sangrado y tipo de herida». */
+export function faltanEnCorto(e: EstadoCierre): string[] {
+  return faltan(e).map((k) => {
+    switch (k) {
+      case "cirugía realizada":
+        return e.planeada === false ? "cuál se hizo" : "si se hizo la planeada";
+      case "complemento de la cirugía realizada":
+        return "complemento de la cirugía";
+      case "horas":
+        return "horas de entrada y salida";
+      case "suspendida o cancelada":
+        return "qué pasó";
+      default:
+        return k;
+    }
+  });
 }
 
 /** Entre pregunta y pregunta; el espacio duro evita que un renglón empiece con «·». */

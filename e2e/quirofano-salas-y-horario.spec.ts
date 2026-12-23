@@ -112,6 +112,11 @@ async function abrir(page: Page) {
 
 const sala = (page: Page, nombre: string) => page.locator(`article[data-sala="${nombre}"]`);
 const aviso = (page: Page) => page.getByRole("status").filter({ hasText: /\S/ }).last();
+/** En el teléfono cada sala es un renglón que se abre al tocarlo (maqueta de celular, 23-dic). */
+async function abrirSala(page: Page, nombre: string) {
+  const renglon = sala(page, nombre).locator("[data-abrir-sala]");
+  if (await renglon.isVisible()) await renglon.click();
+}
 const chip = (page: Page, nombre: string, siglas: string) =>
   sala(page, nombre).getByRole("button", { name: new RegExp(`^${siglas} \\(`) });
 
@@ -403,6 +408,7 @@ test("1440 y 390, claro y oscuro: sin desplazamiento de lado, encimados ni recor
       await entrarJefe(page, e.j);
       await abrir(page);
       await expect(sala(page, "Sala 1").locator("[data-cierre]")).toHaveCount(2);
+      await abrirSala(page, "Sala 1");
       await page.waitForTimeout(500);
       await sinDesplazamientoLateral(page);
       expect(await colisiones(page), `${ancho} ${tema}: encimados`).toEqual([]);

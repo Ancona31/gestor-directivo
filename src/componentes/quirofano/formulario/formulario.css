@@ -1,0 +1,156 @@
+/*
+ * Formularios de Quirófano en el teléfono (maqueta de celular, 23-dic): una sola barra al final, a
+ * todo lo ancho y sin transparencia. Es `sticky` y ocupa su lugar en la columna: al llegar al final
+ * no queda nada debajo, y lo que se enfoca se detiene antes de ella (scroll-padding).
+ */
+@media (max-width: 767px) {
+  html:has(.bf) {
+    scroll-padding-block: calc(var(--zona-superior, 0px) + 4.5rem) calc(var(--alto-bf, 5rem) + 1rem);
+  }
+  .bf.bf {
+    position: sticky;
+    inset: auto 0 0;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    margin: auto -1rem -0.25rem;
+    padding: 10px 1rem calc(10px + env(safe-area-inset-bottom));
+    border: 0;
+    border-top: 0.5px solid var(--color-separador);
+    border-radius: 0;
+    background: var(--color-superficie);
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .bf.bf::before,
+  .bf.bf::after {
+    content: none;
+  }
+  .bf .bf-boton {
+    width: 100%;
+    min-height: 3rem;
+    height: auto;
+    padding-block: 8px;
+    border-radius: 14px;
+    white-space: normal;
+    line-height: 1.25;
+    text-align: center;
+  }
+  .bf .bf-largo {
+    font-size: 14px;
+  }
+  .bf .bf-falta {
+    background: var(--color-relleno);
+    color: var(--color-texto);
+  }
+}
+@media (min-width: 640px) and (max-width: 767px) {
+  .bf.bf {
+    margin-inline: -1.5rem;
+    padding-inline: 1.5rem;
+  }
+}
+
+/* ── Solicitar cirugía en el teléfono: pasos, fechas de un toque y segmentos a lo ancho ──────── */
+.qf-pasos {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.qf-pasos button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 44px;
+  border-bottom: 3px solid var(--color-separador);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-texto-secundario);
+}
+.qf-pasos button[data-hecho] {
+  border-color: var(--color-verde);
+  color: var(--color-verde-texto);
+}
+.qf-pasos button[aria-current="step"] {
+  border-color: var(--color-acento-solido);
+  color: var(--color-acento);
+}
+@media (min-width: 768px) {
+  .qf-pasos {
+    display: none;
+  }
+}
+.qf-chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 22px;
+  background: var(--color-relleno);
+  color: var(--color-texto);
+  font-size: 15px;
+  font-weight: 600;
+  transition: transform var(--duracion-instante) ease-out;
+}
+.qf-chip:active {
+  transform: scale(0.97);
+}
+.qf-chip:is(:focus-visible, :has(:focus-visible)) {
+  outline: 2px solid var(--color-foco);
+  outline-offset: 2px;
+}
+.qf-chip[aria-pressed="true"],
+.qf-chip[data-elegida] {
+  background: var(--color-acento-solido);
+  color: var(--color-sobre-acento);
+}
+[data-punto][data-falta] .qf-chip:not([aria-pressed="true"], [data-elegida], .qf-adjuntar) {
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--color-rojo-texto) 55%, transparent);
+}
+.qf-chip > input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+.qf-adjuntar {
+  padding: 0;
+  margin-left: auto;
+  color: var(--color-acento);
+}
+.qf-elegir {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding-bottom: 12px;
+}
+.qf-elegir > span > button {
+  min-height: 48px;
+  justify-content: center;
+  background: var(--color-relleno);
+  font-size: 16px;
+}
+@media (max-width: 767px) {
+  .qf-ancha > div {
+    flex-wrap: wrap;
+    row-gap: 0;
+    padding-bottom: 12px;
+  }
+  .qf-ancha > div > span:first-child {
+    flex-basis: 100%;
+  }
+  .qf-ancha > div > span:last-child,
+  .qf-ancha [data-eleccion] {
+    flex: 1;
+    width: 100%;
+  }
+  .qf-ancha [data-eleccion] > label {
+    padding-inline: 6px;
+  }
+}

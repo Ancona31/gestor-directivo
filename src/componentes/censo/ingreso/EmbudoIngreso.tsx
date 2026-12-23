@@ -3767,8 +3767,13 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
               valor={d.proposito ? TRATAMIENTO_DE_PROPOSITO[d.proposito] : "—"}
               detalle={
                 cirugiaALigar(d)
-                  ? `Se liga: ${cirugiaALigar(d)?.programada?.texto ?? (formatoProcedimiento(cirugiaALigar(d)?.procedimiento ?? { cie9: null, texto: null }) ||
-                      "su cirugía de Quirófano")}`
+                  ? `Se liga: ${
+                      cirugiaALigar(d)?.programada?.texto ??
+                      (formatoProcedimiento(
+                        cirugiaALigar(d)?.procedimiento ?? { cie9: null, texto: null },
+                      ) ||
+                        "su cirugía de Quirófano")
+                    }`
                   : undefined
               }
               onClick={editar(ligablesDelProposito(d).length ? "ligar" : "proposito")}

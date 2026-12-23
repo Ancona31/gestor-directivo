@@ -332,6 +332,12 @@ test("solicitud externa: pregunta el lado si el diagnóstico lo admite", async (
   await page.goto("/quirofano/solicitar");
   const dx = page.locator('[data-buscador-cie="cie10"]');
   const lado = page.locator("[data-lado]");
+  // En el teléfono el diagnóstico va en el segundo paso.
+  const paso = page.locator('[data-paso="1"]');
+  await expect(async () => {
+    await paso.click();
+    await expect(paso).toHaveAttribute("aria-current", "step", { timeout: 500 });
+  }).toPass();
   const buscar = async (texto: string, codigo: string) => {
     await dx.getByRole("combobox").fill(texto);
     await page.getByRole("option").filter({ hasText: codigo }).first().click();
