@@ -253,7 +253,8 @@ test.describe("cierre en el teléfono (390)", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     // Quién operó viene puesto con el programado (sin toque extra); la lista, cerrada.
     await expect(pregunta(page, "cirujano")).toContainText("precargado");
-    await expect(pregunta(page, "cirujano").getByRole("button")).toHaveCount(1);
+    // Solo «Cambiar» y la ayuda de a quién elegir.
+    await expect(pregunta(page, "cirujano").getByRole("button")).toHaveCount(2);
     // La herida nunca viene marcada.
     await expect(pregunta(page, "herida").locator('button[aria-pressed="true"]')).toHaveCount(0);
     await t.toca(pregunta(page, "planeada").getByRole("button", { name: "Sí, esa", exact: true }));

@@ -54,6 +54,7 @@ async function solicitar(j: Jefatura, medico: string, paciente: string): Promise
       diagnostico_texto: "Fractura de radio derecho",
       procedimiento_cie9: "79.32",
       procedimiento_texto: "RAFI de radio",
+      lado: "derecho",
       prioritaria: false,
       ruta: "ambulatoria",
     },

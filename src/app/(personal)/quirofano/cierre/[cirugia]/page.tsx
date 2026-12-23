@@ -6,7 +6,9 @@ import { leerCierre } from "@/lib/datos/quirofano/cierre";
 import { RUTA_QUIROFANO } from "@/lib/navegacion/bloques";
 import { capturaDeLaPeticion, leerQuien } from "../../../_piso/datos";
 import { MarcoPiso } from "../../../_piso/MarcoPiso";
+import { AnularCierre } from "../_cierre/AnularCierre";
 import { ComoSale } from "../_cierre/ComoSale";
+import { DestinoRegistrado } from "../_cierre/Destino";
 import { FormularioCierre } from "../_cierre/FormularioCierre";
 import { Registrado } from "../_cierre/Registrado";
 
@@ -74,7 +76,13 @@ async function Contenido({
         ) : (
           <Registrado
             c={c}
-            antes={sinComoSale ? <ComoSale c={c} nombre={quien.nombre} /> : undefined}
+            antes={
+              <>
+                {c.estado === "realizada" ? <DestinoRegistrado c={c} /> : null}
+                {sinComoSale ? <ComoSale c={c} nombre={quien.nombre} /> : null}
+              </>
+            }
+            despues={<AnularCierre c={c} />}
           />
         )}
       </Pantalla>
