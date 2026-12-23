@@ -39,6 +39,8 @@ language sql as $$
   select (app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente ' || nombre,
     p_via_ingreso => via, p_nss => nss, p_agregado => '1M1990OR', p_requiere_protocolo => false,
     p_cirujano_id => case when via = 'posquirurgico' then '00000000-0000-0000-0000-0000000593e1'::uuid end,
+    -- 1242: opera el jefe, que no puede ser tratante: se elige a un médico de base.
+    p_medico_tratante_id => case when via = 'posquirurgico' then '00000000-0000-0000-0000-0000000593e2'::uuid end,
     p_diagnostico_texto => 'Fractura de prueba') ->> 'estancia_id')::uuid
 $$;
 -- El pendiente abierto de ese tipo (el que nació solo) o uno nuevo.
@@ -70,6 +72,7 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, 
   ('00000000-0000-0000-0000-0000000593e1', '00000000-0000-0000-0000-0000000593a1',
    '00000000-0000-0000-0000-0000000593b1', 'jefe', 'Jefe Prueba A', '00000000-0000-0000-0000-0000000593f1');
 insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) values
+  ('00000000-0000-0000-0000-0000000593e2', '00000000-0000-0000-0000-0000000593a1', '00000000-0000-0000-0000-0000000593b1', 'medico_base', 'Base Prueba A'),
   ('00000000-0000-0000-0000-0000000593c1', '00000000-0000-0000-0000-0000000593a1', '00000000-0000-0000-0000-0000000593b1', 'residente', 'Res Uno Prueba'),
   ('00000000-0000-0000-0000-0000000593c2', '00000000-0000-0000-0000-0000000593a1', '00000000-0000-0000-0000-0000000593b1', 'residente', 'Res Dos Prueba'),
   ('00000000-0000-0000-0000-0000000593c9', '00000000-0000-0000-0000-0000000593a2', '00000000-0000-0000-0000-0000000593b2', 'residente', 'Res Vecino Prueba');

@@ -121,7 +121,8 @@ begin
   -- Personal no cambia el modo ni reasigna
   assert pg_temp.error_de($q$select app.fn_configurar_tratante_modo('rol_al_ingresar')$q$) like '42501:%';
   assert pg_temp.error_de(format($q$select app.fn_reasignar_medico_tratante(%L, %L)$q$, pg_temp.k('m1'),
-    '00000000-0000-0000-0000-000000007612')) like '42501:%', 'el personal no reasigna';
+    '00000000-0000-0000-0000-000000007612')) = 'P0001: Ya tiene médico tratante: solo el jefe puede cambiarlo',
+    'el personal no cambia a uno ya puesto (1243)';
   assert pg_temp.error_de($q$select app.carga_por_medico()$q$) like '42501:%';
 end $$;
 
@@ -136,7 +137,7 @@ begin
   assert c ->> 'modo' = 'rol_al_asignar_cama';
   assert (select (m ->> 'pacientes')::int from jsonb_array_elements(c -> 'medicos') m
            where m ->> 'id' = '00000000-0000-0000-0000-000000007611') = 2, c::text;
-  -- Reasignar: solo el jefe; no mueve el rol; queda en la auditoría
+  -- Cambiar a uno ya puesto: solo el jefe; no mueve el rol; queda en la auditoría
   perform app.fn_reasignar_medico_tratante(pg_temp.k('m1'), '00000000-0000-0000-0000-000000007613');
   assert (pg_temp.est('m1')).medico_tratante_id = '00000000-0000-0000-0000-000000007613';
   assert pg_temp.puntero() is not distinct from antes, 'la reasignación no mueve el rol';
