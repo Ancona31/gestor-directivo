@@ -118,7 +118,7 @@ describe("Mi servicio · tablero", () => {
 
   it("no se toma lo detenido ni lo que no tiene el material pedido", () => {
     expect(porQueNoSeToma(item("a"))).toBeNull();
-    expect(porQueNoSeToma(item("a", { material: "falta_pedir" }))).toBe("Falta pedir el material");
+    expect(porQueNoSeToma(item("a", { material: "falta_pedir" }))).toBe("Falta elegir el material");
     expect(
       porQueNoSeToma(item("a", { detenido: { titulo: "Detenido", detalle: "Anticoagulado" } })),
     ).toBe("Detenido · Anticoagulado");

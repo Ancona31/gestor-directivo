@@ -1,7 +1,10 @@
 "use client";
 
 import { useState, useTransition, type ReactNode } from "react";
-import { MaterialEnRequisitos } from "@/app/(personal)/_material/MaterialEnRequisitos";
+import {
+  MaterialEnRequisitos,
+  type PedirEnRequisitos,
+} from "@/app/(personal)/_material/MaterialEnRequisitos";
 import { BurbujaIcono, Icono, clases } from "@/componentes/ui";
 import {
   protocoloTras,
@@ -36,8 +39,9 @@ export interface PropsRequisitosCirugia {
   /**
    * La cirugía es del servicio de quien mira: su material se lee de su pedido en Argus. Sin esto (la de
    * otro servicio), el renglón dice lo que dice su protocolo. `marca` cambia al leerse de nuevo la mesa.
+   * Con `pedir`, la jefatura pide desde aquí el material que falte.
    */
-  propia?: { paciente: string; marca: string };
+  propia?: { paciente: string; marca: string; pedir?: PedirEnRequisitos };
   /** El protocolo ya guardado (para que la cola o la ficha se pongan al día sin recargar). */
   alCambiar?(protocolo: ProtocoloMesa): void;
 }
@@ -103,6 +107,7 @@ export function RequisitosCirugia({
         paciente={propia.paciente}
         marca={propia.marca}
         respaldo={respaldo}
+        pedir={propia.pedir}
       >
         <Ayuda r={material} />
       </MaterialEnRequisitos>
@@ -143,7 +148,7 @@ export function RequisitosCirugia({
             alCambiar={(n) => palomear({ donadores: n as 0 | 1 | 2 })}
           />
         </div>
-        {propia && p.material !== "no_requiere" ? (
+        {propia && (propia.pedir || p.material !== "no_requiere") ? (
           <ul className="rq-lista">{renglonMaterial(null)}</ul>
         ) : null}
         {p.completo ? null : <p className="rq-falta">{falta}</p>}

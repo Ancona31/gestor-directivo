@@ -164,8 +164,8 @@ Formulario corto, lista de ajustes:
     Sin existencia). El jefe y su suplente lo piden ahí con un toque («Sí requiere» y «¿Qué
     material?»; sin texto, «Material a medida») y se pide junto con programar. Si ya estaba pedido,
     «Cambiar» edita el texto. «No requiere» nunca bloquea. No hay «No» que borre un pedido.
-  - Un «Detenido · Falta pedir el material» (Piso contestó «Sí» y no se entregó el vale) se destraba
-    desde su detalle en el tablero: «Pedir material». El pendiente de Piso queda «Hecho · Material
+  - Un «Detenido · Falta elegir el material» (Piso contestó «Sí» y no se entregó el vale) se destraba
+    desde su detalle en el tablero: «Elegir material». El pendiente de Piso queda «Hecho · Material
     solicitado» y el paciente se puede programar.
   - La cola de consulta externa no cambia: su material se captura en la solicitud.
   - Base: `app.fn_pedir_material_simple` (0980); `app.material_de_estancia` dice además si la
@@ -181,7 +181,7 @@ Formulario corto, lista de ajustes:
   completo, renglón por renglón, se abre aparte.
 - Estados «sin pedir» y «no hay» no existen en la programación: una cirugía que requiere material y
   no lo tiene al menos solicitado **no se programa por el camino normal**; el paciente aparece en
-  «Detenidos» con «Falta pedir el material» y acceso a pedirlo. La urgencia conserva su camino.
+  «Detenidos» con «Falta elegir el material» y acceso a pedirlo. La urgencia conserva su camino.
 - **Hasta tres opciones de material** por cirugía (la primera obligatoria). Cada opción es una
   **plantilla**: un sistema completo con sus claves y cantidades y **el proveedor que lo trae**. El
   proveedor va ligado a la plantilla, no a la solicitud; nadie elige proveedor al pedir.

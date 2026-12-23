@@ -806,15 +806,6 @@ export type Database = {
 "configuracion_quirofano":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
-"configurar_almacenamiento":
-{ Args: Record<PropertyKey, never>; Returns: undefined
-                           },
-"configurar_almacenamiento_identidad":
-{ Args: Record<PropertyKey, never>; Returns: undefined
-                           },
-"configurar_almacenamiento_perfiles":
-{ Args: Record<PropertyKey, never>; Returns: undefined
-                           },
 "congelar_censo":
 { Args: { "p_servicio": string }; Returns: Json
                            },
@@ -3253,6 +3244,9 @@ export type Database = {
                            },
 "material_folio":
 { Args: { "p_folio": number }; Returns: string
+                           },
+"material_motivo_no_cambia":
+{ Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']>,"e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"m": Omit<Database["public"]['Tables']["solicitudes_material"]['Row'], Database["public"]['Tables']["solicitudes_material"]['ComputedFields']>,"p_servicio": string }; Returns: string
                            },
 "material_nombre_con_medida":
 { Args: { "p_medida": string,"p_nombre": string }; Returns: string
@@ -8550,14 +8544,14 @@ isOneToOne: false
                   ]
                 },"importaciones_contrato": {
                   Row: {
-                    "acomodo": Json,"actualizado_en": string,"actualizado_por": string,"antes": Json,"archivo": string,"claves": number,"contrato_id": string,"creado_en": string,"creado_por": string,"deshecha_en": string | null,"deshecha_por": string | null,"despues": Json,"discrepancias": number,"empresa_id": string,"estado": string,"fila_encabezado": number,"fuera": number,"grupos": number,"hoja": string,"id": string,"idempotencia": string,"renglones": number,"servicio_id": string,"unidad_id": string,"version": number
+                    "acomodo": NonNullable<Json>,"actualizado_en": string,"actualizado_por": string,"antes": NonNullable<Json>,"archivo": string,"claves": number,"contrato_id": string,"creado_en": string,"creado_por": string,"deshecha_en": string | null,"deshecha_por": string | null,"despues": NonNullable<Json>,"discrepancias": number,"empresa_id": string,"estado": string,"fila_encabezado": number,"fuera": number,"grupos": number,"hoja": string,"id": string,"idempotencia": string,"renglones": number,"servicio_id": string,"unidad_id": string,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "acomodo": Json,"actualizado_en"?: string,"actualizado_por": string,"antes"?: Json,"archivo": string,"claves": number,"contrato_id": string,"creado_en"?: string,"creado_por": string,"deshecha_en"?: string | null,"deshecha_por"?: string | null,"despues"?: Json,"discrepancias": number,"empresa_id": string,"estado"?: string,"fila_encabezado": number,"fuera": number,"grupos": number,"hoja": string,"id"?: string,"idempotencia": string,"renglones": number,"servicio_id": string,"unidad_id": string,"version"?: number
+                    "acomodo": NonNullable<Json>,"actualizado_en"?: string,"actualizado_por": string,"antes"?: NonNullable<Json>,"archivo": string,"claves": number,"contrato_id": string,"creado_en"?: string,"creado_por": string,"deshecha_en"?: string | null,"deshecha_por"?: string | null,"despues"?: NonNullable<Json>,"discrepancias": number,"empresa_id": string,"estado"?: string,"fila_encabezado": number,"fuera": number,"grupos": number,"hoja": string,"id"?: string,"idempotencia": string,"renglones": number,"servicio_id": string,"unidad_id": string,"version"?: number
                   }
                   Update: {
-                    "acomodo"?: Json,"actualizado_en"?: string,"actualizado_por"?: string,"antes"?: Json,"archivo"?: string,"claves"?: number,"contrato_id"?: string,"creado_en"?: string,"creado_por"?: string,"deshecha_en"?: string | null,"deshecha_por"?: string | null,"despues"?: Json,"discrepancias"?: number,"empresa_id"?: string,"estado"?: string,"fila_encabezado"?: number,"fuera"?: number,"grupos"?: number,"hoja"?: string,"id"?: string,"idempotencia"?: string,"renglones"?: number,"servicio_id"?: string,"unidad_id"?: string,"version"?: number
+                    "acomodo"?: NonNullable<Json>,"actualizado_en"?: string,"actualizado_por"?: string,"antes"?: NonNullable<Json>,"archivo"?: string,"claves"?: number,"contrato_id"?: string,"creado_en"?: string,"creado_por"?: string,"deshecha_en"?: string | null,"deshecha_por"?: string | null,"despues"?: NonNullable<Json>,"discrepancias"?: number,"empresa_id"?: string,"estado"?: string,"fila_encabezado"?: number,"fuera"?: number,"grupos"?: number,"hoja"?: string,"id"?: string,"idempotencia"?: string,"renglones"?: number,"servicio_id"?: string,"unidad_id"?: string,"version"?: number
                   }
                   Relationships: [
                     {
@@ -9093,7 +9087,7 @@ isOneToOne: false
                     {
       foreignKeyName: "material_usado_cirugia_id_servicio_id_fkey"
       columns: ["cirugia_id","servicio_id"]
-isOneToOne: true
+isOneToOne: false
       referencedRelation: "cirugias"
       referencedColumns: ["id","servicio_id"]
     },{
@@ -9155,7 +9149,7 @@ isOneToOne: false
     },{
       foreignKeyName: "material_usado_costos_renglon_id_servicio_id_fkey"
       columns: ["renglon_id","servicio_id"]
-isOneToOne: true
+isOneToOne: false
       referencedRelation: "material_usado_renglones"
       referencedColumns: ["id","servicio_id"]
     },{

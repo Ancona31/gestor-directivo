@@ -2,10 +2,11 @@ import { mkdirSync } from "node:fs";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { colisiones } from "./apoyo/colisiones";
 import {
-  cerrarVale,
+  cerrarGuardado,
   elegirSistema,
   proveedorDe,
   sembrarContratoDhs,
+  solicitudAbierta,
   tengoTodo,
 } from "./apoyo/material";
 import {
@@ -129,13 +130,20 @@ test("de pedir a volver a cerrar: proveedor, cambio de día, longitudes, anular"
   deCadera(cx);
   await entrarJefe(page, e.j);
 
-  // 1. Se pide desde la ficha: el sistema entra completo y el vale se abre solo.
+  // 1. Se pide desde la ficha: el sistema entra completo y, ya guardado, se ofrece imprimir.
   await abrirFicha(page, e, "ana", e.dia(0));
-  await page.getByRole("button", { name: "Pedir material" }).click();
+  await page.getByRole("button", { name: "Elegir material" }).click();
   await expect(page.locator('[data-sistema="DHS"]').first()).toBeVisible();
   await foto(page, "01-panel-1440");
-  await elegirSistema(page, "DHS", "Pedir e imprimir vale");
-  await cerrarVale(page);
+  await elegirSistema(page, "DHS", "Guardar material");
+  const guardado = page.getByRole("dialog", { name: "Material guardado" });
+  await expect(guardado).toBeVisible({ timeout: 20_000 });
+  await foto(page, "01b-guardado-1440");
+  // Imprimir es opcional y no cierra lo guardado.
+  await guardado.getByRole("button", { name: "Imprimir solicitud" }).click();
+  await expect(solicitudAbierta(page)).toBeVisible({ timeout: 20_000 });
+  await solicitudAbierta(page).getByRole("button", { name: "Cerrar" }).click();
+  await cerrarGuardado(page);
   await expect(tarjeta(page, "solicitado")).toContainText("Ortopédica Ejemplo del Norte");
   // El clavillo no viene en ningún contrato: avisa y no detiene.
   await expect(page.locator("[data-sin-contrato]")).toContainText("Kirschner");
@@ -292,13 +300,13 @@ test("la cola: pedir en un toque, y el médico solo ve", async ({ page, browser 
   };
   await enCadaMedida(browser, page, "10-cola", abrir);
   await abrir(page, false);
-  await expect(fila(page)).toContainText("Falta pedir el material");
-  await fila(page).getByRole("button", { name: "Pedir material" }).click();
-  await elegirSistema(page, "DHS", "Pedir e imprimir vale");
-  // El vale sigue abierto aunque el renglón ya cambió de estado.
-  await cerrarVale(page);
+  await expect(fila(page)).toContainText("Falta elegir el material");
+  await fila(page).getByRole("button", { name: "Elegir material" }).click();
+  await elegirSistema(page, "DHS", "Guardar material");
+  // «Material guardado» sigue abierto aunque el renglón ya cambió de estado.
+  await cerrarGuardado(page);
   await expect(fila(page)).toContainText("Solicitado");
-  await expect(fila(page)).not.toContainText("Falta pedir el material");
+  await expect(fila(page)).not.toContainText("Falta elegir el material");
   expect(estadoDe(cx)).toBe("solicitado");
 
   // El médico de base: ve el pedido y su vale, sin cambiarlo.
@@ -308,7 +316,7 @@ test("la cola: pedir en un toque, y el médico solo ve", async ({ page, browser 
   await abrir(page, false);
   await fila(page).getByRole("button", { name: "Ver material" }).click();
   await expect(tarjeta(page, "solicitado")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Imprimir el vale" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Imprimir solicitud" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Cambiar el pedido" })).toHaveCount(0);
   await expect(page.getByText("Sin proveedor")).toHaveCount(0);
 });
@@ -350,29 +358,83 @@ test("la mesa lee el material propio de su pedido", async ({ page, browser }) =>
   );
 });
 
+test("la mesa: la jefatura pide ahí el material que falta, en computadora y en teléfono", async ({
+  page,
+  browser,
+}) => {
+  const e = await sembrarMiServicio();
+  ampliarDispositivos(e.servicioId);
+  deCadera(e.cx.rosa);
+  await entrarJefe(page, e.j);
+  const abrir = async (p: Page) => {
+    await p.goto(`/quirofano/colegiada?vista=dia&dia=${e.dia(1)}`);
+    const chip = p.getByRole("button", { name: /RAFI de cadera derecha/ }).first();
+    await expect(chip).toBeVisible({ timeout: 30_000 });
+    const renglon = p.locator('[data-requisito="material"]');
+    await expect(async () => {
+      await chip.click({ timeout: 2000 });
+      await expect(renglon.getByRole("button", { name: "Elegir material" })).toBeVisible();
+    }).toPass({ timeout: 30_000 });
+    await renglon.scrollIntoViewIfNeeded();
+  };
+  await enCadaMedida(browser, page, "21-mesa-sin-material", abrir);
+  const cookies = await page.context().cookies();
+  const telefono = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+  });
+  await telefono.addCookies(cookies);
+  const p = await telefono.newPage();
+  await abrir(p);
+  await p
+    .locator('[data-requisito="material"]')
+    .getByRole("button", { name: "Elegir material" })
+    .click();
+  await elegirSistema(p, "DHS", "Guardar material");
+  await cerrarGuardado(p);
+  await expect(p.locator('[data-requisito="material"]')).toContainText("Solicitado");
+  await expect(p.getByRole("button", { name: "Ver pedido" })).toBeVisible();
+  expect(estadoDe(e.cx.rosa)).toBe("solicitado");
+  await telefono.close();
+});
+
 test("la solicitud de consulta externa arma el pedido con el panel", async ({ page, browser }) => {
   const e = await sembrarMiServicio();
   ampliarDispositivos(e.servicioId);
   await page.goto(`/e/${await crearEnlacePersona(e.servicioId, e.j.medicos[0])}`);
   await expect(page).toHaveURL(/\/hoy$/);
+  const panel = (p: Page) =>
+    p.locator("dialog[open]").filter({ has: p.locator("[data-panel-material]") });
   const requiere = async (p: Page, telefono: boolean) => {
     await p.goto("/quirofano/solicitar");
     const grupo = p.getByRole("radiogroup", { name: "¿Requiere material de osteosíntesis?" });
     await expect(async () => {
       if (telefono) await p.locator('[data-paso="1"]').click({ timeout: 2000 });
       await grupo.locator("label").filter({ hasText: /^Sí$/ }).click({ timeout: 2000 });
-      await expect(p.locator("[data-pedir-material]")).toBeVisible({ timeout: 1000 });
+      await expect(panel(p)).toBeVisible({ timeout: 1000 });
     }).toPass({ timeout: 30_000 });
   };
   const armar = async (p: Page, telefono: boolean) => {
     await requiere(p, telefono);
-    await p.locator("[data-pedir-material]").click();
     await elegirSistema(p, "DHS", "Listo");
     const elegido = p.locator('[data-campo="material"]');
     await expect(elegido).toContainText("DHS");
     await elegido.scrollIntoViewIfNeeded();
   };
   await enCadaMedida(browser, page, "30-solicitud", armar, '[data-campo="material"]');
+  // Si cierra el panel sin elegir, queda «Sí» y a la vista lo que falta.
+  await enCadaMedida(
+    browser,
+    page,
+    "31-solicitud-sin-elegir",
+    async (p, telefono) => {
+      await requiere(p, telefono);
+      await panel(p).getByRole("button", { name: "Cerrar" }).click();
+      await expect(p.locator("[data-falta-material]")).toBeVisible();
+    },
+    '[data-campo="material"]',
+  );
 });
 
 test("la urgencia arma el pedido con el panel; si el pedido falla, no se duplica", async ({
@@ -436,10 +498,12 @@ test("la urgencia arma el pedido con el panel; si el pedido falla, no se duplica
            where p.nombre_completo = '${nombre}'`);
   expect(pedidos()).toBe("1|0");
   await page.locator("[data-reintentar-material]").click();
-  await cerrarVale(page);
+  // Nada se abre solo: queda el botón, junto al paquete.
+  await expect(hecha.locator("[data-imprimir-solicitud]")).toContainText("Imprimir solicitud");
+  await expect(solicitudAbierta(page)).toHaveCount(0);
   expect(pedidos()).toBe("1|1");
   await expect(hecha.locator("[data-imprimir-paquete]")).toBeVisible();
-  await expect(hecha.locator("[data-ver-vale]")).toContainText("DHS");
+  await expect(hecha.locator("[data-imprimir-solicitud]")).toContainText("DHS");
 
   // En la lista de la guardia: su estado, y quien no es jefatura lo ve sin cambiarlo.
   await page.locator("[data-listo]").click();
@@ -448,6 +512,6 @@ test("la urgencia arma el pedido con el panel; si el pedido falla, no se duplica
   await expect(renglon).toContainText("Solicitado");
   await renglon.getByRole("button", { name: "Ver material" }).click();
   await expect(tarjeta(page, "solicitado")).toContainText("no se pide confirmación");
-  await expect(page.getByRole("button", { name: "Imprimir el vale" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Imprimir solicitud" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Cambiar el pedido" })).toHaveCount(0);
 });
