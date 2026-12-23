@@ -193,6 +193,9 @@ test("con fecha y sin material, el residente lo elige desde el pendiente", async
 test("un vale viejo se reimprime; uno nuevo ya no se llena: «Formatos» abre el panel", async ({
   page,
 }) => {
+  // En escritorio la hoja se cierra sola al abrirse el diálogo de impresión. En el teléfono sin hoja de
+  // compartir (como el Chromium de las pruebas) abre el PDF en otra pestaña y se queda, a propósito.
+  await page.setViewportSize({ width: 1280, height: 860 });
   const s = await sembrarCensoIngreso();
   const nombre = "Paciente Prueba Valeviejo";
   const { d, estanciaId } = await ingresarPorDatos(s, nombre);
@@ -274,7 +277,10 @@ test("«Material no disponible» → elegir → «Confirmar que llegó»: la esp
   f = await ficha(page, estanciaId, nombre);
   await esperarHidratacion(confirmar);
   await confirmar.click();
-  await page.getByRole("button", { name: "Ya llegó el material", exact: true }).click();
+  await page
+    .getByRole("dialog", { name: "Confirmar que llegó el material" })
+    .getByRole("button", { name: "Ya llegó el material", exact: true })
+    .click();
   await expect.poll(espera, { timeout: 15_000 }).toBe("-");
   expect(pendientes(estanciaId)).toBe("resuelto,resuelto");
   expect(pedido(estanciaId)).toBe(antes);

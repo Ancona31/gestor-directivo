@@ -11,9 +11,12 @@ export async function guardarMaterial(page: Page) {
   await panelDeMaterial(page)
     .getByRole("button", { name: "Guardar material", exact: true })
     .click();
-  await expect(page.getByRole("button", { name: "Imprimir solicitud", exact: true })).toBeVisible({
-    timeout: 20_000,
-  });
+  // En su hoja: la tarjeta del paciente, ya releída detrás, también tiene un «Imprimir solicitud».
+  await expect(
+    page
+      .getByRole("dialog", { name: "Material guardado" })
+      .getByRole("button", { name: "Imprimir solicitud" }),
+  ).toBeVisible({ timeout: 20_000 });
 }
 
 /**
