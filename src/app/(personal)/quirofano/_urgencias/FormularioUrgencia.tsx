@@ -627,7 +627,7 @@ export function FormularioUrgencia({
                 onClick={() => setPidiendo(true)}
                 data-pedir-material=""
               >
-                {pedido ? "Cambiar" : "Pedir material"}
+                {pedido ? "Cambiar" : "Elegir material"}
               </Boton>
               {pedido ? (
                 <Boton

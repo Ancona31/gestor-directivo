@@ -85,7 +85,7 @@ export interface OpcionPedida {
 export type MotivoNoCambia = "cerrado" | "sin_nombre" | "con_fecha" | "externa" | "urgencia";
 export const TEXTO_NO_CAMBIA: Record<MotivoNoCambia, string> = {
   cerrado: "Ya no admite cambios de material.",
-  sin_nombre: "Elige tu nombre para pedir o cambiar el material.",
+  sin_nombre: "Elige tu nombre para elegir o cambiar el material.",
   con_fecha: "Ya tiene fecha: el material solo lo cambia la jefatura.",
   externa: "Ya se envió: el material solo lo cambia la jefatura.",
   urgencia: "Ya se pidió: solo lo cambia la jefatura.",
@@ -212,7 +212,7 @@ export const NOMBRE_ESTADO: Record<EstadoPedido, string> = {
   solicitado: "Solicitado",
   confirmado: "Confirmado",
   sin_existencia: "Sin existencia",
-  falta_pedir: "Falta pedir el material",
+  falta_pedir: "Falta elegir el material",
   no_requiere: "No requiere",
   sin_contestar: "Sin contestar",
 };

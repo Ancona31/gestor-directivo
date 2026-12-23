@@ -30,7 +30,7 @@
   notas y material (pedir, cambiar, confirmar); muestra «Subida a la cola» y «Programada … por …»; y
   lleva a mover, volver a la cola, imprimir su hoja y el cierre (cualquiera del servicio).
 - El material: tarjeta en la ficha, estado en cada bloque y renglón, y «Falta material usado» en la barra
-  (`material-de-osteosintesis.md` §7 ter). «Pedir material» sale también en la cola cuando es lo que detiene; «Retirar de la cola», al tomar una
+  (`material-de-osteosintesis.md` §7 ter). «Elegir material» sale también en la cola cuando es lo que detiene; «Retirar de la cola», al tomar una
   de consulta externa.
 - Médicos de base y residentes ven; programan la jefatura y su suplente.
 

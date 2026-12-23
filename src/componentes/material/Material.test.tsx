@@ -42,8 +42,8 @@ describe("tarjeta de material", () => {
   });
   it("sin permiso de pedir es de solo lectura", () => {
     const sinPedir = { estado: "falta_pedir", solicitud_id: null, version: null, opciones: [] };
-    expect(tarjeta(sinPedir)).toMatch(/Pedir/);
-    expect(tarjeta(sinPedir, false)).not.toMatch(/>[^<]*Pedir material/);
+    expect(tarjeta(sinPedir)).toMatch(/Elegir material/);
+    expect(tarjeta(sinPedir, false)).not.toMatch(/>[^<]*Elegir material/);
   });
   it("quien no puede cambiarlo no ve el botón, y se le dice por qué", () => {
     expect(tarjeta({})).toContain('aria-label="Cambiar el pedido"');

@@ -641,7 +641,7 @@ cerrado con la lista de antes no se vuelve pendiente. Prueba: 1288 (§2 bis) y 9
 | Dónde | Qué quedó |
 |---|---|
 | Mi servicio, listas y bloques | `leerMiServicioSemana` y `leerColaMiServicio` pegan `materialPedido` con UN `leerEstados` cada una (la franja «En la colegiada» necesita además su `cirugia_id`). `marcaMaterial` en los bloques, `InsigniaMaterial` en la cola. |
-| Mi servicio, cola | `MaterialEnCola`: «Pedir material» (el panel directo), «No requiere», «Ver material». Va siempre en el mismo lugar del renglón para que «Material guardado» no se cierre al refrescar. |
+| Mi servicio, cola | `MaterialEnCola`: «Elegir material» (el panel directo), «No requiere», «Ver material». Va siempre en el mismo lugar del renglón para que «Material guardado» no se cierre al refrescar. |
 | Mi servicio, ficha | `MaterialFichaMs`: `MaterialDeFicha`, o `MaterialUsadoDe` si ya se operó. Piden y cambian jefe y suplente; los demás ven e imprimen el vale. |
 | Mi servicio, pendiente | `leerFaltaMaterialUsado` en `leerAvisosMs`: pastilla «Falta material usado» y campana del teléfono, para todos. |
 | Mesa | `MaterialEnRequisitos` dentro de `RequisitosCirugia`, solo en las del servicio de quien mira. Con `pedir`, la jefatura pide ahí lo que falte. Las de otro servicio, como siempre. |

@@ -133,7 +133,7 @@ excluye queda marcada «excluida» y un contrato vivo puede seguir usándola.
 - Pieza suelta que traen dos proveedores: va con el proveedor que ya está en esa opción.
 - Opción repartida entre dos proveedores: cada uno ve y confirma su parte; queda «Confirmado» cuando
   los dos confirmaron.
-- **Estados:** Sin pedir → Solicitado → Confirmado (dice qué opción si había varias) o Sin existencia.
+- **Estados:** Falta elegir el material → Solicitado → Confirmado (dice qué opción si había varias) o Sin existencia.
   Una pieza sin contrato se avisa y no detiene lo demás; si nadie trae nada, lo confirma jefatura.
 - **Lo que jefatura marca a mano** manda sobre lo anterior; una respuesta del proveedor posterior y
   contraria la quita. También caduca si cambia el día o el proveedor.
@@ -189,7 +189,7 @@ excluye queda marcada «excluida» y un contrato vivo puede seguir usándola.
 ## 7 ter. Dónde se ve en Quirófano
 
 - **Mi servicio:** cada bloque lleva una caja con su color (verde confirmado, naranja por confirmar o por
-  pedir, rojo sin existencia) y cada renglón de «Por programar», su estado. Desde ahí, «Pedir material» o
+  elegir, rojo sin existencia) y cada renglón de «Por programar», su estado. Desde ahí, «Elegir material» o
   «Ver material»; en la ficha, la tarjeta completa. Pide, cambia y confirma a mano la jefatura; médicos y
   residentes ven el pedido e imprimen la solicitud.
 - **Mesa de la colegiada:** «Material» entre los requisitos, leído del pedido, con «Ver pedido»; si falta, la
@@ -199,7 +199,7 @@ excluye queda marcada «excluida» y un contrato vivo puede seguir usándola.
   toque de más. Se pide al enviar y, al final, queda «Imprimir solicitud». Si algo
   falla, el paciente ya quedó en la cola y se reintenta con lo mismo que eligió; no se duplica. Ya enviada
   la solicitud, su material solo lo cambia la jefatura.
-- **Urgencia:** «Pedir material» en el formulario, solo si aplica; se pide al guardar. Al final queda
+- **Urgencia:** «Elegir material» en el formulario, solo si aplica; se pide al guardar. Al final queda
   «Imprimir solicitud» junto al paquete de urgencia, y el material, «Solicitado» sin pedir confirmación. Si el pedido falla, la urgencia ya quedó y se
   pide otra vez con lo mismo. En «Urgencias de la guardia», su estado y «Ver material»; mientras no se haya
   pedido, lo pide cualquiera del servicio; después lo cambia la jefatura.

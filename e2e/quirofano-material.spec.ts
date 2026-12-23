@@ -132,7 +132,7 @@ test("de pedir a volver a cerrar: proveedor, cambio de día, longitudes, anular"
 
   // 1. Se pide desde la ficha: el sistema entra completo y, ya guardado, se ofrece imprimir.
   await abrirFicha(page, e, "ana", e.dia(0));
-  await page.getByRole("button", { name: "Pedir material" }).click();
+  await page.getByRole("button", { name: "Elegir material" }).click();
   await expect(page.locator('[data-sistema="DHS"]').first()).toBeVisible();
   await foto(page, "01-panel-1440");
   await elegirSistema(page, "DHS", "Guardar material");
@@ -300,13 +300,13 @@ test("la cola: pedir en un toque, y el médico solo ve", async ({ page, browser 
   };
   await enCadaMedida(browser, page, "10-cola", abrir);
   await abrir(page, false);
-  await expect(fila(page)).toContainText("Falta pedir el material");
-  await fila(page).getByRole("button", { name: "Pedir material" }).click();
+  await expect(fila(page)).toContainText("Falta elegir el material");
+  await fila(page).getByRole("button", { name: "Elegir material" }).click();
   await elegirSistema(page, "DHS", "Guardar material");
   // «Material guardado» sigue abierto aunque el renglón ya cambió de estado.
   await cerrarGuardado(page);
   await expect(fila(page)).toContainText("Solicitado");
-  await expect(fila(page)).not.toContainText("Falta pedir el material");
+  await expect(fila(page)).not.toContainText("Falta elegir el material");
   expect(estadoDe(cx)).toBe("solicitado");
 
   // El médico de base: ve el pedido y su vale, sin cambiarlo.
@@ -373,7 +373,7 @@ test("la mesa: la jefatura pide ahí el material que falta, en computadora y en 
     const renglon = p.locator('[data-requisito="material"]');
     await expect(async () => {
       await chip.click({ timeout: 2000 });
-      await expect(renglon.getByRole("button", { name: "Pedir material" })).toBeVisible();
+      await expect(renglon.getByRole("button", { name: "Elegir material" })).toBeVisible();
     }).toPass({ timeout: 30_000 });
     await renglon.scrollIntoViewIfNeeded();
   };
@@ -389,7 +389,7 @@ test("la mesa: la jefatura pide ahí el material que falta, en computadora y en 
   await abrir(p);
   await p
     .locator('[data-requisito="material"]')
-    .getByRole("button", { name: "Pedir material" })
+    .getByRole("button", { name: "Elegir material" })
     .click();
   await elegirSistema(p, "DHS", "Guardar material");
   await cerrarGuardado(p);

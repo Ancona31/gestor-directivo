@@ -17,8 +17,8 @@ import {
 /**
  * «Programar» desde el censo y material al programar (QD; Ángel, 16-dic): el jefe toca «Programar»
  * en la pantalla del censo y el tablero de Quirófano abre con el paciente ya tomado («Toca un turno
- * para …»); en su ficha pide el material con el panel (sistema y vale) y programa. Un «Falta pedir el
- * material» (Piso contestó «Sí» y no hay vale) se destraba desde su renglón con «Pedir material», y el
+ * para …»); en su ficha pide el material con el panel (sistema y vale) y programa. Un «Falta elegir el
+ * material» (Piso contestó «Sí» y no hay vale) se destraba desde su renglón con «Elegir material», y el
  * pendiente de Piso pasa a «Material solicitado». Datos ficticios; no depende del día ni de la hora.
  */
 test.skip(!haySupabase, motivoSinSupabase);
@@ -152,7 +152,7 @@ test("jefe con su cuenta, listo con recomendaciones: desde el censo «Programar�
   await expect.poll(() => estado(e.pa)).toBe("programado");
   // El material se pide desde su ficha.
   await page.locator("[data-ms-chip]").first().click();
-  await page.getByRole("dialog").getByRole("button", { name: "Pedir material" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Elegir material" }).click();
   await elegirSistema(page, "DHS", "Guardar material");
   await cerrarGuardado(page);
   await expect.poll(() => material(e.pa)).toBe("DHS|solicitado|true");
@@ -161,7 +161,7 @@ test("jefe con su cuenta, listo con recomendaciones: desde el censo «Programar�
   // 3. Detenido por material: llega desde la dirección, se abre «Por programar» y dice por qué.
   await page.goto(`/quirofano?programar=${e.pb}`);
   const fila = filaDeCola(page, e.pb);
-  await expect(fila).toContainText("Falta pedir el material", { timeout: 30_000 });
+  await expect(fila).toContainText("Falta elegir el material", { timeout: 30_000 });
   const renglon = page.locator(".ms-qi-caja").filter({ has: fila });
   await renglon.locator("[data-ms-pedir-material]").click();
   await elegirSistema(page, "DCS", "Guardar material");
@@ -172,7 +172,7 @@ test("jefe con su cuenta, listo con recomendaciones: desde el censo «Programar�
              where estancia_id = '${uuid(e.pb)}' and tipo = 'material_osteosintesis'`),
     )
     .toMatch(/^resuelto\|Material solicitado · vale M-\d{6}$/);
-  await expect(fila).not.toContainText("Falta pedir el material");
+  await expect(fila).not.toContainText("Falta elegir el material");
   await fila.click();
   await expect(banda).toContainText(e.b);
   await tocarLibre(page);

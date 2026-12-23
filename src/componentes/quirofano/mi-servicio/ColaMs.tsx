@@ -254,7 +254,7 @@ function RenglonCola({ item: i }: { item: ItemColaMs }) {
             .filter(Boolean)
             .join(" · ")
         : "";
-  // «Falta pedir el material» ya lo dice en rojo lo que la detiene; «No requiere» no lleva nada.
+  // «Falta elegir el material» ya lo dice en rojo lo que la detiene; «No requiere» no lleva nada.
   const mat = i.materialPedido;
   const insignia =
     mat && mat.estado !== "no_requiere" && mat.estado !== "falta_pedir" ? mat : undefined;

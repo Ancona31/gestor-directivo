@@ -77,7 +77,7 @@ export function MaterialEnCola({
             onClick={() => void pedir()}
             data-ms-pedir-material=""
           >
-            Pedir material
+            Elegir material
           </Boton>
           {estado === "sin_contestar" && "estanciaId" in destino ? (
             <Boton

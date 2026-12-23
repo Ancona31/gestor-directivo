@@ -590,7 +590,7 @@ export function FormularioSolicitud({
                     onClick={() => setPidiendo(true)}
                     data-pedir-material=""
                   >
-                    Pedir material
+                    Elegir material
                   </Boton>
                 </>
               )}

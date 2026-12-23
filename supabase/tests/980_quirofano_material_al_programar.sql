@@ -6,7 +6,7 @@
 -- 2. Residente y médico de base no piden; el jefe pide desde Quirófano: «Sí» en la estancia, solicitud
 --    viva «Solicitado» con su nombre; idempotente por clave; pedir otra vez cambia el nombre (sin
 --    duplicar); fn_programar deja pasar y liga la solicitud a la cirugía.
--- 3. «Sí» de Piso sin vale (detenido «Falta pedir el material»): el suplente lo pide desde Quirófano;
+-- 3. «Sí» de Piso sin vale (detenido «Falta elegir el material»): el suplente lo pide desde Quirófano;
 --    el pendiente queda «Material solicitado», deja de estar detenido y se programa.
 -- 4. La vecina no ve ni toca nada de A (ni A de B) con ids reales.
 -- Ninguna prueba depende de la hora del día: las fechas salen de app.hoy_de_la_unidad y son futuras.
@@ -216,7 +216,7 @@ begin
   x := pg_temp.en_cola(pg_temp.k('p2'));
   assert x -> 'material_respuesta' = 'false'::jsonb and x -> 'material' = 'null'::jsonb, x::text;
   x := pg_temp.en_cola(pg_temp.k('p3'));
-  assert x -> 'material_respuesta' = 'true'::jsonb and x -> 'detenido' ->> 'titulo' = 'Falta pedir el material'
+  assert x -> 'material_respuesta' = 'true'::jsonb and x -> 'detenido' ->> 'titulo' = 'Falta elegir el material'
          and (x -> 'detenido' ->> 'por_material')::boolean, x::text;
 end $$;
 
@@ -284,7 +284,7 @@ declare
 begin
   perform pg_temp.cuenta(pg_temp.u('f1'));
   assert pg_temp.error_de(format($q$select app.fn_programar(null, %L, %L, %L, 60)$q$,
-           pg_temp.k('p3'), pg_temp.k('s1'), pg_temp.t('a1', d, 480))) = 'P0001: Falta pedir el material';
+           pg_temp.k('p3'), pg_temp.k('s1'), pg_temp.t('a1', d, 480))) = 'P0001: Falta elegir el material';
   perform pg_temp.cuenta(pg_temp.u('f4'));
   r := app.fn_pedir_material_simple(pg_temp.k('p3'), 'Placa bloqueada 3.5', pg_temp.u('93'));
   assert r ->> 'nombre' = 'Placa bloqueada 3.5', r::text;

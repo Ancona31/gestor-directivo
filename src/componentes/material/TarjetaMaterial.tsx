@@ -141,7 +141,7 @@ export function TarjetaMaterial({
                     No requiere
                   </Boton>
                 ) : p.estado === "falta_pedir" && p.abierto && alNoRequerir ? (
-                  // Se contestó «Sí» por error: la salida, sin competir con «Pedir material».
+                  // Se contestó «Sí» por error: la salida, sin competir con «Elegir material».
                   <button type="button" className="mto-plano" onClick={alNoRequerir}>
                     No requiere
                   </button>
@@ -152,7 +152,7 @@ export function TarjetaMaterial({
                     variante={p.estado === "no_requiere" || p.enTexto ? "gris" : "primario"}
                     onClick={pedir}
                   >
-                    {p.enTexto ? "Completar pedido" : "Pedir material"}
+                    {p.enTexto ? "Completar pedido" : "Elegir material"}
                   </Boton>
                 ) : null}
               </>

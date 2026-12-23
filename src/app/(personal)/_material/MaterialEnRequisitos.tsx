@@ -30,7 +30,7 @@ export function MaterialEnRequisitos({
   respaldo: ReactNode;
   /** Sin esto solo se lee. */
   pedir?: PedirEnRequisitos;
-  /** La ayuda del renglón (con «Pedir material» no cabe en el teléfono, y sobra). */
+  /** La ayuda del renglón (con «Elegir material» no cabe en el teléfono, y sobra). */
   children?: ReactNode;
 }) {
   const { pedido, releer } = usePedido(destino, marca);
@@ -65,7 +65,7 @@ export function MaterialEnRequisitos({
           tamano="compacto"
           onClick={() => setPidiendo(true)}
         >
-          Pedir material
+          Elegir material
         </Boton>
       ) : null}
       {alCambiar && pedido.esJefe ? (
