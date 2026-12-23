@@ -38,7 +38,11 @@ export async function pedirMaterial(
 ) {
   return conCaptura((c) => pedido.pedirMaterial(c, destino, carga, version, clave));
 }
-/** «No requiere», cuando nadie ha contestado (la misma respuesta de Piso, 0968). */
+/** El vale salió a imprimir. No refresca: la hoja del vale sigue abierta. */
+export async function marcarValeImpreso(destino: DestinoMaterial) {
+  return conCaptura((c) => pedido.marcarValeImpreso(c, destino));
+}
+/** «No requiere», mientras no haya pedido (la respuesta de Piso, 0968, y su pendiente). */
 export async function noRequiereMaterial(estanciaId: string) {
   return conCaptura((c) => pedido.noRequiere(c, estanciaId));
 }

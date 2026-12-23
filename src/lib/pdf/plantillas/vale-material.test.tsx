@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { valeDe } from "@/lib/material/pedido";
+import { folioDeVale, valeDe } from "@/lib/material/pedido";
 import { renderizarPDF } from "../renderizar";
 import { IDENTIDAD_DEMO, PIE_DEMO } from "./formatos/demo";
-import { folioDeVale, PlantillaValeMaterial } from "./vale-material";
+import { PlantillaValeMaterial } from "./vale-material";
 
 const vale = (piezas: number) => {
   const v = valeDe({
@@ -37,7 +37,7 @@ const hojas = (pdf: Buffer) => (pdf.toString("latin1").match(/\/Type \/Page\b/g)
 
 describe("vale de material", () => {
   it("tres opciones normales caben en una hoja; un pedido enorme sigue en otra", async () => {
-    expect(folioDeVale(128)).toBe("000128");
+    expect(folioDeVale(128)).toBe("M-000128");
     expect(hojas(await renderizarPDF(vale(6)))).toBe(1);
     expect(hojas(await renderizarPDF(vale(40)))).toBeGreaterThan(1);
   });

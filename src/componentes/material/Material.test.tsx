@@ -40,9 +40,27 @@ describe("tarjeta de material", () => {
     expect(tarjeta({ es_jefe: false })).not.toMatch(/a mano/);
   });
   it("sin permiso de pedir es de solo lectura", () => {
-    const sinPedir = { estado: "sin_pedir", solicitud_id: null, version: null, opciones: [] };
+    const sinPedir = { estado: "falta_pedir", solicitud_id: null, version: null, opciones: [] };
     expect(tarjeta(sinPedir)).toMatch(/Pedir/);
     expect(tarjeta(sinPedir, false)).not.toMatch(/>[^<]*Pedir material/);
+  });
+  it("«No requiere» sale mientras no haya pedido, también tras decir «Sí» por error", () => {
+    const ver = (estado: string, extra: object = {}) =>
+      renderToStaticMarkup(
+        <TarjetaMaterial
+          pedido={pedidoDe({ estado, abierto: true, opciones: [], ...extra })}
+          paciente="Ana Prueba"
+          alPedir={nada}
+          alNoRequerir={nada}
+        />,
+      );
+    expect(ver("sin_contestar")).toMatch(/<button[^>]*>.*No requiere/);
+    expect(ver("falta_pedir")).toMatch(/class="mto-plano"[^>]*>No requiere/);
+    expect(ver("falta_pedir", { abierto: false })).not.toContain("No requiere");
+    expect(ver("solicitado", { en_texto: true, nombre: "Vale de Piso" })).not.toContain(
+      "No requiere",
+    );
+    expect(ver("solicitado", { ...base })).not.toContain("No requiere");
   });
   it("cada vale es de su cirugía o de su estancia", () => {
     expect(rutaDelVale({ cirugiaId: "a" })).toBe("/api/material/vale?cirugia=a");

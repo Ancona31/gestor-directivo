@@ -69,12 +69,11 @@ import {
   subirArchivoDePunto,
   type ArchivoElegido,
 } from "./archivos";
-import { HojaImprimirPDF } from "@/componentes/impresion/HojaImprimirPDF";
-import { PanelPedirMaterial, rutaDelVale } from "@/componentes/material";
+import { PanelPedirMaterial, rutaDelVale, ValeDeMaterial } from "@/componentes/material";
 import { claveDeEnvio, SIN_CONEXION } from "@/componentes/material/fuentes";
 import { cargaDePedido, type PedidoBorrador } from "@/lib/material/pedido";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
-import { pedirMaterialDeSolicitud } from "../../_material/acciones";
+import { marcarValeImpreso, pedirMaterialDeSolicitud } from "../../_material/acciones";
 import { fuentesDePedir } from "../../_material/fuentes";
 import { Eleccion } from "./Eleccion";
 import { PuntoTelefono } from "./PuntoTelefono";
@@ -252,6 +251,7 @@ export function FormularioSolicitud({
   }
 
   if (enviada) {
+    const vale = enviada.material && "cirugiaId" in enviada.material ? enviada.material : null;
     return (
       <div className="flex flex-col gap-5 pb-10" data-solicitud-enviada="">
         <Aviso
@@ -295,16 +295,11 @@ export function FormularioSolicitud({
           </Aviso>
         ) : null}
         <div className="flex flex-wrap gap-3">
-          {enviada.material && "cirugiaId" in enviada.material ? (
-            <HojaImprimirPDF
-              ruta={rutaDelVale(enviada.material)}
-              titulo="Vale de material"
-              descripcion={`${enviada.paciente}. Uno por paciente, con sus opciones en orden.`}
-              orientacion="vertical"
-              sujeto="El vale"
-              tituloVista="Vale de material"
-              archivo="vale-material.pdf"
-              errorGenerico="No se pudo generar el vale. Vuelve a intentarlo."
+          {vale ? (
+            <ValeDeMaterial
+              ruta={rutaDelVale(vale)}
+              paciente={enviada.paciente}
+              alImprimir={() => void marcarValeImpreso(vale).catch(() => undefined)}
               disparador={
                 <Boton variante="gris" icono="imprimir" data-ver-vale="">
                   Ver el vale

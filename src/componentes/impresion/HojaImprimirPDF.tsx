@@ -44,6 +44,8 @@ export interface PropsHojaImprimirPDF {
   /** Atributos de datos para las pruebas: el botón «Imprimir» y la vista previa. */
   datosBoton?: Record<`data-${string}`, string>;
   datosVista?: Record<`data-${string}`, string>;
+  /** La hoja salió: se compartió o se abrió el diálogo de impresión (0540). */
+  alImprimir?: () => void;
   /** Se llama al cerrar la hoja (p. ej. para volver a leer «Última impresión»). */
   alCerrar?: () => void;
 }
@@ -71,6 +73,7 @@ export function HojaImprimirPDF({
   imprimirAlAbrir = false,
   datosBoton,
   datosVista,
+  alImprimir,
   alCerrar,
 }: PropsHojaImprimirPDF) {
   const [abierto, setAbierto] = useState(false);
@@ -193,7 +196,7 @@ export function HojaImprimirPDF({
       }
       setEntrega(null);
       const r = await compartir(pdf, nombre);
-      if (r === "compartido") return;
+      if (r === "compartido") return alImprimir?.();
       setEntrega(
         r === "cancelado"
           ? { mensaje: "No se compartió. Toca «Imprimir» cuando quieras.", tono: "info" }
@@ -209,6 +212,7 @@ export function HojaImprimirPDF({
     setEntrega(null);
     try {
       const r = await imprimirHojas(await hojasDe(blob));
+      if (r === "abierto") alImprimir?.();
       setEntrega(
         r === "abierto"
           ? {

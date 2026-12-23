@@ -171,7 +171,7 @@ test("jefe con su cuenta, listo con recomendaciones: desde el censo «Programar�
       psql(`select estado || '|' || coalesce(cierre_nota, '') from public.pendientes
              where estancia_id = '${uuid(e.pb)}' and tipo = 'material_osteosintesis'`),
     )
-    .toBe("resuelto|Material solicitado");
+    .toMatch(/^resuelto\|Material solicitado · vale M-\d{6}$/);
   await expect(fila).not.toContainText("Falta pedir el material");
   await fila.click();
   await expect(banda).toContainText(e.b);
