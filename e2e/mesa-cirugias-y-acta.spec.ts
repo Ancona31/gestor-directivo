@@ -281,26 +281,36 @@ test("el acta termina en firmas y lleva el anexo semanal; una de antes abre igua
          where unidad_id = '${e.unidadId}' and rango @> '${e.lunes}'::date`);
   await entrarJefe(page, e.j);
   await page.goto(`/quirofano/colegiada?semana=${e.lunes}`);
-  await page.locator('.mesa-pasos button[aria-label^="Paso 5:"]').click();
-  await page.getByRole("button", { name: "Ver acta y cerrar" }).click();
+  const verActa = async () => {
+    await page.locator('.mesa-pasos button[aria-label^="Paso 5:"]').click();
+    await page.getByRole("button", { name: "Ver acta y cerrar" }).click();
+  };
   const acta = page.locator("[data-vista-acta][data-acta-version='2']");
-  await expect(acta).toBeVisible({ timeout: 30_000 });
   const anexo = acta.locator("[data-anexo-semanal]");
-  await anexo.locator("summary").first().click();
+  for (const t of GRANDES) {
+    // Cada tamaño se abre de nuevo: al cambiar el ancho el panel de la mesa se vuelve a montar.
+    await page.setViewportSize({ width: t.width, height: t.height });
+    await page.goto(`/quirofano/colegiada?semana=${e.lunes}`);
+    await verActa();
+    await expect(acta).toBeVisible({ timeout: 30_000 });
+    await revisar(page, "acta", [t]);
+    await anexo.locator("summary").first().click();
+    await anexo.scrollIntoViewIfNeeded();
+    await revisar(page, "acta-anexo", [t]);
+    await expect(acta).toBeVisible();
+  }
   await expect(anexo).toContainText("S.E.M. 46 a");
   await expect(anexo).toContainText("Dr. Maximiliano Fernández de la Concepción");
   await expect(anexo).toContainText("turno completo");
   await expect(acta).not.toContainText("Silvia Ek");
-  await revisar(page, "acta-antes", GRANDES);
   // En el teléfono, desde «Por autorizar».
   await page.setViewportSize({ width: 390, height: 844 });
   await page.locator("[data-pestana='piden']").click();
   await page.getByRole("button", { name: "Ver acta y cerrar" }).click();
   await anexo.locator("summary").first().click();
-  await revisar(page, "acta-antes", [TAMANOS[0]]);
+  await revisar(page, "acta-anexo", [TAMANOS[0]]);
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.locator('.mesa-pasos button[aria-label^="Paso 5:"]').click();
-  await page.getByRole("button", { name: "Ver acta y cerrar" }).click();
+  await verActa();
   await page.getByRole("button", { name: "Cerrar y generar el acta" }).click();
   await expect(page.getByRole("button", { name: "Imprimir acta" })).toBeVisible({
     timeout: 30_000,
@@ -344,10 +354,10 @@ test("el acta termina en firmas y lleva el anexo semanal; una de antes abre igua
   expect(tv).not.toContain("Anexo semanal");
   expect(tv).not.toContain("Cirujano sin asignar");
   await page.goto(`/quirofano/colegiada?semana=${vieja}`);
-  const verActa = page.locator("[data-ver-acta]");
-  if (!(await verActa.isVisible()))
+  const verGuardada = page.locator("[data-ver-acta]");
+  if (!(await verGuardada.isVisible()))
     await page.locator("[data-mesa-fijar], .mesa-tira button").first().click();
-  await verActa.click();
+  await verGuardada.click();
   await expect(page.locator("[data-vista-acta]")).toContainText("La semana como quedó");
   await expect(page.locator("[data-acta-version]")).toHaveCount(0);
 });

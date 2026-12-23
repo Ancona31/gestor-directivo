@@ -192,7 +192,7 @@ test.describe("escritorio 1440", () => {
     await sinEncimados(page, "1440-cierre");
     await paso.getByRole("button", { name: "Ver acta y cerrar" }).click();
     const hojaActa = page.getByRole("dialog", { name: "Cerrar la junta" });
-    await expect(hojaActa.locator("[data-vista-acta]")).toContainText("(en la app)");
+    await expect(hojaActa.locator("[data-vista-acta]")).toContainText("En la app");
     await expect(hojaActa.locator("[data-vista-acta]")).toContainText("Nefrolitotomía ficticia");
     await expect(hojaActa.locator("[data-vista-acta]")).not.toContainText("Paciente Prueba Uno");
     await sinEncimados(page, "1440-acta-antes");

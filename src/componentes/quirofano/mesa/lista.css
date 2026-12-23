@@ -122,8 +122,8 @@
   margin-bottom: 10px;
 }
 .mesa-lista-fil label {
-  flex: 1 1 auto;
-  min-width: 128px;
+  flex: 0 1 auto;
+  min-width: 146px;
   max-width: 100%;
 }
 .mesa-lista-fil label > span,
@@ -328,8 +328,7 @@
     display: none;
   }
   .mesa-lista-fil {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    display: flex;
   }
   .mesa-lista-sem {
     order: 0;
@@ -349,9 +348,6 @@
 }
 /* Laptop y proyector: la tabla completa. */
 @container mesa-lista (min-width: 1000px) {
-  .mesa-lista-fil {
-    display: flex;
-  }
   .mesa-lista-f,
   .mesa-lista-cols {
     grid-template: "q c p m o e" / 126px minmax(0, 1fr) 178px 160px 104px 124px;
