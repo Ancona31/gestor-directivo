@@ -209,13 +209,15 @@ Aprobada por Ángel sobre la maqueta «Programación oficial» (22-dic). Pantall
   Argus se completa ahí mismo.
 - **Copia y versiones.** Al liberar se guarda una copia inmutable de cada día: contenido, versión,
   hora y quién. Los cambios se detectan comparando contra esa copia: sala, turno, hora, servicio,
-  cirujano, diagnóstico, procedimiento, procedencia y datos del paciente (la edad no), también en
-  salas propias. «Sacar versión 2» es solo del día que cambió y marca cada cambio con marco grueso y
+  cirujano, diagnóstico, procedimiento y datos del paciente (la edad no), también en salas propias. «Sacar versión 2» es solo del día que cambió y marca cada cambio con marco grueso y
   franja negra: «CAMBIÓ» (antes y ahora), «NUEVA» o «YA NO VA» (tachada). Reimprimir una versión saca
   lo mismo.
 - **Anestesiólogo**: opcional, por sala y turno, ajustable en una sola cirugía, con los nombres ya
   usados o escribiendo otro, antes o después de liberar. No crea versión: sale en la siguiente
   impresión. Una versión ya sustituida se reimprime con los que tenía.
+- **Cama o externo** (23-dic): cambiar de cama, o pasar de externo a cama o al revés, no cuenta como
+  cambio ni pide versión; la actual sale en la siguiente impresión, como el anestesiólogo. Una versión
+  ya sustituida se reimprime con la que tenía.
 - **Imprimir**: un día, la jornada acumulada o la semana; cada día en hoja nueva; lo no liberado dice
   «BORRADOR».
 - **La hoja**: carta horizontal, nada bajo 8 pt, encabezado y columnas en cada hoja, «Hoja 1 de 3», una

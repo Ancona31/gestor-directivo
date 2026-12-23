@@ -407,6 +407,13 @@ begin
   perform app.fn_mesa_poner_anestesiologo(pg_temp.d(1), pg_temp.k('s2'), 'vespertino', null, 'Dra. Ana Ficticia');
   assert pg_temp.dia(1) -> 'cambios' = '[]'::jsonb;
   assert pg_temp.fila(pg_temp.papel(1) -> 'filas', 'Externa Ficticia Uno') ->> 'anestesiologo' = 'Dra. Ana Ficticia';
+  -- La cama tampoco (ni pasar de cama a externo o al revés): sale en la siguiente impresión.
+  perform app.fn_mesa_poner_procedencia(pg_temp.k('q1'), 'Externo');
+  perform app.fn_mesa_poner_procedencia(pg_temp.k('q2'), 'Cama 115');
+  assert pg_temp.dia(1) -> 'cambios' = '[]'::jsonb;
+  assert not (app.fn_mesa_version_oficial(pg_temp.d(1), 1) ->> 'nueva')::boolean;
+  assert pg_temp.fila(pg_temp.papel(1) -> 'filas', 'Paciente p1') ->> 'procedencia' = 'Externo';
+  assert pg_temp.fila(pg_temp.papel(1) -> 'filas', 'Paciente p2') ->> 'procedencia' = 'Cama 115';
 end $$;
 
 -- ── 5. Cambios contra la copia y versión 2 ──────────────────────────────────────────────────────
@@ -456,7 +463,9 @@ begin
   assert pg_temp.fila(r -> 'filas', 'Externa Ficticia Uno') -> 'marca' = '{"tipo": "quitada"}'::jsonb;
   assert pg_temp.fila(r -> 'filas', 'Paciente p3') ->> 'propiaDe' = 'GyO', 'salas propias incluidas';
   perform app.fn_mesa_poner_anestesiologo(pg_temp.d(1), pg_temp.k('s1'), 'matutino', null, 'Dr. Otro Ficticio');
-  assert pg_temp.papel(1, 1) = v1, 'la versión 1 sale exactamente igual, también con sus anestesiólogos';
+  perform app.fn_mesa_poner_procedencia(pg_temp.k('q1'), 'Cama 402');
+  assert pg_temp.papel(1, 1) = v1, 'la versión 1 sale exactamente igual, también con sus anestesiólogos y sus camas';
+  assert pg_temp.fila(pg_temp.papel(1) -> 'filas', 'Paciente p1') ->> 'procedencia' = 'Cama 402', 'la vigente, con la cama de ahora';
   assert pg_temp.fila(pg_temp.papel(1) -> 'filas', 'Paciente p1') ->> 'anestesiologo' = 'Dr. Otro Ficticio';
   assert pg_temp.dia(1) -> 'cambios' = '[]'::jsonb;
   assert pg_temp.error_de(format('select pg_temp.papel(1, 9)')) = 'P0002: Esa versión no existe';
@@ -483,6 +492,54 @@ begin
   assert (pg_temp.copia(5, 1)).contenido ->> 'acumulada' = 'true' and (pg_temp.copia(8, 1)).contenido ->> 'acumulada' = 'false';
   assert (pg_temp.copia(6, 1)).contenido -> 'filas' = '[]'::jsonb, 'un día vacío también se libera';
 end $$;
+-- ── 6b. Liberar publica el día de todos, también del que no tenía cirugías ──────────────────────
+reset role;
+do $$
+declare
+  r jsonb;
+begin
+  assert pg_temp.publicadas(pg_temp.u('b1'), 8) = 0, 'sin cirugías, sin publicación vacía';
+  -- La primera cirugía de Ortopedia llega al martes ya liberado.
+  insert into public.pacientes (id, unidad_id, servicio_id, nss, agregado, nombre_completo) values
+    (pg_temp.u('72'), pg_temp.u('a1'), pg_temp.u('b1'), app.normalizar_nss('9800125314'), '1M1990OR', 'Primera Ficticia');
+  insert into public.cirugias (id, unidad_id, servicio_id, paciente_id, origen, procedimiento_planeado_cie9)
+  values (pg_temp.u('d1'), pg_temp.u('a1'), pg_temp.u('b1'), pg_temp.u('72'), 'externa', '55.04');
+  insert into public.programaciones_quirofano (unidad_id, servicio_id, servicio_hospital_id, sala_id, fecha, turno, inicio, fin,
+                                               cirugia_id, estado)
+  values (pg_temp.u('a1'), pg_temp.u('b1'), pg_temp.sh('a1', 'TyO'), pg_temp.k('s2'), pg_temp.d(8), 'matutino',
+          app.instante_en_unidad(pg_temp.u('a1'), pg_temp.d(8), 480), app.instante_en_unidad(pg_temp.u('a1'), pg_temp.d(8), 540),
+          pg_temp.u('d1'), 'programada');
+  assert (select x.version = 1 and x.contenido -> 'cirugias' = '[]'::jsonb and x.publicada_en = (pg_temp.copia(8, 1)).liberada_en
+            from public.publicaciones_dia x where x.servicio_id = pg_temp.u('b1') and x.fecha = pg_temp.d(8));
+  assert (select p.cambio_tras_publicar_en is not null from public.programaciones_quirofano p where p.cirugia_id = pg_temp.u('d1'));
+  assert pg_temp.publicadas(pg_temp.u('b3'), 8) = 0 and pg_temp.publicadas(pg_temp.u('b2'), 8) = 0, 'a los demás no los toca';
+  -- En un día sin liberar, la primera no publica nada.
+  perform set_config('app.mesa_escribe', '1', true);
+  update public.programaciones_quirofano set liberada_en = now(), liberada_motivo = 'desprogramada' where cirugia_id = pg_temp.u('d1');
+  insert into public.programaciones_quirofano (unidad_id, servicio_id, servicio_hospital_id, sala_id, fecha, turno, inicio, fin,
+                                               cirugia_id, estado)
+  values (pg_temp.u('a1'), pg_temp.u('b1'), pg_temp.sh('a1', 'TyO'), pg_temp.k('s2'), pg_temp.d(9), 'matutino',
+          app.instante_en_unidad(pg_temp.u('a1'), pg_temp.d(9), 480), app.instante_en_unidad(pg_temp.u('a1'), pg_temp.d(9), 540),
+          pg_temp.u('d1'), 'programada');
+  assert pg_temp.publicadas(pg_temp.u('b1'), 9) = 0;
+  -- Y si se mueve a uno liberado, también nace.
+  update public.programaciones_quirofano set fecha = pg_temp.d(7), inicio = inicio - interval '2 days', fin = fin - interval '2 days'
+   where cirugia_id = pg_temp.u('d1') and liberada_en is null;
+  perform set_config('app.mesa_escribe', '', true);
+  assert pg_temp.publicadas(pg_temp.u('b1'), 7) = 1 and pg_temp.publicadas(pg_temp.u('b1'), 9) = 0;
+end $$;
+set local role authenticated;
+do $$
+declare
+  r jsonb;
+begin
+  -- Su jefe lo ve publicado, y su cirugía como agregada después.
+  perform pg_temp.cuenta(pg_temp.u('f1'));
+  r := app.publicaciones_rango(pg_temp.d(5), pg_temp.d(8)) -> 'dias';
+  assert r -> pg_temp.d(7)::text ->> 'version' = '1' and r -> pg_temp.d(7)::text -> 'cambios' -> 0 ->> 'tipo' = 'nueva', r::text;
+  assert not r ? pg_temp.d(5)::text, 'los días sin cirugías no llenan su lectura';
+end $$;
+
 -- ── 7. La vecina, la tabla y sus candados ───────────────────────────────────────────────────────
 do $$
 begin

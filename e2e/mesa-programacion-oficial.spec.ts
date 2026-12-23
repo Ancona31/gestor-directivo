@@ -4,6 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { colisiones } from "./apoyo/colisiones";
 import { textoDePdf } from "./apoyo/impresion";
 import {
+  clienteDePruebas,
   haySupabase,
   ipDePrueba,
   motivoSinSupabase,
@@ -281,6 +282,17 @@ test.describe("programación oficial (1366)", () => {
     ])
       expect(v1).toContain(x);
 
+    // Cambia la cama: no es un cambio ni pide versión, y sale en la siguiente impresión.
+    psql(`update public.colegiada_pendientes set procedencia = 'Cama 305' where programacion_id = '${e.q1}';
+          update public.cirugias_otros_servicios o set procedencia = 'Cama 305'
+            from public.programaciones_quirofano p where p.id = '${e.q1}' and o.id = p.cirugia_otro_id`);
+    await page.reload();
+    await expect(po).toContainText("Cama 305");
+    await expect(po.locator("[data-ver-cambios]")).toHaveCount(0);
+    await expect(po.locator("[data-imprimir='liberada']:visible")).toBeVisible();
+    const v1ConCama = await pdfDe(page, `dias=${martes}&version=1`);
+    expect(v1ConCama).toContain("Cama 305");
+
     // Cambian el cirujano y el diagnóstico: se detecta contra la copia, y la 1 no se altera.
     psql(`update public.cirugias_otros_servicios o
              set cirujano_nombre = 'Dra. Nueva Ficticia', diagnostico_texto = 'Litiasis coraliforme ficticia'
@@ -300,7 +312,7 @@ test.describe("programación oficial (1366)", () => {
     const v2 = await pdfDe(page, `dias=${martes}`, "version-2");
     for (const x of ["Versión 2", "CAMBIÓ", "Dra. Nueva Ficticia", "1 cambio contra la versión 1"])
       expect(v2).toContain(x);
-    expect(await pdfDe(page, `dias=${martes}&version=1`)).toBe(v1);
+    expect(await pdfDe(page, `dias=${martes}&version=1`)).toBe(v1ConCama);
     await cerrarHoja(page);
     await po.locator("[data-version-oficial='2']").click();
     await expect(page.getByRole("dialog")).toContainText("Versión 1");
@@ -348,4 +360,59 @@ test.describe("viernes con lunes festivo (390)", () => {
     });
     await sinEncimados(page, "10-imprimir-semana");
   });
+});
+
+test("el moderador sin jefatura llega desde su mesa, libera y vuelve a ella", async ({
+  page,
+  browser,
+}) => {
+  const j = await sembrarJefatura();
+  await entrarJefe(page, j);
+  const e = await escena(page, j);
+  son(e, 0, "14:05");
+  // Médico de base con cuenta, nombrado moderador (no es jefe).
+  const correo = `moderador-${randomUUID().slice(0, 8)}@ejemplo.test`;
+  const contrasena = `Prueba-${randomUUID().slice(0, 12)}`;
+  const { data, error } = await clienteDePruebas().auth.admin.createUser({
+    email: correo,
+    password: contrasena,
+    email_confirm: true,
+  });
+  if (error || !data.user) throw new Error(`cuenta del moderador: ${error?.message}`);
+  const medico = id(
+    psql(`select id from public.personal
+           where servicio_id = '${id(j.servicioId)}' and nombre_completo = '${j.medicos[0]}'`),
+  );
+  psql(`update public.personal set auth_user_id = '${id(data.user.id)}' where id = '${medico}';
+        insert into public.moderadores_colegiada (unidad_id, servicio_id, personal_id, personal_servicio_id)
+        values ('${e.u}', '${j.servicioId}', '${medico}', '${j.servicioId}')`);
+  const ctx = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+  });
+  const pm = await ctx.newPage();
+  await pm.goto("/entrar");
+  await pm.getByLabel("Correo").fill(correo);
+  await pm.getByLabel("Contraseña").fill(contrasena);
+  await pm.getByRole("button", { name: "Entrar" }).click();
+  await expect(pm).toHaveURL(/\/colegiada$/);
+  // Desde el aviso de su mesa…
+  await pm.goto(`/colegiada/tablero?semana=${e.lunes}`);
+  await pm.locator("[data-aviso-oficial]").getByRole("link").click();
+  await expect(pm).toHaveURL(/\/colegiada\/tablero\/oficial\?dia=/);
+  const po = pm.locator("[data-programacion-oficial]");
+  await expect(po).toHaveAttribute("data-programacion-oficial", dia(e, 1));
+  await sinEncimados(pm, "11-sin-jefatura");
+  await po.locator("[data-liberar]:visible").click();
+  await expect(pm.locator("[data-papel-oficial] [data-hojas-previa]")).toBeVisible({
+    timeout: 30_000,
+  });
+  expect(versiones(e)).toBe("1:1");
+  await cerrarHoja(pm);
+  // …y directo por su dirección; «Mesa» vuelve a la suya.
+  await pm.goto("/colegiada/tablero/oficial");
+  await expect(po.locator("[data-version-oficial='1']")).toBeVisible();
+  await po.getByRole("link", { name: "Mesa" }).click();
+  await expect(pm).toHaveURL(/\/colegiada\/tablero$/);
+  await ctx.close();
 });

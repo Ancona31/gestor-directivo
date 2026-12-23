@@ -90,7 +90,7 @@ export function ProgramacionOficial({
   const total = s.ambito.reduce((n, d) => n + d.filas.length, 0);
   const huella = JSON.stringify([
     dia.versiones[0]?.version ?? 0,
-    dia.filas.map((x) => (dia.versiones.length ? x.anestesiologo : x)),
+    dia.filas.map((x) => (dia.versiones.length ? [x.anestesiologo, x.procedencia] : x)),
   ]);
 
   // A las 14:00 el botón cambia solo.

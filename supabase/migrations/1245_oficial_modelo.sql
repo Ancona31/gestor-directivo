@@ -24,7 +24,8 @@ create table public.mesa_liberaciones (
   -- Día quirúrgico (zona de la unidad).
   fecha date not null,
   version integer not null check (version >= 1),
-  -- {hospital, festivo, acumulada, por, cambios, filas: [...]}: todo lo que lleva la hoja.
+  -- {hospital, festivo, acumulada, por, cambios, filas: [...]}: todo lo que lleva la hoja. Desde la 2,
+  -- además `procedencias` {clave: «Cama 218»}: las que tenía la versión anterior al sustituirla.
   contenido jsonb not null check (jsonb_typeof(contenido -> 'filas') = 'array'),
   -- El moderador puede ser de otro servicio: la función valida su unidad.
   liberada_por uuid not null references public.personal (id),
@@ -313,7 +314,8 @@ revoke all on function app.mesa_anestesiologo_de(uuid, date, uuid, public.turno_
 -- le autoricen un movimiento sigue en su lugar de antes. Sin urgencias: tienen su propio camino y no
 -- son parte de la programación. Diagnóstico y procedimiento: código y complemento, nunca el nombre
 -- del catálogo. `faltan` dice lo que va en blanco. `clave` sigue a la cirugía aunque se quite de la
--- mesa y se vuelva a poner.
+-- mesa y se vuelva a poner. Los textos se ordenan con intercalación fija (`collate "C"`): igual en
+-- cualquier base.
 create or replace function app.oficial_filas(p_unidad uuid, p_fecha date) returns jsonb
 language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
   with lugar as (
@@ -381,7 +383,7 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
              case when d.px is null then 'procedimiento' end, case when d.procedencia is null then 'cama' end,
              case when d.nss is null then 'afiliación' end, case when d.agregado is null then 'agregado' end,
              case when d.edad is null then 'edad' end, case when d.sexo is null then 'sexo' end], null)))
-         order by d.orden, d.sala, d.o_turno nulls last, d.o_inicio, d.id), '[]'::jsonb)
+         order by d.orden, d.sala collate "C", d.o_turno nulls last, d.o_inicio, d.id), '[]'::jsonb)
     from datos d
 $$;
 revoke all on function app.oficial_filas(uuid, date) from public, anon, authenticated, service_role;
@@ -399,8 +401,8 @@ $$;
 revoke all on function app.oficial_lugar(jsonb, date) from public, anon, authenticated, service_role;
 
 -- → [{clave, tipo: nueva | cambio | quitada, paciente, de, a, fila}] · `de` y `a`: antes y ahora en
--- llano («cirujano Dr. X; Sala 2…»); `fila`: la de antes, en las que ya no van. La edad y el
--- anestesiólogo no cuentan como cambio.
+-- llano («cirujano Dr. X; Sala 2…»); `fila`: la de antes, en las que ya no van. La edad, el
+-- anestesiólogo y la procedencia (cama o externo; Ángel, 23-dic) no cuentan como cambio.
 create or replace function app.oficial_cambios(p_antes jsonb, p_hoy jsonb, p_fecha date) returns jsonb
 language sql stable set search_path = pg_catalog, pg_temp as $$
   with a as (select x ->> 'clave' as clave, x as f, n from jsonb_array_elements(p_antes) with ordinality t (x, n)
@@ -419,8 +421,8 @@ language sql stable set search_path = pg_catalog, pg_temp as $$
                      select 1 + c.n::integer, c.titulo || coalesce(a.f ->> c.campo, 'en blanco'), coalesce(h.f ->> c.campo, 'en blanco')
                        from (values (1, 'cirujano', 'cirujano '), (2, 'cie9', 'CIE-9 '), (3, 'procedimiento', 'procedimiento '),
                                     (4, 'cie10', 'CIE-10 '), (5, 'diagnostico', 'diagnóstico '),
-                                    (6, 'procedencia', 'procedencia '), (7, 'paciente', 'paciente '),
-                                    (8, 'nss', 'afiliación '), (9, 'agregado', 'agregado ')) c (n, campo, titulo)
+                                    (6, 'paciente', 'paciente '), (7, 'nss', 'afiliación '),
+                                    (8, 'agregado', 'agregado ')) c (n, campo, titulo)
                       where a.f ->> c.campo is distinct from h.f ->> c.campo) d) end as difs
       from a full join h on h.clave = a.clave
   )

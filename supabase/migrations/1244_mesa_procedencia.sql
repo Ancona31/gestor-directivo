@@ -50,8 +50,8 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
         where o.id = p.cirugia_otro_id and o.unidad_id = p.unidad_id)
     else
       (select case
-                -- Sin estancia (consulta externa) o ya egresado: llega de su casa.
-                when e.id is null or e.egreso_en is not null then 'Externo'
+                -- Sin estancia (consulta externa) o egresado antes de operarse: llega de su casa.
+                when e.id is null or e.egreso_en < p.inicio then 'Externo'
                 when nullif(btrim(e.cama), '') is null then null
                 else 'Cama ' || btrim(regexp_replace(btrim(e.cama), '^cama ', '', 'i'))
               end

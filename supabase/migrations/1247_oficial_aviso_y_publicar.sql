@@ -44,7 +44,7 @@ begin
     return null;
   end if;
   select string_agg(format('%s %s sin %s', z.n, case when z.n = 1 then 'cirugía' else 'cirugías' end, z.que), ', '
-                    order by z.n desc, z.que) into v_faltan
+                    order by z.n desc, z.que collate "C") into v_faltan
     from (select q as que, count(*) as n from jsonb_array_elements(v_filas) f
             cross join lateral jsonb_array_elements_text(f -> 'faltan') q group by q) z;
   return jsonb_build_object(
