@@ -11,6 +11,7 @@ import {
   type Escenario,
 } from "./apoyo/mi-servicio-bloques";
 import { haySupabase, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supabase";
+import { cajaVisible } from "./apoyo/caja-visible";
 
 /**
  * Las vistas de «Mi servicio» en escritorio (correcciones de Ángel, 22-dic):
@@ -70,19 +71,21 @@ test("Semana: días enteros, desplazamiento interno, salas fijas y abre en el d�
     await expect(chip(page, e.prog.ana)).toContainText("81.54");
     // De lado: la columna de salas no se mueve y el imán deja días enteros.
     const sala = page.locator(`[data-ms-sala='${e.sala1}']`);
-    const x0 = (await sala.boundingBox())!.x;
+    const x0 = (await cajaVisible(sala)).x;
     await page.mouse.move(900, 500);
     await page.mouse.wheel(400, 0);
     await expect.poll(() => lienzo(page).evaluate((el) => el.scrollLeft)).toBeGreaterThan(100);
     await expect(lienzo(page)).toHaveAttribute("data-desplazando", "");
     await expect(lienzo(page)).not.toHaveAttribute("data-desplazando", "", { timeout: 4000 });
-    expect(Math.abs((await sala.boundingBox())!.x - x0)).toBeLessThanOrEqual(1);
+    expect(Math.abs((await cajaVisible(sala)).x - x0)).toBeLessThanOrEqual(1);
     await expect.poll(() => diasALaVista(page)).toEqual({ enteros: dias, cortados: 0 });
     await sinDesborde(page);
   }
   // Abre en el día elegido.
   await page.setViewportSize({ width: 1366, height: 800 });
   await page.goto(`/quirofano?vista=semana&fecha=${e.dia(3)}`);
+  // Oculta (mientras llega) todo mide 0 y «pegado a la columna» se cumpliría solo.
+  await expect(page.locator(`.ms-dia[data-dia="${e.dia(3)}"]`)).toBeVisible({ timeout: 20_000 });
   await expect.poll(() => primero(page, e.dia(3))).toBeLessThanOrEqual(1);
   // Y «Hoy» trae la semana de hoy con hoy a la vista.
   await page.locator("[data-ms-ir-hoy]").click();
@@ -91,6 +94,7 @@ test("Semana: días enteros, desplazamiento interno, salas fijas y abre en el d�
     psql("select extract(isodow from app.hoy_de_la_unidad('" + e.unidadId + "'))") === "7" ? 1 : 0,
     { timeout: 20_000 },
   );
+  await expect(page.locator(".ms-dia").first()).toBeVisible();
   await expect
     .poll(() =>
       page.evaluate(() => {
@@ -109,8 +113,8 @@ test("Arrastrar a la orilla desplaza el calendario", async ({ page }) => {
   await entrarJefe(page, e.j);
   await abrirSemana(page, e);
   await quieto(page);
-  const a = (await chip(page, e.prog.luis).boundingBox())!;
-  const l = (await lienzo(page).boundingBox())!;
+  const a = await cajaVisible(chip(page, e.prog.luis));
+  const l = await cajaVisible(lienzo(page));
   await page.mouse.move(a.x + 40, a.y + 20);
   await page.mouse.down();
   await page.mouse.move(a.x + 60, a.y + 26, { steps: 4 });
@@ -120,7 +124,7 @@ test("Arrastrar a la orilla desplaza el calendario", async ({ page }) => {
     .toBeGreaterThan(500);
   // Ya se ve el jueves: se suelta ahí.
   const k = clave(e.sala1, e.dia(3), "matutino", 1);
-  const b = (await espacio(page, k).boundingBox())!;
+  const b = await cajaVisible(espacio(page, k));
   await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 8 });
   await page.mouse.up();
   await expect(
@@ -168,7 +172,10 @@ test("Día: una tarjeta por sala, separadas, y una línea entre turnos", async (
     const page = await ctx.newPage();
     await entrarJefe(page, e.j);
     await page.goto(`/quirofano?vista=dia&fecha=${e.lunes}`);
-    await expect(page.locator("[data-ms-rejilla='dia'] .ms-sala-f")).toHaveCount(2);
+    const tarjetas = page.locator("[data-ms-rejilla='dia'] .ms-sala-f");
+    await expect(tarjetas).toHaveCount(2);
+    // El servidor manda la pantalla por partes y llega oculta: contada no es pintada (mediría 0).
+    for (const t of await tarjetas.all()) await expect(t).toBeVisible();
     const m = await page.evaluate(() => {
       const [a, b] = [...document.querySelectorAll(".ms-sala-f")].map((x) =>
         x.getBoundingClientRect(),
@@ -199,7 +206,7 @@ test("Turno lleno: cuenta como completo, sin «+», y vuelve al acortar", async 
   };
   await abrirSemana(page, e);
   const antes = await libresDelDia();
-  const alto = (await turno.first().boundingBox())!.height;
+  const alto = (await cajaVisible(turno.first())).height;
   // Karla (120 min) se programa y se le pone todo el turno: 5 h 30.
   await page.locator(`[data-ms-libre='${k}']`).click();
   await page.locator(`[data-ms-elegir='${e.cx.karla}']`).click();
@@ -220,7 +227,7 @@ test("Turno lleno: cuenta como completo, sin «+», y vuelve al acortar", async 
   await page.keyboard.press("Escape");
   await expect(chip(page, id)).toHaveAttribute("data-completo", "true");
   await expect(turno.locator("[data-libre]")).toHaveCount(0);
-  expect((await chip(page, id).boundingBox())!.height).toBeGreaterThan(alto * 1.9);
+  expect((await cajaVisible(chip(page, id))).height).toBeGreaterThan(alto * 1.9);
   expect(await libresDelDia()).toBe(antes - 2);
   // El Mes cuenta lo mismo; el Día tampoco ofrece lugar.
   await vista(page, "mes").click();

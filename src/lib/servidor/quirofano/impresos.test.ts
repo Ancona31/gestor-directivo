@@ -21,12 +21,29 @@ describe("pedido de api/quirofano/pdf (listas cerradas)", () => {
       }),
     ).toEqual({ tipo: "hoja_quirurgica", fecha: "2026-12-11", programaciones: [ID], clave: ID });
   });
-  it("programación oficial de la mesa: solo con el lunes de la semana", () => {
-    expect(
-      normalizarPedidoQuirofano({ tipo: "programacion_oficial", semana: "2027-01-11" }),
-    ).toEqual({ tipo: "programacion_oficial", semana: "2027-01-11" });
-    for (const semana of ["2027-01-12", "11/01/2027", null, ID])
-      expect(normalizarPedidoQuirofano({ tipo: "programacion_oficial", semana })).toBeNull();
+  it("programación oficial: uno o varios días, o una versión de un solo día", () => {
+    const tipo = "programacion_oficial";
+    expect(normalizarPedidoQuirofano({ tipo, dias: "2027-01-17,2027-01-16", ver: "1" })).toEqual({
+      tipo,
+      dias: ["2027-01-16", "2027-01-17"],
+      version: null,
+      ver: true,
+    });
+    expect(normalizarPedidoQuirofano({ tipo, dias: ["2027-01-14"], version: "2" })).toEqual({
+      tipo,
+      dias: ["2027-01-14"],
+      version: 2,
+      ver: false,
+    });
+    for (const x of [
+      {},
+      { dias: "14/01/2027" },
+      { dias: "" },
+      { dias: "2027-01-14", version: "0" },
+      { dias: "2027-01-14,2027-01-15", version: "1" },
+      { dias: Array(21).fill("2027-01-14") },
+    ])
+      expect(normalizarPedidoQuirofano({ tipo, ...x })).toBeNull();
   });
   it("rechaza lo que no está en la lista (tipo, fecha, ids, servicio)", () => {
     for (const x of [

@@ -15,7 +15,14 @@ import {
   type Escenario,
 } from "./apoyo/mi-servicio-bloques";
 import { recortes } from "./apoyo/recortes";
-import { haySupabase, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supabase";
+import {
+  haySupabase,
+  ipDePrueba,
+  motivoSinSupabase,
+  psql,
+  publicarAlLiberar,
+} from "./apoyo/supabase";
+import { cajaVisible } from "./apoyo/caja-visible";
 
 /**
  * Lo que el tablero anterior ya decía y vuelve a «Mi servicio» (datos ficticios): la cola muestra por
@@ -89,7 +96,7 @@ test("Escritorio: causa de la suspensión y orden a mano que se queda; volver al
   const fila = (id: string | null) => page.locator(`[data-ms-cola-item='${id}']`);
   const ultima = antes[antes.length - 1];
   const g = await arrastrarRaton(page, fila(ultima), () => fila(antes[0]));
-  const b = (await fila(antes[0]).boundingBox())!;
+  const b = await cajaVisible(fila(antes[0]));
   await page.mouse.move(b.x + b.width / 2, b.y + 5, { steps: 4 });
   await expect(fila(antes[0])).toHaveAttribute("data-ms-lado", "antes");
   await capturar(page, "cola-acomodar");
@@ -115,8 +122,7 @@ test("Teléfono: se acomoda con el dedo, y «sin código» y «cambió tras publ
   const { ctx, page } = await abrir(browser, 390, 844);
   const lun = e.dia(0);
   const jefe = await clienteJefe(e.j);
-  const { error } = await jefe.schema("app").rpc("fn_publicar_dia", { p_fecha: lun } as never);
-  expect(error).toBeNull();
+  publicarAlLiberar(e.j.servicioId, lun);
   await page.goto(`/quirofano?vista=dia&fecha=${lun}`);
   const ana = page.locator(`[data-ms-chip='${e.prog.ana}']`);
   await expect(ana).toBeVisible({ timeout: 30_000 });
@@ -127,17 +133,18 @@ test("Teléfono: se acomoda con el dedo, y «sin código» y «cambió tras publ
   await expect(page.locator("[data-ms-cola-item]")).toContainText("Falta: Placa ficticia");
   await capturar(page, "390-cola-suspendida");
   await page.locator("[data-ms-pestana='externa']").click();
-  await page.locator("[data-ms-acomodar-boton]").click();
   await quieto(page);
   const antes = await enPantalla(page);
   const cdp = await ctx.newCDPSession(page);
   const caja = async (id: string | null) =>
-    (await page.locator(`[data-ms-cola-item='${id}']`).boundingBox())!;
+    await cajaVisible(page.locator(`[data-ms-cola-item='${id}']`));
   await page.locator(`[data-ms-cola-item='${antes[1]}']`).scrollIntoViewIfNeeded();
   await quieto(page);
   const a = await caja(antes[0]);
   const b = await caja(antes[1]);
-  const x = a.x + a.width / 2;
+  // El asa acomoda sin entrar a otro modo.
+  const asa = await cajaVisible(page.locator(`[data-ms-asa='cola:${antes[0]}']`));
+  const x = asa.x + asa.width / 2;
   const tocar = (type: "touchStart" | "touchMove" | "touchEnd", y = 0) =>
     cdp.send("Input.dispatchTouchEvent", {
       type,
@@ -150,7 +157,7 @@ test("Teléfono: se acomoda con el dedo, y «sin código» y «cambió tras publ
       "touchMove",
       a.y + a.height - 12 + ((b.y + b.height * 0.7 - a.y - a.height + 12) * i) / 8,
     );
-  await expect(page.locator(`[data-ms-cola-item='${antes[1]}']`)).toHaveAttribute(
+  await expect(page.locator(`[data-ms-soltar='cola|externa|${antes[1]}']`)).toHaveAttribute(
     "data-ms-lado",
     "despues",
   );
@@ -163,7 +170,7 @@ test("Teléfono: se acomoda con el dedo, y «sin código» y «cambió tras publ
   await expect(page.locator("dialog[open]")).toHaveCount(0);
 
   // Otra persona programa al de Piso (con su código) y cambia el tiempo de Ana, ya publicada.
-  await expect(page.locator("[data-sin-codigo]")).toHaveCount(0);
+  await expect(page.locator("[data-ms-pendientes]")).toHaveAttribute("data-ms-pendientes", "0");
   const dx = psql(`select cie10 from public.cat_diagnosticos order by cie10 limit 1`);
   const { error: ePiso } = await jefe.schema("app").rpc("fn_ms_programar", {
     p_ref_tipo: "estancia",
@@ -192,7 +199,13 @@ test("Teléfono: se acomoda con el dedo, y «sin código» y «cambió tras publ
   expect(eDur).toBeNull();
   await expect(ana.locator("[data-cambio-chip]")).toBeVisible({ timeout: 45_000 });
   await expect(ana).toHaveAttribute("aria-label", /Cambió después de publicar/);
-  await expect(page.locator("[data-sin-codigo]")).toHaveText("1 sin código");
+  await expect(page.locator("[data-ms-pendientes]")).toHaveAttribute("data-ms-pendientes", "1");
+  await page.locator("[data-ms-pendientes]").click();
+  await expect(page.locator("[data-sin-codigo]")).toContainText("Teodoro Balam Ek");
+  await quieto(page);
+  await capturar(page, "390-pendientes");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
   await sinRecortes(page, "390 cambió");
   await capturar(page, "390-cambio");
   await ctx.close();
@@ -257,7 +270,7 @@ for (const [ancho, alto, quien, dia] of [
     junta(true);
     await page.reload();
     await libre(t1, n1).click({ timeout: 30_000 });
-    const elegir = page.getByRole("dialog", { name: "Elige la cirugía" });
+    const elegir = page.getByRole("dialog", { name: "¿A quién pones?" });
     await elegir.locator("[data-ms-pestana='externa']").click();
     await elegir.locator(`[data-ms-cola-item="${e.cx[quien]}"]`).click();
     await expect.poll(vivo).toBe(`${f}|${t1}|${n1}`);
@@ -266,7 +279,7 @@ for (const [ancho, alto, quien, dia] of [
     await quieto(page);
     // Con el dedo, a la tarde.
     const cdp = await ctx.newCDPSession(page);
-    const a = (await suyo.boundingBox())!;
+    const a = await cajaVisible(suyo);
     const x0 = a.x + a.width / 2;
     const y0 = a.y + a.height / 2;
     const tocar = (type: "touchStart" | "touchMove" | "touchEnd", x = 0, y = 0) =>
@@ -277,7 +290,7 @@ for (const [ancho, alto, quien, dia] of [
     await tocar("touchStart", x0, y0);
     await expect(page.locator("body[data-ms-arrastrando]")).toHaveCount(1);
     const destino = page.locator(`[data-ms-soltar='espacio|${clave(e.sala1, f, t2, n2)}']`);
-    const b = (await destino.boundingBox())!;
+    const b = await cajaVisible(destino);
     for (let i = 1; i <= 10; i++)
       await tocar(
         "touchMove",

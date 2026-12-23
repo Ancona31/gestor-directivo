@@ -5,6 +5,7 @@ import { hhmm, textoHoras } from "@/lib/dominio/quirofano/mesa/cadena";
 import { nombreCorto } from "@/lib/dominio/quirofano/mi-servicio/chip";
 import type { CirugiaMs, TurnoMs } from "@/lib/dominio/quirofano/mi-servicio/tipos";
 import { claveDestino } from "@/lib/dominio/quirofano/mi-servicio/filas";
+import { PalabrasEnteras } from "../PalabrasEnteras";
 import { estiloServicio } from "../mesa/Espacio";
 import { useMiServicio } from "./contexto";
 import { cambioTrasPublicar, duracionCorta } from "./util";
@@ -170,7 +171,7 @@ export function ChipMs({
           </span>
           <span className="ms-chip-c">
             {c.codigo ? <b className="ms-cod">{c.codigo}</b> : null}
-            {c.complemento}
+            <PalabrasEnteras texto={c.complemento} />
           </span>
           {c.protocoloIncompleto.length ? (
             <span className="ms-chip-falta">Falta {c.protocoloIncompleto.join(", ")}</span>
@@ -184,7 +185,7 @@ export function ChipMs({
           </span>
           <span className="ms-chip-c">
             {c.codigo ? <b className="ms-cod">{c.codigo}</b> : null}
-            {c.complemento}
+            <PalabrasEnteras texto={c.complemento} />
           </span>
         </>
       )}

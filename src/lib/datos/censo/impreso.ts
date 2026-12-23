@@ -16,6 +16,11 @@ import type { PacienteDelCenso, CensoDelDia } from "./lectura";
 import { ETIQUETA_PENDIENTE } from "@/lib/dominio/censo/etiquetas";
 import { formatoProcedimiento } from "@/lib/dominio/censo/diagnostico";
 import {
+  avisosDelIngreso,
+  faltanDelIngreso,
+  TRATANTE_POR_ELEGIR,
+} from "@/lib/dominio/censo/por-completar";
+import {
   estadoProgramar,
   leyendasDeListo,
   recomendacionesDeFila,
@@ -175,8 +180,7 @@ export function textoCirugia(p: PacienteDelCenso): string | null {
   const dia = (iso: string | null | undefined) =>
     iso ? fechaMerida(new Date(iso)).slice(5).split("-").reverse().join("/") : null;
   // Con su código (1137), como el diagnóstico.
-  const que =
-    formatoProcedimiento({ cie9: c.procedimiento_cie9, texto: c.procedimiento }) || null;
+  const que = formatoProcedimiento({ cie9: c.procedimiento_cie9, texto: c.procedimiento }) || null;
   if (c.estado === "realizada") {
     const cuando = dia(c.entrada_quirofano ?? c.salida_quirofano);
     return [cuando ? `Operado ${cuando}` : "Operado", que].filter(Boolean).join(": ");
@@ -253,7 +257,10 @@ export function pacienteImpreso(
       ],
     },
     // Por apellido, como en la pantalla («Dra. Cámara»; con el segundo si se repite el paterno).
-    medicoTratante: medicoCorto(medicos, p.medico_tratante?.nombre),
+    medicoTratante:
+      medicoCorto(medicos, p.medico_tratante?.nombre) ??
+      (faltanDelIngreso(p).includes("tratante") ? TRATANTE_POR_ELEGIR : null),
+    porCompletar: avisosDelIngreso(faltanDelIngreso(p)),
     estado: p.estadoEfectivo,
     estadoMotivo: p.estado_motivo,
     fechaCirugia: p.estadoEfectivo === "programado" ? diaDe(p.cirugia?.fecha_programada) : null,

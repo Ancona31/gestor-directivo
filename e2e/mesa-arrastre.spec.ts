@@ -13,6 +13,7 @@ import {
   sembrarJefatura,
   type Jefatura,
 } from "./apoyo/supabase";
+import { quitarSesion } from "./apoyo/sesion";
 
 /**
  * Arrastrar una cirugía en la mesa de la colegiada (escritorio y plegable): las mismas reglas y
@@ -178,7 +179,7 @@ async function apartar(
 }
 
 async function entrarJefe(page: Page, j: Jefatura) {
-  await page.context().clearCookies();
+  await quitarSesion(page);
   await page.goto("/entrar");
   await page.getByLabel("Correo").fill(j.correo);
   await page.getByLabel("Contraseña").fill(j.contrasena);
@@ -247,6 +248,8 @@ async function capturarTemas(page: Page, nombre: string) {
 }
 
 async function centro(l: Locator) {
+  // La pantalla llega por partes y oculta: ya tiene sus atributos, pero sin medidas hasta que se ve.
+  await expect(l).toBeVisible();
   const b = (await l.boundingBox())!;
   return { x: b.x + b.width / 2, y: b.y + Math.min(b.height / 2, 24) };
 }

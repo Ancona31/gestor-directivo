@@ -251,6 +251,10 @@ test.describe("cierre en el teléfono (390)", () => {
     ).toHaveAttribute("aria-pressed", "true");
     await sinColisiones(page, "cierre");
     await page.setViewportSize({ width: 390, height: 844 });
+    // Quién operó viene puesto con el programado (sin toque extra); la lista, cerrada.
+    await expect(pregunta(page, "cirujano")).toContainText("precargado");
+    // Solo «Cambiar» y la ayuda de a quién elegir.
+    await expect(pregunta(page, "cirujano").getByRole("button")).toHaveCount(2);
     // La herida nunca viene marcada.
     await expect(pregunta(page, "herida").locator('button[aria-pressed="true"]')).toHaveCount(0);
     await t.toca(pregunta(page, "planeada").getByRole("button", { name: "Sí, esa", exact: true }));
@@ -262,8 +266,12 @@ test.describe("cierre en el teléfono (390)", () => {
       "Falta elegir el tipo de herida.",
     );
     // «Falta:» nombra cada pregunta tal como se lee en la pantalla.
+    await expect(page.locator(".cz-g small")).toHaveText(
+      "Falta: Tipo de herida · Material usado · ¿Cómo sale?",
+    );
+    // En el teléfono lo dice el mismo botón (maqueta de celular, 23-dic).
     await expect(
-      page.getByText("Falta: Tipo de herida · Material usado · ¿Cómo sale?"),
+      page.getByRole("button", { name: "Faltan 3 · sigue: tipo de herida" }),
     ).toBeVisible();
     expect(estadoDe(cirugia)).toBe("programada|-|-");
     await t.toca(
@@ -420,6 +428,62 @@ test.describe("cierre en el teléfono (390)", () => {
         await expect(page.getByText("Se pidió radiografía de control")).toBeVisible();
         expect(rx()).toBe("abierto|true");
       }
+    });
+
+  /**
+   * 1241: quién operó es obligatorio. Sin cirujano programado (o si el programado ya se dio de baja)
+   * se pide con la lista ya abierta, sin proponer a quien captura; suspender no lo pide.
+   */
+  for (const caso of ["sin programado", "programado dado de baja"] as const)
+    test(`quién operó, ${caso}: se pide y sin él no se guarda`, async ({ page }) => {
+      const e = await sembrar();
+      const estancia = await pacienteListo(e, `Paciente Prueba Operó ${e.s.sufijo}`, "307");
+      const { cirugia } = programar(e, estancia, "now() - interval '3 hours'");
+      if (caso === "sin programado")
+        psql(`update public.cirugias set cirujano_id = null where id = '${cirugia}'`);
+      else
+        psql(`update public.personal set activo = false
+               where id = (select cirujano_id from public.cirugias where id = '${cirugia}')`);
+      await abrirPorQr(page, e, cirugia);
+      const quien = pregunta(page, "cirujano");
+      const opciones = quien.getByRole("group", { name: "Quién operó" }).getByRole("button");
+      // La lista ya abierta: el jefe y los médicos, nadie marcado, y no está quien captura.
+      await expect(opciones).toHaveCount(caso === "sin programado" ? 4 : 3);
+      await expect(quien.locator('button[aria-pressed="true"]')).toHaveCount(0);
+      await expect(quien).not.toContainText("precargado");
+      await expect(quien).not.toContainText(e.j.residente);
+
+      await pregunta(page, "planeada")
+        .getByRole("button", { name: "Sí, esa", exact: true })
+        .click();
+      await pregunta(page, "complicaciones")
+        .getByRole("button", { name: "No", exact: true })
+        .click();
+      await pregunta(page, "sangrado").getByRole("button", { name: "50 ml" }).click();
+      await pregunta(page, "herida").getByRole("button", { name: "Limpia", exact: true }).click();
+      await pregunta(page, "sale")
+        .getByRole("button", { name: /^Prealta/ })
+        .click();
+      await page.getByRole("button", { name: "Guardar" }).click();
+      await expect(quien).toHaveAttribute("data-falta", "");
+      await expect(quien.getByRole("alert")).toHaveText("Falta decir quién operó.");
+      await expect(page.getByRole("button", { name: "Falta: quién operó" })).toBeVisible();
+      expect(estadoDe(cirugia)).toBe("programada|-|-");
+      await sinColisiones(page, "cierre-quien-opero");
+      await page.setViewportSize({ width: 390, height: 844 });
+
+      const elegido = (await opciones.last().textContent())!.trim();
+      await opciones.last().click();
+      await expect(quien.locator(".cz-k")).toHaveText(elegido);
+      await expect(quien).not.toHaveAttribute("data-falta");
+      await page.getByRole("button", { name: "Guardar" }).click();
+      await expect(page.getByRole("heading", { name: "Cirugía cerrada" })).toBeVisible();
+      expect(
+        psql(`select o.nombre_completo || '|' || q.nombre_completo from public.cirugias c
+                join public.personal o on o.id = c.cirujano_id
+                join public.personal q on q.id = c.cerrada_por
+               where c.id = '${cirugia}'`),
+      ).toBe(`${elegido}|${e.j.residente}`);
     });
 
   test("teléfono sin registrar: pide nombre y PIN y abre el cierre", async ({ browser }) => {

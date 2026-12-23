@@ -167,3 +167,29 @@ export async function retirarSolicitud(
   }
   return { ok: true };
 }
+
+/**
+ * La fecha del estudio nuevo (1264): solo quien mandó la solicitud y mientras no se opere. La base
+ * revisa que no sea futura, ni anterior a la que había, ni ya vencida, y conserva la anterior.
+ */
+export async function renovarEstudio(
+  cliente: ClienteSupabase,
+  cirugiaId: string,
+  punto: PuntoProtocolo,
+  fecha: string,
+): Promise<Hecho> {
+  if (!UUID.test(cirugiaId) || !PUNTOS.includes(punto)) return { ok: false, error: NO_SE_PUDO };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha))
+    return { ok: false, error: "Pon la fecha del estudio nuevo." };
+  const { error } = await cliente.schema("app").rpc("fn_renovar_estudio_externa", {
+    p_cirugia: cirugiaId,
+    p_punto: punto,
+    p_fecha: fecha,
+  });
+  if (error) {
+    if (codigoDeSqlstate(error.code) === "sin_permiso")
+      return { ok: false, error: "Solo quien la mandó pone la fecha del estudio." };
+    return { ok: false, ...mensaje(error) };
+  }
+  return { ok: true };
+}

@@ -27,14 +27,26 @@ interface Opcion {
  * «pronto», sin navegar; decisión 29 del 2 dic) y Configuración. Las
  * pestañas de abajo cambian según el bloque. Teclado: flechas, Inicio/Fin y Escape.
  */
-export function PildoraBloque({ activo }: { activo: string }) {
+export function PildoraBloque({
+  activo,
+  compacta = false,
+  siglas,
+  personal = false,
+}: {
+  activo: string;
+  /** Solo el icono (y las siglas): para las barras que ya dicen dónde estás. */
+  compacta?: boolean;
+  siglas?: string;
+  /** Sin jefatura: solo Piso y Quirófano. */
+  personal?: boolean;
+}) {
   const vista = vistaDeRuta(activo);
   const [abierto, setAbierto] = useState(false);
   const boton = useRef<HTMLButtonElement>(null);
   const id = useId();
   const navegar = useNavegar();
 
-  const opciones: (Opcion | "separador")[] = [
+  const todas: (Opcion | "separador")[] = [
     {
       clave: "inicio",
       etiqueta: "Inicio",
@@ -66,6 +78,9 @@ export function PildoraBloque({ activo }: { activo: string }) {
       actual: vista.tipo === "configuracion",
     },
   ];
+  const opciones = personal
+    ? todas.filter((o) => o !== "separador" && BLOQUES.some((b) => b.clave === o.clave))
+    : todas;
 
   function cerrar(devolverFoco = true) {
     setAbierto(false);
@@ -100,10 +115,24 @@ export function PildoraBloque({ activo }: { activo: string }) {
         aria-controls={abierto ? id : undefined}
         aria-label={`Bloque: ${nombreVista(vista)}. Cambiar de bloque`}
         onClick={() => (abierto ? cerrar() : setAbierto(true))}
-        className="vidrio vidrio-pestanas boton-resorte texto-sobre-vidrio relative inline-flex h-[34px] max-w-full items-center gap-1.5 rounded-full pr-2.5 pl-3 text-[0.875rem] font-semibold text-texto after:absolute after:-inset-1 after:content-['']"
+        className={
+          compacta
+            ? "inline-flex h-11 shrink-0 items-center gap-1 rounded-full bg-relleno pr-1.5 pl-2.5 text-[0.875rem] font-bold text-acento active:scale-95"
+            : "vidrio vidrio-pestanas boton-resorte texto-sobre-vidrio relative inline-flex h-[34px] max-w-full items-center gap-1.5 rounded-full pr-2.5 pl-3 text-[0.875rem] font-semibold text-texto after:absolute after:-inset-[5px] after:content-['']"
+        }
       >
-        <Icono nombre={iconoVista(vista)} tamano={16} className="text-sistema-azul" />
-        <span className="truncate">{nombreVista(vista)}</span>
+        <Icono
+          nombre={iconoVista(vista)}
+          tamano={compacta ? 20 : 16}
+          className={compacta ? undefined : "text-sistema-azul"}
+        />
+        {compacta ? (
+          siglas ? (
+            <span>{siglas}</span>
+          ) : null
+        ) : (
+          <span className="truncate">{nombreVista(vista)}</span>
+        )}
         <Icono nombre="chevron-abajo" tamano={14} className="text-texto-secundario" />
       </button>
       <Popover

@@ -169,6 +169,7 @@ test.describe("escritorio 1280", () => {
 
     // Iniciar la junta → en sesión; cerrar → cerrada.
     await ciclo(page).getByRole("button", { name: "Iniciar la junta" }).click();
+    await page.getByRole("button", { name: "Sí, iniciar" }).click();
     await expect(fase(page)).toHaveText("En sesión");
     await guardarCaptura(page, `${CAPTURAS}/1280-en-sesion`);
     await ciclo(page).getByRole("button", { name: "Cerrar colegiada" }).click();

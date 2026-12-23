@@ -22,6 +22,11 @@ import {
   operacionOk,
   flujoAlRetomar,
   definicionIngreso,
+  cirujanosDelPosquirurgico,
+  eligeTratante,
+  medicoDelPosquirurgico,
+  tratanteOk,
+  lineaResuelto,
   cirugiaALigar,
   pasosProtocolo as pasosProt,
   textoFuente,
@@ -46,7 +51,7 @@ import {
   valoracionesDelIngreso,
 } from "./flujo-ingreso";
 import { bateriaEnBlanco, type FijoBateria } from "@/lib/dominio/censo";
-import { iniciarFlujo } from "@/componentes/ui/embudo-flujo";
+import { avanzar, iniciarFlujo } from "@/componentes/ui/embudo-flujo";
 
 /** Batería con fecha elegida (ayer respecto del ingreso de prueba) y los valores tecleados. */
 const bateria = (
@@ -211,7 +216,11 @@ describe("diagnóstico: código CIE-10 más complemento", () => {
   it("un borrador de antes sin código vuelve a preguntar el diagnóstico", () => {
     const def = definicionIngreso();
     const d = base("urgencias", { dx: null, lado: null });
-    const enResumen = { ...iniciarFlujo("nss"), actual: "resumen", marcas: { dx: "despues" as const } };
+    const enResumen = {
+      ...iniciarFlujo("nss"),
+      actual: "resumen",
+      marcas: { dx: "despues" as const },
+    };
     const f = flujoAlRetomar(def, d, enResumen);
     expect(f.actual).toBe("dx");
     expect(f.regreso).toEqual({ raiz: "dx" });
@@ -1113,6 +1122,8 @@ describe("posquirúrgico de urgencia sin programar (0967)", () => {
     base("posquirurgico", {
       cirugia: "urgencia",
       cirujano: { id: "m1", nombre: "Dr. Prueba Uno" },
+      // Como lo deja el embudo: quien operó, médico de base, es el tratante.
+      medico: { id: "m1", nombre: "Dr. Prueba Uno", fuente: "cirujano" },
       ...extra,
     } as Partial<DatosEmbudoIngreso>);
   it("pide la operación y el motivo; sin ellos no se ingresa", () => {
@@ -1219,5 +1230,149 @@ describe("de la consulta externa: para qué ingresa y su cirugía (E3)", () => {
     } as Partial<DatosEmbudoIngreso>);
     expect(pasosIngreso(d)).not.toContain("ligar");
     expect(planDeIngreso(d).ingreso.tratamientoRequerido).toBe("Otra razón (no es cirugía)");
+  });
+});
+
+describe("posquirúrgico: quien operó no puede ser tratante (1242)", () => {
+  // Como en app.datos_para_ingreso: solo médicos de base activos (nunca el jefe).
+  const medicos = [
+    { id: "m1", nombre: "Dr. Prueba Uno" },
+    { id: "m2", nombre: "Dr. Prueba Dos" },
+  ];
+  const jefe = { id: "j1", nombre: "Jefe Prueba" };
+  const posqx = (extra: Partial<DatosEmbudoIngreso> = {}) => {
+    const d = base("posquirurgico", { cirugia: "c1", cirujano: jefe, ...extra });
+    return { ...d, medico: medicoDelPosquirurgico(d, medicos) };
+  };
+  const elegido = { ...medicos[1], fuente: "elegido" as const };
+
+  it("no lo propone: pide elegir, y sin elegir no se ingresa", () => {
+    const d = posqx();
+    expect(d.medico).toBeNull();
+    expect(eligeTratante(d)).toBe(true);
+    // Después de la identidad (si ya está internado, no se pregunta) y antes del diagnóstico.
+    expect(pasosIngreso(d).slice(0, 6)).toEqual(["qx", "nss", "agregado", "nombre", "med", "dx"]);
+    expect(obligatoriosOk(d)).toBe(false);
+    expect(planDeIngreso(d).ingreso.medicoTratanteId).toBeUndefined();
+  });
+  it("elegido: se manda, el paso sigue en su lugar y el texto dice quién lo operó", () => {
+    const d = posqx({ medico: elegido });
+    expect(d.medico).toEqual(elegido);
+    expect(pasosIngreso(d)).toContain("med");
+    expect(obligatoriosOk(d)).toBe(true);
+    expect(planDeIngreso(d).ingreso.medicoTratanteId).toBe("m2");
+    expect(lineaResuelto(d)).toMatchObject({
+      medico: "Dr. Prueba Dos",
+      fuente: "elegido; lo operó Jefe Prueba",
+    });
+  });
+  it("igual en la urgencia sin registrar, y se registra con quien operó de cirujano", () => {
+    const d = posqx({ cirugia: "urgencia", medico: elegido });
+    expect(pasosIngreso(d)).toEqual(expect.arrayContaining(["cirujano", "med"]));
+    expect(planDeIngreso(d).ingreso).toMatchObject({ medicoTratanteId: "m2", cirujanoId: "j1" });
+    expect(tratanteOk(posqx({ cirugia: "urgencia" }))).toBe(false);
+  });
+  it("«¿Quién lo operó?» ofrece al jefe, primero y señalado; los médicos de base no cambian", () => {
+    expect(cirujanosDelPosquirurgico(medicos, [jefe])).toEqual([
+      { ...jefe, esJefe: true },
+      { ...medicos[0], esJefe: false },
+      { ...medicos[1], esJefe: false },
+    ]);
+    // Sin el dato (o sin jefe activo): la lista de antes.
+    expect(cirujanosDelPosquirurgico(medicos, []).map((m) => m.id)).toEqual(["m1", "m2"]);
+    expect(medicos.map((m) => m.id)).toEqual(["m1", "m2"]);
+  });
+  it("urgencia sin registrar: se elige al jefe, luego al tratante, y el plan lleva a los dos", () => {
+    const def = definicionIngreso();
+    const [opero] = cirujanosDelPosquirurgico(medicos, [jefe]);
+    const urgencia: Partial<DatosEmbudoIngreso> = {
+      cirugia: "urgencia",
+      cirujano: { id: opero.id, nombre: opero.nombre },
+      operacion: { cie9: "79.35", descripcion: "Reducción abierta con fijación interna, fémur" },
+      operacionTexto: "Osteosíntesis de prueba",
+      motivoUrg: "fractura_expuesta",
+    };
+    const sinElegir = posqx(urgencia);
+    let f = { ...iniciarFlujo("qx"), actual: "cirujano" };
+    for (const paso of ["nss", "agregado", "nombre", "med"]) {
+      f = avanzar(def, sinElegir, f);
+      expect(f.actual).toBe(paso);
+    }
+    expect(obligatoriosOk(sinElegir)).toBe(false);
+    const d = posqx({ ...urgencia, medico: elegido });
+    expect(avanzar(def, d, f).actual).toBe("dx");
+    expect(obligatoriosOk(d)).toBe(true);
+    const plan = planDeIngreso(d);
+    expect(plan.ingreso).toMatchObject({ cirujanoId: "j1", medicoTratanteId: "m2" });
+    expect(plan.despues).toContainEqual(
+      expect.objectContaining({
+        tipo: "urgencia",
+        datos: expect.objectContaining({ cirujanoId: "j1" }),
+      }),
+    );
+  });
+  it("urgencia sin registrar operada por el jefe en suplencia: el tratante es el titular", () => {
+    const d = posqx({ cirugia: "urgencia", suplido: true, titular: medicos[1] });
+    expect(d.medico).toEqual({ ...medicos[1], fuente: "suplencia" });
+    expect(pasosIngreso(d)).toEqual(expect.arrayContaining(["cirujano", "titular"]));
+    expect(pasosIngreso(d)).not.toContain("med");
+    expect(planDeIngreso(d).ingreso).toMatchObject({
+      cirujanoId: "j1",
+      medicoTratanteId: "m2",
+      suplencia: true,
+    });
+  });
+  it("opera un médico de base: es él, sin paso de más ni tratante explícito", () => {
+    const d = posqx({ cirujano: medicos[0] });
+    expect(d.medico).toEqual({ ...medicos[0], fuente: "cirujano" });
+    expect(pasosIngreso(d)).not.toContain("med");
+    expect(obligatoriosOk(d)).toBe(true);
+    expect(planDeIngreso(d).ingreso.medicoTratanteId).toBeUndefined();
+    // Lo elegido por otra cirugía no se queda; lo cambiado a mano, sí (como antes).
+    expect(posqx({ cirujano: medicos[0], medico: elegido }).medico?.id).toBe("m1");
+    const aMano = { ...medicos[1], fuente: "manual" as const };
+    expect(posqx({ cirujano: medicos[0], medico: aMano }).medico).toEqual(aMano);
+  });
+  it("con suplencia, el titular; no se pregunta otra vez", () => {
+    const d = posqx({ suplido: true, titular: medicos[0] });
+    expect(d.medico).toEqual({ ...medicos[0], fuente: "suplencia" });
+    expect(pasosIngreso(d)).toContain("titular");
+    expect(pasosIngreso(d)).not.toContain("med");
+    expect(obligatoriosOk(d)).toBe(true);
+  });
+  it("sin cirujano anotado: queda pendiente y se puede ingresar", () => {
+    const d = posqx({ cirujano: null });
+    expect(d.medico).toBeNull();
+    expect(pasosIngreso(d)).not.toContain("med");
+    expect(obligatoriosOk(d)).toBe(true);
+  });
+  it("ya internado: conserva a su tratante, no le falta elegirlo ni se le pregunta", () => {
+    const d = posqx({ internado: true });
+    expect(tratanteOk(d)).toBe(true);
+    expect(obligatoriosOk(d)).toBe(true);
+    // El embudo marca el paso como «previo»: de la cirugía pasa al diagnóstico.
+    const flujo = {
+      ...iniciarFlujo("qx"),
+      marcas: { nss: "previo", agregado: "previo", nombre: "previo", med: "previo" } as const,
+    };
+    expect(avanzar(definicionIngreso(), d, flujo).actual).toBe("dx");
+  });
+  it("borrador de antes en el resumen: lo pregunta y regresa; ya elegido, sigue donde quedó", () => {
+    const def = definicionIngreso();
+    const enResumen = { ...iniciarFlujo("qx"), actual: "resumen" };
+    const f = flujoAlRetomar(def, posqx({ medico: { ...jefe, fuente: "cirujano" } }), enResumen);
+    expect(f.actual).toBe("med");
+    expect(f.regreso).toEqual({ raiz: "med" });
+    expect(avanzar(def, posqx({ medico: elegido }), f).actual).toBe("resumen");
+    expect(flujoAlRetomar(def, posqx({ medico: elegido }), enResumen)).toBe(enResumen);
+  });
+  it("al corregir la cirugía desde el resumen por una del jefe, pasa por el tratante", () => {
+    const def = definicionIngreso();
+    const e = {
+      ...iniciarFlujo("qx"),
+      regreso: { raiz: "qx" },
+      marcas: { nss: "previo" as const, agregado: "previo" as const, nombre: "previo" as const },
+    };
+    expect(avanzar(def, posqx(), e).actual).toBe("med");
   });
 });

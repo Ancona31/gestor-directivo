@@ -12,6 +12,8 @@
  *                                regla de la base (texto, nombre oficial CIE-9-MC; la lista del
  *                                servicio solo sin código) y su código. Tablas: cirugias,
  *                                cat_procedimientos, cat_cie9.
+ *  - leerPorLiberar              lo que falta liberar de la programación oficial (app.mesa_oficial,
+ *                                solo moderadores de la colegiada).
  *  - leerDiagnosticos            el diagnóstico (CIE-10, complemento, descripción oficial, lado)
  *                                de unas estancias.
  */
@@ -19,8 +21,10 @@ import { causaConGrupo } from "@/lib/dominio/quirofano/causas";
 import { paredEnZona } from "@/lib/dominio/fechas";
 import type { PartesDiagnostico } from "@/lib/dominio/censo/diagnostico";
 import type { SuspensionFuente } from "@/lib/dominio/calendario-servicio/fuentes";
+import { porLiberarOficial, type PorLiberar } from "@/lib/dominio/calendario-servicio/liberar";
 import type { ClienteSupabase } from "./cookies";
 import { leerResolverProcedimiento } from "./procedimiento-oficial";
+import { leerOficial } from "./quirofano/mesa/oficial";
 
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -226,4 +230,17 @@ export async function leerDiagnosticos(
       },
     ]),
   );
+}
+
+/**
+ * Lo que toca liberar ya, con la lectura de Quirófano. null: nada, la sesión no modera, el servicio
+ * no tiene colegiada o no se pudo leer (el tablero sigue; la base decide igual al liberar).
+ */
+export async function leerPorLiberar(cliente: ClienteSupabase): Promise<PorLiberar | null> {
+  try {
+    const l = await leerOficial(cliente);
+    return l && porLiberarOficial(l);
+  } catch {
+    return null;
+  }
 }

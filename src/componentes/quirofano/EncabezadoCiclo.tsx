@@ -63,7 +63,7 @@ export function useEstadoColegiada(inicial: EstadoColegiada) {
  * Encabezado del ciclo de la colegiada (maqueta `quirofano-colegiada.html`, banda `.ciclo`): el
  * momento a simple vista («Carga preliminar · La junta es el jueves 17 a las 12:00») y la semana
  * que cubre; el detalle y por qué la sesión no carga, al tocar la «i». Al moderador, sus controles
- * manuales: abrir la carga antes, iniciar o mover la junta, cerrar y reanudar.
+ * manuales: abrir la carga antes, iniciar (con confirmación) o mover la junta, cerrar y reanudar.
  */
 export function EncabezadoCiclo({
   estado,
@@ -81,6 +81,7 @@ export function EncabezadoCiclo({
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmarCierre, setConfirmarCierre] = useState(false);
+  const [confirmarInicio, setConfirmarInicio] = useState(false);
   const [mover, setMover] = useState(false);
   /** El resumen tras cerrar: autorizadas y, si el enlace está encendido, copiarlo o compartirlo. */
   const [cerrada, setCerrada] = useState<{
@@ -126,7 +127,7 @@ export function EncabezadoCiclo({
           variante="tintado"
           tamano="compacto"
           cargando={ocupado}
-          onClick={() => void hacer(() => iniciarJuntaAccion(c.id, c.version))}
+          onClick={() => setConfirmarInicio(true)}
         >
           Iniciar la junta
         </Boton>,
@@ -198,6 +199,16 @@ export function EncabezadoCiclo({
       ) : null}
 
       {c ? (
+        <AlertaIniciarJunta
+          abierto={confirmarInicio}
+          alCerrar={() => setConfirmarInicio(false)}
+          alIniciar={() => {
+            setConfirmarInicio(false);
+            void hacer(() => iniciarJuntaAccion(c.id, c.version));
+          }}
+        />
+      ) : null}
+      {c ? (
         <Alerta
           abierto={confirmarCierre}
           alCerrar={() => setConfirmarCierre(false)}
@@ -257,6 +268,35 @@ export function EncabezadoCiclo({
         />
       ) : null}
     </section>
+  );
+}
+
+/**
+ * «¿Iniciar la junta?»: les quita a todos los servicios el apartar y mover, así que siempre se
+ * confirma (en pantalla grande, en Configuración y en la mesa del teléfono).
+ */
+export function AlertaIniciarJunta({
+  abierto,
+  alCerrar,
+  alIniciar,
+}: {
+  abierto: boolean;
+  alCerrar: () => void;
+  alIniciar: () => void;
+}) {
+  return (
+    <Alerta
+      abierto={abierto}
+      alCerrar={alCerrar}
+      icono="atencion"
+      tonoIcono="naranja"
+      titulo="¿Iniciar la junta?"
+      mensaje="Desde ese momento los servicios ya no apartan ni mueven: solo los moderadores."
+      acciones={[
+        { etiqueta: "Todavía no", estilo: "cancelar", alElegir: alCerrar },
+        { etiqueta: "Sí, iniciar", alElegir: alIniciar },
+      ]}
+    />
   );
 }
 

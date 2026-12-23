@@ -2,7 +2,7 @@
 
 import { refresh } from "next/cache";
 import { capturaConNombre, capturaVigente } from "@/lib/datos/censo/exigir-captura";
-import { buscarCie10 } from "@/lib/datos/quirofano/cie";
+import { buscarCie10ConLado } from "@/lib/datos/quirofano/cie";
 import { buscarProcedimientosQuirofano } from "@/lib/datos/quirofano/procedimientos";
 import {
   leerArchivosDeSolicitud,
@@ -33,6 +33,7 @@ import { confirmarSubida, urlDeLectura } from "@/lib/servidor/archivos";
  *  - buscarDiagnosticoExterna / buscarOperacionExterna  buscadores CIE-10 y CIE-9.
  *  - guardarVigenciasExterna(valores, version)      jefe y suplente.
  *  - retirarSolicitudExterna(cirugia, motivo, version)  quien la mandó (sin fecha) o la jefatura.
+ *  - renovarEstudioExterna(cirugia, punto, fecha)    la fecha del estudio nuevo, solo quien la mandó.
  * El archivo nunca pasa por aquí: el navegador lo sube directo a Storage.
  *
  * Aquí solo se comprueba la sesión y se refresca: validación, llamada a la base y mensajes viven en
@@ -107,7 +108,7 @@ export async function archivosDeSolicitudAccion(
 export async function buscarDiagnosticoExterna(texto: string): Promise<OpcionCie[] | null> {
   const s = await capturaVigente();
   if (!s) return null;
-  return buscarCie10(s.cliente, String(texto ?? "")).catch(() => null);
+  return buscarCie10ConLado(s.cliente, String(texto ?? "")).catch(() => null);
 }
 
 /** Solo cirugías, con el diccionario del cirujano (QB): el mismo buscador de todo Quirófano. */
@@ -141,6 +142,19 @@ export async function retirarSolicitudExterna(
   const s = await capturaConNombre();
   if (!s) return { ok: false, error: SESION_VENCIDA, sesionVencida: true };
   const r = await casos.retirarSolicitud(s.cliente, cirugiaId, motivo, version);
+  if (r.ok) refresh();
+  return r;
+}
+
+/** La fecha del estudio nuevo de una solicitud propia (1264); la base decide quién y qué fecha. */
+export async function renovarEstudioExterna(
+  cirugiaId: string,
+  punto: PuntoProtocolo,
+  fecha: string,
+): Promise<Hecho> {
+  const s = await capturaConNombre();
+  if (!s) return { ok: false, error: SESION_VENCIDA, sesionVencida: true };
+  const r = await casos.renovarEstudio(s.cliente, cirugiaId, punto, fecha);
   if (r.ok) refresh();
   return r;
 }

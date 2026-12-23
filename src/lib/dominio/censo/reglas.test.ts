@@ -297,6 +297,18 @@ describe("decisiones del 29-nov", () => {
       tratanteId: "m2",
       suplencia: null,
     });
+    // Quien operó no puede ser tratante (1242): hay que indicar a otro; con suplencia, el titular.
+    const jefe = { cirujanoId: "j1", cirujanoPuedeSerTratante: false };
+    expect(tratantePosquirurgico({ ...jefe, suplido: false, titularId: null })).toEqual({
+      error: "Quien lo operó no puede ser su médico tratante: elige a un médico de base",
+    });
+    expect(
+      tratantePosquirurgico({ ...jefe, suplido: false, titularId: null, indicadoId: "m2" }),
+    ).toEqual({ tratanteId: "m2", suplencia: null });
+    expect(tratantePosquirurgico({ ...jefe, suplido: true, titularId: "m3" })).toEqual({
+      tratanteId: "m3",
+      suplencia: { cirujanoId: "j1", titularId: "m3" },
+    });
     expect(tratantePosquirurgico({ cirujanoId: "m2", suplido: true, titularId: "m3" })).toEqual({
       tratanteId: "m3",
       suplencia: { cirujanoId: "m2", titularId: "m3" },

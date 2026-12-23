@@ -330,6 +330,9 @@ Lo que falta decidir se marca en su lugar con un recuadro corto que remite al **
 
 ## 6. Publicación
 
+> **22-dic:** publicar ya no es del jefe: ocurre al liberar la programación oficial
+> (`quirofano-colegiada-mesa.md` §11).
+
 1. La programación de mañana **la publica el jefe**. Antes de publicarse es **tentativa**; los cambios posteriores **quedan marcados**. [Decidido 1-dic]
 2. Publicar da el momento claro para imprimir la hoja del día y para que el residente prepare a los pacientes. [Propuesta del cuaderno, pregunta 11 (el porqué); lo decidido el 1-dic es que el jefe publica]
 3. Cada publicación guarda una **versión** con la foto de la programación de ese día (quién, qué, dónde, a qué hora) y la hora en que se publicó. [Agregado de Claude por confirmar]
@@ -818,8 +821,8 @@ Regla: **un toque equivocado no puede quedar como hecho para siempre**, y nada s
 | Publicar | No se deshace: se publica de nuevo (versión siguiente) | El jefe | Las versiones anteriores siguen consultables |
 | «Entró a sala» | «Deshacer entrada» | Quien la marcó, ventana corta; después el jefe | Vuelve a «por operar» |
 | «Salió de sala» | «Deshacer salida» | Igual | Vuelve a «en quirófano» |
-| Cierre como realizada | «Anular cierre» | Quien cerró, ventana corta; después el jefe | Vuelve a «en quirófano» o «por operar»; se anulan la Rx y la Hb de control que nacieron y la salida del paciente elegida ahí; el paciente vuelve al estado que tenía. Si ya hay un ingreso posquirúrgico ligado, primero hay que anular ese ingreso |
-| Un dato del cierre mal puesto | «Corregir cierre» (no es deshacer) | Quien cerró, 24 h; después el jefe | Queda el valor anterior en el historial |
+| Cierre como realizada | «Anular cierre» | **Solo el jefe o su suplente, con motivo** (Ángel, 23-dic; `quirofano-dia.md` §3 ter. Antes: quien cerró, ventana corta) | Vuelve a «en quirófano» o «por operar»; se anulan la Rx y la Hb de control que nacieron y la salida del paciente elegida ahí; el paciente vuelve al estado que tenía. Si ya hay un ingreso posquirúrgico ligado, primero hay que anular ese ingreso |
+| Un dato del cierre mal puesto | «Corregir cierre» (no es deshacer). **No está construido** (23-dic): se anula y se cierra de nuevo | Quien cerró, 24 h; después el jefe | Queda el valor anterior en el historial |
 | Suspensión | «Deshacer suspensión» | Quien suspendió, ventana corta; después el jefe; solo si aún no se reprogramó | La suspensión no cuenta en el indicador; la cirugía vuelve a su lugar de ese día; el paciente vuelve a «Programado»; se cierran el pendiente «Programar» renacido, la condición y el pendiente de reiniciar dieta. Si su día ya pasó, queda como «sin registrar» para cerrarla o suspenderla bien |
 | Causa de suspensión equivocada | «Corregir causa» | El jefe | Queda la causa anterior en el historial |
 | Cancelación o baja de la lista | «Restituir» | Quien canceló, ventana corta; después el jefe | Vuelve a donde estaba (cola o bandeja) **con su fecha original de solicitud**: el reloj de 20 días no empieza de cero |

@@ -10,6 +10,7 @@ import { marcaDeSerie } from "@/lib/dominio/pendientes-recurrentes";
 import { formatoProcedimiento } from "@/lib/dominio/censo/diagnostico";
 import { CargandoEmbudo, ErrorAlCargar } from "@/componentes/censo/ingreso/Estados";
 import { EstadoVacio, clasesBoton } from "@/componentes/ui";
+import { EmbudoCompletar } from "@/componentes/censo/completar/EmbudoCompletar";
 import {
   leerCamasLibres,
   leerCensoDelDia,
@@ -20,9 +21,11 @@ import {
   type PacienteDelCenso,
 } from "@/lib/datos/censo";
 import { exigirCaptura } from "@/lib/datos/censo/exigir-captura";
+import { leerDatosParaIngreso } from "@/lib/datos/censo/ingreso";
 import {
   accionProtocolo,
   camaAjena,
+  faltanDelIngreso,
   formatoDiagnostico,
   fueraSinCama,
   horaCorta,
@@ -76,7 +79,8 @@ export type ClaveSalida =
   | "programar"
   | "fuera"
   | "regreso"
-  | "valoracion";
+  | "valoracion"
+  | "completar";
 
 export function PaginaSalida({
   params,
@@ -314,6 +318,29 @@ async function Cuerpo({
   };
 
   switch (embudo) {
+    case "completar": {
+      const faltan = faltanDelIngreso(f);
+      const imagen = f.pendientes.find((x) => x.tipo === "rx_lesion")?.id ?? null;
+      // Los mismos médicos de base que ofrece el ingreso; sin la lista, ese paso lo dice.
+      const medicos = faltan.includes("tratante")
+        ? await leerDatosParaIngreso(cliente)
+            .then((d) => d.medicos)
+            .catch(() => null)
+        : [];
+      return (
+        <EmbudoCompletar
+          p={p}
+          datos={{
+            faltan,
+            diagnostico: { cie10: f.diagnostico.cie10, texto: f.diagnostico.texto },
+            alergias: f.paciente.alergias,
+            sinAlergiasConocidas: f.paciente.sin_alergias_conocidas,
+            pendienteImagen: imagen,
+            medicos,
+          }}
+        />
+      );
+    }
     case "valoracion": {
       const x = f.pendientes.find((y) => y.id === valoracion?.pendiente);
       const h = x?.hilo;

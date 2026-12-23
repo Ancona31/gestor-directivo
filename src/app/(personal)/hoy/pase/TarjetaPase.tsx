@@ -29,6 +29,7 @@ import { useState, type ReactNode } from "react";
 import { clases, EnlaceTransicion } from "@/componentes/ui";
 import { ChipEstado } from "@/componentes/censo/ChipEstado";
 import { lineaOperado } from "@/lib/dominio/censo/quirofano-en-piso";
+import { MarcaPorCompletar } from "@/componentes/censo/MarcaPorCompletar";
 import { MarcaRecienIngresado } from "@/componentes/censo/MarcaRecienIngresado";
 import { MarcaParaTi } from "../../_piso/Asignados";
 import { MarcaOmisiones } from "../../_piso/Series";
@@ -36,6 +37,8 @@ import { TextoCama } from "@/componentes/censo/TextoCama";
 import type { PacienteDelCenso } from "@/lib/datos/censo";
 import {
   abreviaturaEspera,
+  faltanDelIngreso,
+  TRATANTE_POR_ELEGIR,
   nombreCorto,
   textoEsperaCama,
   textoManejoConjunto,
@@ -166,7 +169,10 @@ export function TarjetaPase({
     `${p.paciente.edad} a`,
     textoSexo(p.paciente.sexo, false),
     `día ${p.dias_estancia}`,
-    tratante ?? "sin tratante",
+    tratante ??
+      (faltanDelIngreso(p).includes("tratante")
+        ? TRATANTE_POR_ELEGIR.toLowerCase()
+        : "sin tratante"),
   ]
     .filter(Boolean)
     .join(" · ");
@@ -267,6 +273,11 @@ export function TarjetaPase({
     <div className="flex flex-wrap gap-1.5">
       <ChipEstado estado={p.estadoEfectivo} corto={!mesa} />
       {p.recienIngresado ? <MarcaRecienIngresado className="leading-[22px]" /> : null}
+      <MarcaPorCompletar
+        faltan={faltanDelIngreso(p)}
+        estanciaId={p.estancia_id}
+        className="leading-[22px]"
+      />
       <MarcaSinProtocolo
         leyenda={leyendaSinProtocolo(p.protocolo)}
         faltan={(p.protocolo?.sin_protocolo_completo?.faltan ?? []).map((m) => m.texto)}

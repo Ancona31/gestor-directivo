@@ -159,12 +159,15 @@ insert into vaciar_clase (tabla, clase, motivo) values
   ('public.mesa_peticiones', 'vaciar', '«Pedir este lugar» entre servicios: cirugías (Quirófano, 1150)'),
   ('public.mesa_prestamos', 'vaciar', 'espacios de salas propias prestados a la mesa, con la programación que los toma: cirugías (Quirófano, 1200)'),
   ('public.mesa_registro', 'vaciar', 'registro de la mesa (acta y programación oficial): cirugías (Quirófano, 1150)'),
+  ('public.mesa_liberaciones', 'vaciar', 'programación oficial liberada: la copia de cada día lleva pacientes (1245)'),
+  ('public.mesa_anestesiologos', 'vaciar', 'anestesiólogo por sala y turno o de una cirugía de la programación (1245)'),
   ('public.cirugias_otros_servicios', 'vaciar', 'cirugías de otros servicios del hospital: pacientes (Quirófano, 0900)'),
   ('public.solicitudes_externa', 'vaciar', 'solicitudes de cirugía de consulta externa con su protocolo (Quirófano, 0890)'),
   -- 0930 · Quirófano: publicar el día y sus impresos.
   ('public.publicaciones_dia', 'vaciar', 'programación publicada de cada día con la hoja del día: pacientes (Quirófano, 0930)'),
   ('public.impresos_quirofano', 'vaciar', 'hojas del día y quirúrgicas impresas: pacientes (Quirófano, 0930)'),
   ('public.cirugia_suspensiones', 'vaciar', 'cirugías suspendidas o canceladas con su causa (Quirófano, 0940)'),
+  ('public.cirugia_cierres_anulados', 'vaciar', 'cierres de cirugía que anuló el jefe, con lo que decían (Quirófano, 1260)'),
   ('public.cirugia_material_usado', 'vaciar', 'material que se usó en cada cirugía cerrada (Quirófano, 0940)'),
   -- 1340 y 1345 · Material: el pedido y lo usado (los contratos y el catálogo se conservan).
   ('public.solicitud_material_pedidos', 'vaciar', 'pedidos de material hechos con el panel: folio y observaciones (1340)'),

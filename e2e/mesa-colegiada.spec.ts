@@ -17,6 +17,7 @@ import {
   sembrarJefatura,
   type Jefatura,
 } from "./apoyo/supabase";
+import { quitarSesion } from "./apoyo/sesion";
 
 /**
  * P1 · La mesa de la colegiada (mesa-decisiones.md; maqueta aprobada v10): el moderador en
@@ -239,7 +240,7 @@ async function sembrarSemana(e: Escenario) {
 }
 
 async function entrarJefe(page: Page, j: Jefatura) {
-  await page.context().clearCookies();
+  await quitarSesion(page);
   await page.goto("/entrar");
   await page.getByLabel("Correo").fill(j.correo);
   await page.getByLabel("Contraseña").fill(j.contrasena);
@@ -266,6 +267,10 @@ async function entrarConPin(browser: Browser, e: Escenario, nombre: string, anch
     viewport: { width: ancho, height: 900 },
     deviceScaleFactor: CAPTURAS ? 2 : 1,
     extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+  });
+  // En el teléfono el médico entra directo a la mesa (e2e/mesa-telefono); aquí se empieza en su inicio.
+  await ctx.addInitScript(() => {
+    if (location.origin !== "null") sessionStorage.setItem("colegiada:mesa-abierta", "1");
   });
   const page = await ctx.newPage();
   await abrirHospital(page, sembrarHospital(e.anfitrion));
@@ -387,8 +392,12 @@ test.describe("mesa de la colegiada", () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await capturar(page, "mes-1440");
 
-    // Todos con el Equilibrio.
+    // Todos: la lista de cirugías y, en «Resumen», el Equilibrio.
     await page.getByRole("group", { name: "Vista" }).getByRole("button", { name: "Todos" }).click();
+    await expect(page.locator("[data-lista-cirugias='todos']")).toBeVisible();
+    await page.getByRole("button", { name: "Resumen", exact: true }).click();
+    // Fuera del contenido: el puntero encima de un renglón abre su burbuja.
+    await page.mouse.move(700, 4);
     await expect(
       page.locator(".mesa-todos-equi").getByLabel("Equilibrio de cirugías"),
     ).toBeVisible();

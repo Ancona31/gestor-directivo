@@ -41,7 +41,7 @@ píldora del bloque): `/colegiada` lleva «‹ Mesa», cada sub-pantalla «‹ C
 Quirófano › Colegiada. La gente de la colegiada y el moderador sin jefatura no tienen más app que
 `/colegiada`: cada sub-pantalla lleva «‹ Colegiada» con el encabezado estándar.
 
-Bajo 700 px la misma dirección monta la mesa de teléfono. En pantalla grande el calendario manda
+Bajo 700 px la misma dirección monta la colegiada de teléfono (§2.1). En pantalla grande el calendario manda
 (19-dic, fotos del dueño en laptop y plegable): Semana muestra solo días enteros, todos de la misma
 medida (laptop ≈ 3, plegable ≈ 2, proyector ≈ 5) y se desplaza de lado por días; el encabezado de la
 mesa va en un renglón y la bandeja (por autorizar, me piden) es un botón de la barra de arriba. El
@@ -54,6 +54,42 @@ desplegado y en la vista Todos va completo. Las direcciones de prueba de cada pi
 (`/colegiada/mesa`, `/colegiada/autorizar`, `/quirofano/colegiada/junta`,
 `/quirofano/colegiada/compromisos`) llevan a la mesa. «Mi acceso» (`/colegiada/mi-acceso`) y lo de
 Acceso no cambian.
+
+## 2.1 En el teléfono (maqueta de celular, aprobada por Ángel el 22-dic)
+
+Calendario primero, con las piezas comunes del bloque Quirófano (`src/componentes/quirofano/telefono/`);
+lo propio vive en `mesa/telefono/`. Reemplaza las pestañas «Lo mío · Me piden · Espacios».
+
+- **Arriba:** el bloque con las siglas del servicio (o «‹» para quien entra con nombre y PIN), Día ·
+  Semana · Mes y «Más opciones». Debajo, el momento de la junta (toca y abre la junta), las flechas de
+  semana y la tira de días con los lugares libres de cada uno.
+- **Calendario:** Día con las salas en columnas (la de un solo servicio, al final) y Semana con los días
+  en columnas; se desliza por dentro. Cada cirugía dice siglas, hora, iniciales con edad y procedimiento
+  (complemento), y su alto sale de su tiempo de sala. Los espacios libres seguidos de un turno son **un
+  solo «+»** con lo que queda; un turno lleno no lleva «+». El Mes dice cuántos espacios libres tiene cada
+  día (la base no da la ocupación por turno) y, al tocar un día, sus cirugías.
+- **Abajo:** «Deshacer», «Mi cola» (moderador: «Colas», por servicio) y «Me piden» (moderador:
+  «Autorizar»). «Me piden» incluye lo que el moderador le propone y los avisos de la mesa.
+- **Poner y mover:** tocar un «+» («¿A quién pones?»), tomar una de la cola (con su tiempo de sala y
+  «Turno completo») o arrastrar con el dedo mantenido, de la cola o de un lugar a otro turno, sala o día
+  (quedarse sobre un día lo abre). «Mover» en la ficha hace lo mismo con toques. Reglas y permisos: los de
+  pantalla grande (`puedeMover`, `evaluarSoltar`, `revisarLugar` y las mismas operaciones). Soltarla en su
+  mismo turno no la mueve. Después del cierre, lo del jefe queda por autorizar.
+- **Deshacer:** los últimos 10 cambios de esa pantalla (apartar, mover, regresar a la cola, tiempo de
+  sala), con la operación contraria: la base vuelve a revisar todo. No se ofrece para lo que quedó por
+  autorizar ni si alguien más ya cambió esa cirugía.
+- **Moderador en el teléfono:** iniciar la junta, autorizar, mover, y acta y cierre. Presentes, junta
+  pasada, compromisos por lista, proponer espacios, equilibrio y decidir lo que «ya no está lista» se
+  llevan en pantalla grande, y la pantalla lo dice. Un compromiso sí se levanta desde la ficha.
+- **Programación oficial en el teléfono:** cuando toca liberar, su aviso sale bajo el renglón de la junta
+  (un toque); siempre está en «Más opciones» (dos toques).
+- **Iniciar la junta siempre pide confirmación** («Todavía no» / «Sí, iniciar»), también en pantalla
+  grande y en Configuración.
+- **Gente de la colegiada (nombre y PIN):** el médico entra directo a la mesa una vez por visita (si no
+  tiene avisos por ver) y «‹» lo regresa a `/colegiada` (pendientes, anotar y su acceso). No ve la barra
+  de abajo ni el selector de bloques. «Anotar cirugía» está en su cola y en «Más opciones».
+- **Servicio de apoyo:** sus compromisos por fecha desde arriba, con lo que debe llevar en grande, y
+  «Mesa» en lectura.
 
 ## 3. Reglas de cálculo
 
@@ -143,12 +179,10 @@ servicio de apoyo ve solo los suyos.
   (nadie lo toma) hasta que el moderador decide. El jefe no cambia la duración (el moderador sí). Lo
   que hace un moderador entra directo y queda registrado. **(Supuesto:** en un turno de su sala fija el
   jefe cambia directo).
-- Bandeja «Por autorizar» (panel derecho; en el teléfono del moderador, su pestaña): Autorizar / No
+- Bandeja «Por autorizar» (panel derecho; en el teléfono del moderador, «Autorizar»): Autorizar / No
   autorizar con motivo de un toque. Avisos dentro de la app al moderador y al jefe cuando se resuelve
   (Telegram pausado).
-- **Programación oficial** (solo moderadores): PDF por día, sala y turno con horario, servicio,
-  paciente, código + complemento, cirujano y tiempo de sala; «Última impresión… · N cambios autorizados
-  desde entonces»; sin cambios se reimprime la misma.
+- **Programación oficial** (solo moderadores): §11.
 - **Acta** (solo moderadores la imprimen): asistentes con cómo se registraron, revisión de compromisos,
   cirugías por servicio, la semana como quedó, cesiones, desacuerdos, compromisos nuevos, lo que quedó
   fuera y firmas (en papel).
@@ -185,10 +219,87 @@ Va por bloques, con el mismo cálculo, y solo con las salas propias del servicio
    pendiente de Piso no se leen para esto.
 9. Encimado entre turnos por un forzado del moderador: la base lo rechaza.
 10. Días fuera del rango del ciclo: se ven, no se apartan.
-11. «No autorizar» con motivo opcional de un toque; reimpresión sin cambios no cuenta como nueva.
+11. «No autorizar» con motivo opcional de un toque.
 12. Abreviaturas con minúsculas (TyO): `^[A-Z][A-Za-z]{1,3}$`, únicas sin distinguir mayúsculas; las
     de fábrica son TyO y GyO (1185), también en Ajustes de quirófano.
 13. El enlace público se conserva y muestra lo confirmado.
-14. El moderador en el teléfono: «Lo mío», «Por autorizar» (bandeja, avisos, acta y oficial) y
-    «Espacios»; la junta (pasos, presentes, compromisos) se lleva en pantalla grande.
+14. (Decidido el 22-dic, §2.1) El moderador en el teléfono: iniciar la junta, autorizar, mover, acta y
+    cierre; lo demás de la junta se lleva en pantalla grande.
 15. Mover no exige protocolo (apartar sí). Lo de «ofrecer huecos» caducó: ver «Mi servicio» §3.
+
+## 11. Programación oficial (22-dic-2026)
+
+Aprobada por Ángel sobre la maqueta «Programación oficial» (22-dic). Pantalla propia de la mesa
+(`…/oficial`), solo moderadores. Base 1244–1247; `src/componentes/quirofano/mesa/oficial/`.
+
+- **Cuándo se libera.** De lunes a jueves, a las 14:00, el día siguiente; el viernes a las 14:00, el
+  sábado, el domingo y el lunes en un paquete (jornada acumulada). Con festivos (los de la unidad), el
+  último día hábil libera todo hasta el siguiente día hábil, incluido. La hora es la de la unidad.
+  Antes solo se imprime borrador. Lo que no se liberó a tiempo se puede liberar después (el sábado, o
+  el mismo día); un día que ya pasó, no.
+- **Quién y cómo.** «Liberar e imprimir», un toque de un moderador; nunca se libera sola. A las 14:00
+  sale un aviso arriba de la mesa (los avisos de la mesa, dentro de la app; ni Telegram ni correo),
+  solo si hay cirugías por liberar; «×» lo quita por ese día.
+- **Lo que falta** (cirujano, CIE-10, CIE-9, diagnóstico, procedimiento, cama, afiliación, agregado,
+  edad, sexo) se señala y no bloquea; en la hoja va en blanco. «Cama o externo» de un servicio sin
+  Argus se completa ahí mismo.
+- **Copia y versiones.** Al liberar se guarda una copia inmutable de cada día: contenido, versión,
+  hora y quién. Los cambios se detectan comparando contra esa copia: sala, turno, hora, servicio,
+  cirujano, diagnóstico, procedimiento y datos del paciente (la edad no), también en salas propias. «Sacar versión 2» es solo del día que cambió y marca cada cambio con marco grueso y
+  franja negra: «CAMBIÓ» (antes y ahora), «NUEVA» o «YA NO VA» (tachada). Reimprimir una versión saca
+  lo mismo.
+- **Anestesiólogo**: opcional, por sala y turno, ajustable en una sola cirugía, con los nombres ya
+  usados o escribiendo otro, antes o después de liberar. No crea versión: sale en la siguiente
+  impresión. Una versión ya sustituida se reimprime con los que tenía.
+- **Cama o externo** (23-dic): cambiar de cama, o pasar de externo a cama o al revés, no cuenta como
+  cambio ni pide versión; la actual sale en la siguiente impresión, como el anestesiólogo. Una versión
+  ya sustituida se reimprime con la que tenía.
+- **Imprimir**: un día, la jornada acumulada o la semana; cada día en hoja nueva; lo no liberado dice
+  «BORRADOR».
+- **La hoja**: carta horizontal, nada bajo 8 pt, encabezado y columnas en cada hoja, «Hoja 1 de 3», una
+  cirugía no se parte. Hora, procedencia, paciente (afiliación y agregado), edad, sexo, diagnóstico y
+  procedimiento (código y complemento, nunca el nombre del catálogo), servicio, cirujano y
+  anestesiólogo, por sala y turno. Todos los servicios, salas de la colegiada y propias. Sin
+  urgencias.
+- **Mi servicio ya no publica.** Liberar deja publicado el día de todos los servicios, y de ahí siguen
+  saliendo «Cambió después de publicar» y las reimpresiones. Las hojas quirúrgicas con QR y la hoja
+  del día se imprimen igual que antes, también antes de liberar.
+- **«Cama o externo»** en el formulario corto de los servicios sin Argus; en los que usan Argus se toma
+  de Piso (la cama) o de consulta externa («Externo»).
+
+
+## 12. Todas las cirugías y el acta con anexo semanal (22-dic-2026)
+
+**Construido (1256–1257).** Maquetas aprobadas por Ángel: «vista concentrada» y «acta colegiada».
+
+### 12.1 Todas las cirugías de la semana
+
+- **Dónde:** en la mesa, donde ya están las vistas: «Todos» para el moderador, «Cirugías» para el jefe. En
+  «Mi servicio», «Cirugías» junto a Día, Semana y Mes (un toque) y «‹ Mi servicio» para regresar. En el
+  teléfono, un icono de lista en el renglón de la junta (un toque; otro regresa al calendario) y, en «Mi
+  servicio», un icono en el renglón del día y su renglón en el menú: con texto, la barra crecía y tapaba
+  espacios al arrastrar.
+- **Quién ve qué (lo pone la base, `app.mesa_cirugias`):** el moderador, todos los servicios, agrupados por
+  servicio, con iniciales en la lista y el nombre al tocar. Cada jefe, suplente o médico de la colegiada,
+  solo su servicio, por día y con nombres. Apoyo, médicos de base y residentes no la ven.
+- **Filtros:** servicio (moderador), fecha, sala, turno, cirujano, procedencia y estado, con cuántas quedarían
+  al elegir. En angosto, en una hoja. Se quitan con un toque.
+- **Estados:** apartada, propuesta, programada, por autorizar, operada y suspendida (con su motivo). Lo
+  desprogramado, cancelado o anulado no sale.
+- **Procedencia:** piso (con cama), consulta externa o urgencia, de la cirugía. De un servicio sin Argus, la que
+  anotó en su formulario (externo o su cama, 1244); si no la anotó, «Sin dato»; no se deduce.
+- La vista de los servicios lado a lado con el Equilibrio sigue en «Resumen», dentro de «Todos»; durante la
+  junta «Todos» abre ahí. `_solicitudes/Concentrado.tsx` es otra cosa y no cambió.
+
+### 12.2 El acta
+
+- **Orden:** asistentes, compromisos de la sesión anterior, resumen por servicio, cesiones y desacuerdos,
+  quedaron fuera, compromisos nuevos y **firmas** (ahí termina). Reemplaza el orden de §7 para las actas nuevas.
+- **Anexo semanal «La semana como quedó»**, en hoja aparte: una hoja general (salas × días, con libre y
+  cerrada) y el detalle de cada cirugía por día, sala y turno: horario, servicio, iniciales y edad,
+  procedimiento con su código y cirujano. Quien firma acepta el acta y ese anexo (dice cuántas hojas tiene).
+- **No es el «Anexo al acta»**, que lista los cambios posteriores al cierre y sigue igual. En pantalla y en papel
+  se llaman distinto: «Anexo semanal» y «Anexo al acta».
+- **Se congela al cerrar** (`contenido.mesa`, `version: 2`): gana cirujano, edad, turno completo y los turnos
+  que abrían. Las actas guardadas antes se abren e imprimen con su formato de siempre, sin completarles nada.
+- **Turno completo:** la regla única (`app.mesa_horas`, `mesa/lleno.ts`): marcado, o una sola que lo llena.

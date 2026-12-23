@@ -12,6 +12,7 @@ import { leerColaExterna, leerVigenciasExterna } from "@/lib/datos/quirofano/sol
 import {
   leerDiagnosticos,
   leerLetrasDeGuardia,
+  leerPorLiberar,
   leerProcedimientos,
   leerSuspensionesRecientes,
 } from "@/lib/datos/tablero-servicio";
@@ -47,10 +48,10 @@ import {
   decisionesDeValoraciones,
   decisionesSinCierre,
   decisionPlazosVencidos,
-  decisionPublicarManana,
   ordenarDecisiones,
   type ItemDecision,
 } from "@/lib/dominio/calendario-servicio/decision";
+import { decisionLiberar } from "@/lib/dominio/calendario-servicio/liberar";
 import {
   ingresosDeLaGuardia,
   type IngresosDeLaGuardia,
@@ -103,7 +104,7 @@ export interface DatosTableroServicio {
     salas: string[];
     /** Fecha → guardia de ese día. */
     guardias: Record<string, string | null>;
-    /** «publicada · 8 cirugías». */
+    /** «liberada · 8 cirugías». */
     resumenHoy: string;
   };
   decisiones: ItemDecision[];
@@ -159,6 +160,7 @@ export async function leerTableroDelServicio(): Promise<DatosTableroServicio> {
   const estimado = fechaMerida(new Date());
   const desde = sumarDias(estimado, -1);
   const hasta = sumarDias(estimado, DIAS_TIRA + 1);
+  const estadoColegiada = leerEstadoColegiada(cliente).catch(() => null);
   const [
     { servicio },
     tablero,
@@ -178,6 +180,7 @@ export async function leerTableroDelServicio(): Promise<DatosTableroServicio> {
     vigencias,
     colegiada,
     letras,
+    porLiberar,
   ] = await Promise.all([
     leerServicio(),
     leerTableroServicio(cliente, desde, hasta).catch(() => null),
@@ -197,9 +200,11 @@ export async function leerTableroDelServicio(): Promise<DatosTableroServicio> {
     leerColaSuspendidas(cliente).catch(() => null),
     leerSinCierre(cliente).catch(() => []),
     leerVigenciasExterna(cliente).catch(() => null),
-    leerEstadoColegiada(cliente).catch(() => null),
+    estadoColegiada,
     // Desde dos días antes: la letra de la guardia previa (de madrugada, la de antier).
     leerLetrasDeGuardia(cliente, sumarDias(estimado, -2), sumarDias(estimado, DIAS_TIRA + 1)),
+    // Solo quien modera la colegiada libera: a los demás ni se les pregunta a la base.
+    estadoColegiada.then((c) => (c?.moderador ? leerPorLiberar(cliente) : null)),
   ]);
 
   const zona = tablero?.zona || vigencias?.zona || colegiada?.zona || "";
@@ -314,7 +319,7 @@ export async function leerTableroDelServicio(): Promise<DatosTableroServicio> {
   const resumenHoy = !tablero
     ? ""
     : deHoy.length
-      ? `${publicados.has(hoy) ? "publicada" : "sin publicar"} · ${plural(deHoy.length, "cirugía", "cirugías")}`
+      ? `${publicados.has(hoy) ? "liberada" : "sin liberar"} · ${plural(deHoy.length, "cirugía", "cirugías")}`
       : "sin cirugías";
 
   // «Pide tu decisión».
@@ -362,7 +367,7 @@ export async function leerTableroDelServicio(): Promise<DatosTableroServicio> {
       })),
       generadoEn,
     ),
-    ...decisionPublicarManana({ hoy, cirugias, publicados }),
+    ...decisionLiberar(porLiberar, cirugias),
     ...decisionesDeSuspensiones(suspensiones, hoy),
     ...decisionPlazosVencidos(colaExterna ?? [], umbral),
     ...decisionesDeValoraciones(

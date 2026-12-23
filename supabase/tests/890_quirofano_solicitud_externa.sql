@@ -63,7 +63,7 @@ create or replace function pg_temp.cirugia(cambios jsonb default '{}') returns j
 language sql as $$
   select jsonb_build_object('diagnostico_cie10', 'S52.3', 'diagnostico_texto', 'Fractura de radio derecho',
                             'procedimiento_cie9', '79.32', 'procedimiento_texto', 'RAFI de radio',
-                            'prioritaria', true, 'ruta', 'ambulatoria') || cambios
+                            'lado', 'derecho', 'prioritaria', true, 'ruta', 'ambulatoria') || cambios
 $$;
 create or replace function pg_temp.protocolo(hoy date, cambios jsonb default '{}') returns jsonb
 language sql as $$

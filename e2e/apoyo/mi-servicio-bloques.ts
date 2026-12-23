@@ -3,6 +3,8 @@ import { mkdirSync } from "node:fs";
 import { expect, type Locator, type Page } from "@playwright/test";
 import { clienteAnonimo, idDe, psql, sembrarJefatura, type Jefatura } from "./supabase";
 import { completarProtocolo, pacienteEn } from "./salidas";
+import { quitarSesion } from "./sesion";
+import { cajaVisible } from "./caja-visible";
 
 /**
  * «Mi servicio» por bloques en las pruebas: un hospital ficticio con dos salas propias (Sala 1 y
@@ -237,7 +239,7 @@ export async function sembrarMiServicio(): Promise<Escenario> {
 }
 
 export async function entrarJefe(page: Page, j: Jefatura) {
-  await page.context().clearCookies();
+  await quitarSesion(page);
   await page.goto("/entrar");
   await page.getByLabel("Correo").fill(j.correo);
   await page.getByLabel("Contraseña").fill(j.contrasena);
@@ -285,14 +287,14 @@ export const espacio = (page: Page, k: string) => page.locator(`[data-ms-soltar=
 export async function arrastrarRaton(page: Page, desde: Locator, hasta: () => Locator) {
   await expect(desde).toBeVisible({ timeout: 15_000 });
   await quieto(page);
-  const a = (await desde.boundingBox())!;
+  const a = await cajaVisible(desde);
   await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
   await page.mouse.down();
   await page.mouse.move(a.x + a.width / 2 + 12, a.y + a.height / 2 + 6, { steps: 4 });
   await expect(page.locator("body[data-ms-arrastrando]")).toHaveCount(1);
   const destino = hasta();
   await destino.scrollIntoViewIfNeeded().catch(() => undefined);
-  const b = (await destino.boundingBox())!;
+  const b = await cajaVisible(destino);
   await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 12 });
   return {
     soltar: async () => {
@@ -312,8 +314,9 @@ export async function abrirCola(page: Page, cola: "piso" | "externa" | "suspendi
 }
 
 /** Semana en escritorio: cuántos días se ven enteros y cuántos cortados en el calendario. */
-export const diasALaVista = (page: Page) =>
-  page.evaluate(() => {
+export async function diasALaVista(page: Page) {
+  await expect(page.locator(".ms-dia[data-dia]").first()).toBeVisible();
+  return page.evaluate(() => {
     const l = document.querySelector<HTMLElement>("[data-ms-lienzo]")!;
     const b = l.getBoundingClientRect();
     // Lo que tapa la columna fija de salas (margen, columna y hueco).
@@ -328,3 +331,4 @@ export const diasALaVista = (page: Page) =>
     }
     return { enteros, cortados };
   });
+}

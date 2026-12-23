@@ -12,9 +12,9 @@ import type {
   DiaMes,
   ItemCola,
   LecturaMesa,
-  OficialMesa,
   PresenteMesa,
 } from "@/lib/dominio/quirofano/mesa/tipos";
+import type { LecturaCirugias } from "@/lib/dominio/quirofano/mesa/cirugias";
 import { actaMesaDeLaBase } from "@/lib/dominio/quirofano/mesa/acta";
 import { esFecha, esId } from "./comun";
 
@@ -35,6 +35,17 @@ export async function leerMesaMes(cliente: ClienteSupabase, d: { mes: string }):
   if (!esFecha(d?.mes)) return [];
   const { data, error } = await cliente.schema("app").rpc("mesa_mes", { p_mes: d.mes });
   return error || !Array.isArray(data) ? [] : (data as unknown as DiaMes[]);
+}
+
+/** Todas las cirugías de la semana (1256): el moderador, las de todos; un jefe, las de su servicio. */
+export async function leerCirugiasMesa(
+  cliente: ClienteSupabase,
+  d: { lunes: string },
+): Promise<LecturaCirugias | null> {
+  if (!esFecha(d?.lunes)) return null;
+  const { data, error } = await cliente.schema("app").rpc("mesa_cirugias", { p_lunes: d.lunes });
+  if (error || !esObjeto(data) || !Array.isArray(data.cirugias)) return null;
+  return data as unknown as LecturaCirugias;
 }
 
 export async function leerColaMesa(
@@ -76,15 +87,6 @@ export async function leerPresentesMesa(
   if (!esId(d?.cicloId)) return [];
   const { data, error } = await cliente.schema("app").rpc("mesa_presentes", { p_ciclo: d.cicloId });
   return error || !Array.isArray(data) ? [] : (data as unknown as PresenteMesa[]);
-}
-
-export async function leerOficialMesa(
-  cliente: ClienteSupabase,
-  d: { lunes: string },
-): Promise<OficialMesa | null> {
-  if (!esFecha(d?.lunes)) return null;
-  const { data, error } = await cliente.schema("app").rpc("mesa_oficial", { p_semana: d.lunes });
-  return error || !esObjeto(data) ? null : (data as unknown as OficialMesa);
 }
 
 export async function leerActaMesa(

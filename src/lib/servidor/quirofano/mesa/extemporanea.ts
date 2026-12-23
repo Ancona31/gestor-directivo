@@ -7,9 +7,9 @@ import * as casos from "@/lib/datos/quirofano/mesa/operaciones";
 
 /**
  * Acciones de lo extemporáneo, el cierre y lo impreso (P4): autorizar / no autorizar, liberar
- * después del cierre, la bandeja «Por autorizar», los avisos de la mesa, imprimir la programación
- * oficial y leer la oficial y el acta. Solo obtienen el cliente de la sesión: quién
- * puede qué lo decide la base (moderadores para autorizar, la oficial y el acta).
+ * después del cierre, la bandeja «Por autorizar», los avisos de la mesa y leer el acta (la
+ * programación oficial, en ./oficial). Solo obtienen el cliente de la sesión: quién puede qué lo
+ * decide la base (moderadores para autorizar y el acta).
  */
 
 type Datos<F extends (...a: never[]) => unknown> = Parameters<F>[1];
@@ -28,12 +28,6 @@ export async function leerAvisosMesaAccion() {
 }
 export async function marcarAvisosMesaAccion(d: Datos<typeof avisos.marcarAvisosMesa>) {
   return avisos.marcarAvisosMesa(await clienteServidor(), d);
-}
-export async function imprimirOficialAccion(d: Datos<typeof casos.imprimirOficial>) {
-  return casos.imprimirOficial(await clienteServidor(), d);
-}
-export async function leerOficialAccion(d: Datos<typeof lecturas.leerOficialMesa>) {
-  return lecturas.leerOficialMesa(await clienteServidor(), d);
 }
 export async function leerActaAccion(d: Datos<typeof lecturas.leerActaMesa>) {
   return lecturas.leerActaMesa(await clienteServidor(), d);

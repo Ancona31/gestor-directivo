@@ -16,8 +16,7 @@ import {
  * Mesa de la colegiada · P4: después del cierre lo que un jefe mueve o libera queda «por
  * autorizar» (el lugar de antes, bloqueado), el moderador lo ve en sus avisos y en la bandeja,
  * autoriza o no (con motivo de un toque) y quien lo pidió recibe la respuesta; el cierre de la junta
- * (paso 5) congela el acta; la programación oficial registra cada impresión («sin cambios» es la
- * misma); el acta y la oficial solo las imprime un moderador (403 a los demás). Sin encimados ni
+ * (paso 5) congela el acta; el acta y la oficial solo las imprime un moderador (403 a los demás). Sin encimados ni
  * desplazamiento lateral a 1440 y 390, claro y oscuro. Datos ficticios (pacientes con iniciales).
  *
  * El jefe de Urología (médico de la colegiada con nombre y PIN) actúa por la base con su sesión
@@ -192,7 +191,7 @@ test.describe("escritorio 1440", () => {
     await sinEncimados(page, "1440-cierre");
     await paso.getByRole("button", { name: "Ver acta y cerrar" }).click();
     const hojaActa = page.getByRole("dialog", { name: "Cerrar la junta" });
-    await expect(hojaActa.locator("[data-vista-acta]")).toContainText("(en la app)");
+    await expect(hojaActa.locator("[data-vista-acta]")).toContainText("En la app");
     await expect(hojaActa.locator("[data-vista-acta]")).toContainText("Nefrolitotomía ficticia");
     await expect(hojaActa.locator("[data-vista-acta]")).not.toContainText("Paciente Prueba Uno");
     await sinEncimados(page, "1440-acta-antes");
@@ -277,32 +276,14 @@ test.describe("escritorio 1440", () => {
     await page.locator("[data-mesa-abrir-cola]").click();
     await expect(page.locator("[data-paso='cerrada'] [data-paso-cierre]")).toBeVisible();
 
-    // ── Programación oficial ──
-    const tarjeta = page.locator("[data-tarjeta-oficial]");
-    await expect(tarjeta).toContainText("Sin imprimir");
-    await tarjeta.click();
-    const hojaOficial = page.getByRole("dialog", { name: "Programación oficial" });
-    await expect(hojaOficial.locator("[data-fila-oficial]")).toHaveCount(2);
-    await expect(hojaOficial).toContainText("55.04");
-    await expect(hojaOficial).toContainText("Nefrolitotomía ficticia");
-    await sinEncimados(page, "1440-oficial");
-    const pdf1 = await page.request.get(
-      `/api/quirofano/pdf?tipo=programacion_oficial&semana=${e.lunes}`,
-    );
-    expect(pdf1.status()).toBe(200);
-    if (CAPTURAS) writeFileSync(`${CAPTURAS}/oficial-app.pdf`, await pdf1.body());
-    const pdf2 = await page.request.get(
-      `/api/quirofano/pdf?tipo=programacion_oficial&semana=${e.lunes}`,
-    );
-    expect(pdf2.status()).toBe(200);
-    expect(psql(`select count(*) from public.mesa_impresiones where unidad_id = '${e.u}'`)).toBe(
-      "1",
-    );
-    await hojaOficial.getByText("Cerrar", { exact: true }).click();
-    await page.reload();
-    await expect(page.locator("[data-tarjeta-oficial]")).toContainText(
-      "sin cambios desde entonces",
-    );
+    // ── Programación oficial (su prueba completa: mesa-programacion-oficial.spec.ts) ──
+    await page.locator("[data-tarjeta-oficial]").click();
+    const oficial = page.locator("[data-programacion-oficial]");
+    await expect(oficial).toBeVisible();
+    // La movida y autorizada, en su nuevo día.
+    await oficial.locator(`[data-dia="${otroDia}"]`).click();
+    await expect(oficial.locator("[data-fila-oficial]")).toHaveCount(1);
+    await expect(oficial).toContainText("Dr. Prueba Ficticio");
 
     // ── Quien no modera no imprime ni el acta ni la oficial (lo dice el servidor) ──
     const otro = await jefeDeOtroServicio(e.u);
@@ -318,12 +299,12 @@ test.describe("escritorio 1440", () => {
     );
     expect(
       (
-        await p2.request.get(`/api/quirofano/pdf?tipo=programacion_oficial&semana=${e.lunes}`)
+        await p2.request.get(`/api/quirofano/pdf?tipo=programacion_oficial&dias=${otroDia}`)
       ).status(),
     ).toBe(403);
-    expect(psql(`select count(*) from public.mesa_impresiones where unidad_id = '${e.u}'`)).toBe(
-      "1",
-    );
+    // Ni ve la pantalla: vuelve a la mesa.
+    await p2.goto("/quirofano/colegiada/oficial");
+    await expect(p2).toHaveURL(/\/quirofano\/colegiada$/);
     await ctx.close();
   });
 });
@@ -349,20 +330,31 @@ test.describe("teléfono 390", () => {
     );
     como(e.uro, `select app.fn_mesa_liberar('${e.q2}')`);
     // En el teléfono, el moderador sin jefatura usa la misma mesa (/colegiada/tablero) con la
-    // bandeja «Por autorizar» y el acta en «Por autorizar».
+    // bandeja en «Autorizar», la oficial en «Más opciones» y el acta en el momento de la junta.
     await page.goto(`/colegiada/tablero?semana=${e.lunes}`);
-    await page.getByRole("tab", { name: /Por autorizar/ }).click();
+    await page.locator("[data-abrir-pendientes]").click();
     await expect(page.locator("[data-bandeja-por-autorizar] [data-solicitud]")).toHaveCount(2);
     await sinEncimados(page, "390-bandeja");
-    await page.locator("[data-tarjeta-oficial]").click();
-    const hojaOficial = page.getByRole("dialog", { name: "Programación oficial" });
-    // El movimiento por autorizar sale en su lugar anterior; el «liberar» por autorizar sigue.
-    await expect(hojaOficial.locator("[data-fila-oficial]")).toHaveCount(2);
-    await sinEncimados(page, "390-oficial");
-    await hojaOficial.getByText("Cerrar", { exact: true }).click();
+    await page
+      .getByRole("dialog", { name: "Por autorizar" })
+      .getByRole("button", { name: "Cerrar", exact: true })
+      .first()
+      .click();
+    await page.locator("[data-momento]").click();
     await page.locator("[data-ver-acta]").click();
     await expect(page.getByRole("dialog", { name: "Acta de la junta" })).toBeVisible();
     await sinEncimados(page, "390-acta");
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog", { name: "Acta de la junta" })).toBeHidden();
+    await page.keyboard.press("Escape");
+    await expect(page.locator("dialog[open]")).toHaveCount(0);
+    await page.locator("[data-mas]").click();
+    // El movimiento por autorizar sale en su lugar anterior; el «liberar» por autorizar sigue.
+    await page.locator("[data-tarjeta-oficial]").click();
+    const oficial = page.locator("[data-programacion-oficial]");
+    await oficial.locator(`[data-dia="${e.lunes}"]`).click();
+    await expect(oficial.locator("[data-fila-oficial]")).toHaveCount(2);
+    await sinEncimados(page, "390-oficial");
   });
 });
 

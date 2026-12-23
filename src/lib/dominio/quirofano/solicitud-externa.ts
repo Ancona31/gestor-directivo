@@ -10,6 +10,7 @@
  */
 
 import { validarAgregado } from "../agregado";
+import { ladoDeTexto } from "../censo/diagnostico";
 import { nssParaGuardar, validarNssQuirofano } from "./nss";
 import { errorComplementoDe, type OpcionCie } from "./cie";
 import { diasEntre, fechaDiaMes } from "./dia";
@@ -26,6 +27,15 @@ import {
 } from "./vigencias";
 
 export type Ruta = "ambulatoria" | "con_ingreso";
+
+/** El lado del diagnóstico: se pregunta si el código lo admite (Ángel, 23-dic); nunca se deduce. */
+export type LadoSolicitud = "derecho" | "izquierdo" | "bilateral";
+
+export const LADOS: readonly { valor: LadoSolicitud; etiqueta: string }[] = [
+  { valor: "derecho", etiqueta: "Derecho" },
+  { valor: "izquierdo", etiqueta: "Izquierdo" },
+  { valor: "bilateral", etiqueta: "Bilateral" },
+];
 
 export const NOMBRE_RUTA: Record<Ruta, string> = {
   ambulatoria: "Ambulatoria",
@@ -57,6 +67,7 @@ export interface FormularioExterna {
   nombre: string;
   edad: string;
   diagnostico: { codigo: OpcionCie | null; texto: string };
+  lado: LadoSolicitud | null;
   operacion: { codigo: OpcionCie | null; texto: string };
   sangre: { requiere: boolean; paquetes: number | null; tipo: TipoSangre | null };
   material: { requiere: boolean | null; texto: string };
@@ -73,6 +84,7 @@ export function formularioVacio(): FormularioExterna {
     nombre: "",
     edad: "",
     diagnostico: { codigo: null, texto: "" },
+    lado: null,
     operacion: { codigo: null, texto: "" },
     sangre: { requiere: false, paquetes: null, tipo: null },
     material: { requiere: null, texto: "" },
@@ -85,6 +97,18 @@ export function formularioVacio(): FormularioExterna {
       vpa: { ok: false, fecha: "" },
     },
   };
+}
+
+/** ¿Hay que preguntar el lado? Lo dice el catálogo de diagnósticos. */
+export const pideLado = (f: Pick<FormularioExterna, "diagnostico">) =>
+  f.diagnostico.codigo?.admiteLado === true;
+
+/** El complemento dice otro lado que el elegido: se avisa, no se corrige solo. */
+export function ladoDistinto(
+  f: Pick<FormularioExterna, "diagnostico" | "lado">,
+): LadoSolicitud | null {
+  const escrito = ladoDeTexto(f.diagnostico.texto);
+  return pideLado(f) && f.lado && escrito && escrito !== f.lado ? (escrito as LadoSolicitud) : null;
 }
 
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
@@ -113,6 +137,23 @@ export function faltaDelPunto(
   return null;
 }
 
+/** Los tres pasos del formulario en el teléfono (maqueta de celular, 23-dic). */
+export const PASOS_SOLICITUD = ["Paciente", "Cirugía", "Protocolo"] as const;
+export type PasoSolicitud = 0 | 1 | 2;
+
+/** Algo que falta: en qué paso está, su nombre corto (el del botón) y el aviso completo. */
+export interface FaltaSolicitud {
+  paso: PasoSolicitud;
+  corto: string;
+  aviso: string;
+}
+
+const CORTO_PROTOCOLO: Record<PuntoProtocolo, string> = {
+  laboratorios: "laboratorios",
+  vpo: "preoperatoria",
+  vpa: "preanestésica",
+};
+
 /**
  * Lo que falta para enviar, en llano y en el orden del formulario. Vacío = se puede enviar. Las
  * reglas son las de la base; esto solo avisa antes de tocar «Enviar».
@@ -122,42 +163,67 @@ export function faltasSolicitud(
   hoy: string,
   vigencias: VigenciasMeses,
 ): string[] {
-  const l: string[] = [];
+  return faltasPorPaso(f, hoy, vigencias).map((x) => x.aviso);
+}
+
+/** Las mismas faltas, cada una con su paso y su nombre corto. */
+export function faltasPorPaso(
+  f: FormularioExterna,
+  hoy: string,
+  vigencias: VigenciasMeses,
+): FaltaSolicitud[] {
+  const l: FaltaSolicitud[] = [];
+  const falta = (paso: PasoSolicitud, corto: string, aviso: string) =>
+    l.push({ paso, corto, aviso });
   const nss = validarNssQuirofano(f.nss);
-  if (!f.nss.trim()) l.push("El NSS, de 10 dígitos");
+  if (!f.nss.trim()) falta(0, "NSS", "El NSS, de 10 dígitos");
   else if (!nss.valido)
-    l.push(
+    falta(
+      0,
+      "NSS válido",
       nss.motivo === "verificador"
         ? "El NSS: el dígito verificador no coincide; revisa el número"
         : "El NSS: 10 dígitos (11 con el verificador)",
     );
   const agregado = validarAgregado(f.agregado, Number(hoy.slice(0, 4)));
-  if (!agregado.valido) l.push("El agregado: 8 caracteres, como 1M1985OR");
-  if (f.nombre.trim().length < 3) l.push("El nombre del paciente");
+  if (!agregado.valido) falta(0, "agregado", "El agregado: 8 caracteres, como 1M1985OR");
+  if (f.nombre.trim().length < 3) falta(0, "nombre", "El nombre del paciente");
   const edad = Number(f.edad);
-  if (!/^\d{1,3}$/.test(f.edad.trim()) || edad > 120) l.push("La edad");
-  if (!f.diagnostico.codigo) l.push("El diagnóstico: búscalo y elígelo del catálogo");
+  if (!/^\d{1,3}$/.test(f.edad.trim()) || edad > 120) falta(0, "edad", "La edad");
+  if (!f.diagnostico.codigo)
+    falta(1, "diagnóstico", "El diagnóstico: búscalo y elígelo del catálogo");
   const dx = errorComplementoDe("cie10", f.diagnostico);
-  if (dx) l.push(dx);
-  if (!f.operacion.codigo) l.push("La operación planeada: búscala y elígela del catálogo");
+  if (dx) falta(1, "complemento del diagnóstico", dx);
+  if (pideLado(f) && !f.lado) falta(1, "lado", "El lado: derecho, izquierdo o bilateral");
+  if (!f.operacion.codigo)
+    falta(1, "operación", "La operación planeada: búscala y elígela del catálogo");
   const op = errorComplementoDe("cie9", f.operacion);
-  if (op) l.push(op);
-  if (f.sangre.requiere && !f.sangre.paquetes) l.push("Los paquetes de sangre");
+  if (op) falta(1, "complemento de la operación", op);
+  if (f.sangre.requiere && !f.sangre.paquetes)
+    falta(1, "paquetes de sangre", "Los paquetes de sangre");
   if (f.sangre.requiere && !f.sangre.tipo)
-    l.push("El tipo de sangre (si no se sabe, «Sin tipificar»)");
-  if (f.material.requiere === null) l.push("Si requiere material de osteosíntesis: sí o no");
-  else if (f.material.requiere && !f.material.texto.trim()) l.push("Qué material de osteosíntesis");
-  if (f.incapacidad.tiene === null) l.push("Si tiene incapacidad: sí o no");
-  if (f.incapacidad.tiene && !f.incapacidad.tipo) l.push("El tipo de incapacidad");
+    falta(1, "tipo de sangre", "El tipo de sangre (si no se sabe, «Sin tipificar»)");
+  if (f.material.requiere === null)
+    falta(1, "material", "Si requiere material de osteosíntesis: sí o no");
+  else if (f.material.requiere && !f.material.texto.trim())
+    falta(1, "qué material", "Qué material de osteosíntesis");
+  if (f.incapacidad.tiene === null) falta(1, "incapacidad", "Si tiene incapacidad: sí o no");
+  if (f.incapacidad.tiene && !f.incapacidad.tipo)
+    falta(1, "tipo de incapacidad", "El tipo de incapacidad");
   if (f.incapacidad.tiene && !FECHA.test(f.incapacidad.inicio))
-    l.push("La fecha de inicio de la incapacidad");
+    falta(1, "inicio de la incapacidad", "La fecha de inicio de la incapacidad");
   else if (f.incapacidad.tiene && f.incapacidad.inicio > hoy)
-    l.push("La fecha de inicio de la incapacidad no puede ser después de hoy");
-  if (f.prioritaria === null) l.push("La prioridad");
-  if (!f.ruta) l.push("Si es ambulatoria o con ingreso");
+    falta(
+      1,
+      "inicio de la incapacidad",
+      "La fecha de inicio de la incapacidad no puede ser después de hoy",
+    );
+  if (f.prioritaria === null) falta(1, "prioridad", "La prioridad");
+  if (!f.ruta) falta(1, "ruta", "Si es ambulatoria o con ingreso");
   for (const k of PUNTOS_PROTOCOLO) {
-    const falta = faltaDelPunto(k, f.protocolo[k], hoy, vigencias);
-    if (falta) l.push(falta);
+    const aviso = faltaDelPunto(k, f.protocolo[k], hoy, vigencias);
+    if (aviso)
+      falta(2, f.protocolo[k].fecha ? `${CORTO_PROTOCOLO[k]} vigente` : CORTO_PROTOCOLO[k], aviso);
   }
   return l;
 }
@@ -180,6 +246,7 @@ export interface CargaSolicitud {
   p_cirugia: {
     diagnostico_cie10: string | null;
     diagnostico_texto: string;
+    lado: LadoSolicitud | null;
     procedimiento_cie9: string | null;
     procedimiento_texto: string;
     procedimiento_id: string | null;
@@ -207,6 +274,7 @@ export function cargaSolicitud(f: FormularioExterna): CargaSolicitud {
     p_cirugia: {
       diagnostico_cie10: f.diagnostico.codigo?.codigo ?? null,
       diagnostico_texto: f.diagnostico.texto.replace(/\s+/g, " ").trim(),
+      lado: pideLado(f) ? f.lado : null,
       procedimiento_cie9: f.operacion.codigo?.codigo ?? null,
       procedimiento_texto: f.operacion.texto.replace(/\s+/g, " ").trim(),
       procedimiento_id: f.operacion.codigo?.procedimientoId ?? null,

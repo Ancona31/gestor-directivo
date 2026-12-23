@@ -6,7 +6,12 @@ import * as casos from "@/lib/datos/quirofano/cierre-operaciones";
 import { buscarProcedimientosQuirofano } from "@/lib/datos/quirofano/procedimientos";
 import { clienteServidor } from "@/lib/datos/servidor";
 import type { OpcionCie } from "@/lib/dominio/quirofano/cie";
-import type { ComoSale, datosCierre } from "@/lib/dominio/quirofano/cierre";
+import type {
+  ComoSale,
+  Destino,
+  ResultadoIngreso,
+  datosCierre,
+} from "@/lib/dominio/quirofano/cierre";
 
 /**
  * Acciones del cierre de Quirófano (Q3B, 0941): cerrar, registrar como suspendida o cancelada y
@@ -45,6 +50,22 @@ export async function cerrarCirugiaAccion(
   clave: string,
 ): Promise<Resultado<casos.ResultadoCerrar>> {
   return conSesion((cliente) => casos.cerrarCirugia(cliente, cirugiaId, datos, via, clave));
+}
+
+/** A dónde fue el de consulta externa, ya cerrada, o el reintento de su ingreso (1261). */
+export async function cambiarDestinoAccion(
+  cirugiaId: string,
+  d: casos.DatosDestino,
+): Promise<Resultado<{ destino: Destino | null; ingreso: ResultadoIngreso | null }>> {
+  return conSesion((cliente) => casos.cambiarDestino(cliente, cirugiaId, d));
+}
+
+/** Anula un cierre: solo jefe y suplente, con motivo (1262). */
+export async function anularCierreAccion(
+  cirugiaId: string,
+  motivo: string,
+): Promise<Resultado<{ ingresoRetirado: boolean }>> {
+  return conSesion((cliente) => casos.anularCierre(cliente, cirugiaId, motivo));
 }
 
 /** «¿Cómo sale?» de una cirugía ya cerrada de un internado sin salida del operado (0964). */

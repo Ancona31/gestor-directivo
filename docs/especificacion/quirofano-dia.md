@@ -5,7 +5,11 @@
 `docs/decisiones/2026-11-30-cirugias-sin-salida.md` y `docs/especificacion/censo.md` §15 (formulario de
 cierre). Lo que no salió de Ángel va marcado **(por confirmar)**.
 
-## 1. Publicar la programación de mañana (jefe o suplente)
+## 1. Publicar la programación de mañana
+
+> **22-dic:** ya no la publica el jefe. El día de todos los servicios queda publicado cuando un
+> moderador libera la programación oficial (`quirofano-colegiada-mesa.md` §11). Lo demás de esta
+> sección sigue igual.
 
 - La programación de un día es **tentativa** hasta que el jefe la **publica**; después, todo cambio
   queda marcado («cambió después de publicar»).
@@ -49,18 +53,70 @@ Barras verdes, logo e identidad de la unidad configurados en Jefatura, texto aju
   2. Si sí: **¿Fue la planeada?** Sí / No (si no, cuál se hizo, con el buscador CIE-9).
   3. Complicaciones: No / Sí (cuál).
   4. Sangrado en ml (rápidos) y horas de entrada y salida de quirófano.
-  5. Quién operó (precargado), cirugía mayor y **tipo de herida, que siempre se elige** (limpia,
+  5. Quién operó (precargado; solo el jefe y los médicos de base: si operó un residente se elige al
+     médico responsable, y un suplente se da de alta como médico de base; la ayuda está ahí mismo.
+     Ángel, 23-dic), cirugía mayor y **tipo de herida, que siempre se elige** (limpia,
      limpia contaminada, contaminada, sucia o infectada); no viene marcada.
   6. **Material usado**: la lista del sistema pedido, para palomear lo usado y ajustar cantidades;
      foto de la hoja de consumo.
   7. Guardar. Dispara lo ya decidido en Piso (radiografía y Hb de control, salidas del operado).
+- **«Salió como se planeó»** (Ángel, 23-dic; en todos los tamaños): un botón arriba de «¿Se operó?»
+  que de un toque contesta lo normal: se operó, fue la planeada, sin complicaciones y se usó todo el
+  material pedido. Las horas, quién operó y cirugía mayor ya venían puestas.
+  - Solo pide el **sangrado** y el **tipo de herida**, que nunca se precargan («Limpia» de fábrica está
+    descartado). Si falta otra cosa obligatoria, también la pide: quién operó (nunca se propone a
+    quien captura), «¿Cómo sale?» del internado o «¿A dónde va?» sin contestar.
+  - Lo que llena queda a la vista y se puede cambiar antes de guardar. En el teléfono sale en
+    renglones («Ya contestado») que se abren al tocarlos, y el botón de abajo dice qué falta.
+  - No aparece si la cirugía todavía no es de su día.
 - Si **no se operó**: «Se suspendió» (se reprograma) o «Se canceló» (ya no), y su causa.
 - Internado: **¿Cómo sale?** (alta, prealta o en evolución y por qué) se decide en el cierre, no en
   Piso. Si una cirugía ya cerrada se quedó sin decirlo, al abrirla en Quirófano pide solo eso y el
   tablero lo marca en su detalle («Falta decir cómo sale»).
+- Consulta externa: **¿A dónde va?** viene contestado según la solicitud (§3 bis).
 - También se puede cerrar a mano desde el módulo de Quirófano.
 - Cirugía sin cierre: reglas del 30-nov (tope de 6 horas, «Sin cierre registrado», nunca se inventa
   una hora, lista para el jefe).
+
+## 3 bis. A dónde va el paciente de consulta externa (Ángel, 22 y 23-dic)
+
+Al guardar el cierre de una cirugía de consulta externa:
+
+- **«¿A dónde va?»** viene contestado con lo que decía la solicitud: cero toques en el caso normal. Si el
+  cierre llega pasado el tope (§3), no viene contestado: se pregunta, porque quizá ya se fue.
+- **Se queda internado** (en evolución o prealta): entra solo a la bitácora de Piso desde la hora en que
+  salió de quirófano, en Recuperación y esperando cama. Los residentes completan enfermedades crónicas,
+  alergias, anticoagulante, imagen de la lesión y el lado, si falta. Las alergias que ya están en su ficha
+  no se vuelven a preguntar.
+- **Se va a casa:** no genera ingreso. Las ambulatorias no entran.
+- **Falleció:** pide la hora (nunca viene puesta); entra y egresa por defunción en el mismo acto, sin
+  ocupar cama, para que cuente en el servicio.
+- **Ya estaba internado aquí:** la cirugía se liga a ese ingreso, que conserva a su tratante, y se pregunta
+  «¿Cómo sale?». **Internado en otro servicio:** se cierra sin crear otro ingreso y Piso se entera.
+- **Médico tratante** (22-dic): quien pidió la cirugía; si no puede ser tratante, quien operó, si es médico
+  de base; si tampoco, entra igual con el tratante por elegir. Nunca queda quien llenó el cierre. En Piso,
+  un residente puede elegirlo solo si está vacío («Sí, si está vacío»); cambiar uno ya puesto es solo del
+  jefe.
+- **El lado** se pregunta en la solicitud de consulta externa cuando el diagnóstico lo admite. Nunca se
+  deduce en silencio: si falta, queda en blanco y Piso lo completa.
+- Después de cerrar se puede cambiar: «Se quedó internado», o «No se quedó, se fue a casa», que retira el
+  ingreso si nadie lo ha tocado.
+- **«Falta ingresarlo»:** un problema del ingreso nunca impide cerrar la cirugía. Se avisa en el cierre y en
+  la ficha de «Mi servicio», con reintento. Si el complemento de una solicitud vieja pasa de 300 letras o es
+  solo el nombre oficial, se ve entero y se escribe a mano: no se recorta ni se inventa.
+
+La marca «Por completar» de la bitácora y la hoja para completar son de Piso
+(`docs/propuestas/quirofano-ingreso-contrato-piso.md`).
+
+## 3 ter. Anular un cierre (Ángel, 23-dic)
+
+- Solo el jefe o su suplente, siempre con motivo. Queda quién, cuándo, por qué y lo que decía el cierre.
+- La cirugía vuelve a estar por cerrar, con su fecha; el QR de su hoja vuelve a servir.
+- Si el ingreso nació de ese cierre y nadie lo ha tocado, se retira junto con él. Si Piso ya le puso cama o
+  datos, no se puede anular: primero el jefe retira ese ingreso en Piso.
+- Si el paciente ya estaba internado, su internamiento sigue: se cancelan la radiografía y la Hb de control
+  que pidió ese cierre y vuelve al estado que tenía, si nadie se lo ha cambiado.
+- **Corregir un solo dato del cierre no está:** por ahora se anula y se cierra de nuevo.
 
 ## 4. Causas
 
@@ -104,6 +160,8 @@ La suspendida vuelve a la pestaña «Suspendidas» de la cola con su causa y lo 
 ## 7. Paciente de consulta externa que se interna
 
 - El ingreso ya existe en Piso con la vía «De la consulta externa»; llega con su médico tratante.
+- Desde el 23-dic, quien se opera de consulta externa «con ingreso» entra solo al cerrar la cirugía
+  (§3 bis). Lo que sigue queda para el ingreso a mano en Piso.
 - En ese flujo de Piso se pregunta **para qué se ingresa**:
   1. **Posoperado**: entró programado de la consulta a quirófano y sube a piso ya operado.
   2. **Se interna para operarse** (al día siguiente o en fecha próxima).

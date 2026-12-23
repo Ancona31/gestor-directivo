@@ -12,6 +12,8 @@
 #      mutuos, sin camas repetidas entre activos, un pendiente abierto por tipo, cadena íntegra.
 #   d) modo "rol al asignar cama" (0073–0074): 8 pacientes en espera reciben cama a la vez; el
 #      rol se reparte 4 y 4 al asignar (nadie repite ni se salta) y ninguno queda temporal.
+#   e) dos eligen a la vez al tratante de un paciente que no lo tiene (1243): queda el primero, el
+#      segundo espera la fila y recibe «ya tiene médico tratante».
 set -euo pipefail
 
 BD="${BD_LOCAL:-gestor_local}"
@@ -235,5 +237,30 @@ temporales=$(q -c "select count(*) from public.estancias e join public.pacientes
 sin=$(q -c "select count(*) from auditoria.cambios where cadena_id = '$SERVICIO' and hash is null")
 ruptura=$(q -c "select (auditoria.verificar_cadena('$SERVICIO')).motivo")
 [[ "$sin" == 0 && -z "$ruptura" ]] && bien "cadena íntegra" || falla "cadena: $sin sin encadenar, ruptura '$ruptura'"
+
+echo "e) dos eligen a la vez al tratante vacío"
+E="$(head -1 "$TMP/espera.ids")"
+q -c "update public.estancias set medico_tratante_id = null where id = '$E'" >/dev/null
+elegir() { echo "select 'eligió ' || (app.fn_reasignar_medico_tratante('$E', '$1')).medico_tratante_id;"; }
+# El primero elige y tarda en confirmar; el segundo llega con la fila tomada y el tratante aún vacío.
+{ echo "begin;"; como "${D[0]}"; elegir "${M[1]}"; echo "select pg_sleep(2);"; echo "commit;"; } \
+  | PGAPPNAME="tratante1-$CORRIDA" q_tolerante > "$TMP/e1.out" &
+for _ in $(seq 100); do
+  [[ "$(q -c "select count(*) from pg_stat_activity where application_name = 'tratante1-$CORRIDA' and query ~ 'pg_sleep'")" == 1 ]] && break
+  sleep 0.05
+done
+{ como "${D[1]}"; elegir "${M[0]}"; } | PGAPPNAME="tratante2-$CORRIDA" q_tolerante > "$TMP/e2.out" &
+espero=0
+for _ in $(seq 100); do
+  [[ "$(q -c "select count(*) from pg_stat_activity where application_name = 'tratante2-$CORRIDA' and wait_event_type = 'Lock'")" == 1 ]] && { espero=1; break; }
+  sleep 0.05
+done
+wait
+[[ "$espero" == 1 ]] && bien "el segundo esperó la fila" || falla "el segundo no esperó la fila"
+grep -q "eligió ${M[1]}" "$TMP/e1.out" && bien "el primero lo elige" || { falla "el primero no pudo"; cat "$TMP/e1.out"; }
+grep -q 'Ya tiene médico tratante: solo el jefe puede cambiarlo' "$TMP/e2.out" && bien "el segundo recibe el rechazo" \
+  || { falla "el segundo no recibió el rechazo"; cat "$TMP/e2.out"; }
+r=$(q -c "select medico_tratante_id from public.estancias where id = '$E'")
+[[ "$r" == "${M[1]}" ]] && bien "queda el del primero" || falla "quedó '$r'"
 
 exit $fallas

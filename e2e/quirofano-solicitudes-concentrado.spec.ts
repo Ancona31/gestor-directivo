@@ -10,6 +10,8 @@ import {
   sembrarJefatura,
   type Jefatura,
 } from "./apoyo/supabase";
+import { quitarSesion } from "./apoyo/sesion";
+import { cajaVisible } from "./apoyo/caja-visible";
 
 /**
  * E4D · «Solicitudes de cirugía» (maqueta aprobada quirofano-solicitudes-concentrado.html): el
@@ -208,6 +210,7 @@ async function sembrar(): Promise<Sembrado> {
         diagnostico_texto: `${p.dx[1]} derecha`,
         procedimiento_cie9: p.cx[0],
         procedimiento_texto: `${p.cx[1]} derecha`,
+        lado: "derecho",
         prioritaria: !!p.prioritaria,
         ruta: i % 3 ? "ambulatoria" : "con_ingreso",
       },
@@ -272,7 +275,7 @@ async function sembrar(): Promise<Sembrado> {
 }
 
 async function entrarJefe(page: Page, j: Jefatura) {
-  await page.context().clearCookies();
+  await quitarSesion(page);
   await page.goto("/entrar");
   await page.getByLabel("Correo").fill(j.correo);
   await page.getByLabel("Contraseña").fill(j.contrasena);
@@ -325,7 +328,8 @@ for (const tamano of [
         await expect(lista).toHaveCount(18);
         await page.waitForTimeout(300);
         expect(await colisiones(page)).toEqual([]);
-        expect(await paginaQuieta(page)).toEqual({ ancho: true, alto: true });
+        // En el teléfono la lista usa toda la página (maqueta de celular, 23-dic).
+        expect(await paginaQuieta(page)).toEqual({ ancho: true, alto: !tamano.telefono });
 
         // Desplazada hasta el final (de lado y hacia abajo): la columna Paciente y el encabezado
         // siguen fijos y nada se encima.
@@ -338,8 +342,8 @@ for (const tamano of [
         if (!tamano.telefono) {
           const pac = page.locator("[data-tabla] thead th").first();
           const caja = page.locator("[data-concentrado] [data-desplazable]");
-          const a = (await pac.boundingBox())!;
-          const b = (await caja.boundingBox())!;
+          const a = await cajaVisible(pac);
+          const b = await cajaVisible(caja);
           expect(Math.abs(a.x - b.x)).toBeLessThan(2);
           expect(Math.abs(a.y - b.y)).toBeLessThan(2);
         }
@@ -507,7 +511,7 @@ test.describe("filtros, buscador, quitar de la cola y «Programar»", () => {
 
   test("médico de base: no ve el destino y la dirección lo regresa", async ({ page }) => {
     const d = await sembrado();
-    await page.context().clearCookies();
+    await quitarSesion(page);
     const { crearEnlacePersona } = await import("./apoyo/supabase");
     await page.goto(`/e/${await crearEnlacePersona(d.j.servicioId, d.j.medicos[0])}`);
     await expect(page).toHaveURL(/\/hoy$/);

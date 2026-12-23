@@ -134,7 +134,7 @@ describe("eventosDeHoy", () => {
 });
 
 describe("eventosDeCirugias, próximos días", () => {
-  it("mañana sin publicar, publicada o tentativa, un resumen por día", () => {
+  it("mañana sin liberar, liberada o tentativa, un resumen por día", () => {
     const l = eventosDeCirugias({
       cirugias: [
         cirugia({ id: "m1", fecha: "2026-12-18" }),
@@ -150,6 +150,13 @@ describe("eventosDeCirugias, próximos días", () => {
     expect(dia("2026-12-18")?.etiqueta).toBe("2 cx");
     expect(dia("2026-12-21")?.estado).toBe("publicada");
     expect(dia("2026-12-22")?.estado).toBe("tentativa");
+    // Lo que se lee: «liberada», nunca «publicada»; sin mandar a nadie a publicar.
+    expect(dia("2026-12-18")?.rotulo).toBe("Mañana: 2 cirugías, sin liberar");
+    expect(dia("2026-12-18")?.burbuja.rotulo).toBe("Sin liberar");
+    expect(dia("2026-12-18")?.burbuja.lineas).toHaveLength(2);
+    expect(dia("2026-12-21")?.rotulo).toBe("Lunes 21: 1 cirugía, liberada");
+    expect(dia("2026-12-21")?.burbuja.rotulo).toBe("Liberada");
+    expect(dia("2026-12-22")?.burbuja.lineas.at(-1)).toBe("Se libera el día hábil anterior");
   });
 
   it("la burbuja del día dice qué se opera, en orden de hora", () => {
@@ -191,9 +198,9 @@ describe("qué cirugía es", () => {
       nombreProcedimiento({ texto: "  ", catalogo: "ATR", cie9: "Reemplazo total de rodilla" }),
     ).toBe("Reemplazo total de rodilla");
     // Solo la entrada de la lista: el oficial del código de esa entrada.
-    expect(
-      nombreProcedimiento({ catalogo: "ATR", cie9Lista: "Reemplazo total de rodilla" }),
-    ).toBe("Reemplazo total de rodilla");
+    expect(nombreProcedimiento({ catalogo: "ATR", cie9Lista: "Reemplazo total de rodilla" })).toBe(
+      "Reemplazo total de rodilla",
+    );
     // La entrada sin código: su nombre, como último recurso.
     expect(nombreProcedimiento({ catalogo: "Artroscopia de rodilla" })).toBe(
       "Artroscopia de rodilla",

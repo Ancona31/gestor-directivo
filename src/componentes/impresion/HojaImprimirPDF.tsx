@@ -31,14 +31,19 @@ export interface PropsHojaImprimirPDF {
   maxLado?: number;
   /**
    * El botón que abre la hoja (un `<button type="button">` sin manejador propio): su clic sube
-   * hasta aquí y abre la hoja.
+   * hasta aquí y abre la hoja. Sin él, con `abrirAlMontar` (otra acción ya la pidió).
    */
-  disparador: ReactNode;
+  disparador?: ReactNode;
+  /** Abre la hoja al montarse. */
+  abrirAlMontar?: boolean;
+  /**
+   * Con el PDF listo, abre sola el diálogo de impresión («Liberar e imprimir», un toque). En el
+   * teléfono no se puede (el sistema pide otro toque para compartir): ahí queda «Imprimir».
+   */
+  imprimirAlAbrir?: boolean;
   /** Atributos de datos para las pruebas: el botón «Imprimir» y la vista previa. */
   datosBoton?: Record<`data-${string}`, string>;
   datosVista?: Record<`data-${string}`, string>;
-  /** Se abre sola al aparecer (p. ej. el vale, justo después de pedir). */
-  abrirAlMontar?: boolean;
   /** Se llama al cerrar la hoja (p. ej. para volver a leer «Última impresión»). */
   alCerrar?: () => void;
 }
@@ -62,9 +67,10 @@ export function HojaImprimirPDF({
   ppp = 300,
   maxLado = 3400,
   disparador,
+  abrirAlMontar = false,
+  imprimirAlAbrir = false,
   datosBoton,
   datosVista,
-  abrirAlMontar = false,
   alCerrar,
 }: PropsHojaImprimirPDF) {
   const [abierto, setAbierto] = useState(false);
@@ -140,21 +146,25 @@ export function HojaImprimirPDF({
     }
   }, [ruta, archivo, errorGenerico]);
 
+  // Cambió lo que se pide con la hoja abierta (otro alcance): se vuelve a generar.
+  const rutaVista = useRef(ruta);
+  useEffect(() => {
+    if (!abierto || rutaVista.current === ruta) return;
+    rutaVista.current = ruta;
+    void generar();
+  }, [abierto, ruta, generar]);
+
   useEffect(() => {
     if (abierto && vista && !cargando && camino === "imprimir")
       void hojasDe(vista.blob).catch(() => undefined);
   }, [abierto, vista, cargando, camino, hojasDe]);
 
   const abrir = () => {
+    rutaVista.current = ruta;
     setCamino(caminoDeEntrega(leerEntorno(!window.matchMedia("(min-width: 1024px)").matches)));
     setAbierto(true);
     void generar();
   };
-  const alMontar = useRef(abrirAlMontar ? abrir : null);
-  useEffect(() => {
-    const id = window.setTimeout(() => alMontar.current?.(), 0);
-    return () => window.clearTimeout(id);
-  }, []);
   const cerrar = () => {
     control.current?.abort();
     setCargando(false);
@@ -221,11 +231,31 @@ export function HojaImprimirPDF({
     }
   };
 
+  const solos = useRef({ abrir, entregar });
+  useEffect(() => {
+    solos.current = { abrir, entregar };
+  });
+  // Una sola vez: si Next oculta y vuelve a mostrar la pantalla, los efectos corren de nuevo.
+  const yaAbrio = useRef(false);
+  useEffect(() => {
+    if (!abrirAlMontar || yaAbrio.current) return;
+    yaAbrio.current = true;
+    solos.current.abrir();
+  }, [abrirAlMontar]);
+  const yaImprimio = useRef(false);
+  useEffect(() => {
+    if (!imprimirAlAbrir || !vista || camino !== "imprimir" || yaImprimio.current) return;
+    yaImprimio.current = true;
+    void solos.current.entregar();
+  }, [imprimirAlAbrir, vista, camino]);
+
   return (
     <>
-      <span className="contents" onClick={abrir}>
-        {disparador}
-      </span>
+      {disparador ? (
+        <span className="contents" onClick={abrir}>
+          {disparador}
+        </span>
+      ) : null}
       <Hoja
         abierto={abierto}
         alCerrar={cerrar}

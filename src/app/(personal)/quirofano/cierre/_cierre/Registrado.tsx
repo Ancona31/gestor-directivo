@@ -39,7 +39,16 @@ function Fila({ k, v }: { k: string; v: ReactNode }) {
  * Cómo terminó una cirugía ya registrada (cerrada, suspendida o cancelada): solo lectura. `antes` va
  * bajo el encabezado (la cerrada de un internado sin «¿Cómo sale?» pide ahí solo eso).
  */
-export function Registrado({ c, antes }: { c: CierreBd; antes?: ReactNode }) {
+export function Registrado({
+  c,
+  antes,
+  despues,
+}: {
+  c: CierreBd;
+  antes?: ReactNode;
+  /** Bajo todo lo demás: «Anular cierre». */
+  despues?: ReactNode;
+}) {
   const x = c.cierre;
   const s = c.suspension;
   const titulo =
@@ -128,6 +137,7 @@ export function Registrado({ c, antes }: { c: CierreBd; antes?: ReactNode }) {
           ) : null}
         </div>
       ) : null}
+      {despues}
     </div>
   );
 }
