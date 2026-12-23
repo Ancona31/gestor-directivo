@@ -141,6 +141,7 @@ async function cerrarConUnaCirugia(page: Page, u: string, enlaceApagado = false)
       from c, o, s`);
   await page.reload();
   await ciclo(page).getByRole("button", { name: "Iniciar la junta" }).click();
+  await page.getByRole("button", { name: "Sí, iniciar" }).click();
   await expect(ciclo(page).locator(".qc-fase")).toHaveText("En sesión");
   if (enlaceApagado)
     // El moderador lo tuvo y lo apagó (como el interruptor «Enlace activo»): apagar no borra.
