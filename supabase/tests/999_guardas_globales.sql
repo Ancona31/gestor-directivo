@@ -298,6 +298,9 @@ begin
     ('app.hilo_dueno(uuid, public.tipo_valoracion)', '{}'),
     ('app.hilo_quien(public.pendientes)', '{}'),
     ('app.hilo_descendientes(uuid)', '{}'),
+    -- Las listas dicen lo mismo que la tarjeta (1303): internas.
+    ('app.hilos_nodos(uuid[])', '{}'),
+    ('app.con_su_avance(jsonb)', '{}'),
     ('app.solicitud_vigente(uuid)', '{}'),
     ('app.hilo_fase(public.pendientes)', '{}'),
     ('app.hilo_pelota(public.pendientes, integer)', '{}'),

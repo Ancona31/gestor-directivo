@@ -55,10 +55,11 @@ import {
   esPendienteDeDiagnostico,
   rutaProgramar,
   textoPendiente,
-  textoBasePendiente,
+  textoSinQuien,
+  tituloPorCompletar,
   valoracionesAtoradas,
   tiempoDe,
-  enEsperaDelHilo,
+  pasoDe,
   desdeDelTiempo,
   solicitudAtorada,
   HORAS_SOLICITUD_ATORADA,
@@ -134,7 +135,7 @@ import { textoAusencia } from "@/lib/dominio/plantilla";
 import { pendienteConFoto } from "../_piso/FotoDePendiente";
 import { ProveedorPiso, usePiso } from "../_piso/contexto";
 import { TiempoEspera } from "../_piso/EsperaCama";
-import { IngresosPorCompletar, tituloPorCompletar } from "../_piso/IngresosPorCompletar";
+import { IngresosPorCompletar } from "../_piso/IngresosPorCompletar";
 import { HaceFuera, useLiberarCama, useRegresar } from "../_piso/FueraDeUnidad";
 import { EnlaceMiAcceso } from "../_piso/EnlaceMiAcceso";
 import { AvisoSesionVencida } from "../_piso/Estados";
@@ -433,17 +434,6 @@ function Contenido({
     descripcion: string | null;
   }) => textoPendiente({ ...x, ...leyendas.get(x.pendiente_id) });
   const borrador = useBorradorAMedias(miId);
-  // Cada prioritario con el tiempo de su pendiente (0401): la franja lo lee según su tiempo.
-  const prioritariosConCiclo = useMemo(
-    () => ({
-      ...prioritarios,
-      activos: prioritarios.activos.map((x) => {
-        const solicitud = leyendas.get(x.pendienteId)?.solicitud;
-        return solicitud ? { ...x, solicitud } : x;
-      }),
-    }),
-    [prioritarios, leyendas],
-  );
   const marcaPrioritaria = useMemo(() => prioritariosPorPendiente(prioritarios), [prioritarios]);
 
   // Pendientes por tipo: los tipos en cero no se muestran (respuesta del 2 dic, mañana).
@@ -526,8 +516,7 @@ function Contenido({
         })(),
         // Pendientes de solicitud por tiempo (0401): «falta pedir» se hace ya; «recabar» espera.
         tiempos: {
-          pedir: p.pendientes.filter((x) => !enEsperaDelHilo(x.hilo) && tiempoDe(x) === "pedir")
-            .length,
+          pedir: p.pendientes.filter((x) => pasoDe(x) === "pedir").length,
           recabar: p.pendientes.filter((x) => tiempoDe(x) === "recabar").length,
         },
       })),
@@ -550,7 +539,7 @@ function Contenido({
               tipo: x.tipo,
               cama: p.cama,
               nombre: p.paciente.nombre,
-              texto: textoBasePendiente(x),
+              texto: textoSinQuien(x),
               desde: desdeDelTiempo(x),
             })),
         )
@@ -563,7 +552,7 @@ function Contenido({
           tipo: x.tipo,
           cama: x.cama,
           nombre: x.paciente,
-          texto: textoBasePendiente(x),
+          texto: textoSinQuien(x),
         })),
       // Valoraciones (entregas 5 y 6): decisiones de cirugía, segunda no apta, pelota nuestra > 12 h.
       valoraciones: valoracionesAtoradas(censo.pacientes, ahoraLectura),
@@ -590,7 +579,7 @@ function Contenido({
   const egG = (pasada && anterior ? anterior.egresos : hoy.egresos) ?? { total: 0, lista: [] };
   // Escalón 1: el prioritario del jefe que le toca a quien mira (el jefe la ve en lectura).
   const prioritarioMio = elQueSeMuestra({
-    activos: prioritariosConCiclo.activos.filter((x) => !piso.oculto(x.pendienteId)),
+    activos: prioritarios.activos.filter((x) => !piso.oculto(x.pendienteId)),
     soyResidente: prioritarios.soyResidente && rol !== "jefe",
   });
   const ahora = tarjetaAhora({
@@ -600,7 +589,7 @@ function Contenido({
       ? {
           pendienteId: prioritarioMio.p.pendienteId,
           estanciaId: prioritarioMio.p.estanciaId,
-          texto: textoBasePendiente(prioritarioMio.p),
+          texto: textoSinQuien(prioritarioMio.p),
           cama: prioritarioMio.p.cama,
           boton: prioritarioMio.boton === "hecho" ? "Hecho" : "Voy yo",
         }
@@ -1955,9 +1944,7 @@ function Contenido({
       const l = leyendas.get(y.pendiente_id);
       return {
         ...y,
-        tiempo: enEsperaDelHilo(l?.hilo)
-          ? null
-          : tiempoDe({ tipo: y.tipo, solicitud: l?.solicitud }),
+        tiempo: pasoDe({ tipo: y.tipo, solicitud: l?.solicitud, hilo: l?.hilo }),
       };
     }),
   }));
@@ -3105,7 +3092,7 @@ function Contenido({
                 uno, la franja ES la tarjeta «Ahora» (escalón 1, un solo botón relleno); si no, es
                 una línea que informa y la tarjeta «Ahora» sigue con su escalera. */}
             <FranjaPrioritarios
-              lectura={prioritariosConCiclo}
+              lectura={prioritarios}
               ahora={hoy.generado_en}
               alAbrirFicha={(id) => abrirFicha(id)}
               soloLectura={rol === "jefe"}
@@ -3332,21 +3319,21 @@ function FilaSalida({
   );
 }
 
-/** La solicitud vigente de un pendiente del censo (0401), si la tiene. */
-function solicitudDe(p: PacienteDelCenso | undefined, pendienteId: string) {
-  return p?.pendientes.find((x) => x.id === pendienteId)?.solicitud ?? null;
+/** El pendiente del censo, con su solicitud vigente (0401) y su hilo (0462), si los tiene. */
+function delCenso(p: PacienteDelCenso | undefined, pendienteId: string) {
+  return p?.pendientes.find((x) => x.id === pendienteId);
 }
 
 /** Qué hace el toque de un renglón de pendiente, según quién mira y el tiempo del pendiente. */
 function accionDeRenglon(
   rol: Rol,
   tipo: TipoPendiente,
-  solicitud: PacienteDelCenso["pendientes"][number]["solicitud"],
+  x: PacienteDelCenso["pendientes"][number] | undefined,
 ): "Elegir" | "Asignar" | "Imprimir solicitud" | "Cerrar" | "Contestar" | "Resolver" {
   // El material se elige en su panel, para todos.
-  if (abreMaterial({ tipo, solicitud })) return "Elegir";
+  if (abreMaterial({ tipo, solicitud: x?.solicitud })) return "Elegir";
   if (rol === "jefe" || rol === "medico_base") return "Asignar";
-  const t = tiempoDe({ tipo, solicitud });
+  const t = pasoDe({ tipo, solicitud: x?.solicitud, hilo: x?.hilo });
   if (t === "pedir") return "Imprimir solicitud";
   if (t === "recabar") return "Cerrar";
   return PREGUNTA_DE_PENDIENTE[tipo] ? "Contestar" : "Resolver";
@@ -3474,11 +3461,11 @@ function ListaModal({
                 // Las preguntas del ingreso se contestan en su hoja (D1), no se palomean. Una
                 // solicitud en su primer tiempo se imprime (0401); el jefe y el médico de base
                 // asignan primero (completar es su acción secundaria, 1000).
-                aria-label={`${accionDeRenglon(piso.rol, f.pendiente.tipo, solicitudDe(p, f.pendiente.id))}: ${f.pendiente.texto} de ${f.nombre}`}
+                aria-label={`${accionDeRenglon(piso.rol, f.pendiente.tipo, delCenso(p, f.pendiente.id))}: ${f.pendiente.texto} de ${f.nombre}`}
                 data-accion-renglon={accionDeRenglon(
                   piso.rol,
                   f.pendiente.tipo,
-                  solicitudDe(p, f.pendiente.id),
+                  delCenso(p, f.pendiente.id),
                 )}
                 onClick={() =>
                   // «Cerrar la cirugía» se asigna aparte: tocar el renglón abre su cierre (p2).
@@ -3511,7 +3498,7 @@ function ListaModal({
                       Contestar: "cheque",
                       Resolver: "cheque",
                     }[
-                      accionDeRenglon(piso.rol, f.pendiente.tipo, solicitudDe(p, f.pendiente.id))
+                      accionDeRenglon(piso.rol, f.pendiente.tipo, delCenso(p, f.pendiente.id))
                     ] as NombreIcono
                   }
                   tamano={20}

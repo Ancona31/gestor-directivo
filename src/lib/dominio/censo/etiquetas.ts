@@ -129,9 +129,15 @@ export function textoPendiente(p: {
   hilo?: NodoHilo | null;
   resultado?: unknown;
 }): string {
-  const base = textoBasePendiente(p);
-  const leyenda = [leyendaHilo(p.hilo), leyendaPendiente(p)].filter(Boolean).join(" · ");
-  return leyenda ? `${base} · ${leyenda}` : base;
+  return [textoSinQuien(p), leyendaPendiente(p)].filter(Boolean).join(" · ");
+}
+
+/**
+ * `textoPendiente` sin quién lo pidió ni a quién se asignó: para la lista de pendientes y su PDF, que
+ * lo dicen en su propio renglón. El texto, su tiempo y «Para la VPO» son los mismos de la tarjeta.
+ */
+export function textoSinQuien(p: Parameters<typeof textoBasePendiente>[0]): string {
+  return [textoBasePendiente(p), leyendaHilo(p.hilo)].filter(Boolean).join(" · ");
 }
 
 /**

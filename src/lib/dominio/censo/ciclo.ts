@@ -278,28 +278,35 @@ export function solicitudesPorPendiente(entrada: unknown): Map<string, Solicitud
   const salida = new Map<string, SolicitudPendiente>();
   if (!Array.isArray(entrada)) return salida;
   for (const x of entrada) {
-    if (!x || typeof x !== "object") continue;
-    const f = x as Record<string, unknown>;
-    if (typeof f.pendiente_id !== "string" || typeof f.desde !== "string") continue;
-    if (f.modo !== "impresa" && f.modo !== "sin_imprimir") continue;
-    const por = f.por as Record<string, unknown> | null | undefined;
-    salida.set(f.pendiente_id, {
-      modo: f.modo,
-      folio: typeof f.folio === "number" ? f.folio : null,
-      formato: typeof f.formato === "string" ? (f.formato as FormatoCiclo) : null,
-      formatoEmitidoId: typeof f.formato_emitido_id === "string" ? f.formato_emitido_id : null,
-      desde: f.desde,
-      por:
-        por && typeof por.id === "string" && typeof por.nombre === "string"
-          ? {
-              id: por.id,
-              nombre: por.nombre,
-              grado: typeof por.grado === "string" ? por.grado : null,
-            }
-          : null,
-    });
+    const id = (x as { pendiente_id?: unknown } | null | undefined)?.pendiente_id;
+    const solicitud = solicitudDesdeBase(x);
+    if (typeof id === "string" && solicitud) salida.set(id, solicitud);
   }
   return salida;
+}
+
+/** Una solicitud como la devuelve la base; null si no tiene la forma esperada. */
+export function solicitudDesdeBase(x: unknown): SolicitudPendiente | null {
+  if (!x || typeof x !== "object") return null;
+  const f = x as Record<string, unknown>;
+  if (typeof f.desde !== "string") return null;
+  if (f.modo !== "impresa" && f.modo !== "sin_imprimir") return null;
+  const por = f.por as Record<string, unknown> | null | undefined;
+  return {
+    modo: f.modo,
+    folio: typeof f.folio === "number" ? f.folio : null,
+    formato: typeof f.formato === "string" ? (f.formato as FormatoCiclo) : null,
+    formatoEmitidoId: typeof f.formato_emitido_id === "string" ? f.formato_emitido_id : null,
+    desde: f.desde,
+    por:
+      por && typeof por.id === "string" && typeof por.nombre === "string"
+        ? {
+            id: por.id,
+            nombre: por.nombre,
+            grado: typeof por.grado === "string" ? por.grado : null,
+          }
+        : null,
+  };
 }
 
 /**

@@ -784,6 +784,9 @@ export type Database = {
 "comprobar_pin":
 { Args: { "p_clase": string,"p_origen_frenado"?: boolean,"p_persona": string,"p_pin_v1"?: string,"p_prehash": string }; Returns: string
                            },
+"con_su_avance":
+{ Args: { "p_lista": Json }; Returns: Json
+                           },
 "concentrado_buscar":
 { Args: { "p_meses": number,"p_texto": string }; Returns: Json
                            },
@@ -2879,6 +2882,9 @@ export type Database = {
       } },
 "hilos_de_valoracion":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"hilos_nodos":
+{ Args: { "p_estancias": (string)[] }; Returns: Json
                            },
 "historial_de":
 { Args: { "registro_id": string,"tabla": string }; Returns: {
