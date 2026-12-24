@@ -3363,6 +3363,9 @@ export type Database = {
 "mensajes_max_intentos":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
+"mesa_abierto_con":
+{ Args: { "p_asignacion": Database["public"]['Enums']["asignacion_tramo"],"p_fase": string,"p_fecha": string,"p_propia": string,"p_turno": Database["public"]['Enums']["turno_quirurgico"],"p_unidad": string,"s": Omit<Database["public"]['Tables']["salas"]['Row'], Database["public"]['Tables']["salas"]['ComputedFields']> }; Returns: Json
+                           },
 "mesa_acta_contenido":
 { Args: { "p_ciclo": string,"p_numero": string,"p_unidad": string }; Returns: Json
                            },
@@ -3422,6 +3425,9 @@ export type Database = {
                            },
 "mesa_compromisos":
 { Args: { "p_ciclo"?: string }; Returns: Json
+                           },
+"mesa_config_turnos":
+{ Args: { "p_salas"?: (string)[],"p_unidad": string }; Returns: Json
                            },
 "mesa_configuracion":
 { Args: Record<PropertyKey, never>; Returns: Json
@@ -3492,6 +3498,9 @@ export type Database = {
                            },
 "mesa_horas":
 { Args: { "p_fecha": string,"p_nueva"?: Json,"p_sala": string,"p_turno": Database["public"]['Enums']["turno_quirurgico"],"p_unidad": string }; Returns: Json
+                           },
+"mesa_horas_con":
+{ Args: { "p_fecha": string,"p_horario": Json,"p_n": number,"p_nueva": Json,"p_sala": string,"p_turno": Database["public"]['Enums']["turno_quirurgico"],"p_umbral": number,"p_unidad": string }; Returns: Json
                            },
 "mesa_icono_de_fabrica":
 { Args: { "p_abreviatura": string }; Returns: string
@@ -3627,6 +3636,17 @@ export type Database = {
                            },
 "mesa_turno_json_1155":
 { Args: { "p_fecha": string,"p_sala": string,"p_turno": Database["public"]['Enums']["turno_quirurgico"],"s": Json }; Returns: Json
+                           },
+"mesa_turno_json_1155_con":
+{ Args: { "ab": Json,"h": Json,"p_cirugias": boolean,"p_fecha": string,"p_sala": string,"p_turno": Database["public"]['Enums']["turno_quirurgico"],"s": Json }; Returns: Json
+                           },
+"mesa_turno_json_con":
+{ Args: { "ab": Json,"h": Json,"p_cirugias": boolean,"p_fecha": string,"p_sala": string,"p_turno": Database["public"]['Enums']["turno_quirurgico"],"s": Json }; Returns: Json
+                           },
+"mesa_turnos_de":
+{ Args: { "p_desde": string,"p_hasta": string,"p_salas"?: (string)[],"p_unidad": string }; Returns: {
+              "abierto": Json,"fecha": string,"horas": Json,"sala_id": string,"turno": Database["public"]['Enums']["turno_quirurgico"]
+            }[]
                            },
 "mesa_ve_nombre":
 { Args: { "p_sh": string,"s": Json }; Returns: boolean
@@ -3833,6 +3853,9 @@ export type Database = {
       } },
 "ms_turno_json":
 { Args: { "p_fecha": string,"p_sala": string,"p_turno": Database["public"]['Enums']["turno_quirurgico"],"s": Json }; Returns: Json
+                           },
+"ms_turno_json_con":
+{ Args: { "ab": Json,"h": Json,"p_fecha": string,"p_sala": string,"p_turno": Database["public"]['Enums']["turno_quirurgico"],"s": Json }; Returns: Json
                            },
 "ms_validar_destino":
 { Args: { "c": Json,"p_fecha": string,"p_sala": string,"p_turno": Database["public"]['Enums']["turno_quirurgico"] }; Returns: Json
