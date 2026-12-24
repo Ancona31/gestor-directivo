@@ -159,7 +159,7 @@ async function leer(casos: Caso[]) {
     ),
     hilosDeValoracion(hilos),
   );
-  // Como app.pendientes_del_servicio (1298).
+  // Como app.pendientes_del_servicio (1299).
   const lista = {
     fecha: "2026-11-29",
     generado_en: AHORA.toISOString(),

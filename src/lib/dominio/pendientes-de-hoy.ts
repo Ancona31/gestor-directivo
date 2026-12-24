@@ -61,7 +61,7 @@ export interface PedidoDeHoy {
   reabierto: boolean;
   /**
    * Primer tiempo cumplido de un pendiente de solicitud (impresa o entregada). En lo abierto, solo la
-   * que espera respuesta, como en la tarjeta: la ya contestada (un «no apto») es historia (1298).
+   * que espera respuesta, como en la tarjeta: la ya contestada (un «no apto») es historia (1299).
    */
   solicitud: SolicitudPendiente | null;
   /** Día de guardia en que se pidió, como lo calculó la base (AAAA-MM-DD). */
@@ -78,7 +78,7 @@ export interface PedidoDeHoy {
   asignadoA?: PersonaDeHoy | null;
   /** La guardia que lo dejó (0973): su día y, si hay guardias configuradas, su nombre. */
   guardia?: GuardiaDeHoy | null;
-  /** Lo propio del pendiente (1298: completo): su nombre si se escribió, sus paquetes, su servicio… */
+  /** Lo propio del pendiente (1299: completo): su nombre si se escribió, sus paquetes, su servicio… */
   datos?: Record<string, unknown> | null;
   /** Su lugar en una valoración viva (0462), el mismo de la tarjeta; lo junta `conHilos`. */
   hilo?: NodoHilo | null;

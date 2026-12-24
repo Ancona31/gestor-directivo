@@ -11,7 +11,7 @@ import { camasDelCatalogo, pacienteEn } from "./apoyo/salidas";
  * pierde y la valoración cambia de dueño. Los tres recorridos con datos ficticios:
  *  A. Interna: no apto por glucosa → pidió laboratorio e indicaciones → vuelve sola a «Solicitar
  *     revaloración», con la 4-30-200 ya redactada; se vuelve a pedir y la lista de pendientes y su
- *     PDF abren. En cada paso la lista dice lo mismo que la tarjeta (1298) y «Imprimir solicitudes»
+ *     PDF abren. En cada paso la lista dice lo mismo que la tarjeta (1299) y «Imprimir solicitudes»
  *     la ofrece solo cuando toca pedirla.
  *  B. Interna pasa la VPO a Cardiología; Cardiología pide ecocardiograma (4-30-200 a
  *     Electrodiagnóstico) y enzimas cardiacas.
@@ -70,7 +70,7 @@ async function tocarPendiente(page: Page, estanciaId: string, pendienteId: strin
 }
 
 /**
- * La lista de pendientes: el renglón de la valoración dice lo mismo que su tarjeta (1298) y
+ * La lista de pendientes: el renglón de la valoración dice lo mismo que su tarjeta (1299) y
  * «Imprimir solicitudes» la ofrece (o no).
  */
 async function enLaLista(
