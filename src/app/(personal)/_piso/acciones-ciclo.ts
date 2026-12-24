@@ -1,6 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 import {
   agregarPedido,
   agregarResultadoPendiente,
@@ -28,7 +29,7 @@ import {
   type PedidoDelHilo,
   type RespuestaHilo,
 } from "@/lib/datos/censo";
-import { capturaConNombre } from "@/lib/datos/censo/exigir-captura";
+import { capturaConNombre, type ClienteDeCaptura } from "@/lib/datos/censo/exigir-captura";
 import type { ResultadoValoracion, TipoValoracion } from "@/lib/dominio/censo";
 import { leerResidentesParaAsignar, type ResidenteParaPedir } from "./residentes-para-asignar";
 import type { Resultado } from "./acciones";
@@ -43,12 +44,11 @@ const SESION_VENCIDA = "Tu sesión terminó. Vuelve a entrar para seguir.";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 async function conCaptura<T>(
-  hacer: (
-    cliente: NonNullable<Awaited<ReturnType<typeof capturaConNombre>>>["cliente"],
-  ) => Promise<T>,
+  hacer: (cliente: ClienteDeCaptura) => Promise<T>,
   refrescar = true,
 ): Promise<Resultado<T>> {
   const s = await capturaConNombre();
+  if (s === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!s) return { ok: false, error: SESION_VENCIDA, sesionVencida: true };
   try {
     const valor = await hacer(s.cliente);

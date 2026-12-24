@@ -1,5 +1,6 @@
 "use server";
 
+import { SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 import { capturaVigente } from "@/lib/datos/censo/exigir-captura";
 import { leerGuardiaYVentana } from "@/lib/datos/guardias";
 import type { VentanaEntrega } from "@/lib/dominio/entrega";
@@ -11,6 +12,6 @@ import type { VentanaEntrega } from "@/lib/dominio/entrega";
  */
 export async function leerVentanaEntregaAccion(): Promise<VentanaEntrega | null> {
   const s = await capturaVigente();
-  if (!s) return null;
+  if (!s || s === SIN_COMPROBAR) return null;
   return (await leerGuardiaYVentana(s.cliente).catch(() => null))?.ventana ?? null;
 }

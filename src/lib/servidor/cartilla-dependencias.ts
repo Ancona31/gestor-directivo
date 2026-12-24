@@ -1,3 +1,4 @@
+import { SIN_COMPROBAR, comprobar } from "@/lib/acceso/sin-comprobar";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { jefeVigente, sesionVigente } from "@/lib/datos/sesion";
 import { registrarIntento } from "@/lib/servidor/privilegiado/acceso";
@@ -14,10 +15,12 @@ export async function dependenciasDelLector(): Promise<Dependencias> {
   const cliente = await clienteServidor();
   return {
     async usuario() {
-      const sesion = await sesionVigente(cliente).catch(() => null);
+      const sesion = await comprobar(sesionVigente(cliente));
+      if (sesion === SIN_COMPROBAR) return sesion;
       if (sesion)
         return sesion.ambito === "personal" ? { tipo: "dispositivo", id: sesion.id } : null;
-      const jefe = await jefeVigente(cliente).catch(() => null);
+      const jefe = await comprobar(jefeVigente(cliente));
+      if (jefe === SIN_COMPROBAR) return jefe;
       return jefe ? { tipo: "jefe", id: jefe.id } : null;
     },
     frenar: (clave) => registrarIntento(clave, LIMITE_LECTOR.maximo, LIMITE_LECTOR.ventanaSegundos),

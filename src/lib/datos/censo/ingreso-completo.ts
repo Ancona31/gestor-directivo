@@ -10,6 +10,7 @@
  *
  * Nada de aquí refresca pantallas ni redirige: ninguna de estas operaciones lo necesita hoy.
  */
+import { NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR, comprobar } from "@/lib/acceso/sin-comprobar";
 import {
   capturarBateria,
   capturarValoracion,
@@ -564,7 +565,8 @@ export async function ingresarCompleto(
   cliente: ClienteSupabase,
   entrada: Parameters<typeof confirmarIngresoCompleto>[2],
 ): Promise<Respuesta<IngresoHecho>> {
-  const captura = await sesionDeCaptura(cliente).catch(() => null);
+  const captura = await comprobar(sesionDeCaptura(cliente));
+  if (captura === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!captura) return { ok: false, codigo: "sesion", error: SIN_SESION };
   return confirmarIngresoCompleto(cliente, captura.servicioId, entrada);
 }

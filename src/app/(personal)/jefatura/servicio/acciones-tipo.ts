@@ -1,6 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR, comprobar } from "@/lib/acceso/sin-comprobar";
 import { ErrorCenso } from "@/lib/datos/censo";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { jefeVigente } from "@/lib/datos/sesion";
@@ -17,7 +18,8 @@ export async function tipoHospitalAccion(tipo: string | null): Promise<Resultado
   if (tipo !== null && !esTipoHospital(tipo))
     return { ok: false, error: "Ese tipo de hospital no existe." };
   const cliente = await clienteServidor();
-  const j = await jefeVigente(cliente).catch(() => null);
+  const j = await comprobar(jefeVigente(cliente));
+  if (j === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!j) return { ok: false, error: "Tu sesión de jefe terminó. Vuelve a entrar." };
   if (!j.titular) return { ok: false, error: "Solo el jefe titular cambia el tipo de hospital." };
   try {

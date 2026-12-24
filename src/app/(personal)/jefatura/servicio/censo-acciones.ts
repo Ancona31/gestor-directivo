@@ -1,6 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR, comprobar } from "@/lib/acceso/sin-comprobar";
 import { activarCama, altaCama, altaCamas, editarCama } from "@/lib/datos/censo/camas";
 import {
   configurarAlertaPendientes,
@@ -27,7 +28,8 @@ async function comoJefe<T>(
   hacer: (cliente: Awaited<ReturnType<typeof clienteServidor>>) => Promise<T>,
 ): Promise<Resultado<T>> {
   const cliente = await clienteServidor();
-  const j = await jefeVigente(cliente).catch(() => null);
+  const j = await comprobar(jefeVigente(cliente));
+  if (j === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!j) return { ok: false, error: SIN_SESION };
   try {
     const valor = await hacer(cliente);
