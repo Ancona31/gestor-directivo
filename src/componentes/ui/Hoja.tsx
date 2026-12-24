@@ -323,7 +323,9 @@ export function Hoja({
       }
       return;
     }
-    if (!abierto && d.open) {
+    // Si ya va saliendo (`inert`), sigue: este efecto corre en cada repintado de quien la usa, y volver a
+    // empezar la salida la alargaba con la pantalla de atrás sin responder (el dedo no levantaba nada).
+    if (!abierto && d.open && !d.inert) {
       // Lo que sale ya no recibe foco ni toques desde el primer cuadro de la salida.
       d.inert = true;
       const terminar = () => {
