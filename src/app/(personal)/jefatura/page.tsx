@@ -6,6 +6,7 @@ import { ProveedorEnVivo } from "../_piso/EnVivo";
 import { ErrorCarga } from "../_piso/Estados";
 import { MarcoJefatura } from "./_componentes/MarcoJefatura";
 import { TableroDelServicio } from "./_tablero/TableroDelServicio";
+import { jefeDeLaPeticion } from "./datos";
 import { leerTableroDelServicio } from "./datos-tablero-servicio";
 
 export const metadata: Metadata = { title: "Tablero del servicio" };
@@ -35,8 +36,9 @@ async function Contenido() {
   // En vivo (l1): las cifras del piso se ponen al día solas cuando alguien del servicio cambia algo.
   if (d) {
     const { huellaEnVivo, ...tablero } = d;
+    const { jefe } = await jefeDeLaPeticion();
     return (
-      <ProveedorEnVivo huella={huellaEnVivo ?? null}>
+      <ProveedorEnVivo yo={jefe.id} huella={huellaEnVivo ?? null}>
         <TableroDelServicio d={tablero} />
       </ProveedorEnVivo>
     );

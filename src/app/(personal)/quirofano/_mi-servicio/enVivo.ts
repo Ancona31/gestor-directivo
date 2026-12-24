@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useTransition } from "react";
 import { crearPuestaAlDia } from "@/lib/en-vivo/al-dia";
+import { esPropioDeQuirofano } from "@/lib/en-vivo/propio";
+import { vigilarToques } from "@/lib/en-vivo/toques";
 import {
   suscribirQuirofano,
   transporteQuirofano,
@@ -29,23 +31,39 @@ function transporteDeSiempre(): TransporteQuirofano {
     : transporteQuirofano(canalQuirofanoAccion);
 }
 
-/** Quirófano en vivo: un refresco cuando cambia algo de la unidad en el rango que se ve. */
-export function useQuirofanoEnVivo(huella: string | null, desde: string, hasta: string) {
+/**
+ * Quirófano en vivo: un refresco cuando cambia algo de la unidad. Lo de `yo` (quien mira) dentro del
+ * rango que cubre la huella no relee dos veces: se compara antes. Ningún aviso se descarta por su
+ * fecha: programar en otra semana también mueve la cola, los pendientes y las bandejas a la vista.
+ */
+export function useQuirofanoEnVivo(
+  huella: string | null,
+  desde: string,
+  hasta: string,
+  yo: string | null = null,
+) {
   const router = useRouter();
   const [refrescando, iniciar] = useTransition();
   const huellaRef = useRef(huella);
   const alDiaRef = useRef<ReturnType<typeof crearPuestaAlDia> | null>(null);
   useEffect(() => {
+    const toques = vigilarToques();
+    const senales = () => leerSenales(document, OPCIONES_EN_VIVO);
     const alDia = crearPuestaAlDia({
       visible: () => document.visibilityState === "visible",
-      seguro: () => esMomentoSeguro(leerSenales(document, OPCIONES_EN_VIVO)),
+      seguro: () => esMomentoSeguro(senales()),
       pintada: () => huellaRef.current,
       leerHuella: () => versionQuirofanoAccion(desde, hasta).catch(fallaDeAccionCallada),
       aplicar: () => iniciar(() => router.refresh()),
+      guardando: () => senales().enviosEnCurso > 0,
+      pudoSerAqui: toques.recientes,
     });
     alDiaRef.current = alDia;
     const quitar = suscribirQuirofano(
-      { alAviso: () => alDia.aviso(null), alEstado: (v) => alDia.estado(v) },
+      {
+        alAviso: (a) => alDia.aviso(null, esPropioDeQuirofano(a, yo, desde, hasta)),
+        alEstado: (v) => alDia.estado(v),
+      },
       transporteDeSiempre,
     );
     const yaMismo = () => setTimeout(alDia.yaMismo, 0);
@@ -59,15 +77,17 @@ export function useQuirofanoEnVivo(huella: string | null, desde: string, hasta: 
     document.addEventListener("close", yaMismo, true);
     return () => {
       quitar();
+      toques.quitar();
       alDia.cancelar();
       alDiaRef.current = null;
       dejarDeOir();
       document.removeEventListener("visibilitychange", alVolver);
       document.removeEventListener("close", yaMismo, true);
     };
-  }, [router, desde, hasta]);
+  }, [router, desde, hasta, yo]);
   useEffect(() => {
     huellaRef.current = huella;
+    alDiaRef.current?.pintadaNueva();
   }, [huella]);
   useEffect(() => {
     if (!refrescando) alDiaRef.current?.refrescoTermino();

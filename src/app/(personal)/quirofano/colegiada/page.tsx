@@ -42,7 +42,7 @@ async function Contenido({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const [quien, { cliente }, busqueda] = await Promise.all([
+  const [quien, { cliente, captura }, busqueda] = await Promise.all([
     leerQuien(),
     capturaDeLaPeticion(),
     searchParams,
@@ -67,10 +67,11 @@ async function Contenido({
       </MarcoPiso>
     );
   return (
-    <MarcoPiso activo={RUTA_QUIROFANO_COLEGIADA} quien={quien} enVivo={{ yo: null }}>
+    <MarcoPiso activo={RUTA_QUIROFANO_COLEGIADA} quien={quien} enVivo={{}}>
       <div className="mesa-pantalla">
         <MesaConectada
           carga={carga}
+          yo={captura.personalId}
           dentroDeLaApp
           rutaConfiguracion={grupoQuirofano("colegiada").href}
           regreso={

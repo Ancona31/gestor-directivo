@@ -50,7 +50,7 @@ async function Contenido({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const [quien, { cliente }, busqueda] = await Promise.all([
+  const [quien, { cliente, captura }, busqueda] = await Promise.all([
     leerQuien(),
     capturaDeLaPeticion(),
     searchParams,
@@ -68,10 +68,11 @@ async function Contenido({
   if (!carga.lectura) return <SinQuirofano quien={quien} urgencias={carga.urgencias} />;
   const urgencias = carga.urgencias;
   return (
-    <MarcoPiso activo={RUTA_QUIROFANO} quien={quien} enVivo={{ yo: null }}>
+    <MarcoPiso activo={RUTA_QUIROFANO} quien={quien} enVivo={{}}>
       <div className="qy-pantalla" data-ms-pantalla="">
         <MiServicioConectado
           carga={carga}
+          yo={captura.personalId}
           solicitaExterna={puedeSolicitarExterna(quien.tipo)}
           programarInicial={programar}
           rutaAjustes={quien.esJefe ? grupoQuirofano("salas").href : null}

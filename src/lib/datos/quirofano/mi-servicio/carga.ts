@@ -5,7 +5,7 @@
  * cliente (patrón MCP); quién ve qué lo decide la base.
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
-import { diaSemana, inicioDeMes, lunesDe, sumarDias } from "@/lib/dominio/quirofano/dia";
+import { diaSemana, lunesDe, rangoDeMiServicio, sumarDias } from "@/lib/dominio/quirofano/dia";
 import type {
   CirugiaMs,
   ColaMs,
@@ -13,6 +13,7 @@ import type {
   LecturaMiServicio,
 } from "@/lib/dominio/quirofano/mi-servicio/tipos";
 import { leerFaltaMaterialUsado, type FaltaMaterialUsado } from "@/lib/datos/material/usado";
+import { leerVersionQuirofano } from "../en-vivo";
 import { leerSinCierre, leerSinComoSale, leerSinIngresar } from "../cierre";
 import { leerCirugiasSinCodigo } from "../programar";
 import { leerUrgenciasDeLaGuardia, type UrgenciasDeLaGuardia } from "../urgencias";
@@ -68,6 +69,32 @@ export async function leerAvisosMs(cliente: ClienteSupabase, programa = true): P
   return { sinCierre, sinCodigo, faltaUsado: falta?.resultado.ok ? falta.resultado.valor : [] };
 }
 
+export interface RelecturaMs {
+  huella: string | null;
+  semana: LecturaMiServicio | null;
+  cola: ColaMs | null;
+  avisos: AvisosMs | null;
+}
+
+/**
+ * Lo que el teléfono vuelve a leer tras guardar o con un aviso: la semana que mira, la cola y los
+ * pendientes. La huella va ANTES (como en la carga): un cambio en medio, a lo más, pide otra lectura.
+ */
+export async function releerMiServicio(
+  cliente: ClienteSupabase,
+  d: { lunes: string | null; programa: boolean },
+): Promise<RelecturaMs> {
+  const lunes = d?.lunes && esFecha(d.lunes) ? d.lunes : null;
+  const huella = lunes ? await leerVersionQuirofano(cliente, lunes, sumarDias(lunes, 6)) : null;
+  const [semana, cola, avisos] = await Promise.all([
+    lunes ? leerMiServicioSemana(cliente, { lunes }).catch(() => null) : null,
+    leerColaMiServicio(cliente).catch(() => null),
+    leerAvisosMs(cliente, d?.programa).catch(() => null),
+  ]);
+  // COLA_VACIA es una lectura que falló (una cola sin nadie es otro objeto): se queda la de antes.
+  return { huella, semana, cola: cola === COLA_VACIA ? null : cola, avisos };
+}
+
 const VISTAS: readonly VistaMs[] = ["dia", "semana", "mes"];
 
 /** Todas las cirugías del servicio en la lectura (lo prestado a otro no; turnos, no realizadas y fuera de turno). */
@@ -121,8 +148,7 @@ export async function cargarMiServicio(
   const dia =
     d?.fecha && esFecha(d.fecha) ? d.fecha : diaSemana(hoy) === 0 ? sumarDias(hoy, 1) : hoy;
   const lunes = lunesDe(dia);
-  const desde = vista === "mes" ? [lunes, inicioDeMes(dia)].sort()[0] : lunes;
-  const hasta = vista === "mes" ? sumarDias(inicioDeMes(dia), 41) : sumarDias(lunes, 6);
+  const { desde, hasta } = rangoDeMiServicio(vista, dia);
   // La huella ANTES que los datos (un cambio en medio, a lo más, pide una lectura de más).
   const { data: huella } = await cliente
     .schema("app")
@@ -154,7 +180,8 @@ export async function cargarMiServicio(
     dia,
     hoy,
     zona: lectura.zona || zona,
-    huella: typeof huella === "string" ? huella : null,
+    // Si la cola no se pudo leer, sin huella: el siguiente aviso relee aunque nada haya cambiado.
+    huella: typeof huella === "string" && cola !== COLA_VACIA ? huella : null,
     urgencias,
     ...avisos,
     cirujanos,
