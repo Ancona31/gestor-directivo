@@ -283,7 +283,13 @@ export function HojaCierre({
       acciones={
         <>
           {cierre !== "valoracion" || resultado !== null ? (
-            <Boton onClick={guardar} cargando={guardando} disabled={!listo} data-cerrar-ciclo="">
+            <Boton
+              onClick={guardar}
+              cargando={guardando}
+              textoCargando="Guardando…"
+              disabled={!listo}
+              data-cerrar-ciclo=""
+            >
               {cierre === "transfusion"
                 ? "Ya se transfundió"
                 : cierre === "valoracion"
@@ -470,6 +476,7 @@ export function HojaOtro({
             <Boton
               onClick={guardar}
               cargando={guardando}
+              textoCargando="Guardando…"
               disabled={!listo || subiendo}
               data-cerrar-otro=""
             >
@@ -716,6 +723,7 @@ export function HojaAsignar({
           <Boton
             onClick={guardar}
             cargando={guardando}
+            textoCargando="Guardando…"
             disabled={!(prioritario && puedeMarcar) && para === actual}
             data-asignar=""
             data-marca-prioritario={prioritario && puedeMarcar ? "" : undefined}

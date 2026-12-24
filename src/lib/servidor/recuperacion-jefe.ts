@@ -11,8 +11,8 @@ import {
   LIMITE_GLOBAL,
   LIMITE_POR_IP,
 } from "@/lib/acceso/primer-arranque";
+import { pasoPendiente } from "@/lib/datos/acceso";
 import { clienteServidor } from "@/lib/datos/servidor";
-import { estadoCuenta, pasoDeCuenta } from "@/lib/datos/sesion";
 import { claveDeIntento, registrarIntento } from "@/lib/servidor/privilegiado/acceso";
 import {
   recuperacionDisponible,
@@ -76,6 +76,5 @@ export async function recuperarAccesoJefe(
   const cliente = await clienteServidor();
   const { error } = await cliente.auth.signInWithPassword({ email: correo, password: contrasena });
   if (error) redirect("/entrar");
-  const cuenta = await estadoCuenta(cliente).catch(() => null);
-  redirect((cuenta && pasoDeCuenta(cuenta)) ?? "/jefatura");
+  redirect((await pasoPendiente(cliente)) ?? "/jefatura");
 }

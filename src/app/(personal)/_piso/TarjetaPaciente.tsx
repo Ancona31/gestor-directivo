@@ -36,10 +36,12 @@ import {
 import { ResorteCompositor } from "@/componentes/ui/resorte-compositor";
 import { RUTA_PASE_VISITA } from "@/lib/navegacion/bloques";
 import type { PacienteDelCenso } from "@/lib/datos/censo";
+import { ConservarFotos } from "@/componentes/censo/fotos/ConservarFotos";
 import { camaAjena, ETIQUETA_ESTADO } from "@/lib/dominio/censo";
 import { listaDeNavegacion, posicionEnLista } from "@/lib/dominio/tarjeta-paciente";
 import { usePiso } from "./contexto";
 import { Ficha, textoCopia } from "./Ficha";
+import { LecturaDeFicha } from "./LecturaDeFicha";
 import { LimiteFicha } from "./LimiteFicha";
 import { CajaCama } from "./piezas";
 import { anunciarTarjeta, retirarTarjeta } from "./tarjeta-abierta";
@@ -685,7 +687,11 @@ function Contenido({
         >
           <div ref={contenido} className="will-change-transform">
             <LimiteFicha clave={p.estancia_id}>
-              <Ficha p={p} />
+              <ConservarFotos clave={p.estancia_id}>
+                <LecturaDeFicha>
+                  <Ficha p={p} />
+                </LecturaDeFicha>
+              </ConservarFotos>
             </LimiteFicha>
           </div>
         </div>

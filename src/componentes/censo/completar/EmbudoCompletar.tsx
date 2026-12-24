@@ -402,7 +402,7 @@ function Recorrido({
       pregunta={pantalla.pregunta}
       ayuda={pantalla.ayuda}
       posicion={{
-        texto: "Se guarda al contestar",
+        texto: enviando ? "Guardando" : "Se guarda al contestar",
         textoFaltan: "",
         fraccion: total ? (total - faltan.length) / total : 1,
       }}

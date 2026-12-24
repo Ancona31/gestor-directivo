@@ -10,6 +10,7 @@ import {
   type EstadoProveedor,
 } from "@/lib/acceso/proveedor";
 import { empresasDeCuentas } from "@/lib/datos/material/contratos";
+import { NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { CODIGO_SIN_CLAVE } from "@/lib/acceso/configuracion-acceso";
 import { codigosParaJefatura, SIN_CLAVE } from "@/lib/servidor/privilegiado/pimienta";
@@ -121,6 +122,7 @@ export async function agregarProveedores(
   for (let intento = 0; intento < INTENTOS_23505; intento++) {
     const codigos = await codigosParaJefatura(cliente, lista.length);
     if (codigos === SIN_CLAVE) return { ok: false, error: CODIGO_SIN_CLAVE };
+    if (codigos === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
     if (!codigos) return { ok: false, error: SIN_JEFATURA };
     const { data, error } = await cliente.schema("app").rpc("fn_alta_proveedores_en_bloque", {
       p_personas: lista.map((p, i) => ({

@@ -2,6 +2,7 @@
 
 import { refresh } from "next/cache";
 import { MAXIMO_PERSONAS } from "@/lib/acceso/accesos-jefatura";
+import { comprobar, NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { jefeVigente } from "@/lib/datos/sesion";
 import { fechaHoraCorta } from "@/lib/dominio/tablero";
@@ -96,7 +97,9 @@ export async function fichaDeAcceso(
   if (typeof personaId !== "string" || !UUID.test(personaId))
     return { ok: false, error: "Persona no válida." };
   const cliente = await clienteServidor();
-  if (!(await jefeVigente(cliente).catch(() => null))) return { ok: false, error: SIN_SESION };
+  const jefe = await comprobar(jefeVigente(cliente));
+  if (jefe === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
+  if (!jefe) return { ok: false, error: SIN_SESION };
   const [sesiones, eventos] = await Promise.all([
     cliente
       .from("sesiones_dispositivo")
@@ -137,7 +140,8 @@ export async function cambiarDireccionHospital(): Promise<
   { ok: true; codigo: string } | { ok: false; error: string }
 > {
   const cliente = await clienteServidor();
-  const jefe = await jefeVigente(cliente).catch(() => null);
+  const jefe = await comprobar(jefeVigente(cliente));
+  if (jefe === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!jefe) return { ok: false, error: SIN_SESION };
   if (!jefe.titular) return { ok: false, error: "Solo el jefe titular cambia la dirección." };
   const { data, error } = await cliente.schema("app").rpc("fn_cambiar_direccion_hospital");

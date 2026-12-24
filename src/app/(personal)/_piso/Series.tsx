@@ -46,13 +46,11 @@ import {
 } from "@/lib/dominio/pendientes-recurrentes";
 import { suscribirEnVivo } from "@/lib/en-vivo/conexion";
 import { crearRafaga } from "@/lib/en-vivo/rafaga";
-import {
-  cambiarSerieAccion,
-  crearSerieAccion,
-  seriesDeEstanciaAccion,
-  seriesDelPisoAccion,
-} from "./acciones-series";
+import { cambiarSerieAccion, crearSerieAccion, seriesDelPisoAccion } from "./acciones-series";
 import { usePiso } from "./contexto";
+import { envioDe } from "./mandar-pendiente";
+import { ErrorDeLectura } from "./HistorialPendientes";
+import { useParteDeFicha } from "./LecturaDeFicha";
 import {
   GrupoAjustes,
   ListaDeOpciones,
@@ -64,35 +62,37 @@ import {
 } from "./AjustesDelPendiente";
 import { fechaCorta, hora } from "./formato";
 import { transporteDeSiempre } from "./useEnVivo";
-import { fallaDeAccion, fallaDeAccionCallada, guardarAccion } from "@/lib/navegacion/acciones";
+import { fallaDeAccionCallada, guardarAccion } from "@/lib/navegacion/acciones";
 
 // ── Pedir: «Se repite» ──────────────────────────────────────────────────────────
 
 /** Estado de «Se repite» de una apertura del diálogo y el guardado de la serie. */
-export function useSerieNueva(abierto: boolean) {
+export function useSerieNueva(
+  abierto: boolean,
+  /** Regresa algo que no se guardó: como estaba. */
+  alVolver?: { activa: boolean; opciones: OpcionesSerie },
+) {
   const piso = usePiso();
   const [activa, setActiva] = useState(false);
   const [opciones, setOpciones] = useState<OpcionesSerie>(OPCIONES_SERIE_INICIALES);
-  const [guardando, iniciar] = useTransition();
   // Cada apertura empieza apagada y con lo de omisión (diario, hasta el alta, sin foto).
   const [abiertoAntes, setAbiertoAntes] = useState(abierto);
   if (abierto !== abiertoAntes) {
     setAbiertoAntes(abierto);
     if (abierto) {
-      setActiva(false);
-      setOpciones(OPCIONES_SERIE_INICIALES);
+      setActiva(alVolver?.activa ?? false);
+      setOpciones(alVolver?.opciones ?? OPCIONES_SERIE_INICIALES);
     }
   }
 
-  const crear = useCallback(
+  const envio = useCallback(
     (
       estanciaId: string,
       pedido: PedidoPendiente,
       quien: { para: string | null; prioritario: boolean; nombrePara?: string | null },
-      alTerminar: (r: { ok: true } | { ok: false; error: string }) => void,
-    ) => {
-      guardarAccion(
-        iniciar,
+    ) =>
+      envioDe(
+        pedido,
         {
           nombre: "Agregar pendiente que se repite",
           accion: crearSerieAccion,
@@ -105,15 +105,10 @@ export function useSerieNueva(abierto: boolean) {
           ],
           repetible: true,
         },
-        (r) => {
-          if (!r.ok) {
-            if (r.sesionVencida) piso.revisar(r);
-            alTerminar({ ok: false, error: r.error });
-            return;
-          }
+        (v) => {
           piso.avisar({
             titulo: quien.nombrePara ? `Se repite · para ${quien.nombrePara}` : "Se repite",
-            mensaje: `${r.valor.texto} · ${ETIQUETA_FRECUENCIA[opciones.frecuencia].toLowerCase()}, ${textoHasta(
+            mensaje: `${v.texto} · ${ETIQUETA_FRECUENCIA[opciones.frecuencia].toLowerCase()}, ${textoHasta(
               {
                 hasta: opciones.hasta,
                 veces: opciones.veces ?? null,
@@ -123,10 +118,10 @@ export function useSerieNueva(abierto: boolean) {
             icono: "repetir",
             tono: "acento",
           });
-          alTerminar({ ok: true });
+          return v.pendienteId;
         },
-      );
-    },
+        piso.revisar,
+      ),
     [opciones, piso],
   );
 
@@ -139,8 +134,7 @@ export function useSerieNueva(abierto: boolean) {
     falta: activa ? faltaEnOpciones(opciones) : null,
     /** ¿Este tipo se puede pedir así? (con «Pide foto», solo los que se cierran en un paso). */
     admite: (t: TipoPendiente) => seRepiteTipo(t) && (!opciones.exigeFoto || puedeExigirFoto(t)),
-    crear,
-    guardando,
+    envio,
   };
 }
 
@@ -464,27 +458,23 @@ export function SeccionSeries({
   /** Abre la evolución de fotos de la serie (f1): el mismo visor que en completados. */
   alVerEvolucion?: (serieId: string) => void;
 }) {
-  const [series, setSeries] = useState<ResumenSerie[] | null>(null);
-  const [vuelta, setVuelta] = useState(0);
+  const {
+    valor: series,
+    error,
+    recargar,
+  } = useParteDeFicha(estanciaId, "series", version, { enVivo: false });
   const [cambio, setCambio] = useState<ResumenSerie | null>(null);
   const [verTerminadas, setVerTerminadas] = useState(false);
-  useEffect(() => {
-    let vigente = true;
-    void seriesDeEstanciaAccion(estanciaId)
-      .catch(fallaDeAccion)
-      .then((l) => {
-        if (vigente && l) setSeries(l);
-      });
-    return () => {
-      vigente = false;
-    };
-  }, [estanciaId, version, vuelta]);
-  if (!series || series.length === 0) return null;
+  const aviso = error ? (
+    <ErrorDeLectura que="lo que se repite" error={error} alReintentar={recargar} />
+  ) : null;
+  if (!series || series.length === 0) return aviso;
   const vivas = series.filter((s) => s.estado !== "terminada");
   const terminadas = series.filter((s) => s.estado === "terminada");
   const mostrar = verTerminadas ? series : vivas;
   return (
     <>
+      {aviso}
       <Lista titulo={`Se repite · ${vivas.length}`}>
         {mostrar.map((s) => {
           const tira = s.tira ?? [];
@@ -596,7 +586,7 @@ export function SeccionSeries({
         alCerrar={() => setCambio(null)}
         alCambiar={() => {
           setCambio(null);
-          setVuelta((x) => x + 1);
+          recargar();
         }}
       />
     </>

@@ -1960,6 +1960,9 @@ export type Database = {
 "fn_guardar_material_usado":
 { Args: { "p_cirugia": string,"p_clave"?: string,"p_datos": Json,"p_version"?: number }; Returns: Json
                            },
+"fn_guardar_miniatura":
+{ Args: { "p_archivo": string,"p_contenido": string }; Returns: undefined
+                           },
 "fn_guardar_persona_colegiada":
 { Args: { "p_datos": Json,"p_personal": string,"p_version"?: number }; Returns: Json
                            },
@@ -2669,6 +2672,11 @@ export type Database = {
 "fn_valoracion_no_apta":
 { Args: { "p_clave"?: string,"p_motivo": string,"p_pasa_a"?: string,"p_pedidos"?: Json,"p_pendiente": string,"p_siguiente": string }; Returns: Json
                            },
+"fn_ver_miniaturas":
+{ Args: { "p_archivos": (string)[] }; Returns: {
+              "archivo_id": string,"contenido": string,"falta": boolean,"mime": string
+            }[]
+                           },
 "fn_verificada_con":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
@@ -3135,7 +3143,7 @@ export type Database = {
                            },
 "lecturas_del_servicio":
 { Args: { "desde"?: string,"hasta"?: string,"limite"?: number }; Returns: {
-              "accion": "ver"|"exportar"|"reimprimir"|"compartir","ambito": string,"id": number,"ip": unknown,"navegador": string,"objeto_id": string,"objeto_tipo": string,"ocurrido_en": string,"personal_declarado_id": string,"personal_nombre": string,"sesion_id": string
+              "accion": "ver"|"exportar"|"reimprimir"|"compartir"|"miniatura","ambito": string,"id": number,"ip": unknown,"navegador": string,"objeto_id": string,"objeto_tipo": string,"ocurrido_en": string,"personal_declarado_id": string,"personal_nombre": string,"sesion_id": string
             }[]
                            },
 "liberar_frenos_de_persona":
@@ -3355,6 +3363,9 @@ export type Database = {
 "mensajes_max_intentos":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
+"mesa_abierto_con":
+{ Args: { "p_asignacion": Database["public"]['Enums']["asignacion_tramo"],"p_fase": string,"p_fecha": string,"p_propia": string,"p_turno": Database["public"]['Enums']["turno_quirurgico"],"p_unidad": string,"s": Omit<Database["public"]['Tables']["salas"]['Row'], Database["public"]['Tables']["salas"]['ComputedFields']> }; Returns: Json
+                           },
 "mesa_acta_contenido":
 { Args: { "p_ciclo": string,"p_numero": string,"p_unidad": string }; Returns: Json
                            },
@@ -3414,6 +3425,9 @@ export type Database = {
                            },
 "mesa_compromisos":
 { Args: { "p_ciclo"?: string }; Returns: Json
+                           },
+"mesa_config_turnos":
+{ Args: { "p_salas"?: (string)[],"p_unidad": string }; Returns: Json
                            },
 "mesa_configuracion":
 { Args: Record<PropertyKey, never>; Returns: Json
@@ -3484,6 +3498,9 @@ export type Database = {
                            },
 "mesa_horas":
 { Args: { "p_fecha": string,"p_nueva"?: Json,"p_sala": string,"p_turno": Database["public"]['Enums']["turno_quirurgico"],"p_unidad": string }; Returns: Json
+                           },
+"mesa_horas_con":
+{ Args: { "p_fecha": string,"p_horario": Json,"p_n": number,"p_nueva": Json,"p_sala": string,"p_turno": Database["public"]['Enums']["turno_quirurgico"],"p_umbral": number,"p_unidad": string }; Returns: Json
                            },
 "mesa_icono_de_fabrica":
 { Args: { "p_abreviatura": string }; Returns: string
@@ -3619,6 +3636,17 @@ export type Database = {
                            },
 "mesa_turno_json_1155":
 { Args: { "p_fecha": string,"p_sala": string,"p_turno": Database["public"]['Enums']["turno_quirurgico"],"s": Json }; Returns: Json
+                           },
+"mesa_turno_json_1155_con":
+{ Args: { "ab": Json,"h": Json,"p_cirugias": boolean,"p_fecha": string,"p_sala": string,"p_turno": Database["public"]['Enums']["turno_quirurgico"],"s": Json }; Returns: Json
+                           },
+"mesa_turno_json_con":
+{ Args: { "ab": Json,"h": Json,"p_cirugias": boolean,"p_fecha": string,"p_sala": string,"p_turno": Database["public"]['Enums']["turno_quirurgico"],"s": Json }; Returns: Json
+                           },
+"mesa_turnos_de":
+{ Args: { "p_desde": string,"p_hasta": string,"p_salas"?: (string)[],"p_unidad": string }; Returns: {
+              "abierto": Json,"fecha": string,"horas": Json,"sala_id": string,"turno": Database["public"]['Enums']["turno_quirurgico"]
+            }[]
                            },
 "mesa_ve_nombre":
 { Args: { "p_sh": string,"s": Json }; Returns: boolean
@@ -3825,6 +3853,9 @@ export type Database = {
       } },
 "ms_turno_json":
 { Args: { "p_fecha": string,"p_sala": string,"p_turno": Database["public"]['Enums']["turno_quirurgico"],"s": Json }; Returns: Json
+                           },
+"ms_turno_json_con":
+{ Args: { "ab": Json,"h": Json,"p_fecha": string,"p_sala": string,"p_turno": Database["public"]['Enums']["turno_quirurgico"],"s": Json }; Returns: Json
                            },
 "ms_validar_destino":
 { Args: { "c": Json,"p_fecha": string,"p_sala": string,"p_turno": Database["public"]['Enums']["turno_quirurgico"] }; Returns: Json
@@ -9857,6 +9888,32 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "unidades"
       referencedColumns: ["id"]
+    }
+                  ]
+                },"miniaturas_de_adjuntos": {
+                  Row: {
+                    "archivo_id": string,"contenido": string | null,"creado_en": string,"mime": string,"servicio_id": string,"unidad_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "archivo_id": string,"contenido"?: string | null,"creado_en"?: string,"mime"?: string,"servicio_id": string,"unidad_id": string
+                  }
+                  Update: {
+                    "archivo_id"?: string,"contenido"?: string | null,"creado_en"?: string,"mime"?: string,"servicio_id"?: string,"unidad_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "miniaturas_de_adjuntos_archivo_id_servicio_id_fkey"
+      columns: ["archivo_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "adjuntos"
+      referencedColumns: ["archivo_id","servicio_id"]
+    },{
+      foreignKeyName: "miniaturas_de_adjuntos_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
     }
                   ]
                 },"moderadores_colegiada": {

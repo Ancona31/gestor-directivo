@@ -11,6 +11,7 @@ import {
   leerQuien,
 } from "../_piso/datos";
 import { ErrorCarga } from "../_piso/Estados";
+import { AlInstante } from "../_piso/AlInstante";
 import { CargandoPiso, MarcoPiso } from "../_piso/MarcoPiso";
 import { leerVersionModo } from "@/lib/datos/pendientera";
 import { leerPendientesDeHoy, loDelCenso } from "@/lib/datos/pendientes-de-hoy";
@@ -29,15 +30,16 @@ export const metadata: Metadata = { title: "Pendientes" };
  * estado del modo (`app.modo_estado`, 0491) y los prioritarios del jefe.
  */
 export default function PaginaModoPendientes({ searchParams }: PageProps<"/pendientes">) {
+  const cargando = (
+    <MarcoPiso activo={RUTA_MODO_PENDIENTES} quien={null}>
+      <CargandoPiso titulo="Pendientes" />
+    </MarcoPiso>
+  );
   return (
-    <Suspense
-      fallback={
-        <MarcoPiso activo={RUTA_MODO_PENDIENTES} quien={null}>
-          <CargandoPiso titulo="Pendientes" />
-        </MarcoPiso>
-      }
-    >
-      <Contenido searchParams={searchParams} />
+    <Suspense fallback={cargando}>
+      <AlInstante modulo="/pendientes" respaldo={cargando}>
+        <Contenido searchParams={searchParams} />
+      </AlInstante>
     </Suspense>
   );
 }

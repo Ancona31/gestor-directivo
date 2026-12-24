@@ -98,6 +98,9 @@ import {
   useServicios,
   type EstadoEscrito,
 } from "./PedidoConPreguntas";
+import { useEnCaminoDe } from "./en-camino";
+import { envioDe, useRegreso, type EnvioDePendiente } from "./mandar-pendiente";
+import { RenglonGuardando } from "./RenglonGuardando";
 import { ResultadoCirugia } from "./ResultadoCirugia";
 import { QuirofanoEnFicha } from "./QuirofanoEnFicha";
 import { textoEstadoProgramado } from "@/lib/dominio/censo/quirofano-en-piso";
@@ -138,6 +141,7 @@ import { GrupoAjustes, useRenglonAbierto } from "./AjustesDelPendiente";
 import {
   marcaDeSerie,
   textoSeRepite,
+  type OpcionesSerie,
   type MarcaDeSerie,
 } from "@/lib/dominio/pendientes-recurrentes";
 import { useDetallesPersonal } from "./detalles-personal";
@@ -145,6 +149,7 @@ import { pedirRevaloracionAccion, deshacerPedirRevaloracionAccion } from "./acci
 import { paredEnZona } from "@/lib/dominio/fechas";
 import { registrarPaso } from "./barra-sigue";
 import { LabsPorBateria } from "./LabsPorBateria";
+import { useParteDeFicha } from "./LecturaDeFicha";
 import { PlacasDelPaciente } from "./PlacasDelPaciente";
 import { MaterialDeFicha } from "../_material/MaterialDeFicha";
 import { ReticulaPareja } from "./ReticulaPareja";
@@ -279,6 +284,8 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
   const [nuevosAlAbrir, setNuevosAlAbrir] = useState<ReadonlySet<string>>(() => new Set(nuevos));
   const idPendientes = useId();
   const pendientes = p.pendientes.filter((x) => !piso.oculto(x.id));
+  // Los recién agregados que la base aún no confirma: se pintan aparte y no cuentan.
+  const guardandose = useEnCaminoDe(p);
   // Hora en que se abrió la ficha: «desde hace…» y el siguiente paso con lo palomeado aquí.
   const [abiertaEn] = useState(() => new Date());
 
@@ -325,10 +332,11 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
   const otrosCompletados = (historial?.otros ?? []).filter((r) => r.tipo !== "rx_control");
   // Evolución de fotos (f1, 0660): cada serie con foto es UN renglón en completados y abre su
   // evolución; en la ficha, la vuelta abierta dice cuántas fotos lleva y si falta la de hoy.
-  const { evolucion, recargar: recargarEvolucion } = useEvolucionDeFotos(
-    p.estancia_id,
-    p.pendientes.map((x) => x.id).join(","),
-  );
+  const {
+    evolucion,
+    error: errorEvolucion,
+    recargar: recargarEvolucion,
+  } = useEvolucionDeFotos(p.estancia_id, p.pendientes.map((x) => x.id).join(","));
   const [serieAbierta, setSerieAbierta] = useState<string | null>(null);
   const agruparCompletados = (rs: RenglonHistorial[]) => agruparSeries(rs, evolucion);
   const completadosJuntos = agruparCompletados(otrosCompletados);
@@ -382,6 +390,7 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
   }, [p.pendientes]);
   const lecturaFotos = useFotosDePendientes(p.estancia_id);
   const { lista: fotosPendientes, error: errorFotos, recargar: recargarFotos } = lecturaFotos;
+  const lecturaLabs = useParteDeFicha(p.estancia_id, "laboratorios", `${piso.versionFotos}`);
   const rxControl: RenglonProtocolo[] = [
     ...(historial?.otros ?? [])
       .filter((r) => r.tipo === "rx_control")
@@ -853,6 +862,17 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
   ]
     .filter(Boolean)
     .join(" · ");
+  // «Sin laboratorios» solo si la lectura llegó y no trae ninguno: una falla no es ausencia.
+  const tomas = lecturaLabs.valor?.baterias.length;
+  const resumenLabs =
+    labsResumen ||
+    (lecturaLabs.error
+      ? "No se pudieron leer"
+      : tomas === undefined
+        ? null
+        : tomas === 0
+          ? "Sin laboratorios"
+          : `${tomas} ${tomas === 1 ? "toma" : "tomas"}`);
   const resumenValoracion = (["vpo", "vpa"] as const)
     .map((k) => {
       const v = p.valoraciones[k];
@@ -906,7 +926,7 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
           }
           textoResumen={lineaPendientes(resumenDePendientes)}
         >
-          {abiertosOtros.length === 0 ? (
+          {abiertosOtros.length === 0 && guardandose.length === 0 ? (
             <FilaLista titulo={<span className="text-texto-secundario">Sin pendientes</span>} />
           ) : (
             abiertosOtros.map((x) => {
@@ -923,6 +943,9 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
               ];
             })
           )}
+          {guardandose.map((x) => (
+            <RenglonGuardando key={x.id} x={x} className="min-h-fila gap-3 px-4" columna="size-6" />
+          ))}
           <FilaDesdeElPase
             historial={historial}
             alAbrir={() => setVerOtros(true)}
@@ -1057,7 +1080,7 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
           icono="matraz"
           color="rojo"
           cuerpo="libre"
-          resumen={secciones.abierta("laboratorios") ? null : labsResumen || "Sin laboratorios"}
+          resumen={secciones.abierta("laboratorios") ? null : resumenLabs}
         >
           <Laboratorios p={p} />
         </SeccionPlegableFicha>
@@ -1773,12 +1796,21 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
             }}
           />
         ) : null}
-        {errorHistorial && !historial ? (
+        {errorHistorial ? (
           // Lo abierto sigue a la vista (viene con el censo); falta lo ya hecho.
           <ErrorDeLectura
             que="lo ya hecho de sus pendientes"
             error={errorHistorial}
-            alReintentar={recargarHistorial}
+            alReintentar={() => {
+              recargarHistorial();
+              recargarEvolucion();
+            }}
+          />
+        ) : errorEvolucion ? (
+          <ErrorDeLectura
+            que="la evolución de las fotos"
+            error={errorEvolucion}
+            alReintentar={recargarEvolucion}
           />
         ) : null}
 
@@ -1859,7 +1891,9 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
 
       <HojaPrioritario
         objetivo={hojaPrioritario}
+        estanciaId={p.estancia_id}
         paciente={p.paciente.nombre}
+        pendientes={p.pendientes}
         alCerrar={() => setHojaPrioritario(null)}
       />
       <AgregarPendiente abierto={modalAgregar} alCerrar={() => setModalAgregar(false)} p={p} />
@@ -2000,6 +2034,42 @@ function FilaAccion({
   );
 }
 
+/** Lo escrito en la hoja, para regresarlo si no se guardó. */
+interface Borrador {
+  texto: string;
+  escrito: EstadoEscrito;
+  para: string | null;
+  prioritario: boolean;
+  serie: { activa: boolean; opciones: OpcionesSerie };
+}
+
+/** El pendiente de siempre, sin asignar ni repetir: también el del renglón de agregar del pase. */
+export function envioSimple(
+  piso: Pick<ReturnType<typeof usePiso>, "esJefe" | "avisar" | "revisar">,
+  estanciaId: string,
+  que: PedidoPendiente,
+): EnvioDePendiente {
+  return envioDe(
+    que,
+    {
+      nombre: "Agregar pendiente",
+      accion: crearPedidoAccion,
+      args: (clave) => [estanciaId, que, clave],
+      repetible: true,
+    },
+    (v) => {
+      piso.avisar({
+        titulo: piso.esJefe ? "Pendiente asignado al equipo" : "Pendiente agregado",
+        mensaje: v.nombre,
+        icono: "mas",
+        tono: "acento",
+      });
+      return v.id;
+    },
+    piso.revisar,
+  );
+}
+
 /**
  * «Agregar pendiente» (z1, lista de ajustes; n1, un solo camino: Ángel 6-dic;
  * docs/especificacion/agregar-pendiente.md): el campo «Pendiente»; al escribir la primera letra,
@@ -2022,29 +2092,32 @@ export function AgregarPendiente({
   textoInicial?: string;
 }) {
   const piso = usePiso();
+  // Se cierra al momento de guardar; si no se guardó, regresa con lo escrito.
+  const { regreso, regresarCon, soltar } = useRegreso<Borrador>(abierto, p.estancia_id);
+  const abierta = abierto || regreso !== null;
+  const antes = regreso?.borrador;
   const [texto, setTexto] = useState("");
   const [escrito, setEscrito] = useState<EstadoEscrito>(ESCRITO_INICIAL);
   const [error, setError] = useState<string | null>(null);
-  const [guardando, iniciar] = useTransition();
-  const servicios = useServicios(abierto);
+  const [ocupado, iniciar] = useTransition();
+  const servicios = useServicios(abierta);
   // Médico de base (0352): lo que agrega queda a su nombre y lo puede asignar a un residente.
-  const pedido = usePedidoMedicoBase(abierto);
+  const pedido = usePedidoMedicoBase(abierta, antes?.para);
   // Jefe (a1, añadido B): a quién y si es prioritario, en el mismo paso.
-  const delJefe = usePedidoDelJefe(abierto, piso.esJefe);
+  const delJefe = usePedidoDelJefe(abierta, piso.esJefe, antes);
   // «Se repite» (0599): curación diaria con foto, glucemia cada turno… La pide cualquiera.
-  const serie = useSerieNueva(abierto);
-  const ocupado = guardando || pedido.pidiendo || delJefe.guardando || serie.guardando;
+  const serie = useSerieNueva(abierta, antes?.serie);
   // Lista de ajustes: solo un renglón abierto a la vez («Tipo», «Para», «Cada cuánto»…).
-  const renglones = useRenglonAbierto(abierto);
+  const renglones = useRenglonAbierto(abierta);
 
   // Cada apertura empieza en blanco: sin texto, «Pendiente simple», sin servicio ni paquetes.
-  const [abiertoAntes, setAbiertoAntes] = useState(abierto);
-  if (abierto !== abiertoAntes) {
-    setAbiertoAntes(abierto);
-    if (abierto) {
-      setTexto(textoInicial ?? "");
-      setEscrito(ESCRITO_INICIAL);
-      setError(null);
+  const [abiertoAntes, setAbiertoAntes] = useState(abierta);
+  if (abierta !== abiertoAntes) {
+    setAbiertoAntes(abierta);
+    if (abierta) {
+      setTexto(antes?.texto ?? textoInicial ?? "");
+      setEscrito(antes?.escrito ?? ESCRITO_INICIAL);
+      setError(regreso?.motivo ?? null);
     }
   }
 
@@ -2056,67 +2129,52 @@ export function AgregarPendiente({
     setTexto(nuevo);
     setError(null);
   }
-  function listo() {
-    setTexto("");
-    setError(null);
-    alCerrar();
+  function cerrar() {
+    soltar();
+    if (abierto) alCerrar();
   }
-  function enviar(que: PedidoPendiente) {
+  /** El camino de cada quien: la serie, el del jefe, el del médico de base o el de siempre. */
+  function envioPara(que: PedidoPendiente): EnvioDePendiente {
     if (serie.activa) {
-      if (serie.falta) return setError(serie.falta);
       const para = piso.esJefe ? delJefe.para : pedido.medicoBase ? pedido.para : null;
       const lista = piso.esJefe ? delJefe.residentes : pedido.residentes;
-      return serie.crear(
-        p.estancia_id,
-        que,
-        {
-          para,
-          prioritario: piso.esJefe && delJefe.prioritario,
-          nombrePara: lista.find((r) => r.id === para)?.nombre ?? null,
-        },
-        (r) => {
-          if (!r.ok) return setError(r.error);
-          listo();
-          piso.preguntarSiDifiere(p);
-        },
-      );
+      return serie.envio(p.estancia_id, que, {
+        para,
+        prioritario: piso.esJefe && delJefe.prioritario,
+        nombrePara: lista.find((r) => r.id === para)?.nombre ?? null,
+      });
     }
-    if (delJefe.hayOpciones)
-      return delJefe.agregar(p.estancia_id, que, (r) => {
+    if (delJefe.hayOpciones) return delJefe.envio(p.estancia_id, que);
+    if (pedido.medicoBase) return pedido.envio(p.estancia_id, que);
+    return envioSimple(piso, p.estancia_id, que);
+  }
+  function enviar(que: PedidoPendiente) {
+    if (serie.activa && serie.falta) return setError(serie.falta);
+    const envio = envioPara(que);
+    // De alta: sigue «¿Se difiere el alta?», que necesita que el pendiente ya exista.
+    if (deAlta(p))
+      return envio.esperando(iniciar, (r) => {
         if (!r.ok) return setError(r.error);
-        listo();
-        piso.preguntarSiDifiere(p);
+        cerrar();
+        const deOtroCamino = serie.activa || delJefe.hayOpciones || pedido.medicoBase;
+        piso.preguntarSiDifiere(p, deOtroCamino ? undefined : (r.id ?? undefined));
       });
-    if (pedido.medicoBase)
-      return pedido.pedir(p.estancia_id, que, (r) => {
-        if (!r.ok) return setError(r.error);
-        listo();
-        piso.preguntarSiDifiere(p);
-      });
-    guardarAccion(
-      iniciar,
-      {
-        nombre: "Agregar pendiente",
-        accion: crearPedidoAccion,
-        args: (clave) => [p.estancia_id, que, clave],
-        repetible: true,
-      },
-      (r) => {
-        if (!r.ok) {
-          if (r.sesionVencida) piso.revisar(r);
-          setError(r.error);
-          return;
-        }
-        piso.avisar({
-          titulo: piso.esJefe ? "Pendiente asignado al equipo" : "Pendiente agregado",
-          mensaje: r.valor.nombre,
-          icono: "mas",
-          tono: "acento",
-        });
-        listo();
-        piso.preguntarSiDifiere(p, r.valor.id);
-      },
-    );
+    const borrador: Borrador = {
+      texto,
+      escrito,
+      para: piso.esJefe ? delJefe.para : pedido.para,
+      prioritario: delJefe.prioritario,
+      serie: { activa: serie.activa, opciones: serie.opciones },
+    };
+    const noSalio = envio.alMomento({
+      estanciaId: p.estancia_id,
+      paciente: p.paciente.nombre,
+      prioritario: piso.esJefe && delJefe.prioritario,
+      antes: new Set(p.pendientes.map((x) => x.id)),
+      ...regresarCon(p.estancia_id, borrador),
+    });
+    if (noSalio) return setError(noSalio);
+    cerrar();
   }
   const tipoSangreExpediente = p.paciente.tipo_sangre;
   const serieTipos = {
@@ -2138,8 +2196,8 @@ export function AgregarPendiente({
       : p.paciente.nombre;
   return (
     <Modal
-      abierto={abierto}
-      alCerrar={alCerrar}
+      abierto={abierta}
+      alCerrar={cerrar}
       titulo="Agregar pendiente"
       descripcion={descripcion}
       tamano="chico"
@@ -2149,12 +2207,13 @@ export function AgregarPendiente({
           <Boton
             onClick={guardar}
             cargando={ocupado}
+            textoCargando="Guardando…"
             disabled={!porBoton || Boolean(serie.falta)}
             data-agregar-pendiente=""
           >
             Agregar
           </Boton>
-          <Boton variante="gris" onClick={alCerrar}>
+          <Boton variante="gris" onClick={cerrar}>
             Cancelar
           </Boton>
         </>
@@ -2386,6 +2445,7 @@ function Retirar({
             variante="peligro"
             onClick={retirar}
             cargando={guardando}
+            textoCargando="Guardando…"
             disabled={!motivo.trim()}
           >
             Retirar del censo

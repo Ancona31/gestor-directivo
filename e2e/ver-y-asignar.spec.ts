@@ -330,7 +330,8 @@ for (const telefono of [true, false]) {
     });
     await expect(d).toBeHidden({ timeout: 15_000 });
     await expect.poll(() => pendienteDe("lab_especial")).not.toBe("");
-    expect(asignacion(pendienteDe("lab_especial"))).toBe(`${residenteId} jefe`);
+    // Se crea y luego se asigna: la hoja ya no espera a que terminen los dos.
+    await expect.poll(() => asignacion(pendienteDe("lab_especial"))).toBe(`${residenteId} jefe`);
 
     // 2. Prioritario + residente + texto libre, con «Agregar».
     d = await abrir();

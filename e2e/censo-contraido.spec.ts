@@ -335,6 +335,8 @@ for (const ancho of [1440, 1920, 2000] as const) {
 /** ¿Es la respuesta de una acción de servidor (POST con cabecera next-action)? */
 const esAccion = (r: { method(): string; headers(): Record<string, string> }) =>
   r.method() === "POST" && Boolean(r.headers()["next-action"]);
+/** La lectura única de la ficha (historial, fotos, laboratorios…). */
+const esFicha = (r: { url(): string }) => new URL(r.url()).pathname === "/api/censo/ficha";
 
 test.describe("la ficha que falla al cargar", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
@@ -351,12 +353,15 @@ test.describe("la ficha que falla al cargar", () => {
     // El historial de pendientes llega con una forma que la ficha no espera (como un servidor de
     // otra versión): la ficha truena al pintarse.
     const romper = async (ruta: import("@playwright/test").Route) => {
-      if (!esAccion(ruta.request())) return ruta.fallback();
+      if (!esFicha(ruta.request())) return ruta.fallback();
       const r = await ruta.fetch();
-      const cuerpo = (await r.text()).replace(
-        '1:{"ok":true,"valor":{"otros":',
-        '1:{"ok":true,"valor":{"otros":5,"x":',
-      );
+      const cuerpo = (await r.text())
+        .trim()
+        .split("\n")
+        .map((l) => JSON.parse(l) as { parte: string; valor: object })
+        .map((l) => (l.parte === "historial" ? { ...l, valor: { otros: 5 } } : l))
+        .map((l) => `${JSON.stringify(l)}\n`)
+        .join("");
       await ruta.fulfill({ response: r, body: cuerpo });
     };
     await page.route("**/censo**", romper);
@@ -378,7 +383,7 @@ test.describe("la ficha que falla al cargar", () => {
 
     // Reintentar con el servidor ya sano: la ficha aparece en el mismo panel.
     await page.unroute("**/censo**", romper);
-    const lectura = page.waitForResponse((r) => esAccion(r.request()));
+    const lectura = page.waitForResponse((r) => esFicha(r.request()));
     await panel.getByRole("button", { name: "Reintentar" }).click();
     await lectura;
     await page.waitForTimeout(500);
@@ -405,7 +410,7 @@ test.describe("la ficha que falla al cargar", () => {
     // El servidor ya no conoce las acciones de este cliente (lo que responde Next tras un
     // despliegue): 404 con x-nextjs-action-not-found.
     const desconocida = async (ruta: import("@playwright/test").Route) => {
-      if (!esAccion(ruta.request())) return ruta.fallback();
+      if (!esAccion(ruta.request()) && !esFicha(ruta.request())) return ruta.fallback();
       await ruta.fulfill({
         status: 404,
         headers: { "x-nextjs-action-not-found": "1", "content-type": "text/plain" },

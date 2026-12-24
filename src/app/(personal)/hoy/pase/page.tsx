@@ -4,6 +4,7 @@ import { Pantalla } from "@/componentes/ui";
 import { leerNovedadesDelPase, leerPaseDeVisita } from "@/lib/datos/pase";
 import { capturaDeLaPeticion, cargarCenso, cargarMisAsignados, leerQuien } from "../../_piso/datos";
 import { ErrorCarga } from "../../_piso/Estados";
+import { AlInstante } from "../../_piso/AlInstante";
 import { CargandoPiso, MarcoPiso } from "../../_piso/MarcoPiso";
 import { RUTA_PASE_VISITA } from "@/lib/navegacion/bloques";
 import { PaseDeVisita } from "./PaseDeVisita";
@@ -19,15 +20,16 @@ export const metadata: Metadata = { title: "Pase de visita" };
  * de cada paciente lo pide la tarjeta a la vista (acciones.ts, `leerHistorialDelPaseAccion`).
  */
 export default function PaginaPase({ searchParams }: PageProps<"/hoy/pase">) {
+  const cargando = (
+    <MarcoPiso activo={RUTA_PASE_VISITA} quien={null}>
+      <CargandoPiso titulo="Pase de visita" />
+    </MarcoPiso>
+  );
   return (
-    <Suspense
-      fallback={
-        <MarcoPiso activo={RUTA_PASE_VISITA} quien={null}>
-          <CargandoPiso titulo="Pase de visita" />
-        </MarcoPiso>
-      }
-    >
-      <Pase searchParams={searchParams} />
+    <Suspense fallback={cargando}>
+      <AlInstante modulo="/hoy/pase" respaldo={cargando}>
+        <Pase searchParams={searchParams} />
+      </AlInstante>
     </Suspense>
   );
 }

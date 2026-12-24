@@ -20,7 +20,7 @@
  *    y «Otros pendientes completados» abre con «Desde el último pase» (ResultadoDePendiente.tsx).
  */
 import { unstable_isUnrecognizedActionError } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { avisarVersionNueva, esClienteDesactualizado } from "@/lib/navegacion/version-nueva";
 import { Aviso, Boton, FilaLista, Icono, IconoRecuadro, Lista, Modal } from "@/componentes/ui";
 import {
@@ -39,9 +39,8 @@ import {
   type RenglonHistorial,
 } from "@/lib/dominio/censo";
 import { deshacerPendienteAccion } from "./acciones";
-import { leerHistorialPendientesAccion } from "./acciones-adjuntos";
 import { usePiso } from "./contexto";
-import { useVersionEnVivo } from "./EnVivo";
+import { useParteDeFicha } from "./LecturaDeFicha";
 import {
   cuadrosDeFotos,
   type EvolucionDeFotos,
@@ -54,43 +53,23 @@ import { useDetallesPersonal } from "./detalles-personal";
 import { fechaCorta, iconoDePendiente } from "./piezas";
 import { BloqueDesdeElPase, DetalleResultado, ResultadoEnRenglon } from "./ResultadoDePendiente";
 import { guardarAccion } from "@/lib/navegacion/acciones";
+import { SIN_RESPUESTA } from "@/lib/navegacion/leer-api";
+
+export { SIN_RESPUESTA };
 
 /**
- * Lee el historial; se vuelve a leer cuando cambian los pendientes abiertos, se guarda una foto o
- * alguien del servicio cambia algo de ESTE paciente (en vivo, l1).
+ * El historial de la ficha; se vuelve a leer cuando cambian los pendientes abiertos, se guarda una foto
+ * o alguien del servicio cambia algo de ESTE paciente (en vivo, l1).
  */
 export function useHistorialPendientes(estanciaId: string, clave: string) {
   const piso = usePiso();
-  const vivo = useVersionEnVivo(estanciaId);
-  const [historial, setHistorial] = useState<Historial | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [vuelta, setVuelta] = useState(0);
-  useEffect(() => {
-    let vigente = true;
-    // Sin red la acción RECHAZA (no devuelve {ok:false}): sin este catch la ficha se quedaba sin
-    // historial y sin aviso. El error se ve en su lugar, con «Reintentar».
-    leerHistorialPendientesAccion(estanciaId).then(
-      (r) => {
-        if (!vigente) return;
-        if (r.ok) {
-          setHistorial(r.valor);
-          setError(null);
-        } else setError(r.error);
-      },
-      (e: unknown) => {
-        const m = sinRespuesta(e);
-        if (vigente) setError(m);
-      },
-    );
-    return () => {
-      vigente = false;
-    };
-  }, [estanciaId, clave, piso.versionFotos, vuelta, vivo]);
-  return { historial, error, recargar: () => setVuelta((v) => v + 1) };
+  const { valor, error, recargar } = useParteDeFicha(
+    estanciaId,
+    "historial",
+    `${clave}|${piso.versionFotos}`,
+  );
+  return { historial: valor, error, recargar };
 }
-
-/** Lo que se dice cuando una lectura de la ficha no llega (sin red o el servidor no responde). */
-export const SIN_RESPUESTA = "No hubo respuesta del servidor. Revisa la conexión.";
 
 /**
  * Una lectura de la ficha que rechazó. Si es porque esta pantalla es de un despliegue anterior

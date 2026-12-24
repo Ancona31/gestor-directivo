@@ -19,6 +19,7 @@ import {
   leerQuien,
 } from "../_piso/datos";
 import { ErrorCarga } from "../_piso/Estados";
+import { AlInstante } from "../_piso/AlInstante";
 import { CargandoPiso, MarcoPiso } from "../_piso/MarcoPiso";
 import { HoyConVistos } from "./HoyConVistos";
 import { leerPaseDeVisita } from "@/lib/datos/pase";
@@ -36,15 +37,16 @@ export const metadata: Metadata = { title: "Resumen de piso" };
  * (`app.hoy_en_el_piso()`, el censo del día y, aparte, `app.pendientes_antiguos()`).
  */
 export default function PaginaHoy({ searchParams }: PageProps<"/hoy">) {
+  const cargando = (
+    <MarcoPiso activo="/hoy" quien={null}>
+      <CargandoPiso titulo="Resumen de piso" columnas={3} />
+    </MarcoPiso>
+  );
   return (
-    <Suspense
-      fallback={
-        <MarcoPiso activo="/hoy" quien={null}>
-          <CargandoPiso titulo="Resumen de piso" columnas={3} />
-        </MarcoPiso>
-      }
-    >
-      <Hoy searchParams={searchParams} />
+    <Suspense fallback={cargando}>
+      <AlInstante modulo="/hoy" respaldo={cargando}>
+        <Hoy searchParams={searchParams} />
+      </AlInstante>
     </Suspense>
   );
 }

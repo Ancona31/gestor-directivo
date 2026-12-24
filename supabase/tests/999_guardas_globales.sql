@@ -426,6 +426,9 @@ begin
     ('app.puede_leer_objeto(text, text)', '{authenticated}'),
     ('app.fn_reservar_archivo_servidor(uuid, public.tipo_archivo, text, bigint, text, uuid)', '{service_role}'),
     ('app.fn_confirmar_archivo(uuid, bytea)', '{service_role}'),
+    -- Miniaturas de los adjuntos (1304)
+    ('app.fn_ver_miniaturas(uuid[])', '{authenticated}'),
+    ('app.fn_guardar_miniatura(uuid, bytea)', '{service_role}'),
     ('app.insertar_archivo(uuid, public.tipo_archivo, text, bigint, text, uuid, uuid)', '{}'),
     ('app.configurar_almacenamiento()', '{}'),
     -- Censo, ronda 2 (0072–0075)
@@ -1889,6 +1892,14 @@ begin
     ('app.ms_cirugia_json(programaciones_quirofano,boolean)', '{}'),
     ('app.ms_prestamo_json(mesa_prestamos,uuid)', '{}'),
     ('app.ms_turno_json(jsonb,uuid,date,turno_quirurgico)', '{}'),
+    -- Los turnos y su configuración, una vez por lectura: internas de ms_semana, ms_mes, mesa_semana y mesa_mes.
+    ('app.mesa_config_turnos(uuid,uuid[])', '{}'),
+    ('app.mesa_horas_con(uuid,uuid,date,turno_quirurgico,jsonb,jsonb,integer,integer)', '{}'),
+    ('app.mesa_abierto_con(uuid,salas,date,turno_quirurgico,asignacion_tramo,uuid,text)', '{}'),
+    ('app.mesa_turnos_de(uuid,date,date,uuid[])', '{}'),
+    ('app.mesa_turno_json_1155_con(jsonb,uuid,date,turno_quirurgico,jsonb,jsonb,boolean)', '{}'),
+    ('app.mesa_turno_json_con(jsonb,uuid,date,turno_quirurgico,jsonb,jsonb,boolean)', '{}'),
+    ('app.ms_turno_json_con(jsonb,uuid,date,turno_quirurgico,jsonb,jsonb)', '{}'),
     ('app.ms_sesion_json()', '{}'),
     ('app.ms_semana(date)', '{authenticated}'),
     ('app.ms_mes(date)', '{authenticated}'),

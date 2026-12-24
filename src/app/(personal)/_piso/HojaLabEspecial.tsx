@@ -144,6 +144,7 @@ export function HojaLabEspecial({
             <Boton
               onClick={guardar}
               cargando={guardando}
+              textoCargando="Guardando…"
               disabled={!listo || subiendo}
               data-cerrar-especial=""
             >

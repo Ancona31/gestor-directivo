@@ -11,12 +11,13 @@ import {
   telefonoLegible,
 } from "@/lib/acceso/mensaje-codigo";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
+import { NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { agregarPersonas, type PersonaAgregada } from "@/lib/servidor/codigos-jefatura";
 import { agregarALaColegiada, type PersonaDeLaHoja } from "@/lib/servidor/colegiada";
 import { origenPublico } from "@/lib/servidor/origen";
 import { agregarProveedores, type ProveedorAgregado } from "@/lib/servidor/proveedores";
-import { codigosParaModerador } from "@/lib/servidor/privilegiado/codigos-colegiada";
+import { comprobarCodigosParaModerador } from "@/lib/servidor/privilegiado/codigos-colegiada";
 import { CODIGO_SIN_CLAVE } from "@/lib/acceso/configuracion-acceso";
 import { codigosParaJefatura, SIN_CLAVE } from "@/lib/servidor/privilegiado/pimienta";
 import {
@@ -109,12 +110,18 @@ async function telefonoDe(cliente: ClienteSupabase, personaId: string): Promise<
   return data ?? null;
 }
 
-/** ¿La sesión administra a esa persona? (app.telefono_de: 42501 si no; para abrir un sello.) */
+/**
+ * ¿La sesión administra a esa persona? (app.telefono_de: 42501 si no; para abrir un sello.) Lanza si
+ * no se pudo leer.
+ */
 function administraA(cliente: ClienteSupabase) {
   return (personaId: string) =>
     telefonoDe(cliente, personaId).then(
       () => true,
-      () => false,
+      (e: { code?: string }) => {
+        if (e?.code === "42501") return false;
+        throw e;
+      },
     );
 }
 
@@ -281,6 +288,7 @@ export async function agregarPersonasYEnviar(
   const cliente = await clienteServidor();
   // Primero la sesión: a quién queda atado el sello (la jefatura de su servicio).
   const dueno = await duenoDelSello(cliente);
+  if (dueno === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!dueno) return { ok: false, error: SIN_PERMISO };
   const r = await agregarPersonas(
     personas.map((p) => String(p.nombre ?? "")),
@@ -341,6 +349,7 @@ export async function agregarALaColegiadaYEnviar(
   if (!revisados.ok) return revisados;
   const cliente = await clienteServidor();
   const dueno = await duenoDelSello(cliente);
+  if (dueno === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!dueno) return { ok: false, error: SIN_PERMISO };
   const r = await agregarALaColegiada(
     personas.map((p) => String(p.nombre ?? "")),
@@ -395,6 +404,7 @@ export async function agregarProveedoresYEnviar(
   const cliente = await clienteServidor();
   // Primero la sesión: a quién queda atado el sello (la jefatura de su servicio).
   const dueno = await duenoDelSello(cliente);
+  if (dueno === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!dueno?.servicioId) return { ok: false, error: SIN_PERMISO };
   const r = await agregarProveedores(
     personas.map((p, i) => ({
@@ -457,6 +467,7 @@ export async function entregarCodigosFaltantes(
 > {
   const cliente = await clienteServidor();
   const dueno = await duenoDelSello(cliente);
+  if (dueno === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!dueno?.servicioId) return { ok: false, error: SIN_PERMISO };
   const { data, error } = await cliente.schema("app").rpc("accesos_del_servicio");
   if (error || !data) return { ok: false, error: mensajeDeError(error) };
@@ -510,8 +521,9 @@ async function crearCodigo(
 ): Promise<{ ok: true; codigo: string; venceEn: string } | { ok: false; error: string }> {
   for (let intento = 0; intento < INTENTOS_23505; intento++) {
     const generados =
-      (await codigosParaJefatura(cliente)) ?? (await codigosParaModerador(cliente, tipo));
+      (await codigosParaJefatura(cliente)) ?? (await comprobarCodigosParaModerador(cliente, tipo));
     if (generados === SIN_CLAVE) return { ok: false, error: CODIGO_SIN_CLAVE };
+    if (generados === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
     if (!generados) return { ok: false, error: SIN_PERMISO };
     const [{ codigo, huella }] = generados;
     const args = { p_persona: personaId, p_huella: huella };
@@ -534,6 +546,7 @@ async function mandarUno(
   if (typeof personaId !== "string") return { ok: false, error: NO_SE_PUDO };
   const cliente = await clienteServidor();
   const dueno = await duenoDelSello(cliente);
+  if (dueno === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!dueno) return { ok: false, error: SIN_PERMISO };
   const creado = await crearCodigo(cliente, personaId, tipo);
   if (!creado.ok) return creado;
@@ -588,6 +601,7 @@ export async function verCodigoEnviado(
   const d = await abrirSelloParaQuienEnvia(cliente, String(sello), administraA(cliente)).catch(
     () => null,
   );
+  if (d === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!d) return { ok: false, error: "Ese código ya venció o tu sesión terminó." };
   return { ok: true, codigo: formatearCodigo(d.codigo), venceEn: d.venceEn };
 }
@@ -599,7 +613,7 @@ export async function verCodigoEnviado(
  */
 export async function reintentarPorTelegram(
   sellos: string[],
-): Promise<{ personaId: string; estado: EstadoEnvioCodigo }[]> {
+): Promise<{ personaId: string; estado: EstadoEnvioCodigo }[] | { ok: false; error: string }> {
   if (!Array.isArray(sellos) || sellos.length === 0) return [];
   const cliente = await clienteServidor();
   const abiertos = await abrirSellosParaQuienEnvia(
@@ -607,8 +621,10 @@ export async function reintentarPorTelegram(
     sellos.slice(0, 200),
     administraA(cliente),
   ).catch(() => []);
+  // Nada se mandó: cada envío se queda como estaba y se puede repetir.
+  if (abiertos === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   const salida = await enLotes(abiertos, ENVIOS_A_LA_VEZ, async (d) => {
-    if (!d) return null;
+    if (!d || d === SIN_COMPROBAR) return null;
     const telefono = await telefonoDe(cliente, d.personaId).catch(() => null);
     const estado = await mandarYApuntar(cliente, {
       personaId: d.personaId,
@@ -776,6 +792,7 @@ export async function mensajesParaCompartir(
     sellos.slice(0, 200),
     administraA(cliente),
   ).catch(() => sellos.slice(0, 200).map(() => null));
+  if (abiertos === SIN_COMPROBAR) return sellos.slice(0, 200).map(() => NO_SE_PUDO_COMPROBAR);
   if (!abiertos.some(Boolean)) return abiertos.map(() => ({ ok: false, error: SELLO_VENCIDO }));
   // G7: un error al leer no es «sin dirección»: se dice tal cual (y se puede reintentar).
   let datosDe: DatosMensajeDe;
@@ -785,6 +802,7 @@ export async function mensajesParaCompartir(
     return abiertos.map(() => ({ ok: false, error: NO_LEIDO }));
   }
   return abiertos.map((d) => {
+    if (d === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
     if (!d) return { ok: false, error: SELLO_VENCIDO };
     const datos = datosDe(d.personaId);
     if (datos === "sin_direccion") return { ok: false, error: SIN_DIRECCION };

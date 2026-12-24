@@ -188,6 +188,8 @@ const CAPTURAN = new Set([
   "desenlaceDe",
   "llamarAccion",
   "formularioEnPie",
+  // src/app/(personal)/_piso/mandar-pendiente.ts: se la pasa a guardarAccion o a desenlaceDe.
+  "envioDe",
   // src/lib/acceso/passkey-cliente.ts
   "usarPasskey",
   "registrarPasskey",

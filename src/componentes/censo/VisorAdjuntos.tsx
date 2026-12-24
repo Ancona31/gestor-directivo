@@ -3,9 +3,8 @@
 import { useEffect, useState } from "react";
 import { Aviso, Boton, clases, Esqueleto, Icono, Modal } from "@/componentes/ui";
 import { textoAdjunto, type Adjunto } from "@/lib/dominio/censo";
-import { siFallaLaAccion } from "@/lib/navegacion/acciones";
-import { urlAdjunto } from "@/app/(personal)/_piso/acciones-visor-adjuntos";
 import { nombreNeutro, useAccionesDeArchivo } from "./fotos/acciones-de-archivo";
+import { useAbrirArchivo } from "./fotos/ConservarFotos";
 
 export { nombreNeutro };
 
@@ -51,35 +50,24 @@ export function VisorAdjuntos({
   const [zoom, setZoom] = useState(1);
   const [intento, setIntento] = useState(0);
   const id = adjunto?.archivo_id ?? null;
+  const abrir = useAbrirArchivo();
 
-  // URL firmada al abrir (la apertura queda registrada) → blob en memoria; al cerrar se libera.
+  // Al abrir (queda registrado), el blob en memoria; al cerrar se libera su imagen. Dentro de una
+  // ficha el blob se conserva: volver a abrirlo se registra, pero no lo baja otra vez.
   useEffect(() => {
     if (!id) return;
     let vigente = true;
     let local: string | null = null;
-    void (async () => {
-      const r = await urlAdjunto(id).catch(
-        siFallaLaAccion(() => ({
-          ok: false as const,
-          error: "No se pudo abrir el archivo. Revisa la conexión y reintenta.",
-        })),
-      );
-      if (!vigente) return;
-      if (!r.ok) {
-        setError(r.error);
-        return;
-      }
-      try {
-        const resp = await fetch(r.valor.url, { cache: "no-store" });
-        if (!resp.ok) throw new Error(String(resp.status));
-        const blob = await resp.blob();
+    abrir(id).then(
+      (blob) => {
         if (!vigente) return;
         local = URL.createObjectURL(blob);
         setArchivo({ blob, url: local });
-      } catch {
-        if (vigente) setError("No se pudo abrir el archivo. Revisa la conexión y reintenta.");
-      }
-    })();
+      },
+      (e: unknown) => {
+        if (vigente) setError(e instanceof Error ? e.message : String(e));
+      },
+    );
     return () => {
       vigente = false;
       if (local) URL.revokeObjectURL(local);
@@ -87,7 +75,7 @@ export function VisorAdjuntos({
       setError(null);
       setZoom(1);
     };
-  }, [id, intento]);
+  }, [abrir, id, intento]);
 
   const acciones = useAccionesDeArchivo({
     adjunto,

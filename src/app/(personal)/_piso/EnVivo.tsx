@@ -1,8 +1,17 @@
 "use client";
 
-import { createContext, useContext, useMemo, useSyncExternalStore, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import { createPortal } from "react-dom";
 import { VERSIONES_INICIALES, versionDe } from "@/lib/en-vivo/aplicador";
+import { HUELLA_INCOMPLETA } from "@/lib/en-vivo/huella";
+import { modulosDe } from "./memoria-de-modulos";
 import { SinConexionEnVivo } from "./SinConexionEnVivo";
 import { useEnVivo, type EnVivo, type ModoEnVivo } from "./useEnVivo";
 
@@ -20,6 +29,7 @@ const QUIETO: EnVivo = {
   sinConexion: false,
   deOtros: new Map(),
   versiones: VERSIONES_INICIALES,
+  leidoCon: null,
   comparar: async () => "no-se-pudo",
 };
 const Contexto = createContext<EnVivo>(QUIETO);
@@ -49,8 +59,11 @@ export function ProveedorEnVivo({
   indicador = true,
   enQuirofano,
   huella,
+  sesion = null,
   children,
 }: OpcionesEnVivo & {
+  /** Persona y servicio de la sesión que leyó la pantalla: lo recordado de otra se borra. */
+  sesion?: string | null;
   /**
    * La huella del en vivo con que el servidor pintó la pantalla (q2), leída ANTES que sus datos
    * (`capturaDeLaPeticion` en el piso, `leerTablero` en el tablero). Al quedar suscrito el canal se
@@ -60,6 +73,9 @@ export function ProveedorEnVivo({
   huella: string | null;
   children: ReactNode;
 }) {
+  useEffect(() => {
+    if (sesion) modulosDe(sesion, huella !== HUELLA_INCOMPLETA);
+  }, [sesion, huella]);
   const en = useEnVivo({ yo, modo, huella, enQuirofano });
   const enCliente = useSyncExternalStore(
     sinSuscripcion,
