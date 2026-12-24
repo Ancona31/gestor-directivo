@@ -31,14 +31,14 @@ Las que hoy existen se cambian por una nueva cuando entregan su relevo (pasos en
 |---|---|---|---|---|
 | 2026-12-24-1 · Estado y relevo de Piso (ensayo) | Piso anterior | 24-dic-2026 | Retirado: no lo empezó porque el cambio de mando solo le llegó por otra sesión y tenía pedido no escribir documentos sin que Ángel lo pidiera | — |
 | 2026-12-24-2 · Estado y relevo de Piso (ensayo) | Piso | 24-dic-2026 | Terminado y unido (PR 219). **Ensayo:** salió bien con la sesión nueva; la anterior no aceptó el pedido. El candado detuvo el cambio en `src/` | — |
-| 2026-12-24-3 · Estado y relevo de Quirófano | Quirófano | 24-dic-2026 | Revisado, cumple (PR 224); faltan su reporte y las pruebas automáticas | Pruebas |
-| 2026-12-24-4 · Estado y relevo de Material | Material | 24-dic-2026 | Revisado, cumple (PR 223); faltan su reporte y las pruebas automáticas | Pruebas |
+| 2026-12-24-3 · Estado y relevo de Quirófano | Quirófano | 24-dic-2026 | Terminado y unido (PR 224) | — |
+| 2026-12-24-4 · Estado y relevo de Material | Material | 24-dic-2026 | Terminado y unido (PR 223) | — |
 | 2026-12-24-5 · Estado y relevo de Acceso | Acceso | 24-dic-2026 | Terminado y unido (PR 222) | — |
 | 2026-12-24-8 · Rescatar las maquetas aprobadas el 22 y 23-dic | Quirófano anterior | 24-dic-2026 | Entregado (PR 226): oficial, vista concentrada, acta y celular; faltan las pruebas automáticas | Pruebas |
 | 2026-12-24-6 · Estado y relevo de Rendimiento | Rendimiento | 24-dic-2026 | Terminado y unido (PR 221) | — |
 | 2026-12-24-7 · Guardar en el repositorio los guiones de medición | Rendimiento | 24-dic-2026 | Entregado (PR 225); faltan las pruebas automáticas. Después, corregir en `rendimiento.md` que ya están en el repositorio | Pruebas |
 | Pruebas automáticas más cortas para cambios de puro texto (PR 220). Ángel se lo encargó directo a Rendimiento | Rendimiento | 24-dic-2026 | Terminado y unido. Un PR que solo cambia `.md` corre solo la revisión rápida | — |
-| Aclarar el trabajo sin subir de las sesiones anteriores de Quirófano y Material, antes de archivarlas | PM | 24-dic-2026 | Material: dice que no hay nada pendiente; una rama (`material-excel`) la comparó por archivos, no línea por línea. Quirófano: nada que se pierda; la rama `qx-ajustes-autorizados` está completa en `develop`. Falta comparar `material-excel` por renglón y rescatar las maquetas | Material y Quirófano anterior |
+| Aclarar el trabajo sin subir de las sesiones anteriores de Quirófano y Material, antes de archivarlas | PM | 24-dic-2026 | Material: dice que no hay nada pendiente; una rama (`material-excel`) la comparó por archivos, no línea por línea. Quirófano: nada que se pierda; la rama `qx-ajustes-autorizados` está completa en `develop`. Falta comparar `material-excel` por renglón (solo existe en el equipo de la sesión anterior de Material) y unir las maquetas. No borrar la rama `quirofano` | Material anterior |
 
 ## Por repartir
 
@@ -61,6 +61,7 @@ Las preguntas sin prisa de cada módulo están en su relevo, en `docs/estado/mod
 
 | Qué | De quién | Desde |
 |---|---|---|
+| Crear la sesión Base para empezar la fase 1 | Base | 24-dic-2026 |
 | Si los pendientes de Acceso que Ángel dejó en pausa el 11-dic se corrigen en la fase 5 | Acceso | 24-dic-2026 |
 | Quitar o no del repaso uno por uno las interconsultas en espera | Piso | 24-dic-2026 |
 | Si al suspender una cirugía por falta de material el paciente queda en «Espera material». Hoy no queda. Sin prisa | Piso y Quirófano | 24-dic-2026 |
