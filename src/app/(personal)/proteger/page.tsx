@@ -26,7 +26,7 @@ export default function PaginaProteger() {
 
 async function Contenido() {
   await connection();
-  const estado = await estadoDispositivo(await clienteServidor()).catch(() => null);
+  const estado = await estadoDispositivo(await clienteServidor());
   if (!estado?.nombreFijo || estado.estado === "cerrada") redirect(RUTA_SIN_ACCESO);
   if (estado.estado === "bloqueada" || estado.estado === "requiere_pin") redirect("/desbloquear");
   // Directo a su pantalla (/hoy para el personal): /inicio solo reenviaba allá con una redirección
