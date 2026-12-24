@@ -1,4 +1,4 @@
--- 1299 · La lista de pendientes dice lo mismo que la tarjeta del paciente.
+-- 1302 · La lista de pendientes dice lo mismo que la tarjeta del paciente.
 --
 -- La lista (y su PDF) armaba el texto con menos datos que la tarjeta. Dos cosas le faltaban de la base:
 --   · datos: solo llegaban tres llaves. Lo escrito a mano perdía su nombre («Curación de herida
@@ -126,7 +126,7 @@ begin
                               -- La que espera respuesta; si ninguna espera, la más reciente.
                               order by (s.contestada_en is null) desc, s.desde desc, s.creado_en desc, s.id
                               limit 1),
-               -- Abierto y sin ninguna que espere: la de arriba ya se contestó (1299).
+               -- Abierto y sin ninguna que espere: la de arriba ya se contestó (1302).
                'solicitud_contestada', l.estado = 'abierto'
                  and exists (select from public.pendiente_solicitudes s
                               where s.servicio_id = v_servicio and s.pendiente_id = l.id

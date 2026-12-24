@@ -1,4 +1,4 @@
--- Pruebas de 1299 (Piso: la lista de pendientes dice lo mismo que la tarjeta). Lo que la lista recibe para
+-- Pruebas de 1302 (Piso: la lista de pendientes dice lo mismo que la tarjeta). Lo que la lista recibe para
 -- armar el mismo texto que la tarjeta del paciente (censo + solicitudes + hilos):
 --   1. Los mismos pendientes abiertos y los mismos datos. 2. «solicitud_contestada»: igual que si la tarjeta
 --   ya no tiene solicitud vigente, en cada vuelta de la valoración. 3. Las fases del hilo son las que la app conoce.
@@ -8,7 +8,7 @@ set constraints all immediate;
 set constraints public.datos_propios deferred;
 
 create or replace function pg_temp.u(n text) returns uuid
-language sql immutable as $$ select ('00000000-0000-0000-0000-0000001299' || n)::uuid $$;
+language sql immutable as $$ select ('00000000-0000-0000-0000-0000001302' || n)::uuid $$;
 create or replace function pg_temp.como(n text) returns void
 language sql as $$
   select set_config('request.jwt.claim.sub', pg_temp.u(n)::text, true),
