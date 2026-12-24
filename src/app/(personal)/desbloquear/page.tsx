@@ -39,7 +39,7 @@ async function Contenido({
     typeof parametros.siguiente === "string" ? parametros.siguiente : null,
   );
   const cliente = await clienteServidor();
-  const estado = await estadoDispositivo(cliente).catch(() => null);
+  const estado = await estadoDispositivo(cliente);
   if (!estado || estado.estado === "cerrada") redirect(RUTA_SIN_ACCESO);
   const destino = estado.compartida && siguiente === "/inicio" ? "/hoy" : siguiente;
   if (estado.estado === "vigente") redirect(destino);
