@@ -12,6 +12,7 @@ import {
   esperaQueLlegue,
   cirugiaPorCerrar,
   destinoDePendiente,
+  enEsperaDelHilo,
   ETIQUETA_DECISION,
   ETIQUETA_PENDIENTE,
   PREGUNTA_DE_PENDIENTE,
@@ -321,11 +322,12 @@ export type RolPase = "jefe" | "medico_base" | "residente" | null;
  *   residente deben poder completar pendientes desde el pase. Todo lo pueden hacer.»; la base lo
  *   permite desde 1000) y «Asignar» queda en el detalle.
  * - "diagnostico": el residente lo resuelve corrigiendo el diagnóstico.
+ * - "resolver" con «Ver»: la valoración en espera de su hilo abre qué falta y quién lo tiene.
  * - "resolver": el ciclo del pendiente (imprimir, recabar, capturar, contestar, hecho).
  */
 export function accionDeRenglon(
   x: Pick<PendienteAbierto, "tipo" | "solicitud"> &
-    Partial<Pick<PendienteAbierto, "origen" | "datos">>,
+    Partial<Pick<PendienteAbierto, "origen" | "datos" | "hilo">>,
   rol: RolPase,
   estanciaId: string,
   o: { enPase?: boolean } = {},
@@ -342,6 +344,8 @@ export function accionDeRenglon(
   if (asigna) return { etiqueta: "Asignar", como: "asignar" };
   if (esPendienteDeDiagnostico(x.tipo)) return { etiqueta: "Corregir", como: "diagnostico" };
   if (PREGUNTA_DE_PENDIENTE[x.tipo]) return { etiqueta: "Contestar", como: "resolver" };
+  // La valoración en espera o por decidir no se imprime ni se palomea: se ve qué falta (0462).
+  if (enEsperaDelHilo(x.hilo)) return { etiqueta: "Ver", como: "resolver" };
   const tiempo = tiempoDe(x);
   if (tiempo === "pedir") return { etiqueta: "Imprimir", como: "resolver" };
   if (esperaQueLlegue(x)) return { etiqueta: "Ya llegó", como: "resolver" };

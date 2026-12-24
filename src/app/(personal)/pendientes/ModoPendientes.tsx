@@ -10,6 +10,7 @@ import {
   esperaQueLlegue,
   cierreDe,
   EMBUDO_DE_PENDIENTE,
+  enEsperaDelHilo,
   esPendienteDeDiagnostico,
   PREGUNTA_DE_PENDIENTE,
 } from "@/lib/dominio/censo";
@@ -28,6 +29,7 @@ import {
   dondeEsta,
   elQueSeMuestra,
   haceCuanto,
+  textoDe,
   type LecturaPrioritarios,
 } from "@/lib/dominio/prioritarios";
 import { RUTA_CIERRE, RUTA_RESUMEN_PISO } from "@/lib/navegacion/bloques";
@@ -36,7 +38,6 @@ import { hora } from "../_piso/formato";
 import {
   BotonesPrioritario,
   FranjaPrioritarios,
-  textoDe,
   useAccionesPrioritario,
 } from "../_piso/Prioritarios";
 import { FranjaAsignados } from "../_piso/Asignados";
@@ -135,6 +136,8 @@ function accionDe(t: Tarea): AccionTarea {
   if (esPendienteDeDiagnostico(p.tipo))
     return { texto: "Corregir", icono: "lapiz", href: `/censo?paciente=${e}&pendiente=${p.id}` };
   if (abreMaterial(p)) return { texto: "Elegir material", icono: "clip" };
+  // En espera de su hilo: no se imprime ni se palomea; se ve qué falta.
+  if (enEsperaDelHilo(p.hilo)) return { texto: "Ver", icono: "chevron-derecha" };
   if (p.tiempo === "pedir") return { texto: "Imprimir solicitud", icono: "imprimir" };
   if (esperaQueLlegue(p)) return { texto: "Ya llegó", icono: "cheque" };
   if (p.tiempo === "recabar")

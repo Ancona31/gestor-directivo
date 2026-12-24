@@ -40,6 +40,9 @@
 -- `procedimiento_cie9`, `planeada_cie9` y `realizada_cie9`, y el procedimiento sin complemento sale
 -- con el nombre oficial de su código antes que el de la lista. Las copias lo llevan (marcado «1137»).
 --
+-- 1303 (las listas dicen lo mismo que la tarjeta) también: los pendientes antiguos traen sus datos.
+-- La copia lo lleva (marcado «1303»).
+--
 -- Las copias anteriores llaman a las funciones de una sola consulta que app.censo_filas repite por
 -- dentro (espera de cama, salidas, labs vigentes, valoraciones, metas, estancia
 -- esperada…) en su versión VIGENTE: si alguien cambia una sin la otra, esta prueba falla.
@@ -860,6 +863,7 @@ begin
       select jsonb_agg(jsonb_build_object(
                'pendiente_id', x.id, 'estancia_id', e.id, 'cama', e.cama, 'nombre', pa.nombre_completo,
                'tipo', x.tipo, 'grupo', app.grupo_pendiente(x.tipo), 'descripcion', x.descripcion,
+               'datos', x.datos, -- 1303
                'origen', x.origen, 'del_jefe', x.del_jefe,
                'creado_en', x.creado_en, 'nacio_en', x.nacio_en, 'nacio_de', x.nacio_de,
                'proceso_desde', x.proceso_desde,

@@ -4,11 +4,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Boton, clases, Hoja, Icono, Menu, type NombreIcono } from "@/componentes/ui";
 import { compartir, descargar, puedeCompartir } from "@/componentes/impresion/entrega";
 import { HojaImprimirPDF } from "@/componentes/impresion/HojaImprimirPDF";
-import { abreMaterial, CICLO_DE_SOLICITUD } from "@/lib/dominio/censo";
+import { abreMaterial, CICLO_DE_SOLICITUD, pasoDe } from "@/lib/dominio/censo";
 import {
   lugarDelPaciente,
   textoPedido,
-  tiempoDelPedido,
   type FiltroDeHoy,
   type PedidoDeHoy,
 } from "@/lib/dominio/pendientes-de-hoy";
@@ -162,7 +161,7 @@ function HojaSolicitudes({
             p.estado === "abierto" &&
             !piso.oculto(p.id) &&
             CICLO_DE_SOLICITUD[p.tipo] &&
-            tiempoDelPedido(p, v.zona)?.paso === "pedir" &&
+            pasoDe(p) === "pedir" &&
             v.delCenso.has(p.id),
         )
         .map((p) => ({ p, vigente: v.delCenso.get(p.id)! })),

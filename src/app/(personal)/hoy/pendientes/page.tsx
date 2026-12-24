@@ -52,7 +52,7 @@ async function Contenido({ searchParams }: Pick<PageProps<"/hoy/pendientes">, "s
 async function leerAntiguos(): Promise<PendientesAntiguos | null> {
   try {
     const { cliente } = await capturaDeLaPeticion();
-    return armarAntiguos(await leerPendientesAntiguos(cliente));
+    return armarAntiguos(await leerPendientesAntiguos(cliente, { conHilos: true }));
   } catch (e) {
     unstable_rethrow(e);
     return null;

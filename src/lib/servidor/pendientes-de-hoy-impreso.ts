@@ -1,6 +1,6 @@
 import { createElement } from "react";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
-import { leerPendientesDeHoy } from "@/lib/datos/pendientes-de-hoy";
+import { leerPendientesParaImprimir } from "@/lib/datos/pendientes-de-hoy";
 import { armarPendientesDeHoy, diaLargo, type FiltroDeHoy } from "@/lib/dominio/pendientes-de-hoy";
 import { PlantillaPendientesDeHoy } from "@/lib/pdf/plantillas/pendientes-de-hoy";
 import { renderizarPDF } from "@/lib/pdf/renderizar";
@@ -19,7 +19,7 @@ export async function generarPendientesDeHoyImpreso(
   ahora = new Date(),
 ): Promise<{ pdf: Buffer; archivo: string }> {
   const [lectura, unidades] = await Promise.all([
-    leerPendientesDeHoy(cliente).catch(() => {
+    leerPendientesParaImprimir(cliente, ahora).catch(() => {
       throw new ErrorImpreso(500, "No se pudieron leer los pendientes. Vuelve a intentarlo.");
     }),
     // La RLS (unidades_leer) solo deja ver la unidad de la sesión.
