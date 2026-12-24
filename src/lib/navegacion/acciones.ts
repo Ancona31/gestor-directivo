@@ -61,6 +61,15 @@ export function fallaDeAccionCallada(error: unknown): null {
 }
 
 /**
+ * `.catch(sinConexionCallada)` al leer la huella del en vivo: undefined es «no llegó la respuesta»,
+ * distinto de null, «el servidor contestó y no la tiene».
+ */
+export function sinConexionCallada(error: unknown): undefined {
+  atenderVersion(error);
+  return undefined;
+}
+
+/**
  * Para quien ya muestra su propio mensaje de error con el valor de respaldo
  * (`.catch(siFallaLaAccion(() => ({ ok: false, error: "No hubo conexión." })))`): el cliente
  * desactualizado se atiende y no se repite el aviso genérico.

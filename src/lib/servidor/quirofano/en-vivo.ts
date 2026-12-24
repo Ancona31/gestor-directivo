@@ -1,7 +1,12 @@
 "use server";
 
 import { clienteServidor } from "@/lib/datos/servidor";
-import { leerCanalQuirofano, leerVersionQuirofano } from "@/lib/datos/quirofano/en-vivo";
+import {
+  leerCanalQuirofano,
+  leerPacientesEnQuirofano,
+  leerVersionQuirofano,
+} from "@/lib/datos/quirofano/en-vivo";
+import type { PacienteEnQuirofano } from "@/lib/en-vivo/filtro-quirofano";
 import type { CanalEnVivo } from "@/lib/en-vivo/tipos";
 
 /**
@@ -13,6 +18,8 @@ import type { CanalEnVivo } from "@/lib/en-vivo/tipos";
  *  - `versionQuirofanoAccion`: la huella de lo que se ve entre dos fechas (`app.quirofano_version`,
  *    a lo más 62 días). La pantalla la compara al suscribirse, al volver a la pestaña y, sin canal,
  *    en el sondeo de respaldo.
+ *  - `pacientesEnQuirofanoAccion`: de los internamientos que cambiaron en Piso, cuáles pueden salir en
+ *    una pantalla de Quirófano (la RLS decide cuáles se ven).
  *
  * La unidad nunca viene del cliente. Ninguna escribe nada. Aquí solo se toma el cliente de la
  * sesión; la llamada vive en `src/lib/datos/quirofano/en-vivo.ts`.
@@ -28,6 +35,16 @@ export async function canalQuirofanoAccion(): Promise<CanalEnVivo | null> {
 export async function versionQuirofanoAccion(desde: string, hasta: string): Promise<string | null> {
   try {
     return await leerVersionQuirofano(await clienteServidor(), desde, hasta);
+  } catch {
+    return null;
+  }
+}
+
+export async function pacientesEnQuirofanoAccion(
+  estancias: string[],
+): Promise<PacienteEnQuirofano[] | null> {
+  try {
+    return await leerPacientesEnQuirofano(await clienteServidor(), estancias);
   } catch {
     return null;
   }

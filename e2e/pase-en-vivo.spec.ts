@@ -9,6 +9,7 @@ import {
   type Locator,
   type Page,
 } from "@playwright/test";
+import { oirAvisos } from "./apoyo/avisos-del-canal";
 import { nssFicticio } from "./apoyo/censo";
 import { esperarHidratacion } from "./apoyo/reposo";
 import {
@@ -280,4 +281,101 @@ test("sin canal en vivo: lo dice discreto y se pone al día con el sondeo de res
   expect(await sinRecargar(page)).toBe(true);
   expect(errores).toEqual([]);
   await ctx.close();
+});
+
+/**
+ * Cuenta cuántas veces la pestaña vuelve a leer la pantalla (`router.refresh`), aparte de la lectura
+ * que ya trae la acción que guarda.
+ */
+function contar(page: Page) {
+  const n = { relecturas: 0 };
+  page.on("request", (r) => {
+    const h = r.headers();
+    if (r.method() === "GET" && h["rsc"] && !h["next-router-prefetch"] && !h["purpose"])
+      if (new URL(r.url()).pathname === "/hoy/pase") n.relecturas += 1;
+  });
+  return n;
+}
+
+/** El jefe agrega un pendiente desde su pase. */
+async function agregarEnElPase(page: Page, texto: string) {
+  await page.locator("body").press("p");
+  const dialogo = page.getByRole("dialog", { name: "Agregar pendiente" });
+  await expect(dialogo).toBeVisible();
+  await dialogo.getByRole("textbox", { name: "Pendiente" }).fill(texto);
+  await dialogo.getByRole("button", { name: "Agregar", exact: true }).click();
+  await expect(dialogo).toBeHidden({ timeout: 15_000 });
+}
+
+test("quien guarda lee la pantalla una sola vez: su propio aviso no la vuelve a leer", async ({
+  browser,
+}) => {
+  const e = await escenario();
+  const [, b] = e.pacientes;
+  const ctxJ = await contexto(browser, false);
+  const ctxR = await contexto(browser, true);
+  const jefe = await entrarJefe(ctxJ, e.j);
+  const res = await entrarPersona(ctxR, e.j, e.j.residente);
+  const idDe = (nombre: string) =>
+    psql(
+      `select id from public.personal where servicio_id = '${e.j.servicioId}' and nombre_completo = '${nombre}'`,
+    );
+  const nJefe = contar(jefe);
+  const nRes = contar(res);
+  const avisosJefe = oirAvisos(jefe);
+  const avisosRes = oirAvisos(res);
+  /** El aviso de lo que guardó esa persona, de ese paciente, en el tema del servicio. */
+  const suyo = (nombre: string) =>
+    expect.objectContaining({
+      tema: `en-vivo:${e.j.servicioId}`,
+      por: idDe(nombre),
+      estancia: b.estanciaId,
+    });
+  await abrirPase(jefe, b.estanciaId);
+  await abrirPase(res, b.estanciaId);
+  // La comparación de la entrada termina antes de empezar a contar.
+  await jefe.waitForTimeout(3_000);
+  nJefe.relecturas = nRes.relecturas = avisosJefe.length = 0;
+
+  // El jefe guarda: le llega su propio aviso y aun así no relee; el residente, con una lectura.
+  await agregarEnElPase(jefe, "Revisar herida con el jefe");
+  await expect(tarjetaActual(jefe)).toContainText("Revisar herida con el jefe", EN_VIVO);
+  await expect(tarjetaActual(res)).toContainText("Revisar herida con el jefe", EN_VIVO);
+  await expect(() => expect(avisosJefe).toContainEqual(suyo(e.j.jefe))).toPass(EN_VIVO);
+  await jefe.waitForTimeout(3_000);
+  expect(nJefe.relecturas).toBe(0);
+  expect(nRes.relecturas).toBeGreaterThan(0);
+
+  // Y al revés.
+  nRes.relecturas = avisosRes.length = 0;
+  await tocar(renglon(res, "Curación"), true);
+  await expect(renglon(res, "Curación")).toHaveCount(0, { timeout: 10_000 });
+  await expect(renglon(jefe, "Curación")).toHaveCount(0, EN_VIVO);
+  await expect(() => expect(avisosRes).toContainEqual(suyo(e.j.residente))).toPass(EN_VIVO);
+  await res.waitForTimeout(3_000);
+  expect(nRes.relecturas).toBe(0);
+  await ctxJ.close();
+  await ctxR.close();
+});
+
+test("la misma persona en dos equipos: lo que guarda en uno le aparece en el otro", async ({
+  browser,
+}) => {
+  const e = await escenario();
+  const [, b] = e.pacientes;
+  const ctx1 = await contexto(browser, false);
+  const ctx2 = await contexto(browser, false);
+  const uno = await entrarJefe(ctx1, e.j);
+  const dos = await entrarJefe(ctx2, e.j);
+  await abrirPase(uno, b.estanciaId);
+  await abrirPase(dos, b.estanciaId);
+  await agregarEnElPase(uno, "Pedir placa de control");
+  await expect(tarjetaActual(dos)).toContainText("Pedir placa de control", EN_VIVO);
+  // Y de vuelta: el segundo guarda, el primero (recién usado) también se entera.
+  await agregarEnElPase(dos, "Avisar a trabajo social");
+  await expect(tarjetaActual(uno)).toContainText("Avisar a trabajo social", EN_VIVO);
+  expect(await sinRecargar(uno)).toBe(true);
+  expect(await sinRecargar(dos)).toBe(true);
+  await ctx1.close();
+  await ctx2.close();
 });

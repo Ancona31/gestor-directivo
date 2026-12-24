@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
-import { inicioDeMes } from "@/lib/dominio/quirofano/dia";
+import { inicioDeMes, rangoDeMiServicio, sumarDias } from "@/lib/dominio/quirofano/dia";
 import type { AvisosMs, CargaMiServicio } from "@/lib/datos/quirofano/mi-servicio/carga";
 import type {
   ColaMs,
@@ -15,14 +15,17 @@ import {
   transporteSoloSondeo,
   type TransporteQuirofano,
 } from "@/lib/en-vivo/conexion";
-import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
-import { canalQuirofanoAccion } from "@/lib/servidor/quirofano/en-vivo";
+import { crearPuestaAlDia } from "@/lib/en-vivo/al-dia";
+import { esPropioDeQuirofano } from "@/lib/en-vivo/propio";
+import { vigilarToques } from "@/lib/en-vivo/toques";
+import { fallaDeAccionCallada, sinConexionCallada } from "@/lib/navegacion/acciones";
+import { ocupacionesEnCurso } from "@/lib/navegacion/momento-seguro";
+import { canalQuirofanoAccion, versionQuirofanoAccion } from "@/lib/servidor/quirofano/en-vivo";
 import {
-  leerAvisosMsAccion,
-  leerColaMiServicioAccion,
   leerMiServicioMesAccion,
   leerMiServicioSemanaAccion,
   leerOcupacionMesMsAccion,
+  releerMiServicioAccion,
 } from "@/lib/servidor/quirofano/mi-servicio/acciones";
 
 function transporteDeSiempre(): TransporteQuirofano {
@@ -38,9 +41,10 @@ const masNueva = (a: LecturaMiServicio | null, b: LecturaMiServicio | null) =>
  * Los datos que ve el teléfono: la semana que se mira (la de la página o la que se pidió con las
  * flechas), la cola y el mes. Tras escribir, y cuando otro cambia algo de la unidad (tema
  * `quirofano:<unidad>`) o la pestaña vuelve a verse, se vuelven a leer la semana, la cola y los pendientes (lo
- * más nuevo gana). Sin efectos que copien la carga en el estado: se deriva al pintar.
+ * más nuevo gana). Lo que guardó quien mira (`yo`) ya se leyó al terminar: su aviso compara la huella
+ * y solo relee si cambió algo más. Sin efectos que copien la carga en el estado: se deriva al pintar.
  */
-export function useDatosMs(carga: CargaMiServicio) {
+export function useDatosMs(carga: CargaMiServicio, yo: string | null = null) {
   const inicial = carga.lectura;
   const [lunes, setLunes] = useState<string | null>(inicial?.lunes ?? null);
   const [propia, setPropia] = useState<LecturaMiServicio | null>(null);
@@ -51,6 +55,11 @@ export function useDatosMs(carga: CargaMiServicio) {
   const [cargando, iniciar] = useTransition();
   const pedida = useRef(lunes);
   const programa = !!inicial?.puedeProgramar;
+  /** La semana y la huella de TODO lo que se ve (semana, cola y pendientes); null si no se sabe. */
+  const leida = useRef<{ lunes: string; desde: string; hasta: string; huella: string } | null>(
+    null,
+  );
+  const alDiaRef = useRef<ReturnType<typeof crearPuestaAlDia> | null>(null);
 
   // Una carga nueva del servidor (refresco) manda sobre la cola leída antes.
   if (carga !== cargaVista) {
@@ -64,8 +73,20 @@ export function useDatosMs(carga: CargaMiServicio) {
   const lectura = masNueva(deLaCarga, deLaLectura) ?? propia ?? inicial;
   const cola = colaPropia ?? carga.cola;
 
+  // La carga del servidor trae su huella, con el rango de su vista.
+  useEffect(() => {
+    const l = carga.lectura?.lunes;
+    leida.current =
+      l && carga.huella && l === pedida.current
+        ? { lunes: l, huella: carga.huella, ...rangoDeMiServicio(carga.vista, carga.dia) }
+        : null;
+    alDiaRef.current?.pintadaNueva();
+  }, [carga]);
+
   const leerSemana = useCallback((l: string) => {
     pedida.current = l;
+    // Solo se lee la semana: la cola y los pendientes siguen siendo de antes.
+    leida.current = null;
     setLunes(l);
     iniciar(async () => {
       const r = await leerMiServicioSemanaAccion({ lunes: l }).catch(fallaDeAccionCallada);
@@ -89,37 +110,62 @@ export function useDatosMs(carga: CargaMiServicio) {
   /** Vuelve a leer la semana que se ve y la cola (después de escribir o de un aviso). */
   const recargar = useCallback(async () => {
     const l = pedida.current;
-    const [r, c, a] = await Promise.all([
-      l ? leerMiServicioSemanaAccion({ lunes: l }).catch(fallaDeAccionCallada) : null,
-      leerColaMiServicioAccion().catch(fallaDeAccionCallada),
-      leerAvisosMsAccion(programa).catch(fallaDeAccionCallada),
-    ]);
-    if (r && pedida.current === l) setPropia(r);
-    if (c) setColaPropia(c);
-    if (a) setAvisos(a);
+    const d = await releerMiServicioAccion({ lunes: l, programa }).catch(fallaDeAccionCallada);
+    if (!d) return;
+    if (d.semana && pedida.current === l) setPropia(d.semana);
+    if (d.cola) setColaPropia(d.cola);
+    if (d.avisos) setAvisos(d.avisos);
+    const completa = d.semana && d.cola && d.avisos && pedida.current === l;
+    leida.current =
+      completa && l && d.huella
+        ? { lunes: l, huella: d.huella, desde: l, hasta: sumarDias(l, 6) }
+        : null;
+    alDiaRef.current?.pintadaNueva();
   }, [programa]);
 
   // Tiempo real: un aviso de la unidad (o volver a la pestaña) pide datos frescos, juntos.
   useEffect(() => {
-    let espera: number | undefined;
-    const pronto = () => {
-      window.clearTimeout(espera);
-      espera = window.setTimeout(() => void recargar(), 350);
-    };
+    const toques = vigilarToques();
+    const alDia = crearPuestaAlDia({
+      visible: () => document.visibilityState === "visible",
+      // Los datos llegan sin mover lo que se escribe ni cerrar una hoja: no espera.
+      seguro: () => true,
+      guardando: () => ocupacionesEnCurso().envio > 0,
+      pudoSerAqui: toques.recientes,
+      pintada: () => (leida.current?.lunes === pedida.current ? leida.current.huella : null),
+      leerHuella: async () => {
+        const l = pedida.current;
+        if (!l) return null;
+        const r = leida.current?.lunes === l ? leida.current : { desde: l, hasta: sumarDias(l, 6) };
+        return versionQuirofanoAccion(r.desde, r.hasta).catch(sinConexionCallada);
+      },
+      aplicar: () => void recargar().finally(() => alDia.refrescoTermino()),
+      calma: 350,
+    });
+    alDiaRef.current = alDia;
     const quitar = suscribirQuirofano(
-      { alAviso: pronto, alEstado: () => undefined },
+      {
+        alAviso: (a) => {
+          const l = pedida.current;
+          alDia.aviso(null, !!l && esPropioDeQuirofano(a, yo, l, sumarDias(l, 6)));
+        },
+        alEstado: alDia.estado,
+      },
       transporteDeSiempre,
     );
+    // Al volver se relee siempre: «sin cierre» también cambia con la hora.
     const alVolver = () => {
-      if (document.visibilityState === "visible") pronto();
+      if (document.visibilityState === "visible") alDia.aviso(null);
     };
     document.addEventListener("visibilitychange", alVolver);
     return () => {
-      window.clearTimeout(espera);
+      toques.quitar();
       quitar();
+      alDia.cancelar();
+      alDiaRef.current = null;
       document.removeEventListener("visibilitychange", alVolver);
     };
-  }, [recargar]);
+  }, [recargar, yo]);
 
   const avisos: AvisosMs = avisosPropios ?? carga;
   return { lectura, cola, avisos, lunes, irASemana, recargar, cargando, error };
