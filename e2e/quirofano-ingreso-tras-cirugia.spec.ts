@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { colisiones } from "./apoyo/colisiones";
+import { perderLaSiguienteRespuesta } from "./apoyo/red";
 import {
   crearEnlacePersona,
   haySupabase,
@@ -362,4 +363,34 @@ test("solicitud externa: pregunta el lado si el diagnóstico lo admite", async (
   await dx.getByRole("button", { name: "Cambiar" }).click();
   await buscar("estenosis espinal", "M48.0");
   await expect(lado).toHaveCount(0);
+});
+
+test("se pierde la respuesta al cambiar a dónde va o al anular: no dice que no se guardó", async ({
+  page,
+}) => {
+  const e = await sembrar();
+  const { cirugia } = externa(e, { modalidad: "ambulatoria" });
+  await comoJefe(page, e);
+  await contestar(page, cirugia);
+  await guardar(page);
+  await expect(destino(page)).toHaveAttribute("data-destino-registrado", "casa", {
+    timeout: 20_000,
+  });
+  // El cambio sí quedó en la base, aunque su respuesta no volvió.
+  const cambio = await perderLaSiguienteRespuesta(page, cirugia);
+  await page.getByRole("button", { name: "Se quedó internado" }).click();
+  await cambio.ocurrio;
+  expect(estancia(cirugia)).toMatch(UUID);
+  await expect(destino(page).getByRole("alert")).toContainText("No sabemos si se guardó");
+  await page.reload();
+  await expect(destino(page)).toHaveAttribute("data-destino-registrado", "creado");
+
+  await page.locator("[data-anular-cierre]").click();
+  const hoja = page.getByRole("dialog");
+  await hoja.getByRole("button", { name: "Paciente equivocado" }).click();
+  const anulado = await perderLaSiguienteRespuesta(page, cirugia);
+  await hoja.locator("[data-confirmar-anular]").click();
+  await anulado.ocurrio;
+  expect(psql(`select estado from public.cirugias where id = '${cirugia}'`)).toBe("programada");
+  await expect(hoja.getByRole("alert")).toContainText("No sabemos si se guardó");
 });

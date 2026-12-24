@@ -16,6 +16,7 @@ import { Desplazable } from "@/componentes/quirofano/Desplazable";
 import { PalabrasEnteras } from "@/componentes/quirofano/PalabrasEnteras";
 import { PildoraMaterial, SangreCorta } from "@/componentes/quirofano/Piezas";
 import "@/componentes/quirofano/quirofano.css";
+import { PieCerradas, recordarLugar, restaurarLugar, useCerradas, type Lugar } from "./cerradas";
 import "./solicitudes.css";
 import type { ArchivoDeSolicitud } from "@/lib/datos/quirofano/solicitud-externa";
 import {
@@ -50,6 +51,7 @@ import {
   type GrupoPatologia,
   type Orden,
   type SolicitudServicio,
+  type TramoConcentrado,
 } from "@/lib/dominio/quirofano/concentrado";
 import { fechaCorta, fechaDiaMes, mayuscula } from "@/lib/dominio/quirofano/dia";
 import { NOMBRE_INCAPACIDAD } from "@/lib/dominio/quirofano/incapacidad";
@@ -78,7 +80,8 @@ import {
 } from "@/lib/servidor/quirofano/solicitud-externa";
 
 export interface PropsConcentrado {
-  solicitudes: SolicitudServicio[];
+  /** Las abiertas y las cerradas de los últimos 3 meses. */
+  inicial: TramoConcentrado;
   /** Hoy en la unidad («AAAA-MM-DD»). */
   hoy: string;
   /** Zona de la unidad (para las horas). */
@@ -162,21 +165,15 @@ const CONTEOS = [
 ] as const;
 
 /**
- * «Solicitudes de cirugía» (E4D): el concentrado de TODAS las solicitudes de consulta externa del
- * servicio para el jefe y su suplente. En la computadora, una tabla que se desplaza por dentro con
+ * «Solicitudes de cirugía» (E4D): el concentrado de las solicitudes de consulta externa del
+ * servicio para el jefe y su suplente: las abiertas siempre; las cerradas, de los últimos 3 meses y
+ * «Ver más» (el buscador encuentra también las anteriores). En la computadora, una tabla que se desplaza por dentro con
  * el encabezado y la columna Paciente fijos; en el teléfono, tarjetas a toda la página (no se
  * desplaza dentro de un recuadro), los conteos que filtran al tocarlos y lo demás en una hoja.
  * Detalle al tocar (panel a la derecha; hoja desde abajo en el teléfono) con «Programar» o
  * «Reprogramar» (abre el tablero con la cirugía tomada), «Ver en el tablero» y «Quitar de la cola».
  */
-export function Concentrado({
-  solicitudes,
-  hoy,
-  zona,
-  umbralEspera,
-  vigencias,
-  yo,
-}: PropsConcentrado) {
+export function Concentrado({ inicial, hoy, zona, umbralEspera, vigencias, yo }: PropsConcentrado) {
   useBarrasAlDesplazar();
   const [f, setF] = useState<Filtros>(FILTROS_VACIOS);
   const [orden, setOrden] = useState<Orden>(ORDEN_INICIAL);
@@ -185,6 +182,14 @@ export function Concentrado({
   const [hojaFiltros, setHojaFiltros] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
   const cambiar = (c: Partial<Filtros>) => setF((x) => ({ ...x, ...c }));
+  const cerradas = useCerradas(inicial, f.q);
+  const solicitudes = cerradas.universo;
+  const caja = useRef<HTMLDivElement>(null);
+  const lugar = useRef<Lugar | null>(null);
+  useLayoutEffect(() => {
+    restaurarLugar(caja.current, lugar.current);
+    lugar.current = null;
+  }, [cerradas.meses]);
 
   const catalogo = useMemo(() => catalogoPatologias(solicitudes), [solicitudes]);
   const lista = useMemo(
@@ -209,7 +214,7 @@ export function Concentrado({
     () => solicitudes.filter((s) => pasaFiltros(s, f, hoy, { medico: true })).length,
     [solicitudes, f, hoy],
   );
-  const r = resumen(solicitudes, f.medico, umbralEspera);
+  const r = resumen(cerradas.cargadas, f.medico, umbralEspera);
   const nActivos = filtrosActivos(f);
   const seleccion = abierta ? (solicitudes.find((s) => s.cirugiaId === abierta) ?? null) : null;
   const limpiar = () => {
@@ -436,12 +441,13 @@ export function Concentrado({
               ) : null}
               <span className="cs-gap" />
               <span className="cs-lbl" data-cuenta="">
-                {lista.length} de {solicitudes.length}
+                {lista.length} de {cerradas.total}
               </span>
             </div>
           </div>
           <div className="cs-marco">
             <Desplazable
+              ref={caja}
               llenar
               claseInterior="cs-scr"
               aria-label="Solicitudes de cirugía del servicio"
@@ -455,6 +461,7 @@ export function Concentrado({
                 abierta={abierta}
                 alAbrir={setAbierta}
                 alLimpiar={limpiar}
+                buscando={cerradas.buscando}
               />
               <div className="cs-tarjetas" data-tarjetas="">
                 {lista.length ? (
@@ -469,10 +476,18 @@ export function Concentrado({
                     />
                   ))
                 ) : (
-                  <Vacio alLimpiar={limpiar} />
+                  <Vacio alLimpiar={limpiar} buscando={cerradas.buscando} />
                 )}
               </div>
             </Desplazable>
+            <PieCerradas
+              c={cerradas}
+              alVerMas={() =>
+                cerradas.verMas(() => {
+                  lugar.current = recordarLugar(caja.current);
+                })
+              }
+            />
           </div>
         </div>
       </Pantalla>
@@ -535,6 +550,11 @@ export function Concentrado({
             <div className="cs-chips" role="group" aria-label="Médico de base">
               {chipsHtml}
             </div>
+            {cerradas.anteriores && !cerradas.tambienAntes ? (
+              <p className="cs-nota cs-nota-conteo">
+                Cuentan las cerradas de los últimos {cerradas.meses} meses.
+              </p>
+            ) : null}
           </div>
           <div>
             <h3>Patología</h3>
@@ -942,7 +962,8 @@ function Material({ s }: { s: SolicitudServicio }) {
   );
 }
 
-function Vacio({ alLimpiar }: { alLimpiar: () => void }) {
+function Vacio({ alLimpiar, buscando }: { alLimpiar: () => void; buscando: boolean }) {
+  if (buscando) return <div className="cs-vacio">Buscando…</div>;
   return (
     <div className="cs-vacio" data-vacio="">
       Ninguna solicitud con estos filtros.
@@ -962,6 +983,7 @@ function Tabla({
   abierta,
   alAbrir,
   alLimpiar,
+  buscando,
 }: {
   lista: SolicitudServicio[];
   hoy: string;
@@ -971,6 +993,7 @@ function Tabla({
   abierta: string | null;
   alAbrir: (id: string) => void;
   alLimpiar: () => void;
+  buscando: boolean;
 }) {
   const flecha = (c: "espera" | "incapacidad") =>
     orden.clave === c ? (
@@ -1085,7 +1108,7 @@ function Tabla({
         ) : (
           <tr>
             <td colSpan={9} style={{ position: "static" }}>
-              <Vacio alLimpiar={alLimpiar} />
+              <Vacio alLimpiar={alLimpiar} buscando={buscando} />
             </td>
           </tr>
         )}
