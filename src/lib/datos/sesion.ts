@@ -4,12 +4,29 @@ import type { ClienteSupabase } from "./cookies";
 export type SesionDispositivo = Database["public"]["Tables"]["sesiones_dispositivo"]["Row"];
 
 /**
+ * Quién dice ser la petición (los datos firmados de su sesión), o null si no trae sesión o la que
+ * trae ya no sirve. «No pude leerla» NO es «no hay sesión»: si el servicio de cuentas no contestó
+ * (sin red, saturado, tronó), lanza, para que quien llama no confunda una falla con alguien sin
+ * acceso.
+ */
+async function identidadDe(cliente: ClienteSupabase) {
+  const { data, error } = await cliente.auth.getClaims();
+  if (error && !sesionInservible(error.status))
+    throw new Error(`No se pudo leer la sesión: ${error.message}`);
+  return data?.claims?.sub ? data.claims : null;
+}
+
+/** Rechazo definitivo (vencida, revocada, mal firmada); una espera o un choque no lo es. */
+function sesionInservible(estado: number | undefined): boolean {
+  return estado !== undefined && estado >= 400 && estado < 500 && ![408, 409, 429].includes(estado);
+}
+
+/**
  * Sesión de dispositivo vigente de quien llama (app.sesion(): existe, no está revocada y su
  * servicio está activo), o null. Es la misma comprobación en la que se apoya la RLS.
  */
 export async function sesionVigente(cliente: ClienteSupabase): Promise<SesionDispositivo | null> {
-  const { data: claims } = await cliente.auth.getClaims();
-  if (!claims?.claims?.sub) return null;
+  if (!(await identidadDe(cliente))) return null;
   const { data, error } = await cliente.schema("app").rpc("sesion");
   if (error) throw new Error(`No se pudo leer la sesión de dispositivo: ${error.message}`);
   // Una función que devuelve una fila compuesta nula llega como null o con todo en null.
@@ -31,8 +48,8 @@ export interface JefeVigente {
  * null. Es la misma comprobación de app.es_jefe() en la que se apoya la RLS.
  */
 export async function jefeVigente(cliente: ClienteSupabase): Promise<JefeVigente | null> {
-  const { data: claims } = await cliente.auth.getClaims();
-  if (!claims?.claims?.sub || claims.claims.is_anonymous) return null;
+  const identidad = await identidadDe(cliente);
+  if (!identidad || identidad.is_anonymous) return null;
   const { data, error } = await cliente.schema("app").rpc("jefe");
   if (error) throw new Error(`No se pudo leer la cuenta del jefe: ${error.message}`);
   if (!data?.id) return null;
@@ -66,17 +83,17 @@ export interface EstadoDispositivo {
 }
 
 /**
- * Estado del dispositivo (marca actividad si está vigente). null si quien llama no tiene sesión
- * de dispositivo (sin sesión o cuenta del jefe). `marcar: false` solo lee (0216): lo que el
- * navegador pide por su cuenta (precargas, la lectura de estado) no es uso y no rejuvenece la
- * sesión.
+ * Estado del dispositivo. null si quien llama no tiene sesión de dispositivo (sin sesión o cuenta
+ * del jefe). Por omisión solo lee: únicamente el uso real de la persona cuenta como actividad
+ * (0216), y eso lo dicen dos lugares, con `marcar: true`: abrir una pantalla (el proxy, en la carga
+ * de la página) y el latido tras un toque, una tecla o un desplazamiento (POST /api/actividad).
  */
 export async function estadoDispositivo(
   cliente: ClienteSupabase,
-  { marcar = true }: { marcar?: boolean } = {},
+  { marcar = false }: { marcar?: boolean } = {},
 ): Promise<EstadoDispositivo | null> {
-  const { data: claims } = await cliente.auth.getClaims();
-  if (!claims?.claims?.sub || !claims.claims.is_anonymous) return null;
+  const identidad = await identidadDe(cliente);
+  if (!identidad?.is_anonymous) return null;
   const { data, error } = await cliente
     .schema("app")
     .rpc("fn_estado_sesion", marcar ? {} : { p_marcar: false });
@@ -116,8 +133,8 @@ export interface EstadoCuenta {
 }
 
 export async function estadoCuenta(cliente: ClienteSupabase): Promise<EstadoCuenta | null> {
-  const { data: claims } = await cliente.auth.getClaims();
-  if (!claims?.claims?.sub || claims.claims.is_anonymous) return null;
+  const identidad = await identidadDe(cliente);
+  if (!identidad || identidad.is_anonymous) return null;
   const { data, error } = await cliente.schema("app").rpc("fn_estado_cuenta");
   if (error) throw new Error(`No se pudo leer la cuenta: ${error.message}`);
   const fila = data?.[0];
@@ -153,8 +170,8 @@ export async function usoSegundoFactor(
   cliente: ClienteSupabase,
   { renovar = false }: { renovar?: boolean } = {},
 ): Promise<UsoSegundoFactor | null> {
-  const { data: claims } = await cliente.auth.getClaims();
-  if (!claims?.claims?.sub || claims.claims.is_anonymous) return null;
+  const identidad = await identidadDe(cliente);
+  if (!identidad || identidad.is_anonymous) return null;
   const { data, error } = await cliente
     .schema("app")
     .rpc("fn_segundo_factor_uso", { p_renovar: renovar });

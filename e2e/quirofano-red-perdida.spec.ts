@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { perderLaSiguienteRespuesta } from "./apoyo/red";
 import { haceDias, llenarSolicitud } from "./apoyo/solicitud-externa";
 import { elegirCon } from "./apoyo/recorte-quirofano";
+import { esperarHidratacion } from "./apoyo/reposo";
 import {
   crearEnlacePersona,
   dispositivoDe,
@@ -208,7 +209,8 @@ test("festivos: respuesta perdida y sin red no tumban la pantalla ni borran lo e
   await expect(page).toHaveURL(/\/servicios\?primera=1$/, { timeout: 30_000 });
   await page.goto("/quirofano/configuracion/festivos?anio=2027");
   const nuevo = page.getByRole("group", { name: "Agregar festivo" });
-  await expect(nuevo).toBeVisible();
+  // Lo escrito antes de hidratar se pierde: la fecha volvía a la de la pantalla.
+  await esperarHidratacion(nuevo.getByLabel("Fecha del festivo"));
   await nuevo.getByLabel("Fecha del festivo").fill("2027-01-06");
   await nuevo.getByLabel("Nombre del festivo").fill("Fumigación de prueba");
   const perdida = await perderLaSiguienteRespuesta(page, "Fumigación de prueba");
@@ -216,6 +218,7 @@ test("festivos: respuesta perdida y sin red no tumban la pantalla ni borran lo e
   await perdida.ocurrio;
   await expect(page.getByText("No sabemos si se guardó").first()).toBeVisible();
   await expect(nuevo.getByLabel("Nombre del festivo")).toHaveValue("Fumigación de prueba");
+  await expect(nuevo.getByLabel("Fecha del festivo")).toHaveValue("2027-01-06");
   // Los interruptores, sin red.
   const madres = page.locator('[data-festivo="2027-05-10"]');
   await expect(madres.getByRole("switch")).toBeEnabled();

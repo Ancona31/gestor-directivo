@@ -14,7 +14,8 @@ import { sesionDeCaptura, type SesionDeCaptura } from "./sesion";
  *
  *  - sin sesión (o revocada) → /sin-acceso; dispositivo bloqueado (0080) → /desbloquear;
  *  - dispositivo de otro ámbito (quirófano, kiosko, pantalla) → a lo suyo;
- *  - personal sin nombre elegido → /elige-nombre.
+ *  - personal sin nombre elegido → /elige-nombre;
+ *  - no se pudo leer la sesión → lanza: la pantalla de error, con «Reintentar».
  */
 export async function exigirCaptura(): Promise<{
   cliente: Awaited<ReturnType<typeof clienteServidor>>;
@@ -22,9 +23,9 @@ export async function exigirCaptura(): Promise<{
 }> {
   await connection();
   const cliente = await clienteServidor();
-  const captura = await sesionDeCaptura(cliente).catch(() => null);
+  const captura = await sesionDeCaptura(cliente);
   if (!captura) {
-    const sesion = await sesionVigente(cliente).catch(() => null);
+    const sesion = await sesionVigente(cliente);
     if (sesion) redirect(destinoTrasCanje(sesion.ambito, sesion.personal_declarado_id));
     return fueraSinSesion(cliente);
   }
