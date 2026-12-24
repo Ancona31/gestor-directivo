@@ -30,7 +30,7 @@ export interface OpcionesPaciente {
   /** Operado hace 2 h (cirugía realizada ligada a la estancia), con su sangrado. */
   operado?: { sangradoMl: number; procedimiento?: string };
   /** Pendientes rápidos abiertos. */
-  pendientes?: ("rx_control" | "curacion")[];
+  pendientes?: ("rx_control" | "rx_lesion" | "curacion")[];
   /** Quién lo ingresa (nombre del personal); por omisión, el residente de la prueba. */
   quien?: string;
   /** Vía "de otro servicio" (0151): su cama es la de ese servicio (o ninguna). */

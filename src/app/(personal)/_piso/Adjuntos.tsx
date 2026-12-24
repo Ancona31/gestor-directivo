@@ -36,6 +36,7 @@ import {
 import { usePiso } from "./contexto";
 import { useVersionEnVivo } from "./EnVivo";
 import { useParteDeFicha } from "./LecturaDeFicha";
+import { MiniaturaDeLista } from "./MiniaturaDeLista";
 import { fechaCorta } from "./piezas";
 import { subirConProgreso, SubidaInterrumpida } from "./subida";
 
@@ -159,8 +160,7 @@ export function SeccionAdjuntos({ p }: { p: PacienteDelCenso }) {
           adjuntos.map((a) => (
             <FilaLista
               key={a.id}
-              icono={a.tipo === "estudio" ? "radiografia" : "documento"}
-              colorIcono={a.anulado_en ? "gris" : a.tipo === "estudio" ? "azul" : "naranja"}
+              inicio={<MiniaturaDeLista adjunto={a} />}
               titulo={
                 <span className={a.anulado_en ? "text-texto-secundario line-through" : undefined}>
                   {textoAdjunto(a)}

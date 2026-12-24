@@ -8,6 +8,7 @@ import type { EvolucionDeFotos } from "@/lib/dominio/evolucion-fotos";
 import type { ResumenSerie } from "@/lib/dominio/pendientes-recurrentes";
 import type { BateriaLeida } from "./bateria";
 import type { HistorialPendientes } from "./historial";
+import type { Miniaturas } from "./miniaturas";
 import type { Adjunto, FotosDePendiente, SugerenciaLaboratorio } from "./laboratorios";
 
 export interface DatosDeFicha {
@@ -35,6 +36,8 @@ export const PARTES_DE_FICHA: readonly ParteDeFicha[] = [
 export interface ImagenesDeLinea {
   /** Direcciones firmadas (60 s) de las placas que la ficha abre sola. */
   direcciones?: Record<string, { url: string; mime: string }>;
+  /** Miniaturas de las fotos de esta parte (null: no tiene). */
+  miniaturas?: Miniaturas;
 }
 
 export type LineaDeFicha = {

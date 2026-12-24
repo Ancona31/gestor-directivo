@@ -3,31 +3,53 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { bajarAdjunto, bajarDe, registrarApertura } from "./direcciones";
 import { crearMemoria, type MemoriaDeFotos } from "./memoria";
+import { crearMiniaturas, type CajaDeMiniaturas } from "./miniaturas";
+import { ContextoMiniaturas } from "./useMiniatura";
 
-const Contexto = createContext<{ clave: string; memoria: MemoriaDeFotos } | null>(null);
+interface FotosDeFicha {
+  /** El internamiento al que pertenecen. */
+  clave: string;
+  memoria: MemoriaDeFotos;
+  miniaturas: CajaDeMiniaturas;
+}
 
-const nueva = () => crearMemoria({ bajar: bajarAdjunto, bajarDe, registrar: registrarApertura });
+const Contexto = createContext<FotosDeFicha | null>(null);
+
+const nuevas = (clave: string): FotosDeFicha => ({
+  clave,
+  memoria: crearMemoria({ bajar: bajarAdjunto, bajarDe, registrar: registrarApertura }),
+  miniaturas: crearMiniaturas(),
+});
 
 /**
  * La ficha de UN paciente conserva en memoria las fotos que se abren en ella (memoria.ts). `clave` es
  * su internamiento: al cambiar, empieza otra vacía y la anterior se suelta.
  */
 export function ConservarFotos({ clave, children }: { clave: string; children: ReactNode }) {
-  const [actual, setActual] = useState(() => ({ clave, memoria: nueva() }));
+  const [actual, setActual] = useState(() => nuevas(clave));
   let deEste = actual;
   if (actual.clave !== clave) {
-    deEste = { clave, memoria: nueva() };
+    deEste = nuevas(clave);
     setActual(deEste);
   }
-  const { memoria } = deEste;
   useEffect(() => {
-    window.addEventListener("pagehide", memoria.soltar);
-    return () => {
-      window.removeEventListener("pagehide", memoria.soltar);
-      memoria.soltar();
+    const soltar = () => {
+      deEste.memoria.soltar();
+      deEste.miniaturas.soltar();
     };
-  }, [memoria]);
-  return <Contexto.Provider value={deEste}>{children}</Contexto.Provider>;
+    window.addEventListener("pagehide", soltar);
+    return () => {
+      window.removeEventListener("pagehide", soltar);
+      soltar();
+    };
+  }, [deEste]);
+  return (
+    <Contexto.Provider value={deEste}>
+      <ContextoMiniaturas.Provider value={deEste.miniaturas}>
+        {children}
+      </ContextoMiniaturas.Provider>
+    </Contexto.Provider>
+  );
 }
 
 /** Cómo se abre un archivo aquí: con la memoria de la ficha o, fuera de ella, bajándolo cada vez. */
@@ -35,5 +57,5 @@ export function useAbrirArchivo(): (archivoId: string) => Promise<Blob> {
   return useContext(Contexto)?.memoria.blob ?? bajarAdjunto;
 }
 
-/** La memoria de la ficha y de qué internamiento es (null fuera de una ficha). */
-export const useMemoriaDeFicha = () => useContext(Contexto);
+/** Lo que la ficha guarda en memoria y de qué internamiento es (null fuera de una ficha). */
+export const useFotosDeFicha = () => useContext(Contexto);

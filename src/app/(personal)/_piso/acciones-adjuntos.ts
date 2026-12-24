@@ -8,11 +8,8 @@ import {
   leerHistoricoLaboratorios,
   corregirLaboratorio,
   ErrorCenso,
-  leerAdjuntos,
-  leerEvolucionDeFotos,
   leerLaboratoriosPersonalizados,
   leerSugerenciasLaboratorio,
-  leerUltimoPase,
 } from "@/lib/datos/censo";
 import { capturaConNombre, capturaVigente } from "@/lib/datos/censo/exigir-captura";
 import { cerrarEstudioDeImagen } from "@/lib/datos/censo/estudios-de-imagen";
@@ -30,7 +27,6 @@ import {
   prepararSubidaAdjunto,
   type EntradaAdjunto,
 } from "@/lib/servidor/adjuntos";
-import type { DatosEvidencia } from "@/lib/dominio/pase/evidencia";
 import type { Resultado } from "./acciones";
 import { diagnosticarAdjunto, type PasoAdjunto } from "./errores-adjuntos";
 
@@ -190,25 +186,6 @@ export async function anularLabAccion(laboratorioId: string, motivo: string): Pr
 }
 
 // ── Adjuntos ───────────────────────────────────────────────────────────────────
-/**
- * «Evidencia reciente» de la tarjeta del pase (n2): los adjuntos del internamiento, sus series con
- * foto y desde cuándo cuenta «Desde el último pase». Solo metadatos (ninguna imagen se abre aquí:
- * cada miniatura pide su URL firmada y queda registrada, como en la ficha). Si no llegan las series
- * o el último pase, la tira se arma con lo que haya.
- */
-export async function leerEvidenciaDelPaseAccion(
-  estanciaId: string,
-): Promise<Resultado<DatosEvidencia>> {
-  return conSesion(async (c) => {
-    const [adjuntos, evolucion, ultimoPase] = await Promise.all([
-      leerAdjuntos(c, estanciaId),
-      leerEvolucionDeFotos(c, estanciaId).catch(() => null),
-      leerUltimoPase(c, estanciaId).catch(() => null),
-    ]);
-    return { adjuntos, evolucion, ultimoPase };
-  });
-}
-
 export type DatosAdjunto =
   | {
       tipo: "estudio";

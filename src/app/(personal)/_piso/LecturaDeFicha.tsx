@@ -9,7 +9,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
-import { useMemoriaDeFicha } from "@/componentes/censo/fotos/ConservarFotos";
+import { useFotosDeFicha } from "@/componentes/censo/fotos/ConservarFotos";
 import type { DatosDeFicha, ParteDeFicha } from "@/lib/dominio/censo/lectura-ficha";
 import {
   crearLectorDeFicha,
@@ -22,15 +22,16 @@ const Contexto = createContext<LectorDeFicha | null>(null);
 
 /**
  * Envuelve la ficha: sus partes salen de una sola lectura (lector-de-ficha.ts). Las direcciones de las
- * placas que vienen con ella van a la memoria de fotos de ESE internamiento (ConservarFotos).
+ * placas y las miniaturas que vienen con ella van a la memoria de fotos de ESE internamiento (ConservarFotos).
  */
 export function LecturaDeFicha({ children }: { children: ReactNode }) {
-  const fotos = useMemoriaDeFicha();
+  const fotos = useFotosDeFicha();
   const [lector] = useState(() => crearLectorDeFicha(leerFichaPorRed));
   useEffect(() => {
     lector.entregarA((linea) => {
-      if (linea.ok && linea.direcciones && fotos?.clave === linea.estancia)
-        fotos.memoria.sembrar(linea.direcciones);
+      if (!linea.ok || fotos?.clave !== linea.estancia) return;
+      if (linea.direcciones) fotos.memoria.sembrar(linea.direcciones);
+      if (linea.miniaturas) fotos.miniaturas.sembrar(linea.miniaturas);
     });
   }, [lector, fotos]);
   useEffect(() => lector.soltar, [lector]);

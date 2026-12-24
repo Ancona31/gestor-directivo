@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { PARTES_DE_FICHA, partesDeLista } from "@/lib/dominio/censo/lectura-ficha";
-import { leerFicha } from "./ficha";
+import { leerFicha, MINIATURAS_AL_ABRIR } from "./ficha";
 
 const foto = (id: string, vista: string) => ({
   id,
@@ -77,6 +77,59 @@ describe("leerFicha", () => {
     firmar.mockRejectedValueOnce(new Error("Storage"));
     await leerFicha(c, "e", { partes: ["fotos"], alLlegar, firmar });
     expect(alLlegar.mock.calls[1][0]).toMatchObject({ ok: true, valor: FOTOS });
+  });
+});
+
+describe("las miniaturas al abrir", () => {
+  const adjunto = (id: string, mime = "image/jpeg", anulado_en: string | null = null) => ({
+    ...foto(id, "ap"),
+    mime,
+    anulado_en,
+  });
+  const LISTA = [
+    adjunto("les"),
+    adjunto("a"),
+    adjunto("pdf", "application/pdf"),
+    adjunto("anulada", "image/jpeg", "2026-12-21T10:00:00Z"),
+    ...Array.from({ length: 20 }, (_, i) => adjunto(`n${i}`)),
+  ];
+  const conLista = (fallaFotos = false) => {
+    const rpc = async (nombre: string) =>
+      nombre === "fotos_de_pendientes" && fallaFotos
+        ? { data: null, error: { code: "P0001", message: "falló" } }
+        : { data: nombre === "fotos_de_pendientes" ? FOTOS : LISTA, error: null };
+    return { schema: () => ({ rpc }) } as never;
+  };
+  const verMiniaturas = () =>
+    vi.fn(async (ids: string[]) => Object.fromEntries(ids.map((id) => [id, `mini-${id}`])));
+
+  it("van con su parte, sin repetir las de las placas ni pedir PDF o anuladas, y con tope", async () => {
+    const ver = verMiniaturas();
+    const alLlegar = vi.fn();
+    await leerFicha(conLista(), "e", {
+      partes: ["adjuntos", "fotos"],
+      alLlegar,
+      verMiniaturas: ver,
+    });
+    const de = Object.fromEntries(
+      alLlegar.mock.calls.map(([l]) => [l.parte, Object.keys(l.miniaturas)]),
+    );
+    expect(de.fotos).toEqual(["archivo-les", "archivo-con"]);
+    expect(de.adjuntos).toHaveLength(MINIATURAS_AL_ABRIR);
+    expect(de.adjuntos.slice(0, 2)).toEqual(["archivo-a", "archivo-n0"]);
+    expect(ver).toHaveBeenCalledTimes(2);
+  });
+
+  it("si las placas o las miniaturas fallan, la lista llega igual", async () => {
+    const alLlegar = vi.fn();
+    const ver = verMiniaturas().mockRejectedValue(new Error("sin base"));
+    await leerFicha(conLista(true), "e", {
+      partes: ["adjuntos", "fotos"],
+      alLlegar,
+      verMiniaturas: ver,
+    });
+    const lista = alLlegar.mock.calls.map(([l]) => l).find((l) => l.parte === "adjuntos");
+    expect(lista).toMatchObject({ ok: true, valor: LISTA });
   });
 });
 
