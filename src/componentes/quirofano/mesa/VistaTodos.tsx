@@ -43,6 +43,7 @@ export function VistaTodos({ regreso = null }: { regreso?: Regreso | null }) {
   const lista = (
     <CirugiasSemana
       lectura={m.lectura}
+      conLaMesa={m.cirugias}
       hoy={m.hoy}
       regreso={regreso}
       verEn={(c) => {

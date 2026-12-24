@@ -2,12 +2,14 @@
 
 import { useRef, useState } from "react";
 import { PanelPedirMaterial, rutaDelVale, ValeDeMaterial } from "@/componentes/material";
+import { SIN_CONEXION } from "@/componentes/material/fuentes";
 import { Boton, Icono } from "@/componentes/ui";
 import type { DestinoMaterial, MaterialPedido } from "@/lib/datos/material/pedido";
 import { folioDeVale, type PedidoMaterial } from "@/lib/material/pedido";
-import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
+import { fallaDeAccionCallada, siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { marcarValeImpreso, pedirMaterial } from "./acciones";
 import { fuentesDePedir } from "./fuentes";
+import { useReleerPantalla } from "./useReleerPantalla";
 
 /** De quién es el pedido y su operación (los sistemas de esa operación salen primero). */
 export interface ParaQuien {
@@ -29,6 +31,8 @@ export function PanelConVale({
   abierto,
   alCerrar,
   alPedir,
+  alFallar,
+  releePantalla = true,
   alImprimir,
   paciente,
   operacion = "",
@@ -44,11 +48,16 @@ export function PanelConVale({
    * hasta `alCerrar`.
    */
   alPedir: (guardado: MaterialPedido) => void;
+  /** No se guardó, o no se supo (sin red): conviene volver a leer el pedido, por si ya es otro. */
+  alFallar?: () => void;
+  /** Ya guardado, relee la pantalla por detrás. `false`: de eso se encarga quien lo usa. */
+  releePantalla?: boolean;
   /** La solicitud salió a imprimir (ya quedó registrado). */
   alImprimir?: () => void;
 }) {
   const [guardado, setGuardado] = useState<MaterialPedido | null>(null);
   const respuesta = useRef<MaterialPedido | null>(null);
+  const releer = useReleerPantalla();
   // Al volver a abrirlo empieza otra vez en el pedido.
   const [antes, setAntes] = useState(abierto);
   if (abierto !== antes) {
@@ -66,8 +75,11 @@ export function PanelConVale({
       pedido={pedido}
       fuentes={fuentesDePedir(pedido.esJefe)}
       alGuardar={async (carga, version, clave) => {
-        const r = await pedirMaterial(destino, carga, version, clave);
+        const r = await pedirMaterial(destino, carga, version, clave).catch(
+          siFallaLaAccion(SIN_CONEXION),
+        );
         if (r.ok) respuesta.current = r.valor;
+        else alFallar?.();
         return r;
       }}
       alGuardado={() => {
@@ -75,6 +87,7 @@ export function PanelConVale({
         if (!g) return;
         setGuardado(g);
         alPedir(g);
+        if (releePantalla) releer();
       }}
       despues={
         guardado

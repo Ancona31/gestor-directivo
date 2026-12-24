@@ -537,6 +537,7 @@ begin
     ('app.crear_enlace(uuid, public.ambito_acceso)', '{service_role}'),
     ('app.canjear_enlace(text, uuid, text, inet, uuid)', '{service_role}'),
     ('app.parametro_acceso(uuid, text, integer)', '{}'),
+    ('app.parametro_de(jsonb, text, integer)', '{}'),  -- 1300: solo por app.estado_de_sesion
     ('app.registrar_evento_acceso(uuid, text, uuid, uuid, text, uuid)', '{}'),
     ('app.estado_de_sesion(public.sesiones_dispositivo)', '{}'),
     ('app.fn_marcar_actividad()', '{}'),  -- 0251: solo por app.fn_estado_sesion
@@ -1473,6 +1474,11 @@ begin
     ('app.mis_solicitudes()', '{authenticated}'),
     -- Concentrado de solicitudes de la jefatura (E4D, 0995).
     ('app.solicitudes_del_servicio(date, date)', '{authenticated}'),
+    -- Las cerradas, por tramos de 3 meses (1298): internas sin grant; carga, «Ver más» y buscador.
+    ('app.solicitudes_servicio_detalle(date, date, uuid[])', '{}'),
+    ('app.solicitudes_servicio_cierres()', '{}'),
+    ('app.concentrado_solicitudes(integer)', '{authenticated}'),
+    ('app.concentrado_buscar(text, integer)', '{authenticated}'),
     -- 0930–0931 · Quirófano, publicar el día y sus impresos (Q3A): internas sin grant; publicar,
     -- emitir y leer con la sesión.
     ('app.candado_publicar(uuid, date)', '{}'),

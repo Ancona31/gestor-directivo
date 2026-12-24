@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { Aviso, Pantalla } from "@/componentes/ui";
 import { leerVigenciasExterna } from "@/lib/datos/quirofano/solicitud-externa";
-import { leerSolicitudesDelServicio } from "@/lib/datos/quirofano/solicitudes-servicio";
+import { leerConcentrado } from "@/lib/datos/quirofano/solicitudes-servicio";
 import { RUTA_QUIROFANO, RUTA_SOLICITUDES_SERVICIO } from "@/lib/navegacion/bloques";
 import { capturaDeLaPeticion, leerQuien } from "../../_piso/datos";
 import { CargandoPiso, MarcoPiso } from "../../_piso/MarcoPiso";
@@ -13,8 +13,8 @@ export const metadata: Metadata = { title: "Solicitudes de cirugía" };
 
 /**
  * Quirófano › Solicitudes (E4D; maqueta aprobada quirofano-solicitudes-concentrado.html): el
- * concentrado de todas las solicitudes de cirugía de consulta externa del servicio, para el jefe y
- * su suplente. Quien no es jefatura vuelve a «Mi servicio» aunque llegue por la URL (la base,
+ * concentrado de las solicitudes de cirugía de consulta externa del servicio, para el jefe y su
+ * suplente: las abiertas siempre y las cerradas de los últimos 3 meses, con «Ver más». Quien no es jefatura vuelve a «Mi servicio» aunque llegue por la URL (la base,
  * además, no le da la lectura).
  */
 export default function PaginaSolicitudes() {
@@ -34,15 +34,15 @@ export default function PaginaSolicitudes() {
 async function Contenido() {
   const [{ cliente, captura }, quien] = await Promise.all([capturaDeLaPeticion(), leerQuien()]);
   if (!quien.esJefe) redirect(RUTA_QUIROFANO);
-  const [solicitudes, vigencias] = await Promise.all([
-    leerSolicitudesDelServicio(cliente).catch(() => null),
+  const [inicial, vigencias] = await Promise.all([
+    leerConcentrado(cliente).catch(() => null),
     leerVigenciasExterna(cliente).catch(() => null),
   ]);
   return (
     <MarcoPiso activo={RUTA_SOLICITUDES_SERVICIO} quien={quien}>
-      {solicitudes && vigencias ? (
+      {inicial && vigencias ? (
         <Concentrado
-          solicitudes={solicitudes}
+          inicial={inicial}
           hoy={vigencias.hoy}
           zona={vigencias.zona}
           umbralEspera={vigencias.espera}

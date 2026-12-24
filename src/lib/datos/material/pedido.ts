@@ -3,6 +3,7 @@ import { consultaSuficiente, normalizarConsulta } from "@/lib/material/claves";
 import { claveContratadaDe, repartosDe } from "@/lib/material/contratos";
 import {
   estadoDe,
+  OPCIONES_MAX,
   pedidoDe,
   pedidosQueCambianDe,
   valeDe,
@@ -32,6 +33,7 @@ import {
   mal,
   nulo,
   type ClienteSupabase,
+  type Resultado,
   type Salida,
 } from "./comun";
 
@@ -375,6 +377,39 @@ export async function leerQuienTrae(
         ]),
       ),
     },
+  });
+}
+
+/** Lo que el panel de pedir necesita al abrirse, leído de una vez. */
+export interface ParaElPanel {
+  sistemas: Resultado<FilaSistema[]>;
+  /** null: no se pidió (no es la jefatura) o no se pudo leer. */
+  quienTrae: QuienTrae | null;
+  /** Los de las opciones ya pedidas que se pudieron leer. */
+  detalles: DetalleSistema[];
+}
+
+/**
+ * Todo lo del panel a la par. Cada parte falla por su cuenta: sin quién trae cada cosa, o sin el detalle
+ * de una opción, el panel sirve igual. `jefatura` solo ahorra la consulta: quién es lo decide la base.
+ */
+export async function leerParaElPanel(
+  cliente: ClienteSupabase,
+  que: { dia: string | null; jefatura: boolean; sistemas: readonly string[] },
+): Promise<Salida<ParaElPanel>> {
+  if (!que || !Array.isArray(que.sistemas) || que.sistemas.length > OPCIONES_MAX) return mal(DATOS);
+  const siSePuede = <T>(r: Promise<Salida<T>>): Promise<T | null> =>
+    r.then(({ resultado }) => (resultado.ok ? resultado.valor : null)).catch(() => null);
+  const [sistemas, quienTrae, ...detalles] = await Promise.all([
+    sistemasParaPedir(cliente)
+      .then((r) => r.resultado)
+      .catch((): Resultado<never> => ({ ok: false, error: "No se pudieron leer los sistemas." })),
+    que.jefatura ? siSePuede(leerQuienTrae(cliente, que.dia)) : null,
+    ...que.sistemas.map((id) => siSePuede(sistemaParaPedir(cliente, id))),
+  ]);
+  return lectura({
+    ok: true,
+    valor: { sistemas, quienTrae, detalles: detalles.filter((d) => d !== null) },
   });
 }
 
