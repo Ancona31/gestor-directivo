@@ -254,3 +254,44 @@ test("tratante: el residente lo elige vacío; si otro se adelantó, se dice qui�
   await expect(ficha.getByRole("link", { name: /Completar ingreso/ })).toHaveCount(0);
   await expect(ficha.getByRole("button", { name: /Reasignar médico tratante/ })).toHaveCount(0);
 });
+
+test("contestar no relee a todos los pacientes; al salir, el censo llega sin la marca vieja", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const e = await sembrar();
+  const { paciente, estancia } = await cerrada(e, "Coxartrosis primaria grado 4");
+  await comoResidente(page, e);
+  await page.goto(`/censo?paciente=${estancia}`);
+  const ficha = tarjetaPaciente(page, paciente);
+  const azul = ficha.getByRole("link", { name: /Completar ingreso · faltan 6/ });
+  await expect(azul).toBeVisible({ timeout: 20_000 });
+  await esperarHidratacion(azul);
+  await azul.click();
+  await expect(paso(page, "lado")).toBeVisible({ timeout: 20_000 });
+  let refrescaron = 0;
+  page.on("response", (r) => {
+    if (r.request().method() === "POST" && r.headers()["x-action-revalidated"]) refrescaron += 1;
+  });
+  // El lado se deja para después: contestar lo demás mueve la versión del paciente.
+  await tocar(page, "#f-despues", ver(page, "cronicas"));
+  await tocar(page, "#o-cronicas-ninguna", ver(page, "alergias"));
+  await tocar(page, "#o-alergias-ninguna", ver(page, "anticoagulante"));
+  await page
+    .getByRole("button", { name: /Atrás|Regresar/ })
+    .first()
+    .click();
+  await expect(paso(page, "lado")).toBeVisible();
+  // Y se guarda con la versión de este momento, sin conflicto.
+  await tocar(page, "#o-lado-derecho", ver(page, "anticoagulante"));
+  expect(psql(`select lado from public.estancias where id = '${estancia}'`)).toBe("derecho");
+  expect(refrescaron).toBe(0);
+
+  for (const sigue of ["imagen", "tratante"]) await tocar(page, "#f-despues", ver(page, sigue));
+  await page.locator("#f-despues").click();
+  await expect(page).toHaveURL(/\/censo\?paciente=/, { timeout: 20_000 });
+  await expect(ficha.getByRole("link", { name: /Completar ingreso · faltan 3/ })).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(page.getByText(/faltan 6/).locator("visible=true")).toHaveCount(0);
+});

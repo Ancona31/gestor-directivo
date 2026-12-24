@@ -143,6 +143,8 @@ export async function contestarPreguntaAccion(
 /**
  * Un dato del ingreso que nació al cerrar su cirugía («Por completar»): lado, antecedentes, imagen
  * sin fotos o tratante. Lo que otra persona ya contestó no se pisa (`guardado: false`, con qué quedó).
+ * No refresca: el embudo sigue con lo que devuelve y pide datos frescos una vez, al salir. Si el
+ * diagnóstico cambió mientras tanto (conflicto), sí, para enseñar el de ahora.
  */
 export async function completarIngresoAccion(
   estanciaId: string,
@@ -150,7 +152,7 @@ export async function completarIngresoAccion(
 ): Promise<Resultado<DatoCompletado>> {
   const r = leerRespuestaIngreso(respuesta);
   if (!r) return { ok: false, error: "Elige una respuesta." };
-  return conCaptura((c) => completarDatoDelIngreso(c, estanciaId, r));
+  return conCaptura((c) => completarDatoDelIngreso(c, estanciaId, r), false);
 }
 
 export async function deshacerPendienteAccion(pendienteId: string): Promise<Resultado> {
@@ -283,10 +285,11 @@ export async function leerServiciosAccion(): Promise<Resultado<string[]>> {
 
 /**
  * Al abrir la ficha: los pendientes nuevos que puso otra persona quedan vistos. La ficha conserva
- * en pantalla la marca de lo que era nuevo al abrirla.
+ * en pantalla la marca de lo que era nuevo al abrirla. No vuelve a leer nada: las listas quitan la
+ * marca en el momento (`vistos.ts`).
  */
 export async function marcarVistosAccion(estanciaId: string): Promise<Resultado<number>> {
-  return conCaptura((c) => marcarPendientesVistos(c, estanciaId));
+  return conCaptura((c) => marcarPendientesVistos(c, estanciaId), false);
 }
 
 /** Solo el jefe (la base lo exige): carga actual de cada médico de base para reasignar. */

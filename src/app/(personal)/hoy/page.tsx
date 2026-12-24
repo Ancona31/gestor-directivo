@@ -20,7 +20,7 @@ import {
 } from "../_piso/datos";
 import { ErrorCarga } from "../_piso/Estados";
 import { CargandoPiso, MarcoPiso } from "../_piso/MarcoPiso";
-import { HoyEnElPiso } from "./HoyEnElPiso";
+import { HoyConVistos } from "./HoyConVistos";
 import { leerPaseDeVisita } from "@/lib/datos/pase";
 import { cifrasPaseGuardia, ordenPase, resumenPase } from "@/lib/dominio/pase/pase";
 import { ContinuarPase, EnlacePase, EnlacePendientesDeHoy } from "./pase/AccesoPase";
@@ -134,7 +134,7 @@ async function Hoy({ searchParams }: Pick<PageProps<"/hoy">, "searchParams">) {
       servicio={lectura.ok ? (lectura.datos.censo.servicio?.nombre ?? null) : null}
     >
       {lectura.ok ? (
-        <HoyEnElPiso
+        <HoyConVistos
           hoy={lectura.datos.hoy}
           censo={lectura.datos.censo}
           esJefe={quien.esJefe}
