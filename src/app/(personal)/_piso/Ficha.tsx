@@ -145,6 +145,7 @@ import { pedirRevaloracionAccion, deshacerPedirRevaloracionAccion } from "./acci
 import { paredEnZona } from "@/lib/dominio/fechas";
 import { registrarPaso } from "./barra-sigue";
 import { LabsPorBateria } from "./LabsPorBateria";
+import { useParteDeFicha } from "./LecturaDeFicha";
 import { PlacasDelPaciente } from "./PlacasDelPaciente";
 import { MaterialDeFicha } from "../_material/MaterialDeFicha";
 import { ReticulaPareja } from "./ReticulaPareja";
@@ -383,6 +384,7 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
   }, [p.pendientes]);
   const lecturaFotos = useFotosDePendientes(p.estancia_id);
   const { lista: fotosPendientes, error: errorFotos, recargar: recargarFotos } = lecturaFotos;
+  const lecturaLabs = useParteDeFicha(p.estancia_id, "laboratorios", `${piso.versionFotos}`);
   const rxControl: RenglonProtocolo[] = [
     ...(historial?.otros ?? [])
       .filter((r) => r.tipo === "rx_control")
@@ -854,6 +856,17 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
   ]
     .filter(Boolean)
     .join(" · ");
+  // «Sin laboratorios» solo si la lectura llegó y no trae ninguno: una falla no es ausencia.
+  const tomas = lecturaLabs.valor?.baterias.length;
+  const resumenLabs =
+    labsResumen ||
+    (lecturaLabs.error
+      ? "No se pudieron leer"
+      : tomas === undefined
+        ? null
+        : tomas === 0
+          ? "Sin laboratorios"
+          : `${tomas} ${tomas === 1 ? "toma" : "tomas"}`);
   const resumenValoracion = (["vpo", "vpa"] as const)
     .map((k) => {
       const v = p.valoraciones[k];
@@ -1058,7 +1071,7 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
           icono="matraz"
           color="rojo"
           cuerpo="libre"
-          resumen={secciones.abierta("laboratorios") ? null : labsResumen || "Sin laboratorios"}
+          resumen={secciones.abierta("laboratorios") ? null : resumenLabs}
         >
           <Laboratorios p={p} />
         </SeccionPlegableFicha>

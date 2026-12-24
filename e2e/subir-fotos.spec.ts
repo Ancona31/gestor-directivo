@@ -99,6 +99,8 @@ async function detenerSubida(page: Page) {
   return soltar;
 }
 
+/** Lo que solo puede decir una ficha que sí se leyó. */
+const VACIO = /^Sin (estudios ni documentos|laboratorios)/;
 const aviso = (page: Page, estado: string) => page.locator(`[data-subida="${estado}"]`);
 const guardados = async (estanciaId: string) => {
   const { data } = await clienteDePruebas()
@@ -175,7 +177,10 @@ test("la sesión se bloquea con la ficha abierta y una foto a medio subir: no qu
   expect((await respuesta).status()).toBe(401);
   await expect(aviso(page, "subiendo")).toHaveCount(0);
   await expect(page.locator('dialog img[src^="blob:"], dialog img[src^="data:"]')).toHaveCount(0);
-  await expect(page.getByText(/^Sin (estudios ni documentos|laboratorios)/)).toHaveCount(0);
+  // En la ficha (la tabla del censo, detrás, dice «Sin laboratorios» con lo que sí leyó).
+  const abierta = page.locator("dialog[data-tarjeta-paciente]");
+  await expect(abierta.getByText("Tu sesión terminó", { exact: false }).first()).toBeVisible();
+  await expect(abierta.getByText(VACIO)).toHaveCount(0);
   expect(await guardados(a)).toHaveLength(0);
   await ctx.close();
 });

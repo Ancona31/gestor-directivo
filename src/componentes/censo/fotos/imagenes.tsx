@@ -149,13 +149,14 @@ export function useImagen(
 ): CargaImagen {
   const almacen = useContext(ContextoAlmacen);
   const abrir = useAbrirArchivo();
-  const [carga, setCarga] = useState<CargaImagen>(null);
   const id = adjunto?.archivo_id ?? null;
+  const [leida, setLeida] = useState<{ id: string; almacen: Almacen | null; carga: CargaImagen }>();
   const mime = adjunto?.mime ?? "";
   useEffect(() => {
     if (!activo || !id) return;
     let vigente = true;
     let local: string | null = null;
+    const setCarga = (carga: CargaImagen) => setLeida({ id, almacen, carga });
     const pedir = almacen
       ? almacen.imagen({ archivo_id: id, mime }, ppp)
       : abrir(id).then((b) => dibujar(b, mime, ppp));
@@ -175,7 +176,8 @@ export function useImagen(
       setCarga(null);
     };
   }, [almacen, abrir, id, mime, activo, ppp, intento]);
-  return carga;
+  // Solo la de este archivo: al cambiar de foto o de paciente, la anterior no se ve ni un cuadro.
+  return leida?.id === id && leida.almacen === almacen ? leida.carga : null;
 }
 
 /** El blob del archivo (para compartir o descargar lo que ya se ve, sin abrirlo otra vez). */
