@@ -15,6 +15,8 @@
  *      (<button aria-busy=true>).
  *   4. «captura»: cámara o selector de archivo abierto, o el lector de cartilla trabajando
  *      (useOcupacion("captura", …)), o algo marcado con [data-captura-en-curso].
+ *   5. «arrastre»: una cirugía de Quirófano levantada (body[data-ms-arrastrando], lo pone y lo quita
+ *      useArrastreMs): moverle la pantalla debajo del dedo la soltaría en otro lugar.
  *
  * Lo puro (motivosNoSeguro, campoAMedioEscribir) no toca el DOM; leerSenales() lo junta con la
  * página real. Sin datos de pacientes: solo cuenta cosas.
@@ -27,13 +29,14 @@
  * borra lo escrito (nada se desmonta), así que un borrador olvidado no congela la pantalla.
  */
 
-export type MotivoNoSeguro = "dialogo" | "texto" | "envio" | "captura";
+export type MotivoNoSeguro = "dialogo" | "texto" | "envio" | "captura" | "arrastre";
 
 export interface SenalesPantalla {
   dialogosAbiertos: number;
   camposAMedioEscribir: number;
   enviosEnCurso: number;
   capturasEnCurso: number;
+  arrastresEnCurso: number;
 }
 
 /** Por qué NO es momento seguro (vacío = sí lo es). */
@@ -43,6 +46,7 @@ export function motivosNoSeguro(s: SenalesPantalla): MotivoNoSeguro[] {
   if (s.camposAMedioEscribir > 0) m.push("texto");
   if (s.enviosEnCurso > 0) m.push("envio");
   if (s.capturasEnCurso > 0) m.push("captura");
+  if (s.arrastresEnCurso > 0) m.push("arrastre");
   return m;
 }
 
@@ -97,8 +101,13 @@ export function ocupar(que: Ocupacion): () => void {
     if (suelto) return;
     suelto = true;
     ocupaciones[que] = Math.max(0, ocupaciones[que] - 1);
-    for (const o of oyentes) o();
+    avisarSoltado();
   };
+}
+
+/** Algo que impedía el momento seguro terminó (un envío, una captura, un arrastre). */
+export function avisarSoltado(): void {
+  for (const o of oyentes) o();
 }
 
 export function ocupacionesEnCurso(): Readonly<Record<Ocupacion, number>> {
@@ -209,6 +218,7 @@ export function leerSenales(
     enviosEnCurso: o.envio + doc.querySelectorAll('button[aria-busy="true"]').length,
     capturasEnCurso:
       o.captura + archivosAbiertos.size + doc.querySelectorAll("[data-captura-en-curso]").length,
+    arrastresEnCurso: doc.querySelectorAll("body[data-ms-arrastrando]").length,
   };
 }
 

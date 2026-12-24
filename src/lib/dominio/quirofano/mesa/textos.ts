@@ -5,6 +5,13 @@
 import { abrevTurno } from "./horario";
 import type { Jornada, Turno } from "./tipos";
 
+/**
+ * Se mandó y no llegó la respuesta (sin red, o se perdió de regreso): pudo guardarse. Nunca «no se
+ * pudo»: invitaría a repetir algo que quizá ya quedó.
+ */
+export const noSabemosSi = (que = "se guardó") =>
+  `No sabemos si ${que}; revísalo antes de repetir.`;
+
 const DIAS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
 
 /** «mié 6» de «AAAA-MM-DD». */

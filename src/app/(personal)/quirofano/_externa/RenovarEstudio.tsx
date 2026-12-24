@@ -10,6 +10,8 @@ import {
   type PuntoProtocolo,
   type VigenciasMeses,
 } from "@/lib/dominio/quirofano/vigencias";
+import { SIN_SABER_SI_SE_GUARDO } from "@/lib/dominio/quirofano/sin-respuesta";
+import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { renovarEstudioExterna } from "@/lib/servidor/quirofano/solicitud-externa";
 import { PuntoTelefono } from "./PuntoTelefono";
 
@@ -86,7 +88,9 @@ export function RenovarEstudio({
             data-guardar-estudio={punto}
             onClick={() =>
               guardar(async () => {
-                const r = await renovarEstudioExterna(cirugiaId, punto, fecha);
+                const r = await renovarEstudioExterna(cirugiaId, punto, fecha).catch(
+                  siFallaLaAccion(() => ({ ok: false as const, error: SIN_SABER_SI_SE_GUARDO })),
+                );
                 if (r.ok) alGuardar(`${nombre}: quedó con fecha del ${fechaDiaMes(fecha)}.`);
                 else setError(r.error);
               })

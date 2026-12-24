@@ -3,6 +3,7 @@
 import { comprimirFoto } from "@/lib/archivos/comprimir";
 import { BYTES_POR_ARCHIVO } from "@/lib/dominio/quirofano/solicitud-externa";
 import type { PuntoProtocolo } from "@/lib/dominio/quirofano/vigencias";
+import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import {
   confirmarArchivoExterna,
   prepararArchivoExterna,
@@ -73,8 +74,10 @@ export async function subirArchivoDePunto(
     const c = await confirmarArchivoExterna(r.valor.archivoId);
     return c.ok ? null : c.error;
   } catch (e) {
-    return e instanceof Error && !/^Storage respondió/.test(e.message)
+    // Los de aquí (tamaño, imagen ilegible, subida cortada) ya vienen en llano; los de la red, no.
+    const generico = siFallaLaAccion(() => "No se pudo subir el archivo.")(e);
+    return e instanceof Error && !(e instanceof TypeError) && !/^Storage respondió/.test(e.message)
       ? e.message
-      : "No se pudo subir el archivo.";
+      : generico;
   }
 }

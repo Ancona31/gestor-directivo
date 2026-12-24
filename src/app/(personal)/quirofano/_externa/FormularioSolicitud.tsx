@@ -58,9 +58,11 @@ import {
   type VigenciasMeses,
 } from "@/lib/dominio/quirofano/vigencias";
 import { TITULO_RECORTE, modoDeRecorteQuirofano } from "@/lib/dominio/quirofano/recorte-fotos";
+import { NO_SE_PUDO } from "@/lib/datos/quirofano/solicitud-externa-operaciones";
 import {
   buscarDiagnosticoExterna,
   buscarOperacionExterna,
+  comprobarEnvioExterna,
   enviarSolicitudExterna,
 } from "@/lib/servidor/quirofano/solicitud-externa";
 import {
@@ -76,6 +78,8 @@ import { fallaDeAccionCallada, siFallaLaAccion } from "@/lib/navegacion/acciones
 import { marcarValeImpreso, pedirMaterialDeSolicitud } from "../../_material/acciones";
 import { fuentesDePedir } from "../../_material/fuentes";
 import { Eleccion } from "./Eleccion";
+import { EnvioAnterior } from "./EnvioAnterior";
+import { olvidarEnvio, recordarEnvio } from "./envio-pendiente";
 import { PuntoTelefono } from "./PuntoTelefono";
 
 type Archivos = Record<PuntoProtocolo, ArchivoElegido[]>;
@@ -99,6 +103,13 @@ const PUNTO_MESES: Record<PuntoProtocolo, string> = {
   laboratorios: "laboratorios",
   vpo: "valoración preoperatoria",
   vpa: "valoración preanestésica",
+};
+
+/** La respuesta se perdió: pudo quedar o no. Repetir lo mismo va con la misma clave. */
+const SIN_SABER = {
+  error: "No sabemos si se envió: se cortó la conexión.",
+  detalle:
+    "Lo que escribiste sigue aquí. Toca «Enviar» otra vez; si ya había quedado, no se repite.",
 };
 
 interface Enviada {
@@ -138,14 +149,18 @@ export function FormularioSolicitud({
   const [archivos, setArchivos] = useState<Archivos>(SIN_ARCHIVOS);
   const [intentado, setIntentado] = useState(false);
   const [enviando, setEnviando] = useState<null | "enviando" | "subiendo">(null);
-  const [errorServidor, setErrorServidor] = useState<{ error: string; faltas?: string[] } | null>(
-    null,
-  );
+  const [errorServidor, setErrorServidor] = useState<{
+    error: string;
+    faltas?: string[];
+    detalle?: string;
+  } | null>(null);
   const [enviada, setEnviada] = useState<Enviada | null>(null);
   const [avisoArchivo, setAvisoArchivo] = useState<string | null>(null);
   // Fotos por recortar, en orden: cada una pasa por el recorte al elegirla (como en Piso).
   const [cola, setCola] = useState<PorRecortar[]>([]);
   const clave = useRef<string>("");
+  /** Lo que se mandó con esa clave cuando no se supo si quedó; null: no hay envío en duda. */
+  const enDuda = useRef<string | null>(null);
   // El material se arma aquí y se pide ya creada la cirugía; mientras, solo se guarda su nombre.
   const [pedido, setPedido] = useState<PedidoBorrador | null>(null);
   const [pidiendo, setPidiendo] = useState(false);
@@ -179,6 +194,7 @@ export function FormularioSolicitud({
     setEnviada(null);
     setPedido(null);
     clave.current = "";
+    enDuda.current = null;
     claveMaterial.current = "";
     alIrA(0);
   }
@@ -214,6 +230,15 @@ export function FormularioSolicitud({
     return r.ok ? { cirugiaId: r.valor.cirugiaId } : { error: r.error };
   }
 
+  /** Libera el botón y deja a la vista por qué; lo escrito se queda como está. */
+  function noSeEnvio(e: NonNullable<typeof errorServidor>) {
+    setEnviando(null);
+    setErrorServidor(e);
+    requestAnimationFrame(() =>
+      refFaltas.current?.scrollIntoView({ block: "center", behavior: "smooth" }),
+    );
+  }
+
   async function enviar() {
     if (!puedeEnviar || enviando) return;
     setIntentado(true);
@@ -223,16 +248,38 @@ export function FormularioSolicitud({
       );
       return;
     }
-    if (!clave.current) clave.current = crypto.randomUUID();
+    const carga = cargaSolicitud(f);
+    const firma = JSON.stringify(carga);
     setEnviando("enviando");
-    const r = await enviarSolicitudExterna(cargaSolicitud(f), clave.current);
-    if (!r.ok) {
-      setEnviando(null);
-      setErrorServidor({ error: r.error, faltas: r.faltas });
-      requestAnimationFrame(() =>
-        refFaltas.current?.scrollIntoView({ block: "center", behavior: "smooth" }),
+    setErrorServidor(null);
+    // Cambió algo después de un envío en duda: con la misma clave la base regresaría el de antes
+    // como si fuera este. Primero se averigua qué pasó con aquel.
+    if (enDuda.current !== null && enDuda.current !== firma) {
+      const c = await comprobarEnvioExterna(clave.current).catch(
+        siFallaLaAccion(() => ({ ok: false as const, error: SIN_CONEXION().error })),
       );
-      return;
+      if (!c.ok) return noSeEnvio({ error: c.error });
+      if (c.valor.estado === "quedo") {
+        olvidarEnvio(clave.current);
+        clave.current = "";
+        enDuda.current = null;
+        return noSeEnvio({
+          error: `${c.valor.paciente} ya estaba en la cola: el primer envío sí quedó.`,
+          detalle:
+            "Quedó como lo mandaste esa vez; lo que cambiaste después no se envió. Revísalo en «Mis solicitudes». Si esta es de otro paciente, toca «Enviar» otra vez.",
+        });
+      }
+    }
+    if (!clave.current) clave.current = claveDeEnvio();
+    recordarEnvio(clave.current);
+    const r = await enviarSolicitudExterna(carga, clave.current).catch(siFallaLaAccion(() => null));
+    if (!r || (!r.ok && r.error === NO_SE_PUDO)) {
+      enDuda.current = firma;
+      return noSeEnvio(SIN_SABER);
+    }
+    if (!r.ok) {
+      if (enDuda.current === null) olvidarEnvio(clave.current);
+      return noSeEnvio({ error: r.error, faltas: r.faltas });
     }
     const material = await pedirElMaterial(r.valor.solicitudId);
     setEnviando("subiendo");
@@ -242,6 +289,7 @@ export function FormularioSolicitud({
         const e = await subirArchivoDePunto(r.valor.solicitudId, k, a.archivo);
         if (e) sinSubir.push(`${a.nombre} (${PUNTO_MESES[k]}): ${e}`);
       }
+    olvidarEnvio(clave.current);
     setEnviando(null);
     setEnviada({
       paciente: f.nombre.replace(/\s+/g, " ").trim(),
@@ -352,6 +400,7 @@ export function FormularioSolicitud({
           </button>
         ))}
       </nav>
+      <EnvioAnterior oculto={enviando !== null || errorServidor !== null} />
       {!puedeEnviar ? (
         <Aviso tono="info" titulo="Los residentes no mandan solicitudes">
           La ves como la llenan los médicos de base; no se puede enviar.
@@ -850,6 +899,7 @@ export function FormularioSolicitud({
                 ))}
               </ul>
             ) : null}
+            {errorServidor.detalle}
           </Aviso>
         ) : intentado && faltas.length ? (
           <Aviso tono="error" titulo="Todavía no se puede enviar. Falta:" anunciar="urgente">
