@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Boton, Icono, Interruptor } from "@/componentes/ui";
 import {
   esTipoSangre,
@@ -16,9 +16,9 @@ import { MaterialUsadoDe } from "@/app/(personal)/_material/MaterialUsadoDe";
 import { useReleerPantalla } from "@/app/(personal)/_material/useReleerPantalla";
 import { EnlaceTransicion } from "@/componentes/ui/navegacion-transicion";
 import { RUTA_CIERRE } from "@/lib/navegacion/bloques";
-import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import { guardarDatosMsAccion } from "@/lib/servidor/quirofano/mi-servicio/acciones";
 import { CompletarCodigo } from "../SinCodigo";
+import { CAMBIO, conComprobacion, SIN_SABER, sinRespuesta } from "./conComprobacion";
 import "./datos-ficha.css";
 
 /**
@@ -26,8 +26,6 @@ import "./datos-ficha.css";
  * mismo, el material (su tarjeta y su panel) y cirujano, sangre y notas (lo que tenía la hoja de
  * programar por horas), con «Cambiar». Cada escritura avisa con `alGuardar` para leer de nuevo.
  */
-
-const NO_SE_PUDO = "No se pudo. Vuelve a intentarlo.";
 
 /** «Falta decir cómo sale» de una operada que sigue internada (0964): lleva a su cierre. */
 export function FaltaComoSaleMs({
@@ -275,22 +273,35 @@ function EditarDatos({
   );
   const [notas, setNotas] = useState(c.notas ?? "");
   const [ocupado, setOcupado] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const guardar = async () => {
+  const [error, setError] = useState<{ texto: string; pista?: string | null } | null>(null);
+  const dudas = useRef(new Set<string>());
+  // Lo escrito sigue aquí: si no se sabe si quedó, se mira (o se guarda otra vez, que deja lo mismo).
+  const guardar = async (soloRevisar = false) => {
     setOcupado(true);
     setError(null);
-    const r = await guardarDatosMsAccion({
+    const datos = {
       programacionId: c.programacionId,
-      version: c.version,
       cirujanoId: cirujano || null,
       sangre: conSangre ? { paquetes, tipo } : null,
       notas,
-    }).catch(fallaDeAccionCallada);
+    };
+    const r = await conComprobacion({
+      op: { op: "datos", ...datos },
+      lanzar: () => guardarDatosMsAccion({ ...datos, version: c.version }).catch(sinRespuesta),
+      antes: null,
+      pista: { fecha: c.fecha },
+      dudas: dudas.current,
+      soloRevisar,
+    });
     setOcupado(false);
-    if (!r) return setError(NO_SE_PUDO);
-    if (!r.ok) return setError(r.mensaje);
+    if (!r.ok) return setError({ texto: r.mensaje, pista: r.pista });
     alCerrar();
     alGuardar();
+  };
+  const cancelar = () => {
+    alCerrar();
+    // Otro la cambió: al volver a abrir, con lo suyo a la vista.
+    if (error?.pista === CAMBIO) alGuardar();
   };
   const fuera = c.cirujanoId && !cirujanos.some((x) => x.id === c.cirujanoId);
   return (
@@ -351,11 +362,16 @@ function EditarDatos({
       />
       {error ? (
         <p className="msd-error" role="alert">
-          {error}
+          {error.texto}
         </p>
       ) : null}
       <span className="msd-pie">
-        <Boton variante="gris" onClick={alCerrar}>
+        {error?.pista === SIN_SABER ? (
+          <Boton variante="gris" disabled={ocupado} onClick={() => void guardar(true)}>
+            Revisar
+          </Boton>
+        ) : null}
+        <Boton variante="gris" onClick={cancelar}>
           Cancelar
         </Boton>
         <Boton disabled={ocupado} onClick={() => void guardar()} data-ms-guardar-datos="">

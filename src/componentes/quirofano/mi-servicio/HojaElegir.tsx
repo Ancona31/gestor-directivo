@@ -79,7 +79,7 @@ export function HojaElegir({
                 <li key={i.ref.id}>
                   <button
                     type="button"
-                    disabled={!!no || m.ocupado}
+                    disabled={!!no}
                     data-ms-elegir={i.ref.id}
                     onClick={() => {
                       alCerrar();

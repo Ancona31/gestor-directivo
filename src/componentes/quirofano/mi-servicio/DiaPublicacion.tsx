@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useContext, useState, type ReactNode } from "react";
 import { Icono } from "@/componentes/ui";
 import { HojaImprimirPDF } from "@/componentes/impresion/HojaImprimirPDF";
 import { fechaLarga } from "@/lib/dominio/quirofano/dia";
@@ -10,6 +10,7 @@ import {
   textoCambio,
   type PublicacionDia,
 } from "@/lib/dominio/quirofano/publicacion";
+import { ContextoMs } from "./contexto";
 import "./datos-ficha.css";
 
 const ruta = (q: Record<string, string>) =>
@@ -18,22 +19,41 @@ const ruta = (q: Record<string, string>) =>
 const clave = () =>
   typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : "";
 
+/**
+ * Los botones de imprimir no se tocan mientras algo se está guardando: el papel saldría con la cirugía
+ * en el lugar de antes.
+ */
+export function ImprimirSinPendientes({ children }: { children: ReactNode }) {
+  const guardando = !!useContext(ContextoMs)?.guardando;
+  return (
+    <fieldset
+      className="contents"
+      disabled={guardando}
+      data-ms-imprimir-espera={guardando ? "" : undefined}
+    >
+      {children}
+    </fieldset>
+  );
+}
+
 /** «Hoja del día» (carta horizontal) con su vista previa e «Imprimir». */
 export function HojaDelDiaMs({ fecha, disparador }: { fecha: string; disparador: ReactNode }) {
   const [c] = useState(clave);
   return (
-    <HojaImprimirPDF
-      ruta={ruta({ tipo: "hoja_dia", fecha, ...(c ? { clave: c } : {}) })}
-      titulo="Hoja del día"
-      descripcion={`Carta horizontal · ${fechaLarga(fecha)}. Por sala y turno: hora, paciente, NSS, cama u origen, diagnóstico, cirugía, cirujano, material, sangre y avisos.`}
-      orientacion="horizontal"
-      sujeto="La hoja del día"
-      tituloVista="Vista previa de la hoja del día"
-      archivo={`hoja-del-dia-${fecha}.pdf`}
-      errorGenerico="No se pudo generar la hoja del día. Vuelve a intentarlo."
-      disparador={disparador}
-      datosBoton={{ "data-imprimir-hoja-dia": "" }}
-    />
+    <ImprimirSinPendientes>
+      <HojaImprimirPDF
+        ruta={ruta({ tipo: "hoja_dia", fecha, ...(c ? { clave: c } : {}) })}
+        titulo="Hoja del día"
+        descripcion={`Carta horizontal · ${fechaLarga(fecha)}. Por sala y turno: hora, paciente, NSS, cama u origen, diagnóstico, cirugía, cirujano, material, sangre y avisos.`}
+        orientacion="horizontal"
+        sujeto="La hoja del día"
+        tituloVista="Vista previa de la hoja del día"
+        archivo={`hoja-del-dia-${fecha}.pdf`}
+        errorGenerico="No se pudo generar la hoja del día. Vuelve a intentarlo."
+        disparador={disparador}
+        datosBoton={{ "data-imprimir-hoja-dia": "" }}
+      />
+    </ImprimirSinPendientes>
   );
 }
 
@@ -49,27 +69,29 @@ export function HojasQuirurgicasMs({
 }) {
   const [c] = useState(clave);
   return (
-    <HojaImprimirPDF
-      ruta={ruta({
-        tipo: "hoja_quirurgica",
-        fecha,
-        ...(programacion ? { programaciones: programacion } : {}),
-        ...(c && !programacion ? { clave: c } : {}),
-      })}
-      titulo={programacion ? "Hoja quirúrgica" : "Hojas quirúrgicas"}
-      descripcion={
-        programacion
-          ? "Carta vertical, con su QR para registrar cómo terminó y el código de barras de su folio."
-          : `Una por cirugía · carta vertical · ${fechaLarga(fecha)}. Cada una con su QR y el código de barras de su folio.`
-      }
-      orientacion="vertical"
-      sujeto={programacion ? "La hoja" : "Las hojas"}
-      tituloVista="Vista previa de las hojas quirúrgicas"
-      archivo={`hojas-quirurgicas-${fecha}.pdf`}
-      errorGenerico="No se pudieron generar las hojas quirúrgicas. Vuelve a intentarlo."
-      disparador={disparador}
-      datosBoton={{ "data-imprimir-hojas-quirurgicas": "" }}
-    />
+    <ImprimirSinPendientes>
+      <HojaImprimirPDF
+        ruta={ruta({
+          tipo: "hoja_quirurgica",
+          fecha,
+          ...(programacion ? { programaciones: programacion } : {}),
+          ...(c && !programacion ? { clave: c } : {}),
+        })}
+        titulo={programacion ? "Hoja quirúrgica" : "Hojas quirúrgicas"}
+        descripcion={
+          programacion
+            ? "Carta vertical, con su QR para registrar cómo terminó y el código de barras de su folio."
+            : `Una por cirugía · carta vertical · ${fechaLarga(fecha)}. Cada una con su QR y el código de barras de su folio.`
+        }
+        orientacion="vertical"
+        sujeto={programacion ? "La hoja" : "Las hojas"}
+        tituloVista="Vista previa de las hojas quirúrgicas"
+        archivo={`hojas-quirurgicas-${fecha}.pdf`}
+        errorGenerico="No se pudieron generar las hojas quirúrgicas. Vuelve a intentarlo."
+        disparador={disparador}
+        datosBoton={{ "data-imprimir-hojas-quirurgicas": "" }}
+      />
+    </ImprimirSinPendientes>
   );
 }
 

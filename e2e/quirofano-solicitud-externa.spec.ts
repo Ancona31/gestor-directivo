@@ -453,6 +453,48 @@ test("el mismo paciente no entra dos veces; la misma clave no duplica", async ({
   );
 });
 
+test("los archivos se suben a la vez (tres a lo más); el que se quitó no deja nada", async ({
+  page,
+}) => {
+  const j = await sembrarJefatura();
+  await entrarComo(page, j, j.medicos[1]);
+  await page.goto("/quirofano/solicitar");
+  await llenarSinProtocolo(page, "1234567890", "Paciente Prueba Externa Archivos");
+  for (const k of ["laboratorios", "vpo", "vpa"] as const) {
+    await palomear(page, k, haceDias(5));
+    for (const n of [1, 2])
+      await elegirCon(page.locator(`[data-subir="${k}"]`), "pdf", {
+        name: `${k}-${n}.pdf`,
+        mimeType: "application/pdf",
+        buffer: PDF,
+      });
+  }
+  await expect(page.locator("[data-archivo]")).toHaveCount(6);
+  await page.getByRole("button", { name: "Quitar vpo-1.pdf" }).click();
+  await expect(page.locator("[data-archivo]")).toHaveCount(5);
+  let aLaVez = 0;
+  let maximo = 0;
+  await page.route("**/storage/v1/object/upload/sign/**", async (ruta) => {
+    if (ruta.request().method() !== "PUT") return ruta.fallback();
+    maximo = Math.max(maximo, ++aLaVez);
+    await new Promise((r) => setTimeout(r, 2500));
+    aLaVez--;
+    await ruta.fallback();
+  });
+  await page.locator("[data-enviar]").click();
+  const enviada = page.locator("[data-solicitud-enviada]");
+  await expect(enviada).toBeVisible({ timeout: 40_000 });
+  await expect(enviada).not.toContainText("no se subieron");
+  expect(maximo).toBeGreaterThan(1);
+  expect(maximo).toBeLessThanOrEqual(3);
+  // Ni una reserva de más: el quitado nunca llegó a la base ni a Storage.
+  expect(
+    psql(`select string_agg(t || n, ',' order by t) from (
+            select right(recurso_tipo, 3) as t, count(*) || '/' || count(subido_en) as n
+              from public.archivos where servicio_id = '${j.servicioId}' group by 1) x`),
+  ).toBe("ios2/2,vpa2/2,vpo1/1");
+});
+
 test("el residente no la manda: por la URL vuelve a «Mi servicio»; no ve los destinos", async ({
   page,
 }) => {

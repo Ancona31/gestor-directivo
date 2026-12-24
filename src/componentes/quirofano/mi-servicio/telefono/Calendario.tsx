@@ -10,6 +10,7 @@ import { claveDestino } from "@/lib/dominio/quirofano/mi-servicio/filas";
 import {
   cirugiasDelDia,
   cirugiasFueraDeTurno,
+  confirmadas,
   FUERA_DE_TURNO,
 } from "@/lib/dominio/quirofano/mi-servicio/fuera-de-turno";
 import type {
@@ -69,6 +70,7 @@ export function tarjetaMs(
   const noVa = c.estadoChip === "suspendida" || c.estadoChip === "cancelada";
   const movible =
     l.puedeProgramar &&
+    !c.guardando &&
     c.estadoChip === "programada" &&
     c.fecha >= l.hoy &&
     c.servicioHospitalId === l.servicio.id;
@@ -91,6 +93,7 @@ export function tarjetaMs(
   const material = marcaMaterial(c, p.faltaUsado.has(c.cirugiaId));
   if (material) marcas.push(material);
   const etiquetas: NonNullable<TarjetaCal["etiquetas"]> = [];
+  if (c.guardando) etiquetas.push({ texto: "Guardando", tono: "gris" });
   if (c.estadoChip === "operada") etiquetas.push({ texto: "Operada", tono: "verde" });
   if (noVa)
     etiquetas.push({
@@ -105,6 +108,7 @@ export function tarjetaMs(
     movible &&
     !!p.arrastrada &&
     p.arrastrada !== c.programacionId &&
+    !o.turno?.espacios.some((e) => e.cirugia?.guardando) &&
     !!o.turno?.espacios.some((e) => e.cirugia?.programacionId === p.arrastrada);
   const clave =
     o.turno && c.espacio !== null
@@ -132,8 +136,11 @@ export function tarjetaMs(
       "data-ms-chip": c.programacionId,
       "data-estado": c.estadoChip,
       "data-completo": completo ? "" : undefined,
+      "data-ms-guardando": c.guardando ? "" : undefined,
     },
-    alTocar: () => p.alTocarChip(c),
+    alTocar: () => {
+      if (!c.guardando) p.alTocarChip(c);
+    },
   };
 }
 
@@ -524,7 +531,7 @@ export function diasDeTira(dias: string[], hoy: string, l: LecturaMiServicio | n
         diaCorto(f),
         fest,
         base.pasado
-          ? plural(cirugiasDelDia(l, f).length, "cirugía", "cirugías")
+          ? plural(confirmadas(cirugiasDelDia(l, f)).length, "cirugía", "cirugías")
           : abre
             ? plural(n, "lugar libre", "lugares libres")
             : "ninguna sala propia abre",

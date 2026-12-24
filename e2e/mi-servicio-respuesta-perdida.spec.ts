@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
+  abrirCola,
   abrirSemana,
   arrastrarRaton,
   chip,
@@ -11,6 +12,7 @@ import {
   uuid,
   type Escenario,
 } from "./apoyo/mi-servicio-bloques";
+import { cajaVisible } from "./apoyo/caja-visible";
 import { haySupabase, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supabase";
 
 /**
@@ -19,6 +21,7 @@ import { haySupabase, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supaba
  *     verdad («Movida», «Programada»), con su «Deshacer».
  *  2. Sin red: no afirma nada; el aviso se queda hasta que se revisa, y «Revisar» dice cómo quedó.
  *  3. Rechazo por versión: si ya quedó donde se pidió, lo dice; si otro la movió, pide revisarla.
+ *  4. Lo mismo con los datos de la ficha (lo escrito sigue ahí) y con el acomodo a mano de la cola.
  * Datos ficticios; todo es de la semana que viene.
  */
 test.skip(!haySupabase, motivoSinSupabase);
@@ -48,7 +51,7 @@ async function red(page: Page) {
   await page.route(/\/quirofano(\?|$)/, async (ruta) => {
     const p = ruta.request();
     const esAccion = p.method() === "POST";
-    const guarda = esAccion && /"lugar":/.test(p.postData() ?? "");
+    const guarda = esAccion && /"(lugar|notas|ids)":/.test(p.postData() ?? "");
     if (r.modo === "normal") return ruta.continue();
     if (r.modo === "atrasada") return guarda ? ruta.continue() : ruta.abort();
     if (guarda && r.modo !== "sin-red") {
@@ -240,4 +243,89 @@ for (const p of PANTALLAS) {
     await page.waitForTimeout(MAS_QUE_UN_AVISO);
     await expect(aviso(page)).toBeVisible();
   });
+
+  test(`${p.nombre}: datos de la ficha: se pierde la respuesta, o no hay red`, async ({ page }) => {
+    const { e, r } = await preparar(page, { enVivo: false });
+    const notas = () =>
+      psql(`select coalesce(notas, '') from public.cirugias where id = '${uuid(e.cx.rosa)}'`);
+    await chip(page, e.prog.rosa).click();
+    const ficha = page.getByRole("dialog", { name: /Rosa May/ });
+    const mas = ficha.locator("[data-ms-mas-datos]");
+    if (await mas.isVisible()) await mas.click();
+    const datos = ficha.locator("[data-ms-datos]");
+    const escribir = async (texto: string) => {
+      await ficha.locator("[data-ms-cambiar-datos]").click();
+      await ficha.getByRole("textbox", { name: "Notas" }).fill(texto);
+      await ficha.locator("[data-ms-guardar-datos]").click();
+    };
+    // Sí quedó: se cierra como siempre, sin error.
+    r.modo = "pierde";
+    await escribir("Torre de artroscopia");
+    await expect(datos).toHaveAttribute("data-ms-datos", "", { timeout: 20_000 });
+    await expect(datos).toContainText("Torre de artroscopia", { timeout: 20_000 });
+    expect(r.guardados).toBe(1);
+    expect(notas()).toBe("Torre de artroscopia");
+    // Quedó y se fue la red: no lo afirma, lo escrito sigue ahí y «Revisar» lo aclara.
+    r.modo = "pierde-y-corta";
+    await escribir("Con intensificador");
+    await expect(datos.getByRole("alert")).toContainText("Revisa si ya quedó", { timeout: 20_000 });
+    await expect(datos).not.toContainText("No se pudo");
+    await expect(ficha.getByRole("textbox", { name: "Notas" })).toHaveValue("Con intensificador");
+    r.modo = "normal";
+    await datos.getByRole("button", { name: "Revisar" }).click();
+    await expect(datos).toHaveAttribute("data-ms-datos", "", { timeout: 20_000 });
+    await expect(datos).toContainText("Con intensificador", { timeout: 20_000 });
+    // No salió: al revisar, «No quedó guardado» y se guarda sin volver a escribir.
+    r.modo = "sin-red";
+    await escribir("Sin garrote");
+    await expect(datos.getByRole("alert")).toContainText("Revisa si ya quedó", { timeout: 20_000 });
+    r.modo = "normal";
+    await datos.getByRole("button", { name: "Revisar" }).click();
+    await expect(datos.getByRole("alert")).toContainText("No quedó guardado", { timeout: 20_000 });
+    expect(notas()).toBe("Con intensificador");
+    await ficha.locator("[data-ms-guardar-datos]").click();
+    await expect(datos).toHaveAttribute("data-ms-datos", "", { timeout: 20_000 });
+    await expect(datos).toContainText("Sin garrote", { timeout: 20_000 });
+    expect(notas()).toBe("Sin garrote");
+  });
 }
+
+test("cola a mano: se pierde la respuesta y sí quedó; sin red, no lo afirma", async ({ page }) => {
+  await page.routeWebSocket(/\/realtime\//, () => undefined);
+  const e = await sembrarMiServicio();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await entrarJefe(page, e.j);
+  const r = await red(page);
+  await abrirSemana(page, e);
+  await abrirCola(page, "externa");
+  const guardado = () =>
+    psql(`select coalesce(string_agg(cirugia_id::text, ',' order by posicion), '') from public.cola_orden
+           where servicio_id = '${e.servicioId}' and cola = 'externa' and anulado_en is null`);
+  const enPantalla = () =>
+    page
+      .locator("[data-ms-cola-item]:visible")
+      .evaluateAll((l) => l.map((x) => x.getAttribute("data-ms-cola-item")));
+  const antes = await enPantalla();
+  const fila = (id: string | null) => page.locator(`[data-ms-cola-item='${id}']`);
+  await page.locator("[data-ms-acomodar-boton]").click();
+  r.modo = "pierde";
+  const g = await arrastrarRaton(page, fila(antes[1]), () => fila(antes[0]));
+  const b = await cajaVisible(fila(antes[0]));
+  await page.mouse.move(b.x + b.width / 2, b.y + 5, { steps: 4 });
+  await expect(fila(antes[0])).toHaveAttribute("data-ms-lado", "antes");
+  await g.soltar();
+  const esperado = [antes[1], antes[0], ...antes.slice(2)];
+  await expect.poll(guardado).toBe(esperado.join(","));
+  await page.waitForTimeout(MAS_QUE_UN_AVISO);
+  await expect(aviso(page)).toHaveCount(0);
+  expect(await enPantalla()).toEqual(esperado);
+  // Volver al sugerido, sin red.
+  r.modo = "pierde-y-corta";
+  await page.locator("[data-ms-volver-sugerido]").click();
+  await expect(aviso(page)).toContainText("Revisa si ya quedó", { timeout: 20_000 });
+  expect(guardado()).toBe("");
+  r.modo = "normal";
+  await aviso(page).getByRole("button", { name: "Revisar" }).click();
+  await expect.poll(enPantalla, { timeout: 20_000 }).toEqual(antes);
+  await expect(aviso(page)).toHaveCount(0);
+});

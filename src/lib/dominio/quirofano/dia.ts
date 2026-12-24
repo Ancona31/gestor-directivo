@@ -144,11 +144,3 @@ export function tituloSemana(fecha: string): string {
 export function mayuscula(texto: string): string {
   return texto.charAt(0).toUpperCase() + texto.slice(1);
 }
-
-/** Las fechas que cubre la huella en vivo de «Mi servicio»: la semana del día o, en Mes, su cuadrícula. */
-export function rangoDeMiServicio(vista: string, dia: string): { desde: string; hasta: string } {
-  const lunes = lunesDe(dia);
-  return vista === "mes"
-    ? { desde: [lunes, inicioDeMes(dia)].sort()[0], hasta: sumarDias(inicioDeMes(dia), 41) }
-    : { desde: lunes, hasta: sumarDias(lunes, 6) };
-}

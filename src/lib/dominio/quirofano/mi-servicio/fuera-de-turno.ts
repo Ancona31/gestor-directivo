@@ -26,3 +26,7 @@ export const cirugiasDelDia = (l: LecturaMiServicio, fecha: string): CirugiaMs[]
   ...l.turnos.filter((t) => t.abierto && t.fecha === fecha).flatMap(cirugiasDelTurno),
   ...cirugiasFueraDeTurno(l, fecha),
 ];
+
+/** Las que cuentan: una que aún se está guardando no está programada. */
+export const confirmadas = (cs: readonly CirugiaMs[]): CirugiaMs[] =>
+  cs.filter((c) => !c.guardando);

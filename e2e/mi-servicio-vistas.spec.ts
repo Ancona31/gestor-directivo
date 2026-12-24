@@ -230,6 +230,8 @@ test("Turno lleno: cuenta como completo, sin «+», y vuelve al acortar", async 
   await page.locator(`[data-ms-libre='${k}']`).click();
   await page.locator(`[data-ms-elegir='${e.cx.karla}']`).click();
   await expect(turno.locator("[data-ms-chip]")).toContainText("Karla");
+  // Su id es el de la base cuando deja de decir «Guardando».
+  await expect(page.locator("[data-ms-guardando]")).toHaveCount(0, { timeout: 15_000 });
   const id = (await turno.locator("[data-ms-chip]").getAttribute("data-ms-chip"))!;
   const poner = async (min: number) => {
     psql(
