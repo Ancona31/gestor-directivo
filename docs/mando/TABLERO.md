@@ -9,7 +9,7 @@ Solo escribe el PM. Lo terminado se queda hasta cerrar la fase; luego se borra d
 | Sesión | Qué cuida | Situación | Siguiente paso | Id |
 |---|---|---|---|---|
 | Base | Separación entre hospitales, avisos en vivo, protección de guardados, cuenta del dueño | Falta crear | Fase 1 | — |
-| Piso | Pacientes, pendientes, guardias, pase de visita, infecciones y egresados | Existe | Escribir su relevo | `session_01SFKuRXH9DBpd3CVnVuTb31` |
+| Piso | Pacientes, pendientes, guardias, pase de visita, infecciones y egresados | Nueva, en ensayo | Escribir estado y relevo | `session_01SFKuRTpUWrqjzvWLP2onoG` (anterior, sin trabajo nuevo: `session_01SFKuRXH9DBpd3CVnVuTb31`) |
 | Quirófano | Programación, mesa, colegiada, moderador | Existe | Escribir su relevo | `session_01SFKuRV82jVAox9jgV5VHiQ` |
 | Material | Pedidos, proveedores, contratos y hoja de consumo | Existe | Escribir su relevo | `session_01SFKuRUgfVKUJ9E6H4w4WyE` |
 | Acceso | Entradas, códigos, permisos, configuración de personas | Existe | Escribir su relevo | `session_01SFKuRTot3azC5UUBE1FMtK` |
@@ -29,7 +29,8 @@ Las que hoy existen se cambian por una nueva cuando entregan su relevo (pasos en
 
 | Pedido | Sesión | Desde | Situación | Espera a |
 |---|---|---|---|---|
-| 2026-12-24-1 · Estado y relevo de Piso (ensayo) | Piso | 24-dic-2026 | Detenido sin empezar: Piso quiere el sí de Ángel, porque el cambio de mando solo le llegó por otra sesión y tiene pedido no escribir documentos sin que él lo pida | Ángel |
+| 2026-12-24-1 · Estado y relevo de Piso (ensayo) | Piso anterior | 24-dic-2026 | Retirado: no lo empezó porque el cambio de mando solo le llegó por otra sesión y tenía pedido no escribir documentos sin que Ángel lo pidiera | — |
+| 2026-12-24-2 · Estado y relevo de Piso (ensayo) | Piso | 24-dic-2026 | Mandado; falta su reporte y su PR | Piso |
 
 ## Esperando a Ángel
 
