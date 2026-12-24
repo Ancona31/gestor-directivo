@@ -67,7 +67,7 @@ async function Contenido({
       </MarcoPiso>
     );
   return (
-    <MarcoPiso activo={RUTA_QUIROFANO_COLEGIADA} quien={quien} enVivo={{}}>
+    <MarcoPiso activo={RUTA_QUIROFANO_COLEGIADA} quien={quien} enVivo={{ enQuirofano: carga }}>
       <div className="mesa-pantalla">
         <MesaConectada
           carga={carga}

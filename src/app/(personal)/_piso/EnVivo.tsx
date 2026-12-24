@@ -31,12 +31,18 @@ export interface OpcionesEnVivo {
    * «Sin conexión en vivo» flotante, abajo al centro (por omisión). El pase lo pinta en su lugar.
    */
   indicador?: boolean;
+  /**
+   * Pantallas de Quirófano: lo que enseñan (su carga, tal cual). Un aviso de Piso solo las relee si es
+   * de un paciente que sale ahí o que ahora podría salir (`filtro-quirofano.ts`).
+   */
+  enQuirofano?: object;
 }
 
 export function ProveedorEnVivo({
   modo = "cuidadoso",
   yo = null,
   indicador = true,
+  enQuirofano,
   huella,
   children,
 }: OpcionesEnVivo & {
@@ -49,7 +55,7 @@ export function ProveedorEnVivo({
   huella: string | null;
   children: ReactNode;
 }) {
-  const en = useEnVivo({ yo, modo, huella });
+  const en = useEnVivo({ yo, modo, huella, enQuirofano });
   const enCliente = useSyncExternalStore(
     sinSuscripcion,
     () => true,

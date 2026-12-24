@@ -68,7 +68,7 @@ async function Contenido({
   if (!carga.lectura) return <SinQuirofano quien={quien} urgencias={carga.urgencias} />;
   const urgencias = carga.urgencias;
   return (
-    <MarcoPiso activo={RUTA_QUIROFANO} quien={quien} enVivo={{}}>
+    <MarcoPiso activo={RUTA_QUIROFANO} quien={quien} enVivo={{ enQuirofano: carga }}>
       <div className="qy-pantalla" data-ms-pantalla="">
         <MiServicioConectado
           carga={carga}

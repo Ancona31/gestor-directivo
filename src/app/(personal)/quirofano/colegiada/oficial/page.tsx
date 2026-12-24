@@ -48,7 +48,7 @@ async function Contenido({
   });
   if (!carga) redirect(RUTA_QUIROFANO_COLEGIADA);
   return (
-    <MarcoPiso activo={RUTA_QUIROFANO_COLEGIADA} quien={quien} enVivo={{}}>
+    <MarcoPiso activo={RUTA_QUIROFANO_COLEGIADA} quien={quien} enVivo={{ enQuirofano: carga }}>
       <OficialConectada carga={carga} rutaMesa={RUTA_QUIROFANO_COLEGIADA} yo={captura.personalId} />
     </MarcoPiso>
   );

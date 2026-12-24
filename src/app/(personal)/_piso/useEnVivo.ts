@@ -39,6 +39,7 @@ import {
 } from "@/lib/en-vivo/conexion";
 import { subirVersiones, VERSIONES_INICIALES, type VersionesEnVivo } from "@/lib/en-vivo/aplicador";
 import { crearPuestaAlDia } from "@/lib/en-vivo/al-dia";
+import { crearFiltroQuirofano, idsDe } from "@/lib/en-vivo/filtro-quirofano";
 import { vigilarToques } from "@/lib/en-vivo/toques";
 import {
   alSoltarOcupacion,
@@ -47,6 +48,7 @@ import {
   OPCIONES_EN_VIVO,
 } from "@/lib/navegacion/momento-seguro";
 import { canalEnVivoAccion, versionEnVivoAccion } from "./acciones-en-vivo";
+import { pacientesEnQuirofanoAccion } from "@/lib/servidor/quirofano/en-vivo";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 
 /** Cuánto sin canal antes de decir «Sin conexión en vivo». */
@@ -87,11 +89,14 @@ export function useEnVivo({
   yo,
   modo = "cuidadoso",
   huella = null,
+  enQuirofano,
 }: {
   yo: string | null;
   modo?: ModoEnVivo;
   /** La huella con que el servidor pintó la pantalla (q2); null si no la pudo leer. */
   huella?: string | null;
+  /** Lo que enseña una pantalla de Quirófano; sin él, todo aviso relee. */
+  enQuirofano?: object;
 }): EnVivo {
   const router = useRouter();
   const [refrescando, iniciar] = useTransition();
@@ -105,6 +110,9 @@ export function useEnVivo({
   }, [yo]);
   /** La huella del último pintado (cada `router.refresh` trae la suya). */
   const huellaRef = useRef(huella);
+  const cargaRef = useRef(enQuirofano);
+  const filtroRef = useRef<ReturnType<typeof crearFiltroQuirofano> | null>(null);
+  const filtra = enQuirofano !== undefined;
   const alDiaRef = useRef<ReturnType<typeof crearPuestaAlDia> | null>(null);
 
   // Canal y huella → una lectura fresca cuando haga falta y sea buen momento.
@@ -126,13 +134,28 @@ export function useEnVivo({
       graciaMs: GRACIA_MS,
     });
     alDiaRef.current = alDia;
+    // Los ids de la pantalla se sacan una vez por pintado, y solo si llega un aviso.
+    let ids: { de: unknown; son: ReadonlySet<string> } | null = null;
+    const filtro = filtra
+      ? crearFiltroQuirofano({
+          visible: () => document.visibilityState === "visible",
+          enPantalla: () => {
+            if (ids?.de !== cargaRef.current)
+              ids = { de: cargaRef.current, son: idsDe(cargaRef.current) };
+            return ids!.son;
+          },
+          preguntar: (e) => pacientesEnQuirofanoAccion(e).catch(fallaDeAccionCallada),
+          pasar: alDia.aviso,
+        })
+      : null;
+    filtroRef.current = filtro;
     const olvidos = new Set<ReturnType<typeof setTimeout>>();
     const quitar = suscribirEnVivo(
       {
         alAviso: (a) => {
           const { estancia, por } = a;
           const propio = por !== null && por === yoRef.current;
-          alDia.aviso(estancia, propio);
+          (filtro ?? alDia).aviso(estancia, propio);
           if (!estancia || propio) return;
           setDeOtros((m) => new Map(m).set(estancia, (m.get(estancia) ?? 0) + 1));
           const t = setTimeout(() => {
@@ -172,6 +195,8 @@ export function useEnVivo({
     return () => {
       quitar();
       toques.quitar();
+      filtro?.cancelar();
+      filtroRef.current = null;
       alDia.cancelar();
       alDiaRef.current = null;
       dejarDeOir();
@@ -180,7 +205,7 @@ export function useEnVivo({
       document.removeEventListener("focusout", yaMismo, true);
       olvidos.forEach(clearTimeout);
     };
-  }, [router, modo]);
+  }, [router, modo, filtra]);
 
   // El pintado nuevo trae su huella. Va ANTES que el aviso de «aterrizó» (mismo commit): la
   // comparación que esperaba al refresco ya ve la huella nueva.
@@ -188,6 +213,10 @@ export function useEnVivo({
     huellaRef.current = huella;
     alDiaRef.current?.pintadaNueva();
   }, [huella]);
+  useEffect(() => {
+    cargaRef.current = enQuirofano;
+    filtroRef.current?.pintado();
+  }, [enQuirofano]);
   useEffect(() => {
     if (!refrescando) alDiaRef.current?.refrescoTermino();
   }, [refrescando]);
