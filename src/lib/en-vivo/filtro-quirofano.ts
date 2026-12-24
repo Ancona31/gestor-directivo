@@ -29,6 +29,39 @@ export function idsDe(carga: unknown): ReadonlySet<string> {
   return new Set((JSON.stringify(carga ?? null).match(UUID) ?? []).map((x) => x.toLowerCase()));
 }
 
+const esPromesa = (v: unknown): v is PromiseLike<unknown> =>
+  typeof (v as { then?: unknown } | null)?.then === "function";
+
+/**
+ * Una carga puede traer partes que llegan detrás («Todas las cirugías» de la mesa). `alSaber` recibe
+ * los ids: null mientras falte alguna (no se sabe qué se ve) y todos cuando llegan. Devuelve cómo
+ * dejar de esperarlas.
+ */
+export function seguirIds(
+  carga: object,
+  alSaber: (ids: (() => ReadonlySet<string>) | null) => void,
+): () => void {
+  const partes = Object.values(carga);
+  const tarde = partes.filter(esPromesa);
+  const ya = partes.filter((v) => !esPromesa(v));
+  let vigente = true;
+  // Los ids se sacan una vez, y solo si llega un aviso.
+  const saber = (todo: unknown[]) => {
+    let ids: ReadonlySet<string> | null = null;
+    alSaber(() => (ids ??= idsDe(todo)));
+  };
+  if (!tarde.length) saber(ya);
+  else {
+    alSaber(null);
+    void Promise.allSettled(tarde.map((p) => Promise.resolve(p))).then((r) => {
+      if (vigente) saber([ya, r.map((x) => (x.status === "fulfilled" ? x.value : null))]);
+    });
+  }
+  return () => {
+    vigente = false;
+  };
+}
+
 export interface FiltroQuirofano {
   aviso: (estancia: string | null, propio: boolean) => void;
   /** La pantalla se pintó de nuevo. */
@@ -37,7 +70,8 @@ export interface FiltroQuirofano {
 }
 
 export function crearFiltroQuirofano(o: {
-  enPantalla: () => ReadonlySet<string>;
+  /** Los ids de lo que se ve; null si aún no se sabe (entonces todo aviso importa). */
+  enPantalla: () => ReadonlySet<string> | null;
   visible: () => boolean;
   preguntar: (estancias: string[]) => Promise<PacienteEnQuirofano[] | null>;
   /** El aviso sí importa aquí. */
@@ -49,7 +83,7 @@ export function crearFiltroQuirofano(o: {
   const descartadas = new Map<string, { ids: string[]; propio: boolean; hasta: number }>();
   const seVe = (ids: string[]) => {
     const vista = o.enPantalla();
-    return ids.some((x) => vista.has(x.toLowerCase()));
+    return vista === null || ids.some((x) => vista.has(x.toLowerCase()));
   };
 
   const preguntar = async () => {
@@ -73,6 +107,7 @@ export function crearFiltroQuirofano(o: {
       rafaga.avisar();
     },
     pintado() {
+      if (o.enPantalla() === null) return;
       for (const [estancia, d] of descartadas) {
         const vigente = Date.now() < d.hasta;
         if (vigente && !seVe(d.ids)) continue;
