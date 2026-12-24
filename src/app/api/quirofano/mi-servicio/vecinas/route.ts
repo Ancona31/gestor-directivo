@@ -1,5 +1,6 @@
 import { connection, NextResponse, type NextRequest } from "next/server";
 import { CABECERAS_SIN_RASTRO } from "@/lib/acceso/canje";
+import { comprobar, SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 import { sesionDeCaptura } from "@/lib/datos/censo/sesion";
 import { leerVecinasMs } from "@/lib/datos/quirofano/mi-servicio/carga";
 import { clienteServidor } from "@/lib/datos/servidor";
@@ -18,11 +19,12 @@ export async function GET(peticion: NextRequest) {
   const q = peticion.nextUrl.searchParams;
   const cliente = await clienteServidor();
   const [captura, vecinas] = await Promise.all([
-    sesionDeCaptura(cliente).catch(() => null),
+    comprobar(sesionDeCaptura(cliente)),
     leerVecinasMs(cliente, { lunes: q.get("lunes") ?? "", huella: q.get("huella") }).catch(
       () => null,
     ),
   ]);
+  if (captura === SIN_COMPROBAR) return responder({ ok: false }, 503);
   if (!captura) return responder({ ok: false }, 401);
   return vecinas ? responder(vecinas) : responder({ ok: false }, 502);
 }
