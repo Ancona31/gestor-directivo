@@ -8,7 +8,7 @@
  * Un tipo o una fase nuevos sin su renglón en las tablas de abajo no compilan y rompen la prueba.
  */
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { armarCenso, leerPendientesAntiguos } from "@/lib/datos/censo/lectura";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import {
@@ -318,6 +318,15 @@ const DATOS: Partial<Record<TipoPendiente, Record<string, unknown>>> = {
 };
 
 describe("la tarjeta, la lista y su PDF dicen lo mismo", () => {
+  // Las piezas del PDF (VIEW, TEXT) pintadas como HTML: React avisa de sus mayúsculas en cada una.
+  beforeAll(() => {
+    const error = console.error;
+    vi.spyOn(console, "error").mockImplementation((...a: unknown[]) => {
+      if (!String(a[0]).includes("incorrect casing")) error(...a);
+    });
+    return () => vi.restoreAllMocks();
+  });
+
   it("las tablas de esta guarda cubren todos los tipos y todas las fases", () => {
     expect(Object.keys(PASOS).sort()).toEqual([...TIPOS].sort());
     expect(Object.keys(FASES).sort()).toEqual([...FASES_HILO].sort());
