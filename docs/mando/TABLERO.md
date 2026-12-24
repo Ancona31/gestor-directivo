@@ -38,7 +38,7 @@ Las que hoy existen se cambian por una nueva cuando entregan su relevo (pasos en
 | 2026-12-24-6 · Estado y relevo de Rendimiento | Rendimiento | 24-dic-2026 | Terminado y unido (PR 221) | — |
 | 2026-12-24-7 · Guardar en el repositorio los guiones de medición | Rendimiento anterior | 24-dic-2026 | Entregado (PR 225); faltan las pruebas automáticas. Después, corregir en `rendimiento.md` que ya están en el repositorio | Pruebas |
 | 2026-12-24-9 · Medir el punto de partida | Rendimiento | 24-dic-2026 | Mandado | Rendimiento |
-| 2026-12-24-10 · Fase 1: plan de la regla que protege los guardados, pérdida de alergias reproducida y maqueta del aviso | Base | 24-dic-2026 | Mandado. No se construye hasta revisar el plan y tener la maqueta aprobada | Base |
+| 2026-12-24-10 · Fase 1: plan de la regla que protege los guardados, pérdida de alergias reproducida y maqueta del aviso | Base | 24-dic-2026 | Plan revisado, aceptado y unido (PR 228). Reparto de dueños de `base.md` confirmado. Los guardados de poco efecto van al final, dentro de la fase. No se construye hasta que Ángel apruebe la maqueta | Ángel |
 | Pruebas automáticas más cortas para cambios de puro texto (PR 220). Ángel se lo encargó directo a Rendimiento | Rendimiento | 24-dic-2026 | Terminado y unido. Un PR que solo cambia `.md` corre solo la revisión rápida | — |
 | Aclarar el trabajo sin subir de las sesiones anteriores de Quirófano y Material, antes de archivarlas | PM | 24-dic-2026 | Material: dice que no hay nada pendiente; una rama (`material-excel`) la comparó por archivos, no línea por línea. Quirófano: nada que se pierda; la rama `qx-ajustes-autorizados` está completa en `develop`. `material-excel` ya se comparó por renglón y está completa en `develop`. Falta unir las maquetas. No borrar la rama `quirofano` | Pruebas |
 
@@ -63,6 +63,10 @@ Las preguntas sin prisa de cada módulo están en su relevo, en `docs/estado/mod
 
 | Qué | De quién | Desde |
 |---|---|---|
+| **1.** Aprobar la maqueta del aviso cuando dos personas cambian lo mismo, con «Guardar los dos» en textos: https://claude.ai/artifact/FEGn9bWNc26wvHwww2dw4i | Base | 24-dic-2026 |
+| **2.** Si quitar una enfermedad crónica pide confirmar, como alergias (recomendado) | Base | 24-dic-2026 |
+| **3.** Si al egresar se enseña y se pregunta solo por el pendiente nuevo que no se vio (recomendado) | Base | 24-dic-2026 |
+| **4.** Un ajuste de permisos entre jefes; el detalle lo tiene el PM | Base y Acceso | 24-dic-2026 |
 | Si los pendientes de Acceso que Ángel dejó en pausa el 11-dic se corrigen en la fase 5 | Acceso | 24-dic-2026 |
 | Quitar o no del repaso uno por uno las interconsultas en espera | Piso | 24-dic-2026 |
 | Si al suspender una cirugía por falta de material el paciente queda en «Espera material». Hoy no queda. Sin prisa | Piso y Quirófano | 24-dic-2026 |
@@ -77,4 +81,8 @@ La última en `develop` es la 1306.
 
 | Del | Al | Sesión | Pedido |
 |---|---|---|---|
-| 1307 | 1326 | Base | Fase 1, construcción |
+| 1307 | 1311 | Base | Fase 1, construcción |
+| 1312 | 1316 | Piso | Fase 1, construcción |
+| 1317 | 1320 | Quirófano | Fase 1, construcción |
+| 1321 | 1323 | Material | Fase 1, construcción |
+| 1324 | 1326 | Acceso | Fase 1, construcción |
