@@ -34,7 +34,7 @@ Las que hoy existen se cambian por una nueva cuando entregan su relevo (pasos en
 | 2026-12-24-3 · Estado y relevo de Quirófano | Quirófano | 24-dic-2026 | Revisado, cumple (PR 224); faltan su reporte y las pruebas automáticas | Pruebas |
 | 2026-12-24-4 · Estado y relevo de Material | Material | 24-dic-2026 | Revisado, cumple (PR 223); faltan su reporte y las pruebas automáticas | Pruebas |
 | 2026-12-24-5 · Estado y relevo de Acceso | Acceso | 24-dic-2026 | Revisado, cumple (PR 222); faltan su reporte, con el punto reservado, y las pruebas automáticas | Acceso |
-| 2026-12-24-8 · Rescatar las maquetas aprobadas el 22 y 23-dic | Quirófano anterior | 24-dic-2026 | Mandado | Quirófano anterior |
+| 2026-12-24-8 · Rescatar las maquetas aprobadas el 22 y 23-dic | Quirófano anterior | 24-dic-2026 | Entregado (PR 226): oficial, vista concentrada, acta y celular; faltan las pruebas automáticas | Pruebas |
 | 2026-12-24-6 · Estado y relevo de Rendimiento | Rendimiento | 24-dic-2026 | Entregado y revisado (PR 221); faltan las pruebas automáticas | Pruebas |
 | 2026-12-24-7 · Guardar en el repositorio los guiones de medición | Rendimiento | 24-dic-2026 | Entregado (PR 225); faltan las pruebas automáticas. Después, corregir en `rendimiento.md` que ya están en el repositorio | Pruebas |
 | Pruebas automáticas más cortas para cambios de puro texto (PR 220). Rendimiento dice que Ángel se lo encargó directo | Rendimiento | 24-dic-2026 | Revisado; faltan sus pruebas | Pruebas |
