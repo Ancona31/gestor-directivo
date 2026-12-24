@@ -42,7 +42,7 @@ Sirven: `ls`, `cat`, `head`, `tail`, `grep`, `wc`; `git fetch`, `status`, `log`,
 
 ## Abrir y cerrar sesiones
 
-Con el sí de Ángel, tú creas la sesión (`create_session`, este repositorio, rama `develop`, el mismo entorno que las demás) y le mandas su primer mensaje de `ARRANQUE.md`. También la archivas tú. Él no tiene que abrirla ni escribirle.
+Con el sí de Ángel, tú creas la sesión (`create_session`, este repositorio, rama `develop`, y siempre `environment_id` = `env_01Y19NHDFwoymTEzaSebVr8S`, el entorno `gestor-directivo`; si no lo pones, hereda el tuyo y puede nacer con tu candado, sin poder programar) y le mandas su primer mensaje de `ARRANQUE.md`. También la archivas tú. Él no tiene que abrirla ni escribirle.
 
 ## Tu resumen para Ángel
 
