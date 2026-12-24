@@ -84,7 +84,14 @@ import {
 } from "@/lib/servidor/quirofano/mi-servicio/acciones";
 import { CapturaCodigo } from "../../mesa/CapturaCodigo";
 import { BotonTurnoCompleto, PasoDuracion } from "../../mesa/TiempoDeSala";
-import { conComprobacion, NO_QUEDO, REVISANDO, seQueda, SIN_SABER } from "../conComprobacion";
+import {
+  conComprobacion,
+  NO_QUEDO,
+  REVISANDO,
+  seQueda,
+  SIN_SABER,
+  sinRespuesta,
+} from "../conComprobacion";
 import { CambiosDelDiaMs } from "../DiaPublicacion";
 import { FichaPrestado } from "../prestamos/FichaPrestado";
 import { RetirarMs } from "../RetirarMs";
@@ -367,7 +374,10 @@ export function MiServicioTelefono({
       const lanzar = (): Promise<ResultadoMs<object>> => {
         switch (op.op) {
           case "desprogramar":
-            return desprogramarMsAccion({ programacionId: op.programacionId, version: op.version });
+            return desprogramarMsAccion({
+              programacionId: op.programacionId,
+              version: op.version,
+            }).catch(sinRespuesta);
           case "programar": {
             const d = {
               lugar: op.lugar,
@@ -377,8 +387,8 @@ export function MiServicioTelefono({
               clave,
             };
             return cola.suspendidas.some((x) => x.ref.id === op.ref.id)
-              ? reprogramarMsAccion({ cirugiaId: op.ref.id, ...d })
-              : programarMsAccion({ ref: op.ref, codigos: op.codigos, ...d });
+              ? reprogramarMsAccion({ cirugiaId: op.ref.id, ...d }).catch(sinRespuesta)
+              : programarMsAccion({ ref: op.ref, codigos: op.codigos, ...d }).catch(sinRespuesta);
           }
           case "mover":
             return moverMsAccion({
@@ -386,7 +396,7 @@ export function MiServicioTelefono({
               version: op.version,
               lugar: op.lugar,
               festivoOk: op.festivoOk,
-            });
+            }).catch(sinRespuesta);
           case "ordenarTurno":
             return ordenarTurnoMsAccion({
               salaId: op.salaId,
@@ -395,15 +405,15 @@ export function MiServicioTelefono({
               orden: op.orden,
               arrastrada: op.arrastrada,
               versiones: op.versiones,
-            });
+            }).catch(sinRespuesta);
           case "duracion":
             return cambiarDuracionMsAccion({
               programacionId: op.programacionId,
               version: op.version,
               duracionMin: op.duracionMin,
-            });
+            }).catch(sinRespuesta);
           case "recuperar":
-            return recuperarMsAccion({ prestamoId: op.prestamoId });
+            return recuperarMsAccion({ prestamoId: op.prestamoId }).catch(sinRespuesta);
           case "prestar":
             return prestarMsAccion({
               salaId: op.salaId,
@@ -411,7 +421,7 @@ export function MiServicioTelefono({
               turno: op.turno,
               completo: op.completo,
               clave,
-            });
+            }).catch(sinRespuesta);
         }
       };
       const r = await guardar(op, lanzar, o);
@@ -533,7 +543,7 @@ export function MiServicioTelefono({
                 festivoOk: o.festivoOk,
                 sinProtocolo: o.sinProtocolo,
                 clave,
-              })
+              }).catch(sinRespuesta)
             : programarMsAccion({
                 ref: item.ref,
                 lugar,
@@ -541,7 +551,7 @@ export function MiServicioTelefono({
                 festivoOk: o.festivoOk,
                 sinProtocolo: o.sinProtocolo,
                 clave,
-              }),
+              }).catch(sinRespuesta),
         o,
       );
       if (!r.ok) {
@@ -613,7 +623,7 @@ export function MiServicioTelefono({
             version: m.c.version,
             lugar,
             festivoOk: o.festivoOk,
-          }),
+          }).catch(sinRespuesta),
         o,
       );
       if (!r.ok) {
@@ -656,7 +666,7 @@ export function MiServicioTelefono({
     iniciar(async () => {
       const r = await guardar(
         { op: "ordenarTurno", ...lugar, orden },
-        () => ordenarTurnoMsAccion({ ...lugar, orden, arrastrada }),
+        () => ordenarTurnoMsAccion({ ...lugar, orden, arrastrada }).catch(sinRespuesta),
         o,
       );
       if (!r.ok) {
@@ -695,7 +705,10 @@ export function MiServicioTelefono({
     iniciar(async () => {
       const r = await guardar(
         { op: "desprogramar", programacionId: c.programacionId },
-        () => desprogramarMsAccion({ programacionId: c.programacionId, version: c.version }),
+        () =>
+          desprogramarMsAccion({ programacionId: c.programacionId, version: c.version }).catch(
+            sinRespuesta,
+          ),
         o,
       );
       if (!r.ok) {
@@ -739,7 +752,7 @@ export function MiServicioTelefono({
             programacionId: c.programacionId,
             version: c.version,
             duracionMin: min,
-          }),
+          }).catch(sinRespuesta),
         o,
       );
       if (!r.ok) {

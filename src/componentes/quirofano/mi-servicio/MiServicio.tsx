@@ -84,7 +84,14 @@ import {
 } from "./arrastre/useArrastreMs";
 import { BarraMiServicio } from "./BarraMiServicio";
 import { ColaMs, ORDENES_INICIALES } from "./ColaMs";
-import { conComprobacion, NO_QUEDO, REVISANDO, seQueda, SIN_SABER } from "./conComprobacion";
+import {
+  conComprobacion,
+  NO_QUEDO,
+  REVISANDO,
+  seQueda,
+  SIN_SABER,
+  sinRespuesta,
+} from "./conComprobacion";
 import { PendientesMs } from "./PendientesMs";
 import { useAcomodo } from "./useAcomodo";
 import {
@@ -392,7 +399,7 @@ function MiServicioEscritorio({
                 sinProtocolo: o.sinProtocolo,
                 festivoOk: o.festivoOk,
                 clave,
-              })
+              }).catch(sinRespuesta)
             : programarMsAccion({
                 ref: o.ref,
                 lugar: o.lugar,
@@ -401,14 +408,14 @@ function MiServicioEscritorio({
                 festivoOk: o.festivoOk,
                 codigos: o.codigos,
                 clave,
-              });
+              }).catch(sinRespuesta);
         case "mover":
           return moverMsAccion({
             programacionId: o.programacionId,
             version: o.version,
             lugar: o.lugar,
             festivoOk: o.festivoOk,
-          });
+          }).catch(sinRespuesta);
         case "ordenarTurno":
           return ordenarTurnoMsAccion({
             salaId: o.salaId,
@@ -417,27 +424,27 @@ function MiServicioEscritorio({
             orden: o.orden,
             arrastrada: o.arrastrada,
             versiones: o.versiones,
-          });
+          }).catch(sinRespuesta);
         case "desprogramar":
           return desprogramarMsAccion({
             programacionId: o.programacionId,
             version: o.version,
-          });
+          }).catch(sinRespuesta);
         case "duracion":
           return cambiarDuracionMsAccion({
             programacionId: o.programacionId,
             version: o.version,
             duracionMin: o.duracionMin,
-          });
+          }).catch(sinRespuesta);
         case "recuperar":
-          return recuperarMsAccion({ prestamoId: o.prestamoId });
+          return recuperarMsAccion({ prestamoId: o.prestamoId }).catch(sinRespuesta);
         case "prestar":
           return prestarMsAccion({
             salaId: o.salaId,
             fecha: o.fecha,
             turno: o.turno,
             completo: o.completo,
-          });
+          }).catch(sinRespuesta);
       }
     };
     const correr = async (o: OpMs): Promise<ResultadoMs<object>> => {
