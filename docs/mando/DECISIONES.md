@@ -4,6 +4,7 @@ La más nueva arriba. Solo escribe el PM. Si una cambia, no se borra: se marca �
 
 | Fecha | Decisión | A qué afecta |
 |---|---|---|
+| 24-dic-2026 | Ángel solo habla con el Project Manager. No les escribe ni les pega textos a las demás sesiones | Todas las sesiones |
 | 24-dic-2026 | Tablero visual «Quién está trabajando»: solo qué sesión trabaja y en qué, en breve. Sin consumo de tokens. Para más contexto se le pregunta al Project Manager. Muestra aceptada: https://claude.ai/artifact/339WdjDdNmgkYk4KtyPVYD | Mando; se conecta y se prueba en el ensayo con Piso |
 | 24-dic-2026 | Aprobado el plan de obra de 18 fases y el Método Mando Único | Todo el proyecto |
 | 24-dic-2026 | Todos los módulos quedan completos antes del piloto | Orden del plan |
