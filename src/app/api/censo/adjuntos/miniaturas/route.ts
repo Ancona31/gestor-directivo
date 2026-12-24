@@ -3,7 +3,7 @@ import { idsDeLista } from "@/lib/archivos/ids";
 import { ErrorCenso } from "@/lib/datos/censo/errores";
 import { verMiniaturas } from "@/lib/datos/censo/miniaturas";
 import { hacerMiniaturasFaltantes } from "@/lib/servidor/privilegiado/miniaturas";
-import { clienteQueLee, peticionInvalida, responder, sinSesion } from "../../respuestas";
+import { peticionInvalida, quienLee, responder, sinSesion } from "../../respuestas";
 
 /**
  * Miniaturas de fotos adjuntas, todas en una respuesta.
@@ -14,12 +14,13 @@ import { clienteQueLee, peticionInvalida, responder, sinSesion } from "../../res
 export async function GET(peticion: NextRequest) {
   const ids = idsDeLista(peticion.nextUrl.searchParams.get("archivos"));
   if (!ids) return peticionInvalida();
-  const cliente = await clienteQueLee();
-  if (!cliente) return sinSesion();
+  const quien = await quienLee();
+  if (quien instanceof Response) return quien;
+  const { cliente, cabeceras } = quien;
   try {
     const { miniaturas, faltan } = await verMiniaturas(cliente, ids);
     if (faltan.length) after(() => hacerMiniaturasFaltantes(cliente, faltan));
-    return responder({ ok: true, valor: miniaturas });
+    return responder({ ok: true, valor: miniaturas }, 200, cabeceras);
   } catch (e) {
     if (e instanceof ErrorCenso && e.codigo === "sin_permiso") return sinSesion();
     console.error(`[miniaturas] no se leyeron: ${e instanceof Error ? e.message : e}`);

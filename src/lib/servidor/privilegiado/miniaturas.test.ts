@@ -6,7 +6,11 @@ vi.mock("./cliente", () => ({
   clientePrivilegiado: () => ({
     schema: () => ({ rpc: bd.rpc }),
     from: () => ({
-      select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: bd.fila }) }) }),
+      // La clave del servidor solo lee estas columnas de `archivos` (0102; guarda 16 de 999).
+      select: (columnas: string) => {
+        for (const c of columnas.split(", ")) expect(["id", "bucket", "ruta"]).toContain(c);
+        return { eq: () => ({ maybeSingle: async () => ({ data: bd.fila }) }) };
+      },
     }),
     storage: { from: () => ({ download: bajar }) },
   }),
@@ -16,7 +20,7 @@ const bajar = vi.fn(async () => ({ data: new Blob([bd.contenido as BlobPart]) })
 const { confirmarArchivoSubido } = await import("./archivos");
 const { hacerMiniaturasFaltantes } = await import("./miniaturas");
 
-const FOTO = { id: "foto", bucket: "evidencia", ruta: "r", tipo: "estudio", mime: "image/jpeg" };
+const FOTO = { id: "foto", bucket: "evidencia", ruta: "servicio/estudio/2026/12/foto.jpg" };
 const llamadas = () => bd.rpc.mock.calls.map(([fn]) => fn);
 
 beforeEach(async () => {
@@ -50,8 +54,8 @@ describe("al confirmar una subida", () => {
   });
 
   it("ni un PDF ni la foto de una cartilla llevan miniatura", async () => {
-    for (const otra of [{ tipo: "documento", mime: "application/pdf" }, { tipo: "cartilla" }]) {
-      bd.fila = { ...FOTO, ...otra };
+    for (const ruta of ["s/documento/2026/12/a.pdf", "s/cartilla/2026/12/a.jpg"]) {
+      bd.fila = { ...FOTO, ruta };
       await confirmarArchivoSubido("foto");
     }
     expect(llamadas()).toEqual(["fn_confirmar_archivo", "fn_confirmar_archivo"]);

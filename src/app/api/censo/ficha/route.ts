@@ -6,7 +6,7 @@ import { verMiniaturas } from "@/lib/datos/censo/miniaturas";
 import { partesDeLista } from "@/lib/dominio/censo/lectura-ficha";
 import { urlsDeLectura } from "@/lib/servidor/archivos";
 import { hacerMiniaturasFaltantes } from "@/lib/servidor/privilegiado/miniaturas";
-import { clienteQueLee, peticionInvalida, sinSesion } from "../respuestas";
+import { peticionInvalida, quienLee } from "../respuestas";
 
 /**
  * Lo que la ficha del paciente lee aparte del censo, en una sola petición.
@@ -23,8 +23,9 @@ export async function GET(peticion: NextRequest) {
   const estancia = consulta.get("estancia");
   const partes = partesDeLista(consulta.get("partes"));
   if (!esUuid(estancia) || !partes) return peticionInvalida();
-  const cliente = await clienteQueLee();
-  if (!cliente) return sinSesion();
+  const quien = await quienLee();
+  if (quien instanceof Response) return quien;
+  const { cliente, cabeceras } = quien;
 
   const cancelada = () => peticion.signal.aborted;
   const alAbrir = !consulta.has("partes");
@@ -56,6 +57,7 @@ export async function GET(peticion: NextRequest) {
   return new Response(flujo, {
     headers: {
       ...CABECERAS_SIN_RASTRO,
+      ...cabeceras,
       "Content-Type": "text/plain; charset=utf-8",
       "X-Content-Type-Options": "nosniff",
     },

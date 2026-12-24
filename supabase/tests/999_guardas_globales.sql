@@ -423,7 +423,7 @@ begin
     ('app.puede_leer_objeto(text, text)', '{authenticated}'),
     ('app.fn_reservar_archivo_servidor(uuid, public.tipo_archivo, text, bigint, text, uuid)', '{service_role}'),
     ('app.fn_confirmar_archivo(uuid, bytea)', '{service_role}'),
-    -- Miniaturas de los adjuntos (1301)
+    -- Miniaturas de los adjuntos (1302)
     ('app.fn_ver_miniaturas(uuid[])', '{authenticated}'),
     ('app.fn_guardar_miniatura(uuid, bytea)', '{service_role}'),
     ('app.insertar_archivo(uuid, public.tipo_archivo, text, bigint, text, uuid, uuid)', '{}'),

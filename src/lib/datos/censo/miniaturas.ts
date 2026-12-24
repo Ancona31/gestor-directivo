@@ -10,7 +10,7 @@ export interface MiniaturasLeidas {
 }
 
 /**
- * Las miniaturas de estos archivos que la sesión puede ver (1301), cada una con su lectura «miniatura»
+ * Las miniaturas de estos archivos que la sesión puede ver (1302), cada una con su lectura «miniatura»
  * en la bitácora. Las que no tienen llegan como null.
  */
 export async function verMiniaturas(

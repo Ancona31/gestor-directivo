@@ -1,16 +1,18 @@
 import type { ClienteSupabase } from "@/lib/datos/cookies";
-import type { TipoArchivo } from "@/lib/archivos/reglas";
 import { hacerMiniatura } from "@/lib/servidor/miniatura";
 import { clientePrivilegiado } from "./cliente";
 
 /**
- * Las miniaturas de las fotos adjuntas (1301) con la clave de servicio: solo se guardan aquí. Verlas es
+ * Las miniaturas de las fotos adjuntas (1302) con la clave de servicio: solo se guardan aquí. Verlas es
  * con la sesión (lib/datos/censo/miniaturas.ts).
  */
 
-/** Las fotos adjuntas a un paciente; ni PDF, ni cartillas, ni nada del servicio. */
-export const llevaMiniatura = (a: { tipo: TipoArchivo; mime: string }) =>
-  (a.tipo === "estudio" || a.tipo === "documento") && a.mime.startsWith("image/");
+/**
+ * Las fotos adjuntas a un paciente; ni PDF, ni cartillas, ni nada del servicio. Lo dice la ruta, que fija
+ * la base (<servicio>/<tipo>/<año>/<mes>/<id>.<ext>): la clave del servidor no lee más columnas (0102).
+ */
+export const llevaMiniatura = (a: { ruta: string }) =>
+  /^[^/]+\/(estudio|documento)\/.+\.(jpg|png|webp)$/.test(a.ruta);
 
 /** La hace y la guarda. Nunca truena: sin miniatura, la foto se ve como siempre. */
 export async function guardarMiniatura(
@@ -50,7 +52,7 @@ export async function hacerMiniaturasFaltantes(
   try {
     const { data } = await cliente
       .from("archivos")
-      .select("id, bucket, ruta, tipo, mime")
+      .select("id, bucket, ruta")
       .in("id", ids)
       .not("subido_en", "is", null)
       .is("anulado_en", null);

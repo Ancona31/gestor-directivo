@@ -2,7 +2,7 @@ import sharp from "sharp";
 
 /** Lado mayor de una miniatura, en píxeles. */
 export const LADO_MINIATURA = 320;
-/** Lo que pesa a lo mucho (también lo exige la base, 1301): cuatro caben en un viaje de 80 KB. */
+/** Lo que pesa a lo mucho (también lo exige la base, 1302): cuatro caben en un viaje de 80 KB. */
 export const BYTES_MINIATURA = 14 * 1024;
 /** Una foto de teléfono llega a 48 megapíxeles; más que esto es un archivo dañado o malicioso. */
 const PIXELES_MAXIMOS = 50_000_000;

@@ -18,18 +18,23 @@ export function useMiniatura(
 ): { src: string | null; falta: boolean } {
   const caja = useContext(ContextoMiniaturas);
   const id = adjunto && puedeTenerMiniatura(adjunto) ? adjunto.archivo_id : null;
-  const [vista, setVista] = useState<{ id: string; src: string | null } | null>(null);
+  const [vista, setVista] = useState<{
+    id: string;
+    src: string | null;
+    caja: CajaDeMiniaturas | null;
+  } | null>(null);
   useEffect(() => {
     if (!activo || !id) return;
     let vigente = true;
     (caja ?? crearMiniaturas()).ver(id).then(
-      (src) => vigente && setVista({ id, src }),
+      (src) => vigente && setVista({ id, src, caja }),
       () => undefined,
     );
     return () => {
       vigente = false;
     };
   }, [caja, id, activo]);
-  const mia = vista?.id === id ? vista : null;
+  // De esta caja: si se vació (la sesión se cerró), deja de verse.
+  const mia = vista?.id === id && vista.caja === caja ? vista : null;
   return { src: mia?.src ?? null, falta: adjunto !== null && (!id || mia?.src === null) };
 }

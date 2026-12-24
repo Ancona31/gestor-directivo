@@ -461,17 +461,23 @@ export function SeccionSeries({
   /** Abre la evolución de fotos de la serie (f1): el mismo visor que en completados. */
   alVerEvolucion?: (serieId: string) => void;
 }) {
-  const { valor: series, error, recargar } = useParteDeFicha(estanciaId, "series", version);
+  const {
+    valor: series,
+    error,
+    recargar,
+  } = useParteDeFicha(estanciaId, "series", version, { enVivo: false });
   const [cambio, setCambio] = useState<ResumenSerie | null>(null);
   const [verTerminadas, setVerTerminadas] = useState(false);
-  if (error && !series)
-    return <ErrorDeLectura que="lo que se repite" error={error} alReintentar={recargar} />;
-  if (!series || series.length === 0) return null;
+  const aviso = error ? (
+    <ErrorDeLectura que="lo que se repite" error={error} alReintentar={recargar} />
+  ) : null;
+  if (!series || series.length === 0) return aviso;
   const vivas = series.filter((s) => s.estado !== "terminada");
   const terminadas = series.filter((s) => s.estado === "terminada");
   const mostrar = verTerminadas ? series : vivas;
   return (
     <>
+      {aviso}
       <Lista titulo={`Se repite · ${vivas.length}`}>
         {mostrar.map((s) => {
           const tira = s.tira ?? [];

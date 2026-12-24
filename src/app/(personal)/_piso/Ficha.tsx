@@ -1766,7 +1766,7 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
             }}
           />
         ) : null}
-        {errorHistorial && !historial ? (
+        {errorHistorial ? (
           // Lo abierto sigue a la vista (viene con el censo); falta lo ya hecho.
           <ErrorDeLectura
             que="lo ya hecho de sus pendientes"
@@ -1776,7 +1776,7 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
               recargarEvolucion();
             }}
           />
-        ) : errorEvolucion && !evolucion ? (
+        ) : errorEvolucion ? (
           <ErrorDeLectura
             que="la evolución de las fotos"
             error={errorEvolucion}

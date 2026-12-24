@@ -21,7 +21,7 @@ export async function confirmarArchivoSubido(archivoId: string): Promise<Archivo
   const bd = clientePrivilegiado();
   const { data: fila, error: errorFila } = await bd
     .from("archivos")
-    .select("bucket, ruta, tipo, mime")
+    .select("bucket, ruta")
     .eq("id", archivoId)
     .maybeSingle();
   if (errorFila) throw new Error(`No se pudo leer el archivo: ${errorFila.message}`);

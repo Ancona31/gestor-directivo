@@ -35,7 +35,6 @@ import {
 } from "@/lib/dominio/evolucion-fotos";
 import { ETIQUETA_FRECUENCIA } from "@/lib/dominio/pendientes-recurrentes";
 import { usePiso } from "./contexto";
-import { useVersionEnVivo } from "./EnVivo";
 import { useParteDeFicha } from "./LecturaDeFicha";
 import { iconoDePendiente } from "./piezas";
 
@@ -45,12 +44,11 @@ import { iconoDePendiente } from "./piezas";
  */
 export function useEvolucionDeFotos(estanciaId: string, clave: string) {
   const piso = usePiso();
-  const vivo = useVersionEnVivo(estanciaId);
   // Si no llega, los renglones se ven uno por uno, como antes de las series.
   const { valor, error, recargar } = useParteDeFicha(
     estanciaId,
     "evolucion",
-    `${clave}|${piso.versionFotos}|${vivo}`,
+    `${clave}|${piso.versionFotos}`,
   );
   return { evolucion: valor, error, recargar };
 }

@@ -45,7 +45,6 @@ import {
 } from "@/lib/dominio/censo";
 import { capturarBateriaAccion } from "./acciones-adjuntos";
 import { usePiso } from "./contexto";
-import { useVersionEnVivo } from "./EnVivo";
 import { abrirCamara, abrirGaleria } from "./FotoDePendiente";
 import { ErrorDeLectura } from "./HistorialPendientes";
 import { useParteDeFicha } from "./LecturaDeFicha";
@@ -94,12 +93,11 @@ export function LabsPorBateria({
 }) {
   const piso = usePiso();
   // En vivo (l1): se vuelven a leer cuando alguien del servicio cambia algo de ESTE paciente.
-  const vivo = useVersionEnVivo(p.estancia_id);
   const {
     valor: datos,
     error,
     recargar,
-  } = useParteDeFicha(p.estancia_id, "laboratorios", `${piso.versionFotos}|${vivo}`);
+  } = useParteDeFicha(p.estancia_id, "laboratorios", `${piso.versionFotos}`);
   const [capturar, setCapturar] = useState(false);
   const [corrigiendo, setCorrigiendo] = useState<LabPersonalizado | null>(null);
   const [visor, setVisor] = useState<{ bateria: string; id: string } | null>(null);

@@ -4,7 +4,7 @@ import { ErrorCenso } from "@/lib/datos/censo/errores";
 import { leerEvidenciaDelPase } from "@/lib/datos/censo/evidencia";
 import { verMiniaturas } from "@/lib/datos/censo/miniaturas";
 import { hacerMiniaturasFaltantes } from "@/lib/servidor/privilegiado/miniaturas";
-import { clienteQueLee, peticionInvalida, responder, sinSesion } from "../respuestas";
+import { peticionInvalida, quienLee, responder } from "../respuestas";
 
 /**
  * «Evidencia reciente» de una tarjeta del pase.
@@ -15,8 +15,9 @@ export async function GET(peticion: NextRequest) {
   const consulta = peticion.nextUrl.searchParams;
   const estancia = consulta.get("estancia");
   if (!esUuid(estancia)) return peticionInvalida();
-  const cliente = await clienteQueLee();
-  if (!cliente) return sinSesion();
+  const quien = await quienLee();
+  if (quien instanceof Response) return quien;
+  const { cliente, cabeceras } = quien;
   try {
     const valor = await leerEvidenciaDelPase(cliente, estancia, {
       ver:
@@ -28,7 +29,7 @@ export async function GET(peticion: NextRequest) {
             }
           : undefined,
     });
-    return responder({ ok: true, valor });
+    return responder({ ok: true, valor }, 200, cabeceras);
   } catch (e) {
     if (!(e instanceof ErrorCenso))
       console.error(`[evidencia] no se leyó: ${e instanceof Error ? e.message : e}`);

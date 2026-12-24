@@ -1,3 +1,4 @@
+import { anunciarSesionCerrada } from "./sesion-cerrada";
 import { avisarVersionNueva } from "./version-nueva";
 
 /** Una lectura por GET que no se pudo hacer, con el texto para la persona. */
@@ -15,10 +16,18 @@ export class FallaDeLectura extends Error {
 /** Lo que se dice cuando una lectura no llega (sin red o el servidor no responde). */
 export const SIN_RESPUESTA = "No hubo respuesta del servidor. Revisa la conexión.";
 
+/** De quién es la respuesta (la sesión y la persona que declaró). */
+export const CABECERA_QUIEN = "x-quien";
+const OTRA_PERSONA = "Ahora otra persona usa este equipo. Vuelve a intentarlo.";
+let quien: string | null = null;
+
 /**
  * GET a una ruta de la app, nunca de caché y cancelable. Si no contesta bien, `FallaDeLectura`; una
  * ruta que ya no existe es de una versión anterior y pide el aviso «Hay una versión nueva». Cancelar
  * rechaza con el `AbortError` de siempre.
+ *
+ * Con la sesión bloqueada o terminada, o si la contestaron a nombre de otra persona, además se avisa a
+ * quien guarda algo en memoria (sesion-cerrada.ts). «No se pudo comprobar» (503) no es eso: solo falla.
  */
 export async function leerApi(ruta: string, señal?: AbortSignal): Promise<Response> {
   let r: Response;
@@ -28,11 +37,21 @@ export async function leerApi(ruta: string, señal?: AbortSignal): Promise<Respo
     if (señal?.aborted) throw e;
     throw new FallaDeLectura(SIN_RESPUESTA);
   }
-  if (r.ok) return r;
+  if (r.ok) {
+    const de = r.headers.get(CABECERA_QUIEN);
+    const cambio = de !== null && quien !== null && de !== quien;
+    quien = de ?? quien;
+    if (!cambio) return r;
+    void r.body?.cancel();
+    anunciarSesionCerrada();
+    throw new FallaDeLectura(OTRA_PERSONA, true);
+  }
   if (r.status === 404) avisarVersionNueva();
   const cuerpo = (await r.json().catch(() => null)) as {
     error?: string;
     sesionVencida?: boolean;
   } | null;
-  throw new FallaDeLectura(cuerpo?.error ?? SIN_RESPUESTA, cuerpo?.sesionVencida === true);
+  const vencida = cuerpo?.sesionVencida === true;
+  if (vencida) anunciarSesionCerrada();
+  throw new FallaDeLectura(cuerpo?.error ?? SIN_RESPUESTA, vencida);
 }

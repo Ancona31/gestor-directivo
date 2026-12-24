@@ -16,7 +16,12 @@ import { useEnVivo, type EnVivo, type ModoEnVivo } from "./useEnVivo";
  * Fuera de un proveedor (pantallas que no se ponen al día solas) todo queda quieto: sin aviso ni
  * versiones que cambien.
  */
-const QUIETO: EnVivo = { sinConexion: false, deOtros: new Map(), versiones: VERSIONES_INICIALES };
+const QUIETO: EnVivo = {
+  sinConexion: false,
+  deOtros: new Map(),
+  versiones: VERSIONES_INICIALES,
+  leidoCon: null,
+};
 const Contexto = createContext<EnVivo>(QUIETO);
 
 export interface OpcionesEnVivo {

@@ -11,6 +11,8 @@ import {
   motivoSinSupabase,
   sembrarJefatura,
   type Jefatura,
+  envejecerSesion,
+  sesionesDe,
 } from "./apoyo/supabase";
 import { abrirBloque } from "./apoyo/tarjeta";
 
@@ -145,8 +147,36 @@ test("cerrar la hoja a media subida: sigue, lo dice y queda guardada en su pacie
   expect(await guardados(a)).toHaveLength(1);
   expect(await guardados(b)).toHaveLength(0);
   // Y la lista de la ficha, que siguió abierta, ya la tiene.
-  await expect(ficha.getByRole("button", { name: /^Abrir Radiografía/ })).toHaveCount(1);
+  const fila = ficha.getByRole("button", { name: /^Abrir Radiografía/ });
+  await expect(fila).toHaveCount(1);
+  // Con su miniatura, hecha al confirmar la subida.
+  await fila.scrollIntoViewIfNeeded();
+  await expect(fila.locator('[data-miniatura-lista="lista"]')).toBeVisible();
   await expect(aviso(page, "guardado")).toHaveCount(0, { timeout: 10_000 });
+  await ctx.close();
+});
+
+test("la sesión se bloquea con la ficha abierta y una foto a medio subir: no queda nada a la vista", async ({
+  browser,
+}) => {
+  const { j, a } = await servicio();
+  const { ctx, page } = await entrar(browser, j);
+  const ficha = await abrirFicha(page, A);
+  const hoja = await elegirFoto(page, ficha, await fotoDeHoja(page));
+  await detenerSubida(page);
+  await hoja.getByRole("button", { name: "Guardar estudio" }).click();
+  await hoja.getByRole("button", { name: "Cerrar", exact: true }).click();
+  await expect(aviso(page, "subiendo")).toContainText(A);
+  // La pantalla de desbloqueo no llega (mala red): aun así, lo de memoria se suelta en el acto.
+  await page.route("**/desbloquear**", () => undefined);
+  for (const s of await sesionesDe(j.servicioId)) if (!s.revocada_en) envejecerSesion(s.id, 16);
+  const respuesta = page.waitForResponse((r) => r.url().includes("/api/censo/ficha"));
+  await page.locator("[data-tarjeta-siguiente]:visible").click();
+  expect((await respuesta).status()).toBe(401);
+  await expect(aviso(page, "subiendo")).toHaveCount(0);
+  await expect(page.locator('dialog img[src^="blob:"], dialog img[src^="data:"]')).toHaveCount(0);
+  await expect(page.getByText(/^Sin (estudios ni documentos|laboratorios)/)).toHaveCount(0);
+  expect(await guardados(a)).toHaveLength(0);
   await ctx.close();
 });
 

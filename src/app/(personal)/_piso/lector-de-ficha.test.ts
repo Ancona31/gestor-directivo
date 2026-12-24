@@ -7,8 +7,12 @@ import {
 import { FallaDeLectura } from "@/lib/navegacion/leer-api";
 import { crearLectorDeFicha, ESPERA_AL_CAMBIAR_MS, leerFichaPorRed } from "./lector-de-ficha";
 
-const linea = (estancia: string, parte: ParteDeFicha, valor: unknown = `${parte} de ${estancia}`) =>
-  ({ estancia, parte, ok: true, valor }) as LineaDeFicha;
+const linea = (
+  estancia: string,
+  parte: ParteDeFicha,
+  valor: unknown = `${parte} de ${estancia}`,
+  huella: string | null = "h1",
+) => ({ estancia, parte, ok: true, valor, huella }) as LineaDeFicha;
 const caida = (estancia: string, parte: ParteDeFicha) =>
   ({ estancia, parte, ok: false, error: "se cayó" }) as LineaDeFicha;
 
@@ -163,6 +167,117 @@ describe("al cambiar de paciente", () => {
     mostrar(lector, "a");
     await pasar();
     expect(viajes).toHaveLength(2);
+  });
+});
+
+describe("en vivo", () => {
+  /** La pantalla con la versión del paciente; `leidoCon`: lo último fue algo que guardó quien mira. */
+  const vivo = (lector: Lector, version: number, leidoCon: string | null) =>
+    PARTES_DE_FICHA.forEach((p) => lector.seguir("a", p, "1", { version, leidoCon }));
+  /** Abierta y leída por completo con la huella h1. */
+  async function abierta() {
+    const r = red();
+    vivo(r.lector, 0, null);
+    await pasar();
+    PARTES_DE_FICHA.forEach((p) => r.viajes[0].llega(linea("a", p)));
+    await r.viajes[0].termina();
+    return r;
+  }
+
+  it("el aviso de otra persona vuelve a leer la ficha, en un viaje", async () => {
+    const { viajes, lector } = await abierta();
+    vivo(lector, 1, null);
+    await pasar();
+    expect(viajes).toHaveLength(2);
+    expect(viajes[1].partes).toEqual(PARTES_DE_FICHA);
+  });
+
+  it("el propio no vuelve a leer lo que ya se leyó con ese cambio", async () => {
+    const { viajes, lector } = await abierta();
+    // Guardó algo: su hoja volvió a leer los laboratorios, ya con la huella nueva.
+    lector.releer("a", ["laboratorios"]);
+    await pasar();
+    viajes[1].llega(linea("a", "laboratorios", "nuevo", "h2"));
+    await viajes[1].termina();
+    vivo(lector, 1, "h2");
+    await pasar();
+    // Solo lo que aún no lo trae, una vez.
+    expect(viajes[2].partes).toEqual(PARTES_DE_FICHA.filter((p) => p !== "laboratorios"));
+    PARTES_DE_FICHA.forEach((p) => viajes[2].llega(linea("a", p, "nuevo", "h2")));
+    await viajes[2].termina();
+    vivo(lector, 2, "h2");
+    await pasar();
+    expect(viajes).toHaveLength(3);
+  });
+
+  it("si el propio llega con la lectura en camino, espera a ver si ya lo trae", async () => {
+    const { viajes, lector } = await abierta();
+    lector.releer("a", PARTES_DE_FICHA);
+    await pasar();
+    vivo(lector, 1, "h2");
+    await pasar();
+    expect(viajes).toHaveLength(2);
+    PARTES_DE_FICHA.forEach((p) =>
+      viajes[1].llega(linea("a", p, "nuevo", p === "fotos" ? "h1" : "h2")),
+    );
+    await viajes[1].termina();
+    expect(viajes).toHaveLength(3);
+    expect(viajes[2].partes).toEqual(["fotos"]);
+  });
+
+  it("guardar una foto sí relee aunque lo último en vivo haya sido propio", async () => {
+    const { viajes, lector } = await abierta();
+    vivo(lector, 1, "h1");
+    lector.seguir("a", "adjuntos", "foto nueva", { version: 1, leidoCon: "h1" });
+    await pasar();
+    expect(viajes[1].partes).toEqual(["adjuntos"]);
+  });
+
+  it("una parte que falló no queda al día: ni con el aviso propio ni si nada cambia", async () => {
+    const { viajes, lector } = await abierta();
+    vivo(lector, 1, null);
+    await pasar();
+    PARTES_DE_FICHA.forEach((p) =>
+      viajes[1].llega(p === "historial" ? caida("a", p) : linea("a", p, "nuevo", "h2")),
+    );
+    await viajes[1].termina();
+    expect(lector.leer().partes.historial).toEqual({ valor: "historial de a", error: "se cayó" });
+    vivo(lector, 2, "h2");
+    await pasar();
+    expect(viajes[2].partes).toEqual(["historial"]);
+    await viajes[2].falla(new Error("sin red"));
+    lector.releerFallidas();
+    await pasar();
+    expect(viajes[3].partes).toEqual(["historial"]);
+    viajes[3].llega(linea("a", "historial", "nuevo", "h2"));
+    await viajes[3].termina();
+    lector.releerFallidas();
+    await pasar();
+    expect(viajes).toHaveLength(4);
+  });
+});
+
+describe("la sesión se cierra o cambia de persona", () => {
+  it("cancela, vacía y no pide nada sola; al reintentar con sesión, vuelve", async () => {
+    const { viajes, lector } = red();
+    mostrar(lector, "a");
+    await pasar();
+    viajes[0].llega(linea("a", "historial"));
+    lector.cerrar();
+    expect(viajes[0].senal.aborted).toBe(true);
+    viajes[0].llega(linea("a", "adjuntos"));
+    for (const p of PARTES_DE_FICHA) {
+      expect(lector.leer().partes[p]?.valor).toBeNull();
+      expect(lector.leer().partes[p]?.error).toMatch(/sesión terminó/);
+    }
+    mostrar(lector, "a");
+    lector.releerFallidas();
+    await pasar(1_000);
+    expect(viajes).toHaveLength(1);
+    lector.releer("a", ["historial"]);
+    await pasar();
+    viajes[1].llega(linea("a", "historial"));
+    expect(lector.leer().partes.historial).toEqual({ valor: "historial de a", error: null });
   });
 });
 

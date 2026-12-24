@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import {
   Aviso,
   Boton,
@@ -32,8 +32,8 @@ import { RecorteDocumento } from "@/componentes/fotos/RecorteDocumento";
 import type { DatosAdjunto } from "./acciones-adjuntos";
 import { AvisoDeSubida } from "./AvisoDeSubida";
 import type { LoQueSube, Subida } from "./cola-de-subidas";
+import { alCerrarseLaSesion } from "@/lib/navegacion/sesion-cerrada";
 import { usePiso } from "./contexto";
-import { useVersionEnVivo } from "./EnVivo";
 import { useParteDeFicha } from "./LecturaDeFicha";
 import { MiniaturaDeLista } from "./MiniaturaDeLista";
 import { fechaCorta } from "./piezas";
@@ -111,15 +111,24 @@ function EspacioDelInternamiento({ espacio }: { espacio: EspacioDeAdjuntos }) {
 export function SeccionAdjuntos({ p }: { p: PacienteDelCenso }) {
   const piso = usePiso();
   // En vivo (l1): la lista se vuelve a leer cuando alguien del servicio cambia algo de ESTE paciente.
-  const vivo = useVersionEnVivo(p.estancia_id);
   // versionFotos: una foto de pendiente recién guardada también aparece aquí.
   const {
     valor: adjuntos,
     error,
     recargar,
-  } = useParteDeFicha(p.estancia_id, "adjuntos", `${piso.versionFotos}|${vivo}`);
+  } = useParteDeFicha(p.estancia_id, "adjuntos", `${piso.versionFotos}`);
   const [modal, setModal] = useState<"estudio" | "documento" | null>(null);
   const [visor, setVisor] = useState<string | null>(null);
+  // La sesión se bloqueó o cambió de persona: las hojas empiezan de nuevo, sin la foto que tenían.
+  const [cierres, setCierres] = useState(0);
+  useEffect(
+    () =>
+      alCerrarseLaSesion(() => {
+        setModal(null);
+        setCierres((n) => n + 1);
+      }),
+    [],
+  );
 
   const vivos = (adjuntos ?? []).filter((a) => !a.anulado_en);
   const bytes = vivos.reduce((s, a) => s + a.bytes, 0);
@@ -199,7 +208,7 @@ export function SeccionAdjuntos({ p }: { p: PacienteDelCenso }) {
 
       {/* Por paciente: la ficha pasa de uno a otro sin cerrarse, y lo capturado no pasa con ella. */}
       <SubirEstudio
-        key={`estudio-${p.estancia_id}`}
+        key={`estudio-${p.estancia_id}-${cierres}`}
         abierto={modal === "estudio"}
         alCerrar={() => setModal(null)}
         estanciaId={p.estancia_id}
@@ -207,7 +216,7 @@ export function SeccionAdjuntos({ p }: { p: PacienteDelCenso }) {
         alSubir={recargar}
       />
       <SubirDocumento
-        key={`documento-${p.estancia_id}`}
+        key={`documento-${p.estancia_id}-${cierres}`}
         abierto={modal === "documento"}
         alCerrar={() => setModal(null)}
         p={p}

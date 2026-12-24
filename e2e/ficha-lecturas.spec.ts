@@ -171,6 +171,29 @@ test.describe("sin red", () => {
   });
 });
 
+test("no poder comprobar el acceso no es sesión cerrada ni ficha vacía", async ({ page }) => {
+  const s = await sembrarCensoIngreso();
+  const nombre = `Paciente Prueba Sin Comprobar ${s.sufijo}`;
+  const { estanciaId } = await pacienteEn(s, { nombre, cama: "204" });
+  await entrarComoResidente(page, s);
+  await page.route(`**${RUTA_FICHA}?*`, (r) =>
+    r.fulfill({
+      status: 503,
+      json: { ok: false, error: "No pudimos comprobar tu acceso. Vuelve a intentarlo." },
+    }),
+  );
+  await page.goto(`/censo?paciente=${estanciaId}`);
+  const errores = page.locator("[data-error-lectura]:visible");
+  await expect(errores.first()).toContainText("No pudimos comprobar tu acceso");
+  await expect(page.getByText(/^Sin (estudios ni documentos|laboratorios)/)).toHaveCount(0);
+  await expect(page.getByText(/sesión terminó/)).toHaveCount(0);
+  await page.unroute(`**${RUTA_FICHA}?*`);
+  // Vuelve sola con la red.
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(errores).toHaveCount(0);
+  await expect(page.getByText("Sin estudios ni documentos")).toBeVisible();
+});
+
 test.describe("al pasar de un paciente a otro", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 

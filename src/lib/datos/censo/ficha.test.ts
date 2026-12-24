@@ -29,6 +29,7 @@ function cliente(fallan: string[] = []) {
     await Promise.resolve();
     if (fallan.includes(nombre))
       return { data: null, error: { code: "P0001", message: `falló ${nombre}` } };
+    if (nombre === "en_vivo_version") return { data: "h1", error: null };
     return { data: nombre === "fotos_de_pendientes" ? FOTOS : [], error: null };
   });
   return { llamadas, c: { schema: () => ({ rpc }) } as never };
@@ -77,6 +78,21 @@ describe("leerFicha", () => {
     firmar.mockRejectedValueOnce(new Error("Storage"));
     await leerFicha(c, "e", { partes: ["fotos"], alLlegar, firmar });
     expect(alLlegar.mock.calls[1][0]).toMatchObject({ ok: true, valor: FOTOS });
+  });
+});
+
+describe("la huella del en vivo", () => {
+  it("se lee antes que los datos y va con cada parte leída; la que falló no la lleva", async () => {
+    const { llamadas, c } = cliente(["adjuntos_de_estancia"]);
+    const huellas = new Map<string, unknown>();
+    await leerFicha(c, "e", {
+      partes: PARTES_DE_FICHA,
+      alLlegar: (l) => huellas.set(l.parte, l.ok ? l.huella : "falló"),
+    });
+    for (const f of ["fotos_de_pendientes", "baterias_de", "historial_pendientes"])
+      expect(llamadas.indexOf(f)).toBeGreaterThan(llamadas.indexOf("en_vivo_version"));
+    expect(huellas.get("adjuntos")).toBe("falló");
+    expect(huellas.get("fotos")).toBe("h1");
   });
 });
 

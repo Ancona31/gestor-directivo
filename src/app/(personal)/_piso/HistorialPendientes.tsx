@@ -40,7 +40,6 @@ import {
 } from "@/lib/dominio/censo";
 import { deshacerPendienteAccion } from "./acciones";
 import { usePiso } from "./contexto";
-import { useVersionEnVivo } from "./EnVivo";
 import { useParteDeFicha } from "./LecturaDeFicha";
 import {
   cuadrosDeFotos,
@@ -64,11 +63,10 @@ export { SIN_RESPUESTA };
  */
 export function useHistorialPendientes(estanciaId: string, clave: string) {
   const piso = usePiso();
-  const vivo = useVersionEnVivo(estanciaId);
   const { valor, error, recargar } = useParteDeFicha(
     estanciaId,
     "historial",
-    `${clave}|${piso.versionFotos}|${vivo}`,
+    `${clave}|${piso.versionFotos}`,
   );
   return { historial: valor, error, recargar };
 }

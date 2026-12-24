@@ -7,7 +7,7 @@ import { haySupabase, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supaba
 import { abrirBloque, tarjetaPaciente } from "./apoyo/tarjeta";
 
 /**
- * Miniaturas de las fotos adjuntas (1301; decisión del 23-dic-2026), con imágenes ficticias:
+ * Miniaturas de las fotos adjuntas (1302; decisión del 23-dic-2026), con imágenes ficticias:
  *  - la lista «Estudios y documentos» enseña miniaturas; verlas se registra como «miniatura» y abrir la
  *    completa, como «ver»; reabrirla se registra pero no la baja otra vez;
  *  - una foto de antes se ve como siempre la primera vez, y entonces se le hace la suya;
@@ -31,7 +31,7 @@ const conMiniatura = (archivo: string) =>
   psql(`select count(*) from public.miniaturas_de_adjuntos
          where archivo_id = '${archivo}' and contenido is not null`);
 
-/** Un paciente con la foto de su lesión, su resultado y un estudio suelto (subidos «antes» de 1301). */
+/** Un paciente con la foto de su lesión, su resultado y un estudio suelto (subidos «antes» de 1302). */
 async function escena(page: Page, nombre: string) {
   const s = await sembrarCensoIngreso();
   const foto = readFileSync(FOTO_ESTUDIO);

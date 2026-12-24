@@ -32,6 +32,7 @@ import { Aviso, Boton, Modal } from "@/componentes/ui";
 import { RecorteDocumento } from "@/componentes/fotos/RecorteDocumento";
 import { useFotoComoPdf } from "@/componentes/fotos/useFotoComoPdf";
 import { prepararTaller } from "@/lib/archivos/comprimir";
+import { alCerrarseLaSesion } from "@/lib/navegacion/sesion-cerrada";
 import {
   ETIQUETA_PENDIENTE,
   esPendienteConFoto,
@@ -170,6 +171,16 @@ export const FotoDePendiente = forwardRef<
 >(function FotoDePendiente({ alGuardar, alGuardando }, ref) {
   const [captura, setCaptura] = useState<{ objetivo: ObjetivoFoto; fotos: File[] } | null>(null);
   const [problema, setProblema] = useState(false);
+
+  // La sesión se bloqueó o cambió de persona: la foto que se estaba guardando se suelta.
+  useEffect(
+    () =>
+      alCerrarseLaSesion(() => {
+        setCaptura(null);
+        setProblema(false);
+      }),
+    [],
+  );
 
   useImperativeHandle(ref, () => ({
     tomar: (o, origen = "camara") => {

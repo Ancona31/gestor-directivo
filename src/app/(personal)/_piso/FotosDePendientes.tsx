@@ -22,7 +22,6 @@ import {
 } from "@/lib/dominio/censo";
 import { cuadrosDeFotos } from "@/lib/dominio/evolucion-fotos";
 import { usePiso } from "./contexto";
-import { useVersionEnVivo } from "./EnVivo";
 import { ErrorDeLectura } from "./HistorialPendientes";
 import { useParteDeFicha } from "./LecturaDeFicha";
 import { fechaCorta, iconoDePendiente } from "./piezas";
@@ -31,12 +30,7 @@ import { fechaCorta, iconoDePendiente } from "./piezas";
 export function useFotosDePendientes(estanciaId: string) {
   const piso = usePiso();
   // En vivo (l1): también cuando alguien del servicio cambia algo de ESTE paciente.
-  const vivo = useVersionEnVivo(estanciaId);
-  const { valor, error, recargar } = useParteDeFicha(
-    estanciaId,
-    "fotos",
-    `${piso.versionFotos}|${vivo}`,
-  );
+  const { valor, error, recargar } = useParteDeFicha(estanciaId, "fotos", `${piso.versionFotos}`);
   return { lista: valor, error, recargar };
 }
 

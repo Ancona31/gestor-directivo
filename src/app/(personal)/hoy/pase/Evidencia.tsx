@@ -11,7 +11,7 @@
  *    brinco). Leer metadatos no abre ninguna foto. Se vuelve a leer cuando ESE paciente cambia
  *    (en vivo, l1) o con una foto guardada aquí; mientras llega, se queda lo anterior.
  *  - `TiraEvidencia`: hasta 4 miniaturas y «+N». Solo la tarjeta visible tiene las suyas, que llegan
- *    con sus datos en la misma respuesta (1301; quedan en la bitácora como «miniatura»). Abrir una en
+ *    con sus datos en la misma respuesta (1302; quedan en la bitácora como «miniatura»). Abrir una en
  *    grande baja la imagen completa y queda como «ver». Los PDF, sin miniatura, se dibujan abriendo el
  *    archivo y comparten esa apertura con el visor (`ProveedorImagenes`).
  *  - Un toque abre el visor ÚNICO de f1 (`VisorFotos`): se desliza entre toda la evidencia y, si
@@ -34,6 +34,7 @@ import { crearMiniaturas } from "@/componentes/censo/fotos/miniaturas";
 import { ContextoMiniaturas, useMiniatura } from "@/componentes/censo/fotos/useMiniatura";
 import { versionDe } from "@/lib/en-vivo/aplicador";
 import { leerApi } from "@/lib/navegacion/leer-api";
+import { alCerrarseLaSesion } from "@/lib/navegacion/sesion-cerrada";
 import type { Miniaturas } from "@/lib/dominio/censo/miniaturas";
 import type { RelojDelServicio } from "@/lib/dominio/evolucion-fotos";
 import {
@@ -113,6 +114,16 @@ export function ProveedorEvidencia({
       vigente = false;
     };
   }, [clave, versiones, piso.versionFotos, deEsta]);
+  // La sesión se bloqueó o cambió de persona: no queda nada de los pacientes.
+  useEffect(
+    () =>
+      alCerrarseLaSesion(() => {
+        deEsta.miniaturas.soltar();
+        pedidas.current.clear();
+        setDatos(new Map());
+      }),
+    [deEsta],
+  );
   return (
     <ContextoEvidencia.Provider value={datos}>
       <ContextoMiniaturas.Provider value={deEsta.miniaturas}>

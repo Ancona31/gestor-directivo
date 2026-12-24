@@ -40,9 +40,14 @@ export interface ImagenesDeLinea {
   miniaturas?: Miniaturas;
 }
 
+/**
+ * `huella`: la del en vivo leída ANTES que la parte. Si es la de ahora, la parte está al día; una
+ * lectura a la que le faltó algo nunca la trae igual.
+ */
 export type LineaDeFicha = {
   [K in ParteDeFicha]: { estancia: string; parte: K } & (
-    ({ ok: true; valor: DatosDeFicha[K] } & ImagenesDeLinea) | { ok: false; error: string }
+    | ({ ok: true; valor: DatosDeFicha[K]; huella: string | null } & ImagenesDeLinea)
+    | { ok: false; error: string }
   );
 }[ParteDeFicha];
 
