@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
+import { desbloqueoLento, vigilarALaVista } from "./apoyo/a-la-vista";
 import { fotoDeHoja, usarRecorte } from "./apoyo/recorte";
 import { perderLaSiguienteRespuesta } from "./apoyo/red";
 import { esperarHidratacion } from "./apoyo/reposo";
@@ -51,6 +52,8 @@ async function entrar(browser: Browser, j: Jefatura) {
   const ctx = await browser.newContext({
     viewport: { width: 1440, height: 900 },
     extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+    // Sin él, la red que la prueba retiene es la de verdad.
+    serviceWorkers: "block",
   });
   const page = await ctx.newPage();
   await page.goto(`/e/${await crearEnlacePersona(j.servicioId, j.residente)}`);
@@ -192,8 +195,10 @@ for (const [como, enterarse] of Object.entries(SE_ENTERA))
     await hoja.getByRole("button", { name: "Guardar estudio" }).click();
     await hoja.getByRole("button", { name: "Cerrar", exact: true }).click();
     await expect(aviso(page, "subiendo")).toContainText(A);
-    // La carga completa de desbloqueo no llega (mala red): aun así, lo de memoria se suelta en el acto.
-    await page.route("**/desbloquear**", () => undefined);
+    // El desbloqueo tarda en llegar (mala red): aun así, lo de memoria se suelta en el acto.
+    const cargas = await desbloqueoLento(page);
+    const visto = await vigilarALaVista(page, A);
+    await expect.poll(() => visto()?.nombres).toBeGreaterThan(0);
     for (const s of await sesionesDe(j.servicioId)) if (!s.revocada_en) envejecerSesion(s.id, 16);
     // Bloqueada, ninguna lectura de la ficha contesta datos.
     const fichas: number[] = [];
@@ -205,18 +210,14 @@ for (const [como, enterarse] of Object.entries(SE_ENTERA))
         );
     });
     await enterarse(page);
-    // Se dice: la pantalla de desbloqueo o, en la ficha que sigue abierta, que la sesión terminó.
+    await expect.poll(visto).toEqual({ nombres: 0, fotos: 0 });
+    await expect(page).toHaveURL(/\/desbloquear/);
+    expect(cargas()).toBeLessThanOrEqual(1);
     const abierta = page.locator("dialog[data-tarjeta-paciente]");
-    await expect(
-      page
-        .getByText("Pasó un rato sin uso", { exact: false })
-        .or(abierta.getByText("Tu sesión terminó", { exact: false }))
-        .filter({ visible: true })
-        .first(),
-    ).toBeVisible();
+    await expect(page.getByText("Pasó un rato sin uso", { exact: false })).toBeVisible();
+    await expect(page.getByText(A).filter({ visible: true })).toHaveCount(0);
     await expect(aviso(page, "subiendo")).toHaveCount(0);
     await expect(page.locator('dialog img[src^="blob:"], dialog img[src^="data:"]')).toHaveCount(0);
-    // En la ficha (la tabla del censo, detrás, dice «Sin laboratorios» con lo que sí leyó).
     await expect(abierta.getByText(VACIO).filter({ visible: true })).toHaveCount(0);
     expect(fichas.filter((x) => x !== 401)).toEqual([]);
     expect(await guardados(a)).toHaveLength(0);
