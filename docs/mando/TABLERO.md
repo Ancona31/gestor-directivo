@@ -30,13 +30,14 @@ Las que hoy existen se cambian por una nueva cuando entregan su relevo (pasos en
 | Pedido | Sesión | Desde | Situación | Espera a |
 |---|---|---|---|---|
 | 2026-12-24-1 · Estado y relevo de Piso (ensayo) | Piso anterior | 24-dic-2026 | Retirado: no lo empezó porque el cambio de mando solo le llegó por otra sesión y tenía pedido no escribir documentos sin que Ángel lo pidiera | — |
-| 2026-12-24-2 · Estado y relevo de Piso (ensayo) | Piso | 24-dic-2026 | Mandado; falta su reporte y su PR | Piso |
+| 2026-12-24-2 · Estado y relevo de Piso (ensayo) | Piso | 24-dic-2026 | Entregado (PR 219). Regresado por una corrección: completar la lista de lugares con hora fija. Faltan también las pruebas automáticas | Piso |
 
 ## Esperando a Ángel
 
 | Qué | De quién | Desde |
 |---|---|---|
 | Quitar o no del repaso uno por uno las interconsultas en espera | Piso | 24-dic-2026 |
+| Si al suspender una cirugía por falta de material el paciente queda en «Espera material». Hoy no queda. Sin prisa | Piso y Quirófano | 24-dic-2026 |
 | Si los días de un paciente que pasa a cargo de otro servicio siguen contando para Ortopedia | Indicadores | 1-dic-2026 |
 | Primera tanda de decisiones de Telegram | Telegram | 17-dic-2026 |
 | Si los hospitales exigen que los datos estén en México. Se necesita antes de la fase 17 | Producción | 30-nov-2026 |
