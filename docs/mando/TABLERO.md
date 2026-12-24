@@ -29,7 +29,7 @@ Las que hoy existen se cambian por una nueva cuando entregan su relevo (pasos en
 
 | Pedido | Sesión | Desde | Situación | Espera a |
 |---|---|---|---|---|
-| 2026-12-24-1 · Estado y relevo de Piso (ensayo) | Piso | 24-dic-2026 | Mandado; falta su reporte y su PR | Piso |
+| 2026-12-24-1 · Estado y relevo de Piso (ensayo) | Piso | 24-dic-2026 | Detenido sin empezar: Piso quiere el sí de Ángel, porque el cambio de mando solo le llegó por otra sesión y tiene pedido no escribir documentos sin que él lo pida | Ángel |
 
 ## Esperando a Ángel
 
