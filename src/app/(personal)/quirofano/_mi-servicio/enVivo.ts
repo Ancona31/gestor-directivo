@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useEffect, useRef, useTransition } from "react";
 import { crearPuestaAlDia } from "@/lib/en-vivo/al-dia";
 import {
@@ -16,6 +15,7 @@ import {
   leerSenales,
   OPCIONES_EN_VIVO,
 } from "@/lib/navegacion/momento-seguro";
+import { releerPantalla } from "../../_material/acciones";
 import { canalQuirofanoAccion, versionQuirofanoAccion } from "@/lib/servidor/quirofano/en-vivo";
 
 /**
@@ -31,7 +31,6 @@ function transporteDeSiempre(): TransporteQuirofano {
 
 /** Quirófano en vivo: un refresco cuando cambia algo de la unidad en el rango que se ve. */
 export function useQuirofanoEnVivo(huella: string | null, desde: string, hasta: string) {
-  const router = useRouter();
   const [refrescando, iniciar] = useTransition();
   const huellaRef = useRef(huella);
   const alDiaRef = useRef<ReturnType<typeof crearPuestaAlDia> | null>(null);
@@ -41,7 +40,14 @@ export function useQuirofanoEnVivo(huella: string | null, desde: string, hasta: 
       seguro: () => esMomentoSeguro(leerSenales(document, OPCIONES_EN_VIVO)),
       pintada: () => huellaRef.current,
       leerHuella: () => versionQuirofanoAccion(desde, hasta).catch(fallaDeAccionCallada),
-      aplicar: () => iniciar(() => router.refresh()),
+      // Por una acción y no con `router.refresh()`: el marco de Piso escucha el mismo cambio y también
+      // refresca. Si la dirección se cambió sin pasar por la página (otra semana, `?programar=`), Next
+      // no reconoce lo que llega y, con dos refrescos a la vez, recarga la página entera: se pierde la
+      // hoja abierta y lo escrito. La respuesta de la acción trae la página completa y lo pone al día.
+      aplicar: () =>
+        iniciar(async () => {
+          await releerPantalla().catch(fallaDeAccionCallada);
+        }),
     });
     alDiaRef.current = alDia;
     const quitar = suscribirQuirofano(
@@ -65,7 +71,7 @@ export function useQuirofanoEnVivo(huella: string | null, desde: string, hasta: 
       document.removeEventListener("visibilitychange", alVolver);
       document.removeEventListener("close", yaMismo, true);
     };
-  }, [router, desde, hasta]);
+  }, [desde, hasta]);
   useEffect(() => {
     huellaRef.current = huella;
   }, [huella]);

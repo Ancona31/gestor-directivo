@@ -115,6 +115,56 @@ test("lo que cambia otro en la semana a la que se pasó llega solo", async ({ pa
   expect(direccion(page).get("fecha")).toBe(e.dia(7));
 });
 
+test("un cambio que avisan Piso y Quirófano a la vez no recarga la página entera", async ({
+  page,
+}) => {
+  await entrarJefe(page, e.j);
+  await abrirSemana(page, e);
+  // La dirección cambia sin pasar por la página: es cuando Next puede no reconocer lo que relee.
+  await page.locator("[data-ms-siguiente]").click();
+  await expect(dia(page, e.dia(7))).toBeVisible(T);
+  await expect.poll(() => direccion(page).get("fecha")).toBe(e.dia(7));
+  await page.evaluate(() => ((window as unknown as { sigue?: boolean }).sigue = true));
+  // Las lecturas de la página tardan como en un teléfono: las que salen juntas se encuentran.
+  await page.route(RUTA, async (ruta) => {
+    const p = ruta.request();
+    if (p.method() === "GET" && !p.headers()["next-router-prefetch"])
+      await new Promise((r) => setTimeout(r, 600));
+    await ruta.continue();
+  });
+  const documentos: string[] = [];
+  page.on("request", (r) => {
+    if (r.isNavigationRequest()) documentos.push(r.url());
+  });
+  // Los dos canales ya oyen antes de que otro cambie nada.
+  await page.waitForTimeout(2_000);
+  const jefe = await clienteJefe(e.j);
+  const { error } = await jefe.schema("app").rpc("fn_ms_programar", {
+    p_ref_tipo: "estancia",
+    p_ref_id: e.piso,
+    p_sala: e.sala1,
+    p_fecha: e.dia(9),
+    p_turno: "matutino",
+    p_espacio: 1,
+    p_duracion_min: 60,
+    p_codigos: {
+      procedimiento_cie9: "79.35",
+      procedimiento_texto: "RAFI de prueba",
+      diagnostico_cie10: "S72.3",
+      diagnostico_texto: "Fractura de prueba",
+    },
+  } as never);
+  expect(error).toBeNull();
+  await expect(
+    page.locator(`[data-ms-turno='${e.sala1}|${e.dia(9)}|matutino'] [data-ms-chip]`),
+  ).toHaveCount(1, { timeout: 30_000 });
+  // Lo que venía detrás también aterrizó.
+  await page.waitForLoadState("networkidle");
+  expect(documentos).toEqual([]);
+  expect(await page.evaluate(() => (window as unknown as { sigue?: boolean }).sigue)).toBe(true);
+  expect(direccion(page).get("fecha")).toBe(e.dia(7));
+});
+
 test("mover, deshacer y programar: se relee el tablero, no la página", async ({ page }) => {
   // Sin avisos del canal: lo que se ve sale de lo que se relee aquí.
   await page.routeWebSocket(/\/realtime\//, () => undefined);
