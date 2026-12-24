@@ -49,19 +49,23 @@ import {
 } from "@/lib/dominio/quirofano/mi-servicio/deshacer";
 import { destinosValidos, type Destino } from "@/lib/dominio/quirofano/mi-servicio/destinos";
 import { claveDestino } from "@/lib/dominio/quirofano/mi-servicio/filas";
+import {
+  pistaDePaso,
+  type OpComprobable,
+  type PistaMs,
+} from "@/lib/dominio/quirofano/mi-servicio/comprobar";
 import { completarPaso } from "@/lib/dominio/quirofano/mi-servicio/prestamos";
 import { ordenTrasSoltar } from "@/lib/dominio/quirofano/mi-servicio/reordenar";
 import type {
   CirugiaMs,
   ItemColaMs,
   LugarMs,
-  OcupacionDiaMs,
+  DiaMesMs,
   PrestamoMs,
   ResultadoMs,
   TurnoMs,
 } from "@/lib/dominio/quirofano/mi-servicio/tipos";
 import type { Turno } from "@/lib/dominio/quirofano/mesa/tipos";
-import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import {
   RUTA_MIS_SOLICITUDES,
   RUTA_QUIROFANO,
@@ -80,6 +84,14 @@ import {
 } from "@/lib/servidor/quirofano/mi-servicio/acciones";
 import { CapturaCodigo } from "../../mesa/CapturaCodigo";
 import { BotonTurnoCompleto, PasoDuracion } from "../../mesa/TiempoDeSala";
+import {
+  conComprobacion,
+  NO_QUEDO,
+  REVISANDO,
+  seQueda,
+  SIN_SABER,
+  sinRespuesta,
+} from "../conComprobacion";
 import { CambiosDelDiaMs } from "../DiaPublicacion";
 import { FichaPrestado } from "../prestamos/FichaPrestado";
 import { RetirarMs } from "../RetirarMs";
@@ -144,7 +156,7 @@ import {
   type PestanaCola,
   type VistaTel,
 } from "./logica";
-import { useDatosMs, useMesMs, useOcupacionMes } from "./useDatosMs";
+import { useDatosMs, useMesMs } from "./useDatosMs";
 import { reacomodar } from "@/lib/dominio/quirofano/mi-servicio/cola";
 import { PendientesMs } from "../PendientesMs";
 import { useAcomodo } from "../useAcomodo";
@@ -176,13 +188,15 @@ export function useModoMs(): ModoPantalla {
   return tel ? "telefono" : "plegable";
 }
 
-const NO_SE_PUDO = "No se pudo. Vuelve a intentarlo.";
-
 type Aviso = {
   titulo: string;
   mensaje?: string;
   tono: "verde" | "naranja" | "rojo" | "acento";
   deshacer?: boolean;
+  /** Se queda hasta que se toca o llega otro. */
+  fijo?: boolean;
+  /** Mira si quedó lo que se mandó cuando se perdió la respuesta (sin volver a mandarlo). */
+  revisar?: () => void;
   n: number;
 };
 type Pregunta = {
@@ -200,7 +214,13 @@ type Levantada = {
   duracionMin: number;
   completo: boolean;
 };
-type OpcionesProgramar = { festivoOk?: boolean; sinProtocolo?: boolean; clave?: string };
+/** `soloRevisar`: se perdió la respuesta; no vuelve a mandar nada, solo mira si quedó. */
+type SoloRevisar = { soloRevisar?: boolean };
+type OpcionesProgramar = SoloRevisar & {
+  festivoOk?: boolean;
+  sinProtocolo?: boolean;
+  clave?: string;
+};
 
 export interface PropsMiServicioTelefono {
   carga: CargaMiServicio;
@@ -306,14 +326,12 @@ export function MiServicioTelefono({
     if (lunesLeido && (telefono || vistaReal !== "mes") && lunesLeido !== lunesVer)
       irASemana(lunesVer);
   }, [lunesLeido, lunesVer, vistaReal, telefono, irASemana]);
-  const mes = useMesMs(carga, !telefono && vistaReal === "mes", dia, lectura?.generadoEn ?? "");
-  const ocupacion = useOcupacionMes(
-    telefono && vistaReal === "mes",
-    dia,
-    lectura?.generadoEn ?? "",
-  );
+  const mes = useMesMs(carga, vistaReal === "mes", dia, datos.version);
 
-  const avisar = useCallback((a: Omit<Aviso, "n">) => setAviso({ ...a, n: Date.now() }), []);
+  const avisar = useCallback(
+    (a: Omit<Aviso, "n">) => setAviso((v) => ({ ...a, n: (v?.n ?? 0) + 1 })),
+    [],
+  );
 
   const { cola, acomodar } = useAcomodo(
     datos.cola,
@@ -323,14 +341,38 @@ export function MiServicioTelefono({
 
   // ── Escrituras ──────────────────────────────────────────────────────────────
 
+  /** Lo que se mandó y no se supo si quedó. */
+  const dudas = useRef(new Set<string>());
+  /** Guarda sin afirmar lo que no se sabe: si se pierde la respuesta, primero mira si quedó. */
+  const guardar = useCallback(
+    <T extends object>(
+      op: OpComprobable,
+      lanzar: () => Promise<ResultadoMs<T>>,
+      o: SoloRevisar & { pista?: PistaMs } = {},
+    ) =>
+      conComprobacion({
+        op,
+        lanzar,
+        antes: lectura,
+        pista: o.pista,
+        dudas: dudas.current,
+        soloRevisar: o.soloRevisar,
+        alRevisar: () => avisar({ titulo: REVISANDO, tono: "naranja", fijo: true }),
+      }),
+    [lectura, avisar],
+  );
+
   /** Corre una operación (también las de «Deshacer» y las de préstamos) y vuelve a leer. */
   const correr = useCallback(
-    async (op: OpMs): Promise<ResultadoMs<object>> => {
+    async (op: OpMs, o: SoloRevisar & { pista?: PistaMs } = {}): Promise<ResultadoMs<object>> => {
       const clave = crypto.randomUUID();
       const lanzar = (): Promise<ResultadoMs<object>> => {
         switch (op.op) {
           case "desprogramar":
-            return desprogramarMsAccion({ programacionId: op.programacionId, version: op.version });
+            return desprogramarMsAccion({
+              programacionId: op.programacionId,
+              version: op.version,
+            }).catch(sinRespuesta);
           case "programar": {
             const d = {
               lugar: op.lugar,
@@ -340,8 +382,8 @@ export function MiServicioTelefono({
               clave,
             };
             return cola.suspendidas.some((x) => x.ref.id === op.ref.id)
-              ? reprogramarMsAccion({ cirugiaId: op.ref.id, ...d })
-              : programarMsAccion({ ref: op.ref, codigos: op.codigos, ...d });
+              ? reprogramarMsAccion({ cirugiaId: op.ref.id, ...d }).catch(sinRespuesta)
+              : programarMsAccion({ ref: op.ref, codigos: op.codigos, ...d }).catch(sinRespuesta);
           }
           case "mover":
             return moverMsAccion({
@@ -349,7 +391,7 @@ export function MiServicioTelefono({
               version: op.version,
               lugar: op.lugar,
               festivoOk: op.festivoOk,
-            });
+            }).catch(sinRespuesta);
           case "ordenarTurno":
             return ordenarTurnoMsAccion({
               salaId: op.salaId,
@@ -358,15 +400,15 @@ export function MiServicioTelefono({
               orden: op.orden,
               arrastrada: op.arrastrada,
               versiones: op.versiones,
-            });
+            }).catch(sinRespuesta);
           case "duracion":
             return cambiarDuracionMsAccion({
               programacionId: op.programacionId,
               version: op.version,
               duracionMin: op.duracionMin,
-            });
+            }).catch(sinRespuesta);
           case "recuperar":
-            return recuperarMsAccion({ prestamoId: op.prestamoId });
+            return recuperarMsAccion({ prestamoId: op.prestamoId }).catch(sinRespuesta);
           case "prestar":
             return prestarMsAccion({
               salaId: op.salaId,
@@ -374,18 +416,36 @@ export function MiServicioTelefono({
               turno: op.turno,
               completo: op.completo,
               clave,
-            });
+            }).catch(sinRespuesta);
         }
       };
-      const r = await lanzar().catch(fallaDeAccionCallada);
+      const r = await guardar(op, lanzar, o);
       await datos.recargar();
-      return r ?? { ok: false, mensaje: NO_SE_PUDO, codigo: null };
+      return r;
     },
-    [datos, cola],
+    [datos, cola, guardar],
+  );
+
+  const fallo = useCallback(
+    (r: ResultadoMs<object> & { ok: false }, revisar?: () => void) => {
+      if (seQueda(r)) {
+        const sinSaber = r.pista === SIN_SABER;
+        if (!sinSaber) void datos.recargar();
+        return avisar({
+          titulo: r.mensaje,
+          tono: "naranja",
+          fijo: true,
+          revisar: sinSaber ? revisar : undefined,
+        });
+      }
+      if (r.codigo === "ocupado") void datos.recargar();
+      avisar({ titulo: "No se pudo", mensaje: r.mensaje, tono: "rojo" });
+    },
+    [avisar, datos],
   );
 
   const deshacer = useCallback(
-    async (paso: PasoDeshacer, sinProtocolo = false) => {
+    async (paso: PasoDeshacer, sinProtocolo = false, soloRevisar = false) => {
       const inv = inverso(paso);
       // El festivo ya se había confirmado; lo clínico (sin protocolo, laboratorios) se vuelve a preguntar.
       const r = await correr(
@@ -394,6 +454,7 @@ export function MiServicioTelefono({
           : inv.op === "mover"
             ? { ...inv, festivoOk: true }
             : inv,
+        { pista: pistaDePaso(paso), soloRevisar },
       );
       if (r.ok) {
         const x = idCreado(paso, r);
@@ -407,14 +468,17 @@ export function MiServicioTelefono({
           etiqueta: "Programar",
           hacer: () => void deshacerRef.current(paso, true),
         });
-      else
+      else if (seQueda(r)) {
+        fallo(r, () => void deshacerRef.current(paso, sinProtocolo, true));
+        if (r.pista === NO_QUEDO) setPila((p) => apilar(p, paso));
+      } else
         avisar({
           titulo: "Ya no se puede deshacer",
           mensaje: r.codigo === "ocupado" ? "Ese lugar se ocupó." : r.mensaje,
           tono: "rojo",
         });
     },
-    [correr, avisar],
+    [correr, avisar, fallo],
   );
   const deshacerRef = useRef(deshacer);
   useEffect(() => {
@@ -440,14 +504,6 @@ export function MiServicioTelefono({
     [avisar],
   );
 
-  const fallo = useCallback(
-    (r: { mensaje: string; codigo: string | null }) => {
-      if (r.codigo === "ocupado") void datos.recargar();
-      avisar({ titulo: "No se pudo", mensaje: r.mensaje, tono: "rojo" });
-    },
-    [avisar, datos],
-  );
-
   const sala = (id: string) => lectura?.salas.find((s) => s.id === id)?.nombre ?? "Sala";
 
   function programarItem(
@@ -457,7 +513,7 @@ export function MiServicioTelefono({
     o: OpcionesProgramar = {},
   ) {
     if (!lectura) return;
-    if (item.sinCodigo && !conCodigo.current.has(item.ref.id)) {
+    if (item.sinCodigo && !conCodigo.current.has(item.ref.id) && !o.soloRevisar) {
       setPideCodigo({
         ref: item.ref,
         complemento: item.complemento,
@@ -471,25 +527,28 @@ export function MiServicioTelefono({
     }
     const clave = o.clave ?? crypto.randomUUID();
     iniciar(async () => {
-      const r =
-        item.cola === "suspendidas"
-          ? await reprogramarMsAccion({
-              cirugiaId: item.ref.id,
-              lugar,
-              duracionMin,
-              festivoOk: o.festivoOk,
-              sinProtocolo: o.sinProtocolo,
-              clave,
-            }).catch(fallaDeAccionCallada)
-          : await programarMsAccion({
-              ref: item.ref,
-              lugar,
-              duracionMin,
-              festivoOk: o.festivoOk,
-              sinProtocolo: o.sinProtocolo,
-              clave,
-            }).catch(fallaDeAccionCallada);
-      if (!r) return fallo({ mensaje: NO_SE_PUDO, codigo: null });
+      const r = await guardar(
+        { op: "programar", ref: item.ref, lugar, duracionMin },
+        () =>
+          item.cola === "suspendidas"
+            ? reprogramarMsAccion({
+                cirugiaId: item.ref.id,
+                lugar,
+                duracionMin,
+                festivoOk: o.festivoOk,
+                sinProtocolo: o.sinProtocolo,
+                clave,
+              }).catch(sinRespuesta)
+            : programarMsAccion({
+                ref: item.ref,
+                lugar,
+                duracionMin,
+                festivoOk: o.festivoOk,
+                sinProtocolo: o.sinProtocolo,
+                clave,
+              }).catch(sinRespuesta),
+        o,
+      );
       if (!r.ok) {
         if (r.codigo === "festivo")
           return setPregunta({
@@ -517,12 +576,13 @@ export function MiServicioTelefono({
             },
             seguir: () => programarItem(item, lugar, duracionMin, { ...o, clave: undefined }),
           });
-        return fallo(r);
+        return fallo(r, () =>
+          programarItem(item, lugar, duracionMin, { ...o, clave, soloRevisar: true }),
+        );
       }
       setTomada(null);
       setElegir(null);
       await datos.recargar();
-      router.refresh();
       hecho(
         {
           tipo: "programar",
@@ -538,7 +598,7 @@ export function MiServicioTelefono({
     });
   }
 
-  function moverA(m: Moviendo, lugar: LugarMs, o: { festivoOk?: boolean } = {}) {
+  function moverA(m: Moviendo, lugar: LugarMs, o: SoloRevisar & { festivoOk?: boolean } = {}) {
     if (!lectura) return;
     const antes = turnoDeProgramacion(lectura, m.c.programacionId);
     const desde: LugarMs = {
@@ -549,13 +609,17 @@ export function MiServicioTelefono({
       completo: m.c.turnoCompleto,
     };
     iniciar(async () => {
-      const r = await moverMsAccion({
-        programacionId: m.c.programacionId,
-        version: m.c.version,
-        lugar,
-        festivoOk: o.festivoOk,
-      }).catch(fallaDeAccionCallada);
-      if (!r) return fallo({ mensaje: NO_SE_PUDO, codigo: null });
+      const r = await guardar(
+        { op: "mover", programacionId: m.c.programacionId, lugar },
+        () =>
+          moverMsAccion({
+            programacionId: m.c.programacionId,
+            version: m.c.version,
+            lugar,
+            festivoOk: o.festivoOk,
+          }).catch(sinRespuesta),
+        o,
+      );
       if (!r.ok) {
         if (r.codigo === "festivo")
           return setPregunta({
@@ -564,8 +628,10 @@ export function MiServicioTelefono({
             etiqueta: "Mover",
             hacer: () => moverA(m, lugar, { festivoOk: true }),
           });
+        // Con la versión vieja, repetir se volvería a rechazar: se toma de nuevo, ya leída.
+        if (r.codigo === "conflicto") setMoviendo(null);
         setErrorFicha(r.mensaje);
-        return fallo(r);
+        return fallo(r, () => moverA(m, lugar, { ...o, soloRevisar: true }));
       }
       setMoviendo(null);
       setErrorFicha(null);
@@ -583,19 +649,23 @@ export function MiServicioTelefono({
     });
   }
 
-  function ordenar(t: TurnoMs, antes: string[], orden: string[], arrastrada: string) {
+  function ordenar(
+    t: TurnoMs,
+    antes: string[],
+    orden: string[],
+    arrastrada: string,
+    o: SoloRevisar = {},
+  ) {
+    const lugar = { salaId: t.salaId, fecha: t.fecha, turno: t.turno };
     iniciar(async () => {
-      const r = await ordenarTurnoMsAccion({
-        salaId: t.salaId,
-        fecha: t.fecha,
-        turno: t.turno,
-        orden,
-        arrastrada,
-      }).catch(fallaDeAccionCallada);
-      if (!r) return fallo({ mensaje: NO_SE_PUDO, codigo: null });
+      const r = await guardar(
+        { op: "ordenarTurno", ...lugar, orden },
+        () => ordenarTurnoMsAccion({ ...lugar, orden, arrastrada }).catch(sinRespuesta),
+        o,
+      );
       if (!r.ok) {
         setErrorFicha(r.mensaje);
-        return fallo(r);
+        return fallo(r, () => ordenar(t, antes, orden, arrastrada, { soloRevisar: true }));
       }
       setErrorFicha(null);
       await datos.recargar();
@@ -614,62 +684,76 @@ export function MiServicioTelefono({
   }
 
   function desprogramar(c: CirugiaMs) {
-    if (!lectura) return;
-    const lugar = turnoDeProgramacion(lectura, c.programacionId);
     setPregunta({
       titulo: "¿Desprogramar?",
       mensaje: "La cirugía vuelve a «Por programar».",
       etiqueta: "Desprogramar",
       destructiva: true,
-      hacer: () =>
-        iniciar(async () => {
-          const r = await desprogramarMsAccion({
-            programacionId: c.programacionId,
-            version: c.version,
-          }).catch(fallaDeAccionCallada);
-          if (!r) return fallo({ mensaje: NO_SE_PUDO, codigo: null });
-          if (!r.ok) {
-            setErrorFicha(r.mensaje);
-            return fallo(r);
-          }
-          setFichaId(null);
-          await datos.recargar();
-          router.refresh();
-          hecho(
-            lugar
-              ? {
-                  tipo: "desprogramar",
-                  programacionId: c.programacionId,
-                  ref:
-                    c.ref.tipo === "estancia"
-                      ? { tipo: "estancia", id: c.ref.id }
-                      : { tipo: "cirugia", id: c.cirugiaId },
-                  lugar: {
-                    salaId: lugar.turno.salaId,
-                    fecha: lugar.turno.fecha,
-                    turno: lugar.turno.turno,
-                    espacio: lugar.espacio,
-                    completo: c.turnoCompleto,
-                  },
-                  duracionMin: c.duracionMin,
-                }
-              : null,
-            "Volvió a «Por programar»",
-          );
-        }),
+      hacer: () => quitarFecha(c),
     });
   }
 
-  function duracion(c: CirugiaMs, min: number) {
-    if (ocupado) return;
+  function quitarFecha(c: CirugiaMs, o: SoloRevisar = {}) {
+    if (!lectura) return;
+    const lugar = turnoDeProgramacion(lectura, c.programacionId);
     iniciar(async () => {
-      const r = await cambiarDuracionMsAccion({
-        programacionId: c.programacionId,
-        version: c.version,
-        duracionMin: min,
-      }).catch(fallaDeAccionCallada);
-      if (!r) return setErrorFicha(NO_SE_PUDO);
-      if (!r.ok) return setErrorFicha(r.mensaje);
+      const r = await guardar(
+        { op: "desprogramar", programacionId: c.programacionId },
+        () =>
+          desprogramarMsAccion({ programacionId: c.programacionId, version: c.version }).catch(
+            sinRespuesta,
+          ),
+        o,
+      );
+      if (!r.ok) {
+        setErrorFicha(r.mensaje);
+        return fallo(r, () => quitarFecha(c, { soloRevisar: true }));
+      }
+      setFichaId(null);
+      await datos.recargar();
+      hecho(
+        lugar
+          ? {
+              tipo: "desprogramar",
+              programacionId: c.programacionId,
+              ref:
+                c.ref.tipo === "estancia"
+                  ? { tipo: "estancia", id: c.ref.id }
+                  : { tipo: "cirugia", id: c.cirugiaId },
+              lugar: {
+                salaId: lugar.turno.salaId,
+                fecha: lugar.turno.fecha,
+                turno: lugar.turno.turno,
+                espacio: lugar.espacio,
+                completo: c.turnoCompleto,
+              },
+              duracionMin: c.duracionMin,
+            }
+          : null,
+        "Volvió a «Por programar»",
+      );
+    });
+  }
+
+  function duracion(c: CirugiaMs, min: number, o: SoloRevisar = {}) {
+    if (ocupado && !o.soloRevisar) return;
+    iniciar(async () => {
+      const r = await guardar(
+        { op: "duracion", programacionId: c.programacionId, duracionMin: min },
+        () =>
+          cambiarDuracionMsAccion({
+            programacionId: c.programacionId,
+            version: c.version,
+            duracionMin: min,
+          }).catch(sinRespuesta),
+        o,
+      );
+      if (!r.ok) {
+        setErrorFicha(r.mensaje);
+        if (seQueda(r)) fallo(r, () => duracion(c, min, { soloRevisar: true }));
+        return;
+      }
+      setAviso((a) => (a?.titulo === REVISANDO ? null : a));
       setErrorFicha(null);
       await datos.recargar();
     });
@@ -981,7 +1065,7 @@ export function MiServicioTelefono({
       }
     },
     ejecutar: async (op, o) => {
-      const r = await correr(op);
+      const r = await correr(op, { soloRevisar: o?.soloRevisar });
       if (r.ok) {
         setElegir(null);
         setPrestado(null);
@@ -991,7 +1075,7 @@ export function MiServicioTelefono({
           undefined,
           r.avisos,
         );
-      } else fallo(r);
+      } else fallo(r, () => void contexto.ejecutar(op, { ...o, soloRevisar: true }));
       return r;
     },
     deshacerUltimo,
@@ -1459,11 +1543,11 @@ export function MiServicioTelefono({
           <div className="mst-cuerpo">{vacio}</div>
         ) : enMes ? (
           <MesTelefono
-            mes={ocupacion.mes}
-            dias={celdasDelMes(ocupacion.mes, hoy, ocupacion.dias)}
+            mes={mes.mes}
+            dias={celdasDelMes(mes.mes, hoy, mes.dias)}
             elegido={dia}
             alElegir={irA}
-            cargando={ocupacion.cargando}
+            cargando={mes.cargando}
             titulo={`${mayuscula(DIAS_SEMANA[diaSemana(dia)])} ${Number(dia.slice(8))}`}
             accion={
               <button type="button" className="qt-bt" onClick={() => verDia(dia)}>
@@ -1779,12 +1863,13 @@ export function MiServicioTelefono({
       <Notificacion
         key={aviso?.n}
         visible={!!aviso}
-        alCerrar={() => setAviso(null)}
+        // Solo este: «Revisar» ya puso otro en su lugar.
+        alCerrar={() => setAviso((a) => (a?.n === aviso?.n ? null : a))}
         titulo={aviso?.titulo ?? ""}
         mensaje={aviso?.mensaje}
         icono={aviso?.tono === "rojo" ? "error" : aviso?.tono === "naranja" ? "atencion" : "exito"}
         tono={aviso?.tono ?? "verde"}
-        duracion={5000}
+        duracion={aviso?.fijo ? 0 : 5000}
         accion={
           aviso?.deshacer
             ? {
@@ -1794,7 +1879,9 @@ export function MiServicioTelefono({
                   void deshacerUltimo();
                 },
               }
-            : undefined
+            : aviso?.revisar
+              ? { etiqueta: "Revisar", alElegir: aviso.revisar }
+              : undefined
         }
       />
     </ContextoMs.Provider>
@@ -1804,7 +1891,7 @@ export function MiServicioTelefono({
 const masTarde = (a: string, b: string) => (a > b ? a : b);
 
 /** Los días del Mes desde el lunes de su primera semana. */
-function celdasDelMes(mes: string, hoy: string, dias: OcupacionDiaMs[] | null): DiaMesCal[] {
+function celdasDelMes(mes: string, hoy: string, dias: DiaMesMs[] | null): DiaMesCal[] {
   const por = new Map((dias ?? []).map((d) => [d.fecha, d]));
   const fin = sumarMeses(mes, 1);
   const out: DiaMesCal[] = [];

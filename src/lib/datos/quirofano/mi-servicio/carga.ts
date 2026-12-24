@@ -5,7 +5,13 @@
  * cliente (patrón MCP); quién ve qué lo decide la base.
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
-import { diaSemana, inicioDeMes, lunesDe, sumarDias } from "@/lib/dominio/quirofano/dia";
+import { esFecha, lunesDe } from "@/lib/dominio/quirofano/dia";
+import {
+  destinoDe,
+  rangoDeHuella,
+  type RangoMs,
+  type VistaMs,
+} from "@/lib/dominio/quirofano/mi-servicio/periodo";
 import type {
   CirugiaMs,
   ColaMs,
@@ -14,9 +20,9 @@ import type {
 } from "@/lib/dominio/quirofano/mi-servicio/tipos";
 import { leerFaltaMaterialUsado, type FaltaMaterialUsado } from "@/lib/datos/material/usado";
 import { leerSinCierre, leerSinComoSale, leerSinIngresar } from "../cierre";
+import { leerVersionQuirofano } from "../en-vivo";
 import { leerCirugiasSinCodigo } from "../programar";
 import { leerUrgenciasDeLaGuardia, type UrgenciasDeLaGuardia } from "../urgencias";
-import { esFecha } from "../mesa/comun";
 import {
   COLA_VACIA,
   leerColaMiServicio,
@@ -24,7 +30,7 @@ import {
   leerMiServicioSemana,
 } from "./lecturas";
 
-export type VistaMs = "dia" | "semana" | "mes";
+export type { VistaMs };
 
 export interface CargaMiServicio {
   /** null: el servicio aún no tiene quirófano (o la sesión no lo ve). */
@@ -84,57 +90,14 @@ export function cirugiasDeLectura(l: LecturaMiServicio): CirugiaMs[] {
   ];
 }
 
-export async function cargarMiServicio(
-  cliente: ClienteSupabase,
-  d: { vista?: string | null; fecha?: string | null },
-): Promise<CargaMiServicio> {
-  const vista: VistaMs = (VISTAS as readonly string[]).includes(d?.vista ?? "")
-    ? (d.vista as VistaMs)
-    : "semana";
-  // «Hoy» de la unidad lo da la base (una lectura corta).
-  const { data: corta } = await cliente
-    .schema("app")
-    .rpc("tablero_servicio", { p_desde: "2000-01-01", p_hasta: "2000-01-01" });
-  const hoy = (corta as { hoy?: string } | null)?.hoy ?? null;
-  const cirujanos = (corta as { cirujanos?: CargaMiServicio["cirujanos"] } | null)?.cirujanos ?? [];
-  const zona = (corta as { zona?: string } | null)?.zona ?? "";
-  const urgencias = await leerUrgenciasDeLaGuardia(cliente).catch(() => null);
-  const vacia = (dia: string): CargaMiServicio => ({
-    lectura: null,
-    cola: COLA_VACIA,
-    vista,
-    dia,
-    hoy: hoy ?? dia,
-    zona,
-    huella: null,
-    urgencias,
-    sinCierre: [],
-    sinCodigo: [],
-    faltaUsado: [],
-    cirujanos,
-    hojasImpresas: [],
-    sinComoSale: [],
-    sinIngresar: [],
-  });
-  if (!hoy) return vacia(d?.fecha && esFecha(d.fecha) ? d.fecha : "");
-  // Abre en la semana de hoy; el domingo, en la siguiente (como hoy).
-  const dia =
-    d?.fecha && esFecha(d.fecha) ? d.fecha : diaSemana(hoy) === 0 ? sumarDias(hoy, 1) : hoy;
-  const lunes = lunesDe(dia);
-  const desde = vista === "mes" ? [lunes, inicioDeMes(dia)].sort()[0] : lunes;
-  const hasta = vista === "mes" ? sumarDias(inicioDeMes(dia), 41) : sumarDias(lunes, 6);
-  // La huella ANTES que los datos (un cambio en medio, a lo más, pide una lectura de más).
-  const { data: huella } = await cliente
-    .schema("app")
-    .rpc("quirofano_version", { p_desde: desde, p_hasta: hasta });
-  const [lectura, cola, mes] = await Promise.all([
-    leerMiServicioSemana(cliente, { lunes }),
-    leerColaMiServicio(cliente),
-    vista === "mes" ? leerMiServicioMes(cliente, { mes: dia }) : Promise.resolve(undefined),
-  ]);
-  // Sin quirófano estrenado (el servicio aún no está en el hospital) no hay tablero que mostrar.
-  if (!lectura || !lectura.servicio) return vacia(dia);
-  const avisos = await leerAvisosMs(cliente, lectura.puedeProgramar);
+/** La semana con lo que depende de sus operadas. */
+export type SemanaMs = Pick<CargaMiServicio, "sinComoSale" | "sinIngresar" | "hojasImpresas"> & {
+  lectura: LecturaMiServicio;
+};
+
+async function leerSemana(cliente: ClienteSupabase, dia: string): Promise<SemanaMs | null> {
+  const lectura = await leerMiServicioSemana(cliente, { lunes: lunesDe(dia) });
+  if (!lectura) return null;
   const cirugias = cirugiasDeLectura(lectura);
   const operadas = cirugias
     .filter((c) => c.estadoChip === "operada")
@@ -148,18 +111,111 @@ export async function cargarMiServicio(
   ]);
   return {
     lectura,
+    hojasImpresas: cirugias.filter((c) => c.hojaImpresa).map((c) => c.cirugiaId),
+    sinComoSale: [...sinComoSale],
+    sinIngresar: [...sinIngresar],
+  };
+}
+
+const leerHuella = (cliente: ClienteSupabase, r: RangoMs) =>
+  leerVersionQuirofano(cliente, r.desde, r.hasta);
+
+export interface PeriodoMs {
+  semana?: SemanaMs;
+  mes?: DiaMesMs[];
+  huella?: string | null;
+}
+
+/**
+ * Solo la semana (Día y Semana) o solo el mes de ese día, para pasar de uno a otro sin volver a cargar
+ * la página. Con `rango` (los días que dejaron de estar cubiertos), también su huella, ANTES que los
+ * datos. null: no se pudo leer.
+ */
+export async function leerPeriodoMs(
+  cliente: ClienteSupabase,
+  d: { vista: VistaMs; dia: string; rango?: RangoMs },
+): Promise<PeriodoMs | null> {
+  if (!VISTAS.includes(d?.vista) || !esFecha(d.dia)) return null;
+  const huella = d.rango ? await leerHuella(cliente, d.rango) : undefined;
+  const con = d.rango ? { huella } : {};
+  if (d.vista === "mes") {
+    const mes = await leerMiServicioMes(cliente, { mes: d.dia });
+    return mes && { mes, ...con };
+  }
+  const semana = await leerSemana(cliente, d.dia);
+  return semana && { semana, ...con };
+}
+
+export async function cargarMiServicio(
+  cliente: ClienteSupabase,
+  d: { vista?: string | null; fecha?: string | null },
+): Promise<CargaMiServicio> {
+  const fecha = d?.fecha && esFecha(d.fecha) ? d.fecha : null;
+  // Lo que no espera a «hoy»: las urgencias y, si la dirección trae el día, la huella.
+  const huellaDe = (hoy: string) =>
+    leerHuella(cliente, rangoDeHuella(destinoDe(d?.vista, fecha, hoy)));
+  const adelantada = fecha ? huellaDe(fecha) : null;
+  const porUrgencias = leerUrgenciasDeLaGuardia(cliente).catch(() => null);
+  // «Hoy» de la unidad lo da la base (una lectura corta).
+  const { data } = await cliente
+    .schema("app")
+    .rpc("tablero_servicio", { p_desde: "2000-01-01", p_hasta: "2000-01-01" });
+  const corta = data as {
+    hoy?: string;
+    zona?: string;
+    puede_programar?: boolean;
+    cirujanos?: CargaMiServicio["cirujanos"];
+  } | null;
+  const hoy = corta?.hoy ?? null;
+  const desde = hoy ?? fecha;
+  const { vista, dia } = desde
+    ? destinoDe(d?.vista, fecha, desde)
+    : { vista: "semana" as const, dia: "" };
+  const cirujanos = corta?.cirujanos ?? [];
+  const zona = corta?.zona ?? "";
+  const vacia = async (): Promise<CargaMiServicio> => ({
+    lectura: null,
+    cola: COLA_VACIA,
+    vista,
+    dia,
+    hoy: hoy ?? dia,
+    zona,
+    huella: null,
+    urgencias: await porUrgencias,
+    sinCierre: [],
+    sinCodigo: [],
+    faltaUsado: [],
+    cirujanos,
+    hojasImpresas: [],
+    sinComoSale: [],
+    sinIngresar: [],
+  });
+  if (!hoy) return vacia();
+  // La huella ANTES que los datos (un cambio en medio, a lo más, pide una lectura de más).
+  const huella = await (adelantada ?? huellaDe(hoy));
+  const programa = corta?.puede_programar === true;
+  const [semana, cola, mes, avisos, urgencias] = await Promise.all([
+    leerSemana(cliente, dia),
+    leerColaMiServicio(cliente),
+    vista === "mes" ? leerMiServicioMes(cliente, { mes: dia }) : null,
+    leerAvisosMs(cliente, programa),
+    porUrgencias,
+  ]);
+  // Sin quirófano estrenado (el servicio aún no está en el hospital) no hay tablero que mostrar.
+  if (!semana?.lectura.servicio) return vacia();
+  const { puedeProgramar } = semana.lectura;
+  return {
+    ...semana,
     cola,
     ...(mes ? { mes } : {}),
     vista,
     dia,
     hoy,
-    zona: lectura.zona || zona,
-    huella: typeof huella === "string" ? huella : null,
+    zona: semana.lectura.zona || zona,
+    huella,
     urgencias,
-    ...avisos,
+    // Quién programa lo dice la lectura de «Mi servicio»: si no coincide, manda ella.
+    ...(puedeProgramar === programa ? avisos : await leerAvisosMs(cliente, puedeProgramar)),
     cirujanos,
-    hojasImpresas: cirugias.filter((c) => c.hojaImpresa).map((c) => c.cirugiaId),
-    sinComoSale: [...sinComoSale],
-    sinIngresar: [...sinIngresar],
   };
 }

@@ -232,7 +232,6 @@ const PENDIENTES_DE_CAPTURA: Record<string, number> = {
   "src/componentes/quirofano/mesa/telefono/MesaTelefono.tsx": 1,
   "src/componentes/quirofano/mi-servicio/prestamos/FichaPrestado.tsx": 1,
   "src/componentes/quirofano/mi-servicio/prestamos/HojaPrestar.tsx": 1,
-  "src/componentes/quirofano/mi-servicio/telefono/MiServicioTelefono.tsx": 8,
   "src/componentes/quirofano/mi-servicio/telefono/useDatosMs.ts": 1,
   "src/componentes/quirofano/pendientes/EmbudoPendiente.tsx": 1,
 };

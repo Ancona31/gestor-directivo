@@ -1,0 +1,133 @@
+import { expect, test, type Page } from "@playwright/test";
+import {
+  abrirSemana,
+  chip,
+  clave,
+  clienteJefe,
+  entrarJefe,
+  sembrarMiServicio,
+  type Escenario,
+} from "./apoyo/mi-servicio-bloques";
+import { haySupabase, ipDePrueba, motivoSinSupabase } from "./apoyo/supabase";
+
+/**
+ * «Mi servicio» en computadora: pasar de semana o de mes pide solo esa semana o ese mes.
+ *  1. No necesita la página (aquí no contesta) y la dirección, «atrás», «adelante» y recargar abren lo
+ *     mismo que se veía.
+ *  2. Lo que cambia otro en la semana a la que se pasó llega solo, sin regresar a la de antes.
+ *  3. Sin red, se queda donde estaba y lo dice.
+ * Datos ficticios; todo es alrededor de la semana que viene.
+ */
+test.skip(!haySupabase, motivoSinSupabase);
+test.setTimeout(180_000);
+test.use({ viewport: { width: 1440, height: 900 }, actionTimeout: 15_000 });
+test.beforeEach(async ({ context }) => {
+  await context.setExtraHTTPHeaders({ "x-forwarded-for": ipDePrueba() });
+});
+
+let e: Escenario;
+test.beforeAll(async () => {
+  test.setTimeout(120_000);
+  e = await sembrarMiServicio();
+});
+
+const RUTA = /\/quirofano(\?|$)/;
+const T = { timeout: 20_000 };
+const dia = (page: Page, f: string) => page.locator(`[data-ms-dia='${f}']`);
+const direccion = (page: Page) => new URL(page.url()).searchParams;
+
+/** La página (no sus acciones) deja de contestar hasta `soltar`. */
+async function sinPagina(page: Page) {
+  let soltar!: () => void;
+  const libre = new Promise<void>((r) => (soltar = r));
+  await page.route(RUTA, async (ruta) => {
+    const p = ruta.request();
+    if (p.method() === "GET" && !p.isNavigationRequest() && !p.headers()["next-router-prefetch"])
+      await libre;
+    await ruta.continue();
+  });
+  return soltar;
+}
+
+test("semana y mes: no recarga la página; dirección, atrás, adelante y recargar", async ({
+  page,
+}) => {
+  await entrarJefe(page, e.j);
+  await abrirSemana(page, e);
+  const soltar = await sinPagina(page);
+  await page.locator("[data-ms-siguiente]").click();
+  await expect(dia(page, e.dia(7))).toBeVisible(T);
+  await expect(chip(page, e.prog.ana)).toHaveCount(0);
+  await expect.poll(() => direccion(page).get("fecha")).toBe(e.dia(7));
+  // Dos toques seguidos avanzan dos.
+  await page.locator("[data-ms-siguiente]").dblclick();
+  await expect(dia(page, e.dia(21))).toBeVisible(T);
+  await page.goBack();
+  await expect(dia(page, e.dia(7))).toBeVisible(T);
+  await page.goBack();
+  await expect(chip(page, e.prog.ana)).toBeVisible(T);
+  expect(direccion(page).get("fecha")).toBe(e.lunes);
+  await page.goForward();
+  await expect(dia(page, e.dia(7))).toBeVisible(T);
+  expect(direccion(page).get("fecha")).toBe(e.dia(7));
+
+  // El mes, y de un día suyo a su Día.
+  await page.locator("button[data-ms-vista='mes']").click();
+  await expect(page.locator(`[data-ms-mes-dia='${e.dia(7)}']`)).toBeVisible(T);
+  await page.locator("[data-ms-siguiente]").click();
+  await expect(page.locator(`[data-ms-mes-dia='${e.dia(7)}']`)).toHaveCount(0, T);
+  await expect(page.locator("[data-ms-rejilla='mes']")).toBeVisible();
+  await page.goBack();
+  await expect(page.locator(`[data-ms-mes-dia='${e.dia(7)}']`)).toBeVisible(T);
+  await page.locator(`[data-ms-mes-dia='${e.dia(8)}']`).click();
+  await expect(page.locator("[data-ms-rejilla='dia']")).toBeVisible(T);
+  expect(direccion(page).get("vista")).toBe("dia");
+  expect(direccion(page).get("fecha")).toBe(e.dia(8));
+  soltar();
+  await page.reload();
+  await expect(page.locator("[data-ms-rejilla='dia']")).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator(`[data-ms-turno^='${e.sala1}|${e.dia(8)}|']`).first()).toBeVisible();
+});
+
+test("lo que cambia otro en la semana a la que se pasó llega solo", async ({ page }) => {
+  await entrarJefe(page, e.j);
+  await abrirSemana(page, e);
+  await page.locator("[data-ms-siguiente]").click();
+  await expect(dia(page, e.dia(7))).toBeVisible(T);
+  const k = clave(e.sala1, e.dia(8), "matutino", 1);
+  const jefe = await clienteJefe(e.j);
+  const { error } = await jefe.schema("app").rpc("fn_ms_mover", {
+    p_programacion: e.prog.rosa,
+    p_version: null,
+    p_sala: e.sala1,
+    p_fecha: e.dia(8),
+    p_turno: "matutino",
+    p_espacio: 1,
+  } as never);
+  expect(error).toBeNull();
+  await expect(
+    page.locator(`[data-ms-turno='${k.split("|").slice(0, 3).join("|")}'] [data-ms-chip]`),
+  ).toContainText("Rosa", { timeout: 30_000 });
+  await expect(dia(page, e.dia(7))).toBeVisible();
+  expect(direccion(page).get("fecha")).toBe(e.dia(7));
+});
+
+test("sin red: se queda donde estaba y lo dice", async ({ page }) => {
+  await page.routeWebSocket(/\/realtime\//, () => undefined);
+  await entrarJefe(page, e.j);
+  await abrirSemana(page, e);
+  let corte = true;
+  await page.route(RUTA, (ruta) =>
+    corte && ruta.request().method() === "POST" ? ruta.abort() : ruta.continue(),
+  );
+  await page.locator("[data-ms-siguiente]").click();
+  await expect(page.locator("[role='status'].vidrio")).toContainText(
+    "No se pudo abrir esa semana",
+    T,
+  );
+  await expect(chip(page, e.prog.ana)).toBeVisible();
+  expect(direccion(page).get("fecha")).toBe(e.lunes);
+  corte = false;
+  await page.locator("[data-ms-siguiente]").click();
+  await expect(dia(page, e.dia(7))).toBeVisible(T);
+});

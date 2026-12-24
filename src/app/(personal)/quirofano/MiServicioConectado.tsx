@@ -3,13 +3,12 @@
 import type { ReactNode } from "react";
 import { MiServicio } from "@/componentes/quirofano/mi-servicio/MiServicio";
 import type { CargaMiServicio } from "@/lib/datos/quirofano/mi-servicio/carga";
-import { inicioDeMes, lunesDe, sumarDias } from "@/lib/dominio/quirofano/dia";
 import { useQuirofanoEnVivo } from "./_mi-servicio/enVivo";
 
 /**
  * «Mi servicio» con datos reales: UNA carga por visita (la del servidor) para escritorio, plegable y
- * teléfono. En escritorio, cuando otra persona cambia algo de Quirófano en el rango que se ve, se lee
- * de nuevo la página (tema `quirofano:<unidad>`; sin canal, el sondeo de la huella); el teléfono trae
+ * teléfono. En escritorio, cuando otra persona cambia algo de Quirófano en los días que se vigilan (los
+ * que se ven y sus vecinos, `useCargaMs`), se lee de nuevo la página (tema `quirofano:<unidad>`; sin canal, el sondeo de la huella); el teléfono trae
  * su propia escucha (vuelve a leer solo la semana que muestra).
  */
 export function MiServicioConectado({
@@ -23,16 +22,7 @@ export function MiServicioConectado({
   inicioBarra?: ReactNode;
   rutaAjustes: string | null;
 }) {
-  const lunes = lunesDe(carga.dia || carga.hoy);
-  const desde = carga.vista === "mes" ? [lunes, inicioDeMes(carga.dia)].sort()[0] : lunes;
-  const hasta = carga.vista === "mes" ? sumarDias(inicioDeMes(carga.dia), 41) : sumarDias(lunes, 6);
-  return (
-    <MiServicio
-      carga={carga}
-      enVivo={<Escucha huella={carga.huella} desde={desde} hasta={hasta} />}
-      {...props}
-    />
-  );
+  return <MiServicio carga={carga} enVivo={(v) => <Escucha {...v} />} {...props} />;
 }
 
 function Escucha({

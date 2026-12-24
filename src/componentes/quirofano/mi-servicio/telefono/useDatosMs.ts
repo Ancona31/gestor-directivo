@@ -7,7 +7,6 @@ import type {
   ColaMs,
   DiaMesMs,
   LecturaMiServicio,
-  OcupacionDiaMs,
 } from "@/lib/dominio/quirofano/mi-servicio/tipos";
 import {
   suscribirQuirofano,
@@ -22,7 +21,6 @@ import {
   leerColaMiServicioAccion,
   leerMiServicioMesAccion,
   leerMiServicioSemanaAccion,
-  leerOcupacionMesMsAccion,
 } from "@/lib/servidor/quirofano/mi-servicio/acciones";
 
 function transporteDeSiempre(): TransporteQuirofano {
@@ -50,6 +48,8 @@ export function useDatosMs(carga: CargaMiServicio) {
   const [error, setError] = useState<string | null>(null);
   const [cargando, iniciar] = useTransition();
   const pedida = useRef(lunes);
+  /** Cuántas veces se volvió a leer porque algo cambió (pasar de semana no cuenta). */
+  const [vueltas, setVueltas] = useState(0);
   const programa = !!inicial?.puedeProgramar;
 
   // Una carga nueva del servidor (refresco) manda sobre la cola leída antes.
@@ -97,6 +97,7 @@ export function useDatosMs(carga: CargaMiServicio) {
     if (r && pedida.current === l) setPropia(r);
     if (c) setColaPropia(c);
     if (a) setAvisos(a);
+    setVueltas((n) => n + 1);
   }, [programa]);
 
   // Tiempo real: un aviso de la unidad (o volver a la pestaña) pide datos frescos, juntos.
@@ -122,41 +123,29 @@ export function useDatosMs(carga: CargaMiServicio) {
   }, [recargar]);
 
   const avisos: AvisosMs = avisosPropios ?? carga;
-  return { lectura, cola, avisos, lunes, irASemana, recargar, cargando, error };
+  /** Cambia solo cuando pudo cambiar algo guardado: lo que se lee aparte (el Mes) se vuelve a leer. */
+  const version = `${vueltas}|${inicial?.generadoEn ?? ""}`;
+  return { lectura, cola, avisos, lunes, irASemana, recargar, cargando, error, version };
 }
 
-/** El mes (plegable): conteos, libres, festivos y publicados por día, leído al abrir la vista. */
+/** El mes (plegable y teléfono), leído al abrir la vista y tras cada cambio. */
 export function useMesMs(carga: CargaMiServicio, activo: boolean, dia: string, version: string) {
   const mes = inicioDeMes(dia || carga.dia || carga.hoy);
   const [leido, setLeido] = useState<{ mes: string; version: string; dias: DiaMesMs[] } | null>(
     carga.mes ? { mes: inicioDeMes(carga.dia), version: "", dias: carga.mes } : null,
   );
   const [cargando, iniciar] = useTransition();
+  // El que ya trajo la página no se vuelve a pedir al abrir.
+  const traido = useRef(carga.mes ? inicioDeMes(carga.dia) : null);
   useEffect(() => {
     if (!activo) return;
+    const ya = traido.current === mes;
+    traido.current = null;
+    if (ya) return;
     let vivo = true;
     iniciar(async () => {
       const dias = await leerMiServicioMesAccion({ mes }).catch(fallaDeAccionCallada);
       if (vivo && dias) setLeido({ mes, version, dias });
-    });
-    return () => {
-      vivo = false;
-    };
-  }, [activo, mes, version]);
-  return { mes, dias: leido?.mes === mes ? leido.dias : null, cargando };
-}
-
-/** Lo ocupado de cada turno en el mes (Mes del teléfono), leído al abrir la vista y tras cada cambio. */
-export function useOcupacionMes(activo: boolean, dia: string, version: string) {
-  const mes = inicioDeMes(dia);
-  const [leido, setLeido] = useState<{ mes: string; dias: OcupacionDiaMs[] } | null>(null);
-  const [cargando, iniciar] = useTransition();
-  useEffect(() => {
-    if (!activo) return;
-    let vivo = true;
-    iniciar(async () => {
-      const dias = await leerOcupacionMesMsAccion({ mes }).catch(fallaDeAccionCallada);
-      if (vivo && dias) setLeido({ mes, dias });
     });
     return () => {
       vivo = false;
