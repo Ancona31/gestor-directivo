@@ -4,6 +4,7 @@ La más nueva arriba. Solo escribe el PM. Si una cambia, no se borra: se marca �
 
 | Fecha | Decisión | A qué afecta |
 |---|---|---|
+| 24-dic-2026 | «Activar y crear las tres»: el Project Manager manda en todas las sesiones y se abren sesiones nuevas de Quirófano, Material y Acceso. Las anteriores quedan abiertas y sin trabajo nuevo; archivarlas necesita su sí | Todas las sesiones |
 | 24-dic-2026 | «Unir sin esperar»: el documento de estado de Piso (PR 219, solo texto) se unió con 4 de 9 pruebas en verde y 5 corriendo. Vale para ese PR; la regla general no cambia | Piso |
 | 24-dic-2026 | «Crear Piso nueva»: se abre una sesión nueva de Piso para terminar el ensayo con ella. La anterior queda abierta y sin trabajo nuevo; archivarla necesita su sí | Piso |
 | 24-dic-2026 | Ángel solo habla con el Project Manager. No les escribe ni les pega textos a las demás sesiones | Todas las sesiones |
