@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
+import { entrarComoResidente, nssFicticio, sembrarCensoIngreso } from "./apoyo/censo";
 import { cerrarGuardado } from "./apoyo/material";
 import { panelDeMaterial } from "./apoyo/material-piso";
 import {
@@ -18,6 +19,7 @@ import {
   motivoSinSupabase,
   psql,
 } from "./apoyo/supabase";
+import { abrirBloque, tarjetaPaciente } from "./apoyo/tarjeta";
 
 /**
  * Guardar material confirma sin esperar a que se relea la pantalla. Aquí, que nada se quede atrás: con
@@ -203,4 +205,41 @@ test("sin en vivo: la cola, las urgencias y el teléfono se ponen al día al gua
   await expect(chip(page, e, "luis")).toHaveAttribute("aria-label", /Material: Solicitado/);
   await cerrarGuardado(page);
   await expect(tarjeta(page, "solicitado").filter({ visible: true })).toBeVisible();
+});
+
+test("en Piso, sin en vivo: «No requiere» quita su pendiente de la ficha abierta", async ({
+  page,
+}) => {
+  const s = await sembrarCensoIngreso();
+  const nombre = "Paciente Prueba Norequiere";
+  const d = await dispositivoDe(s.servicioId, s.residente);
+  const { data, error } = await d.schema("app").rpc("fn_ingresar_paciente", {
+    p_clave_idempotencia: randomUUID(),
+    p_nombre_completo: nombre,
+    p_via_ingreso: "urgencias",
+    p_nss: nssFicticio(),
+    p_agregado: "1M1980OR",
+    p_diagnostico_cie10: "S72.1",
+    p_diagnostico_texto: "Fractura transtrocantérica de fémur",
+    p_lado: "derecho",
+    p_requiere_protocolo: true,
+    p_comorbilidades: [],
+    p_sin_alergias_conocidas: true,
+    p_anticoagulante: false,
+  } as never);
+  expect(error).toBeNull();
+  const estancia = uuid((data as unknown as { estancia_id: string }).estancia_id);
+  const r = await d
+    .schema("app")
+    .rpc("fn_contestar_material", { p_estancia: estancia, p_requiere: true });
+  expect(r.error).toBeNull();
+  await entrarComoResidente(page, s);
+  await page.goto(`/censo?paciente=${estancia}`);
+  const f = tarjetaPaciente(page, nombre);
+  const pendiente = f.getByRole("button", { name: /^Elegir: Elegir material/ });
+  await expect(pendiente).toBeVisible({ timeout: 20_000 });
+  const bloque = await abrirBloque(f, "material");
+  await bloque.getByRole("button", { name: "No requiere" }).click({ timeout: 20_000 });
+  await expect(tarjeta(page, "no_requiere")).toBeVisible();
+  await expect(pendiente).toHaveCount(0);
 });
