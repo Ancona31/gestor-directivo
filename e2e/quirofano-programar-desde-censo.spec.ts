@@ -11,6 +11,7 @@ import {
   motivoSinSupabase,
   psql,
   sembrarJefatura,
+  sinFestivosDeFabrica,
   type Jefatura,
 } from "./apoyo/supabase";
 
@@ -39,6 +40,7 @@ async function sembrar() {
   const unidadId = uuid(psql(`select unidad_id from public.servicios where id = '${servicioId}'`));
   psql(`insert into privado.colegiada_anfitrion (unidad_id, servicio_id) values ('${unidadId}', '${servicioId}');
         select app.quirofano_sembrar('${unidadId}', '${servicioId}');`);
+  sinFestivosDeFabrica(unidadId, servicioId);
   psql(`insert into public.salas (unidad_id, servicio_id, nombre, turnos, opera_fin_de_semana,
                                   fija_servicio_hospital_id, ofrece_huecos)
         select '${unidadId}', '${servicioId}', 'Sala 1', '{matutino,vespertino,nocturno}', true, h.id, false
