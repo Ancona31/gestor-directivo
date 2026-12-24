@@ -298,6 +298,9 @@ begin
     ('app.hilo_dueno(uuid, public.tipo_valoracion)', '{}'),
     ('app.hilo_quien(public.pendientes)', '{}'),
     ('app.hilo_descendientes(uuid)', '{}'),
+    -- Las listas dicen lo mismo que la tarjeta (1303): internas.
+    ('app.hilos_nodos(uuid[])', '{}'),
+    ('app.con_su_avance(jsonb)', '{}'),
     ('app.solicitud_vigente(uuid)', '{}'),
     ('app.hilo_fase(public.pendientes)', '{}'),
     ('app.hilo_pelota(public.pendientes, integer)', '{}'),
@@ -423,7 +426,7 @@ begin
     ('app.puede_leer_objeto(text, text)', '{authenticated}'),
     ('app.fn_reservar_archivo_servidor(uuid, public.tipo_archivo, text, bigint, text, uuid)', '{service_role}'),
     ('app.fn_confirmar_archivo(uuid, bytea)', '{service_role}'),
-    -- Miniaturas de los adjuntos (1302)
+    -- Miniaturas de los adjuntos (1304)
     ('app.fn_ver_miniaturas(uuid[])', '{authenticated}'),
     ('app.fn_guardar_miniatura(uuid, bytea)', '{service_role}'),
     ('app.insertar_archivo(uuid, public.tipo_archivo, text, bigint, text, uuid, uuid)', '{}'),

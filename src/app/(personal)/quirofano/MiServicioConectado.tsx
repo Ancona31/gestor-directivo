@@ -3,13 +3,12 @@
 import type { ReactNode } from "react";
 import { MiServicio } from "@/componentes/quirofano/mi-servicio/MiServicio";
 import type { CargaMiServicio } from "@/lib/datos/quirofano/mi-servicio/carga";
-import { rangoDeMiServicio } from "@/lib/dominio/quirofano/dia";
 import { useQuirofanoEnVivo } from "./_mi-servicio/enVivo";
 
 /**
  * «Mi servicio» con datos reales: UNA carga por visita (la del servidor) para escritorio, plegable y
- * teléfono. En escritorio, cuando otra persona cambia algo de Quirófano en el rango que se ve, se lee
- * de nuevo la página (tema `quirofano:<unidad>`; sin canal, el sondeo de la huella); el teléfono trae
+ * teléfono. En escritorio, cuando otra persona cambia algo de Quirófano en los días que se vigilan (los
+ * que se ven y sus vecinos, `useCargaMs`), se lee de nuevo la página (tema `quirofano:<unidad>`; sin canal, el sondeo de la huella); el teléfono trae
  * su propia escucha (vuelve a leer solo la semana que muestra).
  */
 export function MiServicioConectado({
@@ -26,15 +25,7 @@ export function MiServicioConectado({
   inicioBarra?: ReactNode;
   rutaAjustes: string | null;
 }) {
-  const { desde, hasta } = rangoDeMiServicio(carga.vista, carga.dia || carga.hoy);
-  return (
-    <MiServicio
-      carga={carga}
-      yo={yo}
-      enVivo={<Escucha huella={carga.huella} desde={desde} hasta={hasta} yo={yo} />}
-      {...props}
-    />
-  );
+  return <MiServicio carga={carga} yo={yo} enVivo={(v) => <Escucha {...v} yo={yo} />} {...props} />;
 }
 
 function Escucha({

@@ -784,6 +784,9 @@ export type Database = {
 "comprobar_pin":
 { Args: { "p_clase": string,"p_origen_frenado"?: boolean,"p_persona": string,"p_pin_v1"?: string,"p_prehash": string }; Returns: string
                            },
+"con_su_avance":
+{ Args: { "p_lista": Json }; Returns: Json
+                           },
 "concentrado_buscar":
 { Args: { "p_meses": number,"p_texto": string }; Returns: Json
                            },
@@ -2880,6 +2883,9 @@ export type Database = {
 "hilos_de_valoracion":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"hilos_nodos":
+{ Args: { "p_estancias": (string)[] }; Returns: Json
+                           },
 "historial_de":
 { Args: { "registro_id": string,"tabla": string }; Returns: {
               "ambito": string,"antes": Json,"campos": (string)[],"despues": Json,"id": number,"ip": unknown,"navegador": string,"ocurrido_en": string,"operacion": string,"personal_declarado_id": string,"personal_nombre": string,"sesion_id": string
@@ -3137,7 +3143,7 @@ export type Database = {
                            },
 "lecturas_del_servicio":
 { Args: { "desde"?: string,"hasta"?: string,"limite"?: number }; Returns: {
-              "accion": "ver"|"exportar"|"reimprimir"|"compartir","ambito": string,"id": number,"ip": unknown,"navegador": string,"objeto_id": string,"objeto_tipo": string,"ocurrido_en": string,"personal_declarado_id": string,"personal_nombre": string,"sesion_id": string
+              "accion": "ver"|"exportar"|"reimprimir"|"compartir"|"miniatura","ambito": string,"id": number,"ip": unknown,"navegador": string,"objeto_id": string,"objeto_tipo": string,"ocurrido_en": string,"personal_declarado_id": string,"personal_nombre": string,"sesion_id": string
             }[]
                            },
 "liberar_frenos_de_persona":

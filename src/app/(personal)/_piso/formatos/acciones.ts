@@ -1,5 +1,6 @@
 "use server";
 
+import { NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 import { capturaVigente } from "@/lib/datos/censo/exigir-captura";
 import {
   AVISO_HOJA_QUIRURGICA,
@@ -61,6 +62,7 @@ export async function prepararFormatoAccion(
   if (esFormatoRetirado(formato)) return { ok: false, error: AVISO_HOJA_QUIRURGICA };
   if (!seEmite(formato)) return { ok: false, error: AVISO_VALE_DE_MATERIAL };
   const s = await capturaVigente();
+  if (s === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!s) return SIN_SESION;
   try {
     const pendiente =
@@ -110,6 +112,7 @@ export async function hojasEmitidasAccion(estanciaId: unknown): Promise<Resultad
   if (typeof estanciaId !== "string" || !UUID.test(estanciaId))
     return { ok: false, error: "Paciente desconocido." };
   const s = await capturaVigente();
+  if (s === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!s) return SIN_SESION;
   const { data, error } = await s.cliente
     .schema("app")

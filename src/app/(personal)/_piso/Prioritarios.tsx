@@ -4,12 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, useTransition, type ReactNode } from "react";
 import { Aviso, Boton, clases, EnlaceTransicion, Icono, Modal } from "@/componentes/ui";
 import { RUTA_ENTREGA_GUARDIA } from "@/lib/navegacion/bloques";
-import {
-  abreMaterial,
-  destinoDePendiente,
-  esPendienteDeDiagnostico,
-  textoBasePendiente,
-} from "@/lib/dominio/censo";
+import { abreMaterial, destinoDePendiente, esPendienteDeDiagnostico } from "@/lib/dominio/censo";
 import {
   colaDe,
   corto,
@@ -19,6 +14,7 @@ import {
   haceCuanto,
   lineaAviso,
   MOTIVOS_NO_SE_PUDO,
+  textoDe,
   tituloAvisos,
   type AvisoPrioritario,
   type BotonPrioritario,
@@ -54,11 +50,6 @@ import {
  *  - `VigiaPrioritarios`: el aviso dentro de la app (hoja con «Enterado», una sola por persona) y
  *    el sondeo ligero que trae datos frescos cuando algo cambia.
  */
-
-/** Texto corto del pendiente (sin la leyenda de quién lo pidió). */
-export function textoDe(p: Pick<Prioritario, "tipo" | "descripcion">): string {
-  return textoBasePendiente(p);
-}
 
 const LEYENDA = "El jefe marcó esto como prioritario";
 

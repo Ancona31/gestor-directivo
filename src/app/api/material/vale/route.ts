@@ -1,4 +1,5 @@
 import { connection } from "next/server";
+import { SIN_COMPROBAR, TEXTO_SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 import { capturaVigente } from "@/lib/datos/censo/exigir-captura";
 import { respuestaPDF } from "@/lib/pdf/respuesta";
 import { generarVale } from "@/lib/servidor/material/vale";
@@ -16,6 +17,7 @@ export async function GET(peticion: Request) {
   const estancia = q.get("estancia");
   if ((cirugia === null) === (estancia === null)) return fallo(400, "No se entendió qué imprimir.");
   const quien = await capturaVigente();
+  if (quien === SIN_COMPROBAR) return fallo(503, TEXTO_SIN_COMPROBAR);
   if (!quien) return fallo(401, "Tu sesión terminó. Vuelve a entrar.");
   try {
     const r = await generarVale(

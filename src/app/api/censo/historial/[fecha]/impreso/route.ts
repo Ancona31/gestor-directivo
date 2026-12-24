@@ -1,4 +1,5 @@
 import { connection } from "next/server";
+import { SIN_COMPROBAR, TEXTO_SIN_COMPROBAR, comprobar } from "@/lib/acceso/sin-comprobar";
 import { leerCensoCongelado, registrarExportacionCensos } from "@/lib/datos/censo/historial";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { jefeVigente } from "@/lib/datos/sesion";
@@ -23,7 +24,8 @@ export async function GET(req: Request, ctx: RouteContext<"/api/censo/historial/
   const descargar = new URL(req.url).searchParams.get("descargar") === "1";
   if (!esFechaDeCenso(fecha)) return fallo(404, "No hay censo de ese día.");
   const cliente = await clienteServidor();
-  const jefe = await jefeVigente(cliente).catch(() => null);
+  const jefe = await comprobar(jefeVigente(cliente));
+  if (jefe === SIN_COMPROBAR) return fallo(503, TEXTO_SIN_COMPROBAR);
   if (!jefe) return fallo(403, "Solo el jefe del servicio consulta los censos anteriores.");
   try {
     const congelado = await leerCensoCongelado(cliente, fecha).catch(() => {

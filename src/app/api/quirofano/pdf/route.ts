@@ -1,5 +1,6 @@
 import { headers } from "next/headers";
 import { connection } from "next/server";
+import { SIN_COMPROBAR, TEXTO_SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 import { capturaVigente } from "@/lib/datos/censo/exigir-captura";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { origenPublico } from "@/lib/servidor/origen";
@@ -86,6 +87,7 @@ async function imprimir(cuerpo: unknown): Promise<Response> {
     }
   }
   const quien = await capturaVigente();
+  if (quien === SIN_COMPROBAR) return fallo(503, TEXTO_SIN_COMPROBAR);
   if (!quien) return fallo(401, "Tu sesión terminó. Vuelve a entrar con tu enlace.");
   if (
     pedido.tipo === "paquete_urgencia" &&

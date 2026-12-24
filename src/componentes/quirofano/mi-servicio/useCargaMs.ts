@@ -1,0 +1,249 @@
+"use client";
+
+import { usePathname, useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { CargaMiServicio, PeriodoMs, SemanaMs } from "@/lib/datos/quirofano/mi-servicio/carga";
+import { inicioDeMes, lunesDe } from "@/lib/dominio/quirofano/dia";
+import {
+  cubre,
+  destinoDe,
+  rangoALaVista,
+  rangoDeHuella,
+  type DestinoMs,
+  type RangoMs,
+} from "@/lib/dominio/quirofano/mi-servicio/periodo";
+import type { LecturaMiServicio } from "@/lib/dominio/quirofano/mi-servicio/tipos";
+import { mostrarAhora } from "@/lib/en-vivo/filtro-quirofano";
+import { siFallaLaAccion } from "@/lib/navegacion/acciones";
+import { leerPeriodoMsAccion, releerMsAccion } from "@/lib/servidor/quirofano/mi-servicio/acciones";
+import { useVecinas } from "./useVecinas";
+
+/** `nueva`: otra parada para el botón atrás; `misma`: la dirección ya es esa (o se corrige). */
+type Parada = "nueva" | "misma";
+interface Camino extends DestinoMs {
+  parada: Parada;
+}
+
+/** Lo que se vigila: lo que cambien otros entre esas fechas, desde esa huella. */
+export type VigiladoMs = RangoMs & { huella: string | null };
+const vigiladoDe = (c: CargaMiServicio): VigiladoMs => ({ ...rangoDeHuella(c), huella: c.huella });
+
+const generado = (c: CargaMiServicio) => c.lectura?.generadoEn ?? "";
+const mismo = (a: DestinoMs, b: DestinoMs) => a.vista === b.vista && a.dia === b.dia;
+
+/**
+ * Lo que se ve en computadora: la carga de la página y, al pasar de semana o de mes, SOLO esa semana o
+ * ese mes (la página no se vuelve a cargar). La dirección sigue a lo que se ve, así que el botón atrás,
+ * recargar o compartirla abren lo mismo. Una carga nueva de la página (refresco, enlace) manda si es la
+ * de esa dirección; si llegó tarde, de ella solo se toma lo que no es de la semana (cola, pendientes) y
+ * lo que se ve se vuelve a leer.
+ */
+export function useCargaMs(carga: CargaMiServicio, alFallar: (mensaje: string) => void) {
+  const ruta = usePathname();
+  const parametros = useSearchParams();
+  const [lugar, setLugar] = useState<DestinoMs>({ vista: carga.vista, dia: carga.dia });
+  /** La última carga que se adoptó entera, y lo leído después. */
+  const [base, setBase] = useState(carga);
+  const [propio, setPropio] = useState<PeriodoMs>({});
+  const [vigilado, setVigilado] = useState(() => vigiladoDe(carga));
+  /** La más nueva: cola, pendientes, urgencias. */
+  const [general, setGeneral] = useState(carga);
+  const [cargaVista, setCargaVista] = useState(carga);
+  const [camino, setCamino] = useState<Camino | null>(null);
+  /** La semana a la que se va, de memoria: se ve mientras se vuelve a leer, y no más. */
+  const [memoria, setMemoria] = useState<SemanaMs | null>(null);
+  /** Una carga de otra dirección trajo un cambio: lo que se ve pudo quedarse viejo. */
+  const [atrasado, setAtrasado] = useState(false);
+
+  if (carga !== cargaVista) {
+    setCargaVista(carga);
+    if (generado(carga) >= generado(general)) setGeneral(carga);
+    const pedido = destinoDe(parametros.get("vista"), parametros.get("fecha"), carga.hoy);
+    const seVe = propio.semana?.lectura;
+    // Una página que se pidió antes de guardar no pisa lo que ya se releyó de esa semana.
+    const vieja =
+      seVe?.lunes === carga.lectura?.lunes && generado(carga) < (seVe?.generadoEn ?? "");
+    if (vieja && mismo(lugar, carga)) {
+      // Se queda lo que se ve.
+    } else if (mismo(pedido, carga)) {
+      setBase(carga);
+      setPropio({});
+      setLugar({ vista: carga.vista, dia: carga.dia });
+      setVigilado(vigiladoDe(carga));
+    } else setAtrasado(true);
+  }
+
+  const semana = propio.semana ?? base;
+  const mes = propio.mes ?? base.mes;
+  const { lectura } = semana;
+  const hoy = lectura && lectura.hoy > general.hoy ? lectura.hoy : general.hoy;
+
+  /** Ya se tiene (y se vigila) lo de ese destino: no hay que leer nada. */
+  const loTiene = (d: DestinoMs) =>
+    cubre(vigilado, rangoALaVista(d)) &&
+    (d.vista === "mes"
+      ? mes?.[0]?.fecha === inicioDeMes(d.dia)
+      : !!lectura && lectura.dias.includes(d.dia));
+
+  const direccion = (d: DestinoMs) => {
+    // «Hoy» va sin fecha: mañana, esa dirección abre mañana.
+    const sinFecha = mismo(destinoDe(d.vista, null, hoy), d);
+    const q = new URLSearchParams(sinFecha ? { vista: d.vista } : { vista: d.vista, fecha: d.dia });
+    return `${ruta}?${q}`;
+  };
+
+  const { tomar: tomarVecina, tirarSi } = useVecinas(
+    lugar.vista === "mes" || !lectura ? null : lunesDe(lugar.dia),
+    `${lectura?.generadoEn}|${general.lectura?.generadoEn}`,
+  );
+
+  // Lo último, para lo que corre fuera del pintado (leer, el botón atrás).
+  const programa = !!lectura?.puedeProgramar;
+  const ahora = useRef({ lugar, vigilado, hoy, programa, loTiene, direccion, alFallar });
+  useEffect(() => {
+    ahora.current = { lugar, vigilado, hoy, programa, loTiene, direccion, alFallar };
+  });
+
+  const pedido = useRef<Camino | null>(null);
+  const leyendo = useRef(false);
+  /** Lee de uno en uno y siempre lo último que se pidió; lo que ya no se quiere no se pinta. */
+  const leer = useCallback(
+    async (d: Camino) => {
+      pedido.current = d;
+      setCamino(d);
+      setMemoria(d.vista === "mes" ? null : tomarVecina(lunesDe(d.dia)));
+      if (leyendo.current) return;
+      leyendo.current = true;
+      while (pedido.current) {
+        const c: Camino = pedido.current;
+        const rango = cubre(ahora.current.vigilado, rangoALaVista(c))
+          ? undefined
+          : rangoDeHuella(c);
+        const r = await leerPeriodoMsAccion({ vista: c.vista, dia: c.dia, rango }).catch(
+          siFallaLaAccion(() => null),
+        );
+        if (pedido.current !== c) continue;
+        // Mientras se leía, la página trajo otro rango que vigilar y esto quedó fuera: otra vez.
+        if (r && !rango && !cubre(ahora.current.vigilado, rangoALaVista(c))) continue;
+        pedido.current = null;
+        setCamino(null);
+        setMemoria(null);
+        const { lugar: estaba, direccion: a, alFallar: avisar } = ahora.current;
+        if (!r) {
+          // La dirección vuelve a ser la de lo que se ve (el botón atrás ya la había cambiado).
+          if (c.parada === "misma") window.history.replaceState(null, "", a(estaba));
+          avisar(c.vista === "mes" ? "No se pudo abrir ese mes." : "No se pudo abrir esa semana.");
+          continue;
+        }
+        const nuevo = { vista: c.vista, dia: c.dia };
+        const vigila = rango ? { ...rango, huella: r.huella ?? null } : ahora.current.vigilado;
+        setPropio((p) => ({ semana: r.semana ?? p.semana, mes: r.mes ?? p.mes }));
+        setVigilado(vigila);
+        setLugar(nuevo);
+        ahora.current = { ...ahora.current, lugar: nuevo, vigilado: vigila };
+        if (c.parada === "nueva") window.history.pushState(null, "", a(c));
+      }
+      leyendo.current = false;
+    },
+    [tomarVecina],
+  );
+
+  const releyendo = useRef<Promise<LecturaMiServicio | null> | null>(null);
+  const otraVez = useRef(false);
+  /**
+   * Tras guardar: vuelve a leer la semana (y el mes, si se ve), la cola y los pendientes, no la página.
+   * Lo que se guarde mientras lee pide otra lectura al terminar. Devuelve la semana leída, o null.
+   */
+  const releer = useCallback((): Promise<LecturaMiServicio | null> => {
+    const leerTodo = async () => {
+      let leida: LecturaMiServicio | null = null;
+      while (otraVez.current) {
+        otraVez.current = false;
+        const { lugar: d, vigilado: v, programa: p } = ahora.current;
+        const pedir = () =>
+          releerMsAccion({
+            vista: d.vista,
+            dia: d.dia,
+            rango: { desde: v.desde, hasta: v.hasta },
+            programa: p,
+          }).catch(siFallaLaAccion(() => null));
+        const r = (await pedir()) ?? (await pedir());
+        leida = r?.semana.lectura ?? null;
+        if (!r) {
+          ahora.current.alFallar("No se pudo poner al día la pantalla. Vuelve a cargarla.");
+          continue;
+        }
+        setGeneral((g) => ({ ...g, cola: r.cola, ...r.avisos, lectura: r.semana.lectura }));
+        const { lugar: esta, vigilado: vigila } = ahora.current;
+        // Si mientras tanto se pasó a otro lado, su lectura ya salió después de guardar.
+        if (!mismo(esta, d) || vigila.desde !== v.desde || vigila.hasta !== v.hasta) continue;
+        setPropio((x) => ({ semana: r.semana, mes: r.mes ?? x.mes }));
+        const nuevo = { ...v, huella: r.huella ?? null };
+        setVigilado(nuevo);
+        ahora.current = { ...ahora.current, vigilado: nuevo };
+      }
+      return leida;
+    };
+    otraVez.current = true;
+    releyendo.current ??= leerTodo().finally(() => (releyendo.current = null));
+    return releyendo.current;
+  }, []);
+
+  /** Ir a un día, semana o mes. Lo que ya se tiene se abre en el acto. */
+  const ir = (d: DestinoMs) => {
+    // Si va en camino a otro lado, también se pide: manda lo último que se tocó.
+    if (!camino && loTiene(d)) {
+      setLugar(d);
+      window.history.replaceState(null, "", direccion(d));
+    } else void leer({ ...d, parada: "nueva" });
+  };
+
+  // El botón atrás (y adelante): la dirección ya cambió; se abre lo que dice.
+  useEffect(() => {
+    const alVolver = () => {
+      if (window.location.pathname !== ruta) return;
+      const q = new URLSearchParams(window.location.search);
+      const { lugar: esta, hoy: h, loTiene: tiene } = ahora.current;
+      const d = destinoDe(q.get("vista"), q.get("fecha"), h);
+      if (pedido.current || !tiene(d)) void leer({ ...d, parada: "misma" });
+      else if (!mismo(d, esta)) setLugar(d);
+    };
+    window.addEventListener("popstate", alVolver);
+    return () => window.removeEventListener("popstate", alVolver);
+  }, [ruta, leer]);
+
+  useEffect(() => {
+    if (!atrasado || camino) return;
+    const t = window.setTimeout(() => {
+      setAtrasado(false);
+      void leer({ ...ahora.current.lugar, parada: "misma" });
+    }, 0);
+    return () => window.clearTimeout(t);
+  }, [atrasado, camino, leer]);
+
+  const deMemoria = !!camino && !!memoria;
+  const aLaVista = deMemoria ? memoria : semana;
+  // Lo que se ve ahora, para los avisos de Piso: la página se abrió con otra semana. Mientras se lee,
+  // no se sabe quién está en ella.
+  const enCamino = !!camino;
+  const { cola, sinCierre, sinCodigo, faltaUsado, urgencias } = general;
+  useEffect(
+    () =>
+      mostrarAhora({
+        carga: enCamino ? null : [cola, sinCierre, sinCodigo, faltaUsado, urgencias, semana, mes],
+        alDescartar: tirarSi,
+      }),
+    [enCamino, cola, sinCierre, sinCodigo, faltaUsado, urgencias, semana, mes, tirarSi],
+  );
+  const junta: CargaMiServicio = {
+    ...general,
+    ...(deMemoria ? { vista: camino.vista, dia: camino.dia } : lugar),
+    hoy,
+    lectura: aLaVista.lectura,
+    mes,
+    sinComoSale: aLaVista.sinComoSale,
+    sinIngresar: aLaVista.sinIngresar,
+    hojasImpresas: aLaVista.hojasImpresas,
+  };
+  return { carga: junta, vigilado, camino, deMemoria, ir, releer };
+}

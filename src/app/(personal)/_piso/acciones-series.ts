@@ -1,6 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 import { ErrorCenso } from "@/lib/datos/censo";
 import { capturaConNombre, capturaVigente } from "@/lib/datos/censo/exigir-captura";
 import { cambiarSerie, crearSerie, leerSeriesDelPiso, type AccionSerie } from "@/lib/datos/series";
@@ -46,6 +47,7 @@ export async function crearSerieAccion(
     return { ok: false, error: "Elige un residente" };
   const { nombre, ...que } = armado.valor;
   const s = await capturaConNombre();
+  if (s === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!s) return { ok: false, error: SESION_VENCIDA, sesionVencida: true };
   try {
     const r = await crearSerie(s.cliente, estanciaId, que, opciones, {
@@ -72,6 +74,7 @@ export async function cambiarSerieAccion(
   if (accion === "frecuencia" && (!frecuencia || !FRECUENCIAS.includes(frecuencia)))
     return { ok: false, error: "Elige la nueva frecuencia" };
   const s = await capturaConNombre();
+  if (s === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!s) return { ok: false, error: SESION_VENCIDA, sesionVencida: true };
   try {
     await cambiarSerie(s.cliente, serieId, accion, {
@@ -87,7 +90,7 @@ export async function cambiarSerieAccion(
 
 /** Las series vivas del piso (marcas del pase y del censo, tablero del jefe). */
 export async function seriesDelPisoAccion(): Promise<ResumenSerie[] | null> {
-  const s = await capturaVigente().catch(() => null);
-  if (!s) return null;
+  const s = await capturaVigente();
+  if (!s || s === SIN_COMPROBAR) return null;
   return leerSeriesDelPiso(s.cliente).catch(() => null);
 }

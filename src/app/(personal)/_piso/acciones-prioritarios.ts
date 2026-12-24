@@ -1,6 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 import {
   crearPendientePrioritario,
   dirigirPrioritario,
@@ -15,7 +16,7 @@ import {
   tomarPrioritario,
   type MarcaHecha,
 } from "@/lib/datos/censo";
-import { capturaConNombre } from "@/lib/datos/censo/exigir-captura";
+import { capturaConNombre, type ClienteDeCaptura } from "@/lib/datos/censo/exigir-captura";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { armarPedido, type PedidoPendiente } from "@/lib/dominio/censo";
 import type { MotivoNoSePudo } from "@/lib/dominio/prioritarios";
@@ -33,12 +34,11 @@ const SESION_VENCIDA = "Tu sesión terminó. Vuelve a entrar para seguir.";
 const SIN_RED = "No se pudo guardar. Revisa la conexión y vuelve a intentarlo.";
 
 async function hacer<T>(
-  accion: (
-    cliente: NonNullable<Awaited<ReturnType<typeof capturaConNombre>>>["cliente"],
-  ) => Promise<T>,
+  accion: (cliente: ClienteDeCaptura) => Promise<T>,
   refrescar = true,
 ): Promise<Resultado<T>> {
   const s = await capturaConNombre();
+  if (s === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!s) return { ok: false, error: SESION_VENCIDA, sesionVencida: true };
   try {
     const valor = await accion(s.cliente);
@@ -104,6 +104,7 @@ export interface PreparacionPrioritario {
 /** Al abrir «Marcar como prioritario» o «Dirigir»: los residentes (la guardia de ahora primero). */
 export async function prepararPrioritarioAccion(): Promise<Resultado<PreparacionPrioritario>> {
   const s = await capturaConNombre();
+  if (s === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!s) return { ok: false, error: SESION_VENCIDA, sesionVencida: true };
   try {
     return { ok: true, valor: { residentes: await leerResidentesParaAsignar(s.cliente) } };

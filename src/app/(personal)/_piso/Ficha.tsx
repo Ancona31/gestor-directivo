@@ -43,7 +43,7 @@ import {
   camaAjena,
   esDeProtocolo,
   estadoProgramar,
-  leyendasDeListo,
+  lineaProgramar,
   recomendacionesDeFila,
   noAptoVigente,
   queYDonde,
@@ -61,8 +61,7 @@ import {
   esDemoraGuardada,
   textoVigencia,
   textoEstadoConFecha,
-  tiempoDe,
-  enEsperaDelHilo,
+  pasoDe,
   lineaDelHilo,
   vigenciaEnAtencion,
   pelotaDelPaciente,
@@ -131,7 +130,8 @@ import { darPorVistos, sigueNuevo, useVistos, volverANuevos } from "./vistos";
 import { lineaDelTiempo } from "./CicloPendiente";
 import { EditarRecomendaciones } from "./EditarRecomendaciones";
 import { Recomendaciones } from "@/componentes/censo/Recomendaciones";
-import { BloquePrioritarioFicha, MarcaPrioritario, textoDe } from "./Prioritarios";
+import { textoDe } from "@/lib/dominio/prioritarios";
+import { BloquePrioritarioFicha, MarcaPrioritario } from "./Prioritarios";
 import { HojaPrioritario, QuitarPrioridad, type ObjetivoPrioritario } from "./MarcarPrioritario";
 import type { Prioritario } from "@/lib/dominio/prioritarios";
 import { leyendaDeQuienPide, RenglonPara, usePedidoMedicoBase } from "./PedirPendiente";
@@ -149,6 +149,7 @@ import { pedirRevaloracionAccion, deshacerPedirRevaloracionAccion } from "./acci
 import { paredEnZona } from "@/lib/dominio/fechas";
 import { registrarPaso } from "./barra-sigue";
 import { LabsPorBateria } from "./LabsPorBateria";
+import { useParteDeFicha } from "./LecturaDeFicha";
 import { PlacasDelPaciente } from "./PlacasDelPaciente";
 import { MaterialDeFicha } from "../_material/MaterialDeFicha";
 import { ReticulaPareja } from "./ReticulaPareja";
@@ -389,6 +390,7 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
   }, [p.pendientes]);
   const lecturaFotos = useFotosDePendientes(p.estancia_id);
   const { lista: fotosPendientes, error: errorFotos, recargar: recargarFotos } = lecturaFotos;
+  const lecturaLabs = useParteDeFicha(p.estancia_id, "laboratorios", `${piso.versionFotos}`);
   const rxControl: RenglonProtocolo[] = [
     ...(historial?.otros ?? [])
       .filter((r) => r.tipo === "rx_control")
@@ -490,7 +492,7 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
     const pregunta = PREGUNTA_DE_PENDIENTE[x.tipo];
     // Pendientes de solicitud (0401): «pedir» se imprime; «recabar» se cierra con el resultado.
     // La VPO/VPA viva en espera o en la jefatura no se imprime ni se palomea (0462).
-    const tiempo = enEsperaDelHilo(x.hilo) ? null : tiempoDe(x);
+    const tiempo = pasoDe(x);
     // El jefe y el médico de base asignan primero; completar es secundario (decisión 3 del 3 dic;
     // 1000: los tres completan).
     const asigna = piso.rol === "jefe" || piso.rol === "medico_base";
@@ -860,6 +862,17 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
   ]
     .filter(Boolean)
     .join(" · ");
+  // «Sin laboratorios» solo si la lectura llegó y no trae ninguno: una falla no es ausencia.
+  const tomas = lecturaLabs.valor?.baterias.length;
+  const resumenLabs =
+    labsResumen ||
+    (lecturaLabs.error
+      ? "No se pudieron leer"
+      : tomas === undefined
+        ? null
+        : tomas === 0
+          ? "Sin laboratorios"
+          : `${tomas} ${tomas === 1 ? "toma" : "tomas"}`);
   const resumenValoracion = (["vpo", "vpa"] as const)
     .map((k) => {
       const v = p.valoraciones[k];
@@ -1067,7 +1080,7 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
           icono="matraz"
           color="rojo"
           cuerpo="libre"
-          resumen={secciones.abierta("laboratorios") ? null : labsResumen || "Sin laboratorios"}
+          resumen={secciones.abierta("laboratorios") ? null : resumenLabs}
         >
           <Laboratorios p={p} />
         </SeccionPlegableFicha>
@@ -2540,29 +2553,6 @@ function detallePendiente({
 /** ¿A «Programar cirugía» le falta algo (guardado o al leer)? */
 function programarLeFalta(p: PacienteDelCenso): boolean {
   return p.programar ? estadoProgramar(p.programar).condicion === "le_falta" : false;
-}
-
-/**
- * Bajo «Programar cirugía»: «Listo para programar · Espera material · 3 d» o «Completar protocolo
- * · Falta: VPA» (entrega 2: nadie confirma; se ve por qué está o no está listo).
- */
-function lineaProgramar(
-  programar: NonNullable<PacienteDelCenso["programar"]>,
-  ahora: Date,
-  avisos: readonly string[] = [],
-): string {
-  const { condicion, falta } = estadoProgramar(programar);
-  // Lo anormal avisa, no bloquea (Ángel, 6 dic): se dice con su número, también si le falta algo.
-  const conAvisos = avisos.length ? `Con avisos: ${avisos.join(", ")}` : null;
-  if (condicion === "le_falta")
-    return ["Completar protocolo", falta.length ? `Falta: ${falta.join(", ")}` : null, conAvisos]
-      .filter(Boolean)
-      .join(" · ");
-  return [
-    "Listo para programar",
-    ...leyendasDeListo(programar, ahora.toISOString()),
-    ...(conAvisos ? [conAvisos] : []),
-  ].join(" · ");
 }
 
 /**

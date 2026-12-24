@@ -11,7 +11,7 @@
  *    brinco). Leer metadatos no abre ninguna foto. Se vuelve a leer cuando ESE paciente cambia
  *    (en vivo, l1) o con una foto guardada aquí; mientras llega, se queda lo anterior.
  *  - `TiraEvidencia`: hasta 4 miniaturas y «+N». Solo la tarjeta visible tiene las suyas, que llegan
- *    con sus datos en la misma respuesta (1302; quedan en la bitácora como «miniatura»). Abrir una en
+ *    con sus datos en la misma respuesta (1304; quedan en la bitácora como «miniatura»). Abrir una en
  *    grande baja la imagen completa y queda como «ver». Los PDF, sin miniatura, se dibujan abriendo el
  *    archivo y comparten esa apertura con el visor (`ProveedorImagenes`).
  *  - Un toque abre el visor ÚNICO de f1 (`VisorFotos`): se desliza entre toda la evidencia y, si

@@ -13,6 +13,7 @@ import { claveDestino } from "@/lib/dominio/quirofano/mi-servicio/filas";
 import { textoMarca } from "@/lib/dominio/quirofano/mi-servicio/fechas";
 import {
   cirugiasDelDia,
+  confirmadas,
   cirugiasFueraDeTurno,
   FUERA_DE_TURNO,
 } from "@/lib/dominio/quirofano/mi-servicio/fuera-de-turno";
@@ -80,6 +81,12 @@ function IconosChip({
   material: ReturnType<typeof marcaMaterial>;
 }) {
   const marcas: ReactNode[] = [];
+  if (c.guardando)
+    return (
+      <span className="mst-chip-ics" aria-hidden="true">
+        Guardando
+      </span>
+    );
   if (cambio)
     marcas.push(
       <span key="cambio" className="mst-ic-cambio" data-cambio-chip="" data-pista={cambio}>
@@ -123,7 +130,7 @@ export function etiquetaChip(
     c.paciente.edad !== null ? `${c.paciente.edad} años` : null,
     c.codigo,
     c.complemento,
-    estado,
+    c.guardando ? "guardando" : estado,
     c.turnoCompleto ? "turno completo" : null,
     c.horaFija ? "hora fija" : null,
     c.sinCodigo ? "sin código" : null,
@@ -152,6 +159,7 @@ export function ChipTel({
 }) {
   const movible =
     p.lectura.puedeProgramar &&
+    !c.guardando &&
     c.estadoChip === "programada" &&
     c.fecha >= p.lectura.hoy &&
     c.servicioHospitalId === p.lectura.servicio.id;
@@ -167,11 +175,15 @@ export function ChipTel({
       data-tam={tam}
       data-completo={completo || undefined}
       data-atenuada={atenuada || undefined}
+      data-ms-guardando={c.guardando ? "" : undefined}
+      aria-busy={c.guardando || undefined}
       data-ms-arrastrable={movible ? `chip:${c.programacionId}` : undefined}
       data-ms-soltar={movible && clave ? `orden|${clave}|${c.programacionId}` : undefined}
       data-moviendo={p.moviendo === c.programacionId || undefined}
       aria-label={etiquetaChip(c, cambio, material?.texto)}
-      onClick={() => p.alTocarChip(c)}
+      onClick={() => {
+        if (!c.guardando) p.alTocarChip(c);
+      }}
     >
       {tam === "dia" ? (
         <>
@@ -660,7 +672,7 @@ export function VistaSemanaRejilla({
         {l.dias.map((d) => {
           const fest = l.festivos[d];
           const pasado = esPasado(l, d);
-          const n = cirugiasDelDia(l, d).length;
+          const n = confirmadas(cirugiasDelDia(l, d)).length;
           return (
             <div
               key={d}

@@ -99,6 +99,8 @@ async function detenerSubida(page: Page) {
   return soltar;
 }
 
+/** Lo que solo puede decir una ficha que sí se leyó. */
+const VACIO = /^Sin (estudios ni documentos|laboratorios)/;
 const aviso = (page: Page, estado: string) => page.locator(`[data-subida="${estado}"]`);
 const guardados = async (estanciaId: string) => {
   const { data } = await clienteDePruebas()
@@ -156,29 +158,70 @@ test("cerrar la hoja a media subida: sigue, lo dice y queda guardada en su pacie
   await ctx.close();
 });
 
-test("la sesión se bloquea con la ficha abierta y una foto a medio subir: no queda nada a la vista", async ({
-  browser,
-}) => {
-  const { j, a } = await servicio();
-  const { ctx, page } = await entrar(browser, j);
-  const ficha = await abrirFicha(page, A);
-  const hoja = await elegirFoto(page, ficha, await fotoDeHoja(page));
-  await detenerSubida(page);
-  await hoja.getByRole("button", { name: "Guardar estudio" }).click();
-  await hoja.getByRole("button", { name: "Cerrar", exact: true }).click();
-  await expect(aviso(page, "subiendo")).toContainText(A);
-  // La pantalla de desbloqueo no llega (mala red): aun así, lo de memoria se suelta en el acto.
-  await page.route("**/desbloquear**", () => undefined);
-  for (const s of await sesionesDe(j.servicioId)) if (!s.revocada_en) envejecerSesion(s.id, 16);
-  const respuesta = page.waitForResponse((r) => r.url().includes("/api/censo/ficha"));
-  await page.locator("[data-tarjeta-siguiente]:visible").click();
-  expect((await respuesta).status()).toBe(401);
-  await expect(aviso(page, "subiendo")).toHaveCount(0);
-  await expect(page.locator('dialog img[src^="blob:"], dialog img[src^="data:"]')).toHaveCount(0);
-  await expect(page.getByText(/^Sin (estudios ni documentos|laboratorios)/)).toHaveCount(0);
-  expect(await guardados(a)).toHaveLength(0);
-  await ctx.close();
-});
+/**
+ * Cómo se entera la app del bloqueo: al pedir la ficha de otro (401), o al releer la pantalla, que redirige
+ * a desbloquear. En la primera, la relectura de fondo puede adelantarse y llevarse la tarjeta antes del clic:
+ * también está bien. Lo que no puede quedar es lo mismo por donde llegue.
+ */
+const SE_ENTERA = {
+  "al pasar de paciente": async (page: Page) => {
+    await page
+      .locator("[data-tarjeta-siguiente]:visible")
+      .click({ timeout: 15_000 })
+      .catch(async (e: unknown) => {
+        // Solo vale no alcanzarla si ya se está desbloqueando.
+        if (new URL(page.url()).pathname !== "/desbloquear") throw e;
+      });
+  },
+  "al releer la pantalla": async (page: Page) => {
+    await page.evaluate(() =>
+      (window as unknown as { next: { router: { refresh(): void } } }).next.router.refresh(),
+    );
+    await expect(page).toHaveURL(/\/desbloquear/);
+  },
+};
+for (const [como, enterarse] of Object.entries(SE_ENTERA))
+  test(`la sesión se bloquea con la ficha abierta y una foto a medio subir: no queda nada a la vista (${como})`, async ({
+    browser,
+  }) => {
+    const { j, a } = await servicio();
+    const { ctx, page } = await entrar(browser, j);
+    const ficha = await abrirFicha(page, A);
+    const hoja = await elegirFoto(page, ficha, await fotoDeHoja(page));
+    await detenerSubida(page);
+    await hoja.getByRole("button", { name: "Guardar estudio" }).click();
+    await hoja.getByRole("button", { name: "Cerrar", exact: true }).click();
+    await expect(aviso(page, "subiendo")).toContainText(A);
+    // La carga completa de desbloqueo no llega (mala red): aun así, lo de memoria se suelta en el acto.
+    await page.route("**/desbloquear**", () => undefined);
+    for (const s of await sesionesDe(j.servicioId)) if (!s.revocada_en) envejecerSesion(s.id, 16);
+    // Bloqueada, ninguna lectura de la ficha contesta datos.
+    const fichas: number[] = [];
+    page.on("request", (r) => {
+      if (new URL(r.url()).pathname === "/api/censo/ficha")
+        void r.response().then(
+          (x) => x && fichas.push(x.status()),
+          () => undefined,
+        );
+    });
+    await enterarse(page);
+    // Se dice: la pantalla de desbloqueo o, en la ficha que sigue abierta, que la sesión terminó.
+    const abierta = page.locator("dialog[data-tarjeta-paciente]");
+    await expect(
+      page
+        .getByText("Pasó un rato sin uso", { exact: false })
+        .or(abierta.getByText("Tu sesión terminó", { exact: false }))
+        .filter({ visible: true })
+        .first(),
+    ).toBeVisible();
+    await expect(aviso(page, "subiendo")).toHaveCount(0);
+    await expect(page.locator('dialog img[src^="blob:"], dialog img[src^="data:"]')).toHaveCount(0);
+    // En la ficha (la tabla del censo, detrás, dice «Sin laboratorios» con lo que sí leyó).
+    await expect(abierta.getByText(VACIO).filter({ visible: true })).toHaveCount(0);
+    expect(fichas.filter((x) => x !== 401)).toEqual([]);
+    expect(await guardados(a)).toHaveLength(0);
+    await ctx.close();
+  });
 
 test("cambiar de paciente a media subida: la foto va al suyo, no al que se está viendo", async ({
   browser,

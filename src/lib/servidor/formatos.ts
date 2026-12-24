@@ -8,6 +8,7 @@
  * FRONTERA: hojas en papel que se entregan en mano. Nada se envía a ningún sistema.
  */
 import { createElement } from "react";
+import { SIN_COMPROBAR, TEXTO_SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { paredEnZona } from "@/lib/dominio/fechas";
 import {
@@ -36,18 +37,18 @@ import { CICLO_DE_SOLICITUD } from "@/lib/dominio/censo";
 import { redaccionDelHilo } from "@/lib/dominio/censo/hilo";
 import { leerHilos } from "@/lib/datos/censo/lectura";
 import { leerDetalleYaHecho, mensajeYaHecho, yaHechoDeHint } from "@/lib/dominio/censo/ya-hecho";
-import { unidadImpresa, type Identidad } from "@/lib/dominio/identidad";
+import { unidadImpresa } from "@/lib/dominio/identidad";
 import { marcaDePie } from "@/lib/marca";
 import { DocumentoFormatos, type HojaFormato } from "@/lib/pdf/plantillas/formatos/hojas";
 import type { IdentidadImpresa } from "@/lib/pdf/plantillas/formatos/piezas";
 import { renderizarPDF } from "@/lib/pdf/renderizar";
 import type { Json } from "@/tipos/bd";
 import { contarHojasPDF, LEYENDA_IMPRESO } from "./censo-impreso";
-import { leerIdentidad, logosParaImprimir } from "./identidad";
+import { comprobarIdentidad, logosParaImprimir } from "./identidad";
 
 export class ErrorFormato extends Error {
   constructor(
-    readonly estado: 400 | 401 | 403 | 404 | 409 | 500,
+    readonly estado: 400 | 401 | 403 | 404 | 409 | 500 | 503,
     mensaje: string,
   ) {
     super(mensaje);
@@ -147,7 +148,8 @@ export async function leerDatosFormato(
 }
 
 export async function identidadImpresa(cliente: ClienteSupabase): Promise<IdentidadImpresa> {
-  const identidad: Identidad | null = await leerIdentidad(cliente).catch(() => null);
+  const identidad = await comprobarIdentidad(cliente);
+  if (identidad === SIN_COMPROBAR) throw new ErrorFormato(503, TEXTO_SIN_COMPROBAR);
   if (!identidad) throw new ErrorFormato(401, "Tu sesión terminó. Vuelve a entrar con tu enlace.");
   // Formatos en tinta negra: el logo siempre en escala de grises (generada aquí, no guardada).
   const logos = await logosParaImprimir(cliente, identidad, true);

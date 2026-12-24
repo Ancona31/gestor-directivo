@@ -1,5 +1,5 @@
 import { expect, test, type Page, type Request } from "@playwright/test";
-import { tarjetaPaciente } from "./apoyo/tarjeta";
+import { abrirBloque, tarjetaPaciente } from "./apoyo/tarjeta";
 import { esperarHidratacion } from "./apoyo/reposo";
 import { haySupabase, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supabase";
 import { entrarComoResidente, sembrarCensoIngreso } from "./apoyo/censo";
@@ -185,14 +185,51 @@ test("no poder comprobar el acceso no es sesión cerrada ni ficha vacía", async
   await page.goto(`/censo?paciente=${estanciaId}`);
   const errores = page.locator("[data-error-lectura]:visible");
   await expect(errores.first()).toContainText("No pudimos comprobar tu acceso");
-  await expect(page.getByText(/^Sin (estudios ni documentos|laboratorios)/)).toHaveCount(0);
+  // En la ficha (la tabla del censo, detrás, dice «Sin laboratorios» con lo que sí leyó).
+  const ficha = tarjetaPaciente(page, nombre);
+  const vacio = ficha.getByText(/^Sin (estudios ni documentos|laboratorios)/);
+  await expect(vacio).toHaveCount(0);
   await expect(page.getByText(/sesión terminó/)).toHaveCount(0);
+  // Tampoco con el bloque plegado: su resumen dice que no se leyó.
+  const bloque = await abrirBloque(ficha, "laboratorios");
+  await bloque.locator("h3 button").click();
+  await expect(bloque).toHaveAttribute("data-abierta", "no");
+  const resumen = bloque.locator('[data-resumen-seccion="laboratorios"]');
+  await expect(resumen).toHaveText("No se pudieron leer");
+  await expect(vacio).toHaveCount(0);
   await page.unroute(`**${RUTA_FICHA}?*`);
   // Vuelve sola con la red.
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
   await expect(errores).toHaveCount(0);
-  await expect(page.getByText("Sin estudios ni documentos")).toBeVisible();
+  await expect(ficha.getByText("Sin estudios ni documentos")).toBeVisible();
+  await expect(resumen).toHaveText("Sin laboratorios");
 });
+
+type Vigia = { mezclas: string[]; cuadros: number };
+const mezclas = (page: Page) => page.evaluate(() => (window as unknown as Vigia).mezclas);
+const cuadros = (page: Page) => page.evaluate(() => (window as unknown as Vigia).cuadros);
+
+/**
+ * En cada cuadro, anota qué «Documento de <paciente>» hay en la tarjeta que no sea del paciente de su
+ * título. Busca los nombres conocidos, no un patrón: el texto de al lado (la fecha) va pegado al título.
+ */
+const vigilarMezclas = (page: Page, nombres: string[]) =>
+  page.evaluate((todos) => {
+    const w = window as unknown as Vigia;
+    w.mezclas = [];
+    w.cuadros = 0;
+    const mirar = () => {
+      const t = document.querySelector("dialog[data-tarjeta-paciente]");
+      const de = t?.querySelector("h2")?.textContent ?? "";
+      const texto = t?.textContent ?? "";
+      if (t && t.getAttribute("aria-label") !== de) w.mezclas.push(`título ${de}`);
+      for (const n of todos)
+        if (n !== de && texto.includes(`Documento de ${n}`)) w.mezclas.push(`${n} en ${de}`);
+      w.cuadros += 1;
+      requestAnimationFrame(mirar);
+    };
+    mirar();
+  }, nombres);
 
 test.describe("al pasar de un paciente a otro", () => {
   test.use({ viewport: { width: 390, height: 844 } });
@@ -236,29 +273,25 @@ test.describe("al pasar de un paciente a otro", () => {
     const siguiente = page.locator("[data-tarjeta-siguiente]:visible");
     await esperarHidratacion(siguiente);
     const documentos = page.getByText(/^Documento de Paciente Prueba/);
-    // Lo que se vea en cada cuadro tiene que ser del paciente de la tarjeta.
-    await page.evaluate(() => {
-      const w = window as unknown as { mezclas: string[] };
-      w.mezclas = [];
-      const mirar = () => {
-        const t = document.querySelector("dialog[data-tarjeta-paciente]");
-        const de = [...(t?.querySelectorAll("li") ?? [])]
-          .map((x) => /Documento de (Paciente Prueba \w+ \w+)/.exec(x.textContent ?? "")?.[1])
-          .find(Boolean);
-        const quien = t?.textContent ?? "";
-        if (de && !quien.replaceAll(`Documento de ${de}`, "").includes(de)) w.mezclas.push(de);
-        requestAnimationFrame(mirar);
-      };
-      mirar();
-    });
+    // Lo que se vea en cada cuadro tiene que ser del paciente de la tarjeta (su título y su nombre).
+    await vigilarMezclas(page, nombres);
+    await expect.poll(() => cuadros(page)).toBeGreaterThan(2);
     await siguiente.click();
     await siguiente.click();
     await expect(tarjetaPaciente(page, nombres[2])).toBeVisible();
     await expect(documentos).toHaveText(`Documento de ${nombres[2]}`);
     await expect(documentos).toHaveCount(1);
-    expect(await page.evaluate(() => (window as unknown as { mezclas: string[] }).mezclas)).toEqual(
-      [],
-    );
+    expect(await mezclas(page)).toEqual([]);
+
+    // El vigía sí acusa: el documento de otro, un solo cuadro, bajo el nombre de este.
+    await page.evaluate(async (otro) => {
+      const t = document.querySelector("dialog[data-tarjeta-paciente]")!;
+      const x = Object.assign(document.createElement("p"), { textContent: `Documento de ${otro}` });
+      t.append(x);
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      x.remove();
+    }, nombres[0]);
+    expect(new Set(await mezclas(page))).toEqual(new Set([`${nombres[0]} en ${nombres[2]}`]));
 
     await page.unroute(`**${RUTA_FICHA}?*`);
     const antes = actividad();

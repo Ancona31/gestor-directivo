@@ -3,8 +3,7 @@
  * formas de `src/lib/dominio/quirofano/mi-servicio/tipos.ts` (camelCase); aquí solo se valida lo
  * mínimo y se devuelve null (o lo vacío) si la sesión no puede leer o algo falla. Sin Next.
  */
-import { inicioDeMes, lunesDe, sumarDias } from "@/lib/dominio/quirofano/dia";
-import { ocupacionDeSemana } from "@/lib/dominio/quirofano/mi-servicio/ocupacion";
+import { sumarDias } from "@/lib/dominio/quirofano/dia";
 import { compararPisoSugerido, conAcomodo } from "@/lib/dominio/quirofano/mi-servicio/cola";
 import { leerEstadosPorId } from "@/lib/datos/material/pedido";
 import { leerColaPiso } from "../programacion";
@@ -15,7 +14,6 @@ import type {
   DiaMesMs,
   ItemColaMs,
   LecturaMiServicio,
-  OcupacionDiaMs,
 } from "@/lib/dominio/quirofano/mi-servicio/tipos";
 import { esFecha } from "../mesa/comun";
 
@@ -30,16 +28,18 @@ export async function leerMiServicioSemana(
   d: { lunes: string },
 ): Promise<LecturaMiServicio | null> {
   if (!esFecha(d?.lunes)) return null;
-  const [{ data, error }, publicaciones] = await Promise.all([
-    cliente.schema("app").rpc("ms_semana", { p_lunes: d.lunes }),
-    leerPublicaciones(cliente, d.lunes, sumarDias(d.lunes, 6)).catch(() => null),
-  ]);
+  const { data, error } = await cliente.schema("app").rpc("ms_semana", { p_lunes: d.lunes });
   if (error || !esObjeto(data) || !Array.isArray(data.turnos) || !Array.isArray(data.salas))
     return null;
-  return conMaterial(cliente, {
-    ...(data as unknown as LecturaMiServicio),
-    publicaciones: publicaciones?.dias ?? {},
-  });
+  const semana = data as unknown as LecturaMiServicio;
+  // Lo que cambió tras publicar solo se pide si hay algún día publicado.
+  const [lectura, publicaciones] = await Promise.all([
+    conMaterial(cliente, semana),
+    Object.keys(semana.publicados ?? {}).length
+      ? leerPublicaciones(cliente, d.lunes, sumarDias(d.lunes, 6)).catch(() => null)
+      : null,
+  ]);
+  return { ...lectura, publicaciones: publicaciones?.dias ?? {} };
 }
 
 /** Le pone su material a cada cirugía del servicio en la semana (también a las de la colegiada). */
@@ -88,34 +88,17 @@ async function conMaterial(
   };
 }
 
-/** El mes (cualquier día del mes): conteos, libres, festivos y publicados por día. */
+/**
+ * El mes (cualquier día del mes): conteos, libres, lo ocupado de cada turno, festivos y publicados por
+ * día. Una sola lectura para computadora, plegable y teléfono; null si no se pudo leer.
+ */
 export async function leerMiServicioMes(
   cliente: ClienteSupabase,
   d: { mes: string },
-): Promise<DiaMesMs[]> {
-  if (!esFecha(d?.mes)) return [];
-  const { data, error } = await cliente.schema("app").rpc("ms_mes", { p_mes: d.mes });
-  return error || !Array.isArray(data) ? [] : (data as unknown as DiaMesMs[]);
-}
-
-/** Lo ocupado de cada turno en el mes (Mes del teléfono): sale de sus semanas, sin otra cuenta. */
-export async function leerOcupacionMes(
-  cliente: ClienteSupabase,
-  d: { mes: string },
-): Promise<OcupacionDiaMs[] | null> {
+): Promise<DiaMesMs[] | null> {
   if (!esFecha(d?.mes)) return null;
-  const mes = inicioDeMes(d.mes).slice(0, 7);
-  const lunes: string[] = [];
-  for (let l = lunesDe(inicioDeMes(d.mes)); l.slice(0, 7) <= mes; l = sumarDias(l, 7))
-    lunes.push(l);
-  const semanas = await Promise.all(
-    lunes.map((l) => cliente.schema("app").rpc("ms_semana", { p_lunes: l })),
-  );
-  if (semanas.some((s) => s.error || !esObjeto(s.data) || !Array.isArray(s.data.turnos)))
-    return null;
-  return semanas
-    .flatMap((s) => ocupacionDeSemana(s.data as unknown as LecturaMiServicio))
-    .filter((x) => x.fecha.slice(0, 7) === mes);
+  const { data, error } = await cliente.schema("app").rpc("ms_mes", { p_mes: d.mes });
+  return error || !Array.isArray(data) ? null : (data as unknown as DiaMesMs[]);
 }
 
 /** La cola «Por programar»: Piso, Consulta externa y Suspendidas, en su orden de siempre. */

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Boton, Icono, Modal } from "@/componentes/ui";
+import { useReleerPantalla } from "@/app/(personal)/_material/useReleerPantalla";
 import { EnlaceTransicion } from "@/componentes/ui/navegacion-transicion";
 import { textoHoras } from "@/lib/dominio/quirofano/mesa/cadena";
 import { rotuloTurno } from "@/lib/dominio/quirofano/mesa/horario";
@@ -45,6 +46,12 @@ const ORIGEN: Record<CirugiaMs["origenCola"], string> = {
 export function FichaMs({ cirugia: c, alCerrar }: { cirugia: CirugiaMs; alCerrar(): void }) {
   const m = useMiServicio();
   const l = m.lectura!;
+  const releerPantalla = useReleerPantalla();
+  /** La lista de urgencias viene con la página: su cirujano, sangre y código también salen ahí. */
+  const alGuardar = () => {
+    m.refrescar();
+    if (c.origenCola === "urgencia") releerPantalla();
+  };
   const material = (
     <MaterialFichaMs cirugia={c} puede={m.puede} marca={l.generadoEn} alGuardar={m.refrescar} />
   );
@@ -149,7 +156,6 @@ export function FichaMs({ cirugia: c, alCerrar }: { cirugia: CirugiaMs; alCerrar
           ) : null}
           {editable ? (
             <Boton
-              disabled={m.ocupado}
               data-ms-mover=""
               onClick={() => {
                 alCerrar();
@@ -187,9 +193,7 @@ export function FichaMs({ cirugia: c, alCerrar }: { cirugia: CirugiaMs; alCerrar
         <FaltaComoSaleMs cirugia={c} sinComoSale={m.carga.sinComoSale} />
         <FaltaIngresarMs cirugia={c} sinIngresar={m.carga.sinIngresar} />
         {suya && !viva ? material : null}
-        {suya ? (
-          <CodigoFichaMs cirugia={c} puede={m.puede && viva} alGuardar={m.refrescar} />
-        ) : null}
+        {suya ? <CodigoFichaMs cirugia={c} puede={m.puede && viva} alGuardar={alGuardar} /> : null}
         <dl className="ms-dl">
           <dt>Procedimiento</dt>
           <dd>
@@ -255,7 +259,7 @@ export function FichaMs({ cirugia: c, alCerrar }: { cirugia: CirugiaMs; alCerrar
             cirugia={c}
             cirujanos={m.carga.cirujanos}
             editable={editable}
-            alGuardar={m.refrescar}
+            alGuardar={alGuardar}
           />
         ) : null}
         {suya && viva ? (

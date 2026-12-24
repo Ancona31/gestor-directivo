@@ -1,5 +1,6 @@
 "use server";
 
+import { NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 import { capturaVigente } from "@/lib/datos/censo/exigir-captura";
 import { buscarEnAnteriores, leerConcentrado } from "@/lib/datos/quirofano/solicitudes-servicio";
 import {
@@ -18,6 +19,7 @@ import type { SolicitudServicio, TramoConcentrado } from "@/lib/dominio/quirofan
 export async function verMasCerradas(meses: number): Promise<Hecho<TramoConcentrado>> {
   if (!Number.isInteger(meses) || meses <= 0) return { ok: false, error: NO_SE_PUDO };
   const s = await capturaVigente();
+  if (s === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!s) return { ok: false, error: SESION_VENCIDA, sesionVencida: true };
   try {
     return { ok: true, valor: await leerConcentrado(s.cliente, meses) };
@@ -32,6 +34,7 @@ export async function buscarCerradasAnteriores(
   meses: number,
 ): Promise<Hecho<{ total: number; solicitudes: SolicitudServicio[] }>> {
   const s = await capturaVigente();
+  if (s === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!s) return { ok: false, error: SESION_VENCIDA, sesionVencida: true };
   try {
     return { ok: true, valor: await buscarEnAnteriores(s.cliente, String(texto ?? ""), meses) };

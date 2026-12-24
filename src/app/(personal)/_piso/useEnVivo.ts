@@ -78,13 +78,13 @@ export interface EnVivo {
   deOtros: ReadonlyMap<string, number>;
   /** Cuántas veces se puso al día cada paciente (ver `versionDe`). */
   versiones: VersionesEnVivo;
-  /** ¿Cambió algo desde que se pintó? Si cambió, el en vivo ya pide los datos frescos. */
-  comparar: () => Promise<Comparacion>;
   /**
    * Si lo último fue un aviso de lo que guardó quien mira: la huella de la base al comprobarlo. Lo que
    * se haya leído con esa huella ya lo trae y no se vuelve a leer. null: fue otra cosa; se relee.
    */
   leidoCon: string | null;
+  /** ¿Cambió algo desde que se pintó? Si cambió, el en vivo ya pide los datos frescos. */
+  comparar: () => Promise<Comparacion>;
 }
 
 /** ¿Se puede mover la pantalla ahora? (la definición única, con los matices del en vivo). */
@@ -292,5 +292,5 @@ export function useEnVivo({
     [],
   );
 
-  return { sinConexion, deOtros, versiones, comparar, leidoCon };
+  return { sinConexion, deOtros, versiones, leidoCon, comparar };
 }

@@ -1,6 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR, comprobar } from "@/lib/acceso/sin-comprobar";
 import { configurarAlertaEsperaCama, ErrorCenso } from "@/lib/datos/censo";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { jefeVigente } from "@/lib/datos/sesion";
@@ -14,7 +15,8 @@ export async function alertaEsperaCamaAccion(horas: number): Promise<Resultado<n
   if (!Number.isInteger(horas) || horas < 1 || horas > 72)
     return { ok: false, error: "El umbral va de 1 a 72 horas." };
   const cliente = await clienteServidor();
-  const j = await jefeVigente(cliente).catch(() => null);
+  const j = await comprobar(jefeVigente(cliente));
+  if (j === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!j) return { ok: false, error: "Tu sesión de jefe terminó. Vuelve a entrar." };
   try {
     const valor = await configurarAlertaEsperaCama(cliente, horas);

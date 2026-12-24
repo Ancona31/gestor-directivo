@@ -20,6 +20,7 @@ import {
   type Jefatura,
 } from "./apoyo/supabase";
 import { tarjetaPaciente } from "./apoyo/tarjeta";
+import { ponerVigia } from "./apoyo/vigia";
 
 /**
  * «Que la aplicación se sienta instantánea»: ninguna pantalla se arma ni se relee dos veces.
@@ -121,59 +122,85 @@ test("teléfono propio: con el PIN regresa a la pantalla de antes, armada una so
   expect(n.lecturas).toBe(1);
 });
 
-test("computadora compartida: quien sigue nunca ve nada de la anterior, ni con «atrás»", async ({
-  page,
-}) => {
-  const j = await sembrarJefatura();
-  const uno = j.residente;
-  const dos = j.medicos[1];
-  darPin(await idDe(j.servicioId, uno), "135792");
-  darPin(await idDe(j.servicioId, dos), "246813");
-  await page.goto(`/e/${await crearEnlacePiso(j.servicioId)}`);
-  await expect(page).toHaveURL(/\/desbloquear/);
-  const n = contarLecturas(page, "/hoy");
-  await desbloquearEnElPiso(page, uno, "135792");
-  await expect(page.getByText(uno).locator("visible=true").first()).toBeVisible({
-    timeout: 20_000,
-  });
-  await page.waitForTimeout(1_500);
-  expect(n.lecturas).toBe(1);
+/**
+ * Las formas de pasar de una persona a otra en la computadora del piso. `recarga`: si llega a
+ * desbloquear con un documento nuevo (nada en memoria), en el mismo (con las pantallas de antes en
+ * memoria) o según cuál gane, si la redirección o el vigilante del bloqueo.
+ */
+const RELEVOS = [
+  { como: "con «Terminar»", recarga: true },
+  { como: "por inactividad, sin que el navegador recargue", recarga: false },
+  { como: "por inactividad", recarga: null },
+] as const;
 
-  // Navega dentro de la app y la sesión se bloquea sin recargar: sus pantallas siguen en memoria.
-  const censo = page.getByRole("link", { name: "Censo", exact: true }).locator("visible=true");
-  await esperarHidratacion(censo);
-  await censo.first().click();
-  await expect(page).toHaveURL(/\/censo$/);
-  await expect(page.getByText(uno).locator("visible=true").first()).toBeVisible();
-  const piso = (await sesionesDe(j.servicioId)).filter((s) => !s.revocada_en).at(-1)!;
-  envejecerSesion(piso.id, 16);
-  const hoy = page.getByRole("link", { name: "Resumen de piso" }).locator("visible=true");
-  await hoy.first().click();
-  await expect(page).toHaveURL(/\/desbloquear/, { timeout: 20_000 });
+for (const { como, recarga } of RELEVOS)
+  test(`computadora compartida, relevo ${como}: quien sigue nunca ve nada de la anterior, ni con «atrás»`, async ({
+    page,
+  }) => {
+    const j = await sembrarJefatura();
+    const uno = j.residente;
+    const dos = j.medicos[1];
+    darPin(await idDe(j.servicioId, uno), "135792");
+    darPin(await idDe(j.servicioId, dos), "246813");
+    const vigia = await ponerVigia(page, uno);
+    await page.goto(`/e/${await crearEnlacePiso(j.servicioId)}`);
+    await expect(page).toHaveURL(/\/desbloquear/);
+    const n = contarLecturas(page, "/hoy");
+    await desbloquearEnElPiso(page, uno, "135792");
+    await expect(page.getByText(uno).locator("visible=true").first()).toBeVisible({
+      timeout: 20_000,
+    });
+    await page.waitForTimeout(1_500);
+    expect(n.lecturas).toBe(1);
 
-  await desbloquearEnElPiso(page, dos, "246813");
-  await expect(page.getByText(dos).locator("visible=true").first()).toBeVisible({
-    timeout: 20_000,
+    // Navega dentro de la app: sus pantallas quedan en la memoria del navegador.
+    const censo = page.getByRole("link", { name: "Censo", exact: true }).locator("visible=true");
+    await esperarHidratacion(censo);
+    await censo.first().click();
+    await expect(page).toHaveURL(/\/censo$/);
+    await expect(page.getByText(uno).locator("visible=true").first()).toBeVisible();
+    // El vigía sí la reconoce en la app de verdad.
+    await expect(() => expect(vigia.visto()).toContain("/censo")).toPass({ timeout: 5_000 });
+
+    vigia.desdeAhora();
+    const documento = () => page.evaluate(() => performance.timeOrigin).catch(() => null);
+    const deAntes = await documento();
+    if (recarga) {
+      await page.getByRole("button", { name: "Terminar" }).click();
+      await expect(async () => expect(await documento()).not.toBe(deAntes)).toPass();
+    } else {
+      // El vigilante del bloqueo no alcanza al servidor: solo queda la redirección de la app.
+      if (recarga === false) await page.route("**/api/actividad", (r) => r.abort());
+      const piso = (await sesionesDe(j.servicioId)).filter((s) => !s.revocada_en).at(-1)!;
+      envejecerSesion(piso.id, 16);
+      const hoy = page.getByRole("link", { name: "Resumen de piso" }).locator("visible=true");
+      await hoy.first().click();
+    }
+    await expect(page).toHaveURL(/\/desbloquear/, { timeout: 20_000 });
+    await expect(page.getByRole("heading", { name: "¿Quién eres?" })).toBeVisible({
+      timeout: 20_000,
+    });
+    if (recarga === false) expect(await documento()).toBe(deAntes);
+    // Ni al bloquearse: la pantalla de desbloqueo no recuerda quién entró antes ni su PIN.
+    expect(vigia.visto()).not.toContain("/desbloquear");
+
+    // Desde aquí, nada de la persona anterior: ni un instante, en ningún documento.
+    vigia.desdeAhora();
+    await desbloquearEnElPiso(page, dos, "246813");
+    await expect(page.getByText(dos).locator("visible=true").first()).toBeVisible({
+      timeout: 20_000,
+    });
+    await vigia.exigirQueMiro();
+    // Regresar a lo que abrió la persona anterior.
+    await page.goBack();
+    await expect(page.getByText(dos).locator("visible=true").first()).toBeVisible({
+      timeout: 20_000,
+    });
+    await page.waitForTimeout(1_500);
+    await expect(page.getByText(dos).locator("visible=true").first()).toBeVisible();
+    await vigia.exigirQueMiro();
+    expect(vigia.visto()).toEqual([]);
   });
-  await expect(page.getByText(uno).locator("visible=true")).toHaveCount(0);
-  // Regresar a lo que abrió la persona anterior: lo suyo no aparece ni un instante.
-  await page.evaluate((nombre) => {
-    const w = window as unknown as { __vioAlAnterior: boolean };
-    w.__vioAlAnterior = false;
-    const mirar = () => {
-      if (document.body.innerText.includes(nombre)) w.__vioAlAnterior = true;
-      requestAnimationFrame(mirar);
-    };
-    mirar();
-  }, uno);
-  await page.goBack();
-  await expect(page.getByText(dos).locator("visible=true").first()).toBeVisible({
-    timeout: 20_000,
-  });
-  expect(
-    await page.evaluate(() => (window as unknown as { __vioAlAnterior?: boolean }).__vioAlAnterior),
-  ).toBe(false);
-});
 
 // ── 2. Volver a la pestaña ─────────────────────────────────────────────────────
 

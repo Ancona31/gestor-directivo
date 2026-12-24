@@ -91,7 +91,8 @@ export function ChipMs({
   const completo = turno?.turnoCompleto ?? c.turnoCompleto;
   const marcas = marcasChip(c, cambioTrasPublicar(m.lectura, c), completo, faltaUsado);
   const suya = c.servicioHospitalId === m.lectura?.servicio.id;
-  const movible = suya && m.puede && c.estadoChip === "programada" && c.fecha >= m.hoy;
+  const movible =
+    suya && m.puede && !c.guardando && c.estadoChip === "programada" && c.fecha >= m.hoy;
   const arr = m.arrastrando;
   // Soltar otro chip del mismo turno encima: reordenar.
   const clave =
@@ -103,6 +104,7 @@ export function ChipMs({
     arr.tipo === "chip" &&
     arr.programacionId !== c.programacionId &&
     !!turno &&
+    !turno.espacios.some((e) => e.cirugia?.guardando) &&
     turno.espacios.some((e) => e.cirugia?.programacionId === arr.programacionId);
   const nombre = c.paciente.nombre ?? c.paciente.iniciales;
   const edad = c.paciente.edad !== null ? `${c.paciente.edad} a` : null;
@@ -111,7 +113,7 @@ export function ChipMs({
     edad,
     horas,
     duracionCorta(c.duracionMin),
-    ESTADO[c.estadoChip],
+    c.guardando ? "guardando" : ESTADO[c.estadoChip],
     c.sinCodigo ? "sin código" : "",
     ...marcas.map((x) => x.texto),
   ]
@@ -127,20 +129,26 @@ export function ChipMs({
       data-estado={c.estadoChip}
       data-grande={grande || undefined}
       data-completo={completo || undefined}
+      data-ms-guardando={c.guardando ? "" : undefined}
+      aria-busy={c.guardando || undefined}
       data-ms-arrastrable={movible ? `chip:${c.programacionId}` : undefined}
       data-ms-soltar={reordena && clave ? `orden|${clave}|${c.programacionId}` : undefined}
       data-ms-destino={reordena ? "ok" : undefined}
       style={estiloServicio(servicio)}
       aria-label={`${lugar}: ${pista}`}
       data-mesa-pista={pista}
-      onClick={() => m.abrir({ tipo: "ficha", programacionId: c.programacionId })}
+      onClick={() => {
+        if (!c.guardando) m.abrir({ tipo: "ficha", programacionId: c.programacionId });
+      }}
     >
       <span className="ms-chip-l1">
         <span className="ms-chip-h">
           {hhmm(c.inicioMin)}
           <span className="ms-chip-fin">–{hhmm(c.finMin - 1)}</span>
         </span>
-        {icono || marcas.length || (grande && c.sinCodigo) ? (
+        {c.guardando ? (
+          <span className="ms-tag">Guardando</span>
+        ) : icono || marcas.length || (grande && c.sinCodigo) ? (
           <span className="ms-chip-mk" aria-hidden="true">
             {grande && c.sinCodigo ? (
               <span className="ms-tag" data-tono="naranja">

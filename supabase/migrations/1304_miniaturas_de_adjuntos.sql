@@ -1,4 +1,4 @@
--- 1302 · Miniaturas de las fotos adjuntas: se ven al momento, sin bajar la imagen completa.
+-- 1304 · Miniaturas de las fotos adjuntas: se ven al momento, sin bajar la imagen completa.
 -- Origen: decisión del 23-dic-2026 (docs/decisiones/2026-11-30-entrevista-2.md): la lista de estudios enseña
 -- miniaturas, y ver una se registra como acción propia, «miniatura». «ver» sigue siendo abrir la imagen completa.
 --

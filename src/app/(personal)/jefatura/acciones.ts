@@ -1,6 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 import type { ActividadSemanal } from "@/lib/dominio/plantilla";
 import * as casos from "@/lib/datos/jefatura/operaciones";
 import type {
@@ -37,8 +38,11 @@ export type {
 
 const SIN_SESION = "Tu sesión de jefe terminó. Vuelve a entrar.";
 
+/** La sesión del jefe, o ya la respuesta: terminó, o no se pudo comprobar (no es lo mismo). */
 async function jefe() {
-  return casos.sesionDeJefe(await clienteServidor());
+  const s = await casos.comprobarJefe(await clienteServidor());
+  if (s === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
+  return s ?? mal(SIN_SESION);
 }
 
 function mal(error: string): Resultado<never> {
@@ -55,13 +59,13 @@ function entregar<T>(r: Salida<T>): Resultado<T> {
 
 export async function altaMedicoBase(d: DatosAltaBase): Promise<Resultado<{ id: string }>> {
   const s = await jefe();
-  if (!s) return mal(SIN_SESION);
+  if ("ok" in s) return s;
   return entregar(await casos.altaMedicoBase(s, d));
 }
 
 export async function altaResidente(d: DatosAltaResidente): Promise<Resultado<{ id: string }>> {
   const s = await jefe();
-  if (!s) return mal(SIN_SESION);
+  if ("ok" in s) return s;
   return entregar(await casos.altaResidente(s, d));
 }
 
@@ -72,7 +76,7 @@ export async function editarPersona(
   valor: string | null,
 ): Promise<Resultado<{ anterior: string | null; version: number }>> {
   const s = await jefe();
-  if (!s) return mal(SIN_SESION);
+  if ("ok" in s) return s;
   return entregar(await casos.editarPersona(s, id, version, campo, valor));
 }
 
@@ -83,13 +87,13 @@ export async function cambiarActivo(
   lugarPrevio: number | null = null,
 ): Promise<Resultado<{ version: number; lugarPrevio: number | null }>> {
   const s = await jefe();
-  if (!s) return mal(SIN_SESION);
+  if ("ok" in s) return s;
   return entregar(await casos.cambiarActivo(s, id, version, activo, lugarPrevio));
 }
 
 export async function cerrarDispositivosDe(personaId: string): Promise<Resultado<number>> {
   const s = await jefe();
-  if (!s) return mal(SIN_SESION);
+  if ("ok" in s) return s;
   return entregar(await casos.cerrarDispositivosDe(s, personaId));
 }
 
@@ -102,7 +106,7 @@ export async function crearEnlacePersona(
   personaId: string,
 ): Promise<Resultado<{ enlace: string }>> {
   const s = await jefe();
-  if (!s) return mal(SIN_SESION);
+  if ("ok" in s) return s;
   try {
     const { url } = await crearEnlaceDePersona(s.cliente, personaId);
     refresh();
@@ -114,13 +118,13 @@ export async function crearEnlacePersona(
 
 export async function revocarEnlacePersona(personaId: string): Promise<Resultado<number>> {
   const s = await jefe();
-  if (!s) return mal(SIN_SESION);
+  if ("ok" in s) return s;
   return entregar(await casos.revocarEnlacePersona(s, personaId));
 }
 
 export async function revocarDispositivo(sesionId: string): Promise<Resultado> {
   const s = await jefe();
-  if (!s) return mal(SIN_SESION);
+  if ("ok" in s) return s;
   return entregar(await casos.revocarDispositivo(s, sesionId));
 }
 
@@ -130,19 +134,19 @@ export async function guardarDias(
   dias: number[],
 ): Promise<Resultado<{ anteriores: number[] }>> {
   const s = await jefe();
-  if (!s) return mal(SIN_SESION);
+  if ("ok" in s) return s;
   return entregar(await casos.guardarDias(s, personaId, actividad, dias));
 }
 
 export async function registrarAusencia(d: DatosAusencia): Promise<Resultado<{ id: string }>> {
   const s = await jefe();
-  if (!s) return mal(SIN_SESION);
+  if ("ok" in s) return s;
   return entregar(await casos.registrarAusencia(s, d));
 }
 
 export async function anularAusencia(id: string): Promise<Resultado> {
   const s = await jefe();
-  if (!s) return mal(SIN_SESION);
+  if ("ok" in s) return s;
   return entregar(await casos.anularAusencia(s, id));
 }
 
@@ -153,7 +157,7 @@ export async function ordenarRol(
   anterior: string[],
 ): Promise<Resultado<{ anterior: string[] }>> {
   const s = await jefe();
-  if (!s) return mal(SIN_SESION);
+  if ("ok" in s) return s;
   return entregar(await casos.ordenarRol(s, orden, anterior));
 }
 
@@ -164,7 +168,7 @@ export async function guardarConfiguracion(
   cambio: CambioConfig,
 ): Promise<Resultado<{ inverso: CambioConfig; version: number }>> {
   const s = await jefe();
-  if (!s) return mal(SIN_SESION);
+  if ("ok" in s) return s;
   return entregar(await casos.guardarConfiguracion(s, version, cambio));
 }
 
@@ -175,7 +179,7 @@ export async function turnoFueraDeCupo(
   motivo: MotivoTurno,
 ): Promise<Resultado<{ numero: number; fueraDeCupo: boolean }>> {
   const s = await jefe();
-  if (!s) return mal(SIN_SESION);
+  if ("ok" in s) return s;
   return entregar(await casos.turnoFueraDeCupo(s, nombre, motivo));
 }
 
@@ -187,7 +191,7 @@ export async function cambiarRotacion(
   fin: string | null,
 ): Promise<Resultado<{ rotante: boolean; fin: string | null }>> {
   const s = await jefe();
-  if (!s) return mal(SIN_SESION);
+  if ("ok" in s) return s;
   return entregar(await casos.cambiarRotacion(s, personaId, rotante, fin));
 }
 
@@ -195,25 +199,25 @@ export async function cambiarRotacion(
 
 export async function iniciarGuardias(cuantas: number): Promise<Resultado<{ ids: string[] }>> {
   const s = await jefe();
-  if (!s) return mal(SIN_SESION);
+  if ("ok" in s) return s;
   return entregar(await casos.iniciarGuardias(s, cuantas));
 }
 
 export async function crearGuardia(nombre: string): Promise<Resultado<{ id: string }>> {
   const s = await jefe();
-  if (!s) return mal(SIN_SESION);
+  if ("ok" in s) return s;
   return entregar(await casos.crearGuardia(s, nombre));
 }
 
 export async function renombrarGuardia(id: string, nombre: string): Promise<Resultado> {
   const s = await jefe();
-  if (!s) return mal(SIN_SESION);
+  if ("ok" in s) return s;
   return entregar(await casos.renombrarGuardia(s, id, nombre));
 }
 
 export async function activarGuardia(id: string, activa: boolean): Promise<Resultado> {
   const s = await jefe();
-  if (!s) return mal(SIN_SESION);
+  if ("ok" in s) return s;
   return entregar(await casos.activarGuardia(s, id, activa));
 }
 
@@ -222,13 +226,13 @@ export async function fijarRotacion(
   orden: string[],
 ): Promise<Resultado<{ id: string }>> {
   const s = await jefe();
-  if (!s) return mal(SIN_SESION);
+  if ("ok" in s) return s;
   return entregar(await casos.fijarRotacion(s, desde, orden));
 }
 
 export async function ordenarRotacion(orden: string[]): Promise<Resultado> {
   const s = await jefe();
-  if (!s) return mal(SIN_SESION);
+  if ("ok" in s) return s;
   return entregar(await casos.ordenarRotacion(s, orden));
 }
 
@@ -237,13 +241,13 @@ export async function asignarGuardia(
   guardiaId: string,
 ): Promise<Resultado<{ id: string }>> {
   const s = await jefe();
-  if (!s) return mal(SIN_SESION);
+  if ("ok" in s) return s;
   return entregar(await casos.asignarGuardia(s, residenteId, guardiaId));
 }
 
 export async function desbloquearPin(personaId: string): Promise<Resultado> {
   const s = await jefe();
-  if (!s) return mal(SIN_SESION);
+  if ("ok" in s) return s;
   return entregar(await casos.desbloquearPin(s, personaId));
 }
 
@@ -253,13 +257,13 @@ export async function nombrarSuplente(
   hasta: string,
 ): Promise<Resultado<{ id: string }>> {
   const s = await jefe();
-  if (!s) return mal(SIN_SESION);
+  if ("ok" in s) return s;
   return entregar(await casos.nombrarSuplente(s, personaId, desde, hasta));
 }
 
 export async function anularSuplencia(id: string): Promise<Resultado> {
   const s = await jefe();
-  if (!s) return mal(SIN_SESION);
+  if ("ok" in s) return s;
   return entregar(await casos.anularSuplencia(s, id));
 }
 
@@ -269,7 +273,7 @@ export async function anularSuplencia(id: string): Promise<Resultado> {
  */
 export async function crearEnlacePiso(): Promise<Resultado<{ enlace: string }>> {
   const s = await jefe();
-  if (!s) return mal(SIN_SESION);
+  if ("ok" in s) return s;
   const r = await casos.crearEnlacePiso(s);
   if (!r.resultado.ok) return entregar({ resultado: r.resultado, refrescar: r.refrescar });
   const enlace = await urlDelEnlace(r.resultado.valor.token);
@@ -278,6 +282,6 @@ export async function crearEnlacePiso(): Promise<Resultado<{ enlace: string }>> 
 
 export async function marcarAvisoJefe(id: string): Promise<Resultado> {
   const s = await jefe();
-  if (!s) return mal(SIN_SESION);
+  if ("ok" in s) return s;
   return entregar(await casos.marcarAvisoJefe(s, id));
 }
