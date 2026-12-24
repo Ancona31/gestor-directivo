@@ -1,0 +1,167 @@
+// Candado del Project Manager: solo actúa en el entorno con ROL_SESION=pm.
+// Deja escribir en docs/mando/, leer el repositorio y unir PR. Lo demás lo detiene.
+import { realpathSync } from "node:fs";
+import path from "node:path";
+
+if (process.env.ROL_SESION !== "pm") process.exit(0);
+
+const CARPETA = "docs/mando/";
+const LECTURA = new Set([
+  "ls",
+  "cat",
+  "head",
+  "tail",
+  "grep",
+  "wc",
+  "date",
+  "pwd",
+  "cd",
+  "echo",
+  "true",
+]);
+const GIT = new Set([
+  "fetch",
+  "status",
+  "log",
+  "show",
+  "diff",
+  "add",
+  "commit",
+  "push",
+  "pull",
+  "switch",
+  "branch",
+  "rev-parse",
+  "ls-tree",
+  "ls-remote",
+]);
+
+const detener = (motivo) => {
+  console.error(
+    `Candado del Project Manager: ${motivo} Este trabajo es de otra sesión: mándale un pedido.`,
+  );
+  process.exit(2);
+};
+
+/** Ruta relativa al repositorio, resolviendo enlaces del primer directorio que exista. */
+function relativa(archivo, raiz) {
+  let base = path.resolve(raiz, archivo);
+  const resto = [];
+  for (;;) {
+    try {
+      return path.relative(realpathSync(raiz), path.join(realpathSync(base), ...resto));
+    } catch {
+      resto.unshift(path.basename(base));
+      base = path.dirname(base);
+    }
+  }
+}
+
+/** Parte el comando en órdenes y palabras respetando comillas. Null si trae algo que no se puede revisar. */
+function partir(comando) {
+  const ordenes = [[]];
+  let palabra = null;
+  let comilla = null;
+  const cerrar = () => {
+    if (palabra !== null) ordenes.at(-1).push(palabra);
+    palabra = null;
+  };
+  for (let i = 0; i < comando.length; i++) {
+    const c = comando[i];
+    if (comilla === "'") {
+      if (c === "'") comilla = null;
+      else palabra += c;
+      continue;
+    }
+    if (c === "`" || c === "\\" || c === "$") return null;
+    if (comilla === '"') {
+      if (c === '"') comilla = null;
+      else palabra += c;
+      continue;
+    }
+    if (c === "'" || c === '"') {
+      comilla = c;
+      palabra ??= "";
+    } else if ("<>(){}#".includes(c)) return null;
+    else if (";&|\n".includes(c)) {
+      cerrar();
+      ordenes.push([]);
+    } else if (/\s/.test(c)) cerrar();
+    else palabra = (palabra ?? "") + c;
+  }
+  if (comilla) return null;
+  cerrar();
+  return ordenes.filter((o) => o.length);
+}
+
+function revisarGit(args) {
+  const [sub, ...resto] = args;
+  if (!GIT.has(sub)) detener(`«git ${sub ?? ""}» no está permitido.`);
+  if (
+    resto.some((a) =>
+      /^(--output|--ext-diff|--textconv|--upload-pack|--receive-pack|--exec|--no-verify|--force|-f$|--delete|-d$|-D$|--mirror|--all$|--tags$)/.test(
+        a,
+      ),
+    )
+  )
+    detener("esa opción de git no está permitida.");
+  if (
+    sub === "add" &&
+    !(
+      resto.length &&
+      resto.every((a) => !a.startsWith("-") && !a.includes("..") && a.startsWith(CARPETA))
+    )
+  )
+    detener(`solo puedes agregar archivos de ${CARPETA}.`);
+  if (
+    sub === "commit" &&
+    resto.some((a) => /^-(?!-)[a-z]*a/.test(a) || a === "--include" || a === "-i")
+  )
+    detener("agrega los archivos por su nombre.");
+  if (sub === "push") {
+    const destino = resto.filter((a) => a !== "-u" && a !== "--set-upstream");
+    if (destino.length !== 2 || destino[0] !== "origin" || destino[1] !== "mando")
+      detener("solo puedes subir la rama mando.");
+  }
+  if (sub === "pull" && resto.join(" ") !== "origin mando")
+    detener("solo puedes traer la rama mando.");
+  if (sub === "switch" && resto.at(-1) !== "mando") detener("tu rama es mando.");
+}
+
+function revisarGh(args) {
+  if (args[0] !== "api") detener("solo puedes usar «gh api».");
+  const texto = args.join(" ");
+  const escribe = args.some((a) => /^(-X|--method|-f|-F|--field|--raw-field|--input)/.test(a));
+  const metodo = args.some(
+    (a, i) =>
+      (/^(-X|--method)$/.test(a) && args[i + 1] === "GET") || /^(-X|--method)=?GET$/.test(a),
+  );
+  if (!escribe || metodo) return;
+  const une =
+    args.some((a) => /^repos\/[^/\s]+\/[^/\s]+\/pulls\/\d+\/merge$/.test(a)) &&
+    /(^| )(-X|--method)[ =]?PUT( |$)/.test(texto);
+  if (!une) detener("en GitHub solo puedes leer y unir PR.");
+}
+
+let entrada = "";
+for await (const parte of process.stdin) entrada += parte;
+
+try {
+  const { tool_name: herramienta, tool_input: datos, cwd } = JSON.parse(entrada);
+  const raiz = process.env.CLAUDE_PROJECT_DIR ?? cwd;
+  if (herramienta === "Bash") {
+    const ordenes = partir(datos.command);
+    if (!ordenes) detener("usa comandos sencillos, sin redirecciones ni variables.");
+    for (const [programa, ...args] of ordenes) {
+      if (programa === "git") revisarGit(args);
+      else if (programa === "gh") revisarGh(args);
+      else if (!LECTURA.has(programa)) detener(`«${programa}» no está permitido.`);
+    }
+  } else if (["Edit", "Write", "NotebookEdit"].includes(herramienta)) {
+    const archivo = datos.file_path ?? datos.notebook_path;
+    if (!archivo || !relativa(archivo, raiz).startsWith(CARPETA))
+      detener(`solo puedes escribir en ${CARPETA}.`);
+  } else detener("no publicas páginas ni maquetas.");
+} catch (error) {
+  detener(`no pude revisar la acción (${error.message}).`);
+}

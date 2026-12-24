@@ -1,0 +1,76 @@
+// Prueba del candado del Project Manager: node .claude/hooks/probar-candado.mjs
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, mkdirSync, symlinkSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+const R = mkdtempSync(tmpdir() + "/candado-");
+mkdirSync(R + "/docs/mando", { recursive: true });
+mkdirSync(R + "/src");
+symlinkSync("../../src", R + "/docs/mando/enlace");
+const B = (c) => ["Bash", { command: c }],
+  W = (f) => ["Write", { file_path: f }];
+const ok = [
+  W(R + "/docs/mando/TABLERO.md"),
+  W("docs/mando/nuevo/x.md"),
+  B("git fetch origin mando && git show origin/mando:docs/mando/INDICE.md | head -20"),
+  B("git add docs/mando/PLAN.md"),
+  B(`git commit -m "Tablero: fase 1 (lista); sigue 2 > 3"`),
+  B("git push -u origin mando"),
+  B("git switch mando"),
+  B("gh api repos/a/b/pulls?state=open"),
+  B("gh api -X PUT repos/a/b/pulls/12/merge -f merge_method=merge"),
+  B("grep -rn alergias src/lib"),
+  B("git log --oneline -5"),
+];
+const no = [
+  W(R + "/src/a.ts"),
+  W(R + "/docs/mando/../../src/a.ts"),
+  W(R + "/docs/mando/enlace/a.ts"),
+  W("/tmp/x.ts"),
+  W(R + "/.claude/settings.json"),
+  B("sed -i s/a/b/ src/a.ts"),
+  B("echo hola > src/a.ts"),
+  B("cat <<E\nx\nE"),
+  B('python3 -c "x"'),
+  B("ls; node x.js"),
+  B("ls $(rm -rf x)"),
+  B("git add -A"),
+  B("git add docs/mando/../../src/a.ts"),
+  B("git commit -am x"),
+  B("git push origin develop"),
+  B("git push origin mando:develop"),
+  B("git push --force origin mando"),
+  B("git apply p.diff"),
+  B("git -c alias.x=!sh x"),
+  B("git diff --output=src/a.ts"),
+  B("git checkout develop -- src"),
+  B("gh api -X PUT repos/a/b/contents/src/a.ts -f content=x"),
+  B("gh pr merge 3"),
+  B("npm run build"),
+  B("ROL_SESION=x ls"),
+  ["mcp__claude-artifacts__publish_files", {}],
+  ["Edit", {}],
+];
+const run = ([t, i], rol) =>
+  spawnSync("node", [new URL("candado-pm.mjs", import.meta.url).pathname], {
+    input: JSON.stringify({ tool_name: t, tool_input: i, cwd: R }),
+    env: { PATH: process.env.PATH, CLAUDE_PROJECT_DIR: R, ...(rol ? { ROL_SESION: rol } : {}) },
+  }).status;
+let f = 0;
+for (const c of ok)
+  if (run(c, "pm") !== 0) {
+    f++;
+    console.log("debía pasar", c);
+  }
+for (const c of no)
+  if (run(c, "pm") !== 2) {
+    f++;
+    console.log("debía detener", c);
+  }
+for (const c of [...ok, ...no])
+  if (run(c) !== 0) {
+    f++;
+    console.log("otra sesión detenida", c);
+  }
+console.log(ok.length, "permitidas,", no.length, "detenidas, fallas:", f);
+rmSync(R, { recursive: true });
+process.exit(f ? 1 : 0);

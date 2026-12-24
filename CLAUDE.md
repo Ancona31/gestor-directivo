@@ -2,6 +2,7 @@
 
 Lee primero `AGENTS.md` (Next.js 16 cambió convenciones; consulta `node_modules/next/dist/docs/`).
 
+- **Mando:** el dueño reparte el trabajo por la sesión Project Manager. Antes de empezar, lee el índice de la rama `mando`: `git fetch origin mando && git show origin/mando:docs/mando/INDICE.md`. Mientras ahí diga «por crear», sigue como hasta ahora.
 - **Idioma:** interfaz, nombres de tablas, columnas, funciones de dominio y commits en español.
 - **Referencia:** alcance en `docs/planes/`, decisiones técnicas en `docs/auditoria/` (AUDITORIA, MODELO-DE-DATOS, BACKLOG). La Parte XI del plan maestro manda.
 - **Detalles finos del chat de planeación:** `docs/especificacion/origen/` (quirúrgico y administrativo, con el origen de cada punto: lo que dijo Ángel, lo aceptado, lo descartado y lo que no se habló). Lectura obligatoria antes de diseñar, maquetar o construir cualquier parte de esos bloques: nada de lo que Ángel dijo ahí se omite ni se contradice sin preguntarle, y lo marcado «Descartado» no se construye. La especificación final de cada bloque queda en `docs/especificacion/<bloque>.md`.
