@@ -5,7 +5,7 @@
  * cliente (patrón MCP); quién ve qué lo decide la base.
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
-import { esFecha, lunesDe } from "@/lib/dominio/quirofano/dia";
+import { esFecha, lunesDe, sumarDias } from "@/lib/dominio/quirofano/dia";
 import {
   destinoDe,
   rangoDeHuella,
@@ -72,6 +72,32 @@ export async function leerAvisosMs(cliente: ClienteSupabase, programa = true): P
     leerFaltaMaterialUsado(cliente).catch(() => null),
   ]);
   return { sinCierre, sinCodigo, faltaUsado: falta?.resultado.ok ? falta.resultado.valor : [] };
+}
+
+export interface RelecturaMs {
+  huella: string | null;
+  semana: LecturaMiServicio | null;
+  cola: ColaMs | null;
+  avisos: AvisosMs | null;
+}
+
+/**
+ * Lo que el teléfono vuelve a leer tras guardar o con un aviso: la semana que mira, la cola y los
+ * pendientes. La huella va ANTES (como en la carga): un cambio en medio, a lo más, pide otra lectura.
+ */
+export async function releerMiServicio(
+  cliente: ClienteSupabase,
+  d: { lunes: string | null; programa: boolean },
+): Promise<RelecturaMs> {
+  const lunes = d?.lunes && esFecha(d.lunes) ? d.lunes : null;
+  const huella = lunes ? await leerVersionQuirofano(cliente, lunes, sumarDias(lunes, 6)) : null;
+  const [semana, cola, avisos] = await Promise.all([
+    lunes ? leerMiServicioSemana(cliente, { lunes }).catch(() => null) : null,
+    leerColaMiServicio(cliente).catch(() => null),
+    leerAvisosMs(cliente, d?.programa).catch(() => null),
+  ]);
+  // COLA_VACIA es una lectura que falló (una cola sin nadie es otro objeto): se queda la de antes.
+  return { huella, semana, cola: cola === COLA_VACIA ? null : cola, avisos };
 }
 
 const VISTAS: readonly VistaMs[] = ["dia", "semana", "mes"];
@@ -165,7 +191,7 @@ export async function releerMs(
     leerColaMiServicio(cliente),
     leerAvisosMs(cliente, d.programa),
   ]);
-  if (!semana || (d.vista === "mes" && !mes)) return null;
+  if (!semana || cola === COLA_VACIA || (d.vista === "mes" && !mes)) return null;
   return { semana, ...(mes ? { mes } : {}), cola, avisos, huella };
 }
 
@@ -235,7 +261,8 @@ export async function cargarMiServicio(
     dia,
     hoy,
     zona: semana.lectura.zona || zona,
-    huella,
+    // Si la cola no se pudo leer, sin huella: el siguiente aviso relee aunque nada haya cambiado.
+    huella: cola === COLA_VACIA ? null : huella,
     urgencias,
     // Quién programa lo dice la lectura de «Mi servicio»: si no coincide, manda ella.
     ...(puedeProgramar === programa ? avisos : await leerAvisosMs(cliente, puedeProgramar)),

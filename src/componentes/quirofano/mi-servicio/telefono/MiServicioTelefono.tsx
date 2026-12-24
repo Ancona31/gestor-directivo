@@ -233,6 +233,8 @@ export interface PropsMiServicioTelefono {
   solicitaExterna?: boolean;
   /** «Salas y horario» de Configuración, en el menú (quien puede configurar). */
   rutaAjustes?: string | null;
+  /** Quien mira: lo suyo no se relee dos veces. */
+  yo?: string | null;
 }
 
 const vistaDeLaDireccion = (modo: ModoPantalla, carga: CargaMiServicio): VistaTel => {
@@ -261,11 +263,12 @@ export function MiServicioTelefono({
   programar = null,
   solicitaExterna = false,
   rutaAjustes = null,
+  yo = null,
 }: PropsMiServicioTelefono) {
   const modo = useModoMs();
   const router = useRouter();
   const navegar = useNavegar();
-  const datos = useDatosMs(carga);
+  const datos = useDatosMs(carga, yo);
   const lectura = datos.lectura;
   const hoy = lectura?.hoy ?? carga.hoy;
 

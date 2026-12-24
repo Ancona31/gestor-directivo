@@ -3,7 +3,7 @@
 import { clienteServidor } from "@/lib/datos/servidor";
 import * as lecturas from "@/lib/datos/quirofano/mi-servicio/lecturas";
 import * as casos from "@/lib/datos/quirofano/mi-servicio/operaciones";
-import { leerAvisosMs, leerPeriodoMs, releerMs } from "@/lib/datos/quirofano/mi-servicio/carga";
+import { leerPeriodoMs, releerMiServicio, releerMs } from "@/lib/datos/quirofano/mi-servicio/carga";
 
 /**
  * Acciones de «Mi servicio» por bloques (S0, para S1–S5). Solo obtienen el cliente de la sesión:
@@ -31,8 +31,8 @@ export async function leerMiServicioMesAccion(d: Datos<typeof lecturas.leerMiSer
 export async function leerColaMiServicioAccion() {
   return lecturas.leerColaMiServicio(await clienteServidor());
 }
-export async function leerAvisosMsAccion(programa: boolean) {
-  return leerAvisosMs(await clienteServidor(), programa);
+export async function releerMiServicioAccion(d: Datos<typeof releerMiServicio>) {
+  return releerMiServicio(await clienteServidor(), d);
 }
 export async function ordenarColaMsAccion(d: Datos<typeof casos.ordenarCola>) {
   return casos.ordenarCola(await clienteServidor(), d);

@@ -162,6 +162,8 @@ export interface ExtrasMiServicio {
   rutaAjustes?: string | null;
   /** Escucha los cambios de otros en esos días (solo en escritorio: el teléfono trae el suyo). */
   enVivo?: (vigilado: VigiladoMs) => ReactNode;
+  /** Quien mira, para la escucha del teléfono. */
+  yo?: string | null;
 }
 
 /**
@@ -187,6 +189,7 @@ export function MiServicio({
         programar={extras.programarInicial}
         solicitaExterna={extras.solicitaExterna}
         rutaAjustes={extras.rutaAjustes}
+        yo={extras.yo}
       />
     );
   return <MiServicioEscritorio carga={carga} urgencias={urgencias} {...extras} />;

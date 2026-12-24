@@ -13,27 +13,32 @@ import { useQuirofanoEnVivo } from "./_mi-servicio/enVivo";
  */
 export function MiServicioConectado({
   carga,
+  yo,
   ...props
 }: {
   carga: CargaMiServicio;
+  /** Quien mira: lo suyo no se relee dos veces. */
+  yo: string | null;
   urgencias: ReactNode;
   solicitaExterna: boolean;
   programarInicial: string | null;
   inicioBarra?: ReactNode;
   rutaAjustes: string | null;
 }) {
-  return <MiServicio carga={carga} enVivo={(v) => <Escucha {...v} />} {...props} />;
+  return <MiServicio carga={carga} yo={yo} enVivo={(v) => <Escucha {...v} yo={yo} />} {...props} />;
 }
 
 function Escucha({
   huella,
   desde,
   hasta,
+  yo,
 }: {
   huella: string | null;
   desde: string;
   hasta: string;
+  yo: string | null;
 }) {
-  useQuirofanoEnVivo(huella, desde, hasta);
+  useQuirofanoEnVivo(huella, desde, hasta, yo);
   return null;
 }
