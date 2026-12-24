@@ -217,6 +217,10 @@ function useEnvios(visible: boolean) {
         "No sabemos si se enviaron: no llegó la respuesta. Revisa cómo quedó cada envío antes de repetir.",
       );
     }
+    if (!Array.isArray(r)) {
+      setAviso(null);
+      return setError(r.error);
+    }
     const ahora = new Date().toISOString();
     setResultado((res) =>
       res

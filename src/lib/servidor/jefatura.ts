@@ -8,9 +8,16 @@ import {
   LIMITE_ENTRADA_JEFE,
   RUTA_ENTRAR_JEFE,
 } from "@/lib/acceso/canje";
+import {
+  comprobar,
+  NO_SE_PUDO_COMPROBAR,
+  SIN_COMPROBAR,
+  TEXTO_SIN_COMPROBAR,
+} from "@/lib/acceso/sin-comprobar";
+import { pasoPendiente, sesionAnterior } from "@/lib/datos/acceso";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { origenPublico } from "@/lib/servidor/origen";
-import { estadoCuenta, pasoDeCuenta, sesionVigente } from "@/lib/datos/sesion";
+import { estadoCuenta, pasoDeCuenta } from "@/lib/datos/sesion";
 import {
   claveDeIntento,
   registrarIntento,
@@ -58,7 +65,7 @@ export async function entrarComoJefe(
 
   const cliente = await clienteServidor();
   // Si este navegador traía una sesión de dispositivo, se reemplaza y se revoca al entrar.
-  const anterior = await sesionVigente(cliente).catch(() => null);
+  const anterior = await sesionAnterior(cliente);
 
   const { data: entrada, error } = await cliente.auth.signInWithPassword({
     email: correo,
@@ -66,7 +73,12 @@ export async function entrarComoJefe(
   });
   if (error) return { error: ERROR_GENERICO, correo };
 
-  const cuenta = await estadoCuenta(cliente).catch(() => null);
+  const cuenta = await comprobar(estadoCuenta(cliente));
+  if (cuenta === SIN_COMPROBAR) {
+    // Tampoco entra, pero no es culpa de su contraseña.
+    await cliente.auth.signOut({ scope: "local" }).catch(() => undefined);
+    return { error: TEXTO_SIN_COMPROBAR, correo };
+  }
   if (!cuenta || (!cuenta.titular && !cuenta.suplenciaVigente && cuenta.grupo !== "moderador")) {
     // Cuenta válida pero no es jefe activo (ni suplente en su periodo, ni moderador de la
     // colegiada, 0810): misma respuesta.
@@ -140,9 +152,7 @@ export async function instalarCuentaJefatura(
     password: contrasena,
   });
   if (error) redirect(RUTA_ENTRAR_JEFE);
-  const estado = await estadoCuenta(cliente).catch(() => null);
-  const paso = estado ? pasoDeCuenta(estado) : null;
-  redirect(paso ?? "/jefatura");
+  redirect((await pasoPendiente(cliente)) ?? "/jefatura");
 }
 
 export type ResultadoEnlaceCuenta = { ok: true; enlace: string } | { ok: false; error: string };
@@ -153,10 +163,12 @@ export async function crearInstalacionSuplente(personaId: string): Promise<Resul
   const { data, error } = await cliente
     .schema("app")
     .rpc("fn_puede_instalar_cuenta", { persona: personaId });
+  if (error && error.code !== "42501") return NO_SE_PUDO_COMPROBAR;
   if (error || data !== true)
     return { ok: false, error: "Solo el jefe titular crea la cuenta de su suplente." };
   // Con el PIN de la cuenta (0597) no se crean cuentas: eso pide la huella o cara.
   const { data: metodo, error: errorMetodo } = await cliente.schema("app").rpc("fn_verificada_con");
+  if (errorMetodo && errorMetodo.code !== "42501") return NO_SE_PUDO_COMPROBAR;
   if (errorMetodo || metodo === "pin")
     return {
       ok: false,

@@ -1,7 +1,16 @@
+import { comprobar, SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { esModerador } from "@/lib/datos/acceso";
 import { jefeVigente } from "@/lib/datos/sesion";
 import { clientePrivilegiado } from "./cliente";
+
+/** ¿Modera la colegiada o es la jefatura? Si no se pudo leer, no (null). */
+async function puedePonerVersion(cliente: ClienteSupabase): Promise<true | null> {
+  if (await esModerador(cliente).catch(() => false)) return true;
+  const jefe = await comprobar(jefeVigente(cliente));
+  if (!jefe || jefe === SIN_COMPROBAR) return null;
+  return true;
+}
 
 /**
  * Tras un alta en bloque de colegiada o proveedores (tercera y cuarta auditoría, E y H): pone la
@@ -18,10 +27,7 @@ export async function ponerVersion(
 ): Promise<void> {
   const version = codigos[0]?.version;
   if (!version) return;
-  const vale =
-    (await esModerador(cliente).catch(() => false)) ||
-    Boolean(await jefeVigente(cliente).catch(() => null));
-  if (!vale) return;
+  if (!(await puedePonerVersion(cliente))) return;
   await clientePrivilegiado()
     .schema("app")
     .rpc("version_de_codigos_nuevos", {

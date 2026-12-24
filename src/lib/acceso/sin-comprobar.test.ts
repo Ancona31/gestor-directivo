@@ -45,25 +45,11 @@ const LECTURAS = new Set([
 ]);
 
 /**
- * Las que aún se tragan el error, por archivo: Quirófano, Material y Acceso, que los llevan otros.
+ * Las que aún se tragan el error, por archivo: Material y el proxy, que los llevan otros.
  * SOLO PUEDE BAJAR: al arreglar un archivo, baja su número o quítalo; nunca se agrega ni se sube.
  */
 const PENDIENTES: Record<string, number> = {
   "src/app/(personal)/configuracion/material/_comun/conJefe.ts": 1,
-  "src/app/(personal)/jefatura/accesos/acciones-registro.ts": 1,
-  "src/app/(personal)/jefatura/accesos/acciones.ts": 2,
-  "src/app/(personal)/mi-acceso/datos.ts": 1,
-  "src/app/(publico)/e/[token]/route.ts": 1,
-  "src/app/(publico)/entrar/segundo-factor/page.tsx": 1,
-  "src/app/(publico)/entrar/verificar/page.tsx": 1,
-  "src/lib/servidor/jefatura.ts": 3,
-  "src/lib/servidor/passkeys.ts": 2,
-  "src/lib/servidor/primer-arranque.ts": 1,
-  "src/lib/servidor/privilegiado/pimienta.ts": 3,
-  "src/lib/servidor/privilegiado/sello-codigo.ts": 1,
-  "src/lib/servidor/privilegiado/version-codigos.ts": 1,
-  "src/lib/servidor/recuperacion-jefe.ts": 1,
-  "src/lib/servidor/recuperacion.ts": 1,
   "src/proxy.ts": 1,
 };
 
@@ -286,6 +272,58 @@ const acciones: [string, () => Promise<unknown>][] = [
     async () =>
       (await import("@/app/(personal)/jefatura/servicio/acciones-espera")).alertaEsperaCamaAccion(
         6,
+      ),
+  ],
+  [
+    "Accesos: ficha de una persona",
+    async () => (await import("@/app/(personal)/jefatura/accesos/acciones")).fichaDeAcceso(ID),
+  ],
+  [
+    "Accesos: cambiar la dirección",
+    async () =>
+      (await import("@/app/(personal)/jefatura/accesos/acciones")).cambiarDireccionHospital(),
+  ],
+  [
+    "Accesos: autorizar",
+    async () =>
+      (await import("@/app/(personal)/jefatura/accesos/acciones-registro")).autorizarSolicitudes([
+        ID,
+      ]),
+  ],
+  [
+    "Accesos: no autorizar",
+    async () =>
+      (await import("@/app/(personal)/jefatura/accesos/acciones-registro")).rechazarSolicitudes([
+        ID,
+      ]),
+  ],
+  [
+    "Accesos: recibir solicitudes",
+    async () =>
+      (await import("@/app/(personal)/jefatura/accesos/acciones-registro")).recibirSolicitudes(
+        true,
+      ),
+  ],
+  [
+    "Accesos: cambiar enlace",
+    async () =>
+      (await import("@/app/(personal)/jefatura/accesos/acciones-registro")).cambiarEnlace(),
+  ],
+  [
+    "Accesos: código de alta",
+    async () => (await import("@/lib/servidor/codigos-jefatura")).nuevoCodigoAlta(ID),
+  ],
+  [
+    "Accesos: código de PIN",
+    async () => (await import("@/lib/servidor/codigos-jefatura")).darCodigoPin(ID),
+  ],
+  [
+    "Accesos: agregar personas",
+    async () =>
+      (await import("@/lib/servidor/codigos-jefatura")).agregarPersonas(
+        ["Ana Ruiz"],
+        "residente",
+        null,
       ),
   ],
 ];

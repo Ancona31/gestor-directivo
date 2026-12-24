@@ -3,9 +3,9 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { ipDeCabeceras } from "@/lib/acceso/canje";
+import { pasoPendiente } from "@/lib/datos/acceso";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { origenPublico } from "@/lib/servidor/origen";
-import { estadoCuenta, pasoDeCuenta } from "@/lib/datos/sesion";
 import { claveDeIntento, registrarIntento } from "@/lib/servidor/privilegiado/acceso";
 
 /**
@@ -67,7 +67,5 @@ export async function guardarNuevaContrasena(
   const cliente = await clienteServidor();
   const { error } = await cliente.auth.updateUser({ password: contrasena });
   if (error) return { error: "El enlace del correo ya no sirve. Pide otro." };
-  const cuenta = await estadoCuenta(cliente).catch(() => null);
-  const paso = cuenta ? pasoDeCuenta(cuenta) : null;
-  redirect(paso ?? "/jefatura");
+  redirect((await pasoPendiente(cliente)) ?? "/jefatura");
 }
