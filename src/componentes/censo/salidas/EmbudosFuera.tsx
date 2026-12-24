@@ -37,6 +37,7 @@ import {
   type CamaDeRegreso,
 } from "./flujo-fuera";
 import { OTRA, type Respuestas } from "./flujo-salidas";
+import { noSabemos } from "@/lib/navegacion/acciones";
 
 const nuevaClave = () => crypto.randomUUID();
 
@@ -90,7 +91,7 @@ export function EmbudoFuera({
             const plan = planFuera(a, new Date());
             if (a.fh === OTRA && !plan.salioEn)
               return { ok: false, codigo: "dato", error: "Revisa la hora de salida." };
-            const r = await saleDeUnidadAccion(p.estanciaId, plan, clave.current);
+            const r = await saleDeUnidadAccion(p.estanciaId, plan, clave.current).catch(noSabemos);
             if (r.ok)
               listo({
                 titulo: "Fuera de la unidad",
@@ -106,7 +107,11 @@ export function EmbudoFuera({
                 color: "gris",
                 deshacer: {
                   hacer: async () =>
-                    errorDe(await deshacerFueraAccion(p.estanciaId, r.valor.id, "salida")),
+                    errorDe(
+                      await deshacerFueraAccion(p.estanciaId, r.valor.id, "salida").catch(
+                        noSabemos,
+                      ),
+                    ),
                 },
                 textoDeshecho: "Sigue en la unidad",
               });
@@ -173,7 +178,12 @@ export function EmbudoRegreso({
             const destino = pideCama ? destinoDeRegreso(a, o) : null;
             if (pideCama && !destino)
               return { ok: false, codigo: "dato", error: "Elige a qué cama regresa." };
-            const r = await regresoAUnidadAccion(p.estanciaId, regresoEn, clave.current, destino);
+            const r = await regresoAUnidadAccion(
+              p.estanciaId,
+              regresoEn,
+              clave.current,
+              destino,
+            ).catch(noSabemos);
             if (r.ok) {
               const camaNueva = r.valor.cama ?? null;
               listo({
@@ -201,7 +211,11 @@ export function EmbudoRegreso({
                   : null,
                 deshacer: {
                   hacer: async () =>
-                    errorDe(await deshacerFueraAccion(p.estanciaId, r.valor.id, "regreso")),
+                    errorDe(
+                      await deshacerFueraAccion(p.estanciaId, r.valor.id, "regreso").catch(
+                        noSabemos,
+                      ),
+                    ),
                 },
                 textoDeshecho: pideCama
                   ? "Sigue fuera de la unidad, sin cama"

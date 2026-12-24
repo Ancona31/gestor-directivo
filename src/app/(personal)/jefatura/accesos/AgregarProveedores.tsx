@@ -12,6 +12,7 @@ import { agregarProveedoresYEnviar } from "@/lib/servidor/envio-codigos";
 import { AgregarYEnviar } from "../../_acceso/AgregarYEnviar";
 import type { DatosHoja } from "../../_acceso/HojaCodigos";
 import { CampoEmpresa } from "./CampoEmpresa";
+import { noSabemos } from "@/lib/navegacion/acciones";
 
 /**
  * «Agregar proveedores» de Jefatura › Accesos (maqueta acceso-telegram.html, 9B; aprobada por Ángel
@@ -54,7 +55,9 @@ export function AgregarProveedores({
         `${cuantasDeGrupo(n, "proveedor", "proveedores")} de ${elegida.nombre || "su empresa"}`
       }
       enviar={(personas, porTelegram) =>
-        agregarProveedoresYEnviar(personas, elegida.nombre, elegida.referencia, porTelegram)
+        agregarProveedoresYEnviar(personas, elegida.nombre, elegida.referencia, porTelegram).catch(
+          noSabemos,
+        )
       }
       tiraDe={(p) => ({
         persona: p.personaId,

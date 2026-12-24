@@ -9,7 +9,8 @@ import { camasDelCatalogo, pacienteEn } from "./apoyo/salidas";
  * Entregas 3 y 4 de docs/propuestas/flujo-valoraciones-preoperatorias.md: el «No apto» ya no se
  * pierde y la valoración cambia de dueño. Los tres recorridos con datos ficticios:
  *  A. Interna: no apto por glucosa → pidió laboratorio e indicaciones → vuelve sola a «Solicitar
- *     revaloración», con la 4-30-200 ya redactada.
+ *     revaloración», con la 4-30-200 ya redactada; se vuelve a pedir y la lista de pendientes y su
+ *     PDF abren.
  *  B. Interna pasa la VPO a Cardiología; Cardiología pide ecocardiograma (4-30-200 a
  *     Electrodiagnóstico) y enzimas cardiacas.
  *  C. Anestesiología: VPA no apta por infección → antibiótico y que mejore; «Deshacer».
@@ -187,6 +188,22 @@ for (const [ancho, alto] of [
       page.locator(`[id="pendiente-${vpoA}"]`).filter({ visible: true }).first(),
     ).toContainText("Con todo lo pedido · a la espera de revaloración", { timeout: 20_000 });
     await foto("08-ficha-solicitar-revaloracion");
+    // Se vuelve a pedir (1296): la lista de pendientes y su PDF abren, con la solicitud nueva.
+    await rpc(e.s, "fn_pendiente_solicitar", { p_pendiente: vpoA });
+    expect(
+      Number(
+        psql(`select count(*) from public.pendiente_solicitudes
+               where pendiente_id = '${uuid(vpoA)}' and deshecha_en is null`),
+      ),
+    ).toBe(2);
+    await page.goto("/pendientes");
+    await expect(page.getByRole("heading", { name: "Pendientes", exact: true })).toBeVisible();
+    await expect(
+      page.locator(`[data-pedido-hoy="${vpoA}"]`).first().locator('[data-tiempo-hoy="recabar"]'),
+    ).toContainText("falta recabar", { timeout: 20_000 });
+    const pdf = await page.request.get("/api/pendientes-de-hoy/impreso");
+    expect(pdf.status()).toBe(200);
+    expect(pdf.headers()["content-type"]).toContain("application/pdf");
 
     // ── B. Interna pasa la VPO a Cardiología; Cardiología pide eco y enzimas ──
     const vpoB = abierto(e.b.estanciaId, "vpo");

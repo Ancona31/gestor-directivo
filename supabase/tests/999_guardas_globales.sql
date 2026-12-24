@@ -278,7 +278,7 @@ begin
     ('app.fn_completar_ingreso(uuid, numeric, numeric, integer, numeric, numeric, timestamptz, text[], text[], boolean, text[])', '{authenticated}'),
     ('app.fn_asignar_tratante_rol(uuid)', '{authenticated}'),
     ('app.fn_cambiar_estado(uuid, public.estado_estancia, text, integer)', '{authenticated}'),
-    ('app.fn_marcar_grave(uuid, boolean, text)', '{authenticated}'),
+    ('app.fn_marcar_grave(uuid, boolean, text, integer)', '{authenticated}'),
     ('app.fn_marcar_impedimentos(uuid, text[])', '{authenticated}'),
     ('app.fn_capturar_laboratorios(uuid, numeric, numeric, integer, numeric, numeric, timestamptz, public.contexto_laboratorio, uuid, uuid)', '{authenticated}'),
     ('app.fn_anular_laboratorio(uuid, text)', '{authenticated}'),

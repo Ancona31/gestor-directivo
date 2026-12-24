@@ -5,6 +5,7 @@ import { FilaLista } from "@/componentes/ui";
 import { RUTA_DESBLOQUEAR } from "@/lib/acceso/rutas-acceso";
 import { bloquearAhora } from "@/lib/servidor/acceso-personal";
 import { salirJefe } from "@/lib/servidor/jefatura";
+import { guardarAccion } from "@/lib/navegacion/acciones";
 
 /**
  * "Cerrar sesión" del teléfono. El jefe sale de su cuenta. En un dispositivo del personal se
@@ -22,15 +23,20 @@ export function CerrarSesion({ esJefe }: { esJefe: boolean }) {
       deshabilitada={saliendo}
       chevron={false}
       onClick={() =>
-        iniciar(async () => {
-          if (esJefe) {
-            await salirJefe();
-            return;
-          }
-          await bloquearAhora();
-          // Navegación completa: descarta lo que el navegador guardaba de las pantallas.
-          window.location.replace(RUTA_DESBLOQUEAR);
-        })
+        guardarAccion(
+          iniciar,
+          {
+            nombre: "Cerrar sesión",
+            accion: esJefe ? salirJefe : bloquearAhora,
+            args: () => [],
+            repetible: true,
+            sinValor: true,
+          },
+          () => {
+            // Navegación completa: descarta lo que el navegador guardaba de las pantallas.
+            if (!esJefe) window.location.replace(RUTA_DESBLOQUEAR);
+          },
+        )
       }
     />
   );

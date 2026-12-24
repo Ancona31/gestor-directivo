@@ -17,7 +17,7 @@ import {
   textoVigilar,
   vigilarConAlgo,
 } from "./pantallas-entrega";
-import { siFallaLaAccion } from "@/lib/navegacion/acciones";
+import { noSabemos } from "@/lib/navegacion/acciones";
 
 type EstadoGuardado = "nada" | "guardando" | "guardado" | "error";
 
@@ -85,9 +85,7 @@ export function VigilarTarjeta({
     const r = await alGuardar({
       etiquetas: siguiente.etiquetas,
       texto: siguiente.texto.trim() || null,
-    }).catch(
-      siFallaLaAccion(() => ({ ok: false as const, error: "No hubo conexión; vuelve a tocar." })),
-    );
+    }).catch(noSabemos);
     // Un toque más reciente manda: la respuesta vieja no pisa lo nuevo.
     if (n !== turno.current) return;
     if (r.ok) setEstado("guardado");

@@ -8,6 +8,7 @@ import { definirPin } from "@/lib/servidor/acceso-personal";
 import { opcionesRegistroDispositivo, verificarRegistroDispositivo } from "@/lib/servidor/passkeys";
 import { CampoPin } from "../_acceso/CampoPin";
 import { passkeyDisponible, registrarPasskey } from "@/lib/acceso/passkey-cliente";
+import { noHuboRespuesta } from "@/lib/navegacion/acciones";
 
 type Paso = "huella" | "pin" | "pin_opcional";
 
@@ -60,7 +61,7 @@ export function Proteger({
     if (problema) return setError(problema);
     if (pin !== otraVez) return setError(MENSAJE_PIN_NO_COINCIDE);
     iniciar(async () => {
-      const r = await definirPin(pin);
+      const r = await definirPin(pin).catch(noHuboRespuesta);
       if (!r.ok) return setError(r.error);
       terminar();
     });

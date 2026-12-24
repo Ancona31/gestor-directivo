@@ -10,6 +10,7 @@ import {
 } from "@/lib/acceso/busqueda";
 import { esDeLaColegiada } from "@/lib/acceso/colegiada";
 import { iniciales, TIPOS_PERSONAL, type TipoPersonal } from "@/lib/dominio/plantilla";
+import { noHuboRespuesta } from "@/lib/navegacion/acciones";
 
 /** Espera tras la última tecla antes de buscar: no una búsqueda por letra. */
 const ESPERA_BUSQUEDA_MS = 220;
@@ -63,17 +64,19 @@ export function BuscarNombre({
     const mio = ++turno.current;
     if (!suficiente || local) return;
     const espera = window.setTimeout(() => {
-      void buscar(texto).then((r) => {
-        // Solo la respuesta de lo último que se escribió.
-        if (mio !== turno.current) return;
-        if (r.ok) {
-          setRespuesta({ texto, personas: r.personas });
-          setError(null);
-        } else {
-          setRespuesta(null);
-          setError(r.error);
-        }
-      });
+      void buscar(texto)
+        .catch(noHuboRespuesta)
+        .then((r) => {
+          // Solo la respuesta de lo último que se escribió.
+          if (mio !== turno.current) return;
+          if (r.ok) {
+            setRespuesta({ texto, personas: r.personas });
+            setError(null);
+          } else {
+            setRespuesta(null);
+            setError(r.error);
+          }
+        });
     }, ESPERA_BUSQUEDA_MS);
     return () => window.clearTimeout(espera);
   }, [texto, suficiente, local, buscar]);

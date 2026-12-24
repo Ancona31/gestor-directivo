@@ -77,7 +77,7 @@ import { TarjetaEntrega } from "./TarjetaEntrega";
 import { VigilarTarjeta } from "./VigilarTarjeta";
 import { PORTADA_ENTREGA, RESUMEN, parrafosEntrega } from "./flujo-salidas";
 import { pantallasEntrega, seccionesEntrega } from "./pantallas-entrega";
-import { siFallaLaAccion } from "@/lib/navegacion/acciones";
+import { noSabemos, siFallaLaAccion } from "@/lib/navegacion/acciones";
 
 const RUTA_ENTREGA = "/hoy/entrega";
 
@@ -470,7 +470,9 @@ export function EntregaGuardia({
             valor={v}
             editable={puedeCerrar}
             alGuardar={async (x) => {
-              const r = await guardarVigilarAccion(p.estancia_id, x.etiquetas, x.texto);
+              const r = await guardarVigilarAccion(p.estancia_id, x.etiquetas, x.texto).catch(
+                noSabemos,
+              );
               if (r.ok) {
                 setVigilar((m) => ({ ...m, [p.estancia_id]: r.valor }));
                 return { ok: true, valor: r.valor };

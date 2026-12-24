@@ -4,11 +4,13 @@ import { useActionState } from "react";
 import { Aviso, Boton, Campo } from "@/componentes/ui";
 import { LARGO_MINIMO_CONTRASENA } from "@/lib/acceso/reglas-primer-arranque";
 import { instalarPrimerArranque, type EstadoPrimerArranque } from "@/lib/servidor/primer-arranque";
+import { formularioEnPie } from "@/lib/navegacion/acciones";
 
 const INICIAL: EstadoPrimerArranque = { error: null };
+const enPie = formularioEnPie(instalarPrimerArranque);
 
 export function FormularioPrimerArranque() {
-  const [estado, accion, guardando] = useActionState(instalarPrimerArranque, INICIAL);
+  const [estado, accion, guardando] = useActionState(enPie, INICIAL);
   return (
     <form action={accion} className="flex flex-col gap-4" noValidate>
       <Campo

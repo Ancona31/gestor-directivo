@@ -6,6 +6,7 @@ import { nombreParaTitulo } from "@/lib/acceso/accesos-jefatura";
 import type { TipoCodigo } from "@/lib/acceso/codigos";
 import { iniciales } from "@/lib/dominio/plantilla";
 import { marcarCompartido } from "@/lib/servidor/envio-codigos";
+import { guardarAccion } from "@/lib/navegacion/acciones";
 
 /**
  * Compartir un código a mano (maqueta acceso-telegram.html, sección 3): el menú de compartir del
@@ -219,12 +220,20 @@ export function VistaAlVolver({
           tamano="grande"
           cargando={ocupado}
           onClick={() =>
-            iniciar(async () => {
-              const r = await marcarCompartido(persona.id, persona.tipo);
-              if (!r.ok) return setError(r.error);
-              alAviso("Marcado como entregado por ti.");
-              alTerminar(true);
-            })
+            guardarAccion(
+              iniciar,
+              {
+                nombre: "Marcar como entregado",
+                accion: marcarCompartido,
+                args: () => [persona.id, persona.tipo],
+                repetible: false,
+              },
+              (r) => {
+                if (!r.ok) return setError(r.error);
+                alAviso("Marcado como entregado por ti.");
+                alTerminar(true);
+              },
+            )
           }
         >
           Sí, ya lo envié

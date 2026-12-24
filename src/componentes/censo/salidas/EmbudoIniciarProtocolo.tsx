@@ -35,6 +35,7 @@ import {
 } from "@/app/(personal)/censo/[estancia]/acciones-salidas";
 import { ConHecho, Resuelto, errorDe, type PacienteSalida } from "./EmbudosSalida";
 import { preguntaMaterial } from "./flujo-salidas";
+import { tituloDeError, noSabemos } from "@/lib/navegacion/acciones";
 
 const MATERIAL: RenglonTipo = "material_osteosintesis";
 
@@ -69,7 +70,11 @@ export function EmbudoIniciarProtocolo({
                 pedidos.length > 0
                   ? {
                       hacer: async () =>
-                        errorDe(await deshacerInicioProtocoloAccion(p.estanciaId, inicioId)),
+                        errorDe(
+                          await deshacerInicioProtocoloAccion(p.estanciaId, inicioId).catch(
+                            noSabemos,
+                          ),
+                        ),
                     }
                   : null,
               textoDeshecho: "No se pidió nada",
@@ -111,7 +116,11 @@ function Pantalla({
     yaContestado ? materialContestado : materialYaPedido ? true : null,
   );
   const [enviando, setEnviando] = useState(false);
-  const [error, setError] = useState<{ texto: string; tono: "atencion" | "error" } | null>(null);
+  const [error, setError] = useState<{
+    texto: string;
+    codigo: string;
+    tono: "atencion" | "error";
+  } | null>(null);
   const [clave] = useState(() => crypto.randomUUID());
   const [ahora] = useState(() => new Date());
   const pedir = useMemo(() => {
@@ -142,11 +151,12 @@ function Pantalla({
       tipos: pedir,
       requiereMaterial: yaContestado ? null : requiere,
       clave,
-    });
+    }).catch(noSabemos);
     setEnviando(false);
     if (!r.ok) {
       setError({
         texto: r.error,
+        codigo: r.codigo,
         tono: r.codigo === "dato" || r.codigo === "regla" ? "atencion" : "error",
       });
       return;
@@ -257,7 +267,7 @@ function Pantalla({
         ) : null}
         {error ? (
           <div className="mt-2">
-            <Aviso tono={error.tono} titulo="No se guardó" anunciar="urgente">
+            <Aviso tono={error.tono} titulo={tituloDeError(error.codigo)} anunciar="urgente">
               {error.texto}
             </Aviso>
           </div>

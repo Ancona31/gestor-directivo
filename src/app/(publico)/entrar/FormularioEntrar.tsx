@@ -4,12 +4,14 @@ import { useSearchParams } from "next/navigation";
 import { useActionState } from "react";
 import { Aviso, Boton, Campo } from "@/componentes/ui";
 import { entrarComoJefe, type EstadoEntrada } from "@/lib/servidor/jefatura";
+import { formularioEnPie } from "@/lib/navegacion/acciones";
 
 const INICIAL: EstadoEntrada = { error: null };
+const enPie = formularioEnPie(entrarComoJefe);
 
 /** Correo y contraseña del jefe; Enter entra. */
 export function FormularioEntrar() {
-  const [estado, accion, entrando] = useActionState(entrarComoJefe, INICIAL);
+  const [estado, accion, entrando] = useActionState(enPie, INICIAL);
   const siguiente = useSearchParams().get("siguiente") ?? "";
   return (
     <form action={accion} className="flex flex-col gap-4" noValidate>

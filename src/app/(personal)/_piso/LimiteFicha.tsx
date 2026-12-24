@@ -55,7 +55,7 @@ export class LimiteFicha extends Component<Props, Estado> {
         <EstadoVacio
           icono="atencion"
           titulo="No se pudo mostrar la ficha"
-          descripcion={`No se guardó ni se perdió nada. Reintenta; si sigue, avisa al jefe de servicio con la referencia ${referencia}.`}
+          descripcion={`Si estabas guardando algo, no sabemos si se guardó; revísalo antes de repetir. Si sigue, avisa al jefe de servicio con la referencia ${referencia}.`}
           accion={
             <Boton icono="deshacer" onClick={() => this.setState({ referencia: null })}>
               Reintentar

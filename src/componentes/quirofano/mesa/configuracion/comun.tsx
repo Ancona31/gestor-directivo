@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { BurbujaIcono, Icono, Notificacion } from "@/componentes/ui";
 import type { SalaConfigurada } from "@/lib/dominio/quirofano/mesa/configuracion";
 import type { ConfiguracionMesa as Config } from "@/lib/dominio/quirofano/mesa/tipos";
@@ -50,9 +50,10 @@ export function Ayuda({ titulo, texto }: { titulo: string; texto: string }) {
 }
 
 /**
- * Los datos que se ven (los que pintó el servidor; si el servidor pinta otros —otra sesión cambió
- * algo—, esos), la relectura tras cada cambio propio (las que llegan fuera de orden no pisan a una
- * más nueva) y el aviso breve.
+ * Los datos que se ven (los que pintó el servidor al abrir), la relectura tras cada cambio propio y
+ * cuando el servidor pinta otros (otra sesión cambió algo), y el aviso breve. Todo pasa por la misma
+ * relectura: lo que pintó el servidor pudo leerse ANTES del último cambio de aquí y llegar después;
+ * tomarlo tal cual regresaba la pantalla a lo de antes.
  */
 export function useConfiguracionMesa(inicial: DatosConfiguracionMesa): {
   datos: DatosConfiguracionMesa;
@@ -61,11 +62,6 @@ export function useConfiguracionMesa(inicial: DatosConfiguracionMesa): {
   aviso: ReactNode;
 } {
   const [datos, setDatos] = useState(inicial);
-  const [previa, setPrevia] = useState(inicial);
-  if (inicial !== previa) {
-    setPrevia(inicial);
-    setDatos(inicial);
-  }
   const [actual, setActual] = useState<Aviso | null>(null);
   const [visible, setVisible] = useState(false);
   const turno = useRef(0);
@@ -76,6 +72,12 @@ export function useConfiguracionMesa(inicial: DatosConfiguracionMesa): {
     const d = await leerConfiguracionCompletaAccion().catch(fallaDeAccionCallada);
     if (d?.config && mio === turno.current) setDatos(d);
   }, []);
+  const pintada = useRef(inicial);
+  useEffect(() => {
+    if (pintada.current === inicial) return;
+    pintada.current = inicial;
+    void recargar();
+  }, [inicial, recargar]);
   const avisar = useCallback<AvisarMesa>((titulo, tono = "verde", mensaje, deshacer) => {
     n.current += 1;
     setActual({ n: n.current, titulo, mensaje, tono, deshacer });

@@ -8,7 +8,7 @@ import {
   type QuedoMs,
 } from "@/lib/dominio/quirofano/mi-servicio/comprobar";
 import type { LecturaMiServicio, ResultadoMs } from "@/lib/dominio/quirofano/mi-servicio/tipos";
-import { siFallaLaAccion } from "@/lib/navegacion/acciones";
+import { noSabemos, siFallaLaAccion } from "@/lib/navegacion/acciones";
 import {
   leerColaMiServicioAccion,
   leerMiServicioSemanaAccion,
@@ -36,12 +36,21 @@ const MENSAJES = {
 export const seQueda = (r: ResultadoMs<object>) =>
   !r.ok && (r.pista === SIN_SABER || r.pista === NO_QUEDO || r.pista === CAMBIO);
 
-const sinRespuesta = (pista: keyof typeof MENSAJES): ResultadoMs<QuedoMs> => ({
+const avisoDe = (pista: keyof typeof MENSAJES): ResultadoMs<QuedoMs> => ({
   ok: false,
   mensaje: MENSAJES[pista],
   codigo: pista === CAMBIO ? "conflicto" : null,
   pista,
 });
+
+/**
+ * `.catch(sinRespuesta)` en cada acción que guarda aquí: se perdió la respuesta. No dice nada todavía;
+ * `conComprobacion` mira si quedó.
+ */
+export function sinRespuesta(error: unknown): { ok: false; mensaje: string; codigo: null } {
+  noSabemos(error);
+  return { ok: false, mensaje: MENSAJES[SIN_SABER], codigo: null };
+}
 
 const espera = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 /** Tras perder la respuesta: enseguida y otra vez, por si apenas vuelve la red o la base aún guardaba. */
@@ -99,7 +108,7 @@ export async function conComprobacion<T extends object>({
     return { ok: true, avisos: [], ...datos };
   };
 
-  const r = soloRevisar ? null : await lanzar().catch(siFallaLaAccion(() => null));
+  const r = soloRevisar ? null : await lanzar().catch(sinRespuesta);
   // Sin código, el servidor tampoco supo qué contestó la base.
   if (r && (r.ok || r.codigo !== null)) {
     if (r.ok) {
@@ -109,7 +118,7 @@ export async function conComprobacion<T extends object>({
     if (r.codigo !== "conflicto" && !dudas.has(clave)) return r;
     const c = await mirar();
     if (c.quedo === "si") return quedo(c.datos);
-    return r.codigo === "conflicto" ? sinRespuesta(CAMBIO) : r;
+    return r.codigo === "conflicto" ? avisoDe(CAMBIO) : r;
   }
 
   alRevisar?.();
@@ -123,8 +132,8 @@ export async function conComprobacion<T extends object>({
     // Dos lecturas seguidas sin él: no quedó.
     if (ultima.quedo === "no" && (antesNo || soloRevisar)) {
       dudas.delete(clave);
-      return sinRespuesta(NO_QUEDO);
+      return avisoDe(NO_QUEDO);
     }
   }
-  return sinRespuesta(SIN_SABER);
+  return avisoDe(SIN_SABER);
 }

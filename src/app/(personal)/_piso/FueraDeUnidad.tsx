@@ -33,6 +33,7 @@ import {
 } from "@/app/(personal)/censo/[estancia]/acciones-salidas";
 import { usePiso } from "./contexto";
 import type { Resultado } from "./acciones";
+import { guardarAccion } from "@/lib/navegacion/acciones";
 
 const comoResultado = <T,>(r: RespuestaSalida<T>): Resultado<T> =>
   r.ok ? r : { ok: false, error: r.error, sesionVencida: r.codigo === "sesion" };
@@ -116,46 +117,64 @@ export function useRegresar() {
         router.push(`/censo/${p.estanciaId}/regreso?hora=ahora`);
         return;
       }
-      iniciar(async () => {
-        const r = comoResultado(
-          await regresoAUnidadAccion(p.estanciaId, null, crypto.randomUUID()),
-        );
-        if (!piso.revisar(r)) return;
-        const s = r.valor;
-        piso.avisar({
-          // Corto: el aviso lleva dos acciones (Otra cama y Deshacer) en el teléfono.
-          titulo: "Regresó",
-          mensaje: [
-            p.nombre,
-            s.cerrada_en ? `fuera ${duracionCorta(s.salio_en, s.cerrada_en)}` : null,
-            p.cama ? `cama ${p.cama}` : null,
-          ]
-            .filter(Boolean)
-            .join(" · "),
-          icono: "entrar",
-          tono: "acento",
-          accionIcono: {
-            etiqueta: "Volvió a otra cama",
-            texto: "Otra cama",
-            icono: "cama",
-            alElegir: () => router.push(`/censo/${p.estanciaId}/cama`),
-          },
-          accion: {
-            etiqueta: "Deshacer",
-            alElegir: () =>
-              iniciar(async () => {
-                const d = comoResultado(await deshacerFueraAccion(p.estanciaId, s.id, "regreso"));
-                if (piso.revisar(d))
-                  piso.avisar({
-                    titulo: "Sigue fuera",
-                    mensaje: p.nombre,
-                    icono: "deshacer",
-                    tono: "acento",
-                  });
-              }),
-          },
-        });
-      });
+      guardarAccion(
+        iniciar,
+        {
+          nombre: "Regresó a la unidad",
+          sobre: `fuera:${p.estanciaId}`,
+          accion: regresoAUnidadAccion,
+          args: (clave) => [p.estanciaId, null, clave],
+          repetible: true,
+        },
+        (cruda) => {
+          const r = comoResultado(cruda);
+          if (!piso.revisar(r)) return;
+          const s = r.valor;
+          piso.avisar({
+            // Corto: el aviso lleva dos acciones (Otra cama y Deshacer) en el teléfono.
+            titulo: "Regresó",
+            mensaje: [
+              p.nombre,
+              s.cerrada_en ? `fuera ${duracionCorta(s.salio_en, s.cerrada_en)}` : null,
+              p.cama ? `cama ${p.cama}` : null,
+            ]
+              .filter(Boolean)
+              .join(" · "),
+            icono: "entrar",
+            tono: "acento",
+            accionIcono: {
+              etiqueta: "Volvió a otra cama",
+              texto: "Otra cama",
+              icono: "cama",
+              alElegir: () => router.push(`/censo/${p.estanciaId}/cama`),
+            },
+            accion: {
+              etiqueta: "Deshacer",
+              alElegir: () =>
+                guardarAccion(
+                  iniciar,
+                  {
+                    nombre: "Deshacer el regreso",
+                    sobre: `fuera:${p.estanciaId}`,
+                    accion: deshacerFueraAccion,
+                    args: () => [p.estanciaId, s.id, "regreso" as const],
+                    repetible: true,
+                  },
+                  (cruda) => {
+                    const d = comoResultado(cruda);
+                    if (piso.revisar(d))
+                      piso.avisar({
+                        titulo: "Sigue fuera",
+                        mensaje: p.nombre,
+                        icono: "deshacer",
+                        tono: "acento",
+                      });
+                  },
+                ),
+            },
+          });
+        },
+      );
     },
     [piso, router],
   );
@@ -171,35 +190,56 @@ export function useLiberarCama() {
   const [ocupado, iniciar] = useTransition();
   const deshacer = useCallback(
     (p: { estanciaId: string; nombre: string; salidaId: string; cama: string }) =>
-      iniciar(async () => {
-        const d = comoResultado(await deshacerLiberarCamaAccion(p.estanciaId, p.salidaId));
-        if (piso.revisar(d))
-          piso.avisar({
-            titulo: `Cama ${p.cama} apartada otra vez`,
-            mensaje: p.nombre,
-            icono: "deshacer",
-            tono: "acento",
-          });
-      }),
+      guardarAccion(
+        iniciar,
+        {
+          nombre: "Deshacer «Liberar su cama»",
+          sobre: `fuera:${p.estanciaId}`,
+          accion: deshacerLiberarCamaAccion,
+          args: () => [p.estanciaId, p.salidaId],
+          repetible: true,
+        },
+        (cruda) => {
+          const d = comoResultado(cruda);
+          if (piso.revisar(d))
+            piso.avisar({
+              titulo: `Cama ${p.cama} apartada otra vez`,
+              mensaje: p.nombre,
+              icono: "deshacer",
+              tono: "acento",
+            });
+        },
+      ),
     [piso],
   );
   const liberar = useCallback(
     (p: { estanciaId: string; nombre: string; cama: string }, alTerminar: () => void) =>
-      iniciar(async () => {
-        const r = comoResultado(await liberarCamaFueraAccion(p.estanciaId, crypto.randomUUID()));
-        alTerminar();
-        if (!piso.revisar(r)) return;
-        piso.avisar({
-          titulo: `Cama ${p.cama} liberada`,
-          mensaje: `${p.nombre} sigue fuera, sin cama`,
-          icono: "cama",
-          tono: "acento",
-          accion: {
-            etiqueta: "Deshacer",
-            alElegir: () => deshacer({ ...p, salidaId: r.valor.id }),
-          },
-        });
-      }),
+      guardarAccion(
+        iniciar,
+        {
+          nombre: "Liberar su cama",
+          sobre: `fuera:${p.estanciaId}`,
+          accion: liberarCamaFueraAccion,
+          args: (clave) => [p.estanciaId, clave],
+          repetible: true,
+        },
+        (cruda) => {
+          const r = comoResultado(cruda);
+          alTerminar();
+          if (!piso.revisar(r)) return;
+          piso.avisar({
+            titulo: `Cama ${p.cama} liberada`,
+            mensaje: `${p.nombre} sigue fuera, sin cama`,
+            icono: "cama",
+            tono: "acento",
+            accion: {
+              etiqueta: "Deshacer",
+              alElegir: () => deshacer({ ...p, salidaId: r.valor.id }),
+            },
+          });
+        },
+        alTerminar,
+      ),
     [piso, deshacer],
   );
   return { liberar, deshacer, ocupado };

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { Alerta, Aviso, Boton, Campo, Modal } from "@/componentes/ui";
 import {
   crearPrioritarioAccion,
@@ -23,7 +23,7 @@ import { porQueNoSePide } from "@/lib/dominio/censo";
 import type { PacienteParaDiferir } from "./DarDeAlta";
 import { PieSeRepite, RenglonesSeRepite, useSerieNueva } from "./Series";
 import { GrupoAjustes, RenglonCampo, useRenglonAbierto } from "./AjustesDelPendiente";
-import { fallaDeAccion } from "@/lib/navegacion/acciones";
+import { fallaDeAccion, guardarAccion } from "@/lib/navegacion/acciones";
 
 /**
  * Lo que hace el jefe (o su suplente) desde la ficha (0380):
@@ -68,8 +68,6 @@ export function HojaPrioritario({
   const servicios = useServicios(abierto);
   const [error, setError] = useState<string | null>(null);
   const [guardando, iniciar] = useTransition();
-  // Una clave por apertura: un doble toque o un reintento no duplican nada.
-  const clave = useRef<string>("");
   // «Se repite» (0599): el prioritario marca la vuelta de ahora; las siguientes nacen normales.
   const serie = useSerieNueva(abierto && objetivo?.tipo === "crear");
   // Lista de ajustes (z1): el mismo orden que «Agregar pendiente», un renglón abierto a la vez.
@@ -93,7 +91,6 @@ export function HojaPrioritario({
 
   useEffect(() => {
     if (!abierto) return;
-    clave.current = crypto.randomUUID();
     let vigente = true;
     void prepararPrioritarioAccion()
       .catch(fallaDeAccion)
@@ -119,7 +116,7 @@ export function HojaPrioritario({
 
   function guardar() {
     if (!objetivo || !listo) return;
-    const opciones = { nota: nota.trim() || null, para, clave: clave.current };
+    const opciones = { nota: nota.trim() || null, para };
     const elegido = residentes.find((r) => r.id === para) ?? null;
     if (objetivo.tipo === "crear" && serie.activa && pedido) {
       return serie.crear(
@@ -133,31 +130,44 @@ export function HojaPrioritario({
         },
       );
     }
-    iniciar(async () => {
-      const r =
-        objetivo.tipo === "crear"
-          ? await crearPrioritarioAccion(objetivo.estanciaId, pedido!, opciones)
-          : await marcarPrioritarioAccion(objetivo.pendienteId, opciones);
-      if (!r.ok) {
-        // Ya lo cerró otra persona (0591): aviso con quién y cuándo, y la hoja se va.
-        if (r.yaHecho) {
-          piso.revisar(r);
-          return alCerrar();
+    guardarAccion(
+      iniciar,
+      {
+        nombre: objetivo.tipo === "crear" ? "Agregar prioritario" : "Marcar como prioritario",
+        accion: (clave: string) =>
+          objetivo.tipo === "crear"
+            ? crearPrioritarioAccion(objetivo.estanciaId, pedido!, { ...opciones, clave })
+            : marcarPrioritarioAccion(objetivo.pendienteId, { ...opciones, clave }),
+        args: (clave) => [clave],
+        datos: [
+          objetivo.tipo === "crear" ? objetivo.estanciaId : objetivo.pendienteId,
+          pedido,
+          opciones,
+        ],
+        repetible: true,
+      },
+      (r) => {
+        if (!r.ok) {
+          // Ya lo cerró otra persona (0591): aviso con quién y cuándo, y la hoja se va.
+          if (r.yaHecho) {
+            piso.revisar(r);
+            return alCerrar();
+          }
+          if (r.sesionVencida) piso.revisar(r);
+          setError(r.error);
+          return;
         }
-        if (r.sesionVencida) piso.revisar(r);
-        setError(r.error);
-        return;
-      }
-      const n = r.valor.activos;
-      piso.avisar({
-        titulo: elegido ? `Prioritario para ${elegido.nombre}` : "Marcado como prioritario",
-        mensaje: `Tienes ${n} ${n === 1 ? "prioritario abierto" : "prioritarios abiertos"} · se avisa a todos los residentes`,
-        icono: "bandera",
-        tono: "rojo",
-      });
-      alCerrar();
-      if (objetivo.tipo === "crear" && objetivo.p) piso.preguntarSiDifiere(objetivo.p);
-    });
+        const n = r.valor.activos;
+        piso.avisar({
+          titulo: elegido ? `Prioritario para ${elegido.nombre}` : "Marcado como prioritario",
+          mensaje: `Tienes ${n} ${n === 1 ? "prioritario abierto" : "prioritarios abiertos"} · se avisa a todos los residentes`,
+          icono: "bandera",
+          tono: "rojo",
+        });
+        alCerrar();
+        if (objetivo.tipo === "crear" && objetivo.p) piso.preguntarSiDifiere(objetivo.p);
+      },
+    );
   }
 
   return (
@@ -290,16 +300,24 @@ export function QuitarPrioridad({ prioridadId, texto }: { prioridadId: string; t
             estilo: "destructiva",
             alElegir: () => {
               setAbierto(false);
-              iniciar(async () => {
-                const r = await quitarPrioridadAccion(prioridadId);
-                if (piso.revisar(r))
-                  piso.avisar({
-                    titulo: "Ya no es prioritario",
-                    mensaje: texto,
-                    icono: "bandera",
-                    tono: "acento",
-                  });
-              });
+              guardarAccion(
+                iniciar,
+                {
+                  nombre: "Quitar la prioridad",
+                  accion: quitarPrioridadAccion,
+                  args: () => [prioridadId],
+                  repetible: true,
+                },
+                (r) => {
+                  if (piso.revisar(r))
+                    piso.avisar({
+                      titulo: "Ya no es prioritario",
+                      mensaje: texto,
+                      icono: "bandera",
+                      tono: "acento",
+                    });
+                },
+              );
             },
           },
         ]}
