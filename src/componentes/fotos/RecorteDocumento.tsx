@@ -809,7 +809,13 @@ export function RecorteDocumento({
       </div>
 
       <footer className="flex shrink-0 flex-col gap-2.5 px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
-        <p id={idAyuda} className="text-center text-pie text-texto-secundario" aria-live="polite">
+        {/* Siempre dos renglones: si el texto cambiara de alto al tocar «Enderezar hoja», la foto
+            cambiaría de tamaño bajo el dedo justo al ir a tomar una esquina. */}
+        <p
+          id={idAyuda}
+          className="min-h-[calc(2*var(--text-pie--line-height))] text-center text-pie text-texto-secundario"
+          aria-live="polite"
+        >
           {ayuda}
         </p>
         {errorAplicar ? (
