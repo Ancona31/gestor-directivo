@@ -8,6 +8,7 @@ import { useEsTelefono } from "@/componentes/quirofano";
 import { textoFaltas } from "@/componentes/quirofano/formulario/faltas";
 import { PalabrasEnteras } from "@/componentes/quirofano/PalabrasEnteras";
 import { BuscadorProcedimiento } from "@/componentes/quirofano/BuscadorProcedimiento";
+import { buscarOperacionCie } from "@/componentes/quirofano/fuente-cie";
 import { nombreDelCatalogo } from "@/lib/dominio/quirofano/cie";
 import type { CierreBd } from "@/lib/datos/quirofano/cierre";
 import {
@@ -47,7 +48,6 @@ import {
 import { fallaDeAccionCallada, siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { RUTA_QUIROFANO } from "@/lib/navegacion/bloques";
 import {
-  buscarCie9Cierre,
   cerrarCirugiaAccion,
   noRealizadaAccion,
   type ResultadoCerrar,
@@ -363,7 +363,7 @@ export function FormularioCierre({
             <div className="cz-grp p-3">
               <BuscadorProcedimiento
                 precargarComplemento={false}
-                buscar={buscarCie9Cierre}
+                buscar={buscarOperacionCie}
                 codigo={
                   e.realizadaCie9
                     ? {

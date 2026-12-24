@@ -14,12 +14,11 @@ import {
   type Destino,
   type EstadoCierre,
 } from "@/lib/dominio/quirofano/cierre";
+import { SIN_SABER_SI_SE_GUARDO } from "@/lib/dominio/quirofano/sin-respuesta";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import { cambiarDestinoAccion } from "@/lib/servidor/quirofano/cierre";
 import { Pregunta } from "./Pregunta";
 import "./cierre.css";
-
-const NO_SE_PUDO = "No se pudo guardar. Vuelve a intentarlo.";
 
 const horaDe = (iso: string, zona: string) =>
   new Intl.DateTimeFormat("es-MX", {
@@ -166,7 +165,7 @@ export function DestinoRegistrado({ c }: { c: CierreBd }) {
       complemento: x?.resultado === "falta_complemento" ? complemento.trim() : null,
     }).catch(fallaDeAccionCallada);
     setEnviando(null);
-    if (!r || !r.ok) return setError(r ? r.mensaje : NO_SE_PUDO);
+    if (!r || !r.ok) return setError(r ? r.mensaje : SIN_SABER_SI_SE_GUARDO);
     iniciar(() => router.refresh());
   }
   const ocupado = enviando !== null || refrescando;
