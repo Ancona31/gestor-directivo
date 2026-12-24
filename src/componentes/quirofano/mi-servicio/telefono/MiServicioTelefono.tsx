@@ -93,6 +93,7 @@ import {
   conComprobacion,
   NO_QUEDO,
   REVISANDO,
+  SE_GUARDA,
   seQueda,
   SIN_SABER,
   sinRespuesta,
@@ -1410,6 +1411,11 @@ export function MiServicioTelefono({
         moviendo: moviendo?.c.programacionId ?? null,
         faltaUsado: new Set(datos.avisos.faltaUsado.map((x) => x.cirugiaId)),
         alTocarChip: (c) => {
+          // La que se está guardando aún no tiene ficha; un aviso que se queda no se tapa con esto.
+          if (c.guardando)
+            return setAviso((a) =>
+              a?.fijo ? a : { titulo: SE_GUARDA, tono: "acento", n: (a?.n ?? 0) + 1 },
+            );
           setErrorFicha(null);
           setFichaId(c.programacionId);
         },

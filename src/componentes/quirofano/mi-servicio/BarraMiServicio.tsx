@@ -24,6 +24,7 @@ export function BarraMiServicio({
   alMover,
   alHoy,
   pastillas,
+  guardando,
   puedeDeshacer,
   textoDeshacer,
   alDeshacer,
@@ -39,6 +40,8 @@ export function BarraMiServicio({
   alMover(sentido: -1 | 1): void;
   alHoy(): void;
   pastillas: ReactNode;
+  /** Se está guardando algo: «Deshacer» espera. */
+  guardando: boolean;
   puedeDeshacer: boolean;
   textoDeshacer: string;
   alDeshacer(): void;
@@ -47,6 +50,11 @@ export function BarraMiServicio({
   /** «Cirugías»: todas las del servicio en la semana (la vista concentrada de la mesa). */
   rutaCirugias?: string | null;
 }) {
+  const deshacer = guardando
+    ? "Se está guardando"
+    : puedeDeshacer
+      ? `Deshacer: ${textoDeshacer}`
+      : "Nada que deshacer";
   const nombre = vista === "dia" ? "día" : vista === "mes" ? "mes" : "semana";
   return (
     <div className="ms-barra" data-ms-barra="">
@@ -120,8 +128,8 @@ export function BarraMiServicio({
         className="mesa-ib"
         disabled={!puedeDeshacer}
         onClick={alDeshacer}
-        aria-label={puedeDeshacer ? `Deshacer: ${textoDeshacer}` : "Nada que deshacer"}
-        data-mesa-pista={puedeDeshacer ? `Deshacer: ${textoDeshacer}` : "Nada que deshacer"}
+        aria-label={deshacer}
+        data-mesa-pista={deshacer}
         data-ms-deshacer=""
       >
         <Icono nombre="deshacer" tamano={18} />

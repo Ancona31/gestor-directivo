@@ -182,9 +182,7 @@ export function ChipTel({
       data-ms-soltar={movible && clave ? `orden|${clave}|${c.programacionId}` : undefined}
       data-moviendo={p.moviendo === c.programacionId || undefined}
       aria-label={etiquetaChip(c, cambio, material?.texto)}
-      onClick={() => {
-        if (!c.guardando) p.alTocarChip(c);
-      }}
+      onClick={() => p.alTocarChip(c)}
     >
       {tam === "dia" ? (
         <>
