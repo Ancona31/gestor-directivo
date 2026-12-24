@@ -3,7 +3,7 @@
 import { clienteServidor } from "@/lib/datos/servidor";
 import * as lecturas from "@/lib/datos/quirofano/mi-servicio/lecturas";
 import * as casos from "@/lib/datos/quirofano/mi-servicio/operaciones";
-import { leerAvisosMs, leerPeriodoMs } from "@/lib/datos/quirofano/mi-servicio/carga";
+import { leerAvisosMs, leerPeriodoMs, releerMs } from "@/lib/datos/quirofano/mi-servicio/carga";
 
 /**
  * Acciones de «Mi servicio» por bloques (S0, para S1–S5). Solo obtienen el cliente de la sesión:
@@ -17,6 +17,10 @@ type Datos<F extends (...a: never[]) => unknown> = Parameters<F>[1];
 /** Pasar de semana o de mes en computadora: solo esa semana o solo ese mes. */
 export async function leerPeriodoMsAccion(d: Datos<typeof leerPeriodoMs>) {
   return leerPeriodoMs(await clienteServidor(), d);
+}
+/** Tras guardar en computadora: lo que pudo cambiar en el tablero, en un solo viaje al servidor. */
+export async function releerMsAccion(d: Datos<typeof releerMs>) {
+  return releerMs(await clienteServidor(), d);
 }
 export async function leerMiServicioSemanaAccion(d: Datos<typeof lecturas.leerMiServicioSemana>) {
   return lecturas.leerMiServicioSemana(await clienteServidor(), d);

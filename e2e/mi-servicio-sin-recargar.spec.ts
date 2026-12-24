@@ -1,6 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
+  abrirCola,
   abrirSemana,
+  arrastrarRaton,
   chip,
   clave,
   clienteJefe,
@@ -15,7 +17,8 @@ import { haySupabase, ipDePrueba, motivoSinSupabase } from "./apoyo/supabase";
  *  1. No necesita la página (aquí no contesta) y la dirección, «atrás», «adelante» y recargar abren lo
  *     mismo que se veía.
  *  2. Lo que cambia otro en la semana a la que se pasó llega solo, sin regresar a la de antes.
- *  3. Sin red, se queda donde estaba y lo dice.
+ *  3. Al guardar tampoco se recarga: se relee la semana, la cola y los pendientes.
+ *  4. Sin red, se queda donde estaba y lo dice.
  * Datos ficticios; todo es alrededor de la semana que viene.
  */
 test.skip(!haySupabase, motivoSinSupabase);
@@ -110,6 +113,30 @@ test("lo que cambia otro en la semana a la que se pasó llega solo", async ({ pa
   ).toContainText("Rosa", { timeout: 30_000 });
   await expect(dia(page, e.dia(7))).toBeVisible();
   expect(direccion(page).get("fecha")).toBe(e.dia(7));
+});
+
+test("mover, deshacer y programar: se relee el tablero, no la página", async ({ page }) => {
+  // Sin avisos del canal: lo que se ve sale de lo que se relee aquí.
+  await page.routeWebSocket(/\/realtime\//, () => undefined);
+  await entrarJefe(page, e.j);
+  await abrirSemana(page, e);
+  await sinPagina(page);
+  const turno = (k: string) => page.locator(`[data-ms-turno='${k}'] [data-ms-chip]`);
+  const k = `${e.sala2}|${e.dia(2)}|matutino`;
+  const a = await arrastrarRaton(page, chip(page, e.prog.jose), () =>
+    page.locator(`[data-ms-soltar='espacio|${k}|1']`),
+  );
+  await a.soltar();
+  await expect(turno(k)).toContainText("José", T);
+  await page.locator("button[data-ms-deshacer]").click();
+  await expect(turno(k)).toHaveCount(0, T);
+  // Programar: sale de la cola.
+  await page.locator(`[data-ms-libre='${k}|1']`).click();
+  await page.locator(`[data-ms-elegir='${e.cx.maria}']`).click();
+  await expect(turno(k)).toContainText("María", T);
+  await abrirCola(page, "externa");
+  await expect(page.locator(`[data-ms-cola-item='${e.cx.pedro}']`)).toBeVisible();
+  await expect(page.locator(`[data-ms-cola-item='${e.cx.maria}']`)).toHaveCount(0);
 });
 
 test("sin red: se queda donde estaba y lo dice", async ({ page }) => {

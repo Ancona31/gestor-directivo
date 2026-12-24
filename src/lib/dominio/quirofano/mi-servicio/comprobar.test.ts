@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { comprobar, fechaParaComprobar, pistaDePaso } from "./comprobar";
+import { comprobar, comprobarCola, fechaParaComprobar, pistaDePaso } from "./comprobar";
 import type { CirugiaMs, ColaMs, LecturaMiServicio, LugarMs, TurnoMs } from "./tipos";
 
 const LUGAR: LugarMs = { salaId: "s1", fecha: "2027-01-05", turno: "matutino", espacio: 2 };
@@ -103,6 +103,46 @@ describe("comprobar: ¿quedó lo que se mandó guardar?", () => {
     expect(fechaParaComprobar(op, semana(), pista)).toBe(LUGAR.fecha);
     expect(fechaParaComprobar(op, semana())).toBeNull();
     expect(comprobar(op, semana(), semana(), cola("es-a"), pista).quedo).toBe("si");
+  });
+
+  it("datos de la ficha: los tres iguales, con las notas como las guarda la base", () => {
+    const c = cirugia("a", {
+      cirujanoId: "m1",
+      sangre: { paquetes: 2, tipo: "O-" },
+      notas: "Torre",
+    });
+    const l = semana(turno([{ cirugia: c }]));
+    const op = {
+      op: "datos",
+      programacionId: "a",
+      cirujanoId: "m1",
+      sangre: { paquetes: 2, tipo: "O-" },
+      notas: " Torre ",
+    } as const;
+    expect(comprobar(op, null, l).quedo).toBe("si");
+    expect(comprobar({ ...op, cirujanoId: null }, null, l).quedo).toBe("no");
+    expect(comprobar({ ...op, sangre: null }, null, l).quedo).toBe("no");
+    expect(comprobar({ ...op, sangre: { paquetes: 2, tipo: "O+" } }, null, l).quedo).toBe("no");
+    expect(comprobar({ ...op, notas: "" }, null, l).quedo).toBe("no");
+    expect(comprobar(op, null, semana()).quedo).toBe("no_se_sabe");
+    const sin = semana(turno([{ cirugia: cirugia("a") }]));
+    const nada = { ...op, cirujanoId: null, sangre: null, notas: "" };
+    expect(comprobar(nada, null, sin).quedo).toBe("si");
+  });
+
+  it("cola a mano: las que siguen, en ese orden; sin ids, el sugerido", () => {
+    const con = (x: Record<string, number | null>) =>
+      ({
+        piso: Object.entries(x).map(([id, posicion]) => ({ ref: { id }, posicion })),
+        externa: [],
+        suspendidas: [],
+      }) as unknown as ColaMs;
+    const op = { cola: "piso", ids: ["b", "a", "z"] } as const;
+    expect(comprobarCola(op, con({ b: 1, a: 2, c: null })).quedo).toBe("si");
+    expect(comprobarCola(op, con({ a: 1, b: 2, c: null })).quedo).toBe("no");
+    expect(comprobarCola(op, con({ a: null, b: null })).quedo).toBe("no");
+    expect(comprobarCola({ cola: "piso", ids: [] }, con({ a: null })).quedo).toBe("si");
+    expect(comprobarCola({ cola: "piso", ids: [] }, con({ a: 1 })).quedo).toBe("no");
   });
 
   it("tiempo de sala, prestar y recuperar", () => {

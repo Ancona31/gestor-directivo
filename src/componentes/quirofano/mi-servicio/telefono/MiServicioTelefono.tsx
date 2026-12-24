@@ -333,11 +333,24 @@ export function MiServicioTelefono({
     [],
   );
 
-  const { cola, acomodar } = useAcomodo(
-    datos.cola,
-    () => void datos.recargar(),
-    (mensaje) => avisar({ titulo: mensaje, tono: "naranja" }),
+  const fallo = useCallback(
+    (r: ResultadoMs<object> & { ok: false }, revisar?: () => void) => {
+      if (seQueda(r)) {
+        const sinSaber = r.pista === SIN_SABER;
+        if (!sinSaber) void datos.recargar();
+        return avisar({
+          titulo: r.mensaje,
+          tono: "naranja",
+          fijo: true,
+          revisar: sinSaber ? revisar : undefined,
+        });
+      }
+      if (r.codigo === "ocupado") void datos.recargar();
+      avisar({ titulo: "No se pudo", mensaje: r.mensaje, tono: "rojo" });
+    },
+    [avisar, datos],
   );
+  const { cola, acomodar } = useAcomodo(datos.cola, () => void datos.recargar(), fallo);
 
   // ── Escrituras ──────────────────────────────────────────────────────────────
 
@@ -424,24 +437,6 @@ export function MiServicioTelefono({
       return r;
     },
     [datos, cola, guardar],
-  );
-
-  const fallo = useCallback(
-    (r: ResultadoMs<object> & { ok: false }, revisar?: () => void) => {
-      if (seQueda(r)) {
-        const sinSaber = r.pista === SIN_SABER;
-        if (!sinSaber) void datos.recargar();
-        return avisar({
-          titulo: r.mensaje,
-          tono: "naranja",
-          fijo: true,
-          revisar: sinSaber ? revisar : undefined,
-        });
-      }
-      if (r.codigo === "ocupado") void datos.recargar();
-      avisar({ titulo: "No se pudo", mensaje: r.mensaje, tono: "rojo" });
-    },
-    [avisar, datos],
   );
 
   const deshacer = useCallback(

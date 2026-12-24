@@ -146,6 +146,29 @@ export async function leerPeriodoMs(
   return semana && { semana, ...con };
 }
 
+/** Lo que cambia al guardar algo en el tablero, además de la semana y el mes. */
+export type ReleidoMs = PeriodoMs & { semana: SemanaMs; cola: ColaMs; avisos: AvisosMs };
+
+/**
+ * Tras guardar en computadora: la semana (y el mes, si se ve), la cola y los pendientes, sin volver a
+ * cargar la página. La huella de los días que se vigilan, ANTES que los datos. null: no se pudo leer.
+ */
+export async function releerMs(
+  cliente: ClienteSupabase,
+  d: { vista: VistaMs; dia: string; rango: RangoMs; programa: boolean },
+): Promise<ReleidoMs | null> {
+  if (!VISTAS.includes(d?.vista) || !esFecha(d.dia) || !d.rango) return null;
+  const huella = await leerHuella(cliente, d.rango);
+  const [semana, mes, cola, avisos] = await Promise.all([
+    leerSemana(cliente, d.dia),
+    d.vista === "mes" ? leerMiServicioMes(cliente, { mes: d.dia }) : null,
+    leerColaMiServicio(cliente),
+    leerAvisosMs(cliente, d.programa),
+  ]);
+  if (!semana || (d.vista === "mes" && !mes)) return null;
+  return { semana, ...(mes ? { mes } : {}), cola, avisos, huella };
+}
+
 export async function cargarMiServicio(
   cliente: ClienteSupabase,
   d: { vista?: string | null; fecha?: string | null },

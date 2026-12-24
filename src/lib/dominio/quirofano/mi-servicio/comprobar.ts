@@ -5,9 +5,17 @@
 import type { CirugiaMs, ColaMs, LecturaMiServicio, LugarMs, TurnoMs } from "./tipos";
 import type { OperacionMs, PasoDeshacer, RefMs } from "./deshacer";
 
-/** Lo que se manda a la base: las operaciones de «Deshacer» y cambiar el tiempo de sala. */
+/** Lo que se manda a la base: lo de «Deshacer», el tiempo de sala y los datos de la ficha. */
 export type OpComprobable =
-  OperacionMs | { op: "duracion"; programacionId: string; duracionMin: number };
+  | OperacionMs
+  | { op: "duracion"; programacionId: string; duracionMin: number }
+  | {
+      op: "datos";
+      programacionId: string;
+      cirujanoId: string | null;
+      sangre: { paquetes: number; tipo: string } | null;
+      notas: string;
+    };
 
 /** Lo que la pantalla necesita de una operación que quedó (como si hubiera llegado su respuesta). */
 export interface QuedoMs {
@@ -88,6 +96,7 @@ export function fechaParaComprobar(
       return op.fecha;
     case "desprogramar":
     case "duracion":
+    case "datos":
       return porId(antes, op.programacionId)?.fecha ?? pista?.fecha ?? null;
     case "recuperar":
       return (
@@ -127,6 +136,16 @@ export function comprobar(
       const c = porId(ahora, op.programacionId);
       return !c ? NO_SE_SABE : c.duracionMin === op.duracionMin ? si(c) : NO;
     }
+    case "datos": {
+      const c = porId(ahora, op.programacionId);
+      if (!c) return NO_SE_SABE;
+      const igual =
+        (c.cirujanoId ?? null) === op.cirujanoId &&
+        (c.sangre?.paquetes ?? null) === (op.sangre?.paquetes ?? null) &&
+        (c.sangre?.tipo ?? null) === (op.sangre?.tipo ?? null) &&
+        (c.notas ?? "") === op.notas.trim();
+      return igual ? si(c) : NO;
+    }
     case "desprogramar": {
       if (porId(ahora, op.programacionId)) return NO;
       const c = porId(antes, op.programacionId);
@@ -151,4 +170,15 @@ export function comprobar(
       return nuevo ? si(undefined, { prestamoId: nuevo.id }) : NO;
     }
   }
+}
+
+/** El acomodo a mano: las que siguen en la cola, en ese orden y antes que las demás; sin ids, ninguno. */
+export function comprobarCola(
+  op: { cola: "piso" | "externa"; ids: readonly string[] },
+  ahora: ColaMs,
+): Comprobacion {
+  const lista = ahora[op.cola];
+  const puestas = lista.filter((i) => i.posicion !== null).map((i) => i.ref.id);
+  const pedidas = op.ids.filter((id) => lista.some((i) => i.ref.id === id));
+  return puestas.join() === pedidas.join() ? si() : NO;
 }

@@ -13,7 +13,7 @@ import {
   type RangoMs,
 } from "@/lib/dominio/quirofano/mi-servicio/periodo";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
-import { leerPeriodoMsAccion } from "@/lib/servidor/quirofano/mi-servicio/acciones";
+import { leerPeriodoMsAccion, releerMsAccion } from "@/lib/servidor/quirofano/mi-servicio/acciones";
 
 /** `nueva`: otra parada para el botón atrás; `misma`: la dirección ya es esa (o se corrige). */
 type Parada = "nueva" | "misma";
@@ -54,7 +54,13 @@ export function useCargaMs(carga: CargaMiServicio, alFallar: (mensaje: string) =
     setCargaVista(carga);
     if (generado(carga) >= generado(general)) setGeneral(carga);
     const pedido = destinoDe(parametros.get("vista"), parametros.get("fecha"), carga.hoy);
-    if (mismo(pedido, carga)) {
+    const seVe = propio.semana?.lectura;
+    // Una página que se pidió antes de guardar no pisa lo que ya se releyó de esa semana.
+    const vieja =
+      seVe?.lunes === carga.lectura?.lunes && generado(carga) < (seVe?.generadoEn ?? "");
+    if (vieja && mismo(lugar, carga)) {
+      // Se queda lo que se ve.
+    } else if (mismo(pedido, carga)) {
       setBase(carga);
       setPropio({});
       setLugar({ vista: carga.vista, dia: carga.dia });
@@ -82,9 +88,10 @@ export function useCargaMs(carga: CargaMiServicio, alFallar: (mensaje: string) =
   };
 
   // Lo último, para lo que corre fuera del pintado (leer, el botón atrás).
-  const ahora = useRef({ lugar, vigilado, hoy, loTiene, direccion, alFallar });
+  const programa = !!lectura?.puedeProgramar;
+  const ahora = useRef({ lugar, vigilado, hoy, programa, loTiene, direccion, alFallar });
   useEffect(() => {
-    ahora.current = { lugar, vigilado, hoy, loTiene, direccion, alFallar };
+    ahora.current = { lugar, vigilado, hoy, programa, loTiene, direccion, alFallar };
   });
 
   const pedido = useRef<Camino | null>(null);
@@ -122,6 +129,43 @@ export function useCargaMs(carga: CargaMiServicio, alFallar: (mensaje: string) =
       if (c.parada === "nueva") window.history.pushState(null, "", a(c));
     }
     leyendo.current = false;
+  }, []);
+
+  const releyendo = useRef(false);
+  const otraVez = useRef(false);
+  /**
+   * Tras guardar: vuelve a leer la semana (y el mes, si se ve), la cola y los pendientes, no la página.
+   * Lo que se guarde mientras lee pide otra lectura al terminar.
+   */
+  const releer = useCallback(async () => {
+    otraVez.current = true;
+    if (releyendo.current) return;
+    releyendo.current = true;
+    while (otraVez.current) {
+      otraVez.current = false;
+      const { lugar: d, vigilado: v, programa: p } = ahora.current;
+      const pedir = () =>
+        releerMsAccion({
+          vista: d.vista,
+          dia: d.dia,
+          rango: { desde: v.desde, hasta: v.hasta },
+          programa: p,
+        }).catch(siFallaLaAccion(() => null));
+      const r = (await pedir()) ?? (await pedir());
+      if (!r) {
+        ahora.current.alFallar("No se pudo poner al día la pantalla. Vuelve a cargarla.");
+        continue;
+      }
+      setGeneral((g) => ({ ...g, cola: r.cola, ...r.avisos, lectura: r.semana.lectura }));
+      const { lugar: esta, vigilado: vigila } = ahora.current;
+      // Si mientras tanto se pasó a otro lado, su lectura ya salió después de guardar.
+      if (!mismo(esta, d) || vigila.desde !== v.desde || vigila.hasta !== v.hasta) continue;
+      setPropio((x) => ({ semana: r.semana, mes: r.mes ?? x.mes }));
+      const nuevo = { ...v, huella: r.huella ?? null };
+      setVigilado(nuevo);
+      ahora.current = { ...ahora.current, vigilado: nuevo };
+    }
+    releyendo.current = false;
   }, []);
 
   /** Ir a un día, semana o mes. Lo que ya se tiene se abre en el acto. */
@@ -166,5 +210,5 @@ export function useCargaMs(carga: CargaMiServicio, alFallar: (mensaje: string) =
     sinIngresar: semana.sinIngresar,
     hojasImpresas: semana.hojasImpresas,
   };
-  return { carga: junta, vigilado, camino, ir };
+  return { carga: junta, vigilado, camino, ir, releer };
 }
