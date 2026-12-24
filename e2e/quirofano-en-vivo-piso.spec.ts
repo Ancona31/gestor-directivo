@@ -1,3 +1,4 @@
+import { releeLaPagina } from "./apoyo/red";
 import { randomUUID } from "node:crypto";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { oirAvisos } from "./apoyo/avisos-del-canal";
@@ -59,7 +60,7 @@ async function pendiente(d: Cliente, estancia: string, texto: string) {
   if (r.error) throw new Error(`pendiente: ${r.error.message}`);
 }
 
-/** Lecturas de la página (`router.refresh`) y relecturas del tablero por su acción (`releerMs`). */
+/** Lecturas de la página (`router.refresh` o `releerPantalla`) y relecturas del tablero por su acción (`releerMs`). */
 function contar(page: Page) {
   const n = { lecturas: 0, relecturas: 0 };
   page.on("request", (r) => {
@@ -70,8 +71,9 @@ function contar(page: Page) {
       /"rango":.*"programa":/.test(r.postData() ?? "")
     )
       n.relecturas += 1;
-    if (r.method() === "GET" && h["rsc"] && !h["next-router-prefetch"])
-      if (new URL(r.url()).pathname === "/quirofano") n.lecturas += 1;
+  });
+  page.on("response", (r) => {
+    if (releeLaPagina(r, "/quirofano")) n.lecturas += 1;
   });
   return n;
 }

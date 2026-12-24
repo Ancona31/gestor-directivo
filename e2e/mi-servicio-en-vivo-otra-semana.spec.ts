@@ -1,3 +1,4 @@
+import { releeLaPagina } from "./apoyo/red";
 import { expect, test, type Page } from "@playwright/test";
 import { oirAvisos } from "./apoyo/avisos-del-canal";
 import {
@@ -120,12 +121,8 @@ test("lo de Piso de quien solo está en una semana adelantada la tira de la memo
   const vecinas: string[] = [];
   let paginas = 0;
   page.on("response", async (r) => {
+    if (releeLaPagina(r, "/quirofano")) paginas += 1;
     if (r.url().includes("/mi-servicio/vecinas")) vecinas.push(await r.text().catch(() => ""));
-  });
-  page.on("request", (r) => {
-    const h = r.headers();
-    if (r.method() === "GET" && h["rsc"] && !h["next-router-prefetch"])
-      if (new URL(r.url()).pathname === "/quirofano") paginas += 1;
   });
   const { e, cambiarCama } = await preparar(page, { width: 1440, height: 900 });
   await abrirSemana(page, e);

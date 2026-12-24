@@ -1,7 +1,18 @@
-import type { Page, Request } from "@playwright/test";
+import type { Page, Request, Response } from "@playwright/test";
 
 /** ¿Es la llamada a una acción del servidor (POST con su identificador)? */
 export const esAccion = (r: Request) => r.method() === "POST" && !!r.headers()["next-action"];
+
+/**
+ * ¿Esta respuesta trae la página releída? Por `router.refresh()` (GET) o por una acción que la refresca
+ * (`releerPantalla`, con la que Quirófano se pone al día): Next la marca con una cabecera.
+ */
+export function releeLaPagina(r: Response, ruta: string): boolean {
+  if (new URL(r.url()).pathname !== ruta) return false;
+  const h = r.request().headers();
+  if (r.request().method() === "GET") return !!h["rsc"] && !h["next-router-prefetch"];
+  return esAccion(r.request()) && Number(r.headers()["x-action-revalidated"] ?? 0) > 0;
+}
 
 /**
  * La siguiente acción del servidor que lleve `con` entre sus datos (así no se corta en su lugar una de
