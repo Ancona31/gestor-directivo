@@ -3,11 +3,11 @@
 -- El texto de un pendiente sale de sus datos, de su solicitud vigente y, en una valoración viva, de su
 -- lugar en el hilo. La tarjeta los recibe todos; las demás listas, no. Aquí se les da lo que faltaba (la
 -- app arma el texto con la misma función para todas):
---   1. app.hilos_nodos: los nodos de app.hilos_de_valoracion (0469), ahora con orden estable, para todo el servicio o
---      solo unas estancias. hilos_de_valoracion responde lo mismo, ahora con ella. Las dos sin JIT:
+--   1. app.hilos_nodos: los nodos de app.hilos_de_valoracion (0469), ahora con orden estable, para
+--      todo el servicio o solo unas estancias. hilos_de_valoracion responde lo mismo, ahora con ella. Las dos sin JIT:
 --      compilar la consulta tardaba más de un segundo y correrla, menos de tres décimas.
 --   2. app.con_su_avance: a una lista de pendientes le agrega la «solicitud» vigente (como
---      app.solicitudes_de_pendientes) y el «hilo» (como app.hilos_de_valoracion) de cada uno.
+--      app.solicitudes_de_pendientes) y sus «hilos» (sus nodos de app.hilos_de_valoracion).
 --   3. app.prioritarios, app.prioritarios_del_jefe y app.mis_asignados, con ella: la franja del jefe y
 --      la de «te asignó» ya no dicen «pedir» lo pedido ni callan que la valoración está en espera.
 --   4. app.pendientes_antiguos: con datos, para que lo escrito a mano conserve su nombre.
@@ -189,10 +189,10 @@ begin
                  left join public.residentes re on re.personal_id = m.id and re.servicio_id = v_servicio
                 where s.servicio_id = v_servicio and s.pendiente_id = (x.fila ->> 'pendiente_id')::uuid
                   and s.deshecha_en is null and s.contestada_en is null),
-             -- El de dos valoraciones a la vez: el último nodo, como lo lee la app en hilos_de_valoracion.
-             'hilo', (select n.nodo from jsonb_array_elements(v_nodos) with ordinality n(nodo, orden)
-                       where n.nodo ->> 'pendiente_id' = x.fila ->> 'pendiente_id'
-                       order by n.orden desc limit 1))
+             -- Uno; dos si lo pidieron la VPO y la VPA.
+             'hilos', coalesce((select jsonb_agg(n.nodo order by n.orden)
+                                  from jsonb_array_elements(v_nodos) with ordinality n(nodo, orden)
+                                 where n.nodo ->> 'pendiente_id' = x.fila ->> 'pendiente_id'), '[]'::jsonb))
              order by x.orden)
       from jsonb_array_elements(p_lista) with ordinality x(fila, orden));
 end $$;

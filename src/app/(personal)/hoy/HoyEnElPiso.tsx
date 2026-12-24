@@ -56,6 +56,7 @@ import {
   rutaProgramar,
   textoPendiente,
   textoSinQuien,
+  tituloPorCompletar,
   valoracionesAtoradas,
   tiempoDe,
   pasoDe,
@@ -134,7 +135,7 @@ import { textoAusencia } from "@/lib/dominio/plantilla";
 import { pendienteConFoto } from "../_piso/FotoDePendiente";
 import { ProveedorPiso, usePiso } from "../_piso/contexto";
 import { TiempoEspera } from "../_piso/EsperaCama";
-import { IngresosPorCompletar, tituloPorCompletar } from "../_piso/IngresosPorCompletar";
+import { IngresosPorCompletar } from "../_piso/IngresosPorCompletar";
 import { HaceFuera, useLiberarCama, useRegresar } from "../_piso/FueraDeUnidad";
 import { EnlaceMiAcceso } from "../_piso/EnlaceMiAcceso";
 import { AvisoSesionVencida } from "../_piso/Estados";

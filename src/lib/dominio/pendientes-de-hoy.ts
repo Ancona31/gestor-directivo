@@ -24,6 +24,7 @@ import {
   textoSinQuien,
   type DecisionPendiente,
   type EstadoPendiente,
+  type FaltaIngreso,
   type LugarEspera,
   type NodoHilo,
   type OrigenPendiente,
@@ -88,8 +89,19 @@ export interface PedidoDeHoy {
   programar?: { estado: ProgramarCirugia; avisos: readonly string[] } | null;
 }
 
+/** Un ingreso «Por completar» (lado, tratante…): no es un pendiente; va aparte y sin casilla. */
+export interface IngresoEnLista {
+  estanciaId: string;
+  nombre: string;
+  /** «Cama 301», «Espera cama · Recuperación». */
+  lugar: string;
+  tratanteId: string | null;
+  faltan: readonly FaltaIngreso[];
+}
+
 /** Lo que la lista toma del censo para decir lo mismo que la tarjeta, por pendiente. */
 export interface LoDelCenso {
+  porCompletar: readonly IngresoEnLista[];
   hilos: ReadonlyMap<string, NodoHilo>;
   programar: ReadonlyMap<string, NonNullable<PedidoDeHoy["programar"]>>;
 }
@@ -122,6 +134,8 @@ export interface LecturaPendientesDeHoy {
   guardia?: GuardiaDeHoy | null;
   pacientes: PacienteDeHoy[];
   pedidos: PedidoDeHoy[];
+  /** Los ingresos por completar del servicio (del censo). */
+  porCompletar?: readonly IngresoEnLista[];
 }
 
 export const LECTURA_PENDIENTES_DE_HOY_VACIA: LecturaPendientesDeHoy = {
@@ -257,14 +271,17 @@ export function leerPendientesDeHoy(crudo: unknown): LecturaPendientesDeHoy {
   };
 }
 
-/** Junta a cada pendiente abierto su hilo y, a «Programar cirugía», qué le falta. */
+/**
+ * Junta a cada pendiente abierto su hilo y, a «Programar cirugía», qué le falta; y los ingresos por
+ * completar.
+ */
 export function conLoDelCenso(
   l: LecturaPendientesDeHoy,
-  { hilos, programar }: LoDelCenso,
+  { hilos, programar, porCompletar }: LoDelCenso,
 ): LecturaPendientesDeHoy {
-  if (!hilos.size && !programar.size) return l;
   return {
     ...l,
+    porCompletar,
     pedidos: l.pedidos.map((p) => {
       if (p.estado !== "abierto") return p;
       const hilo = hilos.get(p.id);
@@ -477,6 +494,8 @@ export interface PendientesDeHoy {
   zona: string | null;
   /** Hora de la lectura (para «desde hace…»). */
   generadoEn: string;
+  /** Ingresos por completar que deja ver el filtro: aparte, no cuentan entre los pendientes. */
+  porCompletar: readonly IngresoEnLista[];
   /** Por paciente: primero los que tienen algo sin hacer; cada parte, por cama. */
   grupos: GrupoDeHoy[];
   cuentas: { faltan: number; hechos: number; cancelados: number };
@@ -557,6 +576,15 @@ export function pasaFiltro(
   return true;
 }
 
+/** ¿Va un ingreso por completar con este filtro? Con «Todos» y, los propios, con «Míos». */
+export function porCompletarPasa(
+  tratanteId: string | null | undefined,
+  filtro: FiltroDeHoy,
+  yo: string | null | undefined,
+): boolean {
+  return filtro === "todos" || (filtro === "mios" && !!yo && tratanteId === yo);
+}
+
 /**
  * La lista de la pantalla y del papel: la misma para todos los roles. Agrupa por paciente y aplica
  * el filtro de un toque; cuenta lo que deja ver cada filtro (solo lo abierto).
@@ -585,6 +613,9 @@ export function armarPendientesDeHoy(
     fecha,
     zona,
     generadoEn: lectura.generadoEn,
+    porCompletar: (lectura.porCompletar ?? []).filter((x) =>
+      porCompletarPasa(x.tratanteId, filtro, yo),
+    ),
     grupos: agrupar(vistos, pacientes),
     cuentas: {
       faltan: vistos.filter((p) => p.estado === "abierto").length,

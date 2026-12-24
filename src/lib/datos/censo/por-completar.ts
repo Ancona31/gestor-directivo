@@ -17,7 +17,10 @@ import { ErrorCenso, errorCenso } from "./errores";
 import { cerrarEstudioDeImagen, prepararEstudioDeImagen } from "./estudios-de-imagen";
 import { contestarAntecedente, corregirDiagnostico, reasignarTratante } from "./operaciones";
 
-async function leer(cliente: ClienteSupabase): Promise<Map<string, IngresoPorCompletar>> {
+/** La lectura tal cual: si falla, lanza (el papel no puede callarse que faltan datos). */
+export async function leerIngresosPorCompletarOFallar(
+  cliente: ClienteSupabase,
+): Promise<Map<string, IngresoPorCompletar>> {
   const { data, error } = await cliente.schema("app").rpc("ingresos_por_completar");
   if (error) throw errorCenso(error);
   return porCompletarDesdeBase(data);
@@ -31,7 +34,7 @@ export async function leerIngresosPorCompletar(
   cliente: ClienteSupabase,
 ): Promise<Map<string, IngresoPorCompletar>> {
   try {
-    return await leer(cliente);
+    return await leerIngresosPorCompletarOFallar(cliente);
   } catch {
     return new Map();
   }
@@ -82,7 +85,7 @@ export async function completarDatoDelIngreso(
   estanciaId: string,
   r: RespuestaIngreso,
 ): Promise<DatoCompletado> {
-  const x = (await leer(cliente)).get(estanciaId);
+  const x = (await leerIngresosPorCompletarOFallar(cliente)).get(estanciaId);
   const faltaban = x?.faltan ?? [];
   if (!x || !faltaban.includes(r.dato)) {
     const nombre = r.dato === "tratante" ? await tratanteDeAhora(cliente, estanciaId) : null;

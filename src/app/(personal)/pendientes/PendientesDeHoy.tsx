@@ -11,12 +11,18 @@ import {
   Pantalla,
 } from "@/componentes/ui";
 import type { CensoDelDia, PacienteDelCenso } from "@/lib/datos/censo";
-import { faltanDelIngreso, umbralEsperaCama, type PendienteAbierto } from "@/lib/dominio/censo";
+import {
+  faltanDelIngreso,
+  tituloPorCompletar,
+  umbralEsperaCama,
+  type PendienteAbierto,
+} from "@/lib/dominio/censo";
 import type { RolPase } from "@/lib/dominio/pase/pase";
 import {
   diaLargo,
   FILTROS_DE_LISTA,
   filtroInicialDeHoy,
+  porCompletarPasa,
   textoGuardia,
   type FiltroDeHoy,
   type LecturaPendientesDeHoy,
@@ -34,7 +40,7 @@ import {
   RUTA_RESUMEN_PISO,
 } from "@/lib/navegacion/bloques";
 import { ProveedorPiso, usePiso } from "../_piso/contexto";
-import { IngresosPorCompletar, tituloPorCompletar } from "../_piso/IngresosPorCompletar";
+import { IngresosPorCompletar } from "../_piso/IngresosPorCompletar";
 import { Carrusel, ListaPorTipo } from "./vista/Celular";
 import { DosPaneles } from "./vista/Ipad";
 import { Tablero } from "./vista/Escritorio";
@@ -168,8 +174,7 @@ function Vista({ lectura, censo, rol, filtroPedido, conModo }: PropsPendientesDe
   const porCompletar = (censo?.pacientes ?? []).filter(
     (p) =>
       faltanDelIngreso(p).length > 0 &&
-      (filtro === "todos" ||
-        (filtro === "mios" && !!lectura?.yo && p.medico_tratante?.id === lectura.yo)),
+      porCompletarPasa(p.medico_tratante?.id, filtro, lectura?.yo),
   );
   const aLaVista = disposicion !== "celular" && !!disp?.horizontal;
   const internados = useMemo(

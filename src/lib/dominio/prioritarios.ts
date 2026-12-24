@@ -13,7 +13,7 @@ import { nombreCorto } from "./censo/solicitud";
 import type { TipoPendiente } from "./censo/tipos";
 import { solicitudDesdeBase, type SolicitudPendiente } from "./censo/ciclo";
 import { textoSinQuien } from "./censo/etiquetas";
-import { nodoDesdeBase, type NodoHilo } from "./censo/hilo";
+import { hiloDesdeBase, type NodoHilo } from "./censo/hilo";
 
 export interface PersonaBreve {
   id: string;
@@ -205,7 +205,7 @@ function prioritario(x: unknown): Prioritario | null {
       : null,
     puedoActuar: o.puedo_actuar === true,
     solicitud: solicitudDesdeBase(o.solicitud),
-    hilo: nodoDesdeBase(o.hilo),
+    hilo: hiloDesdeBase(o.hilos),
     vistos: vistos
       ? {
           n: num(vistos.n),

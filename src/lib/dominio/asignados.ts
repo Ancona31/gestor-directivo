@@ -14,7 +14,7 @@
  */
 import {
   abreviaturaEspera,
-  nodoDesdeBase,
+  hiloDesdeBase,
   nombreCorto,
   solicitudDesdeBase,
   textoSinQuien,
@@ -83,7 +83,7 @@ export function misAsignadosDesdeBase(entrada: unknown): AsignadoAMi[] {
       prioritario: f.prioritario === true,
       vistaEn: texto(f.vista_en),
       solicitud: solicitudDesdeBase(f.solicitud),
-      hilo: nodoDesdeBase(f.hilo),
+      hilo: hiloDesdeBase(f.hilos),
     });
   }
   return salida;

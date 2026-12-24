@@ -22,6 +22,8 @@ import {
   FASES_HILO,
   hilosDeValoracion,
   pasoDe,
+  redaccionDelHilo,
+  renglonPorCompletar,
   lineaDelHilo,
   lineaProgramar,
   solicitudesPorPendiente,
@@ -120,7 +122,8 @@ interface Caso {
   datos: Record<string, unknown>;
   /** null: sin pedir. «contestada»: se pidió y el valorador ya respondió. */
   solicitud: "vigente" | "contestada" | null;
-  nodo?: Record<string, unknown>;
+  /** Uno; dos si lo pidieron la VPO y la VPA. */
+  nodo?: Record<string, unknown> | Record<string, unknown>[];
 }
 
 const SOLICITUD = {
@@ -156,7 +159,7 @@ async function leer(casos: Caso[], fila: Partial<FilaCenso> = {}) {
     egresos_del_dia: [],
     cirugias_dia_previo: [],
   } as unknown as CensoCrudo;
-  const hilos = { nodos: casos.flatMap((c) => (c.nodo ? [c.nodo] : [])) };
+  const hilos = { nodos: casos.flatMap((c) => c.nodo ?? []) };
   const vigentes = casos.flatMap((c) =>
     c.solicitud === "vigente" ? [{ ...SOLICITUD, pendiente_id: c.id }] : [],
   );
@@ -204,11 +207,11 @@ async function leer(casos: Caso[], fila: Partial<FilaCenso> = {}) {
     asignada_en: horasAntes(4),
     por: { id: "j", nombre: "Dra. Jefa Prueba", jefe: true },
     solicitud: c.solicitud === "vigente" ? SOLICITUD : null,
-    hilo: c.nodo ?? null,
+    hilos: [c.nodo ?? []].flat(),
   }));
   const antiguos = {
     generado_en: AHORA.toISOString(),
-    pendientes: sueltos.map(({ solicitud: _s, hilo: _h, ...x }) => x),
+    pendientes: sueltos.map(({ solicitud: _s, hilos: _h, ...x }) => x),
   };
   const cliente = (falla = false) =>
     ({
@@ -224,6 +227,11 @@ async function leer(casos: Caso[], fila: Partial<FilaCenso> = {}) {
                     censo_del_dia: crudo,
                     solicitudes_de_pendientes: vigentes,
                     pendientes_antiguos: antiguos,
+                    ingresos_por_completar: {
+                      por_completar: fila.faltan_ingreso
+                        ? [{ estancia_id: "e-1", version: 1, faltan: fila.faltan_ingreso }]
+                        : [],
+                    },
                   }[nombre] ?? [],
                 error: null,
               },
@@ -479,6 +487,68 @@ describe("la tarjeta, la lista y su PDF dicen lo mismo", () => {
       expect(pdf).toContain(debajo!.texto);
     },
   );
+
+  it("lo que pidieron las dos valoraciones dice las dos, lleguen en el orden que lleguen", async () => {
+    const de = (madre: "vpo" | "vpa", pidio: string) => ({
+      pendiente_id: "c",
+      estancia_id: "e-1",
+      tipo: "interconsulta",
+      madre: false,
+      madre_id: `m-${madre}`,
+      madre_tipo: madre,
+      nivel: 1,
+      fase: "pedir",
+      quien: "Neumología",
+      pedido_por: pidio,
+    });
+    const dos = [de("vpo", "Medicina interna"), de("vpa", "Anestesiología")];
+    for (const nodo of [dos, [...dos].reverse()]) {
+      const { papel } = await dicenLoMismo([
+        {
+          id: "c",
+          tipo: "interconsulta",
+          descripcion: "Neumología",
+          datos: {},
+          solicitud: null,
+          nodo,
+        },
+      ]);
+      expect(textoPedido(papel.pedidos[0])).toBe(
+        "Interconsulta a Neumología · Para la VPO y la VPA",
+      );
+      expect(tiempoDelPedido(papel.pedidos[0], null)?.texto).toBe(
+        "Para la VPO y la VPA · lo pidió Medicina interna y Anestesiología · Falta pedir",
+      );
+      expect(redaccionDelHilo(papel.pedidos[0], papel.pedidos[0].hilo)?.motivo).toBe(
+        "Se solicita valoración por Neumología para la VPO y la VPA, a petición de Medicina interna y Anestesiología.",
+      );
+    }
+  });
+
+  it("los ingresos por completar: en el papel, al final, sin casilla y con el texto de la pantalla", async () => {
+    const caso: Caso = { id: "o", tipo: "otro", descripcion: "Hablar", datos: {}, solicitud: null };
+    const { censo, papel, pdf } = await leer([caso], {
+      faltan_ingreso: ["lado", "tratante"],
+      medico_tratante: { id: "m-9", nombre: "Dr. Prueba Nueve" },
+    });
+    expect(papel.porCompletar).toHaveLength(1);
+    const pie = pdf.slice(pdf.indexOf("1 ingreso por completar"));
+    expect(pie).toContain(">Cama 101 · Paciente Prueba 01</TEXT>");
+    expect(pie).toContain(">Faltan 2: lado, médico tratante</TEXT>");
+    expect(pdf.indexOf("Hablar")).toBeLessThan(pdf.indexOf("1 ingreso por completar"));
+    // Lo mismo que dice la pantalla (`IngresosPorCompletar`), con las mismas piezas.
+    const p = censo.pacientes[0];
+    expect(renglonPorCompletar(p.faltan_ingreso!).join("")).toBe("Faltan 2: lado, médico tratante");
+    // No cuentan como pendientes. «Míos», solo los propios; «Prioritarios», ninguno.
+    const lista = (filtro: "todos" | "mios" | "prioritarios", yo: string) =>
+      armarPendientesDeHoy(papel, { filtro, yo });
+    expect(lista("todos", "m-1").cuentas.faltan).toBe(1);
+    expect(lista("mios", "m-9").porCompletar).toHaveLength(1);
+    expect(lista("mios", "m-1").porCompletar).toHaveLength(0);
+    expect(lista("prioritarios", "m-9").porCompletar).toHaveLength(0);
+    // Sin ellos, no hay sección.
+    expect((await leer([caso])).pdf).not.toMatch(/por completar/i);
+  });
 
   it("lo cerrado conserva su nombre: ni tiempo ni fase", () => {
     const p = {

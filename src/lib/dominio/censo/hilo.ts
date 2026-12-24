@@ -113,6 +113,8 @@ export interface NodoHilo {
   madre: boolean;
   madreId: string;
   madreTipo: "vpo" | "vpa";
+  /** Lo que pidieron las dos valoraciones a la vez (0468): las dos; sin él, solo `madreTipo`. */
+  para?: readonly ("vpo" | "vpa")[];
   nivel: number;
   padreId: string | null;
   /** De la madre y de las interconsultas; null en los demás (se piden y se recaban como siempre). */
@@ -368,6 +370,22 @@ export function nodoDesdeBase(x: unknown): NodoHilo | null {
   };
 }
 
+/**
+ * Un pendiente que pidieron la VPO y la VPA llega dos veces, una por valoración: es uno solo, para
+ * las dos, sin importar en qué orden lleguen.
+ */
+function juntarNodos(a: NodoHilo | undefined, b: NodoHilo): NodoHilo {
+  if (!a || a.madre || a.madreTipo === b.madreTipo) return b;
+  const [vpo, vpa] = a.madreTipo === "vpo" ? [a, b] : [b, a];
+  const pidieron = [...new Set([vpo.pedidoPor, vpa.pedidoPor].filter(Boolean))];
+  return { ...vpo, para: ["vpo", "vpa"], pedidoPor: pidieron.join(" y ") || null };
+}
+
+/** El hilo de un pendiente con todos sus nodos (`app.con_su_avance`, 1303); null si no tiene. */
+export function hiloDesdeBase(nodos: unknown): NodoHilo | null {
+  return [...hilosDeValoracion({ nodos }).nodos.values()][0] ?? null;
+}
+
 /** Lo que devuelve `app.hilos_de_valoracion()`; lo malformado se descarta. Nunca falla. */
 export function hilosDeValoracion(entrada: unknown): HilosDeValoracion {
   const nodos = new Map<string, NodoHilo>();
@@ -379,7 +397,7 @@ export function hilosDeValoracion(entrada: unknown): HilosDeValoracion {
   const crudo = entrada as Record<string, unknown>;
   for (const x of Array.isArray(crudo.nodos) ? crudo.nodos : []) {
     const n = nodoDesdeBase(x);
-    if (n) nodos.set(n.pendienteId, n);
+    if (n) nodos.set(n.pendienteId, juntarNodos(nodos.get(n.pendienteId), n));
   }
   for (const x of Array.isArray(crudo.recomendaciones) ? crudo.recomendaciones : []) {
     if (!x || typeof x !== "object") continue;
@@ -535,7 +553,8 @@ export function detalleHilo(n: NodoHilo): string | null {
   const sig = siglasValoracion(n.madreTipo);
   if (!n.madre) {
     if (n.fase === "revalorar") return "Con todo lo pedido · a la espera de revaloración";
-    if (n.nivel > 0) return `Para la ${sig}${n.pedidoPor ? ` · lo pidió ${n.pedidoPor}` : ""}`;
+    if (n.nivel > 0)
+      return `Para la ${paraCual(n)}${n.pedidoPor ? ` · lo pidió ${n.pedidoPor}` : ""}`;
     return null;
   }
   const u = n.ultima;
@@ -558,10 +577,15 @@ export function minuscula(t: string): string {
   return /^[A-ZÁÉÍÓÚÑ][a-záéíóúñü]/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t;
 }
 
-/** La leyenda de lo que cuelga del hilo, junto a su texto: «Para la VPO». */
+/** «VPO», o «VPO y la VPA» si lo pidieron las dos. */
+export function paraCual(n: Pick<NodoHilo, "madreTipo" | "para">): string {
+  return (n.para ?? [n.madreTipo]).map(siglasValoracion).join(" y la ");
+}
+
+/** La leyenda de lo que cuelga del hilo, junto a su texto: «Para la VPO», «Para la VPO y la VPA». */
 export function leyendaHilo(n: NodoHilo | null | undefined): string | null {
   if (!n || n.madre) return null;
-  return `Para la ${siglasValoracion(n.madreTipo)}`;
+  return `Para la ${paraCual(n)}`;
 }
 
 const QUIEN_PELOTA: Record<PelotaHilo, string> = {
@@ -722,7 +746,7 @@ export function redaccionDelHilo(
   const d = p.descripcion?.trim() ?? "";
   if (p.tipo === "estudio_gabinete") {
     const servicio = typeof p.datos?.servicio === "string" ? p.datos.servicio.trim() : "";
-    const sig = n ? ` para la ${siglasValoracion(n.madreTipo)}` : "";
+    const sig = n ? ` para la ${paraCual(n)}` : "";
     if (!d && !servicio) return null;
     return {
       para: servicio && d ? `${servicio} · ${d.toLowerCase()}` : servicio || d,
@@ -763,10 +787,10 @@ export function redaccionDelHilo(
   if (n.fase === "revalorar")
     return {
       para: n.quien,
-      motivo: `Se cumplió con lo solicitado. Se solicita revaloración para la ${sig}.`,
+      motivo: `Se cumplió con lo solicitado. Se solicita revaloración para la ${paraCual(n)}.`,
     };
   return {
     para: n.quien,
-    motivo: `Se solicita valoración por ${n.quien} para la ${sig}${n.pedidoPor ? `, a petición de ${n.pedidoPor}` : ""}.`,
+    motivo: `Se solicita valoración por ${n.quien} para la ${paraCual(n)}${n.pedidoPor ? `, a petición de ${n.pedidoPor}` : ""}.`,
   };
 }

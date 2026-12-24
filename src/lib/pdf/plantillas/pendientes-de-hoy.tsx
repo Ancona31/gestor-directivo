@@ -15,15 +15,17 @@ import {
   textoGuardia,
   type GrupoDeHoy,
   type PedidoDeHoy,
+  type IngresoEnLista,
   type PendientesDeHoy,
 } from "@/lib/dominio/pendientes-de-hoy";
+import { renglonPorCompletar, tituloPorCompletar } from "@/lib/dominio/censo/por-completar";
 
 /**
  * La lista de pendientes en papel (carta vertical, blanco y negro): la hoja del jefe, la misma lista
  * que ven todos (p3). Por paciente (cama y nombre como título del grupo), cada pendiente con quién lo
  * pidió, a qué hora y qué guardia lo dejó, y una casilla: vacía si falta, rellena si ya se hizo (con
  * quién y a qué hora), y «Anulado» o «Ya no aplica» en lugar de casilla. Sin logos: unidad y servicio
- * en texto.
+ * en texto. Al final, si los hay, los ingresos «Por completar» (24 dic).
  */
 export interface DatosPendientesDeHoyImpreso {
   lista: PendientesDeHoy;
@@ -58,6 +60,7 @@ const s = StyleSheet.create({
   relleno: { width: 6, height: 6, backgroundColor: NEGRO },
   hecho: { fontSize: 7.2, lineHeight: 1.2, flexShrink: 1 },
   cancelado: { fontSize: 7.2, fontWeight: PESO.semi, color: TINTA.secundaria },
+  ingreso: { marginBottom: 5 },
   vacio: { fontSize: 9, color: TINTA.secundaria, marginTop: 6 },
 });
 
@@ -174,6 +177,24 @@ function Seccion({
   );
 }
 
+/** Los ingresos por completar, como en la pantalla: no son pendientes, así que van sin casilla. */
+function PorCompletar({ ingresos }: { ingresos: readonly IngresoEnLista[] }) {
+  if (!ingresos.length) return null;
+  return (
+    <View>
+      <View style={s.seccion} minPresenceAhead={40}>
+        <Text style={s.tituloSeccion}>{tituloPorCompletar(ingresos.length)}</Text>
+      </View>
+      {ingresos.map((x) => (
+        <View key={x.estanciaId} style={s.ingreso} wrap={false}>
+          <Text style={[s.pedido, { fontWeight: PESO.semi }]}>{`${x.lugar} · ${x.nombre}`}</Text>
+          <Text style={s.detalle}>{renglonPorCompletar(x.faltan).join("")}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 export function PlantillaPendientesDeHoy({ datos }: { datos: DatosPendientesDeHoyImpreso }) {
   const { lista } = datos;
   return (
@@ -197,6 +218,7 @@ export function PlantillaPendientesDeHoy({ datos }: { datos: DatosPendientesDeHo
         ahora={lista.generadoEn || undefined}
         vacia="No hay pendientes."
       />
+      <PorCompletar ingresos={lista.porCompletar} />
     </DocumentoPDF>
   );
 }

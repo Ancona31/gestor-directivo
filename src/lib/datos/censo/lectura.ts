@@ -236,6 +236,8 @@ export async function leerCensoDelDia(
     prioritarios?: Promise<LecturaPrioritarios>;
     /** Los hilos, si quien llama no acepta que falten (`leerHilos` se calla el error). */
     hilos?: Promise<HilosDeValoracion>;
+    /** Igual, lo que les falta a los ingresos por completar. */
+    porCompletar?: Promise<Map<string, IngresoPorCompletar>>;
   } = {},
 ): Promise<CensoDelDia> {
   const crudoP = leerCensoCrudo(cliente);
@@ -263,7 +265,7 @@ export async function leerCensoDelDia(
     leerAltasIniciadas(cliente),
     quirofanoP,
     leerDemoras(cliente),
-    leerIngresosPorCompletar(cliente),
+    opciones.porCompletar ?? leerIngresosPorCompletar(cliente),
   ]);
   // El papel lo leen todos: ni «Para ti» ni el «visto» de quien asignó.
   if (opciones.sinParaMi)

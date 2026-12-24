@@ -102,9 +102,8 @@ begin
                                             from jsonb_array_elements(sol) s
                                            where s ->> 'pendiente_id' = x ->> 'pendiente_id'), 'null'::jsonb),
         cuando || ' solicitud: ' || x::text;
-      assert x -> 'hilo' = coalesce((select h.n from jsonb_array_elements(hil) with ordinality h(n, o)
-                                      where h.n ->> 'pendiente_id' = x ->> 'pendiente_id' order by h.o desc limit 1),
-                                    'null'::jsonb), cuando || ' hilo: ' || x::text;
+      assert x -> 'hilos' = coalesce((select jsonb_agg(h.n order by h.o) from jsonb_array_elements(hil) with ordinality h(n, o)
+                                       where h.n ->> 'pendiente_id' = x ->> 'pendiente_id'), '[]'::jsonb), cuando || ' hilo: ' || x::text;
     else
       assert cuando like '%antiguos%', cuando || ': sin solicitud ni hilo';
     end if;
@@ -220,7 +219,7 @@ begin
   perform pg_temp.coinciden('apta');
   assert not pg_temp.contestada('uno_vpo');
 end $$;
--- Lo que piden las dos valoraciones a la vez es un solo pendiente con dos madres: todas dicen la misma.
+-- Lo que piden las dos valoraciones a la vez es un solo pendiente con dos madres: todas traen las dos.
 do $$
 declare h uuid;
 begin
@@ -234,6 +233,8 @@ begin
                                     jsonb_build_array(jsonb_build_object('que', 'existente', 'pendiente', h)));
   assert (select count(*) from jsonb_array_elements(app.hilos_de_valoracion() -> 'nodos') n where n ->> 'pendiente_id' = h::text) = 2;
   perform pg_temp.revisar('compartido');
+  assert (select jsonb_array_length(x -> 'hilos') from jsonb_array_elements(app.mis_asignados()) x
+           where x ->> 'pendiente_id' = h::text) = 2;
 end $$;
 -- Quien mira no cambia lo que se lee.
 select pg_temp.como('f1');
@@ -262,6 +263,6 @@ select pg_temp.como('d1');
 do $$
 declare r jsonb := app.con_su_avance(jsonb_build_array(jsonb_build_object('pendiente_id', pg_temp.k('vecino_vpo'))));
 begin
-  assert r -> 0 -> 'solicitud' = 'null' and r -> 0 -> 'hilo' = 'null', r::text;
+  assert r -> 0 -> 'solicitud' = 'null' and r -> 0 -> 'hilos' = '[]', r::text;
 end $$;
 rollback;

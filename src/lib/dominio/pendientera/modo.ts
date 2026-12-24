@@ -166,6 +166,9 @@ export function pantallaDelModo(e: EntradaModo): PantallaModo {
     if (toma)
       return toma.persona.id === yo ? { por: "mia" } : { por: "otro", persona: toma.persona };
     if (t.pendiente && pelotaDe(t.pendiente).de !== "nosotros") return { por: "pelota" };
+    // La VPO/VPA en espera de sus estudios (Ángel, 24 dic): lo que toca hacer son ellos, cada uno su
+    // tarea; ella vuelve a proponerse en cuanto toque pedirla, revalorarla o decidir.
+    if (t.pendiente?.hilo?.madre && t.pendiente.hilo.fase === "espera") return { por: "pelota" };
     if (masTardeMio.has(t.id)) return { por: "mas_tarde" };
     if (noPudeYo.has(t.id)) return { por: "no_pude" };
     if (t.paciente.fuera && t.lugar === "recorrido") return { por: "fuera_unidad" };
