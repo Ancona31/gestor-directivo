@@ -51,7 +51,7 @@ test("solicitud externa: se pierde la respuesta y enviar otra vez no duplica (co
     mimeType: "application/pdf",
     buffer: PDF,
   });
-  const perdida = await perderLaSiguienteRespuesta(page);
+  const perdida = await perderLaSiguienteRespuesta(page, "p_protocolo");
   const enviar = page.locator("[data-enviar]");
   await enviar.click();
   await perdida.ocurrio;
@@ -92,7 +92,7 @@ test("solicitud externa: tras recargar dice si el envío anterior quedó, sin gu
   page,
 }) => {
   const j = await solicitar(page, "1234567892", "Paciente Prueba Señal Tres");
-  const perdida = await perderLaSiguienteRespuesta(page);
+  const perdida = await perderLaSiguienteRespuesta(page, "p_protocolo");
   await page.locator("[data-enviar]").click();
   await perdida.ocurrio;
   await expect(formulario(page).getByRole("alert")).toContainText("No sabemos si se envió");
@@ -132,18 +132,23 @@ test("solicitud externa: si cambia de paciente tras perder la respuesta, no se c
   page,
 }) => {
   const j = await solicitar(page, "1234567894", "Paciente Prueba Señal Cinco");
-  const perdida = await perderLaSiguienteRespuesta(page);
+  const pdf = (name: string) => ({ name, mimeType: "application/pdf", buffer: PDF });
+  await elegirCon(page.locator('[data-subir="laboratorios"]'), "pdf", pdf("de-cinco.pdf"));
+  const perdida = await perderLaSiguienteRespuesta(page, "p_protocolo");
   await page.locator("[data-enviar]").click();
   await perdida.ocurrio;
   await expect(formulario(page).getByRole("alert")).toContainText("No sabemos si se envió");
   await page.locator('[data-campo="nss"]').fill("1234567895");
   await page.locator('[data-campo="nombre"]').fill("Paciente Prueba Señal Seis");
+  await elegirCon(page.locator('[data-subir="vpo"]'), "pdf", pdf("de-seis.pdf"));
   await page.locator("[data-enviar]").click();
   // El de antes sí había quedado: se dice, y el nuevo no se da por enviado.
   await expect(formulario(page).getByRole("alert")).toContainText(
     "Paciente Prueba Señal Cinco ya estaba en la cola",
   );
   await expect(page.locator("[data-solicitud-enviada]")).toHaveCount(0);
+  // Los archivos del anterior no se van con el nuevo; los que ya eligió para este, sí.
+  await expect(page.locator("[data-archivo]")).toHaveText([/de-seis\.pdf/]);
   expect(cuantas(j)).toBe("1");
   await page.locator("[data-enviar]").click();
   await expect(page.locator("[data-solicitud-enviada]")).toContainText(
@@ -151,6 +156,12 @@ test("solicitud externa: si cambia de paciente tras perder la respuesta, no se c
     { timeout: 30_000 },
   );
   expect(cuantas(j)).toBe("2");
+  expect(
+    psql(`select string_agg(p.nss || ':' || a.recurso_tipo, ',') from public.archivos a
+            join public.solicitudes_externa s on s.id = a.recurso_id
+            join public.cirugias c on c.id = s.cirugia_id join public.pacientes p on p.id = c.paciente_id
+           where a.servicio_id = '${j.servicioId}'`),
+  ).toBe("1234567895:solicitud_externa_vpo");
 });
 
 test("«Mis solicitudes»: renovar un estudio con la respuesta perdida conserva la hoja y la fecha", async ({
@@ -186,7 +197,7 @@ test("«Mis solicitudes»: renovar un estudio con la respuesta perdida conserva 
   await renovar.getByRole("button", { name: "Ayer" }).click();
   const guardar = renovar.locator("[data-guardar-estudio]");
   await expect(guardar).toBeVisible();
-  const perdida = await perderLaSiguienteRespuesta(page);
+  const perdida = await perderLaSiguienteRespuesta(page, "laboratorios");
   await guardar.click();
   await perdida.ocurrio;
   await expect(renovar.getByRole("alert")).toContainText("No sabemos si se guardó");
@@ -211,7 +222,7 @@ test("festivos: respuesta perdida y sin red no tumban la pantalla ni borran lo e
   await expect(nuevo).toBeVisible();
   await nuevo.getByLabel("Fecha del festivo").fill("2027-01-06");
   await nuevo.getByLabel("Nombre del festivo").fill("Fumigación de prueba");
-  const perdida = await perderLaSiguienteRespuesta(page);
+  const perdida = await perderLaSiguienteRespuesta(page, "Fumigación de prueba");
   await nuevo.getByRole("button", { name: "Agregar festivo" }).click();
   await perdida.ocurrio;
   await expect(page.getByText("No sabemos si se guardó").first()).toBeVisible();

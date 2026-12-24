@@ -23,9 +23,11 @@ import {
   irALaPrimeraFalta,
 } from "@/componentes/quirofano/formulario/BarraFormulario";
 import { BuscadorProcedimiento } from "@/componentes/quirofano/BuscadorProcedimiento";
+import { buscarDiagnosticoCie, buscarOperacionCie } from "@/componentes/quirofano/fuente-cie";
 import { PildoraIncapacidad } from "@/componentes/quirofano/Piezas";
 import "@/componentes/quirofano/quirofano.css";
 import { validarAgregado } from "@/lib/dominio/agregado";
+import { conTope } from "@/lib/dominio/con-tope";
 import { errorComplementoDe } from "@/lib/dominio/quirofano/cie";
 import { fechaDiaMes } from "@/lib/dominio/quirofano/dia";
 import { limpiarNssCaptura, pistaNssQuirofano } from "@/lib/dominio/quirofano/nss";
@@ -47,6 +49,7 @@ import {
   formularioVacio,
   ladoDistinto,
   pideLado,
+  type CargaSolicitud,
   type FormularioExterna,
   type Ruta,
 } from "@/lib/dominio/quirofano/solicitud-externa";
@@ -60,13 +63,12 @@ import {
 import { TITULO_RECORTE, modoDeRecorteQuirofano } from "@/lib/dominio/quirofano/recorte-fotos";
 import { NO_SE_PUDO } from "@/lib/datos/quirofano/solicitud-externa-operaciones";
 import {
-  buscarDiagnosticoExterna,
-  buscarOperacionExterna,
   comprobarEnvioExterna,
   enviarSolicitudExterna,
 } from "@/lib/servidor/quirofano/solicitud-externa";
 import {
   archivoRecortado,
+  elegido,
   esArchivoAdmitido,
   subirArchivoDePunto,
   type ArchivoElegido,
@@ -83,6 +85,8 @@ import { olvidarEnvio, recordarEnvio } from "./envio-pendiente";
 import { PuntoTelefono } from "./PuntoTelefono";
 
 type Archivos = Record<PuntoProtocolo, ArchivoElegido[]>;
+/** Cuántos archivos se suben a la vez al enviar. */
+const SUBIDAS_A_LA_VEZ = 3;
 const SIN_ARCHIVOS = (): Archivos => ({ laboratorios: [], vpo: [], vpa: [] });
 
 /**
@@ -97,6 +101,12 @@ interface PorRecortar {
 
 function soltarVistas(a: Archivos) {
   for (const k of PUNTOS_PROTOCOLO) for (const x of a[k]) if (x.vista) URL.revokeObjectURL(x.vista);
+}
+
+/** ¿La carga de ahora es de otro paciente que la del envío en duda? */
+function esOtroPaciente(antes: string, ahora: CargaSolicitud): boolean {
+  const p = (JSON.parse(antes) as CargaSolicitud).p_paciente;
+  return p.nss !== ahora.p_paciente.nss || p.agregado !== ahora.p_paciente.agregado;
 }
 
 const PUNTO_MESES: Record<PuntoProtocolo, string> = {
@@ -161,6 +171,8 @@ export function FormularioSolicitud({
   const clave = useRef<string>("");
   /** Lo que se mandó con esa clave cuando no se supo si quedó; null: no hay envío en duda. */
   const enDuda = useRef<string | null>(null);
+  /** Los archivos que iban en ese envío: son de aquel paciente. */
+  const archivosEnDuda = useRef<readonly ArchivoElegido[]>([]);
   // El material se arma aquí y se pide ya creada la cirugía; mientras, solo se guarda su nombre.
   const [pedido, setPedido] = useState<PedidoBorrador | null>(null);
   const [pidiendo, setPidiendo] = useState(false);
@@ -195,6 +207,7 @@ export function FormularioSolicitud({
     setPedido(null);
     clave.current = "";
     enDuda.current = null;
+    archivosEnDuda.current = [];
     claveMaterial.current = "";
     alIrA(0);
   }
@@ -230,6 +243,19 @@ export function FormularioSolicitud({
     return r.ok ? { cirugiaId: r.valor.cirugiaId } : { error: r.error };
   }
 
+  /** Quita esos archivos de la lista (con su PDF y su vista). Dice si quedaba alguno. */
+  function descartarArchivos(viejos: readonly ArchivoElegido[]): boolean {
+    const quedaban = PUNTOS_PROTOCOLO.some((k) => archivos[k].some((a) => viejos.includes(a)));
+    if (!quedaban) return false;
+    const separar = (son: boolean) =>
+      Object.fromEntries(
+        PUNTOS_PROTOCOLO.map((k) => [k, archivos[k].filter((a) => viejos.includes(a) === son)]),
+      ) as Archivos;
+    soltarVistas(separar(true));
+    setArchivos(separar(false));
+    return true;
+  }
+
   /** Libera el botón y deja a la vista por qué; lo escrito se queda como está. */
   function noSeEnvio(e: NonNullable<typeof errorServidor>) {
     setEnviando(null);
@@ -259,14 +285,22 @@ export function FormularioSolicitud({
         siFallaLaAccion(() => ({ ok: false as const, error: SIN_CONEXION().error })),
       );
       if (!c.ok) return noSeEnvio({ error: c.error });
+      const quitados =
+        esOtroPaciente(enDuda.current, carga) && descartarArchivos(archivosEnDuda.current);
       if (c.valor.estado === "quedo") {
         olvidarEnvio(clave.current);
         clave.current = "";
         enDuda.current = null;
         return noSeEnvio({
           error: `${c.valor.paciente} ya estaba en la cola: el primer envío sí quedó.`,
-          detalle:
-            "Quedó como lo mandaste esa vez; lo que cambiaste después no se envió. Revísalo en «Mis solicitudes». Si esta es de otro paciente, toca «Enviar» otra vez.",
+          detalle: `Quedó como lo mandaste esa vez; lo que cambiaste después no se envió. Revísalo en «Mis solicitudes». Si esta es de otro paciente, ${quitados ? "elige sus archivos (quitamos los del anterior) y " : ""}toca «Enviar» otra vez.`,
+        });
+      }
+      if (quitados) {
+        enDuda.current = null;
+        return noSeEnvio({
+          error: "Cambiaste de paciente: quitamos los archivos del anterior.",
+          detalle: "Elige los de este, si los tienes, y toca «Enviar» otra vez.",
         });
       }
     }
@@ -275,6 +309,7 @@ export function FormularioSolicitud({
     const r = await enviarSolicitudExterna(carga, clave.current).catch(siFallaLaAccion(() => null));
     if (!r || (!r.ok && r.error === NO_SE_PUDO)) {
       enDuda.current = firma;
+      archivosEnDuda.current = PUNTOS_PROTOCOLO.flatMap((k) => archivos[k]);
       return noSeEnvio(SIN_SABER);
     }
     if (!r.ok) {
@@ -283,12 +318,13 @@ export function FormularioSolicitud({
     }
     const material = await pedirElMaterial(r.valor.solicitudId);
     setEnviando("subiendo");
-    const sinSubir: string[] = [];
-    for (const k of PUNTOS_PROTOCOLO)
-      for (const a of archivos[k]) {
-        const e = await subirArchivoDePunto(r.valor.solicitudId, k, a.archivo);
-        if (e) sinSubir.push(`${a.nombre} (${PUNTO_MESES[k]}): ${e}`);
-      }
+    const porSubir = PUNTOS_PROTOCOLO.flatMap((k) => archivos[k].map((a) => ({ k, a })));
+    const errores = await conTope(porSubir, SUBIDAS_A_LA_VEZ, ({ k, a }) =>
+      subirArchivoDePunto(r.valor.solicitudId, k, a.pdf),
+    );
+    const sinSubir = porSubir.flatMap(({ k, a }, i) =>
+      errores[i] ? [`${a.nombre} (${PUNTO_MESES[k]}): ${errores[i]}`] : [],
+    );
     olvidarEnvio(clave.current);
     setEnviando(null);
     setEnviada({
@@ -481,7 +517,7 @@ export function FormularioSolicitud({
           <div className="esquina-continua flex flex-col gap-5 rounded-grupo bg-superficie p-4">
             <BuscadorCie
               catalogo="cie10"
-              buscar={buscarDiagnosticoExterna}
+              buscar={buscarDiagnosticoCie}
               codigo={f.diagnostico.codigo}
               texto={f.diagnostico.texto}
               maxTexto={300}
@@ -522,7 +558,7 @@ export function FormularioSolicitud({
             ) : null}
             <BuscadorProcedimiento
               precargarComplemento={false}
-              buscar={buscarOperacionExterna}
+              buscar={buscarOperacionCie}
               codigo={f.operacion.codigo}
               texto={f.operacion.texto}
               error={
@@ -821,10 +857,11 @@ export function FormularioSolicitud({
                   const caben = admitidos.slice(0, Math.max(0, libres));
                   const pdfs = caben.filter((x) => x.type === "application/pdf");
                   const fotos = caben.filter((x) => x.type !== "application/pdf");
-                  if (pdfs.length)
+                  const nuevos = pdfs.map((x) => elegido(x.name, x));
+                  if (nuevos.length)
                     setArchivos((a) => ({
                       ...a,
-                      [k]: [...a[k], ...pdfs.map((archivo) => ({ nombre: archivo.name, archivo }))],
+                      [k]: [...a[k], ...nuevos],
                     }));
                   if (fotos.length)
                     setCola((c) => [
@@ -863,19 +900,17 @@ export function FormularioSolicitud({
               const p = cola[0];
               setCola((c) => c.slice(1));
               if (!p) return;
-              const elegido: ArchivoElegido = {
-                nombre: p.original.name,
-                archivo: archivoRecortado(recortada, p.original.name),
+              const nueva = elegido(p.original.name, archivoRecortado(recortada, p.original.name), {
                 original: p.original,
                 vista: URL.createObjectURL(recortada),
-              };
+              });
               setArchivos((a) => {
                 const lista = [...a[p.punto]];
                 if (p.indice !== null && lista[p.indice]) {
                   const vieja = lista[p.indice].vista;
                   if (vieja) URL.revokeObjectURL(vieja);
-                  lista[p.indice] = elegido;
-                } else lista.push(elegido);
+                  lista[p.indice] = nueva;
+                } else lista.push(nueva);
                 return { ...a, [p.punto]: lista.slice(0, ARCHIVOS_POR_PUNTO) };
               });
             }}
