@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
+import { NO_SE_PUDO_COMPROBAR } from "@/lib/acceso/sin-comprobar";
+import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { TOKEN_ENLACE } from "@/lib/dominio/quirofano/acta-colegiada";
 
 const llamada = vi.fn();
@@ -9,7 +11,7 @@ vi.mock("./cliente", () => ({
   },
 }));
 
-const { hashDeToken, leerProgramacionPublica, tokenDeEnlace, urlDeEnlace } =
+const { enlaceDelModerador, hashDeToken, leerProgramacionPublica, tokenDeEnlace, urlDeEnlace } =
   await import("./enlace-colegiada");
 
 describe("enlace público de la colegiada (E4C)", () => {
@@ -29,5 +31,52 @@ describe("enlace público de la colegiada (E4C)", () => {
     for (const t of ["", "corto", `${"a".repeat(42)}/`, "a".repeat(44), "../../etc"])
       expect(await leerProgramacionPublica(t, "198.51.100.7")).toEqual({ estado: "no_disponible" });
     expect(llamada).not.toHaveBeenCalled();
+  });
+});
+
+describe("el enlace del moderador: primero se comprueba quién es", () => {
+  const CICLO = "33333333-3333-4333-8333-333333333333";
+  const fila = {
+    ciclo_id: CICLO,
+    cerrada: true,
+    caducado: false,
+    caduca_en: "2026-12-31",
+    envio_automatico: false,
+    destinatarios: 2,
+    enlace: null,
+  };
+  function clienteDe(modera: boolean | "falla") {
+    const rpc = vi.fn(async (nombre: string) => {
+      if (nombre !== "es_moderador") return { data: fila, error: null };
+      return modera === "falla"
+        ? { data: null, error: { message: "sin respuesta", code: "" } }
+        : { data: modera, error: null };
+    });
+    const claims = { sub: CICLO, session_id: CICLO, is_anonymous: false };
+    const cliente = {
+      auth: { getClaims: async () => ({ data: { claims }, error: null }) },
+      schema: () => ({ rpc }),
+    } as unknown as ClienteSupabase;
+    return { cliente, hechas: () => rpc.mock.calls.map(([n]) => n) };
+  }
+  const leer = (c: ClienteSupabase) => enlaceDelModerador(c, CICLO, "leer", "https://ejemplo.mx");
+
+  it("modera: lee el enlace", async () => {
+    const c = clienteDe(true);
+    expect(await leer(c.cliente)).toMatchObject({ ok: true, enlace: { cicloId: CICLO } });
+    expect(c.hechas()).toHaveLength(2);
+  });
+
+  it("no modera: se le dice que no puede y no se lee nada", async () => {
+    const c = clienteDe(false);
+    expect(await leer(c.cliente)).toMatchObject({ ok: false, codigo: "sin_permiso" });
+    expect(c.hechas()).toEqual(["es_moderador"]);
+  });
+
+  it("no se pudo comprobar: se dice eso, no «sin permiso», y tampoco se lee nada", async () => {
+    vi.spyOn(console, "error").mockImplementationOnce(() => undefined);
+    const c = clienteDe("falla");
+    expect(await leer(c.cliente)).toEqual(NO_SE_PUDO_COMPROBAR);
+    expect(c.hechas()).toEqual(["es_moderador"]);
   });
 });

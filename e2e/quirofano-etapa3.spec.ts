@@ -490,6 +490,9 @@ test.describe("«Mi servicio» con todo lo de la etapa 3, sin choques", () => {
     });
     expect(eUrg).toBeNull();
 
+    // La que quedó sin cierre crea un pendiente prioritario (la tarea pasa cada 15 min: aquí, ya).
+    psql("select app.quirofano_pendientes_sin_cierre_todos()");
+
     const anchos = [1440, 1280, 820, 390, 320];
     async function revisar(rol: string, bloques: string[]) {
       await page.goto(`/quirofano?vista=dia&fecha=${e.hoy}`);
@@ -578,6 +581,11 @@ test.describe("«Mi servicio» con todo lo de la etapa 3, sin choques", () => {
     ]);
     await expect(page.locator("[data-sin-cierre]")).toHaveCount(0);
     await entrarComo(page, e.j, e.j.residente);
+    // Ese prioritario se le avisa encima de la pantalla hasta que lo ve.
+    const prioritario = page.getByRole("dialog", { name: /prioritario/ });
+    await expect(prioritario).toContainText(`Paciente Prueba Olvido ${suf}`, { timeout: 15_000 });
+    await prioritario.getByRole("button", { name: "Enterado" }).click();
+    await expect(page.locator("dialog[open]")).toHaveCount(0);
     await revisar("residente", [
       "[data-boton-urgencias]",
       "[data-ms-dia-cab], [data-banda-del-dia]",

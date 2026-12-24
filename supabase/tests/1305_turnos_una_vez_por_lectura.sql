@@ -175,23 +175,21 @@ begin
                           from jsonb_array_elements(l) with ordinality z (y, o)), tipo || ': el orden de los turnos';
   return jsonb_array_length(l);
 end $$;
--- Lo libre de cada día del mes (de Mi servicio y de la mesa), contra app.mesa_horas turno por turno.
-create or replace function pg_temp.mes_igual(tipo text, mes date) returns void
+-- Lo libre de cada día del mes de Mi servicio, contra app.mesa_horas turno por turno. (El Mes de la mesa se compara
+-- con su semana en la prueba de prestar cualquier espacio.)
+create or replace function pg_temp.mes_igual(mes date) returns void
 language plpgsql security definer as $$
 declare
-  s jsonb := case tipo when 'ms' then app.ms_sesion_json() else app.mesa_sesion_json() end;
+  s jsonb := app.ms_sesion_json();
   x jsonb;
   n integer;
 begin
-  for x in select y from jsonb_array_elements(case tipo when 'ms' then app.ms_mes(mes) else app.mesa_mes(mes) end) y loop
+  for x in select y from jsonb_array_elements(app.ms_mes(mes)) y loop
     select coalesce(sum((app.mesa_horas((s ->> 'unidad')::uuid, t.sala_id, t.fecha, t.turno, null) ->> 'libres')::integer), 0) into n
       from app.tramos_de_la_unidad((s ->> 'unidad')::uuid, (x ->> 'fecha')::date, (x ->> 'fecha')::date) t
      where t.asignacion in ('servicio', 'colegiada')
-       and (tipo = 'mesa' or app.sala_propia_de((s ->> 'unidad')::uuid, t.sala_id) = (s ->> 'sh')::uuid);
-    -- La mesa cuenta como libre entero el turno que solo tiene lo prestado sin tomar (así desde siempre): esos días no.
-    continue when tipo = 'mesa' and exists (select from public.mesa_prestamos k where k.unidad_id = (s ->> 'unidad')::uuid
-                                              and k.fecha = (x ->> 'fecha')::date and k.recuperado_en is null);
-    assert (x ->> 'libres')::integer = n, format('%s %s: mes %s, turnos %s', tipo, x ->> 'fecha', x ->> 'libres', n);
+       and app.sala_propia_de((s ->> 'unidad')::uuid, t.sala_id) = (s ->> 'sh')::uuid;
+    assert (x ->> 'libres')::integer = n, format('%s: mes %s, turnos %s', x ->> 'fecha', x ->> 'libres', n);
   end loop;
 end $$;
 create or replace function pg_temp.turno_de(l jsonb, sala text, fecha date, turno text) returns jsonb
@@ -210,7 +208,7 @@ begin
     assert has_function_privilege('authenticated', f, 'EXECUTE') and not has_function_privilege('anon', f, 'EXECUTE'), f;
   end loop;
   foreach f in array array[
-    'app.mesa_config_turnos(uuid, uuid[])', 'app.mesa_turnos_de(uuid, date, date, uuid[])',
+    'app.mesa_config_turnos(uuid, uuid[])', 'app.mesa_turnos_de(uuid, date, date, uuid[], boolean)',
     'app.mesa_horas_con(uuid, uuid, date, public.turno_quirurgico, jsonb, jsonb, integer, integer)',
     'app.mesa_abierto_con(uuid, public.salas, date, public.turno_quirurgico, public.asignacion_tramo, uuid, text)',
     'app.mesa_turno_json_1155_con(jsonb, uuid, date, public.turno_quirurgico, jsonb, jsonb, boolean)',
@@ -242,8 +240,8 @@ begin
   assert pg_temp.semana_igual('ms', pg_temp.d('L1')) = 126;
   assert pg_temp.semana_igual('ms', pg_temp.d('L1') + 7) = 126;
   assert pg_temp.semana_igual('ms', pg_temp.d('L1') + 28) = 126, 'una semana vacía';
-  perform pg_temp.mes_igual('ms', pg_temp.d('A'));
-  perform pg_temp.mes_igual('ms', pg_temp.d('C'));
+  perform pg_temp.mes_igual(pg_temp.d('A'));
+  perform pg_temp.mes_igual(pg_temp.d('C'));
   -- El horario es el de cada sala y jornada; el lleno, el cerrado y lo ofrecido, los suyos.
   w := app.ms_semana(pg_temp.d('L1'));
   assert pg_temp.turno_de(w, 's1', pg_temp.d('A'), 'matutino') -> 'horario' ->> 'L' = '450', w::text;
@@ -267,11 +265,9 @@ begin
   perform pg_temp.cuenta(pg_temp.u('f1'));
   assert pg_temp.semana_igual('mesa', pg_temp.d('L1')) = 147;
   assert pg_temp.semana_igual('mesa', pg_temp.d('L1') + 7) = 147;
-  perform pg_temp.mes_igual('mesa', pg_temp.d('A'));
-  perform pg_temp.mes_igual('mesa', pg_temp.d('C'));
   -- Ortopedia no tiene salas propias: su semana sale vacía.
   assert pg_temp.semana_igual('ms', pg_temp.d('L1')) = 0;
-  perform pg_temp.mes_igual('ms', pg_temp.d('A'));
+  perform pg_temp.mes_igual(pg_temp.d('A'));
   perform pg_temp.como(pg_temp.u('da'));
   assert pg_temp.semana_igual('mesa', pg_temp.d('L1')) = 147;
   perform pg_temp.como(pg_temp.u('d6'));
@@ -302,8 +298,7 @@ begin
   perform pg_temp.cuenta(pg_temp.u('f2'));
   assert pg_temp.semana_igual('ms', pg_temp.d('L1')) = 21;
   assert pg_temp.semana_igual('mesa', pg_temp.d('L1')) = 21;
-  perform pg_temp.mes_igual('ms', pg_temp.d('A'));
-  perform pg_temp.mes_igual('mesa', pg_temp.d('A'));
+  perform pg_temp.mes_igual(pg_temp.d('A'));
   w := app.ms_semana(pg_temp.d('L1'));
   assert jsonb_array_length(pg_temp.turno_de(w, 'sb', pg_temp.d('A'), 'matutino') -> 'espacios') = 3
      and pg_temp.turno_de(w, 'sb', pg_temp.d('A'), 'matutino') -> 'horario' ->> 'L' = '330', w::text;

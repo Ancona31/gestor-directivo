@@ -56,7 +56,8 @@ export interface PropsInteraccion {
   /** `cirugiaId` de las cerradas a las que les falta el material usado. */
   faltaUsado: ReadonlySet<string>;
   alTocarChip: (c: CirugiaMs) => void;
-  alTocarLibre: (t: TurnoMs, espacio: number, extra: boolean) => void;
+  /** `juntos`: los espacios de un «+» que reúne varios seguidos (calendario de teléfono). */
+  alTocarLibre: (t: TurnoMs, espacio: number, extra: boolean, juntos?: number[]) => void;
   alTocarPrestado: (t: TurnoMs, espacio: number) => void;
 }
 
@@ -181,9 +182,7 @@ export function ChipTel({
       data-ms-soltar={movible && clave ? `orden|${clave}|${c.programacionId}` : undefined}
       data-moviendo={p.moviendo === c.programacionId || undefined}
       aria-label={etiquetaChip(c, cambio, material?.texto)}
-      onClick={() => {
-        if (!c.guardando) p.alTocarChip(c);
-      }}
+      onClick={() => p.alTocarChip(c)}
     >
       {tam === "dia" ? (
         <>

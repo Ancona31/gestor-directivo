@@ -248,8 +248,11 @@ begin
   assert (t ->> 'turnoCompleto')::boolean and (t ->> 'quedanMin')::int = 0 and jsonb_array_length(t -> 'espacios') = 1, t::text;
   assert not (pg_temp.prog(pg_temp.k('q15'))).turno_completo;
   d := (select x from jsonb_array_elements(app.mesa_mes(pg_temp.d('B'))) x where x ->> 'fecha' = pg_temp.d('B')::text);
-  -- Cuenta los dos espacios de su turno, y sus libres son los de la semana.
+  -- Cuenta los dos espacios de su turno, y sus libres son los que la semana reparte (S3, la de la colegiada; en las
+  -- salas propias nadie prestó ni ofreció).
   assert (d -> 'porServicio' ->> pg_temp.sh('a1', 'CG')::text)::int = 2, d::text;
+  s := jsonb_build_object('turnos', (select jsonb_agg(x) from jsonb_array_elements(s -> 'turnos') x
+                                      where jsonb_typeof(x -> 'propiaDe') = 'null'));
   assert (d ->> 'libres')::int = pg_temp.vacios(s, pg_temp.d('B')), d::text;
 end $$;
 

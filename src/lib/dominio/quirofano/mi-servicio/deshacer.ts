@@ -32,6 +32,7 @@ export type PasoDeshacer =
       salaId: string;
       fecha: string;
       turno: Turno;
+      espacio: number;
       completo: boolean;
     }
   | {
@@ -40,6 +41,7 @@ export type PasoDeshacer =
       salaId: string;
       fecha: string;
       turno: Turno;
+      espacio: number;
       completo: boolean;
     };
 
@@ -50,7 +52,14 @@ export type OperacionMs =
   | { op: "mover"; programacionId: string; lugar: LugarMs }
   | { op: "ordenarTurno"; salaId: string; fecha: string; turno: Turno; orden: string[] }
   | { op: "recuperar"; prestamoId: string }
-  | { op: "prestar"; salaId: string; fecha: string; turno: Turno; completo: boolean };
+  | {
+      op: "prestar";
+      salaId: string;
+      fecha: string;
+      turno: Turno;
+      espacio: number;
+      completo: boolean;
+    };
 
 export function inverso(paso: PasoDeshacer): OperacionMs {
   switch (paso.tipo) {
@@ -76,6 +85,7 @@ export function inverso(paso: PasoDeshacer): OperacionMs {
         salaId: paso.salaId,
         fecha: paso.fecha,
         turno: paso.turno,
+        espacio: paso.espacio,
         completo: paso.completo,
       };
   }

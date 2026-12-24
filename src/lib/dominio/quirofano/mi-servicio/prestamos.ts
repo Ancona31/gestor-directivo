@@ -1,6 +1,7 @@
 /**
- * Préstamos por espacios (§7). Espejo de `app.fn_ms_prestar` (1203):
- *   espacio: el ÚLTIMO espacio base libre (N, o N-1…); reserva el tiempo de sala y debe caber.
+ * Préstamos por espacios (§7). Espejo de `app.fn_ms_prestar`:
+ *   espacio: el que se tocó, cualquiera de los base (1…N) mientras esté libre; reserva el tiempo de sala
+ *   y debe caber.
  *   turno completo: solo con el turno vacío (sin programaciones ni préstamos).
  *   No se presta ni recupera con la junta abierta (en sesión o congelada).
  */
@@ -13,20 +14,11 @@ import type { PrestamoMs, TurnoMs } from "./tipos";
 
 const ocupado = (e: TurnoMs["espacios"][number]) => !!(e.cirugia || e.prestamo || e.bloqueo);
 
-export function espacioParaPrestar(turno: TurnoMs, n: number): number | null {
-  if (turno.turnoCompleto) return null;
-  for (let e = n; e >= 1; e--) {
-    const x = turno.espacios.find((y) => y.espacio === e);
-    if (!x || !ocupado(x)) return e;
-  }
-  return null;
-}
-
-/** null si se puede; si no, el motivo en llano. */
+/** Prestar ese espacio (o el turno completo): null si se puede; si no, el motivo en llano. */
 export function puedePrestar(
   turno: TurnoMs,
   fase: FaseMesa,
-  completo: boolean,
+  que: number | "completo",
   reglas?: { espaciosPorTurno: number; tiempoSalaMin: number },
   hoy?: string,
 ): string | null {
@@ -35,15 +27,16 @@ export function puedePrestar(
   if (hoy && turno.fecha < hoy) return "Día pasado";
   if (!turno.abierto) return turno.cerrado ? "Sala cerrada ese día" : "Sin turno";
   const n = reglas?.espaciosPorTurno ?? 2;
-  if (completo) return turno.espacios.some(ocupado) ? "Solo con el turno vacío" : null;
-  const e = espacioParaPrestar(turno, n);
-  if (e === null) return "No queda un espacio libre para prestar";
+  if (que === "completo") return turno.espacios.some(ocupado) ? "Solo con el turno vacío" : null;
+  if (que < 1 || que > n) return "Solo se prestan los espacios del turno";
+  const e = turno.espacios.find((x) => x.espacio === que);
+  if (turno.turnoCompleto || (e && ocupado(e))) return "Ese espacio ya está ocupado";
   if (reglas) {
     const r = cabe(
       turno.horario,
       filasMs(turno, reglas.tiempoSalaMin),
       n,
-      { espacio: e },
+      { espacio: que },
       reglas.tiempoSalaMin,
     );
     if (!r.cabe) return `No cabe: terminaría a las ${hhmm(r.terminaMin - 1)}`;
@@ -100,18 +93,22 @@ export function textoPrestamo(p: Pick<PrestamoMs, "tomado">): string {
   return `Prestado a ${p.tomado.abreviatura || "otro servicio"}`;
 }
 
+/** Lo que se manda a prestar: un espacio, o el turno completo (que usa el 1). */
+export const loPrestado = (que: number | "completo"): { espacio: number; completo: boolean } =>
+  que === "completo" ? { espacio: 1, completo: true } : { espacio: que, completo: false };
+
 /** El paso de «Deshacer» de un préstamo recién hecho (prestar → recuperar). */
 export function pasoPrestar(
   lugar: { salaId: string; fecha: string; turno: Turno },
-  completo: boolean,
+  que: number | "completo",
   prestamoId: string,
 ): PasoDeshacer {
-  return { tipo: "prestar", prestamoId, ...lugar, completo };
+  return { tipo: "prestar", prestamoId, ...lugar, ...loPrestado(que) };
 }
 
-/** El paso de «Deshacer» de un préstamo recuperado (recuperar → prestar de nuevo). */
+/** El paso de «Deshacer» de un préstamo recuperado (recuperar → prestar de nuevo ese mismo espacio). */
 export function pasoRecuperar(
-  p: Pick<PrestamoMs, "id" | "salaId" | "fecha" | "turno" | "turnoCompleto">,
+  p: Pick<PrestamoMs, "id" | "salaId" | "fecha" | "turno" | "espacio" | "turnoCompleto">,
 ): PasoDeshacer {
   return {
     tipo: "recuperar",
@@ -119,6 +116,7 @@ export function pasoRecuperar(
     salaId: p.salaId,
     fecha: p.fecha,
     turno: p.turno,
+    espacio: p.espacio,
     completo: p.turnoCompleto,
   };
 }

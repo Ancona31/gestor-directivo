@@ -44,16 +44,3 @@ export async function comprobarCodigosParaModerador(
     throw e;
   }
 }
-
-/**
- * Como `comprobarCodigosParaModerador`, para quien aún no distingue «no se pudo leer» de «no modera»
- * (null).
- */
-export async function codigosParaModerador(
-  cliente: ClienteSupabase,
-  tipo: TipoCodigo,
-  cuantos = 1,
-): Promise<CodigoGenerado[] | null | typeof SIN_CLAVE> {
-  const codigos = await comprobarCodigosParaModerador(cliente, tipo, cuantos);
-  return codigos === SIN_COMPROBAR ? null : codigos;
-}

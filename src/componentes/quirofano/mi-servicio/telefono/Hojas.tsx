@@ -412,6 +412,8 @@ export interface LugarElegir {
   turno: TurnoMs;
   espacio: number;
   extra: boolean;
+  /** Los espacios que reúne el «+» tocado (si son varios, cada uno se presta con su botón). */
+  juntos?: number[];
 }
 
 export function HojaElegir({
@@ -451,7 +453,11 @@ export function HojaElegir({
       detentes={["completa"]}
       tituloLargo
       tamano="mediano"
-      acciones={t && lugar ? <HojaPrestar turno={t} espacio={lugar.espacio} compacta /> : undefined}
+      acciones={
+        t && lugar ? (
+          <HojaPrestar turno={t} espacio={lugar.espacio} juntos={lugar.juntos} compacta />
+        ) : undefined
+      }
     >
       {t && lugar ? (
         <div

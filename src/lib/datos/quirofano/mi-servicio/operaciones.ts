@@ -370,16 +370,25 @@ const prestamoHecho = (data: unknown): PrestamoHecho => {
   };
 };
 
-/** Prestar a la mesa el último espacio base libre (o el turno completo vacío). */
+/** Prestar a la mesa ese espacio (o el turno completo vacío). */
 export async function prestar(
   cliente: ClienteSupabase,
-  d: { salaId: string; fecha: string; turno: Turno; completo?: boolean; clave?: string },
+  d: {
+    salaId: string;
+    fecha: string;
+    turno: Turno;
+    /** Sin él (una pantalla abierta con la versión de antes), el último libre. */
+    espacio?: number;
+    completo?: boolean;
+    clave?: string;
+  },
 ): Promise<ResultadoMs<PrestamoHecho>> {
   if (
     !d ||
     !esId(d.salaId) ||
     !esFecha(d.fecha) ||
     !esTurno(d.turno) ||
+    (d.espacio !== undefined && !Number.isInteger(d.espacio)) ||
     (d.clave !== undefined && !esId(d.clave))
   )
     return DATOS;
@@ -389,6 +398,7 @@ export async function prestar(
     p_turno: d.turno,
     p_completo: d.completo === true,
     p_clave: d.clave,
+    p_espacio: d.espacio,
   });
   if (error) return falloMs(error);
   return { ok: true, avisos: [], ...prestamoHecho(data) };

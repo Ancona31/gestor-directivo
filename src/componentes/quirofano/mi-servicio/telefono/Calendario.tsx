@@ -138,9 +138,7 @@ export function tarjetaMs(
       "data-completo": completo ? "" : undefined,
       "data-ms-guardando": c.guardando ? "" : undefined,
     },
-    alTocar: () => {
-      if (!c.guardando) p.alTocarChip(c);
-    },
+    alTocar: () => p.alTocarChip(c),
   };
 }
 
@@ -284,7 +282,13 @@ function celdaMs(
             ? `espacio|${destino.clave}`
             : undefined,
       },
-      alTocar: () => p.alTocarLibre(t, espacio, extra),
+      alTocar: () =>
+        p.alTocarLibre(
+          t,
+          espacio,
+          extra,
+          x.espacios.map((e) => e.espacio),
+        ),
     });
   }
   for (const c of t.noRealizadas) piezas.push(tarjetaMs(c, p, { corto }));

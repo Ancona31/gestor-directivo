@@ -93,6 +93,7 @@ import {
   conComprobacion,
   NO_QUEDO,
   REVISANDO,
+  SE_GUARDA,
   seQueda,
   SIN_SABER,
   sinRespuesta,
@@ -480,6 +481,7 @@ export function MiServicioTelefono({
               salaId: op.salaId,
               fecha: op.fecha,
               turno: op.turno,
+              espacio: op.espacio,
               completo: op.completo,
               clave,
             }).catch(sinRespuesta);
@@ -837,7 +839,7 @@ export function MiServicioTelefono({
     [lectura, tomada, moviendo, durTomada, completoTomada],
   );
 
-  function alTocarLibre(t: TurnoMs, espacio: number, extra: boolean) {
+  function alTocarLibre(t: TurnoMs, espacio: number, extra: boolean, juntos?: number[]) {
     if (!lectura) return;
     const k = claveDestino(t.salaId, t.fecha, t.turno, completoTomada ? 1 : espacio);
     const lugar: LugarMs = {
@@ -862,7 +864,7 @@ export function MiServicioTelefono({
         programarItem(tomada.item, lugar, tomada.duracionMin);
       return;
     }
-    setElegir({ turno: t, espacio, extra });
+    setElegir({ turno: t, espacio, extra, juntos });
   }
 
   function tomar(i: ItemColaMs) {
@@ -1409,6 +1411,11 @@ export function MiServicioTelefono({
         moviendo: moviendo?.c.programacionId ?? null,
         faltaUsado: new Set(datos.avisos.faltaUsado.map((x) => x.cirugiaId)),
         alTocarChip: (c) => {
+          // La que se está guardando aún no tiene ficha; un aviso que se queda no se tapa con esto.
+          if (c.guardando)
+            return setAviso((a) =>
+              a?.fijo ? a : { titulo: SE_GUARDA, tono: "acento", n: (a?.n ?? 0) + 1 },
+            );
           setErrorFicha(null);
           setFichaId(c.programacionId);
         },

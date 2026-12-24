@@ -60,7 +60,9 @@ import {
 } from "./envio-codigos";
 import { crearInstalacionSuplente, entrarComoJefe } from "./jefatura";
 import * as passkeys from "./passkeys";
-import { codigosParaModerador } from "./privilegiado/codigos-colegiada";
+import { comprobarCodigosParaModerador } from "./privilegiado/codigos-colegiada";
+import { enlacePublicoAccion } from "./quirofano/acta-colegiada";
+import { agregarPersonasAccion } from "./quirofano/personas-colegiada";
 import { prehashEnPiso, prehashPropio } from "./privilegiado/pimienta";
 import { sellarCodigo } from "./privilegiado/sello-codigo";
 
@@ -149,6 +151,18 @@ const casos: [string, "anonima" | "cuenta", () => Promise<unknown>, RegExp][] = 
     "cuenta",
     () => darCodigoPinColegiada(ID),
     /sesión de moderador terminó/,
+  ],
+  [
+    "colegiada: agregar personas",
+    "cuenta",
+    () => agregarPersonasAccion([{ nombre: "Ana Ruiz", cargo: null, servicioHospitalId: ID }]),
+    /Solo el moderador de la colegiada/,
+  ],
+  [
+    "colegiada: enlace público",
+    "cuenta",
+    () => enlacePublicoAccion(ID, "crear"),
+    /Solo el moderador de la colegiada/,
   ],
   ["mandar un código", "cuenta", () => mandarCodigoAlta(ID, false), /Tu sesión terminó/],
   ["entregar los que faltan", "cuenta", () => entregarCodigosFaltantes(false), /Tu sesión terminó/],
@@ -356,7 +370,9 @@ describe("lecturas de Acceso", () => {
     expect(await pasoPendiente(falla)).toBeNull();
   });
 
-  it("quien aún no distingue recibe null, nunca un código", async () => {
-    expect(await codigosParaModerador(como(clienteDe("cuentas")), "alta")).toBeNull();
+  it("los códigos del moderador: sin poder comprobar, nunca un código", async () => {
+    expect(await comprobarCodigosParaModerador(como(clienteDe("cuentas")), "alta")).toBe(
+      SIN_COMPROBAR,
+    );
   });
 });

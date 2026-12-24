@@ -159,7 +159,7 @@ for (const ancho of [360, 390, 430] as const)
       await page.locator(`[data-ms-libre='${clave(e.sala1, e.dia(0), "vespertino", 1)}']`).click();
       await expect(page.getByRole("dialog", { name: "¿A quién pones?" })).toBeVisible();
       await expect(
-        page.getByRole("dialog").getByRole("button", { name: "Prestar este espacio" }),
+        page.getByRole("dialog").getByRole("button", { name: "Prestar espacio 1" }),
       ).toBeInViewport();
       await revisar(page, n("elegir"));
       await page.keyboard.press("Escape");

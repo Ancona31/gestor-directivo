@@ -252,8 +252,10 @@ for (const [ancho, alto, quien, dia] of [
       dia === 1
         ? (["matutino", 1, "vespertino", 1] as const)
         : (["matutino", 2, "vespertino", 2] as const);
+    // Con el turno vacío, el «+» junta los dos: un botón por espacio.
+    const prestar = dia === 1 ? "Prestar espacio 1" : "Prestar este espacio";
     await libre(t1, n1).click({ timeout: 30_000 });
-    await page.getByRole("dialog").getByRole("button", { name: "Prestar este espacio" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: prestar }).click();
     const prestado = page.locator("[data-ms-prestado][data-estado='libre']");
     await expect(prestado).toBeVisible();
     await page.goto(`/quirofano/colegiada?semana=${e.lunes}&vista=dia&dia=${f}`);
@@ -305,9 +307,7 @@ for (const [ancho, alto, quien, dia] of [
     await expect(page.locator("body[data-ms-arrastrando]")).toHaveCount(0);
     // Con la junta abierta no se presta (lo dice); lo propio sigue normal.
     await libre(t1, n1).click();
-    await expect(
-      page.getByRole("dialog").getByRole("button", { name: "Prestar este espacio" }),
-    ).toBeDisabled();
+    await expect(page.getByRole("dialog").getByRole("button", { name: prestar })).toBeDisabled();
     await expect(page.getByRole("dialog")).toContainText("se presta después de la junta");
     await page.keyboard.press("Escape");
     await expect(page.locator("dialog[open]")).toHaveCount(0);

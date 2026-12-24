@@ -10,6 +10,7 @@ import {
   psql,
   sembrarJefatura,
   type Jefatura,
+  sinFestivosDeFabrica,
 } from "./apoyo/supabase";
 
 /**
@@ -90,6 +91,7 @@ async function escena(page: Page, j: Jefatura): Promise<Escena> {
                apertura_dia = (extract(isodow from app.hoy_de_la_unidad('${u}'))::int % 5) + 1
          where unidad_id = '${u}' and quitada_en is null;
         delete from public.colegiada_ciclos where unidad_id = '${u}' and abierta_por is null and cerrada_en is null`);
+  sinFestivosDeFabrica(u, id(j.servicioId));
   const lunes = psql(`select app.lunes_de(app.hoy_de_la_unidad('${u}')) + 7`);
   como(
     jefeAuth,

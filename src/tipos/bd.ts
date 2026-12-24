@@ -2259,7 +2259,7 @@ export type Database = {
 { Args: { "p_fecha": string,"p_orden": Json,"p_sala": string,"p_turno": Database["public"]['Enums']["turno_quirurgico"],"p_version"?: Json }; Returns: Json
                            },
 "fn_ms_prestar":
-{ Args: { "p_clave"?: string,"p_completo"?: boolean,"p_fecha": string,"p_sala": string,"p_turno": Database["public"]['Enums']["turno_quirurgico"] }; Returns: Json
+{ Args: { "p_clave"?: string,"p_completo"?: boolean,"p_espacio"?: number,"p_fecha": string,"p_sala": string,"p_turno": Database["public"]['Enums']["turno_quirurgico"] }; Returns: Json
                            },
 "fn_ms_programar":
 { Args: { "p_cirujano"?: string,"p_clave"?: string,"p_codigos"?: Json,"p_completo"?: boolean,"p_duracion_min"?: number,"p_espacio": number,"p_fecha": string,"p_festivo_ok"?: boolean,"p_notas"?: string,"p_ref_id": string,"p_ref_tipo": string,"p_sala": string,"p_sangre"?: Json,"p_sin_protocolo"?: boolean,"p_turno": Database["public"]['Enums']["turno_quirurgico"] }; Returns: Json
@@ -3525,6 +3525,9 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"mesa_libres":
+{ Args: { "p_abierto": Json,"p_horas": Json }; Returns: number
+                           },
 "mesa_lugar":
 { Args: { "c": Json,"p_abierto": Json,"p_fecha": string,"p_sh": string }; Returns: Json
                            },
@@ -3542,6 +3545,9 @@ export type Database = {
                            },
 "mesa_mover_interno":
 { Args: { "c": Json,"p": Omit<Database["public"]['Tables']["programaciones_quirofano"]['Row'], Database["public"]['Tables']["programaciones_quirofano"]['ComputedFields']>,"p_completo": boolean,"p_espacio": number,"p_fecha": string,"p_forzar": boolean,"p_reglas": boolean,"p_sala": string,"p_turno": Database["public"]['Enums']["turno_quirurgico"] }; Returns: Json
+                           },
+"mesa_no_completo":
+{ Args: { "p_abierto": Json }; Returns: string
                            },
 "mesa_no_permitido":
 { Args: { "p_abierto": Json,"p_es_mod"?: boolean,"p_espacio"?: number,"p_servicio_hospital": string }; Returns: string
@@ -3644,7 +3650,7 @@ export type Database = {
 { Args: { "ab": Json,"h": Json,"p_cirugias": boolean,"p_fecha": string,"p_sala": string,"p_turno": Database["public"]['Enums']["turno_quirurgico"],"s": Json }; Returns: Json
                            },
 "mesa_turnos_de":
-{ Args: { "p_desde": string,"p_hasta": string,"p_salas"?: (string)[],"p_unidad": string }; Returns: {
+{ Args: { "p_desde": string,"p_hasta": string,"p_salas"?: (string)[],"p_solo_reparto"?: boolean,"p_unidad": string }; Returns: {
               "abierto": Json,"fecha": string,"horas": Json,"sala_id": string,"turno": Database["public"]['Enums']["turno_quirurgico"]
             }[]
                            },
