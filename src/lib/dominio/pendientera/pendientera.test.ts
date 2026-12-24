@@ -393,6 +393,37 @@ describe("lo que el modo no propone", () => {
     expect(s.propuesta).toBeNull();
     expect(s.alCorriente.esperanRespuesta).toBe(1);
   });
+  it("la VPO/VPA en espera no se propone, aunque nos toque pedir sus estudios; ellos sí (24 dic)", () => {
+    const madre = (tipo: "vpo" | "vpa", fase: NodoHilo["fase"]) =>
+      pend(tipo, {
+        hilo: {
+          fase,
+          tipo,
+          madre: true,
+          madreId: `m-${tipo}`,
+          madreTipo: tipo,
+          espera: [],
+          vueltas: [],
+          pelota: { pelota: "residente", quien: null, desde: horasAntes(3) },
+        } as unknown as NodoHilo,
+      });
+    const ids = (s: ReturnType<typeof pantallaDelModo>) =>
+      s.cola.flatMap((t) => t.tareas.map((x) => x.id));
+    for (const tipo of ["vpo", "vpa"] as const) {
+      const enEspera = madre(tipo, "espera");
+      const estudio = pend("lab_especial", { tiempo: "pedir", texto: "Electrolitos" });
+      const s = pantallaDelModo(entrada([pac("301", { pendientes: [enEspera, estudio] })]));
+      expect(ids(s)).toEqual([estudio.id]);
+      expect(s.alCorriente.esperanRespuesta).toBe(1);
+      // En cuanto toca hacer algo con ella, vuelve.
+      for (const fase of ["pedir", "revalorar", "no_se_pudo"] as const) {
+        const v = madre(tipo, fase);
+        expect(ids(pantallaDelModo(entrada([pac("301", { pendientes: [v] })]))), fase).toEqual([
+          v.id,
+        ]);
+      }
+    }
+  });
   it("la pelota es la de v3: la VPO de vuelta con nosotros sí se propone; el protocolo pedido, también", () => {
     const hilo = {
       fase: "revisar",

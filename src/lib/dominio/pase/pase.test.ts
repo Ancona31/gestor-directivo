@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { PendienteAbierto, SiguientePaso } from "@/lib/dominio/censo";
+import type { NodoHilo, PendienteAbierto, SiguientePaso } from "@/lib/dominio/censo";
 import { ZONA_HORARIA } from "@/lib/dominio/fechas";
 import { normalizarConfigLabs } from "@/lib/dominio/historico-labs";
 import {
@@ -219,6 +219,14 @@ describe("pendientes de la tarjeta", () => {
     expect(accionDeRenglon(llego, "residente", "e").etiqueta).toBe("Ya llegó");
     for (const rol of ["jefe", "medico_base", "residente"] as const)
       expect(accionDeRenglon(llego, rol, "e", { enPase: true }).etiqueta, rol).toBe("Ya llegó");
+    // La valoración en espera de su hilo no se imprime: se ve qué falta. Asignar sigue igual.
+    const enEspera = pendiente({ id: "v", tipo: "vpo", hilo: { fase: "espera" } as NodoHilo });
+    expect(accionDeRenglon(enEspera, "residente", "e")).toEqual({
+      etiqueta: "Ver",
+      como: "resolver",
+    });
+    expect(accionDeRenglon(enEspera, "jefe", "e", { enPase: true }).etiqueta).toBe("Ver");
+    expect(accionDeRenglon(enEspera, "jefe", "e").como).toBe("asignar");
     // Los de embudo van a su pantalla para todos.
     expect(
       accionDeRenglon(pendiente({ id: "f", tipo: "programar_cirugia" }), "jefe", "e9"),

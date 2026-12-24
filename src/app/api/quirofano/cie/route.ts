@@ -1,5 +1,6 @@
 import { connection, NextResponse, type NextRequest } from "next/server";
 import { CABECERAS_SIN_RASTRO } from "@/lib/acceso/canje";
+import { comprobar, SIN_COMPROBAR, TEXTO_SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 import { sesionDeCaptura } from "@/lib/datos/censo/sesion";
 import { buscarCie10ConLado } from "@/lib/datos/quirofano/cie";
 import { buscarProcedimientosQuirofano } from "@/lib/datos/quirofano/procedimientos";
@@ -24,10 +25,14 @@ export async function GET(peticion: NextRequest) {
   const catalogo = peticion.nextUrl.searchParams.get("catalogo");
   if (catalogo !== "cie10" && catalogo !== "cie9") return responder({ ok: false }, 400);
   const cliente = await clienteServidor();
-  const [captura, valor] = await Promise.all([
-    sesionDeCaptura(cliente).catch(() => null),
-    BUSCADORES[catalogo](cliente, peticion.nextUrl.searchParams.get("q") ?? "").catch(() => null),
-  ]);
+  // La búsqueda sale a la vez que la comprobación de la sesión; sin sesión, no se contesta.
+  const busqueda = BUSCADORES[catalogo](
+    cliente,
+    peticion.nextUrl.searchParams.get("q") ?? "",
+  ).catch(() => null);
+  const captura = await comprobar(sesionDeCaptura(cliente));
+  if (captura === SIN_COMPROBAR) return responder({ ok: false, error: TEXTO_SIN_COMPROBAR }, 503);
   if (!captura) return responder({ ok: false }, 401);
+  const valor = await busqueda;
   return valor ? responder({ ok: true, valor }) : responder({ ok: false }, 502);
 }

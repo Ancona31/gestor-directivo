@@ -1,3 +1,5 @@
+import { textoEsperaCama, type EsperaCama } from "./espera";
+
 /**
  * Largo de la cama escrita a mano (decisión de Ángel, 4 dic): «Aislado de tercer piso» no cabe en
  * el recuadro de la cama y rompe los formatos. Toda captura de cama (ingreso, cambio de cama, otro
@@ -43,4 +45,21 @@ export function anchoVisualCama(cama: string): number {
 export function escalonCama(cama: string | null | undefined): "normal" | "media" | "chica" {
   const a = anchoVisualCama(cama ?? "");
   return a <= 4.6 ? "normal" : a <= 5.8 ? "media" : "chica";
+}
+
+/**
+ * Cama para leer en voz alta: "Cama 305-B", "Espera cama · Urgencias", "MI-214 (otro servicio)",
+ * "Sin cama (otro servicio)". `ajena`: la cama es de otro servicio (camaAjena de la fila);
+ * `espera`: dónde espera cama (0410).
+ */
+export function textoCama(
+  cama: string | null,
+  ajena?: boolean,
+  espera?: Pick<EsperaCama, "lugar" | "detalle"> | null,
+  fuera?: boolean,
+): string {
+  if (ajena) return cama ? `${cama} (otro servicio)` : "Sin cama (otro servicio)";
+  if (cama) return `Cama ${cama}`;
+  if (espera) return textoEsperaCama(espera);
+  return fuera ? "Fuera de la unidad, sin cama" : "Espera cama";
 }

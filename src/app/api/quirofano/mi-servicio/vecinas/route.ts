@@ -1,5 +1,6 @@
 import { connection, NextResponse, type NextRequest } from "next/server";
 import { CABECERAS_SIN_RASTRO } from "@/lib/acceso/canje";
+import { comprobar, SIN_COMPROBAR, TEXTO_SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 import { sesionDeCaptura } from "@/lib/datos/censo/sesion";
 import { leerVecinasMs } from "@/lib/datos/quirofano/mi-servicio/carga";
 import { clienteServidor } from "@/lib/datos/servidor";
@@ -17,12 +18,14 @@ export async function GET(peticion: NextRequest) {
     NextResponse.json(cuerpo, { status, headers: CABECERAS_SIN_RASTRO });
   const q = peticion.nextUrl.searchParams;
   const cliente = await clienteServidor();
-  const [captura, vecinas] = await Promise.all([
-    sesionDeCaptura(cliente).catch(() => null),
-    leerVecinasMs(cliente, { lunes: q.get("lunes") ?? "", huella: q.get("huella") }).catch(
-      () => null,
-    ),
-  ]);
+  // Las semanas se leen a la vez que se comprueba la sesión; sin sesión, no se contestan.
+  const lectura = leerVecinasMs(cliente, {
+    lunes: q.get("lunes") ?? "",
+    huella: q.get("huella"),
+  }).catch(() => null);
+  const captura = await comprobar(sesionDeCaptura(cliente));
+  if (captura === SIN_COMPROBAR) return responder({ ok: false, error: TEXTO_SIN_COMPROBAR }, 503);
   if (!captura) return responder({ ok: false }, 401);
+  const vecinas = await lectura;
   return vecinas ? responder(vecinas) : responder({ ok: false }, 502);
 }

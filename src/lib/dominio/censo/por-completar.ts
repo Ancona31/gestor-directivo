@@ -80,6 +80,18 @@ export function textoPorCompletar(faltan: readonly FaltaIngreso[]): string | nul
   return faltan.length ? `Por completar · ${textoFaltan(faltan.length)}` : null;
 }
 
+/** «2 ingresos por completar»: el título de la lista en Resumen, en Pendientes y en su PDF. */
+export const tituloPorCompletar = (n: number): string =>
+  n === 1 ? "1 ingreso por completar" : `${n} ingresos por completar`;
+
+/** «Faltan 2: lado, médico tratante»: su renglón en esas listas, en dos partes (cuántos y cuáles). */
+export function renglonPorCompletar(faltan: readonly FaltaIngreso[]): [string, string] {
+  return [
+    textoFaltan(faltan.length).replace(/^f/, "F"),
+    `: ${listaDeFaltas(faltan).toLowerCase()}`,
+  ];
+}
+
 /** «Lado, enfermedades crónicas, médico tratante». */
 export function listaDeFaltas(faltan: readonly FaltaIngreso[]): string {
   const t = faltan.map((f) => ETIQUETA_FALTA_INGRESO[f].toLowerCase()).join(", ");

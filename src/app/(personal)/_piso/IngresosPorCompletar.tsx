@@ -3,12 +3,7 @@
 import { EnlaceTransicion, Icono } from "@/componentes/ui";
 import { rutaCompletarIngreso } from "@/componentes/censo/MarcaPorCompletar";
 import type { PacienteDelCenso } from "@/lib/datos/censo";
-import { camaAjena, faltanDelIngreso, listaDeFaltas, textoFaltan } from "@/lib/dominio/censo";
-import { textoCama } from "./piezas";
-
-/** «2 ingresos por completar», igual en Resumen de piso y en Pendientes. */
-export const tituloPorCompletar = (n: number) =>
-  n === 1 ? "1 ingreso por completar" : `${n} ingresos por completar`;
+import { camaAjena, faltanDelIngreso, renglonPorCompletar, textoCama } from "@/lib/dominio/censo";
 
 /**
  * Los ingresos que nacieron al cerrar una cirugía y les faltan datos, cada uno con «Completar» a un
@@ -29,7 +24,7 @@ export function IngresosPorCompletar({
       className="flex w-full list-none flex-col gap-2 pl-0"
     >
       {pacientes.map((p) => {
-        const faltan = faltanDelIngreso(p);
+        const [cuantos, cuales] = renglonPorCompletar(faltanDelIngreso(p));
         const datos = (
           <>
             <b className="block truncate text-subencabezado font-semibold text-texto lg:text-pie">
@@ -39,10 +34,8 @@ export function IngresosPorCompletar({
               {textoCama(p.cama, camaAjena(p), p.espera_cama, !!p.fuera)}
             </span>
             <span className="block text-pie text-texto-secundario">
-              <span className="font-semibold text-naranja-texto">
-                {textoFaltan(faltan.length).replace(/^f/, "F")}
-              </span>
-              {`: ${listaDeFaltas(faltan).toLowerCase()}`}
+              <span className="font-semibold text-naranja-texto">{cuantos}</span>
+              {cuales}
             </span>
           </>
         );

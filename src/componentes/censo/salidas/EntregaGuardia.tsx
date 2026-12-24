@@ -43,7 +43,6 @@ import {
   diaYHora,
   horaEgresoReal,
   marcaEgreso,
-  textoBasePendiente,
   textoTipoEgreso,
   type EgresosDeHoy,
   type EntregaDeGuardiaCrudo,
@@ -69,6 +68,7 @@ import {
   dondeEsta,
   haceCuanto,
   TEXTO_MOTIVO,
+  textoDe,
   type Prioritario,
 } from "@/lib/dominio/prioritarios";
 import { FranjaGuardias } from "./FranjaGuardias";
@@ -505,7 +505,7 @@ export function EntregaGuardia({
               El jefe marcó esto como prioritario · {haceCuanto(x.marcadaEn, ahora)}
             </span>
             <span className="text-subencabezado font-semibold text-texto">
-              {textoBasePendiente(x)} · {dondeEsta(x)}
+              {textoDe(x)} · {dondeEsta(x)}
             </span>
             <span className="text-pie text-texto-secundario">
               {[
