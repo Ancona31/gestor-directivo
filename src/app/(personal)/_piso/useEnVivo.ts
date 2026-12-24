@@ -47,6 +47,9 @@ import {
   leerSenales,
   OPCIONES_EN_VIVO,
 } from "@/lib/navegacion/momento-seguro";
+import { empezarActualizacion } from "./actualizando";
+import { useLlegando } from "./AlInstante";
+import { vieneRefrescoAjeno } from "./memoria-de-modulos";
 import { canalEnVivoAccion, versionEnVivoAccion } from "./acciones-en-vivo";
 import { pacientesEnQuirofanoAccion } from "@/lib/servidor/quirofano/en-vivo";
 import { fallaDeAccionCallada, sinConexionCallada } from "@/lib/navegacion/acciones";
@@ -55,6 +58,8 @@ import { fallaDeAccionCallada, sinConexionCallada } from "@/lib/navegacion/accio
 const GRACIA_MS = 5_000;
 /** Cuánto dura un paciente como «lo cambió otra persona» (para resaltar al llegar los datos). */
 const RECIENTE_MS = 12_000;
+/** «Actualizando» al volver con «atrás» no se queda más de esto si no hay con qué saber. */
+const TOPE_AL_VOLVER_MS = 6_000;
 const VACIO: ReadonlyMap<string, number> = new Map();
 
 export function transporteDeSiempre(): TransporteEnVivo {
@@ -73,6 +78,11 @@ export interface EnVivo {
   deOtros: ReadonlyMap<string, number>;
   /** Cuántas veces se puso al día cada paciente (ver `versionDe`). */
   versiones: VersionesEnVivo;
+  /**
+   * Si lo último fue un aviso de lo que guardó quien mira: la huella de la base al comprobarlo. Lo que
+   * se haya leído con esa huella ya lo trae y no se vuelve a leer. null: fue otra cosa; se relee.
+   */
+  leidoCon: string | null;
   /** ¿Cambió algo desde que se pintó? Si cambió, el en vivo ya pide los datos frescos. */
   comparar: () => Promise<Comparacion>;
 }
@@ -105,7 +115,10 @@ export function useEnVivo({
   const [vivo, setVivo] = useState<boolean | null>(null);
   const [sinConexion, setSinConexion] = useState(false);
   const [deOtros, setDeOtros] = useState<ReadonlyMap<string, number>>(VACIO);
-  const [versiones, setVersiones] = useState<VersionesEnVivo>(VERSIONES_INICIALES);
+  const [{ versiones, leidoCon }, setVersiones] = useState<Pick<EnVivo, "versiones" | "leidoCon">>({
+    versiones: VERSIONES_INICIALES,
+    leidoCon: null,
+  });
   const yoRef = useRef(yo);
   useEffect(() => {
     yoRef.current = yo;
@@ -114,28 +127,58 @@ export function useEnVivo({
   const huellaRef = useRef(huella);
   const idsRef = useRef<(() => ReadonlySet<string>) | null>(null);
   const filtroRef = useRef<ReturnType<typeof crearFiltroQuirofano> | null>(null);
+  /** Se ve lo último del módulo y lo de ahora ya viene (AlInstante): comparar pediría otra lectura. */
+  const llegando = useLlegando();
+  const llegandoRef = useRef(llegando);
+  /** Se regresó a esta pantalla tal como estaba («atrás»): se dice hasta saber que está al día. */
+  const estuvo = useRef(false);
+  const pidio = useRef(false);
+  const alDiaTrasVolver = useRef<(() => void) | null>(null);
   const filtra = enQuirofano !== undefined;
   const alDiaRef = useRef<ReturnType<typeof crearPuestaAlDia> | null>(null);
+
+  // Va antes que la suscripción, que ya lo necesita. Al llegar lo de esta visita, lo que cambió
+  // mientras venía se compara una vez, como al entrar.
+  useEffect(() => {
+    if (llegandoRef.current === llegando) return;
+    llegandoRef.current = llegando;
+    if (!llegando) alDiaRef.current?.revisar();
+  }, [llegando]);
 
   // Canal y huella → una lectura fresca cuando haga falta y sea buen momento.
   useEffect(() => {
     const toques = vigilarToques();
     const alDia = crearPuestaAlDia({
-      visible: () => document.visibilityState === "visible",
+      visible: () => document.visibilityState === "visible" && !llegandoRef.current,
       seguro: modo === "directo" ? () => true : momentoSeguroEnVivo,
       pintada: () => huellaRef.current,
       leerHuella: () => versionEnVivoAccion().catch(sinConexionCallada),
       aplicar: (lote) => {
+        pidio.current = true;
+        vieneRefrescoAjeno();
         iniciar(() => router.refresh());
-        setVersiones((v) => subirVersiones(v, lote));
+        setVersiones((v) => ({ versiones: subirVersiones(v.versiones, lote), leidoCon: null }));
       },
-      // Lo propio ya está leído, salvo lo que la ficha lee aparte.
-      sinCambios: (lote) => setVersiones((v) => subirVersiones(v, lote)),
+      // Lo propio ya está leído, salvo lo que la ficha lee aparte y aún no lo traiga.
+      sinCambios: (lote) => {
+        const leidoCon = huellaRef.current;
+        setVersiones((v) => ({ versiones: subirVersiones(v.versiones, lote), leidoCon }));
+      },
       guardando,
       pudoSerAqui: toques.recientes,
       graciaMs: GRACIA_MS,
     });
     alDiaRef.current = alDia;
+    // Se compara en cuanto hay canal (la suscripción de aquí abajo).
+    if (estuvo.current && !llegandoRef.current) {
+      const terminar = empezarActualizacion();
+      const tope = setTimeout(terminar, TOPE_AL_VOLVER_MS);
+      alDiaTrasVolver.current = () => {
+        clearTimeout(tope);
+        terminar();
+      };
+    }
+    estuvo.current = true;
     const filtro = filtra
       ? crearFiltroQuirofano({
           visible: () => document.visibilityState === "visible",
@@ -168,6 +211,13 @@ export function useEnVivo({
         alEstado: (v) => {
           setVivo(v);
           alDia.estado(v);
+          // Comparado y sin cambios: ya está al día. Si cambió, termina al llegar la lectura (abajo).
+          if (v && alDiaTrasVolver.current)
+            void alDia.comparar().then((r) => {
+              if (r === "cambio") return;
+              alDiaTrasVolver.current?.();
+              alDiaTrasVolver.current = null;
+            });
         },
       },
       transporteDeSiempre,
@@ -189,6 +239,8 @@ export function useEnVivo({
     document.addEventListener("close", yaMismo, true);
     document.addEventListener("focusout", yaMismo, true);
     return () => {
+      alDiaTrasVolver.current?.();
+      alDiaTrasVolver.current = null;
       quitar();
       toques.quitar();
       filtro?.cancelar();
@@ -217,7 +269,12 @@ export function useEnVivo({
     });
   }, [enQuirofano]);
   useEffect(() => {
-    if (!refrescando) alDiaRef.current?.refrescoTermino();
+    if (refrescando) return;
+    alDiaRef.current?.refrescoTermino();
+    if (!pidio.current) return;
+    pidio.current = false;
+    alDiaTrasVolver.current?.();
+    alDiaTrasVolver.current = null;
   }, [refrescando]);
 
   // «Sin conexión en vivo», con gracia.
@@ -235,5 +292,5 @@ export function useEnVivo({
     [],
   );
 
-  return { sinConexion, deOtros, versiones, comparar };
+  return { sinConexion, deOtros, versiones, leidoCon, comparar };
 }

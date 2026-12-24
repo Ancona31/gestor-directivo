@@ -102,8 +102,10 @@ export async function leerSeriesDelPiso(cliente: ClienteSupabase): Promise<Resum
 export async function leerSeriesDeEstancia(
   cliente: ClienteSupabase,
   estanciaId: string,
+  /** `alDia`: quien llama ya las puso al día. */
+  { alDia = false }: { alDia?: boolean } = {},
 ): Promise<ResumenSerie[]> {
-  await ponerSeriesAlDia(cliente);
+  if (!alDia) await ponerSeriesAlDia(cliente);
   const data = await llamar(cliente, "series_de_estancia", { p_estancia: estanciaId });
   return Array.isArray(data) ? (data as ResumenSerie[]) : [];
 }

@@ -55,6 +55,19 @@ export function empezarDeNuevo(): boolean {
   return quedo;
 }
 
+/**
+ * La sesión se bloqueó o cambió de persona: se corta y se suelta todo lo que subía. La marca se queda
+ * para poder decirlo al volver a entrar. Dice si algo quedó sin guardar.
+ */
+export function soltarPorSesion(): boolean {
+  const quedo = subidas.soltarTodo();
+  if (quedo) marcar(true);
+  return quedo;
+}
+
+/** Ya se dijo: no se repite al volver a cargar. */
+export const olvidarMarca = () => marcar(false);
+
 const NINGUNA: readonly Subida[] = [];
 export const useSubidas = () =>
   useSyncExternalStore(subidas.alCambiar, subidas.lista, () => NINGUNA);

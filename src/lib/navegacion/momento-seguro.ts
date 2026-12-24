@@ -165,6 +165,8 @@ function describirCampo(el: Element): Campo {
 export interface OpcionesSenales {
   /** Lo abierto que NO cuenta como diálogo (p. ej. la ficha en el inspector). */
   noCuentaComoDialogo?: string;
+  /** Una hoja que ya se va cerrando: ni ella ni lo escrito en ella cuentan. */
+  noCuentaNiLoDeAdentro?: string;
   /**
    * El texto solo cuenta si se está escribiendo: el campo tiene el foco o se tecleó en él en los
    * últimos N ms.
@@ -204,9 +206,11 @@ export function leerSenales(
   const o = ocupacionesEnCurso();
   const ahora = Date.now();
   const ms = opciones.textoSoloMientrasSeEscribe;
+  const seVa = opciones.noCuentaNiLoDeAdentro;
   let campos = 0;
   for (const el of Array.from(doc.querySelectorAll(SELECTOR_CAMPO))) {
     if (!campoAMedioEscribir(describirCampo(el))) continue;
+    if (seVa && el.closest(seVa)) continue;
     if (
       ms !== undefined &&
       !escribiendoAhora(doc.activeElement === el, escritos.get(el), ahora, ms)
@@ -214,7 +218,9 @@ export function leerSenales(
       continue;
     campos += 1;
   }
-  const abiertos = Array.from(doc.querySelectorAll(SELECTOR_ABIERTO));
+  const abiertos = Array.from(doc.querySelectorAll(SELECTOR_ABIERTO)).filter(
+    (el) => !seVa || !el.closest(seVa),
+  );
   const fuera = opciones.noCuentaComoDialogo;
   return {
     dialogosAbiertos: fuera ? abiertos.filter((el) => !el.matches(fuera)).length : abiertos.length,

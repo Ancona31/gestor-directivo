@@ -180,10 +180,12 @@ test("el caso de Ángel: Laboratorio con Hb y glucosa, Hb baja saca del listo, u
   await foto(page, "390-1-agregar-laboratorio-con-botones");
   await modal.getByRole("button", { name: "Agregar", exact: true }).click();
   await expect(modal).toBeHidden({ timeout: 20_000 });
-  const pendienteId = uuid(
+  const abierto = () =>
     psql(`select id from public.pendientes where estancia_id = '${p.estanciaId}' and tipo = 'lab_especial'
-           and estado = 'abierto'`),
-  );
+           and estado = 'abierto'`);
+  // La hoja se cierra al momento; el pendiente existe cuando la base contesta.
+  await expect.poll(abierto).not.toBe("");
+  const pendienteId = uuid(abierto());
   expect(
     psql(`select descripcion || ' · ' || (datos -> 'estudios')::text from public.pendientes
            where id = '${pendienteId}'`),

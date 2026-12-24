@@ -8,6 +8,9 @@
  *    (por omisión, el más reciente). Solo las del paciente abierto; las vecinas no se piden.
  *    Cada apertura queda en la bitácora de lecturas por el mecanismo de siempre (URL firmada de
  *    60 s); dentro de la tarjeta y su comparativa, cada foto se abre UNA vez (ProveedorImagenes).
+ *  - Mientras llega la completa se ve su miniatura, con «Cargando la imagen completa…» y sin poder
+ *    ampliar ni comparar: la chica no sirve para leer una radiografía. Si la completa falla, se dice y
+ *    la chica se quita.
  *  - La «lesión» son las fotos del pendiente `rx_lesion`; a su lado, el resultado posquirúrgico
  *    (el del cierre de la cirugía) o el control (`rx_control`), cada uno con su nombre. Varias
  *    fotos de un estudio: con el dato de vista (1129), «AP / Lateral»; sin él, «Foto 1 / Foto 2»
@@ -21,7 +24,8 @@
 import { useState } from "react";
 import { clases, Icono } from "@/componentes/ui";
 import { PPP_GRANDE, VisorFotos } from "@/componentes/censo/fotos/Galeria";
-import { ProveedorImagenes, useImagen } from "@/componentes/censo/fotos/imagenes";
+import { ProveedorImagenes, useImagen, type CargaImagen } from "@/componentes/censo/fotos/imagenes";
+import { useMiniatura } from "@/componentes/censo/fotos/useMiniatura";
 import { formatoDiagnostico, textoAdjunto, type FotosDePendiente } from "@/lib/dominio/censo";
 import type { PacienteDelCenso } from "@/lib/datos/censo";
 import type { Adjunto } from "@/lib/dominio/censo";
@@ -79,6 +83,11 @@ function Placas({
   const opciones = opcionesDePlaca(placas.lesion?.fotos ?? [], control?.fotos ?? []);
   const [clave, setClave] = useState<string | null>(null);
   const opcion: OpcionPlaca | null = opciones.find((o) => o.clave === clave) ?? opciones[0] ?? null;
+  // Se abren al entrar, sin esperar a que se vean ni a un toque (Ángel).
+  const [intentoLesion, setIntentoLesion] = useState(0);
+  const [intentoControl, setIntentoControl] = useState(0);
+  const cargaLesion = useImagen(opcion?.lesion ?? null, true, PPP_GRANDE, intentoLesion);
+  const cargaControl = useImagen(opcion?.control ?? null, true, PPP_GRANDE, intentoControl);
   const [comparar, setComparar] = useState(false);
   const [pedidoVisto, setPedidoVisto] = useState(pedidoComparar?.n ?? 0);
   if (pedidoComparar && pedidoComparar.n !== pedidoVisto) {
@@ -110,6 +119,11 @@ function Placas({
     return <ErrorDeLectura que="las radiografías" error={error} alReintentar={alReintentar} />;
 
   const hayAlgo = Boolean(opcion?.lesion || opcion?.control);
+  // Ver en grande y comparar, solo con las completas ya aquí (si una falló, se puede ver la otra).
+  const cargas = [cargaLesion, cargaControl].filter((_, i) =>
+    i === 0 ? opcion?.lesion : opcion?.control,
+  );
+  const seAbre = cargas.every((c) => c !== null) && cargas.some((c) => c?.url);
   const abrir = () => {
     if (opcion?.lesion && opcion.control) setComparar(true);
     else if (opcion?.lesion) setVisor(opcion.lesion.id);
@@ -138,8 +152,9 @@ function Placas({
           <button
             type="button"
             onClick={abrir}
+            disabled={!seAbre}
             data-abrir-comparativa=""
-            className="boton-resorte relative inline-flex min-h-8 items-center gap-1 text-subencabezado font-semibold text-acento after:absolute after:-inset-1.5 after:content-['']"
+            className="boton-resorte disabled:opacity-40 relative inline-flex min-h-8 items-center gap-1 text-subencabezado font-semibold text-acento after:absolute after:-inset-1.5 after:content-['']"
           >
             <Icono nombre="capas" tamano={15} grosor={2.2} />
             {opcion?.lesion && opcion.control ? "Antes / después" : "Ver en grande"}
@@ -159,6 +174,9 @@ function Placas({
           ) : opcion?.lesion ? (
             <Placa
               foto={opcion.lesion}
+              carga={cargaLesion}
+              seAbre={seAbre}
+              alReintentar={() => setIntentoLesion((n) => n + 1)}
               que={`Lesión${opcion.vista ? ` · ${ETIQUETA_VISTA[opcion.vista]}` : opciones.length > 1 ? ` · ${opcion.etiqueta}` : ""}`}
               alAbrir={abrir}
               lado="lesion"
@@ -210,6 +228,9 @@ function Placas({
           ) : opcion?.control ? (
             <Placa
               foto={opcion.control}
+              carga={cargaControl}
+              seAbre={seAbre}
+              alReintentar={() => setIntentoControl((n) => n + 1)}
               que={`${NOMBRE_MOMENTO[control?.momento ?? "control"].largo}${opcion.vista ? ` · ${ETIQUETA_VISTA[opcion.vista]}` : ""}`}
               alAbrir={abrir}
               lado="control"
@@ -313,24 +334,35 @@ function Placas({
 
 function Placa({
   foto,
+  carga,
   que,
+  seAbre,
   alAbrir,
+  alReintentar,
   lado,
 }: {
   foto: Adjunto;
+  /** La imagen completa. */
+  carga: CargaImagen;
   que: string;
+  /** Ya se puede ver en grande. */
+  seAbre: boolean;
   alAbrir: () => void;
+  alReintentar: () => void;
   lado: "lesion" | "control";
 }) {
-  // Se abre al entrar, sin esperar a que se vea ni a un toque (Ángel).
-  const carga = useImagen(foto, true, PPP_GRANDE);
+  const { src: miniatura } = useMiniatura(foto, true);
+  const fallo = Boolean(carga?.error);
   const t = foto.subido_en ?? foto.creado_en;
   const quien = foto.creado_por?.nombre ?? null;
   return (
     <button
       type="button"
-      onClick={alAbrir}
-      aria-label={`${que} · ${fechaCorta(t)} ${hora(t)}${quien ? ` · ${quien}` : ""}. Ver en grande`}
+      onClick={fallo ? alReintentar : alAbrir}
+      disabled={!fallo && !seAbre}
+      aria-label={`${que} · ${fechaCorta(t)} ${hora(t)}${quien ? ` · ${quien}` : ""}. ${
+        fallo ? "No se pudo cargar la imagen completa. Reintentar" : "Ver en grande"
+      }`}
       data-placa={lado}
       data-placa-estado={carga?.url ? "lista" : carga?.error ? "error" : "cargando"}
       className="boton-resorte esquina-continua relative flex size-full items-center justify-center overflow-hidden rounded-[0.875rem] bg-black"
@@ -343,15 +375,41 @@ function Placa({
           draggable={false}
           className="panel-foto-entra pointer-events-none size-full object-contain"
         />
+      ) : fallo ? (
+        <span className="flex flex-col items-center gap-1 px-3 pb-8 text-pie text-white">
+          <Icono nombre="atencion" tamano={20} grosor={2.4} className="text-sistema-naranja" />
+          No se pudo cargar la imagen completa
+          <b className="font-semibold">Reintentar</b>
+        </span>
       ) : (
-        <span className="text-pie text-white/70">{carga?.error ?? "Abriendo la placa…"}</span>
+        <>
+          {miniatura ? (
+            // eslint-disable-next-line @next/next/no-img-element -- imagen en memoria (data:)
+            <img
+              src={miniatura}
+              alt=""
+              draggable={false}
+              data-placa-miniatura=""
+              className="pointer-events-none size-full object-contain opacity-70"
+            />
+          ) : null}
+          <span
+            role="status"
+            data-cargando-completa=""
+            className="absolute inset-x-2 top-2 rounded-md bg-black/70 px-1.5 py-1 text-center text-leyenda font-semibold text-white"
+          >
+            Cargando la imagen completa…
+          </span>
+        </>
       )}
-      <span
-        aria-hidden="true"
-        className="absolute top-2 right-2 grid size-7 place-items-center rounded-full bg-black/45 text-white"
-      >
-        <Icono nombre="lupa" tamano={14} grosor={2.4} />
-      </span>
+      {carga?.url ? (
+        <span
+          aria-hidden="true"
+          className="absolute top-2 right-2 grid size-7 place-items-center rounded-full bg-black/45 text-white"
+        >
+          <Icono nombre="lupa" tamano={14} grosor={2.4} />
+        </span>
+      ) : null}
       <span
         aria-hidden="true"
         className="absolute inset-x-2 bottom-2 flex flex-col items-start gap-1 text-left"

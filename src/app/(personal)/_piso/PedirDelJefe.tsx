@@ -1,13 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useState, useTransition } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { PedidoPendiente } from "@/lib/dominio/censo";
 import { agregarPendienteDelJefeAccion } from "./acciones-pedir-jefe";
 import { prepararPrioritarioAccion } from "./acciones-prioritarios";
 import { usePiso } from "./contexto";
 import { RenglonInterruptor } from "./AjustesDelPendiente";
 import type { ResidenteParaPedir } from "./residentes-para-asignar";
-import { fallaDeAccion, guardarAccion } from "@/lib/navegacion/acciones";
+import { fallaDeAccion } from "@/lib/navegacion/acciones";
+import { envioDe } from "./mandar-pendiente";
 
 /**
  * «Agregar pendiente» del jefe en un solo paso (a1-ver-y-asignar, añadido B): en el mismo diálogo
@@ -16,12 +17,16 @@ import { fallaDeAccion, guardarAccion } from "@/lib/navegacion/acciones";
  * como siempre con un toque (`hayOpciones` falso: quien llama sigue su camino de siempre).
  * El médico de base tiene lo suyo en `usePedidoMedicoBase` (asigna; no marca prioritario).
  */
-export function usePedidoDelJefe(abierto: boolean, esJefe: boolean) {
+export function usePedidoDelJefe(
+  abierto: boolean,
+  esJefe: boolean,
+  /** Regresa algo que no se guardó: lo que se había elegido. */
+  alVolver?: { para: string | null; prioritario: boolean },
+) {
   const piso = usePiso();
   const [residentes, setResidentes] = useState<ResidenteParaPedir[]>([]);
   const [para, setPara] = useState<string | null>(null);
   const [prioritario, setPrioritario] = useState(false);
-  const [guardando, iniciar] = useTransition();
 
   // Cada apertura empieza sin nada elegido desde el primer toque (no al llegar la lista: un toque
   // rápido antes de que llegue guardaría lo elegido la vez anterior).
@@ -29,8 +34,8 @@ export function usePedidoDelJefe(abierto: boolean, esJefe: boolean) {
   if (abierto !== abiertoAntes) {
     setAbiertoAntes(abierto);
     if (abierto) {
-      setPara(null);
-      setPrioritario(false);
+      setPara(alVolver?.para ?? null);
+      setPrioritario(alVolver?.prioritario ?? false);
     }
   }
 
@@ -48,15 +53,11 @@ export function usePedidoDelJefe(abierto: boolean, esJefe: boolean) {
     };
   }, [abierto, esJefe]);
 
-  const agregar = useCallback(
-    (
-      estanciaId: string,
-      pedido: PedidoPendiente,
-      alTerminar: (r: { ok: true } | { ok: false; error: string }) => void,
-    ) => {
+  const envio = useCallback(
+    (estanciaId: string, pedido: PedidoPendiente) => {
       const elegido = residentes.find((r) => r.id === para) ?? null;
-      guardarAccion(
-        iniciar,
+      return envioDe(
+        pedido,
         {
           nombre: "Agregar pendiente del equipo",
           accion: agregarPendienteDelJefeAccion,
@@ -71,13 +72,7 @@ export function usePedidoDelJefe(abierto: boolean, esJefe: boolean) {
           ],
           repetible: true,
         },
-        (r) => {
-          if (!r.ok) {
-            if (r.sesionVencida) piso.revisar(r);
-            alTerminar({ ok: false, error: r.error });
-            return;
-          }
-          const v = r.valor;
+        (v) => {
           const a = elegido ? elegido.nombre : null;
           piso.avisar(
             v.prioritario
@@ -101,8 +96,9 @@ export function usePedidoDelJefe(abierto: boolean, esJefe: boolean) {
                     tono: "acento",
                   },
           );
-          alTerminar({ ok: true });
+          return v.id;
         },
+        piso.revisar,
       );
     },
     [residentes, para, prioritario, piso],
@@ -114,10 +110,9 @@ export function usePedidoDelJefe(abierto: boolean, esJefe: boolean) {
     setPara,
     prioritario,
     setPrioritario,
-    /** Eligió residente o prioritario: el guardado va por `agregar`. */
+    /** Eligió residente o prioritario: el guardado va por `envio`. */
     hayOpciones: esJefe && (para !== null || prioritario),
-    agregar,
-    guardando,
+    envio,
   };
 }
 

@@ -1,7 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { expect, type Locator, type Page } from "@playwright/test";
-import { clienteAnonimo, idDe, psql, sembrarJefatura, type Jefatura } from "./supabase";
+import {
+  clienteAnonimo,
+  idDe,
+  psql,
+  sembrarJefatura,
+  sinFestivosDeFabrica,
+  type Jefatura,
+} from "./supabase";
 import { completarProtocolo, pacienteEn } from "./salidas";
 import { quitarSesion } from "./sesion";
 import { cajaVisible } from "./caja-visible";
@@ -131,6 +138,7 @@ export async function sembrarMiServicio(): Promise<Escenario> {
   // El viernes es festivo; el jueves, la Sala 2 está cerrada (mantenimiento).
   psql(`insert into public.festivos (unidad_id, servicio_id, fecha, nombre, cambio)
         values ('${unidadId}', '${servicioId}', '${dia(4)}', 'Día ficticio', 'agregado')`);
+  sinFestivosDeFabrica(unidadId, servicioId);
   const cx: Record<string, string> = {};
   for (const k of Object.keys(NOMBRES)) cx[k] = externa(base, k);
   // La larga pide 6 h de sala: no cabe en un turno de 5 h 30.

@@ -192,6 +192,7 @@ export function HojaParaCuando({
             <Boton
               onClick={() => guardar({ fecha })}
               cargando={guardando}
+              textoCargando="Guardando…"
               disabled={!fecha}
               data-guardar-fecha-alta=""
             >
@@ -525,6 +526,7 @@ export function HojaDiferirAlta({
             <Boton
               onClick={() => guardar(true, otro)}
               cargando={guardando}
+              textoCargando="Guardando…"
               disabled={!otro.trim()}
               data-guardar-motivo-diferir=""
             >

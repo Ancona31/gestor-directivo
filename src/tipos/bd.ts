@@ -1960,6 +1960,9 @@ export type Database = {
 "fn_guardar_material_usado":
 { Args: { "p_cirugia": string,"p_clave"?: string,"p_datos": Json,"p_version"?: number }; Returns: Json
                            },
+"fn_guardar_miniatura":
+{ Args: { "p_archivo": string,"p_contenido": string }; Returns: undefined
+                           },
 "fn_guardar_persona_colegiada":
 { Args: { "p_datos": Json,"p_personal": string,"p_version"?: number }; Returns: Json
                            },
@@ -2669,6 +2672,11 @@ export type Database = {
 "fn_valoracion_no_apta":
 { Args: { "p_clave"?: string,"p_motivo": string,"p_pasa_a"?: string,"p_pedidos"?: Json,"p_pendiente": string,"p_siguiente": string }; Returns: Json
                            },
+"fn_ver_miniaturas":
+{ Args: { "p_archivos": (string)[] }; Returns: {
+              "archivo_id": string,"contenido": string,"falta": boolean,"mime": string
+            }[]
+                           },
 "fn_verificada_con":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
@@ -3135,7 +3143,7 @@ export type Database = {
                            },
 "lecturas_del_servicio":
 { Args: { "desde"?: string,"hasta"?: string,"limite"?: number }; Returns: {
-              "accion": "ver"|"exportar"|"reimprimir"|"compartir","ambito": string,"id": number,"ip": unknown,"navegador": string,"objeto_id": string,"objeto_tipo": string,"ocurrido_en": string,"personal_declarado_id": string,"personal_nombre": string,"sesion_id": string
+              "accion": "ver"|"exportar"|"reimprimir"|"compartir"|"miniatura","ambito": string,"id": number,"ip": unknown,"navegador": string,"objeto_id": string,"objeto_tipo": string,"ocurrido_en": string,"personal_declarado_id": string,"personal_nombre": string,"sesion_id": string
             }[]
                            },
 "liberar_frenos_de_persona":
@@ -9886,6 +9894,32 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "unidades"
       referencedColumns: ["id"]
+    }
+                  ]
+                },"miniaturas_de_adjuntos": {
+                  Row: {
+                    "archivo_id": string,"contenido": string | null,"creado_en": string,"mime": string,"servicio_id": string,"unidad_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "archivo_id": string,"contenido"?: string | null,"creado_en"?: string,"mime"?: string,"servicio_id": string,"unidad_id": string
+                  }
+                  Update: {
+                    "archivo_id"?: string,"contenido"?: string | null,"creado_en"?: string,"mime"?: string,"servicio_id"?: string,"unidad_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "miniaturas_de_adjuntos_archivo_id_servicio_id_fkey"
+      columns: ["archivo_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "adjuntos"
+      referencedColumns: ["archivo_id","servicio_id"]
+    },{
+      foreignKeyName: "miniaturas_de_adjuntos_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
     }
                   ]
                 },"moderadores_colegiada": {

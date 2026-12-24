@@ -29,6 +29,8 @@ interface Diagnostico {
   transformContenedor: string;
   transformEscena: string | null;
   animacionesDeScript: number;
+  /** Animaciones de la transición entre pantallas: mientras duran, los toques no llegan al contenido. */
+  transicion: number;
   moviendo: number;
   escenaInerte: boolean;
   reserva: string | null;
@@ -56,6 +58,11 @@ async function diagnosticar(contenedor: Locator): Promise<Diagnostico> {
       transformContenedor: getComputedStyle(el).transform,
       transformEscena: escena ? getComputedStyle(escena).transform : null,
       animacionesDeScript: deScript.length,
+      transicion: document
+        .getAnimations()
+        .filter((a) =>
+          (a.effect as KeyframeEffect | null)?.pseudoElement?.startsWith("::view-transition"),
+        ).length,
       moviendo: document.querySelectorAll("[data-moviendo]").length,
       escenaInerte: Boolean(el.closest("[inert]")),
       reserva: reserva.getAttribute("data-reserva-inspector"),
@@ -89,6 +96,7 @@ export async function esperarReposo(contenedor: Locator, referencia: Geometria) 
           transformContenedor: d.transformContenedor,
           transformEscena: d.transformEscena ?? "none",
           animacionesDeScript: d.animacionesDeScript,
+          transicion: d.transicion,
           moviendo: d.moviendo,
           escenaInerte: d.escenaInerte,
           reserva: d.reserva ?? "no",
@@ -103,6 +111,7 @@ export async function esperarReposo(contenedor: Locator, referencia: Geometria) 
       transformContenedor: "none",
       transformEscena: "none",
       animacionesDeScript: 0,
+      transicion: 0,
       moviendo: 0,
       escenaInerte: false,
       reserva: "no",

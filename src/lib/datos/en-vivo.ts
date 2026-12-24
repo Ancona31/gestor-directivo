@@ -1,3 +1,4 @@
+import { HUELLA_INCOMPLETA } from "@/lib/en-vivo/huella";
 import { huboLecturaFallida } from "./lecturas-fallidas";
 import type { clienteServidor } from "./servidor";
 
@@ -21,8 +22,7 @@ export async function leerHuellaEnVivo(cliente: Cliente): Promise<string | null>
   }
 }
 
-/** La huella de una pantalla a la que le faltó una parte: nunca es igual a la de la base. */
-export const HUELLA_INCOMPLETA = "lectura-incompleta";
+export { HUELLA_INCOMPLETA };
 
 /**
  * La huella que recibe la pantalla, pedida DESPUÉS de leer sus datos: la que se leyó antes que ellos o,

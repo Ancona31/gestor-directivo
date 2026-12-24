@@ -45,13 +45,17 @@ import { textoAdjunto, type Adjunto } from "@/lib/dominio/censo";
 import { parInicial, soloFotos, type Cuadro, type CuadroFoto } from "@/lib/dominio/evolucion-fotos";
 import { useAccionesDeArchivo } from "./acciones-de-archivo";
 import { useBlobDe, useImagen, useVisible, useYaAbierto } from "./imagenes";
+import { useMiniatura } from "./useMiniatura";
 
 /** Resolución de la foto en grande (las fotos de pendiente son PDF de una hoja). */
 export const PPP_GRANDE = 160;
 const PPP_MINIATURA = 96;
 
 // ── Miniatura ───────────────────────────────────────────────────────────────────
-/** Miniatura cuadrada; se abre solo cuando se ve (cada apertura queda registrada). */
+/**
+ * Miniatura cuadrada; se pide solo cuando se ve (queda registrada). La de un PDF, o de una foto que aún no
+ * tiene la suya, se dibuja abriendo el archivo.
+ */
 export function Miniatura({
   adjunto,
   className,
@@ -60,20 +64,22 @@ export function Miniatura({
   className?: string;
 }) {
   const [ref, visible] = useVisible<HTMLSpanElement>();
-  const carga = useImagen(adjunto, visible, PPP_MINIATURA);
+  const mini = useMiniatura(adjunto, visible);
+  const carga = useImagen(adjunto, visible && mini.falta, PPP_MINIATURA);
+  const src = mini.src ?? carga?.url;
   return (
     <span
       ref={ref}
       aria-hidden="true"
-      data-miniatura={carga?.url ? "lista" : "cargando"}
+      data-miniatura={src ? "lista" : "cargando"}
       className={clases(
         "relative inline-flex shrink-0 items-center justify-center overflow-hidden bg-relleno text-texto-terciario",
         className ?? "size-10 rounded-[9px]",
       )}
     >
-      {carga?.url ? (
-        // eslint-disable-next-line @next/next/no-img-element -- imagen en memoria (blob:)
-        <img src={carga.url} alt="" className="size-full object-cover" />
+      {src ? (
+        // eslint-disable-next-line @next/next/no-img-element -- imagen en memoria (data: o blob:)
+        <img src={src} alt="" className="size-full object-cover" />
       ) : (
         <Icono nombre={adjunto.tipo === "estudio" ? "radiografia" : "camara"} tamano={16} />
       )}
