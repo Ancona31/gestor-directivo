@@ -5,7 +5,7 @@
  * la compresión ya la hizo comprimirFoto(). Pura (bytes de entrada → bytes de salida), probada
  * en pdf-fotos.test.ts. Se carga de forma diferida (import()) solo al armar un documento.
  */
-import { dimensionesJpeg } from "./orientacion";
+import { dimensionesJpeg, orientacionExif } from "./orientacion";
 
 export { dimensionesJpeg };
 
@@ -95,6 +95,38 @@ export function pdfDeJpegs(paginas: readonly PaginaJpeg[]): Uint8Array {
     i += p.length;
   }
   return salida;
+}
+
+const MARCA_FOTO = /\/Filter \/DCTDecode \/Length (\d{1,9}) >>\nstream\n/;
+/** Lo más que hay de texto entre una foto y la siguiente (la lista de páginas va al principio). */
+const TEXTO_ENTRE_FOTOS = 2048;
+
+/**
+ * Las fotos de un PDF armado por pdfDeJpegs, tal como entraron (sin copiarlas), para verlas sin
+ * pdf.js. La certeza es volver a armarlo con ellas: si no da byte por byte el mismo archivo, es ajeno
+ * (o de otra versión de este armado) y devuelve null.
+ */
+export function jpegsDePdfPropio(pdf: Uint8Array): Uint8Array[] | null {
+  const latin1 = new TextDecoder("latin1");
+  const fotos: Uint8Array[] = [];
+  for (let i = 0; ;) {
+    const m = MARCA_FOTO.exec(latin1.decode(pdf.subarray(i, i + TEXTO_ENTRE_FOTOS)));
+    if (!m) break;
+    const inicio = i + m.index + m[0].length;
+    i = inicio + Number(m[1]);
+    const foto = pdf.subarray(inicio, i);
+    // Suelta se vería distinta que en su página: el <img> la giraría, o invertiría su CMYK.
+    if (orientacionExif(foto) !== 1 || dimensionesJpeg(foto)?.componentes === 4) return null;
+    fotos.push(foto);
+  }
+  if (fotos.length === 0) return null;
+  let igual: Uint8Array;
+  try {
+    igual = pdfDeJpegs(fotos.map((bytes) => ({ bytes })));
+  } catch {
+    return null;
+  }
+  return igual.length === pdf.length && igual.every((x, i) => x === pdf[i]) ? fotos : null;
 }
 
 /** Cuenta las páginas de un PDF existente (aproximado, para mostrar; 1 si no se reconoce). */

@@ -16,6 +16,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Aviso, Icono } from "@/componentes/ui";
 import { clases } from "@/componentes/ui/clases";
+import { FotoLocal } from "@/componentes/fotos/FotoLocal";
 import { RecorteDocumento } from "@/componentes/fotos/RecorteDocumento";
 import { comprimirEstudio } from "@/lib/archivos/comprimir";
 import { OBJETIVO_ESTUDIO } from "@/lib/archivos/reglas";
@@ -75,6 +76,8 @@ export function RanurasDeEstudio({
 }) {
   const [tipo, setTipo] = useState<TipoEstudioImagen>("rx");
   const [preparando, setPreparando] = useState(false);
+  // Las que se están comprimiendo ya se ven en su lugar («ap», «lateral» o «corte»).
+  const [previas, setPrevias] = useState<Partial<Record<VistaEstudio, Blob>>>({});
   const [problema, setProblema] = useState<string | null>(null);
   // La lista vigente para las respuestas asíncronas (la compresión tarda).
   const vigentes = useRef(fotos);
@@ -89,10 +92,18 @@ export function RanurasDeEstudio({
 
   async function preparar(
     archivos: readonly File[],
+    lugares: readonly VistaEstudio[],
   ): Promise<{ blob: Blob; url: string; original: Blob }[]> {
     setProblema(null);
     const r: { blob: Blob; url: string; original: Blob }[] = [];
     setPreparando(true);
+    setPrevias(
+      Object.fromEntries(
+        archivos.flatMap((a, i) =>
+          a.type.startsWith("image/") && a.size <= BYTES_MAXIMOS_ORIGINAL ? [[lugares[i], a]] : [],
+        ),
+      ),
+    );
     try {
       for (const a of archivos) {
         if (!a.type.startsWith("image/")) {
@@ -114,13 +125,14 @@ export function RanurasDeEstudio({
       }
     } finally {
       setPreparando(false);
+      setPrevias({});
     }
     return r;
   }
 
   /** Pone (o reemplaza) la foto de una vista de radiografía. */
   async function ponerVista(vista: "ap" | "lateral", archivo: File) {
-    const [p] = await preparar([archivo]);
+    const [p] = await preparar([archivo], [vista]);
     if (!p) return;
     const antes = vigentes.current;
     const vieja = antes.find((f) => f.vista === vista);
@@ -138,7 +150,7 @@ export function RanurasDeEstudio({
         (v) => !vigentes.current.some((f) => f.vista === v),
       );
       const destino = libres.length ? libres : (["ap", "lateral"] as const);
-      const listas = await preparar(archivos.slice(0, destino.length));
+      const listas = await preparar(archivos.slice(0, destino.length), destino);
       let lista: FotoTomada[] = [...vigentes.current];
       listas.forEach((p, i) => {
         const v = destino[i];
@@ -153,7 +165,7 @@ export function RanurasDeEstudio({
       return;
     }
     const caben = MAX_CORTES - cortes(tipo).length;
-    const listas = await preparar(archivos.slice(0, Math.max(0, caben)));
+    const listas = await preparar(archivos.slice(0, Math.max(0, caben)), ["corte"]);
     if (listas.length)
       alCambiar([
         ...vigentes.current,
@@ -167,7 +179,7 @@ export function RanurasDeEstudio({
   }
 
   async function otroCorte(archivo: File) {
-    const [p] = await preparar([archivo]);
+    const [p] = await preparar([archivo], ["corte"]);
     if (!p) return;
     alCambiar([
       ...vigentes.current,
@@ -281,6 +293,7 @@ export function RanurasDeEstudio({
         <div className="grid grid-cols-2 gap-3">
           {(["ap", "lateral"] as const).map((v) => {
             const f = v === "ap" ? ap : lat;
+            const previa = previas[v];
             return (
               <div key={v} className="flex flex-col">
                 <button
@@ -292,12 +305,25 @@ export function RanurasDeEstudio({
                   onClick={() => abrirCamara((a) => void ponerVista(v, a))}
                   className={clases(
                     "relative flex aspect-[3/4] flex-col items-center justify-center gap-1 overflow-hidden rounded-[14px] border",
-                    f
-                      ? "border-verde-borde bg-black"
-                      : "border-dashed border-borde bg-relleno-suave text-acento",
+                    previa
+                      ? "border-borde bg-black"
+                      : f
+                        ? "border-verde-borde bg-black"
+                        : "border-dashed border-borde bg-relleno-suave text-acento",
                   )}
                 >
-                  {f ? (
+                  {previa ? (
+                    <>
+                      <FotoLocal
+                        foto={previa}
+                        alt=""
+                        className="absolute inset-0 size-full object-contain"
+                      />
+                      <span className="absolute top-2 left-2 rounded-full bg-black/60 px-2 py-0.5 text-pie font-semibold text-white">
+                        {ETIQUETA_VISTA[v]} · Preparando…
+                      </span>
+                    </>
+                  ) : f ? (
                     <>
                       {/* eslint-disable-next-line @next/next/no-img-element -- vista previa local (blob) */}
                       <img
@@ -358,8 +384,15 @@ export function RanurasDeEstudio({
               id={`${prefijo}-corte`}
               disabled={preparando}
               onClick={() => abrirCamara((a) => void otroCorte(a))}
-              className="flex aspect-square flex-col items-center justify-center gap-1 rounded-[12px] border border-dashed border-borde bg-relleno-suave text-acento"
+              className="relative flex aspect-square flex-col items-center justify-center gap-1 overflow-hidden rounded-[12px] border border-dashed border-borde bg-relleno-suave text-acento"
             >
+              {previas.corte ? (
+                <FotoLocal
+                  foto={previas.corte}
+                  alt=""
+                  className="absolute inset-0 size-full bg-black object-contain"
+                />
+              ) : null}
               <Icono nombre="camara" tamano={22} />
               <span className="text-pie font-semibold">
                 {cortes(tipo).length ? "Otro corte" : "Corte 1"}

@@ -10,7 +10,8 @@
  *    visor, comparar), cada archivo se abre UNA vez y lo comparten la miniatura, la foto en grande y
  *    la comparación; no se registra una apertura por cada vista. Al cerrarse todo, se libera.
  *    Sin proveedor, cada imagen se abre por su cuenta (como antes).
- *  - Las fotos de los pendientes se guardan como PDF de una hoja: se dibuja la primera con pdf.js.
+ *  - Las fotos de los pendientes se guardan como PDF de una hoja: se saca su foto tal cual; de un PDF
+ *    que no armó la app se dibuja la primera hoja con pdf.js.
  */
 import {
   createContext,
@@ -21,6 +22,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { jpegsDePdfPropio } from "@/lib/archivos/pdf-fotos";
 import type { Adjunto } from "@/lib/dominio/censo";
 import { useAbrirArchivo } from "./ConservarFotos";
 
@@ -29,11 +31,14 @@ export type CargaImagen =
 
 const NO_ABRE = "No se pudo abrir";
 
-/** Dibuja la primera hoja de un PDF en una imagen (blob:). */
+/** La primera hoja de un PDF en una imagen (blob:): su foto, si lo armó la app; si no, dibujada. */
 export async function primeraHoja(blob: Blob, ppp: number): Promise<string> {
+  const datos = new Uint8Array(await blob.arrayBuffer());
+  const foto = jpegsDePdfPropio(datos)?.[0];
+  if (foto) return URL.createObjectURL(new Blob([foto as BlobPart], { type: "image/jpeg" }));
   const { cargarPdfjs } = await import("@/componentes/impresion/pdf");
   const pdfjs = await cargarPdfjs();
-  const tarea = pdfjs.getDocument({ data: new Uint8Array(await blob.arrayBuffer()) });
+  const tarea = pdfjs.getDocument({ data: datos });
   try {
     const doc = await tarea.promise;
     const pagina = await doc.getPage(1);

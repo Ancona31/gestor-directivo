@@ -13,7 +13,7 @@
  *  - "Usar así" (un toque) endereza la perspectiva a resolución de salida y entrega el JPEG
  *    recortado; "Tomar otra" abre la cámara aquí mismo. Con teclado: cada esquina es un botón que
  *    se mueve con las flechas (Mayús: pasos grandes).
- *  - Nada se sube aquí: el flujo que lo usa comprime el recorte y lo guarda como siempre.
+ *  - Nada se sube aquí: el flujo que lo usa guarda el recorte (y lo comprime, si no pidió `salida`).
  *
  * Dos modos en la misma pantalla (Ángel, 18 dic: «papel con los cuatro puntos como hoy, estudios
  * con marco recto»):
@@ -64,10 +64,12 @@ import {
   ErrorRecorte,
   aplicarRecorte,
   aplicarRecorteRecto,
+  comprimirPara,
   detectarEnVista,
   prepararFoto,
   soltarLienzo,
   type FotoPreparada,
+  type Salida,
 } from "@/lib/archivos/recortar";
 import { cancelPropio } from "@/componentes/ui/cancelar-dialogo";
 import type { ModoRecorte } from "@/lib/dominio/censo/recorte-fotos";
@@ -112,6 +114,11 @@ export interface PropsRecorte {
   alCancelar: () => void;
   /** Lado mayor del recorte (px): 2000 para estudios, 1600 para páginas de documento. */
   ladoSalida?: number;
+  /**
+   * Con qué se guarda. Si se dice, `alUsar` recibe la foto ya comprimida para guardarse (una sola
+   * compresión por hoja); si no, el recorte en calidad alta, para que lo comprima quien lo usa.
+   */
+  salida?: Salida;
   /** Qué se fotografió, para el título ("Recortar la VPA"). */
   titulo?: string;
   /**
@@ -132,6 +139,7 @@ export function RecorteDocumento({
   alUsar,
   alCancelar,
   ladoSalida = 2000,
+  salida,
   titulo = "Recortar",
   modoInicial = "hoja",
 }: PropsRecorte) {
@@ -519,10 +527,12 @@ export function RecorteDocumento({
     setErrorAplicar(null);
     try {
       const blob = sinRecortar
-        ? actual
+        ? salida
+          ? await comprimirPara(actual, ladoSalida, salida)
+          : actual
         : modo === "marco" && marco && lienzoFoto
-          ? await aplicarRecorteRecto(actual, marco, lienzoFoto, ladoSalida)
-          : await aplicarRecorte(actual, esquinas, ladoSalida);
+          ? await aplicarRecorteRecto(actual, marco, lienzoFoto, ladoSalida, salida)
+          : await aplicarRecorte(actual, esquinas, ladoSalida, salida);
       await alUsar(blob);
     } catch (e) {
       const codigo = e instanceof ErrorRecorte ? e.codigo : "aplicar";
