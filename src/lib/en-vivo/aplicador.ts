@@ -28,6 +28,8 @@ export interface Aplicador {
    * juntar (un adelanto pediría datos dos veces y se cruzaría con la navegación).
    */
   esperando: () => boolean;
+  /** Se lleva lo anotado sin aplicarlo (lo aplica otro); null si no había nada. */
+  tomar: () => Lote | null;
   cancelar: () => void;
 }
 
@@ -52,6 +54,16 @@ export function crearAplicador({
     if (reloj) clearTimeout(reloj);
     reloj = null;
   };
+  const tomar = (): Lote | null => {
+    parar();
+    if (!hay) return null;
+    const lote: Lote = todos ? "todos" : new Set(estancias);
+    hay = false;
+    espera = false;
+    todos = false;
+    estancias.clear();
+    return lote;
+  };
   const intentar = () => {
     parar();
     if (!hay) return;
@@ -65,12 +77,8 @@ export function crearAplicador({
       reloj = setTimeout(intentar, reintentoMs);
       return;
     }
-    const lote: Lote = todos ? "todos" : new Set(estancias);
-    hay = false;
-    espera = false;
-    todos = false;
-    estancias.clear();
-    aplicar(lote);
+    const lote = tomar();
+    if (lote) aplicar(lote);
   };
   return {
     anotar(estancia) {
@@ -81,14 +89,15 @@ export function crearAplicador({
     intentar,
     pendiente: () => hay,
     esperando: () => hay && espera,
-    cancelar() {
-      parar();
-      hay = false;
-      espera = false;
-      todos = false;
-      estancias.clear();
-    },
+    tomar,
+    cancelar: () => void tomar(),
   };
+}
+
+/** Dos lotes en uno. */
+export function unirLotes(a: Lote, b: Lote | null): Lote {
+  if (!b) return a;
+  return a === "todos" || b === "todos" ? "todos" : new Set([...a, ...b]);
 }
 
 /** Versiones por paciente: sube la de cada paciente del lote (o la de todos). */

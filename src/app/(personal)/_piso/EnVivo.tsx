@@ -22,18 +22,27 @@ const Contexto = createContext<EnVivo>(QUIETO);
 export interface OpcionesEnVivo {
   /** «cuidadoso» (por omisión) espera el momento seguro; «directo» es el del pase de visita. */
   modo?: ModoEnVivo;
-  /** Quien mira: lo suyo (desde otro aparato) no se resalta. */
+  /**
+   * Quien mira (también el jefe): lo suyo no se resalta ni se relee dos veces. `MarcoPiso` lo pone de
+   * la sesión si la pantalla no lo da.
+   */
   yo?: string | null;
   /**
    * «Sin conexión en vivo» flotante, abajo al centro (por omisión). El pase lo pinta en su lugar.
    */
   indicador?: boolean;
+  /**
+   * Pantallas de Quirófano: lo que enseñan (su carga, tal cual). Un aviso de Piso solo las relee si es
+   * de un paciente que sale ahí o que ahora podría salir (`filtro-quirofano.ts`).
+   */
+  enQuirofano?: object;
 }
 
 export function ProveedorEnVivo({
   modo = "cuidadoso",
   yo = null,
   indicador = true,
+  enQuirofano,
   huella,
   children,
 }: OpcionesEnVivo & {
@@ -46,7 +55,7 @@ export function ProveedorEnVivo({
   huella: string | null;
   children: ReactNode;
 }) {
-  const en = useEnVivo({ yo, modo, huella });
+  const en = useEnVivo({ yo, modo, huella, enQuirofano });
   const enCliente = useSyncExternalStore(
     sinSuscripcion,
     () => true,

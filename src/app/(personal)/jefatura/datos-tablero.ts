@@ -6,7 +6,7 @@ import {
   type ValoracionDelJefe,
 } from "@/lib/dominio/censo";
 import type { LecturaPrioritarios } from "@/lib/dominio/prioritarios";
-import { leerHuellaEnVivo } from "@/lib/datos/en-vivo";
+import { huellaDeLoLeido, leerHuellaEnVivo } from "@/lib/datos/en-vivo";
 import { leerEntregasRecientes } from "@/lib/datos/entregas-recientes";
 import { leerGuardiaYVentana, type EstadoEntrega, type GuardiaEn } from "@/lib/datos/guardias";
 import { leerEntregasNoHechas } from "@/lib/datos/jefatura/lecturas";
@@ -139,7 +139,7 @@ export async function leerTablero(): Promise<DatosTablero> {
   const ahora = hoy?.generado_en ?? censo?.generado_en ?? new Date().toISOString();
   const tablero = armarTablero(hoy ?? hoyVacio(ahora), censo ?? censoVacio(ahora), [], new Map());
   return {
-    huellaEnVivo,
+    huellaEnVivo: huellaDeLoLeido(cliente, huellaEnVivo),
     servicio,
     generadoEn: ahora,
     tablero: { ...tablero, entregas: entregas ?? [] },
