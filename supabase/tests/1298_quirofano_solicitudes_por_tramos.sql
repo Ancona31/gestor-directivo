@@ -311,7 +311,7 @@ do $$
 begin
   perform pg_temp.cuenta(pg_temp.u('f1'));
   assert pg_temp.quienes(app.concentrado_buscar('  NUÑEZ leja', 3)) = 'anio';
-  assert pg_temp.quienes(app.concentrado_buscar('31706', 3)) = 'fuera';
+  assert pg_temp.quienes(app.concentrado_buscar('29806', 3)) = 'fuera';
   assert pg_temp.quienes(app.concentrado_buscar('m17.1', 3)) = 'anio fuera';
   -- Todas las palabras, en cualquier orden, del complemento y del catálogo.
   assert pg_temp.quienes(app.concentrado_buscar('radio M16', 3)) = 'oper';
