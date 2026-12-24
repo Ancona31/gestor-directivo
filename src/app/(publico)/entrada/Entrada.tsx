@@ -58,6 +58,7 @@ import {
   opcionesRegistroDispositivo,
   verificarRegistroDispositivo,
 } from "@/lib/servidor/passkeys";
+import { noHuboRespuesta, guardarAccion } from "@/lib/navegacion/acciones";
 
 /** A dónde sigue el personal al entrar (el proxy lo lleva a /bienvenida si aún no crea su PIN). */
 const DESTINO = "/hoy";
@@ -233,10 +234,14 @@ export function Entrada({
   function trasRevisar(
     persona: Persona,
     texto: string,
-    r: RespuestaCodigo,
+    r: RespuestaCodigo | ReturnType<typeof noHuboRespuesta>,
     delQr: boolean,
     para: "alta" | "pin",
   ) {
+    if (r.resultado === "error") {
+      if (delQr) ir({ v: "tengo" });
+      return setError(r.mensaje);
+    }
     if (r.resultado === "ok") {
       const conNombre = { ...persona, nombre: r.nombre ?? persona.nombre };
       return ir(
@@ -277,7 +282,7 @@ export function Entrada({
     if (!datos || !hospital) return;
     const persona: Persona = { ref: datos.personaId, nombre: "", detalle: null };
     iniciar(async () => {
-      const r = await revisarCodigoEscrito(datos.personaId, datos.codigo);
+      const r = await revisarCodigoEscrito(datos.personaId, datos.codigo).catch(noHuboRespuesta);
       trasRevisar(persona, datos.codigo, r, true, "alta");
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -289,7 +294,7 @@ export function Entrada({
     setError(null);
     iniciar(async () => {
       try {
-        const r = await entrarConNombre(persona.ref, valor);
+        const r = await entrarConNombre(persona.ref, valor).catch(noHuboRespuesta);
         setPin("");
         switch (r.resultado) {
           case "ok":
@@ -339,7 +344,7 @@ export function Entrada({
     if (texto.length !== LARGO_CODIGO) return setError(`El código tiene ${LARGO_CODIGO} números.`);
     setError(null);
     iniciar(async () => {
-      const r = await revisarCodigoEscrito(persona.ref, texto);
+      const r = await revisarCodigoEscrito(persona.ref, texto).catch(noHuboRespuesta);
       trasRevisar(persona, texto, r, false, para);
     });
   }
@@ -714,7 +719,9 @@ export function Entrada({
               cargando={ocupado}
               onClick={() =>
                 iniciar(async () => {
-                  const r = await entrarConCodigoEscrito(persona.ref, escrito);
+                  const r = await entrarConCodigoEscrito(persona.ref, escrito).catch(
+                    noHuboRespuesta,
+                  );
                   if (r.resultado === "ok") return irALaApp();
                   if (r.resultado === "anulado") return ir({ v: "anulado" });
                   if (r.resultado === "vencido") return ir({ v: "vencido" });
@@ -841,7 +848,9 @@ export function Entrada({
           />
           <FlujoCrearPin
             alGuardar={async (nuevo) => {
-              const r = await entrarConCodigoEscrito(persona.ref, escrito, nuevo);
+              const r = await entrarConCodigoEscrito(persona.ref, escrito, nuevo).catch(
+                noHuboRespuesta,
+              );
               if (r.resultado !== "ok") {
                 if (r.resultado === "anulado") ir({ v: "anulado" });
                 else if (r.resultado === "vencido") ir({ v: "vencido" });
@@ -932,11 +941,19 @@ function Tope({
                 disabled={ocupado}
                 onClick={() => {
                   setCerrando(d.id);
-                  iniciar(async () => {
-                    const r = await cerrarOtroYRecordar(d.id);
-                    if (r.recordado) alRecordar(r);
-                    else setOtros(r.otros);
-                  });
+                  guardarAccion(
+                    iniciar,
+                    {
+                      nombre: "Cerrar el otro equipo",
+                      accion: cerrarOtroYRecordar,
+                      args: () => [d.id],
+                      repetible: false,
+                    },
+                    (r) => {
+                      if (r.recordado) alRecordar(r);
+                      else setOtros(r.otros);
+                    },
+                  );
                 }}
               >
                 Cerrar

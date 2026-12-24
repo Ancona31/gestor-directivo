@@ -15,7 +15,7 @@ import {
 } from "@/app/(personal)/censo/[estancia]/acciones-salidas";
 import { marcarSigueIgual, mostrarSigue, useMarcadoSigueIgual } from "./barra-sigue";
 import { usePiso } from "./contexto";
-import { siFallaLaAccion } from "@/lib/navegacion/acciones";
+import { guardarAccion, noSabemos } from "@/lib/navegacion/acciones";
 
 export function BotonSigueIgual({ estanciaId, nombre }: { estanciaId: string; nombre: string }) {
   const piso = usePiso();
@@ -43,38 +43,45 @@ export function BotonSigueIgual({ estanciaId, nombre }: { estanciaId: string; no
       onClick={() => {
         // Se ve hecho al instante; si la base no lo guarda, regresa el botón.
         marcarSigueIgual(estanciaId, true);
-        iniciar(async () => {
-          const r = await sigueIgualAccion(estanciaId, crypto.randomUUID()).catch(
-            siFallaLaAccion(() => null),
-          );
-          if (!r || !r.ok) {
-            marcarSigueIgual(estanciaId, false);
-            piso.avisar({
-              titulo: r?.error ?? "No hubo conexión. Intenta de nuevo.",
-              icono: "atencion",
-              tono: "rojo",
-            });
-            return;
-          }
-          const id = r.valor.actualizacionId;
-          mostrarSigue({
-            titulo: r.valor.repetida ? "Ya estaba actualizado hoy" : "Sigue igual",
-            detalle: `${nombre} · revisado hoy, sin cambios`,
-            estanciaId,
-            excluir: ["actualizar_hoy"],
-            deshacer: r.valor.repetida
-              ? null
-              : {
-                  hacer: async () => {
-                    const d = await anularActualizacionAccion(estanciaId, id);
-                    if (!d.ok) return d.error;
-                    marcarSigueIgual(estanciaId, false);
-                    return null;
+        guardarAccion(
+          iniciar,
+          {
+            nombre: `Sigue igual · ${nombre}`,
+            accion: sigueIgualAccion,
+            args: (clave) => [estanciaId, clave],
+            repetible: true,
+          },
+          (r) => {
+            if (!r.ok) {
+              marcarSigueIgual(estanciaId, false);
+              piso.avisar({
+                titulo: r.error,
+                icono: "atencion",
+                tono: "rojo",
+              });
+              return;
+            }
+            const id = r.valor.actualizacionId;
+            mostrarSigue({
+              titulo: r.valor.repetida ? "Ya estaba actualizado hoy" : "Sigue igual",
+              detalle: `${nombre} · revisado hoy, sin cambios`,
+              estanciaId,
+              excluir: ["actualizar_hoy"],
+              deshacer: r.valor.repetida
+                ? null
+                : {
+                    hacer: async () => {
+                      const d = await anularActualizacionAccion(estanciaId, id).catch(noSabemos);
+                      if (!d.ok) return d.error;
+                      marcarSigueIgual(estanciaId, false);
+                      return null;
+                    },
                   },
-                },
-            textoDeshecho: `Falta la actualización de hoy · ${nombre}`,
-          });
-        });
+              textoDeshecho: `Falta la actualización de hoy · ${nombre}`,
+            });
+          },
+          () => marcarSigueIgual(estanciaId, false),
+        );
       }}
       className="boton-resorte inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-acento-suave px-3.5 text-subencabezado font-semibold text-acento disabled:opacity-50"
     >

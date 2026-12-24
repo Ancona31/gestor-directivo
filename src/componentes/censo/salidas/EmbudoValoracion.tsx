@@ -35,6 +35,7 @@ import {
   type ContextoValoracion,
 } from "./flujo-valoracion";
 import { OTRA, type Respuestas } from "./flujo-salidas";
+import { noSabemos } from "@/lib/navegacion/acciones";
 
 const TITULO: Record<ContextoValoracion["modo"], (c: ContextoValoracion) => string> = {
   no_apto: (c) => `${c.tipo.toUpperCase()} no apta`,
@@ -99,8 +100,8 @@ export function EmbudoValoracion({
             if (contexto.modo === "agregar" || contexto.modo === "todavia_no") {
               const r =
                 contexto.modo === "agregar"
-                  ? await agregarPedidoAccion(pendienteId, pedidosDe(a))
-                  : await todaviaNoEnCondicionesAccion(pendienteId, pedidosDe(a));
+                  ? await agregarPedidoAccion(pendienteId, pedidosDe(a)).catch(noSabemos)
+                  : await todaviaNoEnCondicionesAccion(pendienteId, pedidosDe(a)).catch(noSabemos);
               if (!r.ok) return { ok: false, codigo: "dato", error: r.error };
               listo({
                 titulo: contexto.modo === "agregar" ? "Agregado" : `${s} en espera`,
@@ -113,8 +114,8 @@ export function EmbudoValoracion({
             if (contexto.modo === "decidir" || contexto.modo === "no_se_pudo") {
               const plan = contexto.modo === "decidir" ? planDecidir(a, contexto) : null;
               const r = plan
-                ? await decidirNoCandidatoAccion(pendienteId, plan, clave)
-                : await decidirNoSePudoAccion(pendienteId, a.nsp ?? "", clave);
+                ? await decidirNoCandidatoAccion(pendienteId, plan, clave).catch(noSabemos)
+                : await decidirNoSePudoAccion(pendienteId, a.nsp ?? "", clave).catch(noSabemos);
               if (!r.ok) return { ok: false, codigo: "dato", error: r.error };
               const titulo = plan
                 ? plan.decision === "se_va_sin_operarse"
@@ -141,7 +142,9 @@ export function EmbudoValoracion({
                   r.valor.decisionId && (plan || a.nsp !== "jefe")
                     ? {
                         hacer: async () => {
-                          const d = await deshacerDecisionAccion(r.valor.decisionId);
+                          const d = await deshacerDecisionAccion(r.valor.decisionId).catch(
+                            noSabemos,
+                          );
                           return d.ok ? null : d.error;
                         },
                       }
@@ -152,8 +155,10 @@ export function EmbudoValoracion({
             }
             const r =
               contexto.modo === "no_apto"
-                ? await valoracionNoAptaAccion(pendienteId, planNoApto(a), clave)
-                : await contestarInterconsultaAccion(pendienteId, planContesto(a), clave);
+                ? await valoracionNoAptaAccion(pendienteId, planNoApto(a), clave).catch(noSabemos)
+                : await contestarInterconsultaAccion(pendienteId, planContesto(a), clave).catch(
+                    noSabemos,
+                  );
             if (!r.ok) return { ok: false, codigo: "dato", error: r.error };
             const plan = contexto.modo === "no_apto" ? planNoApto(a) : null;
             listo({
@@ -178,7 +183,7 @@ export function EmbudoValoracion({
               deshacer: r.valor.vueltaId
                 ? {
                     hacer: async () => {
-                      const d = await deshacerVueltaAccion(r.valor.vueltaId);
+                      const d = await deshacerVueltaAccion(r.valor.vueltaId).catch(noSabemos);
                       return d.ok ? null : d.error;
                     },
                   }

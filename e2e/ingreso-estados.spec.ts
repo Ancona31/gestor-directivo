@@ -90,7 +90,7 @@ test("falla de red al confirmar: se conserva todo y el reintento (doble toque) i
     return r.continue();
   });
   await opcion(page, "Ingresar al censo").click();
-  await expect(embudo(page).getByText("No se guardó")).toBeVisible();
+  await expect(embudo(page).getByText("No llegó la respuesta")).toBeVisible();
   await expect(
     actual(page).getByRole("heading", { name: "Paciente Prueba Estados" }),
   ).toBeVisible();

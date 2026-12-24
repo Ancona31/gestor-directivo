@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useState, useTransition } from "react";
 import { clases } from "@/componentes/ui";
 import {
   nombreCorto,
@@ -21,7 +21,7 @@ import {
   RenglonElegir,
   type RenglonAbierto,
 } from "./AjustesDelPendiente";
-import { fallaDeAccion } from "@/lib/navegacion/acciones";
+import { fallaDeAccion, guardarAccion } from "@/lib/navegacion/acciones";
 
 /**
  * «Agregar pendiente» del médico de base (0352; entrevista del 2 dic, punto 17). El diálogo es el
@@ -36,12 +36,9 @@ export function usePedidoMedicoBase(abierto: boolean) {
   const [prep, setPrep] = useState<PreparacionPedido | null>(null);
   const [para, setPara] = useState<string | null>(null);
   const [pidiendo, iniciar] = useTransition();
-  // Una clave por apertura: un doble toque o un reintento no duplican la asignación.
-  const clave = useRef<string | null>(null);
 
   useEffect(() => {
     if (!abierto) return;
-    clave.current = crypto.randomUUID();
     let vigente = true;
     void prepararPedidoAccion()
       .catch(fallaDeAccion)
@@ -63,27 +60,29 @@ export function usePedidoMedicoBase(abierto: boolean) {
       alTerminar: (r: { ok: true } | { ok: false; error: string }) => void,
     ) => {
       const elegido = prep?.residentes.find((r) => r.id === para) ?? null;
-      iniciar(async () => {
-        const r = await pedirPendienteAccion(
-          estanciaId,
-          pedido,
-          elegido?.id ?? null,
-          clave.current ?? crypto.randomUUID(),
-        );
-        if (!r.ok) {
-          if (r.sesionVencida) piso.revisar(r);
-          alTerminar({ ok: false, error: r.error });
-          return;
-        }
-        clave.current = crypto.randomUUID();
-        piso.avisar({
-          titulo: elegido ? `Pedido para ${residenteCorto(elegido)}` : "Pendiente pedido",
-          mensaje: `${r.valor.texto} · queda a tu nombre`,
-          icono: "mas",
-          tono: "acento",
-        });
-        alTerminar({ ok: true });
-      });
+      guardarAccion(
+        iniciar,
+        {
+          nombre: "Pedir pendiente",
+          accion: pedirPendienteAccion,
+          args: (clave) => [estanciaId, pedido, elegido?.id ?? null, clave],
+          repetible: true,
+        },
+        (r) => {
+          if (!r.ok) {
+            if (r.sesionVencida) piso.revisar(r);
+            alTerminar({ ok: false, error: r.error });
+            return;
+          }
+          piso.avisar({
+            titulo: elegido ? `Pedido para ${residenteCorto(elegido)}` : "Pendiente pedido",
+            mensaje: `${r.valor.texto} · queda a tu nombre`,
+            icono: "mas",
+            tono: "acento",
+          });
+          alTerminar({ ok: true });
+        },
+      );
     },
     [prep, para, piso],
   );

@@ -38,6 +38,7 @@ import { lineaDelTiempo } from "../../_piso/CicloPendiente";
 import { contextoPendiente, usePiso } from "../../_piso/contexto";
 import { DetallePendiente } from "../../_piso/HistorialPendientes";
 import { useHistorialPase } from "./datos-historial";
+import { guardarAccion } from "@/lib/navegacion/acciones";
 
 const ROTULO =
   "flex items-baseline justify-between gap-2 text-leyenda-2 font-bold tracking-[0.05em] text-texto-terciario uppercase";
@@ -365,7 +366,6 @@ function AgregarEnLinea({
   const piso = usePiso();
   const [texto, setTexto] = useState("");
   const [guardando, iniciar] = useTransition();
-  const clave = useRef<string | null>(null);
   const limpio = texto.trim();
   function agregar() {
     if (!limpio || guardando) return;
@@ -375,21 +375,26 @@ function AgregarEnLinea({
       setTexto("");
       return;
     }
-    clave.current ??= crypto.randomUUID();
-    const k = clave.current;
-    iniciar(async () => {
-      const r = await crearPedidoAccion(p.estancia_id, { texto: limpio }, k);
-      if (!piso.revisar(r)) return;
-      clave.current = null;
-      setTexto("");
-      piso.avisar({
-        titulo: piso.esJefe ? "Pendiente asignado al equipo" : "Pendiente agregado",
-        mensaje: r.valor.nombre,
-        icono: "mas",
-        tono: "acento",
-      });
-      piso.preguntarSiDifiere(p, r.valor.id);
-    });
+    guardarAccion(
+      iniciar,
+      {
+        nombre: "Agregar pendiente",
+        accion: crearPedidoAccion,
+        args: (clave) => [p.estancia_id, { texto: limpio }, clave],
+        repetible: true,
+      },
+      (r) => {
+        if (!piso.revisar(r)) return;
+        setTexto("");
+        piso.avisar({
+          titulo: piso.esJefe ? "Pendiente asignado al equipo" : "Pendiente agregado",
+          mensaje: r.valor.nombre,
+          icono: "mas",
+          tono: "acento",
+        });
+        piso.preguntarSiDifiere(p, r.valor.id);
+      },
+    );
   }
   return (
     <div className="mt-1 flex flex-col gap-1.5">
@@ -406,7 +411,6 @@ function AgregarEnLinea({
           value={texto}
           onChange={(e) => {
             setTexto(e.target.value);
-            clave.current = null;
           }}
           tabIndex={actual ? 0 : -1}
           maxLength={300}

@@ -12,6 +12,7 @@ import {
 } from "@/componentes/ui";
 import { periodo, TIPOS_AUSENCIA, type TipoAusencia } from "@/lib/dominio/plantilla";
 import { anularAusencia, registrarAusencia } from "../../../acciones";
+import { noSabemos } from "@/lib/navegacion/acciones";
 
 /**
  * Ausencia en tres preguntas: tipo, desde y hasta. Mientras dure, el médico de base no entra al
@@ -107,7 +108,7 @@ export function RegistrarAusencia({
               onClick={() =>
                 iniciar(async () => {
                   setError(null);
-                  const r = await anularAusencia(listo.id);
+                  const r = await anularAusencia(listo.id).catch(noSabemos);
                   if (r.ok) setDeshecho(true);
                   else setError(r.error);
                 })
@@ -139,7 +140,7 @@ export function RegistrarAusencia({
           tipo: r.tipo as TipoAusencia,
           desde,
           hasta,
-        });
+        }).catch(noSabemos);
         if (!resultado.ok) throw new Error(resultado.error);
         setListo({
           id: resultado.valor.id,

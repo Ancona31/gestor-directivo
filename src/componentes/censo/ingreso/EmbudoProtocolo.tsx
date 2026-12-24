@@ -69,6 +69,7 @@ import {
   esRenglonClasico,
   type FijoBateria,
 } from "@/lib/dominio/censo";
+import { tituloDeError, TEXTO_SIN_RESPUESTA } from "@/lib/navegacion/acciones";
 
 const VERSION = 1;
 const nuevaClave = () => crypto.randomUUID();
@@ -311,7 +312,7 @@ export function EmbudoProtocolo({
           ? { codigo: "sesion", texto: SESION_VENCIDA }
           : {
               codigo: "red",
-              texto: "No hubo conexión. Lo capturado sigue aquí; intenta de nuevo.",
+              texto: TEXTO_SIN_RESPUESTA,
             },
       );
     } finally {
@@ -794,7 +795,7 @@ export function EmbudoProtocolo({
                     tono={
                       error.codigo === "dato" || error.codigo === "regla" ? "atencion" : "error"
                     }
-                    titulo={error.codigo === "sesion" ? "Tu sesión terminó" : "No se guardó"}
+                    titulo={tituloDeError(error.codigo)}
                     anunciar="urgente"
                   >
                     {error.texto}

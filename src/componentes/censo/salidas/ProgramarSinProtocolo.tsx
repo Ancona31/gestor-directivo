@@ -25,6 +25,7 @@ import {
   programarConLabsAlteradosAccion,
   programarSinProtocoloAccion,
 } from "@/app/(personal)/censo/[estancia]/acciones-salidas";
+import { guardarAccion } from "@/lib/navegacion/acciones";
 
 export interface FaltaSinProtocolo {
   texto: string;
@@ -61,28 +62,38 @@ export function ProgramarSinProtocolo({
   const [nota, setNota] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [ocupado, iniciar] = useTransition();
-  const [clave] = useState(() => crypto.randomUUID());
   const ficha = `/censo?paciente=${estanciaId}`;
 
   function programar() {
     if (!motivo) return;
-    iniciar(async () => {
-      const r = await (graves ? programarConLabsAlteradosAccion : programarSinProtocoloAccion)(
-        estanciaId,
-        { motivo, nota, clave },
-      );
-      if (!r.ok) setError(r.error);
-      else router.push(ficha);
-    });
+    guardarAccion(
+      iniciar,
+      {
+        nombre: "Programar sin su protocolo",
+        accion: graves ? programarConLabsAlteradosAccion : programarSinProtocoloAccion,
+        args: (clave) => [estanciaId, { motivo, nota, clave }],
+        repetible: true,
+      },
+      (r) => {
+        if (!r.ok) setError(r.error);
+        else router.push(ficha);
+      },
+    );
   }
   function deshacer(m: MarcaSinProtocolo) {
-    iniciar(async () => {
-      const r = await (
-        m.tipo === "labs" ? deshacerLabsAlteradosAccion : deshacerSinProtocoloAccion
-      )(estanciaId, m.id);
-      if (!r.ok) setError(r.error);
-      else router.push(ficha);
-    });
+    guardarAccion(
+      iniciar,
+      {
+        nombre: "Quitar la excepción del protocolo",
+        accion: m.tipo === "labs" ? deshacerLabsAlteradosAccion : deshacerSinProtocoloAccion,
+        args: () => [estanciaId, m.id],
+        repetible: true,
+      },
+      (r) => {
+        if (!r.ok) setError(r.error);
+        else router.push(ficha);
+      },
+    );
   }
 
   const listaFaltan = (

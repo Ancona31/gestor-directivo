@@ -24,6 +24,7 @@ import {
 } from "@/lib/servidor/pin-jefe";
 import { CampoPin } from "../../_acceso/CampoPin";
 import { RUTA_PARTE } from "@/lib/navegacion/configuracion";
+import { noHuboRespuesta, fallaDeAccionCallada, guardarAccion } from "@/lib/navegacion/acciones";
 
 /**
  * PIN de la cuenta del jefe: crear, cambiar, quitar, intentos y desbloquear. `sinPin`: en esta
@@ -55,7 +56,7 @@ export function MiPin({
   // Lo que está a la vista ya se vio: el aviso no vuelve a salir al confirmar con la passkey.
   const sinVer = intentos.some((i) => i.sinVer > 0);
   useEffect(() => {
-    if (conPasskey && sinVer) void verAvisoPinJefe();
+    if (conPasskey && sinVer) void verAvisoPinJefe().catch(fallaDeAccionCallada);
   }, [conPasskey, sinVer]);
 
   const bloqueado = bloqueoTotal || intentos.some((i) => i.bloqueadoHasta);
@@ -75,7 +76,7 @@ export function MiPin({
     if (pinObvio(pin)) return setError(MENSAJE_PIN_OBVIO);
     if (pin !== otraVez) return setError("Los dos PIN no coinciden.");
     iniciar(async () => {
-      const r = await definirPinJefe(pin);
+      const r = await definirPinJefe(pin).catch(noHuboRespuesta);
       if (!r.ok) return setError(r.error);
       setAbierto(false);
       setPin("");
@@ -110,7 +111,19 @@ export function MiPin({
                 tamano="grande"
                 ancho="completo"
                 cargando={ocupado}
-                onClick={() => iniciar(() => salirJefe())}
+                onClick={() =>
+                  guardarAccion(
+                    iniciar,
+                    {
+                      nombre: "Cerrar sesión",
+                      accion: salirJefe,
+                      args: () => [],
+                      repetible: true,
+                      sinValor: true,
+                    },
+                    () => undefined,
+                  )
+                }
               >
                 Salir y entrar con mi contraseña
               </Boton>
@@ -186,12 +199,20 @@ export function MiPin({
                     accion
                     titulo={bloqueoTotal ? "Volver a encender mi PIN" : "Desbloquear mi PIN"}
                     onClick={() =>
-                      iniciar(async () => {
-                        const r = await desbloquearPinJefe();
-                        if (!r.ok) return setError(r.error);
-                        setHecho("PIN desbloqueado en todos tus equipos.");
-                        router.refresh();
-                      })
+                      guardarAccion(
+                        iniciar,
+                        {
+                          nombre: "Desbloquear mi PIN",
+                          accion: desbloquearPinJefe,
+                          args: () => [],
+                          repetible: false,
+                        },
+                        (r) => {
+                          if (!r.ok) return setError(r.error);
+                          setHecho("PIN desbloqueado en todos tus equipos.");
+                          router.refresh();
+                        },
+                      )
                     }
                   />
                 ) : null}
@@ -264,12 +285,20 @@ export function MiPin({
             estilo: "destructiva",
             alElegir: () => {
               setQuitar(false);
-              iniciar(async () => {
-                const r = await quitarPinJefe();
-                if (!r.ok) return setError(r.error);
-                setHecho("PIN quitado.");
-                router.refresh();
-              });
+              guardarAccion(
+                iniciar,
+                {
+                  nombre: "Quitar mi PIN",
+                  accion: quitarPinJefe,
+                  args: () => [],
+                  repetible: false,
+                },
+                (r) => {
+                  if (!r.ok) return setError(r.error);
+                  setHecho("PIN quitado.");
+                  router.refresh();
+                },
+              );
             },
           },
         ]}

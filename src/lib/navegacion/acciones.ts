@@ -1,4 +1,4 @@
-import { unstable_isUnrecognizedActionError } from "next/navigation";
+import { unstable_isUnrecognizedActionError, unstable_rethrow } from "next/navigation";
 import { ocupar } from "./momento-seguro";
 import { avisarVersionNueva, esClienteDesactualizado } from "./version-nueva";
 
@@ -12,6 +12,10 @@ import { avisarVersionNueva, esClienteDesactualizado } from "./version-nueva";
  * - Cualquier otro error (sin red, el servidor tronó): queda un aviso visible («No se pudo
  *   completar…»), salvo en lecturas de fondo (fallaDeAccionCallada) o cuando quien llama ya
  *   muestra su propio mensaje (siFallaLaAccion).
+ * - Guardar algo (guardarAccion, enviarAccion): si se perdió la respuesta no se sabe si la base
+ *   guardó. No se afirma ni que sí ni que no: queda un aviso que no se quita solo
+ *   (src/app/AvisoSinRespuesta.tsx) con «Reintentar» (misma clave, mismos datos) o, si repetir no
+ *   es seguro, «Actualizar y revisar».
  *
  * La guarda src/lib/navegacion/sin-errores-mudos.test.ts impide volver a `.catch(() => …)`.
  */
@@ -68,6 +72,64 @@ export function siFallaLaAccion<T>(respaldo: () => T): (error: unknown) => T {
   };
 }
 
+interface SinRespuesta {
+  ok: false;
+  codigo: "red";
+  error: string;
+  sesionVencida?: undefined;
+  yaHecho?: undefined;
+  bloqueo?: undefined;
+  sinPin?: undefined;
+}
+
+/** Para quien muestra el error en su propio lugar y se perdió la respuesta de algo que guardaba. */
+export const TEXTO_SIN_RESPUESTA =
+  "No sabemos si se guardó. Lo escrito sigue aquí; revísalo antes de repetir.";
+
+/**
+ * `.catch(noHuboRespuesta)` al entrar, desbloquear o poner el PIN: volver a intentarlo es lo que toca (nada se
+ * duplica) y el PIN nunca se guarda en el aviso. Trae los campos de las respuestas de acceso.
+ */
+export function noHuboRespuesta(
+  error: unknown,
+): SinRespuesta & { resultado: "error"; mensaje: string } {
+  const r = noSabemos(error);
+  const texto = "No llegó la respuesta. Revisa la conexión y vuelve a intentarlo.";
+  return { ...r, error: texto, resultado: "error", mensaje: texto };
+}
+
+/** Para `useActionState`: sin respuesta, el formulario sigue en pie y lo dice en su error. */
+export function formularioEnPie<E extends { error?: string | null }>(
+  accion: (estado: E, datos: FormData) => Promise<E>,
+): (estado: E, datos: FormData) => Promise<E> {
+  return (estado, datos) =>
+    accion(estado, datos).catch((e: unknown) => {
+      // El formulario se vacía al terminar: el correo se devuelve, como en un intento fallido.
+      const correo = datos.get("correo");
+      return {
+        ...estado,
+        ...(typeof correo === "string" ? { correo } : {}),
+        error: noHuboRespuesta(e).error,
+      };
+    });
+}
+
+/** El título del error de una hoja, según su código: solo afirma que no se guardó si así fue. */
+export function tituloDeError(codigo: string | null | undefined): string {
+  if (codigo === "sesion") return "Tu sesión terminó";
+  return codigo === "red" ? "No llegó la respuesta" : "No se guardó";
+}
+
+/**
+ * `.catch(noSabemos)` en las hojas que enseñan su error con lo escrito a la vista: no afirma si se
+ * guardó. El código «red» distingue esto de un rechazo.
+ */
+export function noSabemos(error: unknown): SinRespuesta {
+  unstable_rethrow(error);
+  atenderVersion(error);
+  return { ok: false, codigo: "red", error: TEXTO_SIN_RESPUESTA };
+}
+
 /**
  * Llama una acción ya iniciada (`await llamarAccion(guardarAccion(x))`): mientras está en curso,
  * la app no se recarga sola (es un «envío en curso»). Si falla, como fallaDeAccion (o callada).
@@ -84,4 +146,197 @@ export async function llamarAccion<T>(
   } finally {
     soltar();
   }
+}
+
+// ── Guardar sin dudas: guardado, rechazado o no sabemos ───────────────────────
+
+/**
+ * Cómo terminó una acción que guarda:
+ * - `guardado`: la base lo confirmó.
+ * - `rechazado`: el servidor contestó que no, con su motivo (también la sesión vencida, que cada
+ *   pantalla trata como siempre con lo que trae `respuesta`).
+ * - `no-sabemos`: no llegó la respuesta; pudo guardarse o no.
+ * - `otra-version`: el servidor ya no conoce la acción de este cliente; no corrió. Lo atiende el
+ *   aviso de versión nueva.
+ */
+export type Desenlace<R> =
+  | { estado: "guardado"; respuesta: R }
+  | { estado: "rechazado"; respuesta: R; motivo: string | null }
+  | { estado: "no-sabemos" }
+  | { estado: "otra-version" };
+
+export interface PedidoDeAccion<A extends unknown[], R> {
+  /** Qué se está guardando, para el aviso: «Agregar pendiente». */
+  nombre: string;
+  accion: (...args: A) => Promise<R>;
+  /**
+   * Los argumentos de la acción. `clave` es la de idempotencia: la misma mientras no se sepa que
+   * estos datos se guardaron, y otra en cuanto cambian. Si la acción no lleva clave, se ignora.
+   */
+  args: (clave: string) => [...NoInfer<A>];
+  /** Datos que no se ven en `args` (un FormData, p. ej.): distinguen un envío de otro. */
+  datos?: unknown;
+  /**
+   * ¿Mandarla otra vez con los mismos datos deja lo mismo que mandarla una? Sí si la base respeta
+   * la clave, o si repetir no cambia nada (deja el mismo valor, «ya estaba hecho»). Si no, el aviso
+   * no ofrece reintentar: ofrece «Actualizar y revisar».
+   */
+  repetible: boolean;
+  /**
+   * Lo que cambia, si otro cambio puede dejarlo atrás: «serie:<id>», «alta:<estancia>». Al guardarse
+   * algo sobre lo mismo, lo que se quedó sin respuesta ya no vale: se olvida su clave (repetirlo con
+   * ella contestaría el resultado viejo) y su aviso (reintentarlo pisaría lo nuevo).
+   */
+  sobre?: string;
+  /** La acción no devuelve nada (cerrar sesión): una respuesta vacía es que sí terminó. */
+  sinValor?: boolean;
+}
+
+/** Un envío del que no se sabe si se guardó. */
+export interface EnvioSinRespuesta {
+  id: string;
+  nombre: string;
+  /** Cerrar sesión y parecidos: no se guarda nada, se hace. */
+  sinValor: boolean;
+  /** Lo vuelve a mandar igual; null si repetirlo no es seguro. */
+  reintentar: (() => void) | null;
+  /** Se está mandando otra vez. */
+  enviando: boolean;
+}
+
+/** Claves de los envíos que aún no se confirman: por acción y datos. Solo en memoria. */
+const claves = new Map<string, { clave: string; sobre: string | null }>();
+let sinRespuesta: readonly EnvioSinRespuesta[] = [];
+const oyentes = new Set<() => void>();
+
+function ponerSinRespuesta(lista: readonly EnvioSinRespuesta[]) {
+  sinRespuesta = lista;
+  for (const f of oyentes) f();
+}
+
+/** Lo que falta por saber, para el aviso (useSyncExternalStore). */
+export const enviosSinRespuesta = () => sinRespuesta;
+const NINGUNO: readonly EnvioSinRespuesta[] = [];
+export const sinEnviosEnElServidor = () => NINGUNO;
+export function alCambiarSinRespuesta(f: () => void): () => void {
+  oyentes.add(f);
+  return () => oyentes.delete(f);
+}
+/** La persona cierra el aviso. La clave se conserva: repetirlo a mano tampoco duplica. */
+export function descartarSinRespuesta(id: string) {
+  if (sinRespuesta.some((x) => x.id === id))
+    ponerSinRespuesta(sinRespuesta.filter((x) => x.id !== id));
+}
+
+/** Se guardó algo más nuevo sobre lo mismo: lo que se quedó sin respuesta ya no se repite. */
+function dejarAtras(sobre: string) {
+  for (const [id, c] of claves)
+    if (c.sobre === sobre) {
+      claves.delete(id);
+      descartarSinRespuesta(id);
+    }
+}
+
+function clasificar<R>(respuesta: R, sinValor: boolean): Desenlace<R> {
+  if (respuesta === undefined || respuesta === null)
+    return sinValor ? { estado: "guardado", respuesta } : { estado: "no-sabemos" };
+  const r = respuesta as { ok?: unknown; error?: unknown; mensaje?: unknown };
+  if (typeof respuesta !== "object" || r.ok !== false) return { estado: "guardado", respuesta };
+  const motivo = [r.error, r.mensaje].find((x) => typeof x === "string") as string | undefined;
+  return { estado: "rechazado", respuesta, motivo: motivo ?? null };
+}
+
+/** Lo que distingue un envío de otro: la acción y sus datos, sin la clave. */
+function identidad<A extends unknown[], R>(p: PedidoDeAccion<A, R>): string {
+  return `${p.nombre}\n${JSON.stringify([p.args(""), p.datos ?? null])}`;
+}
+
+/** El servidor ya no conoce la acción: seguro que no corrió. */
+function esAccionInexistente(error: unknown): boolean {
+  return (
+    unstable_isUnrecognizedActionError(error) ||
+    (error instanceof Error && error.name === "UnrecognizedActionError")
+  );
+}
+
+/** Manda la acción y dice cómo terminó. Una redirección de Next sigue su camino. */
+export async function desenlaceDe<A extends unknown[], R>(
+  p: PedidoDeAccion<A, R>,
+  reintentar?: () => void,
+): Promise<Desenlace<R>> {
+  const id = identidad(p);
+  const clave = claves.get(id)?.clave ?? crypto.randomUUID();
+  claves.set(id, { clave, sobre: p.sobre ?? null });
+  if (sinRespuesta.some((x) => x.id === id))
+    ponerSinRespuesta(sinRespuesta.map((x) => (x.id === id ? { ...x, enviando: true } : x)));
+  const soltar = ocupar("envio");
+  let d: Desenlace<R>;
+  try {
+    d = clasificar(await p.accion(...p.args(clave)), p.sinValor ?? false);
+  } catch (error) {
+    try {
+      unstable_rethrow(error);
+    } catch (deNext) {
+      claves.delete(id);
+      descartarSinRespuesta(id);
+      throw deNext;
+    }
+    // Un fragmento que ya no está también es de otra versión, pero la acción sí pudo correr.
+    const noCorrio = esAccionInexistente(error);
+    if (!atenderVersion(error)) console.error(error);
+    d = { estado: noCorrio ? "otra-version" : "no-sabemos" };
+  } finally {
+    soltar();
+  }
+  if (d.estado === "no-sabemos") {
+    const envio: EnvioSinRespuesta = {
+      id,
+      nombre: p.nombre,
+      sinValor: p.sinValor ?? false,
+      reintentar: p.repetible ? (reintentar ?? null) : null,
+      enviando: false,
+    };
+    ponerSinRespuesta([...sinRespuesta.filter((x) => x.id !== id), envio]);
+  } else {
+    // Ya guardado, lo siguiente igual es otro envío. Un rechazo conserva la clave: no estorba.
+    if (d.estado === "guardado") {
+      claves.delete(id);
+      if (p.sobre) dejarAtras(p.sobre);
+    }
+    descartarSinRespuesta(id);
+  }
+  return d;
+}
+
+/**
+ * La respuesta del servidor (guardado o rechazado, como siempre), o null si no se sabe: el aviso ya
+ * quedó puesto y la pantalla solo deja las cosas como estaban, con lo escrito. `reintentar` vuelve
+ * a hacer lo mismo con los mismos datos.
+ */
+export async function enviarAccion<A extends unknown[], R>(
+  p: PedidoDeAccion<A, R>,
+  reintentar?: () => void,
+): Promise<R | null> {
+  const d = await desenlaceDe(p, reintentar);
+  return d.estado === "guardado" || d.estado === "rechazado" ? d.respuesta : null;
+}
+
+/**
+ * Para lo que corre en una transición: `guardarAccion(iniciar, {…}, (r) => …)`. `alResponder` recibe
+ * lo que contestó el servidor; `alNoSaber`, si hace falta, quita lo que se pintó antes de tiempo.
+ * «Reintentar» repite todo esto tal cual: mismos datos, misma clave y lo mismo al terminar.
+ */
+export function guardarAccion<A extends unknown[], R>(
+  iniciar: (f: () => Promise<void>) => void,
+  p: PedidoDeAccion<A, R>,
+  alResponder: (r: R) => unknown,
+  alNoSaber?: () => void,
+) {
+  const enviar = () =>
+    iniciar(async () => {
+      const d = await desenlaceDe(p, enviar);
+      if (d.estado === "guardado" || d.estado === "rechazado") await alResponder(d.respuesta);
+      else alNoSaber?.();
+    });
+  enviar();
 }

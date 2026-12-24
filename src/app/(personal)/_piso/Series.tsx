@@ -64,7 +64,7 @@ import {
 } from "./AjustesDelPendiente";
 import { fechaCorta, hora } from "./formato";
 import { transporteDeSiempre } from "./useEnVivo";
-import { fallaDeAccion, fallaDeAccionCallada } from "@/lib/navegacion/acciones";
+import { fallaDeAccion, fallaDeAccionCallada, guardarAccion } from "@/lib/navegacion/acciones";
 
 // ── Pedir: «Se repite» ──────────────────────────────────────────────────────────
 
@@ -74,7 +74,6 @@ export function useSerieNueva(abierto: boolean) {
   const [activa, setActiva] = useState(false);
   const [opciones, setOpciones] = useState<OpcionesSerie>(OPCIONES_SERIE_INICIALES);
   const [guardando, iniciar] = useTransition();
-  const clave = useRef<string>("");
   // Cada apertura empieza apagada y con lo de omisión (diario, hasta el alta, sin foto).
   const [abiertoAntes, setAbiertoAntes] = useState(abierto);
   if (abierto !== abiertoAntes) {
@@ -84,9 +83,6 @@ export function useSerieNueva(abierto: boolean) {
       setOpciones(OPCIONES_SERIE_INICIALES);
     }
   }
-  useEffect(() => {
-    if (abierto) clave.current = crypto.randomUUID();
-  }, [abierto]);
 
   const crear = useCallback(
     (
@@ -95,34 +91,41 @@ export function useSerieNueva(abierto: boolean) {
       quien: { para: string | null; prioritario: boolean; nombrePara?: string | null },
       alTerminar: (r: { ok: true } | { ok: false; error: string }) => void,
     ) => {
-      iniciar(async () => {
-        const r = await crearSerieAccion(
-          estanciaId,
-          pedido,
-          opciones,
-          { para: quien.para, prioritario: quien.prioritario },
-          clave.current || crypto.randomUUID(),
-        );
-        if (!r.ok) {
-          if (r.sesionVencida) piso.revisar(r);
-          alTerminar({ ok: false, error: r.error });
-          return;
-        }
-        clave.current = crypto.randomUUID();
-        piso.avisar({
-          titulo: quien.nombrePara ? `Se repite · para ${quien.nombrePara}` : "Se repite",
-          mensaje: `${r.valor.texto} · ${ETIQUETA_FRECUENCIA[opciones.frecuencia].toLowerCase()}, ${textoHasta(
-            {
-              hasta: opciones.hasta,
-              veces: opciones.veces ?? null,
-              hasta_fecha: opciones.hastaFecha ?? null,
-            },
-          )}`,
-          icono: "repetir",
-          tono: "acento",
-        });
-        alTerminar({ ok: true });
-      });
+      guardarAccion(
+        iniciar,
+        {
+          nombre: "Agregar pendiente que se repite",
+          accion: crearSerieAccion,
+          args: (clave) => [
+            estanciaId,
+            pedido,
+            opciones,
+            { para: quien.para, prioritario: quien.prioritario },
+            clave,
+          ],
+          repetible: true,
+        },
+        (r) => {
+          if (!r.ok) {
+            if (r.sesionVencida) piso.revisar(r);
+            alTerminar({ ok: false, error: r.error });
+            return;
+          }
+          piso.avisar({
+            titulo: quien.nombrePara ? `Se repite · para ${quien.nombrePara}` : "Se repite",
+            mensaje: `${r.valor.texto} · ${ETIQUETA_FRECUENCIA[opciones.frecuencia].toLowerCase()}, ${textoHasta(
+              {
+                hasta: opciones.hasta,
+                veces: opciones.veces ?? null,
+                hasta_fecha: opciones.hastaFecha ?? null,
+              },
+            )}`,
+            icono: "repetir",
+            tono: "acento",
+          });
+          alTerminar({ ok: true });
+        },
+      );
     },
     [opciones, piso],
   );
@@ -618,7 +621,6 @@ function CambiarSerie({
   const [enPausa, setEnPausa] = useState(false);
   // «Terminar» no se deshace: pide confirmación en el sitio (Ángel, 6 dic: «que pregunte antes»).
   const [confirmar, setConfirmar] = useState(false);
-  const clave = useRef("");
   // La hoja existe para cambiar esto: «Cada cuánto» empieza abierto y elegir sigue de un toque.
   const renglones = useRenglonAbierto(serie !== null, "cada");
   if ((serie?.id ?? null) !== de) {
@@ -627,46 +629,48 @@ function CambiarSerie({
     setEnPausa(serie?.estado === "pausada");
     setConfirmar(false);
   }
-  useEffect(() => {
-    if (serie) clave.current = crypto.randomUUID();
-  }, [serie]);
   function hacer(
     accion: "pausar" | "reanudar" | "frecuencia" | "terminar",
     frecuencia: FrecuenciaSerie | null = null,
   ) {
     if (!serie) return;
     if (accion === "pausar" || accion === "reanudar") setEnPausa(accion === "pausar");
-    iniciar(async () => {
-      const r = await cambiarSerieAccion(
-        serie.id,
-        accion,
-        frecuencia,
-        clave.current || crypto.randomUUID(),
-      );
-      if (!r.ok) {
-        if (r.sesionVencida) piso.revisar(r);
-        setError(r.error);
-        setEnPausa(serie.estado === "pausada");
-        return;
-      }
-      piso.avisar({
-        titulo:
-          accion === "pausar"
-            ? "Serie en pausa"
-            : accion === "reanudar"
-              ? "Serie reanudada"
-              : accion === "terminar"
-                ? "Serie terminada"
-                : `Ahora ${ETIQUETA_FRECUENCIA[frecuencia!].toLowerCase()}`,
-        mensaje:
-          accion === "frecuencia"
-            ? `${serie.nombre} · a partir de la siguiente vuelta`
-            : serie.nombre,
-        icono: "repetir",
-        tono: "acento",
-      });
-      alCambiar();
-    });
+    guardarAccion(
+      iniciar,
+      {
+        nombre: "Cambiar lo que se repite",
+        sobre: `serie:${serie.id}`,
+        accion: cambiarSerieAccion,
+        args: (clave) => [serie.id, accion, frecuencia, clave],
+        repetible: true,
+      },
+      (r) => {
+        if (!r.ok) {
+          if (r.sesionVencida) piso.revisar(r);
+          setError(r.error);
+          setEnPausa(serie.estado === "pausada");
+          return;
+        }
+        piso.avisar({
+          titulo:
+            accion === "pausar"
+              ? "Serie en pausa"
+              : accion === "reanudar"
+                ? "Serie reanudada"
+                : accion === "terminar"
+                  ? "Serie terminada"
+                  : `Ahora ${ETIQUETA_FRECUENCIA[frecuencia!].toLowerCase()}`,
+          mensaje:
+            accion === "frecuencia"
+              ? `${serie.nombre} · a partir de la siguiente vuelta`
+              : serie.nombre,
+          icono: "repetir",
+          tono: "acento",
+        });
+        alCambiar();
+      },
+      () => setEnPausa(serie.estado === "pausada"),
+    );
   }
   return (
     <Modal
