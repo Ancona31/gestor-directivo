@@ -9,6 +9,7 @@ import {
   psql,
   sembrarJefatura,
   type Jefatura,
+  sinFestivosDeFabrica,
 } from "./apoyo/supabase";
 import { quitarSesion } from "./apoyo/sesion";
 import { cajaVisible } from "./apoyo/caja-visible";
@@ -173,6 +174,7 @@ async function sembrar(): Promise<Sembrado> {
   // El quirófano del hospital con una sala (para programar, suspender y operar).
   psql(`insert into privado.colegiada_anfitrion (unidad_id, servicio_id) values ('${unidadId}', '${servicioId}');
         select app.quirofano_sembrar('${unidadId}', '${servicioId}');`);
+  sinFestivosDeFabrica(unidadId, servicioId);
   psql(`insert into public.salas (unidad_id, servicio_id, nombre, turnos, opera_fin_de_semana,
                                   fija_servicio_hospital_id, ofrece_huecos)
         select '${unidadId}', '${servicioId}', 'Sala 1', '{matutino,vespertino,nocturno}', true, h.id, false
