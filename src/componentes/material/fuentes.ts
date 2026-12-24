@@ -1,5 +1,5 @@
 import type { Resultado } from "@/lib/datos/material/comun";
-import type { QuienTrae } from "@/lib/datos/material/pedido";
+import type { ParaElPanel } from "@/lib/datos/material/pedido";
 import type {
   CargaPedido,
   EstadoOpcion,
@@ -14,14 +14,18 @@ import type { CargaUsado, MaterialUsadoVista, PiezaParaUsar } from "@/lib/materi
  * (`src/app/(personal)/_material/acciones.ts` ya las trae todas).
  */
 export interface FuentesDePedir {
-  /** Los sistemas que se pueden pedir. */
+  /**
+   * Todo lo que el panel lee al abrirse, en una sola llamada: los sistemas, quién trae cada cosa ese día
+   * (solo jefatura) y el detalle de los sistemas ya elegidos.
+   */
+  alAbrir: (que: { dia: string | null; sistemas: string[] }) => Promise<Resultado<ParaElPanel>>;
+  /** Los sistemas que se pueden pedir (otra vez, tras guardar uno nuevo). */
   sistemas: () => Promise<Resultado<FilaSistema[]>>;
   /** También por sus piezas o por clave. */
   buscarSistemas: (texto: string) => Promise<Resultado<FilaSistema[]>>;
   sistema: (id: string) => Promise<Resultado<DetalleSistema>>;
   piezas: (texto: string) => Promise<Resultado<PiezaDelBuscador[]>>;
-  /** Solo jefatura: quién trae cada cosa ese día, y guardar lo armado como sistema. */
-  quienTrae?: (dia: string | null) => Promise<Resultado<QuienTrae>>;
+  /** Solo jefatura: guardar lo armado como sistema. */
   guardarComoSistema?: (nuevo: {
     nombre: string;
     region: string;

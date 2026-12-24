@@ -80,6 +80,8 @@ export function MaterialEnRequisitos({
             releer();
             alCambiar();
           }}
+          alFallar={releer}
+          releePantalla={false}
         />
       ) : null}
       {puedePedir ? null : children}

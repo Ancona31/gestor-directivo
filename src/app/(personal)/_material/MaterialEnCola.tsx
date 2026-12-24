@@ -9,6 +9,7 @@ import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { leerPedido, noRequiereMaterial } from "./acciones";
 import { MaterialDeFicha } from "./MaterialDeFicha";
 import { PanelConVale, type ParaQuien } from "./PanelConVale";
+import { useReleerPantalla } from "./useReleerPantalla";
 
 /**
  * En una urgencia abierta: la pide cualquiera del servicio mientras no haya pedido (también completa el
@@ -32,13 +33,16 @@ export function MaterialEnCola({
   estado: EstadoPedido;
   /** Jefe o suplente: pide y contesta. Los demás, solo ven. `urgencia`: ver `soloSeVe`. */
   puede: boolean | "urgencia";
-  alCambiar: () => void;
+  /** Quien lo usa relee su lista; sin esto, se relee la pantalla. */
+  alCambiar?: () => void;
 }) {
   const [pedido, setPedido] = useState<PedidoMaterial | null>(null);
   const [panel, setPanel] = useState(false);
   const [viendo, setViendo] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const releerPantalla = useReleerPantalla();
+  const alDia = alCambiar ?? releerPantalla;
   const falta =
     estado === "falta_pedir" ||
     estado === "sin_contestar" ||
@@ -62,7 +66,7 @@ export function MaterialEnCola({
     const r = await noRequiereMaterial(destino.estanciaId).catch(siFallaLaAccion(SIN_CONEXION));
     setOcupado(false);
     if (!r.ok) return setError(r.error);
-    alCambiar();
+    alDia();
   }
 
   if ((estado === "no_requiere" && !falta) || (falta && !puede)) return null;
@@ -112,7 +116,8 @@ export function MaterialEnCola({
           pedido={pedido}
           abierto={panel}
           alCerrar={() => setPanel(false)}
-          alPedir={alCambiar}
+          alPedir={alDia}
+          releePantalla={false}
         />
       ) : null}
       <Modal

@@ -1,0 +1,47 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const refresh = vi.fn();
+const rpc = vi.fn();
+const cliente = { schema: () => ({ rpc }) };
+vi.mock("next/cache", () => ({ refresh: () => refresh() }));
+vi.mock("@/lib/datos/censo/exigir-captura", () => ({
+  capturaConNombre: async () => ({ cliente }),
+}));
+vi.mock("@/lib/datos/servidor", () => ({ clienteServidor: async () => cliente }));
+vi.mock("@/lib/datos/jefatura/comun", async (original) => ({
+  ...(await original<object>()),
+  sesionDeJefe: async () => ({ cliente }),
+}));
+
+import { marcarOpcion, noRequiereMaterial, pedirMaterial } from "./acciones";
+
+const ID = "3f0e8b6a-1c2d-4e5f-8a9b-0c1d2e3f4a5b";
+const CARGA = { opciones: [], observaciones: null };
+const escrituras = [
+  ["pedir", () => pedirMaterial({ cirugiaId: ID }, CARGA, 1, ID)],
+  ["«No requiere»", () => noRequiereMaterial(ID)],
+  ["marcar a mano", () => marcarOpcion(ID, "confirmada", 1)],
+] as const;
+
+/** La pantalla completa se relee una vez, después y por detrás (`useReleerPantalla`), no aquí. */
+describe("las acciones de Material confirman en cuanto escribe la base", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it.each(escrituras)("%s: guardado, sin refrescar la pantalla", async (_, escribir) => {
+    rpc.mockResolvedValue({
+      data: { solicitud_id: ID, version: 2, folio: 7, estado: "solicitado" },
+      error: null,
+    });
+    expect((await escribir()).ok).toBe(true);
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it.each(escrituras)("%s: si alguien lo cambió antes, trae lo vigente", async (_, escribir) => {
+    rpc.mockResolvedValue({ data: null, error: { code: "40001", message: "conflicto" } });
+    expect(await escribir()).toEqual({
+      ok: false,
+      error: "Alguien cambió este pedido. Vuelve a abrirlo.",
+    });
+    expect(refresh).toHaveBeenCalledOnce();
+  });
+});
