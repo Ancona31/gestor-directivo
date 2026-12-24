@@ -277,7 +277,13 @@ function GuardarFoto({
         alCerrar={() => {
           if (!ocupado) alTerminar(false);
         }}
-        titulo={varias ? "No se guardaron las fotos" : "No se guardó la foto"}
+        titulo={
+          subida.error?.dudoso
+            ? `No sabemos si se ${varias ? "guardaron las fotos" : "guardó la foto"}`
+            : varias
+              ? "No se guardaron las fotos"
+              : "No se guardó la foto"
+        }
         descripcion={`${titulo}${objetivo.paciente ? ` · ${objetivo.paciente}` : ""}`}
         tamano="chico"
         cerrarConVelo={false}

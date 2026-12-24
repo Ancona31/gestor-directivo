@@ -12,7 +12,8 @@
  *      ni lo marcado con [data-version-ignorar], ni lo que quedó dentro de una hoja ya cerrada
  *      (<dialog> sin open: la persona la cerró, eso es terminar).
  *   3. «envio»: una acción de servidor en curso (llamarAccion la registra) o un botón «cargando»
- *      (<button aria-busy=true>).
+ *      (<button aria-busy=true>), o una foto o un documento sin terminar de guardar aunque su hoja
+ *      ya se haya cerrado (protegerSubida).
  *   4. «captura»: cámara o selector de archivo abierto, o el lector de cartilla trabajando
  *      (useOcupacion("captura", …)), o algo marcado con [data-captura-en-curso].
  *   5. «arrastre»: una cirugía de Quirófano levantada (body[data-ms-arrastrando], lo pone y lo quita
@@ -22,7 +23,7 @@
  * página real. Sin datos de pacientes: solo cuenta cosas.
  *
  * El «en vivo» (l1, 6 dic) usa la MISMA definición para no mover la pantalla con datos frescos,
- * con dos matices que pasa en `OpcionesSenales` (OPCIONES_EN_VIVO): la ficha del paciente (la
+ * con sus matices, que pasa en `OpcionesSenales` (OPCIONES_EN_VIVO): la ficha del paciente (la
  * tarjeta flotante del censo, el pase y el resumen; antes, el inspector del escritorio) no cuenta
  * como diálogo (es la pantalla misma: se pone al día con ella), y el texto
  * cuenta mientras se escribe (el campo tiene el foco o se tecleó hace un momento): un dato fresco no
@@ -88,9 +89,9 @@ export function campoAMedioEscribir(c: Campo): boolean {
 
 // ── Lo que se cuenta fuera del DOM ───────────────────────────────────────────────────────────
 
-export type Ocupacion = "envio" | "captura";
+export type Ocupacion = "envio" | "captura" | "subida";
 
-const ocupaciones: Record<Ocupacion, number> = { envio: 0, captura: 0 };
+const ocupaciones: Record<Ocupacion, number> = { envio: 0, captura: 0, subida: 0 };
 const oyentes = new Set<() => void>();
 
 /** Marca algo en curso; devuelve con qué soltarlo (soltar dos veces no descuenta de más). */
@@ -169,6 +170,8 @@ export interface OpcionesSenales {
    * últimos N ms.
    */
   textoSoloMientrasSeEscribe?: number;
+  /** Una subida en curso no cuenta: los datos frescos no la interrumpen. */
+  subidasNoCuentan?: boolean;
 }
 
 /**
@@ -180,6 +183,7 @@ const SELECTOR_FICHA_PANTALLA = "[data-inspector], dialog[data-tarjeta-paciente]
 export const OPCIONES_EN_VIVO: OpcionesSenales = {
   noCuentaComoDialogo: SELECTOR_FICHA_PANTALLA,
   textoSoloMientrasSeEscribe: 3_000,
+  subidasNoCuentan: true,
 };
 
 /** ¿La persona está escribiendo en este campo (foco, o tecleó hace menos de `ms`)? */
@@ -215,7 +219,10 @@ export function leerSenales(
   return {
     dialogosAbiertos: fuera ? abiertos.filter((el) => !el.matches(fuera)).length : abiertos.length,
     camposAMedioEscribir: campos,
-    enviosEnCurso: o.envio + doc.querySelectorAll('button[aria-busy="true"]').length,
+    enviosEnCurso:
+      o.envio +
+      (opciones.subidasNoCuentan ? 0 : o.subida) +
+      doc.querySelectorAll('button[aria-busy="true"]').length,
     capturasEnCurso:
       o.captura + archivosAbiertos.size + doc.querySelectorAll("[data-captura-en-curso]").length,
     arrastresEnCurso: doc.querySelectorAll("body[data-ms-arrastrando]").length,

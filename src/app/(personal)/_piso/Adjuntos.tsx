@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useTransition, type ChangeEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
 import {
   Aviso,
   Boton,
@@ -30,17 +30,14 @@ import { VisorAdjuntos } from "@/componentes/censo/VisorAdjuntos";
 import { espacioDeAdjuntos, type EspacioDeAdjuntos } from "@/lib/dominio/evolucion-fotos";
 import { FotoLocal } from "@/componentes/fotos/FotoLocal";
 import { RecorteDocumento } from "@/componentes/fotos/RecorteDocumento";
-import {
-  confirmarAdjuntoAccion,
-  leerAdjuntosAccion,
-  prepararAdjuntoAccion,
-  type DatosAdjunto,
-} from "./acciones-adjuntos";
+import { leerAdjuntosAccion, type DatosAdjunto } from "./acciones-adjuntos";
+import { AvisoDeSubida } from "./AvisoDeSubida";
+import type { LoQueSube, Subida } from "./cola-de-subidas";
 import { usePiso } from "./contexto";
 import { useVersionEnVivo } from "./EnVivo";
 import { sinRespuesta } from "./HistorialPendientes";
 import { fechaCorta } from "./piezas";
-import { subirConProgreso, SubidaInterrumpida } from "./subida";
+import { subidas, useSubidaDeHoja } from "./subidas";
 
 /** Una foto original más grande que esto ni se intenta comprimir (no es una foto del teléfono). */
 const BYTES_MAXIMOS_ORIGINAL = 40 * 1024 * 1024;
@@ -226,7 +223,9 @@ export function SeccionAdjuntos({ p }: { p: PacienteDelCenso }) {
       </Lista>
       {adjuntos ? <EspacioDelInternamiento espacio={espacio} /> : null}
 
+      {/* Por paciente: la ficha pasa de uno a otro sin cerrarse, y lo capturado no pasa con ella. */}
       <SubirEstudio
+        key={`estudio-${p.estancia_id}`}
         abierto={modal === "estudio"}
         alCerrar={() => setModal(null)}
         estanciaId={p.estancia_id}
@@ -234,6 +233,7 @@ export function SeccionAdjuntos({ p }: { p: PacienteDelCenso }) {
         alSubir={() => void cargar()}
       />
       <SubirDocumento
+        key={`documento-${p.estancia_id}`}
         abierto={modal === "documento"}
         alCerrar={() => setModal(null)}
         p={p}
@@ -259,94 +259,70 @@ export function SeccionAdjuntos({ p }: { p: PacienteDelCenso }) {
   );
 }
 
-// ── Subida con reintento ─────────────────────────────────────────────────────
-type Fase = "idle" | "subiendo" | "error" | "listo";
-
+// ── Subida sin bloquear la hoja ──────────────────────────────────────────────
 /**
- * Reserva → PUT con progreso → confirmación. Conserva cada paso hecho: si se corta la red, el
- * reintento sigue desde donde quedó (la URL firmada vale 2 h) sin perder lo capturado.
+ * La subida de una hoja (cola-de-subidas.ts): sin cerrarla, aquí se ve su avance y al guardarse la hoja se
+ * cierra; si la persona la cierra antes, sigue y la cuenta el aviso de toda la app.
  */
-function useSubida(estanciaId: string) {
+function useSubida({
+  tipo,
+  estanciaId,
+  paciente,
+  dePendiente = false,
+  alSubir,
+}: {
+  tipo: DatosAdjunto["tipo"];
+  estanciaId: string;
+  paciente: string;
+  dePendiente?: boolean;
+  alSubir: () => void;
+}) {
   const piso = usePiso();
-  const [fase, setFase] = useState<Fase>("idle");
-  const [progreso, setProgreso] = useState(0);
-  const [error, setError] = useState<{ texto: string; reintentable: boolean } | null>(null);
-  const preparada = useRef<{ archivoId: string; urlFirmada: string } | null>(null);
-  const subido = useRef(false);
-
-  const reiniciar = useCallback(() => {
-    preparada.current = null;
-    subido.current = false;
-    setFase("idle");
-    setProgreso(0);
-    setError(null);
-  }, []);
-
-  const subir = useCallback(
-    async (archivo: Blob, datos: DatosAdjunto): Promise<boolean> => {
-      setError(null);
-      if (typeof navigator !== "undefined" && !navigator.onLine) {
-        setFase("error");
-        setError({
-          texto: "Sin conexión. Lo capturado se conserva: reintenta cuando vuelva la señal.",
-          reintentable: true,
-        });
-        return false;
-      }
-      setFase("subiendo");
-      // Paso en curso, para la referencia del error si algo truena fuera de lo previsto (una
-      // respuesta inesperada del servidor, el proxy, la red): todo fallo se muestra.
-      let paso = "reserva";
-      try {
-        if (!preparada.current) {
-          const r = await prepararAdjuntoAccion(estanciaId, datos);
-          if (!r.ok) {
-            if (r.sesionVencida) piso.revisar(r);
-            setFase("error");
-            setError({
-              texto: r.cuota
-                ? `${r.error}. El jefe puede anular alguno para liberar espacio.`
-                : r.error,
-              reintentable: !r.cuota && !r.sesionVencida,
-            });
-            return false;
-          }
-          preparada.current = r.valor;
-        }
-        paso = "subida";
-        if (!subido.current) {
-          await subirConProgreso(preparada.current.urlFirmada, archivo, datos.mime, setProgreso);
-          subido.current = true;
-        }
-        paso = "confirmacion";
-        const c = await confirmarAdjuntoAccion(preparada.current.archivoId);
-        if (!c.ok) {
-          if (c.sesionVencida) piso.revisar(c);
-          setFase("error");
-          setError({ texto: c.error, reintentable: !c.sesionVencida });
-          return false;
-        }
-        setFase("listo");
-        return true;
-      } catch (e) {
-        setFase("error");
-        setError({
-          texto:
-            e instanceof SubidaInterrumpida || !navigator.onLine
-              ? "Se interrumpió la subida. Lo capturado se conserva: toca Reintentar."
-              : // "Storage respondió 403": el estado ayuda a saber qué pasó (ref. para soporte).
-                `No se pudo guardar. Lo capturado se conserva: toca Reintentar. (ref.: ${paso} · ${
-                  (e instanceof Error && /\b\d{3}\b/.exec(e.message)?.[0]) || "sin respuesta"
-                })`,
-          reintentable: true,
-        });
-        return false;
-      }
+  // La lista del paciente se vuelve a leer con lo guardado desde aquí o desde una hoja ya cerrada. La
+  // foto de un pendiente no tiene lista detrás: avisa quien la mandó.
+  useEffect(() => {
+    if (dePendiente) return;
+    return subidas.alGuardarse((s) => {
+      if (s.estanciaId === estanciaId && s.tipo === tipo && !s.dePendiente) alSubir();
+    });
+  }, [dePendiente, estanciaId, tipo, alSubir]);
+  const { subida, yaTermino, seguir, soltar } = useSubidaDeHoja();
+  /** Manda (o sigue mandando) lo de la hoja. true si quedó guardado con la hoja todavía abierta. */
+  async function mandar(que: string, preparar: () => Promise<LoQueSube>): Promise<boolean> {
+    let id = subida?.id;
+    if (id) await subidas.reintentar(id, preparar);
+    else {
+      const nueva = subidas.mandar({
+        tipo,
+        estanciaId,
+        paciente,
+        que,
+        dePendiente,
+        preparar,
+        alGuardar: dePendiente ? alSubir : undefined,
+      });
+      id = nueva.id;
+      seguir(id);
+      await nueva.fin;
+    }
+    const s = subidas.ver(id);
+    if (s?.sesionVencida) piso.revisar({ ok: false, error: s.motivo ?? "", sesionVencida: true });
+    if (s?.estado !== "guardado" || !s.enHoja) return false;
+    subidas.quitar(id);
+    return true;
+  }
+  return {
+    subida,
+    subiendo: subida?.estado === "subiendo",
+    yaTermino,
+    mandar,
+    soltar,
+    /** Se cierra la hoja: si ya se mandó, sigue sin ella. Dice si la hoja queda libre para otra. */
+    dejarSeguir() {
+      seguir(null);
+      return subida !== null;
     },
-    [estanciaId, piso],
-  );
-
-  return { fase, progreso, error, subir, reiniciar };
+  };
 }
 
 function Progreso({ fraccion }: { fraccion: number }) {
@@ -366,59 +342,41 @@ function Progreso({ fraccion }: { fraccion: number }) {
           style={{ width: `${pct}%` }}
         />
       </div>
-      <span className="text-pie text-texto-secundario tabular-nums">Subiendo… {pct} %</span>
+      <span className="text-pie text-texto-secundario">
+        Subiendo… sin guardar aún. <span aria-hidden="true">{pct} %. </span>Puedes cerrar: sigue
+        subiendo.
+      </span>
     </div>
   );
 }
 
-function ErrorSubida({
-  error,
+function EstadoDeSubida({
+  subida,
   alReintentar,
-  ocupado,
 }: {
-  error: { texto: string; reintentable: boolean };
+  subida: Subida | null;
   alReintentar: () => void;
-  ocupado: boolean;
 }) {
   // El aviso va al final de la tarjeta, debajo de la vista previa: en el teléfono quedaba fuera
   // de la vista y parecía que "no pasaba nada" (prueba de Ángel en staging). Se trae a la vista.
   const caja = useRef<HTMLDivElement>(null);
+  const estado = subida?.estado;
   useEffect(() => {
+    if (!estado || estado === "guardado") return;
     caja.current?.scrollIntoView({
       block: "nearest",
       behavior: prefiereMenosMovimiento() ? "auto" : "smooth",
     });
-  }, [error.texto]);
+  }, [estado, subida?.motivo]);
+  if (!subida || subida.estado === "guardado") return null;
   return (
     <div ref={caja} className="scroll-mb-4">
-      <AvisoSubida error={error} alReintentar={alReintentar} ocupado={ocupado} />
+      {subida.estado === "subiendo" ? (
+        <Progreso fraccion={subida.progreso} />
+      ) : (
+        <AvisoDeSubida subida={subida} alReintentar={alReintentar} />
+      )}
     </div>
-  );
-}
-
-function AvisoSubida({
-  error,
-  alReintentar,
-  ocupado,
-}: {
-  error: { texto: string; reintentable: boolean };
-  alReintentar: () => void;
-  ocupado: boolean;
-}) {
-  return (
-    <Aviso
-      tono={error.reintentable ? "atencion" : "error"}
-      anunciar="urgente"
-      accion={
-        error.reintentable ? (
-          <Boton variante="tintado" tamano="compacto" onClick={alReintentar} cargando={ocupado}>
-            Reintentar
-          </Boton>
-        ) : undefined
-      }
-    >
-      {error.texto}
-    </Aviso>
   );
 }
 
@@ -484,6 +442,9 @@ function ElegirFoto({
   );
 }
 
+const PESA_DE_MAS =
+  "La foto pesa demasiado aun comprimida (más de 3 MB). Tómala de nuevo, más cerca y con menos fondo.";
+
 // ── Estudio ──────────────────────────────────────────────────────────────────
 /**
  * Foto de un estudio de imagen. Por omisión se guarda la foto COMPLETA (decisión de Ángel:
@@ -511,9 +472,13 @@ export function SubirEstudio({
 }) {
   const piso = usePiso();
   // `imagen` se ve desde que se elige; `lista` es la que se guarda, comprimida por detrás.
-  const [foto, setFoto] = useState<{ imagen: Blob; lista: Blob | null; recortada: boolean } | null>(
-    null,
-  );
+  const [tomada, setTomada] = useState<{
+    imagen: Blob;
+    lista: Promise<Blob>;
+    /** Lo que pesa la que se guarda, cuando ya está. */
+    bytes: number | null;
+    recortada: boolean;
+  } | null>(null);
   // Cuál es la foto vigente: lo que se comprimía para otra ya no cuenta.
   const vigente = useRef(0);
   // La foto tal como se tomó: de ella parte siempre "Recortar".
@@ -524,66 +489,75 @@ export function SubirEstudio({
   const [descripcion, setDescripcion] = useState(() =>
     pendiente ? ETIQUETA_PENDIENTE[pendiente.tipo] : "",
   );
-  const subida = useSubida(estanciaId);
-  const [ocupado, iniciar] = useTransition();
+  const { subida, subiendo, ...envio } = useSubida({
+    tipo: "estudio",
+    estanciaId,
+    paciente: nombrePaciente,
+    dePendiente: Boolean(pendiente),
+    alSubir,
+  });
+  const foto = envio.yaTermino ? null : tomada;
 
-  const limpiar = useCallback(() => {
+  function vaciar() {
     vigente.current += 1;
-    setFoto(null);
+    setTomada(null);
     setOriginal(null);
     setProblema(null);
     setDescripcion(pendiente ? ETIQUETA_PENDIENTE[pendiente.tipo] : "");
     setModalidad("rx");
-    subida.reiniciar();
-  }, [subida, pendiente]);
+  }
+  function limpiar() {
+    envio.soltar();
+    vaciar();
+  }
+  function cerrar() {
+    if (envio.dejarSeguir()) vaciar();
+    alCerrar();
+  }
 
   /** Pone la foto a la vista y la comprime por detrás. */
-  const mostrar = useCallback(
-    async (imagen: Blob) => {
-      const esta = (vigente.current += 1);
-      subida.reiniciar();
-      setFoto({ imagen, lista: null, recortada: false });
-      try {
-        const lista = await comprimirEstudio(imagen);
-        if (vigente.current === esta) setFoto({ imagen: lista, lista, recortada: false });
-      } catch {
+  function mostrar(imagen: Blob) {
+    const esta = (vigente.current += 1);
+    const lista = comprimirEstudio(imagen);
+    envio.soltar();
+    setTomada({ imagen, lista, bytes: null, recortada: false });
+    lista.then(
+      (b) => {
+        if (vigente.current === esta)
+          setTomada({ imagen: b, lista, bytes: b.size, recortada: false });
+      },
+      () => {
         if (vigente.current !== esta) return;
-        setFoto(null);
-        setProblema(
-          "La foto pesa demasiado aun comprimida (más de 3 MB). Tómala de nuevo, más cerca y con menos fondo.",
-        );
-      }
-    },
-    [subida],
-  );
+        setTomada(null);
+        setProblema(PESA_DE_MAS);
+      },
+    );
+  }
 
   useEffect(() => {
     if (abierto) prepararTaller();
   }, [abierto]);
 
-  const elegir = useCallback(
-    async ([archivo]: File[]) => {
-      setProblema(null);
-      if (!archivo.type.startsWith("image/")) {
-        setProblema("Elige una foto (JPG, PNG o WebP).");
-        return;
-      }
-      if (archivo.size > BYTES_MAXIMOS_ORIGINAL) {
-        setProblema("El archivo es demasiado grande para ser una foto. Toma la foto de nuevo.");
-        return;
-      }
-      setOriginal(archivo);
-      await mostrar(archivo);
-    },
-    [mostrar],
-  );
+  function elegir([archivo]: File[]) {
+    setProblema(null);
+    if (!archivo.type.startsWith("image/")) {
+      setProblema("Elige una foto (JPG, PNG o WebP).");
+      return;
+    }
+    if (archivo.size > BYTES_MAXIMOS_ORIGINAL) {
+      setProblema("El archivo es demasiado grande para ser una foto. Toma la foto de nuevo.");
+      return;
+    }
+    setOriginal(archivo);
+    mostrar(archivo);
+  }
 
   // La foto que ya llegó tomada (lugar fijo o aviso de "Resuelto").
   useEffect(() => {
     if (!archivoInicial) return;
     let montada = true;
     void Promise.resolve().then(() => {
-      if (montada) void elegir([archivoInicial]);
+      if (montada) elegir([archivoInicial]);
     });
     return () => {
       montada = false;
@@ -592,40 +566,35 @@ export function SubirEstudio({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [archivoInicial]);
 
-  function guardar() {
-    const lista = foto?.lista;
-    if (!lista) return;
-    iniciar(async () => {
-      const ok = await subida.subir(lista, {
+  async function guardar() {
+    if (!foto) return;
+    const { lista } = foto;
+    const que = `${ETIQUETA_MODALIDAD[modalidad]}${descripcion.trim() ? ` · ${descripcion.trim()}` : ""}`;
+    const guardado = await envio.mandar(que, async () => {
+      const archivo = await lista.catch(() => {
+        throw new Error(PESA_DE_MAS);
+      });
+      const datos: DatosAdjunto = {
         tipo: "estudio",
         mime: "image/jpeg",
-        bytes: lista.size,
+        bytes: archivo.size,
         modalidad,
         descripcion: descripcion.trim() || undefined,
         pendienteId: pendiente?.id,
-      });
-      if (!ok) return;
-      piso.avisar({
-        titulo: "Estudio guardado",
-        mensaje: `${ETIQUETA_MODALIDAD[modalidad]}${descripcion.trim() ? ` · ${descripcion.trim()}` : ""}`,
-        icono: "radiografia",
-        tono: "verde",
-      });
-      alSubir();
-      limpiar();
-      alCerrar();
+      };
+      return { archivo, datos };
     });
+    if (!guardado) return;
+    piso.avisar({ titulo: "Estudio guardado", mensaje: que, icono: "radiografia", tono: "verde" });
+    limpiar();
+    alCerrar();
   }
 
-  const subiendo = subida.fase === "subiendo";
   return (
     <>
       <Modal
         abierto={abierto}
-        alCerrar={() => {
-          if (subiendo) return;
-          alCerrar();
-        }}
+        alCerrar={cerrar}
         titulo="Agregar estudio"
         descripcion={
           pendiente
@@ -636,7 +605,7 @@ export function SubirEstudio({
         acciones={
           foto ? (
             <>
-              <Boton onClick={guardar} cargando={ocupado || subiendo} disabled={!foto.lista}>
+              <Boton onClick={() => void guardar()} cargando={subiendo}>
                 Guardar estudio
               </Boton>
               <Boton variante="gris" onClick={limpiar} disabled={subiendo}>
@@ -646,7 +615,7 @@ export function SubirEstudio({
           ) : undefined
         }
       >
-        <div className="flex flex-col gap-3 pb-1">
+        <fieldset disabled={subiendo} className="flex min-w-0 flex-col gap-3 pb-1">
           {problema ? (
             <Aviso tono="error" anunciar="urgente">
               {problema}
@@ -663,7 +632,7 @@ export function SubirEstudio({
                 <figcaption className="flex items-center gap-2 px-1 text-pie text-texto-secundario">
                   <span className="flex-1">
                     {foto.recortada ? "Recortada. " : "Foto completa. "}¿Se lee bien?{" "}
-                    {foto.lista ? `${Math.round(foto.lista.size / 1024)} KB` : "Preparando…"}
+                    {foto.bytes === null ? "Preparando…" : `${Math.round(foto.bytes / 1024)} KB`}
                   </span>
                   {original ? (
                     <Boton
@@ -696,15 +665,12 @@ export function SubirEstudio({
                 onChange={(e) => setDescripcion(e.target.value)}
                 maxLength={80}
               />
-              {subiendo ? <Progreso fraccion={subida.progreso} /> : null}
-              {subida.error ? (
-                <ErrorSubida error={subida.error} alReintentar={guardar} ocupado={ocupado} />
-              ) : null}
+              <EstadoDeSubida subida={subida} alReintentar={() => void guardar()} />
             </>
           ) : (
-            <ElegirFoto alElegir={(a) => void elegir(a)} />
+            <ElegirFoto alElegir={elegir} />
           )}
-        </div>
+        </fieldset>
       </Modal>
       <RecorteDocumento
         foto={recortar}
@@ -713,11 +679,16 @@ export function SubirEstudio({
         modoInicial={modoDeRecorte("estudio")}
         ladoSalida={OBJETIVO_ESTUDIO.ladoMaximo}
         salida="estudio"
-        alUsar={(lista) => {
+        alUsar={(b) => {
           vigente.current += 1;
-          subida.reiniciar();
+          envio.soltar();
           setRecortar(null);
-          setFoto({ imagen: lista, lista, recortada: true });
+          setTomada({
+            imagen: b,
+            lista: Promise.resolve(b),
+            bytes: b.size,
+            recortada: true,
+          });
         }}
         alCancelar={() => setRecortar(null)}
       />
@@ -749,20 +720,31 @@ function SubirDocumento({
   const [problema, setProblema] = useState<string | null>(null);
   // Fotos por recortar: cada página pasa por el recorte al tomarla (en orden).
   const [cola, setCola] = useState<File[]>([]);
-  const subida = useSubida(p.estancia_id);
+  const { subida, subiendo, ...envio } = useSubida({
+    tipo: "documento",
+    estanciaId: p.estancia_id,
+    paciente: p.paciente.nombre,
+    alSubir,
+  });
   const armado = useRef<{ blob: Blob; paginas: number; clave: string } | null>(null);
-  const [ocupado, iniciar] = useTransition();
   const entradaPdf = useRef<HTMLInputElement>(null);
 
-  const limpiar = useCallback(() => {
+  function vaciar() {
     setPaginas([]);
     setPdf(null);
     setTitulo("");
     setProblema(null);
     setCola([]);
     armado.current = null;
-    subida.reiniciar();
-  }, [subida]);
+  }
+  function limpiar() {
+    envio.soltar();
+    vaciar();
+  }
+  function cerrar() {
+    if (envio.dejarSeguir()) vaciar();
+    alCerrar();
+  }
 
   function agregarFotos(archivos: File[]) {
     setProblema(null);
@@ -780,7 +762,7 @@ function SubirDocumento({
   function agregarPagina(blob: Blob) {
     setCola((c) => c.slice(1));
     armado.current = null;
-    subida.reiniciar();
+    envio.soltar();
     setPaginas((ps) => [...ps, { id: crypto.randomUUID(), blob }].slice(0, 50));
   }
 
@@ -790,7 +772,7 @@ function SubirDocumento({
 
   function mover(i: number, d: -1 | 1) {
     armado.current = null;
-    subida.reiniciar();
+    envio.soltar();
     setPaginas((ps) => {
       const n = [...ps];
       const j = i + d;
@@ -801,12 +783,12 @@ function SubirDocumento({
   }
   function quitar(id: string) {
     armado.current = null;
-    subida.reiniciar();
+    envio.soltar();
     setPaginas((ps) => ps.filter((q) => q.id !== id));
   }
 
   /** El PDF que se sube: el elegido o el armado con las fotos (en el navegador). */
-  async function armar(): Promise<{ blob: Blob; paginas: number } | null> {
+  async function armar(): Promise<{ blob: Blob; paginas: number }> {
     const clave = pdf ? `pdf:${pdf.name}:${pdf.size}` : paginas.map((x) => x.id).join(",");
     if (armado.current?.clave === clave) return armado.current;
     const { pdfDeJpegs, contarPaginasPdf } = await import("@/lib/archivos/pdf-fotos");
@@ -827,64 +809,54 @@ function SubirDocumento({
     return r;
   }
 
-  function guardar() {
-    if (!titulo.trim()) {
+  async function guardar() {
+    const nombre = titulo.trim();
+    if (!nombre) {
       setProblema("Escribe un título corto.");
       return;
     }
-    iniciar(async () => {
-      setProblema(null);
-      let doc: { blob: Blob; paginas: number } | null;
-      try {
-        doc = await armar();
-      } catch {
-        setProblema("No se pudo armar el PDF con estas fotos. Vuelve a tomarlas.");
-        return;
-      }
-      if (!doc) return;
-      if (doc.blob.size > BYTES_MAXIMOS_DOCUMENTO) {
-        setProblema(
+    setProblema(null);
+    const guardado = await envio.mandar(nombre, async () => {
+      const doc = await armar().catch(() => {
+        throw new Error("No se pudo armar el PDF con estas fotos. Vuelve a tomarlas.");
+      });
+      if (doc.blob.size > BYTES_MAXIMOS_DOCUMENTO)
+        throw new Error(
           `El documento pesa ${mb(doc.blob.size)} MB y el máximo es 10 MB. Quita páginas o súbelo en dos partes.`,
         );
-        return;
-      }
-      const ok = await subida.subir(doc.blob, {
+      const datos: DatosAdjunto = {
         tipo: "documento",
         mime: "application/pdf",
         bytes: doc.blob.size,
-        titulo: titulo.trim(),
+        titulo: nombre,
         paginas: doc.paginas,
-      });
-      if (!ok) return;
-      piso.avisar({
-        titulo: "Documento guardado",
-        mensaje: titulo.trim(),
-        icono: "documento",
-        tono: "verde",
-      });
-      alSubir();
-      limpiar();
-      alCerrar();
+      };
+      return { archivo: doc.blob, datos };
     });
+    if (!guardado) return;
+    piso.avisar({
+      titulo: "Documento guardado",
+      mensaje: nombre,
+      icono: "documento",
+      tono: "verde",
+    });
+    limpiar();
+    alCerrar();
   }
 
-  const subiendo = subida.fase === "subiendo";
-  const hay = paginas.length > 0 || pdf !== null;
+  const hay = !envio.yaTermino && (paginas.length > 0 || pdf !== null);
   return (
     <>
       <Modal
         abierto={abierto}
-        alCerrar={() => {
-          if (subiendo) return;
-          alCerrar();
-        }}
+        alCerrar={cerrar}
         titulo="Agregar documento"
         descripcion={`${p.paciente.nombre} · una o varias fotos se guardan como un PDF`}
         cerrarConVelo={!hay}
         acciones={
           hay ? (
             <>
-              <Boton onClick={guardar} cargando={ocupado || subiendo}>
+              <Boton onClick={() => void guardar()} cargando={subiendo}>
                 Guardar documento
               </Boton>
               <Boton variante="gris" onClick={limpiar} disabled={subiendo}>
@@ -894,7 +866,7 @@ function SubirDocumento({
           ) : undefined
         }
       >
-        <div className="flex flex-col gap-3 pb-1">
+        <fieldset disabled={subiendo} className="flex min-w-0 flex-col gap-3 pb-1">
           {problema ? (
             <Aviso tono="error" anunciar="urgente">
               {problema}
@@ -1001,11 +973,8 @@ function SubirDocumento({
               </Boton>
             </>
           ) : null}
-          {subiendo ? <Progreso fraccion={subida.progreso} /> : null}
-          {subida.error ? (
-            <ErrorSubida error={subida.error} alReintentar={guardar} ocupado={ocupado} />
-          ) : null}
-        </div>
+          <EstadoDeSubida subida={subida} alReintentar={() => void guardar()} />
+        </fieldset>
       </Modal>
       <RecorteDocumento
         foto={cola[0] ?? null}
