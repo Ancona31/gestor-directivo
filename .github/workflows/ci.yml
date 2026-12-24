@@ -14,7 +14,29 @@ permissions:
   contents: read
 
 jobs:
+  # Un PR que solo cambia textos (.md) no necesita las pruebas de la app: corre nada más «guardas».
+  # Con cualquier otro archivo, y en todo push, corre completo. Si este paso falla, el PR sale en rojo.
+  cambios:
+    runs-on: ubuntu-latest
+    outputs:
+      solo_texto: ${{ steps.ver.outputs.solo_texto }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2 # en un PR, HEAD es la unión con la rama destino y HEAD^1 es la rama destino
+      - id: ver
+        run: |
+          solo_texto=false
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            archivos=$(git -c core.quotePath=false diff --name-only --no-renames HEAD^1 HEAD)
+            echo "$archivos"
+            if [ -n "$archivos" ] && ! grep -qv '\.md$' <<<"$archivos"; then solo_texto=true; fi
+          fi
+          echo "solo_texto=$solo_texto" | tee -a "$GITHUB_OUTPUT"
+
   verificar:
+    needs: cambios
+    if: needs.cambios.outputs.solo_texto != 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -73,6 +95,8 @@ jobs:
   # La suite de navegador repartida en 4 máquinas a la vez (`--shard`): son las mismas pruebas,
   # cada máquina corre una cuarta parte. Cada una levanta su Supabase local y compila la app.
   e2e:
+    needs: cambios
+    if: needs.cambios.outputs.solo_texto != 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -121,6 +145,8 @@ jobs:
   # Supabase; distintas de `base-de-datos`, que corre sobre un Postgres llano), los tipos al día y
   # el primer arranque.
   supabase:
+    needs: cambios
+    if: needs.cambios.outputs.solo_texto != 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -159,6 +185,8 @@ jobs:
           retention-days: 7
 
   base-de-datos:
+    needs: cambios
+    if: needs.cambios.outputs.solo_texto != 'true'
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -216,6 +244,8 @@ jobs:
   # docs/estado/reportes/f1-pruebas-sin-hora.md). Postgres desechable con libfaketime, sin tocar
   # el esquema: ver scripts/bd-reloj.sh.
   base-de-datos-horas:
+    needs: cambios
+    if: needs.cambios.outputs.solo_texto != 'true'
     runs-on: ubuntu-latest
     # Corre la suite de base tres veces con reloj simulado; con 20 min se cancelaba al límite.
     timeout-minutes: 30
