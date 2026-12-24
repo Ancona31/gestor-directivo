@@ -1,4 +1,5 @@
 import { createHash, createHmac, randomUUID } from "node:crypto";
+import { comprobar, NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { esModerador } from "@/lib/datos/acceso";
 import { cambiarEnlaceEnLaBase, enlaceEnLaBase } from "@/lib/datos/quirofano/colegiada-enlace";
@@ -57,7 +58,7 @@ export type ResultadoEnlace =
   | { ok: true; enlace: EstadoEnlace }
   | {
       ok: false;
-      codigo: "sin_permiso" | "no_existe" | "regla" | "sin_clave" | "falla";
+      codigo: "sin_permiso" | "no_existe" | "regla" | "sin_clave" | "falla" | "otro";
       error: string;
     };
 
@@ -106,7 +107,9 @@ export async function enlaceDelModerador(
   accion: AccionEnlace,
   origen: string,
 ): Promise<ResultadoEnlace> {
-  if (!(await esModerador(cliente).catch(() => false)))
+  const modera = await comprobar(esModerador(cliente));
+  if (modera === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
+  if (!modera)
     return { ok: false, codigo: "sin_permiso", error: "Solo el moderador de la colegiada." };
   let respuesta;
   if (accion === "leer") {

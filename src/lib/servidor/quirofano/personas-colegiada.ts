@@ -3,6 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { formatearCodigo } from "@/lib/acceso/codigos";
 import { CODIGO_SIN_CLAVE } from "@/lib/acceso/configuracion-acceso";
+import { NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { leerDirectorio } from "@/lib/datos/quirofano/colegiada-directorio";
 import * as casos from "@/lib/datos/quirofano/colegiada-personas-operaciones";
@@ -21,14 +22,14 @@ import {
   type Directorio,
   type PersonaColegiada,
 } from "@/lib/dominio/quirofano/colegiada-personas";
-import { codigosParaModerador } from "@/lib/servidor/privilegiado/codigos-colegiada";
+import { comprobarCodigosParaModerador } from "@/lib/servidor/privilegiado/codigos-colegiada";
 import { SIN_CLAVE } from "@/lib/servidor/privilegiado/pimienta";
 import { ponerVersion } from "@/lib/servidor/privilegiado/version-codigos";
 
 /**
  * Acciones del panel de personas de la colegiada (E4C, 0991). Corren con la sesión de quien llama:
  * la base comprueba al moderador y su unidad; nada de eso viaja desde el navegador. Consumen
- * Acceso sin tocarlo: el alta usa los códigos de `codigosParaModerador` y la base llama a
+ * Acceso sin tocarlo: el alta usa los códigos de `comprobarCodigosParaModerador` y la base llama a
  * `app.fn_alta_colegiada_en_bloque`, `fn_cambiar_datos_colegiada` y `fn_baja_colegiada`.
  *
  * Guardar y quitar viven en `src/lib/datos/quirofano/colegiada-personas-operaciones.ts` (aquí solo
@@ -85,8 +86,9 @@ export async function agregarPersonasAccion(
   const cliente = await clienteServidor();
   const referencias = limpias.map(() => randomUUID());
   for (let intento = 0; intento < INTENTOS_23505; intento++) {
-    const codigos = await codigosParaModerador(cliente, "alta", limpias.length);
+    const codigos = await comprobarCodigosParaModerador(cliente, "alta", limpias.length);
     if (codigos === SIN_CLAVE) return { ok: false, error: CODIGO_SIN_CLAVE };
+    if (codigos === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
     if (!codigos) return { ok: false, error: SIN_MODERADOR };
     const { data, error } = await cliente.schema("app").rpc("fn_agregar_personas_colegiada", {
       p_personas: limpias.map((p, i) => ({
