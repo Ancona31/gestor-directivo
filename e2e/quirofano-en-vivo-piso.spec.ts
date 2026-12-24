@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Browser, type Page } from "@playwright/test";
+import { oirAvisos } from "./apoyo/avisos-del-canal";
 import {
   abrirCola,
   abrirSemana,
@@ -58,19 +59,14 @@ async function pendiente(d: Cliente, estancia: string, texto: string) {
   if (r.error) throw new Error(`pendiente: ${r.error.message}`);
 }
 
-/** Lecturas de la página (`router.refresh`) y avisos del canal. */
+/** Lecturas de la página (`router.refresh`). */
 function contar(page: Page) {
-  const n = { lecturas: 0, avisos: 0 };
+  const n = { lecturas: 0 };
   page.on("request", (r) => {
     const h = r.headers();
     if (r.method() === "GET" && h["rsc"] && !h["next-router-prefetch"])
       if (new URL(r.url()).pathname === "/quirofano") n.lecturas += 1;
   });
-  page.on("websocket", (ws) =>
-    ws.on("framereceived", ({ payload }) => {
-      if (payload.toString().includes("cambio")) n.avisos += 1;
-    }),
-  );
   return n;
 }
 
@@ -82,13 +78,14 @@ async function abrir(browser: Browser) {
   });
   const page = await ctx.newPage();
   const n = contar(page);
+  const avisos = oirAvisos(page);
   await entrarJefe(page, e.j);
   await abrirSemana(page, e);
   await esperarHidratacion(page.locator("[data-ms-tira-cola='externa']"));
   // La comparación de la entrada termina antes de contar.
   await page.waitForTimeout(3_000);
-  Object.assign(n, { lecturas: 0, avisos: 0 });
-  return { ctx, page, n };
+  n.lecturas = avisos.length = 0;
+  return { ctx, page, n, avisos };
 }
 
 test("lo de un paciente que no se opera no relee; lo de uno en protocolo, sí", async ({
@@ -98,10 +95,12 @@ test("lo de un paciente que no se opera no relee; lo de uno en protocolo, sí", 
   const s = Math.random().toString(16).slice(2, 6);
   const solo = await ingresar(d, `Piso Prueba Solo ${s}`, "341", false);
   const protocolo = await ingresar(d, `Piso Prueba Protocolo ${s}`, "342", true);
-  const { ctx, page, n } = await abrir(browser);
+  const { ctx, page, n, avisos } = await abrir(browser);
+  const dePiso = (estancia: string) =>
+    expect.objectContaining({ tema: `en-vivo:${e.servicioId}`, estancia });
 
   await pendiente(d, solo, "Hablar con el familiar");
-  await expect(() => expect(n.avisos).toBeGreaterThan(0)).toPass({ timeout: 10_000 });
+  await expect(() => expect(avisos).toContainEqual(dePiso(solo))).toPass({ timeout: 10_000 });
   await page.waitForTimeout(3_000);
   expect(n.lecturas).toBe(0);
 
@@ -111,7 +110,7 @@ test("lo de un paciente que no se opera no relee; lo de uno en protocolo, sí", 
 });
 
 test("quien acomoda la cola lee la página una sola vez", async ({ browser }) => {
-  const { ctx, page, n } = await abrir(browser);
+  const { ctx, page, n, avisos } = await abrir(browser);
   await abrirCola(page, "externa");
   await page.locator("[data-ms-acomodar-boton]").click();
   const filas = page.locator("[data-ms-cola-item]:visible");
@@ -119,10 +118,15 @@ test("quien acomoda la cola lee la página una sola vez", async ({ browser }) =>
   const b = await cajaVisible(filas.first());
   await page.mouse.move(b.x + b.width / 2, b.y + 5, { steps: 4 });
   await expect(filas.first()).toHaveAttribute("data-ms-lado", "antes");
-  Object.assign(n, { lecturas: 0, avisos: 0 });
+  n.lecturas = avisos.length = 0;
   await g.soltar();
   await expect(page.locator("[data-ms-orden='sugerido']")).toHaveText("A mano");
-  await expect(() => expect(n.avisos).toBeGreaterThan(0)).toPass({ timeout: 10_000 });
+  // Le llega el aviso de Quirófano de lo que acaba de guardar, y no relee otra vez.
+  await expect(() =>
+    expect(avisos).toContainEqual(
+      expect.objectContaining({ tema: `quirofano:${e.unidadId}`, por: e.jefePersonal }),
+    ),
+  ).toPass({ timeout: 10_000 });
   await page.waitForTimeout(3_000);
   expect(n.lecturas).toBe(1);
   await ctx.close();

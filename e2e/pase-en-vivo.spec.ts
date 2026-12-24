@@ -9,6 +9,7 @@ import {
   type Locator,
   type Page,
 } from "@playwright/test";
+import { oirAvisos } from "./apoyo/avisos-del-canal";
 import { nssFicticio } from "./apoyo/censo";
 import { esperarHidratacion } from "./apoyo/reposo";
 import {
@@ -284,20 +285,15 @@ test("sin canal en vivo: lo dice discreto y se pone al día con el sondeo de res
 
 /**
  * Cuenta cuántas veces la pestaña vuelve a leer la pantalla (`router.refresh`), aparte de la lectura
- * que ya trae la acción que guarda, y cuántos avisos del canal le llegan.
+ * que ya trae la acción que guarda.
  */
 function contar(page: Page) {
-  const n = { relecturas: 0, avisos: 0 };
+  const n = { relecturas: 0 };
   page.on("request", (r) => {
     const h = r.headers();
     if (r.method() === "GET" && h["rsc"] && !h["next-router-prefetch"] && !h["purpose"])
       if (new URL(r.url()).pathname === "/hoy/pase") n.relecturas += 1;
   });
-  page.on("websocket", (ws) =>
-    ws.on("framereceived", ({ payload }) => {
-      if (/"event":"cambio"|"cambio"/.test(payload.toString())) n.avisos += 1;
-    }),
-  );
   return n;
 }
 
@@ -320,31 +316,42 @@ test("quien guarda lee la pantalla una sola vez: su propio aviso no la vuelve a 
   const ctxR = await contexto(browser, true);
   const jefe = await entrarJefe(ctxJ, e.j);
   const res = await entrarPersona(ctxR, e.j, e.j.residente);
+  const idDe = (nombre: string) =>
+    psql(
+      `select id from public.personal where servicio_id = '${e.j.servicioId}' and nombre_completo = '${nombre}'`,
+    );
   const nJefe = contar(jefe);
   const nRes = contar(res);
+  const avisosJefe = oirAvisos(jefe);
+  const avisosRes = oirAvisos(res);
+  /** El aviso de lo que guardó esa persona, de ese paciente, en el tema del servicio. */
+  const suyo = (nombre: string) =>
+    expect.objectContaining({
+      tema: `en-vivo:${e.j.servicioId}`,
+      por: idDe(nombre),
+      estancia: b.estanciaId,
+    });
   await abrirPase(jefe, b.estanciaId);
   await abrirPase(res, b.estanciaId);
   // La comparación de la entrada termina antes de empezar a contar.
   await jefe.waitForTimeout(3_000);
-  Object.assign(nJefe, { relecturas: 0, avisos: 0 });
-  Object.assign(nRes, { relecturas: 0, avisos: 0 });
+  nJefe.relecturas = nRes.relecturas = avisosJefe.length = 0;
 
-  // El jefe guarda: él no vuelve a leer; al residente le llega con una lectura.
+  // El jefe guarda: le llega su propio aviso y aun así no relee; el residente, con una lectura.
   await agregarEnElPase(jefe, "Revisar herida con el jefe");
   await expect(tarjetaActual(jefe)).toContainText("Revisar herida con el jefe", EN_VIVO);
   await expect(tarjetaActual(res)).toContainText("Revisar herida con el jefe", EN_VIVO);
-  await expect(() => expect(nJefe.avisos).toBeGreaterThan(0)).toPass(EN_VIVO);
+  await expect(() => expect(avisosJefe).toContainEqual(suyo(e.j.jefe))).toPass(EN_VIVO);
   await jefe.waitForTimeout(3_000);
   expect(nJefe.relecturas).toBe(0);
   expect(nRes.relecturas).toBeGreaterThan(0);
 
   // Y al revés.
-  Object.assign(nJefe, { relecturas: 0, avisos: 0 });
-  Object.assign(nRes, { relecturas: 0, avisos: 0 });
+  nRes.relecturas = avisosRes.length = 0;
   await tocar(renglon(res, "Curación"), true);
   await expect(renglon(res, "Curación")).toHaveCount(0, { timeout: 10_000 });
   await expect(renglon(jefe, "Curación")).toHaveCount(0, EN_VIVO);
-  await expect(() => expect(nRes.avisos).toBeGreaterThan(0)).toPass(EN_VIVO);
+  await expect(() => expect(avisosRes).toContainEqual(suyo(e.j.residente))).toPass(EN_VIVO);
   await res.waitForTimeout(3_000);
   expect(nRes.relecturas).toBe(0);
   await ctxJ.close();

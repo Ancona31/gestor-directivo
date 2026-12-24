@@ -39,7 +39,7 @@ import {
 } from "@/lib/en-vivo/conexion";
 import { subirVersiones, VERSIONES_INICIALES, type VersionesEnVivo } from "@/lib/en-vivo/aplicador";
 import { crearPuestaAlDia } from "@/lib/en-vivo/al-dia";
-import { crearFiltroQuirofano, idsDe } from "@/lib/en-vivo/filtro-quirofano";
+import { crearFiltroQuirofano, seguirIds } from "@/lib/en-vivo/filtro-quirofano";
 import { vigilarToques } from "@/lib/en-vivo/toques";
 import {
   alSoltarOcupacion,
@@ -110,7 +110,7 @@ export function useEnVivo({
   }, [yo]);
   /** La huella del último pintado (cada `router.refresh` trae la suya). */
   const huellaRef = useRef(huella);
-  const cargaRef = useRef(enQuirofano);
+  const idsRef = useRef<(() => ReadonlySet<string>) | null>(null);
   const filtroRef = useRef<ReturnType<typeof crearFiltroQuirofano> | null>(null);
   const filtra = enQuirofano !== undefined;
   const alDiaRef = useRef<ReturnType<typeof crearPuestaAlDia> | null>(null);
@@ -134,16 +134,10 @@ export function useEnVivo({
       graciaMs: GRACIA_MS,
     });
     alDiaRef.current = alDia;
-    // Los ids de la pantalla se sacan una vez por pintado, y solo si llega un aviso.
-    let ids: { de: unknown; son: ReadonlySet<string> } | null = null;
     const filtro = filtra
       ? crearFiltroQuirofano({
           visible: () => document.visibilityState === "visible",
-          enPantalla: () => {
-            if (ids?.de !== cargaRef.current)
-              ids = { de: cargaRef.current, son: idsDe(cargaRef.current) };
-            return ids!.son;
-          },
+          enPantalla: () => idsRef.current?.() ?? null,
           preguntar: (e) => pacientesEnQuirofanoAccion(e).catch(fallaDeAccionCallada),
           pasar: alDia.aviso,
         })
@@ -214,8 +208,11 @@ export function useEnVivo({
     alDiaRef.current?.pintadaNueva();
   }, [huella]);
   useEffect(() => {
-    cargaRef.current = enQuirofano;
-    filtroRef.current?.pintado();
+    if (!enQuirofano) return;
+    return seguirIds(enQuirofano, (ids) => {
+      idsRef.current = ids;
+      filtroRef.current?.pintado();
+    });
   }, [enQuirofano]);
   useEffect(() => {
     if (!refrescando) alDiaRef.current?.refrescoTermino();
