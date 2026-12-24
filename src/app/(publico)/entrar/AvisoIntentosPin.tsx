@@ -6,6 +6,7 @@ import { Aviso, Boton } from "@/componentes/ui";
 import { avisoIntento, type IntentoPin } from "@/lib/acceso/pin-jefe";
 import { RUTA_MI_PIN } from "@/lib/acceso/rutas-acceso";
 import { desbloquearPinJefe, verAvisoPinJefe } from "@/lib/servidor/pin-jefe";
+import { fallaDeAccionCallada, guardarAccion } from "@/lib/navegacion/acciones";
 
 /**
  * Tras confirmar con passkey (0597): alguien intentó el PIN de la cuenta. Desbloquearlo al
@@ -51,11 +52,19 @@ export function AvisoIntentosPin({
           icono="candado"
           cargando={ocupado}
           onClick={() =>
-            iniciar(async () => {
-              const r = await desbloquearPinJefe();
-              if (!r.ok) return setError(r.error);
-              ir(siguiente);
-            })
+            guardarAccion(
+              iniciar,
+              {
+                nombre: "Desbloquear mi PIN",
+                accion: desbloquearPinJefe,
+                args: () => [],
+                repetible: false,
+              },
+              (r) => {
+                if (!r.ok) return setError(r.error);
+                ir(siguiente);
+              },
+            )
           }
         >
           Desbloquear mi PIN
@@ -74,7 +83,7 @@ export function AvisoIntentosPin({
         ancho="completo"
         onClick={() =>
           iniciar(async () => {
-            await verAvisoPinJefe();
+            await verAvisoPinJefe().catch(fallaDeAccionCallada);
             ir(siguiente);
           })
         }

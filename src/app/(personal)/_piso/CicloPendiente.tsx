@@ -60,7 +60,7 @@ import {
   TituloDeGrupo,
   useRenglonAbierto,
 } from "./AjustesDelPendiente";
-import { fallaDeAccion } from "@/lib/navegacion/acciones";
+import { fallaDeAccion, guardarAccion } from "@/lib/navegacion/acciones";
 
 /**
  * Otra persona ya lo cerró o ya lo avanzó (0591): la hoja se cierra y el piso lo avisa con quién y
@@ -191,45 +191,64 @@ export function HojaCierre({
     p: PendienteDeHoja,
     r: "apto" | "apto_con_recomendaciones" | "no_apto",
   ) {
-    iniciar(async () => {
-      const tipo = p.tipo === "vpa" ? "vpa" : "vpo";
-      const g = await capturarValoracionAccion(
-        p.estanciaId,
-        tipo,
-        r,
-        r === "apto" ? undefined : nota,
-        p.pendienteId,
-      );
-      if (!g.ok) return g.yaHecho && alYaHecho ? alYaHecho(g) : setError(g.error);
-      alCerrado(
-        p,
-        `${tipo.toUpperCase()}: ${r === "apto" ? "apto" : r === "no_apto" ? "no apto" : "apto con recomendaciones"}`,
-        { valoracionId: g.valor.valoracionId },
-        r === "no_apto"
-          ? `La ${tipo.toUpperCase()} sigue pendiente: hay que revalorar cuando esté en condiciones`
-          : undefined,
-      );
-    });
+    const tipo: "vpa" | "vpo" = p.tipo === "vpa" ? "vpa" : "vpo";
+    guardarAccion(
+      iniciar,
+      {
+        nombre: "Guardar la valoración",
+        sobre: `pendiente:${p.pendienteId}`,
+        accion: capturarValoracionAccion,
+        args: (clave) => [
+          p.estanciaId,
+          tipo,
+          r,
+          r === "apto" ? undefined : nota,
+          p.pendienteId,
+          clave,
+        ],
+        repetible: true,
+      },
+      (g) => {
+        if (!g.ok) return g.yaHecho && alYaHecho ? alYaHecho(g) : setError(g.error);
+        alCerrado(
+          p,
+          `${tipo.toUpperCase()}: ${r === "apto" ? "apto" : r === "no_apto" ? "no apto" : "apto con recomendaciones"}`,
+          { valoracionId: g.valor.valoracionId },
+          r === "no_apto"
+            ? `La ${tipo.toUpperCase()} sigue pendiente: hay que revalorar cuando esté en condiciones`
+            : undefined,
+        );
+      },
+    );
   }
 
   function guardar() {
     if (!abierta || !listo) return;
     if (cierre === "valoracion") return guardarValoracion(abierta, resultado!);
-    iniciar(async () => {
-      const texto =
-        cierre === "transfusion"
-          ? [
-              "Ya se transfundió",
-              paquetes ? `${paquetes} ${paquetes === 1 ? "paquete" : "paquetes"}` : null,
-              nota.trim() || null,
-            ]
-              .filter(Boolean)
-              .join(" · ")
-          : [confirmar, nota.trim() || null].filter(Boolean).join(" · ");
-      const r = await cerrarPendienteAccion(abierta.pendienteId, texto || undefined);
-      if (!r.ok) return r.yaHecho && alYaHecho ? alYaHecho(r) : setError(r.error);
-      alCerrado(abierta, texto || "Ya está", true);
-    });
+    const texto =
+      cierre === "transfusion"
+        ? [
+            "Ya se transfundió",
+            paquetes ? `${paquetes} ${paquetes === 1 ? "paquete" : "paquetes"}` : null,
+            nota.trim() || null,
+          ]
+            .filter(Boolean)
+            .join(" · ")
+        : [confirmar, nota.trim() || null].filter(Boolean).join(" · ");
+    guardarAccion(
+      iniciar,
+      {
+        nombre: "Cerrar el pendiente",
+        sobre: `pendiente:${abierta.pendienteId}`,
+        accion: cerrarPendienteAccion,
+        args: () => [abierta.pendienteId, texto || undefined],
+        repetible: true,
+      },
+      (r) => {
+        if (!r.ok) return r.yaHecho && alYaHecho ? alYaHecho(r) : setError(r.error);
+        alCerrado(abierta, texto || "Ya está", true);
+      },
+    );
   }
 
   const s = abierta?.solicitud ?? null;
@@ -406,16 +425,25 @@ export function HojaOtro({
 
   function guardar() {
     if (!abierta || !listo) return;
-    iniciar(async () => {
-      const r = await cerrarPendienteAccion(abierta.pendienteId, nota.trim() || undefined);
-      if (!r.ok) {
-        if (!r.yaHecho || !alYaHecho) return setError(r.error);
+    guardarAccion(
+      iniciar,
+      {
+        nombre: "Cerrar el pendiente",
+        sobre: `pendiente:${abierta.pendienteId}`,
+        accion: cerrarPendienteAccion,
+        args: () => [abierta.pendienteId, nota.trim() || undefined],
+        repetible: true,
+      },
+      (r) => {
+        if (!r.ok) {
+          if (!r.yaHecho || !alYaHecho) return setError(r.error);
+          subida.reiniciar();
+          return alYaHecho(r);
+        }
         subida.reiniciar();
-        return alYaHecho(r);
-      }
-      subida.reiniciar();
-      alCerrado(abierta, nota.trim() || (conFoto ? "Con foto como evidencia" : "Hecho"));
-    });
+        alCerrado(abierta, nota.trim() || (conFoto ? "Con foto como evidencia" : "Hecho"));
+      },
+    );
   }
 
   return (
@@ -582,8 +610,6 @@ export function HojaAsignar({
   const [nota, setNota] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [guardando, iniciar] = useTransition();
-  const clave = useRef("");
-  const claveMarca = useRef("");
   const abierto = abierta !== null;
   const actual = abierta?.asignacion?.a.id ?? null;
   // La hoja existe para elegir a quién: «Para» empieza abierto y elegir sigue siendo de un toque.
@@ -592,8 +618,6 @@ export function HojaAsignar({
 
   useEffect(() => {
     if (!abierto) return;
-    clave.current = crypto.randomUUID();
-    claveMarca.current = crypto.randomUUID();
     let vigente = true;
     void residentesParaAsignarAccion()
       .catch(fallaDeAccion)
@@ -619,21 +643,42 @@ export function HojaAsignar({
     const elegido = residentes.find((r) => r.id === para) ?? null;
     if (prioritario && puedeMarcar) {
       // Lo mismo que hacía «Marcar como prioritario» (MarcarPrioritario.tsx), sin la segunda hoja.
-      return iniciar(async () => {
-        const r = await marcarPrioritarioAccion(abierta.pendienteId, {
-          nota: nota.trim() || null,
-          para,
-          clave: claveMarca.current,
-        });
-        if (!r.ok) return r.yaHecho && alYaHecho ? alYaHecho(r) : setError(r.error);
-        alPrioritario?.(abierta, elegido, r.valor.activos);
-      });
+      return guardarAccion(
+        iniciar,
+        {
+          nombre: "Marcar como prioritario",
+          sobre: `pendiente:${abierta.pendienteId}`,
+          accion: marcarPrioritarioAccion,
+          args: (clave) => [
+            abierta.pendienteId,
+            {
+              nota: nota.trim() || null,
+              para,
+              clave,
+            },
+          ],
+          repetible: true,
+        },
+        (r) => {
+          if (!r.ok) return r.yaHecho && alYaHecho ? alYaHecho(r) : setError(r.error);
+          alPrioritario?.(abierta, elegido, r.valor.activos);
+        },
+      );
     }
-    iniciar(async () => {
-      const r = await asignarPendienteAccion(abierta.pendienteId, para, clave.current);
-      if (!r.ok) return r.yaHecho && alYaHecho ? alYaHecho(r) : setError(r.error);
-      alAsignado(abierta, elegido);
-    });
+    guardarAccion(
+      iniciar,
+      {
+        nombre: "Asignar el pendiente",
+        sobre: `pendiente:${abierta.pendienteId}`,
+        accion: asignarPendienteAccion,
+        args: (clave) => [abierta.pendienteId, para, clave],
+        repetible: true,
+      },
+      (r) => {
+        if (!r.ok) return r.yaHecho && alYaHecho ? alYaHecho(r) : setError(r.error);
+        alAsignado(abierta, elegido);
+      },
+    );
   }
 
   const quien = abierta?.asignacion ? `Lo tiene ${residenteCorto(abierta.asignacion.a)}` : null;

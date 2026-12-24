@@ -2047,7 +2047,7 @@ export type Database = {
 { Args: { "p_clave_a": string,"p_clave_b": string,"p_veredicto": string }; Returns: undefined
                            },
 "fn_marcar_grave":
-{ Args: { "p_estancia": string,"p_grave": boolean,"p_motivo"?: string }; Returns: Database["public"]['Tables']["estancias"]['Row']
+{ Args: { "p_estancia": string,"p_grave": boolean,"p_motivo"?: string,"p_version"?: number }; Returns: Database["public"]['Tables']["estancias"]['Row']
                           SetofOptions: {
         from: "*"
         to: "estancias"

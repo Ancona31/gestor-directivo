@@ -13,6 +13,7 @@ import {
 import { descargar } from "../../censo/imprimir";
 import { useCambios } from "../_componentes/useCambios";
 import { guardarCatalogosAccion } from "./acciones";
+import { noSabemos } from "@/lib/navegacion/acciones";
 
 /**
  * Catálogos de los formatos del servicio (0391; entrevista del 2 dic, puntos 23 y 25): la lista
@@ -64,7 +65,7 @@ export function CatalogosFormatos({ catalogos }: { catalogos: CatalogosFormato }
             ? "Catálogos de los formatos guardados."
             : "Catálogos de fábrica restablecidos.",
           deshacer: async () => {
-            const r = await guardarCatalogosAccion(previo);
+            const r = await guardarCatalogosAccion(previo).catch(noSabemos);
             if (r.ok) aplicar(r.valor);
             return r;
           },

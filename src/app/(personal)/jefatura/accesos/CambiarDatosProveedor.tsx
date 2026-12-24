@@ -13,6 +13,7 @@ import { iniciales } from "@/lib/dominio/plantilla";
 import { cambiarDatosProveedor } from "@/lib/servidor/proveedores";
 import { Encabezado } from "../../_acceso/PiezasEnvio";
 import { CampoEmpresa } from "./CampoEmpresa";
+import { guardarAccion } from "@/lib/navegacion/acciones";
 
 function limpio(texto: string): string {
   return texto.replace(/\s+/g, " ").trim();
@@ -69,15 +70,26 @@ export function CambiarDatosProveedor({
   function guardar() {
     setError(null);
     if (!cambioNombre && !cambioEmpresa) return alGuardado();
-    iniciar(async () => {
-      const r = await cambiarDatosProveedor(persona.id, {
-        ...(cambioNombre ? { nombre: nombreNuevo } : {}),
-        ...(cambioEmpresa ? { empresa: elegida } : {}),
-      });
-      if (!r.ok) return setError(r.error);
-      alAviso("Datos guardados.");
-      alGuardado();
-    });
+    guardarAccion(
+      iniciar,
+      {
+        nombre: "Cambiar sus datos",
+        accion: cambiarDatosProveedor,
+        args: () => [
+          persona.id,
+          {
+            ...(cambioNombre ? { nombre: nombreNuevo } : {}),
+            ...(cambioEmpresa ? { empresa: elegida } : {}),
+          },
+        ],
+        repetible: false,
+      },
+      (r) => {
+        if (!r.ok) return setError(r.error);
+        alAviso("Datos guardados.");
+        alGuardado();
+      },
+    );
   }
 
   return (

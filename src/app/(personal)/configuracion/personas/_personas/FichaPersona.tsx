@@ -65,6 +65,7 @@ import { FichaAcceso } from "../../../jefatura/accesos/FichaAcceso";
 import { TONO_INSIGNIA } from "../../../jefatura/accesos/tonos";
 import type { GuardiaCatalogo, PersonaFicha } from "../../../jefatura/datos";
 import { CandadoTitular } from "../../_comun/candado";
+import { noHuboRespuesta, guardarAccion } from "@/lib/navegacion/acciones";
 
 interface EdicionAbierta {
   titulo: string;
@@ -152,9 +153,11 @@ export function FichaPersona({
 
   // Sus equipos (la misma lectura que la ficha de Accesos), al abrir la sección.
   function leerEquipos() {
-    void fichaDeAcceso(p.id).then((r) => {
-      if (r.ok) setEquipos(r.equipos);
-    });
+    void fichaDeAcceso(p.id)
+      .catch(noHuboRespuesta)
+      .then((r) => {
+        if (r.ok) setEquipos(r.equipos);
+      });
   }
 
   // Códigos impresos pendientes: avisar antes de salir de la página (se perderían).
@@ -649,12 +652,20 @@ export function FichaPersona({
                         variante="gris"
                         tamano="compacto"
                         onClick={() =>
-                          iniciar(async () => {
-                            const r = await revocarDispositivo(e.id);
-                            if (!r.ok) return avisar(r.error);
-                            setEquipos((xs) => (xs ? xs.filter((x) => x.id !== e.id) : xs));
-                            avisar("Equipo cerrado.");
-                          })
+                          guardarAccion(
+                            iniciar,
+                            {
+                              nombre: "Cerrar el equipo",
+                              accion: revocarDispositivo,
+                              args: () => [e.id],
+                              repetible: false,
+                            },
+                            (r) => {
+                              if (!r.ok) return avisar(r.error);
+                              setEquipos((xs) => (xs ? xs.filter((x) => x.id !== e.id) : xs));
+                              avisar("Equipo cerrado.");
+                            },
+                          )
                         }
                       >
                         Cerrar

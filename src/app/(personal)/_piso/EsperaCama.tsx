@@ -34,6 +34,7 @@ import {
 } from "@/app/(personal)/censo/[estancia]/acciones-salidas";
 import { usePiso } from "./contexto";
 import type { Resultado } from "./acciones";
+import { guardarAccion } from "@/lib/navegacion/acciones";
 
 const comoResultado = <T,>(r: RespuestaSalida<T>): Resultado<T> =>
   r.ok ? r : { ok: false, error: r.error, sesionVencida: r.codigo === "sesion" };
@@ -125,27 +126,38 @@ export function TarjetaEspera({
     setHora("");
     setEditando(true);
   };
-  const guardar = () =>
-    iniciar(async () => {
-      const desde = hora ? instanteDeHoraPasada(hora) : null;
-      if (hora && !desde) {
-        piso.avisar({ titulo: "Revisa la hora", icono: "atencion", tono: "naranja" });
-        return;
-      }
-      if (lugar === "otro" && !detalle.trim()) {
-        piso.avisar({ titulo: "Escribe dónde espera", icono: "atencion", tono: "naranja" });
-        return;
-      }
-      const r = comoResultado(await esperaCamaAccion(estanciaId, lugar, detalle.trim(), desde));
-      if (!piso.revisar(r)) return;
-      setEditando(false);
-      piso.avisar({
-        titulo: textoEsperaCama(r.valor),
-        mensaje: nombre,
-        icono: "reloj-arena",
-        tono: "acento",
-      });
-    });
+  const guardar = () => {
+    const desde = hora ? instanteDeHoraPasada(hora) : null;
+    if (hora && !desde) {
+      piso.avisar({ titulo: "Revisa la hora", icono: "atencion", tono: "naranja" });
+      return;
+    }
+    if (lugar === "otro" && !detalle.trim()) {
+      piso.avisar({ titulo: "Escribe dónde espera", icono: "atencion", tono: "naranja" });
+      return;
+    }
+    // Si ya se guardó, repetirlo podría partir la espera en dos: se revisa antes.
+    guardarAccion(
+      iniciar,
+      {
+        nombre: "Cambiar dónde espera cama",
+        accion: esperaCamaAccion,
+        args: () => [estanciaId, lugar, detalle.trim(), desde],
+        repetible: false,
+      },
+      (cruda) => {
+        const r = comoResultado(cruda);
+        if (!piso.revisar(r)) return;
+        setEditando(false);
+        piso.avisar({
+          titulo: textoEsperaCama(r.valor),
+          mensaje: nombre,
+          icono: "reloj-arena",
+          tono: "acento",
+        });
+      },
+    );
+  };
   return (
     <section
       aria-label="Espera cama"

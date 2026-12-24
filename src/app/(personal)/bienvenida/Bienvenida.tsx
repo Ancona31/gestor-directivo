@@ -11,6 +11,7 @@ import { migrarMiEquipo } from "@/lib/servidor/mi-acceso";
 import { opcionesRegistroDispositivo, verificarRegistroDispositivo } from "@/lib/servidor/passkeys";
 import { FlujoCrearPin } from "../_acceso/FlujoCrearPin";
 import { FotoGuardada, PasoFoto } from "../_acceso/PasoFoto";
+import { noHuboRespuesta, noSabemos } from "@/lib/navegacion/acciones";
 
 /**
  * Pasos del primer ingreso (maqueta C1) y de la transición desde el enlace de antes (maqueta L), en
@@ -165,11 +166,11 @@ export function Bienvenida({
           {avisoError}
           <FlujoCrearPin
             alGuardar={async (pin) => {
-              const r = await definirPin(pin);
+              const r = await definirPin(pin).catch(noHuboRespuesta);
               if (!r.ok) return r.error;
               if (transicion) {
                 // El teléfono del enlace pasa al acceso nuevo (recordado si hay lugar en sus 2).
-                const m = await migrarMiEquipo();
+                const m = await migrarMiEquipo().catch(noSabemos);
                 if (!m.ok) return m.error;
                 setRecordado(m.recordado);
               }

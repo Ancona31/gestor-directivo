@@ -34,7 +34,11 @@ import {
 } from "./acciones-prioritarios";
 import { usePiso } from "./contexto";
 import { GrupoAjustes, ListaDeOpciones, RenglonCampo, TituloDeGrupo } from "./AjustesDelPendiente";
-import { fallaDeAccionCallada, siFallaLaAccion } from "@/lib/navegacion/acciones";
+import {
+  fallaDeAccionCallada,
+  siFallaLaAccion,
+  TEXTO_SIN_RESPUESTA,
+} from "@/lib/navegacion/acciones";
 
 /**
  * Prioritarios del jefe en las pantallas del piso (0380; decisiones del 2-dic, puntos 6–9;
@@ -131,7 +135,7 @@ export function useAccionesPrioritario(
           if (!p) return listo(null);
           iniciar(async () => {
             const r = await noSePudoAccion(p.id, motivo, nota).catch(siFallaLaAccion(() => null));
-            if (!r) return listo("No hubo conexión. Vuelve a intentarlo.");
+            if (!r) return listo(TEXTO_SIN_RESPUESTA);
             if (!r.ok) {
               if (r.yaHecho) {
                 setNoSePudo(null);

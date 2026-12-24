@@ -12,6 +12,7 @@ import {
 import { CandadoTitular } from "../../configuracion/_comun/candado";
 import { useCambios } from "../_componentes/useCambios";
 import { guardarIdentidadAccion, quitarLogoAccion } from "./acciones";
+import { noSabemos } from "@/lib/navegacion/acciones";
 
 interface Textos {
   instituciones: [string, string, string];
@@ -76,7 +77,7 @@ export function Identidad({
         return {
           mensaje: "Identidad guardada. Sale así en el censo y en los formatos.",
           deshacer: async () => {
-            const r = await guardarIdentidadAccion(previos);
+            const r = await guardarIdentidadAccion(previos).catch(noSabemos);
             if (r.ok) {
               setGuardados(previos);
               setT(previos);

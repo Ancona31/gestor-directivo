@@ -36,6 +36,7 @@ import { cuandoCorto } from "@/lib/dominio/tablero";
 import { iniciales } from "@/lib/dominio/plantilla";
 import { enviarSolicitud, retirarMiSolicitud } from "@/lib/servidor/registro";
 import { Entrada } from "../entrada/Entrada";
+import { noHuboRespuesta, guardarAccion } from "@/lib/navegacion/acciones";
 
 interface InvitacionVisible {
   hospital: string;
@@ -225,11 +226,19 @@ export function Registro({
               estilo: "destructiva",
               alElegir: () => {
                 setRetirar(false);
-                iniciar(async () => {
-                  const ok = await retirarMiSolicitud();
-                  if (!ok) setError("No se pudo retirar. Vuelve a intentarlo.");
-                  else router.refresh();
-                });
+                guardarAccion(
+                  iniciar,
+                  {
+                    nombre: "Retirar la solicitud",
+                    accion: retirarMiSolicitud,
+                    args: () => [],
+                    repetible: false,
+                  },
+                  (ok) => {
+                    if (!ok) setError("No se pudo retirar. Vuelve a intentarlo.");
+                    else router.refresh();
+                  },
+                );
               },
             },
           ]}
@@ -391,8 +400,14 @@ function Formulario({
         />
         <FlujoCrearPin
           alGuardar={async (pin) => {
-            const r = await enviarSolicitud(nombre, categoria ?? "", anio, pin, servicioHospital);
-            const mensaje = mensajeRegistro(r);
+            const r = await enviarSolicitud(
+              nombre,
+              categoria ?? "",
+              anio,
+              pin,
+              servicioHospital,
+            ).catch(noHuboRespuesta);
+            const mensaje = typeof r === "string" ? mensajeRegistro(r) : r.mensaje;
             if (mensaje) return mensaje;
             alEnviar();
             return null;

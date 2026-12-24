@@ -51,6 +51,7 @@ import { AgregarProveedores } from "./AgregarProveedores";
 import { FichaAcceso, type PedidoFicha, type VistaFicha } from "./FichaAcceso";
 import type { LecturaAccesos } from "./datos";
 import { TONO_INSIGNIA } from "./tonos";
+import { guardarAccion, noSabemos } from "@/lib/navegacion/acciones";
 
 type Filtro = "" | "medico_base" | "residente" | "colegiada";
 
@@ -198,17 +199,33 @@ export function Accesos({
       case "ver_equipos":
         return setFicha({ id: p.id, vista: "ficha" });
       case "cerrar_equipos":
-        return iniciar(async () => {
-          const r = await cerrarDispositivosDe(p.id);
-          if (!r.ok) return setError(r.error);
-          avisar(AVISO.cerrar_equipos!);
-        });
+        return guardarAccion(
+          iniciar,
+          {
+            nombre: "Cerrar sus equipos",
+            accion: cerrarDispositivosDe,
+            args: () => [p.id],
+            repetible: false,
+          },
+          (r) => {
+            if (!r.ok) return setError(r.error);
+            avisar(AVISO.cerrar_equipos!);
+          },
+        );
       case "anular_codigo":
-        return iniciar(async () => {
-          const r = await anularCodigos(p.id);
-          if (!r.ok) return setError("No se pudo anular. Vuelve a intentarlo.");
-          avisar(AVISO.anular_codigo!);
-        });
+        return guardarAccion(
+          iniciar,
+          {
+            nombre: "Anular sus códigos",
+            accion: anularCodigos,
+            args: () => [p.id],
+            repetible: false,
+          },
+          (r) => {
+            if (!r.ok) return setError("No se pudo anular. Vuelve a intentarlo.");
+            avisar(AVISO.anular_codigo!);
+          },
+        );
       case "fecha_fin":
         setFicha(null);
         return setFechaFin({ p, valor: p.fin ?? "" });
@@ -599,7 +616,7 @@ export function Accesos({
         alCerrar={() => setEntregar(false)}
         telegram={telegram}
         cuantas={faltan.length}
-        entregar={(porTelegram) => entregarCodigosFaltantes(porTelegram)}
+        entregar={(porTelegram) => entregarCodigosFaltantes(porTelegram).catch(noSabemos)}
         tiraDe={(c) => {
           const p = personas.find((x) => x.id === c.personaId);
           return {
@@ -671,12 +688,20 @@ export function Accesos({
               const p = quitarFoto;
               setQuitarFoto(null);
               if (!p) return;
-              iniciar(async () => {
-                const r = await quitarFotoDePersona(p.id);
-                if (!r.ok) return setError(r.error);
-                avisar("Foto quitada.");
-                router.refresh();
-              });
+              guardarAccion(
+                iniciar,
+                {
+                  nombre: "Quitar su foto",
+                  accion: quitarFotoDePersona,
+                  args: () => [p.id],
+                  repetible: false,
+                },
+                (r) => {
+                  if (!r.ok) return setError(r.error);
+                  avisar("Foto quitada.");
+                  router.refresh();
+                },
+              );
             },
           },
         ]}
@@ -702,12 +727,12 @@ export function Accesos({
               if (!p) return;
               iniciar(async () => {
                 if (p.grupo === "proveedor") {
-                  const r = await bajaProveedor(p.id);
+                  const r = await bajaProveedor(p.id).catch(noSabemos);
                   if (!r.ok) return setError(r.error);
                   return avisar("Dado de baja.");
                 }
                 if (p.version === null) return setError("Recarga la página y vuelve a intentarlo.");
-                const r = await cambiarActivo(p.id, p.version, false);
+                const r = await cambiarActivo(p.id, p.version, false).catch(noSabemos);
                 if (!r.ok) return setError(r.error);
                 avisar(`${nombreTres(p.nombre)} ya no puede entrar.`);
               });
@@ -735,7 +760,7 @@ export function Accesos({
               if (!f) return;
               iniciar(async () => {
                 const fin = f.valor || null;
-                const r = await cambiarRotacion(f.p.id, true, fin);
+                const r = await cambiarRotacion(f.p.id, true, fin).catch(noSabemos);
                 if (!r.ok) return setError(r.error);
                 setFechaFin(null);
                 avisar(
@@ -780,12 +805,20 @@ export function Accesos({
             estilo: "destructiva",
             alElegir: () => {
               setCambiarDireccion(false);
-              iniciar(async () => {
-                const r = await cambiarDireccionHospital();
-                if (!r.ok) return setError(r.error);
-                avisar("Dirección cambiada. Compártela de nuevo.");
-                router.refresh();
-              });
+              guardarAccion(
+                iniciar,
+                {
+                  nombre: "Cambiar la dirección del hospital",
+                  accion: cambiarDireccionHospital,
+                  args: () => [],
+                  repetible: false,
+                },
+                (r) => {
+                  if (!r.ok) return setError(r.error);
+                  avisar("Dirección cambiada. Compártela de nuevo.");
+                  router.refresh();
+                },
+              );
             },
           },
         ]}

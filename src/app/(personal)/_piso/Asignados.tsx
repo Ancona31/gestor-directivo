@@ -166,9 +166,11 @@ export function ProveedorAsignados({
         reloj.current = null;
         const paquete = [...porMandar.current];
         porMandar.current.clear();
-        void marcarVistosAccion(paquete).then((ok) => {
-          if (!ok) for (const id of paquete) enviados.current.delete(id);
-        });
+        void marcarVistosAccion(paquete)
+          .catch(fallaDeAccionCallada)
+          .then((ok) => {
+            if (!ok) for (const id of paquete) enviados.current.delete(id);
+          });
       }, PAQUETE_VISTOS_MS);
     },
     [vigilar],
