@@ -19,7 +19,9 @@ import {
   useServicios,
   type EstadoEscrito,
 } from "./PedidoConPreguntas";
-import { porQueNoSePide } from "@/lib/dominio/censo";
+import { deAlta, porQueNoSePide, type PedidoPendiente } from "@/lib/dominio/censo";
+import type { OpcionesSerie } from "@/lib/dominio/pendientes-recurrentes";
+import { envioDe, useRegreso } from "./mandar-pendiente";
 import type { PacienteParaDiferir } from "./DarDeAlta";
 import { PieSeRepite, RenglonesSeRepite, useSerieNueva } from "./Series";
 import { GrupoAjustes, RenglonCampo, useRenglonAbierto } from "./AjustesDelPendiente";
@@ -49,16 +51,38 @@ export type ObjetivoPrioritario =
       operado?: boolean;
     };
 
+/** Lo escrito en la hoja, para regresarlo si no se guardó. */
+interface Borrador {
+  objetivo: ObjetivoPrioritario;
+  texto: string;
+  escrito: EstadoEscrito;
+  para: string | null;
+  nota: string;
+  serie: { activa: boolean; opciones: OpcionesSerie };
+}
+
 export function HojaPrioritario({
-  objetivo,
+  objetivo: pedidoObjetivo,
+  estanciaId,
   paciente,
-  alCerrar,
+  pendientes,
+  alCerrar: alCerrarPorFuera,
 }: {
   objetivo: ObjetivoPrioritario | null;
+  /** Lo que se ve: de quién es la hoja y lo que ya tiene. */
+  estanciaId: string;
   paciente: string;
+  pendientes: readonly { id: string }[];
   alCerrar: () => void;
 }) {
   const piso = usePiso();
+  // Al agregar, se cierra al momento de guardar; si no se guardó, regresa con lo escrito.
+  const { regreso, regresarCon, soltar } = useRegreso<Borrador>(
+    pedidoObjetivo !== null,
+    estanciaId,
+  );
+  const objetivo = pedidoObjetivo ?? regreso?.borrador.objetivo ?? null;
+  const antes = regreso?.borrador;
   const abierto = objetivo !== null;
   const [residentes, setResidentes] = useState<ResidenteParaPedir[]>([]);
   const [para, setPara] = useState<string | null>(null);
@@ -69,7 +93,7 @@ export function HojaPrioritario({
   const [error, setError] = useState<string | null>(null);
   const [guardando, iniciar] = useTransition();
   // «Se repite» (0599): el prioritario marca la vuelta de ahora; las siguientes nacen normales.
-  const serie = useSerieNueva(abierto && objetivo?.tipo === "crear");
+  const serie = useSerieNueva(abierto && objetivo?.tipo === "crear", antes?.serie);
   // Lista de ajustes (z1): el mismo orden que «Agregar pendiente», un renglón abierto a la vez.
   const renglones = useRenglonAbierto(abierto);
 
@@ -80,14 +104,18 @@ export function HojaPrioritario({
   if (abierto !== abiertoAntes) {
     setAbiertoAntes(abierto);
     if (abierto) {
-      setPara(null);
-      setNota("");
-      setTexto("");
-      setEscrito(ESCRITO_INICIAL);
-      setError(null);
+      setPara(antes?.para ?? null);
+      setNota(antes?.nota ?? "");
+      setTexto(antes?.texto ?? "");
+      setEscrito(antes?.escrito ?? ESCRITO_INICIAL);
+      setError(regreso?.motivo ?? null);
       setResidentes([]);
     }
   }
+  const alCerrar = () => {
+    soltar();
+    if (pedidoObjetivo) alCerrarPorFuera();
+  };
 
   useEffect(() => {
     if (!abierto) return;
@@ -118,32 +146,13 @@ export function HojaPrioritario({
     if (!objetivo || !listo) return;
     const opciones = { nota: nota.trim() || null, para };
     const elegido = residentes.find((r) => r.id === para) ?? null;
-    if (objetivo.tipo === "crear" && serie.activa && pedido) {
-      return serie.crear(
-        objetivo.estanciaId,
-        pedido,
-        { para, prioritario: true, nombrePara: elegido?.nombre ?? null },
-        (r) => {
-          if (!r.ok) return setError(r.error);
-          alCerrar();
-          if (objetivo.p) piso.preguntarSiDifiere(objetivo.p);
-        },
-      );
-    }
+    if (objetivo.tipo === "crear") return pedido ? agregar(objetivo, pedido) : undefined;
     guardarAccion(
       iniciar,
       {
-        nombre: objetivo.tipo === "crear" ? "Agregar prioritario" : "Marcar como prioritario",
-        accion: (clave: string) =>
-          objetivo.tipo === "crear"
-            ? crearPrioritarioAccion(objetivo.estanciaId, pedido!, { ...opciones, clave })
-            : marcarPrioritarioAccion(objetivo.pendienteId, { ...opciones, clave }),
-        args: (clave) => [clave],
-        datos: [
-          objetivo.tipo === "crear" ? objetivo.estanciaId : objetivo.pendienteId,
-          pedido,
-          opciones,
-        ],
+        nombre: "Marcar como prioritario",
+        accion: marcarPrioritarioAccion,
+        args: (clave) => [objetivo.pendienteId, { ...opciones, clave }],
         repetible: true,
       },
       (r) => {
@@ -157,17 +166,67 @@ export function HojaPrioritario({
           setError(r.error);
           return;
         }
-        const n = r.valor.activos;
-        piso.avisar({
-          titulo: elegido ? `Prioritario para ${elegido.nombre}` : "Marcado como prioritario",
-          mensaje: `Tienes ${n} ${n === 1 ? "prioritario abierto" : "prioritarios abiertos"} · se avisa a todos los residentes`,
-          icono: "bandera",
-          tono: "rojo",
-        });
+        avisarPrioritario(r.valor.activos, elegido);
         alCerrar();
-        if (objetivo.tipo === "crear" && objetivo.p) piso.preguntarSiDifiere(objetivo.p);
       },
     );
+  }
+
+  function avisarPrioritario(n: number, elegido: ResidenteParaPedir | null) {
+    piso.avisar({
+      titulo: elegido ? `Prioritario para ${elegido.nombre}` : "Marcado como prioritario",
+      mensaje: `Tienes ${n} ${n === 1 ? "prioritario abierto" : "prioritarios abiertos"} · se avisa a todos los residentes`,
+      icono: "bandera",
+      tono: "rojo",
+    });
+  }
+
+  function agregar(o: ObjetivoPrioritario & { tipo: "crear" }, que: PedidoPendiente) {
+    const elegido = residentes.find((r) => r.id === para) ?? null;
+    const envio = serie.activa
+      ? serie.envio(o.estanciaId, que, {
+          para,
+          prioritario: true,
+          nombrePara: elegido?.nombre ?? null,
+        })
+      : envioDe(
+          que,
+          {
+            nombre: "Agregar prioritario",
+            accion: crearPrioritarioAccion,
+            args: (clave) => [o.estanciaId, que, { nota: nota.trim() || null, para, clave }],
+            repetible: true,
+          },
+          (v) => {
+            avisarPrioritario(v.activos, elegido);
+            return null;
+          },
+          piso.revisar,
+        );
+    const { p } = o;
+    // De alta: sigue «¿Se difiere el alta?», que necesita que el pendiente ya exista.
+    if (p && deAlta(p))
+      return envio.esperando(iniciar, (r) => {
+        if (!r.ok) return setError(r.error);
+        alCerrar();
+        piso.preguntarSiDifiere(p);
+      });
+    const noSalio = envio.alMomento({
+      estanciaId: o.estanciaId,
+      paciente,
+      prioritario: true,
+      antes: new Set(pendientes.map((x) => x.id)),
+      ...regresarCon(o.estanciaId, {
+        objetivo: o,
+        texto,
+        escrito,
+        para,
+        nota,
+        serie: { activa: serie.activa, opciones: serie.opciones },
+      }),
+    });
+    if (noSalio) return setError(noSalio);
+    alCerrar();
   }
 
   return (
@@ -186,7 +245,8 @@ export function HojaPrioritario({
         <>
           <Boton
             onClick={guardar}
-            cargando={guardando || serie.guardando}
+            cargando={guardando}
+            textoCargando="Guardando…"
             disabled={!listo}
             data-confirmar-prioritario=""
           >
@@ -247,11 +307,7 @@ export function HojaPrioritario({
             textoNadie="A quien lo tome"
           />
           {crear ? (
-            <RenglonesSeRepite
-              serie={serie}
-              renglones={renglones}
-              deshabilitado={guardando || serie.guardando}
-            />
+            <RenglonesSeRepite serie={serie} renglones={renglones} deshabilitado={guardando} />
           ) : null}
           <RenglonCampo
             etiqueta="Nota (opcional)"

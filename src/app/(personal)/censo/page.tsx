@@ -11,6 +11,7 @@ import {
   leerQuien,
 } from "../_piso/datos";
 import { ErrorCarga } from "../_piso/Estados";
+import { AlInstante } from "../_piso/AlInstante";
 import { CargandoPiso, MarcoPiso } from "../_piso/MarcoPiso";
 import { Censo } from "./Censo";
 
@@ -23,15 +24,16 @@ export const metadata: Metadata = { title: "Censo" };
  * filtro «Egresos» lista los egresos del día natural (solo lectura, 0221).
  */
 export default function PaginaCenso({ searchParams }: PageProps<"/censo">) {
+  const cargando = (
+    <MarcoPiso activo="/censo" quien={null} denso>
+      <CargandoPiso titulo="Censo" />
+    </MarcoPiso>
+  );
   return (
-    <Suspense
-      fallback={
-        <MarcoPiso activo="/censo" quien={null} denso>
-          <CargandoPiso titulo="Censo" />
-        </MarcoPiso>
-      }
-    >
-      <ContenidoCenso searchParams={searchParams} />
+    <Suspense fallback={cargando}>
+      <AlInstante modulo="/censo" respaldo={cargando}>
+        <ContenidoCenso searchParams={searchParams} />
+      </AlInstante>
     </Suspense>
   );
 }

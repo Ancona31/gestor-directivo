@@ -94,12 +94,14 @@ import { CONFIG_LABS_FABRICA, type ConfigLabs } from "@/lib/dominio/historico-la
 import { CapturarLabs } from "./LabsPorBateria";
 import { HojaDiferirAlta, type PacienteParaDiferir, type PreguntaDiferir } from "./DarDeAlta";
 import {
+  enSegundoPlano,
   enviarAccion,
   guardarAccion,
   noSabemos,
   TEXTO_SIN_RESPUESTA,
 } from "@/lib/navegacion/acciones";
 import { tarjetaAbierta } from "./tarjeta-abierta";
+import { enCamino } from "./en-camino";
 import { useEnVivoDelPiso } from "./EnVivo";
 
 interface AvisoPiso {
@@ -353,6 +355,10 @@ export function ProveedorPiso({
   const pintado = useRef<{ de: typeof pacientes | null; en: number }>({ de: null, en: 0 });
   useEffect(() => {
     if (pintado.current.de !== pacientes) pintado.current = { de: pacientes, en: Date.now() };
+  }, [pacientes]);
+  // Lo recién agregado que ya viene en los datos deja de pintarse como «Guardando».
+  useEffect(() => {
+    if (pacientes) enCamino.llegaron(pacientes);
   }, [pacientes]);
   const { comparar } = useEnVivoDelPiso();
 
@@ -775,7 +781,7 @@ export function ProveedorPiso({
         if (opciones?.yaLlego && esperaQueLlegue(de)) {
           setOcultos((s) => new Set(s).add(pendienteId));
           guardarAccion(
-            iniciar,
+            enSegundoPlano,
             {
               nombre: YA_LLEGO_MATERIAL,
               sobre: `pendiente:${pendienteId}`,
@@ -827,7 +833,7 @@ export function ProveedorPiso({
       }
       setOcultos((s) => new Set(s).add(pendienteId));
       guardarAccion(
-        iniciar,
+        enSegundoPlano,
         {
           nombre: "Marcar hecho",
           sobre: `pendiente:${pendienteId}`,
@@ -1002,7 +1008,7 @@ export function ProveedorPiso({
       const toque = ++toques.current;
       setTareas((m) => marcar(m, clave, hecho, toque));
       guardarAccion(
-        iniciar,
+        enSegundoPlano,
         {
           nombre: "Preparar para mañana",
           sobre: `preparar:${clave}`,

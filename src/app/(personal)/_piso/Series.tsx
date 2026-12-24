@@ -48,6 +48,7 @@ import { suscribirEnVivo } from "@/lib/en-vivo/conexion";
 import { crearRafaga } from "@/lib/en-vivo/rafaga";
 import { cambiarSerieAccion, crearSerieAccion, seriesDelPisoAccion } from "./acciones-series";
 import { usePiso } from "./contexto";
+import { envioDe } from "./mandar-pendiente";
 import { ErrorDeLectura } from "./HistorialPendientes";
 import { useParteDeFicha } from "./LecturaDeFicha";
 import {
@@ -66,30 +67,32 @@ import { fallaDeAccionCallada, guardarAccion } from "@/lib/navegacion/acciones";
 // ── Pedir: «Se repite» ──────────────────────────────────────────────────────────
 
 /** Estado de «Se repite» de una apertura del diálogo y el guardado de la serie. */
-export function useSerieNueva(abierto: boolean) {
+export function useSerieNueva(
+  abierto: boolean,
+  /** Regresa algo que no se guardó: como estaba. */
+  alVolver?: { activa: boolean; opciones: OpcionesSerie },
+) {
   const piso = usePiso();
   const [activa, setActiva] = useState(false);
   const [opciones, setOpciones] = useState<OpcionesSerie>(OPCIONES_SERIE_INICIALES);
-  const [guardando, iniciar] = useTransition();
   // Cada apertura empieza apagada y con lo de omisión (diario, hasta el alta, sin foto).
   const [abiertoAntes, setAbiertoAntes] = useState(abierto);
   if (abierto !== abiertoAntes) {
     setAbiertoAntes(abierto);
     if (abierto) {
-      setActiva(false);
-      setOpciones(OPCIONES_SERIE_INICIALES);
+      setActiva(alVolver?.activa ?? false);
+      setOpciones(alVolver?.opciones ?? OPCIONES_SERIE_INICIALES);
     }
   }
 
-  const crear = useCallback(
+  const envio = useCallback(
     (
       estanciaId: string,
       pedido: PedidoPendiente,
       quien: { para: string | null; prioritario: boolean; nombrePara?: string | null },
-      alTerminar: (r: { ok: true } | { ok: false; error: string }) => void,
-    ) => {
-      guardarAccion(
-        iniciar,
+    ) =>
+      envioDe(
+        pedido,
         {
           nombre: "Agregar pendiente que se repite",
           accion: crearSerieAccion,
@@ -102,15 +105,10 @@ export function useSerieNueva(abierto: boolean) {
           ],
           repetible: true,
         },
-        (r) => {
-          if (!r.ok) {
-            if (r.sesionVencida) piso.revisar(r);
-            alTerminar({ ok: false, error: r.error });
-            return;
-          }
+        (v) => {
           piso.avisar({
             titulo: quien.nombrePara ? `Se repite · para ${quien.nombrePara}` : "Se repite",
-            mensaje: `${r.valor.texto} · ${ETIQUETA_FRECUENCIA[opciones.frecuencia].toLowerCase()}, ${textoHasta(
+            mensaje: `${v.texto} · ${ETIQUETA_FRECUENCIA[opciones.frecuencia].toLowerCase()}, ${textoHasta(
               {
                 hasta: opciones.hasta,
                 veces: opciones.veces ?? null,
@@ -120,10 +118,10 @@ export function useSerieNueva(abierto: boolean) {
             icono: "repetir",
             tono: "acento",
           });
-          alTerminar({ ok: true });
+          return v.pendienteId;
         },
-      );
-    },
+        piso.revisar,
+      ),
     [opciones, piso],
   );
 
@@ -136,8 +134,7 @@ export function useSerieNueva(abierto: boolean) {
     falta: activa ? faltaEnOpciones(opciones) : null,
     /** ¿Este tipo se puede pedir así? (con «Pide foto», solo los que se cierran en un paso). */
     admite: (t: TipoPendiente) => seRepiteTipo(t) && (!opciones.exigeFoto || puedeExigirFoto(t)),
-    crear,
-    guardando,
+    envio,
   };
 }
 

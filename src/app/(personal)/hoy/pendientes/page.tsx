@@ -13,6 +13,7 @@ import {
 import { RUTA_PENDIENTES_ANTIGUOS } from "@/lib/navegacion/bloques";
 import { capturaDeLaPeticion, leerQuien } from "../../_piso/datos";
 import { ErrorCarga } from "../../_piso/Estados";
+import { AlInstante } from "../../_piso/AlInstante";
 import { CargandoPiso, MarcoPiso } from "../../_piso/MarcoPiso";
 import { RenglonAntiguo, textoEnAlerta, textoTotal } from "../../_piso/PendientesAntiguos";
 
@@ -26,15 +27,16 @@ export const metadata: Metadata = { title: "Pendientes más antiguos" };
  * ficha del paciente en ese pendiente. «‹ Resumen» lo pone el marco (padreDeRuta).
  */
 export default function PaginaPendientesAntiguos({ searchParams }: PageProps<"/hoy/pendientes">) {
+  const cargando = (
+    <MarcoPiso activo={RUTA_PENDIENTES_ANTIGUOS} quien={null}>
+      <CargandoPiso titulo="Pendientes más antiguos" />
+    </MarcoPiso>
+  );
   return (
-    <Suspense
-      fallback={
-        <MarcoPiso activo={RUTA_PENDIENTES_ANTIGUOS} quien={null}>
-          <CargandoPiso titulo="Pendientes más antiguos" />
-        </MarcoPiso>
-      }
-    >
-      <Contenido searchParams={searchParams} />
+    <Suspense fallback={cargando}>
+      <AlInstante modulo="/hoy/pendientes" respaldo={cargando}>
+        <Contenido searchParams={searchParams} />
+      </AlInstante>
     </Suspense>
   );
 }
