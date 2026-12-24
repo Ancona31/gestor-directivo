@@ -16,6 +16,7 @@ import {
 import { esPinJefe } from "@/lib/acceso/pin-jefe";
 import { CampoPin } from "../../_acceso/CampoPin";
 import { depurarCensosAccion, refrescarCensosAccion } from "./acciones";
+import { noSabemos } from "@/lib/navegacion/acciones";
 
 type Modo = "mes" | "anio";
 
@@ -289,7 +290,7 @@ function Depurar({
     if (!elegido || !listo) return;
     setError(null);
     iniciar(async () => {
-      const r = await depurarCensosAccion(elegido.anio, elegido.mes, pin, palabra);
+      const r = await depurarCensosAccion(elegido.anio, elegido.mes, pin, palabra).catch(noSabemos);
       if (r.ok) {
         setElegido(null);
         setPalabra("");

@@ -23,7 +23,7 @@ import { Aviso, Boton, Icono, Modal } from "@/componentes/ui";
 import { RecorteDocumento } from "@/componentes/fotos/RecorteDocumento";
 import { modoDeRecorte } from "@/lib/dominio/censo";
 import { useFotoComoPdf } from "@/componentes/fotos/useFotoComoPdf";
-import { siFallaLaAccion } from "@/lib/navegacion/acciones";
+import { siFallaLaAccion, TEXTO_SIN_RESPUESTA } from "@/lib/navegacion/acciones";
 import { agregarResultadoAccion, cerrarPendienteAccion } from "./acciones-ciclo";
 import type { Resultado } from "./acciones";
 import { GrupoAjustes, RenglonAccion, RenglonCampo } from "./AjustesDelPendiente";
@@ -31,7 +31,7 @@ import { lineaDelTiempo, type PendienteDeHoja, type QuitarDesdeHoja } from "./Ci
 import { abrirCamara, abrirGaleria } from "./FotoDePendiente";
 
 /** Lo que se dice si la acción ni siquiera llegó (sin red). */
-const SIN_RED = "No se pudo guardar. Revisa la conexión y vuelve a intentarlo.";
+const SIN_RED = TEXTO_SIN_RESPUESTA;
 
 export function HojaLabEspecial({
   abierta,

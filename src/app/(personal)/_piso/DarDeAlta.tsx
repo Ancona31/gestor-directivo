@@ -16,7 +16,7 @@
  * No genera pendientes de egreso: solo cambia el estado. El egreso real sigue siendo «Egresar».
  */
 import { useRouter } from "next/navigation";
-import { useRef, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import {
   Boton,
   Campo,
@@ -59,6 +59,7 @@ import {
 import { usePiso } from "./contexto";
 import { useSeriesDe } from "./Series";
 import { ETIQUETA_FRECUENCIA } from "@/lib/dominio/pendientes-recurrentes";
+import { guardarAccion } from "@/lib/navegacion/acciones";
 
 /** ¿Va el botón a la vista? Al corriente con lo que se ve (sin los recién resueltos de un toque). */
 export function darDeAltaALaVista(p: PacienteDelCenso, oculto: (id: string) => boolean): boolean {
@@ -70,9 +71,6 @@ export function darDeAltaALaVista(p: PacienteDelCenso, oculto: (id: string) => b
 export function useDarDeAltaALaVista(p: PacienteDelCenso): boolean {
   return darDeAltaALaVista(p, usePiso().oculto);
 }
-
-const nuevaClave = () =>
-  typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : undefined;
 
 type Dia = { dias: number } | { fecha: string };
 
@@ -97,7 +95,6 @@ export function HojaParaCuando({
   const [otra, setOtra] = useState(false);
   const [fecha, setFecha] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const clave = useRef<string | undefined>(undefined);
   // Solo para leer las fechas en pantalla; el día lo calcula la base con el calendario de la unidad.
   const hoy = hoyEnZona(new Date());
   const nombre = p.paciente.nombre;
@@ -108,7 +105,6 @@ export function HojaParaCuando({
     setOtra(false);
     setFecha("");
     setError(null);
-    clave.current = undefined;
     alCerrar();
   }
 
@@ -117,50 +113,70 @@ export function HojaParaCuando({
       const m = motivoFechaAlta(dia.fecha, hoy);
       if (m) return setError(m);
     }
-    // Una clave por apertura: reintentar tras un error de red no inicia dos altas.
-    if (!alta && !clave.current) clave.current = nuevaClave();
-    iniciar(async () => {
-      const r = alta
-        ? await cambiarFechaAltaAccion(alta.altaId, dia)
-        : await darDeAltaAccion(p.estancia_id, dia, clave.current);
-      if (!r.ok) {
-        if (r.sesionVencida) piso.revisar(r);
-        setError(r.error);
-        return;
-      }
-      const v = r.valor;
-      cerrar();
-      const anterior = alta ? { fecha: alta.fecha } : null;
-      piso.avisar({
-        titulo: alta ? "Día del alta cambiado" : "Alta iniciada",
-        mensaje: `${avisoAlta(v.dias, v.fecha)} · ${nombre}`,
-        icono: "sello",
-        tono: "verde",
-        enPagina: true,
-        accion: {
-          etiqueta: "Deshacer",
-          alElegir: () =>
-            iniciar(async () => {
-              const d = anterior
-                ? await cambiarFechaAltaAccion(v.altaId, anterior)
-                : await cancelarAltaAccion(v.altaId);
-              if (piso.revisar(d)) {
-                piso.avisar({
-                  titulo: "Se deshizo",
-                  mensaje: anterior
-                    ? `Alta como estaba · ${nombre}`
-                    : `Sigue en evolución · ${nombre}`,
-                  icono: "deshacer",
-                  tono: "acento",
-                  enPagina: true,
-                });
-                router.refresh();
-              }
-            }),
-        },
-      });
-      router.refresh();
-    });
+    guardarAccion(
+      iniciar,
+      {
+        nombre: alta ? "Cambiar el día del alta" : "Dar de alta",
+        sobre: `alta:${p.estancia_id}`,
+        accion: (clave: string) =>
+          alta
+            ? cambiarFechaAltaAccion(alta.altaId, dia)
+            : darDeAltaAccion(p.estancia_id, dia, clave),
+        args: (clave) => [clave],
+        datos: [p.estancia_id, alta?.altaId, dia],
+        repetible: true,
+      },
+      (r) => {
+        if (!r.ok) {
+          if (r.sesionVencida) piso.revisar(r);
+          setError(r.error);
+          return;
+        }
+        const v = r.valor;
+        cerrar();
+        const anterior = alta ? { fecha: alta.fecha } : null;
+        piso.avisar({
+          titulo: alta ? "Día del alta cambiado" : "Alta iniciada",
+          mensaje: `${avisoAlta(v.dias, v.fecha)} · ${nombre}`,
+          icono: "sello",
+          tono: "verde",
+          enPagina: true,
+          accion: {
+            etiqueta: "Deshacer",
+            alElegir: () =>
+              guardarAccion(
+                iniciar,
+                {
+                  nombre: "Deshacer el alta",
+                  sobre: `alta:${p.estancia_id}`,
+                  accion: async () =>
+                    anterior
+                      ? await cambiarFechaAltaAccion(v.altaId, anterior)
+                      : await cancelarAltaAccion(v.altaId),
+                  args: () => [],
+                  datos: [v.altaId, anterior],
+                  repetible: true,
+                },
+                (d) => {
+                  if (piso.revisar(d)) {
+                    piso.avisar({
+                      titulo: "Se deshizo",
+                      mensaje: anterior
+                        ? `Alta como estaba · ${nombre}`
+                        : `Sigue en evolución · ${nombre}`,
+                      icono: "deshacer",
+                      tono: "acento",
+                      enPagina: true,
+                    });
+                    router.refresh();
+                  }
+                },
+              ),
+          },
+        });
+        router.refresh();
+      },
+    );
   }
 
   return (
@@ -408,7 +424,6 @@ export function HojaDiferirAlta({
   );
   const [otro, setOtro] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const clave = useRef<string | undefined>(undefined);
   if (pregunta && pregunta !== ultima) {
     setUltima(pregunta);
     setPaso(pregunta.desdePendiente ? "difiere" : "grave");
@@ -422,54 +437,64 @@ export function HojaDiferirAlta({
   const motivoActual = p.grave ? p.grave_motivo?.trim() || null : null;
 
   function cerrar() {
-    clave.current = undefined;
     alCerrar();
   }
 
   function guardar(grave: boolean, motivo?: string) {
     if (!q) return;
-    // Una clave por pregunta: reintentar tras un error de red no difiere dos veces.
-    if (!clave.current) clave.current = nuevaClave();
-    const k = clave.current;
-    iniciar(async () => {
-      const r = await diferirAltaAccion(
-        q.p.estancia_id,
-        { grave, motivo, pendienteId: q.pendienteId },
-        k,
-      );
-      if (!r.ok) {
-        if (r.sesionVencida) piso.revisar(r);
-        setError(r.error);
-        return;
-      }
-      const v = r.valor;
-      cerrar();
-      piso.avisar({
-        titulo: "Alta diferida",
-        mensaje: `${avisoDiferida(v.grave)} · ${nombre}`,
-        icono: v.grave ? "atencion" : "deshacer",
-        tono: v.grave ? "rojo" : "naranja",
-        enPagina: true,
-        accion: {
-          etiqueta: "Deshacer",
-          alElegir: () =>
-            iniciar(async () => {
-              const d = await deshacerDiferirAltaAccion(v.diferidaId);
-              if (piso.revisar(d)) {
-                piso.avisar({
-                  titulo: "Se deshizo",
-                  mensaje: `Sigue de alta · ${nombre}`,
-                  icono: "deshacer",
-                  tono: "acento",
-                  enPagina: true,
-                });
-                router.refresh();
-              }
-            }),
-        },
-      });
-      router.refresh();
-    });
+    guardarAccion(
+      iniciar,
+      {
+        nombre: "Diferir el alta",
+        sobre: `alta:${p.estancia_id}`,
+        accion: diferirAltaAccion,
+        args: (clave) => [q.p.estancia_id, { grave, motivo, pendienteId: q.pendienteId }, clave],
+        repetible: true,
+      },
+      (r) => {
+        if (!r.ok) {
+          if (r.sesionVencida) piso.revisar(r);
+          setError(r.error);
+          return;
+        }
+        const v = r.valor;
+        cerrar();
+        piso.avisar({
+          titulo: "Alta diferida",
+          mensaje: `${avisoDiferida(v.grave)} · ${nombre}`,
+          icono: v.grave ? "atencion" : "deshacer",
+          tono: v.grave ? "rojo" : "naranja",
+          enPagina: true,
+          accion: {
+            etiqueta: "Deshacer",
+            alElegir: () =>
+              guardarAccion(
+                iniciar,
+                {
+                  nombre: "Deshacer «Diferir alta»",
+                  sobre: `alta:${p.estancia_id}`,
+                  accion: deshacerDiferirAltaAccion,
+                  args: () => [v.diferidaId],
+                  repetible: true,
+                },
+                (d) => {
+                  if (piso.revisar(d)) {
+                    piso.avisar({
+                      titulo: "Se deshizo",
+                      mensaje: `Sigue de alta · ${nombre}`,
+                      icono: "deshacer",
+                      tono: "acento",
+                      enPagina: true,
+                    });
+                    router.refresh();
+                  }
+                },
+              ),
+          },
+        });
+        router.refresh();
+      },
+    );
   }
 
   const titulo =

@@ -3,10 +3,12 @@
 import { useState } from "react";
 import { rutaDelVale, TarjetaMaterial } from "@/componentes/material";
 import type { DestinoMaterial } from "@/lib/datos/material/pedido";
+import { SIN_CONEXION } from "@/componentes/material/fuentes";
 import type { PedidoMaterial } from "@/lib/material/pedido";
-import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
+import { fallaDeAccionCallada, siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { leerPedido, marcarOpcion, marcarValeImpreso } from "./acciones";
 import { PanelConVale, type ParaQuien } from "./PanelConVale";
+import { useReleerPantalla } from "./useReleerPantalla";
 
 /** Se ve y se imprime la solicitud, sin pedir ni cambiar; puede depender de lo que ya se pidió. */
 export type SoloLectura = boolean | ((p: PedidoMaterial) => boolean);
@@ -28,8 +30,8 @@ export function MaterialDe({
   destino: DestinoMaterial;
   pedido: PedidoMaterial;
   soloLectura?: SoloLectura;
-  /** Se pidió, se cambió o se marcó. */
-  alCambiar?: (p: PedidoMaterial) => void;
+  /** Se pidió, se cambió o se marcó: quien la usa relee su pantalla. Sin esto, la relee aquí. */
+  alCambiar?: () => void;
   alNoRequerir?: () => void;
 }) {
   const [pedido, setPedido] = useState(inicial);
@@ -43,11 +45,13 @@ export function MaterialDe({
 
   const soloLectura = typeof regla === "function" ? regla(pedido) : regla;
 
+  const releerPantalla = useReleerPantalla();
+  const alDia = alCambiar ?? releerPantalla;
+
+  /** Solo este pedido. */
   async function releer() {
-    const r = await leerPedido(destino);
-    if (!r.ok) return;
-    setPedido(r.valor);
-    alCambiar?.(r.valor);
+    const r = await leerPedido(destino).catch(fallaDeAccionCallada);
+    if (r?.ok) setPedido(r.valor);
   }
 
   // Sin volver a leer: refrescaría la ficha con la hoja de imprimir todavía abierta.
@@ -66,8 +70,9 @@ export function MaterialDe({
         alPedir={soloLectura ? undefined : () => setAbierto(true)}
         alNoRequerir={soloLectura ? undefined : alNoRequerir}
         alMarcar={async (id, estado, version) => {
-          const r = await marcarOpcion(id, estado, version);
-          await releer();
+          const r = await marcarOpcion(id, estado, version).catch(siFallaLaAccion(SIN_CONEXION));
+          void releer();
+          if (r.ok) alDia();
           return r;
         }}
       />
@@ -77,7 +82,12 @@ export function MaterialDe({
         pedido={pedido}
         abierto={abierto}
         alCerrar={() => setAbierto(false)}
-        alPedir={() => void releer()}
+        alPedir={() => {
+          void releer();
+          alDia();
+        }}
+        alFallar={() => void releer()}
+        releePantalla={false}
         alImprimir={yaImpreso}
       />
     </>

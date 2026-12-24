@@ -19,7 +19,7 @@ export function ErrorRuta({ error, retry }: { error: unknown; retry: () => void 
       <EstadoVacio
         icono="atencion"
         titulo="Algo falló al mostrar esta pantalla"
-        descripcion="No se guardó ni se perdió nada. Vuelve a intentarlo; si sigue, avisa al jefe de servicio."
+        descripcion="Si estabas guardando algo, no sabemos si se guardó; revísalo antes de repetir. Si sigue, avisa al jefe de servicio."
         accion={
           <Boton icono="deshacer" onClick={retry}>
             Reintentar

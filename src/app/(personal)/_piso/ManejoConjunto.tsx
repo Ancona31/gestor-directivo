@@ -23,9 +23,7 @@ import {
 } from "@/lib/dominio/censo";
 import { concluirManejoConjuntoAccion, reabrirManejoConjuntoAccion } from "./acciones";
 import { usePiso } from "./contexto";
-
-const nuevaClave = () =>
-  typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : undefined;
+import { guardarAccion } from "@/lib/navegacion/acciones";
 
 /** «Manejo conjunto · Medicina Interna»: la marca a la vista (chip). */
 export function MarcaConjunto({
@@ -64,26 +62,44 @@ export function TarjetaManejoConjunto({
   const [pasa, sinConjunto] = opcionesConcluir(conjunto.servicio);
   const motivo = motivoManejoConjunto(conjunto);
   function quitar() {
-    iniciar(async () => {
-      const r = await concluirManejoConjuntoAccion(p.estancia_id, nuevaClave());
-      if (!piso.revisar(r)) return;
-      piso.avisar({
-        titulo: "Ya no hay manejo conjunto",
-        mensaje: `Sigue en Ortopedia · ${p.paciente.nombre}`,
-        icono: "cheque",
-        tono: "acento",
-        enPagina: true,
-        accion: {
-          etiqueta: "Deshacer",
-          alElegir: () =>
-            iniciar(async () => {
-              const d = await reabrirManejoConjuntoAccion(r.valor.manejoId);
-              if (piso.revisar(d)) router.refresh();
-            }),
-        },
-      });
-      router.refresh();
-    });
+    guardarAccion(
+      iniciar,
+      {
+        nombre: "Quitar el manejo conjunto",
+        sobre: `conjunto:${p.estancia_id}`,
+        accion: concluirManejoConjuntoAccion,
+        args: (clave) => [p.estancia_id, clave],
+        repetible: true,
+      },
+      (r) => {
+        if (!piso.revisar(r)) return;
+        piso.avisar({
+          titulo: "Ya no hay manejo conjunto",
+          mensaje: `Sigue en Ortopedia · ${p.paciente.nombre}`,
+          icono: "cheque",
+          tono: "acento",
+          enPagina: true,
+          accion: {
+            etiqueta: "Deshacer",
+            alElegir: () =>
+              guardarAccion(
+                iniciar,
+                {
+                  nombre: "Deshacer «Ya no hay manejo conjunto»",
+                  sobre: `conjunto:${p.estancia_id}`,
+                  accion: reabrirManejoConjuntoAccion,
+                  args: () => [r.valor.manejoId],
+                  repetible: true,
+                },
+                (d) => {
+                  if (piso.revisar(d)) router.refresh();
+                },
+              ),
+          },
+        });
+        router.refresh();
+      },
+    );
   }
   return (
     <section

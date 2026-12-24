@@ -15,6 +15,7 @@ import {
   pasaFiltros,
   protocoloDe,
   resumen,
+  unirSolicitudes,
   type SolicitudServicio,
 } from "./concentrado";
 
@@ -284,5 +285,16 @@ describe("médicos, patologías y resumen", () => {
     ];
     expect(resumen(l, null, 20)).toEqual({ enCola: 2, programadas: 1, suspendidas: 1, largas: 3 });
     expect(resumen(l, "m2", 20)).toEqual({ enCola: 1, programadas: 0, suspendidas: 0, largas: 1 });
+  });
+});
+
+describe("cerradas por tramos", () => {
+  it("junta sin repetir y vale lo de la primera lista", () => {
+    const a = s({ estado: "cancelada" });
+    const b = s();
+    const c = s({ estado: "operada" });
+    const unidas = unirSolicitudes([a, b], [{ ...a, estado: "en_cola" }, c]);
+    expect(unidas.map((x) => x.solicitudId)).toEqual([a.solicitudId, b.solicitudId, c.solicitudId]);
+    expect(unidas[0].estado).toBe("cancelada");
   });
 });

@@ -51,6 +51,7 @@ import {
   type PasoSalida,
   type Respuestas,
 } from "./flujo-salidas";
+import { tituloDeError, TEXTO_SIN_RESPUESTA } from "@/lib/navegacion/acciones";
 
 export type ResultadoGuardado = { ok: true } | { ok: false; codigo: string; error: string };
 
@@ -235,10 +236,7 @@ export function EmbudoPasos({
       if (!r.ok) setError({ codigo: r.codigo, texto: r.error });
       else olvidarBorrador();
     } catch {
-      setError({
-        codigo: "red",
-        texto: "No hubo conexión. Lo elegido sigue aquí; intenta de nuevo.",
-      });
+      setError({ codigo: "red", texto: TEXTO_SIN_RESPUESTA });
     } finally {
       enviandoRef.current = false;
       setEnviando(false);
@@ -352,7 +350,7 @@ export function EmbudoPasos({
     <div className="mt-4">
       <Aviso
         tono={error.codigo === "dato" || error.codigo === "regla" ? "atencion" : "error"}
-        titulo={error.codigo === "sesion" ? "Tu sesión terminó" : "No se guardó"}
+        titulo={tituloDeError(error.codigo)}
         anunciar="urgente"
       >
         {error.texto}

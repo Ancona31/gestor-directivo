@@ -8,6 +8,7 @@ import { agregarPersonasYEnviar } from "@/lib/servidor/envio-codigos";
 import { AgregarYEnviar } from "../../_acceso/AgregarYEnviar";
 import type { DatosHoja } from "../../_acceso/HojaCodigos";
 import { GrupoAjustes, RenglonSegmentos } from "../../_piso/AjustesDelPendiente";
+import { noSabemos } from "@/lib/navegacion/acciones";
 
 type Grupo = "medico_base" | "residente";
 
@@ -67,7 +68,7 @@ export function AgregarPersonas({
       datosHoja={datosHoja}
       describirGrupo={describir}
       enviar={(personas, porTelegram) =>
-        agregarPersonasYEnviar(personas, grupo, finDeGrupo, porTelegram)
+        agregarPersonasYEnviar(personas, grupo, finDeGrupo, porTelegram).catch(noSabemos)
       }
       tiraDe={(p) => ({
         persona: p.personaId,

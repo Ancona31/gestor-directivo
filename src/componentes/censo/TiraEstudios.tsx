@@ -5,6 +5,7 @@ import { clases, Icono, IndicadorActividad } from "@/componentes/ui";
 import { textoAdjunto, type Adjunto } from "@/lib/dominio/censo";
 import { leerAdjuntosEstancia } from "@/app/(personal)/_piso/acciones-visor-adjuntos";
 import { VisorAdjuntos } from "./VisorAdjuntos";
+import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 
 export interface PropsTiraEstudios {
   /**
@@ -53,7 +54,12 @@ export function TiraEstudios({
   function cargarYAbrir() {
     if (!estanciaId) return;
     iniciar(async () => {
-      const r = await leerAdjuntosEstancia(estanciaId);
+      const r = await leerAdjuntosEstancia(estanciaId).catch(
+        siFallaLaAccion(() => ({
+          ok: false as const,
+          error: "No se pudo abrir. Revisa la conexión.",
+        })),
+      );
       if (!r.ok) {
         setError(r.error);
         return;

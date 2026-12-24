@@ -2,7 +2,6 @@
 
 import { refresh } from "next/cache";
 import { capturaConNombre, capturaVigente } from "@/lib/datos/censo/exigir-captura";
-import { buscarCie10ConLado } from "@/lib/datos/quirofano/cie";
 import { buscarProcedimientosQuirofano } from "@/lib/datos/quirofano/procedimientos";
 import {
   leerArchivosDeSolicitud,
@@ -32,7 +31,7 @@ import { confirmarSubida, urlDeLectura } from "@/lib/servidor/archivos";
  *  - confirmarArchivoExterna(archivo)               tras el PUT, el SHA-256 lo calcula el servidor.
  *  - abrirArchivoExterna(archivo)                   URL firmada de lectura de 60 s (queda anotado).
  *  - archivosDeSolicitudAccion(solicitud)           los archivos confirmados de una solicitud.
- *  - buscarDiagnosticoExterna / buscarOperacionExterna  buscadores CIE-10 y CIE-9.
+ *  - buscarOperacionExterna(texto)                 buscador CIE-9 (lo usa el ingreso de Piso).
  *  - guardarVigenciasExterna(valores, version)      jefe y suplente.
  *  - retirarSolicitudExterna(cirugia, motivo, version)  quien la mandó (sin fecha) o la jefatura.
  *  - renovarEstudioExterna(cirugia, punto, fecha)    la fecha del estudio nuevo, solo quien la mandó.
@@ -112,14 +111,10 @@ export async function archivosDeSolicitudAccion(
   }
 }
 
-/** null = no se pudo buscar ahora (el buscador lo dice y deja reintentar). */
-export async function buscarDiagnosticoExterna(texto: string): Promise<OpcionCie[] | null> {
-  const s = await capturaVigente();
-  if (!s) return null;
-  return buscarCie10ConLado(s.cliente, String(texto ?? "")).catch(() => null);
-}
-
-/** Solo cirugías, con el diccionario del cirujano (QB): el mismo buscador de todo Quirófano. */
+/**
+ * El ingreso de Piso (Quirófano busca por /api/quirofano/cie). Solo cirugías, con el diccionario del
+ * cirujano (QB); null = no se pudo buscar ahora.
+ */
 export async function buscarOperacionExterna(texto: string): Promise<OpcionCie[] | null> {
   const s = await capturaVigente();
   if (!s) return null;

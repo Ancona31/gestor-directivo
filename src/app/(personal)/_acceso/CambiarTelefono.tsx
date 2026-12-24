@@ -8,6 +8,7 @@ import { revisarTelefono } from "@/lib/acceso/mensaje-codigo";
 import { iniciales } from "@/lib/dominio/plantilla";
 import { leerTelefono, ponerTelefono } from "@/lib/servidor/envio-codigos";
 import { Encabezado } from "./PiezasEnvio";
+import { noHuboRespuesta, guardarAccion } from "@/lib/navegacion/acciones";
 
 /**
  * «Teléfono de …» (maqueta acceso-telegram.html, sección 5A, «Cambiar teléfono»): el número
@@ -38,12 +39,14 @@ export function CambiarTelefono({
   useEffect(() => {
     if (!tieneTelefono) return;
     let vivo = true;
-    void leerTelefono(persona.id).then((r) => {
-      if (!vivo) return;
-      if (r.ok) setValor(r.telefono ?? "");
-      else setError(r.error);
-      setCargado(true);
-    });
+    void leerTelefono(persona.id)
+      .catch(noHuboRespuesta)
+      .then((r) => {
+        if (!vivo) return;
+        if (r.ok) setValor(r.telefono ?? "");
+        else setError(r.error);
+        setCargado(true);
+      });
     return () => {
       vivo = false;
     };
@@ -58,12 +61,20 @@ export function CambiarTelefono({
 
   function guardar(telefono: string | null) {
     setError(null);
-    iniciar(async () => {
-      const r = await ponerTelefono(persona.id, telefono);
-      if (!r.ok) return setError(r.error);
-      alAviso(telefono ? "Teléfono guardado." : "Teléfono quitado.");
-      alGuardado(r.tapado);
-    });
+    guardarAccion(
+      iniciar,
+      {
+        nombre: "Guardar el teléfono",
+        accion: ponerTelefono,
+        args: () => [persona.id, telefono],
+        repetible: false,
+      },
+      (r) => {
+        if (!r.ok) return setError(r.error);
+        alAviso(telefono ? "Teléfono guardado." : "Teléfono quitado.");
+        alGuardado(r.tapado);
+      },
+    );
   }
 
   return (

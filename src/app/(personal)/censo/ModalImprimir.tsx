@@ -42,6 +42,7 @@ import { RenglonSegmentado, SeccionHoja } from "../_piso/formatos/PiezasDeHoja";
 import { usePiso } from "../_piso/contexto";
 import { guardarEstiloImpresoAccion, guardarFilasImpresoAccion } from "./acciones-vista";
 import { pedirVistaPrevia, type PresentacionImpreso, type VistaPrevia } from "./imprimir";
+import { fallaDeAccion } from "@/lib/navegacion/acciones";
 
 /**
  * El papel en escritorio: hojas dibujadas a 300 ppp (texto chico nítido); el máximo por lado deja
@@ -218,7 +219,9 @@ export function useModalImprimir({
         tamano: nuevas.tamano,
         papel: nuevas.papel,
       };
-      void guardarEstiloImpresoAccion(mismoEstilo(propio, estilo.servicio) ? null : propio);
+      void guardarEstiloImpresoAccion(mismoEstilo(propio, estilo.servicio) ? null : propio).catch(
+        fallaDeAccion,
+      );
     }
   };
 
@@ -227,7 +230,7 @@ export function useModalImprimir({
     filasActuales.current = nuevas;
     setFilasElegidas(nuevas);
     void generar({ ...opciones, filas: v });
-    if (estilo.editable) void guardarFilasImpresoAccion(nuevas);
+    if (estilo.editable) void guardarFilasImpresoAccion(nuevas).catch(fallaDeAccion);
   };
 
   const comoLaJefatura = () => {
@@ -242,8 +245,8 @@ export function useModalImprimir({
     setFilasElegidas({});
     void generar(nuevas);
     if (estilo.editable) {
-      void guardarEstiloImpresoAccion(null);
-      void guardarFilasImpresoAccion(null);
+      void guardarEstiloImpresoAccion(null).catch(fallaDeAccion);
+      void guardarFilasImpresoAccion(null).catch(fallaDeAccion);
     }
   };
 

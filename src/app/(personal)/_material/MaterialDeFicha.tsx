@@ -9,6 +9,7 @@ import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { leerPedido, noRequiereMaterial } from "./acciones";
 import { MaterialDe, type SoloLectura } from "./MaterialDe";
 import type { ParaQuien } from "./PanelConVale";
+import { useReleerPantalla } from "./useReleerPantalla";
 
 const claveDe = (d: DestinoMaterial) => ("cirugiaId" in d ? d.cirugiaId : d.estanciaId);
 
@@ -51,10 +52,12 @@ export function MaterialDeFicha({
   estanciaId?: string | null;
   marca?: string;
   soloLectura?: SoloLectura;
+  /** Quien la usa relee su pantalla; sin esto, la relee la ficha. */
   alCambiar?: () => void;
 }) {
   const { pedido, error, releer } = usePedido(destino, marca);
   const [fallo, setFallo] = useState<string | null>(null);
+  const releerPantalla = useReleerPantalla();
   if (!pedido)
     return error ? (
       <div className="mto">
@@ -83,7 +86,7 @@ export function MaterialDeFicha({
                 setFallo(r.ok ? null : r.error);
                 if (!r.ok) return;
                 releer();
-                alCambiar?.();
+                (alCambiar ?? releerPantalla)();
               }
             : undefined
         }

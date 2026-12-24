@@ -1,11 +1,8 @@
 "use server";
 
-import { capturaVigente } from "@/lib/datos/censo/exigir-captura";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import * as casos from "@/lib/datos/quirofano/cierre-operaciones";
-import { buscarProcedimientosQuirofano } from "@/lib/datos/quirofano/procedimientos";
 import { clienteServidor } from "@/lib/datos/servidor";
-import type { OpcionCie } from "@/lib/dominio/quirofano/cie";
 import type {
   ComoSale,
   Destino,
@@ -101,14 +98,4 @@ export async function noRealizadaAccion(
   clave: string,
 ): Promise<Resultado<{ causaTexto: string }>> {
   return conSesion((cliente) => casos.noRealizada(cliente, cirugiaId, d, via, clave));
-}
-
-/**
- * Buscador CIE-9 del cierre («¿Cuál se hizo?»): solo cirugías, con el diccionario del cirujano
- * (QB), el catálogo del servicio y el global.
- */
-export async function buscarCie9Cierre(texto: string): Promise<OpcionCie[] | null> {
-  const s = await capturaVigente();
-  if (!s) return null;
-  return buscarProcedimientosQuirofano(s.cliente, String(texto ?? "")).catch(() => null);
 }

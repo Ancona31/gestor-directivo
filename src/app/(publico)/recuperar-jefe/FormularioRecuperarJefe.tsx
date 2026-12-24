@@ -4,11 +4,13 @@ import { useActionState } from "react";
 import { Aviso, Boton, Campo } from "@/componentes/ui";
 import { LARGO_MINIMO_CONTRASENA } from "@/lib/acceso/reglas-primer-arranque";
 import { recuperarAccesoJefe, type EstadoRecuperacionJefe } from "@/lib/servidor/recuperacion-jefe";
+import { formularioEnPie } from "@/lib/navegacion/acciones";
 
 const INICIAL: EstadoRecuperacionJefe = { error: null };
+const enPie = formularioEnPie(recuperarAccesoJefe);
 
 export function FormularioRecuperarJefe() {
-  const [estado, accion, guardando] = useActionState(recuperarAccesoJefe, INICIAL);
+  const [estado, accion, guardando] = useActionState(enPie, INICIAL);
   return (
     <form action={accion} className="flex flex-col gap-4" noValidate>
       <Campo

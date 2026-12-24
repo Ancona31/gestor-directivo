@@ -16,7 +16,7 @@ import { BuscadorCie, type PropsBuscadorCie } from "./BuscadorCie";
  * pantallas de Quirófano lo apagan (el complemento empieza vacío y lo tecleado se ofrece con un
  * toque). Cuando Piso decida igualarse, basta con quitar la omisión.
  *
- * `buscar` es la acción de búsqueda de cada pantalla (todas con buscarProcedimientosQuirofano).
+ * `buscar` es la búsqueda de cada pantalla (todas con buscarProcedimientosQuirofano).
  */
 export function BuscadorProcedimiento({
   precargarComplemento = true,
