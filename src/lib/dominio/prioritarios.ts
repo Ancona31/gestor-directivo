@@ -12,6 +12,7 @@
 import { nombreCorto } from "./censo/solicitud";
 import type { TipoPendiente } from "./censo/tipos";
 import type { SolicitudPendiente } from "./censo/ciclo";
+import type { NodoHilo } from "./censo/hilo";
 
 export interface PersonaBreve {
   id: string;
@@ -72,6 +73,8 @@ export interface Prioritario {
    * censo a la mano, para que el texto se lea según su tiempo.
    */
   solicitud?: SolicitudPendiente | null;
+  /** Su lugar en una valoración viva (0462), también del censo. */
+  hilo?: NodoHilo | null;
 }
 
 export interface AvisoPrioritario {

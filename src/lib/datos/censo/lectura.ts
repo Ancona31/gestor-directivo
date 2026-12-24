@@ -375,7 +375,10 @@ export function armarCenso(
                     ...x,
                     ...(asignacion ? { asignacion } : {}),
                     ...(prioritario
-                      ? { prioritario: solicitud ? { ...prioritario, solicitud } : prioritario }
+                      ? {
+                          prioritario:
+                            solicitud || hilo ? { ...prioritario, solicitud, hilo } : prioritario,
+                        }
                       : {}),
                     ...(solicitud ? { solicitud } : {}),
                     ...(hilo ? { hilo } : {}),
@@ -530,20 +533,26 @@ export function conDemoras(
  */
 export async function leerPendientesAntiguos(
   cliente: ClienteSupabase,
+  /** `conHilos`: quien pinta los textos (la vista completa); Resumen solo cuenta y no los lee. */
+  opciones: { conHilos?: boolean } = {},
 ): Promise<PendientesAntiguosCrudo> {
-  // Con su primer tiempo cumplido (0401): cada renglón se lee según su tiempo.
-  const [{ data, error }, solicitudes] = await Promise.all([
+  // Con su primer tiempo cumplido (0401) y su hilo (0462): cada renglón se lee según su tiempo.
+  const [{ data, error }, solicitudes, hilos] = await Promise.all([
     cliente.schema("app").rpc("pendientes_antiguos"),
     leerSolicitudes(cliente),
+    opciones.conHilos ? leerHilos(cliente) : SIN_HILOS,
   ]);
   if (error) throw errorCenso(error);
   const crudo = data as unknown as PendientesAntiguosCrudo;
-  if (!solicitudes.size || !Array.isArray(crudo?.pendientes)) return crudo;
+  if ((!solicitudes.size && !hilos.nodos.size) || !Array.isArray(crudo?.pendientes)) return crudo;
   return {
     ...crudo,
     pendientes: crudo.pendientes.map((x) => {
       const solicitud = solicitudes.get(x.pendiente_id);
-      return solicitud ? { ...x, solicitud } : x;
+      const hilo = hilos.nodos.get(x.pendiente_id);
+      return solicitud || hilo
+        ? { ...x, ...(solicitud ? { solicitud } : {}), ...(hilo ? { hilo } : {}) }
+        : x;
     }),
   };
 }
@@ -559,10 +568,12 @@ export async function leerEntregaDeGuardia(cliente: ClienteSupabase): Promise<
 > {
   // A quién asignó el médico de base cada pendiente (0352), como en el censo: la tarjeta dice
   // «Para ti · lo pidió…» o «Solicitado por… · para R2 Tun» con el mismo `textoPendiente`.
-  const [{ data, error }, asignaciones, solicitudes, porCompletar] = await Promise.all([
+  const [{ data, error }, asignaciones, solicitudes, hilos, porCompletar] = await Promise.all([
     cliente.schema("app").rpc("entrega_de_guardia"),
     leerAsignaciones(cliente),
     leerSolicitudes(cliente),
+    // En qué va cada valoración viva: «VPO en espera de: …», como en la tarjeta.
+    leerHilos(cliente),
     // «Lado por confirmar» y «Tratante por elegir», como en el censo.
     leerIngresosPorCompletar(cliente),
   ]);
@@ -577,17 +588,19 @@ export async function leerEntregaDeGuardia(cliente: ClienteSupabase): Promise<
       return {
         ...s,
         pacientes:
-          asignaciones.size || solicitudes.size
+          asignaciones.size || solicitudes.size || hilos.nodos.size
             ? s.pacientes.map((p) => ({
                 ...p,
                 pendientes: p.pendientes.map((x) => {
                   const asignacion = asignaciones.get(x.id);
                   const solicitud = solicitudes.get(x.id);
-                  return asignacion || solicitud
+                  const hilo = hilos.nodos.get(x.id);
+                  return asignacion || solicitud || hilo
                     ? {
                         ...x,
                         ...(asignacion ? { asignacion } : {}),
                         ...(solicitud ? { solicitud } : {}),
+                        ...(hilo ? { hilo } : {}),
                       }
                     : x;
                 }),

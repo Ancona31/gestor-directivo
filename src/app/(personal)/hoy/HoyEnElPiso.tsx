@@ -58,7 +58,7 @@ import {
   textoBasePendiente,
   valoracionesAtoradas,
   tiempoDe,
-  enEsperaDelHilo,
+  pasoDe,
   desdeDelTiempo,
   solicitudAtorada,
   HORAS_SOLICITUD_ATORADA,
@@ -438,8 +438,8 @@ function Contenido({
     () => ({
       ...prioritarios,
       activos: prioritarios.activos.map((x) => {
-        const solicitud = leyendas.get(x.pendienteId)?.solicitud;
-        return solicitud ? { ...x, solicitud } : x;
+        const l = leyendas.get(x.pendienteId);
+        return l?.solicitud || l?.hilo ? { ...x, solicitud: l.solicitud, hilo: l.hilo } : x;
       }),
     }),
     [prioritarios, leyendas],
@@ -526,8 +526,7 @@ function Contenido({
         })(),
         // Pendientes de solicitud por tiempo (0401): «falta pedir» se hace ya; «recabar» espera.
         tiempos: {
-          pedir: p.pendientes.filter((x) => !enEsperaDelHilo(x.hilo) && tiempoDe(x) === "pedir")
-            .length,
+          pedir: p.pendientes.filter((x) => pasoDe(x) === "pedir").length,
           recabar: p.pendientes.filter((x) => tiempoDe(x) === "recabar").length,
         },
       })),
@@ -555,7 +554,7 @@ function Contenido({
             })),
         )
         .sort((a, b) => Date.parse(a.desde) - Date.parse(b.desde)),
-      prioritariosSinTomar: prioritarios.activos
+      prioritariosSinTomar: prioritariosConCiclo.activos
         .filter((x) => !x.loTiene && !x.noSePudo)
         .map((x) => ({
           estanciaId: x.estanciaId,
@@ -568,7 +567,7 @@ function Contenido({
       // Valoraciones (entregas 5 y 6): decisiones de cirugía, segunda no apta, pelota nuestra > 12 h.
       valoraciones: valoracionesAtoradas(censo.pacientes, ahoraLectura),
     };
-  }, [rol, hoy.generado_en, censo.pacientes, prioritarios]);
+  }, [rol, hoy.generado_en, censo.pacientes, prioritariosConCiclo]);
   const e = guardiaHoy?.entrega ?? null;
   const papel = miPapelEnLaEntrega(guardiaHoy, miId);
   // «Cómo va la guardia» se reinicia con la ENTREGA (Ángel, 4 y 5 dic; 0581, 0592): mientras se
@@ -1955,9 +1954,7 @@ function Contenido({
       const l = leyendas.get(y.pendiente_id);
       return {
         ...y,
-        tiempo: enEsperaDelHilo(l?.hilo)
-          ? null
-          : tiempoDe({ tipo: y.tipo, solicitud: l?.solicitud }),
+        tiempo: pasoDe({ tipo: y.tipo, solicitud: l?.solicitud, hilo: l?.hilo }),
       };
     }),
   }));
@@ -3332,21 +3329,21 @@ function FilaSalida({
   );
 }
 
-/** La solicitud vigente de un pendiente del censo (0401), si la tiene. */
-function solicitudDe(p: PacienteDelCenso | undefined, pendienteId: string) {
-  return p?.pendientes.find((x) => x.id === pendienteId)?.solicitud ?? null;
+/** El pendiente del censo, con su solicitud vigente (0401) y su hilo (0462), si los tiene. */
+function delCenso(p: PacienteDelCenso | undefined, pendienteId: string) {
+  return p?.pendientes.find((x) => x.id === pendienteId);
 }
 
 /** Qué hace el toque de un renglón de pendiente, según quién mira y el tiempo del pendiente. */
 function accionDeRenglon(
   rol: Rol,
   tipo: TipoPendiente,
-  solicitud: PacienteDelCenso["pendientes"][number]["solicitud"],
+  x: PacienteDelCenso["pendientes"][number] | undefined,
 ): "Elegir" | "Asignar" | "Imprimir solicitud" | "Cerrar" | "Contestar" | "Resolver" {
   // El material se elige en su panel, para todos.
-  if (abreMaterial({ tipo, solicitud })) return "Elegir";
+  if (abreMaterial({ tipo, solicitud: x?.solicitud })) return "Elegir";
   if (rol === "jefe" || rol === "medico_base") return "Asignar";
-  const t = tiempoDe({ tipo, solicitud });
+  const t = pasoDe({ tipo, solicitud: x?.solicitud, hilo: x?.hilo });
   if (t === "pedir") return "Imprimir solicitud";
   if (t === "recabar") return "Cerrar";
   return PREGUNTA_DE_PENDIENTE[tipo] ? "Contestar" : "Resolver";
@@ -3474,11 +3471,11 @@ function ListaModal({
                 // Las preguntas del ingreso se contestan en su hoja (D1), no se palomean. Una
                 // solicitud en su primer tiempo se imprime (0401); el jefe y el médico de base
                 // asignan primero (completar es su acción secundaria, 1000).
-                aria-label={`${accionDeRenglon(piso.rol, f.pendiente.tipo, solicitudDe(p, f.pendiente.id))}: ${f.pendiente.texto} de ${f.nombre}`}
+                aria-label={`${accionDeRenglon(piso.rol, f.pendiente.tipo, delCenso(p, f.pendiente.id))}: ${f.pendiente.texto} de ${f.nombre}`}
                 data-accion-renglon={accionDeRenglon(
                   piso.rol,
                   f.pendiente.tipo,
-                  solicitudDe(p, f.pendiente.id),
+                  delCenso(p, f.pendiente.id),
                 )}
                 onClick={() =>
                   // «Cerrar la cirugía» se asigna aparte: tocar el renglón abre su cierre (p2).
@@ -3511,7 +3508,7 @@ function ListaModal({
                       Contestar: "cheque",
                       Resolver: "cheque",
                     }[
-                      accionDeRenglon(piso.rol, f.pendiente.tipo, solicitudDe(p, f.pendiente.id))
+                      accionDeRenglon(piso.rol, f.pendiente.tipo, delCenso(p, f.pendiente.id))
                     ] as NombreIcono
                   }
                   tamano={20}

@@ -61,8 +61,7 @@ import {
   esDemoraGuardada,
   textoVigencia,
   textoEstadoConFecha,
-  tiempoDe,
-  enEsperaDelHilo,
+  pasoDe,
   lineaDelHilo,
   vigenciaEnAtencion,
   pelotaDelPaciente,
@@ -474,7 +473,7 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
     const pregunta = PREGUNTA_DE_PENDIENTE[x.tipo];
     // Pendientes de solicitud (0401): «pedir» se imprime; «recabar» se cierra con el resultado.
     // La VPO/VPA viva en espera o en la jefatura no se imprime ni se palomea (0462).
-    const tiempo = enEsperaDelHilo(x.hilo) ? null : tiempoDe(x);
+    const tiempo = pasoDe(x);
     // El jefe y el médico de base asignan primero; completar es secundario (decisión 3 del 3 dic;
     // 1000: los tres completan).
     const asigna = piso.rol === "jefe" || piso.rol === "medico_base";

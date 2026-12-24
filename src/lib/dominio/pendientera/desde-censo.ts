@@ -2,7 +2,8 @@
  * Del renglón del censo (lo que ya lee todo el piso) a lo que necesita el modo. Una sola función
  * para el modo pendientes y para la tarjeta «Ahora» de Resumen de piso: las dos ven el mismo piso.
  */
-import { formatoDelPrimerTiempo, tiempoDe } from "../censo/ciclo";
+import { formatoDelPrimerTiempo } from "../censo/ciclo";
+import { pasoDe } from "../censo/hilo";
 import { textoBasePendiente } from "../censo/etiquetas";
 import { enLugarEspera, esperaPasaDelUmbral } from "../censo/espera";
 import type { FilaCenso } from "../censo/fila";
@@ -32,7 +33,7 @@ export function pendienteParaModo(x: FilaCenso["pendientes"][number]): Pendiente
     texto: textoBasePendiente(x),
     descripcion: x.descripcion,
     nacioEn: x.nacio_en ?? x.creado_en,
-    tiempo: tiempoDe(x),
+    tiempo: pasoDe(x),
     // La interconsulta fuera de la unidad se pide con la 4-30-8 (u2): la hoja de su primer tiempo.
     formato: formatoDelPrimerTiempo(x),
     solicitud: x.solicitud

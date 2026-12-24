@@ -11,19 +11,23 @@
  * jefe sigue siendo esta lista, en pantalla y en papel.
  */
 import { FRECUENCIAS, type FrecuenciaSerie } from "./pendientes-recurrentes";
-import { CICLO_DE_SOLICITUD } from "@/lib/dominio/censo/ciclo";
 import { esperaQueLlegue } from "@/lib/dominio/censo/material";
 import {
-  esDeSolicitud,
+  detalleHilo,
+  enEsperaDelHilo,
   ETIQUETA_DECISION,
   detalleSolicitud,
+  lineaDelHilo,
   nombreCorto,
-  textoBasePendiente,
+  pasoDe,
+  textoSinQuien,
   type DecisionPendiente,
   type EstadoPendiente,
   type LugarEspera,
+  type NodoHilo,
   type OrigenPendiente,
   type SolicitudPendiente,
+  type TiempoPendiente,
   type TipoPendiente,
   abreviaturaEspera,
 } from "@/lib/dominio/censo";
@@ -55,7 +59,10 @@ export interface PedidoDeHoy {
   nota: string | null;
   /** «Deshacer» lo reabrió (el vigente es otro renglón). */
   reabierto: boolean;
-  /** Primer tiempo cumplido de un pendiente de solicitud (impresa o entregada). */
+  /**
+   * Primer tiempo cumplido de un pendiente de solicitud (impresa o entregada). En lo abierto, solo la
+   * que espera respuesta, como en la tarjeta: la ya contestada (un «no apto») es historia (1298).
+   */
   solicitud: SolicitudPendiente | null;
   /** Día de guardia en que se pidió, como lo calculó la base (AAAA-MM-DD). */
   dia: string | null;
@@ -71,8 +78,10 @@ export interface PedidoDeHoy {
   asignadoA?: PersonaDeHoy | null;
   /** La guardia que lo dejó (0973): su día y, si hay guardias configuradas, su nombre. */
   guardia?: GuardiaDeHoy | null;
-  /** Lo que la pantalla necesita para saber si se palomea (cierre de Quirófano, preparación…). */
+  /** Lo propio del pendiente (1298: completo): su nombre si se escribió, sus paquetes, su servicio… */
   datos?: Record<string, unknown> | null;
+  /** Su lugar en una valoración viva (0462), el mismo de la tarjeta; lo junta `conHilos`. */
+  hilo?: NodoHilo | null;
 }
 
 export interface GuardiaDeHoy {
@@ -222,7 +231,8 @@ export function leerPendientesDeHoy(crudo: unknown): LecturaPendientesDeHoy {
           cerradoPor: persona(p.cerrado_por),
           nota: texto(p.nota),
           reabierto: p.reabierto === true,
-          solicitud: solicitud(p.solicitud),
+          solicitud:
+            estado === "abierto" && p.solicitud_contestada === true ? null : solicitud(p.solicitud),
           dia: texto(p.dia),
           serie: serieDe(p.serie),
           ...(p.resultado !== undefined && p.resultado !== null ? { resultado: p.resultado } : {}),
@@ -233,6 +243,21 @@ export function leerPendientesDeHoy(crudo: unknown): LecturaPendientesDeHoy {
           datos: objeto(p.datos),
         },
       ];
+    }),
+  };
+}
+
+/** Junta a cada pendiente abierto su lugar en el hilo de una valoración (`app.hilos_de_valoracion`). */
+export function conHilos(
+  l: LecturaPendientesDeHoy,
+  hilos: ReadonlyMap<string, NodoHilo>,
+): LecturaPendientesDeHoy {
+  if (!hilos.size) return l;
+  return {
+    ...l,
+    pedidos: l.pedidos.map((p) => {
+      const hilo = p.estado === "abierto" ? hilos.get(p.id) : undefined;
+      return hilo ? { ...p, hilo } : p;
     }),
   };
 }
@@ -294,37 +319,57 @@ export function quienCorto(p: PersonaDeHoy | null): string | null {
   return p.grado ? `${p.grado} ${corto}` : corto;
 }
 
-/** Lo que se pidió, con sus palabras (sin el texto del segundo tiempo: ese va aparte). */
+/**
+ * El texto del pendiente, el MISMO de la tarjeta (`textoSinQuien`; Ángel, 24 dic: «que digan lo
+ * mismo»): lo abierto, según su tiempo y su fase; lo cerrado, con su nombre. Quién lo pidió y a quién
+ * se asignó van en su renglón. Aquí no se escriben textos de pendientes: si uno cambia, cambia allá.
+ */
 export function textoPedido(
   p: Pick<PedidoDeHoy, "tipo" | "descripcion"> &
-    Partial<Pick<PedidoDeHoy, "estado" | "solicitud" | "resultado">>,
+    Partial<Pick<PedidoDeHoy, "estado" | "solicitud" | "resultado" | "datos" | "hilo">>,
 ): string {
-  // El material sí cambia de texto: ya elegido, lo que falta es confirmar que llegó.
-  if (p.estado === "abierto" && esperaQueLlegue(p))
-    return CICLO_DE_SOLICITUD.material_osteosintesis!.recabar;
-  return textoBasePendiente({
+  const abierto = p.estado === "abierto";
+  return textoSinQuien({
     tipo: p.tipo,
     descripcion: p.descripcion,
+    datos: p.datos,
     resultado: p.resultado,
+    solicitud: abierto ? p.solicitud : null,
+    hilo: abierto ? p.hilo : null,
   });
 }
 
 /**
- * En qué tiempo va un pendiente de dos tiempos (solicitud → recabar), en el mismo renglón: null si
- * no es de solicitud o ya se cerró.
+ * En qué va un pendiente abierto, debajo de su texto: por pedir, por recabar o en espera (la
+ * valoración que aguarda lo que le pidieron o una decisión: qué dijo el valorador y quién lo tiene,
+ * como en la tarjeta). null si no es de solicitud o ya se cerró. `ahora`: la hora de la lectura.
  */
 export function tiempoDelPedido(
-  p: Pick<PedidoDeHoy, "tipo" | "estado" | "solicitud">,
+  p: Pick<PedidoDeHoy, "tipo" | "estado" | "solicitud"> &
+    Partial<Pick<PedidoDeHoy, "pedidoEn" | "hilo">>,
   zona: string | null | undefined,
-): { paso: "pedir" | "recabar"; texto: string } | null {
-  if (p.estado !== "abierto" || !esDeSolicitud(p.tipo)) return null;
+  ahora?: string | Date,
+): { paso: TiempoPendiente | "espera"; texto: string } | null {
+  if (p.estado !== "abierto") return null;
+  if (enEsperaDelHilo(p.hilo))
+    return { paso: "espera", texto: lineaDelHilo(p.hilo, ahora) ?? "En espera" };
+  const paso = pasoDe(p);
+  if (!paso) return null;
+  if (paso === "pedir") {
+    const falta = p.tipo === "material_osteosintesis" ? "Falta elegir" : "Falta la solicitud";
+    const detalle = p.hilo?.fase ? detalleHilo(p.hilo) : null;
+    return { paso, texto: detalle ? `${detalle} · ${falta.toLowerCase()}` : falta };
+  }
+  // «¿Ya se tomaron?» de antes de 0401: ya se pidió, sin solicitud registrada.
   if (!p.solicitud)
     return {
-      paso: "pedir",
-      texto: p.tipo === "material_osteosintesis" ? "Falta elegir" : "Falta la solicitud",
+      paso,
+      texto: ["Pedido", p.pedidoEn ? horaEnZona(p.pedidoEn, zona) : null, "falta recabar"]
+        .filter(Boolean)
+        .join(" · "),
     };
   return {
-    paso: "recabar",
+    paso,
     texto: `${detalleSolicitud(p.solicitud, p.tipo)} · ${horaEnZona(p.solicitud.desde, zona)} · ${
       esperaQueLlegue(p) ? "falta confirmar que llegó" : "falta recabar"
     }`,
@@ -413,6 +458,8 @@ export interface GrupoDeHoy {
 export interface PendientesDeHoy {
   fecha: string;
   zona: string | null;
+  /** Hora de la lectura (para «desde hace…»). */
+  generadoEn: string;
   /** Por paciente: primero los que tienen algo sin hacer; cada parte, por cama. */
   grupos: GrupoDeHoy[];
   cuentas: { faltan: number; hechos: number; cancelados: number };
@@ -520,6 +567,7 @@ export function armarPendientesDeHoy(
   return {
     fecha,
     zona,
+    generadoEn: lectura.generadoEn,
     grupos: agrupar(vistos, pacientes),
     cuentas: {
       faltan: vistos.filter((p) => p.estado === "abierto").length,

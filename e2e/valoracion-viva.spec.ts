@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { dispositivoDe, haySupabase, ipDePrueba, psql, sembrarPersonas } from "./apoyo/supabase";
 import { entrarComoResidente, sembrarCensoIngreso, type ServicioCenso } from "./apoyo/censo";
+import { esperarHidratacion } from "./apoyo/reposo";
 import { camasDelCatalogo, pacienteEn } from "./apoyo/salidas";
 
 /**
@@ -10,7 +11,8 @@ import { camasDelCatalogo, pacienteEn } from "./apoyo/salidas";
  * pierde y la valoración cambia de dueño. Los tres recorridos con datos ficticios:
  *  A. Interna: no apto por glucosa → pidió laboratorio e indicaciones → vuelve sola a «Solicitar
  *     revaloración», con la 4-30-200 ya redactada; se vuelve a pedir y la lista de pendientes y su
- *     PDF abren.
+ *     PDF abren. En cada paso la lista dice lo mismo que la tarjeta (1298) y «Imprimir solicitudes»
+ *     la ofrece solo cuando toca pedirla.
  *  B. Interna pasa la VPO a Cardiología; Cardiología pide ecocardiograma (4-30-200 a
  *     Electrodiagnóstico) y enzimas cardiacas.
  *  C. Anestesiología: VPA no apta por infección → antibiótico y que mejore; «Deshacer».
@@ -65,6 +67,43 @@ async function tocarPendiente(page: Page, estanciaId: string, pendienteId: strin
   const fila = page.locator(`[id="pendiente-${uuid(pendienteId)}"]`).filter({ visible: true });
   await expect(fila.first()).toBeVisible({ timeout: 20_000 });
   await fila.first().click();
+}
+
+/**
+ * La lista de pendientes: el renglón de la valoración dice lo mismo que su tarjeta (1298) y
+ * «Imprimir solicitudes» la ofrece (o no).
+ */
+async function enLaLista(
+  page: Page,
+  pendienteId: string,
+  o: { paciente: string; dice: string[]; noDice: string[]; seImprime: string | null },
+) {
+  const fila = page.locator(`[data-pedido-hoy="${uuid(pendienteId)}"]`).first();
+  await expect(async () => {
+    await page.goto("/pendientes");
+    for (const t of o.dice) await expect(fila).toContainText(t, { timeout: 5_000 });
+  }).toPass({ timeout: 40_000 });
+  for (const t of o.noDice) await expect(fila).not.toContainText(t);
+  const documentos = page.getByRole("button", { name: "Imprimir y compartir" });
+  await esperarHidratacion(documentos);
+  const hoja = page.getByRole("dialog", { name: "Imprimir solicitudes" });
+  await expect(async () => {
+    if (!(await hoja.isVisible())) {
+      await documentos.click();
+      await page.getByRole("menuitem", { name: "Imprimir solicitudes" }).click({ timeout: 2_000 });
+    }
+    await expect(hoja).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
+  // Hay otras por imprimir (el protocolo): la hoja ya cargó.
+  const filas = hoja.locator("[data-solicitudes-por-imprimir] li");
+  await expect(filas.first()).toBeVisible();
+  // La valoración, no lo que cuelga de ella («… · Para la VPO»).
+  const suVpo = filas
+    .filter({ hasText: o.paciente })
+    .filter({ hasText: /VPO en espera|revaloración|valoración preoperatoria/ });
+  await expect(suVpo).toHaveCount(o.seImprime ? 1 : 0);
+  if (o.seImprime) await expect(suVpo).toContainText(o.seImprime);
+  await page.keyboard.press("Escape");
 }
 
 /** Desde «¿Cómo salió?» de la valoración: «No apto» abre el embudo. */
@@ -170,6 +209,15 @@ for (const [ancho, alto] of [
     await expect(page.locator("[data-todavia-no]")).toBeVisible();
     await foto("06-hoja-del-hilo");
     await page.keyboard.press("Escape");
+    // La lista dice lo mismo que la tarjeta: en espera, no «falta recabar»; y no se imprime.
+    const enTelefono = ancho === 390;
+    if (enTelefono)
+      await enLaLista(page, vpoA, {
+        paciente: "Paciente Prueba Glucosa",
+        dice: ["VPO en espera de:", "Glucosa central", "No apto: Glucosa descontrolada", "Ver"],
+        noDice: ["falta recabar", "Falta la solicitud"],
+        seImprime: null,
+      });
     // Se cumple lo pedido: vuelve sola, con la 4-30-200 redactada.
     await rpc(e.s, "fn_resolver_pendiente", { p_pendiente: lab, p_nota: "Glucosa 118 mg/dL" });
     await rpc(e.s, "fn_resolver_pendiente", { p_pendiente: ind, p_nota: "Indicado" });
@@ -188,6 +236,17 @@ for (const [ancho, alto] of [
       page.locator(`[id="pendiente-${vpoA}"]`).filter({ visible: true }).first(),
     ).toContainText("Con todo lo pedido · a la espera de revaloración", { timeout: 20_000 });
     await foto("08-ficha-solicitar-revaloracion");
+    // Y la lista: toca pedir la revaloración, y «Imprimir solicitudes» la ofrece.
+    if (enTelefono)
+      await enLaLista(page, vpoA, {
+        paciente: "Paciente Prueba Glucosa",
+        dice: [
+          "Solicitar revaloración a Medicina interna (VPO)",
+          "Con todo lo pedido · a la espera de revaloración · falta la solicitud",
+        ],
+        noDice: ["falta recabar", "en espera de:"],
+        seImprime: "Solicitar revaloración a Medicina interna (VPO)",
+      });
     // Se vuelve a pedir (1296): la lista de pendientes y su PDF abren, con la solicitud nueva.
     await rpc(e.s, "fn_pendiente_solicitar", { p_pendiente: vpoA });
     expect(

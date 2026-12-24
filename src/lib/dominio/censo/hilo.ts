@@ -14,13 +14,22 @@
  * pendiente como `hilo`, como la solicitud de 0401. Puro.
  */
 import { haceCuanto } from "./antiguedad";
+import { tiempoDe, type SolicitudPendiente, type TiempoPendiente } from "./ciclo";
 import type { TipoPendiente } from "./tipos";
 
 /**
  * Fase de un nodo del hilo (la madre o una interconsulta que valora). `no_se_pudo` (0467): algo que
  * pidió se cerró «Ya no aplica» y hay que decidir qué hacemos.
  */
-export type FaseHilo = "pedir" | "revisar" | "espera" | "revalorar" | "jefatura" | "no_se_pudo";
+export const FASES_HILO = [
+  "pedir",
+  "revisar",
+  "espera",
+  "revalorar",
+  "jefatura",
+  "no_se_pudo",
+] as const;
+export type FaseHilo = (typeof FASES_HILO)[number];
 
 /** Quién tiene la pelota (para medir tiempos en la entrega 6). */
 export type PelotaHilo = "residente" | "interconsultante" | "estudio" | "paciente" | "jefatura";
@@ -183,14 +192,6 @@ export const SIN_HILOS: HilosDeValoracion = {
   anteriores: new Map(),
 };
 
-const FASES: readonly FaseHilo[] = [
-  "pedir",
-  "revisar",
-  "espera",
-  "revalorar",
-  "jefatura",
-  "no_se_pudo",
-];
 const DECISIONES: readonly DecisionTomada[] = [
   "se_va_sin_operarse",
   "otra_opinion",
@@ -352,7 +353,7 @@ export function hilosDeValoracion(entrada: unknown): HilosDeValoracion {
       madreTipo,
       nivel: typeof n.nivel === "number" ? n.nivel : 0,
       padreId: texto(n.padre_id),
-      fase: de(n.fase, FASES),
+      fase: de(n.fase, FASES_HILO),
       quien: texto(n.quien) ?? "",
       dueno: texto(n.dueno),
       pelota: pelota ? { pelota, quien: texto(p?.quien), desde: texto(p?.desde) } : null,
@@ -671,6 +672,19 @@ export function textoVuelta(v: VueltaHilo): string {
  */
 export function enEsperaDelHilo(n: Pick<NodoHilo, "fase"> | null | undefined): boolean {
   return n?.fase === "espera" || n?.fase === "jefatura" || n?.fase === "no_se_pudo";
+}
+
+/**
+ * Qué toca hacer con un pendiente abierto: pedirlo, recabarlo o nada por ahora (null: no es de
+ * solicitud, o espera en su hilo). La misma respuesta para la tarjeta, la lista, su PDF, «Imprimir
+ * solicitudes» y el modo pendientes: no se vuelve a deducir en cada pantalla.
+ */
+export function pasoDe(p: {
+  tipo: TipoPendiente;
+  solicitud?: SolicitudPendiente | null;
+  hilo?: Pick<NodoHilo, "fase"> | null;
+}): TiempoPendiente | null {
+  return enEsperaDelHilo(p.hilo) ? null : tiempoDe(p);
 }
 
 /**

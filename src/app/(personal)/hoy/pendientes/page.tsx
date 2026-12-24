@@ -52,7 +52,7 @@ async function Vista({ grupo: pedidoCrudo }: { grupo: string | string[] | undefi
   let a: PendientesAntiguos | null = null;
   try {
     const { cliente } = await capturaDeLaPeticion();
-    a = armarAntiguos(await leerPendientesAntiguos(cliente));
+    a = armarAntiguos(await leerPendientesAntiguos(cliente, { conHilos: true }));
   } catch (e) {
     unstable_rethrow(e);
   }

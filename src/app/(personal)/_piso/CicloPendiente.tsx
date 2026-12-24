@@ -28,6 +28,9 @@ import {
   cierreDe,
   desdeDelTiempo,
   detalleSolicitud,
+  enEsperaDelHilo,
+  lineaDelHilo,
+  type NodoHilo,
   haceCuanto,
   modoDeRecorte,
   residenteCorto,
@@ -112,7 +115,10 @@ export function lineaDelTiempo(p: {
   solicitud?: SolicitudPendiente | null;
   nacio_en?: string;
   creado_en: string;
+  hilo?: NodoHilo | null;
 }): string | null {
+  // En espera de su hilo no «falta pedir»: dice qué se espera y quién lo tiene, como la ficha.
+  if (enEsperaDelHilo(p.hilo)) return lineaDelHilo(p.hilo);
   const t = tiempoDe(p);
   if (t === "pedir") return faltaDelPrimerTiempo(p);
   if (t !== "recabar") return null;

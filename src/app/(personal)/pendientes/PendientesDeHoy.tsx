@@ -151,6 +151,7 @@ function Vista({ lectura, censo, rol, filtroPedido, conModo }: PropsPendientesDe
     return {
       fecha: lectura?.fecha ?? "",
       zona: lectura?.zona ?? null,
+      generadoEn: lectura?.generadoEn || undefined,
       yo: lectura?.yo ?? null,
       delCenso,
       pacienteDe: (id) => pacientes.get(id),

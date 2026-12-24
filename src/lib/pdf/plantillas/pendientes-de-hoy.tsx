@@ -61,13 +61,17 @@ const s = StyleSheet.create({
   vacio: { fontSize: 9, color: TINTA.secundaria, marginTop: 6 },
 });
 
-function columnas(fecha: string, zona: string | null): ColumnaPDF<PedidoDeHoy>[] {
+function columnas(
+  fecha: string,
+  zona: string | null,
+  ahora: string | undefined,
+): ColumnaPDF<PedidoDeHoy>[] {
   return [
     {
       titulo: "Pendiente",
       ancho: 5,
       valor: (p) => {
-        const tiempo = tiempoDelPedido(p, zona);
+        const tiempo = tiempoDelPedido(p, zona, ahora);
         const anulado = situacionDe(p) === "anulado" || situacionDe(p) === "no_aplica";
         return (
           <View>
@@ -135,6 +139,7 @@ function Seccion({
   gs,
   fecha,
   zona,
+  ahora,
   vacia,
 }: {
   titulo: string;
@@ -142,6 +147,7 @@ function Seccion({
   gs: GrupoDeHoy[];
   fecha: string;
   zona: string | null;
+  ahora: string | undefined;
   vacia: string;
 }) {
   return (
@@ -152,7 +158,7 @@ function Seccion({
       </View>
       {gs.length ? (
         <TablaPDF
-          columnas={columnas(fecha, zona)}
+          columnas={columnas(fecha, zona, ahora)}
           filas={[]}
           grupos={grupos(gs)}
           color={NEGRO}
@@ -188,6 +194,7 @@ export function PlantillaPendientesDeHoy({ datos }: { datos: DatosPendientesDeHo
         gs={lista.grupos}
         fecha={lista.fecha}
         zona={lista.zona}
+        ahora={lista.generadoEn || undefined}
         vacia="No hay pendientes."
       />
     </DocumentoPDF>

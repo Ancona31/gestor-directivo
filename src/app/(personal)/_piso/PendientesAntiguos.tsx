@@ -1,13 +1,15 @@
 import { clases, EnlaceTransicion, IconoRecuadro } from "@/componentes/ui";
 import {
   faltaDelPrimerTiempo,
+  detalleHilo,
   detalleSolicitud,
+  enEsperaDelHilo,
   duracionCorta,
   haceCuanto,
   rutaFichaPendiente,
+  pasoDe,
   textoPendiente,
   textoUmbral,
-  tiempoDe,
   type GrupoPendiente,
   type PendienteAntiguo,
   type PendientesAntiguos,
@@ -78,11 +80,14 @@ export function RenglonAntiguo({
             {[
               p.nombre,
               // Su tiempo (0401): «Falta pedir» o «Solicitud impresa · folio … · R2 Tun».
-              tiempoDe(p) === "pedir"
+              // En espera de su hilo (0462), qué dijo el valorador: no «falta pedir».
+              pasoDe(p) === "pedir"
                 ? faltaDelPrimerTiempo(p)
                 : p.solicitud
                   ? detalleSolicitud(p.solicitud, p.tipo)
-                  : null,
+                  : p.hilo && enEsperaDelHilo(p.hilo)
+                    ? detalleHilo(p.hilo)
+                    : null,
               p.creado_por?.nombre ? `Lo pidió ${p.creado_por.nombre}` : "Automático",
               p.del_jefe ? "Del jefe" : null,
               enProceso,

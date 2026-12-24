@@ -5,6 +5,7 @@
  * pendiente pasa del umbral lo decide SOLO `pasaDelUmbral` (antiguedad.ts).
  */
 import type { SolicitudPendiente } from "./ciclo";
+import type { NodoHilo } from "./hilo";
 import { pasaDelUmbral, UMBRAL_ANTIGUEDAD_FABRICA } from "./antiguedad";
 import type { GrupoPendiente } from "./etiquetas";
 import type { TipoPendiente } from "./tipos";
@@ -28,6 +29,8 @@ export interface PendienteAntiguoCrudo {
   condicion?: "listo" | "le_falta" | null;
   /** Primer tiempo cumplido de una solicitud (0401; lo junta la lectura). */
   solicitud?: SolicitudPendiente | null;
+  /** Su lugar en una valoración viva (0462; lo junta la lectura). */
+  hilo?: NodoHilo | null;
 }
 
 export interface PendientesAntiguosCrudo {

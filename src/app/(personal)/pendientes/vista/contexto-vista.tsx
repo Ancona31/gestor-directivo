@@ -47,6 +47,8 @@ export type DelCenso = Map<string, { p: PacienteDelCenso; x: PendienteAbierto }>
 export interface ValorVista {
   fecha: string;
   zona: string | null;
+  /** Hora de la lectura (para «desde hace…»). */
+  generadoEn: string | undefined;
   yo: string | null;
   delCenso: DelCenso;
   pacienteDe: (estanciaId: string) => PacienteDeHoy | undefined;
