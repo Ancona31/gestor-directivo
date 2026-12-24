@@ -35,7 +35,7 @@
  * Lo puro: sin DOM ni React (quien lo usa le da cómo saber si es visible, si es seguro, la huella
  * pintada, cómo leer la de ahora y cómo aplicar).
  */
-import { crearAplicador, unirLotes, type Lote } from "./aplicador";
+import { crearAplicador, unirLotes, type Aplicador, type Lote } from "./aplicador";
 import { crearRafaga } from "./rafaga";
 
 export interface OpcionesAlDia {
@@ -44,8 +44,11 @@ export interface OpcionesAlDia {
   seguro: () => boolean;
   /** La huella con que se pintó lo que se ve (la del último pintado del servidor), o null. */
   pintada: () => string | null;
-  /** La huella de ahora; null si no se pudo leer (no se decide nada). */
-  leerHuella: () => Promise<string | null>;
+  /**
+   * La huella de ahora; null si el servidor no la tiene y undefined si no hubo respuesta (sin red). Un
+   * aviso propio relee con null, pero sin red espera: releer la página ahí la perdería.
+   */
+  leerHuella: () => Promise<string | null | undefined>;
   /** Pedir datos frescos (`router.refresh`) para el lote. Llama a `refrescoTermino` al aterrizar. */
   aplicar: (lote: Lote) => void;
   /** Un aviso propio que ya estaba leído: la pantalla no se relee, pero sí lo que va aparte. */
@@ -137,6 +140,8 @@ export function crearPuestaAlDia(o: OpcionesAlDia): PuestaAlDia {
   });
   const rafagaPropia = crearRafaga(() => propios.intentar(), o.calma, o.tope);
 
+  let reloSinRed: ReturnType<typeof setTimeout> | null = null;
+
   function soltarPropio(): Lote | null {
     const lote = propio?.lote ?? null;
     if (propio?.reloj) clearTimeout(propio.reloj);
@@ -155,27 +160,41 @@ export function crearPuestaAlDia(o: OpcionesAlDia): PuestaAlDia {
     seguirPropios();
   }
 
+  const anotarEn = (a: Aplicador, lote: Lote) => {
+    if (lote === "todos") a.anotar(null);
+    else lote.forEach((e) => a.anotar(e));
+  };
+
   function releerPropio(): void {
     const lote = soltarPropio();
     if (!lote) return;
-    if (lote === "todos") aplicador.anotar(null);
-    else lote.forEach((e) => aplicador.anotar(e));
+    anotarEn(aplicador, lote);
     aplicador.intentar();
+  }
+
+  /** Sin red: sigue pendiente (nunca se da por leído) y se vuelve a comparar al ritmo del sondeo. */
+  function dejarPropioParaLuego(): void {
+    const lote = soltarPropio();
+    if (!lote) return;
+    anotarEn(propios, lote);
+    if (reloSinRed) clearTimeout(reloSinRed);
+    reloSinRed = setTimeout(() => propios.intentar(), sondeoMs);
   }
 
   function compararPropio(): void {
     leyendo = true;
     void o
       .leerHuella()
-      .catch(() => null)
+      .catch(() => undefined)
       .then((actual) => {
         leyendo = false;
         if (cancelado) return;
-        if (propio) {
-          propio.actual = actual;
+        if (propio && actual === undefined) dejarPropioParaLuego();
+        else if (propio) {
+          propio.actual = actual ?? null;
           const falta = propio.limite - Date.now();
           if (actual !== null && actual === o.pintada()) propioYaLeido();
-          else if (actual !== null && falta > 0 && (o.pudoSerAqui?.() ?? true))
+          else if (actual && falta > 0 && (o.pudoSerAqui?.() ?? true))
             propio.reloj = setTimeout(releerPropio, falta);
           else releerPropio();
         }
@@ -204,9 +223,10 @@ export function crearPuestaAlDia(o: OpcionesAlDia): PuestaAlDia {
     void o
       .leerHuella()
       .catch(() => null)
-      .then((actual) => {
+      .then((leida) => {
         leyendo = false;
         if (cancelado) return;
+        const actual = leida ?? null;
         const base = o.pintada() ?? vista;
         const cambio = actual !== null && actual !== base;
         if (actual !== null) vista = actual;
@@ -301,6 +321,7 @@ export function crearPuestaAlDia(o: OpcionesAlDia): PuestaAlDia {
       if (reloRefresco) clearTimeout(reloRefresco);
       rafaga.cancelar();
       rafagaPropia.cancelar();
+      if (reloSinRed) clearTimeout(reloSinRed);
       soltarPropio();
       propios.cancelar();
       aplicador.cancelar();

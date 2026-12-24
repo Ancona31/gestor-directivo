@@ -11,7 +11,7 @@ import {
   transporteSoloSondeo,
   type TransporteQuirofano,
 } from "@/lib/en-vivo/conexion";
-import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
+import { sinConexionCallada } from "@/lib/navegacion/acciones";
 import {
   alSoltarOcupacion,
   esMomentoSeguro,
@@ -53,7 +53,7 @@ export function useQuirofanoEnVivo(
       visible: () => document.visibilityState === "visible",
       seguro: () => esMomentoSeguro(senales()),
       pintada: () => huellaRef.current,
-      leerHuella: () => versionQuirofanoAccion(desde, hasta).catch(fallaDeAccionCallada),
+      leerHuella: () => versionQuirofanoAccion(desde, hasta).catch(sinConexionCallada),
       aplicar: () => iniciar(() => router.refresh()),
       guardando: () => senales().enviosEnCurso > 0,
       pudoSerAqui: toques.recientes,
