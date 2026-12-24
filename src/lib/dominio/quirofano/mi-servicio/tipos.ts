@@ -174,7 +174,7 @@ export interface DiaMesMs {
   libres: number;
   festivo: string | null;
   publicado: boolean;
-  /** Lo ocupado de cada turno (0–100, 1316); sin dato, ninguna sala propia lo abre. */
+  /** Lo ocupado de cada turno (0–100, 1299); sin dato, ninguna sala propia lo abre. */
   ocupacion: Partial<Record<Turno, number>>;
 }
 

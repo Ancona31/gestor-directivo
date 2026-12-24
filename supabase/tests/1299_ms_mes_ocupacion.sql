@@ -1,4 +1,4 @@
--- Pruebas de 1316 (el Mes de «Mi servicio» trae lo ocupado de cada turno).
+-- Pruebas de 1299 (el Mes de «Mi servicio» trae lo ocupado de cada turno).
 -- Dos unidades (como 1234): A, con Cirugía general A (dueña de S1, S2, S4–S7) y S3 de la colegiada; B, la
 -- vecina, con su sala propia SB. Datos ficticios; nada depende de la hora.
 begin;
@@ -16,7 +16,7 @@ begin
   raise exception 'Debió fallar: %', consulta;
 end $$;
 create or replace function pg_temp.u(n text) returns uuid
-language sql immutable as $$ select ('00000000-0000-0000-0000-0000001316' || n)::uuid $$;
+language sql immutable as $$ select ('00000000-0000-0000-0000-0000001299' || n)::uuid $$;
 create or replace function pg_temp.como(usuario uuid) returns void
 language sql as $$
   select set_config('request.jwt.claim.sub', coalesce(usuario::text, ''), true),
@@ -72,8 +72,8 @@ begin
 end $$;
 -- ── Datos ──────────────────────────────────────────────────────────────────────────────────────
 insert into public.unidades (id, nombre, zona_horaria) values
-  (pg_temp.u('a1'), 'Hospital de prueba A 1316', 'America/Mexico_City'),
-  (pg_temp.u('a2'), 'Hospital de prueba B 1316', 'America/Tijuana');
+  (pg_temp.u('a1'), 'Hospital de prueba A 1299', 'America/Mexico_City'),
+  (pg_temp.u('a2'), 'Hospital de prueba B 1299', 'America/Tijuana');
 insert into public.servicios (id, unidad_id, nombre, clave) values
   (pg_temp.u('b1'), pg_temp.u('a1'), 'Ortopedia A', 'ortopedia'),
   (pg_temp.u('b3'), pg_temp.u('a1'), 'Cirugía general A', 'cirugia-general'),

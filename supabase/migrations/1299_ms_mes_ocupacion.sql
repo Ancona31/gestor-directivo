@@ -1,4 +1,4 @@
--- 1316 · El Mes de «Mi servicio» trae lo ocupado de cada turno: una sola lectura para computadora,
+-- 1299 · El Mes de «Mi servicio» trae lo ocupado de cada turno: una sola lectura para computadora,
 -- plegable y teléfono. Antes el teléfono leía las 5 o 6 semanas completas (app.ms_semana) para sacar
 -- esos porcentajes.
 --
