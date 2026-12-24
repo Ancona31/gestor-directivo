@@ -3,6 +3,7 @@ import { leerPacientesEnQuirofano } from "@/lib/datos/quirofano/en-vivo";
 import {
   crearFiltroQuirofano,
   idsDe,
+  mostrarAhora,
   seguirIds,
   type PacienteEnQuirofano,
 } from "./filtro-quirofano";
@@ -123,6 +124,52 @@ describe("avisos de Piso en una pantalla de Quirófano", () => {
     await pasar();
     expect(preguntar).not.toHaveBeenCalled();
     expect(s.pasados).toEqual([]);
+  });
+});
+
+describe("la pantalla pasó a otra semana sin volver a cargar la página", () => {
+  it("manda lo que enseña ahora, no la carga con que se abrió; al irse, otra vez la carga", async () => {
+    const { s, f } = armar(piso({ ids: [CIRUGIA] }));
+    const quitar = mostrarAhora({ carga: { semana: [CIRUGIA] } });
+    f.aviso(DE_PISO, false);
+    await pasar();
+    expect(s.pasados).toEqual([[DE_PISO, false]]);
+    // El que salía en la semana de antes ya no cuenta solo por eso.
+    f.aviso(EN_COLA, false);
+    expect(s.pasados).toHaveLength(1);
+    quitar();
+    f.aviso(EN_COLA, false);
+    expect(s.pasados).toHaveLength(2);
+    f.cancelar();
+  });
+
+  it("mientras no se sabe quién está en ella, todo aviso relee; lo descartado antes se revisa al llegar", async () => {
+    const { s, f, preguntar } = armar(piso({ ids: [PROGRAMACION] }));
+    f.aviso(DE_PISO, false);
+    await pasar();
+    expect(s.pasados).toEqual([]);
+    const leyendo = mostrarAhora({ carga: null });
+    expect(s.pasados).toEqual([]);
+    f.aviso(id(9), false);
+    expect(s.pasados).toEqual([[id(9), false]]);
+    expect(preguntar).toHaveBeenCalledTimes(1);
+    leyendo();
+    const quitar = mostrarAhora({ carga: [PROGRAMACION] });
+    expect(s.pasados.at(-1)).toEqual([DE_PISO, false]);
+    quitar();
+    f.cancelar();
+  });
+
+  it("lo que se descarta se dice, para tirar lo adelantado", async () => {
+    const { s, f } = armar(piso({ ids: [CIRUGIA] }));
+    const alDescartar = vi.fn();
+    const quitar = mostrarAhora({ carga: [EN_COLA], alDescartar });
+    f.aviso(DE_PISO, false);
+    await pasar();
+    expect(s.pasados).toEqual([]);
+    expect(alDescartar).toHaveBeenCalledWith([DE_PISO, CIRUGIA]);
+    quitar();
+    f.cancelar();
   });
 });
 

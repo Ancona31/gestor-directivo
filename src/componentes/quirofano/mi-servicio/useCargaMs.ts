@@ -13,6 +13,7 @@ import {
   type RangoMs,
 } from "@/lib/dominio/quirofano/mi-servicio/periodo";
 import type { LecturaMiServicio } from "@/lib/dominio/quirofano/mi-servicio/tipos";
+import { mostrarAhora } from "@/lib/en-vivo/filtro-quirofano";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { leerPeriodoMsAccion, releerMsAccion } from "@/lib/servidor/quirofano/mi-servicio/acciones";
 import { useVecinas } from "./useVecinas";
@@ -91,7 +92,7 @@ export function useCargaMs(carga: CargaMiServicio, alFallar: (mensaje: string) =
     return `${ruta}?${q}`;
   };
 
-  const tomarVecina = useVecinas(
+  const { tomar: tomarVecina, tirarSi } = useVecinas(
     lugar.vista === "mes" || !lectura ? null : lunesDe(lugar.dia),
     `${lectura?.generadoEn}|${general.lectura?.generadoEn}`,
   );
@@ -222,6 +223,18 @@ export function useCargaMs(carga: CargaMiServicio, alFallar: (mensaje: string) =
 
   const deMemoria = !!camino && !!memoria;
   const aLaVista = deMemoria ? memoria : semana;
+  // Lo que se ve ahora, para los avisos de Piso: la página se abrió con otra semana. Mientras se lee,
+  // no se sabe quién está en ella.
+  const enCamino = !!camino;
+  const { cola, sinCierre, sinCodigo, faltaUsado, urgencias } = general;
+  useEffect(
+    () =>
+      mostrarAhora({
+        carga: enCamino ? null : [cola, sinCierre, sinCodigo, faltaUsado, urgencias, semana, mes],
+        alDescartar: tirarSi,
+      }),
+    [enCamino, cola, sinCierre, sinCodigo, faltaUsado, urgencias, semana, mes, tirarSi],
+  );
   const junta: CargaMiServicio = {
     ...general,
     ...(deMemoria ? { vista: camino.vista, dia: camino.dia } : lugar),

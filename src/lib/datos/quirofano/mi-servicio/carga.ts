@@ -19,7 +19,7 @@ import type {
   LecturaMiServicio,
 } from "@/lib/dominio/quirofano/mi-servicio/tipos";
 import { leerFaltaMaterialUsado, type FaltaMaterialUsado } from "@/lib/datos/material/usado";
-import { huellaDeLoLeido } from "../../en-vivo";
+import { huellaDeLoLeido, leerHuellaEnVivo } from "../../en-vivo";
 import { leerSinCierre, leerSinComoSale, leerSinIngresar } from "../cierre";
 import { leerVersionQuirofano } from "../en-vivo";
 import { leerCirugiasSinCodigo } from "../programar";
@@ -186,8 +186,9 @@ export interface VecinasMs {
 }
 
 /**
- * La semana anterior y la siguiente a la de ese lunes, juntas, para adelantarlas. Su huella, ANTES que
- * los datos; si es la misma que ya se tiene, no se leen otra vez. null: no se pudo leer.
+ * La semana anterior y la siguiente a la de ese lunes, juntas, para adelantarlas. Su huella (Quirófano y
+ * Piso: enseñan la cama y lo del internamiento), ANTES que los datos; si es la misma que ya se tiene, no
+ * se leen otra vez. null: no se pudo leer.
  */
 export async function leerVecinasMs(
   cliente: ClienteSupabase,
@@ -195,8 +196,12 @@ export async function leerVecinasMs(
 ): Promise<VecinasMs | { igual: true } | null> {
   if (!esFecha(d?.lunes) || lunesDe(d.lunes) !== d.lunes) return null;
   const [antes, despues] = [sumarDias(d.lunes, -7), sumarDias(d.lunes, 7)];
-  const huella = await leerHuella(cliente, { desde: antes, hasta: sumarDias(despues, 6) });
-  if (!huella) return null;
+  const [deQuirofano, dePiso] = await Promise.all([
+    leerHuella(cliente, { desde: antes, hasta: sumarDias(despues, 6) }),
+    leerHuellaEnVivo(cliente),
+  ]);
+  if (!deQuirofano || !dePiso) return null;
+  const huella = `${deQuirofano}|${dePiso}`;
   if (huella === d.huella) return { igual: true };
   const [a, b] = await Promise.all([leerSemana(cliente, antes), leerSemana(cliente, despues)]);
   return (

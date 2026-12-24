@@ -17,6 +17,7 @@ import {
 } from "@/lib/en-vivo/conexion";
 import { crearPuestaAlDia } from "@/lib/en-vivo/al-dia";
 import { esPropioDeQuirofano } from "@/lib/en-vivo/propio";
+import { mostrarAhora } from "@/lib/en-vivo/filtro-quirofano";
 import { vigilarToques } from "@/lib/en-vivo/toques";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import { ocupacionesEnCurso } from "@/lib/navegacion/momento-seguro";
@@ -82,7 +83,10 @@ export function useDatosMs(carga: CargaMiServicio, yo: string | null = null) {
   const lectura = suya ?? propia ?? inicial;
   /** Se ve la semana pedida como estaba antes: falta volver a leerla. */
   const deMemoria = !!pedidaYa && !!suya;
-  const tomarVecina = useVecinas(pedidaYa ? null : lunes, `${lectura?.generadoEn}`);
+  const { tomar: tomarVecina, tirarSi } = useVecinas(
+    pedidaYa ? null : lunes,
+    `${lectura?.generadoEn}`,
+  );
   const cola = colaPropia ?? carga.cola;
 
   // La carga del servidor trae su huella, con el rango de su vista.
@@ -141,6 +145,26 @@ export function useDatosMs(carga: CargaMiServicio, yo: string | null = null) {
     setVueltas((n) => n + 1);
     return d.semana;
   }, [programa]);
+
+  // Lo que se ve ahora, para los avisos de Piso: la página se abrió con otra semana. Mientras se lee, no
+  // se sabe quién está en ella.
+  const { sinCierre, sinCodigo, faltaUsado } = avisosPropios ?? carga;
+  const { urgencias } = carga;
+  useEffect(
+    () =>
+      mostrarAhora({
+        carga: pedidaYa ? null : [lectura, cola, sinCierre, sinCodigo, faltaUsado, urgencias],
+        alDescartar: tirarSi,
+      }),
+    [pedidaYa, lectura, cola, sinCierre, sinCodigo, faltaUsado, urgencias, tirarSi],
+  );
+  // La página se refrescó (un aviso de Piso) con la semana en que se abrió: la que se ve se lee aparte.
+  const refrescada = useRef(carga);
+  useEffect(() => {
+    if (refrescada.current === carga) return;
+    refrescada.current = carga;
+    if (pedida.current && carga.lectura?.lunes !== pedida.current) void recargar();
+  }, [carga, recargar]);
 
   // Tiempo real: un aviso de la unidad (o volver a la pestaña) pide datos frescos, juntos.
   useEffect(() => {

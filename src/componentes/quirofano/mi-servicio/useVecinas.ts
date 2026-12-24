@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { SemanaMs, VecinasMs } from "@/lib/datos/quirofano/mi-servicio/carga";
+import { idsDe } from "@/lib/en-vivo/filtro-quirofano";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import { ocupacionesEnCurso } from "@/lib/navegacion/momento-seguro";
 
@@ -22,6 +23,9 @@ export function useVecinas(lunes: string | null, sello: string) {
     vecinas: null,
     sirve: false,
   });
+  /** Pidiendo ahora mismo: lo que traiga pudo quedar atrás de un cambio. */
+  const pidiendo = useRef(false);
+  const [tiradas, setTiradas] = useState(0);
   useEffect(() => {
     memoria.current.sirve = false;
     if (!lunes) return;
@@ -35,13 +39,16 @@ export function useVecinas(lunes: string | null, sello: string) {
       const { vecinas } = memoria.current;
       const q = new URLSearchParams({ lunes });
       if (vecinas?.lunes === lunes) q.set("huella", vecinas.huella);
+      pidiendo.current = true;
       const r = await fetch(`/api/quirofano/mi-servicio/vecinas?${q}`, {
         cache: "no-store",
         signal: corte.signal,
       })
         .then((x) => (x.ok ? (x.json() as Promise<VecinasMs | { igual: true }>) : null))
         .catch(fallaDeAccionCallada);
-      if (corte.signal.aborted || !r) return;
+      if (corte.signal.aborted) return;
+      pidiendo.current = false;
+      if (!r) return;
       // Se empezó a guardar algo mientras se leía: pudo quedar atrás.
       if (ocupacionesEnCurso().envio > 0) return alRato();
       memoria.current = { vecinas: "igual" in r ? vecinas : r, sirve: true };
@@ -49,14 +56,24 @@ export function useVecinas(lunes: string | null, sello: string) {
     alRato();
     return () => {
       corte.abort();
+      pidiendo.current = false;
       window.clearTimeout(espera);
     };
-  }, [lunes, sello]);
+  }, [lunes, sello, tiradas]);
 
   /** Esa semana, si está en memoria y nada se está guardando. */
-  return useCallback((l: string): SemanaMs | null => {
+  const tomar = useCallback((l: string): SemanaMs | null => {
     const { vecinas, sirve } = memoria.current;
     if (!sirve || ocupacionesEnCurso().envio > 0) return null;
     return vecinas?.semanas.find((s) => s.lectura.lunes === l) ?? null;
   }, []);
+
+  /** Cambió alguien que no está en lo que se ve: si está en lo adelantado, se tira y se vuelve a leer. */
+  const tirarSi = useCallback((ids: string[]) => {
+    const suyos = pidiendo.current ? null : idsDe(memoria.current.vecinas);
+    if (suyos && !ids.some((x) => suyos.has(x.toLowerCase()))) return;
+    memoria.current.sirve = false;
+    setTiradas((n) => n + 1);
+  }, []);
+  return { tomar, tirarSi };
 }
