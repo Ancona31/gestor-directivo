@@ -6,6 +6,7 @@
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { leerEstadoColegiada } from "@/lib/datos/quirofano/colegiada";
+import { huellaDeLoLeido } from "@/lib/datos/en-vivo";
 import { leerVersionQuirofano } from "@/lib/datos/quirofano/en-vivo";
 import { diaSemana, esFecha, inicioDeMes, lunesDe, sumarDias } from "@/lib/dominio/quirofano/dia";
 import type {
@@ -15,8 +16,15 @@ import type {
   ItemCola,
   LecturaMesa,
 } from "@/lib/dominio/quirofano/mesa/tipos";
+import type { LecturaCirugias } from "@/lib/dominio/quirofano/mesa/cirugias";
 import { leerAvisosMesa } from "./avisos";
-import { leerBandejaMesa, leerColaMesa, leerMesaMes, leerMesaSemana } from "./lecturas";
+import {
+  leerBandejaMesa,
+  leerCirugiasMesa,
+  leerColaMesa,
+  leerMesaMes,
+  leerMesaSemana,
+} from "./lecturas";
 
 export type VistaMesa = "semana" | "dia" | "mes" | "todos" | "compromisos";
 export const VISTAS_MESA: readonly VistaMesa[] = ["semana", "dia", "mes", "todos", "compromisos"];
@@ -37,6 +45,12 @@ export interface CargaMesa {
   bandeja: BandejaMesa;
   /** Los avisos sin leer de quien mira. */
   avisos: AvisoMesa[];
+  /**
+   * «Todas las cirugías» de esa semana, leídas a la vez que la mesa pero SIN esperarlas: la mesa se
+   * pinta y la lista llega detrás, así que al tocarla ya está. Quién ve qué lo decide la base (el
+   * moderador, todos los servicios; un jefe, el suyo). null: quien mira no tiene esa lista.
+   */
+  cirugias: Promise<LecturaCirugias | null> | null;
   /** Solo en la vista Mes. */
   mes: DiaMes[] | null;
   /** Primer día del mes que se ve (vista Mes). */
@@ -89,6 +103,10 @@ export async function cargarMesa(
   const desde = vista === "mes" ? lunesDe(mesInicio) : lunes;
   const hasta = vista === "mes" ? sumarDias(desde, 41) : sumarDias(lunes, 6);
   const huella = await leerVersionQuirofano(cliente, desde, hasta);
+  const cirugias =
+    estado.moderador || estado.servicioHospitalId
+      ? leerCirugiasMesa(cliente, { lunes }).catch(() => null)
+      : null;
   const [lectura, cola, bandeja, avisos, mes] = await Promise.all([
     leerMesaSemana(cliente, { lunes }),
     leerColaMesa(cliente, {}).catch(() => [] as ItemCola[]),
@@ -102,13 +120,14 @@ export async function cargarMesa(
     cola,
     bandeja,
     avisos,
+    cirugias,
     mes,
     mesInicio,
     vista,
     dia,
     hoy,
     zona: estado.zona || null,
-    huella,
+    huella: huellaDeLoLeido(cliente, huella),
     desde,
     hasta,
   };

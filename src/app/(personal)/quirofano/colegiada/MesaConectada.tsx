@@ -18,6 +18,7 @@ export function MesaConectada({
   regreso = null,
   rutaConfiguracion,
   dentroDeLaApp = false,
+  yo,
 }: {
   carga: CargaMesa;
   enlaceSubir?: string | null;
@@ -27,8 +28,10 @@ export function MesaConectada({
   rutaConfiguracion?: string;
   /** En el bloque Quirófano (con su selector de bloques), no en /colegiada. */
   dentroDeLaApp?: boolean;
+  /** Quien mira: lo suyo no se relee dos veces. */
+  yo: string | null;
 }) {
-  useQuirofanoEnVivo(carga.huella, carga.desde, carga.hasta);
+  useQuirofanoEnVivo(carga.huella, carga.desde, carga.hasta, yo);
   return (
     <Mesa
       lectura={carga.lectura}
@@ -37,6 +40,7 @@ export function MesaConectada({
       dia={carga.dia}
       bandeja={carga.bandeja}
       avisos={carga.avisos}
+      cirugias={carga.cirugias}
       mes={carga.mes}
       mesInicio={carga.mesInicio}
       hoy={carga.hoy}

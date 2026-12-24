@@ -46,5 +46,11 @@ async function Contenido({
     );
   const carga = await cargarOficial(cliente, pedido);
   if (!carga) redirect(`${RUTA_COLEGIADA}/tablero`);
-  return <OficialConectada carga={carga} rutaMesa={`${RUTA_COLEGIADA}/tablero`} />;
+  return (
+    <OficialConectada
+      carga={carga}
+      rutaMesa={`${RUTA_COLEGIADA}/tablero`}
+      yo={contexto.personalId}
+    />
+  );
 }

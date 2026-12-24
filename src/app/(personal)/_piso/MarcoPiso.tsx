@@ -14,6 +14,7 @@ import { fechaLarga } from "./formato";
 import { ProveedorAsignados } from "./Asignados";
 import { ProveedorSeries } from "./Series";
 import { ProveedorEnVivo, type OpcionesEnVivo } from "./EnVivo";
+import { huellaDeLoLeido } from "@/lib/datos/en-vivo";
 import type { AsignadoAMi } from "@/lib/dominio/asignados";
 
 /**
@@ -88,15 +89,18 @@ export function MarcoPiso({
 
 /**
  * El en vivo de la pantalla con la huella con que se pintó (q2): la de `capturaDeLaPeticion`, que
- * toda lectura de la pantalla espera antes de leer (ya está resuelta cuando se llega aquí).
+ * toda lectura de la pantalla espera antes de leer (ya está resuelta cuando se llega aquí). Y con
+ * quién mira, según la sesión: el personal o el jefe.
  */
-async function EnVivoDeLaPantalla({
+export async function EnVivoDeLaPantalla({
   children,
   ...opciones
 }: OpcionesEnVivo & { children: ReactNode }) {
-  const { huellaEnVivo } = await capturaDeLaPeticion();
+  const { huellaEnVivo, captura, cliente } = await capturaDeLaPeticion();
+  // La página ya leyó lo suyo antes de pintar el marco: si algo falló, no queda como al día.
+  const huella = huellaDeLoLeido(cliente, huellaEnVivo);
   return (
-    <ProveedorEnVivo {...opciones} huella={huellaEnVivo}>
+    <ProveedorEnVivo {...opciones} yo={opciones.yo ?? captura.personalId} huella={huella}>
       {children}
     </ProveedorEnVivo>
   );

@@ -1470,6 +1470,11 @@ begin
     ('app.mis_solicitudes()', '{authenticated}'),
     -- Concentrado de solicitudes de la jefatura (E4D, 0995).
     ('app.solicitudes_del_servicio(date, date)', '{authenticated}'),
+    -- Las cerradas, por tramos de 3 meses (1298): internas sin grant; carga, «Ver más» y buscador.
+    ('app.solicitudes_servicio_detalle(date, date, uuid[])', '{}'),
+    ('app.solicitudes_servicio_cierres()', '{}'),
+    ('app.concentrado_solicitudes(integer)', '{authenticated}'),
+    ('app.concentrado_buscar(text, integer)', '{authenticated}'),
     -- 0930–0931 · Quirófano, publicar el día y sus impresos (Q3A): internas sin grant; publicar,
     -- emitir y leer con la sesión.
     ('app.candado_publicar(uuid, date)', '{}'),
