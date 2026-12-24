@@ -314,30 +314,26 @@ test("ficha: las lecturas aparte solo se repiten para el paciente que cambió", 
   const res = await entrarPersona(browser, e.j, e.j.residente);
   const ficha = await abrirFicha(res, b.nombre);
   await reposoDeLaFicha(ficha);
-  // Desde aquí, cada acción del servidor que pida la pestaña (las lecturas aparte de la ficha:
-  // historial, fotos, estudios, labs, registro; y las franjas del marco).
-  const pedidas: string[] = [];
+  // Desde aquí, cada lectura de la ficha que pida la pestaña (historial, fotos, estudios, labs…).
+  const pedidas: (string | null)[] = [];
   res.on("request", (r) => {
-    const id = r.headers()["next-action"];
-    if (id) pedidas.push(id);
+    const u = new URL(r.url());
+    if (u.pathname === "/api/censo/ficha") pedidas.push(u.searchParams.get("partes"));
   });
   const otra = await entrarPersona(browser, e.j, e.otra);
   // Cambio de OTRO paciente: el censo de atrás lo enseña; la ficha de la 302 no se vuelve a leer.
   await agregarDesdeLaFicha(otra, a.nombre, "Revisar la glucosa capilar");
   await expect(tablaCenso(res)).toContainText("Revisar la glucosa capilar", EN_VIVO);
   await reposoDeLaFicha(ficha);
-  const trasOtro = new Set(pedidas);
-  pedidas.length = 0;
+  expect(pedidas, "un cambio de otro paciente no vuelve a leer esta ficha").toEqual([]);
   // Cambio de SU paciente que no toca sus pendientes (lo marcan grave): la ficha lo enseña y
   // vuelve a pedir sus lecturas aparte, que el cambio del otro paciente no pidió.
   await marcarGrave(otra, b.nombre);
   await expect(ficha.getByText("Grave · Derrame pleural")).toBeVisible(EN_VIVO);
   await reposoDeLaFicha(ficha);
-  const nuevas = [...new Set(pedidas)].filter((id) => !trasOtro.has(id));
-  expect(
-    nuevas.length,
-    "lecturas de la ficha que solo pide un cambio de su paciente",
-  ).toBeGreaterThan(0);
+  expect(pedidas.length, "el cambio de su paciente la vuelve a leer").toBeGreaterThan(0);
+  for (const parte of ["historial", "fotos", "laboratorios", "adjuntos"])
+    expect(pedidas.join(",")).toContain(parte);
 });
 
 test("modo pendientes: lo que toma la compañera en su navegador sale de mi propuesta solo", async ({

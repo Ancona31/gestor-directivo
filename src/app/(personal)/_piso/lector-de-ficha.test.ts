@@ -1,0 +1,195 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  PARTES_DE_FICHA,
+  type LineaDeFicha,
+  type ParteDeFicha,
+} from "@/lib/dominio/censo/lectura-ficha";
+import { FallaDeLectura } from "@/lib/navegacion/leer-api";
+import { crearLectorDeFicha, ESPERA_AL_CAMBIAR_MS, leerFichaPorRed } from "./lector-de-ficha";
+
+const linea = (estancia: string, parte: ParteDeFicha, valor: unknown = `${parte} de ${estancia}`) =>
+  ({ estancia, parte, ok: true, valor }) as LineaDeFicha;
+const caida = (estancia: string, parte: ParteDeFicha) =>
+  ({ estancia, parte, ok: false, error: "se cayó" }) as LineaDeFicha;
+
+/** Red de mentira: cada petición queda abierta hasta que la prueba la contesta. */
+function red() {
+  const viajes: {
+    estancia: string;
+    partes: ParteDeFicha[] | null;
+    senal: AbortSignal;
+    llega: (l: LineaDeFicha) => void;
+    termina: () => Promise<void>;
+    falla: (e: unknown) => Promise<void>;
+  }[] = [];
+  const lector = crearLectorDeFicha(
+    (estancia, partes, senal, llega) =>
+      new Promise((listo, mal) => {
+        const dejar = async () => void (await vi.advanceTimersByTimeAsync(0));
+        viajes.push({
+          estancia,
+          partes,
+          senal,
+          llega,
+          termina: () => (listo(), dejar()),
+          falla: (e) => (mal(e), dejar()),
+        });
+      }),
+  );
+  return { viajes, lector };
+}
+type Lector = ReturnType<typeof red>["lector"];
+/** Lo que hace la pantalla al mostrar (o actualizar) a un paciente. */
+const mostrar = (lector: Lector, estancia: string, clave = "1") =>
+  PARTES_DE_FICHA.forEach((p) => lector.seguir(estancia, p, clave));
+const pasar = (ms = 0) => vi.advanceTimersByTimeAsync(ms);
+
+beforeEach(() => void vi.useFakeTimers());
+afterEach(() => void vi.useRealTimers());
+
+describe("la ficha en una sola lectura", () => {
+  it("abrir hace UNA petición y cada parte se ve en cuanto llega", async () => {
+    const { viajes, lector } = red();
+    mostrar(lector, "a");
+    await pasar();
+    expect(viajes.map((v) => [v.estancia, v.partes])).toEqual([["a", null]]);
+    viajes[0].llega(linea("a", "fotos"));
+    expect(lector.leer().partes).toEqual({ fotos: { valor: "fotos de a", error: null } });
+  });
+
+  it("una parte caída no tumba a las demás, y «Reintentar» lee solo esa", async () => {
+    const { viajes, lector } = red();
+    mostrar(lector, "a");
+    await pasar();
+    for (const p of PARTES_DE_FICHA)
+      viajes[0].llega(p === "laboratorios" ? caida("a", p) : linea("a", p));
+    await viajes[0].termina();
+    const { laboratorios, ...otras } = lector.leer().partes;
+    expect(laboratorios).toEqual({ valor: null, error: "se cayó" });
+    expect(Object.values(otras).every((p) => p.error === null)).toBe(true);
+    lector.releer("a", ["laboratorios"]);
+    await pasar();
+    expect(viajes[1].partes).toEqual(["laboratorios"]);
+    viajes[1].llega(linea("a", "laboratorios"));
+    expect(lector.leer().partes.laboratorios?.error).toBeNull();
+  });
+
+  it("si la respuesta se corta, lo que no llegó lo dice y lo que llegó se queda", async () => {
+    const { viajes, lector } = red();
+    mostrar(lector, "a");
+    await pasar();
+    viajes[0].llega(linea("a", "historial"));
+    await viajes[0].falla(new FallaDeLectura("Tu sesión terminó.", true));
+    expect(lector.leer().partes.historial).toEqual({ valor: "historial de a", error: null });
+    expect(lector.leer().partes.adjuntos).toEqual({ valor: null, error: "Tu sesión terminó." });
+  });
+
+  it("lo que cambia se vuelve a leer junto y sin perder lo que ya se veía", async () => {
+    const { viajes, lector } = red();
+    mostrar(lector, "a");
+    await pasar();
+    PARTES_DE_FICHA.forEach((p) => viajes[0].llega(linea("a", p)));
+    await viajes[0].termina();
+    mostrar(lector, "a"); // la misma pantalla otra vez: nada
+    await pasar();
+    expect(viajes).toHaveLength(1);
+    lector.seguir("a", "historial", "2");
+    lector.seguir("a", "fotos", "2");
+    await pasar();
+    expect(viajes).toHaveLength(2);
+    expect(viajes[1].partes).toEqual(["historial", "fotos"]);
+    await viajes[1].falla(new Error("sin red"));
+    expect(lector.leer().partes.historial?.valor).toBe("historial de a");
+    expect(lector.leer().partes.historial?.error).toMatch(/No hubo respuesta/);
+  });
+
+  it("una respuesta vieja no pisa a una más nueva", async () => {
+    const { viajes, lector } = red();
+    mostrar(lector, "a");
+    await pasar();
+    lector.releer("a", ["historial"]);
+    await pasar();
+    viajes[1].llega(linea("a", "historial", "nuevo"));
+    viajes[0].llega(linea("a", "historial", "viejo"));
+    await viajes[0].falla(new Error("sin red"));
+    expect(lector.leer().partes.historial).toEqual({ valor: "nuevo", error: null });
+  });
+});
+
+describe("al cambiar de paciente", () => {
+  it("nunca queda a la vista nada del anterior, aunque su respuesta llegue tarde", async () => {
+    const { viajes, lector } = red();
+    mostrar(lector, "a");
+    await pasar();
+    viajes[0].llega(linea("a", "fotos"));
+    mostrar(lector, "b");
+    // En el acto, antes de leer nada de «b».
+    expect(lector.leer()).toEqual({ estancia: "b", partes: {} });
+    expect(viajes[0].senal.aborted).toBe(true);
+    viajes[0].llega(linea("a", "historial"));
+    await viajes[0].termina();
+    await pasar(ESPERA_AL_CAMBIAR_MS);
+    // Ni una línea con el internamiento equivocado dentro de la petición buena.
+    viajes[1].llega(linea("a", "historial"));
+    viajes[1].llega(linea("b", "historial"));
+    expect(lector.leer()).toEqual({
+      estancia: "b",
+      partes: { historial: { valor: "historial de b", error: null } },
+    });
+  });
+
+  it("hojear rápido solo lee al primero y al último", async () => {
+    const { viajes, lector } = red();
+    mostrar(lector, "a");
+    await pasar();
+    for (const e of ["b", "c", "d", "e"]) {
+      mostrar(lector, e);
+      await pasar(ESPERA_AL_CAMBIAR_MS - 50);
+    }
+    await pasar(50);
+    expect(viajes.map((v) => v.estancia)).toEqual(["a", "e"]);
+  });
+
+  it("cerrar la ficha cancela y olvida; volver a abrir empieza de nuevo", async () => {
+    const { viajes, lector } = red();
+    mostrar(lector, "a");
+    await pasar();
+    lector.soltar();
+    expect(viajes[0].senal.aborted).toBe(true);
+    expect(lector.leer()).toEqual({ estancia: null, partes: {} });
+    lector.releer("a", ["fotos"]);
+    await pasar();
+    expect(viajes).toHaveLength(1);
+    mostrar(lector, "a");
+    await pasar();
+    expect(viajes).toHaveLength(2);
+  });
+});
+
+describe("leerFichaPorRed", () => {
+  it("entrega cada línea completa aunque la red la parta a media letra", async () => {
+    const bytes = new TextEncoder().encode(
+      [linea("a", "historial", "Día ñ"), linea("a", "fotos")]
+        .map((l) => `${JSON.stringify(l)}\n`)
+        .join(""),
+    );
+    const cuerpo = new ReadableStream({
+      start(c) {
+        for (let i = 0; i < bytes.length; i += 7) c.enqueue(bytes.slice(i, i + 7));
+        c.close();
+      },
+    });
+    const pedir = vi.fn(async () => new Response(cuerpo));
+    vi.stubGlobal("fetch", pedir);
+    const llegaron: LineaDeFicha[] = [];
+    await leerFichaPorRed("a", ["historial", "fotos"], new AbortController().signal, (l) =>
+      llegaron.push(l),
+    );
+    vi.unstubAllGlobals();
+    expect(llegaron).toEqual([linea("a", "historial", "Día ñ"), linea("a", "fotos")]);
+    expect(pedir).toHaveBeenCalledWith(
+      "/api/censo/ficha?estancia=a&partes=historial,fotos",
+      expect.objectContaining({ cache: "no-store" }),
+    );
+  });
+});

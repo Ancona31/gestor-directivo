@@ -317,10 +317,11 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
   const otrosCompletados = (historial?.otros ?? []).filter((r) => r.tipo !== "rx_control");
   // Evolución de fotos (f1, 0660): cada serie con foto es UN renglón en completados y abre su
   // evolución; en la ficha, la vuelta abierta dice cuántas fotos lleva y si falta la de hoy.
-  const { evolucion, recargar: recargarEvolucion } = useEvolucionDeFotos(
-    p.estancia_id,
-    p.pendientes.map((x) => x.id).join(","),
-  );
+  const {
+    evolucion,
+    error: errorEvolucion,
+    recargar: recargarEvolucion,
+  } = useEvolucionDeFotos(p.estancia_id, p.pendientes.map((x) => x.id).join(","));
   const [serieAbierta, setSerieAbierta] = useState<string | null>(null);
   const agruparCompletados = (rs: RenglonHistorial[]) => agruparSeries(rs, evolucion);
   const completadosJuntos = agruparCompletados(otrosCompletados);
@@ -1770,7 +1771,16 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
           <ErrorDeLectura
             que="lo ya hecho de sus pendientes"
             error={errorHistorial}
-            alReintentar={recargarHistorial}
+            alReintentar={() => {
+              recargarHistorial();
+              recargarEvolucion();
+            }}
+          />
+        ) : errorEvolucion && !evolucion ? (
+          <ErrorDeLectura
+            que="la evolución de las fotos"
+            error={errorEvolucion}
+            alReintentar={recargarEvolucion}
           />
         ) : null}
 

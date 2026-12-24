@@ -23,7 +23,6 @@ import {
   modoDeRecorte,
   type TipoPendiente,
   textoAdjunto,
-  type Adjunto,
   type ModalidadEstudio,
 } from "@/lib/dominio/censo";
 import { VisorAdjuntos } from "@/componentes/censo/VisorAdjuntos";
@@ -31,13 +30,12 @@ import { espacioDeAdjuntos, type EspacioDeAdjuntos } from "@/lib/dominio/evoluci
 import { RecorteDocumento } from "@/componentes/fotos/RecorteDocumento";
 import {
   confirmarAdjuntoAccion,
-  leerAdjuntosAccion,
   prepararAdjuntoAccion,
   type DatosAdjunto,
 } from "./acciones-adjuntos";
 import { usePiso } from "./contexto";
 import { useVersionEnVivo } from "./EnVivo";
-import { sinRespuesta } from "./HistorialPendientes";
+import { useParteDeFicha } from "./LecturaDeFicha";
 import { fechaCorta } from "./piezas";
 import { subirConProgreso, SubidaInterrumpida } from "./subida";
 
@@ -114,39 +112,14 @@ export function SeccionAdjuntos({ p }: { p: PacienteDelCenso }) {
   const piso = usePiso();
   // En vivo (l1): la lista se vuelve a leer cuando alguien del servicio cambia algo de ESTE paciente.
   const vivo = useVersionEnVivo(p.estancia_id);
-  const [adjuntos, setAdjuntos] = useState<Adjunto[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  // versionFotos: una foto de pendiente recién guardada también aparece aquí.
+  const {
+    valor: adjuntos,
+    error,
+    recargar,
+  } = useParteDeFicha(p.estancia_id, "adjuntos", `${piso.versionFotos}|${vivo}`);
   const [modal, setModal] = useState<"estudio" | "documento" | null>(null);
   const [visor, setVisor] = useState<string | null>(null);
-
-  // Sin red la acción rechaza: se dice en la lista con «Reintentar» (antes, vacía sin aviso).
-  const leer = useCallback(
-    () =>
-      leerAdjuntosAccion(p.estancia_id).catch(
-        (e: unknown) => ({ ok: false, error: sinRespuesta(e) }) as const,
-      ),
-    [p.estancia_id],
-  );
-  const cargar = useCallback(async () => {
-    const r = await leer();
-    if (r.ok) {
-      setAdjuntos(r.valor);
-      setError(null);
-    } else setError(r.error);
-  }, [leer]);
-
-  useEffect(() => {
-    let vigente = true;
-    void leer().then((r) => {
-      if (!vigente) return;
-      if (r.ok) setAdjuntos(r.valor);
-      else setError(r.error);
-    });
-    return () => {
-      vigente = false;
-    };
-    // versionFotos: una foto de pendiente recién guardada también aparece aquí.
-  }, [leer, piso.versionFotos, vivo]);
 
   const vivos = (adjuntos ?? []).filter((a) => !a.anulado_en);
   const bytes = vivos.reduce((s, a) => s + a.bytes, 0);
@@ -169,7 +142,7 @@ export function SeccionAdjuntos({ p }: { p: PacienteDelCenso }) {
           <FilaLista
             titulo={<span className="text-texto-secundario">{error}</span>}
             accesorio={
-              <Boton variante="tintado" tamano="compacto" onClick={() => void cargar()}>
+              <Boton variante="tintado" tamano="compacto" onClick={recargar}>
                 Reintentar
               </Boton>
             }
@@ -230,13 +203,13 @@ export function SeccionAdjuntos({ p }: { p: PacienteDelCenso }) {
         alCerrar={() => setModal(null)}
         estanciaId={p.estancia_id}
         nombrePaciente={p.paciente.nombre}
-        alSubir={() => void cargar()}
+        alSubir={recargar}
       />
       <SubirDocumento
         abierto={modal === "documento"}
         alCerrar={() => setModal(null)}
         p={p}
-        alSubir={() => void cargar()}
+        alSubir={recargar}
       />
       <VisorAdjuntos
         adjuntos={vivos}
@@ -245,7 +218,7 @@ export function SeccionAdjuntos({ p }: { p: PacienteDelCenso }) {
         alCambiar={setVisor}
         esJefe={piso.esJefe}
         alAnular={(a) => {
-          void cargar();
+          recargar();
           piso.avisar({
             titulo: "Adjunto anulado",
             mensaje: textoAdjunto(a),

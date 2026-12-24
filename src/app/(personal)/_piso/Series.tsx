@@ -46,13 +46,10 @@ import {
 } from "@/lib/dominio/pendientes-recurrentes";
 import { suscribirEnVivo } from "@/lib/en-vivo/conexion";
 import { crearRafaga } from "@/lib/en-vivo/rafaga";
-import {
-  cambiarSerieAccion,
-  crearSerieAccion,
-  seriesDeEstanciaAccion,
-  seriesDelPisoAccion,
-} from "./acciones-series";
+import { cambiarSerieAccion, crearSerieAccion, seriesDelPisoAccion } from "./acciones-series";
 import { usePiso } from "./contexto";
+import { ErrorDeLectura } from "./HistorialPendientes";
+import { useParteDeFicha } from "./LecturaDeFicha";
 import {
   GrupoAjustes,
   ListaDeOpciones,
@@ -64,7 +61,7 @@ import {
 } from "./AjustesDelPendiente";
 import { fechaCorta, hora } from "./formato";
 import { transporteDeSiempre } from "./useEnVivo";
-import { fallaDeAccion, fallaDeAccionCallada, guardarAccion } from "@/lib/navegacion/acciones";
+import { fallaDeAccionCallada, guardarAccion } from "@/lib/navegacion/acciones";
 
 // ── Pedir: «Se repite» ──────────────────────────────────────────────────────────
 
@@ -464,21 +461,11 @@ export function SeccionSeries({
   /** Abre la evolución de fotos de la serie (f1): el mismo visor que en completados. */
   alVerEvolucion?: (serieId: string) => void;
 }) {
-  const [series, setSeries] = useState<ResumenSerie[] | null>(null);
-  const [vuelta, setVuelta] = useState(0);
+  const { valor: series, error, recargar } = useParteDeFicha(estanciaId, "series", version);
   const [cambio, setCambio] = useState<ResumenSerie | null>(null);
   const [verTerminadas, setVerTerminadas] = useState(false);
-  useEffect(() => {
-    let vigente = true;
-    void seriesDeEstanciaAccion(estanciaId)
-      .catch(fallaDeAccion)
-      .then((l) => {
-        if (vigente && l) setSeries(l);
-      });
-    return () => {
-      vigente = false;
-    };
-  }, [estanciaId, version, vuelta]);
+  if (error && !series)
+    return <ErrorDeLectura que="lo que se repite" error={error} alReintentar={recargar} />;
   if (!series || series.length === 0) return null;
   const vivas = series.filter((s) => s.estado !== "terminada");
   const terminadas = series.filter((s) => s.estado === "terminada");
@@ -596,7 +583,7 @@ export function SeccionSeries({
         alCerrar={() => setCambio(null)}
         alCambiar={() => {
           setCambio(null);
-          setVuelta((x) => x + 1);
+          recargar();
         }}
       />
     </>

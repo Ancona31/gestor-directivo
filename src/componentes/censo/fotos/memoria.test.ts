@@ -1,12 +1,15 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { FallaDeLectura } from "@/lib/navegacion/leer-api";
 import { crearMemoria } from "./memoria";
 
 function armar(tope?: number) {
   const bajar = vi.fn(async (id: string) => new Blob([id.padEnd(10, ".")]));
   const registrar = vi.fn(async () => true);
-  return { bajar, registrar, m: crearMemoria({ bajar, registrar, tope }) };
+  const bajarDe = vi.fn(async (url: string) => new Blob([url]));
+  return { bajar, bajarDe, registrar, m: crearMemoria({ bajar, bajarDe, registrar, tope }) };
 }
+
+afterEach(() => void vi.useRealTimers());
 
 describe("lo abierto en la ficha", () => {
   it("volver a abrir no baja de nuevo, pero sí registra su lectura", async () => {
@@ -53,6 +56,18 @@ describe("lo abierto en la ficha", () => {
     await enCamino;
     await m.blob("a");
     expect(bajar).toHaveBeenCalledTimes(2);
+  });
+
+  it("usa la dirección que llegó firmada con la ficha, una vez y mientras vale", async () => {
+    vi.useFakeTimers();
+    const { bajar, bajarDe, registrar, m } = armar();
+    m.sembrar({ a: { url: "u-a" }, b: { url: "u-b" } });
+    await m.blob("a");
+    expect(bajarDe.mock.calls).toEqual([["u-a"]]);
+    expect(registrar).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(55_000);
+    await m.blob("b");
+    expect(bajar.mock.calls).toEqual([["b"]]);
   });
 
   it("una descarga fallida se puede reintentar", async () => {

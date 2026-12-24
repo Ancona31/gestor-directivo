@@ -16,29 +16,46 @@ export const BYTES_EN_MEMORIA = 48 * 1024 * 1024;
 export interface MemoriaDeFotos {
   /** El archivo: de memoria si ya se abrió (registrando su lectura) o bajado de su dirección. */
   blob: (archivoId: string) => Promise<Blob>;
+  /** Direcciones que llegaron firmadas con la ficha (su lectura ya se registró): sirven una vez. */
+  sembrar: (direcciones: Record<string, { url: string }>) => void;
   soltar: () => void;
 }
 
+/** Una dirección firmada vale 60 s; pasados estos, se pide otra. */
+const VIGENCIA_MS = 50_000;
+
 export function crearMemoria({
   bajar,
+  bajarDe,
   registrar,
   tope = BYTES_EN_MEMORIA,
 }: {
   bajar: (archivoId: string) => Promise<Blob>;
+  bajarDe: (url: string) => Promise<Blob>;
   /** Deja la lectura en la bitácora; false si la sesión ya no puede ver el archivo. */
   registrar: (archivoId: string) => Promise<boolean>;
   tope?: number;
 }): MemoriaDeFotos {
   // En orden de uso: el primero es el que lleva más tiempo sin abrirse.
   const guardados = new Map<string, { descarga: Promise<Blob>; bytes: number }>();
-  const soltar = () => guardados.clear();
+  const sembradas = new Map<string, { url: string; hasta: number }>();
+  const soltar = () => {
+    guardados.clear();
+    sembradas.clear();
+  };
   const siVencio = (e: unknown): never => {
     if (e instanceof FallaDeLectura && e.sesionVencida) soltar();
     throw e;
   };
 
+  function descargar(id: string) {
+    const lista = sembradas.get(id);
+    sembradas.delete(id);
+    return lista && Date.now() < lista.hasta ? bajarDe(lista.url) : bajar(id);
+  }
+
   function guardar(id: string) {
-    const entrada = { descarga: bajar(id), bytes: 0 };
+    const entrada = { descarga: descargar(id), bytes: 0 };
     guardados.set(id, entrada);
     const sigue = () => guardados.get(id) === entrada;
     entrada.descarga.then(
@@ -69,6 +86,11 @@ export function crearMemoria({
       if (puede) return blob;
       guardados.delete(id);
       throw new FallaDeLectura("Este archivo ya no está disponible.");
+    },
+    sembrar(direcciones) {
+      const hasta = Date.now() + VIGENCIA_MS;
+      for (const [id, { url }] of Object.entries(direcciones))
+        if (!guardados.has(id)) sembradas.set(id, { url, hasta });
     },
     soltar,
   };
