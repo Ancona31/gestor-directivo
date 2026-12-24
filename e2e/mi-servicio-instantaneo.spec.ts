@@ -284,15 +284,24 @@ for (const p of PANTALLAS) {
   }) => {
     const { e, r, otro } = await preparar(page, { enVivo: true });
     void r;
-    const siguiente = p.nombre === "teléfono" ? "Semana siguiente" : "Semana siguiente";
+    const siguiente = "Semana siguiente";
     const anterior = "Semana anterior";
     const ir = (n: string) => page.getByRole("button", { name: n, exact: true }).click();
-    // Trabaja en la que sigue: se guarda en memoria, luego otro la cambia.
+    /** Las vecinas ya llegaron a la memoria (y traen a Pedro). */
+    const enMemoria = (con: RegExp) =>
+      page.waitForResponse(
+        async (x) =>
+          x.url().includes("/api/quirofano/mi-servicio/vecinas") &&
+          con.test(await x.text().catch(() => "")),
+        { timeout: 30_000 },
+      );
+    // La que sigue se guarda en memoria; luego otro la cambia.
     await page.waitForTimeout(5_000);
     const k = clave(e.sala1, e.dia(8), "vespertino", 1);
-    await otro(e.cx.pedro, k);
     // El aviso llega y tira lo que estaba en memoria; se vuelve a adelantar.
-    await page.waitForTimeout(6_000);
+    const conPedro = enMemoria(/Pedro Ek/);
+    await otro(e.cx.pedro, k);
+    await conPedro;
     let detenidas = 0;
     let libre!: () => void;
     const espera = new Promise<void>((x) => (libre = x));
@@ -309,7 +318,25 @@ for (const p of PANTALLAS) {
     await expect(page.locator("[data-ms-de-memoria]")).toHaveCount(0, T);
     expect(detenidas).toBeGreaterThan(0);
     await expect(enTurno(page, k, "Pedro")).toBeVisible();
+    const otraVez = enMemoria(/Pedro Ek|"igual":true/);
     await ir(anterior);
     await expect(chip(page, e.prog.rosa)).toBeVisible(T);
+    // Sin red no se queda lo de memoria como si fuera lo de hoy.
+    await expect(page.locator("[data-ms-de-memoria]")).toHaveCount(0, T);
+    await otraVez;
+    let soltar!: () => void;
+    const otraEspera = new Promise<void>((x) => (soltar = x));
+    await page.route(/\/quirofano(\?|$)/, async (ruta) => {
+      await otraEspera;
+      await ruta.abort();
+    });
+    await ir(siguiente);
+    await expect(enTurno(page, k, "Pedro")).toBeVisible(YA);
+    await expect(page.locator("[data-ms-de-memoria]")).toBeVisible();
+    if (process.env.FOTO) await page.screenshot({ path: `${process.env.FOTO}/${p.nombre}.png` });
+    soltar();
+    await expect(page.getByText("No se pudo abrir esa semana.")).toBeVisible(T);
+    await expect(page.locator("[data-ms-de-memoria]")).toHaveCount(0);
+    await expect(deTexto(page, "Pedro")).toHaveCount(0);
   });
 }

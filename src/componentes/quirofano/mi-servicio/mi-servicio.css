@@ -1345,3 +1345,28 @@ button.ms-qi:active {
     min-height: 44px;
   }
 }
+
+/* ── una semana de memoria mientras se vuelve a leer: se ve, pero no se toca ── */
+[data-ms-leyendo] [data-ms-turno] {
+  pointer-events: none;
+}
+.ms-de-memoria {
+  position: fixed;
+  z-index: 30;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 96px);
+  left: 50%;
+  translate: -50% 0;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--color-texto);
+  color: var(--color-superficie);
+  font-size: 13px;
+  font-weight: 600;
+  pointer-events: none;
+}
+/* En el teléfono, encima del pie y de la barra. */
+@media (max-width: 767px) {
+  .ms-de-memoria {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 184px);
+  }
+}

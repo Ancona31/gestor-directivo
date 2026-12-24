@@ -161,6 +161,7 @@ import {
   type PestanaCola,
   type VistaTel,
 } from "./logica";
+import { DeMemoriaMs } from "../DeMemoriaMs";
 import { useDatosMs, useMesMs } from "./useDatosMs";
 import { reacomodar } from "@/lib/dominio/quirofano/mi-servicio/cola";
 import { PendientesMs } from "../PendientesMs";
@@ -305,13 +306,15 @@ export function MiServicioTelefono({
     correr: enFila,
     claveDe,
     soltarClave,
-    guardando,
+    guardando: hayGuardando,
   } = useAdelantos({
     lectura: datos.lectura,
     cola: datos.cola,
     releer: datos.recargar,
     alFallarCola: fallo,
   });
+  /** Nada se imprime ni se deshace sobre lo que aún no es firme. */
+  const guardando = hayGuardando || datos.deMemoria;
   const hoy = lectura?.hoy ?? carga.hoy;
 
   const [vista, setVistaCruda] = useState<VistaTel>(() => vistaDeLaDireccion(modo, carga));
@@ -1688,6 +1691,7 @@ export function MiServicioTelefono({
         data-ms-vista={vistaReal}
         aria-label="Mi servicio"
         aria-busy={datos.cargando || ocupado || undefined}
+        data-ms-leyendo={datos.deMemoria ? "" : undefined}
         style={estiloRaiz}
       >
         {telefono ? (
@@ -1740,6 +1744,7 @@ export function MiServicioTelefono({
             {cuerpoVista}
           </div>
         )}
+        {datos.deMemoria ? <DeMemoriaMs /> : null}
         <CapaArrastre ref={copia} titulo={levantada?.titulo ?? ""} sub={levantada?.sub ?? ""} />
       </section>
 

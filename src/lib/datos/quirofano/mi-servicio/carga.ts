@@ -172,6 +172,30 @@ export async function leerPeriodoMs(
   return semana && { semana, ...con };
 }
 
+export interface VecinasMs {
+  /** El lunes de la semana de en medio (la que se ve). */
+  lunes: string;
+  huella: string;
+  semanas: SemanaMs[];
+}
+
+/**
+ * La semana anterior y la siguiente a la de ese lunes, juntas, para adelantarlas. Su huella, ANTES que
+ * los datos; si es la misma que ya se tiene, no se leen otra vez. null: no se pudo leer.
+ */
+export async function leerVecinasMs(
+  cliente: ClienteSupabase,
+  d: { lunes: string; huella?: string | null },
+): Promise<VecinasMs | { igual: true } | null> {
+  if (!esFecha(d?.lunes) || lunesDe(d.lunes) !== d.lunes) return null;
+  const [antes, despues] = [sumarDias(d.lunes, -7), sumarDias(d.lunes, 7)];
+  const huella = await leerHuella(cliente, { desde: antes, hasta: sumarDias(despues, 6) });
+  if (!huella) return null;
+  if (huella === d.huella) return { igual: true };
+  const [a, b] = await Promise.all([leerSemana(cliente, antes), leerSemana(cliente, despues)]);
+  return a && b && { lunes: d.lunes, huella, semanas: [a, b] };
+}
+
 /** Lo que cambia al guardar algo en el tablero, además de la semana y el mes. */
 export type ReleidoMs = PeriodoMs & { semana: SemanaMs; cola: ColaMs; avisos: AvisosMs };
 

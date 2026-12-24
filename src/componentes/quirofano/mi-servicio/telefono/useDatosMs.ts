@@ -26,6 +26,7 @@ import {
   leerMiServicioSemanaAccion,
   releerMiServicioAccion,
 } from "@/lib/servidor/quirofano/mi-servicio/acciones";
+import { useVecinas } from "../useVecinas";
 
 function transporteDeSiempre(): TransporteQuirofano {
   return process.env.NEXT_PUBLIC_EN_VIVO === "sondeo"
@@ -53,6 +54,11 @@ export function useDatosMs(carga: CargaMiServicio, yo: string | null = null) {
   const [error, setError] = useState<string | null>(null);
   const [cargando, iniciar] = useTransition();
   const pedida = useRef(lunes);
+  /** La semana que se pidió y aún no llega; `memoria`, la adelantada, para verla mientras. */
+  const [enCamino, setEnCamino] = useState<{
+    lunes: string;
+    memoria: LecturaMiServicio | null;
+  } | null>(null);
   /** Cuántas veces se volvió a leer porque algo cambió (pasar de semana no cuenta). */
   const [vueltas, setVueltas] = useState(0);
   const programa = !!inicial?.puedeProgramar;
@@ -71,7 +77,12 @@ export function useDatosMs(carga: CargaMiServicio, yo: string | null = null) {
 
   const deLaCarga = inicial && inicial.lunes === lunes ? inicial : null;
   const deLaLectura = propia && propia.lunes === lunes ? propia : null;
-  const lectura = masNueva(deLaCarga, deLaLectura) ?? propia ?? inicial;
+  const pedidaYa = enCamino?.lunes === lunes ? enCamino : null;
+  const suya = masNueva(masNueva(deLaCarga, deLaLectura), pedidaYa?.memoria ?? null);
+  const lectura = suya ?? propia ?? inicial;
+  /** Se ve la semana pedida como estaba antes: falta volver a leerla. */
+  const deMemoria = !!pedidaYa && !!suya;
+  const tomarVecina = useVecinas(pedidaYa ? null : lunes, `${lectura?.generadoEn}`);
   const cola = colaPropia ?? carga.cola;
 
   // La carga del servidor trae su huella, con el rango de su vista.
@@ -84,20 +95,25 @@ export function useDatosMs(carga: CargaMiServicio, yo: string | null = null) {
     alDiaRef.current?.pintadaNueva();
   }, [carga]);
 
-  const leerSemana = useCallback((l: string) => {
-    pedida.current = l;
-    // Solo se lee la semana: la cola y los pendientes siguen siendo de antes.
-    leida.current = null;
-    setLunes(l);
-    iniciar(async () => {
-      const r = await leerMiServicioSemanaAccion({ lunes: l }).catch(fallaDeAccionCallada);
-      if (pedida.current !== l) return;
-      if (r) {
-        setPropia(r);
-        setError(null);
-      } else setError("No se pudo abrir esa semana.");
-    });
-  }, []);
+  const leerSemana = useCallback(
+    (l: string) => {
+      pedida.current = l;
+      // Solo se lee la semana: la cola y los pendientes siguen siendo de antes.
+      leida.current = null;
+      setLunes(l);
+      setEnCamino({ lunes: l, memoria: tomarVecina(l)?.lectura ?? null });
+      iniciar(async () => {
+        const r = await leerMiServicioSemanaAccion({ lunes: l }).catch(fallaDeAccionCallada);
+        if (pedida.current !== l) return;
+        setEnCamino(null);
+        if (r) {
+          setPropia(r);
+          setError(null);
+        } else setError("No se pudo abrir esa semana.");
+      });
+    },
+    [tomarVecina],
+  );
 
   /** Ir a la semana de ese lunes (si ya es la que se ve, nada). */
   const irASemana = useCallback(
@@ -173,7 +189,7 @@ export function useDatosMs(carga: CargaMiServicio, yo: string | null = null) {
   const avisos: AvisosMs = avisosPropios ?? carga;
   /** Cambia solo cuando pudo cambiar algo guardado: lo que se lee aparte (el Mes) se vuelve a leer. */
   const version = `${vueltas}|${inicial?.generadoEn ?? ""}`;
-  return { lectura, cola, avisos, lunes, irASemana, recargar, cargando, error, version };
+  return { lectura, deMemoria, cola, avisos, lunes, irASemana, recargar, cargando, error, version };
 }
 
 /** El mes (plegable y teléfono), leído al abrir la vista y tras cada cambio. */

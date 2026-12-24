@@ -94,6 +94,7 @@ import {
 } from "./conComprobacion";
 import { PendientesMs } from "./PendientesMs";
 import { useAdelantos } from "./useAdelantos";
+import { DeMemoriaMs } from "./DeMemoriaMs";
 import { useCargaMs, type VigiladoMs } from "./useCargaMs";
 import {
   ContextoMs,
@@ -228,7 +229,7 @@ function MiServicioEscritorio({
     (texto: string, deshacer = false) => setAviso((a) => ({ texto, n: (a?.n ?? 0) + 1, deshacer })),
     [],
   );
-  const { carga, vigilado, camino, ir, releer } = useCargaMs(deLaPagina, avisar);
+  const { carga, vigilado, camino, deMemoria, ir, releer } = useCargaMs(deLaPagina, avisar);
   const { hoy, zona, vista, dia } = carga;
   const avisarFijo = (texto: string, revisar?: () => void) =>
     setAviso((a) => ({ texto, n: (a?.n ?? 0) + 1, deshacer: false, fijo: true, revisar }));
@@ -931,6 +932,7 @@ function MiServicioEscritorio({
   const [leyenda, setLeyenda] = useState(false);
   const imprimir = (boton: HTMLButtonElement | null) => {
     if (guardando) avisar("Se está guardando un cambio. Imprime en un momento.");
+    else if (deMemoria) avisar("Se está actualizando. Imprime en un momento.");
     else boton?.click();
   };
 
@@ -948,7 +950,7 @@ function MiServicioEscritorio({
     hoja,
     pilaDeshacer: pila,
     ocupado,
-    guardando,
+    guardando: guardando || deMemoria,
     destinos: arrastre?.destinos ?? destinosTomada?.espacio ?? null,
     destinosCompleto: arrastre?.completo ?? destinosTomada?.completo ?? null,
     arrastrando: arrastreMs.activo,
@@ -1194,7 +1196,8 @@ function MiServicioEscritorio({
               data-ms-lienzo=""
               data-ms-desplaza=""
               data-vista={vistaYa}
-              aria-busy={!!camino || undefined}
+              aria-busy={(!!camino && !deMemoria) || undefined}
+              data-ms-leyendo={deMemoria ? "" : undefined}
               onScroll={mostrarBarra}
               onPointerMove={barraAlAcercarse}
             >
@@ -1222,6 +1225,7 @@ function MiServicioEscritorio({
           />
         </span>
         {hojaAbierta}
+        {deMemoria ? <DeMemoriaMs /> : null}
         {enVivo?.(vigilado)}
         {leyenda ? <Leyenda alCerrar={() => setLeyenda(false)} /> : null}
         <Alerta
