@@ -37,7 +37,7 @@ Las que hoy existen se cambian por una nueva cuando entregan su relevo (pasos en
 | 2026-12-24-6 · Estado y relevo de Rendimiento | Rendimiento | 24-dic-2026 | Entregado y revisado (PR 221); faltan las pruebas automáticas | Pruebas |
 | 2026-12-24-7 · Guardar en el repositorio los guiones de medición | Rendimiento | 24-dic-2026 | Mandado | Rendimiento |
 | Pruebas automáticas más cortas para cambios de puro texto (PR 220). Rendimiento dice que Ángel se lo encargó directo | Rendimiento | 24-dic-2026 | Revisado; faltan sus pruebas | Pruebas |
-| Aclarar el trabajo sin subir de las sesiones anteriores de Quirófano y Material, antes de archivarlas | PM | 24-dic-2026 | Material: dice que no hay nada pendiente; una rama (`material-excel`) la comparó por archivos, no línea por línea. Quirófano: falta su respuesta | Quirófano anterior |
+| Aclarar el trabajo sin subir de las sesiones anteriores de Quirófano y Material, antes de archivarlas | PM | 24-dic-2026 | Material: dice que no hay nada pendiente; una rama (`material-excel`) la comparó por archivos, no línea por línea. Quirófano: nada que se pierda; falta saber si la rama `qx-ajustes-autorizados` (11-dic, unos 60 commits) entró por otro camino | Quirófano |
 
 ## Esperando a Ángel
 
