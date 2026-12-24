@@ -14,7 +14,7 @@ import {
   Modal,
   prefiereMenosMovimiento,
 } from "@/componentes/ui";
-import { comprimirEstudio, comprimirFoto } from "@/lib/archivos/comprimir";
+import { comprimirEstudio, prepararTaller } from "@/lib/archivos/comprimir";
 import { BYTES_MAXIMOS_DOCUMENTO, OBJETIVO_ESTUDIO } from "@/lib/archivos/reglas";
 import type { PacienteDelCenso } from "@/lib/datos/censo";
 import {
@@ -28,6 +28,7 @@ import {
 } from "@/lib/dominio/censo";
 import { VisorAdjuntos } from "@/componentes/censo/VisorAdjuntos";
 import { espacioDeAdjuntos, type EspacioDeAdjuntos } from "@/lib/dominio/evolucion-fotos";
+import { FotoLocal } from "@/componentes/fotos/FotoLocal";
 import { RecorteDocumento } from "@/componentes/fotos/RecorteDocumento";
 import {
   confirmarAdjuntoAccion,
@@ -509,11 +510,15 @@ export function SubirEstudio({
   pendiente?: { id: string; tipo: TipoPendiente } | null;
 }) {
   const piso = usePiso();
-  const [foto, setFoto] = useState<{ blob: Blob; url: string; recortada: boolean } | null>(null);
+  // `imagen` se ve desde que se elige; `lista` es la que se guarda, comprimida por detrás.
+  const [foto, setFoto] = useState<{ imagen: Blob; lista: Blob | null; recortada: boolean } | null>(
+    null,
+  );
+  // Cuál es la foto vigente: lo que se comprimía para otra ya no cuenta.
+  const vigente = useRef(0);
   // La foto tal como se tomó: de ella parte siempre "Recortar".
   const [original, setOriginal] = useState<File | null>(null);
   const [recortar, setRecortar] = useState<File | null>(null);
-  const [comprimiendo, setComprimiendo] = useState(false);
   const [problema, setProblema] = useState<string | null>(null);
   const [modalidad, setModalidad] = useState<ModalidadEstudio>("rx");
   const [descripcion, setDescripcion] = useState(() =>
@@ -523,10 +528,8 @@ export function SubirEstudio({
   const [ocupado, iniciar] = useTransition();
 
   const limpiar = useCallback(() => {
-    setFoto((f) => {
-      if (f) URL.revokeObjectURL(f.url);
-      return null;
-    });
+    vigente.current += 1;
+    setFoto(null);
     setOriginal(null);
     setProblema(null);
     setDescripcion(pendiente ? ETIQUETA_PENDIENTE[pendiente.tipo] : "");
@@ -534,28 +537,29 @@ export function SubirEstudio({
     subida.reiniciar();
   }, [subida, pendiente]);
 
-  /** Comprime y muestra (la foto completa o el recorte enderezado). */
-  const comprimir = useCallback(
-    async (imagen: Blob, recortada: boolean) => {
-      setRecortar(null);
-      setComprimiendo(true);
+  /** Pone la foto a la vista y la comprime por detrás. */
+  const mostrar = useCallback(
+    async (imagen: Blob) => {
+      const esta = (vigente.current += 1);
+      subida.reiniciar();
+      setFoto({ imagen, lista: null, recortada: false });
       try {
-        const blob = await comprimirEstudio(imagen);
-        subida.reiniciar();
-        setFoto((f) => {
-          if (f) URL.revokeObjectURL(f.url);
-          return { blob, url: URL.createObjectURL(blob), recortada };
-        });
+        const lista = await comprimirEstudio(imagen);
+        if (vigente.current === esta) setFoto({ imagen: lista, lista, recortada: false });
       } catch {
+        if (vigente.current !== esta) return;
+        setFoto(null);
         setProblema(
           "La foto pesa demasiado aun comprimida (más de 3 MB). Tómala de nuevo, más cerca y con menos fondo.",
         );
-      } finally {
-        setComprimiendo(false);
       }
     },
     [subida],
   );
+
+  useEffect(() => {
+    if (abierto) prepararTaller();
+  }, [abierto]);
 
   const elegir = useCallback(
     async ([archivo]: File[]) => {
@@ -569,32 +573,33 @@ export function SubirEstudio({
         return;
       }
       setOriginal(archivo);
-      await comprimir(archivo, false);
+      await mostrar(archivo);
     },
-    [comprimir],
+    [mostrar],
   );
 
   // La foto que ya llegó tomada (lugar fijo o aviso de "Resuelto").
   useEffect(() => {
     if (!archivoInicial) return;
-    let vigente = true;
+    let montada = true;
     void Promise.resolve().then(() => {
-      if (vigente) void elegir([archivoInicial]);
+      if (montada) void elegir([archivoInicial]);
     });
     return () => {
-      vigente = false;
+      montada = false;
     };
     // Solo al llegar otra foto.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [archivoInicial]);
 
   function guardar() {
-    if (!foto) return;
+    const lista = foto?.lista;
+    if (!lista) return;
     iniciar(async () => {
-      const ok = await subida.subir(foto.blob, {
+      const ok = await subida.subir(lista, {
         tipo: "estudio",
         mime: "image/jpeg",
-        bytes: foto.blob.size,
+        bytes: lista.size,
         modalidad,
         descripcion: descripcion.trim() || undefined,
         pendienteId: pendiente?.id,
@@ -631,7 +636,7 @@ export function SubirEstudio({
         acciones={
           foto ? (
             <>
-              <Boton onClick={guardar} cargando={ocupado || subiendo} disabled={comprimiendo}>
+              <Boton onClick={guardar} cargando={ocupado || subiendo} disabled={!foto.lista}>
                 Guardar estudio
               </Boton>
               <Boton variante="gris" onClick={limpiar} disabled={subiendo}>
@@ -647,21 +652,18 @@ export function SubirEstudio({
               {problema}
             </Aviso>
           ) : null}
-          {comprimiendo ? (
-            <Esqueleto forma="bloque" className="h-48 w-full" etiqueta="Preparando la foto" />
-          ) : foto ? (
+          {foto ? (
             <>
               <figure className="flex flex-col gap-1.5">
-                {/* eslint-disable-next-line @next/next/no-img-element -- vista previa local (blob:) */}
-                <img
-                  src={foto.url}
+                <FotoLocal
+                  foto={foto.imagen}
                   alt="Vista previa del estudio"
                   className="max-h-[45dvh] w-full rounded-[0.875rem] bg-black object-contain"
                 />
                 <figcaption className="flex items-center gap-2 px-1 text-pie text-texto-secundario">
                   <span className="flex-1">
                     {foto.recortada ? "Recortada. " : "Foto completa. "}¿Se lee bien?{" "}
-                    {Math.round(foto.blob.size / 1024)} KB
+                    {foto.lista ? `${Math.round(foto.lista.size / 1024)} KB` : "Preparando…"}
                   </span>
                   {original ? (
                     <Boton
@@ -710,7 +712,13 @@ export function SubirEstudio({
         // Estudio de imagen (Rx, TAC, RM): abre en el marco recto (Ángel, 18 dic).
         modoInicial={modoDeRecorte("estudio")}
         ladoSalida={OBJETIVO_ESTUDIO.ladoMaximo}
-        alUsar={(b) => void comprimir(b, true)}
+        salida="estudio"
+        alUsar={(lista) => {
+          vigente.current += 1;
+          subida.reiniciar();
+          setRecortar(null);
+          setFoto({ imagen: lista, lista, recortada: true });
+        }}
         alCancelar={() => setRecortar(null)}
       />
     </>
@@ -721,7 +729,6 @@ export function SubirEstudio({
 interface Pagina {
   id: string;
   blob: Blob;
-  url: string;
 }
 
 function SubirDocumento({
@@ -739,7 +746,6 @@ function SubirDocumento({
   const [paginas, setPaginas] = useState<Pagina[]>([]);
   const [pdf, setPdf] = useState<File | null>(null);
   const [titulo, setTitulo] = useState("");
-  const [preparando, setPreparando] = useState(false);
   const [problema, setProblema] = useState<string | null>(null);
   // Fotos por recortar: cada página pasa por el recorte al tomarla (en orden).
   const [cola, setCola] = useState<File[]>([]);
@@ -749,10 +755,7 @@ function SubirDocumento({
   const entradaPdf = useRef<HTMLInputElement>(null);
 
   const limpiar = useCallback(() => {
-    setPaginas((ps) => {
-      for (const x of ps) URL.revokeObjectURL(x.url);
-      return [];
-    });
+    setPaginas([]);
     setPdf(null);
     setTitulo("");
     setProblema(null);
@@ -773,23 +776,17 @@ function SubirDocumento({
     setCola((c) => [...c, ...caben]);
   }
 
-  /** "Usar así" en el recorte de la página: se comprime y se agrega; sigue la siguiente foto. */
-  async function agregarPagina(recortada: Blob) {
+  /** "Usar así" en el recorte de la página: se agrega, ya comprimida; sigue la siguiente foto. */
+  function agregarPagina(blob: Blob) {
     setCola((c) => c.slice(1));
-    setPreparando(true);
-    try {
-      const blob = await comprimirFoto(recortada, { ladoMaximo: 1600, calidad: 0.72 });
-      armado.current = null;
-      subida.reiniciar();
-      setPaginas((ps) =>
-        [...ps, { id: crypto.randomUUID(), blob, url: URL.createObjectURL(blob) }].slice(0, 50),
-      );
-    } catch {
-      setProblema("No se pudo preparar la página. Vuelve a tomarla.");
-    } finally {
-      setPreparando(false);
-    }
+    armado.current = null;
+    subida.reiniciar();
+    setPaginas((ps) => [...ps, { id: crypto.randomUUID(), blob }].slice(0, 50));
   }
+
+  useEffect(() => {
+    if (abierto) prepararTaller();
+  }, [abierto]);
 
   function mover(i: number, d: -1 | 1) {
     armado.current = null;
@@ -805,11 +802,7 @@ function SubirDocumento({
   function quitar(id: string) {
     armado.current = null;
     subida.reiniciar();
-    setPaginas((ps) => {
-      const x = ps.find((q) => q.id === id);
-      if (x) URL.revokeObjectURL(x.url);
-      return ps.filter((q) => q.id !== id);
-    });
+    setPaginas((ps) => ps.filter((q) => q.id !== id));
   }
 
   /** El PDF que se sube: el elegido o el armado con las fotos (en el navegador). */
@@ -891,7 +884,7 @@ function SubirDocumento({
         acciones={
           hay ? (
             <>
-              <Boton onClick={guardar} cargando={ocupado || subiendo} disabled={preparando}>
+              <Boton onClick={guardar} cargando={ocupado || subiendo}>
                 Guardar documento
               </Boton>
               <Boton variante="gris" onClick={limpiar} disabled={subiendo}>
@@ -946,9 +939,8 @@ function SubirDocumento({
                   key={x.id}
                   className="esquina-continua flex items-center gap-3 rounded-[0.875rem] bg-superficie p-2"
                 >
-                  {/* eslint-disable-next-line @next/next/no-img-element -- miniatura local (blob:) */}
-                  <img
-                    src={x.url}
+                  <FotoLocal
+                    foto={x.blob}
                     alt=""
                     className="h-16 w-12 rounded-[6px] bg-relleno object-cover"
                   />
@@ -973,9 +965,6 @@ function SubirDocumento({
                 </li>
               ))}
             </ol>
-          ) : null}
-          {preparando ? (
-            <Esqueleto forma="bloque" className="h-16 w-full" etiqueta="Preparando la foto" />
           ) : null}
           {!pdf ? (
             <ElegirFoto
@@ -1020,10 +1009,11 @@ function SubirDocumento({
       </Modal>
       <RecorteDocumento
         foto={cola[0] ?? null}
-        titulo={`Recortar la página ${paginas.length + (preparando ? 1 : 0) + 1}`}
+        titulo={`Recortar la página ${paginas.length + 1}`}
         modoInicial={modoDeRecorte("documento")}
         ladoSalida={1600}
-        alUsar={(b) => void agregarPagina(b)}
+        salida={{ calidad: 0.72 }}
+        alUsar={agregarPagina}
         alCancelar={() => setCola([])}
       />
     </>
