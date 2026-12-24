@@ -41,15 +41,21 @@ export function bytesMaximosAdjunto(tipo: "estudio" | "documento"): number {
   return tipo === "estudio" ? BYTES_MAXIMOS_ESTUDIO : BYTES_MAXIMOS_DOCUMENTO;
 }
 
+/** Con qué lado y calidad se comprime en cada intento. */
+export interface IntentoDeCompresion {
+  ladoMaximo: number;
+  calidad: number;
+}
+
 /**
  * Siguiente intento de compresión del estudio tras uno que pesó `bytes`, o null si ya está bien
  * (≤ objetivo) o ya no se puede bajar más (entonces se usa el último, si cabe en el tope).
  * Primero baja la calidad de 0.08 en 0.08 hasta 0.6; luego el lado a 1600 px con calidad 0.7.
  */
 export function siguienteIntentoEstudio(
-  intento: { ladoMaximo: number; calidad: number },
+  intento: IntentoDeCompresion,
   bytes: number,
-): { ladoMaximo: number; calidad: number } | null {
+): IntentoDeCompresion | null {
   const o = OBJETIVO_ESTUDIO;
   if (bytes <= o.bytesObjetivo) return null;
   if (intento.calidad - 0.08 >= o.calidadMinima - 1e-9) {

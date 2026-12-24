@@ -31,6 +31,7 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "re
 import { Aviso, Boton, Modal } from "@/componentes/ui";
 import { RecorteDocumento } from "@/componentes/fotos/RecorteDocumento";
 import { useFotoComoPdf } from "@/componentes/fotos/useFotoComoPdf";
+import { prepararTaller } from "@/lib/archivos/comprimir";
 import {
   ETIQUETA_PENDIENTE,
   esPendienteConFoto,
@@ -120,6 +121,8 @@ function abrirEntrada(
   { camara, multiple }: { camara: boolean; multiple: boolean },
   alElegir: (f: File[]) => void,
 ) {
+  // Mientras se toma la foto, se deja listo lo que la va a preparar.
+  prepararTaller();
   entradaVigente?.remove();
   const i = document.createElement("input");
   i.type = "file";
@@ -274,7 +277,13 @@ function GuardarFoto({
         alCerrar={() => {
           if (!ocupado) alTerminar(false);
         }}
-        titulo={varias ? "No se guardaron las fotos" : "No se guardó la foto"}
+        titulo={
+          subida.error?.dudoso
+            ? `No sabemos si se ${varias ? "guardaron las fotos" : "guardó la foto"}`
+            : varias
+              ? "No se guardaron las fotos"
+              : "No se guardó la foto"
+        }
         descripcion={`${titulo}${objetivo.paciente ? ` · ${objetivo.paciente}` : ""}`}
         tamano="chico"
         cerrarConVelo={false}

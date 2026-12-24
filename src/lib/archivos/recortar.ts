@@ -1,36 +1,20 @@
 /**
- * Recorte en el navegador (lienzo): prepara las versiones reducidas de la foto para mostrar y
- * para detectar la hoja, y aplica la corrección de perspectiva a resolución de salida. La
- * matemática es pura y está en recorte.ts. Solo en el navegador.
- *
- * Memoria (iPhone, WebKit): una foto de 12 MP decodificada pesa ~48 MB y un lienzo de ese
- * tamaño puede rebasar el tope de WebKit. Por eso:
- *  - la foto completa solo se decodifica dos veces y se suelta enseguida: al preparar (para
- *    pintar la versión de pantalla, ≤ LADO_VISTA, y la de detección, ≤ LADO_DETECCION) y al
- *    aplicar (para leer la fuente a la escala justa, ≤ 3200 px, escalaDeFuente);
- *  - la interacción (arrastrar, lupa) usa solo la versión de pantalla;
- *  - cada lienzo temporal se vacía (width = 0) al terminar: WebKit libera su memoria así.
+ * Recorte en el navegador: prepara las versiones reducidas de la foto para mostrar y para detectar
+ * la hoja, y aplica la corrección de perspectiva a resolución de salida. La matemática es pura y está
+ * en recorte.ts; el trabajo con lienzos, en procesar-foto.ts, y lo hace el taller fuera del hilo
+ * principal (taller.ts). Solo en el navegador.
  */
-import { fotoOrientada } from "./comprimir";
+import type { Cuadrilatero, Deteccion, Lienzo, Marco } from "./recorte";
 import {
-  LADO_DETECCION,
-  cuadrilateroDeMarco,
-  detectarHoja,
-  enderezar,
-  escalaDeFuente,
-  grisDeRgba,
-  recorteRecto,
-  tamanoEnderezado,
-  type Cuadrilatero,
-  type Deteccion,
-  type Lienzo,
-  type Marco,
-} from "./recorte";
+  detectarEnVista,
+  ErrorRecorte,
+  LADO_VISTA,
+  soltarLienzo,
+  type Salida,
+} from "./procesar-foto";
+import { trabajar } from "./taller";
 
-/** Lado mayor de la versión de pantalla: nítida en un iPhone (3×) y ligera. */
-export const LADO_VISTA = 1440;
-/** Calidad del JPEG recortado (luego lo comprime cada flujo con su objetivo). */
-const CALIDAD_RECORTE = 0.92;
+export { detectarEnVista, ErrorRecorte, LADO_VISTA, soltarLienzo, type Salida };
 
 export interface FotoPreparada {
   /** Medidas de la foto orientada completa. */
@@ -42,55 +26,16 @@ export interface FotoPreparada {
   deteccion: Deteccion | null;
 }
 
-function lienzo(ancho: number, alto: number) {
+function enLienzo(vista: HTMLCanvasElement | ImageBitmap): HTMLCanvasElement {
+  if (vista instanceof HTMLCanvasElement) return vista;
   const c = document.createElement("canvas");
-  c.width = Math.max(1, Math.round(ancho));
-  c.height = Math.max(1, Math.round(alto));
-  const ctx = c.getContext("2d", { willReadFrequently: false });
+  c.width = vista.width;
+  c.height = vista.height;
+  const ctx = c.getContext("2d");
   if (!ctx) throw new ErrorRecorte("lienzo", "El navegador no permite procesar la foto");
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = "high";
-  return { c, ctx };
-}
-
-export const soltarLienzo = (c: HTMLCanvasElement) => {
-  c.width = 0;
-  c.height = 0;
-};
-
-/** Error con un código corto para el mensaje ("ref.: recorte · <codigo>"). */
-export class ErrorRecorte extends Error {
-  constructor(
-    readonly codigo: "decodificar" | "lienzo" | "memoria" | "codificar",
-    mensaje: string,
-  ) {
-    super(mensaje);
-    this.name = "ErrorRecorte";
-  }
-}
-
-async function orientada(original: Blob) {
-  try {
-    return await fotoOrientada(original);
-  } catch {
-    throw new ErrorRecorte("decodificar", "No se pudo leer la foto");
-  }
-}
-
-/**
- * Propone las esquinas de la hoja sobre la versión de pantalla (ya reducida), no sobre la foto
- * completa: se lleva a ≤ LADO_DETECCION y se suelta enseguida.
- */
-export function detectarEnVista(vista: HTMLCanvasElement): Deteccion {
-  const ed = Math.min(1, LADO_DETECCION / Math.max(vista.width, vista.height));
-  const det = lienzo(vista.width * ed, vista.height * ed);
-  try {
-    det.ctx.drawImage(vista, 0, 0, det.c.width, det.c.height);
-    const rgba = det.ctx.getImageData(0, 0, det.c.width, det.c.height).data;
-    return detectarHoja(grisDeRgba(rgba, det.c.width, det.c.height));
-  } finally {
-    soltarLienzo(det.c);
-  }
+  ctx.drawImage(vista, 0, 0);
+  vista.close();
+  return c;
 }
 
 /**
@@ -101,78 +46,29 @@ export async function prepararFoto(
   original: Blob,
   { detectar = true }: { detectar?: boolean } = {},
 ): Promise<FotoPreparada> {
-  const foto = await orientada(original);
-  try {
-    const ev = Math.min(1, LADO_VISTA / Math.max(foto.ancho, foto.alto));
-    const vista = lienzo(foto.ancho * ev, foto.alto * ev);
-    foto.pintar(vista.ctx, vista.c.width, vista.c.height);
-    // Se muestra tal cual en el escenario del recorte (ocupa su caja).
-    vista.c.style.width = "100%";
-    vista.c.style.height = "100%";
-    vista.c.style.display = "block";
-    vista.c.setAttribute("aria-hidden", "true");
-    vista.c.dataset.vistaRecorte = "";
-    const deteccion = detectar ? detectarEnVista(vista.c) : null;
-    return { ancho: foto.ancho, alto: foto.alto, vista: vista.c, deteccion };
-  } finally {
-    foto.cerrar();
-  }
+  const { vista, ...medidas } = await trabajar("preparar", original, detectar);
+  const c = enLienzo(vista);
+  // Se muestra tal cual en el escenario del recorte (ocupa su caja).
+  c.style.width = "100%";
+  c.style.height = "100%";
+  c.style.display = "block";
+  c.setAttribute("aria-hidden", "true");
+  c.dataset.vistaRecorte = "";
+  return { ...medidas, vista: c };
 }
 
 /**
  * Endereza el cuadrilátero (normalizado) de la foto y devuelve un JPEG de lado mayor ≤
- * `ladoSalida`. Lo que se comprime y entra al PDF es esto: solo el documento.
+ * `ladoSalida`. Con `salida`, ya queda comprimido para guardarse (una sola compresión); sin ella, en
+ * calidad alta para que lo comprima quien lo pidió.
  */
-export async function aplicarRecorte(
+export function aplicarRecorte(
   original: Blob,
   esquinas: Cuadrilatero,
   ladoSalida: number,
+  salida?: Salida,
 ): Promise<Blob> {
-  const foto = await orientada(original);
-  let fuente: HTMLCanvasElement | null = null;
-  let salida: HTMLCanvasElement | null = null;
-  try {
-    const e = escalaDeFuente(foto, esquinas, ladoSalida);
-    const f = lienzo(foto.ancho * e, foto.alto * e);
-    fuente = f.c;
-    foto.pintar(f.ctx, f.c.width, f.c.height);
-    foto.cerrar();
-    const px = esquinas.map((p) => ({
-      x: p.x * f.c.width,
-      y: p.y * f.c.height,
-    })) as unknown as Cuadrilatero;
-    const t = tamanoEnderezado(px, ladoSalida);
-    let datos: ImageData;
-    try {
-      datos = f.ctx.getImageData(0, 0, f.c.width, f.c.height);
-    } catch {
-      throw new ErrorRecorte("memoria", "El teléfono no tuvo memoria para recortar la foto");
-    }
-    const recto = enderezar(
-      { ancho: datos.width, alto: datos.height, datos: datos.data },
-      px,
-      t.ancho,
-      t.alto,
-    );
-    soltarLienzo(f.c);
-    fuente = null;
-    const s = lienzo(t.ancho, t.alto);
-    salida = s.c;
-    s.ctx.putImageData(
-      new ImageData(recto.datos as Uint8ClampedArray<ArrayBuffer>, t.ancho, t.alto),
-      0,
-      0,
-    );
-    const blob = await new Promise<Blob | null>((r) =>
-      s.c.toBlob(r, "image/jpeg", CALIDAD_RECORTE),
-    );
-    if (!blob) throw new ErrorRecorte("codificar", "No se pudo guardar el recorte");
-    return blob;
-  } finally {
-    foto.cerrar();
-    if (fuente) soltarLienzo(fuente);
-    if (salida) soltarLienzo(salida);
-  }
+  return trabajar("recortarHoja", original, esquinas, ladoSalida, salida);
 }
 
 /**
@@ -181,36 +77,16 @@ export async function aplicarRecorte(
  * JPEG de lado mayor ≤ `ladoSalida` con el suavizado del navegador: sin perspectiva ni muestreo
  * propio, así no pierde nitidez.
  */
-export async function aplicarRecorteRecto(
+export function aplicarRecorteRecto(
   original: Blob,
   marco: Marco,
   lienzoMarco: Lienzo,
   ladoSalida: number,
+  salida?: Salida,
 ): Promise<Blob> {
-  const foto = await orientada(original);
-  let fuente: HTMLCanvasElement | null = null;
-  let salida: HTMLCanvasElement | null = null;
-  try {
-    const esquinas = cuadrilateroDeMarco(marco, lienzoMarco);
-    const e = escalaDeFuente(foto, esquinas, ladoSalida);
-    const f = lienzo(foto.ancho * e, foto.alto * e);
-    fuente = f.c;
-    foto.pintar(f.ctx, f.c.width, f.c.height);
-    foto.cerrar();
-    const r = recorteRecto(marco, lienzoMarco, { ancho: f.c.width, alto: f.c.height }, ladoSalida);
-    const s = lienzo(r.ancho, r.alto);
-    salida = s.c;
-    s.ctx.drawImage(f.c, r.sx, r.sy, r.sw, r.sh, 0, 0, r.ancho, r.alto);
-    soltarLienzo(f.c);
-    fuente = null;
-    const blob = await new Promise<Blob | null>((ok) =>
-      s.c.toBlob(ok, "image/jpeg", CALIDAD_RECORTE),
-    );
-    if (!blob) throw new ErrorRecorte("codificar", "No se pudo guardar el recorte");
-    return blob;
-  } finally {
-    foto.cerrar();
-    if (fuente) soltarLienzo(fuente);
-    if (salida) soltarLienzo(salida);
-  }
+  return trabajar("recortarRecto", original, marco, lienzoMarco, ladoSalida, salida);
 }
+
+/** La foto completa, sin recortar, ya comprimida para guardarse. */
+export const comprimirPara = (original: Blob, ladoSalida: number, salida: Salida): Promise<Blob> =>
+  trabajar("comprimir", original, ladoSalida, salida);
