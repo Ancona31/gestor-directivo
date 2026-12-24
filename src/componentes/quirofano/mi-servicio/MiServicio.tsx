@@ -9,7 +9,6 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
-  useTransition,
   type PointerEvent,
   type ReactNode,
 } from "react";
@@ -67,6 +66,7 @@ import {
   recuperarMsAccion,
   reprogramarMsAccion,
 } from "@/lib/servidor/quirofano/mi-servicio/acciones";
+import { useReleerPantalla } from "@/app/(personal)/_material/useReleerPantalla";
 import { completarCodigoAccion } from "@/lib/servidor/quirofano/programar";
 import { cirugiasDeLectura } from "@/lib/datos/quirofano/mi-servicio/carga";
 import { PedirCodigo } from "../PedirCodigo";
@@ -212,7 +212,6 @@ function MiServicioEscritorio({
   urgencias: ReactNode;
 } & ExtrasMiServicio) {
   const router = useRouter();
-  const [, iniciar] = useTransition();
   const [aviso, setAviso] = useState<{
     texto: string;
     n: number;
@@ -225,7 +224,7 @@ function MiServicioEscritorio({
     (texto: string, deshacer = false) => setAviso((a) => ({ texto, n: (a?.n ?? 0) + 1, deshacer })),
     [],
   );
-  const { carga, vigilado, camino, ir } = useCargaMs(deLaPagina, avisar);
+  const { carga, vigilado, camino, ir, releer } = useCargaMs(deLaPagina, avisar);
   const { lectura, hoy, zona, vista, dia } = carga;
   // Al Mes se entra al tocarlo; sus días llegan enseguida.
   const vistaYa = camino?.vista === "mes" ? "mes" : vista;
@@ -300,10 +299,14 @@ function MiServicioEscritorio({
         : "tira";
   const encima = modo !== "fijo" && cajon;
 
-  const refrescar = useCallback(() => iniciar(() => router.refresh()), [router]);
+  const refrescar = useCallback(() => void releer(), [releer]);
+  const releerPantalla = useReleerPantalla();
   const avisarFijo = (texto: string, revisar?: () => void) =>
     setAviso((a) => ({ texto, n: (a?.n ?? 0) + 1, deshacer: false, fijo: true, revisar }));
-  const { cola, acomodar } = useAcomodo(carga.cola, refrescar, avisar);
+  const { cola, acomodar } = useAcomodo(carga.cola, refrescar, (r, revisar) => {
+    if (seQueda(r)) avisarFijo(r.mensaje, r.pista === SIN_SABER ? revisar : undefined);
+    else avisar(r.mensaje);
+  });
   const [ordenes, setOrdenes] = useState(ORDENES_INICIALES);
   const preguntar = (c: Omit<Confirmar, "resolver">) =>
     new Promise<boolean>((resolver) => setConfirmar({ ...c, resolver }));
@@ -513,6 +516,15 @@ function MiServicioEscritorio({
       return r;
     }
     refrescar();
+    // La lista de urgencias viene con la página: solo si se tocó una de ellas.
+    const tocada =
+      "programacionId" in op
+        ? cirugiaDe(op.programacionId)?.cirugiaId
+        : op.op === "programar"
+          ? op.ref.id
+          : null;
+    const { urgencias: hoyUrgen = [], sinCerrar = [] } = carga.urgencias ?? {};
+    if (tocada && [...hoyUrgen, ...sinCerrar].some((u) => u.cirugiaId === tocada)) releerPantalla();
     let paso = opciones.deshacer && completarPaso(opciones.deshacer, r);
     if (
       !paso &&
