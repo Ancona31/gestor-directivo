@@ -49,7 +49,7 @@ import {
 } from "@/lib/navegacion/momento-seguro";
 import { canalEnVivoAccion, versionEnVivoAccion } from "./acciones-en-vivo";
 import { pacientesEnQuirofanoAccion } from "@/lib/servidor/quirofano/en-vivo";
-import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
+import { fallaDeAccionCallada, sinConexionCallada } from "@/lib/navegacion/acciones";
 
 /** Cuánto sin canal antes de decir «Sin conexión en vivo». */
 const GRACIA_MS = 5_000;
@@ -124,7 +124,7 @@ export function useEnVivo({
       visible: () => document.visibilityState === "visible",
       seguro: modo === "directo" ? () => true : momentoSeguroEnVivo,
       pintada: () => huellaRef.current,
-      leerHuella: () => versionEnVivoAccion().catch(fallaDeAccionCallada),
+      leerHuella: () => versionEnVivoAccion().catch(sinConexionCallada),
       aplicar: (lote) => {
         iniciar(() => router.refresh());
         setVersiones((v) => subirVersiones(v, lote));
