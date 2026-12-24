@@ -584,13 +584,15 @@ describe("decisiones del 29-nov en la lectura", () => {
     }));
     const h = await leerHoyEnElPiso(cliente);
     const g = await leerEntregaDeGuardia(cliente);
-    // La entrega lee aparte, en paralelo, a quién asignó el médico de base cada pendiente (0352).
+    // La entrega lee aparte, en paralelo, a quién asignó el médico de base cada pendiente (0352) y
+    // en qué va cada uno: su solicitud (0401) y su hilo (0462).
     expect(llamadas.map((l) => l.nombre)).toEqual([
       "hoy_en_el_piso",
       "demoras_de_alta",
       "entrega_de_guardia",
       "asignaciones_de_pendientes",
       "solicitudes_de_pendientes",
+      "hilos_de_valoracion",
       "ingresos_por_completar",
     ]);
     expect(h.guardia.fecha).toBe("2026-11-29");

@@ -1,13 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
-import { inicioDeMes, rangoDeMiServicio, sumarDias } from "@/lib/dominio/quirofano/dia";
+import { inicioDeMes, sumarDias } from "@/lib/dominio/quirofano/dia";
+import { rangoDeHuella } from "@/lib/dominio/quirofano/mi-servicio/periodo";
 import type { AvisosMs, CargaMiServicio } from "@/lib/datos/quirofano/mi-servicio/carga";
 import type {
   ColaMs,
   DiaMesMs,
   LecturaMiServicio,
-  OcupacionDiaMs,
 } from "@/lib/dominio/quirofano/mi-servicio/tipos";
 import {
   suscribirQuirofano,
@@ -17,6 +17,7 @@ import {
 } from "@/lib/en-vivo/conexion";
 import { crearPuestaAlDia } from "@/lib/en-vivo/al-dia";
 import { esPropioDeQuirofano } from "@/lib/en-vivo/propio";
+import { mostrarAhora } from "@/lib/en-vivo/filtro-quirofano";
 import { vigilarToques } from "@/lib/en-vivo/toques";
 import { fallaDeAccionCallada, sinConexionCallada } from "@/lib/navegacion/acciones";
 import { ocupacionesEnCurso } from "@/lib/navegacion/momento-seguro";
@@ -24,9 +25,9 @@ import { canalQuirofanoAccion, versionQuirofanoAccion } from "@/lib/servidor/qui
 import {
   leerMiServicioMesAccion,
   leerMiServicioSemanaAccion,
-  leerOcupacionMesMsAccion,
   releerMiServicioAccion,
 } from "@/lib/servidor/quirofano/mi-servicio/acciones";
+import { useVecinas } from "../useVecinas";
 
 function transporteDeSiempre(): TransporteQuirofano {
   return process.env.NEXT_PUBLIC_EN_VIVO === "sondeo"
@@ -54,6 +55,13 @@ export function useDatosMs(carga: CargaMiServicio, yo: string | null = null) {
   const [error, setError] = useState<string | null>(null);
   const [cargando, iniciar] = useTransition();
   const pedida = useRef(lunes);
+  /** La semana que se pidió y aún no llega; `memoria`, la adelantada, para verla mientras. */
+  const [enCamino, setEnCamino] = useState<{
+    lunes: string;
+    memoria: LecturaMiServicio | null;
+  } | null>(null);
+  /** Cuántas veces se volvió a leer porque algo cambió (pasar de semana no cuenta). */
+  const [vueltas, setVueltas] = useState(0);
   const programa = !!inicial?.puedeProgramar;
   /** La semana y la huella de TODO lo que se ve (semana, cola y pendientes); null si no se sabe. */
   const leida = useRef<{ lunes: string; desde: string; hasta: string; huella: string } | null>(
@@ -70,7 +78,15 @@ export function useDatosMs(carga: CargaMiServicio, yo: string | null = null) {
 
   const deLaCarga = inicial && inicial.lunes === lunes ? inicial : null;
   const deLaLectura = propia && propia.lunes === lunes ? propia : null;
-  const lectura = masNueva(deLaCarga, deLaLectura) ?? propia ?? inicial;
+  const pedidaYa = enCamino?.lunes === lunes ? enCamino : null;
+  const suya = masNueva(masNueva(deLaCarga, deLaLectura), pedidaYa?.memoria ?? null);
+  const lectura = suya ?? propia ?? inicial;
+  /** Se ve la semana pedida como estaba antes: falta volver a leerla. */
+  const deMemoria = !!pedidaYa && !!suya;
+  const { tomar: tomarVecina, tirarSi } = useVecinas(
+    pedidaYa ? null : lunes,
+    `${lectura?.generadoEn}`,
+  );
   const cola = colaPropia ?? carga.cola;
 
   // La carga del servidor trae su huella, con el rango de su vista.
@@ -78,25 +94,30 @@ export function useDatosMs(carga: CargaMiServicio, yo: string | null = null) {
     const l = carga.lectura?.lunes;
     leida.current =
       l && carga.huella && l === pedida.current
-        ? { lunes: l, huella: carga.huella, ...rangoDeMiServicio(carga.vista, carga.dia) }
+        ? { lunes: l, huella: carga.huella, ...rangoDeHuella(carga) }
         : null;
     alDiaRef.current?.pintadaNueva();
   }, [carga]);
 
-  const leerSemana = useCallback((l: string) => {
-    pedida.current = l;
-    // Solo se lee la semana: la cola y los pendientes siguen siendo de antes.
-    leida.current = null;
-    setLunes(l);
-    iniciar(async () => {
-      const r = await leerMiServicioSemanaAccion({ lunes: l }).catch(fallaDeAccionCallada);
-      if (pedida.current !== l) return;
-      if (r) {
-        setPropia(r);
-        setError(null);
-      } else setError("No se pudo abrir esa semana.");
-    });
-  }, []);
+  const leerSemana = useCallback(
+    (l: string) => {
+      pedida.current = l;
+      // Solo se lee la semana: la cola y los pendientes siguen siendo de antes.
+      leida.current = null;
+      setLunes(l);
+      setEnCamino({ lunes: l, memoria: tomarVecina(l)?.lectura ?? null });
+      iniciar(async () => {
+        const r = await leerMiServicioSemanaAccion({ lunes: l }).catch(fallaDeAccionCallada);
+        if (pedida.current !== l) return;
+        setEnCamino(null);
+        if (r) {
+          setPropia(r);
+          setError(null);
+        } else setError("No se pudo abrir esa semana.");
+      });
+    },
+    [tomarVecina],
+  );
 
   /** Ir a la semana de ese lunes (si ya es la que se ve, nada). */
   const irASemana = useCallback(
@@ -107,11 +128,11 @@ export function useDatosMs(carga: CargaMiServicio, yo: string | null = null) {
     [leerSemana],
   );
 
-  /** Vuelve a leer la semana que se ve y la cola (después de escribir o de un aviso). */
-  const recargar = useCallback(async () => {
+  /** Vuelve a leer la semana que se ve y la cola (después de escribir o de un aviso). La semana leída. */
+  const recargar = useCallback(async (): Promise<LecturaMiServicio | null> => {
     const l = pedida.current;
     const d = await releerMiServicioAccion({ lunes: l, programa }).catch(fallaDeAccionCallada);
-    if (!d) return;
+    if (!d) return null;
     if (d.semana && pedida.current === l) setPropia(d.semana);
     if (d.cola) setColaPropia(d.cola);
     if (d.avisos) setAvisos(d.avisos);
@@ -121,7 +142,29 @@ export function useDatosMs(carga: CargaMiServicio, yo: string | null = null) {
         ? { lunes: l, huella: d.huella, desde: l, hasta: sumarDias(l, 6) }
         : null;
     alDiaRef.current?.pintadaNueva();
+    setVueltas((n) => n + 1);
+    return d.semana;
   }, [programa]);
+
+  // Lo que se ve ahora, para los avisos de Piso: la página se abrió con otra semana. Mientras se lee, no
+  // se sabe quién está en ella.
+  const { sinCierre, sinCodigo, faltaUsado } = avisosPropios ?? carga;
+  const { urgencias } = carga;
+  useEffect(
+    () =>
+      mostrarAhora({
+        carga: pedidaYa ? null : [lectura, cola, sinCierre, sinCodigo, faltaUsado, urgencias],
+        alDescartar: tirarSi,
+      }),
+    [pedidaYa, lectura, cola, sinCierre, sinCodigo, faltaUsado, urgencias, tirarSi],
+  );
+  // La página se refrescó (un aviso de Piso) con la semana en que se abrió: la que se ve se lee aparte.
+  const refrescada = useRef(carga);
+  useEffect(() => {
+    if (refrescada.current === carga) return;
+    refrescada.current = carga;
+    if (pedida.current && carga.lectura?.lunes !== pedida.current) void recargar();
+  }, [carga, recargar]);
 
   // Tiempo real: un aviso de la unidad (o volver a la pestaña) pide datos frescos, juntos.
   useEffect(() => {
@@ -168,41 +211,29 @@ export function useDatosMs(carga: CargaMiServicio, yo: string | null = null) {
   }, [recargar, yo]);
 
   const avisos: AvisosMs = avisosPropios ?? carga;
-  return { lectura, cola, avisos, lunes, irASemana, recargar, cargando, error };
+  /** Cambia solo cuando pudo cambiar algo guardado: lo que se lee aparte (el Mes) se vuelve a leer. */
+  const version = `${vueltas}|${inicial?.generadoEn ?? ""}`;
+  return { lectura, deMemoria, cola, avisos, lunes, irASemana, recargar, cargando, error, version };
 }
 
-/** El mes (plegable): conteos, libres, festivos y publicados por día, leído al abrir la vista. */
+/** El mes (plegable y teléfono), leído al abrir la vista y tras cada cambio. */
 export function useMesMs(carga: CargaMiServicio, activo: boolean, dia: string, version: string) {
   const mes = inicioDeMes(dia || carga.dia || carga.hoy);
   const [leido, setLeido] = useState<{ mes: string; version: string; dias: DiaMesMs[] } | null>(
     carga.mes ? { mes: inicioDeMes(carga.dia), version: "", dias: carga.mes } : null,
   );
   const [cargando, iniciar] = useTransition();
+  // El que ya trajo la página no se vuelve a pedir al abrir.
+  const traido = useRef(carga.mes ? inicioDeMes(carga.dia) : null);
   useEffect(() => {
     if (!activo) return;
+    const ya = traido.current === mes;
+    traido.current = null;
+    if (ya) return;
     let vivo = true;
     iniciar(async () => {
       const dias = await leerMiServicioMesAccion({ mes }).catch(fallaDeAccionCallada);
       if (vivo && dias) setLeido({ mes, version, dias });
-    });
-    return () => {
-      vivo = false;
-    };
-  }, [activo, mes, version]);
-  return { mes, dias: leido?.mes === mes ? leido.dias : null, cargando };
-}
-
-/** Lo ocupado de cada turno en el mes (Mes del teléfono), leído al abrir la vista y tras cada cambio. */
-export function useOcupacionMes(activo: boolean, dia: string, version: string) {
-  const mes = inicioDeMes(dia);
-  const [leido, setLeido] = useState<{ mes: string; dias: OcupacionDiaMs[] } | null>(null);
-  const [cargando, iniciar] = useTransition();
-  useEffect(() => {
-    if (!activo) return;
-    let vivo = true;
-    iniciar(async () => {
-      const dias = await leerOcupacionMesMsAccion({ mes }).catch(fallaDeAccionCallada);
-      if (vivo && dias) setLeido({ mes, dias });
     });
     return () => {
       vivo = false;

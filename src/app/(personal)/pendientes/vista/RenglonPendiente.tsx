@@ -6,6 +6,7 @@ import { textoSeRepite } from "@/lib/dominio/pendientes-recurrentes";
 import {
   notaDelCierre,
   destinoDePendiente,
+  enEsperaDelHilo,
   rutaFichaPendiente,
   sePalomea,
 } from "@/lib/dominio/censo";
@@ -77,8 +78,14 @@ export function RenglonPendiente({
   const contexto = vigente ? contextoPendiente(vigente.p, vigente.x) : null;
   // Su pantalla (embudo o cierre de Quirófano): «Abrir», para todos los roles.
   const destino = abierto && !paciente?.egresado ? destinoDePendiente(p, p.estanciaId) : null;
+  // La valoración en espera no se palomea (hilo.ts): su botón dice «Ver» y abre qué falta.
   const palomeable =
-    abierto && !asigna && !!vigente && accion?.como === "resolver" && sePalomea(vigente.x);
+    abierto &&
+    !asigna &&
+    !!vigente &&
+    accion?.como === "resolver" &&
+    sePalomea(vigente.x) &&
+    !enEsperaDelHilo(vigente.x.hilo);
   // Un toque y ya (sin hoja de por medio): se ve palomeado antes de irse a «hechos». También el
   // pendiente simple («otro», p9); la vuelta de una serie que pide foto sigue con su hoja.
   const directo =
@@ -136,7 +143,7 @@ export function RenglonPendiente({
             };
 
   const guardia = textoGuardia(p.guardia, v.fecha);
-  const tiempo = abierto ? tiempoDelPedido(p, v.zona) : null;
+  const tiempo = abierto ? tiempoDelPedido(p, v.zona, v.generadoEn) : null;
   const cierre = optimista || completando ? "Hecho · ahora" : textoCierre(p, v.zona, v.fecha);
   const nota = notaDelCierre(p.nota, p.resultado);
   const cancelado = s === "no_aplica" || s === "anulado";

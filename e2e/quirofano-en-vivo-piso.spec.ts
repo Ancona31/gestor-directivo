@@ -1,3 +1,4 @@
+import { releeLaPagina } from "./apoyo/red";
 import { randomUUID } from "node:crypto";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { oirAvisos } from "./apoyo/avisos-del-canal";
@@ -13,7 +14,7 @@ import {
 } from "./apoyo/mi-servicio-bloques";
 import { cajaVisible } from "./apoyo/caja-visible";
 import { esperarHidratacion } from "./apoyo/reposo";
-import { haySupabase, ipDePrueba, motivoSinSupabase } from "./apoyo/supabase";
+import { haySupabase, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supabase";
 
 /**
  * «Mi servicio» no se relee con lo que solo es de Piso (un paciente que no se opera), pero sí con lo
@@ -26,6 +27,9 @@ test.describe.configure({ mode: "serial" });
 let e: Escenario;
 test.beforeAll(async () => {
   e = await sembrarMiServicio();
+  // La tarea de cada minuto toca por primera vez a la unidad recién sembrada y avisa: es un cambio de
+  // verdad y la pantalla relee. Se adelanta aquí para que no caiga mientras se cuentan lecturas.
+  psql(`select app.colegiada_al_dia('${e.unidadId}', now())`);
 });
 
 type Cliente = Awaited<ReturnType<typeof clienteJefe>>;
@@ -59,13 +63,20 @@ async function pendiente(d: Cliente, estancia: string, texto: string) {
   if (r.error) throw new Error(`pendiente: ${r.error.message}`);
 }
 
-/** Lecturas de la página (`router.refresh`). */
+/** Lecturas de la página (`router.refresh` o `releerPantalla`) y relecturas del tablero por su acción (`releerMs`). */
 function contar(page: Page) {
-  const n = { lecturas: 0 };
+  const n = { lecturas: 0, relecturas: 0 };
   page.on("request", (r) => {
     const h = r.headers();
-    if (r.method() === "GET" && h["rsc"] && !h["next-router-prefetch"])
-      if (new URL(r.url()).pathname === "/quirofano") n.lecturas += 1;
+    if (
+      r.method() === "POST" &&
+      h["next-action"] &&
+      /"rango":.*"programa":/.test(r.postData() ?? "")
+    )
+      n.relecturas += 1;
+  });
+  page.on("response", (r) => {
+    if (releeLaPagina(r, "/quirofano")) n.lecturas += 1;
   });
   return n;
 }
@@ -109,7 +120,7 @@ test("lo de un paciente que no se opera no relee; lo de uno en protocolo, sí", 
   await ctx.close();
 });
 
-test("quien acomoda la cola lee la página una sola vez", async ({ browser }) => {
+test("quien acomoda la cola relee una sola vez, sin recargar la página", async ({ browser }) => {
   const { ctx, page, n, avisos } = await abrir(browser);
   await abrirCola(page, "externa");
   await page.locator("[data-ms-acomodar-boton]").click();
@@ -118,7 +129,7 @@ test("quien acomoda la cola lee la página una sola vez", async ({ browser }) =>
   const b = await cajaVisible(filas.first());
   await page.mouse.move(b.x + b.width / 2, b.y + 5, { steps: 4 });
   await expect(filas.first()).toHaveAttribute("data-ms-lado", "antes");
-  n.lecturas = avisos.length = 0;
+  n.lecturas = n.relecturas = avisos.length = 0;
   await g.soltar();
   await expect(page.locator("[data-ms-orden='sugerido']")).toHaveText("A mano");
   // Le llega el aviso de Quirófano de lo que acaba de guardar, y no relee otra vez.
@@ -128,6 +139,6 @@ test("quien acomoda la cola lee la página una sola vez", async ({ browser }) =>
     ),
   ).toPass({ timeout: 10_000 });
   await page.waitForTimeout(3_000);
-  expect(n.lecturas).toBe(1);
+  expect(n).toEqual({ lecturas: 0, relecturas: 1 });
   await ctx.close();
 });

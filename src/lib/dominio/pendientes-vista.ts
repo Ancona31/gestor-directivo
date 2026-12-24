@@ -140,7 +140,7 @@ const sinAcentos = (s: string) => s.toLocaleLowerCase("es").normalize("NFD").rep
 
 /** ¿Coincide con lo que se busca? Cama (o lugar), nombre del paciente o el texto del pendiente. */
 export function coincideBusqueda(
-  p: Pick<PedidoDeHoy, "tipo" | "descripcion">,
+  p: Parameters<typeof textoPedido>[0],
   paciente: PacienteDeHoy | undefined,
   busqueda: string,
 ): boolean {

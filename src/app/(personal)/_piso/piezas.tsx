@@ -15,11 +15,12 @@ import {
   haceCuanto,
   lugarDe,
   pasaDelUmbral,
-  textoEsperaCama,
   type AccionPrincipal,
   type EsperaCama,
   type SiguientePaso,
 } from "@/lib/dominio/censo";
+
+export { textoCama } from "@/lib/dominio/censo";
 import { TextoCama } from "@/componentes/censo/TextoCama";
 import { fechaCorta, fechaLarga, hora, ICONO_GRUPO, iconoDePendiente, plural } from "./formato";
 
@@ -31,23 +32,6 @@ export function textoSexo(sexo: "M" | "F" | null, largo = false): string {
   if (!sexo) return "";
   if (largo) return sexo === "F" ? "Mujer" : "Hombre";
   return sexo;
-}
-
-/**
- * Cama para leer en voz alta: "Cama 305-B", "Espera cama · Urgencias", "MI-214 (otro servicio)",
- * "Sin cama (otro servicio)". `ajena`: la cama es de otro servicio (camaAjena de la fila);
- * `espera`: dónde espera cama (0410).
- */
-export function textoCama(
-  cama: string | null,
-  ajena?: boolean,
-  espera?: Pick<EsperaCama, "lugar" | "detalle"> | null,
-  fuera?: boolean,
-): string {
-  if (ajena) return cama ? `${cama} (otro servicio)` : "Sin cama (otro servicio)";
-  if (cama) return `Cama ${cama}`;
-  if (espera) return textoEsperaCama(espera);
-  return fuera ? "Fuera de la unidad, sin cama" : "Espera cama";
 }
 
 /** Color "cama de otro servicio" (morado del sistema, en tokens): texto, fondo y borde. */

@@ -10,6 +10,7 @@ import {
   ladoContradice,
   porCompletarDesdeBase,
   type FaltaIngreso,
+  type FilaCenso,
   type IngresoPorCompletar,
   type RespuestaIngreso,
 } from "@/lib/dominio/censo";
@@ -17,7 +18,10 @@ import { ErrorCenso, errorCenso } from "./errores";
 import { cerrarEstudioDeImagen, prepararEstudioDeImagen } from "./estudios-de-imagen";
 import { contestarAntecedente, corregirDiagnostico, reasignarTratante } from "./operaciones";
 
-async function leer(cliente: ClienteSupabase): Promise<Map<string, IngresoPorCompletar>> {
+/** La lectura tal cual: si falla, lanza (el papel no puede callarse que faltan datos). */
+export async function leerIngresosPorCompletarOFallar(
+  cliente: ClienteSupabase,
+): Promise<Map<string, IngresoPorCompletar>> {
   const { data, error } = await cliente.schema("app").rpc("ingresos_por_completar");
   if (error) throw errorCenso(error);
   return porCompletarDesdeBase(data);
@@ -31,10 +35,30 @@ export async function leerIngresosPorCompletar(
   cliente: ClienteSupabase,
 ): Promise<Map<string, IngresoPorCompletar>> {
   try {
-    return await leer(cliente);
+    return await leerIngresosPorCompletarOFallar(cliente);
   } catch {
     return new Map();
   }
+}
+
+/**
+ * El renglón de UNA estancia, como lo trae el censo, con lo que le falta: «Completar ingreso» no
+ * necesita leer a todos los pacientes. null si ya no está en el censo (egresó o es de otro servicio:
+ * la RLS de la sesión no la enseña).
+ */
+export async function leerEstanciaPorCompletar(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+): Promise<(FilaCenso & { faltan_ingreso?: readonly FaltaIngreso[] }) | null> {
+  const [filas, activa, porCompletar] = await Promise.all([
+    cliente.schema("app").rpc("censo_filas", { p_estancias: [estanciaId] }),
+    cliente.from("estancias").select("id").eq("id", estanciaId).is("egreso_en", null).maybeSingle(),
+    leerIngresosPorCompletar(cliente),
+  ]);
+  if (filas.error) throw errorCenso(filas.error);
+  if (activa.error) throw errorCenso(activa.error);
+  const fila = filas.data?.[0]?.fila as unknown as FilaCenso | undefined;
+  return fila && activa.data ? conFaltasDelIngreso(fila, porCompletar) : null;
 }
 
 /** Le pone a cada renglón lo que le falta (el mismo renglón si no le falta nada). */
@@ -82,7 +106,7 @@ export async function completarDatoDelIngreso(
   estanciaId: string,
   r: RespuestaIngreso,
 ): Promise<DatoCompletado> {
-  const x = (await leer(cliente)).get(estanciaId);
+  const x = (await leerIngresosPorCompletarOFallar(cliente)).get(estanciaId);
   const faltaban = x?.faltan ?? [];
   if (!x || !faltaban.includes(r.dato)) {
     const nombre = r.dato === "tratante" ? await tratanteDeAhora(cliente, estanciaId) : null;

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { anotarRuta, cerrarSigue, hayRutaPrevia, mostrarSigue, textoSigue } from "./barra-sigue";
 
 describe("barra «Sigue»", () => {
@@ -41,5 +41,19 @@ describe("barra «Sigue»", () => {
     anotarRuta("/desbloquear");
     anotarRuta("/censo/abc/egreso");
     expect(hayRutaPrevia()).toBe(false);
+  });
+});
+
+describe("desbloquear sin armar dos veces la pantalla", () => {
+  it("solo si este documento no enseñó nada antes del desbloqueo", async () => {
+    vi.resetModules();
+    const { anotarRuta: anotar, soloSeVioElDesbloqueo } = await import("./barra-sigue");
+    expect(soloSeVioElDesbloqueo()).toBe(false);
+    anotar("/desbloquear");
+    expect(soloSeVioElDesbloqueo()).toBe(true);
+    // Se bloqueó a media navegación, sin recargar: en memoria hay pantallas de antes.
+    anotar("/censo");
+    anotar("/desbloquear");
+    expect(soloSeVioElDesbloqueo()).toBe(false);
   });
 });

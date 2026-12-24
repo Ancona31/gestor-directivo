@@ -40,6 +40,7 @@ import {
   MaterialColaMs,
   MaterialFichaMs,
 } from "../DatosFichaMs";
+import { ImprimirSinPendientes } from "../DiaPublicacion";
 import { RetirarMs } from "../RetirarMs";
 import { HojaPrestar } from "../prestamos/HojaPrestar";
 import {
@@ -417,14 +418,12 @@ export function HojaElegir({
   lugar,
   lectura,
   cola,
-  ocupado,
   alCerrar,
   alElegir,
 }: {
   lugar: LugarElegir | null;
   lectura: LecturaMiServicio;
   cola: ColaMs;
-  ocupado: boolean;
   alCerrar: () => void;
   alElegir: (i: ItemColaMs, completo: boolean) => void;
 }) {
@@ -487,7 +486,7 @@ export function HojaElegir({
                 i={i}
                 zona={lectura.zona}
                 estado={estado}
-                deshabilitado={ocupado || !estado.ok}
+                deshabilitado={!estado.ok}
                 alElegir={() => alElegir(i, usarCompleto)}
               />
             );
@@ -667,12 +666,7 @@ function CuerpoFicha({
       {puede || c.estadoChip === "programada" ? (
         <div className="mst-acc" data-ocupado={ocupado || undefined}>
           {puede ? (
-            <Accion
-              icono="flecha-derecha"
-              data-tono="solido"
-              onClick={acciones.alMover}
-              disabled={ocupado}
-            >
+            <Accion icono="flecha-derecha" data-tono="solido" onClick={acciones.alMover}>
               Mover
             </Accion>
           ) : null}
@@ -697,33 +691,35 @@ function CuerpoFicha({
             </Accion>
           ) : null}
           {c.estadoChip === "programada" ? (
-            <HojaImprimirPDF
-              ruta={pdf({
-                tipo: "hoja_quirurgica",
-                fecha: c.fecha,
-                programaciones: c.programacionId,
-              })}
-              titulo={c.hojaImpresa ? "Reimprimir su hoja" : "Imprimir su hoja"}
-              descripcion={
-                c.hojaImpresa
-                  ? "Lleva la marca «Reimpresa»: sustituye a la que ya se entregó."
-                  : "Carta vertical, con su QR para registrar cómo terminó."
-              }
-              orientacion="vertical"
-              sujeto="La hoja"
-              tituloVista="Vista previa de la hoja quirúrgica"
-              archivo={`hoja-quirurgica-${c.fecha}.pdf`}
-              errorGenerico="No se pudo generar la hoja quirúrgica. Vuelve a intentarlo."
-              disparador={
-                <Accion
-                  icono="imprimir"
-                  aria-label={c.hojaImpresa ? "Reimprimir hoja" : "Imprimir hoja"}
-                >
-                  Hoja
-                </Accion>
-              }
-              datosBoton={{ "data-ms-imprimir": c.programacionId }}
-            />
+            <ImprimirSinPendientes>
+              <HojaImprimirPDF
+                ruta={pdf({
+                  tipo: "hoja_quirurgica",
+                  fecha: c.fecha,
+                  programaciones: c.programacionId,
+                })}
+                titulo={c.hojaImpresa ? "Reimprimir su hoja" : "Imprimir su hoja"}
+                descripcion={
+                  c.hojaImpresa
+                    ? "Lleva la marca «Reimpresa»: sustituye a la que ya se entregó."
+                    : "Carta vertical, con su QR para registrar cómo terminó."
+                }
+                orientacion="vertical"
+                sujeto="La hoja"
+                tituloVista="Vista previa de la hoja quirúrgica"
+                archivo={`hoja-quirurgica-${c.fecha}.pdf`}
+                errorGenerico="No se pudo generar la hoja quirúrgica. Vuelve a intentarlo."
+                disparador={
+                  <Accion
+                    icono="imprimir"
+                    aria-label={c.hojaImpresa ? "Reimprimir hoja" : "Imprimir hoja"}
+                  >
+                    Hoja
+                  </Accion>
+                }
+                datosBoton={{ "data-ms-imprimir": c.programacionId }}
+              />
+            </ImprimirSinPendientes>
           ) : null}
           {puede && c.fecha > lectura.hoy ? (
             <Accion
@@ -878,61 +874,65 @@ export function BotonesHojasDelDia({
   const largo = mayuscula(fechaLarga(fecha));
   return (
     <>
-      <HojaImprimirPDF
-        ruta={pdf({ tipo: "hoja_dia", fecha })}
-        titulo="Hoja del día"
-        descripcion={`Carta horizontal · ${largo}. Por sala y turno.`}
-        orientacion="horizontal"
-        sujeto="La hoja del día"
-        tituloVista="Vista previa de la hoja del día"
-        archivo={`hoja-del-dia-${fecha}.pdf`}
-        errorGenerico="No se pudo generar la hoja del día. Vuelve a intentarlo."
-        disparador={
-          soloIconos ? (
-            <button
-              type="button"
-              className="mt-ib"
-              aria-label="Hoja del día"
-              data-pista="Hoja del día"
-            >
-              <Icono nombre="documento" tamano={19} />
-            </button>
-          ) : (
-            <Boton variante="gris" tamano="normal" icono="documento" ancho="completo">
-              Hoja del día
-            </Boton>
-          )
-        }
-        datosBoton={{ "data-imprimir-hoja-dia": "" }}
-      />
-      {puedePublicar ? (
+      <ImprimirSinPendientes>
         <HojaImprimirPDF
-          ruta={pdf({ tipo: "hoja_quirurgica", fecha })}
-          titulo="Hojas quirúrgicas"
-          descripcion={`Una por cirugía · carta vertical · ${largo}.`}
-          orientacion="vertical"
-          sujeto="Las hojas"
-          tituloVista="Vista previa de las hojas quirúrgicas"
-          archivo={`hojas-quirurgicas-${fecha}.pdf`}
-          errorGenerico="No se pudieron generar las hojas quirúrgicas. Vuelve a intentarlo."
+          ruta={pdf({ tipo: "hoja_dia", fecha })}
+          titulo="Hoja del día"
+          descripcion={`Carta horizontal · ${largo}. Por sala y turno.`}
+          orientacion="horizontal"
+          sujeto="La hoja del día"
+          tituloVista="Vista previa de la hoja del día"
+          archivo={`hoja-del-dia-${fecha}.pdf`}
+          errorGenerico="No se pudo generar la hoja del día. Vuelve a intentarlo."
           disparador={
             soloIconos ? (
               <button
                 type="button"
                 className="mt-ib"
-                aria-label="Hojas quirúrgicas"
-                data-pista="Hojas quirúrgicas"
+                aria-label="Hoja del día"
+                data-pista="Hoja del día"
               >
-                <Icono nombre="imprimir" tamano={19} />
+                <Icono nombre="documento" tamano={19} />
               </button>
             ) : (
-              <Boton variante="gris" tamano="normal" icono="imprimir" ancho="completo">
-                Hojas quirúrgicas
+              <Boton variante="gris" tamano="normal" icono="documento" ancho="completo">
+                Hoja del día
               </Boton>
             )
           }
-          datosBoton={{ "data-imprimir-hojas-quirurgicas": "" }}
+          datosBoton={{ "data-imprimir-hoja-dia": "" }}
         />
+      </ImprimirSinPendientes>
+      {puedePublicar ? (
+        <ImprimirSinPendientes>
+          <HojaImprimirPDF
+            ruta={pdf({ tipo: "hoja_quirurgica", fecha })}
+            titulo="Hojas quirúrgicas"
+            descripcion={`Una por cirugía · carta vertical · ${largo}.`}
+            orientacion="vertical"
+            sujeto="Las hojas"
+            tituloVista="Vista previa de las hojas quirúrgicas"
+            archivo={`hojas-quirurgicas-${fecha}.pdf`}
+            errorGenerico="No se pudieron generar las hojas quirúrgicas. Vuelve a intentarlo."
+            disparador={
+              soloIconos ? (
+                <button
+                  type="button"
+                  className="mt-ib"
+                  aria-label="Hojas quirúrgicas"
+                  data-pista="Hojas quirúrgicas"
+                >
+                  <Icono nombre="imprimir" tamano={19} />
+                </button>
+              ) : (
+                <Boton variante="gris" tamano="normal" icono="imprimir" ancho="completo">
+                  Hojas quirúrgicas
+                </Boton>
+              )
+            }
+            datosBoton={{ "data-imprimir-hojas-quirurgicas": "" }}
+          />
+        </ImprimirSinPendientes>
       ) : null}
     </>
   );

@@ -1,6 +1,7 @@
 import { lunesDe } from "@/lib/dominio/quirofano/dia";
 import {
   comprobar,
+  comprobarCola,
   fechaParaComprobar,
   type Comprobacion,
   type OpComprobable,
@@ -56,8 +57,14 @@ const espera = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 /** Tras perder la respuesta: enseguida y otra vez, por si apenas vuelve la red o la base aún guardaba. */
 const REINTENTOS_MS = [0, 1500, 3000];
 
-const claveDe = (op: OpComprobable): string => {
+/** También el acomodo a mano de la cola, que no es de ninguna semana. */
+export type OpGuardable =
+  OpComprobable | { op: "ordenarCola"; cola: "piso" | "externa"; ids: readonly string[] };
+
+const claveDe = (op: OpGuardable): string => {
   switch (op.op) {
+    case "ordenarCola":
+      return op.cola;
     case "programar":
       return op.ref.id;
     case "recuperar":
@@ -71,7 +78,7 @@ const claveDe = (op: OpComprobable): string => {
 };
 
 export interface OpcionesComprobacion<T extends object> {
-  op: OpComprobable;
+  op: OpGuardable;
   lanzar: () => Promise<ResultadoMs<T>>;
   /** Lo que se veía al mandarla. */
   antes: LecturaMiServicio | null;
@@ -95,9 +102,13 @@ export async function conComprobacion<T extends object>({
 }: OpcionesComprobacion<T>): Promise<ResultadoMs<T & Partial<QuedoMs>> | ResultadoMs<QuedoMs>> {
   const clave = claveDe(op);
   const mirar = async (): Promise<Comprobacion> => {
+    const nada = siFallaLaAccion(() => null);
+    if (op.op === "ordenarCola") {
+      const ya = await leerColaMiServicioAccion().catch(nada);
+      return ya ? comprobarCola(op, ya) : { quedo: "no_se_sabe" };
+    }
     const fecha = fechaParaComprobar(op, antes, pista);
     if (!fecha) return { quedo: "no_se_sabe" };
-    const nada = siFallaLaAccion(() => null);
     const ahora = await leerMiServicioSemanaAccion({ lunes: lunesDe(fecha) }).catch(nada);
     if (!ahora) return { quedo: "no_se_sabe" };
     const cola = op.op === "desprogramar" ? await leerColaMiServicioAccion().catch(nada) : null;

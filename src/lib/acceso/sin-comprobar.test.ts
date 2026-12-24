@@ -55,7 +55,6 @@ const PENDIENTES: Record<string, number> = {
   "src/app/(publico)/e/[token]/route.ts": 1,
   "src/app/(publico)/entrar/segundo-factor/page.tsx": 1,
   "src/app/(publico)/entrar/verificar/page.tsx": 1,
-  "src/app/api/quirofano/cie/route.ts": 1,
   "src/lib/servidor/jefatura.ts": 3,
   "src/lib/servidor/passkeys.ts": 2,
   "src/lib/servidor/primer-arranque.ts": 1,

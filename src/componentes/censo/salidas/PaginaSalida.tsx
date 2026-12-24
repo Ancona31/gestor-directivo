@@ -14,11 +14,11 @@ import { EmbudoCompletar } from "@/componentes/censo/completar/EmbudoCompletar";
 import {
   leerCamasLibres,
   leerCensoDelDia,
+  leerEstanciaPorCompletar,
   leerMaterialContestado,
   leerProtocoloPropuesto,
   leerServiciosInterconsulta,
   type CensoDelDia,
-  type PacienteDelCenso,
 } from "@/lib/datos/censo";
 import { exigirCaptura } from "@/lib/datos/censo/exigir-captura";
 import { leerDatosParaIngreso } from "@/lib/datos/censo/ingreso";
@@ -36,6 +36,7 @@ import {
   queYDonde,
   textoEsperaHilo,
   textoManejoConjunto,
+  type FilaCenso,
 } from "@/lib/dominio/censo";
 import {
   EmbudoActualizar,
@@ -49,6 +50,7 @@ import {
   EmbudoSalida,
   EmbudoTercerNivel,
   MarcoSalida,
+  type IdentidadSalida,
   type PacienteSalida,
 } from "./EmbudosSalida";
 import { EmbudoIniciarProtocolo } from "./EmbudoIniciarProtocolo";
@@ -193,8 +195,61 @@ async function serviciosDe(cliente: Parameters<typeof leerServiciosInterconsulta
   }
 }
 
-function diagnostico(f: PacienteDelCenso): string {
-  return formatoDiagnostico(f.diagnostico);
+function identidad(f: FilaCenso): IdentidadSalida {
+  return {
+    estanciaId: f.estancia_id,
+    nombre: f.paciente.nombre,
+    cama: f.cama,
+    camaAjena: camaAjena(f),
+    fueraSinCama: fueraSinCama(f) ? (f.fuera?.cama_liberada ?? "") : null,
+    espera: f.espera_cama
+      ? {
+          lugar: dondeEspera(f.espera_cama),
+          desde: f.espera_cama.desde,
+          aproximada: f.espera_cama.aproximada ?? false,
+        }
+      : null,
+    diagnostico: formatoDiagnostico(f.diagnostico),
+  };
+}
+
+const SinRespuestaDelServidor = () => (
+  <ErrorAlCargar mensaje="No hubo respuesta del servidor. Revisa la conexión e intenta de nuevo." />
+);
+
+const NoEstaEnElCenso = () => (
+  <Vacio
+    titulo="No está en el censo"
+    descripcion="El paciente ya egresó o no es de este servicio. No se cambió nada."
+  />
+);
+
+/** «Completar ingreso»: lee solo a este paciente, no el censo. */
+async function CuerpoCompletar({ estancia }: { estancia: string }) {
+  const { cliente } = await exigirCaptura();
+  const f = await leerEstanciaPorCompletar(cliente, estancia).catch(() => "sin_respuesta" as const);
+  if (f === "sin_respuesta") return <SinRespuestaDelServidor />;
+  if (!f) return <NoEstaEnElCenso />;
+  const faltan = faltanDelIngreso(f);
+  // Los mismos médicos de base que ofrece el ingreso; sin la lista, ese paso lo dice.
+  const medicos = faltan.includes("tratante")
+    ? await leerDatosParaIngreso(cliente)
+        .then((d) => d.medicos)
+        .catch(() => null)
+    : [];
+  return (
+    <EmbudoCompletar
+      p={identidad(f)}
+      datos={{
+        faltan,
+        diagnostico: { cie10: f.diagnostico.cie10, texto: f.diagnostico.texto },
+        alergias: f.paciente.alergias,
+        sinAlergiasConocidas: f.paciente.sin_alergias_conocidas,
+        pendienteImagen: f.pendientes.find((x) => x.tipo === "rx_lesion")?.id ?? null,
+        medicos,
+      }}
+    />
+  );
 }
 
 async function Contenido({
@@ -236,15 +291,19 @@ async function Contenido({
   // la pantalla "Hecho" con su Deshacer sigue a la vista.
   return (
     <MarcoSalida estanciaId={estancia}>
-      <Cuerpo
-        estancia={estancia}
-        embudo={embudo}
-        horaAhora={horaAhora}
-        tipoInicial={tipoInicial}
-        servicioInicial={servicioInicial}
-        yaSeFue={yaSeFue}
-        valoracion={valoracion}
-      />
+      {embudo === "completar" ? (
+        <CuerpoCompletar estancia={estancia} />
+      ) : (
+        <Cuerpo
+          estancia={estancia}
+          embudo={embudo}
+          horaAhora={horaAhora}
+          tipoInicial={tipoInicial}
+          servicioInicial={servicioInicial}
+          yaSeFue={yaSeFue}
+          valoracion={valoracion}
+        />
+      )}
     </MarcoSalida>
   );
 }
@@ -259,7 +318,7 @@ async function Cuerpo({
   valoracion,
 }: {
   estancia: string;
-  embudo: ClaveSalida;
+  embudo: Exclude<ClaveSalida, "completar">;
   horaAhora: boolean;
   tipoInicial: TipoEgresoInicial | null;
   servicioInicial: string | null;
@@ -275,32 +334,12 @@ async function Cuerpo({
   try {
     censo = await leerCensoDelDia(cliente);
   } catch {
-    return (
-      <ErrorAlCargar mensaje="No hubo respuesta del servidor. Revisa la conexión e intenta de nuevo." />
-    );
+    return <SinRespuestaDelServidor />;
   }
   const f = censo.pacientes.find((x) => x.estancia_id === estancia);
-  if (!f)
-    return (
-      <Vacio
-        titulo="No está en el censo"
-        descripcion="El paciente ya egresó o no es de este servicio. No se cambió nada."
-      />
-    );
+  if (!f) return <NoEstaEnElCenso />;
   const p: PacienteSalida = {
-    estanciaId: f.estancia_id,
-    nombre: f.paciente.nombre,
-    cama: f.cama,
-    camaAjena: camaAjena(f),
-    fueraSinCama: fueraSinCama(f) ? (f.fuera?.cama_liberada ?? "") : null,
-    espera: f.espera_cama
-      ? {
-          lugar: dondeEspera(f.espera_cama),
-          desde: f.espera_cama.desde,
-          aproximada: f.espera_cama.aproximada ?? false,
-        }
-      : null,
-    diagnostico: diagnostico(f),
+    ...identidad(f),
     estado: f.estadoEfectivo,
     estadoMotivo: f.estado_motivo,
     espacio: `salidas:${captura.personalId ?? "jefe"}`,
@@ -318,29 +357,6 @@ async function Cuerpo({
   };
 
   switch (embudo) {
-    case "completar": {
-      const faltan = faltanDelIngreso(f);
-      const imagen = f.pendientes.find((x) => x.tipo === "rx_lesion")?.id ?? null;
-      // Los mismos médicos de base que ofrece el ingreso; sin la lista, ese paso lo dice.
-      const medicos = faltan.includes("tratante")
-        ? await leerDatosParaIngreso(cliente)
-            .then((d) => d.medicos)
-            .catch(() => null)
-        : [];
-      return (
-        <EmbudoCompletar
-          p={p}
-          datos={{
-            faltan,
-            diagnostico: { cie10: f.diagnostico.cie10, texto: f.diagnostico.texto },
-            alergias: f.paciente.alergias,
-            sinAlergiasConocidas: f.paciente.sin_alergias_conocidas,
-            pendienteImagen: imagen,
-            medicos,
-          }}
-        />
-      );
-    }
     case "valoracion": {
       const x = f.pendientes.find((y) => y.id === valoracion?.pendiente);
       const h = x?.hilo;

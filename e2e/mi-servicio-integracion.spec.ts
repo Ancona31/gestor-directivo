@@ -194,6 +194,9 @@ test("Teléfono 390: el dedo programa, mueve y reordena; la lista se desplaza; p
   await elegir.locator(`[data-ms-cola-item="${e.cx.karla}"]`).click();
   await expect.poll(() => vivo(e.cx.karla)).toBe(`${mar}|matutino|2`);
   await expect(page.locator("[data-ms-chip]", { hasText: "Karla Puc" })).toBeVisible();
+  // Ya confirmada: mientras dice «Guardando» no se levanta (ni con la hoja aún yéndose).
+  await expect(page.locator("[data-ms-guardando]")).toHaveCount(0, { timeout: 15_000 });
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
   await dedo(
     page,
     `[data-ms-arrastrable^='chip:']:has-text("Karla Puc")`,
