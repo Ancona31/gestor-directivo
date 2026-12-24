@@ -12,6 +12,7 @@ import {
   psql,
   sembrarJefatura,
   type Jefatura,
+  sinFestivosDeFabrica,
 } from "./apoyo/supabase";
 import { quitarSesion } from "./apoyo/sesion";
 
@@ -79,6 +80,7 @@ async function sembrar(): Promise<Escenario> {
   const unidadId = uuid(psql(`select unidad_id from public.servicios where id = '${servicioId}'`));
   psql(`insert into privado.colegiada_anfitrion (unidad_id, servicio_id) values ('${unidadId}', '${servicioId}');
         select app.quirofano_sembrar('${unidadId}', '${servicioId}');`);
+  sinFestivosDeFabrica(unidadId, servicioId);
   const jefe = await clienteJefe(j);
   const salas: string[] = [];
   for (const [i, nombre] of ["Sala 1", "Sala 2"].entries()) {
