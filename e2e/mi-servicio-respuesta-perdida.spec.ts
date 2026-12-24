@@ -284,6 +284,7 @@ for (const p of PANTALLAS) {
     await expect(datos.getByRole("alert")).toContainText("No quedó guardado", { timeout: 20_000 });
     expect(notas()).toBe("Con intensificador");
     await ficha.locator("[data-ms-guardar-datos]").click();
+    await expect(datos).toHaveAttribute("data-ms-datos", "", { timeout: 20_000 });
     await expect(datos).toContainText("Sin garrote", { timeout: 20_000 });
     expect(notas()).toBe("Sin garrote");
   });
