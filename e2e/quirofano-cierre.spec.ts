@@ -507,7 +507,7 @@ test.describe("cierre en el teléfono (390)", () => {
       .click();
     const guardar = page.locator(".cz-guardar");
     await expect(guardar).toHaveText(/Guardar$/);
-    const perdida = await perderLaSiguienteRespuesta(page, "cerrarCirugiaAccion");
+    const perdida = await perderLaSiguienteRespuesta(page, cirugia);
     await guardar.click();
     await perdida.ocurrio;
     const cierres = () =>

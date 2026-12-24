@@ -23,6 +23,7 @@ import {
   irALaPrimeraFalta,
 } from "@/componentes/quirofano/formulario/BarraFormulario";
 import { BuscadorProcedimiento } from "@/componentes/quirofano/BuscadorProcedimiento";
+import { buscarDiagnosticoCie, buscarOperacionCie } from "@/componentes/quirofano/fuente-cie";
 import { PildoraIncapacidad } from "@/componentes/quirofano/Piezas";
 import "@/componentes/quirofano/quirofano.css";
 import { validarAgregado } from "@/lib/dominio/agregado";
@@ -60,8 +61,6 @@ import {
 import { TITULO_RECORTE, modoDeRecorteQuirofano } from "@/lib/dominio/quirofano/recorte-fotos";
 import { NO_SE_PUDO } from "@/lib/datos/quirofano/solicitud-externa-operaciones";
 import {
-  buscarDiagnosticoExterna,
-  buscarOperacionExterna,
   comprobarEnvioExterna,
   enviarSolicitudExterna,
 } from "@/lib/servidor/quirofano/solicitud-externa";
@@ -481,7 +480,7 @@ export function FormularioSolicitud({
           <div className="esquina-continua flex flex-col gap-5 rounded-grupo bg-superficie p-4">
             <BuscadorCie
               catalogo="cie10"
-              buscar={buscarDiagnosticoExterna}
+              buscar={buscarDiagnosticoCie}
               codigo={f.diagnostico.codigo}
               texto={f.diagnostico.texto}
               maxTexto={300}
@@ -522,7 +521,7 @@ export function FormularioSolicitud({
             ) : null}
             <BuscadorProcedimiento
               precargarComplemento={false}
-              buscar={buscarOperacionExterna}
+              buscar={buscarOperacionCie}
               codigo={f.operacion.codigo}
               texto={f.operacion.texto}
               error={
