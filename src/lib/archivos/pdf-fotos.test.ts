@@ -3,6 +3,7 @@ import {
   LADO_PAGINA,
   contarPaginasPdf,
   dimensionesJpeg,
+  jpegsDePdfPropio,
   paginaDeImagen,
   pdfDeJpegs,
 } from "./pdf-fotos";
@@ -117,5 +118,54 @@ describe("pdfDeJpegs", () => {
   it("falla sin páginas o con algo que no es JPEG", () => {
     expect(() => pdfDeJpegs([])).toThrow(/al menos una página/);
     expect(() => pdfDeJpegs([{ bytes: new Uint8Array([1, 2, 3]) }])).toThrow(/no es una foto JPEG/);
+  });
+});
+
+describe("jpegsDePdfPropio", () => {
+  const bytes = (t: string) => new TextEncoder().encode(t);
+  const juntar = (...p: Uint8Array[]) => new Uint8Array(p.flatMap((x) => [...x]));
+  /** Datos de imagen que parecen texto del PDF: no lo deben confundir. */
+  const tramposa = juntar(
+    jpegFalso(700, 900),
+    bytes("/Filter /DCTDecode /Length 3 >>\nstream\nabc\nendstream"),
+  );
+
+  it("devuelve las fotos byte por byte y en orden, de una a 50 hojas", () => {
+    const fotos = [jpegFalso(1600, 1200), tramposa, jpegFalso(800, 2000, 1)];
+    for (const f of [[fotos[0]], fotos, Array.from({ length: 50 }, (_, i) => fotos[i % 3])])
+      expect(jpegsDePdfPropio(pdfDeJpegs(f.map((b) => ({ bytes: b }))))).toEqual(f);
+  });
+
+  it("un PDF ajeno, recortado o con un solo byte distinto no se reconoce", () => {
+    const propio = pdfDeJpegs([{ bytes: jpegFalso(1600, 1200) }, { bytes: tramposa }]);
+    expect(jpegsDePdfPropio(bytes("%PDF-1.7\n1 0 obj\n<< /Type /Catalog >>\nendobj\n%%EOF"))).toBe(
+      null,
+    );
+    expect(jpegsDePdfPropio(new Uint8Array())).toBe(null);
+    expect(jpegsDePdfPropio(propio.subarray(0, propio.length - 40))).toBe(null);
+    expect(jpegsDePdfPropio(juntar(propio, bytes("\n1 0 obj << /Type /Page >>")))).toBe(null);
+    // Con margen (como los de antes), con otra versión, con otra página: se ve distinto a su foto.
+    for (const [de, a] of [
+      ["/MediaBox [0 0 792 594]", "/MediaBox [0 0 792 612]"],
+      ["%PDF-1.4", "%PDF-1.5"],
+      ["q 792 0 0 594 0 0 cm", "q 792 0 0 594 9 0 cm"],
+    ]) {
+      const i = latin(propio).indexOf(de);
+      expect(i, de).toBeGreaterThanOrEqual(0);
+      const otro = propio.slice();
+      otro.set(bytes(a), i);
+      expect(jpegsDePdfPropio(otro), a).toBe(null);
+    }
+  });
+
+  it("si la foto suelta no se vería como en su hoja (con giro EXIF o CMYK), tampoco", () => {
+    const girada = juntar(
+      new Uint8Array([0xff, 0xd8, 0xff, 0xe1, 0x00, 0x22]),
+      bytes("Exif\0\0MM\0*\0\0\0\b\0\x01"),
+      new Uint8Array([0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, 6, 0, 0, 0, 0, 0, 0]),
+      jpegFalso(1600, 1200).subarray(2),
+    );
+    expect(jpegsDePdfPropio(pdfDeJpegs([{ bytes: girada }]))).toBe(null);
+    expect(jpegsDePdfPropio(pdfDeJpegs([{ bytes: jpegFalso(1600, 1200, 4) }]))).toBe(null);
   });
 });

@@ -145,7 +145,7 @@ function subidoHace(archivoId: string, hace: string) {
     commit;`);
 }
 
-/** Cuántas veces se abrió el archivo (bitácora de lecturas). */
+/** Cuántas veces se vio el archivo, en miniatura o completo (bitácora de lecturas). */
 const aperturas = (archivoId: string) =>
   Number(psql(`select count(*) from auditoria.lecturas where objeto_id = '${uuid(archivoId)}'`));
 

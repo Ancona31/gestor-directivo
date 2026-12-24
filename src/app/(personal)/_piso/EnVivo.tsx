@@ -21,6 +21,7 @@ const QUIETO: EnVivo = {
   deOtros: new Map(),
   versiones: VERSIONES_INICIALES,
   comparar: async () => "no-se-pudo",
+  leidoCon: null,
 };
 const Contexto = createContext<EnVivo>(QUIETO);
 

@@ -5,12 +5,13 @@
  *
  *  - Cada archivo se abre con su URL firmada de 60 s (la apertura queda registrada en la base), se
  *    baja con `cache: "no-store"` y vive como blob en memoria; nada se guarda en el navegador ni en
- *    el service worker.
+ *    el service worker. Las de una tarjeta se piden en una sola petición (direcciones.ts).
  *  - `ProveedorImagenes`: mientras una hoja de fotos está abierta (completados, evolución, detalle,
  *    visor, comparar), cada archivo se abre UNA vez y lo comparten la miniatura, la foto en grande y
  *    la comparación; no se registra una apertura por cada vista. Al cerrarse todo, se libera.
  *    Sin proveedor, cada imagen se abre por su cuenta (como antes).
- *  - Las fotos de los pendientes se guardan como PDF de una hoja: se dibuja la primera con pdf.js.
+ *  - Las fotos de los pendientes se guardan como PDF de una hoja: se saca su foto tal cual; de un PDF
+ *    que no armó la app se dibuja la primera hoja con pdf.js.
  */
 import {
   createContext,
@@ -21,20 +22,23 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { urlAdjunto } from "@/app/(personal)/_piso/acciones-visor-adjuntos";
+import { jpegsDePdfPropio } from "@/lib/archivos/pdf-fotos";
 import type { Adjunto } from "@/lib/dominio/censo";
-import { siFallaLaAccion } from "@/lib/navegacion/acciones";
+import { useAbrirArchivo } from "./ConservarFotos";
 
 export type CargaImagen =
   { url: string; error?: undefined } | { url?: undefined; error: string } | null;
 
 const NO_ABRE = "No se pudo abrir";
 
-/** Dibuja la primera hoja de un PDF en una imagen (blob:). */
+/** La primera hoja de un PDF en una imagen (blob:): su foto, si lo armó la app; si no, dibujada. */
 export async function primeraHoja(blob: Blob, ppp: number): Promise<string> {
+  const datos = new Uint8Array(await blob.arrayBuffer());
+  const foto = jpegsDePdfPropio(datos)?.[0];
+  if (foto) return URL.createObjectURL(new Blob([foto as BlobPart], { type: "image/jpeg" }));
   const { cargarPdfjs } = await import("@/componentes/impresion/pdf");
   const pdfjs = await cargarPdfjs();
-  const tarea = pdfjs.getDocument({ data: new Uint8Array(await blob.arrayBuffer()) });
+  const tarea = pdfjs.getDocument({ data: datos });
   try {
     const doc = await tarea.promise;
     const pagina = await doc.getPage(1);
@@ -57,18 +61,6 @@ export async function primeraHoja(blob: Blob, ppp: number): Promise<string> {
   }
 }
 
-/** Abre el archivo (URL firmada de vida corta, registrada) y lo trae a memoria. */
-export async function bajarAdjunto(archivoId: string): Promise<Blob> {
-  const r = await urlAdjunto(archivoId).catch(
-    siFallaLaAccion(() => ({ ok: false as const, error: NO_ABRE })),
-  );
-  if (!r.ok) throw new Error(r.error);
-  // Nunca de caché: la URL vence en 60 s y el archivo es clínico.
-  const resp = await fetch(r.valor.url, { cache: "no-store" });
-  if (!resp.ok) throw new Error(String(resp.status));
-  return resp.blob();
-}
-
 const dibujar = (blob: Blob, mime: string, ppp: number) =>
   mime === "application/pdf" ? primeraHoja(blob, ppp) : Promise.resolve(URL.createObjectURL(blob));
 
@@ -81,7 +73,7 @@ interface Almacen {
   liberar: () => void;
 }
 
-function crearAlmacen(): Almacen {
+function crearAlmacen(abrir: (archivoId: string) => Promise<Blob>): Almacen {
   const blobs = new Map<string, Promise<Blob>>();
   const imagenes = new Map<string, Promise<string>>();
   const urls: string[] = [];
@@ -89,7 +81,7 @@ function crearAlmacen(): Almacen {
     blob(id) {
       let p = blobs.get(id);
       if (!p) {
-        p = bajarAdjunto(id);
+        p = abrir(id);
         // Si falla, se puede reintentar con otro toque.
         p.catch(() => blobs.delete(id));
         blobs.set(id, p);
@@ -123,14 +115,17 @@ const ContextoAlmacen = createContext<Almacen | null>(null);
 
 /**
  * Comparten lo abierto las hojas de fotos que viven dentro. Con `activo` en falso (todo cerrado)
- * se libera la memoria; la siguiente apertura vuelve a pedir su URL firmada.
+ * se libera; la siguiente apertura vuelve a registrarse, y dentro de una ficha (ConservarFotos) toma
+ * de memoria lo que ya se había bajado.
  */
 export function ProveedorImagenes({ activo, children }: { activo: boolean; children: ReactNode }) {
-  const [almacen, setAlmacen] = useState<Almacen>(crearAlmacen);
-  const [antes, setAntes] = useState(activo);
-  if (antes !== activo) {
-    setAntes(activo);
-    if (!activo) setAlmacen(crearAlmacen());
+  const abrir = useAbrirArchivo();
+  const [almacen, setAlmacen] = useState<Almacen>(() => crearAlmacen(abrir));
+  const [antes, setAntes] = useState({ activo, abrir });
+  if (antes.activo !== activo || antes.abrir !== abrir) {
+    setAntes({ activo, abrir });
+    // Todo cerrado, o la ficha pasó a otro paciente (estrena memoria): empieza vacío.
+    if (!activo || antes.abrir !== abrir) setAlmacen(crearAlmacen(abrir));
   }
   useEffect(() => () => almacen.liberar(), [almacen]);
   return <ContextoAlmacen.Provider value={almacen}>{children}</ContextoAlmacen.Provider>;
@@ -153,6 +148,7 @@ export function useImagen(
   intento = 0,
 ): CargaImagen {
   const almacen = useContext(ContextoAlmacen);
+  const abrir = useAbrirArchivo();
   const [carga, setCarga] = useState<CargaImagen>(null);
   const id = adjunto?.archivo_id ?? null;
   const mime = adjunto?.mime ?? "";
@@ -162,7 +158,7 @@ export function useImagen(
     let local: string | null = null;
     const pedir = almacen
       ? almacen.imagen({ archivo_id: id, mime }, ppp)
-      : bajarAdjunto(id).then((b) => dibujar(b, mime, ppp));
+      : abrir(id).then((b) => dibujar(b, mime, ppp));
     pedir.then(
       (u) => {
         if (!almacen) local = u;
@@ -178,25 +174,26 @@ export function useImagen(
       if (local) URL.revokeObjectURL(local);
       setCarga(null);
     };
-  }, [almacen, id, mime, activo, ppp, intento]);
+  }, [almacen, abrir, id, mime, activo, ppp, intento]);
   return carga;
 }
 
 /** El blob del archivo (para compartir o descargar lo que ya se ve, sin abrirlo otra vez). */
 export function useBlobDe(archivoId: string | null, activo: boolean): Blob | null {
   const almacen = useContext(ContextoAlmacen);
+  const abrir = useAbrirArchivo();
   const [blob, setBlob] = useState<{ id: string; b: Blob } | null>(null);
   useEffect(() => {
     if (!archivoId || !activo) return;
     let vigente = true;
-    (almacen ? almacen.blob(archivoId) : bajarAdjunto(archivoId)).then(
+    (almacen ? almacen.blob(archivoId) : abrir(archivoId)).then(
       (b) => vigente && setBlob({ id: archivoId, b }),
       () => undefined,
     );
     return () => {
       vigente = false;
     };
-  }, [almacen, archivoId, activo]);
+  }, [almacen, abrir, archivoId, activo]);
   return blob && blob.id === archivoId ? blob.b : null;
 }
 

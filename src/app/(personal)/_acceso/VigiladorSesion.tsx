@@ -7,6 +7,7 @@ import { fechaHoraMerida } from "@/lib/dominio/fechas";
 import { RUTA_DESBLOQUEAR, rutaDeAcceso } from "@/lib/acceso/rutas-acceso";
 import { crearVigilante, esUsoReal, EVENTOS_DE_USO } from "@/lib/acceso/vigilante-inactividad";
 import { guardarAccion } from "@/lib/navegacion/acciones";
+import { anunciarSesionCerrada } from "@/lib/navegacion/sesion-cerrada";
 import {
   bloquearAhora,
   cerrarMiDispositivo,
@@ -37,9 +38,12 @@ async function preguntar(method: "GET" | "POST"): Promise<Estado | null> {
   }
 }
 
-const irADesbloquear = (ruta: string) =>
+function irADesbloquear(ruta: string) {
+  // Con mala red la pantalla nueva tarda: lo que hay en memoria se suelta ya.
+  anunciarSesionCerrada();
   // Navegación completa: descarta lo que el navegador guardaba de las pantallas.
   window.location.replace(`${RUTA_DESBLOQUEAR}?siguiente=${encodeURIComponent(ruta)}`);
+}
 
 /**
  * Bloqueo por inactividad del lado del cliente: avisa al servidor del uso real de la persona
@@ -191,7 +195,10 @@ export function VigiladorSesion() {
               sinValor: true,
             },
             // Navegación completa: quien sigue no hereda nada de la pantalla ni del nombre elegido.
-            () => window.location.replace(RUTA_DESBLOQUEAR),
+            () => {
+              anunciarSesionCerrada();
+              window.location.replace(RUTA_DESBLOQUEAR);
+            },
           )
         }
       >

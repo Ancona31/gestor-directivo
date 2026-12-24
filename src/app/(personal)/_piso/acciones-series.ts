@@ -3,13 +3,7 @@
 import { refresh } from "next/cache";
 import { ErrorCenso } from "@/lib/datos/censo";
 import { capturaConNombre, capturaVigente } from "@/lib/datos/censo/exigir-captura";
-import {
-  cambiarSerie,
-  crearSerie,
-  leerSeriesDeEstancia,
-  leerSeriesDelPiso,
-  type AccionSerie,
-} from "@/lib/datos/series";
+import { cambiarSerie, crearSerie, leerSeriesDelPiso, type AccionSerie } from "@/lib/datos/series";
 import { armarPedido, type PedidoPendiente } from "@/lib/dominio/censo";
 import {
   faltaEnOpciones,
@@ -89,14 +83,6 @@ export async function cambiarSerieAccion(
   } catch (e) {
     return falla(e);
   }
-}
-
-/** La tira de la ficha (solo lectura; pone al día antes de leer). */
-export async function seriesDeEstanciaAccion(estanciaId: string): Promise<ResumenSerie[] | null> {
-  if (!UUID.test(estanciaId)) return null;
-  const s = await capturaVigente().catch(() => null);
-  if (!s) return null;
-  return leerSeriesDeEstancia(s.cliente, estanciaId).catch(() => null);
 }
 
 /** Las series vivas del piso (marcas del pase y del censo, tablero del jefe). */

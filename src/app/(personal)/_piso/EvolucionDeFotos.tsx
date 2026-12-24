@@ -13,7 +13,7 @@
  *  - `HojaEvolucion`: la serie completa, desde la ficha («Ver evolución») o desde completados.
  *  - `FilaSerie` / `agruparSeries`: en completados la serie es UN renglón, no uno por día.
  */
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Boton, FilaLista, Icono, IconoRecuadro, Lista, Modal } from "@/componentes/ui";
 import {
   CompararFotos,
@@ -34,10 +34,8 @@ import {
   type SerieConFotos,
 } from "@/lib/dominio/evolucion-fotos";
 import { ETIQUETA_FRECUENCIA } from "@/lib/dominio/pendientes-recurrentes";
-import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
-import { leerEvolucionDeFotosAccion } from "./acciones-adjuntos";
 import { usePiso } from "./contexto";
-import { useVersionEnVivo } from "./EnVivo";
+import { useParteDeFicha } from "./LecturaDeFicha";
 import { iconoDePendiente } from "./piezas";
 
 /**
@@ -46,22 +44,13 @@ import { iconoDePendiente } from "./piezas";
  */
 export function useEvolucionDeFotos(estanciaId: string, clave: string) {
   const piso = usePiso();
-  const vivo = useVersionEnVivo(estanciaId);
-  const [evolucion, setEvolucion] = useState<EvolucionDeFotos | null>(null);
-  const [vuelta, setVuelta] = useState(0);
-  useEffect(() => {
-    let vigente = true;
-    // Complemento de la ficha: si no llega, los renglones se ven uno por uno, como antes.
-    void leerEvolucionDeFotosAccion(estanciaId)
-      .catch(fallaDeAccionCallada)
-      .then((r) => {
-        if (vigente && r?.ok) setEvolucion(r.valor);
-      });
-    return () => {
-      vigente = false;
-    };
-  }, [estanciaId, clave, piso.versionFotos, vuelta, vivo]);
-  return { evolucion, recargar: () => setVuelta((v) => v + 1) };
+  // Si no llega, los renglones se ven uno por uno, como antes de las series.
+  const { valor, error, recargar } = useParteDeFicha(
+    estanciaId,
+    "evolucion",
+    `${clave}|${piso.versionFotos}`,
+  );
+  return { evolucion: valor, error, recargar };
 }
 
 /** La serie (con foto) de un renglón de completados. */

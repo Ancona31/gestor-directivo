@@ -11,7 +11,7 @@
  * abajo, "Agregar otro", foto opcional de la hoja y un solo "Guardar" (una operación atómica e
  * idempotente). Si falla, lo capturado se conserva y el mensaje lleva referencia.
  */
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Aviso, Boton, Esqueleto, FilaLista, Icono, Lista, Modal } from "@/componentes/ui";
 import { VisorAdjuntos } from "@/componentes/censo/VisorAdjuntos";
 import { CapturaBateria } from "@/componentes/censo/bateria/CapturaBateria";
@@ -43,11 +43,11 @@ import {
   type SugerenciaLaboratorio,
   type TipoPendiente,
 } from "@/lib/dominio/censo";
-import { capturarBateriaAccion, leerBateriasAccion } from "./acciones-adjuntos";
+import { capturarBateriaAccion } from "./acciones-adjuntos";
 import { usePiso } from "./contexto";
-import { useVersionEnVivo } from "./EnVivo";
 import { abrirCamara, abrirGaleria } from "./FotoDePendiente";
-import { ErrorDeLectura, sinRespuesta } from "./HistorialPendientes";
+import { ErrorDeLectura } from "./HistorialPendientes";
+import { useParteDeFicha } from "./LecturaDeFicha";
 import { EditarLab } from "./LabsPersonalizados";
 import {
   estadoValor,
@@ -93,39 +93,15 @@ export function LabsPorBateria({
 }) {
   const piso = usePiso();
   // En vivo (l1): se vuelven a leer cuando alguien del servicio cambia algo de ESTE paciente.
-  const vivo = useVersionEnVivo(p.estancia_id);
-  const [datos, setDatos] = useState<{
-    baterias: BateriaLeida[];
-    sugerencias: SugerenciaLaboratorio[];
-  } | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [vuelta, setVuelta] = useState(0);
+  const {
+    valor: datos,
+    error,
+    recargar,
+  } = useParteDeFicha(p.estancia_id, "laboratorios", `${piso.versionFotos}`);
   const [capturar, setCapturar] = useState(false);
   const [corrigiendo, setCorrigiendo] = useState<LabPersonalizado | null>(null);
   const [visor, setVisor] = useState<{ bateria: string; id: string } | null>(null);
   const [hojaPara, setHojaPara] = useState<{ bateriaId: string; foto: File } | null>(null);
-
-  useEffect(() => {
-    let vigente = true;
-    // Sin red la acción rechaza: sin este catch se quedaba «Cargando laboratorios» para siempre.
-    leerBateriasAccion(p.estancia_id).then(
-      (r) => {
-        if (!vigente) return;
-        if (r.ok) {
-          setDatos(r.valor);
-          setError(null);
-        } else setError(r.error);
-      },
-      (e: unknown) => {
-        const m = sinRespuesta(e);
-        if (vigente) setError(m);
-      },
-    );
-    return () => {
-      vigente = false;
-    };
-  }, [p.estancia_id, vuelta, piso.versionFotos, vivo]);
-  const recargar = () => setVuelta((v) => v + 1);
 
   const baterias = datos?.baterias ?? [];
   const enVisor = visor ? baterias.find((b) => b.id === visor.bateria) : null;

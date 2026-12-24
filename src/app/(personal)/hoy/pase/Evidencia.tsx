@@ -10,10 +10,10 @@
  *    tarjeta visible y de sus dos vecinas, para que la tira ya esté en su lugar al deslizar (sin
  *    brinco). Leer metadatos no abre ninguna foto. Se vuelve a leer cuando ESE paciente cambia
  *    (en vivo, l1) o con una foto guardada aquí; mientras llega, se queda lo anterior.
- *  - `TiraEvidencia`: hasta 4 miniaturas y «+N». Solo la tarjeta visible abre sus miniaturas
- *    (URL firmada de 60 s, `no-store`, registrada en la bitácora de lecturas: el mismo camino de la
- *    ficha, `useImagen`). La miniatura y el visor comparten la apertura (`ProveedorImagenes`):
- *    abrir en grande una foto de la tira no la vuelve a pedir.
+ *  - `TiraEvidencia`: hasta 4 miniaturas y «+N». Solo la tarjeta visible tiene las suyas, que llegan
+ *    con sus datos en la misma respuesta (1302; quedan en la bitácora como «miniatura»). Abrir una en
+ *    grande baja la imagen completa y queda como «ver». Los PDF, sin miniatura, se dibujan abriendo el
+ *    archivo y comparten esa apertura con el visor (`ProveedorImagenes`).
  *  - Un toque abre el visor ÚNICO de f1 (`VisorFotos`): se desliza entre toda la evidencia y, si
  *    la foto es de una serie, «Ver evolución» abre la evolución de f1 sin salir del pase.
  *  - `HojaEvidencia`: «+N» abre todo, agrupado (Radiografías, Series activas, Desde el último pase).
@@ -30,8 +30,12 @@ import {
 import { clases, Icono, Modal } from "@/componentes/ui";
 import { CLASE_BOTON_VISOR, VisorFotos } from "@/componentes/censo/fotos/Galeria";
 import { ProveedorImagenes, useImagen, useVisible } from "@/componentes/censo/fotos/imagenes";
+import { crearMiniaturas } from "@/componentes/censo/fotos/miniaturas";
+import { ContextoMiniaturas, useMiniatura } from "@/componentes/censo/fotos/useMiniatura";
 import { versionDe } from "@/lib/en-vivo/aplicador";
-import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
+import { leerApi } from "@/lib/navegacion/leer-api";
+import { alCerrarseLaSesion } from "@/lib/navegacion/sesion-cerrada";
+import type { Miniaturas } from "@/lib/dominio/censo/miniaturas";
 import type { RelojDelServicio } from "@/lib/dominio/evolucion-fotos";
 import {
   cuadrosDeEvidencia,
@@ -42,7 +46,6 @@ import {
   type ElementoEvidencia,
   type GrupoEvidencia,
 } from "@/lib/dominio/pase/evidencia";
-import { leerEvidenciaDelPaseAccion } from "../../_piso/acciones-adjuntos";
 import { usePiso } from "../../_piso/contexto";
 import { useEnVivoDelPiso } from "../../_piso/EnVivo";
 import { HojaEvolucion } from "../../_piso/EvolucionDeFotos";
@@ -54,10 +57,18 @@ const PPP_MINIATURA = 96;
 
 const ContextoEvidencia = createContext<ReadonlyMap<string, DatosEvidencia>>(new Map());
 
+async function leerEvidencia(estancia: string, conMiniaturas: boolean) {
+  const r = await leerApi(
+    `/api/censo/evidencia?estancia=${estancia}${conMiniaturas ? "&miniaturas=1" : ""}`,
+  );
+  return ((await r.json()) as { valor: DatosEvidencia & { miniaturas: Miniaturas } }).valor;
+}
+
 export function ProveedorEvidencia({
   ids,
   children,
 }: {
+  /** La tarjeta a la vista, primero; luego sus vecinas. */
   ids: readonly string[];
   children: ReactNode;
 }) {
@@ -67,26 +78,59 @@ export function ProveedorEvidencia({
   // Qué versión se pidió de cada paciente (para no pedir dos veces la misma).
   const pedidas = useRef(new Map<string, string>());
   const clave = ids.join(" ");
+  // Las miniaturas de la tarjeta a la vista. Al dejar de verse se sueltan; si se vuelve a ella, se
+  // piden (y se registran) otra vez.
+  const aLaVista = ids[0] ?? null;
+  const [visita, setVisita] = useState(() => ({ de: aLaVista, miniaturas: crearMiniaturas() }));
+  let deEsta = visita;
+  if (visita.de !== aLaVista) {
+    deEsta = { de: aLaVista, miniaturas: crearMiniaturas() };
+    setVisita(deEsta);
+  }
+  // Con miniaturas solo la primera lectura de la visita: un cambio en vivo no las vuelve a mandar.
+  const conMiniaturas = useRef<typeof deEsta | null>(null);
   useEffect(() => {
     let vigente = true;
     for (const id of clave ? clave.split(" ") : []) {
       const version = `${versionDe(versiones, id)}:${piso.versionFotos}`;
       if (pedidas.current.get(id) === version) continue;
       pedidas.current.set(id, version);
-      void leerEvidenciaDelPaseAccion(id)
-        .catch(fallaDeAccionCallada)
-        .then((r) => {
+      const primera = id === deEsta.de && conMiniaturas.current !== deEsta;
+      if (primera) conMiniaturas.current = deEsta;
+      leerEvidencia(id, primera).then(
+        ({ miniaturas, ...leido }) => {
           if (!vigente && pedidas.current.get(id) !== version) return;
-          if (r?.ok) setDatos((m) => new Map(m).set(id, r.valor));
+          deEsta.miniaturas.sembrar(miniaturas);
+          setDatos((m) => new Map(m).set(id, leido));
+        },
+        () => {
           // Sin respuesta: se queda lo anterior y se reintenta con el siguiente cambio.
-          else if (pedidas.current.get(id) === version) pedidas.current.delete(id);
-        });
+          if (pedidas.current.get(id) === version) pedidas.current.delete(id);
+          if (primera) conMiniaturas.current = null;
+        },
+      );
     }
     return () => {
       vigente = false;
     };
-  }, [clave, versiones, piso.versionFotos]);
-  return <ContextoEvidencia.Provider value={datos}>{children}</ContextoEvidencia.Provider>;
+  }, [clave, versiones, piso.versionFotos, deEsta]);
+  // La sesión se bloqueó o cambió de persona: no queda nada de los pacientes.
+  useEffect(
+    () =>
+      alCerrarseLaSesion(() => {
+        deEsta.miniaturas.soltar();
+        pedidas.current.clear();
+        setDatos(new Map());
+      }),
+    [deEsta],
+  );
+  return (
+    <ContextoEvidencia.Provider value={datos}>
+      <ContextoMiniaturas.Provider value={deEsta.miniaturas}>
+        {children}
+      </ContextoMiniaturas.Provider>
+    </ContextoEvidencia.Provider>
+  );
 }
 
 /** La evidencia de un paciente, ya en orden (vacía si aún no llega o no hay fotos). */
@@ -257,7 +301,10 @@ function MiniEvidencia({
   alAbrir: () => void;
 }) {
   const [ref, visible] = useVisible<HTMLSpanElement>();
-  const carga = useImagen(e.adjunto, cargar && visible, PPP_MINIATURA);
+  const mini = useMiniatura(e.adjunto, cargar && visible);
+  // Un PDF, o una foto que aún no tiene miniatura: se dibuja abriendo el archivo, como siempre.
+  const carga = useImagen(e.adjunto, cargar && visible && mini.falta, PPP_MINIATURA);
+  const src = mini.src ?? carga?.url;
   return (
     <button
       type="button"
@@ -271,15 +318,15 @@ function MiniEvidencia({
     >
       <span
         ref={ref}
-        data-miniatura={carga?.url ? "lista" : "cargando"}
+        data-miniatura={src ? "lista" : "cargando"}
         className={clases(
           "relative block aspect-square w-full overflow-hidden rounded-[10px] bg-relleno text-texto-terciario",
           e.falta && "outline-2 -outline-offset-2 outline-sistema-naranja",
         )}
       >
-        {carga?.url ? (
-          // eslint-disable-next-line @next/next/no-img-element -- imagen en memoria (blob:)
-          <img src={carga.url} alt="" className="absolute inset-0 size-full object-cover" />
+        {src ? (
+          // eslint-disable-next-line @next/next/no-img-element -- imagen en memoria (data: o blob:)
+          <img src={src} alt="" className="absolute inset-0 size-full object-cover" />
         ) : (
           <span className="absolute inset-0 grid place-items-center" aria-hidden="true">
             <Icono nombre={e.adjunto.tipo === "estudio" ? "radiografia" : "camara"} tamano={18} />

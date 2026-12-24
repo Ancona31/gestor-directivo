@@ -16,7 +16,13 @@ import {
   confirmarAdjuntoAccion,
   prepararAdjuntoAccion,
 } from "@/app/(personal)/_piso/acciones-adjuntos";
+import { noSabemos } from "@/lib/navegacion/acciones";
+import { protegerSubida } from "@/lib/navegacion/proteger-subida";
 import { SubidaInterrumpida, subirConProgreso } from "@/app/(personal)/_piso/subida";
+
+/** Reintentar vuelve a confirmar el mismo archivo: no se guarda dos veces. */
+export const CONFIRMACION_PERDIDA =
+  "No sabemos si se guardó: no llegó la respuesta. Toca Reintentar; si ya estaba, no se repite.";
 
 export type FaseFoto = "idle" | "preparando" | "subiendo" | "listo" | "error";
 
@@ -33,7 +39,12 @@ export interface DatosFotoPdf {
 export function useFotoComoPdf(estanciaId: string) {
   const [fase, setFase] = useState<FaseFoto>("idle");
   const [progreso, setProgreso] = useState(0);
-  const [error, setError] = useState<{ texto: string; reintentable: boolean } | null>(null);
+  // `dudoso`: se perdió la respuesta a la confirmación; pudo quedar guardada.
+  const [error, setError] = useState<{
+    texto: string;
+    reintentable: boolean;
+    dudoso?: boolean;
+  } | null>(null);
   const pdf = useRef<Blob | null>(null);
   const paginas = useRef(1);
   const datos = useRef<DatosFotoPdf | null>(null);
@@ -51,9 +62,9 @@ export function useFotoComoPdf(estanciaId: string) {
     setError(null);
   }, []);
 
-  const fallar = useCallback((texto: string, reintentable = true) => {
+  const fallar = useCallback((texto: string, reintentable = true, dudoso = false) => {
     setFase("error");
-    setError({ texto, reintentable });
+    setError({ texto, reintentable, dudoso });
     return false;
   }, []);
 
@@ -97,6 +108,7 @@ export function useFotoComoPdf(estanciaId: string) {
         );
       }
       setFase("subiendo");
+      const soltar = protegerSubida();
       try {
         if (!preparada.current) {
           const r = await prepararAdjuntoAccion(meta.estanciaId ?? estanciaId, {
@@ -123,8 +135,10 @@ export function useFotoComoPdf(estanciaId: string) {
           );
           subido.current = true;
         }
-        const c = await confirmarAdjuntoAccion(preparada.current.archivoId);
+        const c = await confirmarAdjuntoAccion(preparada.current.archivoId).catch(noSabemos);
         if (!c.ok) {
+          if ("codigo" in c)
+            return fallar(`${CONFIRMACION_PERDIDA} (ref.: confirmacion · red)`, true, true);
           const conRef = /\(ref\.:/.test(c.error) ? c.error : `${c.error} (ref.: confirmacion)`;
           return fallar(conRef, !c.sesionVencida);
         }
@@ -137,6 +151,8 @@ export function useFotoComoPdf(estanciaId: string) {
             ? "Se interrumpió la subida. La foto se conserva: toca Reintentar. (ref.: subida · red)"
             : `No se pudo subir la foto. Toca Reintentar. (ref.: subida · ${estado ?? "?"})`,
         );
+      } finally {
+        soltar();
       }
     },
     [estanciaId, fallar],
