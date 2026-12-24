@@ -15,6 +15,7 @@ import {
   psql,
   sembrarJefatura,
   type Jefatura,
+  sinFestivosDeFabrica,
 } from "./apoyo/supabase";
 import { cajaVisible } from "./apoyo/caja-visible";
 
@@ -129,6 +130,7 @@ async function sembrar(): Promise<Escenario> {
   const unidadId = uuid(psql(`select unidad_id from public.servicios where id = '${anfitrion}'`));
   psql(`insert into privado.colegiada_anfitrion (unidad_id, servicio_id) values ('${unidadId}', '${anfitrion}');
         select app.quirofano_sembrar('${unidadId}', '${anfitrion}');`);
+  sinFestivosDeFabrica(unidadId, anfitrion);
   const sh = (abreviatura: string) =>
     uuid(
       psql(`select id from public.servicios_hospital where unidad_id = '${unidadId}'
