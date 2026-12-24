@@ -1,0 +1,46 @@
+# Tablero
+
+Solo escribe el PM. Lo terminado se queda hasta cerrar la fase; luego se borra de aquí y vive en el estado del módulo.
+
+**Fase actual:** montaje del método (pasos en `ARRANQUE.md`). · **Actualizado:** 24-dic-2026
+
+## Sesiones
+
+| Sesión | Qué cuida | Situación | Siguiente paso |
+|---|---|---|---|
+| Base | Separación entre hospitales, avisos en vivo, protección de guardados, cuenta del dueño | Falta crear | Fase 1 |
+| Piso | Pacientes, pendientes, guardias, pase de visita | Existe | Escribir su relevo |
+| Quirófano | Programación, mesa, colegiada, moderador | Existe | Escribir su relevo |
+| Material | Pedidos, proveedores, contratos y hoja de consumo | Existe | Escribir su relevo |
+| Acceso | Entradas, códigos, permisos, configuración de personas | Existe | Escribir su relevo |
+| Administrativo | Calendario del servicio, vacaciones, conflictos y contacto con pacientes, incapacidades, reportes | Falta crear | Fase 11 |
+| Indicadores | Tablero con gráficas del manual metodológico | En espera | Fase 14 |
+| Telegram | Telegram, correo y centro de avisos | En espera | Fase 15 |
+| Configuración inicial | Guía para arrancar un servicio | En espera hasta que la app esté completa | Fase 16 |
+| Estética | Que web y apps sigan las mismas reglas de diseño | Falta crear | Reunir las reglas actuales |
+| Apps nativas | iPhone y Android con Expo | Falta crear, al terminar la app | Nada |
+| Rendimiento | Pruebas con 50, 100 y 300 personas | Existe | Escribir su relevo |
+| Revisor independiente | Busca fallas e intenta cruzar de hospital; uno nuevo por fase | Falta crear | Cierre de la fase 1 |
+| Producción y piloto | Ambiente real, respaldos, entrada de hospitales | Falta crear | Fase 17 |
+
+Las que hoy existen se cambian por una nueva cuando entregan su relevo (pasos en `ARRANQUE.md`). Las demás sesiones viejas de Argus no reciben trabajo. Si tienen algo sin entregar, el PM lo pasa a la sesión que corresponde.
+
+## En curso
+
+| Pedido | Sesión | Desde | Situación | Espera a |
+|---|---|---|---|---|
+
+## Esperando a Ángel
+
+| Qué | De quién | Desde |
+|---|---|---|
+| Quitar o no del repaso uno por uno las interconsultas en espera | Piso | 24-dic-2026 |
+| Si los días de un paciente que pasa a cargo de otro servicio siguen contando para Ortopedia | Indicadores | 1-dic-2026 |
+| Primera tanda de decisiones de Telegram | Telegram | 17-dic-2026 |
+
+## Números de migración apartados
+
+La última en `develop` es la 1306.
+
+| Del | Al | Sesión | Pedido |
+|---|---|---|---|

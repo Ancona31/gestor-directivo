@@ -1,0 +1,25 @@
+# Decisiones de Ángel
+
+La más nueva arriba. Solo escribe el PM. Si una cambia, no se borra: se marca «cambiada» y se enlaza la nueva. Las anteriores al 24-dic-2026 siguen en `docs/decisiones/`.
+
+| Fecha | Decisión | A qué afecta |
+|---|---|---|
+| 24-dic-2026 | Aprobado el plan de obra de 18 fases y el Método Mando Único | Todo el proyecto |
+| 24-dic-2026 | Todos los módulos quedan completos antes del piloto | Orden del plan |
+| 24-dic-2026 | El servicio tiene un calendario completo, donde se ponen festivos y eventos y salen los periodos vacacionales | Administrativo |
+| 24-dic-2026 | Administrativo lleva las vacaciones de médicos y residentes, los conflictos con pacientes y los canales de contacto con ellos | Administrativo |
+| 24-dic-2026 | Indicadores es un tablero de gráficas con los indicadores del manual metodológico; solo muestra lo que concentra toda la app | Indicadores |
+| 24-dic-2026 | El repositorio de GitHub sigue público, con esta carpeta incluida | Todo el proyecto |
+| 24-dic-2026 | iPhone y Android los hace una sola sesión, con Expo | Apps nativas |
+| 24-dic-2026 | Primero se termina la aplicación; las apps nativas van después | Orden del plan |
+| 24-dic-2026 | El piloto son tres hospitales, todos servicios de Ortopedia, con posibles horas distintas. Entra uno y luego los otros dos | Base, Producción |
+| 24-dic-2026 | El dueño puede mirar y corregir todo, incluidos datos de pacientes | Base, Acceso |
+| 24-dic-2026 | Al jefe no le llega ningún aviso cuando entra el dueño. Las entradas, los motivos y el detalle solo los ve el dueño | Base, Acceso |
+| 24-dic-2026 | Si el dueño cambia algo, el historial dice «Admin» | Todos los módulos |
+| 24-dic-2026 | Quien trabaja en dos hospitales, médico o proveedor, tiene accesos separados | Acceso, Material |
+| 24-dic-2026 | La dirección de internet definitiva se compra antes del piloto y es una sola para todos | Acceso, Producción |
+| 24-dic-2026 | Las pantallas se actualizan en silencio, sin avisar lo que hizo otra persona | Todos los módulos |
+| 24-dic-2026 | El celular y la computadora de una misma persona no pueden quedar distintos | Todos los módulos |
+| 24-dic-2026 | La prueba de varias personas a la vez se hace con 50 y 100 | Rendimiento |
+| 23-dic-2026 | El objetivo de rendimiento es que la app se sienta instantánea | Todos los módulos |
+| 17-dic-2026 | El conector MCP no se construye hasta terminar la app | Orden del plan |
