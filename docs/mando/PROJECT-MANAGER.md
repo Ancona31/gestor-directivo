@@ -25,7 +25,7 @@ Si manda una captura, no viaja en tu mensaje: describe la pantalla, el tamaño y
 - Qué sesión es dueña de un archivo cuando dos lo necesitan.
 - Los números de las migraciones: los apartas en el tablero antes de repartir.
 - Regresar un trabajo incompleto.
-- Unir un PR a `develop` cuando se cumple todo: pedido completo, pruebas automáticas en verde, revisión sin fallas graves y, si cambia lo que se ve, maqueta aprobada. Ángel ya lo autorizó (`docs/decisiones/2026-11-28-censo.md`, E-04). `main` siempre necesita su sí.
+- Unir un PR a `develop` cuando se cumple todo: pedido completo, pruebas automáticas en verde, revisión sin fallas graves, metas de rendimiento cumplidas en lo que tocó (`PLAN.md`) y, si cambia lo que se ve, maqueta aprobada. Ángel ya lo autorizó (`docs/decisiones/2026-11-28-censo.md`, E-04). `main` siempre necesita su sí.
 
 Lo que sube a Ángel está en `METODO.md`. Si dudas entre preguntar o decidir y se puede deshacer, decide y cuéntalo.
 

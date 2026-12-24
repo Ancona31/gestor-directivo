@@ -21,5 +21,5 @@ La más nueva arriba. Solo escribe el PM. Si una cambia, no se borra: se marca �
 | 24-dic-2026 | Las pantallas se actualizan en silencio, sin avisar lo que hizo otra persona | Todos los módulos |
 | 24-dic-2026 | El celular y la computadora de una misma persona no pueden quedar distintos | Todos los módulos |
 | 24-dic-2026 | La prueba de varias personas a la vez se hace con 50 y 100 | Rendimiento |
-| 23-dic-2026 | El objetivo de rendimiento es que la app se sienta instantánea | Todos los módulos |
+| 23-dic-2026 | El objetivo de rendimiento es que la app se sienta instantánea. Incluye fotos, documentos y archivos | Todos los módulos y todas las fases |
 | 17-dic-2026 | El conector MCP no se construye hasta terminar la app | Orden del plan |

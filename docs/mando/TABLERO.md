@@ -19,7 +19,7 @@ Solo escribe el PM. Lo terminado se queda hasta cerrar la fase; luego se borra d
 | Configuración inicial | Guía para arrancar un servicio | En espera hasta que la app esté completa | Fase 16 |
 | Estética | Que web y apps sigan las mismas reglas de diseño | Falta crear | Reunir las reglas actuales |
 | Apps nativas | iPhone y Android con Expo | Falta crear, al terminar la app | Nada |
-| Rendimiento | Pruebas con 50, 100 y 300 personas | Existe | Escribir su relevo |
+| Rendimiento | Mide cada fase: velocidad al usarla y con 50, 100 y 300 personas | Existe | Escribir su relevo y medir el punto de partida |
 | Revisor independiente | Busca fallas e intenta cruzar de hospital; uno nuevo por fase | Falta crear | Cierre de la fase 1 |
 | Producción y piloto | Ambiente real, respaldos, entrada de hospitales | Falta crear | Fase 17 |
 

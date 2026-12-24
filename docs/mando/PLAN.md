@@ -30,10 +30,34 @@
 ## Reglas del plan
 
 - Las fases 1 a 3 van en orden. De la 4 a la 13 pueden ir a la vez si no tocan los mismos archivos. La 14, la 15 y la 16 van cuando los demás módulos están completos.
-- Cada fase cierra con el revisor independiente. Rendimiento repite su prueba al cerrar la 4 y la 17.
+- Cada fase cierra con el revisor independiente. Rendimiento mide al cerrar cada una (sección siguiente).
 - Estética revisa todo cambio visual desde la fase 1.
 - Ningún hospital real entra antes de terminar la fase 17.
 - Lo nuevo convive con lo viejo y cada módulo tiene un interruptor para regresar.
+
+## Rendimiento: va en todas las fases
+
+**Objetivo de Ángel:** que la app se sienta instantánea, también con muchas personas a la vez.
+
+**Metas al usarla:** responder al toque en 0.1 s, mostrar lo ya visto en 0.3 s y lo nuevo en 1 s. Fotos: miniatura al momento y la completa detrás. Con muchas personas rige la meta general de arriba.
+
+| Cuándo | Qué se hace | Quién construye |
+|---|---|---|
+| Antes de la fase 1 | Medir otra vez cada acción de la auditoría del 23-dic-2026, para tener el punto de partida | Nadie: solo se mide |
+| 1 y 2 | Comprobar que las protecciones nuevas no vuelvan lento guardar ni abrir | Base |
+| 3 | Que un guardado ya no obligue a todas las pantallas a releer todo. Es la causa de la lentitud con 50 y 100 personas | Base |
+| 4 | Piso lee solo lo que cambió y abre más ligero | Piso |
+| 5 y 6 | Abrir configuración y consola dentro de la meta | Acceso y Base |
+| 7 y 8 | Lo mismo en Quirófano, mesa y colegiada | Quirófano |
+| 9 | Lo mismo en Material y Proveedores | Material |
+| 10 | Retirar las consultas repetidas del sistema anterior | Base |
+| 11 a 16 | Cada módulo nuevo nace con estas metas; no se optimiza al final | La dueña de cada módulo |
+| 17 | Prueba en la nube con 300 personas en tres hospitales, con teléfonos reales, y elección del tamaño de Supabase | Producción y piloto |
+
+- Rendimiento mide y dice qué está lento y por qué. Lo corrige la sesión dueña.
+- Al cerrar cada fase se mide lo que cambió. Al cerrar la 3, la 4, la 8, la 9, la 10 y la 16 se repite la prueba con 50 y 100 personas.
+- **Una fase no se cierra si no cumple las metas de lo que tocó o si dejó más lento algo que ya estaba bien.** Si falta por una pieza de otra fase, se anota cuál y Ángel lo sabe.
+- Las correcciones de la auditoría del 23-dic-2026 ya están en `develop`: lecturas de la base, fotos y miniaturas, cambio de pantalla y en vivo. Falta la medición de después.
 
 ## Inventario de lo que falta por módulo
 
