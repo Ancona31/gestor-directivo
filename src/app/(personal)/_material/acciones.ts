@@ -33,6 +33,11 @@ async function conCaptura<T>(
   return r.resultado;
 }
 
+/** Solo relee la pantalla que se ve, con la sesión de quien la ve (ver `useReleerPantalla`). */
+export async function releerPantalla() {
+  refresh();
+}
+
 // ── Pedir ────────────────────────────────────────────────────────────────────────────────────────
 export async function leerPedido(destino: DestinoMaterial) {
   return conCaptura((c) => pedido.leerPedido(c, destino));
