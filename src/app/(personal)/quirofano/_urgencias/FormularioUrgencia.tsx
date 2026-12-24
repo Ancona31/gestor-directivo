@@ -17,6 +17,7 @@ import { EnlaceTransicion } from "@/componentes/ui/navegacion-transicion";
 import { BuscadorCie } from "@/componentes/quirofano/BuscadorCie";
 import { errorComplementoDe } from "@/lib/dominio/quirofano/cie";
 import { BuscadorProcedimiento } from "@/componentes/quirofano/BuscadorProcedimiento";
+import { buscarDiagnosticoCie, buscarOperacionCie } from "@/componentes/quirofano/fuente-cie";
 import { Desplazable } from "@/componentes/quirofano/Desplazable";
 import {
   BarraFormulario,
@@ -42,10 +43,7 @@ import {
   type Urgencia,
 } from "@/lib/dominio/quirofano/urgencias";
 import type { FormularioUrgenciaBase } from "@/lib/datos/quirofano/urgencias";
-import {
-  buscarDiagnosticoExterna,
-  buscarOperacionExterna,
-} from "@/lib/servidor/quirofano/solicitud-externa";
+import {} from "@/lib/servidor/quirofano/solicitud-externa";
 import { solicitarUrgencia } from "@/lib/servidor/quirofano/urgencias";
 import { PanelPedirMaterial, rutaDelVale, ValeDeMaterial } from "@/componentes/material";
 import { claveDeEnvio, SIN_CONEXION } from "@/componentes/material/fuentes";
@@ -500,7 +498,7 @@ export function FormularioUrgencia({
               // vuelve a montar para mostrarlo como elegido (sin un toque de más).
               key={`dx-${f.estanciaId ?? ""}`}
               catalogo="cie10"
-              buscar={buscarDiagnosticoExterna}
+              buscar={buscarDiagnosticoCie}
               codigo={f.diagnostico.codigo}
               texto={f.diagnostico.texto}
               maxTexto={300}
@@ -513,7 +511,7 @@ export function FormularioUrgencia({
             />
             <BuscadorProcedimiento
               precargarComplemento={false}
-              buscar={buscarOperacionExterna}
+              buscar={buscarOperacionCie}
               codigo={f.operacion.codigo}
               texto={f.operacion.texto}
               error={

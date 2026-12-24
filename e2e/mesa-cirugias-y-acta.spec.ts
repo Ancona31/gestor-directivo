@@ -273,6 +273,41 @@ test("un jefe entra desde Mi servicio, ve solo lo suyo con nombres y regresa", a
   await expect(page.locator("[data-espacios]")).toBeVisible();
 });
 
+test("la lista viene con la mesa: al tocarla ya está, y cada quien recibe solo lo suyo", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  const e = await sembrar();
+  await entrarJefe(page, e.j);
+  // Ninguna acción de servidor sale del navegador: la lista no se puede pedir aparte.
+  await page.route("**/*", (ruta) =>
+    ruta.request().headers()["next-action"] ? ruta.abort() : ruta.fallback(),
+  );
+  const abrir = async (vista: "Todos" | "Cirugías") => {
+    const r = await page.goto(`/quirofano/colegiada?semana=${e.lunes}`);
+    const cuerpo = (await r!.body()).toString("utf8");
+    await expect(page.locator("[data-mesa-lienzo][data-vista='semana']")).toBeVisible();
+    await page.getByRole("group", { name: "Vista" }).getByRole("button", { name: vista }).click();
+    await expect(page.locator("[data-lista-fila]").first()).toBeVisible();
+    return cuerpo;
+  };
+  const deTodos = await abrir("Todos");
+  await expect(page.locator("[data-lista-grupo]")).toHaveCount(3);
+  expect(deTodos).toContain("Silvia Ek Moo");
+
+  // Otro servicio es el anfitrión: deja de moderar y solo recibe lo de su servicio.
+  const otro = randomUUID();
+  psql(`insert into public.servicios (id, unidad_id, nombre, clave)
+        values ('${otro}', '${e.unidadId}', 'Anfitrión ficticio', 'anfitrion-ficticio');
+        update privado.colegiada_anfitrion set servicio_id = '${otro}' where unidad_id = '${e.unidadId}'`);
+  const delJefe = await abrir("Cirugías");
+  await expect(lista(page)).toHaveAttribute("data-lista-cirugias", "servicio");
+  await expect(fila(page, NOMBRES.ana[0])).toHaveCount(1);
+  expect(delJefe).toContain(NOMBRES.ana[0]);
+  expect(delJefe).not.toContain("Silvia Ek");
+  expect(delJefe).not.toContain("Guadalupe Mis");
+});
+
 const textoPdf = (pdf: Buffer, nombre: string) => {
   const ruta = path.join(CAPTURAS || tmpdir(), `${nombre}-${randomUUID().slice(0, 6)}.pdf`);
   writeFileSync(ruta, pdf);

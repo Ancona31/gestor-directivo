@@ -12,6 +12,7 @@ import type {
   ServicioMesa,
   TurnoMesa,
 } from "@/lib/dominio/quirofano/mesa/tipos";
+import type { LecturaCirugias } from "@/lib/dominio/quirofano/mesa/cirugias";
 import type { ClavesDeEnvio } from "./claves";
 import type { Tomada } from "./util";
 
@@ -43,6 +44,8 @@ export interface ContextoMesa {
   lectura: LecturaMesa;
   cola: ItemCola[];
   bandeja: BandejaMesa;
+  /** «Todas las cirugías» de esta misma lectura, que vienen detrás de la mesa (`carga.ts`). */
+  cirugias?: Promise<LecturaCirugias | null> | null;
   hoy: string;
   zona: string | null;
   servicios: Map<string, ServicioMesa>;

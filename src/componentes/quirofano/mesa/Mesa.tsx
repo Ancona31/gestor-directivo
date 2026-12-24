@@ -38,6 +38,7 @@ import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import { BarraMesa, EncabezadoMesa, type VistaMesaUi } from "./BarraMesa";
 import { ControlTiempoSala } from "./TiempoDeSala";
 import { duracionDe } from "@/lib/dominio/quirofano/mesa/cola";
+import type { LecturaCirugias } from "@/lib/dominio/quirofano/mesa/cirugias";
 import { noSabemosSi } from "@/lib/dominio/quirofano/mesa/textos";
 import { permisosMesa } from "@/lib/dominio/quirofano/mesa/permisos";
 import { crearClaves } from "./claves";
@@ -106,6 +107,8 @@ export interface PropsMesa {
   bandeja?: BandejaMesa;
   /** Los avisos sin leer, leídos con la mesa (llegar después movería el calendario). */
   avisos?: AvisoMesa[];
+  /** «Todas las cirugías» de la semana leída: llegan detrás de la mesa. */
+  cirugias?: Promise<LecturaCirugias | null> | null;
   /** La vista Mes: los días del mes y su primer día. */
   mes?: DiaMes[] | null;
   mesInicio?: string;
@@ -175,6 +178,7 @@ export function Mesa(props: PropsMesa) {
           lectura={props.lectura}
           cola={props.cola}
           avisos={props.avisos}
+          cirugias={props.cirugias}
           zona={props.zona ?? null}
           inicio={props.dentroDeLaApp ? undefined : props.inicioBarra}
           vista={vistaDeLaDireccion(props.vista, ruta)}
@@ -197,6 +201,7 @@ function MesaEscritorio({
   dia: diaInicial,
   bandeja = BANDEJA_VACIA,
   avisos,
+  cirugias,
   mes = null,
   mesInicio,
   hoy: hoyDado,
@@ -635,6 +640,7 @@ function MesaEscritorio({
     lectura,
     cola,
     bandeja,
+    cirugias,
     hoy,
     zona,
     servicios,
