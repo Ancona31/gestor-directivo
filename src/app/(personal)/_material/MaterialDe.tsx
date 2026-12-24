@@ -3,8 +3,9 @@
 import { useState } from "react";
 import { rutaDelVale, TarjetaMaterial } from "@/componentes/material";
 import type { DestinoMaterial } from "@/lib/datos/material/pedido";
+import { SIN_CONEXION } from "@/componentes/material/fuentes";
 import type { PedidoMaterial } from "@/lib/material/pedido";
-import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
+import { fallaDeAccionCallada, siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { leerPedido, marcarOpcion, marcarValeImpreso } from "./acciones";
 import { PanelConVale, type ParaQuien } from "./PanelConVale";
 import { useReleerPantalla } from "./useReleerPantalla";
@@ -69,7 +70,7 @@ export function MaterialDe({
         alPedir={soloLectura ? undefined : () => setAbierto(true)}
         alNoRequerir={soloLectura ? undefined : alNoRequerir}
         alMarcar={async (id, estado, version) => {
-          const r = await marcarOpcion(id, estado, version);
+          const r = await marcarOpcion(id, estado, version).catch(siFallaLaAccion(SIN_CONEXION));
           void releer();
           if (r.ok) alDia();
           return r;
