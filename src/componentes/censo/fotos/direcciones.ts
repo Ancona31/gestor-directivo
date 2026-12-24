@@ -36,3 +36,9 @@ export async function bajarAdjunto(archivoId: string): Promise<Blob> {
   if (!d) throw new FallaDeLectura("Este archivo ya no está disponible.");
   return bajarDe(d.url);
 }
+
+/** Volver a enseñar algo que ya está en memoria: su lectura «ver», sin firmar ni bajar nada. */
+export async function registrarApertura(archivoId: string): Promise<boolean> {
+  const r = await leerApi(`/api/censo/adjuntos/direcciones?archivos=${archivoId}&registrar=1`);
+  return ((await r.json()) as { valor: string[] }).valor.includes(archivoId);
+}

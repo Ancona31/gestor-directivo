@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Aviso, Boton, clases, Esqueleto, Icono, Modal } from "@/componentes/ui";
 import { textoAdjunto, type Adjunto } from "@/lib/dominio/censo";
 import { nombreNeutro, useAccionesDeArchivo } from "./fotos/acciones-de-archivo";
-import { bajarAdjunto } from "./fotos/direcciones";
+import { useAbrirArchivo } from "./fotos/ConservarFotos";
 
 export { nombreNeutro };
 
@@ -50,13 +50,15 @@ export function VisorAdjuntos({
   const [zoom, setZoom] = useState(1);
   const [intento, setIntento] = useState(0);
   const id = adjunto?.archivo_id ?? null;
+  const abrir = useAbrirArchivo();
 
-  // URL firmada al abrir (la apertura queda registrada) → blob en memoria; al cerrar se libera.
+  // Al abrir (queda registrado), el blob en memoria; al cerrar se libera su imagen. Dentro de una
+  // ficha el blob se conserva: volver a abrirlo se registra, pero no lo baja otra vez.
   useEffect(() => {
     if (!id) return;
     let vigente = true;
     let local: string | null = null;
-    bajarAdjunto(id).then(
+    abrir(id).then(
       (blob) => {
         if (!vigente) return;
         local = URL.createObjectURL(blob);
@@ -73,7 +75,7 @@ export function VisorAdjuntos({
       setError(null);
       setZoom(1);
     };
-  }, [id, intento]);
+  }, [abrir, id, intento]);
 
   const acciones = useAccionesDeArchivo({
     adjunto,
