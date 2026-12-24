@@ -8,6 +8,8 @@
  *  - Sin paciente, sin respuesta o con la pestaña oculta: se relee (o se anota), como siempre.
  *
  * Lo descartado se recuerda un momento: si una lectura que venía en camino lo pinta después, se relee.
+ * Si la pantalla cambia lo que enseña sin volver a cargar la página (otra semana), lo dice con
+ * `mostrarAhora`: desde ahí manda eso y no la carga con que se abrió.
  * Lo puro: sin DOM ni React.
  */
 import { crearRafaga } from "./rafaga";
@@ -62,6 +64,31 @@ export function seguirIds(
   };
 }
 
+/** Lo que una pantalla enseña ahora mismo. */
+export interface EnPantallaAhora {
+  /** null: aún no se sabe qué pacientes hay (se está leyendo otra semana): todo aviso relee. */
+  carga: unknown;
+  /** Un paciente que no se ve ni puede salir cambió (su internamiento, cirugías y programaciones). */
+  alDescartar?: (ids: string[]) => void;
+}
+let ahora: (EnPantallaAhora & { ids: ReadonlySet<string> | null }) | null = null;
+const alCambiar = new Set<() => void>();
+
+/** La pantalla cambió lo que enseña. Devuelve cómo dejar de decirlo (al irse o al cambiar otra vez). */
+export function mostrarAhora(v: EnPantallaAhora): () => void {
+  const esta = { ...v, ids: null };
+  ahora = esta;
+  alCambiar.forEach((f) => f());
+  return () => {
+    if (ahora === esta) ahora = null;
+  };
+}
+/** Sus ids se sacan una vez, y solo si llega un aviso. */
+const idsDeAhora = () => {
+  if (!ahora || ahora.carga === null) return null;
+  return (ahora.ids ??= idsDe(ahora.carga));
+};
+
 export interface FiltroQuirofano {
   aviso: (estancia: string | null, propio: boolean) => void;
   /** La pantalla se pintó de nuevo. */
@@ -70,7 +97,10 @@ export interface FiltroQuirofano {
 }
 
 export function crearFiltroQuirofano(o: {
-  /** Los ids de lo que se ve; null si aún no se sabe (entonces todo aviso importa). */
+  /**
+   * Los ids de la carga con que se abrió; null si aún no se sabe (entonces todo aviso importa). Vale
+   * mientras la pantalla no diga otra cosa (`mostrarAhora`).
+   */
   enPantalla: () => ReadonlySet<string> | null;
   visible: () => boolean;
   preguntar: (estancias: string[]) => Promise<PacienteEnQuirofano[] | null>;
@@ -81,8 +111,9 @@ export function crearFiltroQuirofano(o: {
   /** Por preguntar → si todos sus avisos son de quien mira. */
   const dudas = new Map<string, boolean>();
   const descartadas = new Map<string, { ids: string[]; propio: boolean; hasta: number }>();
+  const enPantalla = () => (ahora ? idsDeAhora() : o.enPantalla());
   const seVe = (ids: string[]) => {
-    const vista = o.enPantalla();
+    const vista = enPantalla();
     return vista === null || ids.some((x) => vista.has(x.toLowerCase()));
   };
 
@@ -95,10 +126,24 @@ export function crearFiltroQuirofano(o: {
       const p = r?.find((x) => x.estancia === estancia);
       const ids = [estancia, ...(p?.ids ?? [])];
       if (!p || p.puedeSalir || seVe(ids)) o.pasar(estancia, propio);
-      else descartadas.set(estancia, { ids, propio, hasta: Date.now() + RECUERDO_MS });
+      else {
+        descartadas.set(estancia, { ids, propio, hasta: Date.now() + RECUERDO_MS });
+        ahora?.alDescartar?.(ids);
+      }
     }
   };
   const rafaga = crearRafaga(() => void preguntar(), 200, 600);
+
+  const pintado = () => {
+    if (enPantalla() === null) return;
+    for (const [estancia, d] of descartadas) {
+      const vigente = Date.now() < d.hasta;
+      if (vigente && !seVe(d.ids)) continue;
+      descartadas.delete(estancia);
+      if (vigente) o.pasar(estancia, d.propio);
+    }
+  };
+  alCambiar.add(pintado);
 
   return {
     aviso(estancia, propio) {
@@ -106,17 +151,10 @@ export function crearFiltroQuirofano(o: {
       dudas.set(estancia, propio && (dudas.get(estancia) ?? true));
       rafaga.avisar();
     },
-    pintado() {
-      if (o.enPantalla() === null) return;
-      for (const [estancia, d] of descartadas) {
-        const vigente = Date.now() < d.hasta;
-        if (vigente && !seVe(d.ids)) continue;
-        descartadas.delete(estancia);
-        if (vigente) o.pasar(estancia, d.propio);
-      }
-    },
+    pintado,
     cancelar() {
       cancelado = true;
+      alCambiar.delete(pintado);
       rafaga.cancelar();
       dudas.clear();
       descartadas.clear();

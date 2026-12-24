@@ -1,16 +1,14 @@
 "use client";
 
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import {
   useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
-  useOptimistic,
   useRef,
   useState,
   useSyncExternalStore,
-  useTransition,
   type PointerEvent,
   type ReactNode,
 } from "react";
@@ -68,7 +66,9 @@ import {
   recuperarMsAccion,
   reprogramarMsAccion,
 } from "@/lib/servidor/quirofano/mi-servicio/acciones";
+import { useReleerPantalla } from "@/app/(personal)/_material/useReleerPantalla";
 import { completarCodigoAccion } from "@/lib/servidor/quirofano/programar";
+import { adelantoDeMover, adelantoDeProgramar } from "@/lib/dominio/quirofano/mi-servicio/adelanto";
 import { cirugiasDeLectura } from "@/lib/datos/quirofano/mi-servicio/carga";
 import { PedirCodigo } from "../PedirCodigo";
 import type { ModoPanel } from "../mesa/contexto";
@@ -93,7 +93,9 @@ import {
   sinRespuesta,
 } from "./conComprobacion";
 import { PendientesMs } from "./PendientesMs";
-import { useAcomodo } from "./useAcomodo";
+import { useAdelantos } from "./useAdelantos";
+import { DeMemoriaMs } from "./DeMemoriaMs";
+import { useCargaMs, type VigiladoMs } from "./useCargaMs";
 import {
   ContextoMs,
   type ContextoMiServicio,
@@ -160,8 +162,8 @@ export interface ExtrasMiServicio {
   inicioBarra?: ReactNode;
   /** El engrane: «Salas y horario» de Configuración (quien puede configurar; si no, no sale). */
   rutaAjustes?: string | null;
-  /** Lo que escucha los cambios de otros (solo en escritorio: el teléfono trae el suyo). */
-  enVivo?: ReactNode;
+  /** Escucha los cambios de otros en esos días (solo en escritorio: el teléfono trae el suyo). */
+  enVivo?: (vigilado: VigiladoMs) => ReactNode;
   /** Quien mira, para la escucha del teléfono. */
   yo?: string | null;
 }
@@ -203,7 +205,7 @@ type PedirCodigoMs = {
 };
 
 function MiServicioEscritorio({
-  carga,
+  carga: deLaPagina,
   urgencias,
   solicitaExterna = false,
   programarInicial = null,
@@ -215,25 +217,34 @@ function MiServicioEscritorio({
   urgencias: ReactNode;
 } & ExtrasMiServicio) {
   const router = useRouter();
-  const ruta = usePathname();
-  const [, iniciar] = useTransition();
-  const lectura = carga.lectura;
-  const hoy = carga.hoy;
-  const zona = carga.zona;
-  const [vista, setVista] = useState<VistaMs>(carga.vista);
-  const [dia, setDia] = useState(carga.dia);
-  const [pedida, setPedida] = useState<{ vista: VistaMs; dia: string } | null>({
-    vista: carga.vista,
-    dia: carga.dia,
+  const [aviso, setAviso] = useState<{
+    texto: string;
+    n: number;
+    deshacer: boolean;
+    /** Se queda hasta que se toca o llega otro. */
+    fijo?: boolean;
+    revisar?: () => void;
+  } | null>(null);
+  const avisar = useCallback(
+    (texto: string, deshacer = false) => setAviso((a) => ({ texto, n: (a?.n ?? 0) + 1, deshacer })),
+    [],
+  );
+  const { carga, vigilado, camino, deMemoria, ir, releer } = useCargaMs(deLaPagina, avisar);
+  const { hoy, zona, vista, dia } = carga;
+  const avisarFijo = (texto: string, revisar?: () => void) =>
+    setAviso((a) => ({ texto, n: (a?.n ?? 0) + 1, deshacer: false, fijo: true, revisar }));
+  /** Lo que se ve: lo leído con lo que se está guardando ya en su lugar. */
+  const { lectura, cola, acomodar, correr, claveDe, soltarClave, guardando } = useAdelantos({
+    lectura: carga.lectura,
+    cola: carga.cola,
+    releer,
+    alFallarCola: (r, revisar) => {
+      if (seQueda(r)) avisarFijo(r.mensaje, r.pista === SIN_SABER ? revisar : undefined);
+      else avisar(r.mensaje);
+    },
   });
-  if (!pedida || pedida.vista !== carga.vista || pedida.dia !== carga.dia) {
-    setPedida({ vista: carga.vista, dia: carga.dia });
-    setVista(carga.vista);
-    setDia(carga.dia);
-  }
   // Al Mes se entra al tocarlo; sus días llegan enseguida.
-  const [vistaYa, ponerVistaYa] = useOptimistic(vista);
-  const [yendo, iniciarViaje] = useTransition();
+  const vistaYa = camino?.vista === "mes" ? "mes" : vista;
   const [senalHoy, setSenalHoy] = useState(0);
   const turnos = useMemo(
     () => (lectura ? mapaTurnos(lectura) : new Map<string, DatosTurnoMs>()),
@@ -260,14 +271,6 @@ function MiServicioEscritorio({
   const [hoja, setHoja] = useState<HojaMs | null>(null);
   const [pila, setPila] = useState<PasoDeshacer[]>([]);
   const [ocupado, setOcupado] = useState(false);
-  const [aviso, setAviso] = useState<{
-    texto: string;
-    n: number;
-    deshacer: boolean;
-    /** Se queda hasta que se toca o llega otro. */
-    fijo?: boolean;
-    revisar?: () => void;
-  } | null>(null);
   /** Lo que se mandó y no se supo si quedó. */
   const dudas = useRef(new Set<string>());
   const [confirmar, setConfirmar] = useState<Confirmar | null>(null);
@@ -313,14 +316,8 @@ function MiServicioEscritorio({
         : "tira";
   const encima = modo !== "fijo" && cajon;
 
-  const refrescar = useCallback(() => iniciar(() => router.refresh()), [router]);
-  const avisar = useCallback(
-    (texto: string, deshacer = false) => setAviso((a) => ({ texto, n: (a?.n ?? 0) + 1, deshacer })),
-    [],
-  );
-  const avisarFijo = (texto: string, revisar?: () => void) =>
-    setAviso((a) => ({ texto, n: (a?.n ?? 0) + 1, deshacer: false, fijo: true, revisar }));
-  const { cola, acomodar } = useAcomodo(carga.cola, refrescar, avisar);
+  const refrescar = useCallback(() => void releer(), [releer]);
+  const releerPantalla = useReleerPantalla();
   const [ordenes, setOrdenes] = useState(ORDENES_INICIALES);
   const preguntar = (c: Omit<Confirmar, "resolver">) =>
     new Promise<boolean>((resolver) => setConfirmar({ ...c, resolver }));
@@ -373,7 +370,6 @@ function MiServicioEscritorio({
     opciones: OpcionesEjecutarMs = {},
   ): Promise<ResultadoMs<object>> => {
     let op = op0;
-    const clave = crypto.randomUUID();
     // El código que falta se pide en el mismo paso (1138). A una que ya es cirugía (suspendida o de
     // consulta externa) se le guarda antes de darle lugar; a la de Piso lo guarda programar.
     if (op.op === "programar" && op.item?.sinCodigo && !op.codigos && !opciones.soloRevisar) {
@@ -391,7 +387,13 @@ function MiServicioEscritorio({
         }
       } else op = { ...op, codigos };
     }
-    const lanzar = (o: OpMs): Promise<ResultadoMs<object>> => {
+    const clave =
+      op.op === "programar" ? claveDe({ ...op, duracionMin: op.duracionMin }) : undefined;
+    const lanzar = (
+      o: OpMs,
+      /** La versión de ahora de una que esperó su turno (`useAdelantos`). */
+      version: (id: string, vista?: number) => number | undefined,
+    ): Promise<ResultadoMs<object>> => {
       switch (o.op) {
         case "programar":
           return o.item?.cola === "suspendidas"
@@ -415,7 +417,7 @@ function MiServicioEscritorio({
         case "mover":
           return moverMsAccion({
             programacionId: o.programacionId,
-            version: o.version,
+            version: version(o.programacionId, o.version),
             lugar: o.lugar,
             festivoOk: o.festivoOk,
           }).catch(sinRespuesta);
@@ -426,17 +428,21 @@ function MiServicioEscritorio({
             turno: o.turno,
             orden: o.orden,
             arrastrada: o.arrastrada,
-            versiones: o.versiones,
+            versiones:
+              o.versiones &&
+              Object.fromEntries(
+                Object.entries(o.versiones).map(([id, v]) => [id, version(id, v) ?? v]),
+              ),
           }).catch(sinRespuesta);
         case "desprogramar":
           return desprogramarMsAccion({
             programacionId: o.programacionId,
-            version: o.version,
+            version: version(o.programacionId, o.version),
           }).catch(sinRespuesta);
         case "duracion":
           return cambiarDuracionMsAccion({
             programacionId: o.programacionId,
-            version: o.version,
+            version: version(o.programacionId, o.version),
             duracionMin: o.duracionMin,
           }).catch(sinRespuesta);
         case "recuperar":
@@ -450,64 +456,99 @@ function MiServicioEscritorio({
           }).catch(sinRespuesta);
       }
     };
-    const correr = async (o: OpMs): Promise<ResultadoMs<object>> => {
-      setOcupado(true);
-      try {
-        return await conComprobacion({
-          op: o,
-          lanzar: () => lanzar(o),
-          antes: lectura,
-          pista: opciones.deshaciendo && pistaDePaso(opciones.deshaciendo),
-          dudas: dudas.current,
-          soloRevisar: opciones.soloRevisar,
-          alRevisar: () => avisarFijo(REVISANDO),
-        });
-      } finally {
-        setOcupado(false);
+    const colocada = op.op === "mover" ? cirugiaDe(op.programacionId) : null;
+    const deLaCola = op.op === "programar" ? (op.item ?? itemDe(op.ref.id)) : null;
+    const adelanto =
+      opciones.soloRevisar || !lectura
+        ? null
+        : op.op === "mover" && colocada
+          ? adelantoDeMover(crypto.randomUUID(), colocada, op.lugar)
+          : op.op === "programar" && deLaCola
+            ? adelantoDeProgramar(
+                crypto.randomUUID(),
+                deLaCola,
+                op.lugar,
+                op.duracionMin,
+                lectura.servicio.id,
+              )
+            : null;
+    let cancelada = false;
+    const r = await correr(adelanto, async (version) => {
+      const intentar = async (o: OpMs): Promise<ResultadoMs<object>> => {
+        setOcupado(true);
+        try {
+          return await conComprobacion({
+            op: o,
+            lanzar: () =>
+              lanzar(o, (id, vista) => {
+                const c = vista === undefined ? null : cirugiaDe(id);
+                return c && vista !== undefined ? version({ ...c, version: vista }) : vista;
+              }),
+            antes: carga.lectura,
+            pista: opciones.deshaciendo && pistaDePaso(opciones.deshaciendo),
+            dudas: dudas.current,
+            soloRevisar: opciones.soloRevisar,
+            alRevisar: () => avisarFijo(REVISANDO),
+          });
+        } finally {
+          setOcupado(false);
+        }
+      };
+      let x = await intentar(op);
+      // Confirmaciones de la base: festivo, Piso sin protocolo o labs alterados, código.
+      for (let vuelta = 0; !x.ok && vuelta < 3; vuelta++) {
+        if (x.codigo === "festivo" && (op.op === "programar" || op.op === "mover")) {
+          const si = await preguntar({
+            titulo: "Día festivo",
+            mensaje: x.mensaje,
+            boton: "Programar así",
+          });
+          if (!si) {
+            cancelada = true;
+            return x;
+          }
+          op = { ...op, festivoOk: true };
+        } else if (
+          (x.codigo === "sin_protocolo" || x.codigo === "labs_alterados") &&
+          op.op === "programar"
+        ) {
+          const si = await preguntar({
+            titulo:
+              x.codigo === "sin_protocolo" ? "Sin protocolo completo" : "Laboratorios alterados",
+            mensaje: x.mensaje,
+            boton: "Programar de todos modos",
+          });
+          if (!si) {
+            cancelada = true;
+            return x;
+          }
+          op = { ...op, sinProtocolo: true };
+        } else if (
+          (x.codigo === "procedimiento" || x.codigo === "diagnostico") &&
+          op.op === "programar"
+        ) {
+          const codigos = await capturarCodigo(
+            op.item ?? {
+              paciente: { nombre: null, iniciales: "", edad: null, nss: null },
+              complemento: "",
+            },
+            {
+              operacion: x.codigo === "procedimiento",
+              diagnostico: x.codigo === "diagnostico",
+            },
+          );
+          if (!codigos) {
+            cancelada = true;
+            return x;
+          }
+          op = { ...op, codigos: { ...op.codigos, ...codigos } };
+        } else break;
+        x = await intentar(op);
       }
-    };
-    let r = await correr(op);
-    // Confirmaciones de la base: festivo, Piso sin protocolo o labs alterados, código.
-    for (let vuelta = 0; !r.ok && vuelta < 3; vuelta++) {
-      if (r.codigo === "festivo" && (op.op === "programar" || op.op === "mover")) {
-        const si = await preguntar({
-          titulo: "Día festivo",
-          mensaje: r.mensaje,
-          boton: "Programar así",
-        });
-        if (!si) return r;
-        op = { ...op, festivoOk: true };
-      } else if (
-        (r.codigo === "sin_protocolo" || r.codigo === "labs_alterados") &&
-        op.op === "programar"
-      ) {
-        const si = await preguntar({
-          titulo:
-            r.codigo === "sin_protocolo" ? "Sin protocolo completo" : "Laboratorios alterados",
-          mensaje: r.mensaje,
-          boton: "Programar de todos modos",
-        });
-        if (!si) return r;
-        op = { ...op, sinProtocolo: true };
-      } else if (
-        (r.codigo === "procedimiento" || r.codigo === "diagnostico") &&
-        op.op === "programar"
-      ) {
-        const codigos = await capturarCodigo(
-          op.item ?? {
-            paciente: { nombre: null, iniciales: "", edad: null, nss: null },
-            complemento: "",
-          },
-          {
-            operacion: r.codigo === "procedimiento",
-            diagnostico: r.codigo === "diagnostico",
-          },
-        );
-        if (!codigos) return r;
-        op = { ...op, codigos: { ...op.codigos, ...codigos } };
-      } else break;
-      r = await correr(op);
-    }
+      return x;
+    });
+    if (clave && !seQueda(r)) soltarClave(clave);
+    if (cancelada) return r;
     const { deshaciendo } = opciones;
     if (!r.ok && seQueda(r)) {
       const sinSaber = r.pista === SIN_SABER;
@@ -516,20 +557,27 @@ function MiServicioEscritorio({
         sinSaber ? () => void ejecutar(op, { ...opciones, soloRevisar: true }) : undefined,
       );
       if (r.pista === NO_QUEDO && deshaciendo) setPila((p) => apilar(p, deshaciendo));
-      // Sin red no se recarga la página: se perdería lo que está a la vista.
-      if (!sinSaber) refrescar();
       return r;
     }
     if (!r.ok) {
-      avisar(
+      const motivo =
         deshaciendo && (r.codigo === "ocupado" || r.codigo === "no_cabe")
           ? "Ya no se puede deshacer: ese lugar se ocupó"
-          : r.mensaje,
-      );
-      if (r.codigo === "ocupado" || r.codigo === "no_existe") refrescar();
+          : r.mensaje;
+      // La que ya se veía en su lugar regresó: el motivo se queda hasta que se lea.
+      if (adelanto) avisarFijo(motivo);
+      else avisar(motivo);
       return r;
     }
-    refrescar();
+    // La lista de urgencias viene con la página: solo si se tocó una de ellas.
+    const tocada =
+      "programacionId" in op
+        ? cirugiaDe(op.programacionId)?.cirugiaId
+        : op.op === "programar"
+          ? op.ref.id
+          : null;
+    const { urgencias: hoyUrgen = [], sinCerrar = [] } = carga.urgencias ?? {};
+    if (tocada && [...hoyUrgen, ...sinCerrar].some((u) => u.cirugiaId === tocada)) releerPantalla();
     let paso = opciones.deshacer && completarPaso(opciones.deshacer, r);
     if (
       !paso &&
@@ -762,6 +810,8 @@ function MiServicioEscritorio({
       const k = t ? claveTurnoMs(t.salaId, t.fecha, t.turno) : "";
       if (!t || !d.clave.startsWith(`${k}|`))
         return { ok: false, mensaje: "Ese espacio ya está ocupado" };
+      if (t.espacios.some((e) => e.cirugia?.guardando))
+        return { ok: false, mensaje: "Se está guardando" };
       if (t.fecha < hoy) return { ok: false, mensaje: "Día pasado" };
       const orden = ordenTrasSoltar(t, o.programacionId, Number(d.clave.split("|")[3]));
       const horas = horasTrasOrden(
@@ -844,62 +894,22 @@ function MiServicioEscritorio({
   }
 
   // ── Navegación ──
-  const url = useCallback(
-    (q: Record<string, string>) => `${ruta}?${new URLSearchParams(q).toString()}`,
-    [ruta],
-  );
-  const recordar = useCallback(
-    (q: Record<string, string>) => window.history.replaceState(null, "", url(q)),
-    [url],
-  );
-  /**
-   * A lo que hay que pedirle al servidor. Lo que se cambió aquí (Día, Semana) no pasa por la carga: sin
-   * olvidar la anterior, volver al mismo Mes traía una carga «igual» y la pantalla se quedaba en
-   * donde estaba. Al llegar, manda la carga.
-   */
-  const viajar = (q: Record<string, string>, a?: VistaMs) =>
-    iniciarViaje(() => {
-      if (a) ponerVistaYa(a);
-      setPedida(null);
-      router.push(url(q));
-    });
-  const irAVista = (v: VistaMs, fecha?: string) => {
-    const f =
-      fecha ?? (v === "dia" && lectura && !lectura.dias.includes(dia) ? lectura.dias[0] : dia);
-    const mesLeido = carga.mes?.[0]?.fecha.slice(0, 7) === f.slice(0, 7);
-    // Si va en camino a otro lado, también se pide: manda lo último que se tocó.
-    if (!yendo && (v === "mes" ? mesLeido : lectura?.dias.includes(f))) {
-      setVista(v);
-      setDia(f);
-      recordar({ vista: v, fecha: f });
-      return;
-    }
-    viajar({ vista: v, fecha: f }, v === "mes" ? v : undefined);
-  };
+  // Lo siguiente sale de a dónde se va: dos toques seguidos avanzan dos.
+  const desde = camino ?? { vista, dia };
+  const irAVista = (v: VistaMs, fecha?: string) => ir({ vista: v, dia: fecha ?? desde.dia });
   const irADia = (f: string) => irAVista("dia", f);
-  const moverPeriodo = (s: -1 | 1) => {
-    const f =
-      vista === "mes"
-        ? sumarMeses(inicioDeMes(dia), s)
-        : vista === "dia"
-          ? sumarDias(dia, s)
-          : sumarDias(lunesDe(dia), 7 * s);
-    if (!yendo && vista === "dia" && lectura?.dias.includes(f)) {
-      setDia(f);
-      recordar({ vista, fecha: f });
-      return;
-    }
-    viajar({ vista, fecha: f });
-  };
+  const moverPeriodo = (s: -1 | 1) =>
+    irAVista(
+      desde.vista,
+      desde.vista === "mes"
+        ? sumarMeses(inicioDeMes(desde.dia), s)
+        : desde.vista === "dia"
+          ? sumarDias(desde.dia, s)
+          : sumarDias(lunesDe(desde.dia), 7 * s),
+    );
   const irHoy = () => {
-    const f = diaSemana(hoy) === 0 && vista === "semana" ? sumarDias(hoy, 1) : hoy;
     setSenalHoy((n) => n + 1);
-    if (!yendo && vista !== "mes" && lectura?.dias.includes(f)) {
-      setDia(f);
-      recordar({ vista, fecha: f });
-      return;
-    }
-    viajar({ vista });
+    irAVista(vista, diaSemana(hoy) === 0 && vista === "semana" ? sumarDias(hoy, 1) : hoy);
   };
 
   // Esc suelta lo tomado; si no, cierra el cajón.
@@ -920,6 +930,11 @@ function MiServicioEscritorio({
   const hojaDiaRef = useRef<HTMLButtonElement>(null);
   const hojasQxRef = useRef<HTMLButtonElement>(null);
   const [leyenda, setLeyenda] = useState(false);
+  const imprimir = (boton: HTMLButtonElement | null) => {
+    if (guardando) avisar("Se está guardando un cambio. Imprime en un momento.");
+    else if (deMemoria) avisar("Se está actualizando. Imprime en un momento.");
+    else boton?.click();
+  };
 
   const contexto: ContextoMiServicio = {
     lectura,
@@ -935,6 +950,7 @@ function MiServicioEscritorio({
     hoja,
     pilaDeshacer: pila,
     ocupado,
+    guardando: guardando || deMemoria,
     destinos: arrastre?.destinos ?? destinosTomada?.espacio ?? null,
     destinosCompleto: arrastre?.completo ?? destinosTomada?.completo ?? null,
     arrastrando: arrastreMs.activo,
@@ -946,7 +962,7 @@ function MiServicioEscritorio({
           setCajon(false);
           setReabrir(true);
         }
-        if (vista === "mes") setVista("semana");
+        if (desde.vista === "mes") irAVista("semana");
       }
     },
     abrir: setHoja,
@@ -992,13 +1008,13 @@ function MiServicioEscritorio({
     { etiqueta: "Ver hoy", icono: "calendario", alElegir: () => irAVista("dia", hoy) },
     { etiqueta: "Ver mañana", icono: "calendario", alElegir: () => irAVista("dia", manana) },
     "separador",
-    { etiqueta: "Hoja del día", icono: "documento", alElegir: () => hojaDiaRef.current?.click() },
+    { etiqueta: "Hoja del día", icono: "documento", alElegir: () => imprimir(hojaDiaRef.current) },
     ...(puede
       ? ([
           {
             etiqueta: "Hojas quirúrgicas",
             icono: "imprimir",
-            alElegir: () => hojasQxRef.current?.click(),
+            alElegir: () => imprimir(hojasQxRef.current),
           },
         ] satisfies ElementoMenu[])
       : []),
@@ -1029,7 +1045,7 @@ function MiServicioEscritorio({
   let cuerpo: ReactNode;
   if (vistaYa === "dia") cuerpo = <VistaDiaMs />;
   else if (vistaYa === "mes")
-    cuerpo = <VistaMesMs mes={carga.mes} cargando={yendo} alReintentar={refrescar} />;
+    cuerpo = <VistaMesMs mes={carga.mes} cargando={!!camino} alReintentar={refrescar} />;
   else if (!lectura.salas.length)
     cuerpo = (
       <div className="ms-vacio" data-ms-sin-salas="">
@@ -1100,7 +1116,7 @@ function MiServicioEscritorio({
     }
     if (hoja.tipo === "ficha") {
       const c = cirugiaDe(hoja.programacionId);
-      return c ? (
+      return c && !c.guardando ? (
         <FichaMs
           key={`${c.programacionId}-${c.version}`}
           cirugia={c}
@@ -1143,12 +1159,12 @@ function MiServicioEscritorio({
               <PendientesMs avisos={carga} zona={zona} alGuardar={refrescar} />
             </>
           }
-          puedeDeshacer={!!ultimo && !ocupado}
+          puedeDeshacer={!!ultimo && !ocupado && !guardando}
           textoDeshacer={textoDeshacer}
           alDeshacer={() => void deshacerUltimo()}
           menu={menu}
           rutaAjustes={rutaAjustes}
-          rutaCirugias={lectura.puedeProgramar ? enlaceCirugias(lectura.lunes) : null}
+          rutaCirugias={lectura.puedeProgramar ? enlaceCirugias(lunesDe(dia)) : null}
         />
         <div className="mesa-cuerpo" data-izq data-modo={modo}>
           <ColaMs
@@ -1180,7 +1196,8 @@ function MiServicioEscritorio({
               data-ms-lienzo=""
               data-ms-desplaza=""
               data-vista={vistaYa}
-              aria-busy={yendo || undefined}
+              aria-busy={(!!camino && !deMemoria) || undefined}
+              data-ms-leyendo={deMemoria ? "" : undefined}
               onScroll={mostrarBarra}
               onPointerMove={barraAlAcercarse}
             >
@@ -1208,7 +1225,8 @@ function MiServicioEscritorio({
           />
         </span>
         {hojaAbierta}
-        {enVivo}
+        {deMemoria ? <DeMemoriaMs /> : null}
+        {enVivo?.(vigilado)}
         {leyenda ? <Leyenda alCerrar={() => setLeyenda(false)} /> : null}
         <Alerta
           abierto={!!confirmar}

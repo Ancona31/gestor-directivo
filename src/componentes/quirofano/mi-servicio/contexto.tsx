@@ -84,6 +84,8 @@ export interface ContextoMiServicio {
   hoja: HojaMs | null;
   pilaDeshacer: PasoDeshacer[];
   ocupado: boolean;
+  /** Hay una cirugía pintada en su lugar que la base no ha confirmado: no se imprime. */
+  guardando: boolean;
   /** Destinos de lo tomado o arrastrado («sala|fecha|turno|espacio» → válido o el motivo). */
   destinos: Map<string, Destino> | null;
   /** Destinos «turno completo» (clave con el espacio 1) de lo tomado o arrastrado. */

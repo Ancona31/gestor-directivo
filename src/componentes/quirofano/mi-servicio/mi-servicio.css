@@ -504,6 +504,14 @@ button.ms-bl:active,
   gap: 3px;
   font-size: 14px;
 }
+/* En su lugar, pero la base aún no confirma. */
+.ms-chip[data-ms-guardando] {
+  cursor: progress;
+  background: color-mix(in srgb, var(--ms-c) 6%, var(--color-superficie));
+  box-shadow: none;
+  outline: 1.25px dashed color-mix(in srgb, var(--ms-c) 55%, transparent);
+  outline-offset: -1.25px;
+}
 .ms-chip[data-estado="operada"] {
   --ms-c: var(--color-verde);
 }
@@ -1335,5 +1343,30 @@ button.ms-qi:active {
 @media (pointer: coarse) {
   .mesa-seg .ms-seg-enlace {
     min-height: 44px;
+  }
+}
+
+/* ── una semana de memoria mientras se vuelve a leer: se ve, pero no se toca ── */
+[data-ms-leyendo] [data-ms-turno] {
+  pointer-events: none;
+}
+.ms-de-memoria {
+  position: fixed;
+  z-index: 30;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 96px);
+  left: 50%;
+  translate: -50% 0;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--color-texto);
+  color: var(--color-superficie);
+  font-size: 13px;
+  font-weight: 600;
+  pointer-events: none;
+}
+/* En el teléfono, encima del pie y de la barra. */
+@media (max-width: 767px) {
+  .ms-de-memoria {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 184px);
   }
 }

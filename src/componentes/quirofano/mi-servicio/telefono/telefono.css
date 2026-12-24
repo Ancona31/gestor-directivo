@@ -357,6 +357,14 @@
 .mst-chip:active {
   transform: scale(0.98);
 }
+/* En su lugar, pero la base aún no confirma. */
+.mst-chip[data-ms-guardando],
+.qt-tar[data-ms-guardando] {
+  cursor: progress;
+  box-shadow: none;
+  outline: 1.25px dashed color-mix(in srgb, var(--mst-serv) 55%, transparent);
+  outline-offset: -1.25px;
+}
 .mst-chip[data-estado="operada"] {
   --mst-c: var(--color-verde);
 }
