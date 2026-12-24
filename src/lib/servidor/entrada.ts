@@ -19,6 +19,7 @@ import {
   type ResultadoEntrada,
 } from "@/lib/servidor/privilegiado/entrada";
 import { prehashPropio, SIN_CLAVE } from "@/lib/servidor/privilegiado/pimienta";
+import { SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 import { clienteServidor } from "@/lib/datos/servidor";
 
 /**
@@ -242,7 +243,9 @@ export async function entrarConCodigoEscrito(
   let pinGuardado = false;
   if (pinNuevo !== undefined) {
     const prehash = await prehashPropio(r.canje.cliente, pinNuevo).catch(() => null);
-    if (prehash && prehash !== SIN_CLAVE) {
+    // Sin prehash no se manda nada: el PIN queda sin guardar.
+    const sirve = ![null, SIN_CLAVE, SIN_COMPROBAR].includes(prehash);
+    if (prehash && sirve) {
       const { error } = await r.canje.cliente.schema("app").rpc("fn_definir_pin", { prehash });
       pinGuardado = !error;
     }

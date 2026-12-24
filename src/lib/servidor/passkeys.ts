@@ -12,6 +12,8 @@ import type {
   PublicKeyCredentialRequestOptionsJSON,
   RegistrationResponseJSON,
 } from "@simplewebauthn/server";
+import { comprobar, NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
+import { identidadLeida } from "@/lib/datos/acceso";
 import { leerMisEquipos } from "@/lib/datos/mis-equipos";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { estadoCuenta, estadoDispositivo } from "@/lib/datos/sesion";
@@ -54,19 +56,24 @@ const NO_CON_PIN = "Para registrar otra huella o cara, primero confirma con la q
 
 /**
  * ¿Esta sesión se verificó con el PIN de la cuenta (0597)? Entonces no registra otra passkey:
- * con el PIN no se consigue lo que solo da la passkey (cambiar el PIN, otra passkey).
+ * con el PIN no se consigue lo que solo da la passkey (cambiar el PIN, otra passkey). Lanza si no
+ * se pudo leer.
  */
 async function verificadaConPin(cliente: Awaited<ReturnType<typeof clienteServidor>>) {
   const { data, error } = await cliente.schema("app").rpc("fn_verificada_con");
+  if (error && error.code !== "42501")
+    throw new Error(`No se pudo leer cómo confirmó la cuenta: ${error.message}`);
   return error ? true : data === "pin";
 }
 
-/** Quién llama: la sesión de dispositivo (anónima) o la cuenta (jefe), con su id de Auth. */
+/**
+ * Quién llama: la sesión de dispositivo (anónima) o la cuenta (jefe), con su id de Auth. Lanza si no
+ * se pudo leer.
+ */
 async function quien() {
   const cliente = await clienteServidor();
-  const { data } = await cliente.auth.getClaims();
-  const claims = data?.claims;
-  if (!claims?.sub) return null;
+  const claims = await identidadLeida(cliente);
+  if (!claims) return null;
   return {
     cliente,
     usuario: claims.sub as string,
@@ -85,9 +92,11 @@ async function nuevoReto(sujeto: string, proposito: Proposito, reto: string): Pr
 export async function opcionesRegistroDispositivo(): Promise<
   Paso<{ opciones: PublicKeyCredentialCreationOptionsJSON; reto: string }>
 > {
-  const q = await quien();
+  const q = await comprobar(quien());
+  if (q === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!q?.anonimo) return { ok: false, error: "Abre tu enlace en este dispositivo." };
-  const estado = await estadoDispositivo(q.cliente).catch(() => null);
+  const estado = await comprobar(estadoDispositivo(q.cliente));
+  if (estado === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!estado?.nombreFijo || estado.estado !== "vigente") {
     return { ok: false, error: "Desbloquea el dispositivo primero." };
   }
@@ -119,7 +128,8 @@ export async function verificarRegistroDispositivo(
   reto: string,
   respuesta: RegistrationResponseJSON,
 ): Promise<Paso<null>> {
-  const q = await quien();
+  const q = await comprobar(quien());
+  if (q === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!q?.anonimo) return { ok: false, error: NO_SIRVE };
   const esperado = await consumirReto(reto, q.usuario, "registro_dispositivo");
   if (!esperado)
@@ -153,7 +163,8 @@ export async function verificarRegistroDispositivo(
 export async function opcionesDesbloqueo(): Promise<
   Paso<{ opciones: PublicKeyCredentialRequestOptionsJSON; reto: string }>
 > {
-  const q = await quien();
+  const q = await comprobar(quien());
+  if (q === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!q?.anonimo) return { ok: false, error: NO_SIRVE };
   const credenciales = await passkeysDe({ sesion: q.usuario });
   // La sesión de esta petición no tiene passkey: casi siempre, el enlace se volvió a abrir en
@@ -173,7 +184,8 @@ export async function verificarDesbloqueo(
   reto: string,
   respuesta: AuthenticationResponseJSON,
 ): Promise<Paso<null>> {
-  const q = await quien();
+  const q = await comprobar(quien());
+  if (q === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!q?.anonimo) return { ok: false, error: NO_SIRVE };
   const esperado = await consumirReto(reto, q.usuario, "desbloqueo_dispositivo");
   if (!esperado)
@@ -208,7 +220,8 @@ export async function verificarDesbloqueo(
 export async function opcionesOlvido(): Promise<
   Paso<{ opciones: PublicKeyCredentialRequestOptionsJSON; reto: string }>
 > {
-  const q = await quien();
+  const q = await comprobar(quien());
+  if (q === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!q?.anonimo) return { ok: false, error: NO_SIRVE };
   const credenciales = await passkeysDe({ sesion: q.usuario });
   if (credenciales.length === 0)
@@ -231,7 +244,8 @@ export async function verificarOlvido(
   reto: string,
   respuesta: AuthenticationResponseJSON,
 ): Promise<Paso<null>> {
-  const q = await quien();
+  const q = await comprobar(quien());
+  if (q === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!q?.anonimo) return { ok: false, error: NO_SIRVE };
   const esperado = await consumirReto(reto, q.usuario, "olvido_pin");
   if (!esperado)
@@ -341,15 +355,17 @@ export async function entrarConHuella(
 export async function opcionesRegistroCuenta(): Promise<
   Paso<{ opciones: PublicKeyCredentialCreationOptionsJSON; reto: string }>
 > {
-  const q = await quien();
+  const q = await comprobar(quien());
+  if (q === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!q || q.anonimo) return { ok: false, error: "Entra con tu correo y contraseña." };
-  const cuenta = await estadoCuenta(q.cliente).catch(() => null);
+  const cuenta = await comprobar(estadoCuenta(q.cliente));
+  if (cuenta === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!cuenta || (cuenta.tienePasskey && !cuenta.verificada)) {
     return { ok: false, error: "Primero confirma con tu huella o cara registrada." };
   }
-  if (cuenta.tienePasskey && (await verificadaConPin(q.cliente))) {
-    return { ok: false, error: NO_CON_PIN };
-  }
+  const conPin = cuenta.tienePasskey ? await comprobar(verificadaConPin(q.cliente)) : false;
+  if (conPin === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
+  if (conPin) return { ok: false, error: NO_CON_PIN };
   const { rpID, rpName } = await configuracionWebAuthn();
   const existentes = await passkeysDe({ usuario: q.usuario });
   const opciones = await generateRegistrationOptions({
@@ -370,10 +386,13 @@ export async function verificarRegistroCuenta(
   reto: string,
   respuesta: RegistrationResponseJSON,
 ): Promise<Paso<null>> {
-  const q = await quien();
+  const q = await comprobar(quien());
+  if (q === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!q || q.anonimo || !q.sesionAuth) return { ok: false, error: NO_SIRVE };
-  if ((await passkeysDe({ usuario: q.usuario })).length > 0 && (await verificadaConPin(q.cliente)))
-    return { ok: false, error: NO_CON_PIN };
+  const yaTiene = (await passkeysDe({ usuario: q.usuario })).length > 0;
+  const conPin = yaTiene ? await comprobar(verificadaConPin(q.cliente)) : false;
+  if (conPin === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
+  if (conPin) return { ok: false, error: NO_CON_PIN };
   const esperado = await consumirReto(reto, q.usuario, "registro_cuenta");
   if (!esperado)
     return { ok: false, error: "El tiempo para confirmar terminó. Vuelve a intentarlo." };
@@ -408,7 +427,8 @@ export async function verificarRegistroCuenta(
 export async function opcionesVerificacionCuenta(): Promise<
   Paso<{ opciones: PublicKeyCredentialRequestOptionsJSON; reto: string }>
 > {
-  const q = await quien();
+  const q = await comprobar(quien());
+  if (q === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!q || q.anonimo) return { ok: false, error: "Entra con tu correo y contraseña." };
   const credenciales = await passkeysDe({ usuario: q.usuario });
   if (credenciales.length === 0)
@@ -427,7 +447,8 @@ export async function verificarCuenta(
   reto: string,
   respuesta: AuthenticationResponseJSON,
 ): Promise<Paso<null>> {
-  const q = await quien();
+  const q = await comprobar(quien());
+  if (q === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!q || q.anonimo || !q.sesionAuth) return { ok: false, error: NO_SIRVE };
   const esperado = await consumirReto(reto, q.usuario, "verificacion_cuenta");
   if (!esperado)

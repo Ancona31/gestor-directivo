@@ -1,5 +1,6 @@
 import { createHmac } from "node:crypto";
 import { codigoConForma, generarCodigo } from "@/lib/acceso/codigos";
+import { comprobar, SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { estadoDispositivo, jefeVigente } from "@/lib/datos/sesion";
 
@@ -167,13 +168,15 @@ function siHayClave<T>(calcular: () => T): T | typeof SIN_CLAVE {
 
 /**
  * Prehash del PIN de la persona del teléfono de ESTA sesión (con nombre fijo). Null si la sesión no
- * es de un teléfono personal o ya se cerró; SIN_CLAVE si la pimienta del servidor no sirve.
+ * es de un teléfono personal o ya se cerró; SIN_CLAVE si la pimienta del servidor no sirve;
+ * SIN_COMPROBAR si no se pudo leer la sesión (no hay prehash: no se manda a la base).
  */
 export async function prehashPropio(
   cliente: ClienteSupabase,
   pin: string,
-): Promise<string | null | typeof SIN_CLAVE> {
-  const estado = await estadoDispositivo(cliente, { marcar: false }).catch(() => null);
+): Promise<string | null | typeof SIN_CLAVE | typeof SIN_COMPROBAR> {
+  const estado = await comprobar(estadoDispositivo(cliente, { marcar: false }));
+  if (estado === SIN_COMPROBAR) return estado;
   if (!estado || estado.estado === "cerrada" || !estado.nombreFijo || !estado.personaId)
     return null;
   const persona = estado.personaId;
@@ -183,13 +186,15 @@ export async function prehashPropio(
 /**
  * Prehash del PIN de quien se eligió en la computadora del piso. Solo con la sesión de la
  * computadora del piso; la persona la vuelve a comprobar la base (su servicio y su unidad).
+ * SIN_COMPROBAR como en prehashPropio.
  */
 export async function prehashEnPiso(
   cliente: ClienteSupabase,
   personaId: string,
   pin: string,
-): Promise<string | null | typeof SIN_CLAVE> {
-  const estado = await estadoDispositivo(cliente, { marcar: false }).catch(() => null);
+): Promise<string | null | typeof SIN_CLAVE | typeof SIN_COMPROBAR> {
+  const estado = await comprobar(estadoDispositivo(cliente, { marcar: false }));
+  if (estado === SIN_COMPROBAR) return estado;
   if (!estado || estado.estado === "cerrada" || !estado.compartida) return null;
   if (!/^[0-9a-f-]{36}$/i.test(personaId)) return null;
   return siHayClave(() => prehashParaBase(personaId, pin));
@@ -237,14 +242,15 @@ export function comoBytea(bytes: Buffer): string {
  * Códigos nuevos para que el jefe o su suplente los entreguen (alta, uno por persona, u olvido):
  * primero comprueba que la sesión es la de la jefatura y solo entonces genera los códigos y sus
  * huellas. La base vuelve a comprobar al jefe, a cada persona (su servicio y unidad) y, para el de
- * PIN, su huella reciente. Null sin jefatura vigente.
+ * PIN, su huella reciente. Null sin jefatura vigente; SIN_COMPROBAR si no se pudo leer.
  */
 export async function codigosParaJefatura(
   cliente: ClienteSupabase,
   cuantos = 1,
-): Promise<CodigoNuevo[] | null | typeof SIN_CLAVE> {
+): Promise<CodigoNuevo[] | null | typeof SIN_CLAVE | typeof SIN_COMPROBAR> {
   if (!Number.isInteger(cuantos) || cuantos < 1 || cuantos > 200) return null;
-  const jefe = await jefeVigente(cliente).catch(() => null);
+  const jefe = await comprobar(jefeVigente(cliente));
+  if (jefe === SIN_COMPROBAR) return jefe;
   if (!jefe) return null;
   return siHayClave(() => codigosNuevos(cuantos));
 }

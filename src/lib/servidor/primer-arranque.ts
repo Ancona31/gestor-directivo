@@ -11,8 +11,8 @@ import {
   LIMITE_POR_IP,
   problemaPrimerArranque,
 } from "@/lib/acceso/primer-arranque";
+import { pasoPendiente } from "@/lib/datos/acceso";
 import { clienteServidor } from "@/lib/datos/servidor";
-import { estadoCuenta, pasoDeCuenta } from "@/lib/datos/sesion";
 import { claveDeIntento, registrarIntento } from "@/lib/servidor/privilegiado/acceso";
 import { crearPrimerArranque, hayCuentaLigada } from "@/lib/servidor/privilegiado/primer-arranque";
 
@@ -81,6 +81,5 @@ export async function instalarPrimerArranque(
     password: limpio.contrasena,
   });
   if (error) redirect("/entrar");
-  const cuenta = await estadoCuenta(cliente).catch(() => null);
-  redirect((cuenta && pasoDeCuenta(cuenta)) ?? "/jefatura");
+  redirect((await pasoPendiente(cliente)) ?? "/jefatura");
 }

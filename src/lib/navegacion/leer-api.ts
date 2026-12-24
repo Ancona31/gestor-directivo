@@ -1,4 +1,4 @@
-import { anunciarSesionCerrada } from "./sesion-cerrada";
+import { anunciarSesionCerrada, anunciarSesionVencida } from "./sesion-cerrada";
 import { avisarVersionNueva } from "./version-nueva";
 
 /** Una lectura por GET que no se pudo hacer, con el texto para la persona. */
@@ -27,7 +27,8 @@ let quien: string | null = null;
  * rechaza con el `AbortError` de siempre.
  *
  * Con la sesión bloqueada o terminada, o si la contestaron a nombre de otra persona, además se avisa a
- * quien guarda algo en memoria (sesion-cerrada.ts). «No se pudo comprobar» (503) no es eso: solo falla.
+ * quien guarda algo en memoria (sesion-cerrada.ts); bloqueada o terminada, la app sale a desbloquear o a
+ * la entrada (VigiladorSesion). «No se pudo comprobar» (503) no es nada de eso: solo falla.
  */
 export async function leerApi(ruta: string, señal?: AbortSignal): Promise<Response> {
   let r: Response;
@@ -52,6 +53,6 @@ export async function leerApi(ruta: string, señal?: AbortSignal): Promise<Respo
     sesionVencida?: boolean;
   } | null;
   const vencida = cuerpo?.sesionVencida === true;
-  if (vencida) anunciarSesionCerrada();
+  if (vencida) anunciarSesionVencida();
   throw new FallaDeLectura(cuerpo?.error ?? SIN_RESPUESTA, vencida);
 }

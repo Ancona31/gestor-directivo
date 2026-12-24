@@ -2,6 +2,7 @@
 
 import { refresh } from "next/cache";
 import { formatearCodigo, type TipoCodigo } from "@/lib/acceso/codigos";
+import { NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { CODIGO_SIN_CLAVE } from "@/lib/acceso/configuracion-acceso";
 import { codigosParaJefatura, SIN_CLAVE } from "@/lib/servidor/privilegiado/pimienta";
@@ -36,6 +37,7 @@ async function crear(personaId: string, tipo: TipoCodigo): Promise<ResultadoCodi
   for (let intento = 0; intento < INTENTOS_23505; intento++) {
     const codigos = await codigosParaJefatura(cliente);
     if (codigos === SIN_CLAVE) return { ok: false, error: CODIGO_SIN_CLAVE };
+    if (codigos === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
     if (!codigos) return { ok: false, error: SIN_JEFATURA };
     const [{ codigo, huella }] = codigos;
     const args = { p_persona: personaId, p_huella: huella };
@@ -108,6 +110,7 @@ export async function agregarPersonas(
   for (let intento = 0; intento < INTENTOS_23505; intento++) {
     const codigos = await codigosParaJefatura(cliente, limpios.length);
     if (codigos === SIN_CLAVE) return { ok: false, error: CODIGO_SIN_CLAVE };
+    if (codigos === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
     if (!codigos) return { ok: false, error: SIN_JEFATURA };
     const { data, error } = await cliente.schema("app").rpc("fn_agregar_personas", {
       p_nombres: limpios,

@@ -8,9 +8,16 @@ import {
 } from "@/lib/acceso/colegiada";
 import { RUTA_PROVEEDOR } from "@/lib/acceso/proveedor";
 import { RUTA_ENTRAR_JEFE } from "@/lib/acceso/rutas-acceso";
+import { comprobar, SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { fueraSinSesion } from "@/lib/datos/exigir-sesion";
 import { clienteServidor } from "@/lib/datos/servidor";
+import {
+  estadoCuenta,
+  pasoDeCuenta,
+  sesionVigente,
+  type SesionDispositivo,
+} from "@/lib/datos/sesion";
 
 /**
  * Quién entró y a qué grupo pertenece: el contrato de Acceso con los demás bloques (plan técnico
@@ -76,6 +83,38 @@ export interface ContextoAcceso {
   empresa: string | null;
 }
 
+/**
+ * Los datos firmados de la sesión de quien llama, o null si no trae o ya no sirve. Si el servicio de
+ * cuentas no contestó, lanza (el mismo criterio que las lecturas de sesion.ts): no es «sin sesión».
+ */
+export async function identidadLeida(cliente: ClienteSupabase) {
+  const { data, error } = await cliente.auth.getClaims();
+  const estado = error?.status ?? 0;
+  const rechazada = estado >= 400 && estado < 500 && ![408, 409, 429].includes(estado);
+  if (error && !rechazada) throw new Error(`No se pudo leer la sesión: ${error.message}`);
+  return data?.claims?.sub ? data.claims : null;
+}
+
+/**
+ * El dispositivo que entraba antes en este navegador, para reemplazarlo al entrar de nuevo. Si no se
+ * pudo leer, null: se entra igual y lo de antes no se toca.
+ */
+export async function sesionAnterior(cliente: ClienteSupabase): Promise<SesionDispositivo | null> {
+  const sesion = await comprobar(sesionVigente(cliente));
+  if (!sesion || sesion === SIN_COMPROBAR) return null;
+  return sesion;
+}
+
+/**
+ * El paso del segundo factor que le falta a la cuenta que acaba de entrar, o null. Si no se pudo
+ * leer, también null: la pantalla a la que va lo vuelve a comprobar antes de mostrar nada.
+ */
+export async function pasoPendiente(cliente: ClienteSupabase) {
+  const cuenta = await comprobar(estadoCuenta(cliente));
+  if (!cuenta || cuenta === SIN_COMPROBAR) return null;
+  return pasoDeCuenta(cuenta);
+}
+
 /** El contexto de acceso de quien llama (app.contexto_acceso()), o null sin acceso vigente. */
 export async function contextoAcceso(cliente: ClienteSupabase): Promise<ContextoAcceso | null> {
   const { data: claims } = await cliente.auth.getClaims();
@@ -99,10 +138,13 @@ export async function contextoAcceso(cliente: ClienteSupabase): Promise<Contexto
   };
 }
 
-/** ¿Quien llama modera la colegiada de su hospital? (app.es_moderador(): con segundo factor.) */
+/**
+ * ¿Quien llama modera la colegiada de su hospital? (app.es_moderador(): con segundo factor.) Lanza si
+ * no se pudo leer.
+ */
 export async function esModerador(cliente: ClienteSupabase): Promise<boolean> {
-  const { data: claims } = await cliente.auth.getClaims();
-  if (!claims?.claims?.sub || claims.claims.is_anonymous) return false;
+  const identidad = await identidadLeida(cliente);
+  if (!identidad || identidad.is_anonymous) return false;
   const { data, error } = await cliente.schema("app").rpc("es_moderador");
   if (error) throw new Error(`No se pudo leer si modera: ${error.message}`);
   return data === true;
