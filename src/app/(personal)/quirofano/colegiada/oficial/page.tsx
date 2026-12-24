@@ -36,7 +36,7 @@ async function Contenido({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const [quien, { cliente }, busqueda] = await Promise.all([
+  const [quien, { cliente, captura }, busqueda] = await Promise.all([
     leerQuien(),
     capturaDeLaPeticion(),
     searchParams,
@@ -48,8 +48,8 @@ async function Contenido({
   });
   if (!carga) redirect(RUTA_QUIROFANO_COLEGIADA);
   return (
-    <MarcoPiso activo={RUTA_QUIROFANO_COLEGIADA} quien={quien} enVivo={{ yo: null }}>
-      <OficialConectada carga={carga} rutaMesa={RUTA_QUIROFANO_COLEGIADA} />
+    <MarcoPiso activo={RUTA_QUIROFANO_COLEGIADA} quien={quien} enVivo={{ enQuirofano: carga }}>
+      <OficialConectada carga={carga} rutaMesa={RUTA_QUIROFANO_COLEGIADA} yo={captura.personalId} />
     </MarcoPiso>
   );
 }

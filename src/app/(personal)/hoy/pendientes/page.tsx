@@ -40,22 +40,32 @@ export default function PaginaPendientesAntiguos({ searchParams }: PageProps<"/h
 }
 
 async function Contenido({ searchParams }: Pick<PageProps<"/hoy/pendientes">, "searchParams">) {
-  const [params, quien] = await Promise.all([searchParams, leerQuien()]);
+  // Se lee antes de pintar el marco: su huella en vivo ya sabe si la lista falló.
+  const [params, quien, a] = await Promise.all([searchParams, leerQuien(), leerAntiguos()]);
   return (
     <MarcoPiso activo={RUTA_PENDIENTES_ANTIGUOS} quien={quien} enVivo={{}}>
-      <Vista grupo={params.grupo} />
+      <Vista grupo={params.grupo} a={a} />
     </MarcoPiso>
   );
 }
 
-async function Vista({ grupo: pedidoCrudo }: { grupo: string | string[] | undefined }) {
-  let a: PendientesAntiguos | null = null;
+async function leerAntiguos(): Promise<PendientesAntiguos | null> {
   try {
     const { cliente } = await capturaDeLaPeticion();
-    a = armarAntiguos(await leerPendientesAntiguos(cliente, { conHilos: true }));
+    return armarAntiguos(await leerPendientesAntiguos(cliente, { conHilos: true }));
   } catch (e) {
     unstable_rethrow(e);
+    return null;
   }
+}
+
+function Vista({
+  grupo: pedidoCrudo,
+  a,
+}: {
+  grupo: string | string[] | undefined;
+  a: PendientesAntiguos | null;
+}) {
   if (!a)
     return (
       <Pantalla titulo="Pendientes más antiguos">
