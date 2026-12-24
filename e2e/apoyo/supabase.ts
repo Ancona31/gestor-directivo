@@ -598,3 +598,18 @@ export function publicarAlLiberar(servicioId: string, fecha: string) {
   psql(`select app.oficial_publicar_servicios(
           (select unidad_id from public.servicios where id = '${servicioId}'), '${fecha}', null)`);
 }
+
+/**
+ * Quita a la unidad de la prueba los festivos de fábrica de estas semanas (los que la prueba agregó se
+ * quedan): si el primer lugar libre cae en 25 de diciembre, la app pregunta antes de guardar.
+ */
+export function sinFestivosDeFabrica(unidadId: string, servicioId: string): void {
+  for (const id of [unidadId, servicioId])
+    if (!/^[0-9a-f-]{36}$/.test(id)) throw new Error(`id inválido: ${id}`);
+  psql(`insert into public.festivos (unidad_id, servicio_id, fecha, nombre, cambio)
+        select '${unidadId}', '${servicioId}', f.fecha, f.nombre, 'quitado'
+          from app.hoy_de_la_unidad('${unidadId}') hoy,
+               app.festivos_de_unidad('${unidadId}', hoy - 14, hoy + 60) f
+         where not exists (select from public.festivos x
+                            where x.unidad_id = '${unidadId}' and x.fecha = f.fecha and x.anulado_en is null)`);
+}
