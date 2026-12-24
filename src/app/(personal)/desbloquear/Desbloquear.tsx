@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useLayoutEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Avatar, Aviso, Boton, IconoRecuadro } from "@/componentes/ui";
 import { esPinAnterior, LARGO_PIN } from "@/lib/acceso/pin";
@@ -31,6 +31,27 @@ import { soloSeVioElDesbloqueo } from "../_piso/barra-sigue";
 type Modo = "passkey" | "pin" | "piso" | "sin_proteccion";
 type Olvido = null | "inicio" | "nuevo" | "listo";
 
+interface PropsDesbloquear {
+  modo: Modo;
+  nombre: string | null;
+  siguiente: string;
+  porPersona?: boolean;
+  /** 30 días sin entrar en este equipo (0803): esta vez va el PIN. */
+  requierePin?: boolean;
+  /** La persona tiene huella o cara en este equipo (para «Olvidé mi PIN»). */
+  tienePasskey?: boolean;
+}
+
+/**
+ * Cada bloqueo empieza de cero. Con cacheComponents la ruta se conserva oculta con su estado; se
+ * descarta al ocultarse, no al volver, para no guardar nada de lo escrito.
+ */
+export function Desbloquear(props: PropsDesbloquear) {
+  const [vez, setVez] = useState(0);
+  useLayoutEffect(() => () => setVez((v) => v + 1), []);
+  return <EstaVez key={vez} {...props} />;
+}
+
 /**
  * Pantalla de desbloqueo: un toque y la huella; o el PIN de 6 (se envía solo al sexto número); o,
  * en la computadora del piso, escribir el nombre (desde 3 letras salen las coincidencias, nunca
@@ -40,23 +61,14 @@ type Olvido = null | "inicio" | "nuevo" | "listo";
  * En el equipo de una persona del acceso nuevo (0803): «Usar mi PIN» de respaldo junto a la
  * huella; tras 30 días sin entrar, solo el PIN; y «Olvidé mi PIN» con la huella o cara (0804).
  */
-export function Desbloquear({
+function EstaVez({
   modo: modoInicial,
   nombre,
   siguiente,
   porPersona = false,
   requierePin = false,
   tienePasskey = false,
-}: {
-  modo: Modo;
-  nombre: string | null;
-  siguiente: string;
-  porPersona?: boolean;
-  /** 30 días sin entrar en este equipo (0803): esta vez va el PIN. */
-  requierePin?: boolean;
-  /** La persona tiene huella o cara en este equipo (para «Olvidé mi PIN»). */
-  tienePasskey?: boolean;
-}) {
+}: PropsDesbloquear) {
   const router = useRouter();
   const [modo, setModo] = useState<Modo>(modoInicial);
   const [olvido, setOlvido] = useState<Olvido>(null);
@@ -67,12 +79,12 @@ export function Desbloquear({
   const enviando = useRef(false);
 
   const seguir = () => {
-    // La pantalla siguiente ya llega fresca: `refresh` la armaría otra vez. Solo hace falta si este
-    // documento enseñó otras pantallas antes del bloqueo (quedan en memoria y «atrás» las traería):
-    // en la computadora compartida podrían ser de otra persona.
-    const limpio = soloSeVioElDesbloqueo();
-    router.replace(siguiente);
-    if (!limpio) router.refresh();
+    // Con el documento recién cargado, la pantalla siguiente llega fresca y se arma una vez.
+    if (soloSeVioElDesbloqueo()) return router.replace(siguiente);
+    // Si enseñó otras antes de bloquearse (sin recargar), carga completa: en memoria quedan pantallas
+    // que en la computadora compartida podrían ser de otra persona, y Next recuerda que a donde se iba
+    // redirigía aquí (volvía a esta ruta y la dejaba en blanco).
+    window.location.replace(siguiente);
   };
 
   function conHuella() {

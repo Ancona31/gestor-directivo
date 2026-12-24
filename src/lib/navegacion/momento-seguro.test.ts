@@ -96,7 +96,11 @@ describe("ocupaciones (envíos y capturas fuera del DOM)", () => {
     const dejar = alSoltarOcupacion(() => (avisos += 1));
     const a = ocupar("envio");
     const b = ocupar("captura");
-    expect(ocupacionesEnCurso()).toEqual({ envio: antes.envio + 1, captura: antes.captura + 1 });
+    expect(ocupacionesEnCurso()).toEqual({
+      ...antes,
+      envio: antes.envio + 1,
+      captura: antes.captura + 1,
+    });
     a();
     a();
     expect(ocupacionesEnCurso().envio).toBe(antes.envio);

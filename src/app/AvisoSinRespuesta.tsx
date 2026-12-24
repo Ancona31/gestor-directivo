@@ -1,9 +1,10 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { Aviso, Boton } from "@/componentes/ui";
+import { useLugarArriba } from "@/componentes/ui/useLugarArriba";
 import { RUTA_VERSION } from "@/lib/navegacion/version-nueva";
 import {
   alCambiarSinRespuesta,
@@ -11,12 +12,6 @@ import {
   enviosSinRespuesta,
   sinEnviosEnElServidor,
 } from "@/lib/navegacion/acciones";
-
-/** El <dialog> modal de más arriba que no se está cerrando: fuera de él nada se puede tocar. */
-function dialogoDeArriba(): Element | null {
-  const abiertos = document.querySelectorAll("dialog[open]:not([data-cerrando]):not([inert])");
-  return abiertos[abiertos.length - 1] ?? null;
-}
 
 /**
  * «No sabemos si se guardó»: se perdió la respuesta de algo que se guardaba (guardarAccion). No se
@@ -31,24 +26,9 @@ export function AvisoSinRespuesta() {
     sinEnviosEnElServidor,
   );
   const envio = envios.at(-1) ?? null;
-  const hay = envio !== null;
-  const [destino, setDestino] = useState<Element | null>(null);
+  const destino = useLugarArriba(envio !== null);
   const [revisando, setRevisando] = useState(false);
   const [sinConexion, setSinConexion] = useState(false);
-
-  useEffect(() => {
-    if (!hay) return;
-    const buscar = () => setDestino(dialogoDeArriba() ?? document.body);
-    buscar();
-    const observador = new MutationObserver(buscar);
-    observador.observe(document.body, {
-      subtree: true,
-      childList: true,
-      attributes: true,
-      attributeFilter: ["open", "inert", "data-cerrando"],
-    });
-    return () => observador.disconnect();
-  }, [hay]);
 
   if (!envio || !destino) return null;
 
