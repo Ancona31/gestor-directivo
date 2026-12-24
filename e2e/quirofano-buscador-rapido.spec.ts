@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Request } from "@playwright/test";
 import { demorarViajes, esAccion } from "./apoyo/red";
 import {
   crearEnlacePersona,
@@ -47,27 +47,27 @@ async function teclearYMedir(page: Page, catalogo: "cie10" | "cie9", texto: stri
     });
   });
   let peticiones = 0;
-  let enVuelo = 0;
-  const contar = (r: Parameters<Parameters<Page["on"]>[1]>[0]) => {
-    const q = r as unknown as import("@playwright/test").Request;
-    if (esAccion(q) || esBusqueda(q.url())) {
-      peticiones++;
-      enVuelo++;
-      void q
-        .response()
-        .then((x) => x?.finished())
-        .catch(() => null)
-        .finally(() => enVuelo--);
-    }
+  // Con los eventos de la petición y no con `response().finished()`: si se cancela cuando ya
+  // llegaron las cabeceras, ese no termina nunca, aunque el navegador ya la haya soltado.
+  const enVuelo = new Set<Request>();
+  const empieza = (r: Request) => {
+    if (!esAccion(r) && !esBusqueda(r.url())) return;
+    peticiones++;
+    enVuelo.add(r);
   };
-  page.on("request", contar as never);
+  const acaba = (r: Request) => void enVuelo.delete(r);
+  page.on("request", empieza);
+  page.on("requestfinished", acaba);
+  page.on("requestfailed", acaba);
   await campo.pressSequentially(texto, { delay: 150 });
   // Hasta que se vacíe la fila (y un respiro, por si sale otra detrás).
   for (let quieto = 0; quieto < 8;) {
     await page.waitForTimeout(200);
-    quieto = enVuelo ? 0 : quieto + 1;
+    quieto = enVuelo.size ? 0 : quieto + 1;
   }
-  page.off("request", contar as never);
+  page.off("request", empieza);
+  page.off("requestfinished", acaba);
+  page.off("requestfailed", acaba);
   const ms = await page.evaluate(() => {
     const w = window as unknown as { __tecla: number; __cambio: number };
     return Math.round(w.__cambio - w.__tecla);
