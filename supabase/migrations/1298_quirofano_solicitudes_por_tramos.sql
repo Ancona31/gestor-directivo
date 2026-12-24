@@ -1,4 +1,4 @@
--- 1317 · Quirófano › Solicitudes: las cerradas, de los últimos 3 meses; las abiertas, siempre.
+-- 1298 · Quirófano › Solicitudes: las cerradas, de los últimos 3 meses; las abiertas, siempre.
 -- Origen: Ángel, 23-dic. La pantalla leía todas las solicitudes desde siempre (con 1000 más, 1.8 MB).
 --
 --  · Cerrada = operada, retirada por el médico, quitada por la jefatura o cancelada en el quirófano. Todo
@@ -94,7 +94,7 @@ begin
      where se.servicio_id = v_servicio and se.unidad_id = v_unidad
        and (p_desde is null or se.enviada_el >= p_desde)
        and (p_hasta is null or se.enviada_el <= p_hasta)
-       and (p_solicitudes is null or se.id = any (p_solicitudes))  -- 1317
+       and (p_solicitudes is null or se.id = any (p_solicitudes))  -- 1298
   ), derivado as (
     select b.*,
            case
@@ -211,7 +211,7 @@ end $function$;
 
 revoke all on function app.solicitudes_servicio_detalle(date, date, uuid[]) from public, anon, authenticated, service_role;
 comment on function app.solicitudes_servicio_detalle(date, date, uuid[]) is
-  'Renglones del concentrado de solicitudes (1317): el cuerpo de app.solicitudes_del_servicio, con filtro opcional por solicitud. Interna; exige jefatura.';
+  'Renglones del concentrado de solicitudes (1298): el cuerpo de app.solicitudes_del_servicio, con filtro opcional por solicitud. Interna; exige jefatura.';
 
 -- ── 2. La lectura de antes, igual por fuera ─────────────────────────────────────────────────────────────────────
 create or replace function app.solicitudes_del_servicio(p_desde date default null, p_hasta date default null)
@@ -266,7 +266,7 @@ begin
 end $$;
 revoke all on function app.solicitudes_servicio_cierres() from public, anon, authenticated, service_role;
 comment on function app.solicitudes_servicio_cierres() is
-  'De cada solicitud del servicio de la sesión: si sigue abierta y, si no, el día en que se cerró (1317). Interna; exige jefatura.';
+  'De cada solicitud del servicio de la sesión: si sigue abierta y, si no, el día en que se cerró (1298). Interna; exige jefatura.';
 
 -- ── 4. La pantalla: abiertas siempre, cerradas por tramos de 3 meses ────────────────────────────────────────────
 create or replace function app.concentrado_solicitudes(p_meses integer default 0)
@@ -320,7 +320,7 @@ end $$;
 revoke all on function app.concentrado_solicitudes(integer) from public, anon, authenticated, service_role;
 grant execute on function app.concentrado_solicitudes(integer) to authenticated;
 comment on function app.concentrado_solicitudes(integer) is
-  'Quirófano › Solicitudes (1317), jefe y suplente. 0: todas las abiertas y las cerradas de los últimos 3 meses. N: el tramo de cerradas que sigue a los N meses ya mostrados. «anteriores» dice cuántas cerradas quedan más atrás.';
+  'Quirófano › Solicitudes (1298), jefe y suplente. 0: todas las abiertas y las cerradas de los últimos 3 meses. N: el tramo de cerradas que sigue a los N meses ya mostrados. «anteriores» dice cuántas cerradas quedan más atrás.';
 
 -- ── 5. El buscador en las que no se han cargado ─────────────────────────────────────────────────────────────────
 -- La misma regla del buscador de la pantalla (coincideBusqueda en src/lib/dominio/quirofano/concentrado.ts): NSS
@@ -385,4 +385,4 @@ end $$;
 revoke all on function app.concentrado_buscar(text, integer) from public, anon, authenticated, service_role;
 grant execute on function app.concentrado_buscar(text, integer) to authenticated;
 comment on function app.concentrado_buscar(text, integer) is
-  'Buscador de Quirófano › Solicitudes en las cerradas de antes de los meses mostrados (1317), jefe y suplente. Hasta 50, con el total.';
+  'Buscador de Quirófano › Solicitudes en las cerradas de antes de los meses mostrados (1298), jefe y suplente. Hasta 50, con el total.';

@@ -1,4 +1,4 @@
--- Pruebas de 1317 (Quirófano › Solicitudes: las cerradas por tramos de 3 meses). Dos unidades: A y B, la vecina,
+-- Pruebas de 1298 (Quirófano › Solicitudes: las cerradas por tramos de 3 meses). Dos unidades: A y B, la vecina,
 -- con otra zona horaria.
 -- 1. Forma: permisos y servicio de la sesión en la primera línea; las internas, sin grant.
 -- 2. Quién lee: el jefe y su suplente; los demás, 42501. La vecina no ve ni encuentra nada de A.
@@ -23,7 +23,7 @@ begin
   raise exception 'Debió fallar: %', consulta;
 end $$;
 create or replace function pg_temp.u(n text) returns uuid
-language sql immutable as $$ select ('00000000-0000-0000-0000-0000001317' || n)::uuid $$;
+language sql immutable as $$ select ('00000000-0000-0000-0000-0000001298' || n)::uuid $$;
 create or replace function pg_temp.como(usuario uuid) returns void
 language sql as $$
   select set_config('request.jwt.claim.sub', coalesce(usuario::text, ''), true),
@@ -121,10 +121,10 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, 
   (pg_temp.u('cb'), pg_temp.u('a1'), pg_temp.u('b1'), 'proveedor', 'Proveedor Once', null),
   (pg_temp.u('c8'), pg_temp.u('a2'), pg_temp.u('b2'), 'medico_base', 'Base Ocho Vecino', null);
 insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula) values
-  (pg_temp.u('c4'), pg_temp.u('a1'), pg_temp.u('b1'), '13170004'),
-  (pg_temp.u('c5'), pg_temp.u('a1'), pg_temp.u('b1'), '13170005'),
-  (pg_temp.u('c7'), pg_temp.u('a1'), pg_temp.u('b1'), '13170007'),
-  (pg_temp.u('c8'), pg_temp.u('a2'), pg_temp.u('b2'), '13170008');
+  (pg_temp.u('c4'), pg_temp.u('a1'), pg_temp.u('b1'), '12980004'),
+  (pg_temp.u('c5'), pg_temp.u('a1'), pg_temp.u('b1'), '12980005'),
+  (pg_temp.u('c7'), pg_temp.u('a1'), pg_temp.u('b1'), '12980007'),
+  (pg_temp.u('c8'), pg_temp.u('a2'), pg_temp.u('b2'), '12980008');
 insert into public.residentes (personal_id, unidad_id, servicio_id, grado) values
   (pg_temp.u('c6'), pg_temp.u('a1'), pg_temp.u('b1'), 'R2');
 insert into public.suplencias_jefatura (unidad_id, servicio_id, personal_id, desde, hasta)
@@ -140,7 +140,7 @@ insert into public.sesiones_dispositivo (id, servicio_id, unidad_id, ambito, per
   (pg_temp.u('db'), pg_temp.u('b1'), pg_temp.u('a1'), 'proveedor', pg_temp.u('cb'), true, false, 'pin', true),
   (pg_temp.u('d8'), pg_temp.u('b2'), pg_temp.u('a2'), 'personal', pg_temp.u('c8'), true, false, 'pin', true);
 insert into privado.enlaces_acceso (id, servicio_id, unidad_id, ambito, token_hash)
-  values (pg_temp.u('e9'), pg_temp.u('b1'), pg_temp.u('a1'), 'kiosko', sha256(convert_to('kiosko-1317', 'UTF8')));
+  values (pg_temp.u('e9'), pg_temp.u('b1'), pg_temp.u('a1'), 'kiosko', sha256(convert_to('kiosko-1298', 'UTF8')));
 insert into public.sesiones_dispositivo (id, servicio_id, unidad_id, ambito, enlace_id, origen)
   values (pg_temp.u('d9'), pg_temp.u('b1'), pg_temp.u('a1'), 'kiosko', pg_temp.u('e9'), 'enlace');
 grant execute on all functions in schema pg_temp to public;
@@ -178,19 +178,19 @@ begin
   perform pg_temp.cuenta(pg_temp.u('f2'));
   assert app.fn_estrenar_quirofano() = pg_temp.u('b2');
   perform pg_temp.como(pg_temp.u('d5'));
-  perform pg_temp.guardar('s_cola', pg_temp.solicitar('a1', '4316131701', 'Paciente Cola', 'S52.3', 'riesgo_trabajo', 40));
-  perform pg_temp.guardar('s_cola2', pg_temp.solicitar('a1', '4316131702', 'Paciente Cola Vieja', 'S52.3', 'riesgo_trabajo', 40));
-  perform pg_temp.guardar('s_susp', pg_temp.solicitar('a1', '4316131703', 'Paciente Suspendida', 'S52.3', 'enfermedad_general', 40));
-  perform pg_temp.guardar('s_prog', pg_temp.solicitar('a1', '4316131704', 'Paciente Programada', 'M16.1', 'riesgo_trabajo', 10));
-  perform pg_temp.guardar('s_borde', pg_temp.solicitar('a1', '4316131705', 'Paciente Borde', 'M17.1', 'riesgo_trabajo', 10));
-  perform pg_temp.guardar('s_fuera', pg_temp.solicitar('a1', '4316131706', 'Paciente Fuera', 'M17.1', 'riesgo_trabajo', 10));
-  perform pg_temp.guardar('s_oper', pg_temp.solicitar('a1', '4316131707', 'Paciente Operada', 'M16.1', 'enfermedad_general', 5));
-  perform pg_temp.guardar('s_canc', pg_temp.solicitar('a1', '4316131708', 'Paciente Cancelada', 'M75.1', 'riesgo_trabajo', 10));
-  perform pg_temp.guardar('s_anio', pg_temp.solicitar('a1', '4316131709', 'José Núñez Lejano', 'M17.1', 'riesgo_trabajo', 10));
-  perform pg_temp.guardar('s_reci', pg_temp.solicitar('a1', '4316131710', 'Paciente Reciente', 'M17.1', 'riesgo_trabajo', 10));
+  perform pg_temp.guardar('s_cola', pg_temp.solicitar('a1', '4316129801', 'Paciente Cola', 'S52.3', 'riesgo_trabajo', 40));
+  perform pg_temp.guardar('s_cola2', pg_temp.solicitar('a1', '4316129802', 'Paciente Cola Vieja', 'S52.3', 'riesgo_trabajo', 40));
+  perform pg_temp.guardar('s_susp', pg_temp.solicitar('a1', '4316129803', 'Paciente Suspendida', 'S52.3', 'enfermedad_general', 40));
+  perform pg_temp.guardar('s_prog', pg_temp.solicitar('a1', '4316129804', 'Paciente Programada', 'M16.1', 'riesgo_trabajo', 10));
+  perform pg_temp.guardar('s_borde', pg_temp.solicitar('a1', '4316129805', 'Paciente Borde', 'M17.1', 'riesgo_trabajo', 10));
+  perform pg_temp.guardar('s_fuera', pg_temp.solicitar('a1', '4316129806', 'Paciente Fuera', 'M17.1', 'riesgo_trabajo', 10));
+  perform pg_temp.guardar('s_oper', pg_temp.solicitar('a1', '4316129807', 'Paciente Operada', 'M16.1', 'enfermedad_general', 5));
+  perform pg_temp.guardar('s_canc', pg_temp.solicitar('a1', '4316129808', 'Paciente Cancelada', 'M75.1', 'riesgo_trabajo', 10));
+  perform pg_temp.guardar('s_anio', pg_temp.solicitar('a1', '4316129809', 'José Núñez Lejano', 'M17.1', 'riesgo_trabajo', 10));
+  perform pg_temp.guardar('s_reci', pg_temp.solicitar('a1', '4316129810', 'Paciente Reciente', 'M17.1', 'riesgo_trabajo', 10));
   perform pg_temp.como(pg_temp.u('d8'));
-  perform pg_temp.guardar('s_vcola', pg_temp.solicitar('a2', '4316131701', 'Vecina Cola', 'S52.3', 'riesgo_trabajo', 10));
-  perform pg_temp.guardar('s_vret', pg_temp.solicitar('a2', '4316131709', 'José Núñez Vecino', 'M17.1', 'riesgo_trabajo', 10));
+  perform pg_temp.guardar('s_vcola', pg_temp.solicitar('a2', '4316129801', 'Vecina Cola', 'S52.3', 'riesgo_trabajo', 10));
+  perform pg_temp.guardar('s_vret', pg_temp.solicitar('a2', '4316129809', 'José Núñez Vecino', 'M17.1', 'riesgo_trabajo', 10));
 end $$;
 reset role;
 insert into k select 'c' || substr(nombre, 2), pg_temp.cirugia_de(id) from k where nombre like 's\_%';
@@ -276,7 +276,7 @@ begin
   assert pg_temp.quienes(r) = 'vret' and jsonb_array_length(r -> 'filas') = 1 and (r ->> 'anteriores')::int = 0, r::text;
   r := app.concentrado_buscar('nunez', 3);
   assert pg_temp.quienes(r) = 'vret' and (r ->> 'total')::int = 1, r::text;
-  assert (app.concentrado_buscar('4316131706', 3) ->> 'total')::int = 0;
+  assert (app.concentrado_buscar('4316129806', 3) ->> 'total')::int = 0;
 end $$;
 
 -- ── 3 y 4. La primera carga y «Ver más» ──

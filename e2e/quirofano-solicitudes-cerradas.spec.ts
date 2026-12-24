@@ -13,7 +13,7 @@ import {
 import { quitarSesion } from "./apoyo/sesion";
 
 /**
- * Quirófano › Solicitudes (Ángel, 23-dic; 1317): las abiertas se ven siempre y las cerradas, de los
+ * Quirófano › Solicitudes (Ángel, 23-dic; 1298): las abiertas se ven siempre y las cerradas, de los
  * últimos 3 meses, con «Ver más». Nada queda incompleto sin decirlo: el pie dice qué se ve y cuántas
  * faltan, la cuenta es sobre todas y el buscador encuentra también las viejas. Datos ficticios; no
  * depende del día ni de la hora.

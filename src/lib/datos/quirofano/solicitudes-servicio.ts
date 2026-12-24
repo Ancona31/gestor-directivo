@@ -4,7 +4,7 @@
  * demás, 42501).
  *
  * Las abiertas llegan siempre; las cerradas, por tramos de 3 meses según el día en que se cerraron
- * (1317, `app.concentrado_solicitudes`). Lo que no se cargó se cuenta (`anteriores`) y el buscador
+ * (1298, `app.concentrado_solicitudes`). Lo que no se cargó se cuenta (`anteriores`) y el buscador
  * también lo encuentra (`app.concentrado_buscar`).
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
@@ -61,7 +61,7 @@ function historialDe(v: Json): EventoSolicitud[] {
   });
 }
 
-/** Un renglón tal como lo arma la base (las lecturas de 1317 lo mandan dentro de un JSON). */
+/** Un renglón tal como lo arma la base (las lecturas de 1298 lo mandan dentro de un JSON). */
 type Fila = Database["app"]["Functions"]["solicitudes_del_servicio"]["Returns"][number];
 
 const objeto = (v: Json): Record<string, Json | undefined> =>

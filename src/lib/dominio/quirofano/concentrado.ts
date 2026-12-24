@@ -7,7 +7,7 @@
  *
  * Las cuentas que dependen de la unidad (días hábiles con festivos, semáforo, días de incapacidad y
  * «prolongada», vencimiento de cada punto) llegan hechas de la base (`app.concentrado_solicitudes`,
- * 1317), la misma lectura de la que saldrá la estadística. Aquí solo se filtra, se ordena y se
+ * 1298), la misma lectura de la que saldrá la estadística. Aquí solo se filtra, se ordena y se
  * decide cómo se ve.
  */
 
@@ -98,7 +98,7 @@ export interface SolicitudServicio {
   historial: EventoSolicitud[];
 }
 
-/** Lo que manda la base de una vez (1317): las cerradas llegan por tramos de 3 meses. */
+/** Lo que manda la base de una vez (1298): las cerradas llegan por tramos de 3 meses. */
 export interface TramoConcentrado {
   /** Primer día de cierre incluido («AAAA-MM-DD»). */
   desde: string;

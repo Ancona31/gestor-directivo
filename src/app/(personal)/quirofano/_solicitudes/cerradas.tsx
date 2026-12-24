@@ -19,7 +19,7 @@ import {
 const ESPERA_BUSCAR_MS = 300;
 
 /**
- * Las cerradas llegan por tramos de 3 meses (Ángel, 23-dic; 1317). Este gancho junta los tramos que
+ * Las cerradas llegan por tramos de 3 meses (Ángel, 23-dic; 1298). Este gancho junta los tramos que
  * se van pidiendo y, al buscar, lo que coincide en las que no se han cargado.
  */
 export function useCerradas(inicial: TramoConcentrado, q: string) {
