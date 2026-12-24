@@ -3,9 +3,8 @@
 import { useEffect, useState } from "react";
 import { Aviso, Boton, clases, Esqueleto, Icono, Modal } from "@/componentes/ui";
 import { textoAdjunto, type Adjunto } from "@/lib/dominio/censo";
-import { siFallaLaAccion } from "@/lib/navegacion/acciones";
-import { urlAdjunto } from "@/app/(personal)/_piso/acciones-visor-adjuntos";
 import { nombreNeutro, useAccionesDeArchivo } from "./fotos/acciones-de-archivo";
+import { bajarAdjunto } from "./fotos/direcciones";
 
 export { nombreNeutro };
 
@@ -57,29 +56,16 @@ export function VisorAdjuntos({
     if (!id) return;
     let vigente = true;
     let local: string | null = null;
-    void (async () => {
-      const r = await urlAdjunto(id).catch(
-        siFallaLaAccion(() => ({
-          ok: false as const,
-          error: "No se pudo abrir el archivo. Revisa la conexión y reintenta.",
-        })),
-      );
-      if (!vigente) return;
-      if (!r.ok) {
-        setError(r.error);
-        return;
-      }
-      try {
-        const resp = await fetch(r.valor.url, { cache: "no-store" });
-        if (!resp.ok) throw new Error(String(resp.status));
-        const blob = await resp.blob();
+    bajarAdjunto(id).then(
+      (blob) => {
         if (!vigente) return;
         local = URL.createObjectURL(blob);
         setArchivo({ blob, url: local });
-      } catch {
-        if (vigente) setError("No se pudo abrir el archivo. Revisa la conexión y reintenta.");
-      }
-    })();
+      },
+      (e: unknown) => {
+        if (vigente) setError(e instanceof Error ? e.message : String(e));
+      },
+    );
     return () => {
       vigente = false;
       if (local) URL.revokeObjectURL(local);

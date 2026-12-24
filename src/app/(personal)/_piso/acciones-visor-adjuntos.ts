@@ -36,13 +36,15 @@ export async function leerAdjuntosEstancia(
   return conSesion((c) => leerAdjuntos(c, estanciaId));
 }
 
-/** URL firmada de 60 s para ver (o descargar: queda como "exportar"); la apertura se registra. */
-export async function urlAdjunto(
+/**
+ * URL firmada de 60 s para descargar; queda como «exportar» en la bitácora. Para VER, las direcciones
+ * van por GET y juntas (`/api/censo/adjuntos/direcciones`), fuera de la cola de acciones.
+ */
+export async function urlDeDescarga(
   archivoId: string,
-  descarga = false,
 ): Promise<ResultadoAdjuntos<{ url: string; mime: string }>> {
   return conSesion(async (c) => {
-    const r = await urlDeAdjunto(c, archivoId, { descarga });
+    const r = await urlDeAdjunto(c, archivoId, { descarga: true });
     return { url: r.url, mime: r.mime };
   });
 }

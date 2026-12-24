@@ -5,7 +5,7 @@
  *
  *  - Cada archivo se abre con su URL firmada de 60 s (la apertura queda registrada en la base), se
  *    baja con `cache: "no-store"` y vive como blob en memoria; nada se guarda en el navegador ni en
- *    el service worker.
+ *    el service worker. Las de una tarjeta se piden en una sola petición (direcciones.ts).
  *  - `ProveedorImagenes`: mientras una hoja de fotos está abierta (completados, evolución, detalle,
  *    visor, comparar), cada archivo se abre UNA vez y lo comparten la miniatura, la foto en grande y
  *    la comparación; no se registra una apertura por cada vista. Al cerrarse todo, se libera.
@@ -21,9 +21,8 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { urlAdjunto } from "@/app/(personal)/_piso/acciones-visor-adjuntos";
 import type { Adjunto } from "@/lib/dominio/censo";
-import { siFallaLaAccion } from "@/lib/navegacion/acciones";
+import { bajarAdjunto } from "./direcciones";
 
 export type CargaImagen =
   { url: string; error?: undefined } | { url?: undefined; error: string } | null;
@@ -55,18 +54,6 @@ export async function primeraHoja(blob: Blob, ppp: number): Promise<string> {
   } finally {
     void tarea.destroy();
   }
-}
-
-/** Abre el archivo (URL firmada de vida corta, registrada) y lo trae a memoria. */
-export async function bajarAdjunto(archivoId: string): Promise<Blob> {
-  const r = await urlAdjunto(archivoId).catch(
-    siFallaLaAccion(() => ({ ok: false as const, error: NO_ABRE })),
-  );
-  if (!r.ok) throw new Error(r.error);
-  // Nunca de caché: la URL vence en 60 s y el archivo es clínico.
-  const resp = await fetch(r.valor.url, { cache: "no-store" });
-  if (!resp.ok) throw new Error(String(resp.status));
-  return resp.blob();
 }
 
 const dibujar = (blob: Blob, mime: string, ppp: number) =>
