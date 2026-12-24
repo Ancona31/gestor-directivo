@@ -1,5 +1,6 @@
 import { createCipheriv, createDecipheriv, createHmac, randomBytes } from "node:crypto";
 import { codigoConForma, type TipoCodigo } from "@/lib/acceso/codigos";
+import { comprobar, SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 import { contextoAcceso } from "@/lib/datos/acceso";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { jefeVigente } from "@/lib/datos/sesion";
@@ -120,15 +121,30 @@ export function selloEsDe(
   return sesion.moderadorDe !== null && sesion.moderadorDe === contenido.unidadId;
 }
 
-/** La jefatura vigente y la unidad que modera quien llama (sin ids libres: de la sesión). */
+interface QuienEnvia {
+  jefe: DuenoSello | null;
+  moderadorDe: string | null;
+  /** No se pudo leer si modera: no abre ni sella como moderador, y se dice aparte. */
+  moderadorSinLeer: boolean;
+}
+
+/**
+ * La jefatura vigente y la unidad que modera quien llama (sin ids libres: de la sesión).
+ * SIN_COMPROBAR si no se pudo leer la jefatura.
+ */
 async function sesionDeQuienEnvia(
   cliente: ClienteSupabase,
-): Promise<{ jefe: DuenoSello | null; moderadorDe: string | null }> {
-  const [jefe, contexto] = await Promise.all([
-    jefeVigente(cliente).catch(() => null),
-    contextoAcceso(cliente).catch(() => null),
-  ]);
+): Promise<QuienEnvia | typeof SIN_COMPROBAR> {
+  // Las dos lecturas salen a la vez.
+  const lectura = contextoAcceso(cliente).then(
+    (contexto) => ({ contexto, sinLeer: false }),
+    () => ({ contexto: null, sinLeer: true }),
+  );
+  const jefe = await comprobar(jefeVigente(cliente));
+  if (jefe === SIN_COMPROBAR) return jefe;
+  const { contexto, sinLeer } = await lectura;
   return {
+    moderadorSinLeer: sinLeer,
     jefe:
       jefe?.servicioId && jefe.unidadId
         ? { servicioId: jefe.servicioId, unidadId: jefe.unidadId }
@@ -139,32 +155,41 @@ async function sesionDeQuienEnvia(
 
 /**
  * Dueño del sello que se va a crear con esta sesión: su jefatura (si es jefe o suplente) o, si
- * no, la unidad que modera. Null si no es ninguno.
+ * no, la unidad que modera. Null si no es ninguno; SIN_COMPROBAR si no se pudo leer.
  */
-export async function duenoDelSello(cliente: ClienteSupabase): Promise<DuenoSello | null> {
+export async function duenoDelSello(
+  cliente: ClienteSupabase,
+): Promise<DuenoSello | null | typeof SIN_COMPROBAR> {
   const s = await sesionDeQuienEnvia(cliente);
+  if (s === SIN_COMPROBAR) return s;
   if (s.jefe) return s.jefe;
+  if (s.moderadorSinLeer) return SIN_COMPROBAR;
   return s.moderadorDe ? { servicioId: null, unidadId: s.moderadorDe } : null;
 }
 
 /**
  * ¿Esta sesión administra todavía a esa persona? Lo pregunta quien llama con el cliente de la
  * sesión (envio-codigos.ts: app.telefono_de, que da 42501 si no); aquí no se usa la clave de
- * servicio.
+ * servicio. Lanza si no se pudo leer.
  */
 export type AdministraA = (personaId: string) => Promise<boolean>;
 
+/** El contenido, null (no se le abre) o SIN_COMPROBAR (no se pudo leer: tampoco se abre). */
+export type SelloAbierto = ContenidoSello | null | typeof SIN_COMPROBAR;
+
 /**
  * Abre el sello solo para la jefatura de su servicio o un moderador de su unidad, vigentes y que
- * todavía administren a esa persona (primero la sesión, luego la llave). Null en cualquier otro caso.
+ * todavía administren a esa persona (primero la sesión, luego la llave). Null en cualquier otro caso;
+ * SIN_COMPROBAR si no se pudo leer la sesión o si aún la administran (tampoco se abre).
  */
 export async function abrirSelloParaQuienEnvia(
   cliente: ClienteSupabase,
   sello: string,
   administraA: AdministraA,
-): Promise<ContenidoSello | null> {
-  const [contenido] = await abrirSellosParaQuienEnvia(cliente, [sello], administraA);
-  return contenido ?? null;
+): Promise<SelloAbierto> {
+  const abiertos = await abrirSellosParaQuienEnvia(cliente, [sello], administraA);
+  if (abiertos === SIN_COMPROBAR) return abiertos;
+  return abiertos[0] ?? null;
 }
 
 /** Lo mismo para un lote (una sola lectura de la sesión), en el mismo orden. */
@@ -172,14 +197,20 @@ export async function abrirSellosParaQuienEnvia(
   cliente: ClienteSupabase,
   sellos: string[],
   administraA: AdministraA,
-): Promise<(ContenidoSello | null)[]> {
+): Promise<SelloAbierto[] | typeof SIN_COMPROBAR> {
   const sesion = await sesionDeQuienEnvia(cliente);
-  if (!sesion.jefe && !sesion.moderadorDe) return sellos.map(() => null);
+  if (sesion === SIN_COMPROBAR) return sesion;
+  const { jefe, moderadorDe, moderadorSinLeer } = sesion;
+  if (!jefe && !moderadorDe && !moderadorSinLeer) return sellos.map(() => null);
   return Promise.all(
-    sellos.map(async (sello) => {
+    sellos.map(async (sello): Promise<SelloAbierto> => {
       const contenido = abrirSello(String(sello));
-      if (!contenido || !selloEsDe(contenido, sesion)) return null;
-      return (await administraA(contenido.personaId).catch(() => false)) ? contenido : null;
+      if (!contenido) return null;
+      if (!selloEsDe(contenido, sesion))
+        return moderadorSinLeer && contenido.servicioId === null ? SIN_COMPROBAR : null;
+      const administra = await comprobar(administraA(contenido.personaId));
+      if (administra === SIN_COMPROBAR) return administra;
+      return administra ? contenido : null;
     }),
   );
 }

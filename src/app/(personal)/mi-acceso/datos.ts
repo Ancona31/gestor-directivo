@@ -24,7 +24,8 @@ export async function leerMiAcceso(): Promise<PropsMiAcceso> {
   if (!sesion.nombre_fijo || sesion.compartida) redirect("/inicio");
   const [{ equipos, maximo }, estado, foto, contexto, servicio] = await Promise.all([
     leerMisEquipos(cliente),
-    estadoDispositivo(cliente, { marcar: false }).catch(() => null),
+    // Si no se pudo leer, la pantalla de error ofrece reintentar: no se pinta «sin PIN».
+    estadoDispositivo(cliente, { marcar: false }),
     miFoto(cliente).catch(() => null),
     cliente
       .schema("app")

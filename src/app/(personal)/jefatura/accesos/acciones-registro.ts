@@ -2,6 +2,7 @@
 
 import { refresh } from "next/cache";
 import { mensajeAlAutorizar, TOPE_PENDIENTES } from "@/lib/acceso/registro";
+import { comprobar, NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { jefeVigente } from "@/lib/datos/sesion";
 import { fechaHoraCorta } from "@/lib/dominio/tablero";
@@ -27,9 +28,11 @@ function idsLimpios(ids: unknown): string[] | null {
     : null;
 }
 
+/** La jefatura de la sesión; null si no hay; aparte, si no se pudo leer. */
 async function conJefatura() {
   const cliente = await clienteServidor();
-  const jefe = await jefeVigente(cliente).catch(() => null);
+  const jefe = await comprobar(jefeVigente(cliente));
+  if (jefe === SIN_COMPROBAR) return jefe;
   return jefe ? { cliente, jefe } : null;
 }
 
@@ -70,6 +73,7 @@ export async function autorizarSolicitudes(ids: string[]): Promise<Resultado<num
   const limpios = idsLimpios(ids);
   if (!limpios) return { ok: false, error: "Solicitudes no válidas." };
   const s = await conJefatura();
+  if (s === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!s) return { ok: false, error: SIN_SESION };
   const { data, error } = await s.cliente
     .schema("app")
@@ -84,6 +88,7 @@ export async function rechazarSolicitudes(ids: string[]): Promise<Resultado<numb
   const limpios = idsLimpios(ids);
   if (!limpios) return { ok: false, error: "Solicitudes no válidas." };
   const s = await conJefatura();
+  if (s === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!s) return { ok: false, error: SIN_SESION };
   const { data, error } = await s.cliente
     .schema("app")
@@ -101,6 +106,7 @@ export async function rechazarSolicitudes(ids: string[]): Promise<Resultado<numb
 export async function recibirSolicitudes(recibe: boolean): Promise<Resultado<boolean>> {
   if (typeof recibe !== "boolean") return { ok: false, error: "Valor no válido." };
   const s = await conJefatura();
+  if (s === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!s) return { ok: false, error: SIN_SESION };
   const { data, error } = await s.cliente
     .schema("app")
@@ -117,6 +123,7 @@ export async function recibirSolicitudes(recibe: boolean): Promise<Resultado<boo
 /** «Cambiar enlace…» (jefe titular): el anterior y su cartel dejan de servir. */
 export async function cambiarEnlace(): Promise<Resultado<string>> {
   const s = await conJefatura();
+  if (s === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!s) return { ok: false, error: SIN_SESION };
   if (!s.jefe.titular) return { ok: false, error: "Solo el jefe titular cambia el enlace." };
   const { data, error } = await s.cliente.schema("app").rpc("fn_cambiar_invitacion");

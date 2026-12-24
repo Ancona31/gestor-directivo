@@ -1,6 +1,11 @@
 "use server";
 
 import { esPinAnterior, esPinValido, problemaPinNuevo } from "@/lib/acceso/pin";
+import {
+  NO_SE_PUDO_COMPROBAR,
+  SIN_COMPROBAR,
+  TEXTO_SIN_COMPROBAR,
+} from "@/lib/acceso/sin-comprobar";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { PIN_NO_DISPONIBLE } from "@/lib/acceso/configuracion-acceso";
 import { prehashEnPiso, prehashPropio, SIN_CLAVE } from "@/lib/servidor/privilegiado/pimienta";
@@ -80,6 +85,7 @@ export async function definirPin(
   const cliente = await clienteServidor();
   const prehash = await prehashPropio(cliente, pin);
   if (prehash === SIN_CLAVE) return { ok: false, error: PIN_NO_DISPONIBLE };
+  if (prehash === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!prehash)
     return { ok: false, error: "El PIN se crea desde tu propio teléfono, desbloqueado." };
   const { error } = await cliente.schema("app").rpc("fn_definir_pin", { prehash });
@@ -110,6 +116,7 @@ export async function desbloquearConPin(pin: string): Promise<RespuestaPin> {
   if (!esPinValido(pin)) return { resultado: "incorrecto", mensaje: "El PIN son 6 números." };
   const prehash = await prehashPropio(cliente, pin);
   if (prehash === SIN_CLAVE) return { resultado: "configuracion", mensaje: PIN_NO_DISPONIBLE };
+  if (prehash === SIN_COMPROBAR) return { resultado: "error", mensaje: TEXTO_SIN_COMPROBAR };
   if (!prehash) return respuesta("propio", null, true);
   const { data, error } = await cliente.schema("app").rpc("fn_desbloquear_con_pin", { prehash });
   return respuesta("propio", data, error);
@@ -127,6 +134,7 @@ export async function desbloquearPiso(personaId: string, pin: string): Promise<R
   if (!esPinValido(pin)) return { resultado: "incorrecto", mensaje: "El PIN son 6 números." };
   const prehash = await prehashEnPiso(cliente, personaId, pin);
   if (prehash === SIN_CLAVE) return { resultado: "configuracion", mensaje: PIN_NO_DISPONIBLE };
+  if (prehash === SIN_COMPROBAR) return { resultado: "error", mensaje: TEXTO_SIN_COMPROBAR };
   if (!prehash) return respuesta("piso", null, true);
   const { data, error } = await cliente
     .schema("app")
@@ -208,6 +216,7 @@ export async function olvideConPasskey(
   const cliente = await clienteServidor();
   const prehash = await prehashPropio(cliente, pin);
   if (prehash === SIN_CLAVE) return { ok: false, error: PIN_NO_DISPONIBLE };
+  if (prehash === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!prehash) return { ok: false, error: "El PIN se crea desde tu propio teléfono." };
   const { error } = await cliente.schema("app").rpc("fn_olvide_con_passkey", { prehash });
   if (error)

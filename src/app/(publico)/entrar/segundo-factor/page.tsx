@@ -4,10 +4,12 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { Esqueleto } from "@/componentes/ui";
 import { destinoTrasEntrar, RUTA_ENTRAR_JEFE } from "@/lib/acceso/canje";
+import { comprobar, SIN_COMPROBAR, TEXTO_SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { estadoCuenta } from "@/lib/datos/sesion";
 import { ConfirmarCuenta } from "../ConfirmarCuenta";
 import { MarcoCuenta } from "../MarcoCuenta";
+import { SinComprobar } from "../SinComprobar";
 
 export const metadata: Metadata = {
   title: "Segundo factor",
@@ -36,7 +38,8 @@ async function Contenido({
   await connection();
   const p = await searchParams;
   const siguiente = destinoTrasEntrar(typeof p.siguiente === "string" ? p.siguiente : null);
-  const cuenta = await estadoCuenta(await clienteServidor()).catch(() => null);
+  const cuenta = await comprobar(estadoCuenta(await clienteServidor()));
+  if (cuenta === SIN_COMPROBAR) return <SinComprobar texto={TEXTO_SIN_COMPROBAR} />;
   if (!cuenta) redirect(RUTA_ENTRAR_JEFE);
   if (cuenta.tienePasskey && !cuenta.verificada) {
     redirect(`/entrar/verificar?siguiente=${encodeURIComponent(siguiente)}`);

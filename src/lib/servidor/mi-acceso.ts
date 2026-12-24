@@ -1,6 +1,7 @@
 "use server";
 
 import { esPinValido, problemaPinNuevo } from "@/lib/acceso/pin";
+import { NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { PIN_NO_DISPONIBLE } from "@/lib/acceso/configuracion-acceso";
 import { prehashPropio, SIN_CLAVE } from "@/lib/servidor/privilegiado/pimienta";
@@ -33,6 +34,8 @@ export async function cambiarPinConActual(actual: string, nuevo: string): Promis
     prehashPropio(cliente, nuevo),
   ]);
   if (pActual === SIN_CLAVE || pNuevo === SIN_CLAVE) return { ok: false, error: PIN_NO_DISPONIBLE };
+  if (pActual === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
+  if (pNuevo === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!pActual || !pNuevo) return { ok: false, error: SIN_SESION };
   const { data, error } = await cliente
     .schema("app")

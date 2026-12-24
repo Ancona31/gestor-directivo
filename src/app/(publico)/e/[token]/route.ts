@@ -12,7 +12,7 @@ import {
 } from "@/lib/acceso/canje";
 import { RUTA_ENLACE_APAGADO } from "@/lib/acceso/rutas-acceso";
 import { clienteConCookies, type CookieAEscribir } from "@/lib/datos/cookies";
-import { sesionVigente } from "@/lib/datos/sesion";
+import { sesionAnterior } from "@/lib/datos/acceso";
 import { huellaEquipo } from "@/lib/servidor/equipo";
 import {
   canjearEnlace,
@@ -68,7 +68,7 @@ export async function GET(request: NextRequest, contexto: RouteContext<"/e/[toke
     );
 
     // ¿El dispositivo ya traía una sesión vigente? Se reemplaza por la nueva.
-    const anterior = await sesionVigente(cliente).catch(() => null);
+    const anterior = await sesionAnterior(cliente);
     // Aunque esté bloqueada (0080), la sesión anterior de ESTE dispositivo se reemplaza.
     const { data: claimsAnteriores } = await cliente.auth.getClaims().catch(() => ({ data: null }));
     const idAnterior =
