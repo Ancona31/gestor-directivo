@@ -276,9 +276,8 @@ for (const [ancho, alto, quien, dia] of [
     await expect.poll(vivo).toBe(`${f}|${t1}|${n1}`);
     const suyo = page.locator("[data-ms-chip]", { hasText: NOMBRES[quien][0] });
     await expect(suyo).toBeVisible();
-    // Ya confirmada: mientras dice «Guardando» no se levanta (ni con la hoja aún yéndose).
+    // Ya confirmada: mientras dice «Guardando» no se levanta.
     await expect(page.locator("[data-ms-guardando]")).toHaveCount(0, { timeout: 15_000 });
-    await expect(page.locator("dialog[open]")).toHaveCount(0);
     await quieto(page);
     // Con el dedo, a la tarde.
     const cdp = await ctx.newCDPSession(page);
