@@ -4,6 +4,7 @@ La más nueva arriba. Solo escribe el PM. Si una cambia, no se borra: se marca �
 
 | Fecha | Decisión | A qué afecta |
 |---|---|---|
+| 24-dic-2026 | «Crear Base»: se abre la sesión Base y empieza la fase 1 | Base |
 | 24-dic-2026 | «ya tú vas a quedar como sesión legacy. Y hay que hacer una sesión completa de rendimiento porque así se va a partir todo» (dicho en la sesión anterior de Rendimiento): se abre una sesión nueva de Rendimiento. La anterior termina lo que tiene a medias y no toma trabajo nuevo; archivarla necesita su sí | Rendimiento |
 | 24-dic-2026 | «Activar y crear las tres»: el Project Manager manda en todas las sesiones y se abren sesiones nuevas de Quirófano, Material y Acceso. Las anteriores quedan abiertas y sin trabajo nuevo; archivarlas necesita su sí | Todas las sesiones |
 | 24-dic-2026 | «Unir sin esperar»: el documento de estado de Piso (PR 219, solo texto) se unió con 4 de 9 pruebas en verde y 5 corriendo. Vale para ese PR; la regla general no cambia | Piso |

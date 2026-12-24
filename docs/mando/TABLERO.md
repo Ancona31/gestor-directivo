@@ -2,13 +2,13 @@
 
 Solo escribe el PM. Lo terminado se queda hasta cerrar la fase; luego se borra de aquí y vive en el estado del módulo.
 
-**Fase actual:** montaje del método (pasos en `ARRANQUE.md`). · **Actualizado:** 24-dic-2026
+**Fase actual:** 1, proteger los guardados que pierden información. Del montaje solo falta archivar las sesiones anteriores. · **Actualizado:** 24-dic-2026
 
 ## Sesiones
 
 | Sesión | Qué cuida | Situación | Siguiente paso | Id |
 |---|---|---|---|---|
-| Base | Separación entre hospitales, avisos en vivo, protección de guardados, cuenta del dueño | Falta crear | Fase 1 | — |
+| Base | Separación entre hospitales, avisos en vivo, protección de guardados, cuenta del dueño | Nueva | Plan de la fase 1 | `session_01SFKuRUemeSW1rkjuQ37WxE` |
 | Piso | Pacientes, pendientes, guardias, pase de visita, infecciones y egresados | Existe, nueva | Esperar pedido | `session_01SFKuRTpUWrqjzvWLP2onoG` (anterior, sin trabajo nuevo: `session_01SFKuRXH9DBpd3CVnVuTb31`) |
 | Quirófano | Programación, mesa, colegiada, moderador | Nueva | Escribir estado y relevo | `session_01SFKuRWs5cd9RVzFAgmdX45` (anterior, sin trabajo nuevo: `session_01SFKuRV82jVAox9jgV5VHiQ`) |
 | Material | Pedidos, proveedores, contratos y hoja de consumo | Nueva | Escribir estado y relevo | `session_01SFKuRW25L3oviYkABm6fqp` (anterior, sin trabajo nuevo: `session_01SFKuRUgfVKUJ9E6H4w4WyE`) |
@@ -38,6 +38,7 @@ Las que hoy existen se cambian por una nueva cuando entregan su relevo (pasos en
 | 2026-12-24-6 · Estado y relevo de Rendimiento | Rendimiento | 24-dic-2026 | Terminado y unido (PR 221) | — |
 | 2026-12-24-7 · Guardar en el repositorio los guiones de medición | Rendimiento anterior | 24-dic-2026 | Entregado (PR 225); faltan las pruebas automáticas. Después, corregir en `rendimiento.md` que ya están en el repositorio | Pruebas |
 | 2026-12-24-9 · Medir el punto de partida | Rendimiento | 24-dic-2026 | Mandado | Rendimiento |
+| 2026-12-24-10 · Fase 1: plan de la regla que protege los guardados, pérdida de alergias reproducida y maqueta del aviso | Base | 24-dic-2026 | Mandado. No se construye hasta revisar el plan y tener la maqueta aprobada | Base |
 | Pruebas automáticas más cortas para cambios de puro texto (PR 220). Ángel se lo encargó directo a Rendimiento | Rendimiento | 24-dic-2026 | Terminado y unido. Un PR que solo cambia `.md` corre solo la revisión rápida | — |
 | Aclarar el trabajo sin subir de las sesiones anteriores de Quirófano y Material, antes de archivarlas | PM | 24-dic-2026 | Material: dice que no hay nada pendiente; una rama (`material-excel`) la comparó por archivos, no línea por línea. Quirófano: nada que se pierda; la rama `qx-ajustes-autorizados` está completa en `develop`. `material-excel` ya se comparó por renglón y está completa en `develop`. Falta unir las maquetas. No borrar la rama `quirofano` | Pruebas |
 
@@ -62,7 +63,6 @@ Las preguntas sin prisa de cada módulo están en su relevo, en `docs/estado/mod
 
 | Qué | De quién | Desde |
 |---|---|---|
-| Crear la sesión Base para empezar la fase 1 | Base | 24-dic-2026 |
 | Si los pendientes de Acceso que Ángel dejó en pausa el 11-dic se corrigen en la fase 5 | Acceso | 24-dic-2026 |
 | Quitar o no del repaso uno por uno las interconsultas en espera | Piso | 24-dic-2026 |
 | Si al suspender una cirugía por falta de material el paciente queda en «Espera material». Hoy no queda. Sin prisa | Piso y Quirófano | 24-dic-2026 |
@@ -77,3 +77,4 @@ La última en `develop` es la 1306.
 
 | Del | Al | Sesión | Pedido |
 |---|---|---|---|
+| 1307 | 1326 | Base | Fase 1, construcción |
