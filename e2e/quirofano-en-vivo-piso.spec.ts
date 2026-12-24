@@ -14,7 +14,7 @@ import {
 } from "./apoyo/mi-servicio-bloques";
 import { cajaVisible } from "./apoyo/caja-visible";
 import { esperarHidratacion } from "./apoyo/reposo";
-import { haySupabase, ipDePrueba, motivoSinSupabase } from "./apoyo/supabase";
+import { haySupabase, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supabase";
 
 /**
  * «Mi servicio» no se relee con lo que solo es de Piso (un paciente que no se opera), pero sí con lo
@@ -27,6 +27,9 @@ test.describe.configure({ mode: "serial" });
 let e: Escenario;
 test.beforeAll(async () => {
   e = await sembrarMiServicio();
+  // La tarea de cada minuto toca por primera vez a la unidad recién sembrada y avisa: es un cambio de
+  // verdad y la pantalla relee. Se adelanta aquí para que no caiga mientras se cuentan lecturas.
+  psql(`select app.colegiada_al_dia('${e.unidadId}', now())`);
 });
 
 type Cliente = Awaited<ReturnType<typeof clienteJefe>>;
