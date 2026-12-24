@@ -22,6 +22,7 @@ import { useRouter } from "next/navigation";
 import { Boton, clases, EnlaceTransicion, FilaLista, Icono, Lista, Modal } from "@/componentes/ui";
 import type { PacienteDelCenso } from "@/lib/datos/censo";
 import {
+  deAlta,
   destinoDePendiente,
   desdeElUltimoPase,
   ETIQUETA_PENDIENTE,
@@ -33,12 +34,13 @@ import {
   type RenglonHistorial,
 } from "@/lib/dominio/censo";
 import { accionDeRenglon, cuandoCorto, ordenarPendientesDelPase } from "@/lib/dominio/pase/pase";
-import { crearPedidoAccion } from "../../_piso/acciones";
+import { useEnCaminoDe } from "../../_piso/en-camino";
+import { envioSimple } from "../../_piso/Ficha";
+import { RenglonGuardando } from "../../_piso/RenglonGuardando";
 import { lineaDelTiempo } from "../../_piso/CicloPendiente";
 import { contextoPendiente, usePiso } from "../../_piso/contexto";
 import { DetallePendiente } from "../../_piso/HistorialPendientes";
 import { useHistorialPase } from "./datos-historial";
-import { guardarAccion } from "@/lib/navegacion/acciones";
 
 const ROTULO =
   "flex items-baseline justify-between gap-2 text-leyenda-2 font-bold tracking-[0.05em] text-texto-terciario uppercase";
@@ -72,6 +74,7 @@ export function SeccionPendientes({
 }) {
   const piso = usePiso();
   const abiertos = ordenarPendientesDelPase(p.pendientes.filter((x) => !piso.oculto(x.id)));
+  const guardandose = useEnCaminoDe(p);
   const [detalle, setDetalle] = useState<PendienteAbierto | null>(null);
   return (
     <div data-bloque-pendientes="" className="flex flex-col">
@@ -88,7 +91,7 @@ export function SeccionPendientes({
           </button>
         </div>
       ) : null}
-      {abiertos.length === 0 ? (
+      {abiertos.length === 0 && guardandose.length === 0 ? (
         <p
           data-sin-pendientes=""
           className="flex items-center gap-2.5 py-3 text-subencabezado text-texto-secundario"
@@ -108,6 +111,14 @@ export function SeccionPendientes({
               alCorregir={alCorregir}
               alDetalle={() => setDetalle(x)}
               resaltar={resaltados?.has(x.id) ?? false}
+            />
+          ))}
+          {guardandose.map((x) => (
+            <RenglonGuardando
+              key={x.id}
+              x={x}
+              className="min-h-[50px]"
+              columna="-ml-1.5 mr-1.5 size-11"
             />
           ))}
         </ul>
@@ -366,6 +377,7 @@ function AgregarEnLinea({
   const piso = usePiso();
   const [texto, setTexto] = useState("");
   const [guardando, iniciar] = useTransition();
+  const [error, setError] = useState<string | null>(null);
   const limpio = texto.trim();
   function agregar() {
     if (!limpio || guardando) return;
@@ -375,26 +387,24 @@ function AgregarEnLinea({
       setTexto("");
       return;
     }
-    guardarAccion(
-      iniciar,
-      {
-        nombre: "Agregar pendiente",
-        accion: crearPedidoAccion,
-        args: (clave) => [p.estancia_id, { texto: limpio }, clave],
-        repetible: true,
-      },
-      (r) => {
-        if (!piso.revisar(r)) return;
+    const envio = envioSimple(piso, p.estancia_id, { texto: limpio });
+    // De alta: sigue «¿Se difiere el alta?», que necesita que el pendiente ya exista.
+    if (deAlta(p))
+      return envio.esperando(iniciar, (r) => {
+        if (!r.ok) return setError(r.error);
         setTexto("");
-        piso.avisar({
-          titulo: piso.esJefe ? "Pendiente asignado al equipo" : "Pendiente agregado",
-          mensaje: r.valor.nombre,
-          icono: "mas",
-          tono: "acento",
-        });
-        piso.preguntarSiDifiere(p, r.valor.id);
-      },
-    );
+        piso.preguntarSiDifiere(p, r.id ?? undefined);
+      });
+    const noSalio = envio.alMomento({
+      estanciaId: p.estancia_id,
+      paciente: p.paciente.nombre,
+      prioritario: false,
+      antes: new Set(p.pendientes.map((x) => x.id)),
+      // Si no se guarda, lo dice el aviso con lo escrito: aquí ya se puede estar escribiendo otro.
+      regresar: () => false,
+    });
+    setError(noSalio);
+    if (!noSalio) setTexto("");
   }
   return (
     <div className="mt-1 flex flex-col gap-1.5">
@@ -411,6 +421,7 @@ function AgregarEnLinea({
           value={texto}
           onChange={(e) => {
             setTexto(e.target.value);
+            setError(null);
           }}
           tabIndex={actual ? 0 : -1}
           maxLength={300}
@@ -426,9 +437,14 @@ function AgregarEnLinea({
           tabIndex={actual ? 0 : -1}
           className="boton-resorte min-h-8 shrink-0 rounded-full bg-acento-solido px-3 text-pie font-semibold text-sobre-acento disabled:bg-relleno-fuerte disabled:text-texto-terciario"
         >
-          {guardando ? "Agregando…" : "Agregar"}
+          {guardando ? "Guardando…" : "Agregar"}
         </button>
       </form>
+      {error ? (
+        <p role="alert" className="px-1 text-pie text-rojo-texto">
+          {error}
+        </p>
+      ) : null}
       <button
         type="button"
         tabIndex={actual ? 0 : -1}

@@ -53,6 +53,7 @@ export function HojaPregunta({
         multiple ? (
           <Boton
             cargando={guardando}
+            textoCargando="Guardando…"
             disabled={marcadas.length === 0}
             onClick={() => alContestar(marcadas)}
           >

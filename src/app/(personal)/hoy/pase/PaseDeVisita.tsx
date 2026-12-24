@@ -23,15 +23,7 @@
  * persona se resalta un instante.
  */
 import { useRouter } from "next/navigation";
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  useTransition,
-} from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useConsultaMedia } from "@/componentes/calendario/useConsultaMedia";
 import {
   Boton,
@@ -65,6 +57,7 @@ import {
 } from "@/lib/dominio/pase/pase";
 import { RUTA_PENDIENTES_DE_HOY, RUTA_RESUMEN_PISO } from "@/lib/navegacion/bloques";
 import { ProveedorPiso, usePiso } from "../../_piso/contexto";
+import { useLlegando } from "../../_piso/AlInstante";
 import { AgregarPendiente } from "../../_piso/Ficha";
 import { BotonDarDeAlta, darDeAltaALaVista, HojaParaCuando } from "../../_piso/DarDeAlta";
 import { TarjetaPaciente } from "../../_piso/TarjetaPaciente";
@@ -83,7 +76,7 @@ import { ProveedorHistorialPase } from "./datos-historial";
 import { PanelHistorial } from "./HistorialDelPase";
 import { RielCamas, type MarcasCama } from "./RielCamas";
 import { diaDeGuardiaEn } from "@/lib/dominio/corte-guardia";
-import { guardarAccion } from "@/lib/navegacion/acciones";
+import { enSegundoPlano, guardarAccion } from "@/lib/navegacion/acciones";
 
 export interface PropsPase {
   censo: CensoDelDia;
@@ -209,6 +202,17 @@ function PaseDeEstaVisita({
       ? new Set(censo.pacientes.filter((p) => !vistoMio(p.estancia_id)).map((p) => p.estancia_id))
       : null,
   );
+  // Se abrió con lo último mientras llegaba lo de ahora: «Faltan de ver» se cuenta de nuevo con lo
+  // que llegó (alguien que ingresó entre tanto no puede quedarse fuera).
+  const llegando = useLlegando();
+  const [llegaba, setLlegaba] = useState(llegando);
+  if (llegaba && !llegando) {
+    setLlegaba(false);
+    if (filtro === "faltan")
+      setCongelados(
+        new Set(censo.pacientes.filter((p) => !vistoMio(p.estancia_id)).map((p) => p.estancia_id)),
+      );
+  }
   const lista = useMemo(
     () =>
       filtrarPase(censo.pacientes, filtro, {
@@ -266,7 +270,6 @@ function PaseDeEstaVisita({
   // «Iniciar protocolo quirúrgico» (t5): la misma regla que la ficha (en evolución, sin operarse y
   // sin nada del protocolo abierto). Al volver del embudo, el pase sigue en este paciente.
   const protocoloALaVista = !!actual && !alFinal && iniciarProtocoloALaVista(actual);
-  const [, iniciar] = useTransition();
   // ── Galería del teléfono ──
   const carril = useRef<HTMLDivElement>(null);
   // Dónde está (o va) el carril, al instante: no espera a que React pinte el índice nuevo. Una
@@ -372,7 +375,7 @@ function PaseDeEstaVisita({
         return n;
       });
     guardarAccion(
-      iniciar,
+      enSegundoPlano,
       {
         nombre: `Visto · ${p.paciente.nombre}`,
         sobre: `visto:${p.estancia_id}`,
@@ -402,7 +405,7 @@ function PaseDeEstaVisita({
       setLocales((m) => new Map(m).set(p.estancia_id, null));
       const regresar = () => setLocales((m) => new Map(m).set(p.estancia_id, v));
       guardarAccion(
-        iniciar,
+        enSegundoPlano,
         {
           nombre: `Deshacer el visto · ${p.paciente.nombre}`,
           sobre: `visto:${p.estancia_id}`,

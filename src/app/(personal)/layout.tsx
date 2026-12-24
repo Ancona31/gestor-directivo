@@ -1,5 +1,6 @@
 import { Suspense, type ReactNode } from "react";
 import { VigiladorSesion } from "./_acceso/VigiladorSesion";
+import { CuidaMemoria } from "./_piso/AlInstante";
 import { BarraSigue } from "./_piso/BarraSigue";
 import { SubidasEnCurso } from "./_piso/SubidasEnCurso";
 import { PastillaPase } from "./hoy/pase/PastillaPase";
@@ -20,6 +21,9 @@ export default function LayoutPersonal({ children }: { children: ReactNode }) {
       </Suspense>
       <Suspense fallback={null}>
         <BarraSigue />
+      </Suspense>
+      <Suspense fallback={null}>
+        <CuidaMemoria />
       </Suspense>
       {/* Fotos y documentos que siguen subiendo con su hoja ya cerrada. */}
       <Suspense fallback={null}>

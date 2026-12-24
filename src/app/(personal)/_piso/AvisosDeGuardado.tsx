@@ -1,0 +1,169 @@
+"use client";
+
+/**
+ * Lo que los avisos de toda la app (SubidasEnCurso.tsx) dicen de lo que se guarda y se lee:
+ *  - «Guardando»: algo sigue en camino a la base y nada en la pantalla lo dice ya (su botón girando o
+ *    su renglón). Solo si tarda: con buena red no parpadea. No estorba: los toques lo atraviesan.
+ *  - «Actualizando»: se ve lo último de este módulo mientras llega lo de ahora.
+ *  - «No se guardó», con lo escrito: no se quita solo. «Reintentar» manda lo mismo con la misma clave.
+ *  - Algo no terminó de guardarse porque la página se cerró o cambió la sesión: sin decir qué.
+ */
+import { usePathname } from "next/navigation";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Aviso, Boton } from "@/componentes/ui";
+import { IndicadorActividad } from "@/componentes/ui/Boton";
+import { alCambiarEnviosEnCamino, hayEnviosEnCamino } from "@/lib/navegacion/acciones";
+import { alCerrarseLaSesion } from "@/lib/navegacion/sesion-cerrada";
+import { useActualizando } from "./actualizando";
+import {
+  enCamino,
+  olvidarSinTerminar,
+  quedoSinTerminar,
+  soltarPorCambioDeSesion,
+  useEnCamino,
+} from "./en-camino";
+
+export const PILDORA =
+  "vidrio vidrio-barra flex max-w-full items-center gap-2 rounded-full px-3.5 py-2 text-pie text-texto";
+
+/** Lo que tarda menos no se dice. */
+const GUARDANDO_TRAS_MS = 400;
+const ACTUALIZANDO_TRAS_MS = 150;
+/** Quien ya lo dice en su lugar. */
+const YA_LO_DICE = 'button[aria-busy="true"], [data-en-camino]';
+/** Quirófano y la colegiada tienen sus propios avisos. */
+const CON_LO_SUYO = /^\/(quirofano|colegiada|proveedor)(\/|$)/;
+
+function useTras(ms: number, activo: boolean): boolean {
+  const [listo, setListo] = useState(false);
+  if (!activo && listo) setListo(false);
+  useEffect(() => {
+    if (!activo) return;
+    const t = window.setTimeout(() => setListo(true), ms);
+    return () => window.clearTimeout(t);
+  }, [ms, activo]);
+  return activo && listo;
+}
+
+/** ¿Hay algo a la vista que ya diga que se guarda? Se mira de vez en cuando, solo mientras se guarda. */
+function useYaSeDice(activo: boolean): boolean {
+  const [dicho, setDicho] = useState(true);
+  useEffect(() => {
+    if (!activo) return;
+    const mirar = () =>
+      setDicho(
+        [...document.querySelectorAll(YA_LO_DICE)].some((x) => x.getClientRects().length > 0),
+      );
+    mirar();
+    const t = window.setInterval(mirar, 300);
+    return () => window.clearInterval(t);
+  }, [activo]);
+  return dicho;
+}
+
+export function useAvisosDeGuardado(entrando: boolean): ReactNode {
+  const suyo = CON_LO_SUYO.test(usePathname());
+  const enviando = useSyncExternalStore(alCambiarEnviosEnCamino, hayEnviosEnCamino, () => false);
+  const tarda = useTras(GUARDANDO_TRAS_MS, enviando && !suyo);
+  const seDice = useYaSeDice(tarda);
+  const actualizando = useTras(ACTUALIZANDO_TRAS_MS, useActualizando());
+  const fallidos = useEnCamino().filter((x) => x.estado === "no-guardado" && !x.enHoja);
+  const [sinTerminar, setSinTerminar] = useState(false);
+
+  useEffect(() => {
+    if (quedoSinTerminar()) queueMicrotask(() => setSinTerminar(true));
+  }, []);
+  useEffect(() => {
+    if (entrando && soltarPorCambioDeSesion()) queueMicrotask(() => setSinTerminar(true));
+  }, [entrando]);
+  useEffect(
+    () =>
+      alCerrarseLaSesion(() => {
+        if (soltarPorCambioDeSesion()) setSinTerminar(true);
+      }),
+    [],
+  );
+
+  const guardando = tarda && !seDice;
+  if (!guardando && !actualizando && fallidos.length === 0 && !sinTerminar) return null;
+  return (
+    <>
+      {guardando || actualizando ? (
+        // Abajo, sobre las pestañas y la barra de acciones: arriba tapaba botones de la pantalla.
+        <div className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+7rem)] flex flex-col items-center gap-2 px-4">
+          {guardando ? (
+            <p role="status" data-guardando="" className={PILDORA}>
+              <IndicadorActividad />
+              <span className="font-semibold">Guardando</span>
+            </p>
+          ) : null}
+          {actualizando ? (
+            <p role="status" data-actualizando="" className={PILDORA}>
+              <IndicadorActividad />
+              <span className="font-semibold">Actualizando</span>
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+      {fallidos.map((x) => (
+        <div
+          key={x.id}
+          data-no-se-guardo=""
+          className="pointer-events-auto w-full max-w-sm rounded-grupo shadow-lg"
+        >
+          <Aviso
+            tono="atencion"
+            anunciar="urgente"
+            titulo="No se guardó el pendiente"
+            accion={
+              <div className="flex flex-wrap gap-2">
+                <Boton
+                  variante="tintado"
+                  tamano="compacto"
+                  onClick={() => enCamino.reintentar(x.id)}
+                >
+                  Reintentar
+                </Boton>
+                <Boton variante="plano" tamano="compacto" onClick={() => enCamino.descartar(x.id)}>
+                  Descartar
+                </Boton>
+              </div>
+            }
+          >
+            <span className="block font-semibold text-texto">
+              {x.descripcion} · {x.paciente}
+            </span>
+            {x.motivo}
+          </Aviso>
+        </div>
+      ))}
+      {sinTerminar ? (
+        <div
+          data-sin-terminar=""
+          className="pointer-events-auto w-full max-w-sm rounded-grupo shadow-lg"
+        >
+          <Aviso
+            tono="atencion"
+            anunciar="urgente"
+            titulo="Algo no terminó de guardarse"
+            accion={
+              <Boton
+                variante="tintado"
+                tamano="compacto"
+                onClick={() => {
+                  olvidarSinTerminar();
+                  setSinTerminar(false);
+                }}
+              >
+                Entendido
+              </Boton>
+            }
+          >
+            La página se cerró o cambió la sesión mientras se guardaba un pendiente. Revísalo antes
+            de agregarlo otra vez.
+          </Aviso>
+        </div>
+      ) : null}
+    </>
+  );
+}

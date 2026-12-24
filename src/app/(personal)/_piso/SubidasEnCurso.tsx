@@ -8,6 +8,9 @@
  *
  * Si la sesión se bloquea o cambia la persona, lo que no terminó se suelta: la foto no se le enseña a
  * quien sigue. Solo se dice, sin nombre, que una no terminó de guardarse.
+ *
+ * En la misma pila van «Guardando», «Actualizando» y los pendientes que no se guardaron
+ * (AvisosDeGuardado.tsx).
  */
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -16,6 +19,7 @@ import { Aviso, Boton, Icono } from "@/componentes/ui";
 import { useLugarArriba } from "@/componentes/ui/useLugarArriba";
 import { rutaDeAcceso } from "@/lib/acceso/rutas-acceso";
 import { AvisoDeSubida } from "./AvisoDeSubida";
+import { PILDORA, useAvisosDeGuardado } from "./AvisosDeGuardado";
 import type { Subida } from "./cola-de-subidas";
 import { alCerrarseLaSesion } from "@/lib/navegacion/sesion-cerrada";
 import { empezarDeNuevo, olvidarMarca, soltarPorSesion, subidas, useSubidas } from "./subidas";
@@ -46,7 +50,10 @@ export function SubidasEnCurso() {
     [],
   );
 
-  const lugar = useLugarArriba(!entrando && (sinTerminar || sinHoja.length > 0));
+  const guardado = useAvisosDeGuardado(entrando);
+  const lugar = useLugarArriba(
+    !entrando && (sinTerminar || sinHoja.length > 0 || guardado !== null),
+  );
   if (!lugar) return null;
   const subiendo = sinHoja.filter((s) => s.estado === "subiendo");
   const fallaron = sinHoja.filter((s) => s.estado === "no-guardado" || s.estado === "no-sabemos");
@@ -55,6 +62,7 @@ export function SubidasEnCurso() {
       data-subidas=""
       className="pointer-events-none fixed inset-x-0 top-[calc(var(--zona-superior)+0.5rem)] z-[55] flex flex-col items-center gap-2 px-4"
     >
+      {guardado}
       {subiendo.length > 0 ? <Subiendo subidas={subiendo} /> : null}
       {sinHoja
         .filter((s) => s.estado === "guardado")
@@ -112,8 +120,6 @@ export function SubidasEnCurso() {
 }
 
 const deQuien = (s: Subida) => [s.que, s.paciente].filter(Boolean).join(" · ");
-const PILDORA =
-  "vidrio vidrio-barra flex max-w-full items-center gap-2 rounded-full px-3.5 py-2 text-pie text-texto";
 
 function Subiendo({ subidas: s }: { subidas: readonly Subida[] }) {
   const progreso = s.reduce((n, x) => n + x.progreso, 0) / s.length;

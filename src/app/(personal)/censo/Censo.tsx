@@ -76,6 +76,8 @@ import {
   type PestanaCenso,
 } from "@/lib/dominio/censo/vista";
 import type { MiVistaCenso } from "@/lib/datos/censo/vista";
+import { IndicadorActividad } from "@/componentes/ui/Boton";
+import { useEnCaminoDe } from "../_piso/en-camino";
 import { ordenarFilas, type Orden } from "@/componentes/ui/tabla-orden";
 import { useConsultaMedia } from "@/componentes/calendario/useConsultaMedia";
 import { ProveedorPiso, usePiso } from "../_piso/contexto";
@@ -574,7 +576,7 @@ function Contenido({
   useAbrirAsignado(abrirAsignado);
   const [densidad, setDensidad] = useState<"compacta" | "comoda">("compacta");
   const buscador = useRef<HTMLInputElement>(null);
-  const [agregarA, setAgregarA] = useState<string | null>(null);
+  const [agregarA, setAgregarA] = useState<{ id: string; abierto: boolean } | null>(null);
   // Orden de columnas del servicio: la cama fija al inicio; solo el jefe las mueve.
   const ordenColumnas = useOrdenColumnas(censo.config.orden_columnas, esJefe);
   const { orden } = ordenColumnas;
@@ -590,7 +592,10 @@ function Contenido({
   // Nombre corto de cada médico del censo («Dra. Cámara»), el mismo que en el impreso.
   const ctx = useMemo(() => contextoVista(censo.pacientes, yo), [censo.pacientes, yo]);
   const columnas = useMemo(() => crearColumnas(ctx), [ctx]);
-  const columnaTarea = useMemo(() => columnaTareaJefe((p) => setAgregarA(p.estancia_id)), []);
+  const columnaTarea = useMemo(
+    () => columnaTareaJefe((p) => setAgregarA({ id: p.estancia_id, abierto: true })),
+    [],
+  );
   const columnasVista = useMemo(() => {
     if (enMiVista) {
       // Mi vista: su orden, todas movibles; «Tarea» solo existe para el jefe.
@@ -1361,10 +1366,13 @@ function Contenido({
 
       {esJefe && pacientes.length > 0 ? (
         <AgregarPendiente
-          abierto={agregarA !== null}
-          alCerrar={() => setAgregarA(null)}
+          abierto={agregarA?.abierto ?? false}
+          // Se queda en ese paciente: si no se guardó, lo escrito regresa a su hoja.
+          alCerrar={() => setAgregarA((a) => a && { ...a, abierto: false })}
           p={
-            pacientes.find((x) => x.estancia_id === agregarA) ?? pacientes[0] ?? censo.pacientes[0]
+            pacientes.find((x) => x.estancia_id === agregarA?.id) ??
+            pacientes[0] ??
+            censo.pacientes[0]
           }
         />
       ) : null}
@@ -1678,7 +1686,9 @@ function CeldaMedico({
  */
 function CeldaPendientes({ p }: { p: PacienteDelCenso }) {
   const vistos = useVistos();
-  if (p.pendientes.length === 0) return <span className="text-texto-secundario">—</span>;
+  const guardandose = useEnCaminoDe(p);
+  if (p.pendientes.length === 0 && guardandose.length === 0)
+    return <span className="text-texto-secundario">—</span>;
   return (
     // Fluyen como texto (en línea, no en bloques): cada renglón se llena antes de pasar al
     // siguiente, así diez pendientes caben en pocas líneas; un pendiente largo puede partirse y
@@ -1729,6 +1739,16 @@ function CeldaPendientes({ p }: { p: PacienteDelCenso }) {
             </li>
           );
         })}
+      {guardandose.map((x) => (
+        <li
+          key={x.id}
+          data-en-camino={x.id}
+          className="mr-1 inline rounded-[5px] px-1.5 py-[2px] text-texto-secundario [box-decoration-break:clone] [-webkit-box-decoration-break:clone]"
+        >
+          <IndicadorActividad className="mr-1 inline align-[-2px]" />
+          Guardando · {x.descripcion}
+        </li>
+      ))}
     </ul>
   );
 }

@@ -100,7 +100,12 @@ export async function EnVivoDeLaPantalla({
   // La página ya leyó lo suyo antes de pintar el marco: si algo falló, no queda como al día.
   const huella = huellaDeLoLeido(cliente, huellaEnVivo);
   return (
-    <ProveedorEnVivo {...opciones} yo={opciones.yo ?? captura.personalId} huella={huella}>
+    <ProveedorEnVivo
+      {...opciones}
+      yo={opciones.yo ?? captura.personalId}
+      sesion={`${captura.personalId}|${captura.servicioId}`}
+      huella={huella}
+    >
       {children}
     </ProveedorEnVivo>
   );

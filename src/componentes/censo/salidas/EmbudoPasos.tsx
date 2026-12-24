@@ -552,16 +552,19 @@ export function EmbudoPasos({
   }
 
   const pos = posicionEnFlujo(def, a, flujo);
-  const posicion = unaPregunta
-    ? {
-        texto: "Se guarda al tocar",
-        textoFaltan: "",
-        fraccion: lista.length > 1 && paso !== lista[0]?.id ? 0.5 : 0,
-      }
-    : sinRevision?.(a)
-      ? // Embudo corto: sin «Revisa y confirma»; la última respuesta guarda (con «Deshacer»).
-        { ...pos, texto: "Se guarda al terminar, sin revisión" }
-      : pos;
+  // Grave, altas y egresos no se dan por hechos: se dice que se guarda y se espera a la base.
+  const posicion = enviando
+    ? { ...pos, texto: "Guardando", textoFaltan: "" }
+    : unaPregunta
+      ? {
+          texto: "Se guarda al tocar",
+          textoFaltan: "",
+          fraccion: lista.length > 1 && paso !== lista[0]?.id ? 0.5 : 0,
+        }
+      : sinRevision?.(a)
+        ? // Embudo corto: sin «Revisa y confirma»; la última respuesta guarda (con «Deshacer»).
+          { ...pos, texto: "Se guarda al terminar, sin revisión" }
+        : pos;
 
   return (
     <EmbudoGuiado

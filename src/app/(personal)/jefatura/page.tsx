@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 import { Esqueleto } from "@/componentes/ui";
+import { AlInstante } from "../_piso/AlInstante";
 import { ProveedorEnVivo } from "../_piso/EnVivo";
 import { ErrorCarga } from "../_piso/Estados";
 import { MarcoJefatura } from "./_componentes/MarcoJefatura";
@@ -20,7 +21,9 @@ export default function PaginaTablero() {
   return (
     <MarcoJefatura activo="/jefatura">
       <Suspense fallback={<Cargando />}>
-        <Contenido />
+        <AlInstante modulo="/jefatura" respaldo={<Cargando />}>
+          <Contenido />
+        </AlInstante>
       </Suspense>
     </MarcoJefatura>
   );
@@ -38,7 +41,11 @@ async function Contenido() {
     const { huellaEnVivo, ...tablero } = d;
     const { jefe } = await jefeDeLaPeticion();
     return (
-      <ProveedorEnVivo yo={jefe.id} huella={huellaEnVivo ?? null}>
+      <ProveedorEnVivo
+        yo={jefe.id}
+        sesion={`${jefe.id}|${jefe.servicioId}`}
+        huella={huellaEnVivo ?? null}
+      >
         <TableroDelServicio d={tablero} />
       </ProveedorEnVivo>
     );

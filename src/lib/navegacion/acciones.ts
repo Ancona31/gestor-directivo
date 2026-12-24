@@ -237,11 +237,35 @@ export function descartarSinRespuesta(id: string) {
     ponerSinRespuesta(sinRespuesta.filter((x) => x.id !== id));
 }
 
+/** Cambió la persona: lo que mandó la anterior no se reintenta ni se le enseña a quien sigue. */
+export function olvidarSinRespuesta() {
+  claves.clear();
+  dudosos.clear();
+  if (sinRespuesta.length) ponerSinRespuesta(NINGUNO);
+}
+
+/** Los que alguna vez quedaron sin respuesta y siguen sin saberse (aunque se cierre su aviso). */
+const dudosos = new Set<string>();
+
+/** Los envíos en camino, para decir «Guardando» mientras la base no contesta (AvisosDeGuardado). */
+let enCamino: readonly symbol[] = [];
+const oyentesDeCamino = new Set<() => void>();
+function ponerEnCamino(lista: readonly symbol[]) {
+  enCamino = lista;
+  for (const f of oyentesDeCamino) f();
+}
+export const hayEnviosEnCamino = () => enCamino.length > 0;
+export function alCambiarEnviosEnCamino(f: () => void): () => void {
+  oyentesDeCamino.add(f);
+  return () => oyentesDeCamino.delete(f);
+}
+
 /** Se guardó algo más nuevo sobre lo mismo: lo que se quedó sin respuesta ya no se repite. */
 function dejarAtras(sobre: string) {
   for (const [id, c] of claves)
     if (c.sobre === sobre) {
       claves.delete(id);
+      dudosos.delete(id);
       descartarSinRespuesta(id);
     }
 }
@@ -256,8 +280,14 @@ function clasificar<R>(respuesta: R, sinValor: boolean): Desenlace<R> {
 }
 
 /** Lo que distingue un envío de otro: la acción y sus datos, sin la clave. */
-function identidad<A extends unknown[], R>(p: PedidoDeAccion<A, R>): string {
+export function identidad<A extends unknown[], R>(p: PedidoDeAccion<A, R>): string {
   return `${p.nombre}\n${JSON.stringify([p.args(""), p.datos ?? null])}`;
+}
+
+/** ¿Quedó sin respuesta un envío igual? Entonces pudo guardarse: nada puede afirmar que no. */
+export function quedoSinRespuesta<A extends unknown[], R>(p: PedidoDeAccion<A, R>): boolean {
+  const id = identidad(p);
+  return dudosos.has(id);
 }
 
 /** El servidor ya no conoce la acción: seguro que no corrió. */
@@ -279,6 +309,8 @@ export async function desenlaceDe<A extends unknown[], R>(
   if (sinRespuesta.some((x) => x.id === id))
     ponerSinRespuesta(sinRespuesta.map((x) => (x.id === id ? { ...x, enviando: true } : x)));
   const soltar = ocupar("envio");
+  const este = Symbol(p.nombre);
+  if (!p.sinValor) ponerEnCamino([...enCamino, este]);
   let d: Desenlace<R>;
   try {
     d = clasificar(await p.accion(...p.args(clave)), p.sinValor ?? false);
@@ -296,8 +328,10 @@ export async function desenlaceDe<A extends unknown[], R>(
     d = { estado: noCorrio ? "otra-version" : "no-sabemos" };
   } finally {
     soltar();
+    if (!p.sinValor) ponerEnCamino(enCamino.filter((x) => x !== este));
   }
   if (d.estado === "no-sabemos") {
+    dudosos.add(id);
     const envio: EnvioSinRespuesta = {
       id,
       nombre: p.nombre,
@@ -310,6 +344,7 @@ export async function desenlaceDe<A extends unknown[], R>(
     // Ya guardado, lo siguiente igual es otro envío. Un rechazo conserva la clave: no estorba.
     if (d.estado === "guardado") {
       claves.delete(id);
+      dudosos.delete(id);
       if (p.sobre) dejarAtras(p.sobre);
     }
     descartarSinRespuesta(id);
@@ -328,6 +363,23 @@ export async function enviarAccion<A extends unknown[], R>(
 ): Promise<R | null> {
   const d = await desenlaceDe(p, reintentar);
   return d.estado === "guardado" || d.estado === "rechazado" ? d.respuesta : null;
+}
+
+/**
+ * En lugar de una transición, para lo que se pinta antes de que conteste la base: mientras una
+ * transición espera, React retiene las demás, también la navegación, y con mala red no se podía
+ * cambiar de pantalla hasta que se guardara.
+ */
+export function enSegundoPlano(f: () => Promise<void>): void {
+  f().catch((e: unknown) => {
+    try {
+      unstable_rethrow(e);
+    } catch {
+      // Una redirección de la acción: Next ya navegó.
+      return;
+    }
+    console.error(e);
+  });
 }
 
 /**

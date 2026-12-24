@@ -32,6 +32,7 @@ import {
   tomarPrioritarioAccion,
   versionPrioritariosAccion,
 } from "./acciones-prioritarios";
+import { useLlegando } from "./AlInstante";
 import { usePiso } from "./contexto";
 import { GrupoAjustes, ListaDeOpciones, RenglonCampo, TituloDeGrupo } from "./AjustesDelPendiente";
 import {
@@ -649,6 +650,7 @@ export function VigiaPrioritarios({
   ahora: string;
 }) {
   const router = useRouter();
+  const llegando = useLlegando();
   const vista = useRef(version);
   const [cerrados, setCerrados] = useState<ReadonlySet<string>>(() => new Set());
   const [libre, setLibre] = useState(false);
@@ -717,7 +719,8 @@ export function VigiaPrioritarios({
     setCerrados(new Set([...cerrados, ...lista.map((x) => clave(x.a))]));
   }
 
-  const abierta = hay && libre;
+  // Con lo último del módulo a la vista no se avisa: pudo decir «Enterado» desde entonces.
+  const abierta = hay && libre && !llegando;
   return (
     <Modal
       abierto={abierta}

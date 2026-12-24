@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, useTransition } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { clases } from "@/componentes/ui";
 import {
   nombreCorto,
@@ -21,7 +21,8 @@ import {
   RenglonElegir,
   type RenglonAbierto,
 } from "./AjustesDelPendiente";
-import { fallaDeAccion, guardarAccion } from "@/lib/navegacion/acciones";
+import { fallaDeAccion } from "@/lib/navegacion/acciones";
+import { envioDe } from "./mandar-pendiente";
 
 /**
  * «Agregar pendiente» del médico de base (0352; entrevista del 2 dic, punto 17). El diálogo es el
@@ -31,11 +32,10 @@ import { fallaDeAccion, guardarAccion } from "@/lib/navegacion/acciones";
  *    ahora; «Otros» abre a los demás activos del servicio).
  * Para los demás, nada cambia (este gancho devuelve `medicoBase: false`).
  */
-export function usePedidoMedicoBase(abierto: boolean) {
+export function usePedidoMedicoBase(abierto: boolean, paraAlVolver: string | null = null) {
   const piso = usePiso();
   const [prep, setPrep] = useState<PreparacionPedido | null>(null);
   const [para, setPara] = useState<string | null>(null);
-  const [pidiendo, iniciar] = useTransition();
 
   useEffect(() => {
     if (!abierto) return;
@@ -44,44 +44,36 @@ export function usePedidoMedicoBase(abierto: boolean) {
       .catch(fallaDeAccion)
       .then((r) => {
         if (!vigente) return;
-        // Cada apertura empieza sin residente elegido.
-        setPara(null);
+        // Cada apertura empieza sin residente elegido (salvo que regrese algo que no se guardó).
+        setPara(paraAlVolver);
         setPrep(r && r.ok ? r.valor : { medicoBase: false, nombre: null, residentes: [] });
       });
     return () => {
       vigente = false;
     };
-  }, [abierto]);
+  }, [abierto, paraAlVolver]);
 
-  const pedir = useCallback(
-    (
-      estanciaId: string,
-      pedido: PedidoPendiente,
-      alTerminar: (r: { ok: true } | { ok: false; error: string }) => void,
-    ) => {
+  const envio = useCallback(
+    (estanciaId: string, pedido: PedidoPendiente) => {
       const elegido = prep?.residentes.find((r) => r.id === para) ?? null;
-      guardarAccion(
-        iniciar,
+      return envioDe(
+        pedido,
         {
           nombre: "Pedir pendiente",
           accion: pedirPendienteAccion,
           args: (clave) => [estanciaId, pedido, elegido?.id ?? null, clave],
           repetible: true,
         },
-        (r) => {
-          if (!r.ok) {
-            if (r.sesionVencida) piso.revisar(r);
-            alTerminar({ ok: false, error: r.error });
-            return;
-          }
+        (v) => {
           piso.avisar({
             titulo: elegido ? `Pedido para ${residenteCorto(elegido)}` : "Pendiente pedido",
-            mensaje: `${r.valor.texto} · queda a tu nombre`,
+            mensaje: `${v.texto} · queda a tu nombre`,
             icono: "mas",
             tono: "acento",
           });
-          alTerminar({ ok: true });
+          return v.id;
         },
+        piso.revisar,
       );
     },
     [prep, para, piso],
@@ -94,8 +86,7 @@ export function usePedidoMedicoBase(abierto: boolean) {
     residentes: prep?.residentes ?? [],
     para,
     setPara,
-    pedir,
-    pidiendo,
+    envio,
   };
 }
 
