@@ -210,9 +210,6 @@ const RECEPTORES = new Set([
  */
 const PENDIENTES_DE_CAPTURA: Record<string, number> = {
   "src/app/(personal)/_acceso/VigiladorSesion.tsx": 3,
-  "src/app/(personal)/_material/MaterialDe.tsx": 2,
-  "src/app/(personal)/_material/PanelConVale.tsx": 1,
-  "src/app/(personal)/_material/fuentes.ts": 8,
   "src/app/(personal)/colegiada/AgregarPersonas.tsx": 1,
   "src/app/(personal)/configuracion/material/proveedores/AltaContrato.tsx": 2,
   "src/app/(personal)/configuracion/material/proveedores/SubirExcel.tsx": 6,
