@@ -33,15 +33,14 @@ export default function PaginaPase({ searchParams }: PageProps<"/hoy/pase">) {
 }
 
 async function Pase({ searchParams }: Pick<PageProps<"/hoy/pase">, "searchParams">) {
-  const [quien, censo, params, { cliente, captura }, asignados] = await Promise.all([
+  // Una sola comprobación de sesión por petición; ninguna de estas lecturas espera a otra.
+  const { cliente, captura } = await capturaDeLaPeticion();
+  const [quien, censo, params, asignados, lectura, novedades] = await Promise.all([
     leerQuien(),
     cargarCenso(),
     searchParams,
-    capturaDeLaPeticion(),
     // Lo asignado a quien mira (0595): la marca «para ti» de la tarjeta.
     cargarMisAsignados(),
-  ]);
-  const [lectura, novedades] = await Promise.all([
     leerPaseDeVisita(cliente).catch(() => null),
     // Lo nuevo desde el último pase, por cama (1001); si falla, el riel sale sin el número.
     leerNovedadesDelPase(cliente).catch(() => null),

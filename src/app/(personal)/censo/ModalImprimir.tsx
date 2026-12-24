@@ -111,7 +111,7 @@ export function useModalImprimir({
     null,
   );
   const [imprimiendo, setImprimiendo] = useState(false);
-  // Hojas para el papel (más resolución que la vista previa), dibujadas en cuanto llega el PDF.
+  // Hojas para el papel (más resolución que la vista previa), dibujadas una vez por PDF.
   const paraImprimir = useRef<{ blob: Blob; hojas: Promise<HojaDibujada[]> } | null>(null);
 
   // La URL del PDF vive lo que la vista previa: se libera al cambiarla o al salir del censo.
@@ -196,12 +196,17 @@ export function useModalImprimir({
     limpiarImpresion();
   }, []);
 
-  // En el escritorio, las hojas para el papel se preparan apenas hay vista previa: «Imprimir» abre
-  // el diálogo sin esperar.
+  // En el escritorio, las hojas para el papel se preparan en cuanto la vista previa terminó de
+  // dibujarse (antes, las dos competían y la vista tardaba más): «Imprimir» abre el diálogo sin
+  // esperar. Quien toca antes las empieza en ese momento (`entregar`), en la misma resolución, y lo
+  // que falte de la vista previa les cede el paso.
+  const papelUrgente = useRef<Promise<unknown> | null>(null);
+  const cederAlPapel = useCallback(() => papelUrgente.current, []);
+  const [dibujada, setDibujada] = useState<Blob | null>(null);
   useEffect(() => {
-    if (abierto && camino === "imprimir" && vista && !cargando)
+    if (abierto && camino === "imprimir" && vista && !cargando && dibujada === vista.blob)
       void hojasParaImprimir(vista.blob).catch(() => undefined);
-  }, [abierto, camino, vista, cargando, hojasParaImprimir]);
+  }, [abierto, camino, vista, cargando, dibujada, hojasParaImprimir]);
 
   const cambiar = (cambio: Partial<OpcionesImpreso>) => {
     const nuevas = { ...opciones, ...cambio };
@@ -292,7 +297,9 @@ export function useModalImprimir({
     setImprimiendo(true);
     setEntrega(null);
     try {
-      const r = await imprimirHojas(await hojasParaImprimir(blob));
+      const hojas = hojasParaImprimir(blob);
+      papelUrgente.current = hojas.catch(() => null);
+      const r = await imprimirHojas(await hojas);
       setEntrega(
         r === "abierto"
           ? {
@@ -352,6 +359,8 @@ export function useModalImprimir({
         cargando={cargando}
         titulo="Vista previa del censo"
         orientacion="horizontal"
+        alTerminar={setDibujada}
+        cederA={cederAlPapel}
       />
     </div>
   );

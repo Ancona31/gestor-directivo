@@ -79,6 +79,7 @@ import type { MiVistaCenso } from "@/lib/datos/censo/vista";
 import { ordenarFilas, type Orden } from "@/componentes/ui/tabla-orden";
 import { useConsultaMedia } from "@/componentes/calendario/useConsultaMedia";
 import { ProveedorPiso, usePiso } from "../_piso/contexto";
+import { sigueNuevo, useVistos } from "../_piso/vistos";
 import { medicoCorto } from "@/lib/dominio/censo/medicos";
 import { AvisoFiltrado, BotonFiltroColumna, FiltrosTelefono } from "./FiltroColumna";
 import { useVistaCenso } from "./vista-cliente";
@@ -1676,6 +1677,7 @@ function CeldaMedico({
  * uno tras otro, partiendo renglón solo cuando ya no caben. El nuevo lleva el acento.
  */
 function CeldaPendientes({ p }: { p: PacienteDelCenso }) {
+  const vistos = useVistos();
   if (p.pendientes.length === 0) return <span className="text-texto-secundario">—</span>;
   return (
     // Fluyen como texto (en línea, no en bloques): cada renglón se llena antes de pasar al
@@ -1695,7 +1697,7 @@ function CeldaPendientes({ p }: { p: PacienteDelCenso }) {
             Number(Boolean(b.x?.prioritario)) - Number(Boolean(a.x?.prioritario)) || a.i - b.i,
         )
         .map(({ t, x, i }) => {
-          const nuevo = x?.nuevo;
+          const nuevo = x ? sigueNuevo(x, vistos) : false;
           const prioritario = x?.prioritario ?? null;
           return (
             <li
