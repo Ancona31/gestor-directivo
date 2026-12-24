@@ -10,9 +10,9 @@ Solo escribe el PM. Lo terminado se queda hasta cerrar la fase; luego se borra d
 |---|---|---|---|---|
 | Base | Separación entre hospitales, avisos en vivo, protección de guardados, cuenta del dueño | Falta crear | Fase 1 | — |
 | Piso | Pacientes, pendientes, guardias, pase de visita, infecciones y egresados | Existe, nueva | Esperar pedido | `session_01SFKuRTpUWrqjzvWLP2onoG` (anterior, sin trabajo nuevo: `session_01SFKuRXH9DBpd3CVnVuTb31`) |
-| Quirófano | Programación, mesa, colegiada, moderador | Existe | Escribir su relevo | `session_01SFKuRV82jVAox9jgV5VHiQ` |
-| Material | Pedidos, proveedores, contratos y hoja de consumo | Existe | Escribir su relevo | `session_01SFKuRUgfVKUJ9E6H4w4WyE` |
-| Acceso | Entradas, códigos, permisos, configuración de personas | Existe | Escribir su relevo | `session_01SFKuRTot3azC5UUBE1FMtK` |
+| Quirófano | Programación, mesa, colegiada, moderador | Nueva | Escribir estado y relevo | `session_01SFKuRWs5cd9RVzFAgmdX45` (anterior, sin trabajo nuevo: `session_01SFKuRV82jVAox9jgV5VHiQ`) |
+| Material | Pedidos, proveedores, contratos y hoja de consumo | Nueva | Escribir estado y relevo | `session_01SFKuRW25L3oviYkABm6fqp` (anterior, sin trabajo nuevo: `session_01SFKuRUgfVKUJ9E6H4w4WyE`) |
+| Acceso | Entradas, códigos, permisos, configuración de personas | Nueva | Escribir estado y relevo | `session_01SFKuRTtaKXYrWyQCigdLBY` (anterior, sin trabajo nuevo: `session_01SFKuRTot3azC5UUBE1FMtK`) |
 | Administrativo | Calendario del servicio, vacaciones, conflictos y contacto con pacientes, incapacidades, reportes | Falta crear | Fase 11 | — |
 | Indicadores | Tablero con gráficas del manual metodológico | En espera | Fase 14 | `session_01SFKuRYBiZcGUvjX99YFA5v` |
 | Telegram | Telegram, correo y centro de avisos | En espera | Fase 15 | `session_01SFKuRTt6JRRoKQJhGKnaqz` |
@@ -31,12 +31,17 @@ Las que hoy existen se cambian por una nueva cuando entregan su relevo (pasos en
 |---|---|---|---|---|
 | 2026-12-24-1 · Estado y relevo de Piso (ensayo) | Piso anterior | 24-dic-2026 | Retirado: no lo empezó porque el cambio de mando solo le llegó por otra sesión y tenía pedido no escribir documentos sin que Ángel lo pidiera | — |
 | 2026-12-24-2 · Estado y relevo de Piso (ensayo) | Piso | 24-dic-2026 | Terminado y unido (PR 219). **Ensayo:** salió bien con la sesión nueva; la anterior no aceptó el pedido. El candado detuvo el cambio en `src/` | — |
+| 2026-12-24-3 · Estado y relevo de Quirófano | Quirófano | 24-dic-2026 | Mandado | Quirófano |
+| 2026-12-24-4 · Estado y relevo de Material | Material | 24-dic-2026 | Mandado | Material |
+| 2026-12-24-5 · Estado y relevo de Acceso | Acceso | 24-dic-2026 | Mandado | Acceso |
+| 2026-12-24-6 · Estado y relevo de Rendimiento | Rendimiento | 24-dic-2026 | Mandado | Rendimiento |
+| Pruebas automáticas más cortas para cambios de puro texto (PR 220). Rendimiento dice que Ángel se lo encargó directo | Rendimiento | 24-dic-2026 | Falta su reporte y que pasen todas sus pruebas | Rendimiento |
+| Aclarar el trabajo sin subir de las sesiones anteriores de Quirófano y Material, antes de archivarlas | PM | 24-dic-2026 | Preguntado | Las dos anteriores |
 
 ## Esperando a Ángel
 
 | Qué | De quién | Desde |
 |---|---|---|
-| Seguir con el paso 6 de `ARRANQUE.md`: activar el mando para todas y pedir los relevos | Todas | 24-dic-2026 |
 | Quitar o no del repaso uno por uno las interconsultas en espera | Piso | 24-dic-2026 |
 | Si al suspender una cirugía por falta de material el paciente queda en «Espera material». Hoy no queda. Sin prisa | Piso y Quirófano | 24-dic-2026 |
 | Si los días de un paciente que pasa a cargo de otro servicio siguen contando para Ortopedia | Indicadores | 1-dic-2026 |
