@@ -3,7 +3,7 @@
 -- El texto de un pendiente sale de sus datos, de su solicitud vigente y, en una valoración viva, de su
 -- lugar en el hilo. La tarjeta los recibe todos; las demás listas, no. Aquí se les da lo que faltaba (la
 -- app arma el texto con la misma función para todas):
---   1. app.hilos_nodos: los nodos de app.hilos_de_valoracion (0469), sin cambios, para todo el servicio o
+--   1. app.hilos_nodos: los nodos de app.hilos_de_valoracion (0469), ahora con orden estable, para todo el servicio o
 --      solo unas estancias. hilos_de_valoracion responde lo mismo, ahora con ella. Las dos sin JIT:
 --      compilar la consulta tardaba más de un segundo y correrla, menos de tres décimas.
 --   2. app.con_su_avance: a una lista de pendientes le agrega la «solicitud» vigente (como
@@ -37,7 +37,8 @@ begin
         select m.id as madre_id, m.tipo as madre_tipo, d.*
           from madres m cross join lateral app.hilo_descendientes(m.id) d
       )
-      select jsonb_agg(n order by n ->> 'nacio_en', n ->> 'pendiente_id')
+      -- Lo que pidieron las dos valoraciones sale dos veces con el mismo id: la madre desempata.
+      select jsonb_agg(n order by n ->> 'nacio_en', n ->> 'pendiente_id', n ->> 'madre_tipo', n ->> 'madre_id')
         from (
           select jsonb_build_object(
                    'pendiente_id', m.id, 'estancia_id', m.estancia_id, 'tipo', m.tipo, 'madre', true,

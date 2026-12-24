@@ -220,6 +220,21 @@ begin
   perform pg_temp.coinciden('apta');
   assert not pg_temp.contestada('uno_vpo');
 end $$;
+-- Lo que piden las dos valoraciones a la vez es un solo pendiente con dos madres: todas dicen la misma.
+do $$
+declare h uuid;
+begin
+  perform pg_temp.guardar('dos_vpo', (app.fn_crear_pendiente(pg_temp.k('uno'), 'vpo')).id);
+  perform pg_temp.guardar('dos_vpa', (app.fn_crear_pendiente(pg_temp.k('uno'), 'vpa')).id);
+  perform app.fn_pendiente_solicitar(pg_temp.k('dos_vpo'));
+  perform app.fn_pendiente_solicitar(pg_temp.k('dos_vpa'));
+  perform app.fn_valoracion_no_apta(pg_temp.k('dos_vpo'), 'Anemia', 'revalora', null, '[{"que":"laboratorios","texto":"Biometría"}]');
+  select d.hijo_id into strict h from public.valoracion_pedidos d where d.madre_id = pg_temp.k('dos_vpo');
+  perform app.fn_valoracion_no_apta(pg_temp.k('dos_vpa'), 'Anemia', 'revalora', null,
+                                    jsonb_build_array(jsonb_build_object('que', 'existente', 'pendiente', h)));
+  assert (select count(*) from jsonb_array_elements(app.hilos_de_valoracion() -> 'nodos') n where n ->> 'pendiente_id' = h::text) = 2;
+  perform pg_temp.revisar('compartido');
+end $$;
 -- Quien mira no cambia lo que se lee.
 select pg_temp.como('f1');
 select pg_temp.coinciden('la jefa');
