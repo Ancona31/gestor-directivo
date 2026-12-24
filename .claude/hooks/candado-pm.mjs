@@ -1,9 +1,14 @@
-// Candado del Project Manager: solo actúa en el entorno con ROL_SESION=pm.
+// Candado del Project Manager: solo actúa si la sesión está en la rama mando.
 // Deja escribir en docs/mando/, leer el repositorio y unir PR. Lo demás lo detiene.
+import { spawnSync } from "node:child_process";
 import { realpathSync } from "node:fs";
 import path from "node:path";
 
-if (process.env.ROL_SESION !== "pm") process.exit(0);
+const rama = spawnSync("git", ["symbolic-ref", "--short", "HEAD"], {
+  cwd: process.env.CLAUDE_PROJECT_DIR ?? process.cwd(),
+  encoding: "utf8",
+}).stdout?.trim();
+if (rama !== "mando") process.exit(0);
 
 const CARPETA = "docs/mando/";
 const LECTURA = new Set([
@@ -125,7 +130,9 @@ function revisarGit(args) {
   }
   if (sub === "pull" && resto.join(" ") !== "origin mando")
     detener("solo puedes traer la rama mando.");
-  if (sub === "switch" && resto.at(-1) !== "mando") detener("tu rama es mando.");
+  if (sub === "branch" && resto.some((a) => !/^(-a|-r|-v|-vv|--show-current|--list)$/.test(a)))
+    detener("solo puedes ver las ramas.");
+  if (sub === "switch" && resto.join(" ") !== "mando") detener("tu rama es mando.");
 }
 
 function revisarGh(args) {

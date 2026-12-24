@@ -19,8 +19,8 @@
 1. Ángel aprueba el método y el plan. **Hecho el 24-dic-2026.**
 2. Se suben los archivos: esta carpeta a la rama `mando`; el candado y el renglón de `CLAUDE.md` a `develop`. **Hecho el 24-dic-2026.**
 3. Ángel cambia en GitHub la rama principal de `main` a `develop`. **Hecho el 24-dic-2026.**
-4. Se crea un entorno aparte para el PM con la variable `ROL_SESION=pm`, que es lo que enciende su candado. **Hecho el 24-dic-2026:** `gestor-directivo-pm`.
-5. Se crea el PM y se hace el ensayo.
+4. El candado se enciende solo cuando la sesión está en la rama `mando`. No hace falta un entorno aparte. **Hecho el 24-dic-2026.**
+5. Ángel crea el PM desde la app, como cualquier sesión, y se hace el ensayo.
 6. Las sesiones actuales terminan lo que tienen a medias y no empiezan nada nuevo. Piso, Quirófano, Material, Acceso y Rendimiento escriben el estado de su módulo y su relevo.
 7. Se abren las sesiones nuevas que pida la fase 1, empezando por Base. Cada una lee el relevo de la anterior. Las demás se abren cuando les toque.
 8. Cuando la sesión nueva confirma que entendió, la vieja se archiva con el sí de Ángel. Archivar no borra: se puede consultar.

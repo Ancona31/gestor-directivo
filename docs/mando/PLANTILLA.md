@@ -23,7 +23,7 @@
 2. Nombra una dueña de lo común.
 3. Copia y llena los archivos, y crea la rama `mando`.
 4. Comprueba que las sesiones nuevas nazcan en la rama que trae las reglas.
-5. Crea el entorno del PM con `ROL_SESION=pm`.
+5. El candado del PM se enciende solo cuando su sesión está en la rama `mando`.
 6. Crea el PM con su texto de arranque y haz el ensayo.
 7. Abre solo las sesiones que pida la primera fase.
 

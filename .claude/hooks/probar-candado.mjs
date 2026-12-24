@@ -6,6 +6,8 @@ const R = mkdtempSync(tmpdir() + "/candado-");
 mkdirSync(R + "/docs/mando", { recursive: true });
 mkdirSync(R + "/src");
 symlinkSync("../../src", R + "/docs/mando/enlace");
+spawnSync("git", ["init", "-q", "-b", "mando", R]);
+const rama = (r) => spawnSync("git", ["-C", R, "symbolic-ref", "HEAD", "refs/heads/" + r]);
 const B = (c) => ["Bash", { command: c }],
   W = (f) => ["Write", { file_path: f }];
 const ok = [
@@ -20,6 +22,8 @@ const ok = [
   B("gh api -X PUT repos/a/b/pulls/12/merge -f merge_method=merge"),
   B("grep -rn alergias src/lib"),
   B("git log --oneline -5"),
+  B("git branch --show-current"),
+  B("git pull origin mando"),
 ];
 const no = [
   W(R + "/src/a.ts"),
@@ -46,26 +50,32 @@ const no = [
   B("gh api -X PUT repos/a/b/contents/src/a.ts -f content=x"),
   B("gh pr merge 3"),
   B("npm run build"),
-  B("ROL_SESION=x ls"),
+  B("X=x ls"),
+  B("git switch develop"),
+  B("git switch -c otra mando"),
+  B("git switch --detach mando"),
+  B("git branch -m mando otra"),
+  B("git branch otra"),
   ["mcp__claude-artifacts__publish_files", {}],
   ["Edit", {}],
 ];
-const run = ([t, i], rol) =>
+const run = ([t, i]) =>
   spawnSync("node", [new URL("candado-pm.mjs", import.meta.url).pathname], {
     input: JSON.stringify({ tool_name: t, tool_input: i, cwd: R }),
-    env: { PATH: process.env.PATH, CLAUDE_PROJECT_DIR: R, ...(rol ? { ROL_SESION: rol } : {}) },
+    env: { PATH: process.env.PATH, CLAUDE_PROJECT_DIR: R },
   }).status;
 let f = 0;
 for (const c of ok)
-  if (run(c, "pm") !== 0) {
+  if (run(c) !== 0) {
     f++;
     console.log("debía pasar", c);
   }
 for (const c of no)
-  if (run(c, "pm") !== 2) {
+  if (run(c) !== 2) {
     f++;
     console.log("debía detener", c);
   }
+rama("develop");
 for (const c of [...ok, ...no])
   if (run(c) !== 0) {
     f++;
