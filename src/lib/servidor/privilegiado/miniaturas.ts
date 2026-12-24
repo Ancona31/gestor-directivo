@@ -3,7 +3,7 @@ import { hacerMiniatura } from "@/lib/servidor/miniatura";
 import { clientePrivilegiado } from "./cliente";
 
 /**
- * Las miniaturas de las fotos adjuntas (1302) con la clave de servicio: solo se guardan aquí. Verlas es
+ * Las miniaturas de las fotos adjuntas (1304) con la clave de servicio: solo se guardan aquí. Verlas es
  * con la sesión (lib/datos/censo/miniaturas.ts).
  */
 
