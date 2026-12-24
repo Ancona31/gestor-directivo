@@ -1,7 +1,13 @@
 import { connection } from "next/server";
+import { SIN_COMPROBAR, TEXTO_SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { LOGO_BYTES_MAX, RANURAS_LOGO, type RanuraLogo } from "@/lib/dominio/identidad";
-import { bytesDelLogo, ErrorIdentidad, leerIdentidad, subirLogo } from "@/lib/servidor/identidad";
+import {
+  bytesDelLogo,
+  comprobarIdentidad,
+  ErrorIdentidad,
+  subirLogo,
+} from "@/lib/servidor/identidad";
 
 /**
  * Logo de la identidad de la unidad (0390). Sin URLs públicas: el PNG se sirve desde aquí con la
@@ -18,7 +24,8 @@ export async function GET(peticion: Request) {
   const ranura = ranuraDe(new URL(peticion.url).searchParams.get("ranura"));
   if (!ranura) return texto(400, "Logo desconocido.");
   const cliente = await clienteServidor();
-  const identidad = await leerIdentidad(cliente).catch(() => null);
+  const identidad = await comprobarIdentidad(cliente);
+  if (identidad === SIN_COMPROBAR) return texto(503, TEXTO_SIN_COMPROBAR);
   if (!identidad) return texto(401, "Tu sesión terminó. Vuelve a entrar.");
   const logo = ranura === "principal" ? identidad.logo : identidad.logoSecundario;
   if (!logo) return texto(404, "Sin logo.");

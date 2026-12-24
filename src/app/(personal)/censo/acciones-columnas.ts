@@ -1,6 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR, comprobar } from "@/lib/acceso/sin-comprobar";
 import { apagarColumnasCenso, ErrorCenso, ordenarColumnasCenso } from "@/lib/datos/censo";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { jefeVigente } from "@/lib/datos/sesion";
@@ -16,7 +17,8 @@ export async function ordenarColumnasAccion(orden: string[] | null): Promise<Res
   if (orden !== null && (!Array.isArray(orden) || !orden.every((c) => esOrdenable(c))))
     return { ok: false, error: "Ese orden de columnas no es válido." };
   const cliente = await clienteServidor();
-  const j = await jefeVigente(cliente).catch(() => null);
+  const j = await comprobar(jefeVigente(cliente));
+  if (j === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!j) return { ok: false, error: "Solo la jefatura ordena las columnas del censo." };
   try {
     const vigente = await ordenarColumnasCenso(cliente, orden as ColumnaOrdenable[] | null);
@@ -42,7 +44,8 @@ export async function apagarColumnasAccion(apagadas: string[] | null): Promise<R
   if (apagadas !== null && (!Array.isArray(apagadas) || !apagadas.every((c) => esOrdenable(c))))
     return { ok: false, error: "Esas columnas no son válidas." };
   const cliente = await clienteServidor();
-  const j = await jefeVigente(cliente).catch(() => null);
+  const j = await comprobar(jefeVigente(cliente));
+  if (j === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!j) return { ok: false, error: "Solo la jefatura decide las columnas del censo." };
   try {
     const vigentes = await apagarColumnasCenso(cliente, apagadas as ColumnaOrdenable[] | null);

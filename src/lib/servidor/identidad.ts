@@ -10,7 +10,9 @@
  */
 import { randomUUID } from "node:crypto";
 import sharp, { type Metadata, type Sharp } from "sharp";
+import { SIN_COMPROBAR, TEXTO_SIN_COMPROBAR, comprobar } from "@/lib/acceso/sin-comprobar";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
+import { codigoDeSqlstate } from "@/lib/datos/errores";
 import { jefeVigente } from "@/lib/datos/sesion";
 import {
   MENSAJE_ERROR_LOGO,
@@ -27,7 +29,7 @@ const PNG_MAXIMO = 2_097_152;
 
 export class ErrorIdentidad extends Error {
   constructor(
-    readonly estado: 400 | 401 | 403 | 500,
+    readonly estado: 400 | 401 | 403 | 500 | 503,
     mensaje: string,
   ) {
     super(mensaje);
@@ -42,11 +44,30 @@ function errorDeBase(e: { code?: string; message?: string } | null, que: string)
   return new ErrorIdentidad(500, `No se pudo guardar: ${que.toLowerCase()}. Vuelve a intentarlo.`);
 }
 
-/** La identidad del servicio de la sesión; null si no se pudo leer (el impreso sigue neutro). */
+/**
+ * La identidad del servicio de la sesión; null si la base dice que la sesión no la ve;
+ * `SIN_COMPROBAR` si no se pudo leer.
+ */
+export async function comprobarIdentidad(
+  cliente: ClienteSupabase,
+): Promise<Identidad | null | typeof SIN_COMPROBAR> {
+  const r = await comprobar(
+    (async () => {
+      const { data, error } = await cliente.schema("app").rpc("fn_identidad");
+      if (error && codigoDeSqlstate(error.code) !== "sin_permiso")
+        throw new Error(`No se pudo leer la identidad: ${error.message}`);
+      return error ? null : data;
+    })(),
+  );
+  if (r === SIN_COMPROBAR) return r;
+  return r ? normalizarIdentidad(r) : null;
+}
+
+/** La identidad para dibujar; null si no la hay o no se pudo leer (el impreso sigue neutro). */
 export async function leerIdentidad(cliente: ClienteSupabase): Promise<Identidad | null> {
-  const { data, error } = await cliente.schema("app").rpc("fn_identidad");
-  if (error || !data) return null;
-  return normalizarIdentidad(data);
+  const identidad = await comprobarIdentidad(cliente);
+  if (identidad === SIN_COMPROBAR) return null;
+  return identidad;
 }
 
 export async function configurarIdentidad(
@@ -109,7 +130,8 @@ export async function subirLogo(
   ranura: RanuraLogo,
   bytes: Uint8Array,
 ): Promise<Identidad> {
-  const jefe = await jefeVigente(cliente).catch(() => null);
+  const jefe = await comprobar(jefeVigente(cliente));
+  if (jefe === SIN_COMPROBAR) throw new ErrorIdentidad(503, TEXTO_SIN_COMPROBAR);
   if (!jefe) throw new ErrorIdentidad(403, "Solo el jefe cambia el logo.");
   if (!jefe.titular)
     throw new ErrorIdentidad(403, "Solo el jefe titular cambia el logo y el membrete.");

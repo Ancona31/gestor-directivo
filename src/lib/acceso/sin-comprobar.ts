@@ -9,6 +9,29 @@
 /** Para acciones del servidor y peticiones de datos (texto llano). */
 export const TEXTO_SIN_COMPROBAR = "No pudimos comprobar tu acceso. Vuelve a intentarlo.";
 
+/** «No se pudo leer quién es»: ni sesión buena ni sesión terminada (null). Nunca deja pasar. */
+export const SIN_COMPROBAR = "sin_comprobar";
+
+/**
+ * Lo que contesta una acción que no se hizo porque no se pudo comprobar la sesión. Es un rechazo con
+ * motivo, sin `sesionVencida`: la pantalla conserva lo escrito, lo dice y deja repetir.
+ */
+export const NO_SE_PUDO_COMPROBAR = {
+  ok: false,
+  codigo: "otro",
+  error: TEXTO_SIN_COMPROBAR,
+} as const;
+
+/** Una lectura de sesión para una guarda: lo que diga, o `SIN_COMPROBAR` si la lectura falló. */
+export async function comprobar<T>(lectura: Promise<T>): Promise<T | typeof SIN_COMPROBAR> {
+  try {
+    return await lectura;
+  } catch (e) {
+    console.error("no se pudo comprobar el acceso", e);
+    return SIN_COMPROBAR;
+  }
+}
+
 export const PAGINA_SIN_COMPROBAR = `<!doctype html>
 <html lang="es-MX">
 <head>

@@ -1,7 +1,8 @@
 "use server";
 
+import { NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 import { anularArchivo, ErrorCenso, leerAdjuntos } from "@/lib/datos/censo";
-import { capturaVigente } from "@/lib/datos/censo/exigir-captura";
+import { capturaVigente, type ClienteDeCaptura } from "@/lib/datos/censo/exigir-captura";
 import type { Adjunto } from "@/lib/dominio/censo";
 import { registrarAdjuntoCompartido, urlDeAdjunto } from "@/lib/servidor/adjuntos";
 
@@ -17,9 +18,10 @@ export type ResultadoAdjuntos<T = undefined> =
 const SESION_VENCIDA = "Tu sesión terminó. Vuelve a entrar para seguir.";
 
 async function conSesion<T>(
-  hacer: (c: NonNullable<Awaited<ReturnType<typeof capturaVigente>>>["cliente"]) => Promise<T>,
+  hacer: (c: ClienteDeCaptura) => Promise<T>,
 ): Promise<ResultadoAdjuntos<T>> {
   const s = await capturaVigente();
+  if (s === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!s) return { ok: false, error: SESION_VENCIDA, sesionVencida: true };
   try {
     return { ok: true, valor: await hacer(s.cliente) };

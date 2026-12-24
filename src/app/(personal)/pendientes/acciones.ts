@@ -1,8 +1,9 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 import { ErrorCenso, fallaCenso } from "@/lib/datos/censo";
-import { capturaConNombre } from "@/lib/datos/censo/exigir-captura";
+import { capturaConNombre, type ClienteDeCaptura } from "@/lib/datos/censo/exigir-captura";
 import {
   aplazar,
   latido,
@@ -33,12 +34,9 @@ const ids = (xs: unknown): string[] | null =>
     ? (xs as string[])
     : null;
 
-async function hacer<T>(
-  accion: (
-    cliente: NonNullable<Awaited<ReturnType<typeof capturaConNombre>>>["cliente"],
-  ) => Promise<T>,
-): Promise<Resultado<T>> {
+async function hacer<T>(accion: (cliente: ClienteDeCaptura) => Promise<T>): Promise<Resultado<T>> {
   const s = await capturaConNombre();
+  if (s === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!s) return { ok: false, error: SESION_VENCIDA, sesionVencida: true };
   try {
     const valor = await accion(s.cliente);

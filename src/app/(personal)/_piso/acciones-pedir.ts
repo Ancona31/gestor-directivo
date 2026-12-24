@@ -1,6 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 import { ErrorCenso, pedirPendiente } from "@/lib/datos/censo";
 import { capturaConNombre } from "@/lib/datos/censo/exigir-captura";
 import { leerResidentesParaAsignar, type ResidenteParaPedir } from "./residentes-para-asignar";
@@ -33,6 +34,7 @@ const SESION_VENCIDA = "Tu sesión terminó. Vuelve a entrar para seguir.";
  */
 export async function prepararPedidoAccion(): Promise<Resultado<PreparacionPedido>> {
   const s = await capturaConNombre();
+  if (s === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!s) return { ok: false, error: SESION_VENCIDA, sesionVencida: true };
   const yo = s.captura.personalId;
   if (!yo || s.captura.tipo === "jefe") return { ok: true, valor: NADA };
@@ -65,6 +67,7 @@ export async function pedirPendienteAccion(
   if (!armado.ok) return { ok: false, error: armado.error };
   const { nombre, ...que } = armado.valor;
   const s = await capturaConNombre();
+  if (s === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!s) return { ok: false, error: SESION_VENCIDA, sesionVencida: true };
   try {
     const r = await pedirPendiente(s.cliente, estanciaId, que, { para, clave });

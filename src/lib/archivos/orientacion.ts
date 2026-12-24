@@ -61,19 +61,36 @@ export function dimensionesJpeg(
  * Solo lee el segmento APP1 "Exif" (TIFF en orden Intel o Motorola, IFD0).
  */
 export function orientacionExif(b: Uint8Array): number {
-  if (b.length < 4 || b[0] !== 0xff || b[1] !== 0xd8) return 1;
+  return ubicarOrientacion(b)?.valor ?? 1;
+}
+
+/**
+ * Copia de los bytes con la etiqueta puesta en 1 («tal cual»): así el navegador entrega los píxeles
+ * guardados sin girarlos ni voltearlos, cualquiera que sea su versión, y el giro lo hace la app.
+ */
+export function sinOrientacion(b: Uint8Array<ArrayBuffer>): Uint8Array<ArrayBuffer> {
+  const o = ubicarOrientacion(b);
+  if (!o) return b;
+  const copia = b.slice();
+  copia.set(o.intel ? [1, 0] : [0, 1], o.lugar);
+  return copia;
+}
+
+/** Dónde está la etiqueta y cuánto vale; null si no hay o no se entiende. */
+function ubicarOrientacion(b: Uint8Array): { valor: number; lugar: number; intel: boolean } | null {
+  if (b.length < 4 || b[0] !== 0xff || b[1] !== 0xd8) return null;
   let i = 2;
   while (i + 4 <= b.length) {
-    if (b[i] !== 0xff) return 1;
+    if (b[i] !== 0xff) return null;
     const marcador = b[i + 1];
     if (marcador === 0xd8 || marcador === 0x01 || (marcador >= 0xd0 && marcador <= 0xd7)) {
       i += 2;
       continue;
     }
     // Inicio de la imagen comprimida o fin: ya no hay EXIF.
-    if (marcador === 0xda || marcador === 0xd9) return 1;
+    if (marcador === 0xda || marcador === 0xd9) return null;
     const largo = (b[i + 2] << 8) | b[i + 3];
-    if (largo < 2) return 1;
+    if (largo < 2) return null;
     const inicio = i + 4;
     if (
       marcador === 0xe1 &&
@@ -88,30 +105,30 @@ export function orientacionExif(b: Uint8Array): number {
       const tiff = inicio + 6;
       const intel = b[tiff] === 0x49 && b[tiff + 1] === 0x49;
       const motorola = b[tiff] === 0x4d && b[tiff + 1] === 0x4d;
-      if (!intel && !motorola) return 1;
+      if (!intel && !motorola) return null;
       const fin = Math.min(b.length, i + 2 + largo);
       const u16 = (p: number) => (intel ? b[p] | (b[p + 1] << 8) : (b[p] << 8) | b[p + 1]);
       const u32 = (p: number) =>
         intel
           ? (b[p] | (b[p + 1] << 8) | (b[p + 2] << 16) | (b[p + 3] << 24)) >>> 0
           : ((b[p] << 24) | (b[p + 1] << 16) | (b[p + 2] << 8) | b[p + 3]) >>> 0;
-      if (tiff + 8 > fin || u16(tiff + 2) !== 42) return 1;
+      if (tiff + 8 > fin || u16(tiff + 2) !== 42) return null;
       const ifd = tiff + u32(tiff + 4);
-      if (ifd + 2 > fin) return 1;
+      if (ifd + 2 > fin) return null;
       const entradas = u16(ifd);
       for (let k = 0; k < entradas; k++) {
         const e = ifd + 2 + k * 12;
-        if (e + 12 > fin) return 1;
+        if (e + 12 > fin) return null;
         if (u16(e) === 0x0112) {
           const valor = u16(e + 8);
-          return valor >= 1 && valor <= 8 ? valor : 1;
+          return valor >= 1 && valor <= 8 ? { valor, lugar: e + 8, intel } : null;
         }
       }
-      return 1;
+      return null;
     }
     i += 2 + largo;
   }
-  return 1;
+  return null;
 }
 
 /** Orientaciones 5 a 8 intercambian ancho y alto (giro de 90°). */

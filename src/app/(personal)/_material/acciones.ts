@@ -1,6 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { capturaConNombre } from "@/lib/datos/censo/exigir-captura";
 import { SIN_SESION, type Resultado, type Salida } from "@/lib/datos/material/comun";
@@ -27,6 +28,7 @@ async function conCaptura<T>(
   caso: (cliente: ClienteSupabase) => Promise<Salida<T>>,
 ): Promise<Resultado<T>> {
   const s = await capturaConNombre();
+  if (s === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!s) return { ok: false, error: SIN_SESION.replace("de jefe ", "") };
   const r = soloSiFalla(await caso(s.cliente));
   if (r.refrescar) refresh();
