@@ -1,4 +1,5 @@
 import { connection } from "next/server";
+import { SIN_COMPROBAR, TEXTO_SIN_COMPROBAR, comprobar } from "@/lib/acceso/sin-comprobar";
 import {
   leerCensoCongelado,
   leerCopiasDelPeriodo,
@@ -40,7 +41,8 @@ export async function GET(_: Request, ctx: RouteContext<"/api/censo/historial/me
   const m = mesDePeriodo(periodo);
   if (!m) return fallo(404, "No hay censos de ese mes.");
   const cliente = await clienteServidor();
-  const jefe = await jefeVigente(cliente).catch(() => null);
+  const jefe = await comprobar(jefeVigente(cliente));
+  if (jefe === SIN_COMPROBAR) return fallo(503, TEXTO_SIN_COMPROBAR);
   if (!jefe) return fallo(403, "Solo el jefe del servicio exporta los censos anteriores.");
   const { desde, hasta } = rangoDelMes(m.anio, m.mes);
   let copias: CopiaDeCenso[];

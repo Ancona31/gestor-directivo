@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR, comprobar } from "@/lib/acceso/sin-comprobar";
 import {
   deshacerEgreso,
   type EntregaCerrada,
@@ -97,7 +98,8 @@ async function conCaptura<T>(
 ): Promise<RespuestaSalida<T>> {
   if (!UUID.test(estanciaId)) return { ok: false, codigo: "dato", error: "Paciente no válido." };
   const cliente = await clienteServidor();
-  const c = await sesionDeCaptura(cliente).catch(() => null);
+  const c = await comprobar(sesionDeCaptura(cliente));
+  if (c === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!c) return { ok: false, codigo: "sesion", error: SIN_SESION };
   exigirNombre(c);
   return entregar(await ejecutarSalida(cliente, hacer));

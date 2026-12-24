@@ -1,6 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 import {
   asignarPendiente,
   crearPendiente,
@@ -51,6 +52,7 @@ export async function agregarPendienteDelJefeAccion(
     return { ok: false, error: "No se entendió a quién asignar." };
   const { nombre: etiqueta, ...que } = armado.valor;
   const s = await capturaConNombre();
+  if (s === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!s) return { ok: false, error: SESION_VENCIDA, sesionVencida: true };
   try {
     if (opciones.prioritario) {
