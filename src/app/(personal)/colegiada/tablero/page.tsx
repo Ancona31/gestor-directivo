@@ -68,6 +68,7 @@ async function Contenido({
   return (
     <MesaConectada
       carga={carga}
+      yo={contexto.personalId}
       enlaceSubir={contexto.grupo === "colegiada_medico" ? `${RUTA_COLEGIADA}/anotar` : null}
       inicioBarra={
         <EnlaceTransicion

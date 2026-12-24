@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { MiServicio } from "@/componentes/quirofano/mi-servicio/MiServicio";
 import type { CargaMiServicio } from "@/lib/datos/quirofano/mi-servicio/carga";
-import { inicioDeMes, lunesDe, sumarDias } from "@/lib/dominio/quirofano/dia";
+import { rangoDeMiServicio } from "@/lib/dominio/quirofano/dia";
 import { useQuirofanoEnVivo } from "./_mi-servicio/enVivo";
 
 /**
@@ -14,22 +14,24 @@ import { useQuirofanoEnVivo } from "./_mi-servicio/enVivo";
  */
 export function MiServicioConectado({
   carga,
+  yo,
   ...props
 }: {
   carga: CargaMiServicio;
+  /** Quien mira: lo suyo no se relee dos veces. */
+  yo: string | null;
   urgencias: ReactNode;
   solicitaExterna: boolean;
   programarInicial: string | null;
   inicioBarra?: ReactNode;
   rutaAjustes: string | null;
 }) {
-  const lunes = lunesDe(carga.dia || carga.hoy);
-  const desde = carga.vista === "mes" ? [lunes, inicioDeMes(carga.dia)].sort()[0] : lunes;
-  const hasta = carga.vista === "mes" ? sumarDias(inicioDeMes(carga.dia), 41) : sumarDias(lunes, 6);
+  const { desde, hasta } = rangoDeMiServicio(carga.vista, carga.dia || carga.hoy);
   return (
     <MiServicio
       carga={carga}
-      enVivo={<Escucha huella={carga.huella} desde={desde} hasta={hasta} />}
+      yo={yo}
+      enVivo={<Escucha huella={carga.huella} desde={desde} hasta={hasta} yo={yo} />}
       {...props}
     />
   );
@@ -39,11 +41,13 @@ function Escucha({
   huella,
   desde,
   hasta,
+  yo,
 }: {
   huella: string | null;
   desde: string;
   hasta: string;
+  yo: string | null;
 }) {
-  useQuirofanoEnVivo(huella, desde, hasta);
+  useQuirofanoEnVivo(huella, desde, hasta, yo);
   return null;
 }
