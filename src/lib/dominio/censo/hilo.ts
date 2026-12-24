@@ -754,7 +754,6 @@ export function redaccionDelHilo(
     };
   }
   if (!n) return null;
-  const sig = siglasValoracion(n.madreTipo);
   if (n.madre) {
     // «Para ser atendido por», como en el catálogo de la 4-30-200.
     const para =

@@ -211,7 +211,7 @@ async function leer(casos: Caso[], fila: Partial<FilaCenso> = {}) {
   }));
   const antiguos = {
     generado_en: AHORA.toISOString(),
-    pendientes: sueltos.map(({ solicitud: _s, hilos: _h, ...x }) => x),
+    pendientes: sueltos.map((x) => ({ ...x, solicitud: undefined, hilos: undefined })),
   };
   const cliente = (falla = false) =>
     ({
