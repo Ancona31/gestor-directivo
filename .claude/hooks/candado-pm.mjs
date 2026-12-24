@@ -38,6 +38,7 @@ const GIT = new Set([
   "branch",
   "rev-parse",
   "ls-tree",
+  "ls-files",
   "ls-remote",
 ]);
 
@@ -45,6 +46,10 @@ const detener = (motivo) => {
   console.error(
     `Candado del Project Manager: ${motivo} Este trabajo es de otra sesión: mándale un pedido.`,
   );
+  process.exit(2);
+};
+const reescribir = (motivo) => {
+  console.error(`Candado del Project Manager: ${motivo} Escribe el comando de otra forma.`);
   process.exit(2);
 };
 
@@ -114,7 +119,7 @@ function revisarGit(args) {
     sub === "add" &&
     !(
       resto.length &&
-      resto.every((a) => !a.startsWith("-") && !a.includes("..") && a.startsWith(CARPETA))
+      resto.every((a) => !a.startsWith("-") && !a.includes("..") && (a + "/").startsWith(CARPETA))
     )
   )
     detener(`solo puedes agregar archivos de ${CARPETA}.`);
@@ -138,16 +143,21 @@ function revisarGit(args) {
 function revisarGh(args) {
   if (args[0] !== "api") detener("solo puedes usar «gh api».");
   const texto = args.join(" ");
+  if (args.filter((a) => /^(-X|--method)/.test(a)).length > 1) detener("indica un solo método.");
   const escribe = args.some((a) => /^(-X|--method|-f|-F|--field|--raw-field|--input)/.test(a));
   const metodo = args.some(
     (a, i) =>
       (/^(-X|--method)$/.test(a) && args[i + 1] === "GET") || /^(-X|--method)=?GET$/.test(a),
   );
   if (!escribe || metodo) return;
-  const une =
-    args.some((a) => /^repos\/[^/\s]+\/[^/\s]+\/pulls\/\d+\/merge$/.test(a)) &&
-    /(^| )(-X|--method)[ =]?PUT( |$)/.test(texto);
+  const ruta = args.find((a) => /^repos\/[^/\s]+\/[^/\s]+\/pulls\/\d+\/merge$/.test(a));
+  const une = ruta && /(^| )(-X|--method)[ =]?PUT( |$)/.test(texto);
   if (!une) detener("en GitHub solo puedes leer y unir PR.");
+  const base = spawnSync("gh", ["api", ruta.replace(/\/merge$/, ""), "--jq", ".base.ref"], {
+    encoding: "utf8",
+    timeout: 20000,
+  }).stdout?.trim();
+  if (base !== "develop") detener("solo puedes unir PR que van a develop.");
 }
 
 let entrada = "";
@@ -157,12 +167,12 @@ try {
   const { tool_name: herramienta, tool_input: datos, cwd } = JSON.parse(entrada);
   const raiz = process.env.CLAUDE_PROJECT_DIR ?? cwd;
   if (herramienta === "Bash") {
-    const ordenes = partir(datos.command);
-    if (!ordenes) detener("usa comandos sencillos, sin redirecciones ni variables.");
+    const ordenes = partir(datos.command.replace(/\s2>(&1|\/dev\/null)(?=[\s;|&]|$)/g, ""));
+    if (!ordenes) reescribir("usa comandos sencillos, sin redirecciones ni variables.");
     for (const [programa, ...args] of ordenes) {
       if (programa === "git") revisarGit(args);
       else if (programa === "gh") revisarGh(args);
-      else if (!LECTURA.has(programa)) detener(`«${programa}» no está permitido.`);
+      else if (!LECTURA.has(programa)) reescribir(`«${programa}» no está permitido.`);
     }
   } else if (["Edit", "Write", "NotebookEdit"].includes(herramienta)) {
     const archivo = datos.file_path ?? datos.notebook_path;

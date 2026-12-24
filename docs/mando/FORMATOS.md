@@ -13,7 +13,7 @@ Migraciones apartadas: [del – al] o ninguna
 Leer: [solo lo necesario]
 ```
 
-Si el pedido no viene de Ángel, el segundo renglón dice «Origen: [fase del plan, falla o revisión]». Nunca se le atribuye algo que no dijo.
+Si el pedido no viene de Ángel, el segundo renglón dice «Origen: [fase del plan, falla, revisión o ensayo]». Nunca se le atribuye algo que no dijo.
 
 ## Reporte (sesión al PM), máximo 15 renglones
 

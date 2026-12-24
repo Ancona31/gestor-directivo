@@ -18,7 +18,7 @@ Lo lee toda sesión al arrancar y después de que se resuma su conversación. M�
 | Eres | Lee |
 |---|---|
 | Cualquiera | Este índice, `METODO.md` y tu pedido |
-| Sesión de un módulo | `docs/estado/modulos/<modulo>.md`, y de `docs/especificacion/` solo lo que toque el pedido |
+| Sesión de un módulo | `docs/estado/modulos/<modulo>.md`, si ya existe, y de `docs/especificacion/` solo lo que toque el pedido |
 | Project Manager | Toda esta carpeta |
 | Quien toca una pantalla web | La skill `apple-design` |
 | Quien toca una app nativa | La skill `diseno-movil` |

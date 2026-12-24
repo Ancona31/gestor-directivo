@@ -1,12 +1,17 @@
 // Prueba del candado del Project Manager: node .claude/hooks/probar-candado.mjs
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, symlinkSync, rmSync } from "node:fs";
+import { mkdtempSync, mkdirSync, symlinkSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 const R = mkdtempSync(tmpdir() + "/candado-");
 mkdirSync(R + "/docs/mando", { recursive: true });
 mkdirSync(R + "/src");
 symlinkSync("../../src", R + "/docs/mando/enlace");
 spawnSync("git", ["init", "-q", "-b", "mando", R]);
+mkdirSync(R + "/bin");
+// GitHub de mentira: el PR 13 va a main y los demás a develop.
+writeFileSync(R + "/bin/gh", `#!/bin/sh\ncase "$2" in */13) echo main;; *) echo develop;; esac\n`, {
+  mode: 0o755,
+});
 const rama = (r) => spawnSync("git", ["-C", R, "symbolic-ref", "HEAD", "refs/heads/" + r]);
 const B = (c) => ["Bash", { command: c }],
   W = (f) => ["Write", { file_path: f }];
@@ -23,6 +28,9 @@ const ok = [
   B("grep -rn alergias src/lib"),
   B("git log --oneline -5"),
   B("git branch --show-current"),
+  B("git ls-files src/lib"),
+  B("git add docs/mando"),
+  B("git log -3 2>/dev/null | head -2 2>&1"),
   B("git pull origin mando"),
 ];
 const no = [
@@ -51,6 +59,10 @@ const no = [
   B("gh pr merge 3"),
   B("npm run build"),
   B("X=x ls"),
+  B("gh api -X PUT repos/a/b/pulls/13/merge -f merge_method=merge"),
+  B("gh api -X GET repos/a/b/pulls/12 --method DELETE"),
+  B("git add docs/mandos/x"),
+  B("ls 2>src/a.ts"),
   B("git switch develop"),
   B("git switch -c otra mando"),
   B("git switch --detach mando"),
@@ -62,7 +74,7 @@ const no = [
 const run = ([t, i]) =>
   spawnSync("node", [new URL("candado-pm.mjs", import.meta.url).pathname], {
     input: JSON.stringify({ tool_name: t, tool_input: i, cwd: R }),
-    env: { PATH: process.env.PATH, CLAUDE_PROJECT_DIR: R },
+    env: { PATH: R + "/bin:" + process.env.PATH, CLAUDE_PROJECT_DIR: R },
   }).status;
 let f = 0;
 for (const c of ok)

@@ -30,7 +30,7 @@ Solo esto:
 - Cambiar quién puede entrar, los secretos o los permisos.
 - Abrir o cerrar una sesión.
 
-Cuando dice que sí, el PM lo anota en `DECISIONES.md` con fecha y sus palabras, y la sesión actúa con esa anotación. Si la aplicación muestra un botón de permiso dentro de esa sesión, ese toque solo lo puede dar él: el PM le dice en cuál sesión está.
+Cuando dice que sí, el PM lo anota en `DECISIONES.md` con fecha y sus palabras, y la sesión actúa con esa anotación. Si la aplicación le niega algo a una sesión o le pide permiso, la sesión se detiene en eso y le dice al PM qué fue; el PM busca otro camino o le explica a Ángel qué falta. No se le pide que entre a la otra sesión.
 
 Todo lo demás lo resuelve el PM y lo cuenta en su resumen.
 

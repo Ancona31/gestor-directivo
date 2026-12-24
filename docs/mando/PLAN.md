@@ -9,18 +9,19 @@
 | 3 | Registro de cambios, grupos por hospital y reconexión | Base | Ningún cambio se pierde ni llega a otro hospital |
 | 4 | Piso: leer solo lo que cambió | Piso | Coincide con la lectura completa y cumple la meta con 50 y 100 personas |
 | 5 | Accesos, personas y configuración | Acceso | Quitar un acceso cierra sus pantallas |
-| 6 | Cuenta del dueño, consola, alta y apagado de hospitales | Base, con Acceso | Se crea un hospital y su jefe entra sin tocar la base a mano |
+| 6 | Cuenta del dueño, consola, alta y apagado de hospitales | Base, con Acceso | Se crea un hospital y su jefe entra sin tocar la base a mano. El dueño entra a un hospital a la vez, ve y corrige; el historial dice «Admin», al jefe no le llega aviso y solo el dueño ve sus entradas. Recuperar a un jefe es acción del dueño, no un código que sirve para todos |
 | 7 | Quirófano y Mi servicio | Quirófano | Una cirugía movida llega a Piso, Material y Proveedores |
 | 8 | Mesa, colegiada, moderador y programación oficial | Quirófano | Funciona también para quien entra con PIN |
 | 9 | Material y Proveedores | Material | El proveedor ve su pedido al momento y nunca el de otra empresa |
 | 10 | Avisos y retiro de lo viejo | Base | No queda ninguna consulta repetida del sistema anterior |
 | 11 | Administrativo: calendario del servicio completo, vacaciones y suplencias de médicos de base y residentes | Administrativo | Festivos, eventos, guardias, cirugías y ausencias se ven en un solo calendario, y avisa si alguien ausente tiene cirugía |
-| 12 | Administrativo: conflictos y canales de contacto con pacientes, turnos de jefatura, incapacidades y reportes | Administrativo | Un paciente consulta su cirugía o saca turno, y un conflicto queda registrado con su documento |
-| 13 | Lo que falta de Material: avance de los contratos y hoja de consumo de enfermería | Material | Lo usado en una cirugía se descuenta y se ve cuánto queda del contrato |
-| 14 | Indicadores: tablero con gráficas del manual metodológico | Indicadores | Cada gráfica coincide con la cuenta hecha a mano sobre los datos de prueba |
-| 15 | Telegram, correo y centro de avisos | Telegram | Cada aviso llega a quien le toca y nunca a otro hospital |
+| 11 B | Lo que falta de Piso: registro de infecciones con su tipo, también después del egreso; buscador de egresados; registro rápido de atenciones de urgencias; línea de tiempo del paciente | Piso | Una infección se anota en un paciente internado o ya egresado y queda lista para el censo de infecciones |
+| 12 | Administrativo: conflictos y canales de contacto con pacientes (enlace o QR), COCOIT, turnos de jefatura, incapacidades, reportes, carpeta de respaldo por caso y entrega de jefatura | Administrativo | Un paciente consulta su cirugía o saca turno, un conflicto queda registrado con su documento y el censo de infecciones sale completo |
+| 13 | Lo que falta de Material: avance de los contratos, hoja de consumo de enfermería y su foto al cerrar la cirugía | Material, con Quirófano | Lo que anota el médico se descuenta y se ve cuánto queda del contrato; la hoja de enfermería sirve para cotejar |
+| 14 | Indicadores: tablero con gráficas del manual metodológico, mapa de calor de suspensiones, resumen semanal, estadística por cirujano, expediente del médico y junta rápida | Indicadores | Cada gráfica coincide con la cuenta hecha a mano sobre los datos de prueba |
+| 15 | Telegram, correo y centro de avisos; aviso al paciente de su cirugía con ayuno e instrucciones | Telegram | Cada aviso llega a quien le toca y nunca a otro hospital; el paciente recibe el suyo |
 | 16 | Configuración inicial del servicio | Configuración inicial | Un jefe nuevo deja listo su servicio sin ayuda |
-| 17 | Producción y prueba final con tres hospitales | Producción y piloto, con Rendimiento | Cumple la meta y se recupera un respaldo de prueba |
+| 17 | Dirección de internet definitiva, comprada y conectada antes de que alguien real registre su huella; producción y prueba final con tres hospitales | Producción y piloto, con Rendimiento | Cumple la meta y se recupera un respaldo de prueba |
 | 18 | Piloto: entra un hospital y luego los otros dos | Producción y piloto | El primero trabaja sin fallas graves antes de abrir el siguiente |
 
 **Después de terminar la aplicación:** apps nativas para iPhone y Android, y el conector MCP.
@@ -29,17 +30,18 @@
 
 ## Reglas del plan
 
-- Las fases 1 a 3 van en orden. De la 4 a la 13 pueden ir a la vez si no tocan los mismos archivos. La 14, la 15 y la 16 van cuando los demás módulos están completos.
+- Las fases 1 a 3 van en orden. De la 4 a la 9 pueden ir a la vez si no tocan los mismos archivos; la 7 se cierra después de la 4 y la 9. La 10 va cuando están cerradas de la 4 a la 9. De la 11 a la 13 empiezan con la 10 cerrada y pueden ir a la vez, pero la 12 se cierra después de la 11 B. La 14 y la 15 van después de la 13; la 16, después de la 15.
 - Cada fase cierra con el revisor independiente. Rendimiento mide al cerrar cada una (sección siguiente).
 - Estética revisa todo cambio visual desde la fase 1.
 - Ningún hospital real entra antes de terminar la fase 17.
+- En la cuenta del dueño manda `DECISIONES.md`, no `docs/propuestas/multiunidad-auditoria-app.md`, que propone solo lectura y avisar al jefe.
 - Lo nuevo convive con lo viejo y cada módulo tiene un interruptor para regresar.
 
 ## Rendimiento: va en todas las fases
 
 **Objetivo de Ángel:** que la app se sienta instantánea, también con muchas personas a la vez.
 
-**Metas al usarla:** responder al toque en 0.1 s, mostrar lo ya visto en 0.3 s y lo nuevo en 1 s. Fotos: miniatura al momento y la completa detrás. Con muchas personas rige la meta general de arriba.
+**Metas al usarla:** responder al toque en 0.1 s, mostrar lo ya visto en 0.3 s y lo nuevo en 1 s. Fotos: miniatura al momento y la completa detrás. Documentos y archivos: se muestran conforme llegan y subirlos no bloquea la pantalla. Con muchas personas rige la meta general de arriba.
 
 | Cuándo | Qué se hace | Quién construye |
 |---|---|---|
@@ -51,7 +53,7 @@
 | 7 y 8 | Lo mismo en Quirófano, mesa y colegiada | Quirófano |
 | 9 | Lo mismo en Material y Proveedores | Material |
 | 10 | Retirar las consultas repetidas del sistema anterior | Base |
-| 11 a 16 | Cada módulo nuevo nace con estas metas; no se optimiza al final | La dueña de cada módulo |
+| 11 a 16, con la 11 B | Cada módulo nuevo nace con estas metas; no se optimiza al final | La dueña de cada módulo |
 | 17 | Prueba en la nube con 300 personas en tres hospitales, con teléfonos reales, y elección del tamaño de Supabase | Producción y piloto |
 
 - Rendimiento mide y dice qué está lento y por qué. Lo corrige la sesión dueña.
@@ -78,13 +80,17 @@ Cotejado con el código de `develop` el 24-dic-2026 (`12dd06df`). «Nada» quier
 | Material | Hoja de consumo de enfermería | Nada |
 | Indicadores | Tablero con gráficas, metas y comparación de periodos | Especificado. Falta construirlo |
 | Piso | Registro de infecciones, que Indicadores necesita | Nada |
+| Piso | Registro rápido de atenciones de urgencias y línea de tiempo del paciente | No se encontraron |
 | Piso | Buscar pacientes egresados | Los datos se conservan. Falta el buscador |
+| Quirófano | Mapa de calor de suspensiones, resumen semanal y estadística por cirujano | No se encontraron. Van en Indicadores |
+| Quirófano | Foto de la hoja de consumo al cerrar la cirugía | Existe el tipo de archivo. Falta la pantalla |
+| Telegram | Aviso al paciente de su cirugía | Nada |
 | Telegram | Bot, correo y centro de avisos | El programa está escrito a medias. Falta ponerlo en marcha y su pantalla |
 | Configuración inicial | Guía para arrancar el servicio | Nada |
 | Producción | Respaldo diario | Nada |
 
 Reglas de este inventario:
 
-- Antes de construir cada módulo se leen `docs/especificacion/origen/` y sus decisiones, y se resuelven con Ángel las preguntas abiertas y las maquetas. Las del calendario están en `docs/especificacion/quirurgico.md`, preguntas P4 y P64 a P70; su maqueta es anterior al tablero actual y no consta aprobada.
-- Indicadores no captura nada nuevo: muestra lo que ya se registró. Si le falta un dato, el PM se lo pide al módulo dueño.
+- Antes de construir cada módulo se leen `docs/especificacion/origen/` y sus decisiones, y se resuelven con Ángel las preguntas abiertas y las maquetas. Las del calendario están en `docs/especificacion/quirurgico.md`, preguntas P4 y P64 a P70; las de estadística e infecciones, P77 a P80; las de Administrativo, en `docs/especificacion/origen/administrativo.md` §12. La maqueta del calendario es anterior al tablero actual y no consta aprobada.
+- Indicadores no captura nada, ni a mano (decisión del 24-dic-2026, que cambia la captura manual del 1-dic): muestra lo que ya se registró. Si le falta un dato, el PM se lo pide al módulo dueño.
 - Lo marcado como descartado en `docs/especificacion/origen/` no se construye.
