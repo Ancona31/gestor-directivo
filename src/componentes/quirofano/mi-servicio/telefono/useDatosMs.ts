@@ -108,11 +108,11 @@ export function useDatosMs(carga: CargaMiServicio, yo: string | null = null) {
     [leerSemana],
   );
 
-  /** Vuelve a leer la semana que se ve y la cola (después de escribir o de un aviso). */
-  const recargar = useCallback(async () => {
+  /** Vuelve a leer la semana que se ve y la cola (después de escribir o de un aviso). La semana leída. */
+  const recargar = useCallback(async (): Promise<LecturaMiServicio | null> => {
     const l = pedida.current;
     const d = await releerMiServicioAccion({ lunes: l, programa }).catch(fallaDeAccionCallada);
-    if (!d) return;
+    if (!d) return null;
     if (d.semana && pedida.current === l) setPropia(d.semana);
     if (d.cola) setColaPropia(d.cola);
     if (d.avisos) setAvisos(d.avisos);
@@ -123,6 +123,7 @@ export function useDatosMs(carga: CargaMiServicio, yo: string | null = null) {
         : null;
     alDiaRef.current?.pintadaNueva();
     setVueltas((n) => n + 1);
+    return d.semana;
   }, [programa]);
 
   // Tiempo real: un aviso de la unidad (o volver a la pestaña) pide datos frescos, juntos.

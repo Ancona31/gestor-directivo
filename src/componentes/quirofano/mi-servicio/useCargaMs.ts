@@ -12,6 +12,7 @@ import {
   type DestinoMs,
   type RangoMs,
 } from "@/lib/dominio/quirofano/mi-servicio/periodo";
+import type { LecturaMiServicio } from "@/lib/dominio/quirofano/mi-servicio/tipos";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { leerPeriodoMsAccion, releerMsAccion } from "@/lib/servidor/quirofano/mi-servicio/acciones";
 
@@ -131,41 +132,45 @@ export function useCargaMs(carga: CargaMiServicio, alFallar: (mensaje: string) =
     leyendo.current = false;
   }, []);
 
-  const releyendo = useRef(false);
+  const releyendo = useRef<Promise<LecturaMiServicio | null> | null>(null);
   const otraVez = useRef(false);
   /**
    * Tras guardar: vuelve a leer la semana (y el mes, si se ve), la cola y los pendientes, no la página.
-   * Lo que se guarde mientras lee pide otra lectura al terminar.
+   * Lo que se guarde mientras lee pide otra lectura al terminar. Devuelve la semana leída, o null.
    */
-  const releer = useCallback(async () => {
-    otraVez.current = true;
-    if (releyendo.current) return;
-    releyendo.current = true;
-    while (otraVez.current) {
-      otraVez.current = false;
-      const { lugar: d, vigilado: v, programa: p } = ahora.current;
-      const pedir = () =>
-        releerMsAccion({
-          vista: d.vista,
-          dia: d.dia,
-          rango: { desde: v.desde, hasta: v.hasta },
-          programa: p,
-        }).catch(siFallaLaAccion(() => null));
-      const r = (await pedir()) ?? (await pedir());
-      if (!r) {
-        ahora.current.alFallar("No se pudo poner al día la pantalla. Vuelve a cargarla.");
-        continue;
+  const releer = useCallback((): Promise<LecturaMiServicio | null> => {
+    const leerTodo = async () => {
+      let leida: LecturaMiServicio | null = null;
+      while (otraVez.current) {
+        otraVez.current = false;
+        const { lugar: d, vigilado: v, programa: p } = ahora.current;
+        const pedir = () =>
+          releerMsAccion({
+            vista: d.vista,
+            dia: d.dia,
+            rango: { desde: v.desde, hasta: v.hasta },
+            programa: p,
+          }).catch(siFallaLaAccion(() => null));
+        const r = (await pedir()) ?? (await pedir());
+        leida = r?.semana.lectura ?? null;
+        if (!r) {
+          ahora.current.alFallar("No se pudo poner al día la pantalla. Vuelve a cargarla.");
+          continue;
+        }
+        setGeneral((g) => ({ ...g, cola: r.cola, ...r.avisos, lectura: r.semana.lectura }));
+        const { lugar: esta, vigilado: vigila } = ahora.current;
+        // Si mientras tanto se pasó a otro lado, su lectura ya salió después de guardar.
+        if (!mismo(esta, d) || vigila.desde !== v.desde || vigila.hasta !== v.hasta) continue;
+        setPropio((x) => ({ semana: r.semana, mes: r.mes ?? x.mes }));
+        const nuevo = { ...v, huella: r.huella ?? null };
+        setVigilado(nuevo);
+        ahora.current = { ...ahora.current, vigilado: nuevo };
       }
-      setGeneral((g) => ({ ...g, cola: r.cola, ...r.avisos, lectura: r.semana.lectura }));
-      const { lugar: esta, vigilado: vigila } = ahora.current;
-      // Si mientras tanto se pasó a otro lado, su lectura ya salió después de guardar.
-      if (!mismo(esta, d) || vigila.desde !== v.desde || vigila.hasta !== v.hasta) continue;
-      setPropio((x) => ({ semana: r.semana, mes: r.mes ?? x.mes }));
-      const nuevo = { ...v, huella: r.huella ?? null };
-      setVigilado(nuevo);
-      ahora.current = { ...ahora.current, vigilado: nuevo };
-    }
-    releyendo.current = false;
+      return leida;
+    };
+    otraVez.current = true;
+    releyendo.current ??= leerTodo().finally(() => (releyendo.current = null));
+    return releyendo.current;
   }, []);
 
   /** Ir a un día, semana o mes. Lo que ya se tiene se abre en el acto. */

@@ -8,6 +8,7 @@ import type { Turno } from "@/lib/dominio/quirofano/mesa/tipos";
 import {
   cirugiasDelDia,
   cirugiasDelTurno,
+  confirmadas,
 } from "@/lib/dominio/quirofano/mi-servicio/fuera-de-turno";
 import { porReimprimir, textoCambio } from "@/lib/dominio/quirofano/publicacion";
 import type {
@@ -52,14 +53,15 @@ export function libresDe(t: TurnoMs | undefined): number {
 }
 
 /** Cirugías vivas (con lugar) del servicio en el turno (lo prestado a otro no cuenta). */
-export const cirugiasDe = (t: TurnoMs | undefined): CirugiaMs[] => (t ? cirugiasDelTurno(t) : []);
+export const cirugiasDe = (t: TurnoMs | undefined): CirugiaMs[] =>
+  t ? confirmadas(cirugiasDelTurno(t)) : [];
 
 /** Resumen de un día: cirugías (también las de fuera de turno), operadas, libres (de hoy en adelante). */
 export function resumenDia(
   l: LecturaMiServicio,
   fecha: string,
 ): { cirugias: number; operadas: number; libres: number } {
-  const cs = cirugiasDelDia(l, fecha);
+  const cs = confirmadas(cirugiasDelDia(l, fecha));
   return {
     cirugias: cs.length,
     operadas: cs.filter((c) => c.estadoChip === "operada").length,

@@ -156,7 +156,6 @@ export function FichaMs({ cirugia: c, alCerrar }: { cirugia: CirugiaMs; alCerrar
           ) : null}
           {editable ? (
             <Boton
-              disabled={m.ocupado}
               data-ms-mover=""
               onClick={() => {
                 alCerrar();

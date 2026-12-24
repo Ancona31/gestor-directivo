@@ -54,6 +54,11 @@ import {
   type OpComprobable,
   type PistaMs,
 } from "@/lib/dominio/quirofano/mi-servicio/comprobar";
+import {
+  adelantoDeMover,
+  adelantoDeProgramar,
+  type Adelanto,
+} from "@/lib/dominio/quirofano/mi-servicio/adelanto";
 import { completarPaso } from "@/lib/dominio/quirofano/mi-servicio/prestamos";
 import { ordenTrasSoltar } from "@/lib/dominio/quirofano/mi-servicio/reordenar";
 import type {
@@ -159,7 +164,7 @@ import {
 import { useDatosMs, useMesMs } from "./useDatosMs";
 import { reacomodar } from "@/lib/dominio/quirofano/mi-servicio/cola";
 import { PendientesMs } from "../PendientesMs";
-import { useAcomodo } from "../useAcomodo";
+import { useAdelantos } from "../useAdelantos";
 import {
   SelectorDias,
   VistaDiaTel,
@@ -269,7 +274,44 @@ export function MiServicioTelefono({
   const router = useRouter();
   const navegar = useNavegar();
   const datos = useDatosMs(carga, yo);
-  const lectura = datos.lectura;
+  const [aviso, setAviso] = useState<Aviso | null>(null);
+  const avisar = useCallback(
+    (a: Omit<Aviso, "n">) => setAviso((v) => ({ ...a, n: (v?.n ?? 0) + 1 })),
+    [],
+  );
+
+  const fallo = useCallback(
+    (
+      r: ResultadoMs<object> & { ok: false },
+      revisar?: () => void,
+      /** La que ya se veía en su lugar regresó: el motivo se queda hasta que se lea. */
+      regreso = false,
+    ) =>
+      seQueda(r)
+        ? avisar({
+            titulo: r.mensaje,
+            tono: "naranja",
+            fijo: true,
+            revisar: r.pista === SIN_SABER ? revisar : undefined,
+          })
+        : avisar({ titulo: "No se pudo", mensaje: r.mensaje, tono: "rojo", fijo: regreso }),
+    [avisar],
+  );
+  /** Lo que se ve: lo leído con lo que se está guardando ya en su lugar. */
+  const {
+    lectura,
+    cola,
+    acomodar,
+    correr: enFila,
+    claveDe,
+    soltarClave,
+    guardando,
+  } = useAdelantos({
+    lectura: datos.lectura,
+    cola: datos.cola,
+    releer: datos.recargar,
+    alFallarCola: fallo,
+  });
   const hoy = lectura?.hoy ?? carga.hoy;
 
   const [vista, setVistaCruda] = useState<VistaTel>(() => vistaDeLaDireccion(modo, carga));
@@ -305,7 +347,6 @@ export function MiServicioTelefono({
   const [hojasFecha, setHojasFecha] = useState<string | null>(null);
   const [pregunta, setPregunta] = useState<Pregunta | null>(null);
   const [pideCodigo, setPideCodigo] = useState<PideCodigo | null>(null);
-  const [aviso, setAviso] = useState<Aviso | null>(null);
   const [errorFicha, setErrorFicha] = useState<string | null>(null);
   const [pila, setPila] = useState<PasoDeshacer[]>([]);
   const [ocupado, iniciar] = useTransition();
@@ -331,63 +372,69 @@ export function MiServicioTelefono({
   }, [lunesLeido, lunesVer, vistaReal, telefono, irASemana]);
   const mes = useMesMs(carga, vistaReal === "mes", dia, datos.version);
 
-  const avisar = useCallback(
-    (a: Omit<Aviso, "n">) => setAviso((v) => ({ ...a, n: (v?.n ?? 0) + 1 })),
-    [],
-  );
-
-  const fallo = useCallback(
-    (r: ResultadoMs<object> & { ok: false }, revisar?: () => void) => {
-      if (seQueda(r)) {
-        const sinSaber = r.pista === SIN_SABER;
-        if (!sinSaber) void datos.recargar();
-        return avisar({
-          titulo: r.mensaje,
-          tono: "naranja",
-          fijo: true,
-          revisar: sinSaber ? revisar : undefined,
-        });
-      }
-      if (r.codigo === "ocupado") void datos.recargar();
-      avisar({ titulo: "No se pudo", mensaje: r.mensaje, tono: "rojo" });
-    },
-    [avisar, datos],
-  );
-  const { cola, acomodar } = useAcomodo(datos.cola, () => void datos.recargar(), fallo);
-
   // ── Escrituras ──────────────────────────────────────────────────────────────
 
   /** Lo que se mandó y no se supo si quedó. */
   const dudas = useRef(new Set<string>());
-  /** Guarda sin afirmar lo que no se sabe: si se pierde la respuesta, primero mira si quedó. */
+  /**
+   * Guarda sin afirmar lo que no se sabe (si se pierde la respuesta, primero mira si quedó), en su turno,
+   * y vuelve a leer. Con `adelanto`, la cirugía ya se ve en su lugar. Llamarla FUERA de una transición: lo
+   * que se pinta adentro espera a que termine.
+   */
+  const leida = datos.lectura;
   const guardar = useCallback(
     <T extends object>(
       op: OpComprobable,
-      lanzar: () => Promise<ResultadoMs<T>>,
-      o: SoloRevisar & { pista?: PistaMs } = {},
+      lanzar: (version: (c: CirugiaMs) => number) => Promise<ResultadoMs<T>>,
+      o: SoloRevisar & { pista?: PistaMs; adelanto?: Adelanto | null } = {},
     ) =>
-      conComprobacion({
-        op,
-        lanzar,
-        antes: lectura,
-        pista: o.pista,
-        dudas: dudas.current,
-        soloRevisar: o.soloRevisar,
-        alRevisar: () => avisar({ titulo: REVISANDO, tono: "naranja", fijo: true }),
-      }),
-    [lectura, avisar],
+      enFila(o.soloRevisar ? null : (o.adelanto ?? null), (version) =>
+        conComprobacion({
+          op,
+          lanzar: () => lanzar(version),
+          antes: leida,
+          pista: o.pista,
+          dudas: dudas.current,
+          soloRevisar: o.soloRevisar,
+          alRevisar: () => avisar({ titulo: REVISANDO, tono: "naranja", fijo: true }),
+        }),
+      ),
+    [leida, enFila, avisar],
+  );
+  /** Cómo se pinta esa operación mientras se guarda; null si no mueve nada a la vista. */
+  const adelantoDe = useCallback(
+    (op: OpMs): Adelanto | null => {
+      if (!lectura) return null;
+      if (op.op === "mover") {
+        const c = cirugiaPorId(lectura, op.programacionId);
+        return c && adelantoDeMover(crypto.randomUUID(), c, op.lugar);
+      }
+      if (op.op !== "programar") return null;
+      const i = [...cola.piso, ...cola.externa, ...cola.suspendidas].find(
+        (x) => x.ref.id === op.ref.id,
+      );
+      return i
+        ? adelantoDeProgramar(crypto.randomUUID(), i, op.lugar, op.duracionMin, lectura.servicio.id)
+        : null;
+    },
+    [lectura, cola],
   );
 
   /** Corre una operación (también las de «Deshacer» y las de préstamos) y vuelve a leer. */
   const correr = useCallback(
     async (op: OpMs, o: SoloRevisar & { pista?: PistaMs } = {}): Promise<ResultadoMs<object>> => {
-      const clave = crypto.randomUUID();
-      const lanzar = (): Promise<ResultadoMs<object>> => {
+      const clave = op.op === "programar" ? claveDe(op) : crypto.randomUUID();
+      const lanzar = (version: (c: CirugiaMs) => number): Promise<ResultadoMs<object>> => {
+        // «Deshacer» va sin versión: la base mira si todavía se puede.
+        const conVersion = (id: string, vista?: number) => {
+          const c = vista === undefined || !lectura ? null : cirugiaPorId(lectura, id);
+          return c && vista !== undefined ? version({ ...c, version: vista }) : vista;
+        };
         switch (op.op) {
           case "desprogramar":
             return desprogramarMsAccion({
               programacionId: op.programacionId,
-              version: op.version,
+              version: conVersion(op.programacionId, op.version),
             }).catch(sinRespuesta);
           case "programar": {
             const d = {
@@ -404,7 +451,7 @@ export function MiServicioTelefono({
           case "mover":
             return moverMsAccion({
               programacionId: op.programacionId,
-              version: op.version,
+              version: conVersion(op.programacionId, op.version),
               lugar: op.lugar,
               festivoOk: op.festivoOk,
             }).catch(sinRespuesta);
@@ -420,7 +467,7 @@ export function MiServicioTelefono({
           case "duracion":
             return cambiarDuracionMsAccion({
               programacionId: op.programacionId,
-              version: op.version,
+              version: conVersion(op.programacionId, op.version),
               duracionMin: op.duracionMin,
             }).catch(sinRespuesta);
           case "recuperar":
@@ -435,11 +482,11 @@ export function MiServicioTelefono({
             }).catch(sinRespuesta);
         }
       };
-      const r = await guardar(op, lanzar, o);
-      await datos.recargar();
+      const r = await guardar(op, lanzar, { ...o, adelanto: adelantoDe(op) });
+      if (!seQueda(r)) soltarClave(clave);
       return r;
     },
-    [datos, cola, guardar],
+    [lectura, cola, guardar, adelantoDe, claveDe, soltarClave],
   );
 
   const deshacer = useCallback(
@@ -523,30 +570,46 @@ export function MiServicioTelefono({
       });
       return;
     }
-    const clave = o.clave ?? crypto.randomUUID();
+    const op = { op: "programar", ref: item.ref, lugar, duracionMin } as const;
+    const clave = o.clave ?? claveDe(op);
+    const guardado = guardar(
+      op,
+      () =>
+        item.cola === "suspendidas"
+          ? reprogramarMsAccion({
+              cirugiaId: item.ref.id,
+              lugar,
+              duracionMin,
+              festivoOk: o.festivoOk,
+              sinProtocolo: o.sinProtocolo,
+              clave,
+            }).catch(sinRespuesta)
+          : programarMsAccion({
+              ref: item.ref,
+              lugar,
+              duracionMin,
+              festivoOk: o.festivoOk,
+              sinProtocolo: o.sinProtocolo,
+              clave,
+            }).catch(sinRespuesta),
+      {
+        soloRevisar: o.soloRevisar,
+        adelanto: adelantoDeProgramar(
+          crypto.randomUUID(),
+          item,
+          lugar,
+          duracionMin,
+          lectura.servicio.id,
+        ),
+      },
+    );
+    if (!o.soloRevisar) {
+      setTomada(null);
+      setElegir(null);
+    }
     iniciar(async () => {
-      const r = await guardar(
-        { op: "programar", ref: item.ref, lugar, duracionMin },
-        () =>
-          item.cola === "suspendidas"
-            ? reprogramarMsAccion({
-                cirugiaId: item.ref.id,
-                lugar,
-                duracionMin,
-                festivoOk: o.festivoOk,
-                sinProtocolo: o.sinProtocolo,
-                clave,
-              }).catch(sinRespuesta)
-            : programarMsAccion({
-                ref: item.ref,
-                lugar,
-                duracionMin,
-                festivoOk: o.festivoOk,
-                sinProtocolo: o.sinProtocolo,
-                clave,
-              }).catch(sinRespuesta),
-        o,
-      );
+      const r = await guardado;
+      if (!seQueda(r)) soltarClave(clave);
       if (!r.ok) {
         if (r.codigo === "festivo")
           return setPregunta({
@@ -574,13 +637,12 @@ export function MiServicioTelefono({
             },
             seguir: () => programarItem(item, lugar, duracionMin, { ...o, clave: undefined }),
           });
-        return fallo(r, () =>
-          programarItem(item, lugar, duracionMin, { ...o, clave, soloRevisar: true }),
+        return fallo(
+          r,
+          () => programarItem(item, lugar, duracionMin, { ...o, clave, soloRevisar: true }),
+          true,
         );
       }
-      setTomada(null);
-      setElegir(null);
-      await datos.recargar();
       hecho(
         {
           tipo: "programar",
@@ -606,18 +668,23 @@ export function MiServicioTelefono({
       espacio: antes?.espacio ?? m.c.espacio ?? 1,
       completo: m.c.turnoCompleto,
     };
+    const guardado = guardar(
+      { op: "mover", programacionId: m.c.programacionId, lugar },
+      (version) =>
+        moverMsAccion({
+          programacionId: m.c.programacionId,
+          version: version(m.c),
+          lugar,
+          festivoOk: o.festivoOk,
+        }).catch(sinRespuesta),
+      {
+        soloRevisar: o.soloRevisar,
+        adelanto: adelantoDeMover(crypto.randomUUID(), m.c, lugar),
+      },
+    );
+    if (!o.soloRevisar) setMoviendo(null);
     iniciar(async () => {
-      const r = await guardar(
-        { op: "mover", programacionId: m.c.programacionId, lugar },
-        () =>
-          moverMsAccion({
-            programacionId: m.c.programacionId,
-            version: m.c.version,
-            lugar,
-            festivoOk: o.festivoOk,
-          }).catch(sinRespuesta),
-        o,
-      );
+      const r = await guardado;
       if (!r.ok) {
         if (r.codigo === "festivo")
           return setPregunta({
@@ -626,14 +693,10 @@ export function MiServicioTelefono({
             etiqueta: "Mover",
             hacer: () => moverA(m, lugar, { festivoOk: true }),
           });
-        // Con la versión vieja, repetir se volvería a rechazar: se toma de nuevo, ya leída.
-        if (r.codigo === "conflicto") setMoviendo(null);
         setErrorFicha(r.mensaje);
-        return fallo(r, () => moverA(m, lugar, { ...o, soloRevisar: true }));
+        return fallo(r, () => moverA(m, lugar, { ...o, soloRevisar: true }), true);
       }
-      setMoviendo(null);
       setErrorFicha(null);
-      await datos.recargar();
       hecho(
         { tipo: "mover", programacionId: m.c.programacionId, desde, hacia: lugar },
         lugar.salaId === desde.salaId && lugar.fecha === desde.fecha && lugar.turno === desde.turno
@@ -666,7 +729,6 @@ export function MiServicioTelefono({
         return fallo(r, () => ordenar(t, antes, orden, arrastrada, { soloRevisar: true }));
       }
       setErrorFicha(null);
-      await datos.recargar();
       hecho(
         {
           tipo: "ordenar",
@@ -697,8 +759,8 @@ export function MiServicioTelefono({
     iniciar(async () => {
       const r = await guardar(
         { op: "desprogramar", programacionId: c.programacionId },
-        () =>
-          desprogramarMsAccion({ programacionId: c.programacionId, version: c.version }).catch(
+        (version) =>
+          desprogramarMsAccion({ programacionId: c.programacionId, version: version(c) }).catch(
             sinRespuesta,
           ),
         o,
@@ -708,7 +770,6 @@ export function MiServicioTelefono({
         return fallo(r, () => quitarFecha(c, { soloRevisar: true }));
       }
       setFichaId(null);
-      await datos.recargar();
       hecho(
         lugar
           ? {
@@ -738,10 +799,10 @@ export function MiServicioTelefono({
     iniciar(async () => {
       const r = await guardar(
         { op: "duracion", programacionId: c.programacionId, duracionMin: min },
-        () =>
+        (version) =>
           cambiarDuracionMsAccion({
             programacionId: c.programacionId,
-            version: c.version,
+            version: version(c),
             duracionMin: min,
           }).catch(sinRespuesta),
         o,
@@ -753,7 +814,6 @@ export function MiServicioTelefono({
       }
       setAviso((a) => (a?.titulo === REVISANDO ? null : a));
       setErrorFicha(null);
-      await datos.recargar();
     });
   }
 
@@ -775,8 +835,7 @@ export function MiServicioTelefono({
   );
 
   function alTocarLibre(t: TurnoMs, espacio: number, extra: boolean) {
-    // Guardando algo, no se coloca otra encima; abrir «Elige la cirugía» sí se puede.
-    if (!lectura || (ocupado && (tomada || moviendo))) return;
+    if (!lectura) return;
     const k = claveDestino(t.salaId, t.fecha, t.turno, completoTomada ? 1 : espacio);
     const lugar: LugarMs = {
       salaId: t.salaId,
@@ -895,6 +954,8 @@ export function MiServicioTelefono({
       if (o.tipo === "chip" && d.programacionId === o.programacionId)
         return { ok: false, mensaje: "" };
       const t = o.tipo === "chip" ? turnoDeProgramacion(lectura, o.programacionId)?.turno : null;
+      if (t?.espacios.some((e) => e.cirugia?.guardando))
+        return { ok: false, mensaje: "Se está guardando" };
       if (o.tipo !== "chip" || !t || !d.clave.startsWith(`${t.salaId}|${t.fecha}|${t.turno}|`))
         return { ok: false, mensaje: "Ese espacio ya está ocupado" };
       return { ok: true, mensaje: "Reordenar aquí" };
@@ -920,15 +981,9 @@ export function MiServicioTelefono({
       ? { ok: true, mensaje: completo ? "Turno completo" : "Cabe aquí" }
       : { ok: false, mensaje: x.motivo };
   };
-  const enEspera = useRef<{ o: OrigenArrastreMs; d: DestinoArrastreMs } | null>(null);
   const alSoltar = (o: OrigenArrastreMs, d: DestinoArrastreMs) => {
     const x = levantar(o);
     if (!lectura || !x) return;
-    // Aún se guarda lo anterior: se coloca en cuanto termine, no se pierde.
-    if (ocupado) {
-      enEspera.current = { o, d };
-      return;
-    }
     if (d.tipo === "cola") {
       const ids = colaVisible(cola, d.cola, { ...filtro, rt: true, eg: true }).map((i) => i.ref.id);
       setFiltro((f) => ({ ...f, [d.cola]: "sugerido" }));
@@ -959,16 +1014,6 @@ export function MiServicioTelefono({
     const c = cirugiaPorId(lectura, o.programacionId) ?? enMano.current?.c;
     if (c) moverA({ c, completo: x.completo }, lugar);
   };
-  const alSoltarRef = useRef(alSoltar);
-  useEffect(() => {
-    alSoltarRef.current = alSoltar;
-  });
-  useEffect(() => {
-    const x = enEspera.current;
-    if (ocupado || !x) return;
-    enEspera.current = null;
-    alSoltarRef.current(x.o, x.d);
-  }, [ocupado]);
   const copia = useRef<HTMLDivElement>(null);
   const arrastre = useArrastreMs({
     habilitado: !!lectura?.puedeProgramar,
@@ -1029,6 +1074,7 @@ export function MiServicioTelefono({
     turnos: lectura ? mapa(lectura) : new Map(),
     puede: !!lectura?.puedeProgramar,
     ocupado,
+    guardando,
     destinos: destinosEnMano ?? destinos,
     destinosCompleto: null,
     arrastrando: arrastre.activo,
@@ -1190,7 +1236,7 @@ export function MiServicioTelefono({
       type="button"
       className="mt-ib"
       onClick={() => void deshacerUltimo()}
-      disabled={!pila.length || ocupado}
+      disabled={!pila.length || ocupado || guardando}
       aria-label="Deshacer el último cambio"
       data-pista="Deshacer el último cambio"
       data-ms-deshacer=""
@@ -1678,7 +1724,7 @@ export function MiServicioTelefono({
                     icono="deshacer"
                     etiqueta="Deshacer el último cambio"
                     onClick={() => void deshacerUltimo()}
-                    disabled={!pila.length || ocupado}
+                    disabled={!pila.length || ocupado || guardando}
                     data-ms-deshacer=""
                   />
                 ) : null}
@@ -1730,7 +1776,6 @@ export function MiServicioTelefono({
             }
             lectura={lectura}
             cola={cola}
-            ocupado={ocupado}
             alCerrar={() => setElegir(null)}
             alElegir={(i, completo) => {
               if (!elegir) return;

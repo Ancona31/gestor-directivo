@@ -66,6 +66,8 @@ export interface CirugiaMs extends CirugiaMesa {
   notas?: string | null;
   /** Su material (1284), leído de una vez para toda la semana. */
   materialPedido?: EstadoEnLista;
+  /** Pintada por adelantado (`adelanto.ts`): la base aún no confirma que quedó ahí. */
+  guardando?: boolean;
 }
 
 export interface TurnoMs extends Omit<TurnoMesa, "espacios"> {

@@ -23,6 +23,7 @@ export interface QuedoMs {
   inicio: string;
   fin: string;
   prestamoId?: string;
+  version?: number;
 }
 
 /** `si`: quedó · `no`: sigue sin estar · `no_se_sabe`: con esto no alcanza para afirmarlo. */
@@ -35,7 +36,9 @@ const si = (c?: CirugiaMs, mas?: Partial<QuedoMs>): Comprobacion => ({
   quedo: "si",
   datos: {
     ...NADA,
-    ...(c ? { programacionId: c.programacionId, inicio: c.inicio, fin: c.fin } : {}),
+    ...(c
+      ? { programacionId: c.programacionId, inicio: c.inicio, fin: c.fin, version: c.version }
+      : {}),
     ...mas,
   },
 });
