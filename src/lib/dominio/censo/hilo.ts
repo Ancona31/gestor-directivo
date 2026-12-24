@@ -14,7 +14,12 @@
  * pendiente como `hilo`, como la solicitud de 0401. Puro.
  */
 import { haceCuanto } from "./antiguedad";
-import { tiempoDe, type SolicitudPendiente, type TiempoPendiente } from "./ciclo";
+import {
+  faltaDelPrimerTiempo,
+  tiempoDe,
+  type SolicitudPendiente,
+  type TiempoPendiente,
+} from "./ciclo";
 import type { TipoPendiente } from "./tipos";
 
 /**
@@ -321,6 +326,48 @@ function agregar<T>(m: Map<string, T[]>, clave: string, v: T) {
   m.set(clave, lista);
 }
 
+/** Un nodo como lo devuelve la base; null si no tiene la forma esperada. */
+export function nodoDesdeBase(x: unknown): NodoHilo | null {
+  if (!x || typeof x !== "object") return null;
+  const n = x as Record<string, unknown>;
+  const madreTipo = de(n.madre_tipo, ["vpo", "vpa"] as const);
+  if (
+    typeof n.pendiente_id !== "string" ||
+    typeof n.estancia_id !== "string" ||
+    typeof n.tipo !== "string" ||
+    typeof n.madre_id !== "string" ||
+    !madreTipo
+  )
+    return null;
+  const p = n.pelota as Record<string, unknown> | null | undefined;
+  const pelota = p ? de(p.pelota, PELOTAS) : null;
+  return {
+    pendienteId: n.pendiente_id,
+    estanciaId: n.estancia_id,
+    tipo: n.tipo as TipoPendiente,
+    madre: n.madre === true,
+    madreId: n.madre_id,
+    madreTipo,
+    nivel: typeof n.nivel === "number" ? n.nivel : 0,
+    padreId: texto(n.padre_id),
+    fase: de(n.fase, FASES_HILO),
+    quien: texto(n.quien) ?? "",
+    dueno: texto(n.dueno),
+    pelota: pelota ? { pelota, quien: texto(p?.quien), desde: texto(p?.desde) } : null,
+    ultima: vuelta(n.ultima),
+    espera: esperas(n.espera),
+    vueltas: Array.isArray(n.vueltas)
+      ? n.vueltas.map(vuelta).filter((v): v is VueltaHilo => v !== null)
+      : [],
+    pedidoPor: texto(n.pedido_por),
+    valora: n.valora === true,
+    nacioEn: texto(n.nacio_en),
+    decision: decisionHilo(n.decision),
+    revaloracion: revaloracionPedida(n.revaloracion),
+    compartibles: compartibles(n.compartibles),
+  };
+}
+
 /** Lo que devuelve `app.hilos_de_valoracion()`; lo malformado se descarta. Nunca falla. */
 export function hilosDeValoracion(entrada: unknown): HilosDeValoracion {
   const nodos = new Map<string, NodoHilo>();
@@ -331,44 +378,8 @@ export function hilosDeValoracion(entrada: unknown): HilosDeValoracion {
     return { nodos, recomendaciones, decisionesRecientes, anteriores };
   const crudo = entrada as Record<string, unknown>;
   for (const x of Array.isArray(crudo.nodos) ? crudo.nodos : []) {
-    if (!x || typeof x !== "object") continue;
-    const n = x as Record<string, unknown>;
-    const madreTipo = de(n.madre_tipo, ["vpo", "vpa"] as const);
-    if (
-      typeof n.pendiente_id !== "string" ||
-      typeof n.estancia_id !== "string" ||
-      typeof n.tipo !== "string" ||
-      typeof n.madre_id !== "string" ||
-      !madreTipo
-    )
-      continue;
-    const p = n.pelota as Record<string, unknown> | null | undefined;
-    const pelota = p ? de(p.pelota, PELOTAS) : null;
-    nodos.set(n.pendiente_id, {
-      pendienteId: n.pendiente_id,
-      estanciaId: n.estancia_id,
-      tipo: n.tipo as TipoPendiente,
-      madre: n.madre === true,
-      madreId: n.madre_id,
-      madreTipo,
-      nivel: typeof n.nivel === "number" ? n.nivel : 0,
-      padreId: texto(n.padre_id),
-      fase: de(n.fase, FASES_HILO),
-      quien: texto(n.quien) ?? "",
-      dueno: texto(n.dueno),
-      pelota: pelota ? { pelota, quien: texto(p?.quien), desde: texto(p?.desde) } : null,
-      ultima: vuelta(n.ultima),
-      espera: esperas(n.espera),
-      vueltas: Array.isArray(n.vueltas)
-        ? n.vueltas.map(vuelta).filter((v): v is VueltaHilo => v !== null)
-        : [],
-      pedidoPor: texto(n.pedido_por),
-      valora: n.valora === true,
-      nacioEn: texto(n.nacio_en),
-      decision: decisionHilo(n.decision),
-      revaloracion: revaloracionPedida(n.revaloracion),
-      compartibles: compartibles(n.compartibles),
-    });
+    const n = nodoDesdeBase(x);
+    if (n) nodos.set(n.pendienteId, n);
   }
   for (const x of Array.isArray(crudo.recomendaciones) ? crudo.recomendaciones : []) {
     if (!x || typeof x !== "object") continue;
@@ -688,15 +699,16 @@ export function pasoDe(p: {
 }
 
 /**
- * La línea de abajo de un nodo con fase (madre o interconsulta que valora): el detalle y quién
- * tiene la pelota. null en lo que cuelga (se lee con su tiempo, como siempre).
+ * La línea de abajo de un nodo con fase (madre o interconsulta que valora): el detalle, «Falta pedir»
+ * si toca pedirla y quién tiene la pelota. null en lo que cuelga (se lee con su tiempo, como siempre).
  */
 export function lineaDelHilo(
   n: NodoHilo | null | undefined,
   ahora: string | Date = new Date(),
 ): string | null {
   if (!n || !n.fase || (!n.madre && n.tipo !== "interconsulta")) return null;
-  return [detalleHilo(n), textoPelota(n, ahora)].filter(Boolean).join(" · ") || null;
+  const porPedir = n.fase === "pedir" || n.fase === "revalorar" ? faltaDelPrimerTiempo(n) : null;
+  return [detalleHilo(n), porPedir, textoPelota(n, ahora)].filter(Boolean).join(" · ") || null;
 }
 
 /**

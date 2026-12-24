@@ -2,13 +2,13 @@
 
 import { useState, useTransition } from "react";
 import { clases, EnlaceTransicion, Icono } from "@/componentes/ui";
-import { textoBasePendiente } from "@/lib/dominio/censo";
 import {
   colaDe,
   corto,
   dondeEsta,
   estadoParaJefe,
   textoCerrado,
+  textoDe,
   type LecturaPrioritarios,
   type Prioritario,
 } from "@/lib/dominio/prioritarios";
@@ -69,7 +69,7 @@ export function MisPrioritarios({
                 }
               />
               <span className="min-w-0 truncate">
-                {textoBasePendiente(c)} · {dondeEsta(c)} ·{" "}
+                {textoDe(c)} · {dondeEsta(c)} ·{" "}
                 <span className="text-texto-secundario">{textoCerrado(c)}</span>
               </span>
             </p>
@@ -129,7 +129,7 @@ function RenglonJefe({
         className="flex min-w-0 flex-col"
       >
         <span className="truncate text-[0.875rem] font-semibold text-texto">
-          {textoBasePendiente(p)} · {dondeEsta(p)}
+          {textoDe(p)} · {dondeEsta(p)}
         </span>
         <span
           className={clases(

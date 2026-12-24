@@ -43,7 +43,7 @@ import {
   camaAjena,
   esDeProtocolo,
   estadoProgramar,
-  leyendasDeListo,
+  lineaProgramar,
   recomendacionesDeFila,
   noAptoVigente,
   queYDonde,
@@ -126,7 +126,8 @@ import { useVersionEnVivo } from "./EnVivo";
 import { lineaDelTiempo } from "./CicloPendiente";
 import { EditarRecomendaciones } from "./EditarRecomendaciones";
 import { Recomendaciones } from "@/componentes/censo/Recomendaciones";
-import { BloquePrioritarioFicha, MarcaPrioritario, textoDe } from "./Prioritarios";
+import { textoDe } from "@/lib/dominio/prioritarios";
+import { BloquePrioritarioFicha, MarcaPrioritario } from "./Prioritarios";
 import { HojaPrioritario, QuitarPrioridad, type ObjetivoPrioritario } from "./MarcarPrioritario";
 import type { Prioritario } from "@/lib/dominio/prioritarios";
 import { leyendaDeQuienPide, RenglonPara, usePedidoMedicoBase } from "./PedirPendiente";
@@ -2484,29 +2485,6 @@ function detallePendiente({
 /** ¿A «Programar cirugía» le falta algo (guardado o al leer)? */
 function programarLeFalta(p: PacienteDelCenso): boolean {
   return p.programar ? estadoProgramar(p.programar).condicion === "le_falta" : false;
-}
-
-/**
- * Bajo «Programar cirugía»: «Listo para programar · Espera material · 3 d» o «Completar protocolo
- * · Falta: VPA» (entrega 2: nadie confirma; se ve por qué está o no está listo).
- */
-function lineaProgramar(
-  programar: NonNullable<PacienteDelCenso["programar"]>,
-  ahora: Date,
-  avisos: readonly string[] = [],
-): string {
-  const { condicion, falta } = estadoProgramar(programar);
-  // Lo anormal avisa, no bloquea (Ángel, 6 dic): se dice con su número, también si le falta algo.
-  const conAvisos = avisos.length ? `Con avisos: ${avisos.join(", ")}` : null;
-  if (condicion === "le_falta")
-    return ["Completar protocolo", falta.length ? `Falta: ${falta.join(", ")}` : null, conAvisos]
-      .filter(Boolean)
-      .join(" · ");
-  return [
-    "Listo para programar",
-    ...leyendasDeListo(programar, ahora.toISOString()),
-    ...(conAvisos ? [conAvisos] : []),
-  ].join(" · ");
 }
 
 /**

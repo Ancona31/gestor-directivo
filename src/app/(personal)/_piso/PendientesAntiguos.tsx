@@ -8,7 +8,7 @@ import {
   haceCuanto,
   rutaFichaPendiente,
   pasoDe,
-  textoPendiente,
+  textoSinQuien,
   textoUmbral,
   type GrupoPendiente,
   type PendienteAntiguo,
@@ -43,7 +43,7 @@ export function RenglonAntiguo({
   /** Mosaico del tipo a la izquierda (vista completa). */
   conGrupo?: boolean;
 }) {
-  const texto = textoPendiente(p);
+  const texto = textoSinQuien(p);
   const lleva = duracionCorta(p.nacio_en, ahora);
   const hace = haceCuanto(p.nacio_en, ahora);
   const g = ICONO_GRUPO[p.grupo as GrupoPendiente] ?? ICONO_GRUPO.otros;

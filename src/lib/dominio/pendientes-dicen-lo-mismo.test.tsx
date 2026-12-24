@@ -1,23 +1,31 @@
 /**
  * Guarda (Ángel, 24 dic: la lista y la tarjeta, «que digan lo mismo»). Recorre TODOS los tipos de
  * pendiente (los de la base, src/tipos/bd.ts) y todas las fases de una valoración, y compara lo que
- * dice la tarjeta del paciente con la lista de pendientes, su PDF y «Imprimir solicitudes», cada uno
- * por su camino real (el censo armado; el jsonb de la lista más los hilos; la plantilla).
+ * dice la tarjeta del paciente con la lista de pendientes, su PDF, «Imprimir solicitudes», «Pendientes
+ * más antiguos», los prioritarios del jefe y «te asignó…», cada uno por su camino real (el censo armado;
+ * el jsonb de cada lectura con su intérprete; la plantilla).
  *
  * Un tipo o una fase nuevos sin su renglón en las tablas de abajo no compilan y rompen la prueba.
  */
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { armarCenso } from "@/lib/datos/censo/lectura";
+import { armarCenso, leerPendientesAntiguos } from "@/lib/datos/censo/lectura";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
-import { hilosDelCenso, leerPendientesDeHoy } from "@/lib/datos/pendientes-de-hoy";
+import {
+  leerPendientesDeHoy,
+  leerPendientesParaImprimir,
+  loDelCenso,
+} from "@/lib/datos/pendientes-de-hoy";
 import { PlantillaPendientesDeHoy } from "@/lib/pdf/plantillas/pendientes-de-hoy";
 import { Constants } from "@/tipos/bd";
 import {
   FASES_HILO,
   hilosDeValoracion,
   pasoDe,
+  lineaDelHilo,
+  lineaProgramar,
   solicitudesPorPendiente,
+  textoSinQuien,
   type CensoCrudo,
   type FaseHilo,
   type FilaCenso,
@@ -26,6 +34,8 @@ import {
 import { AHORA, filaPrueba, horasAntes } from "./censo/fixtura.test-util";
 import { accionDeRenglon } from "./pase/pase";
 import { pendienteParaModo } from "./pendientera/desde-censo";
+import { misAsignadosDesdeBase, queEs } from "./asignados";
+import { leerPrioritarios, textoDe } from "./prioritarios";
 import { armarPendientesDeHoy, textoPedido, tiempoDelPedido } from "./pendientes-de-hoy";
 
 // ── Las tablas que hay que ampliar con cada tipo o fase nuevos ────────────────────
@@ -73,7 +83,7 @@ const FASES: Record<FaseHilo, { texto: string; paso: "pedir" | "recabar" | null;
     pedir: {
       texto: "Pedir valoración preoperatoria a Medicina interna",
       paso: "pedir",
-      debajo: /^Falta la solicitud$/,
+      debajo: /^Falta pedir · En espera de: Electrolitos · desde /,
     },
     revisar: {
       texto: "Revisar si ya revaloró Medicina interna (VPO)",
@@ -88,7 +98,7 @@ const FASES: Record<FaseHilo, { texto: string; paso: "pedir" | "recabar" | null;
     revalorar: {
       texto: "Solicitar revaloración a Medicina interna (VPO)",
       paso: "pedir",
-      debajo: /^Con todo lo pedido · a la espera de revaloración · falta la solicitud$/,
+      debajo: /^Con todo lo pedido · a la espera de revaloración · Falta pedir · En espera/,
     },
     jefatura: {
       texto: "VPO: no es candidato a cirugía · decisión de jefatura",
@@ -120,7 +130,7 @@ const SOLICITUD = {
   por: { id: "r1", nombre: "Luis Felipe Tun Cauich", tipo: "residente", grado: "R2" },
 };
 
-async function leer(casos: Caso[]) {
+async function leer(casos: Caso[], fila: Partial<FilaCenso> = {}) {
   const crudo = {
     fecha_bitacora: "2026-11-29",
     desde: horasAntes(5),
@@ -131,6 +141,7 @@ async function leer(casos: Caso[]) {
     contadores_base: { ingresos: 0, egresos: 0, cirugias_realizadas: 0 },
     pacientes: [
       filaPrueba({
+        ...fila,
         pendientes: casos.map((c) => ({
           id: c.id,
           tipo: c.tipo,
@@ -146,20 +157,19 @@ async function leer(casos: Caso[]) {
     cirugias_dia_previo: [],
   } as unknown as CensoCrudo;
   const hilos = { nodos: casos.flatMap((c) => (c.nodo ? [c.nodo] : [])) };
+  const vigentes = casos.flatMap((c) =>
+    c.solicitud === "vigente" ? [{ ...SOLICITUD, pendiente_id: c.id }] : [],
+  );
   const censo = armarCenso(
     crudo,
     AHORA,
     new Map(),
     new Map(),
     // Como app.solicitudes_de_pendientes (0464): solo la que espera respuesta.
-    solicitudesPorPendiente(
-      casos.flatMap((c) =>
-        c.solicitud === "vigente" ? [{ ...SOLICITUD, pendiente_id: c.id }] : [],
-      ),
-    ),
+    solicitudesPorPendiente(vigentes),
     hilosDeValoracion(hilos),
   );
-  // Como app.pendientes_del_servicio (1302).
+  // Como app.pendientes_del_servicio (1303).
   const lista = {
     fecha: "2026-11-29",
     generado_en: AHORA.toISOString(),
@@ -181,23 +191,50 @@ async function leer(casos: Caso[]) {
       solicitud_contestada: c.solicitud === "contestada",
     })),
   };
+  // Como app.pendientes_antiguos, app.prioritarios y app.mis_asignados (1303).
+  const sueltos = casos.map((c) => ({
+    id: `x-${c.id}`,
+    pendiente_id: c.id,
+    estancia_id: "e-1",
+    tipo: c.tipo,
+    descripcion: c.descripcion,
+    datos: c.datos,
+    paciente: "Paciente Prueba 01",
+    marcada_en: horasAntes(4),
+    asignada_en: horasAntes(4),
+    por: { id: "j", nombre: "Dra. Jefa Prueba", jefe: true },
+    solicitud: c.solicitud === "vigente" ? SOLICITUD : null,
+    hilo: c.nodo ?? null,
+  }));
+  const antiguos = {
+    generado_en: AHORA.toISOString(),
+    pendientes: sueltos.map(({ solicitud: _s, hilo: _h, ...x }) => x),
+  };
   const cliente = (falla = false) =>
     ({
       schema: () => ({
         rpc: async (nombre: string) =>
-          nombre === "pendientes_del_servicio"
-            ? { data: lista, error: null }
-            : falla
-              ? { data: null, error: { code: "57014", message: "tardó demasiado" } }
-              : { data: hilos, error: null },
+          nombre === "hilos_de_valoracion" && falla
+            ? { data: null, error: { code: "57014", message: "tardó demasiado" } }
+            : {
+                data:
+                  {
+                    pendientes_del_servicio: lista,
+                    hilos_de_valoracion: hilos,
+                    censo_del_dia: crudo,
+                    solicitudes_de_pendientes: vigentes,
+                    pendientes_antiguos: antiguos,
+                  }[nombre] ?? [],
+                error: null,
+              },
       }),
     }) as unknown as ClienteSupabase;
   // La pantalla usa los hilos del censo; el papel los lee. Las dos dan lo mismo.
   const pantalla = await leerPendientesDeHoy(
     cliente(true),
-    Promise.resolve(hilosDelCenso(censo.pacientes)),
+    Promise.resolve(loDelCenso(censo.pacientes)),
   );
-  const papel = await leerPendientesDeHoy(cliente());
+  const papel = await leerPendientesParaImprimir(cliente(), AHORA);
   expect(papel).toEqual(pantalla);
   const pdf = renderToStaticMarkup(
     <PlantillaPendientesDeHoy
@@ -212,15 +249,27 @@ async function leer(casos: Caso[]) {
       }}
     />,
   );
-  return { censo, papel, pdf, cliente };
+  return {
+    censo,
+    papel,
+    pdf,
+    cliente,
+    otras: {
+      antiguos: (await leerPendientesAntiguos(cliente(), { conHilos: true })).pendientes.map(
+        textoSinQuien,
+      ),
+      prioritarios: leerPrioritarios({ activos: sueltos }).activos.map(textoDe),
+      asignados: misAsignadosDesdeBase(sueltos).map(queEs),
+    },
+  };
 }
 
 const escapar = (t: string) =>
   t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 /** Cada pendiente dice lo mismo en la tarjeta, en la lista y en el papel, y toca lo mismo. */
-async function dicenLoMismo(casos: Caso[]) {
-  const l = await leer(casos);
+async function dicenLoMismo(casos: Caso[], fila: Partial<FilaCenso> = {}) {
+  const l = await leer(casos, fila);
   const p = l.censo.pacientes[0];
   const abiertos = l.papel.pedidos.filter((x) => x.estado === "abierto");
   expect(abiertos.map((x) => x.id)).toEqual(p.pendientes.map((x) => x.id));
@@ -231,7 +280,17 @@ async function dicenLoMismo(casos: Caso[]) {
     const debajo = tiempoDelPedido(q, l.papel.zona, l.papel.generadoEn);
     expect(textoPedido(q), x.id).toBe(tarjeta);
     expect(pasoDe(q), x.id).toBe(paso);
-    expect(debajo?.paso === "espera" ? null : (debajo?.paso ?? null), x.id).toBe(paso);
+    if (x.tipo !== "programar_cirugia")
+      expect(debajo?.paso === "espera" ? null : (debajo?.paso ?? null), x.id).toBe(paso);
+    // Las demás listas, con el mismo texto.
+    for (const [donde, textos] of Object.entries(l.otras))
+      expect(textos[i], `${donde} · ${x.id}`).toBe(tarjeta);
+    // Lo no pedido dice «Falta pedir» en los dos lados.
+    if (paso === "pedir") {
+      const falta = x.tipo === "material_osteosintesis" ? "Falta elegir" : "Falta pedir";
+      expect(debajo?.texto, x.id).toContain(falta);
+      if (x.hilo?.fase) expect(lineaDelHilo(x.hilo, AHORA), x.id).toBe(debajo?.texto);
+    }
     expect(l.pdf, x.id).toContain(`>${escapar(tarjeta)}</TEXT>`);
     if (debajo) expect(l.pdf, x.id).toContain(`>${escapar(debajo.texto)}</TEXT>`);
     // «Uno por uno» recibe el mismo paso.
@@ -358,7 +417,7 @@ describe("la tarjeta, la lista y su PDF dicen lo mismo", () => {
       expect(pasoDe(vpo)).toBe(espera.paso);
       expect(tiempoDelPedido(vpo, papel.zona, papel.generadoEn)?.texto).toMatch(espera.debajo);
       // Contestada y en espera, nunca «falta recabar».
-      if (espera.paso === null) expect(pdf).not.toMatch(/falta recabar|falta la solicitud/i);
+      if (espera.paso === null) expect(pdf).not.toMatch(/falta recabar|falta pedir/i);
     },
   );
 
@@ -385,6 +444,33 @@ describe("la tarjeta, la lista y su PDF dicen lo mismo", () => {
     expect(textoPedido(papel.pedidos[0])).toBe("Laboratorio especial: Electrolitos · Para la VPO");
   });
 
+  it.each([
+    ["listo", { condicion: "listo", motivos: [] }, /^Listo para programar/],
+    [
+      "le falta y lo detiene algo",
+      {
+        condicion: "le_falta",
+        motivos: ["VPA"],
+        detenciones: [{ id: "d", motivo: "piel_infeccion", texto: "flictenas", bloquea: true }],
+      },
+      /^Completar protocolo · Falta: VPA, Piel o infección en el sitio: flictenas/,
+    ],
+  ])(
+    "«Programar cirugía» (%s): la lista y el papel dicen qué falta, como la tarjeta",
+    async (_n, programar, dice) => {
+      const { censo, papel, pdf } = await dicenLoMismo(
+        [{ id: "pr", tipo: "programar_cirugia", descripcion: null, datos: {}, solicitud: null }],
+        { programar } as unknown as Partial<FilaCenso>,
+      );
+      const p = censo.pacientes[0];
+      const debajo = tiempoDelPedido(papel.pedidos[0], papel.zona, papel.generadoEn);
+      expect(debajo?.paso).toBe("programar");
+      expect(debajo?.texto).toBe(lineaProgramar(p.programar!, AHORA, p.avisosProtocolo));
+      expect(debajo?.texto).toMatch(dice);
+      expect(pdf).toContain(debajo!.texto);
+    },
+  );
+
   it("lo cerrado conserva su nombre: ni tiempo ni fase", () => {
     const p = {
       tipo: "curacion" as const,
@@ -399,7 +485,7 @@ describe("la tarjeta, la lista y su PDF dicen lo mismo", () => {
 
   it("si no se pueden leer los hilos, el papel no sale (diría algo que no es)", async () => {
     const { cliente } = await leer([]);
-    await expect(leerPendientesDeHoy(cliente(true))).rejects.toThrow();
+    await expect(leerPendientesParaImprimir(cliente(true), AHORA)).rejects.toThrow();
     await expect(leerPendientesDeHoy(cliente(true), Promise.resolve(null))).rejects.toThrow();
   });
 });

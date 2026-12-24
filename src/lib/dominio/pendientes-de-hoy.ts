@@ -13,11 +13,12 @@
 import { FRECUENCIAS, type FrecuenciaSerie } from "./pendientes-recurrentes";
 import { esperaQueLlegue } from "@/lib/dominio/censo/material";
 import {
-  detalleHilo,
   enEsperaDelHilo,
   ETIQUETA_DECISION,
+  faltaDelPrimerTiempo,
   detalleSolicitud,
   lineaDelHilo,
+  lineaProgramar,
   nombreCorto,
   pasoDe,
   textoSinQuien,
@@ -26,6 +27,7 @@ import {
   type LugarEspera,
   type NodoHilo,
   type OrigenPendiente,
+  type ProgramarCirugia,
   type SolicitudPendiente,
   type TiempoPendiente,
   type TipoPendiente,
@@ -61,7 +63,7 @@ export interface PedidoDeHoy {
   reabierto: boolean;
   /**
    * Primer tiempo cumplido de un pendiente de solicitud (impresa o entregada). En lo abierto, solo la
-   * que espera respuesta, como en la tarjeta: la ya contestada (un «no apto») es historia (1302).
+   * que espera respuesta, como en la tarjeta: la ya contestada (un «no apto») es historia (1303).
    */
   solicitud: SolicitudPendiente | null;
   /** Día de guardia en que se pidió, como lo calculó la base (AAAA-MM-DD). */
@@ -78,10 +80,18 @@ export interface PedidoDeHoy {
   asignadoA?: PersonaDeHoy | null;
   /** La guardia que lo dejó (0973): su día y, si hay guardias configuradas, su nombre. */
   guardia?: GuardiaDeHoy | null;
-  /** Lo propio del pendiente (1302: completo): su nombre si se escribió, sus paquetes, su servicio… */
+  /** Lo propio del pendiente (1303: completo): su nombre si se escribió, sus paquetes, su servicio… */
   datos?: Record<string, unknown> | null;
-  /** Su lugar en una valoración viva (0462), el mismo de la tarjeta; lo junta `conHilos`. */
+  /** Su lugar en una valoración viva (0462), el mismo de la tarjeta; lo junta `conLoDelCenso`. */
   hilo?: NodoHilo | null;
+  /** «Programar cirugía»: si está listo o qué falta, con sus avisos; del censo, como la tarjeta. */
+  programar?: { estado: ProgramarCirugia; avisos: readonly string[] } | null;
+}
+
+/** Lo que la lista toma del censo para decir lo mismo que la tarjeta, por pendiente. */
+export interface LoDelCenso {
+  hilos: ReadonlyMap<string, NodoHilo>;
+  programar: ReadonlyMap<string, NonNullable<PedidoDeHoy["programar"]>>;
 }
 
 export interface GuardiaDeHoy {
@@ -247,17 +257,21 @@ export function leerPendientesDeHoy(crudo: unknown): LecturaPendientesDeHoy {
   };
 }
 
-/** Junta a cada pendiente abierto su lugar en el hilo de una valoración (`app.hilos_de_valoracion`). */
-export function conHilos(
+/** Junta a cada pendiente abierto su hilo y, a «Programar cirugía», qué le falta. */
+export function conLoDelCenso(
   l: LecturaPendientesDeHoy,
-  hilos: ReadonlyMap<string, NodoHilo>,
+  { hilos, programar }: LoDelCenso,
 ): LecturaPendientesDeHoy {
-  if (!hilos.size) return l;
+  if (!hilos.size && !programar.size) return l;
   return {
     ...l,
     pedidos: l.pedidos.map((p) => {
-      const hilo = p.estado === "abierto" ? hilos.get(p.id) : undefined;
-      return hilo ? { ...p, hilo } : p;
+      if (p.estado !== "abierto") return p;
+      const hilo = hilos.get(p.id);
+      const cirugia = programar.get(p.id);
+      return hilo || cirugia
+        ? { ...p, ...(hilo ? { hilo } : {}), ...(cirugia ? { programar: cirugia } : {}) }
+        : p;
     }),
   };
 }
@@ -340,26 +354,29 @@ export function textoPedido(
 }
 
 /**
- * En qué va un pendiente abierto, debajo de su texto: por pedir, por recabar o en espera (la
- * valoración que aguarda lo que le pidieron o una decisión: qué dijo el valorador y quién lo tiene,
- * como en la tarjeta). null si no es de solicitud o ya se cerró. `ahora`: la hora de la lectura.
+ * En qué va un pendiente abierto, debajo de su texto y como en la tarjeta: por pedir, por recabar, en
+ * espera (la valoración que aguarda lo que le pidieron o una decisión: qué dijo el valorador y quién lo
+ * tiene) o, en «Programar cirugía», si está listo o qué falta. null si no hay nada que decir o ya se
+ * cerró. `ahora`: la hora de la lectura.
  */
 export function tiempoDelPedido(
   p: Pick<PedidoDeHoy, "tipo" | "estado" | "solicitud"> &
-    Partial<Pick<PedidoDeHoy, "pedidoEn" | "hilo">>,
+    Partial<Pick<PedidoDeHoy, "pedidoEn" | "hilo" | "programar">>,
   zona: string | null | undefined,
-  ahora?: string | Date,
-): { paso: TiempoPendiente | "espera"; texto: string } | null {
+  ahora: string | Date = new Date(),
+): { paso: TiempoPendiente | "espera" | "programar"; texto: string } | null {
   if (p.estado !== "abierto") return null;
+  if (p.programar)
+    return {
+      paso: "programar",
+      texto: lineaProgramar(p.programar.estado, ahora, p.programar.avisos),
+    };
   if (enEsperaDelHilo(p.hilo))
     return { paso: "espera", texto: lineaDelHilo(p.hilo, ahora) ?? "En espera" };
   const paso = pasoDe(p);
   if (!paso) return null;
-  if (paso === "pedir") {
-    const falta = p.tipo === "material_osteosintesis" ? "Falta elegir" : "Falta la solicitud";
-    const detalle = p.hilo?.fase ? detalleHilo(p.hilo) : null;
-    return { paso, texto: detalle ? `${detalle} · ${falta.toLowerCase()}` : falta };
-  }
+  if (paso === "pedir")
+    return { paso, texto: lineaDelHilo(p.hilo, ahora) ?? faltaDelPrimerTiempo(p) };
   // «¿Ya se tomaron?» de antes de 0401: ya se pidió, sin solicitud registrada.
   if (!p.solicitud)
     return {

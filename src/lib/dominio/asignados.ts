@@ -12,9 +12,15 @@
  *
  * Puro.
  */
-import { abreviaturaEspera, nombreCorto, textoBasePendiente } from "./censo";
+import {
+  abreviaturaEspera,
+  nodoDesdeBase,
+  nombreCorto,
+  solicitudDesdeBase,
+  textoSinQuien,
+} from "./censo";
 import { partesNombre } from "./censo/medicos";
-import type { EsperaCama, TipoPendiente } from "./censo";
+import type { EsperaCama, NodoHilo, SolicitudPendiente, TipoPendiente } from "./censo";
 
 export interface AsignadoAMi {
   pendienteId: string;
@@ -33,6 +39,9 @@ export interface AsignadoAMi {
   prioritario: boolean;
   /** Cuándo vio el residente el aviso (0602); null si todavía no. */
   vistaEn: string | null;
+  /** En qué va (1303): su solicitud vigente y su lugar en una valoración viva. */
+  solicitud?: SolicitudPendiente | null;
+  hilo?: NodoHilo | null;
 }
 
 const texto = (v: unknown): string | null => (typeof v === "string" && v ? v : null);
@@ -73,14 +82,18 @@ export function misAsignadosDesdeBase(entrada: unknown): AsignadoAMi[] {
       por: { id: porId, nombre: porNombre, jefe: por.jefe === true },
       prioritario: f.prioritario === true,
       vistaEn: texto(f.vista_en),
+      solicitud: solicitudDesdeBase(f.solicitud),
+      hilo: nodoDesdeBase(f.hilo),
     });
   }
   return salida;
 }
 
-/** Qué es: «Llamar a la familia», «Transfundir». */
-export function queEs(a: Pick<AsignadoAMi, "tipo" | "descripcion" | "datos">): string {
-  return textoBasePendiente(a);
+/** Qué es, con el texto de la tarjeta: «Llamar a la familia», «Recabar laboratorios». */
+export function queEs(
+  a: Pick<AsignadoAMi, "tipo" | "descripcion" | "datos" | "solicitud" | "hilo">,
+): string {
+  return textoSinQuien(a);
 }
 
 /** Dónde: «305», «URG», «Sin cama». */

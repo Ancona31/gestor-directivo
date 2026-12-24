@@ -6,45 +6,72 @@
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { errorCenso } from "@/lib/datos/censo/errores";
-import { hilosDeValoracion, type NodoHilo } from "@/lib/dominio/censo/hilo";
+import { leerCensoDelDia, type PacienteDelCenso } from "@/lib/datos/censo/lectura";
+import { hilosDeValoracion, type HilosDeValoracion } from "@/lib/dominio/censo/hilo";
 import {
-  conHilos,
+  conLoDelCenso,
   leerPendientesDeHoy as interpretar,
   type LecturaPendientesDeHoy,
+  type LoDelCenso,
 } from "@/lib/dominio/pendientes-de-hoy";
+import { SIN_PRIORITARIOS } from "@/lib/dominio/prioritarios";
 
-type Hilos = ReadonlyMap<string, NodoHilo>;
-
-/** Los hilos que ya trae el censo, por pendiente: se reutilizan en lugar de volver a leerlos. */
-export function hilosDelCenso(
-  pacientes: readonly { pendientes: readonly { id: string; hilo?: NodoHilo | null }[] }[],
-): Hilos {
-  return new Map(
-    pacientes.flatMap((p) =>
-      p.pendientes.flatMap((x) => (x.hilo ? [[x.id, x.hilo] as const] : [])),
+/**
+ * Lo que ya trae el censo de cada pendiente (su hilo; en «Programar cirugía», qué le falta): se
+ * reutiliza en lugar de volver a leerlo, y así la lista y la tarjeta salen de lo mismo.
+ */
+export function loDelCenso(
+  pacientes: readonly Pick<PacienteDelCenso, "pendientes" | "programar" | "avisosProtocolo">[],
+): LoDelCenso {
+  const abiertos = pacientes.flatMap((p) => p.pendientes.map((x) => ({ p, x })));
+  return {
+    hilos: new Map(abiertos.flatMap(({ x }) => (x.hilo ? [[x.id, x.hilo] as const] : []))),
+    programar: new Map(
+      abiertos.flatMap(({ p, x }) =>
+        x.tipo === "programar_cirugia" && p.programar
+          ? [[x.id, { estado: p.programar, avisos: p.avisosProtocolo }] as const]
+          : [],
+      ),
     ),
-  );
+  };
 }
 
-/** Sin censo a la mano (el papel). Si falla, falla la lista: sin el hilo diría algo que no es. */
-async function leerHilosDeLaLista(cliente: ClienteSupabase): Promise<Hilos> {
+/** Los hilos sin red: si fallan, falla la lista (sin ellos diría algo que no es). */
+async function leerHilosOFallar(cliente: ClienteSupabase): Promise<HilosDeValoracion> {
   const { data, error } = await cliente.schema("app").rpc("hilos_de_valoracion");
   if (error) throw errorCenso(error);
-  return hilosDeValoracion(data).nodos;
+  return hilosDeValoracion(data);
 }
 
 /**
- * La lista con el hilo de cada valoración viva (en qué fase va), en paralelo. `delCenso`: los hilos
- * del censo de la misma petición; null o sin él, se leen aquí.
+ * La lista con lo del censo de la misma petición. Si el censo no se pudo leer (null), los hilos se
+ * leen aquí y «Programar cirugía» va sin su detalle.
  */
 export async function leerPendientesDeHoy(
   cliente: ClienteSupabase,
-  delCenso?: Promise<Hilos | null>,
+  delCenso: Promise<LoDelCenso | null>,
 ): Promise<LecturaPendientesDeHoy> {
-  const [{ data, error }, hilos] = await Promise.all([
+  const [{ data, error }, censo] = await Promise.all([
     cliente.schema("app").rpc("pendientes_del_servicio"),
-    delCenso ? delCenso.then((h) => h ?? leerHilosDeLaLista(cliente)) : leerHilosDeLaLista(cliente),
+    delCenso.then(
+      async (c) => c ?? { hilos: (await leerHilosOFallar(cliente)).nodos, programar: new Map() },
+    ),
   ]);
   if (error) throw errorCenso(error);
-  return conHilos(interpretar(data), hilos);
+  return conLoDelCenso(interpretar(data), censo);
+}
+
+/** Para el papel: la misma lista, con su propio censo. Si algo no se puede leer, no sale. */
+export function leerPendientesParaImprimir(
+  cliente: ClienteSupabase,
+  ahora = new Date(),
+): Promise<LecturaPendientesDeHoy> {
+  const censo = leerCensoDelDia(cliente, ahora, {
+    prioritarios: Promise.resolve(SIN_PRIORITARIOS),
+    hilos: leerHilosOFallar(cliente),
+  });
+  return leerPendientesDeHoy(
+    cliente,
+    censo.then((c) => loDelCenso(c.pacientes)),
+  );
 }

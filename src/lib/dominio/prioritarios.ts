@@ -11,8 +11,9 @@
  */
 import { nombreCorto } from "./censo/solicitud";
 import type { TipoPendiente } from "./censo/tipos";
-import type { SolicitudPendiente } from "./censo/ciclo";
-import type { NodoHilo } from "./censo/hilo";
+import { solicitudDesdeBase, type SolicitudPendiente } from "./censo/ciclo";
+import { textoSinQuien } from "./censo/etiquetas";
+import { nodoDesdeBase, type NodoHilo } from "./censo/hilo";
 
 export interface PersonaBreve {
   id: string;
@@ -68,13 +69,17 @@ export interface Prioritario {
   soyResidente?: boolean;
   /** Solo en la lectura del jefe. */
   vistos?: { n: number; total: number; sinVer: string[]; primeraToma: string | null };
-  /**
-   * Primer tiempo cumplido de su pendiente (0401), si es una solicitud: lo junta quien tiene el
-   * censo a la mano, para que el texto se lea según su tiempo.
-   */
+  /** Primer tiempo cumplido de su pendiente (0401), si es una solicitud (1303: viene en la lectura). */
   solicitud?: SolicitudPendiente | null;
-  /** Su lugar en una valoración viva (0462), también del censo. */
+  /** Su lugar en una valoración viva (0462; 1303). */
   hilo?: NodoHilo | null;
+}
+
+/** Qué es, con el texto de la tarjeta según su tiempo y su fase (sin quién lo pidió). */
+export function textoDe(
+  p: Pick<Prioritario, "tipo" | "descripcion" | "datos" | "solicitud" | "hilo">,
+): string {
+  return textoSinQuien(p);
 }
 
 export interface AvisoPrioritario {
@@ -199,6 +204,8 @@ function prioritario(x: unknown): Prioritario | null {
         }
       : null,
     puedoActuar: o.puedo_actuar === true,
+    solicitud: solicitudDesdeBase(o.solicitud),
+    hilo: nodoDesdeBase(o.hilo),
     vistos: vistos
       ? {
           n: num(vistos.n),

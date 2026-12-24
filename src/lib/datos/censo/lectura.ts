@@ -234,6 +234,8 @@ export async function leerCensoDelDia(
     sinParaMi?: boolean;
     /** Los prioritarios ya leídos en la misma petición (si no, se leen aquí, en paralelo). */
     prioritarios?: Promise<LecturaPrioritarios>;
+    /** Los hilos, si quien llama no acepta que falten (`leerHilos` se calla el error). */
+    hilos?: Promise<HilosDeValoracion>;
   } = {},
 ): Promise<CensoDelDia> {
   const crudoP = leerCensoCrudo(cliente);
@@ -257,7 +259,7 @@ export async function leerCensoDelDia(
     leerAsignaciones(cliente),
     opciones.prioritarios ?? leerPrioritarios(cliente),
     leerSolicitudes(cliente),
-    leerHilos(cliente),
+    opciones.hilos ?? leerHilos(cliente),
     leerAltasIniciadas(cliente),
     quirofanoP,
     leerDemoras(cliente),

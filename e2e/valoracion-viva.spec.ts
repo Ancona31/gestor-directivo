@@ -11,7 +11,7 @@ import { camasDelCatalogo, pacienteEn } from "./apoyo/salidas";
  * pierde y la valoración cambia de dueño. Los tres recorridos con datos ficticios:
  *  A. Interna: no apto por glucosa → pidió laboratorio e indicaciones → vuelve sola a «Solicitar
  *     revaloración», con la 4-30-200 ya redactada; se vuelve a pedir y la lista de pendientes y su
- *     PDF abren. En cada paso la lista dice lo mismo que la tarjeta (1302) y «Imprimir solicitudes»
+ *     PDF abren. En cada paso la lista dice lo mismo que la tarjeta (1303) y «Imprimir solicitudes»
  *     la ofrece solo cuando toca pedirla.
  *  B. Interna pasa la VPO a Cardiología; Cardiología pide ecocardiograma (4-30-200 a
  *     Electrodiagnóstico) y enzimas cardiacas.
@@ -70,7 +70,7 @@ async function tocarPendiente(page: Page, estanciaId: string, pendienteId: strin
 }
 
 /**
- * La lista de pendientes: el renglón de la valoración dice lo mismo que su tarjeta (1302) y
+ * La lista de pendientes: el renglón de la valoración dice lo mismo que su tarjeta (1303) y
  * «Imprimir solicitudes» la ofrece (o no).
  */
 async function enLaLista(
@@ -215,7 +215,7 @@ for (const [ancho, alto] of [
       await enLaLista(page, vpoA, {
         paciente: "Paciente Prueba Glucosa",
         dice: ["VPO en espera de:", "Glucosa central", "No apto: Glucosa descontrolada", "Ver"],
-        noDice: ["falta recabar", "Falta la solicitud"],
+        noDice: ["falta recabar", "Falta pedir"],
         seImprime: null,
       });
     // Se cumple lo pedido: vuelve sola, con la 4-30-200 redactada.
@@ -242,7 +242,7 @@ for (const [ancho, alto] of [
         paciente: "Paciente Prueba Glucosa",
         dice: [
           "Solicitar revaloración a Medicina interna (VPO)",
-          "Con todo lo pedido · a la espera de revaloración · falta la solicitud",
+          "Con todo lo pedido · a la espera de revaloración · Falta pedir",
         ],
         noDice: ["falta recabar", "en espera de:"],
         seImprime: "Solicitar revaloración a Medicina interna (VPO)",

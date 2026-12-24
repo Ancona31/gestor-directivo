@@ -55,7 +55,7 @@ import {
   esPendienteDeDiagnostico,
   rutaProgramar,
   textoPendiente,
-  textoBasePendiente,
+  textoSinQuien,
   valoracionesAtoradas,
   tiempoDe,
   pasoDe,
@@ -433,17 +433,6 @@ function Contenido({
     descripcion: string | null;
   }) => textoPendiente({ ...x, ...leyendas.get(x.pendiente_id) });
   const borrador = useBorradorAMedias(miId);
-  // Cada prioritario con el tiempo de su pendiente (0401): la franja lo lee según su tiempo.
-  const prioritariosConCiclo = useMemo(
-    () => ({
-      ...prioritarios,
-      activos: prioritarios.activos.map((x) => {
-        const l = leyendas.get(x.pendienteId);
-        return l?.solicitud || l?.hilo ? { ...x, solicitud: l.solicitud, hilo: l.hilo } : x;
-      }),
-    }),
-    [prioritarios, leyendas],
-  );
   const marcaPrioritaria = useMemo(() => prioritariosPorPendiente(prioritarios), [prioritarios]);
 
   // Pendientes por tipo: los tipos en cero no se muestran (respuesta del 2 dic, mañana).
@@ -549,12 +538,12 @@ function Contenido({
               tipo: x.tipo,
               cama: p.cama,
               nombre: p.paciente.nombre,
-              texto: textoBasePendiente(x),
+              texto: textoSinQuien(x),
               desde: desdeDelTiempo(x),
             })),
         )
         .sort((a, b) => Date.parse(a.desde) - Date.parse(b.desde)),
-      prioritariosSinTomar: prioritariosConCiclo.activos
+      prioritariosSinTomar: prioritarios.activos
         .filter((x) => !x.loTiene && !x.noSePudo)
         .map((x) => ({
           estanciaId: x.estanciaId,
@@ -562,12 +551,12 @@ function Contenido({
           tipo: x.tipo,
           cama: x.cama,
           nombre: x.paciente,
-          texto: textoBasePendiente(x),
+          texto: textoSinQuien(x),
         })),
       // Valoraciones (entregas 5 y 6): decisiones de cirugía, segunda no apta, pelota nuestra > 12 h.
       valoraciones: valoracionesAtoradas(censo.pacientes, ahoraLectura),
     };
-  }, [rol, hoy.generado_en, censo.pacientes, prioritariosConCiclo]);
+  }, [rol, hoy.generado_en, censo.pacientes, prioritarios]);
   const e = guardiaHoy?.entrega ?? null;
   const papel = miPapelEnLaEntrega(guardiaHoy, miId);
   // «Cómo va la guardia» se reinicia con la ENTREGA (Ángel, 4 y 5 dic; 0581, 0592): mientras se
@@ -589,7 +578,7 @@ function Contenido({
   const egG = (pasada && anterior ? anterior.egresos : hoy.egresos) ?? { total: 0, lista: [] };
   // Escalón 1: el prioritario del jefe que le toca a quien mira (el jefe la ve en lectura).
   const prioritarioMio = elQueSeMuestra({
-    activos: prioritariosConCiclo.activos.filter((x) => !piso.oculto(x.pendienteId)),
+    activos: prioritarios.activos.filter((x) => !piso.oculto(x.pendienteId)),
     soyResidente: prioritarios.soyResidente && rol !== "jefe",
   });
   const ahora = tarjetaAhora({
@@ -599,7 +588,7 @@ function Contenido({
       ? {
           pendienteId: prioritarioMio.p.pendienteId,
           estanciaId: prioritarioMio.p.estanciaId,
-          texto: textoBasePendiente(prioritarioMio.p),
+          texto: textoSinQuien(prioritarioMio.p),
           cama: prioritarioMio.p.cama,
           boton: prioritarioMio.boton === "hecho" ? "Hecho" : "Voy yo",
         }
@@ -3102,7 +3091,7 @@ function Contenido({
                 uno, la franja ES la tarjeta «Ahora» (escalón 1, un solo botón relleno); si no, es
                 una línea que informa y la tarjeta «Ahora» sigue con su escalera. */}
             <FranjaPrioritarios
-              lectura={prioritariosConCiclo}
+              lectura={prioritarios}
               ahora={hoy.generado_en}
               alAbrirFicha={(id) => abrirFicha(id)}
               soloLectura={rol === "jefe"}

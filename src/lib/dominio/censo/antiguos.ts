@@ -18,6 +18,8 @@ export interface PendienteAntiguoCrudo {
   tipo: TipoPendiente;
   grupo: string;
   descripcion: string | null;
+  /** Lo propio del pendiente (1303): sin ellos, lo escrito a mano pierde su nombre. */
+  datos?: unknown;
   origen: string;
   del_jefe: boolean;
   creado_en: string;

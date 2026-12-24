@@ -29,6 +29,7 @@ import {
   dondeEsta,
   elQueSeMuestra,
   haceCuanto,
+  textoDe,
   type LecturaPrioritarios,
 } from "@/lib/dominio/prioritarios";
 import { RUTA_CIERRE, RUTA_RESUMEN_PISO } from "@/lib/navegacion/bloques";
@@ -37,7 +38,6 @@ import { hora } from "../_piso/formato";
 import {
   BotonesPrioritario,
   FranjaPrioritarios,
-  textoDe,
   useAccionesPrioritario,
 } from "../_piso/Prioritarios";
 import { FranjaAsignados } from "../_piso/Asignados";
