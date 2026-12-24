@@ -37,7 +37,7 @@ Las que hoy existen se cambian por una nueva cuando entregan su relevo (pasos en
 | 2026-12-24-8 · Rescatar las maquetas aprobadas el 22 y 23-dic | Quirófano anterior | 24-dic-2026 | Entregado (PR 226): oficial, vista concentrada, acta y celular; faltan las pruebas automáticas | Pruebas |
 | 2026-12-24-6 · Estado y relevo de Rendimiento | Rendimiento | 24-dic-2026 | Terminado y unido (PR 221) | — |
 | 2026-12-24-7 · Guardar en el repositorio los guiones de medición | Rendimiento | 24-dic-2026 | Entregado (PR 225); faltan las pruebas automáticas. Después, corregir en `rendimiento.md` que ya están en el repositorio | Pruebas |
-| Pruebas automáticas más cortas para cambios de puro texto (PR 220). Rendimiento dice que Ángel se lo encargó directo | Rendimiento | 24-dic-2026 | Revisado; faltan sus pruebas | Pruebas |
+| Pruebas automáticas más cortas para cambios de puro texto (PR 220). Ángel se lo encargó directo a Rendimiento | Rendimiento | 24-dic-2026 | Terminado y unido. Un PR que solo cambia `.md` corre solo la revisión rápida | — |
 | Aclarar el trabajo sin subir de las sesiones anteriores de Quirófano y Material, antes de archivarlas | PM | 24-dic-2026 | Material: dice que no hay nada pendiente; una rama (`material-excel`) la comparó por archivos, no línea por línea. Quirófano: nada que se pierda; la rama `qx-ajustes-autorizados` está completa en `develop`. Falta comparar `material-excel` por renglón y rescatar las maquetas | Material y Quirófano anterior |
 
 ## Por repartir
