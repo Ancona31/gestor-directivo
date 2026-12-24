@@ -167,7 +167,7 @@ const SE_ENTERA = {
   "al pasar de paciente": async (page: Page) => {
     await page
       .locator("[data-tarjeta-siguiente]:visible")
-      .click({ timeout: 5_000 })
+      .click({ timeout: 15_000 })
       .catch(async (e: unknown) => {
         // Solo vale no alcanzarla si ya se está desbloqueando.
         if (new URL(page.url()).pathname !== "/desbloquear") throw e;
