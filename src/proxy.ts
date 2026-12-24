@@ -15,6 +15,7 @@ import {
   RUTA_SIN_ACCESO,
   rutaDeAcceso,
 } from "@/lib/acceso/canje";
+import { PAGINA_SIN_COMPROBAR, TEXTO_SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 import { COOKIE_HOSPITAL, esRutaSinRastro } from "@/lib/acceso/rutas-acceso";
 import { destinoDeLaColegiada, esRutaColegiada, RUTA_COLEGIADA } from "@/lib/acceso/colegiada";
 import { esRutaProgramacionPublica } from "@/lib/dominio/quirofano/acta-colegiada";
@@ -43,12 +44,15 @@ import {
 
 /**
  * Antes de cada página: refresca la sesión de Supabase (escribe las cookies renovadas) y,
- * en las rutas de (personal), lee el estado del dispositivo (vigente, bloqueado o cerrado; marca
- * actividad) y manda a desbloquear o a proteger el dispositivo cuando toca. Además,
+ * en las rutas de (personal), lee el estado del dispositivo (vigente, bloqueado o cerrado; al abrir
+ * una pantalla, marca actividad) y manda a desbloquear o a proteger el dispositivo cuando toca. Además,
  * en las rutas de (personal), exige una sesión de dispositivo vigente o la cuenta del jefe. Sin
  * ninguna, a la página genérica "pide el enlace a tu jefe de servicio". Las pantallas de la
  * jefatura exigen la cuenta del jefe; sin ella, a la entrada con correo y contraseña. Es una
  * comprobación optimista: las páginas vuelven a validar y la RLS es la barrera real.
+ *
+ * «No hay sesión» no es «no pude leerla»: si la lectura de quién es falla, nadie pasa y nadie
+ * pierde su sesión; responde 503 con «Reintentar» (sinComprobar), sin tocar cookies.
  *
  * Cookies de sesión (carrera al reabrir el enlace): el navegador aplica cualquier Set-Cookie que
  * le llegue, aunque venga de una precarga que salió ANTES de reabrir el enlace. Por eso el proxy
@@ -61,7 +65,10 @@ import {
  * (CABECERAS_SIN_RASTRO): ni la dirección del hospital ni un código viajan a otro sitio.
  */
 export async function proxy(request: NextRequest) {
-  const respuesta = await decidir(request);
+  const respuesta = await decidir(request).catch((e: unknown) => {
+    if (e instanceof LecturaFallida) return sinComprobar(request);
+    throw e;
+  });
   // E4C: el enlace público de la programación (sin sesión) también va sin caché, sin Referer y
   // fuera de buscadores.
   if (
@@ -71,6 +78,39 @@ export async function proxy(request: NextRequest) {
     for (const [nombre, valor] of Object.entries(CABECERAS_SIN_RASTRO))
       respuesta.headers.set(nombre, valor);
   return respuesta;
+}
+
+/** No se pudo leer quién es: ni «sin sesión» ni «adelante». */
+class LecturaFallida extends Error {}
+
+/** Una lectura de identidad del proxy: si falla, la petición se detiene (nunca cuenta como null). */
+async function leer<T>(lectura: Promise<T>): Promise<T> {
+  try {
+    return await lectura;
+  } catch (e) {
+    console.error("proxy: no se pudo comprobar el acceso", e);
+    throw new LecturaFallida("No se pudo comprobar el acceso", { cause: e });
+  }
+}
+
+/**
+ * 503 sin dejar pasar, sin redirigir y sin tocar cookies, igual para todos los tipos de acceso (no
+ * se sabe de quién es la petición, así que no nombra ninguna pantalla). Al abrir una página, un
+ * aviso con «Reintentar» en la misma dirección. A una acción del servidor, texto llano exacto
+ * (`text/plain`): React lo entrega como el error de la acción y la pantalla que la llamó lo atiende
+ * como cualquier falla, con lo escrito en su sitio. A una navegación de React (RSC), igual: el
+ * navegador pasa a carga completa y muestra el aviso.
+ */
+function sinComprobar(request: NextRequest): NextResponse {
+  const pagina = esDocumento(request);
+  return new NextResponse(pagina ? PAGINA_SIN_COMPROBAR : TEXTO_SIN_COMPROBAR, {
+    status: 503,
+    headers: {
+      ...CABECERAS_SIN_RASTRO,
+      "Cache-Control": "private, no-store",
+      "Content-Type": pagina ? "text/html; charset=utf-8" : "text/plain",
+    },
+  });
 }
 
 async function decidir(request: NextRequest): Promise<NextResponse> {
@@ -156,13 +196,10 @@ async function decidir(request: NextRequest): Promise<NextResponse> {
   // Portada (y start_url de la app instalada): sin contenido propio; cada quien a su pantalla
   // (punto 36 del 2-dic). Solo lee: no marca actividad del dispositivo.
   if (ruta === RUTA_PORTADA && !esAccion) {
-    const jefe = await jefeVigente(cliente).catch(() => null);
-    const cuenta = jefe ? null : await estadoCuenta(cliente).catch(() => null);
+    const jefe = await leer(jefeVigente(cliente));
+    const cuenta = jefe ? null : await leer(estadoCuenta(cliente));
     const pasoCuenta = cuenta ? pasoDeCuenta(cuenta) : null;
-    const dispositivo =
-      jefe || pasoCuenta
-        ? null
-        : await estadoDispositivo(cliente, { marcar: false }).catch(() => null);
+    const dispositivo = jefe || pasoCuenta ? null : await leer(estadoDispositivo(cliente));
     const destino = destinoDePortada({
       jefe: Boolean(jefe),
       pasoCuenta,
@@ -178,18 +215,18 @@ async function decidir(request: NextRequest): Promise<NextResponse> {
 
   if (esRutaJefatura(ruta)) {
     if (esAccion) {
-      const jefe = await jefeVigente(cliente).catch(() => null);
-      const cuenta = jefe ? null : await estadoCuenta(cliente).catch(() => null);
+      const jefe = await leer(jefeVigente(cliente));
+      const cuenta = jefe ? null : await leer(estadoCuenta(cliente));
       return jefe || cuenta ? conSesion(respuesta) : sinTocarSesion(respuesta);
     }
     // Sin cuenta de jefe: a la entrada, sin cerrar la sesión del dispositivo que hubiera. Una
     // cuenta que entró con contraseña pero aún no pasa su huella o cara: a su segundo factor.
-    const jefe = await jefeVigente(cliente).catch(() => null);
+    const jefe = await leer(jefeVigente(cliente));
     if (jefe) {
       await marcarUsoJefe();
       return listo(respuesta);
     }
-    const cuenta = await estadoCuenta(cliente).catch(() => null);
+    const cuenta = await leer(estadoCuenta(cliente));
     const paso = cuenta ? pasoDeCuenta(cuenta) : null;
     // Colegiada (0810): el moderador sin jefatura no tiene jefatura; a su pantalla.
     if (cuenta?.grupo === "moderador" && !paso)
@@ -207,7 +244,7 @@ async function decidir(request: NextRequest): Promise<NextResponse> {
     esDocumento(request) &&
     request.nextUrl.searchParams.get("otra") !== "1"
   ) {
-    const d = await estadoDispositivo(cliente, { marcar: false }).catch(() => null);
+    const d = await estadoDispositivo(cliente).catch(() => null);
     if (d?.nombreFijo && !d.compartida && d.estado !== "cerrada")
       return conSesion(redirigir(request, destinoTrasCanje(d.ambito, d.personaId)));
   }
@@ -222,9 +259,13 @@ async function decidir(request: NextRequest): Promise<NextResponse> {
       : sinTocarSesion(respuesta);
   }
 
-  // Estado del dispositivo (0080–0081); marca actividad si está vigente, salvo en las precargas
-  // que Next hace por su cuenta: no son uso y una en vuelo rejuvenecía una sesión ya vencida (0216).
-  const dispositivo = await estadoDispositivo(cliente, { marcar: !precarga }).catch(() => null);
+  // Estado del dispositivo (0080–0081). Solo el uso real de la persona cuenta como actividad: aquí,
+  // abrir una pantalla (la carga de la página). Las precargas, las navegaciones y recargas de React
+  // (RSC: también las piden los sondeos y el en vivo) y las acciones solo leen; el toque, la tecla o
+  // el desplazamiento que hubo detrás ya los avisó el latido (POST /api/actividad). Las pantallas de
+  // acceso (desbloquear, proteger, bienvenida) tampoco cuentan por abrirse.
+  const marcar = esDocumento(request) && !precarga && !rutaDeAcceso(ruta);
+  const dispositivo = await leer(estadoDispositivo(cliente, { marcar }));
 
   // ── Colegiada (0810; plan técnico de Acceso §8): bloque aislado ──────────────────────────────
   // Una sesión de la colegiada (ámbito 'colegiada') solo abre /colegiada, /bienvenida (su PIN) y
@@ -252,9 +293,8 @@ async function decidir(request: NextRequest): Promise<NextResponse> {
       return conSesion(
         redirigir(request, destinoTrasCanje(dispositivo.ambito, dispositivo.personaId)),
       );
-    if (await jefeVigente(cliente).catch(() => null))
-      return conSesion(redirigir(request, RUTA_JEFATURA));
-    const cuenta = await estadoCuenta(cliente).catch(() => null);
+    if (await leer(jefeVigente(cliente))) return conSesion(redirigir(request, RUTA_JEFATURA));
+    const cuenta = await leer(estadoCuenta(cliente));
     if (cuenta) {
       const suya = cuenta.grupo === "moderador" ? RUTA_COLEGIADA : RUTA_JEFATURA;
       const paso = pasoDeCuenta(cuenta);
@@ -265,8 +305,8 @@ async function decidir(request: NextRequest): Promise<NextResponse> {
     return sinTocarSesion(redirigir(request, RUTA_SIN_ACCESO));
   }
   if (!dispositivo && !esAccion && esRutaColegiada(ruta)) {
-    const jefe = await jefeVigente(cliente).catch(() => null);
-    const cuenta = jefe ? null : await estadoCuenta(cliente).catch(() => null);
+    const jefe = await leer(jefeVigente(cliente));
+    const cuenta = jefe ? null : await leer(estadoCuenta(cliente));
     if (cuenta?.grupo === "moderador") {
       const paso = pasoDeCuenta(cuenta);
       if (paso) return conSesion(redirigir(request, `${paso}?siguiente=${aqui}`));
@@ -276,7 +316,7 @@ async function decidir(request: NextRequest): Promise<NextResponse> {
   }
   if (!dispositivo && !rutaDeAcceso(ruta)) {
     // El jefe con su cuenta también usa las pantallas del personal (censo).
-    if (await jefeVigente(cliente).catch(() => null)) {
+    if (await leer(jefeVigente(cliente))) {
       if (!esAccion) await marcarUsoJefe();
       return listo(respuesta);
     }
@@ -284,7 +324,7 @@ async function decidir(request: NextRequest): Promise<NextResponse> {
     // confirmar y de vuelta aquí, como en la jefatura (antes caía en «sin acceso», que habla del
     // enlace del servicio). Una acción en vuelo no se redirige: conserva su sesión y la propia
     // acción falla por permisos; la pantalla ya lo previó (VigiladorCuenta).
-    const cuenta = await estadoCuenta(cliente).catch(() => null);
+    const cuenta = await leer(estadoCuenta(cliente));
     if (cuenta && esAccion) return conSesion(respuesta);
     const paso = cuenta ? pasoDeCuenta(cuenta) : null;
     if (paso) return conSesion(redirigir(request, `${paso}?siguiente=${aqui}`));
@@ -294,9 +334,7 @@ async function decidir(request: NextRequest): Promise<NextResponse> {
   if (esAccion) {
     // Sin redirigir (ver arriba); las cookies solo si la sesión sigue siendo usable.
     if (dispositivo && dispositivo.estado !== "cerrada") return conSesion(respuesta);
-    return (await jefeVigente(cliente).catch(() => null))
-      ? conSesion(respuesta)
-      : sinTocarSesion(respuesta);
+    return (await leer(jefeVigente(cliente))) ? conSesion(respuesta) : sinTocarSesion(respuesta);
   }
   if (!dispositivo || dispositivo.estado === "cerrada") {
     // Revocada, vencida, reemplazada al reabrir el enlace o inexistente. NO se borran las cookies:

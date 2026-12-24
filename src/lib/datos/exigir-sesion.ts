@@ -14,10 +14,11 @@ import { estadoDispositivo, jefeVigente, sesionVigente } from "@/lib/datos/sesio
 
 /**
  * Sin sesión vigente: si el dispositivo existe pero está bloqueado (0080), a desbloquear; si no,
- * a "pide el enlace". La base ya no deja leer ni escribir a una sesión bloqueada.
+ * a "pide el enlace". La base ya no deja leer ni escribir a una sesión bloqueada. Si no se pudo leer,
+ * lanza: la pantalla de error ofrece reintentar (no es «sin acceso»).
  */
 export async function fueraSinSesion(cliente: ClienteSupabase): Promise<never> {
-  const dispositivo = await estadoDispositivo(cliente).catch(() => null);
+  const dispositivo = await estadoDispositivo(cliente);
   if (dispositivo?.estado === "bloqueada" || dispositivo?.estado === "requiere_pin")
     redirect(RUTA_DESBLOQUEAR);
   redirect(RUTA_SIN_ACCESO);
@@ -44,7 +45,7 @@ export async function exigirSesion({
   const cliente = await clienteServidor();
   const sesion = await sesionVigente(cliente);
   if (!sesion) {
-    if (await jefeVigente(cliente).catch(() => null)) redirect(RUTA_JEFATURA);
+    if (await jefeVigente(cliente)) redirect(RUTA_JEFATURA);
     return fueraSinSesion(cliente);
   }
   if (ambitoConNombre(sesion.ambito) !== conNombre && !tambien.includes(sesion.ambito)) {

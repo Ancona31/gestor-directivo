@@ -31,6 +31,9 @@ export async function leerMiServicioMesAccion(d: Datos<typeof lecturas.leerMiSer
 export async function leerColaMiServicioAccion() {
   return lecturas.leerColaMiServicio(await clienteServidor());
 }
+export async function leerColaMiServicioAccion() {
+  return lecturas.leerColaMiServicio(await clienteServidor());
+}
 export async function releerMiServicioAccion(d: Datos<typeof releerMiServicio>) {
   return releerMiServicio(await clienteServidor(), d);
 }
