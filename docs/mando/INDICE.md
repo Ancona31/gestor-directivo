@@ -9,7 +9,7 @@ Lo lee toda sesión al arrancar y después de que se resuma su conversación. M�
 ## Quién manda
 
 - **Dueño:** Ángel.
-- **Project Manager:** sesión «Argus · Project Manager», **por crear**. Es la única que da pedidos.
+- **Project Manager:** sesión «Project Manager Argus», `session_01SFKuRVTQ3obGg9J6VGpCN8`, **en ensayo con Piso**. Para todas las demás sesiones sigue **por crear**. Es la única que da pedidos.
 - Mientras diga «por crear», cada sesión sigue recibiendo sus pedidos de Ángel como hasta ahora.
 - La cadena completa está en `METODO.md`.
 
