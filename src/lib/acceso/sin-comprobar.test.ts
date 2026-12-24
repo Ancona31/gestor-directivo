@@ -45,11 +45,10 @@ const LECTURAS = new Set([
 ]);
 
 /**
- * Las que aún se tragan el error, por archivo: Material y el proxy, que los llevan otros.
+ * Las que aún se tragan el error, por archivo: el proxy, que lo lleva otro.
  * SOLO PUEDE BAJAR: al arreglar un archivo, baja su número o quítalo; nunca se agrega ni se sube.
  */
 const PENDIENTES: Record<string, number> = {
-  "src/app/(personal)/configuracion/material/_comun/conJefe.ts": 1,
   "src/proxy.ts": 1,
 };
 
@@ -273,6 +272,11 @@ const acciones: [string, () => Promise<unknown>][] = [
       (await import("@/app/(personal)/jefatura/servicio/acciones-espera")).alertaEsperaCamaAccion(
         6,
       ),
+  ],
+  [
+    "el jefe: marcar una opción de material",
+    async () =>
+      (await import("@/app/(personal)/_material/acciones")).marcarOpcion(ID, "confirmada", 1),
   ],
   [
     "Accesos: ficha de una persona",

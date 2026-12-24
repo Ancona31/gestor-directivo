@@ -10,7 +10,7 @@ vi.mock("@/lib/datos/censo/exigir-captura", () => ({
 vi.mock("@/lib/datos/servidor", () => ({ clienteServidor: async () => cliente }));
 vi.mock("@/lib/datos/jefatura/comun", async (original) => ({
   ...(await original<object>()),
-  sesionDeJefe: async () => ({ cliente }),
+  comprobarJefe: async () => ({ cliente }),
 }));
 
 import { marcarOpcion, noRequiereMaterial, pedirMaterial } from "./acciones";
