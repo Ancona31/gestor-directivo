@@ -204,12 +204,11 @@ const RECEPTORES = new Set([
 ]);
 
 /**
- * Lo que sigue sin captura, por archivo: Quirófano (con la colegiada) y Material, que los llevan otros,
- * y el vigilador de la sesión. SOLO PUEDE BAJAR: al arreglar un archivo, baja su número o quítalo; nunca se agrega ni se
+ * Lo que sigue sin captura, por archivo: Quirófano (con la colegiada) y Material, que los llevan otros.
+ * SOLO PUEDE BAJAR: al arreglar un archivo, baja su número o quítalo; nunca se agrega ni se
  * sube para que pase la prueba.
  */
 const PENDIENTES_DE_CAPTURA: Record<string, number> = {
-  "src/app/(personal)/_acceso/VigiladorSesion.tsx": 3,
   "src/app/(personal)/colegiada/AgregarPersonas.tsx": 1,
   "src/app/(personal)/configuracion/material/proveedores/AltaContrato.tsx": 2,
   "src/app/(personal)/configuracion/material/proveedores/SubirExcel.tsx": 6,
@@ -232,7 +231,6 @@ const PENDIENTES_DE_CAPTURA: Record<string, number> = {
   "src/componentes/quirofano/mesa/telefono/MesaTelefono.tsx": 1,
   "src/componentes/quirofano/mi-servicio/prestamos/FichaPrestado.tsx": 1,
   "src/componentes/quirofano/mi-servicio/prestamos/HojaPrestar.tsx": 1,
-  "src/componentes/quirofano/mi-servicio/telefono/MiServicioTelefono.tsx": 8,
   "src/componentes/quirofano/mi-servicio/telefono/useDatosMs.ts": 1,
   "src/componentes/quirofano/pendientes/EmbudoPendiente.tsx": 1,
 };

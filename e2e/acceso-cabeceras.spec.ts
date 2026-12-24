@@ -5,6 +5,7 @@ import {
   idDe,
   ipDePrueba,
   motivoSinSupabase,
+  psql,
   sembrarServicio,
 } from "./apoyo/supabase";
 
@@ -39,6 +40,23 @@ test("dirección del hospital, entrada, jefatura y pantallas de acceso: sin cach
   expect(h.headers().location).not.toContain(codigo);
   expect(h.headers()["set-cookie"] ?? "").not.toContain(codigo);
   expect(h.headers()["set-cookie"] ?? "").not.toContain("gd_codigo");
+
+  // El enlace de invitación del servicio → /registro, recordado en una cookie httpOnly.
+  const invitacion = psql(`select codigo from privado.invitaciones_registro
+                            where servicio_id = '${s.servicioId}' and revocado_en is null`);
+  expect(invitacion).toMatch(/^[a-z0-9]{4}(-[a-z0-9]{4}){2}$/);
+  const r = await peticion.get(`/r/${invitacion}`, { maxRedirects: 0 });
+  expect(r.status()).toBe(303);
+  sinRastro(r.headers(), "/r");
+  expect(r.headers().location).toMatch(/\/registro$/);
+  const recordada = r
+    .headersArray()
+    .filter((c) => c.name.toLowerCase() === "set-cookie" && c.value.startsWith("gd_registro="));
+  expect(recordada).toHaveLength(1);
+  expect(recordada[0].value).toMatch(/;\s*httponly/i);
+  const registro = await peticion.get("/registro", { maxRedirects: 0 });
+  expect(registro.status()).toBe(200);
+  sinRastro(registro.headers(), "/registro");
 
   for (const ruta of ["/entrada", "/entrada?paso=codigo", "/entrar", "/sin-acceso"]) {
     const r = await peticion.get(ruta, { maxRedirects: 0 });

@@ -534,6 +534,7 @@ begin
     ('app.crear_enlace(uuid, public.ambito_acceso)', '{service_role}'),
     ('app.canjear_enlace(text, uuid, text, inet, uuid)', '{service_role}'),
     ('app.parametro_acceso(uuid, text, integer)', '{}'),
+    ('app.parametro_de(jsonb, text, integer)', '{}'),  -- 1300: solo por app.estado_de_sesion
     ('app.registrar_evento_acceso(uuid, text, uuid, uuid, text, uuid)', '{}'),
     ('app.estado_de_sesion(public.sesiones_dispositivo)', '{}'),
     ('app.fn_marcar_actividad()', '{}'),  -- 0251: solo por app.fn_estado_sesion
