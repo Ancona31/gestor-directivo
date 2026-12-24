@@ -14,6 +14,7 @@ import { TextoCama } from "@/componentes/censo/TextoCama";
 import type { PacienteDelCenso } from "@/lib/datos/censo";
 import { textoEsperaCama } from "@/lib/dominio/censo";
 import { usePiso } from "../../_piso/contexto";
+import { sigueNuevo, useVistos } from "../../_piso/vistos";
 
 export interface MarcasCama {
   vistoMio: boolean;
@@ -38,6 +39,7 @@ export function RielCamas({
   cambiados: ReadonlySet<string>;
 }) {
   const piso = usePiso();
+  const vistos = useVistos();
   const caja = useRef<HTMLDivElement>(null);
   const [leyenda, setLeyenda] = useState(false);
   useEffect(() => {
@@ -66,7 +68,9 @@ export function RielCamas({
           const avance = total ? m.hechosHoy / total : 1;
           const actual = i === indice;
           const nuevo =
-            p.recienIngresado || p.pendientes.some((x) => x.nuevo) || m.nuevosDesdePase > 0;
+            p.recienIngresado ||
+            p.pendientes.some((x) => sigueNuevo(x, vistos)) ||
+            m.nuevosDesdePase > 0;
           const qx = p.estadoEfectivo === "programado";
           const lugar = p.cama ?? (p.espera_cama ? textoEsperaCama(p.espera_cama) : "Sin cama");
           return (

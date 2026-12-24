@@ -241,3 +241,71 @@ describe("el mismo camino al reconectar, al volver a la pestaña y sin canal", (
     expect(leer).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("al volver a la pestaña: qué contesta la comparación", () => {
+  it("igual: nada que leer; cambió: la lectura ya la pidió el en vivo, una vez", async () => {
+    const { lotes, al, soltar } = armar();
+    al.estado(true);
+    await soltar("A");
+    const igual = al.comparar();
+    await soltar("A");
+    expect(await igual).toBe("igual");
+    expect(lotes).toEqual([]);
+    const cambio = al.comparar();
+    await soltar("B");
+    expect(await cambio).toBe("cambio");
+    expect(lotes).toEqual(["todos"]);
+  });
+
+  it("no se pudo: sin canal, oculta, sin la huella de ahora, sin la pintada o al irse", async () => {
+    const { al, soltar, estado } = armar();
+    expect(await al.comparar()).toBe("no-se-pudo");
+    al.estado(true);
+    await soltar("A");
+    estado.visible = false;
+    expect(await al.comparar()).toBe("no-se-pudo");
+    estado.visible = true;
+    const sinAhora = al.comparar();
+    await soltar(null);
+    expect(await sinAhora).toBe("no-se-pudo");
+    estado.pintada = null;
+    const sinPintada = al.comparar();
+    await soltar("A");
+    expect(await sinPintada).toBe("no-se-pudo");
+    const alIrse = al.comparar();
+    al.cancelar();
+    expect(await alIrse).toBe("no-se-pudo");
+  });
+
+  it("sin la pintada y con una hoja abierta (el en vivo espera): tampoco se da por leído", async () => {
+    const { al, soltar, lotes } = armar({ pintada: null, seguro: false });
+    al.estado(true);
+    const r = al.comparar();
+    await soltar("B");
+    expect(await r).toBe("no-se-pudo");
+    expect(lotes).toEqual([]);
+  });
+
+  it("usa la comparación que ya va en camino, no otra", async () => {
+    const { al, leer, soltar } = armar();
+    al.estado(true);
+    const r = al.comparar();
+    await soltar("A");
+    expect(await r).toBe("igual");
+    expect(leer).toHaveBeenCalledTimes(1);
+  });
+
+  it("si la que va en camino es la de un aviso propio, contesta la siguiente", async () => {
+    const { al, leer, soltar } = armar();
+    al.estado(true);
+    await soltar("A");
+    al.aviso(X, true);
+    await vi.advanceTimersByTimeAsync(1_500);
+    expect(leer).toHaveBeenCalledTimes(2);
+    const r = al.comparar();
+    await soltar("A");
+    await soltar("A");
+    expect(await r).toBe("igual");
+    expect(leer).toHaveBeenCalledTimes(3);
+  });
+});

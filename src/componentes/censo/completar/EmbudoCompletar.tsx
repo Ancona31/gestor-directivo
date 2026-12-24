@@ -5,7 +5,8 @@
  * Pregunta solo lo que falta, con las piezas del ingreso, y guarda cada respuesta al tocarla: se
  * puede dejar en cualquier paso sin perder lo contestado. La cama va aparte (espera de cama).
  */
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   AlertaEnLinea,
   Aviso,
@@ -28,7 +29,7 @@ import {
   ConHecho,
   Resuelto,
   type DatosHecho,
-  type PacienteSalida,
+  type IdentidadSalida,
 } from "@/componentes/censo/salidas/EmbudosSalida";
 import { RanurasDeEstudio, type FotoTomada } from "@/componentes/fotos/RanurasDeEstudio";
 import { useFotosDeEstudio } from "@/componentes/fotos/useFotosDeEstudio";
@@ -54,11 +55,54 @@ export interface DatosCompletar {
   medicos: readonly { id: string; nombre: string; ausente: boolean }[] | null;
 }
 
-export function EmbudoCompletar({ p, datos }: { p: PacienteSalida; datos: DatosCompletar }) {
+export function EmbudoCompletar({ p, datos }: { p: IdentidadSalida; datos: DatosCompletar }) {
+  const router = useRouter();
+  /** Se mandó algo desde la última lectura fresca: lo que guardan Censo y Hoy ya no vale. */
+  const tocado = useRef(false);
+  const refrescar = useCallback(() => {
+    if (!tocado.current) return;
+    tocado.current = false;
+    router.refresh();
+  }, [router]);
+  // «Atrás» del teléfono o del navegador no pasa por `listo` ni `salir`: al ocultarse esta pantalla,
+  // la que quedó a la vista pide datos frescos (y otra vez si lo mandado seguía en camino).
+  const visible = useRef(true);
+  useEffect(() => {
+    visible.current = true;
+    return () => {
+      visible.current = false;
+      refrescar();
+    };
+  }, [refrescar]);
+  const guardando = async <T,>(mandar: () => Promise<T>): Promise<T> => {
+    tocado.current = true;
+    try {
+      return await mandar();
+    } finally {
+      tocado.current = true;
+      if (!visible.current) refrescar();
+    }
+  };
   return (
     <ConHecho
       estanciaId={p.estanciaId}
-      render={(listo, salir) => <Recorrido p={p} datos={datos} listo={listo} salir={salir} />}
+      render={(listo, salir) => (
+        <Recorrido
+          p={p}
+          datos={datos}
+          guardando={guardando}
+          // Una sola vez y ANTES de regresar: descarta lo guardado en memoria y la pantalla a la que
+          // se vuelve llega fresca, sin enseñar la marca «Por completar» vieja.
+          listo={(h) => {
+            refrescar();
+            listo(h);
+          }}
+          salir={() => {
+            refrescar();
+            salir();
+          }}
+        />
+      )}
     />
   );
 }
@@ -66,11 +110,14 @@ export function EmbudoCompletar({ p, datos }: { p: PacienteSalida; datos: DatosC
 function Recorrido({
   p,
   datos,
+  guardando,
   listo,
   salir,
 }: {
-  p: PacienteSalida;
+  p: IdentidadSalida;
   datos: DatosCompletar;
+  /** Envuelve cada envío: deja anotado que hay que pedir datos frescos al salir. */
+  guardando: <T>(mandar: () => Promise<T>) => Promise<T>;
   listo: (h: DatosHecho) => void;
   salir: () => void;
 }) {
@@ -90,7 +137,7 @@ function Recorrido({
   const [fotos, setFotos] = useState<FotoTomada[]>([]);
   const [hojaSinEstudio, setHojaSinEstudio] = useState(false);
   const [otroMotivo, setOtroMotivo] = useState<string | null>(null);
-  const subida = useFotosDeEstudio();
+  const subida = useFotosDeEstudio({ refrescar: false });
   /** Contra el doble toque: el segundo se compararía con lo que el primero ya guardó. */
   const enCurso = useRef(false);
 
@@ -137,7 +184,9 @@ function Recorrido({
     enCurso.current = true;
     setEnviando(true);
     setError(null);
-    const r = await completarIngresoAccion(p.estanciaId, respuesta).catch(noSabemos);
+    const r = await guardando(() =>
+      completarIngresoAccion(p.estanciaId, respuesta).catch(noSabemos),
+    );
     enCurso.current = false;
     setEnviando(false);
     if (!r.ok) {
@@ -155,13 +204,11 @@ function Recorrido({
   async function guardarFotos() {
     if (ocupado || !fotos.length || !pendienteImagen) return;
     setError(null);
-    const ok = await subida.subir(
-      { estanciaId: p.estanciaId, pendienteId: pendienteImagen },
-      fotos,
-      async () => {
-        const c = await cerrarEstudioConFotosAccion(pendienteImagen).catch(noSabemos);
+    const ok = await guardando(() =>
+      subida.subir({ estanciaId: p.estanciaId, pendienteId: pendienteImagen }, fotos, async () => {
+        const c = await cerrarEstudioConFotosAccion(pendienteImagen, false).catch(noSabemos);
         return c.ok ? { ok: true } : { ok: false, error: c.error };
-      },
+      }),
     );
     if (!ok) return;
     for (const f of fotos) URL.revokeObjectURL(f.url);

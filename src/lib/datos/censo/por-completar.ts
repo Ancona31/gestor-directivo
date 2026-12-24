@@ -10,6 +10,7 @@ import {
   ladoContradice,
   porCompletarDesdeBase,
   type FaltaIngreso,
+  type FilaCenso,
   type IngresoPorCompletar,
   type RespuestaIngreso,
 } from "@/lib/dominio/censo";
@@ -35,6 +36,26 @@ export async function leerIngresosPorCompletar(
   } catch {
     return new Map();
   }
+}
+
+/**
+ * El renglón de UNA estancia, como lo trae el censo, con lo que le falta: «Completar ingreso» no
+ * necesita leer a todos los pacientes. null si ya no está en el censo (egresó o es de otro servicio:
+ * la RLS de la sesión no la enseña).
+ */
+export async function leerEstanciaPorCompletar(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+): Promise<(FilaCenso & { faltan_ingreso?: readonly FaltaIngreso[] }) | null> {
+  const [filas, activa, porCompletar] = await Promise.all([
+    cliente.schema("app").rpc("censo_filas", { p_estancias: [estanciaId] }),
+    cliente.from("estancias").select("id").eq("id", estanciaId).is("egreso_en", null).maybeSingle(),
+    leerIngresosPorCompletar(cliente),
+  ]);
+  if (filas.error) throw errorCenso(filas.error);
+  if (activa.error) throw errorCenso(activa.error);
+  const fila = filas.data?.[0]?.fila as unknown as FilaCenso | undefined;
+  return fila && activa.data ? conFaltasDelIngreso(fila, porCompletar) : null;
 }
 
 /** Le pone a cada renglón lo que le falta (el mismo renglón si no le falta nada). */

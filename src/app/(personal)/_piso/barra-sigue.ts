@@ -12,7 +12,9 @@
  */
 import { useSyncExternalStore } from "react";
 import type { ColorSistema, NombreIcono } from "@/componentes/ui";
+import { RUTA_DESBLOQUEAR } from "@/lib/acceso/rutas-acceso";
 import type { AccionPrincipal, SiguientePaso } from "@/lib/dominio/censo";
+import { olvidarVistos } from "./vistos";
 
 export interface HechoSigue {
   titulo: string;
@@ -123,6 +125,7 @@ let rutas: string[] = [];
 /** La anota el marco del personal en cada cambio de ruta. */
 export function anotarRuta(ruta: string) {
   if (rutas.at(-1) === ruta) return;
+  if (ruta === RUTA_DESBLOQUEAR || ruta === "/elige-nombre") olvidarVistos();
   rutas = [...rutas.slice(-19), ruta];
 }
 
@@ -136,6 +139,15 @@ const REGRESABLES = /^\/(hoy|censo|jefatura)(\/|$)/;
 export function hayRutaPrevia(): boolean {
   const previa = rutas.at(-2);
   return previa !== undefined && REGRESABLES.test(previa);
+}
+
+/**
+ * ¿Este documento solo ha enseñado el desbloqueo? Entonces el navegador no guarda en memoria
+ * ninguna pantalla de quien estaba antes (el bloqueo y «Terminar» llegan ahí con carga completa).
+ * Si no se sabe, false.
+ */
+export function soloSeVioElDesbloqueo(): boolean {
+  return rutas.length > 0 && rutas.every((r) => r === RUTA_DESBLOQUEAR);
 }
 
 // ── «Sigue igual» de un toque, marcado aquí antes de que lleguen los datos ─────

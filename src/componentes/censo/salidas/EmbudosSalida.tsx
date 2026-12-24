@@ -125,6 +125,12 @@ export interface PacienteSalida {
   pendientesVivos?: readonly string[];
 }
 
+/** Quién es y dónde está: lo que dice la línea de arriba del embudo. */
+export type IdentidadSalida = Pick<
+  PacienteSalida,
+  "estanciaId" | "nombre" | "cama" | "camaAjena" | "fueraSinCama" | "espera" | "diagnostico"
+>;
+
 /** Borrador del embudo: uno por persona, paciente y embudo (reabre tras un bloqueo). */
 export function useBorradorSalida(p: PacienteSalida, clave: string, titulo: string) {
   return useMemo(
@@ -170,7 +176,7 @@ function ReiniciableInterno({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
-export function Resuelto({ p }: { p: PacienteSalida }) {
+export function Resuelto({ p }: { p: IdentidadSalida }) {
   return (
     <>
       <b className="font-semibold text-texto">{p.nombre}</b> ·{" "}

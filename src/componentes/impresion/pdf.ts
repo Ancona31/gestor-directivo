@@ -56,11 +56,14 @@ export async function dibujarHojas(
     maxLado = 4096,
     senal,
     alHoja,
+    cederA,
   }: {
     ppp: number;
     maxLado?: number;
     senal?: AbortSignal;
     alHoja?: (indice: number, hoja: HojaDibujada, total: number) => void;
+    /** Algo más urgente en curso: antes de cada hoja se espera a que termine (nunca rechaza). */
+    cederA?: () => Promise<unknown> | null;
   },
 ): Promise<HojaDibujada[]> {
   const pdfjs = await cargarPdfjs();
@@ -73,6 +76,7 @@ export async function dibujarHojas(
   try {
     const doc = await tarea.promise;
     for (let n = 1; n <= doc.numPages; n++) {
+      await cederA?.();
       if (senal?.aborted) throw new Cancelado();
       const pagina = await doc.getPage(n);
       const base = pagina.getViewport({ scale: 1 });

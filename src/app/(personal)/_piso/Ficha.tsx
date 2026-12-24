@@ -124,6 +124,7 @@ import { CorregirDiagnostico } from "./CorregirDiagnostico";
 import { OpcionesPendiente } from "./AnularPendiente";
 import { contextoPendiente, usePiso } from "./contexto";
 import { useVersionEnVivo } from "./EnVivo";
+import { darPorVistos, sigueNuevo, useVistos, volverANuevos } from "./vistos";
 import { lineaDelTiempo } from "./CicloPendiente";
 import { EditarRecomendaciones } from "./EditarRecomendaciones";
 import { Recomendaciones } from "@/componentes/censo/Recomendaciones";
@@ -273,9 +274,9 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
   const [hojaPrioritario, setHojaPrioritario] = useState<ObjetivoPrioritario | null>(null);
   // Lo que era nuevo al abrir la ficha se sigue marcando mientras esté abierta, aunque el
   // servidor ya lo haya dado por visto.
-  const [nuevosAlAbrir, setNuevosAlAbrir] = useState<ReadonlySet<string>>(
-    () => new Set(p.pendientes.filter((x) => x.nuevo).map((x) => x.id)),
-  );
+  const vistos = useVistos();
+  const nuevos = p.pendientes.filter((x) => sigueNuevo(x, vistos)).map((x) => x.id);
+  const [nuevosAlAbrir, setNuevosAlAbrir] = useState<ReadonlySet<string>>(() => new Set(nuevos));
   const idPendientes = useId();
   const pendientes = p.pendientes.filter((x) => !piso.oculto(x.id));
   // Hora en que se abrió la ficha: «desde hace…» y el siguiente paso con lo palomeado aquí.
@@ -286,17 +287,24 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
   if (visto !== p.estancia_id) {
     setVisto(p.estancia_id);
     setPedidoComparar(null);
-    setNuevosAlAbrir(new Set(p.pendientes.filter((x) => x.nuevo).map((x) => x.id)));
+    setNuevosAlAbrir(new Set(nuevos));
   }
 
-  // Al abrir la ficha, los pendientes nuevos (puestos por otra persona) quedan vistos.
+  // Al abrir la ficha, los pendientes nuevos (puestos por otra persona) quedan vistos: las listas
+  // quitan su marca ya, sin volver a leer el censo; si no se guardó, la marca vuelve.
   const vistosDe = useRef<string | null>(null);
-  const hayNuevos = p.pendientes.some((x) => x.nuevo);
+  const idsNuevos = nuevos.join(",");
   useEffect(() => {
-    if (!hayNuevos || vistosDe.current === p.estancia_id) return;
+    if (!idsNuevos || vistosDe.current === p.estancia_id) return;
     vistosDe.current = p.estancia_id;
-    void marcarVistosAccion(p.estancia_id).catch(fallaDeAccionCallada);
-  }, [p.estancia_id, hayNuevos]);
+    const ids = idsNuevos.split(",");
+    darPorVistos(ids);
+    void marcarVistosAccion(p.estancia_id)
+      .catch(fallaDeAccionCallada)
+      .then((r) => {
+        if (!r?.ok) volverANuevos(ids);
+      });
+  }, [p.estancia_id, idsNuevos]);
 
   // Historial (0136): protocolo siempre a la vista y "Otros pendientes completados".
   const [detalle, setDetalle] = useState<string | null>(null);

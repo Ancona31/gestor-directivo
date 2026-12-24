@@ -16,6 +16,8 @@ export function VisorPDF({
   titulo,
   orientacion,
   className,
+  alTerminar,
+  cederA,
 }: {
   documento: Blob | null;
   /** Se está pidiendo otro PDF al servidor. */
@@ -24,7 +26,15 @@ export function VisorPDF({
   /** Proporción del hueco mientras no hay hojas. */
   orientacion: "horizontal" | "vertical";
   className?: string;
+  /** Terminó de dibujar este documento (o no se pudo): ya no ocupa el procesador. */
+  alTerminar?: (documento: Blob) => void;
+  /** Mientras haya algo más urgente (las hojas para el papel), la vista previa espera. */
+  cederA?: () => Promise<unknown> | null;
 }) {
+  const deQuienLlama = useRef({ alTerminar, cederA });
+  useEffect(() => {
+    deQuienLlama.current = { alTerminar, cederA };
+  }, [alTerminar, cederA]);
   const [hojas, setHojas] = useState<HojaDibujada[]>([]);
   const [dibujando, setDibujando] = useState(false);
   const [fallo, setFallo] = useState(false);
@@ -47,6 +57,7 @@ export function VisorPDF({
       ppp: 130,
       maxLado: 1800,
       senal: control.signal,
+      cederA: () => deQuienLlama.current.cederA?.() ?? null,
       alHoja: (i, hoja) => {
         nuevas[i] = hoja;
         // La primera vez se ven conforme llegan; después se cambian todas juntas (sin mezclar).
@@ -67,7 +78,9 @@ export function VisorPDF({
         setFallo(true);
       })
       .finally(() => {
-        if (!control.signal.aborted) setDibujando(false);
+        if (control.signal.aborted) return;
+        setDibujando(false);
+        deQuienLlama.current.alTerminar?.(documento);
       });
     return () => {
       control.abort();

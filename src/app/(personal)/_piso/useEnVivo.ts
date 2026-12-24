@@ -30,7 +30,7 @@
  * `ProveedorEnVivo` (EnVivo.tsx), en el marco del piso; las piezas lo leen con `useEnVivoDelPiso`.
  */
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import {
   suscribirEnVivo,
   transporteSoloSondeo,
@@ -38,7 +38,7 @@ import {
   type TransporteEnVivo,
 } from "@/lib/en-vivo/conexion";
 import { subirVersiones, VERSIONES_INICIALES, type VersionesEnVivo } from "@/lib/en-vivo/aplicador";
-import { crearPuestaAlDia } from "@/lib/en-vivo/al-dia";
+import { crearPuestaAlDia, type Comparacion } from "@/lib/en-vivo/al-dia";
 import { crearFiltroQuirofano, seguirIds } from "@/lib/en-vivo/filtro-quirofano";
 import { vigilarToques } from "@/lib/en-vivo/toques";
 import {
@@ -78,6 +78,8 @@ export interface EnVivo {
    * se haya leído con esa huella ya lo trae y no se vuelve a leer. null: fue otra cosa; se relee.
    */
   leidoCon: string | null;
+  /** ¿Cambió algo desde que se pintó? Si cambió, el en vivo ya pide los datos frescos. */
+  comparar: () => Promise<Comparacion>;
 }
 
 /** ¿Se puede mover la pantalla ahora? (la definición única, con los matices del en vivo). */
@@ -239,5 +241,10 @@ export function useEnVivo({
     return () => clearTimeout(t);
   }, [vivo]);
 
-  return { sinConexion, deOtros, versiones, leidoCon };
+  const comparar = useCallback(
+    async (): Promise<Comparacion> => (await alDiaRef.current?.comparar()) ?? "no-se-pudo",
+    [],
+  );
+
+  return { sinConexion, deOtros, versiones, leidoCon, comparar };
 }
