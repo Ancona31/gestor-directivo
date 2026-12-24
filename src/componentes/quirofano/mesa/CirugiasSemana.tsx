@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { Suspense, use, useState, type ReactNode } from "react";
 import { Boton, Esqueleto, Icono, Modal, type NombreIcono } from "@/componentes/ui";
 import { EnlaceTransicion } from "@/componentes/ui/navegacion-transicion";
 import {
@@ -20,6 +20,7 @@ import {
   type CirugiaLista,
   type EstadoLista,
   type Filtros,
+  type LecturaCirugias,
 } from "@/lib/dominio/quirofano/mesa/cirugias";
 import type { LecturaMesa, ServicioMesa } from "@/lib/dominio/quirofano/mesa/tipos";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
@@ -37,6 +38,8 @@ export interface Regreso {
 
 export interface PropsCirugiasSemana {
   lectura: LecturaMesa;
+  /** Las que se leyeron junto con `lectura`; sin ellas (otra semana en el teléfono), se piden. */
+  conLaMesa?: Promise<LecturaCirugias | null> | null;
   hoy: string;
   regreso?: Regreso | null;
   /** «Ver en la mesa» (o en «Mi servicio», si es de su sala propia). */
@@ -70,12 +73,51 @@ const ICONO: Record<EstadoLista, NombreIcono> = {
  * día y con nombres: así las manda la base. Filtros por servicio, fecha, sala, turno, cirujano,
  * procedencia y estado; en angosto se abren en una hoja. Lo que no cabe da vuelta, nunca se corta.
  */
-export function CirugiasSemana({ lectura, hoy, regreso = null, verEn }: PropsCirugiasSemana) {
-  const [leida, recargar] = useLectura(
+export function CirugiasSemana(props: PropsCirugiasSemana) {
+  return (
+    <Suspense
+      fallback={
+        <section className="mesa-lista" aria-label="Cirugías de la semana" aria-busy>
+          <h2>Cirugías</h2>
+          <Cargando />
+        </section>
+      }
+    >
+      <Lista {...props} />
+    </Suspense>
+  );
+}
+
+const Cargando = () => (
+  <Esqueleto forma="bloque" className="h-64 w-full" etiqueta="Cargando las cirugías" />
+);
+
+/**
+ * Las de esta lectura de la mesa: las que llegaron con ella o, si no (otra semana en el teléfono, o no
+ * se pudieron leer), las que se piden aparte. Mientras llegan, siguen a la vista las últimas.
+ */
+function useCirugias(
+  lectura: LecturaMesa,
+  conLaMesa: PropsCirugiasSemana["conLaMesa"],
+): [LecturaCirugias | null | undefined, () => void] {
+  const dadas = conLaMesa ? use(conLaMesa) : null;
+  const [pedidas, recargar] = useLectura(
     () => leerCirugiasMesaAccion({ lunes: lectura.lunes }).catch(fallaDeAccionCallada),
-    true,
+    !dadas,
     `${lectura.lunes}|${lectura.generadoEn}`,
   );
+  const [ultimas, setUltimas] = useState(dadas);
+  if (dadas && dadas !== ultimas) setUltimas(dadas);
+  if (dadas) return [dadas, recargar];
+  const masNuevas =
+    pedidas === undefined || (pedidas && ultimas && ultimas.generadoEn > pedidas.generadoEn)
+      ? (ultimas ?? undefined)
+      : pedidas;
+  return [masNuevas, recargar];
+}
+
+function Lista({ lectura, conLaMesa, hoy, regreso = null, verEn }: PropsCirugiasSemana) {
+  const [leida, recargar] = useCirugias(lectura, conLaMesa);
   const [puestos, setPuestos] = useState<Filtros>(SIN_FILTROS);
   const [cerrados, setCerrados] = useState<ReadonlySet<string>>(new Set());
   const [hojaFiltros, setHojaFiltros] = useState(false);
@@ -182,7 +224,7 @@ export function CirugiasSemana({ lectura, hoy, regreso = null, verEn }: PropsCir
       ) : null}
 
       {leida === undefined || (leida && !lista) ? (
-        <Esqueleto forma="bloque" className="h-64 w-full" etiqueta="Cargando las cirugías" />
+        <Cargando />
       ) : !lista ? (
         <div className="mesa-lista-vacia" role="alert">
           <b>No se pudieron leer las cirugías</b>

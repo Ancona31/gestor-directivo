@@ -6,8 +6,8 @@
  * protocolo con las vigencias del servicio.
  *
  * Las cuentas que dependen de la unidad (días hábiles con festivos, semáforo, días de incapacidad y
- * «prolongada», vencimiento de cada punto) llegan hechas de la base (`app.solicitudes_del_servicio`,
- * 0995), la misma lectura de la que saldrá la estadística. Aquí solo se filtra, se ordena y se
+ * «prolongada», vencimiento de cada punto) llegan hechas de la base (`app.concentrado_solicitudes`,
+ * 1298), la misma lectura de la que saldrá la estadística. Aquí solo se filtra, se ordena y se
  * decide cómo se ve.
  */
 
@@ -42,7 +42,7 @@ export interface EventoSolicitud {
   inicio?: string | null;
 }
 
-/** Un renglón del concentrado (`app.solicitudes_del_servicio`, en camelCase). */
+/** Un renglón del concentrado (`app.solicitudes_servicio_detalle`, en camelCase). */
 export interface SolicitudServicio {
   solicitudId: string;
   cirugiaId: string;
@@ -96,6 +96,17 @@ export interface SolicitudServicio {
   sangre: { paquetes: number; tipo: string } | null;
   vecesSuspendida: number;
   historial: EventoSolicitud[];
+}
+
+/** Lo que manda la base de una vez (1298): las cerradas llegan por tramos de 3 meses. */
+export interface TramoConcentrado {
+  /** Primer día de cierre incluido («AAAA-MM-DD»). */
+  desde: string;
+  /** Meses de cerradas que ya se muestran con este tramo. */
+  meses: number;
+  /** Cuántas cerradas quedan más atrás, sin cargar. */
+  anteriores: number;
+  solicitudes: SolicitudServicio[];
 }
 
 /** Las que siguen vivas (sin cerrarse). */
@@ -197,6 +208,18 @@ export function coincideBusqueda(s: SolicitudServicio, texto: string): boolean {
     ].join(" "),
   );
   return q.split(/\s+/).every((p) => clinico.includes(p));
+}
+
+/** Desde cuántos caracteres se busca también en las cerradas que no se han cargado. */
+export const MINIMO_BUSCAR_ANTERIORES = 3;
+
+/** Junta dos listas sin repetir; si una solicitud está en las dos, vale la de la primera. */
+export function unirSolicitudes(
+  primera: readonly SolicitudServicio[],
+  segunda: readonly SolicitudServicio[],
+): SolicitudServicio[] {
+  const ya = new Set(primera.map((s) => s.solicitudId));
+  return [...primera, ...segunda.filter((s) => !ya.has(s.solicitudId))];
 }
 
 export function coincidePatologia(s: SolicitudServicio, patologia: string): boolean {

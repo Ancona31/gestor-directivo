@@ -14,6 +14,7 @@ import { Alerta, Icono, Modal, Notificacion } from "@/componentes/ui";
 import { paredEnZona } from "@/lib/dominio/fechas";
 import { lunesDe, sumarDias } from "@/lib/dominio/quirofano/dia";
 import { permisosMesa } from "@/lib/dominio/quirofano/mesa/permisos";
+import type { LecturaCirugias } from "@/lib/dominio/quirofano/mesa/cirugias";
 import { diaCorto, noSabemosSi } from "@/lib/dominio/quirofano/mesa/textos";
 import type {
   AvisoMesa,
@@ -103,6 +104,8 @@ export interface PropsMesaTelefono {
   rutaConfiguracion?: string;
   /** Los avisos sin leer, leídos con la mesa. */
   avisos?: AvisoMesa[];
+  /** «Todas las cirugías» de la semana leída: llegan detrás de la mesa. */
+  cirugias?: Promise<LecturaCirugias | null> | null;
 }
 
 /** «Junta jue 24, 12:00», «Empezó 12:02», «Semana 28 dic–3 ene»… con su píldora. */
@@ -164,6 +167,7 @@ export function MesaTelefono({
   lectura: inicial,
   cola,
   avisos: avisosLeidos,
+  cirugias,
   zona = null,
   inicio,
   vista: vistaInicial,
@@ -775,6 +779,8 @@ export function MesaTelefono({
             <div className="mt-lista">
               <CirugiasSemana
                 lectura={lectura}
+                // Otra semana (con las flechas) se lee aparte.
+                conLaMesa={lectura === inicial ? cirugias : null}
                 hoy={hoy}
                 regreso={regreso}
                 verEn={(c) => {

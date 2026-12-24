@@ -5,6 +5,7 @@ import { useId, useState, useTransition } from "react";
 import { Aviso, Boton, Hoja, clasesBoton } from "@/componentes/ui";
 import { EnlaceTransicion } from "@/componentes/ui/navegacion-transicion";
 import type { CierreBd } from "@/lib/datos/quirofano/cierre";
+import { SIN_SABER_SI_SE_GUARDO } from "@/lib/dominio/quirofano/sin-respuesta";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import { anularCierreAccion } from "@/lib/servidor/quirofano/cierre";
 
@@ -36,7 +37,7 @@ export function AnularCierre({ c }: { c: CierreBd }) {
     const r = await anularCierreAccion(c.cirugia_id, motivo).catch(fallaDeAccionCallada);
     if (!r || !r.ok) {
       setEnviando(false);
-      return setError(r ? r.mensaje : "No se pudo guardar. Vuelve a intentarlo.");
+      return setError(r ? r.mensaje : SIN_SABER_SI_SE_GUARDO);
     }
     // Vuelve el formulario del cierre: esta pantalla se cambia sola.
     window.scrollTo(0, 0);
