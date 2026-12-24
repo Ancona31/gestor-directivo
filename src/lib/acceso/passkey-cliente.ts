@@ -12,6 +12,7 @@ import type {
   PublicKeyCredentialRequestOptionsJSON,
   RegistrationResponseJSON,
 } from "@simplewebauthn/browser";
+import { noHuboRespuesta } from "@/lib/navegacion/acciones";
 
 type Paso<T> = { ok: true; valor: T } | { ok: false; error: string };
 
@@ -28,7 +29,7 @@ export async function registrarPasskey(
   opciones: () => Promise<Paso<{ opciones: PublicKeyCredentialCreationOptionsJSON; reto: string }>>,
   verificar: (reto: string, r: RegistrationResponseJSON) => Promise<Paso<null>>,
 ): Promise<string | null> {
-  const o = await opciones();
+  const o = await opciones().catch(noHuboRespuesta);
   if (!o.ok) return o.error;
   let respuesta: RegistrationResponseJSON;
   try {
@@ -36,7 +37,7 @@ export async function registrarPasskey(
   } catch {
     return CANCELADO;
   }
-  const v = await verificar(o.valor.reto, respuesta);
+  const v = await verificar(o.valor.reto, respuesta).catch(noHuboRespuesta);
   return v.ok ? null : v.error;
 }
 
@@ -45,7 +46,7 @@ export async function usarPasskey(
   opciones: () => Promise<Paso<{ opciones: PublicKeyCredentialRequestOptionsJSON; reto: string }>>,
   verificar: (reto: string, r: AuthenticationResponseJSON) => Promise<Paso<null>>,
 ): Promise<string | null> {
-  const o = await opciones();
+  const o = await opciones().catch(noHuboRespuesta);
   if (!o.ok) return o.error;
   let respuesta: AuthenticationResponseJSON;
   try {
@@ -53,7 +54,7 @@ export async function usarPasskey(
   } catch {
     return CANCELADO;
   }
-  const v = await verificar(o.valor.reto, respuesta);
+  const v = await verificar(o.valor.reto, respuesta).catch(noHuboRespuesta);
   return v.ok ? null : v.error;
 }
 
@@ -67,7 +68,7 @@ export async function autenticarCon<T>(
   opciones: () => Promise<Paso<{ opciones: PublicKeyCredentialRequestOptionsJSON; reto: string }>>,
   verificar: (reto: string, r: AuthenticationResponseJSON) => Promise<Paso<T>>,
 ): Promise<Paso<T>> {
-  const o = await opciones();
+  const o = await opciones().catch(noHuboRespuesta);
   if (!o.ok) return o;
   let respuesta: AuthenticationResponseJSON;
   try {
@@ -75,5 +76,5 @@ export async function autenticarCon<T>(
   } catch {
     return { ok: false, error: CANCELADO };
   }
-  return verificar(o.valor.reto, respuesta);
+  return verificar(o.valor.reto, respuesta).catch(noHuboRespuesta);
 }

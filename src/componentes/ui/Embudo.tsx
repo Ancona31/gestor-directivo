@@ -230,7 +230,7 @@ export function Embudo({
       setErrorEnvio(
         e instanceof Error && e.message
           ? e.message
-          : "No se pudo guardar. Lo capturado sigue aquí; intenta de nuevo.",
+          : "No sabemos si se guardó. Lo capturado sigue aquí; revísalo antes de repetir.",
       );
     } finally {
       setEnviando(false);
@@ -453,7 +453,7 @@ export function Embudo({
               ))}
             </dl>
             {errorEnvio ? (
-              <Aviso tono="error" titulo="No se guardó" anunciar="urgente">
+              <Aviso tono="error" titulo="No se terminó" anunciar="urgente">
                 {errorEnvio}
               </Aviso>
             ) : null}

@@ -3,8 +3,10 @@
 import { useActionState } from "react";
 import { Aviso, Boton, Campo } from "@/componentes/ui";
 import { instalarCuentaJefatura, type EstadoInstalacion } from "@/lib/servidor/jefatura";
+import { formularioEnPie } from "@/lib/navegacion/acciones";
 
 const INICIAL: EstadoInstalacion = { error: null };
+const enPie = formularioEnPie(instalarCuentaJefatura);
 
 export function FormularioInstalar({
   token,
@@ -13,7 +15,7 @@ export function FormularioInstalar({
   token: string;
   restablecer: boolean;
 }) {
-  const [estado, accion, guardando] = useActionState(instalarCuentaJefatura, INICIAL);
+  const [estado, accion, guardando] = useActionState(enPie, INICIAL);
   return (
     <form action={accion} className="flex flex-col gap-4" noValidate>
       <input type="hidden" name="token" value={token} />

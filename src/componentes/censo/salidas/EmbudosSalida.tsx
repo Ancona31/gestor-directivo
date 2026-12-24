@@ -89,6 +89,7 @@ import {
   type ContextoSalida,
   type Respuestas,
 } from "./flujo-salidas";
+import { noSabemos } from "@/lib/navegacion/acciones";
 
 /** Lo mínimo del paciente que ven todos los embudos (línea de lo ya resuelto). */
 export interface PacienteSalida {
@@ -204,7 +205,7 @@ async function alEgresoSinOperarse(
   motivo: "alta_voluntaria" | "traslado",
   ir: (ruta: string) => void,
 ): Promise<ResultadoGuardado> {
-  const r = await seVaSinOperarseAccion(p.estanciaId, motivo);
+  const r = await seVaSinOperarseAccion(p.estanciaId, motivo).catch(noSabemos);
   if (r.ok) ir(`/censo/${p.estanciaId}/egreso?tipo=${motivo}`);
   return aGuardado(r);
 }
@@ -220,7 +221,7 @@ async function deshacerConSinCirugia(
 ): Promise<string | null> {
   const e = await deshacerAccion();
   if (e || !sinCirugia) return e;
-  return errorDe(await deshacerSinOperarseAccion(p.estanciaId));
+  return errorDe(await deshacerSinOperarseAccion(p.estanciaId).catch(noSabemos));
 }
 
 /** Lo que deja un embudo al terminar: va a la barra «Sigue» (sin pantalla «Listo»). */
@@ -307,7 +308,9 @@ export function EmbudoSalida({
             />
           )}
           alGuardar={async (a) => {
-            const r = await guardarSalidaAccion(p.estanciaId, cirugiaId, planSalida(a, ctx));
+            const r = await guardarSalidaAccion(p.estanciaId, cirugiaId, planSalida(a, ctx)).catch(
+              noSabemos,
+            );
             if (r.ok)
               listo({
                 titulo:
@@ -396,7 +399,7 @@ export function EmbudoEgreso({ p, contexto }: { p: PacienteSalida; contexto: Con
           )}
           alGuardar={async (a) => {
             const plan = planEgreso(a, ctx);
-            const r = await egresarAccion(p.estanciaId, plan);
+            const r = await egresarAccion(p.estanciaId, plan).catch(noSabemos);
             if (r.ok) {
               const defuncion = plan.tipo === "defuncion";
               const cambio = plan.tipo === "cambio_servicio";
@@ -416,7 +419,7 @@ export function EmbudoEgreso({ p, contexto }: { p: PacienteSalida; contexto: Con
                                 p.estanciaId,
                                 estadoGuardado(contexto.estado),
                                 p.estadoMotivo,
-                              ),
+                              ).catch(noSabemos),
                             ),
                         }
                       : null,
@@ -446,7 +449,8 @@ export function EmbudoEgreso({ p, contexto }: { p: PacienteSalida; contexto: Con
                   color: defuncion ? "gris" : cambio ? "morado" : "verde",
                   excluir: ["egresar"],
                   deshacer: {
-                    hacer: async () => errorDe(await deshacerEgresoAccion(p.estanciaId)),
+                    hacer: async () =>
+                      errorDe(await deshacerEgresoAccion(p.estanciaId).catch(noSabemos)),
                   },
                   textoDeshecho: "Sigue en el censo",
                 });
@@ -487,7 +491,7 @@ export function EmbudoAltaDemorada({ p }: { p: PacienteSalida }) {
             if (irse) return alEgresoSinOperarse(p, irse, router.replace);
             const sinCirugia = (a.sin_cirugia as MotivoSinCirugia | undefined) ?? null;
             const causa = valor(a, "causa") ?? "";
-            const r = await altaDemoradaAccion(p.estanciaId, causa, sinCirugia);
+            const r = await altaDemoradaAccion(p.estanciaId, causa, sinCirugia).catch(noSabemos);
             if (r.ok)
               listo({
                 titulo: "Alta demorada",
@@ -504,7 +508,7 @@ export function EmbudoAltaDemorada({ p }: { p: PacienteSalida }) {
                                 p.estanciaId,
                                 estadoGuardado(p.estado),
                                 p.estadoMotivo,
-                              ),
+                              ).catch(noSabemos),
                             ),
                           ),
                       }
@@ -583,7 +587,9 @@ export function EmbudoActualizar({
             }
             if ((a.u ?? o?.valor) === EN_CONDICIONES) {
               // Entrega 6: la pelota vuelve a nosotros; la actualización del día queda «Mejoró».
-              const r = await yaEnCondicionesAccion(p.estanciaId, nota, clave.current);
+              const r = await yaEnCondicionesAccion(p.estanciaId, nota, clave.current).catch(
+                noSabemos,
+              );
               if (r.ok)
                 listo({
                   titulo: "Ya está en condiciones",
@@ -591,7 +597,9 @@ export function EmbudoActualizar({
                   excluir: ["actualizar_hoy"],
                   deshacer: {
                     hacer: async () => {
-                      const d = await deshacerEnCondicionesAccion(r.valor.actualizacionId);
+                      const d = await deshacerEnCondicionesAccion(r.valor.actualizacionId).catch(
+                        noSabemos,
+                      );
                       return d.ok ? null : d.error;
                     },
                   },
@@ -610,7 +618,13 @@ export function EmbudoActualizar({
               router.replace(`/censo/${p.estanciaId}/regresa`);
               return { ok: true };
             }
-            const r = await actualizarHoyAccion(p.estanciaId, v, nota, clave.current, sinCirugia);
+            const r = await actualizarHoyAccion(
+              p.estanciaId,
+              v,
+              nota,
+              clave.current,
+              sinCirugia,
+            ).catch(noSabemos);
             if (r.ok)
               listo({
                 titulo: `Actualizado · ${ETIQUETA_VALOR_ACTUALIZACION[v]}`,
@@ -623,7 +637,10 @@ export function EmbudoActualizar({
                   hacer: () =>
                     deshacerConSinCirugia(p, sinCirugia, async () =>
                       errorDe(
-                        await anularActualizacionAccion(p.estanciaId, r.valor.actualizacionId),
+                        await anularActualizacionAccion(
+                          p.estanciaId,
+                          r.valor.actualizacionId,
+                        ).catch(noSabemos),
                       ),
                     ),
                 },
@@ -647,10 +664,14 @@ export function EmbudoActualizar({
 export function EmbudoGrave({
   p,
   motivoActual,
+  version,
 }: {
   p: PacienteSalida;
   motivoActual: string | null;
+  /** La del paciente que se ve: si otra persona lo cambió, no se pisa (1297). */
+  version: number;
 }) {
+  const router = useRouter();
   const borrador = useBorradorSalida(p, "grave", "Marcar grave");
   const pasos = useCallback(
     (a: Respuestas) =>
@@ -674,7 +695,11 @@ export function EmbudoGrave({
           unaPregunta
           alGuardar={async (a) => {
             const m = valor(a, "gm") ?? "";
-            const r = await marcarGraveSalidaAccion(p.estanciaId, true, m);
+            const r = await marcarGraveSalidaAccion(p.estanciaId, true, m, version).catch(
+              noSabemos,
+            );
+            // Otra persona lo cambió: el aviso dice cómo está y la hoja se pone al día.
+            if (!r.ok && r.codigo === "regla") router.refresh();
             if (r.ok)
               listo({
                 titulo: "Marcado grave",
@@ -685,7 +710,14 @@ export function EmbudoGrave({
                   ? null
                   : {
                       hacer: async () =>
-                        errorDe(await marcarGraveSalidaAccion(p.estanciaId, false)),
+                        errorDe(
+                          await marcarGraveSalidaAccion(
+                            p.estanciaId,
+                            false,
+                            undefined,
+                            r.valor.version,
+                          ).catch(noSabemos),
+                        ),
                     },
                 textoDeshecho: "Ya no está grave",
               });
@@ -732,9 +764,11 @@ export function EmbudoCama({
                 apartadas={apartadas}
                 alUsar={async (c) => {
                   // Primero se libera (queda registrado quién), luego se usa: la cama única la valida.
-                  const l = await liberarCamaFueraAccion(c.estanciaId, nuevaClave());
+                  const l = await liberarCamaFueraAccion(c.estanciaId, nuevaClave()).catch(
+                    noSabemos,
+                  );
                   if (!l.ok) return l.error;
-                  const r = await cambiarCamaAccion(p.estanciaId, c.cama);
+                  const r = await cambiarCamaAccion(p.estanciaId, c.cama).catch(noSabemos);
                   if (!r.ok) return r.error;
                   listo({
                     titulo: `Cama ${c.cama}`,
@@ -742,7 +776,8 @@ export function EmbudoCama({
                     icono: "cama",
                     color: "azul",
                     deshacer: {
-                      hacer: async () => errorDe(await cambiarCamaAccion(p.estanciaId, p.cama)),
+                      hacer: async () =>
+                        errorDe(await cambiarCamaAccion(p.estanciaId, p.cama).catch(noSabemos)),
                     },
                     textoDeshecho: p.cama ? `Sigue en la cama ${p.cama}` : "Sigue esperando cama",
                   });
@@ -754,7 +789,7 @@ export function EmbudoCama({
           alGuardar={async (a, o) => {
             const cama =
               o?.valor === "__espera" ? null : o && o.valor !== OTRA ? o.valor : camaElegida(a);
-            const r = await cambiarCamaAccion(p.estanciaId, cama);
+            const r = await cambiarCamaAccion(p.estanciaId, cama).catch(noSabemos);
             if (r.ok)
               listo({
                 titulo: r.valor.cama
@@ -769,7 +804,8 @@ export function EmbudoCama({
                 icono: "cama",
                 color: "azul",
                 deshacer: {
-                  hacer: async () => errorDe(await cambiarCamaAccion(p.estanciaId, p.cama)),
+                  hacer: async () =>
+                    errorDe(await cambiarCamaAccion(p.estanciaId, p.cama).catch(noSabemos)),
                 },
                 textoDeshecho: p.cama ? `Sigue en la cama ${p.cama}` : "Sigue esperando cama",
               });
@@ -825,7 +861,7 @@ export function EmbudoTercerNivel({
               p.estanciaId,
               planTercerNivel(a),
               p.estado !== "en_evolucion",
-            );
+            ).catch(noSabemos);
             if (r.ok)
               listo({
                 titulo: "Traslado a otra unidad",
@@ -845,14 +881,16 @@ export function EmbudoTercerNivel({
                 deshacer: {
                   etiqueta: "Cancelar el traslado",
                   hacer: async () => {
-                    const e = errorDe(await cancelarTercerNivelAccion(p.estanciaId));
+                    const e = errorDe(
+                      await cancelarTercerNivelAccion(p.estanciaId).catch(noSabemos),
+                    );
                     if (e || p.estado === "en_evolucion") return e;
                     return errorDe(
                       await volverAEstadoAccion(
                         p.estanciaId,
                         estadoGuardado(p.estado),
                         p.estadoMotivo,
-                      ),
+                      ).catch(noSabemos),
                     );
                   },
                 },
@@ -931,7 +969,7 @@ export function EmbudoOtroServicio({
               return { ok: true };
             }
             const plan = planOtroServicio(a);
-            const r = await otroServicioAccion(p.estanciaId, plan);
+            const r = await otroServicioAccion(p.estanciaId, plan).catch(noSabemos);
             if (r.ok)
               listo({
                 titulo: `Manejo conjunto · ${valor(a, "os")}`,
@@ -953,7 +991,11 @@ export function EmbudoOtroServicio({
                 color: "morado",
                 deshacer: {
                   hacer: async () =>
-                    errorDe(await deshacerCambioServicioAccion(p.estanciaId, r.valor.cambioId)),
+                    errorDe(
+                      await deshacerCambioServicioAccion(p.estanciaId, r.valor.cambioId).catch(
+                        noSabemos,
+                      ),
+                    ),
                 },
                 textoDeshecho: p.cama ? `Sigue en la cama ${p.cama}` : "Sigue como estaba",
               });
@@ -996,7 +1038,7 @@ export function EmbudoRegresa({
           unaPregunta
           alGuardar={async (a, o) => {
             const destino = camaDeRegreso(a, o);
-            const r = await regresaAccion(p.estanciaId, destino, clave.current);
+            const r = await regresaAccion(p.estanciaId, destino, clave.current).catch(noSabemos);
             if (r.ok)
               listo({
                 titulo: "Regresa a Ortopedia",
@@ -1012,7 +1054,11 @@ export function EmbudoRegresa({
                 color: "azul",
                 deshacer: {
                   hacer: async () =>
-                    errorDe(await deshacerCambioServicioAccion(p.estanciaId, r.valor.cambioId)),
+                    errorDe(
+                      await deshacerCambioServicioAccion(p.estanciaId, r.valor.cambioId).catch(
+                        noSabemos,
+                      ),
+                    ),
                 },
                 textoDeshecho: servicio ? `Sigue con ${servicio}` : "Sigue en otro servicio",
               });
@@ -1053,7 +1099,7 @@ export function EmbudoRequiereCirugia({
           alGuardar={async (a, o) => {
             const si = (o?.valor ?? a.r) === "si";
             const material = si && a.material ? a.material === "si" : undefined;
-            const r = await responderCirugiaAccion(p.estanciaId, si, material);
+            const r = await responderCirugiaAccion(p.estanciaId, si, material).catch(noSabemos);
             if (r.ok)
               listo({
                 titulo: si ? "Entra al protocolo prequirúrgico" : "Seguimiento diario",

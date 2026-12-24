@@ -35,6 +35,7 @@ import {
 import { CasillasPin } from "../_acceso/CasillasPin";
 import { FlujoCrearPin } from "../_acceso/FlujoCrearPin";
 import { PasoFoto } from "../_acceso/PasoFoto";
+import { noHuboRespuesta, guardarAccion, noSabemos } from "@/lib/navegacion/acciones";
 
 /**
  * Vistas de «Mi acceso» (maqueta H1): la lista de ajustes y, empujadas encima como en Ajustes, «Cambiar
@@ -126,7 +127,7 @@ export function MiAcceso({
         if (e) return setError(e);
         setHuellaAqui(true);
       } else {
-        const r = await quitarHuellaAqui();
+        const r = await quitarHuellaAqui().catch(noSabemos);
         if (!r.ok) return setError(r.error);
         setHuellaAqui(false);
       }
@@ -171,11 +172,14 @@ export function MiAcceso({
           alCancelar={() => ir({ v: "base" }, true)}
           alTerminar={() => aLaLista("Foto actualizada.")}
           alQuitar={() =>
-            iniciar(async () => {
-              const r = await quitarLaMia();
-              if (!r.ok) return setError(r.error);
-              aLaLista("Foto quitada.");
-            })
+            guardarAccion(
+              iniciar,
+              { nombre: "Quitar tu foto", accion: quitarLaMia, args: () => [], repetible: false },
+              (r) => {
+                if (!r.ok) return setError(r.error);
+                aLaLista("Foto quitada.");
+              },
+            )
           }
         />
       );
@@ -239,7 +243,7 @@ export function MiAcceso({
           <FlujoCrearPin
             alGuardar={async (pin) => {
               if (vista.con === "actual") {
-                const r = await cambiarPinConActual(vista.actual ?? "", pin);
+                const r = await cambiarPinConActual(vista.actual ?? "", pin).catch(noHuboRespuesta);
                 if (!r.ok) {
                   // El actual no era: se vuelve a pedir (el nuevo no se perdió de vista).
                   if (r.error === "PIN incorrecto." || r.error.startsWith("Demasiados")) {
@@ -250,7 +254,9 @@ export function MiAcceso({
                 }
               } else {
                 const r =
-                  vista.con === "huella" ? await olvideConPasskey(pin) : await definirPin(pin);
+                  vista.con === "huella"
+                    ? await olvideConPasskey(pin).catch(noHuboRespuesta)
+                    : await definirPin(pin).catch(noHuboRespuesta);
                 if (!r.ok) return r.error;
               }
               aLaLista(vista.con === "primero" ? "PIN creado." : "PIN cambiado.");
@@ -378,7 +384,7 @@ export function MiAcceso({
                 onClick={() =>
                   iniciar(async () => {
                     setHecho(null);
-                    const r = await recordarEsteEquipo();
+                    const r = await recordarEsteEquipo().catch(noSabemos);
                     if (!r.ok) return setError(r.error);
                     if (!r.recordado)
                       return setError(
@@ -400,10 +406,17 @@ export function MiAcceso({
               chevron={false}
               titulo={<span className="text-acento">Bloquear ahora</span>}
               onClick={() =>
-                iniciar(async () => {
-                  await bloquearAhora();
-                  window.location.replace(RUTA_DESBLOQUEAR);
-                })
+                guardarAccion(
+                  iniciar,
+                  {
+                    nombre: "Bloquear",
+                    accion: bloquearAhora,
+                    args: () => [],
+                    repetible: true,
+                    sinValor: true,
+                  },
+                  () => window.location.replace(RUTA_DESBLOQUEAR),
+                )
               }
             />
             <FilaLista
@@ -456,12 +469,20 @@ export function MiAcceso({
               const d = cerrar;
               setCerrar(null);
               if (d)
-                iniciar(async () => {
-                  const r = await cerrarMiEquipo(d.id);
-                  setError(r.ok ? null : r.error);
-                  setHecho(r.ok ? "Equipo cerrado." : null);
-                  router.refresh();
-                });
+                guardarAccion(
+                  iniciar,
+                  {
+                    nombre: "Cerrar el equipo",
+                    accion: cerrarMiEquipo,
+                    args: () => [d.id],
+                    repetible: false,
+                  },
+                  (r) => {
+                    setError(r.ok ? null : r.error);
+                    setHecho(r.ok ? "Equipo cerrado." : null);
+                    router.refresh();
+                  },
+                );
             },
           },
         ]}
@@ -479,11 +500,19 @@ export function MiAcceso({
             estilo: "destructiva",
             alElegir: () => {
               setCerrarTodo(false);
-              iniciar(async () => {
-                const r = await cerrarTodosMisAccesos();
-                if (!r.ok) return setError(r.error);
-                window.location.replace(RUTA_ENTRADA);
-              });
+              guardarAccion(
+                iniciar,
+                {
+                  nombre: "Cerrar todos tus accesos",
+                  accion: cerrarTodosMisAccesos,
+                  args: () => [],
+                  repetible: false,
+                },
+                (r) => {
+                  if (!r.ok) return setError(r.error);
+                  window.location.replace(RUTA_ENTRADA);
+                },
+              );
             },
           },
         ]}

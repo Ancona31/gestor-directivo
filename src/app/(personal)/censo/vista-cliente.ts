@@ -10,6 +10,7 @@ import {
 } from "@/lib/dominio/censo/vista";
 import { usePiso } from "../_piso/contexto";
 import { guardarPestanaAccion, guardarVistaAccion } from "./acciones-vista";
+import { fallaDeAccion, noSabemos } from "@/lib/navegacion/acciones";
 
 /** Espera tras el último cambio antes de guardar (varios toques seguidos = un guardado). */
 const ESPERA_GUARDAR_MS = 700;
@@ -47,7 +48,7 @@ export function useVistaCenso(
     const v = pendiente.current;
     pendiente.current = undefined;
     if (v === undefined || !miVista.editable) return;
-    const r = await guardarVistaAccion(v);
+    const r = await guardarVistaAccion(v).catch(noSabemos);
     if (r.ok) {
       avisado.current = false;
       return;
@@ -55,7 +56,7 @@ export function useVistaCenso(
     if (avisado.current) return;
     avisado.current = true;
     piso.avisar({
-      titulo: "No se guardó tu vista",
+      titulo: "codigo" in r ? "No llegó la respuesta" : "No se guardó tu vista",
       mensaje: r.error,
       icono: "atencion",
       tono: "rojo",
@@ -107,7 +108,7 @@ export function useVistaCenso(
   const elegirPestana = useCallback(
     (p: PestanaCenso) => {
       setPestana(p);
-      if (miVista.editable) void guardarPestanaAccion(p);
+      if (miVista.editable) void guardarPestanaAccion(p).catch(fallaDeAccion);
     },
     [miVista.editable],
   );

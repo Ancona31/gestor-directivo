@@ -16,6 +16,7 @@ import {
 } from "@/lib/dominio/censo/columnas";
 import { usePiso } from "../_piso/contexto";
 import { apagarColumnasAccion, ordenarColumnasAccion } from "./acciones-columnas";
+import { noSabemos } from "@/lib/navegacion/acciones";
 
 /** Espera tras el último cambio antes de guardar (teclado: varias flechas seguidas = un cambio). */
 const ESPERA_GUARDAR_MS = 650;
@@ -32,12 +33,12 @@ async function guardarOrden(
   nuevo: ColumnaOrdenable[],
   previo: ColumnaOrdenable[],
 ): Promise<void> {
-  const r = await ordenarColumnasAccion(esOrdenDeFabrica(nuevo) ? null : nuevo);
+  const r = await ordenarColumnasAccion(esOrdenDeFabrica(nuevo) ? null : nuevo).catch(noSabemos);
   ctx.base.current = null;
   if (!r.ok) {
     ctx.setOrden(previo);
     ctx.avisar({
-      titulo: "No se guardó el orden",
+      titulo: "codigo" in r ? "No llegó la respuesta" : "No se guardó el orden",
       mensaje: r.error,
       icono: "atencion",
       tono: "rojo",
@@ -143,11 +144,13 @@ async function guardarApagadas(
   previas: ColumnaOrdenable[],
 ): Promise<void> {
   ctx.setApagadas(nuevas);
-  const r = await apagarColumnasAccion(sonApagadasDeFabrica(nuevas) ? null : nuevas);
+  const r = await apagarColumnasAccion(sonApagadasDeFabrica(nuevas) ? null : nuevas).catch(
+    noSabemos,
+  );
   if (!r.ok) {
     ctx.setApagadas(previas);
     ctx.avisar({
-      titulo: "No se guardaron las columnas",
+      titulo: "codigo" in r ? "No llegó la respuesta" : "No se guardaron las columnas",
       mensaje: r.error,
       icono: "atencion",
       tono: "rojo",

@@ -26,6 +26,7 @@ import { altaMedicoBase, altaResidente, cambiarActivo, crearEnlacePersona } from
 import { EnlaceNuevo } from "../../_componentes/EnlaceNuevo";
 import type { GuardiaCatalogo } from "../../datos";
 import type { ClasePlantilla } from "../Plantilla";
+import { noSabemos } from "@/lib/navegacion/acciones";
 
 /** Turnos del médico de base (la jornada acumulada sigue en el catálogo para los que ya la tienen). */
 const TURNOS_ALTA: TurnoLaboral[] = ["matutino", "vespertino", "nocturno"];
@@ -207,7 +208,7 @@ export function AltaPersonal({
               onClick={() =>
                 iniciarEnlace(async () => {
                   setErrorDeshacer(null);
-                  const r = await crearEnlacePersona(listo.id);
+                  const r = await crearEnlacePersona(listo.id).catch(noSabemos);
                   if (r.ok) setEnlace(r.valor.enlace);
                   else setErrorDeshacer(r.error);
                 })
@@ -240,7 +241,7 @@ export function AltaPersonal({
               onClick={() =>
                 iniciar(async () => {
                   setErrorDeshacer(null);
-                  const r = await cambiarActivo(listo.id, 1, false);
+                  const r = await cambiarActivo(listo.id, 1, false).catch(noSabemos);
                   if (r.ok) setDeshecho(true);
                   else setErrorDeshacer(r.error);
                 })
@@ -278,7 +279,7 @@ export function AltaPersonal({
                 turno:
                   typeof r.turno === "string" && r.turno ? (r.turno as TurnoLaboral) : undefined,
                 entraAlRol: r.rol === "si",
-              })
+              }).catch(noSabemos)
             : await altaResidente({
                 nombre,
                 grado: String(r.grado) as Grado,
@@ -289,7 +290,7 @@ export function AltaPersonal({
                   esRotante(r) && typeof r.fin_rotacion === "string" && r.fin_rotacion
                     ? r.fin_rotacion
                     : undefined,
-              });
+              }).catch(noSabemos);
         if (!resultado.ok) throw new Error(resultado.error);
         setListo({ id: resultado.valor.id, nombre });
       }}

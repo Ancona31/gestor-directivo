@@ -1,9 +1,10 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { Boton, Campo, EnlaceTransicion, Icono, Modal, clases } from "@/componentes/ui";
 import { RUTA_ENTREGA_GUARDIA } from "@/lib/navegacion/bloques";
 import { darPorEntregadaAccion, pedirEntregaAccion } from "./acciones-entrega-jefe";
+import { guardarAccion } from "@/lib/navegacion/acciones";
 
 /** El texto que propone la base al pedir la entrega (Ángel, 4 dic). */
 export const NOTA_PEDIR_ENTREGA = "Entregar la guardia · la pidió el jefe";
@@ -51,31 +52,42 @@ export function GuardiaSinEntregar({
   const [hecho, setHecho] = useState<string | null>(null);
   const [cerrando, iniciarCierre] = useTransition();
   const [pidiendo, iniciarPedido] = useTransition();
-  // Una clave por toque: un doble toque o un reintento no duplican nada.
-  const claveCierre = useRef<string>("");
-  const clavePedido = useRef<string>("");
 
   const darPorEntregada = () => {
-    if (!claveCierre.current) claveCierre.current = crypto.randomUUID();
     setError(null);
-    iniciarCierre(async () => {
-      const r = await darPorEntregadaAccion(claveCierre.current);
-      if (!r.ok) setError(r.error);
-      else setHecho("La diste por entregada: queda registrado que la cerró el jefe.");
-    });
+    guardarAccion(
+      iniciarCierre,
+      {
+        nombre: "Dar por entregada la guardia",
+        accion: darPorEntregadaAccion,
+        args: (clave) => [clave],
+        repetible: true,
+      },
+      (r) => {
+        if (!r.ok) setError(r.error);
+        else setHecho("La diste por entregada: queda registrado que la cerró el jefe.");
+      },
+    );
   };
   const pedir = () => {
-    if (!clavePedido.current) clavePedido.current = crypto.randomUUID();
     setError(null);
-    iniciarPedido(async () => {
-      const r = await pedirEntregaAccion(texto, clavePedido.current);
-      if (!r.ok) {
-        setError(r.error);
-        return;
-      }
-      setHoja(false);
-      setHecho("Se pidió la entrega a todos los residentes.");
-    });
+    guardarAccion(
+      iniciarPedido,
+      {
+        nombre: "Pedir la entrega",
+        accion: pedirEntregaAccion,
+        args: (clave) => [texto, clave],
+        repetible: true,
+      },
+      (r) => {
+        if (!r.ok) {
+          setError(r.error);
+          return;
+        }
+        setHoja(false);
+        setHecho("Se pidió la entrega a todos los residentes.");
+      },
+    );
   };
 
   return (
@@ -147,7 +159,6 @@ export function GuardiaSinEntregar({
                     tamano="compacto"
                     variante="peligro-tintado"
                     onClick={() => {
-                      clavePedido.current = "";
                       setTexto(NOTA_PEDIR_ENTREGA);
                       setError(null);
                       setHoja(true);

@@ -16,7 +16,7 @@ import {
   GrupoOpcionesEmbudo,
   OpcionEmbudo,
 } from "@/componentes/ui";
-import { completarIngresoAccion, type Resultado } from "@/app/(personal)/_piso/acciones";
+import { completarIngresoAccion } from "@/app/(personal)/_piso/acciones";
 import { cerrarEstudioConFotosAccion } from "@/app/(personal)/_piso/acciones-adjuntos";
 import {
   OpcionesAntecedente,
@@ -32,7 +32,6 @@ import {
 } from "@/componentes/censo/salidas/EmbudosSalida";
 import { RanurasDeEstudio, type FotoTomada } from "@/componentes/fotos/RanurasDeEstudio";
 import { useFotosDeEstudio } from "@/componentes/fotos/useFotosDeEstudio";
-import type { DatoCompletado } from "@/lib/datos/censo";
 import {
   ETIQUETA_FALTA_INGRESO,
   ETIQUETA_LADO,
@@ -41,7 +40,7 @@ import {
   type RespuestaIngreso,
 } from "@/lib/dominio/censo";
 import { MAX_MOTIVO_SIN_ESTUDIO, motivoOtroValido } from "@/lib/dominio/censo/estudios-de-imagen";
-import { siFallaLaAccion } from "@/lib/navegacion/acciones";
+import { tituloDeError, noSabemos } from "@/lib/navegacion/acciones";
 import { cierreDelRecorrido, faltaAnterior, siguienteFalta } from "./flujo-completar";
 
 export interface DatosCompletar {
@@ -138,16 +137,14 @@ function Recorrido({
     enCurso.current = true;
     setEnviando(true);
     setError(null);
-    const r = await completarIngresoAccion(p.estanciaId, respuesta).catch(
-      siFallaLaAccion((): Resultado<DatoCompletado> => ({
-        ok: false,
-        error: "No hubo conexión. Vuelve a tocar tu respuesta.",
-      })),
-    );
+    const r = await completarIngresoAccion(p.estanciaId, respuesta).catch(noSabemos);
     enCurso.current = false;
     setEnviando(false);
     if (!r.ok) {
-      setError({ titulo: r.sesionVencida ? "Tu sesión terminó" : "No se guardó", texto: r.error });
+      setError({
+        titulo: tituloDeError(r.sesionVencida ? "sesion" : "codigo" in r ? r.codigo : null),
+        texto: r.error,
+      });
       return;
     }
     setFaltan(r.valor.faltan);
@@ -162,7 +159,7 @@ function Recorrido({
       { estanciaId: p.estanciaId, pendienteId: pendienteImagen },
       fotos,
       async () => {
-        const c = await cerrarEstudioConFotosAccion(pendienteImagen);
+        const c = await cerrarEstudioConFotosAccion(pendienteImagen).catch(noSabemos);
         return c.ok ? { ok: true } : { ok: false, error: c.error };
       },
     );

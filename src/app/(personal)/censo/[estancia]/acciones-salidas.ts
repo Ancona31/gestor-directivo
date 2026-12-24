@@ -233,9 +233,17 @@ export async function marcarGraveSalidaAccion(
   estanciaId: string,
   grave: boolean,
   motivo?: string,
-): Promise<RespuestaSalida> {
+  version?: number,
+): Promise<RespuestaSalida<{ version: number }>> {
   return entregar(
-    await marcarGraveSalidaCaso(await clienteServidor(), estanciaId, grave, motivo, AL_CAPTURAR),
+    await marcarGraveSalidaCaso(
+      await clienteServidor(),
+      estanciaId,
+      grave,
+      motivo,
+      typeof version === "number" ? version : undefined,
+      AL_CAPTURAR,
+    ),
   );
 }
 
