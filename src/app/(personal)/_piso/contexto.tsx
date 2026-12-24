@@ -93,7 +93,12 @@ import { PanelMaterial, type MaterialDePaciente } from "./PanelMaterial";
 import { CONFIG_LABS_FABRICA, type ConfigLabs } from "@/lib/dominio/historico-labs";
 import { CapturarLabs } from "./LabsPorBateria";
 import { HojaDiferirAlta, type PacienteParaDiferir, type PreguntaDiferir } from "./DarDeAlta";
-import { siFallaLaAccion } from "@/lib/navegacion/acciones";
+import {
+  enviarAccion,
+  guardarAccion,
+  noSabemos,
+  TEXTO_SIN_RESPUESTA,
+} from "@/lib/navegacion/acciones";
 import { tarjetaAbierta } from "./tarjeta-abierta";
 
 interface AvisoPiso {
@@ -482,21 +487,29 @@ export function ProveedorPiso({
     (respuesta: string[]) => {
       const p = pregunta;
       if (!p) return;
-      iniciarContestar(async () => {
-        const r = await contestarPreguntaAccion(p.estanciaId, p.pregunta, respuesta);
-        if (!revisar(r)) return;
-        if (p.pendienteId) {
-          const id = p.pendienteId;
-          setOcultos((s) => new Set(s).add(id));
-        }
-        setPregunta(null);
-        mostrar({
-          titulo: "Anotado",
-          mensaje: p.paciente ? `${r.valor.nota} · ${p.paciente}` : r.valor.nota,
-          icono: "cheque",
-          tono: "verde",
-        });
-      });
+      guardarAccion(
+        iniciarContestar,
+        {
+          nombre: "Contestar la pregunta",
+          accion: contestarPreguntaAccion,
+          args: () => [p.estanciaId, p.pregunta, respuesta],
+          repetible: true,
+        },
+        (r) => {
+          if (!revisar(r)) return;
+          if (p.pendienteId) {
+            const id = p.pendienteId;
+            setOcultos((s) => new Set(s).add(id));
+          }
+          setPregunta(null);
+          mostrar({
+            titulo: "Anotado",
+            mensaje: p.paciente ? `${r.valor.nota} · ${p.paciente}` : r.valor.nota,
+            icono: "cheque",
+            tono: "verde",
+          });
+        },
+      );
     },
     [pregunta, revisar, mostrar],
   );
@@ -591,13 +604,22 @@ export function ProveedorPiso({
         accion: {
           etiqueta: "Deshacer",
           alElegir: () =>
-            iniciar(async () => {
-              const d = await deshacerPendienteAccion(pendienteId);
-              if (revisar(d)) {
-                quitar(pendienteId);
-                mostrar({ titulo: "Se deshizo", mensaje, icono: "deshacer", tono: "acento" });
-              }
-            }),
+            guardarAccion(
+              iniciar,
+              {
+                nombre: "Deshacer el pendiente",
+                sobre: `pendiente:${pendienteId}`,
+                accion: deshacerPendienteAccion,
+                args: () => [pendienteId],
+                repetible: true,
+              },
+              (d) => {
+                if (revisar(d)) {
+                  quitar(pendienteId);
+                  mostrar({ titulo: "Se deshizo", mensaje, icono: "deshacer", tono: "acento" });
+                }
+              },
+            ),
         },
       }),
     [mostrar, revisar, quitar],
@@ -723,16 +745,21 @@ export function ProveedorPiso({
       if (de && tiempo === "recabar") {
         if (opciones?.yaLlego && esperaQueLlegue(de)) {
           setOcultos((s) => new Set(s).add(pendienteId));
-          iniciar(async () => {
-            const r = await cerrarPendienteAccion(pendienteId, YA_LLEGO_MATERIAL).catch(
-              siFallaLaAccion(() => ({
-                ok: false as const,
-                error: "No se pudo guardar. Revisa la conexión y vuelve a intentarlo.",
-              })),
-            );
-            if (!revisar(r)) return quitar(pendienteId);
-            avisarConDeshacer(YA_LLEGO_MATERIAL, de.paciente ?? texto, pendienteId, "cheque");
-          });
+          guardarAccion(
+            iniciar,
+            {
+              nombre: YA_LLEGO_MATERIAL,
+              sobre: `pendiente:${pendienteId}`,
+              accion: cerrarPendienteAccion,
+              args: () => [pendienteId, YA_LLEGO_MATERIAL],
+              repetible: true,
+            },
+            (r) => {
+              if (!revisar(r)) return quitar(pendienteId);
+              avisarConDeshacer(YA_LLEGO_MATERIAL, de.paciente ?? texto, pendienteId, "cheque");
+            },
+            () => quitar(pendienteId),
+          );
           return;
         }
         if (cierreDe(de.tipo) === "laboratorios") {
@@ -770,139 +797,158 @@ export function ProveedorPiso({
         return;
       }
       setOcultos((s) => new Set(s).add(pendienteId));
-      iniciar(async () => {
-        const r = await resolverPendienteAccion(pendienteId);
-        if (!revisar(r)) {
-          quitar(pendienteId);
-          return;
-        }
-        // La curación también ofrece «Foto», opcional (u1, 0650).
-        const tipoFoto = de && fotoAlCompletar(de.tipo) ? de.tipo : null;
-        // «Imprimir solicitud»: último paso opcional de los pendientes de pedir estudios.
-        const formato = de ? formatoAlCompletar(de.tipo) : null;
-        const imprimirDe =
-          de && formato
+      guardarAccion(
+        iniciar,
+        {
+          nombre: "Marcar hecho",
+          sobre: `pendiente:${pendienteId}`,
+          accion: resolverPendienteAccion,
+          args: () => [pendienteId],
+          repetible: true,
+        },
+        async (r) => {
+          if (!revisar(r)) {
+            quitar(pendienteId);
+            return;
+          }
+          // La curación también ofrece «Foto», opcional (u1, 0650).
+          const tipoFoto = de && fotoAlCompletar(de.tipo) ? de.tipo : null;
+          // «Imprimir solicitud»: último paso opcional de los pendientes de pedir estudios.
+          const formato = de ? formatoAlCompletar(de.tipo) : null;
+          const imprimirDe =
+            de && formato
+              ? () =>
+                  imprimirSolicitud({
+                    estanciaId: de.estanciaId,
+                    formato,
+                    pendienteId,
+                    paciente: de.paciente,
+                  })
+              : null;
+          const tomarFotoDe =
+            de && tipoFoto
+              ? () =>
+                  tomarFoto({
+                    pendienteId,
+                    estanciaId: de.estanciaId,
+                    tipo: tipoFoto,
+                    paciente: de.paciente,
+                  })
+              : null;
+          // Cualquier otro (p9): «Evidencia» abre foto (cámara o galería) y la nota que se añade.
+          const evidenciaDeEste = de
             ? () =>
-                imprimirSolicitud({
-                  estanciaId: de.estanciaId,
-                  formato,
+                evidencia({
                   pendienteId,
+                  estanciaId: de.estanciaId,
+                  tipo: de.tipo,
+                  texto,
                   paciente: de.paciente,
+                  conNota: true,
                 })
             : null;
-        const tomarFotoDe =
-          de && tipoFoto
-            ? () =>
-                tomarFoto({
-                  pendienteId,
-                  estanciaId: de.estanciaId,
-                  tipo: tipoFoto,
-                  paciente: de.paciente,
-                })
-            : null;
-        // Cualquier otro (p9): «Evidencia» abre foto (cámara o galería) y la nota que se añade.
-        const evidenciaDeEste = de
-          ? () =>
-              evidencia({
-                pendienteId,
-                estanciaId: de.estanciaId,
-                tipo: de.tipo,
-                texto,
-                paciente: de.paciente,
-                conNota: true,
-              })
-          : null;
-        if (de?.enFicha) {
-          // Barra «Sigue» (mesa de Piso, paquete 1): lo hecho, «Deshacer» y lo siguiente.
-          mostrar(null);
-          mostrarSigue({
-            titulo: "Resuelto",
-            detalle: r.valor.siguiente ? `${texto} · sigue "¿ya se tomaron?"` : texto,
-            estanciaId: de.estanciaId,
-            conIcono:
-              tipoFoto && tomarFotoDe
-                ? {
-                    etiqueta: `Tomar foto: ${tituloFotoPendiente(tipoFoto)}`,
-                    texto: "Foto",
-                    icono: "camara",
-                    alElegir: tomarFotoDe,
-                  }
-                : !formato && evidenciaDeEste
+          if (de?.enFicha) {
+            // Barra «Sigue» (mesa de Piso, paquete 1): lo hecho, «Deshacer» y lo siguiente.
+            mostrar(null);
+            mostrarSigue({
+              titulo: "Resuelto",
+              detalle: r.valor.siguiente ? `${texto} · sigue "¿ya se tomaron?"` : texto,
+              estanciaId: de.estanciaId,
+              conIcono:
+                tipoFoto && tomarFotoDe
                   ? {
-                      etiqueta: `Agregar evidencia: ${texto}`,
-                      texto: "Evidencia",
-                      icono: "clip",
-                      alElegir: evidenciaDeEste,
+                      etiqueta: `Tomar foto: ${tituloFotoPendiente(tipoFoto)}`,
+                      texto: "Foto",
+                      icono: "camara",
+                      alElegir: tomarFotoDe,
+                    }
+                  : !formato && evidenciaDeEste
+                    ? {
+                        etiqueta: `Agregar evidencia: ${texto}`,
+                        texto: "Evidencia",
+                        icono: "clip",
+                        alElegir: evidenciaDeEste,
+                      }
+                    : null,
+              imprimir:
+                formato && imprimirDe
+                  ? {
+                      etiqueta: `Imprimir solicitud: ${FICHA_FORMATO[formato].nombre}`,
+                      alElegir: imprimirDe,
                     }
                   : null,
-            imprimir:
-              formato && imprimirDe
+              deshacer: {
+                hacer: async () => {
+                  const d = await deshacerPendienteAccion(pendienteId).catch(noSabemos);
+                  if (!d.ok) {
+                    if (d.sesionVencida) setSesionVencida(true);
+                    return d.error;
+                  }
+                  quitar(pendienteId);
+                  return null;
+                },
+              },
+              textoDeshecho: `Se deshizo · ${texto}`,
+            });
+            return;
+          }
+          mostrar({
+            titulo: "Resuelto",
+            mensaje: r.valor.siguiente ? `${texto} · sigue "¿ya se tomaron?"` : texto,
+            icono: "cheque",
+            tono: "verde",
+            accionIcono:
+              !tipoFoto && formato && imprimirDe
                 ? {
                     etiqueta: `Imprimir solicitud: ${FICHA_FORMATO[formato].nombre}`,
+                    texto: "Imprimir",
+                    icono: "imprimir",
                     alElegir: imprimirDe,
                   }
-                : null,
-            deshacer: {
-              hacer: async () => {
-                const d = await deshacerPendienteAccion(pendienteId);
-                if (!d.ok) {
-                  if (d.sesionVencida) setSesionVencida(true);
-                  return d.error;
-                }
-                quitar(pendienteId);
-                return null;
-              },
-            },
-            textoDeshecho: `Se deshizo · ${texto}`,
-          });
-          return;
-        }
-        mostrar({
-          titulo: "Resuelto",
-          mensaje: r.valor.siguiente ? `${texto} · sigue "¿ya se tomaron?"` : texto,
-          icono: "cheque",
-          tono: "verde",
-          accionIcono:
-            !tipoFoto && formato && imprimirDe
-              ? {
-                  etiqueta: `Imprimir solicitud: ${FICHA_FORMATO[formato].nombre}`,
-                  texto: "Imprimir",
-                  icono: "imprimir",
-                  alElegir: imprimirDe,
-                }
-              : de && tipoFoto && tomarFotoDe
-                ? {
-                    etiqueta: `Tomar foto: ${tituloFotoPendiente(tipoFoto)}`,
-                    texto: "Foto",
-                    icono: "camara",
-                    alElegir: tomarFotoDe,
-                  }
-                : !formato && evidenciaDeEste
+                : de && tipoFoto && tomarFotoDe
                   ? {
-                      etiqueta: `Agregar evidencia: ${texto}`,
-                      texto: "Evidencia",
-                      icono: "clip",
-                      alElegir: evidenciaDeEste,
+                      etiqueta: `Tomar foto: ${tituloFotoPendiente(tipoFoto)}`,
+                      texto: "Foto",
+                      icono: "camara",
+                      alElegir: tomarFotoDe,
                     }
-                  : undefined,
-          accion: {
-            etiqueta: "Deshacer",
-            alElegir: () =>
-              iniciar(async () => {
-                const d = await deshacerPendienteAccion(pendienteId);
-                if (revisar(d)) {
-                  quitar(pendienteId);
-                  mostrar({
-                    titulo: "Se deshizo",
-                    mensaje: texto,
-                    icono: "deshacer",
-                    tono: "acento",
-                  });
-                }
-              }),
-          },
-        });
-      });
+                  : !formato && evidenciaDeEste
+                    ? {
+                        etiqueta: `Agregar evidencia: ${texto}`,
+                        texto: "Evidencia",
+                        icono: "clip",
+                        alElegir: evidenciaDeEste,
+                      }
+                    : undefined,
+            accion: {
+              etiqueta: "Deshacer",
+              alElegir: () =>
+                guardarAccion(
+                  iniciar,
+                  {
+                    nombre: "Deshacer el pendiente",
+                    sobre: `pendiente:${pendienteId}`,
+                    accion: deshacerPendienteAccion,
+                    args: () => [pendienteId],
+                    repetible: true,
+                  },
+                  (d) => {
+                    if (revisar(d)) {
+                      quitar(pendienteId);
+                      mostrar({
+                        titulo: "Se deshizo",
+                        mensaje: texto,
+                        icono: "deshacer",
+                        tono: "acento",
+                      });
+                    }
+                  },
+                ),
+            },
+          });
+        },
+        () => quitar(pendienteId),
+      );
     },
     [
       revisar,
@@ -926,16 +972,21 @@ export function ProveedorPiso({
       const clave = claveTarea(cirugiaId, tarea);
       const toque = ++toques.current;
       setTareas((m) => marcar(m, clave, hecho, toque));
-      iniciar(async () => {
-        const r = await marcarPreparacionAccion(cirugiaId, tarea, hecho).catch(
-          siFallaLaAccion(() => ({
-            ok: false as const,
-            error: "No se pudo guardar. Revisa la conexión y vuelve a intentarlo.",
-          })),
-        );
-        setTareas((m) => (r.ok ? confirmar(m, clave, toque) : revertir(m, clave, toque)));
-        revisar(r);
-      });
+      guardarAccion(
+        iniciar,
+        {
+          nombre: "Preparar para mañana",
+          sobre: `preparar:${clave}`,
+          accion: marcarPreparacionAccion,
+          args: () => [cirugiaId, tarea, hecho],
+          repetible: true,
+        },
+        (r) => {
+          setTareas((m) => (r.ok ? confirmar(m, clave, toque) : revertir(m, clave, toque)));
+          revisar(r);
+        },
+        () => setTareas((m) => revertir(m, clave, toque)),
+      );
     },
     [revisar],
   );
@@ -1061,7 +1112,15 @@ export function ProveedorPiso({
         alCerrar={() => setSolicitud(null)}
         alSinImprimir={async (x) => {
           if (!x.pendienteId) return null;
-          const r = await solicitarSinImprimirAccion(x.pendienteId, crypto.randomUUID());
+          const { pendienteId } = x;
+          const r = await enviarAccion({
+            nombre: "Ya la entregué sin imprimir",
+            sobre: `pendiente:${pendienteId}`,
+            accion: solicitarSinImprimirAccion,
+            args: (clave) => [pendienteId, clave],
+            repetible: true,
+          });
+          if (!r) return TEXTO_SIN_RESPUESTA;
           if (!r.ok) {
             if (r.yaHecho) {
               setSolicitud(null);
@@ -1189,18 +1248,26 @@ export function ProveedorPiso({
               accion: {
                 etiqueta: "Deshacer",
                 alElegir: () =>
-                  iniciar(async () => {
-                    const d = await deshacerValoracionAccion(deshacer.valoracionId);
-                    if (revisar(d)) {
-                      quitar(p.pendienteId);
-                      mostrar({
-                        titulo: "Se deshizo",
-                        mensaje: texto,
-                        icono: "deshacer",
-                        tono: "acento",
-                      });
-                    }
-                  }),
+                  guardarAccion(
+                    iniciar,
+                    {
+                      nombre: "Deshacer la valoración",
+                      accion: deshacerValoracionAccion,
+                      args: () => [deshacer.valoracionId],
+                      repetible: true,
+                    },
+                    (d) => {
+                      if (revisar(d)) {
+                        quitar(p.pendienteId);
+                        mostrar({
+                          titulo: "Se deshizo",
+                          mensaje: texto,
+                          icono: "deshacer",
+                          tono: "acento",
+                        });
+                      }
+                    },
+                  ),
               },
             });
           else
@@ -1323,7 +1390,7 @@ export function ProveedorPiso({
         alCerrar={() => setEvidenciaDe((e) => (e ? { ...e, abierto: false } : e))}
         alTomar={(o, origen) => foto.current?.tomar(o, origen)}
         alGuardarNota={async (o, texto, clave) => {
-          const r = await agregarResultadoAccion(o.pendienteId, texto, clave);
+          const r = await agregarResultadoAccion(o.pendienteId, texto, clave).catch(noSabemos);
           if (!r.ok) {
             if (r.sesionVencida) setSesionVencida(true);
             return r.error;

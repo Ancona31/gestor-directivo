@@ -136,7 +136,7 @@ export async function ejecutarSalida<T>(
     }
     return sinRefresco(
       "red",
-      "No hubo respuesta del servidor. Lo elegido sigue aquí; intenta de nuevo.",
+      "No sabemos si se guardó. Lo elegido sigue aquí; revísalo antes de repetir.",
     );
   }
 }
@@ -450,13 +450,14 @@ export async function marcarGraveSalidaCaso(
   estanciaId: string,
   grave: boolean,
   motivo?: string,
+  version?: number,
   opciones?: OpcionesSalida,
-): Promise<ResultadoSalida> {
+): Promise<ResultadoSalida<{ version: number }>> {
   const m = texto(motivo);
   if (grave && !m) return falla("Escribe por qué está grave.");
   return conCaptura(cliente, opciones, estanciaId, async (c) => {
-    await marcarGrave(c, estanciaId, grave, m);
-    return undefined;
+    const e = await marcarGrave(c, estanciaId, grave, m, version);
+    return { version: e.version };
   });
 }
 

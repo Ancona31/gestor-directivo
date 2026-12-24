@@ -19,6 +19,7 @@ import {
 import { EXPLICACION_COMPLEMENTO } from "@/lib/dominio/complemento";
 import { corregirDiagnosticoAccion } from "./acciones";
 import { usePiso } from "./contexto";
+import { guardarAccion } from "@/lib/navegacion/acciones";
 
 const LADOS: LadoDiagnostico[] = ["derecho", "izquierdo", "bilateral", "no_aplica"];
 
@@ -102,27 +103,38 @@ export function CorregirDiagnostico({
   });
 
   function guardar() {
-    iniciar(async () => {
-      const r = await corregirDiagnosticoAccion(p.estancia_id, {
-        cie10: codigo?.cie10 ?? null,
-        complemento,
-        lado: pideLado ? ladoEfectivo : null,
-        version: p.version,
-      });
-      if (!r.ok) {
-        if (r.sesionVencida) piso.revisar(r);
-        setError(r.error);
-        return;
-      }
-      alCerrar();
-      if (r.valor.cambio)
-        piso.avisar({
-          titulo: "Diagnóstico corregido",
-          mensaje: vista,
-          icono: "cheque",
-          tono: "verde",
-        });
-    });
+    guardarAccion(
+      iniciar,
+      {
+        nombre: "Corregir el diagnóstico",
+        accion: corregirDiagnosticoAccion,
+        args: () => [
+          p.estancia_id,
+          {
+            cie10: codigo?.cie10 ?? null,
+            complemento,
+            lado: pideLado ? ladoEfectivo : null,
+            version: p.version,
+          },
+        ],
+        repetible: false,
+      },
+      (r) => {
+        if (!r.ok) {
+          if (r.sesionVencida) piso.revisar(r);
+          setError(r.error);
+          return;
+        }
+        alCerrar();
+        if (r.valor.cambio)
+          piso.avisar({
+            titulo: "Diagnóstico corregido",
+            mensaje: vista,
+            icono: "cheque",
+            tono: "verde",
+          });
+      },
+    );
   }
 
   const lista = consulta ? (resultados ?? []) : (frecuentes ?? []);

@@ -51,7 +51,7 @@ import {
 import { umbralEsperaCama } from "@/lib/dominio/censo";
 import { aplazarAccion, latidoModoAccion, tomarTandaAccion } from "./acciones";
 import { useDispositivo, usePantallaModo } from "./usar-modo";
-import { fallaDeAccionCallada, siFallaLaAccion } from "@/lib/navegacion/acciones";
+import { enviarAccion, fallaDeAccionCallada, guardarAccion } from "@/lib/navegacion/acciones";
 
 /**
  * Modo pendientes (Pieza 2; maqueta «modo» de docs/maquetas/pase-de-visita-y-modo-pendientes.html).
@@ -237,28 +237,27 @@ function Modo({ censo, estado, prioritarios, nombre, version }: PropsModo) {
       if (a.href) router.push(a.href);
       return;
     }
-    iniciar(async () => {
-      const r = await tomarTandaAccion(ids, crypto.randomUUID()).catch(siFallaLaAccion(() => null));
-      if (!r) {
-        piso.avisar({
-          titulo: "No hubo conexión",
-          mensaje: "Toca «Empezar» de nuevo.",
-          icono: "atencion",
-          tono: "naranja",
-        });
-        return;
-      }
-      if (!piso.revisar(r)) return;
-      if (r.valor.deOtros.length) {
-        const quien = [...new Set(r.valor.deOtros.map((x) => x.nombre))].join(", ");
-        piso.avisar({
-          titulo: r.valor.tomados.length ? `Parte ya la lleva ${quien}` : `Ya la tomó ${quien}`,
-          mensaje: r.valor.tomados.length ? "Lo demás es tuyo." : "Te proponemos otra cosa.",
-          icono: "persona",
-          tono: "acento",
-        });
-      }
-    });
+    guardarAccion(
+      iniciar,
+      {
+        nombre: "Empezar",
+        accion: tomarTandaAccion,
+        args: (clave) => [ids, clave],
+        repetible: true,
+      },
+      (r) => {
+        if (!piso.revisar(r)) return;
+        if (r.valor.deOtros.length) {
+          const quien = [...new Set(r.valor.deOtros.map((x) => x.nombre))].join(", ");
+          piso.avisar({
+            titulo: r.valor.tomados.length ? `Parte ya la lleva ${quien}` : `Ya la tomó ${quien}`,
+            mensaje: r.valor.tomados.length ? "Lo demás es tuyo." : "Te proponemos otra cosa.",
+            icono: "persona",
+            tono: "acento",
+          });
+        }
+      },
+    );
   }
 
   function hacer(t: Tarea) {
@@ -894,15 +893,23 @@ function HojaNoAhora({
     if (clase === "no_se_pudo" && (!motivo || (motivo === "otro" && !nota.trim()))) return;
     setEnviando(true);
     setError(null);
-    const r = await aplazarAccion({
+    const datos = {
       pendientes: abierta.tareas.flatMap((t) => (t.pendiente ? [t.pendiente.id] : [])),
       clase,
       motivo: clase === "no_se_pudo" ? motivo : null,
       nota: clase === "no_se_pudo" && nota.trim() ? nota.trim() : null,
-      clave: crypto.randomUUID(),
-    }).catch(siFallaLaAccion(() => null));
+    };
+    const r = await enviarAccion(
+      {
+        nombre: "No ahora",
+        accion: aplazarAccion,
+        args: (clave) => [{ ...datos, clave }],
+        repetible: true,
+      },
+      () => void enviar(clase),
+    );
     setEnviando(false);
-    if (!r) return setError("No hubo conexión. Vuelve a intentarlo.");
+    if (!r) return;
     if (!r.ok) {
       if (r.sesionVencida) piso.revisar(r);
       return setError(r.error);

@@ -82,7 +82,7 @@ function falla(e: unknown): { codigo: CodigoFalla; error: string } {
   }
   return {
     codigo: "red",
-    error: "No hubo respuesta del servidor. Lo capturado sigue aquí; intenta de nuevo.",
+    error: "No sabemos si se guardó. Lo capturado sigue aquí; revísalo antes de repetir.",
   };
 }
 

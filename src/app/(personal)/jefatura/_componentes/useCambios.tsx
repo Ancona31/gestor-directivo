@@ -3,11 +3,24 @@
 import { useCallback, useState, useTransition } from "react";
 import { Aviso, Boton } from "@/componentes/ui";
 import type { Resultado } from "../acciones";
+import { guardarAccion } from "@/lib/navegacion/acciones";
 
 interface Hecho {
   mensaje: string;
   deshacer?: () => Promise<Resultado<unknown>>;
 }
+
+/**
+ * Un cambio cualquiera, para guardarAccion. No se sabe si repetirlo es seguro (hay altas y hay
+ * cambios con versión): si se pierde la respuesta, se ofrece actualizar y revisar.
+ */
+const cambio = <T,>(accion: () => Promise<Resultado<T>>) => ({
+  nombre: "Guardar el cambio",
+  accion,
+  args: (): [] => [],
+  datos: crypto.randomUUID(),
+  repetible: false,
+});
 
 /**
  * Estado común de los cambios de la jefatura: guarda en el servidor, avisa qué se guardó y
@@ -25,17 +38,24 @@ export function useCambios() {
       alTerminar?: (ok: boolean) => void,
     ) => {
       setError(null);
-      iniciar(async () => {
-        const r = await accion();
-        if (r.ok) {
-          setHecho(alGuardar(r.valor));
-          alTerminar?.(true);
-        } else {
+      guardarAccion(
+        iniciar,
+        cambio(accion),
+        (r) => {
+          if (r.ok) {
+            setHecho(alGuardar(r.valor));
+            alTerminar?.(true);
+          } else {
+            setHecho(null);
+            setError(r.error);
+            alTerminar?.(false);
+          }
+        },
+        () => {
           setHecho(null);
-          setError(r.error);
           alTerminar?.(false);
-        }
-      });
+        },
+      );
     },
     [],
   );
@@ -44,8 +64,7 @@ export function useCambios() {
     const h = hecho;
     if (!h?.deshacer) return;
     setError(null);
-    iniciar(async () => {
-      const r = await h.deshacer!();
+    guardarAccion(iniciar, cambio(h.deshacer), (r) => {
       if (r.ok) setHecho({ mensaje: "Se deshizo el cambio." });
       else setError(r.error);
     });

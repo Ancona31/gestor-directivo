@@ -23,6 +23,7 @@ import { revocarDispositivo } from "../acciones";
 import { CambiarDatosProveedor } from "./CambiarDatosProveedor";
 import { fichaDeAcceso, type EquipoDePersona, type EventoDePersona } from "./acciones";
 import { TONO_INSIGNIA } from "./tonos";
+import { noHuboRespuesta, guardarAccion } from "@/lib/navegacion/acciones";
 
 export type VistaFicha = "ficha" | "codigo" | "telefono" | "datos";
 
@@ -122,9 +123,11 @@ function Contenido({
 
   useEffect(() => {
     let vivo = true;
-    void fichaDeAcceso(p.id).then((r) => {
-      if (vivo && r.ok) setDatos({ equipos: r.equipos, registro: r.registro });
-    });
+    void fichaDeAcceso(p.id)
+      .catch(noHuboRespuesta)
+      .then((r) => {
+        if (vivo && r.ok) setDatos({ equipos: r.equipos, registro: r.registro });
+      });
     return () => {
       vivo = false;
     };
@@ -134,9 +137,11 @@ function Contenido({
   useEffect(() => {
     if (!tapado || p.grupo === "colegiada") return;
     let vivo = true;
-    void leerTelefono(p.id).then((r) => {
-      if (vivo && r.ok) setTelefono(r.telefono);
-    });
+    void leerTelefono(p.id)
+      .catch(noHuboRespuesta)
+      .then((r) => {
+        if (vivo && r.ok) setTelefono(r.telefono);
+      });
     return () => {
       vivo = false;
     };
@@ -316,14 +321,22 @@ function Contenido({
                           icono: "basura",
                           destructiva: true,
                           alElegir: () =>
-                            iniciar(async () => {
-                              const r = await revocarDispositivo(e.id);
-                              if (!r.ok) return setError(r.error);
-                              setDatos((d) =>
-                                d ? { ...d, equipos: d.equipos.filter((x) => x.id !== e.id) } : d,
-                              );
-                              alAviso("Equipo cerrado.");
-                            }),
+                            guardarAccion(
+                              iniciar,
+                              {
+                                nombre: "Cerrar el equipo",
+                                accion: revocarDispositivo,
+                                args: () => [e.id],
+                                repetible: false,
+                              },
+                              (r) => {
+                                if (!r.ok) return setError(r.error);
+                                setDatos((d) =>
+                                  d ? { ...d, equipos: d.equipos.filter((x) => x.id !== e.id) } : d,
+                                );
+                                alAviso("Equipo cerrado.");
+                              },
+                            ),
                         },
                       ]}
                     />

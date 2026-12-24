@@ -15,6 +15,7 @@ import {
 } from "@/lib/dominio/censo";
 import { agregarLabAccion, anularLabAccion, corregirLabAccion } from "./acciones-adjuntos";
 import { usePiso } from "./contexto";
+import { guardarAccion } from "@/lib/navegacion/acciones";
 
 /** AAAA-MM-DD de hoy en Mérida (tope del selector; nunca valor por omisión). */
 function hoyMerida(): string {
@@ -52,7 +53,6 @@ export function EditarLab({
   const [error, setError] = useState<string | null>(null);
   const [anulando, setAnulando] = useState(false);
   const [motivo, setMotivo] = useState("");
-  const [clave, setClave] = useState(() => crypto.randomUUID());
   const [ocupado, iniciar] = useTransition();
 
   // Al abrir: precarga lo que se corrige, o deja todo listo para uno nuevo (fecha de hoy).
@@ -71,7 +71,6 @@ export function EditarLab({
       setError(null);
       setAnulando(false);
       setMotivo("");
-      setClave(crypto.randomUUID());
     }
   }
 
@@ -106,46 +105,65 @@ export function EditarLab({
       setError(problema);
       return;
     }
-    iniciar(async () => {
-      const r = lab
-        ? await corregirLabAccion(lab.id, datos, lab.version)
-        : await agregarLabAccion(p.estancia_id, datos, clave);
-      if (!r.ok) {
-        if (r.sesionVencida) piso.revisar(r);
-        setError(r.error);
-        return;
-      }
-      piso.avisar({
-        titulo: lab ? "Laboratorio corregido" : "Laboratorio agregado",
-        mensaje: [textoCorto(nombre), textoCorto(valor), textoCorto(unidad)]
-          .filter(Boolean)
-          .join(" "),
-        icono: "matraz",
-        tono: "verde",
-      });
-      alGuardar();
-      alCerrar();
-    });
+    guardarAccion(
+      iniciar,
+      {
+        nombre: lab ? "Corregir laboratorio" : "Agregar laboratorio",
+        accion: (clave: string) =>
+          lab
+            ? corregirLabAccion(lab.id, datos, lab.version)
+            : agregarLabAccion(p.estancia_id, datos, clave),
+        args: (clave) => [clave],
+        datos: [p.estancia_id, lab?.id, lab?.version, datos],
+        // Al corregir, la versión ya sería otra: repetirlo diría que lo cambió alguien más.
+        repetible: !lab,
+      },
+      (r) => {
+        if (!r.ok) {
+          if (r.sesionVencida) piso.revisar(r);
+          setError(r.error);
+          return;
+        }
+        piso.avisar({
+          titulo: lab ? "Laboratorio corregido" : "Laboratorio agregado",
+          mensaje: [textoCorto(nombre), textoCorto(valor), textoCorto(unidad)]
+            .filter(Boolean)
+            .join(" "),
+          icono: "matraz",
+          tono: "verde",
+        });
+        alGuardar();
+        alCerrar();
+      },
+    );
   }
 
   function anular() {
     if (!lab) return;
-    iniciar(async () => {
-      const r = await anularLabAccion(lab.id, motivo);
-      if (!r.ok) {
-        if (r.sesionVencida) piso.revisar(r);
-        setError(r.error);
-        return;
-      }
-      piso.avisar({
-        titulo: "Laboratorio anulado",
-        mensaje: lab.nombre,
-        icono: "deshacer",
-        tono: "acento",
-      });
-      alGuardar();
-      alCerrar();
-    });
+    guardarAccion(
+      iniciar,
+      {
+        nombre: "Anular laboratorio",
+        accion: anularLabAccion,
+        args: () => [lab.id, motivo],
+        repetible: true,
+      },
+      (r) => {
+        if (!r.ok) {
+          if (r.sesionVencida) piso.revisar(r);
+          setError(r.error);
+          return;
+        }
+        piso.avisar({
+          titulo: "Laboratorio anulado",
+          mensaje: lab.nombre,
+          icono: "deshacer",
+          tono: "acento",
+        });
+        alGuardar();
+        alCerrar();
+      },
+    );
   }
 
   return (

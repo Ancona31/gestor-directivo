@@ -29,6 +29,7 @@ import { anularPendienteAccion, deshacerPendienteAccion } from "./acciones";
 import { noAplicaPendienteAccion } from "./acciones-ciclo";
 import { usePiso } from "./contexto";
 import { textoEnProceso } from "./piezas";
+import { guardarAccion } from "@/lib/navegacion/acciones";
 
 /** ¿Se ofrece anular ahora? Personal: hasta su plazo; jefe: siempre que la base lo permita. */
 export function anulableAhora(
@@ -174,70 +175,91 @@ function ModalAnular({
     setError(null);
   }
 
+  const deshacer = () =>
+    guardarAccion(
+      iniciar,
+      {
+        nombre: "Deshacer el pendiente",
+        sobre: `pendiente:${p.id}`,
+        accion: deshacerPendienteAccion,
+        args: () => [p.id],
+        repetible: true,
+      },
+      (d) => {
+        if (piso.revisar(d))
+          piso.avisar({
+            titulo: "Se deshizo",
+            mensaje: texto,
+            icono: "deshacer",
+            tono: "acento",
+          });
+      },
+    );
+
   function anular(motivo: MotivoAnulacion) {
     setError(null);
-    iniciar(async () => {
-      const r = await anularPendienteAccion(p.id, motivo, motivo === "otro" ? detalle : undefined);
-      if (!r.ok) {
-        // La base decide (quién, plazo, si nació solo): el motivo se muestra aquí, sin cerrar.
-        setError(r.error);
-        return;
-      }
-      cerrar();
-      // El aviso (con Deshacer) va a la página: la hoja se cierra y su renglón desaparece.
-      piso.avisar({
-        enPagina: true,
-        titulo: "Pendiente anulado",
-        mensaje: texto,
-        icono: "basura",
-        tono: "acento",
-        accion: {
-          etiqueta: "Deshacer",
-          alElegir: () =>
-            void deshacerPendienteAccion(p.id).then((d) => {
-              if (piso.revisar(d))
-                piso.avisar({
-                  titulo: "Se deshizo",
-                  mensaje: texto,
-                  icono: "deshacer",
-                  tono: "acento",
-                });
-            }),
-        },
-      });
-    });
+    guardarAccion(
+      iniciar,
+      {
+        nombre: "Anular pendiente",
+        sobre: `pendiente:${p.id}`,
+        accion: anularPendienteAccion,
+        args: () => [p.id, motivo, motivo === "otro" ? detalle : undefined],
+        repetible: true,
+      },
+      (r) => {
+        if (!r.ok) {
+          // La base decide (quién, plazo, si nació solo): el motivo se muestra aquí, sin cerrar.
+          setError(r.error);
+          return;
+        }
+        cerrar();
+        // El aviso (con Deshacer) va a la página: la hoja se cierra y su renglón desaparece.
+        piso.avisar({
+          enPagina: true,
+          titulo: "Pendiente anulado",
+          mensaje: texto,
+          icono: "basura",
+          tono: "acento",
+          accion: {
+            etiqueta: "Deshacer",
+            alElegir: deshacer,
+          },
+        });
+      },
+    );
   }
 
   function noAplica(motivo: string) {
     setError(null);
-    iniciar(async () => {
-      const r = await noAplicaPendienteAccion(p.id, motivo);
-      if (!r.ok) {
-        setError(r.error);
-        return;
-      }
-      cerrar();
-      piso.avisar({
-        enPagina: true,
-        titulo: "No aplica",
-        mensaje: texto,
-        icono: "cheque",
-        tono: "acento",
-        accion: {
-          etiqueta: "Deshacer",
-          alElegir: () =>
-            void deshacerPendienteAccion(p.id).then((d) => {
-              if (piso.revisar(d))
-                piso.avisar({
-                  titulo: "Se deshizo",
-                  mensaje: texto,
-                  icono: "deshacer",
-                  tono: "acento",
-                });
-            }),
-        },
-      });
-    });
+    guardarAccion(
+      iniciar,
+      {
+        nombre: "Marcar «No aplica»",
+        sobre: `pendiente:${p.id}`,
+        accion: noAplicaPendienteAccion,
+        args: () => [p.id, motivo],
+        repetible: true,
+      },
+      (r) => {
+        if (!r.ok) {
+          setError(r.error);
+          return;
+        }
+        cerrar();
+        piso.avisar({
+          enPagina: true,
+          titulo: "No aplica",
+          mensaje: texto,
+          icono: "cheque",
+          tono: "acento",
+          accion: {
+            etiqueta: "Deshacer",
+            alElegir: deshacer,
+          },
+        });
+      },
+    );
   }
 
   const titulo =

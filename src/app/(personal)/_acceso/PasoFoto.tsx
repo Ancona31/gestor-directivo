@@ -56,6 +56,7 @@ import {
 } from "@/lib/acceso/recorte-circulo";
 import { iniciales } from "@/lib/dominio/plantilla";
 import { guardarMiFoto, type ResultadoFoto } from "@/lib/servidor/acciones-foto";
+import { noSabemos } from "@/lib/navegacion/acciones";
 
 export interface PropsPasoFoto {
   /** Nombre de la persona (para las iniciales del círculo). */
@@ -189,7 +190,7 @@ export function PasoFoto({
       const recorte = await recortarCirculo(fase.archivo, encuadre.current);
       const datos = new FormData();
       datos.set("foto", recorte, recorte.type === "image/webp" ? "foto.webp" : "foto.jpg");
-      const r = await guardar(datos);
+      const r = await guardar(datos).catch(noSabemos);
       if (!r.ok) {
         setError(r.error);
         return;

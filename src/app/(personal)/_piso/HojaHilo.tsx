@@ -19,6 +19,7 @@ import {
   type NodoHilo,
 } from "@/lib/dominio/censo";
 import { agregarPedidoAccion } from "./acciones-ciclo";
+import { guardarAccion } from "@/lib/navegacion/acciones";
 
 export interface HiloAbierto {
   pendienteId: string;
@@ -119,11 +120,19 @@ export function HojaHilo({
               disabled={guardando}
               className="self-start text-subencabezado text-acento underline-offset-2 hover:underline disabled:opacity-45"
               onClick={() =>
-                iniciar(async () => {
-                  const r = await agregarPedidoAccion(abierto.pendienteId, [{ que: "esperar" }]);
-                  if (!r.ok) return setError(r.error);
-                  alAgregado(abierto, "Todavía no está en condiciones · se espera que mejore");
-                })
+                guardarAccion(
+                  iniciar,
+                  {
+                    nombre: "Todavía no está en condiciones",
+                    accion: agregarPedidoAccion,
+                    args: () => [abierto.pendienteId, [{ que: "esperar" }]],
+                    repetible: false,
+                  },
+                  (r) => {
+                    if (!r.ok) return setError(r.error);
+                    alAgregado(abierto, "Todavía no está en condiciones · se espera que mejore");
+                  },
+                )
               }
             >
               Todavía no está en condiciones

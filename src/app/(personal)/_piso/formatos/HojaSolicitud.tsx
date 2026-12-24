@@ -269,20 +269,18 @@ export function HojaSolicitud({
       return;
     }
     let vigente = true;
-    void prepararFormatoAccion(
-      abierta.estanciaId,
-      abierta.formato,
-      abierta.pendienteId ?? null,
-    ).then((r) => {
-      if (!vigente) return;
-      if (!r.ok) {
-        setError(r.error);
-        return;
-      }
-      setPreparado(r.valor);
-      setContenido(r.valor.contenido);
-      void generar(r.valor.contenido);
-    });
+    void prepararFormatoAccion(abierta.estanciaId, abierta.formato, abierta.pendienteId ?? null)
+      .catch(siFallaLaAccion(() => ({ ok: false as const, error: SIN_CONEXION })))
+      .then((r) => {
+        if (!vigente) return;
+        if (!r.ok) {
+          setError(r.error);
+          return;
+        }
+        setPreparado(r.valor);
+        setContenido(r.valor.contenido);
+        void generar(r.valor.contenido);
+      });
     return () => {
       vigente = false;
     };

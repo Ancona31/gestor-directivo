@@ -30,6 +30,7 @@ import {
   rechazarSolicitudes,
   rechazarSolicitudesColegiada,
 } from "./acciones-registro";
+import { noSabemos } from "@/lib/navegacion/acciones";
 
 type Filtro = "" | "residente" | "medico_base" | "colegiada";
 
@@ -104,7 +105,12 @@ export function BandejaSolicitudes({
       (r) => {
         if (!r.ok) avisarError.current(r.error);
       },
-      () => avisarError.current("No se pudo guardar. Vuelve a intentarlo."),
+      (e: unknown) => {
+        noSabemos(e);
+        avisarError.current(
+          "No sabemos si se guardó. Actualiza la página y revísalo antes de repetir.",
+        );
+      },
     );
   }
 

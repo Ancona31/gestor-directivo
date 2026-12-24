@@ -179,6 +179,7 @@ import {
   TextoAntiguedad,
   textoSexo,
 } from "./piezas";
+import { fallaDeAccionCallada, guardarAccion } from "@/lib/navegacion/acciones";
 
 /** Estudios y documentos vivos del paciente (conteo del servidor en la fila del censo). */
 function totalAdjuntos(p: PacienteDelCenso): number {
@@ -293,7 +294,7 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
   useEffect(() => {
     if (!hayNuevos || vistosDe.current === p.estancia_id) return;
     vistosDe.current = p.estancia_id;
-    void marcarVistosAccion(p.estancia_id);
+    void marcarVistosAccion(p.estancia_id).catch(fallaDeAccionCallada);
   }, [p.estancia_id, hayNuevos]);
 
   // Historial (0136): protocolo siempre a la vista y "Otros pendientes completados".
@@ -668,24 +669,43 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
 
   function quitarGrave() {
     const motivo = p.grave_motivo ?? "Grave";
-    iniciar(async () => {
-      const r = await marcarGraveAccion(p.estancia_id, false);
-      if (!piso.revisar(r)) return;
-      piso.avisar({
-        titulo: "Ya no está grave",
-        mensaje: p.paciente.nombre,
-        icono: "cheque",
-        tono: "verde",
-        accion: {
-          etiqueta: "Deshacer",
-          alElegir: () =>
-            iniciar(async () => {
-              if (piso.revisar(await marcarGraveAccion(p.estancia_id, true, motivo)))
-                piso.avisar({ titulo: "Sigue grave", icono: "deshacer", tono: "acento" });
-            }),
-        },
-      });
-    });
+    guardarAccion(
+      iniciar,
+      {
+        nombre: `Quitar «grave» · ${p.paciente.nombre}`,
+        sobre: `grave:${p.estancia_id}`,
+        accion: marcarGraveAccion,
+        args: () => [p.estancia_id, false, undefined, p.version],
+        repetible: true,
+      },
+      (r) => {
+        if (!piso.revisar(r)) return;
+        piso.avisar({
+          titulo: "Ya no está grave",
+          mensaje: p.paciente.nombre,
+          icono: "cheque",
+          tono: "verde",
+          accion: {
+            etiqueta: "Deshacer",
+            alElegir: () =>
+              guardarAccion(
+                iniciar,
+                {
+                  nombre: `Volver a «grave» · ${p.paciente.nombre}`,
+                  sobre: `grave:${p.estancia_id}`,
+                  accion: marcarGraveAccion,
+                  args: () => [p.estancia_id, true, motivo, r.valor.version],
+                  repetible: true,
+                },
+                (d) => {
+                  if (piso.revisar(d))
+                    piso.avisar({ titulo: "Sigue grave", icono: "deshacer", tono: "acento" });
+                },
+              ),
+          },
+        });
+      },
+    );
   }
 
   async function copiar(texto: string, mensaje: string) {
@@ -744,31 +764,48 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
         vpa: p.pendientes.some((x) => x.tipo === "vpa"),
       });
   function pedirRevaloracion(tipo: "vpo" | "vpa") {
-    iniciar(async () => {
-      const r = await pedirRevaloracionAccion(p.estancia_id, tipo);
-      if (!piso.revisar(r)) return;
-      router.refresh();
-      piso.avisar({
-        titulo:
-          tipo === "vpo"
-            ? "Revaloración preoperatoria pedida"
-            : "Revaloración preanestésica pedida",
-        mensaje: "Queda en «Les falta algo» hasta que se mande",
-        icono: "estetoscopio",
-        tono: "acento",
-        accion: {
-          etiqueta: "Deshacer",
-          alElegir: () =>
-            iniciar(async () => {
-              if (piso.revisar(await deshacerPedirRevaloracionAccion(r.valor.pendienteId))) {
-                router.refresh();
-                piso.avisar({ titulo: "Se deshizo", icono: "deshacer", tono: "acento" });
-              }
-            }),
-        },
-      });
-      piso.preguntarSiDifiere(p, r.valor.pendienteId);
-    });
+    guardarAccion(
+      iniciar,
+      {
+        nombre: "Pedir revaloración",
+        accion: pedirRevaloracionAccion,
+        args: () => [p.estancia_id, tipo],
+        repetible: true,
+      },
+      (r) => {
+        if (!piso.revisar(r)) return;
+        router.refresh();
+        piso.avisar({
+          titulo:
+            tipo === "vpo"
+              ? "Revaloración preoperatoria pedida"
+              : "Revaloración preanestésica pedida",
+          mensaje: "Queda en «Les falta algo» hasta que se mande",
+          icono: "estetoscopio",
+          tono: "acento",
+          accion: {
+            etiqueta: "Deshacer",
+            alElegir: () =>
+              guardarAccion(
+                iniciar,
+                {
+                  nombre: "Deshacer la revaloración pedida",
+                  accion: deshacerPedirRevaloracionAccion,
+                  args: () => [r.valor.pendienteId],
+                  repetible: true,
+                },
+                (d) => {
+                  if (piso.revisar(d)) {
+                    router.refresh();
+                    piso.avisar({ titulo: "Se deshizo", icono: "deshacer", tono: "acento" });
+                  }
+                },
+              ),
+          },
+        });
+        piso.preguntarSiDifiere(p, r.valor.pendienteId);
+      },
+    );
   }
 
   // Bloques de la tarjeta: el de estudios se abre «de momento» desde la placa o el detalle.
@@ -1990,12 +2027,6 @@ export function AgregarPendiente({
   const ocupado = guardando || pedido.pidiendo || delJefe.guardando || serie.guardando;
   // Lista de ajustes: solo un renglón abierto a la vez («Tipo», «Para», «Cada cuánto»…).
   const renglones = useRenglonAbierto(abierto);
-  // Una clave por envío (q1, 0605): varios del mismo tipo valen, así que lo que evita duplicar un
-  // doble toque o un reintento es esta clave; nace al abrir y se renueva tras guardar.
-  const clave = useRef("");
-  useEffect(() => {
-    if (abierto) clave.current = crypto.randomUUID();
-  }, [abierto]);
 
   // Cada apertura empieza en blanco: sin texto, «Pendiente simple», sin servicio ni paquetes.
   const [abiertoAntes, setAbiertoAntes] = useState(abierto);
@@ -2053,23 +2084,30 @@ export function AgregarPendiente({
         listo();
         piso.preguntarSiDifiere(p);
       });
-    iniciar(async () => {
-      const r = await crearPedidoAccion(p.estancia_id, que, clave.current || crypto.randomUUID());
-      if (!r.ok) {
-        if (r.sesionVencida) piso.revisar(r);
-        setError(r.error);
-        return;
-      }
-      clave.current = crypto.randomUUID();
-      piso.avisar({
-        titulo: piso.esJefe ? "Pendiente asignado al equipo" : "Pendiente agregado",
-        mensaje: r.valor.nombre,
-        icono: "mas",
-        tono: "acento",
-      });
-      listo();
-      piso.preguntarSiDifiere(p, r.valor.id);
-    });
+    guardarAccion(
+      iniciar,
+      {
+        nombre: "Agregar pendiente",
+        accion: crearPedidoAccion,
+        args: (clave) => [p.estancia_id, que, clave],
+        repetible: true,
+      },
+      (r) => {
+        if (!r.ok) {
+          if (r.sesionVencida) piso.revisar(r);
+          setError(r.error);
+          return;
+        }
+        piso.avisar({
+          titulo: piso.esJefe ? "Pendiente asignado al equipo" : "Pendiente agregado",
+          mensaje: r.valor.nombre,
+          icono: "mas",
+          tono: "acento",
+        });
+        listo();
+        piso.preguntarSiDifiere(p, r.valor.id);
+      },
+    );
   }
   const tipoSangreExpediente = p.paciente.tipo_sangre;
   const serieTipos = {
@@ -2205,27 +2243,46 @@ function Reasignar({
   }, [abierto]);
   function elegir(id: string, nombre: string) {
     const anterior = p.medico_tratante?.id ?? null;
-    iniciar(async () => {
-      const r = await reasignarAccion(p.estancia_id, id);
-      if (!piso.revisar(r)) return;
-      alCerrar();
-      piso.avisar({
-        titulo: "Médico tratante reasignado",
-        mensaje: `${p.paciente.nombre} → ${nombre}`,
-        icono: "persona",
-        tono: "acento",
-        accion: anterior
-          ? {
-              etiqueta: "Deshacer",
-              alElegir: () =>
-                iniciar(async () => {
-                  if (piso.revisar(await reasignarAccion(p.estancia_id, anterior)))
-                    piso.avisar({ titulo: "Se deshizo", icono: "deshacer", tono: "acento" });
-                }),
-            }
-          : undefined,
-      });
-    });
+    guardarAccion(
+      iniciar,
+      {
+        nombre: "Cambiar el médico tratante",
+        sobre: `tratante:${p.estancia_id}`,
+        accion: reasignarAccion,
+        args: () => [p.estancia_id, id],
+        repetible: true,
+      },
+      (r) => {
+        if (!piso.revisar(r)) return;
+        alCerrar();
+        piso.avisar({
+          titulo: "Médico tratante reasignado",
+          mensaje: `${p.paciente.nombre} → ${nombre}`,
+          icono: "persona",
+          tono: "acento",
+          accion: anterior
+            ? {
+                etiqueta: "Deshacer",
+                alElegir: () =>
+                  guardarAccion(
+                    iniciar,
+                    {
+                      nombre: "Cambiar el médico tratante",
+                      sobre: `tratante:${p.estancia_id}`,
+                      accion: reasignarAccion,
+                      args: () => [p.estancia_id, anterior],
+                      repetible: true,
+                    },
+                    (d) => {
+                      if (piso.revisar(d))
+                        piso.avisar({ titulo: "Se deshizo", icono: "deshacer", tono: "acento" });
+                    },
+                  ),
+              }
+            : undefined,
+        });
+      },
+    );
   }
   return (
     <Modal
@@ -2281,22 +2338,30 @@ function Retirar({
   const [error, setError] = useState<string | null>(null);
   const [guardando, iniciar] = useTransition();
   function retirar() {
-    iniciar(async () => {
-      const r = await retirarPorErrorAccion(p.estancia_id, motivo);
-      if (!r.ok) {
-        if (r.sesionVencida) piso.revisar(r);
-        setError(r.error);
-        return;
-      }
-      setMotivo("");
-      alCerrar();
-      piso.avisar({
-        titulo: "Retirado del censo por error",
-        mensaje: `${p.paciente.nombre} · se restituye en Jefatura › Servicio`,
-        icono: "deshacer",
-        tono: "acento",
-      });
-    });
+    guardarAccion(
+      iniciar,
+      {
+        nombre: "Retirar por error",
+        accion: retirarPorErrorAccion,
+        args: () => [p.estancia_id, motivo],
+        repetible: true,
+      },
+      (r) => {
+        if (!r.ok) {
+          if (r.sesionVencida) piso.revisar(r);
+          setError(r.error);
+          return;
+        }
+        setMotivo("");
+        alCerrar();
+        piso.avisar({
+          titulo: "Retirado del censo por error",
+          mensaje: `${p.paciente.nombre} · se restituye en Jefatura › Servicio`,
+          icono: "deshacer",
+          tono: "acento",
+        });
+      },
+    );
   }
   return (
     <Modal

@@ -53,6 +53,7 @@ import { HojaLabEspecial } from "./HojaLabEspecial";
 import { useDetallesPersonal } from "./detalles-personal";
 import { fechaCorta, iconoDePendiente } from "./piezas";
 import { BloqueDesdeElPase, DetalleResultado, ResultadoEnRenglon } from "./ResultadoDePendiente";
+import { guardarAccion } from "@/lib/navegacion/acciones";
 
 /**
  * Lee el historial; se vuelve a leer cuando cambian los pendientes abiertos, se guarda una foto o
@@ -289,17 +290,26 @@ export function DetallePendiente({
   function deshacer() {
     if (!r) return;
     setError(null);
-    iniciar(async () => {
-      const d = await deshacerPendienteAccion(r.id);
-      if (!d.ok) {
-        // La base decide (quien lo cerró, 10 min): el motivo se muestra aquí, sin cerrar.
-        setError(d.error);
-        return;
-      }
-      piso.avisar({ titulo: "Se deshizo", mensaje: texto, icono: "deshacer", tono: "acento" });
-      alCambiar();
-      alCerrar();
-    });
+    guardarAccion(
+      iniciar,
+      {
+        nombre: "Deshacer el pendiente",
+        sobre: `pendiente:${r.id}`,
+        accion: deshacerPendienteAccion,
+        args: () => [r.id],
+        repetible: true,
+      },
+      (d) => {
+        if (!d.ok) {
+          // La base decide (quien lo cerró, 10 min): el motivo se muestra aquí, sin cerrar.
+          setError(d.error);
+          return;
+        }
+        piso.avisar({ titulo: "Se deshizo", mensaje: texto, icono: "deshacer", tono: "acento" });
+        alCambiar();
+        alCerrar();
+      },
+    );
   }
 
   return (

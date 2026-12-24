@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { Aviso, Boton, GrupoOpciones, type OpcionGrupo } from "@/componentes/ui";
 import { declararPersonal } from "./acciones";
+import { guardarAccion } from "@/lib/navegacion/acciones";
 
 /**
  * Un toque sobre el nombre lo guarda y avanza. Con teclado (flechas) se elige y se
@@ -21,10 +22,18 @@ export function EligeNombre({
 
   function guardar(personalId: string) {
     setError(null);
-    iniciar(async () => {
-      const resultado = await declararPersonal(personalId);
-      if (resultado?.error) setError(resultado.error);
-    });
+    guardarAccion(
+      iniciar,
+      {
+        nombre: "Elegir tu nombre",
+        accion: declararPersonal,
+        args: () => [personalId],
+        repetible: false,
+      },
+      (resultado) => {
+        if (resultado?.error) setError(resultado.error);
+      },
+    );
   }
 
   return (

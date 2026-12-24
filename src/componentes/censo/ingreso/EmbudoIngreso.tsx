@@ -217,7 +217,12 @@ import { abrirCamara, abrirGaleria } from "@/app/(personal)/_piso/FotoDePendient
 import { liberarCamaFueraAccion } from "@/app/(personal)/censo/[estancia]/acciones-salidas";
 import { CamasApartadas } from "@/componentes/censo/salidas/CamasApartadas";
 import { camaApartadaDe } from "@/componentes/censo/salidas/camas-apartadas";
-import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
+import {
+  tituloDeError,
+  fallaDeAccionCallada,
+  noSabemos,
+  TEXTO_SIN_RESPUESTA,
+} from "@/lib/navegacion/acciones";
 
 const ESPERA_TOQUE = 170;
 
@@ -869,7 +874,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                 { estanciaId: r.valor.estanciaId, pendienteId },
                 f,
                 async () => {
-                  const c = await cerrarEstudioConFotosAccion(pendienteId);
+                  const c = await cerrarEstudioConFotosAccion(pendienteId).catch(noSabemos);
                   return c.ok ? { ok: true } : { ok: false, error: c.error };
                 },
               );
@@ -920,7 +925,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
           ? { codigo: "sesion", texto: SESION_VENCIDA }
           : {
               codigo: "red",
-              texto: "No hubo conexión. Lo capturado sigue aquí; intenta de nuevo.",
+              texto: TEXTO_SIN_RESPUESTA,
             },
       );
     } finally {
@@ -2172,7 +2177,9 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                 apartadas={apartadas}
                 alUsar={async (c) => {
                   // Se libera ya (queda registrado quién); el ingreso la ocupa al confirmar.
-                  const r = await liberarCamaFueraAccion(c.estanciaId, crypto.randomUUID());
+                  const r = await liberarCamaFueraAccion(c.estanciaId, crypto.randomUUID()).catch(
+                    noSabemos,
+                  );
                   if (!r.ok) return r.error;
                   setLiberadas((x) => [...x, c.cama]);
                   elegir((x) => ({ ...x, cama: c.cama }));
@@ -3944,7 +3951,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
               tono={
                 errorEnvio.codigo === "dato" || errorEnvio.codigo === "regla" ? "atencion" : "error"
               }
-              titulo={errorEnvio.codigo === "sesion" ? "Tu sesión terminó" : "No se guardó"}
+              titulo={tituloDeError(errorEnvio.codigo)}
               anunciar="urgente"
             >
               {errorEnvio.texto}
