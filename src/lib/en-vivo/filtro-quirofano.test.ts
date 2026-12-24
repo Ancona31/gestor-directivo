@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { leerPacientesEnQuirofano } from "@/lib/datos/quirofano/en-vivo";
-import { crearFiltroQuirofano, idsDe, type PacienteEnQuirofano } from "./filtro-quirofano";
+import {
+  crearFiltroQuirofano,
+  idsDe,
+  seguirIds,
+  type PacienteEnQuirofano,
+} from "./filtro-quirofano";
 
 const id = (n: number) => `0b0e0a0c-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const [EN_COLA, DE_PISO, CIRUGIA, PROGRAMACION] = [1, 2, 3, 4].map(id);
@@ -118,6 +123,46 @@ describe("avisos de Piso en una pantalla de Quirófano", () => {
     await pasar();
     expect(preguntar).not.toHaveBeenCalled();
     expect(s.pasados).toEqual([]);
+  });
+});
+
+describe("los ids de una carga con partes que llegan detrás", () => {
+  it("sin partes tardías, se saben en el acto", () => {
+    let ids: (() => ReadonlySet<string>) | null = null;
+    seguirIds({ cola: [{ id: EN_COLA }] }, (x) => (ids = x));
+    expect(ids!()).toEqual(new Set([EN_COLA]));
+  });
+
+  it("mientras falta la lista todo aviso relee; al llegar, sus ids cuentan", async () => {
+    let soltar: (v: unknown) => void = () => undefined;
+    let ids: (() => ReadonlySet<string>) | null = null;
+    seguirIds({ cola: [{ id: EN_COLA }], cirugias: new Promise((r) => (soltar = r)) }, (x) => {
+      ids = x;
+    });
+    const pasados: (string | null)[] = [];
+    const f = crearFiltroQuirofano({
+      enPantalla: () => ids?.() ?? null,
+      visible: () => true,
+      preguntar: async () => piso({ ids: [PROGRAMACION] }),
+      pasar: (e) => pasados.push(e),
+    });
+    f.aviso(DE_PISO, false);
+    expect(pasados).toEqual([DE_PISO]);
+    soltar({ cirugias: [{ programacionId: PROGRAMACION }] });
+    await pasar();
+    expect(ids!()).toEqual(new Set([EN_COLA, PROGRAMACION]));
+    f.aviso(DE_PISO, false);
+    await pasar();
+    expect(pasados).toEqual([DE_PISO, DE_PISO]);
+  });
+
+  it("si la parte falla, valen las demás; si se pintó otra carga, la vieja ya no cuenta", async () => {
+    const vistos: unknown[] = [];
+    seguirIds({ a: EN_COLA, b: Promise.reject(new Error("x")) }, (x) => vistos.push(x?.() ?? null));
+    const dejar = seguirIds({ b: Promise.resolve(CIRUGIA) }, (x) => vistos.push(x?.() ?? null));
+    dejar();
+    await pasar();
+    expect(vistos).toEqual([null, null, new Set([EN_COLA])]);
   });
 });
 

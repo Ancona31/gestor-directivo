@@ -14,6 +14,7 @@ import { fechaLarga } from "./formato";
 import { ProveedorAsignados } from "./Asignados";
 import { ProveedorSeries } from "./Series";
 import { ProveedorEnVivo, type OpcionesEnVivo } from "./EnVivo";
+import { huellaDeLoLeido } from "@/lib/datos/en-vivo";
 import type { AsignadoAMi } from "@/lib/dominio/asignados";
 
 /**
@@ -95,9 +96,11 @@ export async function EnVivoDeLaPantalla({
   children,
   ...opciones
 }: OpcionesEnVivo & { children: ReactNode }) {
-  const { huellaEnVivo, captura } = await capturaDeLaPeticion();
+  const { huellaEnVivo, captura, cliente } = await capturaDeLaPeticion();
+  // La página ya leyó lo suyo antes de pintar el marco: si algo falló, no queda como al día.
+  const huella = huellaDeLoLeido(cliente, huellaEnVivo);
   return (
-    <ProveedorEnVivo {...opciones} yo={opciones.yo ?? captura.personalId} huella={huellaEnVivo}>
+    <ProveedorEnVivo {...opciones} yo={opciones.yo ?? captura.personalId} huella={huella}>
       {children}
     </ProveedorEnVivo>
   );

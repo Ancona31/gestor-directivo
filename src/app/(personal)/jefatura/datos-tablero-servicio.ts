@@ -1,7 +1,7 @@
 import { avisoDeSolicitudes, RUTA_BANDEJA } from "@/lib/acceso/registro";
 import { leerCensoCrudo, leerHoyEnElPiso, leerPrioritariosDelJefe } from "@/lib/datos/censo";
 import { leerHilos } from "@/lib/datos/censo/lectura";
-import { leerHuellaEnVivo } from "@/lib/datos/en-vivo";
+import { huellaDeLoLeido, leerHuellaEnVivo } from "@/lib/datos/en-vivo";
 import { leerGuardiaYVentana } from "@/lib/datos/guardias";
 import { leerSinCierre, leerColaSuspendidas } from "@/lib/datos/quirofano/cierre";
 import { leerEstadoColegiada } from "@/lib/datos/quirofano/colegiada";
@@ -431,7 +431,7 @@ export async function leerTableroDelServicio(): Promise<DatosTableroServicio> {
     : [];
 
   return {
-    huellaEnVivo,
+    huellaEnVivo: huellaDeLoLeido(cliente, huellaEnVivo),
     servicio,
     generadoEn,
     hoy,

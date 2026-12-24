@@ -19,6 +19,7 @@ import type {
   LecturaMiServicio,
 } from "@/lib/dominio/quirofano/mi-servicio/tipos";
 import { leerFaltaMaterialUsado, type FaltaMaterialUsado } from "@/lib/datos/material/usado";
+import { huellaDeLoLeido } from "../../en-vivo";
 import { leerSinCierre, leerSinComoSale, leerSinIngresar } from "../cierre";
 import { leerVersionQuirofano } from "../en-vivo";
 import { leerCirugiasSinCodigo } from "../programar";
@@ -97,7 +98,12 @@ export async function releerMiServicio(
     leerAvisosMs(cliente, d?.programa).catch(() => null),
   ]);
   // COLA_VACIA es una lectura que falló (una cola sin nadie es otro objeto): se queda la de antes.
-  return { huella, semana, cola: cola === COLA_VACIA ? null : cola, avisos };
+  return {
+    huella: huellaDeLoLeido(cliente, huella),
+    semana,
+    cola: cola === COLA_VACIA ? null : cola,
+    avisos,
+  };
 }
 
 const VISTAS: readonly VistaMs[] = ["dia", "semana", "mes"];
@@ -163,13 +169,13 @@ export async function leerPeriodoMs(
 ): Promise<PeriodoMs | null> {
   if (!VISTAS.includes(d?.vista) || !esFecha(d.dia)) return null;
   const huella = d.rango ? await leerHuella(cliente, d.rango) : undefined;
-  const con = d.rango ? { huella } : {};
+  const con = () => (d.rango ? { huella: huellaDeLoLeido(cliente, huella ?? null) } : {});
   if (d.vista === "mes") {
     const mes = await leerMiServicioMes(cliente, { mes: d.dia });
-    return mes && { mes, ...con };
+    return mes && { mes, ...con() };
   }
   const semana = await leerSemana(cliente, d.dia);
-  return semana && { semana, ...con };
+  return semana && { semana, ...con() };
 }
 
 export interface VecinasMs {
@@ -193,7 +199,10 @@ export async function leerVecinasMs(
   if (!huella) return null;
   if (huella === d.huella) return { igual: true };
   const [a, b] = await Promise.all([leerSemana(cliente, antes), leerSemana(cliente, despues)]);
-  return a && b && { lunes: d.lunes, huella, semanas: [a, b] };
+  return (
+    a &&
+    b && { lunes: d.lunes, huella: huellaDeLoLeido(cliente, huella) ?? huella, semanas: [a, b] }
+  );
 }
 
 /** Lo que cambia al guardar algo en el tablero, además de la semana y el mes. */
@@ -216,7 +225,13 @@ export async function releerMs(
     leerAvisosMs(cliente, d.programa),
   ]);
   if (!semana || cola === COLA_VACIA || (d.vista === "mes" && !mes)) return null;
-  return { semana, ...(mes ? { mes } : {}), cola, avisos, huella };
+  return {
+    semana,
+    ...(mes ? { mes } : {}),
+    cola,
+    avisos,
+    huella: huellaDeLoLeido(cliente, huella),
+  };
 }
 
 export async function cargarMiServicio(
@@ -277,6 +292,8 @@ export async function cargarMiServicio(
   // Sin quirófano estrenado (el servicio aún no está en el hospital) no hay tablero que mostrar.
   if (!semana?.lectura.servicio) return vacia();
   const { puedeProgramar } = semana.lectura;
+  // Quién programa lo dice la lectura de «Mi servicio»: si no coincide, manda ella.
+  const suyos = puedeProgramar === programa ? avisos : await leerAvisosMs(cliente, puedeProgramar);
   return {
     ...semana,
     cola,
@@ -285,11 +302,9 @@ export async function cargarMiServicio(
     dia,
     hoy,
     zona: semana.lectura.zona || zona,
-    // Si la cola no se pudo leer, sin huella: el siguiente aviso relee aunque nada haya cambiado.
-    huella: cola === COLA_VACIA ? null : huella,
+    huella: huellaDeLoLeido(cliente, huella),
     urgencias,
-    // Quién programa lo dice la lectura de «Mi servicio»: si no coincide, manda ella.
-    ...(puedeProgramar === programa ? avisos : await leerAvisosMs(cliente, puedeProgramar)),
+    ...suyos,
     cirujanos,
   };
 }
