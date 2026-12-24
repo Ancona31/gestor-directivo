@@ -19,10 +19,20 @@ Comprobado leyendo el código de `develop` (8c817ed); no se corrió la app ni su
 - Si el jefe entró con su cuenta y se bloquea, confirma ahí mismo y lo de atrás no se tapa **[doc]**.
 - La prueba de volver al Censo falló una vez en una entrega de Quirófano y pasó al repetirla; no se halló la causa **[doc]**.
 - «A la tercera, el jefe lo ve atorado»: existe el ajuste (`pendientera/estado.ts`), no se halló pantalla que lo use. Rutinas diarias: en espera **[doc]**.
-- Hora fija de la unidad en `EmbudoIngreso.tsx:68` y `censo/[estancia]/protocolo/page.tsx:23`: revisar antes de tener hospitales con otra hora.
+- **Hora fija de Mérida** en pantallas y base: lista completa en «Hora fija», abajo. La corrige Base en la fase 2.
 - De la auditoría `docs/auditoria/2026-12-01-cierre-piso.md`, no se comprobó si se corrigieron H5, H12 y los de severidad baja.
 - `docs/especificacion/censo.md` está atrasada en: recién ingresado (hoy es por corte de guardia, 0580), Hb y glucosa (0960), a quién se pide la VPA (0598) y material (1295).
 - Infecciones y egresados: el tablero de mando los asigna a Piso; aquí no se revisó qué existe.
+
+## Hora fija (para Base, fase 2)
+Buscado en todo `src/` y en las funciones vigentes de una base local con las 405 migraciones. `C` = `src/componentes/censo`, `D` = `src/lib/dominio`.
+- **`"America/Merida"` a mano (15, más la de `D/fechas.ts:2`):** `_piso/formato.ts:9` (lo usan casi todas las pantallas de Piso); `C/VisorAdjuntos.tsx:13`; `C/ingreso/EmbudoIngreso.tsx:316` y `:3463`; `D/censo/`: `laboratorios.ts:133,139`, `vigencia.ts:21`, `historial.ts:67`, `ingreso.ts:1482`, `antiguedad.ts:19`, `salidas.ts:79,85,625,890,895`.
+- **`-06:00` a mano:** `D/censo/laboratorios.ts:129` y `D/censo/salidas.ts:98`. **Con `ZONA_HORARIA`:** `EmbudoIngreso.tsx:4230` y `censo/[estancia]/protocolo/page.tsx:217`.
+- **Ayudantes comunes con 6 horas fijas:** `D/fechas.ts` (`fechaMerida`, `paredMerida`, `fechaHoraMerida`, `fechaBitacora`, `instanteDesdeParedMerida`). `paredEnZona` sí recibe la zona, pero sin ella usa Mérida.
+- **De Piso, los usan (estos o sus copias en `D/censo`):** `_piso/{HistorialPendientes,LabsPersonalizados,AnularPendiente,LabsPorBateria}.tsx`; `configuracion/piso/guardias/rol/page.tsx`; `C/salidas/flujo-salidas.ts`; `C/bateria/CapturaBateria.tsx`; `D/censo/{bateria,vista,cirugia-programada,fuera,ingreso,salidas}.ts`; `D/{agregado,edad,guardias,tablero}.ts`; `src/lib/cartilla/procesar.ts`; `src/lib/datos/censo/impreso.ts`; `src/lib/pdf/{DocumentoPDF,plantillas/censo}.tsx` (el pie del PDF dice «hora de Mérida»).
+- **Hora del aparato, no de la unidad:** `_piso/Series.tsx:148` (mañana) y `_piso/formatos/HojaFormatos.tsx:37`.
+- **Base, funciones de Piso con `app.fecha_merida` o `app.fecha_bitacora` (zona fija):** `adjuntos_de_estancia`, `fn_editar_adjunto`, `censo_tratante_cama`, `vigencia_labs_de`, `lab_dias_restantes`, `fn_reservar_hoja_laboratorio`, `fn_deshacer_egreso`, `fn_preparar_cirugia`, `carga_por_medico`, `rol_del_servicio`, `fn_asignar_tratante_rol`. De otros o comunes: `avisar_alta`, `insertar_archivo`, `tomar_turno`, `fn_tomar_turno`, `fn_alta_residente`, `detalle_persona`; vistas `personal_lista` y `v_incapacidades_dias`. `unidades.zona_horaria` nace con Mérida.
+- **Tarea a hora fija:** `vencer_laboratorios`, 06:02 UTC. No se buscaron funciones que fechen con la zona de la sesión.
 
 ## Archivos y tablas que son suyos
 - **Pantallas** (`src/app/(personal)/`): `_piso`, `censo`, `hoy`, `pendientes`, `configuracion/piso`, `jefatura/censos`. Embudos: `src/componentes/censo`.
