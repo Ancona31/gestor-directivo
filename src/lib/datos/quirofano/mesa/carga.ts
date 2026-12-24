@@ -6,6 +6,7 @@
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { leerEstadoColegiada } from "@/lib/datos/quirofano/colegiada";
+import { huellaDeLoLeido } from "@/lib/datos/en-vivo";
 import { leerVersionQuirofano } from "@/lib/datos/quirofano/en-vivo";
 import { diaSemana, esFecha, inicioDeMes, lunesDe, sumarDias } from "@/lib/dominio/quirofano/dia";
 import type {
@@ -108,7 +109,7 @@ export async function cargarMesa(
     dia,
     hoy,
     zona: estado.zona || null,
-    huella,
+    huella: huellaDeLoLeido(cliente, huella),
     desde,
     hasta,
   };

@@ -13,6 +13,7 @@ import type {
   LecturaMiServicio,
 } from "@/lib/dominio/quirofano/mi-servicio/tipos";
 import { leerFaltaMaterialUsado, type FaltaMaterialUsado } from "@/lib/datos/material/usado";
+import { huellaDeLoLeido } from "../../en-vivo";
 import { leerVersionQuirofano } from "../en-vivo";
 import { leerSinCierre, leerSinComoSale, leerSinIngresar } from "../cierre";
 import { leerCirugiasSinCodigo } from "../programar";
@@ -92,7 +93,12 @@ export async function releerMiServicio(
     leerAvisosMs(cliente, d?.programa).catch(() => null),
   ]);
   // COLA_VACIA es una lectura que falló (una cola sin nadie es otro objeto): se queda la de antes.
-  return { huella, semana, cola: cola === COLA_VACIA ? null : cola, avisos };
+  return {
+    huella: huellaDeLoLeido(cliente, huella),
+    semana,
+    cola: cola === COLA_VACIA ? null : cola,
+    avisos,
+  };
 }
 
 const VISTAS: readonly VistaMs[] = ["dia", "semana", "mes"];
@@ -180,8 +186,7 @@ export async function cargarMiServicio(
     dia,
     hoy,
     zona: lectura.zona || zona,
-    // Si la cola no se pudo leer, sin huella: el siguiente aviso relee aunque nada haya cambiado.
-    huella: typeof huella === "string" && cola !== COLA_VACIA ? huella : null,
+    huella: huellaDeLoLeido(cliente, typeof huella === "string" ? huella : null),
     urgencias,
     ...avisos,
     cirujanos,

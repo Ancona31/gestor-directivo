@@ -2,6 +2,7 @@ import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import type { Database } from "@/tipos/bd";
 import { cabecerasDeDispositivo } from "@/lib/acceso/canje";
 import { entornoPublicoSupabase } from "./entorno";
+import { fetchVigilado } from "./lecturas-fallidas";
 
 export interface CookieAEscribir {
   name: string;
@@ -25,13 +26,19 @@ export interface AlmacenCookies {
  */
 export function clienteConCookies(almacen: AlmacenCookies, peticion?: Pick<Headers, "get">) {
   const { url, clavePublica } = entornoPublicoSupabase();
-  return createServerClient<Database>(url, clavePublica, {
+  const red = fetchVigilado();
+  const cliente = createServerClient<Database>(url, clavePublica, {
     cookies: {
       getAll: almacen.leer,
       setAll: almacen.escribir,
     },
-    global: peticion ? { headers: cabecerasDeDispositivo(peticion) } : undefined,
+    global: {
+      fetch: red.fetch,
+      ...(peticion ? { headers: cabecerasDeDispositivo(peticion) } : {}),
+    },
   });
+  red.vigilar(cliente);
+  return cliente;
 }
 
 export type ClienteSupabase = ReturnType<typeof clienteConCookies>;

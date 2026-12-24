@@ -1,3 +1,4 @@
+import { huboLecturaFallida } from "./lecturas-fallidas";
 import type { clienteServidor } from "./servidor";
 
 type Cliente = Awaited<ReturnType<typeof clienteServidor>>;
@@ -18,4 +19,17 @@ export async function leerHuellaEnVivo(cliente: Cliente): Promise<string | null>
   } catch {
     return null;
   }
+}
+
+/** La huella de una pantalla a la que le faltó una parte: nunca es igual a la de la base. */
+export const HUELLA_INCOMPLETA = "lectura-incompleta";
+
+/**
+ * La huella que recibe la pantalla, pedida DESPUÉS de leer sus datos: la que se leyó antes que ellos o,
+ * si alguna lectura de la petición falló (aunque la pantalla siga en pie con su respaldo),
+ * `HUELLA_INCOMPLETA`. Así el siguiente aviso, sondeo o regreso a la pestaña relee, a su ritmo, hasta
+ * que todo se lea.
+ */
+export function huellaDeLoLeido(cliente: object, huella: string | null): string | null {
+  return huboLecturaFallida(cliente) ? HUELLA_INCOMPLETA : huella;
 }

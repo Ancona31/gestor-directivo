@@ -4,6 +4,7 @@
  * moderadores y solo de su hospital: lo decide la base con la sesión.
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
+import { huellaDeLoLeido } from "@/lib/datos/en-vivo";
 import { leerVersionQuirofano } from "@/lib/datos/quirofano/en-vivo";
 import { lunesDe, sumarDias } from "@/lib/dominio/quirofano/dia";
 import {
@@ -154,7 +155,8 @@ export async function cargarOficial(
     const primero = lectura?.dias[0]?.fecha;
     const ultimo = lectura?.dias.at(-1)?.fecha;
     if (!lectura || !primero || !ultimo) return null;
-    if (ultima || (primero >= desde && ultimo <= hasta)) return { lectura, huella, desde, hasta };
+    if (ultima || (primero >= desde && ultimo <= hasta))
+      return { lectura, huella: huellaDeLoLeido(cliente, huella), desde, hasta };
     desde = primero < desde ? primero : desde;
     hasta = ultimo > hasta ? ultimo : hasta;
   }
