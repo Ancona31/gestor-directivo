@@ -88,6 +88,7 @@ import {
   conComprobacion,
   NO_QUEDO,
   REVISANDO,
+  SE_GUARDA,
   seQueda,
   SIN_SABER,
   sinRespuesta,
@@ -965,7 +966,12 @@ function MiServicioEscritorio({
         if (desde.vista === "mes") irAVista("semana");
       }
     },
-    abrir: setHoja,
+    abrir: (h) => {
+      // La que se está guardando aún no tiene ficha; un aviso que se queda no se tapa con esto.
+      if (h?.tipo === "ficha" && cirugiaDe(h.programacionId)?.guardando)
+        setAviso((a) => (a?.fijo ? a : { texto: SE_GUARDA, n: (a?.n ?? 0) + 1, deshacer: false }));
+      else setHoja(h);
+    },
     ejecutar,
     deshacerUltimo,
     avisar,
@@ -1159,6 +1165,7 @@ function MiServicioEscritorio({
               <PendientesMs avisos={carga} zona={zona} alGuardar={refrescar} />
             </>
           }
+          guardando={ocupado || guardando}
           puedeDeshacer={!!ultimo && !ocupado && !guardando}
           textoDeshacer={textoDeshacer}
           alDeshacer={() => void deshacerUltimo()}

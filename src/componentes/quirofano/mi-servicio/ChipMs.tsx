@@ -137,9 +137,7 @@ export function ChipMs({
       style={estiloServicio(servicio)}
       aria-label={`${lugar}: ${pista}`}
       data-mesa-pista={pista}
-      onClick={() => {
-        if (!c.guardando) m.abrir({ tipo: "ficha", programacionId: c.programacionId });
-      }}
+      onClick={() => m.abrir({ tipo: "ficha", programacionId: c.programacionId })}
     >
       <span className="ms-chip-l1">
         <span className="ms-chip-h">

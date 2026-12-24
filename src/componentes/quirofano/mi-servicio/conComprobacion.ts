@@ -27,6 +27,8 @@ export const NO_QUEDO = "no_quedo";
 export const CAMBIO = "cambio";
 
 export const REVISANDO = "Se cortó la conexión. Revisando si quedó…";
+/** Al tocar una que dice «Guardando». */
+export const SE_GUARDA = "Se está guardando";
 const MENSAJES = {
   [SIN_SABER]: "Se cortó la conexión. Revisa si ya quedó antes de repetirlo.",
   [NO_QUEDO]: "No quedó guardado. Vuelve a intentarlo.",

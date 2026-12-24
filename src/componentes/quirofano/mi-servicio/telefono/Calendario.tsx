@@ -138,9 +138,7 @@ export function tarjetaMs(
       "data-completo": completo ? "" : undefined,
       "data-ms-guardando": c.guardando ? "" : undefined,
     },
-    alTocar: () => {
-      if (!c.guardando) p.alTocarChip(c);
-    },
+    alTocar: () => p.alTocarChip(c),
   };
 }
 
