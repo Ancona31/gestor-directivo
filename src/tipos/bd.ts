@@ -3977,6 +3977,9 @@ export type Database = {
 "parametro_acceso":
 { Args: { "clave": string,"defecto": number,"servicio": string }; Returns: number
                            },
+"parametro_de":
+{ Args: { "b": Json,"clave": string,"defecto": number }; Returns: number
+                           },
 "parecido_material":
 { Args: { "a": (string)[],"b": (string)[] }; Returns: number
                            },
