@@ -31,15 +31,33 @@ Las que hoy existen se cambian por una nueva cuando entregan su relevo (pasos en
 |---|---|---|---|---|
 | 2026-12-24-1 · Estado y relevo de Piso (ensayo) | Piso anterior | 24-dic-2026 | Retirado: no lo empezó porque el cambio de mando solo le llegó por otra sesión y tenía pedido no escribir documentos sin que Ángel lo pidiera | — |
 | 2026-12-24-2 · Estado y relevo de Piso (ensayo) | Piso | 24-dic-2026 | Terminado y unido (PR 219). **Ensayo:** salió bien con la sesión nueva; la anterior no aceptó el pedido. El candado detuvo el cambio en `src/` | — |
-| 2026-12-24-3 · Estado y relevo de Quirófano | Quirófano | 24-dic-2026 | Mandado | Quirófano |
-| 2026-12-24-4 · Estado y relevo de Material | Material | 24-dic-2026 | Mandado | Material |
-| 2026-12-24-5 · Estado y relevo de Acceso | Acceso | 24-dic-2026 | Mandado | Acceso |
+| 2026-12-24-3 · Estado y relevo de Quirófano | Quirófano | 24-dic-2026 | Revisado, cumple (PR 224); faltan su reporte y las pruebas automáticas | Pruebas |
+| 2026-12-24-4 · Estado y relevo de Material | Material | 24-dic-2026 | Revisado, cumple (PR 223); faltan su reporte y las pruebas automáticas | Pruebas |
+| 2026-12-24-5 · Estado y relevo de Acceso | Acceso | 24-dic-2026 | Revisado, cumple (PR 222); faltan su reporte, con el punto reservado, y las pruebas automáticas | Acceso |
+| 2026-12-24-8 · Rescatar las maquetas aprobadas el 22 y 23-dic | Quirófano anterior | 24-dic-2026 | Mandado | Quirófano anterior |
 | 2026-12-24-6 · Estado y relevo de Rendimiento | Rendimiento | 24-dic-2026 | Entregado y revisado (PR 221); faltan las pruebas automáticas | Pruebas |
-| 2026-12-24-7 · Guardar en el repositorio los guiones de medición | Rendimiento | 24-dic-2026 | Mandado | Rendimiento |
+| 2026-12-24-7 · Guardar en el repositorio los guiones de medición | Rendimiento | 24-dic-2026 | Entregado (PR 225); faltan las pruebas automáticas. Después, corregir en `rendimiento.md` que ya están en el repositorio | Pruebas |
 | Pruebas automáticas más cortas para cambios de puro texto (PR 220). Rendimiento dice que Ángel se lo encargó directo | Rendimiento | 24-dic-2026 | Revisado; faltan sus pruebas | Pruebas |
-| Aclarar el trabajo sin subir de las sesiones anteriores de Quirófano y Material, antes de archivarlas | PM | 24-dic-2026 | Material: dice que no hay nada pendiente; una rama (`material-excel`) la comparó por archivos, no línea por línea. Quirófano: nada que se pierda; falta saber si la rama `qx-ajustes-autorizados` (11-dic, unos 60 commits) entró por otro camino | Quirófano |
+| Aclarar el trabajo sin subir de las sesiones anteriores de Quirófano y Material, antes de archivarlas | PM | 24-dic-2026 | Material: dice que no hay nada pendiente; una rama (`material-excel`) la comparó por archivos, no línea por línea. Quirófano: nada que se pierda; la rama `qx-ajustes-autorizados` está completa en `develop`. Falta comparar `material-excel` por renglón y rescatar las maquetas | Material y Quirófano anterior |
+
+## Por repartir
+
+Salió de los relevos. El detalle está en `docs/estado/modulos/`.
+
+| Qué | Sesión |
+|---|---|
+| Llevar a `develop` las decisiones de Ángel del 12 al 17-dic que solo están en la rama `quirofano` | Quirófano |
+| La pantalla dice que el enlace de la programación se manda solo, y no se manda | Quirófano |
+| Retirar de la base las funciones viejas que programan por hora | Quirófano, con Base |
+| Un código que vence después de las 18:00 se muestra con la fecha del día siguiente | Quirófano |
+| Falla al corregir el material usado después de anular un cierre (hallada por lectura) | Material |
+| El Censo dice «Sin laboratorios» si solo hay estudios no básicos | Piso |
+| Mensajes de Acceso que culpan a lo que no es, y «Contratos y precios · Pronto» | Acceso |
+| Desde la app solo se puede dar de alta el primer hospital (fase 6) | Base, con Acceso |
 
 ## Esperando a Ángel
+
+Las preguntas sin prisa de cada módulo están en su relevo, en `docs/estado/modulos/`; se le hacen antes de la fase que las necesite.
 
 | Qué | De quién | Desde |
 |---|---|---|
