@@ -106,41 +106,33 @@ function Contenido({
   const [guardando, setGuardando] = useState(false);
   const [paraSistema, setParaSistema] = useState<OpcionBorrador | null>(null);
   const clave = useRef("");
+  // La del pedido que se abrió: si se relee con el panel abierto, lo de otra persona no se pisa.
+  const [version] = useState(pedido?.version ?? null);
   const f = useRef(fuentes);
   const vivo = useRef(true);
 
   useEffect(() => {
     vivo.current = true;
-    const actual = f.current;
-    void actual
-      .sistemas()
+    void f.current
+      .alAbrir({ dia, sistemas: b.opciones.flatMap((o) => (o.sistemaId ? [o.sistemaId] : [])) })
       .catch(siFallaLaAccion(SIN_CONEXION))
       .then((r) => {
         if (!vivo.current) return;
-        if (r.ok) setSistemas(r.valor);
-        else setErrorLista(r.error);
+        if (!r.ok) return setErrorLista(r.error);
+        const { sistemas: lista, quienTrae: trae, detalles } = r.valor;
+        if (lista.ok) setSistemas(lista.valor);
+        else setErrorLista(lista.error);
+        setQuienTrae(trae);
+        // Al cambiar un pedido, cada opción ofrece también lo que su sistema tiene y no se pidió.
+        if (detalles.length)
+          setB((x) => ({
+            ...x,
+            opciones: x.opciones.map((o) => {
+              const s = detalles.find((d) => d.id === o.sistemaId);
+              return s ? completarConSistema(o, s) : o;
+            }),
+          }));
       });
-    void actual
-      .quienTrae?.(dia)
-      .catch(siFallaLaAccion(SIN_CONEXION))
-      .then((r) => {
-        if (vivo.current && r.ok) setQuienTrae(r.valor);
-      });
-    // Al cambiar un pedido, cada opción ofrece también lo que su sistema tiene y no se pidió.
-    for (const o of b.opciones)
-      if (o.sistemaId)
-        void actual
-          .sistema(o.sistemaId)
-          .catch(siFallaLaAccion(SIN_CONEXION))
-          .then((r) => {
-            if (vivo.current && r.ok)
-              setB((x) => ({
-                ...x,
-                opciones: x.opciones.map((y) =>
-                  y.uid === o.uid ? completarConSistema(y, r.valor) : y,
-                ),
-              }));
-          });
     return () => {
       vivo.current = false;
     };
@@ -196,7 +188,7 @@ function Contenido({
     clave.current ||= claveDeEnvio();
     setGuardando(true);
     setError(null);
-    const r = await alGuardar(cargaDePedido(b), pedido?.version ?? null, clave.current).catch(
+    const r = await alGuardar(cargaDePedido(b), version, clave.current).catch(
       siFallaLaAccion(SIN_CONEXION),
     );
     if (!vivo.current) return;

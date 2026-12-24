@@ -2,6 +2,7 @@ import { chipDe } from "./apoyo/mi-servicio";
 import { randomUUID } from "node:crypto";
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 import { colisiones } from "./apoyo/colisiones";
+import { perderLaSiguienteRespuesta } from "./apoyo/red";
 import { completarProtocolo, pacienteEn } from "./apoyo/salidas";
 import {
   crearEnlacePersona,
@@ -316,7 +317,15 @@ test.describe("cierre sin trabajo doble (1280)", () => {
         ).toEqual([]);
       }
     await page.emulateMedia({ colorScheme: "light" });
+    // Se pierde la respuesta: sí quedó, y la pantalla no dice que no.
+    const perdida = await perderLaSiguienteRespuesta(page, cirugia);
     await page.getByRole("button", { name: "Guardar" }).click();
+    await perdida.ocurrio;
+    expect(estadoEstancia(estancia)).toBe("en_evolucion");
+    await expect(
+      registrado.getByRole("alert").filter({ hasText: "No sabemos si se guardó" }),
+    ).toBeVisible();
+    await page.reload();
     await expect(registrado.getByText("Cómo sale")).toBeVisible();
     await expect(registrado.locator("[data-como-sale]")).toHaveCount(0);
     await expect(registrado).toContainText("Por petición del médico de base: Vigilar el colgajo");

@@ -1,10 +1,11 @@
 /**
- * Lectura del concentrado de solicitudes de la jefatura (E4D): `app.solicitudes_del_servicio`
- * (0995), con el cliente de la sesión. El servicio y la unidad los pone la base (nunca el cliente);
- * solo el jefe y su suplente la leen (los demás, 42501).
+ * Lectura del concentrado de solicitudes de la jefatura (E4D), con el cliente de la sesión. El
+ * servicio y la unidad los pone la base (nunca el cliente); solo el jefe y su suplente la leen (los
+ * demás, 42501).
  *
- * `desde`/`hasta` (día de envío) quedan para paginar por fecha si un servicio creciera; hoy la
- * pantalla la lee completa y filtra en el navegador.
+ * Las abiertas llegan siempre; las cerradas, por tramos de 3 meses según el día en que se cerraron
+ * (1298, `app.concentrado_solicitudes`). Lo que no se cargó se cuenta (`anteriores`) y el buscador
+ * también lo encuentra (`app.concentrado_buscar`).
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import type {
@@ -12,8 +13,9 @@ import type {
   EstadoConcentrado,
   EventoSolicitud,
   SolicitudServicio,
+  TramoConcentrado,
 } from "@/lib/dominio/quirofano/concentrado";
-import type { Json } from "@/tipos/bd";
+import type { Database, Json } from "@/tipos/bd";
 import { textoParaMostrar } from "@/lib/dominio/quirofano/cie";
 
 const ESTADOS: readonly EstadoConcentrado[] = [
@@ -59,15 +61,51 @@ function historialDe(v: Json): EventoSolicitud[] {
   });
 }
 
-export async function leerSolicitudesDelServicio(
+/** Un renglón tal como lo arma la base (las lecturas de 1298 lo mandan dentro de un JSON). */
+type Fila = Database["app"]["Functions"]["solicitudes_del_servicio"]["Returns"][number];
+
+const objeto = (v: Json): Record<string, Json | undefined> =>
+  v && typeof v === "object" && !Array.isArray(v) ? v : {};
+const filasDe = (v: Json | undefined) => (Array.isArray(v) ? v : []) as unknown as Fila[];
+const entero = (v: Json | undefined) => (typeof v === "number" ? v : 0);
+
+/**
+ * `meses` = 0: la primera carga (todas las abiertas y las cerradas de los últimos 3 meses). Con los
+ * meses ya mostrados: solo las cerradas del tramo que sigue.
+ */
+export async function leerConcentrado(
   cliente: ClienteSupabase,
-  rango: { desde?: string; hasta?: string } = {},
-): Promise<SolicitudServicio[]> {
+  meses = 0,
+): Promise<TramoConcentrado> {
   const { data, error } = await cliente
     .schema("app")
-    .rpc("solicitudes_del_servicio", { p_desde: rango.desde, p_hasta: rango.hasta });
+    .rpc("concentrado_solicitudes", { p_meses: meses });
   if (error) throw new Error("No se pudieron leer las solicitudes del servicio.");
-  return (data ?? []).flatMap((r): SolicitudServicio[] => {
+  const r = objeto(data);
+  return {
+    desde: texto(r.desde) ?? "",
+    meses: entero(r.meses),
+    anteriores: entero(r.anteriores),
+    solicitudes: solicitudesDe(filasDe(r.filas)),
+  };
+}
+
+/** Busca en las cerradas de antes de esos meses. `total` puede pasar de las que llegan (50). */
+export async function buscarEnAnteriores(
+  cliente: ClienteSupabase,
+  buscado: string,
+  meses: number,
+): Promise<{ total: number; solicitudes: SolicitudServicio[] }> {
+  const { data, error } = await cliente
+    .schema("app")
+    .rpc("concentrado_buscar", { p_texto: buscado, p_meses: meses });
+  if (error) throw new Error("No se pudo buscar en las solicitudes anteriores.");
+  const r = objeto(data);
+  return { total: entero(r.total), solicitudes: solicitudesDe(filasDe(r.filas)) };
+}
+
+function solicitudesDe(filas: Fila[]): SolicitudServicio[] {
+  return filas.flatMap((r): SolicitudServicio[] => {
     const estado = ESTADOS.find((e) => e === r.estado);
     if (!estado) return [];
     const semaforo =

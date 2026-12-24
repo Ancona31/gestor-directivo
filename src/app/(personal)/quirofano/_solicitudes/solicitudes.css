@@ -646,6 +646,28 @@
   font-weight: 600;
 }
 
+/* ── Al pie: qué cerradas se ven y «Ver más» ────────────────────────── */
+.cs-pie {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0 6px;
+  min-height: 40px;
+  padding: 4px 14px;
+  border-top: 0.5px solid var(--color-separador);
+  font-size: 13px;
+  text-align: center;
+  color: var(--color-texto-secundario);
+}
+.cs-pie b {
+  font-weight: 600;
+}
+.cs-nota-conteo {
+  margin-top: 8px;
+}
+
 /* ── Tarjetas (teléfono) ────────────────────────────────────────────── */
 .cs-tarjetas {
   display: none;
@@ -1263,6 +1285,12 @@
   .cs-velo {
     touch-action: none;
   }
+  /* El texto arriba y el botón abajo, siempre: así el pie no cambia de alto al traer más. */
+  .cs-pie {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    padding-top: 10px;
+  }
   /* Toques de 44 px. */
   .cs-chip,
   .cs-tog,
@@ -1270,6 +1298,7 @@
   .cs-pat-x,
   .cs-act,
   .cs-ver,
+  .cs-pie .cs-limpiar,
   .cs-boton,
   .cs-po,
   .cs-motivos label,
