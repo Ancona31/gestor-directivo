@@ -1,4 +1,4 @@
--- 1330 · Mi servicio y la mesa: los turnos y su configuración se calculan una vez por lectura.
+-- 1305 · Mi servicio y la mesa: los turnos y su configuración se calculan una vez por lectura.
 --
 -- Nada cambia de lo que se ve ni de quién lo ve: mismas firmas, mismos permisos y el mismo JSON. Todo sale
 -- de la versión vigente de cada función. Lo que se repetía en una sola llamada:
