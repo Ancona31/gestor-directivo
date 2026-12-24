@@ -3,7 +3,11 @@ import type { ClienteSupabase } from "@/lib/datos/cookies";
 import type { FaltaIngreso, RespuestaIngreso } from "@/lib/dominio/censo";
 import { filaPrueba } from "@/lib/dominio/censo/fixtura.test-util";
 import { leerCensoDelDia, leerEntregaDeGuardia } from "./lectura";
-import { completarDatoDelIngreso, leerIngresosPorCompletar } from "./por-completar";
+import {
+  completarDatoDelIngreso,
+  leerEstanciaPorCompletar,
+  leerIngresosPorCompletar,
+} from "./por-completar";
 
 type Respuesta = { data?: unknown; error?: { code: string; message: string; hint?: string } };
 const MEDICO = "00000000-0000-4000-8000-000000000001";
@@ -248,5 +252,43 @@ describe("guardar cada dato", () => {
         message: "Médico inactivo",
       });
     });
+  });
+});
+
+describe("la hoja lee una sola estancia", () => {
+  const fila = filaPrueba({ estancia_id: "e-1" });
+  /** `activa`: lo que la sesión ve de esa estancia sin egreso. */
+  const leer = async (activa: boolean, filas: Respuesta) => {
+    const llamadas: { nombre: string; args: unknown }[] = [];
+    const q = {
+      select: () => q,
+      eq: () => q,
+      is: () => q,
+      maybeSingle: async () => ({ data: activa ? { id: "e-1" } : null, error: null }),
+    };
+    const cliente = {
+      schema: () => ({
+        rpc: async (nombre: string, args: unknown) => {
+          llamadas.push({ nombre, args });
+          const r = nombre === "censo_filas" ? filas : lectura(["lado"]);
+          return { data: r.data ?? null, error: r.error ?? null };
+        },
+      }),
+      from: () => q,
+    } as unknown as ClienteSupabase;
+    return { r: await leerEstanciaPorCompletar(cliente, "e-1"), llamadas };
+  };
+
+  it("su renglón con lo que le falta, sin leer el censo", async () => {
+    const { r, llamadas } = await leer(true, { data: [{ estancia_id: "e-1", fila }] });
+    expect(r).toMatchObject({ estancia_id: "e-1", faltan_ingreso: ["lado"] });
+    expect(llamadas.map((x) => x.nombre)).toEqual(["censo_filas", "ingresos_por_completar"]);
+    expect(llamadas[0].args).toEqual({ p_estancias: ["e-1"] });
+  });
+
+  it("egresada o de otro servicio: no está; si la lectura falla, se dice", async () => {
+    expect((await leer(false, { data: [{ estancia_id: "e-1", fila }] })).r).toBeNull();
+    expect((await leer(false, { data: [] })).r).toBeNull();
+    await expect(leer(true, { error: { code: "XX000", message: "no" } })).rejects.toThrow();
   });
 });

@@ -337,17 +337,19 @@ export async function confirmarAdjuntoAccion(
 // ── Estudio de imagen con fotos (1129) ─────────────────────────────────────────
 /**
  * Cierra el estudio de imagen (rx_lesion o rx_control) con sus fotos ya confirmadas: el embudo
- * de ingreso lo llama tras subirlas. La base comprueba que haya al menos una con vista.
+ * de ingreso lo llama tras subirlas. La base comprueba que haya al menos una con vista. Con
+ * `refrescar: false`, quien llama pide después los datos frescos («Completar ingreso», al salir).
  */
 export async function cerrarEstudioConFotosAccion(
   pendienteId: string,
+  refrescar = true,
 ): Promise<Resultado<{ estado: string; nota: string | null }>> {
   return conSesion(
     async (c) => {
       const r = await cerrarEstudioDeImagen(c, pendienteId, "fotos");
       return { estado: r.estado, nota: r.nota };
     },
-    true,
+    refrescar !== false,
     "confirmacion",
   );
 }

@@ -26,6 +26,7 @@ import { FlujoCrearPin } from "../_acceso/FlujoCrearPin";
 import { usarPasskey } from "@/lib/acceso/passkey-cliente";
 import { SESION_SIN_HUELLA } from "@/lib/acceso/mensajes-passkey";
 import { noHuboRespuesta } from "@/lib/navegacion/acciones";
+import { soloSeVioElDesbloqueo } from "../_piso/barra-sigue";
 
 type Modo = "passkey" | "pin" | "piso" | "sin_proteccion";
 type Olvido = null | "inicio" | "nuevo" | "listo";
@@ -66,8 +67,12 @@ export function Desbloquear({
   const enviando = useRef(false);
 
   const seguir = () => {
+    // La pantalla siguiente ya llega fresca: `refresh` la armaría otra vez. Solo hace falta si este
+    // documento enseñó otras pantallas antes del bloqueo (quedan en memoria y «atrás» las traería):
+    // en la computadora compartida podrían ser de otra persona.
+    const limpio = soloSeVioElDesbloqueo();
     router.replace(siguiente);
-    router.refresh();
+    if (!limpio) router.refresh();
   };
 
   function conHuella() {
