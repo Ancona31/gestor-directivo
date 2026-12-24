@@ -38,6 +38,7 @@ import {
   type TransporteEnVivo,
 } from "@/lib/en-vivo/conexion";
 import { subirVersiones, VERSIONES_INICIALES, type VersionesEnVivo } from "@/lib/en-vivo/aplicador";
+import { pedirRevisarSesion } from "@/lib/navegacion/sesion-cerrada";
 import { crearPuestaAlDia, type Comparacion } from "@/lib/en-vivo/al-dia";
 import { crearFiltroQuirofano, seguirIds } from "@/lib/en-vivo/filtro-quirofano";
 import { vigilarToques } from "@/lib/en-vivo/toques";
@@ -132,7 +133,12 @@ export function useEnVivo({
       visible: () => document.visibilityState === "visible",
       seguro: modo === "directo" ? () => true : momentoSeguroEnVivo,
       pintada: () => huellaRef.current,
-      leerHuella: () => versionEnVivoAccion().catch(sinConexionCallada),
+      leerHuella: async () => {
+        const h = await versionEnVivoAccion().catch(sinConexionCallada);
+        // El servidor contestó sin huella: no se pudo leer, o la sesión se bloqueó.
+        if (h === null) pedirRevisarSesion();
+        return h;
+      },
       aplicar: (lote) => {
         iniciar(() => router.refresh());
         setVersiones((v) => ({ versiones: subirVersiones(v.versiones, lote), leidoCon: null }));

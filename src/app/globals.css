@@ -2743,3 +2743,8 @@ html input:is([type="date"], [type="time"], [type="datetime-local"])::-webkit-da
     scale: none;
   }
 }
+
+/* La sesión se bloqueó: nada de lo que había se ve mientras llega el desbloqueo (CubiertaSesion.tsx). */
+:root[data-sesion-cerrada] body > :not([data-cubierta-sesion]) {
+  display: none !important;
+}

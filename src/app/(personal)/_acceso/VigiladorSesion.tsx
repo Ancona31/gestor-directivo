@@ -1,18 +1,24 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
 import { Alerta, Boton } from "@/componentes/ui";
 import { fechaHoraMerida } from "@/lib/dominio/fechas";
 import { RUTA_DESBLOQUEAR, rutaDeAcceso } from "@/lib/acceso/rutas-acceso";
+import { crearSalida } from "@/lib/acceso/salida-por-sesion";
 import { crearVigilante, esUsoReal, EVENTOS_DE_USO } from "@/lib/acceso/vigilante-inactividad";
 import { guardarAccion } from "@/lib/navegacion/acciones";
-import { anunciarSesionCerrada } from "@/lib/navegacion/sesion-cerrada";
+import {
+  alPedirRevisarSesion,
+  alVencerLaSesion,
+  anunciarSesionCerrada,
+} from "@/lib/navegacion/sesion-cerrada";
 import {
   bloquearAhora,
   cerrarMiDispositivo,
   marcarAvisoLeido,
 } from "@/lib/servidor/acceso-personal";
+import { CubiertaSesion, destaparPantalla, taparPantalla } from "./CubiertaSesion";
 import { VigiladorCuenta } from "./VigiladorCuenta";
 
 interface Estado {
@@ -54,6 +60,15 @@ function irADesbloquear(ruta: string) {
  * dispositivo), vigila su confirmación de 12 h desde el último uso (VigiladorCuenta, 0603).
  */
 export function VigiladorSesion() {
+  return (
+    <>
+      <CubiertaSesion />
+      <Vigilador />
+    </>
+  );
+}
+
+function Vigilador() {
   const ruta = usePathname();
   const [estado, setEstado] = useState<Estado | null>(null);
   const [terminando, iniciar] = useTransition();
@@ -61,9 +76,47 @@ export function VigiladorSesion() {
   const [atendidos, setAtendidos] = useState<string[]>([]);
   const aviso = estado?.avisos?.find((a) => !atendidos.includes(a.id)) ?? null;
 
+  // Lo último que se supo, para quien contesta fuera de un pintado.
+  const estadoActual = useRef(estado);
+  useEffect(() => {
+    estadoActual.current = estado;
+  }, [estado]);
+  // Una lectura contestó que la sesión se bloqueó o terminó, o hay que revisarlo: sale (salida-por-sesion.ts).
+  const salidaRef = useRef<ReturnType<typeof crearSalida<Estado>> | null>(null);
+  useLayoutEffect(() => {
+    const salida = crearSalida<Estado>({
+      preguntar: () => preguntar("GET"),
+      conCuenta: () => estadoActual.current?.estado === "cuenta",
+      enAcceso: () => rutaDeAcceso(rutaActual.current),
+      eraDispositivo: () => estadoActual.current?.estado === "vigente",
+      tapar: taparPantalla,
+      destapar: destaparPantalla,
+      desbloquear: () => irADesbloquear(rutaActual.current),
+      // La misma dirección, con carga completa: el servidor manda a la entrada que le toca.
+      entrar: () => {
+        anunciarSesionCerrada();
+        window.location.replace(window.location.pathname + window.location.search);
+      },
+      alSaberDeLaCuenta: setEstado,
+    });
+    salidaRef.current = salida;
+    const alVolver = () => {
+      if (document.visibilityState === "visible") salida.revisar();
+    };
+    const dejar = [alVencerLaSesion(salida.cerrada), alPedirRevisarSesion(salida.revisar)];
+    document.addEventListener("visibilitychange", alVolver);
+    return () => {
+      for (const d of dejar) d();
+      document.removeEventListener("visibilitychange", alVolver);
+    };
+  }, []);
+  useLayoutEffect(() => {
+    rutaActual.current = ruta;
+    salidaRef.current?.otraPantalla();
+  }, [ruta]);
+
   // Lee el estado al cambiar de pantalla (no es uso); si falla, lo vuelve a intentar.
   useEffect(() => {
-    rutaActual.current = ruta;
     let vivo = true;
     let reintento: number | undefined;
     const leer = async () => {
@@ -74,8 +127,7 @@ export function VigiladorSesion() {
         return;
       }
       setEstado(e);
-      if ((e.estado === "bloqueada" || e.estado === "requiere_pin") && !rutaDeAcceso(ruta))
-        irADesbloquear(ruta);
+      if (e.estado === "bloqueada" || e.estado === "requiere_pin") salidaRef.current?.saber(e);
     };
     void leer();
     return () => {
