@@ -24,7 +24,8 @@ export interface CasoMs {
     extra?: number | null;
     extraInicio?: string;
     quedan?: number;
-    prestarEspacio?: number | null;
+    /** Los espacios que se pueden prestar. */
+    prestables?: number[];
   };
 }
 
@@ -93,13 +94,13 @@ export const CASOS_MS: CasoMs[] = [
     id: "M8",
     titulo: "Turno completo prestado: reserva 120, nada más cabe",
     filas: [f(1, 120, { turnoCompleto: true, ...PRESTAMO })],
-    esperado: { quedan: 210, extra: null, prestarEspacio: null },
+    esperado: { quedan: 210, extra: null, prestables: [] },
   },
   {
     id: "M9",
-    titulo: "e1 150; prestar: el último espacio base libre, 10:30–12:29",
+    titulo: "e1 150; prestar el espacio 2: 10:30–12:29",
     filas: [f(1, 150), f(2, 120, PRESTAMO)],
-    esperado: { horas: { 2: "10:30–12:29" }, prestarEspacio: null },
+    esperado: { horas: { 2: "10:30–12:29" }, prestables: [] },
   },
   {
     id: "M10",
@@ -112,7 +113,7 @@ export const CASOS_MS: CasoMs[] = [
     id: "M11",
     titulo: "M9; recuperar: e2 vuelve a «+»",
     filas: [f(1, 150)],
-    esperado: { extra: null, prestarEspacio: 2 },
+    esperado: { extra: null, prestables: [2] },
   },
   {
     id: "M12",

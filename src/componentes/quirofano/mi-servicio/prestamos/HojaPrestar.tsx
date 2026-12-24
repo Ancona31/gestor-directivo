@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useContext, useState } from "react";
 import { Icono } from "@/componentes/ui";
 import {
-  espacioParaPrestar,
+  loPrestado,
   pasoPrestar,
   puedePrestar,
 } from "@/lib/dominio/quirofano/mi-servicio/prestamos";
@@ -17,11 +17,13 @@ import "./prestamos.css";
 
 export interface PropsHojaPrestar {
   turno: TurnoMs;
-  /** El «+» que se tocó (el préstamo toma el ÚLTIMO espacio base libre del turno). */
+  /** El «+» que se tocó: se presta ese espacio. */
   espacio: number;
+  /** Los espacios que reúne ese «+» (en teléfono, lo libre seguido es uno solo): un botón por cada uno. */
+  juntos?: readonly number[];
   /** Fuera del tablero (sin `useMiServicio`): la semana de donde salen reglas, fase y hoy. */
   lectura?: LecturaMiServicio | null;
-  /** Al pie de una hoja: los botones y un renglón, sin recuadro. */
+  /** Al pie de una hoja: solo los botones, sin recuadro. */
   compacta?: boolean;
   /** Al prestar bien (p. ej., cerrar «Elige la cirugía»). */
   alHecho?: () => void;
@@ -29,7 +31,7 @@ export interface PropsHojaPrestar {
 
 /**
  * «Prestar este espacio» / «Prestar el turno completo» (S4): la ranura de arriba de «Elige la
- * cirugía» (`RanuraPrestar` de S1). El espacio queda libre en la mesa de la colegiada para cualquier
+ * cirugía». Se presta el espacio que se tocó, en cualquier orden. Queda libre en la mesa de la colegiada para cualquier
  * servicio; se recupera mientras nadie lo tome. El turno completo, solo con el turno vacío. No durante
  * la junta abierta (lo dice). Dentro del tablero va por `ejecutar` de «Mi servicio» (con «Deshacer»);
  * suelta, llama a la acción y refresca.
@@ -37,6 +39,7 @@ export interface PropsHojaPrestar {
 export function HojaPrestar({
   turno,
   espacio,
+  juntos,
   lectura: lecturaProp,
   compacta = false,
   alHecho,
@@ -55,36 +58,43 @@ export function HojaPrestar({
     : undefined;
   const n = reglas?.espaciosPorTurno ?? 2;
   const hoy = lectura?.hoy;
-  const motivoEspacio =
-    espacio > n && espacioParaPrestar(turno, n) === null
-      ? "Solo se prestan los espacios del turno"
-      : puedePrestar(turno, fase, false, reglas, hoy);
-  const motivoTurno = puedePrestar(turno, fase, true, reglas, hoy);
-  const cual = espacioParaPrestar(turno, n);
+  const base = (juntos ?? []).filter((e) => e <= n);
+  const espacios = (base.length > 1 ? base : [espacio]).map((e) => ({
+    espacio: e,
+    motivo: puedePrestar(turno, fase, e, reglas, hoy),
+  }));
+  const motivoTurno = puedePrestar(turno, fase, "completo", reglas, hoy);
   // «Prestar el turno completo» solo se ofrece con el turno vacío (sin cirugías ni préstamos).
   const turnoVacio =
     turno.abierto &&
     !turno.turnoCompleto &&
     !turno.espacios.some((e) => e.cirugia || e.prestamo || e.bloqueo);
 
-  const prestar = async (completo: boolean) => {
+  const prestar = async (que: number | "completo") => {
     setOcupado(true);
     setError(null);
     const lugar = { salaId: turno.salaId, fecha: turno.fecha, turno: turno.turno };
     try {
       if (ms) {
         const r = await ms.ejecutar(
-          { op: "prestar", ...lugar, completo },
+          { op: "prestar", ...lugar, ...loPrestado(que) },
           {
-            exito: completo ? "Turno prestado: libre en la mesa" : "Prestado: libre en la mesa",
+            exito:
+              que === "completo"
+                ? "Turno prestado: libre en la mesa"
+                : "Prestado: libre en la mesa",
             // La base dice cuál préstamo creó; `completarPaso` llena su id en la pila.
-            deshacer: pasoPrestar(lugar, completo, ""),
+            deshacer: pasoPrestar(lugar, que, ""),
           },
         );
         if (!r.ok) setError(r.mensaje);
         else alHecho?.();
       } else {
-        const r = await prestarMsAccion({ ...lugar, completo, clave: crypto.randomUUID() });
+        const r = await prestarMsAccion({
+          ...lugar,
+          ...loPrestado(que),
+          clave: crypto.randomUUID(),
+        });
         if (!r.ok) setError(r.mensaje);
         else {
           router.refresh();
@@ -96,7 +106,8 @@ export function HojaPrestar({
     }
   };
 
-  const motivo = motivoEspacio ?? (turnoVacio ? motivoTurno : null);
+  const motivos = [...new Set(espacios.map((e) => e.motivo).filter((m) => m !== null))];
+  if (!motivos.length && turnoVacio && motivoTurno) motivos.push(motivoTurno);
   return (
     <section
       className="ms-prestar"
@@ -105,42 +116,37 @@ export function HojaPrestar({
       aria-label="Prestar a la mesa de la colegiada"
     >
       <div className="ms-prestar-botones">
-        <button
-          type="button"
-          className="ms-prestar-b"
-          disabled={!!motivoEspacio || ocupado}
-          aria-busy={ocupado || undefined}
-          onClick={() => void prestar(false)}
-        >
-          <Icono nombre="flecha-derecha" tamano={17} />
-          Prestar este espacio
-        </button>
+        {espacios.map((e) => (
+          <button
+            key={e.espacio}
+            type="button"
+            className="ms-prestar-b"
+            disabled={!!e.motivo || ocupado}
+            aria-busy={ocupado || undefined}
+            onClick={() => void prestar(e.espacio)}
+          >
+            <Icono nombre="flecha-derecha" tamano={17} />
+            {espacios.length > 1 ? `Prestar espacio ${e.espacio}` : "Prestar este espacio"}
+          </button>
+        ))}
         {turnoVacio ? (
           <button
             type="button"
             className="ms-prestar-b"
             disabled={!!motivoTurno || ocupado}
             aria-busy={ocupado || undefined}
-            onClick={() => void prestar(true)}
+            onClick={() => void prestar("completo")}
           >
             <IconoTurnoCompleto activo={false} n={n} chico />
             Prestar el turno completo
           </button>
         ) : null}
       </div>
-      <p>
-        {compacta
-          ? "Queda libre en la mesa; lo recuperas mientras nadie lo tome."
-          : "Queda libre en la mesa de la colegiada; el primero que lo aparte se lo queda. Lo recuperas mientras nadie lo tome."}
-        {!motivoEspacio && cual !== null && cual !== espacio
-          ? ` Se presta el espacio ${cual}, el último libre.`
-          : ""}
-      </p>
-      {motivo ? (
-        <p data-motivo="" role="status">
-          {motivo}
+      {motivos.map((m) => (
+        <p key={m} data-motivo="" role="status">
+          {m}
         </p>
-      ) : null}
+      ))}
       {error ? (
         <p data-error="" role="alert">
           {error}

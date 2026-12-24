@@ -70,8 +70,9 @@ const claveDe = (op: OpGuardable): string => {
     case "recuperar":
       return op.prestamoId;
     case "ordenarTurno":
-    case "prestar":
       return `${op.salaId}|${op.fecha}|${op.turno}`;
+    case "prestar":
+      return `${op.salaId}|${op.fecha}|${op.turno}|${op.espacio}`;
     default:
       return op.programacionId;
   }

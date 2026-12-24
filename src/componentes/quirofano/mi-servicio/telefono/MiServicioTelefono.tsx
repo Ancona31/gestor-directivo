@@ -480,6 +480,7 @@ export function MiServicioTelefono({
               salaId: op.salaId,
               fecha: op.fecha,
               turno: op.turno,
+              espacio: op.espacio,
               completo: op.completo,
               clave,
             }).catch(sinRespuesta);
@@ -837,7 +838,7 @@ export function MiServicioTelefono({
     [lectura, tomada, moviendo, durTomada, completoTomada],
   );
 
-  function alTocarLibre(t: TurnoMs, espacio: number, extra: boolean) {
+  function alTocarLibre(t: TurnoMs, espacio: number, extra: boolean, juntos?: number[]) {
     if (!lectura) return;
     const k = claveDestino(t.salaId, t.fecha, t.turno, completoTomada ? 1 : espacio);
     const lugar: LugarMs = {
@@ -862,7 +863,7 @@ export function MiServicioTelefono({
         programarItem(tomada.item, lugar, tomada.duracionMin);
       return;
     }
-    setElegir({ turno: t, espacio, extra });
+    setElegir({ turno: t, espacio, extra, juntos });
   }
 
   function tomar(i: ItemColaMs) {

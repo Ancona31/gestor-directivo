@@ -41,9 +41,16 @@
 
 ## 3. Prestar y ofrecer
 
-- Desde un «+»: **Prestar este espacio** (toma el último libre del turno) o **el turno completo**
-  (vacío). Queda libre en la mesa para cualquier servicio; reserva el tiempo de sala de fábrica (120
-  min). Se recupera mientras nadie lo tome; tomado se ve «Prestado a CG», en lectura.
+- Desde un «+»: **Prestar este espacio** (exactamente el que se tocó, el 1 o el 2, en cualquier orden) o
+  **el turno completo** (vacío). En teléfono, donde lo libre seguido es un solo «+», un botón por espacio:
+  «Prestar espacio 1», «Prestar espacio 2». Sin párrafo que lo explique; sí se dice por qué no se puede
+  (Ángel, 24-dic: «se deben de poder prestar los 2 por igual y ahorrarse ese texto»).
+- Lo prestado queda libre en la mesa para cualquier servicio y reserva el tiempo de sala de fábrica (120
+  min). Se recupera mientras nadie lo tome; «Deshacer» lo vuelve a prestar en el mismo espacio. Tomado se
+  ve «Prestado a CG», en lectura. Prestar o recuperar recorre la hora de lo que sigue en el turno.
+- **Quien toma lo prestado, sin límite de tiempo** (Ángel, 24-dic): usa todo lo que quepa en el turno, aunque
+  el dueño se quede sin el otro espacio; nunca encima de una cirugía que ya esté ahí. El turno completo solo
+  se toma si se prestó completo (o si la sala se ofrece).
 - «Ofrecer los espacios libres» (por sala, apagado de fábrica): lo libre aparece en la mesa al iniciar
   la junta; el dueño sigue programando ahí y gana el primero.
 - Con la junta abierta no se presta ni se recupera; lo prestado y ofrecido lo mueven los moderadores.

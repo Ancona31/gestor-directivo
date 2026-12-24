@@ -452,6 +452,7 @@ function MiServicioEscritorio({
             salaId: o.salaId,
             fecha: o.fecha,
             turno: o.turno,
+            espacio: o.espacio,
             completo: o.completo,
           }).catch(sinRespuesta);
       }

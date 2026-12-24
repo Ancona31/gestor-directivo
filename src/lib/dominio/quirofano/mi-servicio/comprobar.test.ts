@@ -156,12 +156,25 @@ describe("comprobar: ¿quedó lo que se mandó guardar?", () => {
       ({ id, turnoCompleto: false }) as TurnoMs["espacios"][number]["prestamo"];
     const antes = semana(turno([{ prestamo: k("k1") }, {}]));
     const ahora = semana(turno([{ prestamo: k("k1") }, { prestamo: k("k2") }]));
-    const lugar = { salaId: "s1", fecha: LUGAR.fecha, turno: "matutino", completo: false } as const;
+    const lugar = {
+      salaId: "s1",
+      fecha: LUGAR.fecha,
+      turno: "matutino",
+      espacio: 2,
+      completo: false,
+    } as const;
     expect(comprobar({ op: "prestar", ...lugar }, antes, ahora)).toMatchObject({
       quedo: "si",
       datos: { prestamoId: "k2" },
     });
     expect(comprobar({ op: "prestar", ...lugar }, antes, antes).quedo).toBe("no");
+    // Se prestó otro espacio del turno: el pedido no quedó.
+    expect(
+      comprobar({ op: "prestar", ...lugar, espacio: 1 }, semana(turno([{}, {}])), ahora),
+    ).toMatchObject({
+      datos: { prestamoId: "k1" },
+    });
+    expect(comprobar({ op: "prestar", ...lugar, espacio: 1 }, antes, ahora).quedo).toBe("no");
     expect(comprobar({ op: "prestar", ...lugar }, null, ahora).quedo).toBe("no_se_sabe");
     expect(comprobar({ op: "recuperar", prestamoId: "k1" }, antes, antes).quedo).toBe("no");
     expect(comprobar({ op: "recuperar", prestamoId: "k1" }, antes, semana()).quedo).toBe("si");

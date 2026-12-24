@@ -22,7 +22,6 @@ import {
   AVISO_JUNTA_MS,
   completarPaso,
   congeladoEnMiServicio,
-  espacioParaPrestar,
   estadoPrestamo,
   juntaAbierta,
   pasoPrestar,
@@ -175,7 +174,7 @@ describe("Casos M1–M16 (miservicio-decisiones §4.1)", () => {
         expect(espacioExtra(H, filas, N, UMBRAL)).toBe(caso.esperado.extra);
       if (caso.esperado.quedan !== undefined)
         expect(quedanMin(H, filas)).toBe(caso.esperado.quedan);
-      if (caso.esperado.prestarEspacio !== undefined) {
+      if (caso.esperado.prestables !== undefined) {
         const t = turno(
           [1, 2].map((e) => {
             const fila = filas.find((x) => x.espacio === e);
@@ -186,7 +185,7 @@ describe("Casos M1–M16 (miservicio-decisiones §4.1)", () => {
           }),
           { turnoCompleto: filas.some((x) => x.turnoCompleto) },
         );
-        expect(espacioParaPrestar(t, N)).toBe(caso.esperado.prestarEspacio);
+        expect(prestables(t)).toEqual(caso.esperado.prestables);
       }
     });
   }
@@ -318,21 +317,31 @@ describe("Reordenar", () => {
   });
 });
 
+/** Los espacios del turno que se pueden prestar. */
+function prestables(t: TurnoMs): number[] {
+  return [1, 2].filter((e) => puedePrestar(t, "carga", e, REGLAS) === null);
+}
+
 describe("Préstamos", () => {
-  it("el último espacio base libre; turno completo solo vacío; junta abierta no", () => {
-    expect(espacioParaPrestar(turno([esp(1), esp(2)]), N)).toBe(2);
-    expect(espacioParaPrestar(turno([esp(1), esp(2, cirugia("a", 2, 60))]), N)).toBe(1);
-    expect(
-      espacioParaPrestar(turno([esp(1, cirugia("a", 1, 60)), esp(2, null, prestamo(2))]), N),
-    ).toBeNull();
-    expect(puedePrestar(turno([esp(1), esp(2)]), "carga", true)).toBeNull();
-    expect(puedePrestar(turno([esp(1, cirugia("a", 1, 60)), esp(2)]), "carga", true)).toBe(
+  it("cualquiera de los espacios, el 1 o el 2; turno completo solo vacío; junta abierta no", () => {
+    expect(prestables(turno([esp(1), esp(2)]))).toEqual([1, 2]);
+    expect(prestables(turno([esp(1, null, prestamo(1)), esp(2)]))).toEqual([2]);
+    expect(prestables(turno([esp(1), esp(2, null, prestamo(2))]))).toEqual([1]);
+    expect(prestables(turno([esp(1), esp(2, cirugia("a", 2, 60))]))).toEqual([1]);
+    expect(prestables(turno([esp(1, cirugia("a", 1, 60)), esp(2, null, prestamo(2))]))).toEqual([]);
+    const vacio = turno([esp(1), esp(2)]);
+    expect(puedePrestar(vacio, "carga", 3, REGLAS)).toBe("Solo se prestan los espacios del turno");
+    expect(puedePrestar(turno([esp(1, null, prestamo(1)), esp(2)]), "carga", 1, REGLAS)).toBe(
+      "Ese espacio ya está ocupado",
+    );
+    expect(puedePrestar(vacio, "carga", "completo")).toBeNull();
+    expect(puedePrestar(turno([esp(1, cirugia("a", 1, 60)), esp(2)]), "carga", "completo")).toBe(
       "Solo con el turno vacío",
     );
-    expect(puedePrestar(turno([esp(1), esp(2)]), "en_sesion", false)).toMatch(/^Junta abierta/);
-    expect(
-      puedePrestar(turno([esp(1, cirugia("a", 1, 300)), esp(2)]), "carga", false, REGLAS),
-    ).toBe("No cabe: terminaría a las 14:59");
+    expect(puedePrestar(vacio, "en_sesion", 1)).toMatch(/^Junta abierta/);
+    expect(puedePrestar(turno([esp(1, cirugia("a", 1, 300)), esp(2)]), "carga", 2, REGLAS)).toBe(
+      "No cabe: terminaría a las 14:59",
+    );
     expect(puedeRecuperar({ tomado: null }, "carga")).toBeNull();
     expect(puedeRecuperar({ tomado: {} }, "carga")).toBe("Ya lo apartó otro servicio");
     expect(puedeRecuperar({ tomado: null }, "congelada")).toMatch(/^Junta abierta/);
@@ -412,6 +421,7 @@ describe("Deshacer", () => {
         salaId: "s1",
         fecha: "2027-01-04",
         turno: "matutino",
+        espacio: 1,
         completo: false,
       }),
     ).toEqual({ op: "recuperar", prestamoId: "k" });
@@ -422,6 +432,7 @@ describe("Deshacer", () => {
         salaId: "s1",
         fecha: "2027-01-04",
         turno: "matutino",
+        espacio: 1,
         completo: true,
       }),
     ).toEqual({
@@ -429,6 +440,7 @@ describe("Deshacer", () => {
       salaId: "s1",
       fecha: "2027-01-04",
       turno: "matutino",
+      espacio: 1,
       completo: true,
     });
   });
@@ -441,6 +453,7 @@ describe("Deshacer", () => {
         salaId: "s",
         fecha: "f",
         turno: "matutino",
+        espacio: 1,
         completo: false,
       });
     expect(pila).toHaveLength(MAX_DESHACER);
@@ -529,7 +542,7 @@ describe("S4 · piezas de préstamo para Mi servicio", () => {
     expect(AVISO_JUNTA_MS).toBe("Junta abierta · Tus salas propias siguen normales");
   });
   it("«Deshacer»: prestar → recuperar con el id que dio la base; recuperar → prestar", () => {
-    const paso = pasoPrestar({ salaId: "s1", fecha: "2027-01-11", turno: "vespertino" }, false, "");
+    const paso = pasoPrestar({ salaId: "s1", fecha: "2027-01-11", turno: "vespertino" }, 1, "");
     const lleno = completarPaso(paso, { prestamoId: "k9" });
     expect(inverso(lleno)).toEqual({ op: "recuperar", prestamoId: "k9" });
     expect(inverso(pasoRecuperar(p))).toEqual({
@@ -537,6 +550,7 @@ describe("S4 · piezas de préstamo para Mi servicio", () => {
       salaId: "s1",
       fecha: "2027-01-11",
       turno: "vespertino",
+      espacio: p.espacio,
       completo: false,
     });
     // Un paso que ya trae su id no se toca.
@@ -551,7 +565,7 @@ describe("S4 · piezas de préstamo para Mi servicio", () => {
       turnoCompleto: false,
       espacios: [],
     } as unknown as TurnoMs;
-    expect(puedePrestar(t, "carga", false, undefined, "2027-01-12")).toBe("Día pasado");
+    expect(puedePrestar(t, "carga", 1, undefined, "2027-01-12")).toBe("Día pasado");
   });
 });
 

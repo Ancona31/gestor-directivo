@@ -168,7 +168,11 @@ export function comprobar(
       if (!eran) return NO_SE_SABE;
       const viejos = new Set(eran.espacios.map((e) => e.prestamo?.id));
       const nuevo = turnoDe(ahora, op)?.espacios.find(
-        (e) => e.prestamo && e.prestamo.turnoCompleto === op.completo && !viejos.has(e.prestamo.id),
+        (e) =>
+          e.prestamo &&
+          e.espacio === op.espacio &&
+          e.prestamo.turnoCompleto === op.completo &&
+          !viejos.has(e.prestamo.id),
       )?.prestamo;
       return nuevo ? si(undefined, { prestamoId: nuevo.id }) : NO;
     }
