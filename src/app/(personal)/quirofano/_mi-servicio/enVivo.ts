@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useEffect, useRef, useTransition } from "react";
 import { crearPuestaAlDia } from "@/lib/en-vivo/al-dia";
 import { esPropioDeQuirofano } from "@/lib/en-vivo/propio";
@@ -18,6 +17,7 @@ import {
   leerSenales,
   OPCIONES_EN_VIVO,
 } from "@/lib/navegacion/momento-seguro";
+import { releerPantalla } from "../../_material/acciones";
 import { canalQuirofanoAccion, versionQuirofanoAccion } from "@/lib/servidor/quirofano/en-vivo";
 
 /**
@@ -42,7 +42,6 @@ export function useQuirofanoEnVivo(
   hasta: string,
   yo: string | null = null,
 ) {
-  const router = useRouter();
   const [refrescando, iniciar] = useTransition();
   const huellaRef = useRef(huella);
   const alDiaRef = useRef<ReturnType<typeof crearPuestaAlDia> | null>(null);
@@ -54,7 +53,14 @@ export function useQuirofanoEnVivo(
       seguro: () => esMomentoSeguro(senales()),
       pintada: () => huellaRef.current,
       leerHuella: () => versionQuirofanoAccion(desde, hasta).catch(sinConexionCallada),
-      aplicar: () => iniciar(() => router.refresh()),
+      // Por una acción y no con `router.refresh()`: el marco de Piso escucha el mismo cambio y también
+      // refresca. Si la dirección se cambió sin pasar por la página (otra semana, `?programar=`), Next
+      // no reconoce lo que llega y, con dos refrescos a la vez, recarga la página entera: se pierde la
+      // hoja abierta y lo escrito. La respuesta de la acción trae la página completa y lo pone al día.
+      aplicar: () =>
+        iniciar(async () => {
+          await releerPantalla().catch(sinConexionCallada);
+        }),
       guardando: () => senales().enviosEnCurso > 0,
       pudoSerAqui: toques.recientes,
     });
@@ -84,7 +90,7 @@ export function useQuirofanoEnVivo(
       document.removeEventListener("visibilitychange", alVolver);
       document.removeEventListener("close", yaMismo, true);
     };
-  }, [router, desde, hasta, yo]);
+  }, [desde, hasta, yo]);
   useEffect(() => {
     huellaRef.current = huella;
     alDiaRef.current?.pintadaNueva();

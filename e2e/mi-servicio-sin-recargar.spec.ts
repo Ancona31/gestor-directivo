@@ -115,6 +115,84 @@ test("lo que cambia otro en la semana a la que se pasó llega solo", async ({ pa
   expect(direccion(page).get("fecha")).toBe(e.dia(7));
 });
 
+/**
+ * La página tarda como en un teléfono (las lecturas que salen juntas se encuentran). Devuelve los
+ * documentos enteros que se pidan desde aquí: no debe haber ninguno.
+ */
+async function lecturasLentas(page: Page): Promise<string[]> {
+  const documentos: string[] = [];
+  page.on("request", (r) => {
+    if (r.isNavigationRequest()) documentos.push(r.url());
+  });
+  await page.route(/\/quirofano/, async (ruta) => {
+    if (!ruta.request().headers()["next-router-prefetch"])
+      await new Promise((r) => setTimeout(r, 600));
+    await ruta.continue();
+  });
+  // Los dos canales ya oyen antes de que otro cambie nada.
+  await page.waitForTimeout(2_500);
+  return documentos;
+}
+
+/** Otra persona programa al de Piso: lo avisan el canal de Piso y el de Quirófano. */
+async function otroProgramaAlDePiso(esc: Escenario, fecha: string) {
+  const jefe = await clienteJefe(esc.j);
+  const { error } = await jefe.schema("app").rpc("fn_ms_programar", {
+    p_ref_tipo: "estancia",
+    p_ref_id: esc.piso,
+    p_sala: esc.sala1,
+    p_fecha: fecha,
+    p_turno: "matutino",
+    p_espacio: 1,
+    p_duracion_min: 60,
+    p_codigos: {
+      procedimiento_cie9: "79.35",
+      procedimiento_texto: "RAFI de prueba",
+      diagnostico_cie10: "S72.3",
+      diagnostico_texto: "Fractura de prueba",
+    },
+  } as never);
+  expect(error).toBeNull();
+}
+
+test("un cambio que avisan Piso y Quirófano a la vez no recarga la página, y el que llega en medio no se pierde", async ({
+  page,
+}) => {
+  const esc = await sembrarMiServicio();
+  await entrarJefe(page, esc.j);
+  await abrirSemana(page, esc);
+  // La dirección cambia sin pasar por la página: es cuando Next puede no reconocer lo que relee.
+  await page.locator("[data-ms-siguiente]").click();
+  await expect(dia(page, esc.dia(7))).toBeVisible(T);
+  await expect.poll(() => direccion(page).get("fecha")).toBe(esc.dia(7));
+  const documentos = await lecturasLentas(page);
+  const turno = (n: number) =>
+    page.locator(`[data-ms-turno='${esc.sala1}|${esc.dia(n)}|matutino'] [data-ms-chip]`);
+  const relee = page.waitForRequest(
+    (r) => RUTA.test(r.url()) && r.method() === "GET" && !r.headers()["next-router-prefetch"],
+    T,
+  );
+  await otroProgramaAlDePiso(esc, esc.dia(9));
+  // Mientras se relee, alguien mueve otra.
+  await relee;
+  const jefe = await clienteJefe(esc.j);
+  const { error } = await jefe.schema("app").rpc("fn_ms_mover", {
+    p_programacion: esc.prog.rosa,
+    p_version: null,
+    p_sala: esc.sala1,
+    p_fecha: esc.dia(8),
+    p_turno: "matutino",
+    p_espacio: 1,
+  } as never);
+  expect(error).toBeNull();
+  // Antes de los 10 s en que un refresco sin aterrizar se da por perdido.
+  await expect(turno(8)).toContainText("Rosa", { timeout: 9_000 });
+  await expect(turno(9)).toHaveCount(1);
+  await page.waitForLoadState("networkidle");
+  expect(documentos).toEqual([]);
+  expect(direccion(page).get("fecha")).toBe(esc.dia(7));
+});
+
 test("mover, deshacer y programar: se relee el tablero, no la página", async ({ page }) => {
   // Sin avisos del canal: lo que se ve sale de lo que se relee aquí.
   await page.routeWebSocket(/\/realtime\//, () => undefined);
