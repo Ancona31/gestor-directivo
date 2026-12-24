@@ -32,9 +32,11 @@ async function equipo(bd: ReturnType<typeof base>, o: { enUso?: boolean } = {}) 
     lecturas: 0,
     partes: [] as Lote[],
     lotes: [] as Lote[],
+    releer: async () => {},
     enviando: 0,
     visible: true,
     sinHuella: false,
+    sinRed: false,
   };
   /** El servidor lee la huella, luego los datos, y el pintado llega un rato después. */
   const leerPantalla = async (tarda = 300) => {
@@ -44,8 +46,10 @@ async function equipo(bd: ReturnType<typeof base>, o: { enUso?: boolean } = {}) 
     e.pintada = huella;
     al.pintadaNueva();
   };
+  e.releer = leerPantalla;
   const leerHuella = vi.fn(async () => {
     await new Promise((r) => setTimeout(r, RED));
+    if (e.sinRed) return undefined;
     return e.sinHuella ? null : bd.huella();
   });
   const al = crearPuestaAlDia({
@@ -77,6 +81,7 @@ async function equipo(bd: ReturnType<typeof base>, o: { enUso?: boolean } = {}) 
   leerHuella.mockClear();
   return { e, al, guardar, leerHuella };
 }
+const pasarSolo = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const pasar = (ms = 10_000) => vi.advanceTimersByTimeAsync(ms);
 
 describe("el aviso de lo que guardó quien mira", () => {
@@ -174,6 +179,37 @@ describe("el aviso de lo que guardó quien mira", () => {
     await pasar();
     expect(e.lecturas).toBe(1);
     expect(e.pintada).toBe(bd.huella());
+  });
+
+  it("respuesta perdida: con la comprobación y su relectura en camino, una sola lectura", async () => {
+    const bd = base();
+    const { e, al, guardar } = await equipo(bd);
+    // Como `conComprobacion`: mira si quedó (no toca lo pintado) y luego la pantalla relee.
+    void guardar({ respuesta: "se pierde" })
+      .then(() => pasarSolo(200))
+      .then(() => e.releer());
+    await pasar(RED + 10);
+    al.aviso(X, true);
+    await pasar();
+    expect(e.lecturas).toBe(1);
+    expect(e.pintada).toBe(bd.huella());
+  });
+
+  it("sin red no relee la página ni da lo propio por leído; al volver, se pone al día una vez", async () => {
+    const bd = base();
+    const { e, al, guardar } = await equipo(bd);
+    void guardar({ respuesta: "se pierde" });
+    await pasar(RED + 10);
+    e.sinRed = true;
+    al.aviso(X, true);
+    await pasar(30_000);
+    expect([e.lecturas, e.partes.length]).toEqual([0, 0]);
+    expect(e.pintada).not.toBe(bd.huella());
+    e.sinRed = false;
+    await pasar();
+    expect(e.pintada).toBe(bd.huella());
+    await pasar(30_000);
+    expect(e.lecturas).toBe(1);
   });
 
   it("una acción que falla no avisa ni relee", async () => {

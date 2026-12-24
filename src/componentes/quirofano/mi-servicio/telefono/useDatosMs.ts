@@ -18,7 +18,7 @@ import {
 import { crearPuestaAlDia } from "@/lib/en-vivo/al-dia";
 import { esPropioDeQuirofano } from "@/lib/en-vivo/propio";
 import { vigilarToques } from "@/lib/en-vivo/toques";
-import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
+import { fallaDeAccionCallada, sinConexionCallada } from "@/lib/navegacion/acciones";
 import { ocupacionesEnCurso } from "@/lib/navegacion/momento-seguro";
 import { canalQuirofanoAccion, versionQuirofanoAccion } from "@/lib/servidor/quirofano/en-vivo";
 import {
@@ -137,7 +137,7 @@ export function useDatosMs(carga: CargaMiServicio, yo: string | null = null) {
         const l = pedida.current;
         if (!l) return null;
         const r = leida.current?.lunes === l ? leida.current : { desde: l, hasta: sumarDias(l, 6) };
-        return versionQuirofanoAccion(r.desde, r.hasta).catch(fallaDeAccionCallada);
+        return versionQuirofanoAccion(r.desde, r.hasta).catch(sinConexionCallada);
       },
       aplicar: () => void recargar().finally(() => alDia.refrescoTermino()),
       calma: 350,
