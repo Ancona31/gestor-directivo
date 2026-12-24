@@ -20,8 +20,11 @@ import { subirConProgreso } from "@/app/(personal)/_piso/subida";
 export type ArchivoElegido = {
   /** Para la lista (nombre del archivo que eligió el médico). */
   nombre: string;
-  /** Lo que se sube: el PDF tal cual o la foto ya recortada (JPEG). */
-  archivo: File;
+  /**
+   * El PDF que se va a subir, convirtiéndose desde que se eligió: al enviar ya está. Vive solo en la
+   * memoria de esta pantalla; quitar el archivo de la lista lo descarta.
+   */
+  pdf: Promise<Blob>;
   /**
    * Solo fotos: la foto tal como se eligió (de ella parte siempre «Recortar») y la vista previa
    * del recorte (URL local `blob:`, se suelta al quitarla).
@@ -59,15 +62,27 @@ export async function comoPdf(f: File): Promise<Blob> {
   return pdf;
 }
 
+/** Un archivo elegido, con su PDF ya en marcha. */
+export function elegido(
+  nombre: string,
+  archivo: File,
+  foto: Pick<ArchivoElegido, "original" | "vista"> = {},
+): ArchivoElegido {
+  const pdf = comoPdf(archivo);
+  // Si no se pudo convertir se dice al subirlo; aquí solo se evita el error suelto.
+  pdf.catch(() => {});
+  return { nombre, pdf, ...foto };
+}
+
 /** Sube un archivo a un punto de una solicitud ya enviada. Devuelve el error en llano o null. */
 export async function subirArchivoDePunto(
   solicitudId: string,
   punto: PuntoProtocolo,
-  f: File,
+  f: File | Promise<Blob>,
   alAvanzar: (fraccion: number) => void = () => {},
 ): Promise<string | null> {
   try {
-    const pdf = await comoPdf(f);
+    const pdf = await (f instanceof File ? comoPdf(f) : f);
     const r = await prepararArchivoExterna(solicitudId, punto, pdf.size);
     if (!r.ok) return r.error;
     await subirConProgreso(r.valor.urlFirmada, pdf, "application/pdf", alAvanzar);
