@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { perderLaSiguienteRespuesta } from "./apoyo/red";
 import { haceDias, llenarSolicitud } from "./apoyo/solicitud-externa";
 import { elegirCon } from "./apoyo/recorte-quirofano";
+import { esperarHidratacion } from "./apoyo/reposo";
 import {
   crearEnlacePersona,
   dispositivoDe,
@@ -51,7 +52,7 @@ test("solicitud externa: se pierde la respuesta y enviar otra vez no duplica (co
     mimeType: "application/pdf",
     buffer: PDF,
   });
-  const perdida = await perderLaSiguienteRespuesta(page);
+  const perdida = await perderLaSiguienteRespuesta(page, "enviarSolicitudExterna");
   const enviar = page.locator("[data-enviar]");
   await enviar.click();
   await perdida.ocurrio;
@@ -92,7 +93,7 @@ test("solicitud externa: tras recargar dice si el envío anterior quedó, sin gu
   page,
 }) => {
   const j = await solicitar(page, "1234567892", "Paciente Prueba Señal Tres");
-  const perdida = await perderLaSiguienteRespuesta(page);
+  const perdida = await perderLaSiguienteRespuesta(page, "enviarSolicitudExterna");
   await page.locator("[data-enviar]").click();
   await perdida.ocurrio;
   await expect(formulario(page).getByRole("alert")).toContainText("No sabemos si se envió");
@@ -132,7 +133,7 @@ test("solicitud externa: si cambia de paciente tras perder la respuesta, no se c
   page,
 }) => {
   const j = await solicitar(page, "1234567894", "Paciente Prueba Señal Cinco");
-  const perdida = await perderLaSiguienteRespuesta(page);
+  const perdida = await perderLaSiguienteRespuesta(page, "enviarSolicitudExterna");
   await page.locator("[data-enviar]").click();
   await perdida.ocurrio;
   await expect(formulario(page).getByRole("alert")).toContainText("No sabemos si se envió");
@@ -186,7 +187,7 @@ test("«Mis solicitudes»: renovar un estudio con la respuesta perdida conserva 
   await renovar.getByRole("button", { name: "Ayer" }).click();
   const guardar = renovar.locator("[data-guardar-estudio]");
   await expect(guardar).toBeVisible();
-  const perdida = await perderLaSiguienteRespuesta(page);
+  const perdida = await perderLaSiguienteRespuesta(page, "renovarEstudioExterna");
   await guardar.click();
   await perdida.ocurrio;
   await expect(renovar.getByRole("alert")).toContainText("No sabemos si se guardó");
@@ -208,14 +209,16 @@ test("festivos: respuesta perdida y sin red no tumban la pantalla ni borran lo e
   await expect(page).toHaveURL(/\/servicios\?primera=1$/, { timeout: 30_000 });
   await page.goto("/quirofano/configuracion/festivos?anio=2027");
   const nuevo = page.getByRole("group", { name: "Agregar festivo" });
-  await expect(nuevo).toBeVisible();
+  // Lo escrito antes de hidratar se pierde: la fecha volvía a la de la pantalla.
+  await esperarHidratacion(nuevo.getByLabel("Fecha del festivo"));
   await nuevo.getByLabel("Fecha del festivo").fill("2027-01-06");
   await nuevo.getByLabel("Nombre del festivo").fill("Fumigación de prueba");
-  const perdida = await perderLaSiguienteRespuesta(page);
+  const perdida = await perderLaSiguienteRespuesta(page, "agregarFestivo");
   await nuevo.getByRole("button", { name: "Agregar festivo" }).click();
   await perdida.ocurrio;
   await expect(page.getByText("No sabemos si se guardó").first()).toBeVisible();
   await expect(nuevo.getByLabel("Nombre del festivo")).toHaveValue("Fumigación de prueba");
+  await expect(nuevo.getByLabel("Fecha del festivo")).toHaveValue("2027-01-06");
   // Los interruptores, sin red.
   const madres = page.locator('[data-festivo="2027-05-10"]');
   await expect(madres.getByRole("switch")).toBeEnabled();

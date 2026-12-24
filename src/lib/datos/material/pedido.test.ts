@@ -4,6 +4,7 @@ import type { CargaPedido } from "@/lib/material/pedido";
 import {
   completarPedido,
   leerEstadosPorId,
+  leerParaElPanel,
   marcarValeImpreso,
   noRequiere,
   pedirMaterialDeSolicitud,
@@ -116,5 +117,66 @@ describe("«No requiere» y el vale impreso", () => {
       p_cirugia: CIRUGIA,
       p_estancia: null,
     });
+  });
+});
+
+describe("lo que el panel lee al abrirse", () => {
+  const sistema = { id: ID, nombre: "DHS", region: "cadera", activo: true, renglones: [] };
+  const con = (falla: string | null, cae = false) => {
+    let enCurso = 0;
+    let aLaPar = 0;
+    const rpc = vi.fn(async (fn: string) => {
+      aLaPar = Math.max(aLaPar, ++enCurso);
+      await Promise.resolve();
+      enCurso--;
+      if (fn === falla) {
+        if (cae) throw new Error("sin red");
+        return { data: null, error: { code: "57014", message: "tarde" } };
+      }
+      return { data: fn.startsWith("sistema") ? [sistema] : [], error: null };
+    });
+    const c = { schema: () => ({ rpc }) } as unknown as ClienteSupabase;
+    return { rpc, c, aLaPar: () => aLaPar };
+  };
+  const leer = async (c: ClienteSupabase, jefatura = true) => {
+    const { resultado } = await leerParaElPanel(c, { dia: null, jefatura, sistemas: [ID] });
+    if (!resultado.ok) throw new Error(resultado.error);
+    return resultado.valor;
+  };
+
+  it("todo a la par; quién trae cada cosa, solo para la jefatura", async () => {
+    const jefe = con(null);
+    const v = await leer(jefe.c);
+    expect(v.sistemas).toMatchObject({ ok: true, valor: [{ nombre: "DHS" }] });
+    expect(v.quienTrae).toEqual({ claves: {}, sistemas: {} });
+    expect(v.detalles).toMatchObject([{ id: ID }]);
+    expect(jefe.aLaPar()).toBe(4);
+    const medico = con(null);
+    expect((await leer(medico.c, false)).quienTrae).toBeNull();
+    expect(medico.rpc).not.toHaveBeenCalledWith("claves_contratadas_material", expect.anything());
+  });
+
+  it.each([true, false])("si una parte falla, las demás llegan (sin red: %s)", async (cae) => {
+    const sinReparto = await leer(con("reparto_sistemas_material", cae).c);
+    expect(sinReparto).toMatchObject({ sistemas: { ok: true }, quienTrae: null });
+    expect(sinReparto.detalles).toHaveLength(1);
+    const sinDetalle = await leer(con("sistema_material", cae).c);
+    expect(sinDetalle).toMatchObject({ sistemas: { ok: true }, detalles: [] });
+    const sinLista = await leer(con("sistemas_material", cae).c);
+    expect(sinLista).toMatchObject({
+      sistemas: { ok: false, error: "No se pudieron leer los sistemas." },
+      quienTrae: { claves: {} },
+    });
+  });
+
+  it("no lee más sistemas que las opciones que caben", async () => {
+    const { c, rpc } = con(null);
+    const r = await leerParaElPanel(c, {
+      dia: null,
+      jefatura: false,
+      sistemas: [ID, ID, ID, ID],
+    });
+    expect(r.resultado.ok).toBe(false);
+    expect(rpc).not.toHaveBeenCalled();
   });
 });

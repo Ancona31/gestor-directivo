@@ -13,6 +13,7 @@ import type { CirugiaMs, ItemColaMs } from "@/lib/dominio/quirofano/mi-servicio/
 import { MaterialDeFicha } from "@/app/(personal)/_material/MaterialDeFicha";
 import { MaterialEnCola } from "@/app/(personal)/_material/MaterialEnCola";
 import { MaterialUsadoDe } from "@/app/(personal)/_material/MaterialUsadoDe";
+import { useReleerPantalla } from "@/app/(personal)/_material/useReleerPantalla";
 import { EnlaceTransicion } from "@/componentes/ui/navegacion-transicion";
 import { RUTA_CIERRE } from "@/lib/navegacion/bloques";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
@@ -137,6 +138,7 @@ export function MaterialFichaMs({
   marca: string;
   alGuardar: () => void;
 }) {
+  const releerPantalla = useReleerPantalla();
   if (c.estadoChip === "cancelada") return null;
   if (c.estadoChip === "operada")
     return (
@@ -156,7 +158,11 @@ export function MaterialFichaMs({
       cie9={c.codigo}
       marca={marca}
       soloLectura={!puede}
-      alCambiar={alGuardar}
+      alCambiar={() => {
+        alGuardar();
+        // La lista de urgencias viene con la página: el teléfono solo relee su semana, cola y avisos.
+        if (c.origenCola === "urgencia") releerPantalla();
+      }}
     />
   );
 }
