@@ -1,6 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR, comprobar } from "@/lib/acceso/sin-comprobar";
 import { ErrorCenso } from "@/lib/datos/censo";
 import { configurarCorteEntrega } from "@/lib/datos/guardias";
 import { clienteServidor } from "@/lib/datos/servidor";
@@ -17,7 +18,8 @@ export async function corteEntregaAccion(hora: string): Promise<Resultado<string
   if (!(HORAS_CORTE_ENTREGA as readonly string[]).includes(hora))
     return { ok: false, error: "Esa hora de corte no es válida." };
   const cliente = await clienteServidor();
-  const j = await jefeVigente(cliente).catch(() => null);
+  const j = await comprobar(jefeVigente(cliente));
+  if (j === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!j) return { ok: false, error: "Tu sesión de jefe terminó. Vuelve a entrar." };
   try {
     const valor = await configurarCorteEntrega(cliente, hora);

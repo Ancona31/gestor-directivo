@@ -2,6 +2,7 @@
 
 import { headers } from "next/headers";
 import { refresh } from "next/cache";
+import { NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR, comprobar } from "@/lib/acceso/sin-comprobar";
 import { describirEquipo } from "@/lib/acceso/equipo";
 import { esPinJefe, MENSAJE_LARGO_PIN_JEFE } from "@/lib/acceso/pin-jefe";
 import { clienteServidor } from "@/lib/datos/servidor";
@@ -48,7 +49,8 @@ export async function depurarCensosAccion(
     return { ok: false, motivo: "palabra", error: textoMotivoDepuracion("palabra") };
   if (!esPinJefe(pin)) return { ok: false, error: MENSAJE_LARGO_PIN_JEFE };
   const cliente = await clienteServidor();
-  const j = await jefeVigente(cliente).catch(() => null);
+  const j = await comprobar(jefeVigente(cliente));
+  if (j === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!j) return { ok: false, error: "Tu sesión de jefe terminó. Vuelve a entrar." };
   try {
     const equipo = await huellaEquipo(true);

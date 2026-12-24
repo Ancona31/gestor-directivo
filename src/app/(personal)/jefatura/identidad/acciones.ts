@@ -1,6 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR, comprobar } from "@/lib/acceso/sin-comprobar";
 import type { Json } from "@/tipos/bd";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { jefeVigente } from "@/lib/datos/sesion";
@@ -21,7 +22,8 @@ const SOLO_TITULAR_IDENTIDAD = "Solo el jefe titular cambia el logo y el membret
  */
 export async function guardarIdentidadAccion(textos: unknown): Promise<Resultado<Identidad>> {
   const cliente = await clienteServidor();
-  const j = await jefeVigente(cliente).catch(() => null);
+  const j = await comprobar(jefeVigente(cliente));
+  if (j === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!j) return { ok: false, error: SESION_TERMINADA };
   if (!j.titular) return { ok: false, error: SOLO_TITULAR_IDENTIDAD };
   try {
@@ -37,7 +39,8 @@ export async function quitarLogoAccion(ranura: unknown): Promise<Resultado<Ident
   if (typeof ranura !== "string" || !(RANURAS_LOGO as readonly string[]).includes(ranura))
     return { ok: false, error: "Logo desconocido." };
   const cliente = await clienteServidor();
-  const j = await jefeVigente(cliente).catch(() => null);
+  const j = await comprobar(jefeVigente(cliente));
+  if (j === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!j) return { ok: false, error: SESION_TERMINADA };
   if (!j.titular) return { ok: false, error: SOLO_TITULAR_IDENTIDAD };
   try {
@@ -59,8 +62,9 @@ export async function quitarLogoAccion(ranura: unknown): Promise<Resultado<Ident
  */
 export async function guardarCatalogosAccion(crudo: unknown): Promise<Resultado<CatalogosFormato>> {
   const cliente = await clienteServidor();
-  if (!(await jefeVigente(cliente).catch(() => null)))
-    return { ok: false, error: SESION_TERMINADA };
+  const j = await comprobar(jefeVigente(cliente));
+  if (j === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
+  if (!j) return { ok: false, error: SESION_TERMINADA };
   const c = crudo === null ? null : normalizarCatalogos(crudo);
   const { data, error } = await cliente.schema("app").rpc("fn_configurar_formatos", {
     p_config: c

@@ -9,6 +9,7 @@
  * Vino de `src/app/(personal)/censo/[estancia]/acciones-salidas.ts`, que quedó como envoltorio:
  * cliente con cookies, una llamada aquí y el refresco.
  */
+import { SIN_COMPROBAR, TEXTO_SIN_COMPROBAR, comprobar } from "@/lib/acceso/sin-comprobar";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import {
   LUGARES_ESPERA,
@@ -148,7 +149,8 @@ async function conCaptura<T>(
   hacer: (c: ClienteSupabase) => Promise<T>,
 ): Promise<ResultadoSalida<T>> {
   if (!UUID.test(estanciaId)) return falla("Paciente no válido.");
-  const c = await sesionDeCaptura(cliente).catch(() => null);
+  const c = await comprobar(sesionDeCaptura(cliente));
+  if (c === SIN_COMPROBAR) return sinRefresco("otro", TEXTO_SIN_COMPROBAR);
   if (!c) return sinRefresco("sesion", SIN_SESION);
   opciones?.alCapturar?.(c);
   return ejecutarSalida(cliente, hacer);

@@ -1,4 +1,5 @@
 import { connection } from "next/server";
+import { SIN_COMPROBAR, TEXTO_SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 import { capturaVigente } from "@/lib/datos/censo/exigir-captura";
 import { ErrorImpreso } from "@/lib/servidor/censo-impreso";
 import { generarPendientesDeHoyImpreso } from "@/lib/servidor/pendientes-de-hoy-impreso";
@@ -11,6 +12,7 @@ import { generarPendientesDeHoyImpreso } from "@/lib/servidor/pendientes-de-hoy-
 export async function GET(peticion: Request) {
   await connection();
   const quien = await capturaVigente();
+  if (quien === SIN_COMPROBAR) return fallo(503, TEXTO_SIN_COMPROBAR);
   if (!quien) return fallo(401, "Tu sesión terminó. Vuelve a entrar con tu enlace.");
   if (quien.captura.tipo === "dispositivo" && !quien.captura.personalId) {
     return fallo(403, "Elige tu nombre antes de imprimir.");

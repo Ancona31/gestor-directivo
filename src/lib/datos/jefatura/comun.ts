@@ -1,3 +1,4 @@
+import { SIN_COMPROBAR, comprobar } from "@/lib/acceso/sin-comprobar";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { codigoDeSqlstate } from "@/lib/datos/errores";
 import { jefeVigente } from "@/lib/datos/sesion";
@@ -22,10 +23,18 @@ export interface SesionJefe {
   jefe: NonNullable<Awaited<ReturnType<typeof jefeVigente>>>;
 }
 
-/** Sesión del jefe sobre un cliente dado, o null si no hay jefe vigente (o no se pudo leer). */
+/** Sesión del jefe sobre un cliente dado; null si no hay jefe vigente; aparte, si no se pudo leer. */
+export async function comprobarJefe(
+  cliente: ClienteSupabase,
+): Promise<SesionJefe | null | typeof SIN_COMPROBAR> {
+  const j = await comprobar(jefeVigente(cliente));
+  return j && j !== SIN_COMPROBAR ? { cliente, jefe: j } : j;
+}
+
+/** Como `comprobarJefe`, para quien aún no distingue «no se pudo leer» de «no hay jefe» (null). */
 export async function sesionDeJefe(cliente: ClienteSupabase): Promise<SesionJefe | null> {
-  const j = await jefeVigente(cliente).catch(() => null);
-  return j ? { cliente, jefe: j } : null;
+  const s = await comprobarJefe(cliente);
+  return s === SIN_COMPROBAR ? null : s;
 }
 
 export const CHOQUE =

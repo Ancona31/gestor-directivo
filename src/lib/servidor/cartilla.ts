@@ -13,6 +13,7 @@
  * Supabase ni red; los route handlers de src/app/api/cartilla/ las conectan.
  */
 import { randomUUID } from "node:crypto";
+import { SIN_COMPROBAR, TEXTO_SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 import { crearLectorFalso } from "@/lib/cartilla/falso";
 import { crearLectorGemini } from "@/lib/cartilla/gemini";
 import { procesarLectura } from "@/lib/cartilla/procesar";
@@ -61,7 +62,7 @@ export const LIMITE_LECTOR = { maximo: 20, ventanaSegundos: 600 } as const;
 export type Usuario = { tipo: "dispositivo"; id: string } | { tipo: "jefe"; id: string };
 
 export interface Dependencias {
-  usuario: () => Promise<Usuario | null>;
+  usuario: () => Promise<Usuario | null | typeof SIN_COMPROBAR>;
   /** Cuenta un uso en la ventana; true si sigue dentro del límite. */
   frenar: (clave: string) => Promise<boolean>;
   /** Deja constancia del uso (sin contenido). */
@@ -112,6 +113,8 @@ function fallo(codigo: Exclude<RespuestaLector, { ok: true }>["codigo"]): Respue
 /** Sesión, freno y auditoría: lo común a "registrar uso" y "leer en servidor". */
 async function autorizarUso(dep: Dependencias): Promise<RespuestaLector | null> {
   const usuario = await dep.usuario();
+  if (usuario === SIN_COMPROBAR)
+    return { ok: false, codigo: "servicio", mensaje: TEXTO_SIN_COMPROBAR };
   if (!usuario) return fallo("sin_sesion");
   // El freno se cuenta antes de todo, en su propia llamada (ver app.registrar_intento).
   if (!(await dep.frenar(`lector_cartilla:${usuario.tipo}:${usuario.id}`))) return fallo("limite");

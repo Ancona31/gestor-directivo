@@ -1,6 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR, comprobar } from "@/lib/acceso/sin-comprobar";
 import { configurarCuotaAdjuntos, ErrorCenso } from "@/lib/datos/censo";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { jefeVigente } from "@/lib/datos/sesion";
@@ -20,7 +21,8 @@ export async function espacioAdjuntosAccion(
   if (!Number.isInteger(mb) || mb < 1 || mb > 2000)
     return { ok: false, error: "El espacio va de 1 a 2000 MB por internamiento." };
   const cliente = await clienteServidor();
-  const j = await jefeVigente(cliente).catch(() => null);
+  const j = await comprobar(jefeVigente(cliente));
+  if (j === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!j) return { ok: false, error: "Tu sesión de jefe terminó. Vuelve a entrar." };
   try {
     const valor = await configurarCuotaAdjuntos(cliente, archivos, mb);
