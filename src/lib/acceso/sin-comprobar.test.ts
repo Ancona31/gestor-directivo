@@ -45,11 +45,10 @@ const LECTURAS = new Set([
 ]);
 
 /**
- * Las que aún se tragan el error, por archivo: Quirófano, Material y Acceso, que los llevan otros.
+ * Las que aún se tragan el error, por archivo: Quirófano y Acceso, que los llevan otros.
  * SOLO PUEDE BAJAR: al arreglar un archivo, baja su número o quítalo; nunca se agrega ni se sube.
  */
 const PENDIENTES: Record<string, number> = {
-  "src/app/(personal)/configuracion/material/_comun/conJefe.ts": 1,
   "src/app/(personal)/jefatura/accesos/acciones-registro.ts": 1,
   "src/app/(personal)/jefatura/accesos/acciones.ts": 2,
   "src/app/(personal)/mi-acceso/datos.ts": 1,
@@ -288,6 +287,11 @@ const acciones: [string, () => Promise<unknown>][] = [
       (await import("@/app/(personal)/jefatura/servicio/acciones-espera")).alertaEsperaCamaAccion(
         6,
       ),
+  ],
+  [
+    "el jefe: marcar una opción de material",
+    async () =>
+      (await import("@/app/(personal)/_material/acciones")).marcarOpcion(ID, "confirmada", 1),
   ],
 ];
 const pedido = () => new Request("https://argus.test/x?ranura=principal");

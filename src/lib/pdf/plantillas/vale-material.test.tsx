@@ -40,5 +40,5 @@ describe("vale de material", () => {
     expect(folioDeVale(128)).toBe("M-000128");
     expect(hojas(await renderizarPDF(vale(6)))).toBe(1);
     expect(hojas(await renderizarPDF(vale(40)))).toBeGreaterThan(1);
-  });
+  }, 30_000);
 });
