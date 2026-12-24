@@ -73,6 +73,11 @@ export interface EnVivo {
   deOtros: ReadonlyMap<string, number>;
   /** Cuántas veces se puso al día cada paciente (ver `versionDe`). */
   versiones: VersionesEnVivo;
+  /**
+   * Si lo último fue un aviso de lo que guardó quien mira: la huella de la base al comprobarlo. Lo que
+   * se haya leído con esa huella ya lo trae y no se vuelve a leer. null: fue otra cosa; se relee.
+   */
+  leidoCon: string | null;
   /** ¿Cambió algo desde que se pintó? Si cambió, el en vivo ya pide los datos frescos. */
   comparar: () => Promise<Comparacion>;
 }
@@ -105,7 +110,10 @@ export function useEnVivo({
   const [vivo, setVivo] = useState<boolean | null>(null);
   const [sinConexion, setSinConexion] = useState(false);
   const [deOtros, setDeOtros] = useState<ReadonlyMap<string, number>>(VACIO);
-  const [versiones, setVersiones] = useState<VersionesEnVivo>(VERSIONES_INICIALES);
+  const [{ versiones, leidoCon }, setVersiones] = useState<Pick<EnVivo, "versiones" | "leidoCon">>({
+    versiones: VERSIONES_INICIALES,
+    leidoCon: null,
+  });
   const yoRef = useRef(yo);
   useEffect(() => {
     yoRef.current = yo;
@@ -127,10 +135,13 @@ export function useEnVivo({
       leerHuella: () => versionEnVivoAccion().catch(sinConexionCallada),
       aplicar: (lote) => {
         iniciar(() => router.refresh());
-        setVersiones((v) => subirVersiones(v, lote));
+        setVersiones((v) => ({ versiones: subirVersiones(v.versiones, lote), leidoCon: null }));
       },
-      // Lo propio ya está leído, salvo lo que la ficha lee aparte.
-      sinCambios: (lote) => setVersiones((v) => subirVersiones(v, lote)),
+      // Lo propio ya está leído, salvo lo que la ficha lee aparte y aún no lo traiga.
+      sinCambios: (lote) => {
+        const leidoCon = huellaRef.current;
+        setVersiones((v) => ({ versiones: subirVersiones(v.versiones, lote), leidoCon }));
+      },
       guardando,
       pudoSerAqui: toques.recientes,
       graciaMs: GRACIA_MS,
@@ -235,5 +246,5 @@ export function useEnVivo({
     [],
   );
 
-  return { sinConexion, deOtros, versiones, comparar };
+  return { sinConexion, deOtros, versiones, leidoCon, comparar };
 }

@@ -15,7 +15,7 @@ import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import {
   anularAdjunto,
   registrarCompartido,
-  urlAdjunto,
+  urlDeDescarga,
 } from "@/app/(personal)/_piso/acciones-visor-adjuntos";
 
 const SIN_CONEXION = "No hubo respuesta del servidor. Revisa la conexión.";
@@ -82,7 +82,7 @@ export function useAccionesDeArchivo({
     }
     iniciar(async () => {
       // Descargar: una URL nueva marcada como exportación (queda registrada).
-      const r = await urlAdjunto(adjunto.archivo_id, true).catch(
+      const r = await urlDeDescarga(adjunto.archivo_id).catch(
         siFallaLaAccion(() => ({ ok: false as const, error: SIN_CONEXION })),
       );
       if (!r.ok) {

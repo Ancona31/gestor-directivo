@@ -136,6 +136,7 @@ insert into vaciar_clase (tabla, clase, motivo) values
   ('public.valoracion_decisiones', 'vaciar', 'decisiones del jefe sobre valoraciones'),
   ('public.formatos_emitidos', 'vaciar', 'formatos emitidos (folios)'),
   ('public.adjuntos', 'vaciar', 'fotos y documentos adjuntos'),
+  ('public.miniaturas_de_adjuntos', 'vaciar', 'miniaturas de las fotos adjuntas'),
   ('public.archivos', 'vaciar', 'filas de archivos (todas clínicas; objetos: por la API)'),
   -- Quirófano
   ('public.cirugias', 'vaciar', 'cirugías'),

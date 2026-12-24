@@ -17,7 +17,8 @@ import { useLugarArriba } from "@/componentes/ui/useLugarArriba";
 import { rutaDeAcceso } from "@/lib/acceso/rutas-acceso";
 import { AvisoDeSubida } from "./AvisoDeSubida";
 import type { Subida } from "./cola-de-subidas";
-import { empezarDeNuevo, subidas, useSubidas } from "./subidas";
+import { alCerrarseLaSesion } from "@/lib/navegacion/sesion-cerrada";
+import { empezarDeNuevo, olvidarMarca, soltarPorSesion, subidas, useSubidas } from "./subidas";
 
 /** Cuánto se queda «Guardado». */
 const GUARDADO_MS = 4_000;
@@ -35,6 +36,15 @@ export function SubidasEnCurso() {
   useEffect(() => {
     if (entrando && subidas.soltarTodo()) queueMicrotask(() => setSinTerminar(true));
   }, [entrando]);
+
+  // Bloqueada o con otra persona: en el acto, sin esperar a que cargue la pantalla de desbloqueo.
+  useEffect(
+    () =>
+      alCerrarseLaSesion(() => {
+        if (soltarPorSesion()) setSinTerminar(true);
+      }),
+    [],
+  );
 
   const lugar = useLugarArriba(!entrando && (sinTerminar || sinHoja.length > 0));
   if (!lugar) return null;
@@ -79,7 +89,14 @@ export function SubidasEnCurso() {
             anunciar="urgente"
             titulo="Una foto no terminó de guardarse"
             accion={
-              <Boton variante="tintado" tamano="compacto" onClick={() => setSinTerminar(false)}>
+              <Boton
+                variante="tintado"
+                tamano="compacto"
+                onClick={() => {
+                  olvidarMarca();
+                  setSinTerminar(false);
+                }}
+              >
                 Entendido
               </Boton>
             }

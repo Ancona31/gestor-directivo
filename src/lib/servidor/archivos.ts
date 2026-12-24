@@ -116,3 +116,52 @@ export async function urlDeLectura(
     caducaEn: new Date(Date.now() + segundos * 1000),
   };
 }
+
+/** Una dirección firmada, lista para bajar el archivo. */
+export interface DireccionDeArchivo {
+  url: string;
+  mime: string;
+}
+
+/**
+ * Abre cada archivo por separado en la base: su RLS y su propia lectura «ver» en la bitácora, igual que
+ * `urlDeLectura`. Lo que la sesión no puede ver simplemente no viene.
+ */
+export async function abrirArchivos(cliente: Cliente, archivoIds: readonly string[]) {
+  return (
+    await Promise.all(
+      archivoIds.map(async (id) => {
+        const { data, error } = await cliente
+          .schema("app")
+          .rpc("fn_abrir_archivo", { p_archivo: id, p_accion: "ver" });
+        // Sin acceso (o ya no está) no es una falla de los demás; sin respuesta de la base, sí.
+        if (error && !error.code) throw new Error(`Archivo no disponible: ${error.message}`);
+        return data?.[0] ? { id, ...data[0] } : null;
+      }),
+    )
+  ).filter((a) => a !== null);
+}
+
+/** Varias URL firmadas de lectura de una vez (60 s): `abrirArchivos` y Storage las firma juntas. */
+export async function urlsDeLectura(
+  cliente: Cliente,
+  archivoIds: readonly string[],
+): Promise<Record<string, DireccionDeArchivo>> {
+  const abiertos = await abrirArchivos(cliente, archivoIds);
+  const direcciones: Record<string, DireccionDeArchivo> = {};
+  await Promise.all(
+    [...new Set(abiertos.map((a) => a.bucket))].map(async (bucket) => {
+      const suyos = abiertos.filter((a) => a.bucket === bucket);
+      const { data, error } = await cliente.storage.from(bucket).createSignedUrls(
+        suyos.map((a) => a.ruta),
+        segundosDeLectura(undefined),
+      );
+      if (error) throw new Error(`Storage no firmó la lectura: ${error.message}`);
+      for (const f of data ?? []) {
+        const a = suyos.find((x) => x.ruta === f.path);
+        if (a && f.signedUrl) direcciones[a.id] = { url: f.signedUrl, mime: a.mime };
+      }
+    }),
+  );
+  return direcciones;
+}

@@ -9,6 +9,7 @@
 - **Segundo factor del jefe:** se pide cada 12 horas.
 - **Computadora del piso sin PIN:** mensaje claro ("Aún no tienes PIN; créalo desde tu teléfono").
 - **Adjuntos:** en la lista, ícono (no miniatura); al tocar se abre la imagen. Se valorará en uso.
+  - **23-dic-2026 (sustituye a lo anterior):** la lista «Estudios y documentos» muestra miniaturas en vez de íconos. Ver una miniatura se registra en la bitácora como acción propia («miniatura»), aparte de «ver», que sigue significando abrir la imagen completa. Los PDF siguen con ícono.
 - **Valoraciones:** se quedan dentro de "Más" en la ficha.
 
 ## Panel de Supabase (staging), hecho por Ángel el 30 nov

@@ -20,6 +20,7 @@ const QUIETO: EnVivo = {
   sinConexion: false,
   deOtros: new Map(),
   versiones: VERSIONES_INICIALES,
+  leidoCon: null,
   comparar: async () => "no-se-pudo",
 };
 const Contexto = createContext<EnVivo>(QUIETO);

@@ -6,17 +6,11 @@ import {
   agregarLaboratorio,
   anularLaboratorioPersonalizado,
   capturarBateria,
-  leerBaterias,
   leerHistoricoLaboratorios,
   corregirLaboratorio,
   ErrorCenso,
-  leerAdjuntos,
-  leerEvolucionDeFotos,
-  leerFotosDePendientes,
-  leerHistorialPendientes,
   leerLaboratoriosPersonalizados,
   leerSugerenciasLaboratorio,
-  leerUltimoPase,
 } from "@/lib/datos/censo";
 import {
   capturaConNombre,
@@ -26,11 +20,7 @@ import {
 import { cerrarEstudioDeImagen } from "@/lib/datos/censo/estudios-de-imagen";
 import type { HistoricoCrudo } from "@/lib/dominio/historico-labs";
 import type {
-  Adjunto,
-  BateriaLeida,
   EntradaBateria,
-  FotosDePendiente,
-  HistorialPendientes,
   LabAbierto,
   LabPersonalizado,
   ModalidadEstudio,
@@ -42,8 +32,6 @@ import {
   prepararSubidaAdjunto,
   type EntradaAdjunto,
 } from "@/lib/servidor/adjuntos";
-import type { EvolucionDeFotos } from "@/lib/dominio/evolucion-fotos";
-import type { DatosEvidencia } from "@/lib/dominio/pase/evidencia";
 import type { Resultado } from "./acciones";
 import { diagnosticarAdjunto, type PasoAdjunto } from "./errores-adjuntos";
 
@@ -109,19 +97,6 @@ export async function leerLabsAccion(
 }
 
 // ── Baterías (0145) ────────────────────────────────────────────────────────────
-/** Baterías del internamiento y lo usado en el servicio (para "Agregar otro"). */
-export async function leerBateriasAccion(
-  estanciaId: string,
-): Promise<Resultado<{ baterias: BateriaLeida[]; sugerencias: SugerenciaLaboratorio[] }>> {
-  return conSesion(async (c) => {
-    const [baterias, sugerencias] = await Promise.all([
-      leerBaterias(c, estanciaId),
-      leerSugerenciasLaboratorio(c).catch(() => [] as SugerenciaLaboratorio[]),
-    ]);
-    return { baterias, sugerencias };
-  });
-}
-
 /** Histórico de laboratorios (0710): la hoja de gráfica y tabla. */
 export async function leerHistoricoLabsAccion(
   estanciaId: string,
@@ -218,50 +193,6 @@ export async function anularLabAccion(laboratorioId: string, motivo: string): Pr
 }
 
 // ── Adjuntos ───────────────────────────────────────────────────────────────────
-export async function leerAdjuntosAccion(estanciaId: string): Promise<Resultado<Adjunto[]>> {
-  return conSesion((c) => leerAdjuntos(c, estanciaId));
-}
-
-/** Lugar fijo: pendientes con foto (VPO, VPA, ECG, tele, Rx de control) y sus fotos. */
-export async function leerFotosDePendientesAccion(
-  estanciaId: string,
-): Promise<Resultado<FotosDePendiente[]>> {
-  return conSesion((c) => leerFotosDePendientes(c, estanciaId));
-}
-
-/** Evolución de las fotos de las series del paciente (0660): días, huecos y fotos. */
-export async function leerEvolucionDeFotosAccion(
-  estanciaId: string,
-): Promise<Resultado<EvolucionDeFotos>> {
-  return conSesion((c) => leerEvolucionDeFotos(c, estanciaId));
-}
-
-/**
- * «Evidencia reciente» de la tarjeta del pase (n2): los adjuntos del internamiento, sus series con
- * foto y desde cuándo cuenta «Desde el último pase». Solo metadatos (ninguna imagen se abre aquí:
- * cada miniatura pide su URL firmada y queda registrada, como en la ficha). Si no llegan las series
- * o el último pase, la tira se arma con lo que haya.
- */
-export async function leerEvidenciaDelPaseAccion(
-  estanciaId: string,
-): Promise<Resultado<DatosEvidencia>> {
-  return conSesion(async (c) => {
-    const [adjuntos, evolucion, ultimoPase] = await Promise.all([
-      leerAdjuntos(c, estanciaId),
-      leerEvolucionDeFotos(c, estanciaId).catch(() => null),
-      leerUltimoPase(c, estanciaId).catch(() => null),
-    ]);
-    return { adjuntos, evolucion, ultimoPase };
-  });
-}
-
-/** Historial de pendientes de la ficha: protocolo siempre visible y "Otros" ya cerrados. */
-export async function leerHistorialPendientesAccion(
-  estanciaId: string,
-): Promise<Resultado<HistorialPendientes>> {
-  return conSesion((c) => leerHistorialPendientes(c, estanciaId));
-}
-
 export type DatosAdjunto =
   | {
       tipo: "estudio";

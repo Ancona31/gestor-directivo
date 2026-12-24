@@ -11,7 +11,7 @@
  * La foto queda ligada a su pendiente (0120, 0135). No hay borrar: "reemplazar" es agregar otra
  * y que el jefe anule la anterior, como el resto de los adjuntos.
  */
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Icono, IconoRecuadro, Lista } from "@/componentes/ui";
 import { VisorFotos } from "@/componentes/censo/fotos/Galeria";
 import {
@@ -21,41 +21,17 @@ import {
   type TipoPendienteConFoto,
 } from "@/lib/dominio/censo";
 import { cuadrosDeFotos } from "@/lib/dominio/evolucion-fotos";
-import { leerFotosDePendientesAccion } from "./acciones-adjuntos";
 import { usePiso } from "./contexto";
-import { useVersionEnVivo } from "./EnVivo";
-import { ErrorDeLectura, sinRespuesta } from "./HistorialPendientes";
+import { ErrorDeLectura } from "./HistorialPendientes";
+import { useParteDeFicha } from "./LecturaDeFicha";
 import { fechaCorta, iconoDePendiente } from "./piezas";
 
 /** Pendientes con foto del internamiento; se vuelve a leer al guardar o anular una foto. */
 export function useFotosDePendientes(estanciaId: string) {
   const piso = usePiso();
   // En vivo (l1): también cuando alguien del servicio cambia algo de ESTE paciente.
-  const vivo = useVersionEnVivo(estanciaId);
-  const [lista, setLista] = useState<FotosDePendiente[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [vuelta, setVuelta] = useState(0);
-  useEffect(() => {
-    let vigente = true;
-    // Sin red la acción rechaza: sin este catch la sección se quedaba vacía y sin aviso.
-    leerFotosDePendientesAccion(estanciaId).then(
-      (r) => {
-        if (!vigente) return;
-        if (r.ok) {
-          setLista(r.valor);
-          setError(null);
-        } else setError(r.error);
-      },
-      (e: unknown) => {
-        const m = sinRespuesta(e);
-        if (vigente) setError(m);
-      },
-    );
-    return () => {
-      vigente = false;
-    };
-  }, [estanciaId, piso.versionFotos, vuelta, vivo]);
-  return { lista, error, recargar: () => setVuelta((v) => v + 1) };
+  const { valor, error, recargar } = useParteDeFicha(estanciaId, "fotos", `${piso.versionFotos}`);
+  return { lista: valor, error, recargar };
 }
 
 const vivas = (f: FotosDePendiente) => f.fotos.filter((a) => !a.anulado_en);
