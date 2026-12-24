@@ -1,0 +1,65 @@
+# Piso · actualizado 24-dic-2026
+
+Comprobado leyendo el código de `develop` (8c817ed); no se corrió la app ni sus pruebas. Lo marcado **[doc]** solo lo dicen documentos o la sesión anterior.
+
+## Qué funciona hoy
+- **Resumen de piso** (`/hoy`): ocupación, ingresos, quirófano, salidas, pendientes; los más antiguos en `/hoy/pendientes`.
+- **Pase de visita** (`/hoy/pase`): una tarjeta por paciente, por cama; «Visto» guarda y avanza. Muestra todos los pendientes abiertos.
+- **Entrega de guardia** (`/hoy/entrega`) y entregas anteriores (`/hoy/entregas`).
+- **Pendientes** (`/pendientes`): la misma lista para jefe, médico de base y residentes. Con `?vista=modo` es el repaso «uno por uno», solo para residentes.
+- **Censo** (`/censo`): lista o tabla, ficha del paciente, ingreso por vía y los embudos del paciente (egreso, protocolo, valoración, cama y otros).
+- **Impresos:** censo, pendientes de hoy, reporte del piso, histórico de laboratorios y formatos.
+- **Historial de censos** (`/jefatura/censos`, solo jefatura) y configuración del piso (`/configuracion/piso`).
+- Lo del 23 y 24-dic ya está en `develop`: pendientes que se agregan sin esperar, volver a lo ya visto, miniaturas, bloqueo que lleva al PIN. Pasó la batería completa **[doc]**.
+
+## Qué falta o falla
+- **Censo dice «Sin laboratorios»** si el paciente solo tiene estudios no básicos, como creatinina: `Censo.tsx:400` solo mira Hb, TP, plaquetas, glucosa y TSH. Sin corregir.
+- **Teléfonos reales:** falta probar todo, en especial fotos y PDF de varias hojas en iPhone **[doc]**.
+- Las fotos tomadas desde un pendiente suben como antes (no en segundo plano), y en el pase los PDF no tienen miniatura **[doc]**.
+- Si el jefe entró con su cuenta y se bloquea, confirma ahí mismo y lo de atrás no se tapa **[doc]**.
+- La prueba de volver al Censo falló una vez en una entrega de Quirófano y pasó al repetirla; no se halló la causa **[doc]**.
+- «A la tercera, el jefe lo ve atorado»: existe el ajuste (`pendientera/estado.ts`), no se halló pantalla que lo use. Rutinas diarias: en espera **[doc]**.
+- Hora fija de la unidad en `EmbudoIngreso.tsx:68` y `censo/[estancia]/protocolo/page.tsx:23`: revisar antes de tener hospitales con otra hora.
+- De la auditoría `docs/auditoria/2026-12-01-cierre-piso.md`, no se comprobó si se corrigieron H5, H12 y los de severidad baja.
+- `docs/especificacion/censo.md` está atrasada en: recién ingresado (hoy es por corte de guardia, 0580), Hb y glucosa (0960), a quién se pide la VPA (0598) y material (1295).
+- Infecciones y egresados: el tablero de mando los asigna a Piso; aquí no se revisó qué existe.
+
+## Archivos y tablas que son suyos
+- **Pantallas** (`src/app/(personal)/`): `_piso`, `censo`, `hoy`, `pendientes`, `configuracion/piso`, `jefatura/censos`. Embudos: `src/componentes/censo`.
+- **Lógica** (`src/lib/`): `dominio/{censo,pase,hoy,pendientera}`, `dominio/pendientes-*`, `entrega`, `prioritarios`, `historial-censos`, `reporte-del-piso`, `historico-labs`; `datos/censo`, `datos/pase.ts`, `datos/pendientera`; impresos en `servidor/*-impreso.ts` y `pdf/plantillas`.
+- **Tablas** (reparto propuesto; confirmar con Base): `camas`, `laboratorios`, `valoraciones`, `valoracion_*`, `adjuntos`, `miniaturas_de_adjuntos`, `pendientes`, `pendiente_*`, `esperas_de_cama`, `salidas_de_unidad`, `entregas_guardia`, `guardias`, `pase_vistos`, `censos_diarios`. `pacientes` y `estancias` son compartidas.
+- **Migraciones:** la última de Piso es la 1304; la 1305 y la 1306 son de Quirófano.
+- **Pruebas:** SQL en `supabase/tests/`; e2e `censo-*`, `pase-de-visita`, `modo-pendientes`, `pendientes-*`, `entrega-*`, `ingreso*`.
+
+## Reglas que no se ven en el código y por qué
+- **Una sola pregunta por pantalla:** el cuello de botella es el residente; la app decide el paso siguiente.
+- **Hb menor de 10 o glucosa mayor de 190** quitan «Listo para programar» (cortes del servicio); lo demás solo avisa. Un paciente siguió «listo» con Hb 8 (0960).
+- **La VPA se pide a todo el que está en protocolo**; la VPO, según edad o enfermedad crónica (0598).
+- **Los tres roles completan pendientes** desde el 16-dic (1000). Los documentos del 3-dic que se lo niegan al médico de base ya no valen.
+- **«Espera cama», no «sin cama»:** es un estado intermedio y siempre dice dónde está el paciente **[doc]**.
+- **El material se cumple al elegirlo**, no al imprimir; si no estaba disponible, nace «Confirmar que llegó» (1295).
+- **Las columnas colapsadas del censo no se imprimen:** sale lo que está abierto en pantalla.
+- **El reporte del piso va sin nombres**, solo camas, porque llega a juntas directivas **[doc]**.
+- **VPO y VPA en espera de sus estudios no salen en «uno por uno»** (Ángel, 24-dic; `pendientera/modo.ts:171`). Se proponen sus estudios; ella vuelve cuando toca pedirla, revalorarla o decidir.
+
+## Trampas conocidas
+- El paso de un pendiente se calcula en un solo lugar, `pasoDe` (`dominio/censo/hilo.ts`). Tarjeta, lista, PDF y repaso deben decir lo mismo: lo cuida `pendientes-dicen-lo-mismo.test.tsx`.
+- Un pendiente puede tener varias solicitudes: una consulta que esperaba una sola tiró la lista de todo el servicio (1296).
+- Lo que pidieron VPO y VPA llega dos veces con el mismo id.
+- Una lectura que falla no es «no hay», y sin respuesta no es sesión cerrada. Al reintentar se usa la misma clave **[doc]**.
+- Lo ya visto se recuerda 15 minutos (`_piso/memoria-de-modulos.ts`) y se borra al bloquear o cambiar de persona **[doc]**.
+- `e2e/entrega-clinica.spec.ts` se salta fuera del horario de entrega: en verde puede no haber corrido.
+
+## Qué usa de otros módulos y qué usan de él
+- **Usa:** en vivo, protección de guardados y permisos (base común); catálogos y programación de Quirófano; panel de Material; sesión y PIN de Acceso.
+- **Lo usan:** `_piso/MarcoPiso.tsx` y `_piso/datos.ts` sirven a Quirófano, Colegiada y Jefatura; cambiarlos afecta a todos. Conviene que Base decida de quién son.
+
+## RELEVO 24-dic-2026
+- **Pedido en curso y en qué paso va:** ninguno de construcción. Este documento es el pedido 2026-12-24-2.
+- **Rama y PR, y qué falta subir:** la sesión anterior dijo no dejar nada a medias ni sin subir **[doc]**. Este archivo va en la rama `piso-estado-y-relevo`.
+- **Decisiones aún no escritas en otro lado:** VPO/VPA fuera del repaso (arriba; solo estaba en código y pruebas). Dos que tomaron los agentes, no Ángel **[doc]**: si se elige una foto y se cambia de paciente sin guardarla, se descarta; y lo visto se recuerda hasta 15 minutos.
+- **Lo que se intentó y no sirvió:** no se pudo reproducir la posible falla de los PDF de varias hojas en iPhone **[doc]**. Solo se leyó el último tramo de la conversación anterior, no toda.
+- **Preguntas abiertas, se espera a Ángel (las lleva el Project Manager):**
+  1. ¿Se quitan del repaso uno por uno las interconsultas en espera? Hoy se proponen: la que espera estudios solo ofrece «Ver»; la ya pedida, «Ya está». La sesión anterior recomendaba quitar la que espera estudios. No se construye sin respuesta.
+  2. Al suspender una cirugía por falta de material, ¿el paciente queda en «Espera material», como en Piso? Hoy no (1295). Sin prisa; toca también a Quirófano.
+- **Primer paso de la siguiente sesión:** esperar pedido del Project Manager. Si llega el sí a la pregunta 1, el cambio va en `pendientera/modo.ts:171`, con su prueba junto a la de VPO/VPA en `pendientera.test.ts`.
