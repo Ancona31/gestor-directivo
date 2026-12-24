@@ -29,7 +29,7 @@ Las que hoy existen se cambian por una nueva cuando entregan su relevo (pasos en
 
 | Pedido | Sesión | Desde | Situación | Espera a |
 |---|---|---|---|---|
-| 2026-12-24-1 · Estado y relevo de Piso (ensayo) | Piso | 24-dic-2026 | Por mandar | Piso |
+| 2026-12-24-1 · Estado y relevo de Piso (ensayo) | Piso | 24-dic-2026 | Mandado; falta su reporte y su PR | Piso |
 
 ## Esperando a Ángel
 
