@@ -13,7 +13,7 @@ import {
 import { ErrorCarga } from "../_piso/Estados";
 import { CargandoPiso, MarcoPiso } from "../_piso/MarcoPiso";
 import { leerVersionModo } from "@/lib/datos/pendientera";
-import { leerPendientesDeHoy } from "@/lib/datos/pendientes-de-hoy";
+import { leerPendientesDeHoy, loDelCenso } from "@/lib/datos/pendientes-de-hoy";
 import { ModoPendientes } from "./ModoPendientes";
 import { PendientesDeHoy } from "./PendientesDeHoy";
 
@@ -96,10 +96,18 @@ async function Hoy({
   quien: Awaited<ReturnType<typeof leerQuien>>;
   filtro: string | null;
 }) {
+  // Lo que ya trae el censo de esta misma petición no se lee dos veces: la lista y la tarjeta salen
+  // de lo mismo.
+  const censoP = cargarCenso();
   const [censo, lectura, asignados] = await Promise.all([
-    cargarCenso(),
+    censoP,
     capturaDeLaPeticion()
-      .then(({ cliente }) => leerPendientesDeHoy(cliente))
+      .then(({ cliente }) =>
+        leerPendientesDeHoy(
+          cliente,
+          censoP.then((c) => (c.ok ? loDelCenso(c.datos.pacientes) : null)),
+        ),
+      )
       .catch(() => null),
     cargarMisAsignados(),
   ]);

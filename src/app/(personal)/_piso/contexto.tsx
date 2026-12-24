@@ -100,6 +100,7 @@ import {
   TEXTO_SIN_RESPUESTA,
 } from "@/lib/navegacion/acciones";
 import { tarjetaAbierta } from "./tarjeta-abierta";
+import { useEnVivoDelPiso } from "./EnVivo";
 
 interface AvisoPiso {
   titulo: string;
@@ -285,13 +286,21 @@ export function usePiso(): ValorPiso {
 // 150 archivos (f1, 0660): ~6 fotos al día en un internamiento largo; los MB siguen en 60.
 const CUOTA_FABRICA = { archivos: 150, mb: 60 };
 
-/** Cada cuánto, como mínimo, se piden datos frescos al volver a la pestaña. */
+/** Cada cuánto, como mínimo, se revisa si hay datos frescos al volver a la pestaña. */
 const FRESCURA_MS = 20_000;
+/**
+ * Lo pintado hace más de esto se vuelve a leer aunque el en vivo diga que nada cambió: hay cosas
+ * que cambian solas con el reloj (prealta vencida, corte de la guardia) y las fotos firmadas vencen
+ * a los 10 min.
+ */
+const VIGENCIA_MS = 5 * 60_000;
 
 /**
  * Estado compartido de una pantalla del piso: lo optimista de los toques (pendientes resueltos,
  * tareas marcadas), el aviso con "Deshacer" y los datos frescos al volver a la pestaña o a la
- * red (router.refresh: nada de pacientes se guarda en el navegador ni en el service worker).
+ * red (router.refresh: nada de pacientes se guarda en el navegador ni en el service worker). Al
+ * volver solo se lee si algo cambió: lo dice la huella del en vivo; sin canal o sin poder comparar,
+ * se lee siempre.
  */
 export function ProveedorPiso({
   children,
@@ -340,24 +349,44 @@ export function ProveedorPiso({
   const [aviso, setAviso] = useState<AvisoPiso | null>(null);
   const [sesionVencida, setSesionVencida] = useState(false);
   const ultimaCarga = useRef(0);
+  /** Cuándo llegaron los datos que se ven (cada lectura del servidor trae su lista). */
+  const pintado = useRef<{ de: typeof pacientes | null; en: number }>({ de: null, en: 0 });
+  useEffect(() => {
+    if (pintado.current.de !== pacientes) pintado.current = { de: pacientes, en: Date.now() };
+  }, [pacientes]);
+  const { comparar } = useEnVivoDelPiso();
 
   useEffect(() => {
+    let montado = true;
+    let reloj: ReturnType<typeof setTimeout> | undefined;
     ultimaCarga.current = Date.now();
-    const refrescar = () => {
+    const releer = () => iniciar(() => router.refresh());
+    const revisar = async () => {
+      const r = await comparar();
+      // Si cambió, lo lee el en vivo.
+      if (montado && r === "no-se-pudo") releer();
+    };
+    const alVolver = () => {
       if (document.visibilityState !== "visible") return;
-      if (Date.now() - ultimaCarga.current < FRESCURA_MS) return;
-      ultimaCarga.current = Date.now();
-      iniciar(() => router.refresh());
+      const ahora = Date.now();
+      if (ahora - ultimaCarga.current < FRESCURA_MS) return;
+      ultimaCarga.current = ahora;
+      if (ahora - pintado.current.en > VIGENCIA_MS) return releer();
+      // Después de que el en vivo atienda este mismo evento: se usa su comparación, no otra.
+      clearTimeout(reloj);
+      reloj = setTimeout(() => void revisar(), 0);
     };
-    document.addEventListener("visibilitychange", refrescar);
-    window.addEventListener("online", refrescar);
-    window.addEventListener("focus", refrescar);
+    document.addEventListener("visibilitychange", alVolver);
+    window.addEventListener("online", alVolver);
+    window.addEventListener("focus", alVolver);
     return () => {
-      document.removeEventListener("visibilitychange", refrescar);
-      window.removeEventListener("online", refrescar);
-      window.removeEventListener("focus", refrescar);
+      montado = false;
+      clearTimeout(reloj);
+      document.removeEventListener("visibilitychange", alVolver);
+      window.removeEventListener("online", alVolver);
+      window.removeEventListener("focus", alVolver);
     };
-  }, [router]);
+  }, [router, comparar]);
 
   // Con una tarjeta modal abierta (lista de Hoy en el piso), el resto de la página queda inerte:
   // el aviso con "Deshacer" se pinta dentro del <dialog> para poder tocarlo. Sin diálogo, en el

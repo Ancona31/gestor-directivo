@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { SIN_COMPROBAR, TEXTO_SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 import { crearLectorFalso } from "@/lib/cartilla/falso";
 import type { LectorCartilla } from "@/lib/cartilla/proveedor";
 import {
@@ -70,6 +71,17 @@ describe("registrar uso del lector local", () => {
 });
 
 describe("leer en el servidor (modelo, apagado por omisión)", () => {
+  it("no se pudo comprobar la sesión: no lee, y no dice que terminó", async () => {
+    const sin = deps({ usuario: async () => SIN_COMPROBAR });
+    expect(await registrarUsoLector(sin.dep)).toEqual({
+      ok: false,
+      codigo: "servicio",
+      mensaje: TEXTO_SIN_COMPROBAR,
+    });
+    expect(sin.frenar).not.toHaveBeenCalled();
+    expect(sin.auditar).not.toHaveBeenCalled();
+  });
+
   it("sin lector configurado: no_configurado (503), sin auditar", async () => {
     const { dep, auditar } = deps();
     const r = await leerEnServidor({ ...dep, lector: null }, async () => JPEG);

@@ -1,8 +1,9 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 import { darPorEntregada, ErrorCenso, pedirEntrega } from "@/lib/datos/censo";
-import { capturaConNombre } from "@/lib/datos/censo/exigir-captura";
+import { capturaConNombre, type ClienteDeCaptura } from "@/lib/datos/censo/exigir-captura";
 import type { Resultado } from "./acciones";
 
 /**
@@ -15,12 +16,9 @@ import type { Resultado } from "./acciones";
 const SESION_VENCIDA = "Tu sesión terminó. Vuelve a entrar para seguir.";
 const SIN_RED = "No se pudo guardar. Revisa la conexión y vuelve a intentarlo.";
 
-async function hacer<T>(
-  accion: (
-    cliente: NonNullable<Awaited<ReturnType<typeof capturaConNombre>>>["cliente"],
-  ) => Promise<T>,
-): Promise<Resultado<T>> {
+async function hacer<T>(accion: (cliente: ClienteDeCaptura) => Promise<T>): Promise<Resultado<T>> {
   const s = await capturaConNombre();
+  if (s === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!s) return { ok: false, error: SESION_VENCIDA, sesionVencida: true };
   try {
     const valor = await accion(s.cliente);

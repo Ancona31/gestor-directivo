@@ -956,11 +956,16 @@ test("iPhone (WebKit, 390 px): estudio, documento y VPA con foto → recorte →
       await tarjeta.getByRole("button", { name: "Recortar" }).click();
       const paso = pasoRecorte(page);
       await captura(page, `01-recorte-estudio-marco-${sufijo}`);
+      // Cambiar de modo no mueve ni cambia de tamaño la foto (antes crecía un renglón y la esquina
+      // se iba 0.04 de donde se acababa de ver).
+      await expect(paso.locator("[data-marco]")).toBeVisible({ timeout: 20_000 });
+      const enElMarco = await paso.locator("canvas[data-vista-recorte]").boundingBox();
       await enderezarHoja(page);
       await expect(paso.getByText("Se encontró la hoja.", { exact: false })).toBeVisible({
         timeout: 20_000,
       });
-      const { r } = await esquinas(page);
+      const { r, caja } = await esquinas(page);
+      expect(caja).toEqual(enElMarco);
       r.forEach((p, i) => {
         expect(Math.abs(p.x - HOJA_EN_PERSPECTIVA[i].x)).toBeLessThan(0.03);
         expect(Math.abs(p.y - HOJA_EN_PERSPECTIVA[i].y)).toBeLessThan(0.03);

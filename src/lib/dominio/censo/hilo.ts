@@ -14,13 +14,27 @@
  * pendiente como `hilo`, como la solicitud de 0401. Puro.
  */
 import { haceCuanto } from "./antiguedad";
+import {
+  faltaDelPrimerTiempo,
+  tiempoDe,
+  type SolicitudPendiente,
+  type TiempoPendiente,
+} from "./ciclo";
 import type { TipoPendiente } from "./tipos";
 
 /**
  * Fase de un nodo del hilo (la madre o una interconsulta que valora). `no_se_pudo` (0467): algo que
  * pidió se cerró «Ya no aplica» y hay que decidir qué hacemos.
  */
-export type FaseHilo = "pedir" | "revisar" | "espera" | "revalorar" | "jefatura" | "no_se_pudo";
+export const FASES_HILO = [
+  "pedir",
+  "revisar",
+  "espera",
+  "revalorar",
+  "jefatura",
+  "no_se_pudo",
+] as const;
+export type FaseHilo = (typeof FASES_HILO)[number];
 
 /** Quién tiene la pelota (para medir tiempos en la entrega 6). */
 export type PelotaHilo = "residente" | "interconsultante" | "estudio" | "paciente" | "jefatura";
@@ -99,6 +113,8 @@ export interface NodoHilo {
   madre: boolean;
   madreId: string;
   madreTipo: "vpo" | "vpa";
+  /** Lo que pidieron las dos valoraciones a la vez (0468): las dos; sin él, solo `madreTipo`. */
+  para?: readonly ("vpo" | "vpa")[];
   nivel: number;
   padreId: string | null;
   /** De la madre y de las interconsultas; null en los demás (se piden y se recaban como siempre). */
@@ -183,14 +199,6 @@ export const SIN_HILOS: HilosDeValoracion = {
   anteriores: new Map(),
 };
 
-const FASES: readonly FaseHilo[] = [
-  "pedir",
-  "revisar",
-  "espera",
-  "revalorar",
-  "jefatura",
-  "no_se_pudo",
-];
 const DECISIONES: readonly DecisionTomada[] = [
   "se_va_sin_operarse",
   "otra_opinion",
@@ -320,6 +328,64 @@ function agregar<T>(m: Map<string, T[]>, clave: string, v: T) {
   m.set(clave, lista);
 }
 
+/** Un nodo como lo devuelve la base; null si no tiene la forma esperada. */
+export function nodoDesdeBase(x: unknown): NodoHilo | null {
+  if (!x || typeof x !== "object") return null;
+  const n = x as Record<string, unknown>;
+  const madreTipo = de(n.madre_tipo, ["vpo", "vpa"] as const);
+  if (
+    typeof n.pendiente_id !== "string" ||
+    typeof n.estancia_id !== "string" ||
+    typeof n.tipo !== "string" ||
+    typeof n.madre_id !== "string" ||
+    !madreTipo
+  )
+    return null;
+  const p = n.pelota as Record<string, unknown> | null | undefined;
+  const pelota = p ? de(p.pelota, PELOTAS) : null;
+  return {
+    pendienteId: n.pendiente_id,
+    estanciaId: n.estancia_id,
+    tipo: n.tipo as TipoPendiente,
+    madre: n.madre === true,
+    madreId: n.madre_id,
+    madreTipo,
+    nivel: typeof n.nivel === "number" ? n.nivel : 0,
+    padreId: texto(n.padre_id),
+    fase: de(n.fase, FASES_HILO),
+    quien: texto(n.quien) ?? "",
+    dueno: texto(n.dueno),
+    pelota: pelota ? { pelota, quien: texto(p?.quien), desde: texto(p?.desde) } : null,
+    ultima: vuelta(n.ultima),
+    espera: esperas(n.espera),
+    vueltas: Array.isArray(n.vueltas)
+      ? n.vueltas.map(vuelta).filter((v): v is VueltaHilo => v !== null)
+      : [],
+    pedidoPor: texto(n.pedido_por),
+    valora: n.valora === true,
+    nacioEn: texto(n.nacio_en),
+    decision: decisionHilo(n.decision),
+    revaloracion: revaloracionPedida(n.revaloracion),
+    compartibles: compartibles(n.compartibles),
+  };
+}
+
+/**
+ * Un pendiente que pidieron la VPO y la VPA llega dos veces, una por valoración: es uno solo, para
+ * las dos, sin importar en qué orden lleguen.
+ */
+function juntarNodos(a: NodoHilo | undefined, b: NodoHilo): NodoHilo {
+  if (!a || a.madre || a.madreTipo === b.madreTipo) return b;
+  const [vpo, vpa] = a.madreTipo === "vpo" ? [a, b] : [b, a];
+  const pidieron = [...new Set([vpo.pedidoPor, vpa.pedidoPor].filter(Boolean))];
+  return { ...vpo, para: ["vpo", "vpa"], pedidoPor: pidieron.join(" y ") || null };
+}
+
+/** El hilo de un pendiente con todos sus nodos (`app.con_su_avance`, 1303); null si no tiene. */
+export function hiloDesdeBase(nodos: unknown): NodoHilo | null {
+  return [...hilosDeValoracion({ nodos }).nodos.values()][0] ?? null;
+}
+
 /** Lo que devuelve `app.hilos_de_valoracion()`; lo malformado se descarta. Nunca falla. */
 export function hilosDeValoracion(entrada: unknown): HilosDeValoracion {
   const nodos = new Map<string, NodoHilo>();
@@ -330,44 +396,8 @@ export function hilosDeValoracion(entrada: unknown): HilosDeValoracion {
     return { nodos, recomendaciones, decisionesRecientes, anteriores };
   const crudo = entrada as Record<string, unknown>;
   for (const x of Array.isArray(crudo.nodos) ? crudo.nodos : []) {
-    if (!x || typeof x !== "object") continue;
-    const n = x as Record<string, unknown>;
-    const madreTipo = de(n.madre_tipo, ["vpo", "vpa"] as const);
-    if (
-      typeof n.pendiente_id !== "string" ||
-      typeof n.estancia_id !== "string" ||
-      typeof n.tipo !== "string" ||
-      typeof n.madre_id !== "string" ||
-      !madreTipo
-    )
-      continue;
-    const p = n.pelota as Record<string, unknown> | null | undefined;
-    const pelota = p ? de(p.pelota, PELOTAS) : null;
-    nodos.set(n.pendiente_id, {
-      pendienteId: n.pendiente_id,
-      estanciaId: n.estancia_id,
-      tipo: n.tipo as TipoPendiente,
-      madre: n.madre === true,
-      madreId: n.madre_id,
-      madreTipo,
-      nivel: typeof n.nivel === "number" ? n.nivel : 0,
-      padreId: texto(n.padre_id),
-      fase: de(n.fase, FASES),
-      quien: texto(n.quien) ?? "",
-      dueno: texto(n.dueno),
-      pelota: pelota ? { pelota, quien: texto(p?.quien), desde: texto(p?.desde) } : null,
-      ultima: vuelta(n.ultima),
-      espera: esperas(n.espera),
-      vueltas: Array.isArray(n.vueltas)
-        ? n.vueltas.map(vuelta).filter((v): v is VueltaHilo => v !== null)
-        : [],
-      pedidoPor: texto(n.pedido_por),
-      valora: n.valora === true,
-      nacioEn: texto(n.nacio_en),
-      decision: decisionHilo(n.decision),
-      revaloracion: revaloracionPedida(n.revaloracion),
-      compartibles: compartibles(n.compartibles),
-    });
+    const n = nodoDesdeBase(x);
+    if (n) nodos.set(n.pendienteId, juntarNodos(nodos.get(n.pendienteId), n));
   }
   for (const x of Array.isArray(crudo.recomendaciones) ? crudo.recomendaciones : []) {
     if (!x || typeof x !== "object") continue;
@@ -523,7 +553,8 @@ export function detalleHilo(n: NodoHilo): string | null {
   const sig = siglasValoracion(n.madreTipo);
   if (!n.madre) {
     if (n.fase === "revalorar") return "Con todo lo pedido · a la espera de revaloración";
-    if (n.nivel > 0) return `Para la ${sig}${n.pedidoPor ? ` · lo pidió ${n.pedidoPor}` : ""}`;
+    if (n.nivel > 0)
+      return `Para la ${paraCual(n)}${n.pedidoPor ? ` · lo pidió ${n.pedidoPor}` : ""}`;
     return null;
   }
   const u = n.ultima;
@@ -546,10 +577,15 @@ export function minuscula(t: string): string {
   return /^[A-ZÁÉÍÓÚÑ][a-záéíóúñü]/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t;
 }
 
-/** La leyenda de lo que cuelga del hilo, junto a su texto: «Para la VPO». */
+/** «VPO», o «VPO y la VPA» si lo pidieron las dos. */
+export function paraCual(n: Pick<NodoHilo, "madreTipo" | "para">): string {
+  return (n.para ?? [n.madreTipo]).map(siglasValoracion).join(" y la ");
+}
+
+/** La leyenda de lo que cuelga del hilo, junto a su texto: «Para la VPO», «Para la VPO y la VPA». */
 export function leyendaHilo(n: NodoHilo | null | undefined): string | null {
   if (!n || n.madre) return null;
-  return `Para la ${siglasValoracion(n.madreTipo)}`;
+  return `Para la ${paraCual(n)}`;
 }
 
 const QUIEN_PELOTA: Record<PelotaHilo, string> = {
@@ -674,15 +710,29 @@ export function enEsperaDelHilo(n: Pick<NodoHilo, "fase"> | null | undefined): b
 }
 
 /**
- * La línea de abajo de un nodo con fase (madre o interconsulta que valora): el detalle y quién
- * tiene la pelota. null en lo que cuelga (se lee con su tiempo, como siempre).
+ * Qué toca hacer con un pendiente abierto: pedirlo, recabarlo o nada por ahora (null: no es de
+ * solicitud, o espera en su hilo). La misma respuesta para la tarjeta, la lista, su PDF, «Imprimir
+ * solicitudes» y el modo pendientes: no se vuelve a deducir en cada pantalla.
+ */
+export function pasoDe(p: {
+  tipo: TipoPendiente;
+  solicitud?: SolicitudPendiente | null;
+  hilo?: Pick<NodoHilo, "fase"> | null;
+}): TiempoPendiente | null {
+  return enEsperaDelHilo(p.hilo) ? null : tiempoDe(p);
+}
+
+/**
+ * La línea de abajo de un nodo con fase (madre o interconsulta que valora): el detalle, «Falta pedir»
+ * si toca pedirla y quién tiene la pelota. null en lo que cuelga (se lee con su tiempo, como siempre).
  */
 export function lineaDelHilo(
   n: NodoHilo | null | undefined,
   ahora: string | Date = new Date(),
 ): string | null {
   if (!n || !n.fase || (!n.madre && n.tipo !== "interconsulta")) return null;
-  return [detalleHilo(n), textoPelota(n, ahora)].filter(Boolean).join(" · ") || null;
+  const porPedir = n.fase === "pedir" || n.fase === "revalorar" ? faltaDelPrimerTiempo(n) : null;
+  return [detalleHilo(n), porPedir, textoPelota(n, ahora)].filter(Boolean).join(" · ") || null;
 }
 
 /**
@@ -696,7 +746,7 @@ export function redaccionDelHilo(
   const d = p.descripcion?.trim() ?? "";
   if (p.tipo === "estudio_gabinete") {
     const servicio = typeof p.datos?.servicio === "string" ? p.datos.servicio.trim() : "";
-    const sig = n ? ` para la ${siglasValoracion(n.madreTipo)}` : "";
+    const sig = n ? ` para la ${paraCual(n)}` : "";
     if (!d && !servicio) return null;
     return {
       para: servicio && d ? `${servicio} · ${d.toLowerCase()}` : servicio || d,
@@ -704,7 +754,6 @@ export function redaccionDelHilo(
     };
   }
   if (!n) return null;
-  const sig = siglasValoracion(n.madreTipo);
   if (n.madre) {
     // «Para ser atendido por», como en el catálogo de la 4-30-200.
     const para =
@@ -737,10 +786,10 @@ export function redaccionDelHilo(
   if (n.fase === "revalorar")
     return {
       para: n.quien,
-      motivo: `Se cumplió con lo solicitado. Se solicita revaloración para la ${sig}.`,
+      motivo: `Se cumplió con lo solicitado. Se solicita revaloración para la ${paraCual(n)}.`,
     };
   return {
     para: n.quien,
-    motivo: `Se solicita valoración por ${n.quien} para la ${sig}${n.pedidoPor ? `, a petición de ${n.pedidoPor}` : ""}.`,
+    motivo: `Se solicita valoración por ${n.quien} para la ${paraCual(n)}${n.pedidoPor ? `, a petición de ${n.pedidoPor}` : ""}.`,
   };
 }

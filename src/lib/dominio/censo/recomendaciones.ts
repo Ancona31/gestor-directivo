@@ -212,3 +212,26 @@ export function leyendasDeListo(
     .filter((d) => !d.bloquea)
     .map((d) => leyendaDetencion(d, ahora, zona));
 }
+
+/**
+ * Bajo «Programar cirugía»: «Listo para programar · Espera material · 3 d» o «Completar protocolo
+ * · Falta: VPA» (entrega 2: nadie confirma; se ve por qué está o no está listo).
+ */
+export function lineaProgramar(
+  programar: ProgramarCirugia,
+  ahora: string | Date,
+  avisos: readonly string[] = [],
+): string {
+  const { condicion, falta } = estadoProgramar(programar);
+  // Lo anormal avisa, no bloquea (Ángel, 6 dic): se dice con su número, también si le falta algo.
+  const conAvisos = avisos.length ? `Con avisos: ${avisos.join(", ")}` : null;
+  if (condicion === "le_falta")
+    return ["Completar protocolo", falta.length ? `Falta: ${falta.join(", ")}` : null, conAvisos]
+      .filter(Boolean)
+      .join(" · ");
+  return [
+    "Listo para programar",
+    ...leyendasDeListo(programar, typeof ahora === "string" ? ahora : ahora.toISOString()),
+    ...(conAvisos ? [conAvisos] : []),
+  ].join(" · ");
+}

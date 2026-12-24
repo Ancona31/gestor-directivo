@@ -1,5 +1,6 @@
 "use server";
 
+import { NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR, comprobar } from "@/lib/acceso/sin-comprobar";
 import { sesionDeCaptura } from "@/lib/datos/censo";
 import { exigirNombre } from "@/lib/datos/censo/exigir-captura";
 import {
@@ -44,9 +45,10 @@ export type {
 
 async function captura() {
   const cliente = await clienteServidor();
-  const c = await sesionDeCaptura(cliente).catch(() => null);
-  if (c) exigirNombre(c);
-  return c ? { cliente, captura: c } : null;
+  const c = await comprobar(sesionDeCaptura(cliente));
+  if (!c || c === SIN_COMPROBAR) return c;
+  exigirNombre(c);
+  return { cliente, captura: c };
 }
 
 // ── Lecturas en vivo ───────────────────────────────────────────────────────────
@@ -58,6 +60,7 @@ export async function buscarPorNss(
   agregado?: string,
 ): Promise<Respuesta<PacientePorNss>> {
   const c = await captura();
+  if (c === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!c) return { ok: false, codigo: "sesion", error: SIN_SESION };
   return buscarPacientePorNss(c.cliente, nss, agregado);
 }
@@ -71,6 +74,7 @@ export async function buscarCirugiasLigables(
   agregado: string,
 ): Promise<Respuesta<CirugiaLigable[]>> {
   const c = await captura();
+  if (c === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!c) return { ok: false, codigo: "sesion", error: SIN_SESION };
   return buscarCirugiasLigablesDelIngreso(c.cliente, nss, agregado);
 }
@@ -78,7 +82,7 @@ export async function buscarCirugiasLigables(
 /** Operación (CIE-9) de la urgencia que se ingresa. null = no se pudo buscar ahora. */
 export async function buscarOperacion(texto: string): Promise<OpcionCie[] | null> {
   const c = await captura();
-  if (!c) return null;
+  if (!c || c === SIN_COMPROBAR) return null;
   return buscarCie9(c.cliente, String(texto ?? "")).catch(() => null);
 }
 
@@ -89,6 +93,7 @@ export async function confirmarIngreso(entrada: {
   hechos?: string[];
 }): Promise<Respuesta<IngresoHecho>> {
   const c = await captura();
+  if (c === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!c) return { ok: false, codigo: "sesion", error: SIN_SESION };
   return confirmarIngresoCompleto(c.cliente, c.captura.servicioId, entrada);
 }
@@ -101,6 +106,7 @@ export async function guardarProtocolo(entrada: {
   claves: ClavesProtocolo;
 }): Promise<Respuesta<{ estado: EstadoEstancia }>> {
   const c = await captura();
+  if (c === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!c) return { ok: false, codigo: "sesion", error: SIN_SESION };
   return guardarProtocoloCompleto(c.cliente, entrada);
 }
@@ -110,6 +116,7 @@ export async function anularIngresoAccion(
   estanciaId: string,
 ): Promise<Respuesta<{ anulada: boolean }>> {
   const c = await captura();
+  if (c === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!c) return { ok: false, codigo: "sesion", error: SIN_SESION };
   return anularIngresoReciente(c.cliente, estanciaId);
 }

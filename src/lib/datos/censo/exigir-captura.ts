@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
+import { SIN_COMPROBAR, comprobar } from "@/lib/acceso/sin-comprobar";
 import { destinoTrasCanje } from "@/lib/acceso/canje";
 import { fueraSinSesion } from "@/lib/datos/exigir-sesion";
 import { clienteServidor } from "@/lib/datos/servidor";
@@ -33,12 +34,21 @@ export async function exigirCaptura(): Promise<{
   return { cliente, captura };
 }
 
-/** Quién captura, para la acción del servidor; null si la sesión ya no sirve (vencida o revocada). */
+/**
+ * Quién captura, para la acción del servidor. Tres casos, y solo el primero deja seguir:
+ *  - `{ cliente, captura }`: sesión buena;
+ *  - `null`: la sesión ya no sirve (terminada, revocada o bloqueada);
+ *  - `SIN_COMPROBAR`: no se pudo leer. No se hace nada y se contesta `NO_SE_PUDO_COMPROBAR` (o 503
+ *    con `TEXTO_SIN_COMPROBAR` en una ruta), nunca «tu sesión terminó».
+ */
 export async function capturaVigente() {
   const cliente = await clienteServidor();
-  const captura = await sesionDeCaptura(cliente).catch(() => null);
-  return captura ? { cliente, captura } : null;
+  const captura = await comprobar(sesionDeCaptura(cliente));
+  return captura && captura !== SIN_COMPROBAR ? { cliente, captura } : captura;
 }
+
+/** El cliente de una captura buena. */
+export type ClienteDeCaptura = Awaited<ReturnType<typeof clienteServidor>>;
 
 /**
  * Para las acciones que capturan: un dispositivo sin nombre elegido va a «Elige tu nombre» en vez
@@ -52,6 +62,6 @@ export function exigirNombre(captura: SesionDeCaptura): void {
 /** `capturaVigente` para acciones que escriben: además exige el nombre (ver `exigirNombre`). */
 export async function capturaConNombre() {
   const s = await capturaVigente();
-  if (s) exigirNombre(s.captura);
+  if (s && s !== SIN_COMPROBAR) exigirNombre(s.captura);
   return s;
 }

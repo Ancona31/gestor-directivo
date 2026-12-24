@@ -1,6 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 import { capturaConNombre } from "@/lib/datos/censo/exigir-captura";
 import {
   leerUrgenciaRegistrada,
@@ -29,6 +30,7 @@ export async function solicitarUrgencia(
   clave: string,
 ): Promise<HechoUrgencia> {
   const s = await capturaConNombre();
+  if (s === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!s) return { ok: false, error: SESION_VENCIDA, sesionVencida: true };
   const r = await registrarUrgencia(s.cliente, carga, clave);
   if (!r.ok) return r;

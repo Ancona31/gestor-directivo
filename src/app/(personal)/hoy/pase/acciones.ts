@@ -1,7 +1,8 @@
 "use server";
 
+import { NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 import { ErrorCenso, fallaCenso } from "@/lib/datos/censo";
-import { capturaConNombre } from "@/lib/datos/censo/exigir-captura";
+import { capturaConNombre, type ClienteDeCaptura } from "@/lib/datos/censo/exigir-captura";
 import {
   anularVistoPase,
   leerHistorialDeEstancia,
@@ -22,11 +23,10 @@ import type { Resultado } from "../../_piso/acciones";
 const SESION_VENCIDA = "Tu sesión terminó. Vuelve a entrar para seguir.";
 
 async function conSesion<T>(
-  hacer: (
-    cliente: NonNullable<Awaited<ReturnType<typeof capturaConNombre>>>["cliente"],
-  ) => Promise<T>,
+  hacer: (cliente: ClienteDeCaptura) => Promise<T>,
 ): Promise<Resultado<T>> {
   const s = await capturaConNombre();
+  if (s === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!s) return { ok: false, error: SESION_VENCIDA, sesionVencida: true };
   try {
     return { ok: true, valor: await hacer(s.cliente) };

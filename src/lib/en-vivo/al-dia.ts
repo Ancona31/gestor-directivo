@@ -68,6 +68,9 @@ export interface OpcionesAlDia {
   reintentoMs?: number;
 }
 
+/** Lo que dijo la huella: igual, cambió (la lectura fresca ya va en camino o espera su momento). */
+export type Comparacion = "igual" | "cambio" | "no-se-pudo";
+
 export interface PuestaAlDia {
   /**
    * Aviso del canal: el internamiento que cambió, o null («algo cambió»). `propio`: lo hizo la misma
@@ -78,6 +81,11 @@ export interface PuestaAlDia {
   estado: (vivo: boolean) => void;
   /** Comparar la huella de ahora con la pintada (al volver a la pestaña, por ejemplo). */
   revisar: () => void;
+  /**
+   * Comparar y decir qué salió (o esperar la comparación que ya va en camino). Sin canal, oculta o
+   * sin alguna de las dos huellas, «no-se-pudo»: quien pregunta no puede dar por fresco lo que se ve.
+   */
+  comparar: () => Promise<Comparacion>;
   /** Pudo volverse seguro o visible: lo que ya esperaba se intenta en el acto. */
   yaMismo: () => void;
   /** El refresco pedido aterrizó (con su huella nueva ya pintada). */
@@ -96,6 +104,8 @@ export function crearPuestaAlDia(o: OpcionesAlDia): PuestaAlDia {
   let cancelado = false;
   /** Comparando: la lectura de la huella va en camino. */
   let leyendo = false;
+  /** La que va en camino es la de un aviso propio. */
+  let leyendoPropio = false;
   /** Se pidió comparar mientras se comparaba: otra vez al terminar. */
   let otraVez = false;
   /** Se pidió comparar con un refresco nuestro en camino: al aterrizar. */
@@ -106,6 +116,13 @@ export function crearPuestaAlDia(o: OpcionesAlDia): PuestaAlDia {
   let vista: string | null = null;
   let vivo: boolean | null = null;
   let reloSondeo: ReturnType<typeof setTimeout> | null = null;
+  /** Quienes esperan el resultado de la comparación en camino. */
+  let esperan: ((c: Comparacion) => void)[] = [];
+  const contestar = (c: Comparacion) => {
+    const lista = esperan;
+    esperan = [];
+    for (const f of lista) f(c);
+  };
   /** Lo propio que se está comparando; con `reloj`, espera la lectura de la acción que lo guardó. */
   let propio: {
     lote: Lote;
@@ -183,11 +200,13 @@ export function crearPuestaAlDia(o: OpcionesAlDia): PuestaAlDia {
 
   function compararPropio(): void {
     leyendo = true;
+    leyendoPropio = true;
     void o
       .leerHuella()
       .catch(() => undefined)
       .then((actual) => {
         leyendo = false;
+        leyendoPropio = false;
         if (cancelado) return;
         if (propio && actual === undefined) dejarPropioParaLuego();
         else if (propio) {
@@ -204,6 +223,8 @@ export function crearPuestaAlDia(o: OpcionesAlDia): PuestaAlDia {
           otraVez = false;
           revisar();
         }
+        // Quien preguntó mientras tanto espera la suya; si ya no se pudo hacer, se le dice.
+        if (!leyendo) contestar(refrescando ? "cambio" : "no-se-pudo");
       });
   }
 
@@ -242,6 +263,17 @@ export function crearPuestaAlDia(o: OpcionesAlDia): PuestaAlDia {
         if (otraVez) {
           otraVez = false;
           revisar();
+        }
+        // Si se volvió a preguntar, vale lo que diga la más reciente.
+        if (!leyendo) {
+          const sinPintada = o.pintada() === null;
+          contestar(
+            refrescando || (cambio && !sinPintada)
+              ? "cambio"
+              : actual === null || sinPintada
+                ? "no-se-pudo"
+                : "igual",
+          );
         }
         seguirPropios();
       });
@@ -302,6 +334,14 @@ export function crearPuestaAlDia(o: OpcionesAlDia): PuestaAlDia {
       sondear(sondeoMs);
     },
     revisar,
+    comparar() {
+      if (cancelado || !vivo || !o.visible()) return Promise.resolve("no-se-pudo");
+      // La de un aviso propio en camino contesta otra cosa: se compara después de ella.
+      if (!leyendo || leyendoPropio) revisar();
+      // Con una lectura fresca en camino no hay nada que comparar todavía.
+      if (!leyendo) return Promise.resolve("cambio");
+      return new Promise((listo) => esperan.push(listo));
+    },
     yaMismo() {
       if (aplicador.esperando()) aplicador.intentar();
       seguirPropios();
@@ -317,6 +357,7 @@ export function crearPuestaAlDia(o: OpcionesAlDia): PuestaAlDia {
     },
     cancelar() {
       cancelado = true;
+      contestar("no-se-pudo");
       pararSondeo();
       if (reloRefresco) clearTimeout(reloRefresco);
       rafaga.cancelar();

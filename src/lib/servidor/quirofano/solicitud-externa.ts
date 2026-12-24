@@ -1,6 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 import { capturaConNombre, capturaVigente } from "@/lib/datos/censo/exigir-captura";
 import { buscarProcedimientosQuirofano } from "@/lib/datos/quirofano/procedimientos";
 import {
@@ -50,6 +51,7 @@ export async function enviarSolicitudExterna(
   clave: string,
 ): Promise<Hecho<{ solicitudId: string }>> {
   const s = await capturaConNombre();
+  if (s === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!s) return { ok: false, error: SESION_VENCIDA, sesionVencida: true };
   const r = await casos.enviarSolicitud(s.cliente, carga, clave);
   if (r.ok) refresh();
@@ -58,6 +60,7 @@ export async function enviarSolicitudExterna(
 
 export async function comprobarEnvioExterna(clave: string): Promise<Hecho<EnvioAnterior>> {
   const s = await capturaConNombre();
+  if (s === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!s?.captura.personalId) return { ok: false, error: SESION_VENCIDA, sesionVencida: true };
   return casos.comprobarEnvio(s.cliente, clave, s.captura.personalId);
 }
@@ -68,6 +71,7 @@ export async function prepararArchivoExterna(
   bytes: number,
 ): Promise<Hecho<{ archivoId: string; urlFirmada: string }>> {
   const s = await capturaConNombre();
+  if (s === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!s) return { ok: false, error: SESION_VENCIDA, sesionVencida: true };
   return casos.reservarArchivo(s.cliente, solicitudId, punto, bytes);
 }
@@ -75,6 +79,7 @@ export async function prepararArchivoExterna(
 export async function confirmarArchivoExterna(archivoId: string): Promise<Hecho> {
   if (!UUID.test(archivoId)) return { ok: false, error: NO_SE_PUDO };
   const s = await capturaConNombre();
+  if (s === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!s) return { ok: false, error: SESION_VENCIDA, sesionVencida: true };
   try {
     await confirmarSubida(s.cliente, archivoId);
@@ -89,6 +94,7 @@ export async function confirmarArchivoExterna(archivoId: string): Promise<Hecho>
 export async function abrirArchivoExterna(archivoId: string): Promise<Hecho<{ url: string }>> {
   if (!UUID.test(archivoId)) return { ok: false, error: NO_SE_PUDO };
   const s = await capturaVigente();
+  if (s === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!s) return { ok: false, error: SESION_VENCIDA, sesionVencida: true };
   try {
     const { url } = await urlDeLectura(s.cliente, archivoId, { segundos: 60 });
@@ -103,6 +109,7 @@ export async function archivosDeSolicitudAccion(
 ): Promise<Hecho<ArchivoDeSolicitud[]>> {
   if (!UUID.test(solicitudId)) return { ok: false, error: NO_SE_PUDO };
   const s = await capturaVigente();
+  if (s === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!s) return { ok: false, error: SESION_VENCIDA, sesionVencida: true };
   try {
     return { ok: true, valor: await leerArchivosDeSolicitud(s.cliente, solicitudId) };
@@ -117,7 +124,7 @@ export async function archivosDeSolicitudAccion(
  */
 export async function buscarOperacionExterna(texto: string): Promise<OpcionCie[] | null> {
   const s = await capturaVigente();
-  if (!s) return null;
+  if (!s || s === SIN_COMPROBAR) return null;
   return buscarProcedimientosQuirofano(s.cliente, String(texto ?? "")).catch(() => null);
 }
 
@@ -126,6 +133,7 @@ export async function guardarVigenciasExterna(
   version: number | null,
 ): Promise<Hecho> {
   const s = await capturaConNombre();
+  if (s === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!s) return { ok: false, error: SESION_VENCIDA, sesionVencida: true };
   const r = await casos.guardarVigencias(s.cliente, v, version);
   if (r.ok) refresh();
@@ -143,6 +151,7 @@ export async function retirarSolicitudExterna(
   version: number | null = null,
 ): Promise<Hecho> {
   const s = await capturaConNombre();
+  if (s === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!s) return { ok: false, error: SESION_VENCIDA, sesionVencida: true };
   const r = await casos.retirarSolicitud(s.cliente, cirugiaId, motivo, version);
   if (r.ok) refresh();
@@ -156,6 +165,7 @@ export async function renovarEstudioExterna(
   fecha: string,
 ): Promise<Hecho> {
   const s = await capturaConNombre();
+  if (s === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!s) return { ok: false, error: SESION_VENCIDA, sesionVencida: true };
   const r = await casos.renovarEstudio(s.cliente, cirugiaId, punto, fecha);
   if (r.ok) refresh();

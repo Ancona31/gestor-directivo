@@ -1,6 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 import {
   agregarLaboratorio,
   anularLaboratorioPersonalizado,
@@ -17,7 +18,11 @@ import {
   leerSugerenciasLaboratorio,
   leerUltimoPase,
 } from "@/lib/datos/censo";
-import { capturaConNombre, capturaVigente } from "@/lib/datos/censo/exigir-captura";
+import {
+  capturaConNombre,
+  capturaVigente,
+  type ClienteDeCaptura,
+} from "@/lib/datos/censo/exigir-captura";
 import { cerrarEstudioDeImagen } from "@/lib/datos/censo/estudios-de-imagen";
 import type { HistoricoCrudo } from "@/lib/dominio/historico-labs";
 import type {
@@ -50,7 +55,7 @@ import { diagnosticarAdjunto, type PasoAdjunto } from "./errores-adjuntos";
 
 const SESION_VENCIDA = "Tu sesión terminó. Vuelve a entrar para seguir.";
 
-type Cliente = NonNullable<Awaited<ReturnType<typeof capturaVigente>>>["cliente"];
+type Cliente = ClienteDeCaptura;
 
 /**
  * Mensaje claro de la base; "cuota" marca el límite de adjuntos del internamiento. Lo que no es
@@ -76,6 +81,7 @@ async function conSesion<T>(
   // Leer no pide nombre; lo que escribe (refresca o sube) sí (0252).
   const escribe = refrescar || paso !== "lectura";
   const s = escribe ? await capturaConNombre() : await capturaVigente();
+  if (s === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!s) return { ok: false, error: SESION_VENCIDA, sesionVencida: true };
   try {
     const valor = await hacer(s.cliente);
@@ -143,6 +149,7 @@ export async function capturarBateriaAccion(
 > {
   const ref = `(ref.: laboratorios · ${String(clave).slice(0, 8)})`;
   const s = await capturaConNombre();
+  if (s === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!s) return { ok: false, error: SESION_VENCIDA, sesionVencida: true };
   try {
     const x = await capturarBateria(s.cliente, estanciaId, entrada, clave, pendienteId);
@@ -337,17 +344,19 @@ export async function confirmarAdjuntoAccion(
 // ── Estudio de imagen con fotos (1129) ─────────────────────────────────────────
 /**
  * Cierra el estudio de imagen (rx_lesion o rx_control) con sus fotos ya confirmadas: el embudo
- * de ingreso lo llama tras subirlas. La base comprueba que haya al menos una con vista.
+ * de ingreso lo llama tras subirlas. La base comprueba que haya al menos una con vista. Con
+ * `refrescar: false`, quien llama pide después los datos frescos («Completar ingreso», al salir).
  */
 export async function cerrarEstudioConFotosAccion(
   pendienteId: string,
+  refrescar = true,
 ): Promise<Resultado<{ estado: string; nota: string | null }>> {
   return conSesion(
     async (c) => {
       const r = await cerrarEstudioDeImagen(c, pendienteId, "fotos");
       return { estado: r.estado, nota: r.nota };
     },
-    true,
+    refrescar !== false,
     "confirmacion",
   );
 }

@@ -318,9 +318,9 @@ describe("textos del renglón", () => {
     expect(textoPedido({ ...m, estado: "resuelto" })).toBe("Elegir material de osteosíntesis");
   });
 
-  it("dos tiempos en el mismo renglón: falta la solicitud o ya se pidió y falta recabar", () => {
+  it("dos tiempos en el mismo renglón: falta pedir o ya se pidió y falta recabar", () => {
     const rx = pedido({ tipo: "rx_torax" });
-    expect(tiempoDelPedido(rx, MERIDA)).toEqual({ paso: "pedir", texto: "Falta la solicitud" });
+    expect(tiempoDelPedido(rx, MERIDA)).toEqual({ paso: "pedir", texto: "Falta pedir" });
     const pedida = pedido({
       tipo: "rx_torax",
       solicitud: {
