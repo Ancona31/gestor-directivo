@@ -13,6 +13,8 @@ import {
   type Requisito,
 } from "@/lib/dominio/quirofano/mesa/configuracion";
 import type { ProtocoloMesa, RefCirugia } from "@/lib/dominio/quirofano/mesa/tipos";
+import { noSabemosSi } from "@/lib/dominio/quirofano/mesa/textos";
+import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { palomearRequisitosAccion } from "@/lib/servidor/quirofano/mesa/configuracion";
 import "./requisitos.css";
 
@@ -82,12 +84,16 @@ export function RequisitosCirugia({
 
   function palomear(cambio: Cambio) {
     const antes = p;
-    setP(protocoloTras(p, cambio));
+    const pintado = protocoloTras(p, cambio);
+    setP(pintado);
     setError(null);
     iniciar(async () => {
-      const r = await palomearRequisitosAccion({ ref: cirugia, datos: cambio });
+      const r = await palomearRequisitosAccion({ ref: cirugia, datos: cambio }).catch(
+        siFallaLaAccion(() => ({ ok: false as const, mensaje: noSabemosSi() })),
+      );
       if (!r.ok) {
-        setP(antes);
+        // Si mientras tanto se leyó la mesa, lo que se leyó manda.
+        setP((x) => (x === pintado ? antes : x));
         setError(r.mensaje);
         return;
       }

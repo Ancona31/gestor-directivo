@@ -43,6 +43,7 @@ import {
 import { useCompartir, VistaCompartir } from "./Compartir";
 import { ImprimirHojaCodigos, type DatosHoja, type TiraCodigo } from "./HojaCodigos";
 import { AvisoFugaz, Encabezado, IconoGrande } from "./PiezasEnvio";
+import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 
 /**
  * «Agregar personas» con envío de códigos (maqueta acceso-telegram.html, secciones 1A, 1B, 3, 6A y
@@ -127,23 +128,25 @@ function useEnvios(visible: boolean) {
       if (document.visibilityState !== "visible") return;
       veces += 1;
       if (veces > SONDEO_VECES) return window.clearInterval(t);
-      void actualizarEnviosPendientes().then((r) => {
-        if (!vivo || !r.estados.length) return;
-        const ahora = new Date().toISOString();
-        setResultado((res) =>
-          res
-            ? {
-                ...res,
-                entregas: res.entregas.map((e) => {
-                  const nuevo = r.estados.find((x) => x.personaId === e.personaId);
-                  return nuevo && e.estado === "pendiente"
-                    ? { ...e, estado: nuevo.estado, en: ahora }
-                    : e;
-                }),
-              }
-            : res,
-        );
-      });
+      void actualizarEnviosPendientes()
+        .catch(siFallaLaAccion(() => ({ estados: [] })))
+        .then((r) => {
+          if (!vivo || !r.estados.length) return;
+          const ahora = new Date().toISOString();
+          setResultado((res) =>
+            res
+              ? {
+                  ...res,
+                  entregas: res.entregas.map((e) => {
+                    const nuevo = r.estados.find((x) => x.personaId === e.personaId);
+                    return nuevo && e.estado === "pendiente"
+                      ? { ...e, estado: nuevo.estado, en: ahora }
+                      : e;
+                  }),
+                }
+              : res,
+          );
+        });
     }, SONDEO_MS);
     return () => {
       vivo = false;
@@ -183,7 +186,9 @@ function useEnvios(visible: boolean) {
     });
     const conSello = personas.filter((p) => p.sello);
     if (!conSello.length) return;
-    const mensajes = await mensajesParaCompartir(conSello.map((p) => p.sello!));
+    const mensajes = await mensajesParaCompartir(conSello.map((p) => p.sello!)).catch(
+      siFallaLaAccion(() => []),
+    );
     setResultado((res) => {
       if (!res) return res;
       const copia = new Map(res.datos);
@@ -204,8 +209,14 @@ function useEnvios(visible: boolean) {
     if (!sellos.length) return;
     setReintentando(true);
     setAviso("Enviando de nuevo…");
-    const r = await reintentarPorTelegram(sellos);
+    const r = await reintentarPorTelegram(sellos).catch(siFallaLaAccion(() => null));
     setReintentando(false);
+    if (!r) {
+      setAviso(null);
+      return setError(
+        "No sabemos si se enviaron: no llegó la respuesta. Revisa cómo quedó cada envío antes de repetir.",
+      );
+    }
     const ahora = new Date().toISOString();
     setResultado((res) =>
       res

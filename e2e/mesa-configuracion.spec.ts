@@ -200,6 +200,75 @@ test.describe("escritorio 1280", () => {
       .toBe("3");
   });
 
+  test("lo que llega en vivo no borra el horario a medias ni regresa lo recién cambiado", async ({
+    page,
+  }) => {
+    const e = await sembrar();
+    await entrar(page, e.j, RUTA_SALAS);
+    /** Otra sesión toca algo del quirófano: esta pantalla se vuelve a pedir sola. */
+    const otraSesion = () =>
+      psql(`update public.servicios_hospital set nombre = nombre
+              where unidad_id = '${e.unidadId}' and abreviatura = 'URO'`);
+    // Lo que pide el en vivo llega por partes, como de verdad, pero la parte de las salas (ya leída en
+    // el servidor) se retiene hasta que la prueba la suelta.
+    await page.evaluate((salaId) => {
+      const w = window as unknown as { retenidas: number; soltar: () => void };
+      const original = window.fetch;
+      let suelta: Promise<void>;
+      const retener = () => {
+        w.retenidas = 0;
+        suelta = new Promise<void>((r) => (w.soltar = () => (r(), retener())));
+      };
+      retener();
+      window.fetch = async (...a) => {
+        const r = await original(...a);
+        if (!new Headers(a[1]?.headers).has("rsc") || a[1]?.method === "POST" || !r.body) return r;
+        const texto = await r.text();
+        const corte = texto.lastIndexOf("\n", texto.indexOf(salaId)) + 1;
+        if (!texto.includes(salaId)) return new Response(texto, r);
+        const espera = suelta;
+        const datos = new TextEncoder();
+        const cuerpo = new ReadableStream({
+          async start(c) {
+            c.enqueue(datos.encode(texto.slice(0, corte)));
+            w.retenidas++;
+            await espera;
+            c.enqueue(datos.encode(texto.slice(corte)));
+            c.close();
+          },
+        });
+        const nueva = new Response(cuerpo, { status: r.status, headers: r.headers });
+        Object.defineProperty(nueva, "url", { value: r.url });
+        return nueva;
+      };
+    }, e.salaId);
+    const enCamino = () =>
+      page.waitForFunction(() => (window as unknown as { retenidas: number }).retenidas > 0);
+    const soltar = () => page.evaluate(() => (window as unknown as { soltar(): void }).soltar());
+
+    // 1. Un horario a medias: llega lo de otra sesión, con el mismo horario, y sigue ahí.
+    const fin = page.getByRole("combobox", { name: "Vespertino: fin aprovechable", exact: true });
+    await fin.selectOption("19:30");
+    await fin.blur();
+    otraSesion();
+    await enCamino();
+    await soltar();
+    await page.waitForTimeout(1_500);
+    await expect(fin).toHaveValue("19:30");
+    await page.getByRole("button", { name: "Descartar" }).click();
+
+    // 2. Una página leída antes de cerrar un turno y que llega después: el turno sigue cerrado.
+    otraSesion();
+    await enCamino();
+    const sala = page.getByRole("article", { name: "Sala 1" });
+    const cerrado = sala.getByRole("button", { name: /^lunes nocturno: cerrado/ });
+    await sala.getByRole("button", { name: /^lunes nocturno: abierto/ }).click();
+    await expect(cerrado).toBeVisible();
+    await soltar();
+    await page.waitForTimeout(1_500);
+    await expect(cerrado).toBeVisible();
+  });
+
   test("iconos y servicios de apoyo", async ({ page }) => {
     const e = await sembrar();
     await entrar(page, e.j);

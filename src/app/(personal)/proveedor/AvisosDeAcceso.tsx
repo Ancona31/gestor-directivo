@@ -5,6 +5,7 @@ import { Aviso, Boton } from "@/componentes/ui";
 import { hace } from "@/lib/acceso/colegiada";
 import type { AvisoProveedor } from "@/lib/datos/proveedor";
 import { cerrarEquipoDelAvisoProveedor, marcarAvisoProveedor } from "@/lib/servidor/proveedores";
+import { guardarAccion } from "@/lib/navegacion/acciones";
 
 /** Los avisos de su acceso (0819): equipo nuevo y código de PIN dado. Son de Acceso, sin cambios. */
 export function AvisosDeAcceso({ avisos }: { avisos: AvisoProveedor[] }) {
@@ -27,10 +28,18 @@ export function AvisosDeAcceso({ avisos }: { avisos: AvisoProveedor[] }) {
               tamano="compacto"
               disabled={ocupado}
               onClick={() =>
-                iniciar(async () => {
-                  const r = await marcarAvisoProveedor(a.id);
-                  if (!r.ok) setError(r.error);
-                })
+                guardarAccion(
+                  iniciar,
+                  {
+                    nombre: "Marcar el aviso",
+                    accion: marcarAvisoProveedor,
+                    args: () => [a.id],
+                    repetible: false,
+                  },
+                  (r) => {
+                    if (!r.ok) setError(r.error);
+                  },
+                )
               }
             >
               Fui yo
@@ -41,12 +50,20 @@ export function AvisosDeAcceso({ avisos }: { avisos: AvisoProveedor[] }) {
                 tamano="compacto"
                 disabled={ocupado}
                 onClick={() =>
-                  iniciar(async () => {
-                    const r = await cerrarEquipoDelAvisoProveedor(a.id, a.sesionId!);
-                    if (r.ok)
-                      setHecho("Cerramos ese equipo. Cambia tu PIN por si alguien lo conoce.");
-                    else setError(r.error);
-                  })
+                  guardarAccion(
+                    iniciar,
+                    {
+                      nombre: "Cerrar ese equipo",
+                      accion: cerrarEquipoDelAvisoProveedor,
+                      args: () => [a.id, a.sesionId!],
+                      repetible: false,
+                    },
+                    (r) => {
+                      if (r.ok)
+                        setHecho("Cerramos ese equipo. Cambia tu PIN por si alguien lo conoce.");
+                      else setError(r.error);
+                    },
+                  )
                 }
               >
                 Cerrar ese equipo

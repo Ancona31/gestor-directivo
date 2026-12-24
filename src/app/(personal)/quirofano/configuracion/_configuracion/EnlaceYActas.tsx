@@ -13,6 +13,8 @@ import {
   textoSemana,
   type EstadoEnlace,
 } from "@/lib/dominio/quirofano/acta-colegiada";
+import { noSabemosSi } from "@/lib/dominio/quirofano/mesa/textos";
+import { crearClaves } from "@/componentes/quirofano/mesa/claves";
 import { TITULO_RECORTE, modoDeRecorteQuirofano } from "@/lib/dominio/quirofano/recorte-fotos";
 import { comprimirFoto } from "@/lib/archivos/comprimir";
 import { subirConProgreso } from "@/app/(personal)/_piso/subida";
@@ -26,7 +28,7 @@ import {
   quitarFotoActaAccion,
   verFotoActaAccion,
 } from "@/lib/servidor/quirofano/acta-colegiada";
-import { fallaDeAccion } from "@/lib/navegacion/acciones";
+import { fallaDeAccion, siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { useAviso } from "./estado";
 import { Pie, Titulo } from "./Piezas";
 import "./personas.css";
@@ -278,6 +280,7 @@ function TarjetaActa({
   alCambiar: () => Promise<void>;
 }) {
   const [ocupado, setOcupado] = useState(false);
+  const [claves] = useState(crearClaves);
   // Avance de la subida de la foto o el PDF (0–1), o null si no se está subiendo.
   const [progreso, setProgreso] = useState<number | null>(null);
   // Foto recién elegida, en el paso de recorte: lo que se sube es solo el acta, enderezada.
@@ -375,13 +378,15 @@ function TarjetaActa({
             cargando={ocupado}
             onClick={async () => {
               setOcupado(true);
-              const r = await generarAnexoAccion(a.cicloId, crypto.randomUUID()).catch(
-                fallaDeAccion,
-              );
+              const r = await claves
+                .enviar({ anexo: a.cicloId, hechos: a.anexos.length }, (clave) =>
+                  generarAnexoAccion(a.cicloId, clave),
+                )
+                .catch(siFallaLaAccion(() => ({ ok: false as const, error: noSabemosSi() })));
               setOcupado(false);
-              if (!r?.ok)
+              if (!r.ok)
                 return avisar({
-                  titulo: r?.error ?? "No se pudo. Vuelve a intentarlo.",
+                  titulo: r.error,
                   tono: "rojo",
                 });
               avisar({ titulo: `Anexo núm. ${r.numero} listo para imprimir.` });

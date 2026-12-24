@@ -24,7 +24,9 @@ import { nombreCorto } from "@/lib/acceso/nombres";
 import { passkeyDisponible, registrarPasskey } from "@/lib/acceso/passkey-cliente";
 import { RUTA_DESBLOQUEAR, RUTA_ENTRADA } from "@/lib/acceso/rutas-acceso";
 import type { AvisoColegiada, Equipo } from "@/lib/datos/colegiada-acceso";
+import { noSabemosSi } from "@/lib/dominio/quirofano/mesa/textos";
 import { iniciales } from "@/lib/dominio/plantilla";
+import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { bloquearAhora, cerrarMiDispositivo, definirPin } from "@/lib/servidor/acceso-personal";
 import { cerrarEquipoDelAviso, marcarAvisoColegiada } from "@/lib/servidor/colegiada";
 import { cerrarTodosMisAccesos } from "@/lib/servidor/mi-acceso";
@@ -111,7 +113,10 @@ export function VistaColegiada({
               disabled={ocupado}
               onClick={() =>
                 iniciar(async () => {
-                  const r = await marcarAvisoColegiada(a.id);
+                  setError(null);
+                  const r = await marcarAvisoColegiada(a.id).catch(
+                    siFallaLaAccion(() => ({ ok: false as const, error: noSabemosSi() })),
+                  );
                   if (!r.ok) setError(r.error);
                 })
               }
@@ -125,7 +130,13 @@ export function VistaColegiada({
                 disabled={ocupado}
                 onClick={() =>
                   iniciar(async () => {
-                    const r = await cerrarEquipoDelAviso(a.id, a.sesionId!);
+                    setError(null);
+                    const r = await cerrarEquipoDelAviso(a.id, a.sesionId!).catch(
+                      siFallaLaAccion(() => ({
+                        ok: false as const,
+                        error: noSabemosSi("se cerró ese equipo"),
+                      })),
+                    );
                     if (r.ok)
                       setHecho("Cerramos ese equipo. Cambia tu PIN por si alguien lo conoce.");
                     else setError(r.error);
@@ -255,7 +266,7 @@ export function VistaColegiada({
                         const e = await registrarPasskey(
                           opcionesRegistroDispositivo,
                           verificarRegistroDispositivo,
-                        );
+                        ).catch(siFallaLaAccion(() => noSabemosSi("se activó")));
                         if (e) return setError(e);
                         setConHuella(true);
                         setHecho("Listo. La próxima vez abre con tu huella o cara.");
@@ -307,7 +318,11 @@ export function VistaColegiada({
               accion
               onClick={() =>
                 iniciar(async () => {
-                  await bloquearAhora();
+                  setError(null);
+                  const listo = await bloquearAhora()
+                    .then(() => true)
+                    .catch(siFallaLaAccion(() => false));
+                  if (!listo) return setError(noSabemosSi("se bloqueó"));
                   window.location.replace(RUTA_DESBLOQUEAR);
                 })
               }
@@ -326,7 +341,12 @@ export function VistaColegiada({
         <div className="pb-4">
           <FlujoCrearPin
             alGuardar={async (pin) => {
-              const r = await definirPin(pin);
+              const r = await definirPin(pin).catch(
+                siFallaLaAccion(() => ({
+                  ok: false as const,
+                  error: noSabemosSi("se cambió tu PIN"),
+                })),
+              );
               if (!r.ok) return r.error;
               setCambiarPin(false);
               setHecho("PIN cambiado.");
@@ -349,7 +369,13 @@ export function VistaColegiada({
             alElegir: () => {
               setCerrarTodo(false);
               iniciar(async () => {
-                const r = await cerrarTodosMisAccesos();
+                setError(null);
+                const r = await cerrarTodosMisAccesos().catch(
+                  siFallaLaAccion(() => ({
+                    ok: false as const,
+                    error: noSabemosSi("se cerraron tus accesos"),
+                  })),
+                );
                 if (!r.ok) return setError(r.error);
                 window.location.replace(RUTA_ENTRADA);
               });
@@ -373,7 +399,9 @@ export function VistaColegiada({
               setCerrar(null);
               if (!d) return;
               iniciar(async () => {
-                const r = await cerrarMiDispositivo(d.id);
+                setError(null);
+                const r = await cerrarMiDispositivo(d.id).catch(siFallaLaAccion(() => null));
+                if (!r) return setError(noSabemosSi("se cerró ese equipo"));
                 if (r.ok) {
                   setHecho("Equipo cerrado.");
                   router.refresh();

@@ -10,6 +10,8 @@ import {
   type CambioFestivoPantalla,
   type RenglonFestivo,
 } from "@/lib/dominio/quirofano/pantalla-configuracion";
+import { SIN_SABER_SI_SE_GUARDO } from "@/lib/dominio/quirofano/sin-respuesta";
+import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { RUTA_QUIROFANO_CONFIGURACION } from "@/lib/navegacion/bloques";
 import {
   agregarFestivo,
@@ -19,6 +21,8 @@ import {
 import { useEnVivoQuirofano } from "./en-vivo";
 import { useAviso } from "./estado";
 import { Pie, Segmentos, Titulo } from "./Piezas";
+
+const sinRespuesta = () => ({ ok: false as const, error: SIN_SABER_SI_SE_GUARDO });
 
 /**
  * Configuración › Festivos (maqueta quirofano-dia-y-hojas.html, pantalla «Festivos»): los del
@@ -51,12 +55,13 @@ export function FestivosHospital({
     setTocado(r.clave);
     iniciar(async () => {
       const a = r.accion;
-      const res =
+      const res = await (
         a.tipo === "quitar"
-          ? await quitarFestivo(a.fecha, a.version)
+          ? quitarFestivo(a.fecha, a.version)
           : a.tipo === "anular"
-            ? await anularCambioFestivo(a.id, a.version)
-            : await agregarFestivo(a.fecha, a.nombre);
+            ? anularCambioFestivo(a.id, a.version)
+            : agregarFestivo(a.fecha, a.nombre)
+      ).catch(siFallaLaAccion(sinRespuesta));
       setTocado(null);
       if (!res.ok) avisar({ titulo: res.error, tono: "rojo" });
       else
@@ -72,7 +77,7 @@ export function FestivosHospital({
     if (!n) return setError("Escribe el nombre del festivo.");
     setError(null);
     iniciar(async () => {
-      const r = await agregarFestivo(fecha, n);
+      const r = await agregarFestivo(fecha, n).catch(siFallaLaAccion(sinRespuesta));
       if (!r.ok) return setError(r.error);
       setNombre("");
       avisar({ titulo: "Festivo agregado", mensaje: `${mayuscula(fechaLarga(fecha))}: ${n}.` });

@@ -60,7 +60,10 @@ export function HojaPedirLugar({
   );
   const pedir = async (ref: (typeof mias)[number]["ref"]) => {
     const ok = await m.ejecutar(
-      () => pedirLugarAccion({ programacionId: o.programacionId, ref, clave: crypto.randomUUID() }),
+      () =>
+        m.claves.enviar({ pedir: o.programacionId, ref }, (clave) =>
+          pedirLugarAccion({ programacionId: o.programacionId, ref, clave }),
+        ),
       { exito: `Se lo pediste a ${otro?.nombre ?? "su servicio"}` },
     );
     if (ok) alCerrar();

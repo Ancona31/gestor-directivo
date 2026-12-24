@@ -15,6 +15,7 @@ import {
 } from "@/componentes/ui";
 import { trazoQr } from "@/lib/acceso/qr";
 import { cambiarEnlace, recibirSolicitudes } from "./acciones-registro";
+import { guardarAccion } from "@/lib/navegacion/acciones";
 
 /**
  * «Invitar con un enlace» de Jefatura › Accesos (maqueta acceso-registro.html, pantalla 1): el QR y
@@ -84,17 +85,25 @@ export function InvitarConEnlace({
 
   function alternar(valor: boolean) {
     setEncendido(valor);
-    iniciar(async () => {
-      const r = await recibirSolicitudes(valor);
-      if (!r.ok) {
-        setEncendido(!valor);
-        alError(r.error);
-        return;
-      }
-      alAviso(
-        valor ? "El enlace vuelve a recibir solicitudes." : "El enlace ya no recibe solicitudes.",
-      );
-    });
+    guardarAccion(
+      iniciar,
+      {
+        nombre: "Recibir solicitudes",
+        accion: recibirSolicitudes,
+        args: () => [valor],
+        repetible: false,
+      },
+      (r) => {
+        if (!r.ok) {
+          setEncendido(!valor);
+          alError(r.error);
+          return;
+        }
+        alAviso(
+          valor ? "El enlace vuelve a recibir solicitudes." : "El enlace ya no recibe solicitudes.",
+        );
+      },
+    );
   }
 
   return (
@@ -211,11 +220,19 @@ export function InvitarConEnlace({
             estilo: "destructiva",
             alElegir: () => {
               setCambiar(false);
-              iniciar(async () => {
-                const r = await cambiarEnlace();
-                if (!r.ok) return alError(r.error);
-                alAviso("Enlace cambiado. Compártelo de nuevo.");
-              });
+              guardarAccion(
+                iniciar,
+                {
+                  nombre: "Cambiar el enlace",
+                  accion: cambiarEnlace,
+                  args: () => [],
+                  repetible: false,
+                },
+                (r) => {
+                  if (!r.ok) return alError(r.error);
+                  alAviso("Enlace cambiado. Compártelo de nuevo.");
+                },
+              );
             },
           },
         ]}

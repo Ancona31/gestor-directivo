@@ -6,7 +6,7 @@ import { Alerta, Boton } from "@/componentes/ui";
 import { fechaHoraMerida } from "@/lib/dominio/fechas";
 import { RUTA_DESBLOQUEAR, rutaDeAcceso } from "@/lib/acceso/rutas-acceso";
 import { crearVigilante, esUsoReal, EVENTOS_DE_USO } from "@/lib/acceso/vigilante-inactividad";
-import { fallaDeAccion } from "@/lib/navegacion/acciones";
+import { guardarAccion } from "@/lib/navegacion/acciones";
 import {
   bloquearAhora,
   cerrarMiDispositivo,
@@ -127,7 +127,17 @@ export function VigiladorSesion() {
           estilo: "cancelar",
           alElegir: () => {
             setAtendidos((a) => [...a, aviso.id]);
-            void marcarAvisoLeido(aviso.id);
+            guardarAccion(
+              iniciar,
+              {
+                nombre: "Aviso leído",
+                accion: marcarAvisoLeido,
+                args: () => [aviso.id],
+                repetible: true,
+                sinValor: true,
+              },
+              () => undefined,
+            );
           },
         },
         {
@@ -135,7 +145,19 @@ export function VigiladorSesion() {
           estilo: "destructiva",
           alElegir: () => {
             setAtendidos((a) => [...a, aviso.id]);
-            if (aviso.sesionId) void cerrarMiDispositivo(aviso.sesionId, aviso.id);
+            const { id, sesionId } = aviso;
+            if (!sesionId) return;
+            guardarAccion(
+              iniciar,
+              {
+                nombre: "Cerrar ese dispositivo",
+                accion: cerrarMiDispositivo,
+                args: () => [sesionId, id],
+                repetible: true,
+                sinValor: true,
+              },
+              () => undefined,
+            );
           },
         },
       ]}
@@ -158,13 +180,19 @@ export function VigiladorSesion() {
         cargando={terminando}
         textoCargando="Terminando…"
         onClick={() =>
-          iniciar(async () => {
-            // Si no se pudo cerrar, se avisa y se queda aquí: irse haría creer que ya terminó.
-            const cerro = await bloquearAhora().then(() => true, fallaDeAccion);
-            if (!cerro) return;
+          // Sin respuesta, se avisa y se queda aquí: irse haría creer que ya terminó.
+          guardarAccion(
+            iniciar,
+            {
+              nombre: "Terminar",
+              accion: bloquearAhora,
+              args: () => [],
+              repetible: true,
+              sinValor: true,
+            },
             // Navegación completa: quien sigue no hereda nada de la pantalla ni del nombre elegido.
-            window.location.replace(RUTA_DESBLOQUEAR);
-          })
+            () => window.location.replace(RUTA_DESBLOQUEAR),
+          )
         }
       >
         Terminar

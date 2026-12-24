@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   alSoltarOcupacion,
+  avisarSoltado,
   campoAMedioEscribir,
   esMomentoSeguro,
   motivosNoSeguro,
@@ -14,6 +15,7 @@ const QUIETO: SenalesPantalla = {
   camposAMedioEscribir: 0,
   enviosEnCurso: 0,
   capturasEnCurso: 0,
+  arrastresEnCurso: 0,
 };
 
 describe("momento seguro para recargar sola", () => {
@@ -40,8 +42,19 @@ describe("momento seguro para recargar sola", () => {
         camposAMedioEscribir: 1,
         enviosEnCurso: 1,
         capturasEnCurso: 1,
+        arrastresEnCurso: 1,
       }),
-    ).toEqual(["dialogo", "texto", "envio", "captura"]);
+    ).toEqual(["dialogo", "texto", "envio", "captura", "arrastre"]);
+  });
+
+  it("una cirugía levantada: no, y al soltarla se avisa a quien esperaba", () => {
+    expect(motivosNoSeguro({ ...QUIETO, arrastresEnCurso: 1 })).toEqual(["arrastre"]);
+    let avisos = 0;
+    const dejar = alSoltarOcupacion(() => avisos++);
+    avisarSoltado();
+    dejar();
+    avisarSoltado();
+    expect(avisos).toBe(1);
   });
 });
 

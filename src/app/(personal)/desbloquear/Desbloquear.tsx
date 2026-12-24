@@ -5,8 +5,6 @@ import { useRouter } from "next/navigation";
 import { Avatar, Aviso, Boton, IconoRecuadro } from "@/componentes/ui";
 import { esPinAnterior, LARGO_PIN } from "@/lib/acceso/pin";
 import { RUTA_ENTRADA } from "@/lib/acceso/rutas-acceso";
-import { TEXTO_SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
-import { fallaDeAccion, siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { iniciales } from "@/lib/dominio/plantilla";
 import {
   buscarEnPiso,
@@ -27,6 +25,7 @@ import { CampoPin } from "../_acceso/CampoPin";
 import { FlujoCrearPin } from "../_acceso/FlujoCrearPin";
 import { usarPasskey } from "@/lib/acceso/passkey-cliente";
 import { SESION_SIN_HUELLA } from "@/lib/acceso/mensajes-passkey";
+import { noHuboRespuesta } from "@/lib/navegacion/acciones";
 
 type Modo = "passkey" | "pin" | "piso" | "sin_proteccion";
 type Olvido = null | "inicio" | "nuevo" | "listo";
@@ -74,9 +73,7 @@ export function Desbloquear({
   function conHuella() {
     setError(null);
     iniciar(async () => {
-      const e = await usarPasskey(opcionesDesbloqueo, verificarDesbloqueo).catch(
-        siFallaLaAccion(() => TEXTO_SIN_COMPROBAR),
-      );
+      const e = await usarPasskey(opcionesDesbloqueo, verificarDesbloqueo);
       if (e === SESION_SIN_HUELLA) {
         // La pantalla era de una sesión ya cerrada: se vuelve a cargar completa con la de ahora
         // (su PIN, proteger el teléfono o, si no está bloqueada, a donde iba). Carga completa y
@@ -95,13 +92,10 @@ export function Desbloquear({
     setError(null);
     iniciar(async () => {
       try {
-        // Si no hubo respuesta (o no se pudo comprobar el acceso), se avisa y se queda aquí.
-        const r: RespuestaPin | null = await (
+        const r: RespuestaPin =
           modo === "piso" && persona
-            ? desbloquearPiso(persona.ref, valor)
-            : desbloquearConPin(valor)
-        ).catch(fallaDeAccion);
-        if (!r) return setPin("");
+            ? await desbloquearPiso(persona.ref, valor).catch(noHuboRespuesta)
+            : await desbloquearConPin(valor).catch(noHuboRespuesta);
         if (r.resultado === "ok") return seguir();
         setPin("");
         setError(r.mensaje);
@@ -114,9 +108,7 @@ export function Desbloquear({
   function confirmarOlvido() {
     setError(null);
     iniciar(async () => {
-      const e = await usarPasskey(opcionesOlvido, verificarOlvido).catch(
-        siFallaLaAccion(() => TEXTO_SIN_COMPROBAR),
-      );
+      const e = await usarPasskey(opcionesOlvido, verificarOlvido);
       if (e) setError(e);
       else setOlvido("nuevo");
     });
@@ -166,7 +158,7 @@ export function Desbloquear({
         </div>
         <FlujoCrearPin
           alGuardar={async (v) => {
-            const r = await olvideConPasskey(v);
+            const r = await olvideConPasskey(v).catch(noHuboRespuesta);
             if (!r.ok) return r.error;
             setOlvido("listo");
             return null;

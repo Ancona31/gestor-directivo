@@ -7,6 +7,7 @@ import { desbloquearPin, marcarAvisoJefe, type Resultado } from "../acciones";
 import type { AvisoAcceso, PinBloqueado } from "../datos";
 import { CLASE_MINI_BOTON, Mosaico, Renglon } from "./piezas-tablero";
 import { useCambios } from "./useCambios";
+import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 
 const ICONOS: Record<string, { icono: NombreIcono; color: ColorSistema }> = {
   dispositivo_nuevo: { icono: "telefono", color: "gris" },
@@ -76,7 +77,7 @@ export function AvisosAcceso({
                     aria-label={`Revisar: ${a.titulo}`}
                     onClick={() => {
                       const href = a.accion?.tipo === "revisar" ? a.accion.href : "/jefatura";
-                      void marcarAvisoJefe(a.id);
+                      void marcarAvisoJefe(a.id).catch(fallaDeAccionCallada);
                       navegarConTransicion(() => router.push(href), "avanzar", href);
                     }}
                   >

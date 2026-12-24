@@ -5,6 +5,7 @@
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { leerVersionQuirofano } from "@/lib/datos/quirofano/en-vivo";
+import { lunesDe, sumarDias } from "@/lib/dominio/quirofano/dia";
 import {
   semanaDe,
   type LecturaOficial,
@@ -128,7 +129,7 @@ export async function leerPapelOficial(
   return { ok: true, avisos: [], papel: data as unknown as PapelOficial };
 }
 
-/** Lo de la pantalla: la lectura y la huella en vivo de esos días (si algo cambió entre las dos, el aviso en vivo lo trae). */
+/** Lo de la pantalla: la lectura y la huella en vivo de un rango que cubre esos días. */
 export interface CargaOficial {
   lectura: LecturaOficial;
   huella: string | null;
@@ -139,9 +140,22 @@ export async function cargarOficial(
   cliente: ClienteSupabase,
   d: { dia?: string | null; semana?: string | null },
 ): Promise<CargaOficial | null> {
-  const lectura = await leerOficial(cliente, d);
-  const desde = lectura?.dias[0]?.fecha;
-  const hasta = lectura?.dias.at(-1)?.fecha;
-  if (!lectura || !desde || !hasta) return null;
-  return { lectura, huella: await leerVersionQuirofano(cliente, desde, hasta), desde, hasta };
+  // La huella va ANTES que los datos (como en `carga.ts`): si algo cambia entre las dos, la pantalla
+  // queda con la huella vieja y el aviso en vivo trae el cambio. Al revés, lo viejo pasaría por nuevo.
+  // Los días exactos los dice la lectura (el paquete puede salirse de la semana): se vigila una semana
+  // de más a cada lado y, si aun así no caben (puente largo), se lee otra vez con el rango completo.
+  const pedido = esFecha(d.dia) ? d.dia : esFecha(d.semana) ? d.semana : null;
+  const lunes = lunesDe(pedido ?? new Date().toISOString().slice(0, 10));
+  let desde = sumarDias(lunes, -7);
+  let hasta = sumarDias(lunes, 13);
+  for (let ultima = false; ; ultima = true) {
+    const huella = await leerVersionQuirofano(cliente, desde, hasta);
+    const lectura = await leerOficial(cliente, d);
+    const primero = lectura?.dias[0]?.fecha;
+    const ultimo = lectura?.dias.at(-1)?.fecha;
+    if (!lectura || !primero || !ultimo) return null;
+    if (ultima || (primero >= desde && ultimo <= hasta)) return { lectura, huella, desde, hasta };
+    desde = primero < desde ? primero : desde;
+    hasta = ultimo > hasta ? ultimo : hasta;
+  }
 }

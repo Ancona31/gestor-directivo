@@ -389,16 +389,18 @@ export async function marcarAltaDemorada(
   return cambiarEstado(cliente, estanciaId, "alta_demorada", { motivo: causa, version });
 }
 
+/** `version`: la del paciente que vio quien toca; si otra persona lo cambió, no se pisa (1297). */
 export async function marcarGrave(
   cliente: ClienteSupabase,
   estanciaId: string,
   grave: boolean,
   motivo?: string,
+  version?: number,
 ): Promise<Estancia> {
   return llamar(
     cliente,
     "fn_marcar_grave",
-    sinVacios({ p_estancia: estanciaId, p_grave: grave, p_motivo: motivo }),
+    sinVacios({ p_estancia: estanciaId, p_grave: grave, p_motivo: motivo, p_version: version }),
   );
 }
 

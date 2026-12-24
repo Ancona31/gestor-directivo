@@ -3,6 +3,8 @@
 import { useState, useTransition } from "react";
 import { Aviso, Boton, IconoRecuadro } from "@/componentes/ui";
 import { nombreCorto } from "@/lib/acceso/nombres";
+import { noSabemosSi } from "@/lib/dominio/quirofano/mesa/textos";
+import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { estrenarColegiada } from "@/lib/servidor/colegiada";
 
 /**
@@ -39,7 +41,10 @@ export function Estrenar({ nombre }: { nombre: string }) {
         cargando={ocupado}
         onClick={() =>
           iniciar(async () => {
-            const r = await estrenarColegiada();
+            setError(null);
+            const r = await estrenarColegiada().catch(
+              siFallaLaAccion(() => ({ ok: false as const, error: noSabemosSi("se estrenó") })),
+            );
             if (!r.ok) setError(r.error);
           })
         }

@@ -22,6 +22,7 @@
  */
 import { useEffect, useRef, useState, type RefObject } from "react";
 import type { ColaAcomodable } from "@/lib/dominio/quirofano/mi-servicio/cola";
+import { avisarSoltado } from "@/lib/navegacion/momento-seguro";
 import { avanceDeOrilla } from "./orilla";
 
 /** Qué se arrastra: una cirugía de la cola (ref) o un chip ya programado. */
@@ -383,6 +384,8 @@ export function useArrastreMs(op: OpcionesArrastreMs): ArrastreMs {
       if (fueActivo) {
         setActivo(null);
         ref.current.alTerminar();
+        // Lo que esperaba a que se soltara (datos de otros, versión nueva) se hace ya.
+        avisarSoltado();
       }
     };
 

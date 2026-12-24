@@ -168,3 +168,282 @@ describe("acciones de servidor sin errores mudos", () => {
     ]);
   });
 });
+
+// ── Ninguna llamada sin captura ───────────────────────────────────────────────
+
+/**
+ * Guarda de «guardado sin dudas»: si se pierde la respuesta de una acción, su promesa se rechaza. Sin
+ * captura, eso tumba la pantalla (o se pierde en silencio) sin que se sepa si se guardó. Toda llamada
+ * desde el cliente tiene que estar capturada:
+ *   - dentro de `guardarAccion`, `enviarAccion` y los demás de CAPTURAN (la acción se pasa o se llama
+ *     ahí dentro), o de una función del mismo archivo que captura lo que recibe;
+ *   - con `.catch(…)` o `.then(…, …)`; o
+ *   - en un `try` con `catch`.
+ * Pasar la acción por valor cuenta como llamarla: a una variable, se sigue la variable; a un
+ * componente, tiene que ser uno de RECEPTORES, que captura por su cuenta.
+ */
+const CAPTURAN = new Set([
+  "guardarAccion",
+  "enviarAccion",
+  "desenlaceDe",
+  "llamarAccion",
+  "formularioEnPie",
+  // src/lib/acceso/passkey-cliente.ts
+  "usarPasskey",
+  "registrarPasskey",
+  "autenticarCon",
+  // En vivo: sin canal, sondea.
+  "transporteSupabase",
+]);
+/** «Componente.propiedad» que captura la acción que recibe. */
+const RECEPTORES = new Set([
+  "BuscarNombre.buscar",
+  "BuscadorCie.buscar",
+  // Lo pasa a BuscadorCie.
+  "BuscadorProcedimiento.buscar",
+]);
+
+/**
+ * Lo que sigue sin captura, por archivo: Quirófano (con la colegiada) y Material, que los llevan otros.
+ * SOLO PUEDE BAJAR: al arreglar un archivo, baja su número o quítalo; nunca se agrega ni se
+ * sube para que pase la prueba.
+ */
+const PENDIENTES_DE_CAPTURA: Record<string, number> = {
+  "src/app/(personal)/_material/MaterialDe.tsx": 2,
+  "src/app/(personal)/_material/PanelConVale.tsx": 1,
+  "src/app/(personal)/_material/fuentes.ts": 8,
+  "src/app/(personal)/colegiada/AgregarPersonas.tsx": 1,
+  "src/app/(personal)/configuracion/material/proveedores/AltaContrato.tsx": 2,
+  "src/app/(personal)/configuracion/material/proveedores/SubirExcel.tsx": 6,
+  "src/app/(personal)/quirofano/_externa/MisSolicitudes.tsx": 3,
+  "src/app/(personal)/quirofano/_externa/Vigencias.tsx": 1,
+  "src/app/(personal)/quirofano/_mi-servicio/enVivo.ts": 1,
+  "src/app/(personal)/quirofano/_solicitudes/Concentrado.tsx": 3,
+  "src/app/(personal)/quirofano/cierre/_cierre/FormularioCierre.tsx": 1,
+  "src/app/(personal)/quirofano/configuracion/_configuracion/CicloColegiada.tsx": 4,
+  "src/app/(personal)/quirofano/configuracion/_configuracion/EnlaceYActas.tsx": 1,
+  "src/app/(personal)/quirofano/configuracion/_configuracion/ServiciosHospital.tsx": 7,
+  "src/app/(personal)/quirofano/configuracion/_configuracion/en-vivo.ts": 1,
+  "src/componentes/quirofano/BuscadorProcedimiento.tsx": 1,
+  "src/componentes/quirofano/EncabezadoCiclo.tsx": 5,
+  "src/componentes/quirofano/mesa/FichaCirugia.tsx": 10,
+  "src/componentes/quirofano/mesa/HojaCola.tsx": 2,
+  "src/componentes/quirofano/mesa/HojaPedirLugar.tsx": 1,
+  "src/componentes/quirofano/mesa/Mesa.tsx": 3,
+  "src/componentes/quirofano/mesa/PanelBandeja.tsx": 3,
+  "src/componentes/quirofano/mesa/telefono/MesaTelefono.tsx": 1,
+  "src/componentes/quirofano/mi-servicio/prestamos/FichaPrestado.tsx": 1,
+  "src/componentes/quirofano/mi-servicio/prestamos/HojaPrestar.tsx": 1,
+  "src/componentes/quirofano/mi-servicio/telefono/MiServicioTelefono.tsx": 8,
+  "src/componentes/quirofano/mi-servicio/telefono/useDatosMs.ts": 1,
+  "src/componentes/quirofano/pendientes/EmbudoPendiente.tsx": 1,
+};
+
+/** Archivos que corren en el navegador: los "use client" y lo que importan. */
+function archivosDeCliente(): string[] {
+  const todos = archivos(SRC);
+  const vistos = new Set<string>();
+  const cola = todos.filter((r) => directivaDe(r) === "use client");
+  while (cola.length) {
+    const r = cola.pop()!;
+    if (vistos.has(r) || directivaDe(r) === "use server") continue;
+    vistos.add(r);
+    const fuente = ts.createSourceFile(r, readFileSync(r, "utf8"), ts.ScriptTarget.Latest, false);
+    for (const s of fuente.statements) {
+      const deTipos = ts.isImportDeclaration(s)
+        ? s.importClause?.isTypeOnly
+        : ts.isExportDeclaration(s) && s.isTypeOnly;
+      if (deTipos || !(ts.isImportDeclaration(s) || ts.isExportDeclaration(s))) continue;
+      if (!s.moduleSpecifier || !ts.isStringLiteral(s.moduleSpecifier)) continue;
+      const destino = resolverModulo(r, s.moduleSpecifier.text);
+      if (destino) cola.push(destino);
+    }
+  }
+  return [...vistos].sort();
+}
+
+/** ¿La expresión está dentro de un `try` con `catch`, o encadenada a `.catch(…)` / `.then(_, h)`? */
+function capturadaEnElSitio(n: ts.Node): boolean {
+  let e = n;
+  for (let p = e.parent; p; e = p, p = p.parent) {
+    if (ts.isTryStatement(p) && p.catchClause && p.tryBlock === e) return true;
+    if (
+      ts.isPropertyAccessExpression(p) &&
+      p.expression === e &&
+      ts.isCallExpression(p.parent) &&
+      p.parent.expression === p &&
+      (p.name.text === "catch" || (p.name.text === "then" && p.parent.arguments.length > 1))
+    )
+      return true;
+    if (ts.isFunctionLike(p)) return false;
+  }
+  return false;
+}
+
+/** Sube hasta la llamada que recibe `n` (por valor o dentro de una función) y que captura. */
+function dentroDeQuienCaptura(n: ts.Node, capturan: ReadonlySet<string>): boolean {
+  let e = n;
+  for (let p = e.parent; p; e = p, p = p.parent)
+    if (ts.isCallExpression(p) && p.expression !== e && ts.isIdentifier(p.expression)) {
+      if (capturan.has(p.expression.text)) return true;
+    }
+  return false;
+}
+
+function cadaNodo(raiz: ts.Node, ver: (n: ts.Node) => void) {
+  ver(raiz);
+  ts.forEachChild(raiz, (h) => cadaNodo(h, ver));
+}
+
+/** Funciones del archivo que capturan lo que reciben, y `guardar` de `useCambios()`. */
+function quienesCapturan(fuente: ts.SourceFile): Set<string> {
+  const capturan = new Set(CAPTURAN);
+  cadaNodo(fuente, (n) => {
+    if (ts.isVariableDeclaration(n) && n.initializer && ts.isObjectBindingPattern(n.name)) {
+      const i = n.initializer;
+      if (ts.isCallExpression(i) && i.expression.getText() === "useCambios")
+        for (const e of n.name.elements)
+          if ((e.propertyName ?? e.name).getText() === "guardar") capturan.add(e.name.getText());
+    }
+    let nombre: string | undefined;
+    let f: ts.FunctionLikeDeclaration | undefined;
+    if (ts.isFunctionDeclaration(n)) [nombre, f] = [n.name?.text, n];
+    else if (ts.isVariableDeclaration(n) && n.initializer && ts.isArrowFunction(n.initializer))
+      [nombre, f] = [n.name.getText(), n.initializer];
+    if (!nombre || !f?.body) return;
+    const recibidos = new Set(f.parameters.map((p) => p.name.getText()));
+    const usos: boolean[] = [];
+    cadaNodo(f.body, (m) => {
+      if (
+        ts.isCallExpression(m) &&
+        ts.isIdentifier(m.expression) &&
+        recibidos.has(m.expression.text)
+      )
+        if (/^(accion|hacer|f)$/.test(m.expression.text)) usos.push(capturadaEnElSitio(m));
+    });
+    if (usos.length && usos.every(Boolean)) capturan.add(nombre);
+  });
+  return capturan;
+}
+
+/** Llamadas a acciones de servidor (o acciones pasadas por valor) que nadie captura. */
+export function llamadasSinCaptura(ruta: string, texto: string): string[] {
+  const fuente = ts.createSourceFile(ruta, texto, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const acciones = accionesImportadas(ruta, fuente);
+  if (acciones.size === 0) return [];
+  const capturan = quienesCapturan(fuente);
+  const usos = (nombres: ReadonlySet<string>) => {
+    const u: ts.Identifier[] = [];
+    cadaNodo(fuente, (n) => {
+      if (!ts.isIdentifier(n) || !nombres.has(n.text)) return;
+      const p = n.parent;
+      if (ts.isImportSpecifier(p) || ts.isImportClause(p) || ts.isTypeQueryNode(p)) return;
+      // El nombre de una propiedad o de una declaración no es un uso.
+      if (ts.isPropertyAccessExpression(p) && p.name === n) return;
+      if (ts.isPropertyAssignment(p) && p.name === n) return;
+      if ((ts.isVariableDeclaration(p) || ts.isBindingElement(p)) && p.initializer !== n) return;
+      if (ts.isParameter(p) || ts.isPropertySignature(p) || ts.isJsxAttribute(p)) return;
+      u.push(n);
+    });
+    return u;
+  };
+  /** Variable a la que se le da la acción: `const a = si ? unaAccion : otraAccion`. */
+  const variable = (n: ts.Node): string | null => {
+    let e = n;
+    for (let p = e.parent; p; e = p, p = p.parent) {
+      if ((ts.isVariableDeclaration(p) || ts.isBindingElement(p)) && p.initializer === e)
+        return ts.isIdentifier(p.name) ? p.name.text : null;
+      if (!ts.isConditionalExpression(p) && !ts.isParenthesizedExpression(p)) return null;
+    }
+    return null;
+  };
+  /** La llamada que hace la acción: `accion(…)` o `(si ? una : otra)(…)`. */
+  const llamada = (n: ts.Node): ts.CallExpression | null => {
+    let e = n;
+    for (let p = e.parent; p; e = p, p = p.parent) {
+      if (ts.isCallExpression(p)) return p.expression === e ? p : null;
+      if (!ts.isConditionalExpression(p) && !ts.isParenthesizedExpression(p)) return null;
+    }
+    return null;
+  };
+  const hallazgos: string[] = [];
+  const revisar = (nombres: ReadonlySet<string>, porVariable: boolean) => {
+    const variables = new Set<string>();
+    for (const n of usos(nombres)) {
+      if (dentroDeQuienCaptura(n, capturan)) continue;
+      const c = llamada(n);
+      if (c && capturadaEnElSitio(c)) continue;
+      const v = c ? null : variable(n);
+      if (v && !porVariable) {
+        variables.add(v);
+        continue;
+      }
+      const jsx = ts.isJsxExpression(n.parent) ? n.parent.parent : null;
+      if (jsx && ts.isJsxAttribute(jsx)) {
+        const receptor = jsx.parent.parent.tagName.getText();
+        if (RECEPTORES.has(`${receptor}.${jsx.name.getText()}`)) continue;
+      }
+      const { line } = fuente.getLineAndCharacterOfPosition(n.getStart());
+      hallazgos.push(`${relative(RAIZ, ruta)}:${line + 1} ${n.text}`);
+    }
+    if (variables.size) revisar(variables, true);
+  };
+  revisar(acciones, false);
+  return hallazgos;
+}
+
+describe("acciones de servidor capturadas", () => {
+  it("ninguna llamada nueva desde el cliente se queda sin captura", () => {
+    const porArchivo = new Map<string, string[]>();
+    for (const r of archivosDeCliente()) {
+      const h = llamadasSinCaptura(r, readFileSync(r, "utf8"));
+      if (h.length) porArchivo.set(relative(RAIZ, r), h);
+    }
+    const deMas = [...porArchivo].flatMap(([a, h]) =>
+      h.length > (PENDIENTES_DE_CAPTURA[a] ?? 0) ? h : [],
+    );
+    expect(deMas, "Usa guardarAccion o enviarAccion de @/lib/navegacion/acciones").toEqual([]);
+    const paraBajar = Object.entries(PENDIENTES_DE_CAPTURA)
+      .map(([a, n]) => [a, n, porArchivo.get(a)?.length ?? 0] as const)
+      .filter(([, n, hoy]) => hoy < n)
+      .map(([a, n, hoy]) => `${a}: ${n} → ${hoy}`);
+    expect(paraBajar, "Baja su número en PENDIENTES_DE_CAPTURA").toEqual([]);
+  }, 60_000);
+
+  it("la guarda detecta lo que falta y deja pasar lo capturado (caso sembrado)", () => {
+    const ruta = join(SRC, "app/(personal)/_piso/ejemplo-sembrado.tsx");
+    const texto = [
+      '"use client";',
+      'import { misAsignadosAccion } from "./acciones-asignados";',
+      "async function mal(si: boolean, otra: () => void) {",
+      "  await misAsignadosAccion();",
+      "  void misAsignadosAccion().then((x) => x);",
+      "  iniciar(async () => { await misAsignadosAccion(); });",
+      "  try { await misAsignadosAccion(); } finally { otra(); }",
+      "  const a = si ? misAsignadosAccion : otra;",
+      "  await a();",
+      "  return <Lista alTocar={misAsignadosAccion} />;",
+      "}",
+      "async function bien(si: boolean) {",
+      "  await misAsignadosAccion().catch(noSabemos);",
+      "  void misAsignadosAccion().then((x) => x).catch(noSabemos);",
+      "  try { await misAsignadosAccion(); } catch { return; }",
+      "  guardarAccion(iniciar, { accion: misAsignadosAccion, args: () => [] }, () => null);",
+      "  guardarAccion(iniciar, { accion: () => (si ? misAsignadosAccion() : nada()) }, () => null);",
+      "  const hacer = (f: () => Promise<unknown>) => iniciar(async () => { await f().catch(noSabemos); });",
+      "  hacer(() => misAsignadosAccion());",
+      "  const { guardar } = useCambios();",
+      "  guardar(() => misAsignadosAccion(), () => null);",
+      "  return <BuscarNombre buscar={misAsignadosAccion} />;",
+      "}",
+    ].join("\n");
+    expect(llamadasSinCaptura(ruta, texto).map((h) => h.split(":")[1])).toEqual([
+      "4 misAsignadosAccion",
+      "5 misAsignadosAccion",
+      "6 misAsignadosAccion",
+      "7 misAsignadosAccion",
+      "10 misAsignadosAccion",
+      "9 a",
+    ]);
+  });
+});
