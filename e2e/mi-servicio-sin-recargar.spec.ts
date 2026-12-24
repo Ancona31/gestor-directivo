@@ -115,35 +115,33 @@ test("lo que cambia otro en la semana a la que se pasó llega solo", async ({ pa
   expect(direccion(page).get("fecha")).toBe(e.dia(7));
 });
 
-test("un cambio que avisan Piso y Quirófano a la vez no recarga la página entera", async ({
-  page,
-}) => {
-  await entrarJefe(page, e.j);
-  await abrirSemana(page, e);
-  // La dirección cambia sin pasar por la página: es cuando Next puede no reconocer lo que relee.
-  await page.locator("[data-ms-siguiente]").click();
-  await expect(dia(page, e.dia(7))).toBeVisible(T);
-  await expect.poll(() => direccion(page).get("fecha")).toBe(e.dia(7));
-  await page.evaluate(() => ((window as unknown as { sigue?: boolean }).sigue = true));
-  // Las lecturas de la página tardan como en un teléfono: las que salen juntas se encuentran.
-  await page.route(RUTA, async (ruta) => {
-    const p = ruta.request();
-    if (p.method() === "GET" && !p.headers()["next-router-prefetch"])
-      await new Promise((r) => setTimeout(r, 600));
-    await ruta.continue();
-  });
+/**
+ * La página tarda como en un teléfono (las lecturas que salen juntas se encuentran). Devuelve los
+ * documentos enteros que se pidan desde aquí: no debe haber ninguno.
+ */
+async function lecturasLentas(page: Page): Promise<string[]> {
   const documentos: string[] = [];
   page.on("request", (r) => {
     if (r.isNavigationRequest()) documentos.push(r.url());
   });
+  await page.route(/\/quirofano/, async (ruta) => {
+    if (!ruta.request().headers()["next-router-prefetch"])
+      await new Promise((r) => setTimeout(r, 600));
+    await ruta.continue();
+  });
   // Los dos canales ya oyen antes de que otro cambie nada.
-  await page.waitForTimeout(2_000);
-  const jefe = await clienteJefe(e.j);
+  await page.waitForTimeout(2_500);
+  return documentos;
+}
+
+/** Otra persona programa al de Piso: lo avisan el canal de Piso y el de Quirófano. */
+async function otroProgramaAlDePiso(esc: Escenario, fecha: string) {
+  const jefe = await clienteJefe(esc.j);
   const { error } = await jefe.schema("app").rpc("fn_ms_programar", {
     p_ref_tipo: "estancia",
-    p_ref_id: e.piso,
-    p_sala: e.sala1,
-    p_fecha: e.dia(9),
+    p_ref_id: esc.piso,
+    p_sala: esc.sala1,
+    p_fecha: fecha,
     p_turno: "matutino",
     p_espacio: 1,
     p_duracion_min: 60,
@@ -155,14 +153,67 @@ test("un cambio que avisan Piso y Quirófano a la vez no recarga la página ente
     },
   } as never);
   expect(error).toBeNull();
-  await expect(
-    page.locator(`[data-ms-turno='${e.sala1}|${e.dia(9)}|matutino'] [data-ms-chip]`),
-  ).toHaveCount(1, { timeout: 30_000 });
-  // Lo que venía detrás también aterrizó.
+}
+
+test("un cambio que avisan Piso y Quirófano a la vez no recarga la página, y el que llega en medio no se pierde", async ({
+  page,
+}) => {
+  const esc = await sembrarMiServicio();
+  await entrarJefe(page, esc.j);
+  await abrirSemana(page, esc);
+  // La dirección cambia sin pasar por la página: es cuando Next puede no reconocer lo que relee.
+  await page.locator("[data-ms-siguiente]").click();
+  await expect(dia(page, esc.dia(7))).toBeVisible(T);
+  await expect.poll(() => direccion(page).get("fecha")).toBe(esc.dia(7));
+  const documentos = await lecturasLentas(page);
+  const turno = (n: number) =>
+    page.locator(`[data-ms-turno='${esc.sala1}|${esc.dia(n)}|matutino'] [data-ms-chip]`);
+  const relee = page.waitForRequest(
+    (r) => RUTA.test(r.url()) && r.method() === "GET" && !r.headers()["next-router-prefetch"],
+    T,
+  );
+  await otroProgramaAlDePiso(esc, esc.dia(9));
+  // Mientras se relee, alguien mueve otra.
+  await relee;
+  const jefe = await clienteJefe(esc.j);
+  const { error } = await jefe.schema("app").rpc("fn_ms_mover", {
+    p_programacion: esc.prog.rosa,
+    p_version: null,
+    p_sala: esc.sala1,
+    p_fecha: esc.dia(8),
+    p_turno: "matutino",
+    p_espacio: 1,
+  } as never);
+  expect(error).toBeNull();
+  // Antes de los 10 s en que un refresco sin aterrizar se da por perdido.
+  await expect(turno(8)).toContainText("Rosa", { timeout: 9_000 });
+  await expect(turno(9)).toHaveCount(1);
   await page.waitForLoadState("networkidle");
   expect(documentos).toEqual([]);
-  expect(await page.evaluate(() => (window as unknown as { sigue?: boolean }).sigue)).toBe(true);
-  expect(direccion(page).get("fecha")).toBe(e.dia(7));
+  expect(direccion(page).get("fecha")).toBe(esc.dia(7));
+});
+
+test("la mesa: un cambio que avisan los dos canales tampoco recarga la página", async ({
+  page,
+}) => {
+  const esc = await sembrarMiServicio();
+  await entrarJefe(page, esc.j);
+  await page.goto(`/quirofano/colegiada?semana=${esc.lunes}`);
+  await expect(page.locator("[data-mesa-lienzo][data-vista='semana']")).toBeVisible(T);
+  const vistas = page.getByRole("group", { name: "Vista" });
+  await vistas.getByRole("button", { name: "Día" }).click();
+  await expect.poll(() => direccion(page).get("vista")).toBe("dia");
+  const documentos = await lecturasLentas(page);
+  const relee = page.waitForResponse(
+    (r) => /\/quirofano\/colegiada/.test(r.url()) && r.request().method() === "GET",
+    T,
+  );
+  await otroProgramaAlDePiso(esc, esc.dia(2));
+  await relee;
+  await page.waitForTimeout(3_000);
+  await page.waitForLoadState("networkidle");
+  expect(documentos).toEqual([]);
+  await expect(page.locator("[data-mesa-lienzo][data-vista='dia']")).toBeVisible();
 });
 
 test("mover, deshacer y programar: se relee el tablero, no la página", async ({ page }) => {
