@@ -1,6 +1,7 @@
 // Contestar las preguntas de «Completar ingreso» de un paciente que ingresó desde quirófano.
 //   node scripts/rendimiento/completar.mjs [latencia]
-// siguiente = del toque a la pregunta que sigue. Cada corrida crea un paciente ficticio nuevo en la
+// siguiente = del toque a que entra la pregunta que sigue (la anterior sale con una animación que no
+// se espera). Cada corrida crea un paciente ficticio nuevo en la
 // base local, porque las respuestas se guardan.
 import * as B from "./comun.mjs";
 
@@ -46,7 +47,7 @@ async function sembrar(quien) {
 await B.correr(async (navegador) => {
   const [quien] = B.personas("residente");
   const estancia = await sembrar(quien);
-  const { page } = await B.sesion(navegador, quien);
+  const { page, ip } = await B.sesion(navegador, quien);
   await page.goto("/hoy");
   await B.dormir(4000);
   await B.cerrarAvisos(page);
@@ -70,8 +71,9 @@ await B.correr(async (navegador) => {
       page,
       () => opcion.click(),
       (p) => {
-        const ahora = document.querySelector("[data-completar]")?.getAttribute("data-completar");
-        return ahora !== p;
+        const pasos = [...document.querySelectorAll("[data-completar]")];
+        const ahora = pasos.find((e) => !e.closest("[data-saliente]"));
+        return ahora?.getAttribute("data-completar") !== p;
       },
       paso,
       6000,
@@ -81,7 +83,7 @@ await B.correr(async (navegador) => {
       console.log(`  ${paso}: pide más de un toque; hasta aquí se mide`);
       break;
     }
-    medidas.push({ siguiente, viajes: B.viajes(inicio).total });
+    medidas.push({ siguiente, viajes: B.viajes(inicio, Date.now(), ip).total });
     console.log(`  ${paso}: ${siguiente} ms`);
   }
   console.log(`Contestar · ${ms} ms · ${B.resumen(medidas, ["siguiente", "viajes"])}`);

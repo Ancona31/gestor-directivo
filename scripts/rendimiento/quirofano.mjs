@@ -84,23 +84,8 @@ await B.correr(async (navegador) => {
       })
       .then(() => Date.now());
 
-  // La demo no trae cirugías programadas: se programa una externa, que ya trae sus códigos.
-  await a("[data-ms-siguiente]").click();
-  await B.dormir(2000);
-  const chips = page.locator("[data-ms-arrastrable^='chip:']");
-  if (!(await chips.count())) {
-    await a("[data-ms-libre]").click();
-    const hoja = page.locator("dialog[open]").last();
-    await hoja
-      .getByRole("button", { name: / · Externa/ })
-      .first()
-      .click();
-    await chips.first().waitFor();
-    await guardada();
-    await B.dormir(3000);
-  }
+  const chip = await B.cirugiaALaVista(page);
   for (let i = 0; i <= Number(tomas); i++) {
-    const chip = chips.first();
     const de = await chip.evaluate((e) => e.closest("[data-ms-turno]").dataset.msTurno);
     const { inicio, ms: visible } = await arrastrar(chip, de);
     const guardado = (await guardada()) - inicio;
