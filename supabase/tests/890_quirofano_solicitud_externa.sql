@@ -212,7 +212,7 @@ begin
   assert pg_temp.error_de('select app.fn_configurar_vigencias_externa(6, 0, 2, 20)') = '22023';
   assert pg_temp.error_de('select app.fn_configurar_vigencias_externa(6, 3, 2, 4)') = '22023';
   assert pg_temp.error_de(format('select app.fn_configurar_vigencias_externa(6, 3, 2, 20, %s)',
-                                 (v ->> 'version')::int + 7)) = '40001';
+                                 (v ->> 'version')::int + 7)) = 'PT409';
   -- Laboratorios a 2 meses (para probar abajo que la vecina sigue con 3).
   v2 := app.fn_configurar_vigencias_externa(6, 3, 2, 20, (v ->> 'version')::int);
   assert (v2 ->> 'laboratorios')::int = 2, v2::text;

@@ -223,7 +223,7 @@ begin
 
   -- Versión leída vieja: conflicto.
   assert pg_temp.error_de(format($q$select app.fn_corregir_diagnostico(%L, 'S72.0', 'Otra cosa', null, 1)$q$,
-    pg_temp.k('sin_complemento'))) like '40001:%';
+    pg_temp.k('sin_complemento'))) like 'PT409:%';
 end $$;
 
 -- ── 5. Permisos: otro servicio no la ve; sin sesión de captura, nada ──────────
