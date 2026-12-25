@@ -12,7 +12,7 @@ Solo escribe el PM. Lo terminado se queda hasta cerrar la fase; luego se borra d
 | Piso | Pacientes, pendientes, guardias, pase de visita, infecciones y egresados | Existe, nueva | Esperar pedido | `session_01SFKuRTpUWrqjzvWLP2onoG` (anterior, sin trabajo nuevo: `session_01SFKuRXH9DBpd3CVnVuTb31`) |
 | Quirófano | Programación, mesa, colegiada, moderador | Nueva | Esperar pedido | `session_01SFKuRWs5cd9RVzFAgmdX45` (anterior, sin trabajo nuevo: `session_01SFKuRV82jVAox9jgV5VHiQ`) |
 | Material | Pedidos, proveedores, contratos y hoja de consumo | Nueva | Esperar pedido | `session_01SFKuRW25L3oviYkABm6fqp` (anterior, sin trabajo nuevo: `session_01SFKuRUgfVKUJ9E6H4w4WyE`) |
-| Acceso | Entradas, códigos, permisos, configuración de personas | Nueva | Esperar pedido | `session_01SFKuRTtaKXYrWyQCigdLBY` (anterior, sin trabajo nuevo: `session_01SFKuRTot3azC5UUBE1FMtK`) |
+| Acceso | Entradas, códigos, permisos, configuración de personas | Nueva | Ajuste de permisos entre jefes | `session_01SFKuRTtaKXYrWyQCigdLBY` (anterior, sin trabajo nuevo: `session_01SFKuRTot3azC5UUBE1FMtK`) |
 | Administrativo | Calendario del servicio, vacaciones, conflictos y contacto con pacientes, incapacidades, reportes | Falta crear | Fase 11 | — |
 | Indicadores | Tablero con gráficas del manual metodológico | En espera | Fase 14 | `session_01SFKuRYBiZcGUvjX99YFA5v` |
 | Telegram | Telegram, correo y centro de avisos | En espera | Fase 15 | `session_01SFKuRTt6JRRoKQJhGKnaqz` |
@@ -41,6 +41,7 @@ Las que hoy existen se cambian por una nueva cuando entregan su relevo (pasos en
 | 2026-12-25-1 · Que los guiones midan lo que ve la persona, y punto de partida de los guardados de la fase 1 | Rendimiento | 25-dic-2026 | Terminado y unido (PR 230). Para la fase 3: con la base lejos, otra persona ve lo guardado en 2.0 s de mediana, justo en la meta | — |
 | 2026-12-24-10 · Fase 1: plan de la regla que protege los guardados, pérdida de alergias reproducida y maqueta del aviso | Base | 24-dic-2026 | Plan revisado, aceptado y unido (PR 228). Reparto de dueños de `base.md` confirmado. Los guardados de poco efecto van al final, dentro de la fase. Maqueta aprobada el 25-dic | — |
 | 2026-12-25-2 · Fase 1: construir las piezas comunes, con el interruptor apagado (dos PR) | Base | 25-dic-2026 | Mandado. Después sigue Piso con alergias | Base |
+| 2026-12-25-3 · Ajuste de permisos entre jefes. Migración 1324 provisional: el PM da el número al unir | Acceso | 25-dic-2026 | Mandado | Acceso |
 | Pruebas automáticas más cortas para cambios de puro texto (PR 220). Ángel se lo encargó directo a Rendimiento | Rendimiento | 24-dic-2026 | Terminado y unido. Un PR que solo cambia `.md` corre solo la revisión rápida | — |
 | Aclarar el trabajo sin subir de las sesiones anteriores de Quirófano y Material, antes de archivarlas | PM | 24-dic-2026 | Material: dice que no hay nada pendiente; una rama (`material-excel`) la comparó por archivos, no línea por línea. Quirófano: nada que se pierda; la rama `qx-ajustes-autorizados` está completa en `develop`. `material-excel` ya se comparó por renglón y está completa en `develop`. Terminado: las maquetas ya están unidas. No borrar la rama `quirofano` | — |
 
@@ -65,7 +66,6 @@ Las preguntas sin prisa de cada módulo están en su relevo, en `docs/estado/mod
 
 | Qué | De quién | Desde |
 |---|---|---|
-| **4.** Un ajuste de permisos entre jefes; el detalle lo tiene el PM | Base y Acceso | 24-dic-2026 |
 | **5.** Archivar las cinco sesiones anteriores (Piso, Quirófano, Material, Acceso y Rendimiento); ya no tienen nada pendiente | PM | 25-dic-2026 |
 | Si los pendientes de Acceso que Ángel dejó en pausa el 11-dic se corrigen en la fase 5 | Acceso | 24-dic-2026 |
 | Quitar o no del repaso uno por uno las interconsultas en espera | Piso | 24-dic-2026 |
