@@ -196,6 +196,8 @@ ahora; cerrar todos mis accesos. El proveedor vuelve a `/proveedor` y no tiene �
    foto. Los dan de alta y de baja solo el jefe y el suplente.
 4. **Dispositivos:** las sesiones de cada quien, con su nombre (el proveedor, «Proveedor · empresa»).
 5. Ya no existen «regenerar enlace» ni «restablecer PIN».
+6. **Los datos de un jefe los cambia un titular**, también su baja (Ángel, 25-dic: «Solo el titular»; 1324).
+   El suplente lleva a médicos de base y residentes.
 
 ## 8. Transición
 
