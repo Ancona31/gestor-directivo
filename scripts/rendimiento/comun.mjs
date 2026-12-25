@@ -73,24 +73,28 @@ export const apoyo = () => import("../../e2e/apoyo/supabase.ts");
 export const lanzar = () => chromium.launch();
 
 /**
- * Entra a Argus en un contexto propio. quien: 'jefe' o el nombre completo de una persona.
- * Devuelve { page, ctx, pedidos }: pedidos = lo que la pestaña le pide a Argus.
+ * Entra a Argus en un contexto propio. quien: 'jefe', el nombre completo de una persona, o una
+ * función (página) => … que entra por su cuenta.
+ * Devuelve { page, ctx, pedidos, ip }: pedidos = lo que la pestaña le pide a Argus; ip = la dirección
+ * ficticia que separa sus viajes de los de los demás (ver viajes()).
  */
 export async function sesion(navegador, quien = "jefe", equipo = "computadora") {
   const perfil = EQUIPOS[equipo];
   if (!perfil) throw new Error(`Equipo desconocido: ${equipo} (${Object.keys(EQUIPOS)})`);
   const contexto = { ...perfil.contexto };
   delete contexto.defaultBrowserType;
+  // Una dirección por sesión: el límite de intentos por IP no estorba y sus viajes se reconocen.
   const par = () => randomBytes(2).toString("hex");
+  const ip = `2001:db8:${par()}:${par()}::1`;
   const ctx = await navegador.newContext({
     ...contexto,
     baseURL: APP,
-    // Una dirección por sesión: el límite de intentos por IP no estorba.
-    extraHTTPHeaders: { "x-forwarded-for": `2001:db8:${par()}:${par()}::1` },
+    extraHTTPHeaders: { "x-forwarded-for": ip },
   });
   const page = await ctx.newPage();
   page.setDefaultTimeout(30000);
-  if (quien === "jefe") {
+  if (typeof quien === "function") await quien(page);
+  else if (quien === "jefe") {
     await page.goto("/entrar");
     await page.getByLabel("Correo").fill("jefe.staging@ejemplo.invalid");
     await page.getByLabel("Contraseña").fill(readFileSync(`${SALIDA}contrasena`, "utf8"));
@@ -132,7 +136,7 @@ export async function sesion(navegador, quien = "jefe", equipo = "computadora") 
   await cdp.send("Network.enable");
   if (perfil.red) await cdp.send("Network.emulateNetworkConditions", perfil.red);
   if (perfil.cpu > 1) await cdp.send("Emulation.setCPUThrottlingRate", { rate: perfil.cpu });
-  return { page, ctx, pedidos };
+  return { page, ctx, pedidos, ip };
 }
 
 /** Nombre de una acción del servidor a partir de su id, según lo compilado. */
@@ -147,14 +151,14 @@ function accion(id) {
 
 /**
  * Viajes a Supabase entre dos Date.now(). cadena = cuántos esperaron uno tras otro; por = cuántas
- * veces se leyó cada cosa. Cuenta los de todas las sesiones abiertas.
+ * veces se leyó cada cosa. Con `ip`, solo los de esa sesión; sin ella, los de todas las abiertas.
  */
-export function viajes(desde, hasta = Date.now()) {
+export function viajes(desde, hasta = Date.now(), ip = null) {
   const lista = readFileSync(`${SALIDA}viajes.jsonl`, "utf8")
     .split("\n")
     .filter(Boolean)
     .map((l) => JSON.parse(l))
-    .filter((v) => v.inicio >= desde && v.inicio <= hasta)
+    .filter((v) => v.inicio >= desde && v.inicio <= hasta && (!ip || v.quien === ip))
     .sort((a, b) => a.fin - b.fin);
   let fin = 0;
   let cadena = 0;
@@ -196,10 +200,25 @@ export async function cerrarAvisos(page) {
   }
 }
 
-/** Mide en la página desde el toque: hace `tocar` y espera a que `listo` (en la página) se cumpla. */
+/**
+ * Mide en la página desde el toque: hace `tocar` y espera a que `listo` (en la página) se cumpla.
+ * ms = hasta que se cumple; acuse = hasta el primer cambio que se ve (botón ocupado, opción
+ * marcada…).
+ */
 export async function desdeElToque(page, tocar, listo, dato, timeout = 20000) {
   await page.evaluate(() => {
     window.__toque = 0;
+    window.__acuse = NaN;
+    const cambio = new MutationObserver(() => {
+      if (!window.__toque) return;
+      window.__acuse = Date.now();
+      cambio.disconnect();
+    });
+    cambio.observe(document, {
+      subtree: true,
+      childList: true,
+      attributeFilter: ["class", "style", "disabled", "aria-busy", "aria-pressed", "aria-checked"],
+    });
     const anota = () => (window.__toque ||= Date.now());
     for (const e of ["pointerup", "click", "keydown"])
       addEventListener(e, anota, { capture: true, once: true });
@@ -209,9 +228,29 @@ export async function desdeElToque(page, tocar, listo, dato, timeout = 20000) {
     .waitForFunction(listo, dato, { polling: "raf", timeout })
     .then(() => page.evaluate(() => Date.now()))
     .catch(() => NaN);
-  const inicio = await page.evaluate(() => window.__toque);
-  return { inicio, ms: fin - inicio };
+  const [inicio, acuse] = await page.evaluate(() => [window.__toque, window.__acuse]);
+  return { inicio, ms: fin - inicio, acuse: acuse - inicio };
 }
+
+/** Anota, desde el siguiente toque, cuándo la hoja tocada suelta la pantalla y cuándo deja de verse. */
+export const vigilarHoja = (page) =>
+  page.evaluate(() => {
+    const h = (window.__hoja = { cede: NaN, fuera: NaN });
+    const alTocar = (e) => {
+      const toque = Date.now();
+      const hoja = e.target.closest("dialog");
+      const mirar = () => {
+        const va = Date.now() - toque;
+        const seFue = !hoja.isConnected || !hoja.open;
+        if (Number.isNaN(h.cede) && (seFue || hoja.inert)) h.cede = va;
+        if (seFue || Number(getComputedStyle(hoja.firstElementChild ?? hoja).opacity) < 0.05)
+          h.fuera = va;
+        else if (va < 10000) requestAnimationFrame(mirar);
+      };
+      mirar();
+    };
+    addEventListener("click", alTocar, { capture: true, once: true });
+  });
 
 /** Lecturas de fondo que no son parte de lo que se tocó. */
 const FONDO = /canal|version|prioritar|carga/i;
@@ -228,6 +267,29 @@ export async function calma(pedidos, inicio, quieta = 700, maximo = 30000) {
     await dormir(50);
   }
   return suyas();
+}
+
+/**
+ * En «Mi servicio» del jefe, ya abierto: deja a la vista una cirugía programada. La demo no trae para
+ * la semana que sigue: se programa una externa, que ya trae sus códigos.
+ */
+export async function cirugiaALaVista(page) {
+  const a = (s) => page.locator(s).filter({ visible: true }).first();
+  await a("[data-ms-siguiente]").click();
+  await dormir(2000);
+  const chips = page.locator("[data-ms-arrastrable^='chip:']");
+  if (!(await chips.count())) {
+    await a("[data-ms-libre]").click();
+    const hoja = page.locator("dialog[open]").last();
+    await hoja
+      .getByRole("button", { name: / · Externa/ })
+      .first()
+      .click();
+    await chips.first().waitFor();
+    await page.waitForFunction(() => !document.querySelector("[data-ms-guardando]"));
+    await dormir(3000);
+  }
+  return chips.first();
 }
 
 /** Abre la tarjeta del enésimo paciente del censo (en computadora) y mide desde el toque. */

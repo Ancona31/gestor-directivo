@@ -1,10 +1,26 @@
 // Una persona agrega un pendiente y otra lo ve aparecer; después lo palomea.
 //   node scripts/rendimiento/guardar.mjs [latencia] [tomas]
-// visible = ya está en su lista; cierra = se quita la hoja; otra = lo ve la otra persona;
-// viajes y censos = de las dos, en los 5 s que siguen. Los pendientes quedan en la base local.
+// visible = ya está en su lista; cede = la hoja empieza a irse y deja usar la pantalla; fuera = ya no
+// se ve la hoja; otra = lo ve la otra persona. viajes y censos = de quien guarda, en los 5 s que
+// siguen; viajesOtra = de la otra persona; sinDueno = los que la app hace a nombre propio.
+// Los pendientes quedan en la base local.
 import * as B from "./comun.mjs";
 
 const [, , ms = "15", tomas = "5"] = process.argv;
+
+/** Viajes de cada quien desde `inicio`. */
+const deCadaQuien = (inicio, uno, otro) => {
+  const todos = B.viajes(inicio);
+  const suyos = B.viajes(inicio, Date.now(), uno.ip);
+  const deOtra = B.viajes(inicio, Date.now(), otro.ip);
+  return {
+    viajes: suyos.total,
+    censos: suyos.por.censo_del_dia ?? 0,
+    viajesOtra: deOtra.total,
+    sinDueno: todos.total - suyos.total - deOtra.total,
+    errores: todos.errores,
+  };
+};
 
 await B.correr(async (navegador) => {
   const [quien] = B.personas("residente");
@@ -36,6 +52,7 @@ await B.correr(async (navegador) => {
         () => Date.now(),
         () => NaN,
       );
+    await B.vigilarHoja(uno.page);
     const { inicio, ms: visible } = await B.desdeElToque(
       uno.page,
       async () => {
@@ -44,19 +61,11 @@ await B.correr(async (navegador) => {
       (t) => document.querySelector("dialog[data-tarjeta-paciente]")?.innerText.includes(t),
       texto,
     );
-    const cierra = await hoja.waitFor({ state: "hidden" }).then(() => Date.now() - inicio);
+    await hoja.waitFor({ state: "hidden" });
+    const { cede, fuera } = await uno.page.evaluate(() => window.__hoja);
     const otra = (await loVe) - inicio;
     await B.dormir(Math.max(0, 5000 - (Date.now() - inicio)));
-    const v = B.viajes(inicio);
-    if (i)
-      agregar.push({
-        visible,
-        cierra,
-        otra,
-        viajes: v.total,
-        censos: v.por.censo_del_dia ?? 0,
-        errores: v.errores,
-      });
+    if (i) agregar.push({ visible, cede, fuera, otra, ...deCadaQuien(inicio, uno, otro) });
 
     const casilla = ficha.locator(`[aria-label^="Resolver: "][aria-label*="${texto}"]`).first();
     await casilla.scrollIntoViewIfNeeded();
@@ -72,19 +81,11 @@ await B.correr(async (navegador) => {
       texto,
     );
     await B.dormir(5000);
-    const w = B.viajes(p.inicio);
-    if (i)
-      palomear.push({
-        visible: p.ms,
-        viajes: w.total,
-        censos: w.por.censo_del_dia ?? 0,
-        errores: w.errores,
-      });
+    if (i) palomear.push({ visible: p.ms, ...deCadaQuien(p.inicio, uno, otro) });
   }
+  const cuentas = ["viajes", "censos", "viajesOtra", "sinDueno", "errores"];
   console.log(
-    `Agregar · ${ms} ms · ${B.resumen(agregar, ["visible", "cierra", "otra", "viajes", "censos", "errores"])}`,
+    `Agregar · ${ms} ms · ${B.resumen(agregar, ["visible", "cede", "fuera", "otra", ...cuentas])}`,
   );
-  console.log(
-    `Palomear · ${ms} ms · ${B.resumen(palomear, ["visible", "viajes", "censos", "errores"])}`,
-  );
+  console.log(`Palomear · ${ms} ms · ${B.resumen(palomear, ["visible", ...cuentas])}`);
 });

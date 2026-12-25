@@ -55,6 +55,8 @@ const servidor = http.createServer((peticion, respuesta) => {
               inicio,
               fin,
               base: fin - salida,
+              // De quién es: la dirección ficticia de su sesión (sesion() de comun.mjs), que la app reenvía.
+              quien: c["x-dispositivo-ip"] ?? c["x-forwarded-for"] ?? null,
               de: delNavegador ? "navegador" : "servidor",
               metodo: peticion.method,
               ruta: peticion.url.split("?")[0],

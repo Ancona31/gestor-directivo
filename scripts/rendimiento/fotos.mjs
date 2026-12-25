@@ -1,5 +1,7 @@
 // Fotos: elegir una radiografía, guardarla, abrirla, y ver las cuatro fotos del Pase.
 //   node scripts/rendimiento/fotos.mjs [equipo] [latencia] [tomas]
+// previa = de que la app recibe el archivo a que se ve (sin contar lo que tarda el navegador de prueba
+// en entregárselo); cede = de «Guardar» a que la hoja suelta la pantalla; lista = a que está en la lista.
 // Las imágenes son manchas generadas aquí (12 megapíxeles, ~3 MB). Quedan en la base local.
 import { createHash } from "node:crypto";
 import sharp from "sharp";
@@ -86,20 +88,38 @@ await B.correr(async (navegador) => {
     const nombre = `Medida ${Date.now() % 1e7}`;
     await estudios.getByRole("button", { name: "Agregar estudio" }).click();
     const hoja = page.getByRole("dialog", { name: "Agregar estudio" });
-    const elegida = Date.now();
-    await hoja.locator('input[data-entrada="galeria"]').setInputFiles(foto);
-    await hoja.getByRole("img", { name: "Vista previa del estudio" }).waitFor();
-    const previa = Date.now() - elegida;
+    const entrada = hoja.locator('input[data-entrada="galeria"]');
+    await entrada.evaluate((campo) => {
+      window.__previa = 0;
+      campo.addEventListener(
+        "change",
+        () => {
+          const recibida = performance.now();
+          const mirar = () => {
+            const img = document.querySelector('dialog[open] img[alt="Vista previa del estudio"]');
+            if (img?.complete && img.naturalWidth) window.__previa = performance.now() - recibida;
+            else requestAnimationFrame(mirar);
+          };
+          mirar();
+        },
+        { capture: true, once: true },
+      );
+    });
+    await entrada.setInputFiles(foto);
+    const previa = await page
+      .waitForFunction(() => window.__previa)
+      .then((v) => v.jsonValue())
+      .then(Math.round);
     await hoja.getByRole("textbox", { name: "Descripción (opcional)" }).fill(nombre);
+    await B.vigilarHoja(page);
     const guardar = Date.now();
     await hoja.getByRole("button", { name: "Guardar estudio" }).click();
-    await hoja.waitFor({ state: "hidden" });
-    const cierra = Date.now() - guardar;
     const enLista = estudios.getByRole("button", { name: new RegExp(nombre) }).first();
     await enLista.waitFor();
     const lista = Date.now() - guardar;
     await B.dormir(4000);
-    if (i) subir.push({ previa, cierra, lista });
+    const { cede } = await page.evaluate(() => window.__hoja);
+    if (i) subir.push({ previa, cede, lista });
 
     const ver = () =>
       B.desdeElToque(
@@ -118,7 +138,7 @@ await B.correr(async (navegador) => {
     await B.dormir(900);
     if (i) abrir.push({ primera, otraVez });
   }
-  console.log(`Subir · ${equipo} · ${ms} ms · ${B.resumen(subir, ["previa", "cierra", "lista"])}`);
+  console.log(`Subir · ${equipo} · ${ms} ms · ${B.resumen(subir, ["previa", "cede", "lista"])}`);
   console.log(`Abrir · ${equipo} · ${ms} ms · ${B.resumen(abrir, ["primera", "otraVez"])}`);
 
   const pase = [];
