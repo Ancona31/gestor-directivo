@@ -1,7 +1,7 @@
 # Fase 1: proteger los guardados que pierden información
 
-Pedido 2026-12-24-10 · Base · 24-dic-2026, sobre `develop` (98b1aea). **Es un plan: nada de esto está construido.**
-Maqueta, sin aprobar: https://claude.ai/artifact/FEGn9bWNc26wvHwww2dw4i
+Pedido 2026-12-24-10 · Base · 24-dic-2026, sobre `develop` (98b1aea). **Al 25-dic están construidas las piezas de Base, apagadas (§3); falta que cada módulo las use.**
+Maqueta aprobada por Ángel el 25-dic-2026: https://claude.ai/artifact/FEGn9bWNc26wvHwww2dw4i
 
 ## 1. Qué se encontró
 - **La pérdida es real y está en todos los módulos.** De la lista señalada, solo tres están protegidos: el pedido de material y la marca a mano, que rechazan de más, y la excepción de sala. Los códigos de cirugía conservan al primero, pero le dicen al segundo que sí guardó.
@@ -166,7 +166,7 @@ Un archivo o función tiene una sola dueña; las demás solo la llaman. Lo nuevo
 - Quién lo mueve: por ahora, Base a petición del PM; en la fase 6, la consola del dueño.
 
 ## 8. Lo que falta decidir
-1. **Maqueta** (Ángel): la tarjeta de choque, y en textos la opción «Guardar los dos».
+1. **Maqueta**: aprobada el 25-dic, con «Guardar los dos» en los textos.
 2. **Crónicas** (Ángel): si quitar una pide confirmar, como alergias. Recomiendo que sí.
 3. **Pendiente nuevo al egresar** (Ángel): recomiendo enseñar solo el que no vio y preguntar por ese.
-4. **Alcance** (PM): recomiendo que los marcados «queda el último», leídos y de poco efecto, vayan al final de la fase.
+4. **Alcance**: los de poco efecto van al final, pero la fase no se cierra con ninguno abierto (PM, 24-dic).
