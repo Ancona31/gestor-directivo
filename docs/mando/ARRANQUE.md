@@ -31,7 +31,7 @@
 5. Ángel crea el PM desde la app y el PM hace el ensayo. **Hecho el 24-dic-2026.** La sesión anterior de Piso no aceptó el pedido; la nueva sí.
 6. Las sesiones actuales terminan lo que tienen a medias y no empiezan nada nuevo. Por lo que pasó en el ensayo, el estado y el relevo de Quirófano, Material y Acceso los escribe una sesión nueva de cada una, leyendo el código y la conversación de la anterior. A Rendimiento se lo pide el PM directo. **Hecho el 24-dic-2026:** los cinco están en `docs/estado/modulos/`.
 7. Con el sí de Ángel, el PM crea las sesiones que pida la fase 1, empezando por Base, y les manda su primer mensaje. En la lista salen debajo del PM. Las demás se crean cuando les toque.
-8. Cuando la sesión nueva confirma que entendió, el PM archiva la vieja con el sí de Ángel. Archivar no borra: se puede consultar.
+8. Cuando la sesión nueva confirma que entendió, el PM archiva la vieja con el sí de Ángel. Archivar no borra la conversación, pero sí se puede perder lo que solo esté en su equipo: antes se revisa que todo esté subido. **Hecho el 25-dic-2026.**
 
 El código de la aplicación no cambia durante el montaje.
 
