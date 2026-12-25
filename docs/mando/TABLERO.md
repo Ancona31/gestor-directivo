@@ -42,7 +42,7 @@ Las que hoy existen se cambian por una nueva cuando entregan su relevo (pasos en
 | 2026-12-24-10 · Fase 1: plan de la regla que protege los guardados, pérdida de alergias reproducida y maqueta del aviso | Base | 24-dic-2026 | Plan revisado, aceptado y unido (PR 228). Reparto de dueños de `base.md` confirmado. Los guardados de poco efecto van al final, dentro de la fase. Maqueta aprobada el 25-dic | — |
 | 2026-12-25-2 · Fase 1: construir las piezas comunes, con el interruptor apagado (dos PR) | Base | 25-dic-2026 | Mandado. Después sigue Piso con alergias | Base |
 | 2026-12-25-3 · Ajuste de permisos entre jefes. Migración 1324 provisional: el PM da el número al unir | Acceso | 25-dic-2026 | Construido y revisado (PR 231). Faltan sus pruebas automáticas y el número final | Base, por el orden de números |
-| 2026-12-25-4 · Regla del código de Telegram de un jefe titular. Migración 1325 provisional | Acceso | 25-dic-2026 | Mandado | Acceso |
+| 2026-12-25-4 · Regla del código de Telegram de un jefe titular. Migración 1325 provisional | Acceso | 25-dic-2026 | Construido y revisado (PR 232). Faltan sus pruebas automáticas y el número final | Base, por el orden de números |
 | Archivar las cinco sesiones anteriores, con el sí de Ángel | PM | 25-dic-2026 | Terminado: las cinco archivadas. No borrar la rama `qx-maqueta-ingreso`: tiene la maqueta y la propuesta del ingreso tras la cirugía, que no están en `develop` | — |
 | Pruebas automáticas más cortas para cambios de puro texto (PR 220). Ángel se lo encargó directo a Rendimiento | Rendimiento | 24-dic-2026 | Terminado y unido. Un PR que solo cambia `.md` corre solo la revisión rápida | — |
 | Aclarar el trabajo sin subir de las sesiones anteriores de Quirófano y Material, antes de archivarlas | PM | 24-dic-2026 | Material: dice que no hay nada pendiente; una rama (`material-excel`) la comparó por archivos, no línea por línea. Quirófano: nada que se pierda; la rama `qx-ajustes-autorizados` está completa en `develop`. `material-excel` ya se comparó por renglón y está completa en `develop`. Terminado: las maquetas ya están unidas. No borrar la rama `quirofano` | — |
@@ -57,6 +57,7 @@ Salió de los relevos. El detalle está en `docs/estado/modulos/`.
 | La pantalla dice que el enlace de la programación se manda solo, y no se manda | Quirófano |
 | Retirar de la base las funciones viejas que programan por hora | Quirófano, con Base |
 | Un código que vence después de las 18:00 se muestra con la fecha del día siguiente | Quirófano |
+| Revisar los datos de contacto del directorio de la colegiada, antes de conectar el correo. El PM tiene el detalle con Acceso | Quirófano, con Acceso |
 | Falla al corregir el material usado después de anular un cierre (hallada por lectura) | Material |
 | El Censo dice «Sin laboratorios» si solo hay estudios no básicos | Piso |
 | Mensajes de Acceso que culpan a lo que no es, y «Contratos y precios · Pronto» | Acceso |
