@@ -155,6 +155,8 @@ piso» (bienvenida y Mi acceso).
 7. **Avisos** (dentro de la app por ahora): equipo nuevo, PIN restablecido, PIN apagado, código
    anulado por intentos. Todo queda en el registro de accesos.
 8. Baja o fin de rotación cierran sus equipos y apagan PIN y huellas.
+9. **El código para vincular el Telegram de un jefe titular lo genera un titular** de su servicio (Ángel,
+   25-dic: «Sí, solo el titular»; 1325). El del resto del personal, el titular o su suplente.
 
 ## 6. Foto de perfil
 
