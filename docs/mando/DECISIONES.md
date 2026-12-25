@@ -4,6 +4,7 @@ La más nueva arriba. Solo escribe el PM. Si una cambia, no se borra: se marca �
 
 | Fecha | Decisión | A qué afecta |
 |---|---|---|
+| 25-dic-2026 | «Sí, solo el titular»: el código para vincular el Telegram de un jefe titular lo genera solo un jefe titular | Acceso y Telegram |
 | 25-dic-2026 | «Archivar las cinco»: se archivan las sesiones anteriores de Piso, Quirófano, Material, Acceso y Rendimiento | Todas |
 | 25-dic-2026 | «Solo el titular»: los datos de un jefe y su baja los maneja solo un jefe titular. El suplente sigue manejando médicos de base y residentes | Acceso |
 | 25-dic-2026 | «Preguntar por el nuevo»: si al egresar apareció un pendiente que la persona no vio, se enseña solo ese y se pregunta si ya se resolvió. Sin pendientes nuevos, el egreso queda igual | Piso |
