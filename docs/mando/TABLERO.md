@@ -65,7 +65,6 @@ Las preguntas sin prisa de cada módulo están en su relevo, en `docs/estado/mod
 
 | Qué | De quién | Desde |
 |---|---|---|
-| **2.** Si quitar una enfermedad crónica pide confirmar, como alergias (recomendado) | Base | 24-dic-2026 |
 | **3.** Si al egresar se enseña y se pregunta solo por el pendiente nuevo que no se vio (recomendado) | Base | 24-dic-2026 |
 | **4.** Un ajuste de permisos entre jefes; el detalle lo tiene el PM | Base y Acceso | 24-dic-2026 |
 | **5.** Archivar las cinco sesiones anteriores (Piso, Quirófano, Material, Acceso y Rendimiento); ya no tienen nada pendiente | PM | 25-dic-2026 |

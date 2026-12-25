@@ -4,6 +4,7 @@ La más nueva arriba. Solo escribe el PM. Si una cambia, no se borra: se marca �
 
 | Fecha | Decisión | A qué afecta |
 |---|---|---|
+| 25-dic-2026 | «Pedir confirmación»: quitar una enfermedad crónica pide confirmar y enseña lo que ya hay, igual que alergias. Agregar no pide confirmar | Piso |
 | 25-dic-2026 | «Aprobar maqueta»: el aviso cuando dos personas cambian lo mismo, con «Guardar los dos» en los textos (https://claude.ai/artifact/FEGn9bWNc26wvHwww2dw4i) | Todos los módulos |
 | 24-dic-2026 | «Crear Base»: se abre la sesión Base y empieza la fase 1 | Base |
 | 24-dic-2026 | «ya tú vas a quedar como sesión legacy. Y hay que hacer una sesión completa de rendimiento porque así se va a partir todo» (dicho en la sesión anterior de Rendimiento): se abre una sesión nueva de Rendimiento. La anterior termina lo que tiene a medias y no toma trabajo nuevo; archivarla necesita su sí | Rendimiento |
