@@ -42,6 +42,7 @@ Las que hoy existen se cambian por una nueva cuando entregan su relevo (pasos en
 | 2026-12-24-10 · Fase 1: plan de la regla que protege los guardados, pérdida de alergias reproducida y maqueta del aviso | Base | 24-dic-2026 | Plan revisado, aceptado y unido (PR 228). Reparto de dueños de `base.md` confirmado. Los guardados de poco efecto van al final, dentro de la fase. Maqueta aprobada el 25-dic | — |
 | 2026-12-25-2 · Fase 1: construir las piezas comunes, con el interruptor apagado (dos PR) | Base | 25-dic-2026 | Mandado. Después sigue Piso con alergias | Base |
 | 2026-12-25-3 · Ajuste de permisos entre jefes. Migración 1324 provisional: el PM da el número al unir | Acceso | 25-dic-2026 | Mandado | Acceso |
+| Archivar las cinco sesiones anteriores, con el sí de Ángel | PM | 25-dic-2026 | Archivadas: Piso, Acceso y Rendimiento. Quirófano y Material marcan trabajo sin subir: revisan qué es antes de archivarlas | Quirófano y Material anteriores |
 | Pruebas automáticas más cortas para cambios de puro texto (PR 220). Ángel se lo encargó directo a Rendimiento | Rendimiento | 24-dic-2026 | Terminado y unido. Un PR que solo cambia `.md` corre solo la revisión rápida | — |
 | Aclarar el trabajo sin subir de las sesiones anteriores de Quirófano y Material, antes de archivarlas | PM | 24-dic-2026 | Material: dice que no hay nada pendiente; una rama (`material-excel`) la comparó por archivos, no línea por línea. Quirófano: nada que se pierda; la rama `qx-ajustes-autorizados` está completa en `develop`. `material-excel` ya se comparó por renglón y está completa en `develop`. Terminado: las maquetas ya están unidas. No borrar la rama `quirofano` | — |
 
@@ -66,7 +67,6 @@ Las preguntas sin prisa de cada módulo están en su relevo, en `docs/estado/mod
 
 | Qué | De quién | Desde |
 |---|---|---|
-| **5.** Archivar las cinco sesiones anteriores (Piso, Quirófano, Material, Acceso y Rendimiento); ya no tienen nada pendiente | PM | 25-dic-2026 |
 | Si los pendientes de Acceso que Ángel dejó en pausa el 11-dic se corrigen en la fase 5 | Acceso | 24-dic-2026 |
 | Quitar o no del repaso uno por uno las interconsultas en espera | Piso | 24-dic-2026 |
 | Si al suspender una cirugía por falta de material el paciente queda en «Espera material». Hoy no queda. Sin prisa | Piso y Quirófano | 24-dic-2026 |
