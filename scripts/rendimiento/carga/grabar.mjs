@@ -1,0 +1,76 @@
+// Graba las consultas que hace cada pantalla de un residente, al entrar y cuando otra persona
+// guarda algo. gentio.mjs las repite con muchas personas.
+//   node scripts/rendimiento/carga/grabar.mjs
+// Queda en .salida/grabacion.json, que no se sube: grábala otra vez con cada versión de la app.
+import { randomUUID } from "node:crypto";
+import { existsSync, unlinkSync, writeFileSync } from "node:fs";
+import * as B from "../comun.mjs";
+
+const PANTALLAS = {
+  hoy: "/hoy",
+  censo: "/censo",
+  pase: "/hoy/pase",
+  quirofano: "/quirofano",
+  pendientes: "/pendientes",
+};
+const MARCA = `${B.SALIDA}grabar`;
+
+await B.correr(async (navegador) => {
+  const [quien, otra] = B.personas("residente");
+  const { dispositivoDe } = await B.apoyo();
+  const ajena = await dispositivoDe(B.servicio(), otra);
+  const estancias = B.psql(
+    `select id from estancias where egreso_en is null and cama is not null
+                              and servicio_id = '${B.servicio()}' order by id limit 3`,
+  ).split("\n");
+  const { page } = await B.sesion(navegador, quien);
+  await page.goto("/mas");
+  await B.dormir(3000);
+  await B.cerrarAvisos(page);
+  B.latencia(15);
+  writeFileSync(MARCA, "");
+  const grabacion = {};
+  const tomar = async (nombre, hacer) => {
+    const inicio = Date.now();
+    await hacer();
+    await B.dormir(5000);
+    grabacion[nombre] = B.viajes(inicio)
+      .lista.filter((v) => v.de === "servidor" && v.rutaCompleta && v.estado < 400)
+      .sort((a, b) => a.inicio - b.inicio)
+      .map((v) => ({
+        inicio: v.inicio - inicio,
+        fin: v.fin - inicio,
+        metodo: v.metodo,
+        ruta: v.rutaCompleta,
+        cuerpo: v.cuerpo,
+        esquemaLee: v.esquemaLee,
+        esquemaEscribe: v.esquemaEscribe,
+        acepta: v.acepta,
+        prefiere: v.prefiere,
+      }));
+    console.log(`${nombre}: ${grabacion[nombre].length} consultas`);
+  };
+  const ir = (ruta) => page.evaluate((r) => window.next.router.push(r), ruta);
+  try {
+    for (const [nombre, ruta] of Object.entries(PANTALLAS)) {
+      await tomar(`entrar_${nombre}`, () => ir(ruta));
+      await B.cerrarAvisos(page);
+      await tomar(`releer_${nombre}`, async () => {
+        const { error } = await ajena.schema("app").rpc("fn_crear_pendiente", {
+          p_estancia: estancias[0],
+          p_tipo: "otro",
+          p_descripcion: `Grabación ${randomUUID()}`,
+          p_datos: { escrito: true },
+          p_clave: randomUUID(),
+        });
+        if (error) throw error;
+      });
+    }
+    await tomar("entrar_ficha", () => ir(`/censo?paciente=${estancias[2]}`));
+  } finally {
+    if (existsSync(MARCA)) unlinkSync(MARCA);
+  }
+  const vacias = Object.keys(grabacion).filter((k) => !grabacion[k].length);
+  if (vacias.length) throw new Error(`Sin consultas en ${vacias.join(", ")}: no se guarda.`);
+  writeFileSync(`${B.SALIDA}grabacion.json`, JSON.stringify(grabacion));
+});
