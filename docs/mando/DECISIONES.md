@@ -4,6 +4,7 @@ La más nueva arriba. Solo escribe el PM. Si una cambia, no se borra: se marca �
 
 | Fecha | Decisión | A qué afecta |
 |---|---|---|
+| 25-dic-2026 | «Preguntar por el nuevo»: si al egresar apareció un pendiente que la persona no vio, se enseña solo ese y se pregunta si ya se resolvió. Sin pendientes nuevos, el egreso queda igual | Piso |
 | 25-dic-2026 | «Pedir confirmación»: quitar una enfermedad crónica pide confirmar y enseña lo que ya hay, igual que alergias. Agregar no pide confirmar | Piso |
 | 25-dic-2026 | «Aprobar maqueta»: el aviso cuando dos personas cambian lo mismo, con «Guardar los dos» en los textos (https://claude.ai/artifact/FEGn9bWNc26wvHwww2dw4i) | Todos los módulos |
 | 24-dic-2026 | «Crear Base»: se abre la sesión Base y empieza la fase 1 | Base |
