@@ -40,9 +40,10 @@ Las que hoy existen se cambian por una nueva cuando entregan su relevo (pasos en
 | 2026-12-24-9 · Medir el punto de partida | Rendimiento | 24-dic-2026 | Terminado y unido (PR 229). 15 de 17 acciones con meta cumplen con la base cerca. No cumplen: volver a Mi servicio o colegiada (fases 7 y 8) y la radiografía completa en Android básico. Con la base lejos, la primera entrada pasa de 1 s: tenerlo en cuenta al elegir dónde queda (fase 17) | — |
 | 2026-12-25-1 · Que los guiones midan lo que ve la persona, y punto de partida de los guardados de la fase 1 | Rendimiento | 25-dic-2026 | Terminado y unido (PR 230). Para la fase 3: con la base lejos, otra persona ve lo guardado en 2.0 s de mediana, justo en la meta | — |
 | 2026-12-24-10 · Fase 1: plan de la regla que protege los guardados, pérdida de alergias reproducida y maqueta del aviso | Base | 24-dic-2026 | Plan revisado, aceptado y unido (PR 228). Reparto de dueños de `base.md` confirmado. Los guardados de poco efecto van al final, dentro de la fase. Maqueta aprobada el 25-dic | — |
-| 2026-12-25-2 · Fase 1: construir las piezas comunes, con el interruptor apagado (dos PR) | Base | 25-dic-2026 | Mandado. Después sigue Piso con alergias | Base |
-| 2026-12-25-3 · Ajuste de permisos entre jefes. Migración 1324 provisional: el PM da el número al unir | Acceso | 25-dic-2026 | Construido y revisado (PR 231). Faltan sus pruebas automáticas y el número final | Base, por el orden de números |
-| 2026-12-25-4 · Regla del código de Telegram de un jefe titular. Migración 1325 provisional | Acceso | 25-dic-2026 | Construido y revisado (PR 232). Faltan sus pruebas automáticas y el número final | Base, por el orden de números |
+| 2026-12-25-2 · Fase 1: construir las piezas comunes, con el interruptor apagado (dos PR) | Base | 25-dic-2026 | Construido y revisado (PR 233 y 234). Faltan sus pruebas automáticas; se unen en ese orden. Después sigue Piso con alergias | Pruebas automáticas |
+| 2026-12-25-3 · Ajuste de permisos entre jefes. Migración final: 1310 | Acceso | 25-dic-2026 | Construido y revisado (PR 231). Falta ponerlo al día, con su número final | Base, por el orden de números |
+| 2026-12-25-4 · Regla del código de Telegram de un jefe titular. Migración final: 1311 | Acceso | 25-dic-2026 | Construido y revisado (PR 232). Falta ponerlo al día, con su número final | Base, por el orden de números |
+| 2026-12-25-5 · El guion que mide los guardados se atora en el egreso | Rendimiento | 25-dic-2026 | Mandado | Rendimiento |
 | Archivar las cinco sesiones anteriores, con el sí de Ángel | PM | 25-dic-2026 | Terminado: las cinco archivadas. No borrar la rama `qx-maqueta-ingreso`: tiene la maqueta y la propuesta del ingreso tras la cirugía, que no están en `develop` | — |
 | Pruebas automáticas más cortas para cambios de puro texto (PR 220). Ángel se lo encargó directo a Rendimiento | Rendimiento | 24-dic-2026 | Terminado y unido. Un PR que solo cambia `.md` corre solo la revisión rápida | — |
 | Aclarar el trabajo sin subir de las sesiones anteriores de Quirófano y Material, antes de archivarlas | PM | 24-dic-2026 | Material: dice que no hay nada pendiente; una rama (`material-excel`) la comparó por archivos, no línea por línea. Quirófano: nada que se pierda; la rama `qx-ajustes-autorizados` está completa en `develop`. `material-excel` ya se comparó por renglón y está completa en `develop`. Terminado: las maquetas ya están unidas. No borrar la rama `quirofano` | — |
@@ -83,7 +84,8 @@ La última en `develop` es la 1306.
 
 | Del | Al | Sesión | Pedido |
 |---|---|---|---|
-| 1307 | 1311 | Base | Fase 1, construcción |
+| 1307 | 1309 | Base | PR 233 y 234 |
+| 1310 | 1311 | Acceso | PR 231 y 232 |
 | 1312 | 1316 | Piso | Fase 1, construcción |
 | 1317 | 1320 | Quirófano | Fase 1, construcción |
 | 1321 | 1323 | Material | Fase 1, construcción |
