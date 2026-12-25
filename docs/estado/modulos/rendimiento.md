@@ -51,7 +51,7 @@ Supabase local con 2 núcleos y 1 GB para la base, parecido a Micro. Cada person
 - Falta probar con proveedores, colegiada y dos equipos por persona, con dos o más hospitales, en la nube y en teléfonos reales.
 
 ## Archivos y tablas que son suyos
-Ninguna tabla. En el repositorio existen `e2e/medicion-*.spec.ts` y `e2e/rendimiento-pantallas.spec.ts`; no son los guiones de esta auditoría, que no están en el repositorio.
+Ninguna tabla. `scripts/rendimiento/` (PR 225): los guiones para repetir estas mediciones; cómo correrlos, en su `LEEME.md`. Aparte existen `e2e/medicion-*.spec.ts` y `e2e/rendimiento-pantallas.spec.ts`.
 
 ## Reglas que no se ven en el código y por qué
 - La prueba de carga es con 50 y 100 personas, y la final con 300 en tres hospitales (Ángel, 24-dic).
@@ -70,9 +70,10 @@ Ninguna tabla. En el repositorio existen `e2e/medicion-*.spec.ts` y `e2e/rendimi
 Usa la app completa y los datos de demostración. Todos los módulos usan sus metas y mediciones para cerrar una fase.
 
 ## RELEVO 24-dic-2026
-- **Pedido en curso y en qué paso va:** 2026-12-24-6, este documento.
-- **Rama y PR, y qué falta subir:** `rendimiento-estado-y-relevo`. Aparte, el PR 220 (los cambios de puro texto no corren las pruebas de la app), por encargo directo de Ángel.
-- **Decisiones tomadas que aún no están escritas en otro lado:** ninguna.
-- **Lo que se intentó y no sirvió:** repartir las relecturas en el tiempo (arriba).
-- **Preguntas abiertas y de quién se espera respuesta:** al Project Manager: ¿se suben los guiones de medición al repositorio? Hoy están solo en el equipo temporal de esta sesión y se pierden con él. Se recomienda subirlos antes de medir el punto de partida.
-- **Primer paso de la siguiente sesión:** con el pedido del Project Manager, repetir la tabla del 23-dic sobre `develop` y llenar el después.
+- **Pedido en curso y en qué paso va:** ninguno. Terminados: 2026-12-24-6 (este documento) y 2026-12-24-7 (los guiones).
+- **Rama y PR, y qué falta subir:** nada por subir. El PR 225 trae los guiones.
+- **Decisiones tomadas que aún no están escritas en otro lado:** Rendimiento sigue en una sesión nueva; la que hizo la auditoría ya no toma trabajo (Ángel, 24-dic).
+- **Lo que se intentó y no sirvió:** repartir las relecturas en el tiempo (arriba). Correr dos guiones a la vez: se quitan la sesión y mezclan sus viajes.
+- **Sin comprobar:** los guiones se reescribieron para el repositorio y se corrieron con pocas tomas; la carga, solo con 10 personas. Contra la tabla del 23-dic solo cuentan las diferencias grandes.
+- **Preguntas abiertas y de quién se espera respuesta:** ninguna.
+- **Primer paso de la siguiente sesión:** con el pedido del Project Manager, montar el banco con `LEEME.md`, repetir la tabla del 23-dic sobre `develop` y llenar el después; luego la carga con 50 y 100.
