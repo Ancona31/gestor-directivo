@@ -20,6 +20,7 @@
 --     siguiente cirugía, 1342 y 1344, o al cambiar de día, 1284) y `sin_hora` (urgencia abierta sin hora de quirófano, con otro material de por medio).
 --     El pedido en texto confirmado sin fecha también vuelve a «Solicitado» cuando la tiene. Y al cerrar tarde una nota no se
 --     cancela el pendiente que ya sirve para la siguiente cirugía.
+--  9. app.material_solicitado_de contesta lo mismo, pero ya no se vuelve lentísima cuando la base trae estadísticas viejas.
 --
 -- Varias unidades: todo sale de la sesión y cada fila se busca dentro de su servicio antes de llamar a la regla.
 
@@ -751,3 +752,25 @@ comment on function app.fn_marcar_material(uuid, uuid, public.estado_material) i
 comment on function app.fn_pedir_material_simple(uuid, text, uuid) is
   'guardado: ninguna pantalla la llama; la reemplazó app.fn_pedir_material (1284). Tiene clave contra repetidos. Si vuelve a usarse, '
   'necesita la regla. Jefe o suplente: pide el material de un paciente de Piso desde Quirófano (0980).';
+
+-- ── 9. Lo solicitado, sin depender de las estadísticas ──────────────────────────────────────────
+-- Primero las solicitudes de este paciente (`offset 0` fija ese orden) y luego lo demás. Con estadísticas de tablas casi
+-- vacías, la base recorría las de todos por cada pedido: la prueba 1344 pasaba de 15 s a más de 15 min. Contesta lo mismo.
+do $$
+begin
+  execute pg_temp.parchar('app.material_solicitado_de(public.estancias)', array[
+    [$v$      from public.pendiente_solicitudes s
+      join public.pendientes p on p.id = s.pendiente_id and p.servicio_id = s.servicio_id
+     where s.estancia_id = e.id and s.servicio_id = e.servicio_id and s.deshecha_en is null
+       and s.creado_en > app.material_desde(e)  -- 1318: no lo de la cirugía ya hecha
+$v$, $v$      from (select x.id, x.creado_en, x.modo, x.folio, x.registrada_por, x.pendiente_id, q.descripcion, q.cierre_nota
+              from public.pendiente_solicitudes x
+              join public.pendientes q on q.id = x.pendiente_id and q.servicio_id = x.servicio_id
+             where x.estancia_id = e.id and x.servicio_id = e.servicio_id and x.deshecha_en is null
+               and x.creado_en > app.material_desde(e)  -- 1318: no lo de la cirugía ya hecha
+            offset 0) s  -- 1455
+      cross join lateral (select s.pendiente_id as id, s.descripcion, s.cierre_nota) p
+     where true
+$v$]
+  ]);
+end $$;
