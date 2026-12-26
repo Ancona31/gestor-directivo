@@ -123,10 +123,10 @@ export async function leerDetallesPersonalAccion(): Promise<Resultado<Record<str
 /** Resolver con un toque. Devuelve el encadenado ("¿ya se tomaron?") si se abrió. */
 export async function resolverPendienteAccion(
   pendienteId: string,
-): Promise<Resultado<{ siguiente: string | null }>> {
+): Promise<Resultado<{ siguiente: string | null; cambio: boolean }>> {
   return conCaptura(async (c) => {
     const r = await resolverPendiente(c, pendienteId);
-    return { siguiente: r.siguiente ? r.siguiente.id : null };
+    return { siguiente: r.siguiente ? r.siguiente.id : null, cambio: !r.repetido };
   });
 }
 

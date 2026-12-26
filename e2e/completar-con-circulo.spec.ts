@@ -342,3 +342,76 @@ test("dos equipos completan lo mismo a la vez: queda una vez y al otro se le dic
   await a.context().close();
   await b.context().close();
 });
+
+test("con la lista vieja: «Deshacer» deja lo que puso la otra persona, y no se ofrece si ya lo había completado", async ({
+  browser,
+}) => {
+  const p = await piso({
+    uno: { tipo: "otro", texto: "Avisar al familiar" },
+    dos: { tipo: "otro", texto: "Retirar sonda" },
+    tres: { tipo: "otro", texto: "Hablar con trabajo social" },
+  });
+  const persona = (nombre: string) =>
+    psql(`select id from public.personal where servicio_id = '${p.j.servicioId}'
+           and nombre_completo = '${nombre.replace(/'/g, "''")}'`);
+  const residente = persona(p.j.residente);
+  const loTiene = (id: string) =>
+    psql(`with recursive c as (select id, 1 as n from public.pendientes where id = '${id}'
+            union all select x.id, c.n + 1 from public.pendientes x join c on x.anterior_id = c.id)
+          select coalesce((select a.asignada_a::text from public.pendiente_asignaciones a
+             where a.retirada_en is null and a.pendiente_id = (select id from c order by n desc limit 1)), 'nadie')`);
+
+  const b = (await dispositivoDe(p.j.servicioId, p.j.medicos[1])).schema("app");
+  const haceB = async (nombre: string, args: object) => {
+    const { error } = await b.rpc(nombre as never, args as never);
+    if (error) throw new Error(`${nombre}: ${error.message}`);
+  };
+  /** A con su lista como estaba al abrirla: ni en vivo ni lecturas nuevas. */
+  const listaDeA = async () => {
+    const a = await contexto(browser);
+    await a.routeWebSocket(/realtime/, () => {});
+    await a.goto(`/e/${await crearEnlacePersona(p.j.servicioId, p.j.medicos[0])}`);
+    await expect(a).toHaveURL(/\/(hoy|inicio)$/, { timeout: 20_000 });
+    await aPendientes(a);
+    await a.route(
+      (u) => u.searchParams.has("_rsc"),
+      () => {},
+    );
+    return a;
+  };
+
+  // B lo asigna después de que A abrió la lista: A completa y deshace, y sigue asignado.
+  let a = await listaDeA();
+  await haceB("fn_asignar_pendiente", { p_pendiente: p.ids.uno, p_para: residente });
+  await expect(renglon(a, "Avisar al familiar")).not.toContainText("Asignado a");
+  await circulo(renglon(a, "Avisar al familiar")).click();
+  await expect.poll(() => cadena(p.ids.uno)).toBe("resuelto");
+  await deshacer(a).click();
+  await expect.poll(() => cadena(p.ids.uno)).toBe("resuelto,abierto");
+  expect(loTiene(p.ids.uno)).toBe(residente);
+  await a.context().close();
+
+  // B ya lo había completado: se dice quién y no hay «Deshacer».
+  a = await listaDeA();
+  await haceB("fn_resolver_pendiente", { p_pendiente: p.ids.dos });
+  await expect(renglon(a, "Retirar sonda")).toHaveAttribute("data-situacion", "pendiente");
+  await circulo(renglon(a, "Retirar sonda")).click();
+  await expect(a.getByRole("status").filter({ hasText: /Ya lo cerró/ })).toBeVisible();
+  await expect(deshacer(a)).toHaveCount(0);
+  expect(cadena(p.ids.dos)).toBe("resuelto");
+  await a.context().close();
+
+  // B ya lo había asignado a la misma persona: tampoco hay nada que deshacer.
+  a = await listaDeA();
+  await haceB("fn_asignar_pendiente", { p_pendiente: p.ids.tres, p_para: residente });
+  const r = renglon(a, "Hablar con trabajo social");
+  await abrir(r);
+  await r.locator("[data-asignar]").click();
+  const hoja = a.getByRole("dialog").filter({ has: a.locator("[data-hoja-asignar]") });
+  await hoja.getByRole("radio", { name: /R2/ }).first().click();
+  await hoja.locator("[data-asignar]").click();
+  await expect(a.getByRole("status").filter({ hasText: "Ya lo tenía" })).toBeVisible();
+  await expect(deshacer(a)).toHaveCount(0);
+  expect(loTiene(p.ids.tres)).toBe(residente);
+  await a.context().close();
+});

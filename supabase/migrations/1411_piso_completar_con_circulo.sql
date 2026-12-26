@@ -7,6 +7,8 @@
 --    quién dijo «Voy yo». Si otra persona ya le anotó algo a lo hecho, se queda como está.
 --  · app.fn_deshacer_asignacion, app.fn_deshacer_foto y app.fn_deshacer_bateria (nuevas): «Deshacer» de asignar, de una
 --    foto y de una captura de laboratorios. Solo lo propio, 10 minutos, y nada si otra persona ya siguió.
+--    Regresan a lo que ese guardado reemplazó en la base, no a lo que la persona veía al abrir. Si no cambió nada
+--    (app.fn_asignar_pendiente contesta «cambio»), la pantalla no ofrece «Deshacer».
 --  · app.pendientes_del_servicio dice cuántas fotos tiene cada pendiente; app.fotos_del_pendiente las da.
 --
 -- Nada de esto depende del interruptor de «piso»: protege igual encendido o apagado.
@@ -71,6 +73,14 @@ begin
        for update;
     if s.id is null then
       -- Nada que deshacer: sigue abierto (y en su primer tiempo).
+      perform app.guardado_listo(p_clave, jsonb_build_object('pendiente_id', p.id));
+      return jsonb_build_object('pendiente', to_jsonb(p), 'cancelado', null, 'solicitud_deshecha', null);
+    end if;
+    -- 1411: la suya ya la había deshecho, y otra persona volvió a pedirlo: esa se queda (también ante el jefe).
+    if s.registrada_por is distinct from v_yo
+       and exists (select from public.pendiente_solicitudes x
+                    where x.servicio_id = v_servicio and x.pendiente_id = p.id and x.registrada_por = v_yo
+                      and x.deshecha_en is not null) then
       perform app.guardado_listo(p_clave, jsonb_build_object('pendiente_id', p.id));
       return jsonb_build_object('pendiente', to_jsonb(p), 'cancelado', null, 'solicitud_deshecha', null);
     end if;
@@ -228,6 +238,85 @@ begin
 end $function$;
 comment on function app.fn_agregar_resultado_pendiente(uuid, text, uuid) is
   'guardado: agrega un renglón a un pendiente hecho, con quién y cuándo; no reescribe el cierre (0671, 0979, 1411)';
+
+-- Asignar dice si cambió algo: sin cambio (ya lo tenía esa persona) no hay nada propio que deshacer.
+create or replace function app.fn_asignar_pendiente(p_pendiente uuid, p_para uuid DEFAULT NULL::uuid, p_clave uuid DEFAULT NULL::uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+declare
+  v_servicio uuid := app.exigir_captura();
+  v_jefe boolean := app.es_jefe();
+  v_yo public.personal;
+  v_para public.personal;
+  v_previa public.pendiente_asignaciones;
+  v_asig public.pendiente_asignaciones;
+  v_prioridad uuid;
+  v_dirigido jsonb;
+  p public.pendientes;
+begin
+  select * into v_yo from public.personal x
+   where x.id = app.personal_actual() and x.servicio_id = v_servicio and x.activo;
+  if not v_jefe and (v_yo.id is null or v_yo.tipo <> 'medico_base') then
+    raise exception 'Solo el jefe o un médico de base asigna pendientes' using errcode = '42501';
+  end if;
+  if p_clave is not null then
+    select * into v_asig from public.pendiente_asignaciones a
+     where a.servicio_id = v_servicio and a.clave_idempotencia = p_clave;
+    if v_asig.id is not null then
+      return jsonb_build_object('pendiente_id', v_asig.pendiente_id, 'asignada_a', v_asig.asignada_a,
+                                'repetida', true, 'cambio', true);
+    end if;
+  end if;
+  select * into p from public.pendientes x where x.id = p_pendiente and x.servicio_id = v_servicio;
+  if p.id is null then
+    raise exception 'Pendiente no encontrado' using errcode = 'P0002';
+  end if;
+  perform app.censo_tomar_estancia(p.estancia_id);
+  select * into p from public.pendientes x where x.id = p_pendiente for update;
+  if p.estado <> 'abierto' then
+    -- Asignar algo ya cerrado no tiene «lo mismo que había»: siempre se dice quién lo cerró.
+    perform app.rechazar_ya_hecho(
+      case when p.cierre_decision = 'anulado' then 'anulado'
+           when p.estado = 'cancelado' then 'no_aplica' else 'cerrado' end,
+      p.cerrado_por, p.cerrado_en, v_servicio);
+  end if;
+  if p_para is not null then
+    v_para := app.residente_activo(v_servicio, p_para);
+    if v_para.id is null then
+      raise exception 'Elige un residente activo del servicio' using errcode = '22023';
+    end if;
+  end if;
+  select r.id into v_prioridad from public.pendiente_prioridades r
+   where r.servicio_id = v_servicio and r.pendiente_id = p.id and r.retirada_en is null;
+  if v_prioridad is not null then
+    if not v_jefe then
+      raise exception 'Es prioritario del jefe: lo dirige el jefe' using errcode = '42501';
+    end if;
+    v_dirigido := app.fn_prioridad_dirigir(v_prioridad, p_para);
+    return jsonb_build_object('pendiente_id', p.id, 'asignada_a', p_para, 'repetida', false, 'prioritario', true,
+                              'cambio', v_dirigido -> 'cambio');
+  end if;
+  select * into v_previa from public.pendiente_asignaciones a
+   where a.servicio_id = v_servicio and a.pendiente_id = p.id and a.retirada_en is null
+     for update;
+  if v_previa.asignada_a is not distinct from p_para then
+    return jsonb_build_object('pendiente_id', p.id, 'asignada_a', p_para, 'repetida', true, 'cambio', false);
+  end if;
+  if v_previa.id is not null then
+    update public.pendiente_asignaciones set retirada_en = now(), retirada_por = v_yo.id
+     where id = v_previa.id;
+  end if;
+  if p_para is not null then
+    insert into public.pendiente_asignaciones
+      (unidad_id, servicio_id, pendiente_id, estancia_id, asignada_a, asignada_por, origen, clave_idempotencia)
+    values (p.unidad_id, v_servicio, p.id, p.estancia_id, p_para, v_yo.id,
+            case when v_jefe then 'jefe' else 'medico_base' end, p_clave);
+  end if;
+  return jsonb_build_object('pendiente_id', p.id, 'asignada_a', p_para, 'repetida', false, 'cambio', true);
+end $function$;
 
 -- «Deshacer» de asignar: regresa a quien lo tenía antes de ese cambio, si nadie lo cambió después.
 create function app.fn_deshacer_asignacion(p_pendiente uuid, p_quedo uuid default null, p_clave uuid default null) returns jsonb

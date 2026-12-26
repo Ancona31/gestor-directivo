@@ -681,7 +681,10 @@ export function ProveedorPiso({
     }),
     [mostrar, revisar, quitar],
   );
-  /** Aviso con «Deshacer» del pendiente (regresa al tiempo anterior o reabre lo cerrado). */
+  /**
+   * Aviso con «Deshacer» del pendiente (regresa al tiempo anterior o reabre lo cerrado). Sin `cambio` (ya
+   * estaba así), sin él: no hay nada propio que deshacer.
+   */
   const deshacerPendiente = useCallback(
     (pendienteId: string, mensaje: string) =>
       conDeshacer({
@@ -700,6 +703,7 @@ export function ProveedorPiso({
       mensaje: string,
       pendienteId: string,
       icono: NombreIcono,
+      cambio: boolean,
       accionIcono?: AvisoPiso["accionIcono"],
     ) =>
       mostrar({
@@ -709,7 +713,7 @@ export function ProveedorPiso({
         tono: "verde",
         // Dentro de la lista abierta si la hay (Resumen de piso): fuera de ella sería inerte.
         accionIcono,
-        accion: deshacerPendiente(pendienteId, mensaje),
+        accion: cambio ? deshacerPendiente(pendienteId, mensaje) : undefined,
       }),
     [mostrar, deshacerPendiente],
   );
@@ -848,7 +852,13 @@ export function ProveedorPiso({
             },
             (r) => {
               if (!revisar(r)) return quitar(pendienteId);
-              avisarConDeshacer(YA_LLEGO_MATERIAL, de.paciente ?? texto, pendienteId, "cheque");
+              avisarConDeshacer(
+                YA_LLEGO_MATERIAL,
+                de.paciente ?? texto,
+                pendienteId,
+                "cheque",
+                r.valor.cambio,
+              );
             },
             () => quitar(pendienteId),
           );
@@ -1000,17 +1010,19 @@ export function ProveedorPiso({
                       alElegir: imprimirDe,
                     }
                   : null,
-              deshacer: {
-                hacer: async () => {
-                  const d = await deshacerPendienteAccion(pendienteId).catch(noSabemos);
-                  if (!d.ok) {
-                    if (d.sesionVencida) setSesionVencida(true);
-                    return d.error;
+              deshacer: r.valor.cambio
+                ? {
+                    hacer: async () => {
+                      const d = await deshacerPendienteAccion(pendienteId).catch(noSabemos);
+                      if (!d.ok) {
+                        if (d.sesionVencida) setSesionVencida(true);
+                        return d.error;
+                      }
+                      quitar(pendienteId);
+                      return null;
+                    },
                   }
-                  quitar(pendienteId);
-                  return null;
-                },
-              },
+                : null,
               textoDeshecho: `Se deshizo · ${texto}`,
             });
             return;
@@ -1043,7 +1055,7 @@ export function ProveedorPiso({
                         alElegir: evidenciaDeEste,
                       }
                     : undefined,
-            accion: deshacerPendiente(pendienteId, texto),
+            accion: r.valor.cambio ? deshacerPendiente(pendienteId, texto) : undefined,
           });
         },
         () => quitar(pendienteId),
@@ -1178,7 +1190,7 @@ export function ProveedorPiso({
       },
       (r) => {
         if (!revisar(r)) return quitar(o.pendienteId);
-        avisarConDeshacer("Hecho con foto", mensaje, o.pendienteId, "cheque");
+        avisarConDeshacer("Hecho con foto", mensaje, o.pendienteId, "cheque", r.valor.cambio);
       },
       () => quitar(o.pendienteId),
     );
@@ -1261,10 +1273,11 @@ export function ProveedorPiso({
             ["Sin hoja de Argus · ahora a recabar", x.paciente].filter(Boolean).join(" · "),
             x.pendienteId,
             "cheque",
+            r.valor.cambio,
           );
           return null;
         }}
-        alImpreso={({ folio, formato, paciente, pendienteId, ciclo }) => {
+        alImpreso={({ folio, formato, paciente, pendienteId, ciclo, cambio }) => {
           setSolicitud(null);
           // Imprimir cumplió el primer tiempo (0401): el pendiente pasa a «recabar».
           if (ciclo && pendienteId) {
@@ -1281,6 +1294,7 @@ export function ProveedorPiso({
                 .join(" · "),
               pendienteId,
               "imprimir",
+              cambio,
             );
             return;
           }
@@ -1362,7 +1376,7 @@ export function ProveedorPiso({
               }
             : undefined;
           if (deshacer === true)
-            avisarConDeshacer("Listo", texto, p.pendienteId, "cheque", conFoto);
+            avisarConDeshacer("Listo", texto, p.pendienteId, "cheque", true, conFoto);
           else if (deshacer)
             mostrar({
               titulo: sigue ? "Guardada; sigue pendiente" : "Listo",
@@ -1400,7 +1414,7 @@ export function ProveedorPiso({
           setEspecial(null);
           reimprimir(p);
         }}
-        alCerrado={(p, mensaje) => {
+        alCerrado={(p, mensaje, cambio) => {
           setEspecial(null);
           setOcultos((s) => new Set(s).add(p.pendienteId));
           avisarConDeshacer(
@@ -1408,6 +1422,7 @@ export function ProveedorPiso({
             [mensaje, p.paciente].filter(Boolean).join(" · "),
             p.pendienteId,
             "cheque",
+            cambio,
           );
         }}
       />
@@ -1419,7 +1434,7 @@ export function ProveedorPiso({
           setOtro(null);
           revisar(r);
         }}
-        alCerrado={(p, mensaje) => {
+        alCerrado={(p, mensaje, cambio) => {
           setOtro(null);
           setOcultos((s) => new Set(s).add(p.pendienteId));
           avisarConDeshacer(
@@ -1427,6 +1442,7 @@ export function ProveedorPiso({
             [mensaje, p.paciente].filter(Boolean).join(" · "),
             p.pendienteId,
             "cheque",
+            cambio,
           );
         }}
       />
@@ -1439,22 +1455,26 @@ export function ProveedorPiso({
           setAsignar(null);
           revisar(r);
         }}
-        alAsignado={(p, para) => {
+        alAsignado={(p, para, cambio) => {
           setAsignar(null);
           // Desde las listas de Resumen el texto ya trae al paciente: no se repite.
           const mensaje = [p.texto, p.paciente && !p.texto.endsWith(p.paciente) ? p.paciente : null]
             .filter(Boolean)
             .join(" · ");
           mostrar({
-            titulo: para ? `Asignado a ${residenteCorto(para)}` : "A quien lo tome",
+            titulo: para
+              ? `${cambio ? "Asignado a" : "Ya lo tenía"} ${residenteCorto(para)}`
+              : "A quien lo tome",
             mensaje,
-            accion: conDeshacer({
-              nombre: "Deshacer la asignación",
-              sobre: `pendiente:${p.pendienteId}`,
-              accion: deshacerAsignacionAccion,
-              args: (clave) => [p.pendienteId, para?.id ?? null, clave],
-              mensaje,
-            }),
+            accion: cambio
+              ? conDeshacer({
+                  nombre: "Deshacer la asignación",
+                  sobre: `pendiente:${p.pendienteId}`,
+                  accion: deshacerAsignacionAccion,
+                  args: (clave) => [p.pendienteId, para?.id ?? null, clave],
+                  mensaje,
+                })
+              : undefined,
             icono: "persona",
             tono: "acento",
             enPagina: true,

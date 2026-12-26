@@ -11,8 +11,8 @@ export PGUSER="${PGUSER:-postgres}" PGPASSWORD="${PGPASSWORD:-postgres}" PGDATAB
 q() { psql -X -q -At -v ON_ERROR_STOP=1 -v VERBOSITY=verbose "$@"; }
 TMP="$(mktemp -d)"
 fallas=0
-read -r UA SA UB SB ANA BETO CARLA P_ANA P_BETO P_CARLA BASE P_BASE ANA2 <<<"$(q -c \
-  "select string_agg(gen_random_uuid()::text, ' ') from generate_series(1, 13)")"
+read -r UA SA UB SB ANA BETO CARLA P_ANA P_BETO P_CARLA BASE P_BASE ANA2 BASE2 P_BASE2 <<<"$(q -c \
+  "select string_agg(gen_random_uuid()::text, ' ') from generate_series(1, 15)")"
 
 limpiar() {
   local salida=$?
@@ -25,7 +25,7 @@ SQL
     echo "  ✗ limpieza: $(grep -m1 -oE 'Quedaron.*|ERROR.*' "$TMP/barrido")"
     salida=1
   fi
-  q -c "delete from auth.users where id in ('$ANA', '$BETO', '$CARLA', '$BASE', '$ANA2')" >/dev/null || salida=1
+  q -c "delete from auth.users where id in ('$ANA', '$BETO', '$CARLA', '$BASE', '$ANA2', '$BASE2')" >/dev/null || salida=1
   rm -rf "$TMP"
   exit "$salida"
 }
@@ -38,22 +38,24 @@ insert into public.servicios (id, unidad_id, nombre, clave) values
   ('$SA', '$UA', 'Ortopedia', 'ortopedia'), ('$SB', '$UB', 'Ortopedia', 'ortopedia');
 insert into public.configuracion_servicio (servicio_id, unidad_id) values ('$SA', '$UA'), ('$SB', '$UB');
 insert into auth.users (id, is_anonymous) values ('$ANA', true), ('$BETO', true), ('$CARLA', true), ('$BASE', true),
-  ('$ANA2', true);
+  ('$ANA2', true), ('$BASE2', true);
 insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) values
   ('$P_ANA', '$UA', '$SA', 'residente', 'Ana Ficticia'), ('$P_BETO', '$UA', '$SA', 'residente', 'Beto Ficticio'),
   ('$P_CARLA', '$UB', '$SB', 'residente', 'Carla Vecina'),
-  ('$P_BASE', '$UA', '$SA', 'medico_base', 'Berta Ficticia');
+  ('$P_BASE', '$UA', '$SA', 'medico_base', 'Berta Ficticia'),
+  ('$P_BASE2', '$UA', '$SA', 'medico_base', 'Bruno Ficticio');
 insert into public.residentes (personal_id, unidad_id, servicio_id, grado) values
   ('$P_ANA', '$UA', '$SA', 'R2'), ('$P_BETO', '$UA', '$SA', 'R3'), ('$P_CARLA', '$UB', '$SB', 'R1');
 insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula, turno, orden_rol)
-  values ('$P_BASE', '$UA', '$SA', '99141101', 'matutino', 1);
+  values ('$P_BASE', '$UA', '$SA', '99141101', 'matutino', 1), ('$P_BASE2', '$UA', '$SA', '99141102', 'vespertino', 2);
 insert into public.sesiones_dispositivo
     (id, servicio_id, unidad_id, ambito, personal_declarado_id, nombre_fijo, compartida, origen, recordado) values
   ('$ANA', '$SA', '$UA', 'personal', '$P_ANA', true, false, 'pin', true),
   ('$BETO', '$SA', '$UA', 'personal', '$P_BETO', true, false, 'pin', true),
   ('$CARLA', '$SB', '$UB', 'personal', '$P_CARLA', true, false, 'pin', true),
   ('$BASE', '$SA', '$UA', 'personal', '$P_BASE', true, false, 'pin', true),
-  ('$ANA2', '$SA', '$UA', 'personal', '$P_ANA', true, false, 'pin', true);
+  ('$ANA2', '$SA', '$UA', 'personal', '$P_ANA', true, false, 'pin', true),
+  ('$BASE2', '$SA', '$UA', 'personal', '$P_BASE2', true, false, 'pin', true);
 commit;
 SQL
 
@@ -171,11 +173,24 @@ for PROTEGE in true false; do
   dice "y su reintento no quita nada más" "$(pide "$BASE" "app.fn_deshacer_asignacion('$P', '$P_BETO', '$K')")" '"repetido": true'
   es "sigue con quien lo tenía" "$(lo_tiene "$P")" "Ana"
 
+  nuevo
+  a_la_vez "$BASE2" "$(asigna "$P_ANA")" "$BASE" "$(asigna "$P_BETO")"
+  dice "Bruno lo asigna a Ana y Berta, que lo veía sin asignar, a Beto: sí cambió" "$SEGUNDA" '"cambio": true'
+  guarda "$BASE" "app.fn_deshacer_asignacion('$P', '$P_BETO', '$(clave)')" >/dev/null
+  es "Berta deshace: queda como lo dejó Bruno, no sin asignar" "$(lo_tiene "$P")" "Ana"
+  a_la_vez "$BASE2" "$(asigna "$P_BETO")" "$BASE" "$(asigna "$P_BETO")"
+  dice "los dos lo asignan a Beto: a Berta se le dice que no cambió nada" "$SEGUNDA" '"cambio": false'
+  dice "y su «Deshacer» no quita lo de Bruno" "$(pide "$BASE" "app.fn_deshacer_asignacion('$P', '$P_BETO', '$(clave)')")" 'Otra persona ya cambió'
+  es "sigue con Beto" "$(lo_tiene "$P")" "Beto"
+
   nuevo "$ANA" ecg
   a_la_vez "$ANA" "app.fn_pendiente_solicitar('$P', gen_random_uuid())" "$BETO" "app.fn_pendiente_solicitar('$P', gen_random_uuid())"
   dice "los dos entregan la misma solicitud: a Beto se le dice quién" "$SEGUNDA" 'Ya la entregó R2 Ana Ficticia'
   es "y queda una" "$(q -c "select count(*) from public.pendiente_solicitudes where pendiente_id = '$P' and deshecha_en is null")" 1
   guarda "$ANA" "$(deshaz)" >/dev/null
+  a_la_vez "$BETO" "app.fn_pendiente_solicitar('$P', gen_random_uuid())" "$ANA2" "$(deshaz)"
+  es "Ana deshizo la suya; Beto la entrega mientras ella vuelve a deshacer: la de Beto se queda" \
+    "$(q -c "select registrada_por from public.pendiente_solicitudes where pendiente_id = '$P' and deshecha_en is null")" "$P_BETO"
   guarda "$ANA" "app.fn_decidir_pendiente('$P', 'no_aplica', 'De prueba')" >/dev/null
 
   nuevo "$ANA" actualizar_labs

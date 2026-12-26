@@ -253,7 +253,7 @@ export function HojaCierre({
       },
       (r) => {
         if (!r.ok) return r.yaHecho && alYaHecho ? alYaHecho(r) : setError(r.error);
-        alCerrado(abierta, texto || "Ya está", true);
+        alCerrado(abierta, texto || "Ya está", r.valor.cambio);
       },
     );
   }
@@ -417,7 +417,8 @@ export function HojaOtro({
 }: {
   abierta: PendienteDeHoja | null;
   alCerrar: () => void;
-  alCerrado: (p: PendienteDeHoja, mensaje: string) => void;
+  /** `cambio`: false si ya estaba hecho y no hay nada propio que deshacer. */
+  alCerrado: (p: PendienteDeHoja, mensaje: string, cambio: boolean) => void;
   alYaHecho?: AlYaHecho;
   /** «No aplica» o «Anular» (0640), si quien mira puede. */
   quitar?: QuitarDesdeHoja;
@@ -457,7 +458,11 @@ export function HojaOtro({
           return alYaHecho(r);
         }
         foto.reiniciar();
-        alCerrado(abierta, nota.trim() || (conFoto ? "Con foto como evidencia" : "Hecho"));
+        alCerrado(
+          abierta,
+          nota.trim() || (conFoto ? "Con foto como evidencia" : "Hecho"),
+          r.valor.cambio,
+        );
       },
     );
   }
@@ -566,7 +571,8 @@ export function HojaAsignar({
   quitar?: QuitarDesdeHoja;
   alCerrar: () => void;
   alYaHecho?: AlYaHecho;
-  alAsignado: (p: PendienteDeHoja, para: ResidenteParaPedir | null) => void;
+  /** `cambio`: false si ya lo tenía esa persona. */
+  alAsignado: (p: PendienteDeHoja, para: ResidenteParaPedir | null, cambio: boolean) => void;
   /**
    * Solo el jefe, si no es prioritario ya: el interruptor «Prioritario» (m3; antes un botón que
    * abría «Marcar como prioritario»). Encendido, el botón dice «Marcar prioritario» y aparece la
@@ -651,7 +657,7 @@ export function HojaAsignar({
       },
       (r) => {
         if (!r.ok) return r.yaHecho && alYaHecho ? alYaHecho(r) : setError(r.error);
-        alAsignado(abierta, elegido);
+        alAsignado(abierta, elegido, r.valor.cambio);
       },
     );
   }

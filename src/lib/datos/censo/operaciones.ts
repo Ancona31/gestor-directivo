@@ -883,7 +883,7 @@ export async function resolverPendiente(
   cliente: ClienteSupabase,
   pendienteId: string,
   nota?: string,
-): Promise<{ pendiente: Pendiente; siguiente: Pendiente | null }> {
+): Promise<{ pendiente: Pendiente; siguiente: Pendiente | null; repetido?: boolean }> {
   return (await llamar(
     cliente,
     "fn_resolver_pendiente",
@@ -891,6 +891,7 @@ export async function resolverPendiente(
   )) as unknown as {
     pendiente: Pendiente;
     siguiente: Pendiente | null;
+    repetido?: boolean;
   };
 }
 
@@ -977,20 +978,20 @@ export async function marcarSolicitudImpresa(
 /**
  * Asignar un pendiente abierto a un residente activo del servicio, o dejarlo «a quien lo tome»
  * con `para` nulo (0401). Solo el jefe (dirige; si es prioritario, con su operación) o un médico
- * de base. La base vuelve a comprobarlo todo.
+ * de base. La base vuelve a comprobarlo todo. `cambio`: false si ya lo tenía esa persona.
  */
 export async function asignarPendiente(
   cliente: ClienteSupabase,
   pendienteId: string,
   para: string | null,
   clave?: string,
-): Promise<{ asignadaA: string | null }> {
+): Promise<{ asignadaA: string | null; cambio: boolean }> {
   const r = (await llamar(
     cliente,
     "fn_asignar_pendiente",
     sinVacios({ p_pendiente: pendienteId, p_para: para ?? undefined, p_clave: clave }),
-  )) as { asignada_a: string | null };
-  return { asignadaA: r.asignada_a ?? null };
+  )) as { asignada_a: string | null; cambio?: boolean };
+  return { asignadaA: r.asignada_a ?? null, cambio: r.cambio !== false };
 }
 
 /**
@@ -1312,12 +1313,12 @@ export async function decidirPendiente(
   pendienteId: string,
   decision: DecisionPendiente,
   nota?: string,
-): Promise<{ pendiente: Pendiente; siguiente: Pendiente | null }> {
+): Promise<{ pendiente: Pendiente; siguiente: Pendiente | null; repetido?: boolean }> {
   return (await llamar(
     cliente,
     "fn_decidir_pendiente",
     sinVacios({ p_pendiente: pendienteId, p_decision: decision, p_nota: nota }),
-  )) as unknown as { pendiente: Pendiente; siguiente: Pendiente | null };
+  )) as unknown as { pendiente: Pendiente; siguiente: Pendiente | null; repetido?: boolean };
 }
 
 /**
