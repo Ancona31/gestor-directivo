@@ -9,6 +9,8 @@ Comprobado leyendo `develop` (98b1aea) y con dos personas a la vez en una base l
 - **Guardado sin respuesta** (`src/lib/navegacion/acciones.ts`): si se perdió la respuesta, lo dice y deja reintentar.
 - **Choque de versión:** 52 funciones lo avisan con `PT409` (1307). Nunca con `40001`: PostgREST anterior a la 16 lo repite sin fin. Lo cuida la prueba 1307.
 - **Revisiones automáticas del CI:** aislamiento, capas, frontera, secretos, migraciones y guardados.
+- **Separación entre hospitales, revisada sola** (1486 a 1488, en `supabase/tests`): toda función que recibe un id se llama con los de otro hospital y los de otro servicio del mismo, y todas se comparan con el vecino presente y sin él. La 1487 lee el código de cada función: cada tabla que lee o cambia compara su servicio. Lo pendiente va contado, sin nombres; el número solo baja. Si tu función falla ahí, el mensaje dice qué hacer.
+- **Dos hospitales para cualquier prueba SQL:** `\ir lib/dos_hospitales.sql`, `pg_temp.entrar('b', 'residente')`, `pg_temp.agregar(…)`. Cada uno trae dos servicios con los mismos textos y claves. Una tabla nueva entra sola.
 
 ## Cómo usa la regla cada módulo
 1. **Pantalla:** `const { visto, clave, trasChoque } = useVisto(abierta ? id : null, { cama })`. Manda solo lo que se toca: `{ nuevo, visto, clave: clave(nuevo) }`. Muestra: `/muestra/guardados`.
@@ -74,7 +76,5 @@ Reparto confirmado por el Project Manager el 24-dic. `P` = `src/app/(personal)`,
 ## RELEVO 26-dic-2026, 04:20 UTC
 - **Pedidos en curso, en el orden del PM:** (1) partir `base-de-datos-horas`, PR 252; (2) 2026-12-26-30, al salir o cambiar de persona la pestaña no conserva nada de la cuenta anterior; (3) 2026-12-26-27, los dos primeros PR de la fase 2. Aparte, PR 249 (migración 1317): se une después de la 1316 y lo comprueba Rendimiento por mensaje. PR 250, plan de la fase 2: se une al poner las dos respuestas de Ángel (§7). **Unidos:** 228, 233, 234 y 245.
 - **Ayudantes en marcha,** cada uno en su carpeta de `/tmp/claude-0/s/689251250387/scratchpad`, sin permiso de subir ni de abrir PR: `f2zona` (rama `base/f2-zona`, migraciones 1480 a 1484): zona válida, zona en la misma lectura de la sesión, `fechas.ts` y `useZona()`. `f2candados` (`base/f2-candados`, 1485 a 1489, parte del 249): siembra de dos hospitales, prueba cruzada y listas que solo bajan. `pest` (`base/pestana-de-su-persona`, sin migración): limpieza de la pestaña; Acceso cedió la salida del jefe solo para esto. Instrucciones en `construir.md`.
-- **Falta al recibirlos:** revisar, correr `npm run tipos:bd` si agregan funciones (con Supabase local), subir, abrir el PR y vigilarlo. En el 252, anotar cuánto tarda cada parte.
 - **Decisiones que no están en otro lado:** el bloqueo de la zona con datos y el pie de los PDF esperan a Ángel; no se construyen. El tablero del jefe es de Quirófano hasta que abra Indicadores. Lo reservado está en `f2/` de esa carpeta y con el PM, nunca en GitHub; en PR, commits y pruebas va solo la regla.
-- **Lo que no sirvió:** correr las tres horas en una máquina. En local, Postgres se apaga si el contenedor descansa (`service postgresql start`); Docker, igual.
 - **Regla de Ángel:** buscar, probar y construir lo hacen ayudantes; al PM se le escribe solo al terminar, al detenerse o para decidir.
