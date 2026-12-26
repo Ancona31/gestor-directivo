@@ -216,7 +216,7 @@ Una guardia va de 07:00 a 07:00, en la hora de la unidad. Mientras la pasada no 
 - **Pase de hoy:** vistos hoy, de los internados ahora; «pendientes nuevos» son los agregados a mano hoy, sin los anulados.
 - **De este momento, y así se rotulan:** Ocupación, Salidas y Pendientes.
 
-### 13 ter. La entrega enseña todo lo que se operó (Ángel, 26-dic; 1432)
+### 13 ter. La entrega enseña todo lo que se operó (Ángel, 26-dic; 1389)
 
 «debe mostrar todo, a final de cuentas es una cirugía. No es como que esté limitado a un paciente. Te tiene que mostrar todo lo que se hizo pues en la guardia.»
 

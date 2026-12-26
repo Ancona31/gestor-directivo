@@ -119,7 +119,7 @@ ingresos debe pasar lo mismo.
   - [Ángel] (26 dic: «Sí, está bien») **Quien debía recibir la tardía ve las dos.** Si la guardia A
     entrega tarde, de 05:00 a 07:00, la B ve la de A y la suya; cada una dice de qué guardia es. Toca
     «Recibido» en la de A sin que le estorbe para entregar la propia: el botón principal sigue siendo
-    «Entregar guardia», con los mismos toques. Solo la acusa quien ya podía (1432).
+    «Entregar guardia», con los mismos toques. Solo la acusa quien ya podía (1389).
     - [Claude] A las 07:00, si no se acusó, ya no se puede: es lo que la base ya hacía. Queda «Sin
       acuse» en Entregas anteriores.
     - [Claude] Igual al revés: si a la C le entregan a tiempo mientras la A todavía debe la suya, la C

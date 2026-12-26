@@ -518,7 +518,7 @@ describe("clave CIE-10 dentro de una frase (D2)", () => {
   });
 });
 
-describe("todo lo que se operó en la guardia (Ángel, 26 dic; 1432)", () => {
+describe("todo lo que se operó en la guardia (Ángel, 26 dic; 1389)", () => {
   type Fila = Parameters<typeof parrafosEntrega>[0];
   const cirugia = (cambios: object) => ({
     cirugia_id: "c1",

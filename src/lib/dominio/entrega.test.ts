@@ -23,7 +23,7 @@ const CORTE_RELEVO = "2026-12-03T13:00:00Z"; // 07:00 de pared
 const LIMITE_0900 = "2026-12-03T15:00:00Z"; // 09:00 de pared (una hora de corte que eligió el jefe)
 const en = (iso: string) => new Date(iso);
 
-describe("la otra entrega que le hicieron a su guardia (1432)", () => {
+describe("la otra entrega que le hicieron a su guardia (1389)", () => {
   it("dice quién la entregó, a qué hora y de qué guardia es", () => {
     const e = { corte: "2026-12-26", entrega: { nombre: "C" }, recibe: { nombre: "A" } };
     expect(textosPorRecibir({ ...e, tarde: true }, "05:30")).toEqual({

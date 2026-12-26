@@ -110,7 +110,7 @@ const acuseDe = (e: EntregaRegistrada | null | undefined, zona: string) =>
 
 /**
  * «Recibido» de una entrega (0330) y cómo quedó, en la primera pantalla y en la última. Una pieza
- * por entrega: junto a la propia puede estar la tardía de la guardia anterior (1432). `seQueda`: si la
+ * por entrega: junto a la propia puede estar la tardía de la guardia anterior (1389). `seQueda`: si la
  * base ya no la acepta, se dice aquí y no se cambia de pantalla.
  */
 function useAcuse(cerrada: EntregaRegistrada | null, puedoRecibir: boolean, seQueda = false) {
@@ -231,7 +231,7 @@ export function EntregaGuardia({
   porRecibir = false,
 }: {
   /**
-   * Es la otra entrega que le hicieron a su guardia (1432): se lee y se recibe, nada más. La propia
+   * Es la otra entrega que le hicieron a su guardia (1389): se lee y se recibe, nada más. La propia
    * la avisa arriba, con su «Recibido».
    */
   porRecibir?: boolean;
@@ -345,7 +345,7 @@ export function EntregaGuardia({
   }, [porRecibir, cerrada, flujo.actual, primero]);
   // El relevo de quien mira cambia solo (19:00, 05:00 o 07:00 siguientes, 0592): la pantalla se
   // pone al día sola (y si alguien toca antes, la base lo rechaza y también se pone al día).
-  // Y a las 07:00, cuando la otra entrega ya no se acusa (1432).
+  // Y a las 07:00, cuando la otra entrega ya no se acusa (1389).
   const vigenteHasta = porRecibir ? null : relevo?.vigenteHasta;
   const acuseHasta = porRecibir ? null : estado?.por_recibir?.hasta;
   useEffect(() => {
@@ -447,7 +447,7 @@ export function EntregaGuardia({
       }
     />
   ) : null;
-  // La otra que le hicieron a su guardia (1432): se avisa arriba; no estorba para cerrar la propia.
+  // La otra que le hicieron a su guardia (1389): se avisa arriba; no estorba para cerrar la propia.
   const [otra] = useState(() => estado?.por_recibir ?? null);
   const otraEntrega = estado?.por_recibir ?? otra;
   const acuseOtra = useAcuse(otraEntrega?.cerrada ?? null, !!estado?.por_recibir);
@@ -468,7 +468,7 @@ export function EntregaGuardia({
         ver={RUTA_ENTREGA_POR_RECIBIR}
       />
     ) : null;
-  // Las que no van en la tarjeta de un paciente (1432): quien no se internó y las de guardias
+  // Las que no van en la tarjeta de un paciente (1389): quien no se internó y las de guardias
   // anteriores que se cerraron después de la última entrega.
   const cirugiasAparte = [
     {
@@ -758,7 +758,7 @@ export function EntregaGuardia({
             disabled
           />
           {entrega.cirugias_operadas !== undefined ? (
-            // La misma cuenta que «Cómo va la guardia» (Ángel, 26 dic; 1432).
+            // La misma cuenta que «Cómo va la guardia» (Ángel, 26 dic; 1389).
             <FilaResumen
               id="s-cirugias"
               data-resumen-cirugias={entrega.cirugias_operadas}

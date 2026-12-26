@@ -1,10 +1,10 @@
--- Pruebas de 1432 (pedido 2026-12-26-75): la entrega enseña todo lo que se operó en la guardia.
+-- Pruebas de 1389 (pedido 2026-12-26-75): la entrega enseña todo lo que se operó en la guardia.
 -- Dos hospitales, A (Mérida) y B (Tijuana), y C, otro servicio del hospital de A, que no ve ni cuenta nada de A.
 -- 1. Todas las cirugías del mismo paciente; quien no se internó; la urgencia que no se ligó; la que se cerró después de
 --    que su guardia entregara; el posquirúrgico que se captura cuando ya entró a otra cirugía.
 -- 2. Con cientos de casos mezclados: la entrega, «Cómo va la guardia» y «Cirugías hoy» del tablero del jefe cuentan lo
 --    mismo, y ninguna cirugía sale dos veces.
--- La entrega tardía y «Recibido» se prueban en 1432_dos_entregas.sql.
+-- La entrega tardía y «Recibido» se prueban en 1389_dos_entregas.sql.
 -- Vale a cualquier hora: las 07:00 de en medio son las de ayer (de guardia) de cada unidad.
 begin;
 set constraints all immediate;
@@ -37,8 +37,8 @@ create or replace function pg_temp.guardar(s text, n text, v uuid) returns uuid
 language sql as $$ insert into k values (s, n, v) returning id $$;
 
 insert into public.unidades (id, nombre, zona_horaria) values
-  (pg_temp.u('a1'), 'Hospital de prueba A 1432', 'America/Merida'),
-  (pg_temp.u('a2'), 'Hospital de prueba B 1432', 'America/Tijuana');
+  (pg_temp.u('a1'), 'Hospital de prueba A 1389', 'America/Merida'),
+  (pg_temp.u('a2'), 'Hospital de prueba B 1389', 'America/Tijuana');
 insert into public.servicios (id, unidad_id, nombre, clave) values
   (pg_temp.u('b1'), pg_temp.u('a1'), 'Ortopedia A', 'ortopedia'),
   (pg_temp.u('b2'), pg_temp.u('a2'), 'Ortopedia B', 'ortopedia'),
@@ -59,7 +59,7 @@ insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula)
 
 -- El NSS sale del hospital y del número del caso.
 create or replace function pg_temp.nss(s text, n integer) returns text
-language sql immutable as $$ select '1432' || right(s, 1) || lpad(n::text, 5, '0') $$;
+language sql immutable as $$ select '1389' || right(s, 1) || lpad(n::text, 5, '0') $$;
 create or replace function pg_temp.ingresar(s text, n integer, caso text, cuando interval, via public.via_ingreso default 'urgencias',
                                             cirugia uuid default null, es_grave boolean default false) returns uuid
 language sql as $$

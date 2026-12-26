@@ -98,7 +98,7 @@ export interface EstadoEntrega {
   puedo_dar_por_entregada?: boolean;
   cerrada: EntregaRegistrada | null;
   /**
-   * La otra entrega que le hicieron a la guardia de quien mira y todavía puede acusar (1432): la
+   * La otra entrega que le hicieron a la guardia de quien mira y todavía puede acusar (1389): la
    * tardía de la guardia anterior, junto a la propia, de 05:00 a 07:00; `hasta`: las 07:00.
    */
   por_recibir?: EstadoEntrega | null;

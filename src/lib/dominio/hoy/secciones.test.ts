@@ -225,7 +225,7 @@ describe("Requiere atención", () => {
     comprobarForma(r);
     expect(r).toMatchObject({ vacia: true, rojo: false, partes: ["Nada requiere atención"] });
   });
-  it("la entrega tardía por recibir (1432) es un renglón, después de «toca entregar», y no va en rojo", () => {
+  it("la entrega tardía por recibir (1389) es un renglón, después de «toca entregar», y no va en rojo", () => {
     const filas = renglonesDeAtencion({ ...NADA, entrega: { vencida: false }, porRecibir: true });
     expect(filas.map((f) => f.clave)).toEqual(["entrega", "por-recibir"]);
     expect(resumenAtencion(filas)).toMatchObject({ cuenta: "2", rojo: false });

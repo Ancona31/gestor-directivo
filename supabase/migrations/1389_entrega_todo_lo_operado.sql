@@ -1,4 +1,4 @@
--- 1432 · La entrega de guardia enseña todo lo que se operó, y la entrega tardía también se ve y se recibe.
+-- 1389 · La entrega de guardia enseña todo lo que se operó, y la entrega tardía también se ve y se recibe.
 -- Origen: Ángel, 26-dic (pedido 2026-12-26-75): «debe mostrar todo, a final de cuentas es una cirugía. No es como que
 -- esté limitado a un paciente. Te tiene que mostrar todo lo que se hizo pues en la guardia.»
 --
@@ -207,10 +207,10 @@ with s as (
   select e.* from rel e
    where e.ingreso_en >= (select desde from g) and e.ingreso_en < (select hasta from g)
 ), operadas as materialized (
-  -- 1432 · Las del conjunto de «Cómo va la guardia», cada una con el internamiento en cuya tarjeta sale.
+  -- 1389 · Las del conjunto de «Cómo va la guardia», cada una con el internamiento en cuya tarjeta sale.
   select x.* from app.cirugias_de_la_entrega(p_corte) x
 ), posoperados as materialized (
-  -- Uno por paciente, con todas sus cirugías de la guardia en orden de entrada (1432) o, si la suya no está
+  -- Uno por paciente, con todas sus cirugías de la guardia en orden de entrada (1389) o, si la suya no está
   -- registrada, por su ingreso posquirúrgico (0969). «cirugia_guardia» es la última: la leen las pantallas de antes.
   select o.estancia_id as id, max(o.entro) as entrada_quirofano,
          jsonb_build_object(
@@ -234,7 +234,7 @@ with s as (
           and (c.estancia_id = e.id
                or (c.estancia_id is null and c.paciente_id = e.paciente_id
                    and coalesce(c.entrada_quirofano, u.entrada_en) > e.ingreso_en - interval '72 hours'))
-          -- 1432 · Es la que ya había entrado al INGRESAR; la reoperación de después no lo es, aunque el ingreso se
+          -- 1389 · Es la que ya había entrado al INGRESAR; la reoperación de después no lo es, aunque el ingreso se
           -- capture tarde…
           and (u.entrada_en <= e.ingreso_en
                or (c.estado = 'realizada'
@@ -304,7 +304,7 @@ select jsonb_build_object(
   'guardia', (select jsonb_build_object('fecha', app.fecha_local(desde, app.zona_horaria_sesion()),
                                         'desde', desde, 'hasta', hasta, 'corte', corte) from g),
   'generado_en', now(),
-  -- 1432 · Cuántas cirugías operadas trae (las de «Cómo va la guardia» que ya entraron) y las que no van en la tarjeta
+  -- 1389 · Cuántas cirugías operadas trae (las de «Cómo va la guardia» que ya entraron) y las que no van en la tarjeta
   -- de un paciente: quien no se internó y las de antes que se cerraron después de la última entrega.
   'cirugias_operadas', (select count(*) from operadas o where not o.anterior),
   'cirugias_aparte', coalesce((select jsonb_agg(o.datos || o.quien order by o.anterior desc, o.entro, o.cirugia_id)
@@ -513,7 +513,7 @@ begin
     'puedo_recibir', coalesce(v_recibir, false),
     'puedo_dar_por_entregada', v_debe is not null and app.es_jefe(),
     'cerrada', case when r.id is not null then app.entrega_guardia_json(r) end,
-    -- 1432 · La otra entrega que le hicieron a su guardia y todavía puede acusar (la tardía, junto a la propia).
+    -- 1389 · La otra entrega que le hicieron a su guardia y todavía puede acusar (la tardía, junto a la propia).
     'por_recibir', app.estado_por_recibir(v_servicio, v_yo, v_ahora));
 end $function$;
 

@@ -590,7 +590,7 @@ function Contenido({
     activos: prioritarios.activos.filter((x) => !piso.oculto(x.pendienteId)),
     soyResidente: prioritarios.soyResidente && rol !== "jefe",
   });
-  // La otra entrega que le hicieron a su guardia: la tardía, junto a la propia (Ángel, 26 dic; 1432).
+  // La otra entrega que le hicieron a su guardia: la tardía, junto a la propia (Ángel, 26 dic; 1389).
   const zona = useZona();
   const otra = entregaAhora?.por_recibir;
   const otraPorRecibir = otra?.cerrada

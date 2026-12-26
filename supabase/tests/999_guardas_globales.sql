@@ -720,7 +720,7 @@ begin
     ('app.recien_ingresado_hasta(uuid, timestamptz)', '{}'),
     ('app.guardia_anterior_del_piso()', '{authenticated}'),
     ('app.cirugias_de_la_guardia(date)', '{authenticated}'),  -- 1312
-    -- 1432 · Todo lo que se operó y la entrega tardía: solo leen, con el servicio de la sesión.
+    -- 1389 · Todo lo que se operó y la entrega tardía: solo leen, con el servicio de la sesión.
     ('app.cirugias_de_la_entrega(date)', '{authenticated}'),
     ('app.datos_por_recibir()', '{authenticated}'),
     ('app.entrega_de_guardia_en(date)', '{authenticated}'),
