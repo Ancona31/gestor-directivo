@@ -70,9 +70,12 @@ async function avisa(page: Page, titulo: string, quien: string) {
 }
 const elegir = (page: Page, boton: string) =>
   aviso(page).getByRole("button", { name: boton, exact: true }).click();
-/** La X solo cierra la tarjeta: lo escrito sigue en la pantalla. */
-async function conLaX(page: Page) {
-  await elegir(page, "Cerrar");
+/** La X (o Escape) solo cierra la tarjeta: lo escrito sigue en la pantalla. */
+async function conLaX(page: Page, conEscape = false) {
+  // Mientras la respuesta termina de llegar, la tarjeta no se cierra.
+  await expect(aviso(page).getByRole("button", { name: /^Dejar/ })).toBeEnabled();
+  if (conEscape) await page.keyboard.press("Escape");
+  else await elegir(page, "Cerrar");
   await expect(aviso(page)).toHaveCount(0);
 }
 
@@ -390,11 +393,14 @@ test("ficha del proveedor: la X conserva lo escrito y «Dejar» suelta solo lo q
   await otra.getByLabel("Correo").fill("ventas@ejemplo.test");
   await guardar(otra);
   await avisa(otra, "El teléfono ya cambió", "Canul");
-  await conLaX(otra);
-  await expect(otra.getByLabel("Teléfono")).toHaveValue("999 000 0002");
-  await expect(otra.getByLabel("Correo")).toHaveValue("ventas@ejemplo.test");
-  await guardar(otra);
-  await avisa(otra, "El teléfono ya cambió", "Canul");
+  // En el teléfono la ficha es una pantalla empujada: el Escape de la tarjeta no la regresa a la lista.
+  for (const conEscape of [false, true]) {
+    await conLaX(otra, conEscape);
+    await expect(otra.getByLabel("Teléfono")).toHaveValue("999 000 0002");
+    await expect(otra.getByLabel("Correo")).toHaveValue("ventas@ejemplo.test");
+    await guardar(otra);
+    await avisa(otra, "El teléfono ya cambió", "Canul");
+  }
   expect(datos()).toBe("999 000 0001");
   await elegir(otra, "Dejar 999 000 0001");
   await expect(aviso(otra)).toHaveCount(0);
