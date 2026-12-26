@@ -242,7 +242,7 @@ Aprobada por Ángel sobre la maqueta «Programación oficial» (22-dic). Pantall
   hoja. No tiene «×». Mientras se arrastra una cirugía no cambia y, en el
   celular, mientras se coloca o se mueve una por toques, se quita para dejar ver el calendario. Qué falta liberar es la misma cuenta
   del tablero del jefe (`porLiberarOficial`); las palabras, en `mesa/franja.ts`.
-- **Enlace público del día** (1319; maqueta aprobada por Ángel el 25-dic, «Con nombre completo»). La
+- **Enlace público del día** (1334; maqueta aprobada por Ángel el 25-dic, «Con nombre completo»). La
   programación oficial liberada, en `/dia/<token>`, sin cuenta, solo lectura y hecha para el celular. No
   es el enlace semanal de la colegiada, que no cambia.
   - **Qué enseña y nada más:** día, hospital, versión y hora en que se liberó; de cada cirugía, hora, sala,
@@ -266,6 +266,9 @@ Aprobada por Ángel sobre la maqueta «Programación oficial» (22-dic). Pantall
     enseñar nada. Si en 2 minutos no logra preguntar (sin red), se vacía con «Sin conexión» y
     «Reintentar»; al volver la red y seguir vigente, regresa sola, en el mismo lugar. Los datos no vienen en
     el código de la página: se piden aparte y al vaciarse no queda ninguno en ella.
+  - **Rápido desde un teléfono:** la primera lectura se pide desde el principio y se pinta sin esperar al
+    programa de la página (`adelanto.ts`): en 4G lento, nombres a la vista en menos de un segundo. Sin
+    JavaScript, la página lo dice.
   - **Protección:** la base guarda solo la huella del token (tabla `privado.oficial_enlaces`). El vigente
     abre siempre; el freno por origen es para quien prueba enlaces que nunca existieron, y los apagados o
     caducados no cuentan. Cada lectura con datos queda registrada. Al robot que arma la vista previa de un

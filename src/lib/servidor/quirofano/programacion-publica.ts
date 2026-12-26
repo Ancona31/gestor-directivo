@@ -20,7 +20,7 @@ import {
 } from "@/lib/servidor/privilegiado/enlace-del-dia";
 
 /**
- * Puerta de las pantallas a los enlaces públicos: el de la colegiada (E4C) y el del día (1319). Lo privilegiado vive en
+ * Puerta de las pantallas a los enlaces públicos: el de la colegiada (E4C) y el del día (1334). Lo privilegiado vive en
  * privilegiado/enlace-colegiada.ts: allí se valida primero (la forma del token, o la sesión del
  * moderador) y solo entonces actúa la clave.
  */
@@ -42,7 +42,7 @@ export async function enlaceDeLaColegiada(
   return enlaceDelModerador(cliente, cicloId, "leer", origen);
 }
 
-/** Lo que ve quien abre `/dia/<token>`: la programación oficial del día (1319), sin sesión. */
+/** Lo que ve quien abre `/dia/<token>`: la programación oficial del día (1334), sin sesión. */
 export async function programacionDelDiaDelEnlace(
   token: string,
   ip: string | null,
@@ -51,8 +51,11 @@ export async function programacionDelDiaDelEnlace(
 }
 
 /** ¿Sigue abriendo `/dia/<token>`, y con qué huella? Null: ya no. */
-export async function huellaDelDiaDelEnlace(token: string): Promise<string | null> {
-  return huellaDelDia(token);
+export async function huellaDelDiaDelEnlace(
+  token: string,
+  ip: string | null,
+): Promise<string | null> {
+  return huellaDelDia(token, ip);
 }
 
 /** El enlace del día para su moderador: lo comparte, lo enciende, lo cambia o lo apaga. */

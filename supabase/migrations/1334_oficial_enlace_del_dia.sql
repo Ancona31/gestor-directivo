@@ -1,4 +1,4 @@
--- 1319 · Quirófano: enlace público de la programación oficial del día (maqueta aprobada por Ángel el
+-- 1334 · Quirófano: enlace público de la programación oficial del día (maqueta aprobada por Ángel el
 -- 25-dic, «Con nombre completo»; docs/especificacion/quirofano-colegiada-mesa.md §11). No es el enlace
 -- semanal de la colegiada (0993), que no cambia.
 --
@@ -23,7 +23,7 @@
 --     y contestan el de ahora con `choque`: nadie apaga sin querer el que otra persona acaba de compartir.
 --   app.programacion_del_dia(p_hash bytea, p_ip text) → jsonb                    [SOLO service_role]
 --     Con «publicada», `huella` y `faltan_ms` (hasta la medianoche de la unidad).
---   app.programacion_del_dia_huella(p_hash bytea) → text                        [SOLO service_role]
+--   app.programacion_del_dia_huella(p_hash bytea, p_ip text) → text             [SOLO service_role]
 --     Lo mismo que `huella`; nulo si ya no abre. Es lo que pregunta la página abierta.
 --     {estado: 'espera' | 'no_disponible' | 'publicada', …}. Inexistente, apagado y caducado son iguales.
 
@@ -47,7 +47,7 @@ alter table privado.oficial_enlaces enable row level security;
 alter table privado.oficial_enlaces force row level security;
 revoke all on privado.oficial_enlaces from public, anon, authenticated, service_role;
 comment on table privado.oficial_enlaces is
-  'Enlaces públicos de la programación oficial, uno vigente por liberación. Solo la huella del token (1319).';
+  'Enlaces públicos de la programación oficial, uno vigente por liberación. Solo la huella del token (1334).';
 
 -- ── Piezas internas ─────────────────────────────────────────────────────────────────────────────
 -- Los días que se liberaron junto con ese (la misma persona, en el mismo toque). Nulo: no se ha liberado.
@@ -169,24 +169,54 @@ language sql immutable set search_path = pg_catalog, public, pg_temp as $$
 $$;
 revoke all on function app.oficial_fila_publica(jsonb, jsonb, date) from public, anon, authenticated, service_role;
 
--- Para la página abierta, cada pocos segundos: ¿sigue vigente y es lo que ya enseña? Una búsqueda por la
--- huella del token y las versiones de sus días; sin datos, sin escribir. Nulo: ya no abre (o nunca existió).
-create or replace function app.programacion_del_dia_huella(p_hash bytea) returns text
+-- La huella de lo que enseña un enlace: cambia con la versión de cualquiera de sus días. Interna.
+create or replace function app.oficial_enlace_huella(p_id uuid) returns text
 language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
   select md5(e.id::text) || ':' || coalesce((select string_agg(l.fecha || 'v' || l.version, ',' order by l.fecha)
                                     from (select x.fecha, max(x.version) as version from public.mesa_liberaciones x
                                            where x.unidad_id = e.unidad_id and x.fecha = any (e.dias) group by x.fecha) l), '')
-    from privado.oficial_enlaces e
-   where e.token_hash = p_hash and e.apagado_en is null and e.caduca_en > app.oficial_ahora(e.unidad_id)
+    from privado.oficial_enlaces e where e.id = p_id
 $$;
-revoke all on function app.programacion_del_dia_huella(bytea) from public, anon, authenticated, service_role;
-grant execute on function app.programacion_del_dia_huella(bytea) to service_role;
+revoke all on function app.oficial_enlace_huella(uuid) from public, anon, authenticated, service_role;
+
+-- ¿Contesta a quien prueba enlaces que nunca existieron? 20 en 10 minutos por origen, entre las dos consultas.
+-- Los que existen no llegan aquí. Interna.
+create or replace function app.oficial_enlace_inventado(p_ip text) returns boolean
+language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  v_clave text := 'programacion_del_dia_fallo:' || coalesce(app.origen_de_ip(
+    case when p_ip ~ '^[0-9a-fA-F:.]{2,45}$' then p_ip::inet end), 'sin_ip');
+begin
+  if app.cuenta_reciente(v_clave, interval '10 minutes') >= 20 then
+    return false;
+  end if;
+  perform app.sumar_al_minuto(v_clave);
+  return true;
+end $$;
+revoke all on function app.oficial_enlace_inventado(text) from public, anon, authenticated, service_role;
+
+-- Para la página abierta, cada pocos segundos: ¿sigue vigente y es lo que ya enseña? Una búsqueda, sin datos y,
+-- si el enlace existe, sin escribir. Nulo: ya no abre o nunca existió (y ese cuenta para el freno).
+create or replace function app.programacion_del_dia_huella(p_hash bytea, p_ip text) returns text
+language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  e privado.oficial_enlaces;
+begin
+  select * into e from privado.oficial_enlaces x where x.token_hash = p_hash;
+  if e.id is null then
+    perform app.oficial_enlace_inventado(p_ip);
+    return null;
+  end if;
+  return case when e.apagado_en is null and e.caduca_en > app.oficial_ahora(e.unidad_id)
+              then app.oficial_enlace_huella(e.id) end;
+end $$;
+revoke all on function app.programacion_del_dia_huella(bytea, text) from public, anon, authenticated, service_role;
+grant execute on function app.programacion_del_dia_huella(bytea, text) to service_role;
 
 create or replace function app.programacion_del_dia(p_hash bytea, p_ip text) returns jsonb
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
   v_ip inet := case when p_ip ~ '^[0-9a-fA-F:.]{2,45}$' then p_ip::inet end;
-  v_origen text := coalesce(app.origen_de_ip(v_ip), 'sin_ip');
   e privado.oficial_enlaces;
   v_ahora timestamptz;
   v_dias jsonb;
@@ -197,11 +227,7 @@ begin
     select * into e from privado.oficial_enlaces x where x.token_hash = p_hash;
   end if;
   if e.id is null then
-    if app.cuenta_reciente('programacion_del_dia_fallo:' || v_origen, interval '10 minutes') >= 20 then
-      return jsonb_build_object('estado', 'espera');
-    end if;
-    perform app.sumar_al_minuto('programacion_del_dia_fallo:' || v_origen);
-    return jsonb_build_object('estado', 'no_disponible');
+    return jsonb_build_object('estado', case when app.oficial_enlace_inventado(p_ip) then 'no_disponible' else 'espera' end);
   end if;
   v_ahora := app.oficial_ahora(e.unidad_id);
   if e.apagado_en is not null or e.caduca_en <= v_ahora then
@@ -230,7 +256,7 @@ begin
   return jsonb_build_object(
     'estado', 'publicada', 'hospital', (select u.nombre from public.unidades u where u.id = e.unidad_id),
     'zona', app.zona_horaria_unidad(e.unidad_id), 'caduca_en', e.caduca_en, 'dias', coalesce(v_dias, '[]'::jsonb),
-    'huella', app.programacion_del_dia_huella(p_hash),
+    'huella', app.oficial_enlace_huella(e.id),
     -- A la medianoche de la unidad termina un día (o el enlace): la página se vacía sola a esa hora.
     'faltan_ms', ceil(1000 * extract(epoch from app.instante_en_unidad(e.unidad_id,
                    (v_ahora at time zone app.zona_horaria_unidad(e.unidad_id))::date + 1, 0) - v_ahora))::bigint);

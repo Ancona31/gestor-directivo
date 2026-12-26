@@ -4001,6 +4001,12 @@ export type Database = {
 "oficial_enlace_de":
 { Args: { "p_dia": string }; Returns: Json
                            },
+"oficial_enlace_huella":
+{ Args: { "p_id": string }; Returns: string
+                           },
+"oficial_enlace_inventado":
+{ Args: { "p_ip": string }; Returns: boolean
+                           },
 "oficial_enlace_json":
 { Args: { "p_dias": (string)[],"p_unidad": string }; Returns: Json
                            },
@@ -4409,7 +4415,7 @@ export type Database = {
 { Args: { "p_hash": string,"p_ip": string }; Returns: Json
                            },
 "programacion_del_dia_huella":
-{ Args: { "p_hash": string }; Returns: string
+{ Args: { "p_hash": string,"p_ip": string }; Returns: string
                            },
 "programacion_foto":
 { Args: { "p": Omit<Database["public"]['Tables']["programaciones_quirofano"]['Row'], Database["public"]['Tables']["programaciones_quirofano"]['ComputedFields']> }; Returns: Json

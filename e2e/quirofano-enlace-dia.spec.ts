@@ -6,7 +6,7 @@ import { conRelojDeLaOficial, ponerHora } from "./apoyo/reloj-oficial";
 import { haySupabase, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supabase";
 
 /**
- * El enlace público de la programación oficial del día (1319; maqueta aprobada por Ángel el 25-dic, «Con
+ * El enlace público de la programación oficial del día (1334; maqueta aprobada por Ángel el 25-dic, «Con
  * nombre completo»):
  *  1. Quien lo abre, en un celular y sin sesión, ve lo de la maqueta. NSS, agregado, diagnóstico y códigos
  *     no llegan: se revisa todo lo que manda el servidor, no solo lo que se pinta.
@@ -157,6 +157,31 @@ test("celular: se libera, se comparte y quien lo abre ve solo lo de la maqueta",
   );
   expect(cabeza).toContain("Programación quirúrgica");
   expect(cabeza).not.toMatch(/Rosa|Hospital|Sala|\d{4}-\d{2}/);
+
+  // Sin esperar al programa de la página: con sus archivos detenidos ya se ven los nombres, con una sola
+  // lectura; y si se sale antes de que cargue, también se quitan.
+  const pronto = await anonimo(browser);
+  let lecturas = 0;
+  pronto.page.on("request", (x) => x.url().includes("/api/quirofano/dia") && lecturas++);
+  await pronto.page.route("**/_next/static/chunks/*.js", () => undefined);
+  await pronto.page.goto(ruta1, { waitUntil: "commit" });
+  const adelanto = pronto.page.locator("#dia-adelanto");
+  await expect(adelanto).toContainText("Rosa May");
+  expect(lecturas).toBe(1);
+  await pronto.page.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect(adelanto).toBeEmpty();
+  await pronto.page.unrouteAll({ behavior: "ignoreErrors" });
+  await pronto.cerrar();
+  // Sin JavaScript se dice, en vez de un bloque gris.
+  const sinJs = await browser.newContext({ javaScriptEnabled: false });
+  const paginaSinJs = await sinJs.newPage();
+  await paginaSinJs.goto(ruta1);
+  await expect(paginaSinJs.locator("noscript p")).toBeVisible();
+  if (CAPTURAS) await paginaSinJs.screenshot({ path: `${CAPTURAS}/sin-javascript.png` });
+  await sinJs.close();
 
   // El robot que arma la vista previa se queda con el título: nada de la programación, ni en el código.
   const robot = await page.request.get(ruta1, {

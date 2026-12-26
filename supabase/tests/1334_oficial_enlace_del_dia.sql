@@ -1,4 +1,4 @@
--- Prueba de 1319 (enlace público de la programación oficial del día): antes de liberar no existe; uno por
+-- Prueba de 1334 (enlace público de la programación oficial del día): antes de liberar no existe; uno por
 -- liberación (los días que se liberan juntos, uno para todos); compartir, apagar, encender y cambiar; lo
 -- que sale y, sobre todo, lo que NO sale (afiliación, agregado, edad, sexo, diagnóstico y códigos); la
 -- versión nueva y lo que falta liberar; caduca al terminar el último día en la hora de la unidad;
@@ -19,7 +19,7 @@ begin
   raise exception 'Debió fallar: %', consulta;
 end $$;
 create or replace function pg_temp.u(n text) returns uuid
-language sql immutable as $$ select ('00000000-0000-0000-0000-0000001319' || n)::uuid $$;
+language sql immutable as $$ select ('00000000-0000-0000-0000-0000001334' || n)::uuid $$;
 create or replace function pg_temp.como(usuario uuid) returns void
 language sql as $$
   select set_config('request.jwt.claim.sub', coalesce(usuario::text, ''), true),
@@ -110,8 +110,8 @@ end $$;
 
 -- ── Datos ──────────────────────────────────────────────────────────────────────────────────────
 insert into public.unidades (id, nombre, zona_horaria) values
-  (pg_temp.u('a1'), 'Hospital de prueba A 1319', 'America/Mexico_City'),
-  (pg_temp.u('a2'), 'Hospital de prueba B 1319', 'America/Tijuana');
+  (pg_temp.u('a1'), 'Hospital de prueba A 1334', 'America/Mexico_City'),
+  (pg_temp.u('a2'), 'Hospital de prueba B 1334', 'America/Tijuana');
 insert into dias select x, app.lunes_de(app.hoy_de_la_unidad(pg_temp.u(x))) from unnest(array['a1', 'a2']) x;
 insert into public.servicios (id, unidad_id, nombre, clave) values
   (pg_temp.u('b1'), pg_temp.u('a1'), 'Ortopedia A', 'ortopedia'),
@@ -278,8 +278,8 @@ create or replace function pg_temp.hash(t text) returns bytea language sql immut
 create or replace function pg_temp.abrir(t text, ip text default '198.51.100.7') returns jsonb
 language sql security definer as $$ select app.programacion_del_dia(pg_temp.hash(t), ip) $$;
 -- El enlace que tiene a la vista quien lo cambia o lo apaga: el vigente de ese día en la unidad de la sesión.
-create or replace function pg_temp.huella(t text) returns text
-language sql security definer as $$ select app.programacion_del_dia_huella(pg_temp.hash(t)) $$;
+create or replace function pg_temp.huella(t text, ip text default '198.51.100.7') returns text
+language sql security definer as $$ select app.programacion_del_dia_huella(pg_temp.hash(t), ip) $$;
 create or replace function pg_temp.visto(n integer) returns uuid
 language sql stable security definer as $$
   select e.id from privado.oficial_enlaces e
@@ -389,7 +389,7 @@ begin
 
   r := pg_temp.abrir('uno');
   perform pg_temp.limpio(r);
-  assert r ->> 'estado' = 'publicada' and r ->> 'hospital' = 'Hospital de prueba A 1319', r::text;
+  assert r ->> 'estado' = 'publicada' and r ->> 'hospital' = 'Hospital de prueba A 1334', r::text;
   r := r -> 'dias' -> 0;
   assert r ->> 'fecha' = pg_temp.d(1)::text and r ->> 'version' = '1' and not (r ->> 'por_liberar')::boolean, r::text;
   assert (select string_agg(x ->> 'paciente', ' · ' order by n) from jsonb_array_elements(r -> 'filas') with ordinality z (x, n))
@@ -547,7 +547,7 @@ begin
   assert r -> 'dias' = to_jsonb(pg_temp.dias(5)), 'liberadas en el mismo instante, cada hospital la suya: ' || r::text;
   assert (r ->> 'caduca_en')::timestamptz = (pg_temp.d(6)::timestamp at time zone 'America/Tijuana'), r::text;
   r := pg_temp.abrir('ocho', '198.51.100.9');
-  assert r ->> 'hospital' = 'Hospital de prueba B 1319' and r -> 'dias' -> 0 -> 'filas' = '[]'::jsonb, r::text;
+  assert r ->> 'hospital' = 'Hospital de prueba B 1334' and r -> 'dias' -> 0 -> 'filas' = '[]'::jsonb, r::text;
   perform pg_temp.enlace('apagar', 5);
   assert pg_temp.abrir('cinco', '198.51.100.9') ->> 'estado' = 'publicada';
 end $$;
@@ -573,6 +573,16 @@ begin
     perform pg_temp.abrir('cinco', '203.0.113.9');
   end loop;
   assert pg_temp.abrir('cinco', '203.0.113.9') ->> 'estado' = 'publicada', 'muchos desde la misma red';
+  -- «¿Sigue vigente?» cuenta para el mismo freno, y a quien tiene abierto uno vigente nunca lo detiene.
+  for i in 1..20 loop
+    assert pg_temp.huella('inventado ' || i, '203.0.113.11') is null;
+  end loop;
+  assert pg_temp.abrir('uno más', '203.0.113.11') = '{"estado": "espera"}', 'las dos consultas suman';
+  assert pg_temp.huella('cinco', '203.0.113.11') = pg_temp.abrir('cinco', '203.0.113.11') ->> 'huella', 'el vigente, siempre';
+  for i in 1..25 loop
+    assert pg_temp.huella('dos', '203.0.113.12') is null;
+  end loop;
+  assert pg_temp.abrir('inventado', '203.0.113.12') = '{"estado": "no_disponible"}', 'preguntar por uno apagado no cuenta';
   -- Direcciones raras no rompen nada.
   assert pg_temp.abrir('cinco', 'basura') ->> 'estado' = 'publicada' and pg_temp.abrir('cinco', null) ->> 'estado' = 'publicada';
 end $$;
