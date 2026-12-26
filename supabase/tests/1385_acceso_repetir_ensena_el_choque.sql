@@ -36,9 +36,15 @@ begin
   return r;
 end $$;
 
+-- Lo de fábrica con los primeros n estudios de la lista corta marcados.
+create function pg_temp.marcados(n integer) returns jsonb language sql as $$
+  select f || jsonb_build_object('prequirurgicos', (select coalesce(jsonb_agg(x order by i), '[]')
+      from jsonb_array_elements(f -> 'laboratorio') with ordinality l(x, i) where i <= n))
+    from app.formatos_config_fabrica() f $$;
+
 -- Quién guarda, qué había, lo suyo (con su clave), quién lo cambia después y qué hace. «choca»: la pista, o nulo si sigue.
--- «dato» y «ahora»: qué se enseña.
-create temp table casos (n serial, caso text, quien text, antes text, suyo text, otra text, cambia text, choca text, dato text, ahora text);
+-- «dato» y «ahora»: qué se enseña. «suma»: lo que la otra persona guardó antes que ella, sin que ella lo viera (1393).
+create temp table casos (n serial, caso text, quien text, antes text, suyo text, otra text, cambia text, choca text, dato text, ahora text, suma text);
 grant all on casos to public;
 insert into casos (caso, quien, antes, suyo, otra, cambia, choca, dato, ahora) values
 -- Datos.
@@ -193,6 +199,42 @@ insert into casos (caso, quien, antes, suyo, otra, cambia, choca, dato, ahora) v
  'beto', $$select app.fn_baja_persona(pg_temp.k('res-a1'))$$, 'conflicto_version', null, null),
 ('reactivar, otro dato', 'ana', $$select app.fn_baja_persona(pg_temp.k('res-a1'))$$, $$select app.fn_reactivar_persona(pg_temp.k('res-a1'), null, :c)$$,
  'beto', $$select app.fn_editar_persona(pg_temp.k('res-a1'), 'grado', 'R4')$$, null, null, null);
+insert into casos (caso, quien, antes, suma, suyo, otra, cambia, choca, dato, ahora) values
+-- La dejó vacía, y lo que otra persona había sumado se quedó: no es un choque (1393). Lo es si regresa algo de lo que quitó.
+('días, ninguno y queda el de otra persona', 'ana', $$select app.fn_guardar_dias(pg_temp.k('caro'), 'quirofano', '{1}')$$,
+ $$select app.fn_guardar_dias(pg_temp.k('caro'), 'quirofano', '{1,5}')$$,
+ $$select app.fn_guardar_dias(pg_temp.k('caro'), 'quirofano', '{}', '{"dias": [1]}', :c)$$,
+ 'beto', $$select app.fn_guardar_dias(pg_temp.k('caro'), 'quirofano', '{}')$$, null, null, null),
+('días, ninguno y regresa el que quitó', 'ana', $$select app.fn_guardar_dias(pg_temp.k('caro'), 'quirofano', '{1}')$$,
+ $$select app.fn_guardar_dias(pg_temp.k('caro'), 'quirofano', '{1,5}')$$,
+ $$select app.fn_guardar_dias(pg_temp.k('caro'), 'quirofano', '{}', '{"dias": [1]}', :c)$$,
+ 'beto', $$select app.fn_guardar_dias(pg_temp.k('caro'), 'quirofano', '{1,5}')$$, 'conflicto_version', null, null),
+('rol vacío y queda quien entró', 'ana', $$select app.fn_ordenar_rol(array[pg_temp.k('beto'), pg_temp.k('caro')])$$,
+ $$select app.fn_alta_medico_base('Dora Ficticia', '139300001', null, true)$$,
+ $$select app.fn_ordenar_rol('{}', pg_temp.o(array[pg_temp.k('beto'), pg_temp.k('caro')]), :c)$$,
+ 'beto', $$select app.fn_ordenar_rol('{}')$$, null, null, null),
+('identidad, sin renglones y queda el de otra persona', 'ana', $$select app.fn_configurar_identidad('{"instituciones": ["Uno"]}')$$,
+ $$select app.fn_configurar_identidad('{"instituciones": ["Uno", "De Luz"]}')$$,
+ $$select app.fn_configurar_identidad('{"instituciones": []}', '{"instituciones": ["Uno"], "unidad": null, "delegacion": null, "ciudad": null}', :c)$$,
+ 'luz', $$select app.fn_configurar_identidad('{"instituciones": []}')$$, null, null, null),
+('identidad, sin renglones y regresa el que quitó', 'ana', $$select app.fn_configurar_identidad('{"instituciones": ["Uno"]}')$$,
+ $$select app.fn_configurar_identidad('{"instituciones": ["Uno", "De Luz"]}')$$,
+ $$select app.fn_configurar_identidad('{"instituciones": []}', '{"instituciones": ["Uno"], "unidad": null, "delegacion": null, "ciudad": null}', :c)$$,
+ 'luz', $$select app.fn_configurar_identidad('{"instituciones": ["Uno", "De Luz"]}')$$, 'dato_cambio', 'instituciones', '["Uno", "De Luz"]'),
+('formatos, ninguno marcado y queda el de otra persona', 'ana', $$select app.fn_configurar_formatos(pg_temp.marcados(1))$$,
+ $$select app.fn_configurar_formatos(pg_temp.marcados(2))$$,
+ $$select app.fn_configurar_formatos(pg_temp.marcados(0), pg_temp.marcados(1), :c)$$,
+ 'beto', $$select app.fn_configurar_formatos(pg_temp.marcados(0))$$, null, null, null),
+('formatos, ninguno marcado y regresa el que quitó', 'ana', $$select app.fn_configurar_formatos(pg_temp.marcados(1))$$,
+ $$select app.fn_configurar_formatos(pg_temp.marcados(2))$$,
+ $$select app.fn_configurar_formatos(pg_temp.marcados(0), pg_temp.marcados(1), :c)$$,
+ 'beto', $$select app.fn_configurar_formatos(pg_temp.marcados(2))$$, 'dato_cambio', 'prequirurgicos', (pg_temp.marcados(2) -> 'prequirurgicos')::text),
+-- «Quién» es quien cambió el nombre, no quien puso las guardias (1393).
+('guardias, con otro nombre', 'ana', null, null, $$select app.fn_guardias_iniciar('{a, B}', '{"guardias": []}', :c)$$,
+ 'beto', $$select app.fn_guardia_renombrar(pg_temp.k('g-aA'), 'Roja')$$, 'dato_cambio', 'guardias', '["Roja", "B"]'),
+('suplencia de quien ya está de baja', 'ana', null, null,
+ $$select app.fn_nombrar_suplente(pg_temp.k('caro'), current_date + 10, current_date + 12, '{"suplencias": []}', :c)$$,
+ 'luz', $$select app.fn_baja_persona(pg_temp.k('caro'))$$, 'conflicto_version', null, null);
 grant execute on all functions in schema pg_temp to public;
 
 -- Están las 23, cada una con un caso que choca y otro en que lo suyo sigue.
@@ -222,6 +264,11 @@ begin
         perform pg_temp.soy(x.quien);
         if x.antes is not null then
           perform pg_temp.haz(x.antes);
+        end if;
+        if x.suma is not null then
+          perform pg_temp.soy(x.otra);
+          perform pg_temp.haz(x.suma);
+          perform pg_temp.soy(x.quien);
         end if;
         r := pg_temp.haz(x.suyo, c);
         -- Nadie más tocó nada.
