@@ -90,7 +90,7 @@ begin
     '00000000-0000-0000-0000-0000000390b2/logo-principal-11111111-2222-3333-4444-555555555555.png'), 'otro servicio';
   assert not app.ruta_logo_valida('00000000-0000-0000-0000-0000000390b1', 'principal',
     '00000000-0000-0000-0000-0000000390b1/../x.png'), 'ruta rara';
-  assert not has_function_privilege('service_role', 'app.fn_configurar_identidad(jsonb)', 'EXECUTE');
+  assert not has_function_privilege('service_role', 'app.fn_configurar_identidad(jsonb, jsonb, uuid)', 'EXECUTE');
   assert not has_column_privilege('authenticated', 'public.configuracion_servicio', 'membrete', 'UPDATE');
   -- El bucket de logos es privado y solo acepta PNG de hasta 2 MB.
   assert (select not public and allowed_mime_types = array['image/png'] and file_size_limit = 2097152

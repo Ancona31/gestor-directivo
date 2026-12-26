@@ -12,16 +12,20 @@ import {
   clases,
 } from "@/componentes/ui";
 import {
+  avisoAlResolver,
   idsParaTodos,
   SEGUNDOS_DESHACER,
   esDeColegiada,
   textoCategoria,
+  textoEstadoSolicitud,
   unirNombres,
   type SolicitudBandeja,
+  type SolicitudesVistas,
 } from "@/lib/acceso/registro";
 import { haceCuanto } from "@/lib/dominio/censo/antiguedad";
 import { fechaCorta, iniciales, TIPOS_PERSONAL } from "@/lib/dominio/plantilla";
-import { fechaMerida } from "@/lib/dominio/fechas";
+import { fechaMerida, ZONA_HORARIA } from "@/lib/dominio/fechas";
+import { congelar, vistoTrasChoque, type Visto } from "@/lib/dominio/guardado";
 import { cuandoCorto } from "@/lib/dominio/tablero";
 import type { TipoPersonal } from "@/lib/dominio/plantilla";
 import {
@@ -30,6 +34,7 @@ import {
   rechazarSolicitudes,
   rechazarSolicitudesColegiada,
 } from "./acciones-registro";
+import { useTarjetaDeChoque } from "../_componentes/useTarjetaDeChoque";
 import { noSabemos } from "@/lib/navegacion/acciones";
 
 type Filtro = "" | "residente" | "medico_base" | "colegiada";
@@ -38,7 +43,14 @@ interface Pendiente {
   ids: string[];
   accion: "autorizar" | "rechazar";
   texto: string;
+  /** A quién se resuelve (o cuántas), para decir qué pasó. */
+  nombre: string;
+  /** Cómo estaba cada una al tocarla: aunque la lista se refresque, es lo que se comparará. */
+  visto: Visto<SolicitudesVistas>;
 }
+
+const vistas = (xs: readonly SolicitudBandeja[]): Visto<SolicitudesVistas> =>
+  congelar(Object.fromEntries(xs.map((s) => [s.id, s.estado])));
 
 /**
  * «Esperan tu autorización» (maqueta acceso-registro.html, pantalla 4), arriba de «Personal».
@@ -73,6 +85,7 @@ export function BandejaSolicitudes({
   const [enCurso, setEnCurso] = useState<Pendiente | null>(null);
   // Lo ya mandado se oculta mientras la página vuelve a leer la bandeja.
   const [enviadas, setEnviadas] = useState<ReadonlySet<string>>(() => new Set());
+  const { abrir: abrirChoque, tarjeta: tarjetaDeChoque } = useTarjetaDeChoque();
   const actual = useRef<Pendiente | null>(null);
   const reloj = useRef<ReturnType<typeof setTimeout> | null>(null);
   const avisarError = useRef(alError);
@@ -101,9 +114,28 @@ export function BandejaSolicitudes({
         : p.accion === "autorizar"
           ? autorizarSolicitudes
           : rechazarSolicitudes;
-    void accion(p.ids).then(
+    void accion(p.ids, p.visto).then(
       (r) => {
-        if (!r.ok) avisarError.current(r.error);
+        if (r.ok && r.valor >= p.ids.length) return;
+        // No todo quedó como se pidió: lo que sigue ahí se vuelve a ver, como está ahora.
+        setEnviadas((e) => new Set([...e].filter((id) => !p.ids.includes(id))));
+        const aviso = avisoAlResolver(p, r, ZONA_HORARIA);
+        if (aviso) return avisarError.current(aviso);
+        const choque = r.ok ? undefined : r.choque;
+        if (choque)
+          abrirChoque(choque, {
+            modo: "elegir",
+            titulo: "Alguien ya no la autorizó",
+            descripcion: p.nombre,
+            escribir: (_, estado) => textoEstadoSolicitud(estado),
+            tuyo: "Autorizar",
+            textoDejar: "Dejar sin autorizar",
+            textoPoner: "Autorizar",
+            alPoner: () => {
+              setEnviadas((e) => new Set([...e, ...p.ids]));
+              mandar({ ...p, visto: vistoTrasChoque(p.visto, choque) });
+            },
+          });
       },
       (e: unknown) => {
         noSabemos(e);
@@ -235,6 +267,8 @@ export function BandejaSolicitudes({
                           ids: [s.id],
                           accion: "rechazar",
                           texto: `${s.nombre} no autorizada`,
+                          nombre: s.nombre,
+                          visto: vistas([s]),
                         })
                       }
                       className="text-texto!"
@@ -245,7 +279,13 @@ export function BandejaSolicitudes({
                       type="button"
                       disabled={saliendo.has(s.id)}
                       onClick={() =>
-                        hacer({ ids: [s.id], accion: "autorizar", texto: `${s.nombre} autorizada` })
+                        hacer({
+                          ids: [s.id],
+                          accion: "autorizar",
+                          texto: `${s.nombre} autorizada`,
+                          nombre: s.nombre,
+                          visto: vistas([s]),
+                        })
                       }
                       aria-label={`Autorizar a ${s.nombre}`}
                       className="relative inline-flex h-9 items-center justify-center rounded-full bg-verde px-3.5 text-subencabezado font-semibold text-sobre-verde transition-transform duration-(--duracion-corta) active:scale-[0.97] disabled:opacity-40 motion-reduce:transition-none"
@@ -309,6 +349,8 @@ export function BandejaSolicitudes({
                             ids: [s.id],
                             accion: "autorizar",
                             texto: `${s.nombre} autorizada`,
+                            nombre: s.nombre,
+                            visto: vistas([s]),
                           })
                         }
                         className="col-span-2"
@@ -347,6 +389,8 @@ export function BandejaSolicitudes({
                 ids: paraTodos,
                 accion: "autorizar",
                 texto: `${paraTodos.length} personas autorizadas`,
+                nombre: `${paraTodos.length} personas`,
+                visto: vistas(visibles.filter((s) => paraTodos.includes(s.id))),
               });
             },
           },
@@ -362,6 +406,7 @@ export function BandejaSolicitudes({
         duracion={SEGUNDOS_DESHACER * 1000}
         accion={{ etiqueta: "Deshacer", alElegir: deshacer }}
       />
+      {tarjetaDeChoque}
     </section>
   );
 }

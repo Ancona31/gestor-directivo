@@ -80,6 +80,25 @@ test("dejar no guarda; poner y guardar los dos, sí", async ({ page }) => {
   await expect(quedo(page)).toContainText("Fiebre en la noche");
 });
 
+test("la X deja lo escrito en la ficha; «Dejar…» lo quita, y sin su acción solo cierra", async ({
+  page,
+}) => {
+  await page.goto("/muestra/guardados");
+  const enFicha = page.locator("[data-prueba=en-ficha]");
+  await abrir(page, "El mismo dato");
+  await tarjeta(page).getByRole("button", { name: "Cerrar" }).click();
+  await expect(tarjeta(page)).toBeHidden();
+  await expect(enFicha).toHaveText("En la ficha, sin guardar: 214");
+  await abrir(page, "El mismo dato");
+  await tarjeta(page).getByRole("button", { name: "Dejar 208" }).click();
+  await expect(tarjeta(page)).toBeHidden();
+  await expect(enFicha).toHaveText("Nada escrito en la ficha");
+  await expect(quedo(page)).toHaveText("Nada guardado");
+  await abrir(page, "Un texto");
+  await tarjeta(page).getByRole("button", { name: "Dejar solo el de ahora" }).click();
+  await expect(tarjeta(page)).toBeHidden();
+});
+
 test("copiar lo escrito cuando el paciente egresó", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/muestra/guardados");

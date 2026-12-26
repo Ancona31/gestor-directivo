@@ -1,5 +1,19 @@
 import { codigoDeSqlstate } from "@/lib/datos/errores";
-import { bien, FECHA, mal, mensajeDeBase, type Salida, type SesionJefe } from "./comun";
+import type {
+  Proteccion,
+  Rotacion,
+  RotacionVista,
+  SuplenciasVistas,
+} from "@/lib/dominio/guardado-personas";
+import {
+  bien,
+  FECHA,
+  mal,
+  malPorChoque,
+  mensajeDeBase,
+  type Salida,
+  type SesionJefe,
+} from "./comun";
 
 /**
  * Casos de uso del acceso (0080–0082): equipos y enlaces de las personas, rotantes, PIN,
@@ -59,27 +73,36 @@ export async function revocarDispositivo(s: SesionJefe, sesionId: string): Promi
 
 /**
  * Residente rotante y su fecha de fin: desde el día siguiente su acceso se apaga solo. Sin fecha
- * sigue siendo rotante si `rotante` es true (fin opcional).
+ * sigue siendo rotante si `rotante` es true (fin opcional). Devuelve lo que había (deshacer) y si
+ * ya estaba así (app.fn_cambiar_rotacion, 1320).
  */
 export async function cambiarRotacion(
   s: SesionJefe,
   personaId: string,
   rotante: boolean,
   fin: string | null,
-): Promise<Salida<{ rotante: boolean; fin: string | null }>> {
+  proteccion?: Proteccion<RotacionVista>,
+): Promise<Salida<Rotacion & { igual: boolean }>> {
   if (fin !== null && !FECHA.test(fin)) return mal("Elige una fecha.");
-  const { data: antes } = await s.cliente
-    .from("residentes")
-    .select("rotante, fin_rotacion")
-    .eq("personal_id", personaId)
-    .maybeSingle();
-  if (!antes) return mal("No se encontró al residente.");
-  const { error } = await s.cliente
-    .from("residentes")
-    .update({ rotante: rotante || fin !== null, fin_rotacion: fin })
-    .eq("personal_id", personaId);
-  if (error) return mal(mensajeDeBase(error));
-  return bien({ rotante: antes.rotante, fin: antes.fin_rotacion });
+  const { data, error } = await s.cliente.schema("app").rpc("fn_cambiar_rotacion", {
+    p_residente: personaId,
+    p_rotante: rotante,
+    // La base acepta null (sin fecha); el tipo generado no lo dice.
+    p_fin: fin as string,
+    p_visto: proteccion?.visto,
+    p_clave: proteccion?.clave,
+  });
+  if (error)
+    return (
+      malPorChoque(error) ??
+      mal(
+        codigoDeSqlstate(error.code) === "no_encontrado"
+          ? "No se encontró al residente."
+          : mensajeDeBase(error),
+      )
+    );
+  const antes = data as unknown as Rotacion & { igual: boolean };
+  return bien({ rotante: antes.rotante, fin: antes.fin, igual: antes.igual });
 }
 
 /** Quita el bloqueo del PIN de alguien (5 intentos fallidos) al instante. */
@@ -89,27 +112,29 @@ export async function desbloquearPin(s: SesionJefe, personaId: string): Promise<
   return bien(undefined);
 }
 
-/** Nombra suplente de jefatura a un médico de base por fechas (solo el titular). */
+/**
+ * Nombra suplente de jefatura a un médico de base por fechas (app.fn_nombrar_suplente, 1331; solo
+ * el titular). `igual`: ya era suplente todos esos días y no se escribió otra suplencia.
+ */
 export async function nombrarSuplente(
   s: SesionJefe,
   personaId: string,
   desde: string,
   hasta: string,
-): Promise<Salida<{ id: string }>> {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(desde) || !/^\d{4}-\d{2}-\d{2}$/.test(hasta) || hasta < desde)
+  proteccion?: Proteccion<SuplenciasVistas>,
+): Promise<Salida<{ id: string; igual: boolean }>> {
+  if (!FECHA.test(desde) || !FECHA.test(hasta) || hasta < desde)
     return mal("Elige las fechas (la final no puede ser antes de la inicial).");
-  const { data, error } = await s.cliente
-    .from("suplencias_jefatura")
-    .insert({
-      unidad_id: s.jefe.unidadId,
-      servicio_id: s.jefe.servicioId,
-      personal_id: personaId,
-      desde,
-      hasta,
-    })
-    .select("id")
-    .single();
+  const { data, error } = await s.cliente.schema("app").rpc("fn_nombrar_suplente", {
+    p_persona: personaId,
+    p_desde: desde,
+    p_hasta: hasta,
+    p_visto: proteccion?.visto,
+    p_clave: proteccion?.clave,
+  });
   if (error || !data) {
+    const choque = error && malPorChoque(error);
+    if (choque) return choque;
     const codigo = codigoDeSqlstate(error?.code);
     return mal(
       codigo === "sin_permiso"
@@ -119,16 +144,13 @@ export async function nombrarSuplente(
           : "No se pudo guardar.",
     );
   }
-  return bien({ id: data.id });
+  const quedo = data as unknown as { id: string; igual: boolean };
+  return bien({ id: quedo.id, igual: quedo.igual });
 }
 
-/** Anula una suplencia (no se borra: queda en la bitácora). */
+/** Anula una suplencia (app.fn_anular_suplencia, 1331; no se borra: queda en la bitácora). */
 export async function anularSuplencia(s: SesionJefe, id: string): Promise<Salida> {
-  const { error } = await s.cliente
-    .from("suplencias_jefatura")
-    .update({ anulado_en: new Date().toISOString() })
-    .eq("id", id)
-    .is("anulado_en", null);
+  const { error } = await s.cliente.schema("app").rpc("fn_anular_suplencia", { p_id: id });
   if (error) return mal(mensajeDeBase(error));
   return bien(undefined);
 }

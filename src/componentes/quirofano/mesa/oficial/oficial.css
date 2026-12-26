@@ -661,6 +661,40 @@ button.po-chip:active {
 .po-camb[data-tono="naranja"] b {
   color: var(--color-naranja-texto);
 }
+.po-camb[data-tono="verde"] b {
+  color: var(--color-verde-texto);
+}
+.po-paq[data-tono="verde"] {
+  background: var(--color-verde-suave);
+  color: var(--color-verde-texto);
+}
+.po-url {
+  overflow-wrap: anywhere;
+}
+/* El código para abrir el enlace en un celular (computadora). Siempre negro sobre blanco. */
+.po-qr {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.po-qr svg {
+  flex: none;
+  width: 128px;
+  height: 128px;
+  padding: 9px;
+  border-radius: 14px;
+  background: #fff;
+}
+.po-qr b,
+.po-qr small {
+  display: block;
+}
+.po-qr b {
+  font-weight: 600;
+}
+.po-qr .po-url {
+  margin-top: 6px;
+}
 .po-nota {
   padding: 0 4px;
   color: var(--color-texto-secundario);
