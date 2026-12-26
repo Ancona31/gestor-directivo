@@ -1,4 +1,4 @@
--- 1365 a 1367 · Acceso en la hora de cada hospital: A en Mérida (UTC−6 todo el año) y B en Tijuana (UTC−8 en invierno,
+-- 1372 a 1374 · Acceso en la hora de cada hospital: A en Mérida (UTC−6 todo el año) y B en Tijuana (UTC−8 en invierno,
 -- UTC−7 en verano). Turnos, guardia, alta de residente, lista de personal, el mantenimiento diario
 -- y la solicitud que se consulta sin sesión.
 -- El reloj es fijo: dentro de esta transacción, las funciones y la vista que preguntan now() leen app.ahora_de_prueba().
@@ -59,7 +59,7 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, 
   select pg_temp.u('c' || n), pg_temp.u('a' || n), pg_temp.u('b' || n), 'jefe', 'Jefe Prueba ' || n, pg_temp.u('f' || n)
     from unnest(array['1', '2']) n;
 insert into privado.enlaces_acceso (id, servicio_id, unidad_id, ambito, token_hash)
-  select pg_temp.u('e' || n), pg_temp.u('b' || n), pg_temp.u('a' || n), 'kiosko', sha256(('kiosko-1365' || n)::bytea)
+  select pg_temp.u('e' || n), pg_temp.u('b' || n), pg_temp.u('a' || n), 'kiosko', sha256(('kiosko-1372' || n)::bytea)
     from unnest(array['1', '2']) n;
 insert into public.sesiones_dispositivo (id, servicio_id, unidad_id, ambito, enlace_id)
   select pg_temp.u('d' || n), pg_temp.u('b' || n), pg_temp.u('a' || n), 'kiosko', pg_temp.u('e' || n)

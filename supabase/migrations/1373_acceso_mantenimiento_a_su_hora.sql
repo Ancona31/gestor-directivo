@@ -1,4 +1,4 @@
--- 1366 · Acceso: el mantenimiento diario de accesos corre a la medianoche de cada hospital.
+-- 1373 · Acceso: el mantenimiento diario de accesos corre a la medianoche de cada hospital.
 -- Origen: docs/propuestas/fase-2-hospitales-y-hora.md §2 (Hora, regla 7).
 --
 --  · app.mantener_accesos_de_la_hora(): la tarea la llama cada hora, en el minuto 5, y atiende solo a los servicios

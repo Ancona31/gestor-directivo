@@ -1,4 +1,4 @@
--- 1368 · Acceso: «Reactivar» una guardia no cambia el lugar al que vuelven, con «Deshacer», las que siguen fuera.
+-- 1375 · Acceso: «Reactivar» una guardia no cambia el lugar al que vuelven, con «Deshacer», las que siguen fuera.
 -- Reemplaza app.fn_guardia_activa (1358); lo demás y sus permisos quedan igual.
 
 create or replace function app.fn_guardia_activa(

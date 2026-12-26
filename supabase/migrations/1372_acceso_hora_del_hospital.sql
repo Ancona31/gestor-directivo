@@ -1,4 +1,4 @@
--- 1365 · Acceso: el alta de un residente, el detalle de una persona, los turnos y la lista de personal en la hora de su
+-- 1372 · Acceso: el alta de un residente, el detalle de una persona, los turnos y la lista de personal en la hora de su
 -- hospital.
 -- Origen: docs/propuestas/fase-2-hospitales-y-hora.md §2 (Hora, regla 2) y §3. Se parte de la definición vigente de cada
 -- una (fn_alta_residente, de la 1332); solo cambia de dónde sale la hora. Mismas firmas y permisos.

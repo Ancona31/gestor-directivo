@@ -1,4 +1,4 @@
--- 1367 · Acceso: la solicitud que alguien consulta sin sesión trae la zona de su hospital.
+-- 1374 · Acceso: la solicitud que alguien consulta sin sesión trae la zona de su hospital.
 -- Origen: docs/propuestas/fase-2-hospitales-y-hora.md §2 (Hora, reglas 3 y 4): «enviada hoy 07:12» se escribe con ella y
 -- llega en la lectura que ya se hace. Solo se agrega `zona_horaria` al final; lo demás queda igual, de la definición
 -- vigente. Se borra y se crea porque cambia lo que devuelve; conserva sus permisos.
