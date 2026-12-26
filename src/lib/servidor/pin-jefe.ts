@@ -13,6 +13,7 @@ import {
   type BloqueoPin,
   type PinDeLaCuenta,
 } from "@/lib/acceso/pin-jefe";
+import { NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 import { claveDeIntento, registrarIntento } from "@/lib/servidor/privilegiado/acceso";
 import {
   definirPinCuenta,
@@ -48,6 +49,7 @@ export async function entrarConPinJefe(pin: string): Promise<ResultadoPinJefe> {
   if (!permitido) return { ok: false, error: "Demasiados intentos. Entra con tu teléfono." };
   try {
     const r = await verificarPinCuenta(pin);
+    if (r === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
     switch (r.resultado) {
       case "ok":
         await recordarConfirmarCon("pin");
@@ -78,6 +80,7 @@ export async function definirPinJefe(pin: string): Promise<ResultadoPinJefe> {
   if (pinObvio(pin)) return { ok: false, error: MENSAJE_PIN_OBVIO };
   try {
     const r = await definirPinCuenta(pin);
+    if (r === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
     if (r === "ok") return { ok: true };
     return { ok: false, error: r === "obvio" ? MENSAJE_PIN_OBVIO : CON_PASSKEY };
   } catch {
@@ -109,9 +112,13 @@ export async function hayIntentosPinSinVer(): Promise<boolean> {
   return ((await leerIntentosPin()) ?? []).some((i) => i.sinVer > 0);
 }
 
-async function conPasskey(accion: () => Promise<boolean>): Promise<ResultadoPinJefe> {
+async function conPasskey(
+  accion: () => Promise<boolean | typeof SIN_COMPROBAR>,
+): Promise<ResultadoPinJefe> {
   try {
-    return (await accion()) ? { ok: true } : { ok: false, error: CON_PASSKEY };
+    const r = await accion();
+    if (r === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
+    return r ? { ok: true } : { ok: false, error: CON_PASSKEY };
   } catch {
     return { ok: false, error: "No se pudo. Vuelve a intentarlo." };
   }

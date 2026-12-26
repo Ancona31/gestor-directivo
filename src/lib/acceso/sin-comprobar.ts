@@ -32,6 +32,32 @@ export async function comprobar<T>(lectura: Promise<T>): Promise<T | typeof SIN_
   }
 }
 
+/**
+ * Lo mismo para lo que no es la sesión (un enlace, el hospital de este equipo, un teléfono): la
+ * lectura falló y no se sabe qué había. También es el `?motivo=` que lleva la dirección de una
+ * redirección: solo elige un aviso fijo, que no dice si lo que se abrió existe.
+ */
+export const SIN_LEER = "sin_leer";
+export const TEXTO_INSTALACION_SIN_LEER = "No pudimos revisar tu enlace. Vuelve a intentarlo.";
+export const TEXTO_REGISTRO_SIN_LEER = "No pudimos revisar este enlace. Vuelve a intentarlo.";
+export const TEXTO_HOSPITAL_SIN_LEER = "No pudimos leer tu hospital. Vuelve a intentarlo.";
+
+/** Lo que diga la lectura, o `SIN_LEER` si falló. */
+export async function leer<T>(lectura: Promise<T>): Promise<T | typeof SIN_LEER> {
+  try {
+    return await lectura;
+  } catch (e) {
+    console.error("no se pudo leer", e);
+    return SIN_LEER;
+  }
+}
+
+/** ¿El servicio de cuentas no contestó (red, 5xx o 408)? Un rechazo suyo (los demás 4xx) no lo es. */
+export function cuentasSinRespuesta(error: { status?: number }): boolean {
+  const estado = error.status ?? 0;
+  return estado < 400 || estado >= 500 || estado === 408;
+}
+
 export const PAGINA_SIN_COMPROBAR = `<!doctype html>
 <html lang="es-MX">
 <head>

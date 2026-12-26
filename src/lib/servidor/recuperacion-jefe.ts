@@ -11,6 +11,7 @@ import {
   LIMITE_GLOBAL,
   LIMITE_POR_IP,
 } from "@/lib/acceso/primer-arranque";
+import { comprobar, leer, SIN_COMPROBAR, TEXTO_SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 import { pasoPendiente } from "@/lib/datos/acceso";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { claveDeIntento, registrarIntento } from "@/lib/servidor/privilegiado/acceso";
@@ -32,6 +33,7 @@ export interface EstadoRecuperacionJefe {
 
 const NO_DISPONIBLE = "La recuperación no está disponible.";
 const NO_SE_PUDO = "No se pudo recuperar el acceso. Revisa el código y los datos.";
+const CODIGO_GASTADO = "No se pudo terminar y el código ya se usó. Pide otro.";
 
 export async function recuperarAccesoJefe(
   _previo: EstadoRecuperacionJefe,
@@ -43,18 +45,24 @@ export async function recuperarAccesoJefe(
   const texto = (k: string) => String(datos.get(k) ?? "");
   const ip = ipDeCabeceras(await headers());
   const [porIp, global] = await Promise.all([
-    registrarIntento(
-      claveDeIntento("recuperar_jefe", ip),
-      LIMITE_POR_IP.maximo,
-      LIMITE_POR_IP.ventanaSegundos,
-    ).catch(() => false),
-    registrarIntento(
-      claveDeIntento("recuperar_jefe", "global"),
-      LIMITE_GLOBAL.maximo,
-      LIMITE_GLOBAL.ventanaSegundos,
-    ).catch(() => false),
+    leer(
+      registrarIntento(
+        claveDeIntento("recuperar_jefe", ip),
+        LIMITE_POR_IP.maximo,
+        LIMITE_POR_IP.ventanaSegundos,
+      ),
+    ),
+    leer(
+      registrarIntento(
+        claveDeIntento("recuperar_jefe", "global"),
+        LIMITE_GLOBAL.maximo,
+        LIMITE_GLOBAL.ventanaSegundos,
+      ),
+    ),
   ]);
-  if (!porIp || !global) return { error: "Demasiados intentos. Espera unos minutos." };
+  if (porIp === false || global === false)
+    return { error: "Demasiados intentos. Espera unos minutos." };
+  if (porIp !== true || global !== true) return { error: TEXTO_SIN_COMPROBAR };
 
   const huella = huellaCodigo(configurado);
   if (!(await recuperacionDisponible(huella).catch(() => false))) return { error: NO_DISPONIBLE };
@@ -67,11 +75,10 @@ export async function recuperarAccesoJefe(
     return { error: `La contraseña debe tener al menos ${LARGO_MINIMO_CONTRASENA} caracteres.` };
   if (contrasena !== texto("otra_vez")) return { error: "Las dos contraseñas no coinciden." };
 
-  try {
-    await recuperarJefe(huella, correo, contrasena);
-  } catch {
-    return { error: NO_SE_PUDO };
-  }
+  const recuperado = await comprobar(recuperarJefe(huella, correo, contrasena));
+  if (recuperado === SIN_COMPROBAR) return { error: TEXTO_SIN_COMPROBAR };
+  if (recuperado !== "ok")
+    return { error: recuperado === "codigo_gastado" ? CODIGO_GASTADO : NO_SE_PUDO };
 
   const cliente = await clienteServidor();
   const { error } = await cliente.auth.signInWithPassword({ email: correo, password: contrasena });

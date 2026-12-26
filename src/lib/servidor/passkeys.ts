@@ -104,7 +104,8 @@ export async function opcionesRegistroDispositivo(): Promise<
   const existentes = await passkeysDe({ sesion: q.usuario });
   // Passkey de la PERSONA (0804), reconocible: su userHandle opaco y la llave guardada en el
   // teléfono (residentKey), para entrar con huella o cara en un equipo nuevo sin escribir nada.
-  const manejador = await manejadorWebauthn(q.usuario).catch(() => null);
+  const manejador = await comprobar(manejadorWebauthn(q.usuario));
+  if (manejador === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!manejador) return { ok: false, error: "Desbloquea el dispositivo primero." };
   const opciones = await generateRegistrationOptions({
     rpName,
