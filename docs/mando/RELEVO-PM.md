@@ -13,7 +13,7 @@ Lo que solo estaba en la conversación. El estado de cada pedido y los números 
 |---|---|---|
 | 299 Acceso, zoom en las fotos (91) | — | Limpio en 4821ffd2; archivos vistos; revisa Rendimiento, después del 267. Al entrar, Acceso quita en un PR chico un permiso del verificador que ya no se usa; lo revisa Base |
 | 300 Quirófano, enlace público fijo (87) | 1394 | No pasa (a79966d6); Quirófano corrige tres y Material comprueba solo eso; archivos vistos. Toca `globals.css` y `proxy.ts` |
-| 301 Material, Excel de contratos (100) | 1388 | Archivos vistos; faltan rápidas y la revisión de Quirófano; que entre antes de la 01:30 de Mérida, o la corrida de noche sale en rojo. Con la protección apagada, el Excel aún pisa un precio cambiado después de cotejar; se quita al encender Material |
+| 301 Material, Excel de contratos (100) | 1388 | Pasa (Quirófano), a6d42984; archivos vistos; solo falta `base-de-datos (pruebas)`, y Material avisa. Al unirlo, subir un Excel ficticio en el ambiente de pruebas; que entre antes de la 01:30 de Mérida, o la corrida de noche sale en rojo. Con la protección apagada, el Excel aún pisa un precio cambiado después de cotejar; se quita al encender Material |
 | 302 Piso, hoja de fotos (84) | — | Rápidas en verde (435de784), capturas aprobadas y archivos vistos; falta la revisión de Material (104) |
 | Piso, entrega de guardia (75) | 1389 | Terminado, por abrir; revisa Quirófano (101); ver archivos; después de la 1388 |
 | Acceso, cuatro menores del 295 | 1393 | Por abrir; revisa Material. Detrás va el lector de PDF, ya construido. Antes de encender Acceso, corregir la lista vacía que da un choque falso |
