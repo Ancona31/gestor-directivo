@@ -7,6 +7,8 @@
 -- ahora son las 12:00 (±30 min), así el día natural empieza 12 h antes y termina 12 h después, a
 -- cualquier hora en que se corra. Todo lo demás es relativo a now() y en el pasado.
 begin;
+-- Las unidades de esta prueba viven en zonas fijas, fuera de las de México (1480).
+alter table public.unidades drop constraint if exists unidades_zona_de_mexico;
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
