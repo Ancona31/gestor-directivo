@@ -4,6 +4,7 @@ La más nueva arriba. Solo escribe el PM. Si una cambia, no se borra: se marca �
 
 | Fecha | Decisión | A qué afecta |
 |---|---|---|
+| 26-dic-2026 | «Sí»: se quita «hora de Mérida» del pie de los PDF; cada uno sale con la hora de su propio hospital, sin decir de dónde es | Todos los módulos con PDF |
 | 26-dic-2026 | «el hospital debe nacer con su propia hora desde un principio y ya no se puede cambiar. A menos que lo hagan mal desde un principio, pero pues por eso se debe poner un aviso importante para seleccionar el adecuado uso horario»: se corrige solo mientras no tenga pacientes ni cirugías | Base y Configuración inicial |
 | 26-dic-2026 | «Sí, está bien, ponlo en las pantallas de quirófano también»: las alergias se ven en las cirugías del día y en el detalle, con maqueta antes | Quirófano |
 | 26-dic-2026 | «Sí, está bien»: si una guardia entrega tarde, entre las 05:00 y las 07:00, quien debía recibirla ve la atrasada y la suya, y puede tocar «Recibido» en la atrasada sin que le estorbe para entregar la propia | Piso |
