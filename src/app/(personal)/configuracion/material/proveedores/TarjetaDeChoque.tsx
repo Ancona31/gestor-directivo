@@ -7,7 +7,8 @@ import { textosDeChoque, type TextosDeChoque } from "@/lib/material/guardado";
 
 /**
  * La tarjeta común (`ChoqueDeGuardado`) con los textos de proveedores y contratos. No pinta nada hasta el
- * primer choque: cada precio de un grupo tiene la suya.
+ * primer choque: cada precio de un grupo tiene la suya. Sin la zona del hospital dice solo «hace 2 min»: leerla
+ * sería otro viaje al abrir.
  */
 export function TarjetaDeChoque({
   choque,
@@ -16,7 +17,6 @@ export function TarjetaDeChoque({
   escribir,
   textos: cambios,
   descripcion,
-  zona,
   guardando,
   alDejar,
   alPoner,
@@ -29,7 +29,6 @@ export function TarjetaDeChoque({
   /** Para decirlo de otro modo (título o botones). */
   textos?: Partial<TextosDeChoque>;
   descripcion?: string;
-  zona?: string | null;
   guardando?: boolean;
   /** Cerrar o «Dejar…»: gana lo que ya está. No guarda nada. */
   alDejar: () => void;
@@ -46,7 +45,6 @@ export function TarjetaDeChoque({
       modo="elegir"
       {...ultimo.textos}
       descripcion={descripcion}
-      zona={zona}
       guardando={guardando}
       alCerrar={alDejar}
       alPoner={alPoner}

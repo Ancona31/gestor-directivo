@@ -81,7 +81,6 @@ export function FichaDeEmpresa({
   resumen,
   empresas = [],
   hoy,
-  zona,
   aviso,
   alCambiar: alCambiarFicha,
   alAbrirGrupo,
@@ -94,7 +93,6 @@ export function FichaDeEmpresa({
   /** Las del servicio: para decir a cuál está ligada hoy una cuenta. */
   empresas?: readonly FilaEmpresa[];
   hoy: string;
-  zona?: string | null;
   aviso?: ReactNode;
   alCambiar: (f: FichaEmpresa, mensaje?: string) => void;
   alAbrirGrupo: (id: string) => void;
@@ -249,7 +247,6 @@ export function FichaDeEmpresa({
               empresaId={ficha.id}
               abiertoDeInicio={c.estado !== "proximo" || i === 0}
               hoy={hoy}
-              zona={zona}
               alReleer={releer}
               cargas={(ficha.cargas ?? []).filter((x) => x.contratoId === c.id)}
               alCambiar={alCambiar}
@@ -281,7 +278,6 @@ export function FichaDeEmpresa({
                 empresaId={ficha.id}
                 abiertoDeInicio={vivos.length === 0 && c === anteriores[0]}
                 hoy={hoy}
-                zona={zona}
                 alReleer={releer}
                 cargas={(ficha.cargas ?? []).filter((x) => x.contratoId === c.id)}
                 alCambiar={alCambiar}
@@ -353,7 +349,6 @@ export function FichaDeEmpresa({
         mio={{ ...datos }}
         visto={{ ...visto }}
         descripcion={ficha.nombre}
-        zona={zona}
         guardando={ocupado}
         alDejar={dejarLoDeAhora}
         alPoner={() => choque && guardarDatos(trasChoque(choque))}
@@ -362,7 +357,6 @@ export function FichaDeEmpresa({
       <PersonasConAcceso
         ficha={ficha}
         empresas={empresas}
-        zona={zona}
         alCambiar={alCambiar}
         alReleer={releer}
       />
@@ -431,7 +425,6 @@ function TarjetaContrato({
   empresaId,
   abiertoDeInicio,
   hoy,
-  zona,
   cargas,
   alCambiar,
   alReleer,
@@ -443,7 +436,6 @@ function TarjetaContrato({
   empresaId: string;
   abiertoDeInicio: boolean;
   hoy: string;
-  zona?: string | null;
   cargas: CargaExcel[];
   alCambiar: (f: FichaEmpresa, mensaje?: string) => void;
   /** Volver a leer la ficha (alguien más la cambió). */
@@ -764,7 +756,6 @@ function TarjetaContrato({
         abierto={editando}
         c={c}
         empresaId={empresaId}
-        zona={zona}
         alReleer={alReleer}
         alCerrar={() => setEditando(false)}
         alGuardado={(f) => {
@@ -810,7 +801,6 @@ function EditarContrato({
   abierto,
   c,
   empresaId,
-  zona,
   alReleer,
   alCerrar,
   alGuardado,
@@ -818,7 +808,6 @@ function EditarContrato({
   abierto: boolean;
   c: ContratoDeEmpresa;
   empresaId: string;
-  zona?: string | null;
   alReleer: () => void;
   alCerrar: () => void;
   alGuardado: (f: FichaEmpresa) => void;
@@ -912,7 +901,6 @@ function EditarContrato({
         mio={{ ...(errorDeContrato(datos) ? {} : contratoParaGuardar(datos)) }}
         visto={{ ...visto }}
         descripcion={`Contrato ${c.numero}`}
-        zona={zona}
         guardando={ocupado}
         alDejar={dejarLoDeAhora}
         alPoner={() => choque && guardarlo(trasChoque(choque))}

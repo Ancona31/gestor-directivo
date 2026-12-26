@@ -33,13 +33,11 @@ interface Pedido {
 export function PersonasConAcceso({
   ficha,
   empresas,
-  zona,
   alCambiar,
   alReleer,
 }: {
   ficha: FichaEmpresa;
   empresas: readonly FilaEmpresa[];
-  zona?: string | null;
   alCambiar: (f: FichaEmpresa) => void;
   /** Volver a leer la ficha (alguien más la cambió). */
   alReleer: () => void;
@@ -235,7 +233,6 @@ export function PersonasConAcceso({
         escribir={escribirEmpresa}
         textos={{ titulo: "Su empresa ya cambió" }}
         descripcion={choque?.pedido.nombre}
-        zona={zona}
         guardando={ocupado}
         alDejar={() => {
           setChoque(null);

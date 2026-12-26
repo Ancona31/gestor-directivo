@@ -115,9 +115,3 @@ export async function leerQuienLoTrae(cliente: ClienteSupabase): Promise<{
     repartos: repartosDe(repartos.data),
   };
 }
-
-/** La zona del hospital, para decir a qué hora cambió alguien un dato. Si no se pudo leer, null: no se inventa la hora. */
-export async function leerZona(cliente: ClienteSupabase): Promise<string | null> {
-  const { data, error } = await cliente.schema("app").rpc("zona_horaria_sesion");
-  return error ? null : (data ?? null);
-}

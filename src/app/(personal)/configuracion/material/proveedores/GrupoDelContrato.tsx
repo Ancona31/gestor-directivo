@@ -55,7 +55,6 @@ export function GrupoDelContrato({
   empresa,
   escritorio,
   hoy,
-  zona,
   soloLectura = false,
   inicial,
   alVolver,
@@ -66,7 +65,6 @@ export function GrupoDelContrato({
   empresa: string;
   escritorio: boolean;
   hoy: string;
-  zona?: string | null;
   /** Su contrato está desactivado: se ve, pero no se cambia (hay que reactivarlo). */
   soloLectura?: boolean;
   /** El grupo ya leído (una demostración o una prueba): no se pide a la base al abrir. */
@@ -272,7 +270,6 @@ export function GrupoDelContrato({
             <FilaPrecio
               key={k.id}
               k={k}
-              zona={zona}
               alOpciones={soloLectura ? null : () => setOpciones(k)}
               alReleer={releer}
               alGuardado={(version, precio) => {
@@ -469,7 +466,6 @@ export function GrupoDelContrato({
           textoPoner: "Moverla al mío",
         }}
         descripcion={mover ? `${mover.k.nombreCorto} · ${mover.k.clave}` : undefined}
-        zona={zona}
         guardando={ocupado}
         alDejar={() => {
           setChoque(null);
@@ -501,13 +497,11 @@ const precioDe = (texto: string | null): number | null => {
 
 function FilaPrecio({
   k,
-  zona,
   alOpciones,
   alReleer,
   alGuardado,
 }: {
   k: ClaveDeGrupo;
-  zona?: string | null;
   /** Mover a otro grupo, quitar o volver a poner (null: solo lectura). */
   alOpciones: (() => void) | null;
   alReleer: () => void;
@@ -620,7 +614,6 @@ function FilaPrecio({
         mio={{ precio: precioDe(texto) }}
         visto={{ ...visto }}
         descripcion={`${k.nombreCorto} · ${k.clave}`}
-        zona={zona}
         guardando={ocupado}
         alDejar={() => {
           setChoque(null);
