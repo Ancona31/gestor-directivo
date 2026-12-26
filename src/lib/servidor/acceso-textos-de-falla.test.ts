@@ -53,6 +53,8 @@ import { guardarNuevaContrasena } from "./recuperacion";
 import { recuperarAccesoJefe } from "./recuperacion-jefe";
 
 const ID = "3f0e8b6a-1c2d-4e5f-8a9b-0c1d2e3f4a5b";
+/** La base manda la zona del hospital con la sesión y con el jefe. */
+const ZONA = "America/Tijuana";
 const TOKEN = "a".repeat(43);
 const CODIGO = "codigo-de-prueba-para-instalar-0001";
 const CLAVE = "clave-larga-de-prueba";
@@ -287,7 +289,13 @@ describe("abrir un enlace personal (/e/…)", () => {
     }
     expect(admin.deleteUser).toHaveBeenCalledTimes(1);
   });
-  const nueva = { id: ID, ambito: "personal", nombre_fijo: true, compartida: false };
+  const nueva = {
+    id: ID,
+    ambito: "personal",
+    nombre_fijo: true,
+    compartida: false,
+    zona_horaria: ZONA,
+  };
   it("se perdió la respuesta: si el enlace quedó usado, entra; si no se sabe, no invita a repetir sin más", async () => {
     const claims = { sub: ID, session_id: ID, is_anonymous: true };
     base({ canjear_enlace: RED }, admin);
@@ -562,6 +570,7 @@ describe("el teléfono al mandar un código", () => {
     servicio_id: ID,
     unidad_id: ID,
     tipo: "jefe",
+    zona_horaria: ZONA,
   });
   const vence = new Date(Date.now() + 86_400_000).toISOString();
   const con = (telefono: Base[string]) =>
