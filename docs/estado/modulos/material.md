@@ -197,3 +197,5 @@ Palabras de Ángel, en `docs/especificacion/origen/material-de-osteosintesis.md`
 - **74 empezado** en `m3`, rama `material-egreso-programado` (sale de pedido; número provisional).
 - **Revisiones que van primero al llegar:** el 87 (enlace público, Quirófano), el selector «Médico de base» con el 92 (Quirófano) y el 84 (foto al recabar, Piso); luego Ajustes, el 82 y el 72.
 - **297, 20:38 UTC: rápidas en verde en `dc950c9b`.** Dicho al Project Manager. Falta: revisión de Quirófano y que entre el 281; entonces traer `develop` y esperar otra vez las rápidas.
+- **Excel y precio cambiado tras el cotejo (Project Manager, 20:38):** basta con no aplicar nada, si dice qué renglón cambió. Comprobado en la base: encendida, se rechaza y nombra la clave; **apagada, el Excel pisa el precio sin avisar, igual que `develop`**. Descripción del 297 corregida.
+- **Las 12 e2e de piso y quirófano que fallan aquí pasaron en GitHub** (`50510e3e`, 14:45 UTC): es el montaje local (sin Storage ni WebKit). Nombres enviados a Rendimiento, Piso y Quirófano.
