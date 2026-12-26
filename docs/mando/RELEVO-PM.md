@@ -14,9 +14,10 @@ Lo que solo estaba en la conversación. El estado de cada pedido está en `TABLE
 | 244 Quirófano, enlace del día | 1334 | Solo pruebas (2f7ff681). Ya revisado; archivos vistos. Al unirlo, pedirle a Ángel que lo abra una vez desde su WhatsApp. Si se tarda, que no detenga al 262: se le da otro número |
 | 262 Acceso, cierre de la fase 1 | 1335 a 1337 | Ya revisado (5ca72a55); ver sus archivos. Al unirse el 251, avisar a Acceso para que traiga `develop` y corra sus pruebas. Quitar la escritura directa: rama aparte, sin PR; pedirla días después de publicarse |
 | 257 Quirófano, fase 1 (1 de 5) | Por dar, desde 1345 | Esperar su REPORTE y asignar revisor. Se le pidió pasar ahí dos pruebas inestables corregidas |
-| 258, 259, 260 y 261 Base | Por dar | Un solo REPORTE de Base con el orden; luego, asignar revisor. 258: «Dejar…» de la tarjeta; 259: zona del hospital; 260: candados; 261: limpieza de la pestaña |
+| 265 Base, tipos de cuenta | 1319 | Lo revisa Acceso (44). Antes del 251; si el 251 queda listo primero, darle otro número. Archivos vistos |
+| 259 y 260 Base, fase 2 | Por dar | Los revisa Rendimiento (46). 259 después de Acceso y Piso; 260 al final, con `develop` al día. Archivos vistos |
 
-   Sin orden: 247 (Configuración en vivo: Quirófano corrige y Material comprueba).
+   Sin migración: 258 (lo revisa Material, 45) y luego 261 (Acceso, 44); 267 (Rendimiento, 46). Archivos vistos; 247 (Configuración en vivo: Quirófano corrige y Material comprueba).
 
 3. **Unir uno puede hacer chocar a los siguientes.** Le pasó al 241 después del 231 y el 232. Al unir, ver `mergeable_state` de los que siguen y pedir el arreglo de inmediato; si son de una misma sesión, que los junte.
 4. **La cola de pruebas es lo que retrasa todo:** unas 20 máquinas a la vez y cerca de una hora por PR. El PR 264, ya unido, la acorta. Al unir varios seguidos, la app se publica antes que su base: Rendimiento avisará cuando staging tenga hasta la 1318, y entonces se le dice a Ángel que ya puede probar. Pedir a las sesiones que no suban commits a medias y que junten PR. No cancelar corridas: el permiso se negó y no se busca otra forma.
