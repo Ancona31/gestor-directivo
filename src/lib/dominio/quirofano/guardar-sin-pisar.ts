@@ -14,9 +14,9 @@ import {
 
 export type Resultado = {
   ok: boolean;
-  choque?: Choque | null;
-  /** «conflicto»: rechazado por versión, con el interruptor apagado. */
+  /** «conflicto»: otra persona ya lo cambió y la base no dice qué (protección apagada). */
   codigo?: string | null;
+  choque?: Choque | null;
   /** Lo que solo sirve para enseñar el choque: los nombres del catálogo, por código. */
   nombres?: Record<string, string>;
 } | null;
@@ -58,8 +58,8 @@ export async function guardarSinPisar<T extends object, R extends Resultado, X>(
     // Con otro visto es otro guardado: con la clave de antes, la base volvería a comparar con lo que dejó aquel.
     clave.current = claveDe(clave.current, [paso.envio, visto], () => crypto.randomUUID());
     const r = await paso.lanzar(visto, clave.current.clave);
-    // Rechazado y dicho: si lo vuelve a guardar es a sabiendas, y con la misma clave se rechazaría siempre.
-    if (r?.ok || (r && !r.choque && r.codigo === "conflicto")) clave.current = null;
+    // Tras un «conflicto» la base rechaza siempre esa clave: volver a tocar es otro guardado, sobre lo de ahora.
+    if (r?.ok || r?.codigo === "conflicto") clave.current = null;
     const c = r && !r.ok ? r.choque : null;
     if (!c || c.tipo === "egresado") return r as ConDejo<R>;
     // Un dato a la vez; si hay otro, la base lo dice al volver a guardar.
