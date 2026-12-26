@@ -1,8 +1,8 @@
--- 1445 · Los guardados de proveedores y contratos, dato por dato, con dos hospitales. Lo de dos personas a la vez está en
+-- 1357 · Los guardados de proveedores y contratos, dato por dato, con dos hospitales. Lo de dos personas a la vez está en
 -- guardados_material.sh; aquí: una sola firma, lo que no se escribe, mezclas inválidas, claves y el vecino.
 begin;
 
-create function pg_temp.k(n text) returns uuid language sql immutable as $$ select md5('1445-' || n)::uuid $$;
+create function pg_temp.k(n text) returns uuid language sql immutable as $$ select md5('1357-' || n)::uuid $$;
 create function pg_temp.soy(n text) returns void language sql as $$
   select set_config('request.jwt.claim.sub', pg_temp.k(n)::text, true),
          set_config('request.jwt.claims', format('{"session_id": "%s"}', pg_temp.k('sesion-' || n)), true) $$;
@@ -40,7 +40,7 @@ begin
     perform pg_temp.soy(case h when 'a' then 'ana' else 'carla' end);
     hoy := app.hoy_del_servicio(pg_temp.k('s' || h));
     select * into x from app.fn_agregar_contrato_material(null, '{"nombre": "Empresa Ficticia"}', jsonb_build_object(
-      'numero', 'LP-1445', 'anio', 2026, 'vigente_desde', hoy - 100, 'vigente_hasta', hoy + 100),
+      'numero', 'LP-1357', 'anio', 2026, 'vigente_desde', hoy - 100, 'vigente_hasta', hoy + 100),
       '[{"nombre": "Grupo uno", "claves": ["060.725.1642"]}]');
     insert into ids select h, x.empresa_id, x.contrato_id, k.id, k.grupo_id from public.contrato_claves k where k.contrato_id = x.contrato_id;
   end loop;
@@ -87,7 +87,7 @@ declare
   c public.contratos_material;
   visto jsonb;
   f jsonb;
-  q constant text := 'select app.fn_guardar_contrato_material(%L, ''LP-1445'', 2026, %L, %L, null, null, null, 0, %L)';
+  q constant text := 'select app.fn_guardar_contrato_material(%L, ''LP-1357'', 2026, %L, %L, null, null, null, 0, %L)';
 begin
   select * into a from ids where h = 'a';
   select * into c from public.contratos_material where id = a.contrato;
@@ -231,13 +231,13 @@ begin
     format('select app.fn_ligar_proveedor_material(%L, %L, ''{"empresa": null}'', $C)', pg_temp.k('prov-b'), b.empresa),
     format('select x::text from public.proveedores_miembros x where x.personal_id = %L', pg_temp.k('prov-b')));
   perform pg_temp.repetir('contrato',
-    format('select app.fn_guardar_contrato_material(%L, ''LP-1445'', 2026, %L, %L, ''Partida 1'', null, null, 0, %L, $C)', c.id, c.vigente_desde, c.vigente_hasta,
-      jsonb_build_object('numero', 'LP-1445', 'anio', 2026, 'vigente_desde', c.vigente_desde, 'vigente_hasta', c.vigente_hasta, 'partida', null, 'monto_minimo', null, 'monto_maximo', null)),
-    format('select app.fn_guardar_contrato_material(%L, ''LP-1445'', 2026, %L, %L, null, null, null, 0, %L)', c.id, c.vigente_desde, c.vigente_hasta,
-      jsonb_build_object('numero', 'LP-1445', 'anio', 2026, 'vigente_desde', c.vigente_desde, 'vigente_hasta', c.vigente_hasta, 'partida', 'Partida 1', 'monto_minimo', null, 'monto_maximo', null)),
+    format('select app.fn_guardar_contrato_material(%L, ''LP-1357'', 2026, %L, %L, ''Partida 1'', null, null, 0, %L, $C)', c.id, c.vigente_desde, c.vigente_hasta,
+      jsonb_build_object('numero', 'LP-1357', 'anio', 2026, 'vigente_desde', c.vigente_desde, 'vigente_hasta', c.vigente_hasta, 'partida', null, 'monto_minimo', null, 'monto_maximo', null)),
+    format('select app.fn_guardar_contrato_material(%L, ''LP-1357'', 2026, %L, %L, null, null, null, 0, %L)', c.id, c.vigente_desde, c.vigente_hasta,
+      jsonb_build_object('numero', 'LP-1357', 'anio', 2026, 'vigente_desde', c.vigente_desde, 'vigente_hasta', c.vigente_hasta, 'partida', 'Partida 1', 'monto_minimo', null, 'monto_maximo', null)),
     format('select x::text from public.contratos_material x where x.id = %L', c.id),
-    format('select app.fn_guardar_contrato_material(%L, ''LP-1445'', 2026, %L, %L, ''Partida 1'', null, null, 0, %L, $C)', d.id, d.vigente_desde, d.vigente_hasta,
-      jsonb_build_object('numero', 'LP-1445', 'anio', 2026, 'vigente_desde', d.vigente_desde, 'vigente_hasta', d.vigente_hasta, 'partida', null, 'monto_minimo', null, 'monto_maximo', null)),
+    format('select app.fn_guardar_contrato_material(%L, ''LP-1357'', 2026, %L, %L, ''Partida 1'', null, null, 0, %L, $C)', d.id, d.vigente_desde, d.vigente_hasta,
+      jsonb_build_object('numero', 'LP-1357', 'anio', 2026, 'vigente_desde', d.vigente_desde, 'vigente_hasta', d.vigente_hasta, 'partida', null, 'monto_minimo', null, 'monto_maximo', null)),
     format('select x::text from public.contratos_material x where x.id = %L', d.id));
   -- La extensión que otra persona quitó: repetirla no la anotó.
   perform pg_temp.repetir('extension',
