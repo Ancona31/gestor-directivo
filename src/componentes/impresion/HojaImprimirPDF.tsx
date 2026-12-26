@@ -26,6 +26,8 @@ export interface PropsHojaImprimirPDF {
   archivo: string;
   /** Lo que se dice si el servidor falla sin mensaje. */
   errorGenerico: string;
+  /** Cambia cuando cambia lo que imprime: con la hoja abierta, el PDF se vuelve a generar. */
+  alDia?: unknown;
   /** Resolución del papel en escritorio (como el censo impreso). */
   ppp?: number;
   maxLado?: number;
@@ -66,6 +68,7 @@ export function HojaImprimirPDF({
   tituloVista,
   archivo,
   errorGenerico,
+  alDia,
   ppp = 300,
   maxLado = 3400,
   disparador,
@@ -149,13 +152,15 @@ export function HojaImprimirPDF({
     }
   }, [ruta, archivo, errorGenerico]);
 
-  // Cambió lo que se pide con la hoja abierta (otro alcance): se vuelve a generar.
+  // Cambió lo que se pide con la hoja abierta (otro alcance, o alguien completó o deshizo algo): se vuelve a generar.
   const rutaVista = useRef(ruta);
+  const alDiaVista = useRef(alDia);
   useEffect(() => {
-    if (!abierto || rutaVista.current === ruta) return;
+    if (!abierto || (rutaVista.current === ruta && alDiaVista.current === alDia)) return;
     rutaVista.current = ruta;
+    alDiaVista.current = alDia;
     void generar();
-  }, [abierto, ruta, generar]);
+  }, [abierto, ruta, alDia, generar]);
 
   useEffect(() => {
     if (abierto && vista && !cargando && camino === "imprimir")
@@ -164,6 +169,7 @@ export function HojaImprimirPDF({
 
   const abrir = () => {
     rutaVista.current = ruta;
+    alDiaVista.current = alDia;
     setCamino(caminoDeEntrega(leerEntorno(!window.matchMedia("(min-width: 1024px)").matches)));
     setAbierto(true);
     void generar();

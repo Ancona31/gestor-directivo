@@ -11,6 +11,7 @@ import {
   Insignia,
   Menu,
   Notificacion,
+  useZona,
 } from "@/componentes/ui";
 import {
   aparato,
@@ -23,7 +24,8 @@ import {
   tipoDeCodigoPara,
   type PersonaAcceso,
 } from "@/lib/acceso/accesos-jefatura";
-import { fechaHoraMerida, paredMerida } from "@/lib/dominio/fechas";
+import { horaDe } from "@/lib/acceso/cuando";
+import { fechaHoraEn } from "@/lib/dominio/fechas";
 import {
   DIAS_SEMANA,
   fechaCorta,
@@ -129,6 +131,7 @@ export function FichaPersona({
   /** El nombre en la cabecera de la ficha (en el teléfono ya va en el título grande). */
   conNombre?: boolean;
 }) {
+  const zona = useZona();
   const anio = Number(hoy.slice(0, 4));
   const esBase = p.tipo === "medico_base";
   const { guardar, ocupado, avisos, error, limpiar } = useCambios();
@@ -300,7 +303,7 @@ export function FichaPersona({
   }
 
   const estadoAcceso = acceso ? insigniasDe(acceso, anio) : [];
-  const envio = acceso && !acceso.ultimoIngreso ? textoEnvio(acceso, new Date()) : null;
+  const envio = acceso && !acceso.ultimoIngreso ? textoEnvio(acceso, new Date(), zona) : null;
   const tipoCodigo = acceso ? tipoDeCodigoPara(acceso) : "alta";
   const nEquipos = equipos?.length ?? acceso?.equipos ?? p.dispositivos;
   const suplenteHoy = p.suplencias.some((x) => x.desde <= hoy && hoy <= x.hasta);
@@ -451,7 +454,7 @@ export function FichaPersona({
               titulo="Estado del PIN"
               detalle={
                 envio ??
-                (sinPin(acceso) ? "Aún no lo crea" : textoUltimoIngreso(acceso, new Date()))
+                (sinPin(acceso) ? "Aún no lo crea" : textoUltimoIngreso(acceso, new Date(), zona))
               }
             />
             <FilaLista
@@ -489,8 +492,8 @@ export function FichaPersona({
                 titulo="Anular su código"
                 detalle={
                   acceso.codigo.tipo === "alta"
-                    ? `Código de alta · válido hasta el ${diaCorto(acceso.codigo.venceEn, new Date())}`
-                    : `Código para PIN nuevo · vence a las ${paredMerida(new Date(acceso.codigo.venceEn)).slice(11, 16)}`
+                    ? `Código de alta · válido hasta el ${diaCorto(acceso.codigo.venceEn, new Date(), zona)}`
+                    : `Código para PIN nuevo · vence a las ${horaDe(acceso.codigo.venceEn, zona)}`
                 }
                 onClick={() =>
                   guardar(
@@ -513,7 +516,7 @@ export function FichaPersona({
               icono="candado"
               colorIcono="rojo"
               titulo="PIN bloqueado"
-              detalle={`Cinco intentos fallidos. Se libera solo a las ${fechaHoraMerida(new Date(p.pinBloqueadoHasta))}.`}
+              detalle={`Cinco intentos fallidos. Se libera solo a las ${fechaHoraEn(new Date(p.pinBloqueadoHasta), zona)}.`}
             />
             <FilaLista
               accion
@@ -555,7 +558,7 @@ export function FichaPersona({
               detalle={
                 p.enlace.agotado
                   ? "Llegó al máximo de dispositivos: ya no abre. Entra con su nombre y su PIN."
-                  : `Creado el ${fechaHoraMerida(new Date(p.enlace.desde))}`
+                  : `Creado el ${fechaHoraEn(new Date(p.enlace.desde), zona)}`
               }
             />
             <FilaLista
@@ -595,7 +598,7 @@ export function FichaPersona({
                   icono={e.compartida ? "barra-lateral" : a.icono}
                   colorIcono="gris"
                   titulo={e.compartida ? "Computadora del piso" : (e.etiqueta ?? a.nombre)}
-                  detalle={`Último uso: ${cuandoFue(e.ultimoUso, new Date()).toLowerCase()}`}
+                  detalle={`Último uso: ${cuandoFue(e.ultimoUso, new Date(), zona).toLowerCase()}`}
                   extremo={
                     e.compartida ? undefined : (
                       <Boton
