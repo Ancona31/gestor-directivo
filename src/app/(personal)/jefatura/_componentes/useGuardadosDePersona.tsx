@@ -165,7 +165,7 @@ export function useGuardadosDePersona({
           // Si ya estaba así, no hay nada suyo que deshacer.
           deshacer: r.igual
             ? undefined
-            : () => cambiarActivo(p.id, !activo, claveDeshacer, r.lugarPrevio),
+            : () => cambiarActivo(p.id, !activo, claveDeshacer, r.lugarPrevio, r.cambio),
         };
       },
       terminar,
@@ -260,27 +260,31 @@ export function useGuardadosDePersona({
             };
           },
         ),
-        () => {
+        (r) => {
           const claveDeshacer = crypto.randomUUID();
           const puesto = loPusisteALas();
+          // La que había al guardar este intento: tras un choque es la que puso la otra persona.
+          const antes = guardias.find((g) => g.id === visto.guardia && g.activa);
           return {
             mensaje: `${p.nombre} pasa a la guardia ${nombreDe(id) ?? ""} desde hoy.`,
-            deshacer: anterior?.activa
-              ? vigilar(
-                  () =>
-                    asignarGuardia(p.id, anterior.id, {
-                      visto: congelar({ guardia: id }),
-                      clave: claveDeshacer,
+            // Si ya estaba así, no hay nada suyo que deshacer.
+            deshacer:
+              antes && !r.igual
+                ? vigilar(
+                    () =>
+                      asignarGuardia(p.id, antes.id, {
+                        visto: congelar({ guardia: id }),
+                        clave: claveDeshacer,
+                      }),
+                    () => ({
+                      modo: "deshacer",
+                      descripcion: `Guardia · ${p.nombre}`,
+                      escribir,
+                      tuyo,
+                      cuandoTuyo: puesto,
                     }),
-                  () => ({
-                    modo: "deshacer",
-                    descripcion: `Guardia · ${p.nombre}`,
-                    escribir,
-                    tuyo,
-                    cuandoTuyo: puesto,
-                  }),
-                )
-              : undefined,
+                  )
+                : undefined,
           };
         },
         alTerminar,

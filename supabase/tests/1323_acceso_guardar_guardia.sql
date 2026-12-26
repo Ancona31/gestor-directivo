@@ -2,7 +2,7 @@
 -- misma guardia no choca ni se repite, «Deshacer» respeta lo de otra persona. La anterior sigue en su historia.
 begin;
 \ir lib/acceso_dos_hospitales.sql
-create function pg_temp.pasa(r text, g text, visto text default null, clave uuid default null) returns uuid
+create function pg_temp.pasa(r text, g text, visto text default null, clave uuid default null) returns jsonb
 language sql as $$ select app.fn_asignar_guardia(pg_temp.k(r), pg_temp.k('g-' || g), p_clave => clave,
   p_visto => case when visto = '' then '{"guardia": null}' when visto is not null
                   then jsonb_build_object('guardia', pg_temp.k('g-' || visto)) end) $$;
@@ -16,7 +16,7 @@ insert into public.guardia_asignaciones (unidad_id, servicio_id, residente_id, g
 set local role authenticated;
 
 do $$
-declare f jsonb; v uuid; c constant uuid := gen_random_uuid();
+declare f jsonb; v jsonb; c constant uuid := gen_random_uuid();
 begin
   -- Apagada: queda la última, con o sin lo visto.
   perform pg_temp.soy('ana');
@@ -24,6 +24,7 @@ begin
   perform pg_temp.soy('beto');
   perform pg_temp.pasa('res-a1', 'aC', 'aA');
   assert pg_temp.esta('res-a1', 'aC'), 'apagada: queda la última';
+  assert (pg_temp.pasa('res-a1', 'aC', 'aA') ->> 'igual')::boolean, 'apagada: también dice si ya estaba';
   assert jsonb_array_length(pg_temp.fila('public.guardia_asignaciones',
     format('x.residente_id = %L and x.hasta is not null and x.anulado_en is null', pg_temp.k('res-a1')))) = 1, 'su historia';
 
@@ -38,7 +39,7 @@ begin
   assert pg_temp.esta('res-a1', 'aB');
   -- La misma guardia: contesta la que hay y no agrega otra.
   v := pg_temp.pasa('res-a1', 'aB', 'aC');
-  assert v::text = pg_temp.de('res-a1') #>> '{0,id}' and pg_temp.esta('res-a1', 'aB'), 'ya estaba';
+  assert v ->> 'id' = pg_temp.de('res-a1') #>> '{0,id}' and (v ->> 'igual')::boolean and pg_temp.esta('res-a1', 'aB'), 'ya estaba';
   -- «Poner lo mío», y el «Deshacer» de Ana ya no la quita; el de Beto sí regresa la que había.
   perform pg_temp.pasa('res-a1', 'aA', 'aB');
   perform pg_temp.soy('ana');
@@ -56,6 +57,7 @@ begin
   assert pg_temp.falla($q$select app.fn_asignar_guardia(pg_temp.k('res-a2'), pg_temp.k('g-aA'), null, '{}')$q$) ->> 'pista' = 'falta_visto';
   -- La clave no guarda dos veces.
   v := pg_temp.pasa('res-a2', 'aB', 'aC', c);
+  assert not (v ->> 'igual')::boolean, 'esta sí la puso';
   perform pg_temp.pasa('res-a2', 'aA', 'aB');
   assert pg_temp.pasa('res-a2', 'aB', 'aC', c) = v and pg_temp.esta('res-a2', 'aA'), 'repetida';
 end $$;

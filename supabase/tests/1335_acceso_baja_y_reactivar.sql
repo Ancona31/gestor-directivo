@@ -4,9 +4,9 @@
 begin;
 \ir lib/acceso_dos_hospitales.sql
 create function pg_temp.baja(p text, clave uuid default null) returns jsonb language sql as
-  $$ select app.fn_baja_persona(pg_temp.k(p), clave) $$;
+  $$ select app.fn_baja_persona(pg_temp.k(p), clave) - 'cambio' $$;
 create function pg_temp.vuelve(p text, lugar integer default null, clave uuid default null) returns jsonb language sql as
-  $$ select app.fn_reactivar_persona(pg_temp.k(p), lugar::smallint, clave) $$;
+  $$ select app.fn_reactivar_persona(pg_temp.k(p), lugar::smallint, clave) - 'cambio' $$;
 create function pg_temp.activo(p text) returns boolean language sql as
   $$ select (pg_temp.fila('public.personal', format('x.id = %L', pg_temp.k(p))) -> 0 ->> 'activo')::boolean $$;
 create function pg_temp.version(p text) returns integer language sql as
@@ -62,6 +62,24 @@ begin
     perform pg_temp.baja('caro');
     assert pg_temp.falla($q$select pg_temp.vuelve('caro', 0)$q$) ->> 'codigo' = '23514' and not pg_temp.activo('caro'), 'todo o nada';
     perform pg_temp.vuelve('caro', 3);
+    -- «Deshacer» una baja: regresa si es el último cambio, aunque otra persona cambiara el nombre.
+    v := app.fn_baja_persona(pg_temp.k('caro'));
+    perform app.fn_editar_persona(pg_temp.k('caro'), 'nombre_completo', 'Caro ' || case when p then 'Cuatro' else 'Tres' end);
+    assert app.fn_reactivar_persona(pg_temp.k('caro'), 3::smallint, null, (v ->> 'cambio')::bigint) ->> 'lugar' = '3';
+    -- Si otra persona la reactivó y la volvió a dar de baja, esa baja se queda.
+    v := app.fn_baja_persona(pg_temp.k('caro'));
+    perform pg_temp.soy('ana');
+    perform pg_temp.vuelve('caro', 3);
+    perform pg_temp.baja('caro');
+    perform pg_temp.soy('beto');
+    assert pg_temp.falla(format('select app.fn_reactivar_persona(pg_temp.k(''caro''), 3::smallint, null, %s)', v ->> 'cambio'))
+           ->> 'codigo' = 'PT409' and not pg_temp.activo('caro'), 'la última decisión se queda';
+    -- Y al revés: deshacer una reactivación vieja no la da de baja.
+    v := app.fn_reactivar_persona(pg_temp.k('caro'), 3::smallint);
+    perform pg_temp.baja('caro');
+    perform pg_temp.vuelve('caro', 3);
+    assert pg_temp.falla(format('select app.fn_baja_persona(pg_temp.k(''caro''), null, %s)', v ->> 'cambio'))
+           ->> 'codigo' = 'PT409' and pg_temp.activo('caro');
     -- Un residente no tiene lugar.
     assert pg_temp.baja('res-a2') = '{"igual": false, "lugar": null}';
     assert pg_temp.vuelve('res-a2', 1) = '{"igual": false, "lugar": null}' and pg_temp.lugar('beto') = 1;
@@ -112,9 +130,9 @@ begin
   perform pg_temp.vuelve('luz');
   assert pg_temp.baja('ana', gen_random_uuid()) -> 'igual' = 'false' and not pg_temp.activo('ana'), 'se retira';
   assert pg_temp.falla($q$select pg_temp.vuelve('ana')$q$) ->> 'codigo' = '42501', 'ya no es jefa';
-  assert not has_function_privilege('anon', 'app.fn_baja_persona(uuid, uuid)', 'execute')
-     and not has_function_privilege('service_role', 'app.fn_baja_persona(uuid, uuid)', 'execute')
-     and not has_function_privilege('anon', 'app.fn_reactivar_persona(uuid, smallint, uuid)', 'execute')
-     and not has_function_privilege('service_role', 'app.fn_reactivar_persona(uuid, smallint, uuid)', 'execute');
+  assert not has_function_privilege('anon', 'app.fn_baja_persona(uuid, uuid, bigint)', 'execute')
+     and not has_function_privilege('service_role', 'app.fn_baja_persona(uuid, uuid, bigint)', 'execute')
+     and not has_function_privilege('anon', 'app.fn_reactivar_persona(uuid, smallint, uuid, bigint)', 'execute')
+     and not has_function_privilege('service_role', 'app.fn_reactivar_persona(uuid, smallint, uuid, bigint)', 'execute');
 end $$;
 rollback;

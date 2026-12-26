@@ -35,6 +35,10 @@ declare
   v_ahora uuid[] := app.orden_comun(p_ahora, v_todos, p_ciclo);
   v_nuevo uuid[] := app.orden_comun(p_nuevo, v_todos, p_ciclo);
 begin
+  -- Nadie lo tocó desde que lo vi: queda lo mío, tal cual.
+  if p_ahora = p_visto then
+    return p_nuevo;
+  end if;
   if v_nuevo = v_visto and app.orden_comun(p_nuevo, p_visto, p_ciclo) <> app.orden_comun(p_visto, p_nuevo, p_ciclo) then
     raise exception 'Lo que moviste ya no está en la lista' using errcode = '22023';
   end if;
@@ -70,7 +74,10 @@ begin
   if not app.es_jefe() then
     raise exception 'Solo el jefe ordena el rol' using errcode = '42501';
   end if;
-  if coalesce(cardinality(orden), 0) <> (select count(distinct x) from unnest(orden) x where x is not null) then
+  if orden is null then
+    raise exception 'Falta el orden del rol' using errcode = '22023';
+  end if;
+  if cardinality(orden) <> (select count(distinct x) from unnest(orden) x where x is not null) then
     raise exception 'El rol no puede repetir ni dejar huecos' using errcode = '22023';
   end if;
   v_repetido := app.guardado_repetido(p_clave, 'rol', jsonb_build_object('orden', orden, 'visto', p_visto));

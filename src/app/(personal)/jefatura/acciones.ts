@@ -102,10 +102,11 @@ export async function cambiarActivo(
   activo: boolean,
   clave: string,
   lugarPrevio: number | null = null,
-): Promise<Resultado<{ igual: boolean; lugarPrevio: number | null }>> {
+  deshace?: number,
+): Promise<Resultado<{ igual: boolean; lugarPrevio: number | null; cambio: number }>> {
   const s = await jefe();
   if ("ok" in s) return s;
-  return entregar(await casos.cambiarActivo(s, id, activo, clave, lugarPrevio));
+  return entregar(await casos.cambiarActivo(s, id, activo, clave, lugarPrevio, deshace));
 }
 
 export async function cerrarDispositivosDe(personaId: string): Promise<Resultado<number>> {
@@ -277,7 +278,7 @@ export async function asignarGuardia(
   residenteId: string,
   guardiaId: string,
   proteccion?: Proteccion<GuardiaVista>,
-): Promise<Resultado<{ id: string }>> {
+): Promise<Resultado<{ id: string; igual: boolean }>> {
   const s = await jefe();
   if ("ok" in s) return s;
   return entregar(await casos.asignarGuardia(s, residenteId, guardiaId, proteccion));

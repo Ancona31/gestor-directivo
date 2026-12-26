@@ -34,7 +34,7 @@ begin
     perform pg_temp.soy('ana');
     -- Cada dato, sin y con lo visto; se guarda limpio.
     perform pg_temp.pon('caro', 'nombre_completo', '  Caro   Ficticia  ');
-    perform pg_temp.pon('caro', 'matricula', '9914 350' || x);
+    perform pg_temp.pon('caro', 'matricula', '9913 340' || x);
     perform pg_temp.pon('caro', 'turno', 'matutino');
     perform pg_temp.pon('caro', 'telegram_usuario', '@caro_ficticia');
     v := pg_temp.esta('caro');

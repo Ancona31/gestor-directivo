@@ -147,13 +147,16 @@ export async function ordenarRotacion(
   return bien({ orden: data });
 }
 
-/** Cambia la guardia de un residente desde hoy (la anterior queda en su historia). */
+/**
+ * Cambia la guardia de un residente desde hoy (la anterior queda en su historia). `igual`: ya estaba
+ * en esa guardia, no se guardó nada suyo.
+ */
 export async function asignarGuardia(
   s: SesionJefe,
   residenteId: string,
   guardiaId: string,
   proteccion?: Proteccion<GuardiaVista>,
-): Promise<Salida<{ id: string }>> {
+): Promise<Salida<{ id: string; igual: boolean }>> {
   const { data, error } = await s.cliente.schema("app").rpc("fn_asignar_guardia", {
     p_residente: residenteId,
     p_guardia: guardiaId,
@@ -162,5 +165,5 @@ export async function asignarGuardia(
   });
   if (error || !data)
     return error ? (malPorChoque(error) ?? malGuardia(error)) : mal("No se pudo guardar.");
-  return bien({ id: data });
+  return bien(data as { id: string; igual: boolean });
 }

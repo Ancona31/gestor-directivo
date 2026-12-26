@@ -182,6 +182,7 @@ async function conElTelegram(
  * Baja lógica (app.fn_baja_persona: sale de la lista de nombres y, si es médico de base, del rol) o
  * reactivación (app.fn_reactivar_persona: al médico de base se le devuelve `lugarPrevio` en el rol
  * si sigue libre; si no, entra al final). Un solo paso en la base (1335). `igual`: ya estaba así.
+ * `deshace`: el cambio que se deshace; si después alguien la cambió otra vez, no se pisa.
  */
 export async function cambiarActivo(
   s: SesionJefe,
@@ -189,7 +190,8 @@ export async function cambiarActivo(
   activo: boolean,
   clave: string,
   lugarPrevio: number | null = null,
-): Promise<Salida<{ igual: boolean; lugarPrevio: number | null }>> {
+  deshace?: number,
+): Promise<Salida<{ igual: boolean; lugarPrevio: number | null; cambio: number }>> {
   const { data: actual } = await s.cliente
     .from("personal")
     .select("tipo")
@@ -203,11 +205,19 @@ export async function cambiarActivo(
         p_persona: id,
         p_lugar: lugarPrevio ?? undefined,
         p_clave: clave,
+        p_cambio: deshace,
       })
-    : await app.rpc("fn_baja_persona", { p_persona: id, p_clave: clave });
-  if (error) return mal(mensajeDeBase(error));
-  const quedo = data as unknown as { igual: boolean; lugar: number | null };
-  return bien({ igual: quedo.igual, lugarPrevio: activo ? null : quedo.lugar });
+    : await app.rpc("fn_baja_persona", { p_persona: id, p_clave: clave, p_cambio: deshace });
+  if (error)
+    return codigoDeSqlstate(error.code) === "conflicto_version"
+      ? malRefrescando(CHOQUE)
+      : mal(mensajeDeBase(error));
+  const quedo = data as unknown as { igual: boolean; lugar: number | null; cambio: number };
+  return bien({
+    igual: quedo.igual,
+    lugarPrevio: activo ? null : quedo.lugar,
+    cambio: quedo.cambio,
+  });
 }
 
 /**

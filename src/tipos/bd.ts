@@ -1507,7 +1507,7 @@ export type Database = {
 { Args: { "p_pendientes": (string)[] }; Returns: number
                            },
 "fn_asignar_guardia":
-{ Args: { "p_clave"?: string,"p_desde"?: string,"p_guardia": string,"p_residente": string,"p_visto"?: Json }; Returns: string
+{ Args: { "p_clave"?: string,"p_desde"?: string,"p_guardia": string,"p_residente": string,"p_visto"?: Json }; Returns: Json
                            },
 "fn_asignar_pendiente":
 { Args: { "p_clave"?: string,"p_para"?: string,"p_pendiente": string }; Returns: Json
@@ -1530,7 +1530,7 @@ export type Database = {
 { Args: { "p_persona": string }; Returns: undefined
                            },
 "fn_baja_persona":
-{ Args: { "p_clave"?: string,"p_persona": string }; Returns: Json
+{ Args: { "p_cambio"?: number,"p_clave"?: string,"p_persona": string }; Returns: Json
                            },
 "fn_baja_proveedor":
 { Args: { "p_persona": string }; Returns: undefined
@@ -2480,7 +2480,7 @@ export type Database = {
 { Args: { "p_manejo": string }; Returns: Json
                            },
 "fn_reactivar_persona":
-{ Args: { "p_clave"?: string,"p_lugar"?: number,"p_persona": string }; Returns: Json
+{ Args: { "p_cambio"?: number,"p_clave"?: string,"p_lugar"?: number,"p_persona": string }; Returns: Json
                            },
 "fn_reasignar_medico_tratante":
 { Args: { "p_estancia": string,"p_medico": string }; Returns: Database["public"]['Tables']["estancias"]['Row']

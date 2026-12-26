@@ -177,22 +177,38 @@ describe("casos de uso de la jefatura", () => {
       sesionFalsa({ filas: [{ data: tipo && { tipo }, error: null }], rpc });
 
     it("cada una es un solo paso; deshacer la baja manda el lugar del rol", async () => {
-      const baja = con("medico_base", { data: { igual: false, lugar: 3 }, error: null });
+      const baja = con("medico_base", {
+        data: { igual: false, lugar: 3, cambio: 41 },
+        error: null,
+      });
       expect(await cambiarActivo(baja.s, "p1", false, CLAVE)).toEqual({
-        resultado: { ok: true, valor: { igual: false, lugarPrevio: 3 } },
+        resultado: { ok: true, valor: { igual: false, lugarPrevio: 3, cambio: 41 } },
         refrescar: true,
       });
       expect(baja.rpc.mock.calls).toEqual([
         ["fn_baja_persona", { p_persona: "p1", p_clave: CLAVE }],
       ]);
-      const vuelta = con("medico_base", { data: { igual: false, lugar: 3 }, error: null });
-      expect((await cambiarActivo(vuelta.s, "p1", true, CLAVE, 3)).resultado).toEqual({
+      const vuelta = con("medico_base", {
+        data: { igual: false, lugar: 3, cambio: 41 },
+        error: null,
+      });
+      expect((await cambiarActivo(vuelta.s, "p1", true, CLAVE, 3, 40)).resultado).toEqual({
         ok: true,
-        valor: { igual: false, lugarPrevio: null },
+        valor: { igual: false, lugarPrevio: null, cambio: 41 },
       });
       expect(vuelta.rpc.mock.calls).toEqual([
-        ["fn_reactivar_persona", { p_persona: "p1", p_lugar: 3, p_clave: CLAVE }],
+        ["fn_reactivar_persona", { p_persona: "p1", p_lugar: 3, p_clave: CLAVE, p_cambio: 40 }],
       ]);
+    });
+
+    it("si otra persona la cambió después, deshacer no la pisa: se dice y se refresca", async () => {
+      const { s } = con("medico_base", { data: null, error: { code: "PT409", message: "x" } });
+      const r = await cambiarActivo(s, "p1", true, CLAVE, 3, 40);
+      expect(r.refrescar).toBe(true);
+      expect(r.resultado).toMatchObject({
+        ok: false,
+        error: expect.stringContaining("Alguien cambió"),
+      });
     });
 
     it("la cuenta de un jefe no se da de baja desde aquí", async () => {
