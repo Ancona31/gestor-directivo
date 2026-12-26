@@ -5,6 +5,7 @@ La más nueva arriba. Solo escribe el PM. Si una cambia, no se borra: se marca �
 | Fecha | Decisión | A qué afecta |
 |---|---|---|
 | 26-dic-2026 | «como la fecha de los labs y la vpo y vpa es obligatoria quiero que al llenarla se palomee dicho estudio»: en el protocolo, al solicitar cirugía | Quirófano |
+| 26-dic-2026 | «Abrir hoja de fotos»: al completar un estudio de imagen, también con el círculo, se abre la hoja para tomar o elegir la foto, con «Ya está, sin foto» y «No aplica»; lo demás sigue de un toque. Cambia en eso la «Opción A con círculo». El PM incluye electrocardiograma y ecocardiograma, como se le recomendó | Piso |
 | 26-dic-2026 | «Aprobar zoom y lector»: el mismo zoom en todas las fotos y en los PDF, con botones a la vista; al comparar, las dos fotos se mueven juntas (https://claude.ai/artifact/EtBmf8VLimWBunTnyP5wEh) | Piso, Acceso y Quirófano |
 | 26-dic-2026 | «Hacer lector de PDF»: sencillo, dentro de la app, sin abrir otra pestaña; después del zoom en fotos y con maqueta antes | Acceso, Piso y Quirófano |
 | 26-dic-2026 | «Aprobar barra lateral»: los módulos se abren y cierran con un toque, recuerda cómo la dejó cada persona y el jefe ve siempre todos; se construye junto con una sola barra flotante fija para toda la app (https://claude.ai/artifact/TRVNaSHYADoahYwjStVBSz) | Todos los módulos |
