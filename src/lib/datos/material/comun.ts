@@ -64,3 +64,14 @@ export function fallo(error: ErrorDeBase, texto: string): Salida<never> {
     refrescar: codigoDeSqlstate(error.code) === "conflicto_version",
   };
 }
+
+/**
+ * Igual, para lo que se llena en un panel: con choque dice `deChoque` y no se refresca, para que quien
+ * captura elija cuál queda con lo suyo a la vista.
+ */
+export function falloConChoque(error: ErrorDeBase, deChoque: string, texto: string): Salida<never> {
+  const f = fallo(error, texto);
+  return !f.resultado.ok && f.resultado.choque
+    ? { resultado: { ...f.resultado, error: deChoque }, refrescar: false }
+    : f;
+}

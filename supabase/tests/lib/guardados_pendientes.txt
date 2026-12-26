@@ -55,12 +55,8 @@ quirofano tiempo-y-mover
 quirofano vigencias-externa
 material equivalencia
 material juego
-material no-requiere
-material no-tras-pedido
 material nombre-de-clave
 material observaciones-tras-respuesta
-material respuesta-proveedor
-material si-o-no
 material sistema
 material usado
 acceso camas-censables

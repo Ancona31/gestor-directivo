@@ -9,6 +9,7 @@ import {
   diaLargo,
   firmaDe,
   leFaltaContestar,
+  loQueVe,
   lunesDe,
   marcasDe,
   mayuscula,
@@ -23,6 +24,13 @@ import { DetalleCirugia, type Mensaje } from "./DetalleCirugia";
 import { ir } from "./navegacion";
 import { InsigniaProveedor } from "./piezas";
 
+/** Lo que está marcando: sobre qué pedido (`firma`) y qué tenía enfrente al empezar (`abierto`). */
+interface Borrador {
+  firma: string;
+  abierto: string;
+  marcas: Marcas;
+}
+
 export type Confirmar = (r: RespuestaDelProveedor) => Promise<ResultadoRespuesta>;
 
 const ESCRITORIO = "(min-width: 900px)";
@@ -36,17 +44,18 @@ export function Cirugias({
   dia,
   solicitudes,
   confirmar,
+  releer,
 }: {
   dia: DiaDelProveedor;
   solicitudes: SolicitudDelProveedor[];
   confirmar: Confirmar;
+  /** Vuelve a leer la página. */
+  releer: () => void;
 }) {
   const pedida = useSearchParams().get("solicitud");
   const [vista, setVista] = useState<"dia" | "semana">("semana");
   const [enDia, setEnDia] = useState(dia.hoy);
-  const [borradores, setBorradores] = useState<Record<string, { firma: string; marcas: Marcas }>>(
-    {},
-  );
+  const [borradores, setBorradores] = useState<Record<string, Borrador>>({});
   const [mensaje, setMensaje] = useState<(Mensaje & { id: string }) | null>(null);
 
   const f = enDia < dia.hoy ? dia.hoy : enDia > dia.tope ? dia.tope : enDia;
@@ -62,6 +71,12 @@ export function Cirugias({
   const guardado = abierta ? borradores[abierta.id] : undefined;
   const vigente = abierta && guardado?.firma === firmaDe(abierta) ? guardado.marcas : null;
   const marcas = abierta ? (vigente ?? marcasDe(abierta)) : null;
+  // Mientras marca, lo visto no cambia aunque la página se vuelva a leer.
+  const enfrente = abierta
+    ? vigente && guardado
+      ? guardado.abierto
+      : JSON.stringify([abierta.id, abierta.fecha, loQueVe(abierta)])
+    : "";
   const suMensaje =
     mensaje && mensaje.id === abierta?.id
       ? mensaje
@@ -199,13 +214,26 @@ export function Cirugias({
           s={abierta}
           dia={dia}
           marcas={marcas}
+          abierto={enfrente}
           mensaje={suMensaje}
           alMarcar={(m) => {
             setMensaje(null);
-            setBorradores((b) => ({ ...b, [abierta.id]: { firma: firmaDe(abierta), marcas: m } }));
+            setBorradores((b) => ({
+              ...b,
+              [abierta.id]: { firma: firmaDe(abierta), abierto: enfrente, marcas: m },
+            }));
           }}
           alRegresar={regresar}
           confirmar={confirmar}
+          alDejar={() => {
+            olvidar(abierta.id);
+            setMensaje({
+              id: abierta.id,
+              tono: "aviso",
+              texto: "Quedó lo que ya había contestado tu empresa.",
+            });
+            releer();
+          }}
           alContestar={(r) => {
             if (r.ok) olvidar(abierta.id);
             else if (r.codigo === "cambio" || r.codigo === "plazo") olvidar(abierta.id);

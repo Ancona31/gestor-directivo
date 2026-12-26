@@ -278,7 +278,6 @@
       "fn_agregar_grupos_contrato",
       "fn_anular_extension_contrato",
       "fn_aplicar_excel_material",
-      "fn_contestar_material",
       "fn_deshacer_excel_material",
       "fn_editar_clave_material",
       "fn_guardar_juego_material",
@@ -288,13 +287,11 @@
       "fn_marcar_material",
       "fn_marcar_opcion_material",
       "fn_marcar_vale_impreso",
-      "fn_material_no_requiere",
       "fn_pedir_material",
       "fn_pedir_material_simple",
       "fn_quitar_clave_contrato",
       "fn_quitar_grupo_contrato",
-      "fn_reponer_clave_contrato",
-      "fn_responder_material"
+      "fn_reponer_clave_contrato"
     ],
     "acceso": [
       "fn_actualizar_envio",
