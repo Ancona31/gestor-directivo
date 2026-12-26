@@ -171,9 +171,9 @@ export function franjaOficial(l: LecturaOficial): FranjaOficial | null {
       estado: "hecha",
       titulo: fechas.length > 1 ? `${la} ya está liberado` : `${la} ya está liberada`,
       detalle: mayuscula(versionYHora(l, s.ambito[0])),
-      boton: "Ver",
-      botonCorto: "Ver",
-      tituloHoja: "Ver",
+      boton: "Compartir",
+      botonCorto: "Compartir",
+      tituloHoja: "Compartir",
       dias: s.ambito,
       hoyAparte: [],
     };
