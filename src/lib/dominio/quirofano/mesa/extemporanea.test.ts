@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  avisosEnLista,
   etiquetaSolicitud,
   MOTIVOS_NO_AUTORIZAR_TEXTO,
   senalDeBloqueo,
@@ -53,5 +54,21 @@ describe("lo extemporáneo de la mesa", () => {
       "Pediste liberarlo: queda por autorizar.",
     );
     expect(textoResultadoExtemporaneo("liberar", { porAutorizar: false })).toBe("Lugar liberado.");
+  });
+
+  it("el aviso de liberar la programación ni va en la lista ni cuenta: sale arriba de la mesa", () => {
+    const aviso = (tipo: string) => ({
+      id: tipo,
+      tipo,
+      titulo: tipo,
+      cuerpo: null,
+      creadoEn: "",
+      solicitudId: null,
+      porAutorizar: false,
+    });
+    expect(avisosEnLista([aviso("mesa_oficial"), aviso("otro")]).map((a) => a.tipo)).toEqual([
+      "otro",
+    ]);
+    expect(avisosEnLista([aviso("mesa_oficial")])).toEqual([]);
   });
 });
