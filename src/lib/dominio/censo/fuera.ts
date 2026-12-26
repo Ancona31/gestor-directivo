@@ -10,7 +10,10 @@
  * (`pasaDelUmbral`) con su propio umbral (banderas.censo.fuera_alerta_horas, de fábrica 8 h). Puro:
  * los instantes entran como ISO o Date.
  */
-import { paredMerida, instanteDesdeParedMerida } from "../fechas";
+import { instanteDePared } from "../corte-guardia";
+import { fechaEnZona, paredEnZona } from "../fechas";
+import { ahoraDelServidor } from "../reloj";
+import { sumarDias } from "./alta";
 import { duracionCorta, haceCuanto, pasaDelUmbral } from "./antiguedad";
 import { camaAjena } from "./reglas";
 import type { ViaIngreso } from "./tipos";
@@ -90,11 +93,15 @@ export function motivoDeSalida(s: Pick<SalidaDeUnidad, "motivo" | "motivo_texto"
 
 const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 
-/** "10:30" si es de hoy, "ayer 23:40" o "28 nov 23:40" (hora de Mérida). */
-export function horaCorta(iso: string | Date, ahora: string | Date = new Date()): string {
-  const pared = paredMerida(new Date(iso));
-  const hoy = paredMerida(new Date(ahora)).slice(0, 10);
-  const ayer = paredMerida(new Date(new Date(ahora).getTime() - 86_400_000)).slice(0, 10);
+/** "10:30" si es de hoy, "ayer 23:40" o "28 nov 23:40" (zona de la unidad). */
+export function horaCorta(
+  iso: string | Date,
+  ahora: string | Date = ahoraDelServidor(),
+  zona?: string | null,
+): string {
+  const pared = paredEnZona(new Date(iso), zona);
+  const hoy = fechaEnZona(new Date(ahora), zona);
+  const ayer = sumarDias(hoy, -1);
   const dia = pared.slice(0, 10);
   const hhmm = pared.slice(11, 16);
   if (dia === hoy) return hhmm;
@@ -110,10 +117,11 @@ export function queYDonde(s: Pick<SalidaDeUnidad, "motivo" | "motivo_texto" | "d
 /** La marca sobria: "Fuera · Estudio en HGZ 1 · desde 10:30" (y " · sin cama" si no tiene). */
 export function textoFuera(
   s: Pick<SalidaDeUnidad, "motivo" | "motivo_texto" | "destino" | "salio_en">,
-  ahora: string | Date = new Date(),
+  ahora: string | Date = ahoraDelServidor(),
   sinCama = false,
+  zona?: string | null,
 ): string {
-  return `Fuera · ${queYDonde(s)} · desde ${horaCorta(s.salio_en, ahora)}${sinCama ? " · sin cama" : ""}`;
+  return `Fuera · ${queYDonde(s)} · desde ${horaCorta(s.salio_en, ahora, zona)}${sinCama ? " · sin cama" : ""}`;
 }
 
 /**
@@ -132,7 +140,7 @@ export function textoCamaFuera(
 /** ¿Se puede deshacer la liberación de su cama? (10 minutos desde que se liberó). */
 export function liberacionDeshacible(
   s: Pick<SalidaDeUnidad, "cama_liberada_en" | "cierre">,
-  ahora: string | Date = new Date(),
+  ahora: string | Date = ahoraDelServidor(),
 ): boolean {
   if (!s.cama_liberada_en || s.cierre) return false;
   return new Date(ahora).getTime() - Date.parse(s.cama_liberada_en) < 10 * 60_000;
@@ -142,7 +150,7 @@ export function liberacionDeshacible(
 export function fueraPasaDelUmbral(
   s: Pick<SalidaDeUnidad, "salio_en"> | null | undefined,
   umbralHoras: number = UMBRAL_FUERA_FABRICA,
-  ahora: string | Date = new Date(),
+  ahora: string | Date = ahoraDelServidor(),
 ): boolean {
   if (!s) return false;
   const umbral =
@@ -153,7 +161,7 @@ export function fueraPasaDelUmbral(
 /** "hace 3 h" desde la salida. */
 export function haceCuantoFuera(
   s: Pick<SalidaDeUnidad, "salio_en">,
-  ahora: string | Date = new Date(),
+  ahora: string | Date = ahoraDelServidor(),
 ): string {
   return haceCuanto(s.salio_en, ahora);
 }
@@ -165,26 +173,39 @@ export function duracionSalida(s: Pick<SalidaDeUnidad, "salio_en" | "cerrada_en"
 
 /**
  * Una hora escrita ("23:40") al instante MÁS RECIENTE que no sea futuro con esa hora de pared en
- * Mérida: a las 00:10, "23:40" es la de ayer. Con un minuto de holgura ("ahora" redondeado).
+ * la zona de la unidad: a las 00:10, "23:40" es la de ayer. Con un minuto de holgura ("ahora" redondeado).
  * null si no es una hora válida.
  */
-export function instanteDeHoraPasada(hhmm: string, ahora: Date = new Date()): string | null {
+export function instanteDeHoraPasada(
+  hhmm: string,
+  ahora: Date = ahoraDelServidor(),
+  zona?: string | null,
+): string | null {
   const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm.trim());
   if (!m) return null;
   const h = Number(m[1]);
   const min = Number(m[2]);
   if (h > 23 || min > 59) return null;
-  const hoy = paredMerida(ahora).slice(0, 10);
-  const texto = `${hoy}T${String(h).padStart(2, "0")}:${String(min).padStart(2, "0")}`;
-  let t = instanteDesdeParedMerida(texto);
-  if (t.getTime() > ahora.getTime() + 60_000) t = new Date(t.getTime() - 86_400_000);
+  const hoy = fechaEnZona(ahora, zona);
+  const hora = `${String(h).padStart(2, "0")}:${String(min).padStart(2, "0")}`;
+  let t = instanteDePared(hoy, hora, zona);
+  if (t.getTime() > ahora.getTime() + 60_000) {
+    const ayer = sumarDias(hoy, -1);
+    t = instanteDePared(ayer, hora, zona);
+  }
   return t.toISOString();
 }
 
 /** Salidas de la unidad que ocurrieron (historial): "Estudio en HGZ 1 · 30 nov 10:30–12:45 · 2 h". */
-export function textoHistorialSalida(s: SalidaDeUnidad, ahora: string | Date = new Date()): string {
-  const fin = s.cerrada_en ? horaCorta(s.cerrada_en, ahora) : null;
-  const tramo = fin ? `${horaCorta(s.salio_en, ahora)} a ${fin}` : horaCorta(s.salio_en, ahora);
+export function textoHistorialSalida(
+  s: SalidaDeUnidad,
+  ahora: string | Date = ahoraDelServidor(),
+  zona?: string | null,
+): string {
+  const fin = s.cerrada_en ? horaCorta(s.cerrada_en, ahora, zona) : null;
+  const tramo = fin
+    ? `${horaCorta(s.salio_en, ahora, zona)} a ${fin}`
+    : horaCorta(s.salio_en, ahora, zona);
   const dur = duracionSalida(s);
   const cierre =
     s.cierre === "egreso"
@@ -194,7 +215,7 @@ export function textoHistorialSalida(s: SalidaDeUnidad, ahora: string | Date = n
         : null;
   const cama = s.cama_liberada
     ? [
-        `cama ${s.cama_liberada} liberada${s.cama_liberada_en ? ` ${horaCorta(s.cama_liberada_en, ahora)}` : ""}`,
+        `cama ${s.cama_liberada} liberada${s.cama_liberada_en ? ` ${horaCorta(s.cama_liberada_en, ahora, zona)}` : ""}`,
         s.cama_al_regresar ? `regresó a la ${s.cama_al_regresar}` : null,
       ]
         .filter(Boolean)

@@ -3,6 +3,7 @@
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { ipDeCabeceras } from "@/lib/acceso/canje";
+import { cuentasSinRespuesta } from "@/lib/acceso/sin-comprobar";
 import { pasoPendiente } from "@/lib/datos/acceso";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { COOKIE_PERSONA } from "@/lib/navegacion/pestana";
@@ -67,7 +68,13 @@ export async function guardarNuevaContrasena(
     return { error: "Las dos contraseñas no coinciden." };
   const cliente = await clienteServidor();
   const { error } = await cliente.auth.updateUser({ password: contrasena });
-  if (error) return { error: "El enlace del correo ya no sirve. Pide otro." };
+  if (error) {
+    if (cuentasSinRespuesta(error) || error.status === 429)
+      return { error: "No se pudo guardar. Vuelve a intentarlo." };
+    if (error.code === "weak_password" || error.code === "same_password")
+      return { error: "Esa contraseña no se puede usar. Elige otra." };
+    return { error: "El enlace del correo ya no sirve. Pide otro." };
+  }
   // Entró otra persona: quién, lo anota la pantalla que sigue (proxy).
   (await cookies()).delete(COOKIE_PERSONA);
   redirect((await pasoPendiente(cliente)) ?? "/jefatura");

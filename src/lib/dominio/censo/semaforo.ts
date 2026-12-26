@@ -19,6 +19,7 @@
  *
  * Turno, cirujano y material son de la programación, no del censo.
  */
+import { ahoraDelServidor } from "../reloj";
 import { CONFIG_CENSO_FABRICA, type ConfigCenso } from "./config";
 import { textoLabsVencidos, vigenciaDeLabs } from "./vigencia";
 import type {
@@ -169,7 +170,7 @@ export function semaforoPrequirurgico(
       conFecha,
       e.comorbilidades,
       cfg.vigencia_labs_dias,
-      e.ahora ?? new Date(),
+      e.ahora ?? ahoraDelServidor(),
     );
     if (vencidos.length) {
       amarillo("labs_vencidos", textoLabsVencidos(vencidos, cfg.vigencia_labs_dias));

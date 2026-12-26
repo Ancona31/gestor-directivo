@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { EstadoVacio, Esqueleto } from "@/componentes/ui";
+import { SIN_LEER, TEXTO_INSTALACION_SIN_LEER } from "@/lib/acceso/sin-comprobar";
 import { consultarInstalacion } from "@/lib/servidor/instalacion";
 import { MarcoCuenta } from "../../entrar/MarcoCuenta";
+import { SinComprobar } from "../../entrar/SinComprobar";
 import { FormularioInstalar } from "./FormularioInstalar";
 
 export const metadata: Metadata = {
@@ -29,6 +31,13 @@ async function Contenido({ params }: { params: Promise<{ token: string }> }) {
   await connection();
   const { token } = await params;
   const instalacion = await consultarInstalacion(token);
+  if (instalacion === SIN_LEER) {
+    return (
+      <main className="flex flex-1 items-center justify-center p-6">
+        <SinComprobar texto={TEXTO_INSTALACION_SIN_LEER} />
+      </main>
+    );
+  }
   if (!instalacion) {
     return (
       <main className="flex flex-1 items-center justify-center p-6">

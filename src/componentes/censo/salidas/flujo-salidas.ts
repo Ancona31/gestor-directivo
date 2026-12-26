@@ -22,7 +22,8 @@ import {
   MOTIVOS_DETENCION,
   type SeccionEntrega,
 } from "@/lib/dominio/censo";
-import { paredMerida } from "@/lib/dominio/fechas";
+import { fechaEnZona, paredEnZona } from "@/lib/dominio/fechas";
+import { ahoraDelServidor } from "@/lib/dominio/reloj";
 import {
   valor,
   type Respuestas,
@@ -39,6 +40,7 @@ import {
   diasDelEgreso,
   horaDelDia,
   diaElegido,
+  diaEnPalabras,
   textoHoraEgreso,
   AHORA_EGRESO,
   motivoHoraEgreso,
@@ -176,6 +178,10 @@ export interface PasoSalida {
   formatoOtra?: (escrito: string, a: Respuestas) => string;
   /** No tiene renglón propio en el resumen (lo dice el renglón del paso del que depende). */
   sinResumen?: boolean;
+  /** Lo que se elige depende de qué día u hora es: antes, la hora se confirma (`useCuidarDia`). */
+  dia?: boolean;
+  /** Al cambiar la respuesta de ese paso, lo ya escrito en este se queda (se vuelve a pasar por él). */
+  conserva?: string;
   /** Paso del que depende (al corregir desde el resumen, se vuelve a pasar por este). */
   depende?: string;
   /** Enlace discreto al pie (p. ej. "No es alta: cambiar tipo de egreso"). */
@@ -503,10 +509,11 @@ export function pasosTercerNivel(
   pre = "",
   depende?: string,
   unidades: readonly string[] = [],
+  zona?: string | null,
 ): PasoSalida[] {
   const tf = `${pre}tf`;
   const th = `${pre}th`;
-  const fechas = fechasProximas(ahora);
+  const fechas = fechasProximas(ahora, zona);
   const pasos: PasoSalida[] = [
     ...pasosDestino(a, unidades, pre, depende, "¿Qué unidad lo recibe?").map((p, i) =>
       i === 0 ? { ...p, seccion: "Traslado a otra unidad" } : p,
@@ -520,7 +527,10 @@ export function pasosTercerNivel(
         ...fechas.map((f) => ({ ...f, icono: "calendario" as const, color: "naranja" as const })),
         otraOpcion("Otra fecha"),
       ],
-      formato: (v) => fechas.find((f) => f.valor === v)?.titulo ?? v,
+      dia: true,
+      // A la medianoche, lo que era «Hoy» ya no está en la lista.
+      formato: (v) => fechas.find((f) => f.valor === v)?.titulo ?? diaEnPalabras(v, ahora, zona),
+      formatoOtra: (v) => diaEnPalabras(v, ahora, zona),
     },
   ];
   if (a[tf] === OTRA)
@@ -657,7 +667,7 @@ export function pasosSalida(a: Respuestas, c: ContextoSalida): PasoSalida[] {
     if (a.motivo === "A cargo de otro servicio")
       pasos.push(...pasosOtroServicio(a, "s_", "motivo", c.otroServicio));
     if (a.motivo === "Espera de traslado a otra unidad")
-      pasos.push(...pasosTercerNivel(a, c.ahora, "s_", "motivo", c.unidadesDestino));
+      pasos.push(...pasosTercerNivel(a, c.ahora, "s_", "motivo", c.unidadesDestino, c.zona));
   }
   if (c.sugerirHb)
     pasos.push({
@@ -688,7 +698,9 @@ export function pasosSalida(a: Respuestas, c: ContextoSalida): PasoSalida[] {
  * hora»: el día (hoy, ayer o antier; un toque) y la hora. Nunca futura ni anterior al ingreso.
  */
 function pasosHoraEgreso(a: Respuestas, c: ContextoEgreso): PasoSalida[] {
-  const ahora = c.ahora ?? new Date();
+  const ahora = c.ahora ?? ahoraDelServidor();
+  const { zona } = c;
+  const horaDeAhora = paredEnZona(ahora, zona).slice(11, 16);
   const ingreso = c.ingresoEn ? Date.parse(c.ingresoEn) : -Infinity;
   const def = a.tipo === "defuncion";
   const relativas = [
@@ -696,22 +708,24 @@ function pasosHoraEgreso(a: Respuestas, c: ContextoEgreso): PasoSalida[] {
     [60, "Hace 1 h"],
     [120, "Hace 2 h"],
   ] as const;
-  const dias = diasDelEgreso(ahora, c.ingresoEn);
+  const dias = diasDelEgreso(ahora, c.ingresoEn, zona);
   const otra = (hhmm: string, x: Respuestas) => {
-    const t = horaDelDia(diaElegido(x, ahora), hhmm);
-    return t ? textoHoraEgreso(t.toISOString(), ahora) : hhmm;
+    const dia = diaElegido(x, ahora, zona, c.ingresoEn);
+    const t = dia ? horaDelDia(dia, hhmm, zona) : null;
+    return t ? textoHoraEgreso(t.toISOString(), ahora, zona) : hhmm;
   };
   const pasos: PasoSalida[] = [
     {
       id: "hora",
       pregunta: def ? "¿A qué hora fue la defunción?" : "¿A qué hora egresó?",
       ayuda: "Si se registra después, se guarda la hora real. Nunca una hora futura.",
+      dia: true,
       resumen: def ? "Hora de la defunción" : "Hora del egreso",
       opciones: [
         {
           valor: AHORA_EGRESO,
           titulo: "Ahora",
-          descripcion: paredMerida(ahora).slice(11, 16),
+          descripcion: horaDeAhora,
           icono: "reloj",
           color: "azul",
           sugerida: true,
@@ -722,21 +736,22 @@ function pasosHoraEgreso(a: Respuestas, c: ContextoEgreso): PasoSalida[] {
           .map(({ t, titulo }) => ({
             valor: t.toISOString(),
             titulo,
-            descripcion: textoHoraEgreso(t.toISOString(), ahora),
+            descripcion: textoHoraEgreso(t.toISOString(), ahora, zona),
             icono: "reloj" as const,
             color: "gris" as const,
           })),
         otraOpcion(dias.length > 1 ? "Otra hora · hoy, ayer o antier" : "Otra hora"),
       ],
       formato: (v) =>
-        v === AHORA_EGRESO
-          ? `Ahora · ${paredMerida(ahora).slice(11, 16)}`
-          : textoHoraEgreso(v, ahora),
+        v === AHORA_EGRESO ? `Ahora · ${horaDeAhora}` : textoHoraEgreso(v, ahora, zona),
       formatoOtra: otra,
     },
   ];
   if (a.hora !== OTRA) return pasos;
-  if (dias.length > 1)
+  const dia = diaElegido(a, ahora, zona, c.ingresoEn);
+  // Si solo podía ser hoy no se preguntó; tras la medianoche, la hora ya escrita suele decir el día.
+  const pideDia = dias.length > 1 && (!!a.hora_dia || !dia);
+  if (pideDia)
     pasos.push({
       id: "hora_dia",
       pregunta: def ? "¿Qué día fue?" : "¿Qué día egresó?",
@@ -744,29 +759,39 @@ function pasosHoraEgreso(a: Respuestas, c: ContextoEgreso): PasoSalida[] {
       resumen: "Día",
       depende: "hora",
       sinResumen: true,
+      dia: true,
       opciones: dias.map((d) => ({ ...d, icono: "calendario" as const, color: "gris" as const })),
     });
-  const dia = diaElegido(a, ahora);
   const nombre = dias.find((d) => d.valor === dia);
-  const esHoy = dia === paredMerida(ahora).slice(0, 10);
-  const deIngreso = c.ingresoEn && paredMerida(new Date(c.ingresoEn)).slice(0, 10) === dia;
+  const esHoy = dia === fechaEnZona(ahora, zona);
+  const deIngreso = c.ingresoEn && fechaEnZona(new Date(c.ingresoEn), zona) === dia;
   pasos.push({
     id: "hora_txt",
     pregunta: def ? "¿A qué hora fue?" : "¿A qué hora egresó?",
     ayuda: [
-      nombre ? `${nombre.titulo}, ${nombre.descripcion}` : null,
-      esHoy ? `hasta las ${paredMerida(ahora).slice(11, 16)}` : null,
-      deIngreso ? `ingresó a las ${paredMerida(new Date(c.ingresoEn!)).slice(11, 16)}` : null,
+      nombre
+        ? `${nombre.titulo}, ${nombre.descripcion}`
+        : dia
+          ? diaEnPalabras(dia, ahora, zona)
+          : null,
+      esHoy ? `hasta las ${horaDeAhora}` : null,
+      deIngreso ? `ingresó a las ${paredEnZona(new Date(c.ingresoEn!), zona).slice(11, 16)}` : null,
     ]
       .filter(Boolean)
       .join(" · "),
     entrada: {
       tipo: "hora",
       etiqueta: "Hora",
-      validar: (v, x) => motivoHoraEgreso(horaDelDia(diaElegido(x, ahora), v), ahora, c.ingresoEn),
+      // Sin día claro se juzga con el de hoy; si vale para otro, se pregunta cuál.
+      validar: (v, x) => {
+        const d = diaElegido(x, ahora, zona, c.ingresoEn) ?? fechaEnZona(ahora, zona);
+        return motivoHoraEgreso(horaDelDia(d, v, zona), ahora, c.ingresoEn, zona);
+      },
     },
+    dia: true,
+    conserva: "hora_dia",
     resumen: def ? "Hora de la defunción" : "Hora del egreso",
-    depende: dias.length > 1 ? "hora_dia" : "hora",
+    depende: pideDia ? "hora_dia" : "hora",
     formato: (v, x) => otra(v, x),
   });
   return pasos;

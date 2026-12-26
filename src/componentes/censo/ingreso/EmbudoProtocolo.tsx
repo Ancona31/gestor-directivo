@@ -9,6 +9,7 @@ import { useRouter } from "next/navigation";
 import { pantallaComentario } from "./ComentarioValoracion";
 import { SESION_VENCIDA, sesionVencida } from "./Estados";
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { useCuidarDia, useReloj, useUltimo } from "@/componentes/RelojDelHospital";
 import {
   AlertaEnLinea,
   Aviso,
@@ -59,7 +60,12 @@ import {
   type DatosProtocolo,
   type FaltaProtocolo,
 } from "./flujo-ingreso";
-import { AtajosFecha, CapturaBateria, conAtajo } from "@/componentes/censo/bateria/CapturaBateria";
+import {
+  AtajosFecha,
+  CapturaBateria,
+  atajoMarcado,
+  conAtajo,
+} from "@/componentes/censo/bateria/CapturaBateria";
 import {
   bateriaEnBlanco,
   problemaBateria,
@@ -191,6 +197,8 @@ export function EmbudoProtocolo({
         return a.estado;
     }
   }
+  const reloj = useReloj();
+  const { cuidar, confirmando } = useCuidarDia();
   const [e, enviar] = useReducer(reductor, null, () => ({
     p: protocoloEnBlanco(),
     flujo: iniciarFlujo(primero),
@@ -202,7 +210,7 @@ export function EmbudoProtocolo({
   }));
   const { p, flujo } = e;
   const paso = flujo.actual;
-  const ocupado = e.ocupado || enviando;
+  const ocupado = e.ocupado || enviando || confirmando;
 
   // Borrador: uno por paciente; se retoma solo al volver a abrir su protocolo.
   useEffect(() => {
@@ -273,22 +281,34 @@ export function EmbudoProtocolo({
     setErrorBateria(null);
     enviar({ tipo: "cambiar", cambio: (x) => ({ ...x, bateria: c(x.bateria) }) });
   };
+  /** Si se acaba de elegir el día y la hora se está confirmando, espera y sigue con ese día. */
   function terminarBateria() {
+    if (!ocupado) cuidar(seguirConLaBateria, setErrorBateria);
+  }
+  const seguirConLaBateria = useUltimo(() => {
     if (ocupado) return;
     const problema = problemaBateria(
       p.bateria,
       new Date(paciente.ingresoEn),
-      new Date(),
+      reloj.ahora(),
       renglones,
+      reloj.zona,
     );
     if (problema) {
       setErrorBateria(problema);
       return;
     }
     enviar({ tipo: "responder", paso });
+  });
+
+  function confirmar() {
+    cuidar(
+      () => void mandar(),
+      (texto) => setError({ codigo: "dato", texto }),
+    );
   }
 
-  async function confirmar() {
+  async function mandar() {
     if (enviandoRef.current) return;
     enviandoRef.current = true;
     setEnviando(true);
@@ -400,9 +420,7 @@ export function EmbudoProtocolo({
                   <AtajosFecha
                     etiqueta="Sí, ¿de cuándo son?"
                     marcado={
-                      p.labsModo === "capt" && (p.bateria?.fecha || p.bateria?.atajo === "otra")
-                        ? p.bateria.atajo
-                        : null
+                      p.labsModo === "capt" && p.bateria ? atajoMarcado(p.bateria, reloj) : null
                     }
                     alElegir={(a) => {
                       setErrorBateria(null);
@@ -410,7 +428,7 @@ export function EmbudoProtocolo({
                       elegir((x) => ({
                         ...x,
                         labsModo: "capt",
-                        bateria: conAtajo(x.bateria ?? bateriaEnBlanco(), a),
+                        bateria: conAtajo(x.bateria ?? bateriaEnBlanco(), a, reloj),
                       }));
                     }}
                   />
@@ -495,7 +513,7 @@ export function EmbudoProtocolo({
               >
                 Sin resultados · pedirlos
               </BotonPie>
-              <BotonPie id="f-ok" onClick={terminarBateria}>
+              <BotonPie id="f-ok" cargando={confirmando} onClick={terminarBateria}>
                 Siguiente
               </BotonPie>
             </>
@@ -687,7 +705,7 @@ export function EmbudoProtocolo({
                         detalle={
                           typeof nuevo === "number"
                             ? p.bateria.fecha
-                              ? textoDia(p.bateria.fecha)
+                              ? textoDia(p.bateria.fecha, reloj.ahora(), reloj.zona)
                               : "Sin fecha"
                             : antes
                               ? `${antes.fecha} · ya estaba`
@@ -808,8 +826,8 @@ export function EmbudoProtocolo({
             <BotonPie
               id="f-confirm"
               icono="cheque"
-              cargando={enviando}
-              onClick={() => void confirmar()}
+              cargando={enviando || confirmando}
+              onClick={confirmar}
             >
               {enviando ? "Guardando…" : "Guardar protocolo"}
             </BotonPie>
@@ -843,7 +861,7 @@ export function EmbudoProtocolo({
         if (flujo.historial.length === 0) setAbierto(false);
         else enviar({ tipo: "atras" });
       }}
-      alCerrar={() => !enviando && setAbierto(false)}
+      alCerrar={() => !enviando && !confirmando && setAbierto(false)}
       alCerrado={() => {
         if (window.history.length > 1 && document.referrer.startsWith(window.location.origin))
           router.back();

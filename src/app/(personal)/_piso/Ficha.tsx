@@ -1,5 +1,6 @@
 "use client";
 
+import { useReloj, useUltimo, type Reloj } from "@/componentes/RelojDelHospital";
 import { BurbujaReprogramar, LetreroLabsAlterados } from "@/componentes/censo/MarcaReprogramar";
 import { MarcaPorCompletar } from "@/componentes/censo/MarcaPorCompletar";
 import { MarcaRecienIngresado } from "@/componentes/censo/MarcaRecienIngresado";
@@ -151,18 +152,22 @@ import { HojaPrioritario, QuitarPrioridad, type ObjetivoPrioritario } from "./Ma
 import type { Prioritario } from "@/lib/dominio/prioritarios";
 import { leyendaDeQuienPide, RenglonPara, usePedidoMedicoBase } from "./PedirPendiente";
 import { RenglonPrioritario, usePedidoDelJefe } from "./PedirDelJefe";
-import { PieSeRepite, RenglonesSeRepite, SeccionSeries, useSerieNueva } from "./Series";
+import {
+  PieSeRepite,
+  RenglonesSeRepite,
+  SeccionSeries,
+  useSerieNueva,
+  type SerieEscrita,
+} from "./Series";
 import { GrupoAjustes, useRenglonAbierto } from "./AjustesDelPendiente";
 import {
   marcaDeSerie,
   pideFoto,
   textoSeRepite,
-  type OpcionesSerie,
   type MarcaDeSerie,
 } from "@/lib/dominio/pendientes-recurrentes";
 import { useDetallesPersonal } from "./detalles-personal";
 import { pedirRevaloracionAccion, deshacerPedirRevaloracionAccion } from "./acciones-ciclo";
-import { paredEnZona } from "@/lib/dominio/fechas";
 import { registrarPaso } from "./barra-sigue";
 import { LabsPorBateria } from "./LabsPorBateria";
 import { useParteDeFicha } from "./LecturaDeFicha";
@@ -229,7 +234,7 @@ export function textoDiagnostico(p: PacienteDelCenso): string {
 }
 
 /** Línea gris de identidad: "58 años · Hombre · 12 días · En evolución". */
-export function lineaIdentidad(p: PacienteDelCenso): string {
+export function lineaIdentidad(p: PacienteDelCenso, reloj: Pick<Reloj, "ahora" | "zona">): string {
   return [
     `${p.paciente.edad} años`,
     textoSexo(p.paciente.sexo, true),
@@ -239,7 +244,9 @@ export function lineaIdentidad(p: PacienteDelCenso): string {
       ETIQUETA_ESTADO[p.estadoEfectivo],
       p.estadoEfectivo,
       p.cirugia?.fecha_programada,
-      new Date(),
+      reloj.ahora(),
+      true,
+      reloj.zona,
     ),
   ]
     .filter(Boolean)
@@ -302,8 +309,9 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
   const { pendientes } = conPendientesAbiertos(p, piso.oculto);
   // Los recién agregados que la base aún no confirma: se pintan aparte y no cuentan.
   const guardandose = useEnCaminoDe(p);
+  const reloj = useReloj();
   // Hora en que se abrió la ficha: «desde hace…» y el siguiente paso con lo palomeado aquí.
-  const [abiertaEn] = useState(() => new Date());
+  const [abiertaEn] = useState(() => reloj.ahora());
 
   // Al pasar a otro paciente sin cerrar la tarjeta: lo nuevo es lo de ese paciente.
   const [visto, setVisto] = useState(p.estancia_id);
@@ -871,7 +879,7 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
   // Entrega 7: la valoración no caduca; a los 30 días avisa y deja «Pedir revaloración».
   const antiguas = urgencia
     ? []
-    : valoracionesAntiguas(p.valoraciones, paredEnZona(abiertaEn).slice(0, 10), {
+    : valoracionesAntiguas(p.valoraciones, reloj.hoy, {
         vpo: p.pendientes.some((x) => x.tipo === "vpo"),
         vpa: p.pendientes.some((x) => x.tipo === "vpa"),
       });
@@ -1451,7 +1459,7 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
                   {p.relojMeta.detenido
                     ? "Hasta la entrada a quirófano"
                     : inicioRelojMeta(p) !== p.ingreso_en
-                      ? `Desde la llegada a urgencias (${horaCorta(inicioRelojMeta(p))})`
+                      ? `Desde la llegada a urgencias (${horaCorta(inicioRelojMeta(p), reloj.ahora(), reloj.zona)})`
                       : p.llegada_aproximada
                         ? "Desde el ingreso (no se supo la llegada a urgencias)"
                         : "Desde el ingreso"}{" "}
@@ -1573,7 +1581,7 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
                   colorIcono="gris"
                   titulo={queYDonde(x)}
                   detalle={[
-                    textoHistorialSalida(x),
+                    textoHistorialSalida(x, reloj.ahora(), reloj.zona),
                     x.creado_por?.nombre ? `salida: ${x.creado_por.nombre}` : null,
                     x.cierre === "regreso" && x.cerrada_por?.nombre
                       ? `regreso: ${x.cerrada_por.nombre}`
@@ -1629,7 +1637,9 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
                 <h2 className="text-titulo-2 leading-tight font-bold text-texto select-text">
                   {p.paciente.nombre}
                 </h2>
-                <p className="text-subencabezado text-texto-secundario">{lineaIdentidad(p)}</p>
+                <p className="text-subencabezado text-texto-secundario">
+                  {lineaIdentidad(p, reloj)}
+                </p>
               </div>
             </div>
             <button
@@ -2195,7 +2205,7 @@ interface Borrador {
   escrito: EstadoEscrito;
   para: string | null;
   prioritario: boolean;
-  serie: { activa: boolean; opciones: OpcionesSerie };
+  serie: SerieEscrita;
 }
 
 /** El pendiente de siempre, sin asignar ni repetir: también el del renglón de agregar del pase. */
@@ -2319,7 +2329,7 @@ export function AgregarPendiente({
       escrito,
       para: piso.esJefe ? delJefe.para : pedido.para,
       prioritario: delJefe.prioritario,
-      serie: { activa: serie.activa, opciones: serie.opciones },
+      serie: serie.escrita,
     };
     const noSalio = envio.alMomento({
       estanciaId: p.estancia_id,
@@ -2343,8 +2353,13 @@ export function AgregarPendiente({
   // mismo tipo sí valen (q1).
   const noVa = porQueNoSePide(escrito.categoria, serieTipos, p);
   const porBoton = noVa ? null : pedidoEscrito(texto, soloSinSerie, !tipoSangreExpediente);
-  function guardar() {
+  const enviarLoDeAhora = useUltimo(() => {
     if (porBoton) enviar(porBoton);
+  });
+  function guardar() {
+    if (serie.confirmando) return;
+    setError(null);
+    serie.cuidar(enviarLoDeAhora, setError);
   }
   const descripcion = piso.esJefe
     ? `${p.paciente.nombre} · al equipo le aparece como nuevo, marcado como del jefe`
@@ -2354,7 +2369,9 @@ export function AgregarPendiente({
   return (
     <Modal
       abierto={abierta}
-      alCerrar={cerrar}
+      alCerrar={() => {
+        if (!serie.confirmando) cerrar();
+      }}
       titulo="Agregar pendiente"
       descripcion={descripcion}
       tamano="chico"
@@ -2363,14 +2380,14 @@ export function AgregarPendiente({
         <>
           <Boton
             onClick={guardar}
-            cargando={ocupado}
+            cargando={ocupado || serie.confirmando}
             textoCargando="Guardando…"
             disabled={!porBoton || Boolean(serie.falta)}
             data-agregar-pendiente=""
           >
             Agregar
           </Boton>
-          <Boton variante="gris" onClick={cerrar}>
+          <Boton variante="gris" onClick={cerrar} disabled={serie.confirmando}>
             Cancelar
           </Boton>
         </>

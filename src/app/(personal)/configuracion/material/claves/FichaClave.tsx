@@ -30,6 +30,7 @@ import type {
 } from "@/lib/datos/material/claves";
 import { fichaDeClave, guardarClave, marcarEquivalencia } from "../acciones";
 import { TarjetaDeChoque } from "../proveedores/TarjetaDeChoque";
+import { BarraInferior } from "../sistemas/piezas";
 import { useBusquedaClaves } from "./useBusquedaClaves";
 
 const SIN_CONEXION = () => ({
@@ -98,6 +99,8 @@ export function FichaClave({
 }) {
   const id = useId();
   const { guardar, ocupado, avisos } = useCambios();
+  /** Lo último que se tocó fue «Es la misma pieza que»: su aviso sale ahí, no junto al nombre. */
+  const [enEquivalencia, setEnEquivalencia] = useState(false);
   const [borrador, setBorrador] = useState(ficha.nombreCorto);
   const [errorNombre, setErrorNombre] = useState<string | null>(null);
   const [nuevoNombre, setNuevoNombre] = useState("");
@@ -179,6 +182,7 @@ export function FichaClave({
     loVisto?: Visto<VistoClave>,
     tras: Choque | null = null,
   ) {
+    setEnEquivalencia(false);
     const guardada = vistoDe(estadoGuardado(ficha));
     const delNombre = cambio.nombreCorto !== guardada.nombre_corto;
     const visto =
@@ -311,6 +315,7 @@ export function FichaClave({
     }),
     tras: Choque | null = null,
   ) {
+    setEnEquivalencia(true);
     guardar<ConChoque<EquivalenciaGuardada>>(
       () =>
         marcarEquivalencia(ficha.clave, otra.clave, veredicto, {
@@ -501,7 +506,7 @@ export function FichaClave({
         </p>
       </section>
 
-      {avisos}
+      {enEquivalencia ? null : avisos}
 
       {/* Otros nombres con que la buscan: fichas que se agregan y se quitan. */}
       <section aria-labelledby={idOtros} className="flex flex-col">
@@ -710,6 +715,8 @@ export function FichaClave({
           />
         )}
       </Lista>
+
+      {enEquivalencia && avisos ? <BarraInferior arriba={avisos} /> : null}
 
       {/* Nombre oficial, plegado. */}
       <section className="esquina-continua overflow-hidden rounded-grupo bg-superficie shadow-tarjeta">

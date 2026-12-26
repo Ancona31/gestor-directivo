@@ -18,7 +18,12 @@ const VERSION_APP = ID_DESPLIEGUE ?? process.env.VERCEL_GIT_COMMIT_SHA ?? "local
 
 const nextConfig: NextConfig = {
   deploymentId: ID_DESPLIEGUE,
-  env: { VERSION_APP },
+  env: {
+    VERSION_APP,
+    // Una pantalla sin la zona del hospital falla a la vista, salvo en producción
+    // (src/componentes/RelojDelHospital.tsx).
+    FALTA_ZONA: process.env.VERCEL_ENV === "production" ? "tolerar" : "fallar",
+  },
   cacheComponents: true,
   partialPrefetching: true,
   // Las rutas de PDF leen la tipografía Inter del disco (src/lib/pdf/tipografia.ts).

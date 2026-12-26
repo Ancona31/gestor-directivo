@@ -14,6 +14,7 @@ export type EstadoEntrega =
   | "sin_saldo"
   | "no_configurado"
   | "sin_telefono"
+  | "telefono_sin_leer"
   | "no_pedido"
   | "compartido";
 
@@ -31,6 +32,8 @@ export interface Entrega {
    */
   telefonoTapado?: string | null;
 }
+
+const TELEFONO_SIN_LEER = "No se pudo leer su teléfono. Vuelve a intentarlo.";
 
 /** Entregado: llegó por Telegram o quien lo agregó dice que ya lo compartió. */
 export function estaEntregado(estado: EstadoEntrega): boolean {
@@ -57,6 +60,8 @@ export function detalleDeEntrega(
       return "Ese número no tiene Telegram";
     case "sin_telefono":
       return "Sin teléfono";
+    case "telefono_sin_leer":
+      return TELEFONO_SIN_LEER;
     case "fallo":
     case "sin_saldo":
     case "no_configurado":
@@ -69,6 +74,11 @@ export function detalleDeEntrega(
   }
 }
 
+/** ¿«Intentar de nuevo por Telegram» sirve para ese envío? */
+export function sePuedeReintentar(estado: EstadoEntrega): boolean {
+  return estado === "fallo" || estado === "telefono_sin_leer";
+}
+
 export interface ResumenEntregas {
   /** «5 personas agregadas». */
   titulo: string;
@@ -76,7 +86,7 @@ export interface ResumenEntregas {
   detalle: string;
   /** Verde (✓) o naranja (no se pudo mandar nada por Telegram). */
   tono: "verde" | "naranja";
-  /** Telegram no respondió a alguien: ofrecer «Intentar de nuevo por Telegram». */
+  /** Telegram no respondió o no se leyó un teléfono: ofrecer «Intentar de nuevo por Telegram». */
   reintentar: boolean;
   /** Se acabó el saldo. */
   sinSaldo: boolean;
@@ -100,7 +110,7 @@ export function resumenEntregas(
   const porTelegram = lista.filter((e) => e.estado === "entregado").length;
   const entregados = lista.filter((e) => estaEntregado(e.estado)).length;
   const faltan = lista.length - entregados;
-  const reintentar = lista.some((e) => e.estado === "fallo");
+  const reintentar = lista.some((e) => sePuedeReintentar(e.estado));
   const sinSaldo = lista.some((e) => e.estado === "sin_saldo");
   const fallaTodo =
     entregados === 0 &&
@@ -142,6 +152,8 @@ export function porQueSeMuestra(estado: EstadoEntrega): string {
       return "Ese número no tiene Telegram.";
     case "sin_telefono":
       return "No tiene teléfono guardado.";
+    case "telefono_sin_leer":
+      return TELEFONO_SIN_LEER;
     case "sin_saldo":
       return "Se acabó el saldo para enviar por Telegram.";
     case "no_configurado":

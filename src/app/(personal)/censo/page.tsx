@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { ProveedorReloj } from "@/componentes/RelojDelHospital";
 import { Pantalla } from "@/componentes/ui";
 import {
   capturaDeLaPeticion,
@@ -69,18 +70,20 @@ async function ContenidoCenso({ searchParams }: Pick<PageProps<"/censo">, "searc
       denso
     >
       {lectura.ok ? (
-        <Censo
-          censo={lectura.datos}
-          egresos={egresos}
-          miVista={miVista}
-          estiloImpreso={estiloImpreso}
-          esJefe={quien.esJefe}
-          tipo={quien.tipo ?? null}
-          yo={captura.personalId}
-          pacienteInicial={paciente}
-          pendienteInicial={paciente ? pendiente : null}
-          misPacientesInicial={mios}
-        />
+        <ProveedorReloj instante={lectura.datos.generadoEn} zona={lectura.datos.zonaHoraria}>
+          <Censo
+            censo={lectura.datos}
+            egresos={egresos}
+            miVista={miVista}
+            estiloImpreso={estiloImpreso}
+            esJefe={quien.esJefe}
+            tipo={quien.tipo ?? null}
+            yo={captura.personalId}
+            pacienteInicial={paciente}
+            pendienteInicial={paciente ? pendiente : null}
+            misPacientesInicial={mios}
+          />
+        </ProveedorReloj>
       ) : (
         <Pantalla titulo="Censo">
           <ErrorCarga mensaje={lectura.error} />
