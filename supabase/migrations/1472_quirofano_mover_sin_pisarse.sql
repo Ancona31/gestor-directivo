@@ -17,7 +17,7 @@
 --  · Programar una que ya tiene lugar: choca y dice dónde. Con ese lugar como visto («Poner el mío»), la mueve.
 --  · Ordenar: si alguien agregó otra al turno, se conserva en su sitio; choca solo si cambiaron el orden de las que se veían.
 --  · p_clave: repetir contesta lo mismo si lo que dejó ese guardado sigue ahí; si otra persona ya lo cambió, choca, también con
---    el interruptor apagado (app.quirofano_revisar, 1463). Con otros datos se rechaza en lugar de decir «guardado».
+--    el interruptor apagado o sin p_visto (app.quirofano_revisar). Con otros datos se rechaza en lugar de decir «guardado».
 --  · Sin p_visto o con el interruptor apagado, todo se guarda como antes.
 --  · Candados: siempre primero el internamiento (como el egreso, 1369), luego los turnos (en orden) y luego las filas
 --    (app.programacion_formar). Antes, mover o recuperar
@@ -131,10 +131,14 @@ declare
   v_dejo jsonb := jsonb_build_object('lugar', p_repetido #> '{quedo,lugar}');
 begin
   select * into p from public.programaciones_quirofano x where x.id = p_programacion and x.unidad_id = p_unidad;
-  if p_visto is not null and v_ahora <> v_dejo
+  if v_ahora <> v_dejo
      and not (p_repetido ? 'pedido' and v_ahora = jsonb_build_object('lugar', p_repetido -> 'pedido')) then
     if p_mas <> '{}' then
       v_ahora := jsonb_build_object('lugar', case when viva.id is null then p_mas else (v_ahora -> 'lugar') || p_mas end);
+    end if;
+    if p_visto is null then
+      -- Sin lo visto no se puede poner lo suyo encima: primero hay que volver a leer.
+      raise exception 'La cirugía cambió mientras la movías; vuelve a cargar' using errcode = 'PT409', hint = 'conflicto_version';
     end if;
     perform app.quirofano_revisar(p_repetido, 'public.programaciones_quirofano', coalesce(viva.id, p.id), p_visto, v_ahora, v_dejo,
       case when viva.id is null then '{"lugar": ["liberada_en"]}'::jsonb
@@ -796,6 +800,8 @@ begin
     select * into p from public.programaciones_quirofano x
      where x.unidad_id = v_unidad and x.servicio_id = v_servicio and x.clave_idempotencia = p_clave;
     if p.id is not null then
+      p := app.programacion_repetida(v_unidad, p.id, null, jsonb_build_object('quedo', jsonb_build_object('colocada_en', p.creado_en,
+             'lugar', app.lugar_json(p_sala, p_fecha, p_turno, p_espacio, p_completo))));
       return app.ms_respuesta(p, '[]'::jsonb, true);
     end if;
   end if;
@@ -1022,6 +1028,9 @@ begin
     select * into k from public.mesa_prestamos x
      where x.unidad_id = v_unidad and x.clave_idempotencia = p_clave and x.servicio_id = (c ->> 'servicio')::uuid;
     if k.id is not null then
+      if k.recuperado_en is not null and (app.ms_prestamo_en(v_unidad, k.sala_id, k.fecha, k.turno, k.espacio)).id is null then
+        raise exception 'El préstamo cambió; vuelve a cargar' using errcode = 'PT409', hint = 'conflicto_version';
+      end if;
       return app.ms_prestamo_respuesta(k, true);
     end if;
   end if;

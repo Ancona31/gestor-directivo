@@ -93,8 +93,14 @@ begin
     (m || ' quitar', s, pg_temp.quita(m, 'cx1'), pg_temp.pon(m, 'cx2', 0, mat, 1), pg_temp.pon(m, 'cx1', 1, mat, 1), pg_temp.quita(m, 'cx1'), '+1 matutino 1|Beto'),
     (m || ' tiempo', s, pg_temp.tiempo(m, 'cx1', 75, 60), pg_temp.mueve(m, 'cx1', 1, mat, 1), pg_temp.tiempo(m, 'cx1', 90, 75), pg_temp.tiempo(m, 'cx1', 75, 90), 'tiempo 90|Beto');
   end loop;
+  -- Una pantalla abierta desde antes, que no manda lo visto: tampoco «listo», y sin tarjeta.
+  insert into casos (n, antes, guarda, otro, mismo, regresa, choque)
+    select replace(n, 'poner', 'poner sin lo visto'), antes, replace(guarda, '''{"lugar": null}''', 'null'), otro, mismo, regresa, 'PT409|conflicto_version'
+      from casos where n like '%poner%';
+  insert into casos (n, guarda, otro, mismo, regresa, choque) values
+    ('ms prestar sin lo visto', replace(pre, '''{"prestado": false}''', 'null'), pg_temp.pon(ms, 'cx1', 0, mat, 1), rec, pre, 'PT409|conflicto_version');
   -- Apartar lleva la clave en su lugar.
-  update casos set guarda = replace(guarda, 'false, null, ''{"lugar"', 'false, {K}, ''{"lugar"') where n like 'mesa poner%';
+  update casos set guarda = regexp_replace(guarda, 'false, null, (''\{"lugar"|null)', 'false, {K}, \1') where n like 'mesa poner%';
   insert into casos (n, antes, guarda, otro, mismo, regresa, choque, quien, apagado) values
   -- Que la recorran al acomodar el turno no es tocarla.
   ('ms mover, y la recorren', pg_temp.pon(ms, 'cx1', 1, mat, 1) || ';' || pg_temp.pon(ms, 'cx2', 0, mat, 1), pg_temp.mueve(ms, 'cx1', 0, mat, 2),

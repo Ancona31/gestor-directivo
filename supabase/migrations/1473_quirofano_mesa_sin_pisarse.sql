@@ -396,6 +396,8 @@ begin
   if p_clave is not null then
     select * into p from public.programaciones_quirofano x where x.unidad_id = v_unidad and x.clave_idempotencia = p_clave;
     if p.id is not null then
+      p := app.programacion_repetida(v_unidad, p.id, null, jsonb_build_object('quedo', jsonb_build_object('colocada_en', p.creado_en,
+             'lugar', app.lugar_json(p_sala, p_fecha, p_turno, p_espacio, p_completo))));
       return app.mesa_respuesta(p, '[]'::jsonb) || jsonb_build_object('repetido', true);
     end if;
   end if;
