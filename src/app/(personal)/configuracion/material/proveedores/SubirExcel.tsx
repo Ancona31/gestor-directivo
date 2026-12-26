@@ -944,7 +944,7 @@ function proponerEnHoja(libro: LibroLeido, hoja: number): Lectura {
 // ── 4. Listo ─────────────────────────────────────────────────────────────────────────────────────
 const SISTEMAS_A_LA_VISTA = 6;
 
-function PasoListo({
+export function PasoListo({
   r,
   cambios,
   hoy,
@@ -980,17 +980,21 @@ function PasoListo({
             · {plural(r.discrepancias, "discrepancia resuelta", "discrepancias resueltas")}
           </span>
           <br />
-          <span className="text-texto-secundario">Se puede deshacer.</span>
+          <span className="text-texto-secundario">
+            {r.cambio ? "Se puede deshacer." : "El contrato ya estaba así."}
+          </span>
         </span>
-        <Boton
-          variante="gris"
-          icono="deshacer"
-          onClick={alDeshacer}
-          cargando={ocupado}
-          textoCargando="Deshaciendo…"
-        >
-          Deshacer
-        </Boton>
+        {r.cambio ? (
+          <Boton
+            variante="gris"
+            icono="deshacer"
+            onClick={alDeshacer}
+            cargando={ocupado}
+            textoCargando="Deshaciendo…"
+          >
+            Deshacer
+          </Boton>
+        ) : null}
       </div>
       {error ? (
         <Aviso tono="error" titulo="No se deshizo" anunciar="urgente">

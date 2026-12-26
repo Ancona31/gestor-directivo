@@ -270,9 +270,12 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"carga_excel_cambio":
+{ Args: { "p_antes": Json,"p_despues": Json }; Returns: boolean
+                           },
 "carga_excel_material":
 { Args: { "p_id": string }; Returns: {
-              "archivo": string,"claves": number,"contrato_id": string,"creado_en": string,"discrepancias": number,"empresa_id": string,"estado": string,"fuera": number,"grupos": number,"id": string,"quien": string,"renglones": number,"sistemas": Json,"version": number
+              "archivo": string,"cambio": boolean,"claves": number,"contrato_id": string,"creado_en": string,"discrepancias": number,"empresa_id": string,"estado": string,"fuera": number,"grupos": number,"id": string,"quien": string,"renglones": number,"sistemas": Json,"version": number
             }[]
                            },
 "carga_por_medico":
@@ -283,7 +286,7 @@ export type Database = {
                            },
 "cargas_excel_material":
 { Args: { "p_empresa": string }; Returns: {
-              "archivo": string,"claves": number,"contrato_id": string,"creado_en": string,"decisiones": Json,"discrepancias": number,"estado": string,"fuera": number,"grupos": number,"id": string,"quien": string,"version": number
+              "archivo": string,"cambio": boolean,"claves": number,"contrato_id": string,"creado_en": string,"decisiones": Json,"discrepancias": number,"estado": string,"fuera": number,"grupos": number,"id": string,"quien": string,"version": number
             }[]
                            },
 "cargo_colegiada":

@@ -89,6 +89,8 @@ export interface CargaExcel {
   grupos: number;
   fuera: number;
   discrepancias: number;
+  /** false: ya estaba todo igual; no hay qué deshacer. */
+  cambio: boolean;
   decisiones: DecisionResuelta[];
 }
 
@@ -109,6 +111,8 @@ export interface ResumenCarga {
   grupos: number;
   fuera: number;
   discrepancias: number;
+  /** false: ya estaba todo igual; no hay qué deshacer. */
+  cambio: boolean;
   sistemas: SistemaDeCarga[];
 }
 
@@ -281,6 +285,7 @@ export function cargaDe(f: Record<string, unknown>): CargaExcel {
     grupos: numeroONulo(f.grupos) ?? 0,
     fuera: numeroONulo(f.fuera) ?? 0,
     discrepancias: numeroONulo(f.discrepancias) ?? 0,
+    cambio: f.cambio !== false,
     decisiones: (Array.isArray(f.decisiones) ? f.decisiones : [])
       .map((x) => objeto(x))
       .filter((x): x is Record<string, unknown> => x !== null)
@@ -300,6 +305,7 @@ export function resumenCargaDe(f: Record<string, unknown>): ResumenCarga {
     grupos: numeroONulo(f.grupos) ?? 0,
     fuera: numeroONulo(f.fuera) ?? 0,
     discrepancias: numeroONulo(f.discrepancias) ?? 0,
+    cambio: f.cambio !== false,
     sistemas: (Array.isArray(f.sistemas) ? f.sistemas : [])
       .map((x) => objeto(x))
       .filter((x): x is Record<string, unknown> => x !== null)

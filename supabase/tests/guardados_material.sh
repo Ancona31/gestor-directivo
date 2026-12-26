@@ -659,6 +659,14 @@ caso excel-precio "El jefe pone 250 mientras la jefa revisa su Excel, que dice 1
 guarda "$JEFA" "$(excel "$K5" 180 "'{\"$K5\": 250}'")" >/dev/null
 caso excel-a-sabiendas "La jefa ya vio el 250 y pone lo del Excel: no se aplica" "$([[ "$(valor)" == 180 ]] && echo t)"
 CARGA="$(uno "id from public.importaciones_contrato where contrato_id = '$CONTRATO'")"
+cambio() { guarda "$JEFA" "cambio from app.carga_excel_material('$1')"; }
+[[ "$(cambio "$CARGA")" == t ]] || CARGA=""
+guarda "$JEFA" "app.fn_deshacer_excel_material('$CARGA', $(version_de importaciones_contrato "$CARGA"))" >/dev/null
+caso excel-deshacer-reemplazado "La jefa cotejó con 100, puso 180 sobre el 250 del jefe y deshace: vuelve a 100" "$([[ "$(valor)" == 250 ]] && echo t)"
+CARGA="$(guarda "$JEFA" "importacion_id from (select $(excel "$K5" 180 "'{\"$K5\": 250}'")) x")"
+OTRA="$(guarda "$JEFA" "importacion_id from (select $(excel "$K5" 180 "'{\"$K5\": 180}'")) x")"
+caso excel-sin-cambio "Sube otra vez el mismo Excel: se ofrece deshacerlo aunque no cambió nada" \
+  "$([[ "$(cambio "$CARGA")$(cambio "$OTRA")" == tf ]] && echo t)"
 a_la_vez "$JEFE" "$(poner 300)" "$JEFA" "app.fn_deshacer_excel_material('$CARGA', $(version_de importaciones_contrato "$CARGA"))"
 caso excel-deshacer "El jefe pone 300 mientras la jefa deshace el Excel: vuelve a 100" \
   "$([[ "$(ultimo)" == *PT409* && "$(valor)" == 300 ]] && echo t)"

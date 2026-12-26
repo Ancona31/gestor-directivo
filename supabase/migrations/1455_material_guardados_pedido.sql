@@ -392,7 +392,10 @@ declare
     having count(*) > 0;
   end if;
 
-  -- Foto para deshacer: $v$]
+  -- Foto para deshacer: $v$],
+    -- Con su versión: así se sabe si la carga cambió algo.
+    [$v$jsonb_build_object('t', 'k', 'id', k.id,$v$, $v$jsonb_build_object('t', 'k', 'version', k.version, 'id', k.id,$v$],
+    [$v$jsonb_build_object('t', 'g', 'id', g.id,$v$, $v$jsonb_build_object('t', 'g', 'version', g.version, 'id', g.id,$v$]
   ]);
   deshacer text := pg_temp.parchar('app.fn_deshacer_excel_material(uuid, integer)', array[
     [$v$  -- Nada de lo que tocó cambió después.
@@ -415,6 +418,36 @@ comment on function app.fn_aplicar_excel_material(uuid, integer, uuid, jsonb, js
   'Aplica el Excel de un contrato, todo o nada. guardado: exige la versión del contrato y revisa cada precio con app.material_revisar (1455).';
 comment on function app.fn_deshacer_excel_material(uuid, integer) is
   'Regresa un contrato a como estaba antes de su Excel. guardado: exige que nada de lo que tocó haya cambiado, fila por fila.';
+
+-- ¿La carga cambió algo? Subir el mismo Excel no escribe nada en el contrato: no hay qué deshacer. Las cargas de antes de
+-- 1455 no guardaron la versión en su foto: cuentan como que sí.
+create function app.carga_excel_cambio(p_antes jsonb, p_despues jsonb) returns boolean
+language sql immutable set search_path = pg_catalog, pg_temp as $$
+  select exists (select from jsonb_each_text(p_despues) d
+                   left join jsonb_array_elements(p_antes) a on a ->> 'id' = d.key
+                  where a ->> 'version' is distinct from d.value)
+$$;
+revoke all on function app.carga_excel_cambio(jsonb, jsonb) from public, anon, authenticated, service_role;
+do $$
+declare
+  una text := pg_temp.parchar('app.carga_excel_material(uuid)', array[
+    ['sistemas jsonb)', 'sistemas jsonb, cambio boolean)'],
+    [$v$from usan u), '[]')$v$, $v$from usan u), '[]'),
+           app.carga_excel_cambio(imp.antes, imp.despues)$v$]
+  ]);
+  todas text := pg_temp.parchar('app.cargas_excel_material(uuid)', array[
+    ['decisiones jsonb)', 'decisiones jsonb, cambio boolean)'],
+    [$v$d.importacion_id = i.id), '[]')$v$, $v$d.importacion_id = i.id), '[]'),
+           app.carga_excel_cambio(i.antes, i.despues)$v$]
+  ]);
+begin
+  drop function app.carga_excel_material(uuid);
+  drop function app.cargas_excel_material(uuid);
+  execute una;
+  execute todas;
+end $$;
+revoke all on function app.carga_excel_material(uuid), app.cargas_excel_material(uuid) from public, anon, service_role;
+grant execute on function app.carga_excel_material(uuid), app.cargas_excel_material(uuid) to authenticated;
 
 -- ── 6. Contrato y grupos nuevos: clave contra repetidos ─────────────────────────────────────────
 do $$
