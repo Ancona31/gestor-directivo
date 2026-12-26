@@ -22,7 +22,7 @@ Lo que solo estaba en la conversación. El estado de cada pedido y los números 
 | 305 Piso, entrega de guardia (75) | Provisional | No pasa todavía (aa82f7e7): Piso corrige y Quirófano comprueba solo eso; ver archivos |
 | 310 Acceso, pedido 110 | 1399 | Rápidas en verde (3bdf13b3), archivos vistos y Base lo pasa; entra después del 304, o antes si el 304 se atora |
 | 304 Acceso, menores del 295 | 1395, antes 1393 | Material lo pasa en adb38595, ya con el 300; archivos vistos; solo faltan las rápidas (en curso 23:45 UTC): **unir en verde y avisar a Acceso para el 310**. Para encender Acceso faltan este y una corrida de noche en verde con él dentro |
-| 306 Quirófano, selector «Médico de base» y palomear al poner la fecha (86 y 92) | — | No pasa la revisión de Material (c40473c53): elegir médico apenas abre la lista a veces se pierde, y dos menores; Quirófano ya tiene los pasos y corrige. Faltan rápidas y ver archivos |
+| 306 Quirófano, selector «Médico de base» y palomear al poner la fecha (86 y 92) | — | **Unido** (40e6c9e74); lo pasó Material |
 | 303 Acceso, lector de PDF (91) | — | Encima del 299. Rápidas en verde (e32f9ba1) y archivos vistos; Ángel lo probó en iPhone: «Se lee bien»; sin probar en Android de verdad; falta la revisión de Rendimiento |
 | 267 Base, tocar otro módulo responde | — | **Unido** (976ae9b6); lo pasó Rendimiento. Sigue el 309, que trae `develop` |
 | Piso, atajos sobre otro paciente (115) | — | **Urgente**, por abrir; revisa Rendimiento; unir en cuanto cumpla y contarle a Ángel |
