@@ -1,4 +1,4 @@
--- 1440 · Material: los guardados que hoy pierden información clínica usan la regla de Base (1308 y 1309).
+-- 1340 · Material: los guardados que hoy pierden información clínica usan la regla de Base (1308 y 1309).
 -- Origen: docs/propuestas/fase-1-guardados.md §2 (tabla de Material) y §3. Con el módulo «material» apagado, o sin
 -- `p_visto` (quien aún no lo manda), todo se guarda como antes.
 --
@@ -83,7 +83,7 @@ $v$, $v$  v_nota text := app.material_texto_corto(p_nota);
   v_ya jsonb;
 $v$],
     [$v$  select * into f from app.material_con_fecha_de_empresa($v$,
-     $v$  -- 1440: lo mismo otra vez (mala señal) contesta lo mismo.
+     $v$  -- 1340: lo mismo otra vez (mala señal) contesta lo mismo.
   v_ya := app.guardado_repetido(p_clave, 'responder_material',
             jsonb_build_object('solicitud', m.id, 'fecha', p_fecha, 'tengo', to_jsonb(v_tengo), 'no_tengo', to_jsonb(v_no), 'nota', v_nota));
   if v_ya is not null then
@@ -91,7 +91,7 @@ $v$],
   end if;
   select * into f from app.material_con_fecha_de_empresa($v$],
     [$v$  with antes as ($v$,
-     $v$  -- 1440: solo las claves que esta persona contestó, si nadie más las cambió antes.
+     $v$  -- 1340: solo las claves que esta persona contestó, si nadie más las cambió antes.
   v_toca := v_mias;
   if p_visto is not null and app.guardados_protegidos('material') then
     select x.claves, x.nota into v_toca, v_nota
@@ -112,7 +112,7 @@ $v$],
     [$v$then 'confirmado' else 'sin_existencia' end);$v$, $v$then 'confirmado' else 'sin_existencia' end));$v$]
   ] loop
     if (length(def) - length(replace(def, cambio[1], ''))) / length(cambio[1]) <> 1 then
-      raise exception 'app.fn_responder_material cambió: revisa 1440 (%)', cambio[1];
+      raise exception 'app.fn_responder_material cambió: revisa 1340 (%)', cambio[1];
     end if;
     def := replace(def, cambio[1], cambio[2]);
   end loop;
@@ -123,7 +123,7 @@ end $$;
 revoke all on function app.fn_responder_material(uuid, date, uuid[], uuid[], text, jsonb, uuid) from public, anon, service_role;
 grant execute on function app.fn_responder_material(uuid, date, uuid[], uuid[], text, jsonb, uuid) to authenticated;
 comment on function app.fn_responder_material(uuid, date, uuid[], uuid[], text, jsonb, uuid) is
-  'La respuesta de la empresa a un pedido. guardado: revisa clave por clave en app.material_respuesta_protegida (1440).';
+  'La respuesta de la empresa a un pedido. guardado: revisa clave por clave en app.material_respuesta_protegida (1340).';
 
 -- ── 2. ¿Requiere material? Sí o No ──────────────────────────────────────────────────────────────
 -- Quita los pendientes de material abiertos de un paciente que no lo requiere (salió de app.fn_material_no_requiere, 1292).
@@ -279,4 +279,4 @@ revoke all on function app.fn_material_no_requiere(uuid, jsonb, uuid) from publi
 grant execute on function app.fn_material_no_requiere(uuid, jsonb, uuid) to authenticated;
 comment on function app.fn_material_no_requiere(uuid, jsonb, uuid) is
   '«No requiere» material, aunque antes se haya contestado «Sí» (1292). Quita su pendiente. Solo mientras no haya pedido. '
-  'Con lo visto, no pisa el «Sí» de otra persona (1440).';
+  'Con lo visto, no pisa el «Sí» de otra persona (1340).';

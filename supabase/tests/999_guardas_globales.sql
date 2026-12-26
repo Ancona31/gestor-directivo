@@ -1276,10 +1276,10 @@ begin
     ('app.material_espera_a(public.cirugias, public.estancias)', '{}'),
     ('app.material_ya_es_de_otra(public.cirugias, public.estancias)', '{}'),
     ('app.material_al_operar(public.cirugias, uuid)', '{}'),
-    ('app.material_cerrar_de_operados(uuid)', '{}'),  -- 1441
-    ('app.material_revivir(public.cirugias)', '{}'),  -- 1442
-    ('app.material_esperan(public.estancias)', '{}'),  -- 1443
-    ('app.material_otros(public.cirugias, public.estancias, uuid)', '{}'),  -- 1443
+    ('app.material_cerrar_de_operados(uuid)', '{}'),  -- 1341
+    ('app.material_revivir(public.cirugias)', '{}'),  -- 1342
+    ('app.material_esperan(public.estancias)', '{}'),  -- 1343
+    ('app.material_otros(public.cirugias, public.estancias, uuid)', '{}'),  -- 1343
     ('app.material_pedido_de(uuid, uuid)', '{}'),
     ('app.material_cuando(public.solicitudes_material)', '{}'),
     ('app.material_dia_sin_fecha(uuid)', '{}'),
@@ -1298,7 +1298,7 @@ begin
     ('app.material_nota_de_vale(integer)', '{}'),
     ('app.fn_marcar_vale_impreso(uuid, uuid)', '{authenticated}'),
     ('app.fn_material_no_requiere(uuid, jsonb, uuid)', '{authenticated}'),
-    -- 1440: la respuesta del proveedor, clave por clave, y quitar los pendientes de quien no requiere (internas).
+    -- 1340: la respuesta del proveedor, clave por clave, y quitar los pendientes de quien no requiere (internas).
     ('app.material_respuesta_protegida(uuid, uuid[], uuid[], text, jsonb)', '{}'),
     ('app.material_quitar_pendientes(uuid, uuid)', '{}'),
     ('app.material_estado_de(public.cirugias, public.estancias, public.solicitudes_material)', '{}'),

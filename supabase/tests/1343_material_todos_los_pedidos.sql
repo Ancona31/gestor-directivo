@@ -1,4 +1,4 @@
--- Pruebas de 1443 (ningún pedido vivo se queda sin verse; lo elegido desde una cirugía es de ella). Dos unidades: A (a1/b1), con jefa f1 y
+-- Pruebas de 1343 (ningún pedido vivo se queda sin verse; lo elegido desde una cirugía es de ella). Dos unidades: A (a1/b1), con jefa f1 y
 -- residente d6; B (a2/b2), la vecina, con jefe f2 y residente d8. Todo inventado.
 -- Todo corre en una transacción (now() no avanza): pg_temp.pasa_una_hora() atrasa lo ya guardado.
 begin;

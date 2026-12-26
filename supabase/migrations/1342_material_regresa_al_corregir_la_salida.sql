@@ -1,4 +1,4 @@
--- 1442 · Material: si se corrige la hora de salida, regresa el pendiente que el cierre canceló de más.
+-- 1342 · Material: si se corrige la hora de salida, regresa el pendiente que el cierre canceló de más.
 --
 -- El cierre cancela con «Ya se operó» los pendientes de material de antes de la salida de quirófano (1318). Con una
 -- salida mal capturada (más tarde que la real) se lleva también lo que se agregó para la siguiente cirugía. Al anular
@@ -6,7 +6,7 @@
 --
 -- Un pendiente cerrado no se reabre (app.censo_fila_fija): nace otro encadenado con `anterior_id`, como en
 -- app.fn_deshacer_pendiente, con su texto, su autor, su prioridad y la hora original, para que siga siendo de la misma
--- cirugía si la salida se vuelve a corregir. Solo los que canceló esta cirugía (`datos.ya_se_opero`, 1441) y una vez.
+-- cirugía si la salida se vuelve a corregir. Solo los que canceló esta cirugía (`datos.ya_se_opero`, 1341) y una vez.
 -- Si entretanto ya se volvió a agregar o a pedir material para la siguiente, no regresa nada: ya está.
 --
 -- Interna, sin permisos. Varias unidades: todo se busca con el servicio de la cirugía que se cierra.
@@ -51,16 +51,16 @@ declare
 begin
   foreach cambio slice 1 in array array[
     [$v$    return 0;
-$v$, $v$    perform app.material_revivir(c);  -- 1442
+$v$, $v$    perform app.material_revivir(c);  -- 1342
     return 0;
 $v$],
     [$v$  get diagnostics n = row_count;
 $v$, $v$  get diagnostics n = row_count;
-  perform app.material_revivir(c);  -- 1442
+  perform app.material_revivir(c);  -- 1342
 $v$]
   ] loop
     if (length(def) - length(replace(def, cambio[1], ''))) / length(cambio[1]) <> 1 then
-      raise exception 'app.material_al_operar cambió: revisa 1442';
+      raise exception 'app.material_al_operar cambió: revisa 1342';
     end if;
     def := replace(def, cambio[1], cambio[2]);
   end loop;
