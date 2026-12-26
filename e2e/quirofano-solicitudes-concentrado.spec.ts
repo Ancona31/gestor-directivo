@@ -50,6 +50,17 @@ interface Pedido {
 
 const LARGO = "María de los Ángeles Guadalupe Hernández-Villanueva Sánchez";
 
+const MEDICO_LARGO = "Dra. Guadalupe de los Ángeles Ficticia Hernández-Villanueva Sánchez";
+const MEDICO_REPETIDO = "Dr. Repetido Ficticio Canto";
+const MEDICO_DE_BAJA = "Dr. Baja Ficticio Sin Solicitudes";
+const sinTitulo = (nombre: string) => nombre.replace(/^Dra?\. /, "");
+
+/** Capturas del selector (solo si se pide una carpeta). */
+const CAPTURAS = process.env.MS_CAPTURAS ?? "";
+async function captura(page: Page, nombre: string) {
+  if (CAPTURAS) await page.screenshot({ path: `${CAPTURAS}/${nombre}.png` });
+}
+
 /** Pedidos ficticios: nombres, diagnósticos y operaciones de distinto largo. */
 function pedidos(sufijo: string): Pedido[] {
   const p = (n: string) => `${n} ${sufijo}`;
@@ -273,6 +284,27 @@ async function sembrar(): Promise<Sembrado> {
     p_motivo: "Mejoró con tratamiento conservador",
   });
   expect(error).toBeNull();
+  // El selector «Médico de base»: 30 activos (los que no han mandado nada también salen), uno de
+  // nombre muy largo, dos del mismo nombre, uno de baja que sí mandó y uno de baja que no.
+  const medico = (nombre: string, matricula: number, activo = true) =>
+    `with p as (insert into public.personal (unidad_id, servicio_id, tipo, nombre_completo, activo)
+                values ('${unidadId}', '${servicioId}', 'medico_base', '${nombre}', ${activo})
+                returning id)
+     insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula)
+     select id, '${unidadId}', '${servicioId}', '${matricula}' from p;`;
+  psql(
+    [
+      medico(MEDICO_LARGO, 71_000_000),
+      medico(MEDICO_REPETIDO, 71_000_001),
+      medico(MEDICO_REPETIDO, 71_000_002),
+      medico(MEDICO_DE_BAJA, 71_000_003, false),
+      ...Array.from({ length: 25 }, (_, i) =>
+        medico(`Dra. Relleno Ficticia ${String(i + 1).padStart(2, "0")}`, 71_000_010 + i),
+      ),
+      `update public.personal set activo = false
+        where servicio_id = '${servicioId}' and nombre_completo = '${j.medicos[2]}';`,
+    ].join("\n"),
+  );
   return { j, sufijo, cirugias, nombre: (i: number) => lista[i].paciente };
 }
 
@@ -388,6 +420,141 @@ for (const tamano of [
   });
 }
 
+for (const telefono of [false, true]) {
+  test.describe(`selector «Médico de base» a ${telefono ? 390 : 1280} px`, () => {
+    const { userAgent, deviceScaleFactor, isMobile, hasTouch } = devices["iPhone 15"];
+    test.use(
+      telefono
+        ? {
+            userAgent,
+            deviceScaleFactor,
+            isMobile,
+            hasTouch,
+            viewport: { width: 390, height: 844 },
+          }
+        : { viewport: { width: 1280, height: 800 } },
+    );
+
+    test("todos los del servicio, filtrar, combinar y quitar", async ({ page }) => {
+      const d = await sembrado();
+      await entrarJefe(page, d.j);
+      await page.goto("/quirofano/solicitudes");
+      const lista = telefono ? tarjetas(page) : filas(page);
+      await expect(lista).toHaveCount(18);
+
+      // En el teléfono, dentro de «Filtros y orden»; al cerrar la hoja se ve la lista.
+      const hoja = page.locator("[data-hoja-filtros]");
+      const zona = telefono ? hoja : page.locator("[data-filtros]");
+      const abrir = async () => {
+        if (!telefono) return;
+        await page.locator("[data-abrir-filtros]").click();
+        await expect(hoja).toHaveAttribute("data-abierto", "");
+      };
+      const cerrar = async () => {
+        if (!telefono) return;
+        await hoja.getByRole("button", { name: /^Ver \d+$/ }).click();
+        await expect(hoja).not.toHaveAttribute("data-abierto", "");
+      };
+      await abrir();
+      await expect(zona.getByText("Médico de base", { exact: true })).toBeVisible();
+      const selector = zona.getByRole("combobox", { name: "Médico de base" });
+      const [uno, dos, tres] = d.j.medicos.map(sinTitulo);
+      const largo = sinTitulo(MEDICO_LARGO);
+      const repetido = sinTitulo(MEDICO_REPETIDO);
+      const opciones = await selector.locator("option").allTextContents();
+      expect(opciones.slice(0, 2)).toEqual(["Todos (18)", "Mis solicitudes (3)"]);
+      // Los 30 activos, más el de baja que sí mandó; ni el de baja sin nada ni los de otro servicio.
+      expect(opciones).toHaveLength(2 + 30 + 1);
+      expect(new Set(opciones).size).toBe(opciones.length);
+      expect(opciones).toEqual(
+        expect.arrayContaining([
+          `${uno} (6)`,
+          `${dos} (3)`,
+          `${tres} (6)`,
+          `${largo} (0)`,
+          `${repetido}, matrícula 71000001 (0)`,
+          `${repetido}, matrícula 71000002 (0)`,
+        ]),
+      );
+      expect(opciones.join()).not.toContain(sinTitulo(MEDICO_DE_BAJA));
+
+      // Con teclado: se llega tecleando el nombre (sin «Dr.»).
+      await selector.focus();
+      await page.keyboard.type("Guadalupe");
+      await expect(selector.locator("option:checked")).toHaveText(`${largo} (0)`);
+      await expect(lista).toHaveCount(0);
+      await expect(page.locator("[data-vacio]:visible")).toBeVisible();
+      for (const tema of ["light", "dark"] as const) {
+        await page.emulateMedia({ colorScheme: tema });
+        await page.waitForTimeout(450);
+        const caja = await cajaVisible(selector);
+        expect(caja.x).toBeGreaterThanOrEqual(0);
+        expect(caja.x + caja.width).toBeLessThanOrEqual(telefono ? 390 : 1280);
+        expect(await colisiones(page, telefono ? "[data-hoja-filtros]" : undefined)).toEqual([]);
+        await captura(page, `${telefono ? 390 : 1280}-${tema}-elegido-con-0`);
+      }
+      await cerrar();
+      if (telefono) {
+        await expect(page.locator("[data-activos]")).toContainText(largo);
+        for (const tema of ["light", "dark"] as const) {
+          await page.emulateMedia({ colorScheme: tema });
+          await page.waitForTimeout(450);
+          await captura(page, `390-${tema}-hoja-cerrada`);
+        }
+      }
+
+      // Cambiar de médico no pide nada a la red: sin conexión filtra igual.
+      await abrir();
+      await page.context().setOffline(true);
+      await selector.selectOption({ label: `${dos} (3)` });
+      await expect(lista).toHaveCount(3);
+      await selector.selectOption({ label: "Todos (18)" });
+      await expect(lista).toHaveCount(18);
+      await page.context().setOffline(false);
+
+      // Combinado con el estado y con otro orden: cuentan los demás filtros y el orden no se mueve.
+      await selector.selectOption({ label: `${uno} (6)` });
+      await expect(lista).toHaveCount(6);
+      if (!telefono)
+        for (const tema of ["light", "dark"] as const) {
+          await page.emulateMedia({ colorScheme: tema });
+          await captura(page, `1280-${tema}-con-solicitudes`);
+        }
+      const orden = zona.getByRole("combobox", { name: "Orden" });
+      await orden.selectOption({ label: "Más días de incapacidad" });
+      await zona.locator("[data-filtro-estado]").selectOption("programada");
+      await expect(lista).toHaveCount(1);
+      await expect(lista.first()).toContainText(d.nombre(9));
+      await expect(selector.locator("option:checked")).toHaveText(`${uno} (1)`);
+      await expect(selector.locator("option").first()).toHaveText("Todos (2)");
+      await selector.selectOption({ label: "Mis solicitudes (1)" });
+      await expect(lista.first()).toContainText(d.nombre(10));
+
+      // Se quita solo el médico: lo demás sigue puesto y el foco queda en el selector.
+      await zona.getByRole("button", { name: "Quitar médico" }).click();
+      await expect(selector).toBeFocused();
+      await expect(selector).toHaveValue("");
+      await expect(lista).toHaveCount(2);
+      await expect(zona.getByRole("button", { name: "Quitar médico" })).toHaveCount(0);
+      await zona.locator("[data-filtro-estado]").selectOption("todas");
+      await expect(orden.locator("option:checked")).toHaveText("Más días de incapacidad");
+      await expect(lista).toHaveCount(18);
+
+      if (telefono) {
+        // Fuera de la hoja también se ve y se quita.
+        await selector.selectOption({ label: `${tres} (6)` });
+        await cerrar();
+        await expect(page.locator("[data-abrir-filtros]")).toHaveAccessibleName(
+          "Filtros y orden, 1 puesto",
+        );
+        await page.locator("[data-activos] button").filter({ hasText: tres }).click();
+        await expect(page.locator("[data-activos]")).toHaveCount(0);
+        await expect(lista).toHaveCount(18);
+      }
+    });
+  });
+}
+
 test.describe("filtros, buscador, quitar de la cola y «Programar»", () => {
   test.use({ viewport: { width: 1280, height: 860 } });
 
@@ -416,11 +583,12 @@ test.describe("filtros, buscador, quitar de la cola y «Programar»", () => {
     ).toHaveAttribute("data-tono", "rojo");
 
     // Médico: «Mis solicitudes» (las que mandó el jefe) y un médico de base.
-    await page.locator('[data-filtros] [data-chip-medico="mias"]').click();
+    const medico = page.locator("[data-filtros] [data-filtro-medico]");
+    await medico.selectOption({ label: "Mis solicitudes (3)" });
     await expect(filas(page)).toHaveCount(3);
-    await page.locator(`[data-filtros] [data-chip-medico="${d.j.medicos[1]}"]`).click();
+    await medico.selectOption({ label: `${sinTitulo(d.j.medicos[1])} (3)` });
     await expect(filas(page)).toHaveCount(3);
-    await page.locator('[data-filtros] [data-chip-medico="todos"]').click();
+    await medico.selectOption({ label: "Todos (18)" });
     await expect(filas(page)).toHaveCount(18);
 
     // Patología: la categoría M16 (cadera) y luego un solo código.

@@ -104,14 +104,12 @@
   flex-direction: column;
   gap: 8px;
 }
-.cs-chips,
 .cs-fila2 {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
   align-items: center;
 }
-.cs-chip,
 .cs-tog,
 .cs-sel {
   height: 32px;
@@ -121,26 +119,6 @@
   white-space: nowrap;
   color: var(--color-texto-secundario);
   background: var(--color-relleno);
-}
-.cs-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 0 12px;
-  border-radius: 16px;
-}
-.cs-chip b {
-  font-weight: 600;
-  color: var(--color-texto-terciario);
-  font-variant-numeric: tabular-nums;
-}
-.cs-chip[aria-pressed="true"] {
-  background: var(--color-acento-solido);
-  color: var(--color-sobre-acento);
-}
-.cs-chip[aria-pressed="true"] b {
-  color: var(--color-sobre-acento);
-  opacity: 0.85;
 }
 .cs-tog {
   display: inline-flex;
@@ -169,18 +147,30 @@
   background-repeat: no-repeat;
   max-width: 100%;
 }
+.cs-sel[data-puesto] {
+  background-color: var(--color-acento-suave);
+  color: var(--color-acento);
+  font-weight: 600;
+}
+/* Médico de base: un nombre largo se recorta al estar cerrado; en la lista se lee completo. */
+.cs-med {
+  min-width: 0;
+}
+.cs-med .cs-sel {
+  min-width: 0;
+  max-width: 250px;
+  text-overflow: ellipsis;
+}
 .cs-sel option {
   background: var(--color-superficie);
   color: var(--color-texto);
 }
 @media (hover: hover) {
-  .cs-chip:hover,
   .cs-tog:hover,
   .cs-sel:hover {
     filter: brightness(0.97);
   }
 }
-.cs-chip:focus-visible,
 .cs-tog:focus-visible,
 .cs-sel:focus-visible,
 .cs-boton:focus-visible,
@@ -1051,6 +1041,12 @@
   display: flex;
   flex-wrap: wrap;
 }
+.cs-hojaf .cs-med {
+  flex-wrap: nowrap;
+}
+.cs-hojaf .cs-med .cs-sel {
+  max-width: 100%;
+}
 .cs-hojaf .cs-pat-panel {
   position: static;
   width: 100%;
@@ -1106,7 +1102,6 @@
   .cs-marco {
     border-radius: 12px;
   }
-  .cs-chip,
   .cs-tog,
   .cs-sel {
     height: 38px;
@@ -1292,7 +1287,6 @@
     padding-top: 10px;
   }
   /* Toques de 44 px. */
-  .cs-chip,
   .cs-tog,
   .cs-sel,
   .cs-pat-x,
@@ -1309,9 +1303,6 @@
   .cs-tog {
     min-width: 48px;
     justify-content: center;
-  }
-  .cs-chip {
-    border-radius: 22px;
   }
   .cs-pat-x {
     width: 44px;

@@ -32,7 +32,6 @@ import {
   buscarPatologias,
   burbujaPunto,
   catalogoPatologias,
-  chipsMedicos,
   claveDeOrden,
   coincidePatologia,
   enOracion,
@@ -40,6 +39,7 @@ import {
   filtrosActivos,
   lineaProtocolo,
   nombrePatologia,
+  opcionesMedico,
   ordenDeClave,
   ordenar,
   pasaFiltros,
@@ -49,6 +49,7 @@ import {
   type FiltroEstado,
   type Filtros,
   type GrupoPatologia,
+  type MedicoDeBase,
   type Orden,
   type SolicitudServicio,
   type TramoConcentrado,
@@ -89,7 +90,9 @@ export interface PropsConcentrado {
   /** Semáforo de espera del servicio (días hábiles). */
   umbralEspera: number;
   vigencias: VigenciasMeses;
-  yo: { id: string | null; nombre: string };
+  /** Los médicos de base del servicio; nulo si no se pudieron leer. */
+  medicos: readonly MedicoDeBase[] | null;
+  yo: { id: string | null };
 }
 
 /** «Jue 17 dic». */
@@ -173,7 +176,15 @@ const CONTEOS = [
  * Detalle al tocar (panel a la derecha; hoja desde abajo en el teléfono) con «Programar» o
  * «Reprogramar» (abre el tablero con la cirugía tomada), «Ver en el tablero» y «Quitar de la cola».
  */
-export function Concentrado({ inicial, hoy, zona, umbralEspera, vigencias, yo }: PropsConcentrado) {
+export function Concentrado({
+  inicial,
+  hoy,
+  zona,
+  umbralEspera,
+  vigencias,
+  medicos,
+  yo,
+}: PropsConcentrado) {
   useBarrasAlDesplazar();
   const [f, setF] = useState<Filtros>(FILTROS_VACIOS);
   const [orden, setOrden] = useState<Orden>(ORDEN_INICIAL);
@@ -201,19 +212,21 @@ export function Concentrado({ inicial, hoy, zona, umbralEspera, vigencias, yo }:
       ),
     [solicitudes, f, orden, hoy],
   );
-  const chips = useMemo(
-    () =>
-      chipsMedicos(
-        solicitudes,
-        solicitudes.filter((s) => pasaFiltros(s, f, hoy, { medico: true })),
+  // Guarda el nombre del elegido: si deja de salir en las listas, el filtro sigue diciendo de quién.
+  const [elegido, setElegido] = useState<{ id: string; nombre: string } | null>(null);
+  const { opciones, deTodos } = useMemo(() => {
+    const visibles = solicitudes.filter((s) => pasaFiltros(s, f, hoy, { medico: true }));
+    return {
+      deTodos: visibles.length,
+      opciones: opcionesMedico({
+        medicos: medicos ?? [],
+        todas: solicitudes,
+        visibles,
         yo,
-      ),
-    [solicitudes, f, hoy, yo],
-  );
-  const baseChips = useMemo(
-    () => solicitudes.filter((s) => pasaFiltros(s, f, hoy, { medico: true })).length,
-    [solicitudes, f, hoy],
-  );
+        elegido: elegido?.id === f.medico ? elegido : null,
+      }),
+    };
+  }, [solicitudes, f, hoy, yo, medicos, elegido]);
   const r = resumen(cerradas.cargadas, f.medico, umbralEspera);
   const nActivos = filtrosActivos(f);
   const seleccion = abierta ? (solicitudes.find((s) => s.cirugiaId === abierta) ?? null) : null;
@@ -234,9 +247,50 @@ export function Concentrado({ inicial, hoy, zona, umbralEspera, vigencias, yo }:
     return () => document.removeEventListener("keydown", alTecla);
   }, [patologiaAbierta, hojaFiltros, abierta]);
 
-  const medicoElegido = chips.find((c) => c.id === f.medico) ?? null;
+  const medicoElegido = opciones.find((o) => o.id === f.medico) ?? null;
+  const elegirMedico = (id: string) => {
+    const o = opciones.find((x) => x.id === id);
+    setElegido(o ? { id: o.id, nombre: o.etiqueta } : null);
+    cambiar({ medico: o?.id ?? null });
+  };
 
   const controles = (telefono: boolean) => ({
+    medico: (
+      <span className="cs-pat cs-med">
+        <select
+          className="cs-sel"
+          aria-label="Médico de base"
+          title={medicoElegido?.etiqueta}
+          value={f.medico ?? ""}
+          onChange={(e) => elegirMedico(e.target.value)}
+          data-puesto={f.medico !== null ? "" : undefined}
+          data-filtro-medico=""
+        >
+          <option value="">Todos ({deTodos})</option>
+          {opciones.map((o) => (
+            <option key={o.id} value={o.id}>
+              {o.etiqueta} ({o.n})
+            </option>
+          ))}
+          {medicos ? null : <option disabled>No se cargaron los demás médicos</option>}
+        </select>
+        {f.medico !== null ? (
+          <button
+            type="button"
+            className="cs-pat-x"
+            aria-label="Quitar médico"
+            title="Quitar médico"
+            onClick={(e) => {
+              // El botón desaparece: el foco se queda en el selector.
+              e.currentTarget.parentElement?.querySelector("select")?.focus();
+              elegirMedico("");
+            }}
+          >
+            <Icono nombre="cruz" tamano={12} grosor={2.6} />
+          </button>
+        ) : null}
+      </span>
+    ),
     estado: (
       <select
         className="cs-sel"
@@ -312,32 +366,6 @@ export function Concentrado({ inicial, hoy, zona, umbralEspera, vigencias, yo }:
       />
     ),
   });
-  const chipsHtml = (
-    <>
-      <button
-        type="button"
-        className="cs-chip"
-        aria-pressed={f.medico === null}
-        onClick={() => cambiar({ medico: null })}
-        data-chip-medico="todos"
-      >
-        Todos <b>{baseChips}</b>
-      </button>
-      {chips.map((c) => (
-        <button
-          key={c.id}
-          type="button"
-          className="cs-chip"
-          aria-pressed={f.medico === c.id}
-          onClick={() => cambiar({ medico: c.id })}
-          title={c.mia ? "Las que usted solicitó" : c.nombre}
-          data-chip-medico={c.mia ? "mias" : c.nombre}
-        >
-          {c.etiqueta} <b>{c.n}</b>
-        </button>
-      ))}
-    </>
-  );
   const escritorio = controles(false);
   const telefono = controles(true);
 
@@ -403,9 +431,7 @@ export function Concentrado({ inicial, hoy, zona, umbralEspera, vigencias, yo }:
             <div className="cs-activos" data-activos="">
               {f.medico !== null ? (
                 <button type="button" className="cs-act" onClick={() => cambiar({ medico: null })}>
-                  <span>
-                    {medicoElegido?.mia ? "Mis solicitudes" : (medicoElegido?.nombre ?? "")}
-                  </span>
+                  <span>{medicoElegido?.etiqueta}</span>
                   <i aria-hidden="true">
                     <Icono nombre="cruz" tamano={11} grosor={2.6} />
                   </i>
@@ -424,10 +450,11 @@ export function Concentrado({ inicial, hoy, zona, umbralEspera, vigencias, yo }:
             </div>
           ) : null}
           <div className="cs-filtros cs-solo-escritorio" data-filtros="">
-            <div className="cs-chips" role="group" aria-label="Médico de base">
-              {chipsHtml}
-            </div>
             <div className="cs-fila2">
+              <span className="cs-lbl" aria-hidden="true">
+                Médico de base
+              </span>
+              {escritorio.medico}
               {escritorio.estado}
               {escritorio.patologia}
               {escritorio.toggles}
@@ -547,9 +574,7 @@ export function Concentrado({ inicial, hoy, zona, umbralEspera, vigencias, yo }:
         <div className="cs-det-cuerpo cs-scr">
           <div>
             <h3>Médico de base</h3>
-            <div className="cs-chips" role="group" aria-label="Médico de base">
-              {chipsHtml}
-            </div>
+            {telefono.medico}
             {cerradas.anteriores && !cerradas.tambienAntes ? (
               <p className="cs-nota cs-nota-conteo">
                 Cuentan las cerradas de los últimos {cerradas.meses} meses.

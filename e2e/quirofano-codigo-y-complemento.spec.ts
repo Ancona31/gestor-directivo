@@ -106,7 +106,6 @@ async function eleccion(page: Page, grupo: string, opcion: string) {
 
 async function palomear(page: Page, punto: "laboratorios" | "vpo" | "vpa", f: string) {
   const fila = page.locator(`[data-punto="${punto}"]`);
-  await fila.getByRole("checkbox").click();
   await fila.locator(`[data-fecha="${punto}"]`).fill(f);
 }
 
