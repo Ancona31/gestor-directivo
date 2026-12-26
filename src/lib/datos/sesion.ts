@@ -8,7 +8,7 @@ import type { ClienteSupabase } from "./cookies";
  */
 export const CABECERA_ZONA = "x-zona-de-la-unidad";
 
-/** La fila de la sesión y la zona IANA de su unidad (1483): llegan en la misma lectura. */
+/** La fila de la sesión y la zona IANA de su unidad (1355): llegan en la misma lectura. */
 export type SesionDispositivo = Database["public"]["Tables"]["sesiones_dispositivo"]["Row"] & {
   zonaHoraria: string;
 };
