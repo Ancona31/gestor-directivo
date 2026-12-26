@@ -119,6 +119,17 @@ compuesto en `pendientes.descripcion`, así que el impreso y la base leen lo mis
   quirófano, laboratorios por captura, protocolo, hoja quirúrgica y consentimiento con
   «Programar cirugía».
 
+
+### «Con foto» (Ángel, 25-dic; 1395)
+
+Un interruptor más en las opciones, apagado de inicio, también en «Agregar pendiente prioritario». Con «Se repite» encendido su lugar lo toma «Foto en cada vuelta».
+
+- **Con eso marcado el pendiente no queda hecho sin su foto.** La regla está en la base; la pantalla solo lo dice antes. En los que tienen etapas se exige en la última: imprimir la solicitud no la pide. «No aplica» y anular tampoco.
+- **Todos los tipos de la lista menos el material de osteosíntesis**, que se cumple al elegirlo en su panel: con «Con foto» encendido se ve apagado, «No lleva foto». «Foto en cada vuelta» vale para todos los que se repiten.
+- **Laboratorios:** primero la foto del reporte y, al guardarla, sigue sola la captura de los números. Si alguien los capturó por otro camino, se guardan y el pendiente espera su foto: capturar nunca se detiene.
+- **Estudio de imagen:** su foto lo cierra, como siempre.
+- **Al egresar** nadie se detiene: lo que pedía foto y no la tuvo queda «Al egreso: sin la foto que pedía», no como hecho.
+
 ## Otros cambios de n1
 
 - **Iconos**: Transfundir lleva la gota de su grupo y Donadores, personas

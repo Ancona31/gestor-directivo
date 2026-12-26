@@ -52,6 +52,7 @@ Buscado en todo `src/` y en las funciones vigentes de una base local con las 405
 - **El reporte del piso va sin nombres**, solo camas, porque llega a juntas directivas **[doc]**.
 - **En un operado, la radiografía de la lesión no es del protocolo** (Ángel, 25-dic; 1380): solo hay dos imágenes, «Lesión, antes» y «Control, después», con foto o «No aplica». Qué pendiente manda en cada una: `dominio/censo/imagenes-del-operado.ts`.
 - **«No aplica» se puede cambiar y no borra fotos:** un pendiente cerrado no se reabre; cada cambio es una fila nueva que sigue a la anterior y lee las fotos de toda la cadena.
+- **«Con foto»** (Ángel, 25-dic; 1395): lo exige la base con `app.exige_su_foto`, que también cubre las series. El material queda fuera. La captura de laboratorios no se detiene: deja el pendiente abierto con `resultado_en`.
 - **«Imprimir todas» avanza cada solicitud, la imprima quien la imprima** (Ángel, 25-dic).
 - **VPO y VPA en espera de sus estudios no salen en «uno por uno»** (Ángel, 24-dic; `pendientera/modo.ts:171`). Se proponen sus estudios; ella vuelve cuando toca pedirla, revalorarla o decidir.
 

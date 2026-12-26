@@ -783,6 +783,7 @@ begin
     ('app.series_de_estancia(uuid)', '{authenticated}'),
     ('app.tipos_que_se_repiten()', '{}'),
     ('app.tipos_con_foto_de_vuelta()', '{}'),
+    ('app.le_falta_su_foto(public.pendientes)', '{}'),
     ('app.periodo_de_serie(uuid, public.frecuencia_serie, date, timestamptz)', '{}'),
     ('app.serie_nombre(public.tipo_pendiente, text)', '{}'),
     ('app.serie_motivo_omision(public.estancias, timestamptz, timestamptz)', '{}'),

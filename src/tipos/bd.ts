@@ -3152,6 +3152,9 @@ export type Database = {
 "lado_de_texto":
 { Args: { "t": string }; Returns: Database["public"]['Enums']["lado_diagnostico"]
                            },
+"le_falta_su_foto":
+{ Args: { "p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: boolean
+                           },
 "lector_de_material":
 { Args: Record<PropertyKey, never>; Returns: Record<string, unknown>
                            },

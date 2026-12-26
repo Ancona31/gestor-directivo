@@ -18,9 +18,7 @@
  * piso y las listas. Un solo botón relleno por hoja.
  */
 import { useEffect, useRef, useState, useTransition } from "react";
-import { Aviso, Boton, Icono, Modal } from "@/componentes/ui";
-import { RecorteDocumento } from "@/componentes/fotos/RecorteDocumento";
-import { useFotoComoPdf } from "@/componentes/fotos/useFotoComoPdf";
+import { Aviso, Boton, Modal } from "@/componentes/ui";
 import {
   esperaQueLlegue,
   faltaDelPrimerTiempo,
@@ -32,7 +30,6 @@ import {
   lineaDelHilo,
   type NodoHilo,
   haceCuanto,
-  modoDeRecorte,
   residenteCorto,
   tiempoDe,
   type AsignacionPendiente,
@@ -46,9 +43,8 @@ import {
   cerrarPendienteAccion,
   residentesParaAsignarAccion,
 } from "./acciones-ciclo";
-import { fotosGuardadasAccion } from "./acciones-adjuntos";
 import { marcarPrioritarioAccion } from "./acciones-prioritarios";
-import { abrirCamara, abrirGaleria } from "./FotoDePendiente";
+import { RecorteDeFoto, RenglonesDeFoto, useFotoDelPendiente } from "./FotoDelPendiente";
 import { esFraseACompletar, fraseDeLaNota, FRASES_OTRO, textoDeFrase } from "./frases-del-cierre";
 import { RenglonPara } from "./PedirPendiente";
 import type { ResidenteParaPedir } from "./residentes-para-asignar";
@@ -56,7 +52,6 @@ import type { Resultado } from "./acciones";
 import {
   GrupoAjustes,
   ListaDeOpciones,
-  RenglonAccion,
   RenglonArea,
   RenglonCampo,
   RenglonInterruptor,
@@ -186,13 +181,18 @@ export function HojaCierre({
     setResultado(null);
     setError(null);
   }
+  // «Con foto» (1395): la última etapa la pide; en lo demás, la foto sigue en el clip.
+  const pideFoto = Boolean(abierta?.exigeFoto);
+  const foto = useFotoDelPendiente(pideFoto ? abierta : null);
   const cierre = abierta ? cierreDe(abierta.tipo) : "ya_esta";
   // «Ya llegó el material» (t3): el botón dice qué se confirma y queda como nota del cierre.
   const confirmar = abierta ? (CICLO_DE_SOLICITUD[abierta.tipo]?.confirmar ?? null) : null;
   const conRecomendaciones = resultado === "apto_con_recomendaciones";
   const listo =
-    cierre !== "valoracion" ||
-    (resultado !== null && (!conRecomendaciones || nota.trim().length > 0));
+    (!pideFoto || foto.conFoto) &&
+    !foto.subiendo &&
+    (cierre !== "valoracion" ||
+      (resultado !== null && (!conRecomendaciones || nota.trim().length > 0)));
 
   function guardarValoracion(
     p: PendienteDeHoja,
@@ -260,130 +260,150 @@ export function HojaCierre({
 
   const s = abierta?.solicitud ?? null;
   return (
-    <Modal
-      abierto={abierta !== null}
-      alCerrar={alCerrar}
-      titulo={abierta?.texto ?? ""}
-      descripcion={
-        abierta
-          ? [
-              abierta.paciente,
-              lineaDelTiempo({
-                tipo: abierta.tipo,
-                solicitud: s,
-                nacio_en: abierta.nacioEn,
-                creado_en: abierta.creadoEn ?? new Date().toISOString(),
-              }),
-            ]
-              .filter(Boolean)
-              .join(" · ")
-          : undefined
-      }
-      tamano="chico"
-      cerrarConVelo={!nota}
-      acciones={
-        <>
-          {cierre !== "valoracion" || resultado !== null ? (
-            <Boton
-              onClick={guardar}
-              cargando={guardando}
-              textoCargando="Guardando…"
-              disabled={!listo}
-              data-cerrar-ciclo=""
-            >
-              {cierre === "transfusion"
-                ? "Ya se transfundió"
-                : cierre === "valoracion"
-                  ? "Guardar valoración"
-                  : (confirmar ?? "Ya está")}
-            </Boton>
-          ) : null}
-          {s?.modo === "impresa" && s.formatoEmitidoId && abierta ? (
-            <Boton variante="gris" icono="imprimir" onClick={() => alReimprimir(abierta)}>
-              Reimprimir solicitud
-            </Boton>
-          ) : (
-            <Boton variante="gris" onClick={alCerrar}>
-              Cerrar
-            </Boton>
-          )}
-          <BotonQuitar quitar={quitar} p={abierta} />
-        </>
-      }
-    >
-      <div className="flex flex-col gap-3 pb-1" data-hoja-cierre={cierre}>
-        {cierre === "valoracion" ? (
-          <TituloDeGrupo>
-            {`¿Cómo salió la valoración ${abierta?.tipo === "vpa" ? "preanestésica" : "preoperatoria"}?`}
-          </TituloDeGrupo>
-        ) : null}
-        {/* Un grupo (m3): lo que se elige y, debajo, su campo. */}
-        <GrupoAjustes>
-          {cierre === "transfusion" ? (
-            <RenglonSegmentos
-              etiqueta="¿Cuántos paquetes? (opcional)"
-              opciones={PAQUETES.map((n) => ({ valor: String(n), titulo: n }))}
-              elegida={paquetes === null ? null : String(paquetes)}
-              alElegir={(v) => setPaquetes(v === null ? null : Number(v))}
-              deshabilitado={guardando}
-            />
-          ) : null}
-          {cierre === "valoracion" ? (
-            <ListaDeOpciones
-              etiqueta="Resultado de la valoración"
-              aRas
-              modo="boton"
-              opciones={RESULTADOS_VALORACION}
-              elegida={resultado}
-              alElegir={(v) => {
-                // «Apto» guarda en ese toque: el aviso trae «Deshacer».
-                if (v === "apto") {
-                  setResultado("apto");
-                  if (abierta && !guardando) guardarValoracion(abierta, "apto");
-                } else if (v === "no_apto") {
-                  if (alNoApto && abierta) return alNoApto(abierta);
-                  setResultado("no_apto");
-                } else setResultado("apto_con_recomendaciones");
-              }}
-            />
-          ) : null}
-          {cierre === "valoracion" && conRecomendaciones ? (
-            <RenglonArea
-              etiqueta="¿Qué recomendaciones dejó?"
-              ayuda={`Escríbelas como vienen en la nota. Se verán al programar y en la entrega. ${nota.length}/500`}
-              obligatorio
-              autoFocus
-              rows={4}
-              data-recomendaciones-texto=""
-              placeholder="Ej. Tomar antihipertensivo la mañana de la cirugía"
-              value={nota}
-              onChange={(e) => setNota(e.target.value)}
-              maxLength={500}
-            />
-          ) : cierre !== "valoracion" || resultado === "no_apto" ? (
-            <RenglonCampo
-              etiqueta={cierre === "valoracion" ? "Motivo (opcional)" : "Nota (opcional)"}
-              placeholder={
-                cierre === "transfusion"
-                  ? "Ej. Sin reacciones"
+    <>
+      <Modal
+        abierto={abierta !== null && !foto.recortando}
+        alCerrar={() => {
+          if (!foto.subiendo) alCerrar();
+        }}
+        titulo={abierta?.texto ?? ""}
+        descripcion={
+          abierta
+            ? [
+                abierta.paciente,
+                lineaDelTiempo({
+                  tipo: abierta.tipo,
+                  solicitud: s,
+                  nacio_en: abierta.nacioEn,
+                  creado_en: abierta.creadoEn ?? new Date().toISOString(),
+                }),
+              ]
+                .filter(Boolean)
+                .join(" · ")
+            : undefined
+        }
+        tamano="chico"
+        cerrarConVelo={!nota}
+        acciones={
+          <>
+            {cierre !== "valoracion" || resultado !== null ? (
+              <Boton
+                onClick={guardar}
+                cargando={guardando}
+                textoCargando="Guardando…"
+                disabled={!listo}
+                data-cerrar-ciclo=""
+              >
+                {cierre === "transfusion"
+                  ? "Ya se transfundió"
                   : cierre === "valoracion"
-                    ? "Ej. Descompensado, revalorar en 48 h"
-                    : "Ej. Resultado en el expediente"
-              }
-              value={nota}
-              onChange={(e) => setNota(e.target.value)}
-              maxLength={cierre === "valoracion" ? 500 : 200}
-              enterKeyHint="done"
-            />
+                    ? "Guardar valoración"
+                    : (confirmar ?? "Ya está")}
+              </Boton>
+            ) : null}
+            {s?.modo === "impresa" && s.formatoEmitidoId && abierta ? (
+              <Boton variante="gris" icono="imprimir" onClick={() => alReimprimir(abierta)}>
+                Reimprimir solicitud
+              </Boton>
+            ) : (
+              <Boton variante="gris" onClick={alCerrar}>
+                Cerrar
+              </Boton>
+            )}
+            <BotonQuitar quitar={quitar} p={abierta} />
+          </>
+        }
+      >
+        <div className="flex flex-col gap-3 pb-1" data-hoja-cierre={cierre}>
+          {cierre === "valoracion" ? (
+            <TituloDeGrupo>
+              {`¿Cómo salió la valoración ${abierta?.tipo === "vpa" ? "preanestésica" : "preoperatoria"}?`}
+            </TituloDeGrupo>
           ) : null}
-        </GrupoAjustes>
-        {error ? (
-          <Aviso tono="error" anunciar="urgente">
-            {error}
-          </Aviso>
-        ) : null}
-      </div>
-    </Modal>
+          {/* Un grupo (m3): lo que se elige y, debajo, su campo. */}
+          <GrupoAjustes>
+            {cierre === "transfusion" ? (
+              <RenglonSegmentos
+                etiqueta="¿Cuántos paquetes? (opcional)"
+                opciones={PAQUETES.map((n) => ({ valor: String(n), titulo: n }))}
+                elegida={paquetes === null ? null : String(paquetes)}
+                alElegir={(v) => setPaquetes(v === null ? null : Number(v))}
+                deshabilitado={guardando}
+              />
+            ) : null}
+            {cierre === "valoracion" ? (
+              <ListaDeOpciones
+                etiqueta="Resultado de la valoración"
+                aRas
+                modo="boton"
+                opciones={RESULTADOS_VALORACION}
+                elegida={resultado}
+                alElegir={(v) => {
+                  // «Apto» guarda en ese toque: el aviso trae «Deshacer».
+                  if (v === "apto") {
+                    setResultado("apto");
+                    if (abierta && !guardando) guardarValoracion(abierta, "apto");
+                  } else if (v === "no_apto") {
+                    if (alNoApto && abierta) return alNoApto(abierta);
+                    setResultado("no_apto");
+                  } else setResultado("apto_con_recomendaciones");
+                }}
+              />
+            ) : null}
+            {cierre === "valoracion" && conRecomendaciones ? (
+              <RenglonArea
+                etiqueta="¿Qué recomendaciones dejó?"
+                ayuda={`Escríbelas como vienen en la nota. Se verán al programar y en la entrega. ${nota.length}/500`}
+                obligatorio
+                autoFocus
+                rows={4}
+                data-recomendaciones-texto=""
+                placeholder="Ej. Tomar antihipertensivo la mañana de la cirugía"
+                value={nota}
+                onChange={(e) => setNota(e.target.value)}
+                maxLength={500}
+              />
+            ) : cierre !== "valoracion" || resultado === "no_apto" ? (
+              <RenglonCampo
+                etiqueta={cierre === "valoracion" ? "Motivo (opcional)" : "Nota (opcional)"}
+                placeholder={
+                  cierre === "transfusion"
+                    ? "Ej. Sin reacciones"
+                    : cierre === "valoracion"
+                      ? "Ej. Descompensado, revalorar en 48 h"
+                      : "Ej. Resultado en el expediente"
+                }
+                value={nota}
+                onChange={(e) => setNota(e.target.value)}
+                maxLength={cierre === "valoracion" ? 500 : 200}
+                enterKeyHint="done"
+              />
+            ) : null}
+          </GrupoAjustes>
+          {pideFoto ? (
+            <>
+              <GrupoAjustes>
+                <RenglonesDeFoto
+                  foto={foto}
+                  etiqueta="Foto"
+                  deshabilitado={guardando}
+                  datosFoto={{ "data-foto-cierre": "" }}
+                />
+              </GrupoAjustes>
+              <p className="px-1 text-pie text-texto-secundario">
+                Se pidió con foto: no queda hecho sin ella.
+              </p>
+            </>
+          ) : null}
+          {(error ?? foto.error) ? (
+            <Aviso tono="error" anunciar="urgente">
+              {error ?? foto.error}
+            </Aviso>
+          ) : null}
+        </div>
+      </Modal>
+      <RecorteDeFoto foto={foto} abierta={abierta} titulo="evidencia" />
+    </>
   );
 }
 
@@ -405,52 +425,19 @@ export function HojaOtro({
   const [nota, setNota] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [guardando, iniciar] = useTransition();
-  // Foto: la tomada (en recorte) y si ya quedó guardada y ligada al pendiente.
-  const [tomada, setTomada] = useState<File | null>(null);
-  // Las que ya tiene guardadas (de antes o de otro aparato); null mientras se leen.
-  const [guardadas, setGuardadas] = useState<number | null>(0);
-  const subida = useFotoComoPdf(abierta?.estanciaId ?? "");
+  const foto = useFotoDelPendiente(abierta);
   const campoNota = useRef<HTMLInputElement>(null);
   const [de, setDe] = useState<string | null>(null);
   if ((abierta?.pendienteId ?? null) !== de) {
     setDe(abierta?.pendienteId ?? null);
     setNota("");
     setError(null);
-    setTomada(null);
-    setGuardadas(null);
   }
-  const pendienteId = abierta?.pendienteId ?? null;
-  useEffect(() => {
-    if (!pendienteId) return;
-    let vigente = true;
-    void fotosGuardadasAccion(pendienteId)
-      .catch(fallaDeAccion)
-      .then((r) => {
-        // Si no se pudo leer, como si no hubiera: se puede tomar otra, y al cerrar manda la base.
-        if (vigente) setGuardadas((n) => (n ?? 0) + (r?.ok ? r.valor : 0));
-      });
-    return () => {
-      vigente = false;
-    };
-  }, [pendienteId]);
-  const conFoto = (guardadas ?? 0) > 0;
-  const subiendo = subida.fase === "preparando" || subida.fase === "subiendo";
+  const { conFoto, subiendo } = foto;
   // Sin nota también se cierra; una frase a medias («No fue posible: …») se completa primero.
   // La vuelta de una serie que pide foto (0599), solo con la foto guardada.
   const faltaFoto = Boolean(abierta?.exigeFoto) && !conFoto;
   const listo = !nota.trim().endsWith(":") && !faltaFoto;
-
-  async function guardarFoto(recortada: Blob | readonly Blob[]) {
-    if (!abierta) return;
-    setTomada(null);
-    setError(null);
-    const ok = await subida.guardar(recortada, {
-      titulo: `Evidencia: ${abierta.texto}`.slice(0, 80),
-      pendienteId: abierta.pendienteId,
-    });
-    if (ok) setGuardadas((n) => (n ?? 0) + 1);
-    else setError(subida.error?.texto ?? "No se guardó la foto. Vuelve a intentarlo.");
-  }
 
   function guardar() {
     if (!abierta || !listo) return;
@@ -466,10 +453,10 @@ export function HojaOtro({
       (r) => {
         if (!r.ok) {
           if (!r.yaHecho || !alYaHecho) return setError(r.error);
-          subida.reiniciar();
+          foto.reiniciar();
           return alYaHecho(r);
         }
-        subida.reiniciar();
+        foto.reiniciar();
         alCerrado(abierta, nota.trim() || (conFoto ? "Con foto como evidencia" : "Hecho"));
       },
     );
@@ -478,7 +465,7 @@ export function HojaOtro({
   return (
     <>
       <Modal
-        abierto={abierta !== null && tomada === null}
+        abierto={abierta !== null && !foto.recortando}
         alCerrar={() => {
           if (!subiendo) alCerrar();
         }}
@@ -533,47 +520,13 @@ export function HojaOtro({
               maxLength={300}
               enterKeyHint="done"
             />
-            <RenglonAccion
-              etiqueta={abierta?.exigeFoto ? "Foto de hoy" : "Foto como evidencia"}
-              valor={
-                subiendo ? (
-                  "Guardando…"
-                ) : guardadas === null ? (
-                  "Leyendo…"
-                ) : conFoto ? (
-                  <span className="flex items-center gap-1 font-semibold text-verde-texto">
-                    <Icono nombre="cheque" tamano={16} grosor={2.4} />
-                    {guardadas > 1 ? `${guardadas} guardadas` : "Guardada"}
-                  </span>
-                ) : (
-                  <span className="flex items-center gap-1.5 text-acento">
-                    {abierta?.exigeFoto ? "Tomarla" : "Sin foto"}
-                    <Icono nombre="camara" tamano={17} grosor={2.2} />
-                  </span>
-                )
-              }
-              onClick={() => abrirCamara(setTomada)}
-              deshabilitado={subiendo || guardando}
-              data-foto-evidencia=""
-              data-foto-guardada={conFoto ? "" : undefined}
-            />
-            {/* De la galería (p9): una pasa por el recorte; varias van juntas en un PDF. */}
-            <RenglonAccion
-              etiqueta="Elegir de la galería"
-              valor={
-                <span className="flex items-center gap-1.5 text-acento">
-                  {conFoto ? "Agregar más" : "Fotos"}
-                  <Icono nombre="cuadricula" tamano={17} grosor={2.2} />
-                </span>
-              }
-              onClick={() =>
-                abrirGaleria(
-                  (fotos) => (fotos.length > 1 ? void guardarFoto(fotos) : setTomada(fotos[0])),
-                  true,
-                )
-              }
-              deshabilitado={subiendo || guardando}
-              data-galeria-evidencia=""
+            <RenglonesDeFoto
+              foto={foto}
+              etiqueta={abierta?.exigeFoto ? "Foto" : "Foto como evidencia"}
+              sinFoto={abierta?.exigeFoto ? "Tomarla" : "Sin foto"}
+              deshabilitado={guardando}
+              datosFoto={{ "data-foto-evidencia": "" }}
+              datosGaleria={{ "data-galeria-evidencia": "" }}
             />
           </GrupoAjustes>
           <p
@@ -581,27 +534,17 @@ export function HojaOtro({
             data-pide-foto={faltaFoto ? "" : undefined}
           >
             {abierta?.exigeFoto
-              ? "Se repite y pide foto en cada vuelta: queda en orden en la ficha."
+              ? "Se pidió con foto: no queda hecho sin ella."
               : "Si quieres, deja una nota corta o una foto: la verá quien lo pidió."}
           </p>
-          {error ? (
+          {(error ?? foto.error) ? (
             <Aviso tono="error" anunciar="urgente">
-              {error}
+              {error ?? foto.error}
             </Aviso>
           ) : null}
         </div>
       </Modal>
-      {tomada ? (
-        <RecorteDocumento
-          foto={tomada}
-          titulo="Recortar · evidencia"
-          // Por su tipo: la herida de una curación, en el marco recto; un papel, en la hoja.
-          modoInicial={abierta ? modoDeRecorte(abierta.tipo) : undefined}
-          ladoSalida={1600}
-          alUsar={(b) => void guardarFoto(b)}
-          alCancelar={() => setTomada(null)}
-        />
-      ) : null}
+      <RecorteDeFoto foto={foto} abierta={abierta} titulo="evidencia" />
     </>
   );
 }

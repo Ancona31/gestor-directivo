@@ -12,6 +12,7 @@
  *  - La lista de «Para»: primero la guardia de ahora; los demás tras «Otros residentes · N».
  */
 import { CATEGORIAS_ESCRITAS, type CategoriaEscrita } from "./pedido";
+import { puedeExigirFoto } from "../pendientes-recurrentes";
 import type { TipoPendiente } from "./tipos";
 
 /** Por qué la Hb posquirúrgica no se pide (0640; la base dice lo mismo con el código no_operado). */
@@ -20,9 +21,9 @@ export const NO_OPERADO = "No está operado";
 /** Lo que la serie nueva deja pedir («Se repite»): encendida y qué tipos admite. */
 export interface SerieParaTipos {
   activa: boolean;
-  /** Con «Foto en cada vuelta» encendida (para decir por qué un tipo no va). */
-  exigeFoto?: boolean;
   admite: (t: TipoPendiente) => boolean;
+  /** «Con foto» encendido, sin repetirse (1395). */
+  conFoto?: boolean;
 }
 
 /**
@@ -38,8 +39,8 @@ export function porQueNoSePide(
   const c = CATEGORIAS_ESCRITAS.find((x) => x.valor === categoria);
   if (!c) return "No existe";
   if (c.tipo === "hb_posquirurgica" && paciente?.operado === false) return NO_OPERADO;
-  if (serie.activa && !serie.admite(c.tipo))
-    return serie.exigeFoto ? "No pide foto en cada vuelta" : "No se repite";
+  if (serie.activa && !serie.admite(c.tipo)) return "No se repite";
+  if (!serie.activa && serie.conFoto && !puedeExigirFoto(c.tipo)) return "No lleva foto";
   return null;
 }
 

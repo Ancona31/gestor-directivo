@@ -96,6 +96,7 @@ import { SeccionAdjuntos } from "./Adjuntos";
 import {
   ESCRITO_INICIAL,
   hayPedidoEscrito,
+  RenglonConFoto,
   pedidoEscrito,
   TipoDelPendiente,
   useServicios,
@@ -144,6 +145,7 @@ import { PieSeRepite, RenglonesSeRepite, SeccionSeries, useSerieNueva } from "./
 import { GrupoAjustes, useRenglonAbierto } from "./AjustesDelPendiente";
 import {
   marcaDeSerie,
+  pideFoto,
   textoSeRepite,
   type OpcionesSerie,
   type MarcaDeSerie,
@@ -520,6 +522,7 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
       ),
       enProceso: textoEnProceso(nacio, x.proceso_desde),
       serie: marcaDeSerie(x.datos),
+      conFoto: pideFoto(x.datos),
     });
   }
 
@@ -2239,15 +2242,17 @@ export function AgregarPendiente({
     cerrar();
   }
   const tipoSangreExpediente = p.paciente.tipo_sangre;
+  // Con «Se repite», la foto la pide cada vuelta (0599), no el pedido.
+  const soloSinSerie = serie.activa ? { ...escrito, conFoto: false } : escrito;
   const serieTipos = {
     activa: serie.activa,
-    exigeFoto: serie.opciones.exigeFoto,
     admite: serie.admite,
+    conFoto: escrito.conFoto,
   };
   // El tipo elegido no se puede pedir con «Se repite» (la serie no lo admite). Varios abiertos del
   // mismo tipo sí valen (q1).
   const noVa = porQueNoSePide(escrito.categoria, serieTipos, p);
-  const porBoton = noVa ? null : pedidoEscrito(texto, escrito, !tipoSangreExpediente);
+  const porBoton = noVa ? null : pedidoEscrito(texto, soloSinSerie, !tipoSangreExpediente);
   function guardar() {
     if (porBoton) enviar(porBoton);
   }
@@ -2334,6 +2339,9 @@ export function AgregarPendiente({
             />
           ) : null}
           {piso.esJefe ? <RenglonPrioritario pedido={delJefe} deshabilitado={ocupado} /> : null}
+          {serie.activa ? null : (
+            <RenglonConFoto valor={escrito} alCambiar={setEscrito} deshabilitado={ocupado} />
+          )}
           <RenglonesSeRepite serie={serie} renglones={renglones} deshabilitado={ocupado} />
         </GrupoAjustes>
         <PieSeRepite serie={serie} />
@@ -2542,6 +2550,7 @@ function detallePendiente({
   hace,
   enProceso,
   serie = null,
+  conFoto = false,
 }: {
   /**
    * El tiempo de una solicitud (0401): «Falta pedir» o «Solicitud impresa · folio 000012 · R2 Tun
@@ -2562,6 +2571,8 @@ function detallePendiente({
   enProceso?: string | null;
   /** Vuelta de una serie (0599): «se repite · diario», y si pide foto. */
   serie?: MarcaDeSerie | null;
+  /** No queda hecho sin su foto (0599, 1395). */
+  conFoto?: boolean;
 }) {
   const partes = [
     prioritario ? <MarcaPrioritario key="pr" p={prioritario} breve /> : null,
@@ -2586,9 +2597,9 @@ function detallePendiente({
       >
         <Icono nombre="repetir" tamano={12} grosor={2.2} />
         {textoSeRepite(serie.frecuencia)}
-        {serie.exige_foto ? " · con foto" : ""}
       </span>
     ) : null,
+    conFoto ? <span key="f">Con foto</span> : null,
     <span key="h">{hace}</span>,
     enProceso ? (
       <span key="p" suppressHydrationWarning>

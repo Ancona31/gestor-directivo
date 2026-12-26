@@ -50,6 +50,7 @@ import {
   type ControlFotoPendiente,
   type ObjetivoFoto,
 } from "./FotoDePendiente";
+import { HojaPrimeroLaFoto } from "./FotoDelPendiente";
 import { HojaEstudioDeImagen } from "./HojaEstudioDeImagen";
 import { HojaEvidencia, type ObjetivoEvidencia } from "./HojaEvidencia";
 import { HojaPregunta, type PreguntaAbierta } from "./HojaPregunta";
@@ -82,7 +83,7 @@ import {
 } from "./CicloPendiente";
 import { ModalQuitar } from "./AnularPendiente";
 import { HojaLabEspecial } from "./HojaLabEspecial";
-import { marcaDeSerie } from "@/lib/dominio/pendientes-recurrentes";
+import { pideFoto } from "@/lib/dominio/pendientes-recurrentes";
 import {
   agregarResultadoAccion,
   cerrarPendienteAccion,
@@ -147,6 +148,8 @@ export interface ContextoPendiente {
   formato?: "servicios" | "referencia";
   /** Vuelta de una serie que pide foto (0599): no se marca hecha sin ella. */
   exigeFoto?: boolean;
+  /** Sus laboratorios ya se capturaron y solo le falta la foto que se pidió (1395). */
+  resultadoCapturado?: boolean;
   /**
    * «Laboratorio» con estudios marcados (0962): los que faltan se capturan como números (entran a
    * laboratorios); el estudio escrito aparte, con su resultado o foto.
@@ -622,6 +625,10 @@ export function ProveedorPiso({
   const [cierre, setCierre] = useState<PendienteDeHoja | null>(null);
   const [hiloAbierto, setHiloAbierto] = useState<HiloAbierto | null>(null);
   const [otro, setOtro] = useState<PendienteDeHoja | null>(null);
+  const [primeroFoto, setPrimeroFoto] = useState<{
+    hoja: PendienteDeHoja;
+    de: ContextoPendiente;
+  } | null>(null);
   const [especial, setEspecial] = useState<PendienteDeHoja | null>(null);
   const [asignar, setAsignar] = useState<{ p: PendienteDeHoja; de: ContextoPendiente } | null>(
     null,
@@ -692,6 +699,8 @@ export function ProveedorPiso({
         asignar?: boolean;
         conEvidencia?: boolean;
         yaLlego?: boolean;
+        /** Ya tiene la foto que pedía: sigue la captura. */
+        conSuFoto?: boolean;
       },
     ) => {
       // Lo que no diga quien llama (tiempo, asignación, ingreso) sale del censo a la vista.
@@ -817,6 +826,19 @@ export function ProveedorPiso({
             },
             () => quitar(pendienteId),
           );
+          return;
+        }
+        // «Con foto» (1395): en un laboratorio va primero la foto y luego sus números, que lo cierran.
+        // Con los números ya capturados, solo falta la foto: «¿Quedó hecho?».
+        const conNumeros =
+          cierreDe(de.tipo) === "laboratorios" ||
+          (de.tipo === "lab_especial" && Boolean(de.estudios?.faltan.length));
+        if (de.exigeFoto && de.resultadoCapturado && !de.estudios?.raro) {
+          setOtro(hojaDe(pendienteId, texto, de));
+          return;
+        }
+        if (de.exigeFoto && conNumeros && !opciones?.conSuFoto) {
+          setPrimeroFoto({ hoja: hojaDe(pendienteId, texto, de), de });
           return;
         }
         if (cierreDe(de.tipo) === "laboratorios") {
@@ -1442,6 +1464,15 @@ export function ProveedorPiso({
           }}
         />
       ) : null}
+      <HojaPrimeroLaFoto
+        abierta={primeroFoto?.hoja ?? null}
+        alCerrar={() => setPrimeroFoto(null)}
+        alSeguir={(h) => {
+          const de = primeroFoto?.de;
+          setPrimeroFoto(null);
+          if (de) resolver(h.pendienteId, h.texto, de, { comoResidente: true, conSuFoto: true });
+        }}
+      />
       <HojaDiferirAlta pregunta={diferir} alCerrar={() => setDiferir(null)} />
       <HojaEvidencia
         objetivo={evidenciaDe?.o ?? null}
@@ -1531,7 +1562,8 @@ export function contextoPendiente(
       ? { formato: x.datos.formato }
       : {}),
     ...(enFicha ? { enFicha: true } : {}),
-    ...(marcaDeSerie(x.datos)?.exige_foto ? { exigeFoto: true } : {}),
+    ...(pideFoto(x.datos) ? { exigeFoto: true } : {}),
+    ...(x.datos?.resultado_en ? { resultadoCapturado: true } : {}),
     ...((e) => (e ? { estudios: e } : {}))(estudiosDePendiente(x)),
     ...((c) => (c ? { destino: destinoDePendiente(x, p.estancia_id)!.href } : {}))(
       cirugiaPorCerrar(x),
