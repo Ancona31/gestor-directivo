@@ -248,6 +248,10 @@ test("en una ventana baja, la pantalla actual queda a la vista en la barra", asy
   await page.waitForTimeout(800);
   expect(await aLaVista()).toBe(true);
   await page.setViewportSize({ width: 1280, height: 800 });
+  // Un giro de verdad pinta el tamaño nuevo antes de volver.
+  await page.evaluate(
+    () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))),
+  );
   await page.setViewportSize({ width: 844, height: 390 });
   await expect.poll(aLaVista).toBe(true);
 });
