@@ -527,7 +527,7 @@ function Marca({
   // 36 px con ratón: la zona que recibe el clic llega a 44 sin mover ni agrandar nada.
   const zona =
     compacto &&
-    "relative after:absolute after:-inset-1 after:rounded-full after:content-[''] pointer-coarse:after:hidden";
+    "relative z-1 after:absolute after:-inset-1 after:rounded-full after:content-[''] pointer-coarse:after:hidden";
   const anillo = clases(
     "inline-flex items-center justify-center rounded-full transition-[background-color,border-color,transform] duration-(--duracion-rapida) ease-resorte",
     compacto ? "size-5" : grande ? "size-[30px]" : "size-[26px]",

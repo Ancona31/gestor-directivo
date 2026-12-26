@@ -5,6 +5,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useState,
   useSyncExternalStore,
   type ReactNode,
 } from "react";
@@ -28,6 +29,7 @@ import { useEnVivo, type EnVivo, type ModoEnVivo } from "./useEnVivo";
 const QUIETO: EnVivo = {
   sinConexion: false,
   deOtros: new Map(),
+  avisos: 0,
   versiones: VERSIONES_INICIALES,
   leidoCon: null,
   comparar: async () => "no-se-pudo",
@@ -121,7 +123,19 @@ export function useVersionEnVivo(estancia: string | null | undefined): number {
   return useMemo(() => versionDe(versiones, estancia), [versiones, estancia]);
 }
 
-/** Cambia (es otro objeto) cuando cambia algo de cualquier paciente: para lo que enseña a todos, como un PDF abierto. */
-export function useCambiosEnVivo(): object {
-  return useContext(Contexto).versiones;
+/** Lo que se espera a que dejen de llegar avisos antes de rehacer algo grande. */
+const RAFAGA_MS = 1_200;
+
+/**
+ * Cambia cuando algo del servicio cambió: para lo que está abierto y no se relee con la pantalla (que espera a que se
+ * cierre la hoja), como un PDF en su vista previa.
+ */
+export function useCambiosEnVivo(): number {
+  const { avisos } = useContext(Contexto);
+  const [asentados, setAsentados] = useState(avisos);
+  useEffect(() => {
+    const t = setTimeout(() => setAsentados(avisos), RAFAGA_MS);
+    return () => clearTimeout(t);
+  }, [avisos]);
+  return asentados;
 }

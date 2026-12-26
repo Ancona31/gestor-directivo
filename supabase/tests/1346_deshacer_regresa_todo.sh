@@ -162,6 +162,15 @@ dice "capturado: el historial dice su número" "$(historial "$P")" 'Hb 6.5'
 guarda "$ANA" "app.fn_deshacer_hecho('$P', '$(clave)')" >/dev/null
 es "deshecho: dice que se deshizo, sin el número" "$(historial "$P")" "p:$P se deshizo: Ana Ficticia"
 es "y ya no cuenta en hechos de hoy, novedades ni últimos" "$(hechos_hoy) $(novedades) $(ultimos)" "$ANTES"
+# La entrega de guardia en pantalla y lo que se imprime leen esto (un grave sale siempre en la entrega).
+entrega() { guarda "$ANA" "(select string_agg(p::text, '') from jsonb_array_elements(app.entrega_de_guardia() -> 'secciones') s, jsonb_array_elements(s -> 'pacientes') p where p ->> 'estancia_id' = '$E')"; }
+impreso() { guarda "$ANA" "(select f.fila::text from app.censo_filas(array['$E'::uuid]) f) || (select jsonb_agg(x)::text from jsonb_array_elements(app.pendientes_del_servicio() -> 'pedidos') x where x ->> 'estancia_id' = '$E' and x ->> 'decision' is distinct from 'anulado')"; }
+q -c "begin; set local session_replication_role = replica; update public.estancias set grave = true, grave_desde = now(), grave_motivo = 'De prueba' where id = '$E'; commit" >/dev/null
+labs '["hb"]'
+captura "$ANA" '{"hb": 6.7}' "$P"
+dice "la entrega y el impreso dicen la Hb" "$(entrega | grep -o '6\.7' | head -1) $(impreso | grep -o '6\.7' | head -1)" '^6.7 6.7$'
+guarda "$ANA" "$(sin_captura "$B")" >/dev/null
+es "deshecha, ya no" "$(entrega | grep -c '6\.7' || true) $(impreso | grep -c '6\.7' || true)" "0 0"
 nuevo
 ANTES="$(hechos_hoy) $(novedades) $(ultimos)"
 guarda "$ANA" "app.fn_resolver_pendiente('$P', 'Llegó la hija')" >/dev/null

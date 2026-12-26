@@ -111,6 +111,12 @@ Igual para el residente, el jefe y el médico de base.
 - **Es el mismo pendiente:** la fila nueva conserva quién lo pidió, cuándo, si es del jefe, su guardia, la foto que exige, a quién está asignado, su prioridad y su solicitud. Quién deshizo y cuándo queda en su historial («Se deshizo»). Vale también al deshacer una valoración o un egreso.
 - **Dos personas a la vez:** queda una vez; a la segunda se le dice quién y cuándo. «Deshacer» nunca reabre lo que otra persona volvió a completar, no esconde la nota que otra persona ya le puso y conserva a quién estaba asignado. **Una captura no se deshace si otra persona ya terminó algo con esos números** (capturó los que faltaban, puso la foto o atendió «Corregir Hb»): se dice quién.
 
+- **Regresa también lo que cerrar cambió solo:** lo que lo detenía para programar (salvo que alguien lo haya quitado a mano o puesto otro igual después), el permiso de programar sin protocolo completo, lo que esperaba una valoración y, tras un egreso, el «Voy yo» y el «No se pudo». «Desde cuándo está listo» no cuenta el ir y venir. Vale por el pendiente, la captura, la foto, la valoración y el egreso.
+- **Lo deshecho ya no se dice como hecho en ningún lado:** ni en completados, «N hechos», «Lo último», novedades, el avance del riel, el registro de la ficha, sus fotos ni «Iniciar protocolo», ni en lo que se imprime. En el historial del pase queda **«Se hizo y se deshizo»**, con quién y cuándo, sin su nota, su número ni «Deshacer».
+- **«Corregir Hb…» nació de un número:** si ese número se deshace, se cierra como **anulado** y dice por qué («Se deshizo la captura: ese número ya no vale»), a la vista de quien lo tenía asignado; también si era prioritario o alguien dijo «Voy yo». Si alguien ya lo atendió o le puso algo (foto, solicitud, por qué no se pudo, que por eso no se programe), **los números se quedan** y se dice quién: se corrigen en Laboratorios. Los avisos con ese número se retiran.
+- **El aviso siempre dice de qué paciente es**, en su propio renglón y completo, también con letra grande; el texto del pendiente es el que cede. Con dos botones van abajo.
+- **Un PDF abierto (censo o pendientes) se vuelve a generar** si alguien completa, deshace o captura algo.
+
 **Decisiones de Ángel, 26-dic-2026:**
 
 1. **Asignar es del jefe y del médico de base**, como antes. Al residente no se le enseña «Asignar».
