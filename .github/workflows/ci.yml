@@ -14,25 +14,20 @@ permissions:
   contents: read
 
 jobs:
-  # Un PR que solo cambia textos (.md) no necesita las pruebas de la app: corre nada más «guardas».
-  # Con cualquier otro archivo, y en todo push, corre completo. Si este paso falla, el PR sale en rojo.
+  # Un PR que solo cambia textos (.md) corre nada más «guardas»; si solo toca docs/, .claude/ o
+  # scripts/rendimiento/, también «verificar». Con cualquier otro archivo, en todo push o si no se
+  # puede saber qué cambió, corre completo. Las reglas viven en scripts/clasificar-cambios.mjs.
   cambios:
     runs-on: ubuntu-latest
     outputs:
       solo_texto: ${{ steps.ver.outputs.solo_texto }}
+      ligero: ${{ steps.ver.outputs.ligero }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 2 # en un PR, HEAD es la unión con la rama destino y HEAD^1 es la rama destino
       - id: ver
-        run: |
-          solo_texto=false
-          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            archivos=$(git -c core.quotePath=false diff --name-only --no-renames HEAD^1 HEAD)
-            echo "$archivos"
-            if [ -n "$archivos" ] && ! grep -qv '\.md$' <<<"$archivos"; then solo_texto=true; fi
-          fi
-          echo "solo_texto=$solo_texto" | tee -a "$GITHUB_OUTPUT"
+        run: node scripts/clasificar-cambios.mjs || echo "::warning::No se pudo clasificar; corre todo."
 
   verificar:
     needs: cambios
@@ -56,7 +51,7 @@ jobs:
       - run: npm run build
 
   # Barreras del repo: secretos, frontera PHEDS/IMSS, aislamiento por unidad, capas, propiedad de
-  # migraciones y formato.
+  # migraciones, formato y los ganchos de .claude/ (siempre: tardan segundos y así ningún cambio se escapa).
   guardas:
     runs-on: ubuntu-latest
     steps:
@@ -78,6 +73,10 @@ jobs:
         run: npm run verificar:capas
       - name: Guardados (ninguno nuevo que pise lo que otra persona puso)
         run: npm run verificar:guardados
+      - name: Ganchos de .claude (límite de sesión y candado del Project Manager)
+        run: |
+          node .claude/hooks/probar-limite.mjs
+          node .claude/hooks/probar-candado.mjs
       - name: Propiedad de migraciones
         run: npm run verificar:migraciones
         env:
@@ -98,7 +97,7 @@ jobs:
   # cada máquina corre una cuarta parte. Cada una levanta su Supabase local y compila la app.
   e2e:
     needs: cambios
-    if: needs.cambios.outputs.solo_texto != 'true'
+    if: needs.cambios.outputs.ligero != 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -148,7 +147,7 @@ jobs:
   # el primer arranque.
   supabase:
     needs: cambios
-    if: needs.cambios.outputs.solo_texto != 'true'
+    if: needs.cambios.outputs.ligero != 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -188,7 +187,7 @@ jobs:
 
   base-de-datos:
     needs: cambios
-    if: needs.cambios.outputs.solo_texto != 'true'
+    if: needs.cambios.outputs.ligero != 'true'
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -248,7 +247,7 @@ jobs:
   base-de-datos-horas:
     name: base-de-datos-horas (${{ matrix.nombre }})
     needs: cambios
-    if: needs.cambios.outputs.solo_texto != 'true'
+    if: needs.cambios.outputs.ligero != 'true'
     runs-on: ubuntu-latest
     # La suite de base con reloj simulado, cada hora en su máquina: las tres juntas en una sola tardaban
     # de 14 a 30 min según la máquina que tocara, y se cancelaban al límite.

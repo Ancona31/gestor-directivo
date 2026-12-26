@@ -180,14 +180,19 @@ Variables `PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD` (por defecto `localhost:543
 
 ## CI (GitHub Actions)
 
-`.github/workflows/ci.yml`, en cada PR y en push a `main`, `develop` y `foundation`:
+`.github/workflows/ci.yml`, en cada PR y en push a `main` y `develop`:
 
+- **cambios**: decide qué corre (`scripts/clasificar-cambios.mjs`). Solo `.md`: nada más «guardas».
+  Solo `.md`, `docs/`, `.claude/` y `scripts/rendimiento/`: «guardas» y «verificar». Lo demás, los
+  push y cualquier duda: todo.
+- **guardas**: secretos, frontera, aislamiento, capas, guardados, ganchos de `.claude/`, migraciones
+  (contra la rama destino del PR) y formato de los archivos cambiados (solo en PR).
 - **verificar**: lint, tipos, pruebas, build.
-- **guardas**: secretos, frontera, migraciones (contra la rama destino del PR) y formato de los
-  archivos cambiados (solo en PR).
-- **e2e**: instala Chromium, levanta Supabase local, corre las pruebas SQL contra él, comprueba
-  `src/tipos/bd.ts`, compila y corre Playwright; sube el reporte si falla.
-- **base-de-datos**: Postgres 16 de servicio y `scripts/bd-local.sh todo`.
+- **e2e**: Playwright contra un Supabase local, repartido en 4 máquinas.
+- **supabase**: pruebas SQL contra el Supabase local, `src/tipos/bd.ts` al día y primer arranque.
+- **base-de-datos**: Postgres 16 de servicio, `scripts/bd-local.sh todo`, la demo, vaciar y el worker.
+- **base-de-datos-horas**: la misma suite con el reloj en tres horas, y la demo en cinco; una máquina
+  por hora y otra para la demo (`scripts/bd-reloj.sh`).
 
 `.github/workflows/migraciones-staging.yml`: en push a `develop` que cambie
 `supabase/migrations/**`, enlaza el proyecto de staging con la CLI de Supabase y corre
