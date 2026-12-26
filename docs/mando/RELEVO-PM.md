@@ -13,10 +13,10 @@ Lo que solo estaba en la conversación. El estado de cada pedido está en `TABLE
 | 263 Piso, junta el 240, 241, 242 y 248 | 1312 a 1315 | Solo pruebas (08bd8e15). Ya revisado; archivos vistos. Si falla `imagenes-del-operado.spec.ts:141`, Piso repite esa parte una vez |
 | 249 Base, ajuste corto | 1317 | Solo pruebas (8c416468). Ya revisado. Ver sus archivos. Nada del detalle en GitHub |
 | 238 Material | 1318 | Solo pruebas (4466d0a0). Ya revisado; ver sus archivos. Tres casos raros van en su siguiente PR |
-| 244 Quirófano, enlace del día | 1319 | Rendimiento comprueba el último commit: nombres tapados a los 2 min sin red y tres detalles. Pruebas |
 | 251 Acceso, fase 1 | 1320 a 1333 | Pruebas (7342d7f). Ya revisado; archivos vistos |
-| 262 Acceso, cierre de la fase 1 | 1334 a 1336 | Acceso corrige lo de la versión anterior y Base comprueba solo eso. Acceso trae `develop` y corre sus pruebas al unirse el 251 |
-| 257 Quirófano, fase 1 (1 de 5) | Por dar, desde 1337 | Esperar su REPORTE y asignar revisor. Se le pidió pasar ahí dos pruebas inestables corregidas |
+| 244 Quirófano, enlace del día | 1334 | Privacidad ya revisada. Falta bajar de 2.4 a 1 s en 4G lento; Rendimiento lo mide. Pruebas |
+| 262 Acceso, cierre de la fase 1 | 1335 a 1337 | Acceso corrige lo de la versión anterior y Base comprueba solo eso. Acceso trae `develop` y corre sus pruebas al unirse el 251 |
+| 257 Quirófano, fase 1 (1 de 5) | Por dar, desde 1338 | Esperar su REPORTE y asignar revisor. Se le pidió pasar ahí dos pruebas inestables corregidas |
 | 258, 259, 260 y 261 Base | Por dar | Un solo REPORTE de Base con el orden; luego, asignar revisor. 258: «Dejar…» de la tarjeta; 259: zona del hospital; 260: candados; 261: limpieza de la pestaña |
 
    Sin orden: 264 (acorta la cola, incluye el 252; ya revisado, archivos vistos: unir en verde, 7e99549a, y avisar a Base y a Rendimiento; Base cierra el 252); 247 (Configuración en vivo: Quirófano corrige y Material comprueba).

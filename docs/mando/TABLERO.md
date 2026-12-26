@@ -72,7 +72,7 @@ Cada módulo tiene una sola sesión hasta terminar la aplicación: al llenarse g
 | 2026-12-26-28 · Comprobar el PR 249 de Base, solo por mensaje | Rendimiento | 26-dic-2026 | Terminado: pasa, con detalles menores que corrige Base | — |
 | 2026-12-26-25 · Ajuste corto de Base antes de la fase 2. El detalle se pide por mensaje a Base | Base | 26-dic-2026 | Construido, PR 249: pasó la revisión (28) y el último commit (8c416468) también. Se une después del 263 de Piso y antes del 238. Para la fase 17: confirmar que no haya dispositivos con acceso solo de quirófano; Base tiene cómo | Rendimiento |
 | 2026-12-26-15 · Que cada sesión guarde su relevo antes de llenarse, se resuma y siga en la misma sesión (`.claude/`) | Rendimiento | 26-dic-2026 | Terminado, revisado por Acceso (29) y unido (PR 246). A las seis se les pidió guardar su relevo y traer `develop`. No llevar ese `settings.json` a `mando`. Falta un ajuste menor, de Rendimiento, sin prisa | — |
-| 2026-12-26-24 · Revisar el enlace público del día, PR 244 | Rendimiento | 26-dic-2026 | Segunda vuelta: los tres ajustes pasan. Falta que, sin red, los nombres se tapen a los 2 minutos, y detalles menores. Quirófano corrige y Rendimiento comprueba solo eso | Quirófano |
+| 2026-12-26-24 · Revisar el enlace público del día, PR 244 | Rendimiento | 26-dic-2026 | Tercera vuelta: la privacidad pasa completa. En 4G lento tarda 2.4 s en enseñar nombres y la meta es 1 s: Quirófano lo corrige y Rendimiento lo mide | Quirófano |
 | Una sola sesión de Piso: archivar la nueva, ya con el sí de Ángel | PM | 26-dic-2026 | Terminado: archivada | — |
 | 2026-12-26-5 · (PR 237) En celular, el botón «Autorizar» de la mesa cuenta uno de más; su prueba detiene los PR 231 a 235 | Quirófano | 25-dic-2026 | Terminado y unido. Avisado a todos para poner al día sus PR | — |
 | Archivar las cinco sesiones anteriores, con el sí de Ángel | PM | 25-dic-2026 | Terminado: las cinco archivadas. No borrar la rama `qx-maqueta-ingreso`: tiene la maqueta y la propuesta del ingreso tras la cirugía, que no están en `develop` | — |
@@ -121,8 +121,8 @@ La última en `develop` es la 1311.
 | 1312 | 1315 | Piso | Un solo PR con el 240, 241, 242 y 248 |
 | 1317 | 1317 | Base | PR 249 |
 | 1318 | 1318 | Material | PR 238 |
-| 1319 | 1319 | Quirófano | PR 244 |
 | 1320 | 1333 | Acceso | PR 251 |
-| 1334 | 1336 | Acceso | PR 262 |
+| 1334 | 1334 | Quirófano | PR 244 |
+| 1335 | 1337 | Acceso | PR 262 |
 
-El 1316 no se usa. Del 1337 en adelante está libre: el número se da al ir a unir, en el orden en que cada PR quede listo.
+El 1316 y el 1319 no se usan. Del 1338 en adelante está libre: el número se da al ir a unir, en el orden en que cada PR quede listo.
