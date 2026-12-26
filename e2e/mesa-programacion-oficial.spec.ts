@@ -3,6 +3,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { colisiones } from "./apoyo/colisiones";
 import { textoDePdf } from "./apoyo/impresion";
+import { conRelojDeLaOficial } from "./apoyo/reloj-oficial";
 import {
   clienteDePruebas,
   haySupabase,
@@ -29,13 +30,7 @@ test.skip(!haySupabase, motivoSinSupabase);
 test.setTimeout(240_000);
 const CAPTURAS = process.env.CAPTURAS_OFICIAL;
 
-test.beforeAll(() => {
-  psql(`create schema if not exists pruebas;
-        create table if not exists pruebas.reloj (unidad uuid primary key, ahora timestamptz not null);
-        create or replace function app.oficial_ahora(p_unidad uuid) returns timestamptz
-        language sql stable security definer set search_path = pg_catalog, pg_temp as
-        'select coalesce((select r.ahora from pruebas.reloj r where r.unidad = p_unidad), now())'`);
-});
+test.beforeAll(() => conRelojDeLaOficial());
 test.beforeEach(async ({ context }) => {
   await context.setExtraHTTPHeaders({ "x-forwarded-for": ipDePrueba() });
 });
