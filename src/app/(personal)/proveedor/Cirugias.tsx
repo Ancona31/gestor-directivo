@@ -11,11 +11,13 @@ import {
   leFaltaContestar,
   loQueVe,
   lunesDe,
+  marcasConLoSuyo,
   marcasDe,
   mayuscula,
   rangoDeSemana,
   sumarDias,
   type DiaDelProveedor,
+  type LoQueNoChoco,
   type Marcas,
   type SolicitudDelProveedor,
 } from "@/lib/material/proveedor";
@@ -30,10 +32,21 @@ interface Borrador {
   abierto: string;
   marcas: Marcas;
 }
+/** Tras «Dejar lo de ahora»: lo suyo que no chocó, encima de lo que se vuelva a leer. */
+interface Rescatado {
+  suyo: LoQueNoChoco;
+}
+/** Lo que está marcando, si todavía vale para lo que se ve. */
+const marcasVigentes = (
+  s: SolicitudDelProveedor,
+  b: Borrador | Rescatado | undefined,
+): Marcas | null =>
+  !b ? null : "suyo" in b ? marcasConLoSuyo(s, b.suyo) : b.firma === firmaDe(s) ? b.marcas : null;
 
 export type Confirmar = (r: RespuestaDelProveedor) => Promise<ResultadoRespuesta>;
 
 const ESCRITORIO = "(min-width: 900px)";
+const SIGUE_LO_SUYO = "Lo demás que cambiaste sigue aquí: falta guardarlo.";
 const CAMBIO = "El pedido cambió. Ya está al día: revísalo y confirma.";
 
 /**
@@ -55,7 +68,7 @@ export function Cirugias({
   const pedida = useSearchParams().get("solicitud");
   const [vista, setVista] = useState<"dia" | "semana">("semana");
   const [enDia, setEnDia] = useState(dia.hoy);
-  const [borradores, setBorradores] = useState<Record<string, Borrador>>({});
+  const [borradores, setBorradores] = useState<Record<string, Borrador | Rescatado>>({});
   const [mensaje, setMensaje] = useState<(Mensaje & { id: string }) | null>(null);
 
   const f = enDia < dia.hoy ? dia.hoy : enDia > dia.tope ? dia.tope : enDia;
@@ -69,25 +82,28 @@ export function Cirugias({
 
   // Lo que estaba marcando deja de valer si el pedido, el día o su respuesta cambiaron.
   const guardado = abierta ? borradores[abierta.id] : undefined;
-  const vigente = abierta && guardado?.firma === firmaDe(abierta) ? guardado.marcas : null;
+  const vigente = abierta && marcasVigentes(abierta, guardado);
   const marcas = abierta ? (vigente ?? marcasDe(abierta)) : null;
   // Mientras marca, lo visto no cambia aunque la página se vuelva a leer.
   const enfrente = abierta
-    ? vigente && guardado
+    ? vigente && guardado && "abierto" in guardado
       ? guardado.abierto
       : JSON.stringify([abierta.id, abierta.fecha, loQueVe(abierta)])
     : "";
   const suMensaje =
     mensaje && mensaje.id === abierta?.id
-      ? mensaje
+      ? // Se dejó lo de otra persona: si queda algo suyo, falta guardarlo.
+        vigente && guardado && "suyo" in guardado && cambioAlgo(abierta, vigente)
+        ? { ...mensaje, texto: `${mensaje.texto} ${SIGUE_LO_SUYO}` }
+        : mensaje
       : guardado && !vigente
         ? { tono: "aviso" as const, texto: CAMBIO }
         : null;
   useOcupacion(
     "captura",
     solicitudes.some((s) => {
-      const b = borradores[s.id];
-      return b?.firma === firmaDe(s) && cambioAlgo(s, b.marcas);
+      const m = marcasVigentes(s, borradores[s.id]);
+      return m !== null && cambioAlgo(s, m);
     }),
   );
 
@@ -225,8 +241,8 @@ export function Cirugias({
           }}
           alRegresar={regresar}
           confirmar={confirmar}
-          alDejar={() => {
-            olvidar(abierta.id);
+          alDejar={(suyo) => {
+            setBorradores((b) => ({ ...b, [abierta.id]: { suyo } }));
             setMensaje({
               id: abierta.id,
               tono: "aviso",

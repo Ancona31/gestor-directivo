@@ -8,6 +8,8 @@
 #   b) el residente está cambiando y el jefe da fecha: espera y se programa con el material nuevo.
 #   c) los dos a la vez, varias rondas: sin interbloqueo, y nunca queda un cambio del residente posterior
 #      a la fecha. La vecina pide lo suyo al mismo tiempo sin estorbo.
+#   d) uno cierra la nota y otro cambia el pedido, desde el paciente o desde la cirugía (1318): el segundo
+#      espera y oye qué pasó con un mensaje suyo, nunca un interbloqueo; el cierre siempre queda.
 set -euo pipefail
 
 BD="${BD_LOCAL:-gestor_local}"
@@ -148,6 +150,67 @@ for i in 1 2 3 4; do
   grep -q '^P:\|Ya tiene fecha quirúrgica' "$TMP/c${i}p.out" || { malas=1; cat "$TMP/c${i}p.out"; }
 done
 [[ "$malas" == 0 ]] && bien "cada ronda, uno después del otro; la vecina, lo suyo" || falla "rondas"
+echo "d) uno cierra la nota y otro cambia el pedido"
+operar() { # estancia → su cirugía de urgencia, con el pedido que ya tenía
+  q <<SQL
+with c as (insert into public.cirugias (unidad_id, servicio_id, paciente_id, estancia_id, origen, estado, solicitada_en, diagnostico_texto,
+                                        procedimiento_planeado_texto, requiere_material, cirujano_id)
+           select unidad_id, servicio_id, paciente_id, id, 'urgencia', 'programada', now() - interval '3 hours', 'Fractura', 'Osteosíntesis', true, '$JEFE'
+             from public.estancias where id = '$1' returning id)
+select id from c;
+SQL
+}
+cerrar() { # cirugía
+  echo "select 'C:' || (app.fn_cerrar_cirugia('$1', jsonb_build_object('fue_la_planeada', true, 'complicaciones', false, 'sangrado_ml', 50,
+    'entrada', now() - interval '2 hours', 'salida', now() - interval '1 hour', 'mayor', true, 'herida', 'limpia', 'sale', 'en_evolucion',
+    'razon', 'se_agravo'), 'mano', gen_random_uuid()) ->> 'estado');"
+}
+cambiar() { # paciente|cirugia estancia cirugía clave versión
+  local de="null, '$2'"; [[ "$1" == cirugia ]] && de="'$3', null"
+  echo "select 'P:' || (app.fn_pedir_material($de, '[{\"renglones\":[{\"tipo\":\"pieza\",\"clave\":\"$4\"}]}]', null, $5) ->> 'estado');"
+}
+nss=9000000200
+for desde in paciente cirugia; do
+  for primero in cierra cambia a_la_vez cruzados; do
+    nss=$((nss + 1))
+    E="$(ingresar "$EQUIPO" "$nss")"
+    { como "$EQUIPO"; pedir "$E" "$A"; } | q >/dev/null
+    X="$(operar "$E")"
+    q -c "update public.solicitudes_material set cirugia_id = '$X' where estancia_id = '$E'"
+    v="$(q -c "select version from public.solicitudes_material where estancia_id = '$E' and anulada_en is null")"
+    d="$TMP/d-$desde-$primero"
+    case "$primero" in
+      cierra)
+        { como "$EQUIPO"; echo "begin;"; cerrar "$X"; echo "select pg_sleep(1.2); commit;"; } | q_tolerante > "$d-c.out" &
+        sleep 0.5
+        { como "$CUENTA"; cambiar "$desde" "$E" "$X" "$B" "$v"; } | q_tolerante > "$d-p.out" ;;
+      cambia)
+        { como "$CUENTA"; echo "begin;"; cambiar "$desde" "$E" "$X" "$B" "$v"; echo "select pg_sleep(1.2); commit;"; } | q_tolerante > "$d-p.out" &
+        sleep 0.5
+        { como "$EQUIPO"; cerrar "$X"; } | q_tolerante > "$d-c.out" ;;
+      cruzados) # el cambio ya espera al paciente cuando el cierre toma la cirugía: cada uno tendría lo que pide el otro
+        q -c "begin" -c "select 1 from public.estancias where id = '$E' for update" -c "select pg_sleep(1.4)" -c "commit" >/dev/null &
+        sleep 0.4
+        { como "$CUENTA"; cambiar "$desde" "$E" "$X" "$B" "$v"; } | q_tolerante > "$d-p.out" &
+        sleep 0.4
+        { como "$EQUIPO"; cerrar "$X"; } | q_tolerante > "$d-c.out" ;;
+      *)
+        q -c "select pg_advisory_lock($BARRERA)" -c "select pg_sleep(0.6)" >/dev/null &
+        sleep 0.2
+        { como "$CUENTA"; esperar_barrera; cambiar "$desde" "$E" "$X" "$B" "$v"; } | q_tolerante > "$d-p.out" &
+        { como "$EQUIPO"; esperar_barrera; cerrar "$X"; } | q_tolerante > "$d-c.out" & ;;
+    esac
+    wait
+    if grep -q '^P:' "$d-p.out"; then debe="$B"; else debe="$A"; fi
+    if grep -q '^C:realizada' "$d-c.out" && [[ "$(clave_de "$E")" == "$debe" ]] \
+       && grep -q '^P:\|P0001: Esta cirugía ya no admite cambios de material' "$d-p.out"; then
+      bien "desde $desde, $primero: $(grep -o '^P:.*\|Esta cirugía ya no.*' "$d-p.out" | head -1)"
+    else
+      falla "desde $desde, $primero"; cat "$d"-*.out
+    fi
+  done
+done
+
 cat "$TMP"/*.out | grep -qi 'deadlock' && falla "interbloqueo" || bien "sin interbloqueo"
 
 exit "$fallas"

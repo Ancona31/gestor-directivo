@@ -4,7 +4,7 @@ import { useId, useRef, useState, useTransition } from "react";
 import { Boton, Icono, useVisto } from "@/componentes/ui";
 import { RUTA_PROVEEDOR } from "@/lib/acceso/proveedor";
 import type { RespuestaDelProveedor, ResultadoRespuesta } from "@/lib/datos/material/proveedor";
-import type { Choque } from "@/lib/dominio/guardado";
+import type { Choque, Visto } from "@/lib/dominio/guardado";
 import {
   alternarRenglon,
   alternarTodo,
@@ -14,6 +14,7 @@ import {
   diaLargo,
   horario,
   leFaltaContestar,
+  loQueNoChoco,
   loQueQueda,
   loQueVe,
   marcarNinguna,
@@ -25,6 +26,8 @@ import {
   tieneTodo,
   type ChoqueDeRespuesta as ChoqueEscrito,
   type DiaDelProveedor,
+  type LoQueNoChoco,
+  type LoQueVio,
   type Marcas,
   type OpcionDelProveedor,
   type RenglonDelProveedor,
@@ -51,6 +54,7 @@ const SIN_RED = (): ResultadoRespuesta => ({
 type Envio = Omit<RespuestaDelProveedor, "visto" | "clave">;
 interface Choco {
   envio: Envio;
+  visto: Visto<LoQueVio>;
   choque: Choque;
   escrito: ChoqueEscrito;
   abierto: boolean;
@@ -79,8 +83,8 @@ export function DetalleCirugia({
   alRegresar: () => void;
   confirmar: Confirmar;
   alContestar: (r: ResultadoRespuesta) => void;
-  /** Otra persona de su empresa contestó antes y se queda lo de ella. */
-  alDejar: () => void;
+  /** Otra persona de su empresa contestó antes y se queda lo de ella; `suyo`: lo que no chocó. */
+  alDejar: (suyo: LoQueNoChoco) => void;
 }) {
   const idTitulo = useId();
   const [ocupado, iniciar] = useTransition();
@@ -108,7 +112,7 @@ export function DetalleCirugia({
       iniciar(() => {
         if (choque) {
           const escrito = choqueDeRespuesta(s, envio, loVisto, choque);
-          setSuyo({ envio, choque, escrito, abierto: true });
+          setSuyo({ envio, visto: loVisto, choque, escrito, abierto: true });
           return;
         }
         cerrarChoque();
@@ -251,7 +255,7 @@ export function DetalleCirugia({
           alCerrar={() => {
             if (ocupado) return;
             cerrarChoque();
-            alDejar();
+            alDejar(loQueNoChoco(s, suyo.envio, suyo.visto, suyo.choque));
           }}
         />
       ) : null}
