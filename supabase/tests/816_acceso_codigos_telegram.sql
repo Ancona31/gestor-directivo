@@ -469,7 +469,7 @@ begin
   assert (select count(*) from public.envios_codigo) = 0, 'otro servicio del mismo hospital';
   assert pg_temp.error_de('select * from app.envios_de_la_colegiada()') = '42501';
 end $$;
--- Anotar un envío busca dentro del servicio de la sesión y contesta igual exista o no el id (1387).
+-- Anotar un envío busca dentro del servicio de la sesión y contesta igual exista o no el id (1391).
 create function pg_temp.dice(consulta text) returns text language plpgsql as $$
 begin
   execute consulta;

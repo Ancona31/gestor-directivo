@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# 1388 con dos conexiones: una guarda un paciente (o una cirugía) mientras la otra corrige la hora del hospital.
+# 1392 con dos conexiones: una guarda un paciente (o una cirugía) mientras la otra corrige la hora del hospital.
 #   1. El paciente va primero, sin confirmar: el cambio lo espera y, al confirmarse, se rechaza.
 #   2. Si ese paciente se deshace, el cambio que esperaba sí pasa.
 #   3. El cambio va primero: el paciente lo espera y entra ya con la hora nueva.
 #   4. Con una foto fija de la base (repeatable read) no se vería al paciente: el cambio se rechaza.
 #   5. En la vecina se guarda sin esperar; y dos pacientes del mismo hospital no se esperan entre sí.
-# Uso: BD_LOCAL=<base> supabase/tests/1388_zona_fija_a_la_vez.sh   (la base ya con migraciones). Todo inventado; al final se borra.
+# Uso: BD_LOCAL=<base> supabase/tests/1392_zona_fija_a_la_vez.sh   (la base ya con migraciones). Todo inventado; al final se borra.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 export PGHOST="${PGHOST:-localhost}" PGPORT="${PGPORT:-5432}"
@@ -42,7 +42,7 @@ trap limpiar EXIT
 q <<SQL
 insert into public.unidades (id, nombre, zona_horaria) values
   ('$A', 'Hospital A de prueba', 'America/Mexico_City'), ('$B', 'Hospital B de prueba', 'America/Mexico_City');
-insert into public.servicios (id, unidad_id, clave, nombre) values ('$SA', '$A', 'prueba-1388', 'Servicio A'), ('$SB', '$B', 'prueba-1388', 'Servicio B');
+insert into public.servicios (id, unidad_id, clave, nombre) values ('$SA', '$A', 'prueba-1392', 'Servicio A'), ('$SB', '$B', 'prueba-1392', 'Servicio B');
 insert into public.servicios_hospital (id, unidad_id, servicio_id, nombre, abreviatura, color, opera) values ('$HOSPITAL_A', '$A', '$SA', 'Otro servicio', 'Ot', 1, true);
 SQL
 
