@@ -5,6 +5,7 @@ La más nueva arriba. Solo escribe el PM. Si una cambia, no se borra: se marca �
 | Fecha | Decisión | A qué afecta |
 |---|---|---|
 | 26-dic-2026 | «como la fecha de los labs y la vpo y vpa es obligatoria quiero que al llenarla se palomee dicho estudio»: en el protocolo, al solicitar cirugía | Quirófano |
+| 26-dic-2026 | «Jefe y suplente también»: actualizan los estudios de la solicitud de otro médico, con nombre y hora de quien lo hizo | Quirófano |
 | 26-dic-2026 | «actualizar el estudio ahi mismo esta correcto»: aprobado en «Mis solicitudes» (https://claude.ai/artifact/LhkPqrVbnYgKTjYh3XbFyt). «si en solicitudes (jefatura) ya tiene un modo tabla con filtrado mas limpio porque aca sigue asi, hay que adaptar mis solicitudies para que se puedan ver similar. en movil esta correcto ver la vista compacta»: en computadora, la misma tabla y filtros de Jefatura, con otra maqueta | Quirófano |
 | 26-dic-2026 | «Abrir hoja de fotos»: al completar un estudio de imagen, también con el círculo, se abre la hoja para tomar o elegir la foto, con «Ya está, sin foto» y «No aplica»; lo demás sigue de un toque. Cambia en eso la «Opción A con círculo». El PM incluye electrocardiograma y ecocardiograma, como se le recomendó | Piso |
 | 26-dic-2026 | «Aprobar zoom y lector»: el mismo zoom en todas las fotos y en los PDF, con botones a la vista; al comparar, las dos fotos se mueven juntas (https://claude.ai/artifact/EtBmf8VLimWBunTnyP5wEh) | Piso, Acceso y Quirófano |
