@@ -3,6 +3,8 @@
 import { refresh } from "next/cache";
 import { NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 import type {
+  CampoPersona,
+  CampoVisto,
   DiasVistos,
   GuardiaVista,
   Proteccion,
@@ -15,7 +17,6 @@ import * as casos from "@/lib/datos/jefatura/operaciones";
 import type {
   ArranqueVisto,
   CambioConfig,
-  CampoPersona,
   ConLoVisto,
   DatosAltaBase,
   DatosAltaResidente,
@@ -37,8 +38,8 @@ import { crearEnlaceDePersona, urlDelEnlace } from "@/lib/servidor/enlaces";
  * enlaces (`@/lib/servidor/enlaces` lee las cabeceras de la petición).
  */
 
+export type { CampoPersona } from "@/lib/dominio/guardado-personas";
 export type {
-  CampoPersona,
   DatosAltaBase,
   DatosAltaResidente,
   DatosAusencia,
@@ -85,26 +86,31 @@ export async function altaResidente(
   return entregar(await casos.altaResidente(s, d, clave));
 }
 
-export async function editarPersona(
+// `guardarDatoDePersona` y `darDeBajaOReactivar` no se llaman como su caso de uso a propósito: Next saca
+// el id de una acción de su nombre. Cuando cambian los argumentos cambia también el nombre, y así una
+// pestaña con la versión anterior recibe el aviso de versión nueva.
+
+export async function guardarDatoDePersona(
   id: string,
-  version: number,
   campo: CampoPersona,
   valor: string | null,
-): Promise<Resultado<{ anterior: string | null; version: number }>> {
+  lo: ConLoVisto<CampoVisto>,
+): Promise<ResultadoConChoque<{ igual: boolean; valor: string | null }>> {
   const s = await jefe();
   if ("ok" in s) return s;
-  return entregar(await casos.editarPersona(s, id, version, campo, valor));
+  return entregar(await casos.editarPersona(s, id, campo, valor, lo));
 }
 
-export async function cambiarActivo(
+export async function darDeBajaOReactivar(
   id: string,
-  version: number,
   activo: boolean,
+  clave: string,
   lugarPrevio: number | null = null,
-): Promise<Resultado<{ version: number; lugarPrevio: number | null }>> {
+  deshace?: number,
+): Promise<Resultado<{ igual: boolean; lugarPrevio: number | null; cambio: number }>> {
   const s = await jefe();
   if ("ok" in s) return s;
-  return entregar(await casos.cambiarActivo(s, id, version, activo, lugarPrevio));
+  return entregar(await casos.cambiarActivo(s, id, activo, clave, lugarPrevio, deshace));
 }
 
 export async function cerrarDispositivosDe(personaId: string): Promise<Resultado<number>> {
