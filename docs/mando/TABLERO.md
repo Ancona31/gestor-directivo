@@ -53,6 +53,7 @@ Cada módulo tiene una sola sesión hasta terminar la aplicación: al llenarse g
 | Control para que las sesiones no se llenen (PR 239). Al unirlo, cada sesión lo recibe con su siguiente pedido | Rendimiento anterior, por encargo directo de Ángel | 26-dic-2026 | Terminado y unido | — |
 | 2026-12-26-14 · Comprobar lo corregido de los PR 240 y 242 | Rendimiento | 26-dic-2026 | Terminado: los dos pasan | — |
 | 2026-12-26-16 · Entrega de guardia: reproducir si una cirugía sale dos veces y, si pasa, corregirlo | Piso | 26-dic-2026 | Reproducido: sí pasa, en dos casos. Causa y pasos ya los tiene Piso; PR 248 (7acf3ae8, incluye el 241): pasa la revisión de Quirófano (2026-12-26-26); se une en su turno. Una falla menor nueva, de una captura tardía, va en el siguiente PR de la entrega. Lo de dos cirugías espera a Ángel; la consulta está lista en `piso/entrega-dos-cirugias`. Decidido por el PM: cuenta la hora de entrada con la que se cierra la cirugía | Pruebas automáticas |
+| 2026-12-26-38 · Juntar en un solo PR el 240, 241, 242 y 248, ya revisados, porque chocan con `develop` uno tras otro | Piso | 26-dic-2026 | Mandado; antes que alergias. Solo se vuelve a revisar lo que se resuelva a mano | Piso |
 | 2026-12-26-18 · Fase 1 en Piso: alergias, crónicas y anticoagulante, con los antecedentes en su renglón. Provisionales 1400 a 1419 | Piso | 26-dic-2026 | Mandado; parte del PR 242, sin esperar a que se una | Piso |
 | 2026-12-26-19 · Completar pendientes, opción A | Piso | 26-dic-2026 | Mandado; después del 18 | Piso |
 | 2026-12-26-20 · Fase 1 en Acceso. Provisionales 1420 a 1439 | Acceso | 26-dic-2026 | En curso, en dos PR. El primero es el 251, con lo de la colegiada que espera Quirófano: lo revisa Base (2026-12-26-33). El segundo, el cierre, en construcción | Base y Acceso |
@@ -117,11 +118,9 @@ La última en `develop` es la 1311.
 
 | Del | Al | Sesión | Pedido |
 |---|---|---|---|
-| 1313 | 1313 | Piso | PR 241 |
-| 1314 | 1315 | Piso | PR 240 y 242 |
+| 1312 | 1315 | Piso | Un solo PR con el 240, 241, 242 y 248 |
 | 1316 | 1316 | Material | PR 238 |
 | 1317 | 1317 | Base | PR 249 |
-| 1318 | 1318 | Piso | PR 248 |
 | 1319 | 1319 | Quirófano | PR 244 |
 
-El 1312 no se usa. Del 1320 en adelante está libre: el número se da al ir a unir, en el orden en que cada PR quede listo.
+El 1318 no se usa. Del 1320 en adelante está libre: el número se da al ir a unir, en el orden en que cada PR quede listo.
