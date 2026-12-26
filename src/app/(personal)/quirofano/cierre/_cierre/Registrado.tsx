@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Icono } from "@/componentes/ui";
 import type { CierreBd } from "@/lib/datos/quirofano/cierre";
+import { esDeEgreso } from "@/lib/dominio/quirofano/causas";
 import { HERIDAS, SALIDAS_OPERADO, conCodigo } from "@/lib/dominio/quirofano/cierre";
 import { FilasCirugia } from "./Planeada";
 import "./cierre.css";
@@ -132,7 +133,7 @@ export function Registrado({
           <Fila k="Causa" v={s.causa_texto} />
           {s.que_falta ? <Fila k="Lo que falta" v={s.que_falta} /> : null}
           {s.detalle ? <Fila k="Nota" v={s.detalle} /> : null}
-          {s.tipo === "suspendida" ? (
+          {s.tipo === "suspendida" && !esDeEgreso(s.causa) ? (
             <Fila k="Reprogramada" v={s.resuelta ? "Sí" : "Todavía no"} />
           ) : null}
         </div>

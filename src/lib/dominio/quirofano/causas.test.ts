@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   CAUSAS_CANCELACION,
+  CAUSAS_DE_EGRESO,
   CAUSAS_INHERENTES,
   CAUSAS_OFICIALES,
   GRUPOS_SUSPENSION,
@@ -64,6 +65,18 @@ describe("causas oficiales del IMSS", () => {
     expect(causaConGrupo("inventada")).toBeNull();
     expect(grupoDeCausa("falta_camas")?.clave).toBe("recursos");
     expect(grupoDeCausa("defuncion")).toBeNull();
+  });
+
+  it("los motivos del egreso van aparte y son los de app.causas_de_egreso() (1369)", () => {
+    const sql = readFileSync(
+      join(process.cwd(), "supabase/migrations/1369_quirofano_egreso_con_cirugia.sql"),
+      "utf8",
+    );
+    const base = [...sql.matchAll(/\('(egreso_[a-z_]+)', '(Egresó: [^']+)'\)/g)];
+    expect(base.map((m) => ({ clave: m[1], texto: m[2] }))).toEqual(CAUSAS_DE_EGRESO);
+    expect(causaConGrupo("egreso_traslado")).toBe("Egresó: traslado a otra unidad");
+    for (const c of CAUSAS_DE_EGRESO)
+      expect(CAUSAS_OFICIALES.some((x) => x.clave === c.clave)).toBe(false);
   });
 
   it("las inherentes al paciente son las de app.causa_inherente (0941)", () => {

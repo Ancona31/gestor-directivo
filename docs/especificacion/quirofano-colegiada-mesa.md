@@ -256,6 +256,9 @@ Aprobada por Ángel sobre la maqueta «Programación oficial» (22-dic). Pantall
     decir cuáles; con la versión nueva, los marca («CAMBIÓ», «NUEVA», «YA NO VA»). Si lo que cambió no se
     enseña ahí (el diagnóstico, por ejemplo), no lo marca ni lo menciona. Se actualiza sola: una versión nueva, en segundos; el aviso de cambios sin liberar, cada
     2 minutos.
+  - **La que quitó un egreso (1369)** sale «YA NO VA» sin esperar otra versión, con la cama que se liberó y sin decir
+    por qué. La copia liberada y la hoja impresa no cambian; la oficial la marca como cambio, igual que siempre. Si el
+    egreso se deshace y vuelve a su lugar, se ve normal otra vez.
   - **El moderador** lo comparte, lo cambia por otro o lo apaga desde la franja, desde la programación
     oficial (cualquier día liberado que no ha terminado) o al cerrar la hoja de impresión de lo recién
     liberado. Encenderlo otra vez da uno nuevo: el anterior no vuelve. Si otra persona ya lo cambió,

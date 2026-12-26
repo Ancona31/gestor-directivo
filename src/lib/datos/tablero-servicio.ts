@@ -49,7 +49,9 @@ export async function leerSuspensionesRecientes(
   if (!Number.isFinite(Date.parse(desde))) return [];
   const { data, error } = await cliente
     .from("cirugia_suspensiones")
-    .select("id, cirugia_id, programacion_id, tipo, causa, detalle, registrada_en, resuelta_en")
+    .select(
+      "id, cirugia_id, programacion_id, tipo, causa, detalle, registrada_en, resuelta_en, egreso_estancia_id",
+    )
     .is("anulada_en", null)
     .gte("registrada_en", desde)
     .order("registrada_en", { ascending: false })
@@ -105,7 +107,8 @@ export async function leerSuspensionesRecientes(
       cama: (c?.estancia_id && cama.get(c.estancia_id)) || null,
       registrada_en: s.registrada_en,
       registro,
-      resuelta: s.resuelta_en !== null,
+      // La que quitó un egreso no espera nada del jefe: se le avisa aparte (1369).
+      resuelta: s.resuelta_en !== null || s.egreso_estancia_id !== null,
     };
   });
 }

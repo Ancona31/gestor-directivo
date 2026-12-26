@@ -47,7 +47,7 @@ export function TableroDelServicio({ d }: { d: Omit<DatosTableroServicio, "huell
   const ahora = new Date(d.generadoEn);
   const cuandos: Record<string, string> = {};
   if (d.accesos) {
-    for (const a of [...d.accesos.avisos, ...d.accesos.otros])
+    for (const a of [...d.accesos.avisos, ...d.accesos.otros, ...d.accesos.cirugias])
       cuandos[a.id] = cuandoCorto(a.creado, ahora);
     for (const p of d.accesos.pinesSinAviso)
       cuandos[`pin-${p.personaId}`] = `hasta las ${hora(p.hasta)}`;
@@ -71,6 +71,7 @@ export function TableroDelServicio({ d }: { d: Omit<DatosTableroServicio, "huell
       <AvisosAcceso avisos={d.accesos.avisos} pines={d.accesos.pinesSinAviso} cuando={cuandos} />
     );
     paneles.altas = <AvisosAcceso avisos={d.accesos.otros} pines={[]} cuando={cuandos} />;
+    paneles.cirugias = <AvisosAcceso avisos={d.accesos.cirugias} pines={[]} cuando={cuandos} />;
   }
 
   return (

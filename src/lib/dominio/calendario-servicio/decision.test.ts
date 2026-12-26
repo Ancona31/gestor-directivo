@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  decisionDeCirugiasPorEgreso,
   DECISIONES_VISIBLES,
   decisionesDeRelojes,
   decisionesDeSuspensiones,
@@ -137,6 +138,28 @@ describe("decisionesDeSuspensiones", () => {
     expect(porClave["suspendida:s-ayer"].tono).toBe("normal");
     expect(porClave["suspendida:s-ayer"].cuando).toBe("ayer 09:00");
     expect(porClave["suspendida:s-hoy"].detalle).toContain("Motivo: Paciente no apto");
+  });
+});
+
+describe("decisionDeCirugiasPorEgreso (1369)", () => {
+  const uno = { titulo: "Cirugía suspendida: A", cuerpo: "Quedó libre.", creado: "2026-12-26T12:00:00Z" };
+  const pared = (iso: string) => iso.slice(0, 16);
+  it("uno dice lo suyo; varios, un solo renglón con sus nombres", () => {
+    expect(decisionDeCirugiasPorEgreso([], "2026-12-26", pared)).toEqual([]);
+    expect(decisionDeCirugiasPorEgreso([uno], "2026-12-26", pared)[0]).toMatchObject({
+      titulo: uno.titulo,
+      detalle: "Quedó libre.",
+      tono: "normal",
+      bloque: "quirofano",
+    });
+    const dos = { ...uno, titulo: "Cirugía suspendida: B", creado: "2026-12-26T10:00:00Z" };
+    expect(decisionDeCirugiasPorEgreso([uno, dos], "2026-12-26", pared)).toMatchObject([
+      {
+        titulo: "2 avisos de cirugías",
+        detalle: "Cirugía suspendida: A · Cirugía suspendida: B",
+        desde: dos.creado,
+      },
+    ]);
   });
 });
 

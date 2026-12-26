@@ -345,3 +345,27 @@ export function decisionesDeAcceso(e: {
     });
   return out;
 }
+
+/** Las cirugías que quitó un egreso (1369): un renglón, con lo que dice el aviso si es uno solo. */
+export function decisionDeCirugiasPorEgreso(
+  avisos: readonly { titulo: string; cuerpo: string | null; creado: string }[],
+  hoy: string,
+  zona: (iso: string) => string,
+): ItemDecision[] {
+  if (!avisos.length) return [];
+  const desde = avisos.map((a) => a.creado).sort()[0]!;
+  return [
+    {
+      clave: "cirugias",
+      tipo: "cirugias",
+      bloque: "quirofano",
+      tono: "normal",
+      desde,
+      cuando: cuandoCortoPared(zona(desde), hoy),
+      titulo: avisos.length === 1 ? avisos[0]!.titulo : `${avisos.length} avisos de cirugías`,
+      detalle:
+        avisos.length === 1 ? (avisos[0]!.cuerpo ?? "") : avisos.map((a) => a.titulo).join(" · "),
+      accion: { texto: "Enterado", panel: true },
+    },
+  ];
+}

@@ -591,6 +591,8 @@ export interface AvisosAcceso {
   solicitudes: SolicitudBandeja[];
   /** Avisos que no son de acceso (alta de un paciente): en el tablero, nunca en Accesos. */
   otros: AvisoAcceso[];
+  /** Cirugías que quitó un egreso, y en qué quedaron si se deshizo (1369): también del tablero. */
+  cirugias: AvisoAcceso[];
   /** PIN bloqueados ahora sin aviso pendiente (ya leído o anterior). */
   pinesSinAviso: PinBloqueado[];
   /** Renglones del tablero: el número del engrane. */
@@ -603,7 +605,7 @@ export interface AvisosAcceso {
 export const RUTA_DISPOSITIVOS = "/jefatura/dispositivos";
 
 /** Avisos automáticos que no son de acceso (0083): no van al tablero ni al número del engrane. */
-const TIPOS_NO_ACCESO = new Set(["egreso_alta"]);
+const TIPOS_NO_ACCESO = new Set(["egreso_alta", "cirugia_egreso"]);
 
 /**
  * La bandeja del registro con enlace (app.solicitudes_de_mi_servicio, 1004): pendientes y no
@@ -634,9 +636,8 @@ export async function leerAvisosAcceso(
   ]);
   if (pines.error) falla("los PIN bloqueados", pines.error);
   const avisos = todos.filter((a) => !TIPOS_NO_ACCESO.has(a.tipo));
-  const otros = todos
-    .filter((a) => TIPOS_NO_ACCESO.has(a.tipo))
-    .map((a): AvisoAcceso => ({ ...a, accion: null }));
+  const deTipo = (tipo: string) =>
+    todos.filter((a) => a.tipo === tipo).map((a): AvisoAcceso => ({ ...a, accion: null }));
   const nombres = new Map((personal.data ?? []).map((p) => [p.id, p.nombre_completo]));
   const bloqueados = (pines.data ?? []).map((b) => ({
     personaId: b.personal_id,
@@ -670,7 +671,8 @@ export async function leerAvisosAcceso(
   return {
     avisos: conAccion,
     solicitudes: esperan,
-    otros,
+    otros: deTipo("egreso_alta"),
+    cirugias: deTipo("cirugia_egreso"),
     pinesSinAviso,
     total: conAccion.length + pinesSinAviso.length + esperan.length,
     pinesBloqueados: bloqueados.length,
