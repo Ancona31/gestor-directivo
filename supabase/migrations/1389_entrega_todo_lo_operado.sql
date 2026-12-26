@@ -8,10 +8,15 @@
 --   · En la tarjeta del paciente van TODAS sus cirugías de la guardia, en orden de entrada («cirugias_guardia»).
 --     «cirugia_guardia», la última, se conserva para las pantallas abiertas durante la publicación.
 --   · La que nunca se ligó a su ingreso sale en la tarjeta de ese paciente, si está en el censo de la entrega.
---   · Aparte («cirugias_aparte»): la de quien no se internó, y la que entró en una guardia de antes y se cerró después de
---     la última entrega, con la guardia a la que pertenece. No cuentan otra vez: la cuenta es solo de lo de esta guardia.
---     Mientras la anterior no entregue y todavía pueda hacerlo, la enseña ella. Si al final no entrega, la enseña la
---     siguiente entrega que se haga, aunque sea dos guardias después: sale en una sola y no se pierde.
+--   · Aparte («cirugias_aparte»): la de quien no se internó, y las de guardias anteriores, con la guardia a la que
+--     pertenecen: la que se cerró después de que la suya entregara, y TODAS las de una guardia que nunca entregó o que el
+--     jefe dio por entregada. No cuentan otra vez: la cuenta es solo de lo de esta guardia. Mientras la anterior no
+--     entregue y todavía pueda hacerlo, las enseña ella. Si no, la siguiente entrega que se haga, aunque sea varias
+--     guardias después: cada una sale en una sola y no se pierde.
+--   · Si el jefe anula un cierre ya entregado y se cierra otra vez: igual, no sale; con algo distinto, sale una vez, como
+--     corregida («corregida»).
+--   · La cuenta («cirugias») y sus palabras son las de «Cómo va la guardia»: realizadas y por operar. La urgencia sin
+--     cerrar es «por operar», nunca operada.
 --   · El ingreso posquirúrgico sin su cirugía registrada sale operado por su ingreso, aunque se capture cuando el
 --     paciente ya entró a otra cirugía.
 --
@@ -44,6 +49,16 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
 $$;
 revoke all on function app.entrega_resuelta(uuid, date, timestamptz) from public, anon, authenticated, service_role;
 
+-- Lo que dice el cierre de una cirugía. Se compara para saber si, al anularlo y cerrarla otra vez, algo cambió; quién la
+-- cerró, cuándo y por dónde no cuenta.
+create function app.lo_que_dice_el_cierre(c public.cirugias) returns jsonb
+language sql stable set search_path = pg_catalog, public, pg_temp as $$
+  select jsonb_build_array(c.fue_la_planeada, c.procedimiento_realizado_id, c.procedimiento_realizado_cie9, c.procedimiento_realizado_texto,
+                           coalesce(c.complicaciones, false), c.complicaciones_texto, c.sangrado_ml, c.entrada_quirofano, c.salida_quirofano,
+                           c.cirujano_id, c.mayor_medico, c.herida, c.destino_tras_cirugia, c.ingreso_sale, c.defuncion_en)
+$$;
+revoke all on function app.lo_que_dice_el_cierre(public.cirugias) from public, anon, authenticated, service_role;
+
 create function app.cirugias_de_la_entrega(p_corte date)
 returns table(cirugia_id uuid, estancia_id uuid, anterior boolean, entro timestamptz, datos jsonb, quien jsonb)
 language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
@@ -52,6 +67,7 @@ declare
   v_servicio uuid := app.servicio_id();
   v_desde timestamptz;
   v_hecha timestamptz;    -- cuándo se hizo esta entrega: lo de guardias anteriores se queda como estaba entonces
+  v_en timestamptz;       -- ese instante o, si no se ha hecho, ahora
   v_buscar timestamptz;   -- desde qué registro se buscan
 begin
   -- Los mismos que leen las urgencias y la programación.
@@ -61,47 +77,81 @@ begin
   v_desde := app.inicio_de_guardia(v_servicio, p_corte - 1);
   select e.entregada_en into v_hecha from public.entregas_guardia e
    where e.servicio_id = v_servicio and e.relevo = p_corte and e.cierre = 'guardia';
+  v_en := coalesce(v_hecha, now());
   -- La última que se hizo ya enseñó todo lo de antes, menos lo de la guardia que en ese momento todavía podía entregar:
-  -- eso se cerró a lo más un día antes (25 horas, por el cambio de horario). Si no hay ninguna, una semana.
-  select e.entregada_en - interval '25 hours' into v_buscar from public.entregas_guardia e
+  -- esa empezó a lo más dos días antes (49 horas, por el cambio de horario). Si no hay ninguna, una semana.
+  select e.entregada_en - interval '49 hours' into v_buscar from public.entregas_guardia e
    where e.servicio_id = v_servicio and e.cierre = 'guardia' and e.relevo <> p_corte and (v_hecha is null or e.entregada_en < v_hecha)
    order by e.entregada_en desc limit 1;
   v_buscar := coalesce(v_buscar, v_desde - interval '7 days');
   return query
-  with conjunto as (
-    select (x ->> 'cirugia_id')::uuid as id, x ->> 'estado' as situacion, false as anterior, p_corte - 1 as dia
+  with suyas as (
+    select (x ->> 'cirugia_id')::uuid as id, x ->> 'estado' as situacion
       from jsonb_array_elements(app.cirugias_de_la_guardia(p_corte - 1) -> 'lista') x
+  ), recientes as materialized (
+    select a.id from public.cirugias a where a.servicio_id = v_servicio and a.estado = 'realizada' and a.cerrada_en > v_buscar
+    union
+    select w.cirugia_id from public.cirugia_urgencias w where w.servicio_id = v_servicio and w.anulada_en is null and w.solicitada_en > v_buscar
+    union
+    select x.cirugia_id from public.cirugia_cierres_anulados x where x.servicio_id = v_servicio and x.anulado_en > v_buscar
+  ), todas as materialized (
+    -- Con su urgencia; la que se suspendió ya no cuenta por esa entrada (1312).
+    select a.id, a.estado, w.entrada_en, w.solicitada_en, app.cirugia_abierta(a) as abierta
+      from (select r.id from recientes r union select s.id from suyas s) i
+      join public.cirugias a on a.id = i.id and a.servicio_id = v_servicio
+      left join public.cirugia_urgencias w on w.cirugia_id = a.id and w.servicio_id = v_servicio and w.anulada_en is null
+       and not exists (select from public.cirugia_suspensiones x where x.servicio_id = v_servicio and x.cirugia_id = a.id
+                          and x.tipo = 'suspendida' and x.anulada_en is null)
+  ), cierres as materialized (
+    -- Cada cierre que ha tenido, con el rato en que valió y la guardia de la hora que dice.
+    select t.id, z.desde, z.hasta, z.dice,
+           app.dia_de_guardia_de(v_servicio, coalesce(z.entrada, t.entrada_en, z.salida)) as dia
+      from todas t
+     cross join lateral (
+       select a.cerrada_en as desde, 'infinity'::timestamptz as hasta, app.lo_que_dice_el_cierre(a) as dice,
+              a.entrada_quirofano as entrada, a.salida_quirofano as salida
+         from public.cirugias a where a.id = t.id and a.servicio_id = v_servicio and a.estado = 'realizada'
+       union all
+       select y.cerrada_en, x.anulado_en, app.lo_que_dice_el_cierre(y), y.entrada_quirofano, y.salida_quirofano
+         from public.cirugia_cierres_anulados x, jsonb_populate_record(null::public.cirugias, x.cierre) y
+        where x.cirugia_id = t.id and x.servicio_id = v_servicio) z
+  ), dichas as materialized (
+    -- Lo último que una entrega ya hecha dijo de su cierre: la de su guardia o, si esa no se hizo, otra posterior.
+    select distinct on (z.id) z.id, z.dice
+      from cierres z
+      join public.entregas_guardia e
+        on e.servicio_id = v_servicio and e.cierre = 'guardia' and e.relevo <> p_corte and (v_hecha is null or e.entregada_en < v_hecha)
+       and e.entregada_en >= z.desde and e.entregada_en < z.hasta
+       and (e.relevo = z.dia + 1 or (e.relevo > z.dia + 1 and app.entrega_resuelta(v_servicio, z.dia + 1, e.entregada_en)))
+     order by z.id, e.entregada_en desc
+  ), conjunto as (
+    select s.id, s.situacion, false as anterior, p_corte - 1 as dia, d.id is not null as corregida
+      from suyas s left join dichas d on d.id = s.id
     union all
-    -- De guardias anteriores, registradas tarde: después de las 07:00 en que terminó su guardia, o de que ella entregara.
-    -- Que la suya ya no las pueda enseñar, y que ninguna ya hecha las haya enseñado: ni la suya ni otra posterior.
-    select t.id, t.situacion, true, t.dia
-      from (
-        select a.id, 'realizada' as situacion, a.cerrada_en as registro,
-               app.dia_de_guardia_de(v_servicio, coalesce(a.entrada_quirofano, w.entrada_en, a.salida_quirofano)) as dia
-          from public.cirugias a
-          left join public.cirugia_urgencias w on w.cirugia_id = a.id and w.servicio_id = v_servicio and w.anulada_en is null
-           -- La que se suspendió ya no cuenta por esa entrada (1312).
-           and not exists (select from public.cirugia_suspensiones x where x.servicio_id = v_servicio and x.cirugia_id = a.id
-                              and x.tipo = 'suspendida' and x.anulada_en is null)
-         where a.servicio_id = v_servicio and a.estado = 'realizada' and a.cerrada_en > v_buscar
-        union all
-        select a.id, 'programada', w.solicitada_en, app.dia_de_guardia_de(v_servicio, coalesce(p.inicio, w.entrada_en))
-          from public.cirugia_urgencias w
-          join public.cirugias a on a.id = w.cirugia_id and a.servicio_id = v_servicio
-          left join public.programaciones_quirofano p on p.cirugia_id = a.id and p.servicio_id = v_servicio and p.liberada_en is null
-         where w.servicio_id = v_servicio and w.anulada_en is null and w.solicitada_en > v_buscar
-           and a.estado in ('programada', 'en_cola') and app.cirugia_abierta(a)
-      ) t
-     where t.dia < p_corte - 1 and (v_hecha is null or t.registro <= v_hecha)
-       and app.entrega_resuelta(v_servicio, t.dia + 1, coalesce(v_hecha, now()))
-       and (t.registro >= app.inicio_de_guardia(v_servicio, t.dia + 1)
-            or exists (select from public.entregas_guardia e
-                        where e.servicio_id = v_servicio and e.relevo = t.dia + 1 and e.cierre = 'guardia' and e.entregada_en < t.registro))
-       and not exists (select from public.entregas_guardia e
-                        where e.servicio_id = v_servicio and e.cierre = 'guardia' and e.relevo <> p_corte
-                          and (v_hecha is null or e.entregada_en < v_hecha) and t.registro <= e.entregada_en
-                          and (e.relevo = t.dia + 1
-                               or (e.relevo > t.dia + 1 and app.entrega_resuelta(v_servicio, t.dia + 1, e.entregada_en))))
+    -- De guardias anteriores: todo lo que la suya ya no puede enseñar y ninguna entrega hecha ha dicho. La que se cerró
+    -- otra vez sale solo si su cierre dice algo distinto de lo que ya se dijo, y sale como corregida.
+    select t.id, case t.estado when 'realizada' then 'realizada' else 'programada' end, true, k.dia, k.corregida
+      from todas t
+     cross join lateral (
+       select z.dia, z.desde as registro, d.id is not null as corregida
+         from cierres z left join dichas d on d.id = z.id
+        where z.id = t.id and z.desde <= v_en and z.hasta > v_en and (d.id is null or d.dice is distinct from z.dice)
+       union all
+       -- La urgencia que entonces seguía sin cerrar.
+       select g.dia, t.solicitada_en, false
+         from (select app.dia_de_guardia_de(v_servicio, coalesce(
+                        (select p.inicio from public.programaciones_quirofano p
+                          where p.cirugia_id = t.id and p.servicio_id = v_servicio and p.liberada_en is null and t.estado <> 'realizada'), t.entrada_en)) as dia) g
+        where t.entrada_en is not null and t.solicitada_en <= v_en
+          and (t.estado = 'realizada' or (t.estado in ('programada', 'en_cola') and t.abierta))
+          and not exists (select from cierres z where z.id = t.id and z.desde <= v_en and z.hasta > v_en)
+          and not exists (select from public.entregas_guardia e
+                           where e.servicio_id = v_servicio and e.cierre = 'guardia' and e.relevo <> p_corte
+                             and (v_hecha is null or e.entregada_en < v_hecha) and t.solicitada_en <= e.entregada_en
+                             and (e.relevo = g.dia + 1
+                                  or (e.relevo > g.dia + 1 and app.entrega_resuelta(v_servicio, g.dia + 1, e.entregada_en))))) k
+     where k.dia < p_corte - 1 and k.registro > v_buscar and app.entrega_resuelta(v_servicio, k.dia + 1, v_en)
+       and not exists (select from suyas s where s.id = t.id and s.situacion <> 'suspendida')
   )
   select c.id, est.id, k.anterior, h.entro,
          jsonb_build_object(
@@ -119,7 +169,7 @@ begin
                       join public.salas sa on sa.id = p.sala_id and sa.unidad_id = p.unidad_id
                      where p.cirugia_id = c.id and p.servicio_id = v_servicio and p.liberada_en is null),
            'complicaciones', c.complicaciones, 'complicaciones_texto', c.complicaciones_texto,
-           'sin_cerrar', k.situacion <> 'realizada'),
+           'sin_cerrar', k.situacion <> 'realizada', 'corregida', k.corregida),
          jsonb_build_object(
            'nombre', pa.nombre_completo, 'cama', est.cama,
            'guardia', case when k.anterior then jsonb_build_object('dia', k.dia,
@@ -216,7 +266,7 @@ with s as (
          jsonb_build_object(
            'cirugias_guardia', jsonb_agg(o.datos order by o.entro, o.cirugia_id),
            'cirugia_guardia', (array_agg(o.datos order by o.entro desc, o.cirugia_id desc))[1]
-             - array['entrada_quirofano', 'salida_quirofano', 'sala', 'complicaciones', 'complicaciones_texto', 'sin_cerrar']) as extra
+             - array['entrada_quirofano', 'salida_quirofano', 'sala', 'complicaciones', 'complicaciones_texto', 'sin_cerrar', 'corregida']) as extra
     from operadas o
    where o.estancia_id is not null and not o.anterior
    group by o.estancia_id
@@ -304,9 +354,9 @@ select jsonb_build_object(
   'guardia', (select jsonb_build_object('fecha', app.fecha_local(desde, app.zona_horaria_sesion()),
                                         'desde', desde, 'hasta', hasta, 'corte', corte) from g),
   'generado_en', now(),
-  -- 1389 · Cuántas cirugías operadas trae (las de «Cómo va la guardia» que ya entraron) y las que no van en la tarjeta
-  -- de un paciente: quien no se internó y las de antes que se cerraron después de la última entrega.
-  'cirugias_operadas', (select count(*) from operadas o where not o.anterior),
+  -- 1389 · La cuenta de «Cómo va la guardia», con sus mismas palabras, y las que no van en la tarjeta de un paciente:
+  -- quien no se internó y las de guardias anteriores que ninguna entrega ha dicho.
+  'cirugias', app.cirugias_de_la_guardia(p_corte - 1) - array['lista', 'programadas', 'suspendidas'],
   'cirugias_aparte', coalesce((select jsonb_agg(o.datos || o.quien order by o.anterior desc, o.entro, o.cirugia_id)
                                  from operadas o where o.anterior or o.estancia_id is null), '[]'::jsonb),
   'secciones', jsonb_build_array(

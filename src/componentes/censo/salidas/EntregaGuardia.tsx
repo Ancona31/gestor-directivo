@@ -80,10 +80,10 @@ import { FranjaGuardias } from "./FranjaGuardias";
 import { Hecho } from "./Hecho";
 import { TarjetaEntrega } from "./TarjetaEntrega";
 import { VigilarTarjeta } from "./VigilarTarjeta";
-import { renglonCirugiaAparte } from "@/lib/dominio/censo/salidas";
+import { cuentaDeCirugias, renglonCirugiaAparte } from "@/lib/dominio/censo/salidas";
 import { textoDiaDeGuardia } from "@/lib/dominio/corte-guardia";
 import { PORTADA_ENTREGA, RESUMEN, parrafosEntrega } from "./flujo-salidas";
-import { pantallasEntrega, seccionesEntrega } from "./pantallas-entrega";
+import { pantallasEntrega, seccionesEntrega, separarPorOperar } from "./pantallas-entrega";
 import { noSabemos, siFallaLaAccion } from "@/lib/navegacion/acciones";
 
 const RUTA_ENTREGA = "/hoy/entrega";
@@ -220,7 +220,7 @@ function TarjetaAcuse({
 const horaDe = (iso: string, zona: string) => paredEn(new Date(iso), zona).slice(11, 16);
 
 export function EntregaGuardia({
-  entrega,
+  entrega: leida,
   relevo,
   estado,
   esJefe = false,
@@ -261,6 +261,7 @@ export function EntregaGuardia({
   ultima?: EntregaRegistrada | null;
 }) {
   const router = useRouter();
+  const entrega = useMemo(() => separarPorOperar(leida), [leida]);
   const yaCerrada = estado?.cerrada ?? null;
   // El horario (0330, 0592): de las 05:00 a las 07:00 siguientes (pasada la hora de corte, como
   // tardía). La base lo exige al cerrar; aquí, con el reloj del aparato (como el acceso, punto 3),
@@ -469,7 +470,7 @@ export function EntregaGuardia({
       />
     ) : null;
   // Las que no van en la tarjeta de un paciente (1389): quien no se internó y las de guardias
-  // anteriores que se cerraron después de la última entrega.
+  // anteriores que ninguna entrega ha dicho.
   const cirugiasAparte = [
     {
       clave: "anterior",
@@ -479,7 +480,12 @@ export function EntregaGuardia({
     {
       clave: "sin-internar",
       titulo: "Operados sin internarse",
-      lista: (entrega.cirugias_aparte ?? []).filter((c) => !c.guardia),
+      lista: (entrega.cirugias_aparte ?? []).filter((c) => !c.guardia && !c.sin_cerrar),
+    },
+    {
+      clave: "por-operar",
+      titulo: "Por operar, sin internarse",
+      lista: (entrega.cirugias_aparte ?? []).filter((c) => !c.guardia && c.sin_cerrar),
     },
   ];
 
@@ -757,18 +763,14 @@ export function EntregaGuardia({
             tono={concentrado.total ? undefined : "apagado"}
             disabled
           />
-          {entrega.cirugias_operadas !== undefined ? (
+          {entrega.cirugias ? (
             // La misma cuenta que «Cómo va la guardia» (Ángel, 26 dic; 1389).
             <FilaResumen
               id="s-cirugias"
-              data-resumen-cirugias={entrega.cirugias_operadas}
+              data-resumen-cirugias={entrega.cirugias.total}
               clave="Cirugías"
-              valor={
-                entrega.cirugias_operadas
-                  ? `${entrega.cirugias_operadas} ${entrega.cirugias_operadas === 1 ? "operada" : "operadas"}`
-                  : "Ninguna"
-              }
-              tono={entrega.cirugias_operadas ? undefined : "apagado"}
+              valor={cuentaDeCirugias(entrega.cirugias)}
+              tono={entrega.cirugias.total ? undefined : "apagado"}
               disabled
             />
           ) : null}

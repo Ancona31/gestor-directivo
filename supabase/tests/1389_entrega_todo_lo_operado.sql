@@ -161,6 +161,21 @@ begin
     c := pg_temp.guardar(s, 'cx reoperación', pg_temp.urgencia(s, jsonb_build_object('estancia_id',
       pg_temp.ingresar(s, 9, 'capturado tarde', '-10 minutes', 'posquirurgico')), '5 hours'));
     perform pg_temp.cerrar(s, c, '5 hours', '6 hours');
+    -- Cierres que el jefe anula. Todas entraron 02:00 en la primera guardia; una se corrige a la segunda.
+    for i in 1..6 loop
+      c := pg_temp.guardar(s, 'cx ' || (array['igual', 'cambió', 'cambió dos', 'antes de entregar', 'otra guardia', 'sigue anulada'])[i],
+             pg_temp.urgencia(s, pg_temp.fuera(s, 20 + i, (array['igual', 'cambió', 'cambió dos', 'antes de entregar', 'otra guardia', 'sigue anulada'])[i]), '-5 hours'));
+      perform pg_temp.cerrar(s, c, '-5 hours', '-4 hours', '{"destino": "casa"}');
+      perform app.fn_anular_cierre(c, 'Prueba de anular');
+      if i < 6 then
+        perform pg_temp.cerrar(s, c, case i when 5 then '1 hour' else '-5 hours' end::interval, case i when 5 then '2 hours' else '-4 hours' end::interval,
+                               case when i in (2, 3) then '{"destino": "casa", "sangrado_ml": 400}' else '{"destino": "casa"}' end::jsonb);
+      end if;
+      if i = 3 then
+        perform app.fn_anular_cierre(c, 'Prueba de anular otra vez');
+        perform pg_temp.cerrar(s, c, '-5 hours', '-4 hours', '{"destino": "casa", "sangrado_ml": 600}');
+      end if;
+    end loop;
   end loop;
 end $$;
 reset role;
@@ -173,6 +188,14 @@ update public.cirugia_urgencias u set solicitada_en = u.entrada_en from k where 
 update public.cirugia_urgencias u set solicitada_en = pg_temp.t(k.s, '5 hours 40 minutes') from k where k.id = u.cirugia_id and k.nombre = 'cx reoperación';
 update public.cirugias c set cerrada_en = c.salida_quirofano + interval '10 minutes' from k where k.id = c.id and c.estado = 'realizada';
 update public.cirugias c set cerrada_en = pg_temp.t(k.s, '24 hours') + interval '3 hours' from k where k.id = c.id and k.nombre = 'cx muy tarde';
+-- Se cerraron 03:10, antes de entregar (07:20); se anularon 09:00 y se volvieron a cerrar 10:00. «cambió dos», otra vez al día
+-- siguiente. «antes de entregar» se anuló 04:00: la primera la entregó sin cerrar.
+update public.cirugia_cierres_anulados x
+   set anulado_en = pg_temp.t(k.s, case when k.nombre = 'cx antes de entregar' then '-3 hours' when x.cierre ->> 'sangrado_ml' = '400' then '26 hours' else '2 hours' end::interval),
+       cierre = x.cierre || jsonb_build_object('cerrada_en', pg_temp.t(k.s, case x.cierre ->> 'sangrado_ml' when '400' then '3 hours' else '-3 hours -50 minutes' end::interval))
+  from k where k.id = x.cirugia_id;
+update public.cirugias c set cerrada_en = pg_temp.t(k.s, case c.sangrado_ml when 600 then '27 hours' else '3 hours' end::interval)
+  from k where k.id = c.id and c.estado = 'realizada' and exists (select from public.cirugia_cierres_anulados x where x.cirugia_id = c.id);
 -- La unidad de quirófano y su sala, para la primera de «dos».
 insert into public.salas (id, unidad_id, servicio_id, nombre)
 select pg_temp.u('9' || right(v.id::text, 1)), v.unidad_id, v.id, 'Sala de prueba ' || right(v.id::text, 1)
@@ -250,22 +273,41 @@ begin
   end loop;
   assert pg_temp.aparte(1, 'cruza y otra') = '[]' and jsonb_array_length(pg_temp.tarjeta(1, s, 'cruza y otra') -> 'cirugias_guardia') = 1
      and jsonb_array_length(pg_temp.tarjeta(0, s, 'cruza y otra') -> 'cirugias_guardia') = 1, 'cerrada antes de entregar: ya se dijo';
+  -- Ya entregada, se anula su cierre y se cierra otra vez: igual, no sale; con algo distinto, una vez por cambio y como corregida.
+  assert pg_temp.aparte(1, 'igual') = '[]' and pg_temp.aparte(2, 'igual') = '[]', 'igual';
+  f := pg_temp.aparte(1, 'cambió');
+  assert jsonb_array_length(f) = 1 and f #> '{0,corregida}' = 'true' and f #> '{0,sangrado_ml}' = '400'
+     and f #> '{0,guardia}' = jsonb_build_object('dia', pg_temp.dia(s) - 1, 'nombre', 'P') and pg_temp.aparte(2, 'cambió') = '[]', f::text;
+  assert jsonb_array_length(pg_temp.aparte(1, 'cambió dos')) = 1 and jsonb_array_length(pg_temp.aparte(2, 'cambió dos')) = 1
+     and pg_temp.aparte(2, 'cambió dos') #> '{0,corregida}' = 'true' and pg_temp.aparte(2, 'cambió dos') #> '{0,sangrado_ml}' = '600', 'dos cambios';
+  -- La que se entregó sin cerrar no se corrige: apenas se cierra. La que sigue anulada es «por operar» en su guardia y no sale otra vez.
+  assert jsonb_array_length(pg_temp.aparte(1, 'antes de entregar')) = 1 and pg_temp.aparte(1, 'antes de entregar') #> '{0,corregida}' = 'false'
+     and pg_temp.aparte(2, 'antes de entregar') = '[]', 'antes de entregar';
+  assert pg_temp.aparte(1, 'sigue anulada') = '[]' and pg_temp.aparte(2, 'sigue anulada') = '[]'
+     and pg_temp.aparte(0, 'sigue anulada') #> '{0,sin_cerrar}' = 'true', 'sigue anulada';
+  -- Se corrigió a qué hora entró y ahora es de la segunda: sale como suya, y como corregida.
+  f := pg_temp.aparte(1, 'otra guardia');
+  assert jsonb_array_length(f) = 1 and f #> '{0,corregida}' = 'true' and f #> '{0,guardia}' = 'null' and pg_temp.aparte(2, 'otra guardia') = '[]', f::text;
+  assert pg_temp.aparte(1, 'casa') #> '{0,corregida}' = 'false' and pg_temp.aparte(1, 'cruza') #> '{0,corregida}' = 'false';
   -- Capturado tarde: operado en la primera, por su ingreso, y en la segunda por su reoperación.
   assert (pg_temp.sale(0, s, 'capturado tarde'), pg_temp.sale(1, s, 'capturado tarde')) = ('ingresos,posoperados', 'posoperados'),
     format('%s y %s', pg_temp.sale(0, s, 'capturado tarde'), pg_temp.sale(1, s, 'capturado tarde'));
   -- La cuenta que enseña es la de «Cómo va la guardia».
   for r in 0..1 loop
     f := app.cirugias_de_la_guardia(pg_temp.dia(s) - 1 + r);
-    assert cardinality(pg_temp.ensena(r)) = (pg_temp.entrega(r) ->> 'cirugias_operadas')::integer, 'la cuenta es la de lo que enseña';
-    assert (pg_temp.entrega(r) ->> 'cirugias_operadas')::integer = (f ->> 'total')::integer, f ->> 'total';  -- nada por operar aquí
+    assert cardinality(pg_temp.ensena(r)) = (pg_temp.entrega(r) #>> '{cirugias,total}')::integer, 'la cuenta es la de lo que enseña';
+    assert pg_temp.entrega(r) -> 'cirugias' = f - array['lista', 'programadas', 'suspendidas'], f ->> 'total';
+    -- La urgencia abierta es «por operar» en las tres, nunca realizada, y sigue saliendo.
+    assert r = 0 or (f #>> '{por_operar}')::integer = 1 and (f ->> 'realizadas')::integer = (f ->> 'total')::integer - 1
+       and pg_temp.k(s, 'cx abierta') = any (pg_temp.ensena(1)), 'la abierta';
   end loop;
 end $$;
 grant execute on function pg_temp.comprobar(text) to public;
 do $$
 declare s text;
 begin
-  -- Si nadie de la anterior entregó y ya no puede, lo que se cerró después de las 07:00 pasa a la siguiente; si la dio por
-  -- entregada el jefe, también. Mientras todavía pueda entregarla, la enseña ella.
+  -- Si nadie de la anterior entregó y ya no puede, TODO lo suyo pasa a la siguiente, también lo que cerró antes de sus
+  -- 07:00; si la dio por entregada el jefe, igual. Mientras todavía pueda entregarla, la enseña ella.
   foreach s in array array['b1', 'b2'] loop
     perform pg_temp.cuenta(pg_temp.u('f' || right(s, 1)));
     perform set_config('role', 'authenticated', true);
@@ -274,11 +316,12 @@ begin
     set local session_replication_role = replica;
     update public.entregas_guardia set cierre = 'jefe', entregada_en = pg_temp.t(s, '3 hours') where id = pg_temp.u('8' || right(s, 1));
     perform set_config('role', 'authenticated', true);
-    assert jsonb_array_length(pg_temp.aparte(1, 'cruza')) = 1 and pg_temp.aparte(1, 'cruza y otra') = '[]', 'dada por entregada';
+    assert jsonb_array_length(pg_temp.aparte(1, 'cruza')) = 1 and jsonb_array_length(pg_temp.aparte(1, 'cruza y otra')) = 1
+       and pg_temp.aparte(1, 'cruza y otra') #> '{0,guardia}' = jsonb_build_object('dia', pg_temp.dia(s) - 1, 'nombre', 'P'), 'dada por entregada';
     perform set_config('role', 'postgres', true);
     delete from public.entregas_guardia where id = pg_temp.u('8' || right(s, 1));
     perform set_config('role', 'authenticated', true);
-    assert jsonb_array_length(pg_temp.aparte(1, 'cruza')) = 1, 'no entregada';
+    assert jsonb_array_length(pg_temp.aparte(1, 'cruza')) = 1 and jsonb_array_length(pg_temp.aparte(1, 'cruza y otra')) = 1, 'no entregada';
     perform set_config('role', 'postgres', true);
     -- La misma cirugía, un día después: su guardia todavía puede entregar.
     delete from public.entregas_guardia where id = pg_temp.u('7' || right(s, 1));
@@ -296,7 +339,7 @@ do $$
 begin
   perform pg_temp.cuenta(pg_temp.u('f3'));
   for r in 0..2 loop
-    assert pg_temp.entrega(r)::text not like '%Ficticio%' and pg_temp.entrega(r) -> 'cirugias_operadas' = '0', 'otro servicio del mismo hospital';
+    assert pg_temp.entrega(r)::text not like '%Ficticio%' and pg_temp.entrega(r) #> '{cirugias,total}' = '0', 'otro servicio del mismo hospital';
   end loop;
   perform pg_temp.cuenta(pg_temp.u('f1'));
   assert not pg_temp.ensena(1) && array(select id from k where s = 'b2') and pg_temp.entrega(1)::text not like '%Ficticia B%', 'el otro hospital';
@@ -390,7 +433,7 @@ begin
       select string_agg(format('clase %s, forma %s, %s → %s', m.clase, m.forma, m.hora, m.otra), E'\n') into dif
         from muchas m where (m.id = any (entrega)) <> (m.id = any (entraron));
       assert dif is null, format(E'%s, entrega %s: no coincide con «Cómo va la guardia»\n%s', s, r + 1, dif);
-      assert cardinality(entrega) = cardinality(entraron) and cardinality(entrega) = (pg_temp.entrega(r) ->> 'cirugias_operadas')::integer;
+      assert cardinality(entrega) = cardinality(entraron) and pg_temp.entrega(r) -> 'cirugias' = va - array['lista', 'programadas', 'suspendidas'];
       assert cardinality(entrega) = (select count(distinct y) from unnest(entrega) y) and not entrega && antes, 'una sola vez';
       -- «Cirugías hoy»: las mismas, con las suspendidas aparte.
       tablero := case r when 1 then hoy #> '{guardia_anterior,cirugias}' when 2 then hoy -> 'cirugias_hoy' end;

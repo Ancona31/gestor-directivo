@@ -824,14 +824,15 @@ export function parrafosEntrega(
     if (falta.length) p.push(`Le falta: ${falta.join(", ")}.`);
     else if (f.requiere_protocolo === false) p.push("No requiere protocolo prequirúrgico.");
     if (otros.length) p.push(`Pendiente: ${otros.join(", ")}.`);
-  } else if (seccion === "posoperados") {
+  } else if (seccion === "posoperados" || seccion === "por_operar") {
     // Todas las de la guardia, en orden de entrada (Ángel, 26 dic; 1389): cada una con lo suyo. Sin
     // ninguna, ingresó ya operado y su cirugía no está registrada: lo que diga el censo.
     const cirugias = f.cirugias_guardia ?? (f.cirugia_guardia ? [f.cirugia_guardia] : []);
     if (!cirugias.length) p.push(...parrafosCirugia(null, f.cirugia, reloj));
     for (const c of cirugias) p.push(...parrafosCirugia(c, f.cirugia, reloj));
     const s = f.cirugia?.salida;
-    if (s || !egreso)
+    // La que no se ha cerrado todavía no tiene salida que marcar.
+    if (s || (!egreso && !sinCerrar(f)))
       p.push(
         s
           ? `Salida: ${s.salida === "en_evolucion" ? "en evolución" : s.salida}${s.motivo ? ` (${minusculaInicial(s.motivo)})` : ""}.`
@@ -910,6 +911,25 @@ function cuandoYDonde(c: CirugiaDeLaEntrega, { ahora, zona }: RelojEntrega): str
     .join(" ");
 }
 
+/** Tiene cirugías de la guardia y ninguna se ha cerrado: está por operar, no operado. */
+export const sinCerrar = (f: { cirugias_guardia?: CirugiaDeLaEntrega[] }): boolean =>
+  !!f.cirugias_guardia?.length && f.cirugias_guardia.every((c) => c.sin_cerrar);
+
+/** Una entrega ya la dijo y su cierre cambió después. */
+const CORREGIDA = "Corregida después de entregarse";
+
+/** «5 realizadas · 1 por operar»: las palabras de «Cómo va la guardia». */
+export function cuentaDeCirugias(c: { realizadas: number; por_operar: number }): string {
+  return (
+    [
+      c.realizadas ? `${c.realizadas} ${c.realizadas === 1 ? "realizada" : "realizadas"}` : null,
+      c.por_operar ? `${c.por_operar} por operar` : null,
+    ]
+      .filter(Boolean)
+      .join(" · ") || "Ninguna"
+  );
+}
+
 /** Cómo salió: «Sin complicaciones; sangró 50 ml», la complicación escrita, o que sigue sin cierre. */
 function comoSalio(c: CirugiaDeLaEntrega | null, sangro: number | null | undefined): string {
   if (c?.sin_cerrar) return "Falta registrar cómo terminó";
@@ -941,6 +961,7 @@ function parrafosCirugia(
     `${c?.sin_cerrar ? "Entró a quirófano" : "Se operó"} ${(c && cuandoYDonde(c, reloj)) || "ayer"}: ${minusculaInicial(proc)}${c?.cirujano ? ` (${c.cirujano})` : ""}.`,
     // Una cirugía dice su sangrado, nunca el de otra del mismo paciente.
     `${comoSalio(c, c ? c.sangrado_ml : delCenso?.sangrado_ml)}.`,
+    ...(c?.corregida ? [`${CORREGIDA}.`] : []),
   ];
 }
 
@@ -955,6 +976,7 @@ export function renglonCirugiaAparte(
       ? formatoProcedimiento({ cie9: c.procedimiento_cie9, texto: c.procedimiento })
       : "Cirugía",
     detalle: [
+      c.corregida ? CORREGIDA : null,
       cuandoFue && cuandoFue[0].toUpperCase() + cuandoFue.slice(1),
       c.cirujano,
       comoSalio(c, c.sangrado_ml),

@@ -114,7 +114,7 @@ describe("tablero del servicio: «Cirugías hoy»", () => {
         : { data: null, error: { code: "XX000", message: "sin red" } },
     );
     const { cifras } = await leerTableroDelServicio();
-    expect(cifras.cirugiasHoy).toEqual({ total: 5, realizadas: 3, suspendidas: 1 });
+    expect(cifras.cirugiasHoy).toEqual({ total: 5, realizadas: 3, porOperar: 2, suspendidas: 1 });
   });
 
   it("si no se pudo leer, no dice cero", async () => {

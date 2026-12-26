@@ -150,10 +150,10 @@ describe("TableroDelServicio del lado del servidor", () => {
       );
       return /data-kpi="cirugias-hoy"[^]*?<\/a>/.exec(html)![0].replace(/<[^>]*>/g, "|");
     };
-    expect(mosaico({ total: 5, realizadas: 3, suspendidas: 1 })).toMatch(
-      /\|5\|.*3 realizadas · 1 suspendida/,
+    expect(mosaico({ total: 5, realizadas: 3, porOperar: 2, suspendidas: 1 })).toMatch(
+      /\|5\|.*3 realizadas · 2 por operar · 1 suspendida/,
     );
-    expect(mosaico({ total: 0, realizadas: 0, suspendidas: 1 })).toMatch(
+    expect(mosaico({ total: 0, realizadas: 0, porOperar: 0, suspendidas: 1 })).toMatch(
       /\|0\|.*ninguna realizada · 1 suspendida/,
     );
     expect(mosaico(null)).toContain("No se pudo leer");

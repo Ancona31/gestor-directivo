@@ -220,11 +220,17 @@ Una guardia va de 07:00 a 07:00, en la hora de la unidad. Mientras la pasada no 
 
 «debe mostrar todo, a final de cuentas es una cirugía. No es como que esté limitado a un paciente. Te tiene que mostrar todo lo que se hizo pues en la guardia.»
 
-- **Un solo conjunto:** el de 13 bis. La entrega toma de ahí lo que ya entró a quirófano: lo realizado y la urgencia sin cerrar. La cuenta sale en la revisión final («Cirugías · 3 operadas») y es la misma de «Cómo va la guardia» y de «Cirugías hoy» del tablero del jefe. La realizada sin ninguna hora no sale en la entrega.
+- **Un solo conjunto:** el de 13 bis. La entrega toma de ahí lo que ya entró a quirófano: lo realizado y la urgencia sin cerrar. La cuenta sale en la revisión final («Cirugías · 5 realizadas · 1 por operar») y es la misma, con las mismas palabras, de «Cómo va la guardia» y de «Cirugías hoy» del tablero del jefe. Cuenta también lo programado que no ha entrado; eso no trae renglón. La realizada sin ninguna hora se cuenta, pero tampoco trae renglón.
+- **La urgencia sin cerrar es «por operar» en las tres pantallas, nunca operada** (26-dic). Sigue saliendo: su tarjeta va en «Por operar», no en «Posoperados», y dice a qué hora entró y que falta registrar cómo terminó. La de quien no se internó, en «Por operar, sin internarse».
 - **En la tarjeta del paciente**, todas sus cirugías de la guardia, en orden de entrada. Cada una dice cuándo entró, la sala si tuvo, cuál fue, quién operó, si hubo complicaciones (y cuál) y cuánto sangró. Si la urgencia no se ha cerrado, lo dice. La que nunca se ligó a su ingreso sale en la tarjeta de ese paciente.
 - **En la revisión final, sin agregar toques:**
   - «Operados sin internarse»: con los mismos datos de su cirugía.
-  - «De guardias anteriores»: la que entró antes de las 07:00 y se cerró después de la última entrega; dice de qué guardia es. No cuenta otra vez. Mientras esa guardia no haya entregado y todavía pueda, la enseña ella. Si nunca entregó, o el jefe la dio por entregada, lo que cerró después de sus 07:00 lo enseña la siguiente entrega que se haga, con el nombre de su guardia, aunque hayan pasado varias guardias sin entregar. Nunca se pierde ni se repite, y lo que ya dijo una entrega hecha no cambia. En un servicio que nunca ha entregado se enseña lo de la última semana.
+  - «De guardias anteriores»: cada una dice de qué guardia es y no cuenta otra vez.
+    - Si su guardia ya había entregado, la que se cerró después.
+    - Si su guardia nunca entregó, o el jefe la dio por entregada, **todas** sus cirugías, también las que cerró a tiempo (26-dic). Salen en la siguiente entrega que se haga. Con varias guardias seguidas sin entregar salen todas, cada una con el nombre de la suya. Mientras esa guardia todavía pueda entregar, las enseña ella.
+    - Cada una sale una sola vez y no se pierde; lo que ya dijo una entrega hecha no cambia. La que se dijo sin cerrar vuelve a salir cuando se cierra.
+    - En un servicio que nunca ha entregado, lo de la última semana.
+  - **Cierre anulado y vuelto a cerrar** (26-dic): si dice lo mismo que ya se entregó, no sale. Si algo cambió, sale una vez en la siguiente entrega como «Corregida después de entregarse». Quién lo cerró y a qué hora se capturó no cuentan como cambio.
 - **Ingreso posquirúrgico sin su cirugía registrada:** sale operado en la guardia en que ingresó, aunque se capture cuando el paciente ya entró a otra cirugía.
 - **Las horas** son las del hospital. Los datos del paciente son los de ahora. De una entrega ya cerrada se guarda lo de siempre (cuántos pacientes, cuántos por sección y los pendientes que quedaron) y no cambia.
 - **«Cirugías hoy» del jefe:** las de la guardia en curso, de 07:00 a 07:00. Las suspendidas se dicen aparte y no suman. El calendario de abajo sigue siendo la programación del día.

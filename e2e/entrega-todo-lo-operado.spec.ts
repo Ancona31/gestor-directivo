@@ -478,3 +478,196 @@ test("la guardia que nunca entregó: lo que cerró tarde lo enseña la siguiente
   await expect(paso(page).locator("[data-resumen-cirugias]")).toBeVisible();
   await expect(anterior).toHaveCount(0);
 });
+
+/** Para operar en cualquier guardia pasada: horas contadas desde las 07:00 de hoy del hospital. */
+async function quirofanoDePrueba(j: Jefatura, residente: string) {
+  const app = (await dispositivoDe(j.servicioId, residente)).schema("app");
+  const cirujano = await idDe(j.servicioId, j.medicos[0]);
+  const h = (horas: number) =>
+    `(app.inicio_de_guardia('${j.servicioId}', app.dia_de_guardia_de('${j.servicioId}', now())) + interval '${Math.round(horas * 60)} minutes')`;
+  const en = (horas: number) => psql(`select to_json(${h(horas)})#>>'{}'`);
+  const cerrar = async (id: string, entro: number, mas: object = {}) => {
+    const { error } = await app.rpc("fn_cerrar_cirugia", {
+      p_cirugia: id,
+      p_datos: {
+        fue_la_planeada: true,
+        complicaciones: false,
+        sangrado_ml: 50,
+        entrada: en(entro),
+        salida: en(entro + 1),
+        mayor: true,
+        herida: "limpia",
+        destino: "casa",
+        ...mas,
+      },
+    });
+    expect(error).toBeNull();
+  };
+  /**
+   * Se registró a su hora: en la prueba todo se captura ahora, y la app no acepta entradas de hace más
+   * de tres días. `cerrada` null: sigue abierta.
+   */
+  const operar = async (paciente: object, que: string, entro: number, cerrada: number | null) => {
+    const capturada = Math.max(entro, -60);
+    const { data, error } = await app.rpc("fn_solicitar_urgencia", {
+      p_paciente: paciente as never,
+      p_datos: {
+        entrada_en: en(capturada),
+        diagnostico_cie10: "S82.2",
+        diagnostico_texto: "Fractura expuesta de tibia",
+        procedimiento_cie9: "78.17",
+        procedimiento_texto: que,
+        motivo: "fractura_expuesta",
+        cirujano_id: cirujano,
+      },
+      p_clave: randomUUID(),
+    });
+    expect(error).toBeNull();
+    const id = data as string;
+    if (cerrada !== null) await cerrar(id, capturada);
+    psql(`set session_replication_role = replica;
+          update public.cirugia_urgencias set entrada_en = ${h(entro)}, solicitada_en = ${h(entro)} where cirugia_id = '${id}';
+          update public.cirugias set cerrada_en = ${h(cerrada ?? 0)}, entrada_quirofano = ${h(entro)},
+                 salida_quirofano = ${h(entro + 1)} where id = '${id}' and estado = 'realizada'`);
+    return id;
+  };
+  /** El jefe anula ese cierre. */
+  const anular = (id: string) =>
+    psql(`begin;
+          select set_config('request.jwt.claims', json_build_object('sub', p.auth_user_id, 'session_id', gen_random_uuid())::text, true),
+                 set_config('request.jwt.claim.sub', p.auth_user_id::text, true)
+            from public.personal p where p.servicio_id = '${j.servicioId}' and p.tipo = 'jefe' and p.auth_user_id is not null;
+          select app.fn_anular_cierre('${id}', 'Prueba de anular');
+          commit`);
+  /** Una entrega ya hecha: el corte (días desde hoy) y a qué hora. */
+  const hecha = (corte: number, horas: number) =>
+    psql(`insert into public.entregas_guardia (unidad_id, servicio_id, clave_idempotencia, guardia_desde, pacientes, entregada_en, relevo)
+          select s.unidad_id, s.id, gen_random_uuid(), app.inicio_guardia_del_relevo(s.id, d.dia), 0, ${h(horas)}, d.dia
+            from public.servicios s
+           cross join lateral (select app.dia_de_guardia_de(s.id, now()) + ${corte} as dia) d
+           where s.id = '${j.servicioId}'`);
+  let n = 0;
+  const fuera = (nombre: string) => ({
+    nombre,
+    edad: "46",
+    sexo: "M",
+    nss: `13897200${String(++n).padStart(2, "0")}`,
+    agregado: "1M1980OR",
+  });
+  return { app, en, operar, cerrar, anular, hecha, fuera };
+}
+
+test("varias guardias seguidas sin entregar: salen todas sus cirugías, cada una con el nombre de la suya", async ({
+  page,
+}) => {
+  const { j, quien } = await conTresGuardias();
+  horaLocalDelServicio(j.servicioId, 10);
+  const debe = letra(j, -1);
+  const q = await quirofanoDePrueba(j, quien[debe]);
+  // La última entrega fue hace tres días; las dos guardias de en medio nunca entregaron.
+  await q.operar(q.fuera("Ficticio Ya Dicho"), "Lavado de codo", -90, -88);
+  q.hecha(-3, -71.7);
+  await q.operar(q.fuera("Ficticio Uno"), "Lavado de tobillo", -66, -64);
+  await q.operar(q.fuera("Ficticio Dos"), "Lavado de rodilla", -54, -52);
+  await q.operar(q.fuera("Ficticio Tres"), "Lavado de hombro", -42, -40);
+  await q.operar(q.fuera("Ficticio Cuatro"), "Lavado de muñeca", -5, -4);
+
+  await entrar(page, j, quien[debe]);
+  await hastaElFinal(page);
+  const anterior = paso(page).locator("[data-cirugias-aparte='anterior']");
+  await expect(anterior).toContainText("De guardias anteriores · 3");
+  for (const [nombre, dias] of [
+    ["Ficticio Uno", -3],
+    ["Ficticio Dos", -3],
+    ["Ficticio Tres", -2],
+  ] as const)
+    await expect(anterior.locator("[id^='cx-']", { hasText: nombre })).toContainText(
+      `De la guardia ${letra(j, dias)} del `,
+    );
+  await expect(anterior).not.toContainText("Ficticio Ya Dicho");
+  await expect(anterior).not.toContainText("Ficticio Cuatro");
+  await expect(paso(page).locator("[data-resumen-cirugias]")).toContainText("1 realizada");
+  await fotos(page, "8-varias-sin-entregar", () => anterior.scrollIntoViewIfNeeded());
+});
+
+test("cierre anulado y vuelto a cerrar: si no cambió no sale; si cambió, corregida. Sin cerrar es «por operar» en las tres", async ({
+  page,
+}) => {
+  const { j, quien } = await conTresGuardias();
+  horaLocalDelServicio(j.servicioId, 10);
+  const debe = letra(j, -1);
+  const antes = letra(j, -2);
+  const q = await quirofanoDePrueba(j, quien[debe]);
+  // De la guardia de antes, ya entregadas ayer a las 07:20.
+  const igual = await q.operar(q.fuera("Ficticio Igual"), "Lavado de codo", -29, -27);
+  const cambio = await q.operar(q.fuera("Ficticio Que Cambió"), "Lavado de rodilla", -28, -26);
+  q.hecha(-1, -23.7);
+  q.anular(igual);
+  q.anular(cambio);
+  await q.cerrar(igual, -29);
+  await q.cerrar(cambio, -28, { sangrado_ml: 400 });
+  // De la que entrega: una realizada y dos sin cerrar, una de un internado. Y otra abierta en la de hoy.
+  const { data, error } = await q.app.rpc("fn_ingresar_paciente", {
+    p_diagnostico_cie10: "S82.2",
+    p_clave_idempotencia: randomUUID(),
+    p_nombre_completo: "Ficticio Internado",
+    p_via_ingreso: "urgencias",
+    p_nss: "1389720099",
+    p_agregado: "1M1980OR",
+    p_diagnostico_texto: "Fractura expuesta de tibia",
+    p_requiere_protocolo: false,
+    p_comorbilidades: [],
+    p_sin_alergias_conocidas: true,
+    p_anticoagulante: false,
+    p_lado: "derecho",
+    p_ingreso_en: q.en(-40),
+  });
+  expect(error).toBeNull();
+  const { estancia_id } = data as unknown as { estancia_id: string };
+  await q.operar({ estancia_id }, "Fijación externa de tibia", -5, null);
+  await q.operar(q.fuera("Ficticio Abierto"), "Lavado de cadera", -4, null);
+  await q.operar(q.fuera("Ficticio Cerrado"), "Lavado de mano", -8, -6);
+  await q.operar(q.fuera("Ficticio De Hoy"), "Lavado de pie", 1, null);
+
+  await entrar(page, j, quien[debe]);
+  const comoVa = page.locator("[data-cirugias-guardia]").first();
+  await expect(comoVa).toHaveAttribute("data-cirugias-guardia", "3");
+  await expect(comoVa).toContainText(/2\s*por operar/);
+  await page.goto("/hoy/entrega");
+  const tarjeta = paso(page).locator("[data-tarjeta-entrega]");
+  await expect(tarjeta).toContainText("Ficticio Internado");
+  await expect(tarjeta).toContainText("Por operar");
+  await expect(tarjeta).toContainText(/Entró a quirófano hoy a las 02:00: .*fijación externa/i);
+  await expect(tarjeta).not.toContainText(/posoperad|se operó|marcar su salida/i);
+  await fotos(page, "9-por-operar", () => tarjeta.scrollIntoViewIfNeeded());
+  await hastaElFinal(page, null);
+  await expect(paso(page).locator("[data-resumen-cirugias]")).toContainText(
+    "1 realizada · 2 por operar",
+  );
+  await expect(paso(page).locator("[data-cirugias-aparte='por-operar']")).toContainText(
+    "Ficticio Abierto",
+  );
+  await expect(paso(page).locator("[data-cirugias-aparte='sin-internar']")).not.toContainText(
+    "Ficticio Abierto",
+  );
+  const anterior = paso(page).locator("[data-cirugias-aparte='anterior']");
+  await expect(anterior).toContainText("De guardias anteriores · 1");
+  await expect(anterior).toContainText("Ficticio Que Cambió");
+  await expect(anterior).toContainText(/Corregida después de entregarse · .*sangró 400 ml/);
+  await expect(anterior).toContainText(`De la guardia ${antes} del `);
+  await expect(
+    page.locator("[data-cirugias-aparte]").filter({ hasText: "Ficticio Igual" }),
+  ).toHaveCount(0);
+  await fotos(page, "10-corregida", () => anterior.scrollIntoViewIfNeeded());
+
+  await page.context().clearCookies();
+  await page.goto("/entrar");
+  await page.getByLabel("Correo").fill(j.correo);
+  await page.getByLabel("Contraseña").fill(j.contrasena);
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page).toHaveURL(/\/jefatura$/);
+  await expect(page.locator("[data-kpi='cirugias-hoy']")).toHaveText(
+    /Cirugías hoy\s*1\s*ninguna realizada · 1 por operar/,
+  );
+  await fotos(page, "11-cirugias-hoy-por-operar", async () => undefined);
+});

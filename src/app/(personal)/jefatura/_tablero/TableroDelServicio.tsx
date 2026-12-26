@@ -158,6 +158,7 @@ function Cifras({ d }: { d: Omit<DatosTableroServicio, "huellaEnVivo"> }) {
                   cx.realizadas
                     ? plural(cx.realizadas, "realizada", "realizadas")
                     : "ninguna realizada",
+                  cx.porOperar ? `${cx.porOperar} por operar` : null,
                   cx.suspendidas ? plural(cx.suspendidas, "suspendida", "suspendidas") : null,
                 ]
                   .filter(Boolean)

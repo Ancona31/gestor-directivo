@@ -1,5 +1,5 @@
 import { ZONA_HORARIA } from "@/lib/dominio/fechas";
-import { renglonCirugiaAparte } from "@/lib/dominio/censo/salidas";
+import { cuentaDeCirugias, renglonCirugiaAparte } from "@/lib/dominio/censo/salidas";
 import { describe, expect, it } from "vitest";
 import {
   DESPUES,
@@ -588,13 +588,30 @@ describe("todo lo que se operó en la guardia (Ángel, 26 dic; 1389)", () => {
   it("la urgencia sin cerrar no dice cómo salió", () => {
     const p = parrafosEntrega(
       fila([cirugia({ sin_cerrar: true, sangrado_ml: null })]),
-      "posoperados",
+      "por_operar",
       reloj,
     );
     expect(p.slice(1, 3)).toEqual([
       "Entró a quirófano ayer a las 14:20 en Sala 3: lavado de tibia (Dra. Prueba Uno).",
       "Falta registrar cómo terminó.",
     ]);
+    expect(p.join(" ")).not.toMatch(/operó|marcar su salida/);
+  });
+
+  it("la cuenta dice lo mismo que «Cómo va la guardia»: realizadas y por operar", () => {
+    expect(cuentaDeCirugias({ realizadas: 5, por_operar: 1 })).toBe("5 realizadas · 1 por operar");
+    expect(cuentaDeCirugias({ realizadas: 1, por_operar: 0 })).toBe("1 realizada");
+    expect(cuentaDeCirugias({ realizadas: 0, por_operar: 0 })).toBe("Ninguna");
+  });
+
+  it("la que se corrigió después de entregarse lo dice, en su renglón y en la tarjeta", () => {
+    const c = cirugia({ corregida: true, sangrado_ml: 400 });
+    expect(
+      renglonCirugiaAparte({ ...c, nombre: "Ficticio", cama: null, guardia: null }, reloj).detalle,
+    ).toMatch(/^Corregida después de entregarse · Ayer .*sangró 400 ml$/);
+    expect(parrafosEntrega(fila([c]), "posoperados", reloj)).toContain(
+      "Corregida después de entregarse.",
+    );
   });
 
   it("la que no va en una tarjeta: su renglón, con la hora de su hospital", () => {

@@ -1,6 +1,6 @@
--- Pruebas de 1389 (decidido el 26-dic): lo que una guardia cerró tarde lo enseña la siguiente entrega que se haga, con el
--- nombre de su guardia, aunque esa guardia nunca entregue. Nunca se pierde ni se repite, y lo que dijo una entrega ya
--- hecha no cambia.
+-- Pruebas de 1389 (decidido el 26-dic): si una guardia nunca entregó, o el jefe la dio por entregada, la siguiente entrega
+-- que se haga enseña TODAS sus cirugías, con el nombre de su guardia; de la que sí entregó, lo que se cerró después.
+-- Nunca se pierde ni se repite, y lo que dijo una entrega ya hecha no cambia.
 -- Dos semanas de entregas en dos hospitales (Mérida y Tijuana): a tiempo, a las 05:30, tardía después de que la siguiente
 -- ya entregó, dada por entregada por el jefe y nunca hecha, una o dos seguidas. Cientos de cirugías cerradas a toda clase de horas.
 -- Vale a cualquier hora: todo pasó antes de las 07:00 de hoy de cada unidad, menos la entrega que falta por hacer.
@@ -66,7 +66,7 @@ select m.id, v.unidad_id, v.id, m.id, 'urgencia', case clase when 1 then 'realiz
        case clase when 1 then entro end, case clase when 1 then entro + interval '1 minute' end, case clase when 1 then registro end
   from muchas m join public.servicios v on v.id = pg_temp.u(s);
 insert into public.cirugia_urgencias (unidad_id, servicio_id, cirugia_id, motivo, entrada_en, guardia, solicitada_por, solicitada_en, folio_texto, clave_idempotencia)
-select v.unidad_id, v.id, m.id, 'fractura_expuesta', entro, pg_temp.corte(s, g), pg_temp.u('e' || right(s, 1)), case clase when 1 then entro else registro end,
+select v.unidad_id, v.id, m.id, 'fractura_expuesta', entro, pg_temp.corte(s, g), pg_temp.u('e' || right(s, 1)), registro,
        'UR-' || lpad((n / 1000)::text, 6, '0') || '-' || lpad((n % 1000)::text, 3, '0'), gen_random_uuid()
   from muchas m join public.servicios v on v.id = pg_temp.u(s);
 set local session_replication_role = origin;
@@ -90,17 +90,16 @@ do $$ begin perform pg_temp.cuenta('b1'); insert into dicho select 'b1', * from 
 reset role;
 
 -- ── 1. Cada una, una sola vez, en la primera que se hizo después de registrarse ─────────────────────
--- «Tarde»: después de las 07:00 en que terminó su guardia, o de que su guardia entregara. La dice la suya si alcanzó.
+-- La dice la suya si entregó después de que se registró; la que hoy todavía puede entregar, también la dirá ella.
 create temp view debidas as
-select m.*, m.registro >= pg_temp.siete(m.s, g + 1) or m.registro > p.hecha as tarde,
-       p.como in ('a tiempo', 'a las 05:30', 'tarde') and m.registro <= p.hecha as la_dijo_la_suya
+select m.*, p.como in ('a tiempo', 'a las 05:30', 'tarde') and m.registro <= p.hecha or (p.hecha is null and p.n = 14) as la_dijo_la_suya
   from muchas m join plan p on p.s = m.s and p.n = m.g + 1;
 do $$
 declare mal text; hay integer;
 begin
   select string_agg(format('%s, guardia %s, registrada %s: salió %s veces', d.s, d.g, d.registro, v.veces), E'\n') into mal
     from debidas d cross join lateral (select count(*) as veces from dicho x where x.id = d.id) v
-   where v.veces <> case when d.tarde and not d.la_dijo_la_suya then 1 else 0 end;
+   where v.veces <> case when d.la_dijo_la_suya then 0 else 1 end;
   assert mal is null, E'se pierden o se repiten:\n' || mal;
   -- Nunca antes de registrarse, ni la trae quien ya había entregado; y con el nombre y el día de su guardia.
   select string_agg(format('%s, guardia %s, entrega %s', d.s, d.g, x.n), E'\n') into mal
@@ -133,8 +132,8 @@ begin
     perform pg_temp.cuenta(s);
     for n in 1..15 loop
       e := app.entrega_de_guardia_en(pg_temp.corte(s, n)); va := app.cirugias_de_la_guardia(pg_temp.corte(s, n) - 1);
-      assert (e ->> 'cirugias_operadas')::integer = (va ->> 'total')::integer
-         and (n > 13 or (va ->> 'total')::integer > 15), format('%s, entrega %s: %s y %s', s, n, e ->> 'cirugias_operadas', va ->> 'total');
+      assert (e #>> '{cirugias,total}')::integer = (va ->> 'total')::integer
+         and (n > 13 or (va ->> 'total')::integer > 15), format('%s, entrega %s: %s y %s', s, n, e -> 'cirugias', va ->> 'total');
       -- Una misma cirugía no sale dos veces en la misma entrega.
       assert (select count(*) = count(distinct p ->> 'cirugia_id') from jsonb_array_elements(e -> 'cirugias_aparte') p), 'repetida';
       if n = 14 then
@@ -159,14 +158,17 @@ begin
   assert pg_temp.donde(1, '23 hours 10 minutes', '10 hours') = 4, 'nunca entregó y la siguiente se adelantó';
   -- Dos seguidas sin entregar (cortes 7 y 8): lo tardío de las dos, en la 9.
   assert pg_temp.donde(6, '23 hours 10 minutes', '10 hours') = 9 and pg_temp.donde(7, '23 hours 10 minutes', '70 minutes') = 9, 'dos seguidas';
-  -- Lo que esas dos cerraron a tiempo, antes de sus 07:00, no es tardío.
-  assert pg_temp.donde(6, '1 hour', '10 hours') is null, 'a tiempo';
+  -- También lo que esas dos cerraron a tiempo, antes de sus 07:00: nadie lo había dicho.
+  assert pg_temp.donde(6, '1 hour', '10 hours') = 9 and pg_temp.donde(7, '1 hour', '1 minute') = 9 and pg_temp.donde(1, '1 hour', '1 minute') = 4, 'a tiempo';
+  -- La que sí entregó ya lo había dicho.
+  assert pg_temp.donde(2, '1 hour', '1 minute') is null, 'lo dijo la suya';
   -- Tardía (corte 5, a las 05:45) después de que la 6 entregó 05:30: lo que alcanzó a decir la suya no sale en otra…
   assert pg_temp.donde(4, '23 hours 10 minutes', '10 hours') is null, 'la dijo la tardía';
   -- …y lo que se cerró después de la tardía, en la 9: la 6 ya había entregado, y la 7 y la 8 nunca.
   assert pg_temp.donde(4, '23 hours 10 minutes', '47 hours') = 9, 'después de la tardía';
   -- La que dio por entregada el jefe (corte 10) no enseñó nada: lo tardío sigue hasta la primera que se hizo.
-  assert pg_temp.donde(9, '23 hours 10 minutes', '70 minutes') = 12, 'la dio por entregada el jefe';
+  assert pg_temp.donde(9, '23 hours 10 minutes', '70 minutes') = 12
+     and pg_temp.donde(9, '1 hour', '1 minute') = 12, 'la dio por entregada el jefe';
 end $$;
 
 -- ── 3. Lo que ya dijeron no cambia, ni por cerrar otra ni por entregar después ──────────────────────
@@ -196,7 +198,7 @@ begin
   end loop;
 end $$;
 
--- ── 4. Un servicio que nunca ha entregado: lo tardío de la última semana, y no toda su historia ─────
+-- ── 4. Un servicio que nunca ha entregado: lo de la última semana, y no toda su historia ─────
 reset role;
 set local session_replication_role = replica;
 delete from public.entregas_guardia where servicio_id = pg_temp.u('b1');

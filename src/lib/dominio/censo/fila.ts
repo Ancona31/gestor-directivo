@@ -666,6 +666,8 @@ export type SeccionEntrega =
   | "graves"
   | "ingresos"
   | "posoperados"
+  /** Solo en la pantalla: los de «posoperados» cuya cirugía sigue sin cerrar (separarPorOperar). */
+  | "por_operar"
   | "altas"
   | "prealtas"
   | "detenidos"
@@ -706,13 +708,15 @@ export interface CirugiaDeLaEntrega {
   complicaciones_texto?: string | null;
   /** Urgencia que entró y todavía no se cierra. */
   sin_cerrar?: boolean;
+  /** Una entrega ya la dijo; el jefe anuló su cierre y se cerró con algo distinto. */
+  corregida?: boolean;
 }
 
 /** Una cirugía que no va en la tarjeta de un paciente (1389): quien no se internó, o la de una guardia anterior. */
 export interface CirugiaAparte extends CirugiaDeLaEntrega {
   nombre: string;
   cama: string | null;
-  /** La guardia a la que pertenece, si no es la que se entrega: se cerró después de que esa entregara. */
+  /** La guardia a la que pertenece, si no es la que se entrega: esa nunca entregó o ya no alcanzó a decirla. */
   guardia: { dia: string; nombre: string | null } | null;
 }
 
@@ -723,8 +727,8 @@ export interface EntregaDeGuardiaCrudo {
    */
   guardia: { fecha: string; desde: string; hasta: string; corte?: string | null };
   generado_en: string;
-  /** Cuántas cirugías de esta guardia trae: las de «Cómo va la guardia» que ya entraron (1389). */
-  cirugias_operadas?: number;
+  /** La cuenta de «Cómo va la guardia», con sus mismas palabras (1389). */
+  cirugias?: { total: number; realizadas: number; por_operar: number };
   cirugias_aparte?: CirugiaAparte[];
   secciones: {
     clave: SeccionEntrega;
