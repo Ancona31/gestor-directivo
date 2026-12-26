@@ -144,7 +144,7 @@ begin
         r := pg_temp.contesta(q);
         assert pg_temp.escrito() > n, de || ': la primera vez guarda';
         n := pg_temp.escrito();
-        assert pg_temp.contesta(q) @> (r - '{programaciones,version,avisos}'::text[] - case when c.n like '%sin lo visto' then '{antes,quedo,cambio,protegido}' else '{}' end::text[]) and pg_temp.escrito() = n, de || ': contesta lo mismo sin escribir: ' || pg_temp.contesta(q) || ' · ' || r;
+        assert pg_temp.contesta(q) @> (r - '{programaciones,version,avisos}'::text[] - case when c.n like '%sin lo visto%' then '{antes,quedo,cambio,protegido}' else '{}' end::text[]) and pg_temp.escrito() = n, de || ': contesta lo mismo sin escribir: ' || pg_temp.contesta(q) || ' · ' || r;
         perform pg_temp.haz('beto', c.otro);
         perform pg_temp.soy(c.quien);
         n := pg_temp.escrito();
