@@ -70,17 +70,25 @@ export const PENDIENTES_PROTOCOLO: readonly TipoPendiente[] = [
 ];
 
 /**
+ * ¿Es pieza del protocolo de este paciente? En un operado la radiografía de la lesión ya no lo es
+ * (Ángel, 25 dic): es la imagen «Lesión, antes» de su resultado (`imagenesDelOperado`).
+ */
+export const esPiezaDelProtocolo = (tipo: TipoPendiente, operado: boolean | undefined): boolean =>
+  PENDIENTES_PROTOCOLO.includes(tipo) && !(operado && tipo === "rx_lesion");
+
+/**
  * ¿Tiene el protocolo prequirúrgico pendiente? Igual que app.protocolo_pendiente (0421): sin
  * cirugía realizada y con algún pendiente del protocolo abierto. Con él, irse pide antes por qué
  * se va sin operarse (candado de alta).
  */
 export function protocoloPendiente(f: {
   cirugia?: { estado: string } | null;
+  operado?: boolean;
   pendientes: readonly { tipo: TipoPendiente }[];
 }): boolean {
   return (
     f.cirugia?.estado !== "realizada" &&
-    f.pendientes.some((p) => PENDIENTES_PROTOCOLO.includes(p.tipo))
+    f.pendientes.some((p) => esPiezaDelProtocolo(p.tipo, f.operado))
   );
 }
 
@@ -189,7 +197,7 @@ type Entrada = Pick<
   | "grave"
   | "pendientes"
 > &
-  Partial<Pick<FilaCenso, "actualizacion" | "programar" | "valoraciones" | "demora">>;
+  Partial<Pick<FilaCenso, "actualizacion" | "programar" | "valoraciones" | "demora" | "operado">>;
 
 export function siguientePaso(f: Entrada, ahora: Date): SiguientePaso {
   const estado = estadoEfectivo(f.estado, f.prealta_hasta, ahora);
@@ -249,7 +257,7 @@ export function siguientePaso(f: Entrada, ahora: Date): SiguientePaso {
         accionable: true,
       };
     }
-    const protocolo = f.pendientes.filter((p) => PENDIENTES_PROTOCOLO.includes(p.tipo));
+    const protocolo = f.pendientes.filter((p) => esPiezaDelProtocolo(p.tipo, f.operado));
     if (protocolo.length > 0 || estado === "recien_ingresado") {
       return {
         accion: "completar_protocolo",

@@ -1815,6 +1815,10 @@ export function planDeIngreso(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA)
     [d.estudioLesion, "lesion"],
   ];
   if (posqx) estudios.push([d.estudioResultado, "resultado"]);
+  // De consulta externa ya operado y sin cirugía ligada (con ella nace al ligarla): no se le pregunta
+  // (ni un toque más), pero su control queda por contestar en la ficha, con foto o «No aplica» (1380).
+  else if (posoperadoDeExterna(d) && !cirugiaALigar(d))
+    estudios.push([{ decision: "en_espera" }, "resultado"]);
   for (const [e, momento] of estudios) {
     if (!e || !estudioContestado(e)) continue;
     despues.push({

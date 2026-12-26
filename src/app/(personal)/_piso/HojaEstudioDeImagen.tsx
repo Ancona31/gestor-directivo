@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Subir las fotos del estudio de la lesión desde la tarjeta (1129), cada una con su vista: la
+ * Subir las fotos de la lesión o del control desde donde sea (1129, 1380), cada una con su vista: la
  * proyección que falta (una sola es válida; la otra se agrega después, Ángel) o el estudio de quien
  * ingresó sin él. Las mismas ranuras que el ingreso y el cierre de Quirófano (`RanurasDeEstudio`) y
  * la misma subida (`useFotosDeEstudio`): reserva con su vista → Storage → confirmación. Al final se
@@ -14,7 +14,16 @@ import { RanurasDeEstudio, type FotoTomada } from "@/componentes/fotos/RanurasDe
 import { useFotosDeEstudio } from "@/componentes/fotos/useFotosDeEstudio";
 import { ETIQUETA_VISTA, resumenDeVistas } from "@/lib/dominio/censo/estudios-de-imagen";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
-import { cerrarEstudioConFotosAccion } from "./acciones-adjuntos";
+import { cerrarEstudioConFotosAccion, prepararEstudioAccion } from "./acciones-adjuntos";
+
+export interface DestinoDeEstudio {
+  estanciaId: string;
+  /** Null: aún no tiene ese pendiente; nace al guardar, no al abrir la hoja. */
+  pendienteId: string | null;
+  /** Por omisión, la lesión. */
+  tipo?: "rx_lesion" | "rx_control";
+  falta?: "ap" | "lateral" | null;
+}
 
 export function HojaEstudioDeImagen({
   destino,
@@ -22,8 +31,8 @@ export function HojaEstudioDeImagen({
   alCerrar,
   alGuardar,
 }: {
-  /** El pendiente de la lesión al que se ligan las fotos (null: cerrada). */
-  destino: { estanciaId: string; pendienteId: string; falta: "ap" | "lateral" | null } | null;
+  /** El pendiente al que se ligan las fotos (null: cerrada). */
+  destino: DestinoDeEstudio | null;
   paciente: string;
   alCerrar: () => void;
   /** Ya subidas y confirmadas: «Rx AP y lateral». */
@@ -31,11 +40,15 @@ export function HojaEstudioDeImagen({
 }) {
   const [fotos, setFotos] = useState<FotoTomada[]>([]);
   const subida = useFotosDeEstudio();
-  const ocupado = subida.fase === "subiendo";
+  const [preparando, setPreparando] = useState(false);
+  const [errorAlPreparar, setErrorAlPreparar] = useState<string | null>(null);
+  const ocupado = preparando || subida.fase === "subiendo";
+  const tipo = destino?.tipo ?? "rx_lesion";
 
   const soltar = () => {
     for (const f of fotos) URL.revokeObjectURL(f.url);
     setFotos([]);
+    setErrorAlPreparar(null);
     subida.reiniciar();
   };
   const cerrar = () => {
@@ -46,7 +59,18 @@ export function HojaEstudioDeImagen({
 
   async function guardar() {
     if (!destino || !fotos.length) return;
-    const pendienteId = destino.pendienteId;
+    let id = destino.pendienteId;
+    setErrorAlPreparar(null);
+    if (!id) {
+      setPreparando(true);
+      const p = await prepararEstudioAccion(destino.estanciaId, tipo).catch(
+        siFallaLaAccion(() => ({ ok: false as const, error: "No hubo conexión." })),
+      );
+      setPreparando(false);
+      if (!p.ok) return setErrorAlPreparar(p.error);
+      id = p.valor.pendienteId;
+    }
+    const pendienteId = id;
     const ok = await subida.subir(
       { estanciaId: destino.estanciaId, pendienteId },
       fotos,
@@ -65,7 +89,9 @@ export function HojaEstudioDeImagen({
 
   const titulo = destino?.falta
     ? `Agregar ${ETIQUETA_VISTA[destino.falta]}`
-    : "Fotos del estudio de la lesión";
+    : tipo === "rx_control"
+      ? "Fotos del control"
+      : "Fotos del estudio de la lesión";
 
   return (
     <Hoja
@@ -81,11 +107,13 @@ export function HojaEstudioDeImagen({
           onClick={() => void guardar()}
           data-guardar-estudio=""
         >
-          {ocupado
-            ? `Subiendo… ${Math.round(subida.progreso * 100)} %`
-            : subida.error?.reintentable
-              ? "Reintentar"
-              : "Guardar"}
+          {preparando
+            ? "Subiendo…"
+            : ocupado
+              ? `Subiendo… ${Math.round(subida.progreso * 100)} %`
+              : subida.error?.reintentable
+                ? "Reintentar"
+                : "Guardar"}
         </Boton>
       }
     >
@@ -94,6 +122,7 @@ export function HojaEstudioDeImagen({
           Una sola proyección es válida; la otra se puede agregar después sin que quede pendiente.
         </p>
         {destino ? <RanurasDeEstudio prefijo="tarjeta" fotos={fotos} alCambiar={setFotos} /> : null}
+        {errorAlPreparar ? <Aviso tono="atencion">{errorAlPreparar}</Aviso> : null}
         {subida.error ? <Aviso tono="atencion">{subida.error.texto}</Aviso> : null}
       </div>
     </Hoja>

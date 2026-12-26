@@ -42,6 +42,7 @@ import {
   ETIQUETA_VIA,
   camaAjena,
   esDeProtocolo,
+  imagenesDelOperado,
   estadoProgramar,
   lineaProgramar,
   recomendacionesDeFila,
@@ -70,7 +71,9 @@ import {
   accionProtocolo,
   iniciarProtocoloALaVista,
   TITULO_ACCION_PROTOCOLO,
+  textoPendiente,
   type RenglonHistorial,
+  type TipoPendiente,
   type AlertaLab,
   type EstudioLab,
   type PedidoPendiente,
@@ -105,6 +108,7 @@ import { ResultadoCirugia } from "./ResultadoCirugia";
 import { QuirofanoEnFicha } from "./QuirofanoEnFicha";
 import { textoEstadoProgramado } from "@/lib/dominio/censo/quirofano-en-piso";
 import {
+  BotonEvidencia,
   DetallePendiente,
   ErrorDeLectura,
   FilaHecha,
@@ -325,11 +329,26 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
   type RenglonProtocolo =
     | { tipo: "abierto"; p: (typeof pendientes)[number] }
     | { tipo: "hecho" | "optimista"; r: RenglonHistorial };
-  const abiertosProtocolo = pendientes.filter((x) => esDeProtocolo(x.tipo));
-  // La Rx de control es el resultado de la cirugía: va en su propio bloque, siempre a la vista
-  // (abierta o hecha), y no se va a "Otros pendientes completados".
-  const abiertosOtros = pendientes.filter((x) => !esDeProtocolo(x.tipo) && x.tipo !== "rx_control");
-  const otrosCompletados = (historial?.otros ?? []).filter((r) => r.tipo !== "rx_control");
+  // Las dos imágenes del operado (Ángel, 25 dic): «Lesión, antes» y «Control, después» van en su
+  // propio bloque, siempre a la vista, y no se repiten en el protocolo ni en ninguna otra lista.
+  const lecturaFotos = useFotosDePendientes(p.estancia_id);
+  const { lista: fotosPendientes, error: errorFotos, recargar: recargarFotos } = lecturaFotos;
+  const contestados = [...(historial?.protocolo ?? []), ...(historial?.otros ?? [])];
+  const imagenes = imagenesDelOperado({
+    operado: p.operado,
+    pendientes: p.pendientes,
+    historial: contestados,
+    fotos: fotosPendientes ?? [],
+  });
+  const enImagenes = (id: string) => imagenes?.ids.has(id) ?? false;
+  const lesionAparte = Boolean(imagenes?.lesion);
+  const esDelProtocolo = (t: TipoPendiente) =>
+    esDeProtocolo(t) && !(lesionAparte && t === "rx_lesion");
+  const abiertosProtocolo = pendientes.filter((x) => esDelProtocolo(x.tipo));
+  const abiertosOtros = pendientes.filter((x) => !esDelProtocolo(x.tipo) && !enImagenes(x.id));
+  const otrosCompletados = contestados.filter(
+    (r) => r.estado !== "abierto" && !esDelProtocolo(r.tipo) && !enImagenes(r.id),
+  );
   // Evolución de fotos (f1, 0660): cada serie con foto es UN renglón en completados y abre su
   // evolución; en la ficha, la vuelta abierta dice cuántas fotos lleva y si falta la de hoy.
   const {
@@ -388,40 +407,12 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
     }, 100);
     return soltar;
   }, [p.pendientes]);
-  const lecturaFotos = useFotosDePendientes(p.estancia_id);
-  const { lista: fotosPendientes, error: errorFotos, recargar: recargarFotos } = lecturaFotos;
   const lecturaLabs = useParteDeFicha(p.estancia_id, "laboratorios", `${piso.versionFotos}`);
-  const rxControl: RenglonProtocolo[] = [
-    ...(historial?.otros ?? [])
-      .filter((r) => r.tipo === "rx_control")
-      .map((r) => ({ tipo: "hecho" as const, r })),
-    ...p.pendientes
-      .filter((x) => x.tipo === "rx_control")
-      .map((x): RenglonProtocolo =>
-        piso.oculto(x.id)
-          ? {
-              tipo: "optimista",
-              r: {
-                id: x.id,
-                tipo: x.tipo,
-                descripcion: x.descripcion ?? null,
-                estado: "resuelto",
-                origen: x.origen,
-                cierre_decision: "hecho",
-                cierre_nota: null,
-                creado_en: x.creado_en,
-                cerrado_en: new Date().toISOString(),
-                cerrado_por: null,
-                fotos: [],
-              },
-            }
-          : { tipo: "abierto", p: x },
-      ),
-  ];
   const protocolo: RenglonProtocolo[] = (() => {
     const abiertos = new Map(abiertosProtocolo.map((x) => [x.id, x]));
     const filas: RenglonProtocolo[] = [];
     for (const r of historial?.protocolo ?? []) {
+      if (!esDelProtocolo(r.tipo)) continue;
       if (r.estado === "abierto") {
         const a = abiertos.get(r.id);
         if (a) {
@@ -480,11 +471,64 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
           (r) => r.id === detalle,
         ) ?? null);
 
+  /** Foto (o nota) sin completar; el simple, en «¿Quedó hecho?», como en Pendientes. */
+  function agregarEvidencia(x: (typeof pendientes)[number], texto: string) {
+    if (x.tipo === "otro") {
+      piso.resolver(x.id, texto, contextoPendiente(p, x, true), {
+        conEvidencia: true,
+        comoResidente: true,
+      });
+      return;
+    }
+    piso.evidencia({
+      pendienteId: x.id,
+      estanciaId: p.estancia_id,
+      tipo: x.tipo,
+      texto,
+      paciente: p.paciente.nombre,
+    });
+  }
+  const evidenciaDeHecho = (r: RenglonHistorial) =>
+    piso.evidencia({
+      pendienteId: r.id,
+      estanciaId: p.estancia_id,
+      tipo: r.tipo,
+      texto: textoPendiente(r),
+      paciente: p.paciente.nombre,
+      conNota: piso.completa,
+    });
+
+  /** La segunda línea de un pendiente abierto: en qué va, sus marcas y desde cuándo. */
+  function detalleAbierto(x: (typeof pendientes)[number]) {
+    const nacio = nacimiento(x);
+    const lineaCiclo =
+      x.tipo === "programar_cirugia" && p.programar
+        ? lineaProgramar(p.programar, abiertaEn, p.avisosProtocolo)
+        : (lineaDelHilo(x.hilo) ?? lineaDelTiempo(x));
+    return detallePendiente({
+      ciclo: lineaCiclo,
+      nuevo: nuevosAlAbrir.has(x.id),
+      prioritario: x.prioritario ?? null,
+      delJefe: Boolean(x.del_jefe),
+      // Un reabierto (deshacer, valoración anulada) es el mismo pendiente: no es eslabón.
+      encadenado: x.origen === "cadena" && !x.nacio_de,
+      hace: (
+        <TextoAntiguedad
+          nacio={nacio}
+          umbral={piso.umbralAntiguedad}
+          // «Completar protocolo» no alerta por sí mismo: alerta lo que falta (dueño, 30 nov).
+          sinAlerta={x.tipo === "programar_cirugia" && programarLeFalta(p)}
+        />
+      ),
+      enProceso: textoEnProceso(nacio, x.proceso_desde),
+      serie: marcaDeSerie(x.datos),
+    });
+  }
+
   /** Renglón de un pendiente abierto: casilla vacía; un toque lo resuelve (o corrige el dx). */
   function filaAbierta(x: (typeof pendientes)[number], className?: string) {
     const texto = p.pendientesTexto[p.pendientes.indexOf(x)] ?? ETIQUETA_PENDIENTE[x.tipo];
     const g = iconoDePendiente(x.tipo);
-    const nacio = nacimiento(x);
     // Programar, "¿Va a requerir cirugía?" y "Anotar la cama" se resuelven en su embudo; «Cerrar
     // la cirugía», en el cierre de Quirófano (p1: se cierra haciendo, no palomeando).
     const embudo = destinoDePendiente(x, p.estancia_id);
@@ -502,10 +546,8 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
     const elige = abreMaterial(x);
     const asignaAparte = asigna && (elige || Boolean(cirugiaPorCerrar(x)));
     const noAplica = ofreceNoAplica(x);
-    const lineaCiclo =
-      x.tipo === "programar_cirugia" && p.programar
-        ? lineaProgramar(p.programar, abiertaEn, p.avisosProtocolo)
-        : (lineaDelHilo(x.hilo) ?? lineaDelTiempo(x));
+    // El clip, fijo (Ángel, 25 dic), como en Pendientes: lo que se cumple en otra pantalla no lo lleva.
+    const conEvidencia = !embudo && !elige;
     return (
       <FilaLista
         key={x.id}
@@ -538,8 +580,12 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
           (x.puede_anular && !x.nace_solo) ||
           noAplica ||
           asignaAparte ||
+          conEvidencia ||
           (piso.esJefe && !x.prioritario) ? (
             <span className="flex items-center gap-0.5">
+              {conEvidencia ? (
+                <BotonEvidencia texto={texto} alTocar={() => agregarEvidencia(x, texto)} />
+              ) : null}
               {asignaAparte ? (
                 <button
                   type="button"
@@ -603,24 +649,7 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
           </span>
         }
         titulo={texto}
-        detalle={detallePendiente({
-          ciclo: lineaCiclo,
-          nuevo: nuevosAlAbrir.has(x.id),
-          prioritario: x.prioritario ?? null,
-          delJefe: Boolean(x.del_jefe),
-          // Un reabierto (deshacer, valoración anulada) es el mismo pendiente: no es eslabón.
-          encadenado: x.origen === "cadena" && !x.nacio_de,
-          hace: (
-            <TextoAntiguedad
-              nacio={nacio}
-              umbral={piso.umbralAntiguedad}
-              // «Completar protocolo» no alerta por sí mismo: alerta lo que falta (dueño, 30 nov).
-              sinAlerta={x.tipo === "programar_cirugia" && programarLeFalta(p)}
-            />
-          ),
-          enProceso: textoEnProceso(nacio, x.proceso_desde),
-          serie: marcaDeSerie(x.datos),
-        })}
+        detalle={detalleAbierto(x)}
       />
     );
   }
@@ -972,7 +1001,7 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
         </SeccionPlegableFicha>
       ),
     },
-    ...(rxControl.length > 0
+    ...(imagenes
       ? [
           {
             clave: "resultado",
@@ -980,10 +1009,40 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
               <ResultadoCirugia
                 secciones={secciones}
                 alComparar={(id) => setPedidoComparar((x) => ({ control: id, n: (x?.n ?? 0) + 1 }))}
-                filas={rxControl}
-                fotos={fotosPendientes ?? []}
-                filaAbierta={filaAbierta}
+                imagenes={imagenes}
+                cargando={!historial && !errorHistorial}
+                detalleAbierto={detalleAbierto}
+                alAsignar={
+                  piso.rol === "jefe" || piso.rol === "medico_base"
+                    ? (x) =>
+                        piso.asignar(x.id, p.pendientesTexto[p.pendientes.indexOf(x)], {
+                          ...contextoPendiente(p, x, true),
+                        })
+                    : null
+                }
+                alResolver={(x) =>
+                  piso.resolver(
+                    x.id,
+                    p.pendientesTexto[p.pendientes.indexOf(x)],
+                    contextoPendiente(p, x, true),
+                    { comoResidente: true },
+                  )
+                }
+                alPrioritario={
+                  piso.esJefe
+                    ? (x) =>
+                        setHojaPrioritario({
+                          tipo: "marcar",
+                          pendienteId: x.id,
+                          texto: p.pendientesTexto[p.pendientes.indexOf(x)],
+                        })
+                    : null
+                }
                 alAbrir={setDetalle}
+                alCambiar={() => {
+                  recargarHistorial();
+                  recargarFotos();
+                }}
                 estanciaId={p.estancia_id}
                 paciente={p.paciente.nombre}
               />
@@ -1022,6 +1081,7 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
                       r={x.r}
                       optimista={x.tipo === "optimista"}
                       alAbrir={() => setDetalle(x.r.id)}
+                      alAgregarEvidencia={() => evidenciaDeHecho(x.r)}
                     />
                   ),
                 )}
@@ -1109,6 +1169,7 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
             estanciaId={p.estancia_id}
             paciente={p.paciente.nombre}
             fotos={lecturaFotos}
+            aparte={imagenes?.ids}
           />
           <SeccionAdjuntos p={p} />
         </SeccionPlegableFicha>
@@ -1662,6 +1723,7 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
               error={errorFotos}
               alReintentar={recargarFotos}
               huecoLesion={huecoLesion}
+              controlNoAplica={imagenes?.control.noAplica ?? false}
               alIrAEstudios={() => abrirBloque("estudios")}
               pedidoComparar={pedidoComparar}
             />
@@ -1849,6 +1911,7 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
           alCerrar={() => setVerOtros(false)}
           otros={otrosCompletados}
           alElegir={(r) => setDetalle(r.id)}
+          alAgregarEvidencia={evidenciaDeHecho}
           paciente={p.paciente.nombre}
           historial={historial}
           evolucion={evolucion}
@@ -1877,6 +1940,7 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
             abrirBloque("estudios");
           }}
           reloj={evolucion}
+          alAgregarEvidencia={evidenciaDeHecho}
         />
         <HojaEvolucion
           serie={evolucion?.series.find((s) => s.id === serieAbierta) ?? null}

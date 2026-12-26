@@ -108,3 +108,34 @@ export async function cerrarEstudioDeImagen(
     nota: r.nota ?? null,
   };
 }
+
+/**
+ * «Sí aplica» o «No aplica» de la imagen de la lesión o del control (1380). `visto` es lo que la
+ * persona tenía a la vista (null: ese paciente aún no tenía ese estudio): si alguien más lo cambió, la
+ * base lo dice en lugar de pisarlo. Las fotos no se borran.
+ */
+export async function responderEstudioDeImagen(
+  cliente: ClienteSupabase,
+  d: {
+    estanciaId: string;
+    tipo: "rx_lesion" | "rx_control";
+    aplica: boolean;
+    visto: { pendienteId: string; estado: "abierto" | "resuelto" | "cancelado" } | null;
+  },
+): Promise<{ pendienteId: string; estado: "abierto" | "resuelto" | "cancelado" }> {
+  const r = (await llamar(cliente, "fn_responder_estudio_de_imagen", {
+    p_estancia: d.estanciaId,
+    p_tipo: d.tipo,
+    p_aplica: d.aplica,
+    ...(d.visto ? { p_pendiente: d.visto.pendienteId, p_estado: d.visto.estado } : {}),
+  })) as { pendiente_id: string; estado: "abierto" | "resuelto" | "cancelado" };
+  return { pendienteId: r.pendiente_id, estado: r.estado };
+}
+
+/** Cuántas fotos vivas tiene ya un pendiente (1380). */
+export async function fotosGuardadas(
+  cliente: ClienteSupabase,
+  pendienteId: string,
+): Promise<number> {
+  return Number(await llamar(cliente, "fotos_guardadas", { p_pendiente: pendienteId })) || 0;
+}

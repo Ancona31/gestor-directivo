@@ -202,6 +202,9 @@ export type Database = {
 "bytes_de_censo":
 { Args: { "c": Omit<Database["public"]['Tables']["censos_diarios"]['Row'], Database["public"]['Tables']["censos_diarios"]['ComputedFields']> }; Returns: number
                            },
+"cadena_de_estudio":
+{ Args: { "p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: (string)[]
+                           },
 "caducidad_enlace":
 { Args: { "servicio": string }; Returns: string
                            },
@@ -1198,6 +1201,14 @@ export type Database = {
 "estudio_valor":
 { Args: { "l": Omit<Database["public"]['Tables']["laboratorios"]['Row'], Database["public"]['Tables']["laboratorios"]['ComputedFields']>,"p_clave": string }; Returns: number
                            },
+"estudio_vigente":
+{ Args: { "p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: Database["public"]['Tables']["pendientes"]['Row']
+                          SetofOptions: {
+        from: "pendientes"
+        to: "pendientes"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "estudios_de_pendiente":
 { Args: Record<PropertyKey, never>; Returns: (string)[]
                            },
@@ -2572,6 +2583,9 @@ export type Database = {
 "fn_responder_cirugia":
 { Args: { "p_estancia": string,"p_requiere": boolean }; Returns: Json
                            },
+"fn_responder_estudio_de_imagen":
+{ Args: { "p_aplica": boolean,"p_estado"?: Database["public"]['Enums']["estado_pendiente"],"p_estancia": string,"p_pendiente"?: string,"p_tipo": Database["public"]['Enums']["tipo_pendiente"] }; Returns: Json
+                           },
 "fn_responder_material":
 { Args: { "p_fecha": string,"p_no_tengo": (string)[],"p_nota"?: string,"p_solicitud": string,"p_tengo": (string)[] }; Returns: Json
                            },
@@ -2711,6 +2725,9 @@ export type Database = {
                            },
 "fotos_de_pendientes":
 { Args: { "p_estancia": string }; Returns: Json
+                           },
+"fotos_guardadas":
+{ Args: { "p_pendiente": string }; Returns: number
                            },
 "freno_por_ip":
 { Args: { "p_clave": string,"p_maximo": number,"p_sumar": boolean,"p_ventana": string }; Returns: boolean
@@ -3918,6 +3935,9 @@ export type Database = {
                            },
 "normalizar_nss":
 { Args: { "t": string }; Returns: string
+                           },
+"nota_de_estudio":
+{ Args: { "p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: string
                            },
 "novedades_del_pase":
 { Args: Record<PropertyKey, never>; Returns: Json

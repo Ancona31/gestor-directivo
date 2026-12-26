@@ -1,34 +1,59 @@
 "use client";
 
 /**
- * "Resultado de la cirugía · Rx de control" (docs/decisiones/2026-11-30-cirugias-sin-salida.md):
- * la radiografía de control no es parte del protocolo prequirúrgico, pero es el cierre de la
- * cirugía, así que se ve SIEMPRE debajo del protocolo: pendiente (un toque la resuelve) o hecha
- * con su fecha, y su foto ligada ("Ver" o "Tomar foto"). Nunca se va a "Otros pendientes
- * completados". Solo aparece cuando existe el pendiente (se pide al operar, con "Agregar
- * pendiente → Rx de control"); antes de la cirugía no se muestra nada: un renglón apagado sería
- * ruido para quien aún no se opera.
+ * «Resultado de la cirugía»: las dos imágenes del operado (Ángel, 25 dic 2026), un renglón cada una:
+ * «Lesión, antes» y «Control, después». Cada una se contesta con su foto (y su pendiente queda hecho)
+ * o con «No aplica» (p. ej. la resección de un ganglión, sin radiografías), que se puede cambiar. Con
+ * «No aplica» no se piden ni se enseñan fotos; las guardadas no se borran. Con la foto ya puesta,
+ * agregar otra es opcional. Qué pendiente manda en cada renglón lo dice `imagenesDelOperado`.
  */
-import { useState, type ReactNode } from "react";
-import { FilaLista } from "@/componentes/ui";
+import { useState, useTransition, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import {
+  FilaLista,
+  Icono,
+  IconoRecuadro,
+  Menu,
+  type ElementoMenu,
+} from "@/componentes/ui";
 import { VisorAdjuntos } from "@/componentes/censo/VisorAdjuntos";
-import { textoAdjunto, type FotosDePendiente, type RenglonHistorial } from "@/lib/dominio/censo";
-import { momentoDeFoto } from "@/lib/dominio/censo/estudios-de-imagen";
+import {
+  MOTIVOS_SIN_ESTUDIO,
+  textoMotivoSinEstudio,
+} from "@/lib/dominio/censo/estudios-de-imagen";
+import {
+  TITULO_IMAGEN,
+  estadoRenglon,
+  pasoDe,
+  resumenImagenes,
+  textoAdjunto,
+  type ImagenDelOperado,
+  type ImagenesDelOperado,
+} from "@/lib/dominio/censo";
 import type { PacienteDelCenso } from "@/lib/datos/censo";
+import { guardarAccion } from "@/lib/navegacion/acciones";
+import { responderEstudioAccion } from "./acciones-adjuntos";
 import { usePiso } from "./contexto";
-import { FilaHecha } from "./HistorialPendientes";
 import { SeccionPlegableFicha, type SeccionesFicha } from "./SeccionesFicha";
-import { fechaCorta } from "./piezas";
+import { fechaCorta, iconoDePendiente } from "./piezas";
 
 type Pendiente = PacienteDelCenso["pendientes"][number];
-type Fila =
-  { tipo: "abierto"; p: Pendiente } | { tipo: "hecho" | "optimista"; r: RenglonHistorial };
+type Imagen = ImagenDelOperado<Pendiente>;
+
+const BOTON =
+  "boton-resorte relative inline-flex size-9 shrink-0 items-center justify-center rounded-full text-acento after:absolute after:-inset-1 after:content-[''] active:bg-relleno disabled:opacity-40";
+const TEXTO =
+  "boton-resorte relative shrink-0 rounded-full px-2 py-1.5 text-pie font-semibold whitespace-nowrap text-acento after:absolute after:-inset-1 after:content-[''] active:bg-relleno disabled:opacity-40";
 
 export function ResultadoCirugia({
-  filas,
-  fotos,
-  filaAbierta,
+  imagenes,
+  cargando,
+  detalleAbierto,
+  alAsignar,
+  alResolver,
+  alPrioritario,
   alAbrir,
+  alCambiar,
   estanciaId,
   paciente,
   secciones,
@@ -36,21 +61,88 @@ export function ResultadoCirugia({
 }: {
   /** El bloque de la tarjeta (se pliega como los demás). */
   secciones: SeccionesFicha;
-  /** «Comparar» de una Rx de control con foto: abre el antes y después de la tarjeta. */
-  alComparar?: (pendienteId: string) => void;
-  filas: Fila[];
-  /** De app.fotos_de_pendientes: las fotos vivas de cada pendiente. */
-  fotos: FotosDePendiente[];
-  filaAbierta: (p: Pendiente) => ReactNode;
+  imagenes: ImagenesDelOperado<Pendiente>;
+  /** Aún no llega el historial: no se sabe si ya se contestó. */
+  cargando: boolean;
+  /** La segunda línea de un pendiente abierto, la misma de los demás renglones. */
+  detalleAbierto: (p: Pendiente) => ReactNode;
+  /** Asignarlo (jefe o médico de base); null si quien mira no asigna. */
+  alAsignar: ((p: Pendiente) => void) | null;
+  /** Imprimir su solicitud o cerrarlo sin foto. */
+  alResolver: (p: Pendiente) => void;
+  /** Marcarlo como prioritario (solo el jefe). */
+  alPrioritario: ((p: Pendiente) => void) | null;
+  /** El detalle de lo ya contestado. */
   alAbrir: (id: string) => void;
+  /** Se cambió una respuesta: volver a leer. */
+  alCambiar: () => void;
   estanciaId: string;
   paciente: string;
+  /** «Comparar» del control con foto: abre el antes y después de la tarjeta. */
+  alComparar?: (pendienteId: string) => void;
 }) {
   const piso = usePiso();
-  const [visor, setVisor] = useState<{ pendiente: string; id: string } | null>(null);
-  const fotosDe = (id: string) =>
-    (fotos.find((f) => f.pendiente_id === id)?.fotos ?? []).filter((a) => !a.anulado_en);
-  const enVisor = visor ? fotosDe(visor.pendiente) : [];
+  const router = useRouter();
+  const [ocupado, iniciar] = useTransition();
+  const [visor, setVisor] = useState<{
+    tipo: Imagen["tipo"];
+    id: string;
+  } | null>(null);
+  const filas = [imagenes.lesion, imagenes.control].filter(
+    (i): i is Imagen => i !== null,
+  );
+  const enVisor = filas.find((i) => i.tipo === visor?.tipo)?.fotos ?? [];
+
+  function responder(
+    tipo: Imagen["tipo"],
+    aplica: boolean,
+    visto: Parameters<typeof responderEstudioAccion>[0]["visto"],
+    deshace = false,
+  ) {
+    const titulo = TITULO_IMAGEN[tipo];
+    guardarAccion(
+      iniciar,
+      {
+        nombre: `${titulo}: ${aplica ? "sí aplica" : "no aplica"} · ${paciente}`,
+        sobre: `imagen:${estanciaId}:${tipo}`,
+        accion: responderEstudioAccion,
+        args: () => [{ estanciaId, tipo, aplica, visto }],
+        repetible: true,
+      },
+      (r) => {
+        router.refresh();
+        alCambiar();
+        if (!piso.revisar(r)) return;
+        piso.avisar({
+          titulo: deshace
+            ? "Se deshizo"
+            : aplica
+              ? `${titulo}: sí aplica`
+              : `${titulo}: no aplica`,
+          mensaje: paciente,
+          icono: deshace ? "deshacer" : "cheque",
+          tono: deshace ? "acento" : "verde",
+          ...(deshace
+            ? {}
+            : {
+                accion: {
+                  etiqueta: "Deshacer",
+                  alElegir: () => responder(tipo, !aplica, r.valor, true),
+                },
+              }),
+        });
+      },
+    );
+  }
+
+  const subir = (i: Imagen) =>
+    piso.subirEstudio({
+      estanciaId,
+      pendienteId: i.abierto?.id ?? i.hecho?.id ?? null,
+      tipo: i.tipo,
+      paciente,
+    });
+
   return (
     <>
       <SeccionPlegableFicha
@@ -61,67 +153,198 @@ export function ResultadoCirugia({
         icono="cheque"
         color="verde"
         resumen={
-          secciones.abierta("resultado")
+          secciones.abierta("resultado") || cargando
             ? null
-            : `${filas.length} ${filas.length === 1 ? "estudio" : "estudios"} de control`
+            : resumenImagenes(imagenes)
         }
       >
-        {filas.map((x) => {
-          const id = x.tipo === "abierto" ? x.p.id : x.r.id;
-          const lista = fotosDe(id);
-          // El del cierre de la cirugía se distingue del control pedido después (1129).
-          const resultado = lista.some((a) => momentoDeFoto(a) === "resultado");
-          return [
-            x.tipo === "abierto" ? (
-              filaAbierta(x.p)
-            ) : (
-              <FilaHecha
-                key={id}
-                r={x.r}
-                optimista={x.tipo === "optimista"}
-                alAbrir={() => alAbrir(id)}
-              />
-            ),
+        {filas.map((i) => {
+          const titulo = TITULO_IMAGEN[i.tipo];
+          // Recién cerrado aquí: se ve hecho de inmediato, sin esperar al servidor.
+          const ahora = Boolean(i.abierto && piso.oculto(i.abierto.id));
+          const x = ahora ? null : i.abierto;
+          const g = iconoDePendiente(i.tipo);
+          const n = i.fotos.length;
+          const visto = x
+            ? { pendienteId: x.id, estado: "abierto" as const }
+            : i.hecho
+              ? { pendienteId: i.hecho.id, estado: i.hecho.estado }
+              : null;
+          const noAplica = () => responder(i.tipo, false, visto);
+          const paso = x ? pasoDe(x) : null;
+          const menu: ElementoMenu[] = [
+            ...(n
+              ? [
+                  {
+                    etiqueta: "Agregar otra foto",
+                    icono: "camara" as const,
+                    alElegir: () => subir(i),
+                  },
+                  {
+                    etiqueta: "No aplica",
+                    icono: "menos" as const,
+                    alElegir: noAplica,
+                  },
+                ]
+              : []),
+            ...(x && paso === "pedir" && alAsignar
+              ? [
+                  {
+                    etiqueta: "Imprimir solicitud",
+                    icono: "imprimir" as const,
+                    alElegir: () => alResolver(x),
+                  },
+                ]
+              : []),
+            ...(x && paso === "recabar"
+              ? [
+                  {
+                    etiqueta: "Ya está, sin foto",
+                    icono: "cheque" as const,
+                    alElegir: () => alResolver(x),
+                  },
+                ]
+              : []),
+            ...(x && alPrioritario && !x.prioritario
+              ? [
+                  {
+                    etiqueta: "Marcar como prioritario",
+                    icono: "bandera" as const,
+                    alElegir: () => alPrioritario(x),
+                  },
+                ]
+              : []),
+            ...(i.hecho && !i.noAplica
+              ? [
+                  {
+                    etiqueta: "Ver detalle",
+                    icono: "documento" as const,
+                    alElegir: () => alAbrir(i.hecho!.id),
+                  },
+                ]
+              : []),
+          ];
+          return (
             <FilaLista
-              key={`${id}:foto`}
-              icono="camara"
-              colorIcono="gris"
+              key={i.tipo}
+              id={x ? `pendiente-${x.id}` : undefined}
+              chevron={false}
+              inicio={
+                <span
+                  className="flex items-center gap-3"
+                  data-imagen-operado={i.tipo}
+                >
+                  <Casilla i={i} ahora={ahora} />
+                  <IconoRecuadro
+                    icono={g.icono}
+                    color={g.color}
+                    className={i.noAplica ? "size-7! opacity-45" : "size-7!"}
+                  />
+                </span>
+              }
               titulo={
-                <span className="text-texto-secundario">
-                  {resultado
-                    ? "Foto del resultado posquirúrgico"
-                    : "Foto de la radiografía de control"}
+                <span
+                  className={i.noAplica ? "text-texto-secundario" : undefined}
+                >
+                  {titulo}
                 </span>
               }
               detalle={
-                lista.length
-                  ? `${lista.length === 1 ? "1 foto" : `${lista.length} fotos`} · ${fechaCorta(lista[0].subido_en ?? lista[0].creado_en)}`
-                  : "Sin foto"
+                ahora ? (
+                  "Hecho ahora"
+                ) : (
+                  <Detalle i={i} cargando={cargando}>
+                    {x ? detalleAbierto(x) : null}
+                  </Detalle>
+                )
               }
-              valor={<span className="text-acento">{lista.length ? "Ver" : "Tomar foto"}</span>}
+              etiqueta={n ? `Ver foto: ${titulo}` : `Tomar foto: ${titulo}`}
+              onClick={
+                cargando || ahora || i.noAplica
+                  ? undefined
+                  : () =>
+                      n
+                        ? setVisor({ tipo: i.tipo, id: i.fotos[0].id })
+                        : subir(i)
+              }
               extremo={
-                lista.length && alComparar ? (
-                  <button
-                    type="button"
-                    data-comparar-control={id}
-                    onClick={() => alComparar(id)}
-                    className="relative rounded-full bg-acento-suave px-3 py-1.5 text-pie font-semibold text-acento after:absolute after:-inset-1 after:content-['']"
-                  >
-                    Comparar
-                  </button>
-                ) : undefined
+                cargando || ahora ? undefined : (
+                  <span className="flex items-center gap-0.5">
+                    {i.noAplica ? (
+                      <button
+                        type="button"
+                        aria-label={`Cambiar: ${titulo}`}
+                        disabled={ocupado}
+                        onClick={() => responder(i.tipo, true, visto)}
+                        className={TEXTO}
+                      >
+                        Cambiar
+                      </button>
+                    ) : null}
+                    {x && alAsignar ? (
+                      <button
+                        type="button"
+                        aria-label={`Asignar: ${titulo}`}
+                        title="Asignar"
+                        onClick={() => alAsignar(x)}
+                        className={BOTON}
+                      >
+                        <Icono nombre="persona" tamano={17} grosor={2.2} />
+                      </button>
+                    ) : x && paso === "pedir" ? (
+                      <button
+                        type="button"
+                        aria-label={`Imprimir solicitud: ${titulo}`}
+                        title="Imprimir solicitud"
+                        onClick={() => alResolver(x)}
+                        className={BOTON}
+                      >
+                        <Icono nombre="imprimir" tamano={17} grosor={2.2} />
+                      </button>
+                    ) : null}
+                    {n && i.tipo === "rx_control" && alComparar ? (
+                      <button
+                        type="button"
+                        data-comparar-control={visto?.pendienteId}
+                        onClick={() => alComparar(visto!.pendienteId)}
+                        className={TEXTO}
+                      >
+                        Comparar
+                      </button>
+                    ) : null}
+                    {!n && !i.noAplica ? (
+                      <button
+                        type="button"
+                        aria-label={`No aplica: ${titulo}`}
+                        disabled={ocupado}
+                        onClick={noAplica}
+                        className={TEXTO}
+                      >
+                        No aplica
+                      </button>
+                    ) : null}
+                    {menu.length ? (
+                      <Menu
+                        etiqueta={`Más: ${titulo}`}
+                        opciones={menu}
+                        claseDisparador={BOTON.replace(
+                          "text-acento",
+                          "text-texto-secundario",
+                        )}
+                        disparador={
+                          <Icono
+                            nombre="mas-opciones"
+                            tamano={18}
+                            grosor={2.1}
+                          />
+                        }
+                      />
+                    ) : null}
+                  </span>
+                )
               }
-              chevron={false}
-              etiqueta={
-                lista.length ? "Ver foto: Estudio de imagen" : "Tomar foto: Estudio de imagen"
-              }
-              onClick={() =>
-                lista.length
-                  ? setVisor({ pendiente: id, id: lista[0].id })
-                  : piso.tomarFoto({ pendienteId: id, estanciaId, tipo: "rx_control", paciente })
-              }
-            />,
-          ];
+            />
+          );
         })}
       </SeccionPlegableFicha>
       <VisorAdjuntos
@@ -132,6 +355,7 @@ export function ResultadoCirugia({
         esJefe={piso.esJefe}
         alAnular={(a) => {
           setVisor(null);
+          alCambiar();
           piso.avisar({
             titulo: "Foto anulada",
             mensaje: textoAdjunto(a),
@@ -140,6 +364,64 @@ export function ResultadoCirugia({
           });
         }}
       />
+    </>
+  );
+}
+
+/** Vacía si falta; con palomita si ya tiene foto o se dio por hecho; con raya si no aplica. */
+function Casilla({ i, ahora }: { i: Imagen; ahora: boolean }) {
+  const hecha =
+    ahora || (!i.abierto && (i.hecho !== null || i.fotos.length > 0));
+  return hecha ? (
+    <span
+      aria-hidden="true"
+      className="inline-flex size-6 shrink-0 items-center justify-center rounded-[7px] bg-relleno-fuerte text-texto-secundario"
+    >
+      <Icono
+        nombre={i.noAplica ? "menos" : "cheque"}
+        tamano={14}
+        grosor={2.8}
+      />
+    </span>
+  ) : (
+    <span
+      aria-hidden="true"
+      className="size-6 shrink-0 rounded-[7px] border-2 border-borde-control"
+    />
+  );
+}
+
+function Detalle({
+  i,
+  cargando,
+  children,
+}: {
+  i: Imagen;
+  cargando: boolean;
+  children: ReactNode;
+}) {
+  if (cargando) return "Leyendo…";
+  if (i.noAplica) return "No aplica";
+  const n = i.fotos.length;
+  if (n) {
+    const f = i.fotos[0];
+    return `${n === 1 ? "1 foto" : `${n} fotos`} · ${fechaCorta(f.subido_en ?? f.creado_en)}`;
+  }
+  if (i.hecho)
+    return estadoRenglon(i.hecho) === "consulta_externa"
+      ? "Se resuelve en consulta externa"
+      : "Hecho · sin foto";
+  const s = i.abierto?.datos?.sin_estudio as
+    { motivo?: unknown; texto?: unknown } | undefined;
+  const motivo = MOTIVOS_SIN_ESTUDIO.find((m) => m.clave === s?.motivo)?.clave;
+  return (
+    <>
+      <span className="block">
+        {motivo
+          ? `Ingresó sin estudio · ${textoMotivoSinEstudio(motivo, typeof s?.texto === "string" ? s.texto : null)}`
+          : i.abierto?.descripcion || "Falta la foto"}
+      </span>
+      {children}
     </>
   );
 }

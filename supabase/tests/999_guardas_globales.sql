@@ -1729,6 +1729,11 @@ begin
     -- 1129 · Fotos del estudio de imagen con su vista: el pendiente al que se ligan y cómo queda.
     ('app.momento_de_estudio(public.pendientes)', '{authenticated}'),
     ('app.fn_preparar_estudio_de_imagen(public.tipo_pendiente, uuid, uuid)', '{authenticated}'),
+    ('app.fn_responder_estudio_de_imagen(uuid, public.tipo_pendiente, boolean, uuid, public.estado_pendiente)', '{authenticated}'),
+    ('app.cadena_de_estudio(public.pendientes)', '{authenticated}'),
+    ('app.estudio_vigente(public.pendientes)', '{}'),
+    ('app.nota_de_estudio(public.pendientes)', '{}'),
+    ('app.fotos_guardadas(uuid)', '{authenticated}'),
     ('app.fn_cerrar_estudio_de_imagen(uuid, text, text, text)', '{authenticated}'),
     -- 1133 · Piso pinta el procedimiento y el diagnóstico de la cirugía desde el catálogo.
     ('app.procedimiento_de_cirugia(text, uuid, text)', '{authenticated}'),

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Aviso, Boton } from "@/componentes/ui";
 import { caminoDeEntrega, leerEntorno } from "@/componentes/impresion/camino";
@@ -26,27 +26,31 @@ interface Listo {
   blob: Blob;
   url: string;
   nombre: string;
-  /** Hojas registradas (formatos_emitidos), para marcarlas impresas cuando salgan. */
-  ids: string[];
+  /** Hojas registradas (formatos_emitidos) y de qué son, para marcarlas impresas cuando salgan. */
+  hojas: Hoja[];
 }
 
-type Fase = "listo" | "preparando" | "compartir" | "abrir" | "reintentar" | "marcando";
+interface Hoja {
+  id: string;
+  nombre: string;
+}
+
+type Fase = "listo" | "preparando" | "compartir" | "abrir" | "reintentar" | "marcando" | "faltaron";
 
 /**
  * «Imprimir todas» (p9; Ángel, 16 dic): las solicitudes que faltan, en UN PDF (`/api/formatos/todas`:
  * cada hoja con lo que su pendiente implica y su folio). Sale como la de una (HojaSolicitud): en
  * escritorio, el diálogo de impresión; en el teléfono y el iPad, la hoja de compartir. Cuando salió,
- * con `marcar` (quien completa), cada pendiente pasa a «recabar» (0540); cancelado o bloqueado no
- * marca nada y lo dice. Las claves de impresión se fijan al abrir: reintentar no gasta folios.
+ * cada pendiente pasa a «recabar» (0540), también si imprime el jefe o el médico de base (Ángel, 25
+ * dic); si uno no se pudo marcar, los demás siguen y se dice cuál faltó. Cancelado o bloqueado no marca
+ * nada y lo dice. Cada pendiente conserva su clave de impresión: reintentar no gasta folios.
  */
 export function ImprimirTodas({
   pendientes,
-  marcar,
   alTerminar,
 }: {
-  pendientes: readonly string[];
-  /** Quien completa: al salir, los pendientes pasan a «recabar». El jefe y la base solo imprimen. */
-  marcar: boolean;
+  /** Los que faltan ahora; con menos de dos no hay «todas». */
+  pendientes: readonly Hoja[];
   alTerminar: () => void;
 }) {
   const piso = usePiso();
@@ -56,20 +60,28 @@ export function ImprimirTodas({
   const [aviso, setAviso] = useState<string | null>(null);
   const [listo, setListo] = useState<Listo | null>(null);
   const actual = useRef<Listo | null>(null);
-  const claves = useMemo(
-    () => new Map(pendientes.map((id) => [id, crypto.randomUUID()])),
-    [pendientes],
-  );
+  const [faltaron, setFaltaron] = useState<Hoja[]>([]);
+  const claves = useRef(new Map<string, string>());
   // Una clave por hoja al marcarla impresa: reintentar no la marca dos veces.
   const clavesMarca = useRef(new Map<string, string>());
-  const claveMarca = (id: string) => {
-    let c = clavesMarca.current.get(id);
+  const claveDe = (de: Map<string, string>, id: string) => {
+    let c = de.get(id);
     if (!c) {
       c = crypto.randomUUID();
-      clavesMarca.current.set(id, c);
+      de.set(id, c);
     }
     return c;
   };
+  // Cambió lo que falta (en vivo) con un PDF ya hecho y sin salir: ese PDF ya no es «todas».
+  const lote = pendientes.map((x) => x.id).join(",");
+  const [loteVisto, setLoteVisto] = useState(lote);
+  if (lote !== loteVisto && fase !== "preparando" && fase !== "marcando" && fase !== "faltaron") {
+    setLoteVisto(lote);
+    setFase("listo");
+    setListo(null);
+    setAviso(null);
+    setError(null);
+  }
 
   useEffect(
     () => () => {
@@ -82,29 +94,41 @@ export function ImprimirTodas({
   const camino = () =>
     caminoDeEntrega(leerEntorno(window.matchMedia("(max-width: 639px)").matches));
 
-  const salio = async (l: Listo) => {
-    if (marcar) {
-      setFase("marcando");
-      for (const id of l.ids) {
-        const r = await marcarSolicitudImpresaAccion(id, claveMarca(id)).catch(
-          siFallaLaAccion(() => ({ ok: false as const, error: SIN_CONEXION })),
-        );
-        if (!r.ok) {
-          setError(r.error);
-          setFase("reintentar");
-          return;
-        }
+  /** La hoja salió: cada pendiente pasa a «recabar». Uno que falle no detiene a los demás. */
+  const marcar = async (hojas: readonly Hoja[], impresas: number) => {
+    setFase("marcando");
+    setError(null);
+    setAviso(null);
+    const sinMarcar: Hoja[] = [];
+    let motivo = "";
+    for (const h of hojas) {
+      const r = await marcarSolicitudImpresaAccion(h.id, claveDe(clavesMarca.current, h.id)).catch(
+        siFallaLaAccion(() => ({ ok: false as const, error: SIN_CONEXION })),
+      );
+      if (!r.ok) {
+        sinMarcar.push(h);
+        motivo ||= r.error;
       }
-      router.refresh();
+    }
+    router.refresh();
+    if (sinMarcar.length) {
+      setFaltaron(sinMarcar);
+      setError(motivo);
+      setFase("faltaron");
+      return;
     }
     piso.avisar({
-      titulo: l.ids.length === 1 ? "Solicitud impresa" : `${l.ids.length} solicitudes impresas`,
-      mensaje: marcar ? "Ahora a recabar" : undefined,
+      titulo: impresas === 1 ? "Solicitud impresa" : `${impresas} solicitudes impresas`,
+      mensaje: "Ahora a recabar",
       icono: "imprimir",
       tono: "verde",
     });
+    setFaltaron([]);
+    setListo(null);
+    setFase("listo");
     alTerminar();
   };
+  const salio = (l: Listo) => marcar(l.hojas, l.hojas.length);
 
   const entregar = async (l: Listo, conToque: boolean) => {
     setError(null);
@@ -152,6 +176,7 @@ export function ImprimirTodas({
 
   const imprimir = async () => {
     if (fase === "preparando" || fase === "marcando") return;
+    if (fase === "faltaron") return marcar(faltaron, listo?.hojas.length ?? faltaron.length);
     if (listo) return entregar(listo, true);
     setFase("preparando");
     setError(null);
@@ -163,7 +188,10 @@ export function ImprimirTodas({
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          pendientes: pendientes.map((id) => ({ pendienteId: id, clave: claves.get(id) })),
+          pendientes: pendientes.map((x) => ({
+            pendienteId: x.id,
+            clave: claveDe(claves.current, x.id),
+          })),
         }),
       });
       if (!r.ok) {
@@ -173,13 +201,22 @@ export function ImprimirTodas({
         throw new Error(t || "No se pudieron generar las solicitudes.");
       }
       const blob = await r.blob();
+      const de = (r.headers.get("X-Formatos-Pendientes") ?? "").split(",");
       const l: Listo = {
         blob,
         url: URL.createObjectURL(blob),
-        nombre: /filename="([^"]+)"/.exec(r.headers.get("Content-Disposition") ?? "")?.[1] ??
+        nombre:
+          /filename="([^"]+)"/.exec(r.headers.get("Content-Disposition") ?? "")?.[1] ??
           "solicitudes.pdf",
-        ids: (r.headers.get("X-Formatos-Emitidos") ?? "").split(",").filter(Boolean),
+        hojas: (r.headers.get("X-Formatos-Emitidos") ?? "")
+          .split(",")
+          .filter(Boolean)
+          .map((id, i) => ({
+            id,
+            nombre: pendientes.find((x) => x.id === de[i])?.nombre ?? "Una solicitud",
+          })),
       };
+      if (actual.current) URL.revokeObjectURL(actual.current.url);
       actual.current = l;
       setListo(l);
       await entregar(l, false);
@@ -197,6 +234,7 @@ export function ImprimirTodas({
 
   const ocupado = fase === "preparando" || fase === "marcando";
   const n = pendientes.length;
+  if (n < 2 && fase !== "marcando" && fase !== "faltaron") return null;
   return (
     <div className="flex flex-col gap-2 pb-2" data-imprimir-todas="">
       <Boton
@@ -213,7 +251,9 @@ export function ImprimirTodas({
             ? "Abrir el documento"
             : fase === "reintentar"
               ? "Imprimir otra vez"
-              : `Imprimir todas (${n})`}
+              : fase === "faltaron"
+                ? "Marcar las que faltaron"
+                : `Imprimir todas (${n})`}
       </Boton>
       {listo && (fase === "abrir" || fase === "reintentar" || fase === "compartir") ? (
         <Boton variante="gris" ancho="completo" onClick={() => descargar(listo.url, listo.nombre)}>
@@ -227,7 +267,16 @@ export function ImprimirTodas({
       ) : null}
       {error ? (
         <Aviso tono="error" anunciar="urgente">
-          {error}
+          {fase === "faltaron" ? (
+            <>
+              {faltaron.length === 1
+                ? "Se imprimió, pero no se marcó una: "
+                : `Se imprimieron, pero no se marcaron ${faltaron.length}: `}
+              {faltaron.map((h) => h.nombre).join("; ")}. {error}
+            </>
+          ) : (
+            error
+          )}
         </Aviso>
       ) : null}
     </div>

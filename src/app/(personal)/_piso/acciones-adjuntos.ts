@@ -17,7 +17,12 @@ import {
   capturaVigente,
   type ClienteDeCaptura,
 } from "@/lib/datos/censo/exigir-captura";
-import { cerrarEstudioDeImagen } from "@/lib/datos/censo/estudios-de-imagen";
+import {
+  cerrarEstudioDeImagen,
+  fotosGuardadas,
+  prepararEstudioDeImagen,
+  responderEstudioDeImagen,
+} from "@/lib/datos/censo/estudios-de-imagen";
 import type { HistoricoCrudo } from "@/lib/dominio/historico-labs";
 import type {
   EntradaBateria,
@@ -290,4 +295,30 @@ export async function cerrarEstudioConFotosAccion(
     refrescar !== false,
     "confirmacion",
   );
+}
+
+/** El pendiente al que se ligan las fotos de una imagen del operado que aún no tenía ninguno. */
+export async function prepararEstudioAccion(
+  estanciaId: string,
+  tipo: "rx_lesion" | "rx_control",
+): Promise<Resultado<{ pendienteId: string }>> {
+  return conSesion(
+    async (c) => ({
+      pendienteId: (await prepararEstudioDeImagen(c, { tipo, estanciaId })).pendienteId,
+    }),
+    false,
+    "reserva",
+  );
+}
+
+/** «Sí aplica» o «No aplica» de «Lesión, antes» o «Control, después» (1380). */
+export async function responderEstudioAccion(
+  d: Parameters<typeof responderEstudioDeImagen>[1],
+): Promise<Resultado<{ pendienteId: string; estado: "abierto" | "resuelto" | "cancelado" }>> {
+  return conSesion((c) => responderEstudioDeImagen(c, d), true);
+}
+
+/** Cuántas fotos tiene ya el pendiente: «¿Quedó hecho?» no vuelve a pedir la guardada. */
+export async function fotosGuardadasAccion(pendienteId: string): Promise<Resultado<number>> {
+  return conSesion((c) => fotosGuardadas(c, pendienteId));
 }

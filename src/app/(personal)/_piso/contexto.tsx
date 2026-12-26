@@ -50,6 +50,7 @@ import {
   type ControlFotoPendiente,
   type ObjetivoFoto,
 } from "./FotoDePendiente";
+import { HojaEstudioDeImagen } from "./HojaEstudioDeImagen";
 import { HojaEvidencia, type ObjetivoEvidencia } from "./HojaEvidencia";
 import { HojaPregunta, type PreguntaAbierta } from "./HojaPregunta";
 import {
@@ -222,6 +223,16 @@ interface ValorPiso {
    * quien mira completa (`conNota`), una nota que se añade al cierre.
    */
   evidencia: (o: ObjetivoEvidencia) => void;
+  /**
+   * Fotos de la lesión o del control, con su vista (1380): al guardarlas, su pendiente queda hecho.
+   * `tomarFoto` y `evidencia` traen aquí las de esos dos tipos.
+   */
+  subirEstudio: (o: {
+    estanciaId: string;
+    pendienteId: string | null;
+    tipo: "rx_lesion" | "rx_control";
+    paciente?: string;
+  }) => void;
   /** Sube cada vez que se guarda una foto de pendiente: las listas de adjuntos se vuelven a leer. */
   versionFotos: number;
   /** Horas a partir de las cuales un pendiente abierto es alerta (banderas.censo, 0142). */
@@ -260,6 +271,10 @@ interface ValorPiso {
 }
 
 const Contexto = createContext<ValorPiso | null>(null);
+
+/** Sus fotos llevan vista (AP, lateral, corte) y cierran su pendiente al guardarse. */
+const esEstudioConVista = (t: TipoPendiente): t is "rx_lesion" | "rx_control" =>
+  t === "rx_lesion" || t === "rx_control";
 
 /** Lo que necesita una hoja del ciclo, del pendiente que se tocó. */
 function hojaDe(pendienteId: string, texto: string, de: ContextoPendiente): PendienteDeHoja {
@@ -410,7 +425,14 @@ export function ProveedorPiso({
     o: ObjetivoEvidencia;
     abierto: boolean;
   } | null>(null);
-  const evidencia = useCallback((o: ObjetivoEvidencia) => setEvidenciaDe({ o, abierto: true }), []);
+  const [estudio, setEstudio] = useState<Parameters<ValorPiso["subirEstudio"]>[0] | null>(null);
+  const subirEstudio = useCallback<ValorPiso["subirEstudio"]>((o) => setEstudio(o), []);
+  const evidencia = useCallback((o: ObjetivoEvidencia) => {
+    // La foto de la lesión o del control va con su vista y cierra su pendiente. En lo hecho se ofrece
+    // además la nota: primero la hoja de siempre.
+    if (esEstudioConVista(o.tipo) && !o.conNota) setEstudio({ ...o, tipo: o.tipo });
+    else setEvidenciaDe({ o, abierto: true });
+  }, []);
   const tomarFoto = useCallback((o: ObjetivoFoto) => evidencia(o), [evidencia]);
   const mostrar = useCallback((a: AvisoPiso | null) => {
     // Al cerrarse se queda donde está, para irse con su animación.
@@ -997,6 +1019,7 @@ export function ProveedorPiso({
       registro,
       tomarFoto,
       evidencia,
+      subirEstudio,
     ],
   );
 
@@ -1048,6 +1071,7 @@ export function ProveedorPiso({
       cuotaAdjuntos,
       tomarFoto,
       evidencia,
+      subirEstudio,
       versionFotos,
       umbralAntiguedad,
       umbralFuera,
@@ -1075,6 +1099,7 @@ export function ProveedorPiso({
       cuotaAdjuntos,
       tomarFoto,
       evidencia,
+      subirEstudio,
       versionFotos,
       umbralAntiguedad,
       umbralFuera,
@@ -1423,7 +1448,11 @@ export function ProveedorPiso({
         objetivo={evidenciaDe?.o ?? null}
         abierto={evidenciaDe?.abierto ?? false}
         alCerrar={() => setEvidenciaDe((e) => (e ? { ...e, abierto: false } : e))}
-        alTomar={(o, origen) => foto.current?.tomar(o, origen)}
+        alTomar={(o, origen) =>
+          esEstudioConVista(o.tipo)
+            ? setEstudio({ ...o, tipo: o.tipo })
+            : foto.current?.tomar(o, origen)
+        }
         alGuardarNota={async (o, texto, clave) => {
           const r = await agregarResultadoAccion(o.pendienteId, texto, clave).catch(noSabemos);
           if (!r.ok) {
@@ -1438,6 +1467,23 @@ export function ProveedorPiso({
           });
           iniciar(() => router.refresh());
           return null;
+        }}
+      />
+      <HojaEstudioDeImagen
+        destino={estudio}
+        paciente={estudio?.paciente ?? ""}
+        alCerrar={() => setEstudio(null)}
+        alGuardar={(resumen) => {
+          setEstudio(null);
+          mostrar({
+            titulo:
+              estudio?.tipo === "rx_control" ? "Foto de control guardada" : "Estudio guardado",
+            mensaje: [resumen, estudio?.paciente].filter(Boolean).join(" · "),
+            icono: "cheque",
+            tono: "verde",
+          });
+          setVersionFotos((v) => v + 1);
+          iniciar(() => router.refresh());
         }}
       />
       <FotoDePendiente

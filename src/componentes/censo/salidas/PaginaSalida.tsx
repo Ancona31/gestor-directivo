@@ -31,7 +31,7 @@ import {
   horaCorta,
   dondeEspera,
   motivoManejoConjunto,
-  PENDIENTES_PROTOCOLO,
+  esPiezaDelProtocolo,
   protocoloPendiente,
   queYDonde,
   textoEsperaHilo,
@@ -350,7 +350,7 @@ async function Cuerpo({
       : null,
     // Ángel, 4 dic: «Ya puede irse» con pendientes vivos los muestra en lugar de guardarse.
     pendientesVivos: f.pendientes.flatMap((x, i) =>
-      PENDIENTES_PROTOCOLO.includes(x.tipo) || marcaDeSerie(x.datos)
+      esPiezaDelProtocolo(x.tipo, f.operado) || marcaDeSerie(x.datos)
         ? []
         : [f.pendientesTexto[i] ?? x.descripcion ?? x.tipo],
     ),
@@ -467,7 +467,7 @@ async function Cuerpo({
                     {
                       id: x.id,
                       texto: f.pendientesTexto[i] ?? x.descripcion ?? x.tipo,
-                      protocolo: PENDIENTES_PROTOCOLO.includes(x.tipo),
+                      protocolo: esPiezaDelProtocolo(x.tipo, f.operado),
                       prioritario: !!x.prioritario,
                     },
                   ],

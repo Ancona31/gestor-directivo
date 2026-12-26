@@ -46,6 +46,7 @@ import {
   cerrarPendienteAccion,
   residentesParaAsignarAccion,
 } from "./acciones-ciclo";
+import { fotosGuardadasAccion } from "./acciones-adjuntos";
 import { marcarPrioritarioAccion } from "./acciones-prioritarios";
 import { abrirCamara, abrirGaleria } from "./FotoDePendiente";
 import { esFraseACompletar, fraseDeLaNota, FRASES_OTRO, textoDeFrase } from "./frases-del-cierre";
@@ -406,7 +407,8 @@ export function HojaOtro({
   const [guardando, iniciar] = useTransition();
   // Foto: la tomada (en recorte) y si ya quedó guardada y ligada al pendiente.
   const [tomada, setTomada] = useState<File | null>(null);
-  const [conFoto, setConFoto] = useState(false);
+  // Las que ya tiene guardadas (de antes o de otro aparato); null mientras se leen.
+  const [guardadas, setGuardadas] = useState<number | null>(0);
   const subida = useFotoComoPdf(abierta?.estanciaId ?? "");
   const campoNota = useRef<HTMLInputElement>(null);
   const [de, setDe] = useState<string | null>(null);
@@ -415,8 +417,23 @@ export function HojaOtro({
     setNota("");
     setError(null);
     setTomada(null);
-    setConFoto(false);
+    setGuardadas(null);
   }
+  const pendienteId = abierta?.pendienteId ?? null;
+  useEffect(() => {
+    if (!pendienteId) return;
+    let vigente = true;
+    void fotosGuardadasAccion(pendienteId)
+      .catch(fallaDeAccion)
+      .then((r) => {
+        // Si no se pudo leer, como si no hubiera: se puede tomar otra, y al cerrar manda la base.
+        if (vigente) setGuardadas((n) => (n ?? 0) + (r?.ok ? r.valor : 0));
+      });
+    return () => {
+      vigente = false;
+    };
+  }, [pendienteId]);
+  const conFoto = (guardadas ?? 0) > 0;
   const subiendo = subida.fase === "preparando" || subida.fase === "subiendo";
   // Sin nota también se cierra; una frase a medias («No fue posible: …») se completa primero.
   // La vuelta de una serie que pide foto (0599), solo con la foto guardada.
@@ -431,7 +448,7 @@ export function HojaOtro({
       titulo: `Evidencia: ${abierta.texto}`.slice(0, 80),
       pendienteId: abierta.pendienteId,
     });
-    if (ok) setConFoto(true);
+    if (ok) setGuardadas((n) => (n ?? 0) + 1);
     else setError(subida.error?.texto ?? "No se guardó la foto. Vuelve a intentarlo.");
   }
 
@@ -521,10 +538,12 @@ export function HojaOtro({
               valor={
                 subiendo ? (
                   "Guardando…"
+                ) : guardadas === null ? (
+                  "Leyendo…"
                 ) : conFoto ? (
                   <span className="flex items-center gap-1 font-semibold text-verde-texto">
                     <Icono nombre="cheque" tamano={16} grosor={2.4} />
-                    Guardada
+                    {guardadas > 1 ? `${guardadas} guardadas` : "Guardada"}
                   </span>
                 ) : (
                   <span className="flex items-center gap-1.5 text-acento">
