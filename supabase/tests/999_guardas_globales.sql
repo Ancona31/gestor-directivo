@@ -2424,13 +2424,7 @@ begin
   insert into escritura_permitida
   select t, p, c, por_que from (values
     -- Plantilla (jefe): nombre, Telegram y baja/alta de la persona; datos propios de cada tipo.
-    -- La app ya los guarda con sus funciones (1320, 1322, 1335 y 1336); directo sigue permitido, con la RLS de jefe.
-    ('personal', 'UPDATE', '{nombre_completo,telegram_usuario,activo}', 'fn_editar_persona / fn_baja_persona / fn_reactivar_persona'),
-    ('medicos_base', 'UPDATE', '{matricula,turno,orden_rol}', 'fn_editar_persona; orden_rol: fn_reactivar_persona (reingreso)'),
-    ('residentes', 'UPDATE', '{grado,matricula,rotante,fin_rotacion}', 'fn_editar_persona / fn_cambiar_rotacion'),
-    -- Días quirúrgicos y de consulta (jefe): alta y anulación. Igual: la app usa su función.
-    ('asignaciones_semanales', 'INSERT', '{unidad_id,servicio_id,personal_id,dia_semana,actividad}', 'fn_guardar_dias'),
-    ('asignaciones_semanales', 'UPDATE', '{anulado_en}', 'fn_guardar_dias'),
+    -- Días quirúrgicos y de consulta (jefe): alta y anulación.
     -- Ausencias (jefe): alta y anulación.
     ('ausentismos', 'INSERT', '{unidad_id,servicio_id,personal_id,tipo,desde,hasta}', 'registrarAusencia'),
     ('ausentismos', 'UPDATE', '{anulado_en}', 'anularAusencia'),

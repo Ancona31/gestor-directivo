@@ -499,11 +499,17 @@ begin
   assert (select persona from app.revisar_personas_nuevas(array['Marta Colegiada'])) is null;
   assert (select persona from app.revisar_personas_nuevas(array['Ana Uno'])) = pg_temp.u('c1');
   assert not exists (select from app.personal_telegram() where personal_id = marta);
-  -- Su fila tampoco se edita directo.
-  update public.personal set nombre_completo = 'Otra Persona' where id = marta;
-  -- Ni con la función de la ficha ni con la baja.
-  assert pg_temp.error_de(format('select app.fn_editar_persona(%L, ''nombre_completo'', ''Otra Persona'')', marta)) = 'P0002';
-  assert pg_temp.error_de(format('select app.fn_baja_persona(%L)', marta)) = 'P0002';
+  -- Su fila tampoco se edita: ni con la función de la ficha ni con la baja.
+  begin
+    perform app.fn_editar_persona(marta, 'nombre_completo', 'Otra Persona');
+    raise exception 'Debió fallar la ficha';
+  exception when no_data_found then null;
+  end;
+  begin
+    perform app.fn_baja_persona(marta);
+    raise exception 'Debió fallar la baja';
+  exception when no_data_found then null;
+  end;
   assert (select count(*) from public.colegiada_miembros) = 4, 'el jefe del anfitrión lee la lista de miembros';
 end $$;
 reset role;

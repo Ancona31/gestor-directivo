@@ -32,14 +32,12 @@ create or replace function pg_temp.nombres(j jsonb) returns text
 language sql as $$ select coalesce(string_agg(x ->> 'nombre', ',' order by o), '')
                      from jsonb_array_elements(j) with ordinality t (x, o) $$;
 
--- Baja como la hace la app: update de activo con la sesión del jefe (RLS).
+-- Baja como la hace la app, con la sesión del jefe (1336): a cuántos dio de baja.
 create or replace function pg_temp.filas_baja(nombres text[]) returns bigint
 language plpgsql as $$
-declare n bigint;
 begin
-  update public.personal set activo = false where nombre_completo = any (nombres);
-  get diagnostics n = row_count;
-  return n;
+  return (select count(*) filter (where app.fn_baja_persona(p.id) -> 'igual' = 'false')
+            from public.personal p where p.nombre_completo = any (nombres));
 end $$;
 
 -- ── Datos ──────────────────────────────────────────────────────────────────────
@@ -430,7 +428,7 @@ select app.fn_definir_pin(encode(sha256(convert_to('prehash-de-prueba-170', 'UTF
 select pg_temp.como('00000000-0000-0000-0000-0000000170d4');
 do $$ begin assert (app.fn_desbloquear_piso(pg_temp.id('Res Cuatro'), encode(sha256(convert_to('prehash-de-prueba-170', 'UTF8')), 'hex'))).resultado = 'ok'; end $$;
 select pg_temp.como('00000000-0000-0000-0000-0000000170f1');
--- El jefe da de baja a los dos (como la app: update de personal.activo con su sesión).
+-- El jefe da de baja a los dos (como la app, con su sesión).
 set local role authenticated;
 do $$
 begin

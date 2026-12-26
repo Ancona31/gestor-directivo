@@ -51,7 +51,7 @@ begin
   perform pg_temp.rota('res-a1', (v ->> 'rotante')::boolean, (v ->> 'fin')::date, pg_temp.vi(true, h + 30));
   assert pg_temp.esta('res-a1') ->> 'fin_rotacion' = (h + 60)::text, 'deshizo lo suyo';
   -- Otro dato de la misma fila no choca.
-  update public.residentes set grado = 'R2' where personal_id = pg_temp.k('res-a1');
+  perform app.fn_editar_persona(pg_temp.k('res-a1'), 'grado', 'R2', '{"grado": "R1"}');
   perform pg_temp.soy('ana');
   perform pg_temp.rota('res-a1', false, null, pg_temp.vi(true, h + 60));
   assert pg_temp.esta('res-a1') ->> 'grado' = 'R2' and not (pg_temp.esta('res-a1') ->> 'rotante')::boolean;

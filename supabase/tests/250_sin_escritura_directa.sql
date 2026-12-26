@@ -7,7 +7,7 @@
 --   pasa: la cama sigue apartada.
 -- · Los flujos siguen funcionando por sus funciones (ingreso, cama, estado, grave, traslado,
 --   fuera de la unidad, espera, egreso y deshacer) y lo que la jefatura escribe directo
---   (lista blanca de la guarda 21) sigue sirviendo, y también la función de la ficha (1335).
+--   (lista blanca de la guarda 21) sigue sirviendo; los datos de las personas, por sus funciones (1335).
 -- · Dos unidades: nada de B cambia (huella antes y después) y A no escribe en B ni lo permitido.
 begin;
 set constraints all immediate;
@@ -115,14 +115,14 @@ begin
   foreach t in array array['estancias', 'pacientes', 'cirugias', 'incapacidades', 'cat_procedimientos',
                            'cat_servicios_interconsulta', 'estancia_esperada', 'metas_tiempo', 'servicios',
                            'unidades', 'turnos', 'salidas_de_unidad', 'esperas_de_cama', 'pendientes',
-                           'laboratorios', 'valoraciones', 'camas'] loop
+                           'laboratorios', 'valoraciones', 'camas',
+                           'personal', 'medicos_base', 'residentes', 'asignaciones_semanales'] loop
     assert not has_table_privilege('authenticated', 'public.' || t, 'INSERT'), t || ' INSERT';
     assert not has_any_column_privilege('authenticated', 'public.' || t, 'INSERT'), t || ' INSERT por columna';
     assert not has_any_column_privilege('authenticated', 'public.' || t, 'UPDATE'), t || ' UPDATE por columna';
   end loop;
   assert not exists (select from pg_policy where polrelid = 'public.estancias'::regclass and polcmd in ('w', 'a', '*')),
     'sin política de escritura en estancias';
-  assert not has_column_privilege('authenticated', 'public.personal', 'tipo', 'UPDATE'), 'el tipo va por función';
   assert not has_table_privilege('authenticated', 'public.personal', 'INSERT'), 'altas por función';
   assert not has_column_privilege('authenticated', 'public.configuracion_servicio', 'membrete', 'UPDATE');
   assert not has_column_privilege('authenticated', 'public.notificaciones', 'resuelta_en', 'UPDATE');
@@ -199,6 +199,11 @@ begin
       $q$update public.turnos set cerrado_en = now()$q$,
       $q$update public.configuracion_servicio set membrete = '{}'$q$,
       $q$update public.personal set tipo = 'medico_base'$q$,
+      $q$update public.personal set nombre_completo = 'Directo'$q$,
+      $q$update public.personal set activo = false$q$,
+      $q$update public.medicos_base set turno = 'matutino'$q$,
+      $q$update public.residentes set grado = 'R3'$q$,
+      $q$update public.asignaciones_semanales set anulado_en = now()$q$,
       $q$update public.sesiones_dispositivo set etiqueta = 'x'$q$,
       $q$update public.notificaciones set resuelta_en = now()$q$
     ] loop
@@ -260,26 +265,16 @@ select pg_temp.como('00000000-0000-0000-0000-0000000250f1');
 do $$
 begin
   assert pg_temp.filas($q$update public.configuracion_servicio set camas_censables = 5$q$) = 1;
-  assert pg_temp.filas($q$update public.personal set nombre_completo = 'Residente Prueba A.'
-    where id = '00000000-0000-0000-0000-0000000250c2'$q$) = 1;
-  assert pg_temp.filas($q$update public.residentes set grado = 'R3'
-    where personal_id = '00000000-0000-0000-0000-0000000250c2'$q$) = 1;
-  assert pg_temp.filas($q$update public.medicos_base set turno = 'matutino'
-    where personal_id = '00000000-0000-0000-0000-0000000250c1'$q$) = 1;
-  -- Los datos de las personas, también por su función (1335).
-  perform app.fn_editar_persona('00000000-0000-0000-0000-0000000250c2', 'nombre_completo', 'Residente Prueba A..');
-  perform app.fn_editar_persona('00000000-0000-0000-0000-0000000250c2', 'grado', 'R4');
-  perform app.fn_editar_persona('00000000-0000-0000-0000-0000000250c1', 'turno', 'vespertino');
-  assert (select nombre_completo from public.personal where id = '00000000-0000-0000-0000-0000000250c2') = 'Residente Prueba A..'
-     and (select grado from public.residentes where personal_id = '00000000-0000-0000-0000-0000000250c2') = 'R4'
-     and (select turno from public.medicos_base where personal_id = '00000000-0000-0000-0000-0000000250c1') = 'vespertino';
+  -- Los datos de las personas, por su función (1335).
+  perform app.fn_editar_persona('00000000-0000-0000-0000-0000000250c2', 'nombre_completo', 'Residente Prueba A.');
+  perform app.fn_editar_persona('00000000-0000-0000-0000-0000000250c2', 'grado', 'R3');
+  perform app.fn_editar_persona('00000000-0000-0000-0000-0000000250c1', 'turno', 'matutino');
+  assert (select nombre_completo from public.personal where id = '00000000-0000-0000-0000-0000000250c2') = 'Residente Prueba A.'
+     and (select grado from public.residentes where personal_id = '00000000-0000-0000-0000-0000000250c2') = 'R3'
+     and (select turno from public.medicos_base where personal_id = '00000000-0000-0000-0000-0000000250c1') = 'matutino';
   -- Lo permitido no alcanza a B.
   assert pg_temp.filas($q$update public.configuracion_servicio set camas_censables = 1
     where servicio_id = '00000000-0000-0000-0000-0000000250b2'$q$) = 0;
-  assert pg_temp.filas($q$update public.personal set nombre_completo = 'Tomado'
-    where id = '00000000-0000-0000-0000-0000000250c3'$q$) = 0;
-  assert pg_temp.filas($q$update public.residentes set grado = 'R1'
-    where personal_id = '00000000-0000-0000-0000-0000000250c3'$q$) = 0;
   assert pg_temp.error_de($q$select app.fn_editar_persona('00000000-0000-0000-0000-0000000250c3',
     'nombre_completo', 'Tomado')$q$) like 'P0002:%';
   assert pg_temp.error_de($q$select app.fn_editar_persona('00000000-0000-0000-0000-0000000250c3', 'grado', 'R1')$q$)
@@ -290,7 +285,6 @@ select pg_temp.como('00000000-0000-0000-0000-0000000250d1');
 do $$
 begin
   assert pg_temp.filas($q$update public.configuracion_servicio set camas_censables = 9$q$) = 0;
-  assert pg_temp.filas($q$update public.personal set nombre_completo = 'Yo mismo'$q$) = 0;
   assert pg_temp.error_de($q$select app.fn_editar_persona('00000000-0000-0000-0000-0000000250c1',
     'nombre_completo', 'Yo mismo')$q$) like '42501:%';
 end $$;
