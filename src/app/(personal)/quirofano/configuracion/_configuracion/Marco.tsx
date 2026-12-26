@@ -5,6 +5,8 @@ import {
   leerConfiguracionQuirofano,
   type ConfiguracionQuirofano,
 } from "@/lib/datos/quirofano/configuracion";
+import { leerVersionQuirofano } from "@/lib/datos/quirofano/en-vivo";
+import { DIA_SIN_AGENDA } from "@/lib/dominio/quirofano/huella-configuracion";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { RUTA_QUIROFANO, RUTA_QUIROFANO_CONFIGURACION } from "@/lib/navegacion/bloques";
 import { capturaDeLaPeticion, leerQuien, type Quien } from "../../../_piso/datos";
@@ -30,14 +32,17 @@ export interface ContextoConfiguracion {
   quien: Quien;
   config: ConfiguracionQuirofano | null;
   cliente: ClienteSupabase;
+  /** La huella de Quirófano leída antes que los datos (ver `useEnVivoQuirofano`). */
+  huella: string | null;
 }
 
 export async function leerContexto(): Promise<ContextoConfiguracion> {
   const quien = await leerQuien();
   if (!quien.esJefe) redirect(RUTA_QUIROFANO);
   const { cliente } = await capturaDeLaPeticion();
+  const huella = await leerVersionQuirofano(cliente, DIA_SIN_AGENDA, DIA_SIN_AGENDA);
   const config = await leerConfiguracionQuirofano(cliente);
-  return { quien, config, cliente };
+  return { quien, config, cliente, huella };
 }
 
 export function Pestanas({ seccion }: { seccion: ClaveSeccion }) {

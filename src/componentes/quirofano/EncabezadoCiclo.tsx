@@ -32,7 +32,7 @@ const TOPE_ESPERA_MS = 6 * 3_600_000;
  * control propio, de los cambios de otra sesión (canal `quirofano:<unidad>`) y a la hora en que la
  * fase cambia sola (`siguienteCambioEn`: la carga abre, empieza la junta, pasa la hora límite).
  */
-export function useEstadoColegiada(inicial: EstadoColegiada) {
+export function useEstadoColegiada(inicial: EstadoColegiada, huella?: string | null) {
   const [estado, setEstado] = useState(inicial);
   const [previo, setPrevio] = useState(inicial);
   if (inicial !== previo) {
@@ -45,7 +45,7 @@ export function useEstadoColegiada(inicial: EstadoColegiada) {
     const e = await leerEstadoColegiadaAccion().catch(fallaDeAccionCallada);
     if (e && mio === turno.current) setEstado(e);
   }, []);
-  useEnVivoQuirofano(() => void recargar());
+  useEnVivoQuirofano(() => void recargar(), huella);
   const siguiente = estado.siguienteCambioEn;
   useEffect(() => {
     if (!siguiente) return;

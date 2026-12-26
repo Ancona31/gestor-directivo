@@ -52,7 +52,7 @@ async function Contenido() {
       {() => (
         <div className="flex flex-col gap-8" data-configuracion-colegiada="">
           {estado ? (
-            <CicloColegiada inicial={estado} />
+            <CicloColegiada inicial={estado} huella={ctx.huella} />
           ) : (
             <EstadoVacio
               icono="candado"

@@ -35,11 +35,13 @@ export function FestivosHospital({
   anios,
   cambios,
   hoy,
+  huella,
 }: {
   anio: number;
   anios: readonly number[];
   cambios: readonly CambioFestivoPantalla[];
   hoy: string;
+  huella: string | null;
 }) {
   const router = useRouter();
   const { avisar, aviso } = useAviso();
@@ -49,7 +51,7 @@ export function FestivosHospital({
   const [nombre, setNombre] = useState("");
   const [error, setError] = useState<string | null>(null);
   const { fabrica, agregados } = renglonesDeFestivos(anio, cambios);
-  useEnVivoQuirofano(() => router.refresh());
+  useEnVivoQuirofano(() => router.refresh(), huella);
 
   function alternar(r: RenglonFestivo) {
     setTocado(r.clave);

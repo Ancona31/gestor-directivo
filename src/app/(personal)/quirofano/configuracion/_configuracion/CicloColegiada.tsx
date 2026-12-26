@@ -49,12 +49,15 @@ const mayuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
  */
 export function CicloColegiada({
   inicial,
+  huella,
   plegable = false,
 }: {
   inicial: EstadoColegiada;
+  /** Ver `useEnVivoQuirofano`. */
+  huella?: string | null;
   plegable?: boolean;
 }) {
-  const { estado, recargar } = useEstadoColegiada(inicial);
+  const { estado, recargar } = useEstadoColegiada(inicial, huella);
   const [abiertos, setAbiertos] = useState(!plegable);
   const { avisar, aviso } = useAviso();
   const [guardando, setGuardando] = useState<string | null>(null);
