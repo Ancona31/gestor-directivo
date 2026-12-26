@@ -1074,10 +1074,12 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
             clave: "resultado",
             nodo: (
               <ResultadoCirugia
+                key={p.estancia_id}
                 secciones={secciones}
                 alComparar={(id) => setPedidoComparar((x) => ({ control: id, n: (x?.n ?? 0) + 1 }))}
                 imagenes={imagenes}
                 cargando={!historial && !errorHistorial}
+                lecturaHistorial={historial}
                 detalleAbierto={detalleAbierto}
                 alAsignar={
                   piso.rol === "jefe" || piso.rol === "medico_base"

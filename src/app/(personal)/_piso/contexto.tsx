@@ -240,6 +240,8 @@ interface ValorPiso {
     tipo: "rx_lesion" | "rx_control";
     paciente?: string;
   }) => void;
+  /** Cuándo se leyó el censo que se ve: distingue lo que ya trae el último guardado. */
+  versionCenso: string | undefined;
   /** Sube cada vez que se guarda una foto de pendiente: las listas de adjuntos se vuelven a leer. */
   versionFotos: number;
   /** Horas a partir de las cuales un pendiente abierto es alerta (banderas.censo, 0142). */
@@ -1094,6 +1096,7 @@ export function ProveedorPiso({
       evidencia,
       subirEstudio,
       versionFotos,
+      versionCenso,
       umbralAntiguedad,
       umbralFuera,
       umbralEspera,
@@ -1123,6 +1126,7 @@ export function ProveedorPiso({
       evidencia,
       subirEstudio,
       versionFotos,
+      versionCenso,
       umbralAntiguedad,
       umbralFuera,
       umbralEspera,
@@ -1503,8 +1507,10 @@ export function ProveedorPiso({
           setEstudio(null);
           if (conFotos) setVersionFotos((v) => v + 1);
         }}
-        alGuardar={(resumen) => {
+        alGuardar={(resumen, pendienteId) => {
           setEstudio(null);
+          // Hecho desde ya: el censo y las fotos se releen por separado y, entre una y otra, se ofrecía contestarlo.
+          ocultar(pendienteId);
           mostrar({
             titulo:
               estudio?.tipo === "rx_control" ? "Foto de control guardada" : "Estudio guardado",

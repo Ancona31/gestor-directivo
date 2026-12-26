@@ -277,6 +277,114 @@ test("dos personas: mientras una sube la foto de control otra marca «No aplica�
   await page.context().close();
 });
 
+/** Guarda la foto de control con un tipo de lectura detenido: el censo, o el historial y las fotos de la ficha. */
+async function conLecturaDetenida(page: Page, cual: "censo" | "ficha") {
+  let soltar = () => {};
+  let detener = false;
+  const suelta = new Promise<void>((ok) => (soltar = ok));
+  await page.route("**/*", async (ruta) => {
+    const r = ruta.request();
+    const u = new URL(r.url());
+    const esCenso = u.pathname === "/censo" && (!!r.headers()["rsc"] || r.method() === "POST");
+    const esFicha = u.pathname.startsWith("/api/") && u.pathname.includes("ficha");
+    if (detener && (cual === "censo" ? esCenso : esFicha)) {
+      const respuesta = await ruta.fetch().catch(() => null);
+      if (!respuesta) return ruta.abort().catch(() => {});
+      if (r.method() !== "POST") {
+        await suelta;
+        return ruta.fulfill({ response: respuesta }).catch(() => {});
+      }
+      // La acción contesta lo suyo sin esperar a la pantalla releída que viene con ella (`t`), como cuando esa
+      // parte llega después.
+      const headers = respuesta.headers();
+      delete headers["x-action-revalidated"];
+      const body = (await respuesta.text()).replace(/^0:(\{.*\})$/m, (_, fila: string) => {
+        return `0:${JSON.stringify({ ...JSON.parse(fila), t: undefined })}`;
+      });
+      return ruta.fulfill({ status: respuesta.status(), headers, body });
+    }
+    return ruta.fallback();
+  });
+  return { detener: () => (detener = true), soltar: () => soltar() };
+}
+
+for (const cual of ["censo", "ficha"] as const)
+  test(`recién guardada la foto, con la lectura ${cual === "censo" ? "del censo" : "de la ficha"} atrasada: «No aplica» no choca con uno mismo, y con otra persona sí`, async ({
+    browser,
+  }) => {
+    const nombre = "Paciente Prueba Lectura Atrasada";
+    const j = await sembrarJefatura();
+    const { d, estanciaId } = await ingresar(j, nombre, cual === "censo" ? "IO-6" : "IO-7");
+    operar(estanciaId);
+    const page = await entrar(browser, j, j.medicos[0]);
+    // Nada llega en vivo: solo lo que la pantalla vuelve a leer.
+    await page.context().routeWebSocket(/\/realtime\//, () => undefined);
+    const f = await ficha(page, estanciaId, nombre);
+    const bloque = f.getByRole("region", { name: "Resultado de la cirugía" });
+    await bloque.getByRole("button", { name: "Tomar foto: Control, después" }).click();
+    const hoja = await ponerFoto(page);
+    const lectura = await conLecturaDetenida(page, cual);
+    lectura.detener();
+    await hoja.locator("[data-guardar-estudio]").click();
+    await expect.poll(() => estado(estanciaId, "rx_control")).toBe("resuelto");
+    const choque = page.getByText("Alguien más cambió esta respuesta");
+    // Mientras tanto, o no se ofrece contestarla, o lo que se manda es lo que se ve.
+    await page.waitForTimeout(3_000);
+    const mas = bloque.getByRole("button", { name: "Más: Control, después" });
+    const directo = bloque.getByRole("button", { name: "No aplica: Control, después" });
+    let contestada = false;
+    if (await mas.isVisible()) {
+      await mas.click();
+      const opcion = page.getByRole("menuitem", { name: "No aplica" });
+      contestada = await opcion.isVisible();
+      if (contestada) await opcion.click();
+      else await page.keyboard.press("Escape");
+    } else if (await directo.isVisible()) {
+      await directo.click();
+      contestada = true;
+    }
+    await expect
+      .poll(() => estado(estanciaId, "rx_control"))
+      .toBe(contestada ? "cancelado" : "resuelto");
+    await expect(choque).toHaveCount(0);
+    lectura.soltar();
+    await expect(hoja).toBeHidden({ timeout: 20_000 });
+    if (!contestada) {
+      await mas.click();
+      await page.getByRole("menuitem", { name: "No aplica" }).click();
+    }
+    await expect.poll(() => estado(estanciaId, "rx_control")).toBe("cancelado");
+    await expect(choque).toHaveCount(0);
+    await page.getByRole("button", { name: "Deshacer", exact: true }).click();
+    await expect.poll(() => estado(estanciaId, "rx_control")).toBe("resuelto");
+    await expect(choque).toHaveCount(0);
+
+    // Otra persona la contesta dos veces; esta pantalla no lo sabe: ahora sí se le dice y no se pisa.
+    const vigente = () =>
+      psql(`select id from public.pendientes p where estancia_id = '${estanciaId}' and tipo = 'rx_control'
+              and not exists (select from public.pendientes s where s.anterior_id = p.id)`);
+    await expect(mas).toBeVisible();
+    await page.waitForTimeout(1_500);
+    for (const [aplica, visto] of [
+      [false, "resuelto"],
+      [true, "cancelado"],
+    ] as const) {
+      const { error } = await d.schema("app").rpc("fn_responder_estudio_de_imagen", {
+        p_estancia: estanciaId,
+        p_tipo: "rx_control",
+        p_aplica: aplica,
+        p_pendiente: vigente(),
+        p_estado: visto,
+      } as never);
+      if (error) throw new Error(error.message);
+    }
+    await bloque.getByRole("button", { name: "Más: Control, después" }).click();
+    await page.getByRole("menuitem", { name: "No aplica" }).click();
+    await expect(choque).toBeVisible();
+    expect(estado(estanciaId, "rx_control")).toBe("resuelto");
+    await page.context().close();
+  });
+
 test("«Deshacer» regresa justo a lo que había y la sección plegada nombra las dos imágenes que faltan", async ({
   browser,
 }) => {

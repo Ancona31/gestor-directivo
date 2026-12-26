@@ -64,6 +64,7 @@ Buscado en todo `src/` y en las funciones vigentes de una base local con las 405
 - Lo abierto y lo que se confirma en un renglón de antecedentes vive en `ProveedorPiso`, no en el renglón: al contestarse, cambia de lista en Pendientes y se perdería.
 - Un antecedente vacío solo se lee como «no» si alguien lo contestó: `antecedentes_sin_contestar` se calcula al leer el censo, porque quitar después la pregunta de `pendientes` (al contestarse, o con «No aplica») no la contesta. Contestar una de «No aplica» crea la pregunta que le sigue y la cierra.
 - Lo que contestó la base manda sobre el censo leído antes (`leido_en` contra `generadoEn`); quien pinte `ProveedorPiso` pasa `versionCenso`.
+- El censo y la ficha (historial y fotos) se leen por separado. En las imágenes del operado, si una de las dos trae el pendiente cerrado, esa es la más nueva; y recién contestada aquí, el renglón no ofrece nada hasta que llegan las dos (`ResultadoCirugia.tsx`).
 - Nada debe abrirse encima de un «Deshacer», que se va solo: quien lo pinta lo anuncia con `useAnunciaDeshacer` y el aviso de prioritarios espera (`_piso/deshacer-a-la-vista.ts`).
 - Lo que pidieron VPO y VPA llega dos veces con el mismo id.
 - Una lectura que falla no es «no hay», y sin respuesta no es sesión cerrada. Al reintentar se usa la misma clave **[doc]**.
