@@ -13,7 +13,7 @@ Lo que solo estaba en la conversación. El estado de cada pedido y los números 
 | PR | Migración | Falta |
 |---|---|---|
 | 281 Piso, completar con un toque | 1386 | Ángel preguntó por él. Pasa (Acceso), 1cd127e0; archivos vistos; solo falta `base-de-datos (pruebas)`, y Piso avisa. Unir enseguida |
-| 296 Acceso, sus pantallas en la hora de cada hospital | — | Archivos vistos; revisa Rendimiento (93); rápidas. Entra antes que el 88 |
+| 296 Acceso, sus pantallas en la hora de cada hospital | — | Pasa (Rendimiento, 93), ea6eebb0, en verde y archivos vistos. Se une justo después del 281, porque los dos tocan `zona-fija-permitida.json` y el 281 es el que Ángel espera; si choca, Acceso trae `develop`. Entra antes que el 88 |
 | Material, pedido (4 de 4) | 1387 | Por abrir; después del 281; revisa Quirófano (94); ver archivos |
 | Acceso, cuatro menores del 295 | 1393 | Por abrir. Antes de encender Acceso, corregir la lista vacía que da un choque falso |
 | 267 Base, tocar otro módulo responde | — | Corregido (9ab0255f); no unir hasta que Rendimiento lo compruebe, después del 296 |
