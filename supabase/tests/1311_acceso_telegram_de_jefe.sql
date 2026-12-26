@@ -1,4 +1,4 @@
--- Pruebas de 1325: el código para vincular el Telegram de un jefe titular lo genera un jefe titular
+-- Pruebas de 1311: el código para vincular el Telegram de un jefe titular lo genera un jefe titular
 -- de su servicio, con sesión vigente; el del resto del personal, el titular o su suplente vigente.
 -- Dos unidades:
 --   A (a1/b1): dos titulares (e1/f1 y e7/f7), titular dado de baja (e8), suplente vigente (e3/f3,
@@ -19,7 +19,7 @@ set constraints all immediate;
 set constraints public.datos_propios deferred;
 
 create or replace function pg_temp.u(n text) returns uuid
-language sql immutable as $$ select ('00000000-0000-0000-0000-0000001325' || n)::uuid $$;
+language sql immutable as $$ select ('00000000-0000-0000-0000-0000001311' || n)::uuid $$;
 create or replace function pg_temp.cuenta(usuario uuid) returns void
 language sql as $$
   select set_config('request.jwt.claim.sub', coalesce(usuario::text, ''), true),
@@ -69,12 +69,12 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, 
   (pg_temp.u('e6'), pg_temp.u('a1'), pg_temp.u('b1'), 'residente', 'Residente A', null, true),
   (pg_temp.u('e9'), pg_temp.u('a2'), pg_temp.u('b2'), 'medico_base', 'Base B', null, true);
 insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula) values
-  (pg_temp.u('e3'), pg_temp.u('a1'), pg_temp.u('b1'), '99132503'),
-  (pg_temp.u('e4'), pg_temp.u('a1'), pg_temp.u('b1'), '99132504'),
-  (pg_temp.u('e5'), pg_temp.u('a1'), pg_temp.u('b1'), '99132505'),
-  (pg_temp.u('e9'), pg_temp.u('a2'), pg_temp.u('b2'), '99132509');
+  (pg_temp.u('e3'), pg_temp.u('a1'), pg_temp.u('b1'), '99131103'),
+  (pg_temp.u('e4'), pg_temp.u('a1'), pg_temp.u('b1'), '99131104'),
+  (pg_temp.u('e5'), pg_temp.u('a1'), pg_temp.u('b1'), '99131105'),
+  (pg_temp.u('e9'), pg_temp.u('a2'), pg_temp.u('b2'), '99131109');
 insert into public.residentes (personal_id, unidad_id, servicio_id, grado, matricula) values
-  (pg_temp.u('e6'), pg_temp.u('a1'), pg_temp.u('b1'), 'R2', '99132506');
+  (pg_temp.u('e6'), pg_temp.u('a1'), pg_temp.u('b1'), 'R2', '99131106');
 insert into public.suplencias_jefatura (unidad_id, servicio_id, personal_id, desde, hasta) values
   (pg_temp.u('a1'), pg_temp.u('b1'), pg_temp.u('e3'), current_date - 2, current_date + 2),
   (pg_temp.u('a1'), pg_temp.u('b1'), pg_temp.u('e4'), current_date - 20, current_date - 10);
@@ -205,7 +205,7 @@ begin
     perform pg_temp.cuenta(pg_temp.u(usuario));
     assert pg_temp.error_de(format(
       'insert into public.telegram_vinculos (chat_id, unidad_id, servicio_id, tipo, personal_id, consentimiento_en)
-       values (13250001, %L, %L, ''personal'', %L, now())',
+       values (13110001, %L, %L, ''personal'', %L, now())',
       pg_temp.u('a1'), pg_temp.u('b1'), pg_temp.u('e1'))) = '42501', usuario;
     assert pg_temp.error_de('update public.telegram_vinculos set revocado_en = now()') = '42501', usuario;
     assert pg_temp.error_de('update privado.codigos_vinculo_telegram set consumido_en = now()') = '42501', usuario;
