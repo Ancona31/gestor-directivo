@@ -5,6 +5,10 @@ Orden: lo que pierde información, «Deshacer» que pisa, lo que rechaza de más
 **R** = reproducido en `guardados_quirofano.sh`; **L** = leído en el código. M = Mi servicio, C = Colegiada, A = Ajustes. «Comparte»: con qué otro módulo.
 En cada PR: lo visto y la clave desde la pantalla, tarjeta de choque, dos personas a la vez, vecina, y quitar función y caso de las listas. Todo apagado.
 
+**Se entregan en 5 PR, por pantalla** (Project Manager, 26-dic: los menos que se puedan revisar bien). Abajo, «PR n» es la pieza n:
+A. Ficha, códigos y cola: piezas 1, 2 y 3 (PR 257). B. Ajustes: 4, 5, 11 y festivos de la 12. C. Colegiada: 6, 7, 8 y resto de la 12. D. Mover y deshacer, en Mi servicio y la mesa: 9 y 10. E. Decisiones de una vez, comentarios y permisos: 13 y 14.
+**Decidido:** a las 20 funciones sin pantalla se les quita el permiso de la app, sin borrarlas, tras comprobar que no las usan una pantalla, una tarea programada, el sembrado ni una prueba de navegador. «Dejar…» aparte de la X lo agrega Base; no se espera.
+
 ## 1. Hoy se pierde información
 **PR 1 · Datos de la ficha (1460) · hecho en `qx-fase1-datos-ficha`** · R
 - `fn_ms_datos`. M: ficha en computadora y teléfono. Comparte: nada; `cirugias` la escriben también Piso y el cierre. Riesgo bajo.
@@ -66,7 +70,7 @@ En cada PR: lo visto y la clave desde la pantalla, tarjeta de choque, dos person
 - «Solo agrega» y con clave: `fn_anotar_pendiente`, `fn_solicitar_externa`, `fn_solicitar_urgencia`, `fn_generar_anexo`, `fn_emitir_hoja_del_dia`, `fn_emitir_hojas_quirurgicas`, `fn_reimprimir_hoja_quirurgica`, `fn_paquete_urgencia`.
 - «Solo agrega»: `fn_agregar_personas_colegiada` (llama a una de Acceso), `fn_mesa_agregar_apoyo`, `fn_mesa_servicio_otro`, `fn_reservar_archivo_externa`. «Repetirla deja lo mismo»: `fn_estrenar_quirofano`, `fn_mesa_avisos_vistos`.
 - Ninguna pantalla las llama: `fn_programar`, `fn_mover_programacion`, `fn_recorrer`, `fn_intercambiar`, `fn_desprogramar`, `fn_deshacer_cambio`, `fn_guardar_excepcion`, `fn_anular_excepcion`, `fn_guardar_semana_tipo`, `fn_guardar_turnos`, `fn_marcar_asistencia`, `fn_anotar_suspendida`, `fn_anular_suspendida`, `fn_cancelar_colegiada`, `fn_cargar_colegiada`, `fn_mover_colegiada`, `fn_recorrer_colegiada`, `fn_intercambiar_colegiada`, `fn_solicitar_cambio`, `fn_resolver_cambio`.
-- A estas 20 un comentario no las vuelve seguras. Propuesta: quitarles el permiso a la app (salen de la lista solas) y dejar que las llamen las otras funciones. Decide el Project Manager.
+- A estas 20 un comentario no las vuelve seguras. Se les quita el permiso a la app (salen de la lista solas); las otras funciones las siguen llamando.
 
 ## Encender
 Cuando estén unidos los PR 1 a 11, en todos los servicios del hospital a la vez: comparten salas y programación. Antes, medir guardar y abrir con Rendimiento.
