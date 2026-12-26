@@ -1,4 +1,4 @@
--- 1349 · Quirófano: el orden a mano de «Por programar» sin pisarse (fase 1 de guardados, pieza 3;
+-- 1363 · Quirófano: el orden a mano de «Por programar» sin pisarse (fase 1 de guardados, pieza 3;
 -- docs/propuestas/fase-1-guardados.md). Parte de la versión vigente; parámetros nuevos, opcionales y al final.
 --
 --  · Antes: Ana sube la 3; Beto, que veía 1-2-3, sube la 2, y se pierde lo de Ana. Ahora el orden es un solo dato: si otra

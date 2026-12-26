@@ -1,4 +1,4 @@
--- 1348 · Código, donadores, anestesiólogo y procedencia sin pisarse, con dos hospitales (lib/quirofano_dos_personas.sql).
+-- 1362 · Código, donadores, anestesiólogo y procedencia sin pisarse, con dos hospitales (lib/quirofano_dos_personas.sql).
 -- En cada uno: el mismo dato choca y dice qué hay y quién; «poner lo mío» entra; repetir la clave no guarda otra vez;
 -- apagado o sin lo visto, como antes; la vecina no lo encuentra y el aviso no le dice nada.
 begin;
@@ -111,8 +111,13 @@ begin
   assert pg_temp.donadores('cx3') = 2;
   execute format(q, '{"donadores": 1}', '{"donadores": 2}', null);
   perform pg_temp.soy('ana');
-  execute format(q, '{"donadores": 2}', '{"donadores": 0}', pg_temp.k('d1')) into r;
-  assert (r ->> 'repetido')::boolean and (r #>> '{protocolo,donadores}')::int = 1 and pg_temp.donadores('cx3') = 1, r::text;
+  -- La respuesta se perdió y Beto lo cambió: al repetir se dice, no «listo». Si sigue lo suyo, contesta lo mismo.
+  assert pg_temp.choque(format(q, '{"donadores": 2}', '{"donadores": 0}', pg_temp.k('d1'))) = 'donadores|1|Beto';
+  assert pg_temp.donadores('cx3') = 1;
+  execute format(q, '{"donadores": 2}', '{"donadores": 1}', pg_temp.k('d2'));
+  execute format(q, '{"duracion_min": 80}', '{"duracion_min": 70}', null);
+  execute format(q, '{"donadores": 2}', '{"donadores": 1}', pg_temp.k('d2')) into r;
+  assert (r ->> 'repetido')::boolean and (r #>> '{protocolo,donadores}')::int = 2, r::text;
   assert pg_temp.falla(format(q, '{"donadores": 2}', '{}', null)) ->> 'pista' = 'falta_visto';
   assert pg_temp.falla(format(q, '{"donadores": 2}', '{"cama": 1}', null)) ->> 'codigo' = '22023';
   -- Sin lo visto, como antes.
@@ -267,6 +272,14 @@ begin
   execute pg_temp.q('procedencia', 'Cama 2', null);
   execute pg_temp.q('procedencia', 'Cama 1', '{"procedencia": null}', pg_temp.k('dora-1'));
   assert pg_temp.procedencia() = 'Cama 2', 'repetida';
+  -- Donadores, apagado: repetir contesta lo mismo; si otra persona los cambió, se rechaza como siempre.
+  execute pg_temp.q('donadores', '1', '{"donadores": 0}', pg_temp.k('apagado-d'));
+  execute pg_temp.q('donadores', '1', '{"donadores": 0}', pg_temp.k('apagado-d'));
+  perform pg_temp.soy('ana');
+  execute pg_temp.q('donadores', '0', '{"donadores": 1}');
+  perform pg_temp.soy('dora');
+  assert pg_temp.falla(pg_temp.q('donadores', '1', '{"donadores": 0}', pg_temp.k('apagado-d'))) ->> 'pista' = 'conflicto_version';
+  assert pg_temp.donadores('cx4') = 0, 'apagado: no dice listo';
 end $$;
 reset role;
 select app.proteger_guardados(pg_temp.k('sa'), 'quirofano', true), app.proteger_guardados(pg_temp.k('sb'), 'quirofano', true);
@@ -302,7 +315,7 @@ begin
   -- Las claves de Dora, repetidas: contestan lo mismo y no pisan a Ana.
   perform pg_temp.soy('dora');
   execute pg_temp.q('procedencia', 'Cama 9', '{"procedencia": "Cama 1"}', pg_temp.k('dora-2'));
-  execute pg_temp.q('donadores', '1', '{"donadores": 2}', pg_temp.k('dora-3'));
+  assert pg_temp.choque(pg_temp.q('donadores', '1', '{"donadores": 2}', pg_temp.k('dora-3'))) = 'donadores|2|Ana';
   execute pg_temp.q('anestesiologo', 'Dr. Dos', '{"nombre": "Dra. Uno"}', pg_temp.k('dora-4'));
   execute pg_temp.q('cx7', 'De Dora', '{"operacion": null}', pg_temp.k('dora-5'));
   assert pg_temp.procedencia() = 'Cama 3' and pg_temp.donadores('cx4') = 2 and pg_temp.hoja() = 'Dra. Tres,Dra. Tres'

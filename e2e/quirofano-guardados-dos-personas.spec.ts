@@ -1,5 +1,11 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { cerrarTarjeta, entrarDosPersonas, tarjetaDeChoque, TAMANOS } from "./apoyo/dos-personas";
+import {
+  cerrarTarjeta,
+  entrarDosPersonas,
+  sinEnVivo,
+  tarjetaDeChoque,
+  TAMANOS,
+} from "./apoyo/dos-personas";
 import {
   abrirCola,
   arrastrarRaton,
@@ -15,7 +21,7 @@ import { esperarHidratacion } from "./apoyo/reposo";
 import { haySupabase, idDe, motivoSinSupabase, psql } from "./apoyo/supabase";
 
 /**
- * Dos personas y el mismo dato de una cirugía (1348), en computadora y a 390 px, con el interruptor encendido solo en el
+ * Dos personas y el mismo dato de una cirugía (1362), en computadora y a 390 px, con el interruptor encendido solo en el
  * hospital de la prueba: el código, los donadores, el anestesiólogo y la procedencia. A quien llega después se le dice
  * qué quedó y lo suyo sigue a la vista; elige. Datos ficticios; todo es de la semana que viene.
  */
@@ -263,8 +269,8 @@ for (const [nombre, viewport] of TAMANOS) {
       }
       return [ids[cual], ...ids.filter((_, k) => k !== cual)];
     };
-    // Sin avisos en vivo, Beto sigue viendo el orden de antes.
-    await paginas[1].routeWebSocket(/\/realtime\//, () => undefined);
+    // Sin avisos en vivo ni lectura de respaldo, Beto sigue viendo el orden de antes.
+    await sinEnVivo(paginas[1]);
     await Promise.all(paginas.map(abrir));
     const deAna = await subir(paginas[0], 2);
     await expect.poll(guardado).toBe(deAna.join(","));

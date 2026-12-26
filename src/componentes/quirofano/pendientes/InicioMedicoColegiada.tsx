@@ -22,6 +22,7 @@ import {
   regresarAPendientesAccion,
   restaurarPendienteAccion,
 } from "@/lib/servidor/quirofano/colegiada-pendientes";
+import { casilla } from "@/lib/navegacion/pestana";
 import { congelar } from "@/lib/dominio/guardado";
 import {
   textosAlQuitarPendiente,
@@ -40,7 +41,7 @@ import "./pendientes.css";
 export const RUTA_ANOTAR = "/colegiada/anotar";
 const RUTA_TABLERO = "/colegiada/tablero";
 /** Ya se abrió la mesa sola en esta visita: al volver con «‹» se queda en su inicio. */
-const YA_ENTRO = "colegiada:mesa-abierta";
+const YA_ENTRO = casilla("colegiada:mesa-abierta");
 
 type Aviso = { titulo: string; tono: "verde" | "naranja"; deshacer?: () => void; n: number };
 
@@ -66,12 +67,10 @@ export function InicioMedicoColegiada({
   const router = useRouter();
   useEffect(() => {
     if (!directo || !window.matchMedia("(max-width: 699px)").matches) return;
-    try {
-      if (window.sessionStorage.getItem(YA_ENTRO)) return;
-      window.sessionStorage.setItem(YA_ENTRO, "1");
-    } catch {
-      return; // Sin memoria de la visita no se podría volver aquí: se queda en su inicio.
-    }
+    if (YA_ENTRO.leer()) return;
+    YA_ENTRO.poner("1");
+    // Sin memoria de la visita no se podría volver aquí: se queda en su inicio.
+    if (!YA_ENTRO.leer()) return;
     router.push(RUTA_TABLERO);
   }, [directo, router]);
   const [, iniciar] = useTransition();

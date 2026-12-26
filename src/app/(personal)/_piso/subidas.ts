@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { noSabemos } from "@/lib/navegacion/acciones";
+import { casilla } from "@/lib/navegacion/pestana";
 import { protegerSubida } from "@/lib/navegacion/proteger-subida";
 import { confirmarAdjuntoAccion, prepararAdjuntoAccion } from "./acciones-adjuntos";
 import { crearColaDeSubidas, type Subida } from "./cola-de-subidas";
@@ -14,15 +15,12 @@ import { subirConProgreso } from "./subida";
  */
 
 /** Solo dice que algo quedó pendiente: ni de quién ni qué. */
-const MARCA = "gd_foto_sin_terminar";
+const MARCA = casilla("gd_foto_sin_terminar");
 
 function marcar(hay: boolean) {
-  try {
-    if (hay) sessionStorage.setItem(MARCA, "1");
-    else sessionStorage.removeItem(MARCA);
-  } catch {
-    /* Sin almacenamiento: no se podrá decir tras recargar. */
-  }
+  // Sin almacenamiento: no se podrá decir tras recargar.
+  if (hay) MARCA.poner("1");
+  else MARCA.quitar();
 }
 
 let soltarProteccion: (() => void) | null = null;
@@ -44,12 +42,7 @@ export const subidas = crearColaDeSubidas({
  * de antes sigue. Dice si algo se quedó sin terminar de guardar.
  */
 export function empezarDeNuevo(): boolean {
-  let quedo = false;
-  try {
-    quedo = sessionStorage.getItem(MARCA) !== null;
-  } catch {
-    /* Sin almacenamiento no se sabe. */
-  }
+  const quedo = MARCA.leer() !== null;
   subidas.soltarTodo();
   marcar(false);
   return quedo;

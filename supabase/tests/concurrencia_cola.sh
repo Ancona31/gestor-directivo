@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Concurrencia real del orden a mano de «Por programar» (1349): dos conexiones psql ordenan la misma cola por primera vez.
+# Concurrencia real del orden a mano de «Por programar» (1363): dos conexiones psql ordenan la misma cola por primera vez.
 # Uso: BD_LOCAL=<base> supabase/tests/concurrencia_cola.sh   (la base ya con migraciones)
 # También lo corre `scripts/bd-local.sh probar`. Crea dos unidades con ids aleatorios y las borra al terminar
 # (lib/barrer_unidades.sql comprueba que no quede nada). Todo inventado.

@@ -1,4 +1,4 @@
--- 1348 · Quirófano: código, donadores, anestesiólogo y procedencia sin pisarse (fase 1 de guardados, pieza 2;
+-- 1362 · Quirófano: código, donadores, anestesiólogo y procedencia sin pisarse (fase 1 de guardados, pieza 2;
 -- docs/propuestas/fase-1-guardados.md). Parte de las versiones vigentes; parámetros nuevos, opcionales y al final.
 --
 --  · Código de la operación y del diagnóstico: ya ganaba el primero, pero al segundo se le decía «guardado». Ahora se le
@@ -251,6 +251,8 @@ declare
   v_suyo boolean;
   k text;
   v_protegido boolean := p_visto is not null and app.guardados_protegidos('quirofano');
+  v_repetido boolean;
+  v_ahora jsonb;
   v_igual boolean := false;
 begin
   if p_datos is null or jsonb_typeof(p_datos) <> 'object' then
@@ -282,18 +284,21 @@ begin
       end if;
     end if;
   end loop;
-  if app.guardado_repetido(p_clave, 'mesa_requisitos', jsonb_build_array(r, p_datos)) is not null then
-    return jsonb_build_object('repetido', true, 'protocolo', app.mesa_protocolo_json(pr));
-  end if;
+  v_repetido := app.guardado_repetido(p_clave, 'mesa_requisitos', jsonb_build_array(r, p_datos)) is not null;
   d := app.mesa_datos_tomar(v_unidad, r, pr, v_quien);
+  v_ahora := jsonb_build_object('vpo', coalesce(d.vpo, false), 'vpa', coalesce(d.vpa, false), 'labs', coalesce(d.labs, false),
+                                'donadores', d.donadores, 'duracion_min', d.duracion_min);
   -- Por dato: donadores y tiempo no chocan entre sí, aunque la versión sea una sola.
   if v_protegido then
-    v_igual := app.revisar_guardado('quirofano', 'public.mesa_cirugia_datos', d.id, p_visto,
-      jsonb_build_object('vpo', coalesce(d.vpo, false), 'vpa', coalesce(d.vpa, false), 'labs', coalesce(d.labs, false),
-                         'donadores', d.donadores, 'duracion_min', d.duracion_min), p_datos) = 'igual';
+    -- Al repetir, lo visto es lo que dejó la primera vez: si otra persona lo cambió, choca.
+    v_igual := app.revisar_guardado('quirofano', 'public.mesa_cirugia_datos', d.id,
+      case when v_repetido then p_datos else p_visto end, v_ahora, p_datos) = 'igual';
   end if;
-  if not v_protegido and p_version is not null and d.version <> p_version then
+  if not v_protegido and ((v_repetido and not v_ahora @> p_datos) or (not v_repetido and d.version <> p_version)) then
     raise exception 'Alguien más cambió los requisitos; vuelve a cargar' using errcode = 'PT409', hint = 'conflicto_version';
+  end if;
+  if v_repetido then
+    return jsonb_build_object('repetido', true, 'protocolo', app.mesa_protocolo_json(pr));
   end if;
   begin
     if p_datos ? 'vpo' then d.vpo := coalesce((p_datos ->> 'vpo')::boolean, false); end if;

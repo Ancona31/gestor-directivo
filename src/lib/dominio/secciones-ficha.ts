@@ -12,6 +12,7 @@ import type { TipoPendiente } from "./censo/tipos";
 export type SeccionFicha =
   | "protocolo"
   | "pendientes"
+  | "antecedentes"
   | "mas"
   | "resultado"
   | "material"
@@ -29,6 +30,7 @@ export type SeccionFicha =
  */
 export const BLOQUES_TARJETA: readonly SeccionFicha[] = [
   "pendientes",
+  "antecedentes",
   "resultado",
   "protocolo",
   "material",
@@ -49,6 +51,7 @@ export const SECCIONES_FICHA: readonly SeccionFicha[] = [...BLOQUES_TARJETA, "ma
 export const ABIERTA_DE_FABRICA: Readonly<Record<SeccionFicha, boolean>> = {
   protocolo: true,
   pendientes: true,
+  antecedentes: true,
   mas: false,
   resultado: true,
   material: true,
@@ -182,7 +185,7 @@ export interface ResumenPendientes {
 
 /**
  * Pendientes plegados: «Sin pendientes», «3 sin resolver», «3 sin resolver · 1 prioritario».
- * Cuenta lo mismo que la lista (los abiertos que no son del protocolo).
+ * Cuenta lo mismo que el censo (`conPendientesAbiertos`): todos los abiertos.
  */
 export function resumenPendientes(abiertos: number, prioritarios: number): ResumenPendientes {
   if (abiertos <= 0) return { texto: "Sin pendientes", prioritarios: null };
