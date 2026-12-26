@@ -16,6 +16,7 @@ import type { Choque, Visto } from "@/lib/dominio/guardado";
 import { vistoValido, type DatosFicha } from "@/lib/dominio/quirofano/mi-servicio/datos-ficha";
 import { ordenVistoValido, type OrdenVisto } from "@/lib/dominio/quirofano/mi-servicio/cola";
 import type { Json } from "@/tipos/bd";
+import type { CierreVisto } from "@/lib/dominio/quirofano/mesa/choque-sala";
 import type { Turno } from "@/lib/dominio/quirofano/mesa/tipos";
 import type { CodigoMs, LugarMs, ResultadoMs } from "@/lib/dominio/quirofano/mi-servicio/tipos";
 import {
@@ -27,6 +28,7 @@ import {
   esTurno,
   fallo,
   version,
+  vistoYClaveValidos,
 } from "../mesa/comun";
 
 /** Pistas de la base con código propio en Mi servicio. */
@@ -436,13 +438,22 @@ export async function recuperar(
 /** «Ofrecer los espacios libres» de una sala propia. */
 export async function ofrecer(
   cliente: ClienteSupabase,
-  d: { salaId: string; ofrecer: boolean; version?: number },
+  d: {
+    salaId: string;
+    ofrecer: boolean;
+    version?: number;
+    visto?: Visto<{ ofrece: boolean }>;
+    clave?: string;
+  },
 ): Promise<ResultadoMs<{ ofreceLibres: boolean; version: number }>> {
-  if (!d || !esId(d.salaId) || typeof d.ofrecer !== "boolean") return DATOS;
+  if (!d || !esId(d.salaId) || typeof d.ofrecer !== "boolean" || !vistoYClaveValidos(d))
+    return DATOS;
   const { data, error } = await cliente.schema("app").rpc("fn_ms_ofrecer", {
     p_sala: d.salaId,
     p_ofrecer: d.ofrecer,
     p_version: version(d.version) as number,
+    p_visto: d.visto as Json | undefined,
+    p_clave: d.clave,
   });
   if (error) return falloMs(error);
   const x = (data ?? {}) as Record<string, unknown>;
@@ -457,14 +468,23 @@ export async function ofrecer(
 /** «Cerrar por fecha»: el día completo (sin turno) o un turno; se niega con cirugías vivas. */
 export async function cerrarFecha(
   cliente: ClienteSupabase,
-  d: { salaId: string; fecha: string; turno?: Turno | null; motivo?: string },
+  d: {
+    salaId: string;
+    fecha: string;
+    turno?: Turno | null;
+    motivo?: string;
+    /** Cómo se veía esa fecha: sin cerrar, o con qué motivo (1465). */
+    visto?: Visto<CierreVisto>;
+    clave?: string;
+  },
 ): Promise<ResultadoMs<{ excepcionId: string; version: number; repetido: boolean }>> {
   if (
     !d ||
     !esId(d.salaId) ||
     !esFecha(d.fecha) ||
     (d.turno != null && !esTurno(d.turno)) ||
-    !textoOpcional(d.motivo, 200)
+    !textoOpcional(d.motivo, 200) ||
+    !vistoYClaveValidos(d)
   )
     return DATOS;
   const { data, error } = await cliente.schema("app").rpc("fn_ms_cerrar_fecha", {
@@ -472,6 +492,8 @@ export async function cerrarFecha(
     p_fecha: d.fecha,
     p_turno: d.turno ?? undefined,
     p_motivo: d.motivo,
+    p_visto: d.visto as Json | undefined,
+    p_clave: d.clave,
   });
   if (error) return falloMs(error);
   const x = (data ?? {}) as Record<string, unknown>;
@@ -484,19 +506,30 @@ export async function cerrarFecha(
   };
 }
 
-/** Quitar un cierre por fecha (se anula; nada se borra). */
+/**
+ * Quitar un cierre por fecha (se anula; nada se borra). `motivo`: el que tenía en la base, para «Deshacer»; `cambio` false
+ * si otra persona ya lo había quitado.
+ */
 export async function quitarCierre(
   cliente: ClienteSupabase,
-  d: { excepcionId: string; version?: number },
-): Promise<ResultadoMs<{ excepcionId: string }>> {
-  if (!d || !esId(d.excepcionId)) return DATOS;
+  d: { excepcionId: string; version?: number; visto?: Visto<CierreVisto>; clave?: string },
+): Promise<ResultadoMs<{ excepcionId: string; cambio: boolean; motivo: string | null }>> {
+  if (!d || !esId(d.excepcionId) || !vistoYClaveValidos(d)) return DATOS;
   const { data, error } = await cliente.schema("app").rpc("fn_ms_quitar_cierre", {
     p_excepcion: d.excepcionId,
     p_version: version(d.version) as number,
+    p_visto: d.visto as Json | undefined,
+    p_clave: d.clave,
   });
   if (error) return falloMs(error);
   const x = (data ?? {}) as Record<string, unknown>;
-  return { ok: true, avisos: [], excepcionId: String(x.excepcion_id ?? "") };
+  return {
+    ok: true,
+    avisos: [],
+    excepcionId: String(x.excepcion_id ?? ""),
+    cambio: x.cambio === true,
+    motivo: typeof x.motivo === "string" ? x.motivo : null,
+  };
 }
 
 /** El acomodo a mano de una cola (ids en su orden; vacío = volver al sugerido). */

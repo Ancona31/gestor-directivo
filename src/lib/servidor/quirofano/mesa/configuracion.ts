@@ -44,9 +44,6 @@ export async function guardarDiasSalaAccion(d: Datos<typeof configuracion.guarda
 export async function guardarPermitidosAccion(d: Datos<typeof configuracion.guardarPermitidos>) {
   return configuracion.guardarPermitidos(await clienteServidor(), d);
 }
-export async function devolverTramosAccion(d: Datos<typeof configuracion.devolverTramos>) {
-  return configuracion.devolverTramos(await clienteServidor(), d);
-}
 export async function agregarApoyoAccion(d: Datos<typeof configuracion.agregarApoyo>) {
   return configuracion.agregarApoyo(await clienteServidor(), d);
 }

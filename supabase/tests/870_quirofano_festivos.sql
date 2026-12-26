@@ -119,8 +119,8 @@ begin
   assert (select count(*) from pg_policy where polrelid = 'public.festivos'::regclass) = 1;
   assert (select polcmd from pg_policy where polrelid = 'public.festivos'::regclass) = 'r';
   foreach f in array array['app.festivos_de(date, date)', 'app.dias_habiles_entre(date, date)',
-                           'app.fn_guardar_festivo(date, text, text, integer)',
-                           'app.fn_anular_festivo(uuid, integer)'] loop
+                           'app.fn_guardar_festivo(date, text, text, integer, jsonb, uuid)',
+                           'app.fn_anular_festivo(uuid, integer, jsonb, uuid)'] loop
     assert has_function_privilege('authenticated', f, 'EXECUTE'), f;
     assert not has_function_privilege('anon', f, 'EXECUTE'), f;
     assert not has_function_privilege('service_role', f, 'EXECUTE'), f;
@@ -134,12 +134,13 @@ begin
     assert not has_function_privilege('anon', f, 'EXECUTE'), f;
     assert not has_function_privilege('service_role', f, 'EXECUTE'), f;
   end loop;
-  -- Ninguna función de la app recibe un uuid que no sea el del cambio que se anula.
+  -- Ninguna función de la app recibe un uuid que no sea el del cambio que se anula (o la clave contra repetidos).
   assert not exists (select from pg_proc p
                       where p.oid in ('app.festivos_de(date, date)'::regprocedure,
                                       'app.dias_habiles_entre(date, date)'::regprocedure,
-                                      'app.fn_guardar_festivo(date, text, text, integer)'::regprocedure)
-                        and p.proargtypes::oid[] && array['uuid'::regtype::oid]);
+                                      'app.fn_guardar_festivo(date, text, text, integer, jsonb, uuid)'::regprocedure)
+                        and exists (select from unnest(p.proargtypes::oid[], p.proargnames) x(tipo, nombre)
+                                     where x.tipo = 'uuid'::regtype and x.nombre is distinct from 'p_clave'));
 end $$;
 
 -- ── 1. De fábrica ───────────────────────────────────────────────────────────────────────────────

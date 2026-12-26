@@ -1285,6 +1285,9 @@ export type Database = {
 "fecha_merida":
 { Args: { "instante": string }; Returns: string
                            },
+"festivo_visto":
+{ Args: { "f": Omit<Database["public"]['Tables']["festivos"]['Row'], Database["public"]['Tables']["festivos"]['ComputedFields']> }; Returns: Json
+                           },
 "festivos_de":
 { Args: { "p_desde": string,"p_hasta": string }; Returns: {
               "fecha": string,"nombre": string
@@ -1454,7 +1457,7 @@ export type Database = {
 { Args: { "p_id": string,"p_version": number }; Returns: undefined
                            },
 "fn_anular_festivo":
-{ Args: { "p_festivo": string,"p_version": number }; Returns: undefined
+{ Args: { "p_clave"?: string,"p_festivo": string,"p_version": number,"p_visto"?: Json }; Returns: undefined
                            },
 "fn_anular_ingreso":
 { Args: { "p_estancia": string,"p_motivo"?: string }; Returns: Json
@@ -1949,7 +1952,7 @@ export type Database = {
 { Args: { "p_asignacion": Database["public"]['Enums']["asignacion_tramo"],"p_fecha": string,"p_motivo": string,"p_sala": string,"p_servicio_hospital": string,"p_turno": Database["public"]['Enums']["turno_quirurgico"] }; Returns: Json
                            },
 "fn_guardar_festivo":
-{ Args: { "p_cambio": string,"p_fecha": string,"p_nombre": string,"p_version"?: number }; Returns: string
+{ Args: { "p_cambio": string,"p_clave"?: string,"p_fecha": string,"p_nombre": string,"p_version"?: number,"p_visto"?: Json }; Returns: string
                            },
 "fn_guardar_filas_impreso":
 { Args: { "p_filas": Json }; Returns: Json
@@ -2143,13 +2146,13 @@ export type Database = {
 { Args: { "p_clave"?: string,"p_compromiso": string,"p_datos": Json,"p_version"?: number }; Returns: Json
                            },
 "fn_mesa_guardar_dias_sala":
-{ Args: { "p_abiertos": Json,"p_sala": string,"p_version"?: number }; Returns: Json
+{ Args: { "p_abiertos": Json,"p_clave"?: string,"p_sala": string,"p_version"?: number,"p_visto"?: Json }; Returns: Json
                            },
 "fn_mesa_guardar_horario":
 { Args: { "p_clave"?: string,"p_horarios": Json,"p_sala": string,"p_version"?: number,"p_visto"?: Json }; Returns: Json
                            },
 "fn_mesa_guardar_permitidos":
-{ Args: { "p_sala": string,"p_servicios": Json,"p_todos": boolean,"p_version"?: number }; Returns: Json
+{ Args: { "p_clave"?: string,"p_devolver"?: Json,"p_sala": string,"p_servicios": Json,"p_todos": boolean,"p_version"?: number,"p_visto"?: Json }; Returns: Json
                            },
 "fn_mesa_guardar_permitidos_1187":
 { Args: { "p_sala": string,"p_servicios": Json,"p_todos": boolean,"p_version"?: number }; Returns: Json
@@ -2244,7 +2247,7 @@ export type Database = {
 { Args: { "p_inicio": string,"p_programacion": string,"p_sala": string,"p_version"?: number }; Returns: Json
                            },
 "fn_ms_cerrar_fecha":
-{ Args: { "p_fecha": string,"p_motivo"?: string,"p_sala": string,"p_turno"?: Database["public"]['Enums']["turno_quirurgico"] }; Returns: Json
+{ Args: { "p_clave"?: string,"p_fecha": string,"p_motivo"?: string,"p_sala": string,"p_turno"?: Database["public"]['Enums']["turno_quirurgico"],"p_visto"?: Json }; Returns: Json
                            },
 "fn_ms_datos":
 { Args: { "p_cirujano"?: string,"p_clave"?: string,"p_notas"?: string,"p_programacion": string,"p_sangre"?: Json,"p_version": number,"p_visto"?: Json }; Returns: Json
@@ -2259,7 +2262,7 @@ export type Database = {
 { Args: { "p_completo"?: boolean,"p_espacio": number,"p_fecha": string,"p_festivo_ok"?: boolean,"p_programacion": string,"p_sala": string,"p_turno": Database["public"]['Enums']["turno_quirurgico"],"p_version": number }; Returns: Json
                            },
 "fn_ms_ofrecer":
-{ Args: { "p_ofrecer": boolean,"p_sala": string,"p_version"?: number }; Returns: Json
+{ Args: { "p_clave"?: string,"p_ofrecer": boolean,"p_sala": string,"p_version"?: number,"p_visto"?: Json }; Returns: Json
                            },
 "fn_ms_ordenar_turno":
 { Args: { "p_fecha": string,"p_orden": Json,"p_sala": string,"p_turno": Database["public"]['Enums']["turno_quirurgico"],"p_version"?: Json }; Returns: Json
@@ -2271,7 +2274,7 @@ export type Database = {
 { Args: { "p_cirujano"?: string,"p_clave"?: string,"p_codigos"?: Json,"p_completo"?: boolean,"p_duracion_min"?: number,"p_espacio": number,"p_fecha": string,"p_festivo_ok"?: boolean,"p_notas"?: string,"p_ref_id": string,"p_ref_tipo": string,"p_sala": string,"p_sangre"?: Json,"p_sin_protocolo"?: boolean,"p_turno": Database["public"]['Enums']["turno_quirurgico"] }; Returns: Json
                            },
 "fn_ms_quitar_cierre":
-{ Args: { "p_excepcion": string,"p_version"?: number }; Returns: Json
+{ Args: { "p_clave"?: string,"p_excepcion": string,"p_version"?: number,"p_visto"?: Json }; Returns: Json
                            },
 "fn_ms_recuperar":
 { Args: { "p_prestamo": string,"p_version"?: number }; Returns: Json
@@ -2280,7 +2283,7 @@ export type Database = {
 { Args: { "p_cirugia": string,"p_clave"?: string,"p_completo"?: boolean,"p_duracion_min"?: number,"p_espacio": number,"p_fecha": string,"p_festivo_ok"?: boolean,"p_sala": string,"p_sin_protocolo"?: boolean,"p_turno": Database["public"]['Enums']["turno_quirurgico"] }; Returns: Json
                            },
 "fn_ms_restaurar_sala":
-{ Args: { "p_sala": string }; Returns: Json
+{ Args: { "p_clave"?: string,"p_sala": string,"p_visto"?: Json }; Returns: Json
                            },
 "fn_nombrar_moderador":
 { Args: { "p_persona": string,"p_servicio": string }; Returns: string
@@ -2450,7 +2453,7 @@ export type Database = {
 { Args: { "p_personal": string }; Returns: undefined
                            },
 "fn_quitar_sala":
-{ Args: { "p_sala": string }; Returns: undefined
+{ Args: { "p_clave"?: string,"p_sala": string }; Returns: Json
                            },
 "fn_quitar_servicio_hospital":
 { Args: { "p_clave"?: string,"p_servicio": string }; Returns: Json
@@ -4911,6 +4914,9 @@ export type Database = {
                            },
 "sala_propia_de":
 { Args: { "p_sala": string,"p_unidad": string }; Returns: string
+                           },
+"sala_servicios_visto":
+{ Args: { "p_servicios": (string)[],"p_todos": boolean }; Returns: Json
                            },
 "sala_soltar_servicio":
 { Args: { "p_sala": string,"p_servicio": string,"p_unidad": string }; Returns: undefined

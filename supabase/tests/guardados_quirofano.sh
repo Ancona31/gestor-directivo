@@ -183,8 +183,9 @@ caso vigencias-a-la-vez "los dos cambian la misma vigencia en el mismo momento: 
   "$([[ "$(<"$TMP/beto")" == "RECHAZO PT409"* && "$(vigencia vpo_meses)" == 12 ]] && echo t || echo f)"
 
 F="$(dia 7)"
-primero ana "app.fn_ms_cerrar_fecha('$SALA', '$F', null, 'Fumigación')"
-beto "app.fn_ms_cerrar_fecha('$SALA', '$F', null, 'Falla del aire')" >/dev/null
+primero ana "app.fn_ms_cerrar_fecha('$SALA', '$F', null, 'Fumigación', '{\"cierre\":null}')"
+beto "app.fn_ms_cerrar_fecha('$SALA', '$F', null, 'Falla del aire', '{\"cierre\":null}')" >"$TMP/beto"
+caso cerrar-fecha-avisa "a Beto se le dice que cerró y su motivo se tira" "$([[ "$(<"$TMP/beto")" == "RECHAZO PT409"* ]] && echo t || echo f)"
 caso cerrar-fecha-primero "Beto pisa el motivo de la fecha que Ana ya cerró" \
   "$(quedo "select array_agg(motivo) = array['Fumigación'] from public.sala_excepciones where sala_id = '$SALA' and fecha = '$F' and anulada_en is null")"
 
@@ -254,26 +255,43 @@ abiertos() { # menos <condición>
   q -c "select jsonb_agg(jsonb_build_object('dia', dia_semana, 'turno', turno)) from public.sala_semana_tipo
          where sala_id = '$SALA' and asignacion <> 'sin_turno' and not ($1)"
 }
+visto() { echo "jsonb_build_object('abiertos', '$1'::jsonb)"; }
 cerrado() { q -c "select coalesce(bool_and(asignacion = 'sin_turno'), false) from public.sala_semana_tipo where sala_id = '$SALA' and ($1)"; }
 SAB="dia_semana = 6 and turno ="; DOM="dia_semana = 7 and turno ="
-V="$(version salas "$SALA")"; X="$(abiertos "$SAB 'nocturno'")"; Y="$(abiertos "$DOM 'nocturno'")"
-primero ana "app.fn_mesa_guardar_dias_sala('$SALA', '$X', $V)"
-beto "app.fn_mesa_guardar_dias_sala('$SALA', '$Y', $V)" >/dev/null
-caso sala-dias "Ana cierra un turno y a Beto se le rechaza cerrar otro" "$(cerrado "dia_semana in (6, 7) and turno = 'nocturno'")"
+V="$(version salas "$SALA")"; X="$(abiertos "$SAB 'matutino'")"; Y="$(abiertos "$DOM 'matutino'")"
+ABRIO="$(abiertos false)"
+a_la_vez "app.fn_mesa_guardar_dias_sala('$SALA', '$X', $V, $(visto "$ABRIO"))" "app.fn_mesa_guardar_dias_sala('$SALA', '$Y', $V, $(visto "$ABRIO"))"
+caso sala-dias "Ana cierra un turno y a Beto se le rechaza cerrar otro" "$(cerrado "dia_semana in (6, 7) and turno = 'matutino'")"
 
-ANTES="$(abiertos false)"
-primero ana "app.fn_mesa_guardar_dias_sala('$SALA', '$(abiertos "$SAB 'vespertino'")', $(version salas "$SALA"))"
-primero beto "app.fn_mesa_guardar_dias_sala('$SALA', '$(abiertos "$DOM 'vespertino'")', $(version salas "$SALA"))"
-ana "app.fn_mesa_guardar_dias_sala('$SALA', '$ANTES')" >/dev/null
-caso sala-dias-deshacer "Ana deshace su cierre y reabre el turno que cerró Beto" "$(cerrado "$DOM 'vespertino'")"
+ANTES="$(abiertos false)"; DEJO="$(abiertos "$SAB 'vespertino'")"
+primero ana "app.fn_mesa_guardar_dias_sala('$SALA', '$DEJO', null, $(visto "$ANTES"))"
+primero beto "app.fn_mesa_guardar_dias_sala('$SALA', '$(abiertos "$DOM 'vespertino'")', null, $(visto "$DEJO"))"
+primero ana "app.fn_mesa_guardar_dias_sala('$SALA', '$ANTES', null, $(visto "$DEJO"))"
+caso sala-dias-deshacer "Ana deshace su cierre y reabre el turno que cerró Beto" \
+  "$([[ "$(cerrado "$DOM 'vespertino'")" == t ]] && quedo "select asignacion <> 'sin_turno' from public.sala_semana_tipo where sala_id = '$SALA' and $SAB 'vespertino'" || echo f)"
 
-primero ana "app.fn_mesa_guardar_permitidos('$SALA', false, '[\"$TYO\",\"$URO\"]', $(version salas "$SALA"))"
-primero beto "app.fn_mesa_guardar_permitidos('$SALA', false, '[\"$TYO\",\"$URO\",\"$CG\"]', $(version salas "$SALA"))"
-ana "app.fn_mesa_guardar_permitidos('$SALA', true, null)" >/dev/null
+servicios() { echo "{\"todos\":false,\"servicios\":[\"${1// /\",\"}\"]}"; }
+usan() { # servicios separados por espacio, visto
+  echo "app.fn_mesa_guardar_permitidos('$SALA', false, '$(servicios "$1")'::jsonb -> 'servicios', null, '$2')"
+}
+TODOS='{"todos":true,"servicios":[]}'
+primero ana "$(usan "$TYO $URO" "$TODOS")"
+primero beto "$(usan "$TYO $URO $CG" "$(servicios "$TYO $URO")")"
+ana "app.fn_mesa_guardar_permitidos('$SALA', true, null, null, '$(servicios "$TYO $URO")')" >"$TMP/ana"
+caso sala-servicios-deshacer-avisa "a Ana se le dice que deshizo" "$([[ "$(<"$TMP/ana")" == "RECHAZO PT409"* ]] && echo t || echo f)"
 caso sala-servicios-deshacer "Ana deshace su lista y se pierde el servicio que agregó Beto" \
   "$(quedo "select s.admite = 'lista' and exists (select from public.sala_servicios_permitidos p
        where p.sala_id = s.id and p.servicio_hospital_id = '$CG' and p.anulado_en is null)
      from public.salas s where s.id = '$SALA'")"
+VISTO="$(servicios "$TYO $URO $CG")"
+a_la_vez "$(usan "$TYO $URO" "$VISTO")" "$(usan "$URO $CG" "$VISTO")"
+caso sala-servicios-a-la-vez "los dos quitan uno distinto en el mismo momento y vuelve el de Ana" \
+  "$(quedo "select array_agg(servicio_hospital_id) = array['$URO']::uuid[] from public.sala_servicios_permitidos where sala_id = '$SALA' and anulado_en is null")"
+
+a_la_vez "app.fn_guardar_festivo('$D', 'Fumigación', 'agregado', null, '{\"festivo\":null}')" \
+  "app.fn_guardar_festivo('$D', 'Aniversario', 'agregado', null, '{\"festivo\":null}')"
+caso festivo-a-la-vez "los dos agregan el mismo día en el mismo momento: queda el segundo, o se rechaza sin decir qué hay" \
+  "$([[ "$(<"$TMP/beto")" == "RECHAZO PT409: Alguien lo cambió"* ]] && quedo "select nombre = 'Fumigación' from public.festivos where unidad_id = '$U' and fecha = '$D' and anulado_en is null" || echo f)"
 
 primero ana "app.fn_sala_renombrar('$SALA', 'Sala de Ana', '{\"nombre\":\"Colegiada\"}')"
 beto "app.fn_sala_renombrar('$SALA', 'Sala de Beto', '{\"nombre\":\"Colegiada\"}')" >/dev/null

@@ -2,8 +2,15 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { useChoque } from "@/componentes/quirofano/useChoque";
 import { Boton, Interruptor } from "@/componentes/ui";
 import { fechaLarga, mayuscula } from "@/lib/dominio/quirofano/dia";
+import {
+  textosDeFestivo,
+  vistoDelFestivo,
+  type FestivoVisto,
+} from "@/lib/dominio/quirofano/choque-festivo";
+import type { Hecho, SinPisar } from "@/lib/datos/quirofano/festivos-operaciones";
 import { NOMBRE_FESTIVO_MAX } from "@/lib/dominio/quirofano/festivos";
 import {
   renglonesDeFestivos,
@@ -22,7 +29,7 @@ import { useEnVivoQuirofano } from "./en-vivo";
 import { useAviso } from "./estado";
 import { Pie, Segmentos, Titulo } from "./Piezas";
 
-const sinRespuesta = () => ({ ok: false as const, error: SIN_SABER_SI_SE_GUARDO });
+const sinRespuesta = (): Hecho => ({ ok: false, error: SIN_SABER_SI_SE_GUARDO });
 
 /**
  * Configuración › Festivos (maqueta quirofano-dia-y-hojas.html, pantalla «Festivos»): los del
@@ -43,6 +50,7 @@ export function FestivosHospital({
 }) {
   const router = useRouter();
   const { avisar, aviso } = useAviso();
+  const { guardar: sinPisar, tarjeta } = useChoque();
   const [pendiente, iniciar] = useTransition();
   const [tocado, setTocado] = useState<string | null>(null);
   const [fecha, setFecha] = useState(() => (hoy.startsWith(`${anio}-`) ? hoy : `${anio}-01-02`));
@@ -51,18 +59,40 @@ export function FestivosHospital({
   const { fabrica, agregados } = renglonesDeFestivos(anio, cambios);
   useEnVivoQuirofano(() => router.refresh());
 
+  /** Guarda el día sin pisar lo de otra persona: null si se dejó lo que ella puso. */
+  async function guardarDia(
+    dia: string,
+    nuevo: FestivoVisto["festivo"],
+    accion: (s: SinPisar) => Promise<Hecho>,
+  ) {
+    const visto = vistoDelFestivo(cambios, dia);
+    const r = await sinPisar({
+      envio: ["festivo", dia, visto, nuevo],
+      visto,
+      lanzar: (visto, clave) => accion({ visto, clave }).catch(siFallaLaAccion(sinRespuesta)),
+      textos: (c, visto) => textosDeFestivo(c, nuevo, visto, dia),
+    });
+    if (r.ok || !r.choque) return r;
+    router.refresh();
+    return null;
+  }
+
   function alternar(r: RenglonFestivo) {
     setTocado(r.clave);
     iniciar(async () => {
       const a = r.accion;
-      const res = await (
+      const res =
         a.tipo === "quitar"
-          ? quitarFestivo(a.fecha, a.version)
+          ? await guardarDia(r.fecha, { cambio: "quitado" }, (s) =>
+              quitarFestivo(a.fecha, a.version, s),
+            )
           : a.tipo === "anular"
-            ? anularCambioFestivo(a.id, a.version)
-            : agregarFestivo(a.fecha, a.nombre)
-      ).catch(siFallaLaAccion(sinRespuesta));
+            ? await guardarDia(r.fecha, null, (s) => anularCambioFestivo(a.id, a.version, s))
+            : await guardarDia(r.fecha, { cambio: "agregado", nombre: a.nombre }, (s) =>
+                agregarFestivo(a.fecha, a.nombre, null, s),
+              );
       setTocado(null);
+      if (!res) return;
       if (!res.ok) avisar({ titulo: res.error, tono: "rojo" });
       else
         avisar({
@@ -77,7 +107,10 @@ export function FestivosHospital({
     if (!n) return setError("Escribe el nombre del festivo.");
     setError(null);
     iniciar(async () => {
-      const r = await agregarFestivo(fecha, n).catch(siFallaLaAccion(sinRespuesta));
+      const r = await guardarDia(fecha, { cambio: "agregado", nombre: n }, (s) =>
+        agregarFestivo(fecha, n, null, s),
+      );
+      if (!r) return;
       if (!r.ok) return setError(r.error);
       setNombre("");
       avisar({ titulo: "Festivo agregado", mensaje: `${mayuscula(fechaLarga(fecha))}: ${n}.` });
@@ -110,6 +143,7 @@ export function FestivosHospital({
   return (
     <div className="cq-festivos">
       {aviso}
+      {tarjeta}
       <div className="cq-aviso" data-tono="info" style={{ marginBottom: 14 }}>
         <span>
           <b>Un festivo no bloquea programar.</b>

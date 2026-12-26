@@ -34,9 +34,6 @@ quirofano colegiada-nombre
 quirofano compromiso
 quirofano junta-hora-limite
 quirofano mover-deshacer
-quirofano sala-dias
-quirofano sala-dias-deshacer
-quirofano sala-servicios-deshacer
 quirofano tiempo-y-mover
 material contrato-tras-mover
 material empresa

@@ -7,6 +7,11 @@
 import type { Json } from "@/tipos/bd";
 import type { Visto } from "@/lib/dominio/guardado";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
+import type {
+  Casilla,
+  DiasVistos,
+  ServiciosDeSala,
+} from "@/lib/dominio/quirofano/mesa/choque-sala";
 import type { SalaConfigurada } from "@/lib/dominio/quirofano/mesa/configuracion";
 import type {
   ProtocoloMesa,
@@ -39,13 +44,17 @@ export async function guardarDiasSala(
   cliente: ClienteSupabase,
   d: {
     salaId: string;
-    abiertas: { dia: number; turno: Turno; servicio?: string | null }[];
+    abiertas: Casilla[];
     version?: number;
+    /** Los turnos que se veían abiertos: se aplica solo lo que se abrió o cerró (1465). */
+    visto?: Visto<DiasVistos>;
+    clave?: string;
   },
-): Promise<ResultadoMesa<{ version: number }>> {
+): Promise<ResultadoMesa<DiasGuardados>> {
   if (!esId(d?.salaId) || !Array.isArray(d.abiertas) || d.abiertas.length > 21) return DATOS;
   if (d.abiertas.some((c) => !enteroEntre(c?.dia, 1, 7) || !esTurno(c?.turno))) return DATOS;
   if (d.abiertas.some((c) => c.servicio != null && !esId(c.servicio))) return DATOS;
+  if (!vistoYClaveValidos(d)) return DATOS;
   const { data, error } = await cliente.schema("app").rpc("fn_mesa_guardar_dias_sala", {
     p_sala: d.salaId,
     p_abiertos: d.abiertas.map((c) =>
@@ -54,13 +63,25 @@ export async function guardarDiasSala(
         : { dia: c.dia, turno: c.turno },
     ) as never,
     p_version: version(d.version),
+    p_visto: d.visto as Json | undefined,
+    p_clave: d.clave,
   });
   if (error) return fallo(error);
+  const r = data as Partial<DiasGuardados> | null;
   return {
     ok: true,
     avisos: [],
-    version: Number((data as { version?: number } | null)?.version ?? 0),
+    version: Number(r?.version ?? 0),
+    cerradas: Array.isArray(r?.cerradas) ? r.cerradas : [],
+    cambio: r?.cambio === true,
   };
+}
+
+/** `cerradas`: lo que este guardado cerró en la base, con el servicio que tenía, para «Deshacer». */
+export interface DiasGuardados {
+  version: number;
+  cerradas: Casilla[];
+  cambio: boolean;
 }
 
 /** Lo que soltó a «Colegiada» sacar servicios de la lista de una sala (para «Deshacer»). */
@@ -68,65 +89,64 @@ export interface Soltados {
   casillas: { dia: number; turno: Turno; servicio: string }[];
   excepciones: { id: string; servicio: string }[];
 }
+/** `antes` y `despues`: lo que este guardado reemplazó en la base y cómo quedó (null si solo se repitió la respuesta). */
+export interface PermitidosGuardados {
+  version: number;
+  cambio: boolean;
+  antes: ServiciosDeSala | null;
+  despues: ServiciosDeSala | null;
+  soltados: Soltados;
+}
+const soltadosValidos = (s: Soltados) =>
+  Array.isArray(s?.casillas) &&
+  Array.isArray(s.excepciones) &&
+  s.casillas.every((c) => enteroEntre(c?.dia, 1, 7) && esTurno(c?.turno) && esId(c?.servicio)) &&
+  s.excepciones.every((e) => esId(e?.id) && esId(e?.servicio));
 
 export async function guardarPermitidos(
   cliente: ClienteSupabase,
-  d: { salaId: string; todos: boolean; servicios: string[]; version?: number },
-): Promise<ResultadoMesa<{ version: number; soltados: Soltados }>> {
+  d: {
+    salaId: string;
+    todos: boolean;
+    servicios: string[];
+    version?: number;
+    /** Los que se veían: se aplica solo lo que se puso o se quitó (1465). */
+    visto?: Visto<ServiciosDeSala>;
+    clave?: string;
+    /** «Deshacer», en el mismo paso: lo que se soltó vuelve a su servicio, si sigue en «Colegiada». */
+    devolver?: Soltados;
+  },
+): Promise<ResultadoMesa<PermitidosGuardados>> {
   if (!esId(d?.salaId) || typeof d.todos !== "boolean" || !Array.isArray(d.servicios)) return DATOS;
   if (!d.todos && (d.servicios.length === 0 || !d.servicios.every(esId)))
     return { ok: false, mensaje: "Elige al menos un servicio (o «Todos»).", codigo: "datos" };
+  if (!vistoYClaveValidos(d) || (d.devolver && !soltadosValidos(d.devolver))) return DATOS;
   const { data, error } = await cliente.schema("app").rpc("fn_mesa_guardar_permitidos", {
     p_sala: d.salaId,
     p_todos: d.todos,
     p_servicios: (d.todos ? null : d.servicios) as never,
     p_version: version(d.version),
+    p_visto: d.visto as Json | undefined,
+    p_clave: d.clave,
+    p_devolver: d.devolver as Json | undefined,
   });
   if (error) return fallo(error);
-  const r = data as { version?: number; soltados?: Partial<Soltados> } | null;
+  const r = data as
+    | (Partial<Omit<PermitidosGuardados, "soltados">> & {
+        soltados?: Partial<Soltados>;
+      })
+    | null;
   return {
     ok: true,
     avisos: [],
     version: Number(r?.version ?? 0),
+    cambio: r?.cambio === true,
+    antes: r?.antes ?? null,
+    despues: r?.despues ?? null,
     soltados: {
       casillas: Array.isArray(r?.soltados?.casillas) ? r.soltados.casillas : [],
       excepciones: Array.isArray(r?.soltados?.excepciones) ? r.soltados.excepciones : [],
     },
-  };
-}
-
-/**
- * «Deshacer» de sacar un servicio de la lista: regresa a su servicio las casillas y excepciones que
- * se soltaron, solo si siguen en «Colegiada» (lo decide la base). Devuelve cuántas regresaron.
- */
-export async function devolverTramos(
-  cliente: ClienteSupabase,
-  d: { salaId: string; soltados: Soltados },
-): Promise<ResultadoMesa<{ casillas: number; excepciones: number }>> {
-  const s = d?.soltados;
-  if (!esId(d?.salaId) || !s || !Array.isArray(s.casillas) || !Array.isArray(s.excepciones))
-    return DATOS;
-  if (
-    s.casillas.some(
-      (c) => !enteroEntre(c?.dia, 1, 7) || !esTurno(c?.turno) || !esId(c?.servicio),
-    ) ||
-    s.excepciones.some((e) => !esId(e?.id) || !esId(e?.servicio))
-  )
-    return DATOS;
-  const { data, error } = await cliente.schema("app").rpc("fn_mesa_devolver_tramos", {
-    p_sala: d.salaId,
-    p_devolver: {
-      casillas: s.casillas.map((c) => ({ dia: c.dia, turno: c.turno, servicio: c.servicio })),
-      excepciones: s.excepciones.map((e) => ({ id: e.id, servicio: e.servicio })),
-    } as never,
-  });
-  if (error) return fallo(error);
-  const r = data as { casillas?: number; excepciones?: number } | null;
-  return {
-    ok: true,
-    avisos: [],
-    casillas: Number(r?.casillas ?? 0),
-    excepciones: Number(r?.excepciones ?? 0),
   };
 }
 
@@ -177,21 +197,31 @@ export async function renombrarSala(
 /** Quita (desactiva) la sala; con cirugías por venir se niega con cuántas. Nada se borra. */
 export async function quitarSala(
   cliente: ClienteSupabase,
-  d: { salaId: string },
-): Promise<ResultadoMesa> {
-  if (!esId(d?.salaId)) return DATOS;
-  const { error } = await cliente.schema("app").rpc("fn_quitar_sala", { p_sala: d.salaId });
+  d: { salaId: string; clave?: string },
+): Promise<ResultadoMesa<{ quitada: string | null }>> {
+  if (!esId(d?.salaId) || !vistoYClaveValidos(d)) return DATOS;
+  const { data, error } = await cliente
+    .schema("app")
+    .rpc("fn_quitar_sala", { p_sala: d.salaId, p_clave: d.clave });
   if (error) return fallo(error);
-  return { ok: true, avisos: [] };
+  return {
+    ok: true,
+    avisos: [],
+    quitada: (data as { quitada?: string } | null)?.quitada ?? null,
+  };
 }
 
-/** «Deshacer» de quitar: la vuelve a activar tal como estaba (1225). */
+/** «Deshacer» de quitar: la vuelve a activar tal como estaba (1225), si nadie la quitó otra vez (1465). */
 export async function restaurarSala(
   cliente: ClienteSupabase,
-  d: { salaId: string },
+  d: { salaId: string; visto?: Visto<{ quitada: string | null }>; clave?: string },
 ): Promise<ResultadoMesa> {
-  if (!esId(d?.salaId)) return DATOS;
-  const { error } = await cliente.schema("app").rpc("fn_ms_restaurar_sala", { p_sala: d.salaId });
+  if (!esId(d?.salaId) || !vistoYClaveValidos(d)) return DATOS;
+  const { error } = await cliente.schema("app").rpc("fn_ms_restaurar_sala", {
+    p_sala: d.salaId,
+    p_visto: d.visto as Json | undefined,
+    p_clave: d.clave,
+  });
   if (error) return fallo(error);
   return { ok: true, avisos: [] };
 }

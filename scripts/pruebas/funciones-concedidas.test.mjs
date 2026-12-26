@@ -53,6 +53,9 @@ const SIN_LLAMADA_EN_SRC = {
   fn_restablecer_pin:
     "«Restablecer PIN» ya no existe (especificación de Acceso §7): Jefatura › Accesos lo retiró de " +
     "la interfaz; la función sigue concedida hasta que la transición retire las de 0802",
+  fn_mesa_devolver_tramos:
+    "«Deshacer» los servicios de una sala ya va en un solo paso (1465): la llama por dentro " +
+    "fn_mesa_guardar_permitidos; sigue concedida para las pantallas abiertas desde antes",
   fn_cargar_colegiada: MESA_RETIRO,
   fn_mover_colegiada: MESA_RETIRO,
   fn_intercambiar_colegiada: MESA_RETIRO,
