@@ -17,6 +17,7 @@ import {
   RUTA_PERSONAS,
 } from "@/lib/dominio/calendario-servicio/fuentes";
 import { DIAS_AVISO_FIN_ROTACION } from "@/lib/dominio/calendario-servicio/evento";
+import { tipoCirugiaPorEgreso } from "@/lib/dominio/calendario-servicio/decision";
 import { RUTA_QUIROFANO, RUTA_RESUMEN_PISO } from "@/lib/navegacion/bloques";
 import { AvisoDatosPrueba } from "../../_piso/AvisoDatosPrueba";
 import { fechaLarga, hora, plural } from "../../_piso/formato";
@@ -47,7 +48,7 @@ export function TableroDelServicio({ d }: { d: Omit<DatosTableroServicio, "huell
   const ahora = new Date(d.generadoEn);
   const cuandos: Record<string, string> = {};
   if (d.accesos) {
-    for (const a of [...d.accesos.avisos, ...d.accesos.otros])
+    for (const a of [...d.accesos.avisos, ...d.accesos.otros, ...d.accesos.cirugias])
       cuandos[a.id] = cuandoCorto(a.creado, ahora);
     for (const p of d.accesos.pinesSinAviso)
       cuandos[`pin-${p.personaId}`] = `hasta las ${hora(p.hasta)}`;
@@ -71,6 +72,10 @@ export function TableroDelServicio({ d }: { d: Omit<DatosTableroServicio, "huell
       <AvisosAcceso avisos={d.accesos.avisos} pines={d.accesos.pinesSinAviso} cuando={cuandos} />
     );
     paneles.altas = <AvisosAcceso avisos={d.accesos.otros} pines={[]} cuando={cuandos} />;
+    for (const a of d.accesos.cirugias)
+      paneles[tipoCirugiaPorEgreso(a.id)] = (
+        <AvisosAcceso avisos={[a]} pines={[]} cuando={cuandos} />
+      );
   }
 
   return (

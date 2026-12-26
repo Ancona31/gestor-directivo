@@ -139,6 +139,9 @@ cambio de adscripción · negativa del paciente · cambio en la indicación tera
 
 La suspendida vuelve a la pestaña «Suspendidas» de la cola con su causa y lo que falta.
 
+La que quitó el egreso del paciente lleva un motivo aparte («Egresó: …»), fuera de esta lista, y no vuelve a
+«Suspendidas» (`quirofano.md`, «Egresar a un paciente con cirugía programada»).
+
 ## 5. Cirugía de urgencia
 
 - Al entrar a Quirófano, botón **«Solicitar cirugía de urgencia»**, para cualquiera del servicio

@@ -345,3 +345,25 @@ export function decisionesDeAcceso(e: {
     });
   return out;
 }
+
+/** El panel propio de cada aviso de cirugía (la pantalla lo busca por el tipo del renglón). */
+export const tipoCirugiaPorEgreso = (avisoId: string) => `cirugia:${avisoId}`;
+
+/** Las cirugías que quitó un egreso (1369): un renglón por egreso, con lo que dice su aviso completo. */
+export function decisionesDeCirugiasPorEgreso(
+  avisos: readonly { id: string; titulo: string; cuerpo: string | null; creado: string }[],
+  hoy: string,
+  zona: (iso: string) => string,
+): ItemDecision[] {
+  return avisos.map((a) => ({
+    clave: `cirugia-egreso:${a.id}`,
+    tipo: tipoCirugiaPorEgreso(a.id),
+    bloque: "quirofano",
+    tono: "normal",
+    desde: a.creado,
+    cuando: cuandoCortoPared(zona(a.creado), hoy),
+    titulo: a.titulo,
+    detalle: a.cuerpo ?? "",
+    accion: { texto: "Enterado", panel: true },
+  }));
+}

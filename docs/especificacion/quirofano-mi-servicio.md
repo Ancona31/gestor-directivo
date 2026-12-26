@@ -29,7 +29,7 @@
   pasar se ven en el acto con «Actualizando…» (sin poder tocarlas) mientras se vuelven a leer.
 - **Orden de la cola:** Piso, sugerido: cadera con reloj, mayor estancia, niños y mayores; los detenidos al
   final. «Acomodar» (o arrastrar, con la cola fija) la ordena a mano y se guarda para el servicio («A mano»);
-  «Volver al sugerido» lo quita. Suspendidas: fecha, causa y qué falta.
+  «Volver al sugerido» lo quita. Suspendidas: fecha, causa y qué falta; no las que quitó un egreso (1369).
 - **Cambió después de publicar:** lápiz en la cirugía (con su burbuja), además del aviso del Día.
 - Es directo: sin junta ni autorización, también con la junta abierta. No se pasa del fin aprovechable.
 - El código se pide en el mismo paso. Festivo, «sin protocolo completo» y laboratorios alterados piden

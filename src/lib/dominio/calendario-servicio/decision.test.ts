@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  decisionesDeCirugiasPorEgreso,
   DECISIONES_VISIBLES,
   decisionesDeRelojes,
   decisionesDeSuspensiones,
@@ -137,6 +138,28 @@ describe("decisionesDeSuspensiones", () => {
     expect(porClave["suspendida:s-ayer"].tono).toBe("normal");
     expect(porClave["suspendida:s-ayer"].cuando).toBe("ayer 09:00");
     expect(porClave["suspendida:s-hoy"].detalle).toContain("Motivo: Paciente no apto");
+  });
+});
+
+describe("decisionesDeCirugiasPorEgreso (1369)", () => {
+  it("un renglón por egreso, con su aviso completo y su propio panel", () => {
+    const pared = (iso: string) => iso.slice(0, 16);
+    expect(decisionesDeCirugiasPorEgreso([], "2026-12-26", pared)).toEqual([]);
+    const r = decisionesDeCirugiasPorEgreso(
+      ["a", "b"].map((id) => ({
+        id,
+        titulo: `Cirugía suspendida: ${id}`,
+        cuerpo: "Quedó libre: Sala 2.",
+        creado: "2026-12-26T12:00:00Z",
+      })),
+      "2026-12-26",
+      pared,
+    );
+    expect(r.map((x) => [x.titulo, x.detalle, x.tono, x.bloque])).toEqual([
+      ["Cirugía suspendida: a", "Quedó libre: Sala 2.", "normal", "quirofano"],
+      ["Cirugía suspendida: b", "Quedó libre: Sala 2.", "normal", "quirofano"],
+    ]);
+    expect(new Set(r.map((x) => x.tipo)).size).toBe(2);
   });
 });
 

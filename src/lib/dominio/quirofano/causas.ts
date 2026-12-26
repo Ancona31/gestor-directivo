@@ -102,6 +102,22 @@ export const CAUSAS_OFICIALES: readonly {
   ...CAUSAS_CANCELACION.map((c) => ({ tipo: "cancelada" as const, grupo: null, ...c })),
 ];
 
+/**
+ * Motivos de la cirugía que quitó un egreso (1369): espejo de `app.causas_de_egreso()`. No son causas
+ * oficiales: no se eligen al suspender ni cuentan en su lista.
+ */
+export const CAUSAS_DE_EGRESO: readonly Causa[] = [
+  { clave: "egreso_no_quiere", texto: "Egresó: ya no se quiere operar" },
+  { clave: "egreso_alta_voluntaria", texto: "Egresó: alta voluntaria" },
+  { clave: "egreso_no_necesita", texto: "Egresó: ya no necesita cirugía" },
+  { clave: "egreso_traslado", texto: "Egresó: traslado a otra unidad" },
+  { clave: "egreso_cambio_servicio", texto: "Egresó: pasa a otro servicio" },
+  { clave: "egreso_otra", texto: "Egresó: otra causa" },
+];
+
+/** La quitó un egreso: no espera reprogramarse. */
+export const esDeEgreso = (clave: string) => CAUSAS_DE_EGRESO.some((c) => c.clave === clave);
+
 export function causasDe(tipo: TipoNoRealizada): readonly string[] {
   return CAUSAS_OFICIALES.filter((c) => c.tipo === tipo).map((c) => c.clave);
 }
@@ -113,7 +129,7 @@ export function grupoDeCausa(clave: string): GrupoSuspension | null {
 /** «Material · falta de insumos» (suspendida) o «Negativa del paciente» (cancelada); como `app.causa_con_grupo`. */
 export function causaConGrupo(clave: string): string | null {
   const c = CAUSAS_OFICIALES.find((x) => x.clave === clave);
-  if (!c) return null;
+  if (!c) return CAUSAS_DE_EGRESO.find((x) => x.clave === clave)?.texto ?? null;
   const g = grupoDeCausa(clave);
   return g ? `${g.nombre} · ${c.texto.charAt(0).toLowerCase()}${c.texto.slice(1)}` : c.texto;
 }

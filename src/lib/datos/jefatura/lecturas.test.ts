@@ -134,6 +134,7 @@ describe("lectores de la jefatura", () => {
               aviso("a2", "pin_bloqueado", "p1"),
               aviso("a3", "dispositivo_nuevo", null),
               aviso("a4", "egreso_alta", null),
+              aviso("a5", "cirugia_egreso", null),
             ],
             error: null,
           },
@@ -161,6 +162,7 @@ describe("lectores de la jefatura", () => {
       ["a3", { tipo: "revisar", href: "/jefatura/dispositivos" }],
     ]);
     expect(r.otros.map((a) => a.id)).toEqual(["a4"]);
+    expect(r.cirugias.map((a) => a.id)).toEqual(["a5"]);
     expect(r.pinesSinAviso).toEqual([
       { personaId: "p2", nombre: "Alguien del servicio", hasta: "2026-12-17T13:00:00Z" },
     ]);
