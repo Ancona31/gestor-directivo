@@ -27,7 +27,7 @@ import { apartarChoque, esViejo, type ConChoque } from "@/lib/material/guardado"
 import { loQueSeManda } from "@/lib/material/repetir";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { useCambios } from "../../../jefatura/_componentes/useCambios";
-import { BuscadorDePiezas, CampoBusqueda } from "../sistemas/piezas";
+import { BarraInferior, BuscadorDePiezas, CampoBusqueda } from "../sistemas/piezas";
 import {
   agregarClavesAGrupo,
   leerGrupo,
@@ -375,7 +375,8 @@ export function GrupoDelContrato({
         Solo jefatura ve los precios. Se pueden poner después. El médico no ve los grupos: escoge
         sistemas de osteosíntesis.
       </p>
-      {avisos ? <div className="pt-2">{avisos}</div> : null}
+      {/* A la vista desde cualquier renglón: la lista puede ser más larga que la pantalla. */}
+      {avisos ? <BarraInferior arriba={avisos} /> : null}
       <AvisoCambios cambios={cambiosHechos} hoy={hoy} className="pt-2" />
 
       <HojaAcciones

@@ -47,6 +47,7 @@ import {
   guardarEmpresa,
   leerFichaEmpresa,
 } from "./acciones";
+import { BarraInferior } from "../sistemas/piezas";
 import { DiscrepanciasResueltas, discrepanciasDe } from "./DiscrepanciasResueltas";
 import { PersonasConAcceso } from "./PersonasConAcceso";
 import {
@@ -786,7 +787,6 @@ function TarjetaContrato({
             alTocar={() => setAjustar(true)}
             deshabilitada={ocupado}
           />
-          {avisos ? <div className="px-3 pb-3">{avisos}</div> : null}
         </div>
         <ConfirmarAjuste
           abierto={ajustar}
@@ -847,6 +847,8 @@ function TarjetaContrato({
           ]}
         />
       </Grupo>
+      {/* Fuera de la tarjeta para que se vea aunque lo tocado (una extensión) quede lejos del final. */}
+      {avisos ? <BarraInferior arriba={avisos} /> : null}
     </>
   );
 }
