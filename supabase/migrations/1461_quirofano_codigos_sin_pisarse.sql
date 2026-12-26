@@ -403,7 +403,7 @@ begin
       if v_filas = '{}' then
         v_filas := jsonb_build_object('turno', app.mesa_anestesiologo_de(v_unidad, v_fecha, v_sala, v_turno, null));
       end if;
-      select string_agg(distinct x.value, ', ' order by x.value) into v_ahora from jsonb_each_text(v_filas) x;
+      select string_agg(distinct x.value collate "C", ', ' order by x.value collate "C") into v_ahora from jsonb_each_text(v_filas) x;
       v_visto := case
         when p_visto ? 'nombre' then jsonb_build_object('nombre', p_visto -> 'nombre')
         -- La que llegó después de abrir solo cuenta si ya trae uno que no es el del turno.
