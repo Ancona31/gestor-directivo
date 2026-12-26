@@ -1,4 +1,4 @@
-import { anotarCancelacion } from "./direccion-de-la-pantalla";
+import { anotarCancelacion, anotarLeidaTrasEsperar } from "./direccion-de-la-pantalla";
 import { RUTA_VERSION } from "./version-nueva";
 
 /**
@@ -138,9 +138,10 @@ export function cuidarLecturas(releer: () => void, laDeNext: () => string): () =
     const deNext = laDeNext();
     const releyendo = esEsta() || pedida === deNext;
     const antes = { estado: window.history.state, direccion: window.location.href };
-    for (;;)
+    for (let espero = false; ; espero = true)
       try {
         const r = await original(entrada, init);
+        if (espero) anotarLeidaTrasEsperar();
         return releyendo ? sinCortes(r, init?.signal, () => void esperarRed().then(releer)) : r;
       } catch (error) {
         if (init?.signal?.aborted) throw error;

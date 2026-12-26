@@ -2,10 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ocupar } from "./momento-seguro";
 import {
   anotarCancelacion,
+  anotarLeidaTrasEsperar,
   anotarNavegacion,
   anotarLlegada,
   mismaDireccion,
   releer,
+  yaSeLeyo,
 } from "./direccion-de-la-pantalla";
 
 describe("la dirección con que se armó la pantalla", () => {
@@ -75,6 +77,13 @@ describe("la dirección con que se armó la pantalla", () => {
     anotarNavegacion("/hoy", "traverse");
     anotarNavegacion("/censo", "push");
     expect(anotarLlegada()).toBe(false);
+  });
+
+  it("lo que se leyó al volver la red vale hasta la siguiente navegación", () => {
+    anotarLeidaTrasEsperar();
+    expect(yaSeLeyo()).toBe(true);
+    anotarNavegacion("/hoy", "traverse");
+    expect(yaSeLeyo()).toBe(false);
   });
 
   describe("con un toque en camino", () => {

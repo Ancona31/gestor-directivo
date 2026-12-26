@@ -14,6 +14,10 @@ let regreso = false;
 /** Al llegar hay que releer: se volvió con «atrás», o algo cambió con la navegación en camino. */
 let porReleer = false;
 let pedirla = () => {};
+/** Sin red, la lectura de esta pantalla esperó (sin-red.ts) y ya llegó: está al día. */
+let leidaTrasEsperar = false;
+export const anotarLeidaTrasEsperar = () => void (leidaTrasEsperar = true);
+export const yaSeLeyo = () => leidaTrasEsperar;
 /** Direcciones con que se armó alguna pantalla, y las que puso una pantalla sin navegar. */
 const armadas = new Set(deLaPantalla === null ? [] : [deLaPantalla]);
 const cambiadas = new Set<string>();
@@ -24,6 +28,7 @@ const TOPE_EN_CAMINO_MS = 10_000;
 export function anotarNavegacion(url: string, tipo: string) {
   const href = new URL(url, window.location.href).href;
   if (!enCamino()) antesDelToque = deLaPantalla;
+  leidaTrasEsperar = false;
   regreso = tipo === "traverse";
   porReleer = regreso;
   // «Atrás» vuelve a una dirección que la pantalla pudo haber cambiado: no se sabe hasta llegar.
