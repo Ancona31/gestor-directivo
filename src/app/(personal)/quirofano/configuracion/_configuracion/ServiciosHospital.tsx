@@ -104,7 +104,7 @@ interface PropsVista {
   config: ConfiguracionQuirofano;
   recargar: () => Promise<void>;
   avisar: (a: DatosAviso) => void;
-  /** Guardar sin pisar lo de otra persona (1464). */
+  /** Guardar sin pisar lo de otra persona (1377). */
   sinPisar: ReturnType<typeof useChoque>["guardar"];
 }
 
@@ -348,7 +348,7 @@ function PrimeraVez({ config, recargar, avisar, sinPisar }: PropsVista) {
 
 /**
  * Se manda lo que se veía marcado: la base aplica solo lo que se marcó y desmarcó. Solo choca al repetirlo tras perder la
- * respuesta, si otra persona ya lo regresó (1478).
+ * respuesta, si otra persona ya lo regresó (1380).
  */
 const elegir = (
   sinPisar: PropsVista["sinPisar"],

@@ -1,4 +1,4 @@
--- Pruebas de 1469 (el material se decide por el pedido de cada cirugía). Dos unidades: A (a1/b1), con jefa f1 y
+-- Pruebas de 1379 (el material se decide por el pedido de cada cirugía). Dos unidades: A (a1/b1), con jefa f1 y
 -- residente d6; B (a2/b2), la vecina, con jefe f2 y residente d8. Todo inventado.
 -- 1. Programada con su pedido y otro material agregado para la siguiente: no dice que falta.
 -- 2. Ya operada, con el paciente camino a otra: tampoco; la siguiente sí pide el suyo.
@@ -12,7 +12,7 @@ set constraints all immediate;
 set constraints public.datos_propios deferred;
 
 create or replace function pg_temp.u(n text) returns uuid
-language sql immutable as $$ select ('00000000-0000-0000-0000-0000001469' || n)::uuid $$;
+language sql immutable as $$ select ('00000000-0000-0000-0000-0000001379' || n)::uuid $$;
 create or replace function pg_temp.como(n text) returns void
 language sql as $$
   select set_config('request.jwt.claim.sub', pg_temp.u(n)::text, true),

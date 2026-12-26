@@ -1,4 +1,4 @@
--- 1463 · Horario, reglas y nombre de la sala sin pisarse, con dos hospitales (lib/quirofano_dos_personas.sql). La vecina
+-- 1376 · Horario, reglas y nombre de la sala sin pisarse, con dos hospitales (lib/quirofano_dos_personas.sql). La vecina
 -- no encuentra la sala de A, no toca su horario y, en lo suyo, con el interruptor apagado, queda el último, como antes.
 begin;
 \ir lib/quirofano_dos_personas.sql
@@ -42,7 +42,7 @@ begin
   -- La que ya está igual no se escribe otra vez.
   execute pg_temp.guarda(null, pg_temp.horario(mat || '=08:30'), jsonb_build_object(mat, '08:00')) into r;
   assert r = '{"guardados": 0, "recalculados": 0}', r::text;
-  -- «Poner lo mío»; y la clave de Ana, repetida, se lo dice y no lo pisa (1478).
+  -- «Poner lo mío»; y la clave de Ana, repetida, se lo dice y no lo pisa (1380).
   execute pg_temp.guarda(null, pg_temp.horario(mat || '=09:00'), jsonb_build_object(mat, '08:30'));
   perform pg_temp.soy('ana');
   assert pg_temp.choque(pg_temp.guarda(null, pg_temp.horario(mat || '=08:30'), jsonb_build_object(mat, '08:00'), pg_temp.k('h1'))) = mat || '|09:00|Beto';

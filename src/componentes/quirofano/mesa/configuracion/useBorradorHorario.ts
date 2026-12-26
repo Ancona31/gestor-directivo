@@ -22,7 +22,7 @@ import { guardarHorarioAccion } from "@/lib/servidor/quirofano/mesa/configuracio
 import type { SinPisar } from "./comun";
 
 /**
- * Un horario a medias (1463). Si la pantalla se vuelve a leer porque otra persona guardó, lo que no se ha tocado se pone
+ * Un horario a medias (1376). Si la pantalla se vuelve a leer porque otra persona guardó, lo que no se ha tocado se pone
  * al día y lo escrito se queda, junto con lo que se veía al tocarlo: al guardar, la base dice si otra persona ya cambió
  * esa misma hora.
  */

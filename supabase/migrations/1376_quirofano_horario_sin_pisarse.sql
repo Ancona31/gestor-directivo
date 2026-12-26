@@ -1,4 +1,4 @@
--- 1463 · Quirófano: horario, reglas y nombre de la sala sin pisarse (fase 1 de guardados, pieza 4;
+-- 1376 · Quirófano: horario, reglas y nombre de la sala sin pisarse (fase 1 de guardados, pieza 4;
 -- docs/propuestas/fase-1-guardados.md). Parte de las versiones vigentes; parámetros nuevos, opcionales y al final.
 --
 --  · Horario: Ana cambia el matutino; Beto, el vespertino, y volvía el matutino de antes (o se le rechazaba). Ahora se
@@ -572,8 +572,8 @@ grant execute on function app.fn_sala_renombrar(uuid, text, jsonb, uuid) to auth
 
 -- La regla la aplica app.quirofano_revisar: lo dice su comentario, para la revisión de guardados.
 comment on function app.fn_mesa_guardar_horario(uuid, jsonb, integer, jsonb, uuid) is
-  'guardado: lo compara app.quirofano_revisar (1463), también al repetir';
+  'guardado: lo compara app.quirofano_revisar (1376), también al repetir';
 comment on function app.fn_mesa_guardar_reglas(smallint, smallint, integer, smallint, jsonb, uuid) is
-  'guardado: lo compara app.quirofano_revisar (1463), también al repetir';
+  'guardado: lo compara app.quirofano_revisar (1376), también al repetir';
 comment on function app.fn_guardar_sala(uuid, jsonb, integer, jsonb, uuid) is
-  'guardado: lo compara app.quirofano_revisar (1463), también al repetir';
+  'guardado: lo compara app.quirofano_revisar (1376), también al repetir';

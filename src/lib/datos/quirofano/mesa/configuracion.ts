@@ -46,7 +46,7 @@ export async function guardarDiasSala(
     salaId: string;
     abiertas: Casilla[];
     version?: number;
-    /** Los turnos que se veían abiertos: se aplica solo lo que se abrió o cerró (1465). */
+    /** Los turnos que se veían abiertos: se aplica solo lo que se abrió o cerró (1378). */
     visto?: Visto<DiasVistos>;
     clave?: string;
   },
@@ -110,7 +110,7 @@ export async function guardarPermitidos(
     todos: boolean;
     servicios: string[];
     version?: number;
-    /** Los que se veían: se aplica solo lo que se puso o se quitó (1465). */
+    /** Los que se veían: se aplica solo lo que se puso o se quitó (1378). */
     visto?: Visto<ServiciosDeSala>;
     clave?: string;
     /** «Deshacer», en el mismo paso: lo que se soltó vuelve a su servicio, si sigue en «Colegiada». */
@@ -211,7 +211,7 @@ export async function quitarSala(
   };
 }
 
-/** «Deshacer» de quitar: la vuelve a activar tal como estaba (1225), si nadie la quitó otra vez (1465). */
+/** «Deshacer» de quitar: la vuelve a activar tal como estaba (1225), si nadie la quitó otra vez (1378). */
 export async function restaurarSala(
   cliente: ClienteSupabase,
   d: { salaId: string; visto?: Visto<{ quitada: string | null }>; clave?: string },

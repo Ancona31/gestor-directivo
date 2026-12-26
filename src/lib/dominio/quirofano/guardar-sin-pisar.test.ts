@@ -4,7 +4,7 @@ import { guardarSinPisar, type Paso, type Respuesta, type Resultado } from "./gu
 
 type Codigos = Record<string, string | null>;
 
-/** Una base con la regla de 1309 y la de 1478: la misma clave no vuelve a guardar; si ya no está lo que dejó, choca. */
+/** Una base con la regla de 1309 y la de 1380: la misma clave no vuelve a guardar; si ya no está lo que dejó, choca. */
 function base(hay: Codigos) {
   const claves = new Set<string>();
   const usadas: string[] = [];

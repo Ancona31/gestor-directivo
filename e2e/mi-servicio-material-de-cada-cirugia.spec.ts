@@ -12,7 +12,7 @@ import {
 import { haySupabase, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supabase";
 
 /**
- * «Mi servicio» y el material de cada cirugía (1469), a 1280 y a 390:
+ * «Mi servicio» y el material de cada cirugía (1379), a 1280 y a 390:
  *  1. Programada con su material ya pedido, y después se agrega material para otra: no dice que falta.
  *  2. A la que de verdad le falta se lo dice, una sola vez («Falta elegir el material»).
  * Datos ficticios. Es la semana antepasada: su hora ya pasó sin importar el día en que corra.

@@ -1,5 +1,5 @@
--- 1478 · Repetir un guardado de Quirófano cuya respuesta se perdió, con dos hospitales (lib/quirofano_dos_personas.sql).
--- Lo mismo para cada función con clave de los códigos, la cola (1478) y los ajustes (1463 a 1465), con Ana y, donde quien modera puede, con Dora:
+-- 1380 · Repetir un guardado de Quirófano cuya respuesta se perdió, con dos hospitales (lib/quirofano_dos_personas.sql).
+-- Lo mismo para cada función con clave de los códigos, la cola (1380) y los ajustes (1376 a 1378), con Ana y, donde quien modera puede, con Dora:
 --  1. Repetir sin que nadie cambie nada contesta lo mismo y no escribe.   2. Tampoco estorba que Beto cambie OTRO dato.
 --  3. Si Beto cambió ESE dato, choca: qué hay y que fue él, sin escribir. 4. Si dejó justo el mismo valor, no choca.
 --  5. Con el interruptor apagado, igual: nunca un «listo» que no es cierto. Con la versión de lo que se vio, el rechazo es

@@ -473,7 +473,7 @@ export async function cerrarFecha(
     fecha: string;
     turno?: Turno | null;
     motivo?: string;
-    /** Cómo se veía esa fecha: sin cerrar, o con qué motivo (1465). */
+    /** Cómo se veía esa fecha: sin cerrar, o con qué motivo (1378). */
     visto?: Visto<CierreVisto>;
     clave?: string;
   },

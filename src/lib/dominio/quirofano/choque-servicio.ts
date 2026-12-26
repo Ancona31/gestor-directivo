@@ -1,4 +1,4 @@
-/** Servicios del hospital y vigencias que otra persona ya cambió (1464): qué se vio y cómo se dice. Puro. */
+/** Servicios del hospital y vigencias que otra persona ya cambió (1377): qué se vio y cómo se dice. Puro. */
 import { congelar, type DatoCambiado, type Visto } from "@/lib/dominio/guardado";
 import { PALETA_SERVICIOS } from "./colores";
 import { NOMBRE_PUNTO, type VigenciasMeses } from "./vigencias";
@@ -54,7 +54,7 @@ export interface MarcadosVistos {
 export const vistoMarcados = (ids: readonly string[]): Visto<MarcadosVistos> =>
   congelar({ marcados: [...ids] });
 
-/** Lo que se marcó o desmarcó y otra persona ya regresó (1478). */
+/** Lo que se marcó o desmarcó y otra persona ya regresó (1380). */
 export function textosDeMarcados(
   c: DatoCambiado,
   alAbrir: readonly string[],

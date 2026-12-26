@@ -1,4 +1,4 @@
--- 1469 · Quirófano: el material se decide por el pedido de cada cirugía.
+-- 1379 · Quirófano: el material se decide por el pedido de cada cirugía.
 --
 -- Qué pasaba: de un internado, «Mi servicio» y la mesa preguntaban por el paciente y no por la cirugía. Con el
 -- material ya pedido, la programada decía «Falta elegir el material» si después se agregaba material para otra
@@ -105,7 +105,7 @@ begin
         end if;
       end if;
     end if;
-    -- 1469: el material se decide por el pedido de la cirugía por la que se pregunta; por paciente, el de la que
+    -- 1379: el material se decide por el pedido de la cirugía por la que se pregunta; por paciente, el de la que
     -- ya tiene programada. Lo que se agregue para la siguiente no es de ella.
     if c.id is null then
       select * into c from public.cirugias y
@@ -227,7 +227,7 @@ begin
     f := ('app.' || x.nombre)::regproc::regprocedure;
     def := pg_get_functiondef(f);
     if (length(def) - length(replace(def, x.viejo, ''))) / length(x.viejo) <> 1 then
-      raise exception 'app.% cambió: revisa 1469', x.nombre;
+      raise exception 'app.% cambió: revisa 1379', x.nombre;
     end if;
     execute replace(def, x.viejo, x.nuevo);
   end loop;

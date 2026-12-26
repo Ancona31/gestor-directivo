@@ -12,7 +12,7 @@ import { esperarHidratacion } from "./apoyo/reposo";
 import { haySupabase, motivoSinSupabase, psql } from "./apoyo/supabase";
 
 /**
- * Dos personas y los mismos ajustes de Quirófano (1463–1465), en computadora y a 390 px, con el interruptor encendido
+ * Dos personas y los mismos ajustes de Quirófano (1376–1378), en computadora y a 390 px, con el interruptor encendido
  * solo en el hospital de la prueba: horario y reglas, sala (nombre, días, servicios, cierres), servicios del hospital,
  * vigencias y festivos. Lo distinto se queda de los dos; en lo mismo se dice qué hay y se elige; «Deshacer» regresa solo
  * lo propio. Datos ficticios.

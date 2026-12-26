@@ -1,5 +1,5 @@
 /**
- * Horario, reglas y nombre de la sala que otra persona ya cambió (1463): el borrador que conserva lo escrito y lo visto
+ * Horario, reglas y nombre de la sala que otra persona ya cambió (1376): el borrador que conserva lo escrito y lo visto
  * aunque la pantalla se vuelva a leer, y cómo se dice. Puro.
  */
 import { congelar, type DatoCambiado, type Visto } from "@/lib/dominio/guardado";
