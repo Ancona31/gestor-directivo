@@ -36,6 +36,7 @@ describe("esRutaPersonal", () => {
     expect(esRutaPersonal("/censo")).toBe(true);
     expect(esRutaPersonal("/censo/ingresar")).toBe(true);
     expect(esRutaPersonal("/censo/00000000-0000-0000-0000-000000000001/protocolo")).toBe(true);
+    expect(esRutaPersonal("/pendientes")).toBe(true);
     expect(esRutaPersonal("/censos")).toBe(false);
   });
   it("no confunde prefijos ni rutas públicas", () => {

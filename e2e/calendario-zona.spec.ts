@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 /*
  * El calendario y la rejilla deben mostrar SIEMPRE hora de Mérida (UTC−6),
@@ -8,11 +8,18 @@ import { expect, test } from "@playwright/test";
  */
 const AHORA = new Date("2026-12-01T05:30:00Z");
 
+/** La muestra trae su propia hora del servidor (AHORA); si la app la pregunta, es la misma. */
+const conLaHoraDelServidor = (page: Page) =>
+  page.route("**/api/version", (r) =>
+    r.fulfill({ json: {}, headers: { date: AHORA.toUTCString() } }),
+  );
+
 for (const zona of ["Europe/Madrid", "Asia/Tokyo"]) {
   test.describe(`calendario en ${zona}`, () => {
     test.use({ timezoneId: zona, viewport: { width: 1280, height: 800 } });
 
     test.beforeEach(async ({ page }) => {
+      await conLaHoraDelServidor(page);
       await page.clock.install({ time: AHORA });
       await page.goto("/muestra-calendario");
       await expect(page.locator(".fc-timegrid-event").first()).toBeVisible();
@@ -64,5 +71,24 @@ for (const zona of ["Europe/Madrid", "Asia/Tokyo"]) {
         "Fecha elegida: 2026-12-01, instante 2026-12-01T16:00:00.000Z.",
       );
     });
+  });
+}
+
+/* El reloj del aparato no cuenta: ni atrasado ni adelantado cambia el «hoy» del hospital. */
+for (const [caso, aparato] of [
+  ["atrasado dos días", "2026-11-29T05:30:00Z"],
+  ["adelantado tres días", "2026-12-04T05:30:00Z"],
+] as const) {
+  test(`con el aparato ${caso}, "hoy" es el del servidor`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await conLaHoraDelServidor(page);
+    await page.clock.install({ time: new Date(aparato) });
+    await page.goto("/muestra-calendario");
+    await expect(page.locator(".fc-col-header-cell.fc-day-today")).toHaveAttribute(
+      "data-date",
+      "2026-11-30",
+    );
+    await expect(page.locator(".cal-rejilla")).toHaveAttribute("data-hoy", "2026-11-30");
+    await expect(page.locator("th.cal-rejilla-dia--hoy")).toContainText("30");
   });
 }

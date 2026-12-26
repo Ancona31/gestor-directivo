@@ -32,11 +32,15 @@ import {
   type ReglasCupo,
   type TurnoQuirofano,
 } from "./ocupacion";
-import { CONSULTA_SIN_MOVIMIENTO, useConsultaMedia, useHoyMerida } from "./useConsultaMedia";
-import { instanteMerida } from "./zona";
+import {
+  CONSULTA_SIN_MOVIMIENTO,
+  useConsultaMedia,
+  useRelojDelCalendario,
+} from "./useConsultaMedia";
+import { instanteDeParedEn } from "./zona";
 
 export interface HuecoElegido {
-  /** Fecha de Mérida AAAA-MM-DD. */
+  /** Fecha del hospital AAAA-MM-DD. */
   fecha: string;
   /** Inicio del turno como instante ISO UTC ("…Z"). */
   inicio: string;
@@ -58,8 +62,8 @@ export interface PropsRejillaQuirofano {
   asignaciones?: AsignacionQuirofano[];
   reglas?: ReglasCupo;
   /**
-   * Fija el "hoy" (AAAA-MM-DD de Mérida). Por omisión se lee del reloj en hora
-   * de Mérida, igual que el `Calendario`, para que ambos coincidan.
+   * Fija el "hoy" (AAAA-MM-DD). Por omisión, el del reloj del hospital,
+   * igual que el `Calendario`, para que ambos coincidan.
    */
   hoy?: string;
   alElegirCirugia?: (cirugia: CirugiaRejilla) => void;
@@ -189,9 +193,11 @@ function Celda({
   alElegirHueco,
   etiquetaHueco,
   inicioTurno,
+  zona,
 }: {
   celda: CeldaOcupacion;
   inicioTurno: string;
+  zona: string;
   reglas: ReglasCupo;
   alElegirCirugia?: (c: CirugiaRejilla) => void;
   alElegirHueco?: (h: HuecoElegido) => void;
@@ -238,7 +244,7 @@ function Celda({
             onClick={() =>
               alElegirHueco({
                 fecha: celda.fecha,
-                inicio: instanteMerida(celda.fecha, inicioTurno),
+                inicio: instanteDeParedEn(celda.fecha, inicioTurno, zona),
                 quirofanoId: celda.quirofanoId,
                 turno: celda.turno,
                 orden: celda.cirugias.length + i + 1,
@@ -295,8 +301,8 @@ export function RejillaQuirofano({
   );
   const resumen = useMemo(() => resumir(celdas.values()), [celdas]);
 
-  const hoy = useHoyMerida(hoyFijo);
-  const indiceHoy = hoy ? dias.indexOf(hoy) : -1;
+  const { hoy, zona } = useRelojDelCalendario(hoyFijo);
+  const indiceHoy = dias.indexOf(hoy);
   /* `null` = nadie ha elegido día: se abre en hoy (si cae en la semana). */
   const [diaActivo, setDiaActivo] = useState<number | null>(null);
   const activo = Math.min(diaActivo ?? Math.max(0, indiceHoy), dias.length - 1);
@@ -359,11 +365,7 @@ export function RejillaQuirofano({
   const rango = `${FORMATO_SEMANA_CORTO.format(aFecha(dias[0]))} – ${FORMATO_SEMANA_CORTO.format(aFecha(dias[dias.length - 1]))}`;
 
   return (
-    <section
-      className="cal-raiz cal-rejilla"
-      aria-labelledby={idTitulo}
-      data-hoy={hoy ?? undefined}
-    >
+    <section className="cal-raiz cal-rejilla" aria-labelledby={idTitulo} data-hoy={hoy}>
       <div className="cal-barra">
         <div className="cal-navegacion">
           {alCambiarSemana ? (
@@ -472,6 +474,7 @@ export function RejillaQuirofano({
                         alElegirHueco={alElegirHueco}
                         etiquetaHueco={etiquetaHueco(d, q, t)}
                         inicioTurno={t.inicio}
+                        zona={zona}
                       />
                     </td>
                   ))}
@@ -529,6 +532,7 @@ export function RejillaQuirofano({
                         alElegirHueco={alElegirHueco}
                         etiquetaHueco={etiquetaHueco(d, q, t)}
                         inicioTurno={t.inicio}
+                        zona={zona}
                       />
                     </div>
                   ))}
