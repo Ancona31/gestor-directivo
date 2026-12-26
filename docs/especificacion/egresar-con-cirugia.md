@@ -28,7 +28,7 @@ Pedido 2026-12-26-72. Maqueta aprobada por Ángel el 26-dic-2026: `docs/maquetas
 - **Quirófano:** leer qué cirugía tiene, quitarla y regresarla. Llama a Material para el pedido.
 - **Material:** cancelar y regresar el pedido.
 
-## Contrato con Quirófano (migración 1369, en construcción; 26-dic-2026)
+## Contrato con Quirófano (26-dic-2026)
 
 Funciones internas; contestan jsonb. Servicio y unidad salen de la sesión. Piso aparta el internamiento antes de llamar.
 
@@ -38,7 +38,11 @@ Funciones internas; contestan jsonb. Servicio y unidad salen de la sesión. Piso
    - Rechaza: P0001 `cirugia_por_cerrar` (el DETAIL trae cuáles; se detiene todo el egreso y primero se cierra), P0001 `sin_egreso`, 22023 `motivo` o `detalle`, P0002 si no es de este servicio. Sin cirugías o repetida, no falla.
 3. **Regresar:** `app.egreso_regresar_cirugias(p_estancia uuid)` → `{cirugias:[{cirugia_id, que, sala, fecha, turno, hora, resultado, motivo, texto}]}`. `resultado`: `en_su_lugar`, `por_programar` o `sin_cambio`; `texto` es la frase para enseñar. Al final de deshacer, con `egreso_en` en null y los pendientes ya reabiertos; si sigue egresado, P0001 `sigue_egresado`.
 
-Pedido a Quirófano, sin respuesta aún: el dato del pedido de material en las tres (qué es, si ya estaba confirmado y cómo volvió), que la maqueta enseña.
+**Ya construidas** en la rama `qx-egreso-programado` (ce05e9307), con `material` por cirugía; sin PR hasta que esté el de Material. Los nombres y lo que contestan no cambian.
+
+- Para probar sin las piezas de Material, crearlas vacías solo en la base local: `app.material_al_quitar_cirugia(uuid)` y `app.material_al_regresar_cirugia(uuid)`, las dos `void`.
+- Al deshacer, si justo entonces otra persona acomoda ese turno, regresar contesta PT409 «vuelve a intentarlo»: se detiene todo y basta repetir.
+- En Piso: el historial del pase debe decir el motivo en palabras y no su clave (`egreso_traslado`, y también `falta_insumos`): `src/lib/dominio/pase/historial.ts`.
 
 ## Prueba clave
 
