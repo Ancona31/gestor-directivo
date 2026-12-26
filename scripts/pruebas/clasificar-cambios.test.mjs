@@ -24,6 +24,12 @@ describe("clasificar", () => {
     ["migración", ["supabase/migrations/1.sql"], false, false],
     ["nombre parecido", ["src/docs/a.ts"], false, false],
     ["carpeta parecida", ["scripts/rendimiento-x/a.mjs"], false, false],
+    ["avisos de terceros", ["docs/a.md", "AVISOS-DE-TERCEROS.md"], false, false],
+    ["caso de prueba", ["scripts/pruebas/casos/frontera/limpio/docs/frontera.md"], false, false],
+    ["LEEME de un caso", ["scripts/pruebas/casos/frontera/LEEME.md"], false, false],
+    ["texto dentro del código", ["src/lib/textos/aviso.md"], false, false],
+    ["README de una carpeta", ["worker/README.md", "README.md", "CLAUDE.md"], true, true],
+    ["LEEME de medir", ["scripts/rendimiento/LEEME.md"], true, true],
     ["nada", [], false, false],
   ])("%s", (_, archivos, solo_texto, ligero) => {
     expect(clasificar(archivos)).toEqual({ solo_texto, ligero });
@@ -86,26 +92,47 @@ describe("en un PR de verdad", () => {
   });
 });
 
+const rastreados = (...rutas) =>
+  execFileSync("git", ["ls-files", "-z", "--", ...rutas], { cwd: REPO, encoding: "utf8" })
+    .split("\0")
+    .filter(Boolean);
+const COMENTARIO = /^\s*(\/\/|\*|\/\*|--|#)/;
+/** Renglones de código de cada archivo que cumplen `busca`, como «archivo: renglón». */
+const buscar = (archivos, busca) =>
+  archivos.flatMap((a) =>
+    readFileSync(join(REPO, a), "utf8")
+      .split("\n")
+      .filter((l) => !COMENTARIO.test(l) && busca(l))
+      .map((l) => `${a}: ${l.trim().slice(0, 120)}`),
+  );
+
+it("ningún .md que lean la app o las pruebas cuenta como puro texto", () => {
+  const textos = rastreados("*.md").filter((a) => clasificar([a]).solo_texto);
+  const codigo = rastreados("*.ts", "*.tsx", "*.mjs", "*.mts", "*.js", "*.sh", "*.yml").filter(
+    (a) => !a.startsWith("docs/") && !a.startsWith(".claude/"),
+  );
+  // Un texto que es, entero, la ruta (o el final de la ruta) de un .md del repo.
+  const nombra = (renglon) =>
+    [...renglon.matchAll(/["'`]((?:[\w.-]+\/)*[\w.-]+\.md)["'`]/g)].some(([, ruta]) => {
+      const limpia = ruta.replace(/^(\.{1,2}\/)+/, "");
+      return textos.some((t) => t === limpia || t.endsWith(`/${limpia}`));
+    });
+  expect(textos.length).toBeGreaterThan(50);
+  expect(nombra('readFileSync("../README.md")')).toBe(true);
+  expect(buscar(codigo, nombra).filter((l) => !l.startsWith("scripts/pruebas/clasificar"))).toEqual(
+    [],
+  );
+});
+
 it("nada de la app, de e2e, de las pruebas de base ni del worker lee lo que se considera ligero", () => {
   const LEE =
     /(readFile|readdir|createReadStream|import|from |require|\\ir? |\bcat |\bnode |\bbash |-f ).*(docs|\.claude|scripts\/rendimiento)\//;
-  const COMENTARIO = /^\s*(\/\/|\*|\/\*|--|#)/;
   const rutas = ["src", "e2e", "worker", "supabase", "playwright.config.ts", "next.config.ts"];
   const guiones = ["scripts/*.sh", "scripts/*.mjs", "scripts/lib"];
-  const archivos = execFileSync("git", ["ls-files", "-z", "--", ...rutas, ...guiones], {
-    cwd: REPO,
-    encoding: "utf8",
-  })
-    .split("\0")
+  const archivos = rastreados(...rutas, ...guiones)
     .filter((a) => /\.(ts|tsx|mjs|js|sh|sql)$/.test(a))
     // Las *.test.* corren en «verificar»; las capturas a mano comparan contra docs/maquetas y el CI
     // no las corre.
     .filter((a) => !/\.test\.\w+$|^e2e\/capturas-/.test(a));
-  const lecturas = archivos.flatMap((a) =>
-    readFileSync(join(REPO, a), "utf8")
-      .split("\n")
-      .filter((l) => LEE.test(l) && !COMENTARIO.test(l))
-      .map((l) => `${a}: ${l.trim().slice(0, 120)}`),
-  );
-  expect(lecturas).toEqual([]);
+  expect(buscar(archivos, (l) => LEE.test(l))).toEqual([]);
 });

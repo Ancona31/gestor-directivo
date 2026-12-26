@@ -184,7 +184,8 @@ Variables `PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD` (por defecto `localhost:543
 
 - **cambios**: decide qué corre (`scripts/clasificar-cambios.mjs`). Solo `.md`: nada más «guardas».
   Solo `.md`, `docs/`, `.claude/` y `scripts/rendimiento/`: «guardas» y «verificar». Lo demás, los
-  push y cualquier duda: todo.
+  push y cualquier duda: todo. Los `.md` que lee la app o una prueba (`AVISOS-DE-TERCEROS.md`, los casos
+  de `scripts/pruebas/`) cuentan como código.
 - **guardas**: secretos, frontera, aislamiento, capas, guardados, ganchos de `.claude/`, migraciones
   (contra la rama destino del PR) y formato de los archivos cambiados (solo en PR).
 - **verificar**: lint, tipos, pruebas, build.
