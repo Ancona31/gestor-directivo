@@ -4,6 +4,7 @@
  * proceso) arma la sesión con `sesionDeJefe(cliente)` y decide qué hacer con `refrescar`.
  */
 export * from "./comun";
+export * from "./choque";
 export * from "./plantilla";
 export * from "./configuracion";
 export * from "./guardias";

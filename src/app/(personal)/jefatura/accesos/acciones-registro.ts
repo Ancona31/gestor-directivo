@@ -1,10 +1,13 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { mensajeAlAutorizar, TOPE_PENDIENTES } from "@/lib/acceso/registro";
+import { TOPE_PENDIENTES, type SolicitudesVistas } from "@/lib/acceso/registro";
 import { comprobar, NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
+import type { Resultado as ResultadoJefatura } from "@/lib/datos/jefatura/comun";
+import { resolverSolicitudes } from "@/lib/datos/jefatura/solicitudes";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { jefeVigente } from "@/lib/datos/sesion";
+import { congelar, type Visto } from "@/lib/dominio/guardado";
 import { fechaHoraCorta } from "@/lib/dominio/tablero";
 
 /**
@@ -38,68 +41,66 @@ async function conJefatura() {
 
 const SIN_MODERADOR = "Solo el moderador de la colegiada autoriza aquí. Vuelve a entrar.";
 
-/** El moderador: «Autorizar» solicitudes de la colegiada de su unidad (1101). */
-export async function autorizarSolicitudesColegiada(ids: string[]): Promise<Resultado<number>> {
+/** Lo visto, tal como llega: solo ids y estados. Quien no lo manda (página de antes) guarda como antes. */
+function vistoLimpio(visto: unknown): Visto<SolicitudesVistas> | undefined {
+  if (!visto || typeof visto !== "object") return undefined;
+  return congelar(
+    Object.fromEntries(
+      Object.entries(visto).filter(([id, e]) => UUID.test(id) && typeof e === "string"),
+    ),
+  );
+}
+
+async function resolver(
+  de: "jefatura" | "colegiada",
+  accion: "autorizar" | "rechazar",
+  ids: string[],
+  visto?: Visto<SolicitudesVistas>,
+): Promise<ResultadoJefatura<number>> {
   const limpios = idsLimpios(ids);
   if (!limpios) return { ok: false, error: "Solicitudes no válidas." };
-  const cliente = await clienteServidor();
-  const { data, error } = await cliente
-    .schema("app")
-    .rpc("fn_autorizar_solicitudes_colegiada", { p_ids: limpios });
-  if (error) return { ok: false, error: mensajeAlAutorizar(error, SIN_MODERADOR) };
-  refresh();
-  return { ok: true, valor: data ?? 0 };
+  let cliente;
+  if (de === "jefatura") {
+    const s = await conJefatura();
+    if (s === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
+    if (!s) return { ok: false, error: SIN_SESION };
+    cliente = s.cliente;
+  } else cliente = await clienteServidor();
+  const r = await resolverSolicitudes(cliente, {
+    de,
+    accion,
+    ids: limpios,
+    visto: vistoLimpio(visto),
+    sinSesion: de === "jefatura" ? SIN_SESION : SIN_MODERADOR,
+  });
+  if (r.refrescar) refresh();
+  return r.resultado;
+}
+
+/** El moderador: «Autorizar» solicitudes de la colegiada de su unidad (1101). */
+export async function autorizarSolicitudesColegiada(
+  ids: string[],
+  visto?: Visto<SolicitudesVistas>,
+) {
+  return resolver("colegiada", "autorizar", ids, visto);
 }
 
 /** El moderador: «No autorizar» (su PIN se borra en ese momento). */
-export async function rechazarSolicitudesColegiada(ids: string[]): Promise<Resultado<number>> {
-  const limpios = idsLimpios(ids);
-  if (!limpios) return { ok: false, error: "Solicitudes no válidas." };
-  const cliente = await clienteServidor();
-  const { data, error } = await cliente
-    .schema("app")
-    .rpc("fn_rechazar_solicitudes_colegiada", { p_ids: limpios });
-  if (error)
-    return {
-      ok: false,
-      error: error.code === "42501" ? SIN_MODERADOR : "No se pudo guardar. Vuelve a intentarlo.",
-    };
-  refresh();
-  return { ok: true, valor: data ?? 0 };
+export async function rechazarSolicitudesColegiada(
+  ids: string[],
+  visto?: Visto<SolicitudesVistas>,
+) {
+  return resolver("colegiada", "rechazar", ids, visto);
 }
 
 /** «Autorizar» (uno o varios): entran a Personal con su PIN ya creado. Devuelve cuántas. */
-export async function autorizarSolicitudes(ids: string[]): Promise<Resultado<number>> {
-  const limpios = idsLimpios(ids);
-  if (!limpios) return { ok: false, error: "Solicitudes no válidas." };
-  const s = await conJefatura();
-  if (s === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
-  if (!s) return { ok: false, error: SIN_SESION };
-  const { data, error } = await s.cliente
-    .schema("app")
-    .rpc("fn_autorizar_solicitudes", { p_ids: limpios });
-  if (error) return { ok: false, error: mensajeAlAutorizar(error, SIN_SESION) };
-  refresh();
-  return { ok: true, valor: data ?? 0 };
+export async function autorizarSolicitudes(ids: string[], visto?: Visto<SolicitudesVistas>) {
+  return resolver("jefatura", "autorizar", ids, visto);
 }
 
 /** «No autorizar»: su PIN se borra en ese momento. */
-export async function rechazarSolicitudes(ids: string[]): Promise<Resultado<number>> {
-  const limpios = idsLimpios(ids);
-  if (!limpios) return { ok: false, error: "Solicitudes no válidas." };
-  const s = await conJefatura();
-  if (s === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
-  if (!s) return { ok: false, error: SIN_SESION };
-  const { data, error } = await s.cliente
-    .schema("app")
-    .rpc("fn_rechazar_solicitudes", { p_ids: limpios });
-  if (error)
-    return {
-      ok: false,
-      error: error.code === "42501" ? SIN_SESION : "No se pudo guardar. Vuelve a intentarlo.",
-    };
-  refresh();
-  return { ok: true, valor: data ?? 0 };
+export async function rechazarSolicitudes(ids: string[], visto?: Visto<SolicitudesVistas>) {
+  return resolver("jefatura", "rechazar", ids, visto);
 }
 
 /** «Recibir solicitudes»: enciende o apaga el enlace (el mismo enlace y el mismo cartel). */

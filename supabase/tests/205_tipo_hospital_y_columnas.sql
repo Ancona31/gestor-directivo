@@ -53,9 +53,9 @@ grant execute on all functions in schema pg_temp to public;
 -- ── 0. Privilegios y valores de fábrica ─────────────────────────────────────────
 do $$
 begin
-  assert has_function_privilege('authenticated', 'app.fn_elegir_tipo_hospital(public.tipo_hospital)', 'EXECUTE');
+  assert has_function_privilege('authenticated', 'app.fn_elegir_tipo_hospital(public.tipo_hospital, jsonb, uuid, integer)', 'EXECUTE');
   assert has_function_privilege('authenticated', 'app.fn_ordenar_columnas_censo(text[])', 'EXECUTE');
-  assert not has_function_privilege('anon', 'app.fn_elegir_tipo_hospital(public.tipo_hospital)', 'EXECUTE');
+  assert not has_function_privilege('anon', 'app.fn_elegir_tipo_hospital(public.tipo_hospital, jsonb, uuid, integer)', 'EXECUTE');
   assert not has_function_privilege('anon', 'app.fn_ordenar_columnas_censo(text[])', 'EXECUTE');
   assert not has_function_privilege('anon', 'app.tipo_hospital_servicio(uuid)', 'EXECUTE');
   -- El tipo y el nivel no se escriben directo: solo con la función.

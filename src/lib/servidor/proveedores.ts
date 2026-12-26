@@ -11,7 +11,11 @@ import {
 } from "@/lib/acceso/proveedor";
 import { empresasDeCuentas } from "@/lib/datos/material/contratos";
 import { NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
+import type { Resultado } from "@/lib/datos/jefatura/comun";
+import { guardarDatosDeProveedor } from "@/lib/datos/jefatura/datos-personas";
 import { clienteServidor } from "@/lib/datos/servidor";
+import type { DatosDeProveedorVistos } from "@/lib/acceso/guardado-datos";
+import type { Proteccion } from "@/lib/dominio/guardado-personas";
 import { CODIGO_SIN_CLAVE } from "@/lib/acceso/configuracion-acceso";
 import { codigosParaJefatura, SIN_CLAVE } from "@/lib/servidor/privilegiado/pimienta";
 import { ponerVersion } from "@/lib/servidor/privilegiado/version-codigos";
@@ -158,40 +162,17 @@ export async function agregarProveedores(
 /**
  * «Cambiar datos»: lo que no venga no cambia. Si viene la empresa, la liga la sigue: la de Material
  * si está ahí; si no, ninguna. Sin código nuevo ni cerrar sus equipos (su próxima pantalla ya trae
- * lo nuevo).
+ * lo nuevo). Si otra persona cambió antes el mismo dato, contesta con el choque.
  */
 export async function cambiarDatosProveedor(
   personaId: string,
   datos: { nombre?: string; empresa?: { nombre: string; referencia: string | null } },
-): Promise<Hecho> {
-  const nombre = datos.nombre === undefined ? null : limpio(datos.nombre);
-  let empresa = datos.empresa === undefined ? null : limpio(datos.empresa?.nombre);
-  // Nula = no cambia; '' = sin ligar (la base lo entiende así).
-  let referencia = datos.empresa === undefined ? null : limpio(datos.empresa?.referencia);
-  if (nombre !== null && (nombre.length < 3 || nombre.length > 200))
-    return { ok: false, error: "El nombre lleva de 3 a 200 letras." };
-  if (empresa !== null && (!empresa || empresa.length > MAXIMO_EMPRESA))
-    return { ok: false, error: "La empresa lleva de 1 a 120 letras." };
-  if (referencia && !esReferencia(referencia))
-    return { ok: false, error: "La referencia no es válida." };
+  proteccion?: Proteccion<DatosDeProveedorVistos>,
+): Promise<Resultado> {
   const cliente = await clienteServidor();
-  if (empresa !== null) {
-    const r = await empresasDeCuentas(cliente, [
-      { nombre: empresa, referencia: referencia || null },
-    ]);
-    if (!r.ok) return r;
-    empresa = r.valor[0].nombre;
-    referencia = r.valor[0].referencia ?? "";
-  }
-  const { error } = await cliente.schema("app").rpc("fn_cambiar_datos_proveedor", {
-    p_persona: personaId,
-    p_nombre: nombre as string,
-    p_empresa_nombre: empresa as string,
-    p_referencia: referencia as string,
-  });
-  if (error) return { ok: false, error: mensaje(error) };
-  refresh();
-  return { ok: true };
+  const r = await guardarDatosDeProveedor(cliente, personaId, datos, proteccion);
+  if (r.refrescar) refresh();
+  return r.resultado;
 }
 
 /** «Dar de baja»: deja de entrar en todos sus equipos; sus códigos dejan de servir. */

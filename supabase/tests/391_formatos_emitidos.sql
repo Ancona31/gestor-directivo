@@ -100,7 +100,7 @@ begin
   assert 'servicios' = any (app.formatos_de_pendiente('vpo'));
   assert app.formatos_de_pendiente('curacion') = '{}';
   assert not has_function_privilege('anon', 'app.fn_emitir_formato(uuid, text, jsonb, uuid, uuid, boolean)', 'EXECUTE');
-  assert not has_function_privilege('service_role', 'app.fn_configurar_identidad(jsonb)', 'EXECUTE');
+  assert not has_function_privilege('service_role', 'app.fn_configurar_identidad(jsonb, jsonb, uuid)', 'EXECUTE');
   assert not has_function_privilege('authenticated', 'app.persona_de_formato(uuid, uuid)', 'EXECUTE');
   assert not has_table_privilege('authenticated', 'public.formatos_emitidos', 'INSERT');
   assert not has_table_privilege('authenticated', 'public.formatos_emitidos', 'UPDATE');
