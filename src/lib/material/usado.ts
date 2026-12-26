@@ -171,6 +171,24 @@ export function elegirOpcion(b: BorradorUsado, o: OpcionUsable): BorradorUsado {
   return { opcionId: o.id, noSeUso: false, piezas };
 }
 
+/**
+ * El pedido cambió con la hoja abierta y la opción elegida ya no existe: propone la de ahora (la que ya se
+ * anotó, la confirmada o la única) con todas las piezas marcadas. null: la suya sigue en el pedido.
+ */
+export function conOpcionVigente(
+  v: MaterialUsadoVista,
+  b: BorradorUsado,
+): { borrador: BorradorUsado; opcion: OpcionUsable | null } | null {
+  if (b.opcionId === null || v.opciones.some((o) => o.id === b.opcionId)) return null;
+  const opcion = v.opciones.find((o) => o.id === v.opcionId) ?? opcionPropuesta(v) ?? null;
+  // Las de la opción anterior pasan a ser piezas sueltas: se usaron igual.
+  const sueltas = b.piezas.filter((p) => p.usada).map((p) => ({ ...p, pedida: null, juego: null }));
+  const borrador = opcion
+    ? elegirOpcion({ ...b, piezas: sueltas }, opcion)
+    : { ...b, opcionId: null, piezas: sueltas };
+  return { borrador, opcion };
+}
+
 export const noSeUso = (): BorradorUsado => ({ opcionId: null, noSeUso: true, piezas: [] });
 
 export function agregarUsada(b: BorradorUsado, p: PiezaParaUsar): BorradorUsado {

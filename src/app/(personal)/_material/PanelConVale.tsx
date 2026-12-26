@@ -7,7 +7,7 @@ import { Boton, Icono } from "@/componentes/ui";
 import type { DestinoMaterial, MaterialPedido } from "@/lib/datos/material/pedido";
 import { folioDeVale, type PedidoMaterial } from "@/lib/material/pedido";
 import { fallaDeAccionCallada, siFallaLaAccion } from "@/lib/navegacion/acciones";
-import { marcarValeImpreso, pedirMaterial } from "./acciones";
+import { leerPedido, marcarValeImpreso, pedirMaterial } from "./acciones";
 import { fuentesDePedir } from "./fuentes";
 import { useReleerPantalla } from "./useReleerPantalla";
 
@@ -69,9 +69,10 @@ export function PanelConVale({
       abierto={abierto}
       alCerrar={alCerrar}
       paciente={paciente}
-      alDejar={() => {
+      alDejar={async () => {
+        const r = await leerPedido(destino).catch(siFallaLaAccion(SIN_CONEXION));
         alFallar?.();
-        alCerrar();
+        return r.ok ? r.valor : null;
       }}
       descripcion={[paciente, operacion].filter(Boolean).join(" · ")}
       cie9={cie9}

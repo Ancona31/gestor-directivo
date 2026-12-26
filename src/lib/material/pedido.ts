@@ -812,8 +812,105 @@ function escribirOpciones(estas: OpcionDicha[], otras: OpcionDicha[]): string {
     .join("\n");
 }
 
-/** Lo que cambió en el pedido mientras se editaba, y lo que se quería guardar. */
-export function choqueDePedido(b: PedidoBorrador, choque: Choque): ChoqueEscrito {
+/** Cuántos cambios se escriben uno por uno. */
+const CAMBIOS_A_LA_VISTA = 6;
+
+/** «DHS · Tornillo cortical ×5, antes ×3»: en qué cambia el borrador las opciones que ya se confirmaron. */
+function cambiosDeOpciones(
+  original: PedidoMaterial | null,
+  b: PedidoBorrador,
+  ids: readonly string[],
+): string {
+  const cuantas = (n: number | null) => (n === null ? "sin número" : `×${n}`);
+  const lineas = (original?.opciones ?? []).flatMap((o, i) => {
+    if (!ids.includes(o.id)) return [];
+    const mia =
+      b.opciones.find((x) => x.sistemaId === o.sistemaId && x.nombre === o.nombre) ?? null;
+    if (!mia) {
+      const otra = b.opciones[i];
+      const nueva = otra && !original?.opciones.some((x) => x.nombre === otra.nombre);
+      return [nueva ? `${otra.nombre} en lugar de ${o.nombre}` : `Quitas ${o.nombre}`];
+    }
+    const porPieza = (
+      l: { nombre: string; complemento: string | null; cantidad: number | null }[],
+    ) =>
+      new Map(
+        l.map((x) => {
+          const complemento = limpiarTexto(x.complemento ?? "") || null;
+          return [piezaDicha({ ...x, complemento, cantidad: null }), x.cantidad];
+        }),
+      );
+    const antes = porPieza(o.renglones);
+    const ahora = porPieza(puestas(mia));
+    return [
+      ...[...ahora].flatMap(([pieza, n]) => {
+        const era = antes.get(pieza);
+        if (era === undefined) return [`agregas ${pieza}${n === null ? "" : ` ×${n}`}`];
+        return era === n ? [] : [`${pieza} ${cuantas(n)}, antes ${cuantas(era)}`];
+      }),
+      ...[...antes.keys()].filter((x) => !ahora.has(x)).map((x) => `quitas ${x}`),
+    ].map((x) => `${o.nombre} · ${x}`);
+  });
+  const resto = lineas.length - CAMBIOS_A_LA_VISTA;
+  return [
+    ...lineas.slice(0, CAMBIOS_A_LA_VISTA),
+    ...(resto > 0 ? [`y ${resto} ${resto === 1 ? "cambio" : "cambios"} más`] : []),
+  ].join("\n");
+}
+
+/** «Dejar el de ahora»: toma del pedido recién leído solo lo que chocó; lo demás sigue como se escribió. */
+export function dejarPedidoDeAhora(
+  b: PedidoBorrador,
+  original: PedidoMaterial | null,
+  visto: PedidoVisto,
+  nuevo: PedidoMaterial,
+  choque: Choque,
+): {
+  borrador: PedidoBorrador;
+  /** Contra qué se compara lo que se siga cambiando. */
+  original: PedidoMaterial;
+  visto: PedidoVisto;
+  /** Queda algo suyo por guardar. */
+  queda: boolean;
+} {
+  const choco = (d: string) => choque.tipo !== "egresado" && choque.datos.some((x) => x.dato === d);
+  const opcionesDe = (x: PedidoBorrador) => JSON.stringify(cargaDePedido(x).opciones);
+  const suyas =
+    !choco("opciones") &&
+    !choco("confirmadas") &&
+    opcionesDe(b) !== opcionesDe(borradorDePedido(original));
+  const suyo =
+    !choco("observaciones") &&
+    limpiarTexto(b.observaciones) !== limpiarTexto(original?.observaciones ?? "");
+  const deAhora = borradorDePedido(nuevo);
+  const vistoAhora = pedidoVisto(nuevo);
+  // De lo suyo se conserva también lo visto: si alguien lo cambia mientras tanto, vuelve a avisar.
+  return {
+    borrador: {
+      ...deAhora,
+      ...(suyas ? { opciones: b.opciones } : {}),
+      ...(suyo ? { observaciones: b.observaciones } : {}),
+    },
+    original: {
+      ...nuevo,
+      ...(suyas ? { opciones: original?.opciones ?? [] } : {}),
+      ...(suyo ? { observaciones: original?.observaciones ?? null } : {}),
+    },
+    visto: {
+      ...vistoAhora,
+      ...(suyas ? { opciones: visto.opciones, confirmadas: visto.confirmadas } : {}),
+      ...(suyo ? { observaciones: visto.observaciones } : {}),
+    },
+    queda: suyas || suyo,
+  };
+}
+
+/** Lo que cambió en el pedido mientras se editaba (`original`: como se abrió), y lo que se quería guardar. */
+export function choqueDePedido(
+  b: PedidoBorrador,
+  choque: Choque,
+  original: PedidoMaterial | null = null,
+): ChoqueEscrito {
   const base = {
     titulo: "El pedido ya cambió",
     choque,
@@ -870,7 +967,15 @@ export function choqueDePedido(b: PedidoBorrador, choque: Choque): ChoqueEscrito
       ],
     },
     tuyo: [
-      opciones || confirmadas ? escribirOpciones(mias, deAhora) : null,
+      opciones
+        ? escribirOpciones(mias, deAhora)
+        : confirmadas
+          ? cambiosDeOpciones(
+              original,
+              b,
+              objetos(confirmadas.ahora).map((o) => texto(o.id)),
+            ) || escribirOpciones(mias, [])
+          : null,
       observaciones ? nota(mia) : null,
     ]
       .filter(Boolean)

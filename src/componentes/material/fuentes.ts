@@ -61,6 +61,8 @@ export type MarcarOpcion = (
 ) => Promise<Resultado<unknown>>;
 
 export interface FuentesDeUsado {
+  /** Otra vez, por si el pedido cambió con la hoja abierta. */
+  leer: () => Promise<Resultado<MaterialUsadoVista>>;
   piezas: (texto: string) => Promise<Resultado<PiezaParaUsar[]>>;
   guardar: (
     carga: CargaUsado,
