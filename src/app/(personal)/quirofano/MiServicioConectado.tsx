@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { MiServicio } from "@/componentes/quirofano/mi-servicio/MiServicio";
 import type { CargaMiServicio } from "@/lib/datos/quirofano/mi-servicio/carga";
+import type { LecturaOficial } from "@/lib/dominio/quirofano/mesa/oficial";
 import { useQuirofanoEnVivo } from "./_mi-servicio/enVivo";
 
 /**
@@ -17,6 +18,8 @@ export function MiServicioConectado({
   ...props
 }: {
   carga: CargaMiServicio;
+  /** La programación oficial que toca, solo a moderadores. */
+  oficial: LecturaOficial | null;
   /** Quien mira: lo suyo no se relee dos veces. */
   yo: string | null;
   urgencias: ReactNode;

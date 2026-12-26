@@ -40,6 +40,7 @@ import { ControlTiempoSala } from "./TiempoDeSala";
 import { duracionDe } from "@/lib/dominio/quirofano/mesa/cola";
 import type { LecturaCirugias } from "@/lib/dominio/quirofano/mesa/cirugias";
 import { noSabemosSi } from "@/lib/dominio/quirofano/mesa/textos";
+import type { LecturaOficial } from "@/lib/dominio/quirofano/mesa/oficial";
 import { permisosMesa } from "@/lib/dominio/quirofano/mesa/permisos";
 import { crearClaves } from "./claves";
 import { CapturaCodigo, faltaCodigoDe } from "./CapturaCodigo";
@@ -61,7 +62,7 @@ import { FichaCirugia } from "./FichaCirugia";
 import { HojaCola } from "./HojaCola";
 import { HojaPedirLugar } from "./HojaPedirLugar";
 import { BotonOficial } from "./impresos/BotonOficial";
-import { AvisoOficial } from "./oficial/AvisoOficial";
+import { FranjaLiberar } from "./oficial/FranjaLiberar";
 import { PanelBandeja, pendientesDeBandeja } from "./PanelBandeja";
 import { PanelJefe } from "./PanelJefe";
 import { TiraColas } from "./PanelColas";
@@ -107,6 +108,8 @@ export interface PropsMesa {
   bandeja?: BandejaMesa;
   /** Los avisos sin leer, leídos con la mesa (llegar después movería el calendario). */
   avisos?: AvisoMesa[];
+  /** La programación oficial que toca, solo a moderadores (la franja «Liberar la de mañana»). */
+  oficial?: LecturaOficial | null;
   /** «Todas las cirugías» de la semana leída: llegan detrás de la mesa. */
   cirugias?: Promise<LecturaCirugias | null> | null;
   /** La vista Mes: los días del mes y su primer día. */
@@ -178,6 +181,7 @@ export function Mesa(props: PropsMesa) {
           lectura={props.lectura}
           cola={props.cola}
           avisos={props.avisos}
+          oficial={props.oficial ?? null}
           cirugias={props.cirugias}
           zona={props.zona ?? null}
           inicio={props.dentroDeLaApp ? undefined : props.inicioBarra}
@@ -201,6 +205,7 @@ function MesaEscritorio({
   dia: diaInicial,
   bandeja = BANDEJA_VACIA,
   avisos,
+  oficial = null,
   cirugias,
   mes = null,
   mesInicio,
@@ -799,14 +804,7 @@ function MesaEscritorio({
             </>
           }
         />
-        {moderador ? (
-          <AvisoOficial
-            clave={lectura.generadoEn}
-            zona={zona}
-            inicial={avisos}
-            quieto={!!arrastrada}
-          />
-        ) : null}
+        <FranjaLiberar inicial={oficial} rutaMesa={ruta} quieto={!!arrastrada} />
         <AvisosMesa
           lectura={lectura}
           inicial={avisos}

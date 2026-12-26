@@ -376,3 +376,7 @@ hora de cierre ni liberación de tiempo no usado.
   versión 2: la cama actual sale en la siguiente impresión, igual que el anestesiólogo. (Pasar de
   externo a cama o al revés se trata igual.)
 - [Descartado] «Publicar día» en Mi servicio: liberar deja publicado el día de todos los servicios.
+- [Ángel, 25-dic] Liberar la programación con fácil acceso; de las tres opciones de la maqueta (franja
+  arriba, botón en la barra, o menú y campana) eligió «Franja arriba».
+- [Claude, aceptado con la maqueta] Dos toques; atrasada cuando ya empezó el día sin liberar; la franja
+  sustituye al aviso de las 14:00 y no tiene «×».
