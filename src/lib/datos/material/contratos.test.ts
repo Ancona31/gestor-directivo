@@ -151,7 +151,7 @@ describe("si otra persona ya lo cambió", () => {
   });
 });
 
-describe("activar, quitar y reponer mandan lo visto y su clave (1364)", () => {
+describe("activar, quitar y reponer mandan lo visto y su clave (1382)", () => {
   const activo = { visto: congelar({ activo: true }), clave: CLAVE };
   const puesta = { visto: congelar({ en_contrato: true }), clave: CLAVE };
   const quitada = { visto: congelar({ en_contrato: false }), clave: CLAVE };

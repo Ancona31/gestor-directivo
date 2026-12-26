@@ -1266,7 +1266,7 @@ begin
     ('app.datos_tocados(jsonb, jsonb)', '{}'),
     ('app.material_revisar_repetido(text, uuid, jsonb, jsonb, jsonb, jsonb)', '{}'),
     ('app.contrato_apartado(public.personal, uuid, integer, boolean)', '{}'),
-    -- 1364 · Material: sistemas, juegos y claves; lo de escribir queda interno.
+    -- 1382 · Material: sistemas, juegos y claves; lo de escribir queda interno.
     ('app.guardar_sistema_material(uuid, text, text, text, jsonb, text[], integer)', '{}'),
     ('app.guardar_juego_material(uuid, text, text[], integer)', '{}'),
     ('app.guardar_clave_material(text, text, text[], boolean, integer)', '{}'),

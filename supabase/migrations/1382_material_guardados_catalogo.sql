@@ -1,4 +1,4 @@
--- 1364 · Material: sistemas, juegos y claves usan la regla de los guardados (docs/propuestas/fase-1-guardados.md §3), y lo
+-- 1382 · Material: sistemas, juegos y claves usan la regla de los guardados (docs/propuestas/fase-1-guardados.md §3), y lo
 -- demás de proveedores y contratos deja de chocar por la versión de la fila.
 --
 -- Qué se perdía o se rechazaba de más:
@@ -536,7 +536,7 @@ declare
   a constant text := 'version integer, equivalentes jsonb)';
 begin
   if position(a in t) = 0 then
-    raise exception '1364: app.clave_material no es la que se esperaba';
+    raise exception '1382: app.clave_material no es la que se esperaba';
   end if;
   t := replace(t, a, 'version integer, equivalentes jsonb, distintas text[])');
   t := replace(t, E'\n      from public.claves_material_nacional n\n', E',\n'
@@ -546,7 +546,7 @@ begin
     || E'                    and n.clave in (d.clave_a, d.clave_b) order by 1)\n'
     || E'      from public.claves_material_nacional n\n');
   if position('''distinta''' in t) = 0 then
-    raise exception '1364: app.clave_material no es la que se esperaba';
+    raise exception '1382: app.clave_material no es la que se esperaba';
   end if;
   drop function app.clave_material(text);
   execute t;
@@ -572,7 +572,7 @@ begin
     t := pg_get_functiondef(f);
     v := (regexp_match(t, 'if p_version is null or ([a-z])\.version <> p_version then'))[1];
     if v is null or position('p_version integer)' in t) = 0 or position(E'\nbegin\n' in t) = 0 then
-      raise exception '1364: % no es la que se esperaba', f;
+      raise exception '1382: % no es la que se esperaba', f;
     end if;
     t := replace(t, 'p_version integer)', 'p_version integer, p_visto jsonb DEFAULT NULL::jsonb, p_clave uuid DEFAULT NULL::uuid)');
     t := regexp_replace(t, E'\nbegin\n', E'\n  r jsonb;\nbegin\n');
@@ -736,7 +736,7 @@ declare
   t text := pg_get_functiondef('app.fn_agregar_grupos_contrato(uuid, jsonb, integer)'::regprocedure);
 begin
   if position('app.contrato_para_cambiar(j, p_contrato, p_version)' in t) = 0 then
-    raise exception '1364: app.fn_agregar_grupos_contrato no es la que se esperaba';
+    raise exception '1382: app.fn_agregar_grupos_contrato no es la que se esperaba';
   end if;
   execute replace(t, 'app.contrato_para_cambiar(j, p_contrato, p_version)',
                   'app.contrato_apartado(j, p_contrato, p_version, app.guardados_protegidos(''material''))');
