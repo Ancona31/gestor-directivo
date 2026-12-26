@@ -112,17 +112,34 @@ export type Database = {
 "antecedente_en_bitacora":
 { Args: { "p_lado": Json,"p_pregunta": string }; Returns: (string)[]
                            },
+"antecedente_en_palabras":
+{ Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_pregunta": string }; Returns: string
+                           },
 "antecedente_escribir":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_contestada"?: boolean,"p_lista": (string)[],"p_pregunta": string }; Returns: string
                            },
-"antecedente_nota_al_dia":
-{ Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_nota": string,"p_pregunta": string }; Returns: undefined
+"antecedente_nacido_tocado":
+{ Args: { "p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: boolean
                            },
+"antecedente_notas_sin_respuesta":
+{ Args: { "p_servicio": string }; Returns: number
+                           },
+"antecedente_paciente":
+{ Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: Database["public"]['Tables']["pacientes"]['Row']
+                          SetofOptions: {
+        from: "estancias"
+        to: "pacientes"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "antecedente_preguntar":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_pregunta": string }; Returns: string
                            },
 "antecedente_respuesta":
 { Args: { "p_respuesta": (string)[] }; Returns: (string)[]
+                           },
+"antecedente_servicio":
+{ Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_pregunta": string }; Returns: string
                            },
 "antecedente_sin_contestar":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_pregunta": string }; Returns: string
@@ -4138,6 +4155,9 @@ export type Database = {
                            },
 "nota_de_estudio":
 { Args: { "p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: string
+                           },
+"nota_vigente":
+{ Args: { "p_decision": string,"p_estancia": string,"p_nota": string,"p_tipo": string }; Returns: string
                            },
 "novedades_del_pase":
 { Args: Record<PropertyKey, never>; Returns: Json

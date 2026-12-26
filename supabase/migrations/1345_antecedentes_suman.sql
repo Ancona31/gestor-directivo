@@ -1,17 +1,19 @@
--- 1339 · Piso: alergias, enfermedades crónicas y anticoagulante no se pisan entre dos personas (pedido 2026-12-26-18).
+-- 1345 · Piso: alergias, enfermedades crónicas y anticoagulante no se pisan entre dos personas (pedido 2026-12-26-18).
 -- Origen: docs/propuestas/fase-1-guardados.md § Alergias; Ángel, 25 y 26-dic.
 --
 --  · app.fn_contestar_antecedente recibe lo VISTO, lo CONFIRMADO y una clave (1308 y 1309). Agregar suma a lo que haya y
---    quitar se lleva solo lo quitado. Con el interruptor «piso» encendido, quitar o decir «ninguna» cuando ya hay algo
---    pide confirmar la lista que hay ahora, y el anticoagulante (un solo dato) no pisa lo que otra persona contestó.
---    Apagado, no se confirma: «ninguna» y el anticoagulante guardan como antes. Sin lo visto (versión vieja) todo guarda
---    como antes.
+--    quitar se lleva solo lo quitado. Nada quita lo que otra persona anotó y quien toca no vio, también con el interruptor
+--    «piso» apagado y sin lo visto (versión vieja): se rechaza con lo que hay ahora, para enseñarlo y preguntar. Encendido,
+--    además se confirma quitar lo que sí se veía y el anticoagulante no pisa un «no» que no se vio.
 --  · Una lista vacía no basta para saber qué se quiso decir: «Ninguna» llega dicha (p_ninguna). Quitar la última alergia
 --    o crónica regresa la pregunta a «Sin preguntar» y abre otra vez su pendiente.
 --  · app.fn_deshacer_antecedente (nueva): regresa lo que ESE guardado reemplazó en la base (lo dice la bitácora, no la
 --    pantalla), en su mismo lugar de la lista, y conserva lo demás que otra persona anotó en medio. Solo si lo que puso o
 --    quitó sigue siendo suyo: si alguien lo tocó después, no escribe y lo dice. Protege siempre, también con el
---    interruptor apagado: antes no existía.
+--    interruptor apagado: antes no existía. Lo que nació con una crónica se queda si alguien ya lo tocó.
+--  · La nota de cierre de estas preguntas ya no copia la respuesta: cambiaba después y la nota seguía diciendo la de
+--    entonces. Dice «Respuesta anotada», y las listas de lo hecho (app.nota_vigente) dicen lo que hay al leerlas. Las notas
+--    ya guardadas se corrigen; quién contestó y cuándo no cambia, y lo que decían queda en la bitácora.
 --  · app.antecedentes_sin_contestar (nueva): crónicas o anticoagulante que nadie ha contestado: su pregunta sigue abierta,
 --    se cerró con «No aplica» o se anuló. La pantalla no dice «Ninguna» ni «No toma», y se puede contestar.
 --  · app.datos_para_ingreso: los antecedentes del internamiento anterior que nadie contestó salen null, no «ninguna».
@@ -25,9 +27,23 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
   select u.id
     from (select x.id, x.estado, x.cierre_decision from public.pendientes x
            where x.estancia_id = e.id and x.servicio_id = e.servicio_id and x.tipo::text = 'preguntar_' || p_pregunta
-           order by x.creado_en desc, exists (select from public.pendientes y where y.anterior_id = x.id), x.id
+           order by x.creado_en desc,
+                    exists (select from public.pendientes y where y.anterior_id = x.id and y.servicio_id = x.servicio_id),
+                    x.id
            limit 1) u
    where u.estado <> 'abierto' and (u.estado = 'cancelado' or u.cierre_decision <> 'hecho')
+$$;
+
+-- El paciente de esa estancia. Es de todo el hospital: se busca dentro de su unidad.
+create function app.antecedente_paciente(e public.estancias) returns public.pacientes
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select p from public.pacientes p where p.id = e.paciente_id and p.unidad_id = e.unidad_id
+$$;
+
+-- El servicio con que la bitácora guarda el cambio: el del renglón que cambió (en alergias, el de su paciente).
+create function app.antecedente_servicio(e public.estancias, p_pregunta text) returns uuid
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select case when p_pregunta = 'alergias' then (app.antecedente_paciente(e)).servicio_id else e.servicio_id end
 $$;
 
 -- Lo anotado: null si falta contestar, [] si contestó que no, o la lista. El anticoagulante, con uno solo.
@@ -36,7 +52,7 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
   select case
     when p_pregunta = 'alergias' then
       (select case when cardinality(p.alergias) > 0 or p.sin_alergias_conocidas then to_jsonb(p.alergias) end
-         from public.pacientes p where p.id = e.paciente_id and p.unidad_id = e.unidad_id)
+         from app.antecedente_paciente(e) p)
     when p_pregunta = 'cronicas' and cardinality(e.comorbilidades) > 0 then to_jsonb(e.comorbilidades)
     when p_pregunta = 'anticoagulante' and e.anticoagulante
       then jsonb_build_array(coalesce(e.anticoagulante_detalle, 'Sin especificar'))
@@ -94,6 +110,36 @@ begin
   return e;
 end $$;
 
+-- Cómo se dice lo que hay ahora.
+create function app.antecedente_en_palabras(e public.estancias, p_pregunta text) returns text
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select case
+    when a.lista is null then 'sin preguntar'
+    when a.lista = '[]' then case p_pregunta when 'alergias' then 'sin alergias conocidas'
+                                             when 'cronicas' then 'sin enfermedades crónicas'
+                                             else 'no toma anticoagulante' end
+    else case p_pregunta when 'alergias' then 'alergia a ' when 'cronicas' then 'con ' else 'toma ' end
+         || (select string_agg(case when p_pregunta = 'anticoagulante' and u.x = 'Sin especificar' then 'anticoagulante, sin especificar cuál'
+                                    when p_pregunta <> 'cronicas' then u.x
+                                    else case u.x when 'hipertension' then 'hipertensión' when 'cardiopatia' then 'enfermedad cardiaca'
+                                                  when 'tiroides' then 'enfermedad de tiroides'
+                                                  when 'otra' then coalesce(e.comorbilidad_otra, 'otra enfermedad') else u.x end end,
+                               ', ' order by u.i)
+               from jsonb_array_elements_text(a.lista) with ordinality u(x, i)) end
+    from (select app.antecedente_anotado(e, p_pregunta) as lista) a
+$$;
+
+-- La nota de un pendiente cerrado, para las listas: si contestó un antecedente, lo que hay al leerla. Solo del servicio de
+-- la sesión; sin ella, no dice ninguna respuesta.
+create function app.nota_vigente(p_estancia uuid, p_tipo text, p_decision text, p_nota text) returns text
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select case
+    when p_tipo in ('preguntar_alergias', 'preguntar_cronicas', 'preguntar_anticoagulante') and p_decision = 'hecho'
+      then coalesce((select 'Ahora: ' || app.antecedente_en_palabras(e, substr(p_tipo, 11))
+                       from public.estancias e where e.id = p_estancia and e.servicio_id = app.servicio_id()), 'Respuesta anotada')
+    else p_nota end
+$$;
+
 create function app.antecedente_abierto(e public.estancias, p_pregunta text) returns uuid
 language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
   select x.id from public.pendientes x
@@ -113,12 +159,14 @@ begin
   select e.unidad_id, e.servicio_id, e.id, ('preguntar_' || p_pregunta)::public.tipo_pendiente, u.descripcion,
          case when u.id is null then 'regla' else 'cadena' end::public.origen_pendiente,
          case when u.id is null then 'preguntar_' || p_pregunta end, u.id,
-         coalesce(u.datos, '{}') - array['anulado', 'al_deshacer', 'deshace'], app.personal_actual()
+         coalesce(u.datos, '{}') - array['anulado', 'al_deshacer', 'deshace', 'reabre', 'deshecho'], app.personal_actual()
     from (select) uno
     left join lateral (select x.id, x.descripcion, x.datos from public.pendientes x
                         where x.estancia_id = e.id and x.servicio_id = e.servicio_id
                           and x.tipo::text = 'preguntar_' || p_pregunta
-                        order by x.creado_en desc, exists (select from public.pendientes y where y.anterior_id = x.id), x.id
+                        order by x.creado_en desc,
+                                 exists (select from public.pendientes y
+                                          where y.anterior_id = x.id and y.servicio_id = x.servicio_id), x.id
                         limit 1) u on true
   on conflict do nothing
   returning id into v_id;
@@ -143,7 +191,7 @@ drop function app.fn_contestar_antecedente(uuid, text, text[]);
 
 -- p_visto: {pregunta: null | [] | [...]}, como se veía al tocar. p_confirmado: la lista que se enseñó al confirmar.
 -- p_ninguna: se tocó «Ninguna». Una respuesta vacía sin ella es que se quitó lo último. La versión vieja no quitaba la
--- última: sin lo visto, vacía es «ninguna».
+-- última: sin lo visto, vacía es «ninguna», y nada de lo que hay cuenta como visto.
 create function app.fn_contestar_antecedente(
   p_estancia uuid, p_pregunta text, p_respuesta text[],
   p_visto jsonb default null, p_clave uuid default null, p_confirmado text[] default null,
@@ -159,6 +207,7 @@ declare
   v_ahora text[];
   v_visto text[];
   v_final text[];
+  v_quita text[];
   v_ya_estaba boolean;
   v_ninguna boolean := cardinality(v_resp) = 0
                        and (p_pregunta = 'anticoagulante' or coalesce(p_ninguna, p_visto is null));
@@ -169,7 +218,8 @@ declare
   v_nacio boolean := false;
   v_abrio uuid;
   v_cambio bigint;
-  c constant jsonb := '{"alergias": ["alergias", "sin_alergias_conocidas"], "cronicas": ["comorbilidades"]}';
+  c constant jsonb := '{"alergias": ["alergias", "sin_alergias_conocidas"], "cronicas": ["comorbilidades"],
+                        "anticoagulante": ["anticoagulante", "anticoagulante_detalle"]}';
   v_hasta bigint;
   -- Sin clave (versión vieja) también se recuerda: «Deshacer» de otra persona tiene que verlo.
   v_clave uuid := coalesce(p_clave, gen_random_uuid());
@@ -207,27 +257,27 @@ begin
     then array(select jsonb_array_elements_text(case when jsonb_typeof(p_visto -> p_pregunta) = 'array'
                                                      then p_visto -> p_pregunta else '[]' end)) end;
   if p_pregunta = 'anticoagulante' then
+    if cardinality(v_ahora) > 0 and v_resp <> v_ahora and v_visto is distinct from v_ahora
+       and p_confirmado is distinct from v_ahora then
+      perform app.guardado_choque('dato_cambio', 'public.estancias', e.id, array[p_pregunta],
+                                  jsonb_build_object(p_pregunta, v_antes), c);
+    end if;
     perform app.revisar_guardado('piso', 'public.estancias', e.id, p_visto,
       jsonb_build_object(p_pregunta, v_antes), jsonb_build_object(p_pregunta, v_resp),
-      '{"anticoagulante": ["anticoagulante", "anticoagulante_detalle"]}');
+      c);
     v_final := v_resp;
     v_ya_estaba := coalesce(v_antes = to_jsonb(v_resp), false);
   else
-    if v_ninguna or v_visto is null then
-      v_final := app.lista_por_confirmar('piso',
+    -- Suma lo agregado y se lleva solo lo quitado: lo de otra persona se queda. «Ninguna» y la versión vieja traen la
+    -- lista entera.
+    v_final := case when v_ninguna or v_visto is null then v_resp else app.mezclar_lista(v_visto, v_ahora, v_resp) end;
+    v_quita := array(select x from unnest(v_ahora) x where not x = any (v_final));
+    if (app.guardados_protegidos('piso') and cardinality(v_quita) > 0 or not v_quita <@ coalesce(v_visto, '{}'))
+       and (p_confirmado is null or not (p_confirmado <@ v_ahora and v_ahora <@ p_confirmado)) then
+      perform app.guardado_choque('confirmar_quitar',
         case p_pregunta when 'alergias' then 'public.pacientes' else 'public.estancias' end,
         case p_pregunta when 'alergias' then e.paciente_id else e.id end,
-        p_pregunta, v_visto, v_ahora, v_resp, p_confirmado, c);
-    else
-      -- Suma lo agregado y se lleva solo lo quitado, también con el interruptor apagado: lo de otra persona se queda.
-      v_final := app.mezclar_lista(v_visto, v_ahora, v_resp);
-      if not v_ahora <@ v_final and app.guardados_protegidos('piso')
-         and (p_confirmado is null or not (p_confirmado <@ v_ahora and v_ahora <@ p_confirmado)) then
-        perform app.guardado_choque('confirmar_quitar',
-          case p_pregunta when 'alergias' then 'public.pacientes' else 'public.estancias' end,
-          case p_pregunta when 'alergias' then e.paciente_id else e.id end,
-          array[p_pregunta], jsonb_build_object(p_pregunta, v_ahora), c);
-      end if;
+        array[p_pregunta], jsonb_build_object(p_pregunta, v_ahora), c);
     end if;
     -- Cada cosa se queda en su lugar; lo nuevo va al final.
     v_final := array(select u.x from unnest(v_final) with ordinality u(x, i)
@@ -238,6 +288,8 @@ begin
   -- Sin nada y sin «ninguna»: sin preguntar, salvo que alguien ya hubiera dicho que ninguna.
   v_contestada := v_ninguna or cardinality(v_final) > 0 or coalesce(v_antes = '[]', false);
   v_nota := app.antecedente_escribir(e, p_pregunta, v_final, v_contestada);
+  -- Las alergias son del paciente y su renglón no avisa solo: que las demás pantallas las lean ya.
+  perform app.en_vivo_enviar(v_servicio, e.id);
   if v_antes is distinct from (case when v_contestada then to_jsonb(v_final) end) then
     v_cambio := app.antecedente_ultimo_cambio(e, p_pregunta, v_hasta);
   end if;
@@ -261,12 +313,9 @@ begin
   if v_pendiente is not null then
     -- 0970: la respuesta ya quedó guardada; este cierre sí vale (solo ese pendiente).
     perform set_config('argus.cierre_haciendo', v_pendiente::text || '@' || statement_timestamp()::text, true);
-    perform app.fn_decidir_pendiente(v_pendiente, 'hecho', v_nota);
+    perform app.fn_decidir_pendiente(v_pendiente, 'hecho', 'Respuesta anotada');
     perform set_config('argus.cierre_haciendo', '', true);
   else
-    if v_contestada then
-      perform app.antecedente_nota_al_dia(e, p_pregunta, v_nota);
-    end if;
     perform app.recalcular_estado(e.id);
   end if;
   if p_pregunta = 'alergias' and 'Otra' = any (v_final) and not 'Otra' = any (v_ahora)
@@ -288,20 +337,7 @@ begin
     'abierta', app.antecedente_abierto(e, p_pregunta) is not null, 'leido_en', clock_timestamp());
 end $$;
 comment on function app.fn_contestar_antecedente(uuid, text, text[], jsonb, uuid, text[], boolean) is
-  'guardado: agregar y quitar se mezclan siempre con lo que haya; confirmar lo que se quita y el anticoagulante pasan por la regla del interruptor';
-
--- La nota del cierre dice la lista completa cuando la misma persona sigue agregando.
-create function app.antecedente_nota_al_dia(e public.estancias, p_pregunta text, p_nota text) returns void
-language sql security definer set search_path = pg_catalog, public, pg_temp as $$
-  update public.pendientes x set cierre_nota = left(p_nota, 300)
-   where x.servicio_id = e.servicio_id and x.cerrado_por = app.personal_actual()
-     and x.cierre_decision = 'hecho' and x.cerrado_en > now() - interval '10 minutes'
-     and x.cierre_nota is distinct from left(p_nota, 300)
-     and x.id = (select y.id from public.pendientes y
-                  where y.estancia_id = e.id and y.servicio_id = e.servicio_id
-                    and y.tipo = ('preguntar_' || p_pregunta)::public.tipo_pendiente
-                  order by y.creado_en desc, y.id limit 1)
-$$;
+  'guardado: agregar y quitar se mezclan con lo que haya; lo que otra persona anotó y no se vio nunca se quita sin confirmarlo, con el interruptor encendido o apagado; confirmar lo que sí se veía depende del interruptor';
 
 create function app.antecedente_volver_a_pedir(p_estancia uuid) returns void
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
@@ -315,11 +351,11 @@ begin
   insert into public.pendientes (unidad_id, servicio_id, estancia_id, tipo, descripcion, origen, anterior_id, datos,
                                  creado_por)
   select distinct on (x.tipo) x.unidad_id, x.servicio_id, x.estancia_id, x.tipo, x.descripcion, 'cadena', x.id,
-         x.datos - 'al_deshacer', app.personal_actual()
+         x.datos - array['al_deshacer', 'deshace', 'reabre', 'deshecho'], app.personal_actual()
     from public.pendientes x
    where x.estancia_id = e.id and x.servicio_id = e.servicio_id and x.estado = 'cancelado' and x.datos ? 'al_deshacer'
      and x.tipo::text = any (app.protocolo_tipos_regla(e, false))
-     and not exists (select from public.pendientes y where y.anterior_id = x.id)
+     and not exists (select from public.pendientes y where y.anterior_id = x.id and y.servicio_id = x.servicio_id)
    order by x.tipo, x.creado_en desc
   on conflict do nothing;
 end $$;
@@ -332,7 +368,8 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
   select k.id from auditoria.cambios k
    where k.tabla = case p_pregunta when 'alergias' then 'public.pacientes' else 'public.estancias' end
      and k.registro_id = case p_pregunta when 'alergias' then e.paciente_id else e.id end
-     and k.unidad_id = e.unidad_id and k.operacion = 'U' and k.id > coalesce(p_desde, 0)
+     and k.unidad_id = e.unidad_id and k.servicio_id = app.antecedente_servicio(e, p_pregunta)
+     and k.operacion = 'U' and k.id > coalesce(p_desde, 0)
      and k.campos && case p_pregunta when 'alergias' then array['alergias', 'sin_alergias_conocidas']
                                      when 'cronicas' then array['comorbilidades']
                                      else array['anticoagulante', 'anticoagulante_detalle'] end
@@ -383,7 +420,8 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
     select from auditoria.cambios k
      where k.tabla = case p_pregunta when 'alergias' then 'public.pacientes' else 'public.estancias' end
        and k.registro_id = case p_pregunta when 'alergias' then e.paciente_id else e.id end
-       and k.unidad_id = e.unidad_id and k.operacion = 'U' and k.id > p_desde
+       and k.unidad_id = e.unidad_id and k.servicio_id = app.antecedente_servicio(e, p_pregunta)
+       and k.operacion = 'U' and k.id > p_desde
        and k.campos && case p_pregunta when 'alergias' then array['alergias']
                                        when 'cronicas' then array['comorbilidades']
                                        else array['anticoagulante', 'anticoagulante_detalle'] end
@@ -392,6 +430,31 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
                         where (x = any (p_antes)) <> (x = any (p_quedo))
                           and (x = any (app.antecedente_en_bitacora(p_pregunta, k.antes)))
                               <> (x = any (app.antecedente_en_bitacora(p_pregunta, k.despues))))))
+$$;
+
+-- ¿Alguien ya hizo algo con lo que nació de una respuesta? Lo asignó, lo tomó, lo pidió, le puso foto, documento, nota o
+-- resultado, dijo que no se pudo, lo completó y lo reabrió, o cambió su renglón. Cuenta aunque después se haya retirado: ya
+-- no es solo de quien contestó.
+create function app.antecedente_nacido_tocado(p public.pendientes) returns boolean
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select p.version > 1 or p.datos ?| array['deshace', 'reabre', 'deshecho']
+      or exists (select from public.pendiente_solicitudes s where s.pendiente_id = p.id and s.servicio_id = p.servicio_id)
+      or exists (select from public.pendiente_asignaciones s where s.pendiente_id = p.id and s.servicio_id = p.servicio_id)
+      or exists (select from public.pendiente_prioridades s where s.pendiente_id = p.id and s.servicio_id = p.servicio_id)
+      or exists (select from public.pendiente_tomas s where s.pendiente_id = p.id and s.servicio_id = p.servicio_id)
+      or exists (select from public.pendiente_aplazamientos s where s.pendiente_id = p.id and s.servicio_id = p.servicio_id)
+      or exists (select from public.pendiente_actualizaciones s where s.pendiente_id = p.id and s.servicio_id = p.servicio_id)
+      or exists (select from public.pendiente_resultados s where s.pendiente_id = p.id and s.servicio_id = p.servicio_id)
+      or exists (select from public.pendiente_resultados_agregados s
+                  where s.pendiente_id = p.id and s.servicio_id = p.servicio_id)
+      or exists (select from public.adjuntos s where s.pendiente_id = p.id and s.servicio_id = p.servicio_id)
+      or exists (select from public.formatos_emitidos s where s.pendiente_id = p.id and s.servicio_id = p.servicio_id)
+      or exists (select from public.valoracion_pedidos s where s.madre_id = p.id and s.servicio_id = p.servicio_id)
+      or exists (select from public.valoracion_vueltas s
+                  where p.id in (s.madre_id, s.nodo_id) and s.servicio_id = p.servicio_id)
+      or exists (select from public.valoraciones s
+                  where s.estancia_id = p.estancia_id and s.servicio_id = p.servicio_id and s.tipo::text = p.tipo::text
+                    and s.creado_en >= p.creado_en)
 $$;
 
 -- p_deshace: la clave del guardado que se deshace.
@@ -415,7 +478,6 @@ declare
   v_lo_mismo boolean;
   v_contestada boolean;
   v_igual boolean;
-  v_nota text;
   v_abierto uuid;
   c constant jsonb := '{"alergias": ["alergias", "sin_alergias_conocidas"], "cronicas": ["comorbilidades"],
                         "anticoagulante": ["anticoagulante", "anticoagulante_detalle"]}';
@@ -457,6 +519,7 @@ begin
     into v_antes, v_quedo
     from auditoria.cambios k
    where k.id = (g.resultado ->> 'cambio_id')::bigint and k.unidad_id = e.unidad_id
+     and k.servicio_id = app.antecedente_servicio(e, p_pregunta)
      and k.registro_id = case p_pregunta when 'alergias' then e.paciente_id else e.id end;
   v_antes := coalesce(v_antes, v_ahora);
   v_quedo := coalesce(v_quedo, v_ahora);
@@ -483,18 +546,20 @@ begin
       array[p_pregunta], jsonb_build_object(p_pregunta, v_hay), c);
   end if;
 
-  v_nota := app.antecedente_escribir(e, p_pregunta, v_final, v_contestada);
+  perform app.antecedente_escribir(e, p_pregunta, v_final, v_contestada);
+  perform app.en_vivo_enviar(v_servicio, e.id);
   if p_pregunta = 'cronicas' and 'otra' = any (v_final) and not 'otra' = any (v_ahora) then
     -- El detalle escrito de «otra» se fue al quitarla: vuelve con ella.
     update public.estancias x set comorbilidad_otra = b.antes ->> 'comorbilidad_otra'
       from (select k.antes from auditoria.cambios k
              where k.tabla = 'public.estancias' and k.registro_id = e.id and k.unidad_id = e.unidad_id
+               and k.servicio_id = v_servicio
                and 'comorbilidad_otra' = any (k.campos) and k.ocurrido_en >= g.creado_en
              order by k.ocurrido_en desc, k.id desc limit 1) b
      where x.id = e.id and x.servicio_id = v_servicio;
   end if;
   -- Lo que nació con ese guardado (mismo instante) y nadie ha tocado: valoraciones, TSH y «especificar la otra».
-  select * into e from public.estancias x where x.id = e.id;
+  select * into e from public.estancias x where x.id = e.id and x.servicio_id = v_servicio;
   update public.pendientes x
      set estado = 'cancelado', cerrado_en = now(), cerrado_por = v_yo, cierre_decision = 'no_aplica',
          cierre_nota = 'Se deshizo el antecedente', datos = x.datos || '{"al_deshacer": true}'
@@ -505,10 +570,7 @@ begin
            when 'alergias' then x.tipo = 'otro' and x.descripcion = 'Especificar la alergia «otra»'
                                 and not 'Otra' = any (v_final)
            else false end
-     and not exists (select from public.pendiente_solicitudes s where s.pendiente_id = x.id and s.servicio_id = v_servicio)
-     and not exists (select from public.pendiente_asignaciones s where s.pendiente_id = x.id and s.servicio_id = v_servicio)
-     and not exists (select from public.pendiente_prioridades s where s.pendiente_id = x.id and s.servicio_id = v_servicio)
-     and not exists (select from public.valoracion_pedidos s where s.madre_id = x.id and s.servicio_id = v_servicio);
+     and not app.antecedente_nacido_tocado(x);
   v_igual := v_final <@ v_antes and v_antes <@ v_final and not v_alguien;
   if (g.resultado ->> 'abrio' is not null and v_contestada) or ((g.resultado ->> 'nacio')::boolean and v_igual) then
     -- La pregunta que volvió a abrir al quitar lo último ya tiene su respuesta de regreso; o estaba en «No aplica» y
@@ -525,8 +587,6 @@ begin
     if not (g.resultado ->> 'sin_contestar')::boolean then
       perform app.antecedente_preguntar(e, p_pregunta);
     end if;
-  else
-    perform app.antecedente_nota_al_dia(e, p_pregunta, v_nota);
   end if;
   perform app.recalcular_estado(e.id);
   v_abierto := app.antecedente_abierto(e, p_pregunta);
@@ -577,17 +637,68 @@ begin
   execute v_nueva;
 end $$;
 
+-- Las listas de lo hecho dicen lo que hay ahora, no la nota: ficha, historial, pase, pendientes de hoy y sus impresos.
+do $$
+declare
+  x record;
+  v_def text;
+begin
+  for x in select * from (values
+    ('app.pendiente_historial_json(public.pendientes)', '''cierre_nota'', p.cierre_nota,',
+     '''cierre_nota'', app.nota_vigente(p.estancia_id, p.tipo::text, p.cierre_decision::text, p.cierre_nota),'),
+    ('app.resultado_de_pendiente(public.pendientes)', 'nullif(trim(p.cierre_nota), '''')',
+     'nullif(trim(app.nota_vigente(p.estancia_id, p.tipo::text, p.cierre_decision::text, p.cierre_nota)), '''')'),
+    ('app.pendientes_de_hoy_en(timestamptz)', '''nota'', l.cierre_nota,',
+     '''nota'', app.nota_vigente(l.estancia_id, l.tipo::text, l.cierre_decision::text, l.cierre_nota),'),
+    ('app.pendientes_del_servicio_en(timestamptz)', '''nota'', l.cierre_nota,',
+     '''nota'', app.nota_vigente(l.estancia_id, l.tipo::text, l.cierre_decision::text, l.cierre_nota),')
+  ) v (funcion, dice, dira) loop
+    v_def := pg_get_functiondef(x.funcion::regprocedure);
+    if length(v_def) - length(replace(v_def, x.dice, '')) <> length(x.dice) then
+      raise exception '% cambió: revisa a mano de dónde sale su nota', x.funcion;
+    end if;
+    execute replace(v_def, x.dice, x.dira);
+  end loop;
+end $$;
+
+-- Las notas ya guardadas con la respuesta de entonces, servicio por servicio. No toca quién contestó ni cuándo, la nota
+-- anterior queda en la bitácora y una segunda vez no cambia nada.
+create function app.antecedente_notas_sin_respuesta(p_servicio uuid) returns integer
+language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  v_cuantas integer;
+begin
+  update public.pendientes x set cierre_nota = 'Respuesta anotada'
+   where x.servicio_id = p_servicio and x.estado = 'resuelto' and x.cierre_decision = 'hecho'
+     and x.tipo in ('preguntar_alergias', 'preguntar_cronicas', 'preguntar_anticoagulante')
+     and x.cierre_nota <> 'Respuesta anotada';
+  get diagnostics v_cuantas = row_count;
+  return v_cuantas;
+end $$;
+do $$
+declare
+  s uuid;
+begin
+  for s in select id from public.servicios order by id loop
+    perform app.antecedente_notas_sin_respuesta(s);
+  end loop;
+end $$;
+
 revoke all on function app.antecedente_sin_contestar(public.estancias, text), app.antecedentes_sin_contestar(),
   app.antecedente_abierto(public.estancias, text), app.antecedente_preguntar(public.estancias, text),
   app.antecedente_tocado(public.estancias, text, bigint, text[], text[]),
   app.antecedente_anotado(public.estancias, text),
   app.antecedente_escribir(public.estancias, text, text[], boolean), app.antecedente_tomar(uuid, text),
-  app.antecedente_respuesta(text[]), app.antecedente_nota_al_dia(public.estancias, text, text),
+  app.antecedente_respuesta(text[]), app.antecedente_paciente(public.estancias),
+  app.antecedente_servicio(public.estancias, text), app.antecedente_en_palabras(public.estancias, text),
+  app.nota_vigente(uuid, text, text, text), app.antecedente_nacido_tocado(public.pendientes),
+  app.antecedente_notas_sin_respuesta(uuid),
   app.antecedente_volver_a_pedir(uuid), app.antecedente_ultimo_cambio(public.estancias, text, bigint),
   app.antecedente_en_bitacora(text, jsonb), app.lista_regresar(text[], text[], text[]),
   app.fn_contestar_antecedente(uuid, text, text[], jsonb, uuid, text[], boolean),
   app.fn_deshacer_antecedente(uuid, text, uuid, uuid)
   from public, anon, authenticated, service_role;
 grant execute on function app.fn_contestar_antecedente(uuid, text, text[], jsonb, uuid, text[], boolean),
-  app.fn_deshacer_antecedente(uuid, text, uuid, uuid), app.antecedentes_sin_contestar()
+  app.fn_deshacer_antecedente(uuid, text, uuid, uuid), app.antecedentes_sin_contestar(),
+  app.nota_vigente(uuid, text, text, text)
   to authenticated;

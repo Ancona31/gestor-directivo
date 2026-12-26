@@ -91,9 +91,15 @@ export function RenglonAntecedente({
             </span>
             {detalle ? <div className="text-pie text-texto-secundario">{detalle}</div> : null}
           </div>
-          {extremo}
         </div>
-        <div className={clases("flex flex-wrap items-center gap-2", conInicio && "pl-11")}>
+        {/* Con sus botones propios o abierto, en su propia línea: junto al título lo encimaban a 390 px. */}
+        <div
+          className={clases(
+            "flex flex-wrap items-center gap-2",
+            extremo || a.abierta ? "basis-full" : null,
+            conInicio && "pl-11",
+          )}
+        >
           {a.abierta || !porContestar ? (
             <Boton
               variante="plano"
@@ -129,6 +135,7 @@ export function RenglonAntecedente({
               </Boton>
             </>
           )}
+          {extremo ? <span className="ml-auto shrink-0">{extremo}</span> : null}
         </div>
       </div>
       {a.abierta ? (

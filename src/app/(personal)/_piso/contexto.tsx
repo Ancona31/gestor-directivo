@@ -206,7 +206,7 @@ interface ValorPiso {
    * `resolver` la abre sola para los pendientes «Preguntar …».
    */
   contestar: (p: PreguntaAbierta) => void;
-  /** Alergias, crónicas y anticoagulante en su renglón: lo abierto, lo que se confirma y sus avisos (1339). */
+  /** Alergias, crónicas y anticoagulante en su renglón: lo abierto, lo que se confirma y sus avisos (1345). */
   antecedentes: AntecedentesDelPiso;
   /** Tareas de "Preparar para mañana" marcadas aquí antes de que el servidor responda. */
   tarea: (cirugiaId: string, tarea: TareaPreparacion, servidor: boolean) => boolean;

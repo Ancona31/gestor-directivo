@@ -133,9 +133,11 @@ const esLista = (x: unknown): x is string[] =>
 /**
  * Contestar alergias, crónicas o anticoagulante desde la ficha o las listas: guarda la respuesta donde la guarda el
  * ingreso y cierra su pregunta (0310). Va con lo que se veía: agregar suma y quitar se confirma. Vacía es «Ninguna» solo
- * con `ninguna`; sin ella se quitó lo último y la pregunta se abre otra vez (1339).
+ * con `ninguna`; sin ella se quitó lo último y la pregunta se abre otra vez (1345).
+ * El nombre es nuevo a propósito: la pantalla de la versión anterior (`contestarPreguntaAccion`) no manda lo que veía, y
+ * al no encontrar su acción dice «Hay una versión nueva de la app» y se recarga.
  */
-export async function contestarPreguntaAccion(
+export async function guardarAntecedenteAccion(
   estanciaId: string,
   pregunta: PreguntaAntecedente,
   respuesta: string[],
@@ -156,7 +158,7 @@ export async function contestarPreguntaAccion(
   return conCaptura((c) => contestarAntecedente(c, estanciaId, pregunta, respuesta, con));
 }
 
-/** «Deshacer» de lo que se acaba de anotar; conserva lo que otra persona anotó en medio (1339). */
+/** «Deshacer» de lo que se acaba de anotar; conserva lo que otra persona anotó en medio (1345). */
 export async function deshacerPreguntaAccion(
   estanciaId: string,
   pregunta: PreguntaAntecedente,

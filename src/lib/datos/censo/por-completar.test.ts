@@ -173,7 +173,7 @@ describe("guardar cada dato", () => {
       p_estancia: "e-1",
       p_pregunta: "cronicas",
       p_respuesta: [],
-      // Va con lo que se veía («Sin preguntar»): la base suma y no borra lo que otra persona anotó en medio (1339).
+      // Va con lo que se veía («Sin preguntar»): la base suma y no borra lo que otra persona anotó en medio (1345).
       p_visto: { cronicas: null },
       p_ninguna: true,
       // Y con clave: el «Deshacer» de otra persona ve que aquí también se contestó.

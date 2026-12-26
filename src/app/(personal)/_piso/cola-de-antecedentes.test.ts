@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { enviosSinRespuesta, olvidarSinRespuesta } from "@/lib/navegacion/acciones";
 import type { CambioAntecedente } from "@/lib/dominio/censo";
-import type { contestarPreguntaAccion, Resultado } from "./acciones";
+import type { guardarAntecedenteAccion, Resultado } from "./acciones";
 import {
   baseVale,
   crearColaDeAntecedentes,
@@ -11,13 +11,13 @@ import {
 } from "./cola-de-antecedentes";
 
 const acciones = vi.hoisted(() => ({
-  contestarPreguntaAccion: vi.fn(),
+  guardarAntecedenteAccion: vi.fn(),
   deshacerPreguntaAccion: vi.fn(),
 }));
 vi.mock("./acciones", () => acciones);
 
 /** Lo que contesta la base, por turno; null: se perdió la señal. */
-type Guardado = Awaited<ReturnType<typeof contestarPreguntaAccion>>;
+type Guardado = Awaited<ReturnType<typeof guardarAntecedenteAccion>>;
 const quedo = (lista: string[] | null, abierta = false): Guardado => ({
   ok: true,
   valor: { nota: null, quedo: lista, abierta, cambio: true, leidoEn: "2026-12-26T10:00:00Z" },
@@ -33,14 +33,14 @@ const agregar = (valor: string): CambioAntecedente => ({ tipo: "agregar", valor 
 
 function montar(respuestas: (Guardado | null | Promise<Guardado>)[]) {
   const contestar = vi.fn(
-    async (...x: Parameters<typeof contestarPreguntaAccion>): Promise<Guardado> => {
+    async (...x: Parameters<typeof guardarAntecedenteAccion>): Promise<Guardado> => {
       void x;
       const r = await respuestas.shift();
       if (!r) throw new TypeError("Failed to fetch");
       return r;
     },
   );
-  acciones.contestarPreguntaAccion.mockImplementation(contestar);
+  acciones.guardarAntecedenteAccion.mockImplementation(contestar);
   const hay: boolean[] = [];
   const cola = crearColaDeAntecedentes({
     alHaberPendientes: (x) => void hay.push(x),

@@ -19,12 +19,12 @@ import {
   guardarAccion,
   identidad,
 } from "@/lib/navegacion/acciones";
-import { contestarPreguntaAccion, deshacerPreguntaAccion, type Resultado } from "./acciones";
+import { guardarAntecedenteAccion, deshacerPreguntaAccion, type Resultado } from "./acciones";
 
 /**
  * Lo tocado en alergias, crónicas y anticoagulante, fuera de la pantalla donde se tocó (como cola-de-subidas.ts): si no
  * se pudo guardar, sigue a la vista y se puede reintentar aunque se cambie de paciente o de módulo, siempre en SU paciente
- * y con la misma clave. La regla que manda es la de la base (1339).
+ * y con la misma clave. La regla que manda es la de la base (1345).
  *
  *  · Nada tocado se pierde callado. Los toques de cada pregunta van en una cola, de uno en uno y en orden. Si uno no se
  *    guarda, la cola se detiene entera y se dice qué falta: en su renglón o, si no está a la vista, en un aviso de toda
@@ -55,7 +55,7 @@ export interface DeQuien {
 interface Envio {
   clave: string;
   nombre: string;
-  args: () => Parameters<typeof contestarPreguntaAccion>;
+  args: () => Parameters<typeof guardarAntecedenteAccion>;
 }
 
 export interface EnCola {
@@ -329,7 +329,7 @@ export function crearColaDeAntecedentes(entorno: Entorno) {
         {
           nombre: envio.nombre,
           detras: () => nombrar(pregunta, sinEste()) || null,
-          accion: contestarPreguntaAccion,
+          accion: guardarAntecedenteAccion,
           args: envio.args,
           repetible: true,
         },

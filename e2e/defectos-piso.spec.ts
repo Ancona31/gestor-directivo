@@ -147,7 +147,7 @@ test.describe("D1: las preguntas del ingreso se contestan", () => {
     expect(
       psql(`select cierre_nota from public.pendientes
              where estancia_id = '${e}' and tipo = 'preguntar_alergias'`),
-    ).toBe("Sin alergias conocidas");
+    ).toBe("Respuesta anotada");
     await captura(page, "390-D1-ficha-contestada");
 
     // Anticoagulante: «Sí» y el que toma.

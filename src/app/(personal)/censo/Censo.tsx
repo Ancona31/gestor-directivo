@@ -47,6 +47,7 @@ import {
   SIEMPRE_PRENDIDAS,
   sonApagadasDeFabrica,
   type EstadoVisible,
+  conPendientesAbiertos,
 } from "@/lib/dominio/censo";
 import {
   COLUMNA_TAREA,
@@ -665,16 +666,7 @@ function Contenido({
 
   // El conteo de pendientes descuenta los resueltos con un toque que aún no llegan del servidor.
   const pacientes = useMemo(
-    () =>
-      censo.pacientes.map((p) => {
-        const abiertos = p.pendientes.filter((x) => !piso.oculto(x.id));
-        if (abiertos.length === p.pendientes.length) return p;
-        return {
-          ...p,
-          pendientes: abiertos,
-          pendientesTexto: p.pendientesTexto.filter((_, i) => !piso.oculto(p.pendientes[i].id)),
-        };
-      }),
+    () => censo.pacientes.map((p) => conPendientesAbiertos(p, piso.oculto)),
     [censo.pacientes, piso],
   );
 
