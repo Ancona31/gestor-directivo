@@ -120,20 +120,3 @@ export function pasoRecuperar(
     completo: p.turnoCompleto,
   };
 }
-
-/**
- * Completa el id que un paso de «Deshacer» no conocía antes de ejecutarse (el préstamo o la
- * programación que la base acaba de crear) con lo que respondió la base.
- */
-export function completarPaso(paso: PasoDeshacer, resultado: object): PasoDeshacer {
-  const r = resultado as { prestamoId?: unknown; programacionId?: unknown };
-  if (paso.tipo === "prestar" && !paso.prestamoId && typeof r.prestamoId === "string")
-    return { ...paso, prestamoId: r.prestamoId };
-  if (
-    (paso.tipo === "programar" || paso.tipo === "desprogramar") &&
-    !paso.programacionId &&
-    typeof r.programacionId === "string"
-  )
-    return { ...paso, programacionId: r.programacionId };
-  return paso;
-}

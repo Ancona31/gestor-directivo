@@ -85,7 +85,12 @@ export function FichaMs({ cirugia: c, alCerrar }: { cirugia: CirugiaMs; alCerrar
         duracionMin: v,
       })
       .then((r) => {
-        if (!r.ok) setDuracion(c.duracionMin);
+        if (r.ok) return;
+        const { choque, dejo } = r as { dejo?: boolean } & typeof r;
+        // Con la X de la tarjeta sigue lo que se puso; al dejar el de ahora, ese.
+        if (choque && !dejo) return;
+        const ahora = choque && choque.tipo !== "egresado" ? choque.datos[0]?.ahora : null;
+        setDuracion(typeof ahora === "number" ? ahora : c.duracionMin);
       });
   };
   const avisos: string[] = [];
