@@ -8,18 +8,18 @@ Solo escribe el PM. Lo terminado se queda hasta cerrar la fase; luego se borra d
 
 | Sesión | Qué cuida | Situación | Siguiente paso | Id |
 |---|---|---|---|---|
-| Base | Separación entre hospitales, avisos en vivo, protección de guardados, cuenta del dueño | Trabajando | Revisar el PR 262; reportar los PR 258 a 261 | `session_01SFKuRUemeSW1rkjuQ37WxE` |
-| Piso | Pacientes, pendientes, guardias, pase de visita, infecciones y egresados | Trabajando | Alergias con antecedentes; luego completar con la A y «Cirugías hoy» | `session_01SFKuRTpUWrqjzvWLP2onoG` (archivadas: `session_01SFKuRXH9DBpd3CVnVuTb31` y `session_01SFKuRXmfDNeWQUJhvYcqnJ`) |
-| Quirófano | Programación, mesa, colegiada, moderador | Trabajando | PR 244 y comprobar el 263; fase 1 (PR 257, 1 de 5); luego el 247 | `session_01SFKuRWs5cd9RVzFAgmdX45` (anterior, archivada: `session_01SFKuRV82jVAox9jgV5VHiQ`) |
-| Material | Pedidos, proveedores, contratos y hoja de consumo | Trabajando | PR 238 y fase 1 | `session_01SFKuRW25L3oviYkABm6fqp` (anterior, archivada: `session_01SFKuRUgfVKUJ9E6H4w4WyE`) |
-| Acceso | Entradas, códigos, permisos, configuración de personas | Trabajando | Mensajes de error y su PR de la fase 2 (40) | `session_01SFKuRTtaKXYrWyQCigdLBY` (anterior, archivada: `session_01SFKuRTot3azC5UUBE1FMtK`) |
+| Base | Separación entre hospitales, avisos en vivo, protección de guardados, cuenta del dueño | Trabajando | PR 291, 290, 288 y 250; luego 267, sin conexión (66) y 260 | `session_01SFKuRUemeSW1rkjuQ37WxE` |
+| Piso | Pacientes, pendientes, guardias, pase de visita, infecciones y egresados | Trabajando | PR 283 y 281; revisar el 282; luego 82, 75 y 72 | `session_01SFKuRTpUWrqjzvWLP2onoG` (archivadas: `session_01SFKuRXH9DBpd3CVnVuTb31` y `session_01SFKuRXmfDNeWQUJhvYcqnJ`) |
+| Quirófano | Programación, mesa, colegiada, moderador | Trabajando | Salida repetida y Ajustes; luego 73, Colegiada y el 247 | `session_01SFKuRWs5cd9RVzFAgmdX45` (anterior, archivada: `session_01SFKuRV82jVAox9jgV5VHiQ`) |
+| Material | Pedidos, proveedores, contratos y hoja de consumo | Trabajando | Comprobar el 283 y el 290; catálogo, pedido y luego 74 | `session_01SFKuRW25L3oviYkABm6fqp` (anterior, archivada: `session_01SFKuRUgfVKUJ9E6H4w4WyE`) |
+| Acceso | Entradas, códigos, permisos, configuración de personas | Trabajando | PR 289; comprobar el 281; luego su lista del 60 | `session_01SFKuRTtaKXYrWyQCigdLBY` (anterior, archivada: `session_01SFKuRTot3azC5UUBE1FMtK`) |
 | Administrativo | Calendario del servicio, vacaciones, conflictos y contacto con pacientes, incapacidades, reportes | Falta crear | Fase 11 | — |
 | Indicadores | Tablero con gráficas del manual metodológico | En espera | Fase 14 | `session_01SFKuRYBiZcGUvjX99YFA5v` |
 | Telegram | Telegram, correo y centro de avisos | En espera | Fase 15 | `session_01SFKuRTt6JRRoKQJhGKnaqz` |
 | Configuración inicial | Guía para arrancar un servicio | En espera hasta que la app esté completa | Fase 16 | `session_01SFKuRVpbGN38z97m3zVaho` |
 | Estética | Que web y apps sigan las mismas reglas de diseño | Falta crear | Reunir las reglas actuales | — |
 | Apps nativas | iPhone y Android con Expo | Falta crear, al terminar la app | Nada | — |
-| Rendimiento | Mide cada fase: velocidad al usarla y con 50, 100 y 300 personas | Trabajando | Comprobar 249, 238 y 244; luego acortar la cola (37) | `session_01SFKuRXx8FkDXqgZiQSLRDy` (anterior, abierta otra vez por pedido de Ángel el 25-dic, sin pedidos: `session_01SFKuRVoDQqTGgsLZfjVSi9`) |
+| Rendimiento | Mide cada fase: velocidad al usarla y con 50, 100 y 300 personas | Trabajando | Corrida completa de `develop`; revisar el 288 y luego el 267 | `session_01SFKuRXx8FkDXqgZiQSLRDy` (anterior, abierta otra vez por pedido de Ángel el 25-dic, sin pedidos: `session_01SFKuRVoDQqTGgsLZfjVSi9`) |
 | Revisor independiente | Busca fallas e intenta cruzar de hospital; uno nuevo por fase | Falta crear | Cierre de la fase 1 | — |
 | Producción y piloto | Ambiente real, respaldos, entrada de hospitales | Falta crear | Fase 17 | — |
 
