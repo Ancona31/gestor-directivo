@@ -379,6 +379,62 @@ export const loQueVe = (s: SolicitudDelProveedor): LoQueVio => ({
   nota: s.nota || null,
 });
 
+/** Lo que alguien marcó y no chocó: se vuelve a poner encima de lo que haya cuando se lea de nuevo. */
+export interface LoQueNoChoco {
+  /** renglón → lo tiene o no. */
+  renglones: Record<string, boolean>;
+  /** undefined: no la tocó, o chocó. */
+  nota?: string;
+  visto: LoQueVio;
+}
+
+const dicho = (si: boolean): EstadoClave => (si ? "confirmada" : "sin_existencia");
+
+/** «Dejar lo de ahora» suelta solo lo que chocó (un juego, si chocó una de sus claves). */
+export function loQueNoChoco(
+  s: SolicitudDelProveedor,
+  envio: { tengo: readonly string[]; nota: string },
+  visto: LoQueVio,
+  choque: Choque,
+): LoQueNoChoco {
+  const choco = new Set(choque.tipo === "egresado" ? [] : choque.datos.map((d) => d.dato));
+  const renglones = s.opciones
+    .flatMap((o) => o.renglones)
+    .flatMap((r): [string, boolean][] => {
+      const si = r.claves.every((k) => envio.tengo.includes(k.id));
+      const suyo =
+        !r.claves.some((k) => choco.has(k.id)) && r.claves.some((k) => visto[k.id] !== dicho(si));
+      return suyo ? [[r.id, si]] : [];
+    });
+  const nota = envio.nota.trim();
+  return {
+    renglones: Object.fromEntries(renglones),
+    nota: !choco.has("nota") && nota !== (visto.nota ?? "") ? nota : undefined,
+    visto,
+  };
+}
+
+/** Lo contestado hasta ahora con lo suyo encima; lo que otra persona cambió mientras tanto no se pisa. */
+export function marcasConLoSuyo(s: SolicitudDelProveedor, suyo: LoQueNoChoco): Marcas {
+  const base = marcasDe(s);
+  return {
+    nota: suyo.nota !== undefined && s.nota === (suyo.visto.nota ?? "") ? suyo.nota : base.nota,
+    opciones: Object.fromEntries(
+      s.opciones.map((o) => {
+        const vale = (r: RenglonDelProveedor) =>
+          r.id in suyo.renglones &&
+          r.claves.every((k) => [suyo.visto[k.id], dicho(suyo.renglones[r.id])].includes(k.estado));
+        const si = o.renglones
+          .filter((r) => (vale(r) ? suyo.renglones[r.id] : r.marcado))
+          .map((r) => r.id);
+        const no =
+          !si.length && o.renglones.length > 0 && o.renglones.every((r) => vale(r) || r.contestado);
+        return [o.id, { si, no }];
+      }),
+    ),
+  };
+}
+
 /** Lo mismo, ya guardada su respuesta. */
 export const loQueQueda = (envio: {
   tengo: readonly string[];
