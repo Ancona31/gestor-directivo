@@ -1262,7 +1262,7 @@ begin
     -- 1357 · Material: los guardados de contratos revisan dato por dato.
     ('app.fn_ligar_proveedor_material(uuid, uuid, jsonb, uuid)', '{authenticated}'),
     ('app.datos_tocados(jsonb, jsonb)', '{}'),
-    ('app.revisar_repetido(text, uuid, jsonb, jsonb, jsonb, jsonb)', '{}'),
+    ('app.material_revisar_repetido(text, uuid, jsonb, jsonb, jsonb, jsonb)', '{}'),
     ('app.contrato_apartado(public.personal, uuid, integer, boolean)', '{}'),
     ('app.fn_anular_extension_contrato(uuid, integer)', '{authenticated}'),
     -- 1280–1281 · Material: resolver el proveedor y aviso de cambio de proveedor (internas: las

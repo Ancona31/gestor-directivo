@@ -12,8 +12,13 @@
 -- Parámetros nuevos, opcionales y al final: p_visto (lo que se vio al abrir) y p_clave (contra repetidos).
 --  · Con el módulo encendido y lo visto, manda el dato y no la versión de la fila.
 --  · Sin lo visto (pantalla vieja) o con el módulo apagado, se guarda como antes, con la versión.
---  · La clave vale siempre: repetir contesta lo mismo sin guardar otra vez. Incluye lo visto y, como en la 1341, encendido y
---    con lo visto solo contesta lo mismo si sigue lo que esa persona dejó; si alguien lo cambió entretanto, choca.
+--  · La clave vale siempre: repetir contesta lo mismo sin guardar otra vez, y solo si sigue lo que esa persona dejó. Si alguien lo
+--    cambió entretanto no dice «guardado»: encendido y con lo visto choca, dato por dato; apagado o sin lo visto se rechaza
+--    como una versión vieja (conflicto_version), porque la versión ya no es la que dejó. Donde no hay versión, se compara el dato.
+--  · La extensión nunca suma dos veces. Repetirla contesta lo mismo mientras siga anotada, aunque cambien otras cosas del
+--    contrato; si otra persona ya la quitó, se rechaza y no se vuelve a anotar sola.
+--
+-- Al final, lo mismo para los tres guardados de la 1341, que apagados también contestaban «guardado» al repetir.
 --
 -- Varias unidades: el servicio sale de la sesión (app.exigir_jefatura_de_material) y cada renglón se busca y se aparta
 -- dentro de él antes de llamar a la regla.
@@ -42,14 +47,14 @@ begin
 end $$;
 
 -- Ya se había guardado y se manda otra vez: solo comprueba que siga lo que dejó. No escribe nada.
-create function app.revisar_repetido(
+create function app.material_revisar_repetido(
   p_tabla text, p_registro uuid, p_visto jsonb, p_ahora jsonb, p_nuevo jsonb, p_columnas jsonb default '{}') returns void
 language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
 begin
   perform app.revisar_guardado('material', p_tabla, p_registro, p_visto || p_nuevo, p_ahora, p_nuevo, p_columnas);
 end $$;
 
-revoke all on function app.datos_tocados(jsonb, jsonb), app.revisar_repetido(text, uuid, jsonb, jsonb, jsonb, jsonb),
+revoke all on function app.datos_tocados(jsonb, jsonb), app.material_revisar_repetido(text, uuid, jsonb, jsonb, jsonb, jsonb),
   app.contrato_apartado(public.personal, uuid, integer, boolean) from public, anon, authenticated, service_role;
 
 -- Cambian los parámetros: la firma vieja se quita para que no queden dos.
@@ -80,11 +85,14 @@ begin
     'contrato', c.id, 'desde', p_desde, 'monto', p_monto, 'nota', v_nota));
   if r is not null then
     -- No hay nada visto que comparar: si otra persona ya la quitó, repetir no la anotó.
-    if app.guardados_protegidos('material') and not exists (
+    if not exists (
          select from public.contrato_extensiones x
           where x.id = (r ->> 'id')::uuid and x.servicio_id = j.servicio_id and x.activo) then
-      perform app.guardado_choque('dato_cambio', 'public.contrato_extensiones', (r ->> 'id')::uuid, '{extension}',
-                                  '{"extension": null}', '{"extension": ["activo"]}');
+      if app.guardados_protegidos('material') then
+        perform app.guardado_choque('dato_cambio', 'public.contrato_extensiones', (r ->> 'id')::uuid, '{extension}',
+                                    '{"extension": null}', '{"extension": ["activo"]}');
+      end if;
+      raise exception 'Alguien quitó esta extensión' using errcode = 'PT409', hint = 'conflicto_version';
     end if;
     return (r ->> 'id')::uuid;
   end if;
@@ -115,6 +123,7 @@ language plpgsql security definer set search_path = pg_catalog, public, pg_temp 
 declare
   j public.personal := app.exigir_jefatura_de_material();
   k public.contrato_claves;
+  v_por_dato boolean := p_visto is not null and app.guardados_protegidos('material');
   v_precio numeric := round(p_precio, 2);
   v_version integer;
   r jsonb;
@@ -130,14 +139,17 @@ begin
   end if;
   r := app.guardado_repetido(p_clave, 'precio_contrato',
                              jsonb_build_object('fila', k.id, 'precio', v_precio, 'visto', p_visto));
-  if r is not null then
-    perform app.revisar_repetido('public.contrato_claves', k.id, p_visto, jsonb_build_object('precio', k.precio_unitario),
-                                 jsonb_build_object('precio', v_precio), '{"precio": ["precio_unitario"]}');
-    return (r ->> 'version')::integer;
-  end if;
-  if (p_visto is null or not app.guardados_protegidos('material'))
-     and (p_version is null or k.version <> p_version) then
+  -- Repetido, la versión que vale es la que dejó.
+  if not v_por_dato and k.version is distinct from coalesce((r ->> 'version')::integer, p_version) then
     raise exception 'Alguien cambió este precio' using errcode = 'PT409', hint = 'conflicto_version';
+  end if;
+  if r is not null then
+    if v_por_dato then
+      perform app.material_revisar_repetido(
+        'public.contrato_claves', k.id, p_visto, jsonb_build_object('precio', k.precio_unitario),
+        jsonb_build_object('precio', v_precio), '{"precio": ["precio_unitario"]}');
+    end if;
+    return (r ->> 'version')::integer;
   end if;
   v_version := k.version;
   if app.revisar_guardado('material', 'public.contrato_claves', k.id, p_visto,
@@ -185,7 +197,11 @@ begin
   r := app.guardado_repetido(p_clave, 'empresa_proveedora',
                              jsonb_build_object('id', e.id, 'datos', v_datos, 'visto', p_visto));
   if r is not null then
-    perform app.revisar_repetido('public.empresas_proveedoras', e.id, p_visto, v_ahora, v_nuevo);
+    if v_por_dato then
+      perform app.material_revisar_repetido('public.empresas_proveedoras', e.id, p_visto, v_ahora, v_nuevo);
+    elsif e.version is distinct from (r ->> 'version')::integer then
+      raise exception 'Alguien cambió este proveedor' using errcode = 'PT409', hint = 'conflicto_version';
+    end if;
     return (r ->> 'version')::integer;
   end if;
   if app.revisar_guardado('material', 'public.empresas_proveedoras', e.id, p_visto, v_ahora, v_nuevo) = 'guardar' then
@@ -225,8 +241,13 @@ begin
   end if;
   if app.guardado_repetido(p_clave, 'ligar_proveedor',
                            jsonb_build_object('persona', p.id, 'empresa', p_empresa, 'visto', p_visto)) is not null then
-    perform app.revisar_repetido('public.proveedores_miembros', p.id, p_visto, jsonb_build_object('empresa', v_ahora),
-                                 jsonb_build_object('empresa', p_empresa), '{"empresa": ["referencia_externa"]}');
+    if p_visto is not null and app.guardados_protegidos('material') then
+      perform app.material_revisar_repetido(
+        'public.proveedores_miembros', p.id, p_visto, jsonb_build_object('empresa', v_ahora),
+        jsonb_build_object('empresa', p_empresa), '{"empresa": ["referencia_externa"]}');
+    elsif v_ahora is distinct from p_empresa then  -- no tiene versión: se compara el dato
+      raise exception 'Alguien cambió la empresa de esta persona' using errcode = 'PT409', hint = 'conflicto_version';
+    end if;
     return;
   end if;
   if app.revisar_guardado('material', 'public.proveedores_miembros', p.id, p_visto,
@@ -266,16 +287,16 @@ begin
   end if;
   r := app.guardado_repetido(p_clave, 'contrato_material',
                              jsonb_build_object('id', p_id, 'datos', v_datos, 'visto', p_visto));
-  if r is not null and not v_por_dato then
-    return (r ->> 'version')::integer;
-  end if;
-  c := app.contrato_apartado(j, p_id, p_version, v_por_dato);
+  -- Repetido, la versión que vale es la que dejó.
+  c := app.contrato_apartado(j, p_id, coalesce((r ->> 'version')::integer, p_version), v_por_dato);
   v_ahora := jsonb_build_object(
     'numero', c.numero, 'anio', c.anio, 'vigente_desde', c.vigente_desde, 'vigente_hasta', c.vigente_hasta,
     'partida', c.partida, 'monto_minimo', c.monto_minimo, 'monto_maximo', c.monto_maximo);
   v_nuevo := case when v_por_dato then app.datos_tocados(p_visto, v_datos) else v_datos end;
   if r is not null then
-    perform app.revisar_repetido('public.contratos_material', c.id, p_visto, v_ahora, v_nuevo);
+    if v_por_dato then
+      perform app.material_revisar_repetido('public.contratos_material', c.id, p_visto, v_ahora, v_nuevo);
+    end if;
     return (r ->> 'version')::integer;
   end if;
   if app.revisar_guardado('material', 'public.contratos_material', c.id, p_visto, v_ahora, v_nuevo) = 'igual' then
@@ -352,10 +373,8 @@ begin
   end if;
   r := app.guardado_repetido(p_clave, 'mover_clave_contrato',
                              jsonb_build_object('fila', k.id, 'grupo', p_grupo, 'visto', p_visto));
-  if r is not null and not v_por_dato then
-    return (r ->> 'version')::integer;
-  end if;
-  c := app.contrato_apartado(j, k.contrato_id, p_version, v_por_dato);
+  -- Repetido, la versión que vale es la que dejó.
+  c := app.contrato_apartado(j, k.contrato_id, coalesce((r ->> 'version')::integer, p_version), v_por_dato);
   -- Con el contrato ya apartado: mientras esperaba, otro pudo moverla o quitarla.
   select * into k from public.contrato_claves x
    where x.id = p_fila and x.servicio_id = j.servicio_id and x.unidad_id = j.unidad_id and x.activo
@@ -364,8 +383,11 @@ begin
     raise exception 'Esa clave no es de tu servicio' using errcode = '42501';
   end if;
   if r is not null then
-    perform app.revisar_repetido('public.contrato_claves', k.id, p_visto, jsonb_build_object('grupo', k.grupo_id),
-                                 jsonb_build_object('grupo', p_grupo), '{"grupo": ["grupo_id"]}');
+    if v_por_dato then
+      perform app.material_revisar_repetido(
+        'public.contrato_claves', k.id, p_visto, jsonb_build_object('grupo', k.grupo_id),
+        jsonb_build_object('grupo', p_grupo), '{"grupo": ["grupo_id"]}');
+    end if;
     return (r ->> 'version')::integer;
   end if;
   if not exists (select from public.contrato_grupos g
@@ -394,6 +416,82 @@ begin
   end if;
   perform app.guardado_listo(p_clave, jsonb_build_object('version', v_version));
   return v_version;
+end $$;
+
+-- ── 5. Los de la 1341, al repetir apagado o sin lo visto ────────────────────────────────────────
+-- Respuesta del proveedor, «¿requiere material?» y «No requiere» no tienen una versión que cuidar: se compara lo que dejó. Se
+-- parte de la función vigente y solo cambia lo que contesta una clave ya recibida; permisos y comentarios se conservan.
+do $$
+declare
+  def text;
+  x record;
+begin
+  for x in
+    select * from (values
+      -- La respuesta del proveedor: sus claves y su nota.
+      ('app.fn_responder_material(uuid, date, uuid[], uuid[], text, jsonb, uuid)'::regprocedure,
+       $v$    if p_visto is not null and app.guardados_protegidos('material') then
+      if array(select x from unnest(v_tengo || v_no) x order by x) <> v_mias then
+        raise exception 'El pedido cambió: revísalo y vuelve a confirmar' using errcode = 'PT409', hint = 'conflicto_version';
+      end if;
+      perform app.material_respuesta_protegida(v.servicio, v_mias, v_tengo, v_nota, p_visto, true);
+    end if;
+$v$,
+       $v$    if array(select x from unnest(v_tengo || v_no) x order by x) <> v_mias then
+      raise exception 'El pedido cambió: revísalo y vuelve a confirmar' using errcode = 'PT409', hint = 'conflicto_version';
+    end if;
+    if p_visto is not null and app.guardados_protegidos('material') then
+      perform app.material_respuesta_protegida(v.servicio, v_mias, v_tengo, v_nota, p_visto, true);
+    elsif exists (select from public.solicitud_material_claves k
+                   where k.id = any (v_mias) and k.servicio_id = v.servicio
+                     and (k.estado <> case when k.id = any (v_tengo) then 'confirmada' else 'sin_existencia' end
+                          or k.nota is distinct from v_nota)) then
+      -- 1357: apagado, si ya no es lo que dejó tampoco se dice que se guardó.
+      raise exception 'El pedido cambió: revísalo y vuelve a confirmar' using errcode = 'PT409', hint = 'conflicto_version';
+    end if;
+$v$),
+      -- Sí o No, y para el «No» también un pendiente de material que alguien abrió después.
+      ('app.fn_contestar_material(uuid, boolean, text, jsonb, uuid)'::regprocedure,
+       $v$    elsif v_protegido then
+      perform app.material_repetir_no(v_servicio, e.id);
+    end if;
+    return v_ya;
+$v$,
+       $v$    elsif v_protegido then
+      perform app.material_repetir_no(v_servicio, e.id);
+    elsif e.requiere_material is distinct from p_requiere
+       or not p_requiere and exists (
+            select from public.pendientes x
+              join privado.guardados_recibidos g on g.servicio_id = v_servicio and g.clave = p_clave
+             where x.estancia_id = e.id and x.servicio_id = v_servicio and x.tipo = 'material_osteosintesis'
+               and x.estado = 'abierto' and x.creado_en > g.creado_en) then
+      -- 1357: apagado, si ya no es lo que dejó tampoco se dice que se guardó.
+      raise exception 'Alguien cambió esta respuesta' using errcode = 'PT409', hint = 'conflicto_version';
+    end if;
+    return v_ya;
+$v$),
+      -- «No requiere» desde la ficha: el estado en que quedó.
+      ('app.fn_material_no_requiere(uuid, jsonb, uuid)'::regprocedure,
+       $v$                  '{"requiere_material": true}', '{"requiere_material": false}');
+      end if;
+    end if;
+    return v_ya;
+$v$,
+       $v$                  '{"requiere_material": true}', '{"requiere_material": false}');
+      end if;
+    elsif v_estado is distinct from v_ya ->> 'estado' or (d.e).requiere_material then
+      -- 1357: apagado, si ya no es lo que dejó tampoco se dice que se guardó.
+      raise exception 'Alguien cambió esta respuesta' using errcode = 'PT409', hint = 'conflicto_version';
+    end if;
+    return v_ya;
+$v$)) v(f, antes, despues)
+  loop
+    def := pg_get_functiondef(x.f);
+    if (length(def) - length(replace(def, x.antes, ''))) / length(x.antes) <> 1 then
+      raise exception '% cambió: revisa 1357', x.f;
+    end if;
+    execute replace(def, x.antes, x.despues);
+  end loop;
 end $$;
 
 -- ── Permisos: los de antes ──────────────────────────────────────────────────────────────────────

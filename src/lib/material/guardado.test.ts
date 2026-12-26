@@ -1,14 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { congelar, vistoTrasChoque, type Choque } from "@/lib/dominio/guardado";
 import {
+  contratoTrasRechazo,
   dejarEnContrato,
   dejarEnEmpresa,
   empresaAlDia,
+  empresaTrasRechazo,
   formaDeContrato,
   formaDeEmpresa,
   precioPorGuardar,
 } from "./contratos";
-import { apartarChoque, textosDeChoque } from "./guardado";
+import { apartarChoque, esViejo, textosDeChoque } from "./guardado";
 
 const choque = (datos: Record<string, unknown>): Choque => ({
   tipo: "cambio",
@@ -24,6 +26,38 @@ describe("el precio al salir del campo", () => {
     expect(precioPorGuardar("1,180.5", 100)).toEqual({ que: "guardar", precio: 1180.5 });
     expect(precioPorGuardar("", 100)).toEqual({ que: "guardar", precio: null });
     expect(precioPorGuardar("caro", 100)).toEqual({ que: "invalido" });
+  });
+});
+
+describe("se rechazó sin decir qué cambió (protección apagada)", () => {
+  it("se distingue de un choque y de otro error", () => {
+    expect(esViejo({ ok: false, error: "x", viejo: true })).toBe(true);
+    expect(esViejo({ ok: false, error: "x", choque: choque({ precio: 1 }) })).toBe(false);
+    expect(esViejo({ ok: false, error: "x" })).toBe(false);
+    expect(esViejo({ ok: true, valor: 1 })).toBe(false);
+  });
+  it("se enseña lo que cambió otra persona, aunque se haya escrito ahí; lo demás escrito se queda", () => {
+    const vio = { nombre: "Ficticia", contacto: null, telefono: null, correo: null };
+    const escrito = { nombre: "Ficticia", contacto: "Mío", telefono: "333", correo: "" };
+    expect(empresaTrasRechazo(escrito, vio, { ...vio, telefono: "444", correo: "a@b.mx" })).toEqual(
+      { nombre: "Ficticia", contacto: "Mío", telefono: "444", correo: "a@b.mx" },
+    );
+    const contrato = {
+      numero: "LP-1",
+      anio: 2026,
+      vigente_desde: "2026-01-01",
+      vigente_hasta: "2026-12-31",
+      partida: null,
+      monto_minimo: null,
+      monto_maximo: null,
+    };
+    expect(
+      contratoTrasRechazo(
+        { ...formaDeContrato(contrato), partida: "Mía", montoMaximo: "5" },
+        contrato,
+        { ...contrato, partida: "Partida 9" },
+      ),
+    ).toEqual({ ...formaDeContrato(contrato), partida: "Partida 9", montoMaximo: "5" });
   });
 });
 

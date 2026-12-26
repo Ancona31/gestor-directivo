@@ -16,6 +16,9 @@ export function apartarChoque<T>(
   return r.choque ? { ok: true, valor: { choque: r.choque } } : { ok: false, error: r.error };
 }
 
+/** Otra persona ya lo cambió y la base no dice qué (protección apagada): toca releer y pedir otra clave. */
+export const esViejo = (r: Resultado<unknown>): boolean => !r.ok && r.viejo === true;
+
 type Escribir = (dato: string, valor: unknown) => string;
 
 export const NOMBRE_DE_DATO: Record<string, string> = {

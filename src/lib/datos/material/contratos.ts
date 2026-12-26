@@ -1,4 +1,5 @@
 import { empresaElegida, empresasParaAcceso, type EmpresaProveedora } from "@/lib/acceso/proveedor";
+import { codigoDeSqlstate } from "@/lib/datos/errores";
 import { cambioProveedorDe, type CambioProveedor } from "@/lib/material/cambios";
 import { formatearClave, limpiarTexto } from "@/lib/material/claves";
 import {
@@ -52,6 +53,8 @@ import { pedidosQueCambian } from "./pedido";
  * dentro de ese servicio. Del cliente nunca llega un servicio ni una unidad.
  */
 
+const EXTENSION_QUITADA =
+  "Otra persona quitó esta extensión. Para anotarla otra vez, toca «Anotar».";
 const NO_LEYO = "No se pudo leer. Vuelve a intentarlo.";
 
 async function ficha(cliente: ClienteSupabase, id: string): Promise<Resultado<FichaEmpresa>> {
@@ -102,7 +105,13 @@ export async function ligarPersona(
     p_empresa: nulo(ligar ? empresaId : null),
     ...g,
   });
-  if (error) return fallo(error, "No se guardó. Vuelve a cargar y revisa que siga dada de alta.");
+  if (error)
+    return fallo(
+      error,
+      codigoDeSqlstate(error.code) === "conflicto_version"
+        ? mensajeDeErrorContratos(error)
+        : "No se guardó. Vuelve a cargar y revisa que siga dada de alta.",
+    );
   return escrito(await ficha(cliente, empresaId));
 }
 
@@ -516,7 +525,13 @@ export async function anotarExtension(
     p_nota: nulo(n || null),
     p_clave: clave,
   });
-  if (error) return fallo(error, mensajeDeErrorContratos(error));
+  if (error) {
+    const f = fallo(error, mensajeDeErrorContratos(error));
+    // Se había anotado, se perdió la respuesta y alguien la quitó: no se vuelve a anotar sola.
+    return f.resultado.ok || !(f.resultado.choque || f.resultado.viejo)
+      ? f
+      : { ...f, resultado: { ...f.resultado, error: EXTENSION_QUITADA } };
+  }
   return escrito(await ficha(cliente, empresaId));
 }
 

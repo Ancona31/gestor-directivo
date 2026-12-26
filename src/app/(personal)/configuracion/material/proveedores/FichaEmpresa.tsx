@@ -5,11 +5,13 @@ import { Alerta, Boton, Campo, clases, Hoja, Icono, Insignia, useVisto } from "@
 import type { Choque } from "@/lib/dominio/guardado";
 import {
   contratoParaGuardar,
+  contratoTrasRechazo,
   contratoVivo,
   dejarEnContrato,
   dejarEnEmpresa,
   diaSiguiente,
   empresaAlDia,
+  empresaTrasRechazo,
   errorDeContrato,
   errorDeProveedor,
   ETIQUETA_ESTADO,
@@ -31,7 +33,7 @@ import {
   type FichaEmpresa,
   type FilaEmpresa,
 } from "@/lib/material/contratos";
-import { apartarChoque, type ConChoque } from "@/lib/material/guardado";
+import { apartarChoque, esViejo, type ConChoque } from "@/lib/material/guardado";
 import { loQueSeManda } from "@/lib/material/repetir";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { useCambios } from "../../../jefatura/_componentes/useCambios";
@@ -158,13 +160,24 @@ export function FichaDeEmpresa({
     }
     alCambiarFicha(f, mensaje);
   }
-  /** Tras «Dejar lo de ahora»: la ficha como quedó. Si no se pudo leer, sigue la que hay. */
-  function releer() {
-    void leerFichaEmpresa(ficha.id)
+  /** Tras «Dejar lo de ahora» o un rechazo: la ficha como quedó. Si no se pudo leer, sigue la que hay (null). */
+  function releer(): Promise<FichaEmpresa | null> {
+    return leerFichaEmpresa(ficha.id)
       .catch(siFallaLaAccion(SIN_CONEXION))
       .then((r) => {
-        if (r.ok) alCambiar(r.valor);
+        if (!r.ok) return null;
+        alCambiar(r.valor);
+        return r.valor;
       });
+  }
+  /** Otra persona lo cambió y no se sabe qué (protección apagada): se enseña, y volver a guardar es otro guardado. */
+  function alDiaTrasRechazo() {
+    guardado(visto);
+    void releer().then((f) => {
+      if (!f) return;
+      setDatos(empresaTrasRechazo(datos, visto, vistoDeEmpresa(f)));
+      guardado(vistoDeEmpresa(f));
+    });
   }
 
   function activarla() {
@@ -191,7 +204,10 @@ export function FichaDeEmpresa({
           clave: clave(loQueSeManda(datos, desde, tras)),
         })
           .catch(siFallaLaAccion(SIN_CONEXION))
-          .then((r) => apartarChoque(r)),
+          .then((r) => {
+            if (esViejo(r)) alDiaTrasRechazo();
+            return apartarChoque(r);
+          }),
       (r) => {
         setChoque(r.choque);
         if (r.choque) return null;
@@ -210,7 +226,7 @@ export function FichaDeEmpresa({
     if (!choque) return;
     setDatos(dejarEnEmpresa(datos, trasChoque(choque), choque));
     setChoque(null);
-    releer();
+    void releer();
   }
 
   const campo = (etiqueta: string, clave: keyof DatosProveedor, tipo: "text" | "tel" | "email") => (
@@ -386,7 +402,7 @@ export function FichaDeEmpresa({
         ficha={ficha}
         empresas={empresas}
         alCambiar={alCambiar}
-        alReleer={releer}
+        alReleer={() => void releer()}
       />
 
       <div className="pt-4">
@@ -472,7 +488,7 @@ function TarjetaContrato({
   cargas: CargaExcel[];
   alCambiar: (f: FichaEmpresa, mensaje?: string) => void;
   /** Volver a leer la ficha (alguien más la cambió). */
-  alReleer: () => void;
+  alReleer: () => Promise<FichaEmpresa | null>;
   alAbrirGrupo: (id: string) => void;
   alAgregarGrupos: () => void;
   alSubirExcel: () => void;
@@ -844,7 +860,7 @@ function EditarContrato({
   abierto: boolean;
   c: ContratoDeEmpresa;
   empresaId: string;
-  alReleer: () => void;
+  alReleer: () => Promise<FichaEmpresa | null>;
   alCerrar: () => void;
   alGuardado: (f: FichaEmpresa) => void;
 }) {
@@ -866,6 +882,16 @@ function EditarContrato({
       setChoque(null);
     }
   }
+  /** Como en la ficha: el formulario enseña lo que cambió otra persona, y volver a guardar es otro guardado. */
+  function alDiaTrasRechazo() {
+    guardado(visto);
+    void alReleer().then((f) => {
+      const ahora = f?.contratos.find((x) => x.id === c.id);
+      if (!ahora) return;
+      setDatos(contratoTrasRechazo(datos, visto, vistoDeContrato(ahora)));
+      guardado(vistoDeContrato(ahora));
+    });
+  }
   function guardarlo(desde = visto, tras: Choque | null = null) {
     const e = errorDeContrato(datos);
     if (e) {
@@ -880,7 +906,10 @@ function EditarContrato({
           clave: clave(loQueSeManda(datos, desde, tras)),
         })
           .catch(siFallaLaAccion(SIN_CONEXION))
-          .then((r) => apartarChoque(r)),
+          .then((r) => {
+            if (esViejo(r)) alDiaTrasRechazo();
+            return apartarChoque(r);
+          }),
       (r) => {
         setChoque(r.choque);
         if (r.choque) return null;
@@ -899,7 +928,7 @@ function EditarContrato({
     const quedan = dejarEnContrato(datos, ahora, choque);
     setDatos(quedan);
     setChoque(null);
-    alReleer();
+    void alReleer();
     // Sin nada más escrito, no queda qué guardar.
     if (JSON.stringify(quedan) === JSON.stringify(formaDeContrato(ahora))) alCerrar();
   }
@@ -985,7 +1014,7 @@ function AnotarExtension({
     if (!m.ok || (m.valor !== null && m.valor <= 0))
       return setError("El dinero autorizado no es válido.");
     setError(null);
-    guardar<ConChoque<FichaEmpresa>>(
+    guardar<FichaEmpresa>(
       () =>
         anotarExtension(
           c.id,
@@ -996,15 +1025,15 @@ function AnotarExtension({
           clave({ desde, monto: m.valor, nota }),
         )
           .catch(siFallaLaAccion(SIN_CONEXION))
-          .then((r) => apartarChoque(r)),
-      (r) => {
-        // Sí se había anotado y alguien la quitó: volver a tocar «Anotar» ya es otra.
+          .then((r) => {
+            // Sí se había anotado y alguien la quitó: volver a tocar «Anotar» ya es otra.
+            const d = apartarChoque(r);
+            if (esViejo(r) || (d.ok && d.valor.choque)) guardado({});
+            return r;
+          }),
+      (f) => {
         guardado({});
-        if (r.choque) {
-          setError("Otra persona quitó esta extensión. Para anotarla otra vez, toca «Anotar».");
-          return null;
-        }
-        alGuardado(r.valor);
+        alGuardado(f);
         return null;
       },
     );

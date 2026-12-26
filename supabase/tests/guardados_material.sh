@@ -89,6 +89,10 @@ como() {
 }
 guarda() { { como "$1"; echo "select $2;"; } | q; }                       # el primero: tiene que guardarse
 intenta() { { como "$1"; echo "select $2;"; } | q >>"$TMP/intentos" 2>&1 || true; } # el segundo: se guarda o se rechaza
+rechazo() { { { como "$1"; echo "select $2;"; } | q 2>&1 || true; } | tee -a "$TMP/intentos"; } # lo que contesta la base
+viejo() { # quién qué: ¿se rechaza como una versión vieja, sin decir quién?
+  local dijo; dijo="$(rechazo "$1" "$2")"; [[ "$dijo" == *"ERROR:  PT409"*"HINT:  conflicto_version"* && "$dijo" != *DETAIL* ]]
+}
 a_la_vez() { # el primero tarda en confirmar; el segundo llega mientras tanto
   { como "$1"; echo "begin; select $2; select pg_sleep(0.8); commit;"; } | PGAPPNAME="g-$SERVICIO" q >/dev/null &
   local primero=$! i
@@ -230,6 +234,25 @@ caso apagado-si-o-no "Apagado, el último gana y el pendiente sigue, como antes 
 guarda "$ANA" "$(contesta true null)" >/dev/null
 guarda "$JEFA" "$(no_requiere null)" >/dev/null
 caso apagado-no-requiere "Apagado, «No requiere» se guarda como antes de la fase 1" "$([[ "$(abiertos)" == 0 ]] && queda "not requiere_material")"
+for i in contestar-si contestar-no no-requiere; do
+  nuevo
+  CLAVE="$(llave)"
+  repite() { case $i in contestar-si) contesta true null "'$CLAVE'" ;; contestar-no) contesta false null "'$CLAVE'" ;; *) no_requiere null "'$CLAVE'" ;; esac; }
+  PRIMERA_VEZ="$(guarda "$ANA" "$(repite)")"
+  OTRA_VEZ="$(guarda "$ANA" "$(repite)")"
+  [[ $i == contestar-si ]] && OTRO=false || OTRO=true
+  guarda "$BETO" "$(contesta $OTRO null)" >/dev/null
+  caso "apagado-$i-reintento" "Apagado, Ana repite por mala señal lo que Beto ya cambió: se le dice que se guardó" \
+    "$([[ -n "$PRIMERA_VEZ" && "$PRIMERA_VEZ" == "$OTRA_VEZ" ]] && viejo "$ANA" "$(repite)" && queda "requiere_material = $OTRO")"
+done
+nuevo
+CLAVE="$(llave)"
+guarda "$ANA" "app.fn_crear_pendiente('$E', 'material_osteosintesis', 'Placa de prueba', '{\"escrito\": true}', gen_random_uuid())" >/dev/null
+for _ in 1 2; do guarda "$ANA" "$(contesta false null "'$CLAVE'")" >/dev/null; done
+guarda "$JEFA" "$(no_requiere null)" >/dev/null
+guarda "$BETO" "app.fn_crear_pendiente('$E', 'material_osteosintesis', 'Clavo de prueba', '{\"escrito\": true}', gen_random_uuid())" >/dev/null
+caso apagado-no-tras-pendiente "Apagado, Ana repite su no después del pendiente de Beto: se le dice que se guardó" \
+  "$(viejo "$ANA" "$(contesta false null "'$CLAVE'")" && [[ "$(abiertos)" == 1 ]] && echo t)"
 interruptor true
 
 echo "Pedido y proveedor"
@@ -325,6 +348,12 @@ interruptor false
 guarda "$PROV_1" "$(responder "" "$PIEZA" "'No llega a tiempo'" "$VE")" >/dev/null
 guarda "$PROV_2" "$(responder "$PIEZA" "" null "$VE")" >/dev/null
 caso apagado-respuesta "Apagado, el último gana, como antes de la fase 1" "$([[ "$(respuestas)" == "$K1:confirmada:" ]] && echo t)"
+CLAVE="$(llave)"
+PRIMERA_VEZ="$(guarda "$PROV_1" "$(responder "$PIEZA" "" "'Llega temprano'" "$VE" "'$CLAVE'")")"
+OTRA_VEZ="$(guarda "$PROV_1" "$(responder "$PIEZA" "" "'Llega temprano'" "$VE" "'$CLAVE'")")"
+guarda "$PROV_2" "$(responder "" "$PIEZA" "'Llega temprano'" "$VE")" >/dev/null
+caso apagado-proveedor-reintento "Apagado, una repite su respuesta por mala señal, después de su compañero: se le dice que se guardó" \
+  "$([[ -n "$PRIMERA_VEZ" && "$PRIMERA_VEZ" == "$OTRA_VEZ" ]] && viejo "$PROV_1" "$(responder "$PIEZA" "" "'Llega temprano'" "$VE" "'$CLAVE'")" && [[ "$(respuestas)" == "$K1:sin_existencia:Llega temprano" ]] && echo t)"
 interruptor true
 con_fecha "$K1" 540
 V="$(version_de solicitudes_material "$SOLICITUD")"
@@ -384,7 +413,6 @@ caso juego "El jefe agrega una pieza al juego; la jefa le cambia el nombre: se q
 
 echo "Empresas y contratos"
 nueva() { uno "gen_random_uuid()"; }                                                     # otra clave contra repetidos
-rechazo() { { { como "$1"; echo "select $2;"; } | q 2>&1 || true; } | tee -a "$TMP/intentos"; } # lo que contesta la base
 choque_de() { # quién, respuesta: ¿dice que cambió y que fue esa persona?
   [[ "$2" == *"ERROR:  PT409"* && "$2" == *"HINT:  dato_cambio"* && "$2" == *"\"nombre\": \"$1\""* ]] && echo t
 }
@@ -516,6 +544,21 @@ caso apagado-contrato "Con la versión recién leída, los datos del contrato se
 CLAVE="$(nueva)"
 for _ in 1 2; do intenta "$JEFA" "$(extension "$CLAVE")"; done
 caso apagado-reintento "Aun apagado, repetir con la misma clave suma dos veces" "$([[ "$(suma)" == 1200000 ]] && echo t)"
+QUITA="$(uno "format('app.fn_anular_extension_contrato(%L, %s)', x.id, x.version) from public.contrato_extensiones x
+  join privado.guardados_recibidos g on (g.resultado ->> 'id')::uuid = x.id where g.servicio_id = '$SERVICIO' and g.clave = '$CLAVE'")"
+guarda "$JEFE" "$QUITA" >/dev/null
+caso apagado-extension-quitada "Apagado, el jefe quita la extensión y la jefa la repite: se suma otra vez, o se le dice que se guardó" \
+  "$(viejo "$JEFA" "$(extension "$CLAVE")" && [[ "$(suma)" == 800000 ]] && echo t)"
+CLAVE="$(nueva)"
+RENGLON="$(renglon "$K3")"
+REPETIDO="$(precio 110 100 "'$CLAVE'")"
+PRIMERA_VEZ="$(guarda "$JEFA" "$REPETIDO")"
+OTRA_VEZ="$(guarda "$JEFA" "$REPETIDO")"
+caso apagado-precio-repetido "Apagado, repetir el precio sin cambios de nadie no contesta lo mismo, o se escribe otra vez" \
+  "$([[ -n "$PRIMERA_VEZ" && "$PRIMERA_VEZ" == "$OTRA_VEZ" && "$(version_de contrato_claves "$RENGLON")" == "$PRIMERA_VEZ" ]] && echo t)"
+guarda "$JEFE" "$(precio 250 110)" >/dev/null
+caso apagado-precio-reintento "Apagado, la jefa repite su 110 cuando el jefe ya puso 250: vuelve a 110, o se le dice que se guardó" \
+  "$(viejo "$JEFA" "$REPETIDO" && [[ "$(precio_de)" == 250.00 ]] && echo t)"
 
 # Una llamada mal escrita no es un rechazo: el caso no estaría probando nada.
 if grep -E 'ERROR:  42[0-9A-Z]{3}' "$TMP/intentos" | grep -v 'ERROR:  42501'; then exit 1; fi
