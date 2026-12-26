@@ -70,16 +70,23 @@ Buscado en todo `src/` y en las funciones vigentes de una base local con las 405
 - **Lo usan:** `_piso/MarcoPiso.tsx` y `_piso/datos.ts` sirven a Quirófano, Colegiada y Jefatura; cambiarlos afecta a todos. Conviene que Base decida de quién son.
 
 ## RELEVO 26-dic-2026
-- **Pedidos en curso (Project Manager, 26-dic):** 2026-12-26-1, correcciones en tres PR, y 2026-12-26-2, maqueta de completar con menos toques y de antecedentes en el renglón (sin construir; la tiene el Project Manager, falta que Ángel elija).
-- **Ramas, PR y qué falta:** `piso/imagen-evidencia-impresion` (PR 240), `piso/como-va-la-guardia` (PR 241) y `piso/con-foto` (PR 242, encima del 240: se une después). Todo está subido. Falta que se unan, con el número final de sus migraciones: 1380, 1390 y 1395 son provisionales, también en sus pruebas y comentarios.
-- **Al unirse `verificar:guardados` (Base):** revisar que lo nuevo de los tres PR cumpla la regla.
+- **Pedido 2026-12-26-1 (correcciones), en tres PR. Se unen en este orden, después del 238 de Material (1312):**
+  1. **241** `piso/como-va-la-guardia`: aprobado por Quirófano; ya lleva su número final, 1313. Falta su corrida en GitHub.
+  2. **240** `piso/imagen-evidencia-impresion`: en verde (762b8dad); Rendimiento comprueba los cuatro puntos que pidió. Provisional 1380, final **1314**.
+  3. **242** `piso/con-foto` (contiene el 240): lo de Rendimiento ya está corregido; falta que GitHub acabe. Provisional 1395, final **1315**.
+- **Qué falta en el 240 y el 242:** cuando el Project Manager avise que se unió el 234 de Base, ponerlos al día con `develop`, cambiar el número en la migración, su prueba, `999`, comentarios y documentos (una búsqueda de 1380 y 1395 los da todos) y pasar `verificar:guardados`. Los guardados nuevos: `fn_responder_estudio_de_imagen` ya se protege con la fila y el estado vistos (pista `ya_cambio`); `fn_deshacer_respuesta_de_imagen` solo actúa si su fila sigue siendo la vigente. Lleva una sola corrida de GitHub por PR.
+- **Pedido 2026-12-26-2 (maqueta): Ángel la aprobó el 26-dic. Lo construye la siguiente sesión.** https://claude.ai/artifact/Fmn6ZE4cNkHdENBJ2sA8yR (privada).
+  - **Completar pendientes: opción A.** El círculo completa con un toque; tocar la tarjeta la abre ahí mismo con sus fotos y tres botones: Completar (o Imprimir, o Capturar), Foto y Asignar. Si pide foto, el círculo abre la cámara y al guardarla queda hecho. Todo con «Deshacer». Igual para residente, jefe y médico de base: al jefe ya no le sale primero «asignar», que era lo pedido el 3-dic; Ángel lo sabe.
+  - **Alergias, crónicas y anticoagulante** se contestan en su renglón, en la ficha y en Pendientes: «Ninguna» o «No» con un toque; «Sí» abre las opciones. Agregar no pide confirmar; quitar una alergia o una crónica, sí.
 - **Pedido y sin empezar (un PR aparte, después de estos tres):**
-  1. Entrega de guardia: una urgencia podría salir en dos entregas, porque `entrega_de_guardia` acepta su hora de entrada o la de salida. Se vio leyendo, no se ha reproducido: reproducirlo antes. Debe salir en una sola.
-  2. «Cirugías hoy» del tablero del jefe (`datos-tablero-servicio.ts`) cuenta por programación y suma suspendidas. Debe usar el mismo conjunto que «Cómo va la guardia» (`app.cirugias_de_la_guardia`, 1390), con las suspendidas aparte. Si ahí «hoy» significa otra cosa a propósito, no se cambia y se le dice al Project Manager.
-- **Después:** Alergias (fase 1), con las migraciones 1312 a 1316 apartadas. Tiene prioridad cuando llegue el pedido.
+  1. Entrega de guardia: una urgencia podría salir en dos entregas, porque `entrega_de_guardia` acepta su hora de entrada o la de salida. Se vio leyendo: reproducirlo antes. Debe salir en una sola.
+  2. «Cirugías hoy» del tablero del jefe (`datos-tablero-servicio.ts`) cuenta por programación y suma suspendidas. Debe usar el conjunto de «Cómo va la guardia» (`app.cirugias_de_la_guardia`, 1313), con las suspendidas aparte. Si ahí «hoy» significa otra cosa a propósito, no se cambia y se le dice al Project Manager.
+- **Alergias (fase 1):** prioridad cuando llegue el pedido. Los números 1312 a 1315 ya se usaron: pedir los nuevos.
+- **Visto leyendo, sin reproducir ni corregir:** «Deshacer egreso» (`fn_deshacer_egreso`, `series_vuelven_al_deshacer`) reabre por el texto de la nota «Al egreso:»: una nota de persona que empiece así, escrita en el minuto anterior, también se reabriría. «Completar ingreso» e «Ingresar» no avisan si otra persona marcó «No aplica» mientras se subía la foto del estudio; la ficha sí.
+- **Sin probar:** «Imprimir todas» por tandas en Safari, Firefox y teléfono (en Chrome, con impresora simulada); nada en teléfonos reales.
 - **Decisiones aún no escritas en otro lado:** dos que tomaron los agentes, no Ángel **[doc]**: si se elige una foto y se cambia de paciente sin guardarla, se descarta; y lo visto se recuerda hasta 15 minutos.
-- **Lo que se intentó y no sirvió:** no se pudo reproducir la posible falla de los PDF de varias hojas en iPhone **[doc]**. Safari no está instalado donde se construye: sus pruebas solo corren en GitHub.
+- **Para no perder tiempo:** Safari (WebKit) no está instalado donde se construye; sus pruebas solo corren en GitHub. Las de navegador vuelven a dibujar imágenes en `docs/`: regresarlas antes de guardar. En una prueba, crear el aparato de una persona y luego entrar con su enlace le quita la sesión al aparato: usar dos personas. No se pudo reproducir la posible falla de los PDF de varias hojas en iPhone **[doc]**.
 - **Preguntas abiertas, se espera a Ángel (las lleva el Project Manager):**
   1. ¿Se quitan del repaso uno por uno las interconsultas en espera? Hoy se proponen: la que espera estudios solo ofrece «Ver»; la ya pedida, «Ya está». La sesión anterior recomendaba quitar la que espera estudios. No se construye sin respuesta.
   2. Al suspender una cirugía por falta de material, ¿el paciente queda en «Espera material», como en Piso? Hoy no (1295). Sin prisa; toca también a Quirófano.
-- **Primer paso de la siguiente sesión:** ver si los tres PR ya se unieron y seguir con lo «pedido y sin empezar».
+- **Primer paso de la siguiente sesión:** ver en qué van los PR 241, 240 y 242 y terminar lo que falte ahí; luego, lo que diga el Project Manager entre la opción A, Alergias y lo «pedido y sin empezar».
