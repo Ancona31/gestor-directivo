@@ -32,6 +32,22 @@ begin
             from app.historial_de('pacientes', pg_temp.k(pac)) h where h.operacion = 'U');
 end $$;
 
+-- De cada cambio, lo que las dos lecturas de la bitácora dicen de quién lo hizo: nombre y, aparte, qué más viene.
+create function pg_temp.detalle(n text, pac text) returns jsonb language plpgsql as $$
+declare v_una jsonb; v_otra jsonb;
+begin
+  perform pg_temp.soy(n);
+  select jsonb_agg(jsonb_build_object('nombre', h.personal_nombre, 'persona', h.personal_declarado_id, 'cuenta', h.sesion_id,
+                                      'ip', h.ip, 'navegador', h.navegador, 'ambito', h.ambito) order by h.id)
+    into v_una from app.historial_de('pacientes', pg_temp.k(pac)) h where h.operacion = 'U';
+  select jsonb_agg(jsonb_build_object('nombre', h.personal_nombre, 'persona', h.personal_declarado_id, 'cuenta', h.sesion_id,
+                                      'ip', h.ip, 'navegador', h.navegador, 'ambito', h.ambito) order by h.id)
+    into v_otra from app.cambios_del_servicio(limite => 1000) h
+   where h.operacion = 'U' and h.tabla = 'public.pacientes' and h.registro_id = pg_temp.k(pac);
+  assert v_una is not distinct from v_otra, format('las dos lecturas dicen lo mismo: %s / %s', v_una, v_otra);
+  return v_una;
+end $$;
+
 insert into public.unidades (id, nombre) values (pg_temp.k('ua'), 'Hospital A'), (pg_temp.k('ub'), 'Hospital B');
 insert into public.servicios (id, unidad_id, nombre, clave)
   select pg_temp.k(x || h), pg_temp.k('u' || h), 'Servicio ' || x || h, 'g1351-' || x || h
@@ -75,6 +91,8 @@ insert into public.pacientes (id, unidad_id, servicio_id, nombre_completo, provi
   select pg_temp.k(x || s.clave), s.unidad_id, s.id, 'Paciente', true
     from public.servicios s, unnest(array['nuevo-', 'viejo-', 'ajeno-']) x where s.clave like 'g1351-%';
 select app.proteger_guardados(s.id, 'quirofano', true) from public.servicios s where s.clave like 'g1351-%';
+
+select set_config('request.headers', '{"x-forwarded-for": "203.0.113.7", "user-agent": "Navegador ficticio"}', true);
 
 -- Lo de antes de 1339: la bitácora no reconocía a quien modera y solo guardó su cuenta. Se logra cambiando antes del
 -- nombramiento, que luego se anota con la fecha en que ya moderaba.
@@ -163,7 +181,70 @@ begin
   assert b = array['Persona modera-a', '-'], b::text;
 end $$;
 
--- 4. Los hospitales no se ven.
+-- 4. Lo demás de cada cambio (persona, cuenta, dirección, navegador y ámbito) es solo de los de su servicio.
+do $$
+declare h text; x text; d jsonb; r jsonb; v_nada constant jsonb :=
+  '{"persona": null, "cuenta": null, "ip": null, "navegador": null, "ambito": null}';
+begin
+  foreach h in array array['a', 'b'] loop
+    foreach x in array array['nuevo-g1351-s', 'viejo-g1351-s'] loop
+      d := pg_temp.detalle('jefe-s' || h, x || h) -> 0;
+      assert d = v_nada || jsonb_build_object('nombre', 'Persona modera-' || h), format('quien modera, %s: %s', x, d);
+    end loop;
+    -- Los de otro servicio en la bitácora de este: el jefe que modera, solo su nombre; el residente, ni eso.
+    d := pg_temp.detalle('jefe-o' || h, 'ajeno-g1351-o' || h);
+    assert d = jsonb_build_array(v_nada || jsonb_build_object('nombre', 'Persona jefe-s' || h), v_nada || '{"nombre": null}'), d::text;
+    -- Su jefe sí ve todo lo de quien modera: es de los suyos.
+    d := pg_temp.detalle('jefe-o' || h, 'nuevo-g1351-o' || h) -> 0;
+    assert d ->> 'nombre' = 'Persona modera-' || h and d ->> 'persona' = pg_temp.k('p-modera-' || h)::text
+       and d ->> 'cuenta' = pg_temp.k('modera-' || h)::text and d ->> 'ambito' is not null, d::text;
+  end loop;
+  -- Después de moderar, tampoco.
+  assert pg_temp.detalle('jefe-sa', 'nuevo-g1351-sa') -> 1 = v_nada || '{"nombre": null}';
+  -- El residente de su servicio, completo.
+  d := pg_temp.detalle('jefe-sa', 'ajeno-g1351-sa') -> 0;
+  assert d ->> 'nombre' = 'Persona res-sa' and d ->> 'persona' = pg_temp.k('p-res-sa')::text
+     and d ->> 'cuenta' = pg_temp.k('res-sa')::text and d ->> 'ambito' = 'personal' and d ->> 'navegador' is not null
+     and d ->> 'ip' is not null, d::text;
+  assert pg_temp.detalle('jefe-sb', 'ajeno-g1351-sa') is null, 'la bitácora del otro hospital';
+  -- De quién es cada cambio cuando no hay persona: el aparato del servicio es suyo; el de otro o uno sin dueño, no.
+  assert (select a.propio from app.autor_del_cambio(pg_temp.k('ua'), pg_temp.k('sa'), null, pg_temp.k('res-sa'), now()) a);
+  assert not (select a.propio from app.autor_del_cambio(pg_temp.k('ua'), pg_temp.k('sa'), null, pg_temp.k('res-oa'), now()) a);
+  assert not (select a.propio from app.autor_del_cambio(pg_temp.k('ua'), pg_temp.k('sa'), null, gen_random_uuid(), now()) a);
+  assert not (select a.propio or a.nombre is not null
+                from app.autor_del_cambio(pg_temp.k('ua'), pg_temp.k('sa'), pg_temp.k('p-res-sb'), null, now()) a), 'el vecino';
+  assert (select a.propio and a.nombre is null from app.autor_del_cambio(pg_temp.k('ua'), pg_temp.k('sa'), null, null, now()) a),
+    'una tarea del sistema';
+end $$;
+
+-- 5. Los avisos de Acceso, con la misma regla: quién hizo el cambio y quién resolvió una solicitud.
+do $$
+declare h text; v jsonb; q text; v_solo jsonb; v_todo jsonb;
+begin
+  foreach h in array array['a', 'b'] loop
+    foreach q in array array['autor', 'solicitud'] loop
+      for v, v_solo, v_todo in
+        select case q when 'autor' then app.autor_quien(y, p.id)
+                 else app.solicitud_como_esta(jsonb_populate_record(null::privado.solicitudes_acceso, jsonb_build_object(
+                        'unidad_id', p.unidad_id, 'resuelta_por', p.id)), y.id) -> 'por' end,
+               jsonb_build_object('nombre', p.nombre_completo, 'tu', false),
+               case when y.servicio_id = p.servicio_id
+                    then jsonb_build_object('tipo', p.tipo, 'grado', case when p.tipo = 'residente' then 'R2' end) else '{}' end
+          from public.personal y, public.personal p
+         where y.id in (pg_temp.k('p-jefe-s' || h), pg_temp.k('p-jefe-o' || h))
+           and p.id in (pg_temp.k('p-modera-' || h), pg_temp.k('p-res-s' || h), pg_temp.k('p-res-o' || h))
+      loop
+        assert v = v_solo || v_todo, format('%s: %s', q, v);
+      end loop;
+    end loop;
+  end loop;
+  assert app.autor_quien((select y from public.personal y where y.id = pg_temp.k('p-jefe-sa')), pg_temp.k('p-modera-b')) is null,
+    'de otro hospital, nada';
+  assert app.solicitud_como_esta(jsonb_populate_record(null::privado.solicitudes_acceso, jsonb_build_object(
+           'unidad_id', pg_temp.k('ub'), 'resuelta_por', pg_temp.k('p-modera-b'))), pg_temp.k('p-jefe-sa')) ->> 'por' is null;
+end $$;
+
+-- 6. Los hospitales no se ven.
 do $$
 declare x text; f jsonb;
 begin

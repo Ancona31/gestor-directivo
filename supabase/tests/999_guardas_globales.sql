@@ -808,6 +808,7 @@ begin
     ('app.guardado_choque(text,text,uuid,text[],jsonb,jsonb)', '{}'),
     ('app.guardado_listo(uuid,jsonb)', '{}'),
     ('app.guardado_quien(uuid)', '{}'),
+    ('app.autor_del_cambio(uuid, uuid, uuid, uuid, timestamptz)', '{}'),
     ('app.guardado_repetido(uuid,text,jsonb)', '{}'),
     ('app.guardado_ultimo_cambio(text,uuid,text[])', '{}'),
     ('app.guardados_protegidos(text)', '{}'),
