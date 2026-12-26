@@ -12,7 +12,7 @@ Lo que solo estaba en la conversación. El estado de cada pedido y los números 
 
 | PR | Migración | Falta |
 |---|---|---|
-| 297 Material, pedido (4 de 4) | 1387 | Terminado; revisa Quirófano (94); archivos vistos; al entrar el 281 trae `develop` y corre las rápidas. Dice que 12 pruebas de navegador de piso y quirófano fallan en su equipo también con `develop`: manda los nombres a Rendimiento y a los dueños |
+| 297 Material, pedido (4 de 4) | 1387 | Terminado; revisa Quirófano (94); archivos vistos; al entrar el 281 trae `develop` y corre las rápidas. Con la protección apagada, el Excel aún pisa un precio cambiado después de cotejar, igual que hoy; se quita al encender Material |
 | Acceso, cuatro menores del 295 | 1393 | Por abrir. Antes de encender Acceso, corregir la lista vacía que da un choque falso |
 | 267 Base, tocar otro módulo responde | — | Corregido (9ab0255f); no unir hasta que Rendimiento lo compruebe, después del 296 |
 | 247 Configuración en vivo | — | Quirófano corrige, Material comprueba |
