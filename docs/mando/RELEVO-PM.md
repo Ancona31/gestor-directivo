@@ -11,7 +11,7 @@ Lo que solo estaba en la conversación. El estado de cada pedido está en `TABLE
 | PR | Migración | Falta |
 |---|---|---|
 | 265 Base, tipos de cuenta | 1335 | Solo pruebas. Ya revisado por Acceso; archivos vistos |
-| 262 Acceso, cierre de la fase 1 | 1336 a 1338 | Ya revisado (5ca72a55); ver sus archivos. Se le suma «Dejar…» en cinco pantallas del 251: Base revisa solo eso. La protección de Acceso no se enciende sin este PR. Al unirse el 251, avisar a Acceso para que traiga `develop` y corra sus pruebas. Quitar la escritura directa: rama aparte, sin PR; pedirla días después de publicarse |
+| 262 Acceso, cierre de la fase 1 | 1336 a 1338 | En verde (245386ea); archivos vistos. Falta que Base revise solo «Dejar…». Si pasa antes que el 265 esté en verde, unir este primero y dar al 265 un número mayor. La protección de Acceso no se enciende sin este PR. Quitar la escritura directa: rama aparte, sin PR; pedirla días después de publicarse |
 | 257 Quirófano, fase 1 (1 de 5) | 1345 a 1347 | Quirófano corrige lo de la revisión (47), arregla el choque con el 244 y cambia números en un commit; Material comprueba. Pruebas |
 | 259 y 260 Base, fase 2 | Por dar | 259: revisado; Base lo parte en dos. Unir primero la base y, cuando esté en staging, la app: al revés nadie puede entrar. 260: Base lo corrige y saca una parte a un PR chico, que necesita número pronto; el resto va al final, con `develop` al día |
 | 266 Material, fase 1 (1 de 4) | 1340 a 1343 | Lo revisa Quirófano (50). Archivos vistos |
