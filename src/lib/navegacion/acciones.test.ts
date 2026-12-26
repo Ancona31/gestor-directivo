@@ -189,6 +189,15 @@ describe("guardar sin dudas", () => {
     expect(llamadas[2].clave).not.toBe(llamadas[0].clave);
   });
 
+  it("lo que esperaba detrás se nombra en el aviso", async () => {
+    const { accion } = accionDePrueba(cortada(), { ok: true, valor: "x" });
+    const p = { ...pedido(accion, "Penicilina"), detras: () => "Látex" };
+    await enviarAccion(p);
+    expect(enviosSinRespuesta()).toMatchObject([{ detras: "Látex" }]);
+    await enviarAccion(p);
+    expect(enviosSinRespuesta()).toEqual([]);
+  });
+
   it("lo que no se puede repetir no ofrece reintentar", async () => {
     const { accion } = accionDePrueba(cortada());
     await enviarAccion({ ...pedido(accion, "Una vez"), repetible: false }, () => undefined);
