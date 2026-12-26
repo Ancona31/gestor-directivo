@@ -70,6 +70,10 @@ Buscado en todo `src/` y en las funciones vigentes de una base local con las 405
 - **Lo usan:** `_piso/MarcoPiso.tsx` y `_piso/datos.ts` sirven a Quirófano, Colegiada y Jefatura; cambiarlos afecta a todos. Conviene que Base decida de quién son.
 
 ## RELEVO 26-dic-2026
+- **En qué va (26-dic, 03:30 UTC):** 241 (1313) y 242 (1314 y 1315) ya están al día con `develop` y con `base/piezas-guardado`; pasan `verificar:guardados` y corren en GitHub. A la vez se construyen, con ayudantes y migraciones provisionales 1400 a 1419:
+  - **2026-12-26-18 · Alergias, crónicas y anticoagulante** (fase 1 con los antecedentes en su renglón): rama `piso/antecedentes`, encima del 242. Termina cuando dos equipos guardan lo mismo a la vez y no se pierde nada.
+  - **2026-12-26-16 · Entrega de guardia:** rama `piso/entrega-una-vez`, encima del 241.
+  - Después, **2026-12-26-19 · Completar pendientes, opción A con círculo.** Cada uno en su PR, sin mezclar; avisar al Project Manager con cada PR en verde.
 - **Esta sesión sigue siendo la única de Piso** (Ángel, 26-dic); el relevo es para ella misma al resumirse su conversación. Orden: 1) terminar los PR 241, 240 y 242; 2) entrega de guardia (pedido 2026-12-26-16, abajo); 3) alergias (fase 1) junto con los antecedentes en su renglón, ya unidos el 234 y el 242; 4) completar pendientes, opción A; 5) «Cirugías hoy» del jefe. Cada uno espera su pedido.
 - **Cómo se une (Project Manager, 26-dic):** el 240 y el 242 pasaron la revisión de Rendimiento. Todo entra por el 242, que ya incluye el 240; no gastar pruebas en el 240 y cerrarlo cuando se una el 242. Al avisar que entró el 234: poner al día el 242 (1314 y 1315, `verificar:guardados`) y el 241 (1313) en la misma tanda, una sola corrida cada uno.
 - **Regla de Ángel:** corregir, buscar, probar y leer archivos largos lo hacen ayudantes que regresan 15 renglones o menos.
