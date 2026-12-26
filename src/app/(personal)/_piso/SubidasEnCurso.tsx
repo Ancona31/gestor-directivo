@@ -18,6 +18,7 @@ import { createPortal } from "react-dom";
 import { Aviso, Boton, Icono } from "@/componentes/ui";
 import { useLugarArriba } from "@/componentes/ui/useLugarArriba";
 import { rutaDeAcceso } from "@/lib/acceso/rutas-acceso";
+import { AntesDeSalir } from "./AntesDeSalir";
 import { AvisoDeSubida } from "./AvisoDeSubida";
 import { PILDORA, useAvisosDeGuardado } from "./AvisosDeGuardado";
 import type { Subida } from "./cola-de-subidas";
@@ -30,15 +31,23 @@ const GUARDADO_MS = 4_000;
 const cambiaLaPersona = (ruta: string) => rutaDeAcceso(ruta) || ruta === "/elige-nombre";
 
 export function SubidasEnCurso() {
+  return (
+    <>
+      <Subidas />
+      <AntesDeSalir />
+    </>
+  );
+}
+
+function Subidas() {
   const entrando = cambiaLaPersona(usePathname());
   const sinHoja = useSubidas().filter((s) => !s.enHoja);
   const [sinTerminar, setSinTerminar] = useState(false);
 
+  // Se dice a quien ya entró: mientras se entra, la marca espera a su persona (pestana.ts).
   useEffect(() => {
-    if (empezarDeNuevo()) queueMicrotask(() => setSinTerminar(true));
-  }, []);
-  useEffect(() => {
-    if (entrando && subidas.soltarTodo()) queueMicrotask(() => setSinTerminar(true));
+    if (entrando) soltarPorSesion();
+    else if (empezarDeNuevo()) queueMicrotask(() => setSinTerminar(true));
   }, [entrando]);
 
   // Bloqueada o con otra persona: en el acto, sin esperar a que cargue la pantalla de desbloqueo.

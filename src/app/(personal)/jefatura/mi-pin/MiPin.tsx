@@ -14,7 +14,7 @@ import {
   type IntentoPin,
   type MotivoSinPin,
 } from "@/lib/acceso/pin-jefe";
-import { salirJefe } from "@/lib/servidor/jefatura";
+import { salirDeLaCuenta } from "@/app/(personal)/_acceso/salir-de-la-cuenta";
 import { opcionesVerificacionCuenta, verificarCuenta } from "@/lib/servidor/passkeys";
 import {
   definirPinJefe,
@@ -23,6 +23,7 @@ import {
   verAvisoPinJefe,
 } from "@/lib/servidor/pin-jefe";
 import { CampoPin } from "../../_acceso/CampoPin";
+import { salirConCuidado } from "@/lib/navegacion/antes-de-salir";
 import { RUTA_PARTE } from "@/lib/navegacion/configuracion";
 import { noHuboRespuesta, fallaDeAccionCallada, guardarAccion } from "@/lib/navegacion/acciones";
 
@@ -112,16 +113,18 @@ export function MiPin({
                 ancho="completo"
                 cargando={ocupado}
                 onClick={() =>
-                  guardarAccion(
-                    iniciar,
-                    {
-                      nombre: "Cerrar sesión",
-                      accion: salirJefe,
-                      args: () => [],
-                      repetible: true,
-                      sinValor: true,
-                    },
-                    () => undefined,
+                  salirConCuidado(() =>
+                    guardarAccion(
+                      iniciar,
+                      {
+                        nombre: "Cerrar sesión",
+                        accion: salirDeLaCuenta,
+                        args: () => [],
+                        repetible: true,
+                        sinValor: true,
+                      },
+                      () => undefined,
+                    ),
                   )
                 }
               >
