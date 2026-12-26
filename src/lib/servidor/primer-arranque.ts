@@ -11,6 +11,7 @@ import {
   LIMITE_POR_IP,
   problemaPrimerArranque,
 } from "@/lib/acceso/primer-arranque";
+import { leer, TEXTO_SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 import { pasoPendiente } from "@/lib/datos/acceso";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { claveDeIntento, registrarIntento } from "@/lib/servidor/privilegiado/acceso";
@@ -28,6 +29,9 @@ export interface EstadoPrimerArranque {
 
 const NO_DISPONIBLE = "La instalación no está disponible.";
 const NO_SE_PUDO = "No se pudo instalar. Revisa el código y los datos, y vuelve a intentarlo.";
+/** Falló el sistema. Todo rechazo de los datos dice NO_SE_PUDO (no dice si ese correo ya tiene cuenta). */
+const NO_SE_TERMINO = "No se pudo instalar. Vuelve a intentarlo.";
+const DEMASIADOS = "Demasiados intentos. Espera unos minutos.";
 
 export async function instalarPrimerArranque(
   _previo: EstadoPrimerArranque,
@@ -40,18 +44,23 @@ export async function instalarPrimerArranque(
   const ip = ipDeCabeceras(await headers());
   // El freno cuenta TODOS los intentos (antes de mirar el código): por IP y para todo el sistema.
   const [porIp, global] = await Promise.all([
-    registrarIntento(
-      claveDeIntento("primer_arranque", ip),
-      LIMITE_POR_IP.maximo,
-      LIMITE_POR_IP.ventanaSegundos,
-    ).catch(() => false),
-    registrarIntento(
-      claveDeIntento("primer_arranque", "global"),
-      LIMITE_GLOBAL.maximo,
-      LIMITE_GLOBAL.ventanaSegundos,
-    ).catch(() => false),
+    leer(
+      registrarIntento(
+        claveDeIntento("primer_arranque", ip),
+        LIMITE_POR_IP.maximo,
+        LIMITE_POR_IP.ventanaSegundos,
+      ),
+    ),
+    leer(
+      registrarIntento(
+        claveDeIntento("primer_arranque", "global"),
+        LIMITE_GLOBAL.maximo,
+        LIMITE_GLOBAL.ventanaSegundos,
+      ),
+    ),
   ]);
-  if (!porIp || !global) return { error: "Demasiados intentos. Espera unos minutos." };
+  if (porIp === false || global === false) return { error: DEMASIADOS };
+  if (porIp !== true || global !== true) return { error: TEXTO_SIN_COMPROBAR };
 
   if (await hayCuentaLigada().catch(() => true)) return { error: NO_DISPONIBLE };
   if (!codigoCoincide(texto("codigo"), configurado)) return { error: NO_SE_PUDO };
@@ -69,9 +78,10 @@ export async function instalarPrimerArranque(
   const limpio = limpiarPrimerArranque(formulario);
 
   try {
-    await crearPrimerArranque(limpio);
+    const r = await crearPrimerArranque(limpio);
+    if (r !== "ok") return { error: r === "saturado" ? DEMASIADOS : NO_SE_PUDO };
   } catch {
-    return { error: NO_SE_PUDO };
+    return { error: NO_SE_TERMINO };
   }
 
   // Entra con lo que acaba de teclear; el siguiente paso es registrar su huella o cara.

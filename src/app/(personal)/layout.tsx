@@ -1,4 +1,8 @@
+import { headers } from "next/headers";
 import { Suspense, type ReactNode } from "react";
+import { CuidaPestana } from "../CuidaPestana";
+import { ZonaDeLaUnidad } from "@/componentes/ui";
+import { CABECERA_ZONA } from "@/lib/datos/sesion";
 import { VigiladorSesion } from "./_acceso/VigiladorSesion";
 import { CuidaMemoria } from "./_piso/AlInstante";
 import { BarraSigue } from "./_piso/BarraSigue";
@@ -11,10 +15,18 @@ import { PastillaPase } from "./hoy/pase/PastillaPase";
  * «Sigue» (lo recién hecho con «Deshacer» y lo siguiente: sobrevive al regreso desde un embudo).
  * No pinta nada más ni lee datos: cada pantalla sigue siendo dueña de su marco. Los dos van en
  * Suspense (usan la ruta, que solo existe al pedir la página) y no tienen contenido de espera.
+ *
+ * También da la zona de la unidad (`useZona`): el proxy ya la leyó con la sesión y la manda en una
+ * cabecera. Se entrega como promesa, sin esperarla, para que la pantalla no pierda su parte fija.
  */
 export default function LayoutPersonal({ children }: { children: ReactNode }) {
+  const zona = headers().then((h) => h.get(CABECERA_ZONA));
   return (
-    <>
+    <ZonaDeLaUnidad zona={zona}>
+      {/* La pestaña es de quien está: lo de otra persona no se queda. */}
+      <Suspense fallback={null}>
+        <CuidaPestana />
+      </Suspense>
       {children}
       <Suspense fallback={null}>
         <VigiladorSesion />
@@ -33,6 +45,6 @@ export default function LayoutPersonal({ children }: { children: ReactNode }) {
       <Suspense fallback={null}>
         <PastillaPase />
       </Suspense>
-    </>
+    </ZonaDeLaUnidad>
   );
 }

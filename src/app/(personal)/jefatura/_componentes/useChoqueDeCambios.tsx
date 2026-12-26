@@ -16,6 +16,8 @@ interface Eleccion {
   textoPoner: string;
   /** Vuelve a guardar lo propio con lo que se acaba de enseñar como visto. */
   poner: () => void;
+  /** «Dejar…»: quita de la pantalla lo que se escribió. Con la X, lo escrito se queda. */
+  dejar?: () => void;
 }
 
 interface Hecho {
@@ -128,6 +130,10 @@ export function useChoqueDeCambios({
         textoPoner={conflicto.textoPoner}
         alPoner={conflicto.poner}
         alCerrar={() => setAbierta(false)}
+        alDejar={() => {
+          setAbierta(false);
+          conflicto.dejar?.();
+        }}
         guardando={ocupado}
       />
     ) : conflicto ? (

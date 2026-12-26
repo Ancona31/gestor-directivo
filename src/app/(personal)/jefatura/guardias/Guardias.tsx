@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import {
   Boton,
   EstadoVacio,
@@ -32,11 +32,11 @@ import {
 import { congelar, vistoTrasChoque, type Visto } from "@/lib/dominio/guardado";
 import type { ArranqueVisto } from "@/lib/datos/jefatura/operaciones";
 import {
-  activarGuardia,
   crearGuardia,
   fijarRotacion,
   iniciarGuardias,
   ordenarRotacion,
+  ponerGuardiaActiva,
   renombrarGuardia,
 } from "../acciones";
 import type { DiaDeGuardia, Guardias as DatosGuardias, PersonaFicha } from "../datos";
@@ -125,6 +125,10 @@ export function Guardias({
     .flatMap((r) => r.ausencias.map((a) => ({ ...a, persona: r })))
     .sort((a, b) => (a.desde < b.desde ? -1 : 1));
 
+  // La misma en las dos pantallas de abajo: al llegar las guardias de otra persona, la tarjeta abierta no se rehace ni
+  // pierde el foco.
+  const tarjetaDeChoque = <Fragment key="choque">{tarjeta}</Fragment>;
+
   // ── Primera configuración: un toque ───────────────────────────────────────
   if (datos.catalogo.length === 0) {
     return (
@@ -149,7 +153,7 @@ export function Guardias({
             ))}
           </div>
         </div>
-        {tarjeta}
+        {tarjetaDeChoque}
       </Pantalla>
     );
   }
@@ -189,13 +193,13 @@ export function Guardias({
         accion: (clave) => fijarRotacion(nueva.ancla, nueva.orden, { visto, clave }),
         alChocar: (choque) => {
           const otra = vistoTrasChoque(visto, choque);
-          setEdicion(null);
           return {
             titulo: "La rotación ya cambió",
             tuyo: armar(otra.rotacion),
             textoDejar: "Dejar la de ahora",
             textoPoner: "Poner la mía",
             poner: () => fijar(otra, armar, mensaje),
+            dejar: () => setEdicion(null),
           };
         },
         alGuardar: () => ({ mensaje: mensaje(nueva) }),
@@ -282,13 +286,13 @@ export function Guardias({
         alChocar: (choque) => {
           const otro = vistoTrasChoque(visto, choque);
           const mio = ordenConLoDeOtros(visto.orden, otro.orden, nuevo);
-          setOrden(null);
           return {
             titulo: "El orden ya cambió",
             tuyo: mio,
             textoDejar: "Dejar el de ahora",
             textoPoner: "Poner el mío",
             poner: () => guardarOrden(mio, otro),
+            dejar: () => setOrden(null),
           };
         },
         alGuardar: (r) => {
@@ -312,13 +316,13 @@ export function Guardias({
         accion: (clave) => renombrarGuardia(id, nuevo, { visto, clave }),
         alChocar: (choque) => {
           const otro = vistoTrasChoque(visto, choque);
-          setEdicion(null);
           return {
             titulo: "El nombre ya cambió",
             tuyo: nuevo,
             textoDejar: `Dejar ${otro.nombre}`,
             textoPoner: `Poner ${nuevo}`,
             poner: () => ponerNombre(id, nuevo, otro),
+            dejar: () => setEdicion(null),
           };
         },
         alGuardar: () => ({
@@ -350,15 +354,20 @@ export function Guardias({
     guardar(
       ...pedido({
         envio: { id, activa },
-        accion: (clave) => activarGuardia(id, activa, { visto, clave }),
-        alGuardar: () => ({
+        accion: (clave) => ponerGuardiaActiva(id, activa, { visto, clave }),
+        alGuardar: (r) => ({
           mensaje: activa
             ? `La guardia ${g?.nombre} vuelve a la rotación desde mañana.`
             : `La guardia ${g?.nombre} sale de la rotación desde mañana. Sus residentes la conservan hasta que los cambies.`,
-          deshacer: deshacer(
-            (clave) => activarGuardia(id, !activa, { visto: congelar({ activa }), clave }),
-            activa,
-          ),
+          // Si otra persona ya la había dejado así, no hay nada propio que deshacer.
+          deshacer: r.cambio
+            ? deshacer(
+                (clave) =>
+                  // Al deshacer «Desactivar» vuelve a su lugar; «Reactivar» la pone al final.
+                  ponerGuardiaActiva(id, !activa, { visto: congelar({ activa }), clave }, !activa),
+                activa,
+              )
+            : undefined,
         }),
       }),
     );
@@ -373,7 +382,8 @@ export function Guardias({
         alGuardar: (r) => ({
           mensaje: `Guardia ${nombre} creada; entra al final de la rotación desde mañana.`,
           deshacer: deshacer(
-            (clave) => activarGuardia(r.id, false, { visto: congelar({ activa: true }), clave }),
+            (clave) =>
+              ponerGuardiaActiva(r.id, false, { visto: congelar({ activa: true }), clave }),
             true,
           ),
         }),
@@ -612,7 +622,7 @@ export function Guardias({
         guardando={ocupado}
         error={error}
       />
-      {tarjeta}
+      {tarjetaDeChoque}
     </Pantalla>
   );
 }

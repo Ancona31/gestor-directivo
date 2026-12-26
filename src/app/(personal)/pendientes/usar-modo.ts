@@ -10,6 +10,7 @@ import {
   type EstadoModo,
   type PantallaModo,
 } from "@/lib/dominio/pendientera";
+import { casilla } from "@/lib/navegacion/pestana";
 
 /**
  * Lo que comparten el modo pendientes y la tarjeta «Ahora» de Resumen de piso: el mismo aparato y
@@ -18,7 +19,7 @@ import {
  */
 
 const ESCRITORIO = "(min-width: 1024px)";
-const CLAVE = "argus.modo.aparato";
+const CASILLA = casilla("argus.modo.aparato");
 
 function suscribir(cambio: () => void) {
   const m = window.matchMedia(ESCRITORIO);
@@ -33,12 +34,8 @@ function suscribir(cambio: () => void) {
 }
 
 function elegido(): Dispositivo | null {
-  try {
-    const v = window.localStorage.getItem(CLAVE);
-    return v === "telefono" || v === "computadora" ? v : null;
-  } catch {
-    return null;
-  }
+  const v = CASILLA.leer();
+  return v === "telefono" || v === "computadora" ? v : null;
 }
 
 function leer(): Dispositivo {
@@ -52,11 +49,7 @@ function leer(): Dispositivo {
 export function useDispositivo(): [Dispositivo, (d: Dispositivo) => void] {
   const d = useSyncExternalStore(suscribir, leer, () => "telefono" as const);
   const cambiar = useCallback((x: Dispositivo) => {
-    try {
-      window.localStorage.setItem(CLAVE, x);
-    } catch {
-      // Sin almacenamiento: vale para esta visita.
-    }
+    CASILLA.poner(x);
     window.dispatchEvent(new Event("argus-aparato"));
   }, []);
   return [d, cambiar];

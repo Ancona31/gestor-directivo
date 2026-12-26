@@ -11,21 +11,13 @@ import {
   type PreferenciaEfectos,
   type SenalesEquipo,
 } from "./efectos";
+import type { Llave } from "@/lib/navegacion/llaves";
+import { casilla } from "@/lib/navegacion/pestana";
 
-function leer(clave: string): string | null {
-  try {
-    return window.localStorage.getItem(clave);
-  } catch {
-    return null;
-  }
-}
-function escribir(clave: string, valor: string | null) {
-  try {
-    if (valor === null) window.localStorage.removeItem(clave);
-    else window.localStorage.setItem(clave, valor);
-  } catch {
-    /* almacenamiento bloqueado: queda solo para esta visita */
-  }
+const leer = (clave: Llave) => casilla(clave).leer();
+function escribir(clave: Llave, valor: string | null) {
+  if (valor === null) casilla(clave).quitar();
+  else casilla(clave).poner(valor);
 }
 
 export function senalesDelNavegador(): SenalesEquipo {

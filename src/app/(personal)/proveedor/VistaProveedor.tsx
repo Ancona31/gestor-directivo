@@ -101,6 +101,7 @@ export function VistaProveedor({
               dia={pagina.valor.dia}
               solicitudes={pagina.valor.solicitudes}
               confirmar={confirmar}
+              releer={() => router.refresh()}
             />
           )}
         </>

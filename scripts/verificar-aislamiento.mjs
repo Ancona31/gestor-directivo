@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Verificador de aislamiento de la app (docs/propuestas/multiunidad-auditoria-app.md §8, reglas
-// 2 y 6; multiunidad-auditoria-bd.md §8, regla 6). Tres reglas baratas para varias unidades:
+// 2 y 6; multiunidad-auditoria-bd.md §8, regla 6). Cuatro reglas baratas para varias unidades:
 //
 //  1. Sin caché de datos compartida entre sesiones: en src/ y worker/src/ no aparece "use cache" (ni sus
 //     variantes "use cache: …"), cacheTag, unstable_cache ni revalidateTag. Solo cache() de React,
@@ -18,14 +18,17 @@
 //     - Además, desde ULTIMA_MIGRACION_FECHAS en adelante, ni una llamada a app.fecha_merida( ni a
 //       app.fecha_bitacora( (zona fija por dentro); fuera de comentarios. La hora local se pide a
 //       app.fecha_local(instante, zona) con la zona de la unidad del servicio.
-//  3. El hospital no llega como parámetro donde no hay RLS que lo revise: ninguna función exportada de
+//  3. Ni un uso nuevo en src/ de los ayudantes de zona fija (AYUDANTES_DE_ZONA_FIJA). La lista por
+//     archivo está en scripts/zona-fija-permitida.json y solo puede bajar; no cuentan las pruebas ni
+//     las líneas de comentario. Los de zona obligatoria están en src/lib/dominio/fechas.ts.
+//  4. El hospital no llega como parámetro donde no hay RLS que lo revise: ninguna función exportada de
 //     src/lib/servidor/privilegiado/ (corre con la clave de servicio) ni de worker/src/ recibe un
 //     servicio, una unidad o un hospital. Sale de la sesión o de una fila ya comprobada. Las
 //     excepciones, con su razón, en HOSPITAL_PERMITIDO: la lista solo baja.
 //
-// Uso: node scripts/verificar-aislamiento.mjs [--raiz DIR]
+// Uso: node scripts/verificar-aislamiento.mjs [--raiz DIR] [--listar]
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { extname, join, relative, resolve, sep } from "node:path";
+import { dirname, extname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const LITERAL_ZONA = "America/Merida";
@@ -34,15 +37,54 @@ export const LITERAL_ZONA = "America/Merida";
 export const ZONA_PERMITIDA_SRC = {
   "src/app/(personal)/_piso/formato.ts": 1,
   "src/componentes/censo/VisorAdjuntos.tsx": 1,
-  "src/componentes/censo/ingreso/EmbudoIngreso.tsx": 2,
   "src/lib/dominio/censo/antiguedad.ts": 1,
   "src/lib/dominio/censo/historial.ts": 1,
   "src/lib/dominio/censo/ingreso.ts": 1,
   "src/lib/dominio/censo/laboratorios.ts": 2,
-  "src/lib/dominio/censo/salidas.ts": 5,
   "src/lib/dominio/censo/vigencia.ts": 1,
   "src/lib/dominio/fechas.ts": 1,
 };
+
+const AQUI = dirname(fileURLToPath(import.meta.url));
+
+/** Usos de los ayudantes de zona fija congelados el 2026-12-26: {archivo: usos}. Solo pueden bajar. */
+export const ZONA_FIJA_PERMITIDA = JSON.parse(
+  readFileSync(join(AQUI, "zona-fija-permitida.json"), "utf8"),
+);
+
+/** Los de src/lib/dominio/fechas.ts y sus copias en otros archivos, que suponen una sola zona. */
+export const AYUDANTES_DE_ZONA_FIJA = [
+  "ZONA_HORARIA",
+  "fechaMerida",
+  "fechaHoraMerida",
+  "horaMerida",
+  "diaMerida",
+  "anioMerida",
+  "hoyMerida",
+  "useHoyMerida",
+  "paredMerida",
+  "instanteMerida",
+  "instanteDesdeParedMerida",
+  "diasNaturales",
+  "zonaODeFabrica",
+];
+
+// `fechaBitacora` también es el nombre de un dato del censo: solo cuenta al llamarla.
+const USO_ZONA_FIJA = new RegExp(
+  `\\b(?:fechaBitacora(?=\\()|(?:${AYUDANTES_DE_ZONA_FIJA.join("|")})\\b)`,
+  "g",
+);
+
+/** Usos de los ayudantes de zona fija en un texto, sin contar las líneas de comentario. */
+export function contarZonaFija(texto) {
+  return texto
+    .split("\n")
+    .filter((l) => !/^\s*(\/\/|\/\*|\*)/.test(l))
+    .reduce((n, l) => n + [...l.matchAll(USO_ZONA_FIJA)].length, 0);
+}
+
+/** Migraciones nuevas que sí nombran la zona: la lista de las zonas válidas. */
+export const MIGRACIONES_CON_LA_LISTA_DE_ZONAS = new Set(["1352_zona_valida.sql"]);
 
 /** Última migración existente al congelar la regla: de ahí en adelante, ni una aparición. */
 export const ULTIMA_MIGRACION = 168;
@@ -196,6 +238,19 @@ function* archivos(dir) {
   }
 }
 
+/** Usos de los ayudantes de zona fija en DIR/src, sin las pruebas: {archivo: usos}. */
+export function usosDeZonaFija(raiz) {
+  const src = join(raiz, "src");
+  const usos = {};
+  if (!existsSync(src)) return usos;
+  for (const ruta of archivos(src)) {
+    if (!/(?<!\.test)\.tsx?$/.test(ruta)) continue;
+    const n = contarZonaFija(readFileSync(ruta, "utf8"));
+    if (n > 0) usos[normalizar(relative(raiz, ruta))] = n;
+  }
+  return Object.fromEntries(Object.entries(usos).sort(([a], [b]) => (a < b ? -1 : 1)));
+}
+
 /**
  * Revisa DIR/src, DIR/worker/src y DIR/supabase/migrations. Devuelve {hallazgos: [{archivo, linea?, motivo}],
  * avisos: [texto]}.
@@ -207,6 +262,7 @@ export function revisarRaiz(
     ultimaMigracion = ULTIMA_MIGRACION,
     anteriores = MIGRACIONES_ANTERIORES_A_LA_REGLA,
     ultimaMigracionFechas = ULTIMA_MIGRACION_FECHAS,
+    zonaFija = ZONA_FIJA_PERMITIDA,
     hospitalPermitido = HOSPITAL_PERMITIDO,
   } = {},
 ) {
@@ -236,6 +292,26 @@ export function revisarRaiz(
       ) {
         for (const f of funcionesConHospital(texto)) conHospital.add(`${archivo}: ${f}`);
       }
+    }
+  }
+  const usos = usosDeZonaFija(raiz);
+  for (const [archivo, n] of Object.entries(usos)) {
+    const tope = zonaFija[archivo] ?? 0;
+    if (n > tope) {
+      hallazgos.push({
+        archivo,
+        motivo:
+          `${n} ${n === 1 ? "uso" : "usos"} de ayudantes de zona fija (permitidos: ${tope}); ` +
+          `usa los que piden la zona de la unidad (src/lib/dominio/fechas.ts)`,
+      });
+    }
+  }
+  for (const [archivo, tope] of Object.entries(zonaFija)) {
+    const n = usos[archivo] ?? 0;
+    if (n < tope) {
+      avisos.push(
+        `${archivo}: ayudantes de zona fija, bajó a ${n} (lista: ${tope}); baja el número en scripts/zona-fija-permitida.json.`,
+      );
     }
   }
   for (const f of conHospital) {
@@ -288,7 +364,7 @@ export function revisarRaiz(
           });
         }
       }
-      const n = contarZona(texto);
+      const n = MIGRACIONES_CON_LA_LISTA_DE_ZONAS.has(nombre) ? 0 : contarZona(texto);
       if (n > 0) {
         hallazgos.push({
           archivo: `supabase/migrations/${nombre}`,
@@ -306,6 +382,10 @@ export function revisarRaiz(
 function principal() {
   const i = process.argv.indexOf("--raiz");
   const raiz = resolve(i > 0 ? process.argv[i + 1] : ".");
+  if (process.argv.includes("--listar")) {
+    console.log(JSON.stringify(usosDeZonaFija(raiz), null, 2));
+    return 0;
+  }
   console.log(`Aislamiento: revisando src/, worker/src/ y supabase/migrations/ en ${raiz}`);
   const { hallazgos, avisos } = revisarRaiz(raiz);
   for (const a of avisos) console.log(`  · ${a}`);
@@ -318,7 +398,9 @@ function principal() {
     );
     return 1;
   }
-  console.log('✓ Sin caché compartida, sin "America/Merida" nuevos y sin hospital por parámetro.');
+  console.log(
+    '✓ Sin caché compartida, sin "America/Merida" ni ayudantes de zona fija nuevos y sin hospital por parámetro.',
+  );
   return 0;
 }
 

@@ -13,6 +13,7 @@ import {
   sembrarJefatura,
   type Jefatura,
   envejecerSesion,
+  revocarSesion,
   sesionesDe,
 } from "./apoyo/supabase";
 import { abrirBloque } from "./apoyo/tarjeta";
@@ -338,3 +339,85 @@ test("si la página se va a media subida, lo dice al volver sin nombrar al pacie
   await expect(dicho).toHaveCount(0);
   await ctx.close();
 });
+
+test.describe("cerrar sesión con una foto a medio subir", () => {
+  async function conFotoSubiendo(browser: Browser) {
+    const { j, a } = await servicio();
+    const { ctx, page } = await entrar(browser, j);
+    const hoja = await elegirFoto(page, await abrirFicha(page, A), await fotoDeHoja(page));
+    const soltar = await detenerSubida(page);
+    await hoja.getByRole("button", { name: "Guardar estudio" }).click();
+    await expect(hoja.getByText(/Subiendo… sin guardar aún/)).toBeVisible();
+    // Sin recargar: la subida vive en esta página.
+    await page.evaluate(() =>
+      (window as unknown as { next: { router: { push(a: string): void } } }).next.router.push(
+        "/mas",
+      ),
+    );
+    const cerrar = page.getByRole("button", { name: /^Cerrar sesión/ });
+    await cerrar.click();
+    await expect(page.getByRole("alertdialog", { name: "Hay fotos subiendo" })).toBeVisible();
+    return { ctx, page, a, soltar, cerrar };
+  }
+
+  test("pregunta antes; si se espera, la foto se guarda y ya se puede salir", async ({
+    browser,
+  }) => {
+    const { ctx, page, a, soltar, cerrar } = await conFotoSubiendo(browser);
+    await page.getByRole("button", { name: "Esperar" }).click();
+    await expect(page.getByRole("alertdialog", { name: "Hay fotos subiendo" })).toBeHidden();
+    await expect(aviso(page, "subiendo")).toContainText(A);
+    await cerrar.click();
+    soltar();
+    const yaEsta = page.getByRole("alertdialog", { name: "Ya se guardó todo" });
+    await expect(yaEsta).toBeVisible({ timeout: 20_000 });
+    expect(await guardados(a)).toHaveLength(1);
+    await yaEsta.getByRole("button", { name: "Salir" }).click();
+    await expect(page).toHaveURL(/\/desbloquear/);
+    await ctx.close();
+  });
+
+  test("si aun así se sale, sale sin otra pregunta y la foto no se guarda", async ({ browser }) => {
+    const { ctx, page, a } = await conFotoSubiendo(browser);
+    await page.getByRole("button", { name: "Salir", exact: true }).click();
+    await expect(page).toHaveURL(/\/desbloquear/);
+    expect(await guardados(a)).toHaveLength(0);
+    await ctx.close();
+  });
+});
+
+for (const [quien, ancho] of [
+  ["la misma persona", 1440],
+  ["la misma persona", 390],
+  ["otra persona", 1440],
+] as const)
+  test(`la sesión termina sola con una foto a medio subir y vuelve a entrar ${quien} (${ancho})`, async ({
+    browser,
+  }) => {
+    const { j } = await servicio();
+    const { ctx, page } = await entrar(browser, j);
+    const hoja = await elegirFoto(page, await abrirFicha(page, A), await fotoDeHoja(page));
+    await detenerSubida(page);
+    await hoja.getByRole("button", { name: "Guardar estudio" }).click();
+    await expect(hoja.getByText(/Subiendo… sin guardar aún/)).toBeVisible();
+    await page.setViewportSize({ width: ancho, height: 900 });
+    for (const s of await sesionesDe(j.servicioId)) if (!s.revocada_en) await revocarSesion(s.id);
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await expect(page).toHaveURL(/\/sin-acceso/, { timeout: 30_000 });
+    await expect(aviso(page, "sin-terminar")).toHaveCount(0);
+
+    const suya = quien === "la misma persona";
+    await page.goto(
+      `/e/${await crearEnlacePersona(j.servicioId, suya ? j.residente : j.medicos[0])}`,
+    );
+    await expect(page).toHaveURL(/\/hoy$/);
+    await expect(page.getByText("Resumen de piso").filter({ visible: true }).first()).toBeVisible();
+    if (suya) {
+      await expect(aviso(page, "sin-terminar")).toContainText("Una foto no terminó de guardarse");
+      await expect(aviso(page, "sin-terminar")).not.toContainText(A);
+    } else {
+      await expect(aviso(page, "sin-terminar")).toHaveCount(0);
+      expect(await page.evaluate(() => sessionStorage.getItem("gd_foto_sin_terminar"))).toBeNull();
+    }
+    await ctx.close();
+  });

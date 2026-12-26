@@ -42,7 +42,7 @@ import { entregarCodigosFaltantes } from "@/lib/servidor/envio-codigos";
 import { bajaProveedor } from "@/lib/servidor/proveedores";
 import { EntregarCodigos } from "../../_acceso/AgregarYEnviar";
 import { ImprimirHojaCodigos, type TiraCodigo } from "../../_acceso/HojaCodigos";
-import { cambiarActivo, cambiarRotacion, cerrarDispositivosDe } from "../acciones";
+import { cambiarRotacion, cerrarDispositivosDe, darDeBajaOReactivar } from "../acciones";
 import { cambiarDireccionHospital } from "./acciones";
 import { AgregarPersonas } from "./AgregarPersonas";
 import { useTarjetaDeChoque } from "../_componentes/useTarjetaDeChoque";
@@ -196,7 +196,6 @@ export function Accesos({
       if (!r.ok) {
         const choque = "choque" in r ? r.choque : undefined;
         if (!choque) return setError(r.error);
-        setFechaFin(null);
         return abrirChoque(choque, {
           modo: "elegir",
           titulo: "La rotación ya cambió",
@@ -207,6 +206,7 @@ export function Accesos({
           textoDejar: "Dejar lo de ahora",
           textoPoner: "Poner lo mío",
           alPoner: () => guardarFin(p, fin, vistoTrasChoque(visto, choque), crypto.randomUUID()),
+          alDejar: () => setFechaFin(null),
         });
       }
       setFechaFin(null);
@@ -783,8 +783,9 @@ export function Accesos({
                   if (!r.ok) return setError(r.error);
                   return avisar("Dado de baja.");
                 }
-                if (p.version === null) return setError("Recarga la página y vuelve a intentarlo.");
-                const r = await cambiarActivo(p.id, p.version, false).catch(noSabemos);
+                const r = await darDeBajaOReactivar(p.id, false, crypto.randomUUID()).catch(
+                  noSabemos,
+                );
                 if (!r.ok) return setError(r.error);
                 avisar(`${nombreTres(p.nombre)} ya no puede entrar.`);
               });

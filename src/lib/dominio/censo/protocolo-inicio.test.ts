@@ -93,7 +93,7 @@ describe("«Iniciar protocolo quirúrgico» (0510)", () => {
     expect(leyendaRenglon(r("rx_torax"), ahora)).toBe("Ya pedido · hoy 08:10 · no se duplica");
     expect(leyendaRenglon(r("vpa"), ahora)).toBe("Ya tiene: apto · antier");
     expect(leyendaRenglon(r("vpo"), ahora)).toBe(
-      "La regla no la pide (45 años o menos, sin crónicas)",
+      "La regla no la pide (45 años o menos, sin crónicas anotadas)",
     );
     expect(leyendaRenglon(r("ecg"), ahora)).toBe("Falta");
     expect(

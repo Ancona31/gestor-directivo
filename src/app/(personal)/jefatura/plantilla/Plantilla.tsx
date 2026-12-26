@@ -41,11 +41,9 @@ import {
 import {
   anularAusencia,
   anularSuplencia,
-  cambiarActivo,
   cerrarDispositivosDe,
   crearEnlacePersona,
   desbloquearPin,
-  editarPersona,
   registrarAusencia,
   revocarEnlacePersona,
   type CampoPersona,
@@ -338,28 +336,12 @@ export function Plantilla({
             : campo === "telegram_usuario"
               ? { tipo: "texto", valor: p.telegram ?? "", marcador: "@usuario o teléfono" }
               : { tipo: "texto", valor: p.nombre, autocompletar: "off" };
+    const guardarDato = protegidos.dato(p, campo, titulos[campo]);
     setEdicion({
       titulo: titulos[campo],
       definicion,
       vaciable: campo === "telegram_usuario" || (campo === "matricula" && p.tipo !== "medico_base"),
-      guardar: (valor) =>
-        guardar(
-          () =>
-            editarPersona(
-              p.id,
-              // Nombre y Telegram viven en personal; matrícula, turno y grado en su tabla propia.
-              campo === "nombre_completo" || campo === "telegram_usuario"
-                ? p.version
-                : (p.versionPropia ?? 1),
-              campo,
-              valor === null ? null : String(valor),
-            ),
-          (r) => ({
-            mensaje: `${titulos[campo]} de ${p.nombre} guardado.`,
-            deshacer: () => editarPersona(p.id, r.version, campo, r.anterior),
-          }),
-          (ok) => ok && setEdicion(null),
-        ),
+      guardar: (valor) => guardarDato(valor === null ? null : String(valor)),
     });
   }
 
@@ -384,15 +366,7 @@ export function Plantilla({
   }
 
   function alternarActivo(p: PersonaFicha) {
-    const activo = !p.activo;
-    guardar(
-      () => cambiarActivo(p.id, p.version, activo),
-      (r) => ({
-        mensaje: activo ? `${p.nombre} vuelve a la plantilla.` : `${p.nombre} quedó inactivo.`,
-        deshacer: () => cambiarActivo(p.id, r.version, !activo, r.lugarPrevio),
-      }),
-      () => setConfirmar(null),
-    );
+    protegidos.cambiarA(p, !p.activo, () => setConfirmar(null));
   }
 
   function cerrarDispositivos(p: PersonaFicha) {

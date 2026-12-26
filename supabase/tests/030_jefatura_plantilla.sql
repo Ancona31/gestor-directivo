@@ -108,7 +108,7 @@ select pg_temp.debe_fallar(
   $q$delete from public.personal where id = (select id from public.personal where nombre_completo = 'Residente Prueba')$q$, 'delete de personal');
 
 -- ── Días quirúrgicos y de consulta ─────────────────────────────────────────────
--- Lo que la app escribe (jefatura/acciones.ts): día y actividad; el turno no (0250).
+-- Directo se escribe el día y la actividad; el turno no (0250). La app los guarda con su función (abajo).
 insert into public.asignaciones_semanales (unidad_id, servicio_id, personal_id, dia_semana, actividad)
 values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1',
         '00000000-0000-0000-0000-000000000101', 2, 'quirofano'),
@@ -144,6 +144,20 @@ select pg_temp.debe_fallar(
   'cambiar el día (columna sin grant)');
 select pg_temp.debe_fallar(
   $q$delete from public.asignaciones_semanales$q$, 'delete de asignaciones');
+-- Por la función (1322): lo que quita se anula, y lo que agrega o deja queda vigente.
+do $$
+begin
+  assert app.fn_guardar_dias('00000000-0000-0000-0000-000000000101', 'quirofano', array[2])
+         = '{"anteriores": [2, 4], "quedaron": [2]}';
+  assert (select count(*) from public.asignaciones_semanales where anulado_en is not null) = 2;
+  assert (select count(*) from public.asignaciones_semanales where anulado_en is null) = 2;
+  -- Los mismos días: contesta que quedaron como estaban y no escribe.
+  assert app.fn_guardar_dias('00000000-0000-0000-0000-000000000101', 'quirofano', array[2])
+         = '{"anteriores": [2], "quedaron": [2]}';
+  assert (select count(*) from public.asignaciones_semanales) = 4, 'sin renglones de más';
+  perform app.fn_guardar_dias('00000000-0000-0000-0000-000000000101', 'quirofano', array[4, 2]);
+  assert (select count(*) from public.asignaciones_semanales where anulado_en is null) = 3;
+end $$;
 
 -- ── Orden del rol ──────────────────────────────────────────────────────────────
 do $$
@@ -218,6 +232,13 @@ begin
   assert (select orden_rol from public.medicos_base
            where personal_id = '00000000-0000-0000-0000-000000000102') is null, 'la baja lo saca del rol';
   assert not exists (select from app.rol_del_servicio() where nombre_completo = 'Dr. Prueba 2');
+  -- Por las funciones (1337): contestan el lugar que tenía, y la reactivación se lo regresa si sigue libre.
+  assert app.fn_reactivar_persona('00000000-0000-0000-0000-000000000102', 3::smallint) - 'cambio'
+         = '{"igual": false, "lugar": 3}', 'reactivar lo regresa a su lugar';
+  assert exists (select from app.rol_del_servicio() where nombre_completo = 'Dr. Prueba 2' and orden_rol = 3);
+  assert app.fn_baja_persona('00000000-0000-0000-0000-000000000102') - 'cambio' = '{"igual": false, "lugar": 3}',
+    'la baja contesta el lugar que tenía';
+  assert not exists (select from app.rol_del_servicio() where nombre_completo = 'Dr. Prueba 2');
   assert exists (select from public.personal where id = '00000000-0000-0000-0000-000000000102' and not activo),
     'el jefe sigue viendo al inactivo';
 end $$;
@@ -251,6 +272,8 @@ begin
   assert pg_temp.filas($q$update public.personal set nombre_completo = 'Hackeado'
                           where id = '00000000-0000-0000-0000-000000000101'$q$) = 0, 'B no edita a A';
 end $$;
+select pg_temp.debe_fallar(
+  $q$select app.fn_editar_persona('00000000-0000-0000-0000-000000000101', 'nombre_completo', 'Otro Nombre')$q$, 'B no edita a A por la función');
 select pg_temp.debe_fallar(
   $q$select app.fn_ordenar_rol(array['00000000-0000-0000-0000-000000000103']::uuid[])$q$, 'B ordena el rol de A');
 

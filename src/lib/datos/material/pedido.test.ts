@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { congelar } from "@/lib/dominio/guardado";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import type { CargaPedido } from "@/lib/material/pedido";
 import {
@@ -101,11 +102,23 @@ describe("«No requiere» y el vale impreso", () => {
   };
   it("si la base no deja quitar el pendiente, dice por qué", async () => {
     const { c, rpc } = con({ code: "P0001", hint: "estado", message: "El material ya se pidió" });
-    expect((await noRequiere(c, ID)).resultado).toEqual({
+    expect(
+      (await noRequiere(c, ID, congelar({ requiere_material: true }), CIRUGIA)).resultado,
+    ).toEqual({
       ok: false,
       error: "El material ya se pidió.",
     });
-    expect(rpc).toHaveBeenCalledWith("fn_material_no_requiere", { p_estancia: ID });
+    expect(rpc).toHaveBeenCalledWith("fn_material_no_requiere", {
+      p_estancia: ID,
+      p_visto: { requiere_material: true },
+      p_clave: CIRUGIA,
+    });
+  });
+  it("sin clave, o con un visto que no es de aquí, no llega a la base", async () => {
+    const { c, rpc } = con(null);
+    await noRequiere(c, ID, congelar({ requiere_material: null }), "x");
+    await noRequiere(c, ID, congelar({}) as never, CIRUGIA);
+    expect(rpc).not.toHaveBeenCalled();
   });
   it("marcar el vale no refresca la ficha (su hoja sigue abierta)", async () => {
     const { c, rpc } = con(null);

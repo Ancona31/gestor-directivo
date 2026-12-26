@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ahoraDelServidor } from "@/lib/dominio/reloj";
 import {
   AlertaClinica,
   BarraBusqueda,
@@ -47,6 +48,7 @@ import {
   SIEMPRE_PRENDIDAS,
   sonApagadasDeFabrica,
   type EstadoVisible,
+  conPendientesAbiertos,
 } from "@/lib/dominio/censo";
 import {
   COLUMNA_TAREA,
@@ -157,7 +159,7 @@ const TAMANOS_CELDA_CAMA: TamanosCama = {
  * se ocultan. El orden del resto es el del servicio (lo dicta el jefe, 0206): aquí van en el de
  * fábrica y `ordenarSegun` las acomoda.
  */
-function crearColumnas(ctx: ContextoVista): ColumnaDatos<PacienteDelCenso>[] {
+function crearColumnas(ctx: ContextoVista, zona: string | null): ColumnaDatos<PacienteDelCenso>[] {
   const medicos = ctx.medicos;
   const lista: ColumnaDatos<PacienteDelCenso>[] = [
     {
@@ -356,7 +358,7 @@ function crearColumnas(ctx: ContextoVista): ColumnaDatos<PacienteDelCenso>[] {
             <ChipEstado
               estado={p.estadoEfectivo}
               atencion={!!p.alertaTiempo}
-              cirugia={{ fecha: p.cirugia?.fecha_programada, ahora: new Date() }}
+              cirugia={{ fecha: p.cirugia?.fecha_programada, ahora: ahoraDelServidor(), zona }}
             />
           </span>
         );
@@ -492,6 +494,7 @@ export function Censo(props: {
       esJefe={props.esJefe}
       rol={props.tipo ?? (props.esJefe ? "jefe" : null)}
       pacientes={props.censo.pacientes}
+      versionCenso={props.censo.generadoEn}
       cuotaAdjuntos={{
         archivos: props.censo.config.adjuntos_max_por_estancia,
         mb: props.censo.config.adjuntos_mb_por_estancia,
@@ -591,7 +594,8 @@ function Contenido({
   const [colapsadasOficial, setColapsadasOficial] = useState<string[]>([]);
   // Nombre corto de cada médico del censo («Dra. Cámara»), el mismo que en el impreso.
   const ctx = useMemo(() => contextoVista(censo.pacientes, yo), [censo.pacientes, yo]);
-  const columnas = useMemo(() => crearColumnas(ctx), [ctx]);
+  const zona = censo.zonaHoraria;
+  const columnas = useMemo(() => crearColumnas(ctx, zona), [ctx, zona]);
   const columnaTarea = useMemo(
     () => columnaTareaJefe((p) => setAgregarA({ id: p.estancia_id, abierto: true })),
     [],
@@ -664,16 +668,7 @@ function Contenido({
 
   // El conteo de pendientes descuenta los resueltos con un toque que aún no llegan del servidor.
   const pacientes = useMemo(
-    () =>
-      censo.pacientes.map((p) => {
-        const abiertos = p.pendientes.filter((x) => !piso.oculto(x.id));
-        if (abiertos.length === p.pendientes.length) return p;
-        return {
-          ...p,
-          pendientes: abiertos,
-          pendientesTexto: p.pendientesTexto.filter((_, i) => !piso.oculto(p.pendientes[i].id)),
-        };
-      }),
+    () => censo.pacientes.map((p) => conPendientesAbiertos(p, piso.oculto)),
     [censo.pacientes, piso],
   );
 

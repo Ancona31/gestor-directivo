@@ -1,12 +1,13 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { fechaEnZona } from "@/lib/dominio/fechas";
+import { horaEnZona } from "@/lib/dominio/pendientes-de-hoy";
+import { useCuidarDia, useReloj } from "@/componentes/RelojDelHospital";
 import { Boton, Campo, clases, FilaCampos, Modal } from "@/componentes/ui";
 import type { PacienteDelCenso } from "@/lib/datos/censo";
 import {
-  fechaMerida,
   filtrarSugerencias,
-  horaMerida,
   instanteDeToma,
   problemaLaboratorio,
   textoCorto,
@@ -16,11 +17,6 @@ import {
 import { agregarLabAccion, anularLabAccion, corregirLabAccion } from "./acciones-adjuntos";
 import { usePiso } from "./contexto";
 import { guardarAccion } from "@/lib/navegacion/acciones";
-
-/** AAAA-MM-DD de hoy en Mérida (tope del selector; nunca valor por omisión). */
-function hoyMerida(): string {
-  return fechaMerida();
-}
 
 /**
  * Corregir o anular un laboratorio agregado a mano (NT-proBNP, anticuerpos, troponina…). Los
@@ -43,6 +39,8 @@ export function EditarLab({
   alGuardar: () => void;
 }) {
   const piso = usePiso();
+  const reloj = useReloj();
+  const { cuidar, confirmando } = useCuidarDia();
   const [nombre, setNombre] = useState("");
   const [valor, setValor] = useState("");
   const [unidad, setUnidad] = useState("");
@@ -64,9 +62,9 @@ export function EditarLab({
       setValor(lab?.valor ?? "");
       setUnidad(lab?.unidad ?? "");
       // La fecha de toma la pone quien captura: al corregir, la que ya tenía; nunca "hoy".
-      setFecha(lab ? fechaMerida(new Date(lab.tomado_en)) : "");
+      setFecha(lab ? fechaEnZona(new Date(lab.tomado_en), reloj.zona) : "");
       // Al corregir se muestra la hora que ya tenía; uno nuevo empieza sin hora.
-      setHora(lab ? horaMerida(new Date(lab.tomado_en)) : "");
+      setHora(lab ? horaEnZona(lab.tomado_en, reloj.zona) : "");
       setConHora(!!lab);
       setError(null);
       setAnulando(false);
@@ -86,20 +84,25 @@ export function EditarLab({
       setError("Elige la fecha de la toma");
       return;
     }
+    cuidar(enviar, setError);
+  }
+
+  function enviar() {
     const datos = {
       nombre,
       valor,
       unidad: textoCorto(unidad),
       tomadoEn:
         lab &&
-        fecha === fechaMerida(new Date(lab.tomado_en)) &&
-        (!conHora || hora === horaMerida(new Date(lab.tomado_en)))
+        fecha === fechaEnZona(new Date(lab.tomado_en), reloj.zona) &&
+        (!conHora || hora === horaEnZona(lab.tomado_en, reloj.zona))
           ? lab.tomado_en
-          : instanteDeToma(fecha, conHora ? hora : null).toISOString(),
+          : instanteDeToma(fecha, conHora ? hora : null, reloj.ahora(), reloj.zona).toISOString(),
     };
     const problema = problemaLaboratorio(
       { ...datos, tomadoEn: new Date(datos.tomadoEn), corrige: !!lab },
       new Date(p.ingreso_en),
+      reloj.ahora(),
     );
     if (problema) {
       setError(problema);
@@ -169,7 +172,9 @@ export function EditarLab({
   return (
     <Modal
       abierto={abierto}
-      alCerrar={alCerrar}
+      alCerrar={() => {
+        if (!confirmando) alCerrar();
+      }}
       titulo={
         anulando ? "Anular laboratorio" : lab ? "Corregir laboratorio" : "Agregar laboratorio"
       }
@@ -192,15 +197,23 @@ export function EditarLab({
           </>
         ) : (
           <>
-            <Boton onClick={guardar} cargando={ocupado} disabled={!nombre.trim() || !valor.trim()}>
+            <Boton
+              onClick={guardar}
+              cargando={ocupado || confirmando}
+              disabled={!nombre.trim() || !valor.trim()}
+            >
               {lab ? "Guardar corrección" : "Guardar"}
             </Boton>
             {lab ? (
-              <Boton variante="peligro-tintado" onClick={() => setAnulando(true)}>
+              <Boton
+                variante="peligro-tintado"
+                disabled={confirmando}
+                onClick={() => setAnulando(true)}
+              >
                 Anular…
               </Boton>
             ) : (
-              <Boton variante="gris" onClick={alCerrar}>
+              <Boton variante="gris" disabled={confirmando} onClick={alCerrar}>
                 Cancelar
               </Boton>
             )}
@@ -298,7 +311,7 @@ export function EditarLab({
               type="date"
               required
               value={fecha}
-              max={hoyMerida()}
+              max={reloj.hoy}
               onChange={(e) => setFecha(e.target.value)}
               error={error ?? undefined}
             />

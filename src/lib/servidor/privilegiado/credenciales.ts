@@ -1,3 +1,4 @@
+import { codigoDeSqlstate } from "@/lib/datos/errores";
 import { clientePrivilegiado } from "./cliente";
 
 /**
@@ -101,12 +102,14 @@ export async function passkeyUsadaEnDispositivo(
 
 /**
  * userHandle opaco de la persona de esa sesión personal vigente (32 bytes; lo crea la primera vez):
- * userID de las passkeys reconocibles (0804). La base exige la sesión personal desbloqueada.
+ * userID de las passkeys reconocibles (0804). La base exige la sesión personal desbloqueada:
+ * null si no lo está. Lanza si no se pudo leer.
  */
 export async function manejadorWebauthn(sesion: string) {
   const { data, error } = await clientePrivilegiado()
     .schema("app")
     .rpc("manejador_webauthn", { p_sesion: sesion });
+  if (error && codigoDeSqlstate(error.code) === "sin_permiso") return null;
   if (error || !data) falla("manejador_webauthn", error);
   return deBytea(data as unknown as string);
 }
@@ -168,12 +171,18 @@ export async function instalacionVigente(token: string) {
  *  - fallo_enlace_intacto:  algo falló ANTES de gastar el enlace; sigue sirviendo.
  *  - fallo_enlace_gastado:  algo falló DESPUÉS de gastarlo; hay que pedir otro. La cuenta nueva que
  *                           se alcanzó a crear se borra de Auth: no quedan cuentas huérfanas.
+ *  - no_se_sabe:            se perdió la respuesta al gastarlo y tampoco se pudo volver a leer.
  */
 export type ResultadoInstalarCuenta =
   | { ok: true; personaId: string; nombre: string; usuario: string; correo: string | null }
   | {
       ok: false;
-      motivo: "enlace_no_sirve" | "correo_en_uso" | "fallo_enlace_intacto" | "fallo_enlace_gastado";
+      motivo:
+        | "enlace_no_sirve"
+        | "correo_en_uso"
+        | "fallo_enlace_intacto"
+        | "fallo_enlace_gastado"
+        | "no_se_sabe";
     };
 
 type ClientePrivilegiado = ReturnType<typeof clientePrivilegiado>;
@@ -185,13 +194,13 @@ type ClientePrivilegiado = ReturnType<typeof clientePrivilegiado>;
  * cuenta, poner la contraseña), la cuenta recién creada se borra y el motivo lo dice. Nunca lanza.
  * `privilegiado` solo para las pruebas.
  */
-/** true solo si la base confirma que el enlace sigue vigente (si no se puede saber: false). */
+/** ¿El enlace sigue vigente? null: no se pudo saber. */
 async function enlaceSigueVigente(privilegiado: ClientePrivilegiado, token: string) {
   try {
     const { data, error } = await privilegiado.schema("app").rpc("instalacion_vigente", { token });
-    return !error && Boolean(data?.[0]);
+    return error ? null : Boolean(data?.[0]);
   } catch {
-    return false;
+    return null;
   }
 }
 
@@ -242,11 +251,9 @@ export async function instalarCuenta(
       // creada se borra en cualquier caso: sin la fila no se puede ligar a nadie.
       await descartar();
       if (!consumo.error) return no("enlace_no_sirve");
-      return no(
-        (await enlaceSigueVigente(privilegiado, token))
-          ? "fallo_enlace_intacto"
-          : "fallo_enlace_gastado",
-      );
+      const vigenteAun = await enlaceSigueVigente(privilegiado, token);
+      if (vigenteAun === null) return no("no_se_sabe");
+      return no(vigenteAun ? "fallo_enlace_intacto" : "fallo_enlace_gastado");
     }
     gastado = true;
     let usuario: string;

@@ -36,6 +36,7 @@ describe("esRutaPersonal", () => {
     expect(esRutaPersonal("/censo")).toBe(true);
     expect(esRutaPersonal("/censo/ingresar")).toBe(true);
     expect(esRutaPersonal("/censo/00000000-0000-0000-0000-000000000001/protocolo")).toBe(true);
+    expect(esRutaPersonal("/pendientes")).toBe(true);
     expect(esRutaPersonal("/censos")).toBe(false);
   });
   it("no confunde prefijos ni rutas públicas", () => {
@@ -190,5 +191,13 @@ describe("destinoDePortada (punto 36: la app instalada abre en la portada)", () 
     expect(d("bloqueada", "personal", persona)).toBe("/hoy");
     expect(d("vigente", "personal", null)).toBe("/elige-nombre");
     expect(d("vigente", "kiosko", null)).toBe("/dispositivo");
+    // En la computadora del piso, quién es lo dice su PIN: no elige nombre.
+    expect(
+      destinoDePortada({
+        jefe: false,
+        pasoCuenta: null,
+        dispositivo: { estado: "vigente", ambito: "personal", personaId: null, compartida: true },
+      }),
+    ).toBe("/hoy");
   });
 });

@@ -71,8 +71,8 @@ grant select, insert, update on k to authenticated;
 -- ── 0. Forma ────────────────────────────────────────────────────────────────────────────────────
 do $$
 begin
-  assert has_function_privilege('authenticated', 'app.fn_contestar_material(uuid, boolean, text)', 'EXECUTE');
-  assert not has_function_privilege('anon', 'app.fn_contestar_material(uuid, boolean, text)', 'EXECUTE');
+  assert has_function_privilege('authenticated', 'app.fn_contestar_material(uuid, boolean, text, jsonb, uuid)', 'EXECUTE');
+  assert not has_function_privilege('anon', 'app.fn_contestar_material(uuid, boolean, text, jsonb, uuid)', 'EXECUTE');
   assert not has_function_privilege('authenticated', 'app.material_contestado_de(public.estancias)', 'EXECUTE'), 'es interna';
   assert not has_column_privilege('authenticated', 'public.estancias', 'requiere_material', 'UPDATE'),
     'solo la función la escribe';

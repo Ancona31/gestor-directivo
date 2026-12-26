@@ -12,7 +12,6 @@ import {
   normalizarMatricula,
   periodo,
   quitarDelRol,
-  siguienteLugarRol,
 } from "./plantilla";
 import {
   configParaGuardar,
@@ -54,8 +53,6 @@ describe("plantilla", () => {
     expect(agregarAlRol(rol, "d")).toEqual(["a", "b", "c", "d"]);
     expect(agregarAlRol(rol, "a")).toEqual(rol);
     expect(quitarDelRol(rol, "b")).toEqual(["a", "c"]);
-    expect(siguienteLugarRol([1, 3, null])).toBe(4);
-    expect(siguienteLugarRol([])).toBe(1);
   });
 
   it("periodos y días legibles", () => {

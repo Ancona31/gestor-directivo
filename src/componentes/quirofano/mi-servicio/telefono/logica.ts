@@ -9,6 +9,7 @@ import {
   mayuscula,
   sumarDias,
   tituloMes,
+  sinPartir,
 } from "@/lib/dominio/quirofano/dia";
 import { TURNOS } from "@/lib/dominio/quirofano/mesa/horario";
 import { hayLugar } from "@/lib/dominio/quirofano/mesa/lleno";
@@ -79,9 +80,11 @@ export function tituloPeriodo(vista: VistaTel, dia: string, lunes: string): stri
   const fin = sumarDias(lunes, 6);
   const d1 = Number(lunes.slice(8));
   const d2 = Number(fin.slice(8));
-  return lunes.slice(5, 7) === fin.slice(5, 7)
-    ? `${d1}–${d2} ${mesCorto(fin)}`
-    : `${d1} ${mesCorto(lunes)} – ${d2} ${mesCorto(fin)}`;
+  return sinPartir(
+    lunes.slice(5, 7) === fin.slice(5, 7)
+      ? `${d1}–${d2} ${mesCorto(fin)}`
+      : `${d1} ${mesCorto(lunes)} – ${d2} ${mesCorto(fin)}`,
+  );
 }
 
 /** «desde 17:30 · quedan 3 h» de un espacio libre. */

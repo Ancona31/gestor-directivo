@@ -6,9 +6,10 @@ import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { capturaConNombre } from "@/lib/datos/censo/exigir-captura";
 import { SIN_SESION, type Resultado, type Salida } from "@/lib/datos/material/comun";
 import * as pedido from "@/lib/datos/material/pedido";
-import type { DestinoMaterial } from "@/lib/datos/material/pedido";
+import type { DestinoMaterial, RequiereVisto } from "@/lib/datos/material/pedido";
 import { guardarComoSistema as guardarSistemaNuevo } from "@/lib/datos/material/sistemas";
 import * as usado from "@/lib/datos/material/usado";
+import type { Visto } from "@/lib/dominio/guardado";
 import type { CargaPedido, EstadoOpcion } from "@/lib/material/pedido";
 import type { CargaUsado } from "@/lib/material/usado";
 import { conJefe } from "../configuracion/material/_comun/conJefe";
@@ -57,8 +58,12 @@ export async function marcarValeImpreso(destino: DestinoMaterial) {
   return conCaptura((c) => pedido.marcarValeImpreso(c, destino));
 }
 /** «No requiere», mientras no haya pedido (la respuesta de Piso, 0968, y su pendiente). */
-export async function noRequiereMaterial(estanciaId: string) {
-  return conCaptura((c) => pedido.noRequiere(c, estanciaId));
+export async function noRequiereMaterial(
+  estanciaId: string,
+  visto: Visto<RequiereVisto>,
+  clave: string,
+): Promise<Resultado> {
+  return conCaptura((c) => pedido.noRequiere(c, estanciaId, visto, clave));
 }
 /** El pedido que se armó en el formulario de urgencia, ya registrada su cirugía. */
 export async function completarPedido(cirugiaId: string, carga: CargaPedido, clave: string) {

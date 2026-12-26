@@ -328,6 +328,7 @@ export function HoyEnElPiso(props: PropsHoy) {
       esJefe={props.esJefe}
       rol={props.rol ?? (props.esJefe ? "jefe" : null)}
       pacientes={props.censo.pacientes}
+      versionCenso={props.censo.generadoEn}
       versionDatos={props.hoy.generado_en}
       cuotaAdjuntos={{
         archivos: props.censo.config.adjuntos_max_por_estancia,
@@ -987,7 +988,7 @@ function Contenido({
           filas: fuera.map((p) => ({
             ...filaCenso(
               p,
-              `${queYDonde(p.fuera!)} · desde ${horaCorta(p.fuera!.salio_en)}${
+              `${queYDonde(p.fuera!)} · desde ${horaCorta(p.fuera!.salio_en, hoy.generado_en, censo.zonaHoraria)}${
                 fueraSinCama(p) ? " · sin cama" : ""
               }`,
             ),
@@ -1437,7 +1438,7 @@ function Contenido({
         detalle={lineas(
           fueraMucho.map(
             (p) =>
-              `${p.cama ?? "Sin cama"} · ${p.paciente.nombre} · ${queYDonde(p.fuera!)} · desde las ${horaCorta(p.fuera!.salio_en)}`,
+              `${p.cama ?? "Sin cama"} · ${p.paciente.nombre} · ${queYDonde(p.fuera!)} · desde las ${horaCorta(p.fuera!.salio_en, hoy.generado_en, censo.zonaHoraria)}`,
           ),
         ).map((t) => (
           <span key={t} className="block">

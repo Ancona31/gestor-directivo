@@ -7,6 +7,7 @@ import {
   dispositivoDe,
   haySupabase,
   idDe,
+  ipDePrueba,
   motivoSinSupabase,
   psql,
   sembrarJefatura,
@@ -25,6 +26,8 @@ import { tarjetaPaciente } from "./apoyo/tarjeta";
  */
 test.skip(!haySupabase, motivoSinSupabase);
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+// Cada prueba con su dirección: los frenos de intentos no se estorban al repetirlas.
+test.beforeEach(({ context }) => context.setExtraHTTPHeaders({ "x-forwarded-for": ipDePrueba() }));
 
 const UUID = /^[0-9a-f-]{36}$/;
 const uuid = (v: string) => {
@@ -44,7 +47,8 @@ async function sembrar(): Promise<Escenario> {
   const servicioId = uuid(j.servicioId);
   const unidadId = uuid(psql(`select unidad_id from public.servicios where id = '${servicioId}'`));
   psql(`insert into privado.colegiada_anfitrion (unidad_id, servicio_id) values ('${unidadId}', '${servicioId}');
-        select app.quirofano_sembrar('${unidadId}', '${servicioId}');`);
+        select app.quirofano_sembrar('${unidadId}', '${servicioId}');
+        select app.proteger_guardados('${servicioId}', 'piso', true);`);
   // La pidió y la operó el jefe, que no puede ser tratante: entra con él por elegir.
   const jefeId = uuid(
     psql(
@@ -111,8 +115,10 @@ async function tocar(page: Page, selector: string, despues: () => Promise<void>)
       ))
     )
       return;
-    await boton.click({ timeout: 1_000 });
+    // Desde antes de tocar: con la máquina cargada, un clic que se pasa de tiempo también llega. Si se repitiera sin
+    // mirar, «Seguir después» se tocaba dos veces y se saltaba una pregunta.
     tocado = true;
+    await boton.click({ timeout: 1_000 });
     await despues();
   }).toPass({ timeout: 20_000 });
 }
