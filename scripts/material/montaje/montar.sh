@@ -67,8 +67,7 @@ abajo() {
   [[ -e "$E/mio" ]] || { echo "$BD no la creó este guion: no la toco" >&2; exit 2; }
   local p; for p in app puerta rest auth; do [[ -s "$E/$p.pid" ]] && kill "$(cat "$E/$p.pid")" 2>/dev/null || true; done
   sleep 1; sql -d postgres -c "drop database if exists $BD with (force)"
-  # Los roles son de todo el servidor: solo se van si ninguna otra base los usa.
-  for p in pruebas_e2e authenticator; do sql -d postgres -c "drop role if exists $p" 2>/dev/null || true; done
+  # Los roles (pruebas_e2e, authenticator) son de todo el servidor y los usan otros montajes: se quedan.
   [[ -s "$E/puerto" ]] && rm -f "$A/.env.local"
   if [[ -s "$E/node_modules" ]]; then rm -r "$A/node_modules"; ln -s "$(cat "$E/node_modules")" "$A/node_modules"; fi
   rm -r "$E"; echo "→ apagado; Postgres sigue"

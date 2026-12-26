@@ -14,8 +14,6 @@ Argus en pantalla sin Docker: app compilada + Auth (GoTrue 2.189) + API (PostgRE
 - Falta: Storage (fotos y archivos), tiempo real y pg_cron. Por eso /api/salud da 503 y lo que sube fotos falla.
   Tampoco levanta las copias sin Telegram ni sin pimienta: sus specs no sirven aquí.
 - La API entra a Postgres como superusuario y cambia de rol: la RLS sí aplica, pero no reemplaza al CI (Postgres 17).
-- Crea en el servidor los roles pruebas_e2e y authenticator; «abajo» los quita si nadie más los usa.
+- Crea en el servidor los roles pruebas_e2e y authenticator; «abajo» los deja, porque los comparten los demás.
 - Si «arriba» falla a medias: «abajo» y otra vez. Los registros están en estado/<bd>/.
 - Los binarios salieron de las imágenes oficiales con jala.py (public.ecr.aws/supabase).
-
-En un contenedor nuevo faltan bin/ (gotrue y postgrest 16.8, con jala.py) y migraciones-auth/ (las de GoTrue): no se guardan aquí por su tamaño.
