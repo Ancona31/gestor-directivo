@@ -653,7 +653,7 @@ begin
     ('app.inicio_de_guardia(uuid, date)', '{}'),
     ('app.recien_ingresado_hasta(uuid, timestamptz)', '{}'),
     ('app.guardia_anterior_del_piso()', '{authenticated}'),
-    ('app.cirugias_de_la_guardia(date)', '{authenticated}'),  -- 1390
+    ('app.cirugias_de_la_guardia(date)', '{authenticated}'),  -- 1313
     ('app.relevo_con_residentes(uuid, date, uuid, uuid)', '{}'),
     ('app.fn_dar_por_entregada(uuid)', '{authenticated}'),
     ('app.fn_pedir_entrega(text, uuid)', '{authenticated}'),

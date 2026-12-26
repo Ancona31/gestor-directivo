@@ -119,7 +119,7 @@ Orden del pase: 1) programación quirúrgica del día; 2) pendientes del piso; 3
 
 Entrega de guardia guiada: recorre ingresos, listos para egreso, egresados, cirugías realizadas y suspendidas (verificar que estén registradas), pendientes prioritarios y actualizaciones diarias faltantes; ayuda a marcar egresables (posoperados de más de 24 h en buenas condiciones). Vista tarjeta en celular, un paciente a la vez.
 
-### 13 bis. Los números de «Cómo va la guardia» (Ángel, 25-dic; 1390)
+### 13 bis. Los números de «Cómo va la guardia» (Ángel, 25-dic; 1313)
 
 Una guardia va de 07:00 a 07:00, en la hora de la unidad. Mientras la pasada no se entregue, el cuadro enseña la pasada.
 

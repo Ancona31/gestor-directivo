@@ -1,4 +1,4 @@
--- Pruebas de 1390 (Ángel, 25-dic): «Cómo va la guardia» cuenta un solo conjunto de cirugías por guardia,
+-- Pruebas de 1313 (Ángel, 25-dic): «Cómo va la guardia» cuenta un solo conjunto de cirugías por guardia,
 -- de 07:00 a 07:00 de la zona de cada unidad: total = realizadas + por operar; las suspendidas, aparte.
 -- Dos unidades: A (Mérida) y B (Tijuana, la vecina), con los mismos casos en distinta cantidad. Y C, otro servicio del
 -- mismo hospital que A.
@@ -21,7 +21,7 @@ set constraints all immediate;
 set constraints public.datos_propios deferred;
 
 create or replace function pg_temp.u(n text) returns uuid
-language sql immutable as $$ select ('00000000-0000-0000-0000-0000001390' || n)::uuid $$;
+language sql immutable as $$ select ('00000000-0000-0000-0000-0000001313' || n)::uuid $$;
 create or replace function pg_temp.cuenta(usuario uuid) returns void
 language sql as $$
   select set_config('request.jwt.claim.sub', coalesce(usuario::text, ''), true),
@@ -35,8 +35,8 @@ $$;
 create temp table salas_t (s text primary key, id uuid);
 
 insert into public.unidades (id, nombre, zona_horaria) values
-  (pg_temp.u('a1'), 'Hospital de prueba A 1390', 'America/Merida'),
-  (pg_temp.u('a2'), 'Hospital de prueba B 1390', 'America/Tijuana');
+  (pg_temp.u('a1'), 'Hospital de prueba A 1313', 'America/Merida'),
+  (pg_temp.u('a2'), 'Hospital de prueba B 1313', 'America/Tijuana');
 insert into public.servicios (id, unidad_id, nombre, clave) values
   (pg_temp.u('b1'), pg_temp.u('a1'), 'Ortopedia A', 'ortopedia'),
   (pg_temp.u('b2'), pg_temp.u('a2'), 'Ortopedia B', 'ortopedia'),
@@ -274,7 +274,7 @@ do $$
 declare i jsonb;
 begin
   perform app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', p_clave_idempotencia => gen_random_uuid(),
-    p_nombre_completo => 'Espera Ficticia', p_via_ingreso => 'urgencias', p_nss => '1390000099', p_agregado => '1M2000OR',
+    p_nombre_completo => 'Espera Ficticia', p_via_ingreso => 'urgencias', p_nss => '1313000099', p_agregado => '1M2000OR',
     p_diagnostico_texto => 'Fractura', p_requiere_protocolo => false, p_comorbilidades => '{}',
     p_sin_alergias_conocidas => true, p_anticoagulante => false);
   i := app.hoy_en_el_piso() -> 'ingresos';
@@ -349,7 +349,7 @@ begin
   foreach v_camino in array array['desprogramar', 'mi_servicio', 'mesa'] loop
     n := n + 1;
     e := (app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', p_clave_idempotencia => gen_random_uuid(),
-      p_nombre_completo => 'Internado Ficticio ' || v_camino, p_via_ingreso => 'urgencias', p_nss => '139000008' || n, p_agregado => '1M2000OR',
+      p_nombre_completo => 'Internado Ficticio ' || v_camino, p_via_ingreso => 'urgencias', p_nss => '131300008' || n, p_agregado => '1M2000OR',
       p_diagnostico_texto => 'Fractura', p_requiere_protocolo => true, p_comorbilidades => '{}',
       p_sin_alergias_conocidas => true, p_anticoagulante => false, p_cama => '40' || n) ->> 'estancia_id')::uuid;
     c := app.fn_solicitar_urgencia(jsonb_build_object('estancia_id', e), jsonb_build_object('entrada_en', pg_temp.t('b1', interval '-11 hours'),

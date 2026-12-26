@@ -442,7 +442,7 @@ select jsonb_build_object(
                                                              and not exists (select from public.salidas_de_unidad x
                                                                               where x.estancia_id = i.id and x.cierre is null))
                                         order by i.ingreso_en) from ingresos i), '[]'::jsonb)),
-  'cirugias_hoy', app.cirugias_de_la_guardia((select hoy from g)),  -- 1390 (se prueba en 1390_como_va_la_guardia.sql)
+  'cirugias_hoy', app.cirugias_de_la_guardia((select hoy from g)),  -- 1313 (se prueba en 1313_como_va_la_guardia.sql)
   'pendientes_por_tipo', coalesce((
     select jsonb_agg(jsonb_build_object('grupo', grupo, 'conteo', conteo, 'nuevos', nuevos, 'del_jefe', del_jefe,
                                         'pacientes', pacientes) order by conteo desc, grupo)

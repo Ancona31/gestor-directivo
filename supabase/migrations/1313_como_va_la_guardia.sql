@@ -1,5 +1,5 @@
--- 1390 · «Cómo va la guardia»: un solo conjunto de cirugías por guardia, de 07:00 a 07:00.
--- Origen: Ángel, 25-dic («Confirmar y repartir»). NÚMERO PROVISIONAL: el definitivo lo da el Project Manager.
+-- 1313 · «Cómo va la guardia»: un solo conjunto de cirugías por guardia, de 07:00 a 07:00.
+-- Origen: Ángel, 25-dic («Confirmar y repartir»).
 --
 -- Lo que fallaba. «Programadas» y «realizadas» salían de dos conjuntos distintos: programadas contaba las de fecha
 -- de hoy en cirugia_preparacion (más la urgencia de la guardia) y realizadas, las que entraron en la guardia. Una
