@@ -394,14 +394,13 @@ for (const [nombre, viewport] of TAMANOS) {
     await expect(renglon(fer.page, "ahora")).toContainText("Dra. Eva");
     await expect(renglon(fer.page, "tuyo")).toContainText("Dr. Fer");
     await capturar(fer.page, `choque-pendiente-${nombre}`);
-    // La X conserva lo escrito; «Dejar…» quita solo ese dato.
+    await expect(renglon(fer.page, "ahora")).toContainText(/\d{2}:\d{2}, hace/);
+    // La X conserva lo escrito y no guarda; «Dejar…» suelta solo ese dato y guarda lo demás.
     await cerrarTarjeta(fer.page);
     await expect(deFer.getByRole("textbox", { name: "Cirujano" })).toHaveValue("Dr. Fer");
-    await guardar(deFer);
-    await t.getByRole("button", { name: "Dejar lo de ahora" }).click();
-    await expect(deFer.getByRole("textbox", { name: "Cirujano" })).toHaveValue("Dra. Eva");
     expect(quedo()).toBe("Dra. Eva|60|pendiente");
     await guardar(deFer);
+    await t.getByRole("button", { name: "Dejar lo de ahora" }).click();
     await expect(fer.page).toHaveURL(/\/colegiada$/);
     expect(quedo()).toBe("Dra. Eva|90|pendiente");
 
@@ -525,6 +524,7 @@ for (const [nombre, viewport] of TAMANOS) {
     const t = tarjetaDeChoque(beto);
     await expect(t.getByRole("heading", { name: "El nombre ya cambió" })).toBeVisible();
     await expect(renglon(beto, "ahora")).toContainText("Uróloga De Ana");
+    await expect(renglon(beto, "ahora")).toContainText(/\d{2}:\d{2}, hace/);
     await expect(renglon(beto, "tuyo")).toContainText("Al abrir decía Uróloga Ficticia Uno");
     await capturar(beto, `choque-persona-${nombre}`);
     await cerrarTarjeta(beto);
@@ -543,3 +543,176 @@ for (const [nombre, viewport] of TAMANOS) {
     await cerrar();
   });
 }
+
+/** A 1280 y a 390: «Dejar…» suelta solo lo que chocó y guarda lo demás; la X no guarda y conserva lo escrito. */
+for (const [nombre, viewport] of [
+  ["1280", { width: 1280, height: 800 }],
+  ["390", { width: 390, height: 844 }],
+] as const) {
+  test(`${nombre}: en Personas, dejar un dato guarda lo demás que seguía escrito`, async ({
+    browser,
+  }) => {
+    const { e, paginas, cerrar } = await entrarALaJunta(browser, viewport);
+    const id = uuid(
+      psql(`with p as (
+              insert into public.personal (unidad_id, servicio_id, tipo, nombre_completo)
+              values ('${e.unidadId}', '${e.servicioId}', 'colegiada_medico', 'Uróloga Ficticia Uno')
+              returning id, unidad_id, servicio_id, tipo)
+            insert into public.colegiada_miembros (personal_id, unidad_id, servicio_id, tipo, servicio_origen_nombre)
+            select id, unidad_id, servicio_id, tipo, 'Urología' from p returning personal_id`),
+    );
+    const quedo = () =>
+      psql(`select concat_ws('|', p.nombre_completo, coalesce(f.cargo, '-'), coalesce(f.correo, '-'))
+              from public.personal p left join public.colegiada_personas f on f.personal_id = p.id where p.id = '${id}'`);
+    const [ana, beto] = await Promise.all(
+      paginas.map(async (page) => {
+        await sinEnVivo(page);
+        await page.goto("/colegiada/personas");
+        const fila = page.locator(`#pe-${id}`);
+        await expect(fila).toBeVisible({ timeout: 30_000 });
+        await esperarHidratacion(fila);
+        await fila.click();
+        return page;
+      }),
+    );
+    const campo = (page: Page, cual: string) =>
+      page.locator(".pe-editor").getByLabel(cual, { exact: true });
+    const escribir = async (page: Page, cual: string, v: string) => {
+      await campo(page, cual).fill(v);
+      await campo(page, cual).press("Enter");
+    };
+    const t = tarjetaDeChoque(beto);
+    await escribir(ana, "Nombre", "Uróloga De Ana");
+    await expect.poll(quedo).toBe("Uróloga De Ana|-|-");
+    await escribir(beto, "Nombre", "Uróloga De Beto");
+    await expect(t).toContainText("El nombre ya cambió");
+    await cerrarTarjeta(beto);
+    await expect(campo(beto, "Nombre")).toBeEnabled();
+    // Guardar otro dato vuelve a leer la ficha: lo escrito en el nombre sigue ahí, sin guardar.
+    await escribir(beto, "Correo", "ficticia@ejemplo.mx");
+    await expect.poll(quedo).toBe("Uróloga De Ana|-|ficticia@ejemplo.mx");
+    await expect(campo(beto, "Nombre")).toBeEnabled();
+    await expect(campo(beto, "Nombre")).toHaveValue("Uróloga De Beto");
+    // El cargo choca; al dejar el de Ana se guarda el nombre que seguía escrito (ya nadie lo tiene cambiado).
+    await escribir(ana, "Cargo", "Jefa");
+    await expect.poll(quedo).toBe("Uróloga De Ana|Jefa|ficticia@ejemplo.mx");
+    psql(`update public.personal set nombre_completo = 'Uróloga Ficticia Uno' where id = '${id}'`);
+    await escribir(beto, "Cargo", "Jefa de Urología");
+    await expect(t).toContainText("El cargo ya cambió");
+    await t.getByRole("button", { name: "Dejar el de ahora" }).click();
+    await expect.poll(quedo).toBe("Uróloga De Beto|Jefa|ficticia@ejemplo.mx");
+    await expect(campo(beto, "Cargo")).toHaveValue("Jefa");
+    await expect(campo(beto, "Nombre")).toHaveValue("Uróloga De Beto");
+    await cerrar();
+  });
+
+  test(`${nombre}: la foto elegida para el acta sigue con la X, y no se sube dos veces`, async ({
+    browser,
+  }) => {
+    const { e, paginas, pasado, cerrar } = await entrarALaJunta(browser, viewport);
+    const actaId = uuid(
+      psql(`insert into public.colegiada_actas (unidad_id, servicio_id, ciclo_id, tipo, numero, contenido, corte_en, generada_por)
+            values ('${e.unidadId}', '${e.servicioId}', '${pasado}', 'acta', '91/2026', '{}', now(), '${e.jefePersonal}')
+            returning id`),
+    );
+    for (const p of paginas) await sinEnVivo(p);
+    const [ana, beto] = await Promise.all(
+      paginas.map(async (page) => {
+        await page.goto("/configuracion/quirofano/colegiada");
+        const boton = page.locator("[data-foto-acta] button").first();
+        await expect(boton).toBeVisible({ timeout: 30_000 });
+        await esperarHidratacion(boton);
+        return page;
+      }),
+    );
+    const elegir = (page: Page, texto: string) =>
+      elegirCon(page.locator("[data-foto-acta]"), "pdf", {
+        name: `acta-${texto}.pdf`,
+        mimeType: "application/pdf",
+        buffer: Buffer.from(`%PDF-1.4\n% ${texto}\n%%EOF\n`),
+      });
+    /** «archivos|dados de baja|quién la puso». */
+    const hay = () =>
+      psql(`select concat_ws('|', count(*), count(x.anulado_en),
+                     (select (a.foto_subida_por = '${e.jefePersonal}')::text from public.colegiada_actas a where a.id = '${actaId}'))
+              from public.archivos x where x.recurso_id = '${actaId}'`);
+    await elegir(ana, "ana");
+    await expect.poll(hay).toBe("1|0|true");
+    // Beto la veía vacía: se le dice antes de subir nada. Con la X, la suya sigue lista.
+    await elegir(beto, "beto");
+    const t = tarjetaDeChoque(beto);
+    const lista = beto.locator("[data-foto-elegida]");
+    await expect(t).toContainText("El acta ya tiene foto");
+    expect(hay()).toBe("1|0|true");
+    await cerrarTarjeta(beto);
+    await expect(lista).toContainText("acta-beto.pdf");
+    await expect(lista).toContainText("Sin guardar");
+    await expect(beto.locator("[data-acta]")).toContainText("Subida el");
+    await capturar(beto, `foto-elegida-${nombre}`);
+    expect(hay()).toBe("1|0|true");
+    // Al ponerla, Ana la cambia otra vez justo después de que sube: ya está arriba y no se vuelve a subir.
+    let subidas = 0;
+    await beto.route("**/storage/v1/object/upload/sign/**", async (ruta) => {
+      subidas += 1;
+      psql(`update public.colegiada_actas set foto_subida_en = now() where id = '${actaId}'`);
+      await ruta.continue();
+    });
+    await lista.getByRole("button", { name: "Guardar foto" }).click();
+    await t.getByRole("button", { name: "Poner la mía" }).click();
+    await expect.poll(() => subidas).toBe(1);
+    await expect(t).toContainText("El acta ya tiene foto");
+    expect(hay()).toBe("2|0|true");
+    await cerrarTarjeta(beto);
+    await lista.getByRole("button", { name: "Guardar foto" }).click();
+    await expect(t).toContainText("El acta ya tiene foto");
+    // «Dejar…»: se queda la de Ana y el archivo de Beto se da de baja.
+    await t.getByRole("button", { name: "Dejar la de ahora" }).click();
+    await expect(lista).toHaveCount(0);
+    await expect.poll(hay).toBe("2|1|true");
+    expect(subidas).toBe(1);
+    await cerrar();
+  });
+}
+
+test("computadora: dos compromisos seguidos; dejar uno guarda el otro", async ({ browser }) => {
+  const { e, paginas, pasado, actual, cerrar } = await entrarALaJunta(browser, {
+    width: 1280,
+    height: 800,
+  });
+  const beto = paginas[1];
+  const uno = compromiso(e, pasado, "Dos paquetes de sangre");
+  const otro = compromiso(e, pasado, "Una charola de prueba");
+  const estado = (id: string) =>
+    psql(`select estado from public.colegiada_compromisos where id = '${id}'`);
+  await sinEnVivo(beto);
+  await beto.goto(`/quirofano/colegiada?semana=${e.lunes}`);
+  await beto.locator('.mesa-pasos button[aria-label^="Paso 1:"]').click();
+  const boton = (id: string, cual: "si" | "no") =>
+    beto.locator(`[data-compromiso="${id}"] [data-revision="${cual}"]`);
+  await expect(boton(otro, "si")).toBeVisible();
+  psql(`update public.colegiada_compromisos set estado = 'cumplido', revisado_por = '${e.jefePersonal}', revisado_en = now(),
+           revisado_en_ciclo_id = '${actual}'
+         where id = '${uno}'`);
+  // Los dos toques van antes de que la base conteste.
+  await beto.evaluate(
+    async ([a, b]) => {
+      for (const [id, cual] of [
+        [a, "no"],
+        [b, "si"],
+      ]) {
+        document
+          .querySelector<HTMLButtonElement>(`[data-compromiso="${id}"] [data-revision="${cual}"]`)!
+          .click();
+        await new Promise((listo) => setTimeout(listo));
+      }
+    },
+    [uno, otro],
+  );
+  await expect(tarjetaDeChoque(beto)).toContainText("Dos paquetes de sangre");
+  await tarjetaDeChoque(beto).getByRole("button", { name: "Dejar cumplido" }).click();
+  await expect.poll(() => estado(otro)).toBe("cumplido");
+  await expect(boton(uno, "si")).toHaveAttribute("aria-pressed", "true");
+  await expect(boton(otro, "si")).toHaveAttribute("aria-pressed", "true");
+  expect(estado(uno)).toBe("cumplido");
+  await cerrar();
+});

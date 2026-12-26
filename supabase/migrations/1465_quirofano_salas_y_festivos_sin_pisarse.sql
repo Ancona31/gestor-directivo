@@ -35,7 +35,7 @@ declare
   v_prox date;
   v_version integer;
   v_dias text[] := array['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];
-  v_protegido boolean := p_visto is not null and app.quirofano_protegido();
+  v_protegido boolean := p_visto is not null and app.guardados_protegidos('quirofano');
   v_antes text[];
   v_cambios jsonb;
   v_repetido jsonb;
@@ -46,7 +46,7 @@ begin
     raise exception 'Revisa los datos' using errcode = '22023', hint = 'visto';
   end if;
   s := app.sala_tomar(v_unidad, p_sala);
-  v_repetido := app.quirofano_repetido(p_clave, 'mesa_guardar_dias_sala', jsonb_build_array(p_sala, p_abiertos));
+  v_repetido := app.guardado_repetido(p_clave, 'mesa_guardar_dias_sala', jsonb_build_array(p_sala, p_abiertos));
   if v_repetido is not null then
     return v_repetido;
   end if;
@@ -96,7 +96,7 @@ begin
                            where not a = any (v_abre)), '[]'),
     'cambio', not (v_antes <@ v_abre and v_abre <@ v_antes));
   if v_protegido and not (v_cambios ->> 'cambio')::boolean then
-    return app.quirofano_listo(p_clave, v_cambios || jsonb_build_object('version', s.version));
+    return app.guardado_listo(p_clave, v_cambios || jsonb_build_object('version', s.version));
   end if;
   -- Lo que se cierra no puede tener cirugías vivas de hoy en adelante.
   for r in select d.d, t.t
@@ -150,7 +150,7 @@ begin
          actualizado_en = now()
    where x.id = s.id and x.unidad_id = v_unidad
   returning x.version into v_version;
-  return app.quirofano_listo(p_clave, v_cambios || jsonb_build_object('version', v_version));
+  return app.guardado_listo(p_clave, v_cambios || jsonb_build_object('version', v_version));
 end $$;
 revoke all on function app.fn_mesa_guardar_dias_sala(uuid, jsonb, integer, jsonb, uuid) from public, anon, service_role;
 grant execute on function app.fn_mesa_guardar_dias_sala(uuid, jsonb, integer, jsonb, uuid) to authenticated;
@@ -176,7 +176,7 @@ declare
   v_propia uuid;
   r jsonb;
   n integer;
-  v_protegido boolean := p_visto is not null and app.quirofano_protegido();
+  v_protegido boolean := p_visto is not null and app.guardados_protegidos('quirofano');
   s public.salas;
   v_ahora jsonb;
   v_nuevo jsonb;
@@ -195,7 +195,7 @@ begin
     raise exception 'Revisa los datos' using errcode = '22023', hint = 'visto';
   end if;
   s := app.sala_tomar(v_unidad, p_sala);
-  v_repetido := app.quirofano_repetido(p_clave, 'mesa_guardar_permitidos', jsonb_build_array(p_sala, p_todos, p_servicios, p_devolver));
+  v_repetido := app.guardado_repetido(p_clave, 'mesa_guardar_permitidos', jsonb_build_array(p_sala, p_todos, p_servicios, p_devolver));
   if v_repetido is not null then
     return v_repetido;
   end if;
@@ -228,7 +228,7 @@ begin
              else '{"servicios": ["anulado_en", "servicio_hospital_id"]}' end) = 'guardar';
     end if;
     if not v_cambia then
-      return app.quirofano_listo(p_clave, jsonb_build_object('version', s.version, 'cambio', false));
+      return app.guardado_listo(p_clave, jsonb_build_object('version', s.version, 'cambio', false));
     end if;
   end if;
   -- Primero lo de siempre (sus validaciones y lo que suelta); si la sala queda propia con cirugías
@@ -252,7 +252,7 @@ begin
     where p.unidad_id = v_unidad and p.sala_id = p_sala and p.anulado_en is null));
   r := r || jsonb_build_object('antes', v_ahora, 'despues', v_nuevo, 'cambio', v_ahora <> v_nuevo);
   -- Una respuesta muy larga no se guarda completa: si se repite, dice que quedó, sin «Deshacer».
-  perform app.quirofano_listo(p_clave, case when length(r::text) <= 2000 then r
+  perform app.guardado_listo(p_clave, case when length(r::text) <= 2000 then r
     else jsonb_build_object('version', r -> 'version', 'cambio', false) end);
   return r;
 end $$;
@@ -273,7 +273,7 @@ declare
   s public.salas;
   n integer;
 begin
-  v_repetido := app.quirofano_repetido(p_clave, 'quitar_sala', to_jsonb(p_sala));
+  v_repetido := app.guardado_repetido(p_clave, 'quitar_sala', to_jsonb(p_sala));
   if v_repetido is not null then
     return v_repetido;
   end if;
@@ -287,7 +287,7 @@ begin
       using errcode = 'P0001';
   end if;
   update public.salas x set quitada_en = now() where x.id = s.id returning * into s;
-  return app.quirofano_listo(p_clave, jsonb_build_object('quitada', s.quitada_en));
+  return app.guardado_listo(p_clave, jsonb_build_object('quitada', s.quitada_en));
 end $$;
 revoke all on function app.fn_quitar_sala(uuid, uuid) from public, anon, service_role;
 grant execute on function app.fn_quitar_sala(uuid, uuid) to authenticated;
@@ -301,7 +301,7 @@ language plpgsql security definer set search_path = pg_catalog, public, pg_temp 
 declare
   v_unidad uuid := app.unidad_quirofano();
   s public.salas;
-  v_protegido boolean := p_visto is not null and app.quirofano_protegido();
+  v_protegido boolean := p_visto is not null and app.guardados_protegidos('quirofano');
   v_repetido jsonb;
 begin
   if v_unidad is null then
@@ -311,7 +311,7 @@ begin
   if p_visto is not null and (jsonb_typeof(p_visto) <> 'object' or p_visto - '{quitada}'::text[] <> '{}') then
     raise exception 'Revisa los datos' using errcode = '22023', hint = 'visto';
   end if;
-  v_repetido := app.quirofano_repetido(p_clave, 'ms_restaurar_sala', to_jsonb(p_sala));
+  v_repetido := app.guardado_repetido(p_clave, 'ms_restaurar_sala', to_jsonb(p_sala));
   if v_repetido is not null then
     return v_repetido;
   end if;
@@ -324,7 +324,7 @@ begin
   -- «Deshacer»: si otra persona ya la restauró, no hay nada que hacer; si la quitó otra vez, así se queda.
   if v_protegido and app.revisar_guardado('quirofano', 'public.salas', s.id, p_visto, jsonb_build_object('quitada', s.quitada_en),
        '{"quitada": null}', '{"quitada": ["quitada_en"]}') = 'igual' then
-    return app.quirofano_listo(p_clave, jsonb_build_object('salaId', s.id, 'nombre', s.nombre, 'version', s.version));
+    return app.guardado_listo(p_clave, jsonb_build_object('salaId', s.id, 'nombre', s.nombre, 'version', s.version));
   end if;
   if exists (select from public.salas x
               where x.unidad_id = v_unidad and x.quitada_en is null and x.id <> s.id
@@ -335,7 +335,7 @@ begin
   update public.salas x set quitada_en = null
    where x.id = s.id and x.unidad_id = v_unidad
   returning * into s;
-  return app.quirofano_listo(p_clave, jsonb_build_object('salaId', s.id, 'nombre', s.nombre, 'version', s.version));
+  return app.guardado_listo(p_clave, jsonb_build_object('salaId', s.id, 'nombre', s.nombre, 'version', s.version));
 end $$;
 revoke all on function app.fn_ms_restaurar_sala(uuid, jsonb, uuid) from public, anon, service_role;
 grant execute on function app.fn_ms_restaurar_sala(uuid, jsonb, uuid) to authenticated;
@@ -352,7 +352,7 @@ declare
   s public.salas;
   x public.sala_excepciones;
   n integer;
-  v_protegido boolean := p_visto is not null and app.quirofano_protegido();
+  v_protegido boolean := p_visto is not null and app.guardados_protegidos('quirofano');
   v_repetido jsonb;
 begin
   s := app.ms_tomar_sala(p_sala, null, false);
@@ -368,7 +368,7 @@ begin
   if p_visto is not null and (jsonb_typeof(p_visto) <> 'object' or p_visto - '{cierre}'::text[] <> '{}') then
     raise exception 'Revisa los datos' using errcode = '22023', hint = 'visto';
   end if;
-  v_repetido := app.quirofano_repetido(p_clave, 'ms_cerrar_fecha', jsonb_build_array(p_sala, p_fecha, p_turno, v_motivo));
+  v_repetido := app.guardado_repetido(p_clave, 'ms_cerrar_fecha', jsonb_build_array(p_sala, p_fecha, p_turno, v_motivo));
   if v_repetido is not null then
     return v_repetido;
   end if;
@@ -397,13 +397,13 @@ begin
       update public.sala_excepciones e set motivo = coalesce(v_motivo, e.motivo) where e.id = x.id and e.unidad_id = v_unidad
       returning * into x;
     end if;
-    return app.quirofano_listo(p_clave, jsonb_build_object('excepcion_id', x.id, 'version', x.version, 'repetido', true));
+    return app.guardado_listo(p_clave, jsonb_build_object('excepcion_id', x.id, 'version', x.version, 'repetido', true));
   end if;
   insert into public.sala_excepciones (unidad_id, servicio_id, sala_id, fecha, turno, asignacion, motivo, creada_por)
   values (v_unidad, s.servicio_id, s.id, p_fecha, p_turno, 'cerrada', v_motivo,
           (select y.id from public.personal y where y.id = app.personal_actual() and y.unidad_id = v_unidad))
   returning * into x;
-  return app.quirofano_listo(p_clave, jsonb_build_object('excepcion_id', x.id, 'version', x.version, 'repetido', false));
+  return app.guardado_listo(p_clave, jsonb_build_object('excepcion_id', x.id, 'version', x.version, 'repetido', false));
 end $$;
 revoke all on function app.fn_ms_cerrar_fecha(uuid, date, public.turno_quirurgico, text, jsonb, uuid) from public, anon, service_role;
 grant execute on function app.fn_ms_cerrar_fecha(uuid, date, public.turno_quirurgico, text, jsonb, uuid) to authenticated;
@@ -417,7 +417,7 @@ language plpgsql security definer set search_path = pg_catalog, public, pg_temp 
 declare
   v_unidad uuid := app.unidad_quirofano();
   x public.sala_excepciones;
-  v_protegido boolean := p_visto is not null and app.quirofano_protegido();
+  v_protegido boolean := p_visto is not null and app.guardados_protegidos('quirofano');
   v_repetido jsonb;
 begin
   if v_unidad is null then
@@ -426,7 +426,7 @@ begin
   if p_visto is not null and (jsonb_typeof(p_visto) <> 'object' or p_visto - '{cierre}'::text[] <> '{}') then
     raise exception 'Revisa los datos' using errcode = '22023', hint = 'visto';
   end if;
-  v_repetido := app.quirofano_repetido(p_clave, 'ms_quitar_cierre', to_jsonb(p_excepcion));
+  v_repetido := app.guardado_repetido(p_clave, 'ms_quitar_cierre', to_jsonb(p_excepcion));
   if v_repetido is not null then
     return v_repetido;
   end if;
@@ -440,13 +440,13 @@ begin
   if v_protegido and app.revisar_guardado('quirofano', 'public.sala_excepciones', x.id, p_visto,
        jsonb_build_object('cierre', case when x.anulada_en is null then jsonb_build_object('motivo', x.motivo) end),
        '{"cierre": null}', '{"cierre": ["motivo", "anulada_en"]}') = 'igual' then
-    return app.quirofano_listo(p_clave, jsonb_build_object('excepcion_id', x.id, 'version', x.version, 'quitado', true, 'cambio', false));
+    return app.guardado_listo(p_clave, jsonb_build_object('excepcion_id', x.id, 'version', x.version, 'quitado', true, 'cambio', false));
   end if;
   if not v_protegido and p_version is not null and x.version <> p_version then
     raise exception 'El cierre cambió; vuelve a cargar' using errcode = 'PT409', hint = 'conflicto_version';
   end if;
   update public.sala_excepciones set anulada_en = now() where id = x.id and unidad_id = v_unidad returning * into x;
-  return app.quirofano_listo(p_clave, jsonb_build_object('excepcion_id', x.id, 'version', x.version, 'quitado', true, 'cambio', true,
+  return app.guardado_listo(p_clave, jsonb_build_object('excepcion_id', x.id, 'version', x.version, 'quitado', true, 'cambio', true,
     'motivo', x.motivo));
 end $$;
 revoke all on function app.fn_ms_quitar_cierre(uuid, integer, jsonb, uuid) from public, anon, service_role;
@@ -461,7 +461,7 @@ language plpgsql security definer set search_path = pg_catalog, public, pg_temp 
 declare
   v_unidad uuid := app.unidad_quirofano();
   s public.salas;
-  v_protegido boolean := p_visto is not null and app.quirofano_protegido();
+  v_protegido boolean := p_visto is not null and app.guardados_protegidos('quirofano');
   v_repetido jsonb;
 begin
   if p_ofrecer is null then
@@ -470,19 +470,19 @@ begin
   if p_visto is not null and (jsonb_typeof(p_visto) <> 'object' or p_visto - '{ofrece}'::text[] <> '{}') then
     raise exception 'Revisa los datos' using errcode = '22023', hint = 'visto';
   end if;
-  v_repetido := app.quirofano_repetido(p_clave, 'ms_ofrecer', jsonb_build_array(p_sala, p_ofrecer));
+  v_repetido := app.guardado_repetido(p_clave, 'ms_ofrecer', jsonb_build_array(p_sala, p_ofrecer));
   if v_repetido is not null then
     return v_repetido;
   end if;
   s := app.ms_tomar_sala(p_sala, case when not v_protegido then p_version end, true);
   if v_protegido and app.revisar_guardado('quirofano', 'public.salas', s.id, p_visto, jsonb_build_object('ofrece', s.ofrece_libres),
        jsonb_build_object('ofrece', p_ofrecer), '{"ofrece": ["ofrece_libres"]}') = 'igual' then
-    return app.quirofano_listo(p_clave, jsonb_build_object('salaId', s.id, 'ofreceLibres', s.ofrece_libres, 'version', s.version));
+    return app.guardado_listo(p_clave, jsonb_build_object('salaId', s.id, 'ofreceLibres', s.ofrece_libres, 'version', s.version));
   end if;
   update public.salas x set ofrece_libres = p_ofrecer, actualizado_en = now()
    where x.id = s.id and x.unidad_id = v_unidad
   returning * into s;
-  return app.quirofano_listo(p_clave, jsonb_build_object('salaId', s.id, 'ofreceLibres', s.ofrece_libres, 'version', s.version));
+  return app.guardado_listo(p_clave, jsonb_build_object('salaId', s.id, 'ofreceLibres', s.ofrece_libres, 'version', s.version));
 end $$;
 revoke all on function app.fn_ms_ofrecer(uuid, boolean, integer, jsonb, uuid) from public, anon, service_role;
 grant execute on function app.fn_ms_ofrecer(uuid, boolean, integer, jsonb, uuid) to authenticated;
@@ -508,7 +508,7 @@ declare
   v_nombre text := regexp_replace(btrim(coalesce(p_nombre, '')), '\s+', ' ', 'g');
   v_id uuid;
   x public.festivos;
-  v_protegido boolean := p_visto is not null and app.quirofano_protegido();
+  v_protegido boolean := p_visto is not null and app.guardados_protegidos('quirofano');
   v_ultimo uuid;
   v_repetido jsonb;
 begin
@@ -535,7 +535,7 @@ begin
   if p_visto is not null and (jsonb_typeof(p_visto) <> 'object' or p_visto - '{festivo}'::text[] <> '{}') then
     raise exception 'Revisa los datos' using errcode = '22023', hint = 'visto';
   end if;
-  v_repetido := app.quirofano_repetido(p_clave, 'guardar_festivo', jsonb_build_array(p_fecha, v_nombre, p_cambio));
+  v_repetido := app.guardado_repetido(p_clave, 'guardar_festivo', jsonb_build_array(p_fecha, v_nombre, p_cambio));
   if v_repetido is not null then
     return (v_repetido ->> 'festivo')::uuid;
   end if;
@@ -552,7 +552,7 @@ begin
   end if;
   if x.id is not null then
     if x.cambio = p_cambio and x.nombre = v_nombre then
-      perform app.quirofano_listo(p_clave, jsonb_build_object('festivo', x.id));
+      perform app.guardado_listo(p_clave, jsonb_build_object('festivo', x.id));
       return x.id;
     end if;
     if not v_protegido and p_version is distinct from x.version then
@@ -560,13 +560,13 @@ begin
         using errcode = 'PT409', hint = 'conflicto_version';
     end if;
     update public.festivos set cambio = p_cambio, nombre = v_nombre where id = x.id;
-    perform app.quirofano_listo(p_clave, jsonb_build_object('festivo', x.id));
+    perform app.guardado_listo(p_clave, jsonb_build_object('festivo', x.id));
     return x.id;
   end if;
   insert into public.festivos (unidad_id, servicio_id, fecha, nombre, cambio)
   values (v_unidad, v_servicio, p_fecha, v_nombre, p_cambio)
   returning id into v_id;
-  perform app.quirofano_listo(p_clave, jsonb_build_object('festivo', v_id));
+  perform app.guardado_listo(p_clave, jsonb_build_object('festivo', v_id));
   return v_id;
 end $$;
 revoke all on function app.fn_guardar_festivo(date, text, text, integer, jsonb, uuid) from public, anon, service_role;
@@ -581,7 +581,7 @@ language plpgsql security definer set search_path = pg_catalog, public, pg_temp 
 declare
   v_unidad uuid := app.unidad_quirofano();
   x public.festivos;
-  v_protegido boolean := p_visto is not null and app.quirofano_protegido();
+  v_protegido boolean := p_visto is not null and app.guardados_protegidos('quirofano');
   v_fecha date;
 begin
   if v_unidad is null or not app.puede_configurar_quirofano() then
@@ -590,7 +590,7 @@ begin
   if p_visto is not null and (jsonb_typeof(p_visto) <> 'object' or p_visto - '{festivo}'::text[] <> '{}') then
     raise exception 'Revisa los datos' using errcode = '22023', hint = 'visto';
   end if;
-  if app.quirofano_repetido(p_clave, 'anular_festivo', to_jsonb(p_festivo)) is not null then
+  if app.guardado_repetido(p_clave, 'anular_festivo', to_jsonb(p_festivo)) is not null then
     return;
   end if;
   if v_protegido then
@@ -604,7 +604,7 @@ begin
      where f.unidad_id = v_unidad and f.fecha = v_fecha and f.anulado_en is null for update;
     if app.revisar_guardado('quirofano', 'public.festivos', x.id, p_visto, jsonb_build_object('festivo', app.festivo_visto(x)),
          '{"festivo": null}', '{"festivo": ["cambio", "nombre", "anulado_en"]}') = 'igual' then
-      perform app.quirofano_listo(p_clave, '{}');
+      perform app.guardado_listo(p_clave, '{}');
       return;
     end if;
     p_festivo := x.id;
@@ -621,7 +621,7 @@ begin
       using errcode = 'PT409', hint = 'conflicto_version';
   end if;
   update public.festivos set anulado_en = now() where id = x.id;
-  perform app.quirofano_listo(p_clave, '{}');
+  perform app.guardado_listo(p_clave, '{}');
 end $$;
 revoke all on function app.fn_anular_festivo(uuid, integer, jsonb, uuid) from public, anon, service_role;
 grant execute on function app.fn_anular_festivo(uuid, integer, jsonb, uuid) to authenticated;

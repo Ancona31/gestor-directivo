@@ -15,6 +15,8 @@ import {
 import { Alerta, Boton, Icono, Modal, Notificacion, type ElementoMenu } from "@/componentes/ui";
 import type { CargaMiServicio, VistaMs } from "@/lib/datos/quirofano/mi-servicio/carga";
 import type { CodigosMs } from "@/lib/datos/quirofano/mi-servicio/operaciones";
+import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
+import type { CodigosDejados } from "@/lib/dominio/quirofano/choque-codigo";
 import {
   CAPTURA_VACIA,
   codigosParaProgramar,
@@ -50,7 +52,6 @@ import type {
 } from "@/lib/dominio/quirofano/mi-servicio/tipos";
 import { reacomodar } from "@/lib/dominio/quirofano/mi-servicio/cola";
 import { pistaDePaso } from "@/lib/dominio/quirofano/mi-servicio/comprobar";
-import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import {
   RUTA_MIS_SOLICITUDES,
   RUTA_QUIROFANO_COLEGIADA,
@@ -67,8 +68,7 @@ import {
   reprogramarMsAccion,
 } from "@/lib/servidor/quirofano/mi-servicio/acciones";
 import { useReleerPantalla } from "@/app/(personal)/_material/useReleerPantalla";
-import { textosDeCodigo, vistoSinCodigo } from "@/lib/dominio/quirofano/choque-codigo";
-import { useChoque } from "../useChoque";
+import { useGuardarCodigo } from "../useGuardarCodigo";
 import { completarCodigoAccion } from "@/lib/servidor/quirofano/programar";
 import { adelantoDeMover, adelantoDeProgramar } from "@/lib/dominio/quirofano/mi-servicio/adelanto";
 import { cirugiasDeLectura } from "@/lib/datos/quirofano/mi-servicio/carga";
@@ -210,6 +210,8 @@ type PedirCodigoMs = {
   falta: FaltaCodigo;
   /** Lo que ya se había escrito. */
   inicial?: CapturaCodigos;
+  /** El que otra persona ya puso. */
+  ahora?: CodigosDejados;
   resolver(v: CapturaCodigos | null): void;
 };
 
@@ -300,7 +302,7 @@ function MiServicioEscritorio({
   /** Lo que se mandó y no se supo si quedó. */
   const dudas = useRef(new Set<string>());
   const [confirmar, setConfirmar] = useState<Confirmar | null>(null);
-  const { guardar: guardarSinPisar, tarjeta: tarjetaDeChoque } = useChoque(carga.zona);
+  const { guardarCodigo, tarjeta: tarjetaDeChoque } = useGuardarCodigo(carga.zona);
   const [pedirCodigo, setPedirCodigo] = useState<PedirCodigoMs | null>(null);
   const [cajon, setCajon] = useState(() => !!programarInicial && !tomada);
   const [reabrir, setReabrir] = useState(false);
@@ -352,9 +354,10 @@ function MiServicioEscritorio({
     item: PedirCodigoMs["item"],
     falta: FaltaCodigo,
     inicial?: CapturaCodigos,
+    ahora?: CodigosDejados,
   ) =>
     new Promise<CapturaCodigos | null>((resolver) =>
-      setPedirCodigo({ item, falta, inicial, resolver }),
+      setPedirCodigo({ item, falta, inicial, ahora, resolver }),
     );
 
   const todas = useMemo(() => (lectura ? cirugiasDeLectura(lectura) : []), [lectura]);
@@ -372,7 +375,7 @@ function MiServicioEscritorio({
    * Guarda el código de una cirugía sin él; si la base pide también el diagnóstico, lo captura. Si otra persona ya lo
    * puso: al dejar el suyo se sigue con ese; al cerrar la tarjeta, vuelve la hoja con lo escrito.
    */
-  const guardarCodigo = async (
+  const ponerCodigo = async (
     cirugiaId: string,
     item: PedirCodigoMs["item"],
     faltaba: FaltaCodigo,
@@ -380,33 +383,21 @@ function MiServicioEscritorio({
   ): Promise<string | null> => {
     let falta = faltaba;
     let c = captura;
-    while (falta.operacion || falta.diagnostico) {
-      const datos = codigosParaProgramar(falta, c);
-      const r = await guardarSinPisar({
-        envio: [cirugiaId, datos],
-        visto: vistoSinCodigo(datos),
-        lanzar: async (visto, clave) => {
-          const guardar = () =>
-            completarCodigoAccion(cirugiaId, { ...datos, visto, clave }).catch(
-              siFallaLaAccion(() => null),
-            );
-          // Si se pierde la respuesta, se repite con la misma clave: la base contesta lo mismo.
-          return (await guardar()) ?? (await guardar());
+    for (;;) {
+      const r = await guardarCodigo({
+        de: cirugiaId,
+        falta,
+        codigos: c,
+        descripcion: item.paciente.nombre ?? item.paciente.iniciales,
+        completar: (d) => completarCodigoAccion(cirugiaId, d).catch(fallaDeAccionCallada),
+        alDejar: (d) => {
+          falta = { ...falta, [d.dato]: false };
         },
-        textos: (d, _visto, nombres) =>
-          textosDeCodigo(d, datos, {
-            nombres,
-            descripcion: item.paciente.nombre ?? item.paciente.iniciales,
-          }),
       });
-      if (!r) return CORTE_AL_PONER_CODIGO;
-      if (r.ok) return null;
-      if (r.choque && r.choque.tipo !== "egresado") {
-        if (r.dejo) {
-          falta = { ...falta, [r.choque.datos[0].dato]: false };
-          continue;
-        }
-        const otra = await capturarCodigo(item, falta, c);
+      if (r.fin === "listo") return null;
+      if (r.fin === "no_se_sabe") return CORTE_AL_PONER_CODIGO;
+      if (r.fin === "cerro") {
+        const otra = await capturarCodigo(item, falta, c, r.ahora);
         if (!otra) {
           refrescar();
           return "Sin código";
@@ -420,7 +411,6 @@ function MiServicioEscritorio({
       c = { ...c, diagnostico: mas.diagnostico };
       falta = { ...falta, diagnostico: true };
     }
-    return null;
   };
 
   const ejecutar = async (
@@ -438,7 +428,7 @@ function MiServicioEscritorio({
       const captura = await capturarCodigo(op.item, falta);
       if (!captura) return { ok: false, mensaje: "Sin código", codigo: null };
       if (op.ref.tipo === "cirugia") {
-        const fallo = await guardarCodigo(op.ref.id, op.item, falta, captura);
+        const fallo = await ponerCodigo(op.ref.id, op.item, falta, captura);
         if (fallo) {
           if (fallo === CORTE_AL_PONER_CODIGO) avisarFijo(fallo);
           else avisar(fallo);
@@ -1446,6 +1436,7 @@ function HojaCodigo({
         <p className="mesa-nota">El código es obligatorio: elígelo con su complemento.</p>
         <PedirCodigo
           falta={pedir.falta}
+          ahora={pedir.ahora}
           textoOperacion={pedir.item.complemento}
           textoDiagnostico=""
           valor={valor}

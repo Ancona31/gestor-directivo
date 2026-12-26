@@ -1755,7 +1755,8 @@ begin
     ('app.colegiada_acta_del_moderador(uuid)', '{}'),
     ('app.colegiada_foto_vista(public.colegiada_actas)', '{}'),
     ('app.colegiada_foto_del_visto(jsonb)', '{}'),
-    ('app.fn_reservar_foto_acta(uuid, text, bigint)', '{authenticated}'),
+    ('app.fn_reservar_foto_acta(uuid, text, bigint, jsonb)', '{authenticated}'),
+    ('app.fn_descartar_foto_acta(uuid, uuid)', '{authenticated}'),
     ('app.fn_poner_foto_acta(uuid, uuid, jsonb, uuid)', '{authenticated}'),
     ('app.fn_quitar_foto_acta(uuid, jsonb, uuid)', '{authenticated}'),
     ('app.foto_acta(uuid)', '{authenticated}'),
@@ -2039,12 +2040,8 @@ begin
     ('app.fn_mesa_liberar_oficial(date[])', '{authenticated}'),
     ('app.fn_mesa_version_oficial(date,integer)', '{authenticated}'),
     ('app.fn_mesa_poner_anestesiologo(date,uuid,turno_quirurgico,uuid,text,jsonb,uuid)', '{authenticated}'),
-    -- 1461 · Quirófano sin pisarse: cómo se compara un código.
+    -- 1348 · Quirófano sin pisarse: cómo se compara un código.
     ('app.codigo_visto(text,text)', '{}'),
-    ('app.quirofano_con_regla()', '{}'),
-    ('app.quirofano_protegido()', '{}'),
-    ('app.quirofano_repetido(uuid,text,jsonb)', '{}'),
-    ('app.quirofano_listo(uuid,jsonb)', '{}'),
     ('app.fn_mesa_papel_oficial(date[],integer,text)', '{authenticated}'),
     ('app.oficial_aviso(jsonb)', '{}'),
     ('app.mesa_avisos_1175()', '{}'),

@@ -10,6 +10,7 @@ import {
   type ClaseLibre,
 } from "@/lib/dominio/quirofano/mesa/salas";
 import { paredEnZona } from "@/lib/dominio/fechas";
+import { sinPartir } from "@/lib/dominio/quirofano/dia";
 import { hhmm, horasDelTurno, textoHoras } from "@/lib/dominio/quirofano/mesa/cadena";
 import { filasDeTurno } from "@/lib/dominio/quirofano/mesa/espacios";
 import { espacioExtra } from "@/lib/dominio/quirofano/mesa/extra";
@@ -91,7 +92,7 @@ export function rangoSemana(lunes: string, domingo: string): string {
   const [, ma, da] = partes(lunes);
   const [, mb, db] = partes(domingo);
   const m = (x: number) => MESES[x - 1].slice(0, 3);
-  return ma === mb ? `${da}–${db} ${m(mb)}` : `${da} ${m(ma)}–${db} ${m(mb)}`;
+  return sinPartir(ma === mb ? `${da}–${db} ${m(mb)}` : `${da} ${m(ma)}–${db} ${m(mb)}`);
 }
 export const esFinDeSemana = (f: string) => {
   const d = diaDe(f);

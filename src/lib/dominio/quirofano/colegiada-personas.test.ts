@@ -53,6 +53,7 @@ function persona(p: Partial<PersonaColegiada>): PersonaColegiada {
 describe("directorioDeLaBase", () => {
   it("lee lo que da la base y pone valores seguros a lo raro", () => {
     const d = directorioDeLaBase({
+      zona: "America/Cancun",
       estrenado: true,
       servicios: [{ id: "s-uro", nombre: "Urología", abreviatura: "URO", color: 3, opera: true }],
       personas: [
@@ -81,6 +82,7 @@ describe("directorioDeLaBase", () => {
       ],
     });
     expect(d.estrenado).toBe(true);
+    expect(d.zona).toBe("America/Cancun");
     expect(d.personas[0]).toMatchObject({
       papel: "medico",
       envio: "ambos",
@@ -92,7 +94,12 @@ describe("directorioDeLaBase", () => {
       envio: "ninguno",
       acceso: null,
     });
-    expect(directorioDeLaBase(null)).toEqual({ estrenado: false, servicios: [], personas: [] });
+    expect(directorioDeLaBase(null)).toEqual({
+      zona: null,
+      estrenado: false,
+      servicios: [],
+      personas: [],
+    });
   });
 });
 

@@ -26,6 +26,12 @@ import {
   validarNssQuirofano,
 } from "@/lib/dominio/quirofano/nss";
 import { TIPOS_SANGRE, tipoVisible, type TipoSangre } from "@/lib/dominio/quirofano/sangre";
+import {
+  claveDe,
+  type ClaveDeGuardado,
+  type DatoCambiado,
+  type Visto,
+} from "@/lib/dominio/guardado";
 import { duracionCorta } from "@/lib/dominio/quirofano/tiempo";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import {
@@ -249,6 +255,7 @@ function vistaPrevia(f: Formulario, id: string): PendienteColegiada {
 export function EmbudoPendiente({
   servicio,
   hoy,
+  zona,
   cirujanoInicial,
   cirujanos,
   anotadasHoy: anotadasInicial,
@@ -257,6 +264,8 @@ export function EmbudoPendiente({
 }: {
   servicio: ServicioDelHospital | null;
   hoy: string;
+  /** Para la hora de «quién y cuándo». */
+  zona: string | null;
   /** El nombre del médico: el cirujano de entrada. */
   cirujanoInicial: string;
   /** Cirujanos de un toque (él y los de las pendientes de su servicio). */
@@ -272,7 +281,7 @@ export function EmbudoPendiente({
   );
   // Cómo se veía al abrir: al guardar solo va lo que se tocó.
   const [visto, setVisto] = useState(() => (editar ? vistaDePendiente(editar) : null));
-  const choque = useChoque();
+  const choque = useChoque(zona);
   const [paso, setPaso] = useState(1);
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -280,7 +289,7 @@ export function EmbudoPendiente({
   const [anotadas, setAnotadas] = useState(anotadasInicial);
   const [total, setTotal] = useState(pendientesInicial);
   const [aviso, setAviso] = useState<{ titulo: string; n: number } | null>(null);
-  const clave = useRef<string>("");
+  const clave = useRef<ClaveDeGuardado | null>(null);
   const primerCampo = useRef<HTMLTextAreaElement>(null);
   const cambiar = (x: Partial<Formulario>) => setF((v) => ({ ...v, ...x }));
   const faltaTxt = falta(f, paso, hoy);
@@ -288,14 +297,10 @@ export function EmbudoPendiente({
   const pistaA = pistaAgregado(f.agregado, hoy);
   const edadDelAgregado = !f.edadAMano && pistaA.edad !== null;
 
-  // La clave de idempotencia de esta anotación (otra al «Anotar otra»).
-  useEffect(() => {
-    if (!clave.current) clave.current = crypto.randomUUID();
-  }, []);
   // Next 16 conserva la pantalla oculta al irse: al volver, el embudo empieza en limpio.
   useEffect(
     () => () => {
-      clave.current = "";
+      clave.current = null;
       setF(editar ? dePendiente(editar) : vacio(cirujanoInicial));
       setVisto(editar ? vistaDePendiente(editar) : null);
       setPaso(1);
@@ -308,44 +313,55 @@ export function EmbudoPendiente({
     window.scrollTo({ top: 0 });
   }, [paso, listo]);
 
-  const guardarCambios = async (p: PendienteColegiada, datos: DatosPendiente) => {
-    const mio = vistaDeCapturada(datos);
-    const alAbrir = visto ?? vistaDePendiente(p);
-    let loVisto = vistoDeLoTocado(alAbrir, mio);
-    const r = await choque.guardar({
-      envio: [p.id, datos],
-      visto: loVisto,
-      lanzar: (v, clave) => {
-        loVisto = v;
-        return editarPendienteAccion(p.id, datos, p.version, { visto: v, clave }).catch(
-          fallaDeAccionCallada,
-        );
+  const guardarCambios = (p: PendienteColegiada) => {
+    let escrito = f;
+    let alAbrir = visto ?? vistaDePendiente(p);
+    const tocado = () => vistoDeLoTocado(alAbrir, vistaDeCapturada(aDatos(escrito)));
+    const paso = () => {
+      const datos = aDatos(escrito);
+      return {
+        envio: [p.id, datos],
+        lanzar: (v: Visto<Partial<PendienteVista>>, clave: string) =>
+          editarPendienteAccion(p.id, datos, p.version, { visto: v, clave }).catch(
+            fallaDeAccionCallada,
+          ),
+        textos: (
+          c: DatoCambiado,
+          v: Visto<Partial<PendienteVista>>,
+          nombres?: Record<string, string>,
+        ) => textosDePendiente(c, vistaDeCapturada(datos), v, p.paciente, nombres),
+      };
+    };
+    return choque.guardar({
+      ...paso(),
+      visto: tocado(),
+      // Ese dato queda como está ahora; lo demás que se escribió se guarda.
+      alDejar: ({ dato, ahora }, nombres) => {
+        const queda = loDeAhora(dato as keyof PendienteVista, ahora, nombres);
+        escrito = { ...escrito, ...queda };
+        alAbrir = { ...alAbrir, [dato]: ahora };
+        cambiar(queda);
+        setVisto(alAbrir);
+        return Object.keys(tocado()).length ? paso() : null;
       },
-      textos: (c, v, nombres) => textosDePendiente(c, mio, v, p.paciente, nombres),
     });
-    if (r && !r.ok && r.dejo && r.choque && r.choque.tipo !== "egresado") {
-      // «Dejar…»: ese dato queda como está ahora; lo demás sigue escrito, por guardar. Con la X, sigue escrito todo.
-      const { dato, ahora } = r.choque.datos[0];
-      setVisto({ ...alAbrir, ...loVisto, [dato]: ahora });
-      cambiar(loDeAhora(dato as keyof PendienteVista, ahora, r.nombres));
-    }
-    return r;
+  };
+
+  const anotar = (datos: DatosPendiente) => {
+    // La misma mientras se reintente lo mismo; si cambia lo escrito, es otra anotación.
+    clave.current = claveDe(clave.current, datos, () => crypto.randomUUID());
+    return anotarPendienteAccion({ datos, clave: clave.current.clave }).catch(fallaDeAccionCallada);
   };
 
   const guardar = async () => {
     setOcupado(true);
     setError(null);
-    const datos = aDatos(f);
-    const r = editar
-      ? await guardarCambios(editar, datos)
-      : await anotarPendienteAccion({
-          datos,
-          clave: clave.current || crypto.randomUUID(),
-        }).catch(fallaDeAccionCallada);
+    const r = editar ? await guardarCambios(editar) : await anotar(aDatos(f));
     setOcupado(false);
     if (!r) return setError("No se pudo. Vuelve a intentarlo.");
-    if (!r.ok && "choque" in r && r.choque) return;
-    if (!r.ok) return setError(r.mensaje);
+    // Con la X, todo sigue escrito; si se dejó lo de la otra persona y no falta nada por guardar, se sale igual.
+    const dejado = "dejo" in r && r.dejo;
+    if (!r.ok && !dejado) return "choque" in r && r.choque ? undefined : setError(r.mensaje);
     if (editar) {
       router.push(RUTA_INICIO);
       router.refresh();
@@ -368,7 +384,7 @@ export function EmbudoPendiente({
 
   const anotarOtra = () => {
     const cirujano = f.cirujano;
-    clave.current = crypto.randomUUID();
+    clave.current = null;
     setF(vacio(cirujano));
     setPaso(1);
     setListo(null);

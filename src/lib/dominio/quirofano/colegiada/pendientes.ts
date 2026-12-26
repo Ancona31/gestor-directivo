@@ -73,6 +73,8 @@ export interface ServicioDelHospital {
 
 export interface MisPendientes {
   hoy: string;
+  /** La zona del hospital (1468). */
+  zona: string | null;
   servicio: ServicioDelHospital | null;
   anotadasHoy: number;
   pendientes: PendienteColegiada[];
@@ -167,6 +169,7 @@ export function misPendientesDeLaBase(v: unknown): MisPendientes {
   const d = (v && typeof v === "object" ? v : {}) as Fila;
   return {
     hoy: txt(d.hoy),
+    zona: txt(d.zona) || null,
     servicio: servicioDeLaBase(d.servicio),
     anotadasHoy: num(d.anotadas_hoy),
     pendientes: lista(d.pendientes, pendienteDeLaBase),

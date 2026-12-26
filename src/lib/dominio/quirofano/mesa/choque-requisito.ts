@@ -1,4 +1,4 @@
-/** Donadores y protocolo de una cirugía que otra persona ya cambió (1461): qué se vio y cómo se dice. Puro. */
+/** Donadores y protocolo de una cirugía que otra persona ya cambió (1348): qué se vio y cómo se dice. Puro. */
 import { congelar, type DatoCambiado, type Visto } from "@/lib/dominio/guardado";
 import type { ProtocoloMesa } from "./tipos";
 

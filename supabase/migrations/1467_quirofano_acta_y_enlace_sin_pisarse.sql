@@ -6,6 +6,7 @@
 -- que Ana ya compartió.
 --
 --  · Foto: se compara con la que se veía ({"foto": null} o {"foto": {"subida_en": …}}).
+--    Se compara antes de subir y al ponerla; la que se elige y no se pone se da de baja.
 --  · Enlace: cambiarlo o apagarlo solo afecta al que se tenía a la vista ({"enlace": <id> o null}). Si ya es otro, o ya
 --    se apagó, se dice quién y cuándo. Encender uno que ya está encendido contesta el que hay, como antes. Los enlaces no
 --    llevan bitácora: quién y cuándo salen de su propio renglón.
@@ -99,8 +100,46 @@ end $$;
 revoke all on function app.fn_quitar_foto_acta(uuid, jsonb, uuid) from public, anon, service_role;
 grant execute on function app.fn_quitar_foto_acta(uuid, jsonb, uuid) to authenticated;
 
-comment on function app.fn_reservar_foto_acta(uuid, text, bigint) is
-  'guardado: solo agrega un archivo por subir; la foto del acta la compara y la pone app.fn_poner_foto_acta';
+-- Se compara antes de reservar: si el acta ya cambió, se dice sin haber subido nada. Al ponerla se vuelve a comparar.
+drop function app.fn_reservar_foto_acta(uuid, text, bigint);
+create function app.fn_reservar_foto_acta(p_acta uuid, p_mime text, p_bytes bigint, p_visto jsonb default null) returns jsonb
+language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  q record := app.colegiada_acta_del_moderador(p_acta);
+  f public.archivos;
+  v_visto jsonb := app.colegiada_foto_del_visto(p_visto);
+begin
+  if p_mime is null or p_mime not in ('image/jpeg', 'image/png', 'image/webp', 'application/pdf') then
+    raise exception 'La foto va en JPG, PNG, WEBP o PDF' using errcode = '22023';
+  end if;
+  if v_visto is not null and app.guardados_protegidos('quirofano') then
+    perform app.revisar_guardado('quirofano', 'public.colegiada_actas', (q.a).id, v_visto,
+      jsonb_build_object('foto', app.colegiada_foto_vista(q.a)), '{"foto": {"archivo": null}}', '{"foto": ["foto_archivo_id"]}');
+  end if;
+  f := app.insertar_archivo((q.a).servicio_id, 'otro', p_mime, p_bytes, 'colegiada_acta', (q.a).id, null);
+  return jsonb_build_object('archivo_id', f.id, 'bucket', f.bucket, 'ruta', f.ruta);
+end $$;
+revoke all on function app.fn_reservar_foto_acta(uuid, text, bigint, jsonb) from public, anon, service_role;
+grant execute on function app.fn_reservar_foto_acta(uuid, text, bigint, jsonb) to authenticated;
+comment on function app.fn_reservar_foto_acta(uuid, text, bigint, jsonb) is
+  'guardado: compara la foto que se veía y solo agrega un archivo por subir; la pone app.fn_poner_foto_acta';
+
+-- La que se eligió y al final no se puso: el archivo se da de baja, como los demás, y no queda suelto. Solo la que reservó
+-- la misma sesión para esa acta y que no es la foto que el acta tiene.
+create function app.fn_descartar_foto_acta(p_acta uuid, p_archivo uuid) returns void
+language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  q record := app.colegiada_acta_del_moderador(p_acta);
+begin
+  update public.archivos x set anulado_en = now(), anulado_motivo = 'No se puso en el acta'
+   where x.id = p_archivo and x.unidad_id = (q.a).unidad_id and x.servicio_id = (q.a).servicio_id
+     and x.recurso_tipo = 'colegiada_acta' and x.recurso_id = (q.a).id and x.creado_por_sesion = auth.uid()
+     and x.anulado_en is null and x.id is distinct from (q.a).foto_archivo_id;
+end $$;
+revoke all on function app.fn_descartar_foto_acta(uuid, uuid) from public, anon, service_role;
+grant execute on function app.fn_descartar_foto_acta(uuid, uuid) to authenticated;
+comment on function app.fn_descartar_foto_acta(uuid, uuid) is
+  'guardado: da de baja un archivo propio que no se puso; repetirlo deja lo mismo';
 
 drop function app.fn_enlace_publico(text, uuid, uuid, bytea, integer);
 create function app.fn_enlace_publico(

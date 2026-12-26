@@ -30,6 +30,9 @@ create function pg_temp.foto(h text default 'a') returns text language sql secur
     from public.colegiada_actas a left join public.personal p on p.id = a.foto_subida_por where a.id = pg_temp.k('acta-' || h) $$;
 create function pg_temp.vista() returns jsonb language sql security definer as $$
   select jsonb_build_object('foto', app.colegiada_foto_vista(a)) from public.colegiada_actas a where a.id = pg_temp.k('acta-a') $$;
+create function pg_temp.reservas() returns integer language sql security definer as
+  $$ select count(*)::integer from public.archivos where recurso_id = pg_temp.k('acta-a') $$;
+create function pg_temp.baja(a uuid) returns text language sql security definer as $$ select anulado_motivo from public.archivos where id = a $$;
 create function pg_temp.enlace(h text default 'a') returns text language sql security definer as $$
   select id::text from privado.colegiada_enlaces e where e.ciclo_id = pg_temp.k('ciclo-' || h) and e.apagado_en is null $$;
 create function pg_temp.e(accion text, visto text, clave text default null, h text default 'a') returns text language sql as $$
@@ -45,6 +48,7 @@ set local role authenticated;
 do $$
 declare
   pon constant text := format('select app.fn_poner_foto_acta(%L, %%L, %%L, %%L)', pg_temp.k('acta-a'));
+  res constant text := format('select app.fn_reservar_foto_acta(%L, %%L, 1000, %%L)', pg_temp.k('acta-a'));
   quita constant text := format('select app.fn_quitar_foto_acta(%L, %%L, %%L)', pg_temp.k('acta-a'));
   sin constant jsonb := '{"foto": null}';
   v_de_ana jsonb;
@@ -89,7 +93,26 @@ begin
   execute format(quita, null, null);
   assert pg_temp.foto() = '', pg_temp.foto();
   execute format(pon, pg_temp.k('f1a'), null, null);
+  -- Antes de subir: si el acta ya tiene otra, se dice sin reservar nada.
+  r := to_jsonb(pg_temp.reservas());
+  perform pg_temp.soy('beto');
+  assert pg_temp.choque(format(res, 'image/jpeg', sin)) like 'foto|%|Ana', pg_temp.choque(format(res, 'image/jpeg', sin));
+  assert to_jsonb(pg_temp.reservas()) = r, 'no reservó';
+  execute format(res, 'image/jpeg', pg_temp.vista()) into f;
+  execute format(res, 'image/jpeg', null);
+  assert to_jsonb(pg_temp.reservas()) = to_jsonb((r #>> '{}')::integer + 2), pg_temp.reservas()::text;
+  assert pg_temp.falla(format(res, 'text/plain', sin)) ->> 'codigo' = '22023' and pg_temp.falla(format(res, 'image/jpeg', '[]')) ->> 'pista' = 'visto';
+  -- La que no se puso se da de baja: solo quien la reservó y nunca la que tiene el acta. Repetirlo deja lo mismo.
+  perform pg_temp.soy('ana');
+  perform app.fn_descartar_foto_acta(pg_temp.k('acta-a'), (f ->> 'archivo_id')::uuid);
+  assert pg_temp.baja((f ->> 'archivo_id')::uuid) is null, 'no es suya';
+  perform pg_temp.soy('beto');
+  perform app.fn_descartar_foto_acta(pg_temp.k('acta-a'), pg_temp.k('f1a'));
+  perform app.fn_descartar_foto_acta(pg_temp.k('acta-a'), (f ->> 'archivo_id')::uuid) from generate_series(1, 2);
+  assert pg_temp.baja((f ->> 'archivo_id')::uuid) = 'No se puso en el acta' and pg_temp.baja(pg_temp.k('f1a')) is null and pg_temp.foto() = '1|Ana';
   perform pg_temp.soy('carla');
+  assert pg_temp.no_la_ve(format(res, 'image/jpeg', sin));
+  assert pg_temp.no_la_ve(format('select app.fn_descartar_foto_acta(%L, %L)', pg_temp.k('acta-a'), f ->> 'archivo_id'));
   assert pg_temp.no_la_ve(format(pon, pg_temp.k('f1b'), sin, null)) and pg_temp.no_la_ve(format(quita, sin, null));
   assert pg_temp.no_la_ve(format('select app.fn_poner_foto_acta(%L, %L, %L)', pg_temp.k('acta-b'), pg_temp.k('f1a'), sin)), 'ni la foto de A en su acta';
 end $$;
@@ -187,6 +210,7 @@ begin
   perform pg_temp.soy('dora');
   assert pg_temp.choque(pg_temp.e('cambiar', 'apagado')) like 'enlace|%|Dora';
   execute pg_temp.e('apagar', pg_temp.enlace());
+  assert pg_temp.choque(format('select app.fn_reservar_foto_acta(%L, ''image/jpeg'', 1000, ''{"foto": null}'')', pg_temp.k('acta-a'))) like 'foto|%|Dora';
   perform app.fn_quitar_foto_acta(pg_temp.k('acta-a'), pg_temp.vista());
   assert pg_temp.foto() = '' and pg_temp.enlace() is null, pg_temp.foto();
 end $$;

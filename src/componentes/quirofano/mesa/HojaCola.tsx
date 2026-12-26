@@ -204,6 +204,8 @@ export function HojaCola({ turno, espacio, extra, cambiar = null, alCerrar }: Pr
             falta={faltaCodigoDe(pidiendo) ?? { operacion: true, diagnostico: false }}
             textoBoton={cambiar ? "Guardar y cambiar" : "Guardar y apartar"}
             zona={m.zona}
+            ajeno={pidiendo.servicioHospitalId !== m.lectura.miServicioHospitalId}
+            alCambiar={m.refrescar}
             alCancelar={() => setPidiendo(null)}
             alListo={() => {
               const i = pidiendo;

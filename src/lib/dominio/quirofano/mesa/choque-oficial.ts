@@ -1,4 +1,4 @@
-/** Anestesiólogo y procedencia que otra persona ya puso en la programación oficial (1461): cómo se dice. Puro. */
+/** Anestesiólogo y procedencia que otra persona ya puso en la programación oficial (1348): cómo se dice. Puro. */
 import type { DatoCambiado } from "@/lib/dominio/guardado";
 
 const texto = (v: unknown) => (typeof v === "string" ? v : "");

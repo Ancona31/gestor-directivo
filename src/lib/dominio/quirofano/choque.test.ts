@@ -15,7 +15,13 @@ import {
   vistoDeLoTocado,
 } from "./choque-pendiente";
 import { congelar } from "@/lib/dominio/guardado";
-import { textosDePersona, vistoDePersona } from "./choque-persona";
+import {
+  cambiosDePersona,
+  ESCRITOS_PERSONA,
+  sinElTocado,
+  textosDePersona,
+  vistoDePersona,
+} from "./choque-persona";
 import type { PersonaColegiada } from "./colegiada-personas";
 import { textosDeRevision } from "./mesa/choque-compromiso";
 import {
@@ -149,6 +155,14 @@ describe("lo que dice la tarjeta", () => {
     expect(textosDeCodigo(cambio("diagnostico", null), {}).titulo).toBe(
       "El diagnóstico ya tiene código",
     );
+  });
+  it("el código de una cirugía de otro servicio: solo se deja el de ahora", () => {
+    const mio = { operacion: { codigo: "47.09", complemento: "Abierta" } };
+    const c = cambio("operacion", { codigo: "47.01", texto: "Laparoscopia" });
+    const ajena = textosDeCodigo(c, mio, { ajeno: true });
+    expect(ajena).toMatchObject({ textoDejar: "Dejar el de ahora", sinPoner: expect.any(String) });
+    expect(ajena).not.toHaveProperty("textoPoner");
+    expect(textosDeCodigo(c, mio)).toMatchObject({ textoPoner: "Poner el mío" });
   });
   it("donadores, anestesiólogo y procedencia; en blanco también se dice", () => {
     expect(
@@ -341,13 +355,47 @@ describe("personas de la colegiada", () => {
       envio: "ninguno",
     });
   });
+  it("con lo escrito: se guarda junto y con lo que se veía al empezar", () => {
+    const escrito = {
+      nombre: { texto: " De  Beto ", visto: "Uno" },
+      cargo: { texto: "", visto: "" },
+    };
+    const de = (k: string) => escrito[k as keyof typeof escrito];
+    expect(cambiosDePersona(p, { papel: "asistente" }, de, ESCRITOS_PERSONA)).toEqual({
+      papel: "asistente",
+      nombre: "De Beto",
+    });
+    expect(cambiosDePersona(p, {}, de, ["cargo"])).toEqual({});
+    expect(vistoDePersona(p, { papel: "asistente" }, { nombre: "Uno", cargo: "" })).toEqual({
+      papel: "medico",
+      nombre: "Uno",
+      cargo: null,
+      envio: "ninguno",
+    });
+    expect(
+      sinElTocado({ servicioHospitalId: "cg", papel: "medico" }, "servicio_hospital_id"),
+    ).toEqual({ papel: "medico" });
+  });
+  it("vaciar un correo lo apaga en el envío; escribirlo no enciende nada", () => {
+    const q = { ...p, correo: "x@ejemplo.mx", envio: "ambos" } as PersonaColegiada;
+    const vacio = () => ({ texto: "", visto: "x@ejemplo.mx" });
+    expect(cambiosDePersona(q, {}, vacio, ["correo"])).toEqual({ correo: null, envio: "telegram" });
+    const nuevo = () => ({ texto: "y@ejemplo.mx", visto: "" });
+    expect(cambiosDePersona(p, {}, nuevo, ["correo"])).toEqual({ correo: "y@ejemplo.mx" });
+  });
   it("cómo se dice", () => {
     const servicios = [
       { id: "uro", nombre: "Urología" },
       { id: "cg", nombre: "Cirugía general" },
     ];
     expect(
-      textosDePersona(cambio("nombre", "De Ana"), p, { nombre: "De Beto" }, servicios),
+      textosDePersona(
+        cambio("nombre", "De Ana"),
+        p,
+        { nombre: "De Beto" },
+        { nombre: "Uróloga Ficticia" },
+        servicios,
+      ),
     ).toMatchObject({
       titulo: "El nombre ya cambió",
       ahora: "De Ana",
@@ -359,10 +407,13 @@ describe("personas de la colegiada", () => {
         cambio("servicio_hospital_id", "cg"),
         p,
         { servicioHospitalId: "uro" },
+        { servicio_hospital_id: "uro" },
         servicios,
       ),
     ).toMatchObject({ ahora: "Cirugía general", tuyo: "Urología" });
-    expect(textosDePersona(cambio("cargo", null), p, { cargo: "Jefa" }, servicios)).toMatchObject({
+    expect(
+      textosDePersona(cambio("cargo", null), p, { cargo: "Jefa" }, { cargo: null }, servicios),
+    ).toMatchObject({
       ahora: "Sin dato",
       alAbrir: "Al abrir no había nada",
     });

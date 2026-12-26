@@ -70,7 +70,7 @@ export function FestivosHospital({
   ) {
     const visto = vistoDelFestivo(seVeia, dia);
     const r = await sinPisar({
-      envio: ["festivo", dia, visto, nuevo],
+      envio: ["festivo", dia, nuevo],
       visto,
       lanzar: (visto, clave) => accion({ visto, clave }).catch(siFallaLaAccion(sinRespuesta)),
       textos: (c, visto) => textosDeFestivo(c, nuevo, visto, dia),

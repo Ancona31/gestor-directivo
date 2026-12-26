@@ -151,8 +151,8 @@ begin
   assert pg_temp.reglas('ub') = '4|30|60' and pg_temp.sala('sala-b') = 'De Carla';
   assert pg_temp.reglas('ua') = '2|60|120' and pg_temp.hora('ua', null, mat) = '08:30' and pg_temp.sala('sala-a') = 'Sala de Beto';
 end $$;
--- Dora modera A con su cuenta, sin ser jefa ni suplente: la regla común aún no la conoce y lo suyo se guarda como antes,
--- sin comparar y sin clave, con el interruptor apagado y encendido. Lo de la jefatura se le niega con su motivo de siempre.
+-- Dora modera A con su cuenta, sin ser jefa ni suplente. Apagado, lo suyo se guarda como antes; encendido, se le compara
+-- igual que a la jefatura y se sabe que fue ella (1339). Lo de la jefatura se le niega con su motivo de siempre.
 reset role;
 insert into auth.users (id, is_anonymous) values (pg_temp.k('dora'), false);
 insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, auth_user_id)
@@ -168,28 +168,65 @@ begin
 exception when insufficient_privilege then
   return sqlerrm like 'Solo %';
 end $$;
-create function pg_temp.guarda_dora(n integer) returns void language plpgsql as $$
+create function pg_temp.guarda_dora() returns void language plpgsql as $$
 begin
   perform pg_temp.soy('dora');
-  execute pg_temp.guarda(null, pg_temp.horario('entre_semana:matutino:primera=09:' || n || '0'), '{"entre_semana:matutino:primera": "x"}', pg_temp.k('dora-h' || n));
-  execute pg_temp.guarda(pg_temp.t('sala-a'), pg_temp.horario('acumulada:matutino:primera=09:' || n || '0'), '{"propio": false}', pg_temp.k('dora-s' || n));
-  perform app.fn_mesa_guardar_reglas((2 + n)::smallint, 90::smallint, null, 60::smallint, '{"espacios": 1}', pg_temp.k('dora-r' || n));
-  assert pg_temp.hora('ua', null, 'entre_semana:matutino:primera') = '09:' || n || '0' and pg_temp.reglas('ua') = 2 + n || '|90|60'
-     and pg_temp.hora('ua', pg_temp.t('sala-a'), 'acumulada:matutino:primera') = '09:' || n || '0', pg_temp.reglas('ua');
+  execute pg_temp.guarda(null, pg_temp.horario('entre_semana:matutino:primera=09:10'), '{"entre_semana:matutino:primera": "x"}', pg_temp.k('dora-h'));
+  execute pg_temp.guarda(pg_temp.t('sala-a'), pg_temp.horario('acumulada:matutino:primera=09:10'), '{"propio": false}');
+  perform app.fn_mesa_guardar_reglas(3::smallint, 90::smallint, null, 60::smallint, '{"espacios": 1}');
+  assert pg_temp.hora('ua', null, 'entre_semana:matutino:primera') = '09:10' and pg_temp.reglas('ua') = '3|90|60'
+     and pg_temp.hora('ua', pg_temp.t('sala-a'), 'acumulada:matutino:primera') = '09:10', pg_temp.reglas('ua');
   -- Volver la sala al del hospital, también.
-  execute pg_temp.guarda(pg_temp.t('sala-a'), null, '{"horario": {}}', pg_temp.k('dora-v' || n));
+  execute pg_temp.guarda(pg_temp.t('sala-a'), null, '{"horario": {}}');
   assert pg_temp.hora('ua', pg_temp.t('sala-a'), 'acumulada:matutino:primera') = '08:00';
+end $$;
+create function pg_temp.no_puede_dora() returns void language plpgsql as $$
+begin
+  perform pg_temp.soy('dora');
   assert pg_temp.solo_jefatura(format('select app.fn_sala_renombrar(%L, ''De Dora'', ''{"nombre": "x"}'', %L)', pg_temp.t('sala-a'), pg_temp.k('dora-n')));
   assert pg_temp.solo_jefatura(format('select app.fn_guardar_sala(null, ''{}'', null, ''{"nombre": "x"}'', %L)', pg_temp.k('dora-g')));
 end $$;
-grant execute on function pg_temp.guarda_dora(integer), pg_temp.solo_jefatura(text) to public;
+grant execute on function pg_temp.guarda_dora(), pg_temp.no_puede_dora(), pg_temp.solo_jefatura(text) to public;
 select app.proteger_guardados(pg_temp.k('sa'), 'quirofano', false);
 set local role authenticated;
-select pg_temp.guarda_dora(1);
+select pg_temp.guarda_dora(), pg_temp.no_puede_dora();
 reset role;
 select app.proteger_guardados(pg_temp.k('sa'), 'quirofano', true);
 set local role authenticated;
-select pg_temp.guarda_dora(2);
+do $$
+declare
+  s constant uuid := pg_temp.t('sala-a');
+  mat constant text := 'entre_semana:matutino:primera';
+  ves constant text := 'entre_semana:vespertino:primera';
+begin
+  perform pg_temp.no_puede_dora();
+  perform pg_temp.soy('ana');
+  execute pg_temp.guarda(null, pg_temp.horario(mat || '=08:30'), jsonb_build_object(mat, '09:10'));
+  perform app.fn_mesa_guardar_reglas(4::smallint, 90::smallint, null, 60::smallint, '{"espacios": 3}');
+  -- La misma hora y la misma regla chocan; lo demás que cambió se guarda y lo de Ana sigue.
+  perform pg_temp.soy('dora');
+  assert pg_temp.choque(pg_temp.guarda(null, pg_temp.horario(mat || '=09:00', ves || '=15:30'), jsonb_build_object(mat, '09:10', ves, '15:00')))
+         = mat || '|08:30|Ana';
+  execute pg_temp.guarda(null, pg_temp.horario(mat || '=08:30', ves || '=15:30'), jsonb_build_object(ves, '15:00'));
+  assert pg_temp.hora('ua', null, mat) = '08:30' and pg_temp.hora('ua', null, ves) = '15:30', pg_temp.hora('ua', null, ves);
+  assert pg_temp.choque('select app.fn_mesa_guardar_reglas(5::smallint, 90::smallint, null, 60::smallint, ''{"espacios": 3}'')') = 'espacios|4|Ana';
+  perform app.fn_mesa_guardar_reglas(3::smallint, 90::smallint, null, 75::smallint, '{"tiempo_sala": 60}');
+  assert pg_temp.reglas('ua') = '4|90|75', pg_temp.reglas('ua');
+  -- Pone lo suyo tras verlo; a Ana se le dice que fue ella, y su clave repetida no pisa a Ana.
+  execute pg_temp.guarda(null, pg_temp.horario(mat || '=09:00'), jsonb_build_object(mat, '08:30'), pg_temp.k('dora-h2'));
+  perform pg_temp.soy('ana');
+  assert pg_temp.choque(pg_temp.guarda(null, pg_temp.horario(mat || '=08:20'), jsonb_build_object(mat, '08:30'))) = mat || '|09:00|Dora';
+  execute pg_temp.guarda(null, pg_temp.horario(mat || '=08:20'), jsonb_build_object(mat, '09:00'));
+  perform pg_temp.soy('dora');
+  execute pg_temp.guarda(null, pg_temp.horario(mat || '=09:00'), jsonb_build_object(mat, '08:30'), pg_temp.k('dora-h2'));
+  assert pg_temp.hora('ua', null, mat) = '08:20', pg_temp.hora('ua', null, mat);
+  -- El horario propio que no ha visto no se quita; la sala de otro hospital no la encuentra.
+  perform pg_temp.soy('ana');
+  execute pg_temp.guarda(s, pg_temp.horario('acumulada:matutino:primera=08:40'), '{"propio": false, "acumulada:matutino:primera": "08:00"}');
+  perform pg_temp.soy('dora');
+  assert pg_temp.choque(pg_temp.guarda(s, null, '{"horario": {}}')) like 'horario|%|Ana';
+  assert pg_temp.no_la_ve(pg_temp.guarda(pg_temp.t('sala-b'), null, '{"horario": {}}'));
+end $$;
 reset role;
 
 rollback;

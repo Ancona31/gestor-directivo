@@ -1,4 +1,4 @@
--- 1460 · Cirujano, sangre y notas de la ficha sin pisarse, con dos hospitales. En A, Ana (jefa) y Beto (suplente)
+-- 1347 · Cirujano, sangre y notas de la ficha sin pisarse, con dos hospitales. En A, Ana (jefa) y Beto (suplente)
 -- cambian la misma cirugía; en B, Carla (jefa), la vecina, no ve ni toca nada, tampoco por el aviso de choque.
 -- 1. Interruptor apagado: como antes (los tres datos se reemplazan y la versión cuenta), con visto o sin él.
 -- 2. Encendido: datos distintos se guardan los dos; el mismo choca y dice qué hay, quién y cuándo, sin guardar nada.
@@ -6,7 +6,7 @@
 -- Ninguna prueba depende de la hora del día.
 begin;
 
-create function pg_temp.k(n text) returns uuid language sql immutable as $$ select md5('1460-' || n)::uuid $$;
+create function pg_temp.k(n text) returns uuid language sql immutable as $$ select md5('1347-' || n)::uuid $$;
 create function pg_temp.soy(n text) returns void language sql as $$
   select set_config('request.jwt.claim.sub', pg_temp.k(n)::text, true),
          set_config('request.jwt.claims', format('{"session_id": "%s"}', gen_random_uuid()), true) $$;
@@ -32,9 +32,9 @@ create function pg_temp.cambios(n text) returns integer language sql security de
   select count(*)::integer from auditoria.cambios b join public.cirugias c on c.id = b.registro_id
    where b.tabla = 'public.cirugias' and c.programacion_actual_id = pg_temp.t(n) $$;
 
-insert into public.unidades (id, nombre) values (pg_temp.k('ua'), 'Hospital A 1460'), (pg_temp.k('ub'), 'Hospital B 1460');
+insert into public.unidades (id, nombre) values (pg_temp.k('ua'), 'Hospital A 1347'), (pg_temp.k('ub'), 'Hospital B 1347');
 insert into public.servicios (id, unidad_id, nombre, clave) values
-  (pg_temp.k('sa'), pg_temp.k('ua'), 'Ortopedia', 'q1460-a'), (pg_temp.k('sb'), pg_temp.k('ub'), 'Ortopedia', 'q1460-b');
+  (pg_temp.k('sa'), pg_temp.k('ua'), 'Ortopedia', 'q1345-a'), (pg_temp.k('sb'), pg_temp.k('ub'), 'Ortopedia', 'q1345-b');
 insert into public.configuracion_servicio (servicio_id, unidad_id) values
   (pg_temp.k('sa'), pg_temp.k('ua')), (pg_temp.k('sb'), pg_temp.k('ub'));
 insert into auth.users (id, is_anonymous) select pg_temp.k(x), false from unnest(array['ana', 'beto', 'carla']) x;

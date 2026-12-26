@@ -4,7 +4,6 @@ import { useState } from "react";
 import { Boton } from "@/componentes/ui";
 import {
   CAPTURA_VACIA,
-  codigosParaProgramar,
   faltaParaProgramar,
   type CapturaCodigos,
   type FaltaCodigo,
@@ -13,14 +12,13 @@ import type { ItemCola } from "@/lib/dominio/quirofano/mesa/tipos";
 import {
   dejarCodigo,
   faltaTrasDejar,
-  textosDeCodigo,
-  vistoSinCodigo,
   type CodigosDejados,
 } from "@/lib/dominio/quirofano/choque-codigo";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
+import { SE_CORTO } from "@/lib/dominio/quirofano/sin-respuesta";
 import { completarCodigoAccion } from "@/lib/servidor/quirofano/mesa/mesa";
 import { PedirCodigo } from "../PedirCodigo";
-import { useChoque } from "../useChoque";
+import { useGuardarCodigo } from "../useGuardarCodigo";
 import "../quirofano.css";
 
 /** Lo que le falta a una cirugía de la cola para apartarse (null: nada). */
@@ -42,6 +40,8 @@ export function CapturaCodigo({
   falta: faltaba,
   textoBoton = "Guardar y apartar",
   zona,
+  ajeno = false,
+  alCambiar,
   alListo,
   alCancelar,
 }: {
@@ -50,6 +50,10 @@ export function CapturaCodigo({
   textoBoton?: string;
   /** Para la hora de «quién y cuándo». */
   zona?: string | null;
+  /** La cirugía es de otro servicio: si ya tiene código, no se le pone otro encima. */
+  ajeno?: boolean;
+  /** Lo que se ve de la cola ya no es lo que hay (otra persona lo cambió, o no se sabe si quedó): hay que releer. */
+  alCambiar?(): void;
   /** `dejado`: con el código que otra persona ya había puesto. */
   alListo(dejado?: boolean): void;
   alCancelar(): void;
@@ -57,37 +61,32 @@ export function CapturaCodigo({
   const [codigos, setCodigos] = useState<CapturaCodigos>(CAPTURA_VACIA);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { guardar: guardarSinPisar, tarjeta } = useChoque(zona);
+  const { guardarCodigo, tarjeta } = useGuardarCodigo(zona);
   const [dejados, setDejados] = useState<CodigosDejados>({});
+  const [ahora, setAhora] = useState<CodigosDejados>({});
   const falta = faltaTrasDejar(faltaba, dejados);
   const faltaTexto = faltaParaProgramar(falta, codigos);
   const guardar = async () => {
     setGuardando(true);
     setError(null);
-    const datos = codigosParaProgramar(falta, codigos);
-    const r = await guardarSinPisar({
-      envio: [i.ref, datos],
-      visto: vistoSinCodigo(datos),
-      lanzar: (visto, clave) =>
-        completarCodigoAccion({ ref: i.ref, ...datos, visto, clave }).catch(fallaDeAccionCallada),
-      textos: (d, _visto, nombres) =>
-        textosDeCodigo(d, datos, {
-          nombres,
-          descripcion: i.paciente?.nombre ?? i.paciente?.iniciales,
-        }),
+    const r = await guardarCodigo({
+      de: i.ref,
+      falta,
+      codigos,
+      descripcion: i.paciente?.nombre ?? i.paciente?.iniciales,
+      ajeno,
+      completar: (d) => completarCodigoAccion({ ref: i.ref, ...d }).catch(fallaDeAccionCallada),
+      alDejar: (d, nombres) => {
+        setCodigos((x) => dejarCodigo({ codigos: x, dejados: {} }, d, nombres).codigos);
+        setDejados((x) => dejarCodigo({ codigos, dejados: x }, d, nombres).dejados);
+      },
     });
     setGuardando(false);
-    if (!r) return setError("No se pudo. Vuelve a intentarlo.");
-    if (!r.ok && r.choque && r.choque.tipo !== "egresado") {
-      if (!r.dejo) return;
-      const x = dejarCodigo({ codigos, dejados }, r.choque.datos[0], r.nombres);
-      setCodigos(x.codigos);
-      setDejados(x.dejados);
-      const queda = faltaTrasDejar(faltaba, x.dejados);
-      return queda.operacion || queda.diagnostico ? undefined : alListo(true);
-    }
-    if (!r.ok) return setError(r.mensaje);
-    alListo();
+    if (r.fin === "listo") return alListo(r.dejado);
+    if (r.fin !== "error" || r.dejado) alCambiar?.();
+    if (r.fin === "no_se_sabe") setError(SE_CORTO);
+    if (r.fin === "cerro") setAhora((x) => ({ ...x, ...r.ahora }));
+    if (r.fin === "error") setError(r.mensaje);
   };
   return (
     <div className="qx mesa-codigo flex flex-col gap-2" data-mesa-codigo="">
@@ -99,6 +98,7 @@ export function CapturaCodigo({
       <PedirCodigo
         falta={falta}
         dejados={dejados}
+        ahora={ahora}
         textoOperacion={i.complemento}
         textoDiagnostico=""
         valor={codigos}
