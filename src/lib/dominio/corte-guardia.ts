@@ -18,10 +18,14 @@
  *
  * Sin zona (o con una que el aparato no conoce), la de fábrica (`ZONA_HORARIA`).
  */
-import { paredEnZona } from "./fechas";
+import {
+  diaDeGuardiaEn as diaDeGuardia,
+  HORA_CORTE_GUARDIA,
+  instanteDesdePared,
+  zonaODeFabrica,
+} from "./fechas";
 
-/** La hora del corte de la guardia (pared de la unidad). */
-export const HORA_CORTE_GUARDIA = "07:00";
+export { HORA_CORTE_GUARDIA };
 
 const HORA = 3_600_000;
 
@@ -34,26 +38,20 @@ function sumarDias(fecha: string, dias: number): string {
 
 const aFecha = (x: string | Date): Date => (typeof x === "string" ? new Date(x) : x);
 
-/** Día de guardia (AAAA-MM-DD) de un instante en la zona de la unidad. */
+/**
+ * Día de guardia (AAAA-MM-DD) de un instante en la zona de la unidad.
+ * @deprecated Usa `diaDeGuardiaEn` de `./fechas`: ahí la zona es obligatoria.
+ */
 export function diaDeGuardiaEn(instante: string | Date, zona?: string | null): string {
-  const pared = paredEnZona(aFecha(instante), zona);
-  const fecha = pared.slice(0, 10);
-  return pared.slice(11, 16) < HORA_CORTE_GUARDIA ? sumarDias(fecha, -1) : fecha;
+  return diaDeGuardia(aFecha(instante), zonaODeFabrica(zona));
 }
 
 /**
- * El instante de una hora de pared («HH:MM») de una fecha en la zona de la unidad. Se busca el
- * desfase con la propia zona (dos vueltas bastan aun con horario de verano).
+ * El instante de una hora de pared («HH:MM») de una fecha en la zona de la unidad.
+ * @deprecated Usa `instanteDesdePared` de `./fechas`: ahí la zona es obligatoria.
  */
 export function instanteDePared(fecha: string, hhmm: string, zona?: string | null): Date {
-  const objetivo = Date.parse(`${fecha}T${hhmm}:00Z`);
-  let t = objetivo;
-  for (let i = 0; i < 3; i++) {
-    const pared = Date.parse(`${paredEnZona(new Date(t), zona)}Z`);
-    if (pared === objetivo) break;
-    t += objetivo - pared;
-  }
-  return new Date(t);
+  return instanteDesdePared(`${fecha}T${hhmm}`, zonaODeFabrica(zona));
 }
 
 /** Las 07:00 (zona de la unidad) con que empieza el día de guardia `dia`. */

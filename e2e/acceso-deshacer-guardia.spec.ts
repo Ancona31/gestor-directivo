@@ -69,7 +69,7 @@ async function preparar() {
     expect(r.error).toBeNull();
     await expect.poll(enLaBase).toBe(nombre);
   };
-  return { j, residenteId, enLaBase, anaPone };
+  return { j, residenteId, enLaBase, anaPone, ana };
 }
 
 type Escenario = Awaited<ReturnType<typeof preparar>>;
@@ -151,6 +151,64 @@ for (const [equipo, viewport] of [
       await expect(ficha.getByRole("button", { name: "Deshacer" })).toHaveCount(0);
       await expect(datos.getByText("Guardia C", { exact: true })).toBeVisible();
       await expect.poll(e.enLaBase).toBe("C");
+    });
+
+    test("«Deshacer» una guardia desactivada la regresa a su lugar; «Reactivar», al final", async ({
+      page,
+    }) => {
+      const { j, ana } = await preparar();
+      const orden = () =>
+        psql(`select string_agg(g.nombre, '' order by o.i)
+                from unnest(app.orden_vigente('${j.servicioId}')) with ordinality o(id, i)
+                join public.guardias g on g.id = o.id`);
+      // La rotación es un ciclo: la lista puede empezar en cualquiera.
+      const quedo = (como: RegExp) => expect.poll(orden).toMatch(como);
+      await quedo(/^(ABC|BCA|CAB)$/);
+      await page.goto("/entrar");
+      await page.getByLabel("Correo").fill(j.correo);
+      await page.getByLabel("Contraseña").fill(j.contrasena);
+      await page.getByRole("button", { name: "Entrar" }).click();
+      await expect(page).toHaveURL(/\/jefatura$/);
+      await page.goto("/jefatura/guardias");
+      const elegir = async (opcion: string) => {
+        await page.getByRole("button", { name: "Opciones de la guardia B" }).click();
+        await page.getByRole("menuitem", { name: opcion }).click();
+      };
+
+      await elegir("Desactivar");
+      await expect(page.getByText("La guardia B sale de la rotación desde mañana.")).toBeVisible();
+      await quedo(/^(AC|CA)$/);
+      await page.getByRole("button", { name: "Deshacer" }).click();
+      await expect(page.getByText("Se deshizo el cambio.")).toBeVisible();
+      await quedo(/^(ABC|BCA|CAB)$/);
+
+      // Ana desactiva otra mientras tanto; cada quien deshace la suya y nada se voltea.
+      const anaCambia = async (nombre: string, activa: boolean) => {
+        const guardia = psql(
+          `select id from public.guardias where servicio_id = '${j.servicioId}' and nombre = '${nombre}'`,
+        );
+        const r = await ana.schema("app").rpc("fn_guardia_activa", {
+          p_guardia: guardia,
+          p_activa: activa,
+          p_visto: { activa: !activa },
+          p_a_su_lugar: activa,
+        });
+        expect(r.error).toBeNull();
+      };
+      await elegir("Desactivar");
+      await quedo(/^(AC|CA)$/);
+      await anaCambia("C", false);
+      await page.getByRole("button", { name: "Deshacer" }).click();
+      await quedo(/^(AB|BA)$/);
+      await anaCambia("C", true);
+      await quedo(/^(ABC|BCA|CAB)$/);
+
+      await elegir("Desactivar");
+      await quedo(/^(AC|CA)$/);
+      await expect(page.getByText("La guardia B sale de la rotación desde mañana.")).toBeVisible();
+      await elegir("Reactivar");
+      await expect(page.getByText("La guardia B vuelve a la rotación desde mañana.")).toBeVisible();
+      await expect.poll(orden).toMatch(/^(ACB|CBA|BAC)$/);
     });
   });
 }

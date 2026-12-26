@@ -101,8 +101,8 @@ const como = (c: unknown) => c as ClienteSupabase;
 const hechas = (c: ReturnType<typeof clienteDe>) => c.rpc.mock.calls.map(([n]) => n);
 
 const LECTURAS = [
-  "sesion",
-  "jefe",
+  "sesion_con_zona",
+  "jefe_con_zona",
   "es_moderador",
   "contexto_acceso",
   "fn_estado_sesion",
@@ -260,13 +260,17 @@ describe("el sello de un código", () => {
       unidadId: UNIDAD,
     });
   const jefe = {
-    data: {
-      id: ID,
-      nombre_completo: "Jefa",
-      servicio_id: SERVICIO,
-      unidad_id: UNIDAD,
-      tipo: "jefe",
-    },
+    data: [
+      {
+        jefe: {
+          id: ID,
+          nombre_completo: "Jefa",
+          servicio_id: SERVICIO,
+          unidad_id: UNIDAD,
+          tipo: "jefe",
+        },
+      },
+    ],
     error: null,
   };
 
@@ -282,12 +286,12 @@ describe("el sello de un código", () => {
   });
 
   it("no se pudo leer si aún administra a la persona: tampoco se abre", async () => {
-    clienteDe("cuenta", { jefe, telefono_de: { data: null, error: RED } });
+    clienteDe("cuenta", { jefe_con_zona: jefe, telefono_de: { data: null, error: RED } });
     expect(await verCodigoEnviado(sellar(SERVICIO))).toEqual(NO_SE_PUDO_COMPROBAR);
   });
 
   it("no se pudo leer si modera: solo lo del moderador queda sin comprobar", async () => {
-    clienteDe("cuenta", { jefe, contexto_acceso: { data: null, error: RED } });
+    clienteDe("cuenta", { jefe_con_zona: jefe, contexto_acceso: { data: null, error: RED } });
     expect(await verCodigoEnviado(sellar(null))).toEqual(NO_SE_PUDO_COMPROBAR);
     expect(await verCodigoEnviado(sellar(SERVICIO))).toMatchObject({ ok: true, codigo: "7304" });
   });
@@ -296,7 +300,10 @@ describe("el sello de un código", () => {
     const vencido = { ok: false, error: "Ese código ya venció o tu sesión terminó." };
     clienteDe("sin_sesion");
     expect(await verCodigoEnviado(sellar(SERVICIO))).toEqual(vencido);
-    clienteDe("cuenta", { jefe, telefono_de: { data: null, error: { code: "42501" } } });
+    clienteDe("cuenta", {
+      jefe_con_zona: jefe,
+      telefono_de: { data: null, error: { code: "42501" } },
+    });
     expect(await verCodigoEnviado(sellar(SERVICIO))).toEqual(vencido);
   });
 });
