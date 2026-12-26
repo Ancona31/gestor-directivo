@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { ChoqueDeGuardado } from "@/componentes/ui";
-import { paredEnZona, ZONA_HORARIA } from "@/lib/dominio/fechas";
+import { ChoqueDeGuardado, useZona } from "@/componentes/ui";
+import { horaDe } from "@/lib/acceso/cuando";
 import type { Choque } from "@/lib/dominio/guardado";
 
 type Escribir = (dato: string, valor: unknown) => string;
@@ -29,18 +29,19 @@ export type TarjetaDeChoque =
       descripcion: string;
       escribir: Escribir;
       tuyo: string;
+      /** Lo que dio `loPusisteALas` al guardar. */
       cuandoTuyo: string;
     };
 
-/** «Lo pusiste a las 10:40», para «Deshacer»: se toma al guardar. */
-export const loPusisteALas = () =>
-  `Lo pusiste a las ${paredEnZona(new Date(), ZONA_HORARIA).slice(11, 16)}`;
+/** El instante de «Lo pusiste a las 10:40», para «Deshacer»: se toma al guardar; lo escribe la tarjeta. */
+export const loPusisteALas = () => new Date().toISOString();
 
 /** La tarjeta de choque de una pantalla: `abrir` la enseña y `tarjeta` se pinta una sola vez. */
 export function useTarjetaDeChoque(alCerrar?: () => void): {
   abrir: (choque: Choque, tarjeta: TarjetaDeChoque) => void;
   tarjeta: ReactNode;
 } {
+  const zona = useZona();
   const [choque, setChoque] = useState<Choque | null>(null);
   // Se conserva al cerrar, mientras la tarjeta sale.
   const [t, setT] = useState<TarjetaDeChoque | null>(null);
@@ -48,7 +49,7 @@ export function useTarjetaDeChoque(alCerrar?: () => void): {
     setChoque(null);
     alCerrar?.();
   };
-  const comun = { choque, alCerrar: cerrar, zona: ZONA_HORARIA };
+  const comun = { choque, alCerrar: cerrar, zona };
   return {
     abrir: (c, nueva) => {
       setT(nueva);
@@ -62,7 +63,11 @@ export function useTarjetaDeChoque(alCerrar?: () => void): {
         onKeyDown={(e) => e.key === "Tab" && e.stopPropagation()}
       >
         {t.modo === "deshacer" ? (
-          <ChoqueDeGuardado {...comun} {...t} />
+          <ChoqueDeGuardado
+            {...comun}
+            {...t}
+            cuandoTuyo={`Lo pusiste a las ${horaDe(t.cuandoTuyo, zona)}`}
+          />
         ) : (
           <ChoqueDeGuardado
             {...comun}

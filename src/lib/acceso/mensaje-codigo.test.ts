@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ZONA_HORARIA } from "@/lib/dominio/fechas";
 import {
   mensajeParaCompartir,
   revisarTelefono,
@@ -23,6 +24,7 @@ describe("mensaje para compartir un código (maqueta de Telegram, sección 3)", 
         codigo: "4829",
         tipo: "alta",
         venceEn: "2026-12-17T18:00:00Z",
+        zona: ZONA_HORARIA,
         ahora: new Date("2026-12-10T16:00:00Z"),
       }),
     ).toBe(
@@ -42,6 +44,7 @@ describe("mensaje para compartir un código (maqueta de Telegram, sección 3)", 
       codigo: "7304",
       tipo: "pin",
       venceEn: "2026-12-10T16:10:00Z",
+      zona: ZONA_HORARIA,
     });
     expect(texto.split("\n")).toEqual([
       "Hola, Dr. Héctor. Para entrar a Argus de Cirugía General:",
