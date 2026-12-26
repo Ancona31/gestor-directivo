@@ -1,4 +1,4 @@
--- 1445 · Material: proveedores y contratos usan la regla de los guardados (docs/propuestas/fase-1-guardados.md §3).
+-- 1344 · Material: proveedores y contratos usan la regla de los guardados (docs/propuestas/fase-1-guardados.md §3).
 -- Provisional: el número final lo da el Project Manager al unir.
 --
 -- Qué se perdía o se rechazaba de más:
