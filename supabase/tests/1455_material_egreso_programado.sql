@@ -4,7 +4,7 @@
 -- con las comprobaciones del final del guardado. Todo inventado.
 --  1. Permisos y forma. 2. Misma fecha: todo igual. 3. Otra hora, otra fecha y sin fecha. 4. En texto. 5. En medio: cambiar,
 --  confirmar, contestar, repetir y pedir otro. 6. Contrato que cambia. 7. Pendiente que renace. 8. El aviso. 9. Urgencia.
---  10. El hospital vecino. 11. Reprogramada sin deshacer el egreso.
+--  10. El hospital vecino. 11. Alguien ya la movió y el egreso no se deshizo. 12. Ya estaba suspendida antes del egreso.
 begin;
 set constraints all immediate;
 set constraints public.datos_propios deferred;
@@ -253,8 +253,6 @@ begin
     -- Repetir no hace nada.
     v := m.version;
     assert pg_temp.quitar(n) is null and (pg_temp.pedido(n)).version = v;
-    -- Con la cirugía todavía suspendida no regresa.
-    assert pg_temp.regresar(n) is null and (pg_temp.pedido(n)).version = v;
     perform pg_temp.como('d' || h);
     r := pg_temp.deshace(n, 5);
     assert r = 'igual', coalesce(r, 'nulo');
@@ -272,6 +270,9 @@ begin
     perform pg_temp.egresa(n, 'cancelada');
     assert pg_temp.ve(n, 'p') = '0|0|0|1', pg_temp.ve(n, 'p');
     perform pg_temp.como('d' || h);
+    -- Mientras siga cancelada no regresa.
+    v := (pg_temp.pedido(n)).version;
+    assert pg_temp.regresar(n) is null and (pg_temp.pedido(n)).version = v;
     assert pg_temp.deshace(n, 5) = 'igual' and pg_temp.foto(n) = antes;
 
     -- ── 3. Otra hora, otra fecha y sin fecha ────────────────────────────────────────────────────
@@ -548,7 +549,7 @@ begin
   end loop;
 end $$;
 
--- ── 11. Se programa otra vez sin deshacer el egreso (sin acordar: así queda hoy) ────────────────
+-- ── 11. Alguien ya la movió: Quirófano contesta «sin_cambio» y el apartado se queda ─────────────
 do $$
 declare h text; n text; c public.cirugias; m public.solicitudes_material;
 begin
@@ -565,6 +566,101 @@ begin
        and (app.material_pedido_de(m.id, m.servicio_id)).id is null, to_jsonb(m)::text;
     -- El apartado no regresa solo; el proveedor deja de leer que se canceló, porque ya no es cierto.
     assert (pg_temp.pedido(n)).apartada_en is not null and pg_temp.ve(n, 'p') like '0|0|%|0', pg_temp.ve(n, 'p');
+  end loop;
+end $$;
+
+-- ── 12. Ya estaba suspendida antes del egreso: se aparta y, al deshacer, regresa aunque siga suspendida ──
+do $$
+declare h text; n text; antes jsonb; v integer; v_otro uuid; q text;
+begin
+  foreach h in array array['1', '2'] loop
+    foreach n in array array['ya' || h, 'yaotro' || h, 'yacontrato' || h] loop
+      perform pg_temp.listo(n);
+      perform pg_temp.como('f' || h);
+      perform app.fn_suspender(pg_temp.k('c-' || n), 'suspendida', 'falta_insumos');
+      -- Sin fecha, la jefa la vuelve a marcar.
+      perform pg_temp.marca(n, 2, 'confirmada');
+      antes := pg_temp.foto(n);
+      assert antes #>> '{solicitud,estado}' = 'confirmado' and antes #>> '{pedido,0,dia}' is null
+         and pg_temp.ve(n, 'p') like '0|1|%|0', antes::text || pg_temp.ve(n, 'p');
+      perform pg_temp.como('d' || h);
+      perform pg_temp.sale(n, now());
+      assert pg_temp.quitar(n) = pg_temp.k('m-' || n) and (pg_temp.pedido(n)).apartada_dia is null;
+      assert pg_temp.foto(n) - 'solicitud' = antes - 'solicitud';
+      -- Ya no tenía día: el proveedor deja de verlo y no se le dice uno.
+      foreach q in array array['p', 's', 't'] loop
+        assert pg_temp.ve(n, q) like '0|0|%|0', q || pg_temp.ve(n, q);
+      end loop;
+      if n like 'yaotro%' then
+        -- La estancia tiene que seguir para pedirlo: es lo de otra persona, justo al deshacerse.
+        perform pg_temp.sale(n, null);
+        perform pg_temp.como('f' || h);
+        v_otro := pg_temp.pide(n, null, null, '{"opciones": [], "observaciones": null, "confirmadas": []}', '{060.211.1718}');
+        assert v_otro <> pg_temp.k('m-' || n);
+        perform pg_temp.guarda('m-otro' || h, v_otro);
+        antes := pg_temp.foto('otro' || h);
+        perform pg_temp.como('d' || h);
+        assert pg_temp.regresar(n) is null and pg_temp.foto('otro' || h) = antes, 'vale el que pidió la otra persona';
+        assert (pg_temp.pedido(n)).anulada_en is not null and (pg_temp.pedido(n)).apartada_en is null;
+        continue;
+      end if;
+      perform pg_temp.sale(n, null);
+      if n like 'yacontrato%' then
+        perform pg_temp.como('f' || h);
+        perform app.fn_activar_contrato_material(pg_temp.k('contrato-s' || h), false,
+                  (select c.version from public.contratos_material c where c.id = pg_temp.k('contrato-s' || h)));
+        assert pg_temp.regresar(n) = 'solicitado', 'cambió quién lo trae';
+        perform app.fn_activar_contrato_material(pg_temp.k('contrato-s' || h), true,
+                  (select c.version from public.contratos_material c where c.id = pg_temp.k('contrato-s' || h)));
+        continue;
+      end if;
+      -- El vecino no lo regresa.
+      perform pg_temp.como('d' || case h when '1' then '2' else '1' end);
+      assert pg_temp.regresar(n) is null and (pg_temp.pedido(n)).apartada_en is not null;
+      perform pg_temp.como('d' || h);
+      assert pg_temp.regresar(n) = 'igual';
+      assert pg_temp.foto(n) = antes, pg_temp.foto(n)::text || ' <> ' || antes::text;
+      assert (select c.estado = 'suspendida' from public.cirugias c where c.id = pg_temp.k('c-' || n));
+      assert pg_temp.ve(n, 'p') like '0|1|%|0', pg_temp.ve(n, 'p');
+      v := (pg_temp.pedido(n)).version;
+      assert pg_temp.regresar(n) is null and (pg_temp.pedido(n)).version = v;
+    end loop;
+
+    -- En texto, sin opciones, y marcado a mano ya sin fecha.
+    n := 'yatexto' || h;
+    perform pg_temp.ingresa(n);
+    perform pg_temp.programa(n, 9);
+    perform pg_temp.como('f' || h);
+    perform app.fn_suspender(pg_temp.k('c-' || n), 'suspendida', 'falta_insumos');
+    insert into public.solicitudes_material (unidad_id, servicio_id, origen, cirugia_id, estancia_id, nombre, estado, solicitada_por,
+                                             confirmada_por, confirmada_en, confirmada_via)
+      select y.unidad_id, y.servicio_id, 'piso', y.id, y.estancia_id, 'Placa ficticia', 'confirmado', pg_temp.u('e-d' || h),
+             pg_temp.u('e-f' || h), now(), 'jefe' from public.cirugias y where y.id = pg_temp.k('c-' || n);
+    perform pg_temp.guarda('m-' || n, (select id from public.solicitudes_material where cirugia_id = pg_temp.k('c-' || n)));
+    antes := pg_temp.foto(n);
+    assert pg_temp.quitar(n) = pg_temp.k('m-' || n) and pg_temp.regresar(n) = 'igual' and pg_temp.foto(n) = antes, pg_temp.foto(n)::text;
+
+    -- Urgencia sin sala: al suspenderse nadie actualiza el día guardado (el de su guardia). Ni se avisa con él ni por él se
+    -- pierde lo marcado al regresar.
+    n := 'yaurgencia' || h;
+    perform pg_temp.ingresa(n);
+    insert into k select 'c-' || n, gen_random_uuid();
+    insert into public.cirugias (id, unidad_id, servicio_id, paciente_id, estancia_id, origen, estado, diagnostico_texto,
+                                 procedimiento_planeado_texto, requiere_material, cirujano_id)
+      select pg_temp.k('c-' || n), e.unidad_id, e.servicio_id, e.paciente_id, e.id, 'urgencia', 'en_cola', 'Fractura', 'Osteosíntesis', true, pg_temp.u('e-f' || h)
+        from public.estancias e where e.id = pg_temp.k(n);
+    insert into public.cirugia_urgencias (unidad_id, servicio_id, cirugia_id, motivo, entrada_en, guardia, solicitada_por, folio_texto, clave_idempotencia)
+      values (pg_temp.u('a' || h), pg_temp.u('b' || h), pg_temp.k('c-' || n), 'fractura_expuesta', now(), pg_temp.fecha(n, 0), pg_temp.u('e-d' || h),
+              'UR-260101-09', gen_random_uuid());
+    perform pg_temp.guarda('m-' || n, (app.fn_pedir_material(pg_temp.k('c-' || n), null, pg_temp.opciones('060.725.1642')) ->> 'solicitud_id')::uuid);
+    update public.solicitudes_material set cirugia_id = pg_temp.k('c-' || n) where id = pg_temp.k('m-' || n);
+    perform pg_temp.como('f' || h);
+    perform app.fn_suspender(pg_temp.k('c-' || n), 'suspendida', 'falta_insumos');
+    perform pg_temp.marca(n, 1, 'confirmada');
+    antes := pg_temp.foto(n);
+    assert antes #>> '{solicitud,estado}' = 'confirmado' and antes #>> '{pedido,0,dia}' is not null, antes::text;
+    assert pg_temp.quitar(n) = pg_temp.k('m-' || n) and pg_temp.ve(n, 'p') like '0|0|%|0', pg_temp.ve(n, 'p');
+    assert pg_temp.regresar(n) = 'igual' and pg_temp.foto(n) = antes, pg_temp.foto(n)::text || ' <> ' || antes::text;
   end loop;
 end $$;
 rollback;

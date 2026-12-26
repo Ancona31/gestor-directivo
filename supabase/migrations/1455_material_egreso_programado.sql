@@ -129,7 +129,8 @@ declare
   v_otro boolean;
   v_respuestas text[];
 begin
-  if c.id is null or c.estado not in ('en_cola', 'programada') then
+  -- Suspendida: ya lo estaba antes del egreso, y al deshacerlo sigue igual, sin fecha.
+  if c.id is null or c.estado not in ('en_cola', 'programada', 'suspendida') then
     return null;
   end if;
   select * into antes from public.solicitudes_material x
@@ -156,7 +157,10 @@ begin
 
   v_respuestas := app.material_respuestas_de(m.id, v_servicio);
   -- Otro día, o ninguno: lo contestado se vuelve a pedir. El mismo día: quién lo trae pudo cambiar mientras tanto.
-  perform app.material_al_dia(m.id);
+  -- Sin fecha antes y ahora no se movió nada: el día guardado de una urgencia suspendida puede ser el de su guardia, ya viejo.
+  if antes.apartada_dia is not null or (app.material_cuando(m)).dia is not null then
+    perform app.material_al_dia(m.id);
+  end if;
   m := app.material_resolver(m.id);
   if (app.material_cuando(m)).dia is distinct from antes.apartada_dia then
     update public.solicitudes_material  -- el que va en texto, que no tiene opciones que volver a calcular
@@ -201,6 +205,7 @@ begin
               join public.cirugias c on c.id = m.cirugia_id and c.servicio_id = m.servicio_id
              cross join lateral app.material_pedido_de(m.id, v.servicio) p
              where m.servicio_id = v.servicio and m.unidad_id = v.unidad and m.apartada_en is not null
+               and m.apartada_dia is not null  -- la que ya no tenía fecha no se avisa: no se diría un día cierto
                and c.estado in ('suspendida', 'cancelada')
                and exists (select from app.material_claves_de_empresa(m.id, v.servicio, v.empresa))) x
      where x.fecha between v.hoy and x.veia_hasta

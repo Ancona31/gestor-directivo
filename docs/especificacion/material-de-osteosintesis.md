@@ -152,7 +152,9 @@ excluye queda marcada «excluida» y un contrato vivo puede seguir usándola.
 - **Se egresa a un paciente programado** (1455): su pedido se aparta y deja de contar para todos. Si se deshace
   y la cirugía recupera su día, vuelve igual: piezas, respuestas y lo marcado a mano (a otra hora, con «Hora
   nueva»). Si no lo recupera, o cambió quién trae una pieza, queda «Solicitado». Si entre tanto alguien pidió otro,
-  vale ese. Solo el egreso aparta; las demás suspensiones siguen igual.
+  vale ese. Solo el egreso aparta; las demás suspensiones siguen igual. Si la cirugía ya estaba suspendida, su pedido
+  también se aparta y, al deshacer, regresa con lo contestado y lo marcado. La que quitó un egreso no se reprograma: el
+  camino es deshacerlo. Si alguien ya la cambió, su pedido no regresa.
 - **Cambia el día:** vuelve a «Solicitado». **Cambia la hora, el turno o la sala:** sigue confirmado,
   con aviso. **El mismo día** no se pide confirmación: vale el papel.
 - **Vale:** uno por paciente, con sus opciones en orden y su folio propio, con prefijo para no
@@ -194,7 +196,7 @@ excluye queda marcada «excluida» y un contrato vivo puede seguir usándola.
   número; se imprime.
 - **Cirugía cancelada** (Ángel, 26-dic: «solamente un aviso discreto, que tal cirugía se canceló. Y ya.»): un
   renglón gris arriba de la lista, con el paciente y el día, solo para quien llevaba material en ella. No dice el
-  motivo ni que se egresó. Se quita si se deshace, si se vuelve a programar o al pasar ese día.
+  motivo ni que se egresó. Se quita si se deshace o al pasar ese día. La que ya no tenía fecha no se avisa.
 - **Próximos por programar:** aparte y discreto, solo lectura, con los textos de Ángel y «Sin fecha». Sale
   desde que se guarda en Piso.
 - **Ligar la cuenta con su empresa:** alta en un paso: en Accesos, al dar el acceso (o en «Cambiar
