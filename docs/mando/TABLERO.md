@@ -9,8 +9,7 @@ Solo escribe el PM. Lo terminado se queda hasta cerrar la fase; luego se borra d
 | Sesión | Qué cuida | Situación | Siguiente paso | Id |
 |---|---|---|---|---|
 | Base | Separación entre hospitales, avisos en vivo, protección de guardados, cuenta del dueño | Pasó su límite | Poner al día los PR 233 y 234; luego, relevo | `session_01SFKuRUemeSW1rkjuQ37WxE` |
-| Piso | Pacientes, pendientes, guardias, pase de visita, infecciones y egresados | Vigente | Entrega de guardia (2026-12-26-16); luego, alergias y antecedentes cuando se unan los PR 234 y 242 | `session_01SFKuRXmfDNeWQUJhvYcqnJ` |
-| Piso, la que sale | Solo los PR 240, 241 y 242 | Pasó su límite | Subir su relevo, terminar los tres PR y archivarla con el sí de Ángel | `session_01SFKuRTpUWrqjzvWLP2onoG` (anterior, archivada: `session_01SFKuRXH9DBpd3CVnVuTb31`) |
+| Piso | Pacientes, pendientes, guardias, pase de visita, infecciones y egresados | Pasó su límite | PR 241, 240 y 242; luego entrega de guardia, alergias con antecedentes, completar con la A y «Cirugías hoy» | `session_01SFKuRTpUWrqjzvWLP2onoG` (archivadas: `session_01SFKuRXH9DBpd3CVnVuTb31` y, al mandar su resultado, `session_01SFKuRXmfDNeWQUJhvYcqnJ`) |
 | Quirófano | Programación, mesa, colegiada, moderador | Pasó su límite | Franja, enlace del día y comprobar el PR 241; luego, relevo | `session_01SFKuRWs5cd9RVzFAgmdX45` (anterior, archivada: `session_01SFKuRV82jVAox9jgV5VHiQ`) |
 | Material | Pedidos, proveedores, contratos y hoja de consumo | Pasó su límite | PR 238; luego, relevo | `session_01SFKuRW25L3oviYkABm6fqp` (anterior, archivada: `session_01SFKuRUgfVKUJ9E6H4w4WyE`) |
 | Acceso | Entradas, códigos, permisos, configuración de personas | Pasó su límite | Esperar aviso del PM para poner al día los PR 231 y 232; luego, relevo | `session_01SFKuRTtaKXYrWyQCigdLBY` (anterior, archivada: `session_01SFKuRTot3azC5UUBE1FMtK`) |
@@ -24,7 +23,7 @@ Solo escribe el PM. Lo terminado se queda hasta cerrar la fase; luego se borra d
 | Revisor independiente | Busca fallas e intenta cruzar de hospital; uno nuevo por fase | Falta crear | Cierre de la fase 1 | — |
 | Producción y piloto | Ambiente real, respaldos, entrada de hospitales | Falta crear | Fase 17 | — |
 
-Cada módulo tiene una sola sesión hasta terminar la aplicación: al llenarse guarda su relevo, se resume y sigue. «Pasó su límite» solo quiere decir que debe limpiarse; sí toma pedidos. Falta que Ángel diga cuál de las dos de Piso se queda. Las demás sesiones viejas de Argus no reciben trabajo. Si tienen algo sin entregar, el PM lo pasa a la sesión que corresponde.
+Cada módulo tiene una sola sesión hasta terminar la aplicación: al llenarse guarda su relevo, se resume y sigue. «Pasó su límite» solo quiere decir que debe limpiarse; sí toma pedidos. Las demás sesiones viejas de Argus no reciben trabajo. Si tienen algo sin entregar, el PM lo pasa a la sesión que corresponde.
 
 ## En curso
 
@@ -46,7 +45,7 @@ Cada módulo tiene una sola sesión hasta terminar la aplicación: al llenarse g
 | 2026-12-25-4 · Regla del código de Telegram de un jefe titular. Migración final: 1311 | Acceso | 25-dic-2026 | Construido y revisado (PR 232). Falta ponerlo al día, con su número final | Base, por el orden de números |
 | 2026-12-25-5 · El guion que mide los guardados se atora en el egreso | Rendimiento | 25-dic-2026 | Terminado y unido (PR 235); egreso medido en 0.27 s, 0.47 s con la base lejos. Halló que un aviso tapa «Deshacer» al egresar: corregido en el PR 240 | — |
 | 2026-12-26-1 · Correcciones de Piso: radiografías, evidencia e impresión; «Cómo va la guardia»; foto obligatoria (tres PR) | Piso | 25-dic-2026 | A en PR 240: no pasó la revisión de Rendimiento (2026-12-26-9) por dos personas a la vez, «Deshacer» de «No aplica» y el aviso plegado; Piso corrige y Rendimiento comprueba. Con «No aplica» la foto se queda en el expediente. B en PR 241: pasó la segunda revisión de Quirófano (2026-12-26-8). Falta un caso menor (urgencia desprogramada), que se une con su prueba en verde, sin otra revisión. C en PR 242 (incluye el 240): pasó la revisión de Rendimiento con dos detalles que Piso corrige. Decidido por el PM: un prioritario del jefe «Con foto» detiene el alta hasta tener la foto o «No aplica». Luego un PR con la entrega de guardia y «Cirugías hoy» del jefe, que ya hace la sesión de relevo. Alergias, de la fase 1, tiene prioridad cuando Base una sus piezas | Piso |
-| 2026-12-26-2 · Maqueta: completar pendientes con menos toques y antecedentes en un toque | Piso | 25-dic-2026 | Maqueta lista: https://claude.ai/artifact/Fmn6ZE4cNkHdENBJ2sA8yR. Aprobadas la A para completar y los antecedentes en el renglón. Las construye el relevo de Piso: antecedentes junto con alergias de la fase 1, porque tocan lo mismo; luego la A | Relevo de Piso |
+| 2026-12-26-2 · Maqueta: completar pendientes con menos toques y antecedentes en un toque | Piso | 25-dic-2026 | Maqueta lista: https://claude.ai/artifact/Fmn6ZE4cNkHdENBJ2sA8yR. Aprobadas la A para completar y los antecedentes en el renglón. Las construye Piso: antecedentes junto con alergias de la fase 1, porque tocan lo mismo; luego la A | Piso |
 | 2026-12-26-3 · Maqueta: liberar la programación y enlace público del día | Quirófano | 25-dic-2026 | Terminado. Aprobadas la franja y el enlace con nombre completo: https://claude.ai/artifact/52y6N2hFPSDWMpsV8sEnv3 | — |
 | 2026-12-26-7 · Construir el enlace público del día | Quirófano | 25-dic-2026 | En construcción. Decidido por el PM: también se comparte y se apaga desde Programación oficial, y la hoja de compartir sale al cerrar la de impresión. Al terminar toca su relevo: ya se resumió | Quirófano |
 | 2026-12-26-6 · Construir la franja para liberar la programación | Quirófano | 25-dic-2026 | Terminado, revisado y unido (PR 243). Dos detalles de celular van en el PR 244, el del enlace | — |
@@ -55,7 +54,7 @@ Cada módulo tiene una sola sesión hasta terminar la aplicación: al llenarse g
 | 2026-12-26-14 · Comprobar lo corregido de los PR 240 y 242 | Rendimiento | 26-dic-2026 | Mandado | Rendimiento |
 | 2026-12-26-16 · Entrega de guardia: reproducir si una cirugía sale dos veces y, si pasa, corregirlo | Piso | 26-dic-2026 | Mandado. Provisional 1400 | Piso |
 | 2026-12-26-15 · Que cada sesión guarde su relevo antes de llenarse, se resuma y siga en la misma sesión (`.claude/`) | Rendimiento | 26-dic-2026 | Mandado; va primero que el 2026-12-26-14 | Rendimiento |
-| Una sola sesión de Piso: archivar la que Ángel no elija | PM | 26-dic-2026 | Preguntado | Ángel |
+| Una sola sesión de Piso: archivar la nueva, ya con el sí de Ángel | PM | 26-dic-2026 | Se archiva al recibir lo que halló de la entrega de guardia | Piso nueva |
 | 2026-12-26-5 · (PR 237) En celular, el botón «Autorizar» de la mesa cuenta uno de más; su prueba detiene los PR 231 a 235 | Quirófano | 25-dic-2026 | Terminado y unido. Avisado a todos para poner al día sus PR | — |
 | Archivar las cinco sesiones anteriores, con el sí de Ángel | PM | 25-dic-2026 | Terminado: las cinco archivadas. No borrar la rama `qx-maqueta-ingreso`: tiene la maqueta y la propuesta del ingreso tras la cirugía, que no están en `develop` | — |
 | Pruebas automáticas más cortas para cambios de puro texto (PR 220). Ángel se lo encargó directo a Rendimiento | Rendimiento | 24-dic-2026 | Terminado y unido. Un PR que solo cambia `.md` corre solo la revisión rápida | — |
