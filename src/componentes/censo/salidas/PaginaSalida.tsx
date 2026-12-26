@@ -22,6 +22,7 @@ import {
 } from "@/lib/datos/censo";
 import { exigirCaptura } from "@/lib/datos/censo/exigir-captura";
 import { leerDatosParaIngreso } from "@/lib/datos/censo/ingreso";
+import { losQueEsperanSuFoto } from "@/lib/datos/censo/estudios-de-imagen";
 import {
   accionProtocolo,
   camaAjena,
@@ -31,7 +32,7 @@ import {
   horaCorta,
   dondeEspera,
   motivoManejoConjunto,
-  PENDIENTES_PROTOCOLO,
+  esPiezaDelProtocolo,
   protocoloPendiente,
   queYDonde,
   textoEsperaHilo,
@@ -147,11 +148,17 @@ function BloqueoPrioritario({
   estanciaId,
   nombre,
   prioritarios,
+  sinSuFoto,
 }: {
   estanciaId: string;
   nombre: string;
   prioritarios: readonly string[];
+  /** De esos, los que se pidieron «Con foto» y aún no la tienen. */
+  sinSuFoto: readonly string[];
 }) {
+  const foto = sinSuFoto.length
+    ? ` Falta la foto de ${sinSuFoto.map((t) => `«${t}»`).join(", ")}: se pidió con foto y sin ella no queda hecho; tómala o marca «No aplica».`
+    : "";
   const lista = prioritarios.map((t) => `«${t}»`).join(", ");
   const egreso = (tipo: string) => `/censo/${estanciaId}/egreso?tipo=${tipo}`;
   return (
@@ -159,7 +166,7 @@ function BloqueoPrioritario({
       <EstadoVacio
         icono="bandera"
         titulo="No puede salir del censo"
-        descripcion={`El jefe marcó como prioritario ${lista} de ${nombre}. Para darlo de alta o pasarlo a otro servicio hay que resolverlo, o que el jefe le quite la prioridad. La defunción, el alta voluntaria y el traslado a otra unidad no esperan.`}
+        descripcion={`El jefe marcó como prioritario ${lista} de ${nombre}.${foto} Para darlo de alta o pasarlo a otro servicio hay que resolverlo, o que el jefe le quite la prioridad. La defunción, el alta voluntaria y el traslado a otra unidad no esperan.`}
         className="mt-16"
         accion={
           <div className="flex flex-col items-center gap-2">
@@ -350,7 +357,7 @@ async function Cuerpo({
       : null,
     // Ángel, 4 dic: «Ya puede irse» con pendientes vivos los muestra en lugar de guardarse.
     pendientesVivos: f.pendientes.flatMap((x, i) =>
-      PENDIENTES_PROTOCOLO.includes(x.tipo) || marcaDeSerie(x.datos)
+      esPiezaDelProtocolo(x.tipo, f.operado) || marcaDeSerie(x.datos)
         ? []
         : [f.pendientesTexto[i] ?? x.descripcion ?? x.tipo],
     ),
@@ -441,12 +448,24 @@ async function Cuerpo({
       const prioritarios = f.pendientes.flatMap((x, i) =>
         x.prioritario ? [f.pendientesTexto[i] ?? x.descripcion ?? x.tipo] : [],
       );
+      // «Con foto» y sin ella (1315): se dice en la hoja, y en el prioritario, por qué sigue abierto.
+      let sinSuFoto: ReadonlySet<string>;
+      try {
+        sinSuFoto = await losQueEsperanSuFoto(cliente, f.pendientes);
+      } catch {
+        return <SinRespuestaDelServidor />;
+      }
       if (prioritarios.length && !salePeseAlPrioritario(tipoInicial))
         return (
           <BloqueoPrioritario
             estanciaId={f.estancia_id}
             nombre={f.paciente.nombre}
             prioritarios={prioritarios}
+            sinSuFoto={f.pendientes.flatMap((x, i) =>
+              x.prioritario && sinSuFoto.has(x.id)
+                ? [f.pendientesTexto[i] ?? x.descripcion ?? x.tipo]
+                : [],
+            )}
           />
         );
       return (
@@ -467,8 +486,9 @@ async function Cuerpo({
                     {
                       id: x.id,
                       texto: f.pendientesTexto[i] ?? x.descripcion ?? x.tipo,
-                      protocolo: PENDIENTES_PROTOCOLO.includes(x.tipo),
+                      protocolo: esPiezaDelProtocolo(x.tipo, f.operado),
                       prioritario: !!x.prioritario,
+                      sinSuFoto: sinSuFoto.has(x.id),
                     },
                   ],
             ),

@@ -22,6 +22,7 @@ import {
   seEmite,
   FICHA_FORMATO,
   folioImpreso,
+  MAX_SOLICITUDES_JUNTAS,
   normalizarCatalogos,
   normalizarContenido,
   normalizarDatosFormato,
@@ -412,9 +413,6 @@ export async function leerPendienteDeFormato(
     motivo: delHilo?.motivo,
   };
 }
-
-/** Cuántas solicitudes caben en un «Imprimir todas». */
-export const MAX_SOLICITUDES_JUNTAS = 40;
 
 /** Una solicitud de «Imprimir todas»: el pendiente y la clave de su impresión (idempotente). */
 export interface PedidoSolicitudJunta {
