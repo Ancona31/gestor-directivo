@@ -12,8 +12,8 @@
  *    sin canal, en el sondeo de respaldo (q2). Si cambió, una lectura; si no, nada.
  *  - Lo que guarda quien mira (`yo`) no relee dos veces: su acción ya trajo los datos. Su aviso
  *    compara la huella y relee solo si cambió algo más (otro equipo suyo, o alguien en medio).
- *  - Los datos llegan por el camino de siempre (`router.refresh`, en una transición: nada se
- *    desmonta, no se pierde el desplazamiento ni lo que se escribe).
+ *  - Los datos llegan releyendo la página en su lugar, en una transición: nada se desmonta, no se
+ *    pierde el desplazamiento ni lo que se escribe (ver `releer`).
  *  - Con la pestaña oculta no se lee nada: se anota y se pone al día al volver.
  *  - Modo «cuidadoso» (toda la app): no se mueve la pantalla mientras alguien escribe, tiene una
  *    hoja o un diálogo abierto o un envío en curso (la definición única de
@@ -38,6 +38,7 @@ import {
   type TransporteEnVivo,
 } from "@/lib/en-vivo/conexion";
 import { subirVersiones, VERSIONES_INICIALES, type VersionesEnVivo } from "@/lib/en-vivo/aplicador";
+import { mismaDireccion } from "@/lib/navegacion/direccion-de-la-pantalla";
 import { pedirRevisarSesion } from "@/lib/navegacion/sesion-cerrada";
 import { crearPuestaAlDia, type Comparacion } from "@/lib/en-vivo/al-dia";
 import { crearFiltroQuirofano, seguirIds } from "@/lib/en-vivo/filtro-quirofano";
@@ -67,6 +68,18 @@ export function transporteDeSiempre(): TransporteEnVivo {
   return process.env.NEXT_PUBLIC_EN_VIVO === "sondeo"
     ? transporteSoloSondeo
     : transporteSupabase(canalEnVivoAccion);
+}
+
+/**
+ * Relee la página sin detener a quien ya va a otra. `router.refresh` vuelve a pedir también los marcos
+ * comunes (`layout.tsx`, sin datos): tocar otro módulo mientras tanto no respondía hasta que contestara
+ * esa lectura. Ir a la misma dirección relee solo la página, pero únicamente si la pantalla se armó con
+ * ella: con un toque en camino lo cancelaría, y si la pantalla cambió la consulta por su cuenta, Next
+ * podría dar por buena la lectura de antes. En esos casos, `refresh`.
+ */
+function releer(router: ReturnType<typeof useRouter>) {
+  if (mismaDireccion()) router.replace(window.location.href, { scroll: false });
+  else router.refresh();
 }
 
 /** «cuidadoso»: espera el momento seguro. «directo»: aplica aunque haya una hoja abierta. */
@@ -162,7 +175,7 @@ export function useEnVivo({
       aplicar: (lote) => {
         pidio.current = true;
         vieneRefrescoAjeno();
-        iniciar(() => router.refresh());
+        iniciar(() => releer(router));
         setVersiones((v) => ({ versiones: subirVersiones(v.versiones, lote), leidoCon: null }));
       },
       // Lo propio ya está leído, salvo lo que la ficha lee aparte y aún no lo traiga.
