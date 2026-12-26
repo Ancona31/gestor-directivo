@@ -131,7 +131,7 @@ begin
   assert (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
            where n.nspname = 'app' and p.proname = 'fn_programar') = 1;
   assert (select pronargdefaults from pg_proc where oid = f) = 9;
-  foreach f in array array[f, 'app.fn_completar_codigo(uuid, text, text, text, text)'::regprocedure,
+  foreach f in array array[f, 'app.fn_completar_codigo(uuid, text, text, text, text, jsonb, uuid)'::regprocedure,
                            'app.cirugias_sin_codigo()'::regprocedure] loop
     assert (select prosecdef from pg_proc where oid = f), f::text;
     assert has_function_privilege('authenticated', f, 'EXECUTE'), f::text;
