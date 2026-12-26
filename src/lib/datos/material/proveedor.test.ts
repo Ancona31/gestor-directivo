@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
+import { congelar } from "@/lib/dominio/guardado";
+import type { LoQueVio } from "@/lib/material/proveedor";
 import type { ClienteSupabase } from "./comun";
 import { empresasDeCuentas, ligarPersona } from "./contratos";
 import { leerPaginaDelProveedor, responderMaterial } from "./proveedor";
@@ -14,7 +16,15 @@ function clienteDe(respuestas: Record<string, { data?: unknown; error?: unknown 
 }
 const ID = "11111111-1111-4111-8111-111111111111";
 const OTRO = "22222222-2222-4222-8222-222222222222";
-const respuesta = { solicitudId: ID, fecha: "2026-06-17", tengo: [ID], noTengo: [], nota: " " };
+const respuesta = {
+  solicitudId: ID,
+  fecha: "2026-06-17",
+  tengo: [ID],
+  noTengo: [],
+  nota: " ",
+  visto: congelar<LoQueVio>({ [ID]: "pendiente", nota: null }),
+  clave: OTRO,
+};
 
 describe("contestar", () => {
   it("manda las dos listas y el día a la vista; sin nota, nada", async () => {
@@ -31,6 +41,8 @@ describe("contestar", () => {
       p_tengo: [ID],
       p_no_tengo: [],
       p_nota: undefined,
+      p_visto: { [ID]: "pendiente", nota: null },
+      p_clave: OTRO,
     });
   });
   it.each([
@@ -45,10 +57,31 @@ describe("contestar", () => {
     const r = await responderMaterial(cliente, respuesta);
     expect(r).toMatchObject({ resultado: { ok: false, codigo }, refrescar });
   });
+  it("su compañero contestó antes: el choque llega entero y no se refresca", async () => {
+    const datos = [
+      {
+        dato: ID,
+        ahora: "sin_existencia",
+        por: { nombre: "Proveedora Uno", tipo: "proveedor", grado: null, tu: false },
+        en: "2026-06-16T15:00:00Z",
+      },
+    ];
+    const { cliente } = clienteDe({
+      fn_responder_material: {
+        error: { code: "PT409", hint: "dato_cambio", details: JSON.stringify({ datos }) },
+      },
+    });
+    expect(await responderMaterial(cliente, respuesta)).toMatchObject({
+      resultado: { ok: false, codigo: "choque", choque: { tipo: "cambio", datos } },
+      refrescar: false,
+    });
+  });
   it("lo que no tiene forma no llega a la base", async () => {
     const { cliente, rpc } = clienteDe({});
     await responderMaterial(cliente, { ...respuesta, tengo: ["x"] });
     await responderMaterial(cliente, { ...respuesta, nota: "x".repeat(301) });
+    await responderMaterial(cliente, { ...respuesta, clave: "x" });
+    await responderMaterial(cliente, { ...respuesta, visto: [] as never });
     expect(rpc).not.toHaveBeenCalled();
   });
 });
