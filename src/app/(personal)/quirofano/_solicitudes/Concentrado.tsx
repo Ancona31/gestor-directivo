@@ -8,10 +8,12 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type ComponentProps,
   type ReactNode,
 } from "react";
 import { BurbujaIcono, Icono, Notificacion, Pantalla, clases } from "@/componentes/ui";
 import { EnlaceTransicion } from "@/componentes/ui/navegacion-transicion";
+import { useAdoptarValor } from "@/componentes/ui/useAdoptarValor";
 import { Desplazable } from "@/componentes/quirofano/Desplazable";
 import { PalabrasEnteras } from "@/componentes/quirofano/PalabrasEnteras";
 import { PildoraMaterial, SangreCorta } from "@/componentes/quirofano/Piezas";
@@ -32,7 +34,6 @@ import {
   buscarPatologias,
   burbujaPunto,
   catalogoPatologias,
-  chipsMedicos,
   claveDeOrden,
   coincidePatologia,
   enOracion,
@@ -40,6 +41,7 @@ import {
   filtrosActivos,
   lineaProtocolo,
   nombrePatologia,
+  opcionesMedico,
   ordenDeClave,
   ordenar,
   pasaFiltros,
@@ -49,6 +51,7 @@ import {
   type FiltroEstado,
   type Filtros,
   type GrupoPatologia,
+  type MedicoDeBase,
   type Orden,
   type SolicitudServicio,
   type TramoConcentrado,
@@ -89,7 +92,9 @@ export interface PropsConcentrado {
   /** Semáforo de espera del servicio (días hábiles). */
   umbralEspera: number;
   vigencias: VigenciasMeses;
-  yo: { id: string | null; nombre: string };
+  /** Los médicos de base del servicio; nulo si no se pudieron leer. */
+  medicos: readonly MedicoDeBase[] | null;
+  yo: { id: string | null };
 }
 
 /** «Jue 17 dic». */
@@ -145,15 +150,25 @@ function useBarrasAlDesplazar() {
 
 /** El ancho en que la hoja de estilos cambia la tabla por tarjetas (solicitudes.css). */
 const ANGOSTO = "(max-width: 639px)";
-function suscribirAngosto(avisar: () => void) {
-  const q = window.matchMedia(ANGOSTO);
+/** El ancho en que los filtros van en un solo renglón (solicitudes.css). */
+const UN_RENGLON = "(min-width: 1200px)";
+const alCambiarDe = (medida: string) => (avisar: () => void) => {
+  const q = window.matchMedia(medida);
   q.addEventListener("change", avisar);
   return () => q.removeEventListener("change", avisar);
-}
+};
+const suscribirAngosto = alCambiarDe(ANGOSTO);
+const suscribirUnRenglon = alCambiarDe(UN_RENGLON);
 const useAngosto = () =>
   useSyncExternalStore(
     suscribirAngosto,
     () => window.matchMedia(ANGOSTO).matches,
+    () => false,
+  );
+const useUnRenglon = () =>
+  useSyncExternalStore(
+    suscribirUnRenglon,
+    () => window.matchMedia(UN_RENGLON).matches,
     () => false,
   );
 
@@ -173,7 +188,15 @@ const CONTEOS = [
  * Detalle al tocar (panel a la derecha; hoja desde abajo en el teléfono) con «Programar» o
  * «Reprogramar» (abre el tablero con la cirugía tomada), «Ver en el tablero» y «Quitar de la cola».
  */
-export function Concentrado({ inicial, hoy, zona, umbralEspera, vigencias, yo }: PropsConcentrado) {
+export function Concentrado({
+  inicial,
+  hoy,
+  zona,
+  umbralEspera,
+  vigencias,
+  medicos,
+  yo,
+}: PropsConcentrado) {
   useBarrasAlDesplazar();
   const [f, setF] = useState<Filtros>(FILTROS_VACIOS);
   const [orden, setOrden] = useState<Orden>(ORDEN_INICIAL);
@@ -201,19 +224,21 @@ export function Concentrado({ inicial, hoy, zona, umbralEspera, vigencias, yo }:
       ),
     [solicitudes, f, orden, hoy],
   );
-  const chips = useMemo(
-    () =>
-      chipsMedicos(
-        solicitudes,
-        solicitudes.filter((s) => pasaFiltros(s, f, hoy, { medico: true })),
+  // Guarda el nombre del elegido: si deja de salir en las listas, el filtro sigue diciendo de quién.
+  const [elegido, setElegido] = useState<{ id: string; nombre: string } | null>(null);
+  const { opciones, deTodos } = useMemo(() => {
+    const visibles = solicitudes.filter((s) => pasaFiltros(s, f, hoy, { medico: true }));
+    return {
+      deTodos: visibles.length,
+      opciones: opcionesMedico({
+        medicos: medicos ?? [],
+        todas: solicitudes,
+        visibles,
         yo,
-      ),
-    [solicitudes, f, hoy, yo],
-  );
-  const baseChips = useMemo(
-    () => solicitudes.filter((s) => pasaFiltros(s, f, hoy, { medico: true })).length,
-    [solicitudes, f, hoy],
-  );
+        elegido: elegido?.id === f.medico ? elegido : null,
+      }),
+    };
+  }, [solicitudes, f, hoy, yo, medicos, elegido]);
   const r = resumen(cerradas.cargadas, f.medico, umbralEspera);
   const nActivos = filtrosActivos(f);
   const seleccion = abierta ? (solicitudes.find((s) => s.cirugiaId === abierta) ?? null) : null;
@@ -234,15 +259,54 @@ export function Concentrado({ inicial, hoy, zona, umbralEspera, vigencias, yo }:
     return () => document.removeEventListener("keydown", alTecla);
   }, [patologiaAbierta, hojaFiltros, abierta]);
 
-  const medicoElegido = chips.find((c) => c.id === f.medico) ?? null;
+  const medicoElegido = opciones.find((o) => o.id === f.medico) ?? null;
+  const elegirMedico = (id: string) => {
+    const o = opciones.find((x) => x.id === id);
+    setElegido(o ? { id: o.id, nombre: o.etiqueta } : null);
+    cambiar({ medico: o?.id ?? null });
+  };
 
   const controles = (telefono: boolean) => ({
+    medico: (
+      <span className="cs-pat cs-med">
+        <ListaFiltro
+          aria-label="Médico de base"
+          title={medicoElegido?.etiqueta}
+          valor={f.medico ?? ""}
+          alElegir={elegirMedico}
+          data-puesto={f.medico !== null ? "" : undefined}
+          data-filtro-medico=""
+        >
+          <option value="">Todos ({deTodos})</option>
+          {opciones.map((o) => (
+            <option key={o.id} value={o.id}>
+              {o.etiqueta} ({o.n})
+            </option>
+          ))}
+          {medicos ? null : <option disabled>No se cargaron los demás médicos</option>}
+        </ListaFiltro>
+        {f.medico !== null ? (
+          <button
+            type="button"
+            className="cs-pat-x"
+            aria-label="Quitar médico"
+            title="Quitar médico"
+            onClick={(e) => {
+              // El botón desaparece: el foco se queda en el selector.
+              e.currentTarget.parentElement?.querySelector("select")?.focus();
+              elegirMedico("");
+            }}
+          >
+            <Icono nombre="cruz" tamano={12} grosor={2.6} />
+          </button>
+        ) : null}
+      </span>
+    ),
     estado: (
-      <select
-        className="cs-sel"
+      <ListaFiltro
         aria-label="Estado"
-        value={f.estado}
-        onChange={(e) => cambiar({ estado: e.target.value as FiltroEstado })}
+        valor={f.estado}
+        alElegir={(v) => cambiar({ estado: v as FiltroEstado })}
         data-filtro-estado=""
       >
         {OPCIONES_ESTADO.map((o) => (
@@ -250,7 +314,7 @@ export function Concentrado({ inicial, hoy, zona, umbralEspera, vigencias, yo }:
             {o.etiqueta}
           </option>
         ))}
-      </select>
+      </ListaFiltro>
     ),
     toggles: (
       <>
@@ -284,18 +348,17 @@ export function Concentrado({ inicial, hoy, zona, umbralEspera, vigencias, yo }:
       </>
     ),
     orden: (
-      <select
-        className="cs-sel"
+      <ListaFiltro
         aria-label="Orden"
-        value={claveDeOrden(orden)}
-        onChange={(e) => setOrden(ordenDeClave(e.target.value))}
+        valor={claveDeOrden(orden)}
+        alElegir={(v) => setOrden(ordenDeClave(v))}
       >
         {OPCIONES_ORDEN.map((o) => (
           <option key={claveDeOrden(o.orden)} value={claveDeOrden(o.orden)}>
             {o.etiqueta}
           </option>
         ))}
-      </select>
+      </ListaFiltro>
     ),
     patologia: (
       <SelectorPatologia
@@ -312,31 +375,19 @@ export function Concentrado({ inicial, hoy, zona, umbralEspera, vigencias, yo }:
       />
     ),
   });
-  const chipsHtml = (
-    <>
-      <button
-        type="button"
-        className="cs-chip"
-        aria-pressed={f.medico === null}
-        onClick={() => cambiar({ medico: null })}
-        data-chip-medico="todos"
-      >
-        Todos <b>{baseChips}</b>
-      </button>
-      {chips.map((c) => (
-        <button
-          key={c.id}
-          type="button"
-          className="cs-chip"
-          aria-pressed={f.medico === c.id}
-          onClick={() => cambiar({ medico: c.id })}
-          title={c.mia ? "Las que usted solicitó" : c.nombre}
-          data-chip-medico={c.mia ? "mias" : c.nombre}
-        >
-          {c.etiqueta} <b>{c.n}</b>
+  const unRenglon = useUnRenglon();
+  // En un solo renglón, los filtros no dejan lugar: la cuenta va a la derecha del buscador.
+  const cuenta = (
+    <span className="cs-cuenta cs-solo-escritorio">
+      {nActivos ? (
+        <button type="button" className="cs-limpiar" onClick={limpiar}>
+          Quitar filtros
         </button>
-      ))}
-    </>
+      ) : null}
+      <span className="cs-lbl" data-cuenta="">
+        {lista.length} de {cerradas.total}
+      </span>
+    </span>
   );
   const escritorio = controles(false);
   const telefono = controles(true);
@@ -367,21 +418,24 @@ export function Concentrado({ inicial, hoy, zona, umbralEspera, vigencias, yo }:
           </span>
         }
         acciones={
-          <button
-            type="button"
-            className="cs-filtrar cs-solo-telefono vidrio vidrio-barra boton-resorte texto-sobre-vidrio"
-            onClick={() => setHojaFiltros(true)}
-            aria-haspopup="dialog"
-            aria-label={
-              nActivos
-                ? `Filtros y orden, ${nActivos} ${nActivos === 1 ? "puesto" : "puestos"}`
-                : "Filtros y orden"
-            }
-            data-abrir-filtros=""
-          >
-            <Icono nombre="filtro" tamano={19} grosor={2.2} />
-            {nActivos ? <span className="cs-filtrar-n">{nActivos}</span> : null}
-          </button>
+          <>
+            {unRenglon ? cuenta : null}
+            <button
+              type="button"
+              className="cs-filtrar cs-solo-telefono vidrio vidrio-barra boton-resorte texto-sobre-vidrio"
+              onClick={() => setHojaFiltros(true)}
+              aria-haspopup="dialog"
+              aria-label={
+                nActivos
+                  ? `Filtros y orden, ${nActivos} ${nActivos === 1 ? "puesto" : "puestos"}`
+                  : "Filtros y orden"
+              }
+              data-abrir-filtros=""
+            >
+              <Icono nombre="filtro" tamano={19} grosor={2.2} />
+              {nActivos ? <span className="cs-filtrar-n">{nActivos}</span> : null}
+            </button>
+          </>
         }
         aLaDerecha={<Buscador valor={f.q} alCambiar={(q) => cambiar({ q })} />}
       >
@@ -403,9 +457,7 @@ export function Concentrado({ inicial, hoy, zona, umbralEspera, vigencias, yo }:
             <div className="cs-activos" data-activos="">
               {f.medico !== null ? (
                 <button type="button" className="cs-act" onClick={() => cambiar({ medico: null })}>
-                  <span>
-                    {medicoElegido?.mia ? "Mis solicitudes" : (medicoElegido?.nombre ?? "")}
-                  </span>
+                  <span>{medicoElegido?.etiqueta}</span>
                   <i aria-hidden="true">
                     <Icono nombre="cruz" tamano={11} grosor={2.6} />
                   </i>
@@ -424,25 +476,22 @@ export function Concentrado({ inicial, hoy, zona, umbralEspera, vigencias, yo }:
             </div>
           ) : null}
           <div className="cs-filtros cs-solo-escritorio" data-filtros="">
-            <div className="cs-chips" role="group" aria-label="Médico de base">
-              {chipsHtml}
-            </div>
             <div className="cs-fila2">
+              <span className="cs-par">
+                <span className="cs-lbl" aria-hidden="true">
+                  Médico de base
+                </span>
+                {escritorio.medico}
+              </span>
               {escritorio.estado}
               {escritorio.patologia}
               {escritorio.toggles}
               <span className="cs-sep" aria-hidden="true" />
-              <span className="cs-lbl">Orden</span>
-              {escritorio.orden}
-              {nActivos ? (
-                <button type="button" className="cs-limpiar" onClick={limpiar}>
-                  Quitar filtros
-                </button>
-              ) : null}
-              <span className="cs-gap" />
-              <span className="cs-lbl" data-cuenta="">
-                {lista.length} de {cerradas.total}
+              <span className="cs-par">
+                <span className="cs-lbl">Orden</span>
+                {escritorio.orden}
               </span>
+              {unRenglon ? null : cuenta}
             </div>
           </div>
           <div className="cs-marco">
@@ -547,9 +596,7 @@ export function Concentrado({ inicial, hoy, zona, umbralEspera, vigencias, yo }:
         <div className="cs-det-cuerpo cs-scr">
           <div>
             <h3>Médico de base</h3>
-            <div className="cs-chips" role="group" aria-label="Médico de base">
-              {chipsHtml}
-            </div>
+            {telefono.medico}
             {cerradas.anteriores && !cerradas.tambienAntes ? (
               <p className="cs-nota cs-nota-conteo">
                 Cuentan las cerradas de los últimos {cerradas.meses} meses.
@@ -600,8 +647,31 @@ export function Concentrado({ inicial, hoy, zona, umbralEspera, vigencias, yo }:
   );
 }
 
+/** Una lista de los filtros. Lo elegido antes de que la página responda también cuenta. */
+function ListaFiltro({
+  valor,
+  alElegir,
+  ...resto
+}: { valor: string; alElegir: (v: string) => void } & Omit<
+  ComponentProps<"select">,
+  "ref" | "value" | "onChange" | "className"
+>) {
+  const ref = useRef<HTMLSelectElement>(null);
+  useAdoptarValor(ref, valor, alElegir);
+  return (
+    <select
+      {...resto}
+      ref={ref}
+      className="cs-sel"
+      value={valor}
+      onChange={(e) => alElegir(e.target.value)}
+    />
+  );
+}
+
 function Buscador({ valor, alCambiar }: { valor: string; alCambiar: (q: string) => void }) {
   const ref = useRef<HTMLInputElement>(null);
+  useAdoptarValor(ref, valor, alCambiar);
   return (
     <label className="cs-busca">
       <span className="sr-only">Buscar</span>
