@@ -10,6 +10,7 @@ import {
   Icono,
   clasesBoton,
   useNavegar,
+  useZona,
   type PasoEmbudo,
   type Respuestas,
 } from "@/componentes/ui";
@@ -26,6 +27,7 @@ import { altaMedicoBase, altaResidente, cambiarActivo, crearEnlacePersona } from
 import { EnlaceNuevo } from "../../_componentes/EnlaceNuevo";
 import type { GuardiaCatalogo } from "../../datos";
 import type { ClasePlantilla } from "../Plantilla";
+import { fechaEn } from "@/lib/dominio/fechas";
 import { noSabemos } from "@/lib/navegacion/acciones";
 import { useVisto } from "@/componentes/ui/useVisto";
 
@@ -69,7 +71,7 @@ const pasosBase: PasoEmbudo[] = [
 
 const esRotante = (r: Respuestas) => r.rotante === "si";
 
-function pasosResidente(guardias: GuardiaCatalogo[]): PasoEmbudo[] {
+export function pasosResidente(guardias: GuardiaCatalogo[], zona: string): PasoEmbudo[] {
   return [
     {
       id: "nombre",
@@ -119,7 +121,7 @@ function pasosResidente(guardias: GuardiaCatalogo[]): PasoEmbudo[] {
       ayuda:
         "Su último día. Al terminar ese día su acceso se apaga solo y te avisamos 7 días antes. En blanco si aún no se sabe.",
       obligatorio: false,
-      minimo: () => new Date().toISOString().slice(0, 10),
+      minimo: () => fechaEn(new Date(), zona),
       mostrarSi: esRotante,
     },
   ];
@@ -138,6 +140,7 @@ export function AltaPersonal({
   guardias?: GuardiaCatalogo[];
 }) {
   const navegar = useNavegar();
+  const zona = useZona();
   // La misma clave mientras se reintente la misma alta; otra al terminar.
   const { clave, guardado } = useVisto(clase, {});
   const [listo, setListo] = useState<{ id: string; nombre: string } | null>(null);
@@ -266,7 +269,7 @@ export function AltaPersonal({
     <Embudo
       id={clase === "base" ? "jefatura-alta-medico" : "jefatura-alta-residente"}
       titulo={clase === "base" ? "Alta de médico de base" : "Alta de residente"}
-      pasos={clase === "base" ? pasosBase : pasosResidente(activas)}
+      pasos={clase === "base" ? pasosBase : pasosResidente(activas, zona)}
       pantallaCompleta
       textoTerminar="Dar de alta"
       alCancelar={() => navegar(lista, "despedir")}

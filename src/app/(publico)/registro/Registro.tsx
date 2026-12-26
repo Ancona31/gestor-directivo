@@ -32,7 +32,7 @@ import {
   type ServicioDelHospital,
   type OpcionAnio,
 } from "@/lib/acceso/registro";
-import { cuandoCorto } from "@/lib/dominio/tablero";
+import { cuandoPaso } from "@/lib/acceso/cuando";
 import { iniciales } from "@/lib/dominio/plantilla";
 import { enviarSolicitud, retirarMiSolicitud } from "@/lib/servidor/registro";
 import { Entrada } from "../entrada/Entrada";
@@ -190,7 +190,7 @@ export function Registro({
         />
         <Resumen
           nombre={solicitud.nombre}
-          detalle={`${textoCategoria(solicitud)} · enviada ${cuandoCorto(solicitud.creadaEn, ahora)}`}
+          detalle={`${textoCategoria(solicitud)} · enviada ${cuandoPaso(solicitud.creadaEn, ahora, solicitud.zonaHoraria)}`}
         />
         <ol className="flex list-none flex-col gap-2.5 pl-0">
           <Paso n={1} hecho>
@@ -259,7 +259,7 @@ export function Registro({
         />
         <Resumen
           nombre={solicitud.nombre}
-          detalle={`${textoCategoria(solicitud)} · enviada ${cuandoCorto(solicitud.creadaEn, ahora)}`}
+          detalle={`${textoCategoria(solicitud)} · enviada ${cuandoPaso(solicitud.creadaEn, ahora, solicitud.zonaHoraria)}`}
         />
         {puedePedir ? (
           <Boton variante="tintado" ancho="completo" onClick={() => setOtra(true)}>

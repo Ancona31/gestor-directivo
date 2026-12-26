@@ -11,6 +11,7 @@ import {
   IconoRecuadro,
   Lista,
   Modal,
+  useZona,
 } from "@/componentes/ui";
 import {
   etiquetaColegiada,
@@ -81,6 +82,7 @@ export function VistaColegiada({
   filaMiAcceso?: boolean;
 }) {
   const router = useRouter();
+  const zona = useZona();
   const [ahora] = useState(() => new Date());
   const [ocupado, iniciar] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -160,8 +162,8 @@ export function VistaColegiada({
         }
       >
         {equipoNuevo
-          ? `Entraste desde un equipo nuevo (${hace(a.creado, ahora)}). ¿No fuiste tú?`
-          : `${a.cuerpo ?? ""} (${hace(a.creado, ahora)})`}
+          ? `Entraste desde un equipo nuevo (${hace(a.creado, ahora, zona)}). ¿No fuiste tú?`
+          : `${a.cuerpo ?? ""} (${hace(a.creado, ahora, zona)})`}
       </Aviso>
     );
   }
@@ -292,8 +294,8 @@ export function VistaColegiada({
                 titulo={describirEquipo(d.navegador)}
                 detalle={
                   d.esEste
-                    ? `Este equipo · desde ${hace(d.creado, ahora)}`
-                    : `Desde ${hace(d.creado, ahora)}${d.ultimoUso ? ` · usado ${hace(d.ultimoUso, ahora)}` : ""}`
+                    ? `Este equipo · desde ${hace(d.creado, ahora, zona)}`
+                    : `Desde ${hace(d.creado, ahora, zona)}${d.ultimoUso ? ` · usado ${hace(d.ultimoUso, ahora, zona)}` : ""}`
                 }
                 accesorio={
                   d.esEste ? undefined : (

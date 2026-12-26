@@ -1,7 +1,17 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
-import { Aviso, Avatar, FilaLista, Hoja, Icono, Insignia, Lista, Menu } from "@/componentes/ui";
+import {
+  Aviso,
+  Avatar,
+  FilaLista,
+  Hoja,
+  Icono,
+  Insignia,
+  Lista,
+  Menu,
+  useZona,
+} from "@/componentes/ui";
 import {
   aparato,
   cuandoFue,
@@ -13,7 +23,8 @@ import {
   type AccionAcceso,
   type PersonaAcceso,
 } from "@/lib/acceso/accesos-jefatura";
-import { paredMerida } from "@/lib/dominio/fechas";
+import { horaDe } from "@/lib/acceso/cuando";
+import { fechaEn } from "@/lib/dominio/fechas";
 import { iniciales } from "@/lib/dominio/plantilla";
 import { leerTelefono } from "@/lib/servidor/envio-codigos";
 import { CambiarTelefono } from "../../_acceso/CambiarTelefono";
@@ -108,6 +119,7 @@ function Contenido({
   alAviso: (texto: string) => void;
   alImprimir: (persona: PersonaAcceso, codigo: string, venceEn: string) => void;
 }) {
+  const zona = useZona();
   const [vista, setVista] = useState<VistaFicha>(vistaInicial);
   const [error, setError] = useState<string | null>(null);
   const [telefono, setTelefono] = useState<string | null>(null);
@@ -117,7 +129,7 @@ function Contenido({
     registro: EventoDePersona[];
   } | null>(null);
   const [, iniciar] = useTransition();
-  const anio = new Date().getFullYear();
+  const anio = Number(fechaEn(new Date(), zona).slice(0, 4));
   const tipo = tipoDeCodigoPara(p);
   const volver = () => (vistaInicial === "ficha" ? setVista("ficha") : alCerrar());
 
@@ -266,8 +278,8 @@ function Contenido({
               titulo="Anular su código"
               detalle={
                 p.codigo.tipo === "alta"
-                  ? `Código de alta · válido hasta el ${diaCorto(p.codigo.venceEn, new Date())}`
-                  : `Código para PIN nuevo · vence a las ${paredMerida(new Date(p.codigo.venceEn)).slice(11, 16)}`
+                  ? `Código de alta · válido hasta el ${diaCorto(p.codigo.venceEn, new Date(), zona)}`
+                  : `Código para PIN nuevo · vence a las ${horaDe(p.codigo.venceEn, zona)}`
               }
               onClick={() => alPedir("anular_codigo", p)}
             />
@@ -310,7 +322,7 @@ function Contenido({
                 icono={e.compartida ? "barra-lateral" : a.icono}
                 colorIcono="gris"
                 titulo={e.compartida ? "Computadora del piso" : (e.etiqueta ?? a.nombre)}
-                detalle={`Último uso: ${cuandoFue(e.ultimoUso, new Date()).toLowerCase()}`}
+                detalle={`Último uso: ${cuandoFue(e.ultimoUso, new Date(), zona).toLowerCase()}`}
                 accesorio={
                   e.compartida ? undefined : (
                     <Menu
@@ -355,7 +367,7 @@ function Contenido({
             <FilaLista
               key={`${e.tipo}-${e.en}-${i}`}
               titulo={<span className="text-subencabezado">{TEXTO_EVENTO[e.tipo] ?? e.tipo}</span>}
-              detalle={cuandoFue(e.en, new Date())}
+              detalle={cuandoFue(e.en, new Date(), zona)}
             />
           ))}
         </Lista>

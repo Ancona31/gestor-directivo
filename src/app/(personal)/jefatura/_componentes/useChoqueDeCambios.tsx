@@ -1,9 +1,8 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { ChoqueDeGuardado, useVisto } from "@/componentes/ui";
+import { ChoqueDeGuardado, useVisto, useZona } from "@/componentes/ui";
 import { type Choque } from "@/lib/dominio/guardado";
-import { ZONA_HORARIA } from "@/lib/dominio/fechas";
 import type { Resultado } from "../acciones";
 import type { ResultadoConChoque } from "@/lib/datos/jefatura/operaciones";
 
@@ -66,6 +65,7 @@ export function useChoqueDeCambios({
   limpiar: () => void;
   escribir: (dato: string, valor: unknown) => string;
 }) {
+  const zona = useZona();
   const { clave, guardado } = useVisto("cambios", SIN_DATOS);
   // Se conserva al cerrar: la tarjeta sigue pintada mientras sale.
   const [conflicto, setConflicto] = useState<Conflicto | null>(null);
@@ -114,7 +114,7 @@ export function useChoqueDeCambios({
   const dato = conflicto?.choque.tipo === "cambio" ? conflicto.choque.datos[0].dato : "";
   const comun = {
     choque: abierta ? (conflicto?.choque ?? null) : null,
-    zona: ZONA_HORARIA,
+    zona,
     escribir,
     tuyo: conflicto ? escribir(dato, conflicto.tuyo) : "",
   };

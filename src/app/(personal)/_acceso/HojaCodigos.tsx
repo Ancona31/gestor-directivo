@@ -2,10 +2,10 @@
 
 import { useMemo } from "react";
 import { createPortal } from "react-dom";
-import { Aviso, Boton, Hoja } from "@/componentes/ui";
-import { diaCorto } from "@/lib/acceso/accesos-jefatura";
+import { Aviso, Boton, Hoja, useZona } from "@/componentes/ui";
+import { diaYMes } from "@/lib/acceso/cuando";
 import { fragmentoDelQr } from "@/lib/acceso/codigos";
-import { fechaMerida } from "@/lib/dominio/fechas";
+import { fechaEn } from "@/lib/dominio/fechas";
 import { trazoQr } from "@/lib/acceso/qr";
 
 /**
@@ -56,11 +56,6 @@ const PASOS = [
   "Activa tu huella o cara. Listo: mañana entras con un toque.",
 ];
 
-/** «16 dic», sin año (la hoja vale una semana; el fin de rotación, como la maqueta). */
-function sinAnio(iso: string): string {
-  return diaCorto(iso, new Date(iso));
-}
-
 function Qr({ valor, nombre }: { valor: string; nombre: string }) {
   const { lado, d } = useMemo(() => trazoQr(valor), [valor]);
   const margen = 2;
@@ -81,8 +76,9 @@ function Qr({ valor, nombre }: { valor: string; nombre: string }) {
 
 /** La hoja misma (papel blanco también en tema oscuro: es lo que se imprime). */
 export function HojaCodigos({ tiras, datos }: { tiras: TiraCodigo[]; datos: DatosHoja }) {
+  const zona = useZona();
   const ahora = new Date();
-  const anio = fechaMerida(ahora).slice(0, 4);
+  const anio = fechaEn(ahora, zona).slice(0, 4);
   const direccion = datos.codigoHospital ? `${datos.origen}/h/${datos.codigoHospital}` : null;
   const direccionVisible = direccion?.replace(/^https?:\/\//, "") ?? null;
   return (
@@ -95,7 +91,7 @@ export function HojaCodigos({ tiras, datos }: { tiras: TiraCodigo[]; datos: Dato
           {datos.hospital} · {datos.servicio}
         </b>
         <span className="text-[#333]">
-          Códigos para entrar · impresa el {diaCorto(ahora.toISOString(), ahora)} {anio}
+          Códigos para entrar · impresa el {diaYMes(ahora.toISOString(), zona)} {anio}
         </span>
       </div>
       <p className="mt-1.5 mb-3.5 text-[#333]">
@@ -122,7 +118,7 @@ export function HojaCodigos({ tiras, datos }: { tiras: TiraCodigo[]; datos: Dato
             <div className="text-[18px] font-bold tracking-[-0.01em]">{t.nombre}</div>
             <div className="mb-2 text-[#333]">
               {t.linea ?? `${t.grupo} · ${datos.servicio}`}
-              {t.fin ? ` · hasta el ${sinAnio(`${t.fin}T12:00:00Z`)}` : ""}
+              {t.fin ? ` · hasta el ${diaYMes(`${t.fin}T12:00:00Z`, zona)}` : ""}
             </div>
             <div>Tu código:</div>
             <div
@@ -132,7 +128,7 @@ export function HojaCodigos({ tiras, datos }: { tiras: TiraCodigo[]; datos: Dato
               {t.codigo}
             </div>
             <div className="font-bold">
-              Válido hasta el {sinAnio(t.venceEn)} · sirve una sola vez
+              Válido hasta el {diaYMes(t.venceEn, zona)} · sirve una sola vez
             </div>
             {direccionVisible ? (
               <div className="mt-1.5 font-mono text-[13px] font-semibold [overflow-wrap:anywhere]">

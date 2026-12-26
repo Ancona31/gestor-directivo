@@ -181,6 +181,6 @@ export async function intentosPinCuenta(): Promise<IntentoPin[] | null> {
     ultimo: f.ultimo,
     bloqueadoHasta: f.bloqueado_hasta ?? null,
     bloqueoTotal: f.bloqueo_total,
-    zona: f.zona ?? null,
+    zona: f.zona,
   }));
 }

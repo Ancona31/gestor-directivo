@@ -1172,7 +1172,7 @@ export type Database = {
                            },
 "estado_de_mi_solicitud":
 { Args: { "p_codigo": string,"p_equipo": string }; Returns: {
-              "categoria": string,"creada_en": string,"estado": string,"grado": string,"nombre": string,"persona": string,"persona_detalle": string,"persona_tipo": string,"resuelta_en": string,"rotante": boolean
+              "categoria": string,"creada_en": string,"estado": string,"grado": string,"nombre": string,"persona": string,"persona_detalle": string,"persona_tipo": string,"resuelta_en": string,"rotante": boolean,"zona_horaria": string
             }[]
                            },
 "estado_de_sesion":
@@ -3277,6 +3277,9 @@ export type Database = {
                            },
 "mantener_accesos":
 { Args: Record<PropertyKey, never>; Returns: number
+                           },
+"mantener_accesos_de_la_hora":
+{ Args: { "p_ahora"?: string }; Returns: number
                            },
 "mantener_accesos_servicio":
 { Args: { "p_servicio": string }; Returns: number

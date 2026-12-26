@@ -140,6 +140,7 @@ async function estadoConCodigo(codigo: string, crear: boolean): Promise<MiSolici
     rotante: f.rotante,
     creadaEn: f.creada_en,
     resueltaEn: f.resuelta_en ?? null,
+    zonaHoraria: f.zona_horaria,
     persona:
       f.estado === "autorizada" && f.persona
         ? {

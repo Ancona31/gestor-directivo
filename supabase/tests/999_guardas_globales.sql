@@ -557,6 +557,7 @@ begin
     ('app.mis_dispositivos()', '{authenticated}'),
     ('app.fn_cerrar_mi_dispositivo(uuid)', '{authenticated}'),
     ('app.mantener_accesos()', '{service_role}'),
+    ('app.mantener_accesos_de_la_hora(timestamptz)', '{}'),  -- 1501: solo la tarea programada
     ('app.fn_definir_pin(text)', '{authenticated}'),
     ('app.verificar_pin(uuid, uuid, text)', '{}'),  -- 0802: en desuso (pin_intentos)
     ('app.personal_para_piso()', '{}'),  -- 0802: retirada (la sustituye app.buscar_en_piso)
