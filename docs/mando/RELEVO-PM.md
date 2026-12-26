@@ -16,7 +16,7 @@ Lo que solo estaba en la conversación. El estado de cada pedido y los números 
 |---|---|---|
 | 297 Material, pedido (4 de 4) | 1387 | Terminado; revisa Quirófano (94); archivos vistos; al entrar el 281 trae `develop` y corre las rápidas. Con la protección apagada, el Excel aún pisa un precio cambiado después de cotejar, igual que hoy; se quita al encender Material |
 | Acceso, cuatro menores del 295 | 1393 | Por abrir. Antes de encender Acceso, corregir la lista vacía que da un choque falso |
-| 267 Base, tocar otro módulo responde | — | Corregido (9ab0255f); no unir hasta que Rendimiento lo compruebe, después del 296 |
+| 267 Base, tocar otro módulo responde | — | Corregido (ea93b026); no unir hasta que Rendimiento lo compruebe en ese sha. Unirlo antes de la 01:30 de Mérida: corrige una prueba del 282 que falla a ratos y tumbaría la corrida de noche |
 | 247 Configuración en vivo | — | Quirófano corrige, Material comprueba |
 | 260 Base, candados entre hospitales | 1391 y 1392 | Terminado, sin subir hasta que entre el 281; lo revisa Rendimiento. La hora del hospital solo se corrige sin pacientes ni cirugías; una cita con la jefatura no cuenta (PM). **Al unirlo, avisar a todas:** cada PR con SQL trae `develop` y vuelve a correr la 1486 y la 1487 antes de unirse; la 1487 guarda un conteo exacto |
 
