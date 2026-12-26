@@ -479,6 +479,10 @@ for (const t of ["tel", "pc"] as Tam[])
     const s = await sembrar(t === "tel" ? "304" : "305", ["control", "ecg", "torax"]);
     const page = await entrar(browser, s.j, t);
     await aPendientes(page);
+    // El renglón completo a la vista: la tarjeta se desplaza por dentro.
+    const alCentro = () =>
+      enLista(page, s.ids.control).evaluate((e) => e.scrollIntoView({ block: "center" }));
+    await alCentro();
     await captura(page, `1-pendientes-control-de-la-cirugia-${ancho}`);
     await circulo(page, s.ids.control).click();
     const h = hoja(page, "control");
@@ -488,6 +492,7 @@ for (const t of ["tel", "pc"] as Tam[])
     await captura(page, `3-foto-elegida-antes-de-guardar-${ancho}`);
     await h.locator("[data-guardar-estudio]").click();
     await expect(deshacer(page)).toBeVisible();
+    await alCentro();
     await captura(page, `4-hecho-con-deshacer-${ancho}`);
     await page.waitForTimeout(2500);
     for (const [c, n] of [
