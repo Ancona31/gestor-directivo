@@ -309,6 +309,7 @@ export function MiServicioTelefono({
     lectura,
     cola,
     acomodar,
+    tarjetaDeCola,
     correr: enFila,
     claveDe,
     soltarClave,
@@ -1883,6 +1884,7 @@ export function MiServicioTelefono({
           />
         ) : null}
       </HojaHojasDelDia>
+      {tarjetaDeCola}
       {pideCodigo ? (
         <Modal
           abierto

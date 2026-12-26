@@ -29,7 +29,6 @@ piso traslado
 piso traslado-deshacer
 piso unidades-destino
 piso vigilar
-quirofano cola-orden
 quirofano colegiada-cargo-correo
 quirofano colegiada-nombre
 quirofano compromiso

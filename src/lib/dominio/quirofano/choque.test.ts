@@ -4,6 +4,8 @@ import { codigosVistosValidos, textosDeCodigo, vistoSinCodigo } from "./choque-c
 import { textosDeAnestesiologo, textosDeProcedencia } from "./mesa/choque-oficial";
 import { textosDeRequisito, vistoAlPalomear } from "./mesa/choque-requisito";
 import type { ProtocoloMesa } from "./mesa/tipos";
+import { ordenVisto, ordenVistoValido, textosDelOrden } from "./mi-servicio/cola";
+import type { ItemColaMs } from "./mi-servicio/tipos";
 
 const cambio = (dato: string, ahora: unknown): DatoCambiado => ({
   dato,
@@ -57,6 +59,38 @@ describe("lo que dice la tarjeta", () => {
     expect(textosDeProcedencia(cambio("procedencia", "Cama 218"), "Externo", null)).toMatchObject({
       textoDejar: "Dejar Cama 218",
       textoPoner: "Poner Externo",
+    });
+  });
+});
+
+describe("el orden de la cola", () => {
+  const id = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
+  const nombre = (x: string) => ["Ana", "Beto", "Carla", "Dora", "Eva"][Number(x.at(-1))];
+  it("se manda lo acomodado, en su orden, y todo lo que se veía", () => {
+    const i = (n: number, posicion: number | null) =>
+      ({ ref: { id: id(n) }, posicion }) as ItemColaMs;
+    const v = ordenVisto([i(0, 2), i(1, null), i(2, 1)]);
+    expect(v).toEqual({ orden: [id(2), id(0)], lista: [id(0), id(1), id(2)] });
+    expect(ordenVistoValido(v)).toBe(true);
+    expect(ordenVistoValido({ orden: ["x"], lista: [] })).toBe(false);
+  });
+  it("enseña los dos desde donde difieren", () => {
+    const t = textosDelOrden(
+      cambio("orden", [id(0), id(3), id(1), id(2), id(4)]),
+      [id(0), id(2), id(1), id(3), id(4)],
+      nombre,
+    );
+    expect(t.ahora).toBe("2. Dora\n3. Beto\n4. Carla");
+    expect(t.tuyo).toBe("2. Carla\n3. Beto\n4. Dora");
+    const volver = textosDelOrden(cambio("orden", [id(1)]), [], nombre);
+    expect(volver).toMatchObject({
+      ahora: "1. Beto",
+      tuyo: "El orden sugerido",
+      textoPoner: "Volver al sugerido",
+    });
+    expect(textosDelOrden(cambio("orden", []), [id(9)], nombre)).toMatchObject({
+      ahora: "El orden sugerido",
+      tuyo: "1. Otro paciente",
     });
   });
 });

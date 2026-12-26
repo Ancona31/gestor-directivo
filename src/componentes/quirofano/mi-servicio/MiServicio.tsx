@@ -246,15 +246,16 @@ function MiServicioEscritorio({
   const avisarFijo = (texto: string, revisar?: () => void) =>
     setAviso((a) => ({ texto, n: (a?.n ?? 0) + 1, deshacer: false, fijo: true, revisar }));
   /** Lo que se ve: lo leído con lo que se está guardando ya en su lugar. */
-  const { lectura, cola, acomodar, correr, claveDe, soltarClave, guardando } = useAdelantos({
-    lectura: carga.lectura,
-    cola: carga.cola,
-    releer,
-    alFallarCola: (r, revisar) => {
-      if (seQueda(r)) avisarFijo(r.mensaje, r.pista === SIN_SABER ? revisar : undefined);
-      else avisar(r.mensaje);
-    },
-  });
+  const { lectura, cola, acomodar, tarjetaDeCola, correr, claveDe, soltarClave, guardando } =
+    useAdelantos({
+      lectura: carga.lectura,
+      cola: carga.cola,
+      releer,
+      alFallarCola: (r, revisar) => {
+        if (seQueda(r)) avisarFijo(r.mensaje, r.pista === SIN_SABER ? revisar : undefined);
+        else avisar(r.mensaje);
+      },
+    });
   // Al Mes se entra al tocarlo; sus días llegan enseguida.
   const vistaYa = camino?.vista === "mes" ? "mes" : vista;
   const [senalHoy, setSenalHoy] = useState(0);
@@ -1296,6 +1297,7 @@ function MiServicioEscritorio({
           ]}
         />
         {tarjetaDeChoque}
+        {tarjetaDeCola}
         {pedirCodigo ? (
           <HojaCodigo
             pedir={pedirCodigo}

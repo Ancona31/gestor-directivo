@@ -14,6 +14,7 @@ import { esTipoSangre } from "@/lib/dominio/quirofano/sangre";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import type { Choque, Visto } from "@/lib/dominio/guardado";
 import { vistoValido, type DatosFicha } from "@/lib/dominio/quirofano/mi-servicio/datos-ficha";
+import { ordenVistoValido, type OrdenVisto } from "@/lib/dominio/quirofano/mi-servicio/cola";
 import type { Json } from "@/tipos/bd";
 import type { Turno } from "@/lib/dominio/quirofano/mesa/tipos";
 import type { CodigoMs, LugarMs, ResultadoMs } from "@/lib/dominio/quirofano/mi-servicio/tipos";
@@ -501,7 +502,13 @@ export async function quitarCierre(
 /** El acomodo a mano de una cola (ids en su orden; vacío = volver al sugerido). */
 export async function ordenarCola(
   cliente: ClienteSupabase,
-  d: { cola: "piso" | "externa"; ids: string[] },
+  d: {
+    cola: "piso" | "externa";
+    ids: string[];
+    /** Cómo se veía al moverla (1462). */
+    visto?: Visto<OrdenVisto>;
+    clave?: string;
+  },
 ): Promise<ResultadoMs> {
   const ids = d?.ids;
   if (
@@ -509,11 +516,16 @@ export async function ordenarCola(
     !Array.isArray(ids) ||
     ids.length > 500 ||
     !ids.every(esId) ||
-    new Set(ids).size !== ids.length
+    new Set(ids).size !== ids.length ||
+    (d.visto !== undefined && !ordenVistoValido(d.visto)) ||
+    (d.clave !== undefined && !esId(d.clave))
   )
     return DATOS;
-  const { error } = await cliente
-    .schema("app")
-    .rpc("fn_ordenar_cola", { p_cola: d.cola, p_ids: ids });
+  const { error } = await cliente.schema("app").rpc("fn_ordenar_cola", {
+    p_cola: d.cola,
+    p_ids: ids,
+    p_visto: d.visto as Json | undefined,
+    p_clave: d.clave,
+  });
   return error ? falloMs(error) : { ok: true, avisos: [] };
 }

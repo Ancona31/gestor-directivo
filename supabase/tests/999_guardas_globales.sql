@@ -1453,7 +1453,7 @@ begin
     ('app.fn_recorrer(uuid, uuid, timestamptz, integer)', '{authenticated}'),
     ('app.fn_desprogramar(uuid, text, integer)', '{authenticated}'),
     ('app.fn_deshacer_cambio(uuid)', '{authenticated}'),
-    ('app.fn_ordenar_cola(text, uuid[])', '{authenticated}'),
+    ('app.fn_ordenar_cola(text, uuid[], jsonb, uuid)', '{authenticated}'),
     ('app.fn_marcar_material(uuid, uuid, public.estado_material)', '{authenticated}'),
     ('app.quirofano_edad(uuid, date, smallint)', '{}'),
     ('app.quirofano_exigir_servicio()', '{}'),

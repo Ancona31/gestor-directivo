@@ -110,8 +110,8 @@ programar() { # cirugía, día, espacio → programación
 }
 
 echo "Mi servicio"
-primero ana "app.fn_ordenar_cola('externa', array['${CX[2]}', '${CX[0]}', '${CX[1]}']::uuid[])"
-beto "app.fn_ordenar_cola('externa', array['${CX[1]}', '${CX[0]}', '${CX[2]}']::uuid[])" >/dev/null
+primero ana "app.fn_ordenar_cola('externa', array['${CX[2]}', '${CX[0]}', '${CX[1]}']::uuid[], '{\"orden\":[]}')"
+beto "app.fn_ordenar_cola('externa', array['${CX[1]}', '${CX[0]}', '${CX[2]}']::uuid[], '{\"orden\":[]}')" >/dev/null
 caso cola-orden "Ana sube la 3; Beto, que veía 1-2-3, sube la 2 y se pierde lo de Ana" \
   "$(quedo "select array_agg(cirugia_id order by posicion) = array['${CX[2]}', '${CX[0]}', '${CX[1]}']::uuid[]
      from public.cola_orden where servicio_id = '$S' and anulado_en is null")"

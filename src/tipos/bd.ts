@@ -2295,7 +2295,7 @@ export type Database = {
 { Args: { "prehash": string }; Returns: undefined
                            },
 "fn_ordenar_cola":
-{ Args: { "p_cola": string,"p_ids": (string)[] }; Returns: number
+{ Args: { "p_clave"?: string,"p_cola": string,"p_ids": (string)[],"p_visto"?: Json }; Returns: number
                            },
 "fn_ordenar_columnas_censo":
 { Args: { "p_orden": (string)[] }; Returns: Json
