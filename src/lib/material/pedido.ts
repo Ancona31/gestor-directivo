@@ -848,42 +848,88 @@ function escribirOpciones(estas: OpcionDicha[], otras: OpcionDicha[]): string {
 /** Cuántos cambios se escriben uno por uno. */
 const CAMBIOS_A_LA_VISTA = 6;
 
-/** «DHS · Tornillo cortical ×5, antes ×3»: en qué cambia el borrador las opciones que ya se confirmaron. */
+interface PiezaComparable {
+  nombre: string;
+  complemento: string | null;
+  cantidad: number | null;
+}
+interface OpcionComparable {
+  nombre: string;
+  /** Sin él (lo que contesta un choque), se busca por su nombre. */
+  sistemaId?: string | null;
+  piezas: PiezaComparable[];
+}
+const comparables = (b: PedidoBorrador): OpcionComparable[] =>
+  b.opciones.map((o) => ({ nombre: o.nombre, sistemaId: o.sistemaId, piezas: puestas(o) }));
+
+/** Lo que cambió quien lo está guardando, o lo que cambió la otra persona. */
+const VERBOS = {
+  mio: { mas: "agregas", menos: "quitas" },
+  suyo: { mas: "se agregó", menos: "se quitó" },
+};
+const mayuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+
+/**
+ * «DHS · Tornillo cortical ×5, antes ×3»: solo en qué cambian unas opciones contra como se abrieron. Con `ids`, nada
+ * más las que cambian de esas (las que ya se confirmaron). Vacío si no cambia nada.
+ */
 function cambiosDeOpciones(
   original: PedidoMaterial | null,
-  b: PedidoBorrador,
-  ids: readonly string[],
+  nuevas: readonly OpcionComparable[],
+  { ids, de = "mio" }: { ids?: readonly string[]; de?: keyof typeof VERBOS } = {},
 ): string {
+  const verbo = VERBOS[de];
   const cuantas = (n: number | null) => (n === null ? "sin número" : `×${n}`);
-  const lineas = (original?.opciones ?? []).flatMap((o, i) => {
-    if (!ids.includes(o.id)) return [];
-    const mia =
-      b.opciones.find((x) => x.sistemaId === o.sistemaId && x.nombre === o.nombre) ?? null;
-    if (!mia) {
-      const otra = b.opciones[i];
-      const nueva = otra && !original?.opciones.some((x) => x.nombre === otra.nombre);
-      return [nueva ? `${otra.nombre} en lugar de ${o.nombre}` : `Quitas ${o.nombre}`];
+  const porPieza = (l: readonly PiezaComparable[]) =>
+    new Map(
+      l.map((x) => {
+        const complemento = limpiarTexto(x.complemento ?? "") || null;
+        return [piezaDicha({ ...x, complemento, cantidad: null }), x.cantidad];
+      }),
+    );
+  // Cada opción de antes con la suya de ahora; dos «Material a medida» van en su orden.
+  const antes = original?.opciones ?? [];
+  const usadas = new Set<OpcionComparable>();
+  const parejas = antes.map((o) => {
+    const suya = nuevas.find(
+      (x) =>
+        !usadas.has(x) &&
+        x.nombre === o.nombre &&
+        (x.sistemaId === undefined || x.sistemaId === o.sistemaId),
+    );
+    if (suya) usadas.add(suya);
+    return suya ?? null;
+  });
+  const enLugar = new Set<OpcionComparable>();
+  const lineas = antes.flatMap((o, i) => {
+    const suya = parejas[i];
+    if (!suya) {
+      const otra = nuevas[i];
+      const nueva = otra && !usadas.has(otra);
+      if (nueva) enLugar.add(otra);
+      if (ids && !ids.includes(o.id)) return [];
+      return [
+        nueva ? `${otra.nombre} en lugar de ${o.nombre}` : `${mayuscula(verbo.menos)} ${o.nombre}`,
+      ];
     }
-    const porPieza = (
-      l: { nombre: string; complemento: string | null; cantidad: number | null }[],
-    ) =>
-      new Map(
-        l.map((x) => {
-          const complemento = limpiarTexto(x.complemento ?? "") || null;
-          return [piezaDicha({ ...x, complemento, cantidad: null }), x.cantidad];
-        }),
-      );
-    const antes = porPieza(o.renglones);
-    const ahora = porPieza(puestas(mia));
+    if (ids && !ids.includes(o.id)) return [];
+    const eran = porPieza(o.renglones);
+    const son = porPieza(suya.piezas);
     return [
-      ...[...ahora].flatMap(([pieza, n]) => {
-        const era = antes.get(pieza);
-        if (era === undefined) return [`agregas ${pieza}${n === null ? "" : ` ×${n}`}`];
+      ...[...son].flatMap(([pieza, n]) => {
+        const era = eran.get(pieza);
+        if (era === undefined) return [`${verbo.mas} ${pieza}${n === null ? "" : ` ×${n}`}`];
         return era === n ? [] : [`${pieza} ${cuantas(n)}, antes ${cuantas(era)}`];
       }),
-      ...[...antes.keys()].filter((x) => !ahora.has(x)).map((x) => `quitas ${x}`),
+      ...[...eran.keys()].filter((x) => !son.has(x)).map((x) => `${verbo.menos} ${x}`),
     ].map((x) => `${o.nombre} · ${x}`);
   });
+  if (!ids)
+    lineas.push(
+      ...nuevas
+        .filter((x) => !usadas.has(x) && !enLugar.has(x))
+        .map((x) => `${mayuscula(verbo.mas)} ${x.nombre}`),
+    );
   const resto = lineas.length - CAMBIOS_A_LA_VISTA;
   return [
     ...lineas.slice(0, CAMBIOS_A_LA_VISTA),
@@ -963,16 +1009,21 @@ export function choqueDePedido(
       piezaDicha({ ...x, complemento: limpiarTexto(x.complemento) || null }),
     ),
   }));
-  const deAhora = objetos(opciones?.ahora).map((o) => ({
+  const suyas: OpcionComparable[] = objetos(opciones?.ahora).map((o) => ({
     nombre: texto(o.nombre),
-    piezas: objetos(o.piezas).map((r) =>
-      piezaDicha({
-        nombre: texto(r.nombre),
-        cantidad: numeroONulo(r.cantidad),
-        complemento: textoONulo(r.complemento),
-      }),
-    ),
+    piezas: objetos(o.piezas).map((r) => ({
+      nombre: texto(r.nombre),
+      cantidad: numeroONulo(r.cantidad),
+      complemento: textoONulo(r.complemento),
+    })),
   }));
+  const deAhora = suyas.map((o) => ({ ...o, piezas: o.piezas.map(piezaDicha) }));
+  // Contra como se abrió, qué cambió cada quien. Si se abrió vacío o alguno solo cambió el orden, una contra la otra.
+  const cambiaron =
+    original?.opciones.length && suyas.length
+      ? cambiosDeOpciones(original, suyas, { de: "suyo" })
+      : "";
+  const cambio = cambiaron && cambiosDeOpciones(original, comparables(b));
   const nota = (v: string) => (v ? `Observaciones: «${v}»` : "Sin observaciones");
   const mia = limpiarTexto(b.observaciones).slice(0, OBSERVACIONES_MAX);
   const suya = texto(observaciones?.ahora);
@@ -984,7 +1035,14 @@ export function choqueDePedido(
       ...choque,
       datos: [
         ...(opciones
-          ? [{ ...opciones, ahora: escribirOpciones(deAhora, mias) || "Sin material pedido" }]
+          ? [
+              {
+                ...opciones,
+                ahora: cambio
+                  ? cambiaron
+                  : escribirOpciones(deAhora, mias) || "Sin material pedido",
+              },
+            ]
           : []),
         ...(confirmadas
           ? [
@@ -1001,13 +1059,11 @@ export function choqueDePedido(
     },
     tuyo: [
       opciones
-        ? escribirOpciones(mias, deAhora)
+        ? cambio || escribirOpciones(mias, deAhora)
         : confirmadas
-          ? cambiosDeOpciones(
-              original,
-              b,
-              objetos(confirmadas.ahora).map((o) => texto(o.id)),
-            ) || escribirOpciones(mias, [])
+          ? cambiosDeOpciones(original, comparables(b), {
+              ids: objetos(confirmadas.ahora).map((o) => texto(o.id)),
+            }) || escribirOpciones(mias, [])
           : null,
       observaciones ? nota(mia) : null,
     ]

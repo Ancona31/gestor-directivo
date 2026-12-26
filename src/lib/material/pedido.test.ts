@@ -338,6 +338,61 @@ describe("dos personas cambian el pedido (1455)", () => {
     expect(r.junto).toBeNull();
   });
 
+  it("si los dos cambian la misma opción, solo qué cambió cada quien, no las listas completas", () => {
+    const original = pedidoDe({
+      opciones: [
+        {
+          id: "o1",
+          orden: 1,
+          nombre: "DHS",
+          renglones: [pieza("Placa"), pieza("Tornillo", 4), pieza("Rondana", 2)],
+        },
+        { id: "o2", orden: 2, nombre: "PFN", renglones: [pieza("Clavo")] },
+      ],
+    });
+    const b = borradorDePedido(original);
+    const [placa, tornillo] = b.opciones[0].piezas;
+    const mio = {
+      ...b,
+      opciones: [{ ...b.opciones[0], piezas: [placa, { ...tornillo, cantidad: 6 }] }],
+    };
+    const chocan = (suyas: unknown[]) => ({
+      tipo: "cambio" as const,
+      datos: [cambio("opciones", suyas)],
+    });
+    const dhs = [pieza("Placa"), pieza("Tornillo", 5), pieza("Rondana", 2), pieza("Alambre")];
+    const r = choqueDePedido(
+      mio,
+      chocan([
+        { id: "o3", nombre: "DHS", piezas: dhs },
+        { id: "o2", nombre: "PFN", piezas: [pieza("Clavo")] },
+        { id: "o4", nombre: "Clavo largo", piezas: [] },
+      ]),
+      original,
+    );
+    expect(r.choque).toMatchObject({
+      datos: [
+        {
+          ahora: [
+            "DHS · Tornillo ×5, antes ×4",
+            "DHS · se agregó Alambre ×1",
+            "Se agregó Clavo largo",
+          ].join("\n"),
+        },
+      ],
+    });
+    expect(r.tuyo).toBe(
+      ["DHS · Tornillo ×6, antes ×4", "DHS · quitas Rondana", "Quitas PFN"].join("\n"),
+    );
+    // Quien quitó todo, y quien lo abrió vacío: ahí sí, lo que hay.
+    expect(choqueDePedido(mio, chocan([]), original).choque).toMatchObject({
+      datos: [{ ahora: "Sin material pedido" }],
+    });
+    expect(
+      choqueDePedido(mio, chocan([{ id: "o3", nombre: "DHS", piezas: dhs }]), pedidoDe({})).tuyo,
+    ).toMatch(/^1\. DHS con Tornillo ×6/);
+  });
+
   it("lo confirmado que se iba a cambiar; y solo las observaciones se pueden juntar", () => {
     const b = { ...borradorDePedido(p), observaciones: "Llevar gancho" };
     const confirmado = choqueDePedido(b, {
