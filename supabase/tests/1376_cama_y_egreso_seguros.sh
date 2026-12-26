@@ -309,12 +309,15 @@ for protegida in false true; do
   dice "volvió a ingresar: su egreso anterior no se toca, y se dice dónde está" "$(pide "$BETO" "$(confirma "$VIEJO")")" 'volvió a ingresar y está en la cama S28'
   es "y sigue igual" "$(foto)" "$ANTES"
 
-  # Pasado el corte: egresado hoy antes de las 07:00 (ahora es mediodía).
+  # Pasado el corte: egresado hoy a las 06:00 de allá. Hora fija y no «hace 6 horas»: si la prueba empieza a las 12:58 y
+  # llega aquí a las 13:01, hace 6 horas ya son las 07:01.
   nuevo "$ANA" S29
   pide "$ANA" "$(alta)" >/dev/null
   q -c "set session_replication_role = replica;
-        update public.estancias set ingreso_en = now() - interval '7 hours', egreso_en = now() - interval '6 hours',
-               egreso_capturado_en = now() - interval '6 hours' where id = '$E'"
+        update public.estancias e set ingreso_en = x.seis - interval '1 hour', egreso_en = x.seis, egreso_capturado_en = x.seis
+          from (select u.id, (date_trunc('day', now() at time zone u.zona_horaria) + interval '6 hours') at time zone u.zona_horaria as seis
+                  from public.unidades u) x
+         where e.id = '$E' and x.id = e.unidad_id"
   ANTES="$(foto)"
   dice "pasado el corte: Beto no, aunque confirme" "$(pide "$BETO" "$(confirma "$(egreso)")")" '42501.*Ya pasó el corte de las 07:00: solo el jefe puede regresarlo'
   dice "y con su pista: es la regla, no la sesión" "$(pide "$BETO" "$(confirma "$(egreso)")")" 'pasado_el_corte'
