@@ -1,4 +1,4 @@
--- Pruebas de 1441 (cierra los pendientes de material de cirugías cerradas antes de la 1312). Dos unidades: A (a1/b1), con jefa f1 y
+-- Pruebas de 1441 (cierra los pendientes de material de cirugías cerradas antes de la 1316). Dos unidades: A (a1/b1), con jefa f1 y
 -- residente d6; B (a2/b2), la vecina, con jefe f2 y residente d8. Todo inventado.
 -- Todo corre en una transacción (now() no avanza): pg_temp.pasa_una_hora() atrasa lo ya guardado.
 begin;
@@ -128,7 +128,7 @@ insert into public.sesiones_dispositivo (id, servicio_id, unidad_id, ambito, per
 grant execute on all functions in schema pg_temp to public;
 grant select, insert on k to authenticated;
 
--- Como quedaba al cerrar una cirugía antes de la 1312: hecha, con su pendiente abierto y su pedido sin ligar.
+-- Como quedaba al cerrar una cirugía antes de la 1316: hecha, con su pendiente abierto y su pedido sin ligar.
 create or replace function pg_temp.cerrada_antes(n text, cx text, p_origen text default 'urgencia') returns void
 language plpgsql security definer as $$
 begin

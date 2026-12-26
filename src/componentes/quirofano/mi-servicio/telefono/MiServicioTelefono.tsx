@@ -162,6 +162,8 @@ import {
   type PestanaCola,
   type VistaTel,
 } from "./logica";
+import type { LecturaOficial } from "@/lib/dominio/quirofano/mesa/oficial";
+import { FranjaLiberar } from "../../mesa/oficial/FranjaLiberar";
 import { DeMemoriaMs } from "../DeMemoriaMs";
 import { useDatosMs, useMesMs } from "./useDatosMs";
 import { reacomodar } from "@/lib/dominio/quirofano/mi-servicio/cola";
@@ -236,6 +238,8 @@ export interface PropsMiServicioTelefono {
   /** «N sin cierre», «N sin código» (lo arma la página). */
   /** `?programar=<estancia|cirugía>`: llega tomada (una vez). */
   programar?: string | null;
+  /** La programación oficial que toca, solo a moderadores (la franja «Liberar la de mañana»). */
+  oficial?: LecturaOficial | null;
   /** Manda pacientes de consulta externa: «Mis solicitudes» y «Solicitar cirugía» en el menú. */
   solicitaExterna?: boolean;
   /** «Salas y horario» de Configuración, en el menú (quien puede configurar). */
@@ -270,6 +274,7 @@ export function MiServicioTelefono({
   programar = null,
   solicitaExterna = false,
   rutaAjustes = null,
+  oficial = null,
   yo = null,
 }: PropsMiServicioTelefono) {
   const modo = useModoMs();
@@ -1720,6 +1725,14 @@ export function MiServicioTelefono({
         ) : (
           barra
         )}
+        <FranjaLiberar
+          inicial={oficial}
+          rutaMesa={RUTA_QUIROFANO_COLEGIADA}
+          clave={datos.version}
+          quieto={!!arrastre.activo}
+          oculta={telefono && !!(tomada || moviendo)}
+          corta={telefono}
+        />
         {datos.error ? (
           <p className="mt-aviso mst-error" data-tono="error" role="alert">
             {datos.error}

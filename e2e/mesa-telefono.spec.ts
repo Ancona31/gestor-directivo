@@ -641,7 +641,7 @@ test("con el dedo: otra sala, otro día, desde la cola; cerrada la junta, por au
 });
 
 /**
- * A las 14:05 de la víspera sale, arriba de la mesa, el aviso de liberar la programación. La cifra de
+ * A las 14:05 de la víspera la franja de arriba de la mesa pide liberar la programación. La cifra de
  * «Autorizar» no lo cuenta: dice las solicitudes que enseña su hoja, ni una más.
  */
 async function autorizarConElAviso(browser: Browser, solicitudes: 0 | 1) {
@@ -649,8 +649,8 @@ async function autorizarConElAviso(browser: Browser, solicitudes: 0 | 1) {
   try {
     const { ctx, page } = await entrarModerador(browser);
     await page.goto(`/quirofano/colegiada?vista=dia&dia=${diaMas(2)}`);
-    await expect(page.locator("[data-aviso-oficial]")).toContainText(
-      "Libera la programación de mañana",
+    await expect(page.locator("[data-franja-oficial='lista']")).toContainText(
+      "Falta liberar la de mañana",
     );
     const boton = page.locator("[data-abrir-pendientes]");
     await expect(boton).toContainText(`Autorizar ${solicitudes}`);
@@ -658,7 +658,7 @@ async function autorizarConElAviso(browser: Browser, solicitudes: 0 | 1) {
     const porAutorizar = hoja(page, "Por autorizar");
     await expect(porAutorizar.locator("[data-solicitud]")).toHaveCount(solicitudes);
     if (!solicitudes) await expect(porAutorizar).toContainText("Nada por autorizar.");
-    await expect(porAutorizar).not.toContainText("Libera la programación");
+    await expect(porAutorizar).not.toContainText(/liberar? la/i);
     // Abrir la hoja vuelve a leer los avisos: la cifra no se mueve.
     await cerrar(porAutorizar);
     await expect(boton).toContainText(`Autorizar ${solicitudes}`);
@@ -668,7 +668,7 @@ async function autorizarConElAviso(browser: Browser, solicitudes: 0 | 1) {
   }
 }
 
-test("moderador: con el aviso de liberar arriba, «Autorizar 1» si hay una solicitud", async ({
+test("moderador: con la franja de liberar arriba, «Autorizar 1» si hay una solicitud", async ({
   browser,
 }) => autorizarConElAviso(browser, 1));
 
@@ -700,7 +700,7 @@ test("moderador: autoriza lo que quedó pendiente", async ({ browser }) => {
   await ctx.close();
 });
 
-test("moderador: con el aviso de liberar arriba y nada que autorizar, «Autorizar 0»", async ({
+test("moderador: con la franja de liberar arriba y nada que autorizar, «Autorizar 0»", async ({
   browser,
 }) => autorizarConElAviso(browser, 0));
 

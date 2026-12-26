@@ -14,6 +14,7 @@ import { Alerta, Icono, Modal, Notificacion } from "@/componentes/ui";
 import { paredEnZona } from "@/lib/dominio/fechas";
 import { lunesDe, sumarDias } from "@/lib/dominio/quirofano/dia";
 import { avisosEnLista } from "@/lib/dominio/quirofano/mesa/extemporanea";
+import type { LecturaOficial } from "@/lib/dominio/quirofano/mesa/oficial";
 import { permisosMesa } from "@/lib/dominio/quirofano/mesa/permisos";
 import type { LecturaCirugias } from "@/lib/dominio/quirofano/mesa/cirugias";
 import { diaCorto, noSabemosSi } from "@/lib/dominio/quirofano/mesa/textos";
@@ -48,7 +49,7 @@ import {
 } from "../../mi-servicio/arrastre/useArrastreMs";
 import { useLectura } from "../autorizar/usar-lectura";
 import { CirugiasSemana, veLasCirugias, type Regreso } from "../CirugiasSemana";
-import { AvisoOficial } from "../oficial/AvisoOficial";
+import { FranjaLiberar } from "../oficial/FranjaLiberar";
 import { CapturaCodigo, faltaCodigoDe } from "../CapturaCodigo";
 import { crearClaves } from "../claves";
 import { Contexto, type ContextoMesa, type OpcionesEjecutar } from "../contexto";
@@ -105,6 +106,8 @@ export interface PropsMesaTelefono {
   rutaConfiguracion?: string;
   /** Los avisos sin leer, leídos con la mesa. */
   avisos?: AvisoMesa[];
+  /** La programación oficial que toca, solo a moderadores (la franja «Liberar la de mañana»). */
+  oficial?: LecturaOficial | null;
   /** «Todas las cirugías» de la semana leída: llegan detrás de la mesa. */
   cirugias?: Promise<LecturaCirugias | null> | null;
 }
@@ -168,6 +171,7 @@ export function MesaTelefono({
   lectura: inicial,
   cola,
   avisos: avisosLeidos,
+  oficial = null,
   cirugias,
   zona = null,
   inicio,
@@ -188,7 +192,8 @@ export function MesaTelefono({
   // «Cirugías»: la lista de la semana, en lugar del calendario.
   const veLista = veLasCirugias(inicial);
   const [enLista, setEnLista] = useState(vistaInicial === "todos" && veLista);
-  const conMiServicio = (usePathname() ?? "").startsWith(RUTA_QUIROFANO);
+  const ruta = usePathname() ?? "";
+  const conMiServicio = ruta.startsWith(RUTA_QUIROFANO);
   const verLista = (si: boolean) => {
     setEnLista(si);
     // En la dirección: al desplegar el teléfono, la mesa de pantalla grande abre en lo mismo.
@@ -728,6 +733,14 @@ export function MesaTelefono({
             data-mas=""
           />
         </CabeceraTelefono>
+        <FranjaLiberar
+          inicial={oficial}
+          rutaMesa={ruta}
+          clave={lectura.generadoEn}
+          quieto={!!arrastrada}
+          oculta={!!tomada}
+          corta
+        />
         <div className="mt-estado">
           <button
             type="button"
@@ -767,14 +780,6 @@ export function MesaTelefono({
             </>
           )}
         </div>
-        {moderador ? (
-          <AvisoOficial
-            clave={lectura.generadoEn}
-            zona={zona}
-            inicial={avisosLeidos}
-            quieto={!!arrastrada}
-          />
-        ) : null}
         <div className="mt-lienzo">
           {enLista ? (
             <div className="mt-lista">

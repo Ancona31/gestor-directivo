@@ -1,6 +1,6 @@
--- 1441 · Material: cierra los pendientes de material que quedaron abiertos en cirugías cerradas antes de la 1312.
+-- 1441 · Material: cierra los pendientes de material que quedaron abiertos en cirugías cerradas antes de la 1316.
 --
--- La misma regla que usa el cierre desde la 1312 (app.material_al_operar): solo lo creado antes de la salida de
+-- La misma regla que usa el cierre desde la 1316 (app.material_al_operar): solo lo creado antes de la salida de
 -- quirófano; si al paciente le queda otra cirugía por hacer, no se toca nada; lo agregado después sigue abierto. No
 -- borra: cancela con «Ya se operó», sin persona, porque nadie lo cerró a mano. Repetirla no hace nada.
 --
