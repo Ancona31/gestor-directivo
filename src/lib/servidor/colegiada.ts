@@ -13,7 +13,7 @@ import {
   SIN_COMPROBAR,
   TEXTO_SIN_COMPROBAR,
 } from "@/lib/acceso/sin-comprobar";
-import type { Resultado } from "@/lib/datos/jefatura/comun";
+import { malPorChoque, type Resultado } from "@/lib/datos/jefatura/comun";
 import { guardarDatosDeColegiada } from "@/lib/datos/jefatura/datos-personas";
 import { clienteServidor } from "@/lib/datos/servidor";
 import type { DatosDeColegiadaVistos } from "@/lib/acceso/guardado-datos";
@@ -315,7 +315,7 @@ export async function quitarModerador(membresiaId: string): Promise<Hecho> {
 export async function altaModerador(
   nombre: string,
   clave?: string,
-): Promise<{ ok: true; enlace: string } | { ok: false; error: string }> {
+): Promise<{ ok: true; enlace: string } | { ok: false; error: string; viejo?: true }> {
   const limpio = nombre.replace(/\s+/g, " ").trim();
   if (limpio.length < 3 || limpio.length > 200)
     return { ok: false, error: "El nombre lleva de 3 a 200 letras." };
@@ -323,6 +323,11 @@ export async function altaModerador(
   const { data, error } = await cliente
     .schema("app")
     .rpc("fn_alta_moderador", { p_nombre: limpio, p_clave: clave });
+  const cambio = error && malPorChoque(error);
+  if (cambio && !cambio.resultado.ok) {
+    refresh();
+    return cambio.resultado;
+  }
   if (error || !data) return { ok: false, error: mensaje(error) };
   refresh();
   return enlaceDeCuentaModerador(data);

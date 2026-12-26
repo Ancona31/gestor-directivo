@@ -28,6 +28,7 @@ import {
   crearEnlacePersona,
   darDeBajaOReactivar,
 } from "../../acciones";
+import { useReloj } from "@/componentes/RelojDelHospital";
 import { EnlaceNuevo } from "../../_componentes/EnlaceNuevo";
 import type { GuardiaCatalogo } from "../../datos";
 import type { ClasePlantilla } from "../Plantilla";
@@ -74,7 +75,7 @@ const pasosBase: PasoEmbudo[] = [
 
 const esRotante = (r: Respuestas) => r.rotante === "si";
 
-function pasosResidente(guardias: GuardiaCatalogo[]): PasoEmbudo[] {
+export function pasosResidente(guardias: GuardiaCatalogo[], hoy: string): PasoEmbudo[] {
   return [
     {
       id: "nombre",
@@ -124,7 +125,7 @@ function pasosResidente(guardias: GuardiaCatalogo[]): PasoEmbudo[] {
       ayuda:
         "Su último día. Al terminar ese día su acceso se apaga solo y te avisamos 7 días antes. En blanco si aún no se sabe.",
       obligatorio: false,
-      minimo: () => new Date().toISOString().slice(0, 10),
+      minimo: hoy,
       mostrarSi: esRotante,
     },
   ];
@@ -143,8 +144,9 @@ export function AltaPersonal({
   guardias?: GuardiaCatalogo[];
 }) {
   const navegar = useNavegar();
+  const { hoy } = useReloj();
   // La misma clave mientras se reintente la misma alta; otra al terminar.
-  const { clave, guardado } = useVisto(clase, {});
+  const { clave, guardado, soltarClave } = useVisto(clase, {});
   const [listo, setListo] = useState<{ id: string; nombre: string } | null>(null);
   const [deshecho, setDeshecho] = useState(false);
   const [errorDeshacer, setErrorDeshacer] = useState<string | null>(null);
@@ -255,7 +257,10 @@ export function AltaPersonal({
                     clave({ baja: listo.id }),
                   ).catch(noSabemos);
                   if (r.ok) setDeshecho(true);
-                  else setErrorDeshacer(r.error);
+                  else {
+                    if ("viejo" in r && r.viejo) soltarClave();
+                    setErrorDeshacer(r.error);
+                  }
                 })
               }
               className={clasesBoton({ variante: "plano", ancho: "completo" })}
@@ -273,7 +278,7 @@ export function AltaPersonal({
     <Embudo
       id={clase === "base" ? "jefatura-alta-medico" : "jefatura-alta-residente"}
       titulo={clase === "base" ? "Alta de médico de base" : "Alta de residente"}
-      pasos={clase === "base" ? pasosBase : pasosResidente(activas)}
+      pasos={clase === "base" ? pasosBase : pasosResidente(activas, hoy)}
       pantallaCompleta
       textoTerminar="Dar de alta"
       alCancelar={() => navegar(lista, "despedir")}
@@ -306,7 +311,10 @@ export function AltaPersonal({
           };
           resultado = await altaResidente(datos, clave(datos)).catch(noSabemos);
         }
-        if (!resultado.ok) throw new Error(resultado.error);
+        if (!resultado.ok) {
+          if ("viejo" in resultado && resultado.viejo) soltarClave();
+          throw new Error(resultado.error);
+        }
         guardado({});
         setListo({ id: resultado.valor.id, nombre });
       }}
