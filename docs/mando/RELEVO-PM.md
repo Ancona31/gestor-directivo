@@ -1,4 +1,4 @@
-# Relevo del Project Manager · 26-dic-2026, 05:40 UTC
+# Relevo del Project Manager · 26-dic-2026, 08:16 UTC
 
 Lo que solo estaba en la conversación. El estado de cada pedido está en `TABLERO.md`; lo decidido, en `DECISIONES.md`.
 
@@ -6,7 +6,7 @@ Lo que solo estaba en la conversación. El estado de cada pedido está en `TABLE
 
 1. **Pregunta abierta a Ángel, sin contestar:** ¿la entrega de guardia debe enseñar las dos cirugías del mismo paciente? Se recomienda que sí; botones «Enseñar las dos» y «Solo la última». Si dice que sí: anotarlo en `DECISIONES.md` y avisar a Piso, que tiene lista la consulta en `piso/entrega-dos-cirugias`. En ese PR va también una falla menor: el operado capturado tarde, cuando ya entró a otra cirugía. Falta decidir la urgencia que nunca se liga a su ingreso: sale en la guardia del ingreso y sin datos de la cirugía.
    Después, de una en una, las demás de `TABLERO.md`: operado que nunca se interna y cirugía cerrada después de las 07:00; zona horaria; pie de los PDF. Con las dos últimas, Base pone las respuestas en el PR 250 y se une.
-2. **Unir en orden de número.** Última en `develop`: 1334 (251 y 244 unidos a las 08:14 UTC). Quirófano avisa cuando la 1334 entre a staging; entonces, pedirle a Ángel que abra el enlace del día desde su WhatsApp. Cada uno con todas sus pruebas en verde sobre el `sha`, sin choque (`clean`), sus archivos vistos y su revisión:
+2. **Unir en orden de número.** Última en `develop`: 1334 (251 y 244 unidos a las 08:14 UTC). Ya entraron a staging. A Ángel se le dijo que ya puede probar lo de Piso y Material, y se le pidió abrir el enlace del día desde su WhatsApp, con los toques: es la primera prueba en un teléfono real; falta su respuesta. Cada uno con todas sus pruebas en verde sobre el `sha`, sin choque (`clean`), sus archivos vistos y su revisión:
 
 | PR | Migración | Falta |
 |---|---|---|
@@ -23,7 +23,11 @@ Lo que solo estaba en la conversación. El estado de cada pedido está en `TABLE
 5. GitHub deja unir en rojo: siempre mirar las pruebas antes.
 6. **Fase 1 en curso, apagada:** Piso (18, alergias; luego 19, completar con la opción A, y «Cirugías hoy» del jefe, con el mismo conjunto que «Cómo va la guardia»), Material (21) y Quirófano (22). Acceso ya construyó la suya. Se enciende en pruebas por módulo: primero Piso, cuando estén publicados alergias y también cama, estado, alta y traslado, revisados encendidos (lo hace Base, si confirma que se puede por módulo).
 7. **Material,** en su primer PR de la fase 1: cancelar los pendientes de elegir material que quedaron abiertos en cirugías ya cerradas, y que un cierre con hora corregida regrese el pendiente que canceló por error.
-8. Falta confirmar que una sesión real se limpie sola con el control nuevo; solo se ha visto en una de práctica.
+8. **Turnos después del 265 (1335):** 262 (1336 a 1338), alergias de Piso (1339, la revisa Acceso, apagada y encendida), 266 de Material (1340 a 1343, lo revisa Quirófano), completar de Piso (1344), 257 (1345 a 1347), 259 y, al final, 260. Si uno se atora y el siguiente está en verde, cambiar números en vez de esperar.
+9. **Base,** en orden: PR chico que sale del 260 (darle número al estar en verde), 261, resto del 260. También se le preguntó, por mensaje, por los dispositivos con acceso solo de quirófano, y debe acordar con Piso qué falta para encender `piso`.
+10. **Rendimiento:** termina la revisión del 259 y prepara un PR con e2e en tres trabajadores y tres ajustes; lo revisa Base.
+11. **Quirófano,** en su siguiente PR (Ajustes): los dos detalles menores del enlace del día y «Dejar…» en sus tarjetas. No abre Ajustes hasta que se una el 257. Las sesiones suben su rama sin PR en cada punto estable.
+12. Falta confirmar que una sesión real se limpie sola con el control nuevo; solo se ha visto en una de práctica.
 
 ## Decidido por el PM y ya contado a Ángel (puede cambiarlo)
 
@@ -34,14 +38,16 @@ Lo que solo estaba en la conversación. El estado de cada pedido está en `TABLE
 - Con la protección encendida, si otra persona ya puso el código de operación o de diagnóstico, se ve el aviso y se puede poner el propio encima; en la mesa, solo el servicio de la cirugía. El historial guarda los dos. Si lo cambia, avisar a Quirófano antes de encender.
 - Material: si la cirugía aún no tiene pedido, lo elegido es suyo; si ya lo tiene y pasó su hora, un pendiente nuevo es un pedido aparte.
 - Opción A para completar: solo jefe y médico de base asignan; tampoco sale primero «Asignar» en la ficha ni en el Resumen de piso; el círculo completa directo, con «Deshacer», si no pide foto ni números; quien tomó una foto la deshace en 10 minutos y queda en el historial.
+- Al quitar la última alergia queda «Sin preguntar»; «Sin alergias conocidas» solo sale al tocar «Ninguna».
+- Material: con dos pedidos esperando, la siguiente cirugía toma el primero que se pidió. Un pedido que pasa a la siguiente vuelve a «Solicitado». Los operados ya cerrados sin material siguen diciendo «Falta elegir el material» hasta el 266.
+- Al cambiar de persona o de sesión: lo escrito se borra cuando entra otra persona o al salir a propósito, y nunca se pierde sin avisar.
+- En pruebas la app puede publicarse minutos antes que su base; en producción nunca (fase 17).
 - Logo y foto de perfil cambiados por dos personas a la vez: se queda la última.
 - Los mensajes de Acceso que culpan a la persona se corrigen, menos el que toca el freno del PIN.
 
 ## Pendiente de contarle
 
-- Si un hospital empieza el matutino antes de las 07:00, esas cirugías cuentan en la guardia anterior. Es la regla escrita.
-- En la entrega cuenta la hora de entrada con la que se cierra la cirugía, aunque la guardia saliente ya la haya presentado como abierta.
-- Cuando se una cada cosa de su lista de 14, decirle que ya la puede probar. Ya se le dijo de «sin contrato», «Autorizar» en celular, la franja y los dos cambios de Acceso (231 y 232).
+- Cuando se una cada cosa de su lista de 14, decirle que ya la puede probar. De esa lista faltan los antecedentes en su renglón (alergias), completar con un toque y lo que dependa de encender la protección.
 
 ## Lo que Ángel ha dicho sobre cómo trabajar con él
 
