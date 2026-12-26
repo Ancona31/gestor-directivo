@@ -118,11 +118,11 @@ select app.fecha_merida(now()) is not null;  -- calentar
 do $$
 begin
   assert has_function_privilege('authenticated',
-    'app.fn_sale_de_unidad(uuid, text, public.motivo_salida_unidad, text, timestamptz, uuid, boolean)', 'EXECUTE');
-  assert has_function_privilege('authenticated', 'app.fn_liberar_cama_fuera(uuid, uuid)', 'EXECUTE');
+    'app.fn_sale_de_unidad(uuid, text, public.motivo_salida_unidad, text, timestamptz, uuid, boolean, text)', 'EXECUTE');
+  assert has_function_privilege('authenticated', 'app.fn_liberar_cama_fuera(uuid, uuid, text)', 'EXECUTE');
   assert has_function_privilege('authenticated', 'app.fn_deshacer_liberar_cama(uuid)', 'EXECUTE');
   assert has_function_privilege('authenticated', 'app.fn_regreso_a_unidad(uuid, timestamptz, uuid, text, boolean)', 'EXECUTE');
-  assert not has_function_privilege('anon', 'app.fn_liberar_cama_fuera(uuid, uuid)', 'EXECUTE');
+  assert not has_function_privilege('anon', 'app.fn_liberar_cama_fuera(uuid, uuid, text)', 'EXECUTE');
   assert not has_function_privilege('anon', 'app.fn_deshacer_liberar_cama(uuid)', 'EXECUTE');
   assert not has_function_privilege('authenticated', 'app.salida_tomar_cama(public.estancias, text, text)', 'EXECUTE');
   assert not has_function_privilege('authenticated', 'app.camas_apartadas(uuid)', 'EXECUTE');

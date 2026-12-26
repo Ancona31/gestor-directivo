@@ -387,7 +387,7 @@ begin
     ('app.fn_preparar_cirugia(uuid, date)', '{authenticated}'),
     ('app.fn_marcar_preparacion(uuid, public.tarea_preparacion, boolean)', '{authenticated}'),
     ('app.fn_salida_operado(uuid, public.salida_operado, text, uuid)', '{authenticated}'),
-    ('app.fn_cambiar_cama(uuid, text, boolean, integer)', '{authenticated}'),
+    ('app.fn_cambiar_cama(uuid, text, boolean, integer, boolean)', '{authenticated}'),
     ('app.censo_del_dia()', '{authenticated}'),
     -- Embudo de ingreso (0071)
     ('app.lado_de_texto(text)', '{authenticated,service_role}'),
@@ -535,7 +535,7 @@ begin
     ('app.fn_capturar_bateria(uuid, timestamptz, uuid, jsonb, jsonb, boolean, public.contexto_laboratorio, uuid, uuid)', '{authenticated}'),
     ('app.fn_reservar_hoja_laboratorio(uuid, bigint, integer)', '{authenticated}'),
     ('app.baterias_de(uuid)', '{authenticated}'),
-    ('app.fn_deshacer_egreso(uuid, text)', '{authenticated}'),
+    ('app.fn_deshacer_egreso(uuid, text, timestamptz)', '{authenticated}'),
     ('app.crear_enlace_persona(uuid)', '{service_role}'),
     ('app.caducidad_enlace(uuid)', '{}'),
     ('app.fn_crear_enlace_persona(uuid)', '{authenticated}'),
@@ -804,6 +804,13 @@ begin
     ('app.series_al_dia_todas()', '{}'),
     -- 1308–1309: la regla de los guardados; internas, las llaman las funciones de cada módulo.
     ('app.avisar_egreso(uuid)', '{}'),
+    -- Una cama, un paciente, y el egreso que se nombró (1358).
+    ('app.avisar_ya_egresado(uuid)', '{}'),
+    ('app.texto_del_egreso(uuid)', '{}'),
+    ('app.texto_quien_y_cuando(jsonb, text, text)', '{}'),
+    ('app.cama_del_servicio(uuid, text)', '{}'),
+    ('app.cama_por_aclarar(uuid, uuid, text)', '{authenticated,service_role}'),
+    ('app.apuntar_camas_por_aclarar()', '{}'),
     ('app.guardado_ambito()', '{}'),
     ('app.guardado_choque(text,text,uuid,text[],jsonb,jsonb)', '{}'),
     ('app.guardado_listo(uuid,jsonb)', '{}'),
@@ -842,9 +849,9 @@ begin
     ('app.fn_agregar_resultado_pendiente(uuid, text, uuid)', '{authenticated}'),
     -- Fuera de la unidad (0166).
     -- Se guarda o se libera su cama (0191–0192).
-    ('app.fn_sale_de_unidad(uuid, text, public.motivo_salida_unidad, text, timestamptz, uuid, boolean)', '{authenticated}'),
+    ('app.fn_sale_de_unidad(uuid, text, public.motivo_salida_unidad, text, timestamptz, uuid, boolean, text)', '{authenticated}'),
     ('app.fn_regreso_a_unidad(uuid, timestamptz, uuid, text, boolean)', '{authenticated}'),
-    ('app.fn_liberar_cama_fuera(uuid, uuid)', '{authenticated}'),
+    ('app.fn_liberar_cama_fuera(uuid, uuid, text)', '{authenticated}'),
     ('app.fn_deshacer_liberar_cama(uuid)', '{authenticated}'),
     ('app.fuera_sin_cama(public.estancias)', '{authenticated,service_role}'),
     ('app.salida_tomar_cama(public.estancias, text, text)', '{}'),
