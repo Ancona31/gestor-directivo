@@ -1,6 +1,6 @@
 # Fase 2: candados entre hospitales y hora propia
 
-Pedido 2026-12-26-17 · Base · 26-dic-2026, sobre `develop` (d27817a8). **Es un plan: no se construyó nada.**
+Pedido 2026-12-26-17 · Base · 26-dic-2026, sobre `develop` (d27817a8). Es el plan de ese día. Ya están unidos los PR 0 (#276), 1a (#275) y 1b (#259).
 
 **Termina cuando** hay dos hospitales en distinta hora, ninguno ve lo del otro y cada uno cambia de día a su hora.
 
@@ -33,7 +33,7 @@ De la auditoría del 30-nov ya están resueltos: el enlace por persona, cerrar s
 7. **Pruebas de pantalla con dos hospitales:** cambiar de cuenta en la misma pestaña y abrir fichas, PDF, archivos, mesa y vale con ids del otro.
 
 ### Hora
-1. **La zona es de la unidad, obligatoria y válida:** una de las zonas de México, sin valor por omisión.
+1. **La zona es de la unidad, obligatoria y válida:** una de las zonas de México, sin valor por omisión. Con pacientes o cirugías ya no se cambia (sección 7).
 2. **La base usa los ayudantes que ya existen** (`hoy_del_servicio`, `fecha_local`, `dia_de_guardia_de`). Los de zona fija se borran al final, para que nadie vuelva a usarlos.
 3. **En la app, la zona es un dato que se pasa, no uno global:** el servidor atiende a varios hospitales a la vez. Al hacerla obligatoria, `npm run tipos` da la lista exacta de lo que falta.
 4. **Sin viajes nuevos:** la zona llega en la misma lectura de la sesión que toda petición ya hace.
@@ -44,7 +44,7 @@ De la auditoría del 30-nov ya están resueltos: el enlace por persona, cerrar s
 ## 3. Qué toca cada quien
 | Dueña | Separación | Hora en la base | Hora en la app |
 |---|---|---|---|
-| **Base** | Reglas 1 a 4, 6 y la siembra con dos hospitales | `insertar_archivo`, `avisar_alta`, la vista y el check de incapacidades, y la zona válida | `fechas.ts`, la zona en la sesión, el proveedor `useZona()` y el pie de los PDF |
+| **Base** | Reglas 1 a 4, 6 y la siembra con dos hospitales | `insertar_archivo`, `avisar_alta`, la vista y el check de incapacidades, y la zona válida | `fechas.ts`, la zona en la sesión, el proveedor `useZona()` y el pie común de los PDF |
 | **Piso** | 2 tareas, 7 claves, limpieza de su pestaña, pruebas de pantalla | 11 funciones de zona fija y 9 del horario de verano | 37 archivos; hasta 53 solo pasan la zona |
 | **Acceso** | Salida completa de la cuenta y sus pruebas | 4 funciones, `personal_lista` y `mantener_accesos` | 15 archivos; hasta 14 la pasan |
 | **Quirófano** | Unas 46 llaves (mecánico) y sus pruebas | 1 función | 4 archivos; hasta 12 la pasan |
@@ -91,14 +91,18 @@ El 1a va antes que el 1b, y los dos antes que 3, 4, 6, 8 y 10. Estos cinco puede
 ## 6. Lo que es de otra fase
 - **3:** permiso y prueba del en vivo entre hospitales, con el servicio real.
 - **5:** frenos de intentos por hospital y cierre de sesiones al cambiar de hospital.
-- **6:** dar de alta el segundo hospital desde la app, elegir ahí su zona, y recuperar a un jefe.
+- **6:** dar de alta el segundo hospital desde la app, elegir ahí su zona con el aviso de la sección 7, y recuperar a un jefe.
 - **15:** que un mismo chat de Telegram sirva a dos hospitales.
 - **16:** quitar «Ortopedia» de los textos fijos del censo, si algún día entra otro servicio.
 
-## 7. Lo que falta decidir
-1. **Cambiar la zona de un hospital que ya tiene datos** (Ángel). Movería la hora de las cirugías ya programadas y el corte del censo. Recomiendo elegirla al dar de alta y bloquearla en cuanto haya pacientes o cirugías.
-2. **El pie de los PDF dice «hora de Mérida»** (Ángel). Recomiendo quitar el nombre de la ciudad y dejar solo la hora.
-3. **Dueña del tablero del jefe** (PM): sigue provisional en Quirófano.
+## 7. Lo que decidió Ángel (26-dic-2026)
+1. **El hospital nace con su propia hora y ya no se cambia.** «El hospital no cambia de ubicación.»
+   - La zona se elige al dar de alta el hospital, sin valor puesto de antemano. Un aviso importante enseña qué hora es ahí en ese momento, y se confirma.
+   - Se puede corregir solo mientras no haya ningún paciente ni cirugía. Después la base lo impide, para todos.
+   - El bloqueo de la base lo hace Base, con el PR 2. La pantalla va con la de alta de hospitales (fase 6) y en Configuración inicial; el aviso lleva maqueta antes de construirse.
+2. **Los PDF ya no dicen «hora de Mérida».** Cada uno sale con la hora de su propio hospital, sin decir de dónde es. Cada dueña lo cambia en su PR de esta fase.
+
+El tablero del jefe sigue en Quirófano, provisional.
 
 ## 8. Cómo se regresa
 El PR 1a agrega sin quitar, y cada módulo cambia por separado: quitar uno no afecta a los demás. Los ayudantes viejos se borran hasta el final. No hay fechas que reparar mientras los hospitales estén en hora del centro.
