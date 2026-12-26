@@ -1,0 +1,59 @@
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { crearEnlacePersona, ipDePrueba, sembrarJefatura } from "./apoyo/supabase";
+import { appendFileSync } from "node:fs";
+test.setTimeout(240_000);
+const norm = (s: string) => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+const CASOS = [
+  { n: "Apendicitis", dx: "apendicitis aguda", cdx: "K35.8", op: "apendicectomia", cop: "47.09", lado: "" },
+  { n: "Hernia inguinal derecha", dx: "hernia inguinal derecha", cdx: "K40.9", op: "plastia inguinal", cop: "53.00", lado: "derecha" },
+  { n: "Cadera derecha", dx: "coxartrosis derecha", cdx: "M16.1", op: "protesis total de cadera", cop: "81.51", lado: "derecha" },
+];
+for (const ancho of [390, 1280])
+  for (const modo of process.env.APP === "nueva" ? ["nueva"] : ["reescribe", "boton"])
+    test(`${ancho} ${modo}`, async ({ browser }) => {
+      const j = await sembrarJefatura();
+      const ctx = await browser.newContext({ viewport: { width: ancho, height: 844 }, hasTouch: ancho === 390, extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() } });
+      const page = await ctx.newPage();
+      await page.goto(`/e/${await crearEnlacePersona(j.servicioId, j.medicos[0])}`);
+      await expect(page).toHaveURL(/\/hoy$/);
+      for (const c of CASOS) {
+        await page.goto("/quirofano/solicitar");
+        const b = (k: string) => page.locator(`[data-buscador-cie="${k}"]`);
+        const paso = page.locator('[data-paso="1"]');
+        await expect(async () => {
+          if (await paso.isVisible()) await paso.click();
+          await expect(b("cie10").getByRole("combobox")).toBeVisible({ timeout: 500 });
+        }).toPass();
+        await page.waitForTimeout(800);
+        let toques = 0, teclas = 0;
+        const toca = async (l: Locator) => { await l.click(); toques++; await page.waitForTimeout(150); };
+        const teclea = async (s: string) => { await page.keyboard.type(s); teclas += s.length; };
+        const uno = async (k: string, texto: string, codigo: string, final: string) => {
+          await toca(b(k).getByRole("combobox"));
+          await teclea(texto);
+          await toca(b(k).locator(`[data-codigo="${codigo}"]`).first());
+          const comp = b(k).getByLabel("Complemento");
+          await expect(comp).toBeFocused();
+          await page.waitForTimeout(300);
+          if (norm(await comp.inputValue()) !== final) {
+            const boton = b(k).getByRole("button", { name: "Añadir al complemento" });
+            if (modo === "boton" && (await boton.count())) {
+              await toca(boton);
+              const v = norm(await comp.inputValue());
+              if (v !== final) {
+                if (!(await comp.evaluate((e) => e === document.activeElement))) await toca(comp);
+                await page.keyboard.press("End");
+                await teclea(final.slice(v.length));
+              }
+            } else await teclea(final);
+          }
+          expect(norm(await comp.inputValue())).toBe(final);
+        };
+        await uno("cie10", c.dx, c.cdx, c.dx);
+        const lado = page.getByRole("radiogroup", { name: "¿De qué lado?" });
+        if (c.lado && (await lado.count())) await toca(lado.locator("label").filter({ hasText: "Derecho" }));
+        await uno("cie9", c.op, c.cop, c.lado ? `${c.op} ${c.lado}` : c.op);
+        appendFileSync("/tmp/claude-0/s/777494081389/scratchpad/dx-toques.txt", `${ancho} | ${modo} | ${c.n} | ${toques} toques | ${teclas} teclas\n`);
+      }
+      await ctx.close();
+    });
