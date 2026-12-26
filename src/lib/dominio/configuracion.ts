@@ -11,6 +11,8 @@
  * incapacidad_aviso_2_dias, incapacidad_prolongada_dias) siguen guardados en la base, sin
  * mostrarse ni alertar. Si se ocupan, se agregan después.
  */
+import type { NombresDeDatos } from "@/lib/acceso/guardado-datos";
+import { describirDias, errorConfigTurnos, type ConfigTurnos } from "./turnos";
 
 export interface DefinicionUmbral {
   clave: string;
@@ -171,4 +173,73 @@ export function errorCamas(valor: number | null): string | null {
   if (!Number.isInteger(valor) || valor < 1 || valor > 999)
     return "Escribe un número de camas de 1 a 999.";
   return null;
+}
+
+/**
+ * Lo que se guarda de una vez, con el nombre de cada dato en app.fn_configurar_servicio (1401): «camas», los cuatro del
+ * horario de la jefatura (los cuatro en null: sin turnos) o la clave de un umbral. Solo va lo que se toca.
+ */
+export type DatosDelServicio = Record<string, number | string | number[] | null>;
+
+/** El horario tal cual se guarda, o sin turnos. */
+export function datosDelHorario(c: ConfigTurnos | null): DatosDelServicio {
+  return {
+    dias: c && [...c.dias],
+    abre: c && c.abre,
+    cierra: c && c.cierra,
+    cupo: c && c.cupo,
+  };
+}
+
+/** Para revisar un dato del horario sin los demás. */
+const SIEMPRE_ABIERTO: ConfigTurnos = { dias: [1], abre: "00:00", cierra: "24:00", cupo: 1 };
+const esDelHorario = (dato: string) => Object.hasOwn(SIEMPRE_ABIERTO, dato);
+
+/** Error de lo que se quiere guardar, o null si sirve. */
+export function errorDatosDelServicio(datos: DatosDelServicio): string | null {
+  for (const [dato, valor] of Object.entries(datos)) {
+    if (esDelHorario(dato)) continue;
+    if (dato === "camas") {
+      const error = errorCamas(valor as number | null);
+      if (error) return error;
+      continue;
+    }
+    const def = UMBRALES_EDITABLES.find((u) => u.clave === dato);
+    if (!def) return "Ese parámetro no se edita aquí.";
+    const error = errorUmbral(def, typeof valor === "number" ? valor : Number.NaN);
+    if (error) return error;
+  }
+  const horario = Object.entries(datos).filter(([dato]) => esDelHorario(dato));
+  if (horario.every(([, valor]) => valor === null)) return null;
+  return errorConfigTurnos({ ...SIEMPRE_ABIERTO, ...Object.fromEntries(horario) });
+}
+
+/** Cada dato en la tarjeta de choque. */
+export const NOMBRES_DEL_SERVICIO: NombresDeDatos = {
+  camas: { nombre: "Camas censables", cambio: "Las camas censables ya cambiaron" },
+  dias: { nombre: "Días", cambio: "Los días de atención ya cambiaron" },
+  abre: { nombre: "Abre", cambio: "La hora de apertura ya cambió" },
+  cierra: { nombre: "Cierra", cambio: "La hora de cierre ya cambió" },
+  cupo: { nombre: "Turnos por día", cambio: "Los turnos por día ya cambiaron" },
+  ...Object.fromEntries(
+    UMBRALES_EDITABLES.map((u) => [
+      u.clave,
+      { nombre: u.titulo, cambio: `«${u.titulo}» ya cambió` },
+    ]),
+  ),
+};
+
+export function escribirUmbral(n: number, def: { paso: number; unidad: string }): string {
+  return `${def.paso < 1 ? n.toFixed(1) : n} ${def.unidad}`;
+}
+
+/** Un dato como se lee en la pantalla, con el valor que contesta la base. */
+export function escribirDatoDelServicio(dato: string, valor: unknown): string {
+  if (dato === "camas") return typeof valor === "number" ? String(valor) : "Sin configurar";
+  if (esDelHorario(dato)) {
+    if (Array.isArray(valor)) return describirDias(valor as number[]);
+    return valor === null || valor === undefined ? "Turnos apagados" : String(valor);
+  }
+  const def = UMBRALES_EDITABLES.find((u) => u.clave === dato);
+  return def && typeof valor === "number" ? escribirUmbral(valor, def) : "";
 }

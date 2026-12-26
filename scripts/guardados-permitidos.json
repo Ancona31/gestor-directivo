@@ -259,13 +259,11 @@
       "fn_quitar_foto",
       "fn_quitar_logo",
       "fn_registrar_logo",
-      "fn_restablecer_pin",
-      "fn_turno_jefe"
+      "fn_restablecer_pin"
     ]
   },
   "directas": {
     "src/lib/datos/jefatura/acceso.ts": 2,
-    "src/lib/datos/jefatura/configuracion.ts": 1,
     "src/lib/datos/jefatura/plantilla.ts": 2,
     "src/lib/servidor/acceso-personal.ts": 2
   }

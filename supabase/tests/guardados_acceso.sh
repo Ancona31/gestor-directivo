@@ -150,8 +150,6 @@ caso dias-medico-a-medias "Beto cambia dos días y Ana ya puso uno: a Beto se le
   "$([[ "$X" != RECHAZO* && "$(dias "${D[2]}")" == 2,3,4 ]] && echo t || echo f)"
 
 echo "Datos de personas"
-version() { beto "select version from public.$1 where $2"; }
-con_version() { echo "update public.$1 set $3 where $2 and version = $4 returning version"; }
 MATRICULA="7$(q -c "select lpad(floor(random() * 1e8)::bigint::text, 8, '0')")"
 primero ana "$(ordenar "$UNO, $DOS, $TRES")"
 # Lo que manda la pantalla: persona, dato, valor y lo que se veía (cada uno ya entre comillas, o null).
@@ -205,18 +203,26 @@ echo "Configuración general"
 DE_S="servicio_id = '$S'"
 conf() { quedo "select $1 from public.configuracion_servicio where $DE_S"; }
 espera() { echo "select app.fn_configurar_alerta_espera_cama($1)"; }
-V="$(version configuracion_servicio "$DE_S")"
+ajuste() { echo "select app.fn_configurar_servicio('$1', '$2', '$(uuid)')"; }  # lo que se toca, lo que se veía
 primero ana "$(espera 6)"
-beto "$(con_version configuracion_servicio "$DE_S" "camas_censables = 25" "$V")" >/dev/null
+beto "$(ajuste '{"camas": 25}' '{"camas": 20}')" >/dev/null
 caso camas-censables "Ana cambia la espera de cama y a Beto se le rechazan las camas censables" \
   "$(conf "camas_censables = 25 and app.umbral_espera_cama('$S') = 6")"
 
 HORARIO='{"dias":[1,2,3],"abre":"08:00","cierra":"12:30","cupo":20}'
-V="$(version configuracion_servicio "$DE_S")"
+APAGADO='{"dias": null, "abre": null, "cierra": null, "cupo": null}'
 primero ana "$(espera 5)"
-beto "$(con_version configuracion_servicio "$DE_S" "turnos_atencion = '$HORARIO'" "$V")" >/dev/null
+beto "$(ajuste "$HORARIO" "$APAGADO")" >/dev/null
 caso horario-jefatura "Ana cambia la espera de cama y a Beto se le rechaza el horario de la jefatura" \
   "$(conf "turnos_atencion = '$HORARIO'::jsonb and app.umbral_espera_cama('$S') = 5")"
+
+primero ana "$(ajuste '{"cierra": "14:00"}' '{"cierra": "12:30"}')"
+beto "$(ajuste '{"cupo": 30}' '{"cupo": 20}')" >/dev/null
+caso horario-dos-datos "Ana cambia la hora de cierre y a Beto se le rechaza el cupo" \
+  "$(conf "turnos_atencion = '$HORARIO'::jsonb || '{\"cierra\": \"14:00\", \"cupo\": 30}'")"
+primero ana "$(ajuste '{"camas": 26}' '{"camas": 25}')"
+beto "$(ajuste '{"camas": 27}' '{"camas": 25}')" >/dev/null
+caso camas-mismo-dato "los dos cambian las camas censables: queda la segunda" "$(conf "camas_censables = 26")"
 
 TIPO="$(q -c "select (enum_range(null::public.tipo_hospital))[1]")"
 primero ana "select app.fn_elegir_tipo_hospital(null)"
@@ -401,6 +407,9 @@ caso repetir-alta-medico "repetir el alta del médico contesta que la matrícula
 ALTA="select app.fn_alta_moderador('Moderador Repetido', '$(uuid)')"
 caso repetir-alta-moderador "repetir el alta crea dos veces al moderador" \
   "$([[ "$(repetido moderadora "$ALTA")$(una_persona 'Moderador Repetido')" == tt ]] && echo t || echo f)"
+TURNO="select numero from app.fn_turno_jefe('Paciente Repetido', 'duda', p_clave => '$(uuid)')"
+caso repetir-turno "repetir el turno fuera de cupo por mala señal da dos turnos" \
+  "$([[ "$(repetido ana "$TURNO")$(quedo "select count(*) = 1 from public.turnos where $DE_S and nombre = 'Paciente Repetido'")" == tt ]] && echo t || echo f)"
 suplente() { # médico, desde, hasta, clave
   echo "select app.fn_nombrar_suplente($1, current_date + $2, current_date + $3, '{\"suplencias\": []}', '$4')"
 }
