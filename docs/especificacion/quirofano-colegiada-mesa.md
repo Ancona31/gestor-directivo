@@ -263,7 +263,9 @@ Aprobada por Ángel sobre la maqueta «Programación oficial» (22-dic). Pantall
   - **Al apagarse o terminar, deja de verse:** a la medianoche de la unidad la página se vacía sola, aunque
     no haya red. A la vista, pregunta cada 20 segundos si sigue vigente (`programacion_del_dia_huella`, sin
     datos) y, si se apagó o se cambió, se vacía. Al salir de ella se vacía y al volver comprueba antes de
-    enseñar nada. Sin red y a la vista, conserva lo que ya enseñaba hasta su hora de terminar.
+    enseñar nada. Si en 2 minutos no logra preguntar (sin red), se vacía con «Sin conexión» y
+    «Reintentar»; al volver la red y seguir vigente, regresa sola, en el mismo lugar. Los datos no vienen en
+    el código de la página: se piden aparte y al vaciarse no queda ninguno en ella.
   - **Protección:** la base guarda solo la huella del token (tabla `privado.oficial_enlaces`). El vigente
     abre siempre; el freno por origen es para quien prueba enlaces que nunca existieron, y los apagados o
     caducados no cuentan. Cada lectura con datos queda registrada. Al robot que arma la vista previa de un

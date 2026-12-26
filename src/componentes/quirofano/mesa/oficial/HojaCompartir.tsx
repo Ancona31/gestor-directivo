@@ -202,7 +202,8 @@ export function HojaCompartir({ pedido, hoy }: { pedido: PedidoCompartir; hoy: s
                   <span>
                     Apagar el enlace
                     <small>
-                      Ya no abre; a quien lo esté viendo se le quita en 30 segundos o menos
+                      Ya no abre. A quien lo esté viendo se le quita en 30 segundos; sin red, en 2
+                      minutos
                     </small>
                   </span>
                   <Icono nombre="candado" tamano={18} />

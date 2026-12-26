@@ -198,10 +198,17 @@ export function cambiosPublicos(d: DiaPublico): { titulo: string; detalle: strin
 }
 
 /**
- * El robot que arma la vista previa de un mensaje (WhatsApp, Facebook, Telegram, iMessage…) o un
- * buscador: recibe solo el título. «CUBOT» es una marca de teléfonos, no un robot.
+ * El robot que arma la vista previa de un mensaje (WhatsApp, Facebook, Telegram, iMessage…), un asistente
+ * o un buscador: recibe solo el título. No lo son «CUBOT», una marca de teléfonos, ni el navegador que
+ * llevan dentro KakaoTalk o la app de Google.
  */
-const ROBOT =
-  /^whatsapp\/|facebookexternalhit|facebookcatalog|meta-external|(?<!cu)bot\b|bot[/;)]|crawler|spider|slurp|preview|embedly|^viber|^line-|skypeuri/i;
+const ROBOT = new RegExp(
+  [
+    "^whatsapp/|^viber|^line-|facebookexternalhit|facebookcatalog|meta-external|skypeuri|kakaotalk-scrap",
+    "(?<!cu)bot(?![a-z])|crawler|spider|slurp|preview|scrap|embedly|iframely|chatgpt-user|claude-user|perplexity-user",
+    "\\bgoogle-|-google\\b|googleother|googleproducer|google favicon|google page speed|chrome-lighthouse",
+  ].join("|"),
+  "i",
+);
 export const esRobotDeVistaPrevia = (agente: string | null): boolean =>
   !agente || ROBOT.test(agente);

@@ -1,125 +1,196 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Boton, Icono } from "@/componentes/ui";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Boton, Esqueleto, Icono, type NombreIcono } from "@/componentes/ui";
 import type { ProgramacionDelDia } from "@/lib/dominio/quirofano/mesa/enlace-dia";
 import { DiaPublicado } from "./DiaPublicado";
 
 /** Con la pantalla a la vista: apagado el enlace, en menos de 30 segundos deja de verse. */
 const COMPROBAR_MS = 20_000;
+/** Sin poder comprobar (no hay red): a los 2 minutos se tapa. */
+const SIN_COMPROBAR_MS = 120_000;
 /** Lo que no cambia la huella («Hay cambios que aún no se liberan») se relee con menos frecuencia. */
 const RELEER_MS = 120_000;
-/** Una comprobación sin respuesta no se queda esperando. */
+/** «Demasiadas consultas»: se vuelve a intentar cada minuto. */
+const ESPERA_MS = 60_000;
+/** Una petición sin respuesta no se queda esperando. */
 const PACIENCIA_MS = 8_000;
 
-/** La huella de ahora; null: ya no abre; undefined: no se pudo saber. */
-async function preguntar(token: string): Promise<string | null | undefined> {
+type Publicada = Extract<ProgramacionDelDia, { estado: "publicada" }>;
+
+/** undefined: no se pudo saber. */
+async function pedir<T>(token: string, que: "huella" | "programacion"): Promise<T | undefined> {
   try {
     const r = await fetch("/api/quirofano/dia", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ token }),
+      body: JSON.stringify({ token, que }),
       cache: "no-store",
       signal: AbortSignal.timeout(PACIENCIA_MS),
     });
-    return r.ok ? ((await r.json()) as { huella: string | null }).huella : undefined;
+    return r.ok ? ((await r.json()) as Record<string, T>)[que] : undefined;
   } catch {
     return undefined;
   }
 }
 
 /**
- * La programación solo mientras su enlace abre:
- *  - a la medianoche de la unidad se vacía sola, aunque no haya red, y vuelve a leer;
- *  - a la vista, pregunta cada 20 segundos: si se apagó, se vacía; si salió otra versión, la lee;
- *  - al salir de la página se vacía, y al volver comprueba antes de enseñar nada.
+ * La programación solo mientras su enlace abre. Los datos no vienen en la página: se piden aparte y viven
+ * en memoria, así que al taparla salen también de su código.
+ *  - a la medianoche de la unidad se tapa sola, aunque no haya red, y vuelve a leer;
+ *  - a la vista, pregunta cada 20 segundos: si se apagó, se tapa; si salió otra versión, la lee. Si en 2
+ *    minutos no logra preguntar, se tapa; al volver la red y seguir vigente, regresa sola;
+ *  - al salir de la página se tapa, y al volver comprueba antes de enseñar nada, en el mismo lugar.
  */
-export function Vigente({
-  token,
-  datos,
-}: {
-  token: string;
-  datos: Extract<ProgramacionDelDia, { estado: "publicada" }>;
-}) {
-  const router = useRouter();
-  /** Lo que ya no se enseña: `datos` tapados hasta que lleguen otros o se compruebe que siguen. */
-  const [tapados, setTapados] = useState<typeof datos | null>(null);
+export function Vigente({ token }: { token: string }) {
+  const [leida, setLeida] = useState<ProgramacionDelDia | null>(null);
+  const [tapada, setTapada] = useState(false);
   const [sinRed, setSinRed] = useState(false);
+  const [servicio, setServicio] = useState<string | null>(null);
   const turno = useRef(0);
-  const leidos = useRef({ datos, en: 0, vencen: Infinity });
+  const actual = useRef({ leida: null as ProgramacionDelDia | null, en: 0, vence: Infinity });
+  const lugar = useRef<number | null>(null);
+  const limite = useRef<number | undefined>(undefined);
 
-  useEffect(() => {
+  const tapar = useCallback(() => {
+    lugar.current ??= window.scrollY;
+    setTapada(true);
+  }, []);
+  /** Hubo respuesta: cuentan otra vez los 2 minutos. */
+  const contesto = useCallback(() => {
+    setSinRed(false);
+    window.clearTimeout(limite.current);
+    limite.current = window.setTimeout(() => {
+      setSinRed(true);
+      tapar();
+    }, SIN_COMPROBAR_MS);
+  }, [tapar]);
+
+  const leer = useCallback(async () => {
+    const mio = ++turno.current;
+    const r = await pedir<ProgramacionDelDia>(token, "programacion");
+    if (mio !== turno.current) return;
+    if (!r) return setSinRed(true);
     const ahora = Date.now();
-    leidos.current = { datos, en: ahora, vencen: ahora + datos.faltanMs };
-  }, [datos]);
+    const vence = r.estado === "publicada" ? ahora + r.faltanMs : Infinity;
+    actual.current = { leida: r, en: ahora, vence };
+    contesto();
+    setLeida(r);
+    setTapada(false);
+  }, [token, contesto]);
 
   const comprobar = useCallback(async () => {
+    const a = actual.current;
+    if (a.leida?.estado === "no_disponible") return;
+    if (a.leida?.estado === "espera" && Date.now() - a.en < ESPERA_MS) return;
+    if (a.leida?.estado !== "publicada") return leer();
     const mio = ++turno.current;
-    const l = leidos.current;
-    const huella = await preguntar(token);
-    if (mio !== turno.current || document.visibilityState !== "visible") return;
+    const huella = await pedir<string | null>(token, "huella");
+    if (mio !== turno.current) return;
     if (huella === undefined) return setSinRed(true);
-    setSinRed(false);
+    contesto();
     const ahora = Date.now();
-    const igual = huella === l.datos.huella && ahora < l.vencen;
-    if (igual) setTapados((t) => (t === l.datos ? null : t));
-    // Apagado o terminado: fuera de la vista ya, sin esperar la lectura.
-    else if (huella === null || ahora >= l.vencen) setTapados(l.datos);
-    if (!igual || ahora - l.en >= RELEER_MS) {
-      l.en = ahora;
-      router.refresh();
-    }
-  }, [router, token]);
+    if (huella === a.leida.huella && ahora < a.vence) {
+      setTapada(false);
+      if (ahora - a.en < RELEER_MS) return;
+    } else if (huella === null || ahora >= a.vence) tapar(); // Sin esperar la lectura.
+    return leer();
+  }, [token, leer, contesto, tapar]);
 
   useEffect(() => {
-    const t = window.setInterval(() => {
-      if (document.visibilityState === "visible") void comprobar();
-    }, COMPROBAR_MS);
-    const alCambiar = () => {
-      if (document.visibilityState === "visible") return void comprobar();
-      turno.current++;
-      setTapados(leidos.current.datos);
-    };
+    const inicio = window.setTimeout(() => void leer());
+    const aLaVista = () => document.visibilityState === "visible";
+    const cada = window.setInterval(() => aLaVista() && void comprobar(), COMPROBAR_MS);
     const alSalir = () => {
       turno.current++;
-      setTapados(leidos.current.datos);
+      tapar();
     };
+    const alCambiar = () => (aLaVista() ? void comprobar() : alSalir());
     // Con «atrás», el navegador puede devolver la página tal como quedó.
     const alMostrar = (e: PageTransitionEvent) => e.persisted && void comprobar();
+    const alVolverLaRed = () => aLaVista() && void comprobar();
     document.addEventListener("visibilitychange", alCambiar);
     window.addEventListener("pagehide", alSalir);
     window.addEventListener("pageshow", alMostrar);
+    window.addEventListener("online", alVolverLaRed);
     return () => {
-      window.clearInterval(t);
+      window.clearTimeout(inicio);
+      window.clearInterval(cada);
+      window.clearTimeout(limite.current);
       document.removeEventListener("visibilitychange", alCambiar);
       window.removeEventListener("pagehide", alSalir);
       window.removeEventListener("pageshow", alMostrar);
+      window.removeEventListener("online", alVolverLaRed);
     };
-  }, [comprobar]);
+  }, [leer, comprobar, tapar]);
 
+  const publicada: Publicada | null = leida?.estado === "publicada" ? leida : null;
   // La medianoche: no depende de la red ni de la hora que tenga el celular.
   useEffect(() => {
+    if (!publicada) return;
     const t = window.setTimeout(() => {
-      setTapados(datos);
-      void comprobar();
-    }, datos.faltanMs);
+      tapar();
+      void leer();
+    }, publicada.faltanMs);
     return () => window.clearTimeout(t);
-  }, [datos, comprobar]);
+  }, [publicada, leer, tapar]);
 
-  if (tapados !== datos) return <DiaPublicado datos={datos} />;
+  const seVe = publicada !== null && !tapada;
+  useLayoutEffect(() => {
+    if (!seVe || lugar.current === null) return;
+    window.scrollTo({ top: lugar.current, behavior: "instant" });
+    lugar.current = null;
+  }, [seVe]);
+
+  if (publicada && seVe)
+    return <DiaPublicado datos={publicada} elegido={servicio} alElegir={setServicio} />;
+  if (leida?.estado === "no_disponible")
+    return (
+      <Aviso estado="no_disponible" icono="candado" titulo="Este enlace ya no está activo">
+        <p>
+          La programación de ese día terminó o el enlace se apagó. Pide el nuevo a quien te lo
+          compartió.
+        </p>
+      </Aviso>
+    );
+  if (leida?.estado === "espera")
+    return (
+      <Aviso estado="espera" icono="reloj" titulo="Demasiadas consultas">
+        <p>Espera un minuto. Esta pantalla se vuelve a abrir sola.</p>
+      </Aviso>
+    );
+  if (sinRed)
+    return (
+      <Aviso estado="sin_red" icono="candado" titulo="Sin conexión">
+        <p>No se pudo comprobar que el enlace siga activo.</p>
+        <Boton variante="gris" onClick={() => void comprobar()}>
+          Reintentar
+        </Boton>
+      </Aviso>
+    );
+  return leida ? (
+    <Aviso estado="comprobando" icono="candado" titulo="Comprobando el enlace" />
+  ) : (
+    <Esqueleto forma="bloque" className="mt-8 h-64 w-full" />
+  );
+}
+
+function Aviso({
+  estado,
+  icono,
+  titulo,
+  children,
+}: {
+  estado: string;
+  icono: NombreIcono;
+  titulo: string;
+  children?: React.ReactNode;
+}) {
   return (
-    <div className="dp-vacio" data-comprobando="" role="status">
-      <Icono nombre="candado" tamano={44} />
-      <h1>{sinRed ? "Sin conexión" : "Comprobando el enlace"}</h1>
-      {sinRed ? (
-        <>
-          <p>No se pudo comprobar que el enlace siga activo.</p>
-          <Boton variante="gris" onClick={() => void comprobar()}>
-            Reintentar
-          </Boton>
-        </>
-      ) : null}
+    <div className="dp-vacio" data-estado-publico={estado} role="status">
+      <Icono nombre={icono} tamano={44} />
+      <h1>{titulo}</h1>
+      {children}
     </div>
   );
 }

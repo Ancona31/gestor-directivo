@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import { Icono } from "@/componentes/ui";
 import { mayuscula } from "@/lib/dominio/quirofano/dia";
 import {
@@ -23,8 +22,16 @@ const MARCA = {
 } as const;
 
 /** La programación como sale en la maqueta: por sala y turno; en el celular, una cirugía por renglón. */
-export function DiaPublicado({ datos }: { datos: Publicada }) {
-  const [elegido, setElegido] = useState<string | null>(null);
+export function DiaPublicado({
+  datos,
+  elegido,
+  alElegir,
+}: {
+  datos: Publicada;
+  /** El servicio elegido vive afuera: sigue ahí al volver a la página. */
+  elegido: string | null;
+  alElegir: (servicio: string | null) => void;
+}) {
   const { dias } = datos;
   const servicios = serviciosPublicos(dias);
   // El que se eligió puede ya no venir en la versión nueva.
@@ -54,7 +61,7 @@ export function DiaPublicado({ datos }: { datos: Publicada }) {
                 key={s ?? "todas"}
                 type="button"
                 aria-pressed={s === servicio}
-                onClick={() => setElegido(s)}
+                onClick={() => alElegir(s)}
               >
                 {s ?? "Todas"}
               </button>

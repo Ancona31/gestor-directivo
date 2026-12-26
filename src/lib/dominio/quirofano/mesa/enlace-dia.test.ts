@@ -134,6 +134,16 @@ describe("programación pública del día", () => {
       "Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)",
       "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
       "Mozilla/5.0 (Windows NT 6.1) SkypeUriPreview Preview/0.5",
+      "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0; +https://openai.com/bot",
+      "Iframely/1.3.1 (+https://iframely.com/docs/about)",
+      "facebookexternalhit/1.1; kakaotalk-scrap/1.0; +https://devtalk.kakao.com/t/scrap/33984",
+      "Mozilla/5.0 (compatible; Google-InspectionTool/1.0;)",
+      "GoogleOther",
+      "Mediapartners-Google",
+      "APIs-Google (+https://developers.google.com/webmasters/APIs-Google.html)",
+      "AdsBot-Google (+http://www.google.com/adsbot.html)",
+      "FeedFetcher-Google; (+http://www.google.com/feedfetcher.html)",
+      "Mozilla/5.0 (Linux; Android 7.0;) AppleWebKit/537.36 (compatible; Google-Read-Aloud; +https://support.google.com)",
       "",
       null,
     ])
@@ -141,6 +151,11 @@ describe("programación pública del día", () => {
     for (const persona of [
       "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1",
       "Mozilla/5.0 (Linux; Android 13; CUBOT P80) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36",
+      "Mozilla/5.0 (Linux; Android 12; CUBOT) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36",
+      "Mozilla/5.0 (Linux; Android 11; CUBOT_NOTE_20; wv) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36",
+      "Mozilla/5.0 (Linux; Android 10; Build/CUBOT/X50) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36",
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 KAKAOTALK 10.4.5",
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 GSA/300.0 Mobile/15E148 Safari/604.1",
       "Mozilla/5.0 (Linux; Android 14; SM-A546E) AppleWebKit/537.36 Chrome/130.0.0.0 Mobile Safari/537.36 [FB_IAB/FB4A;FBAV/480.0.0.0;]",
       "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36",
     ])

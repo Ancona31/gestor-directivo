@@ -13,7 +13,11 @@ import {
   leerProgramacionPublica as leerConToken,
   type ResultadoEnlace,
 } from "@/lib/servidor/privilegiado/enlace-colegiada";
-import { enlaceDelDia, leerProgramacionDelDia } from "@/lib/servidor/privilegiado/enlace-del-dia";
+import {
+  enlaceDelDia,
+  huellaDelDia,
+  leerProgramacionDelDia,
+} from "@/lib/servidor/privilegiado/enlace-del-dia";
 
 /**
  * Puerta de las pantallas a los enlaces públicos: el de la colegiada (E4C) y el del día (1319). Lo privilegiado vive en
@@ -44,6 +48,11 @@ export async function programacionDelDiaDelEnlace(
   ip: string | null,
 ): Promise<ProgramacionDelDia> {
   return leerProgramacionDelDia(token, ip);
+}
+
+/** ¿Sigue abriendo `/dia/<token>`, y con qué huella? Null: ya no. */
+export async function huellaDelDiaDelEnlace(token: string): Promise<string | null> {
+  return huellaDelDia(token);
 }
 
 /** El enlace del día para su moderador: lo comparte, lo enciende, lo cambia o lo apaga. */

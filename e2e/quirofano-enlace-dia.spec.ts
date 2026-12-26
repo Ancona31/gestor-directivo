@@ -144,6 +144,8 @@ test("celular: se libera, se comparte y quien lo abre ve solo lo de la maqueta",
   expect(r!.headers()["cache-control"]).toContain("no-store");
   expect(r!.headers()["x-robots-tag"]).toContain("noindex");
   expect(r!.headers()["referrer-policy"]).toBe("no-referrer");
+  // Los datos no vienen en el código de la página: se piden aparte.
+  expect(await r!.text()).not.toContain("Rosa");
   const publico = otro.page.locator("[data-programacion-del-dia]");
   await expect(publico).toContainText("Rosa May");
   await expect(publico).toContainText("Versión 1 · liberada");
@@ -204,6 +206,10 @@ test("celular: se libera, se comparte y quien lo abre ve solo lo de la maqueta",
   await ancha.cerrar();
 
   // Al salir de la página se vacía, y al volver comprueba antes de enseñar nada.
+  await otro.page.setViewportSize({ width: 390, height: 300 });
+  await otro.page.evaluate(() => window.scrollTo(0, 120));
+  const lugar = () => otro.page.evaluate(() => window.scrollY);
+  expect(await lugar()).toBe(120);
   await otro.page.evaluate(() => {
     const w = window as unknown as { oculta: boolean };
     w.oculta = true;
@@ -214,7 +220,7 @@ test("celular: se libera, se comparte y quien lo abre ve solo lo de la maqueta",
     document.dispatchEvent(new Event("visibilitychange"));
   });
   await expect(publico).toHaveCount(0);
-  await expect(otro.page.locator("main")).not.toContainText("Rosa May");
+  expect(await otro.page.content(), "ni en el código").not.toMatch(/Rosa|Hombro/);
   let soltar = () => {};
   const retenida = new Promise<void>((r) => (soltar = r));
   await otro.page.route("**/api/quirofano/dia", async (r) => {
@@ -229,6 +235,8 @@ test("celular: se libera, se comparte y quien lo abre ve solo lo de la maqueta",
   await expect(otro.page.locator("main")).not.toContainText("Rosa May");
   soltar();
   await expect(publico).toContainText("Rosa May");
+  expect(await lugar(), "donde estaba").toBe(120);
+  await otro.page.setViewportSize({ width: 390, height: 844 });
   await otro.page.unrouteAll({ behavior: "ignoreErrors" });
 
   // Con la página abierta y a la vista, apagarlo la vacía en 30 segundos o menos, sin recargar.
@@ -237,6 +245,7 @@ test("celular: se libera, se comparte y quien lo abre ve solo lo de la maqueta",
   await expect(page.locator("[data-enlace-dia-apagado]")).toBeVisible();
   await expect(otro.page.locator("main")).not.toContainText("Rosa May", { timeout: 30_000 });
   await expect(inactivo(otro.page)).toBeVisible();
+  expect(await otro.page.content(), "ni en el código").not.toMatch(/Rosa|Hombro/);
   await revisar(page, "390-6-apagado");
   await revisar(otro.page, "390-7-inactivo");
   const apagado = await otro.page.locator("main").innerText();
@@ -258,6 +267,25 @@ test("celular: se libera, se comparte y quien lo abre ve solo lo de la maqueta",
   }
   await otro.page.goto(ruta3);
   await expect(publico).toContainText("Rosa May");
+
+  // Sin red y a la vista: a los 2 minutos de no poder comprobar se tapa; al volver la red, regresa sola.
+  const sinRed = await anonimo(browser);
+  await sinRed.page.clock.install();
+  await sinRed.page.goto(ruta3);
+  const enSinRed = sinRed.page.locator("[data-programacion-del-dia]");
+  await expect(enSinRed).toContainText("Rosa May");
+  await sinRed.page.route("**/api/quirofano/dia", (x) => x.abort());
+  await sinRed.page.clock.runFor(100_000);
+  await expect(enSinRed).toContainText("Rosa May");
+  await sinRed.page.clock.runFor(25_000);
+  await expect(sinRed.page.getByRole("heading", { name: "Sin conexión" })).toBeVisible();
+  await expect(sinRed.page.getByRole("button", { name: "Reintentar" })).toBeVisible();
+  expect(await sinRed.page.content()).not.toMatch(/Rosa|Hombro/);
+  await revisar(sinRed.page, "390-8-sin-red");
+  await sinRed.page.unrouteAll({ behavior: "ignoreErrors" });
+  await sinRed.page.clock.runFor(21_000);
+  await expect(enSinRed).toContainText("Rosa May");
+  await sinRed.cerrar();
 
   // 23:59 de ese día, todavía; a la medianoche de la unidad, ya no.
   ponerHora(e.unidadId, e.dia(1), "23:59");

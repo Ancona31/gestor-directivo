@@ -1,11 +1,8 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { Suspense } from "react";
-import { Esqueleto, Icono } from "@/componentes/ui";
+import { Esqueleto } from "@/componentes/ui";
 import { esRobotDeVistaPrevia } from "@/lib/dominio/quirofano/mesa/enlace-dia";
-import { ipDelCliente } from "@/lib/servidor/origen";
-import { programacionDelDiaDelEnlace } from "@/lib/servidor/quirofano/programacion-publica";
-import { VolverAAbrir } from "./AlDia";
 import { Vigente } from "./Vigente";
 import "./dia.css";
 
@@ -23,6 +20,9 @@ export const metadata: Metadata = {
  * lectura, hecha para el celular. Enseña la última versión liberada. Apagado, caducado o inventado se
  * ven igual y no enseñan nada. Sin caché, sin Referer y fuera de buscadores (lo pone el proxy).
  *
+ * Aquí no viene ningún dato: la pantalla los pide aparte (api/quirofano/dia) y los quita cuando el enlace
+ * deja de abrir. Al robot de la vista previa se le entrega solo el título.
+ *
  * FRONTERA: la app no manda esto a nadie ni a ningún sistema del IMSS.
  */
 export default function Pagina({ params }: PageProps<"/dia/[token]">) {
@@ -37,22 +37,7 @@ export default function Pagina({ params }: PageProps<"/dia/[token]">) {
 
 async function Contenido({ params }: { params: Promise<{ token: string }> }) {
   const [{ token }, cabeceras] = await Promise.all([params, headers()]);
-  // El robot de la vista previa se queda con el título: ni siquiera se consulta la base.
   if (esRobotDeVistaPrevia(cabeceras.get("user-agent")))
     return <h1 data-vista-previa="">Programación quirúrgica</h1>;
-  const datos = await programacionDelDiaDelEnlace(token, ipDelCliente(cabeceras));
-  if (datos.estado === "publicada") return <Vigente token={token} datos={datos} />;
-  const espera = datos.estado === "espera";
-  return (
-    <div className="dp-vacio" data-estado-publico={datos.estado}>
-      <Icono nombre={espera ? "reloj" : "candado"} tamano={44} />
-      <h1>{espera ? "Demasiadas consultas" : "Este enlace ya no está activo"}</h1>
-      <p>
-        {espera
-          ? "Espera un minuto. Esta pantalla se vuelve a abrir sola."
-          : "La programación de ese día terminó o el enlace se apagó. Pide el nuevo a quien te lo compartió."}
-      </p>
-      {espera ? <VolverAAbrir /> : null}
-    </div>
-  );
+  return <Vigente token={token} />;
 }
