@@ -10,9 +10,9 @@ Lo que solo estaba en la conversación. El estado de cada pedido está en `TABLE
 
 | PR | Migración | Falta |
 |---|---|---|
-| 257 Quirófano, fase 1 (1 de 5) | 1347 a 1349 | Quirófano corrige lo de la revisión (47), arregla el choque con el 244 y cambia números en un commit; Material comprueba. Pruebas |
+| 257 Quirófano, fase 1 (1 de 5) | 1347 a 1349 | Corregido (c7778cee4); Material comprueba (47). Pruebas |
 | 259 y 260 Base, fase 2 | Por dar | 259: revisado; Base lo parte en dos. Unir primero la base y, cuando esté en staging, la app: al revés nadie puede entrar. 260: Base lo corrige y saca una parte a un PR chico, que necesita número pronto; el resto va al final, con `develop` al día |
-| 266 Material, fase 1 (1 de 4) | 1341 a 1344 | Ya corregido (1f1d5d27); Quirófano comprueba. Archivos vistos. Si el 269 queda en verde antes, cambiar números y unirlo primero |
+| 266 Material, fase 1 (1 de 4) | 1341 a 1344 | Pasa la revisión de Quirófano (1f1d5d27): unir en verde. Archivos vistos. Si el 269 queda en verde antes, cambiar números y unirlo primero |
 
    Si un PR falla solo en `encabezado-telefono.spec.ts:44`, no es suyo: le falta traer `develop` con el 270. El 260 va después del 269 y de completar. Al unirlo, cada PR trae `develop` y repite sus pruebas en el orden de la fila, no todos a la vez.
 
