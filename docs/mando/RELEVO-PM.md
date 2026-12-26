@@ -15,7 +15,7 @@ Lo que solo estaba en la conversación. El estado de cada pedido y los números 
 
 | PR | Migración | Falta |
 |---|---|---|
-| 299 Acceso, zoom en las fotos (91) | — | Limpio en 4821ffd2; archivos vistos; revisa Rendimiento, después del 267. Al entrar, Acceso quita en un PR chico un permiso del verificador que ya no se usa; lo revisa Base |
+| 299 Acceso, zoom en las fotos (91) | — | **Unido** (4821ffd2); lo pasó Rendimiento. Quedan anotados dos detalles medios de teléfono. Avisar a Ángel junto con el lector (303) |
 | 300 Quirófano, enlace público fijo (87) | 1394 | **Unido** (178e414f) y publicado en pruebas; se le avisó a Ángel para que lo abra en su iPhone. En teléfono dice «Cama 221». Después, los enlaces de un día ya repartidos abren hasta que termine su día. Falta probarlo en iPhone. Toca `globals.css` y `proxy.ts` |
 | Material, PR chico para encender (21) y luego egreso (74) | Provisional | Por abrir; los revisa Quirófano. El Excel (301) ya se unió: avisar a Ángel cuando la 1388 llegue al ambiente de pruebas. Con la protección apagada, el Excel aún pisa un precio cambiado después de cotejar; se quita al encender Material |
 | 302 Piso, hoja de fotos (84) | Provisional | Rápidas en verde (435de784), capturas aprobadas y archivos vistos; no pasa la revisión de Material (104): seis fallas, casi todas en «Deshacer»; Piso corrige y Material comprueba solo eso |
