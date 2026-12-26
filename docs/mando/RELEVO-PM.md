@@ -30,6 +30,8 @@ Lo que solo estaba en la conversación. El estado de cada pedido está en `TABLE
 - Con «No aplica», la foto se esconde del renglón y se queda en el expediente.
 - Un prioritario del jefe «Con foto» detiene el alta hasta tener la foto, «No aplica» o que se quite la prioridad. Defunción, alta voluntaria y traslado no esperan.
 
+- Con la protección encendida, si otra persona ya puso el código de operación o de diagnóstico, se ve el aviso y se puede poner el propio encima; en la mesa, solo el servicio de la cirugía. El historial guarda los dos. Si lo cambia, avisar a Quirófano antes de encender.
+
 ## Pendiente de contarle
 
 - Si un hospital empieza el matutino antes de las 07:00, esas cirugías cuentan en la guardia anterior. Es la regla escrita.
