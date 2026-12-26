@@ -5,6 +5,7 @@ La más nueva arriba. Solo escribe el PM. Si una cambia, no se borra: se marca �
 | Fecha | Decisión | A qué afecta |
 |---|---|---|
 | 26-dic-2026 | «como la fecha de los labs y la vpo y vpa es obligatoria quiero que al llenarla se palomee dicho estudio»: en el protocolo, al solicitar cirugía | Quirófano |
+| 26-dic-2026 | Excel de los contratos: «si la solucion es muy compleja es funcionalidad queda fuera de momento, se trabajara con las claves con las que cuenta el catalogo nacional de osteosintesis y endoprotesis». Material dice qué tan compleja es | Material |
 | 26-dic-2026 | «Aprobar hoja de fotos»: las capturas de cómo queda al recabar una imagen (https://claude.ai/artifact/5TssNm8rMnHa1Afk2n1V5X) | Piso |
 | 26-dic-2026 | «Dejar Piso igual»: el complemento ya puesto es solo de Quirófano; el diagnóstico de Piso y su pregunta del lado no cambian | Piso y Quirófano |
 | 26-dic-2026 | «Aprobar la lista»: los diagnósticos donde avisa si falta el lado, sin detener y con «Ambos»: los 17 grupos del tablero (96), más retiro de placa, hematoma dentro del cráneo y fractura por osteoporosis. No avisan disco lumbar y ciática, tiroides, senos paranasales, estrabismo, mama grande, apendicitis, diverticulosis, vesícula ni los que ya dicen «bilateral» | Quirófano |
