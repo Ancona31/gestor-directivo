@@ -58,6 +58,10 @@ Cada módulo tiene una sola sesión hasta terminar la aplicación: al llenarse g
 | 2026-12-26-20 · Fase 1 en Acceso. Provisionales 1420 a 1439 | Acceso | 26-dic-2026 | En curso, en dos PR. El primero es el 251, con lo de la colegiada que espera Quirófano: lo revisa Base (2026-12-26-33). El segundo, el cierre, en construcción | Base y Acceso |
 | 2026-12-26-21 · Fase 1 en Material. Provisionales 1440 a 1459 | Material | 26-dic-2026 | Mandado, mientras corre el PR 238 | Material |
 | 2026-12-26-22 · Fase 1 en Quirófano. Provisionales 1460 a 1479 | Quirófano | 26-dic-2026 | En curso; el primer PR (cirujano, sangre y notas) ya está abierto. Las 20 funciones que ninguna pantalla usa pierden el permiso, sin borrarse. Las personas de la colegiada esperan a Acceso | Quirófano |
+| Tres pruebas inestables y el hueco en vivo de Configuración (PR 247) | Quirófano | 26-dic-2026 | Construido y en verde (76497ee1); lo revisa Material (2026-12-26-34) | Material |
+| 2026-12-26-32 · Revisar el PR 252 de Base, que reparte `base-de-datos-horas` en varias máquinas | Rendimiento | 26-dic-2026 | Pasa, sin fallas. Se une al quedar en verde | Pruebas automáticas |
+| 2026-12-26-35 · Proponer cómo acortar la cola de pruebas, sin quitar ninguna y sin costo | Rendimiento | 26-dic-2026 | Mandado; después del 28 | Rendimiento |
+| 2026-12-26-36 · Revisar el PR 256 de Rendimiento, ajuste del control de sesiones | Acceso | 26-dic-2026 | Mandado | Acceso |
 | 2026-12-26-31 · «Dejar…» en la tarjeta de choque quita lo que no se guardó | Base | 26-dic-2026 | Mandado; antes que la fase 2 | Base |
 | 2026-12-26-17 · Plan de la fase 2 (candados entre hospitales y hora propia), sin construir | Base | 26-dic-2026 | Entregado, PR 250: 11 PR (Base 3, Piso 3, Acceso 2, Quirófano 2, Material 1). Se une con las dos respuestas de Ángel | Ángel |
 | 2026-12-26-27 · Los dos primeros PR de la fase 2, a la vez que la fase 1. Provisionales 1480 a 1499. Antes, partir `base-de-datos-horas` en tres máquinas | Base | 26-dic-2026 | Mandado | Base |
@@ -78,7 +82,6 @@ Salió de los relevos. El detalle está en `docs/estado/modulos/`.
 
 | Qué | Sesión |
 |---|---|
-| Dos pruebas que fallan a veces (`mesa-arrastre:496`, `mi-servicio-bloques:170`), y un cambio que no se ve en Configuración si ocurre justo al abrirla (`mesa-configuracion:203`). El arreglo de cada una está en su relevo | Quirófano, el relevo |
 | Llevar a `develop` las decisiones de Ángel del 12 al 17-dic que solo están en la rama `quirofano` | Quirófano |
 | La pantalla dice que el enlace de la programación se manda solo, y no se manda | Quirófano |
 | Retirar de la base las funciones viejas que programan por hora | Quirófano, con Base |
