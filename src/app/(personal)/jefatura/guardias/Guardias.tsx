@@ -30,7 +30,7 @@ import {
   TIPOS_AUSENCIA,
 } from "@/lib/dominio/plantilla";
 import { congelar, vistoTrasChoque, type Visto } from "@/lib/dominio/guardado";
-import type { RotacionVista } from "@/lib/datos/jefatura/operaciones";
+import type { ArranqueVisto } from "@/lib/datos/jefatura/operaciones";
 import {
   activarGuardia,
   crearGuardia,
@@ -51,7 +51,7 @@ const diaSemana = (fecha: string) => new Date(`${fecha}T12:00:00Z`).getUTCDay();
  * La rotación que se ve, empezando por la elegida. Si esa ya salió, se manda con las demás y la base
  * contesta que solo entran guardias activas.
  */
-function ordenConLa(id: string, vista: RotacionVista | null): string[] {
+function ordenConLa(id: string, vista: ArranqueVisto | null): string[] {
   const orden = vista?.orden ?? [];
   return orden.includes(id) ? ordenQueEmpiezaEn(orden, id) : [id, ...orden];
 }
@@ -90,7 +90,7 @@ export function Guardias({
   // El orden guardado empieza en el ancla (orden[0] cubre ese día).
   const ordenActual = datos.rotacion?.orden ?? [];
   const ancla = datos.rotacion ? (datos.rotacion.ancla ?? datos.rotacion.desde) : null;
-  const rotacion: RotacionVista | null = ancla ? { ancla, orden: ordenActual } : null;
+  const rotacion: ArranqueVisto | null = ancla ? { ancla, orden: ordenActual } : null;
   const hoyCubre = datos.calendario[0];
   const manana = datos.calendario[1];
   const nombre = (id: string | null | undefined) => (id ? (porId.get(id)?.nombre ?? "?") : "—");
@@ -103,7 +103,7 @@ export function Guardias({
       if (dato === "orden") return enFila(valor as string[]);
       if (dato === "guardias") return (valor as string[]).join(" → ");
       if (dato === "nombre") return `Guardia ${String(valor)}`;
-      const r = valor as RotacionVista | null;
+      const r = valor as ArranqueVisto | null;
       return r ? `Arranca el ${fechaCorta(r.ancla, anio)}: ${enFila(r.orden)}` : "";
     },
   });
@@ -178,9 +178,9 @@ export function Guardias({
    * calcular sobre la suya, para que «hoy cubre la B» siga siendo la B con una guardia más.
    */
   function fijar(
-    visto: Visto<{ rotacion: RotacionVista | null }>,
-    armar: (vista: RotacionVista | null) => RotacionVista,
-    mensaje: (nueva: RotacionVista) => string,
+    visto: Visto<{ rotacion: ArranqueVisto | null }>,
+    armar: (vista: ArranqueVisto | null) => ArranqueVisto,
+    mensaje: (nueva: ArranqueVisto) => string,
   ) {
     const nueva = armar(visto.rotacion);
     guardar(

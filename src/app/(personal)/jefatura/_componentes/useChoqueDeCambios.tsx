@@ -81,7 +81,7 @@ export function useChoqueDeCambios({
     return [
       async () => {
         const r = await p.accion(clave(p.envio));
-        if (!("choque" in r) || !p.alChocar) return r;
+        if (r.ok || !r.choque || !p.alChocar) return r;
         choco = true;
         abrir({ modo: "elegir", choque: r.choque, ...p.alChocar(r.choque) });
         return { ok: true, valor: null };
@@ -106,7 +106,7 @@ export function useChoqueDeCambios({
     const suya = crypto.randomUUID();
     return async () => {
       const r = await accion(suya);
-      if ("choque" in r) abrir({ modo: "deshacer", choque: r.choque, tuyo });
+      if (!r.ok && r.choque) abrir({ modo: "deshacer", choque: r.choque, tuyo });
       return r;
     };
   }

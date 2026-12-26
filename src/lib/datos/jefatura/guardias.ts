@@ -1,6 +1,15 @@
 import { codigoDeSqlstate } from "@/lib/datos/errores";
-import { malPorChoque, type ConLoVisto, type SalidaConChoque } from "./choque";
-import { bien, FECHA, mal, mensajeDeBase, type Salida, type SesionJefe } from "./comun";
+import type { ConLoVisto, SalidaConChoque } from "./choque";
+import type { GuardiaVista, Proteccion } from "@/lib/dominio/guardado-personas";
+import {
+  bien,
+  FECHA,
+  mal,
+  malPorChoque,
+  mensajeDeBase,
+  type Salida,
+  type SesionJefe,
+} from "./comun";
 
 /**
  * Casos de uso de las guardias de residentes y su rotación (0172–0174, 0186). Cada uno es una
@@ -9,7 +18,7 @@ import { bien, FECHA, mal, mensajeDeBase, type Salida, type SesionJefe } from ".
  */
 
 /** La rotación que se ve: el día del ancla lo cubre orden[0]. */
-export interface RotacionVista {
+export interface ArranqueVisto {
   ancla: string;
   orden: string[];
 }
@@ -107,7 +116,7 @@ export async function fijarRotacion(
   s: SesionJefe,
   desde: string,
   orden: string[],
-  { visto, clave }: ConLoVisto<{ rotacion: RotacionVista | null }>,
+  { visto, clave }: ConLoVisto<{ rotacion: ArranqueVisto | null }>,
 ): Promise<SalidaConChoque<{ id: string }>> {
   if (!FECHA.test(desde)) return mal("Elige la fecha de arranque.");
   if (orden.length === 0) return mal("La rotación lleva al menos una guardia.");
@@ -143,10 +152,15 @@ export async function asignarGuardia(
   s: SesionJefe,
   residenteId: string,
   guardiaId: string,
+  proteccion?: Proteccion<GuardiaVista>,
 ): Promise<Salida<{ id: string }>> {
-  const { data, error } = await s.cliente
-    .schema("app")
-    .rpc("fn_asignar_guardia", { p_residente: residenteId, p_guardia: guardiaId });
-  if (error || !data) return error ? malGuardia(error) : mal("No se pudo guardar.");
+  const { data, error } = await s.cliente.schema("app").rpc("fn_asignar_guardia", {
+    p_residente: residenteId,
+    p_guardia: guardiaId,
+    p_visto: proteccion?.visto,
+    p_clave: proteccion?.clave,
+  });
+  if (error || !data)
+    return error ? (malPorChoque(error) ?? malGuardia(error)) : mal("No se pudo guardar.");
   return bien({ id: data });
 }

@@ -310,9 +310,6 @@
       "fn_alta_proveedores_en_bloque",
       "fn_alta_residente",
       "fn_anular_codigo",
-      "fn_asignar_guardia",
-      "fn_autorizar_solicitudes",
-      "fn_autorizar_solicitudes_colegiada",
       "fn_baja_colegiada",
       "fn_baja_proveedor",
       "fn_bloquear_ahora",
@@ -353,8 +350,6 @@
       "fn_quitar_logo",
       "fn_quitar_mi_foto",
       "fn_quitar_moderador",
-      "fn_rechazar_solicitudes",
-      "fn_rechazar_solicitudes_colegiada",
       "fn_recordar_este_equipo",
       "fn_registrar_envio",
       "fn_registrar_logo",
@@ -367,9 +362,9 @@
     ]
   },
   "directas": {
-    "src/lib/datos/jefatura/acceso.ts": 5,
+    "src/lib/datos/jefatura/acceso.ts": 4,
     "src/lib/datos/jefatura/configuracion.ts": 1,
-    "src/lib/datos/jefatura/plantilla.ts": 9,
+    "src/lib/datos/jefatura/plantilla.ts": 7,
     "src/lib/servidor/acceso-personal.ts": 2
   }
 }

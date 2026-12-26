@@ -44,13 +44,10 @@ import { ImprimirHojaCodigos, type DatosHoja, type TiraCodigo } from "../../../_
 import {
   anularAusencia,
   anularSuplencia,
-  asignarGuardia,
   cambiarActivo,
-  cambiarRotacion,
   cerrarDispositivosDe,
   desbloquearPin,
   editarPersona,
-  guardarDias,
   nombrarSuplente,
   registrarAusencia,
   revocarDispositivo,
@@ -60,6 +57,7 @@ import {
 import { EnlaceNuevo } from "../../../jefatura/_componentes/EnlaceNuevo";
 import { Pregunta, type DefinicionPregunta } from "../../../jefatura/_componentes/Pregunta";
 import { useCambios } from "../../../jefatura/_componentes/useCambios";
+import { useGuardadosDePersona } from "../../../jefatura/_componentes/useGuardadosDePersona";
 import { fichaDeAcceso, type EquipoDePersona } from "../../../jefatura/accesos/acciones";
 import { FichaAcceso } from "../../../jefatura/accesos/FichaAcceso";
 import { TONO_INSIGNIA } from "../../../jefatura/accesos/tonos";
@@ -136,8 +134,14 @@ export function FichaPersona({
 }) {
   const anio = Number(hoy.slice(0, 4));
   const esBase = p.tipo === "medico_base";
-  const { guardar, ocupado, avisos, error } = useCambios();
+  const { guardar, ocupado, avisos, error, limpiar } = useCambios();
   const [edicion, setEdicion] = useState<EdicionAbierta | null>(null);
+  const protegidos = useGuardadosDePersona({
+    cambios: { guardar, limpiar },
+    guardias,
+    anio,
+    cerrarPregunta: () => setEdicion(null),
+  });
   const [confirmar, setConfirmar] = useState<"baja" | "equipos" | "revocar" | "foto" | null>(null);
   const [vistaAcceso, setVistaAcceso] = useState<"codigo" | "telefono" | null>(null);
   const [enlaceNuevo, setEnlaceNuevo] = useState<{
@@ -221,24 +225,16 @@ export function FichaPersona({
   }
 
   function editarDias(actividad: ActividadSemanal) {
+    const guardarDias = protegidos.dias(p, actividad);
     setEdicion({
       titulo: actividad === "quirofano" ? "Días de quirófano" : "Días de consulta",
       definicion: { tipo: "varias", valor: p.dias[actividad].map(String), opciones: OPCIONES_DIAS },
-      guardar: (valor) => {
-        const dias = (Array.isArray(valor) ? valor : []).map(Number);
-        guardar(
-          () => guardarDias(p.id, actividad, dias),
-          (r) => ({
-            mensaje: `Días de ${actividad === "quirofano" ? "quirófano" : "consulta"}: ${listaDias(dias)}.`,
-            deshacer: () => guardarDias(p.id, actividad, r.anteriores),
-          }),
-          (ok) => ok && setEdicion(null),
-        );
-      },
+      guardar: (valor) => guardarDias((Array.isArray(valor) ? valor : []).map(Number)),
     });
   }
 
   function editarGuardia() {
+    const guardarGuardia = protegidos.guardia(p);
     setEdicion({
       titulo: "Guardia",
       definicion: {
@@ -250,35 +246,14 @@ export function FichaPersona({
       },
       guardar: (valor) => {
         if (typeof valor !== "string" || valor === p.guardia?.id) return setEdicion(null);
-        const nueva = guardias.find((g) => g.id === valor);
-        const anterior = p.guardia;
-        guardar(
-          () => asignarGuardia(p.id, valor),
-          () => ({
-            mensaje: `${p.nombre} pasa a la guardia ${nueva?.nombre ?? ""} desde hoy.`,
-            deshacer: anterior?.activa ? () => asignarGuardia(p.id, anterior.id) : undefined,
-          }),
-          (ok) => ok && setEdicion(null),
-        );
+        guardarGuardia(valor);
       },
     });
   }
 
   /** Rotación: de planta o rotante; si es rotante, su fecha de fin (opcional). */
   function editarRotacion() {
-    const guardarRotacion = (rotante: boolean, fin: string | null) =>
-      guardar(
-        () => cambiarRotacion(p.id, rotante, fin),
-        (r) => ({
-          mensaje: !rotante
-            ? `${p.nombre} es de planta.`
-            : fin
-              ? `${p.nombre} rota hasta el ${fechaCorta(fin, anio)}: ese día termina su acceso.`
-              : `${p.nombre} es rotante, sin fecha de fin.`,
-          deshacer: () => cambiarRotacion(p.id, r.rotante, r.fin),
-        }),
-        (ok) => ok && setEdicion(null),
-      );
+    const guardarRotacion = protegidos.rotacion(p);
     setEdicion({
       titulo: "Rotación",
       definicion: {
@@ -856,6 +831,7 @@ export function FichaPersona({
         guardando={ocupado}
         error={error}
       />
+      {protegidos.tarjeta}
 
       {acceso ? (
         <FichaAcceso

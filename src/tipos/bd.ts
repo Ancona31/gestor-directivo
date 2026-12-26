@@ -131,6 +131,9 @@ export type Database = {
 "avisar_egreso":
 { Args: { "p_estancia": string }; Returns: undefined
                            },
+"avisar_solicitudes":
+{ Args: { "p_cambiadas": Json }; Returns: undefined
+                           },
 "avisos_de":
 { Args: { "cfg": Json,"labs": Json,"p_vpa": Json,"p_vpo": Json }; Returns: Json
                            },
@@ -1501,7 +1504,7 @@ export type Database = {
 { Args: { "p_pendientes": (string)[] }; Returns: number
                            },
 "fn_asignar_guardia":
-{ Args: { "p_desde"?: string,"p_guardia": string,"p_residente": string }; Returns: string
+{ Args: { "p_clave"?: string,"p_desde"?: string,"p_guardia": string,"p_residente": string,"p_visto"?: Json }; Returns: string
                            },
 "fn_asignar_pendiente":
 { Args: { "p_clave"?: string,"p_para"?: string,"p_pendiente": string }; Returns: Json
@@ -1515,10 +1518,10 @@ export type Database = {
         isSetofReturn: false
       } },
 "fn_autorizar_solicitudes":
-{ Args: { "p_ids": (string)[] }; Returns: number
+{ Args: { "p_ids": (string)[],"p_visto"?: Json }; Returns: number
                            },
 "fn_autorizar_solicitudes_colegiada":
-{ Args: { "p_ids": (string)[] }; Returns: number
+{ Args: { "p_ids": (string)[],"p_visto"?: Json }; Returns: number
                            },
 "fn_baja_colegiada":
 { Args: { "p_persona": string }; Returns: undefined
@@ -1557,6 +1560,9 @@ export type Database = {
                            },
 "fn_cambiar_pin":
 { Args: { "p_actual": string,"p_nuevo": string }; Returns: Record<string, unknown>
+                           },
+"fn_cambiar_rotacion":
+{ Args: { "p_clave"?: string,"p_fin": string,"p_residente": string,"p_rotante": boolean,"p_visto"?: Json }; Returns: Json
                            },
 "fn_cancelar_alta":
 { Args: { "p_alta": string }; Returns: Json
@@ -1941,6 +1947,9 @@ export type Database = {
                            },
 "fn_guardar_contrato_material":
 { Args: { "p_anio": number,"p_desde": string,"p_hasta": string,"p_id": string,"p_monto_maximo": number,"p_monto_minimo": number,"p_numero": string,"p_partida": string,"p_version": number }; Returns: number
+                           },
+"fn_guardar_dias":
+{ Args: { "p_actividad": Database["public"]['Enums']["actividad_semanal"],"p_clave"?: string,"p_dias": (number)[],"p_persona": string,"p_visto"?: Json }; Returns: Json
                            },
 "fn_guardar_empresa_proveedora":
 { Args: { "p_contacto": string,"p_correo": string,"p_id": string,"p_nombre": string,"p_telefono": string,"p_version": number }; Returns: number
@@ -2467,10 +2476,10 @@ export type Database = {
         isSetofReturn: false
       } },
 "fn_rechazar_solicitudes":
-{ Args: { "p_ids": (string)[] }; Returns: number
+{ Args: { "p_ids": (string)[],"p_visto"?: Json }; Returns: number
                            },
 "fn_rechazar_solicitudes_colegiada":
-{ Args: { "p_ids": (string)[] }; Returns: number
+{ Args: { "p_ids": (string)[],"p_visto"?: Json }; Returns: number
                            },
 "fn_reconstruir_fotos_ocupacion":
 { Args: { "p_desde": string,"p_hasta": string }; Returns: number
@@ -5103,6 +5112,9 @@ export type Database = {
               "activo": boolean,"cie9_prefijos": (string)[],"id": string,"juegos": number,"nombre": string,"origen": string,"para": string,"piezas": number,"por_revisar": boolean,"region": string,"version": number
             }[]
                            },
+"solicitud_como_esta":
+{ Args: { "p_yo": string,"s": unknown }; Returns: Json
+                           },
 "solicitud_vigente":
 { Args: { "p_pendiente": string }; Returns: Database["public"]['Tables']["pendiente_solicitudes"]['Row']
                           SetofOptions: {
@@ -5134,6 +5146,9 @@ export type Database = {
 { Args: { "p_desde"?: string,"p_hasta"?: string }; Returns: {
               "agregado": string,"archivos": number,"cerrada_el": string,"cerrada_por": string,"cirugia_id": string,"cirujano": string,"cirujano_id": string,"diagnostico": string,"diagnostico_catalogo": string,"diagnostico_cie10": string,"diagnostico_grupo": string,"diagnostico_grupo_texto": string,"dias_incapacidad": number,"edad": number,"enviada_el": string,"enviada_en": string,"espera_corre": boolean,"espera_dias_habiles": number,"espera_semaforo": string,"estado": string,"estado_cirugia": Database["public"]['Enums']["estado_cirugia"],"fecha_cirugia": string,"historial": Json,"incapacidad_inicio": string,"incapacidad_tipo": string,"inicio": string,"laboratorios_fecha": string,"laboratorios_vence": string,"material_estado": Database["public"]['Enums']["estado_material"],"material_nombre": string,"medico": string,"medico_id": string,"mia": boolean,"motivo": string,"nss": string,"operada_el": string,"paciente": string,"paciente_id": string,"prioritaria": boolean,"procedimiento": string,"procedimiento_catalogo": string,"procedimiento_cie9": string,"programacion_estado": string,"programada_el": string,"prolongada": boolean,"que_falta": string,"requiere_material": boolean,"ruta": string,"sala": string,"sangre_paquetes": number,"sangre_tipo": string,"solicitud_id": string,"suspendida_el": string,"turno": string,"veces_suspendida": number,"version": number,"vpa_fecha": string,"vpa_vence": string,"vpo_fecha": string,"vpo_vence": string
             }[]
+                           },
+"solicitudes_por_comparar":
+{ Args: { "p_ids": (string)[],"p_servicio": string,"p_visto": Json }; Returns: boolean
                            },
 "solicitudes_servicio_cierres":
 { Args: Record<PropertyKey, never>; Returns: {
