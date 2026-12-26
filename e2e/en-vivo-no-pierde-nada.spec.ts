@@ -229,17 +229,15 @@ test("lo que cambió estando en Resumen se ve al abrir lo ya visitado: ficha, ce
   await ir("/hoy");
   await expect(page.getByRole("heading", { level: 1, name: "Resumen de piso" })).toBeVisible();
   await page.waitForTimeout(3_000);
-  const releyo = page.waitForResponse(
-    (r) => new URL(r.url()).pathname === "/hoy" && !!r.request().headers()["rsc"],
-    T,
-  );
   await programarAlDePiso(esc, esc.dia(3));
   const jefe = await clienteJefe(esc.j);
   const cambio = await jefe
     .schema("app")
     .rpc("fn_cambiar_cama", { p_estancia: esc.piso, p_cama: "377" } as never);
   expect(cambio.error).toBeNull();
-  await (await releyo).finished();
+  // Resumen ya releyó: se ven los dos cambios.
+  const enResumen = page.getByRole("button", { name: /^377/ }).locator("visible=true").first();
+  await expect(enResumen).toContainText("RAFI de prueba", T);
   await page.waitForTimeout(1_500);
   await page.goBack();
   const tarjeta = page.locator("dialog[data-tarjeta-paciente][open]");
