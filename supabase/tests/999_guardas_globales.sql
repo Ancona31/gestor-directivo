@@ -225,6 +225,12 @@ begin
     ('app.nombre_busqueda(text)', '{authenticated,service_role}'),
     ('app.sesion()', '{authenticated}'),
     ('app.jefe()', '{authenticated}'),
+    -- 1352–1356: la zona válida, y la sesión y el jefe con la zona de su unidad.
+    ('app.es_zona_de_mexico(text)', '{}'),
+    ('app.unidad_zona_valida()', '{}'),
+    ('app.incapacidad_cierre_en_orden()', '{}'),
+    ('app.sesion_con_zona()', '{authenticated}'),
+    ('app.jefe_con_zona()', '{authenticated}'),
     ('app.es_jefe()', '{authenticated}'),
     ('app.servicio_id()', '{authenticated}'),
     ('app.unidad_id()', '{authenticated}'),
