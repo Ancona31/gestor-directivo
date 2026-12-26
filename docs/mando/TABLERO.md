@@ -40,7 +40,7 @@ Cada módulo tiene una sola sesión hasta terminar la aplicación: al llenarse g
 | 2026-12-24-9 · Medir el punto de partida | Rendimiento | 24-dic-2026 | Terminado y unido (PR 229). 15 de 17 acciones con meta cumplen con la base cerca. No cumplen: volver a Mi servicio o colegiada (fases 7 y 8) y la radiografía completa en Android básico. Con la base lejos, la primera entrada pasa de 1 s: tenerlo en cuenta al elegir dónde queda (fase 17) | — |
 | 2026-12-25-1 · Que los guiones midan lo que ve la persona, y punto de partida de los guardados de la fase 1 | Rendimiento | 25-dic-2026 | Terminado y unido (PR 230). Para la fase 3: con la base lejos, otra persona ve lo guardado en 2.0 s de mediana, justo en la meta | — |
 | 2026-12-24-10 · Fase 1: plan de la regla que protege los guardados, pérdida de alergias reproducida y maqueta del aviso | Base | 24-dic-2026 | Plan revisado, aceptado y unido (PR 228). Reparto de dueños de `base.md` confirmado. Los guardados de poco efecto van al final, dentro de la fase. Maqueta aprobada el 25-dic | — |
-| 2026-12-25-2 · Fase 1: construir las piezas comunes, con el interruptor apagado (dos PR) | Base | 25-dic-2026 | PR 233 unido. PR 234 revisado, terminando sus pruebas. Después sigue Piso con alergias | Pruebas automáticas |
+| 2026-12-25-2 · Fase 1: construir las piezas comunes, con el interruptor apagado (dos PR) | Base | 25-dic-2026 | Terminado y unido (PR 233 y 234). Cada módulo la aplica en su pedido | — |
 | 2026-12-25-3 · Ajuste de permisos entre jefes. Migración final: 1310 | Acceso | 25-dic-2026 | Construido y revisado (PR 231). Falta ponerlo al día, con su número final | Base, por el orden de números |
 | 2026-12-25-4 · Regla del código de Telegram de un jefe titular. Migración final: 1311 | Acceso | 25-dic-2026 | Construido y revisado (PR 232). Falta ponerlo al día, con su número final | Base, por el orden de números |
 | 2026-12-25-5 · El guion que mide los guardados se atora en el egreso | Rendimiento | 25-dic-2026 | Terminado y unido (PR 235); egreso medido en 0.27 s, 0.47 s con la base lejos. Halló que un aviso tapa «Deshacer» al egresar: corregido en el PR 240 | — |
@@ -58,8 +58,10 @@ Cada módulo tiene una sola sesión hasta terminar la aplicación: al llenarse g
 | 2026-12-26-20 · Fase 1 en Acceso. Provisionales 1420 a 1439 | Acceso | 26-dic-2026 | Mandado, a la vez que pone al día los PR 231 y 232 | Acceso |
 | 2026-12-26-21 · Fase 1 en Material. Provisionales 1440 a 1459 | Material | 26-dic-2026 | Mandado, mientras corre el PR 238 | Material |
 | 2026-12-26-22 · Fase 1 en Quirófano. Provisionales 1460 a 1479 | Quirófano | 26-dic-2026 | Mandado; después de las tres pruebas inestables | Quirófano |
-| 2026-12-26-17 · Plan de la fase 2 (candados entre hospitales y hora propia), sin construir | Base | 26-dic-2026 | Mandado. Antes, destrabar el PR 234: una prueba salió cancelada | Base |
-| 2026-12-26-25 · Ajuste corto de Base antes de la fase 2. El detalle se pide por mensaje a Base | Base | 26-dic-2026 | Mandado; al terminar lo comprueba Rendimiento | Base |
+| 2026-12-26-17 · Plan de la fase 2 (candados entre hospitales y hora propia), sin construir | Base | 26-dic-2026 | Entregado, PR 250: 11 PR (Base 3, Piso 3, Acceso 2, Quirófano 2, Material 1). Se une con las dos respuestas de Ángel | Ángel |
+| 2026-12-26-27 · Los dos primeros PR de la fase 2, a la vez que la fase 1. Provisionales 1480 a 1499. Antes, partir `base-de-datos-horas` en tres máquinas | Base | 26-dic-2026 | Mandado | Base |
+| 2026-12-26-28 · Comprobar el PR 249 de Base, solo por mensaje | Rendimiento | 26-dic-2026 | Mandado; después del 24 | Rendimiento |
+| 2026-12-26-25 · Ajuste corto de Base antes de la fase 2. El detalle se pide por mensaje a Base | Base | 26-dic-2026 | Construido, PR 249; lo comprueba Rendimiento (28) y se une después del 244 | Rendimiento |
 | 2026-12-26-15 · Que cada sesión guarde su relevo antes de llenarse, se resuma y siga en la misma sesión (`.claude/`) | Rendimiento | 26-dic-2026 | Construido, PR 246 en pruebas. Falta leer su reporte y ver qué archivos cambia | Pruebas automáticas |
 | 2026-12-26-24 · Revisar el enlace público del día, PR 244 | Rendimiento | 26-dic-2026 | En curso: el 244 ya está en verde | Rendimiento |
 | Una sola sesión de Piso: archivar la nueva, ya con el sí de Ángel | PM | 26-dic-2026 | Terminado: archivada | — |
@@ -92,6 +94,8 @@ Las preguntas sin prisa de cada módulo están en su relevo, en `docs/estado/mod
 | Qué | De quién | Desde |
 |---|---|---|
 | Si la entrega de guardia enseña las dos cirugías de un paciente operado dos veces en la misma guardia. Hoy solo la última. Se recomienda que sí. Preguntado | Piso | 26-dic-2026 |
+| Fase 2: si la zona horaria de un hospital se bloquea cuando ya tiene pacientes o cirugías. Se recomienda que sí. Falta preguntarle | Base | 26-dic-2026 |
+| Fase 2: si se quita «hora de Mérida» del pie de los PDF. Se recomienda que sí. Falta preguntarle | Base | 26-dic-2026 |
 | Si los pendientes de Acceso que Ángel dejó en pausa el 11-dic se corrigen en la fase 5 | Acceso | 24-dic-2026 |
 | Quitar o no del repaso uno por uno las interconsultas en espera | Piso | 24-dic-2026 |
 | Si al suspender una cirugía por falta de material el paciente queda en «Espera material». Hoy no queda. Sin prisa | Piso y Quirófano | 24-dic-2026 |
@@ -102,11 +106,10 @@ Las preguntas sin prisa de cada módulo están en su relevo, en `docs/estado/mod
 
 ## Números de migración apartados
 
-La última en `develop` es la 1307.
+La última en `develop` es la 1309.
 
 | Del | Al | Sesión | Pedido |
 |---|---|---|---|
-| 1307 | 1309 | Base | PR 233 y 234 |
 | 1310 | 1311 | Acceso | PR 231 y 232 |
 | 1312 | 1312 | Material | PR 238 |
 | 1313 | 1313 | Piso | PR 241 |

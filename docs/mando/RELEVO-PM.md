@@ -9,15 +9,17 @@ Lo que solo estaba en la conversación. El estado de cada pedido está en `TABLE
 
 | PR | Migración | Falta |
 |---|---|---|
-| 234 Base | 1308 y 1309 | Solo repetir `base-de-datos-horas`, que se canceló por tiempo. Ya revisado: unir en cuanto esté en verde |
 | 231 y 232 Acceso | 1310 y 1311 | Pruebas con el 234 incluido. Ya revisados |
 | 238 Material | 1312 | Corregir un caso (elegir material antes de cerrar la nota); Rendimiento comprueba solo eso |
 | 241 Piso | 1313 | Pruebas. Ya revisado |
 | 242 Piso (incluye el 240) | 1314 y 1315 | Pruebas. Ya revisado. Al unirlo, Piso cierra el 240 |
 | 244 Quirófano, enlace del día | 1316 | En verde. Lo revisa Rendimiento (2026-12-26-24), con cuidado en la privacidad |
-| Base, ajuste corto (2026-12-26-25) | 1317 | Construirlo. Lo comprueba Rendimiento por mensaje, no en GitHub |
+| Base, ajuste corto (2026-12-26-25) | 1317 | PR 249. Lo comprueba Rendimiento por mensaje, no en GitHub |
+| 248 Piso, entrega de guardia | 1318 | Pruebas y la revisión de Quirófano (2026-12-26-26) |
 
-   Sin orden: 245 (notas de Base, puro texto), 246 (control de sesiones, Rendimiento) y 247 (pruebas inestables, Quirófano). Falta ver sus archivos y su reporte. El 246 solo debe tocar `.claude/`, sin permisos ni el candado del PM.
+   El 234 y el 245 ya se unieron. Preguntas a Ángel, de una en una: las dos cirugías en la entrega (ya preguntada), la zona horaria y el pie de los PDF (en `TABLERO.md`).
+
+   Sin orden: 246 (control de sesiones, Rendimiento) y 247 (pruebas inestables, Quirófano). Falta ver sus archivos y su reporte. El 246 solo debe tocar `.claude/`, sin permisos ni el candado del PM.
 3. Unido el 246, el control llega a cada sesión cuando pone su rama al día. Antes deben tener su relevo guardado; ya se les pidió a todas.
 4. **Fase 1 en paralelo:** Piso (18), Acceso (20), Material (21) y Quirófano (22), con la regla de Base apagada. Cada PR lo revisa otra sesión; el número final se da al unir, del 1318 en adelante.
 5. **Piso, después:** entrega de guardia (16), completar con la opción A (19) y «Cirugías hoy» del jefe, con el mismo conjunto que «Cómo va la guardia».
