@@ -79,8 +79,9 @@ jobs:
         run: npm run verificar:capas
       - name: Guardados (ninguno nuevo que pise lo que otra persona puso)
         run: npm run verificar:guardados
-      - name: Ganchos de .claude (límite de sesión y candado del Project Manager)
+      - name: Ganchos de .claude (aviso al arrancar, límite de sesión y candado del Project Manager)
         run: |
+          node .claude/hooks/probar-al-arrancar.mjs
           node .claude/hooks/probar-limite.mjs
           node .claude/hooks/probar-candado.mjs
       - name: Propiedad de migraciones
