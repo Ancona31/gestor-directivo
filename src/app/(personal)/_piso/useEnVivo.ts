@@ -77,6 +77,8 @@ export interface EnVivo {
   sinConexion: boolean;
   /** Pacientes que otra persona cambió hace poco → cuántos avisos. */
   deOtros: ReadonlyMap<string, number>;
+  /** Cuántos avisos han llegado, también los que esperan un buen momento para poner al día la pantalla. */
+  avisos: number;
   /** Cuántas veces se puso al día cada paciente (ver `versionDe`). */
   versiones: VersionesEnVivo;
   /**
@@ -115,6 +117,7 @@ export function useEnVivo({
   const [refrescando, iniciar] = useTransition();
   const [vivo, setVivo] = useState<boolean | null>(null);
   const [sinConexion, setSinConexion] = useState(false);
+  const [avisos, setAvisos] = useState(0);
   const [deOtros, setDeOtros] = useState<ReadonlyMap<string, number>>(VACIO);
   const [{ versiones, leidoCon }, setVersiones] = useState<Pick<EnVivo, "versiones" | "leidoCon">>({
     versiones: VERSIONES_INICIALES,
@@ -200,6 +203,7 @@ export function useEnVivo({
         alAviso: (a) => {
           const { estancia, por } = a;
           const propio = por !== null && por === yoRef.current;
+          setAvisos((n) => n + 1);
           (filtro ?? alDia).aviso(estancia, propio);
           if (!estancia || propio) return;
           setDeOtros((m) => new Map(m).set(estancia, (m.get(estancia) ?? 0) + 1));
@@ -298,5 +302,5 @@ export function useEnVivo({
     [],
   );
 
-  return { sinConexion, deOtros, versiones, leidoCon, comparar };
+  return { sinConexion, deOtros, avisos, versiones, leidoCon, comparar };
 }
