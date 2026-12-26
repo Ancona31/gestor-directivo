@@ -293,3 +293,8 @@ Palabras de Ángel, en `docs/especificacion/origen/material-de-osteosintesis.md`
 - **PR 306 corregido, `40e6c9e7`:** comprobando solo la corrección en `vdev` (23:46 UTC). Resultado a Quirófano y al Project Manager. El 302 y el 247 se comprueban cuando avisen.
 - **Regla de Ángel (23:47 UTC): la web en teléfono se queda solo funcional;** el pulido se hará en las apps nativas (Expo). No gastar en lo visual de teléfono, tampoco al revisar; sí en lo que impida usarla, pierda información o la muestre mal. Lo visual se anota aquí en una línea. Capturas del 114, solo de computadora.
 - **El PR 306 pasa en `40e6c9e7`;** avisados Quirófano y el Project Manager. `vdev` libre.
+
+### 23:58 UTC
+- **Cierre de fase 1** (`material-fase1-cierre`, `d516603e`): terminado, sin PR (va después del 311). `app.contrato_sigue_con` se sustituyó por `app.exigir_contrato_con`. SQL y 4,382 unitarias en verde; `material-guardados` 37 de 37, pero 12 pasaron al repetir (máquina saturada). Sin comprobar: `quirofano-material` y `bd:todo` completo. Falta traer `develop` (ya trae la 1394).
+- **Por corregir en ese PR antes de abrirlo:** agregar por primera vez, con «agregar grupos», una clave o grupo ya quitado con fecha contesta «listo» y lo deja quitado (`poner_grupos_contrato_material`, 1269). Contradice «nunca listo sin guardar».
+- **Regla de Ángel (23:47):** la web en teléfono solo funcional; lo visual se anota y no se corrige. Capturas solo de computadora.
