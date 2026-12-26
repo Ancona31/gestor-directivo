@@ -2597,9 +2597,10 @@ function detallePendiente({
       >
         <Icono nombre="repetir" tamano={12} grosor={2.2} />
         {textoSeRepite(serie.frecuencia)}
+        {serie.exige_foto ? " · con foto" : ""}
       </span>
     ) : null,
-    conFoto ? <span key="f">Con foto</span> : null,
+    conFoto && !serie?.exige_foto ? <span key="f">Con foto</span> : null,
     <span key="h">{hace}</span>,
     enProceso ? (
       <span key="p" suppressHydrationWarning>
