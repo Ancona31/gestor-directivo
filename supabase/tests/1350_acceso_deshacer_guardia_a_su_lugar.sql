@@ -190,7 +190,7 @@ begin
   assert pg_temp.intento($q$select app.fn_guardia_activa((select g from de_b), true, '{"activa": false}', null, true)$q$) = 'P0002';
   assert pg_temp.intento($q$select app.orden_con_su_lugar('{}', gen_random_uuid(), '{}')$q$) = '42501';
   assert pg_temp.intento($q$select app.orden_con_las_de_fuera(gen_random_uuid(), '{}')$q$) = '42501';
-  assert pg_temp.intento($q$update public.guardias set salio_de = null$q$) = '42501';
+  assert pg_temp.intento($q$update public.guardias set salio_de = null$q$) like '42501%'; -- Supabase le agrega un consejo
   perform pg_temp.como(null);
   assert pg_temp.intento($q$select app.fn_guardia_activa((select g from de_b), true)$q$) = '42501';
 end $$;
