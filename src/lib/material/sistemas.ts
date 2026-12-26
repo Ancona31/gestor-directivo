@@ -401,7 +401,7 @@ export type RenglonDeBase =
   | { tipo: "pieza"; clave: string; medida: string | null; opcional: boolean; nota: string | null }
   | { tipo: "juego"; juego_id: string; opcional: boolean; nota: string | null };
 
-/** Lo que se vio de un sistema y de un juego, con los nombres de la base (1450). */
+/** Lo que se vio de un sistema y de un juego, con los nombres de la base (1345). */
 export interface VistoSistema {
   nombre: string;
   region: string;

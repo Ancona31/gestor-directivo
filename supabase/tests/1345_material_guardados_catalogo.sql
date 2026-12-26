@@ -1,8 +1,8 @@
--- 1450 · Sistemas, juegos y claves, dato por dato, con dos hospitales. Lo de dos personas a la vez está en
+-- 1345 · Sistemas, juegos y claves, dato por dato, con dos hospitales. Lo de dos personas a la vez está en
 -- guardados_material.sh; aquí: cómo se mezclan los renglones y su orden, firmas, claves contra repetidos y el vecino.
 begin;
 
-create function pg_temp.k(n text) returns uuid language sql immutable as $$ select md5('1450-' || n)::uuid $$;
+create function pg_temp.k(n text) returns uuid language sql immutable as $$ select md5('1345-' || n)::uuid $$;
 create function pg_temp.soy(n text) returns void language sql as $$
   select set_config('request.jwt.claim.sub', pg_temp.k(n)::text, true),
          set_config('request.jwt.claims', format('{"session_id": "%s"}', pg_temp.k('sesion-' || n)), true) $$;
@@ -91,30 +91,30 @@ declare
   g uuid;
   v integer;
   f jsonb;
-  visto jsonb := jsonb_build_object('nombre', 'Prueba 1450', 'region', 'mano', 'para', null, 'cie9', '["79.3"]'::jsonb,
+  visto jsonb := jsonb_build_object('nombre', 'Prueba 1345', 'region', 'mano', 'para', null, 'cie9', '["79.3"]'::jsonb,
                                     'renglones', pg_temp.piezas('060.725.1642'));
 begin
   perform pg_temp.soy('ana');
-  g := app.fn_guardar_juego_material(null, 'Juego 1450', array['060.899.0305'], 0, null, pg_temp.k('juego'));
-  assert app.fn_guardar_juego_material(null, 'Juego 1450', array['060.899.0305'], 0, null, pg_temp.k('juego')) = g, 'repetir «Crear»';
-  s := app.fn_guardar_sistema_material(null, 'Prueba 1450', 'mano', null, pg_temp.piezas('060.725.1642'), '{79.3}', 0);
+  g := app.fn_guardar_juego_material(null, 'Juego 1345', array['060.899.0305'], 0, null, pg_temp.k('juego'));
+  assert app.fn_guardar_juego_material(null, 'Juego 1345', array['060.899.0305'], 0, null, pg_temp.k('juego')) = g, 'repetir «Crear»';
+  s := app.fn_guardar_sistema_material(null, 'Prueba 1345', 'mano', null, pg_temp.piezas('060.725.1642'), '{79.3}', 0);
   insert into ids values ('a', s, g);
   v := (select version from public.sistemas_material where id = s);
-  perform app.fn_guardar_sistema_material(s, 'Prueba 1450', 'mano', null, pg_temp.piezas('060.725.1642'), '{79.3}', 0, visto);
+  perform app.fn_guardar_sistema_material(s, 'Prueba 1345', 'mano', null, pg_temp.piezas('060.725.1642'), '{79.3}', 0, visto);
   assert (select version from public.sistemas_material where id = s) = v, 'sin tocar nada no se escribe';
   perform pg_temp.soy('beto');
-  perform app.fn_guardar_sistema_material(s, 'Prueba 1450', 'pie', null, pg_temp.piezas('060.725.1642'), '{79.3,80}', 0, visto);
+  perform app.fn_guardar_sistema_material(s, 'Prueba 1345', 'pie', null, pg_temp.piezas('060.725.1642'), '{79.3,80}', 0, visto);
   perform pg_temp.soy('ana');
   perform app.fn_guardar_sistema_material(s, 'Prueba de Ana', 'mano', null, pg_temp.piezas('060.725.1642'), '{81}', 0, visto);
   assert (select (x.nombre, x.region, x.cie9_prefijos) = ('Prueba de Ana', 'pie', '{80,81}'::text[])
             from public.sistemas_material x where x.id = s), 'nombre de una, región de otro, y los prefijos de los dos';
-  f := pg_temp.falla(format($q$select app.fn_guardar_sistema_material(%L, 'Prueba 1450', 'cadera', null, %L, '{79.3}', 0, %L)$q$,
+  f := pg_temp.falla(format($q$select app.fn_guardar_sistema_material(%L, 'Prueba 1345', 'cadera', null, %L, '{79.3}', 0, %L)$q$,
                             s, pg_temp.piezas('060.725.1642'), visto));
   assert f ->> 'pista' = 'dato_cambio' and f #>> '{detalle,datos,0,dato}' = 'region' and f #>> '{detalle,datos,0,por,nombre}' = 'Beto Jefe', f::text;
-  f := pg_temp.falla(format($q$select app.fn_guardar_sistema_material(%L, 'Prueba 1450', 'mano', null, %L, '{79.3}', 0, %L)$q$,
+  f := pg_temp.falla(format($q$select app.fn_guardar_sistema_material(%L, 'Prueba 1345', 'mano', null, %L, '{79.3}', 0, %L)$q$,
                             s, pg_temp.piezas('060.725.1642'), visto - 'renglones'));
   assert f ->> 'pista' = 'falta_visto', f::text;
-  f := pg_temp.falla(format($q$select app.fn_guardar_sistema_material(%L, 'Prueba 1450', 'mano', null, %L, '{79.3}', 0, %L)$q$,
+  f := pg_temp.falla(format($q$select app.fn_guardar_sistema_material(%L, 'Prueba 1345', 'mano', null, %L, '{79.3}', 0, %L)$q$,
                             s, pg_temp.piezas('060.725.1642 060.725.1642'), visto));
   assert f ->> 'codigo' = '22023', 'la misma pieza dos veces: ' || f::text;
 end $$;
@@ -124,15 +124,15 @@ do $$
 declare
   a ids;
   f jsonb;
-  q constant text := $q$select app.fn_guardar_juego_material(%L, 'Juego 1450', %L, 0, %L)$q$;
+  q constant text := $q$select app.fn_guardar_juego_material(%L, 'Juego 1345', %L, 0, %L)$q$;
 begin
   select * into a from ids;
   perform pg_temp.soy('ana');
-  perform app.fn_guardar_juego_material(a.juego, 'Juego 1450', array['060.899.0305', '060.899.0370'], 0,
-                                        '{"nombre": "Juego 1450", "claves": ["060.899.0305"]}');
-  execute format(q, a.juego, '{060.899.0305}', '{"nombre": "Juego 1450", "claves": ["060.899.0305", "060.899.0370"]}');
+  perform app.fn_guardar_juego_material(a.juego, 'Juego 1345', array['060.899.0305', '060.899.0370'], 0,
+                                        '{"nombre": "Juego 1345", "claves": ["060.899.0305"]}');
+  execute format(q, a.juego, '{060.899.0305}', '{"nombre": "Juego 1345", "claves": ["060.899.0305", "060.899.0370"]}');
   perform pg_temp.soy('beto');
-  f := pg_temp.falla(format(q, a.juego, '{060.899.0370}', '{"nombre": "Juego 1450", "claves": ["060.899.0305", "060.899.0370"]}'));
+  f := pg_temp.falla(format(q, a.juego, '{060.899.0370}', '{"nombre": "Juego 1345", "claves": ["060.899.0305", "060.899.0370"]}'));
   assert f ->> 'codigo' = '22023', f::text;
 end $$;
 
@@ -145,21 +145,21 @@ declare
 begin
   select * into n from public.claves_material_nacional where clave = '060.211.1718';
   perform pg_temp.soy('beto');
-  perform app.fn_editar_clave_material(n.clave, null, n.otros_nombres || 'Ángulo 1450'::text, false, 0, fabrica);
+  perform app.fn_editar_clave_material(n.clave, null, n.otros_nombres || 'Ángulo 1345'::text, false, 0, fabrica);
   perform pg_temp.soy('ana');
-  perform app.fn_editar_clave_material(n.clave, null, n.otros_nombres || array['angulo 1450', 'De Ana'], false, 0, fabrica);
+  perform app.fn_editar_clave_material(n.clave, null, n.otros_nombres || array['angulo 1345', 'De Ana'], false, 0, fabrica);
   select * into f from app.clave_material(n.clave);
-  assert f.otros_nombres = n.otros_nombres || array['Ángulo 1450', 'De Ana'], f.otros_nombres::text;
+  assert f.otros_nombres = n.otros_nombres || array['Ángulo 1345', 'De Ana'], f.otros_nombres::text;
   -- Ana deshace: lo visto es lo que dejó; lo nuevo, lo de antes.
   perform app.fn_editar_clave_material(n.clave, null, null, false, 0, jsonb_build_object(
     'nombre_corto', null, 'otros_nombres', to_jsonb(n.otros_nombres || array['De Ana']), 'oculta', false));
   select * into f from app.clave_material(n.clave);
-  assert f.otros_nombres = n.otros_nombres || array['Ángulo 1450'], f.otros_nombres::text;
+  assert f.otros_nombres = n.otros_nombres || array['Ángulo 1345'], f.otros_nombres::text;
   -- Volver al de fábrica escribiéndolo, y deshacerlo: no es un choque.
-  perform app.fn_editar_clave_material(n.clave, 'Nombre 1450', null, false, 0, fabrica);
-  perform app.fn_editar_clave_material(n.clave, n.nombre_corto, null, false, 0, fabrica || '{"nombre_corto": "Nombre 1450"}');
-  perform app.fn_editar_clave_material(n.clave, 'Nombre 1450', null, false, 0, fabrica || jsonb_build_object('nombre_corto', n.nombre_corto));
-  assert (select x.nombre_corto from app.clave_material(n.clave) x) = 'Nombre 1450';
+  perform app.fn_editar_clave_material(n.clave, 'Nombre 1345', null, false, 0, fabrica);
+  perform app.fn_editar_clave_material(n.clave, n.nombre_corto, null, false, 0, fabrica || '{"nombre_corto": "Nombre 1345"}');
+  perform app.fn_editar_clave_material(n.clave, 'Nombre 1345', null, false, 0, fabrica || jsonb_build_object('nombre_corto', n.nombre_corto));
+  assert (select x.nombre_corto from app.clave_material(n.clave) x) = 'Nombre 1345';
   -- La ficha dice con cuáles ya se dijo que no.
   perform app.fn_marcar_equivalencia(n.clave, '060.899.0370', 'distinta', '{"veredicto": null}');
   select * into f from app.clave_material('060.899.0370');
