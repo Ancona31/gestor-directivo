@@ -13,8 +13,8 @@
 --     ya lo cuida su versión). app.fn_deshacer_excel_material ya no se deshacía si algo cambió después; ahora aparta las
 --     filas antes de comprobarlo, para que tampoco se le escape un precio que se está guardando a la vez.
 --  6. app.fn_agregar_contrato_material y app.fn_agregar_grupos_contrato: clave contra repetidos.
---  7. app.pedido_material dice por qué en dos casos: `cambio_de_cirugia` (lo confirmado a mano se borró al pasar a la
---     siguiente cirugía, 1341 y 1343) y `sin_hora` (urgencia abierta sin hora de quirófano, con otro material de por medio).
+--  7. app.pedido_material dice por qué en dos casos: `vuelve_por` (lo confirmado a mano se borró al pasar a la
+--     siguiente cirugía, 1341 y 1343, o al cambiar de día, 1284) y `sin_hora` (urgencia abierta sin hora de quirófano, con otro material de por medio).
 --
 -- Varias unidades: todo sale de la sesión y cada fila se busca dentro de su servicio antes de llamar a la regla.
 
@@ -508,9 +508,13 @@ comment on function app.fn_agregar_grupos_contrato(uuid, jsonb, integer, uuid) i
   'guardado: solo agrega, y lo que ya está en el contrato se queda como está; repetirlo con la misma clave contesta lo mismo (1346).';
 
 -- ── 7. Por qué está así el pedido ───────────────────────────────────────────────────────────────
-alter table public.solicitudes_material add column desconfirmada_en timestamptz;
+alter table public.solicitudes_material add column desconfirmada_en timestamptz,
+  add column desconfirmada_por text check (desconfirmada_por in ('cirugia', 'fecha')),
+  add constraint solicitudes_material_desconfirmada check ((desconfirmada_en is null) = (desconfirmada_por is null));
 comment on column public.solicitudes_material.desconfirmada_en is
-  'Cuándo se borró lo que la jefatura confirmó a mano, porque el pedido pasó a la siguiente cirugía. Se vacía al confirmar, contestar o cambiar el pedido, o si regresa a la cirugía de la que salió (1346).';
+  'Cuándo se borró sola la confirmación a mano de la jefatura. Se vacía al confirmar, contestar o cambiar el pedido, o si regresa a la cirugía de la que salió (1346).';
+comment on column public.solicitudes_material.desconfirmada_por is
+  'Por qué se borró: el pedido pasó a la siguiente cirugía, o su día cambió, llegó o se quitó (1346).';
 
 do $$
 declare
@@ -520,7 +524,8 @@ declare
     [$v$update public.solicitudes_material set cirugia_id = null where id = m.id;$v$,
      $v$update public.solicitudes_material
          set cirugia_id = null,  -- 1346: y si estaba confirmado a mano, se recuerda
-             desconfirmada_en = case when m.estado = 'confirmado' and m.confirmada_via = 'jefe' then now() else desconfirmada_en end
+             desconfirmada_en = case when m.estado = 'confirmado' and m.confirmada_via = 'jefe' then now() else desconfirmada_en end,
+             desconfirmada_por = case when m.estado = 'confirmado' and m.confirmada_via = 'jefe' then 'cirugia' else desconfirmada_por end
        where id = m.id;$v$]
   ]);
   ligar constant text := 'update public.solicitudes_material set cirugia_id = c.id where id = m.id;';
@@ -528,34 +533,47 @@ begin
   if (length(def) - length(replace(def, ligar, ''))) / length(ligar) <> 2 then
     raise exception 'app.material_al_operar cambió cómo liga: revisa 1346';
   end if;
-  execute replace(def, ligar, 'update public.solicitudes_material set cirugia_id = c.id, desconfirmada_en = null where id = m.id;');
+  execute replace(def, ligar, 'update public.solicitudes_material set cirugia_id = c.id, desconfirmada_en = null, desconfirmada_por = null where id = m.id;');
 
-  -- Por aquí pasa todo lo que se marca a mano, contesta el proveedor o cambia en las opciones.
-  execute pg_temp.parchar('app.material_recalcular(uuid)', array[
-    [$v$confirmada_via = v_via, confirmada_por = v_por, confirmada_en = v_en
-$v$, $v$confirmada_via = v_via, confirmada_por = v_por, confirmada_en = v_en,
-         desconfirmada_en = case when not exists (  -- 1346
-           select from public.solicitud_material_opciones x
-            where x.solicitud_id = m.id and x.servicio_id = m.servicio_id
-              and (greatest(x.creado_en, x.anulada_en) > m.desconfirmada_en
-                   or x.anulada_en is null
-                      and (x.mano is not null
-                           or exists (select from public.solicitud_material_claves k
-                                       where k.opcion_id = x.id and k.servicio_id = x.servicio_id and k.estado <> 'pendiente'))))
-           then m.desconfirmada_en end
+  -- Al cambiar de día. Aquí todavía está la marca, aunque Quirófano ya haya puesto el pedido en «Solicitado».
+  execute pg_temp.parchar('app.material_al_dia(uuid)', array[
+    [$v$    perform app.material_reconfirmar(m.id, m.servicio_id);
+$v$, $v$    update public.solicitudes_material x set desconfirmada_en = now(), desconfirmada_por = 'fecha'  -- 1346
+     where x.id = m.id and exists (select from public.solicitud_material_opciones o
+                                    where o.solicitud_id = m.id and o.servicio_id = m.servicio_id and o.anulada_en is null
+                                      and o.mano = 'confirmada');
+    perform app.material_reconfirmar(m.id, m.servicio_id);
 $v$]
+  ]);
+
+  -- Por aquí pasa todo lo que se marca a mano, contesta el proveedor o cambia en las opciones: el por qué ya no aplica.
+  execute pg_temp.parchar('app.material_recalcular(uuid)', array[
+    [$v$  update public.solicitudes_material
+     set estado = v_estado,$v$, $v$  if exists (select from public.solicitud_material_opciones x  -- 1346
+              where x.solicitud_id = m.id and x.servicio_id = m.servicio_id
+                and (greatest(x.creado_en, x.anulada_en) > m.desconfirmada_en
+                     or x.anulada_en is null
+                        and (x.mano is not null
+                             or exists (select from public.solicitud_material_claves k
+                                         where k.opcion_id = x.id and k.servicio_id = x.servicio_id and k.estado <> 'pendiente')))) then
+    m.desconfirmada_en := null;
+    m.desconfirmada_por := null;
+  end if;
+  update public.solicitudes_material
+     set desconfirmada_en = m.desconfirmada_en, desconfirmada_por = m.desconfirmada_por, estado = v_estado,$v$]
   ]);
 
   execute pg_temp.parchar('app.material_otros(public.cirugias, public.estancias, uuid)', array[
     [$v$'estado', m.estado, 'opcion_confirmada', m.opcion_confirmada,$v$,
      $v$'estado', m.estado, 'opcion_confirmada', m.opcion_confirmada,
-           'cambio_de_cirugia', m.estado = 'solicitado' and m.desconfirmada_en is not null,  -- 1346$v$]
+           'vuelve_por', case when m.estado = 'solicitado' then m.desconfirmada_por end,  -- 1346
+           'dia_antes', case when p.dia_antes is distinct from p.dia then p.dia_antes end,$v$]
   ]);
 
   execute pg_temp.parchar('app.pedido_material(uuid, uuid)', array[
     [$v$    'solicitud_id', m.id, 'version', m.version,
 $v$, $v$    'solicitud_id', m.id, 'version', m.version,
-    'cambio_de_cirugia', coalesce(m.estado = 'solicitado' and m.desconfirmada_en is not null, false),  -- 1346
+    'vuelve_por', case when m.estado = 'solicitado' then m.desconfirmada_por end,  -- 1346
     -- 1346: en la ficha, la urgencia abierta que ya tiene su pedido y a la que después se le agregó otro material
     -- (material_destino la deja aparte). Sin hora de quirófano se cuenta desde que se pidió: puede ser de cualquiera.
     'sin_hora', p_estancia is not null and (d.c).id is null and exists (

@@ -1,4 +1,4 @@
--- Pruebas de 1346 (por qué está así el pedido: `cambio_de_cirugia` y `sin_hora`). Dos unidades: A (a1/b1), con jefa f1, residente
+-- Pruebas de 1346 (por qué está así el pedido: `vuelve_por` y `sin_hora`). Dos unidades: A (a1/b1), con jefa f1, residente
 -- d6 y proveedora d3; B (a2/b2), la vecina, con jefe f2, residente d8 y proveedor d4. Todo inventado.
 -- Todo corre en una transacción (now() no avanza): pg_temp.pasa_una_hora() atrasa lo ya guardado.
 begin;
@@ -156,10 +156,10 @@ begin
     from public.solicitud_material_opciones o where o.id = k.opcion_id and o.orden = p_orden and o.anulada_en is null and k.solicitud_id = p_solicitud;
   perform app.material_recalcular(p_solicitud);
 end $$;
--- «estado por_qué» como se lee en la ficha (o en su cirugía): con «cambió» y «sin_hora» si lo dice.
+-- «estado por_qué» como se lee en la ficha (o en su cirugía): con «cirugia», «fecha» y «sin_hora» si lo dice.
 create or replace function pg_temp.dice(j jsonb) returns text
 language sql as $$
-  select concat_ws(' ', j ->> 'estado', case when (j ->> 'cambio_de_cirugia')::boolean then 'cambió' end, case when (j ->> 'sin_hora')::boolean then 'sin_hora' end)
+  select concat_ws(' ', j ->> 'estado', j ->> 'vuelve_por', case when (j ->> 'sin_hora')::boolean then 'sin_hora' end)
 $$;
 create or replace function pg_temp.pedir_dos(n text, una text default '060.725.1642', otra text default '060.725.1212') returns uuid
 language sql as $$
@@ -170,7 +170,7 @@ create or replace function pg_temp.guardar(nombre text, id uuid) returns void la
 -- Lo que cambiaría en una unidad si alguien la tocara.
 create or replace function pg_temp.foto(p_unidad text) returns text
 language sql security definer as $$
-  select coalesce(md5(string_agg(concat_ws(',', m.id, m.estado, m.version, m.cirugia_id, m.desconfirmada_en is null), '|' order by m.id)), 'nada')
+  select coalesce(md5(string_agg(concat_ws(',', m.id, m.estado, m.version, m.cirugia_id, m.desconfirmada_por), '|' order by m.id)), 'nada')
     from public.solicitudes_material m where m.unidad_id = pg_temp.u(p_unidad)
 $$;
 create temp table fallas (texto text);
@@ -197,6 +197,15 @@ end $$;
 
 update public.proveedores_miembros m set referencia_externa = (select x.id from public.empresas_proveedoras x where x.servicio_id = m.servicio_id)
  where m.servicio_id in (pg_temp.u('b1'), pg_temp.u('b2'));
+
+-- Mediodía de su hospital, dentro de tantos días: mover la hora no cambia el día.
+create or replace function pg_temp.mediodia(u text, dias integer) returns timestamptz
+language sql security definer as $$
+  select ((now() at time zone zona_horaria)::date + dias + time '12:00') at time zone zona_horaria from public.unidades where id = pg_temp.u('a' || u)
+$$;
+create or replace function pg_temp.prog(cx text) returns uuid
+language sql security definer as $$ select id from public.programaciones_quirofano where cirugia_id = pg_temp.k(cx) and liberada_en is null $$;
+grant execute on all functions in schema pg_temp to public;
 
 -- Todo se hace en las dos unidades; el sufijo 1 es de A y el 2, de B.
 set local role authenticated;
@@ -251,16 +260,16 @@ begin
       if x = 'otro' then
         -- El que pasó va aparte: el por qué, en él y no en el de la siguiente.
         perform pg_temp.es(pg_temp.dice(pg_temp.ver(n)), 'solicitado', 'otro: el de la siguiente');
-        perform pg_temp.es(pg_temp.dice(pg_temp.ver(n) -> 'otros' -> 0), 'solicitado cambió', 'otro: el que pasó');
+        perform pg_temp.es(pg_temp.dice(pg_temp.ver(n) -> 'otros' -> 0), 'solicitado cirugia', 'otro: el que pasó');
         perform pg_temp.como('f' || u);
         perform pg_temp.a_mano(pg_temp.ver(n) -> 'otros' -> 0);
         perform pg_temp.es(pg_temp.dice(pg_temp.ver(n) -> 'otros' -> 0), 'confirmado', 'otro: confirmado otra vez');
         continue;
       end if;
-      perform pg_temp.es(pg_temp.dice(pg_temp.ver(n)), case when x in ('prov', 'nada') then 'solicitado' else 'solicitado cambió' end, x || ' al pasar');
+      perform pg_temp.es(pg_temp.dice(pg_temp.ver(n)), case when x in ('prov', 'nada') then 'solicitado' else 'solicitado cirugia' end, x || ' al pasar');
       continue when x in ('prov', 'nada', 'texto');
       perform pg_temp.como('f' || u);
-      perform pg_temp.es(pg_temp.dice(pg_temp.ver(n)), 'solicitado cambió', x || ' al pasar, la jefatura');
+      perform pg_temp.es(pg_temp.dice(pg_temp.ver(n)), 'solicitado cirugia', x || ' al pasar, la jefatura');
       perform pg_temp.pasa_una_hora();
 
       if x = 'mano' then
@@ -268,10 +277,17 @@ begin
         perform pg_temp.programar(n, 'cx_s_' || n);
         perform pg_temp.con_hora('cx_s_' || n, make_interval(hours => -72, mins => v_i * 2));
         set constraints all immediate;
-        perform pg_temp.es(pg_temp.dice(pg_temp.ver(n)), 'solicitado cambió', 'mano, con día');
-        perform pg_temp.es(pg_temp.dice(app.pedido_material(pg_temp.k('cx_s_' || n), null)), 'solicitado cambió', 'mano, desde la siguiente');
+        perform pg_temp.es(pg_temp.dice(pg_temp.ver(n)), 'solicitado cirugia', 'mano, con día');
+        perform pg_temp.es(pg_temp.dice(app.pedido_material(pg_temp.k('cx_s_' || n), null)), 'solicitado cirugia', 'mano, desde la siguiente');
         perform pg_temp.a_mano(pg_temp.ver(n));
         perform pg_temp.es(pg_temp.dice(pg_temp.ver(n)), 'confirmado', 'mano, confirmado otra vez');
+        -- Los dos motivos: manda el último.
+        perform pg_temp.pasa_una_hora();
+        set constraints all deferred;
+        perform app.fn_mover_programacion(pg_temp.prog('cx_s_' || n), pg_temp.k('sala' || u), pg_temp.mediodia(u, 60 + v_i));
+        set constraints all immediate;
+        perform pg_temp.es(pg_temp.dice(pg_temp.ver(n)), 'solicitado fecha', 'mano, y luego otro día');
+        perform pg_temp.a_mano(pg_temp.ver(n));
         perform app.fn_marcar_opcion_material((pg_temp.ver(n) -> 'opciones' -> 0 ->> 'id')::uuid, 'pendiente', (pg_temp.ver(n) ->> 'version')::integer);
         perform pg_temp.es(pg_temp.dice(pg_temp.ver(n)), 'solicitado', 'mano, sin la marca');
       elsif x = 'dos' then
@@ -280,7 +296,7 @@ begin
         perform pg_temp.es(pg_temp.dice(pg_temp.ver(n)), 'solicitado', 'contestado');
       elsif x = 'cambia' then
         perform pg_temp.pedir_dos(n);
-        perform pg_temp.es(pg_temp.dice(pg_temp.ver(n)), 'solicitado cambió', 'guardado igual');
+        perform pg_temp.es(pg_temp.dice(pg_temp.ver(n)), 'solicitado cirugia', 'guardado igual');
         perform pg_temp.pedir_dos(n, '060.725.1337');
         perform pg_temp.es(pg_temp.dice(pg_temp.ver(n)), 'solicitado', 'se pidió otro material');
       else
@@ -292,6 +308,58 @@ begin
         perform pg_temp.es(pg_temp.ver(n) ->> 'operada', 'true', 'regresa: es el de la hecha');
         perform pg_temp.es(pg_temp.dice(pg_temp.ver(n)), 'solicitado', 'regresa');
       end if;
+    end loop;
+
+    -- 1 bis) Cambia el día, con las funciones de Quirófano. Confirmado a mano mientras esperaba, por el proveedor o sin confirmar.
+    foreach x in array array['fecha', 'fprov', 'fnada'] loop
+      n := x || u;
+      v_i := v_i + 1;
+      perform pg_temp.como(r);
+      perform pg_temp.ingresar(n, '9200000' || (100 + v_i));
+      perform pg_temp.guardar('m_' || n, pg_temp.pedir_dos(n));
+      perform pg_temp.como('f' || u);
+      if x = 'fecha' then
+        perform pg_temp.a_mano(pg_temp.ver(n));
+      end if;
+      perform pg_temp.pasa_una_hora();
+      set constraints all deferred;
+      perform pg_temp.programar(n, 'cx_' || n);
+      perform pg_temp.con_hora('cx_' || n, now() - pg_temp.mediodia(u, v_i));
+      set constraints all immediate;
+      perform pg_temp.es(pg_temp.dice(pg_temp.ver(n)), case x when 'fecha' then 'solicitado fecha' else 'solicitado' end, x || ' al darle día');
+      -- Otra vez confirmado, y se mueve de día. La hora no cuenta.
+      if x = 'fecha' then
+        perform pg_temp.a_mano(pg_temp.ver(n));
+      elsif x = 'fprov' then
+        perform pg_temp.contesta(pg_temp.k('m_' || n), 1, 'confirmada', v_prov);
+      end if;
+      perform pg_temp.es(pg_temp.dice(pg_temp.ver(n)), case x when 'fnada' then 'solicitado' else 'confirmado' end, x || ' con día');
+      perform pg_temp.pasa_una_hora();
+      set constraints all deferred;
+      perform app.fn_mover_programacion(pg_temp.prog('cx_' || n), pg_temp.k('sala' || u), pg_temp.mediodia(u, v_i) + interval '5 minutes');
+      set constraints all immediate;
+      perform pg_temp.es(pg_temp.dice(pg_temp.ver(n)), case x when 'fnada' then 'solicitado' else 'confirmado' end, x || ', otra hora');
+      set constraints all deferred;
+      perform app.fn_mover_programacion(pg_temp.prog('cx_' || n), pg_temp.k('sala' || u), pg_temp.mediodia(u, 30 + v_i));
+      set constraints all immediate;
+      perform pg_temp.es(pg_temp.dice(pg_temp.ver(n)), case x when 'fecha' then 'solicitado fecha' else 'solicitado' end, x || ', otro día');
+      perform pg_temp.es(pg_temp.dice(app.pedido_material(pg_temp.k('cx_' || n), null)), case x when 'fecha' then 'solicitado fecha' else 'solicitado' end, x || ', desde su cirugía');
+      if x = 'fprov' then
+        perform pg_temp.es(pg_temp.ver(n) ->> 'reconfirmar', 'true', 'fprov: el proveedor contesta otra vez');
+      end if;
+      continue when x <> 'fecha';
+      perform pg_temp.como(r);
+      perform pg_temp.es(pg_temp.dice(pg_temp.ver(n)), 'solicitado fecha', 'otro día, el residente');
+      perform pg_temp.como('f' || u);
+      -- Se queda sin día, y sigue siendo por la fecha; confirmar lo quita.
+      set constraints all deferred;
+      perform app.fn_desprogramar(pg_temp.prog('cx_' || n));
+      set constraints all immediate;
+      perform pg_temp.es(pg_temp.dice(pg_temp.ver(n)), 'solicitado fecha', 'sin día');
+      perform pg_temp.a_mano(pg_temp.ver(n));
+      perform pg_temp.es(pg_temp.dice(pg_temp.ver(n)), 'confirmado', 'fecha, confirmado otra vez');
+      perform app.fn_marcar_opcion_material((pg_temp.ver(n) -> 'opciones' -> 0 ->> 'id')::uuid, 'pendiente', (pg_temp.ver(n) ->> 'version')::integer);
+      perform pg_temp.es(pg_temp.dice(pg_temp.ver(n)), 'solicitado', 'fecha, sin la marca');
     end loop;
 
     -- 2) La urgencia sin hora de quirófano. Normal, con un solo pedido o con ninguno, no dice nada.
@@ -344,7 +412,7 @@ begin
     perform pg_temp.como(case u when '1' then 'd3' else 'd4' end);
     perform pg_temp.es(pg_temp.pista_de(format('select app.pedido_material(null, %L)', pg_temp.k('urg' || u))), '42501:', 'el proveedor no lee el pedido');
     perform pg_temp.es((select count(*)::text from public.solicitudes_material), '0', 'ni su fila');
-    perform pg_temp.es((app.solicitudes_del_proveedor()::text ~ 'cambio_de_cirugia|sin_hora|desconfirmada')::text, 'false', 'ni en lo suyo');
+    perform pg_temp.es((app.solicitudes_del_proveedor()::text ~ 'vuelve_por|sin_hora|desconfirmada')::text, 'false', 'ni en lo suyo');
   end loop;
 end $$;
 reset role;

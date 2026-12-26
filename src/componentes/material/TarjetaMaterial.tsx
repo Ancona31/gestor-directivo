@@ -8,7 +8,6 @@ import {
   folioDeVale,
   marcasVistas,
   notaDePedido,
-  POR_QUE,
   porQueDe,
   TEXTO_NO_CAMBIA,
   textoDePedido,
@@ -238,9 +237,9 @@ export function TarjetaMaterial({
 /** Por qué volvió a «Solicitado» o no se sabe de cuál cirugía es. */
 const PorQue = ({ p }: { p: Parameters<typeof porQueDe>[0] }) =>
   porQueDe(p).map((x) => (
-    <p key={x} className="mto-nota" data-por-que={x}>
+    <p key={x} className="mto-nota" data-por-que="">
       <Icono nombre="info" tamano={15} />
-      <span>{POR_QUE[x]}</span>
+      <span>{x}</span>
     </p>
   ));
 

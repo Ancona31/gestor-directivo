@@ -11,7 +11,6 @@ import {
   completarConSistema,
   faltaParaPedir,
   notaDePedido,
-  POR_QUE,
   porQueDe,
   opcionAMedida,
   opcionDeSistema,
@@ -200,17 +199,27 @@ describe("el pedido guardado", () => {
   });
 
   it("dice por qué volvió a «Solicitado» o no se sabe de cuál cirugía es, solo si la base lo dice", () => {
-    const de = (x: object) => porQueDe(pedidoDe(x)).map((c) => POR_QUE[c]);
+    const de = (x: object) => porQueDe(pedidoDe(x));
     expect(de({})).toEqual([]);
     expect(de({ estado: "solicitado", reconfirmar: true, dia_antes: "2026-12-27" })).toEqual([]);
-    expect(de({ cambio_de_cirugia: true })).toEqual(["Vuelve a Solicitado: cambió de cirugía."]);
+    expect(de({ vuelve_por: "cirugia", dia: "2026-12-30" })).toEqual([
+      "Vuelve a Solicitado: cambió de cirugía.",
+    ]);
+    const fecha = { vuelve_por: "fecha", dia: "2026-12-30", dia_antes: "2026-12-27" };
+    expect(de(fecha)).toEqual(["Vuelve a Solicitado: cambió la fecha."]);
+    expect(de({ ...fecha, dia_antes: null })).toEqual(["Vuelve a Solicitado: ya tiene fecha."]);
+    expect(de({ ...fecha, dia: null })).toEqual(["Vuelve a Solicitado: se quedó sin fecha."]);
+    // Sin decir dos veces que se quedó sin fecha.
+    const sinDia = { estado: "solicitado", reconfirmar: true, dia_antes: "2026-12-27" };
+    expect(notaDePedido(pedidoDe(sinDia))?.texto).toMatch(/^Se quedó sin fecha/);
+    expect(notaDePedido(pedidoDe({ ...sinDia, vuelve_por: "fecha" }))).toBeNull();
     expect(de({ sin_hora: true })).toEqual([
       "Falta la hora de quirófano: no se sabe de cuál cirugía es.",
     ]);
     // Ya se operó: solo se ve.
-    expect(de({ cambio_de_cirugia: true, operada: true })).toEqual([]);
-    const [otro] = pedidoDe({ otros: [{ solicitud_id: "m2", cambio_de_cirugia: true }] }).otros;
-    expect(porQueDe(otro)).toEqual(["cambioDeCirugia"]);
+    expect(de({ vuelve_por: "cirugia", operada: true })).toEqual([]);
+    const [otro] = pedidoDe({ otros: [{ solicitud_id: "m2", ...fecha }] }).otros;
+    expect(porQueDe(otro)).toEqual(["Vuelve a Solicitado: cambió la fecha."]);
   });
 
   it("explica el momento del pedido", () => {

@@ -128,8 +128,8 @@ export interface PedidoMaterial {
   paraHoy: boolean;
   reconfirmar: boolean;
   masDeUnMes: boolean;
-  /** Se borró lo confirmado a mano al pasar a la siguiente cirugía, y nadie lo ha vuelto a confirmar (1346). */
-  cambioDeCirugia: boolean;
+  /** Se borró sola la confirmación a mano, y nadie ha vuelto a confirmar: pasó a la siguiente cirugía o cambió su día (1346). */
+  vuelvePor: "cirugia" | "fecha" | null;
   /** Urgencia sin hora de quirófano con otro material agregado: puede ser de ella o de la siguiente (1346). */
   sinHora: boolean;
   opciones: OpcionPedida[];
@@ -148,7 +148,8 @@ export type OtroPedido = Pick<
   | "impreso"
   | "observaciones"
   | "dia"
-  | "cambioDeCirugia"
+  | "diaAntes"
+  | "vuelvePor"
   | "opciones"
 > & { solicitudId: string };
 
@@ -175,6 +176,9 @@ export const estadoDe = (v: unknown): EstadoPedido =>
   ESTADOS.find((e) => e === v) ?? "sin_contestar";
 const estadoOpcionDe = (v: unknown): EstadoOpcion =>
   v === "confirmada" || v === "sin_existencia" ? v : "pendiente";
+
+const vuelvePorDe = (v: unknown): PedidoMaterial["vuelvePor"] =>
+  v === "cirugia" || v === "fecha" ? v : null;
 
 export function renglonesPedidosDe(v: unknown): RenglonPedido[] {
   return objetos(v).map((r) => ({
@@ -233,7 +237,7 @@ export function pedidoDe(v: unknown): PedidoMaterial {
     paraHoy: p.para_hoy !== false,
     reconfirmar: p.reconfirmar === true,
     masDeUnMes: p.mas_de_un_mes === true,
-    cambioDeCirugia: p.cambio_de_cirugia === true,
+    vuelvePor: vuelvePorDe(p.vuelve_por),
     sinHora: p.sin_hora === true,
     opciones: opcionesDe(p.opciones),
     otros: objetos(p.otros).map((o) => ({
@@ -246,7 +250,8 @@ export function pedidoDe(v: unknown): PedidoMaterial {
       impreso: textoONulo(o.impreso_en) !== null,
       observaciones: textoONulo(o.observaciones),
       dia: textoONulo(o.dia),
-      cambioDeCirugia: o.cambio_de_cirugia === true,
+      diaAntes: textoONulo(o.dia_antes),
+      vuelvePor: vuelvePorDe(o.vuelve_por),
       opciones: opcionesDe(o.opciones),
     })),
   };
@@ -294,7 +299,9 @@ export function notaDePedido(p: PedidoMaterial): { texto: string; aviso: boolean
           texto: `Cambió de día (era ${fechaCorta(p.diaAntes)}): el proveedor confirma otra vez.`,
           aviso: true,
         }
-      : { texto: "Se quedó sin fecha: se confirma otra vez cuando la tenga.", aviso: false };
+      : p.vuelvePor === "fecha"
+        ? null // Ya lo dice `porQueDe`.
+        : { texto: "Se quedó sin fecha: se confirma otra vez cuando la tenga.", aviso: false };
   if (p.cambioDeHora && p.estado === "confirmado")
     return { texto: "Cambió de hora el mismo día: sigue confirmado.", aviso: false };
   if (p.masDeUnMes && p.estado === "solicitado")
@@ -303,20 +310,19 @@ export function notaDePedido(p: PedidoMaterial): { texto: string; aviso: boolean
 }
 
 /** Por qué está así el pedido, en pocas palabras. Lo decide la base (1346). */
-export const POR_QUE = {
-  cambioDeCirugia: "Vuelve a Solicitado: cambió de cirugía.",
-  sinHora: "Falta la hora de quirófano: no se sabe de cuál cirugía es.",
-} as const;
-
-export const porQueDe = (
-  p: Pick<PedidoMaterial, "cambioDeCirugia"> & Partial<Pick<PedidoMaterial, "sinHora" | "operada">>,
-): (keyof typeof POR_QUE)[] =>
-  p.operada
-    ? []
-    : [
-        ...(p.sinHora ? (["sinHora"] as const) : []),
-        ...(p.cambioDeCirugia ? (["cambioDeCirugia"] as const) : []),
-      ];
+export function porQueDe(
+  p: Pick<PedidoMaterial, "vuelvePor" | "dia" | "diaAntes"> &
+    Partial<Pick<PedidoMaterial, "sinHora" | "operada">>,
+): string[] {
+  if (p.operada) return [];
+  const fecha = !p.dia ? "se quedó sin fecha" : p.diaAntes ? "cambió la fecha" : "ya tiene fecha";
+  return [
+    ...(p.sinHora ? ["Falta la hora de quirófano: no se sabe de cuál cirugía es."] : []),
+    ...(p.vuelvePor
+      ? [`Vuelve a Solicitado: ${p.vuelvePor === "cirugia" ? "cambió de cirugía" : fecha}.`]
+      : []),
+  ];
+}
 
 // ── El borrador del panel ────────────────────────────────────────────────────────────────────────
 export interface PiezaBorrador {
