@@ -1,6 +1,6 @@
 # Relevo del Project Manager · 26-dic-2026, 17:20 UTC
 
-Lo que solo estaba en la conversación. El estado de cada pedido y los números de migración están en `TABLERO.md`; lo decidido, en `DECISIONES.md`. Próximo pedido libre: 2026-12-26-93.
+Lo que solo estaba en la conversación. El estado de cada pedido y los números de migración están en `TABLERO.md`; lo decidido, en `DECISIONES.md`. Próximo pedido libre: 2026-12-26-94.
 
 `1376_cama_y_egreso_seguros.sh`, de Piso, falla a ratos: folio repetido por ids al azar, y al cruzar un cambio de hora. Es la prueba, no la app; Piso la arregla en el 281. Si pone en rojo otro PR, es eso. La 1381 y la 1382 ya llegaron al ambiente de pruebas.
 
@@ -8,12 +8,13 @@ Lo que solo estaba en la conversación. El estado de cada pedido y los números 
 
 1. **Preguntas a Ángel:** el enlace público (87) va por sala, en tabla; aprobado, en verde y en construcción; falta enseñarle la maqueta con el nombre de la sala una sola vez y los turnos debajo, que pidió. No hay pregunta abierta. El lector de PDF (85) está aprobado, con maqueta de Acceso (91); probarlo en iPhone y Android de verdad antes de unir. Por llegar: causa de la foto al recabar estudios (84) y las maquetas del 86 y del 91. Con la maqueta de «Actualizar estudios» (86), preguntar si el jefe y el suplente actualizan estudios de la solicitud de otro médico (se recomienda que sí, con su nombre). Luego: si el enlace semanal de la colegiada, que sirve para capturar, sigue cambiando cada semana y con otro nombre (se recomienda que sí). El enlace público va con dirección fija y sin clave, ya decidido: no volver a preguntarlo. Mandó otra tanda (84 a 88): llegan causas y maquetas; se le enseñan de una en una y se construye cuando confirme. Avisarle en cuanto pueda probar completar pendientes (281): lo pidió. La entrega de guardia (75) ya está aprobada; Piso abre el PR y pide número. Luego, de una en una, las dudas de alergias (en «Esperando a Ángel» del tablero) y las demás, sin prisa.
 2. **Pruebas que se le pidieron y no ha contestado:** Acceso, con una persona ficticia (nombre, turno, baja y reactivar), y abrir el enlace del día desde su WhatsApp, la primera en un teléfono real. Ya sabe que puede probar alergias, Material y el primer bloque de Quirófano.
-3. **Unir, de uno en uno y en orden de número.** Regla en `PROJECT-MANAGER.md`: rápidas en verde sobre el `sha`, revisión y archivos vistos. `mergeable_state` puede salir `unstable` si solo faltan las largas; `mergeable` debe ser `true`. Unidos hoy con esta regla: 273, 259, 276, 286, 257, 284, 291, 288, 250, 290, 289, 283, 292, 287 y 282. Última en `develop`: 1382 (con la 1381, ya comprobado que llegó al ambiente de pruebas; la 1376 ya llegó y Ángel sabe que puede probar camas y egresos).
+3. **Unir, de uno en uno y en orden de número.** Regla en `PROJECT-MANAGER.md`: rápidas en verde sobre el `sha`, revisión y archivos vistos. `mergeable_state` puede salir `unstable` si solo faltan las largas; `mergeable` debe ser `true`. Unidos hoy con esta regla: 273, 259, 276, 286, 257, 284, 291, 288, 250, 290, 289, 283, 292, 287, 282 y 295. Última en `develop`: 1385 (comprobar que llegue; la 1381 y la 1382, ya comprobado que llegó al ambiente de pruebas; la 1376 ya llegó y Ángel sabe que puede probar camas y egresos).
 
 | PR | Migración | Falta |
 |---|---|---|
 | 281 Piso, completar con un toque | 1386 | Ángel preguntó por él: va antes que el 82 y el 75. Los cuatro casos ya están corregidos, sin subir; Acceso comprueba (65); ver archivos |
-| 295 Acceso, su lista del 60 | 1385 | Pasa (Base), 0a6651ea; archivos vistos; rápidas, y se une. Antes de encender Acceso, corregir la lista vacía que da un choque falso, en su siguiente PR |
+| 296 Acceso, sus pantallas en la hora de cada hospital | — | Archivos vistos; revisa Rendimiento (93); rápidas. Entra antes que el 88 |
+| Acceso, cuatro menores del 295 | 1389 | Por abrir. Antes de encender Acceso, corregir la lista vacía que da un choque falso |
 | 293 Rendimiento, prueba lenta en GitHub | — | En borrador: tardó más, no menos. Rendimiento busca la causa; no unir |
 | 267 Base, tocar otro módulo responde | — | No pasa (62): no unir aunque esté en verde. Base corrige, Rendimiento comprueba |
 | 247 Configuración en vivo | — | Quirófano corrige, Material comprueba |
