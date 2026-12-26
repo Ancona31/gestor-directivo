@@ -70,18 +70,20 @@ Buscado en todo `src/` y en las funciones vigentes de una base local con las 405
 - **Lo usan:** `_piso/MarcoPiso.tsx` y `_piso/datos.ts` sirven a Quirófano, Colegiada y Jefatura; cambiarlos afecta a todos. Conviene que Base decida de quién son.
 
 ## RELEVO 26-dic-2026
+- **Esta sesión sigue siendo la única de Piso** (Ángel, 26-dic); el relevo es para ella misma al resumirse su conversación. Orden: 1) terminar los PR 241, 240 y 242; 2) entrega de guardia, cuando el Project Manager pase si una cirugía sale dos veces; 3) alergias (fase 1) junto con los antecedentes en su renglón, ya unidos el 234 y el 242; 4) completar pendientes, opción A; 5) «Cirugías hoy» del jefe. Cada uno espera su pedido.
+- **Regla de Ángel:** corregir, buscar, probar y leer archivos largos lo hacen ayudantes que regresan 15 renglones o menos.
 - **Pedido 2026-12-26-1 (correcciones), en tres PR. Se unen en este orden, después del 238 de Material (1312):**
   1. **241** `piso/como-va-la-guardia`: aprobado por Quirófano; ya lleva su número final, 1313. Falta su corrida en GitHub.
   2. **240** `piso/imagen-evidencia-impresion`: en verde (762b8dad); Rendimiento comprueba los cuatro puntos que pidió. Provisional 1380, final **1314**.
   3. **242** `piso/con-foto` (contiene el 240): lo de Rendimiento ya está corregido; falta que GitHub acabe. Provisional 1395, final **1315**.
 - **Qué falta en el 240 y el 242:** cuando el Project Manager avise que se unió el 234 de Base, ponerlos al día con `develop`, cambiar el número en la migración, su prueba, `999`, comentarios y documentos (una búsqueda de 1380 y 1395 los da todos) y pasar `verificar:guardados`. Los guardados nuevos: `fn_responder_estudio_de_imagen` ya se protege con la fila y el estado vistos (pista `ya_cambio`); `fn_deshacer_respuesta_de_imagen` solo actúa si su fila sigue siendo la vigente. Lleva una sola corrida de GitHub por PR.
-- **Ocupado por los tres PR hasta que se unan (la sesión nueva no lo toca):**
+- **Ocupado por los tres PR hasta que se unan:**
   - Pantallas, 241: `hoy/{HoyEnElPiso,tablero}.tsx`, `hoy/pase/AccesoPase.tsx`.
   - Pantallas, 240 y 242: en `_piso/`, `BarraSigue`, `CicloPendiente`, `Ficha`, `FotoDelPendiente`, `FotosDePendientes`, `HistorialPendientes`, `HojaEstudioDeImagen`, `HojaLabEspecial`, `MarcarPrioritario`, `PedidoConPreguntas`, `PlacasDelPaciente`, `Prioritarios`, `ResultadoCirugia`, `Series`, `acciones-adjuntos`, `contexto`, `deshacer-a-la-vista`; `pendientes/vista/{DocumentosPendientes,ImprimirTodas}`; `api/formatos/todas`; `componentes/censo/salidas/{PaginaSalida,flujo-salidas}`; `HoyEnElPiso`.
   - Lógica: `dominio/censo/{fila,agregar-pendiente,historial,imagenes-del-operado,index,ingreso,pedido,salidas,siguiente-paso}`, `dominio/hoy/secciones`, `dominio/{formatos,pendientes-recurrentes}`, `dominio/pendientera/desde-censo`, `datos/censo/estudios-de-imagen`, `servidor/formatos`, `tipos/bd.ts`.
   - Base, 241: `cirugias_de_la_guardia`, `guardia_anterior_del_piso`, `hoy_en_el_piso`, `pase_de_visita_en`. 240: `cadena_de_estudio`, `estudio_vigente`, `nota_de_estudio`, `fn_{cerrar,preparar,responder}_estudio_de_imagen`, `fn_deshacer_respuesta_de_imagen`, `fotos_de_pendientes`, `fotos_guardadas`, `historial_pendientes`, `pendiente_historial_json`, `protocolo_pendiente`. 242: `censo_capturar_fijos`, `exige_su_foto`, `le_falta_su_foto`, `lab_especial_pide_resultado`, `lab_pendiente_falta`, `pendiente_datos_pedido`, `tipos_con_foto_de_vuelta`.
   - **Libre desde ya:** `HojaPregunta`, `OpcionesAntecedente`, `fn_contestar_antecedente`, `entrega_de_guardia` y `datos-tablero-servicio.ts`. La maqueta y la parte de alergias que toca `Ficha` o `contexto` esperan al 242.
-- **Pedido 2026-12-26-2 (maqueta): Ángel la aprobó el 26-dic. Lo construye la siguiente sesión.** https://claude.ai/artifact/Fmn6ZE4cNkHdENBJ2sA8yR (privada).
+- **Pedido 2026-12-26-2 (maqueta): Ángel la aprobó el 26-dic. Se construye al llegar su pedido.** https://claude.ai/artifact/Fmn6ZE4cNkHdENBJ2sA8yR (privada).
   - **Completar pendientes: opción A.** El círculo completa con un toque; tocar la tarjeta la abre ahí mismo con sus fotos y tres botones: Completar (o Imprimir, o Capturar), Foto y Asignar. Si pide foto, el círculo abre la cámara y al guardarla queda hecho. Todo con «Deshacer». Igual para residente, jefe y médico de base: al jefe ya no le sale primero «asignar», que era lo pedido el 3-dic; Ángel lo sabe.
   - **Alergias, crónicas y anticoagulante** se contestan en su renglón, en la ficha y en Pendientes: «Ninguna» o «No» con un toque; «Sí» abre las opciones. Agregar no pide confirmar; quitar una alergia o una crónica, sí.
 - **Pedido y sin empezar (un PR aparte, después de estos tres):**
@@ -98,4 +100,4 @@ Buscado en todo `src/` y en las funciones vigentes de una base local con las 405
 - **Preguntas abiertas, se espera a Ángel (las lleva el Project Manager):**
   1. ¿Se quitan del repaso uno por uno las interconsultas en espera? Hoy se proponen: la que espera estudios solo ofrece «Ver»; la ya pedida, «Ya está». La sesión anterior recomendaba quitar la que espera estudios. No se construye sin respuesta.
   2. Al suspender una cirugía por falta de material, ¿el paciente queda en «Espera material», como en Piso? Hoy no (1295). Sin prisa; toca también a Quirófano.
-- **Primer paso de la siguiente sesión:** los PR 241, 240 y 242 los termina la sesión anterior (Ángel, 26-dic); lo demás es de la nueva. Empezar por lo que diga el Project Manager, sobre lo «libre desde ya».
+- **Primer paso al retomar:** ver en qué van los PR 241, 240 y 242, y leer el pedido más nuevo del Project Manager.
