@@ -88,13 +88,16 @@ export function normalizarIdentidad(crudo: unknown): Identidad {
   };
 }
 
-/** Lo que manda la pantalla de Identidad, limpio para app.fn_configurar_identidad. */
-export function textosDeIdentidad(crudo: unknown): {
+/** Los textos del membrete, con los nombres de la base. */
+export type TextosIdentidad = {
   instituciones: string[];
   unidad: string | null;
   delegacion: string | null;
   ciudad: string | null;
-} {
+};
+
+/** Lo que manda la pantalla de Identidad, limpio para app.fn_configurar_identidad. */
+export function textosDeIdentidad(crudo: unknown): TextosIdentidad {
   const d = objeto(crudo);
   return {
     instituciones: (Array.isArray(d.instituciones) ? d.instituciones : [])

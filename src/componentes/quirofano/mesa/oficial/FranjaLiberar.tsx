@@ -20,6 +20,7 @@ import {
 } from "@/lib/dominio/quirofano/mesa/oficial";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import { leerOficialAccion } from "@/lib/servidor/quirofano/mesa/oficial";
+import { HojaCompartir } from "./HojaCompartir";
 import { HojaPapel } from "./HojaPapel";
 import { useLiberar } from "./usarLiberar";
 import "./oficial.css";
@@ -112,7 +113,7 @@ function Franja({
   }, [leida.ahora, leida.zona, leer]);
 
   const guardar = useLiberar(leer);
-  const { papel, abrirPapel, ocupado } = guardar;
+  const { papel, abrirPapel, compartir, ocupado } = guardar;
   const f = franjaOficial(l);
   const ruta = (dia: string) => `${rutaMesa}/oficial?dia=${dia}`;
   const boton = f && (corta ? f.botonCorto : f.boton);
@@ -127,15 +128,17 @@ function Franja({
             <small>{f.detalle}</small>
           </span>
           {f.estado === "hecha" ? (
-            <EnlaceTransicion
-              href={ruta(f.dias[0].fecha)}
-              transicion="avanzar"
+            <button
+              type="button"
               className="po-franja-b"
               data-secundario=""
-              aria-label={`Ver la programación oficial. ${f.titulo}`}
+              aria-haspopup="dialog"
+              aria-label={`Compartir el enlace del día. ${f.titulo}`}
+              onClick={() => guardar.abrirCompartir({ dia: f.dias[0].fecha })}
+              data-abrir-compartir=""
             >
               {boton}
-            </EnlaceTransicion>
+            </button>
           ) : (
             <button
               type="button"
@@ -173,6 +176,9 @@ function Franja({
       ) : null}
       {papel ? (
         <HojaPapel key={`papel-${papel.n}`} pedido={papel} lectura={leida} fecha={papel.dias[0]} />
+      ) : null}
+      {compartir ? (
+        <HojaCompartir key={`enlace-${compartir.n}`} pedido={compartir} hoy={leida.hoy} />
       ) : null}
       {guardar.notificacion}
     </>
@@ -213,7 +219,7 @@ function HojaLiberar({
       titulo={f.tituloHoja}
       descripcion={espera ? f.titulo : undefined}
       estiloTitulo="grande"
-      detentes={["completa"]}
+      justa
       acciones={
         espera ? (
           <Boton
@@ -327,10 +333,12 @@ function HojaLiberar({
           {espera
             ? "Antes de esa hora solo se imprime como borrador."
             : cambio
-              ? "La versión de antes no se altera."
-              : faltan.length
-                ? "Lo que falta sale en blanco en la hoja. No impide liberar."
-                : "No falta nada."}
+              ? "La versión de antes no se altera. El enlace del día, si ya lo compartiste, enseña la nueva."
+              : `${
+                  faltan.length
+                    ? "Lo que falta sale en blanco en la hoja. No impide liberar."
+                    : "No falta nada."
+                } Queda listo el enlace del día para compartir.`}
         </p>
       </div>
     </Hoja>

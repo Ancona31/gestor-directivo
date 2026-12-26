@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Aviso, FilaLista, Lista } from "@/componentes/ui";
+import { Aviso, FilaLista, Lista, useVisto } from "@/componentes/ui";
+import { textosDelChoque, type TipoHospitalVisto } from "@/lib/acceso/guardado-datos";
+import { congelar, vistoTrasChoque, type Visto } from "@/lib/dominio/guardado";
 import {
   NOMBRE_NIVEL,
   nivelDeTipo,
@@ -10,13 +12,31 @@ import {
   TIPOS_HOSPITAL,
   UMBRAL_URGENCIAS_POR_NIVEL,
   juegoDeNivel,
+  esTipoHospital,
   type TipoDelServicio,
   type TipoHospital as Tipo,
 } from "@/lib/dominio/tipo-hospital";
 import { CandadoTitular } from "../../configuracion/_comun/candado";
 import { Pregunta } from "../_componentes/Pregunta";
 import { useCambios } from "../_componentes/useCambios";
+import { loPusisteALas, useTarjetaDeChoque } from "../_componentes/useTarjetaDeChoque";
 import { tipoHospitalAccion } from "./acciones-tipo";
+
+/** La espera de cama en urgencias mientras no hay tipo ni ajuste (app.umbral_espera_cama). */
+const ESPERA_SIN_TIPO = 8;
+
+const NOMBRES_DE_DATOS = {
+  tipo: { nombre: "Tipo", cambio: "El tipo de hospital ya cambió" },
+  espera: { nombre: "Espera de cama", cambio: "La espera de cama ya cambió" },
+};
+const escribir = (dato: string, valor: unknown) =>
+  dato === "espera"
+    ? typeof valor === "number"
+      ? `${valor} h`
+      : "La del tipo de hospital"
+    : typeof valor === "string" && esTipoHospital(valor)
+      ? textoTipo(valor)
+      : "Sin elegir";
 
 /**
  * Tipo de hospital (Configuración › Servicio; 0205). El jefe lo elige con un toque y de él salen
@@ -40,17 +60,58 @@ export function TipoHospital({
     esperaHoras != null &&
     esperaHoras !== actual.umbralUrgenciasHoras;
   const [abierta, setAbierta] = useState(false);
-  const { guardar, ocupado, avisos, error } = useCambios();
+  const { guardar, ocupado, avisos, error, limpiar } = useCambios();
+  const { visto, clave } = useVisto<TipoHospitalVisto>(abierta ? "tipo" : null, {
+    tipo: actual.tipo,
+    espera: esperaHoras === (actual.umbralUrgenciasHoras ?? ESPERA_SIN_TIPO) ? null : esperaHoras,
+  });
+  const { abrir, tarjeta } = useTarjetaDeChoque(limpiar);
 
-  function elegir(tipo: Tipo) {
+  function elegir(tipo: Tipo, v: Visto<TipoHospitalVisto>) {
     if (tipo === actual.tipo) return setAbierta(false);
-    const anterior = actual.tipo;
+    const mio: TipoHospitalVisto = { tipo, espera: null };
     guardar(
-      () => tipoHospitalAccion(tipo),
-      (v) => ({
-        mensaje: `Tipo de hospital: ${textoTipo(tipo)}. ${NOMBRE_NIVEL[v.nivel]}, indicadores ${v.juego}.`,
-        deshacer: () => tipoHospitalAccion(anterior),
-      }),
+      async () => {
+        const r = await tipoHospitalAccion(tipo, { visto: v, clave: clave([tipo, v]) });
+        if (r.ok || !r.choque) return r;
+        const choque = r.choque;
+        setAbierta(false);
+        abrir(choque, {
+          modo: "elegir",
+          descripcion: "Configuración del hospital",
+          ...textosDelChoque(choque, { nombres: NOMBRES_DE_DATOS, escribir, mio, visto: v }),
+          alPoner: () => elegir(tipo, vistoTrasChoque(v, choque)),
+        });
+        return r;
+      },
+      (quedo) => {
+        const claveDeshacer = crypto.randomUUID();
+        const cuandoTuyo = loPusisteALas();
+        return {
+          mensaje: `Tipo de hospital: ${textoTipo(tipo)}. ${NOMBRE_NIVEL[quedo.nivel]}, indicadores ${quedo.juego}.`,
+          // Regresa el tipo y la espera de cama a mano que se retiró al elegirlo.
+          deshacer: async () => {
+            const r = await tipoHospitalAccion(v.tipo, {
+              visto: congelar(mio),
+              clave: claveDeshacer,
+              espera: quedo.esperaAntes,
+            });
+            if (!r.ok && r.choque)
+              abrir(r.choque, {
+                modo: "deshacer",
+                descripcion: "Configuración del hospital",
+                ...textosDelChoque(r.choque, {
+                  nombres: NOMBRES_DE_DATOS,
+                  escribir,
+                  mio,
+                  visto: v,
+                }),
+                cuandoTuyo,
+              });
+            return r;
+          },
+        };
+      },
       (ok) => ok && setAbierta(false),
     );
   }
@@ -68,6 +129,7 @@ export function TipoHospital({
         </Aviso>
       ) : null}
       {avisos}
+      {tarjeta}
       <Lista
         titulo="Hospital"
         pie={
@@ -129,7 +191,7 @@ export function TipoHospital({
           }),
         }}
         alCerrar={() => setAbierta(false)}
-        alGuardar={(v) => typeof v === "string" && elegir(v as Tipo)}
+        alGuardar={(v) => typeof v === "string" && elegir(v as Tipo, visto)}
         guardando={ocupado}
         error={error}
         guardarConToque
