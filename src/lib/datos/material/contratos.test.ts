@@ -236,7 +236,7 @@ describe("agregar una clave a un grupo", () => {
       p_clave: CLAVE,
     });
     const sin = clienteDe();
-    expect((await agregar(sin.cliente, undefined)).resultado.ok).toBe(false);
+    expect((await agregar(sin.cliente, null)).resultado.ok).toBe(false);
     expect(sin.rpc).not.toHaveBeenCalled();
   });
 
