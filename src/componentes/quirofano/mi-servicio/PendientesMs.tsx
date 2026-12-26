@@ -19,7 +19,7 @@ export function PendientesMs({
   return (
     <>
       <BotonFaltaUsado lista={avisos.faltaUsado} alGuardar={alGuardar} />
-      <BotonSinCodigo lista={avisos.sinCodigo} />
+      <BotonSinCodigo lista={avisos.sinCodigo} zona={zona} />
       <BotonSinCierre lista={avisos.sinCierre} zona={zona} />
     </>
   );

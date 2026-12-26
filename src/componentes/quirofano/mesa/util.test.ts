@@ -246,7 +246,9 @@ describe("S4 · sala propia, prestado, ofrecido y junta (puedePonerEn por espaci
 describe("textos", () => {
   it("horas cortas y rango de la semana", () => {
     expect(horasCortas(h)).toBe("08–13:30");
-    expect(rangoSemana("2026-12-28", "2027-01-03")).toBe("28 dic–3 ene");
+    // En un solo renglón: con espacios y guion que no cortan.
+    expect(rangoSemana("2026-12-28", "2027-01-03")).toBe("28\u00a0dic\u2060–\u20603\u00a0ene");
+    expect(rangoSemana("2027-01-11", "2027-01-17")).toBe("11\u2060–\u206017\u00a0ene");
   });
 });
 

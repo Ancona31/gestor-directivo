@@ -6,6 +6,7 @@
  * Mismo cálculo que la mesa de la colegiada (cadena, suma, extra, turno completo, minuto 59): los tipos
  * de turno y cirugía extienden los de `../mesa/tipos`.
  */
+import type { Choque } from "@/lib/dominio/guardado";
 import type { EstadoEnLista } from "@/lib/material/pedido";
 import type { PublicacionDia } from "../publicacion";
 import type {
@@ -208,4 +209,11 @@ export type CodigoMs =
 
 export type ResultadoMs<T = object> =
   | ({ ok: true; avisos: string[] } & T)
-  | { ok: false; mensaje: string; codigo: CodigoMs | null; pista?: string | null };
+  | {
+      ok: false;
+      mensaje: string;
+      codigo: CodigoMs | null;
+      pista?: string | null;
+      /** Otra persona ya cambió ese dato: qué hay, quién y cuándo. */
+      choque?: Choque | null;
+    };

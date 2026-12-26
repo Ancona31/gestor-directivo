@@ -193,7 +193,9 @@ export function FichaMs({ cirugia: c, alCerrar }: { cirugia: CirugiaMs; alCerrar
         <FaltaComoSaleMs cirugia={c} sinComoSale={m.carga.sinComoSale} />
         <FaltaIngresarMs cirugia={c} sinIngresar={m.carga.sinIngresar} />
         {suya && !viva ? material : null}
-        {suya ? <CodigoFichaMs cirugia={c} puede={m.puede && viva} alGuardar={alGuardar} /> : null}
+        {suya ? (
+          <CodigoFichaMs cirugia={c} puede={m.puede && viva} zona={m.zona} alGuardar={alGuardar} />
+        ) : null}
         <dl className="ms-dl">
           <dt>Procedimiento</dt>
           <dd>
@@ -259,6 +261,7 @@ export function FichaMs({ cirugia: c, alCerrar }: { cirugia: CirugiaMs; alCerrar
             cirugia={c}
             cirujanos={m.carga.cirujanos}
             editable={editable}
+            zona={m.zona}
             alGuardar={alGuardar}
           />
         ) : null}

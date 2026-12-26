@@ -600,6 +600,9 @@ export type Database = {
 "codigo_hospital_al_azar":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"codigo_visto":
+{ Args: { "p_codigo": string,"p_texto": string }; Returns: Json
+                           },
 "cola_externa":
 { Args: Record<PropertyKey, never>; Returns: {
               "agregado": string,"archivos": number,"diagnostico": string,"diagnostico_cie10": string,"dias_incapacidad": number,"edad": number,"enviada_el": string,"enviada_en": string,"espera_dias_habiles": number,"espera_semaforo": string,"id": string,"incapacidad_inicio": string,"incapacidad_tipo": string,"laboratorios_fecha": string,"mandada_por": string,"mandada_por_id": string,"material_estado": Database["public"]['Enums']["estado_material"],"material_nombre": string,"nss": string,"orden_sugerido": number,"paciente": string,"paciente_id": string,"posicion": number,"prioritaria": boolean,"procedimiento": string,"procedimiento_cie9": string,"procedimiento_id": string,"prolongada": boolean,"requiere_material": boolean,"ruta": string,"sangre_paquetes": number,"sangre_tipo": string,"solicitud_id": string,"vence_el": string,"vence_en_dias": number,"vence_punto": string,"version": number,"vigencia": string,"vpa_fecha": string,"vpo_fecha": string
@@ -1743,7 +1746,7 @@ export type Database = {
 { Args: Record<PropertyKey, never>; Returns: number
                            },
 "fn_completar_codigo":
-{ Args: { "p_cirugia": string,"p_diagnostico_cie10"?: string,"p_diagnostico_texto"?: string,"p_procedimiento_cie9"?: string,"p_procedimiento_texto"?: string }; Returns: Json
+{ Args: { "p_cirugia": string,"p_clave"?: string,"p_diagnostico_cie10"?: string,"p_diagnostico_texto"?: string,"p_procedimiento_cie9"?: string,"p_procedimiento_texto"?: string,"p_visto"?: Json }; Returns: Json
                            },
 "fn_completar_ingreso":
 { Args: { "p_estancia": string,"p_glucosa"?: number,"p_hb"?: number,"p_impedimentos"?: (string)[],"p_labs_especiales"?: (string)[],"p_labs_tomados_en"?: string,"p_pedir_hb_posquirurgica"?: boolean,"p_plaquetas"?: number,"p_protocolo"?: (string)[],"p_tp_seg"?: number,"p_tsh"?: number }; Returns: Json
@@ -2275,7 +2278,7 @@ export type Database = {
 { Args: { "p_avisos": (string)[] }; Returns: number
                            },
 "fn_mesa_completar_codigo":
-{ Args: { "p_diagnostico_cie10"?: string,"p_diagnostico_texto"?: string,"p_procedimiento_cie9"?: string,"p_procedimiento_texto"?: string,"p_ref_id": string,"p_ref_tipo": string }; Returns: Json
+{ Args: { "p_clave"?: string,"p_diagnostico_cie10"?: string,"p_diagnostico_texto"?: string,"p_procedimiento_cie9"?: string,"p_procedimiento_texto"?: string,"p_ref_id": string,"p_ref_tipo": string,"p_visto"?: Json }; Returns: Json
                            },
 "fn_mesa_decidir":
 { Args: { "p_programacion": string,"p_texto"?: string }; Returns: Json
@@ -2329,16 +2332,16 @@ export type Database = {
 { Args: { "p_clave"?: string,"p_programacion": string,"p_ref_id": string,"p_ref_tipo": string }; Returns: Json
                            },
 "fn_mesa_poner_anestesiologo":
-{ Args: { "p_fecha": string,"p_nombre": string,"p_programacion": string,"p_sala": string,"p_turno": Database["public"]['Enums']["turno_quirurgico"] }; Returns: Json
+{ Args: { "p_clave"?: string,"p_fecha": string,"p_nombre": string,"p_programacion": string,"p_sala": string,"p_turno": Database["public"]['Enums']["turno_quirurgico"],"p_visto"?: Json }; Returns: Json
                            },
 "fn_mesa_poner_procedencia":
-{ Args: { "p_procedencia": string,"p_programacion": string }; Returns: Json
+{ Args: { "p_clave"?: string,"p_procedencia": string,"p_programacion": string,"p_visto"?: Json }; Returns: Json
                            },
 "fn_mesa_presente":
 { Args: { "p_ciclo": string,"p_origen"?: string,"p_personal": string,"p_presente": boolean }; Returns: Json
                            },
 "fn_mesa_requisitos":
-{ Args: { "p_datos": Json,"p_ref_id": string,"p_ref_tipo": string,"p_version"?: number }; Returns: Json
+{ Args: { "p_clave"?: string,"p_datos": Json,"p_ref_id": string,"p_ref_tipo": string,"p_version"?: number,"p_visto"?: Json }; Returns: Json
                            },
 "fn_mesa_responder_peticion":
 { Args: { "p_acepta": boolean,"p_peticion": string }; Returns: Json
@@ -2394,7 +2397,7 @@ export type Database = {
 { Args: { "p_fecha": string,"p_motivo"?: string,"p_sala": string,"p_turno"?: Database["public"]['Enums']["turno_quirurgico"] }; Returns: Json
                            },
 "fn_ms_datos":
-{ Args: { "p_cirujano"?: string,"p_notas"?: string,"p_programacion": string,"p_sangre"?: Json,"p_version": number }; Returns: Json
+{ Args: { "p_cirujano"?: string,"p_clave"?: string,"p_notas"?: string,"p_programacion": string,"p_sangre"?: Json,"p_version": number,"p_visto"?: Json }; Returns: Json
                            },
 "fn_ms_desprogramar":
 { Args: { "p_programacion": string,"p_version"?: number }; Returns: Json
@@ -2448,7 +2451,7 @@ export type Database = {
 { Args: { "prehash": string }; Returns: undefined
                            },
 "fn_ordenar_cola":
-{ Args: { "p_cola": string,"p_ids": (string)[] }; Returns: number
+{ Args: { "p_clave"?: string,"p_cola": string,"p_ids": (string)[],"p_visto"?: Json }; Returns: number
                            },
 "fn_ordenar_columnas_censo":
 { Args: { "p_orden": (string)[] }; Returns: Json
