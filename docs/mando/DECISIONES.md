@@ -5,6 +5,7 @@ La más nueva arriba. Solo escribe el PM. Si una cambia, no se borra: se marca �
 | Fecha | Decisión | A qué afecta |
 |---|---|---|
 | 26-dic-2026 | «como la fecha de los labs y la vpo y vpa es obligatoria quiero que al llenarla se palomee dicho estudio»: en el protocolo, al solicitar cirugía | Quirófano |
+| 26-dic-2026 | «Número e inicial»: la tele de los turnos de jefatura enseña el número, el nombre y la inicial del apellido («Turno 14 · María G.»), nunca el nombre completo | Administrativo |
 | 26-dic-2026 | «Ya vi la maqueta de la agenda, me parece bien»: aprobada la agenda del servicio (https://claude.ai/artifact/XHhC9EPLUgpdMUkiKBBzfX), con el aviso si falta gente en una guardia, las cirugías del mes juntas y la del ausente en rojo, y que los residentes vean quién suple, sin el motivo | Administrativo |
 | 26-dic-2026 | «Sí, que lo enseñe»: antes de confirmar el Excel de un contrato, la pantalla enseña tres renglones del propio archivo, cómo venían y cómo quedó la clave | Material |
 | 26-dic-2026 | «Te lo digo para que lo comentes, lo analices y de aquí decidamos qué decirle al módulo»: el PM analiza y decide con Ángel antes de mandar trabajo, y no le pasa las preguntas de las sesiones sin filtrar | PM y Administrativo |
