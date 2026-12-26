@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { entrarComoResidente, sembrarCensoIngreso } from "./apoyo/censo";
 import { esperarHidratacion } from "./apoyo/reposo";
 import { pacienteEn } from "./apoyo/salidas";
-import { haySupabase, ipDePrueba, motivoSinSupabase } from "./apoyo/supabase";
+import { dispositivoDe, haySupabase, ipDePrueba, motivoSinSupabase } from "./apoyo/supabase";
 
 /**
  * Pendientes en el celular, por cama: la flecha y los puntos van directo a su cama, sin pasar de
@@ -21,8 +21,16 @@ const punto = (page: Page, cama: string) =>
 async function abrirCarril(page: Page) {
   await page.context().setExtraHTTPHeaders({ "x-forwarded-for": ipDePrueba() });
   const s = await sembrarCensoIngreso();
-  for (const cama of CAMAS)
-    await pacienteEn(s, { nombre: `Paciente Prueba Carril ${cama} ${s.sufijo}`, cama });
+  const cliente = await dispositivoDe(s.servicioId, s.residente);
+  for (const cama of CAMAS) {
+    const p = await pacienteEn(s, { nombre: `Paciente Prueba Carril ${cama} ${s.sufijo}`, cama });
+    const { error } = await cliente.schema("app").rpc("fn_crear_pendiente", {
+      p_estancia: p.estanciaId,
+      p_tipo: "otro",
+      p_descripcion: "Revisar férula",
+    });
+    if (error) throw new Error(`pendiente: ${error.message}`);
+  }
   await entrarComoResidente(page, s);
   await page.goto("/pendientes");
   await esperarHidratacion(siguiente(page));
