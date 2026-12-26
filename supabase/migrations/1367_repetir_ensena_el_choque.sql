@@ -10,17 +10,22 @@
 --  · app.revisar_repetido: compara dato por dato lo que hay con lo que esa persona dejó. PT409, pista dato_cambio, con
 --    qué hay, quién y cuándo: la misma tarjeta que app.revisar_guardado.
 --  · app.autor_revisar_repetido: lo mismo donde ya se resolvió quién guarda (app.autor_*).
---  · app.lista_sigue: en una lista, si sigue lo que agregó y quitó. Lo que sumó otra persona no estorba.
+--  · app.lista_sigue: en una lista, si sigue lo que agregó y quitó. Lo que sumó otra persona no estorba, salvo que haya
+--    dejado la lista vacía («ninguna») o que no se sepa qué vio: ahí debe seguir igual.
 --  · app.repetido_ya_no: para lo que no es un dato que se compare (se retiró, se canceló, se dio de baja). PT409, pista
 --    conflicto_version; con p_por y p_en, el detalle dice quién y cuándo.
+--
+-- dato_cambio, encendido o apagado, donde «Poner lo mío» puede entrar. Si la función exige la versión, volver a guardar
+-- se rechazaría hasta releer: ahí contesta app.repetido_ya_no, sin tarjeta.
 --
 -- No escriben nada y son internas. La de Material (1357) pasa a llamar a la común.
 --
 -- Varias unidades: «quién» y «cuándo» solo se buscan en la unidad de la sesión (app.guardado_choque, app.guardado_quien)
 -- o en la de quien guarda (app.autor_*).
 
--- p_ahora: esos datos como están. p_nuevo: lo que la persona dejó, {dato: valor}, solo lo que tocó. p_columnas
--- (opcional): {dato: [columnas]} si el dato no se llama como su columna.
+-- p_ahora: esos datos como están. p_nuevo: lo que la persona dejó, {dato: valor}, solo lo que tocó: lo que de verdad
+-- quedó escrito, no lo que mandó (si la función no escribió un dato, no va). p_columnas (opcional): {dato: [columnas]}
+-- si el dato no se llama como su columna.
 create function app.revisar_repetido(
   p_tabla text, p_registro uuid, p_ahora jsonb, p_nuevo jsonb, p_columnas jsonb default '{}') returns void
 language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
@@ -106,13 +111,16 @@ begin
   end if;
 end $$;
 
--- p_visto: la lista que vio al abrir. p_ahora: la que hay. p_nueva: la que mandó. Una lista nula es una vacía.
+-- p_visto: la lista que vio al abrir; null si no se sabe. p_ahora: la que hay. p_nueva: la que dejó. En estas dos, una
+-- lista nula es una vacía.
 create function app.lista_sigue(p_visto text[], p_ahora text[], p_nueva text[]) returns boolean
 language sql immutable set search_path = pg_catalog, pg_temp as $$
-  select not exists (select from unnest(p_nueva) x
-                      where x <> all (coalesce(p_visto, '{}')) and x <> all (coalesce(p_ahora, '{}')))
-     and not exists (select from unnest(p_visto) x
-                      where x <> all (coalesce(p_nueva, '{}')) and x = any (coalesce(p_ahora, '{}')))
+  select case
+    when p_visto is null or cardinality(coalesce(p_nueva, '{}')) = 0
+      then coalesce(p_ahora, '{}') <@ coalesce(p_nueva, '{}') and coalesce(p_nueva, '{}') <@ coalesce(p_ahora, '{}')
+    else not exists (select from unnest(p_nueva) x where x <> all (p_visto) and x <> all (coalesce(p_ahora, '{}')))
+     and not exists (select from unnest(p_visto) x where x <> all (p_nueva) and x = any (coalesce(p_ahora, '{}')))
+  end
 $$;
 
 -- p_ya_no: si lo que la persona dejó ya no está. Si no se puede saber (null), tampoco se contesta «listo». p_por es la
@@ -130,7 +138,8 @@ begin
                                                 'en', p_en)::text end;
 end $$;
 
--- La de Material se queda con sus parámetros y contesta lo mismo; compara la común.
+-- La de Material se queda con sus parámetros y compara la común. Encendida y con lo visto, como la llama Material,
+-- contesta lo mismo que antes; apagada o sin lo visto, ahora también enseña el choque.
 create or replace function app.material_revisar_repetido(
   p_tabla text, p_registro uuid, p_visto jsonb, p_ahora jsonb, p_nuevo jsonb, p_columnas jsonb default '{}') returns void
 language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$

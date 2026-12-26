@@ -113,7 +113,10 @@ begin
   assert app.lista_sigue('{A}', '{B}', '{A,B}'), 'otra quitó algo que no era suyo';
   assert not app.lista_sigue('{A}', '{A}', '{A,B}'), 'le quitaron lo que agregó';
   assert app.lista_sigue('{A,B}', '{B,C}', '{B}') and not app.lista_sigue('{A,B}', '{A,B}', '{B}'), 'lo que quitó';
-  assert app.lista_sigue(null, '{A}', '{A}') and not app.lista_sigue(null, null, '{A}'), 'sin lo visto';
+  assert app.lista_sigue(null, '{B,A}', '{A,B}') and not app.lista_sigue(null, null, '{A}'), 'sin lo visto';
+  assert not app.lista_sigue(null, '{A,B}', '{A}'), 'sin lo visto no se sabe si B la quitó ella: se enseña';
+  assert not app.lista_sigue('{}', '{B}', '{}') and not app.lista_sigue('{A}', '{B}', '{}')
+    and not app.lista_sigue('{A}', '{B}', null), 'dejó «ninguna» y ya hay una';
   assert app.lista_sigue('{}', null, '{}') and app.lista_sigue('{A}', '{}', null) and not app.lista_sigue('{A}', '{A}', null), 'vacías';
 end $$;
 
