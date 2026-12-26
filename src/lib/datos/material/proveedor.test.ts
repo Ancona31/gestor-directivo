@@ -16,6 +16,8 @@ function clienteDe(respuestas: Record<string, { data?: unknown; error?: unknown 
 }
 const ID = "11111111-1111-4111-8111-111111111111";
 const OTRO = "22222222-2222-4222-8222-222222222222";
+const CLAVE = "33333333-3333-4333-8333-333333333333";
+const vista = (empresa: string | null) => ({ visto: congelar({ empresa }), clave: CLAVE });
 const respuesta = {
   solicitudId: ID,
   fecha: "2026-06-17",
@@ -137,25 +139,27 @@ describe("la página", () => {
 
 describe("ligar una cuenta con su empresa", () => {
   const empresa = { data: [{ id: ID, nombre: "Ficticia", activo: true, contratos: [] }] };
-  it("solo cambia la referencia, nunca su nombre ni la empresa escrita", async () => {
+  it("manda a qué empresa la vio ligada y la clave contra repetidos", async () => {
     const { cliente, rpc } = clienteDe({ empresa_proveedora: empresa });
-    expect((await ligarPersona(cliente, ID, OTRO, true)).resultado.ok).toBe(true);
-    expect(rpc).toHaveBeenCalledWith("fn_cambiar_datos_proveedor", {
+    expect((await ligarPersona(cliente, ID, OTRO, true, vista(null))).resultado.ok).toBe(true);
+    expect(rpc).toHaveBeenCalledWith("fn_ligar_proveedor_material", {
       p_persona: OTRO,
-      p_nombre: null,
-      p_empresa_nombre: null,
-      p_referencia: ID,
+      p_empresa: ID,
+      p_visto: { empresa: null },
+      p_clave: CLAVE,
     });
   });
   it("una empresa que no es de este servicio, o quitar a quien está en otra: no se toca nada", async () => {
     const ajena = clienteDe({ empresa_proveedora: { data: [] } });
-    expect((await ligarPersona(ajena.cliente, ID, OTRO, true)).resultado.ok).toBe(false);
+    expect((await ligarPersona(ajena.cliente, ID, OTRO, true, vista(null))).resultado.ok).toBe(
+      false,
+    );
     const enOtra = clienteDe({
       empresa_proveedora: empresa,
       proveedores_del_servicio: { data: [{ personal_id: OTRO, nombre: "X", referencia: OTRO }] },
     });
-    await ligarPersona(enOtra.cliente, ID, OTRO, false);
+    await ligarPersona(enOtra.cliente, ID, OTRO, false, vista(ID));
     for (const c of [ajena, enOtra])
-      expect(c.rpc.mock.calls.map((x) => x[0])).not.toContain("fn_cambiar_datos_proveedor");
+      expect(c.rpc.mock.calls.map((x) => x[0])).not.toContain("fn_ligar_proveedor_material");
   });
 });
