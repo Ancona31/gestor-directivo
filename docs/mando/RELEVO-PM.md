@@ -4,7 +4,7 @@ Lo que solo estaba en la conversación. El estado de cada pedido y los números 
 
 ## Qué sigue
 
-1. **Pregunta abierta a Ángel, sin contestar:** aprobar la maqueta de alergias en Quirófano (76): https://claude.ai/artifact/NnFCqKMTDH8JWX1HtSSQVi. Botones «Aprobar maqueta» y «Quiero cambios». Si aprueba, avisar a Quirófano. Luego, de una en una, sus tres dudas (en «Esperando a Ángel» del tablero) y las demás, sin prisa.
+1. **Preguntas a Ángel:** la primera maqueta de alergias en Quirófano (76) le pareció muy grande; Quirófano hace otra, con una burbuja pequeña. Al llegar, enseñársela. Luego, de una en una, las dudas de alergias (en «Esperando a Ángel» del tablero) y las demás, sin prisa.
 2. **Pruebas que se le pidieron y no ha contestado:** Acceso, con una persona ficticia (nombre, turno, baja y reactivar), y abrir el enlace del día desde su WhatsApp, la primera en un teléfono real. Ya sabe que puede probar alergias, Material y el primer bloque de Quirófano.
 3. **Unir, de uno en uno y en orden de número.** Regla en `PROJECT-MANAGER.md`: rápidas en verde sobre el `sha`, revisión y archivos vistos. `mergeable_state` puede salir `unstable` si solo faltan las largas; `mergeable` debe ser `true`. Unidos hoy con esta regla: 273, 259, 276, 286, 257 y 284. Última en `develop` y en el ambiente de pruebas: 1363.
 
