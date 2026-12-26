@@ -188,7 +188,9 @@ Variables `PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD` (por defecto `localhost:543
 - **guardas**: secretos, frontera, aislamiento, capas, guardados, ganchos de `.claude/`, migraciones
   (contra la rama destino del PR) y formato de los archivos cambiados (solo en PR).
 - **verificar**: lint, tipos, pruebas, build.
-- **e2e**: Playwright contra un Supabase local, repartido en 4 máquinas.
+- **e2e**: Playwright contra un Supabase local, repartido en 4 máquinas. Los archivos que se omiten
+  enteros por una variable de entorno (capturas y mediciones a mano) no cuentan en el reparto:
+  `e2e/apoyo/omitidos.ts` los detecta solos, sin lista.
 - **supabase**: pruebas SQL contra el Supabase local, `src/tipos/bd.ts` al día y primer arranque.
 - **base-de-datos**: Postgres 16 de servicio, `scripts/bd-local.sh todo`, la demo, vaciar y el worker.
 - **base-de-datos-horas**: la misma suite con el reloj en tres horas, y la demo en cinco; una máquina
