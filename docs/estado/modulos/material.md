@@ -114,3 +114,4 @@ Palabras de Ángel, en `docs/especificacion/origen/material-de-osteosintesis.md`
 - **Contratos** `21346d83`: cuerpo del PR en el scratchpad `pr2.md`. Se abre al terminar la comprobación del 257.
 - **PR 257 en `c7778cee4`: pasa**, con una menor; REVISIÓN enviada. Pedido 47 terminado.
 - **PR 279 abierto: contratos** (2 de 4, `21346d83`, migración 1357), sobre la rama del 266. Cuando el 266 se una: traer `develop` y cambiar la base del 279 a `develop`. REPORTE al Project Manager cuando esté en verde. Luego, catálogo y pedido, que piden número.
+- **Pedido 2026-12-26-61 (Project Manager, 12:12), grave, antes que catálogo:** revisar el PR de Piso con la 1358 (Piso pasa el número). Impide, también con la protección apagada: dos pacientes en una cama, egresos a la vez que dicen «Egresado» sin guardar, «Deshacer» que toca otro egreso y liberar otra cama. Dos hospitales y dos personas a la vez. No contestar hasta la REVISIÓN.
