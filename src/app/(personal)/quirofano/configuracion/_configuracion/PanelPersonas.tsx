@@ -140,10 +140,13 @@ export function PanelPersonas({
           envio: [p.personalId, cambios],
           visto: vistoDePersona(p, cambios),
           lanzar: (visto, clave) =>
-            guardarPersonaAccion(p.personalId, cambios, p.version, { visto, clave }),
+            guardarPersonaAccion(p.personalId, cambios, p.version, { visto, clave }).catch(
+              fallaDeAccionCallada,
+            ),
           textos: (c) => textosDePersona(c, p, cambios, dir.servicios),
         });
-        if (r.ok)
+        if (!r) avisar({ titulo: "No se pudo. Vuelve a intentarlo.", tono: "rojo" });
+        else if (r.ok)
           setDir((d) => ({
             ...d,
             personas: d.personas.map((x) => (x.personalId === p.personalId ? r.persona : x)),
