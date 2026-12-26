@@ -139,6 +139,12 @@ excluye queda marcada «excluida» y un contrato vivo puede seguir usándola.
   Una pieza sin contrato no detiene lo demás y no se avisa, ni a la jefatura: eso solo se ve en la gestión
   del material (Ángel, 25-dic; cambia lo del 22-dic). Si nadie trae nada, lo confirma jefatura. Quién trae
   cada opción sí se le dice a la jefatura.
+- **Ya operado** (Ángel, 25-dic): no se le pide elegir material. Se ve el de esa cirugía en solo lectura (piezas
+  y vale); si se operó sin pedido, se dice. Si va a otra cirugía (tiene otra por hacer, volvió al protocolo o
+  se le agregó un pendiente de material), esa pide el suyo y no hereda ni el pedido ni la respuesta de la
+  anterior. Lo que se agrega después de salir de quirófano ya es de la siguiente, aunque la nota se cierre más
+  tarde. Con la nota abierta, si la cirugía no tiene pedido, lo que se elija es de ella
+  (aunque vaya retrasada); si ya lo tiene y pasó su hora, otro pendiente abre un pedido aparte. Al cerrar se cancela el pendiente de material de esa cirugía. Anular el cierre lo devuelve a «por hacer».
 - **Lo que jefatura marca a mano** manda sobre lo anterior; una respuesta del proveedor posterior y
   contraria la quita. También caduca si cambia el día o el proveedor.
 - **Cambiar el pedido:** la opción que queda igual conserva su respuesta; la que cambia en piezas,

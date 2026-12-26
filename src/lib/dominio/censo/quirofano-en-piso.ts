@@ -19,6 +19,8 @@ export interface OperacionEnPiso {
   cuando: string | null;
   procedimiento: string | null;
   urgencia: boolean;
+  /** Requería material de osteosíntesis (o ya se pidió). */
+  material?: boolean;
 }
 
 export interface ProgramacionEnPiso {
@@ -58,6 +60,7 @@ export interface CirugiaLeida {
   salida_quirofano: string | null;
   cerrada_en: string | null;
   procedimiento: string | null;
+  requiere_material?: boolean | null;
 }
 
 /** El día (en la zona de la unidad) de un instante: «14 de diciembre». */
@@ -134,6 +137,7 @@ export function armarQuirofanoEnPiso(
         cuando: c.entrada_quirofano ?? c.salida_quirofano ?? c.cerrada_en,
         procedimiento: c.procedimiento,
         urgencia: c.origen === "urgencia",
+        ...(c.requiere_material ? { material: true } : null),
       });
     } else if (c.estado === "suspendida" || c.estado === "cancelada") {
       const s = suspensionDe.get(c.id);
