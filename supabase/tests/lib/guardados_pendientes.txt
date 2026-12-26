@@ -65,7 +65,4 @@ material si-o-no
 material sistema
 material usado
 acceso camas-censables
-acceso grado-y-rotacion
 acceso horario-jefatura
-acceso matricula-y-rol
-acceso nombre-y-telegram
