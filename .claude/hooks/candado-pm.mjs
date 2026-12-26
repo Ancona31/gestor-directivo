@@ -1,5 +1,5 @@
 // Candado del Project Manager: solo actúa si la sesión está en la rama mando.
-// Deja escribir en docs/mando/, leer el repositorio y unir PR. Lo demás lo detiene.
+// Deja escribir en docs/mando/, leer los documentos (no el código ni las maquetas) y unir PR. Lo demás lo detiene.
 import { spawnSync } from "node:child_process";
 import { realpathSync } from "node:fs";
 import path from "node:path";
@@ -42,6 +42,11 @@ const GIT = new Set([
   "ls-remote",
 ]);
 
+const LEIBLE =
+  /^(docs\/(mando|estado|decisiones|especificacion|planes)(\/.*)?(?<!\.html|\.png|\.jpe?g|\.webp|\.svg)|[^/]+\.md)$/;
+const CONCLUSION =
+  "no lees código, cambios de código ni maquetas: llenan tu conversación. Pídele la conclusión a la sesión que lo cuida.";
+
 const detener = (motivo) => {
   console.error(
     `Candado del Project Manager: ${motivo} Este trabajo es de otra sesión: mándale un pedido.`,
@@ -49,7 +54,7 @@ const detener = (motivo) => {
   process.exit(2);
 };
 const reescribir = (motivo) => {
-  console.error(`Candado del Project Manager: ${motivo} Escribe el comando de otra forma.`);
+  console.error(`Candado del Project Manager: ${motivo} Hazlo de otra forma.`);
   process.exit(2);
 };
 
@@ -65,6 +70,24 @@ function relativa(archivo, raiz) {
       base = path.dirname(base);
     }
   }
+}
+
+/** Detiene la lectura de un archivo o carpeta del repositorio que no sea de documentos. */
+function revisarLectura(archivo, raiz, desde = raiz) {
+  const ruta = relativa(path.resolve(desde, archivo.replace(/[*?[].*$/, "")), raiz);
+  if (ruta.startsWith("..")) return; // Fuera del repositorio: resultados guardados por la aplicación.
+  if (!LEIBLE.test(ruta)) detener(CONCLUSION);
+}
+
+/** Revisa las rutas que recibe cat, head, tail, grep o wc. */
+function revisarLector(programa, args, raiz, desde) {
+  let rutas = args.filter((a, i) => !a.startsWith("-") && !/^-(n|c|m|A|B|C|e|f)$/.test(args[i - 1]));
+  if (programa === "grep") {
+    if (!args.some((a) => /^-e/.test(a))) rutas = rutas.slice(1);
+    const recursivo = args.some((a) => /^-(?!-)[a-zA-Z]*[rR]/.test(a) || a === "--recursive");
+    if (recursivo && !rutas.length) rutas = ["."];
+  }
+  for (const r of rutas) revisarLectura(r, raiz, desde);
 }
 
 /** Parte el comando en órdenes y palabras respetando comillas. Null si trae algo que no se puede revisar. */
@@ -115,6 +138,21 @@ function revisarGit(args) {
     )
   )
     detener("esa opción de git no está permitida.");
+  if (["show", "diff", "log"].includes(sub)) {
+    const corte = resto.indexOf("--");
+    const rutas = corte < 0 ? [] : resto.slice(corte + 1);
+    const deArchivo = resto.filter((a) => !a.startsWith("-") && /^[^:]+:./.test(a));
+    for (const a of deArchivo)
+      if (!LEIBLE.test(path.posix.normalize(a.slice(a.indexOf(":") + 1)))) detener(CONCLUSION);
+    const pideCambios = resto.some((a) => /^(-p|-u|-U\d*|--patch.*|--unified.*|-L.*|-c|--cc)$/.test(a));
+    const soloNombres = resto.some((a) =>
+      /^(--stat|--shortstat|--numstat|--name-only|--name-status|-s|--no-patch)/.test(a),
+    );
+    const soloDocumentos = rutas.length && rutas.every((a) => LEIBLE.test(path.posix.normalize(a)));
+    const enseña = pideCambios || (sub !== "log" && !soloNombres && !deArchivo.length);
+    if (enseña && !soloDocumentos)
+      reescribir("usa --stat para ver solo los nombres; no lees cambios de código.");
+  }
   if (
     sub === "add" &&
     !(
@@ -149,7 +187,21 @@ function revisarGh(args) {
     (a, i) =>
       (/^(-X|--method)$/.test(a) && args[i + 1] === "GET") || /^(-X|--method)=?GET$/.test(a),
   );
-  if (!escribe || metodo) return;
+  if (!escribe || metodo) {
+    const ruta = args.slice(1).find((a) => /^\/?(repos|search|user|orgs)\b/.test(a)) ?? "";
+    if (
+      /\/git\/blobs|\/logs\b|^\/?search\/code/.test(ruta) ||
+      /\.(diff|patch|raw)\b/.test(texto) ||
+      (/\/contents\//.test(ruta) &&
+        !LEIBLE.test(ruta.replace(/^.*?\/contents\//, "").replace(/\?.*$/, "")))
+    )
+      detener(CONCLUSION);
+    const filtro = args.some((a) => /^(--jq|-q)/.test(a));
+    if (!filtro) reescribir("agrega --jq y pide solo los datos que necesitas.");
+    if (/\bpatch\b/.test(texto) || (/\/(files|compare\/)/.test(ruta) && /--jq[ =]\.(\[\])?( |$)/.test(texto)))
+      detener(CONCLUSION);
+    return;
+  }
   const ruta = args.find((a) => /^repos\/[^/\s]+\/[^/\s]+\/pulls\/\d+\/merge$/.test(a));
   const une = ruta && /(^| )(-X|--method)[ =]?PUT( |$)/.test(texto);
   if (!une) detener("en GitHub solo puedes leer y unir PR.");
@@ -169,16 +221,26 @@ try {
   if (herramienta === "Bash") {
     const ordenes = partir(datos.command.replace(/\s2>(&1|\/dev\/null)(?=[\s;|&]|$)/g, ""));
     if (!ordenes) reescribir("usa comandos sencillos, sin redirecciones ni variables.");
+    let desde = cwd ?? raiz;
     for (const [programa, ...args] of ordenes) {
       if (programa === "git") revisarGit(args);
       else if (programa === "gh") revisarGh(args);
       else if (!LECTURA.has(programa)) reescribir(`«${programa}» no está permitido.`);
+      else if (programa === "cd") desde = path.resolve(desde, args[0] ?? ".");
+      else if (/^(cat|head|tail|grep|wc)$/.test(programa)) revisarLector(programa, args, raiz, desde);
     }
   } else if (["Edit", "Write", "NotebookEdit"].includes(herramienta)) {
     const archivo = datos.file_path ?? datos.notebook_path;
     if (!archivo || !relativa(archivo, raiz).startsWith(CARPETA))
       detener(`solo puedes escribir en ${CARPETA}.`);
-  } else detener("no publicas páginas ni maquetas.");
+  } else if (herramienta === "Read") revisarLectura(datos.file_path, raiz);
+  else if (herramienta === "Grep") revisarLectura(datos.path ?? ".", raiz, cwd);
+  else if (/^(Agent|Task)$/.test(herramienta))
+    detener("no lanzas ayudantes: lo investiga la sesión que cuida esa parte.");
+  else if (/__list_sessions$/.test(herramienta))
+    reescribir("no abras la lista de sesiones; el id de cada una está en docs/mando/TABLERO.md.");
+  else if (/__read_(artifact|shared_artifact|file)$/.test(herramienta)) detener(CONCLUSION);
+  else detener("no publicas páginas ni maquetas.");
 } catch (error) {
   detener(`no pude revisar la acción (${error.message}).`);
 }

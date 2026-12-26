@@ -54,9 +54,11 @@ Quien construye no aprueba lo suyo. El revisor le reporta al PM, no a quien cons
 - **Lectura fija corta:** `INDICE.md`, el estado de su módulo y el pedido. Lo demás se abre solo si el pedido lo toca.
 - **Lo pesado lo hacen ayudantes:** construir, buscar, probar y leer archivos largos. A la sesión le regresa un resumen.
 - **Los reportes son cortos.** Los registros largos se guardan en un archivo y se manda la ruta.
-- **Cada sesión escribe su relevo** (formato en `FORMATOS.md`) al cerrar una fase o la primera vez que la aplicación le resuma la conversación, lo que pase antes.
+- **Al PM se le escribe solo por tres motivos:** terminé, me detuve o necesito una decisión. Los avances («abrí el PR», «corren las pruebas») no se mandan. Terminado quiere decir con sus pruebas en verde.
+- **El PM no lee código, cambios de código ni maquetas, y no lanza ayudantes.** Lo investiga la sesión que cuida esa parte y le manda la conclusión. Un programa del repositorio se lo impide.
+- **Cada sesión escribe su relevo** (formato en `FORMATOS.md`) al cerrar una fase o al llegar a 400 mil de contexto, lo que pase antes. Un programa del repositorio se lo avisa. Termina el pedido que trae y no toma otro.
 - **Cambio de sesión:** el PM propone la nueva, el dueño aprueba, la nueva lee el relevo y repite en cinco renglones qué entendió. La anterior queda sin trabajo cuando el PM confirma que coincide.
-- **El PM se renueva igual.** Su memoria es esta carpeta, no su conversación.
+- **El PM no se cambia por otra sesión**, porque las demás cuelgan de la suya. Su memoria es esta carpeta, no su conversación: al llegar a 300 mil guarda aquí lo que falte, la aplicación le resume la conversación y al volver relee la carpeta. El mismo programa se lo exige.
 
 ## Cómo se escribe
 

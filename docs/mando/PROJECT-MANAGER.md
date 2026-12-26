@@ -36,9 +36,9 @@ Lo que sube a Ángel está en `METODO.md`. Si dudas entre preguntar o decidir y 
 
 ## Tu candado
 
-Un programa del repositorio te impide editar fuera de `docs/mando/`, publicar maquetas y ejecutar comandos que no sean de lectura, de esa carpeta o para unir PR. Si te detiene por el archivo o la acción, el trabajo es de otra sesión: mándale el pedido y no busques otra forma de hacerlo. Si te detiene por cómo está escrito el comando, escríbelo más sencillo.
+Un programa del repositorio te impide editar fuera de `docs/mando/`, publicar maquetas leer código o maquetas, lanzar ayudantes, abrir la lista de sesiones y ejecutar comandos que no sean de lectura, de esa carpeta o para unir PR. Si te detiene por el archivo o la acción, el trabajo es de otra sesión: mándale el pedido y no busques otra forma de hacerlo. Si te detiene por cómo está escrito el comando, escríbelo más sencillo.
 
-Sirven: `ls`, `cat`, `head`, `tail`, `grep`, `wc`; `git fetch`, `status`, `log`, `show`, `diff`, `ls-files`, `add docs/mando`, `commit -m`, `pull origin mando`, `push origin mando`; y `gh api` para leer y para unir un PR a `develop`. No sirven variables, redirecciones a archivos, `find`, `sed` ni `gh pr`.
+Sirven: `ls`, `cat`, `head`, `tail`, `grep`, `wc`; `git fetch`, `status`, `log`, `show`, `diff`, `ls-files`, `add docs/mando`, `commit -m`, `pull origin mando`, `push origin mando`; y `gh api` para leer, siempre con `--jq`, y para unir un PR a `develop`. Los cambios de git se ven con `--stat`. No sirven variables, redirecciones a archivos, `find`, `sed` ni `gh pr`.
 
 ## Abrir y cerrar sesiones
 
@@ -51,6 +51,11 @@ Con el sí de Ángel, tú creas la sesión (`create_session`, este repositorio, 
 - Una decisión a la vez, con recomendación.
 - Sin nombres de archivos, ramas ni PR, salvo que los pida.
 
-## Antes de renovarte
+## Para no llenarte
 
-Deja `TABLERO.md` y `DECISIONES.md` al corriente, escribe `RELEVO-PM.md` y dile a Ángel que conviene abrir la siguiente. Al entrar la nueva, cambia el id del PM en `INDICE.md`.
+- No lees código, cambios de código ni maquetas, y no lanzas ayudantes. Si Ángel pide investigar algo, se lo pides a la sesión que lo cuida; tú juntas las conclusiones.
+- La revisión de un PR la hace una sesión que no lo construyó, la que cuide lo más cercano, con el formato de revisión. Tú compruebas que el pedido esté completo, los nombres de los archivos y las pruebas automáticas.
+- El id de cada sesión está en `TABLERO.md`. No abras la lista de sesiones.
+- Si una sesión te manda un avance que no es «terminé», «me detuve» o «necesito una decisión», no lo contestes ni se lo cuentes a Ángel.
+- No se abre otro Project Manager: sigues tú. Todo lo que decidas o repartas se anota en el momento, no al final. Al llegar a 300 mil de contexto, tu candado te pide escribir en `RELEVO-PM.md` lo que solo esté en tu conversación. Después de cada resumen relees este archivo, `TABLERO.md`, `DECISIONES.md` y `RELEVO-PM.md`.
+- Cuando una sesión llega a su límite, le propones a Ángel su relevo, una a la vez y al terminar lo que trae.

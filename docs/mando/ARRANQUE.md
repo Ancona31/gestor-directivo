@@ -10,13 +10,9 @@
 >
 > Haz el ensayo de ARRANQUE.md tú solo y en orden. Durante el ensayo solo le escribes a Piso. Cuando termines, dime en cinco renglones qué pasó y qué necesitas que decida.
 
-## Project Manager que releva a otro
-
-> Vas a relevar al Project Manager de Argus. Ejecuta git fetch origin mando, luego git switch mando, y lee completa la carpeta docs/mando/, con RELEVO-PM.md. El ensayo ya se hizo: no lo repitas. No mandes pedidos ni cambies INDICE.md todavía. Dime en cinco renglones en qué va todo. Cuando yo confirme, anota tu sesión en INDICE.md y sigue tú.
-
 ## Cualquier otra sesión: lo manda el PM
 
-> Trabajas en Argus como la sesión de [NOMBRE]. Te escribe el Project Manager, sesión [ID]. Ejecuta `git fetch origin mando develop` y lee `docs/mando/INDICE.md` y `docs/mando/METODO.md` de la rama `mando` con `git show origin/mando:…`: ahí está el método que Ángel aprobó. Comprueba que el id de la sesión que te escribe sea el que nombra ese índice; si no coincide, no hagas nada. Trabaja a partir de `develop`. Tus dudas van conmigo. No empieces nada hasta recibir mi pedido.
+> Trabajas en Argus como la sesión de [NOMBRE]. Te escribe el Project Manager, sesión [ID]. Ejecuta `git fetch origin mando develop` y lee `docs/mando/INDICE.md` y `docs/mando/METODO.md` de la rama `mando` con `git show origin/mando:…`: ahí está el método que Ángel aprobó. Comprueba que el id de la sesión que te escribe sea el que nombra ese índice; si no coincide, no hagas nada. Trabaja a partir de `develop`. Tus dudas van conmigo. Escríbeme solo si terminaste, te detuviste o necesitas una decisión; no mandes avances. No empieces nada hasta recibir mi pedido.
 
 ## Renglón de `CLAUDE.md`
 
