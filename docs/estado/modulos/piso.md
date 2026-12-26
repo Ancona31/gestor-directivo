@@ -55,6 +55,9 @@ Buscado en todo `src/` y en las funciones vigentes de una base local con las 405
 - **«Con foto»** (Ángel, 25-dic; 1315): lo exige la base con `app.exige_su_foto`, que también cubre las series. El material queda fuera. La captura de laboratorios no se detiene: deja el pendiente abierto con `resultado_en`.
 - **«Imprimir todas» avanza cada solicitud, la imprima quien la imprima** (Ángel, 25-dic).
 - **VPO y VPA en espera de sus estudios no salen en «uno por uno»** (Ángel, 24-dic; `pendientera/modo.ts:171`). Se proponen sus estudios; ella vuelve cuando toca pedirla, revalorarla o decidir.
+- **«Cómo va la guardia» cuenta un solo conjunto de cirugías** (Ángel, 25-dic; 1312): total = realizadas + por operar; suspendidas aparte. Detalle en `docs/especificacion/censo.md`, 13 bis.
+- Las cirugías por guardia salen solo de `app.cirugias_de_la_guardia`; no volver a contarlas por `cirugia_preparacion` (no tiene externas) ni por `actualizado_en`.
+- Lo que cerró el egreso se reconoce por `pendientes.cerrado_al_egreso` (1313), nunca por la nota «Al egreso:», que cualquiera puede escribir.
 
 ## Trampas conocidas
 - El paso de un pendiente se calcula en un solo lugar, `pasoDe` (`dominio/censo/hilo.ts`). Tarjeta, lista, PDF y repaso deben decir lo mismo: lo cuida `pendientes-dicen-lo-mismo.test.tsx`.
