@@ -48,7 +48,7 @@ Las que hoy existen se cambian por una nueva cuando entregan su relevo (pasos en
 | 2026-12-26-2 · Maqueta: completar pendientes con menos toques y antecedentes en un toque | Piso | 25-dic-2026 | Maqueta lista: https://claude.ai/artifact/Fmn6ZE4cNkHdENBJ2sA8yR. Aprobadas la A para completar y los antecedentes en el renglón. Las construye el relevo de Piso: antecedentes junto con alergias de la fase 1, porque tocan lo mismo; luego la A | Relevo de Piso |
 | 2026-12-26-3 · Maqueta: liberar la programación y enlace público del día | Quirófano | 25-dic-2026 | Terminado. Aprobadas la franja y el enlace con nombre completo: https://claude.ai/artifact/52y6N2hFPSDWMpsV8sEnv3 | — |
 | 2026-12-26-7 · Construir el enlace público del día | Quirófano | 25-dic-2026 | En construcción. Decidido por el PM: también se comparte y se apaga desde Programación oficial, y la hoja de compartir sale al cerrar la de impresión. Al terminar toca su relevo: ya se resumió | Quirófano |
-| 2026-12-26-6 · Construir la franja para liberar la programación | Quirófano | 25-dic-2026 | Terminado, PR 243, sin migración: lo revisa Rendimiento (2026-12-26-13). El enlace del día es el PR 244 y va después | Rendimiento |
+| 2026-12-26-6 · Construir la franja para liberar la programación | Quirófano | 25-dic-2026 | Terminado, revisado y unido (PR 243). Dos detalles de celular van en el PR 244, el del enlace | — |
 | 2026-12-26-4 · «Sin contrato» solo en gestión, y no pedir material a un operado (dos PR) | Material | 25-dic-2026 | PR 236 («sin contrato») revisado y unido. PR 238 (operado), migración final 1312: lo que vio Ángel quedó bien, pero no pasó la revisión de Rendimiento (2026-12-26-12) por tres casos cercanos. Material corrige, con una línea cedida de `fn_cerrar_cirugia` y `llevaMaterial`; Rendimiento comprueba y se une después del 232. Luego, relevo de Material: llegó a su límite | Material y Rendimiento |
 | Control para que las sesiones no se llenen (PR 239). Al unirlo, cada sesión lo recibe con su siguiente pedido | Rendimiento anterior, por encargo directo de Ángel | 26-dic-2026 | Terminado y unido | — |
 | Relevo de Base, Acceso, Piso y Quirófano: pasaron su límite de 400 mil o ya se resumieron | PM | 26-dic-2026 | Proponérselo a Ángel, una a la vez, cuando terminen lo que traen | Base y Acceso |
@@ -99,5 +99,6 @@ La última en `develop` es la 1307.
 | 1312 | 1312 | Material | PR 238 |
 | 1313 | 1313 | Piso | PR 241 |
 | 1314 | 1315 | Piso | PR 240 y 242 |
+| 1316 | 1316 | Quirófano | PR 244 |
 
-Del 1316 en adelante está libre: el número se da al ir a unir, en el orden en que cada PR quede listo. Los PR 231 y 232 todavía dicen 1324 y 1325: cambian a 1310 y 1311 al ponerse al día.
+Del 1317 en adelante está libre: el número se da al ir a unir, en el orden en que cada PR quede listo. Los PR 231 y 232 todavía dicen 1324 y 1325: cambian a 1310 y 1311 al ponerse al día.
