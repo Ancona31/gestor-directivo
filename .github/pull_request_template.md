@@ -7,7 +7,7 @@
 <!-- Comandos que corriste y qué comprobaste a mano. Borra lo que no aplique. -->
 
 - [ ] `npm run lint` · `npm run tipos` · `npm run pruebas`
-- [ ] `npm run build` · `npm run e2e`
+- [ ] `npm run build` · `npm run e2e` (el CI del PR no corre e2e: corre aquí las de tu pantalla)
 - [ ] `npm run verificar` (secretos, frontera, migraciones)
 - [ ] `npm run bd:todo` (si toca SQL)
 - [ ] Revisado a mano en el navegador (indica pantalla y ancho)

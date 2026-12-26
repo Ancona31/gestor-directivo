@@ -55,7 +55,7 @@ export function CampanaMs({
           {sinCodigo.length ? (
             <section className="mst-pend" data-sin-codigo="" aria-label="Sin código">
               <h3>Sin código ({sinCodigo.length})</h3>
-              <ListaSinCodigo lista={sinCodigo} />
+              <ListaSinCodigo lista={sinCodigo} zona={zona} />
             </section>
           ) : null}
         </div>
