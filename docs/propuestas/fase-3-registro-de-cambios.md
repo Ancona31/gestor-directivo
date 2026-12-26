@@ -75,7 +75,7 @@ Una conexión por pestaña con uno a tres canales; hoy Quirófano abre dos conex
 - El aviso nunca lleva datos ni autoriza nada: solo dice «pregunta». El permiso se revisa siempre en la pregunta ([3]).
 
 ### Reconexión
-Se pregunta «¿qué cambió desde X?» al conectar, al volver a la pestaña o a la red, al desbloquear y **cada 60 s aunque el canal parezca vivo** (cada 6 s sin canal, como hoy). Si la pregunta falla, se repite; el cursor solo avanza cuando los datos nuevos ya se pintaron.
+Se pregunta «¿qué cambió desde X?» al conectar, al volver a la pestaña o a la red, al desbloquear y **cada 60 s aunque el canal parezca vivo** (cada 6 s sin canal, como hoy). La de 60 s y la de reconexión llevan un retraso al azar: si vuelve la red del hospital, las pantallas no preguntan ni releen todas a la vez. Los prioritarios dejan de preguntar cada 25 s: salen de la libreta. Si la pregunta falla, se repite; el cursor solo avanza cuando los datos nuevos ya se pintaron.
 
 Contesta con lectura completa si X es más viejo que lo guardado, de otra época o de otra persona o servicio, o si hay más de 200 cambios.
 
@@ -84,7 +84,7 @@ Va por `GET /api/cambios` y no por una acción: Next manda las acciones de una e
 ### Retención, interruptor y convivencia
 - **Se guarda un día.** Limpia una tarea por hora, servicio por servicio, como `limpiar_guardados_recibidos`. Anota el número más alto que borró: un cursor anterior recibe lectura completa.
 - **Interruptor por módulo y servicio** (`public.lectura_por_cambios`), igual que `proteccion_guardados`: apagado, la pantalla oye y relee como hoy. Quirófano, en todos los servicios del hospital a la vez.
-- **Freno de emergencia:** `app.pausar_registro(servicio)` deja de anotar y regresa ese servicio completo a la lectura de hoy; al reanudar, todos empiezan con lectura completa. Sirve si anotar llegara a estorbar un guardado.
+- **Freno de emergencia:** `app.pausar_registro(servicio)` deja de anotar y regresa ese servicio completo a la lectura de hoy; al reanudar, todos empiezan con lectura completa. Pausar y reanudar cambian la **época**: así se enteran las pantallas ya abiertas, en su siguiente pregunta. Sirve si anotar llegara a estorbar un guardado.
 - **Lo viejo sigue** hasta la fase 10: los disparadores, los dos canales y las huellas no se tocan. Cada pantalla oye lo viejo o lo nuevo, nunca ambos.
 
 ### Costo por guardado
@@ -96,11 +96,13 @@ Va por `GET /api/cambios` y no por una acción: Next manda las acciones de una e
 | Entregas de Realtime | Una por aviso y por pantalla conectada | Una por guardado, grupo y pantalla |
 
 **Cuánto puede costar de más cada guardado, y cuándo se detiene.** En una tabla de juguete local, con la máquina ocupada, anotar un renglón sumó unos 0.03 ms de mediana (de 0.054 a 0.077–0.086 ms) y hasta 0.3 ms en 95 de cada 100. No incluye el aviso ni buscar la cirugía, y no es la nube: solo dice que cabe. Por eso se mide de verdad en el PR 1, antes de anotar en todas las tablas:
-- **Qué se mide:** alergias, cama, egreso, mover cirugía y pedido de material, con disparador y sin él. Una persona, y luego 20 guardando a la vez en el mismo servicio.
+- **Qué se mide:** alergias, cama, egreso, mover cirugía y pedido de material, con el disparador de ensayo **completo**: búsqueda de cirugía, llave única y aviso al confirmar. Una persona, y luego 20 guardando a la vez en el mismo servicio.
+- **Cómo:** alternando con y sin disparador en la misma corrida, al menos 200 guardados por caso, y con la libreta ya llena de un día de renglones.
 - **Límite, por guardado completo en la base:** 5 ms más de mediana, o 10 ms más en 95 de cada 100. Y ninguna espera entre dos guardados distintos.
+- **Guardados que tocan muchas filas** (egreso con muchos pendientes, importar el Excel de material, liberar la programación): no más de 10 % del total. Por eso el disparador es por instrucción y no por fila.
 - **Si se pasa, se detiene ahí:** el PR 2 no empieza, se corrige el diseño y se vuelve a medir. Al cerrar el 2 y el 3 se repite con el mismo límite.
 
-El límite de Realtime es de 100 mensajes por segundo en el plan gratuito y 2,500 en Pro; al pasarse, desconecta (D, [4]). Con 50 pantallas, dos avisos en el mismo segundo ya llegan a 100. No se sabe qué plan tiene la nube.
+El límite de Realtime es de 100 mensajes por segundo en el plan gratuito y 2,500 en Pro; al pasarse, desconecta (D, [4]). Con 50 pantallas, dos avisos en el mismo segundo ya llegan a 100. El ambiente de pruebas tiene plan de pago, tamaño Micro.
 
 ### Alternativas descartadas
 - **Número consecutivo:** pierde cambios (arriba).
@@ -163,16 +165,24 @@ Retirar los disparadores, canales y huellas de antes es de Base, en la fase 10.
 - **Dos conexiones a la vez:** confirmar al revés, deshacer, transacción larga, limpieza mientras se pregunta y 100 guardados a la vez sin bloqueos.
 - **Navegador, dos personas:** cortar solo el canal, cortar la red, dormir la pestaña, tirar un aviso a propósito con el canal vivo, fallar la pregunta, volver a los dos días, restaurar otra época, perder el acceso, y entrar con PIN y bloquear. Al final lo que se ve es igual a recargar.
 - **Interruptor:** cada caso, encendido y apagado.
-- **Carga:** `gentio.mjs` hoy repite lecturas grabadas de un solo servicio. Hay que enseñarle a preguntar por cambios, a repartir a la gente en dos hospitales y a contar los avisos de Realtime.
+- **Carga** (`gentio.mjs`, lo cambia Rendimiento antes del PR 4): hoy repite lecturas grabadas de un solo servicio, el aviso es instantáneo y solo guarda pendientes. Falta:
+  - Que pregunte por cambios, con dos hospitales, y que cada pantalla declare sus clases.
+  - Conexiones reales de Realtime: cuántos avisos llegan, cuántos se pierden y con qué retraso.
+  - Guardar también cama, egreso, cirugía y material.
+  - Corridas de 5 minutos o más, con la misma semilla antes y después: en 45 s con 50 personas hay unos 7 guardados.
+  - Una muestra con navegadores reales, porque `/api/cambios` pasa por Next, y un modo en que todos se reconectan a la vez.
 
 | Medida | Hoy (24-dic, [rendimiento.md](../estado/modulos/rendimiento.md)) | Meta para cerrar la fase 3 |
 |---|---|---|
 | Consultas por guardado, pantalla ajena al cambio | Unas 40 | 0 |
 | Consultas por guardado, Censo | Unas 40 | 3 o menos (meta propuesta) |
-| Ver lo de otro, 50 personas | 21.5 y 33.2 s | 95 de cada 100 en 2 s, en Censo |
+| Ver lo de otro, 50 personas, **todas en Censo** | Sin medir así | 95 de cada 100 en 2 s |
+| Ver lo de otro, 50 personas, mezcla de pantallas | 21.5 y 33.2 s | Se anota; nunca peor que el 24-dic |
 | Abrir, 50 personas | 17.3 y 24.5 s | 1 s; si falta por otras pantallas, se anota para la fase 4 |
-| Peticiones con error, 50 / 100 personas | 10 y 15 % / 33 % | Ninguna |
-| Guardar, una persona | La tabla de guardados de ese documento | No más lento |
+| Peticiones con error, 50 personas, todas en Censo | Sin medir así (mezcla: 10 y 15 %) | Ninguna |
+| Peticiones con error, 100 personas | 33 % | Se anota; se resuelve en las fases 4 y 17 |
+| Guardar, una persona y 50 a la vez | Una: la tabla de guardados de ese documento. 50: sin medir | Dentro del límite de la sección 2 |
+| No perder nada | Sin medir | Tras 500 cambios, con cortes y avisos tirados a propósito, toda pantalla es igual a recargar en 70 s o menos |
 
 **Ojo:** sin que nadie guarde, abrir con 100 personas ya tarda 5.9 s. Eso no lo arregla esta fase: es de las lecturas de cada pantalla, desde la 4, y del tamaño de la base, en la 17.
 
@@ -193,9 +203,7 @@ Retirar los disparadores, canales y huellas de antes es de Base, en la fase 10.
 
 **Archivos de otros módulos:** los PR 5, 6 y 7 tocan archivos de Piso y Quirófano. A cada dueña se le avisa antes de empezar, y el PR entra cuando ella no tenga abierto otro que los toque.
 
-**Pendiente:** qué plan de Supabase tiene la nube, por el límite de mensajes. Si fuera el gratuito, la prueba de 50 personas en la nube no serviría.
-
-**No se empieza** hasta que Rendimiento acepte este plan y estén cerradas las fases 1 y 2.
+**No se empieza** hasta que estén cerradas las fases 1 y 2. A Rendimiento se le avisa la fecha, para tener lista la carga antes del PR 4.
 
 **Sin comprobar.** Nada se construyó, y solo se midió la tabla de juguete de la sección 2. Falta ver el costo real de anotar, el comportamiento en la nube, en teléfonos reales y en Safari, y cuánto dura ahí el token de la sesión. La documentación de Realtime que se leyó no promete que todo aviso llegue ni su orden; el diseño no depende de eso.
 
