@@ -4,11 +4,16 @@ import {
   alternarTodo,
   avisosDeSolicitud,
   cambioAlgo,
+  choqueDeRespuesta,
   concentradoDe,
   firmaDe,
   horario,
+  loQueNoChoco,
+  loQueQueda,
+  loQueVe,
   lunesDe,
   marcarNinguna,
+  marcasConLoSuyo,
   marcasDe,
   nssEnGrupos,
   rangoDeSemana,
@@ -155,4 +160,130 @@ it("días, horas, NSS y concentrado", () => {
   expect(
     concentradoDe([{ tipo: "pieza", nombre: "Clavo", claves: ["1"], cantidad: 0, sin_numero: 2 }]),
   ).toMatchObject([{ cantidad: 0, sinNumero: 2, complementos: [] }]);
+});
+
+describe("dos personas de la misma empresa", () => {
+  const por = { nombre: "Proveedora Uno", tipo: "proveedor", grado: null, tu: false };
+  const cambio = (dato: string, ahora: unknown, en = "2026-06-16T15:00:00Z") => ({
+    dato,
+    ahora,
+    por,
+    en,
+  });
+  const envio = { tengo: ["a", "c", "d"], noTengo: ["b"], nota: "" };
+
+  it("lo que vio: el estado de cada clave y la nota", () => {
+    const s = una();
+    expect(loQueVe(s)).toEqual({
+      a: "pendiente",
+      b: "pendiente",
+      c: "pendiente",
+      d: "pendiente",
+      nota: null,
+    });
+    // Hay que confirmarla otra vez: aunque venga marcada, sigue pendiente.
+    const otra = una({}, [
+      {
+        opcion_id: "o1",
+        orden: 1,
+        nombre: "DHS",
+        renglones: [pieza("a", { contestada: true, marcada: true })],
+      },
+    ]);
+    expect(loQueVe(otra).a).toBe("pendiente");
+    expect(loQueQueda({ ...envio, nota: " Sí " })).toEqual({
+      a: "confirmada",
+      b: "sin_existencia",
+      c: "confirmada",
+      d: "confirmada",
+      nota: "Sí",
+    });
+  });
+
+  it("enseña las piezas por su nombre, juntas, con el último momento; un juego sale una vez", () => {
+    const s = una();
+    const r = choqueDeRespuesta(s, envio, loQueVe(s), {
+      tipo: "cambio",
+      datos: [
+        cambio("a", "sin_existencia"),
+        cambio("c", "sin_existencia", "2026-06-16T15:01:00Z"),
+        cambio("d", "sin_existencia"),
+        cambio("b", "confirmada"),
+      ],
+    });
+    expect(r.choque).toMatchObject({
+      datos: [
+        { ahora: "No tenemos: Pieza a, Tornillería", en: "2026-06-16T15:01:00Z", por },
+        { ahora: "Tenemos: Pieza b" },
+      ],
+    });
+    expect(r.tuyo).toBe("Tenemos: Pieza a, Tornillería\nNo tenemos: Pieza b");
+    expect(r.alAbrir).toBe("Al abrir estaba sin contestar");
+    expect(r.notaJunta).toBeNull();
+  });
+
+  it("las dos notas se pueden juntar solo si chocó nada más la nota y caben", () => {
+    const s = una();
+    const nota = (mia: string, mas: object[] = []) =>
+      choqueDeRespuesta(s, { ...envio, nota: mia }, loQueVe(s), {
+        tipo: "cambio",
+        datos: [...(mas as never[]), cambio("nota", "Llega el lunes")],
+      });
+    expect(nota("Falta el motor")).toMatchObject({
+      choque: { datos: [{ ahora: "Nota: «Llega el lunes»" }] },
+      tuyo: "Nota: «Falta el motor»",
+      notaJunta: "Llega el lunes\nFalta el motor",
+    });
+    expect(nota("Falta el motor", [cambio("a", "sin_existencia")]).notaJunta).toBeNull();
+    expect(nota("x".repeat(295)).notaJunta).toBeNull();
+    expect(nota("")).toMatchObject({ tuyo: "Sin nota", notaJunta: null });
+  });
+
+  it("«Dejar lo de ahora» suelta solo lo que chocó: lo demás marcado y la nota siguen", () => {
+    const s = una();
+    const m = { tengo: ["b"], nota: "Llega el lunes" };
+    const suyo = loQueNoChoco(s, m, loQueVe(s), {
+      tipo: "cambio",
+      datos: [cambio("a", "confirmada"), cambio("d", "confirmada")],
+    });
+    expect(suyo).toMatchObject({ renglones: { b: true }, nota: "Llega el lunes" });
+    // Al volver a leer: su compañera tiene la «a» y el juego; la «b» sigue sin contestar.
+    const si = { estado: "confirmada", contestada: true, marcada: true };
+    const leida = (b: Record<string, unknown>, x: Record<string, unknown> = {}) =>
+      una(x, [
+        { opcion_id: "o1", orden: 1, nombre: "DHS", renglones: [pieza("a", si), pieza("b", b)] },
+        {
+          opcion_id: "o2",
+          orden: 2,
+          nombre: "PFN",
+          renglones: [{ tipo: "juego", nombre: "J", claves: [clave("c", si), clave("d", si)] }],
+        },
+      ]);
+    expect(marcasConLoSuyo(leida({}), suyo)).toEqual({
+      nota: "Llega el lunes",
+      opciones: { o1: { si: ["a", "b"], no: false }, o2: { si: ["c"], no: false } },
+    });
+    // Alguien contestó la «b» o la nota mientras tanto: eso ya no se pisa.
+    const no = { estado: "sin_existencia", contestada: true, marcada: false };
+    const otra = marcasConLoSuyo(leida(no, { nota: "Sin motor" }), suyo);
+    expect(otra.opciones.o1.si).toEqual(["a"]);
+    expect(otra.nota).toBe("Sin motor");
+  });
+
+  it("lo que no se tocó no se guarda como suyo", () => {
+    const s = una({}, [
+      {
+        opcion_id: "o1",
+        orden: 1,
+        nombre: "DHS",
+        renglones: [pieza("a", { estado: "confirmada", contestada: true, marcada: true })],
+      },
+    ]);
+    const nada = loQueNoChoco(s, { tengo: ["a"], nota: " " }, loQueVe(s), {
+      tipo: "cambio",
+      datos: [],
+    });
+    expect(nada).toMatchObject({ renglones: {}, nota: undefined });
+    expect(marcasConLoSuyo(s, nada)).toEqual(marcasDe(s));
+  });
 });
