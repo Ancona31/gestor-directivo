@@ -16,11 +16,12 @@ Comprobado leyendo `develop` (98b1aea) y con dos personas a la vez en una base l
 2. **`src/lib/datos`:** si la base falla, `choqueDeError(error)` (`dominio/guardado.ts`) dice qué hay, quién y cuándo; pásalo a la pantalla. Si es null, es un error común.
 3. **Tarjeta:** `<ChoqueDeGuardado>`. «Poner lo mío» vuelve a guardar con `trasChoque(choque)`. «Guardar los dos» (`alJuntar`, `juntarTextos`), solo en textos. «Dejar…» (`alDejar`) quita de la ficha lo que no se guardó; la X solo cierra la tarjeta.
 4. **Función de la base,** con parámetros nuevos opcionales al final (`p_visto jsonb`, `p_clave uuid`) y el renglón ya apartado con `for update`:
-   - `r := app.guardado_repetido(p_clave, 'cama', datos)`; si no es nulo, contesta `r`. Al final, `app.guardado_listo(p_clave, resultado)`, solo con ids.
+   - `r := app.guardado_repetido(p_clave, 'cama', datos)`; si no es nulo, contesta `r` si lo suyo sigue (abajo). Al final, `app.guardado_listo(p_clave, resultado)`, solo con ids.
    - Un dato: `app.revisar_guardado('piso', 'public.estancias', id, p_visto, ahora, nuevo)`; si contesta «igual», no escribas.
    - Una lista: `app.lista_protegida(…)`. Si quitar exige confirmar (alergias): `app.lista_por_confirmar(…)`.
    - El paciente egresó: `app.avisar_egreso(id)`.
-   - Las cuatro son internas y toman unidad, servicio y persona de la sesión. **Antes** de llamarlas, comprueba que el renglón es de quien guarda.
+   - **Repetir enseña el choque** (1367): si se pierde la respuesta, otra persona cambia el dato y la primera repite, ve lo que hay ahora; nunca «listo» si lo suyo ya no está, encendido o apagado. Por eso, si `r` no es nulo (o la clave ya está en tu tabla), aparta el renglón y compara **antes** de contestar: un dato, `app.revisar_repetido('public.estancias', id, ahora, nuevo)`; una lista, `app.lista_sigue(visto, ahora, nueva)`; se retiró o se canceló, `app.repetido_ya_no(ya_no, por, en)` (en la pantalla, `quienLoCambio(error)`). «Poner lo mío» va con `trasChoque(choque)` o `soltarClave(choque)`: es otro guardado y lleva otra clave. Con `app.repetido_ya_no` (`conflicto_version`) no hay choque: la pantalla llama a `soltarClave()` ella misma; si no, cada toque se rechaza.
+   - Todas son internas y toman unidad, servicio y persona de la sesión. **Antes** de llamarlas, comprueba que el renglón es de quien guarda.
 5. **Deshacer** es lo mismo: lo visto es lo que la persona dejó. Regresa a lo que ese guardado reemplazó, en su lugar, y no se ofrece si ya estaba igual.
 6. En el mismo PR, quita la función de `scripts/guardados-permitidos.json` y el caso de `lib/guardados_pendientes.txt`. Si no puede chocar: `comment on function … is 'guardado: solo agrega un renglón'`.
 7. **Encender o apagar:** `select app.proteger_guardados(<servicio>, 'piso', true)`, solo quien opera la base. Quirófano, en todos los servicios del hospital a la vez.

@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   choqueDeError,
   claveDe,
+  clavesDeGuardado,
   congelar,
   juntarTextos,
+  quienLoCambio,
   quienYCuando,
   vistoTrasChoque,
   type Choque,
@@ -123,5 +125,42 @@ describe("la clave contra repetidos", () => {
     const b = claveDe(a, { cama: "214" }, nueva);
     const c = claveDe(b, { cama: "215" }, nueva);
     expect([a.clave, b.clave, c.clave]).toEqual(["k1", "k1", "k2"]);
+  });
+
+  it("«Poner lo mío» es otro guardado, aunque la otra persona regresó el dato a lo que se vio al abrir", () => {
+    let n = 0;
+    const { clave, soltar } = clavesDeGuardado(() => `k${++n}`);
+    const visto = congelar({ cama: "201" });
+    const mandar = (v: object) => clave(["208", v]);
+    expect(mandar(visto)).toBe("k1");
+    expect(mandar(visto)).toBe("k1"); // se perdió la respuesta y repite
+    const regreso: Choque = {
+      tipo: "cambio",
+      datos: [{ dato: "cama", ahora: "201", por: null, en: EN }],
+    };
+    const poner = () => {
+      soltar(regreso);
+      return mandar(vistoTrasChoque(visto, regreso));
+    };
+    expect(poner()).toBe("k2");
+    expect(poner()).toBe("k2"); // también se perdió esta respuesta
+    soltar({ ...regreso }); // vuelve a chocar: otra tarjeta
+    expect(mandar(visto)).toBe("k3");
+    soltar(); // ya se guardó
+    expect(mandar(visto)).toBe("k4");
+  });
+});
+
+describe("quién cambió lo que ya no está", () => {
+  it("lo dice si la base lo trae; si no, null", () => {
+    const e = error("conflicto_version", { por: LUNA, en: EN });
+    expect(quienLoCambio(e)).toEqual({ por: LUNA, en: EN });
+    expect(quienLoCambio(error("conflicto_version", { por: null, en: EN }))).toEqual({
+      por: null,
+      en: EN,
+    });
+    expect(quienLoCambio(error("conflicto_version", ""))).toBeNull();
+    expect(quienLoCambio(error("conflicto_version", "Clave (x)"))).toBeNull();
+    expect(quienLoCambio(error("dato_cambio", { por: LUNA, en: EN }))).toBeNull();
   });
 });
