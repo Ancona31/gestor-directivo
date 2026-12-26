@@ -115,9 +115,9 @@ option{background:var(--sup2);color:var(--tx)}
 @container ep (min-width:768px){.chi{display:none}.gran{display:block}.ep[data-op=t] [data-s=sala]{display:block}
 .tb{overflow:clip}.tb .hd{display:grid;grid-template-columns:136px minmax(0,1fr);position:sticky;top:0;z-index:4;background:var(--sup);border-bottom:2.5px solid light-dark(#8a8a8e,#8e8e93);font-size:.9375rem;font-weight:600}.tb .hd>span{padding:12px 6px 11px 16px}
 .gp{display:grid;grid-template-columns:136px minmax(0,1fr)}.gp+.gp{border-top:.5px solid var(--sep)}.gp.ns+.gp.ns,.gp+.gp.ns{border-top:2.5px solid light-dark(#8a8a8e,#8e8e93)}
-.sa{background:light-dark(#ececf1,#2c2c2e);padding:12px 6px 12px 16px}.sa>div{position:sticky;top:58px}
+.sa{background:light-dark(#ececf1,#2c2c2e);padding:12px 6px 12px 16px}.sa>div{position:sticky;top:58px}.gp:not(.ns) .sa{padding-top:14px}
 .sa b{display:block;font-size:1.375rem;line-height:1.12;letter-spacing:-.03em;font-weight:700}.sa.lg b{font-size:1.0625rem}
-.sa span{display:block;font-weight:600;margin-top:5px}.sa small{color:var(--tx);font-size:.9375rem;white-space:nowrap}
+.sa span{display:block;font-weight:600}.sa b+span{margin-top:5px}.sa small{color:var(--tx);font-size:.9375rem;white-space:nowrap}
 .rw+.rw{border-top:.5px solid var(--sep)}
 .rw,.tb .hd>div{display:grid;grid-template-columns:3.3rem minmax(0,1fr) minmax(0,1.25fr) minmax(0,1fr);gap:0 14px;padding:12px 14px;align-items:baseline;overflow-wrap:break-word;font-size:.9375rem}
 .rw time{font-weight:700;font-size:1.125rem;line-height:1.2;letter-spacing:-.02em}.rw time small{font-size:.9375rem;font-weight:400;letter-spacing:0}
@@ -200,7 +200,7 @@ option{background:var(--sup2);color:var(--tx)}
 .hj .g{background:#e4e4e4;padding:4px 6px;font-size:13px;border-bottom:.75px solid #555}
 .hj .f>*{overflow-wrap:break-word}.hj .f time b{font-size:13.5px}.hj .f .p{font-weight:600;font-size:12.5px}
 .hj .m{border:2.5px solid #000;border-top-width:0}.hj .mf .i{width:11px;height:11px;stroke-width:3;vertical-align:-1.5px}.hj .mf{background:#000;color:#fff;padding:3px 8px}.hj .m .f{border:0}
-.hj .gt{display:grid;grid-template-columns:108px minmax(0,1fr);border-bottom:.75px solid #888}.hj .gt.ns{border-top:2px solid #000}.hj .ct+.gt.ns{border-top:0}.hj .st{background:#e4e4e4;padding:6px 7px;border-right:1px solid #555;font-size:12px}.hj .st b{display:block;font-size:16px;line-height:1.1;font-weight:700}.hj .st.lg b{font-size:12.5px}.hj .st span{display:block;font-weight:600;margin-top:3px}.hj .gt .f:last-child{border-bottom:0}.hj .ct.tt{grid-template-columns:108px minmax(0,1fr);padding:0;column-gap:0}.hj .tt>span{padding:5px 7px}.hj .tt>div{display:grid;column-gap:10px;padding:5px 6px}
+.hj .gt{display:grid;grid-template-columns:108px minmax(0,1fr);border-bottom:.75px solid #888}.hj .gt.ns{border-top:2px solid #000}.hj .ct+.gt.ns{border-top:0}.hj .st{background:#e4e4e4;padding:6px 7px;border-right:1px solid #555;font-size:12px}.hj .st b{display:block;font-size:16px;line-height:1.1;font-weight:700}.hj .st.lg b{font-size:12.5px}.hj .st span{display:block;font-weight:600}.hj .st b+span{margin-top:3px}.hj .st small{font-size:11.5px;color:#000;display:inline;white-space:nowrap}.hj .gt .f:last-child{border-bottom:0}.hj .ct.tt{grid-template-columns:108px minmax(0,1fr);padding:0;column-gap:0}.hj .tt>span{padding:5px 7px}.hj .tt>div{display:grid;column-gap:10px;padding:5px 6px}
 .hj.vd .n,.hj.vd .vs b{color:var(--verde-institucional)}.hj.vd .hc b.n{font-size:15px}.hj.vd .vs,.hj.vd .vac{border-color:var(--verde-institucional)}.hj.vd .df,.hj.vd .pp{border-color:var(--verde-institucional)}.hj.vd .ct{background:var(--verde-institucional)}.hj.vd .st{background:var(--verde-claro);border-color:var(--verde-institucional)}.hj.vd .gt.ns{border-top-color:var(--verde-institucional)}.hj.vd .gt{border-bottom-color:#5F7F73}
 .hj .q .f{color:#333}.hj .q .f>*{text-decoration:line-through}
 .hj .cu{flex:1;min-height:0}.hj .pp{border-top:1px solid #000;padding-top:6px;display:flex;justify-content:space-between;gap:14px;font-size:11px}
@@ -324,7 +324,7 @@ const HT={mat:'07:30–14:00',ves:'14:00–20:30',noc:'20:30–07:00'};
 const TIT=['Hora','Paciente','Viene de','Cirugía','Serv.','Cirujano','Anestesiólogo'],TIT2=['Hora','Paciente','Cirugía','Cirujano y anestesiólogo'];
 const VISTA={
 t(L,d){const sp=x=>x.map(y=>`<span>${y}</span>`).join('');
- return`<div class="chi">${VISTA.a(L,d)}</div><section class="tar tb gran"><div class="hd" aria-hidden="true"><span>Sala y turno</span><div class="h2">${sp(TIT2)}</div><div class="h3">${sp(TIT)}</div></div>${porSala(L).map(([s,x])=>grupos(x,'turno').map(([t,y],i)=>`<div class="gp${i?'':' ns'}"><div class="sa${s.length>14?' lg':''}"><div><b>${s}</b><span>${TUR(t,d.fecha)}</span><small>${HT[t]}</small></div></div><div>${y.map(c=>{const cp=`<div class="cp"><b class="pac">${c.pac}</b><span class="x pro">${c.proc}</span></div>`,cc=`<div class="cc"><span class="cx">${c.px}</span><span class="x srv">${c.serv}</span></div>`;return`<div class="rw${Q(c)}"><time>${c.ini}<small>${c.fin}</small></time>${cp+cc}<div class="cd"><span class="x ciru" style="color:var(--tx)">${c.cir||''}</span>${c.ane?`<span class="x ane"><i>Anest.: </i>${c.ane}</span>`:''}</div>${marca(c)}</div>`}).join('')}</div></div>`).join('')).join('')}</section>`},
+ return`<div class="chi">${VISTA.a(L,d)}</div><section class="tar tb gran"><div class="hd" aria-hidden="true"><span>Sala y turno</span><div class="h2">${sp(TIT2)}</div><div class="h3">${sp(TIT)}</div></div>${porSala(L).map(([s,x])=>grupos(x,'turno').map(([t,y],i)=>`<div class="gp${i?'':' ns'}" role="group" aria-label="${s}, ${TUR(t,d.fecha)}"><div class="sa${s.length>14?' lg':''}"><div>${i?'':`<b>${s}</b>`}<span>${TUR(t,d.fecha)}</span><small>${HT[t]}</small></div></div><div>${y.map(c=>{const cp=`<div class="cp"><b class="pac">${c.pac}</b><span class="x pro">${c.proc}</span></div>`,cc=`<div class="cc"><span class="cx">${c.px}</span><span class="x srv">${c.serv}</span></div>`;return`<div class="rw${Q(c)}"><time>${c.ini}<small>${c.fin}</small></time>${cp+cc}<div class="cd"><span class="x ciru" style="color:var(--tx)">${c.cir||''}</span>${c.ane?`<span class="x ane"><i>Anest.: </i>${c.ane}</span>`:''}</div>${marca(c)}</div>`}).join('')}</div></div>`).join('')).join('')}</section>`},
 a(L,d){const G=porSala(L);
  return`${G.length>1?`<nav class="idx" aria-label="Ir a la sala">${G.map(([s,x],i)=>`<button data-a="ir" data-v="s${i}"${s.length>14?' class="lg"':''}>${s}<small>${cta(x.filter(va).length,'cirugía')}</small></button>`).join('')}</nav>`:''}<div class="salas">${G.map(([s,x],i)=>`<section class="tar sala" data-id="s${i}" style="overflow:hidden"><header><h3>${s}</h3><span>${cta(x.filter(va).length,'cirugía')}</span></header>${grupos(x,'turno').map(([t,y])=>`<h4>${TUR(t,d.fecha)}</h4><ul>${y.map(c=>`<li class="c${Q(c)}"><time>${c.ini}<small>${c.fin}</small></time><div>${marca(c)}<b class="pac">${c.pac}</b><span class="px">${c.px}</span><span class="mas">${[c.serv,c.proc,c.cir].filter(Boolean).join(' · ')}</span>${c.ane?`<span class="an">Anestesia: ${c.ane}</span>`:''}</div></li>`).join('')}</ul>`).join('')}</section>`).join('')}</div>`},
 b(L,d){let ya=d.fecha!==15;
@@ -343,21 +343,23 @@ c:['30px 44px 92px 168px 64px minmax(0,1fr) 38px 130px 136px',['Núm.','Hora','S
 const filaP=(op,c,n)=>{const[g,,fn]=COL[op],r=`<div class="f" style="grid-template-columns:${g}">${fn(c,n).map(x=>`<div>${x}</div>`).join('')}</div>`;return c.marca?`<div class="m${Q(c)}"><div class="mf">${I(MK[c.marca[0]][1])} <b>${MK[c.marca[0]][0]}</b>${c.marca[1]?` &nbsp; Antes: ${c.marca[1]}`:''}</div>${r}</div>`:r};
 const CT=['46px 150px 62px minmax(0,1fr) 36px 128px 138px',c=>[hora(c),`<span class="p">${c.pac}</span>`,c.proc,c.px,c.serv,c.cir||'',c.ane||'']];
 const filaT=c=>{const[g,fn]=CT,r=`<div class="f" style="grid-template-columns:${g}">${fn(c).map(x=>`<div>${x}</div>`).join('')}</div>`;return c.marca?`<div class="m${Q(c)}"><div class="mf">${I(MK[c.marca[0]][1])} <b>${MK[c.marca[0]][0]}</b>${c.marca[1]?` &nbsp; Antes: ${c.marca[1]}`:''}</div>${r}</div>`:r};
-const grupoT=(g,filas,sigue)=>`<div class="gt${g.i?'':' ns'}"><div class="st${g.s.length>14?' lg':''}"><b>${g.s}</b><span>${g.t}</span>${g.h}${sigue?'<br>continúa':''}</div><div>${filas.join('')}</div></div>`;
-/* Por sala: una sala que cabe completa no se parte; si no cabe en una hoja, sigue repitiendo sala y turno. */
+/* nom: 0, la sala ya se dijo en esta hoja; 1, su nombre; 2, viene de la hoja anterior. */
+const grupoT=(g,filas,nom)=>`<div class="gt${nom?' ns':''}"><div class="st${g.s.length>14?' lg':''}">${['',`<b>${g.s}</b>`,`<b>${g.s}, <small>continúa</small></b>`][nom]}<span>${g.t}</span>${g.h}</div><div>${filas.join('')}</div></div>`;
+/* Una sala que cabe completa no se parte. Si pasa a otra hoja, su nombre se repite una vez: «Sala 2, continúa». */
 function repartoT(d,Hc,R,med){
  const ct=`<div class="ct tt"><span>Sala y turno</span><div style="grid-template-columns:${CT[0]}">${TIT.map(x=>`<span>${x}</span>`).join('')}</div></div>`;
  const salas=porSala(d.filas).map(([s,x])=>grupos(x,'turno').map(([t,y],i)=>({s,i,t:TUR(t,d.fecha),h:HT[t],filas:y.map(filaT)})));
- med.innerHTML=`<div class="hj h vd">${Hc}<div class="cu"></div><div class="pp">x</div></div><div class="hj h vd" style="height:auto"><div class="z">${ct}</div>${salas.flat().map(g=>grupoT(g,g.filas)).join('')}</div>`;
- const A=e=>e.getBoundingClientRect().height,alto=A(med.querySelector('.cu'))-3,ac=A(med.querySelector('.z'));
- const E=[...med.querySelectorAll('.gt')];salas.flat().forEach((g,k)=>{const[c,x]=E[k].children;c.style.alignSelf='start';g.c=A(c)+3;g.z=[...x.children].map(A)});
- const sum=z=>z.reduce((a,b)=>a+b,0),H1=g=>Math.max(g.c,sum(g.z)+3);
- let cu=ct,us=ac,vac=true;const pasa=()=>{R.push([d,Hc,cu]);cu=ct;us=ac;vac=true};
- for(const G of salas){const h=sum(G.map(H1));if(!vac&&us+h>alto&&ac+h<=alto)pasa();
-  for(const g of G){if(us+H1(g)<=alto){cu+=grupoT(g,g.filas);us+=H1(g);vac=false;continue}
-   let tr=[],al=0,sig=0;g.filas.forEach((x,j)=>{if(us+Math.max(g.c+(sig?16:0),al+g.z[j]+3)>alto&&(tr.length||!vac)){if(tr.length){cu+=grupoT(g,tr,sig);sig=1}pasa();tr=[];al=0}tr.push(x);al+=g.z[j]});
-   cu+=grupoT(g,tr,sig);us+=Math.max(g.c+(sig?16:0),al+3);vac=false}}
- pasa()}
+ med.innerHTML=`<div class="hj h vd">${Hc}<div class="cu"></div><div class="pp">x</div></div><div class="hj h vd" style="height:auto"><div class="z">${ct}</div>${[0,1,2].map(n=>salas.flat().map(g=>grupoT(g,g.filas,n)).join('')).join('')}</div>`;
+ const A=e=>e.getBoundingClientRect().height,alto=A(med.querySelector('.cu'))-3,ac=A(med.querySelector('.z')),E=[...med.querySelectorAll('.gt')],T=salas.flat();
+ T.forEach((g,k)=>{g.c=[0,1,2].map(n=>{const c=E[n*T.length+k].firstElementChild;c.style.alignSelf='start';return A(c)+3});g.z=[...E[k].lastElementChild.children].map(A)});
+ const alt=(g,n,z)=>Math.max(g.c[n],z.reduce((a,b)=>a+b,0)+3);
+ let cu=ct,us=ac,vac=true;
+ for(const G of salas){let dicha=false,antes=false;
+  const nom=()=>dicha?0:antes?2:1,pasa=()=>{R.push([d,Hc,cu]);cu=ct;us=ac;vac=true;dicha=false},pon=(g,f,z)=>{const n=nom();cu+=grupoT(g,f,n);us+=alt(g,n,z);vac=false;dicha=antes=true};
+  const h=G.reduce((a,g,i)=>a+alt(g,i?0:1,g.z),0);if(!vac&&us+h>alto&&ac+h<=alto)pasa();
+  for(const g of G){if(us+alt(g,nom(),g.z)<=alto){pon(g,g.filas,g.z);continue}
+   let f=[],z=[];g.filas.forEach((x,j)=>{if(us+alt(g,nom(),[...z,g.z[j]])>alto&&(f.length||!vac)){if(f.length)pon(g,f,z);pasa();f=[];z=[]}f.push(x);z.push(g.z[j])});pon(g,f,z)}}
+ R.push([d,Hc,cu])}
 function hojas(op,cuales){
  const dd=liberados(),o=op==='b'?'v':op==='t'?'h vd':'h',R=[],med=$('#medir');
  const cab=d=>`<div class="hc">${LOGO}<div><b class="n">${H}</b><h2>Programación quirúrgica ${rango(cuales.length>1?dd:[d])}</h2><p>Datos de prueba</p></div><div class="vs"><b>Versión ${d.v}</b><small>Liberada ${d.lib}</small></div></div><div class="df">${may(largo(d.fecha))} de 2027<span>${cta(d.filas.filter(va).length,'cirugía')}${cambios(d).length?` · ${cta(cambios(d).length,'cambio')} contra la versión ${d.v-1}`:''}</span></div>`;
