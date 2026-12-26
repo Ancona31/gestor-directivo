@@ -70,6 +70,7 @@ import {
   type TareasOptimistas,
 } from "./tareas-optimistas";
 import { mostrarSigue } from "./barra-sigue";
+import { useAnunciaDeshacer } from "./deshacer-a-la-vista";
 import { FICHA_FORMATO, folioImpreso, formatoAlCompletar, seEmite } from "@/lib/dominio/formatos";
 import { HojaSolicitud, type SolicitudAbierta } from "./formatos/HojaSolicitud";
 import { HojaFormatos, type FormatosAbiertos } from "./formatos/HojaFormatos";
@@ -364,6 +365,8 @@ export function ProveedorPiso({
   const [tareas, setTareas] = useState<TareasOptimistas>(() => new Map());
   const toques = useRef(0);
   const [aviso, setAviso] = useState<AvisoPiso | null>(null);
+  // Con su botón («Deshacer») a la vista, el aviso de prioritarios no se abre encima.
+  useAnunciaDeshacer(Boolean(aviso?.accion));
   const [sesionVencida, setSesionVencida] = useState(false);
   const ultimaCarga = useRef(0);
   /** Cuándo llegaron los datos que se ven (cada lectura del servidor trae su lista). */

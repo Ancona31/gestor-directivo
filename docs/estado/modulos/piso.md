@@ -1,4 +1,4 @@
-# Piso · actualizado 24-dic-2026
+# Piso · actualizado 26-dic-2026
 
 Comprobado leyendo el código de `develop` (8c817ed); no se corrió la app ni sus pruebas. Lo marcado **[doc]** solo lo dicen documentos o la sesión anterior.
 
@@ -56,6 +56,7 @@ Buscado en todo `src/` y en las funciones vigentes de una base local con las 405
 - **VPO y VPA en espera de sus estudios no salen en «uno por uno»** (Ángel, 24-dic; `pendientera/modo.ts:171`). Se proponen sus estudios; ella vuelve cuando toca pedirla, revalorarla o decidir.
 
 ## Trampas conocidas
+- Nada debe abrirse encima de un «Deshacer», que se va solo: quien lo pinta lo anuncia con `useAnunciaDeshacer` y el aviso de prioritarios espera (`_piso/deshacer-a-la-vista.ts`).
 - El paso de un pendiente se calcula en un solo lugar, `pasoDe` (`dominio/censo/hilo.ts`). Tarjeta, lista, PDF y repaso deben decir lo mismo: lo cuida `pendientes-dicen-lo-mismo.test.tsx`.
 - Un pendiente puede tener varias solicitudes: una consulta que esperaba una sola tiró la lista de todo el servicio (1296).
 - Lo que pidieron VPO y VPA llega dos veces con el mismo id.
@@ -67,12 +68,17 @@ Buscado en todo `src/` y en las funciones vigentes de una base local con las 405
 - **Usa:** en vivo, protección de guardados y permisos (base común); catálogos y programación de Quirófano; panel de Material; sesión y PIN de Acceso.
 - **Lo usan:** `_piso/MarcoPiso.tsx` y `_piso/datos.ts` sirven a Quirófano, Colegiada y Jefatura; cambiarlos afecta a todos. Conviene que Base decida de quién son.
 
-## RELEVO 24-dic-2026
-- **Pedido en curso y en qué paso va:** ninguno de construcción. Este documento es el pedido 2026-12-24-2.
-- **Rama y PR, y qué falta subir:** la sesión anterior dijo no dejar nada a medias ni sin subir **[doc]**. Este archivo va en la rama `piso-estado-y-relevo`.
-- **Decisiones aún no escritas en otro lado:** VPO/VPA fuera del repaso (arriba; solo estaba en código y pruebas). Dos que tomaron los agentes, no Ángel **[doc]**: si se elige una foto y se cambia de paciente sin guardarla, se descarta; y lo visto se recuerda hasta 15 minutos.
-- **Lo que se intentó y no sirvió:** no se pudo reproducir la posible falla de los PDF de varias hojas en iPhone **[doc]**. Solo se leyó el último tramo de la conversación anterior, no toda.
+## RELEVO 26-dic-2026
+- **Pedidos en curso (Project Manager, 26-dic):** 2026-12-26-1, correcciones en tres PR, y 2026-12-26-2, maqueta de completar con menos toques y de antecedentes en el renglón (sin construir; la tiene el Project Manager, falta que Ángel elija).
+- **Ramas, PR y qué falta:** `piso/imagen-evidencia-impresion` (PR 240), `piso/como-va-la-guardia` (PR 241) y `piso/con-foto` (PR 242, encima del 240: se une después). Todo está subido. Falta que se unan, con el número final de sus migraciones: 1380, 1390 y 1395 son provisionales, también en sus pruebas y comentarios.
+- **Al unirse `verificar:guardados` (Base):** revisar que lo nuevo de los tres PR cumpla la regla.
+- **Pedido y sin empezar (un PR aparte, después de estos tres):**
+  1. Entrega de guardia: una urgencia podría salir en dos entregas, porque `entrega_de_guardia` acepta su hora de entrada o la de salida. Se vio leyendo, no se ha reproducido: reproducirlo antes. Debe salir en una sola.
+  2. «Cirugías hoy» del tablero del jefe (`datos-tablero-servicio.ts`) cuenta por programación y suma suspendidas. Debe usar el mismo conjunto que «Cómo va la guardia» (`app.cirugias_de_la_guardia`, 1390), con las suspendidas aparte. Si ahí «hoy» significa otra cosa a propósito, no se cambia y se le dice al Project Manager.
+- **Después:** Alergias (fase 1), con las migraciones 1312 a 1316 apartadas. Tiene prioridad cuando llegue el pedido.
+- **Decisiones aún no escritas en otro lado:** dos que tomaron los agentes, no Ángel **[doc]**: si se elige una foto y se cambia de paciente sin guardarla, se descarta; y lo visto se recuerda hasta 15 minutos.
+- **Lo que se intentó y no sirvió:** no se pudo reproducir la posible falla de los PDF de varias hojas en iPhone **[doc]**. Safari no está instalado donde se construye: sus pruebas solo corren en GitHub.
 - **Preguntas abiertas, se espera a Ángel (las lleva el Project Manager):**
   1. ¿Se quitan del repaso uno por uno las interconsultas en espera? Hoy se proponen: la que espera estudios solo ofrece «Ver»; la ya pedida, «Ya está». La sesión anterior recomendaba quitar la que espera estudios. No se construye sin respuesta.
   2. Al suspender una cirugía por falta de material, ¿el paciente queda en «Espera material», como en Piso? Hoy no (1295). Sin prisa; toca también a Quirófano.
-- **Primer paso de la siguiente sesión:** esperar pedido del Project Manager. Si llega el sí a la pregunta 1, el cambio va en `pendientera/modo.ts:171`, con su prueba junto a la de VPO/VPA en `pendientera.test.ts`.
+- **Primer paso de la siguiente sesión:** ver si los tres PR ya se unieron y seguir con lo «pedido y sin empezar».
