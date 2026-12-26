@@ -18,6 +18,7 @@ export function TarjetaDeChoque({
   textos: cambios,
   descripcion,
   guardando,
+  alCerrar,
   alDejar,
   alPoner,
 }: {
@@ -30,12 +31,18 @@ export function TarjetaDeChoque({
   textos?: Partial<TextosDeChoque> | ((choque: Choque) => TextosDeChoque);
   descripcion?: string;
   guardando?: boolean;
-  /** Cerrar o «Dejar…»: gana lo que ya está. No guarda nada. */
+  /** La X, Escape o tocar afuera: solo cierra. Lo escrito y lo visto siguen: guardar otra vez vuelve a chocar. */
+  alCerrar: () => void;
+  /** «Dejar…»: gana lo que ya está. Suelta lo que chocó y cierra; no guarda nada. */
   alDejar: () => void;
   alPoner: () => void;
 }) {
   // Los del último choque se quedan mientras la tarjeta sale o vuelve a guardar.
-  const [ultimo, setUltimo] = useState<{ choque: Choque; textos: TextosDeChoque } | null>(null);
+  const [ultimo, setUltimo] = useState<{
+    choque: Choque;
+    textos: TextosDeChoque;
+    descripcion?: string;
+  } | null>(null);
   if (choque && choque !== ultimo?.choque)
     setUltimo({
       choque,
@@ -43,6 +50,7 @@ export function TarjetaDeChoque({
         typeof cambios === "function"
           ? cambios(choque)
           : { ...textosDeChoque(choque, mio, visto, escribir), ...cambios },
+      descripcion,
     });
   if (!ultimo) return null;
   return (
@@ -50,9 +58,12 @@ export function TarjetaDeChoque({
       choque={choque}
       modo="elegir"
       {...ultimo.textos}
-      descripcion={descripcion}
+      descripcion={ultimo.descripcion}
       guardando={guardando}
-      alCerrar={alDejar}
+      alCerrar={() => {
+        if (!guardando) alCerrar();
+      }}
+      alDejar={alDejar}
       alPoner={alPoner}
     />
   );
