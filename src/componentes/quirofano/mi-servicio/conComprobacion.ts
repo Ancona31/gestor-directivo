@@ -8,6 +8,7 @@ import {
   type PistaMs,
   type QuedoMs,
 } from "@/lib/dominio/quirofano/mi-servicio/comprobar";
+import { SE_CORTO } from "@/lib/dominio/quirofano/sin-respuesta";
 import type { LecturaMiServicio, ResultadoMs } from "@/lib/dominio/quirofano/mi-servicio/tipos";
 import { noSabemos, siFallaLaAccion } from "@/lib/navegacion/acciones";
 import {
@@ -30,7 +31,7 @@ export const REVISANDO = "Se cortó la conexión. Revisando si quedó…";
 /** Al tocar una que dice «Guardando». */
 export const SE_GUARDA = "Se está guardando";
 const MENSAJES = {
-  [SIN_SABER]: "Se cortó la conexión. Revisa si ya quedó antes de repetirlo.",
+  [SIN_SABER]: SE_CORTO,
   [NO_QUEDO]: "No quedó guardado. Vuelve a intentarlo.",
   [CAMBIO]: "Cambió mientras tanto. Revisa si ya quedó.",
 } as const;
@@ -126,6 +127,11 @@ export async function conComprobacion<T extends object>({
   // Sin código, el servidor tampoco supo qué contestó la base.
   if (r && (r.ok || r.codigo !== null)) {
     if (r.ok) {
+      dudas.delete(clave);
+      return r;
+    }
+    // La base ya comparó con lo que hay (y una clave repetida la contesta como guardada).
+    if (r.choque) {
       dudas.delete(clave);
       return r;
     }

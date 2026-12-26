@@ -14,6 +14,8 @@ import {
 } from "@/lib/dominio/quirofano/mesa/configuracion";
 import type { ProtocoloMesa, RefCirugia } from "@/lib/dominio/quirofano/mesa/tipos";
 import { noSabemosSi } from "@/lib/dominio/quirofano/mesa/textos";
+import { textosDeRequisito, vistoAlPalomear } from "@/lib/dominio/quirofano/mesa/choque-requisito";
+import { useChoque } from "../../useChoque";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { palomearRequisitosAccion } from "@/lib/servidor/quirofano/mesa/configuracion";
 import "./requisitos.css";
@@ -44,6 +46,8 @@ export interface PropsRequisitosCirugia {
    * Con `pedir`, la jefatura pide desde aquí el material que falte.
    */
   propia?: { paciente: string; marca: string; pedir?: PedirEnRequisitos };
+  /** Para la hora de «quién y cuándo», si otra persona ya lo cambió. */
+  zona?: string | null;
   /** El protocolo ya guardado (para que la cola o la ficha se pongan al día sin recargar). */
   alCambiar?(protocolo: ProtocoloMesa): void;
 }
@@ -64,12 +68,14 @@ export function RequisitosCirugia({
   compacto = false,
   edicion,
   propia,
+  zona,
   alCambiar,
 }: PropsRequisitosCirugia) {
   void version;
   const [p, setP] = useState(protocolo);
   const [error, setError] = useState<string | null>(null);
   const [guardando, iniciar] = useTransition();
+  const { guardar, tarjeta } = useChoque(zona);
   // La cola o la ficha traen otro protocolo (tiempo real): manda el suyo.
   const [base, setBase] = useState(protocolo);
   if (base !== protocolo) {
@@ -88,13 +94,33 @@ export function RequisitosCirugia({
     setP(pintado);
     setError(null);
     iniciar(async () => {
-      const r = await palomearRequisitosAccion({ ref: cirugia, datos: cambio }).catch(
-        siFallaLaAccion(() => ({ ok: false as const, mensaje: noSabemosSi() })),
-      );
+      const r = await guardar({
+        envio: [cirugia, cambio],
+        visto: vistoAlPalomear(antes, cambio),
+        lanzar: (visto, clave) =>
+          palomearRequisitosAccion({ ref: cirugia, datos: cambio, visto, clave }).catch(
+            siFallaLaAccion(() => ({
+              ok: false as const,
+              mensaje: noSabemosSi(),
+              codigo: null,
+              choque: null,
+            })),
+          ),
+        textos: (d, visto) => textosDeRequisito(d, cambio, visto),
+      });
+      if (!r.ok && r.choque?.tipo === "cambio") {
+        // Se dejó lo que puso la otra persona: se enseña eso.
+        const { dato, ahora } = r.choque.datos[0];
+        setP((x) => (x === pintado ? protocoloTras(antes, { [dato]: ahora } as Cambio) : x));
+        alCambiar?.(antes);
+        return;
+      }
       if (!r.ok) {
         // Si mientras tanto se leyó la mesa, lo que se leyó manda.
         setP((x) => (x === pintado ? antes : x));
         setError(r.mensaje);
+        // Otra persona lo cambió: se vuelve a leer, para que se vea lo de ahora.
+        if (r.codigo === "conflicto") alCambiar?.(antes);
         return;
       }
       setP(r.protocolo);
@@ -163,6 +189,7 @@ export function RequisitosCirugia({
             {error}
           </p>
         ) : null}
+        {tarjeta}
       </div>
     );
 
@@ -247,6 +274,7 @@ export function RequisitosCirugia({
           {error}
         </p>
       ) : null}
+      {tarjeta}
     </section>
   );
 }

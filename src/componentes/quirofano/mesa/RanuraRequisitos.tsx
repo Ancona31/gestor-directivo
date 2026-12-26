@@ -60,6 +60,7 @@ export function RanuraRequisitos({
             }
           : undefined
       }
+      zona={m?.zona}
       alCambiar={m ? () => m.refrescar() : undefined}
     />
   );
