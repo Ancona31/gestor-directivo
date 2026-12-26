@@ -4969,6 +4969,9 @@ export type Database = {
 "quirofano_puede_mover":
 { Args: { "p_fecha_antes": string,"p_fecha_nueva": string,"p_unidad": string }; Returns: undefined
                            },
+"quirofano_revisar":
+{ Args: { "p_ahora": Json,"p_apagado"?: string,"p_columnas"?: Json,"p_nuevo": Json,"p_registro": string,"p_repetido": Json,"p_tabla": string,"p_visto": Json }; Returns: string
+                           },
 "quirofano_sembrar":
 { Args: { "p_anfitrion": string,"p_unidad": string }; Returns: undefined
                            },
@@ -5007,9 +5010,6 @@ export type Database = {
                            },
 "quirofano_version":
 { Args: { "p_desde": string,"p_hasta": string }; Returns: string
-                           },
-"quirofano_visto_al_repetir":
-{ Args: { "p_repetido": Json,"p_visto": Json }; Returns: Json
                            },
 "quirofano_volver_a_pedir_control":
 { Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']>,"e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: undefined

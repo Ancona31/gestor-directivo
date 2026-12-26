@@ -38,8 +38,9 @@ async function sinRespuesta(page: Page, hacer: () => Promise<unknown>) {
   const perder = async (ruta: Route) => {
     if (ruta.request().method() !== "POST" || !ruta.request().headers()["next-action"])
       return ruta.fallback();
-    await ruta.fetch();
-    return ruta.abort("connectionreset");
+    // Una lectura de fondo puede seguir en camino cuando vuelve la señal.
+    await ruta.fetch().catch(() => undefined);
+    await ruta.abort("connectionreset").catch(() => undefined);
   };
   await page.route("**/*", perder);
   await hacer();
