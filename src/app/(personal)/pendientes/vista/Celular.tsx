@@ -77,7 +77,7 @@ export function Carrusel({ grupos }: { grupos: GrupoDeVista[] }) {
             className="esquina-continua flex h-[34rem] shrink-0 grow-0 basis-[calc(100%-1.75rem)] snap-start snap-always flex-col overflow-hidden rounded-[1.5rem] bg-superficie"
           >
             <CabeceraGrupo g={g} extra={<EnlaceFicha g={g} />} />
-            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
+            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-y-contain">
               <CuerpoGrupo g={g} />
             </div>
           </section>
