@@ -4,6 +4,9 @@ import { headers } from "next/headers";
 import { clienteServidor } from "@/lib/datos/servidor";
 import * as casos from "@/lib/datos/quirofano/acta-colegiada-operaciones";
 import type { Fallo } from "@/lib/datos/quirofano/acta-colegiada-operaciones";
+import type { VistoYClave } from "@/lib/datos/quirofano/colegiada-enlace";
+import { vistoYClaveValidos } from "@/lib/datos/quirofano/mesa/comun";
+import type { EnlaceVisto, FotoVista } from "@/lib/dominio/quirofano/choque-acta";
 import { leerActas, type Actas } from "@/lib/datos/quirofano/colegiada-directorio";
 import { problemaFotoActa } from "@/lib/dominio/quirofano/acta-colegiada";
 import {
@@ -71,19 +74,28 @@ export async function prepararFotoActaAccion(
 export async function confirmarFotoActaAccion(
   actaId: string,
   ficha: string,
+  x: VistoYClave<FotoVista> = {},
 ): Promise<{ ok: true; subidaEn: string; por: string } | Fallo> {
-  if (!UUID.test(actaId) || typeof ficha !== "string" || ficha.length > 200)
+  if (
+    !UUID.test(actaId) ||
+    typeof ficha !== "string" ||
+    ficha.length > 200 ||
+    !vistoYClaveValidos(x)
+  )
     return { ok: false, error: NO_SE_PUDO };
   try {
-    return { ok: true, ...(await ponerFotoActaSubida(await clienteServidor(), actaId, ficha)) };
+    return { ok: true, ...(await ponerFotoActaSubida(await clienteServidor(), actaId, ficha, x)) };
   } catch (e) {
-    if (e instanceof ErrorFotoActa) return { ok: false, error: e.message };
+    if (e instanceof ErrorFotoActa) return { ok: false, error: e.message, choque: e.choque };
     return { ok: false, error: "No se pudo subir la foto. Vuelve a intentarlo." };
   }
 }
 
-export async function quitarFotoActaAccion(actaId: string): Promise<{ ok: true } | Fallo> {
-  return casos.quitarFotoActa(await clienteServidor(), actaId);
+export async function quitarFotoActaAccion(
+  actaId: string,
+  x: VistoYClave<FotoVista> = {},
+): Promise<{ ok: true } | Fallo> {
+  return casos.quitarFotoActa(await clienteServidor(), actaId, x);
 }
 
 /** Dirección de 60 segundos para ver la foto del acta firmada. */
@@ -106,14 +118,20 @@ export async function verFotoActaAccion(
 export async function enlacePublicoAccion(
   cicloId: string,
   accion: AccionEnlace,
+  x: VistoYClave<EnlaceVisto> = {},
 ): Promise<ResultadoEnlace> {
-  if (!UUID.test(cicloId) || !["leer", "crear", "cambiar", "apagar"].includes(accion))
+  if (
+    !UUID.test(cicloId) ||
+    !["leer", "crear", "cambiar", "apagar"].includes(accion) ||
+    !vistoYClaveValidos(x)
+  )
     return { ok: false, codigo: "falla", error: "Revisa los datos." };
   return enlaceDelModerador(
     await clienteServidor(),
     cicloId,
     accion,
     origenPublico(await headers()),
+    x,
   );
 }
 

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { NO_SE_PUDO_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
+import { congelar } from "@/lib/dominio/guardado";
 import { TOKEN_ENLACE } from "@/lib/dominio/quirofano/acta-colegiada";
 
 const llamada = vi.fn();
@@ -65,6 +66,38 @@ describe("el enlace del moderador: primero se comprueba quién es", () => {
     const c = clienteDe(true);
     expect(await leer(c.cliente)).toMatchObject({ ok: true, enlace: { cicloId: CICLO } });
     expect(c.hechas()).toHaveLength(2);
+  });
+
+  it("apagar: manda el enlace que se veía y la clave; si ya es otro, llega el choque", async () => {
+    const visto = congelar({ enlace: CICLO });
+    const rpc = vi.fn(async (nombre: string) =>
+      nombre === "es_moderador"
+        ? { data: true, error: null }
+        : {
+            data: null,
+            error: {
+              code: "PT409",
+              message: "Alguien lo cambió",
+              hint: "dato_cambio",
+              details: JSON.stringify({ datos: [{ dato: "enlace", ahora: "otro" }] }),
+            },
+          },
+    );
+    const cliente = {
+      ...clienteDe(true).cliente,
+      schema: () => ({ rpc }),
+    } as unknown as ClienteSupabase;
+    const r = await enlaceDelModerador(cliente, CICLO, "apagar", "https://ejemplo.mx", {
+      visto,
+      clave: CICLO,
+    });
+    expect(rpc).toHaveBeenLastCalledWith("fn_enlace_publico", {
+      p_accion: "apagar",
+      p_ciclo: CICLO,
+      p_visto: visto,
+      p_clave: CICLO,
+    });
+    expect(!r.ok && r.choque).toMatchObject({ datos: [{ dato: "enlace", ahora: "otro" }] });
   });
 
   it("no modera: se le dice que no puede y no se lee nada", async () => {

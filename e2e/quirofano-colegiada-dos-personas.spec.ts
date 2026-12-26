@@ -2,6 +2,7 @@ import { mkdirSync } from "node:fs";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { entrarDosPersonas, tarjetaDeChoque, TAMANOS } from "./apoyo/dos-personas";
 import { uuid, type Escenario } from "./apoyo/mi-servicio-bloques";
+import { elegirCon } from "./apoyo/recorte-quirofano";
 import { haySupabase, idDe, motivoSinSupabase, psql } from "./apoyo/supabase";
 
 /**
@@ -98,3 +99,101 @@ test("computadora: un compromiso que otra persona ya revisó", async ({ browser 
   await expect(tarjetaDeChoque(beto)).toHaveCount(0);
   await cerrar();
 });
+
+for (const [nombre, viewport] of TAMANOS) {
+  test(`${nombre}: el enlace de la semana y la foto del acta, solo los que se veían`, async ({
+    browser,
+  }) => {
+    const { e, paginas, pasado, actual, cerrar } = await entrarALaJunta(browser, viewport);
+    psql(`insert into public.colegiada_actas (unidad_id, servicio_id, ciclo_id, tipo, numero, contenido, corte_en, generada_por)
+          values ('${e.unidadId}', '${e.servicioId}', '${pasado}', 'acta', '90/2026', '{}', now(), '${e.jefePersonal}')`);
+    for (const p of paginas) await sinEnVivo(p);
+    const abrir = async (page: Page) => {
+      await page.goto("/configuracion/quirofano/colegiada");
+      await expect(page.locator("[data-enlace-publico]")).toBeVisible({ timeout: 30_000 });
+      return page;
+    };
+    const ana = await abrir(paginas[0]);
+    const enlace = (page: Page) => page.locator("[data-enlace-publico]");
+    const activo = (page: Page) => enlace(page).getByRole("switch", { name: "Enlace activo" });
+    const url = async (page: Page) =>
+      ((await enlace(page).locator(".ea-url").textContent()) ?? "").trim();
+    const vigente = () =>
+      psql(`select id || '|' || (creado_por = '${e.jefePersonal}') from privado.colegiada_enlaces
+             where ciclo_id = '${actual}' and apagado_en is null`);
+    const cambiar = async (page: Page) => {
+      await enlace(page)
+        .getByRole("button", { name: /Cambiar enlace/ })
+        .click();
+      await page
+        .getByRole("alertdialog")
+        .getByRole("button", { name: "Cambiar", exact: true })
+        .click();
+    };
+
+    await activo(ana).click();
+    await expect(activo(ana)).toBeChecked();
+    const beto = await abrir(paginas[1]);
+    const primero = await url(beto);
+    expect(primero).toContain("/programacion/");
+    // Ana lo cambia y comparte el nuevo; Beto cambia el que veía: no se apaga el de Ana.
+    await cambiar(ana);
+    await expect.poll(() => url(ana)).not.toBe(primero);
+    const deAna = vigente();
+    await cambiar(beto);
+    const t = tarjetaDeChoque(beto);
+    await expect(t.getByRole("heading", { name: "El enlace ya cambió" })).toBeVisible();
+    await expect(renglon(beto, "ahora")).toContainText("Un enlace nuevo, activo");
+    await expect(renglon(beto, "ahora")).toContainText(/hace un momento|min/);
+    await expect(renglon(beto, "tuyo")).toContainText("Cambiar el enlace");
+    await capturar(beto, `choque-enlace-${nombre}`);
+    await t.getByRole("button", { name: "Dejar el de ahora" }).click();
+    // Se enseña el de Ana, listo para copiarse.
+    await expect.poll(() => url(beto)).toBe(await url(ana));
+    expect(vigente()).toBe(deAna);
+    // Ya lo ve: lo apaga. Ana, que lo veía encendido, no crea otro sin saberlo.
+    await activo(beto).click();
+    await expect.poll(vigente).toBe("");
+    await cambiar(ana);
+    await expect(
+      tarjetaDeChoque(ana).getByRole("heading", { name: "El enlace ya se apagó" }),
+    ).toBeVisible();
+    await tarjetaDeChoque(ana).getByRole("button", { name: "Crear uno nuevo" }).click();
+    await expect.poll(vigente).toMatch(/\|true$/);
+
+    // La foto del acta: Beto la veía vacía.
+    const acta = (page: Page) => page.locator("[data-acta]");
+    const subir = (page: Page, texto: string) =>
+      elegirCon(acta(page).locator("[data-foto-acta]"), "pdf", {
+        name: "acta.pdf",
+        mimeType: "application/pdf",
+        buffer: Buffer.from(`%PDF-1.4\n% ${texto}\n%%EOF\n`),
+      });
+    const foto = () =>
+      psql(`select (foto_subida_por = '${e.jefePersonal}')::text || '|' || foto_archivo_id
+              from public.colegiada_actas where unidad_id = '${e.unidadId}' and foto_archivo_id is not null`);
+    await subir(ana, "de Ana");
+    await expect(acta(ana).getByRole("button", { name: "Ver foto" })).toBeVisible();
+    const laDeAna = foto();
+    expect(laDeAna).toMatch(/^true\|/);
+    await subir(beto, "de Beto");
+    await expect(t.getByRole("heading", { name: "El acta ya tiene foto" })).toBeVisible();
+    await expect(t).toContainText("Acta núm. 90/2026");
+    await capturar(beto, `choque-foto-${nombre}`);
+    expect(foto()).toBe(laDeAna);
+    await t.getByRole("button", { name: "Poner la mía" }).click();
+    await expect(acta(beto).getByRole("button", { name: "Ver foto" })).toBeVisible();
+    const laDeBeto = foto();
+    expect(laDeBeto).toMatch(/^false\|/);
+    // Ana quita la que veía: la de Beto se queda, y ahora la ve.
+    await acta(ana).getByRole("button", { name: "Quitar", exact: true }).click();
+    await expect(
+      tarjetaDeChoque(ana).getByRole("heading", { name: "La foto del acta ya cambió" }),
+    ).toBeVisible();
+    await tarjetaDeChoque(ana).getByRole("button", { name: "Dejar la de ahora" }).click();
+    expect(foto()).toBe(laDeBeto);
+    await acta(ana).getByRole("button", { name: "Quitar", exact: true }).click();
+    await expect.poll(foto).toBe("");
+    await cerrar();
+  });
+}

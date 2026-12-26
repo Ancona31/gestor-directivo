@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DatoCambiado } from "@/lib/dominio/guardado";
+import { textosDeEnlace, textosDeFoto, vistoDeLaFoto } from "./choque-acta";
 import { codigosVistosValidos, textosDeCodigo, vistoSinCodigo } from "./choque-codigo";
 import { textosDeRevision } from "./mesa/choque-compromiso";
 import { textosDeAnestesiologo, textosDeProcedencia } from "./mesa/choque-oficial";
@@ -31,6 +32,39 @@ describe("lo que se manda como visto", () => {
 });
 
 describe("lo que dice la tarjeta", () => {
+  it("foto del acta: se reconoce por cuándo se subió", () => {
+    expect(vistoDeLaFoto(null)).toEqual({ foto: null });
+    expect(vistoDeLaFoto({ subidaEn: "2026-12-26T10:00:00Z" })).toEqual({
+      foto: { subida_en: "2026-12-26T10:00:00Z" },
+    });
+    const hay = cambio("foto", { subida_en: "2026-12-26T10:00:00Z" });
+    expect(textosDeFoto(hay, "poner", "Acta")).toMatchObject({
+      titulo: "El acta ya tiene foto",
+      textoDejar: "Dejar la de ahora",
+      textoPoner: "Poner la mía",
+    });
+    expect(textosDeFoto(hay, "quitar", "Acta")).toMatchObject({
+      titulo: "La foto del acta ya cambió",
+      textoPoner: "Quitar la de ahora",
+    });
+    expect(textosDeFoto(cambio("foto", null), "poner", "Acta")).toMatchObject({
+      ahora: "Sin foto",
+      textoDejar: "Dejar sin foto",
+    });
+  });
+  it("enlace de la semana: ya es otro, o ya lo apagaron", () => {
+    const otro = cambio("enlace", "11111111-1111-4111-8111-111111111111");
+    expect(textosDeEnlace(otro, "cambiar")).toMatchObject({
+      titulo: "El enlace ya cambió",
+      textoPoner: "Cambiar el de ahora",
+    });
+    expect(textosDeEnlace(otro, "apagar").textoPoner).toBe("Apagar el de ahora");
+    expect(textosDeEnlace(cambio("enlace", null), "cambiar")).toMatchObject({
+      ahora: "Apagado",
+      textoDejar: "Dejar apagado",
+      textoPoner: "Crear uno nuevo",
+    });
+  });
   it("compromiso ya revisado", () => {
     expect(
       textosDeRevision(cambio("estado", "cumplido"), "no_cumplido", "pendiente", "Sangre"),

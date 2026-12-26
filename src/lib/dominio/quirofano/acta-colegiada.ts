@@ -583,6 +583,8 @@ export interface EstadoEnlace {
   cerrada: boolean;
   caducado: boolean;
   caducaEn: string;
+  /** El enlace vigente, para no cambiar ni apagar otro que ya no es el que se veía (1467). */
+  enlaceId: string | null;
   envioAutomatico: boolean;
   destinatarios: number;
   /** El moderador lo apagó (hubo enlace y ninguno sigue vigente; 1007). */

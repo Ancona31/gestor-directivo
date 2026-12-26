@@ -101,10 +101,10 @@ declare
 begin
   assert d like 'CREATE UNIQUE INDEX%(unidad_id, ((propuesta ->> ''cirugia_id''::text)))%', d;
   assert d like '%pendiente%' and d like '%agregar%' and d like '%cirugia_id%', d;
-  assert has_function_privilege('authenticated', 'app.fn_enlace_publico(text, uuid, uuid, bytea, integer)', 'EXECUTE');
-  assert not has_function_privilege('anon', 'app.fn_enlace_publico(text, uuid, uuid, bytea, integer)', 'EXECUTE');
+  assert has_function_privilege('authenticated', 'app.fn_enlace_publico(text, uuid, uuid, bytea, integer, jsonb, uuid)', 'EXECUTE');
+  assert not has_function_privilege('anon', 'app.fn_enlace_publico(text, uuid, uuid, bytea, integer, jsonb, uuid)', 'EXECUTE');
   assert not has_function_privilege('authenticated', 'app.colegiada_enlace_json(uuid, public.colegiada_ciclos)', 'EXECUTE');
-  assert (select prosecdef from pg_proc where oid = 'app.fn_enlace_publico(text, uuid, uuid, bytea, integer)'::regprocedure);
+  assert (select prosecdef from pg_proc where oid = 'app.fn_enlace_publico(text, uuid, uuid, bytea, integer, jsonb, uuid)'::regprocedure);
 end $$;
 
 -- El quirófano de las dos unidades, con una sala colegiada cada una.

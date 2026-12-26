@@ -7,8 +7,14 @@
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { codigoDeSqlstate } from "@/lib/datos/errores";
+import { choqueDeError, type Choque } from "@/lib/dominio/guardado";
+import type { FotoVista } from "@/lib/dominio/quirofano/choque-acta";
+import type { Json } from "@/tipos/bd";
+import type { VistoYClave } from "./colegiada-enlace";
+import { vistoYClaveValidos } from "./mesa/comun";
 
-export type Fallo = { ok: false; error: string };
+/** `choque`: otra persona ya cambió ese dato; qué hay, quién y cuándo. */
+export type Fallo = { ok: false; error: string; choque?: Choque | null };
 const NO_SE_PUDO = "No se pudo. Vuelve a intentarlo.";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -36,14 +42,23 @@ export async function generarAnexo(
 export async function quitarFotoActa(
   cliente: ClienteSupabase,
   actaId: string,
+  x: VistoYClave<FotoVista> = {},
 ): Promise<{ ok: true } | Fallo> {
-  if (!UUID.test(actaId)) return { ok: false, error: "Revisa los datos." };
-  const { error } = await cliente.schema("app").rpc("fn_quitar_foto_acta", { p_acta: actaId });
-  if (error)
+  if (!UUID.test(actaId) || !vistoYClaveValidos(x))
+    return { ok: false, error: "Revisa los datos." };
+  const { error } = await cliente.schema("app").rpc("fn_quitar_foto_acta", {
+    p_acta: actaId,
+    p_visto: x.visto as Json | undefined,
+    p_clave: x.clave,
+  });
+  if (error) {
+    const choque = choqueDeError(error);
     return {
       ok: false,
       error: codigoDeSqlstate(error.code) === "sin_permiso" ? "Solo el moderador." : NO_SE_PUDO,
+      ...(choque && { choque }),
     };
+  }
   return { ok: true };
 }
 

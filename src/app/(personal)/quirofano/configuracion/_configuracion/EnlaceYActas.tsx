@@ -6,6 +6,7 @@ import { Alerta, Boton, Icono, Interruptor } from "@/componentes/ui";
 import { ElegirFotoOPdf } from "@/componentes/fotos/ElegirFotoOPdf";
 import { RecorteDocumento } from "@/componentes/fotos/RecorteDocumento";
 import { BotonesEnlace } from "@/componentes/quirofano/CompartirEnlace";
+import { useChoque } from "@/componentes/quirofano/useChoque";
 import type { Actas, ResumenActa } from "@/lib/datos/quirofano/colegiada-directorio";
 import {
   momentoLargo,
@@ -13,6 +14,8 @@ import {
   textoSemana,
   type EstadoEnlace,
 } from "@/lib/dominio/quirofano/acta-colegiada";
+import { congelar } from "@/lib/dominio/guardado";
+import { textosDeEnlace, textosDeFoto, vistoDeLaFoto } from "@/lib/dominio/quirofano/choque-acta";
 import { noSabemosSi } from "@/lib/dominio/quirofano/mesa/textos";
 import { crearClaves } from "@/componentes/quirofano/mesa/claves";
 import { TITULO_RECORTE, modoDeRecorteQuirofano } from "@/lib/dominio/quirofano/recorte-fotos";
@@ -64,12 +67,29 @@ export function EnlaceYActas({
   const { avisar, aviso } = useAviso();
   const [ocupado, setOcupado] = useState(false);
   const [cambiar, setCambiar] = useState(false);
+  const choque = useChoque(zona);
 
   async function accionEnlace(accion: "crear" | "cambiar" | "apagar", exito: string) {
     if (!enlace) return;
     setOcupado(true);
-    const r = await enlacePublicoAccion(enlace.cicloId, accion).catch(fallaDeAccion);
+    const { cicloId, enlaceId } = enlace;
+    const r =
+      accion === "crear"
+        ? await enlacePublicoAccion(cicloId, accion).catch(fallaDeAccion)
+        : await choque.guardar({
+            envio: [cicloId, accion, enlaceId],
+            visto: congelar({ enlace: enlaceId }),
+            lanzar: (visto, clave) =>
+              enlacePublicoAccion(cicloId, accion, { visto, clave }).catch(fallaDeAccion),
+            textos: (c) => textosDeEnlace(c, accion),
+          });
+    // Se dejó el de la otra persona: se enseña ese.
+    const ahora =
+      r && !r.ok && r.choque
+        ? await enlacePublicoAccion(cicloId, "leer").catch(fallaDeAccion)
+        : null;
     setOcupado(false);
+    if (ahora?.ok) return setEnlace(ahora.enlace);
     if (!r?.ok)
       return avisar({ titulo: r?.error ?? "No se pudo. Vuelve a intentarlo.", tono: "rojo" });
     setEnlace(r.enlace);
@@ -84,6 +104,7 @@ export function EnlaceYActas({
   return (
     <>
       {aviso}
+      {choque.tarjeta}
       {enlace ? (
         <>
           <Titulo>Enlace público de la programación</Titulo>
@@ -286,9 +307,11 @@ function TarjetaActa({
   // Foto recién elegida, en el paso de recorte: lo que se sube es solo el acta, enderezada.
   const [recortar, setRecortar] = useState<File | null>(null);
   const semana = textoSemana(a.desde, a.hasta);
+  const choque = useChoque(zona);
 
   async function subir(f: File) {
     let foto: Blob = f;
+    const visto = vistoDeLaFoto(a.foto);
     if (f.type !== "application/pdf") {
       // Como una página de documento de Piso (Adjuntos.tsx, SubirDocumento).
       setProgreso(0);
@@ -321,8 +344,16 @@ function TarjetaActa({
         tono: "rojo",
       });
     }
-    const c = await confirmarFotoActaAccion(a.id, r.ficha).catch(fallaDeAccion);
+    const c = await choque.guardar({
+      envio: [a.id, r.ficha],
+      visto,
+      lanzar: (visto, clave) =>
+        confirmarFotoActaAccion(a.id, r.ficha, { visto, clave }).catch(fallaDeAccion),
+      textos: (d) => textosDeFoto(d, "poner", `Acta núm. ${a.numero}`),
+    });
     setProgreso(null);
+    // Se dejó la de la otra persona: se enseña esa.
+    if (c && !c.ok && c.choque) return alCambiar();
     if (!c?.ok) return avisar({ titulo: c?.error ?? "No se pudo subir la foto.", tono: "rojo" });
     avisar({ titulo: "Foto del acta guardada." });
     await alCambiar();
@@ -432,9 +463,16 @@ function TarjetaActa({
               disabled={ocupado}
               onClick={async () => {
                 setOcupado(true);
-                const r = await quitarFotoActaAccion(a.id).catch(fallaDeAccion);
+                const r = await choque.guardar({
+                  envio: [a.id, "quitar", a.foto],
+                  visto: vistoDeLaFoto(a.foto),
+                  lanzar: (visto, clave) =>
+                    quitarFotoActaAccion(a.id, { visto, clave }).catch(fallaDeAccion),
+                  textos: (d) => textosDeFoto(d, "quitar", `Acta núm. ${a.numero}`),
+                });
                 setOcupado(false);
-                if (!r?.ok) avisar({ titulo: r?.error ?? "No se pudo.", tono: "rojo" });
+                if (!r?.ok && !r?.choque)
+                  avisar({ titulo: r?.error ?? "No se pudo.", tono: "rojo" });
                 await alCambiar();
               }}
             >
@@ -477,6 +515,7 @@ function TarjetaActa({
             </>
           )
         ) : null}
+        {choque.tarjeta}
       </div>
     </div>
   );

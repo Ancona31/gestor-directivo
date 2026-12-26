@@ -392,6 +392,39 @@ a_la_vez "app.fn_revisar_compromiso('$K', 'no_cumplido', null, '{\"estado\":\"pe
 caso compromiso-a-la-vez "los dos lo marcan en el mismo momento, distinto: queda el segundo" \
   "$([[ "$(<"$TMP/beto")" == "RECHAZO PT409"* ]] && quedo "select estado = 'no_cumplido' from public.colegiada_compromisos where id = '$K'" || echo f)"
 
+# Acta y enlace de la semana (1467).
+C="$(q -c "select id from public.colegiada_ciclos where unidad_id = '$U' and cerrada_en is not null")"
+foto() { q -c "insert into public.archivos (id, unidad_id, servicio_id, tipo, bucket, ruta, mime, bytes, sha256, recurso_tipo, recurso_id, subido_en)
+  select x, '$U', '$S', 'otro', 'evidencia', '$S/otro/2026/12/' || x || '.jpg', 'image/jpeg', 1000, sha256(x::text::bytea), 'colegiada_acta', '$ACTA', now()
+    from gen_random_uuid() x returning id"; }
+ACTA="$(uuid)"
+q >/dev/null -c "insert into public.colegiada_actas (id, unidad_id, servicio_id, ciclo_id, tipo, numero, contenido, corte_en, generada_por)
+  values ('$ACTA', '$U', '$S', '$C', 'acta', '90/2026', '{}', now(), '$ANA')"
+F1="$(foto)"; F2="$(foto)"; F3="$(foto)"
+quedo_foto() { quedo "select foto_archivo_id is not distinct from $1 from public.colegiada_actas where id = '$ACTA'"; }
+foto_puesta() { q -c "select jsonb_build_object('foto', (select jsonb_build_object('subida_en', foto_subida_en) where foto_archivo_id is not null))
+  from public.colegiada_actas where id = '$ACTA'"; }
+SIN='{"foto":null}'
+a_la_vez "app.fn_poner_foto_acta('$ACTA', '$F1', '$SIN')" "app.fn_poner_foto_acta('$ACTA', '$F2', '$SIN')"
+caso foto-acta "Beto, que veía el acta sin foto, reemplaza la que Ana ya subió" \
+  "$([[ "$(<"$TMP/beto")" == "RECHAZO PT409"* ]] && quedo_foto "'$F1'" || echo f)"
+VISTA="$(foto_puesta)"
+primero beto "app.fn_quitar_foto_acta('$ACTA', '$VISTA')"
+primero beto "app.fn_poner_foto_acta('$ACTA', '$F3', '$SIN')"
+ana "app.fn_quitar_foto_acta('$ACTA', '$VISTA')" >/dev/null
+caso foto-acta-quitar "Ana quita la foto que veía y se va la que Beto puso después" "$(quedo_foto "'$F3'")"
+enlace() { # acción, enlace a la vista
+  echo "app.fn_enlace_publico('$1', '$C', gen_random_uuid(), sha256(gen_random_uuid()::text::bytea), 1, jsonb_build_object('enlace', $2))"
+}
+vigente() { q -c "select id from privado.colegiada_enlaces where ciclo_id = '$C' and apagado_en is null"; }
+primero ana "$(enlace crear null)"; E0="$(vigente)"
+a_la_vez "$(enlace cambiar "'$E0'")" "$(enlace cambiar "'$E0'")"
+E1="$(vigente)"
+caso enlace-cambiar "Ana cambió el enlace y ya compartió el nuevo; Beto cambia el que veía y deja sin abrir el de Ana" \
+  "$([[ "$(<"$TMP/beto")" == "RECHAZO PT409"* && "$E1" != "$E0" ]] && quedo "select creado_por = '$ANA' from privado.colegiada_enlaces where id = '$E1'" || echo f)"
+beto "$(enlace apagar "'$E0'")" >/dev/null
+caso enlace-apagar "Beto apaga el enlace que veía y se apaga el nuevo de Ana" "$([[ "$(vigente)" == "$E1" ]] && echo t || echo f)"
+
 caso vecina-intacta "los guardados tocaron al hospital vecino" "$([[ "$(huella_vecina)" == "$VECINA" ]] && echo t || echo f)"
 
 cierre_de_casos

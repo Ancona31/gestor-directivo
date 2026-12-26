@@ -2,7 +2,13 @@ import { createHash, createHmac, randomUUID } from "node:crypto";
 import { comprobar, NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { esModerador } from "@/lib/datos/acceso";
-import { cambiarEnlaceEnLaBase, enlaceEnLaBase } from "@/lib/datos/quirofano/colegiada-enlace";
+import {
+  cambiarEnlaceEnLaBase,
+  enlaceEnLaBase,
+  type VistoYClave,
+} from "@/lib/datos/quirofano/colegiada-enlace";
+import { choqueDeError, type Choque } from "@/lib/dominio/guardado";
+import type { EnlaceVisto } from "@/lib/dominio/quirofano/choque-acta";
 import {
   programacionPublicaDeLaBase,
   RUTA_PROGRAMACION_PUBLICA,
@@ -60,6 +66,8 @@ export type ResultadoEnlace =
       ok: false;
       codigo: "sin_permiso" | "no_existe" | "regla" | "sin_clave" | "falla" | "otro";
       error: string;
+      /** Ya es otro enlace, o ya lo apagaron (1467). */
+      choque?: Choque | null;
     };
 
 interface FilaEnlace {
@@ -92,6 +100,7 @@ function armar(fila: FilaEnlace, origen: string): EstadoEnlace {
     cerrada: fila.cerrada,
     caducado: fila.caducado,
     caducaEn: fila.caduca_en,
+    enlaceId: fila.enlace?.id ?? null,
     envioAutomatico: fila.envio_automatico,
     destinatarios: fila.destinatarios,
     apagado: fila.apagado === true && !fila.enlace,
@@ -106,6 +115,8 @@ export async function enlaceDelModerador(
   cicloId: string,
   accion: AccionEnlace,
   origen: string,
+  /** Al cambiar o apagar: el enlace que se tenía a la vista y la clave contra repetidos. */
+  x: VistoYClave<EnlaceVisto> = {},
 ): Promise<ResultadoEnlace> {
   const modera = await comprobar(esModerador(cliente));
   if (modera === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
@@ -115,7 +126,7 @@ export async function enlaceDelModerador(
   if (accion === "leer") {
     respuesta = await enlaceEnLaBase(cliente, cicloId);
   } else if (accion === "apagar") {
-    respuesta = await cambiarEnlaceEnLaBase(cliente, "apagar", cicloId);
+    respuesta = await cambiarEnlaceEnLaBase(cliente, "apagar", cicloId, undefined, x);
   } else {
     let vigente;
     try {
@@ -130,11 +141,17 @@ export async function enlaceDelModerador(
       throw e;
     }
     const id = randomUUID();
-    respuesta = await cambiarEnlaceEnLaBase(cliente, accion, cicloId, {
-      id,
-      hash: comoBytea(hashDeToken(tokenDeEnlace(id, vigente.bytes))),
-      version: vigente.version,
-    });
+    respuesta = await cambiarEnlaceEnLaBase(
+      cliente,
+      accion,
+      cicloId,
+      {
+        id,
+        hash: comoBytea(hashDeToken(tokenDeEnlace(id, vigente.bytes))),
+        version: vigente.version,
+      },
+      x,
+    );
   }
   const { data, error } = respuesta;
   if (error) {
@@ -143,7 +160,12 @@ export async function enlaceDelModerador(
     if (error.code === "P0002")
       return { ok: false, codigo: "no_existe", error: "Esa colegiada ya no existe." };
     if (error.code === "P0001") return { ok: false, codigo: "regla", error: `${error.message}.` };
-    return { ok: false, codigo: "falla", error: "No se pudo. Vuelve a intentarlo." };
+    return {
+      ok: false,
+      codigo: "falla",
+      error: "No se pudo. Vuelve a intentarlo.",
+      choque: choqueDeError(error),
+    };
   }
   return { ok: true, enlace: armar(data as unknown as FilaEnlace, origen) };
 }

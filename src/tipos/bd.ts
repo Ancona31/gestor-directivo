@@ -621,6 +621,12 @@ export type Database = {
 "colegiada_ficha_de_registro":
 { Args: { "p_cargo": string,"p_personal": string,"p_servicio_hospital_id": string,"p_unidad": string }; Returns: string
                            },
+"colegiada_foto_del_visto":
+{ Args: { "p_visto": Json }; Returns: Json
+                           },
+"colegiada_foto_vista":
+{ Args: { "a": Omit<Database["public"]['Tables']["colegiada_actas"]['Row'], Database["public"]['Tables']["colegiada_actas"]['ComputedFields']> }; Returns: Json
+                           },
 "colegiada_generar_acta":
 { Args: { "c": Omit<Database["public"]['Tables']["colegiada_ciclos"]['Row'], Database["public"]['Tables']["colegiada_ciclos"]['ComputedFields']> }; Returns: string
                            },
@@ -1890,7 +1896,7 @@ export type Database = {
 { Args: { "p_encendido": boolean }; Returns: boolean
                            },
 "fn_enlace_publico":
-{ Args: { "p_accion": string,"p_ciclo": string,"p_hash"?: string,"p_id"?: string,"p_version"?: number }; Returns: Json
+{ Args: { "p_accion": string,"p_ciclo": string,"p_clave"?: string,"p_hash"?: string,"p_id"?: string,"p_version"?: number,"p_visto"?: Json }; Returns: Json
                            },
 "fn_entregar_guardia":
 { Args: { "p_clave_idempotencia": string,"p_entrega"?: string,"p_pacientes"?: number,"p_recibe"?: string,"p_secciones"?: Json }; Returns: Json
@@ -2349,7 +2355,7 @@ export type Database = {
 { Args: { "p_estancia": string }; Returns: Json
                            },
 "fn_poner_foto_acta":
-{ Args: { "p_acta": string,"p_archivo": string }; Returns: Json
+{ Args: { "p_acta": string,"p_archivo": string,"p_clave"?: string,"p_visto"?: Json }; Returns: Json
                            },
 "fn_poner_precio_contrato":
 { Args: { "p_fila": string,"p_precio": number,"p_version": number }; Returns: number
@@ -2426,7 +2432,7 @@ export type Database = {
 { Args: { "p_persona": string }; Returns: boolean
                            },
 "fn_quitar_foto_acta":
-{ Args: { "p_acta": string }; Returns: undefined
+{ Args: { "p_acta": string,"p_clave"?: string,"p_visto"?: Json }; Returns: undefined
                            },
 "fn_quitar_grupo_contrato":
 { Args: { "p_grupo": string,"p_version": number }; Returns: number

@@ -285,3 +285,5 @@ begin
 end $$;
 revoke all on function app.fn_anular_compromiso(uuid, integer, jsonb, uuid) from public, anon, service_role;
 grant execute on function app.fn_anular_compromiso(uuid, integer, jsonb, uuid) to authenticated;
+comment on function app.fn_mesa_guardar_compromiso(uuid, jsonb, integer, uuid, jsonb) is
+  'guardado: lo compara y lo guarda app.fn_guardar_compromiso, a la que llama';

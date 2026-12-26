@@ -4,7 +4,16 @@
  * lo privilegiado quede en lo privilegiado: primero la base comprueba al moderador (o a quien ve la
  * colegiada) y que el ciclo o el acta son de SU unidad; solo con su respuesta actúa la clave.
  */
+import type { Json } from "@/tipos/bd";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
+import type { Visto } from "@/lib/dominio/guardado";
+import type { EnlaceVisto, FotoVista } from "@/lib/dominio/quirofano/choque-acta";
+
+/** Lo visto al abrir y la clave contra repetidos (1467). */
+export interface VistoYClave<T extends object> {
+  visto?: Visto<T>;
+  clave?: string;
+}
 
 /** El enlace público de una colegiada (app.enlace_publico_de: moderador). */
 export function enlaceEnLaBase(cliente: ClienteSupabase, cicloId: string) {
@@ -20,11 +29,14 @@ export function cambiarEnlaceEnLaBase(
   accion: "crear" | "cambiar" | "apagar" | "al_cerrar",
   cicloId: string,
   nuevo?: { id: string; hash: string; version: number },
+  x: VistoYClave<EnlaceVisto> = {},
 ) {
   return cliente.schema("app").rpc("fn_enlace_publico", {
     p_accion: accion,
     p_ciclo: cicloId,
     ...(nuevo ? { p_id: nuevo.id, p_hash: nuevo.hash, p_version: nuevo.version } : {}),
+    p_visto: x.visto as Json | undefined,
+    p_clave: x.clave,
   });
 }
 
@@ -41,8 +53,18 @@ export function reservarFotoActaEnLaBase(
 }
 
 /** La pone en el acta, ya subida y confirmada (app.fn_poner_foto_acta: moderador). */
-export function ponerFotoActaEnLaBase(cliente: ClienteSupabase, actaId: string, archivoId: string) {
-  return cliente.schema("app").rpc("fn_poner_foto_acta", { p_acta: actaId, p_archivo: archivoId });
+export function ponerFotoActaEnLaBase(
+  cliente: ClienteSupabase,
+  actaId: string,
+  archivoId: string,
+  x: VistoYClave<FotoVista> = {},
+) {
+  return cliente.schema("app").rpc("fn_poner_foto_acta", {
+    p_acta: actaId,
+    p_archivo: archivoId,
+    p_visto: x.visto as Json | undefined,
+    p_clave: x.clave,
+  });
 }
 
 /** Dónde está la foto del acta (app.foto_acta: quien ve la colegiada; anota la lectura). */

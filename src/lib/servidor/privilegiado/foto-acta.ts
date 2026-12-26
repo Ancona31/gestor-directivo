@@ -4,7 +4,10 @@ import {
   fotoActaEnLaBase,
   ponerFotoActaEnLaBase,
   reservarFotoActaEnLaBase,
+  type VistoYClave,
 } from "@/lib/datos/quirofano/colegiada-enlace";
+import { choqueDeError, type Choque } from "@/lib/dominio/guardado";
+import type { FotoVista } from "@/lib/dominio/quirofano/choque-acta";
 import { confirmarArchivoSubido } from "./archivos";
 import { claveSecreta, clientePrivilegiado } from "./cliente";
 
@@ -32,18 +35,25 @@ export class ErrorFotoActa extends Error {
   constructor(
     readonly estado: 400 | 403 | 404 | 500,
     mensaje: string,
+    /** El acta ya tiene otra foto, o ya se la quitaron (1467). */
+    readonly choque: Choque | null = null,
   ) {
     super(mensaje);
     this.name = "ErrorFotoActa";
   }
 }
 
-function deLaBase(e: { code?: string; message?: string }): ErrorFotoActa {
+function deLaBase(e: {
+  code?: string;
+  message?: string;
+  hint?: string;
+  details?: string;
+}): ErrorFotoActa {
   if (e.code === "42501") return new ErrorFotoActa(403, "Solo el moderador de la colegiada.");
   if (e.code === "P0002") return new ErrorFotoActa(404, "Esa acta ya no está.");
   if (e.code === "22023")
     return new ErrorFotoActa(400, "La foto va en JPG, PNG, WEBP o PDF, de hasta 20 MB.");
-  return new ErrorFotoActa(500, "No se pudo subir la foto. Vuelve a intentarlo.");
+  return new ErrorFotoActa(500, "No se pudo subir la foto. Vuelve a intentarlo.", choqueDeError(e));
 }
 
 const VIGENCIA_FICHA_MS = 30 * 60 * 1000;
@@ -118,6 +128,7 @@ export async function ponerFotoActaSubida(
   cliente: ClienteSupabase,
   actaId: string,
   ficha: string,
+  x: VistoYClave<FotoVista> = {},
 ): Promise<{ subidaEn: string; por: string }> {
   const usuario = await usuarioDeLaSesion(cliente);
   const archivoId = archivoDeLaFicha(ficha, usuario, actaId);
@@ -127,7 +138,7 @@ export async function ponerFotoActaSubida(
   } catch {
     throw new ErrorFotoActa(500, "La foto no llegó completa. Vuelve a intentarlo.");
   }
-  const { data, error: poner } = await ponerFotoActaEnLaBase(cliente, actaId, archivoId);
+  const { data, error: poner } = await ponerFotoActaEnLaBase(cliente, actaId, archivoId, x);
   if (poner || !data) throw deLaBase(poner ?? {});
   const p = data as { subida_en: string; por: string };
   return { subidaEn: p.subida_en, por: p.por };
