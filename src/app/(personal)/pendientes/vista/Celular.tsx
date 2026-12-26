@@ -1,7 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useState } from "react";
+import { useConsultaMedia } from "@/componentes/calendario/useConsultaMedia";
 import { clases, Icono } from "@/componentes/ui";
+import { useCarril } from "@/componentes/ui/useCarril";
+import { indiceTrasCambio } from "@/lib/dominio/pase/en-vivo";
 import { lugarDelPaciente } from "@/lib/dominio/pendientes-de-hoy";
 import type { GrupoDeVista } from "@/lib/dominio/pendientes-vista";
 import { CabeceraGrupo, CuerpoGrupo, EnlaceFicha } from "./GrupoPendientes";
@@ -9,9 +12,6 @@ import { CabeceraGrupo, CuerpoGrupo, EnlaceFicha } from "./GrupoPendientes";
 /** Lo que se deja abajo de la tarjeta: el indicador, los puntos y la barra de pestañas. */
 const RESERVA_ABAJO = 176;
 const ALTO_MINIMO = 360;
-const ESPACIO = 10;
-
-const quieto = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /**
  * Celular, por cama: una tarjeta por cama que se desliza de izquierda a derecha (scroll-snap, la
@@ -19,14 +19,32 @@ const quieto = () => window.matchMedia("(prefers-reduced-motion: reduce)").match
  * «Cama 302 · 2 de 7» con flechas y los puntos (verde: cama completa).
  */
 export function Carrusel({ grupos }: { grupos: GrupoDeVista[] }) {
-  const ref = useRef<HTMLDivElement>(null);
   const [indice, setIndice] = useState(0);
   const [alto, setAlto] = useState<number | null>(null);
   const i = Math.max(0, Math.min(indice, grupos.length - 1));
 
+  // Datos frescos con otras camas: se sigue en la MISMA cama, no en el mismo lugar de la lista.
+  const camas = grupos.map((g) => g.clave);
+  const lista = camas.join(" ");
+  const [vistas, setVistas] = useState({ camas, lista });
+  if (vistas.lista !== lista) {
+    setVistas({ camas, lista });
+    setIndice(
+      Math.max(0, Math.min(indiceTrasCambio(vistas.camas, camas, indice), camas.length - 1)),
+    );
+  }
+  const { carril, irA: llevarA } = useCarril({
+    activo: true,
+    lista,
+    indice: i,
+    alinear: "inicio",
+    reducido: useConsultaMedia("(prefers-reduced-motion: reduce)") === true,
+    setIndice,
+  });
+
   useLayoutEffect(() => {
     const medir = () => {
-      const c = ref.current;
+      const c = carril.current;
       if (!c) return;
       const arriba = c.getBoundingClientRect().top + window.scrollY;
       setAlto(Math.max(ALTO_MINIMO, Math.round(window.innerHeight - arriba - RESERVA_ABAJO)));
@@ -34,34 +52,15 @@ export function Carrusel({ grupos }: { grupos: GrupoDeVista[] }) {
     medir();
     window.addEventListener("resize", medir);
     return () => window.removeEventListener("resize", medir);
-  }, []);
+  }, [carril]);
 
-  const paso = useCallback(() => {
-    const t = ref.current?.querySelector<HTMLElement>("[data-tarjeta-cama]");
-    return t ? t.getBoundingClientRect().width + ESPACIO : 1;
-  }, []);
-
-  useEffect(() => {
-    const c = ref.current;
-    if (!c) return;
-    const alDeslizar = () => setIndice(Math.round(c.scrollLeft / paso()));
-    c.addEventListener("scroll", alDeslizar, { passive: true });
-    return () => c.removeEventListener("scroll", alDeslizar);
-  }, [paso]);
-
-  const irA = (n: number) => {
-    const c = ref.current;
-    if (!c) return;
-    const destino = Math.max(0, Math.min(n, grupos.length - 1));
-    c.scrollTo({ left: destino * paso(), behavior: quieto() ? "auto" : "smooth" });
-    setIndice(destino);
-  };
+  const irA = (n: number) => llevarA(Math.max(0, Math.min(n, grupos.length - 1)));
 
   const actual = grupos[i];
   return (
     <div className="flex flex-col" data-carrusel="">
       <div
-        ref={ref}
+        ref={carril}
         role="region"
         aria-roledescription="carrusel"
         aria-label="Camas"
