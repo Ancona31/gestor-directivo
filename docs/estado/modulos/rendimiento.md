@@ -80,9 +80,11 @@ Ninguna tabla. `scripts/rendimiento/`: los guiones para repetir todo esto; cómo
 Usa la app completa y los datos de demostración. Todos los módulos usan sus metas y mediciones para cerrar una fase.
 
 ## Relevo
-RELEVO 26-dic-2026 (18:35 UTC)
+RELEVO 26-dic-2026 (19:40 UTC)
 - **Pedido 70, PR 284:** unido (56fb7a56). En cada PR y al unirlo a `develop` corren solo `cambios`, `guardas`, `verificar` y, si toca SQL, `base-de-datos`. La completa, cada noche a la 01:30 de Mérida sobre `develop` o a mano. El Project Manager pidió correrla a mano (51981436983, 26-dic), repartir cada falla real a su dueño con cómo repetirla y mandarle un solo mensaje: verde, o qué falla y quién la tiene.
-- **Falta del 70:** leer esa corrida, el trabajo `resultado` y el issue «Pruebas inestables»; nadie los ha visto en vivo todavía.
+- **Pedido 70, corrida grande:** en verde (51981436983, 35 min) y ya avisado. Una inestable, `columnas-tipo-hospital:295`, en el issue 294: si se repite otra noche, a su dueño. Falta ver la primera corrida de noche.
+- **Pedido 90, contestado:** el rojo de e91228e3 es de la prueba `1376_cama_y_egreso_seguros.sh` (folio repetido al azar); la corrige Piso. Las migraciones 1381 y 1382 llegaron a staging a las 19:30 UTC.
+- **Pedido 85, contestado (fotos y PDF); espera a Ángel.** Para quien construya: el pellizco no sirve porque `[data-cuerpo-tarjeta]` (`TarjetaPaciente.tsx`) tiene `touch-pan-y`; `VisorFotos` ampliado corta la foto porque su `Panel` centra con flex y `overflow-auto`; bajar el dedo cierra también la hoja de atrás, al parecer porque el gesto sube por React. El gesto que se puede reutilizar es `EncuadreCirculo` (`_acceso/PasoFoto.tsx`). PDF: extender `VisorPDF` y dibujar solo la hoja visible y la siguiente; el worker de pdf.js se revalida cada vez (`max-age=0`).
 - **Aviso diario a las 03:30 de Mérida**, ya programado: leer la corrida de la noche, cada falla real a su dueño, y al Project Manager solo si hubo rojo o si no corrió.
 - **Pedido 62, PR 267:** la revisión salió «no pasa» (50b02b2c), ya entregada completa. Con «atrás» queda dato viejo en pantallas sin en vivo: `/censo/<id>/egreso` → `/hoy` → otra persona cambia la cama → esperar 3.5 s → «atrás», 3 de 3 contra 0 de 3 en `develop`. Base lo corrige y manda el commit; **volver a medir eso**, los 45 s en Hoy, el orden de guardados en `/hoy/pase` y que `al-instante:286` siga arreglada (0 de 45).
 - **1344 lenta, causa hallada:** si autovacuum pasa a media prueba ve las tablas vacías y Postgres escoge un plan pésimo (1,111 s contra 12 a 15). Material corrige `app.material_solicitado_de` en su PR de pedido (1383). El **PR 293** (borrador, `ci-base-sin-limpieza`) apagaba autovacuum en la corrida rápida: salió en verde pero en 19 min contra 10, así que no se une así; se está comprobando por qué y si conviene limpiar entre pruebas.
@@ -101,4 +103,4 @@ RELEVO 26-dic-2026 (18:35 UTC)
 - **Cómo se resumen las sesiones:** en 0.8 × (`autoCompactWindow` − 20 mil), porque la nube trae `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=80`. La clave se lee al arrancar o reanudar; los ganchos, en vivo.
 - **Trampas al revisar:** hay una sola base local: una revisión o medición a la vez, y se reinicia con las migraciones de la rama. Aquí no hay WebKit: para imitarlo, Chromium sin la animación por CSS y con el procesador frenado. Con una hoja abierta la app aplaza el refresco en vivo, y lo propio no se relee: probar con dos personas y la hoja cerrada. Un enlace nuevo de la misma persona deja sin efecto su sesión. Al detener a un ayudante mueren también los procesos que él inició, incluido Docker. La aplicación niega cancelar corridas en GitHub: no insistir.
 - **Preguntas abiertas:** ninguna.
-- **Primer paso:** la corrida 51981436983, y la comparación del 293.
+- **Primer paso:** la comparación del 293: sin limpieza, las pruebas van 2 a 4 veces más lentas a partir de la 60, aquí y en GitHub; se mide limpiar cada 10 pruebas y dejar estadísticas tras migrar.
