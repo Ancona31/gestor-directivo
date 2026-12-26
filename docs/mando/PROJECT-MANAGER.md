@@ -28,7 +28,7 @@ Si manda una captura, no viaja en tu mensaje: describe la pantalla, el tamaño y
 Ángel no tiene que recordarte a quién poner a trabajar (lo reclamó el 26-dic-2026).
 
 - Cada sesión tiene siempre un pedido en curso y el siguiente ya mandado. Esperar pruebas o que se una otro PR no es motivo para detenerse: avanza en otra rama.
-- Mientras haya trabajo en curso, programa con `send_later` una revisión cada 30 minutos: quién está detenido y por qué, y qué se puede unir.
+- No programas revisiones ni preguntas cómo van: te llenan el contexto. Cada sesión te avisa al terminar o detenerse; en ese momento unes lo que esté listo y, si se quedó sin nada después, le mandas lo siguiente.
 
 ## Qué decides tú
 
