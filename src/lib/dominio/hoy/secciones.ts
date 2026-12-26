@@ -547,7 +547,7 @@ export function resumenPendientes(
 export const totalDeCirugias = (c: { realizadas: number; por_operar: number }): number =>
   c.realizadas + c.por_operar;
 
-/** ¿Este ingreso espera cama ahora? Lo dice la base (1313), con la misma cuenta que su cifra. */
+/** ¿Este ingreso espera cama ahora? Lo dice la base (1312), con la misma cuenta que su cifra. */
 export const ingresoSinCama = (i: {
   cama: string | null;
   cama_ajena?: boolean;

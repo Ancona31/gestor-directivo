@@ -1,4 +1,4 @@
--- Pruebas de 1313 (Ángel, 25-dic): «Cómo va la guardia» cuenta un solo conjunto de cirugías por guardia,
+-- Pruebas de 1312 (Ángel, 25-dic): «Cómo va la guardia» cuenta un solo conjunto de cirugías por guardia,
 -- de 07:00 a 07:00 de la zona de cada unidad: total = realizadas + por operar; las suspendidas, aparte.
 -- Dos unidades: A (Mérida) y B (Tijuana, la vecina), con los mismos casos en distinta cantidad. Y C, otro servicio del
 -- mismo hospital que A.
@@ -35,8 +35,8 @@ $$;
 create temp table salas_t (s text primary key, id uuid);
 
 insert into public.unidades (id, nombre, zona_horaria) values
-  (pg_temp.u('a1'), 'Hospital de prueba A 1313', 'America/Merida'),
-  (pg_temp.u('a2'), 'Hospital de prueba B 1313', 'America/Tijuana');
+  (pg_temp.u('a1'), 'Hospital de prueba A 1312', 'America/Merida'),
+  (pg_temp.u('a2'), 'Hospital de prueba B 1312', 'America/Tijuana');
 insert into public.servicios (id, unidad_id, nombre, clave) values
   (pg_temp.u('b1'), pg_temp.u('a1'), 'Ortopedia A', 'ortopedia'),
   (pg_temp.u('b2'), pg_temp.u('a2'), 'Ortopedia B', 'ortopedia'),

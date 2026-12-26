@@ -1,4 +1,4 @@
--- 1313 · «Cómo va la guardia»: un solo conjunto de cirugías por guardia, de 07:00 a 07:00.
+-- 1312 · «Cómo va la guardia»: un solo conjunto de cirugías por guardia, de 07:00 a 07:00.
 -- Origen: Ángel, 25-dic («Confirmar y repartir»).
 --
 -- Lo que fallaba. «Programadas» y «realizadas» salían de dos conjuntos distintos: programadas contaba las de fecha

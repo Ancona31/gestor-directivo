@@ -55,11 +55,8 @@ Buscado en todo `src/` y en las funciones vigentes de una base local con las 405
 - **«Con foto»** (Ángel, 25-dic; 1315): lo exige la base con `app.exige_su_foto`, que también cubre las series. El material queda fuera. La captura de laboratorios no se detiene: deja el pendiente abierto con `resultado_en`.
 - **«Imprimir todas» avanza cada solicitud, la imprima quien la imprima** (Ángel, 25-dic).
 - **VPO y VPA en espera de sus estudios no salen en «uno por uno»** (Ángel, 24-dic; `pendientera/modo.ts:171`). Se proponen sus estudios; ella vuelve cuando toca pedirla, revalorarla o decidir.
-- **«Cómo va la guardia» cuenta un solo conjunto de cirugías** (Ángel, 25-dic; 1313): total = realizadas + por operar; suspendidas aparte. Detalle en `docs/especificacion/censo.md`, 13 bis.
 
 ## Trampas conocidas
-- Las cirugías por guardia salen solo de `app.cirugias_de_la_guardia`; no volver a contarlas por `cirugia_preparacion` (no tiene externas) ni por `actualizado_en`.
-- Lo que cerró el egreso se reconoce por `pendientes.cerrado_al_egreso` (1400), nunca por la nota «Al egreso:», que cualquiera puede escribir.
 - El paso de un pendiente se calcula en un solo lugar, `pasoDe` (`dominio/censo/hilo.ts`). Tarjeta, lista, PDF y repaso deben decir lo mismo: lo cuida `pendientes-dicen-lo-mismo.test.tsx`.
 - Un pendiente puede tener varias solicitudes: una consulta que esperaba una sola tiró la lista de todo el servicio (1296).
 - Nada debe abrirse encima de un «Deshacer», que se va solo: quien lo pinta lo anuncia con `useAnunciaDeshacer` y el aviso de prioritarios espera (`_piso/deshacer-a-la-vista.ts`).
@@ -73,10 +70,13 @@ Buscado en todo `src/` y en las funciones vigentes de una base local con las 405
 - **Lo usan:** `_piso/MarcoPiso.tsx` y `_piso/datos.ts` sirven a Quirófano, Colegiada y Jefatura; cambiarlos afecta a todos. Conviene que Base decida de quién son.
 
 ## RELEVO 26-dic-2026
-- **En qué va (26-dic, 03:30 UTC):** 241 (1313) y 242 (1314 y 1315) ya están al día con `develop` y con `base/piezas-guardado`; pasan `verificar:guardados` y corren en GitHub. A la vez se construyen, con ayudantes y migraciones provisionales 1400 a 1419:
-  - **2026-12-26-18 · Alergias, crónicas y anticoagulante** (fase 1 con los antecedentes en su renglón): rama `piso/antecedentes`, encima del 242. Termina cuando dos equipos guardan lo mismo a la vez y no se pierde nada.
-  - **2026-12-26-16 · Entrega de guardia:** rama `piso/entrega-una-vez`, encima del 241.
-  - Después, **2026-12-26-19 · Completar pendientes, opción A con círculo.** Cada uno en su PR, sin mezclar; avisar al Project Manager con cada PR en verde.
+- **En qué va (26-dic, después de las 04:25 UTC). Rama con el relevo más nuevo: `piso/relevo` (sin PR; carpeta principal). Se pasa al siguiente PR que se suba.**
+  - **Un solo PR para el 240, 241, 242 y 248** (Project Manager, 26-dic): rama `piso/guardia-entrega-foto`, `/home/user/piso-jun`. Números finales: 1312 «Cómo va la guardia», 1313 entrega de guardia, 1314 y 1315 imágenes del operado y «Con foto». Lo que abajo diga otro número u otro orden de unión ya no vale. No se le agrega nada más.
+  - Falla menor para el siguiente PR de la entrega (el de dos cirugías, si Ángel dice que sí): un operado en otra parte, sin cirugía registrada, ingresa 06:50, lo capturan tarde, cuando ya entró a una reoperación (12:00), y deja de salir como operado en la primera entrega. Causa: `c.entro <= e.creado_en` en la 1313.
+  - **Espera a Ángel (la lleva el PM; no construir):** si la entrega enseña las dos cirugías del mismo paciente en una guardia (la consulta queda lista en la rama local `piso/entrega-dos-cirugias`, `/home/user/piso-dos`; si dice que sí, va en el 248); si sale un operado que nunca se interna; si la siguiente entrega avisa de una que entró antes de las 07:00 y se cerró después. Ya decidido: la realizada sin ninguna hora se queda fuera.
+  - **Pedido 2026-12-26-18, alergias, crónicas y anticoagulante** (`/home/user/piso-ant`, rama `piso/antecedentes`, subida, sin PR; provisional 1410; ya trae el 242; ponerla al día con el PR junto): construido y en verde en local. La revisión halló tres fallas graves en pantalla (se pierde la segunda alergia si falla la red; la ficha dice «No toma» o «Ninguna» un instante tras elegir; «Sin alergias conocidas» si otra persona la regresa) y cuatro menores: un ayudante las corrige y hace que agregar sume aun con el interruptor apagado. Después: corregir, abrir el PR, borrar `piso/antecedentes-respaldo` y preguntar al PM quién enciende el interruptor `piso`, el número final y si al quitar la última alergia queda «Sin alergias conocidas» o «Sin preguntar».
+  - **Pedido 2026-12-26-19, completar pendientes, opción A con círculo** (`/home/user/piso-com`, rama `piso/completar-circulo`, encima de `piso/antecedentes`; provisionales 1411 a 1419): lo construye un ayudante. Va en su PR. Luego, «Cirugías hoy» del jefe cuando llegue su pedido.
+  - Los ayudantes se pierden si el contenedor se apaga: relanzarlos con lo de aquí y lo que haya en sus carpetas.
 - **Esta sesión sigue siendo la única de Piso** (Ángel, 26-dic); el relevo es para ella misma al resumirse su conversación. Orden: 1) terminar los PR 241, 240 y 242; 2) entrega de guardia (pedido 2026-12-26-16, abajo); 3) alergias (fase 1) junto con los antecedentes en su renglón, ya unidos el 234 y el 242; 4) completar pendientes, opción A; 5) «Cirugías hoy» del jefe. Cada uno espera su pedido.
 - **Cómo se une (Project Manager, 26-dic):** el 240 y el 242 pasaron la revisión de Rendimiento. Todo entra por el 242, que ya incluye el 240; no gastar pruebas en el 240 y cerrarlo cuando se una el 242. Al avisar que entró el 234: poner al día el 242 (1314 y 1315, `verificar:guardados`) y el 241 (1313) en la misma tanda, una sola corrida cada uno.
 - **Regla de Ángel:** corregir, buscar, probar y leer archivos largos lo hacen ayudantes que regresan 15 renglones o menos.

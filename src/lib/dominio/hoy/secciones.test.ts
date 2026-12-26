@@ -700,7 +700,7 @@ describe("Pendientes del piso", () => {
 // ── Cómo va la guardia ────────────────────────────────────────────────────────
 
 describe("Cómo va la guardia", () => {
-  it("el total es realizadas más por operar; las suspendidas no entran (1313)", () => {
+  it("el total es realizadas más por operar; las suspendidas no entran (1312)", () => {
     // El caso del 23 dic: una hecha que no estaba programada para ese día.
     const c = { programadas: 0, realizadas: 1, suspendidas: 2, por_operar: 0 };
     expect(totalDeCirugias(c)).toBe(1);

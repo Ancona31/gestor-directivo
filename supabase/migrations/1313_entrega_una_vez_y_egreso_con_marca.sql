@@ -1,4 +1,4 @@
--- 1400 · Entrega de guardia: cada cirugía, una sola vez. Y «Deshacer egreso» reabre solo lo que cerró el egreso.
+-- 1313 · Entrega de guardia: cada cirugía, una sola vez. Y «Deshacer egreso» reabre solo lo que cerró el egreso.
 -- NÚMERO PROVISIONAL: se cambia por el definitivo al unirse.
 -- Origen: pedido 2026-12-26-16. Regla: la cirugía pertenece a la guardia en la que entró a quirófano y se cuenta una
 -- sola vez (docs/especificacion/quirurgico.md §7, punto 6).
@@ -48,7 +48,7 @@ with s as (
   select e.* from rel e
    where e.ingreso_en >= (select desde from g) and e.ingreso_en < (select hasta from g)
 ), operadas as materialized (
-  -- 1400 · Cada cirugía con UNA hora de entrada, la que decide su guardia: la realizada, la de su cierre (sin ella,
+  -- 1313 · Cada cirugía con UNA hora de entrada, la que decide su guardia: la realizada, la de su cierre (sin ella,
   -- la de la urgencia o la salida); la urgencia sin cerrar, la suya. La urgencia que se suspendió no entró.
   select c.*, h.entro
     from public.cirugias c
@@ -83,7 +83,7 @@ with s as (
         from rel e
        where e.via_ingreso = 'posquirurgico'
          and e.ingreso_en >= (select desde from g) and e.ingreso_en < (select hasta from g)
-         -- 1400 · Si la cirugía por la que ingresó está registrada, sale en la guardia en que entró, no en la del ingreso.
+         -- 1313 · Si la cirugía por la que ingresó está registrada, sale en la guardia en que entró, no en la del ingreso.
          -- Es la que ya había entrado al capturar el ingreso…
          and not exists (select from operadas c
                           where c.estancia_id = e.id and (c.entro < (select desde from g) or c.entro <= e.creado_en))
@@ -220,14 +220,14 @@ $function$;
 
 alter table public.pendientes add column cerrado_al_egreso boolean not null default false;
 comment on column public.pendientes.cerrado_al_egreso is
-  '1400 · Lo cerró el egreso, no una persona. La ponen solo las funciones que cierran al egresar; «Deshacer egreso» reabre esto.';
+  '1313 · Lo cerró el egreso, no una persona. La ponen solo las funciones que cierran al egresar; «Deshacer egreso» reabre esto.';
 
--- ¿Lo cerró el egreso que se capturó en ese instante? (1400)
+-- ¿Lo cerró el egreso que se capturó en ese instante? (1313)
 create function app.lo_cerro_el_egreso(p public.pendientes, p_captura timestamptz) returns boolean
 language sql immutable set search_path = pg_catalog, public, pg_temp as $$
   select p.estado <> 'abierto'
      and case when p.cerrado_al_egreso then p.cerrado_en >= p_captura - interval '1 minute'
-              -- Los egresos de antes de 1400 no dejaron marca: cerraron en su misma transacción, así que la hora es
+              -- Los egresos de antes de 1313 no dejaron marca: cerraron en su misma transacción, así que la hora es
               -- idéntica a la de la captura. Lo que cerró una persona es de otra transacción, con otra hora.
               else (p.cierre_nota like 'Al egreso:%' or p.cierre_nota = 'Ambulancia disponible al egreso')
                    and p.cerrado_en = p_captura end
@@ -256,7 +256,7 @@ begin
     if to_jsonb(old) ->> 'estado' <> 'abierto' and to_jsonb(new) -> 'estado' is distinct from to_jsonb(old) -> 'estado' then
       raise exception 'Un pendiente cerrado no se reabre' using errcode = 'P0001';
     end if;
-    -- 1400 · La marca del egreso solo se pone al cerrar.
+    -- 1313 · La marca del egreso solo se pone al cerrar.
     if to_jsonb(new) -> 'cerrado_al_egreso' is distinct from to_jsonb(old) -> 'cerrado_al_egreso'
        and (to_jsonb(old) ->> 'estado' <> 'abierto' or to_jsonb(new) ->> 'estado' = 'abierto') then
       raise exception 'La marca del egreso solo se pone al cerrar el pendiente' using errcode = 'P0001';

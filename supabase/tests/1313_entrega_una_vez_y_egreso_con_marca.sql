@@ -1,8 +1,8 @@
--- Pruebas de 1400 (pedido 2026-12-26-16).
+-- Pruebas de 1313 (pedido 2026-12-26-16).
 -- 1. Entrega de guardia: cada cirugía sale una sola vez, en la guardia en que entró a quirófano. Dos entregas
 --    seguidas («primera» y «segunda», con las 07:00 de en medio) de dos hospitales: A (Mérida) y B (Tijuana).
 -- 2. «Deshacer egreso» reabre lo que cerró el egreso y nada de lo que cerró una persona, escriba lo que escriba.
--- 3. Con cientos de cirugías de casos mezclados, la entrega y app.cirugias_de_la_guardia (1313) ponen cada una en la
+-- 3. Con cientos de cirugías de casos mezclados, la entrega y app.cirugias_de_la_guardia (1312) ponen cada una en la
 --    misma guardia.
 -- C es otro servicio del hospital de A: no ve ni cuenta nada de A.
 -- Vale a cualquier hora y cualquier día: las 07:00 de en medio son las de ayer (de guardia) de cada unidad, así que las
@@ -38,8 +38,8 @@ create or replace function pg_temp.guardar(s text, n text, v uuid) returns uuid
 language sql as $$ insert into k values (s, n, v) returning id $$;
 
 insert into public.unidades (id, nombre, zona_horaria) values
-  (pg_temp.u('a1'), 'Hospital de prueba A 1400', 'America/Merida'),
-  (pg_temp.u('a2'), 'Hospital de prueba B 1400', 'America/Tijuana');
+  (pg_temp.u('a1'), 'Hospital de prueba A 1313', 'America/Merida'),
+  (pg_temp.u('a2'), 'Hospital de prueba B 1313', 'America/Tijuana');
 insert into public.servicios (id, unidad_id, nombre, clave) values
   (pg_temp.u('b1'), pg_temp.u('a1'), 'Ortopedia A', 'ortopedia'),
   (pg_temp.u('b2'), pg_temp.u('a2'), 'Ortopedia B', 'ortopedia'),
@@ -60,7 +60,7 @@ insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula)
 
 -- El NSS sale del hospital y del número del caso.
 create or replace function pg_temp.nss(s text, n integer) returns text
-language sql immutable as $$ select '1400' || right(s, 1) || lpad(n::text, 5, '0') $$;
+language sql immutable as $$ select '1313' || right(s, 1) || lpad(n::text, 5, '0') $$;
 create or replace function pg_temp.ingresar(s text, n integer, caso text, cuando interval, via public.via_ingreso default 'urgencias',
                                             cirugia uuid default null, es_grave boolean default false) returns uuid
 language sql as $$
@@ -338,7 +338,7 @@ begin
 end $$;
 grant execute on all functions in schema pg_temp to public;
 
--- A, con la marca. B, como un egreso de antes de 1400: sin ella.
+-- A, con la marca. B, como un egreso de antes de 1313: sin ella.
 set local role authenticated;
 do $$
 declare s text; r jsonb;

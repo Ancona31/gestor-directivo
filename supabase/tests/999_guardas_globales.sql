@@ -653,7 +653,7 @@ begin
     ('app.inicio_de_guardia(uuid, date)', '{}'),
     ('app.recien_ingresado_hasta(uuid, timestamptz)', '{}'),
     ('app.guardia_anterior_del_piso()', '{authenticated}'),
-    ('app.cirugias_de_la_guardia(date)', '{authenticated}'),  -- 1313
+    ('app.cirugias_de_la_guardia(date)', '{authenticated}'),  -- 1312
     ('app.relevo_con_residentes(uuid, date, uuid, uuid)', '{}'),
     ('app.fn_dar_por_entregada(uuid)', '{authenticated}'),
     ('app.fn_pedir_entrega(text, uuid)', '{authenticated}'),
@@ -816,7 +816,7 @@ begin
     ('app.serie_cadena_de_pendiente(uuid, uuid)', '{}'),
     -- Decisiones del piso (0602): las series vuelven al deshacer el egreso; «visto» del asignado.
     ('app.series_vuelven_al_deshacer(public.estancias, timestamptz)', '{}'),
-    -- 1400: lo cerró el egreso (su marca, no el texto de la nota).
+    -- 1313: lo cerró el egreso (su marca, no el texto de la nota).
     ('app.lo_cerro_el_egreso(public.pendientes, timestamptz)', '{}'),
     ('app.fn_asignados_vistos(uuid[])', '{authenticated}'),
     -- Resultados en completados (0630, t1): lecturas invoker del historial y su enlace.
