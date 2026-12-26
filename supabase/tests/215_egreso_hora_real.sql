@@ -62,7 +62,7 @@ grant select, insert, update on k to authenticated, service_role;
 do $$
 declare
   firma constant text :=
-    'app.fn_egresar_censo(uuid, public.tipo_egreso, public.medio_egreso, text, text, jsonb, text, timestamptz)';
+    'app.fn_egresar_censo(uuid, public.tipo_egreso, public.medio_egreso, text, text, jsonb, text, timestamptz, text, uuid)';
 begin
   assert has_function_privilege('authenticated', firma, 'EXECUTE');
   assert not has_function_privilege('anon', firma, 'EXECUTE');
