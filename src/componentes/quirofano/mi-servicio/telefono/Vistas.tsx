@@ -25,6 +25,7 @@ import type {
   SalaMs,
   TurnoMs,
 } from "@/lib/dominio/quirofano/mi-servicio/tipos";
+import { textoDeFalta } from "@/lib/dominio/quirofano/texto-falta";
 import { RUTA_QUIROFANO_COLEGIADA } from "@/lib/navegacion/bloques";
 import { CeldaPrestado } from "../prestamos/CeldaPrestado";
 import { EtiquetaOfrecido } from "../prestamos/Etiquetas";
@@ -135,7 +136,7 @@ export function etiquetaChip(
     c.turnoCompleto ? "turno completo" : null,
     c.horaFija ? "hora fija" : null,
     c.sinCodigo ? "sin código" : null,
-    c.protocoloIncompleto.length ? `falta ${c.protocoloIncompleto.join(", ")}` : null,
+    c.protocoloIncompleto.length ? textoDeFalta(c.protocoloIncompleto, "sigue") : null,
     material,
     cambio,
   ]

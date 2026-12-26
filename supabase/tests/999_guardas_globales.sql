@@ -1891,6 +1891,7 @@ begin
     ('app.mesa_sesion_json()', '{}'),
     ('app.mesa_solicitar(jsonb,programaciones_quirofano,text,uuid,jsonb)', '{}'),
     ('app.mesa_terminar()', '{}'),
+    ('app.mesa_texto_falta(text,jsonb)', '{}'),
     ('app.mesa_tomar(jsonb,uuid,integer)', '{}'),
     ('app.mesa_turno_abierto(uuid,uuid,date,turno_quirurgico)', '{}'),
     ('app.mesa_turno_json(jsonb,uuid,date,turno_quirurgico)', '{}'),

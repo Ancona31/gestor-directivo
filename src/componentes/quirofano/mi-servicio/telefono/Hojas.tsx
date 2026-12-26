@@ -28,6 +28,7 @@ import type {
   LecturaMiServicio,
   TurnoMs,
 } from "@/lib/dominio/quirofano/mi-servicio/tipos";
+import { textoDeFalta } from "@/lib/dominio/quirofano/texto-falta";
 import { InsigniaMaterial, MarcaMaterial, textoDeMarca } from "@/componentes/material";
 import { RUTA_CIERRE } from "@/lib/navegacion/bloques";
 import { RanuraRequisitos } from "../../mesa/RanuraRequisitos";
@@ -776,7 +777,7 @@ function CuerpoFicha({
       {c.protocoloIncompleto.length ? (
         <p className="mt-aviso" data-ms-aviso="protocolo">
           <Icono nombre="atencion" tamano={16} />
-          <span>Falta {c.protocoloIncompleto.join(", ").toLowerCase()}. Queda programada así.</span>
+          <span>{textoDeFalta(c.protocoloIncompleto)}. Queda programada así.</span>
         </p>
       ) : null}
       {c.estadoChip === "programada" && material ? (

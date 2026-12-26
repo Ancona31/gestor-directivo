@@ -172,7 +172,7 @@ describe("requisitos de la cirugía", () => {
         ...piso,
         falta: ["Falta la valoración de anestesia", "Laboratorios alterados en Piso"],
       }),
-    ).toBe("Falta: Valoración de anestesia, Laboratorios alterados en Piso");
+    ).toBe("Falta: Valoración de anestesia. Laboratorios alterados en Piso");
     // Piso no cambia con palomitas de la mesa.
     expect(protocoloTras(piso, { donadores: 1 }).falta).toEqual(["Falta biometría"]);
   });

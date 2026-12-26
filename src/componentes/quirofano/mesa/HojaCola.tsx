@@ -23,6 +23,7 @@ import {
   siglasDueno,
 } from "./util";
 import { AYUDA_TIEMPO_SALA, ETIQUETA_TIEMPO_SALA } from "@/lib/dominio/quirofano/tiempo-sala";
+import { textoDeFalta } from "@/lib/dominio/quirofano/texto-falta";
 import { IconoTurnoCompleto, PasoDuracion } from "./TiempoDeSala";
 
 export { PasoDuracion } from "./TiempoDeSala";
@@ -104,7 +105,7 @@ export function HojaCola({ turno, espacio, extra, cambiar = null, alCerrar }: Pr
       return {
         tono: "no",
         falta: true,
-        texto: `Protocolo incompleto: falta ${i.protocolo.falta.join(", ") || "completar"}`,
+        texto: `Protocolo incompleto: ${textoDeFalta(i.protocolo.falta, "sigue", "completarlo")}`,
       };
     const r = revisarLugar(m.lectura, base, espacio, {
       tipo: "cola",

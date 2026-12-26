@@ -5,6 +5,7 @@ import { hhmm, textoHoras } from "@/lib/dominio/quirofano/mesa/cadena";
 import { nombreCorto } from "@/lib/dominio/quirofano/mi-servicio/chip";
 import type { CirugiaMs, TurnoMs } from "@/lib/dominio/quirofano/mi-servicio/tipos";
 import { claveDestino } from "@/lib/dominio/quirofano/mi-servicio/filas";
+import { textoDeFalta } from "@/lib/dominio/quirofano/texto-falta";
 import { PalabrasEnteras } from "../PalabrasEnteras";
 import { estiloServicio } from "../mesa/Espacio";
 import { useMiServicio } from "./contexto";
@@ -38,7 +39,7 @@ export function marcasChip(
     out.push({
       k: "p",
       icono: "atencion",
-      texto: `Protocolo incompleto: falta ${c.protocoloIncompleto.join(", ")}`,
+      texto: `Protocolo incompleto: ${textoDeFalta(c.protocoloIncompleto, "sigue")}`,
     });
   if (completo) out.push({ k: "t", icono: "completo", texto: "Turno completo" });
   if (c.horaFija) out.push({ k: "h", icono: "reloj", texto: "Hora puesta antes de los espacios" });
@@ -177,7 +178,7 @@ export function ChipMs({
             <PalabrasEnteras texto={c.complemento} />
           </span>
           {c.protocoloIncompleto.length ? (
-            <span className="ms-chip-falta">Falta {c.protocoloIncompleto.join(", ")}</span>
+            <span className="ms-chip-falta">{textoDeFalta(c.protocoloIncompleto)}</span>
           ) : null}
         </>
       ) : (

@@ -25,6 +25,7 @@ import type {
   Turno,
   TurnoMesa,
 } from "@/lib/dominio/quirofano/mesa/tipos";
+import { esAvisoDeFalta, textoDeFalta } from "@/lib/dominio/quirofano/texto-falta";
 
 export const TURNOS_MESA: readonly Turno[] = ["matutino", "vespertino", "nocturno"];
 
@@ -119,11 +120,12 @@ export interface MarcasChip {
 export function marcasDe(c: CirugiaMesa): MarcasChip {
   const textos: string[] = [];
   if (!c.protocolo.completo)
-    textos.push(`Ya no está listo: falta ${c.protocolo.falta.join(", ") || "protocolo"}`);
+    textos.push(`Ya no está lista: ${textoDeFalta(c.protocolo.falta, "sigue")}`);
   if (c.protocolo.material === "sin_confirmar") textos.push("Material sin confirmar");
   if (c.forzada) textos.push("Puede no caber en el turno");
   for (const a of c.avisos)
     if (
+      (c.protocolo.completo || !esAvisoDeFalta(a)) &&
       !textos.some(
         (x) =>
           x.toLowerCase().includes(a.toLowerCase()) || a.toLowerCase().includes(x.toLowerCase()),

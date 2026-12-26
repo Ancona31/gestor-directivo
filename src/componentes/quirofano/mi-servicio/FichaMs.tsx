@@ -9,6 +9,7 @@ import { rotuloTurno } from "@/lib/dominio/quirofano/mesa/horario";
 import { textoColocada, textoMarca } from "@/lib/dominio/quirofano/mi-servicio/fechas";
 import type { CirugiaMs } from "@/lib/dominio/quirofano/mi-servicio/tipos";
 import { ETIQUETA_TIEMPO_SALA } from "@/lib/dominio/quirofano/tiempo-sala";
+import { textoDeFalta } from "@/lib/dominio/quirofano/texto-falta";
 import { RUTA_CIERRE } from "@/lib/navegacion/bloques";
 import { RanuraRequisitos } from "../mesa/RanuraRequisitos";
 import { BotonTurnoCompleto, PasoDuracion } from "../mesa/TiempoDeSala";
@@ -90,7 +91,7 @@ export function FichaMs({ cirugia: c, alCerrar }: { cirugia: CirugiaMs; alCerrar
   const avisos: string[] = [];
   if (c.protocoloIncompleto.length)
     avisos.push(
-      `Protocolo incompleto: falta ${c.protocoloIncompleto.join(", ")}. En tu sala propia queda programada con este aviso; para apartar en la colegiada sí se exige completo.`,
+      `Protocolo incompleto: ${textoDeFalta(c.protocoloIncompleto, "sigue")}. En tu sala propia queda programada con este aviso; para apartar en la colegiada sí se exige completo.`,
     );
   if (c.horaFija)
     avisos.push("Su hora se puso antes de los espacios: al moverla entra a la cadena.");

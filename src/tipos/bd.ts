@@ -3781,6 +3781,9 @@ export type Database = {
 "mesa_terminar":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
+"mesa_texto_falta":
+{ Args: { "p_falta": Json,"p_inicio": string }; Returns: string
+                           },
 "mesa_tomar":
 { Args: { "c": Json,"p_programacion": string,"p_version": number }; Returns: Database["public"]['Tables']["programaciones_quirofano"]['Row']
                           SetofOptions: {

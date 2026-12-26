@@ -19,6 +19,7 @@ import type {
   LecturaMiServicio,
   TurnoMs,
 } from "@/lib/dominio/quirofano/mi-servicio/tipos";
+import { textoDeFalta } from "@/lib/dominio/quirofano/texto-falta";
 import {
   destinoDeEspacios,
   duracionCal,
@@ -87,7 +88,7 @@ export function tarjetaMs(
   if (c.protocoloIncompleto.length)
     marcas.push({
       icono: "atencion",
-      texto: `Falta ${c.protocoloIncompleto.join(", ")}`,
+      texto: textoDeFalta(c.protocoloIncompleto),
       tono: "naranja",
     });
   const material = marcaMaterial(c, p.faltaUsado.has(c.cirugiaId));
