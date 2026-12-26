@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { useVisto } from "@/componentes/ui";
 import type { ConVisto, Resultado } from "@/lib/datos/material/comun";
-import { congelar, type Choque, type Visto } from "@/lib/dominio/guardado";
+import { congelar, type Choque } from "@/lib/dominio/guardado";
 import {
   apartarChoque,
   esViejo,
@@ -12,14 +12,14 @@ import {
   type DosValores,
 } from "@/lib/material/guardado";
 import { loQueSeManda } from "@/lib/material/repetir";
-import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import type { useCambios } from "../../../jefatura/_componentes/useCambios";
 import { TarjetaDeChoque } from "./TarjetaDeChoque";
 
 /**
  * Lo que solo está o no está: activar o desactivar, quitar o reponer una clave (1364). Lo que se vio es siempre lo
  * contrario de lo que se manda. Si se perdió la respuesta, tocar otra vez manda la misma clave: contesta lo mismo, o abre
- * la tarjeta si otra persona lo regresó (con la protección apagada, solo se dice que cambió). `alDejar`: para volver a leer; no hay nada escrito que conservar.
+ * la tarjeta si otra persona lo regresó (con la protección apagada, solo se dice que cambió). `alDejar`: para volver a
+ * leer; no hay nada escrito que conservar. `accion` llega con su falla de conexión ya atrapada.
  */
 export function useDosValores<D extends DosValores>(
   dato: D,
@@ -41,7 +41,7 @@ export function useDosValores<D extends DosValores>(
     alGuardar: (valor: T) => { mensaje: string } | null,
     tras: Choque | null = null,
   ) {
-    const visto = congelar({ [dato]: !nuevo }) as Visto<Record<D, boolean>>;
+    const visto = congelar({ [dato]: !nuevo } as Record<D, boolean>);
     setUltimo({
       nombre: de.nombre,
       nuevo,
@@ -49,19 +49,12 @@ export function useDosValores<D extends DosValores>(
     });
     guardar<ConChoque<T>>(
       () =>
-        accion({ visto, clave: clave(loQueSeManda({ de: de.id, nuevo }, visto, tras)) })
-          .catch(
-            siFallaLaAccion(() => ({
-              ok: false as const,
-              error: "No hubo conexión. Vuelve a intentarlo.",
-            })),
-          )
-          .then((r) => {
-            if (esViejo(r)) {
-              dejar();
-            }
+        accion({ visto, clave: clave(loQueSeManda({ de: de.id, nuevo }, visto, tras)) }).then(
+          (r) => {
+            if (esViejo(r)) dejar();
             return apartarChoque(r);
-          }),
+          },
+        ),
       (r) => {
         setChoque(r.choque);
         if (r.choque) return null;

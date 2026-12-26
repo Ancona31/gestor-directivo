@@ -146,7 +146,8 @@ end $$;
 
 -- 6. Se perdió la respuesta y se repite: sin cambios de nadie contesta lo mismo y no escribe; si Beto lo cambió (aunque sea
 -- para regresarlo a como Ana lo vio), choca con su nombre y no dice «ok». La vecina, con la misma clave y lo suyo, guarda.
--- Con el interruptor apagado, repetir contesta lo mismo, como antes. $C = la clave.
+-- Con el interruptor apagado tampoco dice «ok»: se rechaza como una versión vieja (más en 1357_material_repetir_apagado.sql).
+-- $C = la clave.
 create function pg_temp.repetir(caso text, q text, cambia text, mira text, q_vecina text, mira_vecina text) returns void
 language plpgsql as $$
 declare
@@ -174,10 +175,11 @@ begin
   execute mira into ahora;
   assert antes = ahora, caso || ': repetir pisa lo de Beto';
   perform app.proteger_guardados(pg_temp.k('sa'), 'material', false);
-  execute replace(q, '$C', c) into dos;
+  f := pg_temp.falla(replace(q, '$C', c));
   perform app.proteger_guardados(pg_temp.k('sa'), 'material', true);
+  assert f ->> 'codigo' = 'PT409' and f ->> 'pista' = 'conflicto_version', caso || ': apagado, repetir dice que se guardó: ' || coalesce(f::text, 'ok');
   execute mira into ahora;
-  assert uno is not distinct from dos and antes = ahora, caso || ': apagado, contesta lo mismo';
+  assert antes = ahora, caso || ': apagado, repetir pisa lo de Beto';
 end $$;
 do $$
 declare

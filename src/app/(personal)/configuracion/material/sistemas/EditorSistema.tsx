@@ -211,7 +211,10 @@ export function EditorSistema({
     dosValores.poner(
       original,
       activo,
-      (g) => activarSistema(original.id, activo, original.version, g),
+      (g) =>
+        activarSistema(original.id, activo, original.version, g).catch(
+          siFallaLaAccion(SIN_CONEXION),
+        ),
       (d) => {
         alGuardado(
           d,

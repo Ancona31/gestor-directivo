@@ -89,6 +89,10 @@ como() {
 }
 guarda() { { como "$1"; echo "select $2;"; } | q; }                       # el primero: tiene que guardarse
 intenta() { { como "$1"; echo "select $2;"; } | q >>"$TMP/intentos" 2>&1 || true; } # el segundo: se guarda o se rechaza
+rechazo() { { { como "$1"; echo "select $2;"; } | q 2>&1 || true; } | tee -a "$TMP/intentos"; } # lo que contesta la base
+viejo() { # quién qué: ¿se rechaza como una versión vieja, sin decir quién?
+  local dijo; dijo="$(rechazo "$1" "$2")"; [[ "$dijo" == *"ERROR:  PT409"*"HINT:  conflicto_version"* && "$dijo" != *DETAIL* ]]
+}
 a_la_vez() { # el primero tarda en confirmar; el segundo llega mientras tanto
   { como "$1"; echo "begin; select $2; select pg_sleep(0.8); commit;"; } | PGAPPNAME="g-$SERVICIO" q >/dev/null &
   local primero=$! i
@@ -159,7 +163,7 @@ contrato() { # empresa claves → su id
 empresa_de() { uno "empresa_id from public.contratos_material where id = '$1'"; }
 version_de() { uno "version from public.$1 where id = '$2'"; }
 
-llave() { uno "gen_random_uuid()"; }
+nueva() { uno "gen_random_uuid()"; } # otra clave contra repetidos
 ultimo() { awk '/ERROR:/ {x = ""} /ERROR:|DETAIL:|HINT:/ {x = x $0 " "} END {print x}' "$TMP/intentos"; } # el último rechazo, con su detalle
 interruptor() { q -c "select app.proteger_guardados('$SERVICIO', 'material', $1)" >/dev/null; }
 abiertos() { uno "count(*) from public.pendientes where estancia_id = '$E' and tipo = 'material_osteosintesis' and estado = 'abierto'"; }
@@ -194,7 +198,7 @@ nuevo
 a_la_vez "$ANA" "$(contesta true null)" "$BETO" "$(contesta true null)"
 caso los-dos-si "Los dos contestan sí: nace el pendiente dos veces" "$([[ "$(abiertos)" == 1 ]] && queda "requiere_material")"
 nuevo
-CLAVE="$(llave)"
+CLAVE="$(nueva)"
 PRIMERA_VEZ="$(guarda "$ANA" "$(contesta true null "'$CLAVE'")")"
 OTRA_VEZ="$(guarda "$ANA" "$(contesta true null "'$CLAVE'")")"
 caso respuesta-repetida "Ana repite su sí por mala señal, sin cambios de nadie: no contesta lo mismo, o nace otro pendiente" \
@@ -205,10 +209,10 @@ caso respuesta-reintento "Ana repite su sí por mala señal, después del no de 
   "$([[ "$(ultimo)" == *PT409*'Beto Ficticio'*'"ahora": false'*dato_cambio* && "$(abiertos)" == 0 ]] && queda "not requiere_material")"
 caso respuesta-otro-visto "La misma clave con otro visto pasa como repetida" \
   "$(intenta "$ANA" "$(contesta true false "'$CLAVE'")"; [[ "$(ultimo)" == *clave_usada* ]] && queda "not requiere_material")"
-guarda "$ANA" "$(contesta true false "'$(llave)'")" >/dev/null
+guarda "$ANA" "$(contesta true false "'$(nueva)'")" >/dev/null
 caso respuesta-tras-choque "Ana ya vio el no y pone lo suyo: no se guarda" "$([[ "$(abiertos)" == 1 ]] && queda "requiere_material")"
 nuevo
-CLAVE="$(llave)"
+CLAVE="$(nueva)"
 guarda "$ANA" "$(contesta false null "'$CLAVE'")" >/dev/null
 guarda "$ANA" "$(contesta false null "'$CLAVE'")" >/dev/null
 guarda "$BETO" "app.fn_crear_pendiente('$E', 'material_osteosintesis', 'Placa de prueba', '{\"escrito\": true}', gen_random_uuid())" >/dev/null
@@ -217,7 +221,7 @@ caso no-reintento "Ana repite su no por mala señal, después del pendiente de B
   "$([[ "$(ultimo)" == *PT409*'Beto Ficticio'*dato_cambio* && "$(abiertos)" == 1 ]] && echo t)"
 for i in no-requiere contestar-no; do
   nuevo
-  CLAVE="$(llave)"
+  CLAVE="$(nueva)"
   repite() { if [[ $i == no-requiere ]]; then no_requiere null "'$CLAVE'"; else contesta false null "'$CLAVE'"; fi; }
   PRIMERA_VEZ="$(guarda "$ANA" "$(repite)")"
   OTRA_VEZ="$(guarda "$ANA" "$(repite)")"
@@ -249,11 +253,30 @@ caso apagado-si-o-no "Apagado, el último gana y el pendiente sigue, como antes 
 guarda "$ANA" "$(contesta true null)" >/dev/null
 guarda "$JEFA" "$(no_requiere null)" >/dev/null
 caso apagado-no-requiere "Apagado, «No requiere» se guarda como antes de la fase 1" "$([[ "$(abiertos)" == 0 ]] && queda "not requiere_material")"
+for i in contestar-si contestar-no no-requiere; do
+  nuevo
+  CLAVE="$(nueva)"
+  repite() { case $i in contestar-si) contesta true null "'$CLAVE'" ;; contestar-no) contesta false null "'$CLAVE'" ;; *) no_requiere null "'$CLAVE'" ;; esac; }
+  PRIMERA_VEZ="$(guarda "$ANA" "$(repite)")"
+  OTRA_VEZ="$(guarda "$ANA" "$(repite)")"
+  [[ $i == contestar-si ]] && OTRO=false || OTRO=true
+  guarda "$BETO" "$(contesta $OTRO null)" >/dev/null
+  caso "apagado-$i-reintento" "Apagado, Ana repite por mala señal lo que Beto ya cambió: se le dice que se guardó" \
+    "$([[ -n "$PRIMERA_VEZ" && "$PRIMERA_VEZ" == "$OTRA_VEZ" ]] && viejo "$ANA" "$(repite)" && queda "requiere_material = $OTRO")"
+done
+nuevo
+CLAVE="$(nueva)"
+guarda "$ANA" "app.fn_crear_pendiente('$E', 'material_osteosintesis', 'Placa de prueba', '{\"escrito\": true}', gen_random_uuid())" >/dev/null
+for _ in 1 2; do guarda "$ANA" "$(contesta false null "'$CLAVE'")" >/dev/null; done
+guarda "$JEFA" "$(no_requiere null)" >/dev/null
+guarda "$BETO" "app.fn_crear_pendiente('$E', 'material_osteosintesis', 'Clavo de prueba', '{\"escrito\": true}', gen_random_uuid())" >/dev/null
+caso apagado-no-tras-pendiente "Apagado, Ana repite su no después del pendiente de Beto: se le dice que se guardó" \
+  "$(viejo "$ANA" "$(contesta false null "'$CLAVE'")" && [[ "$(abiertos)" == 1 ]] && echo t)"
 interruptor true
 
 echo "Pedido y proveedor"
 nuevo
-CLAVE="$(llave)"
+CLAVE="$(nueva)"
 guarda "$ANA" "$(pedir "$K1" null null "'$CLAVE'")" >/dev/null
 intenta "$ANA" "$(pedir "$K1" null null "'$CLAVE'")"
 caso pedido-reintento "Ana repite su pedido por mala señal: queda dos veces" "$([[ "$(pedidas)" == "$K1" ]] && echo t)"
@@ -281,7 +304,7 @@ intenta "$BETO" "$(pedir "$K1" null 1 null "$VE")"
 caso apagado-pedido "Apagado, manda la versión, como antes de la fase 1" \
   "$([[ "$(ultimo)" == *conflicto_version* && "$(pedidas)" == "$K2" ]] && echo t)"
 V="(select version from public.solicitudes_material where estancia_id = '$E' and anulada_en is null)"
-R="$(repetido_apagado "$ANA" "$(pedir "$K1" null "$(uno "$V")" "'$(llave)'" "$VE") ->> 'solicitud_id'" "$BETO" "$(pedir "$K2" null "$V")")"
+R="$(repetido_apagado "$ANA" "$(pedir "$K1" null "$(uno "$V")" "'$(nueva)'" "$VE") ->> 'solicitud_id'" "$BETO" "$(pedir "$K2" null "$V")")"
 caso apagado-pedido-repetido "Aun apagado, Ana repite su pedido por mala señal, después del de Beto: se le dice que se guardó" \
   "$([[ "$R" == t && "$(pedidas)" == "$K2" ]] && echo t)"
 interruptor true
@@ -328,7 +351,7 @@ guarda "$PROV_2" "$(responder "$P1" "$P2" "'Entrego a las 7'" "$VE")" >/dev/null
 caso respuesta-y-nota "Una cambia la nota; su compañero, una pieza: se borra la nota" \
   "$([[ "$(respuestas)" == "$K1:confirmada:Llega el lunes $K2:sin_existencia:Llega el lunes" ]] && echo t)"
 VE="$(lo_que_ve)"
-CLAVE="$(llave)"
+CLAVE="$(nueva)"
 PRIMERA_VEZ="$(guarda "$PROV_1" "$(responder "$P1,$P2" "" "'Llega el lunes'" "$VE" "'$CLAVE'")")"
 V="$(version_de solicitudes_material "$SOLICITUD")"
 OTRA_VEZ="$(guarda "$PROV_1" "$(responder "$P1,$P2" "" "'Llega el lunes'" "$VE" "'$CLAVE'")")"
@@ -348,14 +371,14 @@ con_fecha "$K1" 720
 PIEZA="$(clave_pedida)"
 VE="$(lo_que_ve)"
 guarda "$PROV_1" "$(responder "$PIEZA" "" null "$VE")" >/dev/null
-CLAVE="$(llave)"
+CLAVE="$(nueva)"
 guarda "$PROV_1" "$(responder "$PIEZA" "" "'Llega temprano'" "$(lo_que_ve)" "'$CLAVE'")" >/dev/null
 VE_ANTES="'{\"$PIEZA\": \"confirmada\", \"nota\": null}'"
 guarda "$PROV_2" "$(responder "$PIEZA" "" "'Llega tarde'" "$(lo_que_ve)")" >/dev/null
 intenta "$PROV_1" "$(responder "$PIEZA" "" "'Llega temprano'" "$VE_ANTES" "'$CLAVE'")"
 caso proveedor-reintento-nota "Una repite su nota por mala señal, después de la de su compañero: se le dice que se guardó" \
   "$([[ "$(ultimo)" == *PT409*'Proveedor Dos'*'"ahora": "Llega tarde"'*dato_cambio* && "$(respuestas)" == "$K1:confirmada:Llega tarde" ]] && echo t)"
-CLAVE="$(llave)"
+CLAVE="$(nueva)"
 VE="$(lo_que_ve)"
 guarda "$PROV_1" "$(responder "" "$PIEZA" null "$VE" "'$CLAVE'")" >/dev/null
 q -c "select app.material_reconfirmar('$SOLICITUD', '$SERVICIO')" >/dev/null
@@ -370,6 +393,12 @@ interruptor false
 guarda "$PROV_1" "$(responder "" "$PIEZA" "'No llega a tiempo'" "$VE")" >/dev/null
 guarda "$PROV_2" "$(responder "$PIEZA" "" null "$VE")" >/dev/null
 caso apagado-respuesta "Apagado, el último gana, como antes de la fase 1" "$([[ "$(respuestas)" == "$K1:confirmada:" ]] && echo t)"
+CLAVE="$(nueva)"
+PRIMERA_VEZ="$(guarda "$PROV_1" "$(responder "$PIEZA" "" "'Llega temprano'" "$VE" "'$CLAVE'")")"
+OTRA_VEZ="$(guarda "$PROV_1" "$(responder "$PIEZA" "" "'Llega temprano'" "$VE" "'$CLAVE'")")"
+guarda "$PROV_2" "$(responder "" "$PIEZA" "'Llega temprano'" "$VE")" >/dev/null
+caso apagado-proveedor-reintento "Apagado, una repite su respuesta por mala señal, después de su compañero: se le dice que se guardó" \
+  "$([[ -n "$PRIMERA_VEZ" && "$PRIMERA_VEZ" == "$OTRA_VEZ" ]] && viejo "$PROV_1" "$(responder "$PIEZA" "" "'Llega temprano'" "$VE" "'$CLAVE'")" && [[ "$(respuestas)" == "$K1:sin_existencia:Llega temprano" ]] && echo t)"
 interruptor true
 con_fecha "$K1" 540
 V="$(version_de solicitudes_material "$SOLICITUD")"
@@ -398,7 +427,7 @@ marcar() { echo "app.fn_marcar_opcion_material('$OPCION', '$1', $V, '{\"$OPCION\
 mano() { uno "coalesce(mano, 'nada') from public.solicitud_material_opciones where id = '$OPCION'"; }
 V="$(version_de solicitudes_material "$SOLICITUD")"
 guarda "$PROV_1" "$(responder "$(clave_pedida)" "" null)" >/dev/null
-CLAVE="$(llave)"
+CLAVE="$(nueva)"
 a_la_vez "$JEFA" "$(marcar sin_existencia null "'$CLAVE'")" "$JEFE" "$(marcar confirmada)"
 caso marca-a-mano "La jefa marca «sin existencia» y el jefe «confirmada»: se borra lo de la jefa" \
   "$([[ "$(ultimo)" == *PT409*'Jefa Ficticia'* && "$(mano)" == sin_existencia ]] && echo t)"
@@ -412,7 +441,7 @@ interruptor false
 intenta "$JEFA" "$(marcar pendiente)"
 caso apagado-marca "Apagado, manda la versión, como antes de la fase 1" "$([[ "$(ultimo)" == *conflicto_version* && "$(mano)" == confirmada ]] && echo t)"
 V="$(uno "version from public.solicitudes_material where id = '$SOLICITUD'")"
-REPETIDO="$(marcar pendiente '"confirmada"' "'$(llave)'")"
+REPETIDO="$(marcar pendiente '"confirmada"' "'$(nueva)'")"
 V="$V + 1"
 R="$(repetido_apagado "$JEFA" "$REPETIDO" "$JEFE" "$(marcar confirmada)")"
 caso apagado-marca-repetida "Aun apagado, la jefa repite su marca por mala señal, después de la del jefe: se le dice que se guardó" \
@@ -468,17 +497,17 @@ usado() { # «clave:medida×cantidad», y la opción o «No se usó»
       from public.material_usado_renglones r where r.registro_id = m.id and r.anulado_en is null), case when m.no_se_uso then 'no' end)
     from public.material_usado m where m.cirugia_id = '$CIRUGIA'"
 }
-CLAVE="$(llave)"
+CLAVE="$(nueva)"
 guarda "$ANA" "$(usar "$K1" "$CLAVE")" >/dev/null
 intenta "$ANA" "$(usar "$K1" "$CLAVE")"
 caso usado-reintento "Ana repite el material usado por mala señal: queda dos veces" "$([[ "$(usadas)" == "$K1" ]] && echo t)"
-a_la_vez "$BETO" "$(usar "$K2" "$(llave)" 36)" "$JEFA" "$(usar_datos "{\"renglones\": [{\"clave\": \"$K5\", \"cantidad\": 2}]}" "$NADA")"
+a_la_vez "$BETO" "$(usar "$K2" "$(nueva)" 36)" "$JEFA" "$(usar_datos "{\"renglones\": [{\"clave\": \"$K5\", \"cantidad\": 2}]}" "$NADA")"
 caso usado "Ana anota la placa, Beto los tornillos y la jefa, a la vez, un alambre: se rechaza o se pierde algo" \
   "$([[ "$(usado)" == "$K5:×2 $K1:8×1 $K2:36×1" ]] && echo t)"
-intenta "$BETO" "$(usar "$K1" "$(llave)" 6)"
+intenta "$BETO" "$(usar "$K1" "$(nueva)" 6)"
 caso usado-misma-pieza "Beto anota otra medida de la placa que Ana ya anotó: se borra la de Ana" \
   "$([[ "$(ultimo)" == *PT409*'Ana Ficticia'*"$K1|"* && "$(usado)" == *"$K1:8×1"* ]] && echo t)"
-guarda "$BETO" "$(usar "$K1" "$(llave)" 6 "$ANOTADO, \"$K1|\": {\"medidas\": [{\"valor\": 8.0, \"cantidad\": 1}]}")" >/dev/null
+guarda "$BETO" "$(usar "$K1" "$(nueva)" 6 "$ANOTADO, \"$K1|\": {\"medidas\": [{\"valor\": 8.0, \"cantidad\": 1}]}")" >/dev/null
 caso usado-a-sabiendas "Beto ya vio la medida de Ana y pone la suya: no se guarda, o toca lo demás" "$([[ "$(usado)" == "$K5:×2 $K1:6×1 $K2:36×1" ]] && echo t)"
 intenta "$ANA" "$(usar_datos '{"no_se_uso": true}' "$NADA")"
 caso no-se-uso-pisa "Ana, con la hoja de antes, dice «No se usó»: se borra lo de los demás" \
@@ -486,17 +515,17 @@ caso no-se-uso-pisa "Ana, con la hoja de antes, dice «No se usó»: se borra lo
 guarda "$BETO" "$(usar_datos "{\"renglones\": [{\"clave\": \"$K5\", \"cantidad\": 2}]}" \
   "$ANOTADO, \"$K1|\": {\"medidas\": [{\"valor\": 6, \"cantidad\": 1}]}, \"$K5|\": {\"cantidad\": 2}")" >/dev/null
 caso usado-quitar "Beto quita la placa: se van también los tornillos, que no vio" "$([[ "$(usado)" == "$K5:×2 $K2:36×1" ]] && echo t)"
-intenta "$VECINO" "$(usar "$K3" "$(llave)")"
+intenta "$VECINO" "$(usar "$K3" "$(nueva)")"
 caso usado-vecino "La unidad vecina anota en una cirugía ajena, o ve quién anotó" \
   "$([[ "$(ultimo)" == *P0002* && "$(ultimo)" != *Fictici* && "$(usado)" == "$K5:×2 $K2:36×1" ]] && echo t)"
 interruptor false
-intenta "$ANA" "$(usar "$K1" "$(llave)")"
+intenta "$ANA" "$(usar "$K1" "$(nueva)")"
 caso apagado-usado "Apagado, manda la versión, como antes de la fase 1" "$([[ "$(ultimo)" == *conflicto_version* && "$(usado)" == "$K5:×2 $K2:36×1" ]] && echo t)"
 V="$(uno "version from public.material_usado where cirugia_id = '$CIRUGIA'")"
 todo_usado() { # versión clave [otra pieza]
   echo "app.fn_guardar_material_usado('$CIRUGIA', '{\"renglones\": [{\"clave\": \"$K5\", \"cantidad\": 2}, {\"clave\": \"$K2\", \"medidas\": [{\"valor\": 36, \"cantidad\": 1}]}${3:-}]}', $1, $2, '{$NADA}')"
 }
-R="$(repetido_apagado "$ANA" "$(todo_usado "$V" "'$(llave)'" ", {\"clave\": \"$K1\", \"medidas\": [{\"valor\": 8, \"cantidad\": 1}]}")" \
+R="$(repetido_apagado "$ANA" "$(todo_usado "$V" "'$(nueva)'" ", {\"clave\": \"$K1\", \"medidas\": [{\"valor\": 8, \"cantidad\": 1}]}")" \
   "$BETO" "$(todo_usado "$V + 1" null)")"
 caso apagado-usado-repetido "Aun apagado, Ana repite lo usado por mala señal, después de Beto: se le dice que se guardó" \
   "$([[ "$R" == t && "$(usado)" == "$K5:×2 $K2:36×1" ]] && echo t)"
@@ -513,8 +542,6 @@ guarda "$BETO" "$(con_opcion "\"$OTRA\"" "\"$OPCION\"" 3)" >/dev/null
 caso usado-opcion-anulada "La opción que se anotó ya no está en el pedido: ya no se puede corregir lo usado" \
   "$([[ "$RASTRO" == *'no es de esta cirugía'* && "$(usado)" == "$K5:×3 $K2:36×1" ]] && si "select opcion_id = '$OTRA' from public.material_usado where cirugia_id = '$CIRUGIA'")"
 
-nueva() { uno "gen_random_uuid()"; }                                                     # otra clave contra repetidos
-rechazo() { { { como "$1"; echo "select $2;"; } | q 2>&1 || true; } | tee -a "$TMP/intentos"; } # lo que contesta la base
 choque_de() { # quién, respuesta: ¿dice que cambió y que fue esa persona?
   [[ "$2" == *"ERROR:  PT409"* && "$2" == *"HINT:  dato_cambio"* && "$2" == *"\"nombre\": \"$1\""* ]] && echo t
 }
@@ -815,18 +842,18 @@ interruptor false
 guarda "$JEFA" "$(excel "$K5" 180 "$VE")" >/dev/null
 caso apagado-excel "Apagado, el Excel pone su precio, como antes de la fase 1" "$([[ "$(valor)" == 180 ]] && echo t)"
 REPETIDO="importacion_id from (select $(excel "$K5" 190 "'{\"$K5\": 180}'")) x"
-R="$(repetido_apagado "$JEFA" "${REPETIDO//gen_random_uuid()/\'$(llave)\'}" "$JEFE" \
+R="$(repetido_apagado "$JEFA" "${REPETIDO//gen_random_uuid()/\'$(nueva)\'}" "$JEFE" \
   "app.fn_poner_precio_contrato('$RENGLON', 320, (select version from public.contrato_claves where id = '$RENGLON'))")"
 caso apagado-excel-repetido "Aun apagado, la jefa repite su Excel por mala señal, después de que el jefe cambió un precio: se le dice que se aplicó" \
   "$([[ "$R" == t && "$(valor)" == 320 ]] && echo t)"
 interruptor true
-CLAVE="$(llave)"
+CLAVE="$(nueva)"
 alta() { echo "contrato_id from app.fn_agregar_contrato_material(null, '{\"nombre\": \"Quinta\"}', jsonb_build_object('numero', 'LP-Quinta',
   'anio', extract(year from $HOY)::int, 'vigente_desde', $HOY - 100, 'vigente_hasta', $HOY + 100), '[]', '$CLAVE')"; }
 CONTRATO="$(guarda "$JEFA" "$(alta)")"
 caso contrato-clave "La jefa repite el alta por mala señal: se le dice que ese número ya existe" \
   "$([[ "$(guarda "$JEFA" "$(alta)")" == "$CONTRATO" ]] && echo t)"
-CLAVE="$(llave)"
+CLAVE="$(nueva)"
 V="$(version_de contratos_material "$CONTRATO")"
 grupos() { echo "app.fn_agregar_grupos_contrato('$CONTRATO', '[{\"nombre\": \"Grupo de la quinta\", \"claves\": []}]', $V, '$CLAVE')"; }
 RASTRO="$(guarda "$JEFA" "$(grupos)")"
@@ -910,6 +937,21 @@ caso apagado-reintento-ajeno "Aun apagado, la jefa repite por mala señal despu�
 CLAVE="$(nueva)"
 for _ in 1 2; do intenta "$JEFA" "$(extension "$CLAVE")"; done
 caso apagado-reintento "Aun apagado, repetir con la misma clave suma dos veces" "$([[ "$(suma)" == 800000 ]] && echo t)"
+QUITA="$(uno "format('app.fn_anular_extension_contrato(%L, %s)', x.id, x.version) from public.contrato_extensiones x
+  join privado.guardados_recibidos g on (g.resultado ->> 'id')::uuid = x.id where g.servicio_id = '$SERVICIO' and g.clave = '$CLAVE'")"
+guarda "$JEFE" "$QUITA" >/dev/null
+caso apagado-extension-quitada "Apagado, el jefe quita la extensión y la jefa la repite: se suma otra vez, o se le dice que se guardó" \
+  "$(viejo "$JEFA" "$(extension "$CLAVE")" && [[ "$(suma)" == 400000 ]] && echo t)"
+CLAVE="$(nueva)"
+RENGLON="$(renglon "$K3")"
+REPETIDO="$(precio 110 100 "'$CLAVE'")"
+PRIMERA_VEZ="$(guarda "$JEFA" "$REPETIDO")"
+OTRA_VEZ="$(guarda "$JEFA" "$REPETIDO")"
+caso apagado-precio-repetido "Apagado, repetir el precio sin cambios de nadie no contesta lo mismo, o se escribe otra vez" \
+  "$([[ -n "$PRIMERA_VEZ" && "$PRIMERA_VEZ" == "$OTRA_VEZ" && "$(version_de contrato_claves "$RENGLON")" == "$PRIMERA_VEZ" ]] && echo t)"
+guarda "$JEFE" "$(precio 250 110)" >/dev/null
+caso apagado-precio-reintento "Apagado, la jefa repite su 110 cuando el jefe ya puso 250: vuelve a 110, o se le dice que se guardó" \
+  "$(viejo "$JEFA" "$REPETIDO" && [[ "$(precio_de)" == 250.00 ]] && echo t)"
 
 
 # Una llamada mal escrita no es un rechazo: el caso no estaría probando nada.

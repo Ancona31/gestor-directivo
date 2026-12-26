@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Alerta, Boton, clasesBoton, Hoja, Icono, Insignia, useVisto } from "@/componentes/ui";
 import { congelar, vistoTrasChoque, type Choque, type Visto } from "@/lib/dominio/guardado";
 import type { FichaEmpresa, FilaEmpresa, PersonaPorLigar } from "@/lib/material/contratos";
-import { apartarChoque, type ConChoque } from "@/lib/material/guardado";
+import { apartarChoque, esViejo, type ConChoque } from "@/lib/material/guardado";
 import { loQueSeManda } from "@/lib/material/repetir";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { pestanaPersonas } from "@/lib/navegacion/configuracion";
@@ -64,7 +64,14 @@ export function PersonasConAcceso({
           clave: clave(loQueSeManda({ id, ligar }, visto, tras)),
         })
           .catch(siFallaLaAccion(SIN_CONEXION))
-          .then((r) => apartarChoque(r)),
+          .then((r) => {
+            // La lista vuelve con lo que hay; pedirlo otra vez ya es otro cambio.
+            if (esViejo(r)) {
+              guardado({});
+              alReleer();
+            }
+            return apartarChoque(r);
+          }),
       (r) => {
         if (r.choque) {
           setChoque({ choque: r.choque, pedido });

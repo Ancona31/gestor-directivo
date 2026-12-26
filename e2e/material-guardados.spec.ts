@@ -273,11 +273,8 @@ test("ficha: «No requiere» cuando otra persona ya agregó el material avisa y 
   expect(pendiente()).toBe("cancelado");
 });
 
-test("pedido: la opción de una y las observaciones de otra quedan; la misma opción avisa", async ({
-  browser,
-}) => {
-  const { e, canul, otra } = await dosJefes(browser);
-  await pedirDhs(e, await clienteJefe(e.j));
+/** El pedido de la cirugía de Ana, en la base y en su panel. */
+function delPedido(e: Escenario) {
   /** «placa|tornillos|observaciones». */
   const pedido = () =>
     psql(`select string_agg(r.cantidad::text, '|' order by r.clave) || '|' || max(p.observaciones)
@@ -304,6 +301,15 @@ test("pedido: la opción de una y las observaciones de otra quedan; la misma opc
   const observaciones = (page: Page) => panelDeMaterial(page).getByLabel("Observaciones");
   const guardar = (page: Page) =>
     panelDeMaterial(page).getByRole("button", { name: "Guardar material", exact: true }).click();
+  return { pedido, abrir, unaMas, cuantas, observaciones, guardar };
+}
+
+test("pedido: la opción de una y las observaciones de otra quedan; la misma opción avisa", async ({
+  browser,
+}) => {
+  const { e, canul, otra } = await dosJefes(browser);
+  await pedirDhs(e, await clienteJefe(e.j));
+  const { pedido, abrir, unaMas, cuantas, observaciones, guardar } = delPedido(e);
 
   await abrir(canul);
   await abrir(otra);
@@ -361,6 +367,70 @@ test("pedido: la opción de una y las observaciones de otra quedan; la misma opc
   await terminarSinImprimir(otra);
   expect(pedido()).toBe("2|5|Traer tres motores");
 });
+
+/** El siguiente guardado llega a la base, pero su respuesta se pierde. */
+async function pierdeLaRespuesta(page: Page) {
+  let ya = false;
+  await page.route("**/*", async (ruta) => {
+    const r = ruta.request();
+    if (ya || r.method() !== "POST" || !r.headers()["next-action"]) return ruta.continue();
+    ya = true;
+    await ruta.fetch();
+    return ruta.abort();
+  });
+}
+
+for (const encendida of [true, false]) {
+  const caso = encendida ? "encendida" : "apagada";
+  test(`pedido, ${caso}: repetir tras perder la respuesta no dice que se guardó si otra persona lo cambió`, async ({
+    browser,
+  }) => {
+    const { e, canul, otra } = await dosJefes(browser);
+    interruptor(e.servicioId, encendida);
+    await pedirDhs(e, await clienteJefe(e.j));
+    const { pedido, abrir, unaMas, guardar } = delPedido(e);
+    const sinConexion = (page: Page) =>
+      expect(panelDeMaterial(page).getByRole("alert")).toBeVisible({ timeout: 20_000 });
+
+    // Nadie lo cambió: repetir termina bien y no lo guarda dos veces.
+    await abrir(canul);
+    await unaMas(canul, TORNILLO);
+    await pierdeLaRespuesta(canul);
+    await guardar(canul);
+    await sinConexion(canul);
+    expect(pedido()).toBe("1|4|Lo primero");
+    await guardar(canul);
+    await terminarSinImprimir(canul);
+    expect(pedido()).toBe("1|4|Lo primero");
+
+    await abrir(canul);
+    await unaMas(canul, TORNILLO);
+    await pierdeLaRespuesta(canul);
+    await guardar(canul);
+    await sinConexion(canul);
+    expect(pedido()).toBe("1|5|Lo primero");
+    await abrir(otra);
+    await unaMas(otra, PLACA);
+    await guardar(otra);
+    await terminarSinImprimir(otra);
+    expect(pedido()).toBe("2|5|Lo primero");
+    await guardar(canul);
+    if (encendida) await expect(aviso(canul)).toBeVisible({ timeout: 20_000 });
+    else
+      await expect(panelDeMaterial(canul).getByRole("alert")).toContainText(
+        "Alguien cambió este pedido",
+        { timeout: 20_000 },
+      );
+    expect(pedido()).toBe("2|5|Lo primero");
+    if (encendida) return;
+    // Al abrirlo otra vez, trae lo de ahora y se puede cambiar.
+    await abrir(canul);
+    await unaMas(canul, TORNILLO);
+    await guardar(canul);
+    await terminarSinImprimir(canul);
+    expect(pedido()).toBe("2|6|Lo primero");
+  });
+}
 
 test("ficha del proveedor: la X conserva lo escrito y «Dejar» suelta solo lo que chocó", async ({
   browser,

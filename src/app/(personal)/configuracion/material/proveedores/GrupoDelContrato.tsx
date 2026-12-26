@@ -191,7 +191,13 @@ export function GrupoDelContrato({
           clave: deMover.clave(loQueSeManda(destino, desde, tras)),
         })
           .catch(siFallaLaAccion(SIN_CONEXION))
-          .then((r) => apartarChoque(r)),
+          .then((r) => {
+            if (esViejo(r)) {
+              deMover.guardado({ grupo: grupo.id });
+              releer();
+            }
+            return apartarChoque(r);
+          }),
       (r) => {
         setChoque(r.choque);
         if (r.choque) return null;
@@ -207,7 +213,7 @@ export function GrupoDelContrato({
       },
     );
   }
-  /** Tras «Dejar lo de ahora»: el grupo como quedó. Si no se pudo leer, sigue el que hay. */
+  /** Tras «Dejar lo de ahora» o un rechazo por versión vieja: el grupo como quedó. Si no se pudo leer, sigue el que hay. */
   function releer() {
     setCambio(true);
     void leerGrupo(id)
@@ -235,7 +241,10 @@ export function GrupoDelContrato({
     dosValores.poner(
       { id: k.id, nombre: `${k.nombreCorto} · ${k.clave}` },
       !quitar,
-      (g) => quitarClave(k.id, grupo.id, quitar, grupo.contratoVersion, g),
+      (g) =>
+        quitarClave(k.id, grupo.id, quitar, grupo.contratoVersion, g).catch(
+          siFallaLaAccion(SIN_CONEXION),
+        ),
       (v) => {
         setCambio(true);
         setG(v.grupo);
@@ -599,20 +608,25 @@ function FilaPrecio({
       const r = await ponerPrecio(k.id, mio, k.version, {
         visto: desde,
         clave: clave(loQueSeManda(mio, desde, tras)),
-      })
-        .catch(siFallaLaAccion(SIN_CONEXION))
-        .then((r) => apartarChoque(r));
-      if (!r.ok) {
+      }).catch(siFallaLaAccion(SIN_CONEXION));
+      const d = apartarChoque(r);
+      if (!d.ok) {
         setChoque(null);
-        setError(r.error);
+        setError(d.error);
+        if (esViejo(r)) {
+          // Otra persona ya lo cambió: el campo enseña el que hay, y volver a escribir es otro guardado.
+          guardado({ precio: k.precio });
+          setTexto(null);
+          alReleer();
+        }
         return;
       }
-      setChoque(r.valor.choque);
-      if (r.valor.choque) return;
+      setChoque(d.valor.choque);
+      if (d.valor.choque) return;
       guardado({ precio: mio });
       setTexto(null);
       setListo(true);
-      alGuardado(r.valor.valor, mio);
+      alGuardado(d.valor.valor, mio);
     });
   }
 
