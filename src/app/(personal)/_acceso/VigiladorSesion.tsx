@@ -8,6 +8,7 @@ import { RUTA_DESBLOQUEAR, rutaDeAcceso } from "@/lib/acceso/rutas-acceso";
 import { crearSalida } from "@/lib/acceso/salida-por-sesion";
 import { crearVigilante, esUsoReal, EVENTOS_DE_USO } from "@/lib/acceso/vigilante-inactividad";
 import { guardarAccion } from "@/lib/navegacion/acciones";
+import { esperarRed } from "@/lib/navegacion/sin-red";
 import {
   alPedirRevisarSesion,
   alVencerLaSesion,
@@ -85,7 +86,9 @@ function Vigilador() {
   const salidaRef = useRef<ReturnType<typeof crearSalida<Estado>> | null>(null);
   useLayoutEffect(() => {
     const salida = crearSalida<Estado>({
-      preguntar: () => preguntar("GET"),
+      // Sin red no se sale (se perdería lo escrito): sigue tapada y se pregunta en cuanto vuelva.
+      preguntar: async () =>
+        (await preguntar("GET")) ?? (await esperarRed().then(() => preguntar("GET"))),
       conCuenta: () => estadoActual.current?.estado === "cuenta",
       enAcceso: () => rutaDeAcceso(rutaActual.current),
       eraDispositivo: () => estadoActual.current?.estado === "vigente",
@@ -145,6 +148,7 @@ function Vigilador() {
       latir: async () => (await preguntar("POST"))?.estado ?? null,
       leer: async () => (await preguntar("GET"))?.estado ?? null,
       alBloquear: () => irADesbloquear(rutaActual.current),
+      alNoSaber: () => salidaRef.current?.cerrada(),
     });
     const alUsar = (e: Event) => {
       if (esUsoReal(e as KeyboardEvent)) vigilante.usar();

@@ -6,6 +6,7 @@ import { guionEfectos } from "@/lib/apariencia/efectos";
 import { guionBarraLateral } from "@/lib/navegacion/barra-lateral";
 import { AplicadorApariencia } from "./AplicadorApariencia";
 import { AplicadorEfectos } from "./AplicadorEfectos";
+import { AvisoSinRed } from "./AvisoSinRed";
 import { AvisoSinRespuesta } from "./AvisoSinRespuesta";
 import { AvisoVersionNueva, VigiaRuta } from "./AvisoVersionNueva";
 import { RegistroServicio } from "./RegistroServicio";
@@ -65,6 +66,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <RegistroServicio />
         <AvisoVersionNueva />
         <AvisoSinRespuesta />
+        <AvisoSinRed />
         <ResortePresion />
         <AplicadorEfectos />
         <Suspense fallback={null}>
