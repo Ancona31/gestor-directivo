@@ -1,6 +1,8 @@
 # Relevo del Project Manager · 26-dic-2026, 17:20 UTC
 
-Lo que solo estaba en la conversación. El estado de cada pedido y los números de migración están en `TABLERO.md`; lo decidido, en `DECISIONES.md`. Próximo pedido libre: 2026-12-26-90.
+Lo que solo estaba en la conversación. El estado de cada pedido y los números de migración están en `TABLERO.md`; lo decidido, en `DECISIONES.md`. Próximo pedido libre: 2026-12-26-91.
+
+**Abierto ahora (19:28 UTC):** `develop` salió en rojo en la base con el 292, y la instalación de la 1381 y la 1382 en el ambiente de pruebas está detenida en GitHub. Lo averigua Rendimiento (90). No unir nada con migración hasta tener su respuesta.
 
 ## Qué sigue
 
