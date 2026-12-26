@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 
+import { ProveedorReloj } from "@/componentes/RelojDelHospital";
 import { Insignia } from "@/componentes/ui";
 
+import { INSTANTE_DE_MUESTRA, ZONA_DE_MUESTRA } from "./datos";
 import { Demostracion } from "./Demostracion";
 
 export const metadata: Metadata = {
@@ -26,7 +28,9 @@ export default function MuestraCalendario() {
           Ningún nombre corresponde a una persona real. Las horas se muestran siempre en hora de
           Mérida.
         </p>
-        <Demostracion />
+        <ProveedorReloj instante={INSTANTE_DE_MUESTRA} zona={ZONA_DE_MUESTRA}>
+          <Demostracion />
+        </ProveedorReloj>
       </main>
     </div>
   );

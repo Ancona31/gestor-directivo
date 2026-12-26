@@ -37,7 +37,7 @@ import {
   CONSULTA_MOVIL,
   CONSULTA_SIN_MOVIMIENTO,
   useConsultaMedia,
-  useHoyMerida,
+  useRelojDelCalendario,
 } from "./useConsultaMedia";
 import {
   ahoraCalendario,
@@ -159,17 +159,17 @@ function clasesEvento(arg: { event: { extendedProps: Record<string, unknown> } }
 export interface PropsCalendario {
   /**
    * Eventos con hora: `inicio`/`fin` como instantes ISO con zona (los
-   * `timestamptz` de la base). De todo el día: fechas de Mérida AAAA-MM-DD.
-   * Siempre se pintan en hora de Mérida, sea cual sea la zona del navegador.
+   * `timestamptz` de la base). De todo el día: fechas del hospital AAAA-MM-DD.
+   * Siempre se pintan en la hora del hospital, sea cual sea la del navegador.
    */
   eventos: EventoCalendario[];
   /** Vista al abrir en escritorio. En móvil siempre abre en agenda. */
   vistaInicial?: VistaCalendario;
-  /** AAAA-MM-DD (Mérida). Por omisión, hoy de Mérida. */
+  /** AAAA-MM-DD. Por omisión, hoy en el hospital. */
   fechaInicial?: string;
   /**
-   * Fija el "hoy" (AAAA-MM-DD de Mérida). Por omisión se lee del reloj en
-   * hora de Mérida. La rejilla acepta el mismo prop: pásales el mismo valor
+   * Fija el "hoy" (AAAA-MM-DD). Por omisión, el del reloj del
+   * hospital (`useReloj`). La rejilla acepta el mismo prop: pásales el mismo valor
    * o ninguno, para que coincidan.
    */
   hoy?: string;
@@ -203,10 +203,13 @@ export function Calendario({
 }: PropsCalendario) {
   const esMovil = useConsultaMedia(CONSULTA_MOVIL);
   const sinMovimiento = useConsultaMedia(CONSULTA_SIN_MOVIMIENTO);
-  const hoy = useHoyMerida(hoyFijo);
-  /* FullCalendar corre en UTC con la hora de pared de Mérida (ver zona.ts);
-     su "ahora" también tiene que ser la de Mérida. */
-  const ahora = useCallback(() => ahoraCalendario(new Date(), hoyFijo), [hoyFijo]);
+  const { ahora: ahoraDelHospital, zona, hoy } = useRelojDelCalendario(hoyFijo);
+  /* FullCalendar corre en UTC con la hora de pared del hospital (ver
+     zona.ts); su "ahora" sale del servidor y de la misma zona. */
+  const ahora = useCallback(
+    () => ahoraCalendario(ahoraDelHospital(), zona, hoyFijo),
+    [ahoraDelHospital, zona, hoyFijo],
+  );
   const calendario = useRef<FullCalendar>(null);
   const idTitulo = useId();
 
@@ -238,13 +241,13 @@ export function Calendario({
         .map((e) => ({
           id: e.id,
           title: e.titulo,
-          start: haciaCalendario(e.inicio, e.todoElDia ?? false),
-          end: e.fin ? haciaCalendario(e.fin, e.todoElDia ?? false) : undefined,
+          start: haciaCalendario(e.inicio, e.todoElDia ?? false, zona),
+          end: e.fin ? haciaCalendario(e.fin, e.todoElDia ?? false, zona) : undefined,
           allDay: e.todoElDia ?? false,
           editable: alMoverEvento ? esMovible(e) : false,
           extendedProps: { evento: e },
         })),
-    [eventos, capas, alMoverEvento],
+    [eventos, capas, alMoverEvento, zona],
   );
 
   const alCambiarFechas = useCallback((arg: DatesSetArg) => setTitulo(arg.view.title), []);
@@ -261,10 +264,10 @@ export function Calendario({
     (arg: DateClickArg) =>
       alElegirFecha?.({
         fecha: fechaDesdeCalendario(arg.date),
-        instante: arg.allDay ? null : desdeCalendario(arg.date, false),
+        instante: arg.allDay ? null : desdeCalendario(arg.date, false, zona),
         todoElDia: arg.allDay,
       }),
-    [alElegirFecha],
+    [alElegirFecha, zona],
   );
 
   const alClicDia = useCallback(
@@ -279,13 +282,13 @@ export function Calendario({
       const todoElDia = arg.event.allDay;
       const resultado = await alMoverEvento({
         evento: eventoDe(arg),
-        inicio: desdeCalendario(arg.event.start, todoElDia),
-        fin: arg.event.end ? desdeCalendario(arg.event.end, todoElDia) : null,
+        inicio: desdeCalendario(arg.event.start, todoElDia, zona),
+        fin: arg.event.end ? desdeCalendario(arg.event.end, todoElDia, zona) : null,
         todoElDia,
       });
       if (resultado === false) arg.revert();
     },
-    [alMoverEvento],
+    [alMoverEvento, zona],
   );
 
   const mover = (paso: "prev" | "next" | "today") => {
@@ -310,7 +313,7 @@ export function Calendario({
       aria-labelledby={idTitulo}
       data-vista={vista}
       data-movil={esMovil ? "" : undefined}
-      data-hoy={hoy ?? undefined}
+      data-hoy={hoy}
     >
       <div className="cal-barra">
         <div className="cal-navegacion">
@@ -368,7 +371,7 @@ export function Calendario({
       </div>
 
       <div className="cal-lienzo">
-        {esMovil === null || hoy === null ? (
+        {esMovil === null ? (
           <div className="cal-esqueleto" aria-hidden="true" />
         ) : (
           <FullCalendar

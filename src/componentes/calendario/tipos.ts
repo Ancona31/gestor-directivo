@@ -7,8 +7,8 @@
  * - Con hora: instante ISO CON zona ("2026-12-01T14:00:00Z" o
  *   "2026-12-01T08:00:00-06:00"), como lo entrega un `timestamptz`. Sin zona
  *   se rechaza.
- * - Todo el día: fecha de Mérida "AAAA-MM-DD"; `fin` es exclusivo.
- * El calendario pinta SIEMPRE hora de Mérida, sea cual sea la del navegador.
+ * - Todo el día: fecha del hospital "AAAA-MM-DD"; `fin` es exclusivo.
+ * El calendario pinta SIEMPRE la hora del hospital, sea cual sea la del navegador.
  */
 
 export type Turno = "matutino" | "vespertino";
@@ -83,7 +83,7 @@ export const TIPOS_EVENTO: readonly TipoEvento[] = ["cirugia", "ausencia", "even
 export type VistaCalendario = "mes" | "semana" | "agenda";
 
 export interface FechaElegida {
-  /** Fecha de Mérida AAAA-MM-DD. */
+  /** Fecha del hospital AAAA-MM-DD. */
   fecha: string;
   /** Instante ISO UTC ("…Z") si se eligió una hora; `null` si fue el día. */
   instante: string | null;
@@ -92,7 +92,7 @@ export interface FechaElegida {
 
 export interface MovimientoEvento {
   evento: EventoCalendario;
-  /** Instante ISO UTC ("…Z"), o fecha de Mérida AAAA-MM-DD si es de todo el día. */
+  /** Instante ISO UTC ("…Z"), o fecha del hospital AAAA-MM-DD si es de todo el día. */
   inicio: string;
   /** Igual que `inicio`; para todo el día es exclusivo. */
   fin: string | null;
