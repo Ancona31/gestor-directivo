@@ -118,7 +118,7 @@ Palabras de Ángel, en `docs/especificacion/origen/material-de-osteosintesis.md`
 - **13:01 UTC:** `e2e (4 de 4)` repetida una vez en el 266 y en el 279 (mismas cinco pruebas de entrega de guardia; el 277 ya está unido). Ya no se repite otra vez. Lo demás de los dos, en verde.
 
 ## RELEVO 26-dic-2026 (13:30 UTC): vale este resumen sobre lo de arriba
-- **Pedidos en curso:** 2026-12-26-21 (fase 1) y 2026-12-26-61 (revisar el PR de Piso con la 1358: grave, va primero; aún no me pasa el número; no contestar hasta la REVISIÓN). Terminados: 47 (PR 257 pasa) y 53 (PR 273 pasa).
+- **Pedidos en curso:** 2026-12-26-21 (fase 1) y 2026-12-26-61 (revisar el PR de Piso, que llevará la 1359 y no la 1358: grave, va primero; aún no me pasa el número; no contestar hasta la REVISIÓN). Terminados: 47 (PR 257 pasa) y 53 (PR 273 pasa).
 - **PR 266 unido** (13:25; migraciones 1341 a 1344).
 - **PR 279, contratos** (1357): `a9e296b1`, ya con `develop` y apuntando a `develop`. Lo revisa Quirófano (número enviado). Falta su CI; en verde, REPORTE al Project Manager con el límite: activar o desactivar, quitar o reponer clave y quitar grupo no llevan clave contra repetidos.
 - **Siguen, uno por uno al unirse el anterior:** catálogo `ca513602` (provisional 1450) y pedido `77d9b244` (provisional 1455; pruebas 1455, 1456 y 1457). Piden número al Project Manager. Los dos traen el 266, no el `develop` de después ni el último commit de contratos.
