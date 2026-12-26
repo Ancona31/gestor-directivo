@@ -6,6 +6,15 @@
 import type { Choque } from "@/lib/dominio/guardado";
 import type { Resultado } from "@/lib/datos/material/comun";
 import { fechaCorta, formatoPesos } from "./contratos";
+import {
+  encendidos,
+  nombreDeRenglon,
+  renglonDeBaseDe,
+  renglonDelDato,
+  renglonesParaGuardar,
+  type BorradorSistema,
+  type RenglonDeBase,
+} from "./sistemas";
 
 /** Aparta el choque del resultado: no es un error que se enseñe como tal, abre la tarjeta. */
 export type ConChoque<T> = { choque: Choque } | { choque: null; valor: T };
@@ -31,6 +40,10 @@ export const NOMBRE_DE_DATO: Record<string, string> = {
   monto_minimo: "El monto mínimo",
   monto_maximo: "El monto máximo",
   precio: "El precio",
+  region: "La región",
+  para: "Para qué se usa",
+  nombre_corto: "El nombre corto",
+  orden: "El orden",
 };
 
 /** Un valor de la base como se lee en la tarjeta. */
@@ -56,9 +69,9 @@ export function textosDeChoque(
   mio: Readonly<Record<string, unknown>>,
   visto: Readonly<Record<string, unknown>>,
   escribir: Escribir = escribirDato,
+  nombre: (dato: string) => string = (d) => NOMBRE_DE_DATO[d] ?? "El dato",
 ): TextosDeChoque {
   const datos = choque && choque.tipo !== "egresado" ? choque.datos : [];
-  const nombre = (d: string) => NOMBRE_DE_DATO[d] ?? "El dato";
   if (datos.length > 1) {
     // Al principio del renglón, sin artículo: «Teléfono: 999…».
     const rotulo = (d: string) => {
@@ -88,5 +101,60 @@ export function textosDeChoque(
     textoDejar: boton("Dejar", ahora, "Dejar lo de ahora"),
     textoPoner: boton("Poner", tuyo, "Poner lo mío"),
     escribir,
+  };
+}
+
+/** Los de un sistema: por pieza se dice si viene puesta y su medida; por orden, los nombres. */
+export function textosDeChoqueDeSistema(choque: Choque, b: BorradorSistema): TextosDeChoque {
+  const nombres = new Map(
+    b.renglones.map((r) => [
+      r.tipo === "pieza" ? r.clave : r.juegoId,
+      nombreDeRenglon({ ...r, ...(r.tipo === "pieza" ? { medida: null } : {}) }),
+    ]),
+  );
+  const nombreDe = (r: RenglonDeBase) => {
+    const base = r.tipo === "pieza" ? r.clave : r.juego_id;
+    return nombres.get(base) ?? (r.tipo === "pieza" ? r.clave : "Un juego");
+  };
+  const escribir: Escribir = (dato, valor) => {
+    if (dato === "orden")
+      return (Array.isArray(valor) ? valor : [])
+        .flatMap((x) => renglonDeBaseDe(x) ?? [])
+        .map(nombreDe)
+        .join(", ");
+    if (!dato.startsWith("renglon:")) return escribirDato(dato, valor);
+    const r = renglonDeBaseDe(valor);
+    if (!r) return "No está en el sistema";
+    return [r.tipo === "pieza" ? r.medida : null, r.opcional ? "Opcional" : "Viene puesta"]
+      .filter(Boolean)
+      .join(" · ");
+  };
+  const datos = choque.tipo === "egresado" ? [] : choque.datos.map((d) => d.dato);
+  const mios = renglonesParaGuardar({ ...b, renglones: encendidos(b) });
+  const de = (renglones: readonly RenglonDeBase[], resto: Record<string, unknown>) => ({
+    ...resto,
+    orden: renglones,
+    ...Object.fromEntries(
+      datos.filter((d) => d.startsWith("renglon:")).map((d) => [d, renglonDelDato(renglones, d)]),
+    ),
+  });
+  const visto = de(b.visto?.renglones ?? [], { ...b.visto });
+  const t = textosDeChoque(
+    choque,
+    de(mios, { nombre: b.nombre, region: b.region, para: b.para }),
+    visto,
+    escribir,
+    (d) => {
+      if (!d.startsWith("renglon:")) return NOMBRE_DE_DATO[d] ?? "El dato";
+      return nombres.get(d.slice("renglon:".length).split("|")[0]) ?? "Una pieza";
+    },
+  );
+  // De una pieza o del orden, los botones no repiten el valor.
+  if (datos.length !== 1 || !/^(renglon:|orden$)/.test(datos[0])) return t;
+  return {
+    ...t,
+    alAbrir: `Al abrir: ${escribir(datos[0], (visto as Record<string, unknown>)[datos[0]])}`,
+    textoDejar: "Dejar lo de ahora",
+    textoPoner: "Poner lo mío",
   };
 }

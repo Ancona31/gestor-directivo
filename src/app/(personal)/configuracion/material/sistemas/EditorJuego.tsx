@@ -1,18 +1,24 @@
 "use client";
 
 import { useId, useState, type ReactNode } from "react";
-import { Boton, Icono, Insignia } from "@/componentes/ui";
+import { Boton, Icono, Insignia, useVisto } from "@/componentes/ui";
+import type { Choque } from "@/lib/dominio/guardado";
 import { limpiarTexto } from "@/lib/material/claves";
 import {
   CLAVES_JUEGO_MAX,
+  dejarEnJuego,
   NOMBRE_JUEGO_MAX,
   nombreOcupado,
   type ClaveDeJuego,
+  vistoDeJuego,
+  vistoTrasChoqueDeJuego,
   type JuegoMaterial,
 } from "@/lib/material/sistemas";
+import { apartarChoque, type ConChoque } from "@/lib/material/guardado";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { useCambios } from "../../../jefatura/_componentes/useCambios";
 import { ConfirmarAjuste, FilaAjuste, Grupo } from "../proveedores/piezas";
+import { TarjetaDeChoque } from "../proveedores/TarjetaDeChoque";
 import { activarJuego, guardarJuego } from "./acciones";
 import { BuscadorDePiezas, CampoBusqueda, FilaPieza } from "./piezas";
 
@@ -45,6 +51,9 @@ export function EditorJuego({
 }) {
   const id = useId();
   const { guardar, ocupado, avisos } = useCambios();
+  // El juego como estaba al abrirlo, aunque la lista se vuelva a leer mientras se cambia.
+  const { visto, clave, guardado } = useVisto(juego?.id ?? "nuevo", vistoDeJuego(juego));
+  const [choque, setChoque] = useState<Choque | null>(null);
   const [nombre, setNombre] = useState(juego?.nombre ?? "");
   const [claves, setClaves] = useState<ClaveDeJuego[]>(juego?.claves ?? []);
   const [texto, setTexto] = useState("");
@@ -55,10 +64,19 @@ export function EditorJuego({
   const puestas = new Set(claves.map((c) => c.clave));
   const sucio =
     !juego ||
-    limpiarTexto(nombre) !== juego.nombre ||
-    claves.map((c) => c.clave).join() !== juego.claves.map((c) => c.clave).join();
+    limpiarTexto(nombre) !== visto.nombre ||
+    claves.map((c) => c.clave).join() !== visto.claves.join();
+  const nombreDe = (c: unknown) =>
+    [...claves, ...(juego?.claves ?? [])].find((x) => x.clave === c)?.nombreCorto ?? String(c);
 
-  function guardarlo() {
+  /** El juego como quedó: con lo que otra persona agregó mientras tanto. */
+  function ponerGuardado(j: JuegoMaterial) {
+    setNombre(j.nombre);
+    setClaves(j.claves);
+    guardado(vistoDeJuego(j));
+  }
+
+  function guardarlo(desde = visto) {
     const n = limpiarTexto(nombre);
     if (n.length < 2) return setError("Ponle nombre al juego, p. ej. «Tornillería 3.5 completa».");
     // El aviso del nombre repetido ya está a la vista, junto al nombre.
@@ -66,19 +84,45 @@ export function EditorJuego({
     if (!claves.length)
       return setError("Un juego completo no puede quedar vacío: agrégale al menos una pieza.");
     setError(null);
-    guardar(
+    const lista = claves.map((c) => c.clave);
+    guardar<ConChoque<JuegoMaterial>>(
       () =>
-        guardarJuego(
-          juego?.id ?? null,
-          n,
-          claves.map((c) => c.clave),
-          juego?.version ?? 0,
-        ).catch(siFallaLaAccion(SIN_CONEXION)),
-      (j) => {
+        guardarJuego(juego?.id ?? null, n, lista, juego?.version ?? 0, {
+          visto: juego ? desde : null,
+          clave: clave({ n, lista, desde }),
+        })
+          .catch(siFallaLaAccion(SIN_CONEXION))
+          .then((r) => apartarChoque(r)),
+      (r) => {
+        setChoque(r.choque);
+        if (r.choque) return null;
+        const j = r.valor;
+        ponerGuardado(j);
         alGuardado(j, juego ? `«${j.nombre}» quedó guardado.` : `«${j.nombre}» quedó creado.`);
         return null;
       },
+      (ok) => {
+        if (!ok) setChoque(null);
+      },
     );
+  }
+  function dejarLoDeAhora() {
+    if (!choque) return;
+    const queda = dejarEnJuego({ nombre, claves }, choque);
+    const ahora = vistoTrasChoqueDeJuego(visto, choque);
+    setChoque(null);
+    // Sin nada más cambiado, se ve el juego como está.
+    const igual =
+      queda.nombre === ahora.nombre &&
+      queda.claves.map((c) => c.clave).join() === ahora.claves.join();
+    if (igual && juego) return ponerGuardado(juego);
+    setNombre(queda.nombre);
+    setClaves(queda.claves);
+    guardado(ahora);
+  }
+  function ponerLoMio() {
+    if (!choque) return;
+    guardarlo(guardado(vistoTrasChoqueDeJuego(visto, choque)));
   }
 
   function activarlo() {
@@ -87,6 +131,7 @@ export function EditorJuego({
     guardar(
       () => activarJuego(juego.id, !activo, juego.version).catch(siFallaLaAccion(SIN_CONEXION)),
       (j) => {
+        ponerGuardado(j);
         const m = j.activo
           ? `«${j.nombre}» está activo otra vez.`
           : `«${j.nombre}» quedó desactivado.`;
@@ -98,6 +143,16 @@ export function EditorJuego({
 
   return (
     <div className="flex flex-col gap-5">
+      <TarjetaDeChoque
+        choque={choque}
+        mio={{ nombre: limpiarTexto(nombre), orden: claves.map((c) => c.clave) }}
+        visto={{ nombre: visto.nombre, orden: visto.claves }}
+        escribir={(_, v) => (Array.isArray(v) ? v.map(nombreDe).join(", ") : String(v ?? ""))}
+        descripcion={juego?.nombre}
+        guardando={ocupado}
+        alDejar={dejarLoDeAhora}
+        alPoner={ponerLoMio}
+      />
       <section
         aria-label="Juego completo"
         className="esquina-continua flex flex-col gap-1 rounded-grupo bg-superficie px-4 pt-3.5 pb-3 shadow-tarjeta"
@@ -282,7 +337,7 @@ export function EditorJuego({
           </Boton>
           <Boton
             variante="primario"
-            onClick={guardarlo}
+            onClick={() => guardarlo()}
             cargando={ocupado}
             textoCargando="Guardando…"
             disabled={!sucio}

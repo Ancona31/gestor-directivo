@@ -11,7 +11,7 @@ import {
   Icono,
   useVisto,
 } from "@/componentes/ui";
-import type { Choque } from "@/lib/dominio/guardado";
+import { congelar, type Choque, type Visto } from "@/lib/dominio/guardado";
 import type { CambioProveedor } from "@/lib/material/cambios";
 import {
   fechaCorta,
@@ -84,6 +84,10 @@ export function GrupoDelContrato({
   const [quitarK, setQuitarK] = useState<ClaveDeGrupo | null>(null);
   const [cambiosHechos, setCambiosHechos] = useState<CambioProveedor[]>([]);
   const [quitando, setQuitando] = useState(false);
+  const [choqueAlQuitar, setChoqueAlQuitar] = useState<Choque | null>(null);
+  const deQuitar = useVisto(quitando ? id : null, {
+    claves: (g?.claves ?? []).map((k) => k.clave),
+  });
   const [agregando, setAgregando] = useState(false);
   const [texto, setTexto] = useState("");
   const { guardar, ocupado, avisos } = useCambios();
@@ -142,17 +146,25 @@ export function GrupoDelContrato({
   const grupo = g;
   const puestas = new Set(grupo.claves.map((k) => k.clave));
 
-  function quitar() {
+  function quitar(visto: Visto<{ claves: string[] }>) {
     setQuitando(false);
-    guardar(
+    guardar<ConChoque<FichaEmpresa>>(
       () =>
-        quitarGrupo(grupo.id, empresaId, grupo.contratoVersion).catch(
-          siFallaLaAccion(SIN_CONEXION),
-        ),
-      (f) => {
-        alCambiarFicha(f);
+        quitarGrupo(grupo.id, empresaId, grupo.contratoVersion, {
+          visto,
+          clave: deQuitar.clave(visto),
+        })
+          .catch(siFallaLaAccion(SIN_CONEXION))
+          .then((r) => apartarChoque(r)),
+      (r) => {
+        setChoqueAlQuitar(r.choque);
+        if (r.choque) return null;
+        alCambiarFicha(r.valor);
         alVolver(`«${grupo.nombre}» ya no está en el contrato.`);
         return null;
+      },
+      (ok) => {
+        if (!ok) setChoqueAlQuitar(null);
       },
     );
   }
@@ -476,6 +488,31 @@ export function GrupoDelContrato({
           choque && mover?.destino && moverA(mover.k, mover.destino, deMover.trasChoque(choque))
         }
       />
+      <TarjetaDeChoque
+        choque={choqueAlQuitar}
+        escribir={(_, v) =>
+          (Array.isArray(v) ? v : [])
+            .map((c) => grupo.claves.find((k) => k.clave === c)?.nombreCorto ?? String(c))
+            .join(", ")
+        }
+        textos={{
+          titulo: "El grupo tiene claves nuevas",
+          tuyo: "Quitar el grupo",
+          alAbrir: `Al abrir tenía ${plural(grupo.claves.length, "clave", "claves")}`,
+          textoDejar: "Dejar el grupo",
+          textoPoner: "Quitarlo con todo",
+        }}
+        descripcion={grupo.nombre}
+        guardando={ocupado}
+        alDejar={() => {
+          setChoqueAlQuitar(null);
+          releer();
+        }}
+        alPoner={() => {
+          const d = choqueAlQuitar?.tipo === "cambio" ? choqueAlQuitar.datos[0] : null;
+          if (d) quitar(congelar({ claves: Array.isArray(d.ahora) ? d.ahora.map(String) : [] }));
+        }}
+      />
       <Alerta
         abierto={quitando}
         alCerrar={() => setQuitando(false)}
@@ -483,7 +520,7 @@ export function GrupoDelContrato({
         mensaje={`Sus ${plural(grupo.claves.length, "clave", "claves")} dejan de estar en este contrato. Nada se borra: se puede volver a agregar con sus precios.`}
         acciones={[
           { etiqueta: "Cancelar", estilo: "cancelar", alElegir: () => setQuitando(false) },
-          { etiqueta: "Quitar", estilo: "destructiva", alElegir: quitar },
+          { etiqueta: "Quitar", estilo: "destructiva", alElegir: () => quitar(deQuitar.visto) },
         ]}
       />
     </div>

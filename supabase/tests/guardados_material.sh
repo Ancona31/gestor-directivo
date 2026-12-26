@@ -199,39 +199,91 @@ caso usado-reintento "Ana repite el material usado por mala señal: queda dos ve
 intenta "$BETO" "$(usar "$K2" "$(uno "gen_random_uuid()")")"
 caso usado "Ana anota la placa; a Beto se le rechazan los tornillos" "$([[ "$(usadas)" == "$K1,$K2" ]] && echo t)"
 
-echo "Claves, sistemas y juegos"
-guarda "$JEFA" "app.fn_marcar_equivalencia('$K1', '$K2', 'distinta')" >/dev/null
-intenta "$JEFE" "app.fn_marcar_equivalencia('$K1', '$K2', 'misma')"
-caso equivalencia "La jefa dice que son piezas distintas; el jefe, sin verlo, que son la misma" \
-  "$(si "select veredicto = 'distinta' from public.claves_equivalentes where servicio_id = '$SERVICIO'")"
-guarda "$JEFE" "app.fn_editar_clave_material('$K3', null, array['Apodo del jefe'], false, 0)" >/dev/null
-intenta "$JEFA" "app.fn_editar_clave_material('$K3', 'Nombre de la jefa', null, false, 0)"
-caso nombre-de-clave "El jefe agrega otro nombre; a la jefa se le rechaza cambiar el nombre corto" \
-  "$(si "select nombre_corto = 'Nombre de la jefa' and 'Apodo del jefe' = any (otros_nombres)
-           from public.claves_material where servicio_id = '$SERVICIO' and clave = '$K3'")"
-# Sistemas, juegos, empresa y precio: la pantalla manda lo que tenía escrito con la versión recién leída.
-piezas() { printf '{"tipo": "pieza", "clave": "%s"},' "$@" | sed 's/,$//'; }
-sistema() { # id uso claves versión
-  echo "app.fn_guardar_sistema_material($1, 'Sistema de prueba', 'cadera', $2, '[$3]', '{}', $4)"
-}
-SISTEMA="$(guarda "$JEFA" "$(sistema null null "$(piezas "$K1")" null)")"
-guarda "$JEFE" "$(sistema "'$SISTEMA'" null "$(piezas "$K1" "$K3")" "$(version_de sistemas_material "$SISTEMA")")" >/dev/null
-intenta "$JEFA" "$(sistema "'$SISTEMA'" "'Cadera'" "$(piezas "$K1")" "$(version_de sistemas_material "$SISTEMA")")"
-caso sistema "El jefe agrega una pieza al sistema; la jefa guarda lo suyo: se quita la pieza" \
-  "$(si "select count(*) = 1 from public.sistema_renglones where sistema_id = '$SISTEMA' and clave = '$K3' and activo")"
-juego() { echo "app.fn_guardar_juego_material($1, '$2', '{$3}', $4)"; }
-JUEGO="$(guarda "$JEFA" "$(juego null 'Juego de prueba' "$K1" null)")"
-guarda "$JEFE" "$(juego "'$JUEGO'" 'Juego de prueba' "$K1,$K2" "$(version_de juegos_material "$JUEGO")")" >/dev/null
-intenta "$JEFA" "$(juego "'$JUEGO'" 'Juego de la jefa' "$K1" "$(version_de juegos_material "$JUEGO")")"
-caso juego "El jefe agrega una pieza al juego; la jefa le cambia el nombre: se quita la pieza" \
-  "$(si "select count(*) = 1 from public.juego_claves where juego_id = '$JUEGO' and clave = '$K2' and activo")"
-
-echo "Empresas y contratos"
 nueva() { uno "gen_random_uuid()"; }                                                     # otra clave contra repetidos
 rechazo() { { { como "$1"; echo "select $2;"; } | q 2>&1 || true; } | tee -a "$TMP/intentos"; } # lo que contesta la base
 choque_de() { # quién, respuesta: ¿dice que cambió y que fue esa persona?
   [[ "$2" == *"ERROR:  PT409"* && "$2" == *"HINT:  dato_cambio"* && "$2" == *"\"nombre\": \"$1\""* ]] && echo t
 }
+
+echo "Claves, sistemas y juegos"
+igual_a() { # veredicto visto: ("misma", "distinta" o null)
+  echo "app.fn_marcar_equivalencia('$K1', '$K2', '$1', '{\"veredicto\": $2}', '$(nueva)')"
+}
+veredicto() { uno "veredicto from public.claves_equivalentes where servicio_id = '$SERVICIO'"; }
+a_la_vez "$JEFA" "$(igual_a distinta null)" "$JEFE" "$(igual_a misma null)"
+R="$(rechazo "$JEFE" "$(igual_a misma null)")"
+caso equivalencia "La jefa dice que son piezas distintas; el jefe, sin verlo, que son la misma" \
+  "$([[ "$(veredicto)" == distinta ]] && choque_de "Jefa Ficticia" "$R")"
+guarda "$JEFE" "$(igual_a misma '"distinta"')" >/dev/null
+caso equivalencia-vista "El jefe ya vio que la jefa dijo que no, y aun así dice que sí: no se guarda" \
+  "$([[ "$(veredicto)" == misma ]] && echo t)"
+nombrar() { # nombre otros visto-nombre visto-otros [versión]
+  echo "app.fn_editar_clave_material('$K3', $1, $2, false, ${5:-0}, jsonb_build_object('nombre_corto', $3::text, 'otros_nombres', $4::text[], 'oculta', false), '$(nueva)')"
+}
+a_la_vez "$JEFE" "$(nombrar null "array['Apodo del jefe']" null null)" "$JEFA" "$(nombrar "'Nombre de la jefa'" null null null)"
+caso nombre-de-clave "El jefe agrega otro nombre; a la jefa se le rechaza cambiar el nombre corto" \
+  "$(si "select nombre_corto = 'Nombre de la jefa' and 'Apodo del jefe' = any (otros_nombres)
+           from public.claves_material where servicio_id = '$SERVICIO' and clave = '$K3'")"
+R="$(rechazo "$JEFE" "$(nombrar "'Nombre del jefe'" null null null)")"
+caso nombre-mismo-dato "El jefe, que vio el de fábrica, pone otro nombre corto: se borra el de la jefa o no se le dice quién fue" \
+  "$([[ "$(uno "nombre_corto from public.claves_material where servicio_id = '$SERVICIO' and clave = '$K3'")" == "Nombre de la jefa" ]] && choque_de "Jefa Ficticia" "$R")"
+# La versión, siempre la recién leída: con la regla no cuenta y sin ella borra lo de otro.
+piezas() { local p; for p in "$@"; do # «clave», «clave@medida» o «clave!» (opcional)
+  printf '{"tipo": "pieza", "clave": "%s", "medida": %s, "opcional": %s, "nota": null},' "$(cut -d@ -f1 <<<"${p%!}")" \
+    "$([[ "$p" == *@* ]] && printf '"%s"' "$(cut -d@ -f2 <<<"${p%!}")" || echo null)" "$([[ "$p" == *! ]] && echo true || echo false)"
+  done | sed 's/,$//'; }
+visto_sistema() { # para renglones
+  echo "jsonb_build_object('nombre', 'Sistema de prueba', 'region', 'cadera', 'para', $1::text, 'cie9', '[]'::jsonb, 'renglones', '[$2]'::jsonb)"
+}
+sistema() { # id para renglones visto [clave] [cie9]
+  echo "app.fn_guardar_sistema_material($1, 'Sistema de prueba', 'cadera', $2, '[$3]', '{${6:-}}',
+    ${7:-$([[ "$1" == null ]] && echo 0 || version_de sistemas_material "$SISTEMA")}, $4, ${5:-null})"
+}
+lleva() { uno "string_agg(clave || coalesce('@' || medida, '') || case when opcional then '!' else '' end, ' ' order by orden)
+  from public.sistema_renglones where sistema_id = '$SISTEMA' and activo"; }
+CLAVE="$(nueva)"
+CREAR="$(sistema null null "$(piezas "$K1")" null "'$CLAVE'")"
+SISTEMA="$(guarda "$JEFA" "$CREAR")"
+caso sistema-reintento "La jefa repite «Crear» por mala señal: queda dos veces o se le rechaza" \
+  "$([[ "$(guarda "$JEFA" "$CREAR" 2>/dev/null || true)" == "$SISTEMA" ]] && echo t)"
+SOLA="$(visto_sistema null "$(piezas "$K1")")"
+a_la_vez "$JEFE" "$(sistema "'$SISTEMA'" null "$(piezas "$K1" "$K3")" "$SOLA")" \
+  "$JEFA" "$(sistema "'$SISTEMA'" "'Cadera'" "$(piezas "$K1" "$K4")" "$SOLA")"
+caso sistema "El jefe agrega una pieza al sistema; la jefa agrega otra y dice para qué es: se quita la del jefe" \
+  "$([[ "$(lleva)" == "$K1 $K3 $K4" && "$(uno "para from public.sistemas_material where id = '$SISTEMA'")" == Cadera ]] && echo t)"
+TRES="$(piezas "$K1" "$K3" "$K4")"
+VISTO_3="$(visto_sistema "'Cadera'" "$TRES")"
+a_la_vez "$JEFE" "$(sistema "'$SISTEMA'" "'Cadera'" "$(piezas "$K1" "$K4")" "$VISTO_3")" \
+  "$JEFA" "$(sistema "'$SISTEMA'" "'Cadera'" "$(piezas "$K1!" "$K3" "$K4")" "$VISTO_3")"
+caso sistema-quitar "El jefe quita una pieza y la jefa hace opcional otra: vuelve la quitada" "$([[ "$(lleva)" == "$K1! $K4" ]] && echo t)"
+VISTO_2="$(visto_sistema "'Cadera'" "$(piezas "$K1!" "$K4")")"
+guarda "$JEFE" "$(sistema "'$SISTEMA'" "'Cadera'" "$(piezas "$K1!" "$K4@2.0 mm")" "$VISTO_2")" >/dev/null
+R="$(rechazo "$JEFA" "$(sistema "'$SISTEMA'" "'Cadera'" "$(piezas "$K1!" "$K4@1.6 mm")" "$VISTO_2")")"
+caso sistema-misma-pieza "Los dos le ponen medida a la misma pieza: se borra la del jefe o no se dice quién fue" \
+  "$([[ "$(lleva)" == "$K1! $K4@2.0 mm" ]] && choque_de "Jefe Ficticio" "$R")"
+juego() { # id nombre claves visto-nombre visto-claves
+  echo "app.fn_guardar_juego_material($1, '$2', '{$3}', $([[ "$1" == null ]] && echo 0 || version_de juegos_material "$JUEGO"),
+    $([[ -z "${4:-}" ]] && echo null || echo "jsonb_build_object('nombre', '$4', 'claves', to_jsonb('{$5}'::text[]))"), '$(nueva)')"
+}
+incluye() { uno "string_agg(clave, ',' order by orden) from public.juego_claves where juego_id = '$JUEGO' and activo"; }
+JUEGO="$(guarda "$JEFA" "$(juego null 'Juego de prueba' "$K1")")"
+a_la_vez "$JEFE" "$(juego "'$JUEGO'" 'Juego de prueba' "$K1,$K2" 'Juego de prueba' "$K1")" \
+  "$JEFA" "$(juego "'$JUEGO'" 'Juego de la jefa' "$K1,$K3" 'Juego de prueba' "$K1")"
+caso juego "El jefe agrega una pieza al juego; la jefa le cambia el nombre y agrega otra: se quita la del jefe" \
+  "$([[ "$(incluye)" == "$K1,$K2,$K3" && "$(uno "nombre from public.juegos_material where id = '$JUEGO'")" == "Juego de la jefa" ]] && echo t)"
+guarda "$JEFE" "$(juego "'$JUEGO'" 'Juego de la jefa' "$K3,$K1,$K2" 'Juego de la jefa' "$K1,$K2,$K3")" >/dev/null
+R="$(rechazo "$JEFA" "$(juego "'$JUEGO'" 'Juego de la jefa' "$K2,$K1,$K3" 'Juego de la jefa' "$K1,$K2,$K3")")"
+caso juego-orden "Los dos cambian el orden: se pierde el del jefe o no se dice quién fue" \
+  "$([[ "$(incluye)" == "$K3,$K1,$K2" ]] && choque_de "Jefe Ficticio" "$R")"
+guarda "$JEFE" "$(sistema "'$SISTEMA'" "'Cadera'" "$(piezas "$K1!" "$K4@2.0 mm" "$K2")" "$(visto_sistema "'Cadera'" "$(piezas "$K1!" "$K4@2.0 mm")")")" >/dev/null
+V="$(($(version_de sistemas_material "$SISTEMA") - 1))"
+guarda "$JEFA" "app.fn_activar_sistema_material('$SISTEMA', false, $V)" >/dev/null
+guarda "$JEFE" "app.fn_activar_sistema_material('$SISTEMA', false, $V)" >/dev/null
+guarda "$JEFE" "app.fn_activar_juego_material('$JUEGO', false, 1)" >/dev/null
+caso activar-sin-version "Uno edita el sistema y al otro se le rechaza desactivarlo" \
+  "$(si "select not s.activo and not j.activo from public.sistemas_material s, public.juegos_material j where s.id = '$SISTEMA' and j.id = '$JUEGO'")"
+
+echo "Empresas y contratos"
 vistos_empresa() { echo "jsonb_build_object('nombre', 'Primera', 'contacto', $1::text, 'telefono', $2::text, 'correo', null)"; }
 empresa() { # contacto teléfono visto [clave]: la versión, siempre la recién leída (lo que hoy borra lo de otro)
   echo "app.fn_guardar_empresa_proveedora('$EMPRESA', 'Primera', $1, $2, null, $(version_de empresas_proveedoras "$EMPRESA"), $3, ${4:-null})"
@@ -321,18 +373,57 @@ caso extension-reintento "La jefa repite la extensión por mala señal: suma el 
 guarda "$JEFE" "$(extension "$(nueva)")" >/dev/null
 caso extension-de-otro "El jefe anota otra igual a propósito: no se guarda" "$([[ "$(suma)" == 800000 ]] && echo t)"
 
+K5=060.899.0495
+agregar() { echo "app.fn_agregar_grupos_contrato('$TERCERA', '[{\"nombre\": \"Grupo tercera\", \"claves\": [$1], \"pasar\": false}]', 1)"; }
+a_la_vez "$JEFE" "$(agregar "\"$K5\"")" "$JEFA" "$(agregar '"060.899.0321"')"
+tercera() { uno "string_agg(clave, ',' order by clave) from public.contrato_claves where contrato_id = '$TERCERA' and activo and pasa_en is null"; }
+caso agregar-claves "Cada quien agrega una clave al mismo grupo: al segundo se le rechaza" "$([[ "$(tercera)" == "060.899.0321,$K5" ]] && echo t)"
+G3="$(uno "id from public.contrato_grupos where contrato_id = '$TERCERA' and activo")"
+quitar_grupo() { echo "app.fn_quitar_grupo_contrato('$G3', $(version_de contratos_material "$TERCERA"), '{\"claves\": [$1]}')"; }
+R="$(rechazo "$JEFA" "$(quitar_grupo '"060.899.0321"')")"
+caso quitar-grupo "La jefa quita el grupo sin ver la clave que el jefe agregó: se va también, o no se le dice" \
+  "$([[ "$(tercera)" == "060.899.0321,$K5" ]] && choque_de "Jefe Ficticio" "$R")"
+FILA5="$(uno "id from public.contrato_claves where contrato_id = '$TERCERA' and clave = '$K5'")"
+quitar_clave() { echo "app.fn_quitar_clave_contrato('$FILA5', 1)"; }
+a_la_vez "$JEFA" "$(quitar_clave)" "$JEFE" "$(quitar_clave)"
+guarda "$JEFE" "$(quitar_clave)" >/dev/null
+QUITADA="$(tercera)"
+guarda "$JEFE" "app.fn_reponer_clave_contrato('$FILA5', 1)" >/dev/null
+caso quitar-y-reponer "Los dos quitan la misma clave: al segundo se le rechaza" "$([[ "$QUITADA" == 060.899.0321 && "$(tercera)" == "060.899.0321,$K5" ]] && echo t)"
+guarda "$JEFA" "$(quitar_grupo "\"060.899.0321\", \"$K5\", \"$K1\"")" >/dev/null
+guarda "$JEFE" "$(quitar_grupo '"060.899.0321"')" >/dev/null
+caso quitar-grupo-visto "Vio todas sus claves (y otra que ya no está): no la deja quitarlo" "$([[ -z "$(tercera)" ]] && echo t)"
+EXT="$(uno "id from public.contrato_extensiones where contrato_id = '$PRIMERA' and activo order by creado_en limit 1")"
+guarda "$JEFA" "app.fn_anular_extension_contrato('$EXT', 1)" >/dev/null
+guarda "$JEFE" "app.fn_anular_extension_contrato('$EXT', 1)" >/dev/null
+caso anular-extension "Los dos quitan la misma extensión: al segundo se le rechaza" "$([[ "$(suma)" == 400000 ]] && echo t)"
+guarda "$JEFA" "app.fn_activar_contrato_material('$TERCERA', false, 1)" >/dev/null
+guarda "$JEFE" "app.fn_activar_contrato_material('$TERCERA', false, 1)" >/dev/null
+guarda "$JEFE" "app.fn_activar_empresa_proveedora('$(empresa_de "$TERCERA")', false, 99)" >/dev/null
+caso activar-contrato "Los dos desactivan el contrato y al segundo se le rechaza" \
+  "$(si "select c.desactivado_en is not null and not e.activo from public.contratos_material c join public.empresas_proveedoras e on e.id = c.empresa_id where c.id = '$TERCERA'")"
+guarda "$JEFE" "app.fn_activar_empresa_proveedora('$(empresa_de "$TERCERA")', true, 99)" >/dev/null
+
 echo "El hospital vecino"
 foto() { uno "md5(concat((select string_agg(x::text, ',' order by x.id) from public.empresas_proveedoras x where x.servicio_id = '$SERVICIO'),
   (select string_agg(x::text, ',' order by x.id) from public.contratos_material x where x.servicio_id = '$SERVICIO'),
   (select string_agg(x::text, ',' order by x.id) from public.contrato_claves x where x.servicio_id = '$SERVICIO'),
   (select string_agg(x::text, ',' order by x.id) from public.contrato_extensiones x where x.servicio_id = '$SERVICIO'),
-  (select string_agg(x::text, ',' order by x.personal_id) from public.proveedores_miembros x where x.servicio_id = '$SERVICIO')))"; }
+  (select string_agg(x::text, ',' order by x.personal_id) from public.proveedores_miembros x where x.servicio_id = '$SERVICIO'),
+  (select string_agg(x::text, ',' order by x.id) from public.sistemas_material x where x.servicio_id = '$SERVICIO'),
+  (select string_agg(x::text, ',' order by x.id) from public.sistema_renglones x where x.servicio_id = '$SERVICIO'),
+  (select string_agg(x::text, ',' order by x.id) from public.juego_claves x where x.servicio_id = '$SERVICIO'),
+  (select string_agg(x::text, ',' order by x.id) from public.contrato_grupos x where x.servicio_id = '$SERVICIO')))"; }
 ANTES="$(foto)"
 AJENO=t
 # Los contratos se nombran por su id: el vecino no puede ni leerlos para armar la llamada.
 for guardado in "$(empresa "'X'" null "$VACIA")" "$(ligar "$TERCERA" "$PRIMERA")" "$(precio 1 2)" "$(mover "$ORIGEN" "$ORIGEN")" \
   "$(extension "$(nueva)")" "app.fn_guardar_contrato_material('$SEGUNDA', 'X', 2026, '2026-01-01', '2026-12-31', null, null, null, 1,
-     '{\"numero\": \"Y\", \"anio\": 1, \"vigente_desde\": null, \"vigente_hasta\": null, \"partida\": null, \"monto_minimo\": null, \"monto_maximo\": null}', null)"; do
+     '{\"numero\": \"Y\", \"anio\": 1, \"vigente_desde\": null, \"vigente_hasta\": null, \"partida\": null, \"monto_minimo\": null, \"monto_maximo\": null}', null)" \
+  "$(sistema "'$SISTEMA'" null "$(piezas "$K1")" "$SOLA")" "$(juego "'$JUEGO'" X "$K1" Y "$K2")" "$(quitar_grupo "")" "$(quitar_clave)" \
+  "app.fn_reponer_clave_contrato('$FILA5', 1)" "$(agregar "\"$K5\"")" "app.fn_anular_extension_contrato('$EXT', 1)" \
+  "app.fn_activar_sistema_material('$SISTEMA', true, 1)" "app.fn_activar_juego_material('$JUEGO', true, 1)" \
+  "app.fn_activar_contrato_material('$TERCERA', true, 1)" "app.fn_activar_empresa_proveedora('$EMPRESA', false, 1)"; do
   R="$(rechazo "$VECINA" "$guardado")"
   [[ "$R" == *"ERROR:  42501"* && "$R" != *Fictici[oa]* && "$R" != *Primera* && "$R" != *DETAIL* ]] || AJENO="$R"
 done
@@ -357,9 +448,21 @@ caso apagado-gana-el-ultimo "Con la versión recién leída gana el último, y l
 guarda "$JEFA" "$(datos_contrato null null null "$(version_de contratos_material "$SEGUNDA")")" >/dev/null
 caso apagado-contrato "Con la versión recién leída, los datos del contrato se reemplazan todos" \
   "$([[ "$(contrato_dice)" == "-|-" ]] && echo t)"
+guarda "$JEFA" "$(sistema "'$SISTEMA'" null "$(piezas "$K1")" "$SOLA")" >/dev/null
+guarda "$JEFA" "$(juego "'$JUEGO'" 'Juego de prueba' "$K1" 'Juego de prueba' "$K1")" >/dev/null
+guarda "$JEFA" "$(igual_a distinta null)" >/dev/null
+caso apagado-catalogo "El sistema y el juego se reemplazan, y la equivalencia es la última" \
+  "$([[ "$(lleva)" == "$K1" && "$(incluye)" == "$K1" && "$(veredicto)" == distinta ]] && echo t)"
+R=""
+for guardado in "$(sistema "'$SISTEMA'" null "$(piezas "$K1")" "$SOLA" null "" 1)" "$(nombrar "'X nombre'" null null null 1)" \
+  "app.fn_activar_sistema_material('$SISTEMA', true, 1)" "app.fn_activar_juego_material('$JUEGO', true, 1)" \
+  "app.fn_activar_contrato_material('$TERCERA', true, 1)" "$(agregar "\"$K5\"")"; do
+  R+="$(rechazo "$JEFA" "$guardado" | grep -cE 'HINT:  conflicto_version')"
+done
+caso apagado-version-catalogo "Con la versión de antes se rechazan" "$([[ "$R" == 111111 ]] && echo t)"
 CLAVE="$(nueva)"
 for _ in 1 2; do intenta "$JEFA" "$(extension "$CLAVE")"; done
-caso apagado-reintento "Aun apagado, repetir con la misma clave suma dos veces" "$([[ "$(suma)" == 1200000 ]] && echo t)"
+caso apagado-reintento "Aun apagado, repetir con la misma clave suma dos veces" "$([[ "$(suma)" == 800000 ]] && echo t)"
 
 # Una llamada mal escrita no es un rechazo: el caso no estaría probando nada.
 if grep -E 'ERROR:  42[0-9A-Z]{3}' "$TMP/intentos" | grep -v 'ERROR:  42501'; then exit 1; fi

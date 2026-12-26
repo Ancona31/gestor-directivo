@@ -145,12 +145,12 @@ begin
   assert has_function_privilege('authenticated', 'app.buscar_claves_material(text, text, integer)', 'EXECUTE');
   assert has_function_privilege('authenticated', 'app.categorias_claves_material()', 'EXECUTE');
   assert has_function_privilege('authenticated', 'app.clave_material(text)', 'EXECUTE');
-  assert has_function_privilege('authenticated', 'app.fn_editar_clave_material(text, text, text[], boolean, integer)', 'EXECUTE');
-  assert has_function_privilege('authenticated', 'app.fn_marcar_equivalencia(text, text, text)', 'EXECUTE');
+  assert has_function_privilege('authenticated', 'app.fn_editar_clave_material(text, text, text[], boolean, integer, jsonb, uuid)', 'EXECUTE');
+  assert has_function_privilege('authenticated', 'app.fn_marcar_equivalencia(text, text, text, jsonb, uuid)', 'EXECUTE');
   assert not has_function_privilege('authenticated', 'app.exigir_jefatura_de_material()', 'EXECUTE');
   assert not has_function_privilege('authenticated', 'app.lector_de_material()', 'EXECUTE');
   assert not has_function_privilege('anon', 'app.buscar_claves_material(text, text, integer)', 'EXECUTE');
-  assert not has_function_privilege('service_role', 'app.fn_editar_clave_material(text, text, text[], boolean, integer)', 'EXECUTE');
+  assert not has_function_privilege('service_role', 'app.fn_editar_clave_material(text, text, text[], boolean, integer, jsonb, uuid)', 'EXECUTE');
   -- Contrato con Quirófano: columnas de la búsqueda y de la ficha, en orden.
   assert (select array_agg(a order by n) from unnest(
             (select proargnames from pg_proc where oid = 'app.buscar_claves_material(text, text, integer)'::regprocedure))

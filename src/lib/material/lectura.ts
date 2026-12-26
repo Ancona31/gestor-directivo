@@ -44,6 +44,8 @@ export interface FichaClave {
   /** Versión de la fila del servicio (0 si nunca la tocó): la del choque al guardar. */
   version: number;
   equivalentes: EquivalenteClave[];
+  /** Claves de las que ya se dijo que NO son la misma pieza. */
+  distintas: string[];
 }
 
 export interface CategoriaConConteo {
@@ -99,6 +101,7 @@ export function fichaDeFila(f: Record<string, unknown>): FichaClave {
     oculta: f.oculta === true,
     version: typeof f.version === "number" ? f.version : 0,
     equivalentes: equivalentesDe(f.equivalentes),
+    distintas: lista(f.distintas),
   };
 }
 

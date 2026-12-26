@@ -134,8 +134,9 @@ export async function quitarGrupo(
   grupoId: unknown,
   empresaId: unknown,
   version: unknown,
+  guardado: ConVisto<{ claves: string[] }>,
 ): Promise<Resultado<FichaEmpresa>> {
-  return conJefe((cliente) => casos.quitarGrupo(cliente, grupoId, empresaId, version));
+  return conJefe((cliente) => casos.quitarGrupo(cliente, grupoId, empresaId, version, guardado));
 }
 
 /** Mover una pieza a otro grupo del mismo contrato. Devuelve el grupo de donde salió. */

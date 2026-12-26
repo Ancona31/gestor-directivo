@@ -424,17 +424,20 @@ export async function agregarClavesAGrupo(
   return escrito(await grupo(cliente, grupoId));
 }
 
-/** Quitar un grupo del contrato (sus claves dejan de estar; nada se borra). */
+/** Quitar un grupo del contrato (sus claves dejan de estar; nada se borra). Avisa si trae claves que no se vieron. */
 export async function quitarGrupo(
   cliente: ClienteSupabase,
   grupoId: unknown,
   empresaId: unknown,
   version: unknown,
+  guardado: ConVisto<{ claves: string[] }>,
 ): Promise<Salida<FichaEmpresa>> {
-  if (!esId(grupoId) || !esId(empresaId) || !esVersion(version)) return mal(DATOS);
+  const g = vistoYClave(guardado);
+  if (!esId(grupoId) || !esId(empresaId) || !esVersion(version) || !g) return mal(DATOS);
   const { error } = await cliente.schema("app").rpc("fn_quitar_grupo_contrato", {
     p_grupo: grupoId,
     p_version: version,
+    p_visto: g.p_visto,
   });
   if (error) return fallo(error, mensajeDeErrorContratos(error));
   return escrito(await ficha(cliente, empresaId));

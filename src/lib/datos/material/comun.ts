@@ -43,6 +43,15 @@ export function vistoYClave(g: unknown): { p_visto: Json; p_clave: string } | nu
   return { p_visto: visto as Json, p_clave: clave };
 }
 
+/** Igual, para lo que también se da de alta con la misma función: al crear no hay nada visto, solo la clave. */
+export function vistoYClaveDe(
+  id: unknown,
+  g: { visto: unknown; clave: unknown } | null,
+): { p_visto?: Json; p_clave?: string } | null {
+  if (id !== null) return vistoYClave(g);
+  return esId(g?.clave) ? { p_clave: g.clave } : {};
+}
+
 /** Lectura: el resultado tal cual, sin refrescar. */
 export const lectura = <T>(resultado: Resultado<T>): Salida<T> => ({ resultado, refrescar: false });
 /** Tras escribir: se refresca aunque la relectura haya fallado (el cambio ya quedó). */

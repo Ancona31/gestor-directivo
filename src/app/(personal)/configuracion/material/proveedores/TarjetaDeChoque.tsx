@@ -12,8 +12,8 @@ import { textosDeChoque, type TextosDeChoque } from "@/lib/material/guardado";
  */
 export function TarjetaDeChoque({
   choque,
-  mio,
-  visto,
+  mio = {},
+  visto = {},
   escribir,
   textos: cambios,
   descripcion,
@@ -23,11 +23,11 @@ export function TarjetaDeChoque({
 }: {
   choque: Choque | null;
   /** Lo que se quería guardar y lo que se vio al abrir, con los nombres de dato de la base. */
-  mio: Readonly<Record<string, unknown>>;
-  visto: Readonly<Record<string, unknown>>;
+  mio?: Readonly<Record<string, unknown>>;
+  visto?: Readonly<Record<string, unknown>>;
   escribir?: (dato: string, valor: unknown) => string;
-  /** Para decirlo de otro modo (título o botones). */
-  textos?: Partial<TextosDeChoque>;
+  /** Para decirlo de otro modo: título o botones, o todos según el choque. */
+  textos?: Partial<TextosDeChoque> | ((choque: Choque) => TextosDeChoque);
   descripcion?: string;
   guardando?: boolean;
   /** Cerrar o «Dejar…»: gana lo que ya está. No guarda nada. */
@@ -37,7 +37,13 @@ export function TarjetaDeChoque({
   // Los del último choque se quedan mientras la tarjeta sale o vuelve a guardar.
   const [ultimo, setUltimo] = useState<{ choque: Choque; textos: TextosDeChoque } | null>(null);
   if (choque && choque !== ultimo?.choque)
-    setUltimo({ choque, textos: { ...textosDeChoque(choque, mio, visto, escribir), ...cambios } });
+    setUltimo({
+      choque,
+      textos:
+        typeof cambios === "function"
+          ? cambios(choque)
+          : { ...textosDeChoque(choque, mio, visto, escribir), ...cambios },
+    });
   if (!ultimo) return null;
   return (
     <ChoqueDeGuardado
