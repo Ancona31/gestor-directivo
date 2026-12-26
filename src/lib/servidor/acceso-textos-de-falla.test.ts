@@ -630,18 +630,23 @@ describe("recordar este equipo", () => {
 });
 
 describe("el teléfono al mandar un código", () => {
-  const jefe = da({
-    id: ID,
-    nombre_completo: "Jefa de Prueba",
-    servicio_id: ID,
-    unidad_id: ID,
-    tipo: "jefe",
-  });
+  const jefe = da([
+    {
+      jefe: {
+        id: ID,
+        nombre_completo: "Jefa de Prueba",
+        servicio_id: ID,
+        unidad_id: ID,
+        tipo: "jefe",
+      },
+      zona_horaria: "America/Tijuana",
+    },
+  ]);
   const vence = new Date(Date.now() + 86_400_000).toISOString();
   const con = (telefono: Base[string]) =>
     navegador(
       {
-        jefe,
+        jefe_con_zona: jefe,
         fn_nuevo_codigo_alta: da(vence),
         accesos_del_servicio: da([{ personal_id: ID, nombre: "Ana Ruiz", estado: "falta_pin" }]),
         telefono_de: telefono,
