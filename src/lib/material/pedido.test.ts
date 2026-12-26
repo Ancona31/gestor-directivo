@@ -197,6 +197,12 @@ describe("el pedido guardado", () => {
     expect(con({})).toBeNull();
     expect(con({ cambioDeHora: true })).toMatch(/sigue confirmado/);
     expect(con({ estado: "solicitado", sinConfirmar: true })).toMatch(/Es para hoy/);
+    // Ya pasó su día: ni «es para hoy» ni que el proveedor vaya a contestar.
+    const paso = { estado: "solicitado", sinConfirmar: true, paraHoy: false };
+    expect(con(paso)).toBeNull();
+    expect(con({ ...paso, reconfirmar: true, diaAntes: "2026-12-27" })).toBeNull();
+    expect(pedidoDe({ para_hoy: false }).paraHoy).toBe(false);
+    expect(pedidoDe({}).paraHoy).toBe(true);
     expect(con({ estado: "solicitado", reconfirmar: true, diaAntes: "2026-12-27" })).toBe(
       "Cambió de día (era 27 dic 2026): el proveedor confirma otra vez.",
     );

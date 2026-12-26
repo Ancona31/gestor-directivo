@@ -58,14 +58,10 @@ material equivalencia
 material extension-reintento
 material juego
 material ligar-persona
-material no-requiere
-material no-tras-pedido
 material nombre-de-clave
 material observaciones-tras-respuesta
 material precio
 material precio-tras-mover
-material respuesta-proveedor
-material si-o-no
 material sistema
 material usado
 acceso camas-censables

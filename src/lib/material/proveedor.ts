@@ -4,6 +4,7 @@
  * todo. Nunca llega aquí un precio, la operación ni que exista otra empresa.
  */
 import { paredEnZona } from "@/lib/dominio/fechas";
+import { juntarTextos, type Choque, type DatoCambiado } from "@/lib/dominio/guardado";
 import { esFecha } from "./contratos";
 
 export const NOTA_PROVEEDOR_MAX = 300;
@@ -12,6 +13,9 @@ export const NOTA_PROVEEDOR_MAX = 300;
 export type EstadoProveedor =
   "por_confirmar" | "otra_vez" | "confirmado" | "sin_existencia" | "no_se_confirma";
 
+/** Lo que se sabe de cada clave; `pendiente`: nadie la ha contestado, o hay que confirmarla otra vez. */
+export type EstadoClave = "pendiente" | "confirmada" | "sin_existencia";
+
 export interface RenglonDelProveedor {
   /** El de su primera clave: basta para distinguirlo dentro del pedido. */
   id: string;
@@ -19,7 +23,7 @@ export interface RenglonDelProveedor {
   /** Ya con su medida: «Clavillo de Kirschner liso 2.0 mm». */
   nombre: string;
   /** Sus claves (de un juego, solo las que trae su empresa). */
-  claves: { id: string; clave: string }[];
+  claves: { id: string; clave: string; estado: EstadoClave }[];
   cantidad: number | null;
   complemento: string | null;
   /** Ya lo había contestado (ahora o antes de cambiar el día). */
@@ -95,6 +99,8 @@ const objetos = (v: unknown): Record<string, unknown>[] =>
     ? v.filter((x): x is Record<string, unknown> => typeof x === "object" && x !== null)
     : [];
 
+const estadoDeClave = (v: unknown): EstadoClave =>
+  v === "confirmada" || v === "sin_existencia" ? v : "pendiente";
 const ESTADOS: readonly EstadoProveedor[] = [
   "por_confirmar",
   "otra_vez",
@@ -114,7 +120,11 @@ function opcionesDe(v: unknown): OpcionDelProveedor[] {
         id: texto(claves[0]?.id) || `${i}`,
         tipo: r.tipo === "juego" ? "juego" : "pieza",
         nombre: texto(r.nombre),
-        claves: claves.map((k) => ({ id: texto(k.id), clave: texto(k.clave) })),
+        claves: claves.map((k) => ({
+          id: texto(k.id),
+          clave: texto(k.clave),
+          estado: estadoDeClave(k.estado),
+        })),
         cantidad: numeroONulo(r.cantidad),
         complemento: textoONulo(r.complemento),
         contestado: claves.length > 0 && claves.every((k) => k.contestada === true),
@@ -355,3 +365,151 @@ export const firmaDe = (s: SolicitudDelProveedor): string =>
       o.renglones.map((r) => [r.claves.map((k) => k.id), r.contestado, r.marcado]),
     ]),
   ]);
+
+// ── Dos personas de la misma empresa (1341) ──────────────────────────────────────────────────────
+/** Lo que se vio al abrir: el estado de cada clave (por su id) y la nota. */
+export type LoQueVio = Record<string, string | null>;
+
+export const loQueVe = (s: SolicitudDelProveedor): LoQueVio => ({
+  ...Object.fromEntries(
+    s.opciones.flatMap((o) =>
+      o.renglones.flatMap((r) => r.claves.map((k): [string, string] => [k.id, k.estado])),
+    ),
+  ),
+  nota: s.nota || null,
+});
+
+/** Lo que alguien marcó y no chocó: se vuelve a poner encima de lo que haya cuando se lea de nuevo. */
+export interface LoQueNoChoco {
+  /** renglón → lo tiene o no. */
+  renglones: Record<string, boolean>;
+  /** undefined: no la tocó, o chocó. */
+  nota?: string;
+  visto: LoQueVio;
+}
+
+const dicho = (si: boolean): EstadoClave => (si ? "confirmada" : "sin_existencia");
+
+/** «Dejar lo de ahora» suelta solo lo que chocó (un juego, si chocó una de sus claves). */
+export function loQueNoChoco(
+  s: SolicitudDelProveedor,
+  envio: { tengo: readonly string[]; nota: string },
+  visto: LoQueVio,
+  choque: Choque,
+): LoQueNoChoco {
+  const choco = new Set(choque.tipo === "egresado" ? [] : choque.datos.map((d) => d.dato));
+  const renglones = s.opciones
+    .flatMap((o) => o.renglones)
+    .flatMap((r): [string, boolean][] => {
+      const si = r.claves.every((k) => envio.tengo.includes(k.id));
+      const suyo =
+        !r.claves.some((k) => choco.has(k.id)) && r.claves.some((k) => visto[k.id] !== dicho(si));
+      return suyo ? [[r.id, si]] : [];
+    });
+  const nota = envio.nota.trim();
+  return {
+    renglones: Object.fromEntries(renglones),
+    nota: !choco.has("nota") && nota !== (visto.nota ?? "") ? nota : undefined,
+    visto,
+  };
+}
+
+/** Lo contestado hasta ahora con lo suyo encima; lo que otra persona cambió mientras tanto no se pisa. */
+export function marcasConLoSuyo(s: SolicitudDelProveedor, suyo: LoQueNoChoco): Marcas {
+  const base = marcasDe(s);
+  return {
+    nota: suyo.nota !== undefined && s.nota === (suyo.visto.nota ?? "") ? suyo.nota : base.nota,
+    opciones: Object.fromEntries(
+      s.opciones.map((o) => {
+        const vale = (r: RenglonDelProveedor) =>
+          r.id in suyo.renglones &&
+          r.claves.every((k) => [suyo.visto[k.id], dicho(suyo.renglones[r.id])].includes(k.estado));
+        const si = o.renglones
+          .filter((r) => (vale(r) ? suyo.renglones[r.id] : r.marcado))
+          .map((r) => r.id);
+        const no =
+          !si.length && o.renglones.length > 0 && o.renglones.every((r) => vale(r) || r.contestado);
+        return [o.id, { si, no }];
+      }),
+    ),
+  };
+}
+
+/** Lo mismo, ya guardada su respuesta. */
+export const loQueQueda = (envio: {
+  tengo: readonly string[];
+  noTengo: readonly string[];
+  nota: string;
+}): LoQueVio => ({
+  ...Object.fromEntries(envio.tengo.map((id) => [id, "confirmada"])),
+  ...Object.fromEntries(envio.noTengo.map((id) => [id, "sin_existencia"])),
+  nota: envio.nota.trim() || null,
+});
+
+/** Lo que la tarjeta de choque enseña de una respuesta. */
+export interface ChoqueDeRespuesta {
+  /** El mismo choque, con las piezas por su nombre y juntas por quien las contestó. */
+  choque: Choque;
+  tuyo: string;
+  alAbrir?: string;
+  /** Las dos notas en una, si solo chocó la nota y caben. */
+  notaJunta: string | null;
+}
+
+/** Las claves que chocaron, escritas: «Tenemos: Placa» y «No tenemos: Tornillos». */
+export function choqueDeRespuesta(
+  s: SolicitudDelProveedor,
+  envio: { tengo: readonly string[]; nota: string },
+  visto: LoQueVio,
+  choque: Choque,
+): ChoqueDeRespuesta {
+  if (choque.tipo === "egresado") return { choque, tuyo: "", notaJunta: null };
+  const escribir = (tenemos: boolean, ids: readonly string[]): string => {
+    const nombres = s.opciones.flatMap((o) =>
+      o.renglones.filter((r) => r.claves.some((k) => ids.includes(k.id))).map((r) => r.nombre),
+    );
+    return `${tenemos ? "Tenemos" : "No tenemos"}: ${[...new Set(nombres)].join(", ")}`;
+  };
+  const escribirNota = (v: unknown) => (texto(v) ? `Nota: «${texto(v)}»` : "Sin nota");
+
+  const nota = choque.datos.find((d) => d.dato === "nota");
+  const claves = choque.datos.filter((d) => d !== nota);
+  const juntos = new Map<string, DatoCambiado[]>();
+  for (const d of claves) {
+    const de = JSON.stringify([d.ahora, d.por?.nombre]);
+    juntos.set(de, [...(juntos.get(de) ?? []), d]);
+  }
+  const datos = [...juntos].map(([dato, ds]) => ({
+    ...ds.reduce((a, b) => ((b.en ?? "") > (a.en ?? "") ? b : a)),
+    dato,
+    ahora: escribir(
+      ds[0].ahora === "confirmada",
+      ds.map((d) => d.dato),
+    ),
+  }));
+  if (nota) datos.push({ ...nota, ahora: escribirNota(nota.ahora) });
+
+  const ids = claves.map((d) => d.dato);
+  const si = ids.filter((id) => envio.tengo.includes(id));
+  const no = ids.filter((id) => !envio.tengo.includes(id));
+  const mia = envio.nota.trim();
+  const junta = nota && !claves.length && mia ? juntarTextos(texto(nota.ahora), mia) : "";
+  return {
+    choque: { ...choque, datos },
+    tuyo: [
+      si.length ? escribir(true, si) : null,
+      no.length ? escribir(false, no) : null,
+      nota ? escribirNota(mia) : null,
+    ]
+      .filter(Boolean)
+      .join("\n"),
+    alAbrir:
+      !nota && ids.every((id) => visto[id] === "pendiente")
+        ? "Al abrir estaba sin contestar"
+        : undefined,
+    notaJunta:
+      junta && junta !== mia && junta !== texto(nota?.ahora) && junta.length <= NOTA_PROVEEDOR_MAX
+        ? junta
+        : null,
+  };
+}
