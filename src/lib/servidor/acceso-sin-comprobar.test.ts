@@ -269,6 +269,7 @@ describe("el sello de un código", () => {
           unidad_id: UNIDAD,
           tipo: "jefe",
         },
+        zona_horaria: "America/Mexico_City",
       },
     ],
     error: null,
