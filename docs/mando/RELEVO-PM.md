@@ -65,6 +65,7 @@ Lo que solo estaba en la conversación. El estado de cada pedido y los números 
 - **Una sola sesión por módulo hasta terminar la aplicación.** Al llenarse guarda, se resume y sigue. No proponerle sesiones nuevas de un módulo que ya tiene la suya.
 - **Nadie se queda esperando:** cada sesión con un pedido en curso y el siguiente ya mandado. Le molestó tener que recordarlo.
 - **Sin revisiones programadas:** las sesiones avisan al terminar; revisar cada rato llena el contexto.
+- **Cuando comenta algo de un módulo, primero se analiza y se decide con él; no se manda nada a la sesión hasta que lo diga** (26-dic, por Administrativo: «Te lo digo para que lo comentes, lo analices y de aquí decidamos qué decirle al módulo»). Tampoco se le pasan sin filtrar las preguntas de una sesión.
 - Una pregunta corta por mensaje, explicada con un caso que pase de verdad en el hospital y con la recomendación.
 - Quiere menos toques y que la aplicación se sienta instantánea. Quiere saber qué ya puede probar, sin rodeos. Le importa ver avance en lo de varios hospitales.
 - `main`, producción, borrar, gastar y archivar o abrir sesiones necesitan su sí.
