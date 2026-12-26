@@ -15,11 +15,11 @@ Lo que solo estaba en la conversación. El estado de cada pedido está en `TABLE
 | 242 Piso (incluye el 240) | 1314 y 1315 | Pruebas. Ya revisado. Al unirlo, Piso cierra el 240 |
 | 244 Quirófano, enlace del día | 1316 | Quirófano corrige tres ajustes de la revisión; Rendimiento comprueba solo eso |
 | Base, ajuste corto (2026-12-26-25) | 1317 | PR 249. Lo comprueba Rendimiento por mensaje, no en GitHub |
-| 248 Piso, entrega de guardia | 1318 | Pruebas y la revisión de Quirófano (2026-12-26-26) |
+| 248 Piso, entrega de guardia | 1318 | Pruebas. Ya revisado |
 
    El 234 y el 245 ya se unieron. Preguntas a Ángel, de una en una: las dos cirugías en la entrega (ya preguntada), la zona horaria y el pie de los PDF (en `TABLERO.md`).
 
-   Sin orden: 254 (relevo de Rendimiento, puro texto: unir en verde) y 247 (pruebas inestables, Quirófano: falta ver sus archivos y su reporte).
+   Sin orden: 252 (la prueba `base-de-datos-horas` en varias máquinas, de Base; solo `ci.yml`, falta revisión y pruebas), 255 (relevo de Base), 256 (ajuste del control de sesiones, de Rendimiento) y 247 (pruebas inestables, Quirófano: falta ver sus archivos y su reporte).
 3. El 246 ya se unió: cada sesión guarda, se resume cerca de 367 mil y sigue. A las seis se les pidió activarlo.
 4. **Fase 1 en paralelo:** Piso (18), Acceso (20), Material (21) y Quirófano (22), con la regla de Base apagada. Cada PR lo revisa otra sesión; el número final se da al unir, del 1318 en adelante.
 5. **Piso, después:** entrega de guardia (16), completar con la opción A (19) y «Cirugías hoy» del jefe, con el mismo conjunto que «Cómo va la guardia».
