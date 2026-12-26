@@ -51,10 +51,12 @@ export function CerrarPorFecha({
 }) {
   const cierres = sala.cierres ?? [];
   const [abierta, setAbierta] = useState(false);
+  // Los cierres que se veían al abrir la hoja: si otra persona cierra esa fecha mientras tanto, se pregunta.
+  const [alAbrir, setAlAbrir] = useState(cierres);
 
-  /** El mensaje si no se pudo; «dejado» si otra persona ya la había cerrado y se dejó su motivo. */
+  /** El mensaje si no se pudo. Si otra persona ya la había cerrado: «dejado», con su motivo; «sigue», lo escrito. */
   async function cerrar(d: { fecha: string; turno: Turno | null; motivo: string }) {
-    const visto = vistoDelCierre(cierres.find((c) => c.fecha === d.fecha && c.turno === d.turno));
+    const visto = vistoDelCierre(alAbrir.find((c) => c.fecha === d.fecha && c.turno === d.turno));
     const r = await sinPisar.guardar({
       envio: ["cerrar-fecha", sala.salaId, visto, d],
       visto,
@@ -66,7 +68,7 @@ export function CerrarPorFecha({
     });
     if (r && !r.ok && !r.choque) return { error: r.mensaje };
     if (r) await alGuardar();
-    return r && !r.ok ? "dejado" : null;
+    return r && !r.ok ? (r.dejo ? "dejado" : "sigue") : null;
   }
 
   async function quitar(c: CierreSala) {
@@ -131,7 +133,10 @@ export function CerrarPorFecha({
           <Boton
             variante="plano"
             tamano="compacto"
-            onClick={() => setAbierta(true)}
+            onClick={() => {
+              setAlAbrir(cierres);
+              setAbierta(true);
+            }}
             className="cm-cerrar-dia"
           >
             <Icono nombre="mas" tamano={15} grosor={2.4} />
@@ -178,6 +183,7 @@ export function CerrarPorFecha({
           alCerrar={() => setAbierta(false)}
           alCerrarFecha={async (d) => {
             const e = await cerrar(d);
+            if (e === "sigue") return null;
             if (e && e !== "dejado") return e.error;
             setAbierta(false);
             if (e) return null;

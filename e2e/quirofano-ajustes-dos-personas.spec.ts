@@ -1,6 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { entrarDosPersonas, tarjetaDeChoque, TAMANOS } from "./apoyo/dos-personas";
+import { cerrarTarjeta, entrarDosPersonas, tarjetaDeChoque, TAMANOS } from "./apoyo/dos-personas";
 import { uuid, type Escenario } from "./apoyo/mi-servicio-bloques";
 import { esperarHidratacion } from "./apoyo/reposo";
 import { haySupabase, motivoSinSupabase, psql } from "./apoyo/supabase";
@@ -95,6 +95,11 @@ for (const [nombre, viewport] of TAMANOS) {
     await expect(renglon(beto, "tuyo")).toContainText("09:00");
     await expect(renglon(beto, "tuyo")).toContainText("Al abrir decía 08:00");
     await capturar(beto, `choque-horario-${nombre}`);
+    // La X deja las dos horas escritas; al guardar vuelve a preguntar.
+    await cerrarTarjeta(beto);
+    await expect(hora(beto, "Matutino", "primera cirugía")).toHaveValue("09:00");
+    await expect(hora(beto, "Vespertino", "primera cirugía")).toHaveValue("15:30");
+    await guardar(beto);
     await t.getByRole("button", { name: "Dejar 08:30" }).click();
     await expect(hora(beto, "Matutino", "primera cirugía")).toHaveValue("08:30");
     await expect(hora(beto, "Vespertino", "primera cirugía")).toHaveValue("15:30");
@@ -137,7 +142,7 @@ for (const [nombre, viewport] of TAMANOS) {
     const n = tarjetaDeChoque(beto);
     await expect(n.getByRole("heading", { name: "El nombre ya cambió" })).toBeVisible();
     await expect(renglon(beto, "ahora")).toContainText("Sala de Ana");
-    await n.getByRole("button", { name: "Dejar el de ahora" }).click();
+    await cerrarTarjeta(beto);
     await expect(hoja.getByLabel("Nombre de la sala")).toHaveValue("Sala de Beto");
     expect(seLlama()).toBe("Sala de Ana");
     await hoja.getByRole("button", { name: "Guardar" }).click();
@@ -237,6 +242,11 @@ for (const [nombre, viewport] of TAMANOS) {
     await expect(c.getByRole("heading", { name: "Esa fecha ya estaba cerrada" })).toBeVisible();
     await expect(renglon(beto, "ahora")).toContainText("Fumigación");
     await expect(renglon(beto, "tuyo")).toContainText("Falla del aire");
+    // La X conserva lo escrito; al dejar, la hoja se cierra y se ve el de Ana.
+    await cerrarTarjeta(beto);
+    await expect(hoja.getByLabel("Fecha")).toHaveValue(e.dia(20));
+    await expect(hoja.getByLabel("Motivo")).toHaveValue("Falla del aire");
+    await hoja.getByRole("button", { name: "Cerrar ese día" }).click();
     await c.getByRole("button", { name: "Dejar el de ahora" }).click();
     await expect(hoja).toBeHidden();
     const cierre = (page: Page) => sala(page).locator(`[data-cierre="${e.dia(20)}"]`);
@@ -268,10 +278,12 @@ for (const [nombre, viewport] of TAMANOS) {
 
     // Servicios: Ana cambia el nombre y agrega uno; Beto, con la lista de antes, quita otro.
     const editar = async (page: Page, siglas: string) => {
-      await page
-        .getByRole("region", { name: "Especialidades que operan" })
-        .getByRole("button", { name: new RegExp(`^${siglas}\\b`) })
-        .click();
+      // En el teléfono el editor es una hoja: si ya está abierta, se sigue en ella.
+      if (!(await page.getByRole("dialog").getByLabel("Abreviatura").isVisible()))
+        await page
+          .getByRole("region", { name: "Especialidades que operan" })
+          .getByRole("button", { name: new RegExp(`^${siglas}\\b`) })
+          .click();
       return page.locator("aside.cq-sv-editor, [role=dialog], dialog").filter({
         has: page.getByRole("heading", { name: "Lo que tiene" }).or(page.getByText("Lo que tiene")),
       });
@@ -290,13 +302,27 @@ for (const [nombre, viewport] of TAMANOS) {
     };
     await ponerNombre(ana, "Cirugía de Ana");
     await expect.poll(() => servicio(cg, "nombre")).toBe("Cirugía de Ana");
+    // Unas siglas que no se pueden guardar, a medias: siguen ahí después de la X y de «Dejar…».
+    const siglas = (await editar(beto, "CG")).last().getByLabel("Abreviatura");
+    await siglas.fill("Z");
+    await siglas.press("Enter");
+    await expect(beto.getByText("La abreviatura lleva de 2 a 4 letras.")).toBeVisible();
     await ponerNombre(beto, "Cirugía de Beto");
     const t = tarjetaDeChoque(beto);
     await expect(t.getByRole("heading", { name: "El nombre ya cambió" })).toBeVisible();
     await expect(renglon(beto, "ahora")).toContainText("Cirugía de Ana");
     await capturar(beto, `choque-servicio-${nombre}`);
+    const elNombre = beto.getByLabel("Nombre", { exact: true }).last();
+    await cerrarTarjeta(beto);
+    await expect(
+      beto.getByRole("heading", { name: "Cirugía de Ana", exact: true }).last(),
+    ).toBeVisible();
+    await expect(elNombre).toHaveValue("Cirugía de Beto");
+    await expect(siglas).toHaveValue("Z");
+    await elNombre.press("Enter");
     await t.getByRole("button", { name: "Dejar el de ahora" }).click();
-    await expect(beto.getByLabel("Nombre", { exact: true }).last()).toHaveValue("Cirugía de Ana");
+    await expect(elNombre).toHaveValue("Cirugía de Ana");
+    await expect(siglas).toHaveValue("Z");
     expect(servicio(cg, "nombre")).toBe("Cirugía de Ana");
     // Los dos quitan Urología: a Beto no se le ofrece deshacer lo de Ana.
     await ana.reload();
@@ -371,6 +397,9 @@ for (const [nombre, viewport] of TAMANOS) {
     await expect(f.getByRole("heading", { name: "Ese día ya cambió" })).toBeVisible();
     await expect(renglon(beto, "ahora")).toContainText("Festivo: Fumigación");
     await capturar(beto, `choque-festivo-${nombre}`);
+    await cerrarTarjeta(beto);
+    await expect(beto.getByLabel("Nombre del festivo")).toHaveValue("Aniversario");
+    await beto.getByRole("button", { name: "Agregar festivo" }).click();
     await f.getByRole("button", { name: "Poner lo mío" }).click();
     await expect.poll(festivo).toBe("Aniversario");
     await cerrar();

@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import type { Browser, Page } from "@playwright/test";
+import { expect, type Browser, type Page } from "@playwright/test";
 import { entrarJefe, sembrarMiServicio, uuid, type Escenario } from "./mi-servicio-bloques";
 import { clienteDePruebas, idDe, ipDePrueba, nombrarSuplenteHoy, psql } from "./supabase";
 
@@ -65,3 +65,9 @@ export const tarjetaDeChoque = (page: Page) =>
     .getByRole("dialog")
     .filter({ has: page.getByRole("button", { name: /^Dejar / }) })
     .last();
+
+/** La X de la tarjeta: no guarda nada y lo escrito sigue. */
+export async function cerrarTarjeta(page: Page) {
+  await tarjetaDeChoque(page).getByRole("button", { name: "Cerrar", exact: true }).click();
+  await expect(tarjetaDeChoque(page)).toHaveCount(0);
+}

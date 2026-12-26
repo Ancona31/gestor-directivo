@@ -1191,7 +1191,7 @@ function Hojas({
               textoBoton="Guardar"
               zona={m.zona}
               alCancelar={alCerrar}
-              alListo={() => {
+              alListo={(dejado) => {
                 m.refrescar();
                 m.tomar({
                   tipo: "cola",
@@ -1199,7 +1199,9 @@ function Hojas({
                   duracionMin: i.duracionMin ?? i.duracionSugeridaMin,
                   completo: false,
                 });
-                m.avisar("Código guardado · toca un espacio resaltado");
+                m.avisar(
+                  `${dejado ? "Ya tiene su código" : "Código guardado"} · toca un espacio resaltado`,
+                );
               }}
             />
           </div>

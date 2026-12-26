@@ -41,14 +41,19 @@ type Resultado = {
   nombres?: Record<string, string>;
 } | null;
 
+/** `dejo`: con el choque, la persona tocó «Dejar…». Sin él, solo cerró la tarjeta (la X). */
+type ConDejo<R> = R extends object ? R & { dejo?: boolean } : R;
+type Respuesta = "poner" | "dejar" | "cerrar";
+
 /**
  * Guardar sin pisar lo de otra persona, donde el guardado es un toque o un paso de algo más largo:
  *
  *   const { guardar, tarjeta } = useChoque(zona);
  *   const r = await guardar({ envio, visto, lanzar: (visto, clave) => accion({ …, visto, clave }), textos });
  *
- * Si choca, enseña la tarjeta y espera: «Poner» vuelve a guardar con lo que se enseñó como visto; dejarlo (o cerrarla)
- * no guarda nada y `r` trae el `choque`, para que la pantalla conserve lo escrito. `tarjeta` va dentro de la pantalla.
+ * Si choca, enseña la tarjeta y espera: «Poner» vuelve a guardar con lo que se enseñó como visto. Los otros dos no
+ * guardan nada y `r` trae el `choque`: con «Dejar…» también `dejo`, y la pantalla quita solo ese dato y enseña el de
+ * ahora; con la X, conserva lo escrito. `tarjeta` va dentro de la pantalla.
  *
  * `deshacer({ envio, visto, lanzar, textos })`: lo mismo para «Deshacer», donde lo visto es lo que la persona dejó. Si
  * otra ya lo cambió, no se pisa ni se ofrece hacerlo: se dice qué hay.
@@ -57,14 +62,14 @@ export function useChoque(zona?: string | null) {
   const [abierta, setAbierta] = useState<Abierta | null>(null);
   const [ultima, setUltima] = useState(abierta);
   if (abierta && abierta !== ultima) setUltima(abierta);
-  const responder = useRef<((poner: boolean) => void) | null>(null);
+  const responder = useRef<((x: Respuesta) => void) | null>(null);
   const clave = useRef<ClaveDeGuardado | null>(null);
   // Si la pantalla se va con la tarjeta abierta, no se guarda nada.
-  useEffect(() => () => responder.current?.(false), []);
+  useEffect(() => () => responder.current?.("cerrar"), []);
 
-  const contestar = (poner: boolean) => {
+  const contestar = (x: Respuesta) => {
     setAbierta(null);
-    responder.current?.(poner);
+    responder.current?.(x);
     responder.current = null;
   };
 
@@ -84,17 +89,17 @@ export function useChoque(zona?: string | null) {
         visto: Visto<T>,
         nombres?: Record<string, string>,
       ) => TextosDeTarjeta;
-    }): Promise<R> => {
+    }): Promise<ConDejo<R>> => {
       let visto = alAbrir;
       for (;;) {
         clave.current = claveDe(clave.current, envio, () => crypto.randomUUID());
         const r = await lanzar(visto, clave.current.clave);
         if (r?.ok) clave.current = null;
         const c = r && !r.ok ? r.choque : null;
-        if (!c || c.tipo === "egresado") return r;
+        if (!c || c.tipo === "egresado") return r as ConDejo<R>;
         // Un dato a la vez; si hay otro, la base lo dice al volver a guardar.
         const choque: Choque = { ...c, datos: c.datos.slice(0, 1) };
-        const poner = await new Promise<boolean>((resolver) => {
+        const eligio = await new Promise<Respuesta>((resolver) => {
           responder.current = resolver;
           setAbierta({
             modo: "elegir",
@@ -102,7 +107,7 @@ export function useChoque(zona?: string | null) {
             choque,
           });
         });
-        if (!poner) return r;
+        if (eligio !== "poner") return { ...r, dejo: eligio === "dejar" } as ConDejo<R>;
         visto = vistoTrasChoque(visto, choque);
       }
     },
@@ -138,7 +143,7 @@ export function useChoque(zona?: string | null) {
   const v = abierta ?? ultima;
   const comun = v && {
     choque: abierta?.choque ?? null,
-    alCerrar: () => contestar(false),
+    alCerrar: () => contestar("cerrar"),
     zona,
     tuyo: v.tuyo,
     descripcion: v.descripcion,
@@ -152,7 +157,8 @@ export function useChoque(zona?: string | null) {
           <ChoqueDeGuardado
             modo="elegir"
             {...comun}
-            alPoner={() => contestar(true)}
+            alPoner={() => contestar("poner")}
+            alDejar={() => contestar("dejar")}
             titulo={v.titulo}
             alAbrir={v.alAbrir}
             textoDejar={v.textoDejar}

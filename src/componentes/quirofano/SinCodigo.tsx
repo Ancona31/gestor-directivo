@@ -10,7 +10,13 @@ import {
   type CapturaCodigos,
   type FaltaCodigo,
 } from "@/lib/dominio/quirofano/codigo-al-programar";
-import { textosDeCodigo, vistoSinCodigo } from "@/lib/dominio/quirofano/choque-codigo";
+import {
+  dejarCodigo,
+  faltaTrasDejar,
+  textosDeCodigo,
+  vistoSinCodigo,
+  type CodigosDejados,
+} from "@/lib/dominio/quirofano/choque-codigo";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import { completarCodigoAccion, type CirugiaSinCodigo } from "@/lib/servidor/quirofano/programar";
 import { CodigoYTexto } from "./CodigoYTexto";
@@ -110,15 +116,18 @@ export function CompletarCodigo({
   const router = useRouter();
   const [, iniciar] = useTransition();
   // Lo que faltaba al abrir: si otra persona lo pone mientras tanto, se dice al guardar.
-  const [falta] = useState<FaltaCodigo>({
+  const [faltaba] = useState<FaltaCodigo>({
     operacion: !c.procedimientoCie9,
     diagnostico: !c.diagnosticoCie10,
   });
   const { guardar: guardarSinPisar, tarjeta } = useChoque(zona);
   const [cambio, setCambio] = useState(false);
   const [codigos, setCodigos] = useState<CapturaCodigos>(CAPTURA_VACIA);
+  const [dejados, setDejados] = useState<CodigosDejados>({});
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const falta = faltaTrasDejar(faltaba, dejados);
+  const completo = !falta.operacion && !falta.diagnostico;
   const faltaTexto = faltaParaProgramar(falta, codigos);
   const refrescar = () => {
     if (alHecho) alHecho();
@@ -142,8 +151,16 @@ export function CompletarCodigo({
     });
     setGuardando(false);
     if (!r) return setError("No se pudo. Vuelve a intentarlo.");
-    if (!r.ok && r.choque) return setCambio(true);
-    if (!r.ok) return setError(r.mensaje);
+    if (!r.ok && r.choque && r.choque.tipo !== "egresado") {
+      setCambio(true);
+      if (!r.dejo) return;
+      const x = dejarCodigo({ codigos, dejados }, r.choque.datos[0], r.nombres);
+      setCodigos(x.codigos);
+      setDejados(x.dejados);
+      const queda = faltaTrasDejar(faltaba, x.dejados);
+      // En la ficha, el código ya se ve en su lugar; en la lista, se dice aquí.
+      if (!alHecho || queda.operacion || queda.diagnostico) return;
+    } else if (!r.ok) return setError(r.mensaje);
     alCerrar();
     refrescar();
   };
@@ -155,6 +172,7 @@ export function CompletarCodigo({
       </p>
       <PedirCodigo
         falta={falta}
+        dejados={dejados}
         textoOperacion={c.procedimiento}
         textoDiagnostico={c.diagnostico}
         valor={codigos}
@@ -171,12 +189,18 @@ export function CompletarCodigo({
         </p>
       ) : null}
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-        <Boton variante="gris" onClick={cancelar}>
-          Cancelar
-        </Boton>
-        <Boton disabled={!!faltaTexto || guardando} onClick={guardar} data-guardar-codigo="">
-          Guardar
-        </Boton>
+        {completo ? (
+          <Boton onClick={cancelar}>Listo</Boton>
+        ) : (
+          <>
+            <Boton variante="gris" onClick={cancelar}>
+              Cancelar
+            </Boton>
+            <Boton disabled={!!faltaTexto || guardando} onClick={guardar} data-guardar-codigo="">
+              Guardar
+            </Boton>
+          </>
+        )}
       </div>
       {tarjeta}
     </div>

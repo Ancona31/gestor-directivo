@@ -175,10 +175,10 @@ export function SalaMesa({
     if (!r.ok && r.choque && r.choque.tipo !== "egresado") {
       setError(null);
       const [dato] = r.choque.datos;
-      if (dato.dato === "propio") {
+      if (r.dejo && dato.dato === "propio") {
         borrador.descartar();
         setModo("hospital");
-      } else borrador.dejar(dato);
+      } else if (r.dejo) borrador.dejar(dato);
       return alGuardar();
     }
     if (!r.ok) {
@@ -710,7 +710,11 @@ function Renombrar({
     });
     setGuardando(false);
     if (!r) return;
-    if (!r.ok && r.choque) return alGuardar();
+    if (!r.ok && r.choque) {
+      // Al dejarlo, el de ahora se ve en la sala.
+      if (r.dejo) alCerrar();
+      return alGuardar();
+    }
     if (!r.ok) return setError(r.mensaje);
     alCerrar();
     await alGuardar();

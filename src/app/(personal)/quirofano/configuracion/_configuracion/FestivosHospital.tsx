@@ -55,17 +55,20 @@ export function FestivosHospital({
   const [tocado, setTocado] = useState<string | null>(null);
   const [fecha, setFecha] = useState(() => (hoy.startsWith(`${anio}-`) ? hoy : `${anio}-01-02`));
   const [nombre, setNombre] = useState("");
+  // Los días como se veían al empezar a escribir: si otra persona cambia ese mientras tanto, se pregunta.
+  const [alEscribir, setAlEscribir] = useState(cambios);
   const [error, setError] = useState<string | null>(null);
   const { fabrica, agregados } = renglonesDeFestivos(anio, cambios);
   useEnVivoQuirofano(() => router.refresh());
 
-  /** Guarda el día sin pisar lo de otra persona: null si se dejó lo que ella puso. */
+  /** Guarda el día sin pisar lo de otra persona: «dejo» si se dejó lo que ella puso; «sigue» si solo se cerró la tarjeta. */
   async function guardarDia(
     dia: string,
     nuevo: FestivoVisto["festivo"],
     accion: (s: SinPisar) => Promise<Hecho>,
+    seVeia = cambios,
   ) {
-    const visto = vistoDelFestivo(cambios, dia);
+    const visto = vistoDelFestivo(seVeia, dia);
     const r = await sinPisar({
       envio: ["festivo", dia, visto, nuevo],
       visto,
@@ -74,7 +77,13 @@ export function FestivosHospital({
     });
     if (r.ok || !r.choque) return r;
     router.refresh();
-    return null;
+    return r.dejo ? "dejo" : "sigue";
+  }
+
+  /** El año de ese día, si no es el que se ve. */
+  function verAnio(dia: string) {
+    if (!dia.startsWith(`${anio}-`))
+      router.replace(`${RUTA_QUIROFANO_CONFIGURACION}/festivos?anio=${dia.slice(0, 4)}`);
   }
 
   function alternar(r: RenglonFestivo) {
@@ -92,7 +101,7 @@ export function FestivosHospital({
                 agregarFestivo(a.fecha, a.nombre, null, s),
               );
       setTocado(null);
-      if (!res) return;
+      if (typeof res === "string") return;
       if (!res.ok) avisar({ titulo: res.error, tono: "rojo" });
       else
         avisar({
@@ -107,15 +116,21 @@ export function FestivosHospital({
     if (!n) return setError("Escribe el nombre del festivo.");
     setError(null);
     iniciar(async () => {
-      const r = await guardarDia(fecha, { cambio: "agregado", nombre: n }, (s) =>
-        agregarFestivo(fecha, n, null, s),
+      const r = await guardarDia(
+        fecha,
+        { cambio: "agregado", nombre: n },
+        (s) => agregarFestivo(fecha, n, null, s),
+        alEscribir,
       );
-      if (!r) return;
+      if (r === "sigue") return;
+      if (r === "dejo") {
+        setNombre("");
+        return verAnio(fecha);
+      }
       if (!r.ok) return setError(r.error);
       setNombre("");
       avisar({ titulo: "Festivo agregado", mensaje: `${mayuscula(fechaLarga(fecha))}: ${n}.` });
-      if (!fecha.startsWith(`${anio}-`))
-        router.replace(`${RUTA_QUIROFANO_CONFIGURACION}/festivos?anio=${fecha.slice(0, 4)}`);
+      verAnio(fecha);
     });
   }
 
@@ -194,6 +209,7 @@ export function FestivosHospital({
             maxLength={NOMBRE_FESTIVO_MAX}
             value={nombre}
             onChange={(e) => {
+              if (!nombre) setAlEscribir(cambios);
               setNombre(e.target.value);
               setError(null);
             }}

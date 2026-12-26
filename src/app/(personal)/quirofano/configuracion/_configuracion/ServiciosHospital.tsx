@@ -393,7 +393,7 @@ function Despues({ config, recargar, avisar, sinPisar }: PropsVista) {
 
   const editor = actual ? (
     <EditorServicio
-      key={`${actual.id}:${actual.version}`}
+      key={actual.id}
       servicio={actual}
       config={config}
       recargar={recargar}
@@ -452,6 +452,9 @@ function Despues({ config, recargar, avisar, sinPisar }: PropsVista) {
   );
 }
 
+type Escrito = "nombre" | "abreviatura";
+type AMedias = Partial<Record<Escrito, { texto: string; visto: string }>>;
+
 function EditorServicio({
   servicio: s,
   config,
@@ -463,8 +466,18 @@ function EditorServicio({
   servicio: ServicioHospital;
   alQuitar: (siguiente: string | null) => void;
 }) {
-  const [nombre, setNombre] = useState(s.nombre);
-  const [abrev, setAbrev] = useState(s.abreviatura);
+  // Lo escrito sin guardar y lo que se veía al empezar: no se pierde aunque el servicio se vuelva a leer.
+  const [aMedias, setAMedias] = useState<AMedias>({});
+  const valor = (k: Escrito) => aMedias[k]?.texto ?? s[k];
+  const escribir = (k: Escrito, texto: string) =>
+    setAMedias((x) => ({ ...x, [k]: { texto, visto: x[k]?.visto ?? s[k] } }));
+  const soltar = (k: Escrito) => setAMedias((x) => ({ ...x, [k]: undefined }));
+  /** Quedó `que`: sale lo que se había escrito, salvo lo que se haya cambiado mientras tanto. */
+  const quedo = (k: Escrito, escrito: string | undefined, que: string) =>
+    setAMedias((x) => {
+      const y = x[k];
+      return { ...x, [k]: !y || y.texto === escrito ? undefined : { ...y, visto: que } };
+    });
   const [error, setError] = useState<{ campo: "nombre" | "abreviatura"; texto: string } | null>(
     null,
   );
@@ -484,10 +497,12 @@ function EditorServicio({
     };
   }, [s.id, s.version]);
 
-  async function guardar(d: DatosServicioHospital, campo?: "nombre" | "abreviatura") {
+  async function guardar(d: DatosServicioHospital, campo?: Escrito) {
     setOcupado(true);
     const visto = congelar<ServicioVisto>(
-      Object.fromEntries(Object.keys(d).map((k) => [k, s[k as keyof DatosServicioHospital]])),
+      campo
+        ? { [campo]: aMedias[campo]?.visto ?? s[campo] }
+        : Object.fromEntries(Object.keys(d).map((k) => [k, s[k as keyof DatosServicioHospital]])),
     );
     const r = await sinPisar({
       envio: ["servicio", s.id, visto, d],
@@ -498,27 +513,35 @@ function EditorServicio({
         ),
       textos: (c, visto) => textosDeServicio(c, d, visto, s.nombre),
     });
-    // Se dejó lo de la otra persona: la relectura lo trae.
-    if (!r.ok && r.choque) setError(null);
-    else if (!r.ok) {
+    const choque = !r.ok && r.choque && r.choque.tipo !== "egresado" ? r.choque : null;
+    // Cerró la tarjeta: lo escrito sigue. Dejó lo de la otra persona: se ve eso mientras llega la relectura.
+    const dejado = choque && r.dejo ? String(choque.datos[0].ahora ?? "") : null;
+    if (campo && dejado !== null)
+      setAMedias((x) => ({ ...x, [campo]: { texto: dejado, visto: dejado } }));
+    if (!r.ok && !choque) {
       if (campo) setError({ campo, texto: r.error });
       else avisar({ titulo: r.error, tono: "rojo" });
-      if (campo === "nombre") setNombre(s.nombre);
+      if (campo === "nombre") soltar(campo);
     } else setError(null);
     await recargar();
+    if (campo && dejado !== null) quedo(campo, dejado, dejado);
+    else if (campo && r.ok) quedo(campo, aMedias[campo]?.texto, String(d[campo] ?? ""));
     setOcupado(false);
     return r.ok;
   }
 
   function guardarNombre() {
-    const n = nombre.replace(/\s+/g, " ").trim();
-    if (!n || n === s.nombre) return setNombre(s.nombre);
+    const n = valor("nombre").replace(/\s+/g, " ").trim();
+    if (!n || n === s.nombre || n === aMedias.nombre?.visto) return soltar("nombre");
     void guardar({ nombre: n }, "nombre");
   }
 
   function guardarAbreviatura() {
-    const a = normalizarAbreviatura(abrev);
-    if (a === s.abreviatura) return setError(null);
+    const a = normalizarAbreviatura(valor("abreviatura"));
+    if (a === s.abreviatura || a === aMedias.abreviatura?.visto) {
+      soltar("abreviatura");
+      return setError(null);
+    }
     if (!PATRON_ABREVIATURA.test(a))
       return setError({ campo: "abreviatura", texto: "La abreviatura lleva de 2 a 4 letras." });
     const otro = choqueDeAbreviatura(a, config.servicios, s.id);
@@ -581,11 +604,11 @@ function EditorServicio({
           <input
             className="cq-campo"
             style={{ flex: "1 1 60%" }}
-            value={nombre}
+            value={valor("nombre")}
             maxLength={80}
             autoComplete="off"
             aria-invalid={err("nombre") ? true : undefined}
-            onChange={(e) => setNombre(e.target.value)}
+            onChange={(e) => escribir("nombre", e.target.value)}
             onBlur={guardarNombre}
             onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
           />
@@ -598,14 +621,14 @@ function EditorServicio({
           <input
             className="cq-campo cq-abrev"
             style={{ width: 84 }}
-            value={abrev}
+            value={valor("abreviatura")}
             maxLength={4}
             autoComplete="off"
             spellCheck={false}
             aria-invalid={err("abreviatura") ? true : undefined}
             aria-describedby={err("abreviatura") ? "cq-abrev-error" : undefined}
             onChange={(e) => {
-              setAbrev(e.target.value);
+              escribir("abreviatura", e.target.value);
               setError(null);
             }}
             onBlur={guardarAbreviatura}
