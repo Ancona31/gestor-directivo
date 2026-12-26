@@ -30,6 +30,7 @@ import {
   relojMeta,
   inicioRelojMeta,
   siguientePaso,
+  sinContestarDe,
   sugerirHbPosquirurgica,
   textoPendiente,
   asignacionesPorPendiente,
@@ -56,6 +57,7 @@ import {
   type EstadoVisible,
   type FilaCenso,
   type IngresoPorCompletar,
+  type PreguntaAntecedente,
   type RelojMeta,
   type SiguientePaso,
 } from "@/lib/dominio/censo";
@@ -71,6 +73,7 @@ import { normalizarConfigLabs, type ConfigLabs } from "@/lib/dominio/historico-l
 import { esRecienIngresado } from "@/lib/dominio/corte-guardia";
 import { leerVistosDe } from "@/lib/datos/pase";
 import { conFaltasDelIngreso, leerIngresosPorCompletar } from "./por-completar";
+import { leerAntecedentesSinContestar, type SinContestar } from "./sin-contestar";
 
 export interface PacienteDelCenso extends FilaCenso {
   /** 1, 2, 3… en el orden en que llega (cama; en espera al final). */
@@ -122,6 +125,8 @@ export interface PacienteDelCenso extends FilaCenso {
   recienIngresado: boolean;
   /** Con quién tiene anotada la misma cama (1359): nombres, o null. */
   comparteCama: string | null;
+  /** Alergias, crónicas o anticoagulante que nadie ha contestado (`sinContestarDe`); undefined: no se sabe. */
+  antecedentes_sin_contestar: PreguntaAntecedente[] | undefined;
 }
 
 export interface CensoDelDia {
@@ -259,6 +264,7 @@ export async function leerCensoDelDia(
     quirofano,
     demoras,
     porCompletar,
+    sinContestar,
   ] = await Promise.all([
     crudoP,
     leerAsignaciones(cliente),
@@ -269,6 +275,7 @@ export async function leerCensoDelDia(
     quirofanoP,
     leerDemoras(cliente),
     opciones.porCompletar ?? leerIngresosPorCompletar(cliente),
+    leerAntecedentesSinContestar(cliente),
   ]);
   // El papel lo leen todos: ni «Para ti» ni el «visto» de quien asignó.
   if (opciones.sinParaMi)
@@ -287,6 +294,7 @@ export async function leerCensoDelDia(
     quirofano,
     demoras,
     porCompletar,
+    sinContestar,
   );
 }
 
@@ -336,6 +344,7 @@ export function armarCenso(
   quirofano: ReadonlyMap<string, QuirofanoEnPiso> = new Map(),
   demoras: ReadonlyMap<string, DemoraDeAlta> = new Map(),
   porCompletar: ReadonlyMap<string, IngresoPorCompletar> = new Map(),
+  sinContestar: SinContestar = null,
 ): CensoDelDia {
   const config = normalizarConfig(c.config);
   const comparten = camasCompartidas(c.pacientes, c.camas_por_aclarar ?? []);
@@ -455,6 +464,10 @@ export function armarCenso(
         f.ingreso && f.ingreso.puede_anular !== false ? f.ingreso.anulable_hasta : null,
       ambulanciaSugerida: f.ambulancia_sugerida ?? ambulanciaSugerida(f.diagnostico.cie10, config),
       suplenciaTexto: textoSuplencia(f.suplencia ?? null),
+      antecedentes_sin_contestar: sinContestarDe(
+        f.pendientes,
+        sinContestar ? (sinContestar.get(f.estancia_id) ?? []) : undefined,
+      ),
       recienIngresado: esRecienIngresado(f.ingreso_en, ahora, c.zona_horaria),
       comparteCama: comparten.get(f.estancia_id) ?? null,
     };

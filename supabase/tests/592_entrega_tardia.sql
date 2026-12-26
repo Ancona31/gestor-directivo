@@ -10,6 +10,8 @@
 -- unidad: la guardia del día D−1 le debe la entrega a la del día D. Cada unidad es la vecina de las
 -- demás: nada cruza.
 begin;
+-- Las unidades de esta prueba viven en zonas fijas, fuera de las de México (1352).
+drop trigger if exists zona_de_mexico on public.unidades;
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 

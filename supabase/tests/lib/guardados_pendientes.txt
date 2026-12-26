@@ -1,13 +1,9 @@
-piso alergias-a-la-vez
-piso alergias-ninguna
-piso anticoagulante
 piso cama
 piso cama-a-la-vez
 piso cama-deshacer
 piso cama-renombrar
 piso cirugia-mayor
 piso columnas
-piso cronicas
 piso cuota-adjuntos
 piso diagnostico-tras-cama
 piso diferir-alta-deshacer
