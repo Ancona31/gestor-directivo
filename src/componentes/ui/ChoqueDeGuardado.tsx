@@ -42,6 +42,11 @@ export type PropsChoqueDeGuardado = Comun &
         textoDejar: string;
         textoPoner: string;
         alPoner: () => void;
+        /**
+         * «Dejar…»: gana lo que ya está. Quita de la ficha lo que no se guardó y cierra la tarjeta (choque en null).
+         * Sin ella, «Dejar…» solo cierra la tarjeta, como la X.
+         */
+        alDejar?: () => void;
         /** Solo en textos: «Guardar los dos». */
         alJuntar?: () => void;
         guardando?: boolean;
@@ -124,7 +129,8 @@ function CopiarEscrito({ texto }: { texto: string }) {
  * La tarjeta de cuando alguien cambió antes el mismo dato: qué hay ahora, quién lo puso y cuándo, y lo que la persona
  * quería guardar, sin perderlo (maqueta aprobada por Ángel el 25-dic-2026). Una para todos los módulos.
  *
- * Gana lo que ya está: es el botón principal. Cerrarla no guarda nada. «Guardar los dos» es solo para textos.
+ * Gana lo que ya está: es el botón principal. La X no guarda nada y deja lo escrito en la ficha; «Dejar…» también lo
+ * quita de ahí, si la pantalla pasa `alDejar`. «Guardar los dos» es solo para textos.
  */
 export function ChoqueDeGuardado(props: PropsChoqueDeGuardado) {
   const { choque, alCerrar, descripcion, zona, escribir = escribirSimple } = props;
@@ -155,6 +161,7 @@ export function ChoqueDeGuardado(props: PropsChoqueDeGuardado) {
         : props.titulo;
   const quitar = c?.tipo === "confirmar";
   const guardando = props.modo === "elegir" && props.guardando === true;
+  const alDejar = (props.modo === "elegir" && props.alDejar) || alCerrar;
 
   return (
     <Modal
@@ -176,7 +183,7 @@ export function ChoqueDeGuardado(props: PropsChoqueDeGuardado) {
             <Boton onClick={props.alJuntar} cargando={guardando} textoCargando="Guardando…">
               Guardar los dos
             </Boton>
-            <Boton variante="tintado" onClick={alCerrar} disabled={guardando}>
+            <Boton variante="tintado" onClick={alDejar} disabled={guardando}>
               {props.textoDejar}
             </Boton>
             <Boton variante="plano" onClick={props.alPoner} disabled={guardando}>
@@ -185,7 +192,7 @@ export function ChoqueDeGuardado(props: PropsChoqueDeGuardado) {
           </>
         ) : (
           <>
-            <Boton onClick={alCerrar} disabled={guardando}>
+            <Boton onClick={alDejar} disabled={guardando}>
               {props.textoDejar}
             </Boton>
             <Boton

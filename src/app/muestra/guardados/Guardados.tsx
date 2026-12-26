@@ -33,6 +33,7 @@ export function Guardados() {
   const [caso, setCaso] = useState<Caso | null>(null);
   const [choque, setChoque] = useState<Choque | null>(null);
   const [quedo, setQuedo] = useState("");
+  const [enFicha, setEnFicha] = useState("");
   const abrir = (c: Caso, x: Choque) => {
     setCaso(c);
     setChoque(x);
@@ -55,7 +56,10 @@ export function Guardados() {
         <FilaLista
           titulo="El mismo dato"
           detalle="La cama"
-          onClick={() => abrir("cama", cambio("cama", "208"))}
+          onClick={() => {
+            setEnFicha("214");
+            abrir("cama", cambio("cama", "208"));
+          }}
         />
         <FilaLista
           titulo="«Sin alergias» cuando ya hay una"
@@ -83,6 +87,9 @@ export function Guardados() {
       <p className="px-4 text-subencabezado text-texto-secundario" data-prueba="quedo">
         {quedo ? `Quedó: ${quedo}` : "Nada guardado"}
       </p>
+      <p className="px-4 text-subencabezado text-texto-secundario" data-prueba="en-ficha">
+        {enFicha ? `En la ficha, sin guardar: ${enFicha}` : "Nada escrito en la ficha"}
+      </p>
       <VistoCongelado />
 
       {caso === "cama" ? (
@@ -94,7 +101,14 @@ export function Guardados() {
           alAbrir="Al abrir decía 201"
           textoDejar="Dejar 208"
           textoPoner="Poner 214"
-          alPoner={() => guardar("214")}
+          alPoner={() => {
+            setEnFicha("");
+            guardar("214");
+          }}
+          alDejar={() => {
+            setEnFicha("");
+            cerrar();
+          }}
         />
       ) : caso === "alergias" ? (
         <ChoqueDeGuardado
