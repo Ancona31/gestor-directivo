@@ -3,6 +3,8 @@
 -- Dos unidades: A (a1/b1): jefa e1 (cuenta f1), proveedor aa (equipo da). B (a2/b2), la vecina: jefe e2
 -- (cuenta f2), proveedor ee (equipo de). Todo inventado.
 begin;
+-- Las unidades de esta prueba viven en zonas lejanas, fuera de las de México (1480).
+drop trigger if exists zona_de_mexico on public.unidades;
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
