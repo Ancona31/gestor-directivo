@@ -1,6 +1,6 @@
 -- 1442 · Material: si se corrige la hora de salida, regresa el pendiente que el cierre canceló de más.
 --
--- El cierre cancela con «Ya se operó» los pendientes de material de antes de la salida de quirófano (1316). Con una
+-- El cierre cancela con «Ya se operó» los pendientes de material de antes de la salida de quirófano (1318). Con una
 -- salida mal capturada (más tarde que la real) se lleva también lo que se agregó para la siguiente cirugía. Al anular
 -- ese cierre y volver a cerrar con la hora correcta, ahora regresa.
 --
