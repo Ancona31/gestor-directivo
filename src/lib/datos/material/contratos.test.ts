@@ -248,7 +248,28 @@ describe("agregar una clave a un grupo", () => {
       },
     });
     expect((await agregar(rechazada.cliente)).resultado).toMatchObject({ ok: false, viejo: true });
-    // La base la da por puesta si solo se quitó con fecha, o si la movieron a otro grupo.
+    const dice = clienteDe({
+      grupo_contrato_material: grupo([]),
+      fn_agregar_grupos_contrato: {
+        error: {
+          code: "PT409",
+          message: "x",
+          hint: "conflicto_version",
+          details: JSON.stringify({
+            por: { nombre: "Berta Canul Ek", tu: false },
+            en: new Date(Date.now() - 120_000).toISOString(),
+          }),
+        },
+      },
+    });
+    expect((await agregar(dice.cliente)).resultado).toMatchObject({
+      ok: false,
+      viejo: true,
+      error: expect.stringMatching(
+        /^Alguien cambió esto al mismo tiempo \(.*Canul · hace 2 min\)\./,
+      ),
+    });
+    // La base la da por puesta si está en otro grupo o, en un intento nuevo, si ya estaba quitada con fecha.
     for (const claves of [[{ clave: PIEZA, quitada: true }], []]) {
       const c = clienteDe({ grupo_contrato_material: grupo(claves) });
       expect((await agregar(c.cliente)).resultado).toMatchObject({ ok: false, viejo: true });

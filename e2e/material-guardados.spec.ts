@@ -1030,11 +1030,9 @@ for (const { encendida, viewport, como } of CASOS) {
       await expect.poll(enBase, { timeout: 20_000 }).toBe(fuera);
 
       await agregar(canul);
-      await expect(
-        canul.getByText(
-          conFecha ? /^No quedó en este grupo: la quitaron/ : /Alguien cambió esto al mismo tiempo/,
-        ),
-      ).toBeVisible({ timeout: 20_000 });
+      await expect(canul.getByText(/^Alguien cambió esto al mismo tiempo \(.+ · .+\)/)).toBeVisible(
+        { timeout: 20_000 },
+      );
       await expect(quedo(canul)).toHaveCount(0);
       expect(enBase()).toBe(fuera);
       if (conFecha) {
