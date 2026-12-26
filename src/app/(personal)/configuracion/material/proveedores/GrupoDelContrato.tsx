@@ -467,6 +467,11 @@ export function GrupoDelContrato({
         }}
         descripcion={mover ? `${mover.k.nombreCorto} · ${mover.k.clave}` : undefined}
         guardando={ocupado}
+        // No hay nada escrito que conservar. El grupo no se relee: volver a moverla choca otra vez.
+        alCerrar={() => {
+          setChoque(null);
+          setMover(null);
+        }}
         alDejar={() => {
           setChoque(null);
           setMover(null);
@@ -515,10 +520,13 @@ function FilaPrecio({
   const [choque, setChoque] = useState<Choque | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [listo, setListo] = useState(false);
+  /** Se cerró la tarjeta con la X: el precio escrito sigue en el campo, pero no es el que hay. */
+  const [sinGuardar, setSinGuardar] = useState(false);
   const [ocupado, iniciar] = useTransition();
 
   function guardar(desde = visto) {
     if (texto === null) return;
+    setSinGuardar(false);
     const x = precioPorGuardar(texto, desde.precio);
     setError(x.que === "invalido" ? "Precio no válido" : null);
     if (x.que === "nada") setTexto(null);
@@ -566,6 +574,8 @@ function FilaPrecio({
           <span className="text-pie font-semibold text-rojo-texto" role="alert">
             {error}
           </span>
+        ) : sinGuardar && texto !== null ? (
+          <span className="text-pie font-semibold text-naranja-texto">Precio sin guardar</span>
         ) : null}
       </span>
       <label className="flex shrink-0 items-center gap-1.5">
@@ -615,6 +625,10 @@ function FilaPrecio({
         visto={{ ...visto }}
         descripcion={`${k.nombreCorto} · ${k.clave}`}
         guardando={ocupado}
+        alCerrar={() => {
+          setChoque(null);
+          setSinGuardar(true);
+        }}
         alDejar={() => {
           setChoque(null);
           if (choque) alGuardado(k.version, trasChoque(choque).precio);
