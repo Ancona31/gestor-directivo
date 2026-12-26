@@ -4,6 +4,7 @@ La más nueva arriba. Solo escribe el PM. Si una cambia, no se borra: se marca �
 
 | Fecha | Decisión | A qué afecta |
 |---|---|---|
+| 25-dic-2026 | «Franja arriba»: el botón para liberar la programación va en una franja al entrar a Quirófano, solo para moderadores (https://claude.ai/artifact/52y6N2hFPSDWMpsV8sEnv3) | Quirófano |
 | 25-dic-2026 | «Confirmar y repartir»: lista de 14 correcciones. En un operado no hay protocolo prequirúrgico y solo se piden dos imágenes, la lesión antes y el control después, con «No aplica»; la foto de control cierra su pendiente; «Cómo va la guardia» cuenta de 7 a 7; foto obligatoria opcional en cualquier pendiente; evidencia desde el censo; «Imprimir todas» avanza cada solicitud; a un operado no se le pide elegir material; «sin contrato» solo en la gestión de material (cambia lo aceptado el 22-dic). Completar con menos toques, antecedentes en un toque, liberar la programación y el enlace público del día pasan antes por maqueta | Piso, Quirófano y Material |
 | 25-dic-2026 | «Sí, solo el titular»: el código para vincular el Telegram de un jefe titular lo genera solo un jefe titular | Acceso y Telegram |
 | 25-dic-2026 | «Archivar las cinco»: se archivan las sesiones anteriores de Piso, Quirófano, Material, Acceso y Rendimiento | Todas |

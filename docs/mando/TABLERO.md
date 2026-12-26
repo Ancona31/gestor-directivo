@@ -46,7 +46,8 @@ Las que hoy existen se cambian por una nueva cuando entregan su relevo (pasos en
 | 2026-12-25-5 · El guion que mide los guardados se atora en el egreso | Rendimiento | 25-dic-2026 | Guion corregido (PR 235); egreso medido en 0.27 s, 0.47 s con la base lejos. Halló que un aviso tapa «Deshacer» al egresar: va en el primer PR de Piso | Pruebas automáticas |
 | 2026-12-26-1 · Correcciones de Piso: radiografías, evidencia e impresión; «Cómo va la guardia»; foto obligatoria (tres PR) | Piso | 25-dic-2026 | Mandado. Alergias, de la fase 1, tiene prioridad cuando Base una sus piezas | Piso |
 | 2026-12-26-2 · Maqueta: completar pendientes con menos toques y antecedentes en un toque | Piso | 25-dic-2026 | Mandado; va después del primer PR | Piso; luego la aprueba Ángel |
-| 2026-12-26-3 · Maqueta: liberar la programación y enlace público del día | Quirófano | 25-dic-2026 | Maqueta lista: https://claude.ai/artifact/52y6N2hFPSDWMpsV8sEnv3. Faltan: lugar del botón; iniciales o nombre; y tres detalles | Ángel |
+| 2026-12-26-3 · Maqueta: liberar la programación y enlace público del día | Quirófano | 25-dic-2026 | Maqueta lista: https://claude.ai/artifact/52y6N2hFPSDWMpsV8sEnv3. Franja aprobada. Del enlace falta decidir: iniciales o nombre | Ángel |
+| 2026-12-26-6 · Construir la franja para liberar la programación | Quirófano | 25-dic-2026 | Mandado; va después del 2026-12-26-5 | Quirófano |
 | 2026-12-26-4 · «Sin contrato» solo en gestión, y no pedir material a un operado (dos PR) | Material | 25-dic-2026 | Mandado | Material |
 | 2026-12-26-5 · Una prueba depende de la hora y detiene los PR 231 a 234 | Quirófano | 25-dic-2026 | Mandado; se une antes que los demás | Quirófano |
 | Archivar las cinco sesiones anteriores, con el sí de Ángel | PM | 25-dic-2026 | Terminado: las cinco archivadas. No borrar la rama `qx-maqueta-ingreso`: tiene la maqueta y la propuesta del ingreso tras la cirugía, que no están en `develop` | — |
