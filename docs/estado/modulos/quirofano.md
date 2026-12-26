@@ -1,11 +1,11 @@
-# Quirófano · actualizado 24-dic-2026
+# Quirófano · actualizado 26-dic-2026
 
 Comprobado leyendo el código de `develop` (a99701e) y con sus pruebas SQL (unas 60, en verde) en una base local con las 405 migraciones. No se abrió la app ni se corrieron sus pruebas unitarias ni e2e. Lo marcado **[doc]** solo lo dicen documentos o la sesión anterior.
 
 ## Qué funciona hoy
 - **Mi servicio** (`/quirofano`): Semana, Día y Mes de las salas propias, cola de pacientes, préstamos y urgencias. Lo ven jefe, médicos de base y residentes; programan jefe y suplente. Tiene versión de teléfono.
 - **Mesa de la colegiada** (`/quirofano/colegiada` para jefatura, `/colegiada/tablero` para quien entra por la colegiada): apartar, pedir lugar y llevar la junta.
-- **Programación oficial** (`…/oficial`): solo el moderador; libera desde las 14:00, imprime y guarda versiones.
+- **Programación oficial** (`…/oficial`): solo el moderador; libera desde las 14:00, imprime y guarda versiones. La franja «Liberar la de mañana», arriba de Mi servicio y de la Colegiada, lo hace en 2 toques (antes 3 en computadora y 4 en celular).
 - **Consulta externa:** pedir (`/quirofano/solicitar`), ver las propias (`/mis-solicitudes`) y concentrado para jefatura (`/solicitudes`).
 - **Urgencia** (`/quirofano/urgencia`) y **cierre** (`/quirofano/cierre/[cirugia]`, por QR o a mano): cierra, suspende o cancela, dice quién operó y a dónde va el paciente. Anular un cierre: solo jefe o suplente.
 - **Colegiada** (`/colegiada`): pendientes del médico, compromisos de apoyo, ciclo, personas, actas y configuración del moderador.

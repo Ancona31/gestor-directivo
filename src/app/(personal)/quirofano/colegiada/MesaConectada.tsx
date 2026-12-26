@@ -40,6 +40,7 @@ export function MesaConectada({
       dia={carga.dia}
       bandeja={carga.bandeja}
       avisos={carga.avisos}
+      oficial={carga.oficial}
       cirugias={carga.cirugias}
       mes={carga.mes}
       mesInicio={carga.mesInicio}
