@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Base de datos local para pruebas: recrea la base, aplica el sustituto de auth,
 # las migraciones en orden y, con "probar", corre supabase/tests/*.sql y *.sh.
-# BD_APARTE=1: las pruebas de supabase/tests/aparte.txt corren en una copia de la base (<base>_aparte),
-# a la vez que las demás. Son las mismas pruebas; necesita poder crear bases (no sirve en Supabase).
+# BD_APARTE=1: las pruebas de supabase/tests/aparte.txt corren cada una en su copia de la base
+# (<base>_aparte_N), a la vez que las demás. Son las mismas pruebas; necesita poder crear bases (no sirve en Supabase).
 # BD_LIMPIAR_CADA=10: «vacuum» cada 10 pruebas, para el CI, que corre con la limpieza automática (autovacuum)
 # apagada. Lo que cada prueba deshace deja espacio muerto: sin limpiar, las últimas tardan 2 a 4 veces más.
 set -euo pipefail
@@ -53,12 +53,12 @@ correr_pruebas() {
 # Pruebas .sql (transacción con rollback) y luego guiones .sh (p. ej. concurrencia con
 # varias conexiones), que reciben la base en BD_LOCAL y deben dejarla como la encontraron.
 probar() {
-  local fallas=0 archivo nombre todas=() juntas=() aparte=()
+  local fallas=0 archivo nombre i todas=() juntas=() aparte=()
   # Carpeta propia de esta corrida: varios escritores (o bd-reloj.sh) pueden probar a la vez.
   TEMPORAL="$(mktemp -d)" || return 1
   : >"$TEMPORAL/juntas.hechas"
-  PID_APARTE=""
-  trap '[[ -z "$PID_APARTE" ]] || kill "$PID_APARTE" 2>/dev/null || true; rm -rf "$TEMPORAL"' EXIT
+  PIDS_APARTE=()
+  trap '((${#PIDS_APARTE[@]} == 0)) || kill "${PIDS_APARTE[@]}" 2>/dev/null || true; rm -rf "$TEMPORAL"' EXIT
   shopt -s nullglob
   # Las pruebas crean cientos de servicios; sin esto cada uno nacería con sus 141 sistemas de
   # material de fábrica y la corrida tardaría el doble. La prueba que sí los necesita lo apaga
@@ -80,20 +80,23 @@ probar() {
     [[ " ${aparte[*]} " == *" $archivo "* ]] || juntas+=("$archivo")
   done
 
-  if ((${#aparte[@]})); then
-    sql -d postgres -c "drop database if exists ${BD}_aparte with (force)" \
-      -c "create database ${BD}_aparte template ${BD}" || return 1
-    correr_pruebas "${BD}_aparte" "$TEMPORAL/aparte" "${aparte[@]}" >"$TEMPORAL/aparte.salida" 2>&1 &
-    PID_APARTE=$!
-  fi
+  # Una copia por prueba, hechas antes de empezar: copiar exige que nadie use la base.
+  for i in "${!aparte[@]}"; do
+    sql -d postgres -c "drop database if exists ${BD}_aparte_$i with (force)" \
+      -c "create database ${BD}_aparte_$i template ${BD}" || return 1
+  done
+  for i in "${!aparte[@]}"; do
+    correr_pruebas "${BD}_aparte_$i" "$TEMPORAL/aparte_$i" "${aparte[i]}" >"$TEMPORAL/aparte_$i.salida" 2>&1 &
+    PIDS_APARTE+=($!)
+  done
   correr_pruebas "$BD" "$TEMPORAL/juntas" "${juntas[@]}" || fallas=1
-  if [[ -n "$PID_APARTE" ]]; then
-    wait "$PID_APARTE" || fallas=1
-    PID_APARTE=""
-    echo "── En su propia base, a la vez que las demás:"
-    cat "$TEMPORAL/aparte.salida"
-    sql -d postgres -c "drop database if exists ${BD}_aparte with (force)" || fallas=1
-  fi
+  if ((${#aparte[@]})); then echo "── Cada una en su propia base, a la vez que las demás:"; fi
+  for i in "${!aparte[@]}"; do
+    wait "${PIDS_APARTE[i]}" || fallas=1
+    cat "$TEMPORAL/aparte_$i.salida"
+    sql -d postgres -c "drop database if exists ${BD}_aparte_$i with (force)" || fallas=1
+  done
+  PIDS_APARTE=()
   # Cada archivo de supabase/tests debe haber corrido, y una sola vez.
   if ! diff <(printf '%s\n' "${todas[@]##*/}" | sort) <(sort "$TEMPORAL"/*.hechas); then
     echo "✗ No corrieron todas las pruebas, una vez cada una (arriba, las que faltan o sobran)."
