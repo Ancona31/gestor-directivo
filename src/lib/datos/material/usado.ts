@@ -1,9 +1,11 @@
 import { codigoDeSqlstate, type ErrorDeBase } from "@/lib/datos/errores";
+import type { Visto } from "@/lib/dominio/guardado";
 import {
   materialUsadoDe,
   type CargaUsado,
   type MaterialUsadoVista,
   type PiezaParaUsar,
+  type UsadoVisto,
 } from "@/lib/material/usado";
 import type { Json } from "@/tipos/bd";
 import {
@@ -12,6 +14,7 @@ import {
   esId,
   esVersion,
   fallo,
+  falloConChoque,
   lectura,
   mal,
   type ClienteSupabase,
@@ -54,13 +57,17 @@ export async function leerMaterialUsado(
   return lectura({ ok: true, valor: materialUsadoDe(data) });
 }
 
-/** Guarda lo usado, completo o no. `version`: la leída (null la primera vez). */
+/**
+ * Guarda lo usado, completo o no. `version`: la leída (null la primera vez). `visto`: lo anotado al abrir;
+ * con él se guarda pieza por pieza y solo choca la misma pieza (1387).
+ */
 export async function guardarMaterialUsado(
   cliente: ClienteSupabase,
   cirugiaId: unknown,
   carga: CargaUsado,
   version: number | null,
   clave: string,
+  visto?: Visto<UsadoVisto> | null,
 ): Promise<Salida<MaterialUsadoVista>> {
   if (!esId(cirugiaId) || !esId(clave) || !carga || (version !== null && !esVersion(version)))
     return mal(DATOS);
@@ -69,8 +76,14 @@ export async function guardarMaterialUsado(
     p_datos: carga as unknown as Json,
     p_version: version ?? undefined,
     p_clave: clave,
+    p_visto: (visto ?? undefined) as Json | undefined,
   });
-  if (error) return fallo(error, mensaje(error, "No se pudo guardar. Vuelve a intentarlo."));
+  if (error)
+    return falloConChoque(
+      error,
+      "Alguien más ya anotó lo mismo.",
+      mensaje(error, "No se pudo guardar. Vuelve a intentarlo."),
+    );
   return escrito({ ok: true, valor: materialUsadoDe(data) });
 }
 
