@@ -1,7 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useState } from "react";
+import { useConsultaMedia } from "@/componentes/calendario/useConsultaMedia";
 import { clases, Icono } from "@/componentes/ui";
+import { useCarril } from "@/componentes/ui/useCarril";
+import { indiceTrasCambio } from "@/lib/dominio/pase/en-vivo";
 import { lugarDelPaciente } from "@/lib/dominio/pendientes-de-hoy";
 import type { GrupoDeVista } from "@/lib/dominio/pendientes-vista";
 import { CabeceraGrupo, CuerpoGrupo, EnlaceFicha } from "./GrupoPendientes";
@@ -9,12 +12,6 @@ import { CabeceraGrupo, CuerpoGrupo, EnlaceFicha } from "./GrupoPendientes";
 /** Lo que se deja abajo de la tarjeta: el indicador, los puntos y la barra de pestañas. */
 const RESERVA_ABAJO = 176;
 const ALTO_MINIMO = 360;
-const ESPACIO = 10;
-/** Respaldo de `scrollend`: sin un solo movimiento en este tiempo, el carril ya se detuvo. */
-const SIN_MOVERSE = 160;
-const SIN_ARRANCAR = 500;
-
-const quieto = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /**
  * Celular, por cama: una tarjeta por cama que se desliza de izquierda a derecha (scroll-snap, la
@@ -22,14 +19,32 @@ const quieto = () => window.matchMedia("(prefers-reduced-motion: reduce)").match
  * «Cama 302 · 2 de 7» con flechas y los puntos (verde: cama completa).
  */
 export function Carrusel({ grupos }: { grupos: GrupoDeVista[] }) {
-  const ref = useRef<HTMLDivElement>(null);
   const [indice, setIndice] = useState(0);
   const [alto, setAlto] = useState<number | null>(null);
   const i = Math.max(0, Math.min(indice, grupos.length - 1));
 
+  // Datos frescos con otras camas: se sigue en la MISMA cama, no en el mismo lugar de la lista.
+  const camas = grupos.map((g) => g.clave);
+  const lista = camas.join(" ");
+  const [vistas, setVistas] = useState({ camas, lista });
+  if (vistas.lista !== lista) {
+    setVistas({ camas, lista });
+    setIndice(
+      Math.max(0, Math.min(indiceTrasCambio(vistas.camas, camas, indice), camas.length - 1)),
+    );
+  }
+  const { carril, irA: llevarA } = useCarril({
+    activo: true,
+    lista,
+    indice: i,
+    alinear: "inicio",
+    reducido: useConsultaMedia("(prefers-reduced-motion: reduce)") === true,
+    setIndice,
+  });
+
   useLayoutEffect(() => {
     const medir = () => {
-      const c = ref.current;
+      const c = carril.current;
       if (!c) return;
       const arriba = c.getBoundingClientRect().top + window.scrollY;
       setAlto(Math.max(ALTO_MINIMO, Math.round(window.innerHeight - arriba - RESERVA_ABAJO)));
@@ -37,88 +52,15 @@ export function Carrusel({ grupos }: { grupos: GrupoDeVista[] }) {
     medir();
     window.addEventListener("resize", medir);
     return () => window.removeEventListener("resize", medir);
-  }, []);
+  }, [carril]);
 
-  const paso = useCallback(() => {
-    const t = ref.current?.querySelector<HTMLElement>("[data-tarjeta-cama]");
-    return t ? t.getBoundingClientRect().width + ESPACIO : 1;
-  }, []);
-
-  /**
-   * A dónde va el carril por un toque en la flecha o en un punto. Mientras va de camino no se mide:
-   * a la mitad marcaría la cama que va pasando y el siguiente toque saldría de ahí.
-   */
-  const destino = useRef<number | null>(null);
-  const espera = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-
-  /** Se suelta el destino y manda otra vez lo que está a la vista. */
-  const soltar = useCallback(() => {
-    clearTimeout(espera.current);
-    destino.current = null;
-    const c = ref.current;
-    if (c) setIndice(Math.round(c.scrollLeft / paso()));
-  }, [paso]);
-
-  const soltarEn = useCallback(
-    (ms: number) => {
-      clearTimeout(espera.current);
-      espera.current = setTimeout(soltar, ms);
-    },
-    [soltar],
-  );
-
-  useEffect(() => {
-    const c = ref.current;
-    if (!c) return;
-    const alDeslizar = () => {
-      if (destino.current === null) soltar();
-      else soltarEn(SIN_MOVERSE);
-    };
-    // El final de un viaje que otro toque interrumpió también avisa: ese no suelta el destino nuevo.
-    const alDetenerse = () => {
-      const n = destino.current;
-      const tope = c.scrollWidth - c.clientWidth;
-      if (n !== null && Math.abs(c.scrollLeft - Math.min(n * paso(), tope)) > 2) {
-        soltarEn(SIN_MOVERSE);
-      } else soltar();
-    };
-    const pasivo = { passive: true } as const;
-    c.addEventListener("scroll", alDeslizar, pasivo);
-    c.addEventListener("scrollend", alDetenerse, pasivo);
-    c.addEventListener("pointerdown", soltar, pasivo);
-    c.addEventListener("wheel", soltar, pasivo);
-    window.addEventListener("resize", soltar);
-    return () => {
-      clearTimeout(espera.current);
-      c.removeEventListener("scroll", alDeslizar);
-      c.removeEventListener("scrollend", alDetenerse);
-      c.removeEventListener("pointerdown", soltar);
-      c.removeEventListener("wheel", soltar);
-      window.removeEventListener("resize", soltar);
-    };
-  }, [paso, soltar, soltarEn]);
-
-  // Si entra, sale o cambia de lugar una cama, el destino ya no es el mismo paciente.
-  const orden = grupos.map((g) => g.clave).join("|");
-  useLayoutEffect(() => {
-    soltar();
-  }, [orden, soltar]);
-
-  const irA = (n: number) => {
-    const c = ref.current;
-    if (!c) return;
-    const a = Math.max(0, Math.min(n, grupos.length - 1));
-    destino.current = a;
-    c.scrollTo({ left: a * paso(), behavior: quieto() ? "auto" : "smooth" });
-    setIndice(a);
-    soltarEn(SIN_ARRANCAR);
-  };
+  const irA = (n: number) => llevarA(Math.max(0, Math.min(n, grupos.length - 1)));
 
   const actual = grupos[i];
   return (
     <div className="flex flex-col" data-carrusel="">
       <div
-        ref={ref}
+        ref={carril}
         role="region"
         aria-roledescription="carrusel"
         aria-label="Camas"

@@ -31,12 +31,14 @@ begin
   assert pg_temp.esta('eva') = 'Eva Paz|colegiada_medico|-';
   assert pg_temp.falla($q$select pg_temp.datos('eva', 'Eva Pérez', null, null, '{"grupo": "colegiada_medico"}')$q$)
          ->> 'pista' = 'falta_visto', 'también apagada';
-  -- La moderadora sin jefatura, como la manda la app: con lo visto y su clave. Repetir no guarda otra vez.
+  -- La moderadora sin jefatura, como la manda la app: con lo visto y su clave. Repetir choca si ya no está lo suyo (1385).
   perform pg_temp.soy('mara');
   perform pg_temp.datos('eva', 'Eva Mora', null, 'Urología', '{"nombre": "Eva Peres", "servicio_origen": "Otro"}', md5('apagada')::uuid);
   assert pg_temp.esta('eva') = 'Eva Mora|colegiada_medico|Urología', 'moderadora, apagada';
   perform pg_temp.datos('eva', 'Eva Paz', null, '');
-  perform pg_temp.datos('eva', 'Eva Mora', null, 'Urología', '{"nombre": "Eva Peres", "servicio_origen": "Otro"}', md5('apagada')::uuid);
+  f := pg_temp.falla($q$select pg_temp.datos('eva', 'Eva Mora', null, 'Urología', '{"nombre": "Eva Peres", "servicio_origen": "Otro"}',
+    md5('apagada')::uuid)$q$);
+  assert jsonb_path_query_array(f, '$.detalle.datos[*].dato') = '["nombre", "servicio_origen"]', f::text;
   assert pg_temp.esta('eva') = 'Eva Paz|colegiada_medico|-', 'moderadora, apagada y repetida';
 
   perform pg_temp.proteger(true);
@@ -72,8 +74,10 @@ begin
 
   -- La clave: repetir no guarda otra vez, también para la moderadora; con otros datos o de otra persona no sirve.
   perform pg_temp.datos('raul', 'Raúl Uno', null, null, '{"nombre": "Raúl Ficticio"}', c);
-  perform pg_temp.datos('raul', 'Raúl Dos', null, null, '{"nombre": "Raúl Uno"}');
   perform pg_temp.datos('raul', 'Raúl Uno', null, null, '{"nombre": "Raúl Ficticio"}', c);
+  perform pg_temp.datos('raul', 'Raúl Dos', null, null, '{"nombre": "Raúl Uno"}');
+  assert pg_temp.falla(format('select pg_temp.datos(%L, %L, null, null, %L, %L)', 'raul', 'Raúl Uno', '{"nombre": "Raúl Ficticio"}', c))
+         ->> 'pista' = 'dato_cambio';
   assert pg_temp.esta('raul') like 'Raúl Dos|%', 'sin guardar otra vez';
   assert pg_temp.falla(format('select pg_temp.datos(%L, %L, null, null, null, %L)', 'raul', 'Raúl Tres', c)) ->> 'pista' = 'clave_usada';
   perform pg_temp.soy('ana');
