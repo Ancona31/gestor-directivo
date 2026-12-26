@@ -237,11 +237,31 @@ Aprobada por Ángel sobre la maqueta «Programación oficial» (22-dic). Pantall
   toques: la franja y, en su hoja, «Liberar e imprimir», viendo antes cuántas cirugías van y qué les
   falta. Estados: aún no es hora («se libera a las 14:00», imprime el borrador) · falta liberar ·
   atrasada, en rojo (ya empezó el día sin liberar) · con cambios («Sacar versión 2») · ya liberada
-  («Ver»; será «Compartir» con el enlace público del día). Sin cirugías por delante, no sale. Si desde
+  («Compartir», el enlace público del día). Sin cirugías por delante, no sale. Si desde
   las 14:00 faltan la de hoy y la de mañana, pide la de mañana y la de hoy se libera desde la misma
   hoja. No tiene «×». Mientras se arrastra una cirugía no cambia y, en el
   celular, mientras se coloca o se mueve una por toques, se quita para dejar ver el calendario. Qué falta liberar es la misma cuenta
   del tablero del jefe (`porLiberarOficial`); las palabras, en `mesa/franja.ts`.
+- **Enlace público del día** (1317; maqueta aprobada por Ángel el 25-dic, «Con nombre completo»). La
+  programación oficial liberada, en `/dia/<token>`, sin cuenta, solo lectura y hecha para el celular. No
+  es el enlace semanal de la colegiada, que no cambia.
+  - **Qué enseña y nada más:** día, hospital, versión y hora en que se liberó; de cada cirugía, hora, sala,
+    turno, nombre completo, cama o externo, procedimiento, servicio, cirujano y anestesiólogo. NSS,
+    agregado, edad, sexo, diagnóstico y códigos no salen de la base (`app.oficial_fila_publica` copia
+    campo por campo) y la página tampoco los pasaría (`mesa/enlace-dia.ts`).
+  - **Uno por liberación.** Los días que se liberan juntos llevan un solo enlace. Antes de liberar no
+    existe; nace la primera vez que un moderador abre «Compartir». Caduca al terminar el último día, en la
+    hora de la unidad; cada día se quita al terminar.
+  - **La última versión liberada**, siempre en el mismo enlace. Si hay cambios sin liberar lo avisa sin
+    decir cuáles; con la versión nueva, los marca («CAMBIÓ», «NUEVA», «YA NO VA»). Si lo que cambió no se
+    enseña ahí (el diagnóstico, por ejemplo), no lo marca ni lo menciona. Se relee sola cada 2 minutos.
+  - **El moderador** lo comparte, lo cambia por otro o lo apaga desde la franja, desde la programación
+    oficial (cualquier día liberado que no ha terminado) o al cerrar la hoja de impresión de lo recién
+    liberado. Encenderlo otra vez da uno nuevo: el anterior no vuelve. Si otra persona ya lo cambió,
+    «Cambiar» y «Apagar» no tocan el nuevo y lo dicen. La app no lo manda a nadie ni lo promete.
+  - **Protección:** la base guarda solo la huella del token (tabla `privado.oficial_enlaces`), freno por
+    origen y registro de cada lectura; sin caché, sin Referer, fuera de buscadores y la vista previa de los
+    mensajes sin hospital, día ni pacientes. Apagado, caducado e inexistente se ven igual.
 - **Cuándo se libera.** De lunes a jueves, a las 14:00, el día siguiente; el viernes a las 14:00, el
   sábado, el domingo y el lunes en un paquete (jornada acumulada). Con festivos (los de la unidad), el
   último día hábil libera todo hasta el siguiente día hábil, incluido. La hora es la de la unidad.

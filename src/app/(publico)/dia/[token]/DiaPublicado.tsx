@@ -17,9 +17,9 @@ import { diaLargo, rangoDias } from "@/lib/dominio/quirofano/mesa/oficial";
 type Publicada = Extract<ProgramacionDelDia, { estado: "publicada" }>;
 
 const MARCA = {
-  cambio: { texto: "Cambió", tono: "naranja" },
-  nueva: { texto: "Nueva", tono: "verde" },
-  quitada: { texto: "Ya no va", tono: "rojo" },
+  cambio: { texto: "CAMBIÓ", tono: "naranja" },
+  nueva: { texto: "NUEVA", tono: "verde" },
+  quitada: { texto: "YA NO VA", tono: "rojo" },
 } as const;
 
 /** La programación como sale en la maqueta: por sala y turno; en el celular, una cirugía por renglón. */

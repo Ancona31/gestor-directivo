@@ -357,8 +357,9 @@ test.describe("viernes con lunes festivo (390)", () => {
       expect(t).toContain(x);
     await page.keyboard.press("Escape");
     // Un solo enlace para los cuatro días; quien lo abre los ve juntos, cada uno con su versión.
-    await expect(page.getByRole("dialog")).toContainText("Compartir sábado a martes");
-    await expect(page.getByRole("dialog")).toContainText("Cada día deja de verse cuando termina");
+    const hoja = page.getByRole("dialog", { name: "Compartir sábado a martes" });
+    await expect(hoja).toBeVisible();
+    await expect(hoja).toContainText("Cada día deja de verse cuando termina");
     const publica = await page.context().newPage();
     await publica.goto(
       new URL((await page.locator("[data-ver-publica]").getAttribute("href"))!).pathname,
