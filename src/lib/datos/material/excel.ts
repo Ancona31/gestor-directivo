@@ -1,10 +1,12 @@
 import { codigoDeSqlstate, type ErrorDeBase } from "@/lib/datos/errores";
+import type { Visto } from "@/lib/dominio/guardado";
 import { cambioProveedorDe, type CambioProveedor } from "@/lib/material/cambios";
 import {
   decisionesValidas,
   elementoDe,
   resumenCargaDe,
   type ElementoCotejo,
+  type PreciosVistos,
   type ResumenCarga,
 } from "@/lib/material/cotejo";
 import { acomodoGuardadoDe, renglonesValidos, type AcomodoGuardado } from "@/lib/material/excel";
@@ -16,6 +18,7 @@ import {
   esId,
   esVersion,
   fallo,
+  falloConChoque,
   lectura,
   mal,
   type ClienteSupabase,
@@ -52,17 +55,29 @@ export async function cotejarExcel(
   contratoId: unknown,
   renglones: unknown,
   decisiones: unknown,
-): Promise<Salida<ElementoCotejo[]>> {
+): Promise<Salida<{ elementos: ElementoCotejo[]; precios: PreciosVistos }>> {
   const lista = renglonesValidos(renglones);
   const dec = decisionesValidas(decisiones);
   if (!esId(contratoId) || !lista || !dec) return mal(DATOS);
-  const { data, error } = await cliente.schema("app").rpc("cotejo_excel_material", {
-    p_contrato: contratoId,
-    p_renglones: lista as never,
-    p_decisiones: dec as never,
-  });
+  const app = cliente.schema("app");
+  // Los precios de hoy: al aplicar, el Excel no pisa el que alguien ponga después de esto (1387).
+  const [precios, cotejo] = await Promise.all([
+    app.rpc("precios_contrato_material", { p_contrato: contratoId }),
+    app.rpc("cotejo_excel_material", {
+      p_contrato: contratoId,
+      p_renglones: lista as never,
+      p_decisiones: dec as never,
+    }),
+  ]);
+  const error = cotejo.error ?? precios.error;
   if (error) return fallo(error, mensaje(error));
-  return lectura({ ok: true, valor: (data ?? []).map((f) => elementoDe(f)) });
+  return lectura({
+    ok: true,
+    valor: {
+      elementos: (cotejo.data ?? []).map((f) => elementoDe(f)),
+      precios: (precios.data ?? {}) as PreciosVistos,
+    },
+  });
 }
 
 export interface ArchivoAplicado {
@@ -131,7 +146,7 @@ export async function ensayarExcel(
 
 /**
  * Aplica el Excel, todo o nada, solo si no queda nada por decidir. `idempotencia`: la misma por
- * intento (un doble toque o un reintento devuelve la misma carga).
+ * intento (un doble toque o un reintento devuelve la misma carga). `visto`: los precios al cotejar.
  */
 export async function aplicarExcel(
   cliente: ClienteSupabase,
@@ -141,6 +156,7 @@ export async function aplicarExcel(
   archivo: unknown,
   renglones: unknown,
   decisiones: unknown,
+  visto?: Visto<PreciosVistos> | null,
 ): Promise<Salida<{ carga: ResumenCarga; repetido: boolean; cambios?: CambioProveedor[] }>> {
   const d = datosDeCarga(contratoId, version, archivo, renglones, decisiones);
   if (!d || !esId(idempotencia)) return mal(DATOS);
@@ -152,8 +168,10 @@ export async function aplicarExcel(
     p_archivo: d.archivo as never,
     p_renglones: d.renglones as never,
     p_decisiones: d.decisiones as never,
+    p_visto: visto ?? undefined,
   });
-  if (error) return fallo(error, mensaje(error));
+  if (error)
+    return falloConChoque(error, "Alguien cambió un precio después del cotejo.", mensaje(error));
   const hecho = data?.[0];
   if (!hecho) return mal("No se pudo. Vuelve a intentarlo.");
   const [carga, cambios] = await Promise.all([
