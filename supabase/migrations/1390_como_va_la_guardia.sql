@@ -11,7 +11,8 @@
 --
 -- Ahora app.cirugias_de_la_guardia(dia) pone cada cirugía en UNA guardia y la usan las dos lecturas:
 --   · realizada: la guardia en que entró a quirófano (regla 1 del 30-nov); sin entrada, la de la urgencia, la salida o el cierre;
---   · por operar: la urgencia, por su entrada; la programada, por la hora de su lugar en quirófano y, si no tiene, por su fecha;
+--   · por operar: por la hora de su lugar vivo en quirófano; sin lugar, la urgencia por su entrada y la programada por su
+--     fecha. La urgencia que se suspendió ya no cuenta por su entrada (revisión de Quirófano, 26-dic);
 --   · total = realizadas + por operar;
 --   · suspendidas, aparte: por cuándo se registró la suspensión. La que se volvió a operar o programar en esa misma
 --     guardia ya está en el total y no se repite.
@@ -39,25 +40,39 @@ begin
   v_desde := app.inicio_de_guardia(v_servicio, p_dia);
   v_hasta := app.inicio_de_guardia(v_servicio, p_dia + 1);
   return (
-    with del_total as (
-      select c.id, case when c.estado = 'realizada' then 'realizada' else 'programada' end as situacion
+    with urgencia as (
+      -- La urgencia que ya se suspendió no cuenta por su entrada: la mueve su lugar nuevo y, sin él, espera fecha.
+      select u.cirugia_id, u.entrada_en
+        from public.cirugia_urgencias u
+       where u.servicio_id = v_servicio and u.anulada_en is null
+         and not exists (select from public.cirugia_suspensiones s
+                          where s.servicio_id = v_servicio and s.cirugia_id = u.cirugia_id
+                            and s.tipo = 'suspendida' and s.anulada_en is null)
+    ), del_total as (
+      -- Tres búsquedas y no una sola con «case»: así lo realizado de otros días se descarta por su hora, sin
+      -- juntarlo antes con urgencias, lugares y preparación.
+      select c.id, 'realizada' as situacion
         from public.cirugias c
-        left join public.cirugia_urgencias u
-          on u.cirugia_id = c.id and u.servicio_id = v_servicio and u.anulada_en is null
+       where c.servicio_id = v_servicio and c.estado = 'realizada'
+         and c.entrada_quirofano >= v_desde and c.entrada_quirofano < v_hasta
+      union all
+      select c.id, 'realizada'
+        from public.cirugias c
+        left join urgencia u on u.cirugia_id = c.id
+       where c.servicio_id = v_servicio and c.estado = 'realizada' and c.entrada_quirofano is null
+         and coalesce(u.entrada_en, c.salida_quirofano, c.cerrada_en) >= v_desde
+         and coalesce(u.entrada_en, c.salida_quirofano, c.cerrada_en) < v_hasta
+      union all
+      select c.id, 'programada'
+        from public.cirugias c
+        left join urgencia u on u.cirugia_id = c.id
         left join public.programaciones_quirofano p
           on p.cirugia_id = c.id and p.servicio_id = v_servicio and p.liberada_en is null
         left join public.cirugia_preparacion cp on cp.cirugia_id = c.id and cp.servicio_id = v_servicio
-       where c.servicio_id = v_servicio
-         and case
-               when c.estado = 'realizada' then
-                 coalesce(c.entrada_quirofano, u.entrada_en, c.salida_quirofano, c.cerrada_en) >= v_desde
-                 and coalesce(c.entrada_quirofano, u.entrada_en, c.salida_quirofano, c.cerrada_en) < v_hasta
-               when app.cirugia_abierta(c) then
-                 case when coalesce(u.entrada_en, p.inicio) is not null
-                      then coalesce(u.entrada_en, p.inicio) >= v_desde and coalesce(u.entrada_en, p.inicio) < v_hasta
-                      else cp.fecha_cirugia = p_dia end
-               else false
-             end
+       where c.servicio_id = v_servicio and c.estado in ('programada', 'en_cola') and app.cirugia_abierta(c)
+         and case when coalesce(p.inicio, u.entrada_en) is not null
+                  then coalesce(p.inicio, u.entrada_en) >= v_desde and coalesce(p.inicio, u.entrada_en) < v_hasta
+                  else cp.fecha_cirugia = p_dia end
     ), cx as (
       select t.id, t.situacion from del_total t
       union all

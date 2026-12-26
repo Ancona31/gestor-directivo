@@ -1,6 +1,7 @@
 -- Pruebas de 1390 (Ángel, 25-dic): «Cómo va la guardia» cuenta un solo conjunto de cirugías por guardia,
 -- de 07:00 a 07:00 de la zona de cada unidad: total = realizadas + por operar; las suspendidas, aparte.
--- Dos unidades: A (Mérida) y B (Tijuana, la vecina), con los mismos casos en distinta cantidad.
+-- Dos unidades: A (Mérida) y B (Tijuana, la vecina), con los mismos casos en distinta cantidad. Y C, otro servicio del
+-- mismo hospital que A.
 --  1. El caso de Ángel: hecha en la guardia sin estar programada para ese día: 1 de 1 y 0 por operar (era «1 de 0»).
 --  2. Programada para hoy y hecha de madrugada, antes de las 07:00: solo en la guardia en que entró.
 --  3. Urgencia que se solicita a las 06:30 y entra a las 07:30: una sola guardia, la de su entrada.
@@ -10,7 +11,10 @@
 --  7. La cancelada no cuenta. Las 07:00 en punto son de la guardia que empieza.
 --  8. «Sin cama» y su lista dicen lo mismo: el que está fuera de la unidad no espera cama.
 --  8 bis. Un pendiente anulado no cuenta como «pendiente nuevo» del pase.
---  9. La vecina no ve ni cuenta nada; sin sesión, ceros.
+--  7 bis. Una urgencia suspendida deja de contar por su entrada (revisión de Quirófano, 26-dic): reprogramada, por
+--     operar en la guardia de su lugar nuevo; sin lugar, en ninguna. Reprogramada a otro día, la guardia en que se
+--     suspendió conserva su suspendida.
+--  9. La vecina no ve ni cuenta nada, ni el otro servicio del hospital; sin sesión, ceros.
 -- Vale a cualquier hora: todo se calcula de las 07:00 de cada unidad.
 begin;
 set constraints all immediate;
@@ -35,13 +39,15 @@ insert into public.unidades (id, nombre, zona_horaria) values
   (pg_temp.u('a2'), 'Hospital de prueba B 1390', 'America/Tijuana');
 insert into public.servicios (id, unidad_id, nombre, clave) values
   (pg_temp.u('b1'), pg_temp.u('a1'), 'Ortopedia A', 'ortopedia'),
-  (pg_temp.u('b2'), pg_temp.u('a2'), 'Ortopedia B', 'ortopedia');
+  (pg_temp.u('b2'), pg_temp.u('a2'), 'Ortopedia B', 'ortopedia'),
+  (pg_temp.u('b3'), pg_temp.u('a1'), 'Cirugía C', 'cirugia');
 insert into public.configuracion_servicio (servicio_id, unidad_id, camas_censables, banderas)
-  select id, unidad_id, 20, '{}' from public.servicios where id in (pg_temp.u('b1'), pg_temp.u('b2'));
-insert into auth.users (id, is_anonymous) select pg_temp.u(x), false from unnest(array['f1', 'f2']) x;
+  select id, unidad_id, 20, '{}' from public.servicios where id in (pg_temp.u('b1'), pg_temp.u('b2'), pg_temp.u('b3'));
+insert into auth.users (id, is_anonymous) select pg_temp.u(x), false from unnest(array['f1', 'f2', 'f3']) x;
 insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, auth_user_id) values
   (pg_temp.u('e1'), pg_temp.u('a1'), pg_temp.u('b1'), 'jefe', 'Jefe Ficticio A', pg_temp.u('f1')),
-  (pg_temp.u('e2'), pg_temp.u('a2'), pg_temp.u('b2'), 'jefe', 'Jefe Ficticio B', pg_temp.u('f2'));
+  (pg_temp.u('e2'), pg_temp.u('a2'), pg_temp.u('b2'), 'jefe', 'Jefe Ficticio B', pg_temp.u('f2')),
+  (pg_temp.u('e3'), pg_temp.u('a1'), pg_temp.u('b3'), 'jefe', 'Jefe Ficticio C', pg_temp.u('f3'));
 insert into privado.colegiada_anfitrion (unidad_id, servicio_id) values
   (pg_temp.u('a1'), pg_temp.u('b1')), (pg_temp.u('a2'), pg_temp.u('b2'));
 grant execute on all functions in schema pg_temp to public;
@@ -162,7 +168,40 @@ begin
     perform pg_temp.cx(s, 9, 'Cancelada', 'cancelada');
     perform pg_temp.cx(s, 10, 'Siete en punto', 'realizada', interval '0');
     perform pg_temp.cx(s, 11, 'Un segundo antes', 'realizada', interval '-1 second');
+    -- 7 bis. Urgencias que entraron ayer a las 20:00. Suspendida ayer y reprogramada para hoy a las 21:30.
+    c := pg_temp.cx(s, 14, 'Urgencia reprogramada', 'programada', null, 'urgencia');
+    perform pg_temp.urgencia(s, c, interval '-11 hours');
+    perform pg_temp.suspender(s, c, interval '-9 hours', true);
+    perform pg_temp.lugar(s, c, interval '14 hours 30 minutes');
+    -- Suspendida hoy y reprogramada para hoy.
+    c := pg_temp.cx(s, 15, 'Urgencia suspendida hoy', 'programada', null, 'urgencia');
+    perform pg_temp.urgencia(s, c, interval '-11 hours');
+    perform pg_temp.suspender(s, c, interval '1 minute', true);
+    perform pg_temp.lugar(s, c, interval '16 hours');
+    -- Suspendida ayer y pasada a mañana, de urgencia y programada.
+    c := pg_temp.cx(s, 16, 'Urgencia a otro día', 'programada', null, 'urgencia');
+    perform pg_temp.urgencia(s, c, interval '-11 hours');
+    perform pg_temp.suspender(s, c, interval '-9 hours', true);
+    perform pg_temp.lugar(s, c, interval '30 hours');
+    c := pg_temp.cx(s, 17, 'Programada a otro día', 'programada');
+    perform pg_temp.suspender(s, c, interval '-9 hours', true);
+    perform pg_temp.lugar(s, c, interval '32 hours');
+    -- Suspendida ayer, reprogramada y sin lugar otra vez: espera fecha.
+    c := pg_temp.cx(s, 18, 'Urgencia sin lugar', 'en_cola', null, 'urgencia');
+    perform pg_temp.urgencia(s, c, interval '-11 hours');
+    perform pg_temp.suspender(s, c, interval '-9 hours', true);
+    -- Reprogramada para hoy y hecha hoy, cerrada sin su hora de entrada.
+    c := pg_temp.cx(s, 19, 'Urgencia hecha sin entrada', 'realizada', null, 'urgencia');
+    update public.cirugias set salida_quirofano = pg_temp.t(s, interval '3 hours') where id = c;
+    perform pg_temp.urgencia(s, c, interval '-11 hours');
+    perform pg_temp.suspender(s, c, interval '-9 hours', true);
   end loop;
+  -- C, el otro servicio del hospital de A.
+  perform pg_temp.cx('b3', 20, 'Solo de C', 'realizada', interval '-5 hours');
+  c := pg_temp.cx('b3', 21, 'Solo de C urgencia', 'programada', null, 'urgencia');
+  perform pg_temp.urgencia('b3', c, interval '-6 hours');
+  c := pg_temp.cx('b3', 22, 'Solo de C suspendida', 'suspendida');
+  perform pg_temp.suspender('b3', c, interval '-9 hours');
   -- B, además, dos suyas: su cuenta es otra.
   perform pg_temp.cx('b2', 12, 'Solo de B', 'realizada', interval '-5 hours');
   perform pg_temp.cx('b2', 13, 'Solo de B hoy', 'realizada', interval '1 minute');
@@ -182,6 +221,13 @@ begin
   assert pg_temp.esta(ayer, 'Reprogramada') = 'suspendida' and pg_temp.esta(hoy, 'Reprogramada') = 'programada', ayer::text;
   assert pg_temp.esta(ayer, 'Suspendida y operada') = 'realizada', 'una sola vez: ' || ayer::text;
   assert pg_temp.esta(ayer, 'Cancelada') is null and pg_temp.esta(hoy, 'Cancelada') is null;
+  assert pg_temp.esta(hoy, 'Urgencia reprogramada') = 'programada' and pg_temp.esta(ayer, 'Urgencia reprogramada') = 'suspendida',
+    'la reprogramada, en la guardia de su lugar: ' || ayer::text;
+  assert pg_temp.esta(hoy, 'Urgencia suspendida hoy') = 'programada' and pg_temp.esta(ayer, 'Urgencia suspendida hoy') is null, ayer::text;
+  assert pg_temp.esta(ayer, 'Urgencia a otro día') = 'suspendida' and pg_temp.esta(hoy, 'Urgencia a otro día') is null, ayer::text;
+  assert pg_temp.esta(ayer, 'Programada a otro día') = 'suspendida' and pg_temp.esta(hoy, 'Programada a otro día') is null, ayer::text;
+  assert pg_temp.esta(ayer, 'Urgencia sin lugar') = 'suspendida' and pg_temp.esta(hoy, 'Urgencia sin lugar') is null, ayer::text;
+  assert pg_temp.esta(ayer, 'Urgencia hecha sin entrada') = 'suspendida' and pg_temp.esta(hoy, 'Urgencia hecha sin entrada') = 'realizada', ayer::text;
   assert pg_temp.esta(ayer, 'Siete en punto') is null and pg_temp.esta(hoy, 'Siete en punto') = 'realizada';
   assert pg_temp.esta(ayer, 'Un segundo antes') = 'realizada' and pg_temp.esta(hoy, 'Un segundo antes') is null;
   foreach j in array array[ayer, hoy] loop
@@ -198,12 +244,20 @@ do $$
 declare a jsonb := pg_temp.dice('ayer'); h jsonb := pg_temp.dice('hoy');
 begin
   perform pg_temp.comprobar(a, h);
-  -- Ayer: Angel, Adelantada, Suspendida y operada, Un segundo antes; por operar, Urgencia abierta; 2 suspendidas.
-  assert (a ->> 'realizadas')::int = 4 and (a ->> 'por_operar')::int = 1 and (a ->> 'suspendidas')::int = 2, a::text;
-  -- Hoy: Urgencia cruzada, Siete en punto; por operar, Externa y Reprogramada.
-  assert (h ->> 'realizadas')::int = 2 and (h ->> 'por_operar')::int = 2 and (h ->> 'suspendidas')::int = 0, h::text;
+  -- Ayer: Angel, Adelantada, Suspendida y operada, Un segundo antes; por operar, Urgencia abierta; 7 suspendidas.
+  assert (a ->> 'realizadas')::int = 4 and (a ->> 'por_operar')::int = 1 and (a ->> 'suspendidas')::int = 7, a::text;
+  -- Hoy: Urgencia cruzada, Siete en punto y Urgencia hecha sin entrada; por operar, Externa, Reprogramada y dos urgencias.
+  assert (h ->> 'realizadas')::int = 3 and (h ->> 'por_operar')::int = 4 and (h ->> 'suspendidas')::int = 0, h::text;
   -- 9. Nada de la vecina.
-  assert (a || h)::text not like '%Solo de B%';
+  assert a::text not like '%Solo de%' and h::text not like '%Solo de%', 'ni la vecina ni el otro servicio: ' || a::text;
+end $$;
+select pg_temp.cuenta(pg_temp.u('f3'));
+do $$
+declare a jsonb := pg_temp.dice('ayer'); h jsonb := pg_temp.dice('hoy');
+begin
+  -- C solo cuenta lo suyo, en el mismo hospital que A.
+  assert (a ->> 'realizadas')::int = 1 and (a ->> 'por_operar')::int = 1 and (a ->> 'suspendidas')::int = 1
+     and (h ->> 'total')::int = 0 and (h ->> 'suspendidas')::int = 0, a::text || h::text;
 end $$;
 select pg_temp.cuenta(pg_temp.u('f2'));
 do $$
@@ -211,7 +265,7 @@ declare a jsonb := pg_temp.dice('ayer'); h jsonb := pg_temp.dice('hoy');
 begin
   perform pg_temp.comprobar(a, h);
   assert (a ->> 'realizadas')::int = 4 and pg_temp.esta(a, 'Caso Angel') is null and pg_temp.esta(a, 'Solo de B') = 'realizada', a::text;
-  assert (h ->> 'realizadas')::int = 3 and pg_temp.esta(h, 'Solo de B hoy') = 'realizada', h::text;
+  assert (h ->> 'realizadas')::int = 4 and pg_temp.esta(h, 'Solo de B hoy') = 'realizada', h::text;
 end $$;
 
 -- ── 8. «Sin cama» y su lista ───────────────────────────────────────────────────
