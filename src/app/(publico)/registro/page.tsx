@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { Esqueleto, MarcaAutoria } from "@/componentes/ui";
+import { Aviso, Esqueleto, MarcaAutoria } from "@/componentes/ui";
+import { SIN_LEER, TEXTO_REGISTRO_SIN_LEER } from "@/lib/acceso/sin-comprobar";
 import { hospitalDeEsteEquipo } from "@/lib/servidor/hospital";
 import { pantallaDeRegistro } from "@/lib/servidor/enlace-registro";
 import { Registro } from "./Registro";
@@ -18,12 +19,12 @@ export const metadata: Metadata = {
  * normal), no autorizada o el enlace apagado. Nunca muestra nombres de otras personas ni dice si
  * un nombre ya existe. El enlace lo recuerda este teléfono desde /r/<código>.
  */
-export default function PaginaRegistro() {
+export default function PaginaRegistro({ searchParams }: PageProps<"/registro">) {
   return (
     <>
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 p-gutter py-10">
         <Suspense fallback={<Esqueleto forma="bloque" className="h-80 w-full" />}>
-          <Contenido />
+          <Contenido searchParams={searchParams} />
         </Suspense>
       </main>
       <MarcaAutoria lugar="entrada" />
@@ -31,11 +32,23 @@ export default function PaginaRegistro() {
   );
 }
 
-async function Contenido() {
+const VACIA = { invitacion: null, solicitud: null, servicios: [] };
+
+async function Contenido({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   await connection();
-  const [pantalla, hospital] = await Promise.all([pantallaDeRegistro(), hospitalDeEsteEquipo()]);
-  return (
+  const { motivo } = await searchParams;
+  const [leida, hospital] = await Promise.all([pantallaDeRegistro(), hospitalDeEsteEquipo()]);
+  const pantalla = leida === SIN_LEER ? VACIA : leida;
+  // Falló la lectura de este teléfono o la del enlace que se acaba de abrir (/r/<código>).
+  const sinLeer = leida === SIN_LEER || motivo === SIN_LEER;
+  const nada = !pantalla.invitacion && !pantalla.solicitud;
+  const registro = (
     <Registro
+      sinLeer={sinLeer && nada}
       invitacion={
         // La dirección del hospital nunca llega al navegador (queda en su cookie httpOnly).
         pantalla.invitacion
@@ -49,8 +62,16 @@ async function Contenido() {
       }
       servicios={pantalla.servicios}
       solicitud={pantalla.solicitud}
-      hospitalRecordado={hospital?.nombre ?? null}
+      hospitalRecordado={hospital === SIN_LEER ? null : (hospital?.nombre ?? null)}
+      hospitalSinLeer={hospital === SIN_LEER}
       generadoEn={new Date().toISOString()}
     />
+  );
+  if (!sinLeer || nada) return registro;
+  return (
+    <>
+      <Aviso tono="atencion">{TEXTO_REGISTRO_SIN_LEER}</Aviso>
+      {registro}
+    </>
   );
 }

@@ -61,6 +61,7 @@ import {
   type FaltaProtocolo,
 } from "@/lib/dominio/censo/ingreso";
 import { validarNssCaptura } from "@/lib/dominio/nss";
+import { leerZonaDeLaUnidad } from "./zona";
 import { cerrarEstudioDeImagen, prepararEstudioDeImagen } from "./estudios-de-imagen";
 
 export type { CodigoFalla };
@@ -260,11 +261,13 @@ export async function confirmarIngresoCompleto(
   const avisos: string[] = [];
   const estudios: NonNullable<IngresoHecho["estudios"]> = {};
   try {
-    const { data: cfgCruda } = await cliente
-      .schema("app")
-      .rpc("config_censo", { servicio: servicioId });
+    const [{ data: cfgCruda }, zona] = await Promise.all([
+      cliente.schema("app").rpc("config_censo", { servicio: servicioId }),
+      // Solo con laboratorios: el día de la toma se lee en la zona del hospital.
+      datos.bateria?.fecha ? leerZonaDeLaUnidad(cliente) : null,
+    ]);
     const cfg = normalizarConfig(cfgCruda);
-    const plan = planDeIngreso(datos, cfg);
+    const plan = planDeIngreso(datos, cfg, zona);
     const r = await ingresarPaciente(cliente, { ...plan.ingreso, clave: claves.ingreso });
     estanciaId = r.estanciaId;
     if (r.resultado === "ya_internado") {
@@ -484,23 +487,27 @@ export async function guardarProtocoloCompleto(
   try {
     if (datos.labsModo === "capt" && datos.bateria) {
       // La batería con la fecha que eligió quien captura (0145), en una sola operación.
-      const { data: est } = await cliente
-        .from("estancias")
-        .select("ingreso_en, comorbilidades")
-        .eq("id", estanciaId)
-        .maybeSingle();
+      const [{ data: est }, zona] = await Promise.all([
+        cliente
+          .from("estancias")
+          .select("ingreso_en, comorbilidades")
+          .eq("id", estanciaId)
+          .maybeSingle(),
+        leerZonaDeLaUnidad(cliente),
+      ]);
       const renglones = renglonesProtocolo(falta, !!est?.comorbilidades?.includes("tiroides"));
       const problema = problemaBateria(
         datos.bateria,
         new Date(est?.ingreso_en ?? Date.now()),
         new Date(),
         renglones,
+        zona,
       );
       if (problema) return { ok: false, codigo: "dato", error: `Laboratorios: ${problema}.` };
       await capturarBateria(
         cliente,
         estanciaId,
-        entradaDeBateria(datos.bateria, { soloFijos: renglones }),
+        entradaDeBateria(datos.bateria, { soloFijos: renglones, zona }),
         claves.labs,
       );
     } else if (datos.labsModo === "tomados") {

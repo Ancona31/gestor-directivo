@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { EstadoVacio, Lista } from "@/componentes/ui";
+import { leer, SIN_LEER, TEXTO_SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 import { contextoAcceso } from "@/lib/datos/acceso";
 import { leerEstadoColegiada } from "@/lib/datos/quirofano/colegiada";
 import { pestanaPersonas } from "@/lib/navegacion/configuracion";
 import { telegramDisponible } from "@/lib/servidor/envio-codigos";
 import { origenPublico } from "@/lib/servidor/origen";
+import { SinComprobar } from "@/app/(publico)/entrar/SinComprobar";
 import { leerModeracion } from "../../../colegiada/datos";
 import { Estrenar } from "../../../colegiada/Estrenar";
 import { Moderacion } from "../../../colegiada/Moderacion";
@@ -39,10 +41,7 @@ export default function Pagina() {
 
 async function Contenido() {
   const { cliente } = await jefeDeLaPeticion();
-  const [contexto, esperan] = await Promise.all([
-    contextoAcceso(cliente).catch(() => null),
-    leerEsperan(),
-  ]);
+  const [contexto, esperan] = await Promise.all([leer(contextoAcceso(cliente)), leerEsperan()]);
   return (
     <PantallaPersonas actual="colegiada" esperan={esperan}>
       <Cuerpo cliente={cliente} contexto={contexto} />
@@ -55,8 +54,9 @@ async function Cuerpo({
   contexto,
 }: {
   cliente: Awaited<ReturnType<typeof jefeDeLaPeticion>>["cliente"];
-  contexto: Awaited<ReturnType<typeof contextoAcceso>>;
+  contexto: Awaited<ReturnType<typeof contextoAcceso>> | typeof SIN_LEER;
 }) {
+  if (contexto === SIN_LEER) return <SinComprobar texto={TEXTO_SIN_COMPROBAR} />;
   if (!contexto) return <SinColegiada />;
   if (!contexto.esModerador) {
     // El jefe titular cuyo hospital aún no tiene colegiada la estrena (como en /colegiada).

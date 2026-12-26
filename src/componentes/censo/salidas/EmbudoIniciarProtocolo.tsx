@@ -10,6 +10,7 @@
  * toque confirma; la barra «Sigue» trae «Deshacer» (10 minutos, quien lo inició o el jefe).
  */
 import { useMemo, useState } from "react";
+import { useReloj } from "@/componentes/RelojDelHospital";
 import {
   Aviso,
   BotonPie,
@@ -122,7 +123,8 @@ function Pantalla({
     tono: "atencion" | "error";
   } | null>(null);
   const [clave] = useState(() => crypto.randomUUID());
-  const [ahora] = useState(() => new Date());
+  const reloj = useReloj();
+  const ahora = reloj.ahora();
   const pedir = useMemo(() => {
     const m = new Set(marcados);
     if (requiere === true && renglonMaterial && !yaContestado) m.add(MATERIAL);
@@ -203,7 +205,7 @@ function Pantalla({
                 data-renglon-protocolo={r.tipo}
                 data-estado={r.estado}
                 titulo={ETIQUETA_RENGLON[r.tipo]}
-                descripcion={leyendaRenglon(r, ahora)}
+                descripcion={leyendaRenglon(r, ahora, reloj.zona)}
                 marcada={!ya && marcados.has(r.tipo)}
                 disabled={ya || enviando}
                 className={ya ? "opacity-60" : undefined}
@@ -217,7 +219,7 @@ function Pantalla({
           </p>
           {renglonMaterial && materialYaPedido ? (
             <p className="px-1 text-pie text-texto-secundario" data-material-ya-pedido="">
-              Sí · {leyendaRenglon(renglonMaterial, ahora)}
+              Sí · {leyendaRenglon(renglonMaterial, ahora, reloj.zona)}
             </p>
           ) : yaContestado ? (
             <p className="px-1 text-pie text-texto-secundario" data-material-contestado="">
