@@ -41,6 +41,7 @@ import {
   acomodoParaGuardar,
   CAMPOS_SIMPLES,
   camposPorSenalar,
+  colsDeClave,
   columnasDe,
   ETIQUETA_CAMPO,
   faltaParaLeer,
@@ -59,6 +60,7 @@ import {
   type Lectura,
   type LibroLeido,
 } from "@/lib/material/excel";
+import { ejemplosDeLectura } from "@/lib/material/ejemplos-excel";
 import { loQueSeManda } from "@/lib/material/repetir";
 import { leerArchivoExcel } from "@/lib/material/sheetjs";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
@@ -72,6 +74,7 @@ import {
 } from "./acciones-excel";
 import { useAntesDeAplicar } from "./PedidosQueCambian";
 import { AvisoCambios } from "./AvisoCambios";
+import { EjemplosExcel } from "./EjemplosExcel";
 import { CotejoExcel } from "./CotejoExcel";
 import { Grupo } from "./piezas";
 
@@ -781,7 +784,7 @@ function PasoArchivo({
 // ── 2. Columnas ──────────────────────────────────────────────────────────────────────────────────
 const NO_VIENE = "no";
 
-function PasoColumnas({
+export function PasoColumnas({
   libro,
   lectura,
   leido,
@@ -816,9 +819,6 @@ function PasoColumnas({
       .map(letraDeColumna)
       .join(", ")
       .replace(/, ([^,]*)$/, " y $1");
-  const ejemploClave = primero
-    ? `${primero.claveExcel || "—"} → ${primero.clave ?? "no se pudo armar"}`
-    : "—";
 
   const tarjeta = (titulo: string, columna: string | null, ejemplo: ReactNode, nota?: string) => (
     <div className="flex min-w-0 flex-col gap-1 rounded-[14px] bg-superficie px-3.5 py-3 shadow-tarjeta">
@@ -851,7 +851,10 @@ function PasoColumnas({
               ? `Columnas ${letras(a.clave.cols)}`
               : `Columna ${letraDeColumna(a.clave.col)}`
             : null,
-          ejemploClave,
+          colsDeClave(a.clave)
+            .map((c) => columnas[c]?.texto)
+            .filter((t) => t)
+            .join(" · ") || "—",
           a.clave?.tipo === "tres" ? "Junta las tres y repone los ceros." : undefined,
         )}
         {tarjeta(
@@ -996,39 +999,11 @@ function PasoColumnas({
         </Grupo>
       ) : null}
 
-      <div className="flex items-center gap-2 px-1 pt-1">
-        <span className="flex-1 text-pie font-semibold tracking-[0.02em] text-texto-secundario uppercase">
-          Así quedan los primeros renglones
-        </span>
-      </div>
-      <Grupo>
-        {leido.renglones.length === 0 ? (
-          <p className="px-4 py-4 text-subencabezado text-texto-secundario">
-            Con estas columnas no sale ningún renglón con clave.
-          </p>
-        ) : (
-          <ul role="list" className="flex list-none flex-col pl-0">
-            {leido.renglones.slice(0, 3).map((r) => (
-              <li
-                key={r.fila}
-                className="flex items-start gap-3 px-4 py-2.5 [&+&]:border-t [&+&]:border-separador"
-              >
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <b className="text-subencabezado text-texto tabular-nums">
-                    {r.clave ?? r.claveExcel}
-                  </b>
-                  <span className="text-pie text-texto-secundario [overflow-wrap:anywhere]">
-                    {corta(r.descripcion, 70)} · {r.grupo}
-                  </span>
-                </span>
-                <span className="shrink-0 text-subencabezado text-texto tabular-nums">
-                  {r.precio !== null ? formatoPesos(r.precio) : "Sin precio"}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Grupo>
+      <EjemplosExcel
+        ejemplos={ejemplosDeLectura(libro, lectura, leido)}
+        sinDescripcion={a.descripcion === null}
+        sinPrecio={a.precio === null && lectura.dudas?.precio !== undefined}
+      />
       <p className="px-1 text-pie text-texto-secundario">
         Hoja «{hoja.nombre}», encabezados en la fila {lectura.encabezado + 1} ·{" "}
         {plural(leido.renglones.length, "renglón", "renglones")} en{" "}

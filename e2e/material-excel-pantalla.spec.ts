@@ -85,6 +85,9 @@ async function subir(page: Page, ...hojas: Hoja[]) {
   await page.getByRole("button", { name: "Siguiente" }).click();
 }
 
+/** Los renglones de ejemplo de «2. Columnas». */
+const ejemplos = (page: Page) =>
+  page.getByRole("region", { name: "Así se leen tus renglones" }).getByRole("listitem");
 const asiEstaBien = (page: Page) => page.getByRole("button", { name: "Así está bien" });
 const aplicar = (page: Page) => page.getByRole("button", { name: "Aplicar", exact: true });
 const partes = (clave: string) => clave.split(".") as [string, string, string];
@@ -95,7 +98,7 @@ test("se lee solo, y lo que no está en el catálogo se deja fuera junto, con «
   const { claves, cargas } = await preparar(page);
   const renglon = (
     n: number,
-    [g, ge, es]: readonly [string, Celda, Celda],
+    [g, ge, es]: readonly [Celda, Celda, Celda],
     texto: string,
   ): Celda[] => [
     n === 1 ? "UNICA" : null,
@@ -135,7 +138,7 @@ test("se lee solo, y lo que no está en el catálogo se deja fuera junto, con «
           "DESC CB",
         ].concat(["UNI", "CANT", "PRECIO UNITARIO", "MONTO", "MONTO CON IVA"]),
         // Como número: la app repone los ceros.
-        renglon(1, [g, Number(ge), Number(es)], descripcion),
+        renglon(1, [Number(g), Number(ge), Number(es)], descripcion),
         renglon(2, partes(segunda), "Silla de ruedas plegable con descansabrazos de prueba"),
         renglon(3, ["060", 999, 9001], "Pieza inventada uno"),
         renglon(4, ["060", "999", "9002"], "Pieza inventada dos"),
@@ -145,6 +148,17 @@ test("se lee solo, y lo que no está en el catálogo se deja fuera junto, con «
   );
   await expect(page.getByText("Columnas E, F y G")).toBeVisible();
   await expect(page.getByText(/Hoja «Tabla», encabezados en la fila 4/)).toBeVisible();
+  await expect(ejemplos(page)).toHaveCount(3);
+  const conCeros = ejemplos(page).first();
+  await expect(conCeros).toContainText("Fila 5 · hoja «Tabla»");
+  for (const t of [`GPO: ${Number(g)}`, `ESP: ${Number(es)}`, primera, "$100.00"])
+    await expect(conCeros).toContainText(t);
+  await expect(conCeros).toContainText("Se agregó 1 cero");
+  await expect(
+    page.getByText(
+      /catálogo nacional de trauma, ortopedia y columna; nada se guarda hasta aplicar/,
+    ),
+  ).toBeVisible();
   await asiEstaBien(page).click();
 
   await page
@@ -267,10 +281,14 @@ test("con dudas o sin claves válidas no se puede seguir", async ({ page }) => {
     ],
   };
   await subir(page, maximo);
+  await expect(ejemplos(page).first()).toContainText("Precio sin reconocer");
   await expect(asiEstaBien(page)).toHaveAccessibleDescription(
     "Falta señalar la columna del precio",
   );
   await page.getByLabel("Precio unitario sin IVA").selectOption({ label: "C · PRECIO MÍNIMO" });
+  await expect(ejemplos(page).first()).toContainText("$100.00");
+  await page.getByLabel("Precio unitario sin IVA").selectOption({ label: "D · PRECIO MÁXIMO" });
+  await expect(ejemplos(page).first()).toContainText("$900.00");
   await expect(asiEstaBien(page)).toBeEnabled();
 
   await subir(page, {

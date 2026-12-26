@@ -378,32 +378,38 @@ function digitos(v: Celda | undefined): string {
   return /^[\d\s.]+$/.test(t) ? t.replace(/\D/g, "") : "";
 }
 
-const canonica = (g: string, ge: string, e: string) =>
-  `${g.padStart(3, "0")}.${ge.padStart(3, "0")}.${e.padStart(4, "0")}`;
+/** Lo que traía cada parte de la clave (grupo, genérico y específico), sin reponer ceros; null si no se arma. */
+export function partesDeClave(
+  fila: readonly Celda[],
+  cols: ClaveColumnas,
+): [string, string, string] | null {
+  if (cols.tipo === "tres") {
+    const [g, ge, e] = cols.cols.map((c) => digitos(fila[c]));
+    const ok = g && ge && e && g.length <= 3 && ge.length <= 3 && e.length <= 4;
+    return ok ? [g, ge, e] : null;
+  }
+  const v = fila[cols.col];
+  const t = typeof v === "number" ? String(Math.round(v)) : textoCelda(v);
+  const m = /^(\d{1,3})\s*[.\-_/ ]\s*(\d{1,3})\s*[.\-_/ ]\s*(\d{1,4})$/.exec(t);
+  if (m) return [m[1], m[2], m[3]];
+  // Junta: con 9 dígitos, perdió el primer cero.
+  return /^\d{9,10}$/.test(t) ? [t.slice(0, -7), t.slice(-7, -4), t.slice(-4)] : null;
+}
 
 /** La clave de un renglón: canónica si se pudo, y como venía. */
 export function claveDeRenglon(
   fila: readonly Celda[],
   cols: ClaveColumnas,
 ): { clave: string | null; claveExcel: string } {
-  if (cols.tipo === "tres") {
-    const partes = cols.cols.map((c) => textoCelda(fila[c]));
-    const d = cols.cols.map((c) => digitos(fila[c]));
-    const claveExcel = partes.some((p) => p) ? partes.filter((p) => p).join(" · ") : "";
-    const ok = d[0] && d[1] && d[2] && d[0].length <= 3 && d[1].length <= 3 && d[2].length <= 4;
-    return { clave: ok ? canonica(d[0], d[1], d[2]) : null, claveExcel };
-  }
-  const v = fila[cols.col];
-  const claveExcel = textoCelda(v);
-  if (!claveExcel) return { clave: null, claveExcel };
-  const t = typeof v === "number" ? String(Math.round(v)) : claveExcel;
-  const m = /^(\d{1,3})\s*[.\-_/ ]\s*(\d{1,3})\s*[.\-_/ ]\s*(\d{1,4})$/.exec(t);
-  if (m) return { clave: canonica(m[1], m[2], m[3]), claveExcel };
-  if (/^\d+$/.test(t) && (t.length === 10 || t.length === 9)) {
-    const d = t.padStart(10, "0");
-    return { clave: canonica(d.slice(0, 3), d.slice(3, 6), d.slice(6)), claveExcel };
-  }
-  return { clave: null, claveExcel };
+  const claveExcel = colsDeClave(cols)
+    .map((c) => textoCelda(fila[c]))
+    .filter((p) => p)
+    .join(" · ");
+  const partes = partesDeClave(fila, cols);
+  if (!partes) return { clave: null, claveExcel };
+  const [g, ge, e] = partes;
+  const clave = `${g.padStart(3, "0")}.${ge.padStart(3, "0")}.${e.padStart(4, "0")}`;
+  return { clave, claveExcel };
 }
 
 /** Precio de una celda: número, o texto «$ 1,234.50» / «1234,5». null si no es un precio. */

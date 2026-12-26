@@ -79,7 +79,11 @@ evidencia de que la cirugía hace falta.
    se sigue como siempre. El acomodo se recuerda por proveedor y se reconoce por los encabezados: sirve
    aunque la hoja cambie de nombre o la fila se mueva. Si cambió un encabezado señalado, esa columna no se
    adivina: se propone de nuevo o queda «Sin reconocer»; lo guardado sin encabezados no se usa. Los
-   encabezados se buscan en las primeras 60 filas, primero en las hojas a la vista. Debe aguantar: encabezados
+   encabezados se buscan en las primeras 60 filas, primero en las hojas a la vista. Antes de confirmar se
+   ven hasta tres renglones del archivo (si hay, uno al que se le agregaron ceros; de grupos distintos):
+   de qué hoja y fila salió, cómo venía la clave, cómo quedó, su descripción y su precio; cambian al
+   señalar otra columna. Debajo, una línea: con qué catálogo se comparan y que nada se guarda hasta
+   aplicar. Debe aguantar: encabezados
    abreviados (GPO · GEN · ESP, CLAVES, DESC), varias hojas (algunas ocultas o que no son tabla), títulos y celdas combinadas, fila de
    totales, partida en una sola celda combinada, **clave partida en tres columnas** (grupo,
    genérico, específico) a veces sin ceros a la izquierda, descripciones muy largas, mínimos y
