@@ -222,6 +222,8 @@ jobs:
           bash --version | head -1
           pg_isready
       - run: scripts/bd-local.sh todo
+        env:
+          BD_APARTE: "1" # las lentas, en su propia base y a la vez (supabase/tests/aparte.txt)
       # Demo de staging (supabase/demo/): en una base aparte, estilo staging; siembra dos veces,
       # guardas globales, lecturas de las pantallas, corrida nueva y retiro.
       - run: scripts/probar-demo.sh
@@ -292,6 +294,7 @@ jobs:
       - name: Correr a esa hora
         env:
           BD_RELOJ_ACCION: ${{ matrix.accion }}
+          BD_APARTE: "1" # las lentas, en su propia base y a la vez (supabase/tests/aparte.txt)
           HORAS: ${{ matrix.horas }}
         run: |
           hoy=$(TZ=America/Merida date +%F)

@@ -196,6 +196,9 @@ Variables `PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD` (por defecto `localhost:543
 - **base-de-datos-horas**: la misma suite con el reloj en tres horas, y la demo en cinco; una máquina
   por hora y otra para la demo (`scripts/bd-reloj.sh`).
 
+En los dos últimos, `BD_APARTE=1` corre las pruebas lentas (`supabase/tests/aparte.txt`) en una copia de
+la base, a la vez que las demás. Al final se imprime cuántas corrieron y falla si faltó alguna.
+
 Un commit nuevo cancela la corrida anterior de su PR o de su rama. Cerrar o unir un PR cancela solo la
 suya; esa corrida sale como omitida.
 
