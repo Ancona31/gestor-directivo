@@ -1,32 +1,27 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import {
-  Aviso,
-  Boton,
-  EstadoVacio,
-  Hoja,
-  Icono,
-  Insignia,
-  Notificacion,
-  clases,
-  type Tono,
-} from "@/componentes/ui";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { Aviso, Boton, EstadoVacio, Hoja, Icono, clases } from "@/componentes/ui";
 import { ElegirFotoOPdf } from "@/componentes/fotos/ElegirFotoOPdf";
 import { RecorteDocumento } from "@/componentes/fotos/RecorteDocumento";
-import { useEsTelefono } from "@/componentes/quirofano";
 import { CodigoYTexto } from "@/componentes/quirofano/CodigoYTexto";
 import { PalabrasEnteras } from "@/componentes/quirofano/PalabrasEnteras";
 import { PildoraIncapacidad } from "@/componentes/quirofano/Piezas";
 import { RetirarSolicitud } from "@/componentes/quirofano/RetirarSolicitud";
 import "@/componentes/quirofano/formulario/formulario.css";
 import "@/componentes/quirofano/quirofano.css";
-import type { ArchivoDeSolicitud, MiSolicitud } from "@/lib/datos/quirofano/solicitud-externa";
+import {
+  TOPE_MIS_SOLICITUDES,
+  type ArchivoDeSolicitud,
+  type MiSolicitud,
+} from "@/lib/datos/quirofano/solicitud-externa";
+import type { SolicitudServicio } from "@/lib/dominio/quirofano/concentrado";
 import { fechaCorta, fechaDiaMes, fechaLarga, mayuscula } from "@/lib/dominio/quirofano/dia";
 import {
   agruparSolicitudes,
   estudiosPorRenovar,
   queNecesita,
+  renglonesDeSolicitudes,
   TITULO_GRUPO,
   type GrupoSolicitudes,
 } from "@/lib/dominio/quirofano/mis-solicitudes";
@@ -56,17 +51,9 @@ import {
   archivosDeSolicitudAccion,
   retirarSolicitudExterna,
 } from "@/lib/servidor/quirofano/solicitud-externa";
+import { Concentrado, Detalle, type VistaMias } from "../_solicitudes/Concentrado";
 import { archivoRecortado, esArchivoAdmitido, subirArchivoDePunto } from "./archivos";
 import { RenovarEstudio } from "./RenovarEstudio";
-
-const TONO: Record<EstadoVisibleSolicitud, Tono> = {
-  en_cola: "acento",
-  programada: "verde",
-  suspendida: "naranja",
-  realizada: "gris",
-  cancelada: "gris",
-  retirada: "gris",
-};
 
 const etiquetaEstado = (e: EstadoVisibleSolicitud) =>
   e === "retirada" ? ETIQUETA_RETIRADA : ETIQUETA_ESTADO_SOLICITUD[e];
@@ -115,10 +102,11 @@ function textoEstado(s: MiSolicitud, espera: number, zona: string): string {
 }
 
 /**
- * «Mis solicitudes» (maqueta `quirofano-servicio.html`): los pacientes que mandó quien mira, con
- * su estado (en cola con su espera, programada con día y turno, suspendida, retirada…). Al tocar uno
- * se ven sus archivos del protocolo y se pueden subir los que faltaron; si un estudio venció, se pone
- * la fecha del nuevo (1264); mientras no tenga fecha, se retira con su motivo (QX).
+ * «Mis solicitudes»: los pacientes que mandó quien mira. En la computadora, la misma tabla, los
+ * mismos filtros y el mismo panel que «Solicitudes» de la jefatura (Ángel, 26-dic; es el componente
+ * `Concentrado`); en el teléfono (menos de 640), en grupos. Al tocar uno se ven sus archivos del
+ * protocolo y se pueden subir los que faltaron; si un estudio venció, se pone la fecha del nuevo
+ * (1264); mientras no tenga fecha, se retira con su motivo (QX).
  */
 export function MisSolicitudes({
   solicitudes,
@@ -127,6 +115,7 @@ export function MisSolicitudes({
   prolongada,
   vigencias,
   zona,
+  nueva,
 }: {
   solicitudes: MiSolicitud[];
   hoy: string;
@@ -134,133 +123,106 @@ export function MisSolicitudes({
   prolongada: number;
   vigencias: VigenciasMeses;
   zona: string;
+  /** El botón «Nueva solicitud». */
+  nueva: ReactNode;
 }) {
-  const telefono = useEsTelefono();
-  // Por id: al guardar algo, el detalle abierto se queda con lo recién leído.
-  const [abiertaId, setAbiertaId] = useState<string | null>(null);
-  const abierta = solicitudes.find((s) => s.solicitudId === abiertaId) ?? null;
-  const setAbierta = (s: MiSolicitud | null) => setAbiertaId(s?.solicitudId ?? null);
-  const [retirada, setRetirada] = useState<string | null>(null);
-  if (!solicitudes.length)
-    return (
+  const inicial = useMemo(
+    () => ({
+      desde: "",
+      meses: 0,
+      anteriores: 0,
+      solicitudes: renglonesDeSolicitudes(solicitudes, { hoy, zona, espera, vigencias }),
+    }),
+    [solicitudes, hoy, zona, espera, vigencias],
+  );
+  const porCirugia = useMemo(
+    () => new Map(solicitudes.map((s) => [s.cirugiaId, s])),
+    [solicitudes],
+  );
+  const propias = (lista: SolicitudServicio[]) =>
+    lista.flatMap((s) => porCirugia.get(s.cirugiaId) ?? []);
+
+  const mias: VistaMias = {
+    nueva,
+    vacia: (
       <EstadoVacio
         icono="bandeja"
         titulo="Aún no mandas pacientes"
         descripcion="Usa «Solicitar cirugía» para mandar a un paciente de la consulta a la cola."
       />
-    );
-  return (
-    <div className="qx flex flex-col gap-4 pb-10">
-      {telefono ? (
+    ),
+    nota:
+      solicitudes.length >= TOPE_MIS_SOLICITUDES
+        ? `Se ven las ${TOPE_MIS_SOLICITUDES} más recientes.`
+        : null,
+    tarjetas: (lista, ordenElegido, alAbrir) => (
+      <div className="flex flex-col gap-4 pb-6">
         <GruposTelefono
-          grupos={agruparSolicitudes(solicitudes, hoy, vigencias)}
+          grupos={agruparSolicitudes(propias(lista), hoy, vigencias, ordenElegido)}
           hoy={hoy}
           espera={espera}
           prolongada={prolongada}
           zona={zona}
-          alAbrir={setAbierta}
+          alAbrir={(s) => alAbrir(s.cirugiaId)}
         />
-      ) : (
-        <ul
-          role="list"
-          className="esquina-continua flex list-none flex-col overflow-hidden rounded-grupo bg-superficie pl-0 max-[760px]:hidden"
-          data-mis-solicitudes=""
+        <p className="px-4 text-pie text-texto-secundario">
+          Las fechas las da la jefatura. Mientras no tenga fecha, puedes retirarlo.
+        </p>
+      </div>
+    ),
+    panel: (renglon, alCerrar, alRetirar) => {
+      const s = porCirugia.get(renglon.cirugiaId);
+      return s ? (
+        <DetalleEnPanel
+          key={s.solicitudId}
+          s={s}
+          renglon={renglon}
+          hoy={hoy}
+          vigencias={vigencias}
+          zona={zona}
+          alCerrar={alCerrar}
+          alRetirar={alRetirar}
+        />
+      ) : null;
+    },
+    hoja: (renglon, alCerrar, alRetirar) => {
+      const s = renglon ? (porCirugia.get(renglon.cirugiaId) ?? null) : null;
+      return (
+        <Hoja
+          abierto={s !== null}
+          alCerrar={alCerrar}
+          titulo={s?.paciente ?? ""}
+          tituloLargo
+          descripcion={s ? `NSS ${nssCompleto(s.nss)} · ${s.agregado}` : undefined}
+          tamano="mediano"
         >
-          {solicitudes.map((s) => (
-            <li
+          {s ? (
+            <DetalleSolicitud
               key={s.solicitudId}
-              className="relative after:absolute after:right-0 after:bottom-0 after:left-4 after:h-(--grosor-linea) after:bg-separador after:content-[''] last:after:hidden"
-            >
-              <button
-                type="button"
-                onClick={() => setAbierta(s)}
-                className="flex w-full items-start gap-3 px-4 py-3 text-left active:bg-resaltado [@media(hover:hover)]:hover:bg-superficie-presionada/60"
-                data-solicitud={s.solicitudId}
-                data-estado={estadoVisible(s)}
-              >
-                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="flex flex-wrap items-center gap-2">
-                    <b className="text-cuerpo text-texto">{s.paciente}</b>
-                    <span className="text-pie text-texto-secundario">{s.edad} años</span>
-                    {s.incapacidad ? (
-                      <PildoraIncapacidad
-                        incapacidad={s.incapacidad}
-                        hoy={hoy}
-                        umbral={prolongada}
-                      />
-                    ) : null}
-                    {s.archivos ? (
-                      <span className="inline-flex items-center gap-0.5 text-pie text-texto-secundario">
-                        <Icono nombre="clip" tamano={13} />
-                        <span className="sr-only">Archivos:</span>
-                        {s.archivos}
-                      </span>
-                    ) : null}
-                  </span>
-                  <span
-                    className="text-pie break-words text-texto-secundario"
-                    data-procedimiento=""
-                  >
-                    <CodigoYTexto codigo={s.procedimientoCie9} texto={s.procedimiento} />
-                  </span>
-                  <span className="text-pie text-texto" data-estado-texto="">
-                    {textoEstado(s, espera, zona)}
-                  </span>
-                  {estudiosPorRenovar(s, hoy, vigencias).map((x) => (
-                    <span
-                      key={x.punto}
-                      className="text-pie font-semibold text-rojo-texto"
-                      data-necesita=""
-                    >
-                      {x.texto}
-                    </span>
-                  ))}
-                </span>
-                <Insignia tono={TONO[estadoVisible(s)]} className="mt-0.5 shrink-0">
-                  {etiquetaEstado(estadoVisible(s))}
-                </Insignia>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      <p className="px-4 text-pie text-texto-secundario">
-        Las fechas las da la jefatura. Aquí ves cada paciente en cola, programado con su fecha o
-        suspendido. Mientras no tenga fecha, puedes retirarlo.
-      </p>
-      <Hoja
-        abierto={abierta !== null}
-        alCerrar={() => setAbierta(null)}
-        titulo={abierta?.paciente ?? ""}
-        tituloLargo
-        descripcion={abierta ? `NSS ${nssCompleto(abierta.nss)} · ${abierta.agregado}` : undefined}
-        tamano="mediano"
-      >
-        {abierta ? (
-          <DetalleSolicitud
-            key={abierta.solicitudId}
-            s={abierta}
-            necesita={queNecesita(abierta, hoy, vigencias)}
-            hoy={hoy}
-            vigencias={vigencias}
-            espera={espera}
-            zona={zona}
-            alRetirar={() => {
-              setRetirada(abierta.paciente);
-              setAbierta(null);
-            }}
-          />
-        ) : null}
-      </Hoja>
-      <Notificacion
-        visible={retirada !== null}
-        alCerrar={() => setRetirada(null)}
-        titulo={`${retirada ?? ""} · retirada`}
-        mensaje="Ya no está en la cola de la jefatura."
-        icono="exito"
-        tono="verde"
-      />
-    </div>
+              s={s}
+              hoy={hoy}
+              vigencias={vigencias}
+              espera={espera}
+              zona={zona}
+              alRetirar={alRetirar}
+            />
+          ) : null}
+        </Hoja>
+      );
+    },
+  };
+
+  return (
+    <Concentrado
+      inicial={inicial}
+      hoy={hoy}
+      zona={zona}
+      umbralEspera={espera}
+      vigencias={vigencias}
+      medicos={null}
+      yo={{ id: null }}
+      mias={mias}
+    />
   );
 }
 
@@ -300,7 +262,7 @@ function GruposTelefono({
   alAbrir: (s: MiSolicitud) => void;
 }) {
   return (
-    <div className="flex flex-col gap-5" data-mis-solicitudes="">
+    <div className="flex flex-col gap-5">
       {grupos.map((g) => (
         <section key={g.clave} aria-label={TITULO_GRUPO[g.clave]} data-grupo={g.clave}>
           <h2 className="px-4 pb-1.5 text-pie font-semibold text-texto-secundario">
@@ -316,7 +278,7 @@ function GruposTelefono({
                   type="button"
                   onClick={() => alAbrir(s)}
                   className="flex min-h-11 w-full items-center gap-3 px-4 py-3 text-left active:bg-resaltado"
-                  data-solicitud={s.solicitudId}
+                  data-solicitud={s.cirugiaId}
                   data-estado={estadoVisible(s)}
                 >
                   <span className="flex min-w-0 flex-1 flex-col items-start gap-1">
@@ -376,26 +338,16 @@ function GruposTelefono({
   );
 }
 
-function DetalleSolicitud({
-  s,
-  necesita,
-  hoy,
-  vigencias,
-  espera,
-  zona,
-  alRetirar,
-}: {
-  s: MiSolicitud;
-  /** Lo que el médico tiene que resolver: arriba de todo. */
-  necesita: string[];
-  hoy: string;
-  vigencias: VigenciasMeses;
-  espera: number;
-  zona: string;
-  alRetirar: () => void;
-}) {
+/**
+ * Los estudios y archivos de una solicitud propia: lo mismo en la hoja del teléfono y en el panel.
+ * `antes` (lo que necesita y la fecha del estudio nuevo) es null si no hay nada que decir.
+ */
+function useEstudiosPropios(
+  s: MiSolicitud,
+  hoy: string,
+  vigencias: VigenciasMeses,
+): { antes: ReactNode; archivos: ReactNode } {
   const [archivos, setArchivos] = useState<ArchivoDeSolicitud[] | null>(null);
-  const [retirando, setRetirando] = useState(false);
   const [guardado, setGuardado] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [subiendo, setSubiendo] = useState<PuntoProtocolo | null>(null);
@@ -443,24 +395,28 @@ function DetalleSolicitud({
   const deEstePunto = (k: PuntoProtocolo) =>
     (archivos ?? []).filter((a) => a.punto === k && !a.anulado);
 
-  return (
-    <div className="flex flex-col gap-5 pb-4" data-detalle-solicitud="">
-      {necesita.length ? (
-        <Aviso tono="error" titulo="Necesita algo de ti">
-          {necesita.map((t) => (
-            <span key={t} className="block">
-              {t}
-            </span>
-          ))}
-        </Aviso>
-      ) : null}
-      {guardado ? (
-        <Aviso tono="exito" anunciar="cortes">
-          {guardado}
-        </Aviso>
-      ) : null}
-      {s.protocolo
-        ? estudiosPorRenovar(s, hoy, vigencias).map(({ punto }) => (
+  // Lo que el médico tiene que resolver: arriba de todo.
+  const necesita = queNecesita(s, hoy, vigencias);
+  const porRenovar = s.protocolo ? estudiosPorRenovar(s, hoy, vigencias) : [];
+  return {
+    antes:
+      necesita.length || guardado || porRenovar.length ? (
+        <div className="flex flex-col gap-5">
+          {necesita.length ? (
+            <Aviso tono="error" titulo="Necesita algo de ti">
+              {necesita.map((t) => (
+                <span key={t} className="block">
+                  {t}
+                </span>
+              ))}
+            </Aviso>
+          ) : null}
+          {guardado ? (
+            <Aviso tono="exito" anunciar="cortes">
+              {guardado}
+            </Aviso>
+          ) : null}
+          {porRenovar.map(({ punto }) => (
             <RenovarEstudio
               key={punto}
               cirugiaId={s.cirugiaId}
@@ -476,31 +432,11 @@ function DetalleSolicitud({
               alAdjuntar={(f) => elegir(punto, f)}
               alGuardar={setGuardado}
             />
-          ))
-        : null}
-      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-subencabezado">
-        <dt className="text-texto-secundario">Estado</dt>
-        <dd className="text-texto">{textoEstado(s, espera, zona)}</dd>
-        <dt className="text-texto-secundario">Diagnóstico</dt>
-        <dd className="text-texto" data-diagnostico="">
-          <CodigoYTexto codigo={s.diagnosticoCie10} texto={s.diagnostico} />
-        </dd>
-        <dt className="text-texto-secundario">Operación</dt>
-        <dd className="text-texto" data-procedimiento="">
-          <CodigoYTexto codigo={s.procedimientoCie9} texto={s.procedimiento} />
-        </dd>
-        <dt className="text-texto-secundario">Prioridad</dt>
-        <dd className="text-texto">{s.prioritaria ? "Prioritario" : "Puede esperar"}</dd>
-        <dt className="text-texto-secundario">Ruta</dt>
-        <dd className="text-texto">{NOMBRE_RUTA[s.ruta]}</dd>
-        <dt className="text-texto-secundario">La mandaste</dt>
-        <dd className="text-texto">el {fechaDiaMes(s.enviadaEl)}</dd>
-      </dl>
-
-      <section className="flex flex-col gap-2" aria-label="Archivos del protocolo">
-        <h3 className="text-pie font-semibold tracking-[0.02em] text-texto-secundario uppercase">
-          Archivos del protocolo
-        </h3>
+          ))}
+        </div>
+      ) : null,
+    archivos: (
+      <div className="flex flex-col gap-2">
         {archivos === null && !error ? (
           <p className="text-pie text-texto-secundario">Cargando…</p>
         ) : null}
@@ -571,33 +507,121 @@ function DetalleSolicitud({
             {error}
           </Aviso>
         ) : null}
-      </section>
+      </div>
+    ),
+  };
+}
 
-      {sePuedeRetirar(s) ? (
-        retirando ? (
-          <RetirarSolicitud
-            paciente={s.paciente}
-            quien="medico"
-            alCancelar={() => setRetirando(false)}
-            alRetirar={async (motivo) => {
-              const r = await retirarSolicitudExterna(s.cirugiaId, motivo);
-              if (!r.ok) return r.error;
-              alRetirar();
-              return null;
-            }}
-          />
-        ) : (
-          <Boton
-            variante="peligro-tintado"
-            ancho="completo"
-            forma="redondeada"
-            onClick={() => setRetirando(true)}
-            data-retirar-solicitud=""
-          >
-            Retirar solicitud
-          </Boton>
-        )
-      ) : null}
+/** «Retirar solicitud», con su motivo; nada si ya tiene fecha o ya se cerró. */
+function RetirarPropia({ s, alRetirar }: { s: MiSolicitud; alRetirar: () => void }) {
+  const [retirando, setRetirando] = useState(false);
+  if (!sePuedeRetirar(s)) return null;
+  return retirando ? (
+    <RetirarSolicitud
+      paciente={s.paciente}
+      quien="medico"
+      alCancelar={() => setRetirando(false)}
+      alRetirar={async (motivo) => {
+        const r = await retirarSolicitudExterna(s.cirugiaId, motivo);
+        if (!r.ok) return r.error;
+        alRetirar();
+        return null;
+      }}
+    />
+  ) : (
+    <Boton
+      variante="peligro-tintado"
+      ancho="completo"
+      forma="redondeada"
+      onClick={() => setRetirando(true)}
+      data-retirar-solicitud=""
+    >
+      Retirar solicitud
+    </Boton>
+  );
+}
+
+/** En la computadora: el panel de «Solicitudes» con lo propio del médico. */
+function DetalleEnPanel({
+  s,
+  renglon,
+  hoy,
+  vigencias,
+  zona,
+  alCerrar,
+  alRetirar,
+}: {
+  s: MiSolicitud;
+  renglon: SolicitudServicio;
+  hoy: string;
+  vigencias: VigenciasMeses;
+  zona: string;
+  alCerrar: () => void;
+  alRetirar: () => void;
+}) {
+  const { antes, archivos } = useEstudiosPropios(s, hoy, vigencias);
+  return (
+    <Detalle
+      s={renglon}
+      hoy={hoy}
+      zona={zona}
+      vigencias={vigencias}
+      alCerrar={alCerrar}
+      propio={{
+        antes,
+        archivos,
+        final: sePuedeRetirar(s) ? <RetirarPropia s={s} alRetirar={alRetirar} /> : null,
+      }}
+    />
+  );
+}
+
+/** En el teléfono: el contenido de la hoja. */
+function DetalleSolicitud({
+  s,
+  hoy,
+  vigencias,
+  espera,
+  zona,
+  alRetirar,
+}: {
+  s: MiSolicitud;
+  hoy: string;
+  vigencias: VigenciasMeses;
+  espera: number;
+  zona: string;
+  alRetirar: () => void;
+}) {
+  const { antes, archivos } = useEstudiosPropios(s, hoy, vigencias);
+  return (
+    <div className="flex flex-col gap-5 pb-4" data-detalle-solicitud="">
+      {antes}
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-subencabezado">
+        <dt className="text-texto-secundario">Estado</dt>
+        <dd className="text-texto">{textoEstado(s, espera, zona)}</dd>
+        <dt className="text-texto-secundario">Diagnóstico</dt>
+        <dd className="text-texto" data-diagnostico="">
+          <CodigoYTexto codigo={s.diagnosticoCie10} texto={s.diagnostico} />
+        </dd>
+        <dt className="text-texto-secundario">Operación</dt>
+        <dd className="text-texto" data-procedimiento="">
+          <CodigoYTexto codigo={s.procedimientoCie9} texto={s.procedimiento} />
+        </dd>
+        <dt className="text-texto-secundario">Prioridad</dt>
+        <dd className="text-texto">{s.prioritaria ? "Prioritario" : "Puede esperar"}</dd>
+        <dt className="text-texto-secundario">Ruta</dt>
+        <dd className="text-texto">{NOMBRE_RUTA[s.ruta]}</dd>
+        <dt className="text-texto-secundario">La mandaste</dt>
+        <dd className="text-texto">el {fechaDiaMes(s.enviadaEl)}</dd>
+      </dl>
+
+      <section className="flex flex-col gap-2" aria-label="Archivos del protocolo">
+        <h3 className="text-pie font-semibold tracking-[0.02em] text-texto-secundario uppercase">
+          Archivos del protocolo
+        </h3>
+        {archivos}
+      </section>
+      <RetirarPropia s={s} alRetirar={alRetirar} />
     </div>
   );
 }

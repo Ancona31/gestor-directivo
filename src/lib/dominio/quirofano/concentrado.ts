@@ -71,25 +71,27 @@ export interface SolicitudServicio {
   operadaEl: string | null;
   suspendidaEl: string | null;
   cerradaEl: string | null;
-  espera: number;
+  /** Días hábiles; null si la lectura no los trae («Mis solicitudes», sin contar las de la cola). */
+  espera: number | null;
   esperaCorre: boolean;
   semaforo: "verde" | "naranja" | "rojo" | null;
   incapacidad: { tipo: TipoIncapacidad; inicio: string; dias: number; prolongada: boolean } | null;
   diagnosticoCie10: string;
   /** Lo que se muestra junto al código: el complemento o, sin él, el nombre del catálogo. */
   diagnostico: string;
-  /** El complemento del médico tal cual (vacío si no escribió). */
-  diagnosticoComplemento: string;
+  /** El complemento del médico tal cual (vacío si no escribió; null si la lectura no lo separa). */
+  diagnosticoComplemento: string | null;
   diagnosticoCatalogo: string;
   diagnosticoGrupo: string;
   diagnosticoGrupoTexto: string;
   procedimientoCie9: string;
   procedimiento: string;
-  procedimientoComplemento: string;
+  procedimientoComplemento: string | null;
   procedimientoCatalogo: string;
   prioritaria: boolean;
   ruta: "ambulatoria" | "con_ingreso";
-  protocolo: Record<PuntoProtocolo, { fecha: string; vence: string }>;
+  /** null si no se leyó (no se inventa que algo venció). */
+  protocolo: Record<PuntoProtocolo, { fecha: string; vence: string }> | null;
   archivos: number;
   requiereMaterial: boolean;
   material: { nombre: string; estado: EstadoMaterial } | null;
@@ -244,7 +246,7 @@ export function pasaFiltros(
     const t = s.incapacidad?.tipo;
     if (!t || !((f.rt && t === "RT") || (f.eg && t === "EG"))) return false;
   }
-  if (f.vence && !protocoloDe(s, hoy).alerta) return false;
+  if (f.vence && !protocoloDe(s, hoy)?.alerta) return false;
   return coincideBusqueda(s, f.q);
 }
 
@@ -291,6 +293,12 @@ function bloqueDeEstado(s: SolicitudServicio): number {
   return esActiva(s) ? 0 : s.estado === "operada" ? 1 : 2;
 }
 
+/** Compara dos números; sin dato, al final en los dos sentidos. */
+function sinDatoAlFinal(a: number | null, b: number | null, d: 1 | -1): number {
+  if (a === null || b === null) return Number(a === null) - Number(b === null);
+  return (a - b) * d;
+}
+
 export function ordenar(
   lista: readonly SolicitudServicio[],
   orden: Orden,
@@ -300,7 +308,7 @@ export function ordenar(
   const cmp = (a: SolicitudServicio, b: SolicitudServicio): number => {
     switch (orden.clave) {
       case "espera":
-        return (a.espera - b.espera) * d;
+        return sinDatoAlFinal(a.espera, b.espera, d);
       case "incapacidad":
         return ((a.incapacidad?.dias ?? -1) - (b.incapacidad?.dias ?? -1)) * d;
       case "fecha":
@@ -312,7 +320,7 @@ export function ordenar(
         return (
           grupoSugerido(a) - grupoSugerido(b) ||
           Number(b.prioritaria) - Number(a.prioritaria) ||
-          b.espera - a.espera
+          sinDatoAlFinal(a.espera, b.espera, -1)
         );
     }
   };
@@ -506,7 +514,7 @@ export function resumen(
     enCola: n("en_cola"),
     programadas: n("programada"),
     suspendidas: n("suspendida"),
-    largas: del.filter((s) => s.esperaCorre && s.espera >= umbral).length,
+    largas: del.filter((s) => s.esperaCorre && (s.espera ?? 0) >= umbral).length,
   };
 }
 
@@ -542,11 +550,13 @@ export interface ProtocoloVisto {
  * el día anterior a su vencimiento (vigencias.ts). Programada: lo que vence el día de la cirugía o
  * antes cuenta como vencido «antes de la cirugía». Cerrada u operada: no aplica.
  */
-export function protocoloDe(s: SolicitudServicio, hoy: string): ProtocoloVisto {
+export function protocoloDe(s: SolicitudServicio, hoy: string): ProtocoloVisto | null {
+  const { protocolo } = s;
+  if (!protocolo) return null;
   const activa = esActiva(s);
   const cirugia = s.estado === "programada" ? s.fechaCirugia : null;
   const puntos = PUNTOS_PROTOCOLO.map((punto): PuntoVisto => {
-    const { fecha, vence } = s.protocolo[punto];
+    const { fecha, vence } = protocolo[punto];
     const dias = diasEntre(hoy, vence);
     const antes = !!cirugia && vence <= cirugia && dias > 0;
     const estado: EstadoPunto = !activa

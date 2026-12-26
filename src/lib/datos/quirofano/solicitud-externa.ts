@@ -92,13 +92,24 @@ export interface MiSolicitud {
   /** Retiro lógico (QX, 0891): quién, cuándo y por qué; null si sigue viva. */
   retiro: RetiroSolicitud | null;
   /** Q3B: la causa de la suspensión o cancelación («Material · falta de insumos»). */
-  suspension: { tipo: "suspendida" | "cancelada"; causa: string; queFalta: string | null } | null;
+  suspension: {
+    tipo: "suspendida" | "cancelada";
+    causa: string;
+    queFalta: string | null;
+    /** Cuándo se registró. */
+    en: string | null;
+  } | null;
   /** Fechas del protocolo declarado, solo de las que siguen vivas; null si no se pudieron leer. */
   protocolo: ProtocoloExterna | null;
 }
 
 function suspensionDe(v: unknown): MiSolicitud["suspension"] {
-  const x = v as { tipo?: unknown; causa_texto?: unknown; que_falta?: unknown } | null;
+  const x = v as {
+    tipo?: unknown;
+    causa_texto?: unknown;
+    que_falta?: unknown;
+    en?: unknown;
+  } | null;
   if (
     !x ||
     (x.tipo !== "suspendida" && x.tipo !== "cancelada") ||
@@ -109,8 +120,12 @@ function suspensionDe(v: unknown): MiSolicitud["suspension"] {
     tipo: x.tipo,
     causa: x.causa_texto,
     queFalta: typeof x.que_falta === "string" ? x.que_falta : null,
+    en: typeof x.en === "string" ? x.en : null,
   };
 }
+
+/** Cuántas manda la base de una vez (`app.mis_solicitudes`): las más recientes. */
+export const TOPE_MIS_SOLICITUDES = 200;
 
 export async function leerMisSolicitudes(cliente: ClienteSupabase): Promise<MiSolicitud[]> {
   const { data, error } = await cliente.schema("app").rpc("mis_solicitudes");
