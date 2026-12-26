@@ -12,6 +12,7 @@ import type {
   MomentoEstudio,
   MotivoSinEstudio,
 } from "@/lib/dominio/censo/estudios-de-imagen";
+import type { Adjunto } from "@/lib/dominio/censo";
 import { pideFoto } from "@/lib/dominio/pendientes-recurrentes";
 import { conUnReintento } from "@/lib/datos/errores";
 import { errorCenso } from "./errores";
@@ -164,6 +165,14 @@ export async function fotosGuardadas(
   pendienteId: string,
 ): Promise<number> {
   return Number(await llamar(cliente, "fotos_guardadas", { p_pendiente: pendienteId })) || 0;
+}
+
+/** Las fotos vivas de un pendiente, de la primera a la última (1386). */
+export async function fotosDelPendiente(
+  cliente: ClienteSupabase,
+  pendienteId: string,
+): Promise<Adjunto[]> {
+  return (await llamar(cliente, "fotos_del_pendiente", { p_pendiente: pendienteId })) as Adjunto[];
 }
 
 /** De estos pendientes, los que se pidieron «Con foto» y aún no la tienen (1315). */

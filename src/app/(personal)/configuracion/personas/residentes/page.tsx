@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { pestanaPersonas } from "@/lib/navegacion/configuracion";
 import { PaginaDelJefe } from "../../_comun/piezas";
+import { RelojDelServicio } from "../../../jefatura/_componentes/RelojDelServicio";
 import { leerEsperan, leerPersonas } from "../_personas/datos";
 import { ListaPersonas } from "../_personas/ListaPersonas";
 import { PantallaPersonas } from "../_personas/PantallaPersonas";
@@ -34,7 +35,9 @@ async function Contenido({
   const seleccion = lectura.personas.some((p) => p.id === pedida) ? pedida : null;
   return (
     <PantallaPersonas actual="residentes" esperan={esperan}>
-      <ListaPersonas lectura={lectura} seleccion={seleccion} />
+      <RelojDelServicio>
+        <ListaPersonas lectura={lectura} seleccion={seleccion} />
+      </RelojDelServicio>
     </PantallaPersonas>
   );
 }
