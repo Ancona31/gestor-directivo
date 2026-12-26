@@ -8,10 +8,12 @@ import {
   concentradoDe,
   firmaDe,
   horario,
+  loQueNoChoco,
   loQueQueda,
   loQueVe,
   lunesDe,
   marcarNinguna,
+  marcasConLoSuyo,
   marcasDe,
   nssEnGrupos,
   rangoDeSemana,
@@ -235,5 +237,53 @@ describe("dos personas de la misma empresa", () => {
     expect(nota("Falta el motor", [cambio("a", "sin_existencia")]).notaJunta).toBeNull();
     expect(nota("x".repeat(295)).notaJunta).toBeNull();
     expect(nota("")).toMatchObject({ tuyo: "Sin nota", notaJunta: null });
+  });
+
+  it("«Dejar lo de ahora» suelta solo lo que chocó: lo demás marcado y la nota siguen", () => {
+    const s = una();
+    const m = { tengo: ["b"], nota: "Llega el lunes" };
+    const suyo = loQueNoChoco(s, m, loQueVe(s), {
+      tipo: "cambio",
+      datos: [cambio("a", "confirmada"), cambio("d", "confirmada")],
+    });
+    expect(suyo).toMatchObject({ renglones: { b: true }, nota: "Llega el lunes" });
+    // Al volver a leer: su compañera tiene la «a» y el juego; la «b» sigue sin contestar.
+    const si = { estado: "confirmada", contestada: true, marcada: true };
+    const leida = (b: Record<string, unknown>, x: Record<string, unknown> = {}) =>
+      una(x, [
+        { opcion_id: "o1", orden: 1, nombre: "DHS", renglones: [pieza("a", si), pieza("b", b)] },
+        {
+          opcion_id: "o2",
+          orden: 2,
+          nombre: "PFN",
+          renglones: [{ tipo: "juego", nombre: "J", claves: [clave("c", si), clave("d", si)] }],
+        },
+      ]);
+    expect(marcasConLoSuyo(leida({}), suyo)).toEqual({
+      nota: "Llega el lunes",
+      opciones: { o1: { si: ["a", "b"], no: false }, o2: { si: ["c"], no: false } },
+    });
+    // Alguien contestó la «b» o la nota mientras tanto: eso ya no se pisa.
+    const no = { estado: "sin_existencia", contestada: true, marcada: false };
+    const otra = marcasConLoSuyo(leida(no, { nota: "Sin motor" }), suyo);
+    expect(otra.opciones.o1.si).toEqual(["a"]);
+    expect(otra.nota).toBe("Sin motor");
+  });
+
+  it("lo que no se tocó no se guarda como suyo", () => {
+    const s = una({}, [
+      {
+        opcion_id: "o1",
+        orden: 1,
+        nombre: "DHS",
+        renglones: [pieza("a", { estado: "confirmada", contestada: true, marcada: true })],
+      },
+    ]);
+    const nada = loQueNoChoco(s, { tengo: ["a"], nota: " " }, loQueVe(s), {
+      tipo: "cambio",
+      datos: [],
+    });
+    expect(nada).toMatchObject({ renglones: {}, nota: undefined });
+    expect(marcasConLoSuyo(s, nada)).toEqual(marcasDe(s));
   });
 });
