@@ -68,7 +68,7 @@ export function useChoqueDeCambios({
   limpiar: () => void;
   escribir: (dato: string, valor: unknown) => string;
 }) {
-  const { clave, guardado } = useVisto("cambios", SIN_DATOS);
+  const { clave, soltarClave, guardado } = useVisto("cambios", SIN_DATOS);
   // Se conserva al cerrar: la tarjeta sigue pintada mientras sale.
   const [conflicto, setConflicto] = useState<Conflicto | null>(null);
   const [abierta, setAbierta] = useState(false);
@@ -83,9 +83,20 @@ export function useChoqueDeCambios({
     return [
       async () => {
         const r = await p.accion(clave(p.envio));
-        if (r.ok || !r.choque || !p.alChocar) return r;
+        if (r.ok || !r.choque) return r;
+        const choque = r.choque;
+        // Sin tarjeta se dice el error; volver a tocar, ya sabiéndolo, es otro guardado.
+        if (!p.alChocar) {
+          soltarClave(choque);
+          return r;
+        }
         choco = true;
-        abrir({ modo: "elegir", choque: r.choque, ...p.alChocar(r.choque) });
+        const eleccion = p.alChocar(choque);
+        const poner = () => {
+          soltarClave(choque);
+          eleccion.poner();
+        };
+        abrir({ modo: "elegir", choque, ...eleccion, poner });
         return { ok: true, valor: null };
       },
       (valor) => {
