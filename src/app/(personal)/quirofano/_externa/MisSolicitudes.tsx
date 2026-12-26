@@ -151,6 +151,10 @@ export function MisSolicitudes({
         descripcion="Usa «Solicitar cirugía» para mandar a un paciente de la consulta a la cola."
       />
     ),
+    necesita: (renglon) => {
+      const s = porCirugia.get(renglon.cirugiaId);
+      return s ? queNecesita(s, hoy, vigencias) : [];
+    },
     nota:
       solicitudes.length >= TOPE_MIS_SOLICITUDES
         ? `Se ven las ${TOPE_MIS_SOLICITUDES} más recientes.`

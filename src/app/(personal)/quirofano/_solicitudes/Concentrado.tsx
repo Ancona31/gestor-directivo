@@ -106,6 +106,8 @@ export interface VistaMias {
   nueva: ReactNode;
   /** Si no ha mandado ninguna. */
   vacia: ReactNode;
+  /** Lo que una solicitud necesita del médico, un renglón por cosa; se ve bajo su estado. */
+  necesita: (s: SolicitudServicio) => string[];
   /** Al pie de la lista (p. ej. que no caben todas). */
   nota?: string | null;
   /** La lista del teléfono: ya filtrada y ordenada. `ordenElegido`: alguien tocó «Orden». */
@@ -438,8 +440,9 @@ export function Concentrado({
       />
     ),
   });
-  const unRenglon = useUnRenglon();
-  // En un solo renglón, los filtros no dejan lugar: la cuenta va a la derecha del buscador.
+  // En un solo renglón, los filtros no dejan lugar: la cuenta va a la derecha del buscador. Sin el
+  // filtro del médico sí cabe con ellos.
+  const unRenglon = useUnRenglon() && !mias;
   const cuenta = (
     <span className="cs-cuenta cs-solo-escritorio">
       {nActivos ? (
@@ -608,7 +611,7 @@ export function Concentrado({
               ) : (
                 <>
                   <Tabla
-                    mias={!!mias}
+                    necesita={mias?.necesita}
                     lista={lista}
                     hoy={hoy}
                     zona={zona}
@@ -1146,7 +1149,7 @@ function Vacio({ alLimpiar, buscando }: { alLimpiar: () => void; buscando: boole
 }
 
 function Tabla({
-  mias,
+  necesita,
   lista,
   hoy,
   zona,
@@ -1157,8 +1160,8 @@ function Tabla({
   alLimpiar,
   buscando,
 }: {
-  /** Sin el médico ni lo que «Mis solicitudes» todavía no lee (material y sangre). */
-  mias: boolean;
+  /** «Mis solicitudes»: sin el médico ni lo que todavía no lee (material y sangre). */
+  necesita?: VistaMias["necesita"];
   lista: SolicitudServicio[];
   hoy: string;
   zona: string;
@@ -1173,6 +1176,7 @@ function Tabla({
     orden.clave === c ? (
       <Icono nombre={orden.dir < 0 ? "chevron-abajo" : "chevron-arriba"} tamano={11} grosor={2.6} />
     ) : null;
+  const mias = !!necesita;
   const aria = (c: "espera" | "incapacidad") =>
     orden.clave === c ? (orden.dir < 0 ? "descending" : "ascending") : "none";
   return (
@@ -1260,6 +1264,11 @@ function Tabla({
                 {lineaEstado(s, zona) ? (
                   <div className="cs-est2">{lineaEstado(s, zona)}</div>
                 ) : null}
+                {necesita?.(s).map((x) => (
+                  <div key={x} className="cs-est2" data-necesita="">
+                    {x}
+                  </div>
+                ))}
               </td>
               {mias ? null : (
                 <td className="cs-c-med">

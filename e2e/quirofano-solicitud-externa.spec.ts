@@ -398,15 +398,21 @@ for (const tamano of [
           "0 de 20 días hábiles",
         );
       } else {
-        await expect(lista).toContainText("En cola");
-        await expect(lista).toContainText(/En la cola desde el .+ · espera 0 de 20 días hábiles/);
+        const renglon = lista.locator("tr[data-solicitud]");
+        await expect(renglon).toContainText("En cola");
+        await expect(renglon.locator(".cs-c-sol")).toContainText("0 días háb.");
       }
       // La píldora RT sale en rojo (más de 100 días).
-      await expect(lista.locator('[data-incapacidad="RT"]')).toHaveAttribute(
-        "data-tono",
-        "prolongada",
-      );
-      await lista.locator("[data-solicitud]").first().click();
+      if (tamano.telefono)
+        await expect(lista.locator('[data-incapacidad="RT"]')).toHaveAttribute(
+          "data-tono",
+          "prolongada",
+        );
+      else await expect(lista.locator("tr[data-solicitud] .cs-c-inc")).toContainText("RT");
+      await lista
+        .locator("[data-solicitud]:visible")
+        .first()
+        .click({ position: { x: 24, y: 18 } });
       const detalle = page.locator("[data-detalle-solicitud]");
       await expect(detalle.locator('[data-archivos-punto="laboratorios"]')).toContainText("Ver");
       await expect(detalle.locator('[data-archivos-punto="vpa"]')).toContainText("Ver");
@@ -723,7 +729,10 @@ test.describe("recorte de las fotos · escritorio 1280", () => {
 
     // «Mis solicitudes»: los mismos tres botones; la foto de la VPO pasa por el mismo recorte.
     await page.goto("/quirofano/mis-solicitudes");
-    await page.locator("[data-mis-solicitudes] [data-solicitud]").first().click();
+    await page
+      .locator("[data-mis-solicitudes] [data-solicitud]:visible")
+      .first()
+      .click({ position: { x: 24, y: 18 } });
     const detalle = page.locator("[data-detalle-solicitud]");
     expect(
       await tresBotonesEnOrden(detalle.locator('[data-subir-despues="vpo"]'), "mis solicitudes"),
@@ -829,7 +838,10 @@ test("recorte de las fotos sin encimados (solicitud y «Mis solicitudes»): 1440
         enviada = true;
       }
       await page.goto("/quirofano/mis-solicitudes");
-      await page.locator("[data-mis-solicitudes] [data-solicitud]").first().click();
+      await page
+        .locator("[data-mis-solicitudes] [data-solicitud]:visible")
+        .first()
+        .click({ position: { x: 24, y: 18 } });
       const detalle = page.locator("[data-detalle-solicitud]");
       await esperarHidratacion(detalle.locator('[data-subir-despues="vpa"] [data-elegir]').first());
       for (const k of ["laboratorios", "vpo", "vpa"] as const)

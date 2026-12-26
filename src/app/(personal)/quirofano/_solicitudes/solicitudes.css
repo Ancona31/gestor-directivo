@@ -1374,11 +1374,21 @@
 }
 
 /* ── «Mis solicitudes»: la misma pieza con los grupos del médico en el teléfono ─────────────────── */
+/* Lo que necesita del médico, bajo el estado. */
+.cs-est2[data-necesita] {
+  max-width: 200px;
+  color: var(--color-rojo-texto);
+  font-weight: 600;
+  white-space: normal;
+}
 @media (max-width: 639px) {
   [data-mis-solicitudes] .cs-marco {
     background: none;
     box-shadow: none;
     border-radius: 0;
+  }
+  [data-mis-solicitudes] .cs-tarjetas {
+    padding-top: 12px;
   }
   [data-mis-solicitudes] .cs-vacio {
     border-radius: 12px;
