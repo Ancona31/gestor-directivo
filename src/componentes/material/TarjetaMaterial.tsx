@@ -87,12 +87,16 @@ export function TarjetaMaterial({
     <div className="mto">
       <section className="mto-tarjeta" aria-label="Material" data-tarjeta-material={p.estado}>
         <header>
-          <InsigniaMaterial
-            grande
-            estado={p.estado}
-            opcion={p.opcionConfirmada}
-            nombre={p.opciones.find((o) => o.orden === p.opcionConfirmada)?.nombre}
-          />
+          {p.operada && !pedido && !p.enTexto ? (
+            <small data-operada-sin-pedido="">Se operó sin pedido de material</small>
+          ) : (
+            <InsigniaMaterial
+              grande
+              estado={p.estado}
+              opcion={p.opcionConfirmada}
+              nombre={p.opciones.find((o) => o.orden === p.opcionConfirmada)?.nombre}
+            />
+          )}
           <span className="mto-acciones">
             {pedido ? (
               <>

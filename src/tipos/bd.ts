@@ -3228,6 +3228,9 @@ export type Database = {
 "material_al_dia":
 { Args: { "p_solicitud": string }; Returns: undefined
                            },
+"material_al_operar":
+{ Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']>,"p_quien": string }; Returns: number
+                           },
 "material_claves_de_empresa":
 { Args: { "p_empresa": string,"p_servicio": string,"p_solicitud": string }; Returns: Database["public"]['Tables']["solicitud_material_claves"]['Row'][]
                           SetofOptions: {
@@ -3249,6 +3252,9 @@ export type Database = {
                            },
 "material_de_estancia":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: Json
+                           },
+"material_desde":
+{ Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: string
                            },
 "material_destino":
 { Args: { "p_cirugia": string,"p_estancia": string,"p_servicio": string,"p_unidad": string }; Returns: Record<string, unknown>
@@ -3350,6 +3356,9 @@ export type Database = {
 { Args: Record<PropertyKey, never>; Returns: {
               "cirugia_id": string,"dia": string,"falta": (string)[],"paciente": string,"procedimiento": string
             }[]
+                           },
+"material_va_a_otra":
+{ Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_desde": string }; Returns: boolean
                            },
 "medico_tratante_valido":
 { Args: { "medico": string,"servicio": string }; Returns: boolean

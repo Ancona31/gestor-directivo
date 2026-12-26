@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Boton, Esqueleto, Modal } from "@/componentes/ui";
 import { SIN_CONEXION } from "@/componentes/material/fuentes";
-import { TEXTO_NO_CAMBIA, type PedidoMaterial } from "@/lib/material/pedido";
+import { TEXTO_NO_CAMBIA, YA_SE_OPERO, type PedidoMaterial } from "@/lib/material/pedido";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { leerPedido } from "../_material/acciones";
 import { PanelConVale } from "../_material/PanelConVale";
@@ -89,7 +89,7 @@ export function PanelMaterial({
             </p>
           ) : pedido ? (
             <p role="status" className="text-subencabezado text-texto-secundario">
-              {TEXTO_NO_CAMBIA[pedido.motivoNoCambia ?? "cerrado"]}
+              {pedido.operada ? YA_SE_OPERO : TEXTO_NO_CAMBIA[pedido.motivoNoCambia ?? "cerrado"]}
             </p>
           ) : (
             <Esqueleto forma="bloque" className="h-40 w-full" />

@@ -1,4 +1,4 @@
-# Material · actualizado 24-dic-2026
+# Material · actualizado 26-dic-2026
 
 Comprobado leyendo el código de `develop` (a99701e); no se corrió la app ni sus pruebas. Lo marcado **[doc]** solo lo dicen documentos o la sesión anterior. `P` = `src/app/(personal)`, `L` = `src/lib`.
 
@@ -7,11 +7,13 @@ Comprobado leyendo el código de `develop` (a99701e); no se corrió la app ni su
 - **Pedir material:** de 1 a 3 opciones, observaciones y vale PDF con folio. Se pide en la ficha y el pendiente de Piso, Mi servicio, la mesa, la solicitud externa y la urgencia.
 - **Quién lo cambia** (lo decide la base, 1293): internado sin fecha, cualquiera del servicio; ya pedido y con fecha, externa enviada o urgencia ya pedida, solo jefatura.
 - **Jefatura** ve empresas y piezas sin contrato, y confirma a mano. Los demás no ven empresa ni precio.
+- **Ya operado** (1340): su material se ve en solo lectura y no se pide elegir. Otra cirugía por hacer pide el suyo, sin heredar el de la anterior.
 - **Proveedor** (`/proveedor`): cirugías de hoy a un mes, concentrado y próximos sin fecha. Contesta hasta el día anterior; lo de hoy y las urgencias solo los ve. La base filtra por su empresa.
 - **Material usado:** se anota al cerrar la cirugía o después: opción usada o «No se usó», longitudes y cuántas. No detiene el cierre. El precio del día queda guardado, solo para jefatura.
 
 ## Qué falta o falla
 - **Hoja de consumo de enfermería** (fase 13): no existe. Faltan la hoja, su impresión, su foto (hay tipo de archivo `hoja_consumo`, sin pantalla) y el cotejo con lo que anotó el médico. El formato oficial no está en el repositorio.
+- **Al cerrar la cirugía queda abierto su pendiente de material** si nadie lo eligió; comprobado en la base. Falta que el cierre (Quirófano) llame a `app.material_al_operar(c, v_quien)`, ya lista en la 1340: cierra ese pendiente y liga a la urgencia el pedido que esperaba en Piso.
 - **Avance de los contratos** (fase 13): el costo se guarda en `material_usado_costos`, pero ninguna pantalla lo lee.
 - **Falla al corregir lo usado:** si se anula el cierre, jefatura cambia el pedido y se vuelve a cerrar, el borrador conserva la opción anulada (`L/material/usado.ts:148`) y la base la rechaza (1288:289). Se sale eligiendo otra opción. Hallada por lectura, sin reproducir.
 - **`/proveedor` no se actualiza en vivo**, solo al volver a la app (`VistaProveedor.tsx:41`). Fue a propósito, para no impedir el bloqueo de la sesión **[doc]**; la fase 9 pide «ve su pedido al momento».
@@ -36,7 +38,7 @@ Buscado en el código de Material, en sus imports y en las funciones vigentes de
 - **Código:** `P/{_material,configuracion/material,proveedor}`, `src/componentes/material`, `L/{material,datos/material,servidor/material}`, `L/pdf/plantillas/vale-material.tsx`, `src/app/api/material`, `scripts/material`.
 - **Tablas (23):** `claves_material_nacional`, `claves_material`, `claves_equivalentes`, `empresas_proveedoras`, `contratos_material`, `contrato_{extensiones,grupos,claves,discrepancias}`, `juegos_material`, `juego_claves`, `sistemas_material`, `sistema_renglones`, `importaciones_contrato`, `importacion_renglones`, `material_cambios_proveedor`, `solicitud_material_{pedidos,opciones,renglones,claves}`, `material_usado`, `material_usado_{renglones,costos}`. Todas con unidad y servicio, salvo la primera, que es el catálogo nacional de solo lectura.
 - **Dueño por confirmar con Base:** `solicitudes_material` y `cirugia_material_usado` (nacieron en Quirófano), `proveedores_miembros` (Acceso), `P/_piso/PanelMaterial.tsx`, `P/quirofano/cierre/_cierre/MaterialTrasCerrar.tsx`.
-- **Migraciones:** 1265 a 1294; la 1295 es de Piso sobre material. **Pruebas:** SQL 1265 a 1295 y `concurrencia_material.sh`; e2e `quirofano-material`, `material-al-dia`, `piso-elegir-material`, `acceso-proveedor*`.
+- **Migraciones:** 1265 a 1294 y 1340 (número provisional); la 1295 es de Piso sobre material. **Pruebas:** SQL 1265 a 1295 y `concurrencia_material.sh`; e2e `quirofano-material`, `material-al-dia`, `piso-elegir-material`, `acceso-proveedor*`.
 
 ## Reglas que no se ven en el código y por qué
 Palabras de Ángel, en `docs/especificacion/origen/material-de-osteosintesis.md`, salvo donde se indica.
@@ -47,7 +49,8 @@ Palabras de Ángel, en `docs/especificacion/origen/material-de-osteosintesis.md`
 - **Primero «Guardar» y luego «Imprimir»**, en toda la app (23-dic). La maqueta autorizada aún dice «Pedir e imprimir vale».
 
 ## Trampas conocidas
-- 1290, 1293, 1294 y 1295 cambian funciones reemplazando su texto: la versión vigente se lee en una base migrada, no en un archivo.
+- Lo de una cirugía y lo de la siguiente se separa por la hora en que se cerró la primera (`app.material_desde`): lo pedido antes es de la hecha.
+- 1290, 1293, 1294, 1295 y 1340 cambian funciones reemplazando su texto: la versión vigente se lee en una base migrada, no en un archivo.
 - Al guardar, la base cierra el pendiente: el panel no puede vivir dentro de ese renglón, o se pierde «Imprimir».
 - `material_usado` (nueva) y `cirugia_material_usado` (0940) conviven; anular un cierre conserva la nueva. Cambiar el día borra confirmaciones; cambiar hora o sala, no.
 - Dos personas a la vez dejan «Guardando…» sin fin con PostgREST menor a 16; en local, usar 16 o posterior **[doc]**. `BD_LOCAL` no acepta guiones **[doc]**.

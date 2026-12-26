@@ -84,6 +84,22 @@ describe("tarjeta de material", () => {
     );
     expect(ver("solicitado", { ...base })).not.toContain("No requiere");
   });
+  it("ya operado: se ve y se imprime su material, sin elegir, cambiar ni marcar nada", () => {
+    const hecha = {
+      abierto: false,
+      puede_cambiar: false,
+      motivo_no_cambia: "cerrado",
+      operada: true,
+    };
+    const html = tarjeta({ ...hecha, es_jefe: true, sin_confirmar: true });
+    for (const t of ["DHS", "Ver las piezas pedidas", "Imprimir solicitud"])
+      expect(html).toContain(t);
+    expect(html).not.toMatch(/Elegir material|Cambiar el pedido|a mano|confirmación|Falta elegir/);
+    const sin = { estado: "no_requiere", solicitud_id: null, version: null, opciones: [] };
+    const vacia = tarjeta({ ...hecha, ...sin });
+    expect(vacia).toContain("Se operó sin pedido de material");
+    expect(vacia).not.toMatch(/No requiere|Elegir material/);
+  });
   it("cada vale es de su cirugía o de su estancia", () => {
     expect(rutaDelVale({ cirugiaId: "a" })).toBe("/api/material/vale?cirugia=a");
     expect(rutaDelVale({ estanciaId: "b" })).toBe("/api/material/vale?estancia=b");

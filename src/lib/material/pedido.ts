@@ -90,6 +90,9 @@ export const TEXTO_NO_CAMBIA: Record<MotivoNoCambia, string> = {
   externa: "Ya se envió: el material solo lo cambia la jefatura.",
   urgencia: "Ya se pidió: solo lo cambia la jefatura.",
 };
+/** Por qué no se elige material desde Piso a quien ya se operó, y qué hacer si va a otra cirugía. */
+export const YA_SE_OPERO =
+  "Ya se operó. Si va a otra cirugía, inicia su protocolo o agrega su pendiente de material.";
 const motivoDe = (v: unknown): MotivoNoCambia | null =>
   typeof v === "string" && Object.hasOwn(TEXTO_NO_CAMBIA, v) ? (v as MotivoNoCambia) : null;
 
@@ -99,6 +102,8 @@ export interface PedidoMaterial {
   esJefe: boolean;
   /** La cirugía sigue viva (o el paciente, internado). */
   abierto: boolean;
+  /** Es el de una cirugía ya hecha: solo se ve (1340). */
+  operada: boolean;
   /** Quien mira puede pedirlo, si no hay pedido, o cambiarlo, si ya lo hay (1293). Lo decide la base. */
   puedeCambiar: boolean;
   /** Por qué no; null si puede. */
@@ -165,6 +170,7 @@ export function pedidoDe(v: unknown): PedidoMaterial {
     estado: estadoDe(p.estado),
     esJefe: p.es_jefe === true,
     abierto: p.abierto === true,
+    operada: p.operada === true,
     puedeCambiar: p.puede_cambiar === true,
     motivoNoCambia: motivoDe(p.motivo_no_cambia),
     solicitudId: textoONulo(p.solicitud_id),
@@ -234,6 +240,8 @@ export function textoDePedido(p: PedidoMaterial): string {
 
 /** Lo que conviene saber del momento del pedido (o null). `aviso` va en naranja. */
 export function notaDePedido(p: PedidoMaterial): { texto: string; aviso: boolean } | null {
+  // Ya se operó: nadie tiene nada que confirmar.
+  if (p.operada) return null;
   if (p.estado === "solicitado" && p.sinConfirmar)
     return {
       texto: "Es para hoy: no se pide confirmación. Vale el papel.",
