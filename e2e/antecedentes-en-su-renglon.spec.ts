@@ -161,21 +161,33 @@ async function apuntarLoQueDice(r: Locator): Promise<() => Promise<string[]>> {
     });
 }
 
-/** Cuánto se movió cada opción, en vertical y horizontal, cuadro por cuadro, hasta que se llame lo que devuelve. */
+/**
+ * Las opciones ya terminaron de aparecer (entran 6 px desde abajo). No basta un tiempo fijo: con el equipo ocupado la
+ * animación empieza tarde, y se tomaba como «su lugar» donde todavía venían entrando.
+ */
+const yaAparecieron = (opciones: Locator) =>
+  opciones.first().evaluate(async (uno) => {
+    const grupo = uno.closest("[data-antecedente-opciones]")!;
+    await Promise.all(grupo.getAnimations().map((a) => a.finished));
+  });
+
+/**
+ * Cuánto se movió el centro de cada opción, en vertical y horizontal, cuadro por cuadro, hasta que se llame lo que
+ * devuelve. El centro: al oprimirla se encoge en su lugar, y eso no es moverse.
+ */
 async function vigilarLugares(opciones: Locator): Promise<() => Promise<number>> {
   const h = await opciones.first().evaluateHandle((uno) => {
     const grupo = uno.closest("[data-antecedente-opciones], [data-hoja-pregunta]")!;
     const cajas = () =>
-      [...grupo.querySelectorAll("button")].slice(0, 6).map((b) => b.getBoundingClientRect());
+      [...grupo.querySelectorAll("button")].slice(0, 6).map((b) => {
+        const c = b.getBoundingClientRect();
+        return { x: c.left + c.width / 2, y: c.top + c.height / 2 };
+      });
     const antes = cajas();
     const x = { mayor: 0, sigue: true };
     const mirar = () => {
       cajas().forEach((c, i) => {
-        x.mayor = Math.max(
-          x.mayor,
-          Math.abs(c.left - antes[i].left),
-          Math.abs(c.top - antes[i].top),
-        );
+        x.mayor = Math.max(x.mayor, Math.abs(c.x - antes[i].x), Math.abs(c.y - antes[i].y));
       });
       if (x.sigue) requestAnimationFrame(mirar);
     };
@@ -1006,7 +1018,8 @@ for (const tema of ["light", "dark"] as const)
           );
         // Al centro: abajo las taparía la barra de la app.
         await opciones.nth(2).evaluate((x) => x.scrollIntoView({ block: "center" }));
-        await page.waitForTimeout(500); // las opciones terminan de aparecer
+        await page.waitForTimeout(500);
+        await yaAparecieron(opciones);
         const antes = await lugares();
         const [uno, otro] = [await centroDe(opciones.nth(1)), await centroDe(opciones.nth(4))];
         const cuantoSeMovio = await vigilarLugares(opciones);
@@ -1027,10 +1040,10 @@ for (const tema of ["light", "dark"] as const)
         await opciones.nth(1).click();
         await expect(r.getByRole("alertdialog")).toBeVisible();
         await nadaSeCorta(page, r);
-        // El dedo cabe: 44 px en el teléfono.
+        // El dedo cabe: 44 px en el teléfono (su alto propio: la recién tocada aún puede venir encogida).
         if (viewport.width < 700)
           for (const b of await r.locator("[data-antecedente-opciones] button").all())
-            expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+            expect(await b.evaluate((x: HTMLElement) => x.offsetHeight)).toBeGreaterThanOrEqual(44);
         await foto(page, `${viewport.width}-${tema}-${nombre}`);
       }
     });
