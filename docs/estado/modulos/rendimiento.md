@@ -80,14 +80,14 @@ Ninguna tabla. `scripts/rendimiento/`: los guiones para repetir todo esto; cómo
 Usa la app completa y los datos de demostración. Todos los módulos usan sus metas y mediciones para cerrar una fase.
 
 ## Relevo
-RELEVO 26-dic-2026 (05:40 UTC)
-- **Lo primero, pedido 2026-12-26-37 (acortar la cola de pruebas):** un ayudante lo construye en la rama local `rendimiento-cola-pruebas`, que parte del PR 252 y lo incluye; no sube nada hasta que Rendimiento lo revise. Un PR con cuatro cambios: A, revisión rápida más `verificar` si solo cambian `docs/`, `.claude/` o `scripts/rendimiento/` (y las pruebas propias de `.claude/`); E, cancelar las corridas de un PR al cerrarlo, nunca las de `develop` ni `main`; F, repartir las e2e sin contar los archivos que siempre se omiten; C, la prueba 825 aparte y a la vez, sin cambiarla. Si falla cualquier parte, sale en rojo. Lo revisa Base, que cierra el 252 al unirlo. Tengo cedido `ci.yml`.
-- **Después, en PR aparte:** B, e2e con 3 trabajadores, solo con 10 corridas o más sin fallas nuevas; y dejar de cancelar las corridas de `develop`, cuando A y C hayan acortado la espera.
+RELEVO 26-dic-2026 (05:55 UTC)
+- **Pedido 2026-12-26-37 (acortar la cola de pruebas):** PR 264, revisado por Base; el Project Manager lo une en verde. No subirle nada.
+- **Sigue, en PR aparte y cuando el 264 esté unido:** B, e2e con 3 trabajadores, solo con 10 corridas o más de una parte sin fallas nuevas. En ese mismo PR: que `AVISOS-DE-TERCEROS.md` y `scripts/pruebas/casos/**/*.md` no cuenten como puro texto; una prueba para `.claude/hooks/al-arrancar.mjs`; y que `e2e/apoyo/omitidos.ts` no omita un archivo por un `test.skip` escrito dentro de un texto. Después, en otro PR: dejar de cancelar las corridas de `develop`, si la espera ya se acortó.
 - **Medido para la cola (146 corridas, 24 al 26-dic):** el freno es el tope de 20 máquinas a la vez; una corrida completa gasta unos 165 min de máquina; la 825 ocupa 295 de 628 s y se repite 5 veces.
-- **Comprobaciones en curso, con un ayudante y en este orden:** el último commit del PR 249 (Base) y el PR 238 (Material, `4466d0a0`, migración 1318). Luego el PR 244 (Quirófano, `445475ad`), solo los cuatro puntos de su mensaje y el tiempo de abrir. El detalle y los resultados van solo por mensaje al Project Manager.
-- **Entregadas:** 236, 240, 242, 243 y 252 pasan. El 246 ya está unido. El 256 (ajustes al aviso de relevo) lo revisa Acceso; avisar cuando su CI quede en verde.
+- **Comprobación en curso, con un ayudante:** PR 244 (Quirófano, `445475ad`), solo los cuatro puntos de su mensaje y el tiempo de abrir. El detalle y el resultado van solo por mensaje al Project Manager.
+- **Entregadas:** 236, 240, 242, 243, 249 y 252 pasan; 238 (`4466d0a0`) pasa con tres casos raros que decide el Project Manager. El 246 y el 256 ya están unidos.
 - **Orden de migraciones:** 1317 (PR 249), 1318 (238) y 1319 (244). La base de pruebas rechaza un número menor que el último aplicado.
 - **Cómo se resumen las sesiones:** en 0.8 × (`autoCompactWindow` − 20 mil), porque la nube trae `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=80`. La clave se lee al arrancar o reanudar; los ganchos, en vivo.
 - **Trampas al revisar:** hay una sola base local: una revisión a la vez. Con una hoja abierta la app aplaza el refresco en vivo, y lo propio no se relee: probar con dos personas y la hoja cerrada. Un enlace nuevo de la misma persona deja sin efecto su sesión. Al detener a un ayudante mueren también los procesos que él inició, incluido Docker.
-- **Pendiente de respuesta:** la aplicación no dejó cancelar en GitHub la corrida del PR 248; lo decide el Project Manager.
-- **Primer paso:** recibir a los ayudantes; revisar y subir el pedido 37.
+- **Preguntas abiertas:** ninguna.
+- **Primer paso:** entregar el 244 y empezar el PR de B.
