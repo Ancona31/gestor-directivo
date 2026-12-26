@@ -12,6 +12,7 @@ Lo que solo estaba en la conversación. El estado de cada pedido está en `TABLE
    - Los de Piso traen números provisionales 1380, 1390 y 1395, y el enlace del día 1317. El final se da al unir. Los de Piso deben adaptarse a `verificar:guardados`.
 4. **Revisiones que faltan:** lo corregido del 240 y del 242 lo comprueba Rendimiento; lo corregido del 241, Quirófano; el 238 de Material, una sesión que no lo construyó (Rendimiento es la más libre); la franja y el enlace del día de Quirófano, también. El enlace necesita revisión de privacidad con cuidado: los datos que no se enseñan no deben llegar a la página.
 5. **Relevos, uno a la vez y con el sí de Ángel:** Base, al unir 233 y 234; Acceso, al unir 231 y 232; Material, al unir el 238; Piso, al unir 240 a 242; Quirófano, al terminar la franja, el enlace y sus revisiones. A las cuatro se les dijo, o se les dirá, que no tomen nada más.
+   - Piso nueva ya está creada (26-dic). Falta que la que sale diga en qué rama quedó su relevo, pasárselo a la nueva, que repita en cinco renglones qué entendió, y mandarle su primer pedido.
 6. **Para el relevo de Piso:** Alergias de la fase 1 (con «Pedir confirmación» y «Preguntar por el nuevo»); la entrega de guardia, donde una cirugía podría salir dos veces (visto leyendo, falta reproducir); «Cirugías hoy» del tablero del jefe, con el mismo conjunto que «Cómo va la guardia»; y construir la maqueta de pendientes cuando Ángel la apruebe.
 
 ## Decidido por el PM y ya contado a Ángel (puede cambiarlo)

@@ -9,7 +9,8 @@ Solo escribe el PM. Lo terminado se queda hasta cerrar la fase; luego se borra d
 | Sesión | Qué cuida | Situación | Siguiente paso | Id |
 |---|---|---|---|---|
 | Base | Separación entre hospitales, avisos en vivo, protección de guardados, cuenta del dueño | Pasó su límite | Poner al día los PR 233 y 234; luego, relevo | `session_01SFKuRUemeSW1rkjuQ37WxE` |
-| Piso | Pacientes, pendientes, guardias, pase de visita, infecciones y egresados | Pasó su límite | Corregir los PR 240, 241 y 242; luego, relevo | `session_01SFKuRTpUWrqjzvWLP2onoG` (anterior, archivada: `session_01SFKuRXH9DBpd3CVnVuTb31`) |
+| Piso | Pacientes, pendientes, guardias, pase de visita, infecciones y egresados | Recién creada | Leer el relevo cuando el PM le diga dónde está; luego, alergias y antecedentes | `session_01SFKuRXmfDNeWQUJhvYcqnJ` |
+| Piso, la que sale | Solo los PR 240, 241 y 242 | Pasó su límite | Subir su relevo, terminar los tres PR y archivarla con el sí de Ángel | `session_01SFKuRTpUWrqjzvWLP2onoG` (anterior, archivada: `session_01SFKuRXH9DBpd3CVnVuTb31`) |
 | Quirófano | Programación, mesa, colegiada, moderador | Pasó su límite | Franja, enlace del día y comprobar el PR 241; luego, relevo | `session_01SFKuRWs5cd9RVzFAgmdX45` (anterior, archivada: `session_01SFKuRV82jVAox9jgV5VHiQ`) |
 | Material | Pedidos, proveedores, contratos y hoja de consumo | Pasó su límite | PR 238; luego, relevo | `session_01SFKuRW25L3oviYkABm6fqp` (anterior, archivada: `session_01SFKuRUgfVKUJ9E6H4w4WyE`) |
 | Acceso | Entradas, códigos, permisos, configuración de personas | Pasó su límite | Esperar aviso del PM para poner al día los PR 231 y 232; luego, relevo | `session_01SFKuRTtaKXYrWyQCigdLBY` (anterior, archivada: `session_01SFKuRTot3azC5UUBE1FMtK`) |
