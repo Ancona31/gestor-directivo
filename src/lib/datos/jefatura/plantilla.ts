@@ -63,7 +63,8 @@ export async function altaMedicoBase(
     p_entra_al_rol: Boolean(d.entraAlRol),
     p_clave: clave,
   });
-  if (error || !data) return mal(error ? mensajeDeBase(error) : "No se pudo guardar.");
+  if (error) return malPorChoque(error) ?? mal(mensajeDeBase(error));
+  if (!data) return mal("No se pudo guardar.");
   return bien({ id: data });
 }
 
@@ -100,16 +101,18 @@ export async function altaResidente(
     p_fin_rotacion: fin,
     p_clave: clave,
   });
-  if (error || !data)
-    return mal(
-      error && codigoDeSqlstate(error.code) === "dato_invalido"
-        ? error.message.includes("guardia")
-          ? "Elige una guardia activa."
-          : "La fecha de fin ya pasó."
-        : error
+  if (error)
+    return (
+      malPorChoque(error) ??
+      mal(
+        codigoDeSqlstate(error.code) !== "dato_invalido"
           ? mensajeDeBase(error)
-          : "No se pudo guardar.",
+          : error.message.includes("guardia")
+            ? "Elige una guardia activa."
+            : "La fecha de fin ya pasó.",
+      )
     );
+  if (!data) return mal("No se pudo guardar.");
   return bien({ id: data });
 }
 
@@ -209,9 +212,12 @@ export async function cambiarActivo(
       })
     : await app.rpc("fn_baja_persona", { p_persona: id, p_clave: clave, p_cambio: deshace });
   if (error)
-    return codigoDeSqlstate(error.code) === "conflicto_version"
-      ? malRefrescando(CHOQUE)
-      : mal(mensajeDeBase(error));
+    return (
+      malPorChoque(error) ??
+      (codigoDeSqlstate(error.code) === "conflicto_version"
+        ? malRefrescando(CHOQUE)
+        : mal(mensajeDeBase(error)))
+    );
   const quedo = data as unknown as { igual: boolean; lugar: number | null; cambio: number };
   return bien({
     igual: quedo.igual,
@@ -241,10 +247,13 @@ export async function guardarDias(
     p_clave: proteccion?.clave,
   });
   if (error)
-    return mal(
-      codigoDeSqlstate(error.code) === "no_encontrado"
-        ? "No se encontró a la persona."
-        : mensajeDeBase(error),
+    return (
+      malPorChoque(error) ??
+      mal(
+        codigoDeSqlstate(error.code) === "no_encontrado"
+          ? "No se encontró a la persona."
+          : mensajeDeBase(error),
+      )
     );
   return bien(data as unknown as { anteriores: number[]; quedaron: number[] });
 }
