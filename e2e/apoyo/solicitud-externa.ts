@@ -42,7 +42,6 @@ export async function llenarSolicitud(page: Page, nss: string, nombre: string) {
   await eleccion(page, "Ruta", "Ambulatoria");
   for (const punto of ["laboratorios", "vpo", "vpa"]) {
     const fila = page.locator(`[data-punto="${punto}"]`);
-    await fila.getByRole("checkbox").click();
     await fila.locator(`[data-fecha="${punto}"]`).fill(haceDias(5));
   }
 }

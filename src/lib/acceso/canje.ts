@@ -235,3 +235,9 @@ export const CABECERAS_SIN_RASTRO: Readonly<Record<string, string>> = {
   Expires: "0",
   "X-Robots-Tag": "noindex, nofollow",
 };
+
+/** Solo se abre como página, nunca dentro de otra (la programación pública). */
+export const CABECERAS_SIN_MARCO: Readonly<Record<string, string>> = {
+  "Content-Security-Policy": "frame-ancestors 'none'",
+  "X-Frame-Options": "DENY",
+};

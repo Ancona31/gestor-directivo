@@ -63,7 +63,6 @@ async function llenar(page: Page) {
     ["vpa", 125],
   ] as const) {
     const fila = page.locator(`[data-punto="${k}"]`);
-    await fila.getByRole("checkbox").click();
     await fila.locator(`[data-fecha="${k}"]`).fill(haceDias(d));
   }
   await page.locator('[data-subir="laboratorios"] [data-entrada="pdf"]').setInputFiles({
