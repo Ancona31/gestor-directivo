@@ -13,6 +13,7 @@ import {
 } from "./apoyo/supabase";
 import { quitarSesion } from "./apoyo/sesion";
 import { cajaVisible } from "./apoyo/caja-visible";
+import { detenerScripts, ponerAlHidratar } from "./apoyo/antes-de-hidratar";
 
 /**
  * E4D · «Solicitudes de cirugía» (maqueta aprobada quirofano-solicitudes-concentrado.html): el
@@ -493,6 +494,11 @@ for (const telefono of [false, true]) {
         expect(await colisiones(page, telefono ? "[data-hoja-filtros]" : undefined)).toEqual([]);
         await captura(page, `${telefono ? 390 : 1280}-${tema}-elegido-con-0`);
       }
+      if (telefono) {
+        // Con el nombre más largo, la «×» no se encoge.
+        const x = await cajaVisible(zona.getByRole("button", { name: "Quitar médico" }));
+        expect(Math.min(x.width, x.height)).toBeGreaterThanOrEqual(44);
+      }
       await cerrar();
       if (telefono) {
         await expect(page.locator("[data-activos]")).toContainText(largo);
@@ -587,6 +593,63 @@ test("los filtros en la computadora: un renglón a 1280 y 1440; «Orden» nunca 
   await medico.selectOption({ label: `${sinTitulo(MEDICO_LARGO)} (0)` });
   await orden.selectOption({ label: "Sugerido: RT y prolongadas, luego EG" });
   await revisar("con-filtros");
+});
+
+test.describe("lo que se elige antes de que la página responda no se pierde", () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  test("médico, estado, orden y buscador puestos sin React se aplican al cargar", async ({
+    page,
+  }) => {
+    const d = await sembrado();
+    await entrarJefe(page, d.j);
+    await page.goto("/quirofano/solicitudes");
+    await expect(filas(page)).toHaveCount(18);
+    const zona = page.locator("[data-filtros]");
+    const medico = zona.locator("[data-filtro-medico]");
+    const orden = zona.getByRole("combobox", { name: "Orden" });
+
+    let soltar = await detenerScripts(page);
+    await page.reload({ waitUntil: "commit" });
+    await medico.selectOption({ label: "Mis solicitudes (3)" });
+    await zona.locator("[data-filtro-estado]").selectOption("programada");
+    await orden.selectOption({ label: "Solicitud más antigua" });
+    soltar();
+    await expect(filas(page)).toHaveCount(1);
+    await expect(filas(page)).toContainText(d.nombre(10));
+    await expect(medico.locator("option:checked")).toHaveText("Mis solicitudes (1)");
+    await expect(zona.locator("[data-filtro-estado]")).toHaveValue("programada");
+    await expect(orden.locator("option:checked")).toHaveText("Solicitud más antigua");
+
+    soltar = await detenerScripts(page);
+    await page.reload({ waitUntil: "commit" });
+    await page.locator("[data-buscador]").fill("kantun");
+    soltar();
+    await expect(filas(page)).toHaveCount(1);
+    await expect(page.locator("[data-buscador]")).toHaveValue("kantun");
+  });
+
+  test("elegir el estado justo mientras React toma la página", async ({ page }) => {
+    const d = await sembrado();
+    await entrarJefe(page, d.j);
+    await ponerAlHidratar(page, "[data-filtros] [data-filtro-estado]", "programada");
+    // El instante dura muy poco: se recarga hasta alcanzarlo, y en todas debe quedar aplicado.
+    await expect(async () => {
+      await page.goto("/quirofano/solicitudes");
+      await page.waitForFunction(() => "__momento" in window);
+      const momento = await page.evaluate(
+        () => (window as unknown as { __momento: string }).__momento,
+      );
+      test.info().annotations.push({ type: "momento", description: momento });
+      expect.soft(await filas(page).count()).toBeGreaterThan(0);
+      await page.waitForTimeout(500);
+      expect
+        .soft(await page.locator("[data-filtro-estado]:visible").inputValue())
+        .toBe("programada");
+      expect.soft(await filas(page).count()).toBe(2);
+      expect(momento).toBe("justo");
+    }).toPass({ timeout: 60_000 });
+  });
 });
 
 test.describe("filtros, buscador, quitar de la cola y «Programar»", () => {
