@@ -154,17 +154,18 @@ version() { beto "select version from public.$1 where $2"; }
 con_version() { echo "update public.$1 set $3 where $2 and version = $4 returning version"; }
 MATRICULA="7$(q -c "select lpad(floor(random() * 1e8)::bigint::text, 8, '0')")"
 primero ana "$(ordenar "$UNO, $DOS, $TRES")"
-V="$(version medicos_base "personal_id = $DOS")"
+# Lo que manda la pantalla: persona, dato, valor y lo que se veía (cada uno ya entre comillas, o null).
+ficha() { echo "select app.fn_editar_persona($1, '$2', $3, jsonb_build_object('$2', $4), '$(uuid)')"; }
+ANTES_DOS="$(q -c "select quote_literal(matricula) from public.medicos_base where personal_id = $DOS")"
 primero ana "$(ordenar "$DOS, $UNO, $TRES")"
-beto "$(con_version medicos_base "personal_id = $DOS" "matricula = '$MATRICULA'" "$V")" >/dev/null
+beto "$(ficha "$DOS" matricula "'$MATRICULA'" "$ANTES_DOS")" >/dev/null
 caso matricula-y-rol "Ana mueve el rol y a Beto se le rechaza corregir la matrícula" \
   "$(quedo "select matricula = '$MATRICULA' and orden_rol = 1 from public.medicos_base where personal_id = $DOS")"
 
 DE_PLANTA='{"rotacion": {"rotante": false, "fin": null}}'
 rotacion() { echo "select app.fn_cambiar_rotacion('$1', $2, $3, '${4:-$DE_PLANTA}')"; }  # residente, rotante, fin, lo que veía
-V="$(version residentes "personal_id = '${R[0]}'")"
 primero ana "$(rotacion "${R[0]}" true "current_date + 30")"
-beto "$(con_version residentes "personal_id = '${R[0]}'" "grado = 'R2'" "$V")" >/dev/null
+beto "$(ficha "'${R[0]}'" grado "'R2'" "'R1'")" >/dev/null
 caso grado-y-rotacion "Ana pone la rotación y a Beto se le rechaza el grado" \
   "$(quedo "select grado = 'R2' and rotante and fin_rotacion = current_date + 30 from public.residentes where personal_id = '${R[0]}'")"
 
@@ -173,9 +174,8 @@ beto "$(rotacion "${R[1]}" false null)" >/dev/null
 caso rotacion "Ana pone el fin de la rotación; Beto, que no lo vio, la deja de planta" \
   "$(quedo "select rotante and fin_rotacion = current_date + 60 from public.residentes where personal_id = '${R[1]}'")"
 
-V="$(version personal "id = $TRES")"
-primero ana "$(con_version personal "id = $TRES" "telegram_usuario = '@ficticio'" "$V")"
-beto "$(con_version personal "id = $TRES" "nombre_completo = 'Doctor Tres Bis'" "$V")" >/dev/null
+primero ana "$(ficha "$TRES" telegram_usuario "'@ficticio'" null)"
+beto "$(ficha "$TRES" nombre_completo "'Doctor Tres Bis'" "'Doctor Tres'")" >/dev/null
 caso nombre-y-telegram "Ana pone el Telegram y a Beto se le rechaza corregir el nombre" \
   "$(quedo "select nombre_completo = 'Doctor Tres Bis' and telegram_usuario = '@ficticio' from public.personal where id = $TRES")"
 
@@ -421,6 +421,63 @@ caso suplencia-a-la-vez-dentro "las dos titulares lo nombran a la vez, una dentr
 a_la_vez_luz "$(suplente "$TRES" 10 20 "$(uuid)")" "$(suplente "$TRES" 15 25 "$(uuid)")"
 caso suplencia-a-la-vez-encimada "las dos titulares lo nombran a la vez con días encimados y a Luz no se le avisa" \
   "$([[ "$X" == "RECHAZO PT409"* && "$(suplencias "$TRES")" == 10-20 ]] && echo t || echo f)"
+
+echo "Baja y reactivar"
+sin() { q -c "select app.proteger_guardados('$S', 'acceso', $1)" >/dev/null; }
+baja() { echo "select app.fn_baja_persona($1, '$(uuid)')"; }
+vuelve() { echo "select app.fn_reactivar_persona($1, $2::smallint, '$(uuid)')"; }  # quién, lugar del rol
+en_plantilla() { quedo "select activo = $2 from public.personal where id = $1"; }
+nombre_es() { quedo "select nombre_completo = '$2' from public.personal where id = $1"; }
+primero ana "$(ordenar "$UNO, $DOS, $TRES")"
+a_la_vez "$(ficha "$DOS" nombre_completo "'Doctor de Ana'" "'Doctor Dos'")" "$(ficha "$DOS" nombre_completo "'Doctor de Beto'" "'Doctor Dos'")"
+caso a-la-vez-nombre "los dos corrigen el nombre y queda el segundo" "$(choca "$(nombre_es "$DOS" 'Doctor de Ana')")"
+a_la_vez "$(ficha "$DOS" telegram_usuario "'@de_ana'" null)" "$(ficha "$DOS" telegram_usuario "'@de_beto'" null)"
+caso a-la-vez-telegram "los dos ponen el Telegram y queda el segundo" \
+  "$(choca "$(quedo "select telegram_usuario = '@de_ana' from public.personal where id = $DOS")")"
+a_la_vez "$(ficha "'${R[0]}'" grado "'R4'" "'R2'")" "$(ficha "'${R[0]}'" matricula "'5${MATRICULA:1}'" null)"
+caso a-la-vez-grado-y-matricula "uno cambia el grado y otro la matrícula, y a uno se le rechaza" "$([[ "$X" != RECHAZO* ]] && quedo \
+  "select grado = 'R4' and matricula = '5${MATRICULA:1}' from public.residentes where personal_id = '${R[0]}'" || echo f)"
+
+a_la_vez "$(baja "$DOS")" "$(ficha "$DOS" nombre_completo "'Doctor Dos Bis'" "'Doctor de Ana'")"
+caso a-la-vez-baja-y-nombre "Ana lo da de baja mientras Beto corrige el nombre y se pierde uno" \
+  "$([[ "$X" != RECHAZO* && "$(en_plantilla "$DOS" false)$(nombre_es "$DOS" 'Doctor Dos Bis')" == tt ]] && echo t || echo f)"
+a_la_vez "$(vuelve "$DOS" 2)" "$(ficha "$DOS" turno "'matutino'" null)"
+caso a-la-vez-reactivar-y-turno "Ana lo reactiva mientras Beto le pone turno y se pierde uno" "$([[ "$X" != RECHAZO* ]] && quedo \
+  "select p.activo and m.turno = 'matutino' and m.orden_rol = 2 from public.personal p join public.medicos_base m on m.personal_id = p.id where p.id = $DOS" || echo f)"
+a_la_vez "$(ficha "$DOS" matricula "'4${MATRICULA:1}'" "'$MATRICULA'")" "$(baja "$DOS")"
+caso a-la-vez-matricula-y-baja "Ana cambia la matrícula mientras Beto lo da de baja y se pierde uno" "$([[ "$X" != RECHAZO* && "$(en_plantilla "$DOS" false)" == t ]] && quedo \
+  "select matricula = '4${MATRICULA:1}' and orden_rol is null from public.medicos_base where personal_id = $DOS" || echo f)"
+primero ana "$(vuelve "$DOS" 2)"
+a_la_vez "$(baja "$DOS")" "$(baja "$DOS")"
+caso a-la-vez-dos-bajas "los dos lo dan de baja y al segundo se le rechaza" \
+  "$([[ "$X" == *'"igual": true'* && "$(en_plantilla "$DOS" false)" == t ]] && echo t || echo f)"
+primero ana "$(baja "$TRES")"
+a_la_vez "$(vuelve "$DOS" 2)" "$(vuelve "$TRES" 2)"
+caso a-la-vez-mismo-lugar "reactivan a dos médicos al mismo lugar del rol y uno se queda sin lugar" \
+  "$([[ "$X" != RECHAZO* && "$(quedo "select $(lugar "$DOS") = 2 and $(lugar "$TRES") = 3")" == t ]] && echo t || echo f)"
+a_la_vez "$(baja "$UNO")" "$(ordenar "$TRES, $UNO, $DOS" "$UNO, $DOS, $TRES")"
+caso a-la-vez-baja-y-rol "Ana lo da de baja mientras Beto ordena el rol: vuelve al rol estando de baja o se pierde el orden" \
+  "$([[ "$X" != RECHAZO* && "$(quedo "select $(lugar "$UNO") is null and $(lugar "$TRES") = 1 and $(lugar "$DOS") = 2")" == t ]] && echo t || echo f)"
+a_la_vez "$(ordenar "$DOS, $TRES" "$TRES, $DOS")" "$(vuelve "$UNO" 1)"
+caso a-la-vez-rol-y-reactivar "Ana ordena el rol mientras Beto lo reactiva en un lugar ocupado" \
+  "$([[ "$X" != RECHAZO* && "$(quedo "select $(lugar "$UNO") = 3 and $(lugar "$DOS") = 1 and $(lugar "$TRES") = 2")" == t ]] && echo t || echo f)"
+ANTES=ana CON=luz a_la_vez "$(baja "'$LUZ'")" "$(baja "'$ANA'")"
+caso a-la-vez-dos-jefas "las dos titulares se dan de baja entre sí y el servicio se queda sin jefe" \
+  "$([[ "$X" == RECHAZO* && "$(en_plantilla "'$ANA'" true)$(en_plantilla "'$LUZ'" false)" == tt ]] && echo t || echo f)"
+primero ana "$(vuelve "'$LUZ'" null)"
+LA_BAJA="$(baja "$UNO")"
+caso repetir-baja "repetir la baja por mala señal pierde el lugar del rol que tenía" \
+  "$([[ "$(repetido ana "$LA_BAJA")" == t && "$(ana "$LA_BAJA")" == *'"lugar": 3'* ]] && echo t || echo f)"
+LA_VUELTA="$(vuelve "$UNO" 3)"
+caso repetir-reactivar "repetir la reactivación por mala señal contesta otra cosa" \
+  "$([[ "$(repetido ana "$LA_VUELTA")$(quedo "select $(lugar "$UNO") = 3")" == tt ]] && echo t || echo f)"
+sin false
+a_la_vez "$(ficha "$DOS" nombre_completo "'Doctor Apagado'" "'Doctor Dos Bis'")" "$(ficha "$DOS" nombre_completo "'Doctor Pisado'" "'Doctor Dos Bis'")"
+caso apagado-mismo-dato "con la protección apagada, los dos corrigen el nombre y queda el segundo" "$(choca "$(nombre_es "$DOS" 'Doctor Apagado')")"
+a_la_vez "$(baja "$DOS")" "$(ficha "$DOS" nombre_completo "'Doctor Dos'" "'Doctor Apagado'")"
+caso apagado-baja-y-nombre "con la protección apagada, la baja y el nombre a la vez pierden uno" \
+  "$([[ "$X" != RECHAZO* && "$(en_plantilla "$DOS" false)$(nombre_es "$DOS" 'Doctor Dos')" == tt ]] && echo t || echo f)"
+sin true
 
 caso vecina-intacta "los guardados tocaron al hospital vecino" "$([[ "$(huella_vecina)" == "$VECINA" ]] && echo t || echo f)"
 
