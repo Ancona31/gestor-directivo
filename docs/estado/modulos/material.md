@@ -189,3 +189,4 @@ Palabras de Ángel, en `docs/especificacion/origen/material-de-osteosintesis.md`
 - **PR 287 subido, 18:58 UTC: `01592506`** (develop con el 283 y el 289; SQL de Material, 999, tipos y verificar, bien). Falta: rápidas en verde y que se una antes el 292; entonces avisar al Project Manager.
 - **283: las dos medias quedaron corregidas**; REVISIÓN enviada. Pedido 61 terminado.
 - **287, 19:09 UTC:** `base-de-datos (pruebas)` falló solo por `1376_cama_y_egreso_seguros.sh` de Piso («Pasado el corte»), que falla si la corrida cruza un cambio de hora (egreso a 6 horas del mediodía simulado). Trabajo repetido una vez (ya no se repite); dicho en el PR y a Piso. En verde: avisar al Project Manager; entra después del 292.
+- **287, 19:20 UTC: rápidas en verde en `01592506`**, aprobado por Quirófano, 292 ya unido y sin conflictos. REPORTE enviado al Project Manager. Al unirse: traer `develop` a pedido (base de unión: `01592506`) y abrir su PR (1383).
