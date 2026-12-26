@@ -10,6 +10,7 @@ import { Aviso, Boton, Esqueleto, Icono, Modal } from "@/componentes/ui";
 import { textoAdjunto, type Adjunto } from "@/lib/dominio/censo";
 import { nombreNeutro, useAccionesDeArchivo } from "./fotos/acciones-de-archivo";
 import { useAbrirArchivo } from "./fotos/ConservarFotos";
+import { useLectorDePdf } from "./fotos/useLectorDePdf";
 
 export { nombreNeutro };
 
@@ -42,7 +43,8 @@ export interface PropsVisorAdjuntos {
 /**
  * Visor de estudios y documentos del paciente, reutilizable (ficha, entrega de guardia…).
  * Abre con URL firmada de 60 s (la apertura queda registrada en la base) y muestra desde memoria
- * (blob:): imagen con la pieza única de zoom (pedido 91) o PDF con el visor del navegador.
+ * (blob:): imagen con la pieza única de zoom o PDF en el lector de la app, que se baja solo al abrir
+ * uno (pedido 91).
  * "Compartir" usa el menú del teléfono con el archivo (registrado antes de abrirlo); sin Web
  * Share de archivos, "Descargar" con nombre neutro. Antes de compartir o descargar, un aviso de
  * privacidad con un solo botón. Nada se guarda en el navegador ni en el service worker.
@@ -57,76 +59,79 @@ export function VisorAdjuntos({
 }: PropsVisorAdjuntos) {
   const indice = abierto ? adjuntos.findIndex((a) => a.id === abierto) : -1;
   const adjunto = indice >= 0 ? adjuntos[indice] : null;
-  const [archivo, setArchivo] = useState<{ blob: Blob; url: string } | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const esPdf = adjunto?.mime === "application/pdf";
+  const [imagen, setImagen] = useState<{ blob: Blob; url: string } | null>(null);
+  const [falla, setFalla] = useState<string | null>(null);
   const { zona } = useReloj();
   const [intento, setIntento] = useState(0);
   const id = adjunto?.archivo_id ?? null;
   const abrir = useAbrirArchivo();
   const zoom = useZoom(id);
+  const { Documento, tarda, error: sinLector } = useLectorDePdf(esPdf, intento);
+  const error = esPdf ? sinLector : falla;
 
   // Al abrir (queda registrado), el blob en memoria; al cerrar se libera su imagen. Dentro de una
-  // ficha el blob se conserva: volver a abrirlo se registra, pero no lo baja otra vez.
+  // ficha el blob se conserva: volver a abrirlo se registra, pero no lo baja otra vez. El PDF lo abre
+  // su lector, igual.
   useEffect(() => {
-    if (!id) return;
+    if (!id || esPdf) return;
     let vigente = true;
     let local: string | null = null;
     abrir(id).then(
       (blob) => {
         if (!vigente) return;
         local = URL.createObjectURL(blob);
-        setArchivo({ blob, url: local });
+        setImagen({ blob, url: local });
       },
       (e: unknown) => {
-        if (vigente) setError(e instanceof Error ? e.message : String(e));
+        if (vigente) setFalla(e instanceof Error ? e.message : String(e));
       },
     );
     return () => {
       vigente = false;
       if (local) URL.revokeObjectURL(local);
-      setArchivo(null);
-      setError(null);
+      setImagen(null);
+      setFalla(null);
     };
-  }, [abrir, id, intento]);
+  }, [abrir, esPdf, id, intento]);
 
+  const alAnulado = (a: Adjunto) => {
+    alAnular?.(a);
+    alCerrar();
+  };
   const acciones = useAccionesDeArchivo({
-    adjunto,
-    blob: archivo?.blob ?? null,
+    adjunto: esPdf ? null : adjunto,
+    blob: imagen?.blob ?? null,
     esJefe,
-    alAnulado: (a) => {
-      alAnular?.(a);
-      alCerrar();
-    },
+    alAnulado,
   });
 
-  const esPdf = adjunto?.mime === "application/pdf";
   const anterior = indice > 0 ? adjuntos[indice - 1] : null;
   const siguiente = indice >= 0 && indice < adjuntos.length - 1 ? adjuntos[indice + 1] : null;
+  const titulo = adjunto ? textoAdjunto(adjunto) : "";
+  const conLista = alCambiar !== undefined && adjuntos.length > 1;
+  const fecha = adjunto && fechaCorta(adjunto.fecha ?? adjunto.subido_en, zona);
   return (
     // Lo que se toca aquí no sube a la tarjeta de atrás: bajar el dedo cierra solo este visor.
-    <div
-      className="contents"
-      {...SIN_SUBIR}
-      onKeyDown={(e) => archivo && !esPdf && teclaDeZoom(e, zoom)}
-    >
+    <div className="contents" {...SIN_SUBIR} onKeyDown={(e) => imagen && teclaDeZoom(e, zoom)}>
       <Modal
-        abierto={adjunto !== null && !acciones.anulando}
+        abierto={adjunto !== null && !acciones.anulando && (!esPdf || tarda)}
         alCerrar={alCerrar}
-        titulo={adjunto ? textoAdjunto(adjunto) : ""}
+        titulo={titulo}
         descripcion={
           adjunto
             ? [
-                fechaCorta(adjunto.fecha ?? adjunto.subido_en, zona),
+                fecha,
                 adjunto.creado_por?.nombre,
                 adjunto.paginas && adjunto.paginas > 1 ? `${adjunto.paginas} págs.` : null,
-                alCambiar && adjuntos.length > 1 ? `${indice + 1} de ${adjuntos.length}` : null,
+                conLista ? `${indice + 1} de ${adjuntos.length}` : null,
               ]
                 .filter(Boolean)
                 .join(" · ")
             : undefined
         }
         tamano="grande"
-        acciones={acciones.botones}
+        acciones={esPdf ? undefined : acciones.botones}
       >
         <div className="flex flex-col gap-2">
           {error ? (
@@ -137,7 +142,7 @@ export function VisorAdjuntos({
                   variante="tintado"
                   tamano="compacto"
                   onClick={() => {
-                    setError(null);
+                    setFalla(null);
                     setIntento((n) => n + 1);
                   }}
                 >
@@ -147,14 +152,8 @@ export function VisorAdjuntos({
             >
               {error}
             </Aviso>
-          ) : !archivo ? (
+          ) : !imagen ? (
             <Esqueleto forma="bloque" className="h-[50dvh] w-full" etiqueta="Abriendo el archivo" />
-          ) : esPdf ? (
-            <iframe
-              title={adjunto ? textoAdjunto(adjunto) : "Documento"}
-              src={archivo.url}
-              className="h-[60dvh] w-full rounded-[0.875rem] bg-superficie"
-            />
           ) : (
             // Un dedo sin ampliar es del Modal (bajarlo lo cierra); ampliada o con dos, de la foto.
             <VistaZoom
@@ -167,8 +166,8 @@ export function VisorAdjuntos({
               <LienzoZoom zoom={zoom} className="relative">
                 {/* eslint-disable-next-line @next/next/no-img-element -- imagen en memoria (blob:) */}
                 <img
-                  src={archivo.url}
-                  alt={adjunto ? textoAdjunto(adjunto) : "Estudio"}
+                  src={imagen.url}
+                  alt={titulo}
                   draggable={false}
                   className="pointer-events-none mx-auto block h-auto max-h-[60dvh] w-full object-contain"
                 />
@@ -176,7 +175,7 @@ export function VisorAdjuntos({
             </VistaZoom>
           )}
           <div className="flex items-center justify-between gap-2">
-            {alCambiar && adjuntos.length > 1 ? (
+            {conLista ? (
               <BotonRedondo
                 etiqueta="Anterior"
                 icono="chevron-derecha"
@@ -187,8 +186,8 @@ export function VisorAdjuntos({
             ) : (
               <span />
             )}
-            {archivo && !esPdf ? <ControlesZoom zoom={zoom} /> : <span />}
-            {alCambiar && adjuntos.length > 1 ? (
+            {imagen ? <ControlesZoom zoom={zoom} /> : <span />}
+            {conLista ? (
               <BotonRedondo
                 etiqueta="Siguiente"
                 icono="chevron-derecha"
@@ -202,6 +201,18 @@ export function VisorAdjuntos({
         </div>
       </Modal>
 
+      {Documento ? (
+        <Documento
+          adjunto={esPdf ? adjunto : null}
+          titulo={titulo}
+          fecha={fecha}
+          esJefe={esJefe}
+          alCerrar={alCerrar}
+          alAnulado={alAnulado}
+          alAnterior={conLista ? anterior && (() => alCambiar(anterior.id)) : undefined}
+          alSiguiente={conLista ? siguiente && (() => alCambiar(siguiente.id)) : undefined}
+        />
+      ) : null}
       {acciones.capas}
     </div>
   );
