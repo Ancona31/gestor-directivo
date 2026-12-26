@@ -27,8 +27,7 @@ Comprobado leyendo `develop` (98b1aea) y con dos personas a la vez en una base l
 ## Qué falta o falla
 - **Se pierden guardados** cuando dos personas cambian lo mismo, y varios «Deshacer» borran lo de otra. La regla común ya existe, apagada; falta que cada módulo la use. Plan: `docs/propuestas/fase-1-guardados.md`. Lo que hoy se pierde: `supabase/tests/lib/guardados_pendientes.txt`.
 - **Rechazos falsos:** la versión es de la fila entera; cambiar la cama hace fallar «grave» y el diagnóstico.
-- **Hora fija de Mérida** en pantallas, funciones y tareas: las listas están en los cinco documentos de `docs/estado/modulos/`. Fase 2.
-- **Con 50 personas no aguanta:** cada guardado hace que todas las pantallas relean casi todo (`rendimiento.md`). Fase 3.
+- **Fase 2:** hora fija de Mérida en pantallas, funciones y tareas; las listas están en los documentos de cada módulo. **Fase 3:** con 50 personas no aguanta, porque cada guardado hace que todas las pantallas relean casi todo (`rendimiento.md`).
 - **Solo se da de alta un hospital desde la app** y no existe la cuenta del dueño. Fase 6; manda `DECISIONES.md` (rama `mando`), no `docs/propuestas/multiunidad-auditoria-app.md`.
 - **Renombrar una cama le borra su orden** en el catálogo (`P/jefatura/servicio/censo-acciones.ts:75`); reproducido en la base. Es de Piso.
 
@@ -72,8 +71,10 @@ Reparto confirmado por el Project Manager el 24-dic. `P` = `src/app/(personal)`,
 ## Qué usa de otros módulos y qué usan de él
 - **Usa:** la sesión y `app.contexto_acceso()` de Acceso. **Lo usan todos:** separación, en vivo, bitácora, errores y, cuando exista, la protección de guardados.
 
-## RELEVO 25-dic-2026
-- **Pedido en curso y en qué paso va:** 2026-12-25-2, piezas comunes. Dos PR: `base/choque-pt409` (primero) y `base/piezas-guardado`. Falta que el Project Manager los revise.
-- **Migraciones:** usadas 1307 a 1309; libres 1310 y 1311.
-- **Preguntas abiertas, con Ángel por el PM:** si quitar una enfermedad crónica pide confirmar, y qué hacer con un pendiente nuevo al egresar. Son de Piso.
-- **Primer paso de la siguiente sesión:** esperar pedido. Sigue Piso con alergias.
+## RELEVO 26-dic-2026
+- **Pedido en curso y en qué paso va:** 2026-12-25-2, piezas comunes: construido. Termina al unirse los PR 233 y 234, en ese orden.
+- **Rama y PR, y qué falta subir:** `base/choque-pt409` (233) y `base/piezas-guardado` (234). No falta nada: los guiones de `base/guiones-fase-1` ya están en el 234 como pruebas. Migraciones usadas: 1307 a 1309.
+- **Decisiones que no están en otro lado:** hay un punto reservado con el PM. Lo demás está en `DECISIONES.md` y en el §8 del plan.
+- **Lo que se intentó y no sirvió:** exigir la versión en todo: es de la fila entera y rechaza cambios que no chocan. Medir el egreso: el guion se atoraba; lo corrige Rendimiento.
+- **Preguntas abiertas y de quién se espera respuesta:** ninguna.
+- **Primer paso de la siguiente sesión:** esperar pedido. Sigue Piso con alergias; Base solo responde si a la regla le falta algo. Después, la fase 2 (hospitales y hora propia).
