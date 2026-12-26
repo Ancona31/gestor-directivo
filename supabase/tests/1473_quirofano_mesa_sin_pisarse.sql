@@ -74,7 +74,7 @@ begin
   -- Apartar: Dani; repetido contesta lo mismo; la misma clave con otro lugar, no.
   execute pg_temp.pon('g1', 0, 'matutino', 1, cola, 'c1') into r;
   a := pg_temp.id(r);
-  assert (r ->> 'cambio')::boolean and r -> 'antes' = 'null' and pg_temp.lugar(r #> '{quedo,lugar}') = '+0 matutino 1', r::text;
+  assert (r ->> 'cambio')::boolean and r -> 'antes' = '{"lugar": null}' and pg_temp.lugar(r #> '{quedo,lugar}') = '+0 matutino 1', r::text;
   execute pg_temp.pon('g1', 0, 'matutino', 1, cola, 'c1') into r;
   assert pg_temp.id(r) = a and (r ->> 'repetido')::boolean and (r ->> 'cambio')::boolean and pg_temp.vivas(pg_temp.t('g1')) = 1, r::text;
   assert pg_temp.choca(pg_temp.pon('g1', 0, 'vespertino', 1, cola, 'c1')) = '22023|clave_usada';
@@ -218,6 +218,32 @@ begin
   assert pg_temp.choca(pg_temp.mueve(pg_temp.t('pg1'), 2, 'matutino', 1, v)) = 'P0001|por_autorizar';
   execute pg_temp.quita(pg_temp.t('pg3'), v3, 'ex3') into r;
   assert (r ->> 'por_autorizar')::boolean and not (r ->> 'liberada')::boolean, r::text;
+end $$;
+reset role;
+
+-- La que tenía hora fija la recupera al deshacer un movimiento, y también al deshacer haberla regresado a la cola.
+insert into t select 'po1', id from public.programaciones_quirofano where cirugia_id = pg_temp.t('o1') and liberada_en is null;
+select set_config('app.mesa_escribe', '1', true);
+update public.programaciones_quirofano set hora_fija = true, inicio = inicio + interval '20 minutes', fin = fin + interval '20 minutes' where id = pg_temp.t('po1');
+select set_config('app.mesa_escribe', '', true);
+create function pg_temp.hora(p uuid) returns text language sql security definer as $$
+  select to_char(x.inicio at time zone app.zona_horaria_unidad(x.unidad_id), 'HH24:MI') || case when x.hora_fija then ' fija' else '' end
+    from public.programaciones_quirofano x where x.id = p $$;
+create function pg_temp.con(q text, d jsonb) returns text language sql immutable as $$ select left(q, -1) || format(', p_deshacer => %L)', d) $$;
+grant execute on all functions in schema pg_temp to public;
+set local role authenticated;
+do $$
+declare r jsonb; a uuid := pg_temp.t('po1');
+begin
+  perform pg_temp.soy('ana');
+  assert pg_temp.hora(a) = '15:20 fija' and pg_temp.esta(a) = '+1 vespertino 1', pg_temp.hora(a);
+  execute pg_temp.mueve(a, 0, 'vespertino', 1, pg_temp.v(a)) into r;
+  assert pg_temp.hora(a) = '15:00', pg_temp.hora(a);
+  execute pg_temp.con(pg_temp.mueve(a, 1, 'vespertino', 1, r -> 'quedo'), r -> 'antes') into r;
+  assert pg_temp.hora(a) = '15:20 fija' and r #>> '{quedo,hora_fija}' = r ->> 'inicio', r::text;
+  execute pg_temp.quita(a, r -> 'quedo') into r;
+  execute pg_temp.con(pg_temp.pon('o1', 1, 'vespertino', 1, '{"lugar": null}'), r -> 'antes') into r;
+  assert pg_temp.hora(pg_temp.id(r)) = '15:20 fija' and r #>> '{quedo,hora_fija}' = r ->> 'inicio', r::text;
 end $$;
 reset role;
 

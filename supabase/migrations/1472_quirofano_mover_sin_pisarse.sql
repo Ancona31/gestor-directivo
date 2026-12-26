@@ -12,6 +12,8 @@
 --  · Si otra persona ya la cambió, se rechaza con lo que hay, quién y cuándo. Lo que el turno ya no permite (lleno, cerrado,
 --    prestado, ya quitada) se dice antes, con su mensaje de siempre.
 --  · Se contesta «antes» (lo que ESTE guardado reemplazó en la base) y «quedo»: con eso se deshace. «cambio» false: ya estaba.
+--  · p_deshacer: el «antes» del guardado que se deshace. Con él, lo que tenía hora fija la recupera; lo reprogramado vuelve a
+--    Suspendidas, con su causa y su historia; y el material que ya estaba confirmado antes de darle fecha sigue confirmado.
 --  · Programar una que ya tiene lugar: choca y dice dónde. Con ese lugar como visto («Poner el mío»), la mueve.
 --  · Ordenar: si alguien agregó otra al turno, se conserva en su sitio; choca solo si cambiaron el orden de las que se veían.
 --  · p_clave: repetir contesta lo mismo, y con otros datos se rechaza en lugar de decir «guardado».
@@ -29,14 +31,15 @@ language sql stable set search_path = pg_catalog, public, pg_temp as $$
                             'turno_completo', coalesce(p_completo, false))
 $$;
 
--- Una programación como se ve: su lugar, su tiempo de sala y cuándo la puso alguien ahí.
+-- Una programación como se ve: su lugar, su tiempo de sala, cuándo la puso alguien ahí y su hora, si la tiene fija.
 create function app.programacion_vista(p public.programaciones_quirofano) returns jsonb
 language sql stable set search_path = pg_catalog, public, pg_temp as $$
   select jsonb_build_object('lugar', app.lugar_json(p.sala_id, p.fecha, p.turno, p.espacio, p.turno_completo),
                             'tiempo', p.duracion_min, 'colocada_en', p.colocada_en)
+         || case when p.hora_fija then jsonb_build_object('hora_fija', p.inicio) else '{}' end
 $$;
 
--- El lugar que mandó la pantalla, escrito como el de la base.
+-- El lugar que mandó la pantalla, escrito como el de la base. Acepta entero el «quedo» de un guardado.
 create function app.lugar_visto(p_visto jsonb) returns jsonb
 language plpgsql stable set search_path = pg_catalog, public, pg_temp as $$
 declare
@@ -45,7 +48,7 @@ begin
   if p_visto is null then
     return null;
   end if;
-  if jsonb_typeof(p_visto) <> 'object' or p_visto - '{lugar,colocada_en}'::text[] <> '{}' or l is null
+  if jsonb_typeof(p_visto) <> 'object' or p_visto - '{lugar,colocada_en,tiempo,hora_fija}'::text[] <> '{}' or l is null
      or jsonb_typeof(l) not in ('object', 'null') then
     raise exception 'Revisa los datos' using errcode = '22023', hint = 'visto';
   end if;
@@ -124,16 +127,129 @@ begin
     end;
   end loop;
 end $$;
+
+-- El «antes» de lo que se deshace; nada, si quirófano no está protegido (se deshace como antes).
+create function app.deshacer_visto(p_deshacer jsonb, p_protegido boolean) returns jsonb
+language plpgsql stable set search_path = pg_catalog, public, pg_temp as $$
+begin
+  if p_deshacer is null or not coalesce(p_protegido, false) then
+    return null;
+  end if;
+  if jsonb_typeof(p_deshacer) <> 'object' or p_deshacer - '{lugar,tiempo,colocada_en,hora_fija,suspension_id}'::text[] <> '{}' then
+    raise exception 'Revisa los datos' using errcode = '22023', hint = 'deshacer';
+  end if;
+  begin
+    return jsonb_build_object('hora_fija', (p_deshacer ->> 'hora_fija')::timestamptz,
+                              'suspension_id', (p_deshacer ->> 'suspension_id')::uuid);
+  exception when data_exception then
+    raise exception 'Revisa los datos' using errcode = '22023', hint = 'deshacer';
+  end;
+end $$;
+
+-- Al deshacer, la hora fija que esa cirugía ya tuvo en ese mismo turno (sale de su historia: no se puede poner otra).
+create function app.programacion_fijar_hora(p_unidad uuid, p_programacion uuid, p_hora timestamptz, p_quien uuid) returns void
+language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  p public.programaciones_quirofano;
+begin
+  if p_hora is null then
+    return;
+  end if;
+  select * into p from public.programaciones_quirofano x where x.id = p_programacion and x.unidad_id = p_unidad;
+  if not exists (select from public.programacion_cambios k
+                   join public.programaciones_quirofano o on o.id = k.programacion_id and o.unidad_id = p_unidad
+                  where k.unidad_id = p_unidad and (o.id = p.id or o.cirugia_id = p.cirugia_id)
+                    and (k.antes ->> 'inicio')::timestamptz = p_hora and (k.antes ->> 'sala_id')::uuid = p.sala_id
+                    and (k.antes ->> 'fecha')::date = p.fecha and k.antes ->> 'turno' = p.turno::text) then
+    return;
+  end if;
+  perform app.mesa_diferir();
+  update public.programaciones_quirofano
+     set hora_fija = true, inicio = p_hora, fin = p_hora + make_interval(mins => p.duracion_min)
+   where id = p.id and unidad_id = p_unidad;
+  perform app.mesa_recalcular(p_unidad, p.sala_id, p.fecha, p.turno, p_quien);
+  perform app.mesa_terminar();
+end $$;
+
+-- Una suspensión resuelta solo se reabre al deshacer su reprogramación (app.fn_ms_desprogramar); lo registrado no cambia.
+create or replace function app.suspension_fija() returns trigger
+language plpgsql set search_path = pg_catalog, pg_temp as $$
+begin
+  if (new.unidad_id, new.servicio_id, new.cirugia_id, new.programacion_id, new.tipo, new.grupo, new.causa,
+      new.detalle, new.que_falta, new.registrada_por, new.registrada_en, new.via, new.clave_idempotencia,
+      new.creado_en)
+     is distinct from (old.unidad_id, old.servicio_id, old.cirugia_id, old.programacion_id, old.tipo, old.grupo,
+                       old.causa, old.detalle, old.que_falta, old.registrada_por, old.registrada_en, old.via,
+                       old.clave_idempotencia, old.creado_en)
+     or old.anulada_en is not null
+     or (old.resuelta_en is not null and new.resuelta_en is distinct from old.resuelta_en
+         and not (new.resuelta_en is null and new.reprogramada_en_id is null
+                  and coalesce(current_setting('app.suspension_regresa', true), '') = old.id::text)) then
+    raise exception 'La suspensión registrada no se edita' using errcode = 'P0001';
+  end if;
+  return new;
+end $$;
 revoke all on function app.lugar_json(uuid, date, public.turno_quirurgico, integer, boolean),
+  app.deshacer_visto(jsonb, boolean), app.programacion_fijar_hora(uuid, uuid, timestamptz, uuid),
   app.programacion_vista(public.programaciones_quirofano), app.lugar_visto(jsonb),
   app.lugar_ahora(public.programaciones_quirofano, jsonb), app.programacion_de_ref(uuid, text, uuid, boolean),
   app.programacion_formar(uuid, uuid, uuid, date) from public, anon, authenticated, service_role;
+
+-- Al deshacer, el material que ya estaba confirmado antes de darle fecha se queda confirmado.
+drop function app.mesa_liberar_interno(uuid, public.programaciones_quirofano, uuid, text);
+create function app.mesa_liberar_interno(
+  p_unidad uuid, antes public.programaciones_quirofano, p_quien uuid, p_motivo text, p_deshacer boolean default false)
+returns public.programaciones_quirofano
+language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  p public.programaciones_quirofano;
+  c public.cirugias;
+begin
+  perform set_config('app.mesa_escribe', '1', true);
+  if antes.cirugia_otro_id is not null then
+    update public.programaciones_quirofano set liberada_en = now(), liberada_motivo = 'cancelada'
+     where id = antes.id and unidad_id = p_unidad returning * into p;
+    update public.cirugias_otros_servicios
+       set cancelada_en = now(), cancelada_motivo = coalesce(left(p_motivo, 300), 'Se liberó en la mesa de la colegiada')
+     where id = antes.cirugia_otro_id and unidad_id = p_unidad;
+    update public.solicitudes_material set anulada_en = now()
+     where unidad_id = p_unidad and cirugia_otro_id = antes.cirugia_otro_id and anulada_en is null;
+    update public.colegiada_pendientes
+       set estado = 'pendiente', programacion_id = null, programada_en = null, programada_por = null
+     where unidad_id = p_unidad and programacion_id = antes.id;
+  else
+    update public.programaciones_quirofano set liberada_en = now(), liberada_motivo = 'desprogramada'
+     where id = antes.id and unidad_id = p_unidad returning * into p;
+    begin
+      update public.cirugias set estado = 'en_cola', programacion_actual_id = null
+       where id = antes.cirugia_id returning * into c;
+      update public.solicitudes_material
+         set estado = 'solicitado', confirmada_por = null, confirmada_en = null, confirmada_via = null, opcion_confirmada = null
+       where servicio_id = c.servicio_id and cirugia_id = c.id and anulada_en is null and estado = 'confirmado'
+         and not (p_deshacer and coalesce(confirmada_en < antes.programada_en, false));
+      if c.estancia_id is not null then
+        perform app.soltar_programado(c.estancia_id);
+      end if;
+    exception when foreign_key_violation then
+      perform app.colegiada_otro_servicio(antes);
+      raise;
+    end;
+  end if;
+  update public.mesa_bloqueos set liberado_en = now()
+   where unidad_id = p_unidad and programacion_id = antes.id and liberado_en is null;
+  insert into public.programacion_cambios (unidad_id, servicio_id, programacion_id, tipo, antes, despues, motivo, lote, por)
+  values (p_unidad, p.servicio_id, p.id, case when p.cirugia_otro_id is not null then 'cancelada' else 'desprogramada' end,
+          app.programacion_foto(antes), null, left(p_motivo, 300), gen_random_uuid(), p_quien);
+  return p;
+end
+$$;
+revoke all on function app.mesa_liberar_interno(uuid, public.programaciones_quirofano, uuid, text, boolean) from public, anon, authenticated, service_role;
 
 drop function app.fn_ms_mover(uuid, integer, uuid, date, public.turno_quirurgico, smallint, boolean, boolean);
 create function app.fn_ms_mover(
   p_programacion uuid, p_version integer, p_sala uuid, p_fecha date, p_turno public.turno_quirurgico,
   p_espacio smallint, p_completo boolean default false, p_festivo_ok boolean default false,
-  p_visto jsonb default null, p_clave uuid default null)
+  p_visto jsonb default null, p_clave uuid default null, p_deshacer jsonb default null)
 returns jsonb
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
@@ -148,11 +264,12 @@ declare
   v_pres public.mesa_prestamos;
   v_visto jsonb := app.lugar_visto(p_visto);
   v_protegido boolean := p_visto is not null and app.guardados_protegidos('quirofano');
+  v_deshacer jsonb := app.deshacer_visto(p_deshacer, v_protegido);
   v_repetido jsonb;
 begin
   perform app.ms_exigir_programar(c);
   v_repetido := app.guardado_repetido(p_clave, 'ms_mover', jsonb_build_array(p_programacion, p_sala, p_fecha, p_turno, p_espacio,
-                    coalesce(p_completo, false), p_visto));
+                    coalesce(p_completo, false), p_visto, p_deshacer));
   if v_repetido is not null then
     select * into p from public.programaciones_quirofano x where x.id = p_programacion and x.unidad_id = v_unidad;
     return app.ms_respuesta(p, '[]'::jsonb, true) || v_repetido;
@@ -197,6 +314,7 @@ begin
     perform app.mesa_recalcular(v_unidad, p_sala, p_fecha, p_turno, v_quien, v_lote);
   end if;
   perform app.mesa_terminar();
+  perform app.programacion_fijar_hora(v_unidad, p.id, (v_deshacer ->> 'hora_fija')::timestamptz, v_quien);
   select * into p from public.programaciones_quirofano x where x.id = p.id;
   insert into public.programacion_cambios (unidad_id, servicio_id, programacion_id, tipo, antes, despues, lote, por)
   values (v_unidad, p.servicio_id, p.id, 'movida', app.programacion_foto(antes), app.programacion_foto(p), v_lote, v_quien);
@@ -209,12 +327,13 @@ begin
     'lote', v_lote, 'cambio', true, 'antes', app.programacion_vista(antes), 'quedo', app.programacion_vista(p)));
 end
 $$;
-revoke all on function app.fn_ms_mover(uuid, integer, uuid, date, public.turno_quirurgico, smallint, boolean, boolean, jsonb, uuid) from public, anon, service_role;
-grant execute on function app.fn_ms_mover(uuid, integer, uuid, date, public.turno_quirurgico, smallint, boolean, boolean, jsonb, uuid) to authenticated;
+revoke all on function app.fn_ms_mover(uuid, integer, uuid, date, public.turno_quirurgico, smallint, boolean, boolean, jsonb, uuid, jsonb) from public, anon, service_role;
+grant execute on function app.fn_ms_mover(uuid, integer, uuid, date, public.turno_quirurgico, smallint, boolean, boolean, jsonb, uuid, jsonb) to authenticated;
 
 drop function app.fn_ms_desprogramar(uuid, integer);
 create function app.fn_ms_desprogramar(
-  p_programacion uuid, p_version integer default null, p_visto jsonb default null, p_clave uuid default null)
+  p_programacion uuid, p_version integer default null, p_visto jsonb default null, p_clave uuid default null,
+  p_deshacer jsonb default null)
 returns jsonb
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
@@ -223,12 +342,14 @@ declare
   v_quien uuid := (c ->> 'personal_id')::uuid;
   p public.programaciones_quirofano;
   antes public.programaciones_quirofano;
+  s public.cirugia_suspensiones;
   v_visto jsonb := app.lugar_visto(p_visto);
   v_protegido boolean := p_visto is not null and app.guardados_protegidos('quirofano');
+  v_deshacer jsonb := app.deshacer_visto(p_deshacer, v_protegido);
   v_repetido jsonb;
 begin
   perform app.ms_exigir_programar(c);
-  v_repetido := app.guardado_repetido(p_clave, 'ms_desprogramar', jsonb_build_array(p_programacion, p_visto));
+  v_repetido := app.guardado_repetido(p_clave, 'ms_desprogramar', jsonb_build_array(p_programacion, p_visto, p_deshacer));
   if v_repetido is not null then
     return v_repetido;
   end if;
@@ -243,21 +364,36 @@ begin
       '{"lugar": null}',
       '{"lugar": ["sala_id", "fecha", "turno", "espacio", "turno_completo"]}');
   end if;
+  if v_deshacer ->> 'suspension_id' is not null then
+    -- Se deshace «Reprogramar»: tiene que ser la última suspensión de esta cirugía, y ya resuelta.
+    select * into s from public.cirugia_suspensiones x
+     where x.servicio_id = p.servicio_id and x.cirugia_id = p.cirugia_id and x.tipo = 'suspendida' and x.anulada_en is null
+     order by x.registrada_en desc, x.id limit 1 for update;
+    if s.id is distinct from (v_deshacer ->> 'suspension_id')::uuid or s.resuelta_en is null then
+      raise exception 'Esa suspensión ya no es la última de la cirugía' using errcode = 'P0001', hint = 'estado';
+    end if;
+  end if;
   perform app.mesa_diferir();
   -- El cuerpo de «Desprogramar» (0902) es el de la mesa para una de Argus (1152).
-  p := app.mesa_liberar_interno(v_unidad, p, v_quien, null);
+  p := app.mesa_liberar_interno(v_unidad, p, v_quien, null, v_deshacer is not null);
   perform app.mesa_recalcular(v_unidad, p.sala_id, p.fecha, p.turno, v_quien);
   perform app.mesa_terminar();
+  if s.id is not null then
+    update public.cirugias set estado = 'suspendida' where id = p.cirugia_id;
+    perform set_config('app.suspension_regresa', s.id::text, true);
+    update public.cirugia_suspensiones set resuelta_en = null, reprogramada_en_id = null where id = s.id;
+    perform set_config('app.suspension_regresa', '', true);
+  end if;
   return app.guardado_listo(p_clave, jsonb_build_object('programacion_id', p.id, 'cirugia_id', p.cirugia_id, 'liberada', true,
-                            'cambio', true, 'antes', app.programacion_vista(antes),
+                            'cambio', true, 'antes', app.programacion_vista(antes), 'suspendida', s.id is not null,
                             'version', p.version,
                             'estado_paciente', (select e.estado from public.cirugias x
                                                   join public.estancias e on e.id = x.estancia_id
                                                  where x.id = p.cirugia_id)));
 end
 $$;
-revoke all on function app.fn_ms_desprogramar(uuid, integer, jsonb, uuid) from public, anon, service_role;
-grant execute on function app.fn_ms_desprogramar(uuid, integer, jsonb, uuid) to authenticated;
+revoke all on function app.fn_ms_desprogramar(uuid, integer, jsonb, uuid, jsonb) from public, anon, service_role;
+grant execute on function app.fn_ms_desprogramar(uuid, integer, jsonb, uuid, jsonb) to authenticated;
 
 -- Cómo quedó el turno: las del servicio, en su orden.
 create function app.ms_turno_ordenado(p_unidad uuid, p_servicio uuid, p_sala uuid, p_fecha date, p_turno public.turno_quirurgico)
@@ -298,6 +434,7 @@ declare
   h0 jsonb;
   h1 jsonb;
   v_espacios jsonb := '{}';
+  v_horas jsonb := '{}';
   v_comunes uuid[];
   v_antes jsonb;
   v_protegido boolean := p_visto is not null and app.guardados_protegidos('quirofano');
@@ -329,6 +466,9 @@ begin
         end if;
         if x ? 'espacio' then
           v_espacios := v_espacios || jsonb_build_object(v_ids[cardinality(v_ids)]::text, (x ->> 'espacio')::integer);
+        end if;
+        if v_protegido and x ? 'hora_fija' then
+          v_horas := v_horas || jsonb_build_object(v_ids[cardinality(v_ids)]::text, (x ->> 'hora_fija')::timestamptz);
         end if;
       else
         raise exception 'Revisa el orden' using errcode = '22023';
@@ -409,7 +549,8 @@ begin
                        or (v_espacios ->> y::text)::integer not between 1 and 24) then
     v_libres := array(select (v_espacios ->> y::text)::integer from unnest(v_ids) with ordinality z (y, n) order by n);
   end if;
-  v_antes := (select jsonb_agg(jsonb_build_object('id', q.id, 'espacio', q.espacio) order by q.espacio)
+  v_antes := (select jsonb_agg(jsonb_build_object('id', q.id, 'espacio', q.espacio)
+                                  || case when q.hora_fija then jsonb_build_object('hora_fija', q.inicio) else '{}' end order by q.espacio)
                 from public.programaciones_quirofano q where q.id = any (v_vivas));
   h0 := app.mesa_horas(v_unidad, p_sala, p_fecha, p_turno, null);
   perform app.mesa_diferir();
@@ -442,6 +583,8 @@ begin
       using errcode = 'P0001', hint = 'no_cabe';
   end if;
   perform app.mesa_terminar();
+  perform app.programacion_fijar_hora(v_unidad, k.key::uuid, k.value::timestamptz, v_quien) from jsonb_each_text(v_horas) k
+    where k.key::uuid = any (v_vivas);
   return jsonb_build_object('turno', app.ms_turno_ordenado(v_unidad, v_servicio, p_sala, p_fecha, p_turno))
     || app.guardado_listo(p_clave, jsonb_build_object('lote', v_lote, 'cambio', true, 'antes', v_antes));
 end
@@ -536,7 +679,7 @@ create function app.fn_ms_programar(
   p_completo boolean default false, p_duracion_min integer default null, p_cirujano uuid default null,
   p_sangre jsonb default null, p_notas text default null, p_sin_protocolo boolean default false,
   p_festivo_ok boolean default false, p_codigos jsonb default null, p_clave uuid default null,
-  p_visto jsonb default null)
+  p_visto jsonb default null, p_deshacer jsonb default null)
 returns jsonb
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
@@ -557,12 +700,13 @@ declare
   v_ahora jsonb;
   v_visto jsonb := app.lugar_visto(p_visto);
   v_protegido boolean := p_visto is not null and app.guardados_protegidos('quirofano');
+  v_deshacer jsonb := app.deshacer_visto(p_deshacer, v_protegido);
   v_repetido jsonb;
 begin
   perform app.ms_exigir_programar(c);
   if p_visto is not null then
     v_repetido := app.guardado_repetido(p_clave, 'ms_programar', jsonb_build_array(p_ref_tipo, p_ref_id, p_sala, p_fecha, p_turno,
-                    p_espacio, coalesce(p_completo, false), p_duracion_min, p_visto));
+                    p_espacio, coalesce(p_completo, false), p_duracion_min, p_visto, p_deshacer));
     if v_repetido is not null then
       select * into p from public.programaciones_quirofano x
        where x.id = (v_repetido ->> 'programacion_id')::uuid and x.unidad_id = v_unidad;
@@ -618,7 +762,7 @@ begin
     if viva.id is not null then
       -- «Poner el mío»: ya se vio dónde está; se mueve de ahí.
       v_repetido := app.fn_ms_mover(viva.id, null, p_sala, p_fecha, p_turno, p_espacio, p_completo, p_festivo_ok,
-                                    app.programacion_vista(viva) - 'tiempo');
+                                    app.programacion_vista(viva));
       perform app.guardado_listo(p_clave, jsonb_build_object('programacion_id', viva.id, 'cambio', true,
                                                              'antes', v_repetido -> 'antes', 'quedo', v_repetido -> 'quedo'));
       return v_repetido;
@@ -638,6 +782,7 @@ begin
    where public.mesa_cirugia_datos.duracion_min is distinct from excluded.duracion_min;
   perform app.mesa_recalcular(v_unidad, p_sala, p_fecha, p_turno, v_quien);
   perform app.mesa_terminar();
+  perform app.programacion_fijar_hora(v_unidad, p.id, (v_deshacer ->> 'hora_fija')::timestamptz, v_quien);
   select * into p from public.programaciones_quirofano x where x.id = p.id;
   perform app.mesa_registrar(v_unidad, null, 'programado_ms', p.id, null, v_sh, null,
                              app.mesa_lugar_texto(v_unidad, p_sala, p_fecha, p_turno), v_quien);
@@ -658,11 +803,11 @@ begin
                              'El material (' || m.nombre || ') aún no está confirmado.'))
                       else '[]'::jsonb end;
   return app.ms_respuesta(p, v_avisos, false) || app.guardado_listo(p_clave, jsonb_build_object('programacion_id', p.id,
-    'cambio', true, 'antes', null, 'quedo', app.programacion_vista(p)));
+    'cambio', true, 'antes', '{"lugar": null}'::jsonb, 'quedo', app.programacion_vista(p)));
 end
 $$;
-revoke all on function app.fn_ms_programar(text, uuid, uuid, date, public.turno_quirurgico, smallint, boolean, integer, uuid, jsonb, text, boolean, boolean, jsonb, uuid, jsonb) from public, anon, service_role;
-grant execute on function app.fn_ms_programar(text, uuid, uuid, date, public.turno_quirurgico, smallint, boolean, integer, uuid, jsonb, text, boolean, boolean, jsonb, uuid, jsonb) to authenticated;
+revoke all on function app.fn_ms_programar(text, uuid, uuid, date, public.turno_quirurgico, smallint, boolean, integer, uuid, jsonb, text, boolean, boolean, jsonb, uuid, jsonb, jsonb) from public, anon, service_role;
+grant execute on function app.fn_ms_programar(text, uuid, uuid, date, public.turno_quirurgico, smallint, boolean, integer, uuid, jsonb, text, boolean, boolean, jsonb, uuid, jsonb, jsonb) to authenticated;
 
 drop function app.fn_ms_reprogramar(uuid, uuid, date, public.turno_quirurgico, smallint, boolean, integer, uuid, boolean, boolean);
 create function app.fn_ms_reprogramar(
@@ -729,7 +874,7 @@ begin
     if viva.id is not null then
       -- «Poner el mío»: ya se vio dónde está; se mueve de ahí.
       v_repetido := app.fn_ms_mover(viva.id, null, p_sala, p_fecha, p_turno, p_espacio, p_completo, p_festivo_ok,
-                                    app.programacion_vista(viva) - 'tiempo');
+                                    app.programacion_vista(viva));
       perform app.guardado_listo(p_clave, jsonb_build_object('programacion_id', viva.id, 'cambio', true,
                                                              'antes', v_repetido -> 'antes', 'quedo', v_repetido -> 'quedo'));
       return v_repetido;
@@ -752,9 +897,9 @@ begin
                                 then jsonb_build_object('paquetes', x.sangre_paquetes, 'tipo', x.sangre_tipo) end,
                            null, p_sin_protocolo, p_festivo_ok, null, p_clave);
   update public.cirugia_suspensiones set reprogramada_en_id = (r ->> 'programacion_id')::uuid where id = s.id;
-  perform app.guardado_listo(p_clave, jsonb_build_object('programacion_id', r -> 'programacion_id', 'cambio', true, 'antes', null,
-                                                         'quedo', r -> 'quedo'));
-  return r || jsonb_build_object('reprogramada', true);
+  perform app.guardado_listo(p_clave, jsonb_build_object('programacion_id', r -> 'programacion_id', 'cambio', true, 'quedo', r -> 'quedo',
+    'antes', jsonb_build_object('lugar', null, 'suspension_id', s.id)));
+  return r || jsonb_build_object('reprogramada', true, 'antes', jsonb_build_object('lugar', null, 'suspension_id', s.id));
 end
 $$;
 revoke all on function app.fn_ms_reprogramar(uuid, uuid, date, public.turno_quirurgico, smallint, boolean, integer, uuid, boolean, boolean, jsonb) from public, anon, service_role;

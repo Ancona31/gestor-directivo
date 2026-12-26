@@ -7,6 +7,7 @@
 --
 --  · p_visto: el lugar o el tiempo que se veía, como en 1472; en apartar, null (estaba en la cola). En el lote va en cada
 --    cirugía («visto»). Se contesta «antes», «quedo» y «cambio».
+--  · p_deshacer: el «antes» de lo que se deshace; la que tenía hora fija la recupera.
 --  · Primero lo de hoy (por autorizar, junta, turno lleno, prestado, protocolo); después se compara, justo antes de guardar.
 --  · Quién ve qué no cambia: cada servicio solo toca lo suyo y el moderador, lo de todos. De quien la cambió se dice su
 --    nombre y cuándo; nada de otra cirugía.
@@ -153,7 +154,7 @@ drop function app.fn_mesa_mover(uuid, integer, uuid, date, public.turno_quirurgi
 create function app.fn_mesa_mover(
   p_programacion uuid, p_version integer, p_sala uuid, p_fecha date, p_turno public.turno_quirurgico,
   p_espacio smallint, p_completo boolean default false, p_forzar boolean default false, p_visto jsonb default null,
-  p_clave uuid default null)
+  p_clave uuid default null, p_deshacer jsonb default null)
 returns jsonb
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
@@ -164,10 +165,11 @@ declare
   r jsonb;
   v_visto jsonb := app.lugar_visto(p_visto);
   v_protegido boolean := p_visto is not null and app.guardados_protegidos('quirofano');
+  v_deshacer jsonb := app.deshacer_visto(p_deshacer, v_protegido);
   v_repetido jsonb;
 begin
   v_repetido := app.guardado_repetido(p_clave, 'mesa_mover', jsonb_build_array(p_programacion, p_sala, p_fecha, p_turno, p_espacio,
-                    coalesce(p_completo, false), p_visto));
+                    coalesce(p_completo, false), p_visto, p_deshacer));
   if v_repetido is not null then
     select * into p from public.programaciones_quirofano x where x.id = p_programacion and x.unidad_id = v_unidad;
     return app.mesa_respuesta(p, '[]'::jsonb) || v_repetido || '{"repetido": true}';
@@ -181,19 +183,21 @@ begin
   end if;
   r := app.mesa_mover_interno(c, p, p_sala, p_fecha, p_turno, p_espacio, p_completo, coalesce(p_forzar, false), true,
                               case when v_protegido then v_visto end);
+  perform app.programacion_fijar_hora(v_unidad, p.id, (v_deshacer ->> 'hora_fija')::timestamptz, (c ->> 'personal_id')::uuid);
   select * into p from public.programaciones_quirofano x where x.id = antes.id and x.unidad_id = v_unidad;
-  return r || app.guardado_listo(p_clave, jsonb_build_object('por_autorizar', r -> 'por_autorizar', 'cambio', true,
+  return r || app.mesa_respuesta(p, r -> 'avisos') || app.guardado_listo(p_clave, jsonb_build_object('por_autorizar', r -> 'por_autorizar', 'cambio', true,
     'antes', app.programacion_vista(antes), 'quedo', app.programacion_vista(p)));
 end
 $$;
-revoke all on function app.fn_mesa_mover(uuid, integer, uuid, date, public.turno_quirurgico, smallint, boolean, boolean, jsonb, uuid) from public, anon, service_role;
-grant execute on function app.fn_mesa_mover(uuid, integer, uuid, date, public.turno_quirurgico, smallint, boolean, boolean, jsonb, uuid) to authenticated;
-comment on function app.fn_mesa_mover(uuid, integer, uuid, date, public.turno_quirurgico, smallint, boolean, boolean, jsonb, uuid) is
+revoke all on function app.fn_mesa_mover(uuid, integer, uuid, date, public.turno_quirurgico, smallint, boolean, boolean, jsonb, uuid, jsonb) from public, anon, service_role;
+grant execute on function app.fn_mesa_mover(uuid, integer, uuid, date, public.turno_quirurgico, smallint, boolean, boolean, jsonb, uuid, jsonb) to authenticated;
+comment on function app.fn_mesa_mover(uuid, integer, uuid, date, public.turno_quirurgico, smallint, boolean, boolean, jsonb, uuid, jsonb) is
   'guardado: compara el lugar visto en app.mesa_mover_interno, después de revisar el destino';
 
 drop function app.fn_mesa_liberar(uuid, integer);
 create function app.fn_mesa_liberar(
-  p_programacion uuid, p_version integer default null, p_visto jsonb default null, p_clave uuid default null)
+  p_programacion uuid, p_version integer default null, p_visto jsonb default null, p_clave uuid default null,
+  p_deshacer jsonb default null)
 returns jsonb
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
@@ -206,9 +210,10 @@ declare
   antes public.programaciones_quirofano;
   v_visto jsonb := app.lugar_visto(p_visto);
   v_protegido boolean := p_visto is not null and app.guardados_protegidos('quirofano');
+  v_deshacer jsonb := app.deshacer_visto(p_deshacer, v_protegido);
   v_repetido jsonb;
 begin
-  v_repetido := app.guardado_repetido(p_clave, 'mesa_liberar', jsonb_build_array(p_programacion, p_visto));
+  v_repetido := app.guardado_repetido(p_clave, 'mesa_liberar', jsonb_build_array(p_programacion, p_visto, p_deshacer));
   if v_repetido is not null then
     return v_repetido;
   end if;
@@ -239,7 +244,7 @@ begin
       'version', p.version, 'cambio', true, 'antes', app.programacion_vista(antes)));
   end if;
   perform app.mesa_diferir();
-  p := app.mesa_liberar_interno(v_unidad, p, v_quien, null);
+  p := app.mesa_liberar_interno(v_unidad, p, v_quien, null, v_deshacer is not null);
   perform app.mesa_recalcular(v_unidad, p.sala_id, p.fecha, p.turno, v_quien);
   perform app.mesa_terminar();
   perform app.mesa_registrar(v_unidad, (lu ->> 'ciclo_id')::uuid,
@@ -249,8 +254,8 @@ begin
     'cambio', true, 'antes', app.programacion_vista(antes)));
 end
 $$;
-revoke all on function app.fn_mesa_liberar(uuid, integer, jsonb, uuid) from public, anon, service_role;
-grant execute on function app.fn_mesa_liberar(uuid, integer, jsonb, uuid) to authenticated;
+revoke all on function app.fn_mesa_liberar(uuid, integer, jsonb, uuid, jsonb) from public, anon, service_role;
+grant execute on function app.fn_mesa_liberar(uuid, integer, jsonb, uuid, jsonb) to authenticated;
 
 drop function app.fn_mesa_duracion(uuid, integer, integer, boolean);
 create function app.fn_mesa_duracion(
@@ -463,7 +468,7 @@ begin
     if viva.id is not null then
       -- «Poner el mío»: ya se vio dónde está; se mueve de ahí.
       return app.fn_mesa_mover(viva.id, null, p_sala, p_fecha, p_turno, p_espacio::smallint, p_completo, p_forzar,
-                               app.programacion_vista(viva) - 'tiempo') || '{"repetido": false}';
+                               app.programacion_vista(viva)) || '{"repetido": false}';
     end if;
   end if;
   if not coalesce((pr ->> 'completo')::boolean, false) then
@@ -521,7 +526,7 @@ begin
   if pr ->> 'material' = 'sin_confirmar' then
     v_avisos := v_avisos || jsonb_build_object('clave', 'material_sin_confirmar', 'texto', 'El material aún no está confirmado.');
   end if;
-  return app.mesa_respuesta(p, v_avisos) || jsonb_build_object('repetido', false, 'cambio', true, 'antes', null,
+  return app.mesa_respuesta(p, v_avisos) || jsonb_build_object('repetido', false, 'cambio', true, 'antes', '{"lugar": null}'::jsonb,
                                                                'quedo', app.programacion_vista(p));
 end
 $$;
@@ -531,7 +536,7 @@ drop function app.fn_mesa_apartar(text, uuid, uuid, date, public.turno_quirurgic
 create function app.fn_mesa_apartar(
   p_ref_tipo text, p_ref_id uuid, p_sala uuid, p_fecha date, p_turno public.turno_quirurgico, p_espacio smallint,
   p_completo boolean default false, p_duracion_min integer default null, p_forzar boolean default false,
-  p_clave uuid default null, p_visto jsonb default null)
+  p_clave uuid default null, p_visto jsonb default null, p_deshacer jsonb default null)
 returns jsonb
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
@@ -541,11 +546,12 @@ declare
   r jsonb;
   v_visto jsonb := app.lugar_visto(p_visto);
   v_protegido boolean := p_visto is not null and app.guardados_protegidos('quirofano');
+  v_deshacer jsonb := app.deshacer_visto(p_deshacer, v_protegido);
   v_repetido jsonb;
 begin
   if p_visto is not null then
     v_repetido := app.guardado_repetido(p_clave, 'mesa_apartar', jsonb_build_array(p_ref_tipo, p_ref_id, p_sala, p_fecha, p_turno,
-                    p_espacio, coalesce(p_completo, false), p_duracion_min, p_visto));
+                    p_espacio, coalesce(p_completo, false), p_duracion_min, p_visto, p_deshacer));
     if v_repetido is not null then
       select * into p from public.programaciones_quirofano x
        where x.id = (v_repetido ->> 'programacion_id')::uuid and x.unidad_id = v_unidad;
@@ -554,14 +560,20 @@ begin
   end if;
   r := app.mesa_apartar_interno(c, p_ref_tipo, p_ref_id, p_sala, p_fecha, p_turno, p_espacio, p_completo,
                                 p_duracion_min, p_forzar, p_clave, case when v_protegido then v_visto end);
+  if v_deshacer ->> 'hora_fija' is not null then
+    perform app.programacion_fijar_hora(v_unidad, (r ->> 'programacion_id')::uuid, (v_deshacer ->> 'hora_fija')::timestamptz,
+                                        (c ->> 'personal_id')::uuid);
+    select * into p from public.programaciones_quirofano x where x.id = (r ->> 'programacion_id')::uuid and x.unidad_id = v_unidad;
+    r := r || app.mesa_respuesta(p, r -> 'avisos') || jsonb_build_object('quedo', app.programacion_vista(p));
+  end if;
   perform app.guardado_listo(p_clave, jsonb_build_object('programacion_id', r -> 'programacion_id', 'cambio', r -> 'cambio',
                                                          'antes', r -> 'antes', 'quedo', r -> 'quedo'));
   return r;
 end
 $$;
-revoke all on function app.fn_mesa_apartar(text, uuid, uuid, date, public.turno_quirurgico, smallint, boolean, integer, boolean, uuid, jsonb) from public, anon, service_role;
-grant execute on function app.fn_mesa_apartar(text, uuid, uuid, date, public.turno_quirurgico, smallint, boolean, integer, boolean, uuid, jsonb) to authenticated;
-comment on function app.fn_mesa_apartar(text, uuid, uuid, date, public.turno_quirurgico, smallint, boolean, integer, boolean, uuid, jsonb) is
+revoke all on function app.fn_mesa_apartar(text, uuid, uuid, date, public.turno_quirurgico, smallint, boolean, integer, boolean, uuid, jsonb, jsonb) from public, anon, service_role;
+grant execute on function app.fn_mesa_apartar(text, uuid, uuid, date, public.turno_quirurgico, smallint, boolean, integer, boolean, uuid, jsonb, jsonb) to authenticated;
+comment on function app.fn_mesa_apartar(text, uuid, uuid, date, public.turno_quirurgico, smallint, boolean, integer, boolean, uuid, jsonb, jsonb) is
   'guardado: compara el lugar visto en app.mesa_apartar_interno, después de revisar el destino';
 
 create or replace function app.fn_mesa_apartar_lote(

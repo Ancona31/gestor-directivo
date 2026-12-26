@@ -27,7 +27,7 @@ begin
   perform pg_temp.soy('ana');
   execute pg_temp.pon('cx1', 0, 'matutino', 1, cola, 'c1') into r;
   a := (r ->> 'programacion_id')::uuid;
-  assert (r ->> 'cambio')::boolean and r -> 'antes' = 'null' and r -> 'quedo' = pg_temp.v(a) || '{"tiempo": 60}', r::text;
+  assert (r ->> 'cambio')::boolean and r -> 'antes' = '{"lugar": null}' and r -> 'quedo' = pg_temp.v(a) || '{"tiempo": 60}', r::text;
   execute pg_temp.pon('cx1', 0, 'matutino', 1, cola, 'c1') into r;
   assert r ->> 'programacion_id' = a::text and (r ->> 'repetido')::boolean and (r ->> 'cambio')::boolean and pg_temp.vivas(pg_temp.t('cx1')) = 1, r::text;
   assert pg_temp.choca(pg_temp.pon('cx1', 0, 'vespertino', 1, cola, 'c1')) = '22023|clave_usada';
@@ -253,6 +253,153 @@ begin
   perform pg_temp.soy('carla');
   assert pg_temp.no_la_ve(format(q, d + 4, 1, null, cola));
 end $$;
+reset role;
+
+-- Deshacer «Reprogramar»: vuelve a Suspendidas como estaba, la de consulta externa y la de un internado (con su protocolo y
+-- su material ya confirmado). Volver a la cola sin deshacer, y apagado, como siempre.
+insert into t select 'cx8', pg_temp.externa('a', 8, '47.09', 'De prueba 8');
+do $$
+declare e uuid; p record; r jsonb;
+begin
+  perform pg_temp.soy('ana');
+  e := (app.fn_ingresar_paciente(gen_random_uuid(), 'Internada Ficticia', 'urgencias', p_nss => '9801472001', p_agregado => '1M1990OR',
+         p_diagnostico_cie10 => 'S52.5', p_diagnostico_texto => 'Fractura de prueba', p_lado => 'izquierdo', p_sin_alergias_conocidas => true,
+         p_requiere_protocolo => true) ->> 'estancia_id')::uuid;
+  perform app.fn_capturar_laboratorios(p_estancia => e, p_hb => 13.1, p_tp_seg => 12, p_plaquetas => 240000, p_tomado_en => now());
+  perform app.fn_capturar_valoracion(p_estancia => e, p_tipo => 'vpa', p_resultado => 'apto');
+  for p in select id from public.pendientes where estancia_id = e and estado = 'abierto' and tipo in ('ecg', 'rx_lesion', 'rx_torax') loop
+    perform app.fn_decidir_pendiente(p.id, 'hecho');
+  end loop;
+  insert into public.cirugias (unidad_id, servicio_id, paciente_id, estancia_id, origen, procedimiento_planeado_cie9, procedimiento_planeado_texto)
+    select x.unidad_id, x.servicio_id, x.paciente_id, x.id, 'piso', '47.09', 'De prueba' from public.estancias x where x.id = e returning id into e;
+  perform pg_temp.guardar('cx9', e);
+  insert into public.solicitudes_material (unidad_id, servicio_id, origen, cirugia_id, nombre, estado, solicitada_por)
+    select pg_temp.k('ua'), pg_temp.k('sa'), 'externa', pg_temp.t('cx8'), 'Placa ficticia', 'solicitado', pg_temp.k('p-ana');
+  update public.cirugias set requiere_material = true where id = pg_temp.t('cx8');
+  for i in 8..9 loop
+    execute pg_temp.pon('cx' || i, 3, 'vespertino', i - 7, '{"lugar": null}', 'sa' || i) into r;
+    perform app.fn_suspender(pg_temp.t('cx' || i), 'suspendida', (app.causas_de('suspendida'))[2], 'Detalle ficticio', 'Falta algo');
+  end loop;
+  update public.solicitudes_material set estado = 'confirmado', confirmada_en = now() - interval '1 minute', confirmada_por = pg_temp.k('p-ana'), confirmada_via = 'jefe'
+   where cirugia_id = pg_temp.t('cx8');
+end $$;
+create function pg_temp.como_esta(c text) returns jsonb language sql security definer as $$
+  select jsonb_build_object('cirugia', to_jsonb(x) - '{version,actualizado_en}'::text[],
+    'suspension', (select jsonb_agg(to_jsonb(s) - '{version,actualizado_en}'::text[] order by s.id) from public.cirugia_suspensiones s where s.cirugia_id = x.id),
+    'material', (select jsonb_agg(to_jsonb(m) - '{version,actualizado_en}'::text[] order by m.id) from public.solicitudes_material m where m.cirugia_id = x.id),
+    'paciente', (select jsonb_build_array(e.estado, e.estado_manual, e.estado_motivo) from public.estancias e where e.id = x.estancia_id),
+    'pendientes', (select jsonb_agg(jsonb_build_array(p.tipo, p.descripcion, p.datos) order by p.tipo, p.descripcion) from public.pendientes p
+                    where p.estancia_id = x.estancia_id and p.estado = 'abierto'),
+    'detenciones', (select count(*) from public.programar_detenciones d where d.estancia_id = x.estancia_id and d.terminada_en is null))
+    from public.cirugias x where x.id = pg_temp.t(c) $$;
+create function pg_temp.cambio(a jsonb, b jsonb) returns text language sql immutable as $$
+  select string_agg(format('%s: %s → %s', x.k, a #>> x.k, b #>> x.k), '; ') from (
+    select array[p.key] || case when jsonb_typeof(p.value) = 'object' then array[q.key] else '{}' end from jsonb_each(a) p
+      left join lateral jsonb_each(case when jsonb_typeof(p.value) = 'object' then p.value else '{}' end) q on true) x (k)
+   where a #> x.k is distinct from b #> x.k $$;
+grant execute on all functions in schema pg_temp to public;
+set local role authenticated;
+do $$
+declare
+  q constant text := 'select app.fn_ms_reprogramar(%L, %L, %L, ''vespertino'', %s::smallint, false, null, %L, false, true, ''{"lugar": null}'')';
+  quita constant text := 'select app.fn_ms_desprogramar(%L, null, %L, %L, %L)';
+  c text; h jsonb; r jsonb; d jsonb; a uuid;
+begin
+  perform pg_temp.soy('ana');
+  foreach c in array array['cx8', 'cx9'] loop
+    h := pg_temp.como_esta(c);
+    assert h #>> '{cirugia,estado}' = 'suspendida' and h #>> '{suspension,0,que_falta}' = 'Falta algo', h::text;
+    execute format(q, pg_temp.t(c), pg_temp.t('propia-a'), pg_temp.dia('ua') + 3, 2, pg_temp.k('r' || c)) into r;
+    a := (r ->> 'programacion_id')::uuid;
+    assert r #>> '{antes,suspension_id}' = h #>> '{suspension,0,id}' and pg_temp.como_esta(c) #>> '{suspension,0,resuelta_en}' is not null, r::text;
+    d := r;
+    if c = 'cx9' then
+      -- Beto la mueve: deshacer choca y no la suspende.
+      perform pg_temp.soy('beto');
+      execute pg_temp.mueve(a, 4, 'vespertino', 2, r -> 'quedo') into d;
+      perform pg_temp.soy('ana');
+      assert pg_temp.choca(format(quita, a, r -> 'quedo', null, r -> 'antes')) = '+4 vespertino 2|Beto';
+    end if;
+    execute format(quita, a, d -> 'quedo', pg_temp.k('d' || c), r -> 'antes') into d;
+    assert (d ->> 'suspendida')::boolean and pg_temp.como_esta(c) = h, c || ' no quedó como estaba: ' || pg_temp.cambio(h, pg_temp.como_esta(c));
+    -- Ya deshecha no se vuelve a deshacer; y volver a la cola sin deshacer la deja en la cola, como siempre.
+    assert pg_temp.choca(format(quita, a, r -> 'quedo', null, r -> 'antes')) = 'P0001|liberada';
+    execute format(q, pg_temp.t(c), pg_temp.t('propia-a'), pg_temp.dia('ua') + 3, 2, null) into r;
+    execute format(quita, r ->> 'programacion_id', r -> 'quedo', null, null) into d;
+    assert not (d ->> 'suspendida')::boolean and pg_temp.como_esta(c) #>> '{cirugia,estado}' = 'en_cola', d::text;
+  end loop;
+  -- Programada otra vez desde la cola: aquella suspensión no regresa por error con el «antes» de otro guardado.
+  execute pg_temp.pon('cx8', 3, 'vespertino', 2, '{"lugar": null}', 'otra') into r;
+  assert r -> 'antes' = '{"lugar": null}' and pg_temp.falla(format(quita, r ->> 'programacion_id', r -> 'quedo', null, '{"suspension_id": 7}')) ->> 'pista' = 'deshacer';
+  execute format(quita, r ->> 'programacion_id', r -> 'quedo', null, r -> 'antes');
+  assert pg_temp.como_esta('cx8') #>> '{cirugia,estado}' = 'en_cola';
+end $$;
+reset role;
+-- La que tenía hora fija (programada por horas) la recupera al deshacer: moverla, quitarle la fecha u ordenar su turno. No se
+-- puede poner una hora que nunca tuvo.
+create function pg_temp.con(q text, d jsonb) returns text language sql immutable as $$ select left(q, -1) || format(', p_deshacer => %L)', d) $$;
+create function pg_temp.hora(p uuid) returns text language sql security definer as $$
+  select to_char(x.inicio at time zone app.zona_horaria_unidad(x.unidad_id), 'HH24:MI') || case when x.hora_fija then ' fija' else '' end
+    from public.programaciones_quirofano x where x.id = p $$;
+create function pg_temp.viva(c text) returns uuid language sql security definer as
+  $$ select id from public.programaciones_quirofano where cirugia_id = pg_temp.t(c) and liberada_en is null $$;
+create function pg_temp.a_las(d integer, h text) returns timestamptz language sql security definer as
+  $$ select (pg_temp.dia('ua') + d + h::time) at time zone app.zona_horaria_unidad(pg_temp.k('ua')) $$;
+grant execute on all functions in schema pg_temp to public;
+set local role authenticated;
+do $$
+declare r jsonb; d jsonb; a uuid; b uuid; o jsonb;
+begin
+  perform pg_temp.soy('ana');
+  a := (app.fn_programar(pg_temp.t('cx7'), null, pg_temp.t('propia-a'), pg_temp.a_las(0, '09:15'), 60) ->> 'programacion_id')::uuid;
+  assert pg_temp.hora(a) = '09:15 fija' and pg_temp.esta(a) = '+0 matutino 1', pg_temp.hora(a) || pg_temp.esta(a);
+  execute pg_temp.mueve(a, 0, 'vespertino', 1, pg_temp.v(a)) into r;
+  assert pg_temp.hora(a) = '15:00' and r #>> '{antes,hora_fija}' is not null and not (r -> 'quedo' ? 'hora_fija'), r::text;
+  execute pg_temp.con(pg_temp.mueve(a, 0, 'matutino', 1, r -> 'quedo'), r -> 'antes') into d;
+  assert pg_temp.hora(a) = '09:15 fija' and (d ->> 'hora_fija')::boolean and d #> '{quedo,hora_fija}' = r #> '{antes,hora_fija}', d::text;
+  -- Sin deshacer, o con una hora que no tuvo, la cadena la pone donde le toca.
+  execute pg_temp.mueve(a, 0, 'vespertino', 1, d -> 'quedo') into r;
+  execute pg_temp.con(pg_temp.mueve(a, 0, 'matutino', 1, r -> 'quedo'), jsonb_build_object('hora_fija', pg_temp.a_las(0, '10:40'))) into r;
+  assert pg_temp.hora(a) = '08:00', pg_temp.hora(a);
+  execute pg_temp.con(pg_temp.mueve(a, 0, 'vespertino', 1, r -> 'quedo'), jsonb_build_object('hora_fija', pg_temp.a_las(0, '09:15'))) into r;
+  assert pg_temp.hora(a) = '15:00', 'esa hora fue de otro turno';
+  execute pg_temp.con(pg_temp.mueve(a, 0, 'matutino', 1, r -> 'quedo'), d -> 'quedo');
+  -- Quitarle la fecha y deshacer.
+  execute format('select app.fn_ms_desprogramar(%L, null, %L)', a, pg_temp.v(a)) into r;
+  execute pg_temp.con(pg_temp.pon('cx7', 0, 'matutino', 1, '{"lugar": null}', 'hf'), r -> 'antes') into r;
+  a := (r ->> 'programacion_id')::uuid;
+  assert pg_temp.hora(a) = '09:15 fija' and (r ->> 'hora_fija')::boolean, r::text;
+  -- Ordenar su turno y deshacer; la otra, después de ella.
+  execute pg_temp.pon('cx8', 0, 'matutino', 2, '{"lugar": null}', 'hf2') into r;
+  b := (r ->> 'programacion_id')::uuid;
+  assert pg_temp.hora(b) = '10:15', pg_temp.hora(b);
+  o := jsonb_build_array(b, jsonb_build_object('id', a, 'arrastrada', true));
+  r := app.fn_ms_ordenar_turno(pg_temp.t('propia-a'), pg_temp.dia('ua'), 'matutino', o, null, jsonb_build_object('orden', jsonb_build_array(a, b)));
+  assert pg_temp.hora(b) = '08:00' and pg_temp.hora(a) = '09:00', r::text;
+  r := app.fn_ms_ordenar_turno(pg_temp.t('propia-a'), pg_temp.dia('ua'), 'matutino', r -> 'antes', null, jsonb_build_object('orden', jsonb_build_array(b, a)));
+  assert pg_temp.hora(a) = '09:15 fija' and pg_temp.hora(b) = '10:15' and r #>> '{turno,0,programacion_id}' = a::text, r::text;
+end $$;
+reset role;
+
+-- Apagado, deshacer es lo de antes: ni hora fija ni regreso a Suspendidas.
+select app.proteger_guardados(pg_temp.k('sa'), 'quirofano', false);
+set local role authenticated;
+do $$
+declare r jsonb; a uuid;
+begin
+  perform pg_temp.soy('ana');
+  a := pg_temp.viva('cx7');
+  execute pg_temp.mueve(a, 0, 'vespertino', 1, pg_temp.v(a)) into r;
+  execute pg_temp.con(pg_temp.mueve(a, 0, 'matutino', 1, r -> 'quedo'), r -> 'antes');
+  assert pg_temp.hora(a) = '08:00', pg_temp.hora(a);
+  perform app.fn_suspender(pg_temp.t('cx8'), 'suspendida', (app.causas_de('suspendida'))[2]);
+  r := app.fn_ms_reprogramar(pg_temp.t('cx8'), pg_temp.t('propia-a'), pg_temp.dia('ua'), 'matutino', 2::smallint, p_visto => '{"lugar": null}');
+  r := app.fn_ms_desprogramar((r ->> 'programacion_id')::uuid, null, r -> 'quedo', null, r -> 'antes');
+  assert not (r ->> 'suspendida')::boolean and pg_temp.como_esta('cx8') #>> '{cirugia,estado}' = 'en_cola', r::text;
+end $$;
+reset role;
+select app.proteger_guardados(pg_temp.k('sa'), 'quirofano', true);
+set local role authenticated;
 
 -- En B, apagado: queda el último aunque se mande lo visto, y la versión sigue contando. A sigue igual.
 do $$
