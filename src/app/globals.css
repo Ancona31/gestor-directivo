@@ -293,6 +293,12 @@
   --color-rojo-texto: var(--t-rojo-texto);
   --color-rojo-borde: #f7aaa4;
 
+  /* Verde institucional: el del censo y la programación impresos. Lleva texto blanco encima; `-claro` y
+     la superficie, texto normal. `-raya`: líneas y acentos sobre la superficie. */
+  --color-institucional: #1f4e3d;
+  --color-institucional-claro: #e4eae8;
+  --color-institucional-raya: #1f4e3d;
+
   --color-gris: #6c6c70;
   --color-sobre-gris: #ffffff;
   --color-gris-suave: #ededee;
@@ -1150,6 +1156,9 @@
     --color-rojo-suave: #44201f;
     --color-rojo-texto: var(--o-rojo-texto);
     --color-rojo-borde: #7a2a27;
+
+    --color-institucional-claro: #1b2f27;
+    --color-institucional-raya: #7db8a0;
 
     --color-gris: #8e8e93;
     --color-sobre-gris: #000000;
@@ -2609,8 +2618,12 @@ dialog.capa-fotos[open] {
 dialog.capa-fotos[data-cerrando] {
   animation: fundir var(--duracion-rapida) var(--ease-entrada) reverse both;
 }
+/* El negro es de la capa y se aclara mientras se baja la foto para cerrarla. */
+dialog.capa-fotos {
+  background: rgb(0 0 0 / var(--capa-velo, 1));
+}
 dialog.capa-fotos::backdrop {
-  background: #000;
+  background: transparent;
 }
 /* Con movimiento reducido no se desliza: la foto nueva se funde en su lugar. */
 .panel-foto-entra {

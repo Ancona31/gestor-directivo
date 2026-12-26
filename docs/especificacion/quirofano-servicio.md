@@ -43,6 +43,7 @@ Dos colas separadas, en pestañas, más las suspendidas:
     «Todos», «Prolongadas» ni «Sin incapacidad»); ordenar por días de incapacidad y por tiempo
     esperando fecha desde que el médico lo mandó (de más a menos o al revés). El contador de espera
     corre mientras no tenga fecha.
+- **«Solicitudes» de jefatura, selector «Médico de base»** (Ángel, 26-dic): «Todos», «Mis solicitudes» y todos los médicos de base activos del servicio con cuántas solicitudes tiene cada uno, aunque sean 0; también quien ya mandó y hoy está de baja. Cuenta con los demás filtros puestos y lo cargado; los del mismo nombre llevan la matrícula. Reemplaza a los chips.
 - **Suspendidas por reprogramar**: con su causa y qué falta; se reprograman sin volver a capturar.
 
 ## 4. Solicitud de consulta externa (médico de base, con su nombre y PIN)
@@ -69,6 +70,7 @@ Formulario corto, lista de ajustes:
   subir el documento o una captura para corroborar el protocolo si hiciera falta».
 - Solo se puede enviar con el protocolo completo y vigente; lo que falta o está vencido se dice en
   llano. No se aparta fecha a un incompleto.
+- **La fecha palomea el estudio** (Ángel, 26-dic): al ponerla queda palomeado y al borrarla se quita; quitar la paloma borra la fecha, y tocarla vacía lleva a poner la fecha. Una vencida o futura se avisa igual.
 - Vigencias de fábrica para consulta externa, configurables por el jefe: valoración preoperatoria 6
   meses, preanestésica 3 meses, laboratorios 3 meses. Son más largas que en Piso (laboratorios 30
   días) porque son pacientes programados, no hospitalizados; la de Piso no cambia.
