@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { sinPartir } from "@/lib/dominio/quirofano/dia";
 import type {
   CirugiaMs,
   ColaMs,
@@ -203,8 +204,8 @@ describe("Mi servicio en el teléfono: lógica", () => {
     });
     expect(marcasDeItem(i).map((m) => m.clave)).toEqual(["codigo", "material", "protocolo"]);
     expect(tituloPeriodo("dia", "2026-12-23", "2026-12-21")).toBe("Mié 23 dic");
-    expect(tituloPeriodo("semana", "2026-12-23", "2026-12-21")).toBe("21–27 dic");
-    expect(tituloPeriodo("semana", "2026-12-30", "2026-12-28")).toBe("28 dic – 3 ene");
+    expect(tituloPeriodo("semana", "2026-12-23", "2026-12-21")).toBe(sinPartir("21–27 dic"));
+    expect(tituloPeriodo("semana", "2026-12-30", "2026-12-28")).toBe(sinPartir("28 dic – 3 ene"));
     expect(tituloPeriodo("mes", "2026-12-23", "2026-12-21")).toBe("Diciembre 2026");
   });
 
