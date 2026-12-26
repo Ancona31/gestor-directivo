@@ -5,6 +5,7 @@ La más nueva arriba. Solo escribe el PM. Si una cambia, no se borra: se marca �
 | Fecha | Decisión | A qué afecta |
 |---|---|---|
 | 26-dic-2026 | «como la fecha de los labs y la vpo y vpa es obligatoria quiero que al llenarla se palomee dicho estudio»: en el protocolo, al solicitar cirugía | Quirófano |
+| 26-dic-2026 | «Sí, cuenta que falta»: toda ausencia de un residente, también un curso, lo saca de su guardia, salvo que se marque que la cubre | Administrativo |
 | 26-dic-2026 | «A veces es de fuera»: el suplente puede no ser del servicio; se da de alta solo por esas fechas y su acceso se cierra solo | Administrativo y Acceso |
 | 26-dic-2026 | «Siempre uno solo»: el médico que sale de vacaciones tiene un solo suplente, para consulta y quirófano | Administrativo |
 | 26-dic-2026 | «se pude ir iniciando el modulo de administrativo y agenda? yo diria que si»: se abre la sesión Administrativo y se adelanta lo que no es construir. El PM decide que la app no se toca hasta terminar la fase 3 | Administrativo |
