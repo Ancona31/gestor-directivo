@@ -51,7 +51,7 @@ language sql immutable parallel safe set search_path = pg_catalog, pg_temp as $$
    where x ~ '^\d+([./]\d+)*$' and not x = any (coalesce(b, '{}'))
 $$;
 
--- El cotejo: se cambia solo el trozo que clasifica y sugiere; lo demás sigue como lo dejó la 1388.
+-- El cotejo: se cambia el trozo que clasifica y sugiere, y de dónde salen las palabras del catálogo; lo demás sigue como lo dejó la 1388.
 do $do$
 declare
   f constant regprocedure := 'app.cotejar_excel_material(public.personal, public.contratos_material, jsonb, jsonb)';
@@ -59,33 +59,54 @@ declare
   hasta constant text := E'  -- Quién trae la sugerida en el inicio de este contrato, y a qué precio.\n';
   def text := pg_get_functiondef(f);
   nuevo constant text := $nuevo$
-  -- El catálogo, sus palabras y cuánto corresponde cada renglón a cada clave. Se calcula una sola vez: comparar texto
-  -- por texto tardaría demasiado con 2000 renglones.
-  create temp table if not exists cotejo_excel_catalogo (
-    clave text primary key, nombre_corto text not null, descripcion text not null, f text[] not null
-  ) on commit drop;
-  if not exists (select from pg_temp.cotejo_excel_catalogo) then
-    insert into pg_temp.cotejo_excel_catalogo (clave, nombre_corto, descripcion, f)
-    select n.clave, n.nombre_corto, n.descripcion, app.fichas_material(n.descripcion_completa)
-      from public.claves_material_nacional n;
-  end if;
-  -- comunes: palabras en ambos; corresponde: 2 × comunes ÷ las de los dos; contradice: le falta un número del contrato.
+  -- Cuánto corresponde cada renglón a cada clave. Se calcula una sola vez y por conjuntos: comparar uno por uno tardaría
+  -- demasiado con 2000 renglones.
+  -- comunes: palabras en ambos; corresponde: 2 × comunes ÷ las de los dos; contradice: le falta un número del contrato;
+  -- digito: la clave del Excel no existe y a esta le cambia un dígito.
   create temp table if not exists cotejo_excel_parejas (
     fila integer not null, clave text not null, comunes integer not null, corresponde numeric not null,
-    contradice boolean not null, primary key (fila, clave)
+    contradice boolean not null, digito boolean not null
   ) on commit drop;
   truncate pg_temp.cotejo_excel_parejas;
-  insert into pg_temp.cotejo_excel_parejas (fila, clave, comunes, corresponde, contradice)
-  select r.fila, x.clave, e.comunes, round(2.0 * e.comunes / (cardinality(r.fx) + cardinality(x.f)), 4),
-         e.numeros < t.numeros
-    from (select p.fila, q.clave, count(*) as comunes, count(*) filter (where p.numero) as numeros
-            from (select y.fila, w as f, w ~ '^\d+([./]\d+)*$' as numero
-                    from pg_temp.cotejo_excel y cross join unnest(y.fx) w) p
-            join (select z.clave, w as f from pg_temp.cotejo_excel_catalogo z cross join unnest(z.f) w) q on q.f = p.f
-           group by p.fila, q.clave) e
-    join pg_temp.cotejo_excel r on r.fila = e.fila
-    join pg_temp.cotejo_excel_catalogo x on x.clave = e.clave
-    cross join lateral (select count(*) as numeros from unnest(r.fx) w where w ~ '^\d+([./]\d+)*$') t;
+  -- Con estadísticas, el planeador no recorre todo el catálogo por renglón. A cotejo_excel no: sus columnas de decisión
+  -- siguen vacías aquí y saldría mal estimado lo que falta (15 s con 1500 renglones repetidos).
+  analyze pg_temp.cotejo_excel_catalogo;
+  insert into pg_temp.cotejo_excel_parejas (fila, clave, comunes, corresponde, contradice, digito)
+  with numeros as materialized (
+    select y.fila, count(w) filter (where w ~ '^\d+([./]\d+)*$') as n
+      from pg_temp.cotejo_excel y left join lateral unnest(y.fx) w on true
+     group by y.fila
+  ), del_contrato as materialized (
+    select y.fila, w as f, w ~ '^\d+([./]\d+)*$' as numero from pg_temp.cotejo_excel y cross join unnest(y.fx) w
+  ), del_catalogo as materialized (
+    select z.clave, w as f from pg_temp.cotejo_excel_catalogo z cross join unnest(z.f) w
+  ), palabras as (
+    select p.fila, q.clave, count(*) as comunes, count(*) filter (where p.numero) as numeros
+      from del_contrato p join del_catalogo q on q.f = p.f
+     group by p.fila, q.clave
+  ), sin_dos as materialized (
+    -- Dos claves a un dígito son iguales si a las dos se les quitan los mismos dos dígitos seguidos.
+    select z.clave, i, overlay(replace(z.clave, '.', '') placing '' from i for 2) as resto
+      from pg_temp.cotejo_excel_catalogo z cross join generate_series(1, 9) i
+  ), digitos as (
+    select distinct y.fila, z.clave
+      from pg_temp.cotejo_excel y
+     cross join generate_series(1, 9) i
+      join sin_dos z on z.i = i.i and z.resto = overlay(replace(y.clave, '.', '') placing '' from i.i for 2)
+     where not y.existe and app.un_digito_material(y.clave, z.clave)
+  )
+  select r.fila, x.clave, coalesce(p.comunes, 0),
+         round(2.0 * coalesce(p.comunes, 0) / greatest(cardinality(r.fx) + cardinality(x.f), 1), 4),
+         coalesce(p.numeros, 0) < n.n, d.fila is not null
+    from palabras p
+    full join digitos d on d.fila = p.fila and d.clave = p.clave
+    join pg_temp.cotejo_excel r on r.fila = coalesce(p.fila, d.fila)
+    join numeros n on n.fila = r.fila
+    join pg_temp.cotejo_excel_catalogo x on x.clave = coalesce(p.clave, d.clave)
+   -- Las que contradicen no compiten: solo hacen falta la del renglón y la del dígito.
+   where coalesce(p.numeros, 0) = n.n or x.clave = r.clave or d.fila is not null;
+  create index if not exists cotejo_excel_parejas_i on pg_temp.cotejo_excel_parejas (fila, corresponde);
+  analyze pg_temp.cotejo_excel_parejas;
 
   -- Cuadra si el texto coincide, los números también y ninguna otra clave corresponde igual, casi igual o mejor.
   update pg_temp.cotejo_excel r
@@ -112,39 +133,44 @@ declare
   -- Sugerencia para 'otra' y 'noesta': la clave que mejor corresponde (primero la que está a un dígito, si la clave no
   -- existe). `empate`: la del renglón u otra corresponde casi igual, así que no hay una segura.
   update pg_temp.cotejo_excel r
-     set sugerencia = s.sug
-    from (select y.fila,
-                 (select jsonb_build_object('clave', n.clave, 'nombre_corto', coalesce(m.nombre_corto, n.nombre_corto),
-                                            'descripcion', n.descripcion, 'parecido', n.p, 'digito', n.digito,
-                                            'empate', not n.digito and n.corresponde - v_casi
-                                                      <= greatest(n.propia, n.siguiente, 0))
-                    from (select o.*, max(o.corresponde) filter (where o.sirve)
-                                        over (order by o.sirve desc, o.corresponde desc, o.clave
-                                              rows between 1 following and 1 following) as siguiente
-                            from (select x.clave, x.nombre_corto, x.descripcion, coalesce(b.corresponde, 0) as corresponde,
-                                         round(coalesce(b.comunes, 0)::numeric / greatest(cardinality(y.fx), 1), 3) as p,
-                                         -- La propia no compite si le falta un número del contrato.
-                                         case when a.contradice then 0 else a.corresponde end as propia,
-                                         coalesce(not b.contradice
-                                                  and (b.comunes >= 0.6 * cardinality(y.fx)
-                                                       or b.comunes >= 0.9 * cardinality(x.f))
-                                                  and b.corresponde >= coalesce(a.corresponde, 0) - v_casi,
-                                                  false) as sirve,
-                                         y.tipo = 'noesta' and app.un_digito_material(y.clave, x.clave) as digito
-                                    from pg_temp.cotejo_excel_catalogo x
-                                    left join pg_temp.cotejo_excel_parejas b on b.fila = y.fila and b.clave = x.clave
-                                    left join pg_temp.cotejo_excel_parejas a on a.fila = y.fila and a.clave = y.clave
-                                   where x.clave is distinct from y.clave) o) n
-                    left join public.claves_material m
-                      on m.clave = n.clave and m.servicio_id = v_servicio and m.unidad_id = v_unidad
-                   where n.sirve or (n.digito and (cardinality(y.fx) = 0 or n.p >= 0.3))
-                   order by (n.digito and n.p >= 0.5) desc, n.sirve desc, n.corresponde desc,
-                            n.digito desc, n.clave
-                   limit 1) as sug
-            from pg_temp.cotejo_excel y
-           where y.tipo in ('otra', 'noesta')) s
-   where s.fila = r.fila and s.sug is not null;
+     set sugerencia = jsonb_build_object('clave', s.clave, 'nombre_corto', coalesce(m.nombre_corto, x.nombre_corto),
+                                         'descripcion', x.descripcion, 'parecido', s.p, 'digito', s.digito,
+                                         'empate', not s.digito and s.corresponde - v_casi <= greatest(s.propia, s.siguiente, 0))
+    from (select o.*,
+                 lead(case when o.sirve then o.corresponde end)
+                   over (partition by o.fila order by o.sirve desc, o.corresponde desc, o.clave) as siguiente,
+                 row_number() over (partition by o.fila
+                                    order by (o.digito and o.p >= 0.5) desc, o.sirve desc, o.corresponde desc,
+                                             o.digito desc, o.clave) as lugar
+            from (select y.fila, b.clave, b.corresponde, b.digito, cardinality(y.fx) = 0 as sin_texto,
+                         round(b.comunes::numeric / greatest(cardinality(y.fx), 1), 3) as p,
+                         case when not a.contradice then a.corresponde end as propia,
+                         not b.contradice and b.comunes > 0
+                           and (b.comunes >= 0.6 * cardinality(y.fx) or b.comunes >= 0.9 * cardinality(z.f))
+                           and b.corresponde >= coalesce(a.corresponde, 0) - v_casi as sirve
+                    from pg_temp.cotejo_excel y
+                    join pg_temp.cotejo_excel_parejas b on b.fila = y.fila and b.clave is distinct from y.clave
+                    join pg_temp.cotejo_excel_catalogo z on z.clave = b.clave
+                    left join pg_temp.cotejo_excel_parejas a on a.fila = y.fila and a.clave = y.clave
+                   where y.tipo in ('otra', 'noesta')) o
+           where o.sirve or (o.digito and (o.sin_texto or o.p >= 0.3))) s
+    join pg_temp.cotejo_excel_catalogo x on x.clave = s.clave
+    left join public.claves_material m on m.clave = s.clave and m.servicio_id = v_servicio and m.unidad_id = v_unidad
+   where s.fila = r.fila and s.lugar = 1;
 $nuevo$;
+  -- Las palabras del catálogo se sacan una sola vez, antes de comparar.
+  contra constant text := E'  -- Contra el catálogo: clave y descripción.\n';
+  fc constant text := E'fc = app.fichas_material(n.descripcion_completa)\n    from public.claves_material_nacional n\n';
+  catalogo constant text := $catalogo$  create temp table if not exists cotejo_excel_catalogo (
+    clave text primary key, nombre_corto text not null, descripcion text not null, f text[] not null
+  ) on commit drop;
+  if not exists (select from pg_temp.cotejo_excel_catalogo) then
+    insert into pg_temp.cotejo_excel_catalogo (clave, nombre_corto, descripcion, f)
+    select n.clave, n.nombre_corto, n.descripcion, app.fichas_material(n.descripcion_completa)
+      from public.claves_material_nacional n;
+  end if;
+
+$catalogo$;
   v_ini integer := strpos(def, desde);
   v_fin integer := strpos(def, hasta);
 begin
@@ -154,5 +180,7 @@ begin
   def := left(def, v_ini - 1) || ltrim(nuevo, E'\n') || substr(def, v_fin);
   def := replace(def, E'  v_vistas integer[] := ''{}'';\n',
                  E'  v_vistas integer[] := ''{}'';\n  v_casi constant numeric := 0.05;\n');
+  def := replace(def, contra, catalogo || contra);
+  def := replace(def, fc, E'fc = z.f\n    from public.claves_material_nacional n\n    join pg_temp.cotejo_excel_catalogo z on z.clave = n.clave\n');
   execute def;
 end $do$;
