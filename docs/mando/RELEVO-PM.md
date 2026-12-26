@@ -1,10 +1,10 @@
 # Relevo del Project Manager · 26-dic-2026, 17:20 UTC
 
-Lo que solo estaba en la conversación. El estado de cada pedido y los números de migración están en `TABLERO.md`; lo decidido, en `DECISIONES.md`. Próximo pedido libre: 2026-12-26-84.
+Lo que solo estaba en la conversación. El estado de cada pedido y los números de migración están en `TABLERO.md`; lo decidido, en `DECISIONES.md`. Próximo pedido libre: 2026-12-26-89.
 
 ## Qué sigue
 
-1. **Preguntas a Ángel:** ninguna abierta. La burbuja de alergias en Quirófano (76) está aprobada, menos en la colegiada; Quirófano manda dos arreglos y se le enseñan con recomendación. La entrega de guardia (75) ya está aprobada; Piso abre el PR y pide número. Luego, de una en una, las dudas de alergias (en «Esperando a Ángel» del tablero) y las demás, sin prisa.
+1. **Preguntas a Ángel:** preguntado ahora, si la dirección fija del enlace público pide una clave corta una sola vez por teléfono (el PM lo recomienda). Mandó otra tanda (84 a 88): llegan causas y maquetas; se le enseñan de una en una y se construye cuando confirme. Avisarle en cuanto pueda probar completar pendientes (281): lo pidió. La burbuja de alergias en Quirófano (76) está aprobada, menos en la colegiada; Quirófano manda dos arreglos y se le enseñan con recomendación. La entrega de guardia (75) ya está aprobada; Piso abre el PR y pide número. Luego, de una en una, las dudas de alergias (en «Esperando a Ángel» del tablero) y las demás, sin prisa.
 2. **Pruebas que se le pidieron y no ha contestado:** Acceso, con una persona ficticia (nombre, turno, baja y reactivar), y abrir el enlace del día desde su WhatsApp, la primera en un teléfono real. Ya sabe que puede probar alergias, Material y el primer bloque de Quirófano.
 3. **Unir, de uno en uno y en orden de número.** Regla en `PROJECT-MANAGER.md`: rápidas en verde sobre el `sha`, revisión y archivos vistos. `mergeable_state` puede salir `unstable` si solo faltan las largas; `mergeable` debe ser `true`. Unidos hoy con esta regla: 273, 259, 276, 286, 257, 284, 291, 288, 250, 290, 289 y 283. Última en `develop`: 1376 (comprobar que llegó al ambiente de pruebas y avisar a Ángel que puede probar camas y egresos; la 1375 ya llegó).
 
