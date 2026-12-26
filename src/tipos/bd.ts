@@ -1507,7 +1507,7 @@ export type Database = {
 { Args: { "p_pendientes": (string)[] }; Returns: number
                            },
 "fn_asignar_guardia":
-{ Args: { "p_clave"?: string,"p_desde"?: string,"p_guardia": string,"p_residente": string,"p_visto"?: Json }; Returns: string
+{ Args: { "p_clave"?: string,"p_desde"?: string,"p_guardia": string,"p_residente": string,"p_visto"?: Json }; Returns: Json
                            },
 "fn_asignar_pendiente":
 { Args: { "p_clave"?: string,"p_para"?: string,"p_pendiente": string }; Returns: Json

@@ -66,6 +66,7 @@ begin
   for t in select * from (values
     -- visto, ahora, nuevo, queda
     ('1,2,3', '1,2,3', '2,1,3', '2,1,3'),        -- nadie más lo tocó
+    ('1,3,4', '1,3,4', '1,2,3,4', '1,2,3,4'),    -- nadie más lo tocó y yo agregué en medio
     ('1,2,3', '1,2,3,4', '2,1,3', '2,1,3,4'),    -- otro agregó: sigue
     ('1,2,3', '1,2', '2,1,3', '2,1'),            -- otro quitó: no vuelve
     ('1,2,3', '2,1,3', '1,2,3,5', '2,1,3,5'),    -- otro ordenó y yo agregué
@@ -104,6 +105,8 @@ begin
   assert pg_temp.ordenar('1,2,3', '2,1,3', pg_temp.id('c1')) = 'bien' and pg_temp.rol() = '3,2,1', 'repetido: no escribe otra vez';
   assert pg_temp.ordenar('1,3,2', '2,1,3', pg_temp.id('c1')) = '22023 clave_usada';
   assert pg_temp.intento($q$select app.fn_ordenar_rol(pg_temp.l('1'), '{}')$q$) = '22023 falta_visto';
+  -- Sin lista no se guarda nada; vaciar el rol es mandar la lista vacía.
+  assert pg_temp.intento('select app.fn_ordenar_rol(null)') like '22023%' and pg_temp.rol() <> '', 'sin lista';
 end $$;
 reset role;
 
@@ -123,6 +126,13 @@ begin
   -- Deshacer de Ana: quita a quien agregó y respeta lo que Beto movió.
   perform pg_temp.ana();
   assert pg_temp.ordenar('1,2,3', '1,2,3,4') = 'bien' and pg_temp.rol() = '2,1,3', pg_temp.rol();
+  -- Deshacer una salida: vuelve a su lugar, no al final.
+  assert pg_temp.ordenar('1,2,3,4', '2,1,3') = 'bien' and pg_temp.rol() = '1,2,3,4', pg_temp.rol();
+  assert pg_temp.ordenar('1,3,4', '1,2,3,4') = 'bien' and pg_temp.rol() = '1,3,4', pg_temp.rol();
+  assert pg_temp.ordenar('1,2,3,4', '1,3,4') = 'bien' and pg_temp.rol() = '1,2,3,4', pg_temp.rol();
+  perform pg_temp.beto();
+  assert pg_temp.ordenar('2,1,3', '1,2,3,4') = 'bien' and pg_temp.rol() = '2,1,3', pg_temp.rol();
+  perform pg_temp.ana();
   -- El orden movido por los dos choca, con quién y cuándo.
   assert pg_temp.ordenar('3,1,2', '1,2,3') = 'PT409 dato_cambio';
   assert pg_temp.rol() = '2,1,3', 'no guarda nada';

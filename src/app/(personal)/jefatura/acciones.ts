@@ -276,7 +276,7 @@ export async function asignarGuardia(
   residenteId: string,
   guardiaId: string,
   proteccion?: Proteccion<GuardiaVista>,
-): Promise<Resultado<{ id: string }>> {
+): Promise<Resultado<{ id: string; igual: boolean }>> {
   const s = await jefe();
   if ("ok" in s) return s;
   return entregar(await casos.asignarGuardia(s, residenteId, guardiaId, proteccion));
