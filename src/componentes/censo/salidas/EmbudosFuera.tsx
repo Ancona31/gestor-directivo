@@ -125,20 +125,23 @@ export function EmbudoFuera({
                   const comun = {
                     choque,
                     paciente: p.nombre,
-                    zona: reloj.zona,
                     tuyo: `${queYDonde({ ...plan, motivo_texto: plan.motivoTexto ?? null })} · liberar la ${cama}`,
                   };
                   if (!hay?.cama) return { ...comun, elegir: null };
                   const nuevo = vistoTrasChoque(visto, choque);
+                  const luego = (...x: Parameters<typeof registrar>) => {
+                    v.soltarClave(choque);
+                    return registrar(...x);
+                  };
                   return {
                     ...comun,
                     elegir: {
                       titulo: "Ya lo cambiaron de cama",
                       alAbrir: `Al abrir decía ${cama}`,
                       textoDejar: `Sale y se guarda la ${hay.cama}`,
-                      dejar: () => registrar(true, nuevo),
+                      dejar: () => luego(true, nuevo),
                       textoPoner: `Sale y se libera la ${hay.cama}`,
-                      poner: () => registrar(false, nuevo),
+                      poner: () => luego(false, nuevo),
                     },
                   };
                 });
@@ -254,20 +257,23 @@ export function EmbudoRegreso({
                   const comun = {
                     choque,
                     paciente: p.nombre,
-                    zona: reloj.zona,
                     tuyo: `Regresó${a && "cama" in a ? ` a la ${a.cama}` : ""}`,
                   };
                   if (!hay?.cama) return { ...comun, elegir: null };
                   const nuevo = vistoTrasChoque(visto, choque);
+                  const luego = (...x: Parameters<typeof registrar>) => {
+                    v.soltarClave(choque);
+                    return registrar(...x);
+                  };
                   return {
                     ...comun,
                     elegir: {
                       titulo: "Ya le dieron cama",
                       alAbrir: "Al abrir no tenía",
                       textoDejar: `Regresa a la ${hay.cama}`,
-                      dejar: () => registrar(null, nuevo),
+                      dejar: () => luego(null, nuevo),
                       textoPoner: "Regresa y cambiar de cama",
-                      poner: () => registrar(null, nuevo, true),
+                      poner: () => luego(null, nuevo, true),
                     },
                   };
                 });

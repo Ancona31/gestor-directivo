@@ -852,6 +852,8 @@ begin
     ('app.cama_como_dato(text, boolean)', '{}'),
     ('app.visto_sin_lo_mio(text, uuid, jsonb, jsonb, jsonb)', '{}'),
     ('app.revisar_cama(public.estancias, jsonb, text, boolean)', '{}'),
+    ('app.cama_repetida(public.estancias, text, boolean)', '{}'),
+    ('app.espera_lista(uuid, public.esperas_de_cama)', '{}'),
     ('app.cama_ultimo_cambio(public.estancias)', '{}'),
     ('app.revisar_siempre(text, uuid, jsonb, jsonb, jsonb, jsonb)', '{}'),
     ('app.revisar_estado(public.estancias, jsonb, text, text)', '{}'),

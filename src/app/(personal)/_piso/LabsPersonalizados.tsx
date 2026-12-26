@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { fechaEnZona } from "@/lib/dominio/fechas";
 import { horaEnZona } from "@/lib/dominio/pendientes-de-hoy";
 import { useCuidarDia, useReloj, useUltimo } from "@/componentes/RelojDelHospital";
-import { Boton, Campo, clases, FilaCampos, Modal } from "@/componentes/ui";
+import { Boton, Campo, clases, FilaCampos, Modal, useZona } from "@/componentes/ui";
 import type { PacienteDelCenso } from "@/lib/datos/censo";
 import {
   filtrarSugerencias,
@@ -40,6 +40,7 @@ export function EditarLab({
 }) {
   const piso = usePiso();
   const reloj = useReloj();
+  const zona = useZona();
   const { cuidar, confirmando } = useCuidarDia();
   const [nombre, setNombre] = useState("");
   const [valor, setValor] = useState("");
@@ -62,9 +63,9 @@ export function EditarLab({
       setValor(lab?.valor ?? "");
       setUnidad(lab?.unidad ?? "");
       // La fecha de toma la pone quien captura: al corregir, la que ya tenía; nunca "hoy".
-      setFecha(lab ? fechaEnZona(new Date(lab.tomado_en), reloj.zona) : "");
+      setFecha(lab ? fechaEnZona(new Date(lab.tomado_en), zona) : "");
       // Al corregir se muestra la hora que ya tenía; uno nuevo empieza sin hora.
-      setHora(lab ? horaEnZona(lab.tomado_en, reloj.zona) : "");
+      setHora(lab ? horaEnZona(lab.tomado_en, zona) : "");
       setConHora(!!lab);
       setError(null);
       setAnulando(false);
@@ -94,10 +95,10 @@ export function EditarLab({
       unidad: textoCorto(unidad),
       tomadoEn:
         lab &&
-        fecha === fechaEnZona(new Date(lab.tomado_en), reloj.zona) &&
-        (!conHora || hora === horaEnZona(lab.tomado_en, reloj.zona))
+        fecha === fechaEnZona(new Date(lab.tomado_en), zona) &&
+        (!conHora || hora === horaEnZona(lab.tomado_en, zona))
           ? lab.tomado_en
-          : instanteDeToma(fecha, conHora ? hora : null, reloj.ahora(), reloj.zona).toISOString(),
+          : instanteDeToma(fecha, conHora ? hora : null, reloj.ahora(), zona).toISOString(),
     };
     const problema = problemaLaboratorio(
       { ...datos, tomadoEn: new Date(datos.tomadoEn), corrige: !!lab },

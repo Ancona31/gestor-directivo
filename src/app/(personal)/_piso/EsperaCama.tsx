@@ -201,7 +201,6 @@ export function TarjetaEspera({
                 ? { tipo: "cambio", datos: [{ ...cambio, dato: "hora", ahora: hay }] }
                 : choque,
             paciente: nombre,
-            zona,
             tuyo: mio,
             elegir: cambio
               ? {

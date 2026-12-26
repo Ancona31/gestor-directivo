@@ -332,6 +332,48 @@ for protegida in false true; do
   pide "$BETO" "$(cama S50 '')" >/dev/null
   dice "ya tiene cama: dice cuál y quién" "$(pide "$ANA" "$(espera urgencias 'Pasillo 1' null urgencias 'Pasillo 9' "$T")")" 'P0001.*ya está en la S50.*Beto Ficticio'
 
+  echo " Se pierde la respuesta, otra persona lo cambia y la primera repite (1367)"
+  nuevo "$ANA" S62
+  A="$(cama S63 S62)"; pide "$ANA" "$A" >/dev/null
+  pide "$BETO" "$(cama S64 S63)" >/dev/null
+  dice "la cama: se le enseña la de ahora y de quién es" "$(pide "$ANA" "$A")" 'PT409.*"cama": "S64".*Beto Ficticio|Beto Ficticio.*"cama": "S64"'
+  pide "$BETO" "$(cama S63 S64)" >/dev/null
+  dice "si lo suyo volvió a quedar, se contesta «listo»" "$(pide "$ANA" "$A")" '"cama": "S63".*"repetido": true|"repetido": true.*"cama": "S63"'
+  K="$(uuid)"; pide "$ANA" "$(cama S65 S63 "$K")" >/dev/null
+  A="$(deshaz "$K")"; pide "$ANA" "$A" >/dev/null
+  pide "$BETO" "$(cama S66 S63)" >/dev/null
+  ANTES="$(foto)"
+  dice "«Deshacer»: lo mismo" "$(pide "$ANA" "$A")" 'PT409.*S66.*Beto Ficticio|Beto Ficticio.*S66'
+  es "y no toca nada" "$(foto)" "$ANTES"
+
+  nuevo "$ANA" S67; A="$(sale false S67)"; A="${A/gen_random_uuid()/\'$(uuid)\'}"
+  pide "$ANA" "$A" >/dev/null
+  dice "salir: sigue fuera y sin cama, «listo»" "$(pide "$ANA" "$A")" '"repetida": true'
+  R="$(regresa S68)"; R="${R/gen_random_uuid()/\'$(uuid)\'}"
+  pide "$BETO" "$R" >/dev/null
+  dice "ya regresó: no se le contesta «listo»; dice quién" "$(pide "$ANA" "$A")" '"por".*Beto Ficticio'
+  dice "regresar: sigue en esa cama, «listo»" "$(pide "$BETO" "$R")" '"repetida": true'
+  pide "$ANA" "$(cama S69 S68)" >/dev/null
+  dice "y si ya la cambiaron, dice cuál" "$(pide "$BETO" "$R")" '"cama": "S69".*Ana Ficticia|Ana Ficticia.*"cama": "S69"'
+  pide "$ANA" "$(sale true S69)" >/dev/null
+  dice "o si volvió a salir" "$(pide "$BETO" "$R")" 'PT409'
+  A="$(libera S69)"; A="${A/gen_random_uuid()/\'$(uuid)\'}"
+  pide "$ANA" "$A" >/dev/null
+  dice "liberar: sigue sin cama, «listo»" "$(pide "$ANA" "$A")" '"repetida": true'
+  pide "$BETO" "$(cama S70 '')" >/dev/null
+  dice "ya le dieron otra: dice cuál y quién" "$(pide "$ANA" "$A")" 'PT409.*S70.*Beto Ficticio|Beto Ficticio.*S70'
+
+  nuevo "$ANA"
+  LU="$(q -c "select lugar from public.esperas_de_cama where estancia_id = '$E' and hasta is null")"
+  A="$(espera otro 'Pasillo 1' null "$LU" '' "$(abierta)" "$(uuid)")"
+  pide "$ANA" "$A" >/dev/null
+  dice "dónde espera: sigue, «listo»" "$(pide "$ANA" "$A")" '"repetido": true'
+  pide "$BETO" "app.fn_cambiar_estado('$E', 'en_evolucion', 'Fiebre')" >/dev/null
+  dice "otro dato no estorba" "$(pide "$ANA" "$A")" '"repetido": true'
+  pide "$BETO" "$(espera otro 'Pasillo 9' null otro 'Pasillo 1' "$(abierta)")" >/dev/null
+  dice "Beto lo movió: dice dónde y quién" "$(pide "$ANA" "$A")" 'PT409.*Pasillo 9.*Beto Ficticio|Beto Ficticio.*Pasillo 9'
+  es "y sigue lo de Beto" "$(donde)" "otro Pasillo 9"
+
   echo " Estado y grave"
   nuevo "$ANA" S60
   pide "$ANA" "$(estado alta_demorada Papeleo en_evolucion 'Manejo médico')" >/dev/null
@@ -358,7 +400,7 @@ for protegida in false true; do
 
   # Se va sin operarse y alta demorada: los dos o ninguno.
   nuevo "$ANA" S61
-  pide "$ANA" "app.fn_iniciar_protocolo('$E', array['tomar_labs', 'ekg'], p_clave => gen_random_uuid())" >"$TMP/protocolo" 2>&1
+  pide "$ANA" "app.fn_iniciar_protocolo('$E', array['labs_prequirurgicos', 'ecg'], p_clave => gen_random_uuid())" >"$TMP/protocolo" 2>&1
   VIO="$(de estado)"
   pide "$BETO" "app.fn_marcar_grave('$E', false)" >/dev/null
   ABIERTOS="$(q -c "select count(*) from public.pendientes where estancia_id = '$E' and estado = 'abierto'")"

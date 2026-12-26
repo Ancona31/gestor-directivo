@@ -218,7 +218,6 @@ export function useLiberarCama() {
       ),
     [piso],
   );
-  const { zona } = useReloj();
   const { preguntar, tarjeta } = usePreguntaDeChoque(ocupado);
   const liberar = useCallback(
     (p: { estanciaId: string; nombre: string; cama: string }, alTerminar: () => void) => {
@@ -243,7 +242,6 @@ export function useLiberarCama() {
               preguntar({
                 choque,
                 paciente: p.nombre,
-                zona,
                 tuyo: `Liberar la ${cama}`,
                 elegir: hay?.cama
                   ? {
@@ -280,7 +278,7 @@ export function useLiberarCama() {
       };
       enviar(congelar({ cama: { cama: p.cama, ajena: false } }));
     },
-    [piso, deshacer, preguntar, zona],
+    [piso, deshacer, preguntar],
   );
   return { liberar, deshacer, ocupado, tarjeta };
 }

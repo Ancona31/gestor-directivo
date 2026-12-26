@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useMemo, useState, type ReactNode } from "react";
-import { ChoqueDeGuardado } from "@/componentes/ui";
+import { ChoqueDeGuardado, useZona } from "@/componentes/ui";
 import { escribirDatoDeCama } from "@/lib/dominio/censo";
 import type { Choque } from "@/lib/dominio/guardado";
 
@@ -10,8 +10,6 @@ export interface PreguntaDeChoque {
   choque: Choque;
   /** Nombre del paciente. */
   paciente: string;
-  /** La del hospital, para la hora. La da quien pregunta: la barra «Sigue» se pinta fuera de `ProveedorReloj`. */
-  zona: string | null;
   /** Lo que se quería guardar, ya escrito. */
   tuyo: string;
   /** Venía de «Deshacer»: no hay nada que elegir. */
@@ -38,6 +36,7 @@ export function TarjetaDeChoque({
   alCerrar: () => void;
   guardando?: boolean;
 }) {
+  const zona = useZona();
   // La última se conserva mientras la tarjeta sale.
   const [ultima, setUltima] = useState(pregunta);
   if (pregunta && pregunta !== ultima) setUltima(pregunta);
@@ -47,7 +46,7 @@ export function TarjetaDeChoque({
     choque: pregunta?.choque ?? null,
     alCerrar,
     descripcion: p.paciente,
-    zona: p.zona,
+    zona,
     escribir: escribirDatoDeCama,
     tuyo: p.tuyo,
   };

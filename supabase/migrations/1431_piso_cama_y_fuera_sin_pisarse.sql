@@ -10,6 +10,7 @@
 --  · fn_deshacer_en_censo (nueva): regresa lo que ESE guardado reemplazó (lo dice la bitácora, no la pantalla), con su médico
 --    tratante si la cama se lo dio. Si algo de eso cambió después, no toca nada y dice qué hay, quién y cuándo. Siempre, también
 --    con el interruptor apagado.
+--  · Repetir un guardado ya recibido (1367): «listo» solo si lo suyo sigue; si no, lo que hay ahora, quién y cuándo.
 --
 -- Varias unidades: el servicio sale de la sesión en la primera línea; pacientes, salidas, esperas, claves y bitácora se buscan
 -- dentro de él.
@@ -89,6 +90,15 @@ begin
     app.cama_como_dato(case when app.clave_de_cama(e.servicio_id, p_cama) = app.clave_de_cama(e.servicio_id, e.cama) then e.cama else p_cama end, p_ajena), c);
 end $$;
 
+-- 1367 · Al repetir un guardado ya recibido: si la cama ya no es la que dejó esa persona, se le enseña la de ahora.
+create function app.cama_repetida(e public.estancias, p_cama text, p_ajena boolean) returns void
+language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+begin
+  perform app.revisar_repetido('public.estancias', e.id, app.cama_como_dato(e.cama, e.cama_ajena),
+    app.cama_como_dato(case when app.clave_de_cama(e.servicio_id, p_cama) = app.clave_de_cama(e.servicio_id, e.cama) then e.cama else p_cama end, p_ajena),
+    '{"cama": ["cama", "cama_ajena"]}');
+end $$;
+
 -- El renglón de la bitácora que dejó el último cambio de cama. Con el paciente apartado, el de este guardado.
 create function app.cama_ultimo_cambio(e public.estancias) returns bigint
 language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
@@ -100,7 +110,8 @@ $$;
 
 revoke all on function app.censo_apartar(uuid), app.cama_como_dato(text, boolean),
   app.visto_sin_lo_mio(text, uuid, jsonb, jsonb, jsonb), app.revisar_cama(public.estancias, jsonb, text, boolean),
-  app.revisar_siempre(text, uuid, jsonb, jsonb, jsonb, jsonb), app.cama_ultimo_cambio(public.estancias)
+  app.revisar_siempre(text, uuid, jsonb, jsonb, jsonb, jsonb), app.cama_ultimo_cambio(public.estancias),
+  app.cama_repetida(public.estancias, text, boolean)
   from public, anon, authenticated, service_role;
 
 -- ── Cambio de cama ───────────────────────────────────────────────────────────────────────────────
@@ -137,7 +148,8 @@ begin
   r := app.guardado_repetido(p_clave, 'cama', jsonb_build_object('estancia', e.id, 'cama', v_cama, 'visto', p_visto,
                                                                'intercambiar', coalesce(p_intercambiar, false)));
   if r is not null then
-    return r || jsonb_build_object('repetido', true, 'cama', v_cama, 'version', e.version, 'cama_ajena', e.cama_ajena,
+    perform app.cama_repetida(e, v_cama, coalesce((r ->> 'ajena')::boolean, e.cama_ajena));
+    return r || jsonb_build_object('repetido', true, 'cama', e.cama, 'version', e.version, 'cama_ajena', e.cama_ajena,
                                    'cama_de_la_otra', null);
   end if;
   e := app.censo_tomar_estancia(p_estancia, p_version);
@@ -168,7 +180,7 @@ begin
   end if;
   v_anterior := e.cama;
   if app.revisar_cama(e, p_visto, v_cama, e.cama_ajena) = 'igual' then
-    return app.guardado_listo(p_clave, jsonb_build_object('estancia_id', e.id, 'cambio', false, 'intercambiada_con', null))
+    return app.guardado_listo(p_clave, jsonb_build_object('estancia_id', e.id, 'cambio', false, 'ajena', e.cama_ajena, 'intercambiada_con', null))
       || jsonb_build_object('cama', e.cama, 'version', e.version, 'cama_ajena', e.cama_ajena, 'cama_de_la_otra', null);
   end if;
   if v_otra is not null and not e.cama_ajena then
@@ -185,7 +197,7 @@ begin
   update public.estancias set cama = v_cama where id = e.id and servicio_id = v_servicio returning * into e;
   v_cambio := e.cama is distinct from v_antes.cama;
   -- Se recuerda solo lo que «Deshacer» necesita: ids y la hora. La cama de antes está en la bitácora.
-  r := app.guardado_listo(p_clave, jsonb_build_object('estancia_id', e.id, 'cambio', v_cambio,
+  r := app.guardado_listo(p_clave, jsonb_build_object('estancia_id', e.id, 'cambio', v_cambio, 'ajena', e.cama_ajena,
     'cambio_id', case when v_cambio and v_otra is null then app.cama_ultimo_cambio(e) end, 'intercambiada_con', v_otra,
     'en', clock_timestamp()));
   return r || jsonb_build_object('cama', e.cama, 'version', e.version, 'cama_ajena', e.cama_ajena,
@@ -217,7 +229,8 @@ begin
   e := app.censo_apartar(p_estancia);
   r := app.guardado_repetido(p_clave, 'usar_cama', jsonb_build_object('estancia', e.id, 'de', p_de, 'cama', v_cama, 'visto', p_visto));
   if r is not null then
-    return r || jsonb_build_object('repetido', true, 'cama', v_cama, 'version', e.version);
+    perform app.cama_repetida(e, v_cama, false);
+    return r || jsonb_build_object('repetido', true, 'cama', e.cama, 'version', e.version);
   end if;
   select * into o from public.estancias x where x.id = p_de and x.servicio_id = v_servicio;
   if o.id is null then
@@ -277,16 +290,17 @@ begin
   v_otra := (g.resultado ->> 'otra')::uuid;
   perform from public.estancias x where x.id in (p_estancia, v_otra) and x.servicio_id = v_servicio order by x.id for update;
   e := app.censo_apartar(p_estancia);
+  select * into c from auditoria.cambios k
+   where k.id = (g.resultado ->> 'cambio_id')::bigint and k.unidad_id = e.unidad_id and k.servicio_id = v_servicio
+     and k.tabla = 'public.estancias' and k.registro_id = e.id;
   r := app.guardado_repetido(p_clave, 'deshacer_en_censo', jsonb_build_object('estancia', e.id, 'deshace', p_deshace));
   if r is not null then
+    perform app.cama_repetida(e, c.antes ->> 'cama', coalesce((r ->> 'ajena')::boolean, e.cama_ajena));
     return r || jsonb_build_object('repetido', true, 'cama', e.cama);
   end if;
   if g.creado_en < now() - interval '10 minutes' then
     raise exception 'Ya pasó el tiempo para deshacer; usa «Cambiar de cama»' using errcode = 'P0001';
   end if;
-  select * into c from auditoria.cambios k
-   where k.id = (g.resultado ->> 'cambio_id')::bigint and k.unidad_id = e.unidad_id and k.servicio_id = v_servicio
-     and k.tabla = 'public.estancias' and k.registro_id = e.id;
   if c.id is null then
     raise exception 'Ese guardado no cambió la cama: no hay qué deshacer' using errcode = 'P0001';
   end if;
@@ -367,7 +381,7 @@ begin
      where x.id = s.id and x.servicio_id = v_servicio;
   end if;
   select * into e from public.estancias x where x.id = p_estancia and x.servicio_id = v_servicio;
-  r := app.guardado_listo(p_clave, jsonb_build_object('estancia_id', e.id, 'en', clock_timestamp()));
+  r := app.guardado_listo(p_clave, jsonb_build_object('estancia_id', e.id, 'ajena', e.cama_ajena));
   return r || jsonb_build_object('cama', e.cama);
 end $$;
 revoke all on function app.fn_deshacer_en_censo(uuid, uuid, uuid) from public, anon, service_role;
@@ -394,6 +408,8 @@ begin
     select * into s from public.salidas_de_unidad x
      where x.clave_liberacion = p_clave_idempotencia and x.servicio_id = v_servicio;
     if s.id is not null then
+      -- 1367 · Si ya le dieron otra, se enseña cuál.
+      perform app.cama_repetida(app.censo_apartar(s.estancia_id), null, false);
       return app.salida_unidad_json(s) || jsonb_build_object('estancia_id', s.estancia_id, 'repetida', true);
     end if;
   end if;
@@ -456,7 +472,13 @@ begin
     select * into s from public.salidas_de_unidad x
      where x.clave_salida = p_clave_idempotencia and x.servicio_id = v_servicio;
     if s.id is not null then
-      select * into e from public.estancias x where x.id = s.estancia_id and x.servicio_id = v_servicio;
+      -- 1367 · Si ya regresó, se deshizo la salida o le dieron otra cama, se dice.
+      e := app.censo_apartar(s.estancia_id);
+      select * into s from public.salidas_de_unidad x where x.id = s.id and x.servicio_id = v_servicio;
+      perform app.repetido_ya_no(s.cierre is not null, s.cerrada_por, s.cierre_registrado_en);
+      if not coalesce(p_guarda_cama, true) then
+        perform app.cama_repetida(e, null, false);
+      end if;
       return app.salida_unidad_json(s) || jsonb_build_object('estancia_id', s.estancia_id, 'cama', e.cama,
                                                              'repetida', true);
     end if;
@@ -549,7 +571,15 @@ begin
     select * into s from public.salidas_de_unidad x
      where x.clave_regreso = p_clave_idempotencia and x.servicio_id = v_servicio;
     if s.id is not null then
-      select * into e from public.estancias x where x.id = s.estancia_id and x.servicio_id = v_servicio;
+      -- 1367 · Si se deshizo, volvió a salir o ya no está en la cama a la que regresó, se dice.
+      e := app.censo_apartar(s.estancia_id);
+      select * into s from public.salidas_de_unidad x where x.id = s.id and x.servicio_id = v_servicio;
+      perform app.repetido_ya_no(s.cierre is distinct from 'regreso');
+      perform app.repetido_ya_no(true, x.creado_por, x.creado_en) from public.salidas_de_unidad x
+        where x.estancia_id = e.id and x.servicio_id = v_servicio and x.cierre is null;
+      if v_cama is not null or coalesce(p_en_espera, false) then
+        perform app.cama_repetida(e, v_cama, false);
+      end if;
       return app.salida_unidad_json(s) || jsonb_build_object('estancia_id', s.estancia_id, 'cama', e.cama,
                                                              'repetida', true);
     end if;
@@ -739,6 +769,15 @@ comment on function app.fn_deshacer_liberar_cama(uuid) is
 -- p_visto: {donde: {lugar, detalle}, desde}, como se veía al abrir. Lo que la persona no cambió no
 -- se escribe: se queda como está ahora.
 drop function app.fn_espera_cama(uuid, text, timestamptz, boolean, text);
+-- Lo que contesta al guardar; recuerda en qué renglón quedó y cuándo, para saber al repetir si sigue como lo dejó.
+create function app.espera_lista(p_clave uuid, a public.esperas_de_cama) returns jsonb
+language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
+begin
+  perform app.guardado_listo(p_clave, jsonb_build_object('estancia_id', a.estancia_id, 'espera_id', a.id, 'en', clock_timestamp()));
+  return app.espera_cama_json(a);
+end $$;
+revoke all on function app.espera_lista(uuid, public.esperas_de_cama) from public, anon, authenticated, service_role;
+
 CREATE OR REPLACE FUNCTION app.fn_espera_cama(p_estancia uuid, p_detalle text DEFAULT NULL::text, p_desde timestamp with time zone DEFAULT NULL::timestamp with time zone, p_aproximada boolean DEFAULT false, p_lugar text DEFAULT NULL::text, p_visto jsonb DEFAULT NULL::jsonb, p_clave uuid DEFAULT NULL::uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -757,6 +796,7 @@ declare
   v_visto jsonb := p_visto;
   v_ahora jsonb;
   v_nuevo jsonb;
+  v_choque text[];
   j jsonb;
   c constant jsonb := '{"donde": ["lugar", "detalle"], "desde": ["desde", "llegada_aproximada"]}';
 begin
@@ -775,6 +815,18 @@ begin
   j := app.guardado_repetido(p_clave, 'espera_cama', jsonb_build_object('estancia', e.id, 'detalle', p_detalle, 'desde', p_desde,
     'aproximada', p_aproximada, 'lugar', p_lugar, 'visto', p_visto));
   if j is not null then
+    -- 1367 · Si otra persona movió después dónde espera o desde cuándo, se enseña lo de ahora.
+    r := app.espera_inicio(a);
+    select array_agg(d order by d) into v_choque from jsonb_object_keys(c) d
+     where d = 'donde' and a.id::text is distinct from j ->> 'espera_id'
+        or exists (select from auditoria.cambios k
+                    where k.tabla = 'public.esperas_de_cama' and k.registro_id in (a.id, r.id) and k.unidad_id = e.unidad_id
+                      and k.servicio_id = v_servicio and k.ocurrido_en > (j ->> 'en')::timestamptz
+                      and k.campos && array(select jsonb_array_elements_text(c -> d)));
+    if v_choque is not null then
+      perform app.guardado_choque('dato_cambio', 'public.esperas_de_cama', case when v_choque = '{desde}' then r.id else a.id end, v_choque,
+        jsonb_build_object('donde', jsonb_build_object('lugar', a.lugar, 'detalle', a.detalle), 'desde', r.desde), c);
+    end if;
     return app.espera_cama_json(a) || jsonb_build_object('repetido', true, 'cambio', false);
   end if;
   v_lugar := coalesce(v_lugar, a.lugar);
@@ -814,11 +866,9 @@ begin
       v_nuevo := v_nuevo || jsonb_build_object('desde', least(p_desde, now()));
     end if;
     if v_ahora @> v_nuevo and p_aproximada is not true then
-      perform app.guardado_listo(p_clave, jsonb_build_object('estancia_id', e.id));
-      return app.espera_cama_json(a) || jsonb_build_object('cambio', false);
+      return app.espera_lista(p_clave, a) || jsonb_build_object('cambio', false);
     end if;
   end if;
-  perform app.guardado_listo(p_clave, jsonb_build_object('estancia_id', e.id));
 
   if v_lugar <> a.lugar then
     if a.origen = 'cambio_de_lugar' and a.creado_en > now() - interval '10 minutes' then
@@ -836,7 +886,7 @@ begin
              actualizado_en = now(), actualizado_por = app.personal_actual()
        where id = p.id and servicio_id = v_servicio
       returning * into a;
-      return app.espera_cama_json(a);
+      return app.espera_lista(p_clave, a);
     elsif a.creado_en <= now() - interval '10 minutes' then
       -- Cambio de lugar de verdad: se cierra el tramo en curso y empieza otro en el lugar nuevo.
       if coalesce(p_aproximada, false) then
@@ -857,7 +907,7 @@ begin
       values (e.unidad_id, e.servicio_id, e.id, v_cambio, app.personal_actual(), 'cambio_de_lugar', a.id,
               v_lugar, v_detalle)
       returning * into a;
-      return app.espera_cama_json(a);
+      return app.espera_lista(p_clave, a);
     end if;
     -- Si no: es una corrección del tramo recién registrado (abajo, en el mismo tramo).
   end if;
@@ -899,7 +949,7 @@ begin
     end if;
   end if;
   select * into a from public.esperas_de_cama x where x.id = a.id and x.servicio_id = v_servicio;
-  return app.espera_cama_json(a);
+  return app.espera_lista(p_clave, a);
 end $function$;
 revoke all on function app.fn_espera_cama(uuid, text, timestamptz, boolean, text, jsonb, uuid) from public, anon, service_role;
 grant execute on function app.fn_espera_cama(uuid, text, timestamptz, boolean, text, jsonb, uuid) to authenticated;
