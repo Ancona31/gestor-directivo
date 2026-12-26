@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   altaMedicoBase,
   crearGuardia,
+  editarPersona,
   guardarConfiguracion,
   ordenarRol,
   sesionDeJefe,
@@ -61,6 +62,28 @@ describe("casos de uso de la jefatura", () => {
       resultado: { ok: false, error: "Ya hay una guardia con ese nombre." },
       refrescar: false,
     });
+  });
+
+  it("los datos de un jefe los cambia un titular; el suplente, los del personal", async () => {
+    const editar = async (tipo: string, titular: boolean) => {
+      const { s, from } = sesionFalsa({
+        filas: [
+          { data: { tipo, nombre_completo: "Ana Pérez" }, error: null },
+          { data: { version: 2 }, error: null },
+        ],
+      });
+      s.jefe.titular = titular;
+      const { resultado } = await editarPersona(s, "p1", 1, "nombre_completo", "Ana Pérez López");
+      return { resultado, consultas: from.mock.calls.length };
+    };
+    const bien = { ok: true, valor: { anterior: "Ana Pérez", version: 2 } };
+    expect(await editar("jefe", false)).toEqual({
+      resultado: { ok: false, error: "Los datos de un jefe los cambia un jefe titular." },
+      consultas: 1,
+    });
+    expect((await editar("jefe", true)).resultado).toEqual(bien);
+    expect((await editar("medico_base", false)).resultado).toEqual(bien);
+    expect((await editar("residente", false)).resultado).toEqual(bien);
   });
 
   it("el error al ordenar el rol pide refrescar", async () => {
