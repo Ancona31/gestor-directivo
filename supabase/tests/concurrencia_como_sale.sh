@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# «¿Cómo sale?» de una cirugía ya cerrada (1479), con dos conexiones de verdad: la primera guarda y tarda en
+# «¿Cómo sale?» de una cirugía ya cerrada (1381), con dos conexiones de verdad: la primera guarda y tarda en
 # confirmar; la segunda llega mientras tanto. Ana y Beto son del mismo servicio; la vecina, de otro hospital.
 # Uso: BD_LOCAL=<base> supabase/tests/concurrencia_como_sale.sh   (la base ya con migraciones)
 # También lo corre `scripts/bd-local.sh probar`. Unidades con ids al azar, que se borran al terminar.

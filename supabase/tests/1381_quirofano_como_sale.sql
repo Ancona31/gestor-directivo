@@ -1,4 +1,4 @@
--- 1479: «¿Cómo sale?» de una cirugía ya cerrada se dice una vez. Dos hospitales: A (se prueba) y B (la vecina).
+-- 1381: «¿Cómo sale?» de una cirugía ya cerrada se dice una vez. Dos hospitales: A (se prueba) y B (la vecina).
 -- 1. Lo guarda la primera persona; la segunda, si dijo lo mismo, «listo»; si dijo otra cosa, qué quedó, quién y cuándo.
 -- 2. Repetir no duplica, y Piso puede marcar otra después, a propósito.
 -- 3. Puede quien puede con app.fn_salida_operado: ni más ni menos.
@@ -49,7 +49,7 @@ insert into public.sesiones_dispositivo
   (pg_temp.u('d1'), pg_temp.u('b1'), pg_temp.u('a1'), 'personal', pg_temp.u('c1'), true, false, 'pin', true),
   (pg_temp.u('d2'), pg_temp.u('b1'), pg_temp.u('a1'), 'personal', pg_temp.u('c2'), true, false, 'pin', true);
 insert into privado.enlaces_acceso (id, servicio_id, unidad_id, ambito, token_hash)
-  select pg_temp.u(e), pg_temp.u('b1'), pg_temp.u('a1'), a::public.ambito_acceso, sha256(convert_to('1479-' || e, 'UTF8'))
+  select pg_temp.u(e), pg_temp.u('b1'), pg_temp.u('a1'), a::public.ambito_acceso, sha256(convert_to('1381-' || e, 'UTF8'))
     from (values ('e3', 'personal'), ('e4', 'quirofano'), ('e5', 'kiosko')) x (e, a);
 insert into public.sesiones_dispositivo (id, servicio_id, unidad_id, ambito, enlace_id, origen)
   select pg_temp.u('d' || right(e, 1)), pg_temp.u('b1'), pg_temp.u('a1'), a::public.ambito_acceso, pg_temp.u(e), 'enlace'

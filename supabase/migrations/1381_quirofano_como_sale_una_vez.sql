@@ -1,4 +1,4 @@
--- 1479 · Quirófano: «¿Cómo sale?» de una cirugía ya cerrada se dice una sola vez.
+-- 1381 · Quirófano: «¿Cómo sale?» de una cirugía ya cerrada se dice una sola vez.
 -- Antes la app leía si ya había salida del operado y luego llamaba a app.fn_salida_operado: si otra persona la
 -- marcaba entre los dos viajes, quedaban dos renglones, valía el último y nadie se enteraba. Aquí se aparta el
 -- internamiento, se mira y se guarda en la misma operación. Lo que Piso cambie después, a propósito, sigue igual:
