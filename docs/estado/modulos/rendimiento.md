@@ -80,12 +80,14 @@ Ninguna tabla. `scripts/rendimiento/`: los guiones para repetir todo esto; cómo
 Usa la app completa y los datos de demostración. Todos los módulos usan sus metas y mediciones para cerrar una fase.
 
 ## Relevo
-RELEVO 26-dic-2026 (11:30 UTC)
+RELEVO 26-dic-2026 (13:25 UTC)
 - **Entregadas:** 272 unido. Pedido 56: el 275 pasa; su CI quedó en rojo solo por `residentes-guardias.spec.ts`, que falla en cualquier rama de 05:00 a 07:00 de Mérida (la prueba espera la entrega anterior y la base, desde la 0592, muestra la propia a quien ya recibió). Avisado al Project Manager; no es nuestra.
 - **Entregadas:** 268 pasa (pedido 51); 270 pasa y sustituyó al 271, ya cerrado.
-- **Siguiente PR, en local y sin subir:** rama `rendimiento-e2e-trabajadores` (ya trae `develop` con el 272), con cinco cambios: los `.md` que la app o una prueba leen no cuentan como puro texto; prueba para `al-arrancar.mjs`; `omitidos.ts` ya no se confunde con un `test.skip` dentro de un texto; y e2e con 3 trabajadores en el CI. Todo va en un solo PR; lo revisa Base.
-- **Medición de 3 trabajadores contra 2** (parte 3 de 4, condición: 10 corridas o más sin fallas nuevas): primera vuelta, 1185 s con 2 y 930 s con 3; mismas 4 fallas en las dos y 1 inestable con 3. En la segunda tanda: 1201 s con 2, 899 y 956 s con 3, sin fallas nuevas; se detuvo para revisar el 275. Van 3 de 10 con 3 trabajadores; a las 11:28 UTC arrancó una tanda de 7. De las 4 fallas, 3 son por WebKit; la otra sale con 2 y con 3: a 430 px, «dic–3» se parte en dos renglones en la mesa de Quirófano (es lo que omite 4 pruebas más). Por vigilar con 3: `mesa-configuracion.spec.ts:203` se quedó sin tiempo una vez. Si el equipo se reinicia, se rehace con `playwright test --shard=3/4 --workers=2|3`, alternando.
-- **En ese mismo PR, ya hecho:** `cerrar-pr.yml` cancela las corridas al cerrar un PR aunque tenga conflictos. Solo se puede comprobar ya unido: ver que el primer PR que se cierre cancele la suya.
+- **PR 280, abierto** (`rendimiento-e2e-trabajadores`): e2e con 3 trabajadores, `cerrar-pr.yml` y tres arreglos chicos del CI. Lo revisa Base. En verde, reporte corto al Project Manager. **Va después del arreglo del 247:** con 3, `mesa-configuracion.spec.ts:203` falla en el primer intento en 5 de 10 vueltas; sola, 5 de 18 sin ese arreglo y 0 de 63 con él.
+- **Medido, parte 3:** 10 vueltas con 3 trabajadores, mediana 881 s; 2 vueltas con 2, 1185 y 1201 s. Ninguna falla nueva. Aparte: a 430 px, «dic–3» se parte en dos renglones en la mesa de Quirófano, con 2 y con 3.
+- **Ya unido el 280:** ver que el primer PR que se cierre cancele su corrida.
+- **PR 275 (de Base):** pasa; Base repite e2e 4 y se vigila hasta que quede en verde.
+- **Sigue, pedido 2026-12-26-62:** revisar el 267 cuando Base avise que lo subió (tocar otro módulo mientras llega lo de otra persona): medir antes y después en teléfono lento, y que no quede dato viejo ni se pierda lo que se escribe. La versión 85678cb7 es la vieja.
 - **Después, en otro PR:** dejar de cancelar las corridas de `develop`, si la espera ya se acortó.
 - **Entregadas del pedido 46:** 267 pasa; 260 y 259, solo por mensaje. También 244, ya unido.
 - **Orden de migraciones que di el 26-dic:** 265, 262, 266, 257, 259 y 260; staging rechaza un número menor que el último aplicado. Volver a mirarlo antes de citarlo.
@@ -96,4 +98,4 @@ RELEVO 26-dic-2026 (11:30 UTC)
 - **Cómo se resumen las sesiones:** en 0.8 × (`autoCompactWindow` − 20 mil), porque la nube trae `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=80`. La clave se lee al arrancar o reanudar; los ganchos, en vivo.
 - **Trampas al revisar:** hay una sola base local: una revisión o medición a la vez, y se reinicia con las migraciones de la rama. Aquí no hay WebKit: para imitarlo, Chromium sin la animación por CSS y con el procesador frenado. Con una hoja abierta la app aplaza el refresco en vivo, y lo propio no se relee: probar con dos personas y la hoja cerrada. Un enlace nuevo de la misma persona deja sin efecto su sesión. Al detener a un ayudante mueren también los procesos que él inició, incluido Docker. La aplicación niega cancelar corridas en GitHub: no insistir.
 - **Preguntas abiertas:** ninguna.
-- **Primer paso:** ver la tanda de 7 y, sin fallas nuevas, subir el PR de e2e.
+- **Primer paso:** ver el CI del 280 y si Base ya subió el 267.
