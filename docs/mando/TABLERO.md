@@ -59,6 +59,7 @@ Cada módulo tiene una sola sesión hasta terminar la aplicación: al llenarse g
 | 2026-12-26-21 · Fase 1 en Material. Provisionales 1440 a 1459 | Material | 26-dic-2026 | Mandado, mientras corre el PR 238 | Material |
 | 2026-12-26-22 · Fase 1 en Quirófano. Provisionales 1460 a 1479 | Quirófano | 26-dic-2026 | Mandado; después de las tres pruebas inestables | Quirófano |
 | 2026-12-26-17 · Plan de la fase 2 (candados entre hospitales y hora propia), sin construir | Base | 26-dic-2026 | Mandado. Antes, destrabar el PR 234: una prueba salió cancelada | Base |
+| 2026-12-26-25 · Ajuste corto de Base antes de la fase 2. El detalle se pide por mensaje a Base | Base | 26-dic-2026 | Mandado; al terminar lo comprueba Rendimiento | Base |
 | 2026-12-26-15 · Que cada sesión guarde su relevo antes de llenarse, se resuma y siga en la misma sesión (`.claude/`) | Rendimiento | 26-dic-2026 | Construido, PR 246 en pruebas. Falta leer su reporte y ver qué archivos cambia | Pruebas automáticas |
 | 2026-12-26-24 · Revisar el enlace público del día, PR 244 | Rendimiento | 26-dic-2026 | En curso: el 244 ya está en verde | Rendimiento |
 | Una sola sesión de Piso: archivar la nueva, ya con el sí de Ángel | PM | 26-dic-2026 | Terminado: archivada | — |
@@ -110,5 +111,6 @@ La última en `develop` es la 1307.
 | 1313 | 1313 | Piso | PR 241 |
 | 1314 | 1315 | Piso | PR 240 y 242 |
 | 1316 | 1316 | Quirófano | PR 244 |
+| 1317 | 1317 | Base | Pedido 2026-12-26-25 |
 
-Del 1317 en adelante está libre: el número se da al ir a unir, en el orden en que cada PR quede listo. Los PR 231 y 232 todavía dicen 1324 y 1325: cambian a 1310 y 1311 al ponerse al día.
+Del 1318 en adelante está libre: el número se da al ir a unir, en el orden en que cada PR quede listo. Los PR 231 y 232 todavía dicen 1324 y 1325: cambian a 1310 y 1311 al ponerse al día.
