@@ -229,7 +229,7 @@ export function RenglonPendiente({
       : undefined;
   const alAsignar =
     abierto && asigna && vigente && contexto
-      ? () => piso.asignar(vigente.x.id, texto, contexto)
+      ? () => piso.asignar(vigente.x.id, texto, contexto, { alElegir: true })
       : undefined;
 
   // Alergias, crónicas y anticoagulante se contestan aquí mismo (26-dic), también el jefe y el de base.

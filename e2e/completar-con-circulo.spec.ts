@@ -296,8 +296,8 @@ test("jefe y médico de base: el círculo completa, no pregunta a quién asignar
   await captura(base, "5-base-tarjeta");
   await r.locator("[data-asignar]").click();
   const hoja = base.getByRole("dialog").filter({ has: base.locator("[data-hoja-asignar]") });
-  await hoja.getByRole("radio", { name: /R2/ }).first().click();
-  await hoja.locator("[data-asignar]").click();
+  // Elegir a quién ya lo asigna.
+  await hoja.getByRole("button", { name: /R2/ }).first().click();
   const asignados = () =>
     psql(`select count(*) from public.pendiente_asignaciones
            where pendiente_id = '${p.ids[queda]}' and retirada_en is null`);
@@ -408,8 +408,8 @@ test("con la lista vieja: «Deshacer» deja lo que puso la otra persona, y no se
   await abrir(r);
   await r.locator("[data-asignar]").click();
   const hoja = a.getByRole("dialog").filter({ has: a.locator("[data-hoja-asignar]") });
-  await hoja.getByRole("radio", { name: /R2/ }).first().click();
-  await hoja.locator("[data-asignar]").click();
+  // Elegir a quién ya lo asigna.
+  await hoja.getByRole("button", { name: /R2/ }).first().click();
   await expect(a.getByRole("status").filter({ hasText: "Ya lo tenía" })).toBeVisible();
   await expect(deshacer(a)).toHaveCount(0);
   expect(loTiene(p.ids.tres)).toBe(residente);

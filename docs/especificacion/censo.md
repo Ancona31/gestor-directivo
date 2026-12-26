@@ -95,7 +95,7 @@ No se capturan INR ni TTPa. Hb posquirúrgica: < 10 solo rojo y una notificació
 Igual para el residente, el jefe y el médico de base. Al jefe ya no le sale primero «Asignar».
 
 - **El círculo hace lo que sigue, en un toque:** completa; si pide foto, abre la cámara y al guardarla queda hecho; si falta pedirlo, lleva a Imprimir; si falta su resultado, a Capturar. Lo que tiene su pantalla (programar, cerrar la cirugía) lleva ahí.
-- **Tocar la tarjeta la abre ahí mismo**, una a la vez, con sus fotos y tres botones: **Completar** (o Imprimir, o Capturar) · **Foto** · **Asignar**. Asignar es del jefe y del médico de base. Debajo, discreto: la foto de la galería y la nota.
+- **Tocar la tarjeta la abre ahí mismo**, una a la vez, con sus fotos y tres botones: **Completar** (o Imprimir, o Capturar) · **Foto** · **Asignar**. Asignar es del jefe y del médico de base; elegir a quién ya lo asigna. Debajo, discreto: la foto de la galería y la nota.
 - **Todo con «Deshacer», 10 minutos y solo lo propio:** completar, imprimir, capturar (anula esos números y su hoja), asignar (regresa a quien lo tenía) y la foto (se anula). Deshacer lo que se cerró con foto no la borra: el círculo ya no pide otra.
 - **«Deshacer» regresa a lo que ese guardado reemplazó en la base**, no a lo que se veía al abrir la pantalla: si otra persona lo asignó en medio, sigue asignado. **No se ofrece si el guardado no cambió nada** (ya lo tenía esa persona, ya estaba hecho).
 - **Dos personas a la vez:** queda una vez; a la segunda se le dice quién y cuándo. «Deshacer» nunca reabre lo que otra persona volvió a completar, no esconde la nota que otra persona ya le puso y conserva a quién estaba asignado.

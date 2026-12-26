@@ -214,9 +214,14 @@ interface ValorPiso {
   /**
    * Abrir la hoja de asignar (jefe o médico de base) aunque tocar el renglón lleve a otra pantalla:
    * «Cerrar la cirugía» se abre en Quirófano y el material en su panel. Para quien no asigna, lo
-   * mismo que `resolver`.
+   * mismo que `resolver`. `alElegir`: elegir a quién ya lo asigna (la tarjeta de Pendientes).
    */
-  asignar: (pendienteId: string, texto: string, de?: ContextoPendiente) => void;
+  asignar: (
+    pendienteId: string,
+    texto: string,
+    de?: ContextoPendiente,
+    opciones?: { alElegir?: boolean },
+  ) => void;
   /** Rol de quien mira (0401): el jefe y el médico de base asignan primero fuera del pase. */
   rol: RolPiso;
   /** Quien mira completa pendientes (1000: el jefe, el médico de base y el residente). */
@@ -649,9 +654,11 @@ export function ProveedorPiso({
     de: ContextoPendiente;
   } | null>(null);
   const [especial, setEspecial] = useState<PendienteDeHoja | null>(null);
-  const [asignar, setAsignar] = useState<{ p: PendienteDeHoja; de: ContextoPendiente } | null>(
-    null,
-  );
+  const [asignar, setAsignar] = useState<{
+    p: PendienteDeHoja;
+    de: ContextoPendiente;
+    alElegir: boolean;
+  } | null>(null);
   const [labs, setLabs] = useState<{
     estancia_id: string;
     ingreso_en: string;
@@ -726,6 +733,7 @@ export function ProveedorPiso({
       opciones?: {
         comoResidente?: boolean;
         asignar?: boolean;
+        alElegir?: boolean;
         conEvidencia?: boolean;
         yaLlego?: boolean;
         conCamara?: { yaTiene: boolean };
@@ -781,7 +789,11 @@ export function ProveedorPiso({
         !opciones?.comoResidente &&
         (rolEfectivo === "medico_base" || rolEfectivo === "jefe")
       ) {
-        setAsignar({ p: hojaDe(pendienteId, texto, de), de });
+        setAsignar({
+          p: hojaDe(pendienteId, texto, de),
+          de,
+          alElegir: Boolean(opciones?.alElegir),
+        });
         return;
       }
       // «¿Qué contestó Neumología?»: la interconsulta del hilo se contesta en su embudo.
@@ -1111,7 +1123,7 @@ export function ProveedorPiso({
     () => ({
       oculto: (id) => ocultos.has(id),
       resolver,
-      asignar: (id, texto, de) => resolver(id, texto, de, { asignar: true }),
+      asignar: (id, texto, de, o) => resolver(id, texto, de, { ...o, asignar: true }),
       rol: rolEfectivo,
       // 1000: el jefe, el médico de base y el residente completan (la base decide).
       completa: true,
@@ -1448,6 +1460,7 @@ export function ProveedorPiso({
       />
       <HojaAsignar
         abierta={asignar?.p ?? null}
+        guardaAlElegir={asignar?.alElegir}
         esJefe={rolEfectivo === "jefe"}
         alCerrar={() => setAsignar(null)}
         quitar={quitarDe(asignar?.p, () => setAsignar(null))}
