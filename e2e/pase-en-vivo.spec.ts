@@ -481,3 +481,56 @@ for (const [nombre, ancho, alto, conDedo] of [
     expect(await sinRecargar(page)).toBe(true);
     await ctx.close();
   });
+
+for (const [nombre, telefono] of [
+  ["teléfono", true],
+  ["computadora", false],
+] as const)
+  test(`${nombre}: un doble toque en «Visto» no marca al paciente que apenas entra`, async ({
+    browser,
+  }) => {
+    const e = await escenario();
+    const [a, b, c] = e.pacientes.map((p) => p.estanciaId);
+    const ctx = await contexto(browser, telefono);
+    const page = await entrarPersona(ctx, e.j, e.j.residente);
+    await abrirPase(page, a);
+    const actual = (id: string) =>
+      expect(tarjetaActual(page)).toHaveAttribute("data-tarjeta-pase", id);
+    const boton = page.locator("[data-visto]:visible");
+    // Ya arrancó: quedó una sola vista, la de este tamaño. Antes, un toque no cuenta.
+    await expect(page.locator("[data-visto]")).toHaveCount(1);
+    const vistos = () =>
+      psql(
+        `select coalesce(string_agg(estancia_id::text, ',' order by visto_en), '')
+           from public.pase_vistos where estancia_id in ('${a}', '${b}', '${c}')`,
+      );
+
+    await boton.evaluate(async (x) => {
+      (x as HTMLButtonElement).click();
+      await new Promise((ok) => requestAnimationFrame(ok));
+      (x as HTMLButtonElement).click();
+    });
+    await actual(b);
+    // Ya a la vista, el siguiente toque sí cuenta: pasar rápido no se estorba.
+    await page.waitForTimeout(450);
+    await actual(b);
+    await expect(boton).toHaveText("Visto ›");
+    await boton.click();
+    await actual(c);
+    await expect.poll(vistos).toBe([a, b].join(","));
+
+    if (!telefono) {
+      // Dejar apretada la V tampoco recorre la lista.
+      await page.waitForTimeout(450);
+      await page.locator("body").press("ArrowLeft");
+      await page.locator("body").press("ArrowLeft");
+      await actual(a);
+      await page.waitForTimeout(450);
+      await page.keyboard.down("v");
+      await page.waitForTimeout(450);
+      await page.keyboard.down("v");
+      await actual(b);
+      await page.keyboard.up("v");
+    }
+    await ctx.close();
+  });

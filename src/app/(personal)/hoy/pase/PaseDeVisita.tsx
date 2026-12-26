@@ -126,6 +126,9 @@ const ETIQUETA_FILTRO: Record<FiltroPase, string> = {
   faltan: "Faltan de ver",
 };
 
+/** Lo que tarda en entrar la tarjeta siguiente: en ese rato «Visto» no marca. */
+const ENTRA_LA_TARJETA_MS = 400;
+
 const cama = (p: PacienteDelCenso) =>
   p.cama ??
   (p.espera_cama ? textoEsperaCama(p.espera_cama).replace("Espera cama · ", "") : "Sin cama");
@@ -367,7 +370,19 @@ function PaseDeEstaVisita({
 
   // ── Visto ──
   const [aviso, setAviso] = useState("");
+  // El segundo toque de un doble toque caería en un paciente que nadie alcanzó a ver: tras avanzar con
+  // «Visto», no cuenta hasta un momento después de pintar la tarjeta siguiente.
+  const avanzoVisto = useRef(false);
+  const entro = useRef(Number.NEGATIVE_INFINITY);
+  useEffect(() => {
+    if (avanzoVisto.current) entro.current = performance.now();
+    avanzoVisto.current = false;
+  }, [indice]);
   const marcarVisto = useCallback(() => {
+    const ahora = performance.now();
+    if (ahora - entro.current < ENTRA_LA_TARJETA_MS) return;
+    entro.current = ahora;
+    avanzoVisto.current = true;
     const p = lista[indice];
     if (!p) {
       irA(0);
@@ -492,7 +507,8 @@ function PaseDeEstaVisita({
       const tecla = e.key.toLowerCase();
       if (tecla === "v") {
         e.preventDefault();
-        marcarVisto();
+        // Dejarla apretada no recorre la lista marcando a todos.
+        if (!e.repeat) marcarVisto();
       } else if (tecla === "p" && actual) {
         e.preventDefault();
         abrirAgregar();
