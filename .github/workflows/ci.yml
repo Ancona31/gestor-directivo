@@ -1,37 +1,50 @@
 name: CI
 
+# En un PR, y otra vez al unirlo a develop, corre lo rápido: «cambios», «guardas», «verificar» y, si toca
+# SQL, «base-de-datos». Al unir hace falta porque dos PR en verde pueden romperse juntos.
+# La corrida completa (además e2e, «supabase» y «base-de-datos-horas») es la de cada noche sobre develop, a
+# la 01:30 de Mérida, y la de main. A mano, en cualquier rama: Actions → CI → «Run workflow».
 on:
   pull_request:
     types: [opened, synchronize, reopened, closed]
   push:
     branches: [main, develop]
-    paths-ignore: ["docs/**", "**/*.md"]
+  schedule:
+    - cron: "30 7 * * *" # en UTC; sale de la rama por omisión (develop), con lo último unido
+  workflow_dispatch:
 
-# Un grupo por PR y uno por rama en los push. Al cerrar o unir un PR («closed») arranca una corrida
-# sin trabajos que solo cancela la que ese PR tuviera en marcha. El grupo va por número: en un PR ya
-# unido, github.ref es la rama destino y se cancelaría la corrida de develop.
+# - PR: un commit nuevo cancela la corrida anterior. Al cerrarlo o unirlo («closed») arranca una corrida
+#   sin trabajos que solo cancela la que tuviera en marcha. El grupo va por número: en un PR ya unido,
+#   github.ref es la rama destino.
+# - Push: cada uno en su grupo; ninguno cancela a otro.
+# - De noche o a mano: una a la vez por rama, que nadie cancela. Si se piden varias, GitHub deja en espera
+#   solo la última.
 concurrency:
-  group: ci-${{ github.event_name == 'pull_request' && format('refs/pull/{0}/merge', github.event.pull_request.number) || github.ref }}
-  cancel-in-progress: true
+  group: >-
+    ci-${{ github.event_name == 'push' && github.run_id
+    || github.event_name != 'pull_request' && github.ref
+    || format('refs/pull/{0}/merge', github.event.pull_request.number) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
 jobs:
-  # Un PR que solo cambia textos (.md) corre nada más «guardas»; si solo toca docs/, .claude/ o
-  # scripts/rendimiento/, también «verificar». Con cualquier otro archivo, en todo push o si no se
-  # puede saber qué cambió, corre completo. Las reglas viven en scripts/clasificar-cambios.mjs.
+  # Qué corre, según el evento y lo que cambia el PR. Las reglas viven en scripts/clasificar-cambios.mjs.
   cambios:
     if: github.event.action != 'closed'
     runs-on: ubuntu-latest
     outputs:
       solo_texto: ${{ steps.ver.outputs.solo_texto }}
-      ligero: ${{ steps.ver.outputs.ligero }}
+      completa: ${{ steps.ver.outputs.completa }}
+      sql: ${{ steps.ver.outputs.sql }}
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2 # en un PR, HEAD es la unión con la rama destino y HEAD^1 es la rama destino
+          fetch-depth: 2 # HEAD^1 es la rama destino, en la corrida de un PR y al unirlo
       - id: ver
+        env:
+          ANTES: ${{ github.event_name == 'push' && github.event.before || '' }} # un PR también trae «before»
         run: node scripts/clasificar-cambios.mjs || echo "::warning::No se pudo clasificar; corre todo."
 
   verificar:
@@ -90,8 +103,9 @@ jobs:
           BASE_REF: HEAD^1
           PUNTA: HEAD^2
           TITULO: ${{ github.event.pull_request.title }}
-      - name: Ganchos de .claude (límite de sesión y candado del Project Manager)
+      - name: Ganchos de .claude (aviso al arrancar, límite de sesión y candado del Project Manager)
         run: |
+          node .claude/hooks/probar-al-arrancar.mjs
           node .claude/hooks/probar-limite.mjs
           node .claude/hooks/probar-candado.mjs
       - name: Propiedad de migraciones
@@ -114,7 +128,7 @@ jobs:
   # cada máquina corre una cuarta parte. Cada una levanta su Supabase local y compila la app.
   e2e:
     needs: cambios
-    if: needs.cambios.outputs.ligero != 'true'
+    if: needs.cambios.outputs.completa != 'false'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -150,6 +164,14 @@ jobs:
       - run: npm run build
       - name: Pruebas de navegador (parte ${{ matrix.parte }} de 4)
         run: npm run e2e -- --shard=${{ matrix.parte }}/4
+      - name: Guardar qué prueba falló o pasó al repetirse
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: resultados-e2e-${{ matrix.parte }}-intento-${{ github.run_attempt }}
+          path: test-results/resultados.json
+          if-no-files-found: ignore
+          retention-days: 30
       - name: Guardar reporte si falla
         if: failure()
         uses: actions/upload-artifact@v4
@@ -164,7 +186,7 @@ jobs:
   # el primer arranque.
   supabase:
     needs: cambios
-    if: needs.cambios.outputs.ligero != 'true'
+    if: needs.cambios.outputs.completa != 'false'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -194,6 +216,14 @@ jobs:
       # de Supabase local: va al final.
       - name: Primer arranque y despliegue vacío
         run: npm run e2e:primer-arranque
+      - name: Guardar qué prueba falló o pasó al repetirse
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: resultados-primer-arranque-intento-${{ github.run_attempt }}
+          path: test-results/resultados.json
+          if-no-files-found: ignore
+          retention-days: 30
       - name: Guardar reporte si falla
         if: failure()
         uses: actions/upload-artifact@v4
@@ -202,10 +232,16 @@ jobs:
           path: playwright-report/
           retention-days: 7
 
+  # En dos máquinas a la vez: juntas pasaban de 15 min, y es lo que más tarda de un PR.
   base-de-datos:
+    name: base-de-datos (${{ matrix.parte }})
     needs: cambios
-    if: needs.cambios.outputs.ligero != 'true'
+    if: needs.cambios.outputs.sql != 'false'
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [pruebas, demo y worker]
     services:
       postgres:
         image: postgres:16
@@ -233,21 +269,25 @@ jobs:
           bash --version | head -1
           pg_isready
       - run: scripts/bd-local.sh todo
+        if: matrix.parte == 'pruebas'
         env:
           BD_APARTE: "1" # las lentas, en su propia base y a la vez (supabase/tests/aparte.txt)
       # Demo de staging (supabase/demo/): en una base aparte, estilo staging; siembra dos veces,
       # guardas globales, lecturas de las pantallas, corrida nueva y retiro.
       - run: scripts/probar-demo.sh
+        if: matrix.parte == 'demo y worker'
         env:
           BD_LOCAL: gestor_ci_demo
       # vaciar (supabase/demo/vaciar-pacientes.sql): dos unidades con pacientes de la demo y a mano;
       # se vacían, lo conservado queda idéntico, es idempotente y la demo se vuelve a sembrar encima.
       # Con vaciar_estricto: una tabla nueva sin clasificar en el guion rompe esta prueba.
       - run: scripts/probar-vaciar.sh
+        if: matrix.parte == 'demo y worker'
         env:
           BD_LOCAL: gestor_ci_vaciar
       # El worker es un paquete aparte y sus pruebas necesitan la misma base (la recrean).
       - uses: actions/setup-node@v4
+        if: matrix.parte == 'demo y worker'
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -255,7 +295,9 @@ jobs:
             package-lock.json
             worker/package-lock.json
       - run: npm ci --prefix worker
+        if: matrix.parte == 'demo y worker'
       - run: npm run pruebas:worker
+        if: matrix.parte == 'demo y worker'
 
   # La misma suite "como si fueran" las horas traicioneras de Mérida, para que el CI no dependa de
   # la hora a la que corre: justo después del cambio de guardia (07:05), justo después de la
@@ -266,7 +308,7 @@ jobs:
   base-de-datos-horas:
     name: base-de-datos-horas (${{ matrix.nombre }})
     needs: cambios
-    if: needs.cambios.outputs.ligero != 'true'
+    if: needs.cambios.outputs.completa != 'false'
     runs-on: ubuntu-latest
     # La suite de base con reloj simulado, cada hora en su máquina: las tres juntas en una sola tardaban
     # de 14 a 30 min según la máquina que tocara, y se cancelaban al límite.
@@ -316,3 +358,45 @@ jobs:
           HORAS="${HORAS//anio_nuevo/$anio_nuevo}"
           IFS=, read -ra horas <<<"$HORAS"
           BD_RELOJ_PARALELO=1 scripts/bd-reloj.sh "${horas[@]}"
+
+  # Cierra la corrida completa: si quedó en rojo, dice qué PR entraron desde la última en verde; las
+  # pruebas que fallaron y pasaron al repetirse las anota en el issue «Pruebas inestables» y no detienen
+  # a nadie.
+  resultado:
+    needs: [cambios, verificar, guardas, e2e, supabase, base-de-datos, base-de-datos-horas]
+    if: ${{ !cancelled() && needs.cambios.result == 'success' && needs.cambios.outputs.completa != 'false' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # lista lo unido desde la última corrida en verde
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: resultados-*
+          path: resultados
+      - name: Pruebas inestables y qué entró desde la última corrida en verde
+        continue-on-error: true # si GitHub no deja anotar, la corrida sigue valiendo
+        run: node scripts/resultado-de-la-corrida.mjs resultados
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          TRABAJOS: ${{ toJSON(needs) }}
+
+  # Nada entra a main sin la corrida completa en verde sobre ese mismo commit, y sin que main le sume nada.
+  main-con-verde:
+    if: github.event_name == 'pull_request' && github.base_ref == 'main' && github.event.action != 'closed'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - run: node scripts/main-con-verde.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          COMMIT: ${{ github.event.pull_request.head.sha }}
