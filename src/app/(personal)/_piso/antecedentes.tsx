@@ -91,6 +91,7 @@ export function useAntecedentesDelPiso({
   const { pregunta, paciente } = t.de;
   const escribir = (v: unknown) =>
     textoAnotado(pregunta, Array.isArray(v) ? v.map(String) : v === null ? null : []);
+  const { estanciaId } = t.de;
   const cerrar = () => cola.cerrarTarjeta(t);
   const comun = {
     choque: tarjeta?.choque ?? null,
@@ -116,7 +117,11 @@ export function useAntecedentesDelPiso({
           textoPoner={`Poner «${escribir(t.tuyo)}»`}
           alPoner={() => {
             cerrar();
-            t.alPoner();
+            cola.seguir(estanciaId, pregunta);
+          }}
+          alDejar={() => {
+            cerrar();
+            cola.descartar(estanciaId, pregunta);
           }}
         />
       ),

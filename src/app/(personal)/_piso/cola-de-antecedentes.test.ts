@@ -159,6 +159,55 @@ describe("falla la red y se cambia de pantalla", () => {
   });
 });
 
+describe("otra persona contestó antes el anticoagulante", () => {
+  const ANTI: DeQuien = { ...ROSA, pregunta: "anticoagulante" };
+  const choque: Guardado = {
+    ok: false,
+    error: "Alguien lo cambió",
+    choque: {
+      tipo: "cambio",
+      datos: [{ dato: "anticoagulante", ahora: ["Apixabán"], por: null, en: null }],
+    },
+  };
+  const elegir = async (...respuestas: Guardado[]) => {
+    const m = montar([choque, ...respuestas]);
+    m.pantalla();
+    m.cola.seguir("e-rosa", "anticoagulante", {
+      de: ANTI,
+      cambio: { tipo: "ninguna" },
+      visto: null,
+    });
+    await quieto();
+    const t = m.cola.vista().tarjeta!;
+    expect(t).toMatchObject({ modo: "elegir", tuyo: [] });
+    expect(m.falta()).toEqual([]); // se decide en la tarjeta
+    m.cola.cerrarTarjeta(t);
+    return m;
+  };
+
+  it("la X conserva lo elegido; guardarlo otra vez va con lo que ya se vio", async () => {
+    const { cola, falta, contestar } = await elegir(quedo([]));
+    expect(falta()[0].s.cola.map((x) => x.cambio)).toEqual([{ tipo: "ninguna" }]);
+    cola.seguir("e-rosa", "anticoagulante");
+    await quieto();
+    expect(contestar.mock.calls[1][3]).toMatchObject({
+      visto: { anticoagulante: ["Apixabán"] },
+      ninguna: true,
+    });
+    expect(contestar.mock.calls[1][3].clave).not.toBe(contestar.mock.calls[0][3].clave);
+    expect(falta()).toEqual([]);
+  });
+
+  it("«Dejar…» quita solo eso", async () => {
+    const { cola, falta, contestar, tocar } = await elegir();
+    tocar(agregar("Látex")); // otra pregunta, sin señal: esa sigue
+    await quieto();
+    cola.descartar("e-rosa", "anticoagulante");
+    expect(falta().map((x) => x.de.pregunta)).toEqual(["alergias"]);
+    expect(contestar).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe("cambia la sesión", () => {
   it("se suelta todo: ni se ve, ni se manda lo que seguía, ni avisa lo que conteste tarde", async () => {
     let cortar = () => {};

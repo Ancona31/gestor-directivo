@@ -3,6 +3,7 @@ import { mkdirSync } from "node:fs";
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 import { esAccion, perderLaSiguienteRespuesta } from "./apoyo/red";
 import { esperarHidratacion } from "./apoyo/reposo";
+import { abrirSeccion } from "./apoyo/secciones";
 import {
   crearEnlacePersona,
   dispositivoDe,
@@ -836,6 +837,121 @@ test("la hoja de Hoy y la del pase: las opciones no se mueven y nada tocado se p
   await boton(hoja, /^Guardar otra vez/).click();
   await expect(hoja.locator("[data-hoja-anotado]")).toHaveText("Anotado: Penicilina, Látex");
   await expect.poll(() => enBase(c)).toBe("Penicilina,Látex|false||-");
+});
+
+/** Cada pantalla donde se contesta el anticoagulante: llega a sus opciones y dice cómo se toca «No». */
+const DONDE_SE_CONTESTA: Record<string, (page: Page, c: Caso) => Promise<Locator>> = {
+  ficha: async (page, c) =>
+    boton(renglon(await enFicha(page, c), "anticoagulante"), "No: anticoagulante"),
+  Pendientes: async (page) =>
+    boton(renglon(await enPendientes(page), "anticoagulante"), "No: anticoagulante"),
+  Hoy: async (page, c) => {
+    await page.goto("/hoy");
+    await abrirSeccion(page, "pendientes");
+    await page.getByRole("button", { name: /^Preguntas pendientes del ingreso: \d+/ }).click();
+    await page
+      .getByRole("button", { name: `Contestar: Preguntar si toma anticoagulante de ${c.nombre}` })
+      .click();
+    return enLaHoja(page);
+  },
+  pase: async (page, c) => {
+    await page.goto(`/hoy/pase?paciente=${c.estancia}&filtro=todos`);
+    const abrir = page
+      .locator("[data-tarjeta-pase][data-actual]:visible")
+      .getByRole("button", { name: /^(?!Ver detalle|Agregar).*: Preguntar si toma anticoagulante/ })
+      .first();
+    await esperarHidratacion(abrir);
+    await abrir.click();
+    return enLaHoja(page);
+  },
+  "uno por uno": async (page, c) => {
+    // Ya actualizado hoy: si no, «Actualizar» se propone antes.
+    const { error } = await (
+      await dispositivoDe(c.j.servicioId, c.beto)
+    )
+      .schema("app")
+      .rpc("fn_actualizacion_diaria", { p_estancia: c.estancia, p_valor: "sigue_igual" });
+    if (error) throw new Error(error.message);
+    await page.goto("/pendientes?vista=modo");
+    const t = page.locator("[data-modo-telefono]");
+    await esperarHidratacion(t.locator("[data-empezar]"));
+    await t.locator("[data-empezar]").click();
+    await t.locator("[data-hacer]").click();
+    return enLaHoja(page);
+  },
+};
+const enLaHoja = (page: Page) =>
+  boton(page.locator("[data-hoja-pregunta='anticoagulante']"), "No toma");
+
+for (const [donde, llegar] of Object.entries(DONDE_SE_CONTESTA))
+  test(`${donde}: la X de la tarjeta de choque conserva lo elegido; «Dejar…» quita solo eso`, async ({
+    browser,
+  }) => {
+    const c = await sembrar(true);
+    const beto = await dispositivoDe(c.j.servicioId, c.beto);
+    const contesta = async (cual: string, respuesta: string[], visto: string[] | null) => {
+      const { error } = await beto.schema("app").rpc("fn_contestar_antecedente", {
+        p_estancia: c.estancia,
+        p_pregunta: cual,
+        p_respuesta: respuesta,
+        p_visto: { [cual]: visto },
+        p_clave: crypto.randomUUID(),
+      });
+      if (error) throw new Error(error.message);
+    };
+    // Lo demás ya está contestado: solo falta el anticoagulante.
+    await contesta("alergias", ["Penicilina"], null);
+    await contesta("cronicas", ["diabetes"], null);
+    const page = await entrar(browser, c, c.j.residente, { enVivo: false });
+    const no = await llegar(page, c);
+    await expect(no).toBeVisible();
+    await contesta("anticoagulante", ["Apixabán"], null);
+    await no.click();
+    const choque = page.getByRole("dialog", { name: "Otra persona ya lo contestó" });
+    await expect(choque).toContainText("Apixabán");
+    await foto(page, `390-choque-${donde.replaceAll(" ", "-")}`);
+
+    // La X: nada cambia en la base y lo elegido sigue a la vista, sin guardar.
+    await choque.getByRole("button", { name: "Cerrar" }).click();
+    await expect(choque).toHaveCount(0);
+    const falta = page.getByText("Falta guardar: No toma").filter({ visible: true });
+    await expect(falta).toHaveCount(1);
+    expect(enBase(c)).toBe("Penicilina|false|diabetes|Apixabán");
+    await foto(page, `390-choque-cerrado-${donde.replaceAll(" ", "-")}`);
+
+    // Beto lo cambia otra vez: «Guardar otra vez» no lo pisa. «Dejar…» quita solo lo de Ana.
+    await contesta("anticoagulante", ["Warfarina"], ["Apixabán"]);
+    await page.getByRole("button", { name: "Guardar otra vez: anticoagulante" }).click();
+    await choque.getByRole("button", { name: "Dejar «Warfarina»" }).click();
+    await expect(choque).toHaveCount(0);
+    await expect(falta).toHaveCount(0);
+    await page.waitForTimeout(1_000);
+    expect(enBase(c)).toBe("Penicilina|false|diabetes|Warfarina");
+    await expect(falta).toHaveCount(0);
+  });
+
+test("«Poner…» después de cerrar la tarjeta: guarda lo elegido sin repetir la pregunta", async ({
+  browser,
+}) => {
+  const c = await sembrar(true);
+  const page = await entrar(browser, c, c.j.residente, { enVivo: false });
+  const anti = renglon(await enFicha(page, c), "anticoagulante");
+  const beto = await dispositivoDe(c.j.servicioId, c.beto);
+  const { error } = await beto.schema("app").rpc("fn_contestar_antecedente", {
+    p_estancia: c.estancia,
+    p_pregunta: "anticoagulante",
+    p_respuesta: ["Apixabán"],
+    p_visto: { anticoagulante: null },
+    p_clave: crypto.randomUUID(),
+  });
+  if (error) throw new Error(error.message);
+  await boton(anti, "Sí: anticoagulante").click();
+  await boton(anti, "Warfarina").click();
+  const choque = page.getByRole("dialog", { name: "Otra persona ya lo contestó" });
+  await choque.getByRole("button", { name: "Poner «Warfarina»" }).click();
+  await expect.poll(() => enBase(c)).toBe("|false||Warfarina");
+  await expect(dice(anti)).toHaveText("Warfarina");
+  await expect(page.getByText("Falta guardar")).toHaveCount(0);
 });
 
 test("el jefe contesta en el renglón y conserva «Asignar»", async ({ browser }) => {

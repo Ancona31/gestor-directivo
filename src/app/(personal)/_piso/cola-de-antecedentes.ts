@@ -120,9 +120,12 @@ export function baseVale({ base }: EstadoRenglon, versionCenso: string | undefin
 }
 
 /** Otra persona contestó antes, o ya egresó: se enseña qué hay y lo que se había puesto. */
-export type Tarjeta = { de: DeQuien; choque: Choque; tuyo: Anotado } & (
-  { modo: "elegir"; alPoner: () => void } | { modo: "deshacer" }
-);
+export interface Tarjeta {
+  de: DeQuien;
+  choque: Choque;
+  tuyo: Anotado;
+  modo: "elegir" | "deshacer";
+}
 
 export interface AvisoAnotado {
   titulo: string;
@@ -167,11 +170,13 @@ export const porAtender = (s: EstadoRenglon) =>
 
 /** Lo que falta y ningún renglón a la vista dice: `sinRespuesta` son los envíos que ya nombra «No sabemos si se guardó». */
 export function sinRenglon(
-  { estados, aLaVista }: VistaDeAntecedentes,
+  { estados, aLaVista, tarjeta }: VistaDeAntecedentes,
   sinRespuesta: readonly string[],
 ): { llave: string; de: DeQuien; s: EstadoRenglon }[] {
   return [...estados].flatMap(([k, s]) => {
     if (!s.de || aLaVista.has(k) || !porAtender(s)) return [];
+    // Su tarjeta de choque está abierta: ahí se decide.
+    if (tarjeta && llaveDe(tarjeta.de.estanciaId, tarjeta.de.pregunta) === k) return [];
     const yaSeDice = s.cola.some((x) => x.envio && sinRespuesta.includes(identidad(x.envio)));
     return yaSeDice && !s.confirma ? [] : [{ llave: k, de: s.de, s }];
   });
@@ -362,7 +367,7 @@ export function crearColaDeAntecedentes(entorno: Entorno) {
         // Nada de lo que falta se puede guardar: se enseña todo junto para no perderlo.
         const tuyo = conLaCola(pregunta, x.visto, leer(k).cola);
         cambiar(k, () => ({ cola: [], confirma: null }));
-        chocar(de, choque, tuyo, () => {}, x.alTerminar);
+        chocar(de, choque, tuyo, x.alTerminar);
         return true;
       }
       const dato = choque.datos[0];
@@ -381,34 +386,16 @@ export function crearColaDeAntecedentes(entorno: Entorno) {
         pantalla()?.refrescar();
         return true;
       }
-      // Un solo dato: vale lo último que se tocó.
-      const ultimo = leer(k).cola.at(-1) ?? x;
-      asentar(de, ahora, undefined, null, []);
-      chocar(
-        de,
-        choque,
-        aplicarCambio(pregunta, ahora, ultimo.cambio),
-        () =>
-          agregar({
-            de,
-            cambio: { ...ultimo.cambio },
-            visto: ahora,
-            alTerminar: ultimo.alTerminar,
-          }),
-        x.alTerminar,
-      );
-      return true;
+      // Un solo dato: vale lo último que se tocó. Se queda detenido hasta que la persona decida en la tarjeta.
+      const { cambio: ultimo } = leer(k).cola.at(-1) ?? x;
+      asentar(de, ahora, undefined, null, [{ de, cambio: { ...ultimo }, visto: ahora }]);
+      chocar(de, choque, aplicarCambio(pregunta, ahora, ultimo), x.alTerminar);
+      return false;
     }
 
-    function chocar(
-      de: DeQuien,
-      choque: Choque,
-      tuyo: Anotado,
-      alPoner: () => void,
-      alTerminar?: () => void,
-    ) {
+    function chocar(de: DeQuien, choque: Choque, tuyo: Anotado, alTerminar?: () => void) {
       alTerminar?.();
-      ponerTarjetas([...tarjetas, { modo: "elegir", de, choque, tuyo, alPoner }]);
+      ponerTarjetas([...tarjetas, { modo: "elegir", de, choque, tuyo }]);
       pantalla()?.refrescar();
     }
 
@@ -469,6 +456,7 @@ export function crearColaDeAntecedentes(entorno: Entorno) {
       // Pudo haberse guardado: se vuelve a leer lo que hay.
       pantalla()?.refrescar();
     },
+    /** La X: lo que se eligió y no se guardó sigue como «Falta guardar». Quien pone o deja, además sigue o descarta. */
     cerrarTarjeta(t: Tarjeta) {
       ponerTarjetas(tarjetas.filter((x) => x !== t));
     },
