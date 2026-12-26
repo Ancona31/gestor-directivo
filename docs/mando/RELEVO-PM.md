@@ -1,6 +1,6 @@
 # Relevo del Project Manager · 26-dic-2026, 17:20 UTC
 
-Lo que solo estaba en la conversación. El estado de cada pedido y los números de migración están en `TABLERO.md`; lo decidido, en `DECISIONES.md`. Próximo pedido libre: 2026-12-26-101.
+Lo que solo estaba en la conversación. El estado de cada pedido y los números de migración están en `TABLERO.md`; lo decidido, en `DECISIONES.md`. Próximo pedido libre: 2026-12-26-102.
 `1376_cama_y_egreso_seguros.sh`, de Piso, falla a ratos: folio repetido por ids al azar, y al cruzar un cambio de hora. Es la prueba, no la app; Piso la arregla en el 281. Si pone en rojo otro PR, es eso. La 1381 y la 1382 ya llegaron al ambiente de pruebas.
 
 ## Qué sigue
@@ -13,6 +13,7 @@ Lo que solo estaba en la conversación. El estado de cada pedido y los números 
 |---|---|---|
 | 299 Acceso, zoom en las fotos (91) | — | No unir así: trae un cambio a `verificar-aislamiento.mjs` y 41 capturas ajenas. Acceso los saca (el verificador, si hace falta, en PR aparte que revisa Base) y manda sha nuevo; volver a ver archivos. Luego revisa Rendimiento, después del 267 |
 | Material, Excel de contratos (100) | 1388 | Por abrir; revisa Quirófano; que entre antes de la 01:30 de Mérida, o la corrida de noche sale en rojo. Con la protección apagada, el Excel aún pisa un precio cambiado después de cotejar; se quita al encender Material |
+| Piso, entrega de guardia (75) | 1389 | Terminado, por abrir; revisa Quirófano (101); ver archivos; después de la 1388 |
 | Acceso, cuatro menores del 295 | 1393 | Por abrir. Antes de encender Acceso, corregir la lista vacía que da un choque falso |
 | 267 Base, tocar otro módulo responde | — | Corregido (ea93b026); Base trae `develop`, y la revisión de Rendimiento sobre ea93b026 vale para el sha nuevo si solo cambia eso. No unir hasta que diga que pasa. Unirlo antes de la 01:30 de Mérida: corrige una prueba del 282 que falla a ratos y tumbaría la corrida de noche |
 | 247 Configuración en vivo | — | Quirófano corrige, Material comprueba |

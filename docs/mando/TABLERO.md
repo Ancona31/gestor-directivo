@@ -150,7 +150,8 @@ La última en `develop` es la 1387. El número se da al abrir el PR; lo que no e
 | Del | Al | Sesión | Pedido |
 |---|---|---|---|
 | 1388 | 1388 | Material | Excel de contratos (100) |
+| 1389 | 1389 | Piso | Entrega de guardia (75); revisa Quirófano (2026-12-26-101) |
 | 1391 | 1392 | Base | PR 260, candados entre hospitales; se sube al entrar el 281 y el pedido de Material |
 | 1393 | 1393 | Acceso | Cuatro menores del 295; el de la lista vacía, antes de encender Acceso |
 
-El 1316, el 1319, el 1335, el 1359, el 1360, del 1346 al 1350, el 1364, el 1365 del 1368 al 1371, del 1377 al 1380, el 1383, el 1384 el 1389 y el 1390 no se usan. Sin número todavía: Ajustes de Quirófano (22), el egreso de un programado (74, 73 y 72), la entrega de guardia (75) y la lista del pedido 60 de Acceso y Piso. Del 1394 en adelante está libre: el número se da al ir a unir, en el orden en que cada PR quede listo.
+El 1316, el 1319, el 1335, el 1359, el 1360, del 1346 al 1350, el 1364, el 1365 del 1368 al 1371, del 1377 al 1380, el 1383, el 1384 y el 1390 no se usan. Sin número todavía: Ajustes de Quirófano (22), el egreso de un programado (74, 73 y 72) y la lista del pedido 60 de Acceso y Piso. Del 1394 en adelante está libre: el número se da al ir a unir, en el orden en que cada PR quede listo.
