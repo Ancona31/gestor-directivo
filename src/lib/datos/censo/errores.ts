@@ -29,6 +29,8 @@ export type CodigoErrorCenso =
   | "cuota_adjuntos"
   /** Otra persona ya lo cerró o ya cumplió su primer tiempo (0591): aviso amable, no error. */
   | "ya_hecho"
+  /** Dos guardados chocaron y este no quedó: se vuelve a intentar (1359). */
+  | "reintentar"
   | "desconocido";
 
 export class ErrorCenso extends Error {
@@ -117,9 +119,11 @@ export function errorCenso(error: ErrorPostgrest): ErrorCenso {
   const mensaje =
     codigo === "sin_permiso" && /permission denied/i.test(error.message)
       ? "Tu sesión no tiene permiso para esta acción."
-      : codigo === "desconocido"
-        ? `No se pudo completar la operación (${error.message}).`
-        : error.message;
+      : codigo === "reintentar"
+        ? "Dos personas guardaron al mismo tiempo y esto no se guardó. Inténtalo de nuevo."
+        : codigo === "desconocido"
+          ? `No se pudo completar la operación (${error.message}).`
+          : error.message;
   return new ErrorCenso(codigo, mensaje, code, null, choqueDeError(error));
 }
 
@@ -131,8 +135,8 @@ export type CodigoFalla = "sesion" | "dato" | "regla" | "red" | "otro";
 
 /**
  * El código grueso de un ErrorCenso (el de la red lo pone quien atrapa algo que no es ErrorCenso):
- * sin permiso → sesión · dato inválido o cama ocupada → dato · regla, no encontrado o conflicto de
- * versión → regla · lo demás → otro.
+ * sin permiso → sesión · dato inválido o cama ocupada → dato · regla, no encontrado, conflicto de
+ * versión o reintentar → regla · lo demás → otro.
  */
 export function codigoFalla(e: ErrorCenso): Exclude<CodigoFalla, "red"> {
   switch (e.codigo) {
@@ -144,6 +148,7 @@ export function codigoFalla(e: ErrorCenso): Exclude<CodigoFalla, "red"> {
     case "regla":
     case "no_encontrado":
     case "conflicto_version":
+    case "reintentar":
       return "regla";
     default:
       return "otro";

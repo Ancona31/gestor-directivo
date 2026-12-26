@@ -347,7 +347,7 @@ export function armarCenso(
   sinContestar: SinContestar = null,
 ): CensoDelDia {
   const config = normalizarConfig(c.config);
-  const comparten = camasCompartidas(c.pacientes, c.camas_por_aclarar ?? []);
+  const comparten = camasCompartidas(c.pacientes, c.camas_por_aclarar ?? {});
   const pacientes = c.pacientes.map((fila, i): PacienteDelCenso => {
     // Lo que falta de un ingreso que nació al cerrar su cirugía («Por completar», 1263).
     const crudo = conFaltasDelIngreso(fila, porCompletar);

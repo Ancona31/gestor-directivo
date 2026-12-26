@@ -15,7 +15,7 @@ import {
 
 /**
  * «Egresos de hoy» en el censo (cierre de Piso 3, punto 1; app.egresos_de_hoy, 0221): un filtro
- * más del censo, junto a Todos · Pend. · +7 días · Sin act., que lista los egresos del día natural
+ * más del censo, junto a Todos · Pend. · +7 días · Sin act., que lista los egresos desde el último corte (07:00, 1359)
  * con la cama que tenía, NSS, diagnóstico, tipo (la defunción sobria), la hora REAL, la marca
  * «registrado después» y quién lo registró; y, marcados aparte, los registrados hoy con hora real
  * de ayer (auditoría de cierre de Piso, hallazgo 7: un egreso registrado tarde nunca queda
@@ -246,6 +246,53 @@ test("teléfono 390: la lista equivalente, con la marca y quién lo registró", 
   await expect(page.getByText(/Paciente Prueba Viejo/)).toHaveCount(0);
   await foto(page, "390-egresos-de-hoy");
 });
+
+for (const ancho of [320, 1280])
+  test(`de madrugada, ${ancho} px: lo de anoche sigue en la lista hasta el corte de las 07:00`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: ancho, height: 800 });
+    const s = await sembrarCensoIngreso();
+    // Zona fija en la que ahora son las 02:00.
+    const h = new Date().getUTCHours();
+    const n = 2 - h < -12 ? 26 - h : 2 - h;
+    const zona = n > 0 ? `Etc/GMT-${n}` : n < 0 ? `Etc/GMT+${-n}` : "Etc/GMT";
+    ponerZonaFija(s.unidadId, zona);
+    const d = await dispositivoDe(s.servicioId, s.residente);
+    const sale = async (que: string, hace: number) => {
+      const nombre = `Paciente Prueba ${que} ${s.sufijo}`;
+      const { estanciaId } = await pacienteEn(s, { nombre, ingresoHaceHoras: 60 });
+      const { error } = await d.schema("app").rpc("fn_egresar_censo", {
+        p_estancia: estanciaId,
+        p_pendientes: "no_aplican",
+        p_tipo: "alta",
+        p_medio: "propios_medios",
+      } as never);
+      if (error) throw new Error(error.message);
+      const en = Date.now() - hace * 3_600_000;
+      psql(`begin; set local session_replication_role = replica;
+        update public.estancias set egreso_en = '${new Date(en).toISOString()}',
+               egreso_capturado_en = '${new Date(en).toISOString()}' where id = '${estanciaId}'; commit`);
+      return { nombre, en };
+    };
+    const anoche = await sale("Anoche", 5);
+    const antes = await sale("Antes", 20);
+    await entrarComoResidente(page, s);
+    await page.goto("/censo");
+    if (ancho < 1024) await chip(page, "egresos").click();
+    else {
+      await expect(page.locator("li", { hasText: /^\d+\s*Egresos$/ })).toHaveText(/^1\s*Egresos$/);
+      await segmento(page, "Egresos").click();
+    }
+    const suyo = page
+      .locator(ancho < 1024 ? "[data-egreso-de-hoy]" : "tbody tr")
+      .filter({ hasText: ancho < 1024 ? /Alta/ : anoche.nombre });
+    await expect(suyo).toHaveCount(1);
+    await expect(suyo).toContainText(`ayer ${horaEn(anoche.en, zona)}`);
+    await expect(suyo.locator("[data-salio-antes]")).toHaveCount(0);
+    await expect(suyo.locator("[data-deshacer-egreso]")).toHaveCount(1);
+    await expect(page.getByText(antes.nombre)).toHaveCount(0);
+  });
 
 test("WebKit iPhone: el chip «Egresos» de un toque y la lista", async ({ baseURL }) => {
   test.skip(process.env.E2E_WEBKIT === "0", "E2E_WEBKIT=0");

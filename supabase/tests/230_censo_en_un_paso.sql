@@ -243,7 +243,7 @@ select jsonb_build_object(
   'config_labs', app.config_labs((select id from s)),
   'ocupacion', (select to_jsonb(o) from app.ocupacion_servicio((select id from s)) o),
   'camas_libres', app.camas_libres((select id from s)),
-  'camas_por_aclarar', '[]'::jsonb,  -- 1359
+  'camas_por_aclarar', '{}'::jsonb,  -- 1359
   'contadores_base', jsonb_build_object(
     'ingresos', (select count(*) from public.estancias e
                   where e.servicio_id = (select id from s) and e.invalidada_en is null

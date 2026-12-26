@@ -1,11 +1,11 @@
 /**
- * «Egresos de hoy» del censo (app.egresos_de_hoy, 0221): los egresos del día natural (00:00–24:00
- * en la zona de la unidad), con la hora REAL del egreso, la marca «registrado después» (0215) y
- * quién lo registró; y, marcados aparte, los REGISTRADOS hoy con hora real de un día anterior
+ * «Egresos de hoy» del censo (app.egresos_de_hoy, 0221): los egresos desde el último corte (de 07:00 a
+ * 07:00 en la zona de la unidad; 1359), con la hora REAL del egreso, la marca «registrado después» (0215) y
+ * quién lo registró; y, marcados aparte, los REGISTRADOS después del corte con hora real de antes
  * («registrado hoy · salió ayer 23:10»): un egreso registrado tarde nunca queda invisible
  * (auditoría de cierre de Piso, hallazgo 7). Excluye el registro inválido. Solo lectura. El conteo
- * «Egresos» del pie del censo es el largo de esta lista (el impreso sigue con la bitácora de las
- * 07:00). La entrega de guardia lee lo mismo para su guardia (app.egresos_de_la_guardia).
+ * «Egresos» del pie del censo es el largo de esta lista (el impreso va con la bitácora, también de
+ * las 07:00). La entrega de guardia lee lo mismo para su guardia (app.egresos_de_la_guardia).
  */
 import { paredEnZona } from "../fechas";
 import type { PartesDiagnostico } from "./diagnostico";
@@ -63,14 +63,14 @@ export function textoQuienEgreso(
   return `Lo egresó ${e.registrado_por?.nombre ?? "otra persona"} a las ${hora}.`;
 }
 
-/** Al regresar, la cama suya que ya ocupa otro paciente (la base lo deja en espera); null si volvió a la suya o no tenía. */
+/** Al regresar, la cama que tenía y ya ocupa otro paciente (la base lo deja en espera); null si volvió a la suya o no tenía. */
 export const camaQuePerdio = (
-  antes: { cama: string | null; cama_ajena?: boolean },
+  antes: { cama: string | null },
   ahora: string | null,
-): string | null => (antes.cama && !antes.cama_ajena && !ahora ? antes.cama : null);
+): string | null => (antes.cama && !ahora ? antes.cama : null);
 
 export interface EgresosDeHoy {
-  /** Día natural (AAAA-MM-DD) en la zona de la unidad. */
+  /** El día de guardia (AAAA-MM-DD) en la zona de la unidad: antes de las 07:00 es el de ayer (1359). */
   dia: string;
   /**
    * Zona IANA de la unidad con la que la base calculó el periodo (0280). La hora y el «hoy/ayer»
@@ -81,6 +81,8 @@ export interface EgresosDeHoy {
   hasta: string;
   generado_en: string;
   egresos: EgresoDeHoy[];
+  /** Solo al jefe: los registrados en la guardia anterior. Pasado el corte solo él puede regresarlos; no se cuentan (1359). */
+  antes_del_corte?: EgresoDeHoy[];
 }
 
 /**

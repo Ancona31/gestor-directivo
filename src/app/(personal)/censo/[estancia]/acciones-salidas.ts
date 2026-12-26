@@ -18,7 +18,6 @@ import {
   type EgresoQueSeDeshace,
   altaDemoradaCaso,
   volverAEstadoCaso,
-  seVaSinOperarseCaso,
   actualizarHoyCaso,
   sigueIgualCaso,
   anularActualizacionCaso,
@@ -121,6 +120,7 @@ export async function guardarSalidaAccion(
 export async function egresarAccion(
   estanciaId: string,
   plan: PlanEgreso,
+  clave: string,
 ): Promise<
   RespuestaSalida<{
     egresado: boolean;
@@ -130,7 +130,7 @@ export async function egresarAccion(
     registradoDespues: boolean;
   }>
 > {
-  return entregar(await egresarCaso(await clienteServidor(), estanciaId, plan, AL_CAPTURAR));
+  return entregar(await egresarCaso(await clienteServidor(), estanciaId, plan, clave, AL_CAPTURAR));
 }
 
 /**
@@ -168,20 +168,7 @@ export async function volverAEstadoAccion(
   );
 }
 
-/**
- * «¿Por qué se va sin operarse?» → alta voluntaria o traslado (0421): cierra el protocolo con ese
- * motivo; la pantalla sigue al embudo de egreso con ese tipo.
- */
-export async function seVaSinOperarseAccion(
-  estanciaId: string,
-  motivo: MotivoSinCirugia,
-): Promise<RespuestaSalida<{ cerrados: number }>> {
-  return entregar(
-    await seVaSinOperarseCaso(await clienteServidor(), estanciaId, motivo, AL_CAPTURAR),
-  );
-}
-
-/** «Deshacer» de lo anterior: reabre el protocolo y vuelve a «recién ingresado». */
+/** «Deshacer» de «se va sin operarse» (0421): reabre el protocolo y vuelve a «recién ingresado». */
 export async function deshacerSinOperarseAccion(estanciaId: string): Promise<RespuestaSalida> {
   return conCaptura(estanciaId, async (c) => {
     await deshacerSinOperarse(c, estanciaId);
@@ -306,7 +293,7 @@ export async function regresaAccion(
 export async function deshacerCambioServicioAccion(
   estanciaId: string,
   cambioId: string,
-): Promise<RespuestaSalida> {
+): Promise<RespuestaSalida<{ camaPerdida: string | null }>> {
   return entregar(
     await deshacerCambioServicioCaso(await clienteServidor(), estanciaId, cambioId, AL_CAPTURAR),
   );

@@ -124,7 +124,7 @@ import {
   textoCama,
 } from "../_piso/piezas";
 
-/** «Egresos»: los egresos del día natural, solo lectura (0221), en lugar de los internados. */
+/** «Egresos»: los egresos desde el último corte, las 07:00 (0221, 1359), en lugar de los internados. */
 type Filtro = "todos" | "pendientes" | "estancia" | "sin_actualizar" | "egresos";
 
 /*
@@ -1319,7 +1319,7 @@ function Contenido({
               {[
                 ["Hospitalizados", c.hospitalizados],
                 ["Ingresos ayer", c.ingresos],
-                // Los de «Egresos de hoy» (día natural, 0221): el mismo número que la lista.
+                // Los de «Egresos de hoy» (desde el corte de las 07:00, 1359): el mismo número que la lista.
                 ["Egresos", egresos ? egresos.egresos.length : "—"],
                 ["Por egresar", c.pendientesDeEgresar],
                 ["Estancia > 7 d", c.estanciaProlongada.numero],

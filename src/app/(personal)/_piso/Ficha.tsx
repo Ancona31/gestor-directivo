@@ -198,6 +198,7 @@ import {
   AlertasEnLinea,
   BotonSiguientePaso,
   CajaCama,
+  MarcaComparteCama,
   fechaCorta,
   hora,
   iconoDePendiente,
@@ -1522,7 +1523,6 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
               titulo="Cama"
               valor={textoCama(p.cama, camaAjena(p), p.espera_cama, !!p.fuera)}
             />
-            {p.comparteCama ? <FilaLista titulo="La comparte con" valor={p.comparteCama} /> : null}
             <FilaLista
               titulo="Ingreso"
               valor={`${fechaCorta(p.ingreso_en)} ${hora(p.ingreso_en)} · ${ETIQUETA_VIA[p.via_ingreso]}`}
@@ -1641,6 +1641,7 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
                 <p className="text-subencabezado text-texto-secundario">
                   {lineaIdentidad(p, reloj)}
                 </p>
+                <MarcaComparteCama p={p} />
               </div>
             </div>
             <button

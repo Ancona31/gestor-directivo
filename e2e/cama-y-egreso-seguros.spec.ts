@@ -230,6 +230,11 @@ test("dos pacientes que ya estaban en la misma cama: se ven los dos y se corrige
     await expect(marcas.filter({ hasText: `Comparte la 401 con ${uno}` })).toHaveCount(1);
   }
   await page.setViewportSize({ width: 390, height: 844 });
+  // En la ficha, a la vista: sin abrir «Datos del paciente».
+  await page.goto(`/censo?paciente=${a.estanciaId}`);
+  await expect(
+    page.getByRole("dialog", { name: uno, exact: true }).locator("[data-comparte-cama]"),
+  ).toHaveText(`Comparte la 401 con ${dos}`, { timeout: 20_000 });
   await page.goto(`/censo/${a.estanciaId}/cama`);
   await expect(actual(page).getByText(`la comparte con ${dos}`)).toBeVisible({ timeout: 20_000 });
   await opcion(page, "403").click();
@@ -242,6 +247,179 @@ test("dos pacientes que ya estaban en la misma cama: se ven los dos y se corrige
   await expect(marcas).toHaveCount(0);
   // Sigue ocupada por el otro: no se ofrece ni entra nadie más.
   expect(psql(`select app.camas_libres('${s.servicioId}') ? '401'`)).toBe("f");
+});
+
+/** Lo que «Deshacer» debe regresar: su estado y sus pendientes abiertos, con quién y cuándo. */
+const comoEstaba = (estanciaId: string) =>
+  psql(`select e.estado || ' ' || e.requiere_protocolo || ' ' || coalesce(e.cama, '-') || ' ' ||
+    (select string_agg(concat_ws(':', p.tipo, p.nacio_en, p.creado_por), ', ' order by p.tipo::text)
+       from public.pendientes p where p.estancia_id = e.id and p.estado = 'abierto')
+    from public.estancias e where e.id = '${estanciaId}'`);
+
+/** Se guarda y la respuesta no llega, una vez (solo lo que lleva a ese paciente). */
+async function perderLaRespuesta(page: Page, estanciaId: string) {
+  let ya = false;
+  await page.route("**/*", async (ruta) => {
+    const pedido = ruta.request();
+    if (ya || !pedido.headers()["next-action"] || !pedido.postData()?.includes(estanciaId))
+      return ruta.continue();
+    ya = true;
+    await ruta.fetch();
+    await ruta.abort();
+  });
+}
+
+test("se va sin operarse y «Deshacer»: vuelve con su protocolo, su estado y sus pendientes", async ({
+  page,
+}) => {
+  const s = await sembrarCensoIngreso();
+  const { estanciaId } = await pacienteEn(s, {
+    nombre: `Paciente Prueba Protocolo ${s.sufijo}`,
+    cama: "211",
+    protocolo: true,
+  });
+  await entrarComoResidente(page, s);
+  const antes = comoEstaba(estanciaId);
+  expect(antes).toMatch(/^recien_ingresado true .*ecg.*labs_prequirurgicos.*rx_lesion.*vpa/);
+  // Elegir el motivo todavía no cambia nada: el protocolo se cierra al egresar.
+  await page.goto(`/censo/${estanciaId}/alta-demorada`);
+  await expect(pregunta(page)).toHaveText("¿Por qué se va sin operarse?", { timeout: 20_000 });
+  await opcion(page, /^Alta voluntaria/).click();
+  await page.waitForURL(/\/egreso\?tipo=alta_voluntaria/);
+  expect(comoEstaba(estanciaId)).toBe(antes);
+  for (const [tipo, boton, titulo] of [
+    ["alta_voluntaria", "Egresar · Alta voluntaria", "Egresado · Alta voluntaria"],
+    ["traslado", /^Egresar · Traslado/, /^Egresado · Traslado/],
+  ] as const) {
+    await page.goto(`/censo/${estanciaId}/egreso?tipo=${tipo}`);
+    if (tipo === "traslado") {
+      await actual(page).locator("input").fill("Hospital Dos");
+      await actual(page).getByRole("button", { name: "Continuar" }).click();
+    }
+    await opcion(page, /^Por sus medios/).click();
+    await opcion(page, boton).click();
+    await expect(resultado(page)).toHaveText(titulo);
+    await page.getByRole("button", { name: "Deshacer", exact: true }).click();
+    await expect(resultado(page)).toHaveText("Sigue en el censo");
+    expect(comoEstaba(estanciaId)).toBe(antes);
+  }
+});
+
+test("se guardó, no llegó la respuesta y otra persona lo regresó: repetir no lo vuelve a sacar", async ({
+  page,
+}) => {
+  const s = await sembrarCensoIngreso();
+  const { estanciaId } = await pacienteEn(s, {
+    nombre: `Paciente Prueba Repite ${s.sufijo}`,
+    cama: "212",
+    estado: "listo_para_alta",
+  });
+  const otra = await otraPersona(s);
+  await entrarComoResidente(page, s);
+  await page.goto(`/censo/${estanciaId}/egreso`);
+  await expect(pregunta(page)).toHaveText("¿Cómo se va?", { timeout: 20_000 });
+  await perderLaRespuesta(page, estanciaId);
+  await opcion(page, /^Por sus medios/).click();
+  await expect(page.getByText(/No sabemos si se guardó/)).toBeVisible();
+  const e = await estancia(estanciaId);
+  expect(e).toMatchObject({ egreso_tipo: "alta" });
+  await otra("fn_deshacer_egreso", {
+    p_estancia: estanciaId,
+    p_egreso: psql(
+      `select to_jsonb(egreso_capturado_en) #>> '{}' from public.estancias where id = '${estanciaId}'`,
+    ),
+    p_de_otra_persona: true,
+  });
+  await opcion(page, /^Por sus medios/).click();
+  const aviso = page.getByText(/^Ese egreso ya se había guardado y el paciente volvió al censo/);
+  await expect(aviso).toContainText(`en la 212. Lo regresó ${s.medicos[1].nombre} a las`);
+  expect(await estancia(estanciaId)).toMatchObject({ egreso_en: null, cama: "212" });
+});
+
+test("«Deshacer» del aviso sin respuesta: repetirlo dice que sigue en el censo y ya no se ofrece", async ({
+  page,
+}) => {
+  const s = await sembrarCensoIngreso();
+  const { estanciaId } = await pacienteEn(s, {
+    nombre: `Paciente Prueba Aviso ${s.sufijo}`,
+    cama: "213",
+    estado: "listo_para_alta",
+  });
+  await entrarComoResidente(page, s);
+  await page.goto(`/censo/${estanciaId}/egreso`);
+  await expect(pregunta(page)).toHaveText("¿Cómo se va?", { timeout: 20_000 });
+  await opcion(page, /^Por sus medios/).click();
+  await expect(resultado(page)).toHaveText("Egresado · Alta");
+  await perderLaRespuesta(page, estanciaId);
+  const deshacer = page.getByRole("button", { name: "Deshacer", exact: true });
+  await deshacer.click();
+  await expect(page.getByText(/No sabemos si se guardó/)).toBeVisible();
+  expect(await estancia(estanciaId)).toMatchObject({ egreso_en: null });
+  await deshacer.click();
+  await expect(resultado(page)).toHaveText("Sigue en el censo");
+  await expect(deshacer).toHaveCount(0);
+});
+
+test("«Liberar y usar»: si su paciente ya está en otra lo dice y deja usarla; si solo se liberó, también lo dice", async ({
+  page,
+}) => {
+  const s = await sembrarCensoIngreso();
+  await camasDelCatalogo(s, ["221", "222", "223", "224"]);
+  const nombre = `Paciente Prueba Usa ${s.sufijo}`;
+  const usa = await pacienteEn(s, { nombre, cama: "223" });
+  const deja = await pacienteEn(s, { nombre: `Paciente Prueba Deja ${s.sufijo}`, cama: "221" });
+  const otra = await otraPersona(s);
+  await otra("fn_sale_de_unidad", {
+    p_estancia: deja.estanciaId,
+    p_destino: "HGZ de prueba 1",
+    p_motivo: "estudio",
+    p_guarda_cama: true,
+  });
+  await entrarComoResidente(page, s);
+  await page.goto(`/censo/${usa.estanciaId}/cama`);
+  const liberar = async (cama: string) => {
+    await page
+      .getByRole("button", { name: `Liberar y usar la cama ${cama}` })
+      .click({ timeout: 20_000 });
+    await page.locator(`[data-confirmar-cama="${cama}"]`).click();
+  };
+  // El cambio llega mientras se toca.
+  let n = 0;
+  let alGuardar: (n: number) => Promise<void> = async () => {};
+  await page.route("**/*", async (ruta) => {
+    if (ruta.request().headers()["next-action"]) await alGuardar(++n);
+    await ruta.continue();
+  });
+  alGuardar = async (i) => {
+    if (i === 1) await otra("fn_cambiar_cama", { p_estancia: deja.estanciaId, p_cama: "222" });
+  };
+  await liberar("221");
+  await expect(
+    page.getByText(/No se liberó ninguna cama: el paciente ya está en la 222/),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Usar la 221: está libre" }).click();
+  await expect(resultado(page)).toHaveText("Cama 221");
+  expect(await estancia(usa.estanciaId)).toMatchObject({ cama: "221" });
+  expect(await estancia(deja.estanciaId)).toMatchObject({ cama: "222" });
+
+  // Se libera la 222, pero al ponérsela ya pasó a otro servicio.
+  alGuardar = async () => {};
+  await page.goto(`/censo/${usa.estanciaId}/cama`);
+  n = 0;
+  alGuardar = async (i) => {
+    if (i === 2)
+      await otra("fn_pasa_a_otro_servicio", {
+        p_estancia: usa.estanciaId,
+        p_servicio: "Medicina interna",
+        p_motivo: "Neumonía",
+        p_conserva: false,
+        p_cama: "MI-4",
+      });
+  };
+  await liberar("222");
+  await expect(page.getByText(`Se liberó la 222; ${nombre} no cambió de cama`)).toBeVisible();
+  expect(await estancia(deja.estanciaId)).toMatchObject({ cama: null });
+  expect(await estancia(usa.estanciaId)).toMatchObject({ cama: "MI-4" });
 });
 
 // ── «Deshacer» desde «Egresos de hoy» ──────────────────────────────────────────
@@ -454,6 +632,11 @@ for (const ancho of [320, 1280])
     ).toContainText(`${nombre} quedó en espera de cama: la 601 ya la ocupa otro paciente.`);
     expect(await estancia(estanciaId)).toMatchObject({ egreso_en: null, cama: null });
     expect(await estancia(ocupa.estanciaId)).toMatchObject({ cama: "601" });
+    // El renglón que se tocó ya no está: al cerrar, el foco queda en la lista.
+    await page.getByRole("button", { name: "Entendido" }).click();
+    await expect
+      .poll(() => page.evaluate(() => document.activeElement !== document.body))
+      .toBe(true);
   });
 
 for (const ancho of [320, 1280])
@@ -485,14 +668,21 @@ for (const ancho of [320, 1280])
     const residente = await ctx.newPage();
     await entrarComoResidente(residente, s);
     await abrirEgresos(residente, ancho);
-    await expect(residente.getByText(nombre).locator("visible=true").first()).toBeVisible({
+    await expect(residente.getByText("Sin egresos hoy").locator("visible=true")).toBeVisible({
       timeout: 20_000,
     });
-    await expect(residente.locator("[data-deshacer-egreso]")).toHaveCount(0);
+    await expect(residente.getByText(nombre).locator("visible=true")).toHaveCount(0);
     await ctx.close();
 
+    // Al jefe le sale aparte: solo él puede regresarlo.
     await abrirEgresos(page, ancho);
-    await deshacerA(page, nombre).click({ timeout: 20_000 });
+    await expect(
+      page
+        .getByText(/^Antes del corte de las 07:00/)
+        .locator("visible=true")
+        .first(),
+    ).toBeVisible({ timeout: 20_000 });
+    await deshacerA(page, nombre).click();
     const hoja = page.getByRole("dialog", { name: `¿Regresar a ${nombre} al censo?` });
     await expect(hoja).toContainText(
       new RegExp(`Lo egresó ${s.medicos[1].nombre} a las 06:\\d\\d`),
@@ -500,12 +690,91 @@ for (const ancho of [320, 1280])
     await page.waitForTimeout(600);
     expect(await encimados(hoja)).toEqual([]);
     await foto(page, `motivo-${ancho}`);
-    await hoja.getByRole("button", { name: "No se fue" }).click();
+    // Escape o la X no pierden lo escrito en «Otro».
+    await hoja.getByRole("button", { name: "Otro" }).click();
+    await hoja.getByLabel("Motivo").fill("Lo confundieron");
+    await page.keyboard.press("Escape");
+    await expect(hoja).toBeHidden();
+    await deshacerA(page, nombre).click();
+    await expect(hoja.getByLabel("Motivo")).toHaveValue("Lo confundieron");
+    await hoja.getByRole("button", { name: "Regresar al censo" }).click();
     await expect(page.getByText(`${nombre} · cama 701`)).toBeVisible();
     expect(await estancia(estanciaId)).toMatchObject({ egreso_en: null, cama: "701" });
     expect(
       psql(
         `select despues_del_corte || ' ' || motivo from public.estancia_egresos_deshechos where estancia_id = '${estanciaId}'`,
       ),
-    ).toBe("true No se fue");
+    ).toBe("true Lo confundieron");
   });
+
+test("«Egresos de hoy» con teclado a 1280: Enter y Espacio son de «Deshacer», no de la fila", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const { s, idYo } = await conQuien(page, "residente");
+  await camasDelCatalogo(s, ["801", "802"]);
+  const mio = `Paciente Prueba Tecla ${s.sufijo}`;
+  const ajeno = `Paciente Prueba Espacio ${s.sufijo}`;
+  const a = await pacienteEn(s, { nombre: mio, cama: "801", quien: s.medicos[0].nombre });
+  const b = await pacienteEn(s, { nombre: ajeno, cama: "802", quien: s.medicos[0].nombre });
+  const otra = await otraPersona(s);
+  await otra("fn_egresar_censo", { p_estancia: a.estanciaId, ...ALTA });
+  await otra("fn_egresar_censo", { p_estancia: b.estanciaId, ...ALTA });
+  psql(`begin; alter table public.estancias disable trigger estancia_egreso_sello;
+    update public.estancias set egreso_registrado_por = '${idYo}' where id = '${a.estanciaId}';
+    alter table public.estancias enable trigger estancia_egreso_sello; commit`);
+  await abrirEgresos(page, 1280);
+  await deshacerA(page, ajeno).focus({ timeout: 20_000 });
+  await page.keyboard.press("Space");
+  const pregunta = page.getByRole("alertdialog", { name: `¿Regresar a ${ajeno} al censo?` });
+  await expect(pregunta).toBeVisible();
+  await expect(page.locator('tr[aria-selected="true"]')).toHaveCount(0);
+  await pregunta.getByRole("button", { name: "Cancelar" }).click();
+  await expect(pregunta).toBeHidden();
+  await deshacerA(page, mio).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText(`${mio} · cama 801`)).toBeVisible();
+  expect(await estancia(a.estanciaId)).toMatchObject({ egreso_en: null, cama: "801" });
+});
+
+test("pasa el corte con la pantalla abierta: al residente se le dice la regla, no que terminó su sesión", async ({
+  page,
+}) => {
+  const { s } = await conQuien(page, "residente");
+  const nombre = `Paciente Prueba Tarde ${s.sufijo}`;
+  const { estanciaId } = await pacienteEn(s, { nombre, cama: "803", quien: s.medicos[0].nombre });
+  const otra = await otraPersona(s);
+  await otra("fn_egresar_censo", { p_estancia: estanciaId, ...ALTA });
+  await abrirEgresos(page, 390);
+  await deshacerA(page, nombre).click({ timeout: 20_000 });
+  psql(`begin; set local session_replication_role = replica;
+    update public.estancias set ingreso_en = now() - interval '7 hours', egreso_en = now() - interval '6 hours',
+           egreso_capturado_en = now() - interval '6 hours' where id = '${estanciaId}'; commit`);
+  await page
+    .getByRole("alertdialog", { name: `¿Regresar a ${nombre} al censo?` })
+    .getByRole("button", { name: "Regresar", exact: true })
+    .click();
+  const aviso = page.getByRole("alertdialog", { name: "No se regresó al censo" });
+  await expect(aviso).toContainText("Ya pasó el corte de las 07:00: solo el jefe puede regresarlo");
+  await expect(page.getByText(/Tu sesión terminó/)).toHaveCount(0);
+  expect(await estancia(estanciaId)).toMatchObject({ egreso_tipo: "alta" });
+});
+
+test("«Egresos de hoy» sin respuesta: «Reintentar» dice que regresó al censo", async ({ page }) => {
+  const { s } = await conQuien(page, "residente");
+  const nombre = `Paciente Prueba Vuelve ${s.sufijo}`;
+  const { estanciaId } = await pacienteEn(s, { nombre, cama: "804", quien: s.medicos[0].nombre });
+  const otra = await otraPersona(s);
+  await otra("fn_egresar_censo", { p_estancia: estanciaId, ...ALTA });
+  await abrirEgresos(page, 390);
+  await deshacerA(page, nombre).click({ timeout: 20_000 });
+  await perderLaRespuesta(page, estanciaId);
+  await page
+    .getByRole("alertdialog", { name: `¿Regresar a ${nombre} al censo?` })
+    .getByRole("button", { name: "Regresar", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Reintentar" }).first().click();
+  await expect(page.getByText(`${nombre} · cama 804`)).toBeVisible();
+  await expect(page.getByText("No se regresó al censo")).toHaveCount(0);
+  expect(await estancia(estanciaId)).toMatchObject({ egreso_en: null, cama: "804" });
+});

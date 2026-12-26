@@ -9,7 +9,15 @@
 --     siguiente corte; después solo el jefe y con motivo. El que registró otra persona, además, diciendo cuál y confirmado
 --     a propósito (p_de_otra_persona); sin eso contesta quién lo registró y cuándo. «Egresos de hoy» dice qué toca a quien mira.
 --  4. Liberar una cama, estando fuera o al salir, libera la que se nombró (p_cama).
+--  5. El egreso lleva clave contra repetidos (p_clave, vale dentro de su servicio): repetirlo cuando otra persona ya regresó
+--     al paciente no lo vuelve a sacar; dice quién lo regresó y cuándo.
+--  6. «Deshacer» un egreso regresa todo lo que cambió ese toque, también el protocolo de quien se va sin operarse
+--     (p_sin_cirugia: se cierra en el mismo guardado) y quién tenía, pidió o detenía cada pendiente.
+--  7. Ningún «Deshacer» deja a dos en una cama: si la suya ya es de otro, a ese no se le mueve y el que regresa espera cama.
+--  8. «S 6» y «S6» son la misma cama, salvo que el catálogo tenga las dos (app.clave_de_cama).
+--  9. «Egresos de hoy» va desde el último corte de las 07:00; al jefe le trae aparte la guardia anterior.
 --
+-- Candados: primero la estancia y luego el paciente, y el más débil que baste (for no key update).
 -- Los parámetros nuevos van al final y son opcionales: quien no los manda sigue igual, salvo por estas reglas.
 -- public.camas_por_aclarar: camas de este servicio que ya estaban anotadas en alguien que está en otro. Esta migración no
 -- mueve a nadie: las apunta para que se vean, cuenten como ocupadas y una persona las corrija cambiando de cama a uno.
@@ -20,11 +28,13 @@ create table public.camas_por_aclarar (
   servicio_id uuid not null,
   cama text not null check (length(trim(cama)) between 1 and 20),
   anotada_en timestamptz not null default now(),
+  -- Cambió de cama o volvió a este servicio: ya no cuenta. Se queda por si se deshace.
+  aclarada_en timestamptz,
   foreign key (servicio_id, unidad_id) references public.servicios (id, unidad_id),
   foreign key (estancia_id, servicio_id) references public.estancias (id, servicio_id)
 );
 comment on table public.camas_por_aclarar is
-  'Camas de este servicio que al llegar 1359 estaban anotadas en alguien que está en otro servicio. Deja de contar en cuanto cambia de cama.';
+  'Camas de este servicio que al llegar 1359 estaban anotadas en alguien que está en otro servicio. Deja de contar en cuanto cambia de cama, regresa o egresa.';
 create index camas_por_aclarar_servicio on public.camas_por_aclarar (servicio_id);
 alter table public.camas_por_aclarar enable row level security;
 alter table public.camas_por_aclarar force row level security;
@@ -34,14 +44,31 @@ create policy camas_por_aclarar_leer on public.camas_por_aclarar for select to a
   using (servicio_id = (select app.servicio_id()) and (select app.ambito()) in ('jefe', 'personal', 'quirofano'));
 call auditoria.activar('public.camas_por_aclarar', llaves => '{estancia_id}');
 
+-- La cama como se compara, no como se escribe: sin mayúsculas ni espacios de ningún tipo. Si el catálogo tiene por separado
+-- «1 A» y «1A», son dos camas y el espacio cuenta.
+create function app.clave_de_cama(p_servicio uuid, p_cama text) returns text
+language sql stable set search_path = pg_catalog, public, pg_temp as $$
+  select case when x.junta = x.suelta then x.junta
+              when (select count(distinct upper(btrim(regexp_replace(c.identificador, '[\s\u0085\u00a0\u1680\u2000-\u200f\u2028-\u202f\u205f\u2060\u3000\ufeff]+', ' ', 'g'))))
+                      from public.camas c
+                     where c.servicio_id = p_servicio and c.activa
+                       and upper(regexp_replace(c.identificador, '[\s\u0085\u00a0\u1680\u2000-\u200f\u2028-\u202f\u205f\u2060\u3000\ufeff]+', '', 'g')) = x.junta) > 1
+                then x.suelta
+              else x.junta end
+    from (select upper(regexp_replace(p_cama, '[\s\u0085\u00a0\u1680\u2000-\u200f\u2028-\u202f\u205f\u2060\u3000\ufeff]+', '', 'g')) as junta,
+                 upper(btrim(regexp_replace(p_cama, '[\s\u0085\u00a0\u1680\u2000-\u200f\u2028-\u202f\u205f\u2060\u3000\ufeff]+', ' ', 'g'))) as suelta) x
+$$;
+comment on function app.clave_de_cama(uuid, text) is 'Con esto se comparan dos camas de un servicio; nunca se guarda ni se enseña';
+
 -- ¿Esa cama es de este servicio? La del catálogo; sin catálogo, la que ha usado un paciente propio en 120 días (como
 -- app.camas_libres). En los dos casos, también la que ahora ocupa un paciente propio.
 create function app.cama_del_servicio(p_servicio uuid, p_cama text) returns boolean
 language sql stable set search_path = pg_catalog, public, pg_temp as $$
   select exists (select from public.camas c where c.servicio_id = p_servicio and c.activa
-                    and upper(c.identificador) = upper(trim(p_cama)))
+                    and app.clave_de_cama(p_servicio, c.identificador) = app.clave_de_cama(p_servicio, p_cama))
       or exists (select from public.estancias e
-                  where e.servicio_id = p_servicio and not e.cama_ajena and upper(trim(e.cama)) = upper(trim(p_cama))
+                  where e.servicio_id = p_servicio and not e.cama_ajena
+                    and app.clave_de_cama(p_servicio, e.cama) = app.clave_de_cama(p_servicio, p_cama)
                     and (e.egreso_en is null
                          or (e.invalidada_en is null and e.ingreso_en > now() - interval '120 days'
                              and not exists (select from public.camas c where c.servicio_id = p_servicio and c.activa))))
@@ -51,11 +78,27 @@ $$;
 create function app.cama_por_aclarar(p_estancia uuid, p_servicio uuid, p_cama text) returns boolean
 language sql stable set search_path = pg_catalog, public, pg_temp as $$
   select exists (select from public.camas_por_aclarar c
-                  where c.estancia_id = p_estancia and c.servicio_id = p_servicio
-                    and upper(trim(c.cama)) = upper(trim(p_cama)))
+                  where c.estancia_id = p_estancia and c.servicio_id = p_servicio and c.aclarada_en is null
+                    and app.clave_de_cama(p_servicio, c.cama) = app.clave_de_cama(p_servicio, p_cama))
 $$;
 
--- La apuntó «Cambio de cama» cuando ya estaba en otro servicio: su último cambio movió la cama y no el servicio.
+-- En cuanto el paciente cambia de cama o vuelve a este servicio, deja de contar. Mientras está egresado tampoco cuenta (solo se
+-- miran los que están en el censo); si se deshace el egreso, sigue por aclarar.
+create function app.cama_por_aclarar_al_cambiar() returns trigger
+language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
+begin
+  update public.camas_por_aclarar c set aclarada_en = now()
+   where c.estancia_id = new.id and c.servicio_id = new.servicio_id and c.aclarada_en is null
+     and (not new.cama_ajena
+          or app.clave_de_cama(new.servicio_id, new.cama) is distinct from app.clave_de_cama(new.servicio_id, c.cama));
+  return null;
+end $$;
+create trigger cama_por_aclarar after update on public.estancias for each row
+  when (new.cama is distinct from old.cama or new.cama_ajena is distinct from old.cama_ajena)
+  execute function app.cama_por_aclarar_al_cambiar();
+
+-- La apuntó «Cambio de cama» cuando ya estaba en otro servicio: su último cambio movió la cama y no el servicio. O pasó a otro
+-- servicio escribiendo su misma cama de aquí, y aquí ya entró otro.
 create function app.apuntar_camas_por_aclarar() returns integer
 language plpgsql set search_path = pg_catalog, public, pg_temp as $$
 declare
@@ -70,12 +113,19 @@ begin
      where e.servicio_id = s.id and e.unidad_id = s.unidad_id and e.cama_ajena and e.cama is not null and e.invalidada_en is null
        and (e.egreso_en is null or e.egreso_capturado_en > now() - interval '2 days')
        and app.cama_del_servicio(s.id, e.cama)
-       and (select b.operacion = 'U' and not b.campos @> '{cama_ajena}'
+       and (select b.operacion = 'U'
+                   and (not b.campos @> '{cama_ajena}'
+                        or (not b.campos @> '{cama}'
+                            or app.clave_de_cama(s.id, b.antes ->> 'cama') = app.clave_de_cama(s.id, e.cama))
+                           and exists (select from public.estancias o
+                                        where o.servicio_id = s.id and o.egreso_en is null and not o.cama_ajena and o.id <> e.id
+                                          and app.clave_de_cama(s.id, o.cama) = app.clave_de_cama(s.id, e.cama)))
               from auditoria.cambios b
              where b.tabla = 'public.estancias' and b.registro_id = e.id and b.servicio_id = e.servicio_id
                and b.campos && '{cama,cama_ajena}'
              order by b.ocurrido_en desc, b.id desc limit 1)
-    on conflict do nothing;
+    on conflict (estancia_id) do update set cama = excluded.cama, anotada_en = now(), aclarada_en = null
+     where camas_por_aclarar.aclarada_en is not null;
     get diagnostics v_n = row_count;
     n := n + v_n;
   end loop;
@@ -144,10 +194,11 @@ begin
 end $$;
 
 revoke all on function app.cama_del_servicio(uuid, text), app.cama_por_aclarar(uuid, uuid, text), app.apuntar_camas_por_aclarar(),
+  app.clave_de_cama(uuid, text), app.cama_por_aclarar_al_cambiar(),
   app.texto_quien_y_cuando(jsonb, text, text), app.texto_del_egreso(uuid), app.avisar_ya_egresado(uuid)
   from public, anon, authenticated, service_role;
 -- app.camas_libres corre con la sesión de quien lee.
-grant execute on function app.cama_por_aclarar(uuid, uuid, text) to authenticated, service_role;
+grant execute on function app.cama_por_aclarar(uuid, uuid, text), app.clave_de_cama(uuid, text) to authenticated, service_role;
 
 -- ── 1 · Una cama, un paciente ─────────────────────────────────────────────────────────────────
 -- Cambia: cuenta como ocupada la cama por aclarar (censo_cama, camas_libres) y censo_del_dia las nombra.
@@ -159,6 +210,8 @@ CREATE OR REPLACE FUNCTION app.censo_cama()
 AS $function$
 declare
   ocupante record;
+  v_regresa boolean := false;  -- se deshace un egreso (o el jefe devuelve un registro retirado)
+  v_apuntada boolean := false; -- está en otro servicio con una cama de aquí por aclarar: también la ocupa
 begin
   -- Vía "de otro servicio": nace en cama ajena. Corregir la vía corrige también la cama ajena.
   if tg_op = 'INSERT' then
@@ -169,27 +222,38 @@ begin
   elsif new.via_ingreso is distinct from old.via_ingreso then
     new.cama_ajena := new.via_ingreso = 'otro_servicio';
   end if;
-  if new.egreso_en is not null or new.cama is null or new.cama_ajena then
+  if tg_op = 'UPDATE' then
+    v_regresa := old.egreso_en is not null and new.egreso_en is null;
+    v_apuntada := new.cama_ajena and new.egreso_en is null and new.cama is not null
+                  and app.cama_por_aclarar(new.id, new.servicio_id, new.cama);
+  end if;
+  if new.egreso_en is not null or new.cama is null or (new.cama_ajena and not v_apuntada) then
     return new;
   end if;
-  if tg_op = 'UPDATE' and old.egreso_en is null and not old.cama_ajena
-     and upper(trim(new.cama)) = upper(trim(coalesce(old.cama, ''))) then
+  if tg_op = 'UPDATE' and not v_regresa and old.cama_ajena = new.cama_ajena
+     and app.clave_de_cama(new.servicio_id, new.cama) = app.clave_de_cama(new.servicio_id, old.cama) then
     return new;  -- sin cambio de cama
   end if;
   if not coalesce((app.config_censo(new.servicio_id) ->> 'cama_unica')::boolean, true) then
     return new;
   end if;
-  perform pg_advisory_xact_lock(
-    hashtextextended('censo_cama:' || new.servicio_id::text || ':' || upper(trim(new.cama)), 0));
+  -- El turno del rol va antes que la cama, como en el ingreso.
+  if tg_op = 'UPDATE' and new.tratante_temporal and (old.cama is null or old.cama_ajena) and not new.cama_ajena then
+    perform from public.rol_tratante x where x.servicio_id = new.servicio_id for update;
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended('censo_cama:' || new.servicio_id::text || ':' ||
+    regexp_replace(app.clave_de_cama(new.servicio_id, new.cama), ' ', '', 'g'), 0));
   select e.id, p.nombre_completo into ocupante
     from public.estancias e join public.pacientes p on p.id = e.paciente_id and p.unidad_id = new.unidad_id
    where e.servicio_id = new.servicio_id and e.egreso_en is null
      and (not e.cama_ajena or app.cama_por_aclarar(e.id, e.servicio_id, e.cama))
-     and upper(trim(e.cama)) = upper(trim(new.cama)) and e.id <> new.id
+     and app.clave_de_cama(new.servicio_id, e.cama) = app.clave_de_cama(new.servicio_id, new.cama) and e.id <> new.id
    limit 1;
   if ocupante.id is not null then
-    if tg_op = 'UPDATE' and old.egreso_en is not null then
-      new.cama := null;  -- deshacer egreso: la cama ya es de otro paciente; queda en espera
+    if v_regresa then
+      -- La cama ya es de otro paciente: a ese no se le mueve; el que regresa queda en espera de cama.
+      new.cama := null;
+      new.cama_ajena := false;
       return new;
     end if;
     raise exception 'La cama % ya está ocupada por %', trim(new.cama), ocupante.nombre_completo
@@ -204,30 +268,30 @@ CREATE OR REPLACE FUNCTION app.camas_libres(servicio uuid)
  STABLE
  SET search_path TO 'pg_catalog', 'public', 'pg_temp'
 AS $function$
+  with ocupadas as materialized (
+    select app.clave_de_cama(e.servicio_id, e.cama) as clave from public.estancias e
+     where e.servicio_id = camas_libres.servicio and e.egreso_en is null and e.cama is not null
+       and (not e.cama_ajena or app.cama_por_aclarar(e.id, e.servicio_id, e.cama)))
   select case
     when exists (select from public.camas c where c.servicio_id = camas_libres.servicio and c.activa) then
       coalesce((select jsonb_agg(c.identificador order by c.orden nulls last, length(c.identificador), c.identificador)
                   from public.camas c
                  where c.servicio_id = camas_libres.servicio and c.activa
-                   and not exists (select from public.estancias e
-                                    where e.servicio_id = camas_libres.servicio and e.egreso_en is null
-                                      and (not e.cama_ajena or app.cama_por_aclarar(e.id, e.servicio_id, e.cama))
-                                      and upper(trim(e.cama)) = upper(c.identificador))), '[]'::jsonb)
+                   and app.clave_de_cama(c.servicio_id, c.identificador) not in (select o.clave from ocupadas o)), '[]'::jsonb)
     else
-      coalesce((select jsonb_agg(c order by length(c), c)
-                  from (select distinct e.cama as c from public.estancias e
-                         where e.servicio_id = camas_libres.servicio and e.cama is not null
-                           and not e.cama_ajena and e.invalidada_en is null
-                           and e.ingreso_en > now() - interval '120 days'
-                        union
-                        -- Liberada por una salida de la unidad (0191): la estancia ya no la tiene.
-                        select s.cama_liberada from public.salidas_de_unidad s
-                         where s.servicio_id = camas_libres.servicio and s.cama_liberada is not null
-                           and s.cama_liberada_en > now() - interval '120 days'
-                        except
-                        select e.cama from public.estancias e
-                         where e.servicio_id = camas_libres.servicio and e.egreso_en is null and e.cama is not null
-                           and (not e.cama_ajena or app.cama_por_aclarar(e.id, e.servicio_id, e.cama))) x),
+      coalesce((select jsonb_agg(y.c order by length(y.c), y.c)
+                  from (select distinct on (app.clave_de_cama(camas_libres.servicio, x.c)) x.c
+                          from (select e.cama as c from public.estancias e
+                                 where e.servicio_id = camas_libres.servicio and e.cama is not null
+                                   and not e.cama_ajena and e.invalidada_en is null
+                                   and e.ingreso_en > now() - interval '120 days'
+                                union
+                                -- Liberada por una salida de la unidad (0191): la estancia ya no la tiene.
+                                select s.cama_liberada from public.salidas_de_unidad s
+                                 where s.servicio_id = camas_libres.servicio and s.cama_liberada is not null
+                                   and s.cama_liberada_en > now() - interval '120 days') x
+                         where app.clave_de_cama(camas_libres.servicio, x.c) not in (select o.clave from ocupadas o)
+                         order by app.clave_de_cama(camas_libres.servicio, x.c), length(x.c), x.c) y),
                '[]'::jsonb)
   end
 $function$;
@@ -256,9 +320,16 @@ select jsonb_build_object(
   'config', (select conf from cfg), 'config_labs', app.config_labs((select id from s)),
   'ocupacion', (select to_jsonb(o) from app.ocupacion_servicio((select id from s)) o),
   'camas_libres', app.camas_libres((select id from s)),
-  -- 1359 · Quien está en otro servicio con una cama de aquí anotada, para decir con quién la comparte.
-  'camas_por_aclarar', coalesce((select jsonb_agg(c.estancia_id) from public.camas_por_aclarar c
-                                  where c.servicio_id = (select id from s)), '[]'::jsonb),
+  -- 1359 · Quien está en otro servicio con una cama de aquí anotada y con quién la comparte: {estancia: [las otras]}.
+  'camas_por_aclarar', coalesce((
+    select jsonb_object_agg(e.id, coalesce((
+             select jsonb_agg(x.id order by x.id) from public.estancias x
+              where x.servicio_id = (select id from s) and x.egreso_en is null and x.id <> e.id
+                and app.clave_de_cama(x.servicio_id, x.cama) = app.clave_de_cama(e.servicio_id, e.cama)
+                and (not x.cama_ajena or app.cama_por_aclarar(x.id, x.servicio_id, x.cama))), '[]'::jsonb))
+      from public.camas_por_aclarar c
+      join public.estancias e on e.id = c.estancia_id and e.servicio_id = c.servicio_id and e.egreso_en is null
+     where c.servicio_id = (select id from s) and c.aclarada_en is null), '{}'::jsonb),
   'contadores_base', jsonb_build_object(
     'ingresos', (select count(*) from public.estancias e
                   where e.servicio_id = (select id from s) and e.invalidada_en is null
@@ -309,6 +380,415 @@ select jsonb_build_object(
        and coalesce(c.entrada_quirofano, c.salida_quirofano, c.cerrada_en) < (select desde from p)), '[]'::jsonb)
 )
 $function$;
+
+-- Comparan camas con app.clave_de_cama; lo demás, igual.
+CREATE OR REPLACE FUNCTION app.cama_censable(servicio uuid, cama text)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ STABLE
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+#variable_conflict use_column
+begin
+  return (
+  select case when not exists (select from public.camas c where c.servicio_id = cama_censable.servicio and c.activa)
+              then null
+              when cama_censable.cama is null then null
+              else exists (select from public.camas c where c.servicio_id = cama_censable.servicio and c.activa
+                              and app.clave_de_cama(cama_censable.servicio, c.identificador)
+                                  = app.clave_de_cama(cama_censable.servicio, cama_censable.cama)) end
+  );
+end $function$;
+
+CREATE OR REPLACE FUNCTION app.ocupacion_en(p_servicio uuid, p_instante timestamp with time zone)
+ RETURNS TABLE(instante timestamp with time zone, en_vivo boolean, camas_censables integer, camas_fuente text, pacientes integer, en_cama_propia integer, fuera_cama_guardada integer, fuera_de_catalogo integer, prestadas integer, a_cargo_de_otro integer, esperando_cama integer, fuera_cama_liberada integer, a_cargo_de_otro_conserva_cama integer, carga_real integer, camas_propias_ocupadas integer, carga_real_pct integer, camas_propias_pct integer, aproximado text[], esperando_recuperacion integer, esperando_otro_lugar integer)
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+  with p as (
+    select coalesce(p_instante, 'infinity'::timestamptz) as t,
+           coalesce(p_instante, 'infinity'::timestamptz) = 'infinity'::timestamptz as vivo
+  ), e as (
+    select x.id, x.servicio_id, x.cama, x.cama_ajena, p.t, p.vivo,
+           s.id is not null as fuera,
+           coalesce(s.cama_liberada_en < p.t, false) as liberada,
+           -- Lugar de la espera vigente en el instante (ahora: la abierta); null si no esperaba.
+           (select w.lugar from public.esperas_de_cama w
+             where w.estancia_id = x.id and w.servicio_id = x.servicio_id
+               and case when p.vivo then w.hasta is null
+                        else w.desde < p.t and (w.hasta is null or w.hasta >= p.t) end
+             order by w.secuencia desc limit 1) as espera_lugar,
+           exists (select from public.pendientes q
+                    where q.estancia_id = x.id and q.servicio_id = x.servicio_id
+                      and q.tipo = 'a_cargo_otro_servicio'
+                      and q.creado_en < p.t and (q.cerrado_en is null or q.cerrado_en >= p.t))
+           or exists (select from public.manejos_conjuntos mc
+                       where mc.estancia_id = x.id and mc.servicio_id = x.servicio_id
+                         and mc.iniciado_en < p.t and (mc.concluido_en is null or mc.concluido_en >= p.t)
+                         and mc.conclusion is distinct from 'deshecho') as de_otro
+      from public.estancias x
+      cross join p
+      left join lateral (select y.id, y.cama_liberada_en from public.salidas_de_unidad y
+                          where y.estancia_id = x.id and y.servicio_id = x.servicio_id
+                            and y.cierre is distinct from 'deshecho'
+                            and y.salio_en < p.t and (y.cerrada_en is null or y.cerrada_en >= p.t)
+                          order by y.salio_en desc limit 1) s on true
+     where x.servicio_id = p_servicio
+       and x.invalidada_en is null and x.egreso_tipo is distinct from 'registro_invalido'
+       and x.ingreso_en < p.t and (x.egreso_en is null or x.egreso_en >= p.t)
+  ), camas as materialized (
+    -- Lo mismo que app.cama_censable, leído una vez: sin camas activas no hay catálogo que comparar.
+    select coalesce(array_agg(app.clave_de_cama(k.servicio_id, k.identificador)), '{}') as ids
+      from public.camas k where k.servicio_id = p_servicio and k.activa
+  ), c as materialized (
+    select e.*,
+           case
+             when e.fuera and ((e.cama is null and not e.cama_ajena) or (not e.vivo and e.liberada))
+               then 'fuera_cama_liberada'
+             -- Esperando cama: ahora, sin cama y en la unidad; antes, con su espera abierta. Por lugar.
+             when (e.vivo and e.cama is null and not e.cama_ajena)
+                  or (not e.vivo and e.espera_lugar is not null) then
+               case coalesce(e.espera_lugar, 'urgencias')
+                 when 'recuperacion' then 'esperando_recuperacion'
+                 when 'otro' then 'esperando_otro_lugar'
+                 else 'esperando_cama' end
+             when e.cama_ajena then case when e.de_otro then 'a_cargo_de_otro' else 'prestadas' end
+             when e.cama is null then 'en_cama_propia'
+             when cardinality(camas.ids) > 0 and not (app.clave_de_cama(e.servicio_id, e.cama) = any (camas.ids)) then 'fuera_de_catalogo'
+             when e.fuera then 'fuera_cama_guardada'
+             else 'en_cama_propia' end as cat
+      from e cross join camas
+  ), n as (
+    select count(*)::integer as pacientes,
+           count(*) filter (where cat = 'en_cama_propia')::integer as propia,
+           count(*) filter (where cat = 'fuera_cama_guardada')::integer as guardada,
+           count(*) filter (where cat = 'fuera_de_catalogo')::integer as catalogo,
+           count(*) filter (where cat = 'prestadas')::integer as prestadas,
+           count(*) filter (where cat = 'a_cargo_de_otro')::integer as de_otro,
+           count(*) filter (where cat = 'esperando_cama')::integer as esperando,
+           count(*) filter (where cat = 'esperando_recuperacion')::integer as recuperacion,
+           count(*) filter (where cat = 'esperando_otro_lugar')::integer as otro_lugar,
+           count(*) filter (where cat = 'fuera_cama_liberada')::integer as liberada,
+           count(*) filter (where de_otro and cat in ('en_cama_propia', 'fuera_cama_guardada', 'fuera_de_catalogo'))::integer
+             as de_otro_propia
+      from c
+  ), k as (
+    select n.*,
+           n.pacientes - n.liberada
+             - case when app.ocupacion_cuenta_a_cargo_de_otro() then 0 else n.de_otro + n.de_otro_propia end as carga,
+           n.propia + n.guardada as propias
+      from n
+  )
+  select p.t, p.vivo, cc.camas, cc.fuente,
+         k.pacientes, k.propia, k.guardada, k.catalogo, k.prestadas, k.de_otro, k.esperando, k.liberada,
+         k.de_otro_propia, k.carga, k.propias,
+         case when cc.camas > 0 then round(100.0 * k.carga / cc.camas)::integer end,
+         case when cc.camas > 0 then round(100.0 * k.propias / cc.camas)::integer end,
+         case when p.vivo then '{}'::text[]
+              else array['camas_censables', 'en_cama_propia', 'fuera_cama_guardada', 'fuera_de_catalogo',
+                         'prestadas', 'a_cargo_de_otro', 'a_cargo_de_otro_conserva_cama',
+                         'camas_propias_ocupadas'] end,
+         k.recuperacion, k.otro_lugar
+    from k cross join p
+    left join lateral app.camas_censables_servicio(p_servicio) cc on true
+$function$;
+
+CREATE OR REPLACE FUNCTION app.censo_filas(p_estancias uuid[] DEFAULT NULL::uuid[])
+ RETURNS TABLE(estancia_id uuid, fila jsonb)
+ LANGUAGE plpgsql
+ STABLE
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+#variable_conflict use_column
+declare
+  v_servicio uuid := app.servicio_id();
+  v_ids uuid[] := p_estancias;
+  v_es_jefe boolean := app.es_jefe();
+  -- 1000: quien mira completa pendientes (jefe, médico de base o residente).
+  v_completa boolean := app.puedo_completar();
+  -- La persona de la sesión: lo mismo que «personal_actual» (que authenticated no ejecuta).
+  v_personal uuid := coalesce(app.personal_declarado(), (app.jefe()).id);
+  v_uid uuid := auth.uid();
+  v_desde timestamptz := app.guardia_desde();
+  v_zona text := app.zona_horaria_sesion();
+  v_hoy_guardia date := app.fecha_local(app.guardia_desde(), v_zona);
+begin
+  if v_ids is null then
+    select coalesce(array_agg(x.id), '{}') into v_ids
+      from public.estancias x where x.servicio_id = v_servicio and x.egreso_en is null;
+  end if;
+  return query
+  with
+  -- Lo del servicio, una vez por lectura (por servicio de las estancias leídas).
+  sv as materialized (
+    select s.servicio_id, app.config_censo(s.servicio_id) as cfg, app.umbral_espera_cama(s.servicio_id) as umbral,
+           array(select app.clave_de_cama(k.servicio_id, k.identificador) from public.camas k
+                  where k.servicio_id = s.servicio_id and k.activa) as camas
+      from (select distinct x.servicio_id from public.estancias x where x.id = any (v_ids)) s
+  ),
+  -- Las reglas de cada renglón (laboratorios, valoraciones, vigencia, semáforo, protocolo).
+  k as materialized (
+    select r.estancia_id as id, r.labs, r.vpo, r.vpa, r.vig, r.sem, r.prot, r.hay_programar
+      from app.censo_reglas(v_ids) r
+  )
+  -- El renglón: el cuerpo de app.censo_fila (0142 y siguientes) con lo ya calculado.
+  select e.id, (
+  select jsonb_build_object(
+           -- copia de app.espera_cama_abierta_json(e)
+           'espera_cama', (select app.espera_cama_json(a) || jsonb_build_object('umbral_horas', sv.umbral)
+                             from public.esperas_de_cama a
+                            where a.estancia_id = e.id and a.servicio_id = e.servicio_id and a.hasta is null),
+           -- La llegada a Urgencias se lee con sus funciones (no se copia aquí): f1-cimientos-indicadores
+           -- (0242) cambia su regla (la espera de origen «ingreso»), y así esta lectura la sigue
+           -- en cualquier orden de integración.
+           'llegada_urgencias', app.llegada_urgencias(e),
+           'llegada_aproximada', coalesce(app.llegada_urgencias_aproximada(e), false),
+           -- copia de app.fuera_de_unidad_json(e)
+           'fuera', (select app.salida_unidad_json(s) from public.salidas_de_unidad s
+                      where s.estancia_id = e.id and s.cierre is null),
+           -- copia de app.salidas_de_unidad_json(e)
+           'salidas_unidad', (select coalesce(jsonb_agg(app.salida_unidad_json(s) order by s.salio_en desc, s.secuencia desc), '[]'::jsonb)
+                                from (select * from public.salidas_de_unidad x
+                                       where x.estancia_id = e.id and x.servicio_id = e.servicio_id
+                                         and x.cierre in ('regreso', 'egreso', 'otro_servicio')
+                                       order by x.salio_en desc, x.secuencia desc limit 20) s)) || jsonb_build_object(
+           'protocolo', app.protocolo_juicio(e, k.sem), 'operado', app.estancia_operada(e)) || jsonb_build_object(
+    'estancia_id', e.id,
+    'version', e.version,
+    'paciente', (
+      select jsonb_build_object(
+        'id', pa.id, 'nombre', pa.nombre_completo, 'nss', pa.nss, 'nss_completo', app.nss_completo(pa.nss),
+        'agregado', pa.agregado, 'sexo', pa.sexo, 'fecha_nacimiento', pa.fecha_nacimiento,
+        'edad', case when pa.fecha_nacimiento is not null
+                     then extract(year from age(app.fecha_local(now(), v_zona), pa.fecha_nacimiento))::integer
+                     else e.edad_al_ingreso + (extract(year from app.fecha_local(now(), v_zona))
+                                               - extract(year from app.fecha_local(e.ingreso_en, v_zona)))::integer end,
+        'tipo_sangre', pa.tipo_sangre, 'alergias', to_jsonb(pa.alergias),
+        'sin_alergias_conocidas', pa.sin_alergias_conocidas, 'provisional', pa.provisional)
+        from public.pacientes pa where pa.id = e.paciente_id),
+    'cama', e.cama,
+    'cama_ajena', e.cama_ajena,
+    'via_ingreso', e.via_ingreso,
+    'via_ingreso_detalle', e.via_ingreso_detalle,
+    'ingreso_en', e.ingreso_en,
+    'dias_estancia', app.dias_estancia(e),
+    -- copia de app.dias_estancia_esperados(e.servicio_id, e.diagnostico_cie10)
+    'dias_esperados', coalesce(
+      (select ee.dias from public.estancia_esperada ee
+        where ee.servicio_id = e.servicio_id and app.cie10_empieza_con(e.diagnostico_cie10, ee.cie10_prefijo)
+        order by length(replace(ee.cie10_prefijo, '.', '')) desc limit 1),
+      (select (c.umbrales ->> 'estancia_esperada_default_dias')::integer
+         from public.configuracion_servicio c where c.servicio_id = e.servicio_id),
+      (app.umbrales_de_fabrica() ->> 'estancia_esperada_default_dias')::integer),
+    'diagnostico', jsonb_build_object(
+      'cie10', e.diagnostico_cie10,
+      'descripcion', (select d.descripcion from public.cat_diagnosticos d where d.cie10 = e.diagnostico_cie10),
+      'texto', e.diagnostico_texto, 'lado', e.lado),
+    'comorbilidades', to_jsonb(e.comorbilidades),
+    'comorbilidad_otra', e.comorbilidad_otra,
+    'estudios_imagen', to_jsonb(e.estudios_imagen),
+    'anticoagulante', e.anticoagulante,
+    'anticoagulante_detalle', e.anticoagulante_detalle,
+    'grave', e.grave, 'grave_motivo', e.grave_motivo, 'grave_desde', e.grave_desde,
+    -- Obsoleto (ronda 2): siempre vacío; se conserva la llave para no romper a quien la lea.
+    'impedimentos', '[]'::jsonb,
+    'requiere_protocolo', e.requiere_protocolo,
+    'manejo_inicial', e.manejo_inicial,
+    'tratamiento_requerido', e.tratamiento_requerido,
+    'estado', e.estado, 'estado_desde', e.estado_desde, 'estado_motivo', e.estado_motivo,
+    'estado_manual', e.estado_manual, 'prealta_hasta', e.prealta_hasta,
+    'medico_tratante', case when e.medico_tratante_id is not null then
+      jsonb_build_object('id', e.medico_tratante_id,
+                         'nombre', (select m.nombre_completo from public.personal m where m.id = e.medico_tratante_id),
+                         'temporal', e.tratante_temporal) end,
+    'ingreso', jsonb_build_object(
+      'por', case when e.ingresado_por is not null then
+        jsonb_build_object('id', e.ingresado_por,
+                           'nombre', (select m.nombre_completo from public.personal m where m.id = e.ingresado_por)) end,
+      'anulable_hasta', e.creado_en
+                        + make_interval(mins => coalesce((sv.cfg ->> 'anular_ingreso_min')::integer, 15)),
+      'puede_anular', app.puede_anular_ingreso_de(e, v_es_jefe, v_personal, v_uid)),
+    -- copia de app.cama_censable(e.servicio_id, e.cama)
+    'cama_censable', case when cardinality(sv.camas) = 0 then null
+                          when e.cama is null then null
+                          else app.clave_de_cama(e.servicio_id, e.cama) = any (sv.camas) end,
+    'avisos_programacion', app.avisos_de(sv.cfg, k.labs, k.vpo, k.vpa),
+    'suplencia', case when e.suplente_cirujano_id is not null then
+      jsonb_build_object(
+        'cirujano_id', e.suplente_cirujano_id,
+        'cirujano', (select m.nombre_completo from public.personal m where m.id = e.suplente_cirujano_id),
+        'titular_id', e.suplente_de_id,
+        'titular', (select m.nombre_completo from public.personal m where m.id = e.suplente_de_id)) end,
+    'reingreso', case when e.reingreso_de_id is not null then
+      jsonb_build_object('de_id', e.reingreso_de_id, 'dias', e.reingreso_dias) end,
+    'envio_tercer_nivel', case when e.envio_tercer_nivel then
+      jsonb_build_object('fecha', e.envio_tercer_nivel_en, 'folio', e.envio_tercer_nivel_folio,
+                         'destino', e.envio_tercer_nivel_destino) end,
+    'ambulancia_sugerida', app.cie10_en_lista(e.diagnostico_cie10, sv.cfg -> 'ambulancia_cie10'),
+    'horas_alta_demorada', (
+      select case when x.s is not null or x.d is not null
+                  then round(((coalesce(x.s, 0) + coalesce(x.d, 0)) / 3600)::numeric, 1) end
+        from (select (select extract(epoch from sum(coalesce(h.hasta, now()) - h.desde))
+                        from public.estancia_estados h
+                       where h.estancia_id = e.id and h.estado = 'alta_demorada') as s,
+                     extract(epoch from now() - app.alta_demorada_desde(
+                       e.estado, e.estado_desde, e.prealta_hasta, app.horas_demora_alta(sv.cfg), now())) as d) x),
+    'labs', k.labs) || jsonb_build_object('labs_ultimos', app.labs_ultimos(e.id),
+    'labs_alterados', case when e.estado = 'programado' then app.labs_alterados_con(e) end,
+    'vigencia_labs', k.vig,
+    'hb_posquirurgica', (
+      select jsonb_build_object('valor', l.hb, 'tomado_en', l.tomado_en, 'cirugia_id', l.cirugia_id)
+        from public.laboratorios l
+       where l.estancia_id = e.id and l.anulado_en is null and l.hb is not null and l.contexto = 'posquirurgico'
+       order by l.tomado_en desc, l.secuencia desc limit 1),
+    'valoraciones', jsonb_build_object('vpo', k.vpo, 'vpa', k.vpa),
+    'pendientes', coalesce((
+      select jsonb_agg(jsonb_build_object('id', x.id, 'tipo', x.tipo, 'grupo', app.grupo_pendiente(x.tipo),
+                                          'descripcion', x.descripcion, 'origen', x.origen, 'datos', x.datos,
+                                          'creado_en', x.creado_en, 'anterior_id', x.anterior_id,
+                                          'nacio_en', x.nacio_en, 'nacio_de', x.nacio_de,
+                                          'proceso_desde', x.proceso_desde,
+                                          'puede_anular', app.puede_anular_pendiente_de(x, v_es_jefe, v_personal),
+                                          'nace_solo', app.pendiente_nace_solo(x),
+                                          'puede_no_aplica', app.puede_no_aplica_de(x, e, v_es_jefe, v_personal, v_completa),
+                                          'anulable_hasta', app.pendiente_anulable_hasta_de(x, v_es_jefe, v_personal),
+                                          'creado_por', case when x.creado_por is not null then jsonb_build_object(
+                                            'id', x.creado_por,
+                                            'nombre', (select m.nombre_completo from public.personal m
+                                                        where m.id = x.creado_por)) end,
+                                          'del_jefe', x.del_jefe,
+                                          'nuevo', (select n from app.pendiente_nuevo_de(x, v_personal) n))
+                       order by x.creado_en, x.id)
+        from public.pendientes x
+       where x.estancia_id = e.id and x.servicio_id = e.servicio_id and x.estado = 'abierto'), '[]'::jsonb),
+    'manejo_conjunto', (
+      select jsonb_build_object('id', m.id, 'servicio', m.servicio_conjunto, 'motivo', m.motivo,
+                                'origen', m.origen, 'desde', m.iniciado_en,
+                                'por', (select q.nombre_completo from public.personal q
+                                         where q.id = m.iniciado_por and q.servicio_id = m.servicio_id))
+        from public.manejos_conjuntos m
+       where m.estancia_id = e.id and m.servicio_id = e.servicio_id and m.concluido_en is null),
+    'actualizacion', (
+      select jsonb_build_object('valor', a.valor, 'texto', a.texto, 'creado_en', a.creado_en,
+                                'fecha_bitacora', a.fecha_bitacora,
+                                'hoy', a.fecha_bitacora = v_hoy_guardia)
+        from public.pendiente_actualizaciones a where a.anulada_en is null and a.estancia_id = e.id
+       order by a.secuencia desc limit 1),
+    'semaforo', k.sem,
+    'programar', case when k.hay_programar then (select pj from app.programar_json_de(e, k.prot) pj) end,
+    'cirugia', (
+      select jsonb_build_object(
+               'id', c.id, 'estado', c.estado, 'entrada_quirofano', c.entrada_quirofano,
+               'salida_quirofano', c.salida_quirofano, 'sangrado_ml', c.sangrado_ml,
+               'mayor', (select h from app.cirugia_hb_control_de(c, sv.cfg -> 'hb_control_cie10') h),
+               'procedimiento', coalesce(app.procedimiento_de_cirugia(c.procedimiento_realizado_texto, c.procedimiento_realizado_id, c.procedimiento_realizado_cie9),
+                                         app.procedimiento_de_cirugia(c.procedimiento_planeado_texto, c.procedimiento_planeado_id, c.procedimiento_planeado_cie9)),
+                                         'procedimiento_cie9', app.cie9_de_cirugia_mostrada(c.procedimiento_realizado_texto, c.procedimiento_realizado_id, c.procedimiento_realizado_cie9,
+                                           c.procedimiento_planeado_cie9, c.procedimiento_planeado_id),
+               'fecha_programada', (select cp.fecha_cirugia from public.cirugia_preparacion cp where cp.cirugia_id = c.id),
+               'salida', (select jsonb_build_object('salida', so.salida, 'motivo', so.motivo, 'creado_en', so.creado_en)
+                            from public.salidas_operado so where so.cirugia_id = c.id
+                           order by so.secuencia desc limit 1))
+        from public.cirugias c
+       where c.estancia_id = e.id and c.estado <> 'cancelada'
+       order by (c.estado = 'realizada') desc,
+                coalesce(c.salida_quirofano, c.entrada_quirofano, c.cerrada_en, c.solicitada_en) desc
+       limit 1),
+    -- copia de app.meta_tiempo_para(e.servicio_id, e.diagnostico_cie10)
+    'meta_tiempo', (
+      select jsonb_build_object('nombre', mt.nombre, 'horas_amarillo', mt.horas_amarillo, 'horas_rojo', mt.horas_rojo)
+        from public.metas_tiempo mt
+        cross join lateral unnest(mt.cie10_prefijos) as p (prefijo)
+       where mt.servicio_id = e.servicio_id and mt.activo and app.cie10_empieza_con(e.diagnostico_cie10, p.prefijo)
+       order by length(replace(p.prefijo, '.', '')) desc, mt.nombre
+       limit 1),
+    -- Ronda 3: laboratorios personalizados (resumen; copia de app.censo_labs_personalizados) y
+    -- adjuntos (conteo; copia de app.censo_adjuntos_conteo)
+    'labs_personalizados', (
+      with v as (
+        select l.* from public.laboratorios_personalizados l
+         where l.estancia_id = e.id and l.anulado_en is null
+      ), ult as (
+        select distinct on (lower(v.nombre)) v.* from v order by lower(v.nombre), v.tomado_en desc, v.secuencia desc
+      )
+      select jsonb_build_object(
+        'total', (select count(*) from v),
+        'de_la_guardia', (select count(*) from v where greatest(v.tomado_en, v.creado_en) >= v_desde),
+        'ultimos', coalesce((select jsonb_agg(x.j order by x.tomado_en desc)
+                               from (select jsonb_build_object('id', u.id, 'nombre', u.nombre, 'valor', u.valor,
+                                                               'unidad', u.unidad, 'tomado_en', u.tomado_en) as j,
+                                            u.tomado_en
+                                       from ult u order by u.tomado_en desc, u.secuencia desc limit 3) x), '[]'::jsonb))),
+    'adjuntos', (
+      select jsonb_build_object('estudios', count(*) filter (where j.tipo = 'estudio'),
+                                'documentos', count(*) filter (where j.tipo = 'documento'))
+        from public.adjuntos j join public.archivos a on a.id = j.archivo_id
+       where j.estancia_id = e.id and a.subido_en is not null and a.anulado_en is null)
+  ))
+    from public.estancias e
+    join k on k.id = e.id
+    join sv on sv.servicio_id = e.servicio_id
+   where e.id = any (v_ids);
+end $function$;
+
+CREATE OR REPLACE FUNCTION app.salida_tomar_cama(e estancias, p_cama text, p_que text)
+ RETURNS estancias
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+declare
+  r public.estancias;
+  ocupante text;
+begin
+  begin
+    update public.estancias set cama = p_cama where id = e.id and servicio_id = e.servicio_id returning * into r;
+  exception when unique_violation then
+    select p.nombre_completo into ocupante
+      from public.estancias x join public.pacientes p on p.id = x.paciente_id and p.unidad_id = x.unidad_id
+     where x.servicio_id = e.servicio_id and x.egreso_en is null
+       and (not x.cama_ajena or app.cama_por_aclarar(x.id, x.servicio_id, x.cama))
+       and app.clave_de_cama(x.servicio_id, x.cama) = app.clave_de_cama(x.servicio_id, p_cama) and x.id <> e.id
+     limit 1;
+    raise exception '% La cama % ya la ocupa %.', p_que, trim(p_cama), coalesce(ocupante, 'otro paciente')
+      using errcode = '23505', hint = 'cama_ocupada';
+  end;
+  return r;
+end $function$;
+
+CREATE OR REPLACE FUNCTION app.fn_editar_cama(p_cama uuid, p_identificador text, p_orden integer DEFAULT NULL::integer)
+ RETURNS camas
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+declare
+  v_servicio uuid := app.exigir_captura();
+  v_id text := nullif(trim(p_identificador), '');
+  c public.camas;
+begin
+  if not app.es_jefe() then
+    raise exception 'Solo el jefe administra las camas' using errcode = '42501';
+  end if;
+  select * into c from public.camas where id = p_cama and servicio_id = v_servicio for update;
+  if c.id is null then
+    raise exception 'Cama no encontrada' using errcode = 'P0002';
+  end if;
+  if v_id is null or length(v_id) > 20 then
+    raise exception 'Escribe el número de la cama (hasta 20 caracteres)' using errcode = '22023';
+  end if;
+  if upper(v_id) <> upper(c.identificador) and exists (
+       select from public.estancias e where e.servicio_id = v_servicio and e.egreso_en is null
+          and (not e.cama_ajena or app.cama_por_aclarar(e.id, e.servicio_id, e.cama))
+          and app.clave_de_cama(v_servicio, e.cama) = app.clave_de_cama(v_servicio, c.identificador)) then
+    raise exception 'La cama está ocupada; cambia primero de cama al paciente' using errcode = 'P0001';
+  end if;
+  if (v_id, p_orden) is distinct from (c.identificador, c.orden) then
+    update public.camas set identificador = v_id, orden = p_orden where id = c.id returning * into c;
+  end if;
+  return c;
+end $function$;
 
 -- En vivo: la tabla nueva entra a la huella.
 CREATE OR REPLACE FUNCTION app.en_vivo_version()
@@ -467,7 +947,7 @@ begin
   if coalesce(p_intercambiar, false) and v_cama is not null then
     select x.id into v_otra from public.estancias x
      where x.servicio_id = v_servicio and x.egreso_en is null and not x.cama_ajena
-       and upper(trim(x.cama)) = upper(v_cama) and x.id <> p_estancia
+       and app.clave_de_cama(v_servicio, x.cama) = app.clave_de_cama(v_servicio, v_cama) and x.id <> p_estancia
      limit 1;
   end if;
   if v_otra is not null then
@@ -478,7 +958,8 @@ begin
   -- 1359 · A quien está en otro servicio no se le pone cama de aquí, y al que ya regresó no se le anota una de allá.
   -- Sin saber qué veía la pantalla (versión anterior), basta que la cama sea de este servicio.
   if coalesce(p_de_otro_servicio <> e.cama_ajena,
-              e.cama_ajena and v_cama is not null and upper(v_cama) is distinct from upper(trim(e.cama))
+              e.cama_ajena and v_cama is not null
+                and app.clave_de_cama(v_servicio, v_cama) is distinct from app.clave_de_cama(v_servicio, e.cama)
                 and app.cama_del_servicio(v_servicio, v_cama)) then
     raise exception 'No se cambió la cama: %.% %',
       case when e.cama_ajena then 'el paciente está ' || coalesce('con ' || (
@@ -495,7 +976,7 @@ begin
   v_anterior := e.cama;
   if v_otra is not null and not e.cama_ajena then
     select * into o from public.estancias where id = v_otra and servicio_id = v_servicio;
-    if o.egreso_en is null and upper(trim(o.cama)) = upper(v_cama) then
+    if o.egreso_en is null and app.clave_de_cama(v_servicio, o.cama) = app.clave_de_cama(v_servicio, v_cama) then
       update public.estancias set cama = null where id = e.id and servicio_id = v_servicio;
       update public.estancias set cama = v_anterior where id = o.id and servicio_id = v_servicio;
     else
@@ -537,7 +1018,8 @@ begin
     raise exception 'Indica si conserva su cama o pasa a una cama del otro servicio' using errcode = '22023';
   end if;
   -- 1359 · Su cama de aquí no pasa a contarse como del otro servicio: si se queda en ella, la conserva.
-  if not p_conserva and not e.cama_ajena and v_cama = upper(trim(e.cama)) then
+  if not p_conserva and not e.cama_ajena
+     and app.clave_de_cama(e.servicio_id, v_cama) = app.clave_de_cama(e.servicio_id, e.cama) then
     raise exception 'La % es su cama de este servicio: elige que se queda en ella, o escribe la del otro servicio.', e.cama
       using errcode = '22023', hint = 'cama_de_aqui';
   end if;
@@ -563,8 +1045,155 @@ begin
                             'version', e.version);
 end $function$;
 
+-- «Deshacer» «Pasa a otro servicio» o «Regresa a Ortopedia».
+CREATE OR REPLACE FUNCTION app.fn_deshacer_cambio_servicio(p_cambio uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+declare
+  v_servicio uuid := app.exigir_captura();
+  v_estancia uuid;
+  c public.cambios_de_servicio;
+  e public.estancias;
+  p public.pendientes;
+  v_queda boolean;
+  v_pista text;
+begin
+  select x.estancia_id into v_estancia from public.cambios_de_servicio x
+   where x.id = p_cambio and x.servicio_id = v_servicio;
+  if v_estancia is null then
+    raise exception 'Cambio de servicio no encontrado' using errcode = 'P0002';
+  end if;
+  e := app.censo_tomar_estancia(v_estancia);
+  select * into c from public.cambios_de_servicio where id = p_cambio and servicio_id = v_servicio for update;
+  if c.deshecho_en is not null then
+    return jsonb_build_object('cambio_id', c.id, 'estancia_id', e.id, 'estado', e.estado, 'cama', e.cama,
+                              'cama_ajena', e.cama_ajena, 'repetido', true);
+  end if;
+  if c.creado_por is distinct from app.personal_actual() and not app.es_jefe() then
+    raise exception 'Solo quien lo hizo (o el jefe) puede deshacerlo' using errcode = '42501';
+  end if;
+  if c.creado_en < now() - interval '10 minutes' then
+    raise exception 'Ya pasó el tiempo para deshacer; registra el cambio contrario' using errcode = 'P0001';
+  end if;
+  if exists (select from public.cambios_de_servicio x
+              where x.estancia_id = c.estancia_id and x.servicio_id = v_servicio and x.secuencia > c.secuencia and x.deshecho_en is null) then
+    raise exception 'Hubo otro cambio de servicio después; deshaz primero el más reciente' using errcode = 'P0001';
+  end if;
+
+  if c.sentido = 'pasa' then
+    if c.manejo_creado and c.manejo_id is not null then
+      update public.manejos_conjuntos
+         set concluido_en = now(), concluido_por = app.personal_actual(), conclusion = 'deshecho'
+       where id = c.manejo_id and servicio_id = v_servicio and concluido_en is null;
+      -- Si al crearla terminó otra (cambio de servicio del manejo conjunto), esa vuelve.
+      update public.manejos_conjuntos m
+         set concluido_en = null, concluido_por = null, conclusion = null
+       where m.servicio_id = v_servicio and m.id = (select x.id from public.manejos_conjuntos x
+                      where x.estancia_id = c.estancia_id and x.servicio_id = v_servicio and x.conclusion = 'cambio'
+                        and x.concluido_en >= c.creado_en - interval '1 minute'
+                      order by x.concluido_en desc limit 1);
+    elsif c.pendiente_creado and c.pendiente_id is not null then
+      -- Un cambio de antes de 0556 (pendiente «a cargo»).
+      update public.pendientes
+         set estado = 'cancelado', cerrado_en = now(), cerrado_por = app.personal_actual(),
+             cierre_decision = 'no_aplica', cierre_nota = 'Se deshizo el cambio de servicio'
+       where id = c.pendiente_id and servicio_id = v_servicio and estado = 'abierto';
+    end if;
+  else
+    if c.manejo_id is not null then
+      -- Regresa: vuelve el manejo conjunto que terminó.
+      update public.manejos_conjuntos
+         set concluido_en = null, concluido_por = null, conclusion = null
+       where id = c.manejo_id and servicio_id = v_servicio and conclusion = 'regresa'
+         and not exists (select from public.manejos_conjuntos v
+                          where v.estancia_id = c.estancia_id and v.servicio_id = v_servicio and v.concluido_en is null);
+    end if;
+    if c.pendiente_id is not null then
+      -- Un pendiente «a cargo» de antes de 0556 vuelve como manejo conjunto, no como pendiente.
+      select * into p from public.pendientes where id = c.pendiente_id and servicio_id = v_servicio;
+      if not exists (select from public.manejos_conjuntos v
+                      where v.estancia_id = c.estancia_id and v.servicio_id = v_servicio and v.concluido_en is null) then
+        perform app.manejo_conjunto_iniciar(e, coalesce(p.datos ->> 'servicio', 'Otro servicio'), p.descripcion, 'pasa');
+      end if;
+    end if;
+    if c.actualizacion_id is not null then
+      update public.pendiente_actualizaciones
+         set anulada_en = now(), anulada_por = app.personal_actual()
+       where id = c.actualizacion_id and servicio_id = v_servicio and anulada_en is null;
+    end if;
+  end if;
+  -- Cama: la de antes. Si después lo cambiaron a otra de aquí, esa se queda.
+  v_queda := e.cama_ajena = c.cama_ajena_anterior
+             and (e.cama_ajena, app.clave_de_cama(v_servicio, e.cama))
+                 is distinct from (c.cama_ajena_nueva, app.clave_de_cama(v_servicio, c.cama_nueva));
+  if not v_queda then
+    -- 1359 · La que tenía por aclarar vuelve a estarlo: también la ocupa.
+    update public.camas_por_aclarar q set aclarada_en = null
+     where q.estancia_id = e.id and q.servicio_id = v_servicio and q.aclarada_en = c.creado_en and c.cama_ajena_anterior
+       and app.clave_de_cama(v_servicio, q.cama) = app.clave_de_cama(v_servicio, c.cama_anterior);
+    begin
+      update public.estancias set cama_ajena = c.cama_ajena_anterior, cama = c.cama_anterior
+       where id = e.id and servicio_id = v_servicio;
+    exception when unique_violation then
+      get stacked diagnostics v_pista = pg_exception_hint;
+      if v_pista is distinct from 'cama_ocupada' then
+        raise;
+      end if;
+      -- 1359 · Ya es de otro paciente: a ese no se le mueve; el que regresa queda en espera de cama.
+      update public.estancias set cama_ajena = false, cama = null where id = e.id and servicio_id = v_servicio;
+      update public.camas_por_aclarar set aclarada_en = now()
+       where estancia_id = e.id and servicio_id = v_servicio and aclarada_en is null;
+    end;
+  end if;
+  update public.estancias
+     set estado = c.estado_anterior, estado_manual = c.estado_manual_anterior, estado_motivo = c.estado_motivo_anterior
+   where id = e.id and servicio_id = v_servicio;
+  perform app.recalcular_estado(e.id);
+  update public.cambios_de_servicio set deshecho_en = now(), deshecho_por = app.personal_actual()
+   where id = c.id and servicio_id = v_servicio;
+  select * into e from public.estancias where id = e.id and servicio_id = v_servicio;
+  return jsonb_build_object('cambio_id', c.id, 'estancia_id', e.id, 'estado', e.estado, 'cama', e.cama,
+                            'cama_ajena', e.cama_ajena, 'repetido', false, 'version', e.version,
+                            'cama_ocupada', case when not v_queda and e.cama is null then c.cama_anterior end);
+end $function$;
+
 -- ── 2 · El egreso dice lo que de verdad quedó ─────────────────────────────────────────────────
-CREATE OR REPLACE FUNCTION app.fn_egresar_censo(p_estancia uuid, p_tipo tipo_egreso, p_medio medio_egreso DEFAULT NULL::medio_egreso, p_ambulancia text DEFAULT NULL::text, p_pendientes text DEFAULT NULL::text, p_decisiones jsonb DEFAULT '[]'::jsonb, p_destino text DEFAULT NULL::text, p_egreso_en timestamp with time zone DEFAULT NULL::timestamp with time zone)
+-- La clave del egreso se queda aunque se deshaga: con ella se sabe que ese envío ya se guardó una vez.
+alter table public.estancias add column egreso_clave uuid;
+create unique index estancias_egreso_clave on public.estancias (servicio_id, egreso_clave) where egreso_clave is not null;
+comment on column public.estancias.egreso_clave is 'Clave contra repetidos del último egreso, también si ya se deshizo (1359).';
+alter table public.estancia_egresos_deshechos
+  add column egreso_clave uuid,
+  add column egreso_capturado_en timestamptz,
+  add column egreso_registrado_por uuid,
+  add column egreso_medio public.medio_egreso,
+  add column egreso_destino text,
+  add foreign key (egreso_registrado_por, servicio_id) references public.personal (id, servicio_id);
+create index estancia_egresos_deshechos_clave on public.estancia_egresos_deshechos (servicio_id, egreso_clave) where egreso_clave is not null;
+comment on table public.estancia_egresos_deshechos is
+  'Cada egreso que se deshizo: cuál era, quién lo registró, quién lo regresó y cuándo. No se edita.';
+
+-- El egreso que se repite ya se había guardado y el paciente volvió al censo: no se le vuelve a sacar.
+create function app.avisar_egreso_regresado(p_estancia uuid, p_por uuid, p_en timestamptz) returns void
+language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  a record := app.guardado_ambito();
+  e public.estancias;
+begin
+  select * into e from public.estancias x where x.id = p_estancia and x.servicio_id = a.servicio_id;
+  raise exception 'Ese egreso ya se había guardado y el paciente volvió al censo%.% No se egresó otra vez: si de verdad se va, ábrelo de nuevo desde su ficha.',
+      case when e.cama is null then ', en espera de cama' else ', en la ' || e.cama end,
+      coalesce(' ' || app.texto_quien_y_cuando(jsonb_build_object('por', app.guardado_quien(p_por), 'en', p_en), 'regresó', 'regresaste') || '.', '')
+    using errcode = 'P0001', hint = 'egreso_regresado',
+          detail = jsonb_build_object('regresado', jsonb_build_object('por', app.guardado_quien(p_por), 'en', p_en))::text;
+end $$;
+revoke all on function app.avisar_egreso_regresado(uuid, uuid, timestamptz) from public, anon, authenticated, service_role;
+
+drop function app.fn_egresar_censo(uuid, public.tipo_egreso, public.medio_egreso, text, text, jsonb, text, timestamptz);
+CREATE OR REPLACE FUNCTION app.fn_egresar_censo(p_estancia uuid, p_tipo tipo_egreso, p_medio medio_egreso DEFAULT NULL::medio_egreso, p_ambulancia text DEFAULT NULL::text, p_pendientes text DEFAULT NULL::text, p_decisiones jsonb DEFAULT '[]'::jsonb, p_destino text DEFAULT NULL::text, p_egreso_en timestamp with time zone DEFAULT NULL::timestamp with time zone, p_sin_cirugia text DEFAULT NULL::text, p_clave uuid DEFAULT NULL::uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -580,6 +1209,8 @@ declare
   v_prio jsonb;
   v_quedan jsonb;
   v_n integer;
+  v_sin_cirugia text := app.texto_sin_cirugia(p_sin_cirugia);
+  v_antes public.estancia_egresos_deshechos;
 begin
   if p_tipo is null then
     raise exception 'Falta el tipo de egreso' using errcode = '22023';
@@ -604,6 +1235,22 @@ begin
                               'pendientes_cerrados', 0, 'egreso_en', e.egreso_en,
                               'egreso_capturado_en', e.egreso_capturado_en,
                               'registrado_despues', e.egreso_registrado_despues, 'destino', e.egreso_destino);
+  end if;
+  -- 1359 · Lo mismo que ya se guardó y alguien deshizo. Con clave, la misma; sin clave (versión anterior), el último egreso
+  -- deshecho por otra persona, si era de quien lo repite, con los mismos datos y hace menos de 10 minutos.
+  if p_clave is not null and exists (select from public.estancias x
+                                      where x.servicio_id = v_servicio and x.egreso_clave = p_clave and x.id <> e.id) then
+    raise exception 'Clave de idempotencia ya usada' using errcode = '22023';
+  end if;
+  select * into v_antes from public.estancia_egresos_deshechos y
+   where y.servicio_id = v_servicio and y.estancia_id = e.id and (p_clave is null or y.egreso_clave = p_clave)
+   order by y.deshecho_en desc limit 1;
+  if (case when p_clave is not null then v_antes.id is not null or e.egreso_clave = p_clave
+          else v_antes.egreso_registrado_por = app.personal_actual() and v_antes.personal_declarado_id is distinct from app.personal_actual()
+               and v_antes.egreso_tipo = p_tipo and v_antes.egreso_medio is not distinct from p_medio
+               and v_antes.egreso_destino is not distinct from v_destino and v_ambulancia = 'disponible'
+               and v_antes.deshecho_en > now() - interval '10 minutes' end) then
+    perform app.avisar_egreso_regresado(e.id, v_antes.personal_declarado_id, v_antes.deshecho_en);
   end if;
   if p_egreso_en is not null and p_egreso_en > now() then
     raise exception 'La hora del egreso no puede ser futura' using errcode = '22023';
@@ -635,10 +1282,18 @@ begin
   if p_pendientes is not null and p_pendientes not in ('resueltos', 'no_aplican', 'uno_por_uno') then
     raise exception 'Pendientes: resueltos, no_aplican o uno_por_uno' using errcode = '22023';
   end if;
+  if p_sin_cirugia is not null and v_sin_cirugia is null then
+    raise exception 'Elige por qué se va sin operarse: manejo conservador, alta voluntaria o traslado' using errcode = '22023';
+  end if;
   e := app.censo_tomar_estancia(p_estancia);
 
   -- Necesita ambulancia y no está: alta demorada "Sin ambulancia", sin egresar.
   if p_medio = 'ambulancia' and v_ambulancia <> 'disponible' then
+    -- 1359 · Se queda en el censo: el protocolo se cierra como en «Alta demorada», en este mismo guardado.
+    if v_sin_cirugia is not null then
+      perform app.fn_se_va_sin_operarse(e.id, p_sin_cirugia);
+      select * into e from public.estancias x where x.id = e.id and x.servicio_id = v_servicio;
+    end if;
     -- 1126 · «No, hay que pedirla»: un solo «Solicitar ambulancia» abierto. «Ya se pidió»: lo cierra.
     if v_ambulancia = 'no_solicitada' then
       if not exists (select from public.pendientes x
@@ -674,6 +1329,18 @@ begin
                               'pendientes_cerrados', 0);
   end if;
 
+  -- 0670 · El egreso cierra todo, también la VPA sin resultado (app.vpa_pide_resultado).
+  perform set_config('argus.cierre_al_egreso', e.id::text || '@' || statement_timestamp()::text, true);
+  -- 1359 · Se va sin operarse: el protocolo se cierra aquí, con su motivo y con la marca del egreso, y vuelve con él al
+  -- deshacer. Su estado y «requiere protocolo» quedan como estaban al salir.
+  if v_sin_cirugia is not null and app.protocolo_pendiente(e) then
+    update public.pendientes
+       set estado = 'cancelado', cerrado_en = now(), cerrado_por = app.personal_actual(), cierre_decision = 'no_aplica',
+           cierre_nota = 'Se va sin operarse: ' || v_sin_cirugia, cerrado_al_egreso = true,
+           datos = coalesce(datos, '{}'::jsonb) || jsonb_build_object('sin_cirugia', p_sin_cirugia)
+     where estancia_id = e.id and servicio_id = v_servicio and estado = 'abierto' and tipo = any (app.tipos_protocolo());
+  end if;
+
   -- 0593 · Con un prioritario del jefe activo no sale del censo, salvo por defunción (Ángel, 5 dic).
   select jsonb_agg(jsonb_build_object('pendiente_id', x.id, 'tipo', x.tipo, 'texto', app.texto_breve_pendiente(x)))
     into v_prio from app.prioritarios_activos_de(e) x;
@@ -699,8 +1366,6 @@ begin
            cierre_nota = 'Ambulancia disponible al egreso', cerrado_al_egreso = true
      where estancia_id = e.id and servicio_id = v_servicio and tipo = 'solicitar_ambulancia' and estado = 'abierto';
   end if;
-  -- 0670 · El egreso cierra todo, también la VPA sin resultado (app.vpa_pide_resultado).
-  perform set_config('argus.cierre_al_egreso', e.id::text || '@' || statement_timestamp()::text, true);
   if p_pendientes in ('resueltos', 'no_aplican') then
     update public.pendientes
        set estado = case p_pendientes when 'resueltos' then 'resuelto' else 'cancelado' end::public.estado_pendiente,
@@ -742,7 +1407,7 @@ begin
   -- Como app.fn_egresar, con la hora declarada si la hay (la captura la sella el disparador).
   update public.estancias
      set egreso_en = coalesce(p_egreso_en, greatest(now(), e.ingreso_en)), egreso_tipo = p_tipo,
-         egreso_medio = p_medio, egreso_destino = v_destino
+         egreso_medio = p_medio, egreso_destino = v_destino, egreso_clave = p_clave
    where id = e.id and servicio_id = v_servicio
   returning * into e;
   return jsonb_build_object('estancia_id', e.id, 'egresado', true, 'repetido', false, 'estado', e.estado,
@@ -751,7 +1416,13 @@ begin
                             'pendientes_cerrados', n, 'destino', e.egreso_destino);
 end $function$;
 
-CREATE OR REPLACE FUNCTION app.fn_egresar_cambio_servicio(p_estancia uuid, p_servicio text, p_cama text DEFAULT NULL::text, p_pendientes text DEFAULT NULL::text, p_decisiones jsonb DEFAULT '[]'::jsonb, p_egreso_en timestamp with time zone DEFAULT NULL::timestamp with time zone)
+revoke all on function app.fn_egresar_censo(uuid, public.tipo_egreso, public.medio_egreso, text, text, jsonb, text, timestamptz, text, uuid)
+  from public, anon, service_role;
+grant execute on function app.fn_egresar_censo(uuid, public.tipo_egreso, public.medio_egreso, text, text, jsonb, text, timestamptz, text, uuid)
+  to authenticated;
+
+drop function app.fn_egresar_cambio_servicio(uuid, text, text, text, jsonb, timestamptz);
+CREATE OR REPLACE FUNCTION app.fn_egresar_cambio_servicio(p_estancia uuid, p_servicio text, p_cama text DEFAULT NULL::text, p_pendientes text DEFAULT NULL::text, p_decisiones jsonb DEFAULT '[]'::jsonb, p_egreso_en timestamp with time zone DEFAULT NULL::timestamp with time zone, p_clave uuid DEFAULT NULL::uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -771,7 +1442,7 @@ begin
       using errcode = '22023', hint = 'cama_larga';
   end if;
   r := app.fn_egresar_censo(p_estancia, 'cambio_servicio', null, null, p_pendientes, p_decisiones, v_destino,
-                            p_egreso_en);
+                            p_egreso_en, p_clave => p_clave);
   if coalesce((r ->> 'repetido')::boolean, false) then
     -- 1359 · Con otra cama de destino no es el mismo egreso.
     if exists (select from public.estancias e where e.id = p_estancia and e.servicio_id = v_servicio
@@ -785,7 +1456,294 @@ begin
   return r || jsonb_build_object('cama_destino', v_cama);
 end $function$;
 
+revoke all on function app.fn_egresar_cambio_servicio(uuid, text, text, text, jsonb, timestamptz, uuid) from public, anon, service_role;
+grant execute on function app.fn_egresar_cambio_servicio(uuid, text, text, text, jsonb, timestamptz, uuid) to authenticated;
+
 -- ── 3 · «Deshacer» deshace ese egreso ─────────────────────────────────────────────────────────
+-- Lo que se reabre al deshacer es el mismo pendiente: sigue siendo de quien lo pidió.
+CREATE OR REPLACE FUNCTION app.pendiente_nacimiento()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+declare
+  a public.pendientes;
+  r public.pendientes;
+begin
+  -- Lo que llegue en estas columnas no cuenta.
+  new.nacio_de := null;
+  new.nacio_en := new.creado_en;
+  new.proceso_desde := new.creado_en;
+  if new.anterior_id is not null then
+    select * into a from public.pendientes x where x.id = new.anterior_id and x.servicio_id = new.servicio_id;
+    if a.tipo = new.tipo then
+      -- 1. Reapertura: el mismo pendiente sigue sin hacerse.
+      new.nacio_en := a.nacio_en;
+      new.nacio_de := coalesce(a.nacio_de, a.id);
+      new.proceso_desde := a.proceso_desde;
+      if new.datos ->> 'reabre' in ('egreso_deshecho', 'ingreso_restituido', 'sin_cirugia_deshecho') then
+        new.creado_por := a.creado_por;
+      end if;
+    elsif a.id is not null then
+      -- 2. Eslabón: nacimiento propio; el proceso viene de antes.
+      new.proceso_desde := least(a.proceso_desde, new.creado_en);
+    end if;
+  elsif new.origen = 'manual' and not (new.datos ? 'serie') then
+    -- 3. Se vuelve a pedir: manda el último cierre del mismo pendiente (sin reabrir).
+    select * into r from public.pendientes x
+     where x.estancia_id = new.estancia_id and x.servicio_id = new.servicio_id and x.tipo = new.tipo and x.estado <> 'abierto'
+       and (not (new.tipo = any (app.tipos_por_texto()) or new.datos ? 'escrito')
+            or app.texto_pendiente_normalizado(x.descripcion) = app.texto_pendiente_normalizado(new.descripcion))
+       and not exists (select from public.pendientes s where s.anterior_id = x.id and s.servicio_id = x.servicio_id and s.tipo = x.tipo)
+     order by x.cerrado_en desc, x.id
+     limit 1;
+    if r.id is not null
+       and ((r.estado = 'cancelado' and r.cierre_decision is distinct from 'anulado')
+            or r.cerrado_en >= new.creado_en - interval '10 minutes') then
+      new.nacio_en := r.nacio_en;
+      new.nacio_de := coalesce(r.nacio_de, r.id);
+      new.proceso_desde := r.proceso_desde;
+    end if;
+  end if;
+  return new;
+end $function$;
+
+-- Lo que cerró ese egreso vuelve abierto, con su nacimiento (reapertura, 0141): el mismo pendiente en un renglón nuevo, con
+-- quién lo pidió, a quién se asignó, quién lo tenía, qué detiene y qué se pidió en su hilo. Se cerró al capturar el egreso, no
+-- a la hora declarada. Los prioritarios y lo ya solicitado siguen al renglón nuevo solos (disparadores de pendientes).
+create function app.pendientes_vuelven_al_deshacer(e public.estancias, p_captura timestamptz) returns integer
+language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  x public.pendientes;
+  v_nuevo uuid;
+  v_detencion uuid;
+  v_ids jsonb := '{}';
+  n integer := 0;
+begin
+  for x in select p.* from public.pendientes p
+            where p.estancia_id = e.id and p.servicio_id = e.servicio_id and p.estado <> 'abierto'
+              and app.lo_cerro_el_egreso(p, p_captura)
+              and not exists (select from public.pendientes s where s.anterior_id = p.id and s.servicio_id = e.servicio_id and s.tipo = p.tipo)
+              and not exists (select from public.pendiente_serie_vueltas v where v.servicio_id = e.servicio_id and v.pendiente_id = p.id)
+            order by p.nacio_en, p.id loop
+    v_nuevo := null;
+    insert into public.pendientes (unidad_id, servicio_id, estancia_id, tipo, descripcion, origen, anterior_id, datos, creado_por,
+                                   del_jefe, visto_en, visto_por)
+    values (x.unidad_id, x.servicio_id, x.estancia_id, x.tipo, x.descripcion, 'cadena', x.id,
+            (x.datos - 'sin_cirugia') || jsonb_build_object('reabre', 'egreso_deshecho'), app.personal_actual(), x.del_jefe, x.visto_en, x.visto_por)
+    on conflict do nothing
+    returning id into v_nuevo;
+    if v_nuevo is null then
+      continue;
+    end if;
+    n := n + 1;
+    v_ids := v_ids || jsonb_build_object(x.id::text, v_nuevo);
+    -- Lo que detenía «Programar» y terminó porque el egreso cerró su pendiente.
+    v_detencion := null;
+    insert into public.programar_detenciones (unidad_id, servicio_id, estancia_id, programar_id, motivo, texto, pendiente_id,
+                                              pendiente_creado, creado_en, creado_por)
+    select d.unidad_id, d.servicio_id, d.estancia_id, d.programar_id, d.motivo, d.texto, v_nuevo, d.pendiente_creado, d.creado_en, d.creado_por
+      from public.programar_detenciones d
+     where d.servicio_id = e.servicio_id and d.pendiente_id = x.id and d.terminada_en = x.cerrado_en
+       and not exists (select from public.programar_detenciones o
+                        where o.servicio_id = e.servicio_id and o.programar_id = d.programar_id and o.motivo = d.motivo
+                          and o.terminada_en is null and o.texto is not distinct from d.texto)
+     order by d.creado_en desc limit 1
+    returning id into v_detencion;
+    if v_detencion is not null then
+      update public.pendientes set datos = datos || jsonb_build_object('detencion_id', v_detencion)
+       where id = v_nuevo and servicio_id = e.servicio_id;
+    end if;
+  end loop;
+  perform app.pendientes_siguen_al_reabierto(e, v_ids, p_captura);
+  return n;
+end $$;
+
+-- A quién se asignó, quién lo tenía y qué se pidió en su hilo pasan del renglón cerrado al reabierto (p_ids: {cerrado: nuevo}).
+create function app.pendientes_siguen_al_reabierto(e public.estancias, p_ids jsonb, p_captura timestamptz) returns void
+language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  v_yo uuid := app.personal_actual();
+  a public.pendiente_asignaciones;
+  h public.valoracion_pedidos;
+  m uuid;
+begin
+  for a in select x.* from public.pendiente_asignaciones x
+            where x.servicio_id = e.servicio_id and x.estancia_id = e.id and x.retirada_en is null and p_ids ? x.pendiente_id::text loop
+    update public.pendiente_asignaciones set retirada_en = now(), retirada_por = v_yo where id = a.id and servicio_id = e.servicio_id;
+    insert into public.pendiente_asignaciones (unidad_id, servicio_id, pendiente_id, estancia_id, asignada_a, asignada_por, origen, asignada_en, vista_en)
+    values (a.unidad_id, a.servicio_id, (p_ids ->> a.pendiente_id::text)::uuid, a.estancia_id, a.asignada_a, a.asignada_por, a.origen,
+            a.asignada_en, a.vista_en);
+  end loop;
+  -- Quien lo tenía cuando se cerró, si no tomó otra cosa mientras tanto.
+  with suyas as (
+    update public.pendiente_tomas t set soltada_en = now(), soltada_motivo = 'retirada'
+     where t.servicio_id = e.servicio_id and t.estancia_id = e.id and t.soltada_en is null and p_ids ? t.pendiente_id::text
+    returning t.*)
+  insert into public.pendiente_tomas (unidad_id, servicio_id, pendiente_id, estancia_id, persona_id, origen, tomada_en, tanda_clave, ultimo_avance_en)
+  select t.unidad_id, t.servicio_id, (p_ids ->> t.pendiente_id::text)::uuid, t.estancia_id, t.persona_id, t.origen, t.tomada_en, t.tanda_clave,
+         t.ultimo_avance_en
+    from (select * from suyas
+          union all
+          select y.* from public.pendiente_tomas y
+           where y.servicio_id = e.servicio_id and y.estancia_id = e.id and y.soltada_en = p_captura and p_ids ? y.pendiente_id::text) t
+   where t.origen <> 'modo' or not exists (select from public.pendiente_tomas o
+                                            where o.servicio_id = e.servicio_id and o.persona_id = t.persona_id and o.soltada_en is null
+                                              and o.origen = 'modo' and o.tanda_clave is distinct from t.tanda_clave)
+  on conflict do nothing;
+  -- Quien dijo «No se pudo» de un prioritario, sin que el jefe contestara: el egreso lo dio por visto.
+  insert into public.prioridad_no_se_pudo (unidad_id, servicio_id, prioridad_id, persona_id, motivo, nota, registrado_en)
+  select y.unidad_id, y.servicio_id, y.prioridad_id, y.persona_id, y.motivo, y.nota, y.registrado_en
+    from public.prioridad_no_se_pudo y
+    join public.pendiente_prioridades q on q.id = y.prioridad_id and q.servicio_id = y.servicio_id and q.retirada_en is null
+   where y.servicio_id = e.servicio_id and y.atendido_en = p_captura and y.decision = 'quitar'
+     and exists (select from jsonb_each_text(p_ids) i where i.value = q.pendiente_id::text)
+  on conflict do nothing;
+  for h in select x.* from public.valoracion_pedidos x
+            where x.servicio_id = e.servicio_id and x.estancia_id = e.id and x.retirado_en is null
+              and (p_ids ? x.madre_id::text or p_ids ? x.padre_id::text or p_ids ? x.hijo_id::text)
+            order by x.creado_en, x.id loop
+    update public.valoracion_pedidos set retirado_en = now(), retirado_por = v_yo where id = h.id and servicio_id = e.servicio_id;
+    insert into public.valoracion_pedidos (unidad_id, servicio_id, estancia_id, tipo, madre_id, padre_id, hijo_id, vuelta_id, pedido_por, creado_en, creado_por)
+    values (h.unidad_id, h.servicio_id, h.estancia_id, h.tipo, coalesce((p_ids ->> h.madre_id::text)::uuid, h.madre_id),
+            coalesce((p_ids ->> h.padre_id::text)::uuid, h.padre_id), coalesce((p_ids ->> h.hijo_id::text)::uuid, h.hijo_id),
+            h.vuelta_id, h.pedido_por, h.creado_en, h.creado_por);
+  end loop;
+end $$;
+revoke all on function app.pendientes_vuelven_al_deshacer(public.estancias, timestamptz), app.pendientes_siguen_al_reabierto(public.estancias, jsonb, timestamptz)
+  from public, anon, authenticated, service_role;
+
+CREATE OR REPLACE FUNCTION app.hilo_anotar_pelota(p_madre uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+declare
+  m public.pendientes;
+  t public.valoracion_pelotas;
+  a public.valoracion_pelotas;
+  n jsonb;
+begin
+  select * into m from public.pendientes where id = p_madre;
+  if m.id is null or m.tipo not in ('vpo', 'vpa') then
+    return;
+  end if;
+  select * into t from public.valoracion_pelotas x where x.madre_id = m.id and x.servicio_id = m.servicio_id and x.hasta is null;
+  if m.estado <> 'abierto' then
+    if t.id is not null then
+      update public.valoracion_pelotas set hasta = greatest(coalesce(m.cerrado_en, now()), t.desde) where id = t.id;
+    end if;
+    return;
+  end if;
+  if t.id is null and m.datos ->> 'reabre' = 'egreso_deshecho' then
+    -- 1359 · Se deshizo el egreso: la tenía quien la tenía, desde entonces.
+    select x.* into a from public.valoracion_pelotas x
+      join public.pendientes y on y.id = x.madre_id and y.servicio_id = x.servicio_id
+     where x.madre_id = m.anterior_id and x.servicio_id = m.servicio_id and x.hasta >= y.cerrado_en
+       and not exists (select from public.valoracion_pelotas z where z.madre_id = m.id and z.servicio_id = m.servicio_id)
+     order by x.desde desc, x.creado_en desc limit 1;
+    if a.id is not null then
+      insert into public.valoracion_pelotas (unidad_id, servicio_id, estancia_id, tipo, madre_id, pelota, quien, desde)
+      values (a.unidad_id, a.servicio_id, a.estancia_id, a.tipo, m.id, a.pelota, a.quien, a.desde);
+      return;
+    end if;
+  end if;
+  n := app.hilo_pelota(m);
+  if n is null then
+    return;
+  end if;
+  if t.id is not null and t.pelota = n ->> 'pelota' and t.quien is not distinct from n ->> 'quien' then
+    return;
+  end if;
+  if t.id is not null then
+    update public.valoracion_pelotas set hasta = greatest(now(), t.desde) where id = t.id;
+  end if;
+  insert into public.valoracion_pelotas (unidad_id, servicio_id, estancia_id, tipo, madre_id, pelota, quien, desde)
+  values (m.unidad_id, m.servicio_id, m.estancia_id, m.tipo::text::public.tipo_valoracion, m.id, n ->> 'pelota',
+          n ->> 'quien',
+          case when t.id is null then least(coalesce((n ->> 'desde')::timestamptz, now()), now()) else now() end);
+end $function$;
+
+-- La vuelta de una serie, igual: con quién la pidió, a quién se asignó y quién la tenía.
+CREATE OR REPLACE FUNCTION app.series_vuelven_al_deshacer(e estancias, p_captura timestamp with time zone)
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+declare
+  v_yo uuid := app.personal_actual();
+  s public.pendiente_series;
+  ult public.pendiente_serie_vueltas;
+  p public.pendientes;
+  nuevo public.pendientes;
+  v_estado text;
+  n integer := 0;
+begin
+  for s in select * from public.pendiente_series x
+            where x.estancia_id = e.id and x.servicio_id = e.servicio_id and x.estado = 'terminada'
+              and x.terminada_motivo = 'egreso' and x.terminada_en >= p_captura - interval '1 minute'
+            order by x.creada_en, x.id
+              for update loop
+    -- Como estaba antes de terminar (la constancia de «terminar» guarda el estado de antes).
+    select coalesce(c.antes ->> 'estado', 'activa') into v_estado
+      from public.pendiente_serie_cambios c
+     where c.servicio_id = e.servicio_id and c.serie_id = s.id and c.accion = 'terminar'
+     order by c.en desc, c.id desc limit 1;
+    v_estado := case when v_estado = 'pausada' then 'pausada' else 'activa' end;
+    -- Ya hay otra serie viva igual (se pidió de nuevo mientras tanto): esta no vuelve.
+    if exists (select from public.pendiente_series o
+                where o.servicio_id = e.servicio_id and o.estancia_id = e.id and o.estado <> 'terminada'
+                  and o.tipo = s.tipo
+                  and coalesce(lower(trim(o.descripcion)), '') = coalesce(lower(trim(s.descripcion)), '')) then
+      continue;
+    end if;
+    update public.pendiente_series
+       set estado = v_estado, terminada_en = null, terminada_por = null, terminada_motivo = null,
+           -- Corre desde ahora: el tiempo fuera no cuenta como omisión (en pausa no corre).
+           vigente_desde = case when v_estado = 'activa' then now() else vigente_desde end
+     where id = s.id and servicio_id = e.servicio_id;
+    insert into public.pendiente_serie_cambios
+      (unidad_id, servicio_id, estancia_id, serie_id, accion, antes, despues, por)
+    values (s.unidad_id, s.servicio_id, s.estancia_id, s.id, 'reanudar',
+            jsonb_build_object('estado', 'terminada', 'frecuencia', s.frecuencia),
+            jsonb_build_object('estado', v_estado, 'frecuencia', s.frecuencia, 'motivo', 'egreso_deshecho'), v_yo);
+    -- Su última vuelta, cerrada por ese egreso y con el periodo en curso: vuelve a estar vigente con
+    -- su pendiente reabierto en cadena (la de un periodo ya pasado se queda como está).
+    select * into ult from public.pendiente_serie_vueltas x
+     where x.servicio_id = e.servicio_id and x.serie_id = s.id
+     order by x.periodo_desde desc limit 1;
+    if v_estado = 'activa' and ult.id is not null and ult.resultado is not null and ult.pendiente_id is not null
+       and ult.periodo_hasta > now() then
+      select * into p from public.pendientes x
+       where x.id = ult.pendiente_id and x.servicio_id = e.servicio_id and x.estado <> 'abierto'
+         and app.lo_cerro_el_egreso(x, p_captura);
+      if p.id is not null then
+        insert into public.pendientes (unidad_id, servicio_id, estancia_id, tipo, descripcion, origen, anterior_id,
+                                       datos, creado_por, del_jefe, visto_en, visto_por)
+        values (p.unidad_id, p.servicio_id, p.estancia_id, p.tipo, p.descripcion, 'cadena', p.id,
+                p.datos || jsonb_build_object('reabre', 'egreso_deshecho'), v_yo, p.del_jefe, p.visto_en,
+                p.visto_por)
+        on conflict do nothing
+        returning * into nuevo;
+        if nuevo.id is not null then
+          perform app.pendientes_siguen_al_reabierto(e, jsonb_build_object(p.id::text, nuevo.id), p_captura);
+          update public.pendiente_serie_vueltas
+             set pendiente_id = nuevo.id, resultado = null, motivo = null, cerrada_en = null
+           where id = ult.id and servicio_id = e.servicio_id and resultado is not null;
+        end if;
+      end if;
+    end if;
+    if v_estado = 'activa' then
+      perform app.serie_poner_al_dia(s.id, e.servicio_id, now());
+    end if;
+    n := n + 1;
+  end loop;
+  return n;
+end $function$;
+
 drop function app.fn_deshacer_egreso(uuid, text);
 CREATE OR REPLACE FUNCTION app.fn_deshacer_egreso(p_estancia uuid, p_motivo text DEFAULT NULL::text, p_egreso timestamp with time zone DEFAULT NULL::timestamp with time zone, p_de_otra_persona boolean DEFAULT false)
  RETURNS estancias
@@ -800,19 +1758,23 @@ declare
   v_captura timestamptz;
   v_ya text;
   v_otra public.estancias;
+  v_sin_cirugia boolean;
   n integer;
 begin
-  perform from public.pacientes p
-   where p.id = (select e.paciente_id from public.estancias e
-                  where e.id = p_estancia and e.servicio_id = v_servicio)
-     and p.unidad_id = app.unidad_id()
-     for update;
+  -- Primero la estancia y luego el paciente, como en todo lo demás.
   select * into v_e from public.estancias
-   where id = p_estancia and servicio_id = v_servicio for update;
+   where id = p_estancia and servicio_id = v_servicio for no key update;
   if not found then
     raise exception 'Estancia no encontrada' using errcode = 'P0002';
   end if;
+  perform from public.pacientes p where p.id = v_e.paciente_id and p.unidad_id = v_e.unidad_id for no key update;
   if v_e.egreso_en is null then
+    -- 1359 · Repetir el propio «Deshacer», porque no llegó la respuesta: sí regresó.
+    if exists (select from public.estancia_egresos_deshechos d
+                where d.estancia_id = v_e.id and d.servicio_id = v_servicio and d.egreso_capturado_en = p_egreso
+                  and d.personal_declarado_id = app.personal_actual()) then
+      return v_e;
+    end if;
     select app.texto_quien_y_cuando(jsonb_build_object('por', app.guardado_quien(d.personal_declarado_id), 'en', d.deshecho_en),
                                     'deshizo', 'deshiciste')
       into v_ya from public.estancia_egresos_deshechos d
@@ -829,8 +1791,8 @@ begin
   v_captura := coalesce(v_e.egreso_capturado_en, v_e.egreso_en);
   v_despues := app.dia_de_guardia_de(v_servicio, now()) <> app.dia_de_guardia_de(v_servicio, v_captura);
   if v_despues and not app.es_jefe() then
-    raise exception 'Pasado el corte de las 07:00 solo el jefe puede deshacer el egreso'
-      using errcode = '42501';
+    raise exception 'Ya pasó el corte de las 07:00: solo el jefe puede regresarlo al censo.'
+      using errcode = '42501', hint = 'pasado_el_corte';
   end if;
   -- 1359 · Solo se deshace ese egreso: el que nombra la pantalla.
   if p_egreso <> v_captura then
@@ -856,9 +1818,17 @@ begin
 
   insert into public.estancia_egresos_deshechos
     (unidad_id, servicio_id, estancia_id, egreso_en, egreso_tipo, despues_del_corte, motivo,
-     sesion_id, personal_declarado_id)
+     sesion_id, personal_declarado_id, egreso_clave, egreso_capturado_en, egreso_registrado_por, egreso_medio, egreso_destino)
   values (v_e.unidad_id, v_e.servicio_id, v_e.id, v_e.egreso_en, v_e.egreso_tipo, v_despues,
-          nullif(trim(p_motivo), ''), auth.uid(), app.personal_declarado());
+          nullif(trim(p_motivo), ''), auth.uid(), app.personal_actual(), v_e.egreso_clave, v_captura, v_e.egreso_registrado_por,
+          v_e.egreso_medio, v_e.egreso_destino);
+
+  -- Egresos guardados antes de 1359: el protocolo se cerraba en otro guardado, un momento antes.
+  v_sin_cirugia := v_e.estado = 'en_evolucion' and exists (
+    select from public.pendientes x
+     where x.estancia_id = v_e.id and x.servicio_id = v_servicio and x.estado = 'cancelado' and not x.cerrado_al_egreso
+       and x.cerrado_por = v_e.egreso_registrado_por and x.cerrado_en between v_captura - interval '1 minute' and v_captura
+       and v_e.estado_motivo = app.texto_sin_cirugia(x.datos ->> 'sin_cirugia'));
 
   update public.estancias set egreso_en = null, egreso_tipo = null
    where id = p_estancia and servicio_id = v_servicio returning * into v_e;
@@ -866,21 +1836,12 @@ begin
   -- 0602 · Las series que terminaron solas con este egreso vuelven como estaban (Ángel, 6 dic).
   perform app.series_vuelven_al_deshacer(v_e, v_captura);
 
-  -- Lo que cerró ese egreso vuelve abierto, con su nacimiento (reapertura, 0141). Se cerró al
-  -- capturarlo, no a la hora declarada.
-  insert into public.pendientes (unidad_id, servicio_id, estancia_id, tipo, descripcion, origen, anterior_id,
-                                 datos, creado_por, del_jefe)
-  select x.unidad_id, x.servicio_id, x.estancia_id, x.tipo, x.descripcion, 'cadena', x.id,
-         x.datos || jsonb_build_object('reabre', 'egreso_deshecho'), app.personal_actual(), x.del_jefe
-    from public.pendientes x
-   where x.estancia_id = v_e.id and x.servicio_id = v_servicio and x.estado <> 'abierto'
-     and app.lo_cerro_el_egreso(x, v_captura)
-     and not exists (select from public.pendientes s where s.anterior_id = x.id and s.servicio_id = v_servicio and s.tipo = x.tipo)
-     and not exists (select from public.pendiente_serie_vueltas v
-                      where v.servicio_id = v_servicio and v.pendiente_id = x.id)
-  on conflict do nothing;
-  get diagnostics n = row_count;
-  if n > 0 then
+  -- Lo que cerró ese egreso vuelve abierto, como estaba.
+  n := app.pendientes_vuelven_al_deshacer(v_e, v_captura);
+  if v_sin_cirugia then
+    perform app.fn_deshacer_sin_operarse(v_e.id);
+  end if;
+  if n > 0 or v_sin_cirugia then
     perform app.recalcular_estado(v_e.id);
     select * into v_e from public.estancias where id = v_e.id and servicio_id = v_servicio;
   end if;
@@ -891,6 +1852,9 @@ grant execute on function app.fn_deshacer_egreso(uuid, text, timestamptz, boolea
 comment on function app.fn_deshacer_egreso(uuid, text, timestamptz, boolean) is
   'guardado: deshace solo el egreso que se nombra; el de otra persona, solo confirmado; si ya es otro o ya se deshizo, no cambia nada y dice quién y cuándo';
 
+-- Va desde el último corte. Su lista y el número «Egresos» del pie del censo; no cambia la entrega de guardia, el Resumen de
+-- piso, el tablero ni el impreso. Al jefe le trae aparte ('antes_del_corte', que no se cuenta) lo registrado en la guardia
+-- anterior: pasado el corte solo él puede regresarlo.
 -- «Egresos de hoy» dice, de cada uno, cómo lo regresa quien mira: 'directo' (es suyo), 'confirmar' (es de otra persona),
 -- 'motivo' (ya pasó el corte y es el jefe) o null (no puede). Lo decide aquí; la función de arriba lo vuelve a comprobar.
 CREATE OR REPLACE FUNCTION app.egresos_de_hoy()
@@ -913,9 +1877,10 @@ begin
     raise exception 'Sin sesión del servicio' using errcode = '42501';
   end if;
   v_zona := coalesce(app.zona_horaria_servicio(v_servicio), app.zona_horaria_de_fabrica());
-  v_dia := (now() at time zone v_zona)::date;
-  v_desde := v_dia::timestamp at time zone v_zona;
-  v_hasta := (v_dia + 1)::timestamp at time zone v_zona;
+  -- 1359 · El día de guardia: de las 07:00 a las 07:00 del día siguiente, en la hora del hospital.
+  v_dia := app.dia_de_guardia_de(v_servicio, now());
+  v_desde := (v_dia + time '07:00') at time zone v_zona;
+  v_hasta := (v_dia + 1 + time '07:00') at time zone v_zona;
   return jsonb_build_object('dia', v_dia, 'zona', v_zona, 'desde', v_desde, 'hasta', v_hasta,
                             'generado_en', now(),
                             'egresos', (
@@ -926,7 +1891,61 @@ begin
                     then case when v_jefe then 'motivo' end
                   when x.e #>> '{registrado_por,id}' = v_yo::text then 'directo'
                   else 'confirmar' end) order by x.n), '[]'::jsonb)
-      from jsonb_array_elements(app.egresos_entre(v_servicio, v_desde, v_hasta)) with ordinality x (e, n)));
+      from jsonb_array_elements(app.egresos_entre(v_servicio, v_desde, v_hasta)) with ordinality x (e, n)))
+    || case when v_jefe and v_captura then jsonb_build_object('antes_del_corte', (
+         select coalesce(jsonb_agg(x.e || jsonb_build_object('deshacer', 'motivo') order by x.n), '[]'::jsonb)
+           from jsonb_array_elements(app.egresos_entre(v_servicio, (v_dia - 1 + time '07:00') at time zone v_zona, v_desde))
+                with ordinality x (e, n)
+          where coalesce(x.e ->> 'egreso_capturado_en', x.e ->> 'egreso_en')::timestamptz < v_desde)) else '{}'::jsonb end;
+end $function$;
+
+-- Los mismos candados y en el mismo orden al devolver al censo un registro retirado.
+CREATE OR REPLACE FUNCTION app.fn_restituir_estancia(p_estancia uuid, p_motivo text DEFAULT NULL::text)
+ RETURNS estancias
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+declare
+  v_servicio uuid := app.exigir_captura();
+  e public.estancias;
+  n integer;
+begin
+  if not app.es_jefe() then
+    raise exception 'Solo el jefe devuelve al censo un registro retirado' using errcode = '42501';
+  end if;
+  select * into e from public.estancias where id = p_estancia and servicio_id = v_servicio for no key update;
+  if e.id is null then
+    raise exception 'Paciente no encontrado en el censo' using errcode = 'P0002';
+  end if;
+  perform from public.pacientes p where p.id = e.paciente_id and p.unidad_id = e.unidad_id for no key update;
+  if e.invalidada_en is null then
+    if e.egreso_en is null then
+      return e;
+    end if;
+    raise exception 'Ese internamiento no fue retirado por error (para un egreso, deshacer egreso)' using errcode = 'P0001';
+  end if;
+  if exists (select from public.estancias x where x.paciente_id = e.paciente_id and x.unidad_id = e.unidad_id and x.egreso_en is null) then
+    raise exception 'El paciente ya tiene otra estancia activa' using errcode = 'P0001';
+  end if;
+  update public.estancias
+     set egreso_en = null, egreso_tipo = null, invalidada_en = null, invalidada_tipo = null,
+         invalidada_motivo = null, invalidada_por = null
+   where id = e.id and servicio_id = v_servicio returning * into e;
+  insert into public.pendientes (unidad_id, servicio_id, estancia_id, tipo, descripcion, origen, anterior_id, datos,
+                                 creado_por, del_jefe)
+  select x.unidad_id, x.servicio_id, x.estancia_id, x.tipo, x.descripcion, 'cadena', x.id,
+         x.datos || jsonb_build_object('reabre', 'ingreso_restituido'), app.personal_actual(), x.del_jefe
+    from public.pendientes x
+   where x.estancia_id = e.id and x.servicio_id = v_servicio and x.estado = 'cancelado' and x.cierre_nota in ('Ingreso anulado', 'Registro retirado por error')
+     and not exists (select from public.pendientes s where s.anterior_id = x.id and s.servicio_id = v_servicio and s.tipo = x.tipo)
+  on conflict do nothing;
+  get diagnostics n = row_count;
+  if n > 0 then
+    perform app.recalcular_estado(e.id);
+    select * into e from public.estancias where id = e.id and servicio_id = v_servicio;
+  end if;
+  return e;
 end $function$;
 
 -- ── 4 · Se libera la cama que se nombró ───────────────────────────────────────────────────────
@@ -962,7 +1981,7 @@ begin
   end if;
   -- 1359 · Solo se libera la cama que se nombró. Sin nombre (versión anterior), la que tenía al salir o puso esta persona.
   v_cambio := app.guardado_ultimo_cambio('public.estancias', e.id, array['cama']);
-  if coalesce(upper(trim(p_cama)) <> upper(trim(e.cama)),
+  if coalesce(app.clave_de_cama(v_servicio, p_cama) <> app.clave_de_cama(v_servicio, e.cama),
               (v_cambio ->> 'en')::timestamptz > s.creado_en and not coalesce((v_cambio #>> '{por,tu}')::boolean, false)) then
     raise exception 'No se liberó ninguna cama: el paciente ya está en la %.%', e.cama,
       coalesce(' ' || app.texto_quien_y_cuando(v_cambio, 'cambió', 'cambiaste') || '.', '') using errcode = 'P0001', hint = 'otra_cama';
@@ -1043,7 +2062,7 @@ begin
   end if;
   -- 1359 · Solo se libera la cama que se nombró.
   if p_cama is not null and not coalesce(p_guarda_cama, true)
-     and upper(trim(p_cama)) is distinct from upper(trim(e.cama)) then
+     and app.clave_de_cama(v_servicio, p_cama) is distinct from app.clave_de_cama(v_servicio, e.cama) then
     raise exception 'No se anotó la salida ni se liberó cama: el paciente ya %.%',
       coalesce('está en la ' || e.cama, 'no tiene la ' || trim(p_cama)),
       coalesce(' ' || app.texto_quien_y_cuando(

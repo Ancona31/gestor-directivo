@@ -36,6 +36,7 @@ import {
   type ProtocoloPropuesto,
   type RenglonTipo,
 } from "@/lib/dominio/censo/protocolo-inicio";
+import { conUnReintento } from "@/lib/datos/errores";
 import { ErrorCenso, errorCenso } from "./errores";
 
 type FuncionesApp = Database["app"]["Functions"];
@@ -61,7 +62,7 @@ async function llamar<N extends keyof FuncionesApp>(
     data: unknown;
     error: { code?: string; message: string; hint?: string; details?: string } | null;
   }>;
-  const { data, error } = await rpc.call(cliente.schema("app"), nombre, args);
+  const { data, error } = await conUnReintento(() => rpc.call(cliente.schema("app"), nombre, args));
   if (error) throw errorCenso(error);
   return data as FuncionesApp[N]["Returns"];
 }
@@ -1230,13 +1231,18 @@ export interface DatosEgreso {
    * rechaza si es futura o anterior al ingreso y sella aparte la hora de captura (0215).
    */
   egresoEn?: string;
+  /** Se va sin operarse (0421): cierra el protocolo con ese motivo en el mismo guardado (1359). */
+  sinCirugia?: "manejo_conservador" | "alta_voluntaria" | "traslado";
+  /** La misma al repetir el envío: si otra persona ya lo regresó, no lo vuelve a sacar (1359). */
+  clave?: string;
 }
 
 /**
  * Egreso (alta, defunción, traslado, alta voluntaria) con medio y decisión sobre los pendientes;
  * nunca bloquea. Con ambulancia que aún no está: NO egresa, queda "alta demorada · Sin
  * ambulancia" (y el pendiente "Solicitar ambulancia" si no se ha pedido). Repetir lo mismo no hace
- * nada; si ya lo egresó otra persona, lanza y dice quién, cuándo y qué quedó (1359).
+ * nada; si ya lo egresó otra persona, o ya se guardó y alguien lo
+ * regresó, lanza y dice quién, cuándo y qué quedó (1359).
  */
 export async function egresar(
   cliente: ClienteSupabase,
@@ -1267,6 +1273,7 @@ export async function egresar(
             decision: x.decision,
           })),
           p_egreso_en: d.egresoEn,
+          p_clave: d.clave,
         }),
       )
     : await llamar(
@@ -1284,6 +1291,8 @@ export async function egresar(
           })),
           p_destino: d.destino,
           p_egreso_en: d.egresoEn,
+          p_sin_cirugia: d.sinCirugia,
+          p_clave: d.clave,
         }),
       )) as unknown as {
     egresado: boolean;
@@ -1871,6 +1880,8 @@ export interface ResultadoCambioServicio {
   camaAjena: boolean;
   /** "Pasa" a una cama del otro servicio: la cama de Ortopedia que quedó libre. */
   camaLiberada: string | null;
+  /** Al deshacer: la cama a la que volvía y ya es de otro paciente; queda en espera (1359). */
+  camaPerdida: string | null;
 }
 
 const aCambio = (r: unknown): ResultadoCambioServicio => {
@@ -1880,8 +1891,10 @@ const aCambio = (r: unknown): ResultadoCambioServicio => {
     cama: string | null;
     cama_ajena: boolean;
     cama_liberada?: string | null;
+    cama_ocupada?: string | null;
   };
   return {
+    camaPerdida: x.cama_ocupada ?? null,
     cambioId: x.cambio_id,
     estado: x.estado,
     cama: x.cama,

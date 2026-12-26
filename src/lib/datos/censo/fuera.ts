@@ -7,6 +7,7 @@
 import type { Database } from "@/tipos/bd";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import type { MotivoSalidaUnidad, SalidaDeUnidad } from "@/lib/dominio/censo";
+import { conUnReintento } from "@/lib/datos/errores";
 import { errorCenso } from "./errores";
 
 type FuncionesApp = Database["app"]["Functions"];
@@ -23,7 +24,7 @@ async function llamar<N extends keyof FuncionesApp>(
     data: unknown;
     error: { code?: string; message: string; hint?: string; details?: string } | null;
   }>;
-  const { data, error } = await rpc.call(cliente.schema("app"), nombre, args);
+  const { data, error } = await conUnReintento(() => rpc.call(cliente.schema("app"), nombre, args));
   if (error) throw errorCenso(error);
   return data;
 }

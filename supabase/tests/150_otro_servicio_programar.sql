@@ -135,10 +135,17 @@ begin
   -- La fila del censo: la marca de manejo conjunto.
   assert (select app.censo_fila(e) -> 'manejo_conjunto' ->> 'servicio' from public.estancias e
            where e.id = pg_temp.k('o1')) = 'Cardiología';
-  -- Otro paciente toma la 101: deshacer ya no puede regresarlo a ella.
+  -- Otro paciente toma la 101: al deshacer no se le mueve; el que regresa queda en espera de cama y lo dice (1359).
   perform pg_temp.guardar('o3', pg_temp.ingresar('Orto3', '1500000005', 'urgencias', '101'));
   c := (r ->> 'cambio_id')::uuid;
-  assert pg_temp.error_de(format($q$select app.fn_deshacer_cambio_servicio('%s')$q$, c)) like '23505:%';
+  begin
+    d := app.fn_deshacer_cambio_servicio(c);
+    assert d ->> 'cama' is null and not (d ->> 'cama_ajena')::boolean and d ->> 'cama_ocupada' = '101', d::text;
+    assert (pg_temp.e(pg_temp.k('o3'))).cama = '101', 'al otro no se le mueve';
+    assert exists (select from public.esperas_de_cama x where x.estancia_id = pg_temp.k('o1') and x.hasta is null), 'espera cama';
+    raise exception 'se regresa a como estaba' using errcode = 'P0099';
+  exception when sqlstate 'P0099' then null;
+  end;
   -- Liberada otra vez: deshacer regresa cama, estado y da por deshecha la marca que creó.
   perform app.fn_cambiar_cama(pg_temp.k('o3'), '102');
   d := app.fn_deshacer_cambio_servicio(c);

@@ -3,11 +3,15 @@ import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { altaDemoradaCaso, deshacerEgresoCaso, egresarCaso } from "./salidas";
 
 const ESTANCIA = "11111111-1111-4111-8111-111111111111";
+const CLAVE = "22222222-2222-4222-8222-222222222222";
 
-type Respuesta = { data: unknown; error: { code: string; message: string } | null };
+type Respuesta = { data: unknown; error: { code: string; message: string; hint?: string } | null };
 
 /** Cliente falso: anota cada función de la base que se llama y responde lo que se le diga. */
-function clienteFalso(respuestas: Record<string, Respuesta>, sesion: object | null = SESION) {
+function clienteFalso(
+  respuestas: Record<string, Respuesta | Respuesta[]>,
+  sesion: object | null = SESION,
+) {
   const llamadas: { nombre: string; args: unknown }[] = [];
   const cliente = {
     auth: { getClaims: async () => ({ data: { claims: { sub: "u", is_anonymous: true } } }) },
@@ -15,7 +19,9 @@ function clienteFalso(respuestas: Record<string, Respuesta>, sesion: object | nu
       rpc: async (nombre: string, args: unknown) => {
         if (nombre === "sesion_con_zona") return { data: sesion && [{ sesion }], error: null };
         llamadas.push({ nombre, args });
-        return respuestas[nombre] ?? { data: null, error: null };
+        const r = respuestas[nombre] ?? { data: null, error: null };
+        // En lista: una por llamada.
+        return Array.isArray(r) ? r.shift() : r;
       },
     }),
   } as unknown as ClienteSupabase;
@@ -42,39 +48,63 @@ const PLAN = {
   sinCirugia: "alta_voluntaria",
 } as const;
 
-describe("candado de alta: se va sin operarse y luego la salida", () => {
-  it("camino feliz: cierra el protocolo y luego egresa, en ese orden", async () => {
-    const f = clienteFalso({ fn_se_va_sin_operarse: CIERRE, fn_egresar_censo: EGRESO });
-    const r = await egresarCaso(f.cliente, ESTANCIA, PLAN);
-    expect(f.nombres()).toEqual(["fn_se_va_sin_operarse", "fn_egresar_censo"]);
-    expect(f.llamadas[0].args).toEqual({ p_estancia: ESTANCIA, p_motivo: "alta_voluntaria" });
+describe("egreso: se va sin operarse, clave y reintento", () => {
+  it("cierra el protocolo y egresa en un solo guardado, con la clave del envío (1359)", async () => {
+    const f = clienteFalso({ fn_egresar_censo: EGRESO });
+    const r = await egresarCaso(f.cliente, ESTANCIA, PLAN, CLAVE);
+    expect(f.nombres()).toEqual(["fn_egresar_censo"]);
+    expect(f.llamadas[0].args).toMatchObject({
+      p_estancia: ESTANCIA,
+      p_tipo: "alta_voluntaria",
+      p_sin_cirugia: "alta_voluntaria",
+      p_clave: CLAVE,
+    });
     expect(r.refrescar).toBe(true);
     expect(r.respuesta).toMatchObject({ ok: true, valor: { egresado: true, estado: "egresado" } });
   });
 
-  it("si el egreso falla, reabre el protocolo que cerró y devuelve el mismo error", async () => {
-    const f = clienteFalso({ fn_se_va_sin_operarse: CIERRE, fn_egresar_censo: REGLA });
-    const r = await egresarCaso(f.cliente, ESTANCIA, PLAN);
-    expect(f.nombres()).toEqual([
-      "fn_se_va_sin_operarse",
-      "fn_egresar_censo",
-      "fn_deshacer_sin_operarse",
-    ]);
-    expect(f.llamadas[2].args).toEqual({ p_estancia: ESTANCIA });
+  it("si el egreso falla no quedó nada a medias que reabrir", async () => {
+    const f = clienteFalso({ fn_egresar_censo: REGLA });
+    const r = await egresarCaso(f.cliente, ESTANCIA, PLAN, CLAVE);
+    expect(f.nombres()).toEqual(["fn_egresar_censo"]);
     expect(r).toEqual({
       respuesta: { ok: false, codigo: "regla", error: "Tiene pendientes abiertos." },
       refrescar: true,
     });
   });
 
-  it("si no cerró nada, no hay qué reabrir; y si reabrir falla, el error sigue siendo el de la salida", async () => {
-    const nada = clienteFalso({
-      fn_se_va_sin_operarse: { data: { cerrados: 0, estado: "listo_para_alta" }, error: null },
-      fn_egresar_censo: REGLA,
+  it("una pantalla de antes, sin clave, sigue funcionando; y pasar a otro servicio lleva la suya", async () => {
+    const f = clienteFalso({ fn_egresar_censo: EGRESO, fn_egresar_cambio_servicio: EGRESO });
+    await egresarCaso(f.cliente, ESTANCIA, PLAN, undefined as unknown as string);
+    expect(f.llamadas[0].args).not.toHaveProperty("p_clave");
+    const cambio = { tipo: "cambio_servicio", destino: "Medicina interna" } as const;
+    await egresarCaso(f.cliente, ESTANCIA, cambio, CLAVE);
+    expect(f.llamadas[1]).toMatchObject({
+      nombre: "fn_egresar_cambio_servicio",
+      args: { p_clave: CLAVE },
     });
-    await egresarCaso(nada.cliente, ESTANCIA, PLAN);
-    expect(nada.nombres()).toEqual(["fn_se_va_sin_operarse", "fn_egresar_censo"]);
+  });
 
+  it("si la base lo soltó por un bloqueo mutuo, lo repite sola una vez, con la misma clave", async () => {
+    const BLOQUEO = { data: null, error: { code: "40P01", message: "deadlock detected" } };
+    const una = clienteFalso({ fn_egresar_censo: [BLOQUEO, EGRESO] });
+    expect((await egresarCaso(una.cliente, ESTANCIA, PLAN, CLAVE)).respuesta.ok).toBe(true);
+    expect(una.nombres()).toEqual(["fn_egresar_censo", "fn_egresar_censo"]);
+    expect(una.llamadas[1]).toEqual(una.llamadas[0]);
+
+    const dos = clienteFalso({ fn_egresar_censo: BLOQUEO });
+    const r = await egresarCaso(dos.cliente, ESTANCIA, PLAN, CLAVE);
+    expect(dos.nombres()).toHaveLength(2);
+    expect(r.respuesta).toEqual({
+      ok: false,
+      codigo: "regla",
+      error: "Dos personas guardaron al mismo tiempo y esto no se guardó. Inténtalo de nuevo.",
+    });
+  });
+});
+
+describe("candado de alta: se va sin operarse y luego la salida", () => {
+  it("si la salida falla, reabre el protocolo que cerró; si reabrir falla, el error es el de la salida", async () => {
     const falla = clienteFalso({
       fn_se_va_sin_operarse: CIERRE,
       fn_cambiar_estado: REGLA,
@@ -96,21 +126,26 @@ describe("candado de alta: se va sin operarse y luego la salida", () => {
     });
   });
 
-  it("si ya estaba egresado al cerrar el protocolo, contesta el egreso: repetido, o quién lo hizo (1359)", async () => {
-    const YA = {
-      data: null,
-      error: { code: "P0001", message: "El paciente ya egresó del censo" },
-    };
-    const f = clienteFalso({ fn_se_va_sin_operarse: YA, fn_egresar_censo: EGRESO });
-    const r = await egresarCaso(f.cliente, ESTANCIA, PLAN);
-    expect(f.nombres()).toEqual(["fn_se_va_sin_operarse", "fn_egresar_censo"]);
-    expect(r.respuesta.ok).toBe(true);
+  it("si no cerró nada, no hay qué reabrir", async () => {
+    const nada = clienteFalso({
+      fn_se_va_sin_operarse: { data: { cerrados: 0, estado: "listo_para_alta" }, error: null },
+      fn_cambiar_estado: REGLA,
+    });
+    await altaDemoradaCaso(nada.cliente, ESTANCIA, "Espera ambulancia", "traslado");
+    expect(nada.nombres()).toEqual(["fn_se_va_sin_operarse", "fn_cambiar_estado"]);
   });
+});
 
+describe("egreso: lo que contesta", () => {
   it("si otra persona ya lo egresó no se vuelve a leer: el aviso se queda en la hoja (1359)", async () => {
     const error = { code: "P0001", message: "Ya estaba egresado: alta a su casa." };
     const f = clienteFalso({ fn_egresar_censo: { data: null, error } });
-    const r = await egresarCaso(f.cliente, ESTANCIA, { tipo: "alta", medio: "propios_medios" });
+    const r = await egresarCaso(
+      f.cliente,
+      ESTANCIA,
+      { tipo: "alta", medio: "propios_medios" },
+      CLAVE,
+    );
     expect(r).toEqual({
       respuesta: { ok: false, codigo: "regla", error: error.message },
       refrescar: false,
@@ -119,18 +154,18 @@ describe("candado de alta: se va sin operarse y luego la salida", () => {
 
   it("sin motivo no se cierra nada: solo la salida", async () => {
     const f = clienteFalso({ fn_egresar_censo: EGRESO });
-    await egresarCaso(f.cliente, ESTANCIA, { tipo: "alta", medio: "propios_medios" });
+    await egresarCaso(f.cliente, ESTANCIA, { tipo: "alta", medio: "propios_medios" }, CLAVE);
     expect(f.nombres()).toEqual(["fn_egresar_censo"]);
   });
 
   it("la forma se revisa antes que la sesión, y sin sesión no se toca la base", async () => {
     const f = clienteFalso({}, null);
-    const forma = await egresarCaso(f.cliente, ESTANCIA, { tipo: "alta" });
+    const forma = await egresarCaso(f.cliente, ESTANCIA, { tipo: "alta" }, CLAVE);
     expect(forma).toEqual({
       respuesta: { ok: false, codigo: "dato", error: "Falta cómo se va." },
       refrescar: false,
     });
-    const sesion = await egresarCaso(f.cliente, ESTANCIA, PLAN);
+    const sesion = await egresarCaso(f.cliente, ESTANCIA, PLAN, CLAVE);
     expect(sesion.respuesta).toMatchObject({ ok: false, codigo: "sesion" });
     expect(sesion.refrescar).toBe(false);
     expect(f.llamadas).toEqual([]);
@@ -139,12 +174,9 @@ describe("candado de alta: se va sin operarse y luego la salida", () => {
   it("con sesión, avisa a quien llama antes de tocar la base", async () => {
     const f = clienteFalso({ fn_egresar_censo: EGRESO });
     const orden: string[] = [];
-    await egresarCaso(
-      f.cliente,
-      ESTANCIA,
-      { tipo: "alta", medio: "propios_medios" },
-      { alCapturar: (s) => orden.push(`captura:${s.personalId}:${f.llamadas.length}`) },
-    );
+    await egresarCaso(f.cliente, ESTANCIA, { tipo: "alta", medio: "propios_medios" }, CLAVE, {
+      alCapturar: (s) => orden.push(`captura:${s.personalId}:${f.llamadas.length}`),
+    });
     expect(orden).toEqual(["captura:r:0"]);
   });
 });
@@ -167,6 +199,21 @@ describe("«Deshacer» un egreso (1359)", () => {
       p_de_otra_persona: false,
     });
     expect(r.respuesta).toEqual({ ok: true, valor: { cama: null } });
+  });
+
+  it("pasado el corte, a quien no es el jefe se le dice la regla, no que terminó su sesión", async () => {
+    const message = "Ya pasó el corte de las 07:00: solo el jefe puede regresarlo al censo.";
+    const f = clienteFalso({
+      fn_deshacer_egreso: {
+        data: null,
+        error: { code: "42501", message, hint: "pasado_el_corte" },
+      },
+    });
+    const r = await deshacerEgresoCaso(f.cliente, ESTANCIA, { egreso, desde: "aviso" });
+    expect(r).toEqual({
+      respuesta: { ok: false, codigo: "regla", error: message },
+      refrescar: true,
+    });
   });
 
   it("desde «Egresos de hoy», confirmado; sin motivo inventado y con el egreso que se vio", async () => {
