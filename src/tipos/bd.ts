@@ -1772,6 +1772,9 @@ export type Database = {
 "fn_cerrar_colegiada":
 { Args: { "p_ciclo": string,"p_version"?: number }; Returns: Json
                            },
+"fn_cerrar_con_fotos":
+{ Args: { "p_clave"?: string,"p_fotos": (string)[],"p_nota"?: string,"p_pendiente": string }; Returns: Json
+                           },
 "fn_cerrar_equipos_de":
 { Args: { "persona": string }; Returns: number
                            },
@@ -1953,6 +1956,9 @@ export type Database = {
                            },
 "fn_deshacer_cambio_servicio":
 { Args: { "p_cambio": string }; Returns: Json
+                           },
+"fn_deshacer_con_fotos":
+{ Args: { "p_clave"?: string,"p_pendiente": string }; Returns: Json
                            },
 "fn_deshacer_decision":
 { Args: { "p_decision": string }; Returns: Json

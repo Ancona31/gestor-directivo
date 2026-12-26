@@ -401,16 +401,7 @@ export function RenglonPendiente({
               texto={texto}
               queda={queda}
               alDeshacer={() =>
-                piso.deshacerHecho(
-                  {
-                    pendienteId: p.id,
-                    tipo: p.tipo,
-                    cerradoEn: p.cerradoEn,
-                    por: p.cerradoPor?.id ?? null,
-                    nota: p.nota,
-                  },
-                  [texto, paciente?.nombre].filter(Boolean).join(" · "),
-                )
+                piso.deshacerHecho(p.id, [texto, paciente?.nombre].filter(Boolean).join(" · "))
               }
             />
           ) : null}

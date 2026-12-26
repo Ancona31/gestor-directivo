@@ -36,19 +36,19 @@ import {
   leerResultado,
   notaDelCierre,
   agruparPorDia,
+  avisoDeDeshecho,
   cuantoTardo,
   estadoRenglon,
   fechaHoraExactas,
   nacimiento,
   fotoEsEstudio,
   resumenResultado,
-  seCerroConSuFoto,
   textoAdjunto,
   textoPendiente,
   type HistorialPendientes as Historial,
   type RenglonHistorial,
 } from "@/lib/dominio/censo";
-import { deshacerHechoAccion, deshacerHechoConFotosAccion } from "./acciones";
+import { deshacerHechoAccion } from "./acciones";
 import { usePiso } from "./contexto";
 import { useParteDeFicha } from "./LecturaDeFicha";
 import {
@@ -310,24 +310,14 @@ export function DetallePendiente({
   function deshacer() {
     if (!r) return;
     setError(null);
-    // Lo que se cerró con su foto regresa con ella.
-    const cierre = {
-      pendienteId: r.id,
-      tipo: r.tipo,
-      cerradoEn: r.cerrado_en,
-      por: r.cerrado_por?.id ?? null,
-      nota: r.cierre_nota,
-    };
     guardarAccion(
       iniciar,
       {
-        nombre: "Deshacer el pendiente",
+        nombre: "Deshacer lo hecho",
         sobre: `pendiente:${r.id}`,
-        accion: (clave: string) =>
-          seCerroConSuFoto(cierre)
-            ? deshacerHechoConFotosAccion(r.id, cierre, clave)
-            : deshacerHechoAccion(r.id, clave),
-        args: (clave) => [clave],
+        accion: deshacerHechoAccion,
+        // Con el pendiente: cada uno lleva su propia clave.
+        args: (clave) => [r.id, clave],
         repetible: true,
       },
       (d) => {
@@ -336,7 +326,11 @@ export function DetallePendiente({
           setError(d.error);
           return;
         }
-        piso.avisar({ titulo: "Se deshizo", mensaje: texto, icono: "deshacer", tono: "acento" });
+        piso.avisar({
+          ...avisoDeDeshecho(d.valor.fotoSeQueda, texto),
+          icono: "deshacer",
+          tono: "acento",
+        });
         alCambiar();
         alCerrar();
       },

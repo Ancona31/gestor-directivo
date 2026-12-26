@@ -7,7 +7,8 @@
  * las mismas salidas discretas.
  */
 import { useEffect, useState } from "react";
-import { Boton, Hoja, Icono } from "@/componentes/ui";
+import { Aviso, Boton, Hoja, Icono } from "@/componentes/ui";
+import { clases } from "@/componentes/ui/clases";
 import { fallaDeAccion } from "@/lib/navegacion/acciones";
 import { fotosGuardadasAccion } from "./acciones-adjuntos";
 import type { PendienteDeHoja, QuitarDesdeHoja } from "./CicloPendiente";
@@ -18,38 +19,77 @@ export interface SalidasDeLaHoja {
   /** «No aplica…» o «Anular…», si quien mira puede. */
   quitar?: QuitarDesdeHoja;
   alCerrarSinFoto: (p: PendienteDeHoja) => void;
+  /** Con la foto que ya tenía guardada. */
+  alCerrarConSuFoto: (p: PendienteDeHoja) => void;
   alReimprimir: (p: PendienteDeHoja) => void;
+}
+
+/**
+ * Cuántas fotos guardadas tiene ya (de otro aparato, o de un guardado al que se le cayó la red antes de cerrar). Null
+ * mientras no se sabe; si no se pudo leer, 0: no detiene a nadie.
+ */
+export function useFotosQueYaTiene(pendienteId: string | null): number | null {
+  const [leidas, setLeidas] = useState<{ de: string; n: number } | null>(null);
+  useEffect(() => {
+    if (!pendienteId) return;
+    let vigente = true;
+    void fotosGuardadasAccion(pendienteId)
+      .catch(fallaDeAccion)
+      .then((r) => {
+        if (vigente) setLeidas({ de: pendienteId, n: r?.ok ? r.valor : 0 });
+      });
+    return () => {
+      vigente = false;
+      setLeidas(null);
+    };
+  }, [pendienteId]);
+  return leidas && leidas.de === pendienteId ? leidas.n : null;
+}
+
+/** «Ya tiene 1 foto guardada»: se cierra con ella, sin tomarla otra vez. */
+export function YaTieneFoto({ cuantas }: { cuantas: number }) {
+  return (
+    <Aviso
+      tono="info"
+      titulo={cuantas === 1 ? "Ya tiene 1 foto guardada" : `Ya tiene ${cuantas} fotos guardadas`}
+    >
+      {cuantas === 1 ? "No hace falta tomarla otra vez." : "No hace falta tomarlas otra vez."}
+    </Aviso>
+  );
+}
+
+export function BotonConSuFoto({ cuantas, alElegir }: { cuantas: number; alElegir: () => void }) {
+  return (
+    <Boton ancho="completo" onClick={alElegir} data-con-su-foto="">
+      {cuantas === 1 ? "Ya está, con su foto" : "Ya está, con sus fotos"}
+    </Boton>
+  );
 }
 
 /** «Ya está, sin foto», «Reimprimir» y «No aplica…»: a la mano, sin competir con la foto. */
 export function SalidasDeLaFoto({
   p,
+  fotos,
   quitar,
   alCerrarSinFoto,
   alReimprimir,
   deshabilitado = false,
-}: SalidasDeLaHoja & { deshabilitado?: boolean }) {
-  // Lo pedido «Con foto» no se cierra sin ella; si ya la tenía (de otro aparato), sí.
-  const [yaTiene, setYaTiene] = useState(false);
-  const { pendienteId, exigeFoto } = p;
-  useEffect(() => {
-    if (!exigeFoto) return;
-    let vigente = true;
-    void fotosGuardadasAccion(pendienteId)
-      .catch(fallaDeAccion)
-      .then((r) => {
-        if (vigente) setYaTiene(Boolean(r?.ok && r.valor > 0));
-      });
-    return () => {
-      vigente = false;
-    };
-  }, [pendienteId, exigeFoto]);
+}: Omit<SalidasDeLaHoja, "alCerrarConSuFoto"> & {
+  /** Las que ya tiene (`useFotosQueYaTiene`): con alguna no se ofrece «sin foto». */
+  fotos: number | null;
+  deshabilitado?: boolean;
+}) {
   const comunes = { variante: "plano", disabled: deshabilitado } as const;
   return (
     <div className="flex flex-wrap items-center justify-center gap-x-1" data-salidas-foto="">
-      {!exigeFoto || yaTiene ? (
-        <Boton {...comunes} onClick={() => alCerrarSinFoto(p)} data-sin-foto="">
-          {yaTiene ? "Ya está, con su foto" : "Ya está, sin foto"}
+      {!p.exigeFoto && !fotos ? (
+        <Boton
+          {...comunes}
+          disabled={deshabilitado || fotos === null}
+          onClick={() => alCerrarSinFoto(p)}
+          data-sin-foto=""
+        >
+          Ya está, sin foto
         </Boton>
       ) : null}
       {quitar ? (
@@ -73,6 +113,7 @@ export function HojaFotoAlRecabar({
   nombre,
   alCerrar,
   alTomar,
+  alCerrarConSuFoto,
   ...salidas
 }: Omit<SalidasDeLaHoja, "p"> & {
   abierta: PendienteDeHoja | null;
@@ -81,6 +122,7 @@ export function HojaFotoAlRecabar({
   /** Abre la cámara o la galería (dentro del toque). */
   alTomar: (p: PendienteDeHoja, origen: OrigenFoto) => void;
 }) {
+  const fotos = useFotosQueYaTiene(abierta?.pendienteId ?? null);
   return (
     <Hoja
       abierto={abierta !== null}
@@ -90,19 +132,32 @@ export function HojaFotoAlRecabar({
       justa
       tamano="chico"
       acciones={
-        abierta ? <SalidasDeLaFoto key={abierta.pendienteId} p={abierta} {...salidas} /> : null
+        abierta ? (
+          <div className="flex w-full flex-col gap-1">
+            {fotos ? (
+              <BotonConSuFoto cuantas={fotos} alElegir={() => alCerrarConSuFoto(abierta)} />
+            ) : null}
+            <SalidasDeLaFoto p={abierta} fotos={fotos} {...salidas} />
+          </div>
+        ) : null
       }
     >
       {abierta ? (
         <div className="flex flex-col gap-2 pb-1" data-hoja-una-foto="">
+          {fotos ? <YaTieneFoto cuantas={fotos} /> : null}
           <button
             type="button"
             data-tomar-foto=""
             onClick={() => alTomar(abierta, "camara")}
-            className="flex min-h-40 flex-col items-center justify-center gap-1 rounded-[14px] border border-dashed border-borde bg-relleno-suave text-acento"
+            className={clases(
+              "flex flex-col items-center justify-center gap-1 rounded-[14px] border border-dashed border-borde bg-relleno-suave text-acento",
+              fotos ? "min-h-20" : "min-h-40",
+            )}
           >
             <Icono nombre="camara" tamano={26} />
-            <span className="text-subencabezado font-semibold text-texto">Tomar foto</span>
+            <span className="text-subencabezado font-semibold text-texto">
+              {fotos ? "Tomar otra foto" : "Tomar foto"}
+            </span>
           </button>
           <button
             type="button"
@@ -113,7 +168,7 @@ export function HojaFotoAlRecabar({
             <Icono nombre="cuadricula" tamano={16} /> Subir de la galería
           </button>
           <p className="text-pie text-texto-secundario">
-            {abierta.exigeFoto ? PIDE_FOTO : "Al guardar la foto queda hecho."}
+            {abierta.exigeFoto && !fotos ? PIDE_FOTO : "Al guardar la foto queda hecho."}
           </p>
         </div>
       ) : null}

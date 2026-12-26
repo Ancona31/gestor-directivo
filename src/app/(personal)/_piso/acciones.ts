@@ -15,7 +15,6 @@ import {
   deshacerAsignacion,
   deshacerBateria,
   deshacerFoto,
-  deshacerHecho,
   deshacerPendiente,
   ErrorCenso,
   fallaCenso,
@@ -42,6 +41,7 @@ import {
   type DiaAlta,
 } from "@/lib/datos/censo";
 import { deshacerHechoConFotos } from "@/lib/datos/censo/estudios-de-imagen";
+import { sinRespuestaDeLaBase } from "@/lib/datos/censo/errores";
 import { capturaConNombre, type ClienteDeCaptura } from "@/lib/datos/censo/exigir-captura";
 import { detalleResidente } from "@/lib/dominio/guardias";
 import {
@@ -83,15 +83,21 @@ const SESION_VENCIDA = "Tu sesión terminó. Vuelve a entrar para seguir.";
 async function conCaptura<T>(
   hacer: (cliente: ClienteDeCaptura) => Promise<T>,
   refrescar = true,
+  /** Sin respuesta de la base no se sabe si quedó: en vez de contestar que falló, la acción se cae. */
+  caerSinRespuesta = false,
 ): Promise<Resultado<T>> {
   const s = await capturaConNombre();
-  if (s === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
+  if (s === SIN_COMPROBAR) {
+    if (caerSinRespuesta) throw new Error("No se pudo comprobar la sesión");
+    return NO_SE_PUDO_COMPROBAR;
+  }
   if (!s) return { ok: false, error: SESION_VENCIDA, sesionVencida: true };
   try {
     const valor = await hacer(s.cliente);
     if (refrescar) refresh();
     return { ok: true, valor };
   } catch (e) {
+    if (caerSinRespuesta && sinRespuestaDeLaBase(e)) throw e;
     if (e instanceof ErrorCenso) {
       // Con `choque`, la pantalla enseña qué hay y pide ella los datos frescos: no se le mueve lo que tiene abierto.
       if (!e.choque && (e.codigo === "conflicto_version" || e.codigo === "ya_hecho")) refresh();
@@ -199,24 +205,15 @@ export async function deshacerPendienteAccion(
   });
 }
 
-/** «Deshacer» de cada hecho reciente de la lista de Pendientes (1386). */
-export async function deshacerHechoAccion(pendienteId: string, clave?: string): Promise<Resultado> {
-  return conCaptura(async (c) => {
-    await deshacerHecho(c, pendienteId, clave);
-    return undefined;
-  });
-}
-
-/** «Deshacer» de lo que quedó hecho con su foto: regresan los dos, la foto y el pendiente. */
-export async function deshacerHechoConFotosAccion(
+/**
+ * «Deshacer» de un hecho, con las fotos de ese mismo toque (1386, 1398). Si la base no contestó, la acción se cae a
+ * propósito: queda el aviso «No sabemos si se guardó», con «Reintentar» y la misma clave.
+ */
+export async function deshacerHechoAccion(
   pendienteId: string,
-  fotos: Parameters<typeof deshacerHechoConFotos>[2],
   clave?: string,
-): Promise<Resultado> {
-  return conCaptura(async (c) => {
-    await deshacerHechoConFotos(c, pendienteId, fotos, clave);
-    return undefined;
-  });
+): Promise<Resultado<{ fotoSeQueda: boolean }>> {
+  return conCaptura((c) => deshacerHechoConFotos(c, pendienteId, clave), true, true);
 }
 
 /** «Deshacer» de asignar: `quedo`, a quien se le asignó (null: a quien lo tome) (1386). */

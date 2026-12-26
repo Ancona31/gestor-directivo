@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { devices, expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { perderLaSiguienteRespuesta } from "./apoyo/red";
 import { abrirSeccion } from "./apoyo/secciones";
 import {
   psql,
@@ -259,6 +260,49 @@ test("otros pendientes: salen de la lista al resolverse, viven en su historial p
   await expect
     .poll(async () => (await abiertos(estanciaId)).some((x) => x.tipo === "otro"))
     .toBe(true);
+  await ctx.close();
+});
+
+test("se pierde la respuesta al deshacer uno: el otro se deshace igual, cada uno con su clave", async ({
+  browser,
+}) => {
+  const nombre = "Paciente Prueba Claves";
+  const { j, dispositivo, estanciaId } = await servicio(nombre);
+  const textos = ["Llamar a familiar", "Pedir cita de rehabilitación"];
+  const ids: string[] = [];
+  for (const t of textos) {
+    ids.push(await otro(dispositivo, estanciaId, t));
+    await resolver(dispositivo, ids.at(-1)!);
+  }
+  const ctx = await browser.newContext({
+    viewport: { width: 1440, height: 900 },
+    extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+  });
+  const page = await entrar(ctx, j);
+  const f = await ficha(page, estanciaId, nombre);
+  await f.getByRole("button", { name: /^Otros pendientes completados/ }).click();
+  const historial = page.getByRole("dialog", { name: "Otros pendientes completados" });
+  const deshacer = async (t: string) => {
+    await historial
+      .getByRole("button", { name: `Ver: ${t}` })
+      .last()
+      .click();
+    await page.getByRole("dialog", { name: t }).getByRole("button", { name: "Deshacer" }).click();
+  };
+  const reabierto = (id: string) =>
+    psql(
+      `select count(*) from public.pendientes where anterior_id = '${id}' and estado = 'abierto'`,
+    );
+  await perderLaSiguienteRespuesta(page, ids[0]);
+  await deshacer(textos[0]);
+  await expect(page.locator("[data-sin-respuesta]")).toBeVisible();
+  await page.locator("[data-sin-respuesta]").getByRole("button", { name: "Cerrar" }).click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: textos[0] })).toBeHidden();
+  await deshacer(textos[1]);
+  await expect(page.getByRole("dialog", { name: textos[1] })).toBeHidden();
+  await expect(page.getByText(/Esa clave ya se usó/)).toHaveCount(0);
+  await expect.poll(() => ids.map(reabierto).join()).toBe("1,1");
   await ctx.close();
 });
 

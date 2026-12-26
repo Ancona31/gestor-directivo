@@ -1,7 +1,9 @@
 import { randomUUID } from "node:crypto";
+import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 import { fotoDeHoja, usarRecorte } from "./apoyo/recorte";
+import { perderLaSiguienteRespuesta } from "./apoyo/red";
 import { esperarHidratacion } from "./apoyo/reposo";
 import {
   clienteAnonimo,
@@ -105,7 +107,7 @@ async function sembrar(cama: string, cuales: Cual[] = CUALES) {
     const r = await d.rpc("fn_pendiente_solicitar", { p_pendiente: id } as never);
     if (r.error) throw new Error(`solicitar: ${r.error.message}`);
   }
-  return { j, e, ids, nombre };
+  return { j, e, ids, nombre, d };
 }
 
 async function entrar(browser: Browser, j: Jefatura, t: Tam, persona = j.residente) {
@@ -163,7 +165,11 @@ const archivo = async (page: Page) => ({
 async function elegir(page: Page, h: Locator, conVistas: boolean, origen: "camara" | "galeria") {
   const f = await archivo(page);
   const espera = page.waitForEvent("filechooser");
-  if (conVistas) await h.locator(origen === "camara" ? "#tarjeta-ap" : "#tarjeta-galeria").click();
+  // Un TAC abre en sus cortes; lo demás, en AP.
+  if (conVistas)
+    await h
+      .locator(origen === "camara" ? "#tarjeta-ap, #tarjeta-corte" : "#tarjeta-galeria")
+      .click();
   else await h.locator(origen === "camara" ? "[data-tomar-foto]" : "[data-elegir-galeria]").click();
   await (await espera).setFiles(f);
 }
@@ -191,7 +197,7 @@ async function esSuHoja(page: Page, cual: Cual, noAplica = true) {
   const h = hoja(page, cual);
   await expect(h, cual).toBeVisible();
   await expect(page.locator("[data-hoja-cierre]")).toHaveCount(0);
-  await expect(h.getByRole("button", { name: /Tomar foto|^AP/ }).first()).toBeVisible();
+  await expect(h.getByRole("button", { name: /Tomar foto|^AP|^Corte 1/ }).first()).toBeVisible();
   await expect(h.getByRole("button", { name: /galería/ })).toBeVisible();
   const salidas = h.locator("[data-salidas-foto]");
   await expect(salidas.getByRole("button", { name: "Ya está, sin foto" })).toHaveCount(
@@ -455,6 +461,221 @@ test("el «Deshacer» de la lista también regresa las dos, y deja la foto que y
   await page.locator("[data-plegados]:visible").first().click();
   await page.locator("[data-deshacer-hecho]:visible").first().click();
   await expect.poll(() => quedo(s.ids.tac, s.e)).toBe("resuelto,abierto · 0");
+  await page.context().close();
+});
+
+// ── Lo que falla a medias ───────────────────────────────────────────────────────────
+
+/** Una foto ya guardada en ese pendiente (de otro aparato, o de un guardado que se cortó antes de cerrar). */
+async function yaConFoto(s: Awaited<ReturnType<typeof sembrar>>, id: string, vista?: string) {
+  const r = await s.d.rpc("fn_reservar_adjunto", {
+    p_estancia: s.e,
+    p_tipo: "estudio",
+    p_mime: "image/jpeg",
+    p_bytes: 50_000,
+    p_modalidad: vista === "corte" ? "tac" : "rx",
+    p_pendiente: id,
+    ...(vista ? { p_vista: vista } : {}),
+  } as never);
+  if (r.error) throw new Error(`reservar: ${r.error.message}`);
+  const a = (r.data as { archivo_id: string }).archivo_id;
+  psql(`set session_replication_role = replica;
+        update public.archivos set subido_en = now(), sha256 = sha256('${a}') where id = '${a}'`);
+  return a;
+}
+const viva = (archivo: string) =>
+  psql(`select anulado_en is null from public.archivos where id = '${archivo}'`) === "t";
+/** «Deshacer» en la lista, donde solo se sabe qué pendiente es. */
+async function deshacerDeLaLista(page: Page) {
+  await page.reload();
+  const plegados = page.locator("[data-plegados]:visible").first();
+  await esperarHidratacion(plegados);
+  await plegados.click();
+  await page.locator("[data-deshacer-hecho]:visible").first().click();
+}
+const noSabemos = (page: Page) => page.locator("[data-sin-respuesta]");
+
+/** La conexión con la base se corta mientras corre esa función, antes de que termine. */
+async function cortarLaBase(estancia: string, funcion: string, tocar: () => Promise<void>) {
+  const puerto = process.env.SUPABASE_BD_PUERTO ?? "54322";
+  const otra = spawn(
+    "psql",
+    [
+      "-X",
+      "-q",
+      "-c",
+      "begin",
+      "-c",
+      `select from public.estancias where id = '${estancia}' for update`,
+    ].concat(["-c", "select pg_sleep(60)"]),
+    {
+      env: {
+        ...process.env,
+        PGHOST: "127.0.0.1",
+        PGPORT: puerto,
+        PGUSER: "postgres",
+        PGPASSWORD: "postgres",
+        PGDATABASE: "postgres",
+        PGAPPNAME: "corta-la-base",
+      },
+      stdio: "ignore",
+    },
+  );
+  const matar = (w: string) =>
+    psql(
+      `select count(pg_terminate_backend(pid)) from pg_stat_activity where pid <> pg_backend_pid() and ${w}`,
+    );
+  const durmiendo = "application_name = 'corta-la-base' and query like '%pg_sleep%'";
+  try {
+    await expect
+      .poll(() => psql(`select count(*) from pg_stat_activity where ${durmiendo}`))
+      .toBe("1");
+    await tocar();
+    await expect
+      .poll(() => matar(`wait_event_type = 'Lock' and query like '%${funcion}%'`), {
+        timeout: 20_000,
+      })
+      .toBe("1");
+  } finally {
+    matar("application_name = 'corta-la-base'");
+    otra.kill();
+  }
+}
+
+test("«Deshacer» se corta entre el servidor y la base: el aviso se queda, sin texto técnico, y «Reintentar» lo termina", async ({
+  browser,
+}) => {
+  const s = await sembrar("F-9", ["torax"]);
+  const id = s.ids.torax;
+  const page = await entrar(browser, s.j, "tel");
+  await aPendientes(page);
+  await circulo(page, id).click();
+  await guardarSuFoto(page, "torax");
+  await expect.poll(() => quedo(id, s.e)).toBe("resuelto · 1");
+  await cortarLaBase(s.e, "fn_deshacer_", () => deshacer(page).click());
+  await expect(noSabemos(page)).toContainText("No sabemos si se guardó");
+  await page.waitForTimeout(5_000);
+  await expect(noSabemos(page)).toBeVisible();
+  await expect(page.getByText(/TypeError|fetch failed|terminating|PGRST/)).toHaveCount(0);
+  expect(quedo(id, s.e)).toBe("resuelto · 1");
+  await noSabemos(page).getByRole("button", { name: "Reintentar" }).click();
+  await expect(aviso(page, "Se deshizo")).toBeVisible();
+  await expect(noSabemos(page)).toHaveCount(0);
+  expect(quedo(id, s.e)).toBe("resuelto,abierto · 0");
+  await page.context().close();
+});
+
+test("la foto se subió mucho antes que el cierre: «Deshacer» de la lista también la quita", async ({
+  browser,
+}) => {
+  const s = await sembrar("F-10", ["torax"]);
+  const id = s.ids.torax;
+  const page = await entrar(browser, s.j, "tel");
+  await aPendientes(page);
+  await circulo(page, id).click();
+  await guardarSuFoto(page, "torax");
+  await expect.poll(() => quedo(id, s.e)).toBe("resuelto · 1");
+  // El cierre se reintentó a los cuatro minutos.
+  psql(`set session_replication_role = replica;
+        update public.archivos set subido_en = subido_en - interval '4 minutes'
+         where id = (select archivo_id from public.adjuntos where pendiente_id = '${id}')`);
+  await deshacerDeLaLista(page);
+  await expect(aviso(page, "Se deshizo")).toBeVisible();
+  await expect.poll(() => quedo(id, s.e)).toBe("resuelto,abierto · 0");
+  await page.context().close();
+});
+
+test("«Deshacer» de la lista no quita la foto que ya tenía, tampoco al reintentar", async ({
+  browser,
+}) => {
+  const s = await sembrar("F-11", ["torax", "control"]);
+  // Guardadas hace menos de dos minutos, por la misma persona.
+  const antes = {
+    torax: await yaConFoto(s, s.ids.torax),
+    control: await yaConFoto(s, s.ids.control, "ap"),
+  };
+  const page = await entrar(browser, s.j, "pc");
+  for (const c of ["control", "torax"] as const) {
+    await aPendientes(page);
+    await circulo(page, s.ids[c]).click();
+    const h = hoja(page, c);
+    await expect(h.getByText("Ya tiene 1 foto guardada")).toBeVisible();
+    await guardarSuFoto(page, c);
+    await expect.poll(() => cadena(s.ids[c])).toBe("resuelto");
+    await expect(deshacer(page).first()).toBeVisible();
+    const suya = psql(`select archivo_id from public.adjuntos
+      where pendiente_id = '${s.ids[c]}' and archivo_id <> '${antes[c]}'`);
+    await page.reload();
+    await perderLaSiguienteRespuesta(page, s.ids[c]);
+    const plegados = page.locator("[data-plegados]:visible").first();
+    await esperarHidratacion(plegados);
+    await plegados.click();
+    await page.locator("[data-deshacer-hecho]:visible").first().click();
+    await noSabemos(page).getByRole("button", { name: "Reintentar" }).click();
+    await expect(noSabemos(page)).toHaveCount(0);
+    expect(cadena(s.ids[c])).toBe("resuelto,abierto");
+    expect(viva(suya), `${c}: la de ese toque`).toBe(false);
+    expect(viva(antes[c]), `${c}: la de antes`).toBe(true);
+    // Fuera de la lista para la vuelta que sigue.
+    psql(`update public.pendientes set estado = 'cancelado', cerrado_en = now(), cierre_decision = 'no_aplica'
+           where anterior_id = '${s.ids[c]}' and estado = 'abierto'`);
+  }
+  await page.context().close();
+});
+
+test("cerrado antes de que la base anotara su foto: se reabre y dice «La foto se queda»", async ({
+  browser,
+}) => {
+  const s = await sembrar("F-12", ["torax"]);
+  const id = s.ids.torax;
+  const page = await entrar(browser, s.j, "tel");
+  await aPendientes(page);
+  await circulo(page, id).click();
+  await guardarSuFoto(page, "torax");
+  await expect.poll(() => quedo(id, s.e)).toBe("resuelto · 1");
+  psql(`update public.pendientes set datos = datos - 'fotos_del_cierre' where id = '${id}'`);
+  await deshacerDeLaLista(page);
+  await expect(aviso(page, "Se deshizo")).toContainText("La foto se queda");
+  expect(quedo(id, s.e)).toBe("resuelto,abierto · 1");
+  await page.context().close();
+});
+
+test("ya tiene foto: la hoja lo dice, se cierra con ella y no ofrece «sin foto»", async ({
+  browser,
+}) => {
+  const s = await sembrar("F-13", ["torax", "tac"]);
+  await yaConFoto(s, s.ids.torax);
+  await yaConFoto(s, s.ids.tac, "corte");
+  const page = await entrar(browser, s.j, "tel");
+  await aPendientes(page);
+  for (const c of ["torax", "tac"] as const) {
+    await circulo(page, s.ids[c]).click();
+    const h = hoja(page, c);
+    await expect(h.getByText("Ya tiene 1 foto guardada")).toBeVisible();
+    await expect(h.getByRole("button", { name: "Ya está, sin foto" })).toHaveCount(0);
+    await captura(page, `ya-tiene-foto-${c}`);
+    await h.getByRole("button", { name: "Ya está, con su foto" }).click();
+    await expect(aviso(page, "Hecho con foto")).toContainText(ESPERADA[c]);
+    await expect.poll(() => cadena(s.ids[c])).toBe("resuelto");
+  }
+  expect(fotosVivas(s.e)).toBe(2);
+  await page.context().close();
+});
+
+test("un TAC abre en «TAC»; lo demás, en «Radiografía»", async ({ browser }) => {
+  const s = await sembrar("F-14", ["tac", "control"]);
+  const page = await entrar(browser, s.j, "tel");
+  await aPendientes(page);
+  for (const [c, tipo] of [
+    ["tac", "TAC"],
+    ["control", "Radiografía"],
+  ] as const) {
+    await circulo(page, s.ids[c]).click();
+    await expect(hoja(page, c).getByRole("radio", { name: tipo })).toBeChecked();
+    await captura(page, `abre-en-${c}`);
+    await page.keyboard.press("Escape");
+    await expect(hoja(page, c)).toBeHidden();
+  }
   await page.context().close();
 });
 

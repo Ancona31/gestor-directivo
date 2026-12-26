@@ -14,9 +14,20 @@ import { useState } from "react";
 import { Aviso, Boton, Hoja } from "@/componentes/ui";
 import { RanurasDeEstudio, type FotoTomada } from "@/componentes/fotos/RanurasDeEstudio";
 import { useFotosDeEstudio } from "@/componentes/fotos/useFotosDeEstudio";
-import { ETIQUETA_VISTA, resumenDeVistas } from "@/lib/dominio/censo/estudios-de-imagen";
+import {
+  ETIQUETA_VISTA,
+  resumenDeVistas,
+  tipoPedido,
+} from "@/lib/dominio/censo/estudios-de-imagen";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
-import { PIDE_FOTO, SalidasDeLaFoto, type SalidasDeLaHoja } from "./HojaFotoAlRecabar";
+import {
+  BotonConSuFoto,
+  PIDE_FOTO,
+  SalidasDeLaFoto,
+  useFotosQueYaTiene,
+  YaTieneFoto,
+  type SalidasDeLaHoja,
+} from "./HojaFotoAlRecabar";
 import {
   cerrarEstudioConFotosAccion,
   prepararEstudioAccion,
@@ -51,14 +62,9 @@ export function HojaEstudioDeImagen({
   /**
    * Ya subidas y confirmadas: «Rx AP y lateral», y el pendiente que quedó contestado. `cerro`: el que ya
    * existía y quedó hecho con ellas (para «Deshacer»); null si otra persona ya lo había cerrado o nació
-   * con las fotos. `archivos`: las que se guardaron, para «Deshacer».
+   * con las fotos.
    */
-  alGuardar: (
-    resumen: string,
-    pendienteId: string,
-    cerro: string | null,
-    archivos: string[],
-  ) => void;
+  alGuardar: (resumen: string, pendienteId: string, cerro: string | null) => void;
 }) {
   const [fotos, setFotos] = useState<FotoTomada[]>([]);
   const subida = useFotosDeEstudio();
@@ -69,6 +75,8 @@ export function HojaEstudioDeImagen({
   const [usando, setUsando] = useState(false);
   const ocupado = preparando || usando || subida.fase === "subiendo";
   const tipo = destino?.tipo ?? "rx_lesion";
+  const guardadas = useFotosQueYaTiene(salidas?.p.pendienteId ?? null);
+  const yaTiene = guardadas ?? 0;
 
   const soltar = () => {
     for (const f of fotos) URL.revokeObjectURL(f.url);
@@ -103,8 +111,8 @@ export function HojaEstudioDeImagen({
     const ok = await subida.subir(
       { estanciaId: destino.estanciaId, pendienteId },
       fotos,
-      async () => {
-        const c = await cerrarEstudioConFotosAccion(pendienteId).catch(
+      async (guardado) => {
+        const c = await cerrarEstudioConFotosAccion(pendienteId, true, guardado).catch(
           siFallaLaAccion(() => ({ ok: false as const, error: "No hubo conexión." })),
         );
         if (!c.ok) return { ok: false, error: c.error };
@@ -116,9 +124,8 @@ export function HojaEstudioDeImagen({
     if (!ok) return;
     const resumen = resumenDeVistas(fotos);
     if (manda) return setNoAplica({ pendienteId: manda, resumen });
-    const archivos = subida.guardados();
     soltar();
-    alGuardar(resumen, pendienteId, cerro, archivos);
+    alGuardar(resumen, pendienteId, cerro);
   }
 
   /** «Dejarla»: la imagen sí aplica y queda hecha con la foto recién guardada. */
@@ -136,7 +143,7 @@ export function HojaEstudioDeImagen({
     if (!r.ok) return setErrorAlPreparar(r.error);
     const { resumen } = noAplica;
     soltar();
-    alGuardar(resumen, r.valor.pendienteId, null, []);
+    alGuardar(resumen, r.valor.pendienteId, null);
   }
 
   const titulo = destino?.falta
@@ -163,24 +170,31 @@ export function HojaEstudioDeImagen({
           </>
         ) : (
           <div className="flex w-full flex-col gap-1">
-            <Boton
-              ancho="completo"
-              disabled={!fotos.length || ocupado}
-              onClick={() => void guardar()}
-              data-guardar-estudio=""
-            >
-              {preparando
-                ? "Subiendo…"
-                : ocupado
-                  ? `Subiendo… ${Math.round(subida.progreso * 100)} %`
-                  : subida.error?.reintentable
-                    ? "Reintentar"
-                    : "Guardar"}
-            </Boton>
+            {salidas && yaTiene && !fotos.length ? (
+              <BotonConSuFoto
+                cuantas={yaTiene}
+                alElegir={() => salidas.alCerrarConSuFoto(salidas.p)}
+              />
+            ) : (
+              <Boton
+                ancho="completo"
+                disabled={!fotos.length || ocupado}
+                onClick={() => void guardar()}
+                data-guardar-estudio=""
+              >
+                {preparando
+                  ? "Subiendo…"
+                  : ocupado
+                    ? `Subiendo… ${Math.round(subida.progreso * 100)} %`
+                    : subida.error?.reintentable
+                      ? "Reintentar"
+                      : "Guardar"}
+              </Boton>
+            )}
             {salidas ? (
               <SalidasDeLaFoto
-                key={salidas.p.pendienteId}
                 {...salidas}
+                fotos={guardadas}
                 deshabilitado={fotos.length > 0 || ocupado}
               />
             ) : null}
@@ -200,12 +214,18 @@ export function HojaEstudioDeImagen({
           </Aviso>
         ) : (
           <>
+            {yaTiene ? <YaTieneFoto cuantas={yaTiene} /> : null}
             <p className="text-pie text-texto-secundario">
               Una sola proyección es válida; la otra se puede agregar después sin que quede
-              pendiente.{salidas?.p.exigeFoto ? ` ${PIDE_FOTO}` : ""}
+              pendiente.{salidas?.p.exigeFoto && !yaTiene ? ` ${PIDE_FOTO}` : ""}
             </p>
             {destino ? (
-              <RanurasDeEstudio prefijo="tarjeta" fotos={fotos} alCambiar={setFotos} />
+              <RanurasDeEstudio
+                prefijo="tarjeta"
+                fotos={fotos}
+                alCambiar={setFotos}
+                alAbrir={tipoPedido(destino.nombre)}
+              />
             ) : null}
           </>
         )}

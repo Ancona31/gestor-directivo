@@ -18,6 +18,7 @@ import {
   abreMaterial,
   esperaQueLlegue,
   CICLO_DE_SOLICITUD,
+  avisoDeDeshecho,
   cierreDe,
   deAlta,
   estudiosDePendiente,
@@ -27,7 +28,6 @@ import {
   fotoEsEstudio,
   NOTA_CON_FOTO,
   nombreDeImagen,
-  seCerroConSuFoto,
   materialEscrito,
   cierraConSuFoto,
   cirugiaPorCerrar,
@@ -39,7 +39,6 @@ import {
   seRecabaConUnToque,
   tiempoDe,
   type AsignacionPendiente,
-  type CierreDePendiente,
   type EstudiosDelPendiente,
   type FijoBateria,
   type NodoHilo,
@@ -69,7 +68,6 @@ import {
   deshacerAsignacionAccion,
   deshacerFotoAccion,
   deshacerHechoAccion,
-  deshacerHechoConFotosAccion,
   deshacerPendienteAccion,
   marcarPreparacionAccion,
   resolverPendienteAccion,
@@ -101,6 +99,7 @@ import { HojaLabEspecial } from "./HojaLabEspecial";
 import { pideFoto } from "@/lib/dominio/pendientes-recurrentes";
 import {
   agregarResultadoAccion,
+  cerrarConSuFotoAccion,
   cerrarPendienteAccion,
   deshacerValoracionAccion,
   solicitarSinImprimirAccion,
@@ -141,7 +140,7 @@ interface AvisoPiso {
 /** Cómo se deshace lo que se acaba de guardar (`piso.conDeshacer`). */
 export interface LoQueSeDeshace<A extends unknown[]> {
   nombre: string;
-  accion: (...args: A) => Promise<Resultado>;
+  accion: (...args: A) => Promise<Resultado<{ fotoSeQueda: boolean } | undefined>>;
   args: (clave: string) => [...NoInfer<A>];
   sobre?: string;
   /** El segundo renglón de «Se deshizo». */
@@ -255,7 +254,7 @@ interface ValorPiso {
   /** El botón «Deshacer» de un aviso: lo deshace, regresa el pendiente a la lista y lo dice. */
   conDeshacer: <A extends unknown[]>(p: LoQueSeDeshace<A>) => NonNullable<AvisoPiso["accion"]>;
   /** «Deshacer» de un hecho reciente de la lista (1386): al completar varios, cada uno trae el suyo. */
-  deshacerHecho: (cierre: CierreDePendiente, texto: string) => void;
+  deshacerHecho: (pendienteId: string, texto: string) => void;
   /** Manejo común del resultado de una acción: error o sesión vencida. */
   revisar: <T>(r: Resultado<T>) => r is { ok: true; valor: T };
   sesionVencida: boolean;
@@ -742,11 +741,15 @@ export function ProveedorPiso({
     ({ nombre, accion, args, sobre, mensaje, pendienteId, alDeshacer }) => ({
       etiqueta: "Deshacer",
       alElegir: () =>
-        guardarAccion(iniciar, { nombre, sobre, accion, args, repetible: true }, (d: Resultado) => {
+        guardarAccion(iniciar, { nombre, sobre, accion, args, repetible: true }, (d) => {
           if (!revisar(d)) return;
           if (pendienteId) quitar(pendienteId);
           alDeshacer?.();
-          mostrar({ titulo: "Se deshizo", mensaje, icono: "deshacer", tono: "acento" });
+          mostrar({
+            ...avisoDeDeshecho(Boolean(d.valor?.fotoSeQueda), mensaje),
+            icono: "deshacer",
+            tono: "acento",
+          });
         }),
     }),
     [mostrar, revisar, quitar],
@@ -756,7 +759,7 @@ export function ProveedorPiso({
    * estaba así), sin él: no hay nada propio que deshacer.
    */
   const deshacerPendiente = useCallback(
-    (pendienteId: string, mensaje: string) =>
+    (pendienteId: string, mensaje?: string) =>
       conDeshacer({
         nombre: "Deshacer el pendiente",
         sobre: `pendiente:${pendienteId}`,
@@ -767,14 +770,15 @@ export function ProveedorPiso({
       }),
     [conDeshacer],
   );
-  /** Lo que se cerró con su foto: regresan los dos. */
+  /** De un hecho, con las fotos de ese mismo toque (1398). */
   const deshacerConFotos = useCallback(
-    (pendienteId: string, mensaje: string, fotos: readonly string[] | CierreDePendiente) =>
+    (pendienteId: string, mensaje: string) =>
       conDeshacer({
-        nombre: "Deshacer la foto y el pendiente",
+        // Otro nombre que el de arriba: el nombre y los datos eligen la clave, y son dos operaciones.
+        nombre: "Deshacer lo hecho",
         sobre: `pendiente:${pendienteId}`,
-        accion: deshacerHechoConFotosAccion,
-        args: (clave) => [pendienteId, fotos, clave],
+        accion: deshacerHechoAccion,
+        args: (clave) => [pendienteId, clave],
         mensaje,
         pendienteId,
         alDeshacer: () => setVersionFotos((v) => v + 1),
@@ -782,19 +786,8 @@ export function ProveedorPiso({
     [conDeshacer],
   );
   const deshacerHecho = useCallback<ValorPiso["deshacerHecho"]>(
-    (cierre, texto) =>
-      (seCerroConSuFoto(cierre)
-        ? deshacerConFotos(cierre.pendienteId, texto, cierre)
-        : conDeshacer({
-            nombre: "Deshacer el pendiente",
-            sobre: `pendiente:${cierre.pendienteId}`,
-            accion: deshacerHechoAccion,
-            args: (clave) => [cierre.pendienteId, clave],
-            mensaje: texto,
-            pendienteId: cierre.pendienteId,
-          })
-      ).alElegir(),
-    [conDeshacer, deshacerConFotos],
+    (pendienteId, texto) => deshacerConFotos(pendienteId, texto).alElegir(),
+    [deshacerConFotos],
   );
   const avisarConDeshacer = useCallback(
     (
@@ -1312,14 +1305,14 @@ export function ProveedorPiso({
   const cerrarConSuFoto = (o: ObjetivoFoto, archivoId: string | null) => {
     const mensaje = [o.nombre ?? o.texto, o.paciente].filter(Boolean).join(" · ");
     ocultar(o.pendienteId);
-    if (esDeImagen(o.tipo)) {
+    if (esDeImagen(o.tipo) && archivoId) {
       guardarAccion(
         enSegundoPlano,
         {
           nombre: "Marcar hecho",
           sobre: `pendiente:${o.pendienteId}`,
-          accion: cerrarPendienteAccion,
-          args: () => [o.pendienteId, NOTA_CON_FOTO],
+          accion: cerrarConSuFotoAccion,
+          args: (clave) => [o.pendienteId, archivoId, clave],
           repetible: true,
         },
         (r) => {
@@ -1329,10 +1322,7 @@ export function ProveedorPiso({
             mensaje,
             icono: "cheque",
             tono: "verde",
-            accion:
-              r.valor.cambio && archivoId
-                ? deshacerConFotos(o.pendienteId, mensaje, [archivoId])
-                : undefined,
+            accion: r.valor.cambio ? deshacerConFotos(o.pendienteId, mensaje) : undefined,
           });
         },
         () => quitar(o.pendienteId),
@@ -1350,9 +1340,45 @@ export function ProveedorPiso({
       },
       (r) => {
         if (!revisar(r)) return quitar(o.pendienteId);
-        avisarConDeshacer("Hecho con foto", mensaje, o.pendienteId, "cheque", r.valor.cambio);
+        // La foto de una evidencia no se borra al deshacer (Ángel, 26 dic): el círculo ya no pide otra.
+        mostrar({
+          titulo: "Hecho con foto",
+          mensaje,
+          icono: "cheque",
+          tono: "verde",
+          accion: r.valor.cambio
+            ? deshacerPendiente(o.pendienteId, avisoDeDeshecho(true, mensaje).mensaje)
+            : undefined,
+        });
       },
       () => quitar(o.pendienteId),
+    );
+  };
+
+  /** «Ya está, con su foto»: la que ya tenía guardada. Al deshacer se queda: no la puso este toque. */
+  const cerrarConLaQueTiene = (p: PendienteDeHoja) => {
+    const mensaje = [nombreDeImagen(p), p.paciente].filter(Boolean).join(" · ");
+    ocultar(p.pendienteId);
+    guardarAccion(
+      enSegundoPlano,
+      {
+        nombre: "Marcar hecho",
+        sobre: `pendiente:${p.pendienteId}`,
+        accion: cerrarPendienteAccion,
+        args: () => [p.pendienteId, NOTA_CON_FOTO],
+        repetible: true,
+      },
+      (r) => {
+        if (!revisar(r)) return quitar(p.pendienteId);
+        mostrar({
+          titulo: "Hecho con foto",
+          mensaje,
+          icono: "cheque",
+          tono: "verde",
+          accion: r.valor.cambio ? deshacerConFotos(p.pendienteId, mensaje) : undefined,
+        });
+      },
+      () => quitar(p.pendienteId),
     );
   };
 
@@ -1374,6 +1400,10 @@ export function ProveedorPiso({
     alCerrarSinFoto: (h: PendienteDeHoja) => {
       cerrar();
       resolver(h.pendienteId, h.texto, h, { sinFoto: "directo" });
+    },
+    alCerrarConSuFoto: (h: PendienteDeHoja) => {
+      cerrar();
+      cerrarConLaQueTiene(h);
     },
     alReimprimir: (h: PendienteDeHoja) => {
       cerrar();
@@ -1760,7 +1790,7 @@ export function ProveedorPiso({
           setEstudio(null);
           if (conFotos) setVersionFotos((v) => v + 1);
         }}
-        alGuardar={(resumen, pendienteId, cerro, archivos) => {
+        alGuardar={(resumen, pendienteId, cerro) => {
           setEstudio(null);
           const nombre = estudio?.nombre;
           const mensaje = [nombre, resumen, estudio?.paciente].filter(Boolean).join(" · ");
@@ -1775,7 +1805,7 @@ export function ProveedorPiso({
                 ? "Foto de control guardada"
                 : "Estudio guardado",
             mensaje,
-            accion: cerro ? deshacerConFotos(cerro, mensaje, archivos) : undefined,
+            accion: cerro ? deshacerConFotos(cerro, mensaje) : undefined,
             icono: "cheque",
             tono: "verde",
           });

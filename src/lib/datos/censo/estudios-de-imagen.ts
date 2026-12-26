@@ -12,12 +12,11 @@ import type {
   MomentoEstudio,
   MotivoSinEstudio,
 } from "@/lib/dominio/censo/estudios-de-imagen";
-import { fotosDeEseCierre, type Adjunto, type CierreDePendiente } from "@/lib/dominio/censo";
-import { PARA_DESHACER_MS } from "@/lib/dominio/pendientes-de-hoy";
+import type { Adjunto } from "@/lib/dominio/censo";
 import { pideFoto } from "@/lib/dominio/pendientes-recurrentes";
-import { conUnReintento } from "@/lib/datos/errores";
+import { conUnReintento, faltaLaFuncion } from "@/lib/datos/errores";
 import { ErrorCenso, errorCenso } from "./errores";
-import { deshacerFoto, deshacerHecho } from "./operaciones";
+import { deshacerHecho } from "./operaciones";
 
 type FuncionesApp = Database["app"]["Functions"];
 
@@ -177,32 +176,68 @@ export async function fotosDelPendiente(
   return (await llamar(cliente, "fotos_del_pendiente", { p_pendiente: pendienteId })) as Adjunto[];
 }
 
-/** Lo que tardan las llamadas: que el tiempo no se acabe entre deshacer el pendiente y quitar su foto. */
-const MARGEN_MS = 15_000;
+/** Corre `nueva`; si la base aún no tiene esa función (la app se publicó antes), `deAntes`. */
+async function oDeAntes<T>(nueva: () => Promise<T>, deAntes: () => Promise<T>): Promise<T> {
+  try {
+    return await nueva();
+  } catch (e) {
+    if (e instanceof ErrorCenso && faltaLaFuncion(e.sqlstate)) return deAntes();
+    throw e;
+  }
+}
+
+export interface CierreConFotos {
+  /** El que quedó cerrado; «cancelado»: mientras se subían, otra persona marcó «No aplica». */
+  pendienteId: string;
+  estado: "abierto" | "resuelto" | "cancelado";
+  nota: string | null;
+  /** Lo cerró este guardado: hay algo propio que deshacer. Repetirlo con la misma clave contesta lo mismo. */
+  cambio: boolean;
+}
 
 /**
- * «Deshacer» de lo que se cerró con su foto (Ángel, 26 dic): regresa el pendiente y quita las fotos de ese guardado
- * (`fotos`: los archivos, o el cierre como lo trae la lista). La base no quita la foto con que algo sigue hecho: primero
- * el pendiente. Por eso, antes de tocar nada, se comprueba que esas fotos sigan ahí y a tiempo; lo demás que haya
- * cambiado lo dice la base (`app.rechazar_si_cambio`) antes de reabrir.
+ * Cierra el pendiente con las fotos que se acaban de guardar (1398). La base anota cuáles son, para que «Deshacer»
+ * regrese justo eso. Sin esa función, `deAntes` cierra como siempre y, al deshacer, la foto se queda.
+ */
+export async function cerrarConFotos(
+  cliente: ClienteSupabase,
+  d: { pendienteId: string; archivos: readonly string[]; clave: string; nota?: string },
+  deAntes: () => Promise<CierreConFotos>,
+): Promise<CierreConFotos> {
+  return oDeAntes(async () => {
+    const r = (await llamar(cliente, "fn_cerrar_con_fotos", {
+      p_pendiente: d.pendienteId,
+      p_fotos: [...d.archivos],
+      p_clave: d.clave,
+      ...(d.nota ? { p_nota: d.nota } : {}),
+    })) as Omit<CierreConFotos, "pendienteId"> & { pendiente_id: string };
+    return { pendienteId: r.pendiente_id, estado: r.estado, nota: r.nota, cambio: r.cambio };
+  }, deAntes);
+}
+
+/**
+ * «Deshacer» de cualquier hecho: regresa el pendiente y, con él, las fotos de ese mismo toque, todo o nada (1398).
+ * `fotoSeQueda`: no consta qué fotos eran las de ese cierre, y las que tiene ahí siguen.
  */
 export async function deshacerHechoConFotos(
   cliente: ClienteSupabase,
   pendienteId: string,
-  fotos: readonly string[] | CierreDePendiente,
   clave?: string,
-): Promise<void> {
-  const vivas = await fotosDelPendiente(cliente, pendienteId);
-  const suyas = "tipo" in fotos ? fotosDeEseCierre(vivas, fotos) : fotos;
-  for (const id of suyas) {
-    const viva = vivas.find((f) => f.archivo_id === id);
-    // Ya no está: si la anuló otra persona, la base dice quién; si la quitó este mismo «Deshacer», sigue.
-    if (!viva) await deshacerFoto(cliente, id);
-    else if (Date.now() - Date.parse(viva.subido_en) > PARA_DESHACER_MS - MARGEN_MS)
-      throw new ErrorCenso("regla", "Ya pasó el tiempo para deshacer");
-  }
-  await deshacerHecho(cliente, pendienteId, clave);
-  for (const id of suyas) await deshacerFoto(cliente, id);
+): Promise<{ fotoSeQueda: boolean }> {
+  return oDeAntes(
+    async () => {
+      const r = (await llamar(cliente, "fn_deshacer_con_fotos", {
+        p_pendiente: pendienteId,
+        ...(clave ? { p_clave: clave } : {}),
+      })) as { se_queda: boolean };
+      return { fotoSeQueda: r.se_queda };
+    },
+    async () => {
+      const fotos = await fotosGuardadas(cliente, pendienteId);
+      await deshacerHecho(cliente, pendienteId, clave);
+      return { fotoSeQueda: fotos > 0 };
+    },
+  );
 }
 
 /** De estos pendientes, los que se pidieron «Con foto» y aún no la tienen (1315). */
