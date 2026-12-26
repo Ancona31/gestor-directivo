@@ -1,0 +1,328 @@
+#!/usr/bin/env bash
+# Guardados de Quirófano que se pisan: dos personas (Ana, jefa; Beto, suplente y moderador) cambian lo mismo, cada
+# guardado en su propia conexión y con lo que manda la pantalla. Cada caso mira lo que quedó en la base.
+# Uso: BD_LOCAL=<base> supabase/tests/guardados_quirofano.sh   (la base ya con migraciones)
+# Crea dos unidades ficticias con ids al azar y las borra al terminar. Contexto: docs/propuestas/fase-1-guardados.md §2.
+set -euo pipefail
+
+GUARDADOS_MODULO=quirofano
+source "$(dirname "$0")/lib/guardados.sh"
+
+BD="${BD_LOCAL:-gestor_local}"
+export PGHOST="${PGHOST:-localhost}" PGPORT="${PGPORT:-5432}"
+export PGUSER="${PGUSER:-postgres}" PGPASSWORD="${PGPASSWORD:-postgres}" PGDATABASE="$BD"
+
+q() { psql -X -q -At -v ON_ERROR_STOP=1 "$@"; }
+uuid() { q -c "select gen_random_uuid()"; }
+
+TMP="$(mktemp -d)"
+U="$(uuid)"; S="$(uuid)"; ANA="$(uuid)"; BETO="$(uuid)"; CA="$(uuid)"; CB="$(uuid)"; PM1="$(uuid)"; PM2="$(uuid)"
+UV="$(uuid)"; SV="$(uuid)"; PV="$(uuid)"
+
+limpiar() {
+  q <<SQL >/dev/null 2>&1 || true
+set session_replication_role = replica;
+delete from auditoria.cambios where cadena_id in ('$S', '$SV');
+delete from auditoria.cadenas where cadena_id in ('$S', '$SV');
+SQL
+  if ! q -v unidades="$U,$UV" -f "$(dirname "$0")/lib/barrer_unidades.sql" >/dev/null 2>"$TMP/barrido"; then
+    echo "  ✗ limpieza: $(grep -m1 -oE 'Quedaron.*|ERROR.*' "$TMP/barrido")"
+    rm -rf "$TMP"
+    exit 1
+  fi
+  q -c "delete from auth.users where id in ('$CA', '$CB')" >/dev/null 2>&1 || true
+  rm -rf "$TMP"
+}
+trap limpiar EXIT
+
+# como <cuenta> <sql>: conexión nueva, como authenticated. Da la última salida, o «RECHAZO <código> …».
+como() {
+  local r
+  r="$({ echo "set role authenticated;
+    do \$c\$ begin perform set_config('request.jwt.claim.sub', '$1', false),
+      set_config('request.jwt.claims', '{\"session_id\":\"' || gen_random_uuid() || '\"}', false); end \$c\$;"
+    echo "$2"; } | psql -X -q -At -v VERBOSITY=verbose 2>&1 || true)"
+  if [[ "$r" == *"ERROR:  "* ]]; then r="${r#*ERROR:  }"; echo "RECHAZO ${r%%$'\n'*}"; else echo "${r##*$'\n'}"; fi
+}
+ana() { como "$CA" "select $1"; }
+beto() { como "$CB" "select $1"; }
+# Lo que tiene que entrar para que el caso sirva: si se rechaza, la prueba se detiene.
+entra() { local r; r="$("$@")"; [[ "$r" != RECHAZO* ]] || { echo "  ✗ preparación: $2 → $r" >&2; exit 1; }; echo "$r"; }
+primero() { entra "$@" >/dev/null; }
+quedo() { q -c "select coalesce(($1), false)"; }
+
+q >/dev/null <<SQL
+begin;
+insert into public.unidades (id, nombre) values ('$U', 'Hospital guardados quirófano'), ('$UV', 'Hospital vecino');
+insert into public.servicios (id, unidad_id, nombre, clave) values
+  ('$S', '$U', 'Ortopedia', 'gua-${S:0:8}'), ('$SV', '$UV', 'Ortopedia', 'gua-${SV:0:8}');
+insert into public.configuracion_servicio (servicio_id, unidad_id) values ('$S', '$U'), ('$SV', '$UV');
+insert into auth.users (id, is_anonymous) values ('$CA', false), ('$CB', false);
+insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, auth_user_id) values
+  ('$ANA', '$U', '$S', 'jefe', 'Ana Ficticia', '$CA'), ('$BETO', '$U', '$S', 'medico_base', 'Beto Ficticio', '$CB'),
+  ('$PM1', '$U', '$S', 'colegiada_medico', 'Uróloga Ficticia', null), ('$PM2', '$U', '$S', 'colegiada_medico', 'Urólogo Ficticio', null),
+  ('$PV', '$UV', '$SV', 'jefe', 'Vecina Ficticia', null);
+insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula)
+  values ('$BETO', '$U', '$S', '8' || lpad(floor(random() * 1e8)::bigint::text, 8, '0'));
+insert into public.suplencias_jefatura (unidad_id, servicio_id, personal_id, desde, hasta)
+  values ('$U', '$S', '$BETO', current_date - 2, current_date + 30);
+insert into public.colegiada_miembros (personal_id, unidad_id, servicio_id, tipo, servicio_origen_nombre)
+  select p, '$U', '$S', 'colegiada_medico', 'Urología' from unnest(array['$PM1', '$PM2']::uuid[]) p;
+insert into privado.colegiada_anfitrion (unidad_id, servicio_id) values ('$U', '$S');
+select app.proteger_guardados('$S', 'quirofano', true);
+commit;
+SQL
+primero ana "app.fn_estrenar_quirofano()"
+primero ana "app.fn_nombrar_moderador('$BETO', '$S')"
+servicio() { q -c "select id from public.servicios_hospital where unidad_id = '$U' and $1"; }
+TYO="$(servicio "servicio_argus_id = '$S'")"; URO="$(servicio "nombre ilike 'urolog%'")"; CG="$(servicio "upper(abreviatura) = 'CG'")"
+PROPIA="$(entra ana "app.fn_guardar_sala(null, '{\"nombre\":\"Propia\"}', null)")"
+SALA="$(entra ana "app.fn_guardar_sala(null, '{\"nombre\":\"Colegiada\"}', null)")"
+primero ana "app.fn_mesa_guardar_permitidos('$PROPIA', false, '[\"$TYO\"]')"
+# Martes con ese día y los dos siguientes sin festivo.
+D="$(q -c "with h as (select app.lunes_de(app.hoy_de_la_unidad('$U')) + 15 + 7 * g as d from generate_series(0, 5) g)
+  select min(d) from h where not exists (select from app.festivos_de_unidad('$U', d, d + 2))")"
+version() { q -c "select version from public.$1 where id = '$2'"; }
+huella_vecina() {
+  q -c "select md5(concat((select c::text from public.configuracion_servicio c where servicio_id = '$SV'),
+    (select string_agg(p::text, '' order by id) from public.personal p where unidad_id = '$UV'),
+    (select string_agg(h::text, '' order by id) from public.servicios_hospital h where unidad_id = '$UV')))"
+}
+VECINA="$(huella_vecina)"
+
+externa() { # nss, código, texto → cirugía de consulta externa lista para programar
+  q <<SQL
+with p as (insert into public.pacientes (unidad_id, servicio_id, nss, agregado, nombre_completo)
+    values ('$U', '$S', '980120001$1', '1M1990OR', 'Externa Ficticia $1') returning id),
+  c as (insert into public.cirugias (unidad_id, servicio_id, paciente_id, origen, procedimiento_planeado_cie9, procedimiento_planeado_texto,
+      diagnostico_cie10, diagnostico_texto)
+    select '$U', '$S', id, 'externa', $2, $3, 'S72.0', 'Fractura ficticia Garden IV' from p returning id)
+insert into public.solicitudes_externa (unidad_id, servicio_id, cirugia_id, edad, labs_fecha, vpo_fecha, vpa_fecha, declarado_por,
+    declarado_en, enviada_el, clave_idempotencia)
+  select '$U', '$S', id, 40, current_date - 3, current_date - 3, current_date - 3, '$ANA', now(), current_date - 2, gen_random_uuid()
+    from c returning cirugia_id;
+SQL
+}
+CX=(); for n in 0 1 2 3 4 5 6 7; do CX+=("$(externa "$n" "'47.09'" "'Operación ficticia $n'")"); done
+SIN_CODIGO="$(externa 8 null null)"
+programar() { # cirugía, día, espacio → programación
+  entra ana "app.fn_ms_programar('cirugia', '$1', '$PROPIA', '$2', 'matutino', $3::smallint, false, 60) ->> 'programacion_id'"
+}
+
+echo "Mi servicio"
+primero ana "app.fn_ordenar_cola('externa', array['${CX[2]}', '${CX[0]}', '${CX[1]}']::uuid[])"
+beto "app.fn_ordenar_cola('externa', array['${CX[1]}', '${CX[0]}', '${CX[2]}']::uuid[])" >/dev/null
+caso cola-orden "Ana sube la 3; Beto, que veía 1-2-3, sube la 2 y se pierde lo de Ana" \
+  "$(quedo "select array_agg(cirugia_id order by posicion) = array['${CX[2]}', '${CX[0]}', '${CX[1]}']::uuid[]
+     from public.cola_orden where servicio_id = '$S' and anulado_en is null")"
+
+primero ana "app.fn_completar_codigo('$SIN_CODIGO', '47.01', 'Apéndice por laparoscopia')"
+beto "app.fn_completar_codigo('$SIN_CODIGO', '47.09', 'Apéndice abierta con lavado')" >/dev/null
+caso codigo-primero "Beto pisa el código que Ana ya puso" \
+  "$(quedo "select procedimiento_planeado_cie9 = '47.01' and procedimiento_planeado_texto = 'Apéndice por laparoscopia'
+     from public.cirugias where id = '$SIN_CODIGO'")"
+
+P="$(programar "${CX[3]}" "$D" 1)"; V="$(version programaciones_quirofano "$P")"
+primero ana "app.fn_ms_datos('$P', $V, '$ANA', null, 'Torre de artroscopia')"
+beto "app.fn_ms_datos('$P', $V, null, '{\"paquetes\":2,\"tipo\":\"O+\"}', '')" >/dev/null
+caso datos-cirujano-sangre-notas "Ana pone cirujano y nota; Beto pone sangre: queda sin cirujano ni nota" \
+  "$(quedo "select cirujano_id = '$ANA' and notas = 'Torre de artroscopia' and sangre_paquetes = 2
+     from public.cirugias where id = '${CX[3]}'")"
+
+P2="$(programar "${CX[4]}" "$D" 2)"; V="$(version programaciones_quirofano "$P")"; V2="$(version programaciones_quirofano "$P2")"
+primero ana "app.fn_ms_duracion('$P', $V, 90)"
+beto "app.fn_ms_mover('$P2', $V2, '$PROPIA', '$D', 'vespertino', 1::smallint)" >/dev/null
+caso tiempo-y-mover "Ana cambia el tiempo de la 1.ª y a Beto se le rechaza mover la 2.ª" \
+  "$(quedo "select (select duracion_min = 90 from public.programaciones_quirofano where id = '$P')
+     and (select turno = 'vespertino' from public.programaciones_quirofano where id = '$P2')")"
+
+dia() { q -c "select '$D'::date + $1"; }
+P="$(programar "${CX[5]}" "$(dia 1)" 1)"
+primero ana "app.fn_ms_mover('$P', null, '$PROPIA', '$(dia 1)', 'vespertino', 1::smallint)"
+primero beto "app.fn_ms_mover('$P', null, '$PROPIA', '$(dia 2)', 'matutino', 1::smallint, false, true)"
+ana "app.fn_ms_mover('$P', null, '$PROPIA', '$(dia 1)', 'matutino', 1::smallint, false, true)" >/dev/null
+caso mover-deshacer "Beto la pasó a otro día; Ana deshace su cambio y la regresa al primero" \
+  "$(quedo "select fecha = '$(dia 2)' from public.programaciones_quirofano where id = '$P'")"
+
+vigencia() { q -c "select quirofano ->> 'vigencia_$1' from public.configuracion_servicio where servicio_id = '$S'"; }
+primero ana "app.fn_configurar_vigencias_externa(6, 3, 3, 20, null)"
+primero ana "app.fn_configurar_vigencias_externa(9, 3, 3, 20, null)"
+beto "app.fn_configurar_vigencias_externa(6, 3, 4, 20, null)" >/dev/null
+caso vigencias-externa "Ana cambia la preoperatoria; Beto, los laboratorios: vuelve la preoperatoria de antes" \
+  "$([[ "$(vigencia vpo_meses) $(vigencia labs_meses)" == "9 4" ]] && echo t || echo f)"
+
+F="$(dia 7)"
+primero ana "app.fn_ms_cerrar_fecha('$SALA', '$F', null, 'Fumigación')"
+beto "app.fn_ms_cerrar_fecha('$SALA', '$F', null, 'Falla del aire')" >/dev/null
+caso cerrar-fecha-primero "Beto pisa el motivo de la fecha que Ana ya cerró" \
+  "$(quedo "select array_agg(motivo) = array['Fumigación'] from public.sala_excepciones where sala_id = '$SALA' and fecha = '$F' and anulada_en is null")"
+
+echo "Mesa y programación oficial"
+primero ana "app.fn_mesa_poner_anestesiologo('$D', '$SALA', 'matutino', null, 'Dra. Ficticia Uno')"
+beto "app.fn_mesa_poner_anestesiologo('$D', '$SALA', 'matutino', null, 'Dr. Ficticio Dos')" >/dev/null
+caso anestesiologo "los dos ponen anestesiólogo al turno: queda el segundo" \
+  "$(quedo "select array_agg(nombre) = array['Dra. Ficticia Uno'] from public.mesa_anestesiologos where unidad_id = '$U' and anulado_en is null")"
+
+OTRO="$(uuid)"; P="$(uuid)"
+q >/dev/null <<SQL
+insert into public.cirugias_otros_servicios (id, unidad_id, servicio_id, servicio_hospital_id, paciente_nombre)
+  values ('$OTRO', '$U', '$S', '$URO', 'Paciente Ficticio');
+insert into public.programaciones_quirofano (id, unidad_id, servicio_id, servicio_hospital_id, sala_id, fecha, turno, inicio, fin,
+    cirugia_otro_id, estado, espacio, origen)
+  select '$P', '$U', '$S', '$URO', '$SALA', '$D', 'matutino', ('$D'::date + time '08:00') at time zone z, ('$D'::date + time '09:00') at time zone z,
+    '$OTRO', 'propuesta', 1, 'apartado' from app.zona_horaria_unidad('$U') z;
+SQL
+primero ana "app.fn_mesa_poner_procedencia('$P', 'Cama 218')"
+beto "app.fn_mesa_poner_procedencia('$P', 'Externo')" >/dev/null
+caso procedencia "los dos ponen la procedencia: queda la segunda" \
+  "$(quedo "select procedencia = 'Cama 218' from public.cirugias_otros_servicios where id = '$OTRO'")"
+
+requisitos() { quedo "select $2 from public.mesa_cirugia_datos where ref_tipo = 'cirugia' and ref_id = '$1'"; }
+primero ana "app.fn_mesa_requisitos('cirugia', '${CX[0]}', '{\"donadores\":2}')"
+beto "app.fn_mesa_requisitos('cirugia', '${CX[0]}', '{\"duracion_min\":70}')" >/dev/null
+caso requisitos-distintos "Ana pone donadores y Beto el tiempo: se pierde uno" "$(requisitos "${CX[0]}" "donadores = 2 and duracion_min = 70")"
+primero ana "app.fn_mesa_requisitos('cirugia', '${CX[1]}', '{\"donadores\":2}')"
+beto "app.fn_mesa_requisitos('cirugia', '${CX[1]}', '{\"donadores\":1}')" >/dev/null
+caso donadores "los dos ponen donadores: queda el segundo" "$(requisitos "${CX[1]}" "donadores = 2")"
+
+echo "Servicios del hospital"
+# Beto, que no vio el recién agregado, desmarca otro.
+SOBRA="$(servicio "quitado_en is null and servicio_argus_id is null and id not in ('$TYO', '$URO', '$CG') order by nombre limit 1")"
+LISTA="$(q -c "select string_agg(quote_literal(id), ',') from public.servicios_hospital
+  where unidad_id = '$U' and quitado_en is null and id <> '$SOBRA'")"
+NUEVO="$(entra ana "app.fn_guardar_servicio_hospital(null, '{\"nombre\":\"Clínica Nueva\",\"abreviatura\":\"Cnv\"}', null)")"
+beto "app.fn_elegir_servicios_hospital(array[$LISTA]::uuid[])" >/dev/null
+caso servicios-elegir "Ana agrega un servicio; Beto desmarca otro y el de Ana se quita" \
+  "$(quedo "select (select quitado_en is null from public.servicios_hospital where id = '$NUEVO')
+     and (select quitado_en is not null from public.servicios_hospital where id = '$SOBRA')")"
+
+primero ana "app.fn_guardar_servicio_hospital('$CG', '{\"nombre\":\"Cirugía de Ana\"}', null)"
+beto "app.fn_guardar_servicio_hospital('$CG', '{\"nombre\":\"Cirugía de Beto\"}', null)" >/dev/null
+caso servicio-nombre "los dos cambian el nombre del servicio: queda el segundo" \
+  "$(quedo "select nombre = 'Cirugía de Ana' from public.servicios_hospital where id = '$CG'")"
+
+V="$(version servicios_hospital "$URO")"
+primero ana "app.fn_mesa_guardar_servicio('$URO', '{\"icono\":\"rinon\"}', $V)"
+beto "app.fn_mesa_guardar_servicio('$URO', '{\"abreviatura\":\"Urg\"}', $V)" >/dev/null
+caso servicio-icono-siglas "Ana cambia el icono y a Beto se le rechazan las siglas" \
+  "$(quedo "select icono = 'rinon' and abreviatura = 'Urg' from public.servicios_hospital where id = '$URO'")"
+
+echo "Salas y horario"
+abiertos() { # menos <condición>
+  q -c "select jsonb_agg(jsonb_build_object('dia', dia_semana, 'turno', turno)) from public.sala_semana_tipo
+         where sala_id = '$SALA' and asignacion <> 'sin_turno' and not ($1)"
+}
+cerrado() { q -c "select coalesce(bool_and(asignacion = 'sin_turno'), false) from public.sala_semana_tipo where sala_id = '$SALA' and ($1)"; }
+SAB="dia_semana = 6 and turno ="; DOM="dia_semana = 7 and turno ="
+V="$(version salas "$SALA")"; X="$(abiertos "$SAB 'nocturno'")"; Y="$(abiertos "$DOM 'nocturno'")"
+primero ana "app.fn_mesa_guardar_dias_sala('$SALA', '$X', $V)"
+beto "app.fn_mesa_guardar_dias_sala('$SALA', '$Y', $V)" >/dev/null
+caso sala-dias "Ana cierra un turno y a Beto se le rechaza cerrar otro" "$(cerrado "dia_semana in (6, 7) and turno = 'nocturno'")"
+
+ANTES="$(abiertos false)"
+primero ana "app.fn_mesa_guardar_dias_sala('$SALA', '$(abiertos "$SAB 'vespertino'")', $(version salas "$SALA"))"
+primero beto "app.fn_mesa_guardar_dias_sala('$SALA', '$(abiertos "$DOM 'vespertino'")', $(version salas "$SALA"))"
+ana "app.fn_mesa_guardar_dias_sala('$SALA', '$ANTES')" >/dev/null
+caso sala-dias-deshacer "Ana deshace su cierre y reabre el turno que cerró Beto" "$(cerrado "$DOM 'vespertino'")"
+
+primero ana "app.fn_mesa_guardar_permitidos('$SALA', false, '[\"$TYO\",\"$URO\"]', $(version salas "$SALA"))"
+primero beto "app.fn_mesa_guardar_permitidos('$SALA', false, '[\"$TYO\",\"$URO\",\"$CG\"]', $(version salas "$SALA"))"
+ana "app.fn_mesa_guardar_permitidos('$SALA', true, null)" >/dev/null
+caso sala-servicios-deshacer "Ana deshace su lista y se pierde el servicio que agregó Beto" \
+  "$(quedo "select s.admite = 'lista' and exists (select from public.sala_servicios_permitidos p
+       where p.sala_id = s.id and p.servicio_hospital_id = '$CG' and p.anulado_en is null)
+     from public.salas s where s.id = '$SALA'")"
+
+primero ana "app.fn_guardar_sala('$SALA', '{\"nombre\":\"Sala de Ana\"}', null)"
+beto "app.fn_guardar_sala('$SALA', '{\"nombre\":\"Sala de Beto\"}', null)" >/dev/null
+caso sala-nombre "los dos cambian el nombre de la sala: queda el segundo" \
+  "$(quedo "select nombre = 'Sala de Ana' from public.salas where id = '$SALA'")"
+
+FABRICA="$(entra ana "app.mesa_configuracion() -> 'hospital'")"
+horario() { # turno que empieza media hora después (vacío: como de fábrica)
+  q -c "select jsonb_agg((x -> 'horario') || jsonb_build_object('turno', x -> 'turno', 'jornada', x -> 'jornada')
+      || case when x ->> 'turno' = '$1' and x ->> 'jornada' = 'entre_semana'
+           then jsonb_build_object('primera', to_char((x -> 'horario' ->> 'primera')::time + interval '30 min', 'HH24:MI')) else '{}' end)
+    from jsonb_array_elements('$FABRICA'::jsonb) x"
+}
+sin_horario() { q >/dev/null -c "set session_replication_role = replica" -c "delete from public.mesa_horarios where unidad_id = '$U'"; }
+version_horario() { q -c "select max(version) from public.mesa_horarios where unidad_id = '$U' and sala_id is null and anulado_en is null"; }
+los_dos_turnos() { # sala (null: el hospital)
+  quedo "select count(*) = 2 from public.mesa_horarios h join jsonb_array_elements('$FABRICA'::jsonb) x
+      on x ->> 'turno' = h.turno::text and x ->> 'jornada' = h.jornada::text
+     where h.unidad_id = '$U' and h.sala_id is not distinct from $1 and h.anulado_en is null and h.jornada = 'entre_semana'
+       and h.turno in ('matutino', 'vespertino') and h.primera = (x -> 'horario' ->> 'primera')::time + interval '30 min'"
+}
+MAT="$(horario matutino)"; VES="$(horario vespertino)"; IGUAL="$(horario '')"
+primero ana "app.fn_mesa_guardar_horario(null, '$MAT', null)"
+beto "app.fn_mesa_guardar_horario(null, '$VES', null)" >/dev/null
+caso horario-primera-vez "Ana cambia el matutino; Beto, el vespertino: vuelve el matutino de antes" "$(los_dos_turnos null)"
+
+sin_horario; primero ana "app.fn_mesa_guardar_horario(null, '$IGUAL', null)"; V="$(version_horario)"
+primero ana "app.fn_mesa_guardar_horario(null, '$MAT', $V)"
+beto "app.fn_mesa_guardar_horario(null, '$VES', $V)" >/dev/null
+caso horario-turnos-distintos "Ana cambia el matutino y a Beto se le rechaza el vespertino" "$(los_dos_turnos null)"
+
+sin_horario; primero ana "app.fn_mesa_guardar_horario(null, '$IGUAL', null)"; V="$(version_horario)"
+PGAPPNAME="gua-${S:0:8}" como "$CA" "begin; select app.fn_mesa_guardar_horario(null, '$MAT', $V); select pg_sleep(1); commit;" >"$TMP/ana" &
+for _ in $(seq 100); do
+  [[ "$(q -c "select count(*) from pg_stat_activity where application_name = 'gua-${S:0:8}' and query ~ 'pg_sleep'")" == 1 ]] && break
+  sleep 0.05
+done
+beto "app.fn_mesa_guardar_horario(null, '$VES', $V)" >/dev/null
+wait
+[[ "$(<"$TMP/ana")" != RECHAZO* ]] || { echo "  ✗ preparación: horario a la vez → $(<"$TMP/ana")"; exit 1; }
+caso horario-a-la-vez "los dos guardan en el mismo momento con la misma versión y se pierde lo de uno" "$(los_dos_turnos null)"
+
+sin_horario
+primero ana "app.fn_mesa_guardar_horario('$SALA', '$MAT', null)"
+beto "app.fn_mesa_guardar_horario('$SALA', '$VES', null)" >/dev/null
+caso horario-de-sala "Ana estrena el horario propio de la sala; Beto también y se pierde el matutino de Ana" "$(los_dos_turnos "'$SALA'")"
+
+primero ana "app.fn_mesa_guardar_reglas(2::smallint, 180::smallint, null, 120::smallint)"
+primero ana "app.fn_mesa_guardar_reglas(3::smallint, 180::smallint, null, 120::smallint)"
+beto "app.fn_mesa_guardar_reglas(2::smallint, 180::smallint, null, 150::smallint)" >/dev/null
+caso reglas "Ana pone 3 espacios; Beto cambia el tiempo de sala y vuelven a 2" \
+  "$(quedo "select espacios_por_turno = 3 and tiempo_sala_min = 150 from public.quirofano_unidad where unidad_id = '$U'")"
+
+echo "Colegiada y junta"
+persona() { # persona → versión de sus datos ya guardados una vez
+  primero ana "app.fn_guardar_persona_colegiada('$1', '{\"servicio_hospital_id\":\"$URO\",\"cargo\":\"Adscrito\"}', null)"
+  q -c "select version from public.colegiada_personas where personal_id = '$1'"
+}
+V="$(persona "$PM1")"
+primero ana "app.fn_guardar_persona_colegiada('$PM1', '{\"nombre\":\"Nombre De Ana\"}', $V)"
+beto "app.fn_guardar_persona_colegiada('$PM1', '{\"nombre\":\"Nombre De Beto\"}', $V)" >/dev/null
+caso colegiada-nombre "los dos corrigen el nombre: queda el segundo, aunque mande la versión" \
+  "$(quedo "select nombre_completo = 'Nombre De Ana' from public.personal where id = '$PM1'")"
+V="$(persona "$PM2")"
+primero ana "app.fn_guardar_persona_colegiada('$PM2', '{\"cargo\":\"Jefe\"}', $V)"
+beto "app.fn_guardar_persona_colegiada('$PM2', '{\"correo\":\"beto@ejemplo.mx\"}', $V)" >/dev/null
+caso colegiada-cargo-correo "Ana cambia el cargo y a Beto se le rechaza el correo" \
+  "$(quedo "select cargo = 'Jefe' and correo = 'beto@ejemplo.mx' from public.colegiada_personas where personal_id = '$PM2'")"
+
+J="$(q -c "select id from public.colegiada_juntas where unidad_id = '$U' and quitada_en is null limit 1")"; V="$(version colegiada_juntas "$J")"
+primero ana "app.fn_guardar_junta('$J', '{\"hora\":\"12:30\"}', $V)"
+beto "app.fn_guardar_junta('$J', '{\"limite_hora\":\"16:00\"}', $V)" >/dev/null
+caso junta-hora-limite "Ana cambia la hora de la junta y a Beto se le rechaza la hora límite" \
+  "$(quedo "select hora = '12:30' and limite_hora = '16:00' from public.colegiada_juntas where id = '$J'")"
+
+K="$(uuid)"
+q >/dev/null <<SQL
+insert into public.colegiada_ciclos (unidad_id, servicio_id, junta_id, semana, rango, carga_desde, junta_en, limite_en, cerrada_en, cerrada_por)
+  select '$U', '$S', '$J', l, daterange(l, l + 7), now() - c, now() - c + interval '1 hour', now() - c + interval '3 hours', x,
+      case when x is not null then '$ANA'::uuid end
+    from (values (app.lunes_de(current_date) + 28, interval '9 hours', now() - interval '5 hours'),
+                 (app.lunes_de(current_date) + 35, interval '2 hours', null)) w(l, c, x);
+insert into public.colegiada_compromisos (id, unidad_id, servicio_id, ciclo_id, responsable_servicio_hospital_id, texto, para_fecha, general, anotado_por)
+  select '$K', '$U', '$S', id, '$URO', 'Traer sangre', current_date, true, '$ANA'
+    from public.colegiada_ciclos where unidad_id = '$U' and cerrada_en is not null;
+SQL
+primero ana "app.fn_revisar_compromiso('$K', 'cumplido')"
+beto "app.fn_revisar_compromiso('$K', 'no_cumplido')" >/dev/null
+caso compromiso "Ana lo marca cumplido y Beto no cumplido: queda lo de Beto" \
+  "$(quedo "select estado = 'cumplido' and revisado_por = '$ANA' from public.colegiada_compromisos where id = '$K'")"
+
+caso vecina-intacta "los guardados tocaron al hospital vecino" "$([[ "$(huella_vecina)" == "$VECINA" ]] && echo t || echo f)"
+
+cierre_de_casos
