@@ -423,6 +423,7 @@ export function RenglonPendiente({
             paso={paso}
             alFoto={conFoto ? () => piso.abrirCamaraDe(deFoto) : undefined}
             alAsignar={alAsignar}
+            compacto={compacto}
             mas={[
               ...(recaba
                 ? [{ etiqueta: "Con nota", marca: "recabar", alTocar: () => resolver() }]

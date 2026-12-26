@@ -2,7 +2,7 @@
 # Completar, deshacer y asignar el mismo pendiente dos personas A LA VEZ: dos conexiones de verdad, como `authenticated`;
 # la primera tarda en confirmar y la segunda espera el renglón. Todo dos veces: con el interruptor «piso» encendido y
 # apagado, porque aquí no debe cambiar nada. También el reintento, los dos equipos de una misma persona y dos hospitales.
-# Uso: BD_LOCAL=<base> supabase/tests/1360_completar_a_la_vez.sh   (la base ya con migraciones)
+# Uso: BD_LOCAL=<base> supabase/tests/1377_completar_a_la_vez.sh   (la base ya con migraciones)
 # Unidades propias de ids al azar, que se borran al terminar. Todo inventado.
 set -euo pipefail
 source "$(dirname "$0")/lib/completar.sh"
@@ -75,7 +75,7 @@ for PROTEGE in true false; do
   es "Berta deshace: queda como lo dejó Bruno, no sin asignar" "$(lo_tiene "$P")" "Ana"
   a_la_vez "$BASE2" "$(asigna "$P_BETO")" "$BASE" "$(asigna "$P_BETO")"
   dice "los dos lo asignan a Beto: a Berta se le dice que no cambió nada" "$SEGUNDA" '"cambio": false'
-  dice "y su «Deshacer» no quita lo de Bruno" "$(pide "$BASE" "app.fn_deshacer_asignacion('$P', '$P_BETO', '$(clave)')")" 'Otra persona ya cambió'
+  dice "y su «Deshacer» no quita lo de Bruno" "$(pide "$BASE" "app.fn_deshacer_asignacion('$P', '$P_BETO', '$(clave)')")" 'Bruno Ficticio ya cambió a quién le toca'
   es "sigue con Beto" "$(lo_tiene "$P")" "Beto"
 
   nuevo "$ANA" ecg
@@ -159,9 +159,14 @@ for PROTEGE in true false; do
   captura "$ANA" '{"hb": 12}' "$P"
   hoja "$ANA" "$B"; DE_ANA_HOJA="$A"
   hoja "$BETO" "$B"
+  dice "Beto le puso su hoja a la captura de Ana: ya no se deshace" "$(pide "$ANA" "$(sin_captura "$B")")" 'Beto Ficticio ya le puso su hoja'
+  es "y nada cambió: el pendiente, los números y las dos hojas" "$(cadena) $(vivos "$B") $(viva "$DE_ANA_HOJA") $(viva "$A")" "resuelto Ana 1 t t"
+  otro_paciente
+  nuevo "$ANA" actualizar_labs
+  captura "$ANA" '{"hb": 12}' "$P"
+  hoja "$ANA" "$B"
   guarda "$ANA" "$(sin_captura "$B")" >/dev/null
-  es "Ana deshace su captura: se va su hoja" "$(viva "$DE_ANA_HOJA")" f
-  es "y la que subió Beto se queda" "$(viva "$A")" t
+  es "si solo está la suya, se va con sus números" "$(cadena) $(vivos "$B") $(viva "$A")" "resuelto Ana, abierto 0 f"
 
   otro_paciente
   nuevo

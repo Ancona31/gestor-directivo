@@ -14,7 +14,7 @@ import {
   type Jefatura,
 } from "./apoyo/supabase";
 
-// Completar pendientes, «Opción A con círculo» (maqueta aprobada por Ángel, 26-dic-2026; 1360): el círculo hace lo
+// Completar pendientes, «Opción A con círculo» (maqueta aprobada por Ángel, 26-dic-2026; 1377): el círculo hace lo
 // que sigue en un toque, igual para el residente, el jefe y el médico de base; tocar la tarjeta la abre ahí mismo con
 // sus fotos y Completar · Foto · Asignar; todo con «Deshacer», que no toca lo de otra persona. Datos ficticios.
 test.skip(!haySupabase, motivoSinSupabase);
@@ -308,6 +308,13 @@ test("jefe y médico de base: el círculo completa, no pregunta a quién asignar
   await jefe.keyboard.press("Enter");
   await expect(activo.locator("[data-panel-pendiente]")).toBeVisible();
   await captura(jefe, "4-jefe-escritorio");
+  // A 1280 px la columna es angosta: «Asignar» no toca la orilla de la tarjeta.
+  const orilla = await activo.evaluate(
+    (li) =>
+      li.getBoundingClientRect().right -
+      li.querySelector("[data-asignar]")!.getBoundingClientRect().right,
+  );
+  expect(orilla).toBeGreaterThanOrEqual(8);
   const id = (await activo.getAttribute("data-vigente"))!;
   await jefe.keyboard.press("Space");
   await expect.poll(() => cadena(id)).toBe("resuelto");
@@ -710,6 +717,30 @@ test("«Deshacer» de la lista en una captura quita sus números; si otra person
   await expect(page.getByRole("status").filter({ hasText: /ya terminó «Hb y TSH»/ })).toBeVisible();
   expect(cadena(deHoy)).toBe("resuelto");
   expect(vivos()).toBe("2");
+  await page.context().close();
+});
+
+test("si otra persona ya anuló los números, «Deshacer» no dice «Se deshizo»: dice quién y nada cambia", async ({
+  browser,
+}) => {
+  const p = await piso({ labs: { tipo: "actualizar_labs", pedido: true } });
+  const page = await comoPersona(browser, p, p.j.residente);
+  await circulo(page.locator(`[data-vigente="${p.ids.labs}"]`)).click();
+  const captar = page.getByRole("dialog", { name: "Capturar laboratorios" });
+  await captar.getByRole("radio", { name: "Hoy", exact: true }).click();
+  await captar.getByLabel("Hemoglobina").fill("12.5");
+  await captar.getByRole("button", { name: "Guardar", exact: true }).click();
+  await expect(deshacer(page)).toBeVisible();
+  const otra = await dispositivoDe(p.j.servicioId, p.j.medicos[0]);
+  const { error } = await otra.schema("app").rpc("fn_anular_laboratorio", {
+    p_laboratorio: psql(`select id from public.laboratorios where estancia_id = '${p.estancia}'`),
+    p_motivo: "De prueba",
+  } as never);
+  expect(error).toBeNull();
+  await deshacer(page).click();
+  await expect(page.getByRole("status").filter({ hasText: /ya anuló esos números/ })).toBeVisible();
+  await expect(page.getByText("Se deshizo", { exact: true })).toHaveCount(0);
+  expect(cadena(p.ids.labs)).toBe("resuelto");
   await page.context().close();
 });
 

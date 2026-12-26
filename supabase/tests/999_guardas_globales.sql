@@ -432,7 +432,7 @@ begin
     ('app.fn_actualizar_agregado(uuid, text, text, text)', '{authenticated}'),
     -- Pantallas del censo (0070)
     ('app.fn_deshacer_pendiente(uuid, uuid)', '{authenticated}'),
-    -- 1360: «Deshacer» de lo propio en Pendientes, y las fotos de cada uno.
+    -- 1377: «Deshacer» de lo propio en Pendientes, y las fotos de cada uno.
     ('app.pendiente_siguiente(public.pendientes)', '{}'),
     ('app.fn_deshacer_asignacion(uuid, uuid, uuid)', '{authenticated}'),
     ('app.fn_deshacer_foto(uuid)', '{authenticated}'),
@@ -446,6 +446,15 @@ begin
     ('app.instantes_deshechos(uuid, uuid)', '{authenticated}'),
     ('app.pendiente_vuelve_lo_que_cerro(uuid, uuid, uuid)', '{}'),
     ('app.rechazar_si_otra_persona_anoto(public.pendientes)', '{}'),
+    ('app.rechazar_por_cambio(jsonb, text)', '{}'),
+    ('app.quien_lo_anulo(text, uuid)', '{}'),
+    ('app.quien_le_puso_algo(public.pendientes)', '{}'),
+    ('app.rechazar_si_cambio(public.pendientes)', '{}'),
+    ('app.rechazar_si_lo_rehicieron(public.pendientes)', '{}'),
+    ('app.pendiente_reabrir(uuid, uuid, jsonb)', '{}'),
+    ('app.pendiente_de_ahora(uuid, uuid)', '{}'),
+    ('app.tomas_vuelven(uuid[], uuid, uuid, timestamptz)', '{}'),
+    ('app.permisos_vuelven(uuid, uuid, timestamptz)', '{}'),
     ('app.pendiente_deshacer_su_origen(public.pendientes)', '{}'),
     ('app.pendiente_deshacer(uuid, uuid, uuid, boolean)', '{}'),
     ('app.pendiente_pasar_quien_lo_tiene(uuid, uuid, uuid)', '{}'),

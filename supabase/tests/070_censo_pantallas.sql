@@ -131,11 +131,12 @@ begin
   r := app.fn_deshacer_pendiente((r -> 'pendiente' ->> 'id')::uuid);
   assert r -> 'pendiente' ->> 'descripcion' = 'Resultado de cultivo' and r -> 'pendiente' ->> 'estado' = 'abierto';
 
-  -- Si alguien más ya lo agregó de nuevo, devuelve ese (no duplica).
+  -- Si ya hay otro igual abierto, no duplica ni dice que lo deshizo: los dos se quedan como están (1377).
   r := app.fn_resolver_pendiente(pg_temp.abierto(e, 'ecg'));
-  perform app.fn_crear_pendiente(e, 'ecg');
-  r := app.fn_deshacer_pendiente((r -> 'pendiente' ->> 'id')::uuid);
-  assert (r -> 'pendiente' ->> 'id')::uuid = pg_temp.abierto(e, 'ecg');
+  nuevo := (app.fn_crear_pendiente(e, 'ecg')).id;
+  assert pg_temp.error_de(format('select app.fn_deshacer_pendiente(%L)', r -> 'pendiente' ->> 'id')) like 'P0001:%ya agregó otro igual%';
+  assert (select estado = 'resuelto' from public.pendientes where id = (r -> 'pendiente' ->> 'id')::uuid)
+     and pg_temp.abierto(e, 'ecg') = nuevo;
   assert (select count(*) from public.pendientes where estancia_id = e and tipo = 'ecg' and estado = 'abierto') = 1;
 end $$;
 

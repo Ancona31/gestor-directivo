@@ -41,6 +41,7 @@ export function PanelDePendiente({
   alFoto,
   alAsignar,
   mas,
+  compacto,
 }: {
   id: string;
   pendienteId: string;
@@ -54,6 +55,8 @@ export function PanelDePendiente({
   alAsignar?: () => void;
   /** Lo menos común, discreto: la galería y la nota. */
   mas: { etiqueta: string; marca: string; alTocar: () => void }[];
+  /** En las columnas de la computadora la tarjeta casi no tiene orilla: el último botón deja la suya. */
+  compacto?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   // En una tarjeta que se desplaza por dentro, lo recién abierto podía quedar debajo de la orilla.
@@ -71,7 +74,10 @@ export function PanelDePendiente({
       role="group"
       aria-label={`Acciones: ${texto}`}
       data-panel-pendiente=""
-      className="@container flex animate-aparecer scroll-mb-28 flex-col lg:scroll-mb-3 gap-2.5 pt-1 pb-3"
+      className={clases(
+        "@container flex animate-aparecer scroll-mb-28 flex-col lg:scroll-mb-3 gap-2.5 pt-1 pb-3",
+        compacto && "pr-2",
+      )}
     >
       <Fotos pendienteId={pendienteId} texto={texto} cuantas={fotos} />
       {paso || alFoto || alAsignar ? (

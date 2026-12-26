@@ -22,14 +22,23 @@
 import { unstable_isUnrecognizedActionError } from "next/navigation";
 import { useState, useTransition } from "react";
 import { avisarVersionNueva, esClienteDesactualizado } from "@/lib/navegacion/version-nueva";
-import { Aviso, Boton, FilaLista, Icono, IconoRecuadro, Lista, Modal } from "@/componentes/ui";
+import {
+  Aviso,
+  Boton,
+  FilaLista,
+  Icono,
+  IconoRecuadro,
+  Lista,
+  Modal,
+  useZona,
+} from "@/componentes/ui";
 import {
   leerResultado,
   notaDelCierre,
   agruparPorDia,
   cuantoTardo,
-  fechaHoraMerida,
   estadoRenglon,
+  fechaHoraExactas,
   nacimiento,
   fotoEsEstudio,
   resumenResultado,
@@ -274,6 +283,8 @@ export function DetallePendiente({
    */
   alAgregarEvidencia?: (r: RenglonHistorial) => void;
 }) {
+  const zona = useZona();
+  const diaYHora = (en: string) => fechaHoraExactas(en, zona);
   const piso = usePiso();
   const detalles = useDetallesPersonal();
   const [error, setError] = useState<string | null>(null);
@@ -414,11 +425,11 @@ export function DetallePendiente({
                 }
                 detalle={
                   r.cerrado_en
-                    ? `${fechaHoraMerida(r.cerrado_en)}${e === "hecho" && !r.se_deshizo ? ` · ${cuantoTardo(nacimiento(r), r.cerrado_en)}` : ""}`
+                    ? `${diaYHora(r.cerrado_en)}${e === "hecho" && !r.se_deshizo ? ` · ${cuantoTardo(nacimiento(r), r.cerrado_en)}` : ""}`
                     : undefined
                 }
               />
-              <FilaLista titulo="Nació" valor={fechaHoraMerida(nacimiento(r))} />
+              <FilaLista titulo="Nació" valor={diaYHora(nacimiento(r))} />
               {r.creado_por?.nombre ? (
                 <FilaLista
                   titulo="Lo pidió"
@@ -437,7 +448,7 @@ export function DetallePendiente({
                 <FilaLista
                   titulo="Se deshizo"
                   valor={deshecho.por?.nombre ?? undefined}
-                  detalle={fechaHoraMerida(deshecho.en)}
+                  detalle={diaYHora(deshecho.en)}
                 />
               ) : null}
               {r.se_deshizo ? (

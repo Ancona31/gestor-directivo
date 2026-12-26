@@ -2,7 +2,7 @@
 # «Deshacer» regresa TODO lo que ese guardado cambió, no toca lo de otra persona, y después nada dice lo que ya no es
 # cierto: ni historial, ni conteos, ni avisos, ni lo que se propone. Cada guardado en su propia conexión, porque la base
 # reconoce lo que un guardado cambió por su hora. Dos hospitales: el de Carla no ve ni cambia nada.
-# Uso: BD_LOCAL=<base> supabase/tests/1360_deshacer_regresa_todo.sh   (la base ya con migraciones)
+# Uso: BD_LOCAL=<base> supabase/tests/1377_deshacer_regresa_todo.sh   (la base ya con migraciones)
 set -euo pipefail
 source "$(dirname "$0")/lib/completar.sh"
 
@@ -71,8 +71,8 @@ P="$(q -c "select id from public.pendientes where estancia_id = '$E' and estado 
 guarda "$ANA" "$(hecho)" >/dev/null
 OTRO="$P"
 detiene piel_infeccion 'Le salió una úlcera'
-guarda "$ANA" "$(deshaz "$OTRO")" >/dev/null
-es "si Beto puso otra después, se queda la de Beto" "$(detenciones)" "piel_infeccion Le salió una úlcera Beto"
+dice "si Beto lo detuvo otra vez después, no se deshace y dice quién" "$(pide "$ANA" "$(deshaz "$OTRO")")" 'Beto Ficticio ya lo detuvo otra vez'
+es "y se queda la de Beto" "$(detenciones) $(q -c "select estado from public.pendientes where id = '$OTRO'")" "piel_infeccion Le salió una úlcera Beto resuelto"
 
 listo
 detiene otro 'Falta hablar con la familia'
@@ -123,18 +123,18 @@ guarda "$BETO" "app.fn_egresar_censo('$E', 'alta_voluntaria', 'propios_medios', 
 guarda "$BETO" "app.fn_deshacer_egreso('$E', null)" >/dev/null
 es "se deshace el egreso: igual" "$(prioritarios)" "$ANTES"
 
-# Otro igual ya abierto: ese sigue, con todo lo del que se deshizo.
+# Otro igual ya abierto: no se toca ninguno, y se dice quién lo agregó.
 listo
 detiene otro 'Falta el consentimiento'
 guarda "$JEFE" "app.fn_prioridad_marcar('$P', null, '$P_BETO', gen_random_uuid())" >/dev/null
 guarda "$ANA" "$(hecho)" >/dev/null
 IGUAL="$(guarda "$BETO" "(app.fn_crear_pendiente('$E', 'otro', 'Falta el consentimiento')).id")"
+dice "con otro igual abierto, no se deshace y dice quién lo agregó" "$(pide "$ANA" "$(deshaz)")" 'Beto Ficticio ya agregó otro igual'
+en_lista() { guarda "$ANA" "(select x ->> 'estado' from jsonb_array_elements(app.pendientes_del_servicio() -> 'pedidos') x where x ->> 'id' = '$1')"; }
+es "los dos se siguen viendo, cada uno como está" "$(en_lista "$P") $(en_lista "$IGUAL") $(detenciones)" "resuelto abierto nada"
+guarda "$BETO" "app.fn_decidir_pendiente('$IGUAL', 'no_aplica', 'Repetido')" >/dev/null
 guarda "$ANA" "$(deshaz)" >/dev/null
-es "con otro igual abierto, ese lo detiene" "$(detenciones) $(q -c "select pendiente_id = '$IGUAL' from public.programar_detenciones where estancia_id = '$E' and terminada_en is null")" "otro Falta el consentimiento Beto t"
-es "y es el prioritario" "$(q -c "select string_agg((pendiente_id = '$IGUAL')::text, ',') from public.pendiente_prioridades where estancia_id = '$E' and retirada_en is null")" "true"
-es "el que se deshizo ya no sale hecho" "$(guarda "$ANA" "(select count(*) from jsonb_array_elements(app.pendientes_del_servicio() -> 'pedidos') x where x ->> 'id' = '$P')") $(guarda "$ANA" "(select count(*) from jsonb_array_elements(app.historial_pendientes('$E') -> 'otros') x where x ->> 'id' = '$P')")" "0 0"
-guarda "$BETO" "$(hecho "$IGUAL")" >/dev/null
-dice "y si Beto ya lo hizo, un segundo «Deshacer» no lo reabre" "$(pide "$ANA" "$(deshaz)")" 'Ya lo cerró R3 Beto Ficticio'
+es "cerrado el de Beto, sí: vuelve con lo que lo detenía y sigue prioritario" "$(detenciones) $(q -c "select x.anterior_id = '$P' from public.pendiente_prioridades r join public.pendientes x on x.id = r.pendiente_id where r.estancia_id = '$E' and r.retirada_en is null")" "otro Falta el consentimiento Beto t"
 
 # El permiso de programar sin protocolo completo termina solo cuando ya no falta nada.
 con_protocolo
@@ -168,9 +168,10 @@ impreso() { guarda "$ANA" "(select f.fila::text from app.censo_filas(array['$E':
 q -c "begin; set local session_replication_role = replica; update public.estancias set grave = true, grave_desde = now(), grave_motivo = 'De prueba' where id = '$E'; commit" >/dev/null
 labs '["hb"]'
 captura "$ANA" '{"hb": 6.7}' "$P"
-dice "la entrega y el impreso dicen la Hb" "$(entrega | grep -o '6\.7' | head -1) $(impreso | grep -o '6\.7' | head -1)" '^6.7 6.7$'
+hb_67() { sed -E 's/[0-9T:-]+:[0-9]{2}\.[0-9]+//g' | grep -o '6\.7' | head -1 || true; } # sin las horas, que también traen «6.7»
+dice "la entrega y el impreso dicen la Hb" "$(entrega | hb_67) $(impreso | hb_67)" '^6.7 6.7$'
 guarda "$ANA" "$(sin_captura "$B")" >/dev/null
-es "deshecha, ya no" "$(entrega | grep -c '6\.7' || true) $(impreso | grep -c '6\.7' || true)" "0 0"
+es "deshecha, ya no" "$(entrega | hb_67) $(impreso | hb_67)" " "
 nuevo
 ANTES="$(hechos_hoy) $(novedades) $(ultimos)"
 guarda "$ANA" "app.fn_resolver_pendiente('$P', 'Llegó la hija')" >/dev/null
@@ -312,6 +313,106 @@ q -c "begin; set local session_replication_role = replica;
 guarda "$ANA" "$(sin_captura "$B")" >/dev/null
 P="$LABS"
 es "sigue programado, con sus laboratorios pendientes y sin números" "$(estado) / $(cadena) / $(q -c "select app.censo_labs_vigentes('$E') ->> 'hb' is null")" "programado / resuelto Ana, abierto / t"
+
+# ── Si algo cambió después, no se toca nada y se dice quién ──────────────────────────────────────────────────────
+# (Todas las combinaciones, en 1377_tabla_de_deshacer.sh. Aquí, cada caso con su nombre, y dos personas a la vez.)
+se_ve() { guarda "$ANA" "(select concat_ws(' ', x ->> 'estado', x ->> 'fotos' || ' foto', x #>> '{solicitud,por,nombre}') from jsonb_array_elements(app.pendientes_del_servicio() -> 'pedidos') x where x ->> 'id' = '$1')"; }
+en_historial() { guarda "$ANA" "(select count(*) from jsonb_each(app.historial_pendientes('$E')) k, jsonb_array_elements(case when jsonb_typeof(k.value) = 'array' then k.value else '[]' end) x where x ->> 'id' = '$1')"; }
+for PROTEGE in true false; do
+  echo "Algo cambió después · protección $PROTEGE"
+  q -c "select app.proteger_guardados('$SA', 'piso', $PROTEGE)" >/dev/null
+
+  # 1 · Beto anula el número con que Ana lo cerró.
+  otro_paciente
+  nuevo "$ANA" actualizar_labs
+  captura "$ANA" '{"hb": 12}' "$P"
+  LAB="$(q -c "select id from public.laboratorios where bateria_id = '$B'")"
+  a_la_vez "$BETO" "app.fn_anular_laboratorio('$LAB', 'Era de otro')" "$ANA" "app.fn_deshacer_hecho('$P', '$(clave)')"
+  dice "1: Beto anula el número mientras Ana deshace: se dice quién" "$SEGUNDA" 'Beto Ficticio ya anuló esos números'
+  es "1: y el pendiente se queda como estaba" "$(cadena)" "resuelto Ana"
+  dice "1: también directo por la captura" "$(pide "$ANA" "$(sin_captura "$B")")" 'Beto Ficticio ya anuló'
+
+  # 2 · Ana cierra una VPO; Beto pide otra.
+  otro_paciente
+  nuevo "$ANA" vpo
+  guarda "$ANA" "app.fn_pendiente_solicitar('$P', gen_random_uuid())" >/dev/null
+  VAL="$(guarda "$ANA" "(app.fn_capturar_valoracion('$E', 'vpo', 'apto', p_clave_idempotencia => gen_random_uuid(), p_pendiente => '$P')).id")"
+  a_la_vez "$BETO" "app.fn_crear_pendiente('$E', 'vpo')" "$ANA" "app.fn_deshacer_valoracion('$VAL')"
+  dice "2: Beto pide otra VPO mientras Ana deshace la suya" "$SEGUNDA" 'Beto Ficticio ya agregó otro igual'
+  es "2: la valoración vale y las dos se ven, cada una como está" \
+    "$(se_ve "$P") / $(se_ve "$(abierto vpo)") / $(q -c "select count(*) from public.valoraciones where id = '$VAL' and anulado_en is null")" "resuelto 0 foto Ana Ficticia / abierto 0 foto / 1"
+
+  # 3 · El electro de Ana, con la foto de Beto; Beto agrega otro.
+  otro_paciente
+  nuevo "$ANA" ecg
+  guarda "$ANA" "app.fn_pendiente_solicitar('$P', gen_random_uuid())" >/dev/null
+  foto "$BETO" "$P"
+  guarda "$ANA" "$(hecho)" >/dev/null
+  guarda "$BETO" "(app.fn_crear_pendiente('$E', 'ecg')).id" >/dev/null
+  dice "3: con otro electro abierto no se deshace" "$(pide "$ANA" "$(deshaz)")" 'Beto Ficticio ya agregó otro igual'
+  es "3: el de Ana sigue en la lista con su foto y su solicitud, y en el historial; el otro, aparte" \
+    "$(se_ve "$P") $(en_historial "$P") / $(se_ve "$(abierto ecg)")" "resuelto 1 foto Ana Ficticia 1 / abierto 0 foto"
+
+  # 4 · Laboratorios en «No aplica» y el permiso de Julia: la captura no cierra nada, pero termina el permiso.
+  con_protocolo
+  guarda "$ANA" "(app.fn_capturar_valoracion('$E', 'vpa', 'apto', p_clave_idempotencia => gen_random_uuid())).id" >/dev/null
+  for X in $(q -c "select id from public.pendientes where estancia_id = '$E' and estado = 'abierto' and tipo <> 'programar_cirugia'"); do no_aplica "$X"; done
+  guarda "$JEFE" "app.fn_programar_sin_protocolo('$E', 'urgencia', p_clave_idempotencia => gen_random_uuid())" >/dev/null
+  ANTES="$(estado) $(permiso)"
+  captura "$ANA" '{"hb": 13, "tp_seg": 12, "plaquetas": 200000}'
+  es "4: con los laboratorios, el permiso ya no hace falta" "$(permiso)" "sin permiso"
+  guarda "$ANA" "$(sin_captura "$B")" >/dev/null
+  es "4: sin ellos, vuelve el de Julia" "$(estado) $(permiso)" "$ANTES"
+
+  # 5 · Berta lo cambia de Beto a Ana; Ana lo completa y lo deshace.
+  otro_paciente
+  nuevo
+  guarda "$BASE2" "$(asigna "$P_BETO")" >/dev/null
+  guarda "$BASE" "$(asigna "$P_ANA")" >/dev/null
+  guarda "$ANA" "$(hecho)" >/dev/null
+  guarda "$ANA" "$(deshaz)" >/dev/null
+  guarda "$BASE" "app.fn_deshacer_asignacion('$P', '$P_ANA', '$(clave)')" >/dev/null
+  es "5: Berta deshace su asignación después de eso: vuelve a ser de Beto" "$(lo_tiene "$(vigente)")" "Beto"
+
+  # 6 · Un equipo que todavía trae la fila que se deshizo.
+  nuevo
+  guarda "$ANA" "$(hecho)" >/dev/null
+  guarda "$ANA" "$(deshaz)" >/dev/null
+  guarda "$BETO" "$(hecho)" >/dev/null
+  es "6: Beto lo completa desde la lista vieja: queda hecho por él" "$(cadena)" "resuelto Ana, resuelto Beto"
+  nuevo
+  guarda "$ANA" "$(hecho)" >/dev/null
+  guarda "$ANA" "$(deshaz)" >/dev/null
+  dice "6: el reintento de Ana no lo cierra otra vez" "$(pide "$ANA" "$(hecho)")" 'se deshizo y sigue abierto'
+  es "6: sigue abierto" "$(cadena)" "resuelto Ana, abierto"
+  nuevo "$ANA" ecg
+  guarda "$ANA" "$(hecho)" >/dev/null 2>&1
+  guarda "$ANA" "$(deshaz)" >/dev/null
+  guarda "$BETO" "app.fn_pendiente_solicitar('$P', gen_random_uuid())" >/dev/null
+  es "6: pedirlo desde la lista vieja también es de la que sigue" "$(q -c "select pendiente_id = '$(vigente)' from public.pendiente_solicitudes where estancia_id = '$E' and registrada_por = '$P_BETO'")" "t"
+  nuevo
+  guarda "$BETO" "app.fn_modo_aplazar(array['$P']::uuid[], 'no_se_pudo', 'paciente_en_estudio', null, gen_random_uuid())" >/dev/null
+  guarda "$BETO" "app.fn_modo_tomar(array['$P']::uuid[], gen_random_uuid())" >/dev/null
+  de_beto() { guarda "$ANA" "(select string_agg(z.x #>> '{persona,nombre}', ',') from (select x from jsonb_array_elements(app.modo_estado() -> 'tomas') x where (x ->> 'vigente')::boolean
+    union all select x from jsonb_array_elements(app.modo_estado() -> 'aplazamientos') x) z where z.x ->> 'pendiente_id' = '$1')"; }
+  es "6: Beto lo lleva y dijo que no se pudo" "$(de_beto "$P")" "Beto Ficticio,Beto Ficticio"
+  guarda "$ANA" "$(hecho)" >/dev/null
+  guarda "$ANA" "$(deshaz)" >/dev/null
+  es "6: Ana lo completa y lo deshace: Beto conserva las dos cosas" "$(de_beto "$(vigente)")" "Beto Ficticio,Beto Ficticio"
+  nuevo "$ANA" vpo
+  guarda "$ANA" "app.fn_pendiente_solicitar('$P', gen_random_uuid())" >/dev/null
+  R="$(guarda "$ANA" "app.fn_valoracion_no_apta('$P', 'Presión alta', 'revalora', p_pedidos => '[{\"que\": \"otro\", \"texto\": \"Ajustar presión\"}]', p_clave => gen_random_uuid()) ->> 'vuelta_id'")"
+  HIJO="$(q -c "select id from public.pendientes where estancia_id = '$E' and descripcion = 'Ajustar presión' and estado = 'abierto'")"
+  foto "$BETO" "$HIJO"
+  dice "6: lo que pidió la respuesta ya tiene la foto de Beto: no se deshace" "$(pide "$ANA" "app.fn_deshacer_vuelta('$R')")" 'Beto Ficticio ya le puso una foto a «Ajustar presión»'
+  es "6: y sigue abierto con ella" "$(se_ve "$HIJO")" "abierto 1 foto"
+
+  # Lo escrito a mano sigue siendo de quien lo escribió: lo puede anular igual que antes.
+  P="$(guarda "$ANA" "(app.fn_crear_pendiente('$E', 'otro', 'Cambiar férula', '{\"escrito\": true}')).id")"
+  guarda "$ANA" "$(hecho)" >/dev/null
+  guarda "$ANA" "$(deshaz)" >/dev/null
+  es "después de deshacer, Ana puede anular lo que ella escribió" "$(guarda "$ANA" "app.fn_anular_pendiente('$(vigente)', 'repetido') #>> '{pendiente,cierre_decision}'")" "anulado"
+done
 
 # ── Dos hospitales ───────────────────────────────────────────────────────────────────────────────────────────────
 echo "Dos hospitales"

@@ -3,7 +3,6 @@
   "src/app/(personal)/_acceso/HojaCodigos.tsx": 2,
   "src/app/(personal)/_acceso/VigiladorSesion.tsx": 2,
   "src/app/(personal)/_piso/AnularPendiente.tsx": 2,
-  "src/app/(personal)/_piso/HistorialPendientes.tsx": 3,
   "src/app/(personal)/_piso/LabsPersonalizados.tsx": 9,
   "src/app/(personal)/_piso/LabsPorBateria.tsx": 4,
   "src/app/(personal)/censo/[estancia]/protocolo/page.tsx": 2,
