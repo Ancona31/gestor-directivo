@@ -6,15 +6,13 @@ Lo que solo estaba en la conversación. El estado de cada pedido está en `TABLE
 
 1. **Pregunta abierta a Ángel, sin contestar:** ¿la entrega de guardia debe enseñar las dos cirugías del mismo paciente? Se recomienda que sí; botones «Enseñar las dos» y «Solo la última». Si dice que sí: anotarlo en `DECISIONES.md` y avisar a Piso, que tiene lista la consulta en `piso/entrega-dos-cirugias`. En ese PR va también una falla menor: el operado capturado tarde, cuando ya entró a otra cirugía. Falta decidir la urgencia que nunca se liga a su ingreso: sale en la guardia del ingreso y sin datos de la cirugía.
    Después, de una en una, las demás de `TABLERO.md`: operado que nunca se interna y cirugía cerrada después de las 07:00; zona horaria; pie de los PDF. Con las dos últimas, Base pone las respuestas en el PR 250 y se une.
-2. **Unir en orden de número.** Última en `develop`: 1318 (263, 249 y 238 unidos a las 07:08 UTC). Cada uno con todas sus pruebas en verde sobre el `sha`, sin choque (`clean`), sus archivos vistos y su revisión:
+2. **Unir en orden de número.** Última en `develop`: 1334 (251 y 244 unidos a las 08:14 UTC). Quirófano avisa cuando la 1334 entre a staging; entonces, pedirle a Ángel que abra el enlace del día desde su WhatsApp. Cada uno con todas sus pruebas en verde sobre el `sha`, sin choque (`clean`), sus archivos vistos y su revisión:
 
 | PR | Migración | Falta |
 |---|---|---|
-| 251 Acceso, fase 1 | 1320 a 1333 | Ya revisado; archivos vistos. En rojo por tipos generados (`bd.ts`): ya corregido (5452094f); solo falta «supabase» |
-| 244 Quirófano, enlace del día | 1334 | Nada: en verde (2f7ff681), revisado, archivos vistos. Se une justo tras el 251; avisar a Quirófano, que arregla el choque del 257. Al unirlo, pedirle a Ángel que lo abra una vez desde su WhatsApp. Si se tarda, que no detenga al 262: se le da otro número |
+| 265 Base, tipos de cuenta | 1335 | Solo pruebas. Ya revisado por Acceso; archivos vistos |
 | 262 Acceso, cierre de la fase 1 | 1336 a 1338 | Ya revisado (5ca72a55); ver sus archivos. Se le suma «Dejar…» en cinco pantallas del 251: Base revisa solo eso. La protección de Acceso no se enciende sin este PR. Al unirse el 251, avisar a Acceso para que traiga `develop` y corra sus pruebas. Quitar la escritura directa: rama aparte, sin PR; pedirla días después de publicarse |
 | 257 Quirófano, fase 1 (1 de 5) | 1345 a 1347 | En verde (93f1f3da). Lo revisa Material (47). Al unirse el 244, Quirófano arregla el choque, cambia números y repite pruebas |
-| 265 Base, tipos de cuenta | 1335 | Solo pruebas. Ya revisado por Acceso; Base le cambia el número. Va tras el 244. Archivos vistos |
 | 259 y 260 Base, fase 2 | Por dar | 259: lo revisa Rendimiento (46); va después de Acceso y Piso. 260: Base lo corrige y saca una parte a un PR chico, que necesita número pronto; el resto va al final, con `develop` al día |
 | 266 Material, fase 1 | 1340 a 1343 | Esperar su REPORTE; lo revisa Quirófano |
 
