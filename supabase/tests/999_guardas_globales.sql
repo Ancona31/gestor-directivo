@@ -1698,8 +1698,9 @@ begin
     ('app.egreso_cirugia_json(public.cirugias, public.programaciones_quirofano)', '{}'),
     ('app.egreso_por_cerrar(public.cirugias, public.programaciones_quirofano)', '{}'),
     ('app.egreso_material(public.cirugias)', '{}'),
-    ('app.egreso_aviso_texto(uuid)', '{}'),
+    ('app.egreso_aviso_texto(uuid, uuid)', '{}'),
     ('app.egreso_ya_suspendidas(uuid, uuid, text, jsonb)', '{}'),
+    ('app.servicios_del_hospital(uuid)', '{}'),
     ('app.egreso_no_se_reprograma()', '{}'),  -- disparador
     ('app.suspension_salio_en(public.cirugia_suspensiones)', '{}'),
     ('app.egreso_aviso_al_dia()', '{}'),
@@ -2387,7 +2388,6 @@ insert into unicos_exentos values
   ('estancias_clave_idempotencia_key', 'clave de idempotencia global (deuda)'),
   ('laboratorios_clave_idempotencia_key', 'clave de idempotencia global (deuda)'),
   ('laboratorios_personalizados_clave_idempotencia_key', 'clave de idempotencia global (deuda)'),
-  ('valoraciones_clave_idempotencia_key', 'clave de idempotencia global (deuda)'),
   ('salidas_de_unidad_clave_salida_key', 'clave de idempotencia global de la salida (deuda)'),
   ('salidas_de_unidad_clave_regreso_key', 'clave de idempotencia global del regreso (deuda)'),
   -- Identidades externas que hoy son de toda la plataforma.
@@ -2444,6 +2444,12 @@ begin
                       where x.relname = e.indice and x.relnamespace = 'public'::regnamespace
                         and i.indisunique);
   assert culpables is null, 'Únicos exentos que ya no existen: ' || culpables;
+  -- La lista solo baja: sin exentas, la guarda debe señalar a cada una; la que ya cumple se quita.
+  update unicos_exentos set indice = '~' || indice;
+  select string_agg(substr(e.indice, 2), ', ') into culpables from unicos_exentos e
+   where substr(e.indice, 2) <> all (regexp_split_to_array(coalesce(pg_temp.guarda_unicos(), ''), ', |\.'));
+  update unicos_exentos set indice = substr(indice, 2);
+  assert culpables is null, 'Únicos que ya cumplen; quítalos de unicos_exentos: ' || culpables;
 end $$;
 
 -- 19. Toda política RLS de public filtra por la unidad: cada expresión que tenga (USING y WITH

@@ -9,7 +9,8 @@
 --  · app.egreso_regresar_cirugias(estancia): al deshacer el egreso, al final. Vuelve a su lugar solo si sigue libre; si no,
 --    queda por programar y dice por qué. Nunca encima de otra, ni de lo que otra persona ya le cambió.
 -- La que ya estaba suspendida de antes no se cuenta otra vez: conserva su registro, sale de «Suspendidas» con el egreso y
--- regresa a ella al deshacerlo. Se contesta aparte («ya_suspendidas») y, como no tenía lugar, no avisa al jefe; su pedido vivo también se aparta y se regresa.
+-- regresa a ella al deshacerlo. Se contesta aparte («ya_suspendidas») y, como no tenía lugar, no avisa al jefe;
+-- su pedido vivo también se aparta y se regresa.
 -- El jefe y su suplente reciben un aviso en la bandeja de siempre, que se pone al día si el lugar se ocupa y se retira al
 -- deshacer. En el enlace público del día sale «ya no va» sin esperar otra versión, y sin decir por qué. Del pedido de material
 -- se encargan las piezas de Material, que se llaman aquí.
@@ -66,18 +67,30 @@ create index cirugia_suspensiones_egreso on public.cirugia_suspensiones (egreso_
 create index cirugia_suspensiones_salida on public.cirugia_suspensiones (salida_estancia_id) where salida_estancia_id is not null;
 
 -- ── El internamiento, antes que el turno ─────────────────────────────────────────────────────────
+-- La colegiada y su mesa son de todo el hospital: ahí se compara con los servicios de esa unidad, no con el de la sesión.
+create function app.servicios_del_hospital(p_unidad uuid) returns uuid[]
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select array(select s.id from public.servicios s where s.unidad_id = p_unidad)
+$$;
+revoke all on function app.servicios_del_hospital(uuid) from public, anon, authenticated, service_role;
+
 create function app.apartar_internamiento(p_unidad uuid, p_tipo text, p_id uuid) returns void
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  v_servicios uuid[] := app.servicios_del_hospital(p_unidad);
+  v_cirugia uuid := case when p_tipo = 'cirugia' then p_id end;
+  v_estancia uuid := case when p_tipo = 'estancia' then p_id end;
 begin
+  if p_tipo = 'programacion' then
+    select p.cirugia_id into v_cirugia from public.programaciones_quirofano p
+     where p.id = p_id and p.unidad_id = p_unidad and p.servicio_id = any (v_servicios);
+  end if;
+  if v_cirugia is not null then
+    select c.estancia_id into v_estancia from public.cirugias c
+     where c.id = v_cirugia and c.unidad_id = p_unidad and c.servicio_id = any (v_servicios);
+  end if;
   perform from public.estancias e
-    where e.unidad_id = p_unidad
-      and e.id = case p_tipo
-            when 'estancia' then p_id
-            when 'cirugia' then (select c.estancia_id from public.cirugias c where c.id = p_id and c.unidad_id = p_unidad)
-            when 'programacion' then (select c.estancia_id from public.programaciones_quirofano p
-                                        join public.cirugias c on c.id = p.cirugia_id and c.unidad_id = p.unidad_id
-                                       where p.id = p_id and p.unidad_id = p_unidad) end
-      for update;
+    where e.id = v_estancia and e.unidad_id = p_unidad and e.servicio_id = any (v_servicios) for update;
 end $$;
 revoke all on function app.apartar_internamiento(uuid, text, uuid) from public, anon, authenticated, service_role;
 
@@ -91,7 +104,7 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
          order by n), '[]'::jsonb)
     from jsonb_array_elements(p_filas) with ordinality t (x, n)
     left join public.cirugia_suspensiones s
-      on s.unidad_id = p_unidad and s.programacion_id = (x ->> 'programacionId')::uuid and s.egreso_estancia_id is not null
+      on s.unidad_id = p_unidad and s.servicio_id = any (app.servicios_del_hospital(p_unidad)) and s.programacion_id = (x ->> 'programacionId')::uuid and s.egreso_estancia_id is not null
      and s.anulada_en is null
 $$;
 
@@ -130,7 +143,8 @@ begin
   perform app.mesa_bloquear_turno(p_sala, p_fecha);$d$),
     ('app.fn_mesa_autorizar(uuid, boolean, text)', $a$  select * into s from public.colegiada_solicitudes_cambio x$a$,
      $d$  perform app.apartar_internamiento(v_unidad, 'programacion', (  -- 1485
-    select x.programacion_id from public.colegiada_solicitudes_cambio x where x.id = p_solicitud and x.unidad_id = v_unidad));
+    select x.programacion_id from public.colegiada_solicitudes_cambio x where x.id = p_solicitud and x.unidad_id = v_unidad
+       and x.servicio_id = any (app.servicios_del_hospital(v_unidad))));
   select * into s from public.colegiada_solicitudes_cambio x$d$),
     ('app.fn_reprogramar(uuid, uuid, timestamptz, integer, boolean, uuid)', $a$  select * into c from public.cirugias x$a$,
      $d$  perform app.apartar_internamiento(app.unidad_id(), 'cirugia', p_cirugia);  -- 1485
@@ -207,8 +221,8 @@ begin
      $d$x.fecha = any (e.dias) group by x.fecha) l), '')
          -- 1485: la página abierta se relee cuando un egreso quita o regresa una.
          || coalesce((select ':' || md5(string_agg(s.id::text, ',' order by s.id)) from public.cirugia_suspensiones s
-                        join public.programaciones_quirofano p on p.id = s.programacion_id and p.unidad_id = s.unidad_id
-                       where p.unidad_id = e.unidad_id and p.fecha = any (e.dias) and s.egreso_estancia_id is not null
+                        join public.programaciones_quirofano p on p.id = s.programacion_id and p.servicio_id = s.servicio_id and p.unidad_id = s.unidad_id
+                       where p.unidad_id = e.unidad_id and p.servicio_id = any (app.servicios_del_hospital(e.unidad_id)) and p.fecha = any (e.dias) and s.egreso_estancia_id is not null
                          and s.anulada_en is null), '')$d$)
   ) v (f, antes, despues)
   loop
@@ -246,7 +260,8 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
     'cirugia_id', c.id,
     'que', coalesce(nullif(app.quirofano_nombre_cie9(c.procedimiento_planeado_texto, c.procedimiento_planeado_cie9), ''),
                     nullif(app.diagnostico_de_cirugia(c.diagnostico_texto, c.diagnostico_cie10), ''), 'Cirugía'),
-    'sala', (select s.nombre from public.salas s where s.id = p.sala_id and s.unidad_id = c.unidad_id),
+    'sala', (select s.nombre from public.salas s where s.id = p.sala_id and s.unidad_id = c.unidad_id
+                and s.servicio_id = any (app.servicios_del_hospital(c.unidad_id))),
     'fecha', p.fecha, 'turno', p.turno,
     'hora', to_char(p.inicio at time zone app.zona_horaria_unidad(c.unidad_id), 'HH24:MI'))
 $$;
@@ -266,20 +281,22 @@ $$;
 
 -- ── El aviso al jefe ─────────────────────────────────────────────────────────────────────────────
 -- Qué se quitó, por qué y si su lugar sigue libre, como está ahora. Solo las que tenían lugar: sin ninguna, no hay aviso.
-create function app.egreso_aviso_texto(p_estancia uuid, out titulo text, out cuerpo text)
+create function app.egreso_aviso_texto(p_estancia uuid, p_servicio uuid, out titulo text, out cuerpo text)
 language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
   n integer;
   v_tipo text;
   v_paciente text;
+  v_unidad uuid := (select x.unidad_id from public.servicios x where x.id = p_servicio);
+  v_servicios uuid[] := app.servicios_del_hospital(v_unidad);
 begin
   select count(*), min(s.tipo), min(pa.nombre_completo),
          string_agg(concat_ws('. ', j ->> 'que',
            case when s.causa = 'egreso_otra' then 'Egresó: ' || s.detalle else app.causa_texto(s.causa) end,
            case when p.inicio <= now() then 'Tenía ' || l.texto
                 when exists (select from public.programaciones_quirofano x
-                              where x.unidad_id = p.unidad_id and x.sala_id = p.sala_id and x.liberada_en is null
-                                and case when p.espacio is null or x.espacio is null
+                              where x.unidad_id = p.unidad_id and x.servicio_id = any (v_servicios) and x.sala_id = p.sala_id
+                                and x.liberada_en is null and case when p.espacio is null or x.espacio is null
                                          then tstzrange(x.inicio, x.fin, '[)') && tstzrange(p.inicio, p.fin, '[)')
                                          else x.fecha = p.fecha and x.turno = p.turno
                                               and (x.espacio = p.espacio or x.turno_completo or p.turno_completo) end)
@@ -288,12 +305,12 @@ begin
     into n, v_tipo, v_paciente, cuerpo
     from public.cirugia_suspensiones s
     join public.estancias e on e.id = s.egreso_estancia_id and e.servicio_id = s.servicio_id
-    join public.pacientes pa on pa.id = e.paciente_id and pa.unidad_id = s.unidad_id
+    join public.pacientes pa on pa.id = e.paciente_id and pa.unidad_id = s.unidad_id and pa.servicio_id = any (v_servicios)
     join public.cirugias c on c.id = s.cirugia_id and c.servicio_id = s.servicio_id
     join public.programaciones_quirofano p on p.id = s.programacion_id and p.servicio_id = s.servicio_id
     cross join lateral app.egreso_cirugia_json(c, p) j
     cross join lateral (select app.mesa_lugar_texto(p.unidad_id, p.sala_id, p.fecha, p.turno) || ', ' || (j ->> 'hora')) l (texto)
-   where s.egreso_estancia_id = p_estancia and s.anulada_en is null and s.resuelta_en is null;
+   where s.egreso_estancia_id = p_estancia and s.servicio_id = p_servicio and s.anulada_en is null and s.resuelta_en is null;
   titulo := left(case when n > 1 then n || ' cirugías ' || v_tipo || 's: ' else 'Cirugía ' || v_tipo || ': ' end || v_paciente, 200);
   cuerpo := left(cuerpo, 2000);
 end $$;
@@ -307,11 +324,11 @@ begin
     from (select distinct s.egreso_estancia_id as estancia, s.servicio_id
             from public.programaciones_quirofano p
             join public.cirugia_suspensiones s on s.programacion_id = p.id and s.servicio_id = p.servicio_id
-           where p.unidad_id = new.unidad_id and p.id <> new.id and p.liberada_en is not null
+           where p.unidad_id = new.unidad_id and p.servicio_id = any (app.servicios_del_hospital(new.unidad_id)) and p.id <> new.id and p.liberada_en is not null
              and ((p.sala_id, p.fecha) = (new.sala_id, new.fecha)
                   or tg_op = 'UPDATE' and (p.sala_id, p.fecha) = (old.sala_id, old.fecha))
              and s.egreso_estancia_id is not null and s.anulada_en is null and s.resuelta_en is null) y
-    cross join lateral app.egreso_aviso_texto(y.estancia) z
+    cross join lateral app.egreso_aviso_texto(y.estancia, y.servicio_id) z
    where n.unidad_id = new.unidad_id and n.servicio_id = y.servicio_id and n.tipo = 'cirugia_egreso' and n.recurso_id = y.estancia
      and n.clave_dedupe like 'cirugia_egreso:%' and n.leida_en is null and n.resuelta_en is null and n.cuerpo is distinct from z.cuerpo;
   return null;
@@ -338,7 +355,8 @@ begin
            'es_hoy', coalesce(p.fecha = app.hoy_de_la_unidad(v_unidad), false),
            -- Ya salió en la programación oficial (las urgencias no van en ella).
            'oficial', c.origen <> 'urgencia' and exists (select from public.mesa_liberaciones l
-                                                          where l.unidad_id = v_unidad and l.fecha = p.fecha),
+                                                          where l.unidad_id = v_unidad and l.servicio_id = any (app.servicios_del_hospital(v_unidad))
+                                                            and l.fecha = p.fecha),
            'por_cerrar', app.egreso_por_cerrar(c, p), 'urgencia', c.origen = 'urgencia', 'estado', p.estado,
            'colegiada', p.id is not null and app.sala_propia_de(v_unidad, p.sala_id) is distinct from p.servicio_hospital_id,
            'material', case when m.id is not null then jsonb_build_object('que', m.nombre, 'confirmado', m.estado = 'confirmado') end)
@@ -371,6 +389,7 @@ language plpgsql security definer set search_path = pg_catalog, public, pg_temp 
 declare
   v_servicio uuid := app.exigir_captura();
   v_unidad uuid := app.unidad_id();
+  v_servicios uuid[] := app.servicios_del_hospital(v_unidad);
   v_quien uuid := app.personal_actual();
   v_tipo text := case when p_motivo = 'defuncion' then 'cancelada' else 'suspendida' end;
   v_causa text := case when p_motivo = 'defuncion' then 'defuncion' else 'egreso_' || p_motivo end;
@@ -449,39 +468,39 @@ begin
     return jsonb_build_object('quitadas', v_quitadas, 'repetido', v_quitadas <> '[]', 'ya_suspendidas', v_ya);
   end if;
   select jsonb_agg(app.egreso_cirugia_json(x, app.programacion_viva_de(x)) order by x.id) into v_por_cerrar
-    from public.cirugias x where x.id = any (v_abiertas) and app.egreso_por_cerrar(x, app.programacion_viva_de(x));
+    from public.cirugias x where x.id = any (v_abiertas) and x.servicio_id = v_servicio and app.egreso_por_cerrar(x, app.programacion_viva_de(x));
   if v_por_cerrar is not null then
     raise exception 'Su cirugía ya pasó de hora y no se ha cerrado: ciérrala antes de egresarlo'
       using errcode = 'P0001', hint = 'cirugia_por_cerrar', detail = jsonb_build_object('cirugias', v_por_cerrar)::text;
   end if;
 
-  for c in select * from public.cirugias x where x.id = any (v_abiertas) order by x.id loop
+  for c in select * from public.cirugias x where x.id = any (v_abiertas) and x.servicio_id = v_servicio order by x.id loop
     p := app.programacion_viva_de(c);
     v_antes := app.programacion_foto(p);
     m := app.egreso_material(c);
     -- Material aparta su pedido antes de que la cirugía pierda la fecha.
     v_apartado := app.material_al_quitar_cirugia(c.id);
     if p.id is not null then
-      select * into p from public.programaciones_quirofano x where x.id = p.id for update;
+      select * into p from public.programaciones_quirofano x where x.id = p.id and x.servicio_id = v_servicio for update;
       -- Lo que esperaba autorización en la mesa se cierra; el lugar viejo que tuviera apartado también se suelta.
       select * into sol from public.colegiada_solicitudes_cambio x
-       where x.unidad_id = v_unidad and x.programacion_id = p.id and x.estado = 'pendiente' for update;
+       where x.unidad_id = v_unidad and x.servicio_id = any (v_servicios) and x.programacion_id = p.id and x.estado = 'pendiente' for update;
       update public.mesa_bloqueos set liberado_en = now()
-       where unidad_id = v_unidad and programacion_id = p.id and liberado_en is null;
+       where unidad_id = v_unidad and servicio_id = any (v_servicios) and programacion_id = p.id and liberado_en is null;
       update public.colegiada_solicitudes_cambio
          set estado = 'rechazada', rechazo = 'otro', rechazo_texto = 'La cirugía se suspendió', resuelta_por = v_quien, resuelta_en = now()
-       where id = sol.id and unidad_id = v_unidad;
+       where id = sol.id and unidad_id = v_unidad and servicio_id = any (v_servicios);
       update public.programaciones_quirofano
          set liberada_en = now(), liberada_motivo = v_tipo::public.fin_programacion,
              autorizacion = case when sol.tipo = 'liberar' then sol.propuesta ->> 'autorizacion_antes' else autorizacion end
-       where id = p.id returning * into p;
+       where id = p.id and servicio_id = v_servicio returning * into p;
       insert into public.programacion_cambios (unidad_id, servicio_id, programacion_id, tipo, antes, motivo, lote, por)
       values (v_unidad, v_servicio, p.id, v_tipo, v_antes, app.causa_texto(v_causa), gen_random_uuid(), v_quien);
     end if;
     update public.cirugias
        set estado = v_tipo::public.estado_cirugia, programacion_actual_id = null,
            veces_suspendida = veces_suspendida + (v_tipo = 'suspendida')::integer
-     where id = c.id returning * into c;
+     where id = c.id and servicio_id = v_servicio returning * into c;
     insert into public.cirugia_suspensiones (unidad_id, servicio_id, cirugia_id, programacion_id, tipo, grupo, causa, detalle,
                                              registrada_por, via, egreso_estancia_id)
     values (v_unidad, v_servicio, c.id, p.id, v_tipo, null, v_causa, v_detalle, v_quien, 'mano', e.id)
@@ -494,7 +513,7 @@ begin
 
   update public.notificaciones set resuelta_en = now()  -- lo que dijera de un egreso anterior ya deshecho
    where servicio_id = v_servicio and unidad_id = v_unidad and tipo = 'cirugia_egreso' and recurso_id = e.id and resuelta_en is null;
-  select * into t from app.egreso_aviso_texto(e.id);
+  select * into t from app.egreso_aviso_texto(e.id, v_servicio);
   if t.titulo is not null then
     perform app.fn_notificar(v_servicio, 'cirugia_egreso', 'info', t.titulo, 'cirugia_egreso:' || v_primera, t.cuerpo, null,
                              'estancia', e.id);
@@ -525,6 +544,7 @@ create function app.egreso_volver_al_lugar(p public.programaciones_quirofano, p_
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
   ab jsonb;
+  v_servicios uuid[] := app.servicios_del_hospital(p.unidad_id);
   k public.mesa_prestamos;
   dst jsonb;
   v_libre boolean;
@@ -538,7 +558,7 @@ begin
     return 'ya_paso';
   elsif p.autorizacion = 'por_autorizar' then
     return 'sin_autorizar';
-  elsif not exists (select from public.salas s where s.id = p.sala_id and s.unidad_id = p.unidad_id and s.quitada_en is null) then
+  elsif not exists (select from public.salas s where s.id = p.sala_id and s.unidad_id = p.unidad_id and s.servicio_id = any (v_servicios) and s.quitada_en is null) then
     return 'cerrado';
   end if;
   v_libre := app.quirofano_libre(p.sala_id, p.inicio, p.fin, null);
@@ -556,7 +576,7 @@ begin
       end if;
     elsif k.id is null and app.mesa_no_permitido(ab, p.servicio_hospital_id, p.espacio, true) is not null
           and not exists (select from public.mesa_prestamos x
-                           where x.unidad_id = p.unidad_id and x.sala_id = p.sala_id and x.fecha = p.fecha and x.turno = p.turno
+                           where x.unidad_id = p.unidad_id and x.servicio_id = any (v_servicios) and x.sala_id = p.sala_id and x.fecha = p.fecha and x.turno = p.turno
                              and x.espacio = p.espacio and x.heredado and x.recuperado_en = p.liberada_en) then
       return 'cerrado';
     end if;
@@ -571,7 +591,7 @@ begin
         select x.unidad_id, x.servicio_id, x.servicio_hospital_id, x.sala_id, x.fecha, x.turno, x.espacio, x.turno_completo,
                x.prestado_por, true
           from public.mesa_prestamos x
-         where x.unidad_id = p.unidad_id and x.sala_id = p.sala_id and x.fecha = p.fecha and x.turno = p.turno
+         where x.unidad_id = p.unidad_id and x.servicio_id = any (v_servicios) and x.sala_id = p.sala_id and x.fecha = p.fecha and x.turno = p.turno
            and x.espacio = p.espacio and x.heredado and x.recuperado_en = p.liberada_en;
       end if;
       k := app.ms_tomar_prestamo(p.unidad_id, p.sala_id, p.fecha, p.turno, p.espacio);
@@ -584,15 +604,15 @@ begin
     end if;
     perform set_config('app.programacion_regresa', p.id::text, true);
     update public.programaciones_quirofano set liberada_en = null, liberada_motivo = null, inicio = v_ini, fin = v_fin
-     where id = p.id and unidad_id = p.unidad_id;
+     where id = p.id and unidad_id = p.unidad_id and servicio_id = p.servicio_id;
     perform set_config('app.programacion_regresa', '', true);
     if k.id is not null then
-      update public.mesa_prestamos set tomado_programacion_id = p.id where id = k.id and unidad_id = p.unidad_id;
+      update public.mesa_prestamos set tomado_programacion_id = p.id where id = k.id and unidad_id = p.unidad_id and servicio_id = any (v_servicios);
     end if;
     if not v_libre then
       -- Su espacio sigue vacío, pero las demás del turno se recorrieron: se acomodan otra vez detrás de ella.
       perform from public.programaciones_quirofano x
-        where x.unidad_id = p.unidad_id and x.sala_id = p.sala_id and x.fecha = p.fecha and x.turno = p.turno
+        where x.unidad_id = p.unidad_id and x.servicio_id = any (v_servicios) and x.sala_id = p.sala_id and x.fecha = p.fecha and x.turno = p.turno
           and x.liberada_en is null for no key update nowait;
       perform app.mesa_recalcular(p.unidad_id, p.sala_id, p.fecha, p.turno, p_quien);
     end if;
@@ -605,7 +625,7 @@ begin
       get stacked diagnostics v_pista = pg_exception_hint;
       return case when v_pista not in ('no_cabe', 'confirmar_forzar')
                    and exists (select from public.programaciones_quirofano x
-                                where x.unidad_id = p.unidad_id and x.sala_id = p.sala_id and x.liberada_en is null
+                                where x.unidad_id = p.unidad_id and x.servicio_id = any (v_servicios) and x.sala_id = p.sala_id and x.liberada_en is null
                                   and (x.fecha = p.fecha and x.turno = p.turno
                                          and (x.espacio = p.espacio or x.turno_completo or p.turno_completo)
                                        or tstzrange(x.inicio, x.fin, '[)') && tstzrange(p.inicio, p.fin, '[)')))
@@ -668,14 +688,15 @@ begin
        where x.programacion_id = p.id and x.servicio_id = v_servicio and x.tipo = s.tipo order by x.orden desc limit 1;
       v_motivo := app.egreso_volver_al_lugar(p, v_quien);
       v_resultado := case when v_motivo is null then 'en_su_lugar' else 'por_programar' end;
-      update public.cirugia_suspensiones set anulada_en = now(), anulada_motivo = 'Se deshizo el egreso' where id = s.id;
+      update public.cirugia_suspensiones set anulada_en = now(), anulada_motivo = 'Se deshizo el egreso'
+       where id = s.id and servicio_id = v_servicio;
       update public.cirugias
          set estado = case when v_motivo is null then 'programada' else 'en_cola' end::public.estado_cirugia,
              programacion_actual_id = case when v_motivo is null then p.id end,
              veces_suspendida = greatest(0, veces_suspendida - (s.tipo = 'suspendida')::integer)
-       where id = c.id returning * into c;
+       where id = c.id and servicio_id = v_servicio returning * into c;
       if v_motivo is null then
-        select * into p from public.programaciones_quirofano x where x.id = p.id;
+        select * into p from public.programaciones_quirofano x where x.id = p.id and x.servicio_id = v_servicio;
         insert into public.programacion_cambios (unidad_id, servicio_id, programacion_id, tipo, despues, lote, deshace_lote, por)
         values (v_unidad, v_servicio, p.id, 'deshecha', app.programacion_foto(p), gen_random_uuid(), k.lote, v_quien);
         perform app.preparar_cirugia_interna(c.id, p.fecha);
@@ -705,7 +726,7 @@ begin
       join public.cirugia_suspensiones x on x.cirugia_id = y.id and x.servicio_id = v_servicio and x.salida_estancia_id = e.id
        and x.resuelta_en is null and x.anulada_en is null
      where y.estancia_id = e.id and y.servicio_id = v_servicio and y.unidad_id = v_unidad and y.estado = 'suspendida' order by y.id);
-  for c in select * from public.cirugias x where x.id = any (v_regresan) order by x.id loop
+  for c in select * from public.cirugias x where x.id = any (v_regresan) and x.servicio_id = v_servicio order by x.id loop
     v_material := app.material_al_regresar_cirugia(c.id);
     if v_material is not null then
       m := app.egreso_material(c);
@@ -731,7 +752,8 @@ begin
   -- Sin aviso previo (ninguna tenía lugar), v_leido es nulo y no se avisa.
   if v_leido or v_leido is not null and v_lista @> '[{"resultado": "por_programar"}]' then
     perform app.fn_notificar(v_servicio, 'cirugia_egreso', 'info',
-      left('Egreso deshecho: ' || (select x.nombre_completo from public.pacientes x where x.id = e.paciente_id and x.unidad_id = v_unidad), 200),
+      left('Egreso deshecho: ' || (select x.nombre_completo from public.pacientes x where x.id = e.paciente_id and x.unidad_id = v_unidad
+                                      and x.servicio_id = any (app.servicios_del_hospital(v_unidad))), 200),
       'cirugia_egreso_deshecho:' || v_primera,
       left((select string_agg((x ->> 'que') || '. ' || (x ->> 'texto') || '.', ' ' order by n)
               from jsonb_array_elements(v_lista) with ordinality z (x, n) where x ->> 'fecha' is not null), 2000),
@@ -743,6 +765,6 @@ end $$;
 revoke all on function app.oficial_quitadas_por_egreso(uuid, jsonb, jsonb),
   app.egreso_cirugia_json(public.cirugias, public.programaciones_quirofano),
   app.egreso_por_cerrar(public.cirugias, public.programaciones_quirofano), app.egreso_material(public.cirugias),
-  app.egreso_ya_suspendidas(uuid, uuid, text, jsonb), app.egreso_aviso_texto(uuid), app.egreso_aviso_al_dia(), app.egreso_no_se_reprograma(), app.egreso_cirugias(uuid), app.egreso_quitar_cirugias(uuid, text, text),
+  app.egreso_ya_suspendidas(uuid, uuid, text, jsonb), app.egreso_aviso_texto(uuid, uuid), app.egreso_aviso_al_dia(), app.egreso_no_se_reprograma(), app.egreso_cirugias(uuid), app.egreso_quitar_cirugias(uuid, text, text),
   app.egreso_volver_al_lugar(public.programaciones_quirofano, uuid), app.egreso_regresar_cirugias(uuid)
   from public, anon, authenticated, service_role;
