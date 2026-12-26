@@ -1,10 +1,10 @@
--- Pruebas de 1389 (pedido 2026-12-26-75): la entrega enseña todo lo que se operó en la guardia.
+-- Pruebas de 1403 (pedido 2026-12-26-75): la entrega enseña todo lo que se operó en la guardia.
 -- Dos hospitales, A (Mérida) y B (Tijuana), y C, otro servicio del hospital de A, que no ve ni cuenta nada de A.
 -- 1. Todas las cirugías del mismo paciente; quien no se internó; la urgencia que no se ligó; la que se cerró después de
 --    que su guardia entregara; el posquirúrgico que se captura cuando ya entró a otra cirugía.
 -- 2. Con cientos de casos mezclados: la entrega, «Cómo va la guardia» y «Cirugías hoy» del tablero del jefe cuentan lo
 --    mismo, y ninguna cirugía sale dos veces.
--- La entrega tardía y «Recibido» se prueban en 1389_dos_entregas.sql.
+-- La entrega tardía y «Recibido» se prueban en 1403_dos_entregas.sql.
 -- Vale a cualquier hora: las 07:00 de en medio son las de ayer (de guardia) de cada unidad.
 begin;
 set constraints all immediate;
@@ -37,8 +37,8 @@ create or replace function pg_temp.guardar(s text, n text, v uuid) returns uuid
 language sql as $$ insert into k values (s, n, v) returning id $$;
 
 insert into public.unidades (id, nombre, zona_horaria) values
-  (pg_temp.u('a1'), 'Hospital de prueba A 1389', 'America/Merida'),
-  (pg_temp.u('a2'), 'Hospital de prueba B 1389', 'America/Tijuana');
+  (pg_temp.u('a1'), 'Hospital de prueba A 1403', 'America/Merida'),
+  (pg_temp.u('a2'), 'Hospital de prueba B 1403', 'America/Tijuana');
 insert into public.servicios (id, unidad_id, nombre, clave) values
   (pg_temp.u('b1'), pg_temp.u('a1'), 'Ortopedia A', 'ortopedia'),
   (pg_temp.u('b2'), pg_temp.u('a2'), 'Ortopedia B', 'ortopedia'),

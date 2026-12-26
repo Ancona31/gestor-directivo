@@ -700,7 +700,7 @@ export interface CirugiaDeLaEntrega {
   sangrado_ml: number | null;
   paciente_estable: boolean | null;
   cirujano: string | null;
-  // 1389 · Ausentes en `cirugia_guardia`.
+  // 1403 · Ausentes en `cirugia_guardia`.
   entrada_quirofano?: string | null;
   salida_quirofano?: string | null;
   sala?: string | null;
@@ -712,7 +712,7 @@ export interface CirugiaDeLaEntrega {
   corregida?: boolean;
 }
 
-/** Una cirugía que no va en la tarjeta de un paciente (1389): quien no se internó, o la de una guardia anterior. */
+/** Una cirugía que no va en la tarjeta de un paciente (1403): quien no se internó, o la de una guardia anterior. */
 export interface CirugiaAparte extends CirugiaDeLaEntrega {
   nombre: string;
   cama: string | null;
@@ -727,7 +727,7 @@ export interface EntregaDeGuardiaCrudo {
    */
   guardia: { fecha: string; desde: string; hasta: string; corte?: string | null };
   generado_en: string;
-  /** La cuenta de «Cómo va la guardia», con sus mismas palabras (1389). */
+  /** La cuenta de «Cómo va la guardia», con sus mismas palabras (1403). */
   cirugias?: { total: number; realizadas: number; por_operar: number };
   cirugias_aparte?: CirugiaAparte[];
   secciones: {
@@ -736,9 +736,9 @@ export interface EntregaDeGuardiaCrudo {
     /** Sección "fuera": horas a partir de las cuales se resalta (fuera_alerta_horas). */
     umbral_horas?: number | null;
     pacientes: (FilaCenso & {
-      /** Todas sus cirugías de la guardia, en orden de entrada (1389). */
+      /** Todas sus cirugías de la guardia, en orden de entrada (1403). */
       cirugias_guardia?: CirugiaDeLaEntrega[];
-      /** La última: lo que leían las pantallas de antes de 1389. */
+      /** La última: lo que leían las pantallas de antes de 1403. */
       cirugia_guardia?: CirugiaDeLaEntrega;
       laboratorios_guardia?: LabPersonalizado[];
       /** Sección "fuera": salidas que regresaron durante la guardia. */

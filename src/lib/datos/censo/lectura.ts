@@ -598,7 +598,7 @@ export async function leerEntregaDeGuardia(cliente: ClienteSupabase): Promise<En
   return completar(data as unknown as EntregaDeGuardiaCrudo);
 }
 
-/** La otra entrega que le hicieron a la guardia de quien mira (app.entrega_por_recibir, 1389). */
+/** La otra entrega que le hicieron a la guardia de quien mira (app.entrega_por_recibir, 1403). */
 export interface EntregaPorRecibir {
   entrega: EntregaLeida;
   /** Quién entregó y quién recibe, con su estado: lo mismo que lee la entrega propia. */

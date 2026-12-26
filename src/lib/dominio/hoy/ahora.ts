@@ -10,7 +10,7 @@
  *   3. Entrega de guardia: ya cerrada y mi guardia aún no da el «Recibido» (lo dice la base:
  *      `estado_entrega.puedo_recibir`, 0330), o dentro de la ventana, sin cerrar, y me toca
  *      entregarla o recibirla. Entregar la propia va antes que recibir la otra que le hicieron a mi
- *      guardia (la tardía, 1389): esa va entonces en «Requiere atención».
+ *      guardia (la tardía, 1403): esa va entonces en «Requiere atención».
  *   4. Sugerencia: lo que propone el MODO PENDIENTES (`pantallaDelModo`, dominio/pendientera), el
  *      mismo cálculo que verá el residente al entrar: la tanda que sigue según el principio del
  *      servicio quirúrgico, o la tanda que ya lleva a medias. El residente entra al modo con el

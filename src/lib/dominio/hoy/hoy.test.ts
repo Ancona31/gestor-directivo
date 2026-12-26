@@ -526,7 +526,7 @@ describe("escalera de la tarjeta «Ahora»", () => {
     const r = tarjetaAhora(entrada({ entrega: { ...enVentana, meToca: "recibir" } }));
     expect(r.boton?.texto).toBe("Ver la entrega");
   });
-  it("3 · la tardía de la guardia anterior (1389): no quita «Entregar guardia»; sin nada que entregar, «Recibido»", () => {
+  it("3 · la tardía de la guardia anterior (1403): no quita «Entregar guardia»; sin nada que entregar, «Recibido»", () => {
     const otraPorRecibir = {
       entregaId: "ent-9",
       titulo: "La Guardia C entregó tarde, a las 05:30",

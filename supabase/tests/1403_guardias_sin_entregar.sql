@@ -1,4 +1,4 @@
--- Pruebas de 1389 (decidido el 26-dic): si una guardia nunca entregó, o el jefe la dio por entregada, la siguiente entrega
+-- Pruebas de 1403 (decidido el 26-dic): si una guardia nunca entregó, o el jefe la dio por entregada, la siguiente entrega
 -- que se haga enseña TODAS sus cirugías, con el nombre de su guardia; de la que sí entregó, lo que se cerró después.
 -- Nunca se pierde ni se repite, y lo que dijo una entrega ya hecha no cambia.
 -- Dos semanas de entregas en dos hospitales (Mérida y Tijuana): a tiempo, a las 05:30, tardía después de que la siguiente

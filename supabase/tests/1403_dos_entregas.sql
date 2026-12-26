@@ -1,4 +1,4 @@
--- Pruebas de 1389 (Ángel, 26-dic: «Sí, está bien»): si una guardia entrega tarde, de 05:00 a 07:00, quien debía recibirla
+-- Pruebas de 1403 (Ángel, 26-dic: «Sí, está bien»): si una guardia entrega tarde, de 05:00 a 07:00, quien debía recibirla
 -- ve las dos, la atrasada y la suya; cada una dice de qué guardia es, y puede tocar «Recibido» en la atrasada sin que le
 -- estorbe para entregar la propia. Solo la acusa quien ya podía, y hasta las 07:00, como siempre.
 --

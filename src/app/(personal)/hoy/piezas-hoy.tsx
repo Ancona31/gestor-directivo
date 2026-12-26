@@ -85,7 +85,7 @@ function useRecibir() {
 }
 
 /**
- * La entrega tardía de la guardia anterior, en «Requiere atención» (1389): mientras «Ahora» dice que
+ * La entrega tardía de la guardia anterior, en «Requiere atención» (1403): mientras «Ahora» dice que
  * toca entregar la propia, se lee o se recibe desde aquí.
  */
 export function AccionesPorRecibir({ entregaId }: { entregaId: string }) {

@@ -3,9 +3,10 @@
 -- marca «registrado después»; quién lo registró lo pone el disparador (el cliente no lo escribe).
 -- Dos unidades: la vecina no ve ni toca nada.
 --
--- Sin depender de la hora del día: cada unidad de prueba usa una zona fija (Etc/GMT±N) en la que
+-- Sin depender de la hora del día: la unidad A usa una zona fija (Etc/GMT±N) en la que
 -- ahora son las 12:00 (12:00 a 12:59), así el último corte fue hace 5 h y el que sigue es en 19, a
--- cualquier hora en que se corra. Todo lo demás es relativo a now() y en el pasado.
+-- cualquier hora en que se corra. En la C ahora son las 02:00. La vecina B está en Tijuana: ahí solo se mira lo que
+-- egresa ahora. Cada una nace con su zona: con pacientes ya no se cambia. Todo lo demás es relativo a now() y en el pasado.
 begin;
 -- Las unidades de esta prueba viven en zonas fijas, fuera de las de México (1352).
 drop trigger if exists zona_de_mexico on public.unidades;
@@ -41,34 +42,48 @@ language sql as $$
   select case when n > 0 then 'Etc/GMT-' || n when n < 0 then 'Etc/GMT+' || -n else 'Etc/GMT' end
     from (select 12 - extract(hour from now() at time zone 'UTC')::integer as n) x
 $$;
+-- Y en la que ahora son las 02:00.
+create or replace function pg_temp.zona_madrugada() returns text
+language sql as $$
+  select case when n > 0 then 'Etc/GMT-' || n when n < 0 then 'Etc/GMT+' || -n else 'Etc/GMT' end
+    from (select case when 2 - h < -12 then 26 - h else 2 - h end as n
+            from (select extract(hour from now() at time zone 'UTC')::integer as h) y) x
+$$;
 create or replace function pg_temp.ids(r jsonb) returns uuid[]
 language sql as $$ select coalesce(array_agg((x ->> 'estancia_id')::uuid order by x ->> 'egreso_en'), '{}')
                      from jsonb_array_elements(r -> 'egresos') x $$;
 
--- ── Datos: dos unidades ────────────────────────────────────────────────────────
+-- ── Datos: dos unidades y una de madrugada ────────────────────────────────────────────────────────
 insert into public.unidades (id, nombre, zona_horaria) values
   ('00000000-0000-0000-0000-0000000221a1', 'Hospital egresos A', pg_temp.zona_mediodia()),
-  ('00000000-0000-0000-0000-0000000221a2', 'Hospital egresos B', pg_temp.zona_mediodia());
+  ('00000000-0000-0000-0000-0000000221a2', 'Hospital egresos B', 'America/Tijuana'),
+  ('00000000-0000-0000-0000-0000000221a3', 'Hospital egresos C', pg_temp.zona_madrugada());
 insert into public.servicios (id, unidad_id, nombre, clave) values
   ('00000000-0000-0000-0000-0000000221b1', '00000000-0000-0000-0000-0000000221a1', 'Ortopedia A', 'ortopedia'),
-  ('00000000-0000-0000-0000-0000000221b2', '00000000-0000-0000-0000-0000000221a2', 'Ortopedia B', 'ortopedia');
+  ('00000000-0000-0000-0000-0000000221b2', '00000000-0000-0000-0000-0000000221a2', 'Ortopedia B', 'ortopedia'),
+  ('00000000-0000-0000-0000-0000000221b3', '00000000-0000-0000-0000-0000000221a3', 'Ortopedia C', 'ortopedia');
 insert into public.configuracion_servicio (servicio_id, unidad_id, camas_censables, banderas) values
   ('00000000-0000-0000-0000-0000000221b1', '00000000-0000-0000-0000-0000000221a1', 10, '{}'),
-  ('00000000-0000-0000-0000-0000000221b2', '00000000-0000-0000-0000-0000000221a2', 10, '{}');
+  ('00000000-0000-0000-0000-0000000221b2', '00000000-0000-0000-0000-0000000221a2', 10, '{}'),
+  ('00000000-0000-0000-0000-0000000221b3', '00000000-0000-0000-0000-0000000221a3', 10, '{}');
 insert into auth.users (id, is_anonymous)
-  select ('00000000-0000-0000-0000-0000000221d' || n)::uuid, true from generate_series(1, 3) n;
+  select ('00000000-0000-0000-0000-0000000221d' || n)::uuid, true from generate_series(1, 4) n;
 insert into auth.users (id, is_anonymous) values ('00000000-0000-0000-0000-0000000221f1', false);
 insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, auth_user_id) values
   ('00000000-0000-0000-0000-0000000221c1', '00000000-0000-0000-0000-0000000221a1', '00000000-0000-0000-0000-0000000221b1', 'residente', 'Residente Egresos A', null),
   ('00000000-0000-0000-0000-0000000221c2', '00000000-0000-0000-0000-0000000221a2', '00000000-0000-0000-0000-0000000221b2', 'residente', 'Residente Egresos B', null),
+  ('00000000-0000-0000-0000-0000000221c3', '00000000-0000-0000-0000-0000000221a3', '00000000-0000-0000-0000-0000000221b3', 'residente', 'Residente Egresos C', null),
   ('00000000-0000-0000-0000-0000000221c0', '00000000-0000-0000-0000-0000000221a1', '00000000-0000-0000-0000-0000000221b1', 'jefe', 'Jefe Egresos A', '00000000-0000-0000-0000-0000000221f1');
 insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
   ('00000000-0000-0000-0000-0000000221c1', '00000000-0000-0000-0000-0000000221a1', '00000000-0000-0000-0000-0000000221b1', null, 'R2'),
-  ('00000000-0000-0000-0000-0000000221c2', '00000000-0000-0000-0000-0000000221a2', '00000000-0000-0000-0000-0000000221b2', null, 'R3');
+  ('00000000-0000-0000-0000-0000000221c2', '00000000-0000-0000-0000-0000000221a2', '00000000-0000-0000-0000-0000000221b2', null, 'R3'),
+  ('00000000-0000-0000-0000-0000000221c3', '00000000-0000-0000-0000-0000000221a3', '00000000-0000-0000-0000-0000000221b3', null, 'R3');
 create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000221b1', 'personal') as a,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000221b2', 'personal') as b;
+                                app.crear_enlace('00000000-0000-0000-0000-0000000221b2', 'personal') as b,
+                                app.crear_enlace('00000000-0000-0000-0000-0000000221b3', 'personal') as c;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000221d1', null, null)).id;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000221d2', null, null)).id;
+select (app.canjear_enlace((select c from tok), '00000000-0000-0000-0000-0000000221d4', null, null)).id;
 -- La computadora del piso de A, sin nombre declarado.
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000221d3', null, null)).id;
 grant execute on all functions in schema pg_temp to public;
@@ -239,34 +254,35 @@ begin
 end $$;
 
 -- ── 3b. De madrugada: lo de anoche sigue, porque el corte aún no pasa (1376) ─────────────
--- Con la unidad en una zona donde ahora son las 02:00: lo de hace 5 h (21:00 de ayer) es de esta guardia, sin marca de
--- «salió antes»; lo de hace 20 h (06:00 de ayer), de la anterior.
+-- En C ahora son las 02:00: lo de hace 5 h (21:00 de ayer) es de esta guardia, sin marca de «salió antes»; lo de hace
+-- 20 h (06:00 de ayer), de la anterior.
+select pg_temp.como('00000000-0000-0000-0000-0000000221d4');
+select app.declarar_personal('00000000-0000-0000-0000-0000000221c3');
+do $$
+begin
+  perform pg_temp.guardar('anoche', pg_temp.ingresar('Anoche', '2210000010', interval '3 days'));
+  perform pg_temp.guardar('antes', pg_temp.ingresar('Antes', '2210000011', interval '3 days'));
+  perform app.fn_egresar_censo(pg_temp.k('anoche'), 'alta', 'propios_medios');
+  perform app.fn_egresar_censo(pg_temp.k('antes'), 'alta', 'propios_medios');
+end $$;
 reset role;
 do $$
 declare
-  v_h integer := extract(hour from now() at time zone 'UTC');
-  n integer := case when 2 - v_h < -12 then 26 - v_h else 2 - v_h end;
   r jsonb;
-  a uuid := pg_temp.k('tarde');
-  b uuid := pg_temp.k('ayer');
+  a uuid := pg_temp.k('anoche');
+  b uuid := pg_temp.k('antes');
 begin
-  update public.unidades set zona_horaria = case when n > 0 then 'Etc/GMT-' || n when n < 0 then 'Etc/GMT+' || -n else 'Etc/GMT' end
-   where id = '00000000-0000-0000-0000-0000000221a1';
   alter table public.estancias disable trigger estancia_egreso_sello;
   update public.estancias set egreso_en = now() - interval '5 hours', egreso_capturado_en = now() - interval '5 hours' where id = a;
   update public.estancias set egreso_en = now() - interval '20 hours', egreso_capturado_en = now() - interval '20 hours' where id = b;
-  perform pg_temp.como('00000000-0000-0000-0000-0000000221d1');
+  alter table public.estancias enable trigger estancia_egreso_sello;
   set local role authenticated;
   r := app.egresos_de_hoy();
+  assert r ->> 'zona' = pg_temp.zona_madrugada(), r ->> 'zona';
   assert (r ->> 'dia')::date = (now() at time zone (r ->> 'zona'))::date - 1, r ->> 'dia';
   assert exists (select from jsonb_array_elements(r -> 'egresos') x where x ->> 'estancia_id' = a::text and not (x ->> 'salio_antes')::boolean
                     and x ->> 'deshacer' is not null), 'lo de anoche, y se puede deshacer: ' || r::text;
   assert not (b = any (pg_temp.ids(r))), 'lo de antes del corte, no';
-  reset role;
-  update public.unidades set zona_horaria = pg_temp.zona_mediodia() where id = '00000000-0000-0000-0000-0000000221a1';
-  update public.estancias set egreso_en = now() - interval '14 hours', egreso_capturado_en = now() - interval '13 hours' where id = a;
-  update public.estancias set egreso_en = now() - interval '13 hours', egreso_capturado_en = now() where id = b;
-  alter table public.estancias enable trigger estancia_egreso_sello;
 end $$;
 
 -- ── 4. Como dueño: el disparador manda; una persona de otro servicio no se anota ─
@@ -282,8 +298,7 @@ end $$;
 
 -- ── 5. La zona con la que se calculó el periodo viaja en la respuesta (0280) ────
 -- La interfaz pinta «salió ayer/hoy HH:MM» con ella (antes, con Mérida fija). Cada unidad, la suya:
--- B pasa a America/Tijuana (como dueño) y A sigue en su zona de mediodía.
-update public.unidades set zona_horaria = 'America/Tijuana' where id = '00000000-0000-0000-0000-0000000221a2';
+-- B está en America/Tijuana y A en su zona de mediodía.
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000221d1');
 do $$
