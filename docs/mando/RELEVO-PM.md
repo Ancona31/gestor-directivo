@@ -16,7 +16,7 @@ Lo que solo estaba en la conversación. El estado de cada pedido y los números 
 | 296 Acceso, sus pantallas en la hora de cada hospital | — | Archivos vistos; revisa Rendimiento (93); rápidas. Entra antes que el 88 |
 | Material, pedido (4 de 4) | 1387 | Por abrir; después del 281; revisa Quirófano (94); ver archivos |
 | Acceso, cuatro menores del 295 | 1393 | Por abrir. Antes de encender Acceso, corregir la lista vacía que da un choque falso |
-| 293 Rendimiento, prueba lenta en GitHub | — | En borrador: tardó más, no menos. Rendimiento busca la causa; no unir |
+| 293 Rendimiento, prueba lenta en GitHub | — | Listo (e4a0f3bc), 10 minutos; lo revisa Base (83) |
 | 267 Base, tocar otro módulo responde | — | Corregido (9ab0255f); no unir hasta que Rendimiento lo compruebe, después del 296 |
 | 247 Configuración en vivo | — | Quirófano corrige, Material comprueba |
 | 260 Base, candados entre hospitales | 1391 y 1392 | Terminado, sin subir hasta que entre el 281; lo revisa Rendimiento. La hora del hospital solo se corrige sin pacientes ni cirugías; una cita con la jefatura no cuenta (PM). **Al unirlo, avisar a todas:** cada PR con SQL trae `develop` y vuelve a correr la 1486 y la 1487 antes de unirse; la 1487 guarda un conteo exacto |
