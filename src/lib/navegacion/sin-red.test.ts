@@ -104,8 +104,12 @@ describe("sin red no se sale de la pantalla", () => {
     ]);
   });
 
-  it("dos lecturas de toda la pantalla: solo termina la última", async () => {
-    const entera = { headers: { rsc: "1", "next-router-state-tree": "%22refetch%22" } };
+  const con = (arbol: unknown) => ({
+    headers: { rsc: "1", "next-router-state-tree": encodeURIComponent(JSON.stringify(arbol)) },
+  });
+  const entera = con(["", {}, null, "refetch", 18]);
+
+  it("dos lecturas de la pantalla entera: solo termina la última", async () => {
     const llegaron: string[] = [];
     void ventana.fetch(AQUI, entera).then(() => llegaron.push("primera"));
     await vi.advanceTimersByTimeAsync(0);
@@ -113,6 +117,16 @@ describe("sin red no se sale de la pantalla", () => {
     hayRed = true;
     await vi.advanceTimersByTimeAsync(10_000);
     expect(llegaron).toEqual(["segunda"]);
+  });
+
+  it("si la última pide solo la página, la entera también termina: trae el marco", async () => {
+    const llegaron: string[] = [];
+    void ventana.fetch(AQUI, entera).then(() => llegaron.push("entera"));
+    const pagina = con(["", { children: ["__PAGE__", {}, null, "refetch", 1] }, null, null, 18]);
+    void ventana.fetch(AQUI, pagina).then(() => llegaron.push("página"));
+    hayRed = true;
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(llegaron.sort()).toEqual(["entera", "página"]);
   });
 
   it("guardados, precargas y lo que se cancela fallan como siempre", async () => {

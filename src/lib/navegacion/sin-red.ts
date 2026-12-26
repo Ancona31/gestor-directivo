@@ -54,7 +54,16 @@ function paginaPedida(entrada: RequestInfo | URL, init?: RequestInit) {
   if (!h.has("rsc") || h.has("next-router-prefetch")) return null;
   const url = new URL(entrada, window.location.href);
   url.searchParams.delete("_rsc");
-  return { url, entera: (h.get("next-router-state-tree") ?? "").includes("refetch") };
+  return { url, entera: pideTodo(h.get("next-router-state-tree")) };
+}
+
+/** ¿Vuelve a pedir la pantalla entera, desde la raíz? Next marca con «refetch» de dónde hacia abajo. */
+function pideTodo(arbol: string | null): boolean {
+  try {
+    return JSON.parse(decodeURIComponent(arbol ?? ""))[3] === "refetch";
+  } catch {
+    return false;
+  }
 }
 
 const nunca = () => new Promise<Response>(() => {});
@@ -78,7 +87,7 @@ export function cuidarLecturas(): () => void {
         if (!releyendo) return r;
         // Un corte a media respuesta también sacaría: se entrega cuando ya llegó completa.
         await r.clone().arrayBuffer();
-        // Ya se pidió otra vez toda la pantalla: vale esa. Con las dos, si la dirección cambió sin
+        // Ya se pidió otra vez la pantalla entera: vale esa. Con las dos, si la dirección cambió sin
         // navegar (el pase, al pasar de paciente), Next hace una carga completa.
         return turno === ultima ? r : nunca();
       } catch (error) {
