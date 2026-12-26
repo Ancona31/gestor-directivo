@@ -22,6 +22,7 @@ if (rama === "mando")
   );
 else
   console.log(
-    "Antes de seguir, lee docs/mando/INDICE.md de la rama mando (git fetch origin mando && git show origin/mando:docs/mando/INDICE.md) y el estado de tu módulo. Al Project Manager escríbele solo si terminaste, te detuviste o necesitas una decisión." +
-      (resumida ? " Tu conversación se acaba de resumir: escribe tu relevo en el estado de tu módulo." : ""),
+    resumida
+      ? "Tu conversación se acaba de resumir y sigues en esta misma sesión. Lo primero, antes de cualquier otra herramienta: relee docs/mando/INDICE.md de la rama mando (git fetch origin mando && git show origin/mando:docs/mando/INDICE.md), el estado de tu módulo en docs/estado/modulos/ y tu pedido en curso. Si el resumen y tu estado no coinciden, vale tu estado, salvo lo que se haya dicho después. Luego termina lo que traes y sigue tomando pedidos: no hace falta otra sesión."
+      : "Antes de seguir, lee docs/mando/INDICE.md de la rama mando (git fetch origin mando && git show origin/mando:docs/mando/INDICE.md) y el estado de tu módulo. Al Project Manager escríbele solo si terminaste, te detuviste o necesitas una decisión.",
   );
