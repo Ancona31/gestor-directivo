@@ -276,7 +276,7 @@ begin
   perform app.material_quitar_pendientes(v_servicio, p_estancia);
   update public.cirugias set requiere_material = false
    where estancia_id = p_estancia and servicio_id = v_servicio and estado in ('en_cola', 'programada', 'suspendida')
-     and requiere_material;
+     and (d.c).id is not null and requiere_material;  -- 1312: a la que ya empezó no se le quita su «Sí»
   d := app.material_destino(v_servicio, v_unidad, null, p_estancia);
   return app.guardado_listo(p_clave, jsonb_build_object('estancia_id', p_estancia, 'estado', app.material_estado_de(d.c, d.e, d.m)));
 end $$;

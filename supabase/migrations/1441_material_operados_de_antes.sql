@@ -40,6 +40,10 @@ $v$, $v$    select * into m from public.solicitudes_material x
        where x.id = (app.material_pedido_de(m.id, m.servicio_id)).id and x.dia is distinct from q.dia;
       update public.solicitudes_material set cirugia_id = c.id where id = m.id;
     end if;
+$v$],
+    -- Qué cirugía lo canceló: si su cierre se anula y se corrige la salida, así se sabe cuál regresa (1442).
+    [$v$         cierre_nota = 'Ya se operó'
+$v$, $v$         cierre_nota = 'Ya se operó', datos = datos || jsonb_build_object('ya_se_opero', c.id)
 $v$]
   ] loop
     if (length(def) - length(replace(def, cambio[1], ''))) / length(cambio[1]) <> 1 then
