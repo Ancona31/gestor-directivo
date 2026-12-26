@@ -27,6 +27,10 @@ begin
   perform pg_temp.soy('beto');
   perform pg_temp.datos('luis', null, 'Empresa Dos', '', pg_temp.ve('Empresa Vieja'));
   assert pg_temp.esta('luis') = 'Luis Ficticio|Empresa Dos|-', pg_temp.esta('luis');
+  -- El suplente, como lo manda la app: con lo visto y su clave.
+  perform pg_temp.datos('luis', 'Luis Cero', 'Empresa Tres', '', pg_temp.ve('Empresa Vieja') || '{"nombre": "Otro"}', gen_random_uuid());
+  assert pg_temp.esta('luis') = 'Luis Cero|Empresa Tres|-', 'suplente, apagada';
+  perform pg_temp.datos('luis', 'Luis Ficticio', 'Empresa Dos', '');
 
   perform pg_temp.proteger(true);
   -- Datos distintos: los dos quedan.

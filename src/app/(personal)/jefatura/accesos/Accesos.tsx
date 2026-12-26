@@ -196,7 +196,6 @@ export function Accesos({
       if (!r.ok) {
         const choque = "choque" in r ? r.choque : undefined;
         if (!choque) return setError(r.error);
-        setFechaFin(null);
         return abrirChoque(choque, {
           modo: "elegir",
           titulo: "La rotación ya cambió",
@@ -207,6 +206,7 @@ export function Accesos({
           textoDejar: "Dejar lo de ahora",
           textoPoner: "Poner lo mío",
           alPoner: () => guardarFin(p, fin, vistoTrasChoque(visto, choque), crypto.randomUUID()),
+          alDejar: () => setFechaFin(null),
         });
       }
       setFechaFin(null);

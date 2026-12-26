@@ -806,7 +806,7 @@ test("lugar fijo: la VPA ya resuelta (sin aviso) se fotografía desde Estudios y
   await ctx.close();
 });
 
-test("Rx de control desde Hoy en el piso: la cámara del renglón guarda la foto COMPLETA como estudio Rx ligado al pendiente", async ({
+test("Rx de control desde Hoy en el piso: la cámara del renglón guarda la foto COMPLETA con su vista y cierra el pendiente", async ({
   browser,
 }) => {
   const nombre = "Paciente Prueba Lugar Fijo Rx";
@@ -822,34 +822,32 @@ test("Rx de control desde Hoy en el piso: la cámara del renglón guarda la foto
   const lista = page.getByRole("dialog", { name: /Rayos X pendientes/ });
   await captura(page, "12-hoy-rayos-x-camara");
   const foto = await fotoDeHoja(page);
-  const espera = page.waitForEvent("filechooser");
   await lista
     .getByRole("button", {
       name: new RegExp(`^Tomar foto: Estudio de imagen.* de ${nombre}$`),
     })
     .click();
-  await elegirCamara(page);
+  // Con su vista (1314): AP y lateral, o cortes.
+  const hoja = page.getByRole("dialog", { name: "Fotos del control" });
+  const espera = page.waitForEvent("filechooser");
+  await hoja.locator("#tarjeta-ap").click();
   await (await espera).setFiles({ name: "rx.jpg", mimeType: "image/jpeg", buffer: foto });
-  const tarjeta = page.getByRole("dialog", { name: "Agregar estudio" });
-  await expect(tarjeta).toContainText("Estudio de imagen");
-  await expect(tarjeta.getByText("Foto completa.", { exact: false })).toBeVisible({
+  await expect(hoja.getByRole("button", { name: "Recortar · AP" })).toBeVisible({
     timeout: 20_000,
   });
-  await expect(tarjeta.getByRole("radio", { name: "Radiografía" })).toBeChecked();
-  await expect(tarjeta.getByRole("button", { name: "Recortar" })).toBeVisible();
   await captura(page, "13-rx-foto-completa");
-  await tarjeta.getByRole("button", { name: "Guardar estudio" }).click();
-  await expect(tarjeta).toBeHidden({ timeout: 20_000 });
+  await hoja.locator("[data-guardar-estudio]").click();
+  await expect(hoja).toBeHidden({ timeout: 20_000 });
   await expect.poll(async () => (await adjuntosDe(estanciaId)).length).toBe(1);
   const { data: adj } = await bd()
     .from("adjuntos")
-    .select("tipo, modalidad, descripcion, pendiente_id, archivo_id")
+    .select("tipo, modalidad, vista, pendiente_id, archivo_id")
     .eq("estancia_id", estanciaId)
     .single();
   expect(adj).toMatchObject({
     tipo: "estudio",
     modalidad: "rx",
-    descripcion: "Estudio de imagen",
+    vista: "ap",
     pendiente_id: rx,
   });
   // Foto completa: misma proporción que la original (1500 × 2000) y con la mesa en la orilla.
@@ -857,9 +855,9 @@ test("Rx de control desde Hoy en el piso: la cámara del renglón guarda la foto
   const r = await revisarDocumento(page, bytes);
   expect(r.ancho / r.alto).toBeCloseTo(0.75, 2);
   expect(r.bordeOscuro).toBeGreaterThan(0);
-  // El pendiente sigue abierto: tomar la foto no lo resuelve.
+  // Guardar la foto de control cierra su pendiente (Ángel, 25 dic).
   const { data: p } = await bd().from("pendientes").select("estado").eq("id", rx).single();
-  expect(p?.estado).toBe("abierto");
+  expect(p?.estado).toBe("resuelto");
   await ctx.close();
 });
 

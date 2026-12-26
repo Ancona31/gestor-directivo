@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { defineConfig, devices } from "@playwright/test";
+import { archivosOmitidos } from "./e2e/apoyo/omitidos";
 
 // Pruebas E2E contra la app compilada (`npm run build` antes de `npm run e2e`).
 // Las de acceso usan el Supabase local: `npm run supabase:local` deja sus claves en .env.local,
@@ -28,6 +29,8 @@ const ejecutable =
 
 export default defineConfig({
   testDir: "e2e",
+  // En el CI, lo que se omite entero (capturas y mediciones a mano) no cuenta en el reparto.
+  testIgnore: process.env.CI ? archivosOmitidos("e2e").map((a) => `**/e2e/${a}`) : [],
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",

@@ -63,8 +63,8 @@ const valorDe = (p: PersonaFicha, campo: CampoPersona): string | null =>
 /**
  * Datos de la ficha, baja, rotación, guardia, días y suplencias de una persona con la regla común de los guardados («esto es lo que vi»).
  * Cada función se llama AL ABRIR la pregunta: congela lo que se veía y devuelve cómo guardar. Si otra
- * persona cambió antes el mismo dato, se cierra la pregunta y sale la tarjeta con lo que hay ahora y
- * lo que se quería poner. «Deshacer» usa la misma regla: lo visto es lo que la persona dejó.
+ * persona cambió antes el mismo dato, sale la tarjeta con lo que hay ahora y lo que se quería poner; la
+ * pregunta sigue detrás con lo escrito y solo se cierra al guardar o con «Dejar…». «Deshacer» usa la misma regla: lo visto es lo que la persona dejó.
  */
 export function useGuardadosDePersona({
   cambios: { guardar: guardarCambio, limpiar },
@@ -95,8 +95,8 @@ export function useGuardadosDePersona({
     async (): Promise<Resultado<T>> => {
       const r = await accion();
       if (!r.ok && r.choque) {
-        cerrarPregunta();
-        abrir(r.choque, alChocar(r.choque));
+        const t = alChocar(r.choque);
+        abrir(r.choque, t.modo === "elegir" ? { ...t, alDejar: cerrarPregunta } : t);
       }
       return r;
     };

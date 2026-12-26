@@ -31,6 +31,13 @@ begin
   assert pg_temp.esta('eva') = 'Eva Paz|colegiada_medico|-';
   assert pg_temp.falla($q$select pg_temp.datos('eva', 'Eva Pérez', null, null, '{"grupo": "colegiada_medico"}')$q$)
          ->> 'pista' = 'falta_visto', 'también apagada';
+  -- La moderadora sin jefatura, como la manda la app: con lo visto y su clave. Repetir no guarda otra vez.
+  perform pg_temp.soy('mara');
+  perform pg_temp.datos('eva', 'Eva Mora', null, 'Urología', '{"nombre": "Eva Peres", "servicio_origen": "Otro"}', md5('apagada')::uuid);
+  assert pg_temp.esta('eva') = 'Eva Mora|colegiada_medico|Urología', 'moderadora, apagada';
+  perform pg_temp.datos('eva', 'Eva Paz', null, '');
+  perform pg_temp.datos('eva', 'Eva Mora', null, 'Urología', '{"nombre": "Eva Peres", "servicio_origen": "Otro"}', md5('apagada')::uuid);
+  assert pg_temp.esta('eva') = 'Eva Paz|colegiada_medico|-', 'moderadora, apagada y repetida';
 
   perform pg_temp.proteger(true);
   -- Datos distintos no chocan: la moderadora corrige el nombre y Ana, que no lo vio, cambia lo demás.

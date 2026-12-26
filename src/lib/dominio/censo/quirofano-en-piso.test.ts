@@ -53,6 +53,14 @@ describe("Quirófano en Piso (E1, Q3B)", () => {
     );
   });
 
+  it("dice si la cirugía hecha requería material (de ahí sale su sección en la ficha)", () => {
+    const de = (requiere_material: boolean | null) =>
+      armarQuirofanoEnPiso([cx({ id: "a", requiere_material })], [], new Map()).get(E)!;
+    expect(de(true).operaciones[0].material).toBe(true);
+    expect(de(false).operaciones[0].material).toBeUndefined();
+    expect(de(null).operaciones[0].material).toBeUndefined();
+  });
+
   it("programado: día, turno y hora de la programación de Quirófano", () => {
     const programacion = {
       fecha: "2026-12-16",
