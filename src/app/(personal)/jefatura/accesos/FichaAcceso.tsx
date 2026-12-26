@@ -185,6 +185,7 @@ function Contenido({
         persona={{ id: p.id, nombre: p.nombre }}
         empresa={p.detalle ?? ""}
         ligada={p.ligada === true}
+        referencia={p.referencia ?? null}
         empresas={empresas}
         alCancelar={volver}
         alAviso={alAviso}

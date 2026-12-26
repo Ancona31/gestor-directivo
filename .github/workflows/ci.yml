@@ -79,6 +79,17 @@ jobs:
         run: npm run verificar:capas
       - name: Guardados (ninguno nuevo que pise lo que otra persona puso)
         run: npm run verificar:guardados
+        env:
+          # En un PR, el develop con que se armó esta corrida (HEAD^1). El de ahora puede haber bajado la
+          # lista mientras la corrida esperaba, y parecería que este PR la sube.
+          BASE_REF: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
+      - name: Mensajes (ningún commit se salta las pruebas)
+        if: github.event_name == 'pull_request'
+        run: node scripts/verificar-mensajes.mjs
+        env:
+          BASE_REF: HEAD^1
+          PUNTA: HEAD^2
+          TITULO: ${{ github.event.pull_request.title }}
       - name: Ganchos de .claude (aviso al arrancar, límite de sesión y candado del Project Manager)
         run: |
           node .claude/hooks/probar-al-arrancar.mjs

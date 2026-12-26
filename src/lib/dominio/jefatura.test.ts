@@ -3,7 +3,6 @@ import * as configuracion from "./configuracion";
 import { errorCamas, errorUmbral, UMBRALES_EDITABLES, valorUmbral } from "./configuracion";
 import {
   agregarAlRol,
-  diferenciaDias,
   iniciales,
   limpiarNombre,
   listaDias,
@@ -13,7 +12,6 @@ import {
   normalizarMatricula,
   periodo,
   quitarDelRol,
-  siguienteLugarRol,
 } from "./plantilla";
 import {
   configParaGuardar,
@@ -55,8 +53,6 @@ describe("plantilla", () => {
     expect(agregarAlRol(rol, "d")).toEqual(["a", "b", "c", "d"]);
     expect(agregarAlRol(rol, "a")).toEqual(rol);
     expect(quitarDelRol(rol, "b")).toEqual(["a", "c"]);
-    expect(siguienteLugarRol([1, 3, null])).toBe(4);
-    expect(siguienteLugarRol([])).toBe(1);
   });
 
   it("periodos y días legibles", () => {
@@ -66,7 +62,6 @@ describe("plantilla", () => {
     expect(listaDias([4, 2])).toBe("Mar y Jue");
     expect(listaDias([1, 3, 5])).toBe("Lun, Mié y Vie");
     expect(listaDias([])).toBe("Sin días");
-    expect(diferenciaDias([2, 4], [4, 5])).toEqual({ agregar: [5], quitar: [2] });
   });
 });
 

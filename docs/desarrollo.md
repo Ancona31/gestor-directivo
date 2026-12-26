@@ -188,6 +188,8 @@ Variables `PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD` (por defecto `localhost:543
   de `scripts/pruebas/`) cuentan como código.
 - **guardas**: secretos, frontera, aislamiento, capas, guardados, ganchos de `.claude/`, migraciones
   (contra la rama destino del PR) y formato de los archivos cambiados (solo en PR).
+- Ningún commit de un PR lleva `[skip ci]` ni sus variantes: al unir se juntan los mensajes y `develop` se
+  queda sin pruebas ni migraciones. `guardas` falla si encuentra una; un PR de puro texto ya corre solo lo rápido.
 - **verificar**: lint, tipos, pruebas, build.
 - **e2e**: Playwright contra un Supabase local, repartido en 4 máquinas, con 3 trabajadores en cada
   una. Los archivos que se omiten enteros por una variable de entorno (capturas y mediciones a mano)
