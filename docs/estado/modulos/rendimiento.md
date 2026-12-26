@@ -80,7 +80,7 @@ Ninguna tabla. `scripts/rendimiento/`: los guiones para repetir todo esto; cómo
 Usa la app completa y los datos de demostración. Todos los módulos usan sus metas y mediciones para cerrar una fase.
 
 ## Relevo
-RELEVO 26-dic-2026 (19:40 UTC)
+RELEVO 26-dic-2026 (19:45 UTC)
 - **Pedido 70, PR 284:** unido (56fb7a56). En cada PR y al unirlo a `develop` corren solo `cambios`, `guardas`, `verificar` y, si toca SQL, `base-de-datos`. La completa, cada noche a la 01:30 de Mérida sobre `develop` o a mano. El Project Manager pidió correrla a mano (51981436983, 26-dic), repartir cada falla real a su dueño con cómo repetirla y mandarle un solo mensaje: verde, o qué falla y quién la tiene.
 - **Pedido 70, corrida grande:** en verde (51981436983, 35 min) y ya avisado. Una inestable, `columnas-tipo-hospital:295`, en el issue 294: si se repite otra noche, a su dueño. Falta ver la primera corrida de noche.
 - **Pedido 90, contestado:** el rojo de e91228e3 es de la prueba `1376_cama_y_egreso_seguros.sh` (folio repetido al azar); la corrige Piso. Las migraciones 1381 y 1382 llegaron a staging a las 19:30 UTC.
@@ -103,4 +103,7 @@ RELEVO 26-dic-2026 (19:40 UTC)
 - **Cómo se resumen las sesiones:** en 0.8 × (`autoCompactWindow` − 20 mil), porque la nube trae `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=80`. La clave se lee al arrancar o reanudar; los ganchos, en vivo.
 - **Trampas al revisar:** hay una sola base local: una revisión o medición a la vez, y se reinicia con las migraciones de la rama. Aquí no hay WebKit: para imitarlo, Chromium sin la animación por CSS y con el procesador frenado. Con una hoja abierta la app aplaza el refresco en vivo, y lo propio no se relee: probar con dos personas y la hoja cerrada. Un enlace nuevo de la misma persona deja sin efecto su sesión. Al detener a un ayudante mueren también los procesos que él inició, incluido Docker. La aplicación niega cancelar corridas en GitHub: no insistir.
 - **Preguntas abiertas:** ninguna.
-- **Primer paso:** la comparación del 293: sin limpieza, las pruebas van 2 a 4 veces más lentas a partir de la 60, aquí y en GitHub; se mide limpiar cada 10 pruebas y dejar estadísticas tras migrar.
+- **Pedido en curso, PR 293 (borrador):** en el equipo de la sesión, `r1344/ab/ab.sh <nombre> on|off [limpia cada N] [analiza]` corre toda la suite SQL en un Postgres propio (puerto 5599, UTF-8). Con limpieza: 516 s, 320 de 320. Sin limpieza: más de 750 s. Corriendo desde las 19:40: `limpia` (vacuum cada 10 pruebas), `analiza` (estadísticas tras migrar) y `on2`; resultados en `r1344/ab/*.log`, se comparan con `r1344/razon.py`.
+- **Cómo se decide el 293:** si `limpia` tarda lo mismo o menos que con limpieza, va en `correr_pruebas` de `scripts/bd-local.sh`, solo para la corrida rápida; se comprueba en GitHub que tarde unos 10 min o menos, se saca de borrador y se avisa a Base, que espera ese aviso para revisarlo. Si no, se cierra el 293: la causa de la 1344 la quita Material en su PR de pedido. Al Project Manager, solo el resultado.
+- **Reglas de trato vigentes:** dudas con el Project Manager; no mandar avances; cada falla real se manda a su dueño; lo reservado, solo por mensaje; no cancelar ni repetir corridas; no medir mientras corre otra cosa pesada.
+- **Primer paso:** leer las tres vueltas del 293; después, el 267 cuando Base mande su commit.
