@@ -43,6 +43,7 @@ export function CotejoExcel({
   alElegirCaja,
   alDecidir,
   alDejarFuera,
+  idJuntas,
   buscarClave,
   aviso,
   pie,
@@ -54,6 +55,8 @@ export function CotejoExcel({
   alDecidir: (id: string, d: Decision | null) => void;
   /** Deja fuera juntas las que no están en el catálogo (ya confirmado). */
   alDejarFuera: (ids: string[]) => void;
+  /** El id del botón «Dejar fuera las N juntas», para regresarle el foco. */
+  idJuntas?: string;
   /** La ficha de una clave del catálogo (para «Es otra clave»). */
   buscarClave: BuscarClave;
   aviso: ReactNode;
@@ -143,7 +146,11 @@ export function CotejoExcel({
           ) : (
             <>
               {actual === "noesta" ? (
-                <FueraJuntas lista={sinCatalogoPorDecidir(de)} alDejarFuera={alDejarFuera} />
+                <FueraJuntas
+                  id={idJuntas}
+                  lista={sinCatalogoPorDecidir(de)}
+                  alDejarFuera={alDejarFuera}
+                />
               ) : null}
               <Tarjetas key={actual} lista={de} alDecidir={alDecidir} buscarClave={buscarClave} />
             </>
@@ -160,9 +167,11 @@ export function CotejoExcel({
  * Solo ellas: una clave con otra descripción se decide siempre una por una.
  */
 function FueraJuntas({
+  id,
   lista,
   alDejarFuera,
 }: {
+  id?: string;
   lista: ElementoCotejo[];
   alDejarFuera: (ids: string[]) => void;
 }) {
@@ -172,6 +181,7 @@ function FueraJuntas({
   return (
     <>
       <Boton
+        id={id}
         variante="tintado"
         tamano="grande"
         ancho="completo"

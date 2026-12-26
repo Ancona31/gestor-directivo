@@ -6,6 +6,7 @@ import {
   columnaDeLetra,
   columnasDe,
   faltaParaLeer,
+  impideSeguir,
   lecturaEn,
   lecturaGuardada,
   leerRenglones,
@@ -15,6 +16,7 @@ import {
   reconocerColumnas,
   rellenarCombinadas,
   renglonesParaEnviar,
+  senalar,
   type Celda,
   type HojaLeida,
   type LibroLeido,
@@ -211,9 +213,14 @@ describe("columnas", () => {
     const a = reconocerColumnas(["No.", "Clave CB", "Grupo", "Precio"]);
     expect(a.clave).toEqual({ tipo: "una", col: 1 });
     expect(a.grupo).toBe(2);
-    expect(faltaParaLeer(a)).toBe("la descripción");
-    expect(faltaParaLeer({ ...a, clave: null })).toBe("la clave y la de la descripción");
-    expect(faltaParaLeer({ ...a, clave: null, descripcion: 2 })).toBe("la clave");
+    const falta = (cambio: Partial<typeof a>, dudas = {}) =>
+      faltaParaLeer({ acomodo: { ...a, ...cambio }, dudas });
+    expect(falta({})).toBe("de la descripción");
+    expect(falta({ clave: null })).toBe("de la clave y la de la descripción");
+    expect(falta({ clave: null, descripcion: 2 })).toBe("de la clave");
+    // Que no haya precio no impide seguir; que haya duda, sí.
+    expect(falta({ descripcion: 2, precio: null })).toBeNull();
+    expect(falta({ descripcion: 2, precio: null }, { precio: [3, 4] })).toBe("del precio");
   });
 });
 
@@ -529,6 +536,206 @@ describe("lo que ya se leía se sigue leyendo", () => {
   });
 });
 
+/** Con palabras que pueden ser otra cosa, deciden los renglones de abajo; si no alcanza, se pregunta. */
+describe("los datos deciden qué columna es", () => {
+  const CLAVES = ["060.725.1642", "060.899.0305", "060.046.0315", "060.725.5338"];
+  const hoja = (nombre: string, encabezados: Celda[], fila: (i: number) => Celda[], n = 4) => ({
+    nombre,
+    oculta: false,
+    filas: [encabezados, ...Array.from({ length: n }, (_, i) => fila(i))],
+    combinadas: [],
+  });
+  const leer = (...hojas: HojaLeida[]) => {
+    const lb = deHojas(...hojas);
+    const l = proponerLectura(lb);
+    return { l, lb, r: l && leerRenglones(lb, l), hoja: l && hojas[l.hoja].nombre };
+  };
+  const texto = (i: number) => `Pieza de prueba ${["uno", "dos", "tres", "cuatro"][i % 4]}`;
+
+  it.each(["CLAVES", "CLAVE"])("un resumen con conteos en %s no le gana a la tabla", (titulo) => {
+    const resumen = hoja("Resumen", ["SISTEMA", titulo, "DESCRIPCIÓN", "PRECIO"], (i) => [
+      `Sistema ${i}`,
+      12 + i,
+      texto(i),
+      1000,
+    ]);
+    const buena = hoja("Contrato", ["CLAVE", "DESCRIPCIÓN", "PRECIO UNITARIO"], (i) => [
+      CLAVES[i],
+      texto(i),
+      100 + i,
+    ]);
+    for (const hojas of [
+      [resumen, buena],
+      [buena, resumen],
+      [resumen, { ...buena, oculta: true }],
+    ]) {
+      const x = leer(...hojas);
+      expect(x.hoja).toBe("Contrato");
+      expect(x.r!.renglones.map((y) => y.clave)).toEqual(CLAVES);
+      expect(impideSeguir(x.l!, x.r!)).toBeNull();
+    }
+    // Solo el resumen: no se puede seguir y dice qué falta.
+    const lb = deHojas(resumen);
+    const l = lecturaEn(lb, 0, 0);
+    expect(impideSeguir(l, leerRenglones(lb, l))).toMatch(
+      titulo === "CLAVES" ? /^Falta señalar la columna de la clave$/ : /^Ningún renglón sale/,
+    );
+  });
+
+  it("casi ninguna clave válida tampoco deja seguir", () => {
+    const x = leer(
+      hoja(
+        "A",
+        ["CLAVE", "DESCRIPCIÓN", "PRECIO UNITARIO"],
+        (i) => [i ? `X-${i}` : CLAVES[0], texto(i), 100],
+        10,
+      ),
+    );
+    expect(impideSeguir(x.l!, x.r!)).toBe(
+      "Solo 1 de 10 renglones sale con una clave válida: revisa la columna de la clave",
+    );
+  });
+
+  it("título y encabezados combinados a lo ancho", () => {
+    const ancho = (a: Celda, b: Celda, c: Celda): Celda[] => {
+      const f = Array<Celda>(13).fill(null);
+      [f[0], f[4], f[9]] = [a, b, c];
+      return f;
+    };
+    const filas = [
+      ["CONTRATO DE PRUEBA"],
+      ancho("CLAVE", "DESCRIPCIÓN", "PRECIO UNITARIO"),
+      ...CLAVES.map((k, i) => ancho(k, texto(i), 100 + i)),
+    ];
+    const combinadas = [
+      { r0: 0, c0: 0, r1: 0, c1: 12 },
+      ...filas.slice(1).flatMap((_, i) =>
+        [
+          [0, 3],
+          [4, 8],
+          [9, 12],
+        ].map(([c0, c1]) => ({ r0: i + 1, c0, r1: i + 1, c1 })),
+      ),
+    ];
+    const x = leer({ nombre: "A", oculta: false, filas, combinadas });
+    expect(x.l).toMatchObject({ encabezado: 1, acomodo: { descripcion: 4, precio: 9 } });
+    expect(x.l!.dudas).toBeUndefined();
+    expect(x.r!.renglones.map((y) => [y.clave, y.precio])).toEqual(
+      CLAVES.map((k, i) => [k, 100 + i]),
+    );
+  });
+
+  it.each<[string, (i: number) => Celda]>([
+    ["en número", (i) => 5 + i],
+    ["en porcentaje", (i) => `${5 + i}%`],
+    ["escrito", (i) => `Descuento de ${i}`],
+  ])("DESC. con un descuento %s no es la descripción", (_, descuento) => {
+    const x = leer(
+      hoja("A", ["CLAVE", "CONCEPTO", "PRECIO UNITARIO", "DESC."], (i) => [
+        CLAVES[i],
+        texto(i),
+        100,
+        descuento(i),
+      ]),
+    );
+    expect(x.l!.acomodo).toMatchObject({ clave: { col: 0 }, descripcion: null, precio: 2 });
+    expect(impideSeguir(x.l!, x.r!)).toBe("Falta señalar la columna de la descripción");
+  });
+
+  it("NÚM. DE CLAVES no es la clave; CÓDIGO sí, si abajo hay claves", () => {
+    const enc = ["SUBPARTIDA", "NÚM. DE CLAVES", "CÓDIGO", "DESCRIPCIÓN", "PRECIO UNITARIO"];
+    const con = (codigo: (i: number) => Celda) =>
+      leer(hoja("A", enc, (i) => [`Lote ${i}`, 4, codigo(i), texto(i), 100])).l;
+    expect(con((i) => CLAVES[i])!.acomodo.clave).toEqual({ tipo: "una", col: 2 });
+    expect(con((i) => `AB-${i}`)).toBeNull();
+  });
+
+  describe("precio", () => {
+    const con = (encabezados: string[], datos: (i: number) => Celda[], clave = "CLAVES") => {
+      const x = leer(
+        hoja("A", [clave, "DESCRIPCIÓN", ...encabezados], (i) => [
+          CLAVES[i],
+          texto(i),
+          ...datos(i),
+        ]),
+      );
+      return [x.l!.acomodo.precio, x.l!.dudas?.precio];
+    };
+    const dos = (i: number) => [100 + i, 900 + i];
+
+    it.each(["P. UNIT.", "P.U.", "PRECIO POR PIEZA", "COSTO UNITARIO", "UNITARIO"])(
+      "%s le gana al máximo, al mínimo y al total",
+      (unitario) => {
+        for (const clave of ["CLAVE", "CLAVES"])
+          for (const otro of ["PRECIO MÁXIMO", "PRECIO MÍNIMO", "PRECIO TOTAL", "PRECIO CON IVA"]) {
+            expect(con([unitario, otro], dos, clave)).toEqual([2, undefined]);
+            expect(con([otro, unitario], dos, clave)).toEqual([3, undefined]);
+          }
+      },
+    );
+    it("sin uno que diga «unitario», se pregunta", () => {
+      expect(con(["PRECIO MÁXIMO"], (i) => [i + 1])).toEqual([null, [2]]);
+      expect(con(["PRECIO MÍNIMO", "PRECIO MÁXIMO"], dos)).toEqual([null, [2, 3]]);
+      expect(con(["PRECIO", "PRECIO MÁXIMO"], dos)).toEqual([null, [2, 3]]);
+      expect(con(["PRECIO UNITARIO 2025", "PRECIO UNITARIO 2026"], dos)).toEqual([null, [2, 3]]);
+    });
+    it("uno solo, o dos que traen lo mismo, no se preguntan", () => {
+      expect(con(["PRECIO", "IMPORTE"], dos)).toEqual([2, undefined]);
+      expect(con(["PRECIO UNITARIO", "P.U."], (i) => [100 + i, 100 + i])).toEqual([2, undefined]);
+      expect(con(["PRECIO UNITARIO", "PRECIO UNITARIO SIN IVA"], dos)).toEqual([3, undefined]);
+    });
+    it("sin columna de precio se sigue como siempre", () => {
+      const x = leer(hoja("A", ["CLAVE", "DESCRIPCIÓN"], (i) => [CLAVES[i], texto(i)]));
+      expect(x.l!.acomodo.precio).toBeNull();
+      expect(impideSeguir(x.l!, x.r!)).toBeNull();
+    });
+    it("PRECIO combinado sobre UNITARIO y TOTAL", () => {
+      const filas: Celda[][] = [
+        ["CLAVE", "DESCRIPCIÓN", "PRECIO", null],
+        [null, null, "TOTAL", "UNITARIO"],
+        ...CLAVES.map((k, i): Celda[] => [k, texto(i), 900 + i, 100 + i]),
+      ];
+      const combinadas = [{ r0: 0, c0: 2, r1: 0, c1: 3 }];
+      const x = leer({ nombre: "A", oculta: false, filas, combinadas });
+      expect(x.l!.acomodo.precio).toBe(3);
+      expect(x.r!.renglones).toHaveLength(4);
+    });
+  });
+
+  it("dos claves, descripciones o cantidades máximas distintas: se pregunta, y señalar o «No viene» lo resuelve", () => {
+    const enc = ["CLAVE", "CLAVE DEL HOSPITAL", "DESCRIPCIÓN", "DESCRIPCIÓN DEL BIEN"];
+    const x = leer(
+      hoja("A", [...enc, "PRECIO UNITARIO", "CANTIDAD MÁXIMA", "CANTIDAD MÁXIMA ANUAL"], (i) => [
+        CLAVES[i],
+        CLAVES[(i + 1) % 4],
+        texto(i),
+        `Otra ${texto(i)}`,
+        100,
+        5 + i,
+        50 + i,
+      ]),
+    );
+    expect(x.l!.dudas).toEqual({ clave: [0, 1], descripcion: [2, 3], cantidadMaxima: [5, 6] });
+    expect(impideSeguir(x.l!, x.r!)).toBe(
+      "Falta señalar la columna de la clave, la de la descripción y la de la cantidad máxima",
+    );
+    const l = senalar(x.l!, {
+      clave: { tipo: "una", col: 1 },
+      descripcion: 3,
+      cantidadMaxima: null,
+    });
+    expect(l.dudas).toBeUndefined();
+    expect(impideSeguir(l, leerRenglones(x.lb, l))).toBeNull();
+  });
+
+  it("GPO · GEN · ESP con conteos no es la clave", () => {
+    const x = leer(
+      hoja("A", ["GPO", "GEN", "ESP", "DESC", "P. UNIT."], (i) => [i, 1, 2, texto(i), 100]),
+    );
+    expect(x.l).toBeNull();
+  });
+});
+
 describe("lo señalado se reconoce por sus encabezados", () => {
   const RAROS = ABREVIADOS.map((t) => (t === "DESC CB" ? "Concepto" : t));
   /** La jefatura señaló «Concepto» como descripción y se guardó. */
@@ -577,11 +784,49 @@ describe("lo señalado se reconoce por sus encabezados", () => {
     expect(lecturaGuardada(otro, guardado())).toBeNull();
   });
 
-  it("lo guardado sin encabezados sigue valiendo en la misma hoja y fila", () => {
+  it("lo guardado sin encabezados no se puede comprobar: no se usa", () => {
     const viejo = { ...guardado(), encabezados: undefined };
     const igual = deHojas(abreviado([TITULO], "Hoja del 2026", RAROS));
-    expect(lecturaGuardada(igual, viejo)).toMatchObject({ hoja: 0, encabezado: 1 });
-    expect(lecturaGuardada(deHojas(abreviado([TITULO], "Otra", RAROS)), viejo)).toBeNull();
+    expect(lecturaGuardada(igual, viejo)).toBeNull();
+  });
+
+  describe("si cambió un encabezado señalado, esa columna no se adivina", () => {
+    const hoja = (...encabezados: string[]) =>
+      deHojas({
+        nombre: "Hoja 1",
+        oculta: false,
+        filas: [
+          encabezados,
+          ["060.725.1642", "Placa de prueba", 100],
+          ["060.899.0305", "Tornillo de prueba", 200],
+        ],
+        combinadas: [],
+      });
+    const antes = hoja("Artículo", "Concepto", "Importe");
+    const senalado = senalar(lecturaEn(antes, 0, 0), {
+      clave: { tipo: "una", col: 0 },
+      descripcion: 1,
+      precio: 2,
+    });
+    const g = acomodoGuardadoDe(JSON.parse(JSON.stringify(acomodoParaGuardar(antes, senalado))))!;
+
+    it("igual que la vez pasada: se usa completo", () => {
+      expect(lecturaGuardada(antes, g)).toEqual(senalado);
+    });
+    it("«Importe» pasa a «Cantidad»: el precio queda sin reconocer", () => {
+      const l = lecturaGuardada(hoja("Artículo", "Concepto", "Cantidad"), g)!;
+      expect(l.acomodo).toMatchObject({ clave: { col: 0 }, descripcion: 1, precio: null });
+      expect(faltaParaLeer(l)).toBe("del precio");
+      expect(faltaParaLeer(senalar(l, { precio: null }))).toBeNull();
+    });
+    it("«Artículo» pasa a «Modelo»: la clave queda sin reconocer", () => {
+      const l = lecturaGuardada(hoja("Modelo", "Concepto", "Importe"), g)!;
+      expect(l.acomodo).toMatchObject({ clave: null, descripcion: 1, precio: 2 });
+      expect(faltaParaLeer(l)).toBe("de la clave");
+    });
+    it("si se borró el encabezado, tampoco se usa", () => {
+      expect(lecturaGuardada(hoja("Artículo", "Concepto", ""), g)!.acomodo.precio).toBeNull();
+    });
   });
 
   it("cabe en lo que acepta la base (4,000 letras)", () => {

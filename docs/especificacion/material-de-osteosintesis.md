@@ -69,10 +69,17 @@ evidencia de que la cirugía hace falta.
    (PDF fuera).
 2. **Columnas.** La app propone hoja, fila de encabezados y qué columna es clave, descripción,
    grupo y precio; jefatura confirma («Así está bien»). Mientras falte la columna de la clave o la de
-   la descripción, o no salga ningún renglón, ese botón no se puede tocar y junto a él dice qué falta.
-   El acomodo se recuerda por proveedor y se reconoce por los encabezados: sirve aunque la hoja cambie
-   de nombre o la fila se mueva; si cambió un encabezado señalado, se propone de nuevo. Los encabezados
-   se buscan en las primeras 60 filas, primero en las hojas a la vista. Debe aguantar: encabezados
+   la descripción, quede una duda, no salga ningún renglón o casi ninguno traiga una clave válida, ese
+   botón no se puede tocar y junto a él dice qué falta. Las palabras del encabezado dicen qué columna
+   puede ser y los renglones de abajo, cuál es (CLAVES, CÓDIGO, DESC o GEN/ESP solo cuentan si abajo hay
+   claves o textos). Entre hojas, primero las que sí sacan claves. Con varios precios se toma el unitario
+   solo si el encabezado lo dice («unitario», «P.U.») o el que dice «sin IVA»; un máximo, un mínimo o un
+   total nunca se toma solo. Si dos columnas de clave, descripción, precio o cantidad máxima no traen lo
+   mismo, el campo queda «Sin reconocer» y hay que señalarlo o elegir «No viene». Sin columna de precio
+   se sigue como siempre. El acomodo se recuerda por proveedor y se reconoce por los encabezados: sirve
+   aunque la hoja cambie de nombre o la fila se mueva. Si cambió un encabezado señalado, esa columna no se
+   adivina: se propone de nuevo o queda «Sin reconocer»; lo guardado sin encabezados no se usa. Los
+   encabezados se buscan en las primeras 60 filas, primero en las hojas a la vista. Debe aguantar: encabezados
    abreviados (GPO · GEN · ESP, CLAVES, DESC), varias hojas (algunas ocultas o que no son tabla), títulos y celdas combinadas, fila de
    totales, partida en una sola celda combinada, **clave partida en tres columnas** (grupo,
    genérico, específico) a veces sin ceros a la izquierda, descripciones muy largas, mínimos y
