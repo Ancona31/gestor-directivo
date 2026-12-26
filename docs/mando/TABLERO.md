@@ -159,5 +159,6 @@ La última en `develop` es la 1388. El número se da al abrir el PR; lo que no e
 | 1395 | 1395 | Piso | Laboratorio de la valoración (98) |
 | 1396 | 1396 | Material | PR chico para encender Material (21) |
 | 1397 | 1397 | Material | Cancelar y regresar el pedido al egresar (74) |
+| 1398 | 1398 | Piso | PR 302, hoja de fotos (84): cerrar y deshacer con sus fotos |
 
-El 1316, el 1319, el 1335, el 1359, el 1360, del 1346 al 1350, el 1364, el 1365 del 1368 al 1371, del 1377 al 1380, el 1383, el 1384 y el 1390 no se usan. Sin número todavía: Ajustes de Quirófano (22), el egreso de un programado en Quirófano y Piso (73 y 72) y la lista del pedido 60 de Acceso y Piso. Del 1398 en adelante está libre: el número se da al ir a unir, en el orden en que cada PR quede listo.
+El 1316, el 1319, el 1335, el 1359, el 1360, del 1346 al 1350, el 1364, el 1365 del 1368 al 1371, del 1377 al 1380, el 1383, el 1384 y el 1390 no se usan. Sin número todavía: Ajustes de Quirófano (22), el egreso de un programado en Quirófano y Piso (73 y 72) y la lista del pedido 60 de Acceso y Piso. Del 1399 en adelante está libre: el número se da al ir a unir, en el orden en que cada PR quede listo.
