@@ -177,7 +177,7 @@ grant execute on all functions in schema pg_temp to public;
 do $$
 begin
   assert has_function_privilege('authenticated', 'app.fn_alta_colegiada_en_bloque(jsonb)', 'EXECUTE');
-  assert has_function_privilege('authenticated', 'app.fn_cambiar_datos_colegiada(uuid, text, text, text)', 'EXECUTE');
+  assert has_function_privilege('authenticated', 'app.fn_cambiar_datos_colegiada(uuid, text, text, text, jsonb, uuid)', 'EXECUTE');
   assert has_function_privilege('authenticated', 'app.contexto_acceso()', 'EXECUTE');
   assert not has_function_privilege('authenticated', 'app.moderador()', 'EXECUTE');
   assert not has_function_privilege('authenticated', 'app.persona_de_entrada(uuid, uuid)', 'EXECUTE');
@@ -501,6 +501,9 @@ begin
   assert not exists (select from app.personal_telegram() where personal_id = marta);
   -- Su fila tampoco se edita directo.
   update public.personal set nombre_completo = 'Otra Persona' where id = marta;
+  -- Ni con la función de la ficha ni con la baja.
+  assert pg_temp.error_de(format('select app.fn_editar_persona(%L, ''nombre_completo'', ''Otra Persona'')', marta)) = 'P0002';
+  assert pg_temp.error_de(format('select app.fn_baja_persona(%L)', marta)) = 'P0002';
   assert (select count(*) from public.colegiada_miembros) = 4, 'el jefe del anfitrión lee la lista de miembros';
 end $$;
 reset role;

@@ -20,6 +20,7 @@ import { COOKIE_HOSPITAL, esRutaSinRastro } from "@/lib/acceso/rutas-acceso";
 import { porSinSesion } from "@/lib/acceso/sin-sesion";
 import { destinoDeLaColegiada, esRutaColegiada, RUTA_COLEGIADA } from "@/lib/acceso/colegiada";
 import { esRutaProgramacionPublica } from "@/lib/dominio/quirofano/acta-colegiada";
+import { esRutaDiaPublico } from "@/lib/dominio/quirofano/mesa/enlace-dia";
 import { destinoDelProveedor, esRutaProveedor } from "@/lib/acceso/proveedor";
 import { clienteConCookies, type CookieAEscribir } from "@/lib/datos/cookies";
 import {
@@ -78,14 +79,20 @@ export async function proxy(request: NextRequest) {
     if (e instanceof LecturaFallida) return sinComprobar(request);
     throw e;
   });
-  // E4C: el enlace público de la programación (sin sesión) también va sin caché, sin Referer y
-  // fuera de buscadores.
+  // Los enlaces públicos (sin sesión) también van sin caché, sin Referer y fuera de buscadores: el de
+  // la programación de la semana (E4C) y el de la oficial del día (1334).
   if (
     esRutaSinRastro(request.nextUrl.pathname) ||
-    esRutaProgramacionPublica(request.nextUrl.pathname)
+    esRutaProgramacionPublica(request.nextUrl.pathname) ||
+    esRutaDiaPublico(request.nextUrl.pathname)
   )
     for (const [nombre, valor] of Object.entries(CABECERAS_SIN_RASTRO))
       respuesta.headers.set(nombre, valor);
+  // La del día solo se abre como página, nunca dentro de otra.
+  if (esRutaDiaPublico(request.nextUrl.pathname)) {
+    respuesta.headers.set("Content-Security-Policy", "frame-ancestors 'none'");
+    respuesta.headers.set("X-Frame-Options", "DENY");
+  }
   return respuesta;
 }
 
