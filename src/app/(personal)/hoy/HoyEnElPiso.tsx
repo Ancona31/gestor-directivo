@@ -73,6 +73,9 @@ import {
   lineaDeDemora,
   rutaYaSeFue,
   formatoProcedimiento,
+  motivoDelRenglon,
+  motivoPorActualizar,
+  type EstadoVisible,
 } from "@/lib/dominio/censo";
 import {
   tarjetaAhora,
@@ -127,6 +130,7 @@ import {
   type CirugiaDeManana,
   type ResumenSeccion,
 } from "@/lib/dominio/hoy/secciones";
+import { EstadoConMotivo } from "@/componentes/censo/EstadoConMotivo";
 import { NombrePaciente } from "@/componentes/censo/NombrePaciente";
 import { Recomendaciones } from "@/componentes/censo/Recomendaciones";
 import { estadoDeLaEntrega } from "@/lib/dominio/tablero";
@@ -206,6 +210,8 @@ interface FilaPaciente {
   nombre: string;
   cama: string | null;
   detalle: string;
+  /** «Sin actualizar hoy»: su estado y su motivo completo, a todo el ancho. */
+  estado?: { estado: EstadoVisible | null; frase: string | null };
   /** Pendiente que se resuelve con ✓. */
   pendiente?: { id: string; texto: string; tipo: TipoPendiente };
   /** Lo que se cumple en otra pantalla y además se asigna: «Cerrar la cirugía» (p2). */
@@ -1149,8 +1155,12 @@ function Contenido({
             estanciaId: x.estancia_id,
             nombre: x.nombre,
             cama: x.cama,
-            detalle:
-              grupo === "sin_actualizar_hoy" ? `${texto} · falta la actualización de hoy` : texto,
+            // «Falta la actualización de hoy» ya lo dice el título de la lista.
+            detalle: grupo === "sin_actualizar_hoy" ? "" : texto,
+            estado:
+              grupo === "sin_actualizar_hoy"
+                ? estadoSinActualizar(x.descripcion, porId.get(x.estancia_id))
+                : undefined,
             // Código CIE-10 y complemento no se palomean: se corrigen en la ficha (toca la fila).
             pendiente:
               SIN_TOQUE.includes(grupo) || esPendienteDeDiagnostico(x.tipo) || destino
@@ -3352,6 +3362,16 @@ function delCenso(p: PacienteDelCenso | undefined, pendienteId: string) {
   return p?.pendientes.find((x) => x.id === pendienteId);
 }
 
+/** «Sin actualizar hoy»: el chip y la frase completa (en manejo conjunto, el porqué lo trae el censo). */
+function estadoSinActualizar(texto: string | null, p: PacienteDelCenso | undefined) {
+  const { enEvolucion, frase } = motivoDelRenglon(texto);
+  if (enEvolucion) return { estado: "en_evolucion" as const, frase };
+  return {
+    estado: p?.estadoEfectivo ?? null,
+    frase: p?.manejo_conjunto ? motivoPorActualizar(p) : frase,
+  };
+}
+
 /** Qué hace el toque de un renglón de pendiente, según su tiempo: lo mismo para los tres roles. */
 function accionDeRenglon(
   tipo: TipoPendiente,
@@ -3396,7 +3416,10 @@ function ListaModal({
         return (
           <li
             key={f.clave}
-            className="relative flex min-h-fila items-center gap-3 px-3 py-2.5 after:absolute after:right-0 after:bottom-0 after:left-[3.9rem] after:h-px after:bg-separador after:content-[''] last:after:hidden"
+            className={clases(
+              "relative flex min-h-fila items-center gap-3 px-3 py-2.5 after:absolute after:right-0 after:bottom-0 after:left-[3.9rem] after:h-px after:bg-separador after:content-[''] last:after:hidden",
+              f.estado && "flex-wrap gap-y-1",
+            )}
           >
             <CajaCama
               cama={f.cama}
@@ -3414,7 +3437,12 @@ function ListaModal({
                   ids: filas.map((x) => x.estanciaId),
                 })
               }
-              className="flex min-w-0 flex-1 flex-col text-left disabled:cursor-default"
+              aria-describedby={f.estado ? `motivo-${f.clave}` : undefined}
+              className={clases(
+                "flex min-w-0 flex-1 flex-col text-left disabled:cursor-default",
+                // El motivo va debajo, a todo el ancho: tocarlo también abre al paciente.
+                f.estado && "after:absolute after:inset-0 after:content-['']",
+              )}
             >
               {/* El nombre no compite con la alergia por el ancho (6 dic): si no caben juntos,
                   la alergia baja a su renglón y el nombre conserva todo el ancho. */}
@@ -3431,9 +3459,11 @@ function ListaModal({
                   />
                 ) : null}
               </span>
-              <span className="line-clamp-2 text-subencabezado text-texto-secundario">
-                {f.detalle}
-              </span>
+              {f.detalle ? (
+                <span className="line-clamp-2 text-subencabezado text-texto-secundario">
+                  {f.detalle}
+                </span>
+              ) : null}
               {f.fuera ? (
                 <span className="text-pie text-texto-secundario">
                   <HaceFuera f={f.fuera} umbral={piso.umbralFuera} />
@@ -3576,7 +3606,9 @@ function ListaModal({
                 </button>
               </span>
             ) : f.sigueIgual && f.estanciaId ? (
-              <BotonSigueIgual estanciaId={f.estanciaId} nombre={f.nombre} />
+              <span className="relative z-[1] inline-flex shrink-0">
+                <BotonSigueIgual estanciaId={f.estanciaId} nombre={f.nombre} />
+              </span>
             ) : f.enlace ? (
               <EnlaceTransicion
                 href={f.enlace.href}
@@ -3585,6 +3617,12 @@ function ListaModal({
               >
                 {f.enlace.etiqueta}
               </EnlaceTransicion>
+            ) : null}
+            {f.estado ? (
+              // Alineado con el nombre (la caja de la cama mide 40 px).
+              <span id={`motivo-${f.clave}`} className="min-w-0 basis-full pl-[52px]">
+                <EstadoConMotivo {...f.estado} />
+              </span>
             ) : null}
           </li>
         );
