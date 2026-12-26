@@ -63,8 +63,8 @@ grant select, insert, update on k to authenticated;
 
 do $$
 begin
-  assert has_function_privilege('authenticated', 'app.fn_contestar_antecedente(uuid, text, text[])', 'EXECUTE');
-  assert not has_function_privilege('anon', 'app.fn_contestar_antecedente(uuid, text, text[])', 'EXECUTE');
+  assert has_function_privilege('authenticated', 'app.fn_contestar_antecedente(uuid, text, text[], jsonb, uuid, text[], boolean)', 'EXECUTE');
+  assert not has_function_privilege('anon', 'app.fn_contestar_antecedente(uuid, text, text[], jsonb, uuid, text[], boolean)', 'EXECUTE');
 end $$;
 
 set local role authenticated;
@@ -90,7 +90,7 @@ begin
          like '22023:%Falta la respuesta%';
   assert pg_temp.abierto('a', 'preguntar_alergias');
 
-  -- «Sin alergias conocidas» (lista vacía): se guarda en el paciente y cierra con su nota.
+  -- «Sin alergias conocidas» (lista vacía): se guarda en el paciente; la nota del cierre no copia la respuesta (1345).
   r := app.fn_contestar_antecedente(pg_temp.k('a'), 'alergias', '{}');
   assert r ->> 'nota' = 'Sin alergias conocidas', r::text;
   assert (select p.sin_alergias_conocidas and cardinality(p.alergias) = 0
@@ -98,7 +98,7 @@ begin
   assert not pg_temp.abierto('a', 'preguntar_alergias');
   assert exists (select from public.pendientes x
                   where x.estancia_id = pg_temp.k('a') and x.tipo = 'preguntar_alergias' and x.estado = 'resuelto'
-                    and x.cierre_decision = 'hecho' and x.cierre_nota = 'Sin alergias conocidas'
+                    and x.cierre_decision = 'hecho' and x.cierre_nota = 'Respuesta anotada'
                     and x.cerrado_por = '00000000-0000-0000-0000-0000000310c1'), 'resuelto con la respuesta y a su nombre';
 
   -- Con alergia: reemplaza y quita «sin alergias conocidas». «Otra» deja su pendiente (una vez).
@@ -109,7 +109,10 @@ begin
   assert (select count(*) from public.pendientes x where x.estancia_id = pg_temp.k('b') and x.tipo = 'otro'
            and x.estado = 'abierto' and x.descripcion = 'Especificar la alergia «otra»') = 1;
   -- Contestar otra vez (pregunta ya cerrada): corrige el dato, no duplica nada.
-  r := app.fn_contestar_antecedente(pg_temp.k('b'), 'alergias', array['Otra', 'Sulfas']);
+  -- Sin decir qué se veía, no quita lo que ya está (1345).
+  assert pg_temp.error_de(format($q$select app.fn_contestar_antecedente(%L, 'alergias', array['Otra', 'Sulfas'])$q$,
+                                 pg_temp.k('b'))) like 'PT409:%';
+  r := app.fn_contestar_antecedente(pg_temp.k('b'), 'alergias', array['Otra', 'Sulfas'], '{"alergias": ["Otra", "Penicilina"]}');
   assert r ->> 'pendiente_id' is null, 'ya no había pregunta abierta';
   assert (select count(*) from public.pendientes x where x.estancia_id = pg_temp.k('b') and x.tipo = 'otro'
            and x.descripcion = 'Especificar la alergia «otra»') = 1;

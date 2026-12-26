@@ -39,6 +39,7 @@ import {
   TITULO_ACCION_PROTOCOLO,
   textoEsperaCama,
   umbralEsperaCama,
+  firmaDeAntecedentes,
 } from "@/lib/dominio/censo";
 import {
   cambiosDePase,
@@ -76,6 +77,7 @@ import { ProveedorHistorialPase } from "./datos-historial";
 import { PanelHistorial } from "./HistorialDelPase";
 import { RielCamas, type MarcasCama } from "./RielCamas";
 import { diaDeGuardiaEn } from "@/lib/dominio/corte-guardia";
+import { ahoraDelServidor } from "@/lib/dominio/reloj";
 import { enSegundoPlano, guardarAccion } from "@/lib/navegacion/acciones";
 
 export interface PropsPase {
@@ -104,6 +106,7 @@ export function PaseDeVisita(props: PropsPase) {
       esJefe={props.esJefe}
       rol={props.rol}
       pacientes={censo.pacientes}
+      versionCenso={censo.generadoEn}
       versionDatos={censo.generadoEn}
       cuotaAdjuntos={{
         archivos: censo.config.adjuntos_max_por_estancia,
@@ -362,7 +365,7 @@ function PaseDeEstaVisita({
       irA(indice + 1);
       return;
     }
-    const en = new Date().toISOString();
+    const en = ahoraDelServidor().toISOString();
     setLocales((m) => new Map(m).set(p.estancia_id, { id: null, visto_en: en }));
     setAviso(`Visto: ${cama(p)}, ${p.paciente.nombre}`);
     irA(indice + 1);
@@ -809,8 +812,11 @@ function PaseDeEstaVisita({
       </div>
     );
 
-  // Se vuelve a leer el historial cuando cambian los pendientes de ESTE paciente (se cerró uno).
-  const firmaActual = actual ? actual.pendientes.map((x) => x.id).join(",") : "";
+  // Se vuelve a leer el historial cuando cambian los pendientes de ESTE paciente (se cerró uno) o lo
+  // anotado en sus antecedentes.
+  const firmaActual = actual
+    ? `${actual.pendientes.map((x) => x.id).join(",")}|${firmaDeAntecedentes(actual)}`
+    : "";
 
   const listaTarjeta = useMemo(
     () => ({

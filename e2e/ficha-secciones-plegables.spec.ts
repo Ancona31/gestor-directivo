@@ -31,17 +31,6 @@ const bd = () => clienteDePruebas();
 const nss = () => `98${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`;
 const EN_VIVO = { timeout: 10_000 };
 
-const PROTOCOLO = [
-  "labs_prequirurgicos",
-  "labs_tomados",
-  "tomar_tsh",
-  "ecg",
-  "rx_lesion",
-  "rx_torax",
-  "vpo",
-  "vpa",
-];
-
 type Dispositivo = Awaited<ReturnType<typeof dispositivoDe>>;
 
 function sinError<T>(r: { data: T | null; error: { message: string } | null }, que: string): T {
@@ -176,11 +165,9 @@ async function escenario(): Promise<Escenario> {
   };
 }
 
-/** Lo que la lista cuenta en «Pendientes»: abiertos que no son del protocolo ni la Rx de control. */
+/** Lo que la ficha cuenta en «Pendientes»: todos los abiertos, como el censo. */
 async function cuentaPendientes(estanciaId: string) {
-  return (await abiertos(estanciaId)).filter(
-    (x) => !PROTOCOLO.includes(x.tipo) && x.tipo !== "rx_control",
-  ).length;
+  return (await abiertos(estanciaId)).length;
 }
 
 /** El médico de base (no recibe el aviso del prioritario, que es de los residentes). */
@@ -297,10 +284,10 @@ for (const [pantalla, viewport] of [
     // Le faltan dos; el «en vivo» cambia la cuenta sin abrir la sección.
     f = await ficha(page, e.d.id, e.d.nombre);
     await expect(resumen(f, "protocolo")).toHaveText(/^Faltan 2: (ECG, VPA|VPA, ECG)$/);
-    await expect(resumen(f, "pendientes")).toHaveText("Sin pendientes");
+    await expect(resumen(f, "pendientes")).toHaveText("2 sin resolver");
     await esperarHidratacion(encabezado(f, "pendientes"));
     await otro(e.residente, e.d.id, "Pedir cita de rehabilitación");
-    await expect(resumen(f, "pendientes")).toHaveText("1 sin resolver", EN_VIVO);
+    await expect(resumen(f, "pendientes")).toHaveText("3 sin resolver", EN_VIVO);
     await expect(encabezado(f, "pendientes")).toHaveAttribute("aria-expanded", "false");
 
     // Enlace «en ese pendiente» (Resumen de piso, avisos de asignados, antigüedad): abre su

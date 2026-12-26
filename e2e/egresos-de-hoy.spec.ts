@@ -4,7 +4,14 @@ import { devices, expect, test, webkit, type Page } from "@playwright/test";
 import { entrarComoResidente, sembrarCensoIngreso, type ServicioCenso } from "./apoyo/censo";
 import { enLaEntrega } from "./apoyo/entrega";
 import { pacienteEn } from "./apoyo/salidas";
-import { dispositivoDe, haySupabase, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supabase";
+import {
+  dispositivoDe,
+  haySupabase,
+  ipDePrueba,
+  motivoSinSupabase,
+  ponerZonaFija,
+  psql,
+} from "./apoyo/supabase";
 
 /**
  * «Egresos de hoy» en el censo (cierre de Piso 3, punto 1; app.egresos_de_hoy, 0221): un filtro
@@ -94,7 +101,7 @@ interface Escenario {
 async function escenario(): Promise<Escenario> {
   const s = await sembrarCensoIngreso();
   const zona = zonaMediodia();
-  psql(`update public.unidades set zona_horaria = '${zona}' where id = '${s.unidadId}'`);
+  ponerZonaFija(s.unidadId, zona);
   // Ayer por fecha en la zona de la unidad: 22:30 y 21:00 de ayer (13.5–15 h atrás, después de
   // los ingresos de hace 30 y 40 h), sea la hora que sea.
   const hoy0 = inicioDeHoy(zona, Date.now());

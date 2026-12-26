@@ -27,6 +27,7 @@ import {
   cirugiaPorCerrar,
   destinoDePendiente,
   ofreceNoAplica,
+  antecedenteDe,
   PREGUNTA_DE_PENDIENTE,
   residenteCorto,
   tiempoDe,
@@ -54,8 +55,8 @@ import { HojaPrimeroLaFoto } from "./FotoDelPendiente";
 import { HojaEstudioDeImagen } from "./HojaEstudioDeImagen";
 import { HojaEvidencia, type ObjetivoEvidencia } from "./HojaEvidencia";
 import { HojaPregunta, type PreguntaAbierta } from "./HojaPregunta";
+import { useAntecedentesDelPiso, type AntecedentesDelPiso } from "./antecedentes";
 import {
-  contestarPreguntaAccion,
   deshacerPendienteAccion,
   marcarPreparacionAccion,
   resolverPendienteAccion,
@@ -200,11 +201,13 @@ interface ValorPiso {
   /** Quien mira completa pendientes (1000: el jefe, el médico de base y el residente). */
   completa: boolean;
   /**
-   * Contestar una pregunta del ingreso (alergias, crónicas, anticoagulante): abre la hoja de
-   * opciones del ingreso; la respuesta se guarda y cierra su pendiente. `resolver` la abre sola
-   * para los pendientes «Preguntar …»; esto sirve para la que ya no tiene pendiente abierto.
+   * Contestar una pregunta del ingreso (alergias, crónicas, anticoagulante) donde no está su renglón
+   * (`RenglonAntecedente`, en la ficha y en Pendientes): abre la hoja con las mismas opciones.
+   * `resolver` la abre sola para los pendientes «Preguntar …».
    */
   contestar: (p: PreguntaAbierta) => void;
+  /** Alergias, crónicas y anticoagulante en su renglón: lo abierto, lo que se confirma y sus avisos (1345). */
+  antecedentes: AntecedentesDelPiso;
   /** Tareas de "Preparar para mañana" marcadas aquí antes de que el servidor responda. */
   tarea: (cirugiaId: string, tarea: TareaPreparacion, servidor: boolean) => boolean;
   marcarTarea: (cirugiaId: string, tarea: TareaPreparacion, hecho: boolean) => void;
@@ -237,6 +240,8 @@ interface ValorPiso {
     tipo: "rx_lesion" | "rx_control";
     paciente?: string;
   }) => void;
+  /** Cuándo se leyó el censo que se ve: distingue lo que ya trae el último guardado. */
+  versionCenso: string | undefined;
   /** Sube cada vez que se guarda una foto de pendiente: las listas de adjuntos se vuelven a leer. */
   versionFotos: number;
   /** Horas a partir de las cuales un pendiente abierto es alerta (banderas.censo, 0142). */
@@ -275,6 +280,10 @@ interface ValorPiso {
 }
 
 const Contexto = createContext<ValorPiso | null>(null);
+
+type ConAntecedentes = Parameters<typeof antecedenteDe>[0];
+/** ¿La lista de pacientes de esta pantalla trae sus antecedentes? (las del censo, sí). */
+const conAntecedentes = (p: object): p is ConAntecedentes => "comorbilidades" in p;
 
 /** Sus fotos llevan vista (AP, lateral, corte) y cierran su pendiente al guardarse. */
 const esEstudioConVista = (t: TipoPendiente): t is "rx_lesion" | "rx_control" =>
@@ -331,6 +340,7 @@ export function ProveedorPiso({
   umbralFuera = UMBRAL_FUERA_FABRICA,
   umbralEspera = UMBRAL_ESPERA_FABRICA,
   versionDatos,
+  versionCenso,
   rol = null,
   pacientes,
   configLabs = CONFIG_LABS_FABRICA,
@@ -356,6 +366,8 @@ export function ProveedorPiso({
    * «Preparar para mañana» ya confirmadas, que a partir de ahí vienen en los datos.
    */
   versionDatos?: string;
+  /** Cuándo se leyeron `pacientes` (`censo.generadoEn`): dice si traen ya lo que contestó la base (antecedentes). */
+  versionCenso: string | undefined;
   esJefe?: boolean;
   cuotaAdjuntos?: { archivos: number; mb: number };
   umbralAntiguedad?: number;
@@ -544,38 +556,24 @@ export function ProveedorPiso({
 
   // Pregunta del ingreso que se está contestando (D1: sin respuesta no se cierra).
   const [pregunta, setPregunta] = useState<PreguntaAbierta | null>(null);
-  const [contestando, iniciarContestar] = useTransition();
   const contestar = useCallback((p: PreguntaAbierta) => setPregunta(p), []);
-  const alContestar = useCallback(
-    (respuesta: string[]) => {
-      const p = pregunta;
-      if (!p) return;
-      guardarAccion(
-        iniciarContestar,
-        {
-          nombre: "Contestar la pregunta",
-          accion: contestarPreguntaAccion,
-          args: () => [p.estanciaId, p.pregunta, respuesta],
-          repetible: true,
-        },
-        (r) => {
-          if (!revisar(r)) return;
-          if (p.pendienteId) {
-            const id = p.pendienteId;
-            setOcultos((s) => new Set(s).add(id));
-          }
-          setPregunta(null);
-          mostrar({
-            titulo: "Anotado",
-            mensaje: p.paciente ? `${r.valor.nota} · ${p.paciente}` : r.valor.nota,
-            icono: "cheque",
-            tono: "verde",
-          });
-        },
-      );
-    },
-    [pregunta, revisar, mostrar],
+  // Solo la que se cerró: un guardado que termina tarde no cierra la hoja del siguiente paciente.
+  const cerrarPregunta = useCallback(
+    (de: PreguntaAbierta) => setPregunta((p) => (p === de ? null : p)),
+    [],
   );
+  const ocultar = useCallback((id: string) => setOcultos((s) => new Set(s).add(id)), []);
+  const { valor: antecedentes, tarjeta: choqueDeAntecedente } = useAntecedentesDelPiso({
+    versionCenso,
+    avisar: mostrar,
+    revisar,
+    ocultar,
+    mostrarDeNuevo: quitar,
+  });
+  const anotadoDe = (x: PreguntaAbierta) => {
+    const p = pacientes?.find((y) => y.estancia_id === x.estanciaId);
+    return p && conAntecedentes(p) ? antecedenteDe(p, x.pregunta).anotado : null;
+  };
 
   // Ciclo de los pendientes (0401): cierre del segundo tiempo, «Otro» con evidencia, asignar,
   // laboratorios y prioritario desde la hoja del jefe.
@@ -1086,6 +1084,7 @@ export function ProveedorPiso({
       // 1000: el jefe, el médico de base y el residente completan (la base decide).
       completa: true,
       contestar,
+      antecedentes,
       tarea: (cirugiaId, t, servidor) => valorTarea(tareas, claveTarea(cirugiaId, t), servidor),
       marcarTarea,
       avisar,
@@ -1097,6 +1096,7 @@ export function ProveedorPiso({
       evidencia,
       subirEstudio,
       versionFotos,
+      versionCenso,
       umbralAntiguedad,
       umbralFuera,
       umbralEspera,
@@ -1114,6 +1114,7 @@ export function ProveedorPiso({
       resolver,
       rolEfectivo,
       contestar,
+      antecedentes,
       tareas,
       marcarTarea,
       avisar,
@@ -1125,6 +1126,7 @@ export function ProveedorPiso({
       evidencia,
       subirEstudio,
       versionFotos,
+      versionCenso,
       umbralAntiguedad,
       umbralFuera,
       umbralEspera,
@@ -1180,12 +1182,8 @@ export function ProveedorPiso({
             ? createPortal(n, document.body)
             : n;
       })()}
-      <HojaPregunta
-        abierta={pregunta}
-        alCerrar={() => setPregunta(null)}
-        alContestar={alContestar}
-        guardando={contestando}
-      />
+      <HojaPregunta abierta={pregunta} anotadoDe={anotadoDe} alCerrar={cerrarPregunta} />
+      {choqueDeAntecedente}
       <HojaFormatos
         abierta={formatosDe}
         alCerrar={() => setFormatosDe(null)}
@@ -1509,8 +1507,10 @@ export function ProveedorPiso({
           setEstudio(null);
           if (conFotos) setVersionFotos((v) => v + 1);
         }}
-        alGuardar={(resumen) => {
+        alGuardar={(resumen, pendienteId) => {
           setEstudio(null);
+          // Hecho desde ya: el censo y las fotos se releen por separado y, entre una y otra, se ofrecía contestarlo.
+          ocultar(pendienteId);
           mostrar({
             titulo:
               estudio?.tipo === "rx_control" ? "Foto de control guardada" : "Estudio guardado",

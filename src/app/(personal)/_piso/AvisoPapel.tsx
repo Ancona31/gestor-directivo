@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { Icono } from "@/componentes/ui";
+import { casilla } from "@/lib/navegacion/pestana";
 
 /**
  * Aviso antes de imprimir (j1, 3 dic): el diálogo de impresión de Chrome, Edge o Brave NO toma el
@@ -12,15 +13,11 @@ import { Icono } from "@/componentes/ui";
  * (ajustes «pegajosos» de Chromium), así que la de ese navegador es la que cuenta. Si se elige otro
  * papel en el modal, vuelve a salir para ese papel.
  */
-const CLAVE = "argus.aviso-papel.v1";
+const CASILLA = casilla("argus.aviso-papel.v1");
 const EVENTO = "argus:aviso-papel";
 
 function leer(): string {
-  try {
-    return window.localStorage.getItem(CLAVE) ?? "";
-  } catch {
-    return "";
-  }
+  return CASILLA.leer() ?? "";
 }
 
 function suscribir(avisar: () => void) {
@@ -50,11 +47,7 @@ export function AvisoPapel({
   const visto = useSyncExternalStore(suscribir, leer, () => enElDialogo);
   if (visto === enElDialogo) return null;
   const entendido = () => {
-    try {
-      window.localStorage.setItem(CLAVE, enElDialogo);
-    } catch {
-      // Sin almacenamiento (navegación privada): se cierra solo por ahora.
-    }
+    CASILLA.poner(enElDialogo);
     window.dispatchEvent(new Event(EVENTO));
   };
   return (

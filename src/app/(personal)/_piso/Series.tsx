@@ -25,8 +25,10 @@ import {
   type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
+import { useCuidarDia, useReloj } from "@/componentes/RelojDelHospital";
 import { Boton, clases, Icono, Lista, Modal, Stepper } from "@/componentes/ui";
 import type { PedidoPendiente, TipoPendiente } from "@/lib/dominio/censo";
+import { sumarDias } from "@/lib/dominio/censo/alta";
 import {
   ETIQUETA_FRECUENCIA,
   faltaEnOpciones,
@@ -65,15 +67,37 @@ import { fallaDeAccionCallada, guardarAccion } from "@/lib/navegacion/acciones";
 
 // ── Pedir: «Se repite» ──────────────────────────────────────────────────────────
 
+/** «Se repite» como se dejó, para regresarlo si no se guardó. */
+export interface SerieEscrita {
+  activa: boolean;
+  opciones: OpcionesSerie;
+  /** La fecha fin la puso la persona: no se mueve. */
+  fechaElegida: boolean;
+}
+
 /** Estado de «Se repite» de una apertura del diálogo y el guardado de la serie. */
 export function useSerieNueva(
   abierto: boolean,
   /** Regresa algo que no se guardó: como estaba. */
-  alVolver?: { activa: boolean; opciones: OpcionesSerie },
+  alVolver?: SerieEscrita,
 ) {
   const piso = usePiso();
   const [activa, setActiva] = useState(false);
-  const [opciones, setOpciones] = useState<OpcionesSerie>(OPCIONES_SERIE_INICIALES);
+  const [escritas, setOpciones] = useState<OpcionesSerie>(OPCIONES_SERIE_INICIALES);
+  const [fechaElegida, setFechaElegida] = useState(false);
+  const [errorDeDia, setErrorDeDia] = useState<string | null>(null);
+  const { hoy } = useReloj();
+  // Elegir y guardar esperan cada uno su turno.
+  const eleccion = useCuidarDia();
+  const guardado = useCuidarDia();
+  // La fecha propuesta es siempre mañana, aunque cambie el día con la hoja abierta.
+  const opciones = useMemo<OpcionesSerie>(
+    () =>
+      escritas.hasta === "fecha" && !fechaElegida
+        ? { ...escritas, hastaFecha: sumarDias(hoy, 1) }
+        : escritas,
+    [escritas, fechaElegida, hoy],
+  );
   // Cada apertura empieza apagada y con lo de omisión (diario, hasta el alta, sin foto).
   const [abiertoAntes, setAbiertoAntes] = useState(abierto);
   if (abierto !== abiertoAntes) {
@@ -81,6 +105,8 @@ export function useSerieNueva(
     if (abierto) {
       setActiva(alVolver?.activa ?? false);
       setOpciones(alVolver?.opciones ?? OPCIONES_SERIE_INICIALES);
+      setFechaElegida(alVolver?.fechaElegida ?? false);
+      setErrorDeDia(null);
     }
   }
 
@@ -128,7 +154,39 @@ export function useSerieNueva(
     activa,
     setActiva,
     opciones,
-    setOpciones,
+    cambiar: (c: Partial<OpcionesSerie>) => setOpciones((o) => ({ ...o, ...c })),
+    /** «Hasta cuándo»: «Hasta una fecha» propone mañana, y antes confirma la hora. */
+    elegirHasta: (hasta: HastaSerie) => {
+      setErrorDeDia(null);
+      const poner = () =>
+        setOpciones((o) => ({
+          ...o,
+          hasta,
+          veces: hasta === "veces" ? (o.veces ?? 3) : o.veces,
+        }));
+      if (hasta !== "fecha") {
+        eleccion.olvidar();
+        return poner();
+      }
+      eleccion.cuidar(() => {
+        if (!escritas.hastaFecha) setFechaElegida(false);
+        poner();
+      }, setErrorDeDia);
+    },
+    ponerFecha: (fecha: string | null) => {
+      setErrorDeDia(null);
+      setFechaElegida(true);
+      setOpciones((o) => ({ ...o, hastaFecha: fecha }));
+    },
+    errorDeDia,
+    /** Guardar: si lleva fecha fin (o se está eligiendo), primero se confirma la hora. */
+    cuidar: (hacer: () => void, alFallar: (texto: string) => void) =>
+      activa && (escritas.hasta === "fecha" || eleccion.confirmando)
+        ? guardado.cuidar(hacer, alFallar)
+        : hacer(),
+    /** Esperando la hora para guardar. */
+    confirmando: guardado.confirmando,
+    escrita: { activa, opciones, fechaElegida } satisfies SerieEscrita,
     /** Lo que falta para poder pedirla (null: lista). */
     falta: activa ? faltaEnOpciones(opciones) : null,
     /** ¿Este tipo se puede pedir así? */
@@ -142,12 +200,6 @@ const HASTA: { valor: HastaSerie; texto: string }[] = [
   { valor: "veces", texto: "Unas veces" },
   { valor: "fecha", texto: "Hasta una fecha" },
 ];
-
-/** Mañana (AAAA-MM-DD) en el reloj del aparato: solo el valor inicial del selector de fecha. */
-function mananaLocal(): string {
-  const d = new Date(Date.now() + 86_400_000);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
 
 /** «Hasta cuándo» en su renglón: «Hasta el alta», «3 veces», «Hasta el 12 dic». */
 function valorHasta(o: OpcionesSerie): string {
@@ -176,7 +228,7 @@ export function RenglonesSeRepite({
   deshabilitado?: boolean;
 }) {
   const o = serie.opciones;
-  const cambiar = (c: Partial<OpcionesSerie>) => serie.setOpciones({ ...o, ...c });
+  const cambiar = serie.cambiar;
   return (
     <>
       <RenglonInterruptor
@@ -228,11 +280,7 @@ export function RenglonesSeRepite({
               deshabilitado={deshabilitado}
               alElegir={(v) => {
                 const h = v as HastaSerie;
-                cambiar({
-                  hasta: h,
-                  veces: h === "veces" ? (o.veces ?? 3) : o.veces,
-                  hastaFecha: h === "fecha" ? (o.hastaFecha ?? mananaLocal()) : o.hastaFecha,
-                });
+                serie.elegirHasta(h);
                 // «Hasta el alta» cierra; «Unas veces» y «Hasta una fecha» piden algo más aquí.
                 if (h === "alta") renglones.cerrar();
               }}
@@ -262,7 +310,7 @@ export function RenglonesSeRepite({
                     type="date"
                     value={o.hastaFecha ?? ""}
                     disabled={deshabilitado}
-                    onChange={(e) => cambiar({ hastaFecha: e.target.value || null })}
+                    onChange={(e) => serie.ponerFecha(e.target.value || null)}
                     className="h-9 min-w-0 rounded-lg bg-relleno px-2 text-subencabezado text-texto"
                     data-hasta-fecha=""
                   />
@@ -293,9 +341,9 @@ export function PieSeRepite({ serie }: { serie: ReturnType<typeof useSerieNueva>
           ? "No se marca hecha sin su foto. Si no se hace en su periodo, queda como no realizada."
           : "Si no se hace en su periodo, queda como no realizada y sale la siguiente."}
       </p>
-      {serie.falta ? (
+      {serie.falta || serie.errorDeDia ? (
         <p role="alert" className="text-pie text-rojo-texto">
-          {serie.falta}
+          {serie.falta ?? serie.errorDeDia}
         </p>
       ) : null}
     </div>

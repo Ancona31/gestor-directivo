@@ -42,8 +42,8 @@ export function HojaEstudioDeImagen({
   paciente: string;
   /** `conFotos`: las fotos sí se guardaron, aunque el renglón se quedó en «No aplica». */
   alCerrar: (conFotos: boolean) => void;
-  /** Ya subidas y confirmadas: «Rx AP y lateral». */
-  alGuardar: (resumen: string) => void;
+  /** Ya subidas y confirmadas: «Rx AP y lateral», y el pendiente que quedó contestado. */
+  alGuardar: (resumen: string, pendienteId: string) => void;
 }) {
   const [fotos, setFotos] = useState<FotoTomada[]>([]);
   const subida = useFotosDeEstudio();
@@ -100,7 +100,7 @@ export function HojaEstudioDeImagen({
     const resumen = resumenDeVistas(fotos);
     if (manda) return setNoAplica({ pendienteId: manda, resumen });
     soltar();
-    alGuardar(resumen);
+    alGuardar(resumen, pendienteId);
   }
 
   /** «Dejarla»: la imagen sí aplica y queda hecha con la foto recién guardada. */
@@ -118,7 +118,7 @@ export function HojaEstudioDeImagen({
     if (!r.ok) return setErrorAlPreparar(r.error);
     const { resumen } = noAplica;
     soltar();
-    alGuardar(resumen);
+    alGuardar(resumen, r.valor.pendienteId);
   }
 
   const titulo = destino?.falta

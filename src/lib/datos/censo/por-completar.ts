@@ -5,10 +5,12 @@
  * servicio de la sesión, busca dentro de él y decide.
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
+import { congelar } from "@/lib/dominio/guardado";
 import { leerNombreEnLista } from "@/lib/datos/personal-lista";
 import {
   ladoContradice,
   porCompletarDesdeBase,
+  textoAnotado,
   type FaltaIngreso,
   type FilaCenso,
   type IngresoPorCompletar,
@@ -98,8 +100,8 @@ const yaElegido = (nombre: string) => `Alguien más ya eligió al médico tratan
 
 /**
  * Guarda UN dato de los que faltan. Antes vuelve a leer qué falta: lo que otra persona ya contestó
- * no se pisa (sobre todo las alergias, que `fn_contestar_antecedente` reemplaza), y el lado se
- * guarda con la versión de este momento (crónicas y anticoagulante la mueven y no la devuelven).
+ * no se pisa (los antecedentes, tampoco si se contestan justo en medio: van con lo visto, 1345), y el
+ * lado se guarda con la versión de este momento (crónicas y anticoagulante la mueven y no la devuelven).
  */
 export async function completarDatoDelIngreso(
   cliente: ClienteSupabase,
@@ -163,7 +165,23 @@ export async function completarDatoDelIngreso(
         return { ...listo, guardado: false, aviso: yaElegido(nombre) };
       }
     default:
-      await contestarAntecedente(cliente, estanciaId, r.dato, r.respuesta);
-      return listo;
+      try {
+        await contestarAntecedente(cliente, estanciaId, r.dato, r.respuesta, {
+          visto: congelar({ [r.dato]: null }),
+          ninguna: r.respuesta.length === 0,
+          // Con clave queda recordado: el «Deshacer» de otra persona no borra lo que aquí se confirmó (1345).
+          clave: crypto.randomUUID(),
+        });
+        return listo;
+      } catch (e) {
+        if (!(e instanceof ErrorCenso) || !e.choque || e.choque.tipo === "egresado") throw e;
+        const hay = e.choque.datos[0]?.ahora;
+        const y = (await leerIngresosPorCompletarOFallar(cliente)).get(estanciaId);
+        return {
+          guardado: false,
+          aviso: `Ya tiene anotado: ${textoAnotado(r.dato, Array.isArray(hay) ? hay.map(String) : [])}. Si no es así, cámbialo en su ficha.`,
+          faltan: y?.faltan ?? [],
+        };
+      }
   }
 }

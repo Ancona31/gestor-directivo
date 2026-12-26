@@ -24,6 +24,17 @@ export async function passkeyDisponible(): Promise<boolean> {
 
 const CANCELADO = "Se canceló. Vuelve a intentarlo cuando quieras.";
 
+/**
+ * Por qué no hubo huella o cara. `yaEsta` (solo al registrar en ESTE equipo): si el equipo ya tenía
+ * la suya.
+ */
+function motivoSinHuella(error: unknown, yaEsta = CANCELADO): string {
+  const nombre = error instanceof Error ? error.name : "";
+  if (nombre === "NotAllowedError" || nombre === "AbortError") return CANCELADO;
+  if (nombre === "InvalidStateError") return yaEsta;
+  return "No se pudo confirmar. Vuelve a intentarlo.";
+}
+
 /** Registro: pide opciones al servidor, el equipo pide la huella o cara, el servidor verifica. */
 export async function registrarPasskey(
   opciones: () => Promise<Paso<{ opciones: PublicKeyCredentialCreationOptionsJSON; reto: string }>>,
@@ -34,8 +45,11 @@ export async function registrarPasskey(
   let respuesta: RegistrationResponseJSON;
   try {
     respuesta = await startRegistration({ optionsJSON: o.valor.opciones });
-  } catch {
-    return CANCELADO;
+  } catch (e) {
+    // Sin «platform» pudo ser otro teléfono o una llave, y el navegador no dice cuál: no se afirma.
+    const enEsteEquipo =
+      o.valor.opciones.authenticatorSelection?.authenticatorAttachment === "platform";
+    return motivoSinHuella(e, enEsteEquipo ? "Este equipo ya tiene tu huella o cara." : undefined);
   }
   const v = await verificar(o.valor.reto, respuesta).catch(noHuboRespuesta);
   return v.ok ? null : v.error;
@@ -51,8 +65,8 @@ export async function usarPasskey(
   let respuesta: AuthenticationResponseJSON;
   try {
     respuesta = await startAuthentication({ optionsJSON: o.valor.opciones });
-  } catch {
-    return CANCELADO;
+  } catch (e) {
+    return motivoSinHuella(e);
   }
   const v = await verificar(o.valor.reto, respuesta).catch(noHuboRespuesta);
   return v.ok ? null : v.error;
@@ -73,8 +87,8 @@ export async function autenticarCon<T>(
   let respuesta: AuthenticationResponseJSON;
   try {
     respuesta = await startAuthentication({ optionsJSON: o.valor.opciones });
-  } catch {
-    return { ok: false, error: CANCELADO };
+  } catch (e) {
+    return { ok: false, error: motivoSinHuella(e) };
   }
   return verificar(o.valor.reto, respuesta).catch(noHuboRespuesta);
 }

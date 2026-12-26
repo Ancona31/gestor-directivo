@@ -2748,3 +2748,10 @@ html input:is([type="date"], [type="time"], [type="datetime-local"])::-webkit-da
 :root[data-sesion-cerrada] body > :not([data-cubierta-sesion]) {
   display: none !important;
 }
+
+/* Lo que falta guardar se dice abajo (AvisosDeGuardado.tsx): queda lugar para sacar de debajo lo último de la pantalla. */
+body:has([data-antecedente-por-guardar]) :is(#contenido, [data-cuerpo-tarjeta] > div)::after {
+  content: "";
+  display: block;
+  height: 18rem;
+}

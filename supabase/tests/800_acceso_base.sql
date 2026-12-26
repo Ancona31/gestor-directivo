@@ -12,6 +12,8 @@
 --   otra unidad. app.unidad_de_acceso(), app.servicio_colegiada() (nulo), app.es_moderador()
 --   (false) y app.fn_alta_colegiada_en_bloque (42501).
 begin;
+-- Las unidades de esta prueba viven en zonas lejanas, fuera de las de México (1352).
+drop trigger if exists zona_de_mexico on public.unidades;
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 

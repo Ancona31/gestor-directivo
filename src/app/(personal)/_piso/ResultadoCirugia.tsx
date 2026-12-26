@@ -39,6 +39,7 @@ const TEXTO =
 export function ResultadoCirugia({
   imagenes,
   cargando,
+  lecturaHistorial,
   detalleAbierto,
   alAsignar,
   alResolver,
@@ -55,6 +56,8 @@ export function ResultadoCirugia({
   imagenes: ImagenesDelOperado<Pendiente>;
   /** Aún no llega el historial: no se sabe si ya se contestó. */
   cargando: boolean;
+  /** El historial con que se armaron `imagenes`: cambia con cada lectura. */
+  lecturaHistorial: unknown;
   /** La segunda línea de un pendiente abierto, la misma de los demás renglones. */
   detalleAbierto: (p: Pendiente) => ReactNode;
   /** Asignarlo (jefe o médico de base); null si quien mira no asigna. */
@@ -80,6 +83,30 @@ export function ResultadoCirugia({
     id: string;
   } | null>(null);
   const filas: Imagen[] = [imagenes.lesion, imagenes.control];
+  // Lo contestado aquí llega en dos lecturas, el censo y el historial. Entre una y otra puede no verse ninguna respuesta:
+  // no es que falte, y ofrecer contestarla acabaría en «Alguien más cambió esta respuesta» sin que nadie más lo hiciera.
+  const [contestadaCon, setContestadaCon] = useState<
+    Partial<Record<Imagen["tipo"], { historial: unknown; censo: string | undefined }>>
+  >({});
+  const [ultimos, setUltimos] = useState<Partial<Record<Imagen["tipo"], string>>>({});
+  for (const i of filas) {
+    const id = i.abierto?.id ?? i.hecho?.id;
+    if (id && ultimos[i.tipo] !== id) setUltimos((x) => ({ ...x, [i.tipo]: id }));
+  }
+  const porLeer = (i: Imagen) => {
+    if (i.abierto || i.hecho) return false;
+    const con = contestadaCon[i.tipo];
+    const ultimo = ultimos[i.tipo];
+    return (
+      (con && (con.historial === lecturaHistorial || con.censo === piso.versionCenso)) ||
+      Boolean(ultimo && piso.oculto(ultimo))
+    );
+  };
+  const contestada = (tipo: Imagen["tipo"]) =>
+    setContestadaCon((x) => ({
+      ...x,
+      [tipo]: { historial: lecturaHistorial, censo: piso.versionCenso },
+    }));
   const enVisor = filas.find((i) => i.tipo === visor?.tipo)?.fotos ?? [];
 
   function responder(
@@ -101,6 +128,7 @@ export function ResultadoCirugia({
         router.refresh();
         alCambiar();
         if (!piso.revisar(r)) return;
+        contestada(tipo);
         piso.avisar({
           titulo: aplica ? `${titulo}: sí aplica` : `${titulo}: no aplica`,
           mensaje: paciente,
@@ -135,6 +163,7 @@ export function ResultadoCirugia({
         router.refresh();
         alCambiar();
         if (!piso.revisar(r)) return;
+        contestada(tipo);
         piso.avisar({
           titulo: "Se deshizo",
           mensaje: paciente,
@@ -167,7 +196,8 @@ export function ResultadoCirugia({
         {filas.map((i) => {
           const titulo = TITULO_IMAGEN[i.tipo];
           // Recién cerrado aquí: se ve hecho de inmediato, sin esperar al servidor.
-          const ahora = Boolean(i.abierto && piso.oculto(i.abierto.id));
+          const leyendo = porLeer(i);
+          const ahora = leyendo || Boolean(i.abierto && piso.oculto(i.abierto.id));
           const x = ahora ? null : i.abierto;
           const g = iconoDePendiente(i.tipo);
           const n = i.fotos.length;
@@ -249,7 +279,9 @@ export function ResultadoCirugia({
                 <span className={i.noAplica ? "text-texto-secundario" : undefined}>{titulo}</span>
               }
               detalle={
-                ahora ? (
+                leyendo && !piso.oculto(ultimos[i.tipo] ?? "") ? (
+                  "Poniéndose al día…"
+                ) : ahora ? (
                   "Hecho ahora"
                 ) : (
                   <Detalle i={i} cargando={cargando}>

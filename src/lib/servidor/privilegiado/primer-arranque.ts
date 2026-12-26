@@ -1,3 +1,4 @@
+import { codigoDeSqlstate } from "@/lib/datos/errores";
 import { clientePrivilegiado } from "./cliente";
 
 /**
@@ -17,7 +18,8 @@ export async function hayCuentaLigada(): Promise<boolean> {
  * Crea la cuenta de Auth YA CONFIRMADA (no depende del correo de "Confirm email") y, en una
  * transacción de la base, la unidad, el servicio y el jefe titular ligado a ella. Si la base lo
  * rechaza (otra instalación ganó, datos no válidos), la cuenta recién creada se elimina para no
- * dejar una cuenta huérfana en Auth.
+ * dejar una cuenta huérfana en Auth. «rechazado»: Auth o la base no aceptaron los datos, sin decir
+ * cuál ni por qué. «saturado»: el servicio de cuentas no admite más por ahora. Lanza si alguno falló.
  */
 export async function crearPrimerArranque(d: {
   unidad: string;
@@ -26,13 +28,16 @@ export async function crearPrimerArranque(d: {
   jefe: string;
   correo: string;
   contrasena: string;
-}): Promise<{ personaId: string }> {
+}): Promise<"ok" | "rechazado" | "saturado"> {
   const privilegiado = clientePrivilegiado();
   const { data: alta, error: errorAlta } = await privilegiado.auth.admin.createUser({
     email: d.correo,
     password: d.contrasena,
     email_confirm: true,
   });
+  if (errorAlta?.status === 429) return "saturado";
+  // Solo estos rechazan los datos; los demás (sin respuesta, clave del servidor) son del sistema.
+  if (errorAlta && [400, 409, 422].includes(errorAlta.status ?? 0)) return "rechazado";
   if (errorAlta || !alta.user) throw new Error("crear la cuenta falló");
   const usuario = alta.user.id;
   const { data, error } = await privilegiado.schema("app").rpc("primer_arranque", {
@@ -44,7 +49,8 @@ export async function crearPrimerArranque(d: {
   });
   if (error || !data) {
     await privilegiado.auth.admin.deleteUser(usuario).catch(() => undefined);
+    if (error && codigoDeSqlstate(error.code) !== "desconocido") return "rechazado";
     throw new Error("primer_arranque falló");
   }
-  return { personaId: data };
+  return "ok";
 }
