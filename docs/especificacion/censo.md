@@ -87,7 +87,7 @@ No se capturan INR ni TTPa. Hb posquirúrgica: < 10 solo rojo y una notificació
 - **Burbuja** con número sobre cada paciente; al tocarla se resuelven con un toque.
 - **A cargo de otro servicio / fuera de la unidad:** pendiente con motivo obligatorio; queda en evolución y exige **actualización diaria**.
 
-### Las dos imágenes del operado (Ángel, 25-dic; 1380)
+### Las dos imágenes del operado (Ángel, 25-dic; 1314)
 
 En un paciente ya operado (en Quirófano o ingresado como posquirúrgico, también de consulta externa) la radiografía de la lesión **sale del protocolo prequirúrgico**. En «Resultado de la cirugía» hay solo dos renglones de imagen:
 

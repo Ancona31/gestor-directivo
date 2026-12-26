@@ -50,9 +50,9 @@ Buscado en todo `src/` y en las funciones vigentes de una base local con las 405
 - **El material se cumple al elegirlo**, no al imprimir; si no estaba disponible, nace «Confirmar que llegó» (1295).
 - **Las columnas colapsadas del censo no se imprimen:** sale lo que está abierto en pantalla.
 - **El reporte del piso va sin nombres**, solo camas, porque llega a juntas directivas **[doc]**.
-- **En un operado, la radiografía de la lesión no es del protocolo** (Ángel, 25-dic; 1380): solo hay dos imágenes, «Lesión, antes» y «Control, después», con foto o «No aplica». Qué pendiente manda en cada una: `dominio/censo/imagenes-del-operado.ts`.
+- **En un operado, la radiografía de la lesión no es del protocolo** (Ángel, 25-dic; 1314): solo hay dos imágenes, «Lesión, antes» y «Control, después», con foto o «No aplica». Qué pendiente manda en cada una: `dominio/censo/imagenes-del-operado.ts`.
 - **«No aplica» se puede cambiar y no borra fotos:** un pendiente cerrado no se reabre; cada cambio es una fila nueva que sigue a la anterior y lee las fotos de toda la cadena. «Deshacer» regresa justo a lo que había (`app.fn_deshacer_respuesta_de_imagen`; la respuesta guarda en `datos.respuesta.antes` qué había).
-- **«Con foto»** (Ángel, 25-dic; 1395): lo exige la base con `app.exige_su_foto`, que también cubre las series. El material queda fuera. La captura de laboratorios no se detiene: deja el pendiente abierto con `resultado_en`.
+- **«Con foto»** (Ángel, 25-dic; 1315): lo exige la base con `app.exige_su_foto`, que también cubre las series. El material queda fuera. La captura de laboratorios no se detiene: deja el pendiente abierto con `resultado_en`.
 - **«Imprimir todas» avanza cada solicitud, la imprima quien la imprima** (Ángel, 25-dic).
 - **VPO y VPA en espera de sus estudios no salen en «uno por uno»** (Ángel, 24-dic; `pendientera/modo.ts:171`). Se proponen sus estudios; ella vuelve cuando toca pedirla, revalorarla o decidir.
 
@@ -75,9 +75,9 @@ Buscado en todo `src/` y en las funciones vigentes de una base local con las 405
 - **Regla de Ángel:** corregir, buscar, probar y leer archivos largos lo hacen ayudantes que regresan 15 renglones o menos.
 - **Pedido 2026-12-26-1 (correcciones), en tres PR. Se unen en este orden, después del 238 de Material (1312):**
   1. **241** `piso/como-va-la-guardia`: aprobado por Quirófano; ya lleva su número final, 1313. Falta su corrida en GitHub.
-  2. **240** `piso/imagen-evidencia-impresion`: en verde (762b8dad); Rendimiento comprueba los cuatro puntos que pidió. Provisional 1380, final **1314**.
-  3. **242** `piso/con-foto` (contiene el 240): lo de Rendimiento ya está corregido; falta que GitHub acabe. Provisional 1395, final **1315**.
-- **Qué falta en el 240 y el 242:** cuando el Project Manager avise que se unió el 234 de Base, ponerlos al día con `develop`, cambiar el número en la migración, su prueba, `999`, comentarios y documentos (una búsqueda de 1380 y 1395 los da todos) y pasar `verificar:guardados`. Los guardados nuevos: `fn_responder_estudio_de_imagen` ya se protege con la fila y el estado vistos (pista `ya_cambio`); `fn_deshacer_respuesta_de_imagen` solo actúa si su fila sigue siendo la vigente. Lleva una sola corrida de GitHub por PR.
+  2. **240** `piso/imagen-evidencia-impresion`: en verde (762b8dad); Rendimiento comprueba los cuatro puntos que pidió. Su número: **1314**.
+  3. **242** `piso/con-foto` (contiene el 240): lo de Rendimiento ya está corregido; falta que GitHub acabe. Su número: **1315**.
+- **Qué falta en el 240 y el 242:** cuando el Project Manager avise que se unió el 234 de Base, ponerlos al día con `develop` y pasar `verificar:guardados`. Las migraciones ya llevan su número final (1314 y 1315) en la rama del 242. Los guardados nuevos: `fn_responder_estudio_de_imagen` ya se protege con la fila y el estado vistos (pista `ya_cambio`); `fn_deshacer_respuesta_de_imagen` solo actúa si su fila sigue siendo la vigente. Lleva una sola corrida de GitHub por PR.
 - **Ocupado por los tres PR hasta que se unan:**
   - Pantallas, 241: `hoy/{HoyEnElPiso,tablero}.tsx`, `hoy/pase/AccesoPase.tsx`.
   - Pantallas, 240 y 242: en `_piso/`, `BarraSigue`, `CicloPendiente`, `Ficha`, `FotoDelPendiente`, `FotosDePendientes`, `HistorialPendientes`, `HojaEstudioDeImagen`, `HojaLabEspecial`, `MarcarPrioritario`, `PedidoConPreguntas`, `PlacasDelPaciente`, `Prioritarios`, `ResultadoCirugia`, `Series`, `acciones-adjuntos`, `contexto`, `deshacer-a-la-vista`; `pendientes/vista/{DocumentosPendientes,ImprimirTodas}`; `api/formatos/todas`; `componentes/censo/salidas/{PaginaSalida,flujo-salidas}`; `HoyEnElPiso`.

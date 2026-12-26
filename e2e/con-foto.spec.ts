@@ -11,7 +11,7 @@ import {
   type Jefatura,
 } from "./apoyo/supabase";
 
-// «Con foto» al pedir cualquier pendiente (Ángel, 25-dic-2026; 1395): apagado de inicio; con él, no queda
+// «Con foto» al pedir cualquier pendiente (Ángel, 25-dic-2026; 1315): apagado de inicio; con él, no queda
 // hecho sin su foto, que se pide al final. En un laboratorio va primero la foto y luego sus números.
 // Datos ficticios.
 test.skip(!haySupabase, motivoSinSupabase);

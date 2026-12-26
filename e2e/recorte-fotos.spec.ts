@@ -827,7 +827,7 @@ test("Rx de control desde Hoy en el piso: la cámara del renglón guarda la foto
       name: new RegExp(`^Tomar foto: Estudio de imagen.* de ${nombre}$`),
     })
     .click();
-  // Con su vista (1380): AP y lateral, o cortes.
+  // Con su vista (1314): AP y lateral, o cortes.
   const hoja = page.getByRole("dialog", { name: "Fotos del control" });
   const espera = page.waitForEvent("filechooser");
   await hoja.locator("#tarjeta-ap").click();

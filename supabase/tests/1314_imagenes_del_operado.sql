@@ -1,4 +1,4 @@
--- Pruebas de 1380: «Lesión, antes» y «Control, después» del operado. «No aplica» se puede cambiar, las fotos
+-- Pruebas de 1314: «Lesión, antes» y «Control, después» del operado. «No aplica» se puede cambiar, las fotos
 -- no se borran, la foto de control cierra su pendiente aunque no traiga vista y nadie pisa la respuesta de
 -- otra persona. Dos unidades: la vecina no ve ni toca nada.
 begin;
@@ -54,27 +54,27 @@ $$;
 
 -- ── Datos ──────────────────────────────────────────────────────────────────────
 insert into public.unidades (id, nombre) values
-  ('00000000-0000-0000-0000-0000001380a1', 'Hospital de prueba A'),
-  ('00000000-0000-0000-0000-0000001380a2', 'Hospital de prueba B');
+  ('00000000-0000-0000-0000-0000001314a1', 'Hospital de prueba A'),
+  ('00000000-0000-0000-0000-0000001314a2', 'Hospital de prueba B');
 insert into public.servicios (id, unidad_id, nombre, clave) values
-  ('00000000-0000-0000-0000-0000001380b1', '00000000-0000-0000-0000-0000001380a1', 'Ortopedia A', 'ortopedia'),
-  ('00000000-0000-0000-0000-0000001380b2', '00000000-0000-0000-0000-0000001380a2', 'Ortopedia B', 'ortopedia');
+  ('00000000-0000-0000-0000-0000001314b1', '00000000-0000-0000-0000-0000001314a1', 'Ortopedia A', 'ortopedia'),
+  ('00000000-0000-0000-0000-0000001314b2', '00000000-0000-0000-0000-0000001314a2', 'Ortopedia B', 'ortopedia');
 insert into public.configuracion_servicio (servicio_id, unidad_id, camas_censables, banderas) values
-  ('00000000-0000-0000-0000-0000001380b1', '00000000-0000-0000-0000-0000001380a1', 10, '{}'),
-  ('00000000-0000-0000-0000-0000001380b2', '00000000-0000-0000-0000-0000001380a2', 10, '{}');
+  ('00000000-0000-0000-0000-0000001314b1', '00000000-0000-0000-0000-0000001314a1', 10, '{}'),
+  ('00000000-0000-0000-0000-0000001314b2', '00000000-0000-0000-0000-0000001314a2', 10, '{}');
 insert into auth.users (id, is_anonymous)
-  select ('00000000-0000-0000-0000-0000001380d' || n)::uuid, true from generate_series(1, 2) n;
+  select ('00000000-0000-0000-0000-0000001314d' || n)::uuid, true from generate_series(1, 2) n;
 insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) values
-  ('00000000-0000-0000-0000-0000001380c1', '00000000-0000-0000-0000-0000001380a1', '00000000-0000-0000-0000-0000001380b1', 'residente', 'Residente Prueba A'),
-  ('00000000-0000-0000-0000-0000001380c2', '00000000-0000-0000-0000-0000001380a2', '00000000-0000-0000-0000-0000001380b2', 'residente', 'Residente Prueba B');
+  ('00000000-0000-0000-0000-0000001314c1', '00000000-0000-0000-0000-0000001314a1', '00000000-0000-0000-0000-0000001314b1', 'residente', 'Residente Prueba A'),
+  ('00000000-0000-0000-0000-0000001314c2', '00000000-0000-0000-0000-0000001314a2', '00000000-0000-0000-0000-0000001314b2', 'residente', 'Residente Prueba B');
 insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
-  ('00000000-0000-0000-0000-0000001380c1', '00000000-0000-0000-0000-0000001380a1', '00000000-0000-0000-0000-0000001380b1', null, 'R2');
+  ('00000000-0000-0000-0000-0000001314c1', '00000000-0000-0000-0000-0000001314a1', '00000000-0000-0000-0000-0000001314b1', null, 'R2');
 insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
-  ('00000000-0000-0000-0000-0000001380c2', '00000000-0000-0000-0000-0000001380a2', '00000000-0000-0000-0000-0000001380b2', null, 'R2');
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000001380b1', 'personal') as a,
-                                app.crear_enlace('00000000-0000-0000-0000-0000001380b2', 'personal') as b;
-select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000001380d1', null, null)).id;
-select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000001380d2', null, null)).id;
+  ('00000000-0000-0000-0000-0000001314c2', '00000000-0000-0000-0000-0000001314a2', '00000000-0000-0000-0000-0000001314b2', null, 'R2');
+create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000001314b1', 'personal') as a,
+                                app.crear_enlace('00000000-0000-0000-0000-0000001314b2', 'personal') as b;
+select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000001314d1', null, null)).id;
+select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000001314d2', null, null)).id;
 grant execute on all functions in schema pg_temp to public;
 grant select, insert, update on k to authenticated, service_role;
 
@@ -85,11 +85,11 @@ begin
 end $$;
 
 set local role authenticated;
-select pg_temp.como('00000000-0000-0000-0000-0000001380d2');
-select app.declarar_personal('00000000-0000-0000-0000-0000001380c2');
-select pg_temp.guardar('eb', pg_temp.ingresar('Vecino', '1380000009'));
-select pg_temp.como('00000000-0000-0000-0000-0000001380d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000001380c1');
+select pg_temp.como('00000000-0000-0000-0000-0000001314d2');
+select app.declarar_personal('00000000-0000-0000-0000-0000001314c2');
+select pg_temp.guardar('eb', pg_temp.ingresar('Vecino', '1314000009'));
+select pg_temp.como('00000000-0000-0000-0000-0000001314d1');
+select app.declarar_personal('00000000-0000-0000-0000-0000001314c1');
 
 -- Lo que lee la ficha: el renglón del historial de un tipo y las fotos de un tipo.
 reset role;
@@ -97,8 +97,8 @@ create or replace function pg_temp.operar(estancia uuid) returns uuid
 language sql as $$
   insert into public.cirugias (unidad_id, servicio_id, paciente_id, estancia_id, origen, solicitante_id, estado,
                                diagnostico_cie10, cerrada_por, entrada_quirofano, salida_quirofano, sangrado_ml)
-  select e.unidad_id, e.servicio_id, e.paciente_id, e.id, 'piso', '00000000-0000-0000-0000-0000001380c1', 'realizada',
-         'S72.0', '00000000-0000-0000-0000-0000001380c1', now() - interval '2 hours', now() - interval '1 hour', 50
+  select e.unidad_id, e.servicio_id, e.paciente_id, e.id, 'piso', '00000000-0000-0000-0000-0000001314c1', 'realizada',
+         'S72.0', '00000000-0000-0000-0000-0000001314c1', now() - interval '2 hours', now() - interval '1 hour', 50
     from public.estancias e where e.id = estancia
   returning id
 $$;
@@ -114,14 +114,14 @@ $$;
 grant execute on all functions in schema pg_temp to public;
 select pg_temp.confirmar();
 set local role authenticated;
-select pg_temp.como('00000000-0000-0000-0000-0000001380d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000001380c1');
+select pg_temp.como('00000000-0000-0000-0000-0000001314d1');
+select app.declarar_personal('00000000-0000-0000-0000-0000001314c1');
 
 -- ── 1. Sin ningún estudio: «No aplica» en los dos y luego «Sí aplica» ──────────────
 do $$
 declare r jsonb; r2 jsonb; e uuid;
 begin
-  e := pg_temp.guardar('e1', pg_temp.ingresar('Uno', '1380000001'));
+  e := pg_temp.guardar('e1', pg_temp.ingresar('Uno', '1314000001'));
   foreach r in array array['{"t":"rx_lesion"}'::jsonb, '{"t":"rx_control"}'] loop
     r2 := app.fn_responder_estudio_de_imagen(e, (r ->> 't')::public.tipo_pendiente, false);
     assert r2 ->> 'estado' = 'cancelado', r2::text;
@@ -138,12 +138,12 @@ begin
 end $$;
 
 -- ── 2. Operado: la foto de control cierra su pendiente, con o sin vista ───────────
-select pg_temp.guardar('e2', pg_temp.ingresar('Dos', '1380000002'));
+select pg_temp.guardar('e2', pg_temp.ingresar('Dos', '1314000002'));
 reset role;
 select pg_temp.guardar('c2', pg_temp.operar(pg_temp.k('e2')));
 set local role authenticated;
-select pg_temp.como('00000000-0000-0000-0000-0000001380d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000001380c1');
+select pg_temp.como('00000000-0000-0000-0000-0000001314d1');
+select app.declarar_personal('00000000-0000-0000-0000-0000001314c1');
 do $$
 declare p uuid; r jsonb;
 begin
@@ -188,7 +188,7 @@ end $$;
 
 -- ── 3 bis. «Deshacer» regresa justo a lo que había ───────────────────────────────
 do $$
-declare e uuid := pg_temp.guardar('e3', pg_temp.ingresar('Tres', '1380000003')); r jsonb; r2 jsonb; p uuid; d jsonb;
+declare e uuid := pg_temp.guardar('e3', pg_temp.ingresar('Tres', '1314000003')); r jsonb; r2 jsonb; p uuid; d jsonb;
 begin
   -- Nadie la había pedido: queda sin contestar y sin pendiente nuevo; se puede volver a contestar y a deshacer.
   for i in 1..2 loop
@@ -229,7 +229,7 @@ begin
 end $$;
 reset role;
 insert into public.pendiente_asignaciones (unidad_id, servicio_id, pendiente_id, estancia_id, asignada_a, asignada_por, origen)
-select p.unidad_id, p.servicio_id, p.id, p.estancia_id, '00000000-0000-0000-0000-0000001380c1', '00000000-0000-0000-0000-0000001380c1', 'medico_base'
+select p.unidad_id, p.servicio_id, p.id, p.estancia_id, '00000000-0000-0000-0000-0000001314c1', '00000000-0000-0000-0000-0000001314c1', 'medico_base'
   from public.pendientes p where p.id = pg_temp.k('p3');
 set local role authenticated;
 do $$
@@ -251,7 +251,7 @@ end $$;
 do $$
 declare p uuid; r jsonb;
 begin
-  perform pg_temp.guardar('e4', pg_temp.ingresar('Cuatro', '1380000004'));
+  perform pg_temp.guardar('e4', pg_temp.ingresar('Cuatro', '1314000004'));
   p := (app.fn_preparar_estudio_de_imagen('rx_control', p_estancia => pg_temp.k('e4')) ->> 'pendiente_id')::uuid;
   perform pg_temp.guardar('p4', p);
   r := app.fn_reservar_adjunto(pg_temp.k('e4'), 'estudio', 'image/jpeg', 50000, p_modalidad => 'rx', p_pendiente => p, p_vista => 'ap');
@@ -261,7 +261,7 @@ end $$;
 reset role;
 select pg_temp.confirmar();
 set local role authenticated;
-select pg_temp.como('00000000-0000-0000-0000-0000001380d1');
+select pg_temp.como('00000000-0000-0000-0000-0000001314d1');
 do $$
 declare e uuid := pg_temp.k('e4'); p uuid := pg_temp.k('p4'); r jsonb;
 begin
@@ -280,8 +280,8 @@ begin
 end $$;
 
 -- ── 4. La vecina no ve ni toca nada ────────────────────────────────────────────────
-select pg_temp.como('00000000-0000-0000-0000-0000001380d2');
-select app.declarar_personal('00000000-0000-0000-0000-0000001380c2');
+select pg_temp.como('00000000-0000-0000-0000-0000001314d2');
+select app.declarar_personal('00000000-0000-0000-0000-0000001314c2');
 do $$
 begin
   assert pg_temp.fotos(pg_temp.k('e2'), 'rx_control') = 0;

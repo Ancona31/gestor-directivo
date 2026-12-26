@@ -120,7 +120,7 @@ export function ResultadoCirugia({
     );
   }
 
-  /** Regresa justo a lo que había (1380): sin contestar, abierto o la respuesta anterior. */
+  /** Regresa justo a lo que había (1314): sin contestar, abierto o la respuesta anterior. */
   function deshacer(tipo: Imagen["tipo"], pendienteId: string) {
     guardarAccion(
       iniciar,

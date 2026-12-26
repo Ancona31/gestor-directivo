@@ -120,7 +120,7 @@ compuesto en `pendientes.descripcion`, así que el impreso y la base leen lo mis
   «Programar cirugía».
 
 
-### «Con foto» (Ángel, 25-dic; 1395)
+### «Con foto» (Ángel, 25-dic; 1315)
 
 Un interruptor más en las opciones, apagado de inicio, también en «Agregar pendiente prioritario». Con «Se repite» encendido su lugar lo toma «Foto en cada vuelta».
 

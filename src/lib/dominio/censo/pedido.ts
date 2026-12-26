@@ -261,7 +261,7 @@ export interface PedidoPendiente {
   donacion?: Donacion;
   /** «Laboratorio» (0962): los estudios marcados; el texto, si lo hay, es el estudio raro. */
   estudios?: readonly FijoBateria[];
-  /** «Con foto» (1395): no queda hecho sin ella. Lo decide la base. */
+  /** «Con foto» (1315): no queda hecho sin ella. Lo decide la base. */
   conFoto?: boolean;
 }
 

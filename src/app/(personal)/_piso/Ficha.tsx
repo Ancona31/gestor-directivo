@@ -2571,7 +2571,7 @@ function detallePendiente({
   enProceso?: string | null;
   /** Vuelta de una serie (0599): «se repite · diario», y si pide foto. */
   serie?: MarcaDeSerie | null;
-  /** No queda hecho sin su foto (0599, 1395). */
+  /** No queda hecho sin su foto (0599, 1315). */
   conFoto?: boolean;
 }) {
   const partes = [

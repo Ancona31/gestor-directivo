@@ -1017,7 +1017,7 @@ export function pasosEgreso(
         {
           valor: "resueltos",
           titulo: "Ya se resolvieron",
-          // Se lee antes de tocar, sin otra pregunta: el egreso no se detiene (1395).
+          // Se lee antes de tocar, sin otra pregunta: el egreso no se detiene (1315).
           descripcion: avisoSinSuFoto(pendientes),
           icono: "cheque",
           color: "verde",

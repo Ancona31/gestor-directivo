@@ -69,7 +69,7 @@ export function seRepiteTipo(tipo: string): boolean {
 }
 /**
  * ¿Puede pedirse «Con foto»? Todos los de la lista menos el material (Ángel, 25 dic): ese se cumple
- * eligiéndolo en su panel. Gemela de app.pendiente_datos_pedido (1395).
+ * eligiéndolo en su panel. Gemela de app.pendiente_datos_pedido (1315).
  */
 export function puedeExigirFoto(tipo: string): boolean {
   return tipo !== "material_osteosintesis";

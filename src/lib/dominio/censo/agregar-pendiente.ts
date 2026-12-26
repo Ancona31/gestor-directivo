@@ -22,7 +22,7 @@ export const NO_OPERADO = "No está operado";
 export interface SerieParaTipos {
   activa: boolean;
   admite: (t: TipoPendiente) => boolean;
-  /** «Con foto» encendido, sin repetirse (1395). */
+  /** «Con foto» encendido, sin repetirse (1315). */
   conFoto?: boolean;
 }
 

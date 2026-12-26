@@ -210,7 +210,7 @@ export interface PendienteParaEgreso {
    * avisa al jefe; no se pregunta (0593; 0602, Ángel, 6 dic).
    */
   prioritario?: boolean;
-  /** Se pidió «Con foto» y aún no la tiene (1395): la base no lo deja como hecho al egresar. */
+  /** Se pidió «Con foto» y aún no la tiene (1315): la base no lo deja como hecho al egresar. */
   sinSuFoto?: boolean;
 }
 

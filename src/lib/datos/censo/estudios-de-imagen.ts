@@ -123,7 +123,7 @@ interface RespuestaCruda {
 }
 
 /**
- * «Sí aplica» o «No aplica» de la imagen de la lesión o del control (1380). `visto` es lo que la
+ * «Sí aplica» o «No aplica» de la imagen de la lesión o del control (1314). `visto` es lo que la
  * persona tenía a la vista (null: ese paciente aún no tenía ese estudio): si alguien más lo cambió, la
  * base lo dice en lugar de pisarlo. Las fotos no se borran.
  */
@@ -145,7 +145,7 @@ export async function responderEstudioDeImagen(
   return { pendienteId: r.pendiente_id, estado: r.estado, repetido: !!r.repetido };
 }
 
-/** «Deshacer» de esa respuesta: la imagen regresa justo a lo que había (1380). */
+/** «Deshacer» de esa respuesta: la imagen regresa justo a lo que había (1314). */
 export async function deshacerRespuestaDeImagen(
   cliente: ClienteSupabase,
   /** El pendiente que dejó la respuesta. */
@@ -157,7 +157,7 @@ export async function deshacerRespuestaDeImagen(
   return { pendienteId: r.pendiente_id, estado: r.estado, repetido: !!r.repetido };
 }
 
-/** Cuántas fotos vivas tiene ya un pendiente (1380). */
+/** Cuántas fotos vivas tiene ya un pendiente (1314). */
 export async function fotosGuardadas(
   cliente: ClienteSupabase,
   pendienteId: string,
@@ -165,7 +165,7 @@ export async function fotosGuardadas(
   return Number(await llamar(cliente, "fotos_guardadas", { p_pendiente: pendienteId })) || 0;
 }
 
-/** De estos pendientes, los que se pidieron «Con foto» y aún no la tienen (1395). */
+/** De estos pendientes, los que se pidieron «Con foto» y aún no la tienen (1315). */
 export async function losQueEsperanSuFoto(
   cliente: ClienteSupabase,
   pendientes: readonly { id: string; datos?: unknown }[],

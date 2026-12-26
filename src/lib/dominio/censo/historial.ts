@@ -49,7 +49,7 @@ export interface RenglonHistorial {
    * se lee con `leerResultado` / `resumenResultado` (resultado.ts).
    */
   resultado?: unknown;
-  /** Solo los estudios de imagen (1380): «resultado» es el de la cirugía; «control», uno pedido después. */
+  /** Solo los estudios de imagen (1314): «resultado» es el de la cirugía; «control», uno pedido después. */
   momento?: "lesion" | "resultado" | "control" | null;
 }
 

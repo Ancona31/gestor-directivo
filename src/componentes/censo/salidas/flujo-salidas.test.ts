@@ -686,7 +686,7 @@ describe("prioritarios del jefe al egreso (0593; Ángel, 5 dic)", () => {
   });
 });
 
-describe("«Con foto» al egreso (1395; 26 dic)", () => {
+describe("«Con foto» al egreso (1315; 26 dic)", () => {
   const c = (sinSuFoto: boolean): ContextoEgreso => ({
     estado: "en_evolucion",
     ambulanciaSugerida: false,

@@ -1,4 +1,4 @@
--- 1380 · Piso: las dos imágenes del operado («Lesión, antes» y «Control, después») se contestan y se
+-- 1314 · Piso: las dos imágenes del operado («Lesión, antes» y «Control, después») se contestan y se
 -- pueden cambiar. Origen: Ángel, 25-dic-2026 («Confirmar y repartir»; rama mando, DECISIONES.md).
 --
 --  · app.fn_responder_estudio_de_imagen(…): «Sí aplica» o «No aplica» en la lesión o en el control, las
@@ -32,7 +32,7 @@ language sql stable set search_path = pg_catalog, public, pg_temp as $$
   select array_agg(c.id) from c
 $$;
 comment on function app.cadena_de_estudio(public.pendientes) is
-  'Estudio de imagen: la fila y las que la antecedieron; sus fotos son las de toda la cadena (1380).';
+  'Estudio de imagen: la fila y las que la antecedieron; sus fotos son las de toda la cadena (1314).';
 revoke all on function app.cadena_de_estudio(public.pendientes) from public, anon;
 grant execute on function app.cadena_de_estudio(public.pendientes) to authenticated;
 
@@ -364,7 +364,7 @@ begin
              and j.pendiente_id = any (app.serie_cadena_de_pendiente(p_pendiente, v_servicio))
              and a.subido_en is not null and a.anulado_en is null);
 end $$;
-comment on function app.fotos_guardadas(uuid) is 'Fotos vivas de un pendiente del servicio de la sesión (1380).';
+comment on function app.fotos_guardadas(uuid) is 'Fotos vivas de un pendiente del servicio de la sesión (1314).';
 revoke all on function app.fotos_guardadas(uuid) from public, anon;
 grant execute on function app.fotos_guardadas(uuid) to authenticated;
 
@@ -452,7 +452,7 @@ begin
   return jsonb_build_object('pendiente_id', v.id, 'estado', v.estado, 'repetido', false);
 end $$;
 comment on function app.fn_responder_estudio_de_imagen(uuid, public.tipo_pendiente, boolean, uuid, public.estado_pendiente) is
-  'Sí aplica / No aplica de la imagen de la lesión o de control, con cambio de respuesta sin borrar fotos (1380).';
+  'Sí aplica / No aplica de la imagen de la lesión o de control, con cambio de respuesta sin borrar fotos (1314).';
 revoke all on function app.fn_responder_estudio_de_imagen(uuid, public.tipo_pendiente, boolean, uuid, public.estado_pendiente) from public, anon;
 grant execute on function app.fn_responder_estudio_de_imagen(uuid, public.tipo_pendiente, boolean, uuid, public.estado_pendiente) to authenticated;
 
@@ -531,7 +531,7 @@ begin
   return jsonb_build_object('pendiente_id', v.id, 'estado', v.estado, 'repetido', false);
 end $$;
 comment on function app.fn_deshacer_respuesta_de_imagen(uuid) is
-  'Deshace Sí aplica / No aplica de una imagen del operado: vuelve justo a lo que había (1380).';
+  'Deshace Sí aplica / No aplica de una imagen del operado: vuelve justo a lo que había (1314).';
 revoke all on function app.fn_deshacer_respuesta_de_imagen(uuid) from public, anon;
 grant execute on function app.fn_deshacer_respuesta_de_imagen(uuid) to authenticated;
 
@@ -587,6 +587,6 @@ AS $function$
       select coalesce(jsonb_agg(app.pendiente_historial_json((select p from public.pendientes p where p.id = x.id))
                                 order by x.cerrado_en desc, x.id), '[]'::jsonb)
         from vivos x where x.cierre_decision = 'anulado'
-         -- La respuesta deshecha de una imagen que nadie había pedido no es un pendiente anulado (1380).
+         -- La respuesta deshecha de una imagen que nadie había pedido no es un pendiente anulado (1314).
          and not (x.tipo in ('rx_lesion', 'rx_control') and x.datos ? 'deshizo')) else '[]'::jsonb end)
 $function$;

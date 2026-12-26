@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Subir las fotos de la lesión o del control desde donde sea (1129, 1380), cada una con su vista: la
+ * Subir las fotos de la lesión o del control desde donde sea (1129, 1314), cada una con su vista: la
  * proyección que falta (una sola es válida; la otra se agrega después, Ángel) o el estudio de quien
  * ingresó sin él. Las mismas ranuras que el ingreso y el cierre de Quirófano (`RanurasDeEstudio`) y
  * la misma subida (`useFotosDeEstudio`): reserva con su vista → Storage → confirmación. Al final se

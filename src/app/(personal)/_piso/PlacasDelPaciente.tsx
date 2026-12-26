@@ -54,7 +54,7 @@ export function PlacasDelPaciente(props: {
   alReintentar: () => void;
   /** Sin foto de la lesión: «No aplica» o «Ingresó sin estudio · motivo» (1129). */
   huecoLesion: HuecoDeLesion;
-  /** El control se contestó «No aplica» (1380). */
+  /** El control se contestó «No aplica» (1314). */
   controlNoAplica?: boolean;
   /** Sin pendiente de la lesión: lleva a «Estudios y documentos». */
   alIrAEstudios: () => void;

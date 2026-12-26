@@ -448,7 +448,7 @@ async function Cuerpo({
       const prioritarios = f.pendientes.flatMap((x, i) =>
         x.prioritario ? [f.pendientesTexto[i] ?? x.descripcion ?? x.tipo] : [],
       );
-      // «Con foto» y sin ella (1395): se dice en la hoja, y en el prioritario, por qué sigue abierto.
+      // «Con foto» y sin ella (1315): se dice en la hoja, y en el prioritario, por qué sigue abierto.
       let sinSuFoto: ReadonlySet<string>;
       try {
         sinSuFoto = await losQueEsperanSuFoto(cliente, f.pendientes);

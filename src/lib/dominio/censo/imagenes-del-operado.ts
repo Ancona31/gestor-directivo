@@ -1,6 +1,6 @@
 /**
  * Las dos imágenes del operado (Ángel, 25 dic 2026): «Lesión, antes» (rx_lesion) y «Control, después»
- * (rx_control), cada una con su foto o con «No aplica», que se puede cambiar (1380). En un operado no
+ * (rx_control), cada una con su foto o con «No aplica», que se puede cambiar (1314). En un operado no
  * hay más renglones de imagen que esos dos ni va la lesión en el protocolo prequirúrgico.
  * Sin pantalla, sin reloj: dice qué pendiente manda en cada renglón y cuáles ya no salen en otra lista.
  */

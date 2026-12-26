@@ -167,7 +167,7 @@ export function RecorteDeFoto({
 }
 
 /**
- * «Con foto» (1395) en un laboratorio, que se cierra al capturar sus números: primero su foto. Con la
+ * «Con foto» (1315) en un laboratorio, que se cierra al capturar sus números: primero su foto. Con la
  * foto guardada sigue sola a la captura; si ya la tenía, ni se ve.
  */
 export function HojaPrimeroLaFoto({

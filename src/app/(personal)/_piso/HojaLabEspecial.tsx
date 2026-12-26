@@ -71,7 +71,7 @@ export function HojaLabEspecial({
     setClave(crypto.randomUUID());
   }
   const resultado = texto.trim();
-  // «Con foto» (1395): el texto solo no basta. Sus números ya capturados (0962) cuentan como resultado.
+  // «Con foto» (1315): el texto solo no basta. Sus números ya capturados (0962) cuentan como resultado.
   const listo = abierta?.exigeFoto && !agregar ? conFoto : resultado.length > 0 || conFoto;
 
   function guardar() {

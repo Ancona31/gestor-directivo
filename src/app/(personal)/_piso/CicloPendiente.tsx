@@ -181,7 +181,7 @@ export function HojaCierre({
     setResultado(null);
     setError(null);
   }
-  // «Con foto» (1395): la última etapa la pide; en lo demás, la foto sigue en el clip.
+  // «Con foto» (1315): la última etapa la pide; en lo demás, la foto sigue en el clip.
   const pideFoto = Boolean(abierta?.exigeFoto);
   const foto = useFotoDelPendiente(pideFoto ? abierta : null);
   const cierre = abierta ? cierreDe(abierta.tipo) : "ya_esta";

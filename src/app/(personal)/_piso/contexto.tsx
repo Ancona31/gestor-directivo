@@ -149,7 +149,7 @@ export interface ContextoPendiente {
   formato?: "servicios" | "referencia";
   /** Vuelta de una serie que pide foto (0599): no se marca hecha sin ella. */
   exigeFoto?: boolean;
-  /** Sus laboratorios ya se capturaron y solo le falta la foto que se pidió (1395). */
+  /** Sus laboratorios ya se capturaron y solo le falta la foto que se pidió (1315). */
   resultadoCapturado?: boolean;
   /**
    * «Laboratorio» con estudios marcados (0962): los que faltan se capturan como números (entran a
@@ -228,7 +228,7 @@ interface ValorPiso {
    */
   evidencia: (o: ObjetivoEvidencia) => void;
   /**
-   * Fotos de la lesión o del control, con su vista (1380): al guardarlas, su pendiente queda hecho.
+   * Fotos de la lesión o del control, con su vista (1314): al guardarlas, su pendiente queda hecho.
    * `tomarFoto` y `evidencia` traen aquí las de esos dos tipos.
    */
   subirEstudio: (o: {
@@ -831,7 +831,7 @@ export function ProveedorPiso({
           );
           return;
         }
-        // «Con foto» (1395): en un laboratorio va primero la foto y luego sus números, que lo cierran.
+        // «Con foto» (1315): en un laboratorio va primero la foto y luego sus números, que lo cierran.
         // Con los números ya capturados, solo falta la foto: «¿Quedó hecho?».
         const conNumeros =
           cierreDe(de.tipo) === "laboratorios" ||

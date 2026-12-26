@@ -1,4 +1,4 @@
--- 1395 · «Con foto»: cualquier pendiente que se pide puede exigir su foto (número provisional).
+-- 1315 · «Con foto»: cualquier pendiente que se pide puede exigir su foto.
 -- Origen: Ángel, 25-dic-2026 («Confirmar y repartir»; rama mando, DECISIONES.md).
 --
 --  · datos.exige_foto = true en lo escrito a mano, de cualquier tipo de la lista menos el material de
@@ -131,7 +131,7 @@ begin
     end if;
   end if;
   -- 0962: el laboratorio con sus estudios marcados (Ángel, 11 dic).
-  -- 1395: «Con foto», en lo escrito a mano. «resultado_en» lo pone la base al capturar.
+  -- 1315: «Con foto», en lo escrito a mano. «resultado_en» lo pone la base al capturar.
   if new.datos ? 'exige_foto' then
     if new.datos -> 'exige_foto' is distinct from 'true'::jsonb or not new.datos ? 'escrito' then
       raise exception 'Marca de foto inválida' using errcode = '22023';
@@ -198,7 +198,7 @@ declare
   f text[] := '{}';
   k text;
 begin
-  -- 1395: sus números ya están; le falta la foto que se pidió.
+  -- 1315: sus números ya están; le falta la foto que se pidió.
   if p.datos ? 'resultado_en' and app.le_falta_su_foto(p) then
     return array['la foto que se pidió'];
   end if;
@@ -261,7 +261,7 @@ begin
   if p_tsh is not null then
     v_cerrar := v_cerrar || 'tomar_tsh'::public.tipo_pendiente;
   end if;
-  -- 1395: lo que sigue lo cierra la captura, no una persona.
+  -- 1315: lo que sigue lo cierra la captura, no una persona.
   perform set_config('argus.cierre_al_capturar', e.id::text || '@' || statement_timestamp()::text, true);
   perform app.censo_cerrar_pendientes(e.id, v_cerrar, 'resuelto', 'Resultados capturados');
   -- 0640 (Ángel, 6 dic): con dos Hb posquirúrgicas abiertas, una captura cierra solo una: la que se
@@ -311,7 +311,7 @@ CREATE OR REPLACE FUNCTION app.lab_especial_pide_resultado()
 AS $function$
 declare
   faltan text[];
-  -- 1395: el egreso se reconoce por su marca (0670), no por el texto de la nota.
+  -- 1315: el egreso se reconoce por su marca (0670), no por el texto de la nota.
   v_egreso constant boolean := current_setting('argus.cierre_al_egreso', true)
     is not distinct from new.estancia_id::text || '@' || statement_timestamp()::text;
 begin

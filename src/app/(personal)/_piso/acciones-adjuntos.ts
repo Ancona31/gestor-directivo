@@ -289,7 +289,7 @@ export async function cerrarEstudioConFotosAccion(
   pendienteId: string,
   refrescar = true,
 ): Promise<
-  // «cancelado»: mientras se subían, otra persona marcó «No aplica» en ese pendiente (1380).
+  // «cancelado»: mientras se subían, otra persona marcó «No aplica» en ese pendiente (1314).
   Resultado<{ pendienteId: string; estado: string; nota: string | null }>
 > {
   return conSesion(
@@ -316,14 +316,14 @@ export async function prepararEstudioAccion(
   );
 }
 
-/** «Sí aplica» o «No aplica» de «Lesión, antes» o «Control, después» (1380). */
+/** «Sí aplica» o «No aplica» de «Lesión, antes» o «Control, después» (1314). */
 export async function responderEstudioAccion(
   d: Parameters<typeof responderEstudioDeImagen>[1],
 ): Promise<Resultado<RespuestaDeImagen>> {
   return conSesion((c) => responderEstudioDeImagen(c, d), true);
 }
 
-/** «Deshacer» de esa respuesta: vuelve justo a lo que había (1380). */
+/** «Deshacer» de esa respuesta: vuelve justo a lo que había (1314). */
 export async function deshacerRespuestaDeImagenAccion(
   pendienteId: string,
 ): Promise<Resultado<RespuestaDeImagen>> {
