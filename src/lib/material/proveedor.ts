@@ -366,7 +366,7 @@ export const firmaDe = (s: SolicitudDelProveedor): string =>
     ]),
   ]);
 
-// ── Dos personas de la misma empresa (1440) ──────────────────────────────────────────────────────
+// ── Dos personas de la misma empresa (1340) ──────────────────────────────────────────────────────
 /** Lo que se vio al abrir: el estado de cada clave (por su id) y la nota. */
 export type LoQueVio = Record<string, string | null>;
 

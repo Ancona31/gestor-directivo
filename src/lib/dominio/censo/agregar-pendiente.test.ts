@@ -1,15 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { puedeExigirFoto, seRepiteTipo } from "@/lib/dominio/pendientes-recurrentes";
+import { seRepiteTipo } from "@/lib/dominio/pendientes-recurrentes";
 import { porQueNoSePide, residentesDeLaLista, tiposDeLaLista } from "./agregar-pendiente";
 import { CATEGORIAS_ESCRITAS } from "./pedido";
 import type { TipoPendiente } from "./tipos";
 
 const sinSerie = { activa: false, admite: () => true };
-const serie = (exigeFoto: boolean) => ({
-  activa: true,
-  exigeFoto,
-  admite: (t: TipoPendiente) => seRepiteTipo(t) && (!exigeFoto || puedeExigirFoto(t)),
-});
+const serie = { activa: true, admite: (t: TipoPendiente) => seRepiteTipo(t) };
 
 describe("«Tipo»: la lista completa, sin rápidos (n1, Ángel 6-dic)", () => {
   it("son los 10 en el orden de Ángel, con «Pendiente simple» primero", () => {
@@ -52,18 +48,17 @@ describe("«Tipo»: la lista completa, sin rápidos (n1, Ángel 6-dic)", () => {
     expect(m?.ayuda).not.toMatch(/llegó/);
   });
 
-  it("con «Se repite», solo los que admite la serie; con foto, solo los de un paso", () => {
-    const repite = tiposDeLaLista(serie(false));
+  it("con «Se repite», solo los que admite la serie, con foto o sin ella", () => {
+    const repite = tiposDeLaLista(serie);
     expect(repite.filter((t) => t.noVa).map((t) => t.valor)).toEqual(["material"]);
     expect(repite.find((t) => t.valor === "material")?.noVa).toBe("No se repite");
-    const conFoto = tiposDeLaLista(serie(true));
-    expect(conFoto.filter((t) => !t.noVa).map((t) => t.valor)).toEqual([
-      "simple",
-      "transfundir",
-      "curacion",
+  });
+
+  it("«Con foto» va en todos menos el material, que se cumple eligiéndolo (Ángel, 25 dic)", () => {
+    const conFoto = tiposDeLaLista({ ...sinSerie, conFoto: true });
+    expect(conFoto.filter((t) => t.noVa).map((t) => [t.valor, t.noVa])).toEqual([
+      ["material", "No lleva foto"],
     ]);
-    // La Hb se cierra con su captura, no con una foto.
-    expect(porQueNoSePide("hb_posquirurgica", serie(true))).toBe("No pide foto en cada vuelta");
   });
 
   it("la Hb posquirúrgica solo en un operado (0640): si no, apagada con «No está operado»", () => {

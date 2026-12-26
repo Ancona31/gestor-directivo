@@ -43,6 +43,8 @@ export async function POST(peticion: Request) {
         "X-Content-Type-Options": "nosniff",
         "X-Formato-Hojas": String(r.hojas),
         "X-Formatos-Emitidos": r.emitidas.map((e) => e.id).join(","),
+        // El pendiente de cada hoja, en el mismo orden: para decir cuál no se pudo marcar.
+        "X-Formatos-Pendientes": r.emitidas.map((e) => e.pendienteId).join(","),
         "X-Formatos-Omitidos": String(r.omitidas.length),
       },
     });
