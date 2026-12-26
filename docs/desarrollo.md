@@ -180,11 +180,26 @@ Variables `PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD` (por defecto `localhost:543
 
 ## CI (GitHub Actions)
 
-`.github/workflows/ci.yml`, en cada PR y en push a `main` y `develop`:
+`.github/workflows/ci.yml`:
 
-- **cambios**: decide qué corre (`scripts/clasificar-cambios.mjs`). Solo `.md`: nada más «guardas».
-  Solo `.md`, `docs/`, `.claude/` y `scripts/rendimiento/`: «guardas» y «verificar». Lo demás, los
-  push y cualquier duda: todo.
+- **En cada PR**, y otra vez al unirlo a `develop` (dos PR en verde pueden romperse juntos), lo rápido:
+  `cambios`, `guardas`, `verificar` y, si toca `supabase/`, `worker/`, un guion `.sh` o el propio CI,
+  `base-de-datos`. Si solo cambia `.md`, nada más `guardas` (los `.md` que lee la app o una prueba cuentan
+  como código). Las corridas de `develop` no se cancelan entre sí.
+- **Cada noche**, a la 01:30 de Mérida, la corrida completa sobre `develop`: además `e2e`, `supabase` y
+  `base-de-datos-horas`. Toma todo lo unido en el día, va una a la vez y unir otro PR no la cancela. Un
+  push a `main` también corre la completa.
+- **Completa a mano**, en cualquier rama: Actions → CI → «Run workflow».
+- **En rojo**, el trabajo `resultado` dice qué PR entraron desde la última completa en verde. No detiene los
+  PR de nadie.
+- **Inestables:** la prueba que falla y pasa al repetirse queda anotada en el issue «Pruebas inestables», un
+  comentario por corrida. Nunca se quita ni se salta.
+- **A `main`** solo entra un commit que ya tiene su corrida completa en verde, y sin que `main` le sume nada
+  (`main-con-verde`). Si `develop` avanzó desde la noche, pide la corrida a mano.
+
+Los trabajos:
+
+- **cambios**: decide qué corre (`scripts/clasificar-cambios.mjs`).
 - **guardas**: secretos, frontera, aislamiento, capas, guardados, ganchos de `.claude/`, migraciones
   (contra la rama destino del PR) y formato de los archivos cambiados (solo en PR).
 - Ningún commit de un PR lleva `[skip ci]` ni sus variantes: al unir se juntan los mensajes y `develop` se
@@ -194,15 +209,16 @@ Variables `PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD` (por defecto `localhost:543
   enteros por una variable de entorno (capturas y mediciones a mano) no cuentan en el reparto:
   `e2e/apoyo/omitidos.ts` los detecta solos, sin lista.
 - **supabase**: pruebas SQL contra el Supabase local, `src/tipos/bd.ts` al día y primer arranque.
-- **base-de-datos**: Postgres 16 de servicio, `scripts/bd-local.sh todo`, la demo, vaciar y el worker.
+- **base-de-datos**: Postgres 16 de servicio, en dos máquinas: `scripts/bd-local.sh todo` en una; la demo,
+  vaciar y el worker en la otra.
 - **base-de-datos-horas**: la misma suite con el reloj en tres horas, y la demo en cinco; una máquina
   por hora y otra para la demo (`scripts/bd-reloj.sh`).
 
 En los dos últimos, `BD_APARTE=1` corre las pruebas lentas (`supabase/tests/aparte.txt`) en una copia de
 la base, a la vez que las demás. Al final se imprime cuántas corrieron y falla si faltó alguna.
 
-Un commit nuevo cancela la corrida anterior de su PR o de su rama. Cerrar o unir un PR cancela solo la
-suya; esa corrida sale como omitida.
+Un commit nuevo cancela la corrida anterior de su PR. Cerrar o unir un PR cancela solo la suya; esa
+corrida sale como omitida.
 
 `.github/workflows/migraciones-staging.yml`: en push a `develop` que cambie
 `supabase/migrations/**`, enlaza el proyecto de staging con la CLI de Supabase y corre
