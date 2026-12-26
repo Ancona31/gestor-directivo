@@ -197,6 +197,22 @@ export function paredEnZona(instante: Date, zona?: string | null): string {
   return paredEn(instante, zonaODeFabrica(zona));
 }
 
+/** ¿Es una zona IANA que este aparato conoce? (`paredEnZona`, sin ella, usa la de fábrica). */
+export function conoceZona(zona: string | null | undefined): zona is string {
+  if (!zona) return false;
+  try {
+    new Intl.DateTimeFormat("en-CA", { timeZone: zona });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Fecha de calendario (AAAA-MM-DD) de un instante en la zona de la unidad. */
+export function fechaEnZona(instante: Date, zona?: string | null): string {
+  return paredEnZona(instante, zona).slice(0, 10);
+}
+
 /**
  * Inverso de `paredMerida`: una hora de pared de Mérida ("AAAA-MM-DDTHH:MM",
  * con segundos, o "AAAA-MM-DD" para la medianoche) al instante que le

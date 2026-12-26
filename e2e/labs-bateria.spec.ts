@@ -201,6 +201,32 @@ test("ingreso: la batería en una pantalla con la fecha elegida, sin subir los t
   expect((await pendientesDe(e.id)).map((x) => x.tipo)).not.toContain("labs_prequirurgicos");
 });
 
+test("ingreso: cambiar a «Ayer» y enseguida «Siguiente», con la hora en duda y el servidor lento", async ({
+  page,
+}) => {
+  const s = await sembrarCensoIngreso();
+  await page.clock.install({ time: new Date() });
+  await entrarComoResidente(page, s);
+  await hastaElProtocolo(page, nssFicticio(), "Paciente Prueba Bateria Lenta");
+  await atajo(actual(page), "Hoy").click();
+  await actual(page).locator('input[data-bateria-campo="hb"]').fill("12.4");
+  await page.route("**/api/version", async (r) => {
+    await new Promise((listo) => setTimeout(listo, 1_500));
+    await r.continue();
+  });
+  // Le mueven la hora al aparato: se confirma con el servidor.
+  await page.clock.setSystemTime(new Date(Date.now() + 2 * 86_400_000));
+  await opcion(page, "Cambiar fecha").click();
+  await atajo(actual(page), "Ayer").click();
+  await opcion(page, "Siguiente").click();
+  await expect(pregunta(page)).toHaveText(/estudios/);
+  await embudo(page)
+    .getByRole("button", { name: /Ir al resumen/ })
+    .click();
+  await materialSiLoPide(page);
+  await expect(embudo(page).locator("#s-labs")).toContainText("Ayer");
+});
+
 test("ingreso: sin fecha no avanza; «Otra fecha» con hora opcional", async ({ page }) => {
   const s = await sembrarCensoIngreso();
   await entrarComoResidente(page, s);

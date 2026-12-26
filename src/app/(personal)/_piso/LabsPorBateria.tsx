@@ -12,6 +12,9 @@
  * idempotente). Si falla, lo capturado se conserva y el mensaje lleva referencia.
  */
 import { useState } from "react";
+import { fechaEnZona } from "@/lib/dominio/fechas";
+import { horaEnZona } from "@/lib/dominio/pendientes-de-hoy";
+import { useCuidarDia, useReloj, useUltimo, type Reloj } from "@/componentes/RelojDelHospital";
 import { Aviso, Boton, Esqueleto, FilaLista, Icono, Lista, Modal } from "@/componentes/ui";
 import { VisorAdjuntos } from "@/componentes/censo/VisorAdjuntos";
 import { CapturaBateria } from "@/componentes/censo/bateria/CapturaBateria";
@@ -27,8 +30,6 @@ import {
   bateriaEnBlanco,
   bateriaTieneValores,
   entradaDeBateria,
-  fechaMerida,
-  horaMerida,
   problemaBateria,
   renglonesDeLaFicha,
   renglonesHabituales,
@@ -78,9 +79,12 @@ const CONTEXTO: Record<string, string> = {
 };
 
 /** Encabezado de una toma: "Hoy · 07:30" / "28 nov". */
-export function tituloToma(b: Pick<BateriaLeida, "tomado_en" | "con_hora">, ahora = new Date()) {
-  const dia = textoDia(fechaMerida(new Date(b.tomado_en)), ahora);
-  return b.con_hora ? `${dia} · ${horaMerida(new Date(b.tomado_en))}` : dia;
+export function tituloToma(
+  b: Pick<BateriaLeida, "tomado_en" | "con_hora">,
+  { ahora, zona }: Pick<Reloj, "ahora" | "zona">,
+) {
+  const dia = textoDia(fechaEnZona(new Date(b.tomado_en), zona), ahora(), zona);
+  return b.con_hora ? `${dia} · ${horaEnZona(b.tomado_en, zona)}` : dia;
 }
 
 export function LabsPorBateria({
@@ -98,6 +102,7 @@ export function LabsPorBateria({
     error,
     recargar,
   } = useParteDeFicha(p.estancia_id, "laboratorios", `${piso.versionFotos}`);
+  const reloj = useReloj();
   const [capturar, setCapturar] = useState(false);
   const [corrigiendo, setCorrigiendo] = useState<LabPersonalizado | null>(null);
   const [visor, setVisor] = useState<{ bateria: string; id: string } | null>(null);
@@ -146,12 +151,12 @@ export function LabsPorBateria({
               key={b.id ?? `legado-${b.tomado_en}-${i}`}
               titulo={
                 <span data-toma={b.id ?? "legado"} className="normal-case tracking-normal">
-                  {tituloToma(b)}
+                  {tituloToma(b, reloj)}
                 </span>
               }
               accion={
                 <span className="pr-1 text-pie text-texto-secundario" suppressHydrationWarning>
-                  {textoAntiguedadToma(b.tomado_en)}
+                  {textoAntiguedadToma(b.tomado_en, reloj.ahora(), reloj.zona)}
                   {(() => {
                     // Vigencia (0155): solo la toma con el valor vigente de un requerido.
                     const v = vigenciaDeToma(
@@ -238,7 +243,7 @@ export function LabsPorBateria({
                   titulo={TITULO_HOJA}
                   detalle={`${Math.max(1, Math.round(f.bytes / 1024))} KB · PDF`}
                   onClick={() => b.id && setVisor({ bateria: b.id, id: f.id })}
-                  etiqueta={`Ver la hoja de laboratorio de ${tituloToma(b)}`}
+                  etiqueta={`Ver la hoja de laboratorio de ${tituloToma(b, reloj)}`}
                 />
               ))}
               {b.id && fotos.length === 0 ? (
@@ -437,6 +442,8 @@ export function CapturarLabs({
   const renglones = estudios?.length ? [...estudios] : renglonesHabituales(true);
   const ampliados = estudios?.length ? [] : RENGLONES_AMPLIADOS;
   const cfg = piso.configLabs;
+  const reloj = useReloj();
+  const { cuidar, confirmando } = useCuidarDia();
   const [b, setB] = useState<BorradorBateria>(bateriaEnBlanco);
   const [clave, setClave] = useState(() => crypto.randomUUID());
   const [error, setError] = useState<string | null>(null);
@@ -475,9 +482,7 @@ export function CapturarLabs({
     return ok;
   }
 
-  async function guardar() {
-    if (ocupado) return;
-    setError(null);
+  async function enviar() {
     if (guardada) {
       setOcupado(true);
       const ok = await subirHoja(guardada, true);
@@ -485,7 +490,13 @@ export function CapturarLabs({
       if (ok) terminar();
       return;
     }
-    const problema = problemaBateria(b, new Date(p.ingreso_en), new Date(), renglonesDeLaFicha());
+    const problema = problemaBateria(
+      b,
+      new Date(p.ingreso_en),
+      reloj.ahora(),
+      renglonesDeLaFicha(),
+      reloj.zona,
+    );
     if (problema) {
       setError(problema);
       return;
@@ -495,6 +506,8 @@ export function CapturarLabs({
       const r = await capturarBateriaAccion(
         p.estancia_id,
         entradaDeBateria(b, {
+          ahora: reloj.ahora(),
+          zona: reloj.zona,
           contexto: pendiente?.tipo === "hb_posquirurgica" ? "posquirurgico" : undefined,
         }),
         clave,
@@ -527,11 +540,22 @@ export function CapturarLabs({
       setOcupado(false);
     }
   }
+
+  // Con el día que se haya elegido mientras se confirmaba la hora.
+  const enviarLoDeAhora = useUltimo(() => void enviar());
+
+  function guardar() {
+    if (ocupado) return;
+    setError(null);
+    // La foto que faltaba no lleva día.
+    if (guardada) void enviar();
+    else cuidar(enviarLoDeAhora, setError);
+  }
   function resumenGuardado() {
     const n =
       Object.values(b.valores).filter((v) => v && v.trim()).length +
       b.otros.filter((o) => o.nombre.trim()).length;
-    return `${n} ${n === 1 ? "valor guardado" : "valores guardados"}${hoja ? " y la hoja" : ""}${b.fecha ? ` · ${textoDia(b.fecha)}` : ""}`;
+    return `${n} ${n === 1 ? "valor guardado" : "valores guardados"}${hoja ? " y la hoja" : ""}${b.fecha ? ` · ${textoDia(b.fecha, reloj.ahora(), reloj.zona)}` : ""}`;
   }
   // Nunca «guardados» en verde con el pendiente abierto: dice qué falta (0593).
   function terminar(
@@ -559,7 +583,7 @@ export function CapturarLabs({
       <Modal
         abierto={abierto}
         alCerrar={() => {
-          if (!ocupado) alCerrar();
+          if (!ocupado && !confirmando) alCerrar();
         }}
         titulo="Capturar laboratorios"
         descripcion={
@@ -574,15 +598,15 @@ export function CapturarLabs({
         acciones={
           <>
             <Boton
-              onClick={() => void guardar()}
-              cargando={ocupado || subiendo}
+              onClick={guardar}
+              cargando={ocupado || subiendo || confirmando}
               textoCargando="Guardando…"
             >
               {guardada ? "Reintentar la foto" : "Guardar"}
             </Boton>
             <Boton
               variante="gris"
-              disabled={ocupado}
+              disabled={ocupado || confirmando}
               onClick={() => {
                 if (guardada) limpiar();
                 alCerrar();
@@ -631,7 +655,7 @@ export function CapturarLabs({
             }}
             sugerencias={sugerencias}
             ingresoEn={p.ingreso_en}
-            alTerminar={() => void guardar()}
+            alTerminar={guardar}
             error={error}
             pie={
               <FotoHoja
