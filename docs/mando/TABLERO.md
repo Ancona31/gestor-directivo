@@ -113,6 +113,7 @@ Las preguntas sin prisa de cada módulo están en su relevo, en `docs/estado/mod
 
 | Qué | De quién | Desde |
 |---|---|---|
+| Si quien egresa con una cirugía programada la pierde. Hoy ningún egreso la toca, tampoco una defunción: sigue ocupando su lugar y el pedido sigue vivo ante el proveedor. Se recomienda: defunción y traslado la cancelan solos, liberan el lugar y avisan al proveedor; domicilio y alta voluntaria preguntan una vez «¿Se opera como externo?», sin detener el egreso; deshacer el egreso la regresa si su lugar sigue libre. La harían Piso, Quirófano y Material. Preguntado | Quirófano | 26-dic-2026 |
 | Si la entrega de guardia enseña las dos cirugías de un paciente operado dos veces en la misma guardia. Hoy solo la última. Se recomienda que sí. Preguntado | Piso | 26-dic-2026 |
 | Si la entrega de guardia incluye a un operado que nunca se interna («Cómo va la guardia» sí lo cuenta), y si la siguiente avisa de una cirugía que entró antes de las 07:00 y se cerró después, que hoy nadie ve. Se recomienda sí en las dos. Falta preguntarle | Piso | 26-dic-2026 |
 | Si una guardia entrega tarde, entre las 05:00 y las 07:00, quien recibe puede tocar «Recibido» aunque ya le toque entregar la suya. Hoy no la ve nunca y queda sin acuse. Se recomienda que sí: que vea las dos y pueda acusar la tardía sin estorbar la propia. Falta preguntarle | Piso | 26-dic-2026 |
