@@ -15,7 +15,7 @@ begin
   select string_agg(p.oid::regprocedure::text, ', ') into v from pg_proc p
    where p.pronamespace = 'app'::regnamespace
      and (select count(*) from regexp_matches(p.prosrc, 'errcode = ''PT409''', 'g'))
-       > (select count(*) from regexp_matches(p.prosrc, 'errcode = ''PT409'',\s*hint = ''[a-z_]+''', 'g'));
+       > (select count(*) from regexp_matches(p.prosrc, 'errcode = ''PT409'',\s*hint = (''[a-z_]+''|p_pista)', 'g'));
   assert v is null, 'PT409 sin pista: ' || v;
 end $$;
 rollback;

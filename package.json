@@ -36,7 +36,8 @@
     "verificar:secretos": "node scripts/verificar-secretos.mjs",
     "verificar:aislamiento": "node scripts/verificar-aislamiento.mjs",
     "verificar:capas": "node scripts/verificar-capas.mjs",
-    "verificar": "npm run verificar:migraciones && npm run verificar:frontera && npm run verificar:secretos && npm run verificar:aislamiento && npm run verificar:capas"
+    "verificar:guardados": "node scripts/verificar-guardados.mjs",
+    "verificar": "npm run verificar:migraciones && npm run verificar:frontera && npm run verificar:secretos && npm run verificar:aislamiento && npm run verificar:capas && npm run verificar:guardados"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.17.0",
