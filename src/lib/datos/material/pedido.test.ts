@@ -148,12 +148,12 @@ describe("lo que el panel lee al abrirse", () => {
     const jefe = con(null);
     const v = await leer(jefe.c);
     expect(v.sistemas).toMatchObject({ ok: true, valor: [{ nombre: "DHS" }] });
-    expect(v.quienTrae).toEqual({ claves: {}, sistemas: {} });
+    expect(v.quienTrae).toEqual({ sistemas: {} });
     expect(v.detalles).toMatchObject([{ id: ID }]);
-    expect(jefe.aLaPar()).toBe(4);
+    expect(jefe.aLaPar()).toBe(3);
     const medico = con(null);
     expect((await leer(medico.c, false)).quienTrae).toBeNull();
-    expect(medico.rpc).not.toHaveBeenCalledWith("claves_contratadas_material", expect.anything());
+    expect(medico.rpc).not.toHaveBeenCalledWith("reparto_sistemas_material", expect.anything());
   });
 
   it.each([true, false])("si una parte falla, las demás llegan (sin red: %s)", async (cae) => {
@@ -165,7 +165,7 @@ describe("lo que el panel lee al abrirse", () => {
     const sinLista = await leer(con("sistemas_material", cae).c);
     expect(sinLista).toMatchObject({
       sistemas: { ok: false, error: "No se pudieron leer los sistemas." },
-      quienTrae: { claves: {} },
+      quienTrae: { sistemas: {} },
     });
   });
 

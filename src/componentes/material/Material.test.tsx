@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { pedidoDe } from "@/lib/material/pedido";
+import type { FilaSistema } from "@/lib/material/sistemas";
 import { borradorDeUsado, materialUsadoDe } from "@/lib/material/usado";
 import {
   CapturaMaterialUsado,
@@ -9,6 +10,8 @@ import {
   rutaDelVale,
   TarjetaMaterial,
 } from "./index";
+import { EditorOpcion } from "./EditorOpcion";
+import { ElegirSistema } from "./ElegirSistema";
 
 const nada = () => {};
 const base = {
@@ -87,6 +90,68 @@ describe("tarjeta de material", () => {
   it("cada vale es de su cirugía o de su estancia", () => {
     expect(rutaDelVale({ cirugiaId: "a" })).toBe("/api/material/vale?cirugia=a");
     expect(rutaDelVale({ estanciaId: "b" })).toBe("/api/material/vale?estancia=b");
+  });
+});
+
+describe("el contrato no se menciona al pedir (Ángel, 25-dic)", () => {
+  const SIN = /sin (contrato|proveedor)/i;
+  it("ni en la tarjeta, aunque la base lo mande a la jefatura", () => {
+    const [una, otra] = base.opciones;
+    const respuesta = { empresa: "Ortomédica Ficticia", estado: "pendiente", faltan: [] };
+    const html = tarjeta({
+      es_jefe: true,
+      opciones: [
+        { ...una, respuestas: [respuesta] },
+        { ...otra, respuestas: [], sin_contrato: [{ clave: "060.1", nombre: "Clavillo" }] },
+      ],
+    });
+    expect(html).not.toMatch(SIN);
+    expect(html).toContain("Ortomédica Ficticia");
+    expect(html).toContain("a mano");
+  });
+  it("ni en las piezas de una opción", () => {
+    const pieza = {
+      ...{ uid: "1", tipo: "pieza" as const, clave: "060.1", juegoId: null, nombre: "Clavillo" },
+      ...{ medida: null, tipoClave: null, descripcion: "", claves: [], puesta: true },
+      ...{ opcional: false, cantidad: null, complemento: "" },
+    };
+    const html = renderToStaticMarkup(
+      <EditorOpcion
+        opcion={{ uid: "o", sistemaId: null, nombre: "A medida", piezas: [pieza] } as never}
+        alCambiar={nada}
+        piezas={vi.fn()}
+      />,
+    );
+    expect(html).toContain("Clavillo");
+    expect(html).not.toMatch(SIN);
+  });
+  it("ni al elegir el sistema; quién lo trae sí se dice", () => {
+    const sistema = (id: string, nombre: string) =>
+      ({
+        id,
+        nombre,
+        para: "Fractura de cadera",
+        region: "cadera",
+        activo: true,
+        cie9Prefijos: ["79.35"],
+      }) as never;
+    const html = renderToStaticMarkup(
+      <ElegirSistema
+        sistemas={[sistema("a", "DHS"), sistema("b", "DCS")] as FilaSistema[]}
+        error={null}
+        cie9="79.35"
+        contexto=""
+        yaElegidos={new Set()}
+        quienTrae={{ sistemas: { a: ["Ortomédica Ficticia"] } }}
+        buscar={vi.fn()}
+        abriendo={null}
+        alElegir={nada}
+        alMedida={nada}
+      />,
+    );
+    expect(html).toContain("DCS");
+    expect(html).toContain("Ortomédica Ficticia");
+    expect(html).not.toMatch(SIN);
   });
 });
 
