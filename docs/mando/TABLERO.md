@@ -63,7 +63,7 @@ Cada módulo tiene una sola sesión hasta terminar la aplicación: al llenarse g
 | 2026-12-26-28 · Comprobar el PR 249 de Base, solo por mensaje | Rendimiento | 26-dic-2026 | Mandado; después del 24 | Rendimiento |
 | 2026-12-26-25 · Ajuste corto de Base antes de la fase 2. El detalle se pide por mensaje a Base | Base | 26-dic-2026 | Construido, PR 249; lo comprueba Rendimiento (28) y se une después del 244 | Rendimiento |
 | 2026-12-26-15 · Que cada sesión guarde su relevo antes de llenarse, se resuma y siga en la misma sesión (`.claude/`) | Rendimiento | 26-dic-2026 | Construido, PR 246 en pruebas. Falta leer su reporte y ver qué archivos cambia | Pruebas automáticas |
-| 2026-12-26-24 · Revisar el enlace público del día, PR 244 | Rendimiento | 26-dic-2026 | En curso: el 244 ya está en verde | Rendimiento |
+| 2026-12-26-24 · Revisar el enlace público del día, PR 244 | Rendimiento | 26-dic-2026 | No llega ningún dato que no deba, pero no pasa por tres ajustes. Quirófano corrige y Rendimiento comprueba solo eso | Quirófano |
 | Una sola sesión de Piso: archivar la nueva, ya con el sí de Ángel | PM | 26-dic-2026 | Terminado: archivada | — |
 | 2026-12-26-5 · (PR 237) En celular, el botón «Autorizar» de la mesa cuenta uno de más; su prueba detiene los PR 231 a 235 | Quirófano | 25-dic-2026 | Terminado y unido. Avisado a todos para poner al día sus PR | — |
 | Archivar las cinco sesiones anteriores, con el sí de Ángel | PM | 25-dic-2026 | Terminado: las cinco archivadas. No borrar la rama `qx-maqueta-ingreso`: tiene la maqueta y la propuesta del ingreso tras la cirugía, que no están en `develop` | — |
