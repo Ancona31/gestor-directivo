@@ -13,7 +13,7 @@ Lo que solo estaba en la conversación. El estado de cada pedido y los números 
 | 290 Base, repetir un guardado | 1367 | Pasa (Material, 71), b96bbfa9; archivos vistos; rápidas. Al unirse, avisar a Quirófano (la usa en Ajustes) y a Acceso y Piso (su lista del pedido 60) |
 | 283 Piso, camas y egresos | 1368 | Pasa (Material, 61); Piso sube el número; archivos vistos; rápidas |
 | 289 Acceso, fase 2 | 1372 a 1375 | Pasa (Base, 79); archivos vistos; rápidas. Después de los dos de arriba |
-| 292 Quirófano, salida repetida tras el cierre | 1381 | Revisa Material; ver archivos |
+| 292 Quirófano, salida repetida tras el cierre | 1381 | Rápidas en verde (86901553); archivos vistos; revisa Material |
 | 287 Material, catálogo | 1382 | Revisa Quirófano (69); archivos vistos |
 | 281 Piso, completar con un toque | Por dar | Piso termina las correcciones; Acceso comprueba (65); ver archivos |
 | 282 Base, pase en teléfono | — | Todo en verde; falta la revisión de Acceso (68); archivos vistos |
@@ -41,6 +41,7 @@ Lo que solo estaba en la conversación. El estado de cada pedido y los números 
 - Al cambiar de persona o de sesión: lo escrito se borra cuando entra otra persona o al salir a propósito, y nunca se pierde sin avisar.
 - Regresar un egreso: quien lo hizo, desde el aviso; cualquiera, desde «Egresos de hoy» hasta el corte, viendo de quién es y confirmando; después, solo el jefe, con motivo. Al jefe le sale aparte la guardia anterior. Si se deshace «Pasa a otro servicio» con la cama ocupada, queda en espera de cama.
 - «Deshacer» un egreso regresa la cirugía solo si su lugar sigue libre; si no, queda por programar.
+- Al egresar, una cirugía ya suspendida sale de «Suspendidas» y queda en el historial.
 - El aviso al proveedor no dice el motivo ni que el paciente se egresó.
 - La entrega de guardia incluye al operado que no se interna y la cirugía que se cerró después de las 07:00.
 - En pruebas la app puede publicarse minutos antes que su base; en producción nunca (fase 17).
