@@ -169,6 +169,78 @@ begin
   assert f.distintas = '{}' and f.equivalentes #>> '{0,clave}' = n.clave, 'cambió quien ya lo había visto';
 end $$;
 
+-- 5 bis. «Deshacer» regresa a lo que ese guardado reemplazó, en su lugar; sin haber escrito, no hay a qué regresar.
+do $$
+declare
+  k constant text := '060.899.0321';
+  o constant text := '060.899.0495';
+  fabrica constant jsonb := '{"nombre_corto": null, "otros_nombres": null, "oculta": false}';
+  r jsonb;
+  f jsonb;
+  otros text[];
+begin
+  -- Ana abre; Beto pone B; Ana, avisada, pone C encima y deshace: queda B.
+  perform pg_temp.soy('beto');
+  perform app.fn_editar_clave_material(k, 'Nombre B', null, false, 0, fabrica);
+  perform pg_temp.soy('ana');
+  assert pg_temp.falla(format('select app.fn_editar_clave_material(%L, ''Nombre C'', null, false, 0, %L)', k, fabrica)) ->> 'pista' = 'dato_cambio';
+  r := app.fn_editar_clave_material(k, 'Nombre C', null, false, 0, fabrica || '{"nombre_corto": "Nombre B"}', pg_temp.k('undo'));
+  assert r #>> '{antes,nombre_corto}' = 'Nombre B' and r #>> '{dejo,nombre_corto}' = 'Nombre C', r::text;
+  assert app.fn_editar_clave_material(k, 'Nombre C', null, false, 0, fabrica || '{"nombre_corto": "Nombre B"}', pg_temp.k('undo')) = r,
+    'repetirlo por mala señal contesta lo mismo, también para deshacer';
+  assert not app.fn_editar_clave_material(k, 'Nombre C', null, false, 0, fabrica || '{"nombre_corto": "Nombre B"}') ? 'antes',
+    'ya estaba igual: no hay qué deshacer';
+  perform app.fn_editar_clave_material(k, r #>> '{antes,nombre_corto}', null, false, 0, (r -> 'dejo') || '{"deshacer": true}');
+  assert (select x.nombre_corto from app.clave_material(k) x) = 'Nombre B', 'regresa a B, no al de fábrica';
+  -- Si Beto lo cambia después, el «Deshacer» de Ana choca y no pisa.
+  r := app.fn_editar_clave_material(k, 'Nombre D', null, false, 0, fabrica || '{"nombre_corto": "Nombre B"}');
+  perform pg_temp.soy('beto');
+  perform app.fn_editar_clave_material(k, 'Nombre E', null, false, 0, fabrica || '{"nombre_corto": "Nombre D"}');
+  perform pg_temp.soy('ana');
+  f := pg_temp.falla(format('select app.fn_editar_clave_material(%L, %L, null, false, 0, %L)', k, r #>> '{antes,nombre_corto}', r -> 'dejo'));
+  assert f ->> 'pista' = 'dato_cambio' and f #>> '{detalle,datos,0,por,nombre}' = 'Beto Jefe', f::text;
+  assert (select x.nombre_corto from app.clave_material(k) x) = 'Nombre E';
+
+  -- Un nombre quitado de en medio, o el último, regresa a su lugar; lo que Beto agregó después se queda.
+  perform app.fn_editar_clave_material(k, 'Nombre E', array['uno', 'dos', 'tres'], false, 0, fabrica || '{"nombre_corto": "Nombre E"}');
+  foreach otros slice 1 in array array[['uno', 'tres'], ['uno', 'dos']] loop
+    perform pg_temp.soy('ana');
+    r := app.fn_editar_clave_material(k, 'Nombre E', otros, false, 0,
+      '{"nombre_corto": "Nombre E", "otros_nombres": ["uno", "dos", "tres"], "oculta": false}');
+    assert r #> '{antes,otros_nombres}' = '["uno", "dos", "tres"]' and r #> '{dejo,otros_nombres}' = to_jsonb(otros), r::text;
+    perform pg_temp.soy('beto');
+    perform app.fn_editar_clave_material(k, 'Nombre E', otros || 'de Beto'::text, false, 0, r -> 'dejo');
+    perform pg_temp.soy('ana');
+    perform app.fn_editar_clave_material(k, 'Nombre E', array['uno', 'dos', 'tres'], false, 0, (r -> 'dejo') || '{"deshacer": true}');
+    assert (select x.otros_nombres from app.clave_material(k) x) = array['uno', 'dos', 'tres', 'de Beto'],
+      (select x.otros_nombres::text from app.clave_material(k) x);
+    perform app.fn_editar_clave_material(k, 'Nombre E', array['uno', 'dos', 'tres'], false, 0,
+      '{"nombre_corto": "Nombre E", "otros_nombres": ["uno", "dos", "tres", "de Beto"], "oculta": false}');
+  end loop;
+  assert pg_temp.falla(format('select app.fn_editar_clave_material(%L, null, ''{uno,UNO}'', false, 0, %L)', k, fabrica)) ->> 'codigo' = '22023';
+
+  -- Equivalencia: lo que reemplazó, también si nadie lo había dicho.
+  r := app.fn_marcar_equivalencia(k, o, 'misma', '{"veredicto": null}');
+  assert r = '{"antes": null}', r::text;
+  assert app.fn_marcar_equivalencia(o, k, 'misma', '{"veredicto": "misma"}') = '{}', 'ya estaba igual';
+  perform app.fn_marcar_equivalencia(k, o, null, '{"veredicto": "misma"}');
+  assert (select x.equivalentes = '[]' and x.distintas = '{}' from app.clave_material(k) x), 'nadie lo ha dicho otra vez';
+  perform pg_temp.soy('beto');
+  perform app.fn_marcar_equivalencia(k, o, 'distinta', '{"veredicto": null}');
+  perform pg_temp.soy('ana');
+  assert app.fn_marcar_equivalencia(k, o, 'misma', '{"veredicto": "distinta"}') = '{"antes": "distinta"}';
+  perform pg_temp.soy('beto');
+  perform app.fn_marcar_equivalencia(k, o, 'distinta', '{"veredicto": "misma"}');
+  perform pg_temp.soy('ana');
+  assert app.fn_marcar_equivalencia(k, o, 'distinta', '{"veredicto": "misma"}') = '{}', 'deshacer lo que ya está así no escribe';
+  assert pg_temp.falla(format('select app.fn_marcar_equivalencia(%L, %L, null)', k, o)) ->> 'codigo' = '22023', 'vacío solo al deshacer';
+  -- El vecino no ve nada de esto, ni en lo que reemplaza.
+  perform pg_temp.soy('carla');
+  r := app.fn_editar_clave_material(k, 'De Carla', null, false, 0, fabrica);
+  assert r -> 'antes' = fabrica, r::text;
+  assert app.fn_marcar_equivalencia(k, o, 'misma', '{"veredicto": null}') = '{"antes": null}';
+end $$;
+
 -- 6. El vecino: lo suyo es aparte, y con los ids de A ni cambia nada ni se entera de quién.
 do $$
 declare

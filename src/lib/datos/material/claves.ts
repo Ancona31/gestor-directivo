@@ -9,9 +9,15 @@ import {
 } from "@/lib/material/claves";
 import {
   fichaDeFila,
+  reemplazoDeClave,
+  reemplazoDeVeredicto,
+  type CambioClave,
   resultadoDeFila,
   type FichaClave,
+  type ReemplazoDeClave,
   type ResultadoClave,
+  type Veredicto,
+  type VistoClave,
 } from "@/lib/material/lectura";
 import {
   errorAlLeer,
@@ -19,6 +25,7 @@ import {
   fallo,
   lectura,
   mal,
+  nulo,
   vistoYClave,
   type ClienteSupabase,
   type ConVisto,
@@ -75,25 +82,24 @@ export async function fichaDeClave(
   return lectura(await leerFicha(cliente, c));
 }
 
-export interface CambioClave {
-  /** null o "" = el de fábrica. */
-  nombreCorto: string | null;
-  /** null = los de fábrica; [] = ninguno. */
-  otrosNombres: string[] | null;
-  oculta: boolean;
-}
+export type { CambioClave, Veredicto, VistoClave } from "@/lib/material/lectura";
 
-/** Lo guardado del servicio, con los nombres de la base (nulo = lo de fábrica). */
-export interface VistoClave {
-  nombre_corto: string | null;
-  otros_nombres: string[] | null;
-  oculta: boolean;
+/**
+ * Cómo quedó, y lo que ese guardado reemplazó según la base en ese momento, para «Deshacer». `reemplazo`: null si ya
+ * estaba igual y no se escribió nada.
+ */
+export interface ClaveGuardada {
+  ficha: FichaClave;
+  reemplazo: ReemplazoDeClave | null;
 }
-export type Veredicto = "misma" | "distinta";
+export interface EquivalenciaGuardada {
+  ficha: FichaClave;
+  reemplazo: { antes: Veredicto | null } | null;
+}
 
 /**
  * Nombre corto y otros nombres del servicio para una clave: solo cambia lo que se tocó, y los otros nombres
- * se suman (1450). Devuelve la ficha nueva.
+ * se suman (1450). Devuelve la ficha nueva y lo que reemplazó.
  */
 export async function guardarClave(
   cliente: ClienteSupabase,
@@ -101,7 +107,7 @@ export async function guardarClave(
   cambio: CambioClave,
   version: unknown,
   guardado: ConVisto<VistoClave>,
-): Promise<Salida<FichaClave>> {
+): Promise<Salida<ClaveGuardada>> {
   const g = vistoYClave(guardado);
   if (!g) return mal("Datos inválidos. Recarga la página.");
   const c = formatearClave(clave);
@@ -116,7 +122,7 @@ export async function guardarClave(
   if (!nombre.ok) return mal(nombre.error);
   if (cambio.otrosNombres !== null && !otrosNombresValidos(cambio.otrosNombres))
     return mal("Revisa los otros nombres: de 2 a 60 letras, sin repetir.");
-  const { error } = await cliente.schema("app").rpc("fn_editar_clave_material", {
+  const { data, error } = await cliente.schema("app").rpc("fn_editar_clave_material", {
     p_clave: c,
     // La base guarda nulo lo vacío (= el de fábrica).
     p_nombre_corto: nombre.valor ?? "",
@@ -127,31 +133,40 @@ export async function guardarClave(
     p_guardado: g.p_clave,
   });
   if (error) return fallo(error, mensajeDeErrorMaterial(error));
-  return escrito(await leerFicha(cliente, c));
+  const r = await leerFicha(cliente, c);
+  return escrito(
+    r.ok ? { ok: true, valor: { ficha: r.valor, reemplazo: reemplazoDeClave(data) } } : r,
+  );
 }
 
-/** «Es la misma pieza que…» (misma) o quitarla (distinta). Devuelve la ficha nueva de `clave`. */
+/**
+ * «Es la misma pieza que…» (misma) o quitarla (distinta). `null`, solo al deshacer: nadie lo ha dicho. Devuelve la ficha
+ * nueva de `clave` y lo que reemplazó.
+ */
 export async function marcarEquivalencia(
   cliente: ClienteSupabase,
   clave: unknown,
   otra: unknown,
   veredicto: unknown,
   guardado: ConVisto<{ veredicto: Veredicto | null }>,
-): Promise<Salida<FichaClave>> {
+): Promise<Salida<EquivalenciaGuardada>> {
   const g = vistoYClave(guardado);
   if (!g) return mal("Datos inválidos. Recarga la página.");
   const a = formatearClave(clave);
   const b = formatearClave(otra);
   if (!a || !b) return mal("Esa clave no tiene 10 dígitos.");
   if (a === b) return mal("Una clave no es equivalente de sí misma.");
-  if (veredicto !== "misma" && veredicto !== "distinta")
+  if (veredicto !== "misma" && veredicto !== "distinta" && veredicto !== null)
     return mal("Datos inválidos. Recarga la página.");
-  const { error } = await cliente.schema("app").rpc("fn_marcar_equivalencia", {
+  const { data, error } = await cliente.schema("app").rpc("fn_marcar_equivalencia", {
     p_clave_a: a,
     p_clave_b: b,
-    p_veredicto: veredicto,
+    p_veredicto: nulo<string>(veredicto),
     ...g,
   });
   if (error) return fallo(error, mensajeDeErrorMaterial(error));
-  return escrito(await leerFicha(cliente, a));
+  const r = await leerFicha(cliente, a);
+  return escrito(
+    r.ok ? { ok: true, valor: { ficha: r.valor, reemplazo: reemplazoDeVeredicto(data) } } : r,
+  );
 }

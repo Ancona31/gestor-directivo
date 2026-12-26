@@ -32,7 +32,9 @@ revoke all on function app.guardar_sistema_material(uuid, text, text, text, json
 -- que la cambian a medidas distintas chocan.
 --  · final: lo de ahora, más lo que agregó o cambió, menos lo que quitó. Lo agregado al final se queda al final.
 --  · choques: [{dato, ahora}]; «orden» solo si los dos movieron lo que ya estaba.
-create function app.mezclar_renglones(p_visto jsonb, p_ahora jsonb, p_nuevo jsonb, out final jsonb, out choques jsonb)
+--  · p_en_su_lugar: al deshacer, lo que regresa va detrás de su vecino aunque fuera lo último.
+create function app.mezclar_renglones(
+  p_visto jsonb, p_ahora jsonb, p_nuevo jsonb, p_en_su_lugar boolean default false, out final jsonb, out choques jsonb)
 language plpgsql immutable set search_path = pg_catalog, public, pg_temp as $$
 declare
   v_filas jsonb;
@@ -123,7 +125,7 @@ begin
     k := v_otra[i];
     continue when k = any (v_orden) or not v_quedan ? k;
     v_antes := null;
-    if v_otra[i + 1 :] && v_base then
+    if p_en_su_lugar or v_otra[i + 1 :] && v_base then
       select x into v_antes from unnest(v_otra[: i - 1]) with ordinality u (x, n)
        where x = any (v_orden) order by n desc limit 1;
       v_orden := case when v_antes is null then array[k] || v_orden
@@ -301,11 +303,36 @@ begin
 end $$;
 
 -- ── 3. Claves: nombre corto, otros nombres y equivalencias ──────────────────────────────────────
--- p_visto: {nombre_corto, otros_nombres, oculta}; nulo = lo de fábrica, como en los parámetros.
+create function app.nombres_como_renglones(p text[]) returns jsonb
+language sql immutable set search_path = pg_catalog, pg_temp as $$
+  select coalesce(jsonb_agg(jsonb_build_object('juego_id', x) order by i), '[]') from unnest(p) with ordinality u (x, i)
+$$;
+
+-- Lo que contesta un guardado de clave. «antes» y «dejo» solo si escribió; si no caben en la clave contra repetidos, tampoco.
+create function app.clave_material_reemplazo(p_servicio uuid, p_clave text, p_antes public.claves_material, p_version integer)
+returns jsonb
+language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  v_antes jsonb := jsonb_build_object('nombre_corto', p_antes.nombre_corto, 'otros_nombres', p_antes.otros_nombres,
+                                      'oculta', coalesce(p_antes.oculta, false));
+  v_dejo jsonb;
+  v jsonb;
+begin
+  select jsonb_build_object('nombre_corto', x.nombre_corto, 'otros_nombres', x.otros_nombres, 'oculta', x.oculta)
+    into v_dejo from public.claves_material x where x.servicio_id = p_servicio and x.clave = p_clave;
+  v := jsonb_build_object('version', p_version, 'antes', v_antes, 'dejo', v_dejo);
+  return case when v_antes = v_dejo or length(v::text) > 2000 then jsonb_build_object('version', p_version) else v end;
+end $$;
+revoke all on function app.nombres_como_renglones(text[]),
+  app.clave_material_reemplazo(uuid, text, public.claves_material, integer) from public, anon, authenticated, service_role;
+
+-- p_visto: {nombre_corto, otros_nombres, oculta}; nulo = lo de fábrica, como en los parámetros. Al deshacer lleva además
+-- "deshacer": true, para que un nombre quitado regrese a su lugar.
+-- Contesta {version, antes, dejo}: lo que este guardado reemplazó y cómo quedó, para «Deshacer». Sin ellos, ya estaba igual.
 create function app.fn_editar_clave_material(
   p_clave text, p_nombre_corto text, p_otros_nombres text[], p_oculta boolean, p_version integer,
   p_visto jsonb default null, p_guardado uuid default null)
-returns integer
+returns jsonb
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
   j public.personal := app.exigir_jefatura_de_material();
@@ -317,6 +344,7 @@ declare
   v_nuevo jsonb;
   v_otros text[];
   v_que text;
+  m record;
   v_version integer;
   r jsonb;
 begin
@@ -327,12 +355,14 @@ begin
   r := app.guardado_repetido(p_guardado, 'clave_material', jsonb_build_object(
     'clave', n.clave, 'nombre', p_nombre_corto, 'otros', p_otros_nombres, 'oculta', p_oculta));
   if r is not null then
-    return (r ->> 'version')::integer;
+    return r;
   end if;
   if p_visto is null or p_oculta is null or not app.guardados_protegidos('material') then
+    select * into c from public.claves_material x
+     where x.servicio_id = j.servicio_id and x.unidad_id = j.unidad_id and x.clave = n.clave
+       for update;
     v_version := app.guardar_clave_material(p_clave, p_nombre_corto, p_otros_nombres, p_oculta, p_version);
-    perform app.guardado_listo(p_guardado, jsonb_build_object('version', v_version));
-    return v_version;
+    return app.guardado_listo(p_guardado, app.clave_material_reemplazo(j.servicio_id, n.clave, c, v_version));
   end if;
   if not p_visto ? 'otros_nombres' then
     raise exception 'Falta lo que se vio de: otros_nombres' using errcode = '22023', hint = 'falta_visto';
@@ -354,11 +384,20 @@ begin
   v_nuevo := app.datos_tocados(v_visto, v_datos);
   v_que := app.revisar_guardado('material', 'public.claves_material', c.id, v_visto, v_ahora, v_nuevo);
   v_datos := v_ahora || v_nuevo;
-  v_otros := app.lista_protegida(
-    'material',
-    case when jsonb_typeof(p_visto -> 'otros_nombres') = 'array'
-         then array(select jsonb_array_elements_text(p_visto -> 'otros_nombres')) else n.otros_nombres end,
-    coalesce(c.otros_nombres, n.otros_nombres), coalesce(p_otros_nombres, n.otros_nombres));
+  if cardinality(p_otros_nombres) > (select count(distinct lower(app.sin_acentos(x))) from unnest(p_otros_nombres) x) then
+    raise exception 'Otro nombre repetido' using errcode = '22023';
+  end if;
+  -- Un nombre está o no está: solo puede chocar el orden.
+  m := app.mezclar_renglones(
+    app.nombres_como_renglones(case when jsonb_typeof(p_visto -> 'otros_nombres') = 'array'
+      then array(select jsonb_array_elements_text(p_visto -> 'otros_nombres')) else n.otros_nombres end),
+    app.nombres_como_renglones(coalesce(c.otros_nombres, n.otros_nombres)),
+    app.nombres_como_renglones(coalesce(p_otros_nombres, n.otros_nombres)), p_visto @> '{"deshacer": true}');
+  if jsonb_array_length(m.choques) > 0 then
+    perform app.guardado_choque('dato_cambio', 'public.claves_material', c.id, '{otros_nombres}',
+                                jsonb_build_object('otros_nombres', coalesce(c.otros_nombres, n.otros_nombres)), '{}');
+  end if;
+  v_otros := array(select e ->> 'juego_id' from jsonb_array_elements(m.final) with ordinality u (e, i) order by i);
   -- El mismo nombre agregado por dos, uno con acento o mayúscula: queda el primero.
   v_otros := array(select o from (select x as o, i, row_number() over (partition by lower(app.sin_acentos(x)) order by i) as v
                                     from unnest(v_otros) with ordinality u (x, i)) d where v = 1 order by i);
@@ -368,23 +407,26 @@ begin
     v_version := app.guardar_clave_material(n.clave, v_datos ->> 'nombre_corto', v_otros, (v_datos ->> 'oculta')::boolean,
                                             c.version);
   end if;
-  perform app.guardado_listo(p_guardado, jsonb_build_object('version', v_version));
-  return v_version;
+  return app.guardado_listo(p_guardado, app.clave_material_reemplazo(j.servicio_id, n.clave, c, v_version));
 end $$;
 
 drop function app.fn_marcar_equivalencia(text, text, text);
--- p_visto: {"veredicto": "misma" | "distinta" | null}; nulo = nadie lo había dicho.
+-- Nulo = nadie lo ha dicho: a eso regresa «Deshacer» si antes no había nada. No se borra el renglón.
+alter table public.claves_equivalentes alter column veredicto drop not null;
+-- p_visto: {"veredicto": "misma" | "distinta" | null}. p_veredicto nulo, solo al deshacer (con lo visto).
+-- Contesta {"antes": lo que este guardado reemplazó}; {} si ya estaba igual.
 create function app.fn_marcar_equivalencia(
   p_clave_a text, p_clave_b text, p_veredicto text, p_visto jsonb default null, p_clave uuid default null)
-returns void
+returns jsonb
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
   j public.personal := app.exigir_jefatura_de_material();
   v_a text := app.clave_material_canonica(p_clave_a);
   v_b text := app.clave_material_canonica(p_clave_b);
   q public.claves_equivalentes;
+  r jsonb;
 begin
-  if p_veredicto is null or p_veredicto not in ('misma', 'distinta') then
+  if p_veredicto not in ('misma', 'distinta') or p_veredicto is null and p_visto is null then
     raise exception 'Veredicto desconocido' using errcode = '22023';
   end if;
   if v_a is null or v_b is null
@@ -395,25 +437,29 @@ begin
   if v_a = v_b then
     raise exception 'Una clave no es equivalente de sí misma' using errcode = '22023';
   end if;
-  if app.guardado_repetido(p_clave, 'equivalencia_material', jsonb_build_object(
-       'a', least(v_a, v_b), 'b', greatest(v_a, v_b), 'veredicto', p_veredicto)) is not null then
-    return;
+  r := app.guardado_repetido(p_clave, 'equivalencia_material', jsonb_build_object(
+    'a', least(v_a, v_b), 'b', greatest(v_a, v_b), 'veredicto', p_veredicto));
+  if r is not null then
+    return r;
   end if;
   insert into public.claves_equivalentes (unidad_id, servicio_id, clave_a, clave_b, veredicto, creado_por, actualizado_por)
-  values (j.unidad_id, j.servicio_id, least(v_a, v_b), greatest(v_a, v_b), p_veredicto, j.id, j.id)
+  select j.unidad_id, j.servicio_id, least(v_a, v_b), greatest(v_a, v_b), p_veredicto, j.id, j.id where p_veredicto is not null
   on conflict (servicio_id, clave_a, clave_b) do nothing;
-  if not found then
-    select * into q from public.claves_equivalentes x
-     where x.servicio_id = j.servicio_id and x.unidad_id = j.unidad_id
-       and x.clave_a = least(v_a, v_b) and x.clave_b = greatest(v_a, v_b)
-       for update;
-    if app.revisar_guardado('material', 'public.claves_equivalentes', q.id, p_visto,
-                            jsonb_build_object('veredicto', q.veredicto), jsonb_build_object('veredicto', p_veredicto)) = 'guardar' then
-      update public.claves_equivalentes x set veredicto = p_veredicto, actualizado_por = j.id
-       where x.id = q.id and x.veredicto <> p_veredicto;
-    end if;
+  if found then
+    return app.guardado_listo(p_clave, '{"antes": null}');
   end if;
-  perform app.guardado_listo(p_clave, '{}');
+  select * into q from public.claves_equivalentes x
+   where x.servicio_id = j.servicio_id and x.unidad_id = j.unidad_id
+     and x.clave_a = least(v_a, v_b) and x.clave_b = greatest(v_a, v_b)
+     for update;
+  r := '{}';
+  if app.revisar_guardado('material', 'public.claves_equivalentes', q.id, p_visto,
+                          jsonb_build_object('veredicto', q.veredicto), jsonb_build_object('veredicto', p_veredicto)) = 'guardar'
+     and q.veredicto is distinct from p_veredicto then
+    update public.claves_equivalentes x set veredicto = p_veredicto, actualizado_por = j.id where x.id = q.id;
+    r := jsonb_build_object('antes', q.veredicto);
+  end if;
+  return app.guardado_listo(p_clave, r);
 end $$;
 
 -- La ficha dice también con cuáles ya se dijo que no: sin eso, la pantalla no sabría qué vio.
@@ -609,5 +655,5 @@ begin
     execute format('grant execute on function %s to authenticated', f);
   end loop;
 end $$;
-revoke all on function app.mezclar_renglones(jsonb, jsonb, jsonb), app.choque_de_renglones(text, jsonb)
+revoke all on function app.mezclar_renglones(jsonb, jsonb, jsonb, boolean), app.choque_de_renglones(text, jsonb)
   from public, anon, authenticated, service_role;

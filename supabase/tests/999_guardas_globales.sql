@@ -1229,7 +1229,9 @@ begin
     ('app.guardar_sistema_material(uuid, text, text, text, jsonb, text[], integer)', '{}'),
     ('app.guardar_juego_material(uuid, text, text[], integer)', '{}'),
     ('app.guardar_clave_material(text, text, text[], boolean, integer)', '{}'),
-    ('app.mezclar_renglones(jsonb, jsonb, jsonb)', '{}'),
+    ('app.mezclar_renglones(jsonb, jsonb, jsonb, boolean)', '{}'),
+    ('app.nombres_como_renglones(text[])', '{}'),
+    ('app.clave_material_reemplazo(uuid, text, public.claves_material, integer)', '{}'),
     ('app.choque_de_renglones(text, jsonb)', '{}'),
     ('app.fn_anular_extension_contrato(uuid, integer)', '{authenticated}'),
     -- 1280–1281 · Material: resolver el proveedor y aviso de cambio de proveedor (internas: las
