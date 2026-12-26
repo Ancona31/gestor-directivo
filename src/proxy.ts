@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import {
+  CABECERAS_SIN_MARCO,
   CABECERAS_SIN_RASTRO,
   destinoDePortada,
   destinoTrasCanje,
@@ -83,7 +84,7 @@ export async function proxy(request: NextRequest) {
     throw e;
   });
   // Los enlaces públicos (sin sesión) también van sin caché, sin Referer y fuera de buscadores: el de
-  // la programación de la semana (E4C) y el de la oficial del día (1334).
+  // la programación de la semana (E4C) y el de la programación oficial (1486).
   if (
     esRutaSinRastro(request.nextUrl.pathname) ||
     esRutaProgramacionPublica(request.nextUrl.pathname) ||
@@ -91,11 +92,10 @@ export async function proxy(request: NextRequest) {
   )
     for (const [nombre, valor] of Object.entries(CABECERAS_SIN_RASTRO))
       respuesta.headers.set(nombre, valor);
-  // La del día solo se abre como página, nunca dentro de otra.
-  if (esRutaDiaPublico(request.nextUrl.pathname)) {
-    respuesta.headers.set("Content-Security-Policy", "frame-ancestors 'none'");
-    respuesta.headers.set("X-Frame-Options", "DENY");
-  }
+  // La de la programación solo se abre como página, nunca dentro de otra.
+  if (esRutaDiaPublico(request.nextUrl.pathname))
+    for (const [nombre, valor] of Object.entries(CABECERAS_SIN_MARCO))
+      respuesta.headers.set(nombre, valor);
   return respuesta;
 }
 

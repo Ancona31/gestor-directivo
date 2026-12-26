@@ -16,10 +16,10 @@ export const metadata: Metadata = {
 };
 
 /**
- * Enlace público de la programación oficial del día (1334; maqueta aprobada por Ángel el 25-dic, «Con
- * nombre completo»; docs/especificacion/quirofano-colegiada-mesa.md §11): sin cuenta ni clave, solo
- * lectura, hecha para el celular. Enseña la última versión liberada. Apagado, caducado o inventado se
- * ven igual y no enseñan nada. Sin caché, sin Referer y fuera de buscadores (lo pone el proxy).
+ * La programación quirúrgica del hospital, en una dirección que es siempre la misma (1486; maqueta aprobada
+ * por Ángel el 26-dic; docs/especificacion/quirofano-colegiada-mesa.md §11): sin cuenta ni clave, solo
+ * lectura. Enseña lo último liberado, de hoy en adelante. Apagada, cambiada o inventada se ven igual y no
+ * enseñan nada. Sin caché, sin Referer y fuera de buscadores (lo pone el proxy).
  *
  * Aquí no viene ningún dato: se piden aparte (api/quirofano/dia), sin esperar al programa de la página
  * (`adelanto.ts`), y se quitan cuando el enlace deja de abrir. Al robot de la vista previa se le entrega solo el título.

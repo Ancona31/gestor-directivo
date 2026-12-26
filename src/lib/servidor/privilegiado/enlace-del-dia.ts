@@ -18,17 +18,19 @@ import { hashDeToken } from "./enlace-colegiada";
 import { comoBytea, esFaltaDePimienta, pimientas } from "./pimienta";
 
 /**
- * Enlace público de la programación oficial del día (1334). Mismo trato que el de la colegiada
- * (enlace-colegiada.ts), con su propio prefijo: el token es HMAC-SHA256(pimienta del servidor,
- * «argus:enlace-del-dia:<id>»), la base guarda SOLO su sha256 y un token de uno nunca abre el otro.
+ * La dirección pública de la programación, siempre la misma (1486). Mismo trato que el enlace de la
+ * colegiada (enlace-colegiada.ts), con su propio prefijo: el token es HMAC-SHA256(pimienta del servidor,
+ * «argus:enlace-del-dia:<id>»), la base guarda SOLO su sha256 y un token de uno nunca abre el otro. Como
+ * sale del id, el mismo enlace se puede volver a copiar cuando sea, también después de apagarlo y encenderlo.
  *
  * Sin ids libres:
  *  - Moderador (`enlaceDelDia`): PRIMERO la sesión (app.es_moderador con su segundo factor); la base lo
  *    vuelve a comprobar y toma la unidad de esa sesión. Aquí no se usa la clave de servicio.
  *  - Página pública (`leerProgramacionDelDia`): la «sesión» es el token. PRIMERO su forma y solo
  *    entonces, con la clave de servicio, app.programacion_del_dia, que busca por la huella, frena por
- *    origen a quien prueba enlaces y contesta lo mismo si no existe, se apagó o caducó.
+ *    origen a quien prueba enlaces y contesta lo mismo si no existe, se apagó o se cambió.
  *  - Página abierta (`huellaDelDia`): igual, app.programacion_del_dia_huella; no trae datos.
+ *  - El logo (`logoDelDia`): igual, app.programacion_del_dia_logo; la clave descarga solo la ruta que dio la base.
  */
 
 const PREFIJO = "argus:enlace-del-dia:";
@@ -42,17 +44,13 @@ const urlDelDia = (origen: string, token: string) =>
   `${origen.replace(/\/+$/, "")}${RUTA_DIA_PUBLICO}/${token}`;
 
 interface FilaEnlace {
-  dias: string[];
-  caducado: boolean;
-  caduca_en: string;
-  apagado: boolean;
-  enlace: { id: string; version_clave: number } | null;
+  enlace: { id: string; version_clave: number; apagado: boolean } | null;
   choque?: boolean;
 }
 
 export async function enlaceDelDia(
   cliente: ClienteSupabase,
-  d: { accion: AccionEnlaceDia; dia: string; visto: string | null },
+  d: { accion: AccionEnlaceDia; visto: string | null },
   origen: string,
 ): Promise<ResultadoMesa<{ enlace: EnlaceDia }>> {
   const modera = await comprobar(esModerador(cliente));
@@ -64,7 +62,7 @@ export async function enlaceDelDia(
     claves = pimientas();
   } catch (e) {
     if (!esFaltaDePimienta(e)) throw e;
-    // Sin su clave el servidor no arma enlaces, pero apagar el que ya anda por ahí sí se puede.
+    // Sin su clave el servidor no arma direcciones, pero apagar la que ya anda por ahí sí se puede.
     if (d.accion !== "apagar")
       return {
         ok: false,
@@ -73,7 +71,7 @@ export async function enlaceDelDia(
       };
   }
   let nuevo;
-  if (claves && d.accion !== "apagar") {
+  if (claves && (d.accion === "compartir" || d.accion === "cambiar")) {
     const id = randomUUID();
     nuevo = {
       id,
@@ -81,24 +79,21 @@ export async function enlaceDelDia(
       version: claves.vigente.version,
     };
   }
-  const { data, error } = await enlaceDelDiaEnLaBase(cliente, d.accion, d.dia, d.visto, nuevo);
+  const { data, error } = await enlaceDelDiaEnLaBase(cliente, d.accion, d.visto, nuevo);
   if (error) return fallo(error);
-  const f = data as unknown as FilaEnlace;
+  const { enlace, choque } = data as unknown as FilaEnlace;
   const clave =
-    f.enlace &&
-    [claves?.vigente, claves?.anterior].find((x) => x?.version === f.enlace!.version_clave);
+    enlace && [claves?.vigente, claves?.anterior].find((x) => x?.version === enlace.version_clave);
+  const abierto = enlace && !enlace.apagado;
   return {
     ok: true,
     avisos: [],
     enlace: {
-      dias: f.dias,
-      caducado: f.caducado,
-      caducaEn: f.caduca_en,
-      apagado: f.apagado,
-      id: f.enlace?.id ?? null,
-      url: f.enlace && clave ? urlDelDia(origen, tokenDelDia(f.enlace.id, clave.bytes)) : null,
-      sinCopia: Boolean(f.enlace && !clave),
-      choque: f.choque === true,
+      id: enlace?.id ?? null,
+      apagado: enlace?.apagado === true,
+      url: abierto && clave ? urlDelDia(origen, tokenDelDia(enlace.id, clave.bytes)) : null,
+      sinCopia: Boolean(abierto && !clave),
+      choque: choque === true,
     },
   };
 }
@@ -124,4 +119,18 @@ export async function huellaDelDia(token: string, ip: string | null): Promise<st
     .rpc("programacion_del_dia_huella", { p_hash: comoBytea(hashDeToken(token)), p_ip: ip ?? "" });
   if (error) throw new Error("No se pudo comprobar el enlace.");
   return typeof data === "string" ? data : null;
+}
+
+const RUTA_LOGO = /^[0-9a-f-]{36}\/logo-principal-[0-9a-f-]{36}\.png$/;
+
+/** El logo del hospital, solo mientras el enlace abre. Sin logo, o si no se pudo leer, null: la página va sin él. */
+export async function logoDelDia(token: string, ip: string | null): Promise<ArrayBuffer | null> {
+  if (!TOKEN_ENLACE.test(token)) return null;
+  const clave = clientePrivilegiado();
+  const { data: ruta, error } = await clave
+    .schema("app")
+    .rpc("programacion_del_dia_logo", { p_hash: comoBytea(hashDeToken(token)), p_ip: ip ?? "" });
+  if (error || typeof ruta !== "string" || !RUTA_LOGO.test(ruta)) return null;
+  const { data: archivo } = await clave.storage.from("identidad").download(ruta);
+  return archivo ? archivo.arrayBuffer() : null;
 }

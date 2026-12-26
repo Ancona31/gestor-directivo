@@ -15,7 +15,7 @@ import type { PedidoPapel } from "./HojaPapel";
 
 /**
  * Liberar y sacar versión, igual desde la pantalla de la programación oficial y desde la franja: de uno
- * en uno, con su papel al terminar, al cerrarlo la hoja del enlace del día y, si algo falla, lo que pasó y otra lectura (`alCambiar`).
+ * en uno, con su papel al terminar, al cerrarlo la hoja para compartir el enlace y, si algo falla, lo que pasó y otra lectura (`alCambiar`).
  */
 export function useLiberar(alCambiar: () => void) {
   const [ocupado, setOcupado] = useState(false);
@@ -56,7 +56,7 @@ export function useLiberar(alCambiar: () => void) {
       titulo: dias.length > 1 ? "Jornada acumulada" : diaLargo(dias[0]),
       dias,
       solo: true,
-      alCerrar: () => abrirCompartir({ dia: dias[0], recien: "Programación liberada" }),
+      alCerrar: () => abrirCompartir({ recien: "Programación liberada" }),
     });
     return true;
   }
@@ -74,7 +74,6 @@ export function useLiberar(alCambiar: () => void) {
       solo: true,
       alCerrar: () =>
         abrirCompartir({
-          dia: dias[0].fecha,
           recien: dias.length > 1 ? "Versiones nuevas liberadas" : `Versión ${v} liberada`,
         }),
     });

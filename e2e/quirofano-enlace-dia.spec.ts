@@ -3,16 +3,23 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import { colisiones } from "./apoyo/colisiones";
 import { entrarJefe, sembrarMiServicio, type Escenario } from "./apoyo/mi-servicio-bloques";
 import { conRelojDeLaOficial, ponerHora } from "./apoyo/reloj-oficial";
-import { haySupabase, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supabase";
+import {
+  clienteDePruebas,
+  haySupabase,
+  ipDePrueba,
+  motivoSinSupabase,
+  psql,
+} from "./apoyo/supabase";
 
 /**
- * El enlace público de la programación oficial del día (1334; maqueta aprobada por Ángel el 25-dic, «Con
- * nombre completo»):
- *  1. Quien lo abre, en un celular y sin sesión, ve lo de la maqueta. NSS, agregado, diagnóstico y códigos
+ * La dirección pública de la programación (1486; maqueta aprobada por Ángel el 26-dic), siempre la misma:
+ *  1. Quien la abre, en un celular y sin sesión, ve lo de la maqueta. NSS, agregado, diagnóstico y códigos
  *     no llegan: se revisa todo lo que manda el servidor, no solo lo que se pinta.
- *  2. Avisa que hay cambios sin decir cuáles; con la versión 2, los marca en el mismo enlace.
- *  3. El moderador lo apaga, lo enciende y lo cambia; apagado, caducado e inventado se ven igual.
- *  4. El del hospital de al lado enseña solo lo suyo.
+ *  2. Avisa que hay cambios sin decir cuáles; con la versión 2, los marca en la misma dirección.
+ *  3. El moderador la apaga y la enciende (es la misma) y la cambia (es otra); apagada, cambiada e inventada se
+ *     ven igual. Al terminar el día no caduca: dice que todavía no hay nada liberado.
+ *  4. La del hospital de al lado enseña solo lo suyo, con su logo.
+ * Cómo se ve cada estado y qué se imprime: quirofano-enlace-pantalla.spec.ts.
  * Datos ficticios. Nada depende del día ni de la hora en que corra.
  *
  * CAPTURAS_ENLACE=<carpeta> guarda las pantallas.
@@ -39,8 +46,7 @@ function soloLasDeManana(x: Escenario) {
          where unidad_id = '${x.unidadId}' and liberada_en is null`);
 }
 const franja = (page: Page) => page.locator("[data-franja-oficial]");
-const inactivo = (page: Page) =>
-  page.getByRole("heading", { name: "Este enlace ya no está activo" });
+const inactivo = (page: Page) => page.getByRole("heading", { name: "Este enlace no está activo" });
 
 async function revisar(page: Page, nombre: string) {
   for (const colorScheme of ["light", "dark"] as const) {
@@ -48,7 +54,7 @@ async function revisar(page: Page, nombre: string) {
     await page.waitForTimeout(400);
     if (CAPTURAS) {
       mkdirSync(CAPTURAS, { recursive: true });
-      await page.screenshot({ path: `${CAPTURAS}/${nombre}-${colorScheme}.png` });
+      await page.screenshot({ path: `${CAPTURAS}/base-${nombre}-${colorScheme}.png` });
     }
     expect(await colisiones(page), `${nombre} · ${colorScheme}`).toEqual([]);
     expect(
@@ -134,7 +140,7 @@ test("celular: se libera, se comparte y quien lo abre ve solo lo de la maqueta",
   const ruta1 = new URL(url).pathname;
   // La base no guarda el token, solo su huella.
   expect(
-    psql(`select (token_hash = sha256('${ruta1.slice(5)}'::bytea))::text from privado.oficial_enlaces
+    psql(`select (token_hash = sha256('${ruta1.slice(5)}'::bytea))::text from privado.programacion_enlaces
            where unidad_id = '${e.unidadId}'`),
   ).toBe("true");
 
@@ -149,8 +155,25 @@ test("celular: se libera, se comparte y quien lo abre ve solo lo de la maqueta",
   const publico = otro.page.locator("[data-programacion-del-dia]");
   await expect(publico).toContainText("Rosa May");
   await expect(publico).toContainText("Versión 1 · liberada");
+  await expect(publico.getByRole("heading", { level: 1 })).toContainText(
+    /^Programación quirúrgica del /,
+  );
+  // El horario del turno, el que guardó la copia liberada.
+  await expect(publico.locator("h4").first()).toContainText(/\d\d:\d\d–\d\d:\d\d/);
   await expect(publico.locator("[data-por-liberar]")).toHaveCount(0);
   await revisar(otro.page, "390-2-publica");
+  // Lo que se pide aparte lleva las mismas cabeceras que la página.
+  const aparte = await otro.page.request.get(`/api/quirofano${ruta1}`);
+  for (const [nombre, valor] of [
+    ["cache-control", "no-store"],
+    ["x-robots-tag", "noindex"],
+    ["referrer-policy", "no-referrer"],
+    ["x-frame-options", "DENY"],
+    ["content-security-policy", "frame-ancestors 'none'"],
+  ])
+    expect(aparte.headers()[nombre], nombre).toContain(valor);
+  // Este hospital no ha puesto su logo.
+  expect((await otro.page.request.get(`/api/quirofano${ruta1}/logo`)).status()).toBe(404);
   // La vista previa de los mensajes sale de aquí: ni hospital, ni día, ni pacientes.
   const cabeza = await otro.page.evaluate(() =>
     [document.title, ...[...document.querySelectorAll("meta")].map((m) => m.content)].join(" "),
@@ -208,7 +231,7 @@ test("celular: se libera, se comparte y quien lo abre ve solo lo de la maqueta",
   await expect(cargando.page.locator("#dia-adelanto")).toContainText("Rosa May");
   const ponerApagado = (valor: string) =>
     psql(
-      `update privado.oficial_enlaces set apagado_en = ${valor} where unidad_id = '${e.unidadId}'`,
+      `update privado.programacion_enlaces set apagado_en = ${valor}, apagado_por = ${valor === "null" ? "null" : "creado_por"} where unidad_id = '${e.unidadId}'`,
     );
   ponerApagado("now()");
   seguir();
@@ -259,6 +282,10 @@ test("celular: se libera, se comparte y quien lo abre ve solo lo de la maqueta",
   await otro.page.reload();
   await expect(publico).toContainText("1 cambio contra la versión 1");
   await expect(publico).toContainText(`Antes: ${antes}`);
+  // La dirección es la misma con la versión 2.
+  await page.locator("[data-compartir-dia]").click();
+  await expect(hoja).toContainText("Enlace copiado");
+  expect(new URL(await copiado(page)).pathname).toBe(ruta1);
   await expect(publico.locator("[data-por-liberar]")).toHaveCount(0);
   await revisar(otro.page, "390-4-version-2");
   await sinExcluidos(await otro.recibido(), e.unidadId);
@@ -266,7 +293,7 @@ test("celular: se libera, se comparte y quien lo abre ve solo lo de la maqueta",
   // La misma en computadora.
   const ancha = await anonimo(browser, 1366, 768);
   await ancha.page.goto(ruta1);
-  await expect(ancha.page.locator(".dp-cols").first()).toBeVisible();
+  await expect(ancha.page.getByRole("columnheader", { name: "Sala y turno" })).toBeVisible();
   await revisar(ancha.page, "1366-5-publica");
   await sinExcluidos(await ancha.recibido(), e.unidadId);
   await ancha.cerrar();
@@ -316,17 +343,24 @@ test("celular: se libera, se comparte y quien lo abre ve solo lo de la maqueta",
   await revisar(otro.page, "390-7-inactivo");
   const apagado = await otro.page.locator("main").innerText();
   await page.locator("[data-encender-dia]").click();
+  await expect(hoja).toContainText("Es el mismo de siempre");
   await page.locator("[data-copiar-dia]").click();
   await expect(hoja).toContainText("Enlace copiado");
-  const ruta2 = new URL(await copiado(page)).pathname;
+  expect(new URL(await copiado(page)).pathname, "encenderlo no lo cambia").toBe(ruta1);
+  await otro.page.goto(ruta1);
+  await expect(publico).toContainText("Rosa May");
   await page.locator("[data-cambiar-dia]").click();
+  await expect(
+    page.getByText("La dirección que la gente guardó y el código QR anterior"),
+  ).toBeVisible();
+  if (CAPTURAS) await page.screenshot({ path: `${CAPTURAS}/base-390-6-cambiar.png` });
   await page.getByRole("button", { name: "Cambiar", exact: true }).click();
-  await expect(hoja).toContainText("El anterior ya no abre");
+  await expect(hoja).toContainText("El anterior y su código QR ya no abren");
   await page.locator("[data-copiar-dia]").click();
   await expect(hoja).toContainText("Enlace copiado");
   const ruta3 = new URL(await copiado(page)).pathname;
-  expect(new Set([ruta1, ruta2, ruta3]).size).toBe(3);
-  for (const muerta of [ruta1, ruta2, `/dia/${"x".repeat(43)}`, "/dia/corto"]) {
+  expect(ruta3).not.toBe(ruta1);
+  for (const muerta of [ruta1, `/dia/${"x".repeat(43)}`, "/dia/corto"]) {
     await otro.page.goto(muerta);
     await expect(inactivo(otro.page)).toBeVisible();
     expect(await otro.page.locator("main").innerText()).toBe(apagado);
@@ -354,7 +388,7 @@ test("celular: se libera, se comparte y quien lo abre ve solo lo de la maqueta",
   await expect(enSinRed).toContainText("Rosa May");
   await sinRed.cerrar();
 
-  // 23:59 de ese día, todavía; a la medianoche de la unidad, ya no.
+  // 23:59 de ese día, todavía; a la medianoche de la unidad ese día ya no sale, y la dirección sigue abriendo.
   ponerHora(e.unidadId, e.dia(1), "23:59");
   await otro.page.reload();
   await expect(publico).toContainText("Rosa May");
@@ -372,8 +406,41 @@ test("celular: se libera, se comparte y quien lo abre ve solo lo de la maqueta",
   await otro.page.unrouteAll({ behavior: "ignoreErrors" });
   ponerHora(e.unidadId, e.dia(2), "00:00");
   await otro.page.reload();
-  await expect(inactivo(otro.page)).toBeVisible();
+  await expect(otro.page.locator("main")).toContainText("Todavía no hay programación liberada");
+  await expect(otro.page.locator("main")).not.toContainText("Rosa May");
+  await revisar(otro.page, "390-10-nada-liberado");
   await otro.cerrar();
+});
+
+test("dos moderadores a la vez: nadie apaga ni cambia el que otro acaba de poner", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await sinHojaDeCompartir(page);
+  await entrarJefe(page, e.j);
+  ponerHora(e.unidadId, e.dia(1), "08:00");
+  const abrir = async (p: Page) => {
+    await p.goto(`/quirofano/colegiada/oficial?dia=${e.dia(1)}`);
+    await p.locator("[data-abrir-compartir]:visible").click();
+    await expect(p.locator("[data-copiar-dia]")).toBeVisible();
+  };
+  const otra = await page.context().newPage();
+  await otra.setViewportSize({ width: 390, height: 844 });
+  await abrir(page);
+  await abrir(otra);
+  await page.locator("[data-cambiar-dia]").click();
+  await page.getByRole("button", { name: "Cambiar", exact: true }).click();
+  await expect(page.locator("[data-hoja-compartir]")).toContainText("Enlace nuevo");
+  await page.locator("[data-copiar-dia]").click();
+  await expect(page.locator("[data-hoja-compartir]")).toContainText("Enlace copiado");
+  const nueva = await copiado(page);
+  await otra.locator("[data-apagar-dia]").click();
+  await expect(otra.locator("[data-hoja-compartir]")).toContainText(
+    "Otra persona ya lo había cambiado",
+  );
+  await expect(otra.locator("[data-hoja-compartir]")).toContainText(corta(nueva));
+  await otra.goto(new URL(nueva).pathname);
+  await expect(otra.locator("[data-programacion-del-dia]")).toContainText("Rosa May");
 });
 
 test("computadora: con código QR; el del hospital de al lado enseña solo lo suyo", async ({
@@ -404,8 +471,32 @@ test("computadora: con código QR; el del hospital de al lado enseña solo lo su
     .click();
   await expect(page.locator("[data-hoja-compartir]")).toContainText(corta(url));
 
+  // Su logo, el que puso su jefatura: sale mientras el enlace abre.
+  const png = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+    "base64",
+  );
+  const servicio = psql(
+    `select servicio_id from privado.programacion_enlaces where unidad_id = '${v.unidadId}'`,
+  );
+  const archivo = `${servicio}/logo-principal-${crypto.randomUUID()}.png`;
+  const subido = await clienteDePruebas()
+    .storage.from("identidad")
+    .upload(archivo, png, { contentType: "image/png" });
+  expect(subido.error).toBeNull();
+  psql(`update public.configuracion_servicio
+           set membrete = coalesce(membrete, '{}') || jsonb_build_object('logo', jsonb_build_object('ruta', '${archivo}'))
+         where servicio_id = '${servicio}'`);
+
   const otro = await anonimo(browser);
   await otro.page.goto(new URL(url).pathname);
+  await expect
+    .poll(() =>
+      otro.page
+        .getByAltText("Logo del hospital")
+        .evaluate((l) => (l as HTMLImageElement).naturalWidth),
+    )
+    .toBe(1);
   const hospital = (u: string) => psql(`select nombre from public.unidades where id = '${u}'`);
   await expect(otro.page.locator("main")).toContainText(hospital(v.unidadId));
   const recibido = await otro.recibido();
