@@ -40,7 +40,7 @@ Funciones internas; contestan jsonb. Servicio y unidad salen de la sesión. Piso
 
 **Ya construidas** en la rama `qx-egreso-programado` (ce05e9307), con `material` por cirugía; sin PR hasta que esté el de Material. Los nombres y lo que contestan no cambian.
 
-- Para probar sin las piezas de Material, crearlas vacías solo en la base local: `app.material_al_quitar_cirugia(uuid)` y `app.material_al_regresar_cirugia(uuid)`, las dos `void`.
+- Para probar sin las piezas de Material, crearlas de prueba solo en la base local: `app.material_al_quitar_cirugia(uuid)` devuelve `uuid` (el pedido que apartó, o nulo) y `app.material_al_regresar_cirugia(uuid)` devuelve `text` (`igual`, `solicitado` o nulo).
 - Al deshacer, si justo entonces otra persona acomoda ese turno, regresar contesta PT409 «vuelve a intentarlo»: se detiene todo y basta repetir.
 - En Piso: el historial del pase debe decir el motivo en palabras y no su clave (`egreso_traslado`, y también `falta_insumos`): `src/lib/dominio/pase/historial.ts`.
 
