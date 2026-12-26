@@ -456,3 +456,11 @@ Lo marcado «por Piso» lo respondió Ángel a la sesión de Piso, que nos trans
   nacer con material.»
 - [Claude] Un pedido que solo quedó escrito (el vale de antes) cuenta como ya pedido: con fecha, solo lo
   completa la jefatura.
+
+## «Sin contrato» solo en la gestión (25 de diciembre)
+
+- [Ángel, por el Project Manager: «Confirmar y repartir»] «Sin contrato» solo en la gestión de material:
+  sistemas, proveedores y Excel. Ya no sale en cada pieza al pedir, ni en la tarjeta del pedido, ni «Sin
+  proveedor este año» al elegir el sistema. Cambia lo aceptado el 22-dic («una pieza sin contrato solo
+  avisa»). Sigue sin detener nada.
+- [Claude] La misma regla quitó «Sin proveedor» de cada opción en la tarjeta de la jefatura.

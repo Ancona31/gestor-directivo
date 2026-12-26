@@ -5,7 +5,6 @@ import { Boton, Icono, Modal } from "@/componentes/ui";
 import {
   folioDeVale,
   notaDePedido,
-  sinContratoDe,
   TEXTO_NO_CAMBIA,
   textoDePedido,
   type EstadoPedido,
@@ -53,7 +52,8 @@ const ESTADO_OPCION: Record<OpcionPedida["estado"], { estado: EstadoPedido; text
 /**
  * La tarjeta «Material» de una cirugía o de un paciente: el estado, cada opción con lo que se sabe de
  * ella y, a un toque, ver las piezas, imprimir el vale y cambiar. La jefatura ve además quién trae
- * cada opción, lo que nadie trae por contrato y puede confirmar a mano.
+ * cada opción y puede confirmar a mano. Lo que no viene en ningún contrato solo se dice en la gestión
+ * del material (Ángel, 25-dic).
  */
 export function TarjetaMaterial({
   pedido: p,
@@ -67,7 +67,6 @@ export function TarjetaMaterial({
   const [viendo, setViendo] = useState(false);
   const [marcando, setMarcando] = useState(false);
   const nota = notaDePedido(p);
-  const sinContrato = sinContratoDe(p);
   const pedir = p.puedeCambiar ? alPedir : undefined;
   const porQueNo =
     alPedir && p.motivoNoCambia && p.motivoNoCambia !== "cerrado"
@@ -181,7 +180,6 @@ export function TarjetaMaterial({
             <span>{porQueNo}</span>
           </p>
         ) : null}
-        {sinContrato.length ? <SinContrato piezas={sinContrato} /> : null}
         {pedido ? (
           <div className="mto-ops">
             {p.opciones.map((o) => (
@@ -245,8 +243,8 @@ function Opcion({
         <b>{o.nombre}</b>
         {o.aMano ? (
           <small>{o.aMano}, a mano</small>
-        ) : esJefe && !varias ? (
-          <small>{o.respuestas[0]?.empresa ?? "Sin proveedor"}</small>
+        ) : esJefe && !varias && o.respuestas[0]?.empresa ? (
+          <small>{o.respuestas[0].empresa}</small>
         ) : null}
         {esJefe && varias && !o.aMano
           ? o.respuestas.map((r) => (
@@ -289,38 +287,6 @@ function Opcion({
         ))}
       </span>
       <InsigniaMaterial estado={e.estado} />
-    </div>
-  );
-}
-
-/** Lo que nadie trae por contrato ese día: avisa a la jefatura; no detiene lo demás. */
-function SinContrato({ piezas }: { piezas: ReturnType<typeof sinContratoDe> }) {
-  const [abierto, setAbierto] = useState(false);
-  return (
-    <div className="mto-sin" data-sin-contrato={piezas.length}>
-      <button type="button" aria-expanded={abierto} onClick={() => setAbierto(!abierto)}>
-        <Icono nombre="atencion" tamano={15} />
-        <span className="mto-cr">
-          Sin contrato: {piezas[0].nombre}
-          {piezas.length > 1 ? ` y ${piezas.length - 1} más` : ""}
-        </span>
-        <Icono nombre="chevron-abajo" tamano={15} />
-      </button>
-      {abierto ? (
-        <>
-          <ul role="list">
-            {piezas.map((k) => (
-              <li key={`${k.clave}${k.nombre}`}>
-                <b>{k.nombre}</b>
-                <small>
-                  {k.clave} · {k.donde}
-                </small>
-              </li>
-            ))}
-          </ul>
-          <p>Ningún proveedor la trae en su contrato para ese día. No detiene lo demás.</p>
-        </>
-      ) : null}
     </div>
   );
 }

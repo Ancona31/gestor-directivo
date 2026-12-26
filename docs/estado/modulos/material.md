@@ -6,7 +6,7 @@ Comprobado leyendo el código de `develop` (a99701e); no se corrió la app ni su
 - **Configuración › Material** (`/configuracion/material`), solo jefe y suplente: proveedores y contratos (extensiones, precios, subir el Excel, cotejarlo, aplicarlo y deshacerlo), claves y sistemas. Antes de aplicar enseña qué pedidos cambian.
 - **Pedir material:** de 1 a 3 opciones, observaciones y vale PDF con folio. Se pide en la ficha y el pendiente de Piso, Mi servicio, la mesa, la solicitud externa y la urgencia.
 - **Quién lo cambia** (lo decide la base, 1293): internado sin fecha, cualquiera del servicio; ya pedido y con fecha, externa enviada o urgencia ya pedida, solo jefatura.
-- **Jefatura** ve empresas y piezas sin contrato, y confirma a mano. Los demás no ven empresa ni precio.
+- **Jefatura** ve quién trae cada opción y confirma a mano. Los demás no ven empresa ni precio. «Sin contrato» solo sale en Configuración › Material (Ángel, 25-dic); la base lo sigue mandando a la jefatura en `pedido_material`, sin pantalla que lo use.
 - **Ya operado** (1340): su material se ve en solo lectura y no se pide elegir. Otra cirugía por hacer pide el suyo, sin heredar el de la anterior.
 - **Proveedor** (`/proveedor`): cirugías de hoy a un mes, concentrado y próximos sin fecha. Contesta hasta el día anterior; lo de hoy y las urgencias solo los ve. La base filtra por su empresa.
 - **Material usado:** se anota al cerrar la cirugía o después: opción usada o «No se usó», longitudes y cuántas. No detiene el cierre. El precio del día queda guardado, solo para jefatura.
