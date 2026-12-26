@@ -262,21 +262,11 @@ test("otros pendientes: salen de la lista al resolverse, viven en su historial p
   await ctx.close();
 });
 
-test("radiografías: la de la lesión es renglón del protocolo (pendiente aunque el ingreso la anote); la de control nace al operar y se queda como resultado de la cirugía", async ({
+test("radiografías: sin operar, la de la lesión es renglón del protocolo, con su antigüedad", async ({
   browser,
 }) => {
   const nombre = "Paciente Prueba Radiografias";
   const { j, estanciaId } = await servicio(nombre);
-  // Cirugía realizada de esta estancia (lo que registra quirófano): nace la Rx de control.
-  psql(`insert into public.cirugias (unidad_id, servicio_id, paciente_id, estancia_id, origen, solicitante_id, estado,
-          diagnostico_cie10, cerrada_por, entrada_quirofano, salida_quirofano, sangrado_ml)
-        select e.unidad_id, e.servicio_id, e.paciente_id, e.id, 'piso', e.medico_tratante_id, 'realizada', 'S72.0',
-               e.medico_tratante_id, now() - interval '3 hours', now() - interval '2 hours', 50
-          from public.estancias e where e.id = '${estanciaId}'`);
-  expect(
-    psql(`select count(*) from public.pendientes where estancia_id = '${estanciaId}' and tipo = 'rx_control'
-                 and estado = 'abierto' and origen = 'regla'`),
-  ).toBe("1");
   const ctx = await browser.newContext({
     viewport: { width: 1440, height: 900 },
     extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
@@ -303,51 +293,8 @@ test("radiografías: la de la lesión es renglón del protocolo (pendiente aunqu
   await expect(
     protocolo.getByRole("button", { name: "Imprimir solicitud: Radiografía de la lesión" }),
   ).toContainText(/hace (un momento|\d+ (min|h))/);
-  // Resultado de la cirugía: la Rx de control con su foto.
-  const resultado = f.getByRole("region", { name: "Resultado de la cirugía" });
-  await expect(
-    resultado.getByRole("button", { name: "Imprimir solicitud: Estudio de imagen" }),
-  ).toBeVisible();
-  await expect(
-    resultado.getByRole("button", { name: "Tomar foto: Estudio de imagen" }),
-  ).toBeVisible();
-  await expect(f.getByRole("region", { name: /^Pendientes · / })).not.toContainText(
-    "Estudio de imagen",
-  );
-  await captura(page, "05-resultado-cirugia-pendiente");
-  // Se pide y se recaba (0401): se queda en su bloque, hecha (no se va a "Otros pendientes
-  // completados").
-  await resultado.getByRole("button", { name: "Imprimir solicitud: Estudio de imagen" }).click();
-  const hojaRx = page.getByRole("dialog", { name: /Imprimir solicitud · Laboratorio y rayos X/ });
-  await hojaRx.getByRole("button", { name: "Ya la entregué sin imprimir" }).click();
-  await expect(hojaRx).toBeHidden({ timeout: 15_000 });
-  await resultado
-    .getByRole("button", { name: "Cerrar: Recabar estudio de imagen" })
-    .click({ timeout: 15_000 });
-  await page
-    .getByRole("dialog", { name: "Recabar estudio de imagen" })
-    .getByRole("button", { name: "Ya está" })
-    .click();
-  await expect(resultado.getByRole("button", { name: "Ver: Estudio de imagen" })).toBeVisible({
-    timeout: 15_000,
-  });
-  await expect(f.getByRole("button", { name: /^Otros pendientes completados/ })).toHaveCount(0);
-  // Foto después, desde el bloque: estudio completo, ligado.
-  const foto = await fotoDeHoja(page);
-  const espera = page.waitForEvent("filechooser");
-  await resultado.getByRole("button", { name: "Tomar foto: Estudio de imagen" }).click();
-  await elegirCamara(page);
-  await (await espera).setFiles({ name: "rx.jpg", mimeType: "image/jpeg", buffer: foto });
-  const tarjeta = page.getByRole("dialog", { name: "Agregar estudio" });
-  await expect(tarjeta.getByText("Foto completa.", { exact: false })).toBeVisible({
-    timeout: 20_000,
-  });
-  await tarjeta.getByRole("button", { name: "Guardar estudio" }).click();
-  await expect(tarjeta).toBeHidden({ timeout: 20_000 });
-  await expect(resultado.getByRole("button", { name: "Ver foto: Estudio de imagen" })).toBeVisible({
-    timeout: 15_000,
-  });
-  await captura(page, "06-resultado-cirugia-hecha-con-foto");
+  // Ya operado, sale de aquí: imagenes-del-operado.spec.ts.
+  await expect(f.getByRole("region", { name: "Resultado de la cirugía" })).toHaveCount(0);
   // Hoy en el piso: la de la lesión pendiente, con su antigüedad discreta.
   await page.goto("/hoy");
   await abrirSeccion(page, "pendientes");
