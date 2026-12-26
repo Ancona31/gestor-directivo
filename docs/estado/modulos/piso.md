@@ -56,9 +56,9 @@ Buscado en todo `src/` y en las funciones vigentes de una base local con las 405
 - **VPO y VPA en espera de sus estudios no salen en «uno por uno»** (Ángel, 24-dic; `pendientera/modo.ts:171`). Se proponen sus estudios; ella vuelve cuando toca pedirla, revalorarla o decidir.
 
 ## Trampas conocidas
-- Nada debe abrirse encima de un «Deshacer», que se va solo: quien lo pinta lo anuncia con `useAnunciaDeshacer` y el aviso de prioritarios espera (`_piso/deshacer-a-la-vista.ts`).
 - El paso de un pendiente se calcula en un solo lugar, `pasoDe` (`dominio/censo/hilo.ts`). Tarjeta, lista, PDF y repaso deben decir lo mismo: lo cuida `pendientes-dicen-lo-mismo.test.tsx`.
 - Un pendiente puede tener varias solicitudes: una consulta que esperaba una sola tiró la lista de todo el servicio (1296).
+- Nada debe abrirse encima de un «Deshacer», que se va solo: quien lo pinta lo anuncia con `useAnunciaDeshacer` y el aviso de prioritarios espera (`_piso/deshacer-a-la-vista.ts`).
 - Lo que pidieron VPO y VPA llega dos veces con el mismo id.
 - Una lectura que falla no es «no hay», y sin respuesta no es sesión cerrada. Al reintentar se usa la misma clave **[doc]**.
 - Lo ya visto se recuerda 15 minutos (`_piso/memoria-de-modulos.ts`) y se borra al bloquear o cambiar de persona **[doc]**.
