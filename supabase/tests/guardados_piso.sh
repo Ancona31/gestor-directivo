@@ -111,7 +111,9 @@ version() { q -c "select version from public.estancias where id = '$E'"; }
 
 echo "Antecedentes"
 SIN="p_sin_contestar => array['alergias', 'cronicas', 'anticoagulante']"
-alergias() { echo "app.fn_contestar_antecedente('$E', 'alergias', '$1')"; }
+# Como la pantalla: la respuesta, lo que se veía al tocar (de fábrica, «Sin preguntar») y una clave.
+antecedente() { echo "app.fn_contestar_antecedente('$E', '$1', '$2', '{\"$1\": ${3:-null}}', gen_random_uuid())"; }
+alergias() { antecedente alergias "$1"; }
 nuevo A1 "$SIN"
 a_la_vez "$ANA" "$(alergias '{Penicilina}')" "$BETO" "$(alergias '{Látex}')"
 caso alergias-a-la-vez "Ana anota Penicilina y Beto, a la vez, Látex: solo queda Látex" \
@@ -122,11 +124,12 @@ intenta "$BETO" "$(alergias '{}')"
 caso alergias-ninguna "Ana anota Penicilina; Beto, con la hoja abierta desde antes, «Sin alergias conocidas»: se borra" \
   "$(paciente "p.alergias @> '{Penicilina}' and p.sin_alergias_conocidas is not true")"
 nuevo A3 "$SIN"
-guarda "$ANA" "app.fn_contestar_antecedente('$E', 'cronicas', '{diabetes}')" >/dev/null
-intenta "$BETO" "app.fn_contestar_antecedente('$E', 'cronicas', '{hipertension}')"
-caso cronicas "Ana anota diabetes; Beto, hipertensión: se borra diabetes" "$(queda "'diabetes' = any (comorbilidades)")"
-guarda "$ANA" "app.fn_contestar_antecedente('$E', 'anticoagulante', '{apixaban}')" >/dev/null
-intenta "$BETO" "app.fn_contestar_antecedente('$E', 'anticoagulante', '{}')"
+guarda "$ANA" "$(antecedente cronicas '{diabetes}')" >/dev/null
+intenta "$BETO" "$(antecedente cronicas '{hipertension}')"
+caso cronicas "Ana anota diabetes; Beto, hipertensión: se borra diabetes" \
+  "$(queda "comorbilidades @> '{diabetes,hipertension}'")"
+guarda "$ANA" "$(antecedente anticoagulante '{Apixabán}' '[]')" >/dev/null
+intenta "$BETO" "$(antecedente anticoagulante '{}' '[]')"
 caso anticoagulante "Ana anota apixabán; Beto, «No toma»: se borra" "$(queda "anticoagulante and anticoagulante_detalle ~* 'apixab'")"
 
 echo "Cama y servicio"
