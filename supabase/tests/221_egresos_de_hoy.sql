@@ -3,9 +3,10 @@
 -- marca «registrado después»; quién lo registró lo pone el disparador (el cliente no lo escribe).
 -- Dos unidades: la vecina no ve ni toca nada.
 --
--- Sin depender de la hora del día: cada unidad de prueba usa una zona fija (Etc/GMT±N) en la que
+-- Sin depender de la hora del día: la unidad A usa una zona fija (Etc/GMT±N) en la que
 -- ahora son las 12:00 (±30 min), así el día natural empieza 12 h antes y termina 12 h después, a
--- cualquier hora en que se corra. Todo lo demás es relativo a now() y en el pasado.
+-- cualquier hora en que se corra. La vecina B está en Tijuana: ahí solo se mira lo que egresa ahora.
+-- Todo lo demás es relativo a now() y en el pasado.
 begin;
 -- Las unidades de esta prueba viven en zonas fijas, fuera de las de México (1352).
 drop trigger if exists zona_de_mexico on public.unidades;
@@ -48,7 +49,7 @@ language sql as $$ select coalesce(array_agg((x ->> 'estancia_id')::uuid order b
 -- ── Datos: dos unidades ────────────────────────────────────────────────────────
 insert into public.unidades (id, nombre, zona_horaria) values
   ('00000000-0000-0000-0000-0000000221a1', 'Hospital egresos A', pg_temp.zona_mediodia()),
-  ('00000000-0000-0000-0000-0000000221a2', 'Hospital egresos B', pg_temp.zona_mediodia());
+  ('00000000-0000-0000-0000-0000000221a2', 'Hospital egresos B', 'America/Tijuana');
 insert into public.servicios (id, unidad_id, nombre, clave) values
   ('00000000-0000-0000-0000-0000000221b1', '00000000-0000-0000-0000-0000000221a1', 'Ortopedia A', 'ortopedia'),
   ('00000000-0000-0000-0000-0000000221b2', '00000000-0000-0000-0000-0000000221a2', 'Ortopedia B', 'ortopedia');
@@ -251,8 +252,7 @@ end $$;
 
 -- ── 5. La zona con la que se calculó el periodo viaja en la respuesta (0280) ────
 -- La interfaz pinta «salió ayer/hoy HH:MM» con ella (antes, con Mérida fija). Cada unidad, la suya:
--- B pasa a America/Tijuana (como dueño) y A sigue en su zona de mediodía.
-update public.unidades set zona_horaria = 'America/Tijuana' where id = '00000000-0000-0000-0000-0000000221a2';
+-- B está en America/Tijuana y A en su zona de mediodía.
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000221d1');
 do $$

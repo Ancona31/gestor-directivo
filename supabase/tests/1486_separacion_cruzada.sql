@@ -44,6 +44,7 @@ insert into valores values
   ('fn_dar_codigo_pin', '{"p_persona": "$5"}'),
   ('fn_desbloquear_piso', '{"persona": "$5"}'),
   ('fn_deshacer_salida_unidad', '{"p_que": "salida"}'),
+  ('fn_deshacer_antecedente', '{"p_pregunta": "alergias"}'),
   ('fn_destino_tras_cirugia', '{"p_destino": "casa"}'),
   ('fn_deshacer_respuesta_de_imagen', '{"p_pendiente": "$4"}'),
   ('fn_detener_programar', '{"p_motivo": "material", "p_pendiente": "$3"}'),
@@ -59,6 +60,7 @@ insert into valores values
   ('fn_ingresar_paciente', '{"p_diagnostico_cie10": "S72.0", "p_diagnostico_texto": "Fractura de cadera", "p_medico_tratante_id": "$4", "p_cirugia_id": null, "p_lado": "derecho", "p_nss": "9900000009", "p_agregado": "1M1980OR"}'),
   ('fn_intercambiar', '{"p_b": "$2"}'),
   ('fn_intercambiar_colegiada', '{"p_b": "$2"}'),
+  ('fn_ligar_proveedor_material', '{"p_persona": "$7"}'),
   ('fn_marcar_aviso_colegiada', '{"p_aviso": "$2"}'),
   ('fn_marcar_aviso_proveedor', '{"p_aviso": "$3"}'),
   ('fn_marcar_material', '{"p_estancia": null}'),
@@ -111,6 +113,7 @@ insert into valores values
   ('fn_suspender', '{"p_tipo": "suspendida", "p_causa": "falta_insumos"}'),
   ('fotos_de', '{"p_personas": "{$5}"}'),
   ('historial_de', '{"tabla": "estancias"}'),
+  ('nota_vigente', '{"p_tipo": "preguntar_alergias", "p_decision": "hecho"}'),
   ('pedido_material', '{"p_estancia": null}'),
   ('pedidos_que_cambian', '{"p_accion": "grupos", "p_datos": {"contrato_id": "$1", "version": 1, "grupos": ["Otro"]}}'),
   ('registrar_lectura', '{"accion": "ver"}'),
@@ -440,13 +443,13 @@ end $$;
 
 -- ───────────── Con el otro hospital y sin él ─────────────
 -- Toda función, reciba ids o no, contesta lo mismo en el «a» esté o no el «b»: ni un renglón ni un conteo dependen de él.
--- El número de `secuencia` corre para todos los hospitales y no cuenta.
+-- El número de renglón de la bitácora (`secuencia`, `cambio_id`) corre para todos los hospitales y no cuenta.
 create temp table al_azar (funcion text primary key) on commit drop;
 insert into al_azar values  -- Contestan un código nuevo cada vez.
   ('fn_cambiar_direccion_hospital'), ('fn_cambiar_invitacion'), ('fn_crear_enlace_piso'), ('generar_codigo_telegram_jefe');
 create function pg_temp.contestan() returns table (firma text, quien text, r text) language sql as $$
   select set_config('pruebas.clave', pg_temp.id_de('c')::text, true);
-  select f.firma, p.quien, regexp_replace((pg_temp.probar('a', p.quien, pg_temp.llamada(row(f.*)::funciones, pg_temp.id_de('a')))).contesta, '"secuencia": \d+', '', 'g')
+  select f.firma, p.quien, regexp_replace((pg_temp.probar('a', p.quien, pg_temp.llamada(row(f.*)::funciones, pg_temp.id_de('a')))).contesta, '"(secuencia|cambio_id)": \d+', '', 'g')
     from todas_las_funciones f, personas p $$;
 create function pg_temp.quitar(marca text) returns void language plpgsql as $$
 declare t regclass;

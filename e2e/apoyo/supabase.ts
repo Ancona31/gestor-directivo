@@ -352,14 +352,16 @@ export function psql(consulta: string): string {
 }
 
 /**
- * Pone la unidad en una zona fija (`Etc/GMT±N`). No es de las de México: quita la regla (1352) de
- * la base local, que solo usan las pruebas.
+ * Pone la unidad en una zona fija (`Etc/GMT±N`), que aquí hace de reloj: no es de las de México y
+ * también se adelanta con pacientes ya puestos. Por eso quita de la base local, que solo usan las
+ * pruebas, las reglas de la zona (1352 y 1490). Esas las cuidan las pruebas de `supabase/tests`.
  */
 export function ponerZonaFija(unidadId: string, zona: string) {
   psql(
     `do $$ begin
-       if exists (select from pg_trigger where tgname = 'zona_de_mexico' and tgrelid = 'public.unidades'::regclass) then
+       if exists (select from pg_trigger where tgname in ('zona_de_mexico', 'zona_fija') and tgrelid = 'public.unidades'::regclass) then
          drop trigger if exists zona_de_mexico on public.unidades;
+         drop trigger if exists zona_fija on public.unidades;
        end if;
      end $$;
      update public.unidades set zona_horaria = '${zona}' where id = '${uuid(unidadId)}'`,
