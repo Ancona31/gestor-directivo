@@ -1,4 +1,4 @@
--- 1319 · Base: las piezas comunes de los guardados reconocen a quien modera la colegiada con su cuenta.
+-- 1335 · Base: las piezas comunes de los guardados reconocen a quien modera la colegiada con su cuenta.
 -- Pedido 2026-12-26-43.
 --
 -- app.guardado_ambito (1308) dice la unidad, el servicio y la persona de quien guarda. Quién puede guardar:
