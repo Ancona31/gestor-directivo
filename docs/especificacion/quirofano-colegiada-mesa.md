@@ -138,6 +138,11 @@ lo propio vive en `mesa/telefono/`. Reemplaza las pestañas «Lo mío · Me pide
   ahí; se ve a dónde pasaría la del otro. El dueño acepta o no; aceptar mueve la suya al primer lugar
   donde cabe. Una petición pendiente por cirugía **(supuesto: caduca al iniciar la junta)**.
 
+**Dos personas a la vez (1473, con el interruptor de guardados encendido).** Apartar, mover, regresar a la cola, el tiempo y
+«Proponer espacios» siguen las mismas reglas que «Mi servicio» (`quirofano-mi-servicio.md` §2). De quien la cambió se dice el nombre
+y cuándo. En el lote, si una ya tiene lugar no se aparta ninguna y se dice cuál; «Dejar el de ahora» la suelta y aparta las demás.
+«Deshacer» existe solo en el teléfono, como antes.
+
 ## 5. Requisitos
 
 Se ven y se palomean en la ficha y en el detalle de la cola:

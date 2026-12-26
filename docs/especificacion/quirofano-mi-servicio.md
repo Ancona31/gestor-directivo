@@ -42,6 +42,17 @@
   de consulta externa.
 - Médicos de base y residentes ven; programan la jefatura y su suplente.
 
+### Dos personas a la vez (1472, con el interruptor de guardados encendido)
+
+- Se compara el lugar que se veía, no la versión: que una se recorra porque movieron otra, o que le cambien el tiempo, no estorba
+  para moverla. Sin choque, los mismos toques.
+- Si otra persona ya la movió, la programó, la quitó o le cambió el tiempo, una tarjeta dice qué hay, quién y cuándo: «Poner el
+  mío», «Dejar el de ahora» o la X, que no guarda. Lo que el turno ya no permite se dice antes, con su mensaje de siempre.
+- Al acomodar el turno solo choca el orden; la que alguien agregó se queda en su sitio.
+- «Deshacer» regresa a lo que ese guardado reemplazó, en su mismo lugar. Si otra persona ya la cambió, no la pisa: dice qué hay.
+- Si se perdió la respuesta y se repite, contesta lo mismo; si mientras tanto otra persona la cambió, lo dice. Esto último,
+  también con el interruptor apagado.
+
 ## 3. Prestar y ofrecer
 
 - Desde un «+»: **Prestar este espacio** (exactamente el que se tocó, el 1 o el 2, en cualquier orden) o
