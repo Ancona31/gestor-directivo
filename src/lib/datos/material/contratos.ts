@@ -422,7 +422,7 @@ const YA_NO_ESTA =
 
 /**
  * Agrega claves (sin precio) a un grupo; devuelve el grupo como quedó. `clave`: una por intento. Si se repite y otra persona
- * ya las quitó, la base lo rechaza y dice quién (1396). Al releer se ve lo que la base da por bueno sin ponerla en este grupo:
+ * ya las quitó, la base lo rechaza y dice quién. Al releer se ve lo que la base da por bueno sin ponerla en este grupo:
  * la que ya está en otro del mismo contrato y, en un intento nuevo, la que ya estaba «quitada» (se regresa con «Volver a ponerla»).
  */
 export async function agregarClavesAGrupo(

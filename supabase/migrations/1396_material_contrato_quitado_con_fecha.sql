@@ -57,7 +57,7 @@ begin
   end if;
 end $$;
 comment on function app.exigir_contrato_con(uuid, uuid, jsonb) is
-  'Al repetir un «agregar»: rechaza (PT409, con quién y cuándo) si el contrato ya no trae hoy esos grupos y claves. pasa_en futura sigue vigente (1396).';
+  'Al repetir un «agregar»: rechaza (PT409, con quién y cuándo) si el contrato ya no trae hoy esos grupos y claves. pasa_en futura sigue vigente.';
 revoke all on function app.exigir_contrato_con(uuid, uuid, jsonb) from public, anon, authenticated, service_role;
 
 -- Las dos que la usan: la versión de la 1387, solo cambia esa comprobación.

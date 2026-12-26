@@ -3,7 +3,7 @@
 -- Con la protección encendida y apagada, y con un hospital vecino que usa las mismas claves de guardado. Todo inventado.
 begin;
 
-create function pg_temp.k(n text) returns uuid language sql immutable as $$ select md5('1396-' || n)::uuid $$;
+create function pg_temp.k(n text) returns uuid language sql immutable as $$ select md5('contrato-quitado-' || n)::uuid $$;
 create function pg_temp.soy(n text) returns void language sql as $$
   select set_config('request.jwt.claim.sub', pg_temp.k(n)::text, true),
          set_config('request.jwt.claims', format('{"session_id": "%s"}', pg_temp.k('sesion-' || n)), true) $$;
@@ -133,8 +133,8 @@ begin
            '[{"nombre": "Grupo dos", "claves": []}]', pg_temp.k('ajena'))) like '42501%', t || 'la vecina no agrega en el contrato de A';
   assert pg_temp.hay('a') = antes, t || 'la vecina no toca lo de A';
   -- Cada caso empieza de cero.
-  raise exception 'deshacer' using errcode = 'ZZ396';
-exception when sqlstate 'ZZ396' then null;
+  raise exception 'deshacer' using errcode = 'ZZ001';
+exception when sqlstate 'ZZ001' then null;
 end $$;
 
 select pg_temp.probar(e, q, c.caso, c.sigue)
