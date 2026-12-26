@@ -30,6 +30,9 @@ Obligatorios para guardar: **nombre, diagnóstico, NSS y agregado**. Todo lo dem
 5. Diagnóstico: CIE-10 por autocompletar + texto libre opcional.
 6. ¿Enfermedades crónicas? No / Sí → opciones rápidas: hipertenso, diabético, tiroides, cardiaca (y otra). Concatenado: diabético → última glucosa; tiroides → última TSH (sin dato → pendiente "tomar TSH").
 7. Alergias: opciones rápidas (penicilina, sulfas, AINE, látex, otra) o "sin alergias conocidas". ¿Anticoagulante?
+   - **Después del ingreso** (Ángel, 25 y 26-dic; 1410), alergias, crónicas y anticoagulante se contestan en su renglón, en la ficha («Antecedentes») y en Pendientes: «Ninguna» o «No» con un toque; «Sí» abre las opciones y cada una se guarda al tocarla. En Hoy, el pase y «uno por uno», la hoja de siempre, que ya abre con lo anotado.
+   - **Agregar suma** y no pide confirmar. **Quitar** una alergia o una crónica, o decir «Ninguna» cuando ya hay algo, confirma y enseña lo que hay; si otra persona lo cambió, se pregunta otra vez con la lista nueva. El anticoagulante es uno: si otra persona ya contestó otra cosa, se dice quién y se elige.
+   - **«Deshacer»** regresa solo lo propio y conserva lo que otra persona anotó en medio.
 8. Laboratorios si ya los tiene (ver §6). Hemoglobina actual opcional.
 9. Estudios de imagen de la lesión que ya tiene: radiografía, TAC, RM.
 10. Lo que ya tiene o le falta del protocolo (labs, ECG, tele de tórax).

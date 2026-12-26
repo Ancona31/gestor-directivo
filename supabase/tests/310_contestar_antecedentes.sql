@@ -63,8 +63,8 @@ grant select, insert, update on k to authenticated;
 
 do $$
 begin
-  assert has_function_privilege('authenticated', 'app.fn_contestar_antecedente(uuid, text, text[])', 'EXECUTE');
-  assert not has_function_privilege('anon', 'app.fn_contestar_antecedente(uuid, text, text[])', 'EXECUTE');
+  assert has_function_privilege('authenticated', 'app.fn_contestar_antecedente(uuid, text, text[], jsonb, uuid, text[])', 'EXECUTE');
+  assert not has_function_privilege('anon', 'app.fn_contestar_antecedente(uuid, text, text[], jsonb, uuid, text[])', 'EXECUTE');
 end $$;
 
 set local role authenticated;

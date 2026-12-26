@@ -1,0 +1,117 @@
+import { describe, expect, it } from "vitest";
+import {
+  antecedenteDe,
+  aplicarCambio,
+  avisoAnotado,
+  fichasDe,
+  pideConfirmar,
+  resumenAntecedentes,
+  textoAnotado,
+  textoConfirmar,
+} from "./antecedentes";
+import type { TipoPendiente } from "./tipos";
+
+const p = (extra: object = {}, abiertas: TipoPendiente[] = []) => ({
+  paciente: { alergias: [] as string[], sin_alergias_conocidas: false },
+  comorbilidades: [] as string[],
+  anticoagulante: false,
+  anticoagulante_detalle: null,
+  pendientes: abiertas.map((tipo) => ({ id: tipo, tipo })),
+  ...extra,
+});
+
+describe("lo anotado, como lo lee la base", () => {
+  it("sin preguntar, contestado que no y con algo", () => {
+    expect(antecedenteDe(p({}, ["preguntar_alergias"]), "alergias")).toEqual({
+      anotado: null,
+      pendienteId: "preguntar_alergias",
+    });
+    // Alergias sin respuesta sigue «sin preguntar» aunque su pregunta se haya cerrado.
+    expect(antecedenteDe(p(), "alergias").anotado).toBeNull();
+    expect(
+      antecedenteDe(p({ paciente: { alergias: [], sin_alergias_conocidas: true } }), "alergias")
+        .anotado,
+    ).toEqual([]);
+    expect(antecedenteDe(p({}, ["preguntar_cronicas"]), "cronicas").anotado).toBeNull();
+    expect(antecedenteDe(p(), "cronicas").anotado).toEqual([]);
+    expect(antecedenteDe(p(), "anticoagulante").anotado).toEqual([]);
+    expect(antecedenteDe(p({ anticoagulante: true }), "anticoagulante").anotado).toEqual([
+      "Sin especificar",
+    ]);
+  });
+});
+
+describe("cada toque", () => {
+  it("agregar suma sin confirmar; quitar y «ninguna» con algo anotado, confirman", () => {
+    const hay = ["Penicilina"];
+    const latex = { tipo: "agregar", valor: "Látex" } as const;
+    expect(aplicarCambio("alergias", hay, latex)).toEqual(["Penicilina", "Látex"]);
+    expect(aplicarCambio("alergias", null, latex)).toEqual(["Látex"]);
+    expect(pideConfirmar("alergias", hay, latex)).toBe(false);
+    expect(pideConfirmar("alergias", hay, { tipo: "quitar", valor: "Penicilina" })).toBe(true);
+    expect(pideConfirmar("cronicas", ["diabetes"], { tipo: "ninguna" })).toBe(true);
+    expect(pideConfirmar("alergias", null, { tipo: "ninguna" })).toBe(false);
+    expect(pideConfirmar("alergias", [], { tipo: "ninguna" })).toBe(false);
+  });
+
+  it("el anticoagulante es uno: elegir otro lo cambia, sin confirmar", () => {
+    expect(
+      aplicarCambio("anticoagulante", ["Apixabán"], { tipo: "agregar", valor: "Warfarina" }),
+    ).toEqual(["Warfarina"]);
+    expect(pideConfirmar("anticoagulante", ["Apixabán"], { tipo: "ninguna" })).toBe(false);
+  });
+});
+
+describe("cómo se dice", () => {
+  it("la respuesta, con el detalle de «otra»", () => {
+    expect(textoAnotado("alergias", null)).toBe("Sin preguntar");
+    expect(textoAnotado("alergias", [])).toBe("Sin alergias conocidas");
+    expect(textoAnotado("cronicas", ["hipertension", "otra"], "EPOC")).toBe(
+      "Hipertensión, Otra: EPOC",
+    );
+    expect(textoAnotado("anticoagulante", [])).toBe("No toma");
+  });
+
+  it("la confirmación enseña lo que hay y con qué se queda", () => {
+    expect(
+      textoConfirmar("alergias", ["Penicilina", "Látex"], { tipo: "quitar", valor: "Penicilina" }),
+    ).toEqual({
+      pregunta: "¿Quitar «Penicilina»?",
+      yaTiene: "Ya tiene: Penicilina, Látex.",
+      quitar: "Quitar",
+      dejar: "Dejarla",
+    });
+    expect(
+      textoConfirmar("alergias", ["Penicilina"], { tipo: "quitar", valor: "Penicilina" }).yaTiene,
+    ).toBe("Ya tiene: Penicilina. Quedará «Sin alergias conocidas».");
+    expect(textoConfirmar("cronicas", ["diabetes", "tiroides"], { tipo: "ninguna" })).toEqual({
+      pregunta: "¿Poner «Sin enfermedades crónicas»?",
+      yaTiene: "Ya tiene: Diabetes, Tiroides.",
+      quitar: "Quitarlas",
+      dejar: "Dejarlas",
+    });
+  });
+
+  it("el aviso y las fichas, también con algo escrito fuera de la lista", () => {
+    expect(avisoAnotado("alergias", ["Látex"], { tipo: "agregar", valor: "Látex" })).toBe(
+      "Alergias: Látex",
+    );
+    expect(avisoAnotado("alergias", [], { tipo: "ninguna" })).toBe("Sin alergias conocidas");
+    expect(avisoAnotado("anticoagulante", [], { tipo: "ninguna" })).toBe("Anticoagulante: No toma");
+    // Las mismas y en el mismo orden antes y después de marcar.
+    const titulos = (h: string[] | null) => fichasDe("alergias", h).map((x) => x.titulo);
+    expect(titulos(["Látex"])).toEqual(titulos(null));
+    const f = fichasDe("alergias", ["Mariscos"]);
+    expect(f[0]).toEqual({ valor: null, titulo: "Ninguna", marcada: false });
+    expect(f.at(-1)).toEqual({ valor: "Mariscos", titulo: "Mariscos", marcada: true });
+  });
+
+  it("la sección plegada dice qué falta, o lo que hay", () => {
+    expect(resumenAntecedentes(p({}, ["preguntar_cronicas"]))).toBe(
+      "Sin preguntar: alergias, enfermedades crónicas",
+    );
+    const sin = { paciente: { alergias: [], sin_alergias_conocidas: true } };
+    expect(resumenAntecedentes(p(sin))).toBe("Sin antecedentes");
+    expect(resumenAntecedentes(p({ ...sin, comorbilidades: ["diabetes"] }))).toBe("Diabetes");
+  });
+});

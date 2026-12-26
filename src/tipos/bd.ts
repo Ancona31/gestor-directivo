@@ -1690,7 +1690,7 @@ export type Database = {
 { Args: { "p_foto": string }; Returns: string
                            },
 "fn_contestar_antecedente":
-{ Args: { "p_estancia": string,"p_pregunta": string,"p_respuesta": (string)[] }; Returns: Json
+{ Args: { "p_clave"?: string,"p_confirmado"?: (string)[],"p_estancia": string,"p_pregunta": string,"p_respuesta": (string)[],"p_visto"?: Json }; Returns: Json
                            },
 "fn_contestar_interconsulta":
 { Args: { "p_clave"?: string,"p_pedidos"?: Json,"p_pendiente": string,"p_respuesta": string,"p_texto"?: string }; Returns: Json
@@ -1766,6 +1766,9 @@ export type Database = {
                            },
 "fn_desbloquear_piso":
 { Args: { "persona": string,"pin_v1"?: string,"prehash"?: string }; Returns: Record<string, unknown>
+                           },
+"fn_deshacer_antecedente":
+{ Args: { "p_antes": (string)[],"p_clave"?: string,"p_deshace": string,"p_estancia": string,"p_pregunta": string,"p_quedo": (string)[] }; Returns: Json
                            },
 "fn_deshacer_cambio":
 { Args: { "p_lote": string }; Returns: Json

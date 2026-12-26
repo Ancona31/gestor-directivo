@@ -9,7 +9,10 @@ import {
   leerIngresosPorCompletar,
 } from "./por-completar";
 
-type Respuesta = { data?: unknown; error?: { code: string; message: string; hint?: string } };
+type Respuesta = {
+  data?: unknown;
+  error?: { code: string; message: string; hint?: string; details?: string };
+};
 const MEDICO = "00000000-0000-4000-8000-000000000001";
 const DX = { cie10: "S52.3", texto: "Fractura en tres partes" };
 
@@ -170,7 +173,27 @@ describe("guardar cada dato", () => {
       p_estancia: "e-1",
       p_pregunta: "cronicas",
       p_respuesta: [],
+      // Va con lo que se veía («Sin preguntar»): la base suma y no borra lo que otra persona anotó en medio (1410).
+      p_visto: { cronicas: null },
     });
+  });
+
+  it("antecedentes: si otra persona anotó algo en medio, no se borra y se dice qué hay", async () => {
+    const { cliente } = conFalta(["alergias"], {
+      fn_contestar_antecedente: {
+        error: {
+          code: "PT409",
+          message: "Ya hay algo anotado. Revísalo antes de quitarlo",
+          hint: "confirmar_quitar",
+          details: JSON.stringify({
+            datos: [{ dato: "alergias", ahora: ["Penicilina"], por: null, en: null }],
+          }),
+        },
+      },
+    });
+    const r = await completarDatoDelIngreso(cliente, "e-1", { dato: "alergias", respuesta: [] });
+    expect(r.guardado).toBe(false);
+    expect(r.aviso).toBe("Ya tiene anotado: Penicilina. Si no es así, cámbialo en su ficha.");
   });
 
   it("alergias que ya están en la ficha: no se borran por este camino", async () => {

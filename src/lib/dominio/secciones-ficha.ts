@@ -12,6 +12,7 @@ import type { TipoPendiente } from "./censo/tipos";
 export type SeccionFicha =
   | "protocolo"
   | "pendientes"
+  | "antecedentes"
   | "mas"
   | "resultado"
   | "material"
@@ -29,6 +30,7 @@ export type SeccionFicha =
  */
 export const BLOQUES_TARJETA: readonly SeccionFicha[] = [
   "pendientes",
+  "antecedentes",
   "resultado",
   "protocolo",
   "material",
@@ -49,6 +51,7 @@ export const SECCIONES_FICHA: readonly SeccionFicha[] = [...BLOQUES_TARJETA, "ma
 export const ABIERTA_DE_FABRICA: Readonly<Record<SeccionFicha, boolean>> = {
   protocolo: true,
   pendientes: true,
+  antecedentes: true,
   mas: false,
   resultado: true,
   material: true,

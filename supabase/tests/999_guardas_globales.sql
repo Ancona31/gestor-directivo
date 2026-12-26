@@ -382,7 +382,15 @@ begin
     ('app.fn_requiere_protocolo(uuid, boolean)', '{authenticated}'),
     ('app.fn_decidir_pendiente(uuid, public.decision_pendiente, text)', '{authenticated}'),
     -- Preguntas del ingreso contestadas al cerrarlas (0310, defecto D1 de la mesa de Piso)
-    ('app.fn_contestar_antecedente(uuid, text, text[])', '{authenticated}'),
+    ('app.fn_contestar_antecedente(uuid, text, text[], jsonb, uuid, text[])', '{authenticated}'),
+    -- 1410: sumar sin pisar a otra persona, y deshacer solo lo propio.
+    ('app.fn_deshacer_antecedente(uuid, text, uuid, text[], text[], uuid)', '{authenticated}'),
+    ('app.antecedente_anotado(public.estancias, text)', '{}'),
+    ('app.antecedente_escribir(public.estancias, text, text[], boolean)', '{}'),
+    ('app.antecedente_tomar(uuid, text)', '{}'),
+    ('app.antecedente_respuesta(text[])', '{}'),
+    ('app.antecedente_nota_al_dia(public.estancias, text, text)', '{}'),
+    ('app.antecedente_volver_a_pedir(uuid)', '{}'),
     ('app.fn_egresar_censo(uuid, public.tipo_egreso, public.medio_egreso, text, text, jsonb, text, timestamptz)', '{authenticated}'),
     ('app.fn_preparar_cirugia(uuid, date)', '{authenticated}'),
     ('app.fn_marcar_preparacion(uuid, public.tarea_preparacion, boolean)', '{authenticated}'),
