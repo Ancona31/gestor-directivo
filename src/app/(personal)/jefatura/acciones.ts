@@ -86,7 +86,11 @@ export async function altaResidente(
   return entregar(await casos.altaResidente(s, d, clave));
 }
 
-export async function editarPersona(
+// `guardarDatoDePersona` y `darDeBajaOReactivar` no se llaman como su caso de uso a propósito: Next saca
+// el id de una acción de su nombre. Cuando cambian los argumentos cambia también el nombre, y así una
+// pestaña con la versión anterior recibe el aviso de versión nueva.
+
+export async function guardarDatoDePersona(
   id: string,
   campo: CampoPersona,
   valor: string | null,
@@ -97,7 +101,7 @@ export async function editarPersona(
   return entregar(await casos.editarPersona(s, id, campo, valor, lo));
 }
 
-export async function cambiarActivo(
+export async function darDeBajaOReactivar(
   id: string,
   activo: boolean,
   clave: string,

@@ -10,8 +10,10 @@ import {
   type Visto,
 } from "@/lib/dominio/guardado";
 import {
+  aceptaVacio,
   escribirCampo,
   escribirRotacion,
+  mismosDias,
   textoRotacion,
   type CampoPersona,
   type CampoVisto,
@@ -24,9 +26,9 @@ import { fechaCorta, listaDias, periodo, type ActividadSemanal } from "@/lib/dom
 import {
   anularSuplencia,
   asignarGuardia,
-  cambiarActivo,
   cambiarRotacion,
-  editarPersona,
+  darDeBajaOReactivar,
+  guardarDatoDePersona,
   guardarDias,
   nombrarSuplente,
   type Resultado,
@@ -110,7 +112,7 @@ export function useGuardadosDePersona({
       const tuyo = escribirCampo(campo, valor);
       guardarCambio(
         vigilar(
-          () => editarPersona(p.id, campo, valor, { visto, clave: clave([valor, visto]) }),
+          () => guardarDatoDePersona(p.id, campo, valor, { visto, clave: clave([valor, visto]) }),
           (choque) => ({
             modo: "elegir",
             titulo: YA_CAMBIO[campo],
@@ -126,25 +128,27 @@ export function useGuardadosDePersona({
         (r) => {
           const claveDeshacer = crypto.randomUUID();
           const puesto = loPusisteALas();
+          const antes = visto[campo] ?? null;
           return {
             mensaje: `${titulo} de ${p.nombre} guardado.`,
-            // Si ya decía eso, no hay nada suyo que deshacer.
-            deshacer: r.igual
-              ? undefined
-              : vigilar(
-                  () =>
-                    editarPersona(p.id, campo, visto[campo] ?? null, {
-                      visto: congelar<CampoVisto>({ [campo]: r.valor }),
-                      clave: claveDeshacer,
+            // Si ya decía eso, no hay nada suyo que deshacer; y a vacío solo regresa lo que puede quedar vacío.
+            deshacer:
+              r.igual || (antes === null && !aceptaVacio(campo, p.tipo))
+                ? undefined
+                : vigilar(
+                    () =>
+                      guardarDatoDePersona(p.id, campo, antes, {
+                        visto: congelar<CampoVisto>({ [campo]: r.valor }),
+                        clave: claveDeshacer,
+                      }),
+                    () => ({
+                      modo: "deshacer",
+                      descripcion: `${titulo} · ${p.nombre}`,
+                      escribir,
+                      tuyo,
+                      cuandoTuyo: puesto,
                     }),
-                  () => ({
-                    modo: "deshacer",
-                    descripcion: `${titulo} · ${p.nombre}`,
-                    escribir,
-                    tuyo,
-                    cuandoTuyo: puesto,
-                  }),
-                ),
+                  ),
           };
         },
         alTerminar,
@@ -157,7 +161,7 @@ export function useGuardadosDePersona({
   function cambiarA(p: PersonaFicha, activo: boolean, terminar?: () => void) {
     const clave = crypto.randomUUID();
     guardarCambio(
-      () => cambiarActivo(p.id, activo, clave),
+      () => darDeBajaOReactivar(p.id, activo, clave),
       (r) => {
         const claveDeshacer = crypto.randomUUID();
         return {
@@ -165,7 +169,7 @@ export function useGuardadosDePersona({
           // Si ya estaba así, no hay nada suyo que deshacer.
           deshacer: r.igual
             ? undefined
-            : () => cambiarActivo(p.id, !activo, claveDeshacer, r.lugarPrevio, r.cambio),
+            : () => darDeBajaOReactivar(p.id, !activo, claveDeshacer, r.lugarPrevio, r.cambio),
         };
       },
       terminar,
@@ -305,11 +309,14 @@ export function useGuardadosDePersona({
           const claveDeshacer = crypto.randomUUID();
           return {
             mensaje: `Días de ${actividad === "quirofano" ? "quirófano" : "consulta"}: ${listaDias(r.quedaron)}.`,
-            deshacer: () =>
-              guardarDias(p.id, actividad, r.anteriores, {
-                visto: congelar({ dias: r.quedaron }),
-                clave: claveDeshacer,
-              }),
+            // Si ya estaban así, no hay nada suyo que deshacer.
+            deshacer: mismosDias(r.anteriores, r.quedaron)
+              ? undefined
+              : () =>
+                  guardarDias(p.id, actividad, r.anteriores, {
+                    visto: congelar({ dias: r.quedaron }),
+                    clave: claveDeshacer,
+                  }),
           };
         },
         alTerminar,

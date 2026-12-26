@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { escribirCampo, escribirRotacion, textoRotacion } from "./guardado-personas";
+import {
+  aceptaVacio,
+  escribirCampo,
+  escribirRotacion,
+  mismosDias,
+  textoRotacion,
+} from "./guardado-personas";
 
 describe("rotación en la tarjeta de choque", () => {
   it("dice lo que hay", () => {
@@ -31,5 +37,32 @@ describe("un dato de la ficha en la tarjeta de choque", () => {
     expect(escribirCampo("grado", null)).toBe("Sin grado");
     expect(escribirCampo("matricula", "")).toBe("Sin matrícula");
     expect(escribirCampo("telegram_usuario", null)).toBe("Sin registrar");
+  });
+});
+
+describe("qué dato puede quedar vacío", () => {
+  it("la matrícula, en un residente; en un médico de base, no", () => {
+    expect(aceptaVacio("matricula", "residente")).toBe(true);
+    expect(aceptaVacio("matricula", "medico_base")).toBe(false);
+  });
+  it("el nombre, en nadie; turno, grado y Telegram, sí", () => {
+    for (const tipo of ["jefe", "medico_base", "residente"] as const) {
+      expect(aceptaVacio("nombre_completo", tipo)).toBe(false);
+      expect(aceptaVacio("telegram_usuario", tipo)).toBe(true);
+    }
+    expect(aceptaVacio("turno", "medico_base")).toBe(true);
+    expect(aceptaVacio("grado", "residente")).toBe(true);
+  });
+});
+
+describe("si los días cambiaron", () => {
+  it("los mismos, en cualquier orden, son iguales; también ninguno", () => {
+    expect(mismosDias([1, 3], [3, 1])).toBe(true);
+    expect(mismosDias([], [])).toBe(true);
+  });
+  it("agregar, quitar o cambiar uno no", () => {
+    expect(mismosDias([1], [1, 3])).toBe(false);
+    expect(mismosDias([1, 3], [1])).toBe(false);
+    expect(mismosDias([1, 3], [1, 4])).toBe(false);
   });
 });

@@ -22,7 +22,12 @@ import {
   type Grado,
   type TurnoLaboral,
 } from "@/lib/dominio/plantilla";
-import { altaMedicoBase, altaResidente, cambiarActivo, crearEnlacePersona } from "../../acciones";
+import {
+  altaMedicoBase,
+  altaResidente,
+  crearEnlacePersona,
+  darDeBajaOReactivar,
+} from "../../acciones";
 import { EnlaceNuevo } from "../../_componentes/EnlaceNuevo";
 import type { GuardiaCatalogo } from "../../datos";
 import type { ClasePlantilla } from "../Plantilla";
@@ -244,9 +249,11 @@ export function AltaPersonal({
               onClick={() =>
                 iniciar(async () => {
                   setErrorDeshacer(null);
-                  const r = await cambiarActivo(listo.id, false, clave({ baja: listo.id })).catch(
-                    noSabemos,
-                  );
+                  const r = await darDeBajaOReactivar(
+                    listo.id,
+                    false,
+                    clave({ baja: listo.id }),
+                  ).catch(noSabemos);
                   if (r.ok) setDeshecho(true);
                   else setErrorDeshacer(r.error);
                 })

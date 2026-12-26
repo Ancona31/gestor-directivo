@@ -42,7 +42,7 @@ import { entregarCodigosFaltantes } from "@/lib/servidor/envio-codigos";
 import { bajaProveedor } from "@/lib/servidor/proveedores";
 import { EntregarCodigos } from "../../_acceso/AgregarYEnviar";
 import { ImprimirHojaCodigos, type TiraCodigo } from "../../_acceso/HojaCodigos";
-import { cambiarActivo, cambiarRotacion, cerrarDispositivosDe } from "../acciones";
+import { cambiarRotacion, cerrarDispositivosDe, darDeBajaOReactivar } from "../acciones";
 import { cambiarDireccionHospital } from "./acciones";
 import { AgregarPersonas } from "./AgregarPersonas";
 import { useTarjetaDeChoque } from "../_componentes/useTarjetaDeChoque";
@@ -783,7 +783,9 @@ export function Accesos({
                   if (!r.ok) return setError(r.error);
                   return avisar("Dado de baja.");
                 }
-                const r = await cambiarActivo(p.id, false, crypto.randomUUID()).catch(noSabemos);
+                const r = await darDeBajaOReactivar(p.id, false, crypto.randomUUID()).catch(
+                  noSabemos,
+                );
                 if (!r.ok) return setError(r.error);
                 avisar(`${nombreTres(p.nombre)} ya no puede entrar.`);
               });
