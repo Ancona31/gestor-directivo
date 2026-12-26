@@ -210,7 +210,7 @@ Los trabajos:
   `e2e/apoyo/omitidos.ts` los detecta solos, sin lista.
 - **supabase**: pruebas SQL contra el Supabase local, `src/tipos/bd.ts` al día y primer arranque.
 - **base-de-datos**: Postgres 16 de servicio, en dos máquinas: `scripts/bd-local.sh todo` en una; la demo,
-  vaciar y el worker en la otra.
+  vaciar y el worker en la otra. En la corrida rápida, sin autovacuum; en la completa, con él.
 - **base-de-datos-horas**: la misma suite con el reloj en tres horas, y la demo en cinco; una máquina
   por hora y otra para la demo (`scripts/bd-reloj.sh`).
 

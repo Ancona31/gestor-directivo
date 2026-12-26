@@ -268,6 +268,12 @@ jobs:
           psql --version
           bash --version | head -1
           pg_isready
+      # Si autovacuum pasa a media prueba, ve sus tablas vacías (nada está confirmado) y Postgres escoge un
+      # plan pésimo: 1344 tardó 806 s en lugar de 15. En la corrida completa se queda encendido, como en la
+      # base de verdad.
+      - name: Sin autovacuum en la corrida rápida
+        if: needs.cambios.outputs.completa == 'false'
+        run: psql -X -v ON_ERROR_STOP=1 -d postgres -c "alter system set autovacuum = off" -c "select pg_reload_conf()"
       - run: scripts/bd-local.sh todo
         if: matrix.parte == 'pruebas'
         env:
