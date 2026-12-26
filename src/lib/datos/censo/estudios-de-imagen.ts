@@ -166,7 +166,7 @@ export async function fotosGuardadas(
   return Number(await llamar(cliente, "fotos_guardadas", { p_pendiente: pendienteId })) || 0;
 }
 
-/** Las fotos vivas de un pendiente, de la primera a la última (1411). */
+/** Las fotos vivas de un pendiente, de la primera a la última (1344). */
 export async function fotosDelPendiente(
   cliente: ClienteSupabase,
   pendienteId: string,

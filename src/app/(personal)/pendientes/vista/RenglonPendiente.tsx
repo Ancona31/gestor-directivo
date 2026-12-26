@@ -73,7 +73,7 @@ export function RenglonPendiente({
   const compacto = v.disposicion === "escritorio";
   const grande = v.disposicion === "ipad";
   const pregunta = PREGUNTA_DE_PENDIENTE[p.tipo];
-  const contestando = !!pregunta && piso.antecedentes.estado(p.estanciaId, pregunta).abierta;
+  const contestando = !!pregunta && piso.antecedentes.abierta(p.estanciaId, pregunta);
   // Palomeado aquí y todavía sin la respuesta de la base.
   const optimista = piso.oculto(p.id) && !p.cerradoPor && !contestando;
   // Recién hecho: se queda donde estaba y del mismo alto, para que nada se mueva bajo el dedo.

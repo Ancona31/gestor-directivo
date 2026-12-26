@@ -233,7 +233,7 @@ interface ValorPiso {
    * `resolver` la abre sola para los pendientes «Preguntar …».
    */
   contestar: (p: PreguntaAbierta) => void;
-  /** Alergias, crónicas y anticoagulante en su renglón: lo abierto, lo que se confirma y sus avisos (1410). */
+  /** Alergias, crónicas y anticoagulante en su renglón: lo abierto, lo que se confirma y sus avisos (1339). */
   antecedentes: AntecedentesDelPiso;
   /** Tareas de "Preparar para mañana" marcadas aquí antes de que el servidor responda. */
   tarea: (cirugiaId: string, tarea: TareaPreparacion, servidor: boolean) => boolean;
@@ -241,7 +241,7 @@ interface ValorPiso {
   avisar: (a: AvisoPiso) => void;
   /** El botón «Deshacer» de un aviso: lo deshace, regresa el pendiente a la lista y lo dice. */
   conDeshacer: <A extends unknown[]>(p: LoQueSeDeshace<A>) => NonNullable<AvisoPiso["accion"]>;
-  /** «Deshacer» de un hecho reciente de la lista (1411): al completar varios, cada uno trae el suyo. */
+  /** «Deshacer» de un hecho reciente de la lista (1344): al completar varios, cada uno trae el suyo. */
   deshacerHecho: (pendienteId: string, texto: string) => void;
   /** Manejo común del resultado de una acción: error o sesión vencida. */
   revisar: <T>(r: Resultado<T>) => r is { ok: true; valor: T };
@@ -273,6 +273,8 @@ interface ValorPiso {
     tipo: "rx_lesion" | "rx_control";
     paciente?: string;
   }) => void;
+  /** Cuándo se leyó el censo que se ve: distingue lo que ya trae el último guardado. */
+  versionCenso: string | undefined;
   /** Sube cada vez que se guarda una foto de pendiente: las listas de adjuntos se vuelven a leer. */
   versionFotos: number;
   /** Horas a partir de las cuales un pendiente abierto es alerta (banderas.censo, 0142). */
@@ -371,6 +373,7 @@ export function ProveedorPiso({
   umbralFuera = UMBRAL_FUERA_FABRICA,
   umbralEspera = UMBRAL_ESPERA_FABRICA,
   versionDatos,
+  versionCenso,
   rol = null,
   pacientes,
   configLabs = CONFIG_LABS_FABRICA,
@@ -396,6 +399,8 @@ export function ProveedorPiso({
    * «Preparar para mañana» ya confirmadas, que a partir de ahí vienen en los datos.
    */
   versionDatos?: string;
+  /** Cuándo se leyeron `pacientes` (`censo.generadoEn`): dice si traen ya lo que contestó la base (antecedentes). */
+  versionCenso: string | undefined;
   esJefe?: boolean;
   cuotaAdjuntos?: { archivos: number; mb: number };
   umbralAntiguedad?: number;
@@ -589,8 +594,14 @@ export function ProveedorPiso({
   // Pregunta del ingreso que se está contestando (D1: sin respuesta no se cierra).
   const [pregunta, setPregunta] = useState<PreguntaAbierta | null>(null);
   const contestar = useCallback((p: PreguntaAbierta) => setPregunta(p), []);
+  // Solo la que se cerró: un guardado que termina tarde no cierra la hoja del siguiente paciente.
+  const cerrarPregunta = useCallback(
+    (de: PreguntaAbierta) => setPregunta((p) => (p === de ? null : p)),
+    [],
+  );
   const ocultar = useCallback((id: string) => setOcultos((s) => new Set(s).add(id)), []);
   const { valor: antecedentes, tarjeta: choqueDeAntecedente } = useAntecedentesDelPiso({
+    versionCenso,
     avisar: mostrar,
     revisar,
     ocultar,
@@ -1159,6 +1170,7 @@ export function ProveedorPiso({
       evidencia,
       subirEstudio,
       versionFotos,
+      versionCenso,
       umbralAntiguedad,
       umbralFuera,
       umbralEspera,
@@ -1191,6 +1203,7 @@ export function ProveedorPiso({
       evidencia,
       subirEstudio,
       versionFotos,
+      versionCenso,
       umbralAntiguedad,
       umbralFuera,
       umbralEspera,
@@ -1267,7 +1280,7 @@ export function ProveedorPiso({
             ? createPortal(n, document.body)
             : n;
       })()}
-      <HojaPregunta abierta={pregunta} anotadoDe={anotadoDe} alCerrar={() => setPregunta(null)} />
+      <HojaPregunta abierta={pregunta} anotadoDe={anotadoDe} alCerrar={cerrarPregunta} />
       {choqueDeAntecedente}
       <HojaFormatos
         abierta={formatosDe}
@@ -1592,9 +1605,11 @@ export function ProveedorPiso({
           setEstudio(null);
           if (conFotos) setVersionFotos((v) => v + 1);
         }}
-        alGuardar={(resumen, cerro) => {
+        alGuardar={(resumen, pendienteId, cerro) => {
           setEstudio(null);
           const mensaje = [resumen, estudio?.paciente].filter(Boolean).join(" · ");
+          // Hecho desde ya: el censo y las fotos se releen por separado y, entre una y otra, se ofrecía contestarlo.
+          ocultar(pendienteId);
           mostrar({
             titulo:
               estudio?.tipo === "rx_control" ? "Foto de control guardada" : "Estudio guardado",

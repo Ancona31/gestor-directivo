@@ -100,7 +100,7 @@ const yaElegido = (nombre: string) => `Alguien más ya eligió al médico tratan
 
 /**
  * Guarda UN dato de los que faltan. Antes vuelve a leer qué falta: lo que otra persona ya contestó
- * no se pisa (los antecedentes, tampoco si se contestan justo en medio: van con lo visto, 1410), y el
+ * no se pisa (los antecedentes, tampoco si se contestan justo en medio: van con lo visto, 1339), y el
  * lado se guarda con la versión de este momento (crónicas y anticoagulante la mueven y no la devuelven).
  */
 export async function completarDatoDelIngreso(
@@ -168,6 +168,9 @@ export async function completarDatoDelIngreso(
       try {
         await contestarAntecedente(cliente, estanciaId, r.dato, r.respuesta, {
           visto: congelar({ [r.dato]: null }),
+          ninguna: r.respuesta.length === 0,
+          // Con clave queda recordado: el «Deshacer» de otra persona no borra lo que aquí se confirmó (1339).
+          clave: crypto.randomUUID(),
         });
         return listo;
       } catch (e) {

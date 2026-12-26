@@ -1,4 +1,4 @@
-# Acceso · actualizado 24-dic-2026
+# Acceso · actualizado 26-dic-2026
 
 Comprobado leyendo el código de `develop` (a99701e) y corriendo 34 pruebas SQL en una base local (32 de acceso y 2 del PIN del jefe): pasan. No se abrió la app ni se corrieron sus pruebas de pantalla. Lo marcado **[doc]** solo lo dicen documentos o la sesión anterior.
 
@@ -36,12 +36,13 @@ Buscado en `src/` y en las funciones y vistas de una base local con las 405 migr
 - **Pantallas:** `src/app/(publico)/{h,entrada,entrar,r,registro,e,enlace-apagado,instalar,recuperar-jefe,sin-acceso}`; en `(personal)`: `_acceso`, `bienvenida`, `desbloquear`, `proteger`, `elige-nombre`, `mi-acceso`, `configuracion/{personas,cuenta}`, `jefatura/{accesos,dispositivos,mi-pin,plantilla,residentes}`.
 - **Lógica:** `src/lib/acceso`; `src/lib/datos/{acceso,sesion,exigir-sesion,mis-equipos}.ts`; en `src/lib/servidor`, lo de entrada, códigos, PIN, huella, registro y arranque, y sus pares en `privilegiado/`.
 - **Tablas públicas:** `personal`, `medicos_base`, `residentes`, `sesiones_dispositivo`, `eventos_acceso`, `envios_codigo`, `fotos_perfil`, `suplencias_jefatura`, `moderadores_colegiada`, `colegiada_miembros`, `proveedores_miembros`. **Privadas:** PIN, códigos, huellas, teléfonos, invitaciones, solicitudes, direcciones y límites de intentos.
-- **Migraciones:** 0800–0827, 1003, 1004 y 1101 (antes, 0004, 0080–0083, 0597 y 0603). **Pruebas:** SQL `*acceso*`; e2e `acceso-*`, `configuracion-personas`, `pin-del-jefe`, `primer-arranque`.
+- **Migraciones:** 0800–0827, 1003, 1004, 1101, 1310, 1311 y 1320–1333 (antes, 0004, 0080–0083, 0597 y 0603). **Pruebas:** SQL `*acceso*`; e2e `acceso-*`, `configuracion-personas`, `pin-del-jefe`, `primer-arranque`.
 
 ## Reglas que no se ven en el código y por qué
 - **Un solo flujo, PIN de 6 y códigos de 4 para todos** (Ángel, 10-dic). No se proponen variantes por grupo.
 - **Nada del acceso depende de un paso manual que se pueda olvidar:** se hace solo, o `/api/salud` y Accesos dicen qué falta.
 - **PIN olvidado sin teléfono:** solo jefe o suplente (a la colegiada, el moderador), para que un residente no suplante a un médico de base.
+- **Los datos de un jefe y su baja los cambia un titular** (Ángel, 25-dic: «Solo el titular»). El suplente lleva a médicos de base y residentes.
 - **La colegiada solo ve colegiada; el proveedor, solo lo suyo.** «Pasarlo a Piso» quedó fuera a propósito.
 - **Códigos por Telegram sin bot.** No volver a proponerlo. Los enlaces viejos no tienen fecha tope hasta que alguien estrene el acceso nuevo.
 - **Una corrección y una revisión:** lo nuevo que salga se anota y se pregunta; no se encadenan auditorías (Ángel, 11-dic).
@@ -57,10 +58,17 @@ Buscado en `src/` y en las funciones y vistas de una base local con las 405 migr
 - **Usa:** marco y formato de Piso; `colegiada_personas` y bandeja del moderador de Quirófano; empresas de Material; envío de Telegram.
 - **Lo usan todos:** sesión, `src/proxy.ts`, bloqueo y `app.contexto_acceso()` (persona, unidad y grupo).
 
-## RELEVO 24-dic-2026
-- **Pedido en curso y en qué paso va:** ninguno de construcción. Este documento es el pedido 2026-12-24-5.
-- **Rama y PR, y qué falta subir:** la sesión anterior dijo no dejar nada por subir **[doc]**. Este archivo va en `acceso-estado-y-relevo`.
-- **Decisiones que no están escritas en otro lado:** «Sí, lo del catálogo de procedimientos lo decidí yo» (17-dic: la colegiada puede leerlo); «Si está bien» (17-dic: «Mi acceso» en una sola fila). Las demás están en `docs/especificacion/origen/acceso.md`.
-- **Lo que se intentó y no sirvió:** códigos de 8 números (Ángel los rechazó); la sexta ronda de auditoría quedó a medias y sin uso. La conversación anterior se leyó del 17 al 24-dic; lo previo sale de documentos.
-- **Preguntas abiertas, se espera a Ángel (las lleva el Project Manager; ninguna urge):** (1) ¿el no autorizado sigue a la vista 30 días en la bandeja?; (2) ¿el jefe que también modera ve en su bandeja las solicitudes de otros servicios, o solo en la colegiada, como hoy?; (3) ¿el registro de la colegiada pide el cargo? Hoy no.
-- **Primer paso de la siguiente sesión:** esperar pedido del Project Manager.
+## RELEVO 26-dic-2026
+- **Pedidos en curso:**
+  1. 2026-12-25-3 y 2026-12-25-4 (migraciones 1310 y 1311): terminados y unidos, PR 231 y 232.
+  2. 2026-12-26-20, fase 1 en Acceso (abajo).
+  3. 2026-12-26-29 y 2026-12-26-36, revisiones de los PR 246 y 256: entregadas.
+- **Fase 1, en los menos PR posibles** (Project Manager, 26-dic: cada vuelta de pruebas detiene a todos). Orden de unión: 251 → segundo PR. Números finales del 251: 1320–1333. Base lo revisó y pidió tres correcciones, ya hechas: deshacer una salida del rol la regresa a su lugar, deshacer la guardia regresa la que había en ese intento, y el rol no acepta una lista nula. Al avisar el verde, Base comprueba solo eso. **PR 251** (`acceso-guardados-rol`) lleva **A** (1320–1323: rotación y fin de acceso, solicitudes de registro, días y guardia del residente), **B** (1324–1326: rol, orden y arranque de guardias, crear, renombrar y activar), **C** (1327–1330: datos de colegiada, que Quirófano espera, y de proveedor, teléfono, identidad, formatos y tipo de hospital) y **D** (1331–1333: suplencia, altas y moderador, que no se dupliquen). El 253 se cerró porque el 251 ya lo contiene. **Segundo PR, E** (1334–1338, sin empezar): nombre, matrícula, turno, grado, baja y reactivar, que hoy rechazan de más y reintentar sin cerrar la hoja vuelve a fallar; las funciones que solo piden el comentario «guardado: <razón>»; y el cierre de los permisos directos en `residentes` y `asignaciones_semanales`. El turno fuera de cupo no se hizo: la clave tendría que mandarla `configuracion.ts`, de Base.
+- **Cómo se construye:** cada parte en su árbol (`git worktree`), con un ayudante; la sesión revisa, corre `build`, junta y sube. E nace de `acceso-guardados-rol`. PostgreSQL local se apaga entre ratos: `service postgresql start`.
+- **Decidido al construir** (por la sesión, no por Ángel): en el rol y la rotación lo que otro agregó se suma y solo choca el orden; al autorizar varias solicitudes se hacen las que siguen como se vieron, se dice cuántas y solo choca si no queda ninguna. Con la protección apagada se ve distinto: la bandeja dice si una solicitud no se resolvió, «Deshacer» en el rol enseña el orden que quedó, deshacer el tipo de hospital regresa la espera de cama, y quitar todas las marcas de prequirúrgicos ya se guarda.
+- **Trampas:** `revisar_guardado` va sola en su paso (dentro de un `and` el planificador puede quitarla). `app.guardado_ambito()` no sirve al moderador sin jefatura: la 1321 lee `proteccion_guardados` directo; «Admin» de la fase 6 tendrá que ponerse también en `app.solicitud_como_esta`. No se tocan `datos/jefatura/configuracion.ts`, `useCambios` ni `Pregunta` (de Base). `app.fn_actualizar_envio` la cambia Base en la fase 2: no se toca ni su comentario. **La salida del jefe y la limpieza de la pestaña al cambiar de persona las cambia Base** (pedido 2026-12-26-30): Acceso no las toca.
+- **Dudas para el Project Manager, van en el reporte de la fase 1:** (a) si dos inician las guardias por primera vez con distinto número, «Poner las mías» desactiva las que sobran, sin borrar nada: ¿está bien?; (b) deshacer «Desactivar» regresa la guardia al final de la rotación, como hoy. (c) Hoy se permite que dos suplencias de la misma persona se encimen a sabiendas: ¿se deja o se alarga la que hay? (d) Cerrar la tarjeta de choque, o «Dejar lo de ahora», descarta lo escrito en ese campo: la pieza de Base no distingue una cosa de la otra. (e) En proveedor, si chocan nombre y empresa salen dos tarjetas seguidas.
+- **Decisiones que no están escritas en otro lado:** «Sí, lo del catálogo de procedimientos lo decidí yo» (17-dic: la colegiada puede leerlo); «Si está bien» (17-dic: «Mi acceso» en una sola fila). Las demás, en `docs/especificacion/origen/acceso.md` y en `docs/mando/DECISIONES.md`.
+- **Cómo se trabaja** (Ángel, 26-dic): una sola sesión hasta terminar la aplicación; lo pesado lo hacen ayudantes que regresan 15 renglones o menos; lo decidido se anota al momento aquí. Al Project Manager se le escribe solo al terminar en verde, al detenerse o si hace falta una decisión.
+- **Preguntas abiertas, se espera a Ángel (las lleva el Project Manager; ninguna urge):** (1) ¿el no autorizado sigue a la vista 30 días en la bandeja?; (2) ¿el jefe que también modera ve en su bandeja las solicitudes de otros servicios, o solo en la colegiada, como hoy?; (3) ¿el registro de la colegiada pide el cargo? Hoy no. Hay además puntos reservados que lleva el PM; no se escriben aquí.
+- **Primer paso al retomar:** leer el índice de `mando`, ver las pruebas del PR 251 y seguir con E (`acceso-guardados-cierre`); al juntarla se renumera a partir del último número unido.

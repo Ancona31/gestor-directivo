@@ -2,6 +2,7 @@ import { SIN_COMPROBAR, comprobar } from "@/lib/acceso/sin-comprobar";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { codigoDeSqlstate } from "@/lib/datos/errores";
 import { jefeVigente } from "@/lib/datos/sesion";
+import { choqueDeError, type Choque } from "@/lib/dominio/guardado";
 
 /**
  * Piezas comunes de los casos de uso de la jefatura (docs/auditoria-arquitectura.md §6, punto 4).
@@ -10,7 +11,9 @@ import { jefeVigente } from "@/lib/datos/sesion";
  * unidad y el servicio salen solo de `s.jefe` (la sesión); la RLS sigue siendo la barrera.
  */
 
-export type Resultado<T = undefined> = { ok: true; valor: T } | { ok: false; error: string };
+/** `choque`: otra persona cambió antes el mismo dato (qué hay, quién y cuándo), para la tarjeta. */
+export type Resultado<T = undefined> =
+  { ok: true; valor: T } | { ok: false; error: string; choque?: Choque };
 
 /** Lo que devuelve un caso de uso: el resultado tal cual y si quien llama debe refrescar. */
 export interface Salida<T = undefined> {
@@ -55,6 +58,15 @@ export function mal(error: string): Salida<never> {
 /** Error que además recarga la pantalla (choque de versión: lo que se ve ya no es lo vigente). */
 export function malRefrescando(error: string): Salida<never> {
   return { resultado: { ok: false, error }, refrescar: true };
+}
+
+/** Si la base avisó que otra persona cambió antes el dato, la respuesta con ese choque; si no, null. */
+export function malPorChoque(error: {
+  hint?: string | null;
+  details?: string | null;
+}): Salida<never> | null {
+  const choque = choqueDeError(error);
+  return choque ? { resultado: { ok: false, error: CHOQUE, choque }, refrescar: true } : null;
 }
 
 /**

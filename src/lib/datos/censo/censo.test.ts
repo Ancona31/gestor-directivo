@@ -398,6 +398,8 @@ describe("censo del día armado", () => {
       // Alta demorada guardada (1126): quién la marcó y cuándo.
       { esquema: "app", nombre: "demoras_de_alta", args: {} },
       { esquema: "app", nombre: "ingresos_por_completar", args: {} },
+      // Preguntas cerradas con «No aplica» (1339): no se leen como «Ninguna» ni «No toma».
+      { esquema: "app", nombre: "antecedentes_sin_contestar", args: {} },
     ]);
     expect(c.config.glucosa_no_operable).toBe(180);
     expect(c.contadores).toMatchObject({

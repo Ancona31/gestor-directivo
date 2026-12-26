@@ -122,6 +122,22 @@ export function quitarDelRol(orden: readonly string[], id: string): string[] {
   return orden.filter((x) => x !== id);
 }
 
+/**
+ * Mi orden con lo que otra persona hizo mientras lo veía (app.mezclar_orden, 1324): los que ella
+ * agregó van al final y los que quitó no vuelven. Es lo que se propone cuando los dos movieron el
+ * orden: nadie sale solo porque mi pantalla no lo traía.
+ */
+export function ordenConLoDeOtros(
+  visto: readonly string[],
+  ahora: readonly string[],
+  mio: readonly string[],
+): string[] {
+  return [
+    ...mio.filter((id) => ahora.includes(id) || !visto.includes(id)),
+    ...ahora.filter((id) => !visto.includes(id) && !mio.includes(id)),
+  ];
+}
+
 /** Siguiente lugar libre al final del rol (para el alta de un médico de base). */
 export function siguienteLugarRol(lugares: readonly (number | null)[]): number {
   return Math.max(0, ...lugares.filter((n): n is number => typeof n === "number")) + 1;
@@ -155,17 +171,4 @@ export function listaDias(dias: readonly number[]): string {
   if (nombres.length === 0) return "Sin días";
   if (nombres.length === 1) return nombres[0];
   return `${nombres.slice(0, -1).join(", ")} y ${nombres[nombres.length - 1]}`;
-}
-
-/** Diferencia entre los días marcados y los vigentes: qué dar de alta y qué anular. */
-export function diferenciaDias(
-  vigentes: readonly number[],
-  marcados: readonly number[],
-): { agregar: number[]; quitar: number[] } {
-  const a = new Set(vigentes);
-  const b = new Set(marcados);
-  return {
-    agregar: [...b].filter((d) => !a.has(d)).sort((x, y) => x - y),
-    quitar: [...a].filter((d) => !b.has(d)).sort((x, y) => x - y),
-  };
 }

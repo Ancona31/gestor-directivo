@@ -45,12 +45,19 @@ import { ImprimirHojaCodigos, type TiraCodigo } from "../../_acceso/HojaCodigos"
 import { cambiarActivo, cambiarRotacion, cerrarDispositivosDe } from "../acciones";
 import { cambiarDireccionHospital } from "./acciones";
 import { AgregarPersonas } from "./AgregarPersonas";
+import { useTarjetaDeChoque } from "../_componentes/useTarjetaDeChoque";
 import { BandejaSolicitudes } from "./BandejaSolicitudes";
 import { InvitarConEnlace } from "./InvitarConEnlace";
 import { AgregarProveedores } from "./AgregarProveedores";
 import { FichaAcceso, type PedidoFicha, type VistaFicha } from "./FichaAcceso";
 import type { LecturaAccesos } from "./datos";
 import { TONO_INSIGNIA } from "./tonos";
+import { congelar, vistoTrasChoque, type Visto } from "@/lib/dominio/guardado";
+import {
+  escribirRotacion,
+  textoRotacion,
+  type RotacionVista,
+} from "@/lib/dominio/guardado-personas";
 import { guardarAccion, noSabemos } from "@/lib/navegacion/acciones";
 
 type Filtro = "" | "medico_base" | "residente" | "colegiada";
@@ -130,7 +137,14 @@ export function Accesos({
   const [hojaAbierta, setHojaAbierta] = useState(false);
   const [quitarFoto, setQuitarFoto] = useState<PersonaAcceso | null>(null);
   const [baja, setBaja] = useState<PersonaAcceso | null>(null);
-  const [fechaFin, setFechaFin] = useState<{ p: PersonaAcceso; valor: string } | null>(null);
+  const [fechaFin, setFechaFin] = useState<{
+    p: PersonaAcceso;
+    valor: string;
+    /** Lo que decía al abrir: esta pantalla solo enseña la fecha. */
+    visto: Visto<RotacionVista>;
+    clave: string;
+  } | null>(null);
+  const { abrir: abrirChoque, tarjeta: tarjetaDeChoque } = useTarjetaDeChoque();
   const [faltantes, setFaltantes] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -169,6 +183,39 @@ export function Accesos({
   function avisar(texto: string) {
     setError(null);
     setAviso(texto);
+  }
+
+  function guardarFin(
+    p: PersonaAcceso,
+    fin: string | null,
+    visto: Visto<RotacionVista>,
+    clave: string,
+  ) {
+    iniciar(async () => {
+      const r = await cambiarRotacion(p.id, true, fin, { visto, clave }).catch(noSabemos);
+      if (!r.ok) {
+        const choque = "choque" in r ? r.choque : undefined;
+        if (!choque) return setError(r.error);
+        setFechaFin(null);
+        return abrirChoque(choque, {
+          modo: "elegir",
+          titulo: "La rotación ya cambió",
+          descripcion: nombreTres(p.nombre),
+          escribir: (_, valor) => escribirRotacion(valor, anio),
+          tuyo: textoRotacion({ fin }, anio),
+          alAbrir: `Al abrir decía «${textoRotacion({ fin: p.fin }, anio)}»`,
+          textoDejar: "Dejar lo de ahora",
+          textoPoner: "Poner lo mío",
+          alPoner: () => guardarFin(p, fin, vistoTrasChoque(visto, choque), crypto.randomUUID()),
+        });
+      }
+      setFechaFin(null);
+      avisar(
+        fin
+          ? `${nombreTres(p.nombre)} rota hasta el ${fechaCorta(fin, anio)}: ese día termina su acceso.`
+          : `${nombreTres(p.nombre)} es rotante, sin fecha de fin.`,
+      );
+    });
   }
 
   function aLaHoja(p: PersonaAcceso, codigo: string, venceEn: string) {
@@ -228,7 +275,12 @@ export function Accesos({
         );
       case "fecha_fin":
         setFicha(null);
-        return setFechaFin({ p, valor: p.fin ?? "" });
+        return setFechaFin({
+          p,
+          valor: p.fin ?? "",
+          visto: congelar({ rotacion: { fin: p.fin } }),
+          clave: crypto.randomUUID(),
+        });
       case "quitar_foto":
         setFicha(null);
         return setQuitarFoto(p);
@@ -756,19 +808,8 @@ export function Accesos({
             variante="plano"
             cargando={ocupado}
             onClick={() => {
-              const f = fechaFin;
-              if (!f) return;
-              iniciar(async () => {
-                const fin = f.valor || null;
-                const r = await cambiarRotacion(f.p.id, true, fin).catch(noSabemos);
-                if (!r.ok) return setError(r.error);
-                setFechaFin(null);
-                avisar(
-                  fin
-                    ? `${nombreTres(f.p.nombre)} rota hasta el ${fechaCorta(fin, anio)}: ese día termina su acceso.`
-                    : `${nombreTres(f.p.nombre)} es rotante, sin fecha de fin.`,
-                );
-              });
+              if (fechaFin)
+                guardarFin(fechaFin.p, fechaFin.valor || null, fechaFin.visto, fechaFin.clave);
             }}
           >
             Guardar
@@ -784,12 +825,17 @@ export function Accesos({
             type="date"
             min={hoy}
             value={fechaFin?.valor ?? ""}
-            onChange={(e) => setFechaFin((f) => (f ? { ...f, valor: e.target.value } : f))}
+            onChange={(e) =>
+              setFechaFin((f) =>
+                f ? { ...f, valor: e.target.value, clave: crypto.randomUUID() } : f,
+              )
+            }
             className={clasesControl}
           />
           <p className="px-4 text-pie text-texto-secundario">Ese día su acceso se apaga solo.</p>
         </div>
       </Hoja>
+      {tarjetaDeChoque}
 
       <Alerta
         abierto={cambiarDireccion}

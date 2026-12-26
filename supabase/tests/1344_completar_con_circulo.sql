@@ -1,10 +1,10 @@
--- 1411 · Completar con el círculo: «Deshacer» de completar, asignar, tomar una foto o capturar laboratorios regresa solo
+-- 1344 · Completar con el círculo: «Deshacer» de completar, asignar, tomar una foto o capturar laboratorios regresa solo
 -- lo propio. Cada cambio es una fila nueva en cadena. Con el interruptor encendido y apagado. Dos hospitales y otro
--- servicio del mismo hospital: la vecina no ve ni toca nada. Lo que pasa a la vez está en 1411_completar_a_la_vez.sh.
+-- servicio del mismo hospital: la vecina no ve ni toca nada. Lo que pasa a la vez está en 1344_completar_a_la_vez.sh.
 -- Todo inventado.
 begin;
 
-create function pg_temp.k(n text) returns uuid language sql immutable as $$ select md5('1411-' || n)::uuid $$;
+create function pg_temp.k(n text) returns uuid language sql immutable as $$ select md5('1344-' || n)::uuid $$;
 create function pg_temp.soy(n text) returns void language sql as
   $$ select set_config('request.jwt.claim.sub', pg_temp.k(n)::text, true) $$;
 create function pg_temp.falla(q text) returns jsonb language plpgsql as $$
@@ -20,10 +20,10 @@ end $$;
 -- ua: Ortopedia (Ana y Beto) y Cirugía (Dora). ub: Ortopedia (Carla).
 insert into public.unidades (id, nombre) values (pg_temp.k('ua'), 'Hospital A'), (pg_temp.k('ub'), 'Hospital B');
 insert into public.servicios (id, unidad_id, nombre, clave) values
-  (pg_temp.k('sa'), pg_temp.k('ua'), 'Ortopedia', 'g1411-a'), (pg_temp.k('sd'), pg_temp.k('ua'), 'Cirugía', 'g1411-d'),
-  (pg_temp.k('sb'), pg_temp.k('ub'), 'Ortopedia', 'g1411-b');
+  (pg_temp.k('sa'), pg_temp.k('ua'), 'Ortopedia', 'g1344-a'), (pg_temp.k('sd'), pg_temp.k('ua'), 'Cirugía', 'g1344-d'),
+  (pg_temp.k('sb'), pg_temp.k('ub'), 'Ortopedia', 'g1344-b');
 insert into public.configuracion_servicio (servicio_id, unidad_id)
-  select id, unidad_id from public.servicios where clave like 'g1411-%';
+  select id, unidad_id from public.servicios where clave like 'g1344-%';
 create temp table gente (n text, u text, s text, t text default 'residente');
 insert into gente values ('ana', 'ua', 'sa'), ('beto', 'ua', 'sa'), ('dora', 'ua', 'sd'), ('carla', 'ub', 'sb');
 insert into gente values ('dina', 'ua', 'sd', 'medico_base'), ('ciro', 'ub', 'sb', 'medico_base');
@@ -33,7 +33,7 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo)
 insert into public.residentes (personal_id, unidad_id, servicio_id, grado)
   select pg_temp.k('p-' || n), pg_temp.k(u), pg_temp.k(s), 'R2' from gente where t = 'residente';
 insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula, turno, orden_rol)
-  select pg_temp.k('p-' || n), pg_temp.k(u), pg_temp.k(s), '9914110' || row_number() over (order by n), 'matutino', 1
+  select pg_temp.k('p-' || n), pg_temp.k(u), pg_temp.k(s), '9913440' || row_number() over (order by n), 'matutino', 1
     from gente where t = 'medico_base';
 do $$
 declare x record; v text; s text := '';

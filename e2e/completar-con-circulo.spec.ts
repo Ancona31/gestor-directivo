@@ -14,7 +14,7 @@ import {
   type Jefatura,
 } from "./apoyo/supabase";
 
-// Completar pendientes, «Opción A con círculo» (maqueta aprobada por Ángel, 26-dic-2026; 1411): el círculo hace lo
+// Completar pendientes, «Opción A con círculo» (maqueta aprobada por Ángel, 26-dic-2026; 1344): el círculo hace lo
 // que sigue en un toque, igual para el residente, el jefe y el médico de base; tocar la tarjeta la abre ahí mismo con
 // sus fotos y Completar · Foto · Asignar; todo con «Deshacer», que no toca lo de otra persona. Datos ficticios.
 test.skip(!haySupabase, motivoSinSupabase);

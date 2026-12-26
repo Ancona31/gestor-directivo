@@ -47,10 +47,10 @@ export interface CirugiaParaIngreso {
   sangradoMl: number | null;
   mayor: boolean;
   cirujano: { id: string; nombre: string } | null;
-  /** De la última estancia del paciente en el servicio; null si no la hubo. */
+  /** De la última estancia del paciente en el servicio; null si no la hubo. Cada dato, null si nadie lo contestó. */
   antecedentes: {
-    comorbilidades: string[];
-    anticoagulante: boolean;
+    comorbilidades: string[] | null;
+    anticoagulante: boolean | null;
     anticoagulanteDetalle: string | null;
   } | null;
 }
@@ -124,8 +124,8 @@ interface Crudo {
     mayor: boolean;
     cirujano: { id: string; nombre: string } | null;
     antecedentes: {
-      comorbilidades: string[];
-      anticoagulante: boolean;
+      comorbilidades: string[] | null;
+      anticoagulante: boolean | null;
       anticoagulante_detalle: string | null;
     } | null;
   }[];
@@ -181,7 +181,8 @@ export function armarDatosParaIngreso(
       cirujano: x.cirujano,
       antecedentes: x.antecedentes
         ? {
-            comorbilidades: x.antecedentes.comorbilidades ?? [],
+            // null: en el internamiento anterior nadie lo contestó (1339). No es «ninguna»: se pregunta.
+            comorbilidades: x.antecedentes.comorbilidades,
             anticoagulante: x.antecedentes.anticoagulante,
             anticoagulanteDetalle: x.antecedentes.anticoagulante_detalle,
           }

@@ -190,7 +190,7 @@ begin
     assert n.id <> original.id;
     assert n.nacio_en = original.nacio_en, format('vuelta %s: %s', i, to_jsonb(n));
     assert n.nacio_de = original.id, 'el rastro apunta al original, no al eslabón anterior';
-    -- 1411: es el mismo pendiente: quién lo pidió y cuándo, los del original. Quién deshizo, aparte.
+    -- 1344: es el mismo pendiente: quién lo pidió y cuándo, los del original. Quién deshizo, aparte.
     assert (n.creado_en, n.creado_por) is not distinct from (original.creado_en, original.creado_por), to_jsonb(n)::text;
     assert n.datos #>> '{deshecho,por}' = (select x.cerrado_por::text from public.pendientes x where x.id = n.anterior_id), to_jsonb(n)::text;
   end loop;

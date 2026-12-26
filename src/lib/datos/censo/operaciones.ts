@@ -829,53 +829,74 @@ export async function crearPendiente(
 export interface AntecedenteGuardado {
   /** Cómo queda dicho («Alergia: Penicilina»); null si ya se había recibido este mismo envío. */
   nota: string | null;
-  /** La lista que quedó, con lo que otra persona haya anotado antes. */
+  /** Lo que quedó, con lo que otra persona haya anotado antes. null: sin preguntar. */
   quedo: string[] | null;
-  /** Otra persona ya lo había anotado: no hay nada propio que deshacer. */
-  yaEstaba: boolean;
+  /** Su pregunta quedó abierta (se quitó lo último, o alguien la abrió). */
+  abierta: boolean;
+  /** false: ya estaba igual y no se cambió nada; no hay nada propio que deshacer. */
+  cambio: boolean;
+  /** Cuándo la base leyó `quedo`: una lectura del censo anterior ya no dice lo de ahora. */
+  leidoEn: string;
 }
 
 /**
  * Contestar una pregunta del ingreso (alergias, crónicas o anticoagulante) y cerrar su pendiente (0310). `respuesta`
- * vacía = «Sin alergias conocidas», «Ninguna» o «No toma». Agregar suma a lo que haya; quitar pide `confirmado`, la
- * lista que se enseñó (1410). Si otra persona cambió algo, lanza un ErrorCenso con su `choque`.
+ * vacía con `ninguna` = «Sin alergias conocidas», «Ninguna» o «No toma»; vacía sin ella = se quitó lo último y vuelve a
+ * preguntarse. Agregar suma a lo que haya; quitar pide `confirmado`, la lista que se enseñó (1339). Si otra persona cambió algo, lanza un ErrorCenso con su `choque`.
  */
 export async function contestarAntecedente(
   cliente: ClienteSupabase,
   estanciaId: string,
   pregunta: PreguntaAntecedente,
   respuesta: string[],
-  con: { visto: Visto<AntecedenteVisto>; clave?: string; confirmado?: string[] },
+  con: {
+    visto: Visto<AntecedenteVisto>;
+    ninguna: boolean;
+    clave?: string;
+    confirmado?: string[];
+  },
 ): Promise<AntecedenteGuardado> {
   const r = (await llamar(cliente, "fn_contestar_antecedente", {
     p_estancia: estanciaId,
     p_pregunta: pregunta,
     p_respuesta: respuesta,
     p_visto: con.visto,
+    p_ninguna: con.ninguna,
     ...sinVacios({ p_clave: con.clave, p_confirmado: con.confirmado }),
-  })) as { nota: string | null; respuesta: string[] | null; ya_estaba?: boolean };
-  return { nota: r.nota, quedo: r.respuesta, yaEstaba: r.ya_estaba === true };
+  })) as {
+    nota: string | null;
+    respuesta: string[] | null;
+    abierta: boolean;
+    cambio: boolean;
+    leido_en: string;
+  };
+  return {
+    nota: r.nota,
+    quedo: r.respuesta,
+    abierta: r.abierta,
+    cambio: r.cambio,
+    leidoEn: r.leido_en,
+  };
 }
 
 /**
- * «Deshacer» de lo que se acaba de anotar: `deshace` es la clave de ese guardado; `quedo` y `antes`, lo que la persona
- * dejó y lo que veía. Conserva lo que otra persona haya anotado en medio; si ya no se puede, lanza con su `choque`.
+ * «Deshacer» de lo que se acaba de anotar: `deshace` es la clave de ese guardado. La base regresa lo que ese guardado
+ * reemplazó, en su lugar, y conserva lo que otra persona haya anotado en medio; si alguien lo tocó después, no escribe y
+ * lanza con su `choque`.
  */
 export async function deshacerAntecedente(
   cliente: ClienteSupabase,
   estanciaId: string,
   pregunta: PreguntaAntecedente,
-  x: { deshace: string; quedo: string[]; antes: string[]; clave: string },
-): Promise<{ quedo: string[] | null }> {
+  x: { deshace: string; clave: string },
+): Promise<{ quedo: string[] | null; abierta: boolean; leidoEn: string }> {
   const r = (await llamar(cliente, "fn_deshacer_antecedente", {
     p_estancia: estanciaId,
     p_pregunta: pregunta,
     p_deshace: x.deshace,
-    p_quedo: x.quedo,
-    p_antes: x.antes,
     p_clave: x.clave,
-  })) as { respuesta: string[] | null };
-  return { quedo: r.respuesta };
+  })) as { respuesta: string[] | null; abierta: boolean; leido_en: string };
+  return { quedo: r.respuesta, abierta: r.abierta, leidoEn: r.leido_en };
 }
 
 /** Resolver con un toque; devuelve el encadenado ("¿ya se tomaron?") si se abrió o sigue abierto. */
@@ -899,7 +920,7 @@ export async function resolverPendiente(
  * "Deshacer" tras resolver con un toque (0070): abre uno nuevo igual, encadenado al que se cerró
  * (lo cerrado no se reabre), y cancela el "¿ya se tomaron?" que haya abierto ese cierre. Solo
  * quien lo cerró y dentro de 10 minutos. Repetirlo devuelve el mismo; si otra persona ya lo volvió a
- * cerrar, lo dice y no lo reabre (1411). `clave`: la del toque, para reintentar sin deshacer de más.
+ * cerrar, lo dice y no lo reabre (1344). `clave`: la del toque, para reintentar sin deshacer de más.
  */
 export async function deshacerPendiente(
   cliente: ClienteSupabase,
@@ -914,7 +935,7 @@ export async function deshacerPendiente(
 }
 
 /**
- * «Deshacer» de un hecho de la lista (1411): lo que lo cerró, sea el toque, la captura o la valoración. La base elige.
+ * «Deshacer» de un hecho de la lista (1344): lo que lo cerró, sea el toque, la captura o la valoración. La base elige.
  */
 export async function deshacerHecho(
   cliente: ClienteSupabase,
@@ -928,7 +949,7 @@ export async function deshacerHecho(
   );
 }
 
-/** «Deshacer» de asignar (1411): regresa a quien lo tenía, si nadie lo cambió después de `quedo`. */
+/** «Deshacer» de asignar (1344): regresa a quien lo tenía, si nadie lo cambió después de `quedo`. */
 export async function deshacerAsignacion(
   cliente: ClienteSupabase,
   pendienteId: string,
@@ -942,13 +963,13 @@ export async function deshacerAsignacion(
   );
 }
 
-/** «Deshacer» de una foto recién guardada en un pendiente (1411): se anula, no se borra. */
+/** «Deshacer» de una foto recién guardada en un pendiente (1344): se anula, no se borra. */
 export async function deshacerFoto(cliente: ClienteSupabase, archivoId: string): Promise<void> {
   await llamar(cliente, "fn_deshacer_foto", { p_archivo: archivoId });
 }
 
 /**
- * «Deshacer» de una captura de laboratorios (1411): anula sus números y su hoja, y lo que cerró vuelve a
+ * «Deshacer» de una captura de laboratorios (1344): anula sus números y su hoja, y lo que cerró vuelve a
  * quedar pendiente. Solo quien la capturó y dentro de 10 minutos.
  */
 export async function deshacerBateria(cliente: ClienteSupabase, bateriaId: string): Promise<void> {

@@ -1,5 +1,4 @@
--- 1411 · Piso: completar con el círculo, y «Deshacer» que no toca lo de otra persona (pedido 2026-12-26-19).
--- NÚMERO PROVISIONAL: 1411 aparta el lugar; se cambia al unir el PR.
+-- 1344 · Piso: completar con el círculo, y «Deshacer» que no toca lo de otra persona (pedido 2026-12-26-19).
 -- Origen: maqueta aprobada por Ángel el 26-dic-2026, opción A.
 --
 --  · app.fn_deshacer_pendiente recibe una clave y mira toda la cadena: si después de deshacer otra persona volvió a
@@ -65,7 +64,7 @@ begin
       new.nacio_en := a.nacio_en;
       new.nacio_de := coalesce(a.nacio_de, a.id);
       new.proceso_desde := a.proceso_desde;
-      -- 1411: «Deshacer» no es pedirlo de nuevo: sigue siendo de quien lo pidió, cuando lo pidió. Quién deshizo
+      -- 1344: «Deshacer» no es pedirlo de nuevo: sigue siendo de quien lo pidió, cuando lo pidió. Quién deshizo
       -- queda en la fila nueva.
       if app.pendiente_deshecho(new) then
         new.datos := new.datos || jsonb_build_object('deshecho', jsonb_build_object('por', new.creado_por, 'en', now()));
@@ -167,7 +166,7 @@ begin
   if new.datos ? 'resultado_en' and new.anterior_id is null then
     raise exception 'Lo capturado lo anota la base' using errcode = '22023';
   end if;
-  -- 1411: al deshacer, lo ya capturado sigue con el pendiente.
+  -- 1344: al deshacer, lo ya capturado sigue con el pendiente.
   if new.datos ? 'capturados'
      and not exists (select from public.pendientes x
                       where x.id = new.anterior_id and x.servicio_id = new.servicio_id and x.tipo = new.tipo
@@ -240,7 +239,7 @@ as $function$
                  and a.subido_en is not null))
     || case when p.tipo in ('rx_lesion', 'rx_control')
             then jsonb_build_object('momento', app.momento_de_estudio(p)) else '{}'::jsonb end
-    -- 1411: la última vez que se deshizo, quién y cuándo.
+    -- 1344: la última vez que se deshizo, quién y cuándo.
     || case when p.datos ? 'deshecho'
             then jsonb_build_object('deshecho', jsonb_build_object(
               'por', (select jsonb_build_object('id', m.id, 'nombre', m.nombre_completo) from public.personal m
@@ -274,7 +273,7 @@ begin
   select t.unidad_id, t.servicio_id, p_a, t.estancia_id, t.persona_id, t.origen, t.tomada_en, t.ultimo_avance_en from t;
 end $$;
 
--- 0380, 1411: lo reabierto al deshacer sigue prioritario y con quien lo tenía.
+-- 0380, 1344: lo reabierto al deshacer sigue prioritario y con quien lo tenía.
 create or replace function app.prioridad_sigue_al_reabierto() returns trigger
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 begin
@@ -313,7 +312,7 @@ begin
   -- Mismo orden de candados que las demás operaciones: estancia y luego sus filas hijas.
   e := app.censo_tomar_estancia(v_estancia);
   select * into p from public.pendientes where id = p_pendiente for update;
-  -- 1411: el reintento de un «Deshacer» sin respuesta contesta lo mismo; no vuelve a deshacer lo que siguió.
+  -- 1344: el reintento de un «Deshacer» sin respuesta contesta lo mismo; no vuelve a deshacer lo que siguió.
   r := app.guardado_repetido(p_clave, 'deshacer_pendiente', jsonb_build_object('pendiente', p_pendiente));
   if r is not null then
     return jsonb_build_object('repetido', true, 'cancelado', null, 'pendiente',
@@ -329,7 +328,7 @@ begin
       perform app.guardado_listo(p_clave, jsonb_build_object('pendiente_id', p.id));
       return jsonb_build_object('pendiente', to_jsonb(p), 'cancelado', null, 'solicitud_deshecha', null);
     end if;
-    -- 1411: la suya ya la había deshecho, y otra persona volvió a pedirlo: esa se queda (también ante el jefe).
+    -- 1344: la suya ya la había deshecho, y otra persona volvió a pedirlo: esa se queda (también ante el jefe).
     if s.registrada_por is distinct from v_yo
        and exists (select from public.pendiente_solicitudes x
                     where x.servicio_id = v_servicio and x.pendiente_id = p.id and x.registrada_por = v_yo
@@ -350,7 +349,7 @@ begin
   end if;
 
   -- ¿Ya se deshizo? Manda la última fila de la cadena: abierta, se contesta esa; si alguien ya la volvió a cerrar,
-  -- se dice quién y no se reabre (1411).
+  -- se dice quién y no se reabre (1344).
   n := app.pendiente_siguiente(p);
   if n.estado = 'abierto' then
     perform app.guardado_listo(p_clave, jsonb_build_object('pendiente_id', n.id));
@@ -370,7 +369,7 @@ begin
   if p.tipo in ('a_cargo_otro_servicio', 'envio_tercer_nivel') then
     raise exception 'Ese pendiente se registra con su propia operación' using errcode = '22023';
   end if;
-  -- 1411: otra persona ya le anotó algo a lo hecho. Reabrirlo escondería su nota.
+  -- 1344: otra persona ya le anotó algo a lo hecho. Reabrirlo escondería su nota.
   select x.nombre_completo into v_quien
     from public.pendiente_resultados_agregados g join public.personal x on x.id = g.creado_por
    where g.servicio_id = v_servicio and g.pendiente_id = p.id and g.creado_por is distinct from v_yo
@@ -449,7 +448,7 @@ begin
   if p.estado <> 'resuelto' then
     raise exception 'Solo a un pendiente ya cerrado como hecho' using errcode = 'P0001';
   end if;
-  -- 1411: si lo deshicieron mientras se escribía, la nota quedaría en una fila que ya nadie ve.
+  -- 1344: si lo deshicieron mientras se escribía, la nota quedaría en una fila que ya nadie ve.
   if exists (select from public.pendientes x
               where x.anterior_id = p.id and x.tipo = p.tipo and x.servicio_id = v_servicio) then
     raise exception 'Ese pendiente se deshizo y sigue abierto: anótalo ahí' using errcode = 'P0001';
@@ -467,7 +466,7 @@ begin
   return jsonb_build_object('agregado', to_jsonb(r), 'repetido', false);
 end $function$;
 comment on function app.fn_agregar_resultado_pendiente(uuid, text, uuid) is
-  'guardado: agrega un renglón a un pendiente hecho, con quién y cuándo; no reescribe el cierre (0671, 0979, 1411)';
+  'guardado: agrega un renglón a un pendiente hecho, con quién y cuándo; no reescribe el cierre (0671, 0979, 1344)';
 
 -- Asignar dice si cambió algo: sin cambio (ya lo tenía esa persona) no hay nada propio que deshacer.
 create or replace function app.fn_asignar_pendiente(p_pendiente uuid, p_para uuid DEFAULT NULL::uuid, p_clave uuid DEFAULT NULL::uuid)
@@ -735,7 +734,7 @@ begin
   end if;
   select coalesce(array_agg(l.id::text), '{}') into v_labs
     from public.laboratorios l where l.bateria_id = b.id and l.servicio_id = v_servicio;
-  -- 1411: lo que otra persona ya terminó con estos números (los que faltaban, su foto o atender el valor) se queda, y
+  -- 1344: lo que otra persona ya terminó con estos números (los que faltaban, su foto o atender el valor) se queda, y
   -- con él los números.
   for x in select * from public.pendientes y
             where y.servicio_id = v_servicio and y.estancia_id = b.estancia_id and y.estado = 'resuelto'
@@ -1048,7 +1047,7 @@ begin
                'nota', l.cierre_nota, 'reabierto', l.reabierto,
                'serie', app.serie_de_pendiente(l.id, v_servicio),
                'resultado', case when l.estado <> 'abierto' then app.resultado_de_pendiente_id(l.id, v_servicio) end,
-               -- 1411: fotos vivas, también las de antes de un «Deshacer».
+               -- 1344: fotos vivas, también las de antes de un «Deshacer».
                'fotos', (select count(*) from public.adjuntos j join public.archivos a on a.id = j.archivo_id
                           where j.servicio_id = v_servicio and a.subido_en is not null and a.anulado_en is null
                             and j.pendiente_id = any (case when l.anterior_id is null then array[l.id]

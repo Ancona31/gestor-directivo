@@ -108,6 +108,7 @@ import {
   altaDetenidaEnRojo,
   cuantosMios,
   esUrgenteSinPedir,
+  ingresoSinCama,
   mananaEnRojo,
   pasoElCorte,
   programadoEnRojo,
@@ -122,6 +123,7 @@ import {
   resumenPiso,
   resumenProgramados,
   resumenSalidas,
+  totalDeCirugias,
   type CirugiaDeManana,
   type ResumenSeccion,
 } from "@/lib/dominio/hoy/secciones";
@@ -328,6 +330,7 @@ export function HoyEnElPiso(props: PropsHoy) {
       esJefe={props.esJefe}
       rol={props.rol ?? (props.esJefe ? "jefe" : null)}
       pacientes={props.censo.pacientes}
+      versionCenso={props.censo.generadoEn}
       versionDatos={props.hoy.generado_en}
       cuotaAdjuntos={{
         archivos: props.censo.config.adjuntos_max_por_estancia,
@@ -723,7 +726,7 @@ function Contenido({
           icono: "cama",
           color: "naranja",
           vacio: "Todos los ingresos nuevos tienen cama.",
-          filas: nuevos.filter((i) => i.cama === null && !camaAjena(i) && !i.egresado).map(nuevo),
+          filas: nuevos.filter(ingresoSinCama).map(nuevo),
         };
       case "alt":
         return {
@@ -796,7 +799,7 @@ function Contenido({
           icono: "cama",
           color: "naranja",
           vacio: "Todos los ingresos tienen cama.",
-          filas: ing.filter((i) => i.cama === null && !camaAjena(i) && !i.egresado).map(ingreso),
+          filas: ing.filter(ingresoSinCama).map(ingreso),
         };
       // Los ingresos de la guardia en curso, aunque el cuadro siga congelado en la pasada.
       case "ingh":
@@ -838,7 +841,7 @@ function Contenido({
                 icono: "cama",
                 color: "naranja",
                 vacio: "Todos los ingresos de hoy tienen cama.",
-                filas: l.filter((i) => i.cama === null && !camaAjena(i) && !i.egresado).map(deHoy),
+                filas: l.filter(ingresoSinCama).map(deHoy),
               };
       }
       case "egd":
@@ -862,6 +865,15 @@ function Contenido({
           color: "indigo",
           vacio: pasada ? "Sin cirugías en la guardia pasada." : "Sin cirugías hoy.",
           filas: cx.map(cirugia),
+        };
+      // La cifra «hoy» de Quirófano: la guardia que va, aunque el cuadro siga en la pasada.
+      case "qxh":
+        return {
+          titulo: "Cirugías de hoy",
+          icono: "bisturi",
+          color: "indigo",
+          vacio: "Sin cirugías hoy.",
+          filas: hoy.cirugias_hoy.lista.map(cirugia),
         };
       case "qxr":
         return {
@@ -1918,13 +1930,13 @@ function Contenido({
           <span
             data-conteo-alerta={antiguos.enAlerta}
             className={clases(
-              "truncate text-pie",
+              "text-pie",
               antiguos.enAlerta ? "font-semibold text-naranja-texto" : "text-texto-secundario",
             )}
           >
             {textoEnAlerta(antiguos)}
           </span>
-          <span className="truncate text-pie text-texto-secundario">
+          <span className="text-pie text-texto-secundario">
             El más viejo, {haceCuanto(masViejo.nacio_en, antiguos.generadoEn)}
           </span>
         </span>
@@ -1958,6 +1970,7 @@ function Contenido({
       clave="pendientes"
       id="pendientes-del-piso"
       titulo="Pendientes del piso"
+      derecha="ahora"
       cuenta={totalPendientes || null}
       rojo={resumenPend.rojo}
       vacia={resumenPend.vacia}
@@ -2017,7 +2030,7 @@ function Contenido({
     ingresos: ingG.total,
     egresos: egG.total,
     cirugias: {
-      programadas: cxG.programadas,
+      total: totalDeCirugias(cxG),
       realizadas: cxG.realizadas,
       porOperar: cxG.por_operar,
     },
@@ -2130,6 +2143,8 @@ function Contenido({
                     texto="sin cama"
                     alTocar={() => setLista("ingsc")}
                   />
+                  {/* Los ingresos son de la guardia; cómo están, de este momento. */}
+                  <span>ahora</span>
                 </>
               }
             >
@@ -2168,7 +2183,7 @@ function Contenido({
             <CeldaGuardia
               icono="tijeras"
               rotulo="Cirugías"
-              data-cirugias-guardia={cxG.programadas}
+              data-cirugias-guardia={totalDeCirugias(cxG)}
               // Sin la cifra del pase (no es el jefe), a lo ancho en el teléfono: sin hueco.
               className={cifrasPase ? undefined : "col-span-2 @min-[560px]:col-span-1"}
               linea={
@@ -2191,12 +2206,12 @@ function Contenido({
               <button
                 type="button"
                 onClick={() => setLista(cxG.realizadas ? "qxr" : "qx")}
-                aria-label={`Cirugías: ${cxG.realizadas} realizadas de ${cxG.programadas} programadas`}
+                aria-label={`Cirugías: ${cxG.realizadas} de ${totalDeCirugias(cxG)} realizadas`}
                 className={clases(TOCABLE, "flex items-center gap-2 self-start")}
               >
                 <Anillo
                   valor={cxG.realizadas}
-                  total={cxG.programadas}
+                  total={totalDeCirugias(cxG)}
                   color="var(--color-sistema-indigo)"
                 />
                 <CifraGrande
@@ -2204,7 +2219,7 @@ function Contenido({
                     <>
                       {cxG.realizadas}
                       <span className="text-subencabezado font-semibold text-texto-secundario">
-                        /{cxG.programadas}
+                        /{totalDeCirugias(cxG)}
                       </span>
                     </>
                   }
@@ -2355,6 +2370,7 @@ function Contenido({
     <Bloque
       clave="salidas"
       titulo="Salidas"
+      derecha="ahora"
       cuenta={totalSalidas || null}
       rojo={resumenSal.rojo}
       vacia={resumenSal.vacia}
@@ -2687,11 +2703,11 @@ function Contenido({
       derecha={
         <button
           type="button"
-          onClick={() => setLista("qx")}
-          aria-label={`Cirugías de hoy: ${hoy.cirugias_hoy.realizadas} de ${hoy.cirugias_hoy.programadas} realizadas`}
+          onClick={() => setLista("qxh")}
+          aria-label={`Cirugías de hoy: ${hoy.cirugias_hoy.realizadas} de ${totalDeCirugias(hoy.cirugias_hoy)} realizadas`}
           className={clases(TOCABLE, "text-pie font-semibold text-texto tabular-nums")}
         >
-          {hoy.cirugias_hoy.realizadas}/{hoy.cirugias_hoy.programadas}{" "}
+          {hoy.cirugias_hoy.realizadas}/{totalDeCirugias(hoy.cirugias_hoy)}{" "}
           <span className="font-normal text-texto-secundario">hoy</span>
         </button>
       }
@@ -2736,7 +2752,7 @@ function Contenido({
         id="cuerpo-piso"
         data-rojo={resumenOcupacion.rojo ? "si" : undefined}
         icono="cama"
-        rotulo="Ocupación"
+        rotulo="Ocupación ahora"
         alerta={Boolean(ocupacion?.sobreocupacion)}
         valor={
           <EnlaceTransicion
@@ -2837,9 +2853,8 @@ function Contenido({
                 texto="esperan cama"
                 alTocar={() => setLista("ingnsc")}
               />
-              <span className="whitespace-nowrap">
-                guardia del {textoDiaDeGuardia(anterior.fecha)}
-              </span>
+              <span>ahora</span>
+              <span>guardia del {textoDiaDeGuardia(anterior.fecha)}</span>
             </span>
           }
         />
@@ -2870,6 +2885,7 @@ function Contenido({
               texto="esperan cama"
               alTocar={() => setLista("inghsc")}
             />
+            <span>ahora</span>
           </span>
         }
       />
@@ -2909,7 +2925,7 @@ function Contenido({
       <Mosaico
         data-salidas={deAlta}
         icono="salir"
-        rotulo="Salidas"
+        rotulo="Salidas ahora"
         valor={
           <button
             type="button"
@@ -2939,7 +2955,7 @@ function Contenido({
       <Mosaico
         data-pendientes={totalPendientes}
         icono="bandeja"
-        rotulo="Pendientes"
+        rotulo="Pendientes ahora"
         valor={
           <button
             type="button"
@@ -3049,9 +3065,14 @@ function Contenido({
                   data-acceso-entrega=""
                   href="/hoy/entrega"
                   transicion="presentar"
-                  className="vidrio vidrio-barra boton-resorte texto-sobre-vidrio relative inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-subencabezado font-semibold text-acento after:absolute after:-inset-1 after:content-['']"
+                  className="vidrio vidrio-barra boton-resorte texto-sobre-vidrio relative inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 max-[359px]:px-2.5 text-subencabezado font-semibold text-acento after:absolute after:-inset-1 after:content-['']"
                 >
-                  <Icono nombre="documento" tamano={16} grosor={2.2} />
+                  <Icono
+                    nombre="documento"
+                    tamano={16}
+                    grosor={2.2}
+                    className="max-[359px]:hidden"
+                  />
                   {/* Solo la guardia que entrega la cierra (0187); los demás la abren en lectura. */}
                   {guardiaHoy?.entrega?.puedo_cerrar ? (
                     <span className="whitespace-nowrap">

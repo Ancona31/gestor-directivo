@@ -30,9 +30,14 @@ Obligatorios para guardar: **nombre, diagnóstico, NSS y agregado**. Todo lo dem
 5. Diagnóstico: CIE-10 por autocompletar + texto libre opcional.
 6. ¿Enfermedades crónicas? No / Sí → opciones rápidas: hipertenso, diabético, tiroides, cardiaca (y otra). Concatenado: diabético → última glucosa; tiroides → última TSH (sin dato → pendiente "tomar TSH").
 7. Alergias: opciones rápidas (penicilina, sulfas, AINE, látex, otra) o "sin alergias conocidas". ¿Anticoagulante?
-   - **Después del ingreso** (Ángel, 25 y 26-dic; 1410), alergias, crónicas y anticoagulante se contestan en su renglón, en la ficha («Antecedentes») y en Pendientes: «Ninguna» o «No» con un toque; «Sí» abre las opciones y cada una se guarda al tocarla. En Hoy, el pase y «uno por uno», la hoja de siempre, que ya abre con lo anotado.
-   - **Agregar suma** y no pide confirmar. **Quitar** una alergia o una crónica, o decir «Ninguna» cuando ya hay algo, confirma y enseña lo que hay; si otra persona lo cambió, se pregunta otra vez con la lista nueva. El anticoagulante es uno: si otra persona ya contestó otra cosa, se dice quién y se elige.
-   - **«Deshacer»** regresa solo lo propio y conserva lo que otra persona anotó en medio.
+   - **Después del ingreso** (Ángel, 25 y 26-dic; 1339), alergias, crónicas y anticoagulante se contestan en su renglón, en la ficha («Antecedentes») y en Pendientes: «Ninguna» o «No» con un toque; «Sí» abre las opciones y cada una se guarda al tocarla. En Hoy, el pase y «uno por uno», la hoja de siempre, que ya abre con lo anotado.
+     - Lo elegido se ve desde el primer momento y las opciones no se mueven al guardarse. Mientras se guarda, nunca dice «Ninguna» ni «No toma» si no es la respuesta.
+     - Si algo no se pudo guardar, se detiene y lo dice por su nombre: «Falta guardar: Penicilina, Látex», con «Guardar otra vez» y «Descartar». Mientras tanto no se enseña como anotado. **Si se cambia de pantalla, sigue a la vista en un aviso con el nombre de su paciente** y se guarda desde ahí, sin repetirse. Si la sesión se bloquea o entra otra persona, se suelta y solo se dice que algo no terminó de guardarse; nada del paciente queda en el navegador.
+     - Si al reintentar otra persona ya lo cambió, el aviso dice qué quedó: «Ya cambió. Alergias: Sin alergias conocidas».
+     - Una pregunta cerrada con «No aplica» dice **«Sin contestar»**, no «Ninguna» ni «No toma», y se puede contestar ahí mismo. «Deshacer» esa respuesta regresa a «No aplica».
+     - **Al quitar la última alergia o la última crónica, vuelve a «Sin preguntar»** y su pendiente se abre otra vez (Ángel, 26-dic); se avisa al confirmar. «Sin alergias conocidas» y «Ninguna» solo quedan al tocar «Ninguna». En el ingreso tras una cirugía, lo que nadie contestó en el internamiento anterior se pregunta; no se da por «Ninguna».
+   - **Agregar suma** siempre a lo que haya anotado otra persona y no pide confirmar. **Quitar** una alergia o una crónica, o decir «Ninguna» cuando ya hay algo, confirma y enseña lo que hay; si otra persona lo cambió, se pregunta otra vez con la lista nueva. El anticoagulante es uno: si otra persona ya contestó otra cosa, se dice quién y se elige: «Poner…» guarda lo mío, «Dejar…» deja lo que está y quita solo lo que no se guardó, y la X cierra y lo conserva como «Falta guardar». Con la protección apagada nada de esto se pregunta otra vez, pero quitar sigue llevándose solo lo quitado.
+   - **«Deshacer»** regresa lo que ese guardado reemplazó, en su mismo lugar de la lista, y conserva lo demás que otra persona anotó en medio. **Solo si lo que se puso o se quitó sigue siendo de ese guardado:** si alguien lo tocó después (lo quitó y lo volvió a poner, por ejemplo), no se toca y se dice quién. No se ofrece si ya estaba igual y no se cambió nada.
 8. Laboratorios si ya los tiene (ver §6). Hemoglobina actual opcional.
 9. Estudios de imagen de la lesión que ya tiene: radiografía, TAC, RM.
 10. Lo que ya tiene o le falta del protocolo (labs, ECG, tele de tórax).
@@ -90,7 +95,7 @@ No se capturan INR ni TTPa. Hb posquirúrgica: < 10 solo rojo y una notificació
 - **Burbuja** con número sobre cada paciente; al tocarla se resuelven con un toque.
 - **A cargo de otro servicio / fuera de la unidad:** pendiente con motivo obligatorio; queda en evolución y exige **actualización diaria**.
 
-### Completar en Pendientes: el círculo (Ángel, 26-dic, opción A; 1411)
+### Completar en Pendientes: el círculo (Ángel, 26-dic, opción A; 1344)
 
 Igual para el residente, el jefe y el médico de base.
 
@@ -160,6 +165,19 @@ El censo de cada día muestra las cirugías de la bitácora previa: planeada vs 
 Orden del pase: 1) programación quirúrgica del día; 2) pendientes del piso; 3) graves; 4) urgencias (ingresos y egresos); 5) altas efectivas (antes de las 10:00 y de las 18:00); 6) eventualidades de la guardia.
 
 Entrega de guardia guiada: recorre ingresos, listos para egreso, egresados, cirugías realizadas y suspendidas (verificar que estén registradas), pendientes prioritarios y actualizaciones diarias faltantes; ayuda a marcar egresables (posoperados de más de 24 h en buenas condiciones). Vista tarjeta en celular, un paciente a la vez.
+
+### 13 bis. Los números de «Cómo va la guardia» (Ángel, 25-dic; 1312)
+
+Una guardia va de 07:00 a 07:00, en la hora de la unidad. Mientras la pasada no se entregue, el cuadro enseña la pasada.
+
+- **Cirugías: un solo conjunto. Total = realizadas + por operar.** Una cirugía hecha sin estar programada para ese día dice 1 de 1, no «1 de 0». Cada una cuenta en una sola guardia:
+  - realizada: la guardia en que entró a quirófano, salga cuando salga;
+  - urgencia sin cerrar: la de su lugar en quirófano y, si no tiene, la de su hora de entrada, como «por operar». Si se suspendió, su entrada ya no cuenta: vuelve a «por operar» en la guardia de su lugar nuevo;
+  - programada, también la externa sin internamiento: la de la hora de su lugar en quirófano; sin lugar, la de su fecha. La desprogramada no cuenta en ningún día hasta tener lugar nuevo.
+- **Suspendidas:** aparte, no entran en el total. Cuentan en la guardia en que se registró la suspensión, aunque después se toquen o se reprogramen. Si se operó o quedó programada en esa misma guardia, ya está en el total y no se repite. Las canceladas no cuentan.
+- **Ingresos y egresos:** los que entraron o salieron en la guardia. «Con pendientes» y «sin cama» son de este momento, y la pantalla lo dice («ahora»).
+- **Pase de hoy:** vistos hoy, de los internados ahora; «pendientes nuevos» son los agregados a mano hoy, sin los anulados.
+- **De este momento, y así se rotulan:** Ocupación, Salidas y Pendientes.
 
 ## 14. Encabezado y estadística del día
 

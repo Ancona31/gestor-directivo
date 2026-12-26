@@ -112,7 +112,12 @@ version() { q -c "select version from public.estancias where id = '$E'"; }
 echo "Antecedentes"
 SIN="p_sin_contestar => array['alergias', 'cronicas', 'anticoagulante']"
 # Como la pantalla: la respuesta, lo que se veía al tocar (de fábrica, «Sin preguntar») y una clave.
-antecedente() { echo "app.fn_contestar_antecedente('$E', '$1', '$2', '{\"$1\": ${3:-null}}', gen_random_uuid())"; }
+# Vacía es «Ninguna» o «No» tocados.
+antecedente() {
+  local ninguna=false
+  [[ "$2" == '{}' ]] && ninguna=true
+  echo "app.fn_contestar_antecedente('$E', '$1', '$2', '{\"$1\": ${3:-null}}', gen_random_uuid(), null, $ninguna)"
+}
 alergias() { antecedente alergias "$1"; }
 nuevo A1 "$SIN"
 a_la_vez "$ANA" "$(alergias '{Penicilina}')" "$BETO" "$(alergias '{Látex}')"
@@ -128,8 +133,9 @@ guarda "$ANA" "$(antecedente cronicas '{diabetes}')" >/dev/null
 intenta "$BETO" "$(antecedente cronicas '{hipertension}')"
 caso cronicas "Ana anota diabetes; Beto, hipertensión: se borra diabetes" \
   "$(queda "comorbilidades @> '{diabetes,hipertension}'")"
-guarda "$ANA" "$(antecedente anticoagulante '{Apixabán}' '[]')" >/dev/null
-intenta "$BETO" "$(antecedente anticoagulante '{}' '[]')"
+# `nuevo` canceló las preguntas: nadie las contestó, así que las dos ven «Sin contestar» (1339).
+guarda "$ANA" "$(antecedente anticoagulante '{Apixabán}')" >/dev/null
+intenta "$BETO" "$(antecedente anticoagulante '{}')"
 caso anticoagulante "Ana anota apixabán; Beto, «No toma»: se borra" "$(queda "anticoagulante and anticoagulante_detalle ~* 'apixab'")"
 
 echo "Cama y servicio"

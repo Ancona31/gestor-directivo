@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Boton, Campo, clases, FilaLista, Icono, Lista } from "@/componentes/ui";
+import { Boton, Campo, clases, FilaLista, Icono, Lista, useVisto } from "@/componentes/ui";
+import { escribirTexto, loDeAhora, textosDelChoque } from "@/lib/acceso/guardado-datos";
 import {
   CATALOGOS_FABRICA,
   FICHA_FORMATO,
@@ -10,10 +11,35 @@ import {
   type CatalogosFormato,
   type Formato,
 } from "@/lib/dominio/formatos";
+import { congelar, juntarTextos, vistoTrasChoque, type Visto } from "@/lib/dominio/guardado";
 import { descargar } from "../../censo/imprimir";
 import { useCambios } from "../_componentes/useCambios";
+import { loPusisteALas, useTarjetaDeChoque } from "../_componentes/useTarjetaDeChoque";
 import { guardarCatalogosAccion } from "./acciones";
 import { noSabemos } from "@/lib/navegacion/acciones";
+
+const NOMBRES_DE_DATOS = {
+  laboratorio: { nombre: "Lista corta", cambio: "La lista corta ya cambió" },
+  prequirurgicos: { nombre: "Prequirúrgicos", cambio: "Los prequirúrgicos ya cambiaron" },
+  riesgos: { nombre: "Riesgos", cambio: "Los riesgos ya cambiaron" },
+  beneficios: { nombre: "Beneficios", cambio: "Los beneficios ya cambiaron" },
+};
+const escribir = (_: string, valor: unknown) =>
+  Array.isArray(valor) ? valor.join(", ") : escribirTexto(valor);
+
+/** «Guardar los dos», si lo que chocó son textos y juntos caben; si no, null. */
+function juntarCatalogos(
+  c: CatalogosFormato,
+  ahora: Record<string, unknown>,
+): CatalogosFormato | null {
+  const juntos = { ...c };
+  for (const [dato, valor] of Object.entries(ahora)) {
+    if ((dato !== "riesgos" && dato !== "beneficios") || typeof valor !== "string") return null;
+    juntos[dato] = juntarTextos(valor, c[dato]);
+    if (juntos[dato].length > LIMITE[dato]) return null;
+  }
+  return juntos;
+}
 
 /**
  * Catálogos de los formatos del servicio (0391; entrevista del 2 dic, puntos 23 y 25): la lista
@@ -22,8 +48,14 @@ import { noSabemos } from "@/lib/navegacion/acciones";
  * Y las plantillas en blanco de los siete, para fotocopiar y tener de respaldo.
  */
 export function CatalogosFormatos({ catalogos }: { catalogos: CatalogosFormato }) {
-  const { guardar, ocupado, avisos } = useCambios();
-  const [guardado, setGuardado] = useState(catalogos);
+  const { guardar, ocupado, avisos, limpiar } = useCambios();
+  // Lo guardado como se vio al abrir (o al guardar): no se mueve solo mientras se escribe.
+  const {
+    visto: guardado,
+    clave,
+    guardado: ponerVisto,
+  } = useVisto<CatalogosFormato>("catalogos", catalogos);
+  const { abrir, tarjeta } = useTarjetaDeChoque(limpiar);
   const [lab, setLab] = useState<string[]>(catalogos.laboratorio);
   const [pre, setPre] = useState<string[]>(catalogos.prequirurgicos);
   const [nuevo, setNuevo] = useState("");
@@ -46,27 +78,74 @@ export function CatalogosFormatos({ catalogos }: { catalogos: CatalogosFormato }
     setNuevo("");
   };
 
-  const aplicar = (c: CatalogosFormato) => {
-    setGuardado(c);
+  const llenar = (c: CatalogosFormato) => {
     setLab(c.laboratorio);
     setPre(c.prequirurgicos);
     setRiesgos(c.riesgos);
     setBeneficios(c.beneficios);
   };
 
-  const guardarTodo = (c: CatalogosFormato | null) => {
-    const previo = guardado;
+  const aplicar = (c: CatalogosFormato) => {
+    ponerVisto(c);
+    llenar(c);
+  };
+
+  /** Va el formulario (null: el de fábrica) y lo que se vio: la base guarda solo la diferencia. */
+  const guardarTodo = (c: CatalogosFormato | null, visto: Visto<CatalogosFormato>) => {
+    const mio = c ?? CATALOGOS_FABRICA;
     guardar(
-      () => guardarCatalogosAccion(c),
+      async () => {
+        const r = await guardarCatalogosAccion(c, { visto, clave: clave([c, visto]) });
+        if (r.ok || !r.choque) return r;
+        const choque = r.choque;
+        const datos = loDeAhora(choque);
+        const ahora = vistoTrasChoque(visto, choque);
+        const juntos = c && juntarCatalogos(c, datos);
+        abrir(choque, {
+          modo: "elegir",
+          descripcion: "Catálogos de los formatos",
+          ...textosDelChoque(choque, {
+            nombres: NOMBRES_DE_DATOS,
+            escribir,
+            mio: { ...mio },
+            visto: { ...visto },
+          }),
+          alPoner: () => guardarTodo(c, ponerVisto(ahora)),
+          alJuntar: juntos ? () => guardarTodo(juntos, ponerVisto(ahora)) : undefined,
+          alDejar: () => {
+            ponerVisto(ahora);
+            llenar({ ...(c ?? actual), ...datos });
+          },
+        });
+        return r;
+      },
       (v) => {
         aplicar(v);
+        const claveDeshacer = crypto.randomUUID();
+        const cuandoTuyo = loPusisteALas();
         return {
           mensaje: c
             ? "Catálogos de los formatos guardados."
             : "Catálogos de fábrica restablecidos.",
+          // Lo visto es lo que se dejó: se regresa lo propio y lo de otra persona se queda.
           deshacer: async () => {
-            const r = await guardarCatalogosAccion(previo).catch(noSabemos);
+            const r = await guardarCatalogosAccion(visto, {
+              visto: congelar(mio),
+              clave: claveDeshacer,
+            }).catch(noSabemos);
             if (r.ok) aplicar(r.valor);
+            else if ("choque" in r && r.choque)
+              abrir(r.choque, {
+                modo: "deshacer",
+                descripcion: "Catálogos de los formatos",
+                ...textosDelChoque(r.choque, {
+                  nombres: NOMBRES_DE_DATOS,
+                  escribir,
+                  mio: { ...mio },
+                  visto: { ...visto },
+                }),
+                cuandoTuyo,
+              });
             return r;
           },
         };
@@ -101,6 +180,7 @@ export function CatalogosFormatos({ catalogos }: { catalogos: CatalogosFormato }
   return (
     <div className="flex flex-col gap-8" data-catalogos-formatos="">
       {avisos}
+      {tarjeta}
       <section aria-label="Laboratorio" className="flex flex-col gap-3 px-4">
         <h2 className="text-[0.75rem] font-semibold tracking-[0.04em] text-texto-secundario uppercase">
           Lista corta de laboratorio
@@ -192,14 +272,14 @@ export function CatalogosFormatos({ catalogos }: { catalogos: CatalogosFormato }
 
       <div className="flex flex-wrap items-center justify-end gap-2 px-4">
         {JSON.stringify(guardado) !== JSON.stringify(CATALOGOS_FABRICA) ? (
-          <Boton variante="plano" onClick={() => guardarTodo(null)} disabled={ocupado}>
+          <Boton variante="plano" onClick={() => guardarTodo(null, guardado)} disabled={ocupado}>
             Restablecer de fábrica
           </Boton>
         ) : null}
         <Boton
           variante="relleno"
           ancho="movil"
-          onClick={() => guardarTodo(actual)}
+          onClick={() => guardarTodo(actual, guardado)}
           disabled={!cambiado || !riesgos.trim() || !beneficios.trim()}
           cargando={ocupado}
           data-guardar-catalogos=""

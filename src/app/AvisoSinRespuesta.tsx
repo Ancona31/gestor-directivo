@@ -81,6 +81,7 @@ export function AvisoSinRespuesta() {
           }
         >
           {envio.nombre}: no llegó la respuesta.{" "}
+          {envio.detras ? `Tampoco se ha guardado: ${envio.detras}. ` : null}
           {envio.reintentar
             ? envio.sinValor
               ? "Puedes reintentar sin problema."

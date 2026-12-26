@@ -1,6 +1,5 @@
 import { codigoDeSqlstate } from "@/lib/datos/errores";
 import {
-  diferenciaDias,
   GRADOS,
   limpiarNombre,
   matriculaValida,
@@ -12,16 +11,19 @@ import {
   type TipoAusencia,
   type TurnoLaboral,
 } from "@/lib/dominio/plantilla";
+import type { DiasVistos, Proteccion } from "@/lib/dominio/guardado-personas";
 import {
   bien,
   CHOQUE,
   FECHA,
   mal,
+  malPorChoque,
   malRefrescando,
   mensajeDeBase,
   type Salida,
   type SesionJefe,
 } from "./comun";
+import type { ConLoVisto, SalidaConChoque } from "./choque";
 
 /**
  * Casos de uso de la plantilla y del rol: altas, ficha, bajas lógicas, días de la semana,
@@ -38,11 +40,13 @@ export interface DatosAltaBase {
 
 /**
  * Alta de un médico de base (app.fn_alta_medico_base: persona y sus datos propios en una
- * transacción). Puede entrar al final del rol en el mismo paso.
+ * transacción). Puede entrar al final del rol en el mismo paso. `clave`: repetir el mismo envío
+ * contesta la misma persona (1332).
  */
 export async function altaMedicoBase(
   s: SesionJefe,
   d: DatosAltaBase,
+  clave?: string,
 ): Promise<Salida<{ id: string }>> {
   const nombre = limpiarNombre(d.nombre);
   if (!nombreValido(nombre)) return mal("Escribe el nombre completo.");
@@ -53,6 +57,7 @@ export async function altaMedicoBase(
     p_matricula: matricula,
     p_turno: d.turno ?? undefined,
     p_entra_al_rol: Boolean(d.entraAlRol),
+    p_clave: clave,
   });
   if (error || !data) return mal(error ? mensajeDeBase(error) : "No se pudo guardar.");
   return bien({ id: data });
@@ -69,10 +74,11 @@ export interface DatosAltaResidente {
   finRotacion?: string;
 }
 
-/** Alta de un residente con su guardia (app.fn_alta_residente). */
+/** Alta de un residente con su guardia (app.fn_alta_residente). `clave`: como en el médico. */
 export async function altaResidente(
   s: SesionJefe,
   d: DatosAltaResidente,
+  clave?: string,
 ): Promise<Salida<{ id: string }>> {
   const nombre = limpiarNombre(d.nombre);
   if (!nombreValido(nombre)) return mal("Escribe el nombre completo.");
@@ -88,6 +94,7 @@ export async function altaResidente(
     p_matricula: matricula || undefined,
     p_rotante: Boolean(d.rotante) || Boolean(fin),
     p_fin_rotacion: fin,
+    p_clave: clave,
   });
   if (error || !data)
     return mal(
@@ -137,6 +144,9 @@ export async function editarPersona(
     .eq("id", id)
     .maybeSingle();
   if (!persona) return mal("No se encontró a la persona.");
+  // Cortesía: la regla la decide la base (1310).
+  if (persona.tipo === "jefe" && !s.jefe.titular)
+    return mal("Los datos de un jefe los cambia un jefe titular.");
 
   if (campo === "nombre_completo" || campo === "telegram_usuario") {
     const anterior =
@@ -250,46 +260,33 @@ export async function cambiarActivo(
   return bien({ version: data.version, lugarPrevio: base?.orden_rol ?? null });
 }
 
-/** Días de quirófano o de consulta: da de alta los nuevos y anula los que se quitaron. */
+/**
+ * Días de quirófano o de consulta: da de alta los nuevos y anula los que se quitaron, todos o
+ * ninguno (app.fn_guardar_dias, 1322). Con lo visto, solo se aplica lo que se agregó y se quitó.
+ * Devuelve los que había y los que quedaron (deshacer).
+ */
 export async function guardarDias(
   s: SesionJefe,
   personaId: string,
   actividad: ActividadSemanal,
   dias: number[],
-): Promise<Salida<{ anteriores: number[] }>> {
+  proteccion?: Proteccion<DiasVistos>,
+): Promise<Salida<{ anteriores: number[]; quedaron: number[] }>> {
   if (dias.some((d) => !Number.isInteger(d) || d < 1 || d > 7)) return mal("Días no válidos.");
-  const { data: vigentes, error: errorLectura } = await s.cliente
-    .from("asignaciones_semanales")
-    .select("id, dia_semana")
-    .eq("personal_id", personaId)
-    .eq("actividad", actividad)
-    .is("anulado_en", null);
-  if (errorLectura || !vigentes) return mal("No se pudo leer los días.");
-  const anteriores = vigentes.map((v) => v.dia_semana).sort((a, b) => a - b);
-  const { agregar, quitar } = diferenciaDias(anteriores, dias);
-  if (quitar.length) {
-    const { error } = await s.cliente
-      .from("asignaciones_semanales")
-      .update({ anulado_en: new Date().toISOString() })
-      .in(
-        "id",
-        vigentes.filter((v) => quitar.includes(v.dia_semana)).map((v) => v.id),
-      );
-    if (error) return mal(mensajeDeBase(error));
-  }
-  if (agregar.length) {
-    const { error } = await s.cliente.from("asignaciones_semanales").insert(
-      agregar.map((dia) => ({
-        unidad_id: s.jefe.unidadId,
-        servicio_id: s.jefe.servicioId,
-        personal_id: personaId,
-        dia_semana: dia,
-        actividad,
-      })),
+  const { data, error } = await s.cliente.schema("app").rpc("fn_guardar_dias", {
+    p_persona: personaId,
+    p_actividad: actividad,
+    p_dias: dias,
+    p_visto: proteccion?.visto,
+    p_clave: proteccion?.clave,
+  });
+  if (error)
+    return mal(
+      codigoDeSqlstate(error.code) === "no_encontrado"
+        ? "No se encontró a la persona."
+        : mensajeDeBase(error),
     );
-    if (error) return mal(mensajeDeBase(error));
-  }
-  return bien({ anteriores });
+  return bien(data as unknown as { anteriores: number[]; quedaron: number[] });
 }
 
 export interface DatosAusencia {
@@ -334,18 +331,26 @@ export async function anularAusencia(s: SesionJefe, id: string): Promise<Salida>
   return bien(undefined);
 }
 
-/** Fija el orden completo del rol. Devuelve el orden anterior (deshacer). */
+/**
+ * Fija el orden completo del rol (1324). Los que otra persona agregó mientras se veía siguen en el
+ * rol; si las dos movieron el orden, choca. Devuelve el orden anterior (deshacer).
+ */
 export async function ordenarRol(
   s: SesionJefe,
   orden: string[],
-  anterior: string[],
-): Promise<Salida<{ anterior: string[] }>> {
-  const { error } = await s.cliente.schema("app").rpc("fn_ordenar_rol", { orden });
+  { visto, clave }: ConLoVisto<{ orden: string[] }>,
+): Promise<SalidaConChoque<{ anterior: string[] }>> {
+  const { error } = await s.cliente
+    .schema("app")
+    .rpc("fn_ordenar_rol", { orden, p_visto: visto, p_clave: clave });
   if (error)
-    return malRefrescando(
-      codigoDeSqlstate(error.code) === "dato_invalido"
-        ? "El rol cambió mientras lo editabas. Se recargó: vuelve a intentarlo."
-        : mensajeDeBase(error),
+    return (
+      malPorChoque(error) ??
+      malRefrescando(
+        codigoDeSqlstate(error.code) === "dato_invalido"
+          ? "El rol cambió mientras lo editabas. Se recargó: vuelve a intentarlo."
+          : mensajeDeBase(error),
+      )
     );
-  return bien({ anterior });
+  return bien({ anterior: visto.orden });
 }

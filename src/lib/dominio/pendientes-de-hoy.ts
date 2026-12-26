@@ -74,7 +74,7 @@ export interface PedidoDeHoy {
   serie?: { frecuencia: FrecuenciaSerie; numero: number | null } | null;
   /** Lo que se registró al cerrarlo (0630, t1; crudo): valores, valoración, fotos. */
   resultado?: unknown;
-  /** Cuántas fotos vivas tiene, también las de antes de un «Deshacer» (1411). */
+  /** Cuántas fotos vivas tiene, también las de antes de un «Deshacer» (1344). */
   fotos?: number;
   /** Cómo nació (0976): a mano, por regla (automático) o por cadena. */
   origen?: OrigenPendiente;
@@ -439,7 +439,7 @@ export function textoCierre(
 export const PARA_DESHACER_MS = 10 * 60_000;
 
 /**
- * Cuánto queda para deshacer un hecho de la lista (1411): solo lo que marcó quien mira y que se palomea o se captura
+ * Cuánto queda para deshacer un hecho de la lista (1344): solo lo que marcó quien mira y que se palomea o se captura
  * aquí. Lo que se cumple en su pantalla (programar, elegir material, las preguntas del ingreso) se corrige ahí.
  * Decide la base (app.fn_deshacer_hecho); esto solo dice si se ofrece. null: no se ofrece.
  */
