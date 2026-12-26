@@ -1,6 +1,6 @@
 /**
  * Alergias, enfermedades crónicas y anticoagulante en su renglón (maqueta aprobada por Ángel el 26-dic-2026): qué hay
- * anotado, cómo se dice y qué pide confirmar. La regla que manda es la de la base (1339): agregar suma, quitar confirma.
+ * anotado, cómo se dice y qué pide confirmar. La regla que manda es la de la base (1345): agregar suma, quitar confirma.
  * Puro.
  */
 import type { TipoPendiente } from "./tipos";
@@ -108,6 +108,16 @@ export function antecedenteDe(
       };
   }
 }
+
+/** Cambia cuando cambia lo anotado: el historial dice «Ahora: …», así que se vuelve a leer con ella. */
+export const firmaDeAntecedentes = (p: ConAntecedentes): string =>
+  JSON.stringify([
+    p.paciente.alergias,
+    p.paciente.sin_alergias_conocidas,
+    p.comorbilidades,
+    p.anticoagulante,
+    p.anticoagulante_detalle,
+  ]);
 
 /**
  * Lo que queda para la persona. El anticoagulante es uno: elegir otro lo cambia. Quitar lo último no es decir «ninguna»:

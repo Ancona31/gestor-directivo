@@ -842,7 +842,7 @@ export interface AntecedenteGuardado {
 /**
  * Contestar una pregunta del ingreso (alergias, crónicas o anticoagulante) y cerrar su pendiente (0310). `respuesta`
  * vacía con `ninguna` = «Sin alergias conocidas», «Ninguna» o «No toma»; vacía sin ella = se quitó lo último y vuelve a
- * preguntarse. Agregar suma a lo que haya; quitar pide `confirmado`, la lista que se enseñó (1339). Si otra persona cambió algo, lanza un ErrorCenso con su `choque`.
+ * preguntarse. Agregar suma a lo que haya; quitar pide `confirmado`, la lista que se enseñó (1345). Si otra persona cambió algo, lanza un ErrorCenso con su `choque`.
  */
 export async function contestarAntecedente(
   cliente: ClienteSupabase,

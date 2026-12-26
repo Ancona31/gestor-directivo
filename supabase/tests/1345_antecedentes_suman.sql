@@ -1,9 +1,9 @@
--- 1339 · Alergias, crónicas y anticoagulante no se pisan: agregar suma, quitar confirma la lista que hay, y «Deshacer»
+-- 1345 · Alergias, crónicas y anticoagulante no se pisan: agregar suma, quitar confirma la lista que hay, y «Deshacer»
 -- regresa solo lo propio. Con el interruptor encendido y apagado. Dos hospitales y otro servicio del mismo hospital: la
--- vecina no ve ni toca nada. La concurrencia real está en 1339_antecedentes_a_la_vez.sh. Todo inventado.
+-- vecina no ve ni toca nada. La concurrencia real está en 1345_antecedentes_a_la_vez.sh. Todo inventado.
 begin;
 
-create function pg_temp.k(n text) returns uuid language sql immutable as $$ select md5('1339-' || n)::uuid $$;
+create function pg_temp.k(n text) returns uuid language sql immutable as $$ select md5('1345-' || n)::uuid $$;
 create function pg_temp.soy(n text) returns void language sql as
   $$ select set_config('request.jwt.claim.sub', pg_temp.k(n)::text, true) $$;
 create function pg_temp.falla(q text) returns jsonb language plpgsql as $$
@@ -19,10 +19,10 @@ end $$;
 -- ua: Ortopedia (Ana y Beto) y Cirugía (Dora). ub: Ortopedia (Carla).
 insert into public.unidades (id, nombre) values (pg_temp.k('ua'), 'Hospital A'), (pg_temp.k('ub'), 'Hospital B');
 insert into public.servicios (id, unidad_id, nombre, clave) values
-  (pg_temp.k('sa'), pg_temp.k('ua'), 'Ortopedia', 'g1339-a'), (pg_temp.k('sd'), pg_temp.k('ua'), 'Cirugía', 'g1339-d'),
-  (pg_temp.k('sb'), pg_temp.k('ub'), 'Ortopedia', 'g1339-b');
+  (pg_temp.k('sa'), pg_temp.k('ua'), 'Ortopedia', 'g1345-a'), (pg_temp.k('sd'), pg_temp.k('ua'), 'Cirugía', 'g1345-d'),
+  (pg_temp.k('sb'), pg_temp.k('ub'), 'Ortopedia', 'g1345-b');
 insert into public.configuracion_servicio (servicio_id, unidad_id)
-  select id, unidad_id from public.servicios where clave like 'g1339-%';
+  select id, unidad_id from public.servicios where clave like 'g1345-%';
 create temp table gente (n text, u text, s text);
 insert into gente values ('ana', 'ua', 'sa'), ('beto', 'ua', 'sa'), ('dora', 'ua', 'sd'), ('carla', 'ub', 'sb');
 insert into auth.users (id, is_anonymous) select pg_temp.k(n), true from gente;
@@ -238,11 +238,11 @@ begin
     perform pg_temp.deshaz('q' || v_protegido, 'anticoagulante', 'n' || v_protegido);
     assert pg_temp.hay('q' || v_protegido, 'anticoagulante') = '["Apixabán"]';
   end loop;
-  -- Apagado, Ana pisa sin verlo lo de Beto: «Deshacer» lo regresa.
-  r := pg_temp.pon('qfalse', 'anticoagulante', '{Warfarina}', 'null', 'wa');
+  -- Apagado, Ana cambia lo de Beto, que sí veía: «Deshacer» lo regresa.
+  r := pg_temp.pon('qfalse', 'anticoagulante', '{Warfarina}', '["Apixabán"]', 'wa');
   perform pg_temp.deshaz('qfalse', 'anticoagulante', 'wa');
   assert pg_temp.hay('qfalse', 'anticoagulante') = '["Apixabán"]';
-  r := pg_temp.pon('qfalse', 'cronicas', '{}', 'null', 'cr');
+  r := pg_temp.pon('qfalse', 'cronicas', '{}', '["diabetes"]', 'cr');
   perform pg_temp.deshaz('qfalse', 'cronicas', 'cr');
   assert pg_temp.hay('qfalse', 'cronicas') = '["diabetes"]';
   perform app.proteger_guardados(pg_temp.k('sa'), 'piso', true);
@@ -444,7 +444,7 @@ begin
   assert pg_temp.hay('p11', 'alergias') = '["Penicilina"]';
 end $$;
 
--- Apagado: agregar suma igual; quitar, «Ninguna» y el anticoagulante guardan como antes de la fase 1. «Deshacer» protege.
+-- Apagado: agregar suma igual y quitar lo que se veía no se confirma; lo que no se vio, no se quita. «Deshacer» protege.
 do $$
 declare r jsonb;
 begin
@@ -473,19 +473,196 @@ begin
   perform pg_temp.pon('p9', 'cronicas', '{cardiopatia,hipertension}', '["cardiopatia"]');
   perform pg_temp.pon('p9', 'cronicas', '{tiroides}', '["cardiopatia"]');  -- quita una y agrega otra a la vez
   assert pg_temp.hay('p9', 'cronicas') = '["hipertension", "tiroides"]', 'apagado, mezclar: ' || pg_temp.hay('p9', 'cronicas')::text;
-  -- «Ninguna» sí guarda la lista de quien toca, como antes.
-  perform pg_temp.pon('p9', 'alergias', '{}', 'null', 'n9');
-  assert pg_temp.hay('p9', 'alergias') = '[]', 'apagado: como antes';
-  -- Sin lo visto (versión vieja), la última lista queda, como antes.
-  perform app.fn_contestar_antecedente(pg_temp.e('p9'), 'alergias', '{AINE}');
-  perform app.fn_contestar_antecedente(pg_temp.e('p9'), 'alergias', '{Sulfas}');
-  assert pg_temp.hay('p9', 'alergias') = '["Sulfas"]';
-  perform pg_temp.soy('ana');
-  perform pg_temp.pon('p9', 'anticoagulante', '{Apixabán}', 'null', 'c9');
-  perform pg_temp.soy('beto');
-  perform pg_temp.pon('p9', 'anticoagulante', '{}', 'null', 'd9');
-  assert pg_temp.hay('p9', 'anticoagulante') = '[]';
+  -- «Ninguna» con la lista a la vista se guarda sin confirmar.
+  perform pg_temp.pon('p9', 'alergias', '{}', '["Látex"]', 'n9');
+  assert pg_temp.hay('p9', 'alergias') = '[]';
   perform app.proteger_guardados(pg_temp.k('sa'), 'piso', true);
+end $$;
+
+-- «Ninguna» o «No» con una pantalla vieja no borra lo de otra persona: se enseña y se pregunta. Encendido y apagado, y
+-- también sin lo visto (versión vieja).
+do $$
+declare v_protegido boolean; p text; q text; x text; y text; v jsonb; intento text;
+begin
+  foreach v_protegido in array array[true, false] loop
+    perform app.proteger_guardados(pg_temp.k('sa'), 'piso', v_protegido);
+    p := 'v' || v_protegido;
+    perform pg_temp.soy('ana');
+    perform pg_temp.ingresa(p, case when v_protegido then 61 else 62 end);
+    foreach q in array array['alergias', 'cronicas', 'anticoagulante'] loop
+      x := case q when 'alergias' then 'Penicilina' when 'cronicas' then 'diabetes' else 'Apixabán' end;
+      y := case q when 'alergias' then 'Látex' when 'cronicas' then 'tiroides' else 'Warfarina' end;
+      perform pg_temp.soy('beto');
+      perform pg_temp.pon(p, q, array[x], 'null');
+      perform pg_temp.soy('ana');
+      foreach intento in array array[
+        format('select pg_temp.pon(%L, %L, ''{}'', ''null'')', p, q),
+        format('select pg_temp.pon(%L, %L, ''{}'', ''[]'')', p, q),
+        format('select pg_temp.pon(%L, %L, ''{}'', %L)', p, q, jsonb_build_array(y)),
+        format('select app.fn_contestar_antecedente(%L, %L, ''{}'')', pg_temp.e(p), q),
+        format('select app.fn_contestar_antecedente(%L, %L, ''{}'', p_ninguna => false)', pg_temp.e(p), q),
+        format('select app.fn_contestar_antecedente(%L, %L, %L)', pg_temp.e(p), q, array[y])] loop
+        v := pg_temp.falla(intento);
+        assert v ->> 'codigo' = 'PT409' and v #> '{detalle,datos,0,ahora}' = jsonb_build_array(x)
+           and v #>> '{detalle,datos,0,por,nombre}' = 'Beto Ficticia', p || ' ' || intento || coalesce(v::text, ' guardó');
+        assert pg_temp.hay(p, q) = jsonb_build_array(x), p || q || ': se queda';
+      end loop;
+      -- Visto y dicho otra vez, sí.
+      perform pg_temp.pon(p, q, '{}', jsonb_build_array(x)::text, null, array[x]);
+      assert pg_temp.hay(p, q) = '[]', p || q || ': confirmado';
+    end loop;
+    -- Vio una de dos: la que no vio cuenta.
+    perform pg_temp.pon(p, 'alergias', '{Penicilina}', '[]');
+    perform pg_temp.soy('beto');
+    perform pg_temp.pon(p, 'alergias', '{Látex}', '[]');
+    perform pg_temp.soy('ana');
+    v := pg_temp.falla(format('select pg_temp.pon(%L, ''alergias'', ''{}'', ''["Penicilina"]'')', p));
+    assert v ->> 'pista' = 'confirmar_quitar' and pg_temp.hay(p, 'alergias') = '["Penicilina", "Látex"]';
+  end loop;
+  perform app.proteger_guardados(pg_temp.k('sa'), 'piso', true);
+end $$;
+
+-- Lo hecho dice lo que hay al leerlo, en todas las listas; la nota no copia la respuesta. En prosa y sin el nombre de quien
+-- la cerró en medio: «Ahora: …».
+create function pg_temp.notas(p text, preg text) returns setof text language plpgsql as $$
+declare x public.pendientes; h jsonb;
+begin
+  select * into x from public.pendientes y where y.estancia_id = pg_temp.e(p) and y.tipo::text = 'preguntar_' || preg
+     and y.estado = 'resuelto' order by y.creado_en desc, y.cerrado_en desc limit 1;
+  assert x.cierre_nota = 'Respuesta anotada', preg || ': la nota copia ' || coalesce(x.cierre_nota, 'nada');
+  return next app.resultado_de_pendiente(x) ->> 'nota';
+  h := app.historial_pendientes(pg_temp.e(p));
+  return next (select r ->> 'cierre_nota' from jsonb_array_elements(h -> 'otros') r where r ->> 'id' = x.id::text);
+  return query select r ->> 'nota' from jsonb_array_elements(app.pendientes_de_hoy() -> 'pedidos') r where r ->> 'id' = x.id::text;
+  return next (select r ->> 'nota' from jsonb_array_elements(app.pendientes_del_servicio() -> 'pedidos') r where r ->> 'id' = x.id::text);
+end $$;
+create function pg_temp.todas_dicen(p text, preg text, texto text) returns void language plpgsql as $$
+begin
+  assert (select array_agg(distinct n) = array[texto] and count(n) >= 3 from pg_temp.notas(p, preg) n),
+         format('%s %s: %s, no «%s»', p, preg, (select array_agg(n) from pg_temp.notas(p, preg) n), texto);
+end $$;
+do $$
+declare v_protegido boolean; p text;
+begin
+  foreach v_protegido in array array[true, false] loop
+    perform app.proteger_guardados(pg_temp.k('sa'), 'piso', v_protegido);
+    p := 'h' || v_protegido;
+    perform pg_temp.soy('ana');
+    perform pg_temp.ingresa(p, case when v_protegido then 71 else 72 end);
+    perform pg_temp.pon(p, 'alergias', '{}', 'null');
+    perform pg_temp.pon(p, 'cronicas', '{}', 'null');
+    perform pg_temp.pon(p, 'anticoagulante', '{}', 'null');
+    perform pg_temp.todas_dicen(p, 'alergias', 'Ahora: sin alergias conocidas');
+    perform pg_temp.todas_dicen(p, 'cronicas', 'Ahora: sin enfermedades crónicas');
+    perform pg_temp.todas_dicen(p, 'anticoagulante', 'Ahora: no toma anticoagulante');
+    perform pg_temp.soy('beto');
+    perform pg_temp.pon(p, 'alergias', '{Penicilina}', '[]');
+    perform pg_temp.pon(p, 'cronicas', '{hipertension,otra}', '[]');
+    perform pg_temp.pon(p, 'anticoagulante', '{Apixabán}', '[]');
+    perform pg_temp.todas_dicen(p, 'alergias', 'Ahora: alergia a Penicilina');
+    perform pg_temp.todas_dicen(p, 'cronicas', 'Ahora: con hipertensión, otra enfermedad');
+    perform pg_temp.todas_dicen(p, 'anticoagulante', 'Ahora: toma Apixabán');
+    assert exists (select from public.pendientes x where x.estancia_id = pg_temp.e(p) and x.tipo = 'preguntar_alergias'
+                    and x.cerrado_por = pg_temp.k('p-ana')), 'quién contestó no cambia';
+    -- Se quita la última: la contestada ya no dice cuál era.
+    perform pg_temp.quita(p, 'alergias', 'Penicilina', '{Penicilina}');
+    assert (select app.resultado_de_pendiente(x) ->> 'nota' from public.pendientes x where x.estancia_id = pg_temp.e(p)
+              and x.tipo = 'preguntar_alergias' and x.estado = 'resuelto') = 'Ahora: sin preguntar';
+  end loop;
+  perform app.proteger_guardados(pg_temp.k('sa'), 'piso', true);
+end $$;
+
+-- Las notas viejas, ya guardadas con la respuesta: se corrigen por servicio, sin tocar quién ni cuándo, y otra vez no
+-- cambia nada.
+do $$
+declare foto jsonb; n int;
+begin
+  perform pg_temp.soy('dora');
+  perform pg_temp.ingresa('n-dora', 81);
+  perform pg_temp.pon('n-dora', 'alergias', '{}', 'null');
+  update public.pendientes set cierre_nota = 'Sin alergias conocidas'
+   where estancia_id in (pg_temp.e('n-dora'), pg_temp.e('htrue')) and tipo = 'preguntar_alergias' and estado = 'resuelto';
+  update public.pendientes set cierre_nota = 'No coopera'
+   where estancia_id = pg_temp.e('htrue') and tipo = 'preguntar_cirugia' and estado <> 'abierto';
+  select jsonb_agg(to_jsonb(x) - array['cierre_nota', 'version', 'actualizado_en'] order by x.id) into foto from public.pendientes x;
+  n := app.antecedente_notas_sin_respuesta(pg_temp.k('sa'));
+  assert n = 1, n::text;
+  assert foto = (select jsonb_agg(to_jsonb(x) - array['cierre_nota', 'version', 'actualizado_en'] order by x.id)
+                   from public.pendientes x), 'quién, cuándo y lo demás, igual';
+  assert (select cierre_nota from public.pendientes where estancia_id = pg_temp.e('n-dora') and tipo = 'preguntar_alergias')
+         = 'Sin alergias conocidas', 'el otro servicio, en su vuelta';
+  assert exists (select from auditoria.cambios k where k.tabla = 'public.pendientes' and k.servicio_id = pg_temp.k('sa')
+                  and k.antes ->> 'cierre_nota' = 'Sin alergias conocidas' and k.despues ->> 'cierre_nota' = 'Respuesta anotada'),
+         'lo que decía queda en la bitácora';
+  assert app.antecedente_notas_sin_respuesta(pg_temp.k('sa')) = 0, 'otra vez: nada';
+  assert app.antecedente_notas_sin_respuesta(pg_temp.k('sd')) = 1;
+  assert not exists (select from public.pendientes where cierre_nota ~* '^(sin alergias|alergia:|sin enfermedades|crónicas:|no toma|toma )'
+                      and tipo::text ~ '^preguntar_(alergias|cronicas|anticoagulante)$' and servicio_id in (pg_temp.k('sa'), pg_temp.k('sd')));
+end $$;
+
+-- «Deshacer» una crónica se lleva lo que nació con ella solo si nadie lo ha tocado.
+create function pg_temp.nacido(p text, t text) returns public.pendientes language sql as $$
+  select x from public.pendientes x where x.estancia_id = pg_temp.e(p) and x.tipo::text = t
+   order by x.estado = 'abierto' desc, x.creado_en desc, x.id limit 1 $$;
+do $$
+declare n text; i int := 0; v public.pendientes; a uuid;
+begin
+  foreach n in array array['nada', 'asignada', 'foto', 'subiendo', 'no se pudo', 'valorada', 'resultado', 'cambiada', 'reabierta'] loop
+    i := i + 1;
+    perform pg_temp.soy('ana');
+    insert into e select n, (app.fn_ingresar_paciente(gen_random_uuid(), 'Paciente Ficticio ' || n, 'urgencias',
+      p_nss => '94120000' || to_char(i, 'FM00'), p_agregado => '1M2000OR', p_diagnostico_cie10 => 'T14.2',
+      p_diagnostico_texto => 'Fractura de prueba', p_requiere_protocolo => true,
+      p_sin_contestar => array['cronicas']) ->> 'estancia_id')::uuid;
+    perform pg_temp.pon(n, 'cronicas', '{tiroides}', 'null', 'c-' || n);
+    v := pg_temp.nacido(n, 'vpo');
+    assert v.estado = 'abierto' and (pg_temp.nacido(n, 'tomar_tsh')).estado = 'abierto', n || ': nacen';
+    perform pg_temp.soy('beto');
+    case n
+      when 'nada' then null;
+      when 'asignada' then
+        insert into public.pendiente_asignaciones (unidad_id, servicio_id, pendiente_id, asignada_a, asignada_por, estancia_id)
+          values (v.unidad_id, v.servicio_id, v.id, pg_temp.k('p-beto'), pg_temp.k('p-beto'), v.estancia_id);
+      when 'foto', 'subiendo' then
+        a := (app.fn_reservar_adjunto(v.estancia_id, 'documento', 'application/pdf', 50000, p_titulo => 'Valoración',
+                                      p_paginas => 1, p_pendiente => v.id) ->> 'archivo_id')::uuid;
+        if n = 'foto' then
+          insert into storage.objects (bucket_id, name, metadata)
+            select x.bucket, x.ruta, jsonb_build_object('size', x.bytes, 'mimetype', x.mime) from public.archivos x where x.id = a;
+          perform app.fn_confirmar_archivo(a, sha256(convert_to(a::text, 'UTF8')));
+        end if;
+      when 'no se pudo' then
+        perform app.fn_modo_aplazar(array[v.id], 'no_se_pudo', 'sin_acceso_venoso');
+      when 'valorada' then
+        perform app.fn_capturar_valoracion(v.estancia_id, 'vpo', 'no_apto', p_nota => 'Presión alta', p_pendiente => v.id);
+      when 'resultado' then
+        insert into public.pendiente_resultados_agregados (unidad_id, servicio_id, estancia_id, pendiente_id, texto, creado_por, clave_idempotencia)
+          values (v.unidad_id, v.servicio_id, v.estancia_id, v.id, 'Riesgo II', pg_temp.k('p-beto'), gen_random_uuid());
+      when 'cambiada' then
+        update public.pendientes set datos = datos || '{"nota": "Lo ve Medicina Interna"}' where id = v.id;
+      when 'reabierta' then
+        -- La cerró y la reabrió. Aunque el reabierto conserve la hora en que nació, ya no es solo de Ana.
+        perform app.fn_decidir_pendiente(v.id, 'no_aplica', 'Ya la trae');
+        perform app.fn_deshacer_pendiente(v.id);
+        set local session_replication_role = replica;
+        update public.pendientes set creado_en = v.creado_en where anterior_id = v.id;
+        set local session_replication_role = origin;
+        v := pg_temp.nacido(n, 'vpo');
+        assert v.estado = 'abierto' and v.version = 1 and v.datos ? 'deshace', 'reabierta con su hora de siempre';
+    end case;
+    perform pg_temp.soy('ana');
+    perform pg_temp.deshaz(n, 'cronicas', 'c-' || n);
+    assert (pg_temp.nacido(n, 'vpo')).estado = case n when 'nada' then 'cancelado' else 'abierto' end::public.estado_pendiente, n;
+    assert (pg_temp.nacido(n, 'tomar_tsh')).estado = 'cancelado', n || ': la que nadie tocó se va';
+    if n = 'nada' then
+      -- Volver a anotarla la pide otra vez, y es nueva: deshacerlo se la vuelve a llevar.
+      perform pg_temp.pon(n, 'cronicas', '{tiroides}', 'null', 'c2-' || n);
+      select x.* into v from public.pendientes x where x.estancia_id = pg_temp.e(n) and x.tipo = 'vpo' and x.estado = 'abierto';
+      assert v.id is not null and not v.datos ?| array['al_deshacer', 'deshace', 'reabre', 'deshecho'], 'pedida de nuevo';
+      perform pg_temp.deshaz(n, 'cronicas', 'c2-' || n);
+      assert (select x.estado = 'cancelado' from public.pendientes x where x.id = v.id), 'se va otra vez';
+    end if;
+  end loop;
 end $$;
 
 -- Las vecinas (otro hospital y otro servicio del mismo) no ven ni tocan nada, ni con la clave de Ana.

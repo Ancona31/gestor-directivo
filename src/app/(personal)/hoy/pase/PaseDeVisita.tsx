@@ -39,6 +39,7 @@ import {
   TITULO_ACCION_PROTOCOLO,
   textoEsperaCama,
   umbralEsperaCama,
+  firmaDeAntecedentes,
 } from "@/lib/dominio/censo";
 import {
   cambiosDePase,
@@ -810,8 +811,11 @@ function PaseDeEstaVisita({
       </div>
     );
 
-  // Se vuelve a leer el historial cuando cambian los pendientes de ESTE paciente (se cerró uno).
-  const firmaActual = actual ? actual.pendientes.map((x) => x.id).join(",") : "";
+  // Se vuelve a leer el historial cuando cambian los pendientes de ESTE paciente (se cerró uno) o lo
+  // anotado en sus antecedentes.
+  const firmaActual = actual
+    ? `${actual.pendientes.map((x) => x.id).join(",")}|${firmaDeAntecedentes(actual)}`
+    : "";
 
   const listaTarjeta = useMemo(
     () => ({

@@ -98,9 +98,19 @@ export function useAvisosDeGuardado(entrando: boolean): ReactNode {
     return null;
   return (
     <>
-      {guardando || actualizando ? (
-        // Abajo, sobre las pestañas y la barra de acciones: arriba tapaba botones de la pantalla.
-        <div className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+7rem)] flex flex-col items-center gap-2 px-4">
+      {guardando || actualizando || porGuardar.length > 0 ? (
+        // Abajo, sobre las pestañas y la barra de acciones: arriba tapaba botones de la pantalla y, en la ficha de otro
+        // paciente, su nombre.
+        <div className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+7rem)] flex max-h-[50dvh] flex-col items-center gap-2 overflow-y-auto px-4 in-[dialog]:bottom-[calc(env(safe-area-inset-bottom)+1rem)]">
+          {porGuardar.map((x) => (
+            <div
+              key={x.llave}
+              data-antecedente-por-guardar=""
+              className="pointer-events-auto w-full max-w-sm shrink-0 rounded-2xl bg-superficie shadow-lg"
+            >
+              <AntecedenteSinRenglon {...x} />
+            </div>
+          ))}
           {guardando ? (
             <p role="status" data-guardando="" className={PILDORA}>
               <IndicadorActividad />
@@ -145,15 +155,6 @@ export function useAvisosDeGuardado(entrando: boolean): ReactNode {
             </span>
             {x.motivo}
           </Aviso>
-        </div>
-      ))}
-      {porGuardar.map((x) => (
-        <div
-          key={x.llave}
-          data-antecedente-por-guardar=""
-          className="pointer-events-auto w-full max-w-sm rounded-2xl bg-superficie shadow-lg"
-        >
-          <AntecedenteSinRenglon {...x} />
         </div>
       ))}
       {sinTerminar ? (

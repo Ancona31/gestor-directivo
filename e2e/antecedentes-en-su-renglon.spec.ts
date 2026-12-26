@@ -1,6 +1,8 @@
 import { spawn } from "node:child_process";
-import { mkdirSync } from "node:fs";
+import { createHash, randomUUID } from "node:crypto";
+import { mkdirSync, readFileSync } from "node:fs";
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
+import { colisiones } from "./apoyo/colisiones";
 import { esAccion, perderLaSiguienteRespuesta } from "./apoyo/red";
 import { esperarHidratacion } from "./apoyo/reposo";
 import { abrirSeccion } from "./apoyo/secciones";
@@ -17,7 +19,7 @@ import {
   type Jefatura,
 } from "./apoyo/supabase";
 
-// Alergias, crónicas y anticoagulante en su renglón (Ángel, 26-dic-2026; 1339): «Ninguna» con un toque, agregar suma,
+// Alergias, crónicas y anticoagulante en su renglón (Ángel, 26-dic-2026; 1345): «Ninguna» con un toque, agregar suma,
 // quitar se confirma, «Deshacer», y dos personas a la vez no pierden nada. Datos ficticios.
 test.skip(!haySupabase, motivoSinSupabase);
 test.describe.configure({ timeout: 180_000 });
@@ -116,6 +118,40 @@ const enBase = (c: Caso) =>
 const abiertas = (c: Caso) =>
   psql(`select count(*) from public.pendientes
          where estancia_id = '${c.estancia}' and estado = 'abierto' and tipo::text like 'preguntar_%'`);
+
+type Dispositivo = Awaited<ReturnType<typeof dispositivoDe>>;
+/** Otra persona contesta sin pantalla, diciendo lo que veía. */
+async function contesta(
+  d: Dispositivo,
+  c: Caso,
+  pregunta: string,
+  respuesta: string[],
+  visto: string[] | null,
+  clave: string = randomUUID(),
+) {
+  const { error } = await d.schema("app").rpc("fn_contestar_antecedente", {
+    p_estancia: c.estancia,
+    p_pregunta: pregunta,
+    p_respuesta: respuesta,
+    p_visto: { [pregunta]: visto },
+    p_clave: clave,
+    ...(respuesta.length === 0 ? { p_ninguna: true, p_confirmado: visto ?? undefined } : {}),
+  });
+  if (error) throw new Error(error.message);
+}
+
+/** El renglón ya no guarda nada. */
+const yaGuardo = (r: Locator) => expect(r).not.toHaveAttribute("aria-busy", "true");
+
+async function textoDePdf(pdf: Buffer): Promise<string> {
+  const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const doc = await getDocument({ data: new Uint8Array(pdf), verbosity: 0 }).promise;
+  let texto = "";
+  for (let i = 1; i <= doc.numPages; i++)
+    for (const x of (await (await doc.getPage(i)).getTextContent()).items)
+      if ("str" in x) texto += `${x.str} `;
+  return texto.replace(/\s+/g, " ");
+}
 
 /** La siguiente acción que lleve `con` tarda `ms`; con `cortar`, ni siquiera llega al servidor. */
 async function estorbar(page: Page, con: string, ms: number, cortar = false) {
@@ -1047,3 +1083,461 @@ for (const tema of ["light", "dark"] as const)
         await foto(page, `${viewport.width}-${tema}-${nombre}`);
       }
     });
+
+// ── Lo que halló la revisión del PR 269 (26-dic) ───────────────────────────────
+
+/** Abre todo lo plegado de la pantalla. */
+async function abrirTodo(page: Page, donde: Locator) {
+  for (let i = 0; i < 30; i++) {
+    const b = donde.locator("[aria-expanded=false]:not([aria-haspopup])").filter({ visible: true });
+    if ((await b.count()) === 0) return;
+    await b.first().click();
+    await page.keyboard.press("Shift"); // un cuadro para que se pinte
+  }
+}
+
+const VIEJO = {
+  alergias: /sin alergias conocidas/i,
+  cronicas: /sin enfermedades crónicas/i,
+  anticoagulante: /no toma/i,
+} as const;
+
+for (const protegido of [false, true])
+  test(`Ana dice que no a todo y Beto anota: nada sigue diciendo lo de Ana, protección ${protegido ? "encendida" : "apagada"}`, async ({
+    browser,
+  }) => {
+    const c = await sembrar(protegido);
+    const ana = await entrar(browser, c, c.j.residente);
+    const r = await enFicha(ana, c);
+    for (const [cual, no] of [
+      ["alergias", "Ninguna"],
+      ["cronicas", "Ninguna"],
+      ["anticoagulante", "No"],
+    ] as const) {
+      await boton(renglon(r, cual), new RegExp(`^${no}: `)).click();
+      await yaGuardo(renglon(r, cual));
+    }
+    await expect.poll(() => abiertas(c)).toBe("0");
+
+    // Beto, desde su pantalla y minutos después.
+    const beto = await entrar(browser, c, c.beto, { viewport: ESCRITORIO });
+    const deBeto = await enFicha(beto, c);
+    for (const [cual, valor] of [
+      ["alergias", "Penicilina"],
+      ["cronicas", "Diabetes"],
+      ["anticoagulante", "Apixabán"],
+    ] as const) {
+      const q = renglon(deBeto, cual);
+      await boton(q, /^Cambiar: /).click();
+      await boton(q, valor).click();
+      await expect(dice(q)).toHaveText(valor);
+      await yaGuardo(q);
+    }
+    await expect.poll(() => enBase(c)).toBe("Penicilina|false|diabetes|Apixabán");
+
+    // Ninguna nota guardada copia una respuesta, y quien contestó sigue siendo Ana.
+    const notas =
+      psql(`select string_agg(p.cierre_nota, ' / ') || ' · ' || count(distinct p.cerrado_por)
+      from public.pendientes p where p.estancia_id = '${c.estancia}' and p.tipo::text like 'preguntar_%'`);
+    for (const x of Object.values(VIEJO)) expect(notas).not.toMatch(x);
+    expect(notas).toMatch(/ · 1$/);
+
+    // Lo hecho dice lo de ahora: en Pendientes, en la ficha, en el pase y en papel.
+    const limpio = async (donde: Locator, dondeSeDice: string) => {
+      for (const x of Object.values(VIEJO))
+        await expect(donde.getByText(x).filter({ visible: true }), dondeSeDice).toHaveCount(0);
+    };
+    await ana.goto("/pendientes");
+    const lista = ana.locator("[data-pendientes-de-hoy]");
+    await expect(lista).toBeVisible();
+    await esperarHidratacion(lista.getByRole("button").first());
+    await abrirTodo(ana, lista);
+    await limpio(ana.locator("body"), "Pendientes");
+
+    const f = await enFicha(ana, c);
+    await f.getByRole("button", { name: /^Otros pendientes completados/ }).click();
+    const historial = ana.getByRole("dialog", { name: "Otros pendientes completados" });
+    await expect(historial.getByText("Ahora: alergia a Penicilina").first()).toBeVisible();
+    await expect(historial.getByText("Ahora: con diabetes").first()).toBeVisible();
+    await expect(historial.getByText("Ahora: toma Apixabán").first()).toBeVisible();
+    await limpio(historial, "Otros pendientes completados");
+    await foto(ana, `390-completados-dicen-lo-de-ahora-${protegido}`);
+
+    await ana.goto(`/hoy/pase?paciente=${c.estancia}&filtro=todos`);
+    const hecho = ana.locator("[data-hecho-desde-el-pase]").filter({ visible: true });
+    await expect(hecho).toContainText("Ahora: alergia a Penicilina", { timeout: 20_000 });
+    await expect(hecho).toContainText("Ahora: con diabetes");
+    await expect(hecho).toContainText("Ahora: toma Apixabán");
+    await limpio(ana.locator("body"), "pase");
+    for (const pestana of ["Resultados", "Historial"]) {
+      const t = ana.getByRole("tab", { name: pestana }).filter({ visible: true });
+      await esperarHidratacion(t);
+      await t.click();
+      await expect(t).toHaveAttribute("aria-selected", "true");
+      const panel = ana.getByRole("tabpanel", { name: pestana });
+      await expect(panel).toBeVisible();
+      if (pestana === "Historial")
+        await expect(panel.getByText(/Ahora: alergia a Penicilina/).first()).toBeVisible();
+      await limpio(ana.locator("body"), `pase, ${pestana}`);
+    }
+
+    const jefe = await entrarComo(browser, c, "jefe", ESCRITORIO, "light");
+    for (const [ruta, quien] of [
+      ["/api/pendientes-de-hoy/impreso", ana],
+      ["/api/reporte-del-piso/impreso", jefe],
+    ] as const) {
+      const resp = await quien.request.get(ruta);
+      expect(resp.headers()["content-type"], ruta).toContain("application/pdf");
+      const texto = await textoDePdf(await resp.body());
+      expect(texto.length, ruta).toBeGreaterThan(100);
+      for (const x of Object.values(VIEJO)) expect(texto, ruta).not.toMatch(x);
+      if (ruta.includes("pendientes")) expect(texto).toContain("Ahora: alergia a Penicilina");
+    }
+
+    // Se quita la última: ya no hay respuesta que decir.
+    const d = await dispositivoDe(c.j.servicioId, c.beto);
+    const { error } = await d.schema("app").rpc("fn_contestar_antecedente", {
+      p_estancia: c.estancia,
+      p_pregunta: "alergias",
+      p_respuesta: [],
+      p_visto: { alergias: ["Penicilina"] },
+      p_confirmado: ["Penicilina"],
+      p_ninguna: false,
+      p_clave: randomUUID(),
+    });
+    expect(error).toBeNull();
+    const g = await enFicha(ana, c);
+    await expect(dice(renglon(g, "alergias"))).toHaveText("Sin preguntar");
+    await g.getByRole("button", { name: /^Otros pendientes completados/ }).click();
+    await expect(historial.getByText("Ahora: toma Apixabán").first()).toBeVisible();
+    await expect(historial.getByText(/penicilina|sin alergias/i)).toHaveCount(0);
+  });
+
+for (const protegido of [false, true])
+  test(`«Ninguna» o «No» con la pantalla vieja no borra lo de otra persona, protección ${protegido ? "encendida" : "apagada"}`, async ({
+    browser,
+  }) => {
+    const c = await sembrar(protegido);
+    const ana = await entrar(browser, c, c.j.residente, { enVivo: false });
+    const beto = await dispositivoDe(c.j.servicioId, c.beto);
+    const f = await enFicha(ana, c);
+    for (const [cual, valor, no] of [
+      ["alergias", "Penicilina", "Ninguna"],
+      ["cronicas", "diabetes", "Ninguna"],
+      ["anticoagulante", "Apixabán", "No"],
+    ] as const) {
+      const r = renglon(f, cual);
+      await expect(dice(r)).toHaveText("Sin preguntar");
+      await contesta(beto, c, cual, [valor], null);
+      await boton(r, new RegExp(`^${no}: `)).click();
+      // Se enseña lo que hay, con quién, y se pregunta; mientras tanto no se borró.
+      const pregunta =
+        cual === "anticoagulante"
+          ? ana.getByRole("dialog", { name: "Otra persona ya lo contestó" })
+          : r.getByRole("alertdialog");
+      await expect(pregunta).toContainText(new RegExp(valor, "i"));
+      await expect(pregunta).toContainText("R3 Prueba");
+      expect(enBase(c)).toContain(valor);
+      await pregunta.getByRole("button", { name: /^Dejar/ }).click();
+      await expect(pregunta).toHaveCount(0);
+      await expect(dice(r)).toHaveText(new RegExp(valor, "i"));
+      await yaGuardo(r);
+      expect(enBase(c)).toContain(valor);
+    }
+    expect(enBase(c)).toBe("Penicilina|false|diabetes|Apixabán");
+  });
+
+test("deshacer una crónica no se lleva la valoración que ya tiene documento", async () => {
+  const c = await sembrar(true);
+  const a = await dispositivoDe(c.j.servicioId, c.j.residente);
+  psql(`set session_replication_role = replica;
+        update public.estancias set requiere_protocolo = true where id = '${c.estancia}'`);
+  const clave = randomUUID();
+  await contesta(a, c, "cronicas", ["tiroides"], null, clave);
+  const nacido = (tipo: string) =>
+    psql(`select id || ' ' || estado from public.pendientes
+           where estancia_id = '${c.estancia}' and tipo = '${tipo}' order by creado_en desc limit 1`);
+  const vpo = nacido("vpo").split(" ")[0];
+  expect(nacido("tomar_tsh")).toContain("abierto");
+  const { error: alAdjuntar } = await a.schema("app").rpc("fn_reservar_adjunto", {
+    p_estancia: c.estancia,
+    p_tipo: "documento",
+    p_mime: "application/pdf",
+    p_bytes: 50_000,
+    p_titulo: "Valoración",
+    p_paginas: 1,
+    p_pendiente: vpo,
+  } as never);
+  expect(alAdjuntar).toBeNull();
+  const { error } = await a.schema("app").rpc("fn_deshacer_antecedente", {
+    p_estancia: c.estancia,
+    p_pregunta: "cronicas",
+    p_deshace: clave,
+  });
+  expect(error).toBeNull();
+  expect(nacido("vpo")).toBe(`${vpo} abierto`);
+  expect(nacido("tomar_tsh")).toContain("cancelado");
+});
+
+test("lo que otra persona anota cambia solo, con la ficha o el pase a la vista", async ({
+  browser,
+}) => {
+  const c = await sembrar(true);
+  // Una tercera persona: cada quien conserva una sola sesión de su enlace.
+  const base = await dispositivoDe(c.j.servicioId, c.j.medicos[0]);
+  await contesta(base, c, "alergias", [], null);
+  const enElPase = await entrar(browser, c, c.beto);
+  await enElPase.goto(`/hoy/pase?paciente=${c.estancia}&filtro=todos`);
+  const hecho = enElPase.locator("[data-hecho-desde-el-pase]").filter({ visible: true });
+  await expect(hecho).toContainText("Ahora: sin alergias conocidas", { timeout: 20_000 });
+  const page = await entrar(browser, c, c.j.residente, { viewport: ESCRITORIO });
+  const f = await enFicha(page, c);
+  const abrirHistorial = f.getByRole("button", { name: /^Otros pendientes completados/ });
+  await abrirHistorial.click();
+  const historial = page.getByRole("dialog", { name: "Otros pendientes completados" });
+  await expect(historial.getByText("Ahora: sin alergias conocidas").first()).toBeVisible();
+  await historial.getByRole("button", { name: "Cerrar" }).first().click();
+  await expect(historial).toHaveCount(0);
+  // La pregunta ya estaba cerrada: solo cambia lo anotado, no los pendientes. Nadie toca nada.
+  await contesta(base, c, "alergias", ["Penicilina"], []);
+  await expect(hecho).toContainText("Ahora: alergia a Penicilina", { timeout: 10_000 });
+  await expect(hecho.getByText(VIEJO.alergias)).toHaveCount(0);
+  await expect(dice(renglon(f, "alergias"))).toHaveText("Penicilina", { timeout: 10_000 });
+  await abrirHistorial.click();
+  await expect(historial.getByText("Ahora: alergia a Penicilina").first()).toBeVisible();
+  await expect(historial.getByText(VIEJO.alergias)).toHaveCount(0);
+});
+
+test("la pantalla de la versión anterior no guarda: avisa que hay una versión nueva", async ({
+  browser,
+}) => {
+  const c = await sembrar(true);
+  const page = await entrar(browser, c, c.j.residente);
+  const f = await enFicha(page, c);
+  // Con la acción de antes, tal como la nombra Next: la llave de la compilación, el archivo y el nombre.
+  const { encryptionKey } = JSON.parse(
+    readFileSync(".next/server/server-reference-manifest.json", "utf8"),
+  ) as { encryptionKey: string };
+  const nombre = "src/app/(personal)/_piso/acciones.ts:contestarPreguntaAccion";
+  const id = createHash("sha1")
+    .update(encryptionKey + nombre)
+    .digest("hex");
+  await page.route("**/*", (ruta) => {
+    const q = ruta.request();
+    if (!esAccion(q) || !q.postData()?.includes("alergias")) return ruta.fallback();
+    return ruta.continue({ headers: { ...q.headers(), "next-action": `78${id}` } });
+  });
+  await boton(renglon(f, "alergias"), "Ninguna: alergias").click();
+  const aviso = page.locator("[data-version-nueva]");
+  await expect(aviso).toContainText("Hay una versión nueva de la app");
+  expect(enBase(c)).toBe("|false||-");
+  expect(abiertas(c)).toBe("3");
+});
+
+/** El jefe, con su correo; el residente, con su enlace. */
+async function entrarComo(
+  browser: Browser,
+  c: Caso,
+  quien: "jefe" | "residente",
+  viewport: typeof CELULAR,
+  tema: "light" | "dark",
+) {
+  if (quien === "residente") return entrar(browser, c, c.j.residente, { viewport, tema });
+  const ctx = await browser.newContext({
+    viewport,
+    hasTouch: viewport.width < 700,
+    colorScheme: tema,
+    extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+    serviceWorkers: "block",
+  });
+  const page = await ctx.newPage();
+  page.setDefaultTimeout(15_000);
+  await page.goto("/entrar");
+  await page.getByLabel("Correo").fill(c.j.correo);
+  await page.getByLabel("Contraseña").fill(c.j.contrasena);
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page).toHaveURL(/\/jefatura$/, { timeout: 20_000 });
+  return page;
+}
+
+/** Los textos y botones de un renglón que se enciman (más de 1 px en los dos sentidos) o se cortan. */
+async function encimados(r: Locator): Promise<string[]> {
+  return r.evaluate((el) => {
+    const cajas: { que: string; de: Element; c: DOMRect }[] = [];
+    const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let n = w.nextNode(); n; n = w.nextNode()) {
+      const padre = n.parentElement!;
+      if (!n.textContent?.trim() || padre.closest(".sr-only, svg")) continue;
+      const rango = document.createRange();
+      rango.selectNodeContents(n);
+      for (const c of rango.getClientRects())
+        cajas.push({ que: n.textContent.trim(), de: padre.closest("button") ?? padre, c });
+    }
+    for (const b of el.querySelectorAll("button"))
+      cajas.push({
+        que: `[${b.getAttribute("aria-label") ?? b.textContent}]`,
+        de: b,
+        c: b.getBoundingClientRect(),
+      });
+    const mal: string[] = [];
+    cajas.forEach((a, i) => {
+      if (a.c.right > document.documentElement.clientWidth + 0.5) mal.push(`se sale: ${a.que}`);
+      for (const b of cajas.slice(i + 1)) {
+        if (a.de === b.de) continue;
+        const ancho = Math.min(a.c.right, b.c.right) - Math.max(a.c.left, b.c.left);
+        const alto = Math.min(a.c.bottom, b.c.bottom) - Math.max(a.c.top, b.c.top);
+        if (ancho > 1 && alto > 1) mal.push(`${a.que} × ${b.que}`);
+      }
+    });
+    return mal;
+  });
+}
+
+for (const quien of ["jefe", "residente"] as const)
+  for (const tema of ["light", "dark"] as const)
+    for (const viewport of [CHICO, CELULAR, ESCRITORIO])
+      test(`antecedentes sin nada encimado: ${quien}, ${viewport.width} px, ${tema === "dark" ? "oscuro" : "claro"}`, async ({
+        browser,
+      }) => {
+        const c = await sembrar(true);
+        c.nombre = "Maximiliano Guadalupe Hernández Villavicencio De la Concepción";
+        psql(`update public.pacientes set nombre_completo = '${c.nombre}'
+               where id = (select paciente_id from public.estancias where id = '${c.estancia}')`);
+        const page = await entrarComo(browser, c, quien, viewport, tema);
+        const f = await enFicha(page, c);
+        const mide = async (cuando: string) => {
+          for (const cual of ["alergias", "cronicas", "anticoagulante"]) {
+            const r = renglon(f, cual);
+            await r.scrollIntoViewIfNeeded();
+            expect(await encimados(r), `${cual}, ${cuando}`).toEqual([]);
+            await nadaSeCorta(page, r);
+          }
+          await foto(page, `encimado-${quien}-${viewport.width}-${tema}-${cuando}`);
+          const bloque = '[data-seccion-ficha="antecedentes"]';
+          await page.locator(bloque).evaluate((x) => x.scrollIntoView({ block: "center" }));
+          expect(await colisiones(page, bloque), cuando).toEqual([]);
+        };
+        await mide("sin contestar");
+        const cronicas = renglon(f, "cronicas");
+        await boton(cronicas, "Sí: enfermedades crónicas").click();
+        await expect(cronicas.locator("[data-antecedente-opciones]")).toBeVisible();
+        await cronicas
+          .locator("[data-antecedente-opciones]")
+          .evaluate((x) => Promise.all(x.getAnimations().map((a) => a.finished)));
+        await mide("crónicas abierta");
+        await boton(cronicas, "Diabetes").click();
+        await boton(cronicas, "Hipertensión").click();
+        await expect(dice(cronicas)).toHaveText("Diabetes, Hipertensión");
+        await yaGuardo(cronicas);
+        await mide("con dos anotadas");
+        await boton(cronicas, "Listo: enfermedades crónicas").click();
+        await expect(boton(cronicas, "Cambiar: enfermedades crónicas")).toBeVisible();
+        await mide("contestada");
+      });
+
+for (const viewport of [CHICO, CELULAR, ESCRITORIO])
+  test(`«Falta guardar» de un paciente no tapa el nombre de otro, ${viewport.width} px`, async ({
+    browser,
+  }) => {
+    const c = await sembrar(true);
+    const d = await dispositivoDe(c.j.servicioId, c.beto);
+    const otro = `Paciente Vecino ${c.nombre.split(" ").at(-1)}`;
+    const { error } = await d.schema("app").rpc("fn_ingresar_paciente", {
+      p_diagnostico_cie10: "T14.2",
+      p_clave_idempotencia: randomUUID(),
+      p_nombre_completo: otro,
+      p_via_ingreso: "urgencias",
+      p_nss: String(1_000_000_000 + Math.floor(Math.random() * 8_999_999_999)).slice(0, 10),
+      p_agregado: "1M2000OR",
+      p_diagnostico_texto: "Fractura de prueba",
+      p_cama: "302",
+      p_requiere_protocolo: false,
+      p_sin_contestar: ["alergias"],
+    });
+    if (error) throw new Error(error.message);
+    const page = await entrar(browser, c, c.j.residente, { viewport });
+    const f = await enFicha(page, c);
+    const alergias = renglon(f, "alergias");
+    await boton(alergias, "Sí: alergias").click();
+    await estorbar(page, "Penicilina", 0, true);
+    await boton(alergias, "Penicilina").click();
+    await boton(page.locator("[data-sin-respuesta]"), "Cerrar").click();
+    await expect(alergias).toContainText("Falta guardar: Penicilina");
+    // La ficha de otro paciente sin recargar: lo que falta sigue a la vista.
+    await page.keyboard.press("Escape");
+    await expect(f).toHaveCount(0);
+    const suya = page
+      .getByText(new RegExp(`^${otro}`))
+      .filter({ visible: true })
+      .first();
+    // Aunque el aviso quede sobre la lista, hay lugar para sacar de debajo al que se busca.
+    await suya.evaluate((x) =>
+      window.scrollBy({ top: x.getBoundingClientRect().top - 150, behavior: "instant" }),
+    );
+    await suya.click();
+    const g = page.getByRole("dialog", { name: otro, exact: true });
+    await expect(g).toBeVisible({ timeout: 20_000 });
+    const falta = page.locator("[data-antecedente-por-guardar]").filter({ visible: true });
+    await expect(falta).toContainText(`Alergias · ${c.nombre}`);
+    await falta.evaluate(async (x) => {
+      for (let y: Element | null = x; y; y = y.parentElement)
+        await Promise.all(y.getAnimations().map((a) => a.finished.catch(() => null)));
+    });
+    await foto(page, `${viewport.width}-falta-guardar-con-otro-paciente`);
+    // Todo el nombre se ve: en cada una de sus letras, lo de arriba es el nombre.
+    const tapado = await g.getByText(otro, { exact: true }).evaluateAll((xs) =>
+      xs.flatMap((x) => {
+        const rango = document.createRange();
+        rango.selectNodeContents(x);
+        return [...rango.getClientRects()].flatMap((c) =>
+          [0.05, 0.5, 0.95].flatMap((q) => {
+            const arriba = document.elementFromPoint(c.left + c.width * q, c.top + c.height / 2);
+            return arriba?.closest("[data-antecedente-por-guardar], [data-subidas]")
+              ? ["tapado"]
+              : [];
+          }),
+        );
+      }),
+    );
+    expect(tapado).toEqual([]);
+    await expect(boton(falta, /^Guardar otra vez/)).toBeInViewport({ ratio: 1 });
+    await boton(falta, /^Guardar otra vez/).click();
+    await expect.poll(() => enBase(c)).toBe("Penicilina|false||-");
+    await expect(falta).toHaveCount(0);
+  });
+
+test("la ficha y el censo cuentan los mismos pendientes del mismo paciente", async ({
+  browser,
+}) => {
+  const c = await sembrar(true);
+  const page = await entrar(browser, c, c.j.residente);
+  const enElCenso = async () => {
+    await page.goto("/censo");
+    const fila = page.getByRole("button", { name: new RegExp(`^${c.nombre}, `) }).first();
+    await expect(fila).toBeVisible({ timeout: 20_000 });
+    return Number((await fila.getAttribute("aria-label"))!.match(/(\d+) pendientes?/)?.[1] ?? 0);
+  };
+  const iguales = async (cuantos: number) => {
+    expect(await enElCenso()).toBe(cuantos);
+    const f = await enFicha(page, c);
+    await expect(
+      f.getByRole("region", { name: `Pendientes · ${cuantos}`, exact: true }),
+    ).toBeVisible();
+    return f;
+  };
+  // Solo las preguntas (y lo que haya nacido con el ingreso).
+  const n = Number(
+    psql(
+      `select count(*) from public.pendientes where estancia_id = '${c.estancia}' and estado = 'abierto'`,
+    ),
+  );
+  expect(n).toBeGreaterThanOrEqual(3);
+  const f = await iguales(n);
+  await expect(f.locator("[data-en-su-seccion]")).toContainText("3 de antecedentes");
+  // Contestar una la descuenta en las dos.
+  await boton(renglon(f, "alergias"), "Ninguna: alergias").click();
+  await expect(f.getByRole("region", { name: `Pendientes · ${n - 1}`, exact: true })).toBeVisible();
+  await expect.poll(() => abiertas(c)).toBe("2");
+  await expect(f.locator("[data-en-su-seccion]")).toContainText("2 de antecedentes");
+  await iguales(n - 1);
+});

@@ -1,6 +1,6 @@
 /**
  * Crónicas o anticoagulante que nadie ha contestado: su pregunta sigue abierta, se cerró con «No aplica» o se anuló
- * (app.antecedentes_sin_contestar, 1339). La pantalla no las da por «Ninguna» ni «No toma». Lectura pequeña aparte, junto
+ * (app.antecedentes_sin_contestar, 1345). La pantalla no las da por «Ninguna» ni «No toma». Lectura pequeña aparte, junto
  * al censo; por eso trae también las abiertas: el censo pudo leerse un instante antes, con la pregunta contestada.
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";

@@ -293,7 +293,7 @@ create or replace function app.pendiente_historial_json(p pendientes)
 as $function$
   select jsonb_build_object(
     'id', p.id, 'tipo', p.tipo, 'descripcion', p.descripcion, 'estado', p.estado, 'origen', p.origen,
-    'cierre_decision', p.cierre_decision, 'cierre_nota', p.cierre_nota,
+    'cierre_decision', p.cierre_decision, 'cierre_nota', app.nota_vigente(p.estancia_id, p.tipo::text, p.cierre_decision::text, p.cierre_nota),
     'creado_en', p.creado_en, 'cerrado_en', p.cerrado_en,
     'nacio_en', p.nacio_en, 'nacio_de', p.nacio_de, 'proceso_desde', p.proceso_desde,
     'creado_por', case when p.creado_por is not null then jsonb_build_object(
@@ -1362,7 +1362,7 @@ begin
                'cerrado_por', (select jsonb_build_object('id', q.id, 'nombre', q.nombre_completo,
                                                         'tipo', q.tipo, 'grado', q.grado)
                                  from personas q where q.id = l.cerrado_por),
-               'nota', l.cierre_nota, 'reabierto', l.reabierto,
+               'nota', app.nota_vigente(l.estancia_id, l.tipo::text, l.cierre_decision::text, l.cierre_nota), 'reabierto', l.reabierto,
                'serie', app.serie_de_pendiente(l.id, v_servicio),
                'resultado', case when l.estado <> 'abierto' then app.resultado_de_pendiente_id(l.id, v_servicio) end,
                -- 1346: fotos vivas, también las de antes de un «Deshacer».
@@ -2190,7 +2190,7 @@ begin
                    order by x.creado_en desc, x.id limit 1) end,
     'llegada', case when app.material_es_llegada(p) then true end,
     -- La nota con que se cerró (para las listas que no la traen, como «Lo último» del pase).
-    'nota', nullif(trim(p.cierre_nota), ''),
+    'nota', nullif(trim(app.nota_vigente(p.estancia_id, p.tipo::text, p.cierre_decision::text, p.cierre_nota)), ''),
     -- Vuelta de una serie (0599, 0672): la app decide si su cierre sin nada dice solo «Hecho».
     'serie', case when jsonb_typeof(p.datos -> 'serie') = 'object' then true end,
     -- Un «otro» que nació de lo que pidió una valoración (0691; app.hilo_crear_pedidos: «Actualizar

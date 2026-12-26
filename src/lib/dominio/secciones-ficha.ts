@@ -185,7 +185,7 @@ export interface ResumenPendientes {
 
 /**
  * Pendientes plegados: «Sin pendientes», «3 sin resolver», «3 sin resolver · 1 prioritario».
- * Cuenta lo mismo que la lista (los abiertos que no son del protocolo).
+ * Cuenta lo mismo que el censo (`conPendientesAbiertos`): todos los abiertos.
  */
 export function resumenPendientes(abiertos: number, prioritarios: number): ResumenPendientes {
   if (abiertos <= 0) return { texto: "Sin pendientes", prioritarios: null };

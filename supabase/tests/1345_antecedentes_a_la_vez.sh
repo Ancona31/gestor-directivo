@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Alergias, crónicas y anticoagulante con dos personas A LA VEZ: dos conexiones de verdad, como `authenticated`; la
 # primera tarda en confirmar y la segunda espera el renglón. También doble toque, reintento, «Deshacer» y dos hospitales.
-# Uso: BD_LOCAL=<base> supabase/tests/1339_antecedentes_a_la_vez.sh   (la base ya con migraciones)
+# Uso: BD_LOCAL=<base> supabase/tests/1345_antecedentes_a_la_vez.sh   (la base ya con migraciones)
 # Unidades propias de ids al azar, que se borran al terminar. Todo inventado.
 set -euo pipefail
 export PGHOST="${PGHOST:-localhost}" PGPORT="${PGPORT:-5432}"
@@ -234,11 +234,20 @@ for protegido in true false; do
   dice "las dos ponen Apixabán a la vez: tampoco" "$SEGUNDA" '"cambio": false'
   es "y se queda" "$(hay anticoagulante)" '["Apixabán"]'
 done
-# Apagado, Ana pisa sin verlo el Apixabán de Beto: «Deshacer» lo regresa, no «No toma» ni «Sin preguntar».
+# Apagado, lo que Ana no alcanzó a ver de Beto tampoco se pisa ni se borra.
 nuevo
+a_la_vez "$BETO" "$(pon anticoagulante '{Apixabán}')" "$ANA" "$(pon anticoagulante '{}')"
+dice "apagado, Apixabán y «No» a la vez: a Ana se le dice" "$SEGUNDA" 'PT409'
+es "y se queda" "$(hay anticoagulante)" '["Apixabán"]'
+a_la_vez "$BETO" "$(pon alergias '{Penicilina}')" "$ANA" "$(pon alergias '{}')"
+dice "apagado, Penicilina y «Ninguna» a la vez: a Ana se le dice" "$SEGUNDA" 'PT409'
+es "y se queda" "$(hay alergias)" '["Penicilina"]'
+a_la_vez "$BETO" "$(pon cronicas '{diabetes}')" "$ANA" "app.fn_contestar_antecedente('$E', 'cronicas', '{}')"
+dice "apagado, diabetes y «Ninguna» de la versión vieja a la vez: también" "$SEGUNDA" 'PT409'
+es "y se queda" "$(hay cronicas)" '["diabetes"]'
+# Ana lo cambia viéndolo: «Deshacer» regresa el de Beto, no «No toma» ni «Sin preguntar».
 K="$(clave)"
-a_la_vez "$BETO" "$(pon anticoagulante '{Apixabán}')" "$ANA" "$(pon anticoagulante '{Warfarina}' null "$K")"
-es "apagado, el anticoagulante de la última persona" "$(hay anticoagulante)" '["Warfarina"]'
+guarda "$ANA" "$(pon anticoagulante '{Warfarina}' '["Apixabán"]' "$K")" >/dev/null
 guarda "$ANA" "$(deshaz anticoagulante "$K")" >/dev/null
 es "y al deshacer vuelve el de Beto" "$(hay anticoagulante)" '["Apixabán"]'
 q -c "select app.proteger_guardados('$SA', 'piso', true)" >/dev/null

@@ -84,6 +84,9 @@ import {
   type EstudioLab,
   type PedidoPendiente,
   textoManejoConjunto,
+  conPendientesAbiertos,
+  enOtraSeccion,
+  firmaDeAntecedentes,
   deAlta,
 } from "@/lib/dominio/censo";
 import { huecoDeLesion } from "@/lib/dominio/censo/estudios-de-imagen";
@@ -296,7 +299,7 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
   const nuevos = p.pendientes.filter((x) => sigueNuevo(x, vistos)).map((x) => x.id);
   const [nuevosAlAbrir, setNuevosAlAbrir] = useState<ReadonlySet<string>>(() => new Set(nuevos));
   const idPendientes = useId();
-  const pendientes = p.pendientes.filter((x) => !piso.oculto(x.id));
+  const { pendientes } = conPendientesAbiertos(p, piso.oculto);
   // Los recién agregados que la base aún no confirma: se pintan aparte y no cuentan.
   const guardandose = useEnCaminoDe(p);
   // Hora en que se abrió la ficha: «desde hace…» y el siguiente paso con lo palomeado aquí.
@@ -334,7 +337,10 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
     historial,
     error: errorHistorial,
     recargar: recargarHistorial,
-  } = useHistorialPendientes(p.estancia_id, p.pendientes.map((x) => x.id).join(","));
+  } = useHistorialPendientes(
+    p.estancia_id,
+    `${p.pendientes.map((x) => x.id).join(",")}|${firmaDeAntecedentes(p)}`,
+  );
   type RenglonProtocolo =
     | { tipo: "abierto"; p: (typeof pendientes)[number] }
     | { tipo: "hecho" | "optimista"; r: RenglonHistorial };
@@ -468,10 +474,17 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
   if (conMaterial && materialVisto !== p.estancia_id) setMaterialVisto(p.estancia_id);
   const porElegir = pendientes.filter(abreMaterial);
   const loEscrito = materialEscrito(porElegir);
+  // La cuenta es la del censo: todos los abiertos. Los que se enseñan en su propia sección se dicen aparte.
   const resumenDePendientes = resumenPendientes(
-    abiertosOtros.length,
-    abiertosOtros.filter((x) => x.prioritario).length,
+    pendientes.length,
+    pendientes.filter((x) => x.prioritario).length,
   );
+  const deAntecedentes = pendientes.filter((x) => PREGUNTA_DE_PENDIENTE[x.tipo]).length;
+  const enSuSeccion = enOtraSeccion({
+    protocolo: abiertosProtocolo.length,
+    antecedentes: deAntecedentes,
+    imagenes: pendientes.length - abiertosProtocolo.length - deAntecedentes - abiertosOtros.length,
+  });
   // Sin foto de la lesión (1129): «No aplica» (lesiones que no requieren estudio) o «Ingresó sin
   // estudio · motivo» (su radiografía sigue abierta con el motivo que se dio al ingresar).
   const huecoLesion = huecoDeLesion(p.pendientes, historial?.protocolo ?? []);
@@ -975,9 +988,9 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
           // Abierta, la cuenta en el título y cómo se usa; plegada, cuántos y cuántos
           // prioritarios (en rojo, como su marca), sin repetir la cuenta.
           titulo={
-            secciones.abierta("pendientes") ? `Pendientes · ${abiertosOtros.length}` : "Pendientes"
+            secciones.abierta("pendientes") ? `Pendientes · ${pendientes.length}` : "Pendientes"
           }
-          etiqueta={`Pendientes · ${abiertosOtros.length}`}
+          etiqueta={`Pendientes · ${pendientes.length}`}
           resumen={
             !secciones.abierta("pendientes") ? (
               <>
@@ -995,15 +1008,9 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
           textoResumen={lineaPendientes(resumenDePendientes)}
         >
           {abiertosOtros.length === 0 && guardandose.length === 0 ? (
-            <FilaLista
-              titulo={
-                <span className="text-texto-secundario">
-                  {pendientes.some((x) => PREGUNTA_DE_PENDIENTE[x.tipo])
-                    ? "Solo faltan sus antecedentes"
-                    : "Sin pendientes"}
-                </span>
-              }
-            />
+            enSuSeccion ? null : (
+              <FilaLista titulo={<span className="text-texto-secundario">Sin pendientes</span>} />
+            )
           ) : (
             abiertosOtros.map((x) => {
               const s = serieDePendiente(evolucion, x.id);
@@ -1022,6 +1029,18 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
           {guardandose.map((x) => (
             <RenglonGuardando key={x.id} x={x} className="min-h-fila gap-3 px-4" columna="size-6" />
           ))}
+          {enSuSeccion ? (
+            <FilaLista
+              titulo={
+                <span
+                  data-en-su-seccion=""
+                  className="text-subencabezado whitespace-normal text-texto-secundario"
+                >
+                  {enSuSeccion}
+                </span>
+              }
+            />
+          ) : null}
           <FilaDesdeElPase
             historial={historial}
             alAbrir={() => setVerOtros(true)}
