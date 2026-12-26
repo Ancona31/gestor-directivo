@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { expect, test } from "@playwright/test";
+import { esperarHidratacion } from "./apoyo/reposo";
 import { TAMANOS } from "./apoyo/dos-personas";
 import { entrarJefe, sembrarMiServicio, uuid } from "./apoyo/mi-servicio-bloques";
 import {
@@ -77,7 +78,9 @@ for (const [nombre, viewport] of TAMANOS) {
     const page = await ctx.newPage();
     await entrarJefe(page, { ...e.j, correo, contrasena });
     await page.goto(`/quirofano/colegiada?vista=dia&dia=${dia}`);
-    await page.locator(`[data-programacion="${prog}"]`).first().click();
+    const chip = page.locator(`[data-programacion="${prog}"]`).first();
+    await esperarHidratacion(chip);
+    await chip.click();
     const alerta = page.getByRole("alertdialog");
     if (viewport.width < 700) {
       await page.getByRole("button", { name: "A la cola" }).click();
