@@ -37,7 +37,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 const { Proveedores } = await import("./Proveedores");
-const { FichaDeEmpresa } = await import("./FichaEmpresa");
+const { avisarDatosGuardados, FichaDeEmpresa } = await import("./FichaEmpresa");
 const { AltaContrato } = await import("./AltaContrato");
 const nada = () => {};
 
@@ -116,6 +116,18 @@ describe("ficha del proveedor", () => {
       alSubirExcel={nada}
     />,
   );
+
+  it("tras el teléfono y luego el contrato, el aviso es el del contrato (el del último guardado)", () => {
+    // El único lugar donde salen los dos avisos: el de la ficha, que se cambia con cada guardado.
+    let aviso = "";
+    const alCambiar = (_: typeof ficha, mensaje?: string) => {
+      if (mensaje) aviso = mensaje;
+    };
+    expect(avisarDatosGuardados(ficha, alCambiar)).toBeNull();
+    expect(aviso).toBe("Datos del proveedor guardados.");
+    alCambiar(ficha, "Contrato guardado.");
+    expect(aviso).toBe("Contrato guardado.");
+  });
 
   it("contrato en extensión abierto, con su letrero, extensiones y grupos", () => {
     expect(html).toContain("Contrato 2026");
