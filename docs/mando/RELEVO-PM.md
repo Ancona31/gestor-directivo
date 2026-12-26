@@ -1,6 +1,6 @@
 # Relevo del Project Manager · 26-dic-2026, 17:20 UTC
 
-Lo que solo estaba en la conversación. El estado de cada pedido y los números de migración están en `TABLERO.md`; lo decidido, en `DECISIONES.md`. Próximo pedido libre: 2026-12-26-83.
+Lo que solo estaba en la conversación. El estado de cada pedido y los números de migración están en `TABLERO.md`; lo decidido, en `DECISIONES.md`. Próximo pedido libre: 2026-12-26-84.
 
 ## Qué sigue
 
@@ -16,6 +16,7 @@ Lo que solo estaba en la conversación. El estado de cada pedido y los números 
 | 287 Material, catálogo | 1382 | Revisa Quirófano (69); archivos vistos |
 | 281 Piso, completar con un toque | Por dar | Piso termina las correcciones; Acceso comprueba (65); ver archivos |
 | 282 Base, pase en teléfono | — | Todo en verde; falta la revisión de Acceso (68); archivos vistos |
+| 293 Rendimiento, prueba lenta en GitHub | — | Revisa Base (83); rápidas |
 | 267 Base, tocar otro módulo responde | — | No pasa (62): no unir aunque esté en verde. Base corrige, Rendimiento comprueba |
 | 247 Configuración en vivo | — | Quirófano corrige, Material comprueba |
 | 260 Base, candados entre hospitales | Por dar | Base lo corrige; lleva también el bloqueo de la hora del hospital. Ya no va hasta el final: es lo que Ángel espera |
