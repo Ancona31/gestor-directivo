@@ -3343,11 +3343,17 @@ export type Database = {
 "marcar_segundo_factor":
 { Args: { "sesion_auth": string,"usuario": string }; Returns: undefined
                            },
+"material_al_anular_cierre":
+{ Args: { "p_cirugia": string,"p_estancia": string,"p_servicio": string }; Returns: number
+                           },
 "material_al_dia":
 { Args: { "p_solicitud": string }; Returns: undefined
                            },
 "material_al_operar":
 { Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']>,"p_quien": string }; Returns: number
+                           },
+"material_apartados":
+{ Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']>,"e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: (string)[]
                            },
 "material_cerrar_de_operados":
 { Args: { "p_servicio": string }; Returns: number
@@ -3477,6 +3483,9 @@ export type Database = {
 "material_renglones_de":
 { Args: { "p_opcion": string,"p_servicio": string }; Returns: Json
                            },
+"material_repetir_no":
+{ Args: { "p_estancia": string,"p_servicio": string }; Returns: undefined
+                           },
 "material_resolver":
 { Args: { "p_solicitud": string }; Returns: Database["public"]['Tables']["solicitudes_material"]['Row']
                           SetofOptions: {
@@ -3486,7 +3495,7 @@ export type Database = {
         isSetofReturn: false
       } },
 "material_respuesta_protegida":
-{ Args: { "p_mias": (string)[],"p_nota": string,"p_servicio": string,"p_tengo": (string)[],"p_visto": Json }; Returns: Record<string, unknown>
+{ Args: { "p_mias": (string)[],"p_nota": string,"p_repetida": boolean,"p_servicio": string,"p_tengo": (string)[],"p_visto": Json }; Returns: Record<string, unknown>
                            },
 "material_revivir":
 { Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']> }; Returns: number
@@ -3499,6 +3508,9 @@ export type Database = {
                            },
 "material_sin_confirmar":
 { Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']>,"p_dia": string }; Returns: boolean
+                           },
+"material_sin_senas_de_otra":
+{ Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']> }; Returns: boolean
                            },
 "material_solicitado_de":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: Json

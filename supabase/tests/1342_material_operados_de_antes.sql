@@ -1,4 +1,4 @@
--- Pruebas de 1341 (cierra los pendientes de material de cirugías cerradas antes de la 1318). Dos unidades: A (a1/b1), con jefa f1 y
+-- Pruebas de 1342 (cierra los pendientes de material de cirugías cerradas antes de la 1318). Dos unidades: A (a1/b1), con jefa f1 y
 -- residente d6; B (a2/b2), la vecina, con jefe f2 y residente d8. Todo inventado.
 -- Todo corre en una transacción (now() no avanza): pg_temp.pasa_una_hora() atrasa lo ya guardado.
 begin;
@@ -137,6 +137,8 @@ begin
          salida_quirofano = now() + interval '1 second', cerrada_en = now() + interval '1 second'
    where id = pg_temp.k(cx);
 end $$;
+create or replace function pg_temp.sin_hora(cx text) returns void
+language sql security definer as $$ update public.cirugias set entrada_quirofano = null, salida_quirofano = null where id = pg_temp.k(cx) $$;
 create or replace function pg_temp.escrito(n text) returns void
 language sql as $$
   select app.fn_crear_pendiente(pg_temp.k(n), 'material_osteosintesis', 'Placa de prueba', '{"escrito": true}', gen_random_uuid())
@@ -175,6 +177,35 @@ begin
     perform pg_temp.escrito('despues' || u);
   end loop;
 end $$;
+-- Uno por cada seña de que el paciente va a otra: su pendiente, aunque es de antes de salir, sigue vivo.
+do $$
+declare
+  u text;
+  x text;
+  i integer := 20;
+begin
+  foreach u in array array['d6', 'd8'] loop
+    perform pg_temp.como(u);
+    foreach x in array array['dijo_si', 'protocolo', 'deshecho', 'pedido_luego', 'sin_hora'] loop
+      i := i + 1;
+      perform pg_temp.ingresar(x || u, '900000' || lpad(i::text, 4, '0'));
+      perform pg_temp.escrito(x || u);
+      if x = 'pedido_luego' then
+        perform pg_temp.escrito(x || u);  -- después de salir se pide uno; el otro sigue abierto
+      end if;
+      perform pg_temp.cerrada_antes(x || u, 'cx_' || x || u);
+    end loop;
+    perform pg_temp.pasa_una_hora();
+    perform app.fn_contestar_material(pg_temp.k('dijo_si' || u), true);
+    perform app.fn_iniciar_protocolo(pg_temp.k('protocolo' || u), '{ecg}');
+    perform app.fn_deshacer_inicio_protocolo((app.fn_iniciar_protocolo(pg_temp.k('deshecho' || u), '{ecg}') ->> 'inicio_id')::uuid);
+    perform pg_temp.como(case u when 'd6' then 'f1' else 'f2' end);
+    perform app.fn_estrenar_quirofano();
+    perform app.fn_pedir_material_simple(pg_temp.k('pedido_luego' || u), 'Placa para la siguiente', gen_random_uuid());
+    perform pg_temp.como(u);
+    perform pg_temp.sin_hora('cx_sin_hora' || u);
+  end loop;
+end $$;
 -- Un pedido viejo que esperaba en Piso, confirmado a mano por la jefatura, y su cirugía con día.
 select pg_temp.como('d6');
 select pg_temp.ingresar('pedido', '9000000099');
@@ -188,7 +219,6 @@ select pg_temp.cerrada_antes('pedido', 'cx_pedido');
 reset role;
 set local role authenticated;
 select pg_temp.como('f1');
-select app.fn_estrenar_quirofano();
 insert into k select 'sala', (app.fn_guardar_sala(null, jsonb_build_object('nombre', 'Sala 1',
   'turnos', jsonb_build_array('matutino', 'vespertino', 'nocturno'), 'opera_fin_de_semana', true,
   'fija', (select x.id from public.servicios_hospital x where x.servicio_argus_id = pg_temp.u('b1') and x.quitado_en is null)), null))::text::uuid;
@@ -205,15 +235,19 @@ create temp table antes as select pg_temp.foto('a2') as vecina, pg_temp.sol('cx_
 do $$
 declare
   j jsonb;
+  x text;
 begin
   assert pg_temp.pendientes('viejod6') = array['abierto:'] and (select ligada from antes) is null, 'así quedaban';
-  assert app.material_cerrar_de_operados(pg_temp.u('b1')) = 3, 'viejo, dos y pedido';
+  assert app.material_cerrar_de_operados(pg_temp.u('b1')) = 3, 'viejo, dos y pedido: ' || pg_temp.pendientes('viejod6')::text;
   assert pg_temp.pendientes('viejod6') = array['cancelado:Ya se operó'], pg_temp.pendientes('viejod6')::text;
   assert pg_temp.pendientes('dosd6') = array['cancelado:Ya se operó'], 'operado dos veces, se cierra una';
   assert pg_temp.pendientes('otrad6') = array['abierto:'], 'el de la cirugía que falta no se toca';
   assert pg_temp.pendientes('despuesd6') = array['abierto:'], 'lo agregado después de salir sigue abierto';
   assert not exists (select from public.pendientes p where p.estancia_id = pg_temp.k('viejod6') and p.cierre_nota = 'Ya se operó'
                        and (p.cerrado_por is not null or p.cierre_decision <> 'no_aplica' or p.cerrado_en is null));
+  foreach x in array array['dijo_si', 'protocolo', 'deshecho', 'pedido_luego', 'sin_hora'] loop
+    assert 'abierto:' = any (pg_temp.pendientes(x || 'd6')) and not 'cancelado:Ya se operó' = any (pg_temp.pendientes(x || 'd6')), x || ', ante la duda sigue abierto: ' || pg_temp.pendientes(x || 'd6')::text;
+  end loop;
   -- El pedido que esperaba queda en su cirugía, con lo que la jefatura confirmó.
   set constraints all immediate;
   assert pg_temp.sol('cx_pedido') is not null, 'ligado';
@@ -227,6 +261,7 @@ begin
   assert app.material_cerrar_de_operados(pg_temp.u('b1')) = 0 and to_jsonb(pg_temp.foto('a1')) = j, 'otra vez no hace nada';
   assert app.material_cerrar_de_operados(pg_temp.u('b2')) = 2 and pg_temp.pendientes('viejod8') = array['cancelado:Ya se operó']
          and to_jsonb(pg_temp.foto('a1')) = j, 'y la vecina, cuando le toca';
+  assert pg_temp.pendientes('dijo_sid8') = array['abierto:'] and pg_temp.pendientes('protocolod8') = array['abierto:'], 'también en la vecina';
   assert not has_function_privilege('authenticated', 'app.material_cerrar_de_operados(uuid)', 'EXECUTE');
 end $$;
 

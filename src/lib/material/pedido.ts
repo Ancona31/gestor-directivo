@@ -123,12 +123,12 @@ export interface PedidoMaterial {
   /** Cambió de hora, turno o sala el mismo día. */
   cambioDeHora: boolean;
   sinConfirmar: boolean;
-  /** Su cirugía es hoy (o todavía sin día); false si es otro día. Solo cuenta con `sinConfirmar` (1343). */
+  /** Su cirugía es hoy (o todavía sin día); false si es otro día. Solo cuenta con `sinConfirmar` (1344). */
   paraHoy: boolean;
   reconfirmar: boolean;
   masDeUnMes: boolean;
   opciones: OpcionPedida[];
-  /** Los demás pedidos vivos del paciente, para otra cirugía (1343). Solo se ven. */
+  /** Los demás pedidos vivos del paciente, para otra cirugía (1344). Solo se ven. */
   otros: OtroPedido[];
 }
 
@@ -162,7 +162,7 @@ const ESTADOS: readonly EstadoPedido[] = [
   "no_requiere",
   "sin_contestar",
 ];
-/** Lo que la ficha dice de «¿Requiere material?»: lo que se manda como visto al contestar (1340). */
+/** Lo que la ficha dice de «¿Requiere material?»: lo que se manda como visto al contestar (1341). */
 export const requiereSegun = (estado: EstadoPedido): boolean | null =>
   estado === "sin_contestar" ? null : estado !== "no_requiere";
 export const estadoDe = (v: unknown): EstadoPedido =>

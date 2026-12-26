@@ -1280,10 +1280,13 @@ begin
     ('app.material_espera_a(public.cirugias, public.estancias)', '{}'),
     ('app.material_ya_es_de_otra(public.cirugias, public.estancias)', '{}'),
     ('app.material_al_operar(public.cirugias, uuid)', '{}'),
-    ('app.material_cerrar_de_operados(uuid)', '{}'),  -- 1341
-    ('app.material_revivir(public.cirugias)', '{}'),  -- 1342
-    ('app.material_esperan(public.estancias)', '{}'),  -- 1343
-    ('app.material_otros(public.cirugias, public.estancias, uuid)', '{}'),  -- 1343
+    ('app.material_cerrar_de_operados(uuid)', '{}'),  -- 1342
+    ('app.material_sin_senas_de_otra(public.cirugias)', '{}'),  -- 1342
+    ('app.material_al_anular_cierre(uuid, uuid, uuid)', '{}'),  -- 1343
+    ('app.material_revivir(public.cirugias)', '{}'),  -- 1343
+    ('app.material_apartados(public.cirugias, public.estancias)', '{}'),  -- 1344
+    ('app.material_esperan(public.estancias)', '{}'),  -- 1344
+    ('app.material_otros(public.cirugias, public.estancias, uuid)', '{}'),  -- 1344
     ('app.material_pedido_de(uuid, uuid)', '{}'),
     ('app.material_cuando(public.solicitudes_material)', '{}'),
     ('app.material_dia_sin_fecha(uuid)', '{}'),
@@ -1302,9 +1305,10 @@ begin
     ('app.material_nota_de_vale(integer)', '{}'),
     ('app.fn_marcar_vale_impreso(uuid, uuid)', '{authenticated}'),
     ('app.fn_material_no_requiere(uuid, jsonb, uuid)', '{authenticated}'),
-    -- 1340: la respuesta del proveedor, clave por clave, y quitar los pendientes de quien no requiere (internas).
-    ('app.material_respuesta_protegida(uuid, uuid[], uuid[], text, jsonb)', '{}'),
+    -- 1341: la respuesta del proveedor, clave por clave, y quitar los pendientes de quien no requiere (internas).
+    ('app.material_respuesta_protegida(uuid, uuid[], uuid[], text, jsonb, boolean)', '{}'),
     ('app.material_quitar_pendientes(uuid, uuid)', '{}'),
+    ('app.material_repetir_no(uuid, uuid)', '{}'),
     ('app.material_estado_de(public.cirugias, public.estancias, public.solicitudes_material)', '{}'),
     -- 1293: quién puede cambiar un pedido (interna; la leen pedido_material y fn_pedir_material).
     ('app.material_motivo_no_cambia(uuid, public.cirugias, public.estancias, public.solicitudes_material)', '{}'),

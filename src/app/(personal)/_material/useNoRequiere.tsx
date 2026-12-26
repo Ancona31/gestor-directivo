@@ -7,6 +7,7 @@ import { useVisto } from "@/componentes/ui";
 import type { RequiereVisto } from "@/lib/datos/material/pedido";
 import type { Choque, Visto } from "@/lib/dominio/guardado";
 import { requiereSegun, type EstadoPedido } from "@/lib/material/pedido";
+import { loQueSeManda } from "@/lib/material/repetir";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { noRequiereMaterial } from "./acciones";
 
@@ -36,13 +37,15 @@ export function useNoRequiere({
   const [error, setError] = useState<string | null>(null);
   const [choque, setChoque] = useState<Choque | null>(null);
 
-  async function guardar(loVisto: Visto<RequiereVisto>) {
+  async function guardar(loVisto: Visto<RequiereVisto>, tras: Choque | null = null) {
     if (!estanciaId || ocupado) return;
     setOcupado(true);
     setError(null);
-    const r = await noRequiereMaterial(estanciaId, loVisto, clave(false)).catch(
-      siFallaLaAccion(SIN_CONEXION),
-    );
+    const r = await noRequiereMaterial(
+      estanciaId,
+      loVisto,
+      clave(loQueSeManda(false, loVisto, tras)),
+    ).catch(siFallaLaAccion(SIN_CONEXION));
     setOcupado(false);
     const otra = !r.ok && "choque" in r && r.choque ? r.choque : null;
     setChoque(otra);
@@ -64,7 +67,7 @@ export function useNoRequiere({
         paciente={paciente}
         sinContestar={visto.requiere_material === null}
         guardando={ocupado}
-        alPoner={() => choque && void guardar(trasChoque(choque))}
+        alPoner={() => choque && void guardar(trasChoque(choque), choque)}
         alCerrar={() => {
           if (ocupado) return;
           setChoque(null);
