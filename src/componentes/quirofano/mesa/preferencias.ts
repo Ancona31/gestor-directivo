@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useSyncExternalStore } from "react";
+import type { Llave } from "@/lib/navegacion/llaves";
+import { casilla } from "@/lib/navegacion/pestana";
 
 /**
  * Preferencias de quien mira la mesa (panel fijo o plegado, Equilibrio abierto): en este navegador,
@@ -10,13 +12,8 @@ import { useCallback, useSyncExternalStore } from "react";
 const memoria = new Map<string, string | null>();
 const EVENTO = "mesa-preferencia";
 
-function leer(clave: string): string | null {
-  if (memoria.has(clave)) return memoria.get(clave) ?? null;
-  try {
-    return window.localStorage.getItem(clave);
-  } catch {
-    return null;
-  }
+function leer(clave: Llave): string | null {
+  return memoria.has(clave) ? (memoria.get(clave) ?? null) : casilla(clave).leer();
 }
 
 function suscribir(cb: () => void) {
@@ -28,7 +25,7 @@ function suscribir(cb: () => void) {
   };
 }
 
-export function usePreferencia(clave: string): [string | null, (v: string) => void] {
+export function usePreferencia(clave: Llave): [string | null, (v: string) => void] {
   const valor = useSyncExternalStore(
     suscribir,
     () => leer(clave),
@@ -37,11 +34,8 @@ export function usePreferencia(clave: string): [string | null, (v: string) => vo
   const poner = useCallback(
     (v: string) => {
       memoria.set(clave, v);
-      try {
-        window.localStorage.setItem(clave, v);
-      } catch {
-        // Sin almacenamiento: queda en memoria mientras la pestaña siga abierta.
-      }
+      // Sin almacenamiento: queda en memoria mientras la pestaña siga abierta.
+      casilla(clave).poner(v);
       window.dispatchEvent(new Event(EVENTO));
     },
     [clave],

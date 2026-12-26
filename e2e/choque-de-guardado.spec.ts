@@ -128,3 +128,28 @@ test("lo visto no cambia aunque la pantalla se refresque; reabrir lo pone al dí
   await page.getByRole("button", { name: "Abrir la hoja" }).click();
   expect(Number(await visto.textContent())).toBeGreaterThan(primero);
 });
+
+test("al cerrarse, la tarjeta conserva lo que decía aunque la ficha ya se haya vaciado", async ({
+  page,
+}) => {
+  await page.goto("/muestra/guardados");
+  for (const boton of ["Dejar 208", "Poner 214"]) {
+    await abrir(page, "El mismo dato");
+    // Todo lo que se alcanza a leer en «Lo tuyo», cuadro por cuadro, hasta que desaparece.
+    const leido = page.evaluate(
+      () =>
+        new Promise<string[]>((listo) => {
+          const vistos = new Set<string>();
+          const mirar = () => {
+            const r = document.querySelector("[data-choque-renglon=tuyo]");
+            if (!r) return listo([...vistos]);
+            vistos.add(r.textContent ?? "");
+            requestAnimationFrame(mirar);
+          };
+          mirar();
+        }),
+    );
+    await tarjeta(page).getByRole("button", { name: boton }).click();
+    expect(await leido).toEqual([expect.stringContaining("214")]);
+  }
+});

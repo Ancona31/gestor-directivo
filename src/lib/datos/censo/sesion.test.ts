@@ -9,7 +9,10 @@ function cliente(opciones: { anonimo: boolean; sesion?: object | null; jefe?: ob
     },
     schema: () => ({
       rpc: async (nombre: string) => ({
-        data: nombre === "sesion" ? (opciones.sesion ?? null) : (opciones.jefe ?? null),
+        data:
+          nombre === "sesion_con_zona"
+            ? opciones.sesion && [{ sesion: opciones.sesion, zona_horaria: "America/Tijuana" }]
+            : opciones.jefe && [{ jefe: opciones.jefe, zona_horaria: "America/Cancun" }],
         error: null,
       }),
     }),
@@ -24,7 +27,12 @@ describe("sesión de captura del censo", () => {
         sesion: { id: "d", ambito: "personal", servicio_id: "s", personal_declarado_id: "r" },
       }),
     );
-    expect(s).toMatchObject({ tipo: "dispositivo", servicioId: "s", personalId: "r" });
+    expect(s).toMatchObject({
+      tipo: "dispositivo",
+      servicioId: "s",
+      personalId: "r",
+      zonaHoraria: "America/Tijuana",
+    });
   });
 
   it("quirófano no captura", async () => {
@@ -41,7 +49,12 @@ describe("sesión de captura del censo", () => {
         jefe: { id: "j", nombre_completo: "Jefe Prueba", servicio_id: "s", unidad_id: "u" },
       }),
     );
-    expect(s).toMatchObject({ tipo: "jefe", servicioId: "s", personalId: "j" });
+    expect(s).toMatchObject({
+      tipo: "jefe",
+      servicioId: "s",
+      personalId: "j",
+      zonaHoraria: "America/Cancun",
+    });
   });
 
   it("sin nada: null", async () => {

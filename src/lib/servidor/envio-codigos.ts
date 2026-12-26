@@ -15,7 +15,7 @@ import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { guardarTelefono } from "@/lib/datos/jefatura/datos-personas";
 import type { Choque } from "@/lib/dominio/guardado";
 import type { Proteccion } from "@/lib/dominio/guardado-personas";
-import { NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
+import { leer, NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR, SIN_LEER } from "@/lib/acceso/sin-comprobar";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { agregarPersonas, type PersonaAgregada } from "@/lib/servidor/codigos-jefatura";
 import { agregarALaColegiada, type PersonaDeLaHoja } from "@/lib/servidor/colegiada";
@@ -61,9 +61,14 @@ import {
  * - los de la bitácora para Telegram: 'pendiente' (mandado, sin confirmar), 'entregado',
  *   'sin_telegram', 'fallo', 'sin_saldo';
  * - 'no_configurado': no hay TELEGRAM_GATEWAY_TOKEN; 'sin_telefono': la persona no tiene teléfono;
- *   'no_pedido': se pidió compartirlo a mano. En esos tres no se intentó nada (no van a la bitácora).
+ *   'telefono_sin_leer': no se pudo leer si tiene; 'no_pedido': se pidió compartirlo a mano. En esos
+ *   cuatro no se intentó nada (no van a la bitácora).
  */
-export type EstadoEnvioCodigo = EstadoTelegram | "no_configurado" | "sin_telefono" | "no_pedido";
+export type EstadoEnvioCodigo =
+  EstadoTelegram | "no_configurado" | "sin_telefono" | "telefono_sin_leer" | "no_pedido";
+
+/** Los 10 números, null si no tiene, o `SIN_LEER`. */
+type TelefonoLeido = string | null | typeof SIN_LEER;
 
 export interface CodigoMandado {
   personaId: string;
@@ -78,6 +83,13 @@ export interface CodigoMandado {
   sello: string;
 }
 
+export interface EnvioRepetido {
+  personaId: string;
+  estado: EstadoEnvioCodigo;
+  /** «···· 0177», o null sin teléfono (o sin poder leerlo). */
+  telefonoTapado: string | null;
+}
+
 type Hecho = { ok: true } | { ok: false; error: string };
 
 const SIN_PERMISO = "Tu sesión terminó o no puedes hacer esto. Vuelve a entrar.";
@@ -86,8 +98,8 @@ const INTENTOS_23505 = 3;
 /** Envíos a Telegram a la vez en un alta en bloque. */
 const ENVIOS_A_LA_VEZ = 4;
 
-function tapado(telefono: string | null): string | null {
-  return telefono ? `···· ${telefono.slice(-4)}` : null;
+function tapado(telefono: TelefonoLeido): string | null {
+  return telefono && telefono !== SIN_LEER ? `···· ${telefono.slice(-4)}` : null;
 }
 
 function mensajeDeError(error: { code?: string; message?: string } | null): string {
@@ -135,8 +147,9 @@ function administraA(cliente: ClienteSupabase) {
  */
 async function mandarYApuntar(
   cliente: ClienteSupabase,
-  datos: { personaId: string; tipo: TipoCodigo; codigo: string; telefono: string | null },
+  datos: { personaId: string; tipo: TipoCodigo; codigo: string; telefono: TelefonoLeido },
 ): Promise<EstadoEnvioCodigo> {
+  if (datos.telefono === SIN_LEER) return "telefono_sin_leer";
   if (!datos.telefono) return "sin_telefono";
   const r = await mandarCodigoPorTelegram({
     telefono: datos.telefono,
@@ -232,7 +245,7 @@ async function enviarLosNuevos(
     nombre: string;
     codigo: string;
     venceEn: string;
-    telefono: string | null;
+    telefono: TelefonoLeido;
   }[],
   porTelegram: boolean,
 ): Promise<Map<string, PersonaConCodigo>> {
@@ -245,9 +258,11 @@ async function enviarLosNuevos(
           codigo,
           telefono: n.telefono,
         })
-      : n.telefono
-        ? "no_pedido"
-        : "sin_telefono";
+      : n.telefono === SIN_LEER
+        ? "telefono_sin_leer"
+        : n.telefono
+          ? "no_pedido"
+          : "sin_telefono";
     const fila: PersonaConCodigo = {
       orden: n.orden,
       personaId: n.personaId,
@@ -501,7 +516,7 @@ export async function entregarCodigosFaltantes(
   }
   const conTelefono = await enLotes(creados, ENVIOS_A_LA_VEZ, async (c) => ({
     ...c,
-    telefono: await telefonoDe(cliente, c.personaId).catch(() => null),
+    telefono: await leer(telefonoDe(cliente, c.personaId)),
   }));
   const enviados = await enviarLosNuevos(cliente, dueno, conTelefono, porTelegram !== false);
   if (creados.length) refresh();
@@ -554,7 +569,7 @@ async function mandarUno(
   if (!dueno) return { ok: false, error: SIN_PERMISO };
   const creado = await crearCodigo(cliente, personaId, tipo);
   if (!creado.ok) return creado;
-  const telefono = await telefonoDe(cliente, personaId).catch(() => null);
+  const telefono = await leer(telefonoDe(cliente, personaId));
   const estado: EstadoEnvioCodigo = porTelegram
     ? await mandarYApuntar(cliente, { personaId, tipo, codigo: creado.codigo, telefono })
     : "no_pedido";
@@ -617,7 +632,7 @@ export async function verCodigoEnviado(
  */
 export async function reintentarPorTelegram(
   sellos: string[],
-): Promise<{ personaId: string; estado: EstadoEnvioCodigo }[] | { ok: false; error: string }> {
+): Promise<EnvioRepetido[] | { ok: false; error: string }> {
   if (!Array.isArray(sellos) || sellos.length === 0) return [];
   const cliente = await clienteServidor();
   const abiertos = await abrirSellosParaQuienEnvia(
@@ -629,17 +644,17 @@ export async function reintentarPorTelegram(
   if (abiertos === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   const salida = await enLotes(abiertos, ENVIOS_A_LA_VEZ, async (d) => {
     if (!d || d === SIN_COMPROBAR) return null;
-    const telefono = await telefonoDe(cliente, d.personaId).catch(() => null);
+    const telefono = await leer(telefonoDe(cliente, d.personaId));
     const estado = await mandarYApuntar(cliente, {
       personaId: d.personaId,
       tipo: d.tipo,
       codigo: d.codigo,
       telefono,
     });
-    return { personaId: d.personaId, estado };
+    return { personaId: d.personaId, estado, telefonoTapado: tapado(telefono) };
   });
   refresh();
-  return salida.filter((x): x is { personaId: string; estado: EstadoEnvioCodigo } => x !== null);
+  return salida.filter((x): x is EnvioRepetido => x !== null);
 }
 
 /** «Anular este código» (jefatura o moderador): los códigos vigentes de esa persona dejan de servir. */

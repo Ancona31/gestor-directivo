@@ -25,6 +25,7 @@ import {
 } from "./embudo-logica";
 import { GrupoOpciones } from "./GrupoOpciones";
 import { Icono } from "./Icono";
+import { casilla } from "@/lib/navegacion/pestana";
 
 export interface PropsEmbudo {
   /** Identificador estable: se usa como llave de sessionStorage ("embudo:<id>"). */
@@ -50,20 +51,9 @@ export interface PropsEmbudo {
 
 const inicial = (respuestas: Respuestas = {}): EstadoEmbudo => ({ indice: 0, respuestas });
 
-function leer(llave: string): string | null {
-  try {
-    return window.sessionStorage.getItem(llave);
-  } catch {
-    return null;
-  }
-}
-function escribir(llave: string, valor: string | null) {
-  try {
-    if (valor === null) window.sessionStorage.removeItem(llave);
-    else window.sessionStorage.setItem(llave, valor);
-  } catch {
-    // Navegación privada o almacenamiento bloqueado: el embudo funciona igual, solo no recuerda.
-  }
+function escribir(llave: `embudo:${string}`, valor: string | null) {
+  if (valor === null) casilla(llave).quitar();
+  else casilla(llave).poner(valor);
 }
 
 function textoRespuesta(paso: PasoEmbudo, valor: ValorRespuesta | undefined): string {
@@ -104,7 +94,7 @@ export function Embudo({
   pantallaCompleta = false,
   alCancelar,
 }: PropsEmbudo) {
-  const llave = `embudo:${id}`;
+  const llave = `embudo:${id}` as const;
   const [estado, setEstado] = useState<EstadoEmbudo>(() => inicial(respuestasIniciales));
   const [error, setError] = useState<string | null>(null);
   // null al montar: la primera pregunta no se desliza (la pantalla ya llega con su propia transición).
@@ -119,7 +109,7 @@ export function Embudo({
 
   // Restaurar lo capturado tras una recarga (solo en el navegador, después de hidratar).
   useEffect(() => {
-    const guardado = deserializarEstado(leer(llave), pasos);
+    const guardado = deserializarEstado(casilla(llave).leer(), pasos);
     restaurado.current = true;
     if (guardado) {
       indicePrevio.current = guardado.indice;

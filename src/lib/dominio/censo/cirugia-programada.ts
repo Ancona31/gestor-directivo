@@ -10,7 +10,7 @@
  * «Hoy» y «mañana» con el calendario de la unidad (`fechaMerida`, src/lib/dominio/fechas.ts). Pura;
  * sin reloj propio: la hora llega en `ahora`.
  */
-import { fechaMerida } from "../fechas";
+import { fechaEnZona } from "../fechas";
 
 const DIAS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
 const MESES = [
@@ -29,10 +29,10 @@ const MESES = [
 ];
 
 /** AAAA-MM-DD de la fecha programada (acepta fecha sola o instante). */
-function diaDe(fecha: string): string | null {
+function diaDe(fecha: string, zona?: string | null): string | null {
   if (/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return fecha;
   const t = Date.parse(fecha);
-  return Number.isNaN(t) ? null : fechaMerida(new Date(t));
+  return Number.isNaN(t) ? null : fechaEnZona(new Date(t), zona);
 }
 
 /**
@@ -41,11 +41,11 @@ function diaDe(fecha: string): string | null {
 export function cuandoCirugia(
   fecha: string | null | undefined,
   ahora: Date,
-  opciones: { corta?: boolean } = {},
+  opciones: { corta?: boolean; zona?: string | null } = {},
 ): string | null {
-  const dia = fecha ? diaDe(fecha) : null;
+  const dia = fecha ? diaDe(fecha, opciones.zona) : null;
   if (!dia) return null;
-  const hoy = fechaMerida(ahora);
+  const hoy = fechaEnZona(ahora, opciones.zona);
   const [a, m, d] = dia.split("-").map(Number);
   const fechaUTC = new Date(Date.UTC(a, m - 1, d));
   const [ha, hm, hd] = hoy.split("-").map(Number);
@@ -60,8 +60,12 @@ export function cuandoCirugia(
 }
 
 /** «Cirugía programada · jueves 3 de diciembre» (sin fecha: «Cirugía programada»). */
-export function textoCirugiaProgramada(fecha: string | null | undefined, ahora: Date): string {
-  const cuando = cuandoCirugia(fecha, ahora);
+export function textoCirugiaProgramada(
+  fecha: string | null | undefined,
+  ahora: Date,
+  zona?: string | null,
+): string {
+  const cuando = cuandoCirugia(fecha, ahora, { zona });
   return cuando ? `Cirugía programada · ${cuando}` : "Cirugía programada";
 }
 
@@ -72,8 +76,9 @@ export function textoEstadoConFecha(
   fecha: string | null | undefined,
   ahora: Date,
   corta = true,
+  zona?: string | null,
 ): string {
   if (estado !== "programado") return etiqueta;
-  const cuando = cuandoCirugia(fecha, ahora, { corta });
+  const cuando = cuandoCirugia(fecha, ahora, { corta, zona });
   return cuando ? `${etiqueta} · ${cuando}` : etiqueta;
 }

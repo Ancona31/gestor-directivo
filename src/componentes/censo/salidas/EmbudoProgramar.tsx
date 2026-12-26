@@ -17,6 +17,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
+import { useReloj } from "@/componentes/RelojDelHospital";
 import {
   Aviso,
   Boton,
@@ -179,7 +180,8 @@ function EstadoProgramar({
   const { condicion, falta } = estadoProgramar(programar);
   const [error, setError] = useState<string | null>(null);
   const [ocupado, iniciar] = useTransition();
-  const [ahora] = useState(() => new Date().toISOString());
+  const reloj = useReloj();
+  const ahora = reloj.ahora().toISOString();
   const recomendaciones = recomendacionesDeFila(fila);
   const labs = avisoLabs(fila.vigencia_labs);
   // ¿Programa la sesión? Solo el rol (jefe o suplente, `app.es_jefe()`): el estado del quirófano lo
@@ -273,7 +275,7 @@ function EstadoProgramar({
                 colorIcono={d.bloquea ? "naranja" : "azul"}
                 titulo={textoDetencion(d)}
                 detalle={[
-                  leyendaDetencion(d, ahora),
+                  leyendaDetencion(d, ahora, reloj.zona),
                   d.bloquea ? "fuera de Listos" : "sigue en Listos",
                   d.por,
                 ]

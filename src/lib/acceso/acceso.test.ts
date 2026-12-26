@@ -45,6 +45,7 @@ describe("pasoDeCuenta", () => {
     tienePasskey: true,
     verificada: true,
     grupo: "jefe",
+    zonaHoraria: "America/Tijuana",
   };
 
   it("jefe con contraseña y huella verificada entra directo", () => {
