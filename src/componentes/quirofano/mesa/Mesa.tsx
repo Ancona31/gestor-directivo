@@ -1191,6 +1191,8 @@ function Hojas({
               falta={faltaCodigoDe(i) ?? { operacion: true, diagnostico: false }}
               textoBoton="Guardar"
               zona={m.zona}
+              ajeno={i.servicioHospitalId !== m.lectura.miServicioHospitalId}
+              alCambiar={m.refrescar}
               alCancelar={alCerrar}
               alListo={(dejado) => {
                 m.refrescar();

@@ -15,7 +15,7 @@ import { esperarHidratacion } from "./apoyo/reposo";
 import { haySupabase, idDe, motivoSinSupabase, psql } from "./apoyo/supabase";
 
 /**
- * Dos personas y el mismo dato de una cirugía (1461), en computadora y a 390 px, con el interruptor encendido solo en el
+ * Dos personas y el mismo dato de una cirugía (1348), en computadora y a 390 px, con el interruptor encendido solo en el
  * hospital de la prueba: el código, los donadores, el anestesiólogo y la procedencia. A quien llega después se le dice
  * qué quedó y lo suyo sigue a la vista; elige. Datos ficticios; todo es de la semana que viene.
  */

@@ -329,7 +329,8 @@ function EditarDatos({
     };
     const tocado = vistoDeLoTocado(loVisto, nuevo);
     const tocados = Object.keys(tocado) as DatoFicha[];
-    const llave = clave({ ...datos, tocados });
+    // Con lo visto: volver a poner lo mismo sobre lo de otra persona es otro guardado.
+    const llave = clave({ ...datos, tocado });
     const r = await conComprobacion({
       op: { op: "datos", ...datos, tocados },
       lanzar: () =>
@@ -356,10 +357,11 @@ function EditarDatos({
     alCerrar();
     alGuardar();
   };
-  /** Gana lo que ya está: sale solo lo que se escribió de ese dato; lo demás sigue. */
+  /** Gana lo que ya está en ese dato; lo demás que se cambió se guarda. */
   const dejar = () => {
-    if (!tarjeta) return;
+    if (!tarjeta || tarjeta.choque.tipo === "egresado") return;
     const queda = trasChoque(tarjeta.choque);
+    const nuevo = { ...mio, [tarjeta.dato]: queda[tarjeta.dato as DatoFicha] };
     if (tarjeta.dato === "cirujano") setCirujano(queda.cirujano ?? "");
     else if (tarjeta.dato === "notas") setNotas(queda.notas ?? "");
     else {
@@ -370,6 +372,10 @@ function EditarDatos({
       }
     }
     setTarjeta(null);
+    if (Object.keys(vistoDeLoTocado(queda, nuevo)).length)
+      return void guardar({ loVisto: queda, nuevo });
+    alCerrar();
+    alGuardar();
   };
   const cancelar = () => {
     alCerrar();

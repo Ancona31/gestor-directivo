@@ -1,12 +1,16 @@
-import { randomUUID } from "node:crypto";
-import { expect, test, type Page } from "@playwright/test";
-import { cerrarTarjeta, entrarDosPersonas, tarjetaDeChoque, TAMANOS } from "./apoyo/dos-personas";
+import { expect, test, type Page, type Route } from "@playwright/test";
+import {
+  cerrarTarjeta,
+  entrarDosPersonas,
+  entrarModerador,
+  tarjetaDeChoque,
+  TAMANOS,
+} from "./apoyo/dos-personas";
 import {
   abrirCola,
   capturar,
   chip,
   clave,
-  clienteJefe,
   espacio,
   uuid,
   type Escenario,
@@ -50,6 +54,14 @@ const escribirCodigo = async (donde: ReturnType<Page["locator"]>, texto: string)
   await complemento.fill(texto);
   return complemento;
 };
+const escribirDiagnostico = async (donde: ReturnType<Page["locator"]>, texto: string) => {
+  const dx = donde.locator("[data-codigo-diagnostico]");
+  await dx.getByRole("combobox").fill("S42.2");
+  await dx.locator('[role="option"]').first().click();
+  const complemento = dx.getByRole("textbox", { name: /Complemento/ });
+  await complemento.fill(texto);
+  return complemento;
+};
 const moderan = async (e: Escenario) => {
   const suplente = uuid(await idDe(e.servicioId, e.j.medicos[0]));
   psql(`insert into public.moderadores_colegiada (unidad_id, servicio_id, personal_id, personal_servicio_id)
@@ -57,58 +69,105 @@ const moderan = async (e: Escenario) => {
           from unnest(array['${suplente}', '${e.jefePersonal}']::uuid[]) x on conflict do nothing`);
 };
 
+/** La Sala 3 abre en la mañana y la colegiada de esa semana está en la carga. */
+const mesaAbierta = (e: Escenario) =>
+  psql(`update public.salas set admite = 'todos' where id = '${e.sala3}';
+        insert into public.sala_semana_tipo (unidad_id, servicio_id, sala_id, dia_semana, turno, asignacion)
+        select '${e.unidadId}', '${e.servicioId}', '${e.sala3}', d, 'matutino', 'colegiada' from generate_series(1, 5) d
+        on conflict (unidad_id, sala_id, dia_semana, turno) do update set asignacion = 'colegiada';
+        insert into public.colegiada_ciclos (unidad_id, servicio_id, junta_id, semana, rango, carga_desde, junta_en, limite_en)
+        select '${e.unidadId}', '${e.servicioId}', j.id, '${e.lunes}'::date, daterange('${e.lunes}'::date, '${e.lunes}'::date + 7),
+               now() - interval '1 hour', now() + interval '1 day', now() + interval '1 day 3 hours'
+          from public.colegiada_juntas j where j.unidad_id = '${e.unidadId}' and j.quitada_en is null
+        on conflict (unidad_id, junta_id, semana) do update
+          set carga_desde = excluded.carga_desde, junta_en = excluded.junta_en, limite_en = excluded.limite_en`);
+
+/** Una cirugía de un servicio sin Argus, el martes en la tarde: su procedencia se pone en la oficial. */
+const sembrarOtra = (e: Escenario) =>
+  psql(`with o as (insert into public.cirugias_otros_servicios (unidad_id, servicio_id, servicio_hospital_id, paciente_nombre)
+                     select '${e.unidadId}', '${e.servicioId}', h.id, 'Paula Ficticia Uc' from public.servicios_hospital h
+                      where h.unidad_id = '${e.unidadId}' and h.abreviatura = 'CG' and h.quitado_en is null
+                     returning id, servicio_hospital_id)
+          insert into public.programaciones_quirofano (unidad_id, servicio_id, servicio_hospital_id, sala_id, fecha, turno,
+              inicio, fin, cirugia_otro_id, estado, espacio, origen)
+          select '${e.unidadId}', '${e.servicioId}', o.servicio_hospital_id, '${e.sala3}', '${e.dia(1)}', 'vespertino',
+                 ('${e.dia(1)}'::timestamp + interval '15 hours') at time zone app.zona_horaria_unidad('${e.unidadId}'),
+                 ('${e.dia(1)}'::timestamp + interval '16 hours') at time zone app.zona_horaria_unidad('${e.unidadId}'),
+                 o.id, 'programada', 1, 'apartado' from o`);
+
+/** Pasa a ser de otro servicio con Argus del mismo hospital, subida a la vista de quien modera. */
+const deOtroServicio = (e: Escenario, cx: string) =>
+  psql(`begin; set local session_replication_role = replica;
+        with s as (insert into public.servicios (unidad_id, nombre, clave)
+                     values ('${e.unidadId}', 'Cirugía ficticia', 'cg-${e.unidadId.slice(0, 8)}') returning id),
+          c as (insert into public.configuracion_servicio (servicio_id, unidad_id) select id, '${e.unidadId}' from s),
+          h as (update public.servicios_hospital x set servicio_argus_id = s.id from s
+                 where x.unidad_id = '${e.unidadId}' and x.abreviatura = 'CG' and x.quitado_en is null returning x.id, s.id as servicio),
+          p as (update public.pacientes x set servicio_id = h.servicio from h
+                 where x.id = (select paciente_id from public.cirugias where id = '${uuid(cx)}')),
+          z as (update public.solicitudes_externa x set servicio_id = h.servicio from h where x.cirugia_id = '${uuid(cx)}'),
+          q as (update public.cirugias x set servicio_id = h.servicio, procedimiento_planeado_cie9 = null from h where x.id = '${uuid(cx)}')
+        insert into public.mesa_cirugia_datos (unidad_id, servicio_id, ref_tipo, ref_id, servicio_hospital_id, subida_en, subida_por)
+        select '${e.unidadId}', h.servicio, 'cirugia', '${uuid(cx)}', h.id, now(), '${e.jefePersonal}' from h;
+        commit;`);
+
 for (const [nombre, viewport] of TAMANOS) {
   const telefono = viewport.width < 700;
 
-  test(`${nombre}: cirujano, sangre y notas de la ficha, uno por uno`, async ({ browser }) => {
+  test(`${nombre}: en la ficha, dejar uno guarda lo demás`, async ({ browser }) => {
     const { e, paginas, cerrar } = await entrarDosPersonas(browser, viewport, true);
     const beto = paginas[1];
     const [, medico2, medico3] = e.j.medicos;
-    const ficha = await abrirFicha(beto, e);
-    const mas = ficha.locator("[data-ms-mas-datos]");
-    if (await mas.isVisible()) await mas.click();
-    await ficha.locator("[data-ms-cambiar-datos]").click();
-    const cirujano = ficha.getByRole("combobox");
-    const notas = ficha.getByRole("textbox", { name: "Notas" });
-    const guardar = ficha.locator("[data-ms-guardar-datos]");
-    const elegido = cirujano.locator("option:checked");
-    const boton = (n: string) => ficha.getByRole("button", { name: n, exact: true });
-    await cirujano.selectOption({ label: medico3 });
-    await ficha.getByRole("switch", { name: "Requiere sangre" }).click();
-    await boton("O−").click();
-    await notas.fill("Nota de Beto");
-    // Ana guarda los tres mientras tanto.
-    psql(`update public.cirugias set sangre_paquetes = 3, sangre_tipo = 'A+', notas = 'Nota de Ana',
-                 cirujano_id = '${uuid(await idDe(e.servicioId, medico2))}' where id = '${uuid(e.cx.rosa)}'`);
-    const hay = () => deCirugia(e.cx.rosa, "concat_ws('|', sangre_paquetes || sangre_tipo, notas)");
-
-    await guardar.click();
-    await expect(tarjetaDeChoque(beto)).toContainText("El cirujano ya cambió");
-    await cerrarTarjeta(beto);
-    await expect(elegido).toHaveText(medico3);
-    await guardar.click();
-    await dejar(beto, `Dejar ${medico2}`);
-    await expect(elegido).toHaveText(medico2);
-    await expect(notas).toHaveValue("Nota de Beto");
-    await expect(boton("O−")).toHaveAttribute("aria-pressed", "true");
-    // Lo dejado ya no vuelve a preguntar: sigue con lo demás que está escrito.
-    await guardar.click();
-    await expect(tarjetaDeChoque(beto)).toContainText("La sangre ya cambió");
-    await dejar(beto, /^Dejar 3 paquetes/);
-    await expect(boton("A+")).toHaveAttribute("aria-pressed", "true");
-    await expect(boton("3")).toHaveAttribute("aria-pressed", "true");
-    await expect(notas).toHaveValue("Nota de Beto");
-    await guardar.click();
+    const hay = () =>
+      psql(`select concat_ws('|', coalesce(p.nombre_completo, '-'), coalesce(c.sangre_paquetes || c.sangre_tipo, '-'), c.notas)
+              from public.cirugias c left join public.personal p on p.id = c.cirujano_id where c.id = '${uuid(e.cx.rosa)}'`);
+    const deAna = async (cirujano: string | null, notas: string) =>
+      psql(`update public.cirugias set notas = '${notas}', sangre_paquetes = null, sangre_tipo = null,
+                   cirujano_id = ${cirujano ? `'${uuid(await idDe(e.servicioId, cirujano))}'` : "null"}
+             where id = '${uuid(e.cx.rosa)}'`);
+    const abrir = async () => {
+      psql(`update public.cirugias set cirujano_id = null, notas = null, sangre_paquetes = null, sangre_tipo = null
+             where id = '${uuid(e.cx.rosa)}'`);
+      const ficha = await abrirFicha(beto, e);
+      const mas = ficha.locator("[data-ms-mas-datos]");
+      if (await mas.isVisible()) await mas.click();
+      await ficha.locator("[data-ms-cambiar-datos]").click();
+      await ficha.getByRole("combobox").selectOption({ label: medico3 });
+      await ficha.getByRole("textbox", { name: "Notas" }).fill("Nota de Beto");
+      return {
+        cirujano: ficha.getByRole("combobox").locator("option:checked"),
+        notas: ficha.getByRole("textbox", { name: "Notas" }),
+        guardar: ficha.locator("[data-ms-guardar-datos]"),
+        datos: ficha.locator("[data-ms-datos]"),
+      };
+    };
+    // Solo choca la nota: queda la de Ana y se guarda el cirujano de Beto.
+    let d = await abrir();
+    await deAna(null, "Nota de Ana");
+    await d.guardar.click();
     await expect(tarjetaDeChoque(beto)).toContainText("Alguien más ya lo escribió");
+    // La X no guarda nada y conserva los dos.
+    await cerrarTarjeta(beto);
+    await expect(d.cirujano).toHaveText(medico3);
+    await expect(d.notas).toHaveValue("Nota de Beto");
+    expect(hay()).toBe("-|-|Nota de Ana");
+    await d.guardar.click();
     await dejar(beto, "Dejar solo el de ahora");
-    await expect(notas).toHaveValue("Nota de Ana");
-    await capturar(beto, `dejar-datos-${nombre}`);
-    expect(hay()).toBe("3A+|Nota de Ana");
-    // Ya visto, cambiarlo no choca.
-    await notas.fill("Nota de los dos");
-    await guardar.click();
-    await expect(ficha.locator("[data-ms-datos]")).toHaveAttribute("data-ms-datos", "");
-    expect(hay()).toBe("3A+|Nota de los dos");
+    await expect(d.datos).toHaveAttribute("data-ms-datos", "");
+    await expect.poll(hay).toBe(`${medico3}|-|Nota de Ana`);
+    await expect(d.datos).toContainText("Nota de Ana");
+    await expect(d.datos).toContainText(medico3);
+    // Chocan los dos: se deja el cirujano y se pone la nota.
+    d = await abrir();
+    await deAna(medico2, "Nota de Ana");
+    await d.guardar.click();
+    await tarjetaDeChoque(beto)
+      .getByRole("button", { name: `Dejar ${medico2}` })
+      .click();
+    await expect(tarjetaDeChoque(beto)).toContainText("Alguien más ya lo escribió");
+    await expect(d.cirujano).toHaveText(medico2);
+    await tarjetaDeChoque(beto).getByRole("button", { name: "Poner solo el mío" }).click();
+    await expect.poll(hay).toBe(`${medico2}|-|Nota de Beto`);
     await cerrar();
   });
 
@@ -118,16 +177,58 @@ for (const [nombre, viewport] of TAMANOS) {
     psql(`update public.cirugias set procedimiento_planeado_cie9 = null, diagnostico_cie10 = 'S42.2',
                  diagnostico_texto = 'Fractura de prueba'
            where id in ('${uuid(e.cx.rosa)}', '${uuid(e.cx.pedro)}')`);
-    // En la ficha: sale lo escrito y se ve el que quedó.
+    // En la ficha faltan los dos: Ana pone los dos; Beto pone su diagnóstico y deja la operación.
+    psql(`update public.cirugias set diagnostico_cie10 = null where id = '${uuid(e.cx.rosa)}'`);
     const ficha = await abrirFicha(beto, e);
-    await ficha.getByRole("button", { name: "Poner código" }).click();
-    await escribirCodigo(ficha, "De Beto");
+    const guardar = ficha.locator("[data-guardar-codigo]");
+    const abrirCodigo = async () => {
+      await ficha.getByRole("button", { name: "Poner código" }).click();
+      const op = await escribirCodigo(ficha, "De Beto");
+      return { op, dx: await escribirDiagnostico(ficha, "Diagnóstico de Beto") };
+    };
+    await abrirCodigo();
     ponerCodigoDeAna(e.cx.rosa);
-    await ficha.locator("[data-guardar-codigo]").click();
+    psql(`update public.cirugias set diagnostico_cie10 = 'S42.2', diagnostico_texto = 'Diagnóstico de Ana'
+           where id = '${uuid(e.cx.rosa)}'`);
+    await guardar.click();
+    await expect(tarjetaDeChoque(beto)).toContainText("El diagnóstico ya tiene código");
+    await tarjetaDeChoque(beto).getByRole("button", { name: "Poner el mío" }).click();
+    await expect(tarjetaDeChoque(beto)).toContainText("La operación ya tiene código");
     await dejar(beto, "Dejar el de ahora");
     await expect(ficha.locator("[data-ms-poner-codigo]")).toHaveCount(0);
     await expect(ficha).toContainText("79.35", { timeout: 20_000 });
-    await expect(ficha).toContainText("De Ana");
+    expect(deCirugia(e.cx.rosa, CODIGO)).toBe("79.35 De Ana");
+    expect(deCirugia(e.cx.rosa, "diagnostico_texto")).toBe("Diagnóstico de Beto");
+
+    // Solo choca la operación: el diagnóstico se guarda. Y tras dejar una y cerrar la otra, no se dicen dos cosas.
+    psql(`update public.cirugias set procedimiento_planeado_cie9 = null, diagnostico_cie10 = null
+           where id = '${uuid(e.cx.rosa)}'`);
+    await abrirFicha(beto, e);
+    const escrito = await abrirCodigo();
+    ponerCodigoDeAna(e.cx.rosa);
+    psql(`update public.cirugias set diagnostico_cie10 = 'S42.2', diagnostico_texto = 'Diagnóstico de Ana'
+           where id = '${uuid(e.cx.rosa)}'`);
+    await guardar.click();
+    await tarjetaDeChoque(beto).getByRole("button", { name: "Dejar el de ahora" }).click();
+    await expect(tarjetaDeChoque(beto)).toContainText("La operación ya tiene código");
+    await cerrarTarjeta(beto);
+    await expect(ficha.locator("[data-codigo-dejado]")).toContainText("Diagnóstico de Ana");
+    await expect(ficha).not.toContainText("Su diagnóstico no tiene código");
+    await expect(ficha.locator("[data-codigo-operacion]")).toContainText("Ya tiene 79.35");
+    await expect(ficha).not.toContainText("Todavía no tiene su código");
+    await expect(escrito.op).toHaveValue("De Beto");
+    await capturar(beto, `dejar-un-codigo-${nombre}`);
+    psql(`update public.cirugias set diagnostico_cie10 = null where id = '${uuid(e.cx.rosa)}'`);
+    await abrirFicha(beto, e);
+    psql(
+      `update public.cirugias set procedimiento_planeado_cie9 = null where id = '${uuid(e.cx.rosa)}'`,
+    );
+    await abrirFicha(beto, e);
+    await abrirCodigo();
+    ponerCodigoDeAna(e.cx.rosa);
+    await guardar.click();
+    await dejar(beto, "Dejar el de ahora");
+    await expect.poll(() => deCirugia(e.cx.rosa, "diagnostico_texto")).toBe("Diagnóstico de Beto");
     expect(deCirugia(e.cx.rosa, CODIGO)).toBe("79.35 De Ana");
 
     // Al programar una de consulta externa que no lo tiene.
@@ -179,22 +280,11 @@ for (const [nombre, viewport] of TAMANOS) {
     await cerrar();
   });
 
-  test(`${nombre}: anestesiólogo, procedencia, y nombre y siglas de los ajustes`, async ({
-    browser,
-  }) => {
+  test(`${nombre}: anestesiólogo y procedencia`, async ({ browser }) => {
     const { e, paginas, cerrar } = await entrarDosPersonas(browser, viewport, true);
     const beto = paginas[1];
     await moderan(e);
-    psql(`with o as (insert into public.cirugias_otros_servicios (unidad_id, servicio_id, servicio_hospital_id, paciente_nombre)
-                     select '${e.unidadId}', '${e.servicioId}', h.id, 'Paula Ficticia Uc' from public.servicios_hospital h
-                      where h.unidad_id = '${e.unidadId}' and h.abreviatura = 'CG' and h.quitado_en is null
-                     returning id, servicio_hospital_id)
-          insert into public.programaciones_quirofano (unidad_id, servicio_id, servicio_hospital_id, sala_id, fecha, turno,
-              inicio, fin, cirugia_otro_id, estado, espacio, origen)
-          select '${e.unidadId}', '${e.servicioId}', o.servicio_hospital_id, '${e.sala3}', '${e.dia(1)}', 'vespertino',
-                 ('${e.dia(1)}'::timestamp + interval '15 hours') at time zone app.zona_horaria_unidad('${e.unidadId}'),
-                 ('${e.dia(1)}'::timestamp + interval '16 hours') at time zone app.zona_horaria_unidad('${e.unidadId}'),
-                 o.id, 'programada', 1, 'apartado' from o`);
+    sembrarOtra(e);
     await beto.routeWebSocket(/\/realtime\//, () => undefined);
     await beto.goto(`/quirofano/colegiada/oficial?dia=${e.dia(1)}`);
     const fila = beto.locator("[data-fila-oficial]", { hasText: "Paula Ficticia" });
@@ -218,151 +308,190 @@ for (const [nombre, viewport] of TAMANOS) {
     psql(
       `update public.cirugias_otros_servicios set procedencia = 'Externo' where unidad_id = '${e.unidadId}'`,
     );
-    await beto.getByLabel("Número de cama").press("Enter");
+    const cama = beto.getByLabel("Número de cama");
+    await cama.press("Enter");
+    // Escape hace lo mismo que la X.
+    await expect(tarjetaDeChoque(beto)).toBeVisible();
+    await beto.keyboard.press("Escape");
+    await expect(tarjetaDeChoque(beto)).toHaveCount(0);
+    await beto.waitForTimeout(1500);
+    await expect(cama).toHaveValue("218");
+    await cama.press("Enter");
     await dejar(beto, "Dejar Externo");
     await expect(beto.locator("[data-ficha-oficial]")).toContainText("Externo", {
       timeout: 20_000,
     });
     await expect(beto.getByLabel("Número de cama")).toHaveCount(0);
 
-    // Nombre de la sala: es lo único de su hoja.
-    await beto.goto("/configuracion/quirofano/salas");
-    const laSala = beto.locator('article[data-sala="Sala 3"]');
-    await expect(laSala).toBeVisible({ timeout: 30_000 });
-    await esperarHidratacion(laSala.locator("button").first());
-    const abrir = laSala.locator("[data-abrir-sala]");
-    if (await abrir.isVisible()) await abrir.click();
-    const lapiz = beto.getByRole("button", { name: "Cambiar el nombre de la Sala 3" });
-    if (await lapiz.isVisible()) await lapiz.click();
-    else await laSala.locator("[data-renombrar-sala]").click();
-    const renombrar = beto.getByRole("dialog", { name: "Nombre de la sala" });
-    await renombrar.getByLabel("Nombre de la sala").fill("Sala de Beto");
-    psql(`update public.salas set nombre = 'Sala de Ana' where id = '${uuid(e.sala3)}'`);
-    await renombrar.getByRole("button", { name: "Guardar" }).click();
-    await dejar(beto, "Dejar el de ahora");
-    await expect(renombrar).toBeHidden();
-    await expect(beto.locator('article[data-sala="Sala de Ana"]')).toBeVisible();
+    await cerrar();
+  });
 
-    // Siglas: la hoja también trae el icono, así que sigue abierta con las de ahora.
-    await beto.goto("/configuracion/quirofano/colegiada");
-    const cg = beto.locator('[data-servicio-icono="CG"]');
-    await expect(cg).toBeVisible({ timeout: 30_000 });
-    await esperarHidratacion(cg);
-    await cg.click();
-    const siglas = beto.getByRole("dialog").getByLabel("Siglas", { exact: true });
-    await siglas.fill("CGB");
-    psql(
-      `update public.servicios_hospital set abreviatura = 'CGA' where unidad_id = '${e.unidadId}' and abreviatura = 'CG'`,
+  test(`${nombre}: en la mesa, dejar el código aparta, y cerrar y cancelar lo vuelve a leer`, async ({
+    browser,
+  }) => {
+    const { e, paginas, cerrar } = await entrarDosPersonas(browser, viewport, true);
+    const beto = paginas[1];
+    await moderan(e);
+    mesaAbierta(e);
+    // Sin avisos en vivo: lo que se vea nuevo lo leyó la pantalla.
+    await beto.routeWebSocket(/\/realtime\//, () => undefined);
+    psql(`update public.cirugias set procedimiento_planeado_cie9 = null
+           where id in ('${uuid(e.cx.pedro)}', '${uuid(e.cx.karla)}')`);
+    const elegir = async (cx: string, d: number, servicio?: string) => {
+      await beto.goto(`/quirofano/colegiada?semana=${e.lunes}&vista=dia&dia=${e.dia(d)}`);
+      const mas = telefono
+        ? beto.locator(`[data-qt-celda*="${e.sala3}"] [data-tipo="mas"]`).first()
+        : beto.locator('button[data-libre][aria-label^="Sala 3, "]').first();
+      await expect(mas).toBeVisible({ timeout: 30_000 });
+      await esperarHidratacion(mas);
+      await mas.click();
+      const item = telefono
+        ? beto.locator(`[data-item-cola='${cx}']`).first()
+        : beto.locator(`li[data-ref="${cx}"] button.mesa-eli-t`);
+      if (servicio && !telefono)
+        await beto.getByRole("dialog").locator(".mesa-stab", { hasText: servicio }).click();
+      await item.click();
+      return item;
+    };
+    const captura = beto.locator("[data-mesa-codigo]");
+    const guardar = captura.locator("[data-guardar-codigo]");
+
+    // La X, Cancelar y otra vez Pedro: ya trae código y se aparta sin pedirlo.
+    const pedro = await elegir(e.cx.pedro, 0);
+    const complemento = await escribirCodigo(captura, "De Beto");
+    ponerCodigoDeAna(e.cx.pedro);
+    await guardar.click();
+    // Con su hora, no solo «hace un momento».
+    await expect(tarjetaDeChoque(beto).locator("[data-choque-renglon=ahora]")).toContainText(
+      /\d\d:\d\d/,
     );
-    await beto.locator("[data-guardar-siglas]").click();
     await cerrarTarjeta(beto);
-    await expect(siglas).toHaveValue("CGB");
-    await beto.locator("[data-guardar-siglas]").click();
-    await dejar(beto, "Dejar CGA");
-    await expect(siglas).toHaveValue("CGA");
-    await expect(beto.locator("[data-guardar-siglas]")).toBeDisabled();
-    expect(
-      psql(
-        `select count(*) from public.servicios_hospital where unidad_id = '${e.unidadId}' and abreviatura = 'CGA'`,
-      ),
-    ).toBe("1");
+    await expect(complemento).toHaveValue("De Beto");
+    expect(deCirugia(e.cx.pedro, "estado")).toBe("en_cola");
+    await captura.getByRole("button", { name: "Cancelar" }).click();
+    await beto.waitForTimeout(2500);
+    if (!(await pedro.isVisible()))
+      await beto.locator(`[data-qt-celda*="${e.sala3}"] [data-tipo="mas"]`).first().click();
+    await pedro.click();
+    await expect.poll(() => deCirugia(e.cx.pedro, "estado")).toBe("programada");
+    expect(deCirugia(e.cx.pedro, CODIGO)).toBe("79.35 De Ana");
 
-    // Festivo: sale el nombre escrito y la lista dice el de ahora.
-    await beto.goto("/configuracion/quirofano/festivos?anio=2027");
-    const agregar = beto.getByRole("button", { name: "Agregar festivo" });
-    await expect(agregar).toBeVisible({ timeout: 30_000 });
-    await esperarHidratacion(agregar);
-    await beto.getByLabel("Fecha del festivo").fill("2027-01-06");
-    await beto.getByLabel("Nombre del festivo").fill("Aniversario");
-    psql(`insert into public.festivos (unidad_id, servicio_id, fecha, nombre, cambio)
-          values ('${e.unidadId}', '${e.servicioId}', '2027-01-06', 'Fumigación', 'agregado')`);
-    await agregar.click();
-    await dejar(beto, "Dejar lo de ahora");
-    await expect(beto.getByLabel("Nombre del festivo")).toHaveValue("");
-    await expect(beto.locator('[data-festivo="2027-01-06"]')).toContainText("Fumigación");
+    // Dejar el de ahora: sigue y aparta sola, con ese.
+    await elegir(e.cx.karla, 1);
+    await escribirCodigo(captura, "De Beto");
+    ponerCodigoDeAna(e.cx.karla);
+    await guardar.click();
+    await dejar(beto, "Dejar el de ahora");
+    await expect.poll(() => deCirugia(e.cx.karla, "estado")).toBe("programada");
+    expect(deCirugia(e.cx.karla, CODIGO)).toBe("79.35 De Ana");
+
+    // La de otro servicio: solo se puede dejar el de ahora.
+    deOtroServicio(e, e.cx.maria);
+    await elegir(e.cx.maria, 2, "CG");
+    await escribirCodigo(captura, "De Beto");
+    ponerCodigoDeAna(e.cx.maria);
+    await guardar.click();
+    const t = tarjetaDeChoque(beto);
+    await expect(t).toContainText("Es de otro servicio");
+    await expect(t.getByRole("button", { name: /^Poner/ })).toHaveCount(0);
+    await expect(t.locator("[data-choque-renglon=ahora]")).toContainText(/\d\d:\d\d/);
+    await capturar(beto, `codigo-ajeno-${nombre}`);
+    await dejar(beto, "Dejar el de ahora");
+    await expect.poll(() => deCirugia(e.cx.maria, CODIGO)).toBe("79.35 De Ana");
+    await cerrar();
+  });
+
+  test(`${nombre}: se pierde la respuesta al poner el código`, async ({ browser }) => {
+    const { e, paginas, cerrar } = await entrarDosPersonas(browser, viewport, true);
+    const beto = paginas[1];
+    psql(
+      `update public.cirugias set procedimiento_planeado_cie9 = null, diagnostico_cie10 = 'S42.2',
+                 diagnostico_texto = 'Fractura de prueba' where id = '${uuid(e.cx.rosa)}'`,
+    );
+    const ficha = await abrirFicha(beto, e);
+    await ficha.getByRole("button", { name: "Poner código" }).click();
+    await escribirCodigo(ficha, "De Beto");
+    const perder = async (ruta: Route) => {
+      if (ruta.request().method() !== "POST" || !ruta.request().headers()["next-action"])
+        return ruta.fallback();
+      await ruta.fetch();
+      return ruta.abort("connectionreset");
+    };
+    await beto.route("**/*", perder);
+    await ficha.locator("[data-guardar-codigo]").click();
+    await expect(ficha.getByRole("alert")).toHaveText(
+      "Se cortó la conexión. Revisa si ya quedó antes de repetirlo.",
+    );
+    expect(deCirugia(e.cx.rosa, CODIGO)).toBe("81.52 De Beto");
+    // Repetirlo no choca con lo suyo ni lo guarda dos veces.
+    await beto.unroute("**/*", perder);
+    await ficha.locator("[data-guardar-codigo]").click();
+    await expect(ficha.locator("[data-ms-poner-codigo]")).toHaveCount(0);
+    await expect(ficha).toContainText("81.52");
+    await cerrar();
+  });
+
+  test(`${nombre}: quien modera sin ser jefe, en la programación oficial`, async ({ browser }) => {
+    const { e, paginas, cerrar } = await entrarDosPersonas(browser, viewport, true);
+    const ana = paginas[0];
+    await moderan(e);
+    sembrarOtra(e);
+    const mod = await entrarModerador(browser, viewport, e);
+    for (const p of [ana, mod.page]) await p.routeWebSocket(/\/realtime\//, () => undefined);
+    const abrir = async (page: Page, ruta: string) => {
+      await page.goto(`${ruta}/oficial?dia=${e.dia(1)}`);
+      const fila = page.locator("[data-fila-oficial]", { hasText: "Paula Ficticia" });
+      await expect(fila).toBeVisible({ timeout: 30_000 });
+      await esperarHidratacion(fila);
+      await fila.click();
+      await page
+        .locator("[data-poner-procedencia]")
+        .getByRole("button", { name: "En cama" })
+        .click();
+      return page.getByLabel("Número de cama");
+    };
+    const procedencia = () =>
+      psql(
+        `select procedencia from public.cirugias_otros_servicios where unidad_id = '${e.unidadId}'`,
+      );
+    const ahora = (page: Page) => tarjetaDeChoque(page).locator("[data-choque-renglon=ahora]");
+    let deAna = await abrir(ana, "/quirofano/colegiada");
+    const deMod = await abrir(mod.page, "/colegiada/tablero");
+    // Los dos veían «sin procedencia». Ana guarda; a quien modera se le dice cuál quedó y de quién.
+    await deAna.fill("1");
+    await deAna.press("Enter");
+    await expect.poll(procedencia).toBe("Cama 1");
+    await deMod.fill("9");
+    await deMod.press("Enter");
+    await expect(ahora(mod.page)).toContainText("Cama 1");
+    await expect(ahora(mod.page)).toContainText(/hace/);
+    expect(procedencia()).toBe("Cama 1");
+    await capturar(mod.page, `modera-oficial-${nombre}`);
+    await cerrarTarjeta(mod.page);
+    await expect(deMod).toHaveValue("9");
+    await deMod.press("Enter");
+    await tarjetaDeChoque(mod.page).getByRole("button", { name: "Poner Cama 9" }).click();
+    await expect.poll(procedencia).toBe("Cama 9");
+    await expect(mod.page.locator("[data-ficha-oficial]")).toContainText("Cama 9");
+
+    // Al revés: Ana, con la ficha abierta desde antes, ve que fue quien modera.
+    psql(
+      `update public.cirugias_otros_servicios set procedencia = null where unidad_id = '${e.unidadId}'`,
+    );
+    deAna = await abrir(ana, "/quirofano/colegiada");
+    const otraVez = await abrir(mod.page, "/colegiada/tablero");
+    await otraVez.fill("4");
+    await otraVez.press("Enter");
+    await expect.poll(procedencia).toBe("Cama 4");
+    await deAna.fill("5");
+    await deAna.press("Enter");
+    await expect(ahora(ana)).toContainText("Cama 4");
+    // «Dr. Prueba Dos a1b2c3» se dice «Dr. Dos».
+    await expect(ahora(ana)).toContainText(`${mod.nombre.split(" ").at(-2)} ·`);
+    await dejar(ana, "Dejar Cama 4");
+    await expect(ana.locator("[data-ficha-oficial]")).toContainText("Cama 4", { timeout: 20_000 });
+    expect(procedencia()).toBe("Cama 4");
+    await mod.page.context().close();
     await cerrar();
   });
 }
-
-test("computadora: al apartar en la mesa y en la lista «Sin código»", async ({ browser }) => {
-  const { e, paginas, cerrar } = await entrarDosPersonas(browser, TAMANOS[0][1], true);
-  const beto = paginas[1];
-  await moderan(e);
-  psql(
-    `update public.cirugias set procedimiento_planeado_cie9 = null where id = '${uuid(e.cx.pedro)}'`,
-  );
-  psql(`insert into public.sala_semana_tipo (unidad_id, servicio_id, sala_id, dia_semana, turno, asignacion)
-        select '${e.unidadId}', '${e.servicioId}', '${e.sala3}', d, 'matutino', 'colegiada' from generate_series(1, 5) d
-        on conflict (unidad_id, sala_id, dia_semana, turno) do update set asignacion = 'colegiada'`);
-  psql(`insert into public.colegiada_ciclos (unidad_id, servicio_id, junta_id, semana, rango, carga_desde, junta_en, limite_en)
-        select '${e.unidadId}', '${e.servicioId}', j.id, '${e.lunes}'::date, daterange('${e.lunes}'::date, '${e.lunes}'::date + 7),
-               now() - interval '1 hour', now() + interval '1 day', now() + interval '1 day 3 hours'
-          from public.colegiada_juntas j where j.unidad_id = '${e.unidadId}' and j.quitada_en is null
-        on conflict (unidad_id, junta_id, semana) do update
-          set carga_desde = excluded.carga_desde, junta_en = excluded.junta_en, limite_en = excluded.limite_en`);
-  await beto.goto(`/quirofano/colegiada?vista=dia&dia=${e.lunes}`);
-  const mas = beto.locator('button[data-libre][aria-label^="Sala 3, "]').first();
-  await expect(mas).toBeVisible({ timeout: 30_000 });
-  await esperarHidratacion(mas);
-  await mas.click();
-  const hoja = beto.getByRole("dialog");
-  await hoja.locator(`li[data-ref="${e.cx.pedro}"] button.mesa-eli-t`).click();
-  const captura = hoja.locator("[data-mesa-codigo]");
-  const complemento = await escribirCodigo(captura, "De Beto");
-  ponerCodigoDeAna(e.cx.pedro);
-  await captura.locator("[data-guardar-codigo]").click();
-  await cerrarTarjeta(beto);
-  await expect(complemento).toHaveValue("De Beto");
-  expect(deCirugia(e.cx.pedro, "estado")).toBe("en_cola");
-  await captura.locator("[data-guardar-codigo]").click();
-  await dejar(beto, "Dejar el de ahora");
-  await expect.poll(() => deCirugia(e.cx.pedro, "estado")).toBe("programada");
-  expect(deCirugia(e.cx.pedro, CODIGO)).toBe("79.35 De Ana");
-
-  // En la lista falta también el diagnóstico: se deja la operación de Ana y lo escrito del diagnóstico sigue.
-  const jefe = await clienteJefe(e.j);
-  const { data, error } = await jefe.schema("app").rpc("fn_ms_programar", {
-    p_ref_tipo: "estancia",
-    p_ref_id: e.piso,
-    p_sala: e.sala1,
-    p_fecha: e.dia(2),
-    p_turno: "matutino",
-    p_espacio: 1,
-    p_duracion_min: 60,
-    p_sin_protocolo: true,
-    p_codigos: { procedimiento_cie9: "79.35", procedimiento_texto: "Temporal" },
-    p_clave: randomUUID(),
-  } as never);
-  expect(error).toBeNull();
-  const dePiso = uuid(
-    psql(`select cirugia_id from public.programaciones_quirofano
-           where id = '${uuid(String((data as { programacion_id: string }).programacion_id))}'`),
-  );
-  psql(`update public.cirugias set procedimiento_planeado_cie9 = null, diagnostico_cie10 = null
-         where id = '${dePiso}'`);
-  await beto.goto(`/quirofano?vista=semana&fecha=${e.dia(1)}`);
-  const boton = beto.locator("[data-sin-codigo]").first();
-  await expect(boton).toBeVisible({ timeout: 30_000 });
-  await esperarHidratacion(boton);
-  await boton.click();
-  const lista = beto.getByRole("dialog", { name: "Sin código" });
-  await lista.getByRole("button", { name: "Completar" }).first().click();
-  await escribirCodigo(lista, "De Beto");
-  const dx = lista.locator("[data-codigo-diagnostico]");
-  await dx.getByRole("combobox").fill("S42.2");
-  await dx.locator('[role="option"]').first().click();
-  const textoDx = dx.getByRole("textbox", { name: /Complemento/ });
-  await textoDx.fill("Diagnóstico de Beto");
-  ponerCodigoDeAna(dePiso);
-  await lista.locator("[data-guardar-codigo]").click();
-  await dejar(beto, "Dejar el de ahora");
-  await expect(lista.locator("[data-codigo-operacion]")).toHaveCount(0);
-  await expect(lista.locator("[data-codigo-dejado]")).toContainText("79.35");
-  await expect(lista.locator("[data-codigo-dejado]")).toContainText("De Ana");
-  await expect(textoDx).toHaveValue("Diagnóstico de Beto");
-  await capturar(beto, "dejar-codigo-lista");
-  await lista.locator("[data-guardar-codigo]").click();
-  await expect.poll(() => deCirugia(dePiso, "diagnostico_texto")).toBe("Diagnóstico de Beto");
-  expect(deCirugia(dePiso, CODIGO)).toBe("79.35 De Ana");
-  await cerrar();
-});

@@ -62,7 +62,7 @@ export function colaAcomodada(
   };
 }
 
-// ── El orden que otra persona ya movió (1462) ──
+// ── El orden que otra persona ya movió (1349) ──
 
 /** `orden`: los acomodados a mano; `lista`: todos los que se veían. */
 export interface OrdenVisto {

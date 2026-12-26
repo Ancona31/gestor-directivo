@@ -83,6 +83,14 @@ describe("lo que dice la tarjeta", () => {
       "El diagnóstico ya tiene código",
     );
   });
+  it("el código de una cirugía de otro servicio: solo se deja el de ahora", () => {
+    const mio = { operacion: { codigo: "47.09", complemento: "Abierta" } };
+    const c = cambio("operacion", { codigo: "47.01", texto: "Laparoscopia" });
+    const ajena = textosDeCodigo(c, mio, { ajeno: true });
+    expect(ajena).toMatchObject({ textoDejar: "Dejar el de ahora", sinPoner: expect.any(String) });
+    expect(ajena).not.toHaveProperty("textoPoner");
+    expect(textosDeCodigo(c, mio)).toMatchObject({ textoPoner: "Poner el mío" });
+  });
   it("donadores, anestesiólogo y procedencia; en blanco también se dice", () => {
     expect(
       textosDeRequisito(cambio("donadores", 2), { donadores: 1 }, { donadores: 0 }),

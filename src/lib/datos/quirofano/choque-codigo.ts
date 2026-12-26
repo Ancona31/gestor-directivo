@@ -1,5 +1,5 @@
 /**
- * Los nombres del catálogo de los dos códigos de un choque (1461): el que hay y el que se quería poner. Van aparte del
+ * Los nombres del catálogo de los dos códigos de un choque (1348): el que hay y el que se quería poner. Van aparte del
  * choque, solo para enseñarse: no se comparan ni se mandan. Una lectura, y solo si hubo choque. Si no se pudo, {}.
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";

@@ -249,6 +249,9 @@ export type Database = {
 "camas_libres":
 { Args: { "servicio": string }; Returns: Json
                            },
+"cambio_de_activo":
+{ Args: { "p_persona": string }; Returns: number
+                           },
 "cambios_de_reparto_material":
 { Args: { "p_antes": Json,"p_despues": Json }; Returns: {
               "claves": (string)[],"empresa_anterior": string,"empresa_nueva": string,"vigente_desde": string,"vigente_hasta": string
@@ -1572,6 +1575,9 @@ export type Database = {
 "fn_baja_colegiada":
 { Args: { "p_persona": string }; Returns: undefined
                            },
+"fn_baja_persona":
+{ Args: { "p_cambio"?: number,"p_clave"?: string,"p_persona": string }; Returns: Json
+                           },
 "fn_baja_proveedor":
 { Args: { "p_persona": string }; Returns: undefined
                            },
@@ -1908,6 +1914,9 @@ export type Database = {
                            },
 "fn_editar_pendiente":
 { Args: { "p_datos": Json,"p_pendiente": string,"p_version"?: number }; Returns: Json
+                           },
+"fn_editar_persona":
+{ Args: { "p_campo": string,"p_clave"?: string,"p_persona": string,"p_valor": string,"p_visto"?: Json }; Returns: Json
                            },
 "fn_egresar_cambio_servicio":
 { Args: { "p_cama"?: string,"p_decisiones"?: Json,"p_egreso_en"?: string,"p_estancia": string,"p_pendientes"?: string,"p_servicio": string }; Returns: Json
@@ -2521,6 +2530,9 @@ export type Database = {
                            },
 "fn_reabrir_manejo_conjunto":
 { Args: { "p_manejo": string }; Returns: Json
+                           },
+"fn_reactivar_persona":
+{ Args: { "p_cambio"?: number,"p_clave"?: string,"p_lugar"?: number,"p_persona": string }; Returns: Json
                            },
 "fn_reasignar_medico_tratante":
 { Args: { "p_estancia": string,"p_medico": string }; Returns: Database["public"]['Tables']["estancias"]['Row']
@@ -4353,6 +4365,14 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"persona_de_la_jefatura":
+{ Args: { "j": Omit<Database["public"]['Tables']["personal"]['Row'], Database["public"]['Tables']["personal"]['ComputedFields']>,"p_persona": string }; Returns: Database["public"]['Tables']["personal"]['Row']
+                          SetofOptions: {
+        from: "*"
+        to: "personal"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "persona_de_mi_foto":
 { Args: Record<PropertyKey, never>; Returns: Database["public"]['Tables']["personal"]['Row']
                           SetofOptions: {
@@ -4772,9 +4792,6 @@ export type Database = {
 "quirofano_cirugia_vista":
 { Args: { "p": Omit<Database["public"]['Tables']["programaciones_quirofano"]['Row'], Database["public"]['Tables']["programaciones_quirofano"]['ComputedFields']>,"p_propio": string }; Returns: Json
                            },
-"quirofano_con_regla":
-{ Args: Record<PropertyKey, never>; Returns: boolean
-                           },
 "quirofano_cumplir_pendiente_cierre":
 { Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']>,"p_nota": string,"p_quien": string }; Returns: undefined
                            },
@@ -4805,9 +4822,6 @@ export type Database = {
 "quirofano_ligar_servicios":
 { Args: { "p_anfitrion": string,"p_unidad": string }; Returns: undefined
                            },
-"quirofano_listo":
-{ Args: { "p_clave": string,"p_resultado": Json }; Returns: Json
-                           },
 "quirofano_lugar":
 { Args: { "p_inicio": string,"p_piso": boolean,"p_propio": string,"p_sala": string,"p_unidad": string }; Returns: Json
                            },
@@ -4831,14 +4845,8 @@ export type Database = {
 "quirofano_pendientes_sin_cierre_todos":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
-"quirofano_protegido":
-{ Args: Record<PropertyKey, never>; Returns: boolean
-                           },
 "quirofano_puede_mover":
 { Args: { "p_fecha_antes": string,"p_fecha_nueva": string,"p_unidad": string }; Returns: undefined
-                           },
-"quirofano_repetido":
-{ Args: { "p_clave": string,"p_datos": Json,"p_operacion": string }; Returns: Json
                            },
 "quirofano_sembrar":
 { Args: { "p_anfitrion": string,"p_unidad": string }; Returns: undefined
@@ -5035,6 +5043,9 @@ export type Database = {
                            },
 "reto_crear":
 { Args: { "proposito": string,"reto": string,"sujeto": string }; Returns: string
+                           },
+"revisar_cambio_de_activo":
+{ Args: { "p_cambio": number,"p_persona": string }; Returns: undefined
                            },
 "revisar_codigo":
 { Args: { "p_equipo": string,"p_hospital": string,"p_huella": string,"p_persona": string }; Returns: Record<string, unknown>
