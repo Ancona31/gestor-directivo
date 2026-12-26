@@ -4,6 +4,8 @@
 <meta name="claude:search" content="Maqueta de la página pública donde un hospital consulta su programación quirúrgica: tabla con la sala, el turno y el horario a la izquierda, y tarjetas por sala en el teléfono. Se cambia el estado, el dispositivo y claro u oscuro, y se ve la hoja impresa. Abajo, plegadas, tres opciones anteriores y la hoja para compartir el enlace. Datos inventados.">
 <style>
 :root{color-scheme:light;
+/* Verde institucional: el del censo impreso y la programación oficial. De él salen los demás. */
+--verde-institucional:#1F4E3D;--verde-claro:light-dark(#E4EAE8,#1B2F27);--verde-raya:light-dark(var(--verde-institucional),#7DB8A0);
 --fondo:light-dark(#f2f2f7,#000);--sup:light-dark(#fff,#1c1c1e);--sup2:light-dark(#fff,#2c2c2e);--mesa:light-dark(#dcdce2,#111113);
 --tx:light-dark(#000,#fff);--t2:light-dark(#58585d,#aeaeb2);--sep:light-dark(rgb(60 60 67/.17),rgb(84 84 88/.6));
 --rel:light-dark(rgb(118 118 128/.12),rgb(118 118 128/.26));--ac:light-dark(#0060c9,#4aa3ff);--acs:#0071e3;--acsu:light-dark(#dcebff,#13314f);
@@ -53,7 +55,6 @@ option{background:var(--sup2);color:var(--tx)}
 #s-tema{background:var(--sup);padding:4px;border-radius:20px;box-shadow:0 0 0 1.5px light-dark(#8a8a8e,#8e8e93)}
 #s-tema button{min-height:52px;min-width:124px;padding:0 18px;border-radius:16px;font-size:1.0625rem;display:inline-flex;gap:9px;align-items:center;justify-content:center}
 #s-tema [aria-pressed=true]{background:var(--acs);color:#fff;box-shadow:none}
-.como{text-align:center;margin-bottom:12px}.como b{display:block;font-size:1.125rem}
 .pl{margin-top:22px;background:var(--fondo);border-radius:20px;box-shadow:0 0 0 .5px var(--sep)}
 .pl>summary{min-height:56px;padding:14px 18px;font-weight:600;font-size:1.0625rem}.pl>div{padding:4px 18px 20px}.pl>div>.seg{width:max-content;max-width:100%;margin-bottom:16px}
 .pl p.nt{color:var(--t2);max-width:80ch;margin-bottom:12px}
@@ -119,19 +120,27 @@ option{background:var(--sup2);color:var(--tx)}
 .sa span{display:block;font-weight:600;margin-top:5px}.sa small{color:var(--tx);font-size:.9375rem;white-space:nowrap}
 .rw+.rw{border-top:.5px solid var(--sep)}
 .rw,.tb .hd>div{display:grid;grid-template-columns:3.3rem minmax(0,1fr) minmax(0,1.25fr) minmax(0,1fr);gap:0 14px;padding:12px 14px;align-items:baseline;overflow-wrap:break-word;font-size:.9375rem}
-.tb[data-o=cir] :is(.rw,.hd>div){grid-template-columns:3.3rem minmax(0,1.25fr) minmax(0,1fr) minmax(0,1fr)}
 .rw time{font-weight:700;font-size:1.125rem;line-height:1.2;letter-spacing:-.02em}.rw time small{font-size:.9375rem;font-weight:400;letter-spacing:0}
 .rw .pac{display:block;font-size:1.0625rem;font-weight:600;line-height:1.25}.rw .cx,.rw .x{display:block}.rw .x{color:var(--t2)}
-.tb[data-o=cir] .cx{font-weight:600}.rw.q .cx{text-decoration:line-through;color:var(--t2)}
+.rw.q .cx{text-decoration:line-through;color:var(--t2)}
 .rw .mk{grid-column:1/-1;order:9;margin-top:6px}.hd .h3{display:none!important}}
 @container ep (min-width:1200px){.gp,.tb .hd{grid-template-columns:172px minmax(0,1fr)}.sa,.tb .hd>span{padding-left:20px}.sa b{font-size:1.5rem}
 .rw,.tb .hd>div{grid-template-columns:7.6rem 13rem 5.2rem minmax(0,1fr) 3.4rem 9.8rem 10.4rem;gap:0 16px;padding:12px 18px}
-.tb[data-o=cir] :is(.rw,.hd>div){grid-template-columns:7.6rem minmax(0,1fr) 13rem 5.2rem 9.8rem 3.4rem 10.4rem}
 .hd .h3{display:grid!important}.hd .h2{display:none!important}.rw>div{display:contents}.rw .x{color:var(--tx)}.rw i{display:none}
 .rw time{white-space:nowrap}.rw time small{display:inline}.rw time small::before{content:"–"}
 .rw :is(.pac,.pro,.cx,.srv,.ciru,.ane),.rw>time{grid-row:1}.rw .mk{grid-row:2}
-.pac{grid-column:2}.pro{grid-column:3}.cx{grid-column:4}.srv{grid-column:5}.ciru{grid-column:6}.ane{grid-column:7}
-.tb[data-o=cir] .cx{grid-column:2}.tb[data-o=cir] .pac{grid-column:3}.tb[data-o=cir] .pro{grid-column:4}.tb[data-o=cir] .ciru{grid-column:5}.tb[data-o=cir] .srv{grid-column:6}}
+.pac{grid-column:2}.pro{grid-column:3}.cx{grid-column:4}.srv{grid-column:5}.ciru{grid-column:6}.ane{grid-column:7}}
+/* Verde institucional: encabezado, celda de sala y acentos. Lo que se lee va en negro (claro, en oscuro). */
+.ep[data-op=t] .cab{background:var(--verde-institucional);border:0;color:#fff}.ep[data-op=t] .hos b{color:#fff}
+.ep[data-op=t] .cab .btn{background:#fff;color:var(--verde-institucional)}.ep[data-op=t] .imp div button{color:var(--tx)}
+.ep[data-op=t] .cab :focus-visible{outline-color:#fff}.ep[data-op=t] .imp div :focus-visible{outline-color:var(--verde-raya);outline-offset:-4px}.ep[data-op=t] .cpo :focus-visible{outline-color:var(--verde-raya)}
+.ep[data-op=t] .dias{background:rgb(255 255 255/.16)}.ep[data-op=t] .dias small{color:#fff}.ep[data-op=t] .dias [aria-pressed=true]{background:#fff;color:var(--verde-institucional)}.ep[data-op=t] .dias [aria-pressed=true] small{color:var(--verde-institucional)}
+.ep[data-op=t] .tb .hd{background:var(--verde-institucional);color:#fff;border:0}.ep[data-op=t] .sa,.ep[data-op=t] .sala header{background:var(--verde-claro)}
+.ep[data-op=t] .gp+.gp.ns{border-top-color:var(--verde-raya)}.ep[data-op=t] .sala header{border-top:4px solid var(--verde-raya)}.ep[data-op=t] .sala header span{color:var(--tx)}
+.ep[data-op=t] .idx button{box-shadow:inset 0 0 0 1.5px var(--verde-raya)}
+.ep[data-op=t] .av.ya{background:var(--verde-claro);box-shadow:inset 0 0 0 1.5px var(--verde-raya),0 6px 24px rgb(0 0 0/.16)}.ep[data-op=t] .av.ya>.i,.ep[data-op=t] .nada .i{color:var(--verde-raya)}
+/* «NUEVA» en azul: no se confunde con el institucional */
+.ep[data-op=t] .mk .nueva{background:var(--acsu);color:light-dark(#0057b8,#9ccbff)}
 /* B · por hora */
 .lista{overflow:clip}.lista h3{position:sticky;top:0;z-index:3;padding:9px 16px;background:light-dark(#e9e9ee,#2c2c2e);font-size:1rem;display:flex;justify-content:space-between}.lista h3 span{font-weight:400;color:var(--t2)}
 .lista .c{display:grid;grid-template-columns:4.4rem minmax(0,1fr);gap:0 12px;padding:13px 16px}.lista .c+.c{border-top:.5px solid var(--sep)}
@@ -190,8 +199,9 @@ option{background:var(--sup2);color:var(--tx)}
 .hj .f,.hj .ct{display:grid;column-gap:10px;padding:5px 6px}.hj .f{border-bottom:.75px solid #888}.hj .ct{background:#1f1f1f;color:#fff;font-weight:600;font-size:11.5px}
 .hj .g{background:#e4e4e4;padding:4px 6px;font-size:13px;border-bottom:.75px solid #555}
 .hj .f>*{overflow-wrap:break-word}.hj .f time b{font-size:13.5px}.hj .f .p{font-weight:600;font-size:12.5px}
-.hj .m{border:2.5px solid #000;border-top-width:0}.hj .mf{background:#000;color:#fff;padding:3px 8px}.hj .m .f{border:0}
+.hj .m{border:2.5px solid #000;border-top-width:0}.hj .mf .i{width:11px;height:11px;stroke-width:3;vertical-align:-1.5px}.hj .mf{background:#000;color:#fff;padding:3px 8px}.hj .m .f{border:0}
 .hj .gt{display:grid;grid-template-columns:108px minmax(0,1fr);border-bottom:.75px solid #888}.hj .gt.ns{border-top:2px solid #000}.hj .ct+.gt.ns{border-top:0}.hj .st{background:#e4e4e4;padding:6px 7px;border-right:1px solid #555;font-size:12px}.hj .st b{display:block;font-size:16px;line-height:1.1;font-weight:700}.hj .st.lg b{font-size:12.5px}.hj .st span{display:block;font-weight:600;margin-top:3px}.hj .gt .f:last-child{border-bottom:0}.hj .ct.tt{grid-template-columns:108px minmax(0,1fr);padding:0;column-gap:0}.hj .tt>span{padding:5px 7px}.hj .tt>div{display:grid;column-gap:10px;padding:5px 6px}
+.hj.vd .n,.hj.vd .vs b{color:var(--verde-institucional)}.hj.vd .hc b.n{font-size:15px}.hj.vd .vs,.hj.vd .vac{border-color:var(--verde-institucional)}.hj.vd .df,.hj.vd .pp{border-color:var(--verde-institucional)}.hj.vd .ct{background:var(--verde-institucional)}.hj.vd .st{background:var(--verde-claro);border-color:var(--verde-institucional)}.hj.vd .gt.ns{border-top-color:var(--verde-institucional)}.hj.vd .gt{border-bottom-color:#5F7F73}
 .hj .q .f{color:#333}.hj .q .f>*{text-decoration:line-through}
 .hj .cu{flex:1;min-height:0}.hj .pp{border-top:1px solid #000;padding-top:6px;display:flex;justify-content:space-between;gap:14px;font-size:11px}
 .hj .vac{height:100%;display:grid;place-items:center;border:1px solid #888;font-size:20px;font-weight:600}
@@ -209,7 +219,6 @@ option{background:var(--sup2);color:var(--tx)}
 <div id="ctl">
 <fieldset><span>Dónde se ve</span><div class="seg" id="s-disp"></div></fieldset>
 <label>Estado<select id="s-est"></select></label>
-<fieldset><span>Primera columna después de la hora</span><div class="seg" id="s-orden"></div></fieldset>
 </div>
 <div id="nueva"></div>
 <details class="pl" id="p-antes"><summary>Cómo estaba antes</summary><div id="antes"></div></details>
@@ -277,7 +286,7 @@ a:['Por sala','Cada sala es una tarjeta. Responde «¿qué va en esta sala?». S
 b:['Por hora','Una sola lista en orden de reloj, con la sala junto a la hora. Responde «¿qué sigue y dónde?». Se imprime vertical.'],
 c:['Mapa y detalle','Primero el día completo de un vistazo; al tocar una cirugía se abre lo demás. Se imprime con mapa y lista numerada.']};
 /* Abre siempre en claro: ni el aparato ni el visor lo cambian; solo el botón. */
-const S={op:'todas',disp:innerWidth<700?'tel390':'pc',est:'lleno',tema:'light',orden:'pac',dir:'on',token:0};
+const S={op:'todas',disp:innerWidth<700?'tel390':'pc',est:'lleno',tema:'light',dir:'on',token:0};
 let P={};const reinicia=()=>{for(const k of 'tabc')P[k]={dia:ESTADOS[S.est][2],sala:'',serv:'',solo:false,av:S.est==='nueva'}};
 const liberados=()=>ESTADOS[S.est][1];
 /* ── Piezas ── */
@@ -312,10 +321,10 @@ function pagina(op){
  const vacio=`<div class="tar nada">${I('cal')}<h2>${d.filas.length?'Nada con ese filtro':'Sin cirugías programadas'}</h2><p>${d.filas.length?'':`El ${largo(d.fecha)} ya está liberado y no tiene cirugías.`}</p></div>`;
  return`<div class="ep" data-op="${op}">${cab(`<span>Programación quirúrgica</span><span>${rango(dd)}</span>`,imp)}${dias}</div></header><div class="cpo">${av}<div class="dia"><div><h2>${may(largo(d.fecha))}</h2><p>${n?cta(n,'cirugía')+' · ':''}<b>Versión ${d.v}</b> · liberada ${d.lib}</p></div>${fil}</div>${L.length?VISTA[op](L,d):vacio}<p class="fin">Solo lectura. Aquí siempre está lo último liberado.</p></div></div>`}
 const HT={mat:'07:30–14:00',ves:'14:00–20:30',noc:'20:30–07:00'};
-const TIT={pac:['Hora','Paciente','Viene de','Cirugía','Serv.','Cirujano','Anestesiólogo'],cir:['Hora','Cirugía','Paciente','Viene de','Cirujano','Serv.','Anestesiólogo']},TIT2={pac:['Hora','Paciente','Cirugía','Cirujano y anestesiólogo'],cir:['Hora','Cirugía','Paciente','Cirujano y anestesiólogo']};
+const TIT=['Hora','Paciente','Viene de','Cirugía','Serv.','Cirujano','Anestesiólogo'],TIT2=['Hora','Paciente','Cirugía','Cirujano y anestesiólogo'];
 const VISTA={
-t(L,d){const o=S.orden,sp=x=>x.map(y=>`<span>${y}</span>`).join('');
- return`<div class="chi">${VISTA.a(L,d)}</div><section class="tar tb gran" data-o="${o}"><div class="hd" aria-hidden="true"><span>Sala y turno</span><div class="h2">${sp(TIT2[o])}</div><div class="h3">${sp(TIT[o])}</div></div>${porSala(L).map(([s,x])=>grupos(x,'turno').map(([t,y],i)=>`<div class="gp${i?'':' ns'}"><div class="sa${s.length>14?' lg':''}"><div><b>${s}</b><span>${TUR(t,d.fecha)}</span><small>${HT[t]}</small></div></div><div>${y.map(c=>{const cp=`<div class="cp"><b class="pac">${c.pac}</b><span class="x pro">${c.proc}</span></div>`,cc=`<div class="cc"><span class="cx">${c.px}</span><span class="x srv">${c.serv}</span></div>`;return`<div class="rw${Q(c)}"><time>${c.ini}<small>${c.fin}</small></time>${o==='cir'?cc+cp:cp+cc}<div class="cd"><span class="x ciru" style="color:var(--tx)">${c.cir||''}</span>${c.ane?`<span class="x ane"><i>Anest.: </i>${c.ane}</span>`:''}</div>${marca(c)}</div>`}).join('')}</div></div>`).join('')).join('')}</section>`},
+t(L,d){const sp=x=>x.map(y=>`<span>${y}</span>`).join('');
+ return`<div class="chi">${VISTA.a(L,d)}</div><section class="tar tb gran"><div class="hd" aria-hidden="true"><span>Sala y turno</span><div class="h2">${sp(TIT2)}</div><div class="h3">${sp(TIT)}</div></div>${porSala(L).map(([s,x])=>grupos(x,'turno').map(([t,y],i)=>`<div class="gp${i?'':' ns'}"><div class="sa${s.length>14?' lg':''}"><div><b>${s}</b><span>${TUR(t,d.fecha)}</span><small>${HT[t]}</small></div></div><div>${y.map(c=>{const cp=`<div class="cp"><b class="pac">${c.pac}</b><span class="x pro">${c.proc}</span></div>`,cc=`<div class="cc"><span class="cx">${c.px}</span><span class="x srv">${c.serv}</span></div>`;return`<div class="rw${Q(c)}"><time>${c.ini}<small>${c.fin}</small></time>${cp+cc}<div class="cd"><span class="x ciru" style="color:var(--tx)">${c.cir||''}</span>${c.ane?`<span class="x ane"><i>Anest.: </i>${c.ane}</span>`:''}</div>${marca(c)}</div>`}).join('')}</div></div>`).join('')).join('')}</section>`},
 a(L,d){const G=porSala(L);
  return`${G.length>1?`<nav class="idx" aria-label="Ir a la sala">${G.map(([s,x],i)=>`<button data-a="ir" data-v="s${i}"${s.length>14?' class="lg"':''}>${s}<small>${cta(x.filter(va).length,'cirugía')}</small></button>`).join('')}</nav>`:''}<div class="salas">${G.map(([s,x],i)=>`<section class="tar sala" data-id="s${i}" style="overflow:hidden"><header><h3>${s}</h3><span>${cta(x.filter(va).length,'cirugía')}</span></header>${grupos(x,'turno').map(([t,y])=>`<h4>${TUR(t,d.fecha)}</h4><ul>${y.map(c=>`<li class="c${Q(c)}"><time>${c.ini}<small>${c.fin}</small></time><div>${marca(c)}<b class="pac">${c.pac}</b><span class="px">${c.px}</span><span class="mas">${[c.serv,c.proc,c.cir].filter(Boolean).join(' · ')}</span>${c.ane?`<span class="an">Anestesia: ${c.ane}</span>`:''}</div></li>`).join('')}</ul>`).join('')}</section>`).join('')}</div>`},
 b(L,d){let ya=d.fecha!==15;
@@ -331,15 +340,15 @@ const hora=c=>`<time><b>${c.ini}</b><br>${c.fin}</time>`;
 const COL={a:['58px 178px 74px minmax(0,1fr) 40px 138px 148px',['Hora','Paciente','Viene de','Procedimiento','Serv.','Cirujano','Anestesiólogo'],c=>[hora(c),`<span class="p">${c.pac}</span>`,c.proc,c.px,c.serv,c.cir||'',c.ane||'']],
 b:['48px 88px 158px minmax(0,1fr) 40px 146px',['Hora','Sala','Paciente','Procedimiento','Serv.','Cirujano y anestesiólogo'],c=>[hora(c),`<b>${c.sala}</b>`,`<span class="p">${c.pac}</span><br>${c.proc}`,c.px,c.serv,`${c.cir||''}${c.ane?`<br>Anest.: ${c.ane}`:''}`]],
 c:['30px 44px 92px 168px 64px minmax(0,1fr) 38px 130px 136px',['Núm.','Hora','Sala','Paciente','Viene de','Procedimiento','Serv.','Cirujano','Anestesiólogo'],(c,n)=>[`<b>${n+1}</b>`,hora(c),`<b>${c.sala}</b>`,`<span class="p">${c.pac}</span>`,c.proc,c.px,c.serv,c.cir||'',c.ane||'']]};
-const filaP=(op,c,n)=>{const[g,,fn]=COL[op],r=`<div class="f" style="grid-template-columns:${g}">${fn(c,n).map(x=>`<div>${x}</div>`).join('')}</div>`;return c.marca?`<div class="m${Q(c)}"><div class="mf"><b>${MK[c.marca[0]][0]}</b>${c.marca[1]?` &nbsp; Antes: ${c.marca[1]}`:''}</div>${r}</div>`:r};
-const CT={pac:['46px 150px 62px minmax(0,1fr) 36px 128px 138px',c=>[hora(c),`<span class="p">${c.pac}</span>`,c.proc,c.px,c.serv,c.cir||'',c.ane||'']],cir:['46px minmax(0,1fr) 150px 62px 128px 36px 138px',c=>[hora(c),`<span class="p">${c.px}</span>`,c.pac,c.proc,c.cir||'',c.serv,c.ane||'']]};
-const filaT=c=>{const[g,fn]=CT[S.orden],r=`<div class="f" style="grid-template-columns:${g}">${fn(c).map(x=>`<div>${x}</div>`).join('')}</div>`;return c.marca?`<div class="m${Q(c)}"><div class="mf"><b>${MK[c.marca[0]][0]}</b>${c.marca[1]?` &nbsp; Antes: ${c.marca[1]}`:''}</div>${r}</div>`:r};
+const filaP=(op,c,n)=>{const[g,,fn]=COL[op],r=`<div class="f" style="grid-template-columns:${g}">${fn(c,n).map(x=>`<div>${x}</div>`).join('')}</div>`;return c.marca?`<div class="m${Q(c)}"><div class="mf">${I(MK[c.marca[0]][1])} <b>${MK[c.marca[0]][0]}</b>${c.marca[1]?` &nbsp; Antes: ${c.marca[1]}`:''}</div>${r}</div>`:r};
+const CT=['46px 150px 62px minmax(0,1fr) 36px 128px 138px',c=>[hora(c),`<span class="p">${c.pac}</span>`,c.proc,c.px,c.serv,c.cir||'',c.ane||'']];
+const filaT=c=>{const[g,fn]=CT,r=`<div class="f" style="grid-template-columns:${g}">${fn(c).map(x=>`<div>${x}</div>`).join('')}</div>`;return c.marca?`<div class="m${Q(c)}"><div class="mf">${I(MK[c.marca[0]][1])} <b>${MK[c.marca[0]][0]}</b>${c.marca[1]?` &nbsp; Antes: ${c.marca[1]}`:''}</div>${r}</div>`:r};
 const grupoT=(g,filas,sigue)=>`<div class="gt${g.i?'':' ns'}"><div class="st${g.s.length>14?' lg':''}"><b>${g.s}</b><span>${g.t}</span>${g.h}${sigue?'<br>continúa':''}</div><div>${filas.join('')}</div></div>`;
 /* Por sala: una sala que cabe completa no se parte; si no cabe en una hoja, sigue repitiendo sala y turno. */
 function repartoT(d,Hc,R,med){
- const ct=`<div class="ct tt"><span>Sala y turno</span><div style="grid-template-columns:${CT[S.orden][0]}">${TIT[S.orden].map(x=>`<span>${x}</span>`).join('')}</div></div>`;
+ const ct=`<div class="ct tt"><span>Sala y turno</span><div style="grid-template-columns:${CT[0]}">${TIT.map(x=>`<span>${x}</span>`).join('')}</div></div>`;
  const salas=porSala(d.filas).map(([s,x])=>grupos(x,'turno').map(([t,y],i)=>({s,i,t:TUR(t,d.fecha),h:HT[t],filas:y.map(filaT)})));
- med.innerHTML=`<div class="hj h">${Hc}<div class="cu"></div><div class="pp">x</div></div><div class="hj h" style="height:auto"><div class="z">${ct}</div>${salas.flat().map(g=>grupoT(g,g.filas)).join('')}</div>`;
+ med.innerHTML=`<div class="hj h vd">${Hc}<div class="cu"></div><div class="pp">x</div></div><div class="hj h vd" style="height:auto"><div class="z">${ct}</div>${salas.flat().map(g=>grupoT(g,g.filas)).join('')}</div>`;
  const A=e=>e.getBoundingClientRect().height,alto=A(med.querySelector('.cu'))-3,ac=A(med.querySelector('.z'));
  const E=[...med.querySelectorAll('.gt')];salas.flat().forEach((g,k)=>{const[c,x]=E[k].children;c.style.alignSelf='start';g.c=A(c)+3;g.z=[...x.children].map(A)});
  const sum=z=>z.reduce((a,b)=>a+b,0),H1=g=>Math.max(g.c,sum(g.z)+3);
@@ -350,7 +359,7 @@ function repartoT(d,Hc,R,med){
    cu+=grupoT(g,tr,sig);us+=Math.max(g.c+(sig?16:0),al+3);vac=false}}
  pasa()}
 function hojas(op,cuales){
- const dd=liberados(),o=op==='b'?'v':'h',R=[],med=$('#medir');
+ const dd=liberados(),o=op==='b'?'v':op==='t'?'h vd':'h',R=[],med=$('#medir');
  const cab=d=>`<div class="hc">${LOGO}<div><b class="n">${H}</b><h2>Programación quirúrgica ${rango(cuales.length>1?dd:[d])}</h2><p>Datos de prueba</p></div><div class="vs"><b>Versión ${d.v}</b><small>Liberada ${d.lib}</small></div></div><div class="df">${may(largo(d.fecha))} de 2027<span>${cta(d.filas.filter(va).length,'cirugía')}${cambios(d).length?` · ${cta(cambios(d).length,'cambio')} contra la versión ${d.v-1}`:''}</span></div>`;
  const ct=op==='t'?'':`<div class="ct" style="grid-template-columns:${COL[op][0]}">${COL[op][1].map(x=>`<span>${x}</span>`).join('')}</div>`;
  for(const i of cuales){const d=dd[i];if(!d)continue;const Hc=cab(d),O=[...d.filas].sort(cmp);
@@ -393,10 +402,9 @@ function antes(){const L=lun1.filas.filter(c=>['Sala 1','Sala 2'].includes(c.sal
 function pinta(){
  document.body.dataset.modo=S.tema;
  $('#s-tema').innerHTML=[['light','Claro','sol'],['dark','Oscuro','lun']].map(([v,t,i])=>`<button data-c="tema" data-v="${v}" aria-pressed="${v===S.tema}">${I(i)}${t}</button>`).join('');
- seg('disp',[['pc','Computadora'],['ta1024','Tableta acostada'],['ta768','Tableta parada'],['tel390','Teléfono'],['tel360','Teléfono chico'],['papel','Impresa']]);seg('orden',[['pac','Paciente, como antes'],['cir','Cirugía']]);
- const tel=S.disp.startsWith('tel');$('#s-orden').parentNode.hidden=tel;
+ seg('disp',[['pc','Computadora'],['ta1024','Tableta acostada'],['ta768','Tableta parada'],['tel390','Teléfono'],['tel360','Teléfono chico'],['papel','Impresa']]);
  $('#s-est').innerHTML=Object.entries(ESTADOS).map(([k,x])=>`<option value="${k}"${k===S.est?' selected':''}>${x[0]}</option>`).join('');
- const N=$('#nueva');N.innerHTML=(tel?'<div class="como"><b>Como la opción A</b>En teléfono, las salas en tarjetas. La hoja impresa sale con la tabla.</div>':'')+marco('t',N.clientWidth);escala(N);viejas()}
+ const N=$('#nueva');N.innerHTML=marco('t',N.clientWidth);escala(N);viejas()}
 function viejas(){
  $('#antes').innerHTML=$('#p-antes').open?antes():'';
  const C=$('#compartir');if($('#p-dir').open){const W=C.clientWidth-36,wp=Math.min(390,W);C.innerHTML=`<p class="nt">Mismos botones, en su mismo lugar. Cambian los textos: el enlace es siempre el mismo hasta que alguien lo cambia por otro. Se puede tocar.</p><div class="dir">${cajaS(compartir(0),390,wp)}${cajaS(compartir(1),1000,W>=920?W-wp-24:W)}</div>`}else C.innerHTML='';
