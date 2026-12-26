@@ -344,10 +344,10 @@ function MesaEscritorio({
 
   const ejecutar = useCallback(
     async (
-      f: () => Promise<ResultadoMesa<object>>,
+      f: () => Promise<ResultadoMesa<object> | null>,
       op: OpcionesEjecutar = {},
     ): Promise<boolean> => {
-      const correr = async (g: () => Promise<ResultadoMesa<object>>) => {
+      const correr = async (g: () => Promise<ResultadoMesa<object> | null>) => {
         setOcupado(true);
         try {
           return await g().catch(fallaDeAccionCallada);

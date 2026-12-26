@@ -39,7 +39,7 @@ export interface OpcionesEjecutar {
   /** Texto del aviso al salir bien (además de los avisos de la base). */
   exito?: string;
   /** El moderador confirma «Terminaría a las HH:MM»: se vuelve a llamar con `forzar`. */
-  conForzar?: (forzar: boolean) => Promise<ResultadoMesa<object>>;
+  conForzar?: (forzar: boolean) => Promise<ResultadoMesa<object> | null>;
   /** Dónde decir el rechazo, si hay una ficha encima: el aviso de la mesa quedaría detrás. */
   alFallar?: (mensaje: string) => void;
   /** Otra persona ya la cambió y no se guardó (`dejo`: tocó «Dejar el de ahora»). */
@@ -85,7 +85,10 @@ export interface ContextoMesa {
   avisar(texto: string): void;
   /** Volver a leer la mesa (lo que cambió fuera de `ejecutar`: requisitos, compromisos…). */
   refrescar(): void;
-  ejecutar(f: () => Promise<ResultadoMesa<object>>, opciones?: OpcionesEjecutar): Promise<boolean>;
+  ejecutar(
+    f: () => Promise<ResultadoMesa<object> | null>,
+    opciones?: OpcionesEjecutar,
+  ): Promise<boolean>;
   /** Apartar, mover, regresar a la cola y tiempo, sin pisar lo de otra persona. */
   lugares: LugaresMesa;
   /** La clave de cada envío: la misma al reintentar mientras no se conozca el resultado. */

@@ -30,7 +30,7 @@ import type {
   TurnoMesa,
 } from "@/lib/dominio/quirofano/mesa/tipos";
 import { RUTA_QUIROFANO, RUTA_QUIROFANO_COLEGIADA } from "@/lib/navegacion/bloques";
-import { fallaDeAccionCallada, llamarAccion } from "@/lib/navegacion/acciones";
+import { fallaDeAccion, fallaDeAccionCallada, llamarAccion } from "@/lib/navegacion/acciones";
 import { leerAvisosMesaAccion } from "@/lib/servidor/quirofano/mesa/extemporanea";
 import {
   leerBandejaMesaAccion,
@@ -452,7 +452,9 @@ export function MesaTelefono({
           tono: "verde",
         });
       } else if (a.tipo === "liberar") {
-        const r = await llamarAccion(lugares.liberar(c, { nombre, visto }));
+        const r = await llamarAccion(
+          lugares.liberar(c, { nombre, visto, alPerder: fallaDeAccion }),
+        );
         if (!r) return;
         if (!r.ok) return r.choque ? semana.refrescar() : fallaDeFicha(r.mensaje);
         setFichaId(null);
@@ -480,7 +482,9 @@ export function MesaTelefono({
           deshacer: puede,
         });
       } else {
-        const r = await llamarAccion(lugares.tiempo(c, a.duracionMin, { nombre, forzar, visto }));
+        const r = await llamarAccion(
+          lugares.tiempo(c, a.duracionMin, { nombre, forzar, visto, alPerder: fallaDeAccion }),
+        );
         if (!r) return;
         if (!r.ok) {
           if (r.choque) return semana.refrescar();
@@ -541,7 +545,7 @@ export function MesaTelefono({
       });
     }
     iniciar(async () => {
-      const m = { nombre: paso.nombre, forzar: moderador };
+      const m = { nombre: paso.nombre, forzar: moderador, alPerder: fallaDeAccion };
       const antes = paso.antes;
       let r: ResultadoMesa<{ colocada?: { programacionId: string } }> | null | undefined;
       if (paso.tipo === "liberar")
@@ -697,12 +701,18 @@ export function MesaTelefono({
     avisar: (titulo) => avisar({ titulo, tono: "verde" }),
     refrescar: semana.refrescar,
     ejecutar: async (
-      f: () => Promise<ResultadoMesa<object>>,
+      f: () => Promise<ResultadoMesa<object> | null>,
       op: OpcionesEjecutar = {},
     ): Promise<boolean> => {
       const r = await llamarAccion(f(), { callada: true });
       if (!r) {
         avisar({ titulo: noSabemosSi(), tono: "rojo" });
+        return false;
+      }
+      if (!r.ok && r.choque) {
+        // La tarjeta ya dijo qué hay y quién la cambió: se vuelve a leer y se ve.
+        op.alChocar?.(r.choque, (r as { dejo?: boolean }).dejo === true);
+        semana.refrescar();
         return false;
       }
       avisar({

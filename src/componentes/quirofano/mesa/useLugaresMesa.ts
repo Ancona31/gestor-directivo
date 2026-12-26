@@ -21,6 +21,7 @@ import type {
   ResultadoMesa,
   Turno,
 } from "@/lib/dominio/quirofano/mesa/tipos";
+import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import {
   apartarAccion,
   apartarLoteAccion,
@@ -57,6 +58,8 @@ interface Mas {
   nombre?: string;
   forzar?: boolean;
   visto?: LoVistoMesa;
+  /** Si se pierde la respuesta: avisa o calla, y contesta null. Sin él, calla: lo dice quien llama. */
+  alPerder?: (error: unknown) => null;
 }
 /** Al deshacer: cómo la dejó ese guardado y lo que había reemplazado. */
 interface AlDeshacer {
@@ -83,7 +86,7 @@ export function useLugaresMesa(
 ) {
   const { guardar, deshacer, tarjeta } = useChoque(zona);
   const lugares = useMemo(() => {
-    const correr = <T extends object, R extends ResultadoMesa<object>>(
+    const correr = <T extends object, R extends ResultadoMesa<object> | null>(
       envio: unknown[],
       alAbrir: Visto<T>,
       m: Mas,
@@ -100,7 +103,7 @@ export function useLugaresMesa(
         textos: (d, visto) =>
           textosDeLugar(d, visto as unknown as LugarVisto, mio, nombreDeSala, m.nombre),
       });
-    const alDeshacer = <T extends object, R extends ResultadoMesa<object>>(
+    const alDeshacer = <T extends object, R extends ResultadoMesa<object> | null>(
       envio: unknown[],
       visto: Visto<T>,
       tuyo: string,
@@ -137,12 +140,17 @@ export function useLugaresMesa(
               forzar: m.forzar,
               visto,
               clave,
-            }),
+            }).catch(m.alPerder ?? fallaDeAccionCallada),
         );
       },
       liberar(c: Colocable, m: Mas = {}) {
         return correr(["liberar", c.programacionId], vistoDeLugar(c), m, null, (visto, clave) =>
-          liberarAccion({ programacionId: c.programacionId, version: c.version, visto, clave }),
+          liberarAccion({
+            programacionId: c.programacionId,
+            version: c.version,
+            visto,
+            clave,
+          }).catch(m.alPerder ?? fallaDeAccionCallada),
         );
       },
       apartar(ref: RefCirugia, lugar: LugarDeMesa, duracionMin: number | undefined, m: Mas = {}) {
@@ -152,7 +160,9 @@ export function useLugaresMesa(
           m,
           lugarBd(lugar),
           (visto, clave) =>
-            apartarAccion({ ref, lugar, duracionMin, forzar: m.forzar, visto, clave }),
+            apartarAccion({ ref, lugar, duracionMin, forzar: m.forzar, visto, clave }).catch(
+              m.alPerder ?? fallaDeAccionCallada,
+            ),
         );
       },
       tiempo(c: Colocable, duracionMin: number, m: Mas = {}) {
@@ -169,7 +179,7 @@ export function useLugaresMesa(
               forzar: m.forzar,
               visto,
               clave,
-            });
+            }).catch(m.alPerder ?? fallaDeAccionCallada);
           },
           textos: (d, visto) =>
             textosDeTiempo(d, visto.tiempo, duracionMin, duracionTexto, m.nombre),
@@ -187,8 +197,8 @@ export function useLugaresMesa(
             const r = await apartarLoteAccion({
               items: lista.map((i) => ({ ...i, visto: { lugar: lugarOCola(visto[i.ref.id]) } })),
               clave,
-            });
-            if (r.ok || !r.choque || r.choque.tipo === "egresado") return r;
+            }).catch(fallaDeAccionCallada);
+            if (!r || r.ok || !r.choque || r.choque.tipo === "egresado") return r;
             // Cada cirugía es un dato: la base dice cuál en `ref_id`.
             const choque: Choque = {
               ...r.choque,
@@ -236,7 +246,7 @@ export function useLugaresMesa(
                 deshacer: d.antes,
                 visto,
                 clave,
-              }),
+              }).catch(m.alPerder ?? fallaDeAccionCallada),
           );
         },
         apartar(c: Colocable, d: AlDeshacer, m: Mas = {}) {
@@ -252,7 +262,7 @@ export function useLugaresMesa(
                 deshacer: d.antes,
                 visto,
                 clave,
-              }),
+              }).catch(m.alPerder ?? fallaDeAccionCallada),
           );
         },
         liberar(
@@ -276,7 +286,7 @@ export function useLugaresMesa(
                 deshacer: antes,
                 visto,
                 clave,
-              }),
+              }).catch(m.alPerder ?? fallaDeAccionCallada),
           );
         },
         tiempo(c: Colocable, dejo: number, antes: number, m: Mas = {}) {
@@ -293,7 +303,7 @@ export function useLugaresMesa(
                 forzar: m.forzar,
                 visto,
                 clave,
-              }),
+              }).catch(m.alPerder ?? fallaDeAccionCallada),
           );
         },
       },
