@@ -44,6 +44,12 @@ Funciones internas; contestan jsonb. Servicio y unidad salen de la sesión. Piso
 - Al deshacer, si justo entonces otra persona acomoda ese turno, regresar contesta PT409 «vuelve a intentarlo»: se detiene todo y basta repetir.
 - En Piso: el historial del pase debe decir el motivo en palabras y no su clave (`egreso_traslado`, y también `falta_insumos`): `src/lib/dominio/pase/historial.ts`.
 
+**Precisiones de Quirófano (26-dic, 18:56 UTC; la firma no cambia; rama `qx-egreso-programado`, 28bf6c587):**
+
+- Quitar y regresar se llaman en **todo** egreso y en **todo** «Deshacer», aunque la lectura venga vacía: una cirugía que ya estaba suspendida también sale de «Suspendidas» al egresar, y no viene en la lectura. Sin cirugía viva, `p_motivo` puede ir nulo.
+- Esas vienen aparte, en `ya_suspendidas`: `resultado` es `fuera` al quitar, y `en_suspendidas` o `sin_cambio` al regresar. Nunca en `quitadas` ni en `cirugias`; no liberan lugar ni avisan al jefe.
+- En un egreso repetido, o que alguien ya regresó, no se vuelve a llamar a quitar.
+
 ## Prueba clave
 
 Egresar, programar a otro en ese mismo lugar y luego deshacer.
