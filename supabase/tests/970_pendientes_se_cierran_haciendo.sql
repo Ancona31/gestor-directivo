@@ -110,7 +110,8 @@ begin
   assert q is not null, 'el ingreso dejó la pregunta';
   assert pg_temp.error_de(format('select app.fn_resolver_pendiente(%L)', q)) = 'P0001: Se cumple al contestar la pregunta';
   perform app.fn_contestar_antecedente(e, 'alergias', '{}');
-  assert (pg_temp.p(q)).estado = 'resuelto' and (pg_temp.p(q)).cierre_nota = 'Sin alergias conocidas';
+  assert (pg_temp.p(q)).estado = 'resuelto' and (pg_temp.p(q)).cierre_nota = 'Respuesta anotada'
+     and app.nota_vigente(e, 'preguntar_alergias', 'hecho', null) = 'Ahora: sin alergias conocidas';
   -- Lo escrito a mano, igual que siempre.
   m := (app.fn_crear_pendiente(e, 'otro', 'Llamar a familiar', '{"escrito": true}', gen_random_uuid())).id;
   perform app.fn_resolver_pendiente(m);
