@@ -6,18 +6,17 @@ Lo que solo estaba en la conversación. El estado de cada pedido y los números 
 
 1. **Preguntas a Ángel:** preguntado ahora, si aprueba cómo quedó la entrega de guardia (75): https://claude.ai/artifact/WwTijiKWHgxii5BsnH82mi; al aprobar, Piso abre el PR y pide número. La primera maqueta de alergias en Quirófano (76) le pareció muy grande; Quirófano hace otra, con una burbuja pequeña. Al llegar, enseñársela. Luego, de una en una, las dudas de alergias (en «Esperando a Ángel» del tablero) y las demás, sin prisa.
 2. **Pruebas que se le pidieron y no ha contestado:** Acceso, con una persona ficticia (nombre, turno, baja y reactivar), y abrir el enlace del día desde su WhatsApp, la primera en un teléfono real. Ya sabe que puede probar alergias, Material y el primer bloque de Quirófano.
-3. **Unir, de uno en uno y en orden de número.** Regla en `PROJECT-MANAGER.md`: rápidas en verde sobre el `sha`, revisión y archivos vistos. `mergeable_state` puede salir `unstable` si solo faltan las largas; `mergeable` debe ser `true`. Unidos hoy con esta regla: 273, 259, 276, 286, 257 y 284. Última en `develop` y en el ambiente de pruebas: 1363.
+3. **Unir, de uno en uno y en orden de número.** Regla en `PROJECT-MANAGER.md`: rápidas en verde sobre el `sha`, revisión y archivos vistos. `mergeable_state` puede salir `unstable` si solo faltan las largas; `mergeable` debe ser `true`. Unidos hoy con esta regla: 273, 259, 276, 286, 257, 284, 291, 288 y 250. Última en `develop`: 1366 (comprobar que llegó al ambiente de pruebas).
 
 | PR | Migración | Falta |
 |---|---|---|
-| 283 Piso, camas y egresos | 1364 | Corregido; Material comprueba (61). Piso cambia el número y trae `develop`. Archivos vistos. Es lo primero |
-| 281 Piso, completar con un toque | 1365 | Piso termina las correcciones; Acceso comprueba (65); ver archivos |
-| 291 Base, de otro servicio solo el nombre | 1366 | Pasa (Acceso, 80); archivos vistos; rápidas |
-| 290 Base, repetir un guardado | 1367 | Revisa Material (71); ver archivos; rápidas. Al unirse, Acceso y Piso aplican su lista del pedido 60 |
-| 289 Acceso, fase 2 | 1372 a 1375 | Pasa (Base, 79); archivos vistos; rápidas. Después de los cuatro de arriba |
-| 282 Base, pase en teléfono | — | Rápidas en verde; falta la revisión de Piso (68); archivos vistos |
-| 288 Base, zona y «Hoy» del calendario | — | Pasa (Rendimiento, 81); archivos vistos; rápidas. Una menor va en el siguiente PR de Base, antes de usar el calendario en una pantalla real |
-| 250 Base, plan de la fase 2 | — | Ya con las respuestas de Ángel; rápidas y unir |
+| 290 Base, repetir un guardado | 1367 | Pasa (Material, 71), b96bbfa9; archivos vistos; rápidas. Al unirse, avisar a Quirófano (la usa en Ajustes) y a Acceso y Piso (su lista del pedido 60) |
+| 283 Piso, camas y egresos | 1368 | Pasa (Material, 61); Piso sube el número; archivos vistos; rápidas |
+| 289 Acceso, fase 2 | 1372 a 1375 | Pasa (Base, 79); archivos vistos; rápidas. Después de los dos de arriba |
+| 292 Quirófano, salida repetida tras el cierre | 1381 | Revisa Material; ver archivos |
+| 287 Material, catálogo | 1382 | Revisa Quirófano (69); archivos vistos |
+| 281 Piso, completar con un toque | Por dar | Piso termina las correcciones; Acceso comprueba (65); ver archivos |
+| 282 Base, pase en teléfono | — | Todo en verde; falta la revisión de Acceso (68); archivos vistos |
 | 267 Base, tocar otro módulo responde | — | No pasa (62): no unir aunque esté en verde. Base corrige, Rendimiento comprueba |
 | 247 Configuración en vivo | — | Quirófano corrige, Material comprueba |
 | 260 Base, candados entre hospitales | Por dar | Base lo corrige; lleva también el bloqueo de la hora del hospital. Ya no va hasta el final: es lo que Ángel espera |
