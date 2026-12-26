@@ -99,6 +99,24 @@ export function choqueDeError(error: {
     : null;
 }
 
+/**
+ * Quién y cuándo, si la base rechaza lo repetido sin un dato que enseñar (se retiró, se canceló: app.repetido_ya_no). Para el
+ * mensaje, con `quienYCuando`. Null si no lo dice.
+ */
+export function quienLoCambio(error: {
+  hint?: string | null;
+  details?: string | null;
+}): { por: QuienCambio | null; en: string } | null {
+  if (error.hint !== "conflicto_version" || !error.details) return null;
+  try {
+    const d = objeto(JSON.parse(error.details));
+    const en = instante(d?.en);
+    return en ? { por: leerQuien(d?.por), en } : null;
+  } catch {
+    return null;
+  }
+}
+
 /** «Poner lo mío»: lo visto pasa a ser lo que se le acaba de enseñar. Si alguien cambia otra vez, vuelve a chocar. */
 export function vistoTrasChoque<T extends object>(visto: Visto<T>, choque: Choque): Visto<T> {
   if (choque.tipo === "egresado") return visto;
@@ -144,4 +162,23 @@ export function claveDe(
 ): ClaveDeGuardado {
   const huella = JSON.stringify(envio) ?? "";
   return anterior?.huella === huella ? anterior : { huella, clave: nueva() };
+}
+
+/**
+ * Las claves de lo que se guarda desde una pregunta u hoja abierta. `clave(envio)`: la misma mientras se repita lo mismo, aunque
+ * se haya perdido la respuesta. `soltar(choque)`, al elegir «Poner lo mío»: desde ahí es otro guardado, aunque se mande lo mismo
+ * que la primera vez (la otra persona pudo regresar el dato a lo que se vio al abrir). Volver a tocar «Poner lo mío» en esa
+ * misma tarjeta sigue siendo el mismo guardado.
+ */
+export function clavesDeGuardado(nueva: () => string = () => crypto.randomUUID()) {
+  let ultima: ClaveDeGuardado | null = null;
+  let ensenado: Choque | null = null;
+  return {
+    clave: (envio: unknown): string => (ultima = claveDe(ultima, envio, nueva)).clave,
+    soltar: (choque: Choque | null = null): void => {
+      if (choque && choque === ensenado) return;
+      ensenado = choque;
+      ultima = null;
+    },
+  };
 }
