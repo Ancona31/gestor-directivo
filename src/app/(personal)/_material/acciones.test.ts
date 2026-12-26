@@ -42,6 +42,7 @@ describe("las acciones de Material confirman en cuanto escribe la base", () => {
     expect(await escribir()).toEqual({
       ok: false,
       error: "Alguien cambió este pedido. Vuelve a abrirlo.",
+      viejo: true,
     });
     expect(refresh).toHaveBeenCalledOnce();
   });
