@@ -354,9 +354,9 @@ test("lo de otra persona llega con el toque a otro módulo en camino: se llega a
   await esperarHidratacion(pestana(page, "/censo"));
   await expect(page.locator('[aria-busy="true"]').locator("visible=true")).toHaveCount(0);
   // El canal ya escucha: lo primero que cambia otra persona llega solo.
-  const llego = releen(page, "/hoy").then((r) => r.response());
   await d.agregarEnOtroEquipo(`Curación ${d.s.sufijo}`);
-  await (await llego)?.finished();
+  const nuevo = page.getByText("1 pendiente nuevo").locator("visible=true").first();
+  await expect(nuevo).toBeVisible({ timeout: 20_000 });
   // Una pantalla sin precargar: el toque queda en camino, con la dirección de antes.
   await pantallasLentas(page, 4_000);
   const grave = `/censo/${d.estanciaId}/grave`;
