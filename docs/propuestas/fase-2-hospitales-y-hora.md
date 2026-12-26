@@ -53,10 +53,22 @@ De la auditoría del 30-nov ya están resueltos: el enlace por persona, cerrar s
 
 Las listas de «Hora fija» de cada módulo siguen ciertas, pero incompletas: falta el rol, el servicio, el tablero del jefe, las guardias, `Ficha.tsx:780` y `AltaPersonal.tsx:121`. Este último ya afecta hoy, después de las 18:00: no deja elegir la fecha de hoy (L).
 
-## 4. Orden y PR: 11
+### Cuatro puntos con dueña y PR
+| Qué | Dueña | PR de la sección 4 |
+|---|---|---|
+| Los atajos de día («Hoy», «Ayer», «Antier») salen de la hora del servidor, no de la del celular. Vale en cualquier hospital | Piso | 0, ya pedido; va después de «completar» |
+| «Antier» y «Otra hora» se guardan con la hora del hospital | Piso; Quirófano y Acceso en sus pantallas | 3, 6 y 8 |
+| Hoy, Censo, la ficha y el PDF del censo enseñan la hora del hospital | Piso | 4 |
+| Las 17 funciones de la base que aún usan la zona fija, entre ellas el plazo de «Deshacer egreso» | Piso, Acceso y Quirófano, cada quien las suyas; dos son de Base | 1a, 4, 6 y 8 |
+
+**Ningún hospital con otra hora entra hasta cerrar los últimos tres.**
+
+## 4. Orden y PR: 13
 | # | PR | Dueña | ¿A la vez que la fase 1? |
 |---|---|---|---|
-| 1 | Zona válida, zona en la sesión, ayudantes y `useZona()`. Lo viejo sigue vivo | Base | Sí |
+| 0 | Atajos de día con la hora del servidor | Piso | Después de «completar» |
+| 1a | Zona válida y zona en la sesión, en la base. La app anterior funciona con ella | Base | Sí |
+| 1b | La zona en la app, ayudantes y `useZona()`. Solo cuando la base ya esté en el ambiente de pruebas | Base | Sí |
 | 2 | Revisiones automáticas de separación y siembra con dos hospitales | Base | Sí |
 | 3 | Horas tecleadas de Piso (egreso, laboratorio, salida, espera de cama) | Piso | No: son las mismas pantallas |
 | 4 | «Hoy», guardia y textos de Piso; sus funciones | Piso | No |
@@ -68,13 +80,13 @@ Las listas de «Hora fija» de cada módulo siguen ciertas, pero incompletas: fa
 | 10 | Hora, llaves y pruebas de Material | Material | Cuando cierre su parte |
 | 11 | Borrar los ayudantes viejos y prueba final con dos hospitales | Base | Va al final |
 
-El 1 va antes que 3, 4, 6, 8 y 10. Estos cinco pueden ir a la vez entre módulos. Las migraciones se unen en orden de número: el PM los reparte al unir.
+El 1a va antes que el 1b, y los dos antes que 3, 4, 6, 8 y 10. Estos cinco pueden ir a la vez entre módulos. Las migraciones se unen en orden de número: el PM los reparte al unir.
 
 ## 5. Pruebas
 - Dos hospitales, centro y Tijuana, con instantes fijos: medianoche de cada uno, corte de guardia y los dos cambios de horario de verano.
 - La hora tecleada en cada hospital regresa igual al leerla.
 - La batería SQL con otra zona de fábrica: hoy cambian 8 de 257; 5 porque la propia prueba supone Mérida y 3 sin seguir (044, 240 y 330).
-- Rendimiento mide abrir y guardar antes y después del PR 1.
+- Rendimiento mide abrir y guardar antes y después del PR 1b.
 
 ## 6. Lo que es de otra fase
 - **3:** permiso y prueba del en vivo entre hospitales, con el servicio real.
@@ -89,4 +101,4 @@ El 1 va antes que 3, 4, 6, 8 y 10. Estos cinco pueden ir a la vez entre módulos
 3. **Dueña del tablero del jefe** (PM): sigue provisional en Quirófano.
 
 ## 8. Cómo se regresa
-El PR 1 agrega sin quitar, y cada módulo cambia por separado: quitar uno no afecta a los demás. Los ayudantes viejos se borran hasta el final. No hay fechas que reparar mientras los hospitales estén en hora del centro.
+El PR 1a agrega sin quitar, y cada módulo cambia por separado: quitar uno no afecta a los demás. Los ayudantes viejos se borran hasta el final. No hay fechas que reparar mientras los hospitales estén en hora del centro.
