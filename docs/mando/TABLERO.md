@@ -137,11 +137,10 @@ Las preguntas sin prisa de cada módulo están en su relevo, en `docs/estado/mod
 
 ## Números de migración apartados
 
-La última en `develop` es la 1376. El número se da al abrir el PR; lo que no está aquí usa uno provisional.
+La última en `develop` es la 1381. El número se da al abrir el PR; lo que no está aquí usa uno provisional.
 
 | Del | Al | Sesión | Pedido |
 |---|---|---|---|
-| 1381 | 1381 | Quirófano | PR 292, salida repetida tras el cierre |
 | 1382 | 1382 | Material | PR 287, catálogo (21) |
 | 1384 | 1384 | Piso | PR 281, completar con la A (19) |
 | 1385 | 1385 | Acceso | Su lista del pedido 60; revisa Base |
