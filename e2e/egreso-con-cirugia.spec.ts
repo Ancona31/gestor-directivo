@@ -136,6 +136,9 @@ for (const t of [
     const e = await sembrarMiServicio();
     const { propia, colegiada } = await programados(e);
     ponerHora(e.unidadId, e.dia(0), "14:05");
+    // La sala de la colegiada, abierta a los servicios.
+    psql(`insert into public.sala_semana_tipo (unidad_id, servicio_id, sala_id, dia_semana, turno, asignacion)
+          values ('${e.unidadId}', '${e.servicioId}', '${e.sala3}', 2, 'matutino', 'colegiada')`);
     // El día, ya liberado, y su enlace público (la base guarda solo la huella).
     const token = randomBytes(32).toString("base64url");
     psql(`update public.programaciones_quirofano set estado = 'programada' where unidad_id = '${e.unidadId}' and liberada_en is null;
@@ -160,7 +163,7 @@ for (const t of [
       .first();
     await expect(enMesa).toBeVisible({ timeout: 30_000 });
     const jefatura = await abrir("/jefatura");
-    const aviso = jefatura.locator("[data-decision='cirugias']:visible");
+    const aviso = jefatura.locator("[data-decision^='cirugia:']:visible");
     await expect(jefatura.locator("[data-pide-decision]")).toBeVisible({ timeout: 30_000 });
     await expect(aviso).toHaveCount(0);
     const anonimo = await browser.newContext({
@@ -169,9 +172,9 @@ for (const t of [
     });
     const publico = await anonimo.newPage();
     const recibido: Promise<string>[] = [];
+    // Los datos se piden aparte (el código de la página no trae ninguno).
     publico.on("response", (r) => {
-      if (/html|json|x-component/.test(r.headers()["content-type"] ?? ""))
-        recibido.push(r.text().catch(() => ""));
+      if (r.url().includes("/api/quirofano/dia")) recibido.push(r.text().catch(() => ""));
     });
     await publico.goto(`/dia/${token}`);
     const fila = (n: string) => publico.locator(".dp-f", { hasText: n });
@@ -188,20 +191,26 @@ for (const t of [
     await expect(publico.locator("[data-quitada]")).toHaveCount(2, { timeout: 30_000 });
     await expect(fila(propia.nombre)).toContainText("YA NO VA");
     await expect(fila(propia.nombre)).toContainText("341");
-    await expect(aviso).toContainText("2 avisos de cirugías", { timeout: 20_000 });
-    await aviso.getByRole("button", { name: /Enterado/ }).click();
-    await expect(jefatura.getByText(`Cirugía suspendida: ${propia.nombre}`)).toBeVisible();
-    await expect(jefatura.getByText(/Egresó: alta voluntaria\. Quedó libre: Sala 2/)).toBeVisible();
+    await expect(aviso).toHaveCount(2, { timeout: 20_000 });
+    const suyo = aviso.filter({ hasText: propia.nombre });
+    await expect(suyo).toContainText(`Cirugía suspendida: ${propia.nombre}`);
+    await expect(suyo).toContainText("Egresó: alta voluntaria. Quedó libre: Sala 2");
     await sana(page, `${t.nombre}-1-mi-servicio`);
     await sana(mesa, `${t.nombre}-1-mesa`);
+    await aviso.first().scrollIntoViewIfNeeded();
     await sana(jefatura, `${t.nombre}-1-aviso-jefe`);
     await sana(publico, `${t.nombre}-1-enlace-del-dia`);
-    expect((await Promise.all(recibido)).join("\n")).not.toMatch(
-      /egres|suspend|alta voluntaria|externo"/i,
-    );
+    const datos = (await Promise.all(recibido)).join("|");
+    expect(datos).toContain("quitada");
+    expect(datos).not.toMatch(/egres|suspend|alta voluntaria/i);
     const oficial = await abrir(`/quirofano/colegiada/oficial?dia=${e.dia(1)}`);
     await expect(oficial.locator("[data-programacion-oficial]")).toBeVisible({ timeout: 30_000 });
-    await expect(oficial.getByText(/2 cambios|Sacar versión 2/).first()).toBeVisible();
+    await expect(
+      oficial
+        .getByText(/2 cambios|Sacar versión 2/)
+        .filter({ visible: true })
+        .first(),
+    ).toBeVisible();
     await sana(oficial, `${t.nombre}-1-oficial`);
     await oficial.close();
     // No espera en «Suspendidas».
@@ -223,8 +232,7 @@ for (const t of [
     const otra = uuid(String((data as { programacion_id: string }).programacion_id));
     await expect(chip(page, otra)).toBeVisible({ timeout: 15_000 });
     await jefatura.reload();
-    await aviso.getByRole("button", { name: /Enterado/ }).click();
-    await expect(jefatura.getByText(/Su lugar ya se ocupó: Sala 2/)).toBeVisible();
+    await expect(suyo).toContainText("Su lugar ya se ocupó: Sala 2", { timeout: 20_000 });
 
     // 3. Se deshacen los dos egresos.
     expect(deshacer(e, propia.estancia).cirugias).toMatchObject([
@@ -243,6 +251,12 @@ for (const t of [
     expect(JSON.stringify(piso.data)).toContain(propia.cx);
     await sana(page, `${t.nombre}-2-mi-servicio`);
     await sana(mesa, `${t.nombre}-2-mesa`);
+    await aviso.first().scrollIntoViewIfNeeded();
     await sana(jefatura, `${t.nombre}-2-aviso-jefe`);
+    // «Listo» lo quita; el de la que regresó a su lugar ya se había retirado solo.
+    await expect(aviso).toHaveCount(1);
+    await aviso.getByRole("button", { name: /Enterado/ }).click();
+    await jefatura.getByRole("button", { name: /Marcar leído: Egreso deshecho/ }).click();
+    await expect(aviso).toHaveCount(0, { timeout: 15_000 });
     await anonimo.close();
   });

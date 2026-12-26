@@ -116,6 +116,10 @@ begin
      $d$  perform app.apartar_internamiento(v_unidad, 'programacion', (  -- 1369
     select x.programacion_id from public.colegiada_solicitudes_cambio x where x.id = p_solicitud and x.unidad_id = v_unidad));
   select * into s from public.colegiada_solicitudes_cambio x$d$),
+    -- Pedir material desde la cirugía iba al revés: se trababa con cerrarla (concurrencia_material.sh) y con el egreso.
+    ('app.fn_pedir_material(uuid, uuid, jsonb, text, integer, uuid)', $a$  perform 1 from public.cirugias x where x.id = p_cirugia$a$,
+     $d$  perform app.apartar_internamiento(v_unidad, 'cirugia', p_cirugia);  -- 1369
+  perform 1 from public.cirugias x where x.id = p_cirugia$d$),
     -- 2. La que quitó un egreso no espera reprogramarse.
     ('app.cola_suspendidas()', $a$and s.resuelta_en is null and s.anulada_en is null and c.estado = 'suspendida'$a$,
      $d$and s.resuelta_en is null and s.anulada_en is null and c.estado = 'suspendida'

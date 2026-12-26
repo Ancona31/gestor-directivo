@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  decisionDeCirugiasPorEgreso,
+  decisionesDeCirugiasPorEgreso,
   DECISIONES_VISIBLES,
   decisionesDeRelojes,
   decisionesDeSuspensiones,
@@ -141,25 +141,25 @@ describe("decisionesDeSuspensiones", () => {
   });
 });
 
-describe("decisionDeCirugiasPorEgreso (1369)", () => {
-  const uno = { titulo: "Cirugía suspendida: A", cuerpo: "Quedó libre.", creado: "2026-12-26T12:00:00Z" };
-  const pared = (iso: string) => iso.slice(0, 16);
-  it("uno dice lo suyo; varios, un solo renglón con sus nombres", () => {
-    expect(decisionDeCirugiasPorEgreso([], "2026-12-26", pared)).toEqual([]);
-    expect(decisionDeCirugiasPorEgreso([uno], "2026-12-26", pared)[0]).toMatchObject({
-      titulo: uno.titulo,
-      detalle: "Quedó libre.",
-      tono: "normal",
-      bloque: "quirofano",
-    });
-    const dos = { ...uno, titulo: "Cirugía suspendida: B", creado: "2026-12-26T10:00:00Z" };
-    expect(decisionDeCirugiasPorEgreso([uno, dos], "2026-12-26", pared)).toMatchObject([
-      {
-        titulo: "2 avisos de cirugías",
-        detalle: "Cirugía suspendida: A · Cirugía suspendida: B",
-        desde: dos.creado,
-      },
+describe("decisionesDeCirugiasPorEgreso (1369)", () => {
+  it("un renglón por egreso, con su aviso completo y su propio panel", () => {
+    const pared = (iso: string) => iso.slice(0, 16);
+    expect(decisionesDeCirugiasPorEgreso([], "2026-12-26", pared)).toEqual([]);
+    const r = decisionesDeCirugiasPorEgreso(
+      ["a", "b"].map((id) => ({
+        id,
+        titulo: `Cirugía suspendida: ${id}`,
+        cuerpo: "Quedó libre: Sala 2.",
+        creado: "2026-12-26T12:00:00Z",
+      })),
+      "2026-12-26",
+      pared,
+    );
+    expect(r.map((x) => [x.titulo, x.detalle, x.tono, x.bloque])).toEqual([
+      ["Cirugía suspendida: a", "Quedó libre: Sala 2.", "normal", "quirofano"],
+      ["Cirugía suspendida: b", "Quedó libre: Sala 2.", "normal", "quirofano"],
     ]);
+    expect(new Set(r.map((x) => x.tipo)).size).toBe(2);
   });
 });
 

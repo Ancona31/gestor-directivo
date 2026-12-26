@@ -17,6 +17,7 @@ import {
   RUTA_PERSONAS,
 } from "@/lib/dominio/calendario-servicio/fuentes";
 import { DIAS_AVISO_FIN_ROTACION } from "@/lib/dominio/calendario-servicio/evento";
+import { tipoCirugiaPorEgreso } from "@/lib/dominio/calendario-servicio/decision";
 import { RUTA_QUIROFANO, RUTA_RESUMEN_PISO } from "@/lib/navegacion/bloques";
 import { AvisoDatosPrueba } from "../../_piso/AvisoDatosPrueba";
 import { fechaLarga, hora, plural } from "../../_piso/formato";
@@ -71,7 +72,10 @@ export function TableroDelServicio({ d }: { d: Omit<DatosTableroServicio, "huell
       <AvisosAcceso avisos={d.accesos.avisos} pines={d.accesos.pinesSinAviso} cuando={cuandos} />
     );
     paneles.altas = <AvisosAcceso avisos={d.accesos.otros} pines={[]} cuando={cuandos} />;
-    paneles.cirugias = <AvisosAcceso avisos={d.accesos.cirugias} pines={[]} cuando={cuandos} />;
+    for (const a of d.accesos.cirugias)
+      paneles[tipoCirugiaPorEgreso(a.id)] = (
+        <AvisosAcceso avisos={[a]} pines={[]} cuando={cuandos} />
+      );
   }
 
   return (
