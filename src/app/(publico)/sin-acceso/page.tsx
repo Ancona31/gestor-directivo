@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { EstadoVacio, MarcaAutoria } from "@/componentes/ui";
-import { PestanaSinSesion } from "@/app/CuidaPestana";
 import { DEMASIADAS_ENTRADAS } from "@/lib/acceso/configuracion-acceso";
 
 export const metadata: Metadata = {
@@ -23,7 +22,6 @@ export default function SinAcceso({ searchParams }: PageProps<"/sin-acceso">) {
           <AvisoSegunMotivo searchParams={searchParams} />
         </Suspense>
       </main>
-      <PestanaSinSesion />
       <MarcaAutoria lugar="entrada" />
     </>
   );

@@ -39,7 +39,7 @@ async function cargar(deLaPestana = sesion) {
   vi.stubGlobal("window", {
     sessionStorage: deLaPestana,
     localStorage: local,
-    location: { replace: (r: string) => void ido.push(r) },
+    location: { replace: (r: string) => void ido.push(r), pathname: "/hoy", search: "?a=1" },
     dispatchEvent: () => true,
     addEventListener: (n: string, f: (e: unknown) => void) => void mios.push([n, f]),
     removeEventListener: () => {},
@@ -148,19 +148,50 @@ describe("salir", () => {
     quedaLoDelEquipo();
   });
 
-  it("si la sesión terminó sola: se vacía, y se recarga solo si este documento enseñó algo", async () => {
+  it("si la sesión terminó sola: nada lo lee, y vuelve solo para la misma persona", async () => {
     const p = await deAna();
     p.terminoLaSesion("/sin-acceso");
+    // Lo que aún corre en el documento que se va ya no lee ni guarda.
+    expect(p.casilla("argus.pase.retorno").leer()).toBeNull();
+    p.casilla("argus.pase.retorno").quitar();
     await reposo();
     expect(ido).toEqual(["/sin-acceso"]);
-    expect(loDeAna()).toEqual([]);
+    expect(cookie).toBeNull();
 
+    // La entrada, cargada de cero: ni lo enseña ni lo borra, ni se vuelve a cargar.
     ido = [];
-    await deAna();
-    (await cargar()).terminoLaSesion("/sin-acceso");
+    const entrada = await cargar();
+    entrada.terminoLaSesion("/sin-acceso");
+    entrada.revisar();
+    expect(entrada.casilla("argus.pase.retorno").leer()).toBeNull();
+    expect(entrada.casilla("argus:reprogramar-cerrada:1").leer()).toBeNull();
+    entrada.casilla("argus.pase.retorno").poner("de nadie");
     await reposo();
     expect(ido).toEqual([]);
+
+    cookie = "ana";
+    const deVuelta = await cargar();
+    expect(deVuelta.casilla("argus.pase.retorno").leer()).toBe("pase de Ana");
+    expect(deVuelta.casilla("argus:reprogramar-cerrada:1").leer()).toBe("motivo");
+  });
+
+  it("si la sesión terminó sola y entra otra persona, se borra", async () => {
+    (await deAna()).terminoLaSesion("/sin-acceso");
+    cookie = "beto";
+    (await cargar()).enPantalla();
     expect(loDeAna()).toEqual([]);
+  });
+
+  it("si se quedó sin nadie, un documento que ya enseñó algo se tapa y se carga de nuevo sin borrar", async () => {
+    const p = await deAna();
+    const tapar = vi.fn();
+    p.vigilarPestana(tapar);
+    cookie = null;
+    p.avisar("focus");
+    await reposo();
+    expect(tapar).toHaveBeenCalled();
+    expect(ido).toEqual(["/hoy?a=1"]);
+    expect(loDeAna()).toHaveLength(3);
   });
 
   it("con «atrás» no se vuelve a ver un documento del que ya se salió", async () => {
@@ -204,6 +235,37 @@ describe("dos pestañas", () => {
   });
 });
 
+describe("la persona sale en otra pestaña", () => {
+  /** Lo que le llega a esta: lo que comparten ya no está y no hay nadie. */
+  async function saleEnOtra(p: Awaited<ReturnType<typeof cargar>>) {
+    for (const k of Object.keys(local)) if (k !== "gd_efectos") local.removeItem(k);
+    cookie = null;
+    p.avisar("storage", { key: p.MARCA, newValue: null, storageArea: local });
+    await reposo();
+  }
+
+  it("aquí también se borra, y si había algo a medias se dice hasta que lo lea o entre alguien", async () => {
+    const p = await deAna();
+    p.vigilarPestana(() => {});
+    await saleEnOtra(p);
+    expect(ido).toEqual(["/"]);
+    expect(loDeAna()).toEqual([]);
+    const entrada = await cargar();
+    expect(entrada.hayQueDecirQueSeBorro()).toBe(true);
+    entrada.olvidarSeBorro();
+    expect(entrada.hayQueDecirQueSeBorro()).toBe(false);
+  });
+
+  it("sin nada a medias no se dice nada", async () => {
+    const p = await deAna();
+    p.casilla("embudo:jefatura-alta-residente").quitar();
+    p.vigilarPestana(() => {});
+    await saleEnOtra(p);
+    expect(loDeAna()).toEqual([]);
+    expect((await cargar()).hayQueDecirQueSeBorro()).toBe(false);
+  });
+});
+
 describe("la computadora del piso: quién entró lo dice su PIN", () => {
   it("la misma persona retoma lo suyo; mientras contesta no se enseña ni se borra", async () => {
     await deAna();
@@ -242,6 +304,49 @@ describe("la computadora del piso: quién entró lo dice su PIN", () => {
     p.enPantalla();
     expect(loDeAna()).toEqual([]);
     expect(cookie).toBe(p.SIN_NOMBRE);
+  });
+
+  it("si no llegó la respuesta, al abrir una pantalla es de quien puso su PIN", async () => {
+    await deAna();
+    (await cargar()).porEntrar("ana");
+    const p = await cargar();
+    expect(p.casilla("argus.pase.retorno").leer()).toBeNull();
+    p.enPantalla();
+    expect(cookie).toBe("ana");
+    expect(p.casilla("argus.pase.retorno").leer()).toBe("pase de Ana");
+
+    (await cargar()).porEntrar("beto");
+    (await cargar()).enPantalla();
+    expect(cookie).toBe("beto");
+    expect(loDeAna()).toEqual([]);
+  });
+
+  it("con dos PIN sin respuesta de distintas personas no se sabe: no se enseña lo de ninguna", async () => {
+    await deAna();
+    const p = await cargar();
+    p.porEntrar("beto");
+    p.porEntrar("ana")(null);
+    expect(p.quienEntro(cookie)).toBe("beto");
+    p.porEntrar("ana");
+    expect(p.quienEntro(cookie)).toBe(p.SIN_NOMBRE);
+  });
+
+  it("sin respuesta, volver atrás en el documento de otra persona lo tapa y carga completo", async () => {
+    const p = await deAna();
+    const tapar = vi.fn();
+    p.vigilarPestana(tapar);
+    p.porEntrar("beto");
+    // En la pantalla del PIN se puede volver a intentar.
+    p.avisar("focus");
+    await reposo();
+    expect(ido).toEqual([]);
+    p.enPantalla();
+    expect(p.casilla("argus.pase.retorno").leer()).toBeNull();
+    await reposo();
+    expect(tapar).toHaveBeenCalled();
+    expect(ido).toEqual(["/"]);
+    (await cargar()).enPantalla();
+    expect(loDeAna()).toEqual([]);
   });
 
   it("si el documento ya había enseñado algo, quien entra no guarda nada hasta la carga completa", async () => {

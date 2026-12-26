@@ -13,6 +13,7 @@ import {
   ipDePrueba,
   motivoSinSupabase,
   PIN_DE_PRUEBA,
+  psql,
   revocarSesion,
   sembrarJefatura,
   sesionesDe,
@@ -21,8 +22,11 @@ import {
 
 /**
  * La regla (src/lib/navegacion/pestana.ts): al salir o cambiar de persona, la pestaña no conserva nada
- * de la cuenta anterior, ni a la vista ni guardado ni en pantallas ocultas; al bloquearse, quien vuelve
- * retoma lo suyo. Dos hospitales en la misma pestaña, y todo otra vez tras recargar. Datos ficticios.
+ * de la cuenta anterior, ni a la vista ni guardado ni en pantallas ocultas; al bloquearse o terminar la
+ * sesión sola, quien vuelve retoma lo suyo y mientras tanto nada lo enseña. Dos hospitales en la misma
+ * pestaña, y todo otra vez tras recargar. Datos ficticios.
+ *
+ * Lo de «lo escrito» corre en teléfono; con ANCHO=1280, en escritorio.
  */
 test.skip(!haySupabase, motivoSinSupabase);
 test.setTimeout(150_000);
@@ -153,6 +157,13 @@ async function nadaDe(page: Page, h: Hospital) {
   expect(local[DEL_EQUIPO]).toBe("ligero");
   const documento = await page.evaluate(() => document.documentElement.outerHTML);
   for (const m of [...h.marcas, h.j.jefe]) expect(documento).not.toContain(m);
+}
+
+/** Puede seguir guardado para ella, pero nada lo pinta. */
+async function nadaALaVistaDe(page: Page, h: Hospital) {
+  await expect(pastilla(page)).toHaveCount(0);
+  const documento = await page.evaluate(() => document.documentElement.outerHTML);
+  for (const m of h.marcas) expect(documento).not.toContain(m);
 }
 
 /** Lo mismo, y otra vez tras recargar. */
@@ -329,7 +340,9 @@ test("dos pestañas: si en una entra otra persona, la otra deja de ser de la ant
   await nadaDe(otra, a);
 });
 
-test("sesión revocada: la entrada llega sola, sin nada de antes", async ({ browser }) => {
+test("sesión revocada: la entrada llega sola, sin nada de antes a la vista; si entra otra persona, se borra", async ({
+  browser,
+}) => {
   const a = await hospital("977", "Muestrauno");
   const page = await telefono(browser);
   await entrarConEnlace(page, a.j, a.j.residente);
@@ -343,7 +356,15 @@ test("sesión revocada: la entrada llega sola, sin nada de antes", async ({ brow
   );
   await expect(page).toHaveURL(/\/sin-acceso$/, { timeout: 20_000 });
   await expect.poll(() => esDeAntes(page)).toBe(false);
-  await nadaDe(page, a);
+  await nadaALaVistaDe(page, a);
+  await entrarConEnlace(page, a.j, a.j.medicos[0]);
+  await expect(conSuPiso(page)).toBeVisible();
+  await expect(pastilla(page)).toHaveCount(0);
+  const { sesion, local } = await guardado(page);
+  expect([sesion["argus.pase.retorno"], local[REPROGRAMAR + a.estanciaId]]).toEqual([
+    undefined,
+    undefined,
+  ]);
 });
 
 test("un enlace que no sirve no le quita nada a quien sigue con su sesión", async ({ browser }) => {
@@ -355,4 +376,325 @@ test("un enlace que no sirve no le quita nada a quien sigue con su sesión", asy
   await expect(page).toHaveURL(/\/sin-acceso$/);
   await page.goto("/hoy");
   await expect(pastilla(page)).toBeVisible();
+});
+
+// ── Lo escrito a medias ──────────────────────────────────────────────────────────────────────────
+
+const ANCHO = process.env.ANCHO === "1280" ? 1280 : 390;
+
+/** Sin service worker, la red que la prueba retiene es la de verdad. */
+async function navegador(browser: Browser): Promise<Page> {
+  const ctx = await browser.newContext({
+    viewport: { width: ANCHO, height: 844 },
+    extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+    serviceWorkers: "block",
+  });
+  return ctx.newPage();
+}
+
+const todoLoGuardado = async (page: Page) => JSON.stringify(await guardado(page));
+const aMedias = (page: Page) => page.getByText("Ingreso a medias").filter({ visible: true });
+
+async function escribirAlta(page: Page) {
+  await page.goto("/jefatura/plantilla/alta");
+  await esperarHidratacion(nombreDelAlta(page));
+  await nombreDelAlta(page).fill(ESCRITO);
+  await expect.poll(() => todoLoGuardado(page)).toContain(ESCRITO);
+}
+
+/** «Resumen de piso» con lo suyo ya leído: lo que no está, no va a salir después. */
+async function hoyCompleto(page: Page) {
+  await expect(page.getByText("Resumen de piso").filter({ visible: true }).first()).toBeVisible();
+  await page.waitForLoadState("networkidle");
+}
+
+/** Un ingreso con su NSS y sin terminar; «Hoy» ofrece seguirlo. */
+async function escribirIngreso(page: Page): Promise<string> {
+  const nss = nssFicticio();
+  await page.goto("/censo/ingresar?via=urgencias");
+  const hoja = page.getByRole("dialog");
+  await hoja.getByLabel("NSS").fill(nss);
+  await hoja.getByRole("button", { name: "Continuar" }).first().click();
+  await expect.poll(() => todoLoGuardado(page)).toContain(nss);
+  await page.goto("/hoy");
+  await expect(aMedias(page).first()).toBeVisible();
+  return nss;
+}
+
+async function revocarTodas(j: Jefatura) {
+  for (const s of await sesionesDe(j.servicioId)) if (!s.revocada_en) await revocarSesion(s.id);
+}
+async function vencerTodas(j: Jefatura) {
+  for (const s of await sesionesDe(j.servicioId)) if (!s.revocada_en) envejecerSesion(s.id, 16);
+}
+
+/** Computadora del piso, con el PIN de las dos personas. */
+async function piso(page: Page, j: Jefatura) {
+  for (const n of [j.residente, j.medicos[0]]) darPin(await idDe(j.servicioId, n), PIN_DE_PRUEBA);
+  await page.goto(`/e/${await crearEnlacePiso(j.servicioId)}`);
+  await enElPiso(page, j.residente);
+}
+
+/** Pone su PIN: el servidor lo recibe y la respuesta no llega. */
+async function pinSinRespuesta(page: Page, nombre: string) {
+  let veces = 0;
+  await page.route("**/desbloquear*", async (ruta) => {
+    const suyo =
+      ruta.request().method() === "POST" && ruta.request().postData()?.includes(PIN_DE_PRUEBA);
+    if (!suyo || veces++) return ruta.continue();
+    await ruta.fetch();
+    await ruta.abort();
+  });
+  const campo = page.getByLabel("Escribe tu nombre");
+  await esperarHidratacion(campo);
+  await campo.fill(nombre);
+  await page.getByRole("button", { name: new RegExp(nombre) }).click();
+  await page.getByLabel("Tu PIN").fill(PIN_DE_PRUEBA);
+  await expect(page.getByText("No llegó la respuesta", { exact: false })).toBeVisible();
+}
+
+test("la sesión del jefe termina sola: lo escrito espera, oculto, a que vuelva a entrar", async ({
+  browser,
+}) => {
+  const j = await sembrarJefatura();
+  const page = await navegador(browser);
+  await entrarJefe(page, j);
+  await escribirAlta(page);
+  await page.context().clearCookies({ name: /^sb-/ });
+  await page.reload();
+  await expect(page).toHaveURL(/\/entrar/);
+  expect(await page.evaluate(() => document.documentElement.outerHTML)).not.toContain(ESCRITO);
+  await page.getByLabel("Correo").fill(j.correo);
+  await page.getByLabel("Contraseña").fill(j.contrasena);
+  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await expect(page).toHaveURL(/\/jefatura/, { timeout: 20_000 });
+  await page.goto("/jefatura/plantilla/alta");
+  await expect(nombreDelAlta(page)).toHaveValue(ESCRITO);
+});
+
+test("le revocan la sesión: su ingreso a medias es para ella; si entra otra persona, se borra", async ({
+  browser,
+}) => {
+  const j = await sembrarJefatura();
+  const page = await navegador(browser);
+  await entrarConEnlace(page, j, j.residente);
+  const nss = await escribirIngreso(page);
+  const sacar = async () => {
+    await revocarTodas(j);
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await expect(page).toHaveURL(/\/sin-acceso/, { timeout: 30_000 });
+    await expect(aMedias(page)).toHaveCount(0);
+  };
+  await sacar();
+  await entrarConEnlace(page, j, j.residente);
+  await expect(aMedias(page).first()).toBeVisible();
+
+  await sacar();
+  await entrarConEnlace(page, j, j.medicos[0]);
+  await hoyCompleto(page);
+  await expect(aMedias(page)).toHaveCount(0);
+  expect(await todoLoGuardado(page)).not.toContain(nss);
+});
+
+for (const [boton, compartida] of [
+  ["Cerrar sesión", false],
+  ["Terminar", true],
+] as const)
+  test(`«${boton}» no borra nada si no se pudo bloquear, y lo dice`, async ({ browser }) => {
+    const j = await sembrarJefatura();
+    const page = await navegador(browser);
+    if (compartida) await piso(page, j);
+    else await entrarConEnlace(page, j, j.residente);
+    const nss = await escribirIngreso(page);
+    if (!compartida) await page.goto("/mas");
+    const [suya] = (await sesionesDe(j.servicioId)).filter((s) => !s.revocada_en);
+    const regla = `prueba_sin_bloqueo_${randomUUID().replaceAll("-", "")}`;
+    // Solo a esta sesión: las demás pruebas usan la misma base.
+    psql(`create function privado.${regla}() returns trigger language plpgsql as
+            $$ begin raise exception 'prueba'; end $$;
+          create trigger ${regla} before insert or update on privado.actividad_sesiones
+            for each row when (new.sesion_id = '${suya.id}' and new.bloqueada_en is not null)
+            execute function privado.${regla}()`);
+    const aviso = page.locator(`[data-sin-respuesta="${boton}"]`);
+    try {
+      await page.getByRole("button", { name: new RegExp(`^${boton}`) }).click();
+      await expect(aviso).toBeVisible();
+      expect(await todoLoGuardado(page)).toContain(nss);
+      expect(page.url()).not.toMatch(/desbloquear/);
+    } finally {
+      psql(`drop function privado.${regla}() cascade`);
+    }
+    await aviso.getByRole("button", { name: "Reintentar" }).click();
+    await expect(page).toHaveURL(/\/desbloquear/);
+    expect(await todoLoGuardado(page)).not.toContain(nss);
+  });
+
+test("computadora del piso: sin respuesta del PIN, la misma persona recarga y sigue su ingreso", async ({
+  browser,
+}) => {
+  const j = await sembrarJefatura();
+  const page = await navegador(browser);
+  await piso(page, j);
+  await escribirIngreso(page);
+  await page.goto("about:blank");
+  await vencerTodas(j);
+  await page.goto("/hoy");
+  await expect(page).toHaveURL(/\/desbloquear/);
+  await pinSinRespuesta(page, j.residente);
+  await page.goto("/hoy");
+  await expect(page).toHaveURL(/\/hoy$/);
+  await expect(aMedias(page).first()).toBeVisible();
+});
+
+test("computadora del piso: si cambia la persona sin que llegue la respuesta, no ve ni queda nada de la anterior", async ({
+  browser,
+}) => {
+  const j = await sembrarJefatura();
+  const page = await navegador(browser);
+  await piso(page, j);
+  const nss = await escribirIngreso(page);
+  await vencerTodas(j);
+  // Sin recargar: es el mismo documento.
+  await page.evaluate(() => {
+    (window as unknown as { __deAntes: boolean }).__deAntes = true;
+    (window as unknown as { next: { router: { push(x: string): void } } }).next.router.push(
+      "/censo",
+    );
+  });
+  await expect(page).toHaveURL(/\/desbloquear/);
+  await pinSinRespuesta(page, j.medicos[0]);
+  // Desde aquí, cada cuadro que se pinta.
+  let pintado = false;
+  await page.exposeFunction("sePinto", () => void (pintado = true));
+  await page.evaluate(() => {
+    const mirar = () => {
+      const x = document.evaluate(
+        "//*[text()='Ingreso a medias']",
+        document,
+        null,
+        XPathResult.FIRST_ORDERED_NODE_TYPE,
+      ).singleNodeValue as HTMLElement | null;
+      if (x?.checkVisibility()) (window as unknown as { sePinto(): void }).sePinto();
+      requestAnimationFrame(mirar);
+    };
+    requestAnimationFrame(mirar);
+  });
+  await page.goBack();
+  await expect.poll(() => esDeAntes(page)).toBe(false);
+  await expect(page).toHaveURL(/\/hoy$/);
+  await hoyCompleto(page);
+  await expect(aMedias(page)).toHaveCount(0);
+  expect(pintado).toBe(false);
+  expect(await todoLoGuardado(page)).not.toContain(nss);
+});
+
+test("con la sesión terminada, abrir el inicio no enseña lo guardado; se borra si entra otra persona", async ({
+  browser,
+}) => {
+  const j = await sembrarJefatura();
+  const page = await navegador(browser);
+  await entrarConEnlace(page, j, j.residente);
+  const nss = await escribirIngreso(page);
+  // Fuera de la app: si no, ella misma se va al enterarse y choca con lo que sigue.
+  await page.goto("about:blank");
+  await revocarTodas(j);
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/entrar/);
+  // No hay nadie: ningún código lo lee.
+  expect((await page.context().cookies()).filter((c) => c.name === "gd_persona")).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.outerHTML)).not.toContain(nss);
+  await entrarConEnlace(page, j, j.medicos[0]);
+  await hoyCompleto(page);
+  await expect(aMedias(page)).toHaveCount(0);
+  expect(await todoLoGuardado(page)).not.toContain(nss);
+});
+
+test("si la cuenta deja de ser de una persona, tampoco se enseña; se borra si entra otra", async ({
+  browser,
+}) => {
+  const [j, otro] = [await sembrarJefatura(), await sembrarJefatura()];
+  const page = await navegador(browser);
+  await entrarJefe(page, j);
+  await escribirAlta(page);
+  await page.goto("about:blank");
+  psql(
+    `update public.personal set auth_user_id = null where servicio_id = '${j.servicioId}' and tipo = 'jefe'`,
+  );
+  for (const [ruta, entrada] of [
+    ["/jefatura/plantilla", /\/entrar/],
+    ["/hoy", /\/sin-acceso/],
+  ] as const) {
+    await page.goto(ruta);
+    await expect(page).toHaveURL(entrada);
+    expect((await page.context().cookies()).filter((c) => c.name === "gd_persona")).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.outerHTML)).not.toContain(ESCRITO);
+  }
+  await page.goto("/entrar");
+  await entrarJefe(page, otro);
+  expect(await todoLoGuardado(page)).not.toContain(ESCRITO);
+  await page.goto("/jefatura/plantilla/alta");
+  await expect(nombreDelAlta(page)).toHaveValue("");
+});
+
+test("dos pestañas: salir en una borra lo escrito en la otra, y se lo dice", async ({
+  browser,
+}) => {
+  const j = await sembrarJefatura();
+  const una = await navegador(browser);
+  await entrarJefe(una, j);
+  await escribirAlta(una);
+  const otra = await una.context().newPage();
+  await otra.goto("/mas");
+  await otra.getByRole("button", { name: "Cerrar sesión" }).click();
+  await expect(otra).toHaveURL(/\/entrar$/);
+  await expect(una).toHaveURL(/\/entrar/, { timeout: 20_000 });
+  const aviso = una.locator("[data-se-borro]");
+  await expect(aviso).toContainText("Lo que tenías a medias en esta se borró.");
+  expect(await todoLoGuardado(una)).not.toContain(ESCRITO);
+  await expect(otra.locator("[data-se-borro]")).toHaveCount(0);
+  await aviso.getByRole("button", { name: "Entendido" }).click();
+  await una.reload();
+  await esperarHidratacion(una.getByLabel("Correo"));
+  await expect(aviso).toHaveCount(0);
+});
+
+test("abrir la página de sin acceso con la sesión viva no borra nada", async ({ browser }) => {
+  const j = await sembrarJefatura();
+  const page = await navegador(browser);
+  await entrarJefe(page, j);
+  await escribirAlta(page);
+  const otra = await page.context().newPage();
+  await otra.goto("/sin-acceso?sin-sesion=1");
+  await expect(otra).toHaveURL(/\/sin-acceso$/);
+  await page.bringToFront();
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(page).toHaveURL(/\/jefatura\/plantilla\/alta$/);
+  await expect(nombreDelAlta(page)).toHaveValue(ESCRITO);
+  await page.reload();
+  await expect(nombreDelAlta(page)).toHaveValue(ESCRITO);
+});
+
+test("computadora del piso: lo que no terminó de guardarse se le dice a su persona, a nadie más", async ({
+  browser,
+}) => {
+  const j = await sembrarJefatura();
+  const page = await navegador(browser);
+  await piso(page, j);
+  const dicho = page.locator('[data-subida="sin-terminar"]');
+  const quedaUna = async () => {
+    await page.evaluate(() => sessionStorage.setItem("gd_foto_sin_terminar", "1"));
+    await page.goto("about:blank");
+    await vencerTodas(j);
+    await page.goto("/hoy");
+    await expect(page).toHaveURL(/\/desbloquear/);
+  };
+  await quedaUna();
+  await enElPiso(page, j.residente);
+  await expect(dicho).toBeVisible();
+
+  await quedaUna();
+  await enElPiso(page, j.medicos[0]);
+  await hoyCompleto(page);
+  await expect(dicho).toHaveCount(0);
+  expect(await todoLoGuardado(page)).not.toContain("gd_foto_sin_terminar");
 });

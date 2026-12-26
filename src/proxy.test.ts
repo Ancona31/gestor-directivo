@@ -49,7 +49,7 @@ vi.mock("@/lib/servidor/primer-arranque-disponible", () => ({
 
 const { proxy } = await import("./proxy");
 const { COOKIE_PERSONA, SIN_NOMBRE } = await import("@/lib/navegacion/pestana");
-/** Sin ninguna sesión: la dirección lo dice para que la pestaña se vacíe. */
+/** Sin ninguna sesión: la dirección lo dice para que se vuelva a cargar lo que ya enseñó algo. */
 const SIN_SESION = "/sin-acceso?sin-sesion=1";
 
 function proveedor(cambios: Partial<EstadoDispositivo> = {}): EstadoDispositivo {
@@ -404,7 +404,29 @@ describe("proxy: de quién es la pestaña", () => {
     expect(await anota("/hoy", {}, "ana")).toBe(SIN_NOMBRE);
   });
 
-  it("solo quien no trae sesión llega a la entrada con el aviso de vaciar", async () => {
+  it("la computadora del piso: bloqueada no es de nadie; abierta sin respuesta, de quien puso el PIN", async () => {
+    base.dispositivo = residente({ compartida: true, nombreFijo: false, personaId: null });
+    expect(await anota("/hoy", {}, "por-saberse.ana")).toBe("ana");
+    expect(await anota("/hoy", { rsc: "1" }, "por-saberse.ana")).toBe("ana");
+    expect(await anota("/hoy", {}, "por-saberse")).toBe(SIN_NOMBRE);
+    base.dispositivo = { ...base.dispositivo, estado: "bloqueada" };
+    expect(await anota("/desbloquear", {}, "por-saberse.ana")).toBeUndefined();
+    expect(await anota("/desbloquear")).toBeUndefined();
+  });
+
+  it("al terminar la sesión deja de haber alguien; no con una precarga ni en una entrada pública", async () => {
+    for (const ruta of ["/", "/hoy", "/jefatura", "/proveedor", "/desbloquear"]) {
+      expect(await anota(ruta, {}, "ana"), ruta).toBe("");
+      expect(await anota(ruta, { "next-router-prefetch": "1" }, "ana"), ruta).toBeUndefined();
+      expect(await anota(ruta), ruta).toBeUndefined();
+    }
+    for (const ruta of ["/sin-acceso?sin-sesion=1", "/entrar"])
+      expect(await anota(ruta, {}, "ana"), ruta).toBeUndefined();
+    base.dispositivo = residente({ estado: "bloqueada" });
+    expect(await anota("/", {}, "ana")).toBeUndefined();
+  });
+
+  it("solo quien no trae sesión llega a la entrada con el aviso", async () => {
     expect(await abrir("/jefatura")).toMatch(/sin-sesion=1$/);
     base.dispositivo = residente({ estado: "cerrada" });
     expect(await abrir("/hoy")).toBe(SIN_SESION);

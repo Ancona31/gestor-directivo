@@ -22,7 +22,12 @@ import { destinoDeLaColegiada, esRutaColegiada, RUTA_COLEGIADA } from "@/lib/acc
 import { esRutaProgramacionPublica } from "@/lib/dominio/quirofano/acta-colegiada";
 import { destinoDelProveedor, esRutaProveedor } from "@/lib/acceso/proveedor";
 import { clienteConCookies, type CookieAEscribir } from "@/lib/datos/cookies";
-import { COOKIE_PERSONA, OPCIONES_COOKIE_PERSONA, SIN_NOMBRE } from "@/lib/navegacion/pestana";
+import {
+  COOKIE_PERSONA,
+  OPCIONES_COOKIE_PERSONA,
+  quienEntro,
+  SIN_NOMBRE,
+} from "@/lib/navegacion/pestana";
 import { resumenDePersona } from "@/lib/servidor/persona-pestana";
 import { demostracionesDisponibles, esRutaDeDemostracion } from "@/lib/demostraciones";
 import { RUTA_PRIMER_ARRANQUE, RUTA_RECUPERAR_JEFE } from "@/lib/acceso/reglas-primer-arranque";
@@ -171,6 +176,12 @@ async function decidir(request: NextRequest): Promise<NextResponse> {
     fuera.headers.set("Cache-Control", "private, no-store");
     return fuera;
   };
+  /** Además, no hay nadie: la pestaña ya no enseña lo guardado (lib/navegacion/pestana.ts). */
+  const sinNadie = (fuera: NextResponse) => {
+    if (request.cookies.has(COOKIE_PERSONA) && !request.headers.has("next-router-prefetch"))
+      fuera.cookies.delete(COOKIE_PERSONA);
+    return sinTocarSesion(fuera);
+  };
   /**
    * Pantalla con sesión usable que se va a mostrar: sesión renovada, apariencia al día y de quién es
    * la pestaña (`dispositivo` o el id de la persona de la cuenta).
@@ -217,7 +228,7 @@ async function decidir(request: NextRequest): Promise<NextResponse> {
     });
     const fuera = redirigir(request, destino);
     const usable = jefe || cuenta || (dispositivo && dispositivo.estado !== "cerrada");
-    return usable ? conSesion(fuera) : sinTocarSesion(fuera);
+    return usable ? conSesion(fuera) : sinNadie(fuera);
   }
 
   if (esRutaJefatura(ruta)) {
@@ -239,10 +250,13 @@ async function decidir(request: NextRequest): Promise<NextResponse> {
     if (cuenta?.grupo === "moderador" && !paso)
       return conSesion(redirigir(request, RUTA_COLEGIADA));
     const entrada = `${paso ?? RUTA_ENTRAR_JEFE}?siguiente=${aqui}`;
-    const sinNadie = !cuenta && !(await cliente.auth.getClaims()).data?.claims;
-    const fuera = redirigir(request, sinNadie ? porSinSesion(entrada) : entrada);
     // Una cuenta con contraseña (aún sin segundo factor) sí conserva su sesión renovada.
-    return cuenta ? conSesion(fuera) : sinTocarSesion(fuera);
+    if (cuenta) return conSesion(redirigir(request, entrada));
+    // Un dispositivo del personal sigue con la suya; una cuenta que ya no es de nadie, no.
+    const claims = (await cliente.auth.getClaims()).data?.claims;
+    return claims?.is_anonymous
+      ? sinTocarSesion(redirigir(request, entrada))
+      : sinNadie(redirigir(request, porSinSesion(entrada)));
   }
 
   // La entrada del hospital en el teléfono de alguien que ya entró: a su pantalla (el bloqueo lo
@@ -311,7 +325,7 @@ async function decidir(request: NextRequest): Promise<NextResponse> {
         redirigir(request, paso ? `${paso}?siguiente=${encodeURIComponent(suya)}` : suya),
       );
     }
-    return sinTocarSesion(redirigir(request, porSinSesion(RUTA_SIN_ACCESO)));
+    return sinNadie(redirigir(request, porSinSesion(RUTA_SIN_ACCESO)));
   }
   if (!dispositivo && !esAccion && esRutaColegiada(ruta)) {
     const jefe = await leer(jefeVigente(cliente));
@@ -350,7 +364,7 @@ async function decidir(request: NextRequest): Promise<NextResponse> {
     // Revocada, vencida, reemplazada al reabrir el enlace o inexistente. NO se borran las cookies:
     // si esta petición es una precarga tardía con la sesión anterior, borrarlas (o reescribirlas)
     // pisaría la sesión nueva que el navegador ya tiene. Las cookies viejas no sirven de nada.
-    return sinTocarSesion(redirigir(request, porSinSesion(RUTA_SIN_ACCESO)));
+    return sinNadie(redirigir(request, porSinSesion(RUTA_SIN_ACCESO)));
   }
   const conNombre = dispositivo.ambito === "personal" || dispositivo.ambito === "quirofano";
   if (conNombre && (dispositivo.estado === "bloqueada" || dispositivo.estado === "requiere_pin")) {
@@ -429,7 +443,8 @@ async function conApariencia(
 
 /**
  * De quién es la pestaña (lib/navegacion/pestana.ts), con lo que ya se leyó. La computadora del piso
- * no dice aquí quién la abrió: lo anota el PIN, y no se le pisa. Una precarga pudo salir antes de que
+ * no dice aquí quién la abrió: lo anota el PIN, y no se le pisa; si ya abrió y su respuesta no llegó,
+ * es de quien lo puso. Una precarga pudo salir antes de que
  * cambiara la persona: no lo dice.
  */
 function conPersona(
@@ -440,8 +455,11 @@ function conPersona(
   if (request.headers.has("next-router-prefetch")) return fuera;
   const actual = request.cookies.get(COOKIE_PERSONA)?.value;
   const id = typeof quien === "string" ? quien : quien.personaId;
-  if (!id && actual && typeof quien !== "string" && quien.compartida) return fuera;
-  const valor = id ? resumenDePersona(id) : SIN_NOMBRE;
+  const delPiso = !id && typeof quien !== "string" && quien.compartida;
+  // Bloqueada: todavía no es de nadie.
+  if (delPiso && quien.estado !== "vigente") return fuera;
+  const valor = id ? resumenDePersona(id) : (delPiso && quienEntro(actual)) || SIN_NOMBRE;
+  if (delPiso && actual === valor) return fuera;
   // En cada carga de página se renueva su plazo.
   if (esDocumento(request) || actual !== valor)
     fuera.cookies.set(COOKIE_PERSONA, valor, OPCIONES_COOKIE_PERSONA);

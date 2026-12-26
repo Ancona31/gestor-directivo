@@ -44,11 +44,10 @@ function Subidas() {
   const sinHoja = useSubidas().filter((s) => !s.enHoja);
   const [sinTerminar, setSinTerminar] = useState(false);
 
+  // Se dice a quien ya entró: mientras se entra, la marca espera a su persona (pestana.ts).
   useEffect(() => {
-    if (empezarDeNuevo()) queueMicrotask(() => setSinTerminar(true));
-  }, []);
-  useEffect(() => {
-    if (entrando && subidas.soltarTodo()) queueMicrotask(() => setSinTerminar(true));
+    if (entrando) soltarPorSesion();
+    else if (empezarDeNuevo()) queueMicrotask(() => setSinTerminar(true));
   }, [entrando]);
 
   // Bloqueada o con otra persona: en el acto, sin esperar a que cargue la pantalla de desbloqueo.

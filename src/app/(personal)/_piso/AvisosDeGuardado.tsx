@@ -70,11 +70,10 @@ export function useAvisosDeGuardado(entrando: boolean): ReactNode {
   const fallidos = useEnCamino().filter((x) => x.estado === "no-guardado" && !x.enHoja);
   const [sinTerminar, setSinTerminar] = useState(false);
 
+  // Se dice a quien ya entró: mientras se entra, la marca espera a su persona (pestana.ts).
   useEffect(() => {
-    if (quedoSinTerminar()) queueMicrotask(() => setSinTerminar(true));
-  }, []);
-  useEffect(() => {
-    if (entrando && soltarPorCambioDeSesion()) queueMicrotask(() => setSinTerminar(true));
+    if (entrando) soltarPorCambioDeSesion();
+    else if (quedoSinTerminar()) queueMicrotask(() => setSinTerminar(true));
   }, [entrando]);
   useEffect(
     () =>

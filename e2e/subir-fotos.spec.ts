@@ -13,6 +13,7 @@ import {
   sembrarJefatura,
   type Jefatura,
   envejecerSesion,
+  revocarSesion,
   sesionesDe,
 } from "./apoyo/supabase";
 import { abrirBloque } from "./apoyo/tarjeta";
@@ -384,3 +385,39 @@ test.describe("cerrar sesión con una foto a medio subir", () => {
     await ctx.close();
   });
 });
+
+for (const [quien, ancho] of [
+  ["la misma persona", 1440],
+  ["la misma persona", 390],
+  ["otra persona", 1440],
+] as const)
+  test(`la sesión termina sola con una foto a medio subir y vuelve a entrar ${quien} (${ancho})`, async ({
+    browser,
+  }) => {
+    const { j } = await servicio();
+    const { ctx, page } = await entrar(browser, j);
+    const hoja = await elegirFoto(page, await abrirFicha(page, A), await fotoDeHoja(page));
+    await detenerSubida(page);
+    await hoja.getByRole("button", { name: "Guardar estudio" }).click();
+    await expect(hoja.getByText(/Subiendo… sin guardar aún/)).toBeVisible();
+    await page.setViewportSize({ width: ancho, height: 900 });
+    for (const s of await sesionesDe(j.servicioId)) if (!s.revocada_en) await revocarSesion(s.id);
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await expect(page).toHaveURL(/\/sin-acceso/, { timeout: 30_000 });
+    await expect(aviso(page, "sin-terminar")).toHaveCount(0);
+
+    const suya = quien === "la misma persona";
+    await page.goto(
+      `/e/${await crearEnlacePersona(j.servicioId, suya ? j.residente : j.medicos[0])}`,
+    );
+    await expect(page).toHaveURL(/\/hoy$/);
+    await expect(page.getByText("Resumen de piso").filter({ visible: true }).first()).toBeVisible();
+    if (suya) {
+      await expect(aviso(page, "sin-terminar")).toContainText("Una foto no terminó de guardarse");
+      await expect(aviso(page, "sin-terminar")).not.toContainText(A);
+    } else {
+      await expect(aviso(page, "sin-terminar")).toHaveCount(0);
+      expect(await page.evaluate(() => sessionStorage.getItem("gd_foto_sin_terminar"))).toBeNull();
+    }
+    await ctx.close();
+  });

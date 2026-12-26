@@ -1,7 +1,7 @@
 /**
  * El proxy manda a una entrada porque la petición ya no trae ninguna sesión: lo dice en la dirección
- * para que la pestaña se vacíe (CuidaPestana.tsx), que en cuanto lo lee lo quita. No distingue
- * «nunca hubo» de «terminó». No basta con estar en la entrada: también llega quien sigue con su
+ * para que un documento que ya enseñó algo se vuelva a cargar (CuidaPestana.tsx), que en cuanto lo lee
+ * lo quita. No borra nada, ni distingue «nunca hubo» de «terminó». No basta con estar en la entrada: también llega quien sigue con su
  * sesión (un enlace que no sirve, un residente que toca la de jefatura).
  */
 const CAMPO = "sin-sesion";

@@ -155,6 +155,8 @@ export interface CoincidenciaPiso {
   nombre: string;
   grupo: string;
   detalle: string | null;
+  /** De quién sería la pestaña si entra (lib/navegacion/pestana.ts). */
+  pestana: string;
 }
 
 /**
@@ -184,14 +186,19 @@ export async function buscarEnPiso(
       nombre: p.nombre,
       grupo: p.grupo,
       detalle: p.detalle,
+      pestana: resumenDePersona(p.ref),
     })),
   };
 }
 
-/** "Bloquear" en el teléfono y "Terminar" en la computadora del piso. */
+/**
+ * "Bloquear" en el teléfono y "Terminar" en la computadora del piso. Si no se pudo, falla: quien
+ * llama lo dice y se queda en su sitio, con lo suyo.
+ */
 export async function bloquearAhora(): Promise<void> {
   const cliente = await clienteServidor();
-  await cliente.schema("app").rpc("fn_bloquear_ahora");
+  const { error } = await cliente.schema("app").rpc("fn_bloquear_ahora");
+  if (error) throw new Error("No se pudo bloquear", { cause: error });
 }
 
 /** "¿No fuiste tú? Cerrar ese dispositivo" (solo uno de los propios). */

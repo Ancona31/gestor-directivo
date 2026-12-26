@@ -54,9 +54,9 @@ export function Desbloquear(props: PropsDesbloquear) {
 }
 
 /** Entra quien puso su PIN: si no es quien estaba, lo que dejó la otra persona se borra. */
-async function enElPiso(ref: string, pin: string): Promise<RespuestaPin> {
-  const entro = porEntrar();
-  const r = await desbloquearPiso(ref, pin).catch(noHuboRespuesta);
+async function enElPiso(persona: CoincidenciaPiso, pin: string): Promise<RespuestaPin> {
+  const entro = porEntrar(persona.pestana);
+  const r = await desbloquearPiso(persona.ref, pin).catch(noHuboRespuesta);
   // Con una falla pudo haber entrado: no se dice que no.
   if (r.resultado !== "error") entro(r.pestana ?? null);
   return r;
@@ -121,7 +121,7 @@ function EstaVez({
       try {
         const r =
           modo === "piso" && persona
-            ? await enElPiso(persona.ref, valor)
+            ? await enElPiso(persona, valor)
             : await desbloquearConPin(valor).catch(noHuboRespuesta);
         if (r.resultado === "ok") return seguir();
         setPin("");
