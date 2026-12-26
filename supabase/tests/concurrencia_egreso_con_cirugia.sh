@@ -177,7 +177,7 @@ for con in ms viejo; do
   if [[ $con == ms ]]; then otra="app.fn_ms_reprogramar('$C', '$PROPIA', '$D', 'matutino', 1::smallint)"
   else otra="app.fn_reprogramar('$C', '$PROPIA', '${D}T14:00:00Z', 60)"; fi
   a_la_vez "$EGRESO" "$CB" "$otra"
-  revisa "reprogramar la que ya estaba suspendida ($con)" "suspendida|0" "Paciente no encontrado en el censo"
+  revisa "reprogramar la que ya estaba suspendida ($con)" "suspendida|0" "El paciente ya egresó"
   [[ "$(q -c "select count(*) = 1 and bool_and(salida_estancia_id = '$E' and resuelta_en is null) from public.cirugia_suspensiones where cirugia_id = '$C'")" == t ]] \
     && bien "sale de la lista, contada una vez" || falla "su registro cambió"
   a_la_vez "$DESHACE" "$CB" "$otra"

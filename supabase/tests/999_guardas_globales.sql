@@ -1684,6 +1684,7 @@ begin
     ('app.egreso_material(public.cirugias)', '{}'),
     ('app.egreso_aviso_texto(uuid)', '{}'),
     ('app.egreso_ya_suspendidas(uuid, uuid, text, jsonb)', '{}'),
+    ('app.egreso_no_se_reprograma()', '{}'),  -- disparador
     ('app.suspension_salio_en(public.cirugia_suspensiones)', '{}'),
     ('app.egreso_aviso_al_dia()', '{}'),
     ('app.egreso_cirugias(uuid)', '{}'),

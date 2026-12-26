@@ -502,6 +502,23 @@ begin
   return jsonb_build_object('quitadas', v_quitadas, 'repetido', false, 'ya_suspendidas', v_ya);
 end $$;
 
+-- Mientras siga egresado, la que quitó o sacó de «Suspendidas» su egreso no vuelve a la cola ni toma fecha por ningún camino
+-- (Mi servicio, la mesa, la colegiada o los de antes). La única vuelta es deshacer el egreso, que primero cierra ese registro.
+create function app.egreso_no_se_reprograma() returns trigger
+language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
+begin
+  if exists (select from public.cirugia_suspensiones s
+              where s.cirugia_id = new.id and s.servicio_id = new.servicio_id and s.unidad_id = new.unidad_id
+                and coalesce(s.egreso_estancia_id, s.salida_estancia_id) is not null and s.resuelta_en is null and s.anulada_en is null) then
+    raise exception 'El paciente ya egresó: esta cirugía no se programa. Si el egreso fue un error, primero deshazlo en Piso'
+      using errcode = 'P0001', hint = 'paciente_egresado';
+  end if;
+  return new;
+end $$;
+create trigger egreso_no_se_reprograma before update of estado on public.cirugias
+  for each row when (old.estado in ('suspendida', 'cancelada') and new.estado in ('en_cola', 'programada'))
+  execute function app.egreso_no_se_reprograma();
+
 -- ── 3. Regresar ──────────────────────────────────────────────────────────────────────────────────
 -- La pone otra vez en su lugar; si no se puede, contesta por qué y no cambia nada. Con su turno ya apartado.
 create function app.egreso_volver_al_lugar(p public.programaciones_quirofano, p_quien uuid) returns text
@@ -726,6 +743,6 @@ end $$;
 revoke all on function app.oficial_quitadas_por_egreso(uuid, jsonb, jsonb),
   app.egreso_cirugia_json(public.cirugias, public.programaciones_quirofano),
   app.egreso_por_cerrar(public.cirugias, public.programaciones_quirofano), app.egreso_material(public.cirugias),
-  app.egreso_ya_suspendidas(uuid, uuid, text, jsonb), app.egreso_aviso_texto(uuid), app.egreso_aviso_al_dia(), app.egreso_cirugias(uuid), app.egreso_quitar_cirugias(uuid, text, text),
+  app.egreso_ya_suspendidas(uuid, uuid, text, jsonb), app.egreso_aviso_texto(uuid), app.egreso_aviso_al_dia(), app.egreso_no_se_reprograma(), app.egreso_cirugias(uuid), app.egreso_quitar_cirugias(uuid, text, text),
   app.egreso_volver_al_lugar(public.programaciones_quirofano, uuid), app.egreso_regresar_cirugias(uuid)
   from public, anon, authenticated, service_role;

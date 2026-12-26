@@ -4,7 +4,7 @@
 --  1. Permisos y forma. 2. Leer. 3. Cada motivo. 4. Quitar y que otra persona programe ahí: nunca se quita a la otra.
 --  5. Regresar: libre, recorrido, ocupado, cerrado, prestado, ya pasó, otra persona. 6. Hoy, hora pasada, urgencia, externa,
 --  realizada y dos cirugías. 7. Colegiada: por autorizar y heredada. 8. Ya liberada: oficial, versión y enlace del día.
---  6 bis. La que ya estaba suspendida.
+--  6 bis. La que ya estaba suspendida. 6 ter. Mientras siga egresado no se programa. 11 bis. Con las piezas de Material.
 --  9. El aviso. 10. Vecinos. 11. Todo o nada. 12. Material: cuándo se llama a sus piezas.
 --  13. Dentro del egreso y del «Deshacer» de verdad de Piso (1376).
 begin;
@@ -126,7 +126,7 @@ declare f text; quien text;
 begin
   foreach f in array array['app.egreso_cirugias(uuid)', 'app.egreso_quitar_cirugias(uuid, text, text)', 'app.egreso_regresar_cirugias(uuid)',
       'app.egreso_volver_al_lugar(public.programaciones_quirofano, uuid)', 'app.egreso_aviso_texto(uuid)', 'app.egreso_aviso_al_dia()',
-      'app.egreso_material(public.cirugias)', 'app.apartar_internamiento(uuid, text, uuid)', 'app.oficial_quitadas_por_egreso(uuid, jsonb, jsonb)'] loop
+      'app.egreso_no_se_reprograma()', 'app.egreso_material(public.cirugias)', 'app.apartar_internamiento(uuid, text, uuid)', 'app.oficial_quitadas_por_egreso(uuid, jsonb, jsonb)'] loop
     foreach quien in array array['anon', 'authenticated', 'service_role'] loop
       assert not has_function_privilege(quien, f, 'execute'), quien || ' ' || f;
     end loop;
@@ -442,6 +442,63 @@ begin
   assert pg_temp.en_lista('SX') and (select x.estado = 'suspendida' from app.mis_solicitudes() x where x.cirugia_id = pg_temp.t('c-SX'));
 end $$;
 
+-- ── 6 ter. Mientras siga egresado, la base no la deja volver a la cola ni tomar fecha por ningún camino ─
+create function pg_temp.caminos(n text, h text, quien text, sala text) returns text language plpgsql as $$
+declare
+  c uuid := pg_temp.t('c-' || n); e uuid := pg_temp.t('e-' || n); s uuid := pg_temp.t(sala); d date := pg_temp.dia('u' || h) + 25;
+  q text; f jsonb; v text := ''; antes text := pg_temp.esta(n) || pg_temp.registro(n);
+begin
+  perform pg_temp.soy(quien);
+  foreach q in array array[
+    format('ms_reprogramar$select app.fn_ms_reprogramar(%L, %L, %L, ''matutino'', 1::smallint, p_sin_protocolo => true, p_festivo_ok => true)', c, s, d),
+    format('reprogramar$select app.fn_reprogramar(%L, %L, %L, 60, true)', c, s, d + time '14:00' at time zone 'UTC'),
+    format('cola$select app.fn_ms_programar(''cirugia'', %L, %L, %L, ''matutino'', 1::smallint, p_sin_protocolo => true, p_festivo_ok => true)', c, s, d),
+    format('cola_paciente$select app.fn_ms_programar(''estancia'', %L, %L, %L, ''matutino'', 1::smallint, p_sin_protocolo => true, p_festivo_ok => true)', e, s, d),
+    format('programar$select app.fn_programar(%L, null, %L, %L, 60, p_sin_protocolo => true)', c, s, d + time '14:00' at time zone 'UTC'),
+    format('mesa$select app.fn_mesa_apartar(''cirugia'', %L, %L, %L, ''matutino'', 1::smallint)', c, s, d),
+    format('mesa_paciente$select app.fn_mesa_apartar(''estancia'', %L, %L, %L, ''matutino'', 1::smallint)', e, s, d),
+    format('mesa_lote$select app.fn_mesa_apartar_lote(jsonb_build_array(jsonb_build_object(''ref_tipo'', ''cirugia'', ''ref_id'', %L, ''sala_id'', %L, ''fecha'', %L, ''turno'', ''matutino'', ''espacio'', 1)))', c, s, d),
+    format('colegiada$select app.colegiada_programar_cirugia(%L, %L, %L, %L, 60, app.personal_actual(), ''Ficticio'')', pg_temp.k('u' || h), c, s, d + time '14:00' at time zone 'UTC'),
+    -- Y si un camino nuevo la quisiera poner en la cola o darle fecha a mano.
+    format('a_la_cola$update public.cirugias set estado = ''en_cola'' where id = %L', c),
+    format('con_fecha$update public.cirugias set estado = ''programada'' where id = %L', c)] loop
+    f := pg_temp.falla(split_part(q, '$', 2));
+    v := concat_ws(' ', nullif(v, ''), split_part(q, '$', 1) || ':' || coalesce(f ->> 'codigo', 'PASÓ') || coalesce(',' || nullif(f ->> 'pista', ''), ''));
+  end loop;
+  assert pg_temp.esta(n) || pg_temp.registro(n) = antes, 'algo cambió: ' || n;
+  return v;
+end $$;
+do $$
+declare
+  e uuid; v text; h text; quien text; sala text; n text; cierre record;
+begin
+  perform pg_temp.soy('ana');
+  for h, quien, sala in select * from (values ('a', 'ana', 'propia-a'), ('b', 'carla', 'propia-b')) x loop
+    -- Quitada por el egreso; cancelada por defunción; y la que ya estaba suspendida.
+    for cierre in select * from (values ('X', 'traslado'), ('Y', 'defuncion'), ('W', 'traslado')) x (letra, motivo) loop
+      n := cierre.letra || cierre.letra || h;
+      e := pg_temp.interna(n, h);
+      perform pg_temp.cirugia(n, e, sala, 24, 'matutino', ascii(cierre.letra) - 86);
+      if cierre.letra = 'W' then
+        perform app.fn_suspender(pg_temp.t('c-' || n), 'suspendida', 'falta_insumos');
+      end if;
+      perform pg_temp.egresa(e, cierre.motivo);
+      v := pg_temp.caminos(n, h, quien, sala);
+      assert v not like '%PASÓ%' and v like '%a_la_cola:P0001,paciente_egresado con_fecha:P0001,paciente_egresado', n || ' ' || v;
+      if cierre.letra <> 'Y' then
+        assert v like 'ms_reprogramar:P0001,paciente_egresado reprogramar:P0001,paciente_egresado %', n || ' ' || v;
+      end if;
+      -- El otro hospital ni la encuentra.
+      v := pg_temp.caminos(n, case h when 'a' then 'b' else 'a' end, case h when 'a' then 'carla' else 'ana' end, case h when 'a' then 'propia-b' else 'propia-a' end);
+      assert v not like '%PASÓ%' and v like 'ms_reprogramar:P0002 reprogramar:P0002 %', n || ' vecino ' || v;
+      -- Deshecho el egreso, otra vez se puede (la ya suspendida se reprograma como siempre).
+      perform pg_temp.soy(quien);
+      perform pg_temp.deshace(e);
+      assert pg_temp.falla(format('update public.cirugias set estado = ''en_cola'', programacion_actual_id = null where id = %L', pg_temp.t('c-' || n))) is null, n;
+    end loop;
+  end loop;
+end $$;
+
 -- ── 7. Colegiada: lo que esperaba autorización y lo heredado en la sala de otro servicio ─────────
 insert into public.colegiada_ciclos (id, unidad_id, servicio_id, junta_id, semana, rango, carga_desde, junta_en, limite_en)
   select pg_temp.k('ciclo'), pg_temp.k('ua'), pg_temp.k('sa'),
@@ -611,6 +668,41 @@ begin
   assert (select egreso_en is null from public.estancias where id = e);
 end $$;
 
+-- ── 11 bis. Con las piezas de verdad de Material, si esta base las tiene: el pedido de la programada y el de la que ya estaba
+--    suspendida se apartan y regresan como estaban, y siguen al pendiente que Piso volvió a abrir.
+\ir lib/egreso_de_piso.sql
+create function pg_temp.pedido(n text) returns text language sql as $$
+  select concat_ws('|', m.nombre, m.estado, m.anulada_en is null, to_jsonb(m) ->> 'apartada_en' is null, x.estado, x.tipo)
+    from public.solicitudes_material m left join public.pendientes x on x.id = m.pendiente_id where m.cirugia_id = pg_temp.t('c-' || n) $$;
+do $$
+declare
+  e uuid; r jsonb; antes text; antes2 text; v_captura timestamptz;
+begin
+  if not exists (select from pg_attribute where attrelid = 'public.solicitudes_material'::regclass and attname = 'apartada_en') then
+    raise notice 'Esta base todavía no tiene las piezas de Material: no se probó con las de verdad';
+    return;
+  end if;
+  e := pg_temp.programado('R1', 'propia-a', 23, 'matutino', 1);
+  perform pg_temp.cirugia('R2', e, 'propia-a', 23, 'matutino', 2);
+  insert into public.solicitudes_material (unidad_id, servicio_id, origen, cirugia_id, estancia_id, nombre, estado, solicitada_por, confirmada_en, confirmada_por, confirmada_via)
+    select c.unidad_id, c.servicio_id, 'piso', c.id, e, c.procedimiento_planeado_texto, 'confirmado', pg_temp.k('p-ana'), now(), pg_temp.k('p-ana'), 'jefe'
+      from public.cirugias c where c.id in (pg_temp.t('c-R1'), pg_temp.t('c-R2'));
+  perform app.fn_suspender(pg_temp.t('c-R2'), 'suspendida', 'falta_insumos');
+  antes := pg_temp.pedido('R1');
+  antes2 := pg_temp.pedido('R2');
+  assert antes like 'Clavo R1|confirmado|t|t%' and antes2 like 'Clavo R2|%|t|t%', antes || ' ' || antes2;
+  for i in 1..2 loop
+    r := app.prueba_egresar(e, 'traslado', 'propios_medios', p_pendientes => 'no_aplican', p_destino => 'Unidad ficticia', p_clave => gen_random_uuid()) -> 'quirofano';
+    assert r #> '{quitadas,0,material}' = '{"que": "Clavo R1", "cancelado": true}' and r #> '{ya_suspendidas,0,material}' = '{"que": "Clavo R2", "cancelado": true}', r::text;
+    assert pg_temp.pedido('R1') like 'Clavo R1|confirmado|f|f%' and pg_temp.pedido('R2') like 'Clavo R2|%|f|f%', pg_temp.pedido('R1') || ' ' || pg_temp.pedido('R2');
+    perform app.prueba_deshacer(e);
+    r := current_setting('prueba.regreso')::jsonb;
+    assert r #> '{cirugias,0,material}' = '{"que": "Clavo R1", "resultado": "igual"}' and pg_temp.pedido('R1') = antes, r::text || pg_temp.pedido('R1');
+    assert r #> '{ya_suspendidas,0,material}' = '{"que": "Clavo R2", "resultado": "igual"}' and pg_temp.pedido('R2') = antes2,
+      'el pedido de la ya suspendida no regresó: ' || r::text || pg_temp.pedido('R2');
+  end loop;
+end $$;
+
 -- ── 12. Material: aparta su pedido antes de soltar la fecha y lo regresa ya con la cirugía en su sitio ─
 create temp table momentos (n serial, que text, fecha boolean, estado text, pedido text);
 create or replace function app.material_al_quitar_cirugia(p_cirugia uuid) returns uuid language sql as $$
@@ -694,7 +786,6 @@ begin
 end $$;
 
 -- ── 13. Dentro del egreso y del «Deshacer» de verdad de Piso (1376) ──────────────────────────────
-\ir lib/egreso_de_piso.sql
 create function pg_temp.abiertos(e uuid) returns text language sql as $$
   select coalesce(string_agg(concat_ws(',', tipo, descripcion), ' / ' order by tipo::text collate "C", descripcion collate "C"), '') from public.pendientes where estancia_id = e and estado = 'abierto' $$;
 do $$
