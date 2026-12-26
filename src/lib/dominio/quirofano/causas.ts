@@ -103,7 +103,7 @@ export const CAUSAS_OFICIALES: readonly {
 ];
 
 /**
- * Motivos de la cirugía que quitó un egreso (1369): espejo de `app.causas_de_egreso()`. No son causas
+ * Motivos de la cirugía que quitó un egreso (1485): espejo de `app.causas_de_egreso()`. No son causas
  * oficiales: no se eligen al suspender ni cuentan en su lista.
  */
 export const CAUSAS_DE_EGRESO: readonly Causa[] = [

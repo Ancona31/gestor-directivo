@@ -27,7 +27,7 @@ export interface SuspensionBd {
   en: string;
   via: "qr" | "mano";
   resuelta: boolean;
-  /** Su paciente egresó: dejó de esperar fecha (1369). */
+  /** Su paciente egresó: dejó de esperar fecha (1485). */
   salio_en: string | null;
   por: string | null;
 }

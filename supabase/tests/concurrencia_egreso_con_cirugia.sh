@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Egresar a un programado (1369) a la vez que otra persona cierra, suspende, mueve, quita la fecha, programa o autoriza lo
-# suyo: dos conexiones psql de verdad. El egreso ya tiene apartado al paciente cuando la otra persona guarda; antes de 1369 se
+# Egresar a un programado (1485) a la vez que otra persona cierra, suspende, mueve, quita la fecha, programa o autoriza lo
+# suyo: dos conexiones psql de verdad. El egreso ya tiene apartado al paciente cuando la otra persona guarda; antes de 1485 se
 # trababan (40P01). Uso: BD_LOCAL=<base> supabase/tests/concurrencia_egreso_con_cirugia.sh  (la base ya con migraciones)
 # Crea una unidad con ids al azar y la borra al terminar (lib/barrer_unidades.sql). Todo inventado.
 #
@@ -23,10 +23,11 @@ falla() { echo "  ✗ $*"; fallas=1; }
 bien() { echo "  ✓ $*"; }
 U="$(uuid)"; S="$(uuid)"; CA="$(uuid)"; CB="$(uuid)"; ANA="$(uuid)"; BETO="$(uuid)"
 CORRIDA="egr-${S:0:8}"
-# Las piezas de Material (1368), vacías si esta base todavía no las tiene; se quitan al terminar.
+# Las piezas de Material, vacías si esta base todavía no las tiene; se quitan al terminar.
 PROPIAS="$(q -c "select to_regprocedure('app.material_al_quitar_cirugia(uuid)') is null")"
 
 limpiar() {
+  q -c "drop function if exists app.prueba_egresar, app.prueba_deshacer" >/dev/null 2>&1 || true
   [[ "$PROPIAS" != t ]] || q -c "drop function if exists app.material_al_quitar_cirugia(uuid), app.material_al_regresar_cirugia(uuid)" >/dev/null 2>&1 || true
   q <<SQL >/dev/null 2>&1 || true
 set session_replication_role = replica;
@@ -116,11 +117,16 @@ SQL
 estado() { q -c "select c.estado || '|' || (select count(*) from public.programaciones_quirofano p where p.cirugia_id = c.id and p.liberada_en is null) from public.cirugias c where c.id = '$C'"; }
 espera_a() { for _ in $(seq 100); do [[ "$(q -c "select count(*) from pg_stat_activity where application_name = '$CORRIDA' and query ~ 'pg_sleep'")" == 1 ]] && return; sleep 0.05; done; }
 
-# Como hará Piso: aparta al paciente, luego pone el egreso y llama la pieza. La otra persona llega a la mitad.
-EGRESO="update public.estancias set egreso_en = now(), egreso_tipo = 'traslado', egreso_medio = 'propios_medios', egreso_destino = 'Unidad ficticia' where id = '%E%'; select app.egreso_quitar_cirugias('%E%', 'traslado') ->> 'repetido'; commit;"
-DESHACE="update public.estancias set egreso_en = null, egreso_tipo = null where id = '%E%'; select app.egreso_regresar_cirugias('%E%') #>> '{cirugias,0,resultado}'; commit;"
+# El egreso y el «Deshacer» de verdad de Piso (1376), con la llamada a Quirófano. La otra persona llega cuando Piso ya tiene
+# apartado el internamiento (y, al deshacer, el paciente), con los mismos candados que toman esas funciones.
+q -f "$(dirname "$0")/lib/egreso_de_piso.sql" >/dev/null
+EGRESO="select app.prueba_egresar('%E%', 'traslado', 'propios_medios', p_pendientes => 'no_aplican', p_destino => 'Unidad ficticia', p_clave => gen_random_uuid()) is null; commit;"
+DESHACE="select (app.prueba_deshacer('%E%')).id is null; select current_setting('prueba.regreso')::jsonb #>> '{cirugias,0,resultado}'; commit;"
+APARTA="select 1 from public.estancias where id = '%E%' for update;"
 a_la_vez() { # <lo de Piso> <cuenta> <lo de la otra persona>
-  { soy "$CA"; echo "begin; select 1 from public.estancias where id = '$E' for update; select pg_sleep(1.2);"; echo "${1//%E%/$E}"; } \
+  local aparta="$APARTA"
+  [[ "$1" != "$DESHACE" ]] || aparta="select 1 from public.estancias where id = '%E%' for no key update; select 1 from public.pacientes where id = (select paciente_id from public.estancias where id = '%E%') for no key update;"
+  { soy "$CA"; echo "begin; ${aparta//%E%/$E} select pg_sleep(1.2);"; echo "${1//%E%/$E}"; } \
     | PGAPPNAME="$CORRIDA" lee >"$TMP/piso" &
   espera_a
   como "$2" "$3" >"$TMP/otra"

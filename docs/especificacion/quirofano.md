@@ -99,7 +99,8 @@ Después: agenda del servicio con ausencias y guardias, estadística por cirujan
   reprogramarla ni cuenta como pendiente. En el historial sigue contada una sola vez, con su causa, fecha y autor de
   origen, y dice además que dejó de esperar porque el paciente egresó. Vale igual para defunción. Al deshacer regresa
   a «Suspendidas» tal como estaba; si alguien ya la resolvió o la anuló, no se toca. Como no libera ningún lugar, no
-  avisa al jefe.
+  avisa al jefe. Su pedido de material vivo también se aparta al egresar y se regresa al deshacer, para que el
+  proveedor no prepare material para quien ya se fue; sin pedido no pasa nada.
 - **Al deshacer el egreso** vuelve a su mismo lugar (sala, día, turno, espacio y hora fija) solo si sigue libre. Nunca
   encima de otra: si se ocupó, ya no cabe, el turno se cerró, la sala ya no la usa su servicio, su hora pasó o su lugar
   esperaba autorización, queda por programar y dice por qué. Si otra persona ya la cambió, se queda como está.
@@ -108,11 +109,11 @@ Después: agenda del servicio con ausencias y guardias, estadística por cirujan
   por programar.
 - **Enlace público del día:** «Ya no va» en menos de un minuto, sin esperar otra versión y sin decir por qué
   (`quirofano-colegiada-mesa.md` §11).
-- **Construcción (1369):** `app.egreso_cirugias`, `app.egreso_quitar_cirugias` y `app.egreso_regresar_cirugias`, internas:
+- **Construcción (1485):** `app.egreso_cirugias`, `app.egreso_quitar_cirugias` y `app.egreso_regresar_cirugias`, internas:
   las llama solo la función de egreso de Piso dentro de su guardado. El pedido lo apartan y lo regresan las piezas de
-  Material (1368). Orden de candados: internamiento, turno, cirugía.
+  Material. Orden de candados: internamiento, paciente, turno, cirugía.
   Las que ya estaban suspendidas vienen aparte, en `ya_suspendidas`. Se llaman en todo egreso y al deshacerlo,
-  aunque la lectura no traiga ninguna viva.
+  aunque la lectura no traiga ninguna viva; en un egreso «repetido» o que otra persona ya regresó, no.
 
 ## Código y complemento (decisión de Ángel, 18-dic)
 

@@ -349,7 +349,7 @@ export function decisionesDeAcceso(e: {
 /** El panel propio de cada aviso de cirugía (la pantalla lo busca por el tipo del renglón). */
 export const tipoCirugiaPorEgreso = (avisoId: string) => `cirugia:${avisoId}`;
 
-/** Las cirugías que quitó un egreso (1369): un renglón por egreso, con lo que dice su aviso completo. */
+/** Las cirugías que quitó un egreso (1485): un renglón por egreso, con lo que dice su aviso completo. */
 export function decisionesDeCirugiasPorEgreso(
   avisos: readonly { id: string; titulo: string; cuerpo: string | null; creado: string }[],
   hoy: string,

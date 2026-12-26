@@ -107,7 +107,7 @@ export async function leerSuspensionesRecientes(
       cama: (c?.estancia_id && cama.get(c.estancia_id)) || null,
       registrada_en: s.registrada_en,
       registro,
-      // Si su paciente ya egresó, no espera nada del jefe (1369).
+      // Si su paciente ya egresó, no espera nada del jefe (1485).
       resuelta: (s.resuelta_en ?? s.egreso_estancia_id ?? s.salida_estancia_id) !== null,
     };
   });

@@ -1,4 +1,4 @@
--- 1369 · Egresar a un paciente con cirugía programada (maqueta aprobada por Ángel; docs/especificacion/quirofano.md).
+-- 1485 · Egresar a un paciente con cirugía programada (maqueta aprobada por Ángel; docs/especificacion/quirofano.md).
 -- «Está bien que cuente esa como suspendida, pero el espacio del quirófano se tiene que liberar para poder usarlo otra vez.»
 --
 -- Tres piezas internas que llama la función de egreso de Piso dentro de su mismo guardado (todo o nada):
@@ -9,12 +9,12 @@
 --  · app.egreso_regresar_cirugias(estancia): al deshacer el egreso, al final. Vuelve a su lugar solo si sigue libre; si no,
 --    queda por programar y dice por qué. Nunca encima de otra, ni de lo que otra persona ya le cambió.
 -- La que ya estaba suspendida de antes no se cuenta otra vez: conserva su registro, sale de «Suspendidas» con el egreso y
--- regresa a ella al deshacerlo. Se contesta aparte («ya_suspendidas») y, como no tenía lugar, no avisa a nadie.
+-- regresa a ella al deshacerlo. Se contesta aparte («ya_suspendidas») y, como no tenía lugar, no avisa al jefe; su pedido vivo también se aparta y se regresa.
 -- El jefe y su suplente reciben un aviso en la bandeja de siempre, que se pone al día si el lugar se ocupa y se retira al
 -- deshacer. En el enlace público del día sale «ya no va» sin esperar otra versión, y sin decir por qué. Del pedido de material
--- se encargan las piezas de Material (1368), que se llaman aquí.
+-- se encargan las piezas de Material, que se llaman aquí.
 --
--- Candados: internamiento → turno (app.quirofano_candados) → cirugía y programación. Cerrar, suspender, mover, quitar la
+-- Candados: internamiento → paciente (si lo toma Piso) → turno (app.quirofano_candados) → cirugía y programación. Cerrar, suspender, mover, quitar la
 -- fecha, programar y autorizar tomaban el internamiento al final y se trababan con el egreso: ahora lo toman primero.
 --
 -- Varias unidades: servicio y unidad salen de la sesión y se filtran en cada búsqueda.
@@ -114,34 +114,34 @@ begin
     -- 1. El internamiento primero (cirugia_para_cerrar: cerrar y suspender).
     ('app.cirugia_para_cerrar(uuid, uuid)', $a$begin
   select * into c$a$, $d$begin
-  perform app.apartar_internamiento(app.unidad_id(), 'cirugia', p_cirugia);  -- 1369
+  perform app.apartar_internamiento(app.unidad_id(), 'cirugia', p_cirugia);  -- 1485
   select * into c$d$),
     ('app.ms_tomar(jsonb, uuid, integer)', $a$begin
   select * into p$a$, $d$begin
-  perform app.apartar_internamiento((c ->> 'unidad')::uuid, 'programacion', p_programacion);  -- 1369
+  perform app.apartar_internamiento((c ->> 'unidad')::uuid, 'programacion', p_programacion);  -- 1485
   select * into p$d$),
     ('app.mesa_tomar(jsonb, uuid, integer)', $a$begin
   select * into p$a$, $d$begin
-  perform app.apartar_internamiento((c ->> 'unidad')::uuid, 'programacion', p_programacion);  -- 1369
+  perform app.apartar_internamiento((c ->> 'unidad')::uuid, 'programacion', p_programacion);  -- 1485
   select * into p$d$),
     ('app.fn_ms_programar(text, uuid, uuid, date, public.turno_quirurgico, smallint, boolean, integer, uuid, jsonb, text, boolean, boolean, jsonb, uuid)',
      $a$  perform app.mesa_bloquear_turno(p_sala, p_fecha);$a$,
-     $d$  perform app.apartar_internamiento(v_unidad, r ->> 'tipo', (r ->> 'id')::uuid);  -- 1369
+     $d$  perform app.apartar_internamiento(v_unidad, r ->> 'tipo', (r ->> 'id')::uuid);  -- 1485
   perform app.mesa_bloquear_turno(p_sala, p_fecha);$d$),
     ('app.fn_mesa_autorizar(uuid, boolean, text)', $a$  select * into s from public.colegiada_solicitudes_cambio x$a$,
-     $d$  perform app.apartar_internamiento(v_unidad, 'programacion', (  -- 1369
+     $d$  perform app.apartar_internamiento(v_unidad, 'programacion', (  -- 1485
     select x.programacion_id from public.colegiada_solicitudes_cambio x where x.id = p_solicitud and x.unidad_id = v_unidad));
   select * into s from public.colegiada_solicitudes_cambio x$d$),
     ('app.fn_reprogramar(uuid, uuid, timestamptz, integer, boolean, uuid)', $a$  select * into c from public.cirugias x$a$,
-     $d$  perform app.apartar_internamiento(app.unidad_id(), 'cirugia', p_cirugia);  -- 1369
+     $d$  perform app.apartar_internamiento(app.unidad_id(), 'cirugia', p_cirugia);  -- 1485
   select * into c from public.cirugias x$d$),
     ('app.fn_ms_reprogramar(uuid, uuid, date, public.turno_quirurgico, smallint, boolean, integer, uuid, boolean, boolean)',
-     $a$  select * into x from public.cirugias y$a$, $d$  perform app.apartar_internamiento(v_unidad, 'cirugia', p_cirugia);  -- 1369
+     $a$  select * into x from public.cirugias y$a$, $d$  perform app.apartar_internamiento(v_unidad, 'cirugia', p_cirugia);  -- 1485
   select * into x from public.cirugias y$d$),
     -- 2. La suspendida de quien ya egresó no espera reprogramarse.
     ('app.cola_suspendidas()', $a$and s.resuelta_en is null and s.anulada_en is null and c.estado = 'suspendida'$a$,
      $d$and s.resuelta_en is null and s.anulada_en is null and c.estado = 'suspendida'
-       and coalesce(s.egreso_estancia_id, s.salida_estancia_id) is null  -- 1369$d$),
+       and coalesce(s.egreso_estancia_id, s.salida_estancia_id) is null  -- 1485$d$),
     ('app.tablero_servicio(date, date)', $a$'reprogramable', x.tipo = 'suspendida' and x.resuelta_en is null$a$,
      $d$'reprogramable', x.tipo = 'suspendida' and x.resuelta_en is null
                                                   and coalesce(x.egreso_estancia_id, x.salida_estancia_id) is null$d$),
@@ -167,7 +167,7 @@ begin
      $d$'en', s.registrada_en, 'tipo', s.tipo, 'texto', app.causa_con_grupo(s.causa)
                        || case when s.salida_estancia_id is not null then '. Dejó de esperar fecha: el paciente egresó' else '' end,$d$),
     ('app.mis_solicitudes()', $a$cx.estado, se.enviada_el,$a$,
-     $d$case when cx.estado = 'suspendida' and exists (  -- 1369
+     $d$case when cx.estado = 'suspendida' and exists (  -- 1485
                        select from public.cirugia_suspensiones s
                         where s.cirugia_id = cx.id and s.servicio_id = v_servicio and s.anulada_en is null and s.resuelta_en is null
                           and coalesce(s.egreso_estancia_id, s.salida_estancia_id) is not null)
@@ -181,7 +181,7 @@ begin
            when cx.estado = 'cancelada' then$d$),
     ('app.solicitudes_servicio_cierres()', $a$cx.servicio_id = v_servicio and cx.unidad_id = v_unidad
    where$a$, $d$cx.servicio_id = v_servicio and cx.unidad_id = v_unidad
-    -- 1369: su paciente ya egresó (una abierta por cirugía: cirugia_suspensiones_abierta).
+    -- 1485: su paciente ya egresó (una abierta por cirugía: cirugia_suspensiones_abierta).
     left join public.cirugia_suspensiones eg
       on eg.cirugia_id = cx.id and eg.servicio_id = v_servicio and eg.unidad_id = v_unidad and coalesce(eg.egreso_estancia_id, eg.salida_estancia_id) is not null
      and eg.anulada_en is null and eg.resuelta_en is null and cx.estado = 'suspendida'
@@ -195,7 +195,7 @@ begin
      $d$  if tg_op = 'UPDATE' and old.liberada_en is not null and new.liberada_en is null
      and (new.sala_id, new.fecha, new.inicio, new.fin) is not distinct from (old.sala_id, old.fecha, old.inicio, old.fin)
      and not exists (select from public.publicaciones_dia d where d.servicio_id = new.servicio_id and d.fecha = new.fecha
-                       and d.publicada_en > old.liberada_en) then  -- 1369
+                       and d.publicada_en > old.liberada_en) then  -- 1485
     return new;
   end if;
   if exists (select from public.publicaciones_dia d$d$),
@@ -205,7 +205,7 @@ begin
                               app.oficial_al_dia(e.unidad_id, d.f, l.contenido -> 'filas', null))$d$),
     ('app.oficial_enlace_huella(uuid)', $a$x.fecha = any (e.dias) group by x.fecha) l), '')$a$,
      $d$x.fecha = any (e.dias) group by x.fecha) l), '')
-         -- 1369: la página abierta se relee cuando un egreso quita o regresa una.
+         -- 1485: la página abierta se relee cuando un egreso quita o regresa una.
          || coalesce((select ':' || md5(string_agg(s.id::text, ',' order by s.id)) from public.cirugia_suspensiones s
                         join public.programaciones_quirofano p on p.id = s.programacion_id and p.unidad_id = s.unidad_id
                        where p.unidad_id = e.unidad_id and p.fecha = any (e.dias) and s.egreso_estancia_id is not null
@@ -214,7 +214,7 @@ begin
   loop
     def := pg_get_functiondef(x.f::regprocedure);
     if (length(def) - length(replace(def, x.antes, ''))) / length(x.antes) <> 1 then
-      raise exception '% cambió: revisa 1369', x.f;
+      raise exception '% cambió: revisa 1485', x.f;
     end if;
     execute replace(def, x.antes, x.despues);
   end loop;
@@ -229,13 +229,13 @@ declare
   def text;
 begin
   if cardinality(f) <> 1 then
-    raise exception 'app.fn_pedir_material: se esperaba una y hay %; revisa 1369', cardinality(f);
+    raise exception 'app.fn_pedir_material: se esperaba una y hay %; revisa 1485', cardinality(f);
   end if;
   def := pg_get_functiondef(f[1]);
   if (length(def) - length(replace(def, antes, ''))) / length(antes) <> 1 then
-    raise exception 'app.fn_pedir_material cambió: ya no aparta la cirugía como antes; revisa 1369';
+    raise exception 'app.fn_pedir_material cambió: ya no aparta la cirugía como antes; revisa 1485';
   end if;
-  execute replace(def, antes, E'  perform app.apartar_internamiento(v_unidad, ''cirugia'', p_cirugia);  -- 1369\n' || antes);
+  execute replace(def, antes, E'  perform app.apartar_internamiento(v_unidad, ''cirugia'', p_cirugia);  -- 1485\n' || antes);
 end $$;
 
 -- ── Lo común de las tres piezas ──────────────────────────────────────────────────────────────────
@@ -352,12 +352,13 @@ begin
   return jsonb_build_object('cirugias', v_lista, 'por_cerrar', v_lista @> '[{"por_cerrar": true}]');
 end $$;
 
--- Las que ya estaban suspendidas y salieron con ese egreso, para contestarlas.
-create function app.egreso_ya_suspendidas(p_estancia uuid, p_servicio uuid, p_resultado text) returns jsonb
+-- Las que ya estaban suspendidas y salieron con ese egreso, para contestarlas. p_material: {cirugia: qué pasó con su pedido}.
+create function app.egreso_ya_suspendidas(p_estancia uuid, p_servicio uuid, p_resultado text, p_material jsonb) returns jsonb
 language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
   select coalesce(jsonb_agg(jsonb_build_object('cirugia_id', c.id, 'que', app.egreso_cirugia_json(c, null) -> 'que',
                               'motivo', app.causa_con_grupo(s.causa),
-                              'resultado', case when c.estado = 'suspendida' then p_resultado else 'sin_cambio' end)
+                              'resultado', case when c.estado = 'suspendida' then p_resultado else 'sin_cambio' end,
+                              'material', p_material -> c.id::text)
                             order by s.registrada_en, c.id), '[]')
     from public.cirugia_suspensiones s
     join public.cirugias c on c.id = s.cirugia_id and c.servicio_id = p_servicio
@@ -387,6 +388,8 @@ declare
   v_susp uuid;
   v_quitadas jsonb := '[]';
   v_ya jsonb;
+  v_pedidos jsonb := '{}';
+  v_salieron boolean := false;
   t record;
 begin
   if v_causa <> 'defuncion' and not exists (select from app.causas_de_egreso() x where x.clave = v_causa) then
@@ -415,16 +418,25 @@ begin
   if v_causa is null and cardinality(v_abiertas) > 0 then
     raise exception 'Elige el motivo del egreso' using errcode = '22023', hint = 'motivo';
   end if;
-  -- Las que ya estaban suspendidas: su registro no cambia; solo dejan de esperar fecha.
-  update public.cirugia_suspensiones x set salida_estancia_id = e.id
-    from public.cirugias y
-   where y.id = x.cirugia_id and y.servicio_id = v_servicio and y.unidad_id = v_unidad and y.estancia_id = e.id
-     and y.estado = 'suspendida' and x.servicio_id = v_servicio and x.tipo = 'suspendida' and x.resuelta_en is null
-     and x.anulada_en is null and x.egreso_estancia_id is null and x.salida_estancia_id is null;
-  if found then
+  -- Las que ya estaban suspendidas: su registro no cambia; solo dejan de esperar fecha, y su pedido vivo también se aparta.
+  for c in select y.* from public.cirugias y
+             join public.cirugia_suspensiones x on x.cirugia_id = y.id and x.servicio_id = v_servicio and x.tipo = 'suspendida'
+              and x.resuelta_en is null and x.anulada_en is null and x.egreso_estancia_id is null and x.salida_estancia_id is null
+            where y.estancia_id = e.id and y.servicio_id = v_servicio and y.unidad_id = v_unidad and y.estado = 'suspendida'
+            order by y.id loop
+    m := app.egreso_material(c);
+    if m.id is not null then
+      v_apartado := app.material_al_quitar_cirugia(c.id);
+      v_pedidos := v_pedidos || jsonb_build_object(c.id::text, jsonb_build_object('que', m.nombre, 'cancelado', v_apartado is not null));
+    end if;
+    update public.cirugia_suspensiones x set salida_estancia_id = e.id
+     where x.cirugia_id = c.id and x.servicio_id = v_servicio and x.tipo = 'suspendida' and x.resuelta_en is null and x.anulada_en is null;
+    v_salieron := true;
+  end loop;
+  if v_salieron then
     perform app.quirofano_enviar(v_unidad, null, null, null);  -- «Suspendidas», en vivo
   end if;
-  v_ya := app.egreso_ya_suspendidas(e.id, v_servicio, 'fuera');
+  v_ya := app.egreso_ya_suspendidas(e.id, v_servicio, 'fuera', v_pedidos);
   if cardinality(v_abiertas) = 0 then
     -- Repetido: lo mismo que ya quitó este egreso.
     select coalesce(jsonb_agg(app.egreso_cirugia_json(x, y) || jsonb_build_object('tipo', s.tipo, 'motivo', app.causa_texto(s.causa),
@@ -602,6 +614,8 @@ declare
   v_texto text;
   v_lista jsonb := '[]';
   v_ya jsonb;
+  v_pedidos jsonb := '{}';
+  v_regresan uuid[];
   v_primera uuid;
   v_leido boolean;
 begin
@@ -669,11 +683,22 @@ begin
   end loop;
   -- Las que ya estaban suspendidas vuelven a «Suspendidas» como estaban; las que alguien ya cambió, no se tocan.
   perform from public.cirugias x where x.estancia_id = e.id and x.servicio_id = v_servicio order by x.id for update;
-  v_ya := app.egreso_ya_suspendidas(e.id, v_servicio, 'en_suspendidas');
+  v_regresan := array(
+    select y.id from public.cirugias y
+      join public.cirugia_suspensiones x on x.cirugia_id = y.id and x.servicio_id = v_servicio and x.salida_estancia_id = e.id
+       and x.resuelta_en is null and x.anulada_en is null
+     where y.estancia_id = e.id and y.servicio_id = v_servicio and y.unidad_id = v_unidad and y.estado = 'suspendida' order by y.id);
+  for c in select * from public.cirugias x where x.id = any (v_regresan) order by x.id loop
+    v_material := app.material_al_regresar_cirugia(c.id);
+    if v_material is not null then
+      m := app.egreso_material(c);
+      v_pedidos := v_pedidos || jsonb_build_object(c.id::text, jsonb_build_object('que', m.nombre, 'resultado', v_material));
+    end if;
+  end loop;
+  v_ya := app.egreso_ya_suspendidas(e.id, v_servicio, 'en_suspendidas', v_pedidos);
   update public.cirugia_suspensiones x set salida_estancia_id = null
-    from public.cirugias y
-   where y.id = x.cirugia_id and y.servicio_id = v_servicio and y.estado = 'suspendida' and x.salida_estancia_id = e.id
-     and x.servicio_id = v_servicio and x.unidad_id = v_unidad and x.resuelta_en is null and x.anulada_en is null;
+   where x.salida_estancia_id = e.id and x.servicio_id = v_servicio and x.cirugia_id = any (v_regresan)
+     and x.resuelta_en is null and x.anulada_en is null;
   if found then
     perform app.quirofano_enviar(v_unidad, null, null, null);
   end if;
@@ -701,6 +726,6 @@ end $$;
 revoke all on function app.oficial_quitadas_por_egreso(uuid, jsonb, jsonb),
   app.egreso_cirugia_json(public.cirugias, public.programaciones_quirofano),
   app.egreso_por_cerrar(public.cirugias, public.programaciones_quirofano), app.egreso_material(public.cirugias),
-  app.egreso_ya_suspendidas(uuid, uuid, text), app.egreso_aviso_texto(uuid), app.egreso_aviso_al_dia(), app.egreso_cirugias(uuid), app.egreso_quitar_cirugias(uuid, text, text),
+  app.egreso_ya_suspendidas(uuid, uuid, text, jsonb), app.egreso_aviso_texto(uuid), app.egreso_aviso_al_dia(), app.egreso_cirugias(uuid), app.egreso_quitar_cirugias(uuid, text, text),
   app.egreso_volver_al_lugar(public.programaciones_quirofano, uuid), app.egreso_regresar_cirugias(uuid)
   from public, anon, authenticated, service_role;

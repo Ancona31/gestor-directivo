@@ -2,7 +2,6 @@ piso cama
 piso cama-a-la-vez
 piso cama-deshacer
 piso cama-renombrar
-piso cama-tras-otro-servicio
 piso cirugia-mayor
 piso columnas
 piso cuota-adjuntos

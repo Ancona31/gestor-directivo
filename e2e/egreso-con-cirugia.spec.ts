@@ -16,7 +16,7 @@ import { completarProtocolo, pacienteEn } from "./apoyo/salidas";
 import { haySupabase, idDe, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supabase";
 
 /**
- * Egresar a un paciente con cirugía programada (1369), con la programación del día ya liberada. Piso
+ * Egresar a un paciente con cirugía programada (1485), con la programación del día ya liberada. Piso
  * todavía no llama estas piezas: aquí se guarda el egreso y se llama la pieza, juntos, como hará Piso.
  *  1. Sin recargar: el espacio queda libre en «Mi servicio» y en la mesa; la oficial lo marca; en el
  *     enlace público «ya no va», sin decir por qué; y al jefe le llega el aviso.
@@ -32,7 +32,7 @@ test.setTimeout(240_000);
 test.use({ actionTimeout: 15_000 });
 test.beforeAll(() => {
   conRelojDeLaOficial();
-  // Las piezas de Material (1368), vacías si esta base local todavía no las tiene.
+  // Las piezas de Material, vacías si esta base local todavía no las tiene.
   if (psql("select to_regprocedure('app.material_al_quitar_cirugia(uuid)') is null") === "t")
     psql(`create function app.material_al_quitar_cirugia(p_cirugia uuid) returns uuid language sql as 'select null::uuid';
           create function app.material_al_regresar_cirugia(p_cirugia uuid) returns text language sql as 'select null::text';`);
