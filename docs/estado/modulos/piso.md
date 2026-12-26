@@ -70,7 +70,7 @@ Buscado en todo `src/` y en las funciones vigentes de una base local con las 405
 - **Lo usan:** `_piso/MarcoPiso.tsx` y `_piso/datos.ts` sirven a Quirófano, Colegiada y Jefatura; cambiarlos afecta a todos. Conviene que Base decida de quién son.
 
 ## RELEVO 26-dic-2026
-- **Esta sesión sigue siendo la única de Piso** (Ángel, 26-dic); el relevo es para ella misma al resumirse su conversación. Orden: 1) terminar los PR 241, 240 y 242; 2) entrega de guardia, cuando el Project Manager pase si una cirugía sale dos veces; 3) alergias (fase 1) junto con los antecedentes en su renglón, ya unidos el 234 y el 242; 4) completar pendientes, opción A; 5) «Cirugías hoy» del jefe. Cada uno espera su pedido.
+- **Esta sesión sigue siendo la única de Piso** (Ángel, 26-dic); el relevo es para ella misma al resumirse su conversación. Orden: 1) terminar los PR 241, 240 y 242; 2) entrega de guardia (pedido 2026-12-26-16, abajo); 3) alergias (fase 1) junto con los antecedentes en su renglón, ya unidos el 234 y el 242; 4) completar pendientes, opción A; 5) «Cirugías hoy» del jefe. Cada uno espera su pedido.
 - **Regla de Ángel:** corregir, buscar, probar y leer archivos largos lo hacen ayudantes que regresan 15 renglones o menos.
 - **Pedido 2026-12-26-1 (correcciones), en tres PR. Se unen en este orden, después del 238 de Material (1312):**
   1. **241** `piso/como-va-la-guardia`: aprobado por Quirófano; ya lleva su número final, 1313. Falta su corrida en GitHub.
@@ -86,8 +86,13 @@ Buscado en todo `src/` y en las funciones vigentes de una base local con las 405
 - **Pedido 2026-12-26-2 (maqueta): Ángel la aprobó el 26-dic. Se construye al llegar su pedido.** https://claude.ai/artifact/Fmn6ZE4cNkHdENBJ2sA8yR (privada).
   - **Completar pendientes: opción A.** El círculo completa con un toque; tocar la tarjeta la abre ahí mismo con sus fotos y tres botones: Completar (o Imprimir, o Capturar), Foto y Asignar. Si pide foto, el círculo abre la cámara y al guardarla queda hecho. Todo con «Deshacer». Igual para residente, jefe y médico de base: al jefe ya no le sale primero «asignar», que era lo pedido el 3-dic; Ángel lo sabe.
   - **Alergias, crónicas y anticoagulante** se contestan en su renglón, en la ficha y en Pendientes: «Ninguna» o «No» con un toque; «Sí» abre las opciones. Agregar no pide confirmar; quitar una alergia o una crónica, sí.
-- **Pedido y sin empezar (un PR aparte, después de estos tres):**
-  1. Entrega de guardia: una urgencia podría salir en dos entregas, porque `entrega_de_guardia` acepta su hora de entrada o la de salida. Se vio leyendo: reproducirlo antes. Debe salir en una sola.
+- **Lo que sigue después de estos tres PR:**
+  1. **PEDIDO 2026-12-26-16 · Entrega de guardia: una cirugía sale dos veces** (reproducido con funciones reales y dos hospitales; nada construido). Regla: cada cirugía sale una sola vez, en la guardia en que entró a quirófano (`quirurgico.md:377`). Causa en `app.entrega_de_guardia` (`1240_piso_cirujano_que_opero.sql`):
+     - Caso 1 (464-471): urgencia registrada con entrada 06:30 y cerrada con entrada 07:30 sale operada en las dos. El `or` del 471 la mete por `cirugia_urgencias.entrada_en` aunque ya esté realizada en otra guardia. Cuenta la entrada del cierre. Que la saliente la presente como abierta a las 06:55 se acepta.
+     - Caso 2 (473-476): urgencia de paciente fuera del censo, 06:30 a 08:00, cerrada e ingresada como `posquirurgico` a las 08:32: sale operada en la primera, y en la segunda en ingresos y otra vez en posoperados, sin sus datos. La rama usa la hora de ingreso. En la segunda debe quedar solo en ingresos.
+     - `app.cirugias_de_la_guardia` (1313) sirve de base, no tal cual: corte − 1, solo realizadas y urgencias abiertas, conservar el cruce con la estancia.
+     - Bien hoy: programada que cruza las 7, urgencia sin cerrar, entrada a las 07:00 exactas. Sin comprobar dentro de la entrega: sin hora de entrada, suspendidas, reprogramadas y externas.
+     - Para repetirlo: entrega previa el día anterior con `fn_entregar_guardia` (sin ella se lee el corte viejo), entregar a las 08:55 y leer la entrega ese día a las 11:30 y al siguiente a las 06:50. Prueba que falle antes, con dos hospitales de zonas horarias distintas.
   2. «Cirugías hoy» del tablero del jefe (`datos-tablero-servicio.ts`) cuenta por programación y suma suspendidas. Debe usar el conjunto de «Cómo va la guardia» (`app.cirugias_de_la_guardia`, 1313), con las suspendidas aparte. Si ahí «hoy» significa otra cosa a propósito, no se cambia y se le dice al Project Manager.
 - **Alergias (fase 1), lo que se sabe; no se ha empezado:** el plan es `docs/propuestas/fase-1-guardados.md` (§ Alergias, de Base).
   - La falla: `_piso/HojaPregunta.tsx` abre vacía, no enseña lo ya anotado, y `fn_contestar_antecedente` pone la lista entera encima; con dos personas a la vez se pierde lo de una. `fn_ingresar_paciente` ya suma.
