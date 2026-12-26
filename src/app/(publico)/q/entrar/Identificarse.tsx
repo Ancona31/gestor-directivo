@@ -8,14 +8,24 @@ import {
   type PersonaBuscada,
 } from "@/app/(personal)/_acceso/BuscarNombre";
 import { CasillasPin } from "@/app/(personal)/_acceso/CasillasPin";
+import { SIN_COMPROBAR, TEXTO_SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import { buscarNombres, entrarConNombre } from "@/lib/servidor/entrada";
 
 export type MotivoQr =
-  "identificarse" | "no_sirve" | "realizada" | "suspendida" | "cancelada" | "sin_fecha";
+  | "identificarse"
+  | "no_sirve"
+  | "realizada"
+  | "suspendida"
+  | "cancelada"
+  | "sin_fecha"
+  | typeof SIN_COMPROBAR;
 
 /** Cómo terminó la cirugía del QR (0966: un solo QR por cirugía; deja de servir al terminar). */
-const TERMINADA: Record<Exclude<MotivoQr, "identificarse" | "no_sirve">, [string, string]> = {
+const TERMINADA: Record<
+  Exclude<MotivoQr, "identificarse" | "no_sirve" | typeof SIN_COMPROBAR>,
+  [string, string]
+> = {
   realizada: [
     "Esta cirugía ya se cerró",
     "Ya quedó registrada. Si hay que corregir algo, pídelo a tu jefatura.",
@@ -89,6 +99,24 @@ export function Identificarse({ motivo }: { motivo: MotivoQr }) {
         titulo="Este QR no sirve"
         detalle="Vuelve a escanear el QR de la hoja quirúrgica."
       />
+    );
+
+  // Falló la lectura: el teléfono puede estar registrado. No se pide el nombre; se vuelve a abrir el mismo QR.
+  if (motivo === SIN_COMPROBAR)
+    return (
+      <>
+        <Encabezado titulo="No se pudo abrir la cirugía" detalle={TEXTO_SIN_COMPROBAR} />
+        <Boton
+          ancho="completo"
+          cargando={ocupado}
+          onClick={() => {
+            setOcupado(true);
+            window.location.replace(`/q/${token}`);
+          }}
+        >
+          Reintentar
+        </Boton>
+      </>
     );
 
   if (motivo !== "identificarse" && !otroNombre)

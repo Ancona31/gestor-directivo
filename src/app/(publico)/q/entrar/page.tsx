@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Esqueleto, MarcaAutoria } from "@/componentes/ui";
+import { SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 import { Identificarse, type MotivoQr } from "./Identificarse";
 
 export const metadata: Metadata = {
@@ -16,12 +17,13 @@ const MOTIVOS: readonly MotivoQr[] = [
   "suspendida",
   "cancelada",
   "sin_fecha",
+  SIN_COMPROBAR,
 ];
 
 /**
  * Tras escanear el QR de la hoja quirúrgica sin una sesión del servicio en este teléfono: pide
  * nombre y PIN (Acceso) y vuelve al QR, que abre el cierre. Si la cirugía ya terminó (cerrada,
- * suspendida, cancelada) o el QR no es del servicio, lo dice. El token llega en el fragmento (#t=…).
+ * suspendida, cancelada), el QR no es del servicio o no se pudo comprobar, lo dice. El token llega en el fragmento (#t=…).
  */
 export default function PaginaEntrarQr({ searchParams }: PageProps<"/q/entrar">) {
   return (
