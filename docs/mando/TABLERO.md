@@ -56,7 +56,7 @@ Cada módulo tiene una sola sesión hasta terminar la aplicación: al llenarse g
 | 2026-12-26-38 · Juntar en un solo PR el 240, 241, 242 y 248, ya revisados, porque chocan con `develop` uno tras otro | Piso | 26-dic-2026 | Terminado, revisado y unido (PR 263) | — |
 | 2026-12-26-18 · Fase 1 en Piso: alergias, crónicas y anticoagulante, con los antecedentes en su renglón. Provisionales 1400 a 1419 | Piso | 26-dic-2026 | PR 269, migración 1339: no pasa la revisión de Acceso (2026-12-26-48), porque el pase y un PDF podían seguir diciendo «Sin alergias conocidas» después de anotar una. Piso corrige y Acceso comprueba. Decidido por el PM: «Ninguna» nunca borra lo que otra persona anotó, ni con la protección apagada. Decidido por el PM: al quitar una crónica, las valoraciones que nacieron con ella se cierran a mano. Al quitar la última alergia queda «Sin preguntar». La protección se enciende en pruebas para Piso cuando también estén adaptados cama, estado, alta y traslado | Piso |
 | 2026-12-26-19 · Completar pendientes, opción A | Piso | 26-dic-2026 | Construido en su rama; corrige lo que halló su revisión y abre el PR al unirse el 263. Decidido por el PM: solo jefe y médico de base asignan; el círculo completa directo si no pide foto ni números; quien tomó una foto la deshace en 10 minutos | Piso |
-| 2026-12-26-20 · Fase 1 en Acceso. Provisionales 1420 a 1439 | Acceso | 26-dic-2026 | En curso, en dos PR. El primero, revisado y unido (PR 251). El segundo, PR 262 (245386ea), terminado y en verde: Base comprueba solo «Dejar…» y se une. Quitar la escritura directa va en un PR aparte, días después de publicarse el 262. Logo y foto cambiados por dos personas a la vez se quedan como hoy. La regla de «Deshacer» ya se avisó a todos los módulos | Base |
+| 2026-12-26-20 · Fase 1 en Acceso. Provisionales 1420 a 1439 | Acceso | 26-dic-2026 | En curso, en dos PR. El primero, revisado y unido (PR 251). El segundo, revisado y unido (PR 262). Terminado; falta encender la protección de Acceso en pruebas. Quitar la escritura directa va en un PR aparte, días después de publicarse el 262. Logo y foto cambiados por dos personas a la vez se quedan como hoy. La regla de «Deshacer» ya se avisó a todos los módulos | Base |
 | 2026-12-26-40 · Mensajes de Acceso que culpan a lo que no es, «Contratos y precios · Pronto» y su PR de la fase 2. Provisionales 1500 a 1519 | Acceso | 26-dic-2026 | En curso. Aprobados los textos, menos el del freno del PIN; lo de Contratos, hecho. El de la fase 2 va después del 259 de Base y del 262 | Acceso |
 | 2026-12-26-21 · Fase 1 en Material. Provisionales 1440 a 1459 | Material | 26-dic-2026 | Primer PR de 4 (266) construido, con los tres casos raros del 238: lo revisa Quirófano (2026-12-26-50). Los otros tres, construidos; se abren uno tras otro. Decidido por el PM: con dos pedidos esperando, la siguiente cirugía toma el primero que se pidió y el otro se sigue viendo; un pedido que pasa a la siguiente vuelve a «Solicitado», aunque la jefatura lo haya confirmado | Material |
 | 2026-12-26-22 · Fase 1 en Quirófano. Provisionales 1460 a 1479 | Quirófano | 26-dic-2026 | En curso. Primer PR de 5 (257): Material (2026-12-26-47) halló cinco fallas medias, ninguna grave; Quirófano corrige y Material comprueba. Base agrega el nombre de quien modera al aviso, antes de encender Quirófano. El segundo, Ajustes, construido sin PR; el tercero, Colegiada, en construcción. Las 20 funciones que ninguna pantalla usa pierden el permiso, sin borrarse. Las personas de la colegiada esperan a Acceso | Quirófano |
@@ -66,7 +66,7 @@ Cada módulo tiene una sola sesión hasta terminar la aplicación: al llenarse g
 | 2026-12-26-37 · Acortar la cola (A, E, F y C de su propuesta), con el PR 252 incluido. Aparte y después: e2e con tres trabajadores, y no cancelar las pruebas de `develop` | Rendimiento | 26-dic-2026 | Terminado, revisado por Base (42) y unido (PR 264). Sigue: un PR de Rendimiento con e2e en tres trabajadores. En pruebas, la app puede publicarse minutos antes que su base: el PM avisa a Ángel cuando ya entró. Para la fase 17: en producción la app nunca se publica antes que su base; y Base corrige que `bd:todo` no marque error con una migración rota | Rendimiento y Base |
 | 2026-12-26-36 · Revisar el PR 256 de Rendimiento, ajuste del control de sesiones | Acceso | 26-dic-2026 | Terminado: pasa, y el 256 ya está unido | — |
 | 2026-12-26-49 · Una prueba del encabezado en teléfono (`encabezado-telefono.spec.ts:44`) falla en `develop` y detiene a todos los PR | Base | 26-dic-2026 | Falla a ratos: la prueba desliza antes de que la página cargue. Base ya tiene el arreglo y abre su PR, que entra primero; lo revisa Rendimiento | Rendimiento |
-| 2026-12-26-43 · Que las piezas de guardado reconozcan a todos los tipos de cuenta que guardan, empezando por el moderador de la colegiada. Necesario antes de encender Quirófano | Base | 26-dic-2026 | Construido, PR 265, migración final 1335: pasa la revisión de Acceso (2026-12-26-44). Va después del 244 y antes del 257 | Pruebas automáticas |
+| 2026-12-26-43 · Que las piezas de guardado reconozcan a todos los tipos de cuenta que guardan, empezando por el moderador de la colegiada. Necesario antes de encender Quirófano | Base | 26-dic-2026 | Construido, PR 265: pasa la revisión de Acceso (2026-12-26-44). Va dentro del 268, que entra antes que los demás | Pruebas automáticas |
 | 2026-12-26-31 · «Dejar…» en la tarjeta de choque quita lo que no se guardó | Base | 26-dic-2026 | Terminado, revisado por Material (45) y unido (PR 258). Cada módulo lo conecta en sus tarjetas y lo prueba | — |
 | 2026-12-26-17 · Plan de la fase 2 (candados entre hospitales y hora propia), sin construir | Base | 26-dic-2026 | Entregado, PR 250: 11 PR (Base 3, Piso 3, Acceso 2, Quirófano 2, Material 1). Se une con las dos respuestas de Ángel | Ángel |
 | 2026-12-26-27 · Los dos primeros PR de la fase 2, a la vez que la fase 1. Provisionales 1480 a 1499. Antes, partir `base-de-datos-horas` en tres máquinas | Base | 26-dic-2026 | Construidos: PR 259 (zona) y 260 (candados). Los revisa Rendimiento (2026-12-26-46). El 267 (`bd:todo`) pasa. El 260 regresa a Base: su prueba debe cubrir más, y una parte sale a un PR chico que entra antes. El 259 pasa como cimiento; se parte en dos: primero la base y, ya en staging, la app. Ningún hospital con otra hora entra hasta que guardar, las pantallas, los PDF y las funciones de la base usen la suya. El 260 al final | Base |
@@ -118,15 +118,14 @@ Las preguntas sin prisa de cada módulo están en su relevo, en `docs/estado/mod
 
 ## Números de migración apartados
 
-La última en `develop` es la 1334.
+La última en `develop` es la 1338.
 
 | Del | Al | Sesión | Pedido |
 |---|---|---|---|
-| 1335 | 1335 | Base | PR 265 |
-| 1336 | 1338 | Acceso | PR 262 |
-| 1339 | 1339 | Piso | Alergias (18) |
-| 1340 | 1343 | Material | PR 266, fase 1 (21) |
-| 1344 | 1344 | Piso | Completar con la A (19) |
-| 1345 | 1347 | Quirófano | PR 257 |
+| 1339 | 1340 | Base | PR 268, que junta el 265 |
+| 1341 | 1344 | Material | PR 266, fase 1 (21) |
+| 1345 | 1345 | Piso | PR 269, alergias (18) |
+| 1346 | 1346 | Piso | Completar con la A (19) |
+| 1347 | 1349 | Quirófano | PR 257 |
 
-El 1316 y el 1319 no se usan. Del 1348 en adelante está libre: el número se da al ir a unir, en el orden en que cada PR quede listo.
+El 1316, el 1319 y el 1335 no se usan. Del 1350 en adelante está libre: el número se da al ir a unir, en el orden en que cada PR quede listo.
