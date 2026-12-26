@@ -5,8 +5,9 @@
 --     presta el otro servicio puede llamarse igual que una de aquí y sigue sin ocuparla (0556).
 --  2. Un egreso se contesta «repetido» solo a la misma persona con los mismos datos. A los demás se les dice quién lo
 --     egresó, cuándo y qué quedó.
---  3. «Deshacer» un egreso deshace ese egreso (p_egreso, la hora de captura que contestó la base) y solo el propio. El jefe
---     puede deshacer el de otra persona si dice cuál, o después del corte y con motivo, como antes.
+--  3. «Deshacer» un egreso deshace ese egreso (p_egreso, la hora de captura que contestó la base): cualquiera hasta el
+--     siguiente corte; después solo el jefe y con motivo. El que registró otra persona, además, diciendo cuál y confirmado
+--     a propósito (p_de_otra_persona); sin eso contesta quién lo registró y cuándo. «Egresos de hoy» dice qué toca a quien mira.
 --  4. Liberar una cama, estando fuera o al salir, libera la que se nombró (p_cama).
 --
 -- Los parámetros nuevos van al final y son opcionales: quien no los manda sigue igual, salvo por estas reglas.
@@ -786,7 +787,7 @@ end $function$;
 
 -- ── 3 · «Deshacer» deshace ese egreso ─────────────────────────────────────────────────────────
 drop function app.fn_deshacer_egreso(uuid, text);
-CREATE OR REPLACE FUNCTION app.fn_deshacer_egreso(p_estancia uuid, p_motivo text DEFAULT NULL::text, p_egreso timestamp with time zone DEFAULT NULL::timestamp with time zone)
+CREATE OR REPLACE FUNCTION app.fn_deshacer_egreso(p_estancia uuid, p_motivo text DEFAULT NULL::text, p_egreso timestamp with time zone DEFAULT NULL::timestamp with time zone, p_de_otra_persona boolean DEFAULT false)
  RETURNS estancias
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -798,6 +799,7 @@ declare
   v_despues boolean;
   v_captura timestamptz;
   v_ya text;
+  v_otra public.estancias;
   n integer;
 begin
   perform from public.pacientes p
@@ -830,18 +832,26 @@ begin
     raise exception 'Pasado el corte de las 07:00 solo el jefe puede deshacer el egreso'
       using errcode = '42501';
   end if;
-  -- 1359 · Solo se deshace ese egreso: el que nombra la pantalla y, si no es el jefe diciendo cuál, el propio.
-  if p_egreso <> v_captura
-     or (v_e.egreso_registrado_por is distinct from app.personal_actual()
-         and not (app.es_jefe() and (v_despues or p_egreso is not null))) then
+  -- 1359 · Solo se deshace ese egreso: el que nombra la pantalla.
+  if p_egreso <> v_captura then
     raise exception 'Ahora hay otro egreso, que no se tocó: %', app.texto_del_egreso(v_e.id) using errcode = 'P0001', hint = 'otro_egreso';
   end if;
   if v_despues and length(trim(coalesce(p_motivo, ''))) = 0 then
     raise exception 'Deshacer un egreso después del corte requiere motivo' using errcode = '22023';
   end if;
-  if exists (select from public.estancias
-              where paciente_id = v_e.paciente_id and unidad_id = v_e.unidad_id and egreso_en is null) then
-    raise exception 'El paciente ya tiene otra estancia activa' using errcode = 'P0001';
+  -- 1359 · El que registró otra persona: a propósito, diciendo cuál.
+  if v_e.egreso_registrado_por is distinct from app.personal_actual()
+     and not (coalesce(p_de_otra_persona, false) and p_egreso is not null) then
+    raise exception 'Este egreso lo registró otra persona y no se tocó: % Se regresa desde «Egresos de hoy», confirmándolo.',
+      app.texto_del_egreso(v_e.id) using errcode = 'P0001', hint = 'egreso_de_otra_persona';
+  end if;
+  select * into v_otra from public.estancias
+   where paciente_id = v_e.paciente_id and unidad_id = v_e.unidad_id and egreso_en is null limit 1;
+  if v_otra.id is not null then
+    raise exception 'El paciente ya tiene otra estancia activa: volvió a ingresar y está %. Este egreso no se tocó.',
+      case when v_otra.servicio_id <> v_servicio then 'en otro servicio'
+           when v_otra.cama is null then 'en espera de cama' else 'en la cama ' || v_otra.cama end
+      using errcode = 'P0001', hint = 'ya_reingreso';
   end if;
 
   insert into public.estancia_egresos_deshechos
@@ -876,10 +886,48 @@ begin
   end if;
   return v_e;
 end $function$;
-revoke all on function app.fn_deshacer_egreso(uuid, text, timestamptz) from public, anon, service_role;
-grant execute on function app.fn_deshacer_egreso(uuid, text, timestamptz) to authenticated;
-comment on function app.fn_deshacer_egreso(uuid, text, timestamptz) is
-  'guardado: deshace solo el egreso que se nombra y solo el propio; si ya es otro o ya se deshizo, no cambia nada y dice quién y cuándo';
+revoke all on function app.fn_deshacer_egreso(uuid, text, timestamptz, boolean) from public, anon, service_role;
+grant execute on function app.fn_deshacer_egreso(uuid, text, timestamptz, boolean) to authenticated;
+comment on function app.fn_deshacer_egreso(uuid, text, timestamptz, boolean) is
+  'guardado: deshace solo el egreso que se nombra; el de otra persona, solo confirmado; si ya es otro o ya se deshizo, no cambia nada y dice quién y cuándo';
+
+-- «Egresos de hoy» dice, de cada uno, cómo lo regresa quien mira: 'directo' (es suyo), 'confirmar' (es de otra persona),
+-- 'motivo' (ya pasó el corte y es el jefe) o null (no puede). Lo decide aquí; la función de arriba lo vuelve a comprobar.
+CREATE OR REPLACE FUNCTION app.egresos_de_hoy()
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+declare
+  v_servicio uuid := app.servicio_id();
+  v_yo uuid := app.personal_actual();
+  v_captura boolean := v_yo is not null and coalesce(app.ambito(), '') in ('jefe', 'personal');
+  v_jefe boolean := app.es_jefe();
+  v_zona text;
+  v_dia date;
+  v_desde timestamptz;
+  v_hasta timestamptz;
+begin
+  if v_servicio is null or not (v_jefe or app.ambito() in ('personal', 'quirofano')) then
+    raise exception 'Sin sesión del servicio' using errcode = '42501';
+  end if;
+  v_zona := coalesce(app.zona_horaria_servicio(v_servicio), app.zona_horaria_de_fabrica());
+  v_dia := (now() at time zone v_zona)::date;
+  v_desde := v_dia::timestamp at time zone v_zona;
+  v_hasta := (v_dia + 1)::timestamp at time zone v_zona;
+  return jsonb_build_object('dia', v_dia, 'zona', v_zona, 'desde', v_desde, 'hasta', v_hasta,
+                            'generado_en', now(),
+                            'egresos', (
+    select coalesce(jsonb_agg(x.e || jsonb_build_object('deshacer',
+             case when not v_captura then null
+                  when app.dia_de_guardia_de(v_servicio, now()) <> app.dia_de_guardia_de(v_servicio,
+                         coalesce(x.e ->> 'egreso_capturado_en', x.e ->> 'egreso_en')::timestamptz)
+                    then case when v_jefe then 'motivo' end
+                  when x.e #>> '{registrado_por,id}' = v_yo::text then 'directo'
+                  else 'confirmar' end) order by x.n), '[]'::jsonb)
+      from jsonb_array_elements(app.egresos_entre(v_servicio, v_desde, v_hasta)) with ordinality x (e, n)));
+end $function$;
 
 -- ── 4 · Se libera la cama que se nombró ───────────────────────────────────────────────────────
 drop function app.fn_liberar_cama_fuera(uuid, uuid);

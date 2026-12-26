@@ -178,7 +178,9 @@ update public.estancia_estados set hasta = now() - interval '1 day'
  where estancia_id = pg_temp.k('estancia2') and hasta = now();
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000000f1');
-select app.fn_deshacer_egreso(pg_temp.k('estancia2'), 'Egreso capturado por error');
+-- 1359: lo registró otra persona: diciendo cuál y a propósito.
+select app.fn_deshacer_egreso(pg_temp.k('estancia2'), 'Egreso capturado por error',
+  (select x.egreso_capturado_en from public.estancias x where x.id = pg_temp.k('estancia2')), true);
 reset role;
 do $$
 declare c auditoria.cambios;

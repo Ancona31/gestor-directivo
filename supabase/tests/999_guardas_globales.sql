@@ -562,7 +562,7 @@ begin
     ('app.fn_capturar_bateria(uuid, timestamptz, uuid, jsonb, jsonb, boolean, public.contexto_laboratorio, uuid, uuid)', '{authenticated}'),
     ('app.fn_reservar_hoja_laboratorio(uuid, bigint, integer)', '{authenticated}'),
     ('app.baterias_de(uuid)', '{authenticated}'),
-    ('app.fn_deshacer_egreso(uuid, text, timestamptz)', '{authenticated}'),
+    ('app.fn_deshacer_egreso(uuid, text, timestamptz, boolean)', '{authenticated}'),
     ('app.crear_enlace_persona(uuid)', '{service_role}'),
     ('app.caducidad_enlace(uuid)', '{}'),
     ('app.fn_crear_enlace_persona(uuid)', '{authenticated}'),

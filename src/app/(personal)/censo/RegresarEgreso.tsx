@@ -1,0 +1,180 @@
+"use client";
+
+/**
+ * «Deshacer» un egreso desde «Egresos de hoy» (1359). Quién puede y cómo lo dice la base en cada renglón (`deshacer`):
+ * el propio, de un toque; el que registró otra persona, enseñando quién y a qué hora, con un toque más; pasado el corte,
+ * solo el jefe y con motivo. Va el egreso que se veía al tocar: si ya es otro, no se toca y se enseña lo que hay.
+ */
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { Alerta, Boton, Campo, FilaLista, Lista, Modal, clases } from "@/componentes/ui";
+import {
+  camaQuePerdio,
+  egresoVisto,
+  MOTIVOS_DESHACER_EGRESO,
+  textoQuienEgreso,
+  textoTipoEgreso,
+  type EgresoDeHoy,
+} from "@/lib/dominio/censo";
+import { guardarAccion } from "@/lib/navegacion/acciones";
+import { usePiso } from "../_piso/contexto";
+import { deshacerEseEgresoAccion } from "./[estancia]/acciones-salidas";
+
+export function useRegresarEgreso(zona: string | null | undefined) {
+  const piso = usePiso();
+  const router = useRouter();
+  const [ocupado, iniciar] = useTransition();
+  // Lo que se veía al tocar: si la lista cambia debajo, la pregunta sigue siendo de ese egreso.
+  const [pedido, setPedido] = useState<EgresoDeHoy | null>(null);
+  const [abierto, setAbierto] = useState(false);
+  const [otro, setOtro] = useState(false);
+  const [motivo, setMotivo] = useState("");
+  const [aviso, setAviso] = useState<{ titulo: string; mensaje: string } | null>(null);
+  const [avisoAbierto, setAvisoAbierto] = useState(false);
+
+  const avisar = (titulo: string, mensaje: string) => {
+    setAviso({ titulo, mensaje });
+    setAvisoAbierto(true);
+  };
+
+  function regresar(e: EgresoDeHoy, porque?: string) {
+    setAbierto(false);
+    guardarAccion(
+      iniciar,
+      {
+        nombre: "Deshacer el egreso",
+        sobre: `estancia:${e.estancia_id}`,
+        accion: deshacerEseEgresoAccion,
+        args: () => [
+          e.estancia_id,
+          {
+            egreso: egresoVisto(e),
+            desde: "egresos_de_hoy" as const,
+            // El propio va sin confirmar: si resulta de otra persona, la base no lo deshace y dice de quién es.
+            deOtraPersona: e.deshacer !== "directo",
+            motivo: porque,
+          },
+        ],
+        repetible: true,
+      },
+      (r) => {
+        if (!r.ok) {
+          avisar("No se regresó al censo", r.error);
+          router.refresh();
+          return;
+        }
+        const perdida = camaQuePerdio(e, r.valor.cama);
+        if (perdida)
+          avisar(
+            "Regresó al censo, sin cama",
+            `${e.nombre} quedó en espera de cama: la ${perdida} ya la ocupa otro paciente.`,
+          );
+        else
+          piso.avisar({
+            titulo: "Regresó al censo",
+            mensaje: r.valor.cama ? `${e.nombre} · cama ${r.valor.cama}` : e.nombre,
+            icono: "deshacer",
+            tono: "acento",
+          });
+      },
+    );
+  }
+
+  function pedir(e: EgresoDeHoy) {
+    if (e.deshacer === "directo") return regresar(e);
+    setOtro(false);
+    setMotivo("");
+    setPedido(e);
+    setAbierto(true);
+  }
+
+  const boton = (e: EgresoDeHoy, className?: string) =>
+    e.deshacer ? (
+      <button
+        type="button"
+        data-deshacer-egreso={e.deshacer}
+        aria-label={`Deshacer el egreso de ${e.nombre}`}
+        disabled={ocupado}
+        onClick={(ev) => {
+          ev.stopPropagation();
+          pedir(e);
+        }}
+        className={clases(
+          "boton-resorte relative inline-flex shrink-0 items-center rounded-full bg-relleno px-3 text-pie font-semibold whitespace-nowrap text-acento disabled:opacity-50 [@media(hover:hover)]:hover:bg-relleno-suave",
+          className,
+        )}
+      >
+        Deshacer
+      </button>
+    ) : null;
+
+  const cerrar = () => setAbierto(false);
+  const pregunta = pedido ? `¿Regresar a ${pedido.nombre} al censo?` : "";
+  const detalle = pedido ? `${textoTipoEgreso(pedido)}. ${textoQuienEgreso(pedido, zona)}` : "";
+  const conMotivo = pedido?.deshacer === "motivo";
+  const hoja = (
+    <>
+      <Alerta
+        abierto={abierto && !conMotivo}
+        alCerrar={cerrar}
+        titulo={pregunta}
+        mensaje={detalle}
+        acciones={[
+          { etiqueta: "Cancelar", estilo: "cancelar", alElegir: cerrar },
+          { etiqueta: "Regresar", alElegir: () => pedido && regresar(pedido) },
+        ]}
+      />
+      <Modal
+        abierto={abierto && conMotivo}
+        alCerrar={cerrar}
+        titulo={pregunta}
+        descripcion={`${detalle} Ya pasó el corte: elige el motivo.`}
+        tamano="chico"
+        cerrarConVelo={!motivo}
+        acciones={
+          otro ? (
+            <Boton
+              ancho="completo"
+              disabled={!motivo.trim()}
+              onClick={() => pedido && regresar(pedido, motivo.trim())}
+            >
+              Regresar al censo
+            </Boton>
+          ) : undefined
+        }
+      >
+        {otro ? (
+          <Campo
+            etiqueta="Motivo"
+            value={motivo}
+            maxLength={120}
+            onChange={(ev) => setMotivo(ev.target.value)}
+            autoFocus
+          />
+        ) : (
+          <Lista>
+            {MOTIVOS_DESHACER_EGRESO.map((m) => (
+              <FilaLista
+                key={m}
+                titulo={m}
+                chevron={false}
+                onClick={() => pedido && regresar(pedido, m)}
+              />
+            ))}
+            <FilaLista titulo="Otro" chevron onClick={() => setOtro(true)} />
+          </Lista>
+        )}
+      </Modal>
+      <Alerta
+        abierto={avisoAbierto}
+        alCerrar={() => setAvisoAbierto(false)}
+        titulo={aviso?.titulo ?? ""}
+        mensaje={aviso?.mensaje}
+        acciones={[
+          { etiqueta: "Entendido", estilo: "cancelar", alElegir: () => setAvisoAbierto(false) },
+        ]}
+      />
+    </>
+  );
+  return { boton, hoja };
+}

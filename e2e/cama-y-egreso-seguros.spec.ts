@@ -1,5 +1,14 @@
-import { expect, test, type Page } from "@playwright/test";
-import { dispositivoDe, haySupabase, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supabase";
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import {
+  dispositivoDe,
+  haySupabase,
+  idDe,
+  ipDePrueba,
+  motivoSinSupabase,
+  ponerZonaFija,
+  psql,
+  sembrarJefatura,
+} from "./apoyo/supabase";
 import { entrarComoResidente, sembrarCensoIngreso, type ServicioCenso } from "./apoyo/censo";
 import { camasDelCatalogo, estancia, pacienteEn } from "./apoyo/salidas";
 
@@ -234,3 +243,269 @@ test("dos pacientes que ya estaban en la misma cama: se ven los dos y se corrige
   // Sigue ocupada por el otro: no se ofrece ni entra nadie más.
   expect(psql(`select app.camas_libres('${s.servicioId}') ? '401'`)).toBe("f");
 });
+
+// ── «Deshacer» desde «Egresos de hoy» ──────────────────────────────────────────
+
+/** Textos y botones que se enciman o se salen de su caja. */
+const encimados = (r: Locator) =>
+  r.evaluate((raiz) => {
+    const cajas: { que: string; r: DOMRect }[] = [];
+    const caminante = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT);
+    for (let n = caminante.nextNode(); n; n = caminante.nextNode()) {
+      const texto = n.textContent?.trim();
+      const padre = n.parentElement;
+      if (!texto || !padre || padre.closest(".sr-only, button")) continue;
+      const rango = document.createRange();
+      rango.selectNodeContents(n);
+      // Lo que recorta su propia caja («…») no se pinta fuera de ella.
+      const tope = padre.getBoundingClientRect();
+      for (const c of rango.getClientRects()) {
+        const x = Math.max(c.left, tope.left);
+        const y = Math.max(c.top, tope.top);
+        const ancho = Math.min(c.right, tope.right) - x;
+        const alto = Math.min(c.bottom, tope.bottom) - y;
+        if (ancho > 1 && alto > 1) cajas.push({ que: texto, r: new DOMRect(x, y, ancho, alto) });
+      }
+    }
+    for (const b of raiz.querySelectorAll("button"))
+      cajas.push({ que: `[${b.textContent?.trim()}]`, r: b.getBoundingClientRect() });
+    const fallas: string[] = [];
+    for (const [i, a] of cajas.entries()) {
+      if (a.r.left < 0 || a.r.right > innerWidth) fallas.push(`fuera: ${a.que}`);
+      for (const b of cajas.slice(i + 1)) {
+        const ancho = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left);
+        const alto = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
+        if (ancho > 1 && alto > 2) fallas.push(`${a.que} × ${b.que}`);
+      }
+    }
+    return fallas;
+  });
+
+const CAPTURAS = process.env.CAPTURAS_EGRESOS;
+async function foto(page: Page, nombre: string) {
+  if (!CAPTURAS) return;
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: `${CAPTURAS}/${nombre}.png` });
+}
+
+/** Una jefa con su cuenta y dos personas más; `yo` es quien mira. */
+async function conQuien(page: Page, quien: "residente" | "jefe") {
+  const j = await sembrarJefatura();
+  const unidadId = psql(`select unidad_id from public.servicios where id = '${j.servicioId}'`);
+  const medicos = await Promise.all(
+    j.medicos.map(async (nombre) => ({ nombre, id: await idDe(j.servicioId, nombre) })),
+  );
+  const s: ServicioCenso = {
+    servicioId: j.servicioId,
+    unidadId,
+    residente: j.residente,
+    medicos,
+    sufijo: j.jefe.split(" ").at(-1)!,
+  };
+  // Donde ahora es mediodía: ni la medianoche ni el corte de las 07:00 caen a media prueba.
+  const n = 12 - new Date().getUTCHours();
+  ponerZonaFija(unidadId, n > 0 ? `Etc/GMT-${n}` : n < 0 ? `Etc/GMT+${-n}` : "Etc/GMT");
+  if (quien === "residente") await entrarComoResidente(page, s);
+  else {
+    await page.goto("/entrar");
+    await page.getByLabel("Correo").fill(j.correo);
+    await page.getByLabel("Contraseña").fill(j.contrasena);
+    await page.getByRole("button", { name: "Entrar" }).click();
+    await expect(page).toHaveURL(/\/jefatura$/, { timeout: 20_000 });
+  }
+  return {
+    s,
+    yo: quien === "residente" ? j.residente : j.jefe,
+    idYo: await idDe(j.servicioId, quien === "residente" ? j.residente : j.jefe),
+  };
+}
+
+async function abrirEgresos(page: Page, ancho: number) {
+  await page.goto("/censo");
+  if (ancho < 1024)
+    await page.locator('[data-chips-rapidos]:visible [data-chip="egresos"]').click();
+  else
+    await page
+      .getByRole("radiogroup", { name: "Filtrar pacientes" })
+      .filter({ visible: true })
+      .locator("label")
+      .filter({ hasText: /^Egresos$/ })
+      .click();
+}
+const ALTA = { p_tipo: "alta", p_medio: "propios_medios", p_pendientes: "no_aplican" };
+const deshacerA = (page: Page, nombre: string) =>
+  page.getByRole("button", { name: `Deshacer el egreso de ${nombre}` });
+
+for (const quien of ["residente", "jefe"] as const)
+  for (const ancho of [320, 1280])
+    test(`«Egresos de hoy», ${quien}, ${ancho} px: el propio de un toque; el de otra persona, viendo quién y confirmando`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: ancho, height: ancho < 1024 ? 700 : 900 });
+      const { s, idYo } = await conQuien(page, quien);
+      await camasDelCatalogo(s, ["501", "502", "503"]);
+      const mio = `Paciente Prueba Propio ${s.sufijo}`;
+      const ajeno = `Paciente Prueba Ajeno ${s.sufijo}`;
+      const a = await pacienteEn(s, { nombre: mio, cama: "501", quien: s.medicos[0].nombre });
+      const b = await pacienteEn(s, { nombre: ajeno, cama: "502", quien: s.medicos[0].nombre });
+      const otra = await otraPersona(s);
+      await otra("fn_egresar_censo", { p_estancia: a.estanciaId, ...ALTA });
+      await otra("fn_egresar_censo", { p_estancia: b.estanciaId, ...ALTA });
+      // El propio: lo egresó quien mira.
+      psql(`begin; alter table public.estancias disable trigger estancia_egreso_sello;
+        update public.estancias set egreso_registrado_por = '${idYo}' where id = '${a.estanciaId}';
+        alter table public.estancias enable trigger estancia_egreso_sello; commit`);
+      await abrirEgresos(page, ancho);
+      const lista =
+        ancho < 1024
+          ? page.locator("[data-egresos-total]")
+          : page.getByRole("table", { name: /Egresos de hoy/ });
+      await expect(deshacerA(page, ajeno)).toBeVisible({ timeout: 20_000 });
+      for (const nombre of [mio, ajeno]) {
+        // En la tabla se ve sin desplazarla; en el teléfono, al bajar.
+        if (ancho < 1024) await deshacerA(page, nombre).scrollIntoViewIfNeeded();
+        await expect(deshacerA(page, nombre)).toBeInViewport({ ratio: 1 });
+      }
+      if (ancho < 1024) expect(await encimados(lista)).toEqual([]);
+      else
+        for (const fila of await lista.locator("tbody tr").all())
+          for (const columna of ["nombre", "deshacer"])
+            expect(await encimados(fila.locator(`td[data-columna="${columna}"]`))).toEqual([]);
+      await foto(page, `lista-${quien}-${ancho}`);
+
+      // El de otra persona: un toque lo pide y enseña quién y a qué hora; cancelar no hace nada.
+      const pregunta = page.getByRole("alertdialog", { name: `¿Regresar a ${ajeno} al censo?` });
+      await deshacerA(page, ajeno).click();
+      await expect(pregunta).toContainText(
+        new RegExp(`Alta\\. Lo egresó ${s.medicos[1].nombre} a las 12:\\d\\d\\.`),
+      );
+      await page.waitForTimeout(600);
+      expect(await encimados(pregunta)).toEqual([]);
+      await foto(page, `pregunta-${quien}-${ancho}`);
+      await pregunta.getByRole("button", { name: "Cancelar" }).click();
+      await expect(pregunta).toBeHidden();
+      expect(await estancia(b.estanciaId)).toMatchObject({ egreso_tipo: "alta" });
+      // Dos toques en total.
+      await deshacerA(page, ajeno).click();
+      await pregunta.getByRole("button", { name: "Regresar", exact: true }).click();
+      await expect(page.getByText(`${ajeno} · cama 502`)).toBeVisible();
+      await expect(deshacerA(page, ajeno)).toHaveCount(0);
+      expect(await estancia(b.estanciaId)).toMatchObject({ egreso_en: null, cama: "502" });
+
+      // El propio: un toque, sin pregunta.
+      await deshacerA(page, mio).click();
+      await expect(page.getByText(`${mio} · cama 501`)).toBeVisible();
+      await expect(page.getByRole("alertdialog")).toHaveCount(0);
+      expect(await estancia(a.estanciaId)).toMatchObject({ egreso_en: null, cama: "501" });
+    });
+
+for (const ancho of [320, 1280])
+  test(`«Egresos de hoy», ${ancho} px: si ya hay otro egreso no lo toca y enseña el de ahora; si su cama ya es de otro, lo dice`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: ancho, height: ancho < 1024 ? 700 : 900 });
+    const { s } = await conQuien(page, "residente");
+    await camasDelCatalogo(s, ["601", "602"]);
+    const nombre = `Paciente Prueba Cambia ${s.sufijo}`;
+    const { estanciaId } = await pacienteEn(s, {
+      nombre,
+      cama: "601",
+      quien: s.medicos[0].nombre,
+    });
+    const otra = await otraPersona(s);
+    await otra("fn_egresar_censo", { p_estancia: estanciaId, ...ALTA });
+    await abrirEgresos(page, ancho);
+    await deshacerA(page, nombre).click({ timeout: 20_000 });
+    const pregunta = page.getByRole("alertdialog", { name: `¿Regresar a ${nombre} al censo?` });
+    await expect(pregunta).toBeVisible();
+    // Con la pregunta abierta, regresó y lo volvieron a egresar.
+    psql(
+      `update public.estancias set egreso_en = null, egreso_tipo = null where id = '${estanciaId}'`,
+    );
+    await otra("fn_egresar_censo", {
+      p_estancia: estanciaId,
+      ...ALTA,
+      p_tipo: "alta_voluntaria",
+    });
+    await pregunta.getByRole("button", { name: "Regresar", exact: true }).click();
+    const aviso = page.getByRole("alertdialog", { name: "No se regresó al censo" });
+    await expect(aviso).toContainText(
+      new RegExp(
+        `Ahora hay otro egreso, que no se tocó: alta voluntaria.*${s.medicos[1].nombre} a las`,
+      ),
+    );
+    expect(await estancia(estanciaId)).toMatchObject({ egreso_tipo: "alta_voluntaria" });
+    await page.waitForTimeout(600);
+    expect(await encimados(aviso)).toEqual([]);
+    await foto(page, `aviso-${ancho}`);
+    await aviso.getByRole("button", { name: "Entendido" }).click();
+    await expect(page.getByText("Alta voluntaria").locator("visible=true").first()).toBeVisible();
+
+    // Su cama ya la ocupa otro.
+    const ocupa = await pacienteEn(s, {
+      nombre: `Paciente Prueba Ocupa ${s.sufijo}`,
+      cama: "601",
+      quien: s.medicos[0].nombre,
+    });
+    await deshacerA(page, nombre).click();
+    await pregunta.getByRole("button", { name: "Regresar", exact: true }).click();
+    await expect(
+      page.getByRole("alertdialog", { name: "Regresó al censo, sin cama" }),
+    ).toContainText(`${nombre} quedó en espera de cama: la 601 ya la ocupa otro paciente.`);
+    expect(await estancia(estanciaId)).toMatchObject({ egreso_en: null, cama: null });
+    expect(await estancia(ocupa.estanciaId)).toMatchObject({ cama: "601" });
+  });
+
+for (const ancho of [320, 1280])
+  test(`«Egresos de hoy», ${ancho} px, pasado el corte: el residente no puede; el jefe, con motivo`, async ({
+    page,
+    browser,
+    baseURL,
+  }) => {
+    const tamano = { width: ancho, height: ancho < 1024 ? 700 : 900 };
+    await page.setViewportSize(tamano);
+    const { s } = await conQuien(page, "jefe");
+    const nombre = `Paciente Prueba Corte ${s.sufijo}`;
+    const { estanciaId } = await pacienteEn(s, {
+      nombre,
+      cama: "701",
+      quien: s.medicos[0].nombre,
+    });
+    const otra = await otraPersona(s);
+    await otra("fn_egresar_censo", { p_estancia: estanciaId, ...ALTA });
+    // Hoy antes de las 07:00 (en su unidad ahora es mediodía).
+    psql(`begin; set local session_replication_role = replica;
+      update public.estancias set ingreso_en = now() - interval '7 hours', egreso_en = now() - interval '6 hours',
+             egreso_capturado_en = now() - interval '6 hours' where id = '${estanciaId}'; commit`);
+    const ctx = await browser.newContext({
+      baseURL,
+      viewport: tamano,
+      extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+    });
+    const residente = await ctx.newPage();
+    await entrarComoResidente(residente, s);
+    await abrirEgresos(residente, ancho);
+    await expect(residente.getByText(nombre).locator("visible=true").first()).toBeVisible({
+      timeout: 20_000,
+    });
+    await expect(residente.locator("[data-deshacer-egreso]")).toHaveCount(0);
+    await ctx.close();
+
+    await abrirEgresos(page, ancho);
+    await deshacerA(page, nombre).click({ timeout: 20_000 });
+    const hoja = page.getByRole("dialog", { name: `¿Regresar a ${nombre} al censo?` });
+    await expect(hoja).toContainText(
+      new RegExp(`Lo egresó ${s.medicos[1].nombre} a las 06:\\d\\d`),
+    );
+    await page.waitForTimeout(600);
+    expect(await encimados(hoja)).toEqual([]);
+    await foto(page, `motivo-${ancho}`);
+    await hoja.getByRole("button", { name: "No se fue" }).click();
+    await expect(page.getByText(`${nombre} · cama 701`)).toBeVisible();
+    expect(await estancia(estanciaId)).toMatchObject({ egreso_en: null, cama: "701" });
+    expect(
+      psql(
+        `select despues_del_corte || ' ' || motivo from public.estancia_egresos_deshechos where estancia_id = '${estanciaId}'`,
+      ),
+    ).toBe("true No se fue");
+  });

@@ -1364,19 +1364,24 @@ export async function marcarPreparacion(
 }
 
 /**
- * Deshace ese egreso (`egreso`, el que contestó `egresar`) y solo el propio (1359), hasta el siguiente corte de las 07:00;
- * después solo el jefe y con motivo. Si ya se deshizo o hay otro, no cambia nada y lo dice.
+ * Deshace ese egreso (`egreso`: cuándo se registró; 1359), cualquiera hasta el siguiente corte de las 07:00; después solo
+ * el jefe y con motivo. El que registró otra persona, solo con `deOtraPersona` (se enseñó quién y cuándo, y se confirmó).
+ * Si ya se deshizo o hay otro, no cambia nada y lo dice.
  */
 export async function deshacerEgreso(
   cliente: ClienteSupabase,
   estanciaId: string,
-  egreso: string,
-  motivo?: string,
+  d: { egreso: string; motivo?: string; deOtraPersona?: boolean },
 ): Promise<Estancia> {
   return llamar(
     cliente,
     "fn_deshacer_egreso",
-    sinVacios({ p_estancia: estanciaId, p_motivo: motivo, p_egreso: egreso }),
+    sinVacios({
+      p_estancia: estanciaId,
+      p_motivo: d.motivo,
+      p_egreso: d.egreso,
+      p_de_otra_persona: d.deOtraPersona === true,
+    }),
   );
 }
 

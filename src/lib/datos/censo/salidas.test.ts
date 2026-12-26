@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
-import { altaDemoradaCaso, egresarCaso } from "./salidas";
+import { altaDemoradaCaso, deshacerEgresoCaso, egresarCaso } from "./salidas";
 
 const ESTANCIA = "11111111-1111-4111-8111-111111111111";
 
@@ -146,5 +146,46 @@ describe("candado de alta: se va sin operarse y luego la salida", () => {
       { alCapturar: (s) => orden.push(`captura:${s.personalId}:${f.llamadas.length}`) },
     );
     expect(orden).toEqual(["captura:r:0"]);
+  });
+});
+
+describe("«Deshacer» un egreso (1359)", () => {
+  const VUELVE = { data: { id: ESTANCIA, cama: null }, error: null };
+  const egreso = "2026-12-01T14:30:00.123456+00:00";
+
+  it("desde el aviso nunca va como de otra persona, aunque se pida", async () => {
+    const f = clienteFalso({ fn_deshacer_egreso: VUELVE });
+    const r = await deshacerEgresoCaso(f.cliente, ESTANCIA, {
+      egreso,
+      desde: "aviso",
+      deOtraPersona: true,
+    });
+    expect(f.llamadas[0].args).toEqual({
+      p_estancia: ESTANCIA,
+      p_motivo: "Deshecho desde el aviso del egreso",
+      p_egreso: egreso,
+      p_de_otra_persona: false,
+    });
+    expect(r.respuesta).toEqual({ ok: true, valor: { cama: null } });
+  });
+
+  it("desde «Egresos de hoy», confirmado; sin motivo inventado y con el egreso que se vio", async () => {
+    const f = clienteFalso({ fn_deshacer_egreso: VUELVE });
+    await deshacerEgresoCaso(f.cliente, ESTANCIA, {
+      egreso,
+      desde: "egresos_de_hoy",
+      deOtraPersona: true,
+    });
+    expect(f.llamadas[0].args).toEqual({
+      p_estancia: ESTANCIA,
+      p_egreso: egreso,
+      p_de_otra_persona: true,
+    });
+    const nada = await deshacerEgresoCaso(f.cliente, ESTANCIA, {
+      egreso: null,
+      desde: "egresos_de_hoy",
+    });
+    expect(nada.respuesta.ok).toBe(false);
+    expect(f.llamadas).toHaveLength(1);
   });
 });

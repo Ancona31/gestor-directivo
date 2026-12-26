@@ -3,7 +3,6 @@
 import { revalidatePath } from "next/cache";
 import { NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR, comprobar } from "@/lib/acceso/sin-comprobar";
 import {
-  deshacerEgreso,
   type EntregaCerrada,
   type AcuseRegistrado,
   registrarEnvioTercerNivel,
@@ -15,6 +14,8 @@ import { exigirNombre } from "@/lib/datos/censo/exigir-captura";
 import {
   guardarSalidaCaso,
   egresarCaso,
+  deshacerEgresoCaso,
+  type EgresoQueSeDeshace,
   altaDemoradaCaso,
   volverAEstadoCaso,
   seVaSinOperarseCaso,
@@ -132,17 +133,15 @@ export async function egresarAccion(
   return entregar(await egresarCaso(await clienteServidor(), estanciaId, plan, AL_CAPTURAR));
 }
 
-/** Deshacer ese egreso (el que contestó `egresarAccion`), solo el propio; pasado el corte de las 07:00, solo el jefe. */
+/**
+ * Deshacer ese egreso: el que contestó `egresarAccion` o el que se ve en «Egresos de hoy». Contesta la cama con la que
+ * volvió (null: en espera). El de otra persona, solo confirmado; pasado el corte de las 07:00, solo el jefe (1359).
+ */
 export async function deshacerEseEgresoAccion(
   estanciaId: string,
-  egreso: string | null,
-): Promise<RespuestaSalida> {
-  if (typeof egreso !== "string" || Number.isNaN(Date.parse(egreso)))
-    return { ok: false, codigo: "dato", error: "Falta qué egreso se deshace." };
-  return conCaptura(estanciaId, async (c) => {
-    await deshacerEgreso(c, estanciaId, egreso, "Deshecho desde el aviso del egreso");
-    return undefined;
-  });
+  d: EgresoQueSeDeshace,
+): Promise<RespuestaSalida<{ cama: string | null }>> {
+  return entregar(await deshacerEgresoCaso(await clienteServidor(), estanciaId, d, AL_CAPTURAR));
 }
 
 export async function altaDemoradaAccion(

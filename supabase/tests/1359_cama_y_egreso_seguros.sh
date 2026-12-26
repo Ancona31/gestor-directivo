@@ -31,12 +31,15 @@ SQL
 }
 trap limpiar EXIT
 
-# La unidad vive donde ahora es mediodía: el corte de las 07:00 no cae a media prueba.
+# La unidad vive donde ahora es mediodía: el corte de las 07:00 no cae a media prueba. Es una zona fija fuera de las de
+# México: la regla (1352) se apaga solo para este alta.
 q <<SQL >/dev/null
 begin;
+alter table public.unidades disable trigger zona_de_mexico;
 insert into public.unidades (id, nombre, zona_horaria)
   select x.id, x.nombre, 'Etc/GMT' || to_char(extract(hour from now() at time zone 'UTC')::int - 12, 'FMSG99')
     from (values ('$UA'::uuid, 'Hospital camas A'), ('$UB', 'Hospital camas B')) x (id, nombre);
+alter table public.unidades enable trigger zona_de_mexico;
 insert into public.servicios (id, unidad_id, nombre, clave) values
   ('$SA', '$UA', 'Ortopedia', 'ortopedia'), ('$SB', '$UB', 'Ortopedia', 'ortopedia');
 insert into public.configuracion_servicio (servicio_id, unidad_id) values ('$SA', '$UA'), ('$SB', '$UB');
@@ -96,6 +99,8 @@ regresa() { echo "app.fn_regresa_ortopedia('$E', '$1')"; }
 libres() { pide "$1" "app.camas_libres('$2') ? '$3'"; }
 alta() { echo "app.fn_egresar_censo('$E', '${1:-alta}', '${2:-propios_medios}', null, 'resueltos'${3:+, p_destino => '$3'}${4:+, p_egreso_en => '$4'})"; }
 deshaz() { echo "app.fn_deshacer_egreso('$E', '${2:-Deshecho desde el aviso del egreso}'${1:+, p_egreso => '$1'})"; } # [cuál] [motivo]
+confirma() { echo "app.fn_deshacer_egreso('$E', nullif('${2:-}', ''), '$1', p_de_otra_persona => true)"; } # cuál [motivo]
+como_se_regresa() { pide "$1" "coalesce((select x ->> 'deshacer' from jsonb_array_elements(app.egresos_de_hoy() -> 'egresos') x where x ->> 'estancia_id' = '$E'), 'nada')"; }
 egreso() { de "to_jsonb(egreso_capturado_en) #>> '{}'"; } # como la contesta la base
 sale() { echo "app.fn_sale_de_unidad('$E', 'Hospital General', 'estudio', p_guarda_cama => ${1:-true}${2:+, p_cama => '$2'})"; }
 libera() { echo "app.fn_liberar_cama_fuera('$E'${1:+, p_cama => '$1'}${2:+, p_clave_idempotencia => '$2'})"; }
@@ -204,9 +209,17 @@ for protegida in false true; do
   dice "doble toque a la vez: las dos contestan bien" "$SEGUNDA" '"repetido": true'
 
   echo " 3 · «Deshacer» deshace ese egreso"
-  dice "Beto no regresa a quien egresó Ana" "$(pide "$BETO" "$(deshaz)")" 'P0001.*otro egreso.*Ana Ficticia'
-  dice "ni diciendo cuál" "$(pide "$BETO" "$(deshaz "$(egreso)")")" 'P0001.*otro egreso'
-  es "sigue egresado" "$(de egreso_tipo)" alta
+  ANTES="$(foto)"
+  dice "Beto, sin confirmar: no regresa a quien egresó Ana, y se le dice quién y cuándo" "$(pide "$BETO" "$(deshaz)")" \
+    'P0001.*otra persona.*Lo registró R2 Ana Ficticia a las [0-9]{2}:[0-9]{2}'
+  dice "ni diciendo cuál" "$(pide "$BETO" "$(deshaz "$(egreso)")")" 'P0001.*otra persona.*Ana Ficticia'
+  dice "ni confirmando sin decir cuál" "$(pide "$BETO" "app.fn_deshacer_egreso('$E', p_de_otra_persona => true)")" 'P0001.*otra persona'
+  dice "la jefa, igual: se confirma" "$(pide "$JEFA" "$(deshaz "$(egreso)")")" 'P0001.*otra persona'
+  dice "el vecino no, aunque confirme" "$(pide "$CARLA" "$(confirma "$(egreso)")")" 'P0002'
+  es "sigue egresado, igual" "$(foto)" "$ANTES"
+  es "«Egresos de hoy»: a Ana de un toque; a Beto y a la jefa, confirmando; el vecino no lo ve" \
+    "$(como_se_regresa "$ANA") $(como_se_regresa "$BETO") $(como_se_regresa "$JEFA") $(como_se_regresa "$CARLA")" \
+    "directo confirmar confirmar nada"
   VIEJO="$(egreso)"
   pide "$ANA" "$(deshaz "$VIEJO")" >/dev/null
   es "Ana sí deshace el suyo" "$(de egreso_en)" nada
@@ -215,22 +228,79 @@ for protegida in false true; do
   pide "$BETO" "$(alta traslado ambulancia 'Hospital Dos')" >/dev/null
   ANTES="$(foto)"
   dice "hay uno nuevo de Beto: el «Deshacer» viejo no lo toca" "$(pide "$ANA" "$(deshaz "$VIEJO")")" 'otro egreso.*traslado.*Beto Ficticio'
-  dice "tampoco desde la versión anterior" "$(pide "$ANA" "$(deshaz)")" 'otro egreso.*Beto Ficticio'
-  dice "ni la jefa si no dice cuál" "$(pide "$JEFA" "$(deshaz)")" 'otro egreso'
-  dice "ni si nombra el viejo" "$(pide "$JEFA" "$(deshaz "$VIEJO")")" 'otro egreso'
+  dice "ni confirmando: el que vio ya no es" "$(pide "$ANA" "$(confirma "$VIEJO")")" 'otro egreso.*traslado.*Beto Ficticio'
+  dice "tampoco desde la versión anterior" "$(pide "$ANA" "$(deshaz)")" 'otra persona.*Beto Ficticio'
+  dice "ni la jefa si no dice cuál" "$(pide "$JEFA" "$(deshaz)")" 'otra persona'
+  dice "ni si nombra el viejo" "$(pide "$JEFA" "$(confirma "$VIEJO")")" 'otro egreso'
   dice "ni el vecino" "$(pide "$CARLA" "$(deshaz "$(egreso)")")" 'P0002'
   es "y nada cambió" "$(foto)" "$ANTES"
   VIEJO="$(egreso)"
   pide "$BETO" "$(deshaz)" >/dev/null
-  es "el propio se deshace también desde la versión anterior" "$(de egreso_en)" nada
+  es "el propio, sin confirmar, se deshace también desde la versión anterior" "$(de egreso_en)" nada
   pide "$BETO" "$(alta)" >/dev/null
   dice "nuevo egreso de la misma persona: su aviso viejo no lo deshace" "$(pide "$BETO" "$(deshaz "$VIEJO")")" 'otro egreso.*registraste tú'
   VIEJO="$(egreso)"
   a_la_vez "$BETO" "$(deshaz "$VIEJO")" "$BETO" "$(deshaz "$VIEJO")"
   dice "dos «Deshacer» a la vez: uno deshace y el otro lo dice" "$SEGUNDA" 'volvió al censo'
   pide "$BETO" "$(alta)" >/dev/null
-  pide "$JEFA" "$(deshaz "$(egreso)")" >/dev/null
-  es "la jefa sí, diciendo cuál" "$(de egreso_en)" nada
+  pide "$JEFA" "$(confirma "$(egreso)")" >/dev/null
+  es "la jefa sí, confirmando" "$(de egreso_en)" nada
+
+  # Lo que cierra el egreso: un pendiente, un prioritario del jefe y una serie con su vuelta.
+  nuevo "$ANA" S30; CON="$E"
+  P="$(pide "$ANA" "(app.fn_crear_pendiente('$E', 'interconsulta')).id")"
+  PR="$(pide "$ANA" "(app.fn_crear_pendiente('$E', 'rx_control')).id")"
+  pide "$JEFA" "app.fn_prioridad_marcar('$PR')" >/dev/null
+  pide "$ANA" "app.fn_serie_crear('$E', 'curacion')" >/dev/null
+  vivo() { q -c "select (select string_agg(tipo::text, ',' order by tipo::text) from public.pendientes where estancia_id = '$CON' and estado = 'abierto')
+      || ' · ' || (select count(*) from public.pendiente_series where estancia_id = '$CON' and estado = 'activa')
+      || ' · ' || (select count(*) from public.pendiente_prioridades r join public.pendientes x on x.id = r.pendiente_id and x.estado = 'abierto'
+                    where r.estancia_id = '$CON' and r.retirada_en is null) || ' · ' || cama from public.estancias where id = '$CON'"; }
+  sale_con_todo() { echo "app.fn_egresar_censo('$E', 'traslado', 'propios_medios', p_destino => 'Hospital Dos', p_pendientes => 'no_aplican')"; }
+  ANTES="$(vivo)"
+  pide "$ANA" "$(sale_con_todo)" >/dev/null
+  es "al egresar se cierra todo" "$(vivo)" ""
+  VIEJO="$(egreso)"
+  a_la_vez "$BETO" "$(confirma "$VIEJO")" "$JEFA" "$(confirma "$VIEJO")"
+  dice "cualquiera, confirmando: Beto regresa al de Ana" "$PRIMERA" "$E"
+  dice "a la vez la jefa: no lo deshace dos veces y se le dice que fue Beto" "$SEGUNDA" 'volvió al censo. Lo deshizo R3 Beto Ficticio a las'
+  es "queda anotado una vez, a nombre de Beto" \
+    "$(q -c "select count(*) || ' ' || min(personal_declarado_id::text) from public.estancia_egresos_deshechos where estancia_id = '$E'")" "1 $P_BETO"
+  es "y volvió todo: pendientes, serie, prioritario y cama" "$(vivo)" "$ANTES"
+
+  a_la_vez "$ANA" "$(sale_con_todo)" "$BETO" "$(confirma "$VIEJO")"
+  dice "otro egreso en medio: el que confirmó Beto ya no es, y se le dice el de ahora" "$SEGUNDA" 'otro egreso.*Ana Ficticia'
+  es "sigue egresado" "$(de egreso_tipo)" traslado
+  nuevo "$BETO" S30; OTRO="$E"; E="$CON"
+  pide "$BETO" "$(confirma "$(egreso)")" >/dev/null
+  es "su cama ya la ocupa otro: a ese no se le mueve y él queda en espera" \
+    "$(de "coalesce(cama, 'sin cama') || ' ' || (egreso_en is null)") $(q -c "select cama from public.estancias where id = '$OTRO'")" "sin cama true S30"
+
+  nuevo "$ANA" S19
+  pide "$ANA" "$(alta)" >/dev/null
+  NSS="$(q -c "select p.nss from public.pacientes p join public.estancias e on e.paciente_id = p.id where e.id = '$E'")"
+  VIEJO="$(egreso)"; ANTES="$(foto)"
+  pide "$BETO" "app.fn_ingresar_paciente(gen_random_uuid(), 'Paciente Ficticio $N', 'urgencias', p_nss => '$NSS', p_agregado => '1M2000OR',
+    p_diagnostico_cie10 => 'T14.2', p_cama => 'S28', p_diagnostico_texto => 'Fractura de prueba', p_requiere_protocolo => false,
+    p_sin_alergias_conocidas => true, p_comorbilidades => '{}', p_anticoagulante => false) ->> 'estancia_id'" >/dev/null
+  dice "volvió a ingresar: su egreso anterior no se toca, y se dice dónde está" "$(pide "$BETO" "$(confirma "$VIEJO")")" 'volvió a ingresar y está en la cama S28'
+  es "y sigue igual" "$(foto)" "$ANTES"
+
+  # Pasado el corte: egresado hoy antes de las 07:00 (ahora es mediodía).
+  nuevo "$ANA" S29
+  pide "$ANA" "$(alta)" >/dev/null
+  q -c "set session_replication_role = replica;
+        update public.estancias set ingreso_en = now() - interval '7 hours', egreso_en = now() - interval '6 hours',
+               egreso_capturado_en = now() - interval '6 hours' where id = '$E'"
+  ANTES="$(foto)"
+  dice "pasado el corte: Beto no, aunque confirme" "$(pide "$BETO" "$(confirma "$(egreso)")")" '42501.*solo el jefe'
+  dice "ni quien lo egresó" "$(pide "$ANA" "$(deshaz "$(egreso)")")" '42501.*solo el jefe'
+  dice "la jefa, sin motivo: se le pide" "$(pide "$JEFA" "$(confirma "$(egreso)")")" '22023.*motivo'
+  dice "con motivo y sin confirmar: se le dice de quién es" "$(pide "$JEFA" "$(deshaz "$(egreso)" 'No se fue')")" 'P0001.*otra persona.*Ana Ficticia'
+  es "nada cambió" "$(foto)" "$ANTES"
+  es "«Egresos de hoy»: solo a la jefa, con motivo" "$(como_se_regresa "$ANA") $(como_se_regresa "$BETO") $(como_se_regresa "$JEFA")" "nada nada motivo"
+  pide "$JEFA" "$(confirma "$(egreso)" 'No se fue')" >/dev/null
+  es "con motivo y confirmado, sí" "$(de "(egreso_en is null)::text || ' ' || cama")" "true S29"
 
   echo " 4 · Se libera la cama que se nombró"
   nuevo "$ANA" S20

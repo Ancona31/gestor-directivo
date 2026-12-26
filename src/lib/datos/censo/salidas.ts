@@ -66,6 +66,7 @@ import {
   deshacerInicioProtocolo,
   crearPendiente,
   crearPendienteLibre,
+  deshacerEgreso,
   egresar,
   marcarAltaDemorada,
   marcarGrave,
@@ -347,6 +348,37 @@ export async function egresarCaso(
   return !resultado.respuesta.ok && resultado.respuesta.error.startsWith(YA_ESTABA_EGRESADO)
     ? { ...resultado, refrescar: false }
     : resultado;
+}
+
+export interface EgresoQueSeDeshace {
+  /** Cuándo se registró el egreso que se ve. */
+  egreso: string | null;
+  desde: "aviso" | "egresos_de_hoy";
+  /** Se enseñó quién lo registró y a qué hora, y se confirmó. */
+  deOtraPersona?: boolean;
+  /** Pasado el corte (el jefe). */
+  motivo?: string;
+}
+
+/** «Deshacer» un egreso (1359). Contesta la cama con la que volvió: null si la suya ya la ocupa otro o no tenía. */
+export async function deshacerEgresoCaso(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+  d: EgresoQueSeDeshace,
+  opciones?: OpcionesSalida,
+): Promise<ResultadoSalida<{ cama: string | null }>> {
+  const egreso = d?.egreso;
+  if (typeof egreso !== "string" || Number.isNaN(Date.parse(egreso)))
+    return falla("Falta qué egreso se deshace.");
+  return conCaptura(cliente, opciones, estanciaId, async (c) => {
+    const e = await deshacerEgreso(c, estanciaId, {
+      egreso,
+      motivo: d.desde === "aviso" ? "Deshecho desde el aviso del egreso" : texto(d.motivo, 120),
+      // El aviso es de quien egresó: el de otra persona no se deshace desde ahí.
+      deOtraPersona: d.desde === "egresos_de_hoy" && d.deOtraPersona === true,
+    });
+    return { cama: e.cama };
+  });
 }
 
 export async function altaDemoradaCaso(

@@ -250,7 +250,7 @@ const acciones: [string, () => Promise<unknown>][] = [
     async () =>
       (await import("@/app/(personal)/censo/[estancia]/acciones-salidas")).deshacerEseEgresoAccion(
         ID,
-        "2026-12-26T12:00:00+00:00",
+        { egreso: "2026-12-26T12:00:00+00:00", desde: "aviso" },
       ),
   ],
   [

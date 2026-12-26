@@ -1908,7 +1908,7 @@ export type Database = {
 { Args: { "p_diferida": string }; Returns: Json
                            },
 "fn_deshacer_egreso":
-{ Args: { "p_egreso"?: string,"p_estancia": string,"p_motivo"?: string }; Returns: Database["public"]['Tables']["estancias"]['Row']
+{ Args: { "p_de_otra_persona"?: boolean,"p_egreso"?: string,"p_estancia": string,"p_motivo"?: string }; Returns: Database["public"]['Tables']["estancias"]['Row']
                           SetofOptions: {
         from: "*"
         to: "estancias"

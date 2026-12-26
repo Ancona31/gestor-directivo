@@ -12,6 +12,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { CampoEmbudo, EstadoResumen, PendientesResumen, TarjetaNota } from "@/componentes/ui";
 import {
+  camaQuePerdio,
   ETIQUETA_ESTADO,
   estadoGuardado,
   ETIQUETA_VALOR_ACTUALIZACION,
@@ -410,6 +411,7 @@ export function EmbudoEgreso({ p, contexto }: { p: PacienteSalida; contexto: Con
             const plan = planEgreso(a, ctx);
             const r = await egresarAccion(p.estanciaId, plan).catch(noSabemos);
             if (r.ok) {
+              let perdida: string | null = null;
               const defuncion = plan.tipo === "defuncion";
               const cambio = plan.tipo === "cambio_servicio";
               if (!r.valor.egresado || !egresaDeVerdad(plan))
@@ -458,14 +460,23 @@ export function EmbudoEgreso({ p, contexto }: { p: PacienteSalida; contexto: Con
                   color: defuncion ? "gris" : cambio ? "morado" : "verde",
                   excluir: ["egresar"],
                   deshacer: {
-                    hacer: async () =>
-                      errorDe(
-                        await deshacerEseEgresoAccion(p.estanciaId, r.valor.egreso).catch(
-                          noSabemos,
-                        ),
-                      ),
+                    hacer: async () => {
+                      const d = await deshacerEseEgresoAccion(p.estanciaId, {
+                        egreso: r.valor.egreso,
+                        desde: "aviso",
+                      }).catch(noSabemos);
+                      if (d.ok)
+                        perdida = camaQuePerdio(
+                          { cama: p.cama, cama_ajena: p.camaAjena },
+                          d.valor.cama,
+                        );
+                      return errorDe(d);
+                    },
                   },
-                  textoDeshecho: "Sigue en el censo",
+                  textoDeshecho: () =>
+                    perdida
+                      ? `Sigue en el censo, sin cama: la ${perdida} ya la ocupa otro paciente`
+                      : "Sigue en el censo",
                 });
             } else if (r.codigo === "regla" && !r.error.startsWith(YA_ESTABA_EGRESADO)) {
               // La base no lo dejó salir (0593): un prioritario del jefe, o un pendiente que esta

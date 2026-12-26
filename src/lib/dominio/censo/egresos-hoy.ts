@@ -40,7 +40,34 @@ export interface EgresoDeHoy {
   salio_antes?: boolean;
   /** Quién lo registró (null: la computadora del piso sin nombre, o anteriores a 0221). */
   registrado_por: { id: string; nombre: string | null } | null;
+  /**
+   * Cómo lo regresa al censo quien mira (1359, lo decide la base): «directo» el propio, «confirmar» el de otra persona,
+   * «motivo» el jefe pasado el corte; null o ausente, no puede.
+   */
+  deshacer?: "directo" | "confirmar" | "motivo" | null;
 }
+
+/** Motivos de un toque para regresar un egreso pasado el corte; «Otro» pide el texto. */
+export const MOTIVOS_DESHACER_EGRESO = ["Se egresó por error", "No se fue"] as const;
+
+/** Cuándo se registró: con eso la base sabe cuál egreso se vio (como app.fn_deshacer_egreso). */
+export const egresoVisto = (e: Pick<EgresoDeHoy, "egreso_capturado_en" | "egreso_en">): string =>
+  e.egreso_capturado_en ?? e.egreso_en;
+
+/** «Lo egresó Dra. Ficticia a las 13:40.» La hora en que se registró, en la zona de la unidad. */
+export function textoQuienEgreso(
+  e: Pick<EgresoDeHoy, "registrado_por" | "egreso_capturado_en" | "egreso_en">,
+  zona?: string | null,
+): string {
+  const hora = paredEnZona(new Date(egresoVisto(e)), zona).slice(11, 16);
+  return `Lo egresó ${e.registrado_por?.nombre ?? "otra persona"} a las ${hora}.`;
+}
+
+/** Al regresar, la cama suya que ya ocupa otro paciente (la base lo deja en espera); null si volvió a la suya o no tenía. */
+export const camaQuePerdio = (
+  antes: { cama: string | null; cama_ajena?: boolean },
+  ahora: string | null,
+): string | null => (antes.cama && !antes.cama_ajena && !ahora ? antes.cama : null);
 
 export interface EgresosDeHoy {
   /** Día natural (AAAA-MM-DD) en la zona de la unidad. */

@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  camaQuePerdio,
   diaYHora,
   egresoSobrio,
+  egresoVisto,
   horaEgresoReal,
   marcaEgreso,
   textoMedioEgreso,
+  textoQuienEgreso,
   textoTipoEgreso,
 } from "./egresos-hoy";
 import { ZONA_HORARIA } from "../fechas";
@@ -87,6 +90,24 @@ describe("egresos de hoy (0221)", () => {
         expect(diaYHora(new Date(inicioHoy).toISOString(), reloj, zona)).toBe("hoy 00:00");
       }
     }
+  });
+
+  it("regresar uno (1359): cuál se vio, quién y a qué hora se registró, y la cama que ya no está", () => {
+    const e = {
+      egreso_en: "2026-12-01T12:09:00Z",
+      egreso_capturado_en: "2026-12-01T14:30:00.123456Z",
+      registrado_por: { id: "p", nombre: "Dra. Ficticia" },
+    };
+    expect(egresoVisto(e)).toBe("2026-12-01T14:30:00.123456Z");
+    expect(egresoVisto({ ...e, egreso_capturado_en: null })).toBe("2026-12-01T12:09:00Z");
+    expect(textoQuienEgreso(e)).toBe("Lo egresó Dra. Ficticia a las 08:30.");
+    expect(textoQuienEgreso({ ...e, registrado_por: null }, "America/Tijuana")).toBe(
+      "Lo egresó otra persona a las 06:30.",
+    );
+    expect(camaQuePerdio({ cama: "302" }, null)).toBe("302");
+    expect(camaQuePerdio({ cama: "302" }, "302")).toBeNull();
+    expect(camaQuePerdio({ cama: null }, null)).toBeNull();
+    expect(camaQuePerdio({ cama: "MI-4", cama_ajena: true }, "MI-4")).toBeNull();
   });
 });
 

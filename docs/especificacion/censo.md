@@ -129,10 +129,15 @@ Registro para control y estadística (la solicitud oficial sigue en PHEDS): espe
 
 ## 10. Egreso
 
-Botón de egreso con tipo: alta, defunción, traslado a otra unidad, alta voluntaria. Sale del censo y cuenta como egreso. Deshacer: quien lo egresó, hasta el siguiente corte; después solo el jefe.
+Botón de egreso con tipo: alta, defunción, traslado a otra unidad, alta voluntaria. Sale del censo y cuenta como egreso. Deshacer: cualquiera hasta el siguiente corte; después solo el jefe.
 
 - **El egreso dice lo que quedó** (1359): si otra persona ya lo egresó, no contesta «Egresado»; dice quién, cuándo y qué quedó. Repetir la misma persona lo mismo sigue contestando bien.
-- **«Deshacer» un egreso deshace solo ese egreso** (1359): si ya volvió al censo o hay uno nuevo, no toca nada y lo dice.
+- **«Deshacer» un egreso deshace solo ese egreso** (1359): si ya volvió al censo, hay uno nuevo o el paciente volvió a ingresar, no toca nada y dice lo que hay ahora.
+  - **En el aviso, al egresar:** solo quien lo egresó, de un toque y sin confirmar.
+  - **En «Egresos de hoy»:** cualquiera que captura en el servicio, hasta el corte de las 07:00. El suyo, de un toque. El de otra persona, dos: «Deshacer» enseña quién lo egresó y a qué hora, y «Regresar» lo confirma.
+  - **Pasado el corte:** solo el jefe, ahí mismo y con motivo («Se egresó por error», «No se fue» u «Otro»).
+  - **Lo que vuelve:** su cama, los pendientes que cerró el egreso, las series y los prioritarios. Si su cama ya la ocupa otro paciente, a ese no se le mueve: el que regresa queda en espera de cama y se dice.
+  - La base lo decide y lo vuelve a comprobar: el de otra persona no se deshace si no viene confirmado, tampoco desde una pantalla de la versión anterior.
 
 ## 11. Columnas
 

@@ -189,7 +189,10 @@ function Contenido({ h, ruta }: { h: Mostrado; ruta: string }) {
             data-prueba="resultado-salida"
             className="text-subencabezado font-semibold text-texto texto-sobre-vidrio"
           >
-            {deshecho ? (h.textoDeshecho ?? "Se deshizo") : h.titulo}
+            {deshecho
+              ? ((typeof h.textoDeshecho === "function" ? h.textoDeshecho() : h.textoDeshecho) ??
+                "Se deshizo")
+              : h.titulo}
           </p>
           {h.detalle && !deshecho ? (
             <p className="line-clamp-2 text-pie text-texto-secundario">{h.detalle}</p>
