@@ -3448,6 +3448,12 @@ export type Database = {
               "cirugia_id": string,"dia": string,"falta": (string)[],"paciente": string,"procedimiento": string
             }[]
                            },
+"material_usado_protegido":
+{ Args: { "p_filas": Json,"p_no": boolean,"p_opcion": string,"p_servicio": string,"p_visto": Json,"u": Omit<Database["public"]['Tables']["material_usado"]['Row'], Database["public"]['Tables']["material_usado"]['ComputedFields']> }; Returns: Record<string, unknown>
+                           },
+"material_usado_valores":
+{ Args: { "p_filas": Json }; Returns: Json
+                           },
 "material_va_a_otra":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_desde": string }; Returns: boolean
                            },
@@ -3456,12 +3462,6 @@ export type Database = {
                            },
 "medico_tratante_valido":
 { Args: { "medico": string,"servicio": string }; Returns: boolean
-                           },
-"material_usado_protegido":
-{ Args: { "p_filas": Json,"p_no": boolean,"p_opcion": string,"p_servicio": string,"p_visto": Json,"u": Omit<Database["public"]['Tables']["material_usado"]['Row'], Database["public"]['Tables']["material_usado"]['ComputedFields']> }; Returns: Record<string, unknown>
-                           },
-"material_usado_valores":
-{ Args: { "p_filas": Json }; Returns: Json
                            },
 "medida_material_comparable":
 { Args: { "t": string }; Returns: string
