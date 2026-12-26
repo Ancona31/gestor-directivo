@@ -127,7 +127,7 @@ export interface PedidoMaterial {
   reconfirmar: boolean;
   masDeUnMes: boolean;
   opciones: OpcionPedida[];
-  /** Los demás pedidos vivos del paciente, para otra cirugía (1443). Solo se ven. */
+  /** Los demás pedidos vivos del paciente, para otra cirugía (1343). Solo se ven. */
   otros: OtroPedido[];
 }
 
@@ -161,7 +161,7 @@ const ESTADOS: readonly EstadoPedido[] = [
   "no_requiere",
   "sin_contestar",
 ];
-/** Lo que la ficha dice de «¿Requiere material?»: lo que se manda como visto al contestar (1440). */
+/** Lo que la ficha dice de «¿Requiere material?»: lo que se manda como visto al contestar (1340). */
 export const requiereSegun = (estado: EstadoPedido): boolean | null =>
   estado === "sin_contestar" ? null : estado !== "no_requiere";
 export const estadoDe = (v: unknown): EstadoPedido =>

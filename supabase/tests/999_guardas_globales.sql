@@ -655,6 +655,7 @@ begin
     ('app.inicio_de_guardia(uuid, date)', '{}'),
     ('app.recien_ingresado_hasta(uuid, timestamptz)', '{}'),
     ('app.guardia_anterior_del_piso()', '{authenticated}'),
+    ('app.cirugias_de_la_guardia(date)', '{authenticated}'),  -- 1312
     ('app.relevo_con_residentes(uuid, date, uuid, uuid)', '{}'),
     ('app.fn_dar_por_entregada(uuid)', '{authenticated}'),
     ('app.fn_pedir_entrega(text, uuid)', '{authenticated}'),
@@ -785,6 +786,7 @@ begin
     ('app.series_de_estancia(uuid)', '{authenticated}'),
     ('app.tipos_que_se_repiten()', '{}'),
     ('app.tipos_con_foto_de_vuelta()', '{}'),
+    ('app.le_falta_su_foto(public.pendientes)', '{}'),
     ('app.periodo_de_serie(uuid, public.frecuencia_serie, date, timestamptz)', '{}'),
     ('app.serie_nombre(public.tipo_pendiente, text)', '{}'),
     ('app.serie_motivo_omision(public.estancias, timestamptz, timestamptz)', '{}'),
@@ -816,6 +818,8 @@ begin
     ('app.serie_cadena_de_pendiente(uuid, uuid)', '{}'),
     -- Decisiones del piso (0602): las series vuelven al deshacer el egreso; «visto» del asignado.
     ('app.series_vuelven_al_deshacer(public.estancias, timestamptz)', '{}'),
+    -- 1313: lo cerró el egreso (su marca, no el texto de la nota).
+    ('app.lo_cerro_el_egreso(public.pendientes, timestamptz)', '{}'),
     ('app.fn_asignados_vistos(uuid[])', '{authenticated}'),
     -- Resultados en completados (0630, t1): lecturas invoker del historial y su enlace.
     ('app.resultados_ligados_desde()', '{authenticated}'),
@@ -1223,7 +1227,7 @@ begin
     ('app.fn_mover_clave_contrato(uuid, uuid, integer, jsonb, uuid)', '{authenticated}'),
     ('app.fn_poner_precio_contrato(uuid, numeric, integer, jsonb, uuid)', '{authenticated}'),
     ('app.fn_anotar_extension_contrato(uuid, date, numeric, text, uuid)', '{authenticated}'),
-    -- 1445 · Material: los guardados de contratos revisan dato por dato.
+    -- 1344 · Material: los guardados de contratos revisan dato por dato.
     ('app.fn_ligar_proveedor_material(uuid, uuid, jsonb, uuid)', '{authenticated}'),
     ('app.datos_tocados(jsonb, jsonb)', '{}'),
     ('app.contrato_apartado(public.personal, uuid, integer, boolean)', '{}'),
@@ -1314,7 +1318,7 @@ begin
     ('app.material_nota_de_vale(integer)', '{}'),
     ('app.fn_marcar_vale_impreso(uuid, uuid)', '{authenticated}'),
     ('app.fn_material_no_requiere(uuid, jsonb, uuid)', '{authenticated}'),
-    -- 1440: la respuesta del proveedor, clave por clave, y quitar los pendientes de quien no requiere (internas).
+    -- 1340: la respuesta del proveedor, clave por clave, y quitar los pendientes de quien no requiere (internas).
     ('app.material_respuesta_protegida(uuid, uuid[], uuid[], text, jsonb)', '{}'),
     ('app.material_quitar_pendientes(uuid, uuid)', '{}'),
     ('app.material_estado_de(public.cirugias, public.estancias, public.solicitudes_material)', '{}'),
@@ -1783,6 +1787,12 @@ begin
     -- 1129 · Fotos del estudio de imagen con su vista: el pendiente al que se ligan y cómo queda.
     ('app.momento_de_estudio(public.pendientes)', '{authenticated}'),
     ('app.fn_preparar_estudio_de_imagen(public.tipo_pendiente, uuid, uuid)', '{authenticated}'),
+    ('app.fn_deshacer_respuesta_de_imagen(uuid)', '{authenticated}'),
+    ('app.fn_responder_estudio_de_imagen(uuid, public.tipo_pendiente, boolean, uuid, public.estado_pendiente)', '{authenticated}'),
+    ('app.cadena_de_estudio(public.pendientes)', '{authenticated}'),
+    ('app.estudio_vigente(public.pendientes)', '{}'),
+    ('app.nota_de_estudio(public.pendientes)', '{}'),
+    ('app.fotos_guardadas(uuid)', '{authenticated}'),
     ('app.fn_cerrar_estudio_de_imagen(uuid, text, text, text)', '{authenticated}'),
     -- 1133 · Piso pinta el procedimiento y el diagnóstico de la cirugía desde el catálogo.
     ('app.procedimiento_de_cirugia(text, uuid, text)', '{authenticated}'),

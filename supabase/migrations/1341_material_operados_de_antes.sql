@@ -1,4 +1,4 @@
--- 1441 · Material: cierra los pendientes de material que quedaron abiertos en cirugías cerradas antes de la 1318.
+-- 1341 · Material: cierra los pendientes de material que quedaron abiertos en cirugías cerradas antes de la 1318.
 --
 -- La misma regla que usa el cierre desde la 1318 (app.material_al_operar): solo lo creado antes de la salida de
 -- quirófano; si al paciente le queda otra cirugía por hacer, no se toca nada; lo agregado después sigue abierto. No
@@ -37,7 +37,7 @@ $v$, $v$    for m in
          and p.creado_en > v_salida and p.creado_en < x.creado_en
          for update of x
     loop
-      -- 1441: pasar a la siguiente es cambiar de día: sin fecha, y lo confirmado se vuelve a pedir.
+      -- 1341: pasar a la siguiente es cambiar de día: sin fecha, y lo confirmado se vuelve a pedir.
       update public.solicitud_material_pedidos x
          set dia = null, inicio = null, turno = null, sala_id = null, dia_antes = coalesce(x.dia, x.dia_antes),
              inicio_antes = null, turno_antes = null, sala_antes = null, hora_cambio_en = null
@@ -65,7 +65,7 @@ $v$, $v$    select * into m from public.solicitudes_material x
                         where p.id = x.pendiente_id and p.servicio_id = x.servicio_id and p.creado_en > v_salida)
      order by x.creado_en, x.id limit 1 for update;
     if m.id is not null then
-      -- 1441: ya con el día de su cirugía, para que ligarlo no cuente como cambio de fecha ni borre lo confirmado.
+      -- 1341: ya con el día de su cirugía, para que ligarlo no cuente como cambio de fecha ni borre lo confirmado.
       m.cirugia_id := c.id;
       q := app.material_cuando(m);
       update public.solicitud_material_pedidos x
@@ -74,13 +74,13 @@ $v$, $v$    select * into m from public.solicitudes_material x
       update public.solicitudes_material set cirugia_id = c.id where id = m.id;
     end if;
 $v$],
-    -- Qué cirugía lo canceló: si su cierre se anula y se corrige la salida, así se sabe cuál regresa (1442).
+    -- Qué cirugía lo canceló: si su cierre se anula y se corrige la salida, así se sabe cuál regresa (1342).
     [$v$         cierre_nota = 'Ya se operó'
 $v$, $v$         cierre_nota = 'Ya se operó', datos = datos || jsonb_build_object('ya_se_opero', c.id)
 $v$]
   ] loop
     if (length(def) - length(replace(def, cambio[1], ''))) / length(cambio[1]) <> 1 then
-      raise exception 'app.material_al_operar cambió: revisa 1441';
+      raise exception 'app.material_al_operar cambió: revisa 1341';
     end if;
     def := replace(def, cambio[1], cambio[2]);
   end loop;

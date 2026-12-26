@@ -214,7 +214,7 @@ export interface RequiereVisto {
 
 /**
  * «No requiere material», de un paciente de Piso sin pedido; aunque antes se dijera «Sí» (1292). `visto`: lo que la ficha
- * enseñaba; si otra persona contestó después, no se guarda y se dice quién (1440). `clave`: una por intento.
+ * enseñaba; si otra persona contestó después, no se guarda y se dice quién (1340). `clave`: una por intento.
  */
 export async function noRequiere(
   cliente: ClienteSupabase,

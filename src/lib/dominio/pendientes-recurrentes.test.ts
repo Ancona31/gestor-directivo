@@ -6,6 +6,7 @@ import {
   marcaDeSerie,
   OPCIONES_SERIE_INICIALES,
   periodoDeSerie,
+  pideFoto,
   puedeExigirFoto,
   seRepiteTipo,
   textoHasta,
@@ -134,7 +135,16 @@ describe("qué se repite y qué pide foto", () => {
     expect(seRepiteTipo("curacion")).toBe(true);
     expect(seRepiteTipo("vpa")).toBe(false);
     expect(puedeExigirFoto("curacion")).toBe(true);
-    expect(puedeExigirFoto("actualizar_labs")).toBe(false);
+    // Todos los de la lista menos el material, que se cumple eligiéndolo (Ángel, 25 dic).
+    expect(puedeExigirFoto("hb_posquirurgica")).toBe(true);
+    expect(puedeExigirFoto("material_osteosintesis")).toBe(false);
+  });
+
+  it("pide foto lo pedido «Con foto» y la vuelta de una serie que la pide", () => {
+    expect(pideFoto({ escrito: true, exige_foto: true })).toBe(true);
+    expect(pideFoto({ serie: { id: "s", frecuencia: "diario", exige_foto: true } })).toBe(true);
+    expect(pideFoto({ escrito: true })).toBe(false);
+    expect(pideFoto(null)).toBe(false);
   });
 
   it("opciones completas", () => {

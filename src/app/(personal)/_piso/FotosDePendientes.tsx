@@ -52,13 +52,17 @@ export function SeccionFotosDePendientes({
   estanciaId,
   paciente,
   fotos,
+  aparte,
 }: {
   estanciaId: string;
   paciente: string;
+  /** Las dos imágenes del operado: ya tienen su renglón en «Resultado de la cirugía». */
+  aparte?: ReadonlySet<string>;
   fotos: ReturnType<typeof useFotosDePendientes>;
 }) {
   const piso = usePiso();
-  const { lista, error, recargar } = fotos;
+  const { error, recargar } = fotos;
+  const lista = fotos.lista?.filter((f) => !aparte?.has(f.pendiente_id)) ?? null;
   const [visor, setVisor] = useState<{ tipo: TipoPendienteConFoto; id: string } | null>(null);
   if (error) {
     return (

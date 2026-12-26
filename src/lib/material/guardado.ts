@@ -1,5 +1,5 @@
 /**
- * Cómo se dice en Material que otra persona ya cambió el mismo dato (1445). La regla y la tarjeta son
+ * Cómo se dice en Material que otra persona ya cambió el mismo dato (1344). La regla y la tarjeta son
  * comunes (`@/lib/dominio/guardado`, `ChoqueDeGuardado`); aquí, los textos de proveedores y contratos.
  * Puro.
  */
