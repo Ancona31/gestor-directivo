@@ -6,12 +6,12 @@
 #   · Si algo cambió: no se toca nada, y dice quién lo cambió.
 # «Igual» es todo lo que se ve del paciente: lista, historial, fotos, solicitudes, permisos, números y estado (función «ve»).
 # Con la protección encendida y apagada; el otro hospital no puede deshacer nada ni ve cambiar nada.
-# Uso: BD_LOCAL=<base> supabase/tests/1390_tabla_de_deshacer.sh   (la base ya con migraciones)
+# Uso: BD_LOCAL=<base> supabase/tests/1386_tabla_de_deshacer.sh   (la base ya con migraciones)
 set -euo pipefail
 source "$(dirname "$0")/lib/completar.sh"
 
 # Son cientos de guardados: todos por la misma conexión, cada uno con su persona y en su propia transacción (abrir una por
-# guardado tarda más que el guardado). Dos personas al mismo tiempo se prueban en 1390_completar_a_la_vez.sh.
+# guardado tarda más que el guardado). Dos personas al mismo tiempo se prueban en 1386_completar_a_la_vez.sh.
 mkfifo "$TMP/pide" "$TMP/dice"
 psql -X -q -At -v VERBOSITY=verbose <"$TMP/pide" >"$TMP/dice" 2>&1 &
 exec {A_LA_BASE}>"$TMP/pide" {DE_LA_BASE}<"$TMP/dice"
