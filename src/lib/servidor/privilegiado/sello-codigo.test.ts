@@ -2,8 +2,8 @@ import { randomBytes } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const sesion = vi.hoisted(() => ({
-  jefe: null as { servicioId: string; unidadId: string } | null,
-  contexto: null as { unidadId: string; esModerador: boolean } | null,
+  jefe: null as { servicioId: string; unidadId: string; zonaHoraria: string } | null,
+  contexto: null as { unidadId: string; esModerador: boolean; zonaHoraria: string } | null,
 }));
 vi.mock("@/lib/datos/sesion", () => ({
   jefeVigente: async () => (sesion.jefe ? { id: "j", nombre: "Jefa", ...sesion.jefe } : null),
@@ -95,6 +95,9 @@ describe("a quién se le abre", () => {
   });
 });
 
+/** La de su hospital: con ella se escribe cuándo vence el código. */
+const ZONA = "America/Tijuana";
+
 describe("con la sesión (sin ids libres)", () => {
   let administra = true;
   const rpc = vi.fn<(personaId: string) => Promise<boolean>>(async () => administra);
@@ -114,19 +117,22 @@ describe("con la sesión (sin ids libres)", () => {
   });
 
   it("la jefatura sella con su servicio; el moderador, con su unidad", async () => {
-    sesion.jefe = { servicioId: SERVICIO, unidadId: UNIDAD };
+    sesion.jefe = { servicioId: SERVICIO, unidadId: UNIDAD, zonaHoraria: ZONA };
     expect(await duenoDelSello(cliente)).toEqual({ servicioId: SERVICIO, unidadId: UNIDAD });
     sesion.jefe = null;
-    sesion.contexto = { unidadId: UNIDAD, esModerador: true };
+    sesion.contexto = { unidadId: UNIDAD, esModerador: true, zonaHoraria: ZONA };
     expect(await duenoDelSello(cliente)).toEqual({ servicioId: null, unidadId: UNIDAD });
-    sesion.contexto = { unidadId: UNIDAD, esModerador: false };
+    sesion.contexto = { unidadId: UNIDAD, esModerador: false, zonaHoraria: ZONA };
     expect(await duenoDelSello(cliente)).toBeNull();
   });
 
   it("lo abre la jefatura de ese servicio si aún administra a la persona", async () => {
     const sello = sellarCodigo(datos);
-    sesion.jefe = { servicioId: SERVICIO, unidadId: UNIDAD };
-    expect(await abrirSelloParaQuienEnvia(cliente, sello, rpc)).toEqual(datos);
+    sesion.jefe = { servicioId: SERVICIO, unidadId: UNIDAD, zonaHoraria: ZONA };
+    expect(await abrirSelloParaQuienEnvia(cliente, sello, rpc)).toEqual({
+      ...datos,
+      zona: ZONA,
+    });
     expect(rpc).toHaveBeenCalledWith(datos.personaId);
     administra = false;
     expect(await abrirSelloParaQuienEnvia(cliente, sello, rpc)).toBeNull();
@@ -134,21 +140,22 @@ describe("con la sesión (sin ids libres)", () => {
 
   it("el jefe de otro servicio, el moderador de otra unidad o nadie: nada", async () => {
     const sello = sellarCodigo(datos);
-    sesion.jefe = { servicioId: OTRO_SERVICIO, unidadId: UNIDAD };
+    sesion.jefe = { servicioId: OTRO_SERVICIO, unidadId: UNIDAD, zonaHoraria: ZONA };
     expect(await abrirSelloParaQuienEnvia(cliente, sello, rpc)).toBeNull();
-    sesion.jefe = { servicioId: SERVICIO, unidadId: OTRA_UNIDAD };
+    sesion.jefe = { servicioId: SERVICIO, unidadId: OTRA_UNIDAD, zonaHoraria: ZONA };
     expect(await abrirSelloParaQuienEnvia(cliente, sello, rpc)).toBeNull();
     sesion.jefe = null;
     const delModerador = sellarCodigo({ ...datos, servicioId: null });
-    sesion.contexto = { unidadId: OTRA_UNIDAD, esModerador: true };
+    sesion.contexto = { unidadId: OTRA_UNIDAD, esModerador: true, zonaHoraria: ZONA };
     expect(await abrirSelloParaQuienEnvia(cliente, delModerador, rpc)).toBeNull();
     sesion.contexto = null;
     expect(await abrirSelloParaQuienEnvia(cliente, delModerador, rpc)).toBeNull();
     expect(rpc).not.toHaveBeenCalled();
-    sesion.contexto = { unidadId: UNIDAD, esModerador: true };
+    sesion.contexto = { unidadId: UNIDAD, esModerador: true, zonaHoraria: ZONA };
     expect(await abrirSelloParaQuienEnvia(cliente, delModerador, rpc)).toMatchObject({
       servicioId: null,
       unidadId: UNIDAD,
+      zona: ZONA,
     });
   });
 });

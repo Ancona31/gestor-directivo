@@ -5,6 +5,7 @@ import { cuandoPaso, horaDe } from "@/lib/acceso/cuando";
 import { plural } from "../../_piso/formato";
 import { AvisosAcceso } from "../_componentes/AvisosAcceso";
 import { CargandoPantalla, MarcoJefatura } from "../_componentes/MarcoJefatura";
+import { RelojDelServicio } from "../_componentes/RelojDelServicio";
 import { jefeDeLaPeticion, leerAvisosAcceso, leerDispositivos, RUTA_DISPOSITIVOS } from "../datos";
 import { Accesos } from "./Accesos";
 import { leerAccesos } from "./datos";
@@ -43,34 +44,36 @@ async function Contenido() {
     cuando[`pin-${p.personaId}`] = `hasta las ${horaDe(p.hasta, zona)}`;
 
   return (
-    <Accesos
-      lectura={lectura}
-      arriba={
-        accesos.avisos.length + accesos.pinesSinAviso.length ? (
-          <section
-            aria-label="Avisos de acceso"
-            className="esquina-continua overflow-hidden rounded-grupo bg-superficie py-1.5"
-          >
-            <AvisosAcceso avisos={accesos.avisos} pines={accesos.pinesSinAviso} cuando={cuando} />
-          </section>
-        ) : null
-      }
-      abajo={
-        <Lista titulo="Dispositivos">
-          <FilaLista
-            href={RUTA_DISPOSITIVOS}
-            icono="telefono"
-            colorIcono="gris"
-            titulo="Dispositivos con acceso"
-            detalle={
-              accesos.dispositivosNuevos
-                ? `${plural(accesos.dispositivosNuevos, "nuevo", "nuevos")} por revisar`
-                : "Cerrar un dispositivo suelto y la computadora del piso"
-            }
-            valor={String(dispositivos.length)}
-          />
-        </Lista>
-      }
-    />
+    <RelojDelServicio>
+      <Accesos
+        lectura={lectura}
+        arriba={
+          accesos.avisos.length + accesos.pinesSinAviso.length ? (
+            <section
+              aria-label="Avisos de acceso"
+              className="esquina-continua overflow-hidden rounded-grupo bg-superficie py-1.5"
+            >
+              <AvisosAcceso avisos={accesos.avisos} pines={accesos.pinesSinAviso} cuando={cuando} />
+            </section>
+          ) : null
+        }
+        abajo={
+          <Lista titulo="Dispositivos">
+            <FilaLista
+              href={RUTA_DISPOSITIVOS}
+              icono="telefono"
+              colorIcono="gris"
+              titulo="Dispositivos con acceso"
+              detalle={
+                accesos.dispositivosNuevos
+                  ? `${plural(accesos.dispositivosNuevos, "nuevo", "nuevos")} por revisar`
+                  : "Cerrar un dispositivo suelto y la computadora del piso"
+              }
+              valor={String(dispositivos.length)}
+            />
+          </Lista>
+        }
+      />
+    </RelojDelServicio>
   );
 }

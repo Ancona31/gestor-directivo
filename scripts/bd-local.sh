@@ -3,6 +3,8 @@
 # las migraciones en orden y, con "probar", corre supabase/tests/*.sql y *.sh.
 # BD_APARTE=1: las pruebas de supabase/tests/aparte.txt corren en una copia de la base (<base>_aparte),
 # a la vez que las demás. Son las mismas pruebas; necesita poder crear bases (no sirve en Supabase).
+# BD_LIMPIAR_CADA=10: «vacuum» cada 10 pruebas, para el CI, que corre con la limpieza automática (autovacuum)
+# apagada. Lo que cada prueba deshace deja espacio muerto: sin limpiar, las últimas tardan 2 a 4 veces más.
 set -euo pipefail
 
 BD="${BD_LOCAL:-gestor_local}"
@@ -24,7 +26,7 @@ reiniciar() {
 # correr_pruebas <base> <registro> <archivo>...: una tras otra; «✓» o «✗» por cada una, y su nombre
 # en <registro>.hechas para comprobar al final que ninguna se quedó sin correr.
 correr_pruebas() {
-  local base="$1" registro="$2" archivo fallas=0 ejecutar
+  local base="$1" registro="$2" archivo fallas=0 ejecutar hechas=0
   shift 2
   for archivo in "$@"; do
     if [[ "$archivo" == *.sh ]]; then
@@ -40,6 +42,10 @@ correr_pruebas() {
       echo "✗ $(basename "$archivo")"; cat "$registro"; fallas=1
     fi
     basename "$archivo" >>"$registro.hechas"
+    hechas=$((hechas + 1))
+    if ((${BD_LIMPIAR_CADA:-0} > 0 && hechas % ${BD_LIMPIAR_CADA:-1} == 0)); then
+      sql -d "$base" -c vacuum || fallas=1
+    fi
   done
   return $fallas
 }
