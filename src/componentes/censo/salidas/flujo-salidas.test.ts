@@ -685,3 +685,28 @@ describe("prioritarios del jefe al egreso (0593; Ángel, 5 dic)", () => {
     });
   });
 });
+
+describe("«Con foto» al egreso (1395; 26 dic)", () => {
+  const c = (sinSuFoto: boolean): ContextoEgreso => ({
+    estado: "en_evolucion",
+    ambulanciaSugerida: false,
+    diagnostico: "Fractura",
+    pendientes: [
+      { id: "p1", texto: "Cambiar férula", sinSuFoto },
+      { id: "p2", texto: "Curación" },
+    ],
+  });
+  it("«Ya se resolvieron» dice cuáles quedarán sin su foto, sin otra pregunta", () => {
+    const a = { tipo: "alta", medio: "propios_medios", hora: AHORA_EGRESO };
+    const con = pasosEgreso(a, c(true), {});
+    const pend = con.find((p) => p.id === "pend");
+    expect(pend?.opciones?.[0].descripcion).toBe("Quedará «sin la foto que pedía»: Cambiar férula");
+    const sin = pasosEgreso(a, c(false), {});
+    expect(sin.find((p) => p.id === "pend")?.opciones?.[0].descripcion).toBeUndefined();
+    expect(con).toHaveLength(sin.length);
+    const uno = pasosEgreso({ ...a, pend: "uno_por_uno" }, c(true), {});
+    const hecho = (id: string) => uno.find((p) => p.id === id)?.opciones?.[0].descripcion;
+    expect(hecho("pi_p1")).toBe("Quedará «sin la foto que pedía»");
+    expect(hecho("pi_p2")).toBeUndefined();
+  });
+});

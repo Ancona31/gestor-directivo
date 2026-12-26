@@ -10,6 +10,9 @@
 --    (datos.resultado_en) hasta tener su foto; entonces se cierra con «Hecho».
 --  · Al egresar tampoco se detiene nadie: lo que pedía foto y no la tiene no queda como hecho, sino como «Al
 --    egreso: sin la foto que pedía».
+--  · Lo que cierra solo (la captura y el egreso) se reconoce por una marca de la operación, no por el texto de
+--    la nota: una persona puede escribir «Resultados capturados» o «Al egreso: …» y no cambia nada. La del
+--    egreso ya existía (0670); la de la captura es nueva. También en app.lab_especial_pide_resultado.
 --  · «Se repite» con «Foto en cada vuelta»: todos los tipos que se repiten (antes, solo tres).
 
 -- ¿A este pendiente le falta la foto que pide?
@@ -28,11 +31,14 @@ revoke all on function app.le_falta_su_foto(public.pendientes) from public, anon
 
 create or replace function app.exige_su_foto() returns trigger
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  -- Las marcas las pone la función que cierra, para ese paciente y solo mientras dura: no son la nota.
+  v_marca constant text := new.estancia_id::text || '@' || statement_timestamp()::text;
 begin
   -- «Se resuelve en consulta externa» no es haberlo hecho: no pide la foto.
   if coalesce(new.cierre_decision, 'hecho') = 'hecho' and app.le_falta_su_foto(new) then
     -- Lo cerró la captura de laboratorios: el número se queda, el pendiente espera su foto.
-    if new.cierre_nota is not distinct from 'Resultados capturados'
+    if current_setting('argus.cierre_al_capturar', true) is not distinct from v_marca
        or new.datos -> 'capturados' is distinct from old.datos -> 'capturados' then
       new.estado := old.estado;
       new.cerrado_en := null;
@@ -42,7 +48,7 @@ begin
       new.datos := new.datos || jsonb_build_object('resultado_en', now());
       return new;
     end if;
-    if coalesce(new.cierre_nota, '') like 'Al egreso:%' then
+    if current_setting('argus.cierre_al_egreso', true) is not distinct from v_marca then
       new.estado := 'cancelado';
       new.cierre_decision := 'no_aplica';
       new.cierre_nota := 'Al egreso: sin la foto que pedía';
@@ -219,4 +225,121 @@ begin
     return f;
   end if;
   return array['un valor de Hb, TP, plaquetas, glucosa o TSH'];
+end $function$;
+
+-- Las dos siguientes, desde su versión vigente.
+CREATE OR REPLACE FUNCTION app.censo_capturar_fijos(e estancias, b baterias_laboratorio, p_hb numeric, p_tp_seg numeric, p_plaquetas integer, p_glucosa numeric, p_tsh numeric, p_clave uuid, p_hb_pendiente uuid DEFAULT NULL::uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+declare
+  cfg jsonb := app.config_censo(e.servicio_id);
+  l public.laboratorios;
+  v_labs jsonb;
+  v_cerrar public.tipo_pendiente[] := array['labs_tomados', 'actualizar_labs']::public.tipo_pendiente[];
+  v_alertas jsonb := '[]'::jsonb;
+  v_nombre text;
+  v_id uuid;
+begin
+  insert into public.laboratorios
+    (unidad_id, servicio_id, estancia_id, cirugia_id, clave_idempotencia, tomado_en, contexto,
+     hb, tp_seg, plaquetas, glucosa, tsh, capturado_por, bateria_id)
+  values (e.unidad_id, e.servicio_id, e.id, b.cirugia_id, p_clave, b.tomado_en, b.contexto,
+          p_hb, p_tp_seg, p_plaquetas, p_glucosa, p_tsh, app.personal_actual(), b.id)
+  returning * into l;
+
+  perform app.censo_actualizar_hb(e.id);
+
+  v_labs := app.censo_labs_vigentes(e.id);
+  if v_labs -> 'hb' <> 'null'::jsonb and v_labs -> 'tp' <> 'null'::jsonb
+     and v_labs -> 'plaquetas' <> 'null'::jsonb
+     and jsonb_array_length(app.vigencia_labs(e) -> 'vencidos') = 0 then
+    v_cerrar := v_cerrar || 'labs_prequirurgicos'::public.tipo_pendiente;
+  end if;
+  if p_tsh is not null then
+    v_cerrar := v_cerrar || 'tomar_tsh'::public.tipo_pendiente;
+  end if;
+  -- 1395: lo que sigue lo cierra la captura, no una persona.
+  perform set_config('argus.cierre_al_capturar', e.id::text || '@' || statement_timestamp()::text, true);
+  perform app.censo_cerrar_pendientes(e.id, v_cerrar, 'resuelto', 'Resultados capturados');
+  -- 0640 (Ángel, 6 dic): con dos Hb posquirúrgicas abiertas, una captura cierra solo una: la que se
+  -- recaba (si se capturó desde ella) o la más antigua.
+  if p_hb is not null and b.contexto = 'posquirurgico' then
+    update public.pendientes
+       set estado = 'resuelto', cerrado_en = now(), cerrado_por = app.personal_actual(),
+           cierre_nota = 'Resultados capturados'
+     where id = coalesce(
+             (select x.id from public.pendientes x
+               where p_hb_pendiente is not null and x.id = p_hb_pendiente and x.estancia_id = e.id
+                 and x.servicio_id = e.servicio_id and x.tipo = 'hb_posquirurgica'),
+             (select x.id from public.pendientes x
+               where p_hb_pendiente is null and x.estancia_id = e.id and x.servicio_id = e.servicio_id
+                 and x.tipo = 'hb_posquirurgica' and x.estado = 'abierto'
+               order by x.nacio_en, x.creado_en, x.id
+               limit 1))
+       and estado = 'abierto';
+  end if;
+
+  if p_hb is not null and b.contexto = 'posquirurgico' and p_hb < (cfg ->> 'hb_baja')::numeric then
+    select p.nombre_completo into v_nombre from public.pacientes p where p.id = e.paciente_id;
+    insert into public.notificaciones
+      (unidad_id, servicio_id, destinatario_id, tipo, severidad, titulo, cuerpo, recurso_tipo, recurso_id, clave_dedupe)
+    values (e.unidad_id, e.servicio_id, e.medico_tratante_id, 'hb_posquirurgica_baja', 'atencion',
+            left(format('Hb posquirúrgica %s g/dL · %s', p_hb, coalesce('cama ' || e.cama, v_nombre)), 200),
+            left(format('%s: hemoglobina posquirúrgica menor de %s g/dL.', v_nombre, cfg ->> 'hb_baja'), 2000),
+            'estancia', e.id,
+            'censo:hb_posquirurgica:' || e.id::text || ':' || coalesce(b.cirugia_id::text, 'sin_cirugia'))
+    on conflict (servicio_id, clave_dedupe) do nothing
+    returning id into v_id;
+    v_alertas := v_alertas || jsonb_build_object('clave', 'hb_posquirurgica_baja', 'nueva', v_id is not null);
+  end if;
+  -- 0961: «Valorar transfusión» con cualquier Hb menor del corte; la notificación la manda
+  -- app.labs_avisos_graves (al tratante y al jefe, una por laboratorio).
+  if p_hb is not null and p_hb < (cfg ->> 'hb_transfusion')::numeric then
+    v_alertas := v_alertas || jsonb_build_object('clave', 'valorar_transfusion', 'nueva', true);
+  end if;
+  return jsonb_build_object('laboratorio_id', l.id, 'alertas', v_alertas);
+end $function$;
+
+CREATE OR REPLACE FUNCTION app.lab_especial_pide_resultado()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+declare
+  faltan text[];
+  -- 1395: el egreso se reconoce por su marca (0670), no por el texto de la nota.
+  v_egreso constant boolean := current_setting('argus.cierre_al_egreso', true)
+    is not distinct from new.estancia_id::text || '@' || statement_timestamp()::text;
+begin
+  if new.datos ? 'estudios' and coalesce(new.cierre_decision, 'hecho') = 'hecho'
+     and not v_egreso then
+    faltan := app.estudios_faltantes(new.datos);
+    if cardinality(faltan) > 0 then
+      raise exception 'Falta capturar: %', (select string_agg(app.estudio_etiqueta(k), ', ') from unnest(faltan) k)
+        using errcode = 'P0001', hint = 'faltan_estudios';
+    end if;
+    if not new.datos ? 'raro' then
+      return new;
+    end if;
+  end if;
+  if coalesce(new.cierre_decision, 'hecho') = 'hecho'
+     and nullif(trim(coalesce(new.cierre_nota, '')), '') is null
+     and not exists (select from public.adjuntos j join public.archivos a on a.id = j.archivo_id
+                      where j.pendiente_id = new.id and j.servicio_id = new.servicio_id
+                        and j.estancia_id = new.estancia_id
+                        and a.subido_en is not null and a.anulado_en is null) then
+    raise exception 'Escribe el resultado o toma foto del reporte para cerrarlo'
+      using errcode = 'P0001', hint = 'falta_resultado';
+  end if;
+  -- El raro cierra: la nota lleva primero los números ya capturados.
+  if new.datos ? 'estudios' and new.datos ? 'capturados' and coalesce(new.cierre_decision, 'hecho') = 'hecho'
+     and not v_egreso then
+    new.cierre_nota := left(app.estudios_resumen(new.datos)
+                            || coalesce(' · ' || nullif(trim(new.cierre_nota), ''), ''), 300);
+  end if;
+  return new;
 end $function$;

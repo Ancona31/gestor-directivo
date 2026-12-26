@@ -857,6 +857,15 @@ export function pasosCambioServicio(
   return pasos;
 }
 
+/** «Quedarán «sin la foto que pedía»: Curación · Cambiar férula»; undefined si a ninguno le falta. */
+export function avisoSinSuFoto(
+  pendientes: readonly { texto: string; sinSuFoto?: boolean }[],
+): string | undefined {
+  const faltan = pendientes.filter((p) => p.sinSuFoto);
+  if (!faltan.length) return undefined;
+  return `${faltan.length === 1 ? "Quedará" : "Quedarán"} «sin la foto que pedía»: ${faltan.map((p) => p.texto).join(" · ")}`;
+}
+
 export function pasosEgreso(
   a: Respuestas,
   c: ContextoEgreso,
@@ -1005,7 +1014,14 @@ export function pasosEgreso(
       ayuda: `${TODAVIA_PENDIENTES}: ${pendientes.map((x) => x.texto).join(" · ")}. Antes de egresar, ¿qué pasa con ellos?`,
       resumen: "Pendientes abiertos",
       opciones: [
-        { valor: "resueltos", titulo: "Ya se resolvieron", icono: "cheque", color: "verde" },
+        {
+          valor: "resueltos",
+          titulo: "Ya se resolvieron",
+          // Se lee antes de tocar, sin otra pregunta: el egreso no se detiene (1395).
+          descripcion: avisoSinSuFoto(pendientes),
+          icono: "cheque",
+          color: "verde",
+        },
         { valor: "no_aplican", titulo: "Ya no aplican", icono: "cruz", color: "gris" },
         { valor: "uno_por_uno", titulo: "Revisar uno por uno", icono: "lista", color: "azul" },
       ],
@@ -1027,6 +1043,8 @@ export function pasosEgreso(
           opciones: (["hecho", "no_aplica", "consulta_externa"] as const).map((d) => ({
             valor: d,
             titulo: d === "hecho" ? "Ya se hizo" : ETIQUETA_DECISION[d],
+            descripcion:
+              d === "hecho" && p.sinSuFoto ? "Quedará «sin la foto que pedía»" : undefined,
             icono: d === "hecho" ? "cheque" : d === "no_aplica" ? "cruz" : "calendario",
             color: d === "hecho" ? "verde" : d === "no_aplica" ? "gris" : "azul",
           })),

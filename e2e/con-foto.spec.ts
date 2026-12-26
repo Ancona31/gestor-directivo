@@ -121,3 +121,45 @@ test("laboratorio con foto: primero la foto del reporte y sigue sola la captura"
     timeout: 15_000,
   });
 });
+
+test("al egresar, la hoja dice cuál quedará sin su foto; un prioritario con foto detiene el alta y dice por qué", async ({
+  page,
+}) => {
+  const { estanciaId } = await preparar(page, "Paciente Prueba Egreso Foto", async (d, id) => {
+    const r = await d.schema("app").rpc("fn_crear_pendiente", {
+      p_estancia: id,
+      p_tipo: "otro",
+      p_descripcion: "Cambiar férula",
+      p_datos: { escrito: true, exige_foto: true },
+    } as never);
+    if (r.error) throw new Error(r.error.message);
+  });
+  // Prioritario del jefe: el alta espera, y dice que lo que falta es la foto.
+  const prioridad =
+    psql(`insert into public.pendiente_prioridades (unidad_id, servicio_id, pendiente_id, estancia_id, marcada_por)
+     select p.unidad_id, p.servicio_id, p.id, p.estancia_id,
+            (select x.id from public.personal x where x.servicio_id = p.servicio_id order by (x.tipo = 'jefe') desc, x.id limit 1)
+       from public.pendientes p where p.estancia_id = '${estanciaId}' and p.descripcion = 'Cambiar férula' returning id`);
+  await page.goto(`/censo/${estanciaId}/egreso`);
+  const bloqueo = page.locator("[data-bloqueo=prioritario]");
+  await expect(bloqueo).toContainText("Falta la foto de «Cambiar férula»: se pidió con foto");
+  psql(
+    `update public.pendiente_prioridades set retirada_en = now(), retirada_por = marcada_por where id = '${prioridad}'`,
+  );
+
+  await page.goto(`/censo/${estanciaId}/egreso`);
+  const hoja = page.getByRole("dialog");
+  await hoja.getByRole("button", { name: /^Alta/ }).first().click();
+  await hoja.getByRole("button", { name: /^Por sus medios/ }).click();
+  const resueltos = hoja.getByRole("button", { name: /^Ya se resolvieron/ });
+  await expect(resueltos).toContainText("«sin la foto que pedía»: Cambiar férula");
+  await resueltos.click();
+  await hoja.getByRole("button", { name: /^Egresar · Alta/ }).click();
+  await expect(page.locator("[data-prueba=resultado-salida]:visible")).toHaveText(
+    "Egresado · Alta",
+  );
+  expect(
+    psql(`select estado::text || ' · ' || cierre_nota from public.pendientes
+           where estancia_id = '${estanciaId}' and descripcion = 'Cambiar férula'`),
+  ).toBe("cancelado · Al egreso: sin la foto que pedía");
+});

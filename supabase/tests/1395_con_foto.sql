@@ -182,6 +182,26 @@ begin
   assert (select estado from public.pendientes where id = p) = 'resuelto';
 end $$;
 
+-- ── 2 bis. La nota de una persona no se confunde con lo que cierra solo ─────────────
+do $$
+declare p uuid; x text;
+begin
+  foreach x in array array['Resultados capturados', 'Al egreso: ya se resolvieron', 'Al egreso: hecho'] loop
+    p := pg_temp.pedir(pg_temp.k('e1'), 'otro');
+    assert pg_temp.error_de(format('select app.fn_decidir_pendiente(%L, %L, %L)', p, 'hecho', x)) like 'P0001: Este pendiente pide foto%', x;
+    assert (select estado = 'abierto' and cierre_nota is null and not datos ? 'resultado_en' from public.pendientes where id = p), x;
+    perform app.fn_decidir_pendiente(p, 'no_aplica', 'Ya no hace falta');
+  end loop;
+  -- Tampoco se salta los números que faltan de un laboratorio.
+  p := (app.fn_crear_pendiente(pg_temp.k('e1'), 'lab_especial', 'Hb y TP', '{"escrito": true, "estudios": ["hb", "tp"]}', gen_random_uuid())).id;
+  perform app.fn_pendiente_solicitar(p);
+  assert pg_temp.error_de(format('select app.fn_decidir_pendiente(%L, %L, %L)', p, 'hecho', 'Al egreso: hecho')) like 'P0001: Falta capturar%';
+  -- Una Hb posquirúrgica o «Actualizar» que cierra la captura sí se reconoce, con la marca y sin la foto.
+  p := (app.fn_serie_crear(pg_temp.k('e1'), 'actualizar_labs', 'Laboratorios diarios', '{}', p_exige_foto => true, p_clave => gen_random_uuid()) ->> 'pendiente_id')::uuid;
+  perform app.fn_capturar_bateria(pg_temp.k('e1'), now(), gen_random_uuid(), '{"hb": 11}', p_pendiente => p);
+  assert (select estado = 'abierto' and datos ? 'resultado_en' from public.pendientes where id = p), 'espera su foto';
+end $$;
+
 -- ── 3. Una serie que pide foto, de cualquier tipo que se repite ─────────────────────
 do $$
 declare r jsonb;

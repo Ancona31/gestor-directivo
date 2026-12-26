@@ -12,6 +12,7 @@ import type {
   MomentoEstudio,
   MotivoSinEstudio,
 } from "@/lib/dominio/censo/estudios-de-imagen";
+import { pideFoto } from "@/lib/dominio/pendientes-recurrentes";
 import { errorCenso } from "./errores";
 
 type FuncionesApp = Database["app"]["Functions"];
@@ -162,4 +163,14 @@ export async function fotosGuardadas(
   pendienteId: string,
 ): Promise<number> {
   return Number(await llamar(cliente, "fotos_guardadas", { p_pendiente: pendienteId })) || 0;
+}
+
+/** De estos pendientes, los que se pidieron «Con foto» y aún no la tienen (1395). */
+export async function losQueEsperanSuFoto(
+  cliente: ClienteSupabase,
+  pendientes: readonly { id: string; datos?: unknown }[],
+): Promise<ReadonlySet<string>> {
+  const piden = pendientes.filter((p) => pideFoto(p.datos));
+  const fotos = await Promise.all(piden.map((p) => fotosGuardadas(cliente, p.id)));
+  return new Set(piden.filter((_, i) => fotos[i] === 0).map((p) => p.id));
 }
