@@ -194,6 +194,9 @@ Variables `PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD` (por defecto `localhost:543
 - **base-de-datos-horas**: la misma suite con el reloj en tres horas, y la demo en cinco; una máquina
   por hora y otra para la demo (`scripts/bd-reloj.sh`).
 
+Un commit nuevo cancela la corrida anterior de su PR o de su rama. Cerrar o unir un PR cancela solo la
+suya; esa corrida sale como omitida.
+
 `.github/workflows/migraciones-staging.yml`: en push a `develop` que cambie
 `supabase/migrations/**`, enlaza el proyecto de staging con la CLI de Supabase y corre
 `supabase db push --remote --dry-run` y luego `supabase db push --remote`. Usa los secretos
