@@ -1,6 +1,6 @@
 // Prueba del candado del Project Manager: node .claude/hooks/probar-candado.mjs
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, symlinkSync, rmSync, writeFileSync } from "node:fs";
+import { readFileSync, mkdtempSync, mkdirSync, symlinkSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 const R = mkdtempSync(tmpdir() + "/candado-");
 mkdirSync(R + "/docs/mando", { recursive: true });
@@ -15,7 +15,17 @@ writeFileSync(R + "/bin/gh", `#!/bin/sh\ncase "$2" in */13) echo main;; *) echo 
 const rama = (r) => spawnSync("git", ["-C", R, "symbolic-ref", "HEAD", "refs/heads/" + r]);
 const B = (c) => ["Bash", { command: c }],
   W = (f) => ["Write", { file_path: f }];
+// Herramientas suyas con nombre parecido a una detenida: pasan en el filtro y en el programa.
+const LIBRES = [
+  "ReadNotifications", "ReadMcpResourceTool", "ReadMcpResourceDirTool", "TaskCreate", "TaskUpdate",
+  "TaskList", "TaskGet", "TaskStop", "WrapUp", "ToolSearch", "SendMessage", "ListAgents",
+  "AskUserQuestion", "Glob", "mcp__claude-code-remote__send_message",
+  "mcp__claude-code-remote__get_session", "mcp__claude-code-remote__create_session",
+  "mcp__claude-code-remote__archive_session", "mcp__claude-code-remote__list_events",
+  "mcp__claude-code-remote__send_later", "mcp__memory__memory_read",
+];
 const ok = [
+  ...LIBRES.map((h) => [h, {}]),
   W(R + "/docs/mando/TABLERO.md"),
   W("docs/mando/nuevo/x.md"),
   B("git fetch origin mando && git show origin/mando:docs/mando/INDICE.md | head -20"),
@@ -111,6 +121,19 @@ const run = ([t, i]) =>
     env: { PATH: R + "/bin:" + process.env.PATH, CLAUDE_PROJECT_DIR: R },
   }).status;
 let f = 0;
+const { matcher } = JSON.parse(readFileSync(new URL("../settings.json", import.meta.url))).hooks
+  .PreToolUse[0];
+const filtro = new RegExp(matcher);
+for (const h of LIBRES)
+  if (filtro.test(h)) {
+    f++;
+    console.log("el filtro no debía coincidir", h);
+  }
+for (const [h] of no)
+  if (!filtro.test(h)) {
+    f++;
+    console.log("el filtro debía coincidir", h);
+  }
 for (const c of ok)
   if (run(c) !== 0) {
     f++;
