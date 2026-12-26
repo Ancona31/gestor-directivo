@@ -288,3 +288,4 @@ Palabras de Ángel, en `docs/especificacion/origen/material-de-osteosintesis.md`
 - **Números (Project Manager, 23:21 UTC):** la 1396 y la 1397 ya no están apartadas. Todas las mías son provisionales (cierre 1396, 74 1455, 113 1398); el final se pide con el PR revisado y en verde, y se renombra ahí. Del 304, comprobar solo lo corregido en `569c5dc0`: es lo que falta para encender Acceso.
 - **108: el PR 304 pasa en `569c5dc0`,** con una menor (choque falso por uno mismo en `fn_guardar_dias`, solo con la protección encendida) que recomendé corregir antes de encender. Si entra también el 300, la cuenta de la 1487 es 3289 y 1807. `v238` libre.
 - **PR 304, sha nuevo `adb38595` (migración 1395, con el 300 ya en `develop`):** comprobando solo el choque falso en días, en `v238` (23:40 UTC). Resultado a Acceso y al Project Manager.
+- **108 terminado: el PR 304 pasa en `adb38595` (23:50 UTC);** nada impide encender Acceso. `v238` libre.
