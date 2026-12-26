@@ -7,6 +7,7 @@ import type { ClienteSupabase } from "@/lib/datos/cookies";
 import type {
   ActaMesa,
   BandejaMesa,
+  CirugiaMesa,
   CompromisosMesa,
   ConfiguracionMesa,
   DiaMes,
@@ -29,7 +30,31 @@ export async function leerMesaSemana(
   if (!esFecha(d?.lunes)) return null;
   const { data, error } = await cliente.schema("app").rpc("mesa_semana", { p_lunes: d.lunes });
   if (error || !esObjeto(data) || !Array.isArray(data.turnos)) return null;
-  return data as unknown as LecturaMesa;
+  return conAlergias(cliente, data as unknown as LecturaMesa);
+}
+
+/** Las alergias, solo en las cirugías del servicio de quien mira: las de otro ni se piden. */
+async function conAlergias(cliente: ClienteSupabase, l: LecturaMesa): Promise<LecturaMesa> {
+  const suya = (c: CirugiaMesa | null): c is CirugiaMesa =>
+    !!c && !!l.miServicioHospitalId && c.servicioHospitalId === l.miServicioHospitalId;
+  const fuera = l.fueraDeTurno ?? [];
+  const suyas = [...l.turnos.flatMap((t) => t.espacios.map((e) => e.cirugia)), ...fuera].filter(
+    suya,
+  );
+  if (!suyas.length) return l;
+  const alergias = await leerAlergias(
+    cliente,
+    suyas.map((c) => c.programacionId),
+  );
+  const con = (c: CirugiaMesa) => ({ ...c, alergias: alergias(c.programacionId) });
+  return {
+    ...l,
+    turnos: l.turnos.map((t) => ({
+      ...t,
+      espacios: t.espacios.map((e) => (suya(e.cirugia) ? { ...e, cirugia: con(e.cirugia) } : e)),
+    })),
+    fueraDeTurno: fuera.map((c) => (suya(c) ? con(c) : c)),
+  };
 }
 
 export async function leerMesaMes(cliente: ClienteSupabase, d: { mes: string }): Promise<DiaMes[]> {

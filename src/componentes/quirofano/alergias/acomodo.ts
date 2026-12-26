@@ -1,6 +1,7 @@
 /**
  * Dónde va la burbuja de alergias en una tarjeta sin mover ni tapar nada: junto a su texto si hay
- * lugar; si no, el hueco libre más cercano; y si la tarjeta va llena, asomada por la orilla. Puro.
+ * lugar; si no, el hueco libre más cercano (antes en su mismo renglón, después de las etiquetas); y si
+ * la tarjeta va llena, asomada por la orilla. Puro.
  */
 export interface Caja {
   left: number;
@@ -21,6 +22,10 @@ interface Medida {
 const PELO = 0.2;
 /** Aire con lo que tenga al lado. */
 const AIRE = 2;
+/** Lo que puede subir o bajar sin dejar de estar en su renglón. */
+const MISMO_RENGLON = 4;
+/** Lo que pesa salir de él: más que cualquier distancia dentro de una tarjeta. */
+const OTRO_RENGLON = 10_000;
 /** Cuánto puede asomarse fuera de una tarjeta llena. */
 const ASOMO = 14;
 
@@ -79,7 +84,9 @@ export function lugarLibre(
     let menos = Infinity;
     for (const top of ys)
       for (const left of xs) {
-        const lejos = Math.hypot(left - preferido.left, top - preferido.top);
+        const baja = Math.abs(top - preferido.top);
+        const lejos =
+          Math.hypot(left - preferido.left, baja) + (baja > MISMO_RENGLON ? OTRO_RENGLON : 0);
         if (lejos < menos && sirve({ left, top })) {
           mejor = { left, top };
           menos = lejos;
@@ -109,10 +116,13 @@ export function zonaDeToque(
     if (b.left >= burbuja.right) limite.right = Math.min(limite.right, b.left);
     else if (b.right <= burbuja.left) limite.left = Math.max(limite.left, b.right);
   }
+  // Donde no caben los 44 (un renglón del detalle), centrada en la burbuja: ahí no hay otra cosa que tocar.
   const en = (centro: number, desde: number, hasta: number): [number, number] => {
-    const tam = Math.min(lado, Math.max(hasta - desde, 0));
-    const inicio = Math.min(Math.max(centro - tam / 2, desde), hasta - tam);
-    return [inicio, inicio + tam];
+    const inicio =
+      hasta - desde < lado
+        ? centro - lado / 2
+        : Math.min(Math.max(centro - lado / 2, desde), hasta - lado);
+    return [inicio, inicio + lado];
   };
   const [left, right] = en(cx, limite.left, limite.right);
   const [top, bottom] = en(cy, limite.top, limite.bottom);
@@ -123,17 +133,4 @@ export function zonaDeToque(
     right: Math.max(right, burbuja.right),
     bottom: Math.max(bottom, burbuja.bottom),
   };
-}
-
-/** En cuántos renglones quedan esas piezas (un `flex-wrap`). */
-export function renglones(anchos: readonly number[], hueco: number, ancho: number): number {
-  let n = 1;
-  let x = 0;
-  for (const a of anchos) {
-    if (x > 0 && x + hueco + a > ancho + PELO) {
-      n++;
-      x = a;
-    } else x += (x > 0 ? hueco : 0) + a;
-  }
-  return n;
 }

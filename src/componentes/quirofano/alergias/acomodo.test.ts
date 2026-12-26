@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lugarLibre, renglones, seEnciman, zonaDeToque, type Caja } from "./acomodo";
+import { lugarLibre, seEnciman, zonaDeToque, type Caja } from "./acomodo";
 
 const caja = (left: number, top: number, ancho: number, alto: number): Caja => ({
   left,
@@ -18,6 +18,13 @@ const en = (p: { left: number; top: number }) => caja(p.left, p.top, 18, 18);
 describe("dónde va la burbuja de alergias", () => {
   it("junto a la hora si hay lugar", () => {
     expect(lugarLibre(PREFERIDO, M, TARJETA, [HORA, NOMBRE])).toEqual(PREFERIDO);
+  });
+
+  it("con etiquetas pegadas a la hora, después de ellas en el mismo renglón: no las recorre", () => {
+    const etiqueta = caja(192, 108, 60, 18);
+    const p = lugarLibre(PREFERIDO, M, TARJETA, [HORA, etiqueta, NOMBRE, CIRUGIA]);
+    expect(p.left).toBeGreaterThanOrEqual(etiqueta.right);
+    expect(Math.abs(p.top - PREFERIDO.top)).toBeLessThanOrEqual(4);
   });
 
   it("con el renglón lleno de avisos, al hueco libre más cercano y sin tapar nada", () => {
@@ -46,11 +53,5 @@ describe("dónde va la burbuja de alergias", () => {
     const junto = zonaDeToque(b, TARJETA, [cerrar], 44);
     expect(junto.right).toBe(215);
     expect(junto.right - junto.left).toBe(44);
-  });
-
-  it("cuenta los renglones de un encabezado con etiquetas", () => {
-    expect(renglones([80, 60, 50], 6, 210)).toBe(1);
-    expect(renglones([80, 60, 50], 6, 200)).toBe(2);
-    expect(renglones([80], 6, 40)).toBe(1);
   });
 });

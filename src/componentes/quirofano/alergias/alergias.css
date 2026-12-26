@@ -16,10 +16,6 @@
 :has(> .aqx) {
   position: relative;
 }
-.aqx[data-fluye] {
-  position: relative;
-  margin-block: -4px;
-}
 /* El diálogo pone el foco en lo primero que se puede tocar: hasta colocarse, la burbuja no es eso. */
 .aqx[data-lugar="titulo"]:not([data-listo]) {
   visibility: hidden;
@@ -70,6 +66,35 @@
 .aqx-d svg path + path {
   fill: none;
 }
+/* La esquina de la colegiada: del tamaño de sus avisos y con un filo blanco sobre el color del servicio. */
+.aqx[data-lugar="esquina"] {
+  --aqx-lado: 16px;
+  height: auto;
+  margin: 0;
+  padding: 1px;
+  place-self: start;
+}
+.mesa-bl[data-grande] > .aqx {
+  --aqx-lado: 18px;
+}
+.aqx[data-lugar="esquina"] :is(.aqx-d, .aqx-t > [role="img"] > span) {
+  height: var(--aqx-lado);
+  outline: 1px solid #fff;
+}
+.aqx[data-lugar="esquina"]
+  :is(
+    .aqx-d:not([data-estado^="sin-dato"], [data-estado="no-leido"]),
+    .aqx-t > [role="img"] > span
+  ) {
+  width: var(--aqx-lado);
+}
+.aqx[data-lugar="esquina"] .aqx-d[data-estado="ninguna"] {
+  outline: 0;
+  color: #fff;
+}
+.aqx[data-lugar="esquina"] .aqx-d svg {
+  fill: none;
+}
 /* Encima de otros textos, el vidrio no deja leer. */
 .aqx [data-burbuja] {
   background: var(--color-superficie-elevada) !important;
@@ -79,7 +104,7 @@
   display: none !important;
 }
 /* Tocar la burbuja no hunde su tarjeta. */
-:is(.ms-chip, .ms-col, .qt-tar, .mst-chip, .mst-col):has(.aqx-t:active) {
+:is(.ms-chip, .mesa-bl, .ms-col, .qt-tar, .mst-chip, .mst-col):has(.aqx-t:active) {
   transform: none !important;
 }
 /* «Cirugías»: con la tabla, junto a la hora; en angosto, al final del nombre. */

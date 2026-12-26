@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Page } from "@playwright/test";
+import { abierta, icono, marca, revisar, tocar } from "./apoyo/alergias";
 import { cajaVisible } from "./apoyo/caja-visible";
 import {
   abrirSemana,
@@ -93,6 +94,12 @@ test.beforeAll(async () => {
           values ('${otro}', '${e.unidadId}', 'Servicio vecino ficticio', 'vecino-ficticio');
         update public.servicios_hospital set servicio_argus_id = '${otro}'
          where unidad_id = '${e.unidadId}' and abreviatura = 'CG' and quitado_en is null;`);
+  // La Sala 3 abre para la colegiada.
+  psql(`insert into public.sala_semana_tipo (unidad_id, servicio_id, sala_id, dia_semana, turno, asignacion)
+        select '${e.unidadId}', '${e.servicioId}', '${e.sala3}', d, 'matutino', 'colegiada'
+          from generate_series(1, 5) d
+         where not exists (select from public.sala_semana_tipo x
+                            where x.sala_id = '${e.sala3}' and x.dia_semana = d and x.turno = 'matutino')`);
   const pa = uuid(
     psql(`insert into public.pacientes (unidad_id, servicio_id, nss, agregado, nombre_completo, alergias)
           values ('${e.unidadId}', '${otro}', '${nssFicticio()}', '1M1980OR', 'Vecino Ajeno Ficticio', '{"${AJENA}"}')
@@ -132,86 +139,6 @@ async function abrirDia(page: Page) {
   await page.goto(`/quirofano?vista=dia&fecha=${e.dia(0)}`);
   await expect(chip(page, p.tiene)).toBeVisible({ timeout: 30_000 });
   await quieto(page);
-}
-
-const marca = (raiz: Locator) => raiz.locator(".aqx:visible");
-const icono = (raiz: Locator) => marca(raiz).locator("[data-burbuja-disparador]");
-const abierta = (page: Page) => page.locator("[data-burbuja]:visible");
-const tocar = async (page: Page, l: Locator) => {
-  const b = await cajaVisible(l);
-  const [x, y] = [b.x + b.width / 2, b.y + b.height / 2];
-  if (page.viewportSize()!.width < 700) await page.touchscreen.tap(x, y);
-  else await page.mouse.click(x, y);
-};
-
-/**
- * Cada burbuja contra los textos y marcas de verdad de su tarjeta, su zona de toque, y la tarjeta con y
- * sin burbuja: ni un texto cambia de renglón y ni una tarjeta de alto.
- */
-async function revisar(page: Page, donde: string, minimo: number) {
-  await quieto(page);
-  const r = await page.evaluate(() => {
-    const CAJA = "button:not([data-burbuja-disparador]), a, header, [role='group']";
-    const burbujas = [...document.querySelectorAll<HTMLElement>(".aqx")].filter(
-      (x) => x.getBoundingClientRect().width > 0,
-    );
-    const textos = (caja: Element) => {
-      const out: { t: string; r: DOMRect }[] = [];
-      const w = document.createTreeWalker(caja, NodeFilter.SHOW_TEXT);
-      for (let n = w.nextNode(); n; n = w.nextNode()) {
-        if (!n.nodeValue?.trim() || n.parentElement?.closest(".aqx, .sr-only")) continue;
-        const g = document.createRange();
-        g.selectNodeContents(n);
-        for (const x of g.getClientRects()) if (x.width) out.push({ t: n.nodeValue.trim(), r: x });
-      }
-      return out;
-    };
-    const fallas: string[] = [];
-    const cajas = burbujas.map((b) => b.parentElement!.closest<HTMLElement>(CAJA)!);
-    burbujas.forEach((b, i) => {
-      const dibujo = b.querySelector("[role='img'] > span, .aqx-d")!.getBoundingClientRect();
-      if (Math.abs(dibujo.height - 18) > 0.6) fallas.push(`mide ${dibujo.height}`);
-      const quien = textos(cajas[i])
-        .map((x) => x.t)
-        .join(" ")
-        .slice(0, 40);
-      const ocupa = [
-        ...textos(cajas[i]),
-        ...[...cajas[i].querySelectorAll("svg, .ms-tag, .qt-pil, button")]
-          .filter((x) => !x.closest(".aqx"))
-          .map((x) => ({ t: `marca ${x.getAttribute("class")}`, r: x.getBoundingClientRect() })),
-      ];
-      for (const { t, r } of ocupa) {
-        const x = Math.min(r.right, dibujo.right) - Math.max(r.left, dibujo.left);
-        const y = Math.min(r.bottom, dibujo.bottom) - Math.max(r.top, dibujo.top);
-        if (x > 0.3 && y > 0.3)
-          fallas.push(`«${quien}»: encima de «${t}» (${x.toFixed(1)}×${y.toFixed(1)})`);
-      }
-      const zona = getComputedStyle(b.querySelector("[data-burbuja-disparador]")!, "::after");
-      if (parseFloat(zona.width) < 43.5 || parseFloat(zona.height) < 43.5)
-        fallas.push(
-          `«${quien}»: se toca en ${zona.width} × ${zona.height} · ${b.getAttribute("style")}`,
-        );
-    });
-    const medir = () =>
-      cajas.map((c) => ({
-        alto: c.getBoundingClientRect().height,
-        renglones: textos(c).map((x) => `${x.t}|${x.r.top.toFixed(1)}|${x.r.height.toFixed(1)}`),
-      }));
-    const con = medir();
-    const oculta = document.createElement("style");
-    oculta.textContent = ".aqx { display: none !important }";
-    document.head.append(oculta);
-    const sin = medir();
-    oculta.remove();
-    con.forEach((c, i) => {
-      if (JSON.stringify(c) !== JSON.stringify(sin[i]))
-        fallas.push(`«${cajas[i].textContent?.slice(0, 40)}»: cambia con la burbuja`);
-    });
-    return { n: burbujas.length, fallas };
-  });
-  expect.soft(r.fallas, donde).toEqual([]);
-  expect.soft(r.n, donde).toBeGreaterThanOrEqual(minimo);
 }
 
 for (const [nombre, tamano] of [
@@ -296,7 +223,7 @@ for (const [nombre, tamano] of [
     }
 
     // El detalle: al final del nombre; Escape cierra primero la burbuja y luego la ficha.
-    await tocar(page, chip(page, p.sinPreguntar).locator(".ms-chip-n, .qt-tar-n").first());
+    await tocar(page, chip(page, p.sinPreguntar).locator(".ms-chip-c, .qt-tar-p").first());
     const ficha = page.getByRole("dialog");
     await expect(ficha).toBeVisible();
     await revisar(page, `${nombre} · detalle`, 1);
@@ -385,7 +312,9 @@ for (const [nombre, tamano] of [
 test("el Mes de computadora solo cuenta: sin burbujas", async ({ browser }) => {
   const { ctx, page } = await abrir(browser, PC);
   await page.goto(`/quirofano?vista=mes&fecha=${e.dia(0)}`);
-  await expect(page.locator("[data-ms='tablero'][data-ms-vista='mes']")).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator("[data-ms='tablero'][data-ms-vista='mes']")).toBeVisible({
+    timeout: 30_000,
+  });
   await expect(page.locator(".aqx")).toHaveCount(0);
   await ctx.close();
 });
@@ -398,7 +327,8 @@ test("nombres largos y tarjetas llenas de avisos: ni crecen ni se encima nada", 
          where id in (select paciente_id from public.cirugias
                        where servicio_id = '${e.servicioId}' and estancia_id is null);
         update public.cirugias set procedimiento_planeado_cie9 = null, requiere_material = true
-         where id in ('${e.cx.ana}', '${e.cx.luis}', '${e.cx.rosa}', '${e.cx.jose}');`);
+         where id in ('${e.cx.ana}', '${e.cx.luis}', '${e.cx.rosa}', '${e.cx.jose}');
+        update public.programaciones_quirofano set turno_completo = true where id = '${e.prog.jose}'`);
   const { ctx, page } = await abrir(browser, PC);
   for (const ancho of [1280, 1024, 1440, 884, 390, 360]) {
     await page.setViewportSize({ width: ancho, height: 850 });
@@ -408,7 +338,7 @@ test("nombres largos y tarjetas llenas de avisos: ni crecen ni se encima nada", 
       await revisar(page, `${ancho} · ${vista}`, 4);
       await capturar(page, `llena-${vista}-${ancho}`);
       if (vista !== "dia") continue;
-      await tocar(page, chip(page, p.tiene).locator(".ms-chip-n, .qt-tar-n, .mst-chip-n").first());
+      await chip(page, p.tiene).locator(".ms-chip-c, .qt-tar-p, .mst-chip-p").first().click();
       await expect(page.locator("dialog[open]")).toBeVisible();
       await revisar(page, `${ancho} · detalle`, 1);
       await capturar(page, `llena-ficha-${ancho}`);
@@ -449,26 +379,41 @@ test("si Piso cambia la alergia, la burbuja cambia sola", async ({ browser }) =>
   }
 });
 
-test("otro servicio y la colegiada: sin burbuja, y el dato no viaja", async ({ browser }) => {
+test("otro servicio y las tarjetas de quien modera: sin burbuja, y el dato ajeno no viaja", async ({
+  browser,
+}) => {
   const { ctx, page } = await abrir(browser, PC);
   const cuerpos: Promise<string>[] = [];
   page.on("response", (r) => {
     if (/html|x-component|json/.test(r.headers()["content-type"] ?? ""))
-      cuerpos.push(r.text().catch(() => ""));
+      // Una respuesta cortada al cambiar de página nunca termina de llegar.
+      cuerpos.push(
+        Promise.race([
+          r.text().catch(() => ""),
+          new Promise<string>((ya) => setTimeout(() => ya(""), 20_000)),
+        ]),
+      );
   });
   const otraVisible = page.getByText(/Hemicolectomía ajena/).first();
   for (const vista of ["semana", "dia", "todos"]) {
     await page.goto(`/quirofano/colegiada?vista=${vista}&semana=${e.lunes}&dia=${e.dia(1)}`);
     await expect(otraVisible).toBeVisible({ timeout: 30_000 });
+    await page.waitForTimeout(1_500);
     // Quien modera proyecta: ni las de su servicio.
     await expect(page.locator(".aqx")).toHaveCount(0);
   }
   await otraVisible.click();
   await expect(page.locator("[data-lista-detalle]")).toBeVisible();
   await expect(page.locator(".aqx")).toHaveCount(0);
-  await page.goto(`/quirofano/colegiada/oficial`);
-  await expect(page.locator("main")).toBeVisible();
-  await expect(page.locator(".aqx")).toHaveCount(0);
+  // En la oficial, las de su servicio; en la de otro, nada.
+  await page.goto(`/quirofano/colegiada/oficial?dia=${e.dia(1)}`);
+  const deOficial = page.locator("[data-fila-oficial]");
+  await expect(deOficial.filter({ hasText: "Vecino Ajeno" })).toHaveCount(1);
+  await expect(marca(deOficial.filter({ hasText: "Vecino Ajeno" }))).toHaveCount(0);
+  await expect(marca(deOficial.filter({ hasText: "Damaris Uc" }))).toHaveAttribute(
+    "data-alergias",
+    "sin-dato",
+  );
   await page.goto(`/quirofano?vista=semana&fecha=${e.lunes}`);
   await expect(chip(page, p.tiene)).toBeVisible({ timeout: 30_000 });
   await page.waitForTimeout(1_000);
@@ -536,10 +481,6 @@ test("«Cirugías» de un servicio: junto a la hora en computadora y al final de
       await expect(marca(ficha)).toHaveAttribute("data-alergias", "tiene");
       await revisar(page, `Cirugías · detalle · ${corto}`, 1);
       await capturar(page, `lista-ficha-${corto}-${esquema}`);
-      // Las vistas de la mesa quedan como estaban.
-      await page.goto(`/quirofano/colegiada?vista=dia&semana=${e.lunes}&dia=${e.dia(1)}`);
-      await expect(page.locator("main")).toContainText("Hemicolectomía ajena", { timeout: 30_000 });
-      await expect(page.locator(".aqx")).toHaveCount(0);
       await ctx.close();
     }
 });
@@ -557,7 +498,7 @@ test("oscuro", async ({ browser }) => {
     await expect(abierta(page)).toBeVisible();
     await capturar(page, `abierta-${corto}-o`);
     await page.keyboard.press("Escape");
-    await tocar(page, chip(page, p.tiene).locator(".ms-chip-n, .qt-tar-n").first());
+    await tocar(page, chip(page, p.tiene).locator(".ms-chip-c, .qt-tar-p").first());
     await expect(page.getByRole("dialog")).toBeVisible();
     await tocar(page, icono(page.getByRole("dialog")));
     await expect(abierta(page)).toBeVisible();

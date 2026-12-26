@@ -23,7 +23,7 @@ export function Tarjeta({ t, suelta = false }: { t: TarjetaCal; suelta?: boolean
         {t.siglas ? <b className="qt-tar-s">{t.siglas}</b> : null}
         <span className="tabular-nums">
           {t.hora}
-          <BurbujaAlergias alergias={t.alergias} lugar="fluye" />
+          {t.siglas ? null : <BurbujaAlergias alergias={t.alergias} lugar="hora" />}
         </span>
         {t.etiquetas?.map((x) => (
           <span key={x.texto} className="qt-pil" data-tono={x.tono}>
@@ -48,7 +48,10 @@ export function Tarjeta({ t, suelta = false }: { t: TarjetaCal; suelta?: boolean
           </span>
         ) : null}
       </span>
-      <b className="qt-tar-n">{t.titulo}</b>
+      <b className="qt-tar-n">
+        {t.titulo}
+        {t.siglas ? <BurbujaAlergias alergias={t.alergias} lugar="derecha" /> : null}
+      </b>
       {t.diagnostico ? (
         <span className="qt-tar-d">
           <PalabrasEnteras texto={t.diagnostico} />

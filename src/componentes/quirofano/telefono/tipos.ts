@@ -31,7 +31,7 @@ export interface TarjetaCal {
   siglas?: string;
   /** «Patricia Tun Ek, 51 a». */
   titulo: string;
-  /** Las del propio servicio, en «Mi servicio». Sin valor (la colegiada), no hay burbuja. */
+  /** Las del propio servicio. Sin valor, no hay burbuja: aquí no se enseñan. */
   alergias?: AlergiasQx;
   /** Complemento del diagnóstico y de la cirugía (nunca el nombre del catálogo). */
   diagnostico?: string | null;

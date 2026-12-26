@@ -34,9 +34,9 @@ describe("leer las alergias de las programaciones", () => {
     expect(de("b")).toBeNull();
     expect(de("c")).toBe("sin_dato");
     expect(de("d")).toEqual([]);
-    // Lo que no llegó nunca se dice como que no tiene.
+    // A medias, no se da por que no tiene; la que la sesión no puede ver no se enseña.
     expect(de("e")).toBe("no_leido");
-    expect(de("f")).toBe("no_leido");
+    expect(de("f")).toBeUndefined();
   });
 
   it("si falla, ninguna queda como que no tiene; sin nada que leer, no pregunta", async () => {

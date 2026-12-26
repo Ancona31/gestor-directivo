@@ -7,7 +7,7 @@ import { sumarDias } from "@/lib/dominio/quirofano/dia";
 import { compararPisoSugerido, conAcomodo } from "@/lib/dominio/quirofano/mi-servicio/cola";
 import { leerEstadosPorId } from "@/lib/datos/material/pedido";
 import { alergiasDe, type AlergiasQx } from "@/lib/dominio/quirofano/alergias";
-import { leerAlergias } from "../alergias";
+import { leerAlergias, type AlergiasPorProgramacion } from "../alergias";
 import { leerColaPiso } from "../programacion";
 import { leerPublicaciones } from "../publicacion";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
@@ -61,10 +61,7 @@ function programacionesDelServicio(l: LecturaMiServicio): string[] {
   ].map((c) => c.programacionId);
 }
 
-function conAlergias(
-  l: LecturaMiServicio,
-  alergias: (programacionId: string) => AlergiasQx,
-): LecturaMiServicio {
+function conAlergias(l: LecturaMiServicio, alergias: AlergiasPorProgramacion): LecturaMiServicio {
   const suya = esDelServicio(l);
   const con = <T extends ConDueno>(c: T): T =>
     suya(c) ? { ...c, alergias: alergias(c.programacionId) } : c;
