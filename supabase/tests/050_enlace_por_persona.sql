@@ -183,7 +183,7 @@ begin
 end $$;
 
 -- ── Baja: fuera su enlace y todos sus dispositivos; nadie más ──────────────────
-select app.fn_baja_persona('00000000-0000-0000-0000-0000000000e2');
+update public.personal set activo = false where id = '00000000-0000-0000-0000-0000000000e2';
 reset role;
 do $$
 begin

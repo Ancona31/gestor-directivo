@@ -66,7 +66,7 @@ bien() { echo "  ✓ $*"; }
 uuid() { q -c "select gen_random_uuid()"; }
 UNIDAD="$(uuid)"; SERVICIO="$(uuid)"; J1="$(uuid)"; J2="$(uuid)"; P1="$(uuid)"; P2="$(uuid)"
 R1="$(uuid)"; R2="$(uuid)"; R3="$(uuid)"; R4="$(uuid)"; R5="$(uuid)"; R6="$(uuid)"
-D=(); for _ in $(seq 40); do D+=("$(uuid)"); done
+D=(); for _ in $(seq 42); do D+=("$(uuid)"); done
 CORRIDA="${SERVICIO:0:8}"
 
 limpiar() {
@@ -264,35 +264,41 @@ grep -q 'Enlace no válido' "$TMP/f2_canje.out" && bien "f2: el canje tardío re
 [[ "$(sin_persona_correcta)" == 0 ]] && bien "toda sesión de enlace personal es de su persona y con nombre fijo" || falla "sesiones con persona equivocada"
 
 echo "g) canje del enlace de una persona mientras se le da de baja"
+# Las dos formas de dar de baja: directo en la tabla y por su función (1336).
+for VIA in directo función; do
+BAJA="update public.personal set activo = false where id = '$R2'"; EQUIPOS=("${D[6]}" "${D[7]}")
+[[ "$VIA" == directo ]] || { BAJA="select app.fn_baja_persona('$R2')"; EQUIPOS=("${D[40]}" "${D[41]}"); }
+q -c "update public.personal set activo = true where id = '$R2'" >/dev/null
 T2="$(enlace_de "$R2")"
 q_tolerante > "$TMP/g1_baja.out" <<SQL &
 $(como_jefe)
 begin;
-select app.fn_baja_persona('$R2');
+$BAJA;
 select pg_sleep(1.5);
 commit;
 SQL
 sleep 0.5
-q_tolerante -c "select (app.canjear_enlace('$T2', '${D[6]}', 'concurrencia', null)).id" > "$TMP/g1_canje.out"
+q_tolerante -c "select (app.canjear_enlace('$T2', '${EQUIPOS[0]}', 'concurrencia', null)).id" > "$TMP/g1_canje.out"
 wait
 vivas=$(q -c "select count(*) from public.sesiones_dispositivo where personal_declarado_id = '$R2' and revocada_en is null")
-[[ "$vivas" == 0 ]] && bien "g1: ninguna sesión vigente de la persona dada de baja" || falla "g1: $vivas sesión(es) vigente(s) de una persona inactiva"
+[[ "$vivas" == 0 ]] && bien "g1 $VIA: ninguna sesión vigente de la persona dada de baja" || falla "g1 $VIA: $vivas sesión(es) vigente(s) de una persona inactiva"
 q -c "update public.personal set activo = true where id = '$R2'" >/dev/null
 T2="$(enlace_de "$R2")"
 q_tolerante > "$TMP/g2_canje.out" <<SQL &
 begin;
-select (app.canjear_enlace('$T2', '${D[7]}', 'concurrencia', null)).id;
+select (app.canjear_enlace('$T2', '${EQUIPOS[1]}', 'concurrencia', null)).id;
 select pg_sleep(1.5);
 commit;
 SQL
 sleep 0.5
 q_tolerante > "$TMP/g2_baja.out" <<SQL
 $(como_jefe)
-select app.fn_baja_persona('$R2');
+$BAJA;
 SQL
 wait
 vivas=$(q -c "select count(*) from public.sesiones_dispositivo where personal_declarado_id = '$R2' and revocada_en is null")
-[[ "$vivas" == 0 ]] && bien "g2: la baja tardía cierra la sesión recién canjeada" || falla "g2: $vivas sesión(es) vigente(s) de una persona inactiva"
+[[ "$vivas" == 0 ]] && bien "g2 $VIA: la baja tardía cierra la sesión recién canjeada" || falla "g2 $VIA: $vivas sesión(es) vigente(s) de una persona inactiva"
+done
 [[ "$(sesiones_colgadas)" == 0 ]] && bien "g: sin sesiones colgando de un enlace revocado" || falla "g: sesiones colgadas"
 
 echo "h) dos regeneraciones simultáneas del enlace de la misma persona"
@@ -586,11 +592,16 @@ otros_errores=$(cat "$TMP"/u_*.out | grep -E 'ERROR' | grep -vc 'deadlock' || tr
 [[ "$otros_errores" == 0 ]] && bien "sin otros errores" || { falla "errores: $otros_errores"; grep -h ERROR "$TMP"/u_*.out | sort | uniq -c | head -5; }
 
 echo "e) dos jefes se desactivan mutuamente a la vez"
+baja() {  # la persona, según la vía
+  if [[ "$VIA" == directo ]]; then echo "update public.personal set activo = false where id = '$1'"; else echo "select app.fn_baja_persona('$1')"; fi
+}
+for VIA in directo función; do
+q -c "update public.personal set activo = true where id in ('$P1', '$P2')" >/dev/null
 q_tolerante > "$TMP/e1.out" <<SQL &
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '$J1', true);
-select app.fn_baja_persona('$P2');
+$(baja "$P2");
 select pg_sleep(1.5);
 commit;
 SQL
@@ -599,11 +610,12 @@ q_tolerante > "$TMP/e2.out" <<SQL
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '$J2', true);
-select app.fn_baja_persona('$P1');
+$(baja "$P1");
 commit;
 SQL
 wait
 jefes=$(q -c "select count(*) from public.personal where servicio_id = '$SERVICIO' and tipo = 'jefe' and activo")
-[[ "$jefes" == 1 ]] && bien "vale una de las dos bajas y queda un jefe activo" || falla "jefes activos: $jefes (debe quedar uno)"
+[[ "$jefes" == 1 ]] && bien "$VIA: vale una de las dos bajas y queda un jefe activo" || falla "$VIA: jefes activos: $jefes (debe quedar uno)"
+done
 
 exit $fallas

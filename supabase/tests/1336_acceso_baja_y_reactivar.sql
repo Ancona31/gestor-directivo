@@ -1,8 +1,10 @@
--- 1335 · Dar de baja y reactivar en un solo paso: el lugar del rol va y vuelve, si está ocupado entra al final, lo que ya
+-- 1336 · Dar de baja y reactivar en un solo paso: el lugar del rol va y vuelve, si está ocupado entra al final, lo que ya
 -- está así no se escribe, un error no deja nada a medias y repetir con la misma clave contesta lo mismo. Titular y
--- suplente vigente; a un jefe, solo un titular, y el servicio no se queda sin jefe. La vecina no ve ni toca.
+-- suplente vigente; a un jefe, solo un titular, y el servicio no se queda sin jefe. Ni la vecina ni otro
+-- servicio del mismo hospital ven ni tocan.
 begin;
 \ir lib/acceso_dos_hospitales.sql
+\ir lib/acceso_otro_servicio.sql
 create function pg_temp.baja(p text, clave uuid default null) returns jsonb language sql as
   $$ select app.fn_baja_persona(pg_temp.k(p), clave) - 'cambio' $$;
 create function pg_temp.vuelve(p text, lugar integer default null, clave uuid default null) returns jsonb language sql as
@@ -121,11 +123,31 @@ begin
     assert f ->> 'codigo' = 'P0002' and f -> 'detalle' = 'null', f::text;
     assert pg_temp.falla(format('select pg_temp.vuelve(%L)', persona)) ->> 'codigo' = 'P0002';
   end loop;
+  -- Otro servicio del mismo hospital: tampoco, de ida ni de vuelta; lo suyo, sí.
+  perform pg_temp.soy('sara');
+  foreach persona in array array['res-a1', 'caro', 'luz'] loop
+    f := pg_temp.falla(format('select pg_temp.baja(%L)', persona));
+    assert f ->> 'codigo' = 'P0002' and f -> 'detalle' = 'null', f::text;
+    assert pg_temp.falla(format('select pg_temp.vuelve(%L)', persona)) ->> 'codigo' = 'P0002', persona;
+  end loop;
+  assert pg_temp.baja('med-o') -> 'igual' = 'false';
+  foreach quien in array array['ana', 'beto'] loop
+    perform pg_temp.soy(quien);
+    foreach persona in array array['res-o1', 'sara'] loop
+      assert pg_temp.falla(format('select pg_temp.baja(%L)', persona)) ->> 'codigo' = 'P0002', quien || ' a ' || persona;
+    end loop;
+    assert pg_temp.falla($q$select pg_temp.vuelve('med-o')$q$) ->> 'codigo' = 'P0002', quien;
+  end loop;
+  assert pg_temp.activo('res-o1') and pg_temp.activo('sara') and not pg_temp.activo('med-o');
   assert pg_temp.version('res-a1') = v and pg_temp.activo('luz');
   -- Titular: a otra titular, a sí misma mientras quede otra, y nunca a la última.
   perform pg_temp.soy('ana');
   assert pg_temp.falla($q$select pg_temp.baja('res-b1')$q$) ->> 'codigo' = 'P0002', 'ni a la vecina';
   assert pg_temp.baja('luz') -> 'igual' = 'false';
+  -- La baja cierra la sesión del teléfono de esa persona.
+  assert pg_temp.fila('public.sesiones_dispositivo', format('x.id = %L', pg_temp.k('c-res'))) #> '{0,revocada_en}' = 'null';
+  assert pg_temp.baja('res-a1') -> 'igual' = 'false';
+  assert pg_temp.fila('public.sesiones_dispositivo', format('x.id = %L', pg_temp.k('c-res'))) #> '{0,revocada_en}' <> 'null';
   assert pg_temp.falla($q$select pg_temp.baja('ana')$q$) ->> 'codigo' = 'P0001' and pg_temp.activo('ana'), 'queda sin jefe';
   perform pg_temp.vuelve('luz');
   assert pg_temp.baja('ana', gen_random_uuid()) -> 'igual' = 'false' and not pg_temp.activo('ana'), 'se retira';

@@ -127,7 +127,7 @@ end $$;
 -- ── Jefe A: un update guarda solo lo que cambió ────────────────────────────────
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000000f1');
-select app.fn_editar_persona('00000000-0000-0000-0000-0000000000e1', 'nombre_completo', 'Residente Uno A Mat');
+update public.personal set nombre_completo = 'Residente Uno A Mat' where id = '00000000-0000-0000-0000-0000000000e1';
 update public.configuracion_servicio set umbrales = jsonb_set(umbrales, '{hb_minima_cirugia}', '9');
 reset role;
 -- Sin cambio real (servicios no lleva versión; actualizado_en no cuenta): no deja fila. Desde
@@ -241,6 +241,7 @@ select app.declarar_personal('00000000-0000-0000-0000-0000000000c1');
 -- El jefe no tiene sesión de dispositivo: solo le quedan las cabeceras genéricas
 select pg_temp.como('00000000-0000-0000-0000-0000000000f1');
 select set_config('request.headers', '{"user-agent": "Navegador del jefe", "x-forwarded-for": "192.0.2.44"}', true);
+-- Por la función de la ficha (1335) queda igual que directo.
 select app.fn_editar_persona('00000000-0000-0000-0000-0000000000e1', 'nombre_completo', 'Residente Uno A Vesp');
 select set_config('request.headers', '', true);
 reset role;

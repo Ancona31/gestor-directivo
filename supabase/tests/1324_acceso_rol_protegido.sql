@@ -153,7 +153,7 @@ begin
   assert pg_temp.ordenar('1,2,3,5,6', '1,2,3,5') = '22023';
   assert pg_temp.ordenar('1,1', '1,2,3,5') = '22023';
   -- Quien se dio de baja sale del rol, aunque la pantalla vieja lo traiga.
-  perform app.fn_baja_persona(pg_temp.id('5'));
+  update public.personal set activo = false where id = pg_temp.id('5');
   assert pg_temp.ordenar('2,1,3,5', '1,2,3,5') = 'bien' and pg_temp.rol() = '2,1,3', pg_temp.rol();
 
   -- La vecina: no toca lo de A, no ve quién, y su servicio sigue apagado.

@@ -23,7 +23,19 @@ language sql as $$
   select set_config('request.jwt.claim.sub', coalesce(usuario::text, ''), true),
          set_config('request.jwt.claims', format('{"session_id": "%s"}', pg_temp.u('99')), true)
 $$;
--- Lo que hace la app (1334 y 1335): «sí» si cambió, o el SQLSTATE si la base lo negó.
+-- Lo que hace un PATCH a la Data API: cuántas filas cambió, o el SQLSTATE si la base lo negó.
+create or replace function pg_temp.escribe(persona text, cambio text) returns text
+language plpgsql as $$
+declare
+  n integer;
+begin
+  execute format('update public.personal set %s where id = %L', cambio, pg_temp.u(persona));
+  get diagnostics n = row_count;
+  return n::text;
+exception when others then
+  return sqlstate;
+end $$;
+-- Lo que hace la app (1335 y 1336): «sí» si cambió, o el SQLSTATE si la base lo negó.
 create or replace function pg_temp.cambia(persona text, campo text, valor text) returns text
 language plpgsql as $$
 declare
@@ -42,18 +54,6 @@ exception when others then
 end $$;
 create or replace function pg_temp.nombre(persona text) returns text
 language sql as $$ select nombre_completo from public.personal where id = pg_temp.u(persona) $$;
--- Lo que hace un PATCH a la Data API. Desde 1336 no escribe nadie: siempre 42501.
-create or replace function pg_temp.directo(persona text, cambio text) returns text
-language plpgsql as $$
-declare
-  n integer;
-begin
-  execute format('update public.personal set %s where id = %L', cambio, pg_temp.u(persona));
-  get diagnostics n = row_count;
-  return n::text;
-exception when others then
-  return sqlstate;
-end $$;
 
 -- ── Datos ──────────────────────────────────────────────────────────────────────────────────────
 insert into public.unidades (id, nombre, zona_horaria) values
@@ -102,26 +102,37 @@ set local role authenticated;
 do $$
 declare
   jefe text;
+  cambio text;
 begin
   perform pg_temp.cuenta(pg_temp.u('f3'));
   assert app.es_jefe() and (app.jefe()).tipo = 'medico_base', 'la suplencia está vigente';
   assert (select count(*) from public.personal where tipo = 'jefe') = 3, 'los sigue viendo';
   foreach jefe in array array['e1', 'e7', 'e8'] loop
+    foreach cambio in array array['nombre_completo = ''Otro Nombre''', 'telegram_usuario = ''otro''',
+                                  'activo = not activo'] loop
+      assert pg_temp.escribe(jefe, cambio) = '0', jefe || ': ' || cambio;
+    end loop;
     assert pg_temp.cambia(jefe, 'nombre_completo', 'Otro Nombre') = '42501', jefe;
     assert pg_temp.cambia(jefe, 'telegram_usuario', 'otro') = '42501', jefe;
     assert pg_temp.cambia(jefe, 'activo', 'false') = '42501', jefe;
     assert pg_temp.cambia(jefe, 'activo', 'true') = '42501', jefe;
-    assert pg_temp.directo(jefe, 'nombre_completo = ''Otro Nombre''') = '42501', jefe;
-    assert pg_temp.directo(jefe, 'activo = not activo') = '42501', jefe;
   end loop;
-  -- A todos, uno por uno: solo cambian los que sí lleva.
-  perform pg_temp.cambia(x, 'telegram_usuario', 'todos')
-     from unnest(array['e1', 'e2', 'e3', 'e4', 'e5', 'e6', 'e7', 'e8', 'e9']) x;
+  -- A todos de una vez: solo cambian los que sí lleva.
+  update public.personal set telegram_usuario = 'todos';
   assert (select array_agg(t.personal_id order by t.personal_id) from app.personal_telegram() t
            where t.telegram_usuario = 'todos')
          = array[pg_temp.u('e3'), pg_temp.u('e4'), pg_temp.u('e5'), pg_temp.u('e6')], 'solo su personal';
+  -- Y uno por uno, por la función.
+  perform pg_temp.cambia(x, 'telegram_usuario', 'todos_dos')
+     from unnest(array['e1', 'e2', 'e3', 'e4', 'e5', 'e6', 'e7', 'e8', 'e9']) x;
+  assert (select array_agg(t.personal_id order by t.personal_id) from app.personal_telegram() t
+           where t.telegram_usuario = 'todos_dos')
+         = array[pg_temp.u('e3'), pg_temp.u('e4'), pg_temp.u('e5'), pg_temp.u('e6')], 'solo su personal, por la función';
   -- Médicos de base y residentes, igual que siempre: nombre, baja y reactivación.
   foreach jefe in array array['e5', 'e6'] loop
+    assert pg_temp.escribe(jefe, 'nombre_completo = nombre_completo || '' Bis''') = '1', jefe;
+    assert pg_temp.escribe(jefe, 'activo = false') = '1', jefe;
+    assert pg_temp.escribe(jefe, 'activo = true') = '1', jefe;
     assert pg_temp.cambia(jefe, 'nombre_completo', pg_temp.nombre(jefe) || ' Bis') = 'sí', jefe;
     assert pg_temp.cambia(jefe, 'activo', 'false') = 'sí', jefe;
     assert pg_temp.cambia(jefe, 'activo', 'true') = 'sí', jefe;
@@ -145,17 +156,22 @@ declare
 begin
   perform pg_temp.cuenta(pg_temp.u('f1'));
   foreach quien in array array['e1', 'e7', 'e8', 'e3', 'e5', 'e6'] loop
+    assert pg_temp.escribe(quien, 'nombre_completo = nombre_completo || '' T''') = '1', quien;
+    assert pg_temp.escribe(quien, 'telegram_usuario = ''titular''') = '1', quien;
     assert pg_temp.cambia(quien, 'nombre_completo', pg_temp.nombre(quien) || ' T') = 'sí', quien;
-    assert pg_temp.cambia(quien, 'telegram_usuario', 'titular') = 'sí', quien;
-    assert pg_temp.directo(quien, 'nombre_completo = ''Directo''') = '42501', quien;
+    assert pg_temp.cambia(quien, 'telegram_usuario', 'titular_dos') = 'sí', quien;
   end loop;
-  assert pg_temp.cambia('e7', 'activo', 'false') = 'sí', 'da de baja al otro titular';
+  assert pg_temp.escribe('e7', 'activo = false') = '1', 'da de baja al otro titular';
+  assert pg_temp.escribe('e1', 'activo = false') = 'P0001', 'el servicio no se queda sin jefe';
   assert pg_temp.cambia('e1', 'activo', 'false') = 'P0001', 'el servicio no se queda sin jefe';
   -- El dado de baja ya no cambia nada.
   perform pg_temp.cuenta(pg_temp.u('f7'));
+  assert pg_temp.escribe('e1', 'nombre_completo = ''Otro''') = '0';
   assert pg_temp.cambia('e1', 'nombre_completo', 'Otro') = '42501';
   perform pg_temp.cuenta(pg_temp.u('f1'));
-  assert pg_temp.cambia('e7', 'activo', 'true') = 'sí', 'y lo reactiva';
+  assert pg_temp.escribe('e7', 'activo = true') = '1', 'y lo reactiva';
+  assert pg_temp.cambia('e7', 'activo', 'false') = 'sí' and pg_temp.cambia('e7', 'activo', 'true') = 'sí',
+    'y por las funciones';
 end $$;
 reset role;
 
@@ -168,6 +184,7 @@ declare
 begin
   perform pg_temp.cuenta(pg_temp.u('f1'));
   foreach quien in array array['e1', 'e7', 'e5', 'e6'] loop
+    assert pg_temp.escribe(quien, 'nombre_completo = ''Otro''') = '0', quien;
     assert pg_temp.cambia(quien, 'nombre_completo', 'Otro') = '42501', quien;
     assert pg_temp.cambia(quien, 'activo', 'false') = '42501', quien;
   end loop;
@@ -185,14 +202,15 @@ begin
   foreach usuario in array array['f4', 'f5', 'd6'] loop
     perform pg_temp.cuenta(pg_temp.u(usuario));
     foreach quien in array array['e1', 'e7', 'e5', 'e6'] loop
+      assert pg_temp.escribe(quien, 'nombre_completo = ''Otro''') = '0', usuario || ' → ' || quien;
       assert pg_temp.cambia(quien, 'nombre_completo', 'Otro') = '42501', usuario || ' → ' || quien;
       assert pg_temp.cambia(quien, 'activo', 'false') = '42501', usuario || ' → ' || quien;
-      assert pg_temp.directo(quien, 'activo = false') = '42501', usuario || ' → ' || quien;
+      assert pg_temp.escribe(quien, 'activo = false') = '0', usuario || ' → ' || quien;
     end loop;
   end loop;
   perform pg_temp.cuenta(null);
-  assert pg_temp.cambia('e1', 'nombre_completo', 'Otro') = '42501', 'sin sesión';
-  assert pg_temp.directo('e1', 'nombre_completo = ''Otro''') = '42501', 'sin sesión, directo';
+  assert pg_temp.escribe('e1', 'nombre_completo = ''Otro''') = '0', 'sin sesión';
+  assert pg_temp.cambia('e1', 'nombre_completo', 'Otro') = '42501', 'sin sesión, por la función';
 end $$;
 reset role;
 
@@ -204,11 +222,11 @@ declare
 begin
   foreach usuario in array array['f1', 'f3'] loop
     perform pg_temp.cuenta(pg_temp.u(usuario));
-    assert pg_temp.directo('e3', 'tipo = ''jefe''') = '42501', usuario;
-    assert pg_temp.directo('e1', 'tipo = ''medico_base''') = '42501', usuario;
-    assert pg_temp.directo('e3', format('auth_user_id = %L', pg_temp.u('f1'))) = '42501', usuario;
-    assert pg_temp.directo('e1', 'requiere_segundo_factor = false') = '42501', usuario;
-    assert pg_temp.directo('e1', format('servicio_id = %L', pg_temp.u('b2'))) = '42501', usuario;
+    assert pg_temp.escribe('e3', 'tipo = ''jefe''') = '42501', usuario;
+    assert pg_temp.escribe('e1', 'tipo = ''medico_base''') = '42501', usuario;
+    assert pg_temp.escribe('e3', format('auth_user_id = %L', pg_temp.u('f1'))) = '42501', usuario;
+    assert pg_temp.escribe('e1', 'requiere_segundo_factor = false') = '42501', usuario;
+    assert pg_temp.escribe('e1', format('servicio_id = %L', pg_temp.u('b2'))) = '42501', usuario;
     begin
       insert into public.personal (unidad_id, servicio_id, tipo, nombre_completo)
       values (pg_temp.u('a1'), pg_temp.u('b1'), 'jefe', 'Jefe Directo');
@@ -236,16 +254,22 @@ begin
   perform pg_temp.cuenta(pg_temp.u('f2'));
   assert not exists (select from public.personal where servicio_id = pg_temp.u('b1')), 'B no ve a A';
   foreach quien in array array['e1', 'e7', 'e8', 'e3', 'e5', 'e6'] loop
+    assert pg_temp.escribe(quien, 'nombre_completo = ''Vecino''') = '0', quien;
+    assert pg_temp.escribe(quien, 'activo = false') = '0', quien;
     assert pg_temp.cambia(quien, 'nombre_completo', 'Vecino') = 'P0002', quien;
     assert pg_temp.cambia(quien, 'activo', 'false') = 'P0002', quien;
   end loop;
-  assert pg_temp.cambia('e2', 'nombre_completo', 'Titular B Nuevo') = 'sí', 'lo suyo, sí';
-  assert pg_temp.cambia('e9', 'nombre_completo', 'Base B Nuevo') = 'sí', 'lo suyo, sí';
+  assert pg_temp.escribe('e2', 'nombre_completo = ''Titular B Nuevo''') = '1', 'lo suyo, sí';
+  assert pg_temp.escribe('e9', 'nombre_completo = ''Base B Nuevo''') = '1', 'lo suyo, sí';
+  assert pg_temp.cambia('e2', 'nombre_completo', 'Titular B Dos') = 'sí', 'lo suyo, sí, por la función';
+  assert pg_temp.cambia('e9', 'nombre_completo', 'Base B Dos') = 'sí', 'lo suyo, sí, por la función';
   foreach usuario in array array['f1', 'f3'] loop
     perform pg_temp.cuenta(pg_temp.u(usuario));
     foreach quien in array array['e2', 'e9'] loop
+      assert pg_temp.escribe(quien, 'nombre_completo = ''Vecino''') = '0', usuario || ' → ' || quien;
       assert pg_temp.cambia(quien, 'nombre_completo', 'Vecino') = 'P0002', usuario || ' → ' || quien;
       assert pg_temp.cambia(quien, 'activo', 'false') = 'P0002', usuario || ' → ' || quien;
+      assert pg_temp.escribe(quien, 'activo = false') = '0', usuario || ' → ' || quien;
     end loop;
   end loop;
 end $$;

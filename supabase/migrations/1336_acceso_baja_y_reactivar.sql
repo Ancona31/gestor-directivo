@@ -1,4 +1,4 @@
--- 1335 · Acceso: dar de baja y reactivar, cada una en un solo paso de la base. Origen:
+-- 1336 · Acceso: dar de baja y reactivar, cada una en un solo paso de la base. Origen:
 -- docs/propuestas/fase-1-guardados.md §3. Sustituyen la escritura directa de 0250.
 --
 --  · app.fn_baja_persona: sale de la lista de nombres y del rol, y se cierran sus accesos (disparadores de 0050, 0171 y

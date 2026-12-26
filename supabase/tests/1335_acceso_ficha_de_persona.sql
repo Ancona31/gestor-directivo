@@ -1,9 +1,10 @@
--- 1334 · Un dato de la ficha con la regla común. Encendida: choca solo el mismo dato, con quién y cuándo; lo que otra
+-- 1335 · Un dato de la ficha con la regla común. Encendida: choca solo el mismo dato, con quién y cuándo; lo que otra
 -- persona cambió en otro dato no estorba; «Deshacer» respeta lo de otra persona y la clave no guarda dos veces. Apagada:
 -- tampoco se pisa el mismo dato ni se rechaza por otro. Titular y suplente vigente, sí; los datos de un jefe, solo el
--- titular; nadie más, y la vecina no ve ni toca.
+-- titular; nadie más, y ni la vecina ni otro servicio del mismo hospital ven ni tocan.
 begin;
 \ir lib/acceso_dos_hospitales.sql
+\ir lib/acceso_otro_servicio.sql
 create function pg_temp.pon(p text, campo text, valor text, visto text default '-', clave uuid default null) returns jsonb
 language sql as $$ select app.fn_editar_persona(pg_temp.k(p), campo, valor,
   case when visto is distinct from '-' then jsonb_build_object(campo, visto) end, clave) $$;
@@ -153,7 +154,8 @@ end $$;
 
 -- Quién puede.
 do $$
-declare quien text; persona text; antes jsonb := pg_temp.esta('res-a1'); jefa jsonb := pg_temp.esta('ana'); f jsonb;
+declare quien text; persona text; antes jsonb := pg_temp.esta('res-a1'); jefa jsonb := pg_temp.esta('ana');
+  otro jsonb := pg_temp.esta('res-o1'); f jsonb;
 begin
   foreach quien in array array['caro', 'dora', 'res', null] loop
     perform pg_temp.soy(quien);
@@ -168,9 +170,24 @@ begin
     assert f ->> 'codigo' = 'P0002' and f -> 'detalle' = 'null', 'la vecina no toca ni se entera: ' || f::text;
   end loop;
   perform pg_temp.pon('res-b1', 'grado', 'R2', 'R1');
+  -- Otro servicio del mismo hospital: tampoco, de ida ni de vuelta; lo suyo, sí.
+  perform pg_temp.soy('sara');
+  foreach persona in array array['res-a1', 'caro', 'ana'] loop
+    f := pg_temp.no(persona, 'nombre_completo', 'De Otro Servicio', 'x');
+    assert f ->> 'codigo' = 'P0002' and f -> 'detalle' = 'null', 'otro servicio no toca ni se entera: ' || f::text;
+  end loop;
+  perform pg_temp.pon('med-o', 'turno', 'matutino', null);
+  foreach quien in array array['ana', 'beto'] loop
+    perform pg_temp.soy(quien);
+    foreach persona in array array['res-o1', 'med-o', 'sara'] loop
+      f := pg_temp.no(persona, 'nombre_completo', 'De Otro Servicio', 'x');
+      assert f ->> 'codigo' = 'P0002' and f -> 'detalle' = 'null', quien || ' a ' || persona || ': ' || f::text;
+    end loop;
+  end loop;
   perform pg_temp.soy('ana');
   assert pg_temp.no('res-b1', 'grado', 'R3') ->> 'codigo' = 'P0002' and pg_temp.no('vera', 'nombre_completo', 'Otra Vecina') ->> 'codigo' = 'P0002';
-  assert pg_temp.esta('res-a1') = antes and pg_temp.esta('ana') = jefa and pg_temp.esta('res-b1') ->> 'grado' = 'R2';
+  assert pg_temp.esta('res-a1') = antes and pg_temp.esta('ana') = jefa and pg_temp.esta('res-b1') ->> 'grado' = 'R2'
+     and pg_temp.esta('res-o1') = otro and pg_temp.esta('med-o') ->> 'turno' = 'matutino';
   assert not has_function_privilege('anon', 'app.fn_editar_persona(uuid, text, text, jsonb, uuid)', 'execute')
      and not has_function_privilege('service_role', 'app.fn_editar_persona(uuid, text, text, jsonb, uuid)', 'execute')
      and not has_function_privilege('authenticated', 'app.persona_de_la_jefatura(public.personal, uuid)', 'execute');

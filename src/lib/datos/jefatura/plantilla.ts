@@ -114,7 +114,7 @@ export async function altaResidente(
 }
 
 /**
- * Cambia un dato de la ficha (app.fn_editar_persona, 1334). Se compara solo ese dato con el que se
+ * Cambia un dato de la ficha (app.fn_editar_persona, 1335). Se compara solo ese dato con el que se
  * veía al abrir: lo que otra persona haya cambiado en lo demás no estorba. `igual`: ya decía eso.
  * `valor`: como quedó guardado, para «Deshacer».
  */
@@ -181,7 +181,7 @@ async function conElTelegram(
 /**
  * Baja lógica (app.fn_baja_persona: sale de la lista de nombres y, si es médico de base, del rol) o
  * reactivación (app.fn_reactivar_persona: al médico de base se le devuelve `lugarPrevio` en el rol
- * si sigue libre; si no, entra al final). Un solo paso en la base (1335). `igual`: ya estaba así.
+ * si sigue libre; si no, entra al final). Un solo paso en la base (1336). `igual`: ya estaba así.
  * `deshace`: el cambio que se deshace; si después alguien la cambió otra vez, no se pisa.
  */
 export async function cambiarActivo(
