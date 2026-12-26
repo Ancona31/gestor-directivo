@@ -125,6 +125,7 @@ export function EmbudoFuera({
                   const comun = {
                     choque,
                     paciente: p.nombre,
+                    zona: reloj.zona,
                     tuyo: `${queYDonde({ ...plan, motivo_texto: plan.motivoTexto ?? null })} · liberar la ${cama}`,
                   };
                   if (!hay?.cama) return { ...comun, elegir: null };
@@ -253,6 +254,7 @@ export function EmbudoRegreso({
                   const comun = {
                     choque,
                     paciente: p.nombre,
+                    zona: reloj.zona,
                     tuyo: `Regresó${a && "cama" in a ? ` a la ${a.cama}` : ""}`,
                   };
                   if (!hay?.cama) return { ...comun, elegir: null };

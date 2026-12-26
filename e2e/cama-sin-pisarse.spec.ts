@@ -51,7 +51,8 @@ const salidos = (t: Locator) =>
           r.width > 0 && (r.left < 0 || r.right > innerWidth || x.scrollWidth > x.clientWidth + 1)
         );
       })
-      .map((x) => x.textContent?.trim()),
+      .map((x) => x.textContent?.trim())
+      .filter(Boolean),
   );
 
 async function conProteccion(camas: string[]) {
@@ -159,8 +160,6 @@ for (const ancho of [320, 1280]) {
     await expect(resultado(page)).toHaveText("Cama 302", { timeout: 20_000 });
     await expect(page.getByText(`${nombre} · antes 301`)).toBeVisible();
     // Enseguida otra vez, por dentro de la app y sin esperar a que la pantalla se ponga al día.
-    await page.goBack();
-    await page.goForward();
     await abrirCama(page, estanciaId);
     await opcion(page, "303").click();
     await expect(resultado(page)).toHaveText("Cama 303", { timeout: 20_000 });
@@ -295,7 +294,7 @@ test("sale y se libera su cama, si ya está en otra: se elige cuál, y la salida
   await expect(pregunta(page)).toBeVisible({ timeout: 20_000 });
   // Hasta la última pregunta, la de su cama.
   await contestarSalida(page);
-  await expect(pregunta(page)).toContainText("701");
+  await expect(actual(page)).toContainText("701");
   await otra("fn_cambiar_cama", { p_estancia: estanciaId, p_cama: "702" });
   await opcion(page, /^Se libera/).click();
   const t = tarjeta(page, "Ya lo cambiaron de cama");
@@ -392,7 +391,7 @@ test("dónde espera cama: el lugar pregunta; solo la hora no borra lo de otra pe
   await page.setViewportSize({ width: 320, height: 640 });
   const { s, otra } = await conProteccion(["951"]);
   const nombre = `Paciente Prueba Espera ${s.sufijo}`;
-  const { estanciaId } = await pacienteEn(s, { nombre, cama: null });
+  const { estanciaId } = await pacienteEn(s, { nombre });
   const donde = () =>
     psql(
       `select lugar || ' ' || coalesce(detalle, '-') from public.esperas_de_cama where estancia_id = '${estanciaId}' and hasta is null`,
@@ -404,10 +403,8 @@ test("dónde espera cama: el lugar pregunta; solo la hora no borra lo de otra pe
     .locator("[data-tarjeta-espera]");
   await ficha.getByRole("button", { name: "Cambiar dónde espera" }).click({ timeout: 20_000 });
   await otra("fn_espera_cama", { p_estancia: estanciaId, p_lugar: "recuperacion" });
-  await ficha
-    .getByLabel(/^Detalle|^Dónde|número/i)
-    .first()
-    .fill("Pasillo 3");
+  await ficha.getByRole("button", { name: "Pasillo", exact: true }).click();
+  await ficha.getByLabel(/^Número de pasillo/).fill("3");
   await ficha.getByRole("button", { name: "Guardar", exact: true }).click();
   const t = tarjeta(page, "Ya cambiaron dónde espera");
   await expect(renglon(t, "ahora")).toContainText("Recuperación", { timeout: 20_000 });

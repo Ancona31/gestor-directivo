@@ -247,11 +247,12 @@ export const alDeshacer = (
   r: RespuestaSalida<unknown>,
   paciente: string,
   tuyo: string,
+  zona: string | null,
 ): string | null | PreguntaDeChoque =>
   r.ok
     ? null
     : r.choque
-      ? { choque: r.choque, paciente, tuyo, deshacer: true, elegir: null }
+      ? { choque: r.choque, paciente, tuyo, zona, deshacer: true, elegir: null }
       : r.error;
 
 /**
@@ -871,6 +872,7 @@ export function EmbudoCama({
   apartadas?: readonly CamaApartada[];
 }) {
   const router = useRouter();
+  const { zona } = useReloj();
   const v = useCamaVista(p);
   // Todo lo que se pregunta y se dice es con la cama que se veía al abrir.
   const { cama: antes, ajena } = v.visto.cama;
@@ -901,7 +903,7 @@ export function EmbudoCama({
     poner: (visto: LoVistoDeCama) => Promise<ResultadoGuardado>,
   ): ChoqueDelEmbudo {
     const hay = camaDelChoque(choque);
-    const comun = { choque, paciente: p.nombre, tuyo: decir(tuyo) };
+    const comun = { choque, paciente: p.nombre, zona, tuyo: decir(tuyo) };
     if (!hay) return { ...comun, elegir: null };
     const enOtro = hay.ajena && !ajena;
     return {
@@ -945,7 +947,7 @@ export function EmbudoCama({
               hacer: async () => {
                 const r = await deshacerCamaAccion(p.estanciaId, clave, suya).catch(noSabemos);
                 if (r.ok) volvio = r.valor.cama;
-                return alDeshacer(r, p.nombre, puesta);
+                return alDeshacer(r, p.nombre, puesta, zona);
               },
             },
             textoDeshecho: () =>
