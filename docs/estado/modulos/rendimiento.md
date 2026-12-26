@@ -81,8 +81,8 @@ Usa la app completa y los datos de demostración. Todos los módulos usan sus me
 
 ## Relevo
 RELEVO 26-dic-2026
-- **Pedido en curso y en qué paso va:** 2026-12-26-15 (que las sesiones se resuman solas y sigan). Construido y probado; falta que su CI quede en verde y que lo revise y una el Project Manager.
-- **Rama y PR:** `rendimiento-autolimpieza`, PR 246, solo `.claude/`. Este relevo está en `rendimiento-relevo`, sin PR.
+- **Terminado:** pedido 2026-12-26-15 (que las sesiones se resuman solas y sigan), PR 246 en verde; lo revisa Acceso.
+- **Rama y PR:** `rendimiento-autolimpieza`, PR 246, solo `.claude/`. Este relevo, en `rendimiento-relevo`.
 - **Revisiones entregadas:** PR 236 y 243, pasan; PR 240 (`762b8dad`) y 242 (`1ce43ffe`), pasan ya corregidos. PR 238 (`24fe0c88`): pasan sus tres correcciones; quedó una falla media: con la nota abierta, elegir el material de la reintervención cambia el pedido de la cirugía ya hecha, porque `material_desde` solo mira cirugías cerradas. Se corrige en ese mismo PR; cuando Material la tenga, comprobar solo ese caso. La hora de salida mal capturada va en el siguiente PR de Material.
 - **En curso:** pedido 2026-12-26-28, comprobar el PR 249 de Base, con un ayudante. El detalle está en el mensaje del Project Manager; la respuesta va solo por mensaje.
 - **Entregado:** pedido 2026-12-26-24 (PR 244, `3b4cb675`), solo por mensaje. Cuando Quirófano corrija, comprobar solo eso.
@@ -90,4 +90,4 @@ RELEVO 26-dic-2026
 - **Lo que no sirvió:** cambiar la clave a media sesión; avisar solo al cerrar el turno (un turno largo se resume antes).
 - **Para revisar pantallas:** con una hoja abierta la app aplaza el refresco en vivo, y lo propio no se relee: probar con dos personas distintas y la hoja cerrada. Un enlace nuevo de la misma persona deja sin efecto su sesión anterior.
 - **Preguntas abiertas:** ninguna.
-- **Primer paso:** ver el CI del PR 246 y avisar al Project Manager en verde.
+- **Primer paso:** entregar el pedido 28. Cuando se una el PR 246, traer `develop` a la carpeta principal.
