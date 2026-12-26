@@ -428,6 +428,16 @@ test("el jefe anula el documento desde el lector, con motivo", async ({
   const lector = page.getByRole("dialog", { name: "Hoja equivocada" });
   await expect(lector.locator("[data-hoja-actual]")).toHaveText("Hoja 1 de 1");
   await foto(page, "lector-390-jefe");
+  // Mantener el toque enseña el nombre y, al soltar, no hace nada.
+  const botonAnular = lector.getByRole("button", { name: "Anular…" });
+  const dedo = await dedosEn(page);
+  const centro = await puntoDe(botonAnular);
+  await dedo.manda("touchStart", [centro]);
+  await expect(botonAnular.locator("[data-nombre-del-boton]")).toBeInViewport({ ratio: 0.99 });
+  await foto(page, "lector-390-nombre");
+  await dedo.manda("touchEnd", []);
+  await expect(botonAnular.locator("[data-nombre-del-boton]")).toHaveCount(0);
+  await expect(page.getByRole("dialog", { name: "Anular adjunto" })).toBeHidden();
   await lector.getByRole("button", { name: "Anular…" }).tap();
   const anular = page.getByRole("dialog", { name: "Anular adjunto" });
   // Arrepentirse regresa al documento, donde iba.

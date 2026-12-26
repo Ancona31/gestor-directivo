@@ -247,7 +247,7 @@ function Documento({
       <header
         className={`${VIDRIO} absolute! inset-x-0 top-0 z-2 before:hidden! flex items-center gap-2 pt-[max(8px,env(safe-area-inset-top))] pr-[max(8px,env(safe-area-inset-right))] pb-2 pl-[max(8px,env(safe-area-inset-left))]`}
       >
-        <BotonDeBarra etiqueta="Cerrar" icono="cruz" alTocar={alCerrar} />
+        <BotonDeBarra etiqueta="Cerrar" icono="cruz" alTocar={alCerrar} nombreAl="izquierda" />
         <div className="min-w-0 flex-1 text-center">
           <h2 className="truncate text-encabezado text-texto">{titulo}</h2>
           <p className="truncate text-pie text-texto-secundario tabular-nums">
@@ -375,12 +375,16 @@ function Centro({
   );
 }
 
+const PARA_VER_EL_NOMBRE = 450;
+
+/** Solo el ícono; el nombre lo dice el lector de pantalla, el cursor y, con el dedo, mantener el toque. */
 function BotonDeBarra({
   etiqueta,
   icono,
   alTocar,
   apagado = false,
   ocupado = false,
+  nombreAl = "derecha",
   className,
 }: {
   etiqueta: string;
@@ -388,9 +392,20 @@ function BotonDeBarra({
   alTocar: () => void;
   apagado?: boolean;
   ocupado?: boolean;
+  /** De qué lado se alinea el nombre, para que no se salga de la pantalla; «arriba», en la barra de abajo. */
+  nombreAl?: "izquierda" | "derecha" | "arriba";
   className?: string;
 }) {
   const quieto = apagado || ocupado;
+  const [conNombre, setConNombre] = useState(false);
+  const espera = useRef(0);
+  useEffect(() => () => window.clearTimeout(espera.current), []);
+  const soltar = () => {
+    window.clearTimeout(espera.current);
+    setConNombre(false);
+  };
+  // Quien mantuvo el toque solo quería leer el nombre: al soltar no se hace nada.
+  const toque = toqueDirecto(quieto || conNombre ? undefined : alTocar);
   return (
     <button
       type="button"
@@ -398,13 +413,37 @@ function BotonDeBarra({
       title={etiqueta}
       aria-disabled={quieto || undefined}
       aria-busy={ocupado || undefined}
-      {...toqueDirecto(quieto ? undefined : alTocar)}
+      onClick={toque.onClick}
+      onTouchStart={() => {
+        window.clearTimeout(espera.current);
+        espera.current = window.setTimeout(() => setConNombre(true), PARA_VER_EL_NOMBRE);
+      }}
+      onTouchEnd={(e) => {
+        toque.onTouchEnd(e);
+        soltar();
+      }}
+      onTouchCancel={soltar}
+      onContextMenu={(e) => conNombre && e.preventDefault()}
       className={clases(
-        "boton-resorte relative inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-relleno text-texto after:absolute after:-inset-0.5 after:content-[''] aria-disabled:opacity-40",
+        "boton-resorte relative touch-manipulation select-none [-webkit-touch-callout:none] inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-relleno text-texto after:absolute after:-inset-0.5 after:content-[''] aria-disabled:opacity-40",
         className,
       )}
     >
       {ocupado ? <IndicadorActividad /> : <Icono nombre={icono} tamano={18} grosor={2.3} />}
+      {conNombre ? (
+        <span
+          aria-hidden
+          data-nombre-del-boton=""
+          className={clases(
+            "vidrio vidrio-menu pointer-events-none absolute z-1 rounded-[12px] px-3 py-2 text-pie whitespace-nowrap text-texto shadow-flotante transition-opacity duration-150 starting:opacity-0",
+            nombreAl === "arriba" ? "bottom-full left-1/2 mb-2 -translate-x-1/2" : "top-full mt-2",
+            nombreAl === "derecha" && "right-0",
+            nombreAl === "izquierda" && "left-0",
+          )}
+        >
+          {etiqueta}
+        </span>
+      ) : null}
     </button>
   );
 }
@@ -425,6 +464,7 @@ function Flecha({
         icono={icono}
         alTocar={alTocar ?? (() => {})}
         apagado={alTocar === null}
+        nombreAl="arriba"
         className="size-11! bg-transparent!"
       />
     </div>
