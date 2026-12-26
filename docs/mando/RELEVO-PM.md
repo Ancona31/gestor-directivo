@@ -15,9 +15,10 @@ Lo que solo estaba en la conversación. El estado de cada pedido está en `TABLE
 | 262 Acceso, cierre de la fase 1 | 1335 a 1337 | Ya revisado (5ca72a55); ver sus archivos. Se le suma «Dejar…» en cinco pantallas del 251: Base revisa solo eso. La protección de Acceso no se enciende sin este PR. Al unirse el 251, avisar a Acceso para que traiga `develop` y corra sus pruebas. Quitar la escritura directa: rama aparte, sin PR; pedirla días después de publicarse |
 | 257 Quirófano, fase 1 (1 de 5) | Por dar, desde 1345 | Esperar su REPORTE y asignar revisor. Se le pidió pasar ahí dos pruebas inestables corregidas |
 | 265 Base, tipos de cuenta | 1319 | Solo pruebas. Ya revisado por Acceso. Antes del 251; si el 251 queda listo primero, darle otro número. Archivos vistos |
-| 259 y 260 Base, fase 2 | Por dar | Los revisa Rendimiento (46). 259 después de Acceso y Piso; 260 al final, con `develop` al día. Archivos vistos |
+| 259 y 260 Base, fase 2 | Por dar | 259: lo revisa Rendimiento (46); va después de Acceso y Piso. 260: Base lo corrige y saca una parte a un PR chico, que necesita número pronto; el resto va al final, con `develop` al día |
+| 266 Material, fase 1 | 1340 a 1343 | Esperar su REPORTE; lo revisa Quirófano |
 
-   Sin migración: 261 (Acceso, 44); 267 (Rendimiento, 46). Archivos vistos; 247 (Configuración en vivo: Quirófano corrige y Material comprueba).
+   Sin migración: 261 (Acceso, 44); 267 (ya revisado: unir en verde). Archivos vistos; 247 (Configuración en vivo: Quirófano corrige y Material comprueba).
 
 3. **Unir uno puede hacer chocar a los siguientes.** Le pasó al 241 después del 231 y el 232. Al unir, ver `mergeable_state` de los que siguen y pedir el arreglo de inmediato; si son de una misma sesión, que los junte.
 4. **La cola de pruebas es lo que retrasa todo:** unas 20 máquinas a la vez y cerca de una hora por PR. El PR 264, ya unido, la acorta. Al unir, la app se publica minutos antes que su base: avisar a Ángel de que ya puede probar solo cuando «Migraciones a staging» de ese commit termine bien. La 1318 ya entró y se comprobó; Ángel ya lo sabe. Pedir a las sesiones que no suban commits a medias y que junten PR. No cancelar corridas: el permiso se negó y no se busca otra forma.
