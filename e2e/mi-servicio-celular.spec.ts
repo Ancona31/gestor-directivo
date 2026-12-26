@@ -267,7 +267,13 @@ test("Con el dedo: a otro día por la tira, a otra semana por su flecha, y «Des
   await quieto(page);
   await cdp.send("Input.synthesizeScrollGesture", { x: 300, y: 500, xDistance: -255 });
   await expect(page.locator(`[data-dia='${e.dia(1)}']`)).toHaveAttribute("aria-pressed", "true");
-  await cdp.send("Input.synthesizeScrollGesture", { x: 300, y: 85, xDistance: -300 });
+  // La tira no siempre está a la misma altura: a quien modera le sale antes la franja de liberar.
+  const tira = await cajaVisible(page.locator(`[data-dia='${e.dia(1)}']`));
+  await cdp.send("Input.synthesizeScrollGesture", {
+    x: 300,
+    y: tira.y + tira.height / 2,
+    xDistance: -300,
+  });
   await expect(page.locator(`[data-dia='${e.dia(8)}']`)).toHaveAttribute("aria-pressed", "true");
   await ctx.close();
 });
