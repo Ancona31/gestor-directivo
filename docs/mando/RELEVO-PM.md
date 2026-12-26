@@ -4,7 +4,7 @@ Lo que solo estaba en la conversación. El estado de cada pedido y los números 
 
 ## Qué sigue
 
-1. **Preguntas a Ángel:** preguntado ahora, si la dirección fija del enlace público pide una clave corta una sola vez por teléfono (el PM lo recomienda). Mandó otra tanda (84 a 88): llegan causas y maquetas; se le enseñan de una en una y se construye cuando confirme. Avisarle en cuanto pueda probar completar pendientes (281): lo pidió. La burbuja de alergias en Quirófano (76) está aprobada, menos en la colegiada; Quirófano manda dos arreglos y se le enseñan con recomendación. La entrega de guardia (75) ya está aprobada; Piso abre el PR y pide número. Luego, de una en una, las dudas de alergias (en «Esperando a Ángel» del tablero) y las demás, sin prisa.
+1. **Preguntas a Ángel:** ninguna abierta; el enlace público va con dirección fija y sin clave, ya decidido: no volver a preguntarlo. Mandó otra tanda (84 a 88): llegan causas y maquetas; se le enseñan de una en una y se construye cuando confirme. Avisarle en cuanto pueda probar completar pendientes (281): lo pidió. La burbuja de alergias en Quirófano (76) está aprobada, menos en la colegiada; Quirófano manda dos arreglos y se le enseñan con recomendación. La entrega de guardia (75) ya está aprobada; Piso abre el PR y pide número. Luego, de una en una, las dudas de alergias (en «Esperando a Ángel» del tablero) y las demás, sin prisa.
 2. **Pruebas que se le pidieron y no ha contestado:** Acceso, con una persona ficticia (nombre, turno, baja y reactivar), y abrir el enlace del día desde su WhatsApp, la primera en un teléfono real. Ya sabe que puede probar alergias, Material y el primer bloque de Quirófano.
 3. **Unir, de uno en uno y en orden de número.** Regla en `PROJECT-MANAGER.md`: rápidas en verde sobre el `sha`, revisión y archivos vistos. `mergeable_state` puede salir `unstable` si solo faltan las largas; `mergeable` debe ser `true`. Unidos hoy con esta regla: 273, 259, 276, 286, 257, 284, 291, 288, 250, 290, 289 y 283. Última en `develop`: 1376 (comprobar que llegó al ambiente de pruebas y avisar a Ángel que puede probar camas y egresos; la 1375 ya llegó).
 
@@ -29,7 +29,7 @@ Lo que solo estaba en la conversación. El estado de cada pedido y los números 
 ## Decidido por el PM y ya contado a Ángel (puede cambiarlo)
 
 - La franja sustituye al aviso de las 14:00 y no se cierra con «×». Si faltan la de hoy y la de mañana, deja liberar las dos. En celular se quita mientras se coloca o mueve una cirugía.
-- El enlace del día también se comparte y se apaga desde Programación oficial. Apagarlo y volverlo a encender da uno nuevo. Un paciente quitado sale como «YA NO VA» en la versión siguiente y desaparece en la que sigue.
+- El enlace del día también se comparte y se apaga desde Programación oficial. Con la dirección fija (87), apagarlo y encenderlo conserva la misma; «Cambiar dirección» va aparte. Un paciente quitado sale como «YA NO VA» en la versión siguiente y desaparece en la que sigue.
 - Con «No aplica», la foto se esconde del renglón y se queda en el expediente.
 - Un prioritario del jefe «Con foto» detiene el alta hasta tener la foto, «No aplica» o que se quite la prioridad. Defunción, alta voluntaria y traslado no esperan.
 - Con la protección encendida, si otra persona ya puso el código de operación o de diagnóstico, se ve el aviso y se puede poner el propio encima; en la mesa, solo el servicio de la cirugía. El historial guarda los dos. Si lo cambia, avisar a Quirófano antes de encender.

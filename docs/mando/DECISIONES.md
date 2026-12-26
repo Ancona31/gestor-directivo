@@ -4,7 +4,7 @@ La más nueva arriba. Solo escribe el PM. Si una cambia, no se borra: se marca �
 
 | Fecha | Decisión | A qué afecta |
 |---|---|---|
-| 26-dic-2026 | Enlace público de la programación: «dicha direccion debe de ser la misma siempre para que todos la puedan guardar una vez y estarle consultado cada semana o dia»; con nombre del hospital, logo, fechas y opción de imprimir con formato. Cambia lo del 25-dic de que caduca al terminar el día. Falta que elija entre tres maquetas y cómo se entra | Quirófano |
+| 26-dic-2026 | Enlace público de la programación: «dicha direccion debe de ser la misma siempre para que todos la puedan guardar una vez y estarle consultado cada semana o dia»; con nombre del hospital, logo, fechas y opción de imprimir con formato. Cambia lo del 25-dic de que caduca al terminar el día. «Sin clave», también con la dirección fija. Falta que elija entre tres maquetas | Quirófano |
 | 26-dic-2026 | «la burbuja se ve bien solo que no me gusta com ose ve en la colegiada, tiene colisiones con otra parte del texto, como se podria corregir sin cambiar la estructura propia de la colegiada, el resto esta bien»: aprobada la burbuja de alergias en Quirófano (https://claude.ai/artifact/NnFCqKMTDH8JWX1HtSSQVi), menos en la colegiada, que se corrige sin cambiar su acomodo | Quirófano |
 | 26-dic-2026 | «Aprobar entrega»: así queda la entrega de guardia con todas las cirugías, el aviso de la entrega atrasada con «Recibido» y «De guardias anteriores» (https://claude.ai/artifact/WwTijiKWHgxii5BsnH82mi) | Piso |
 | 26-dic-2026 | «Tiene que ser algo pequeño, una burbujita pequeña donde se pueda dar clic y se pueda desplegar todo»: así van las alergias en Quirófano; la primera maqueta era «demasiado grande» y se hace otra | Quirófano |
