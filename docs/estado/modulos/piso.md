@@ -71,7 +71,7 @@ Buscado en todo `src/` y en las funciones vigentes de una base local con las 405
 
 ## RELEVO 26-dic-2026
 - **En qué va (26-dic, después de las 04:25 UTC). Rama con el relevo más nuevo: `piso/relevo` (sin PR; carpeta principal). Se pasa al siguiente PR que se suba.**
-  - **241** (1313): faltan dos e2e; `base-de-datos-horas` se canceló por límite de tiempo: repetirla una sola vez al terminar la corrida. Si se cancela otra vez, traer el cambio de Base que la parte en tres.
+  - **241** (1313): **todo en verde y avisado al PM (26-dic, 05:01 UTC)**. Espera a que se una; entonces, poner al día el 248 con su número 1318.
   - **242** (1314 y 1315, incluye el 240): corre con e7bdd3df, que declara por qué sus dos funciones no pisan guardados. En verde, avisar al PM; al unirse, cerrar el 240.
   - **248** · pedido 2026-12-26-16, entrega de guardia (`/home/user/piso-ent`, rama `piso/entrega-una-vez`, 7acf3ae8): **aprobado por Quirófano; no subirle nada más.** Se une en su turno: al unirse el 241, ponerlo al día y cambiar 1400 por **1318**.
     - Falla menor para el siguiente PR de la entrega (el de dos cirugías, si Ángel dice que sí): un operado en otra parte, sin cirugía registrada, ingresa 06:50, lo capturan tarde, cuando ya entró a una reoperación (12:00), y deja de salir como operado en la primera entrega. Causa: `c.entro <= e.creado_en` en la 1400.
