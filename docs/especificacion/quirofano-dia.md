@@ -74,6 +74,8 @@ Barras verdes, logo e identidad de la unidad configurados en Jefatura, texto aju
 - Internado: **¿Cómo sale?** (alta, prealta o en evolución y por qué) se decide en el cierre, no en
   Piso. Si una cirugía ya cerrada se quedó sin decirlo, al abrirla en Quirófano pide solo eso y el
   tablero lo marca en su detalle («Falta decir cómo sale»).
+  - Se dice una sola vez: si mientras tanto otra persona (o Piso) ya marcó otra cosa, queda la suya y la
+    pantalla dice cuál, de quién y cuándo. Piso puede cambiarla después.
 - Consulta externa: **¿A dónde va?** viene contestado según la solicitud (§3 bis).
 - También se puede cerrar a mano desde el módulo de Quirófano.
 - Cirugía sin cierre: reglas del 30-nov (tope de 6 horas, «Sin cierre registrado», nunca se inventa
