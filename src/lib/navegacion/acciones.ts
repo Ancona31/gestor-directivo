@@ -207,6 +207,8 @@ export interface PedidoDeAccion<A extends unknown[], R> {
 export interface EnvioSinRespuesta {
   id: string;
   nombre: string;
+  /** De qué paciente es, si se sabe y el nombre no lo dice ya. */
+  paciente: string | null;
   /** Lo que tampoco se ha guardado porque iba detrás. */
   detras: string | null;
   /** Cerrar sesión y parecidos: no se guarda nada, se hace. */
@@ -215,6 +217,26 @@ export interface EnvioSinRespuesta {
   reintentar: (() => void) | null;
   /** Se está mandando otra vez. */
   enviando: boolean;
+}
+
+/** Pacientes que tiene una pantalla: sus ids (su internamiento, sus pendientes) y su nombre. */
+export type PacientesALaVista = () => Iterable<{ ids: readonly string[]; nombre: string }>;
+const aLaVista = new Set<PacientesALaVista>();
+/** La pantalla dice qué pacientes tiene, para que el aviso de un envío diga de quién es. */
+export function decirDeQuien(pacientes: PacientesALaVista): () => void {
+  aLaVista.add(pacientes);
+  return () => aLaVista.delete(pacientes);
+}
+const ID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
+/** El paciente de un envío, por los ids que manda. Si no se reconoce, o son varios, no se dice ninguno. */
+function deQuienEs(envio: string): string | null {
+  const ids = new Set(envio.match(ID));
+  if (!ids.size) return null;
+  const nombres = new Set<string>();
+  for (const pacientes of aLaVista)
+    for (const p of pacientes()) if (p.ids.some((x) => ids.has(x))) nombres.add(p.nombre);
+  const [nombre] = nombres;
+  return nombres.size === 1 ? nombre : null;
 }
 
 /** Claves de los envíos que aún no se confirman: por acción y datos. Solo en memoria. */
@@ -315,6 +337,9 @@ export async function desenlaceDe<A extends unknown[], R>(
 ): Promise<Desenlace<R>> {
   const id = identidad(p);
   const suya = persona;
+  // Al mandarlo: cuando falta la respuesta puede estar a la vista otro paciente.
+  const paciente =
+    sinRespuesta.find((x) => x.id === id)?.paciente ?? deQuienEs(`${p.sobre ?? ""} ${id}`);
   const clave = claves.get(id)?.clave ?? crypto.randomUUID();
   claves.set(id, { clave, sobre: p.sobre ?? null });
   if (sinRespuesta.some((x) => x.id === id))
@@ -347,6 +372,7 @@ export async function desenlaceDe<A extends unknown[], R>(
     const envio: EnvioSinRespuesta = {
       id,
       nombre: p.nombre,
+      paciente: paciente && !p.nombre.includes(paciente) ? paciente : null,
       detras: p.detras?.() ?? null,
       sinValor: p.sinValor ?? false,
       reintentar: p.repetible ? (reintentar ?? null) : null,

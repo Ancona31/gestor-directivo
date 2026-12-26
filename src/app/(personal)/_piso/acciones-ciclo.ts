@@ -63,6 +63,14 @@ async function conCaptura<T>(
   }
 }
 
+/**
+ * ¿Este guardado cambió algo? Si ya estaba igual (lo hizo la misma persona en otro equipo), no hay nada
+ * suyo que deshacer: la pantalla no ofrece «Deshacer».
+ */
+export interface Cambio {
+  cambio: boolean;
+}
+
 const limpio = (x: unknown, max: number) =>
   typeof x === "string" ? x.trim().replace(/\s+/g, " ").slice(0, max) || undefined : undefined;
 
@@ -70,11 +78,15 @@ const limpio = (x: unknown, max: number) =>
 export async function solicitarSinImprimirAccion(
   pendienteId: string,
   clave?: string,
-): Promise<Resultado> {
+): Promise<Resultado<Cambio>> {
   if (!UUID.test(pendienteId)) return { ok: false, error: "Pendiente desconocido." };
   return conCaptura(async (c) => {
-    await solicitarSinImprimir(c, pendienteId, clave && UUID.test(clave) ? clave : undefined);
-    return undefined;
+    const s = await solicitarSinImprimir(
+      c,
+      pendienteId,
+      clave && UUID.test(clave) ? clave : undefined,
+    );
+    return { cambio: !s.repetida };
   });
 }
 
@@ -85,15 +97,15 @@ export async function solicitarSinImprimirAccion(
 export async function marcarSolicitudImpresaAccion(
   formatoEmitidoId: string,
   clave?: string,
-): Promise<Resultado> {
+): Promise<Resultado<Cambio>> {
   if (!UUID.test(formatoEmitidoId)) return { ok: false, error: "Hoja desconocida." };
   return conCaptura(async (c) => {
-    await marcarSolicitudImpresa(
+    const s = await marcarSolicitudImpresa(
       c,
       formatoEmitidoId,
       clave && UUID.test(clave) ? clave : undefined,
     );
-    return undefined;
+    return { cambio: !s.repetida };
   });
 }
 
@@ -104,11 +116,11 @@ export async function marcarSolicitudImpresaAccion(
 export async function cerrarPendienteAccion(
   pendienteId: string,
   nota?: string,
-): Promise<Resultado> {
+): Promise<Resultado<Cambio>> {
   if (!UUID.test(pendienteId)) return { ok: false, error: "Pendiente desconocido." };
   return conCaptura(async (c) => {
-    await decidirPendiente(c, pendienteId, "hecho", limpio(nota, 300));
-    return undefined;
+    const d = await decidirPendiente(c, pendienteId, "hecho", limpio(nota, 300));
+    return { cambio: !d.repetido };
   });
 }
 
@@ -243,7 +255,7 @@ export async function asignarPendienteAccion(
   pendienteId: string,
   para: string | null,
   clave?: string,
-): Promise<Resultado<{ asignadaA: string | null }>> {
+): Promise<Resultado<{ asignadaA: string | null } & Cambio>> {
   if (!UUID.test(pendienteId) || (para !== null && !UUID.test(para)))
     return { ok: false, error: "No se entendió a quién asignar." };
   return conCaptura((c) =>

@@ -228,7 +228,8 @@ test("residente: desde Resumen, la lista por cama, hecho palomeado, cancelado ap
   await expect(renglon(page, "Hablar con la familia").locator("[data-cierre-hoy]")).toContainText(
     "Hecho",
   );
-  // La evidencia no se pierde (p9): el clip del renglón hecho agrega la nota después del cierre.
+  // La evidencia no se pierde (p9): la tarjeta de lo hecho agrega la nota después del cierre.
+  await tocar(renglon(page, "Hablar con la familia").locator("[data-abrir-pendiente]"));
   await tocar(renglon(page, "Hablar con la familia").locator('[data-evidencia="hecho"]'));
   await tocar(
     page

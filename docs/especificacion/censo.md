@@ -106,6 +106,43 @@ No se capturan INR ni TTPa. Hb posquirúrgica: < 10 solo rojo y una notificació
 - **Burbuja** con número sobre cada paciente; al tocarla se resuelven con un toque.
 - **A cargo de otro servicio / fuera de la unidad:** pendiente con motivo obligatorio; queda en evolución y exige **actualización diaria**.
 
+### Completar en Pendientes: el círculo (Ángel, 26-dic, opción A; 1386)
+
+Igual para el residente, el jefe y el médico de base.
+
+- **El círculo hace lo que sigue, en un toque:** completa; si pide foto, abre la cámara y al guardarla queda hecho; si falta pedirlo, lleva a Imprimir; si falta su resultado, a Capturar. Lo que tiene su pantalla (programar, cerrar la cirugía) lleva ahí.
+- **Tocar la tarjeta la abre ahí mismo**, una a la vez, con sus fotos y tres botones: **Completar** (o Imprimir, o Capturar) · **Foto** · **Asignar**. Elegir a quién ya lo asigna. Debajo, discreto: la foto de la galería y la nota.
+- **Lo hecho se queda un momento en su lugar** (1.6 s desde el último que se completó): un segundo toque en el mismo punto no completa al paciente siguiente, y quien completa varios seguidos los encuentra donde los vio. Al asentarse la lista, lo que se movió no recibe toques por 0.45 s. Con teclado, el foco pasa al pendiente que sigue, también si otra persona cierra la tarjeta abierta. **Igual en el pase de visita:** un segundo toque no completa otro pendiente del mismo paciente; lo que cerró otra persona espera también, sin decir «Hecho».
+- **Todo con «Deshacer», 10 minutos y solo lo propio:** completar, imprimir, capturar (anula esos números y su hoja), asignar (regresa a quien lo tenía) y la foto (se anula). Está en el aviso y, al completar varios, en cada hecho reciente de la lista («N hechos»). Deshacer lo que se cerró con foto no la borra: el círculo ya no pide otra.
+- **La regla de todo «Deshacer»: regresa exactamente lo que cambió ese toque**, y lo que cambió solo por él: el permiso de programar, lo que lo detenía, la foto, la solicitud, la vuelta de una serie. Cuenta lo que había en la base, no lo que se veía al abrir la pantalla. **No se ofrece si el guardado no cambió nada** (ya lo tenía esa persona, ya estaba hecho).
+- **Si algo de eso cambió después, no toca nada: dice qué cambió y quién**, y nunca «Se deshizo». Cuenta como cambio que otra persona:
+  - lo volvió a completar, a abrir o a pedir, o **agregó otro igual que sigue abierto** (los dos se siguen viendo, cada uno como está);
+  - anuló o corrigió esos números, esa valoración o esa foto, o capturó otra valoración después;
+  - le puso una nota, una foto o la hoja a lo ya hecho, o terminó algo con esos números;
+  - cambió a quién le toca, dijo «Voy yo» o «No se pudo» por esa asignación;
+  - lo volvió a detener para programar, siguió con la cirugía, decidió en Jefatura o cambió cómo se repite;
+  - hizo o le puso algo a lo que pidió una respuesta de valoración.
+- **Vale igual en todas las formas:** el pendiente, la captura, la foto, pedir, asignar, anular, la valoración y su respuesta, la decisión de Jefatura, «ya está en condiciones» y «se va sin operarse». Lo comprueba una tabla de cada guardado contra cada forma y lo que pudo pasar en medio (`supabase/tests/1386_tabla_de_deshacer.sh`).
+- **Es el mismo pendiente:** la fila nueva conserva quién lo pidió, cuándo, si es del jefe, su guardia, la foto que exige, a quién está asignado, su prioridad, su solicitud, y quién dijo «Voy yo» o «No se pudo» (también en el modo pendientes). Quien lo escribió lo puede anular igual que antes, y quien lo asignó puede deshacer su asignación. Quién deshizo y cuándo queda en su historial («Se deshizo»). Vale también al deshacer una valoración o un egreso.
+- **Un equipo con la lista vieja** que completa, pide, captura, asigna o anula lo que ya se deshizo lo hace en el que sigue abierto. A quien lo había completado, el reintento de aquel toque no se lo cierra otra vez: se le dice que se deshizo y sigue abierto.
+- **Dos personas a la vez:** queda una vez; a la segunda se le dice quién y cuándo. «Deshacer» nunca reabre lo que otra persona volvió a completar ni esconde lo que ya le puso.
+
+- **Regresa también lo que cerrar cambió solo:** lo que lo detenía para programar (salvo que alguien lo haya quitado a mano antes), el permiso de programar sin protocolo completo o con laboratorios alterados, aunque ese guardado no haya cerrado ningún pendiente, lo que esperaba una valoración y, tras un egreso, el «Voy yo» y el «No se pudo». «Desde cuándo está listo» no cuenta el ir y venir. Si el guardado no cerró ningún pendiente, deshacerlo no abre ninguno.
+- **Lo deshecho ya no se dice como hecho en ningún lado:** ni en completados, «N hechos», «Lo último», novedades, el avance del riel, el registro de la ficha, sus fotos ni «Iniciar protocolo», ni en lo que se imprime. En el historial del pase queda **«Se hizo y se deshizo»**, con quién y cuándo, sin su nota, su número ni «Deshacer».
+- **«Corregir Hb…» nació de un número:** si ese número se deshace, se cierra como **anulado** y dice por qué («Se deshizo la captura: ese número ya no vale»), a la vista de quien lo tenía asignado; también si era prioritario o alguien dijo «Voy yo». Si alguien ya lo atendió o le puso algo (foto, solicitud, por qué no se pudo, que por eso no se programe), **los números se quedan** y se dice quién: se corrigen en Laboratorios. Los avisos con ese número se retiran.
+- **El aviso siempre dice de qué paciente es**, en su propio renglón y completo, también con letra grande; el texto del pendiente es el que cede. Con dos botones van abajo.
+- **«No sabemos si se guardó» va abajo**, sobre las pestañas, como «Falta guardar» (que queda encima), y dice de qué paciente es: no tapa el nombre de otro al abrir su ficha. Dentro de una hoja va arriba, porque sus botones están abajo.
+- **Un PDF abierto (censo o pendientes) se vuelve a generar** si alguien completa, deshace o captura algo.
+
+**Decisiones de Ángel, 26-dic-2026:**
+
+1. **Asignar es del jefe y del médico de base**, como antes. Al residente no se le enseña «Asignar».
+2. **En la ficha, en Resumen de piso y en el pase tampoco les sale primero «Asignar»:** tocar un pendiente hace lo que sigue (completar, imprimir, capturar) y asignar es su botón aparte.
+3. **Recabar algo sin números y sin foto** (la placa, la firma, un electrocardiograma): el círculo lo completa directo, con «Deshacer», sin abrir hoja; la nota queda al abrir la tarjeta. Si pide foto o números sigue como estaba: también los paquetes de «Transfundir», la valoración y el laboratorio especial, que pide su resultado.
+4. **Quien tomó una foto la deshace en 10 minutos**, solo la suya y si el pendiente no quedó hecho con ella. Se anula, no se borra, y queda quién y cuándo. Lo limita la base (app.fn_deshacer_foto).
+
+Alergias, crónicas y anticoagulante se contestan en su renglón (§1).
+
 ### Las dos imágenes del operado (Ángel, 25-dic; 1314)
 
 En un paciente ya operado (en Quirófano o ingresado como posquirúrgico, también de consulta externa) la radiografía de la lesión **sale del protocolo prequirúrgico**. En «Resultado de la cirugía» hay solo dos renglones de imagen:
