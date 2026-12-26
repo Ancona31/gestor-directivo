@@ -1,4 +1,4 @@
--- 1393 · Acceso: cuatro ajustes de la 1385 (repetir un guardado enseña el choque).
+-- 1395 · Acceso: cuatro ajustes de la 1385 (repetir un guardado enseña el choque).
 --
 --  · Una lista que se dejó vacía (días, rol, instituciones, prequirúrgicos): si al guardarla se quedó lo que otra persona
 --    había sumado, eso no es un choque al repetir. Lo es si después aparece algo más.

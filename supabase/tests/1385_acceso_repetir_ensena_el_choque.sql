@@ -43,7 +43,7 @@ create function pg_temp.marcados(n integer) returns jsonb language sql as $$
     from app.formatos_config_fabrica() f $$;
 
 -- Quién guarda, qué había, lo suyo (con su clave), quién lo cambia después y qué hace. «choca»: la pista, o nulo si sigue.
--- «dato» y «ahora»: qué se enseña. «suma»: lo que la otra persona guardó antes que ella, sin que ella lo viera (1393).
+-- «dato» y «ahora»: qué se enseña. «suma»: lo que la otra persona guardó antes que ella, sin que ella lo viera (1395).
 create temp table casos (n serial, caso text, quien text, antes text, suyo text, otra text, cambia text, choca text, dato text, ahora text, suma text);
 grant all on casos to public;
 insert into casos (caso, quien, antes, suyo, otra, cambia, choca, dato, ahora) values
@@ -200,7 +200,7 @@ insert into casos (caso, quien, antes, suyo, otra, cambia, choca, dato, ahora) v
 ('reactivar, otro dato', 'ana', $$select app.fn_baja_persona(pg_temp.k('res-a1'))$$, $$select app.fn_reactivar_persona(pg_temp.k('res-a1'), null, :c)$$,
  'beto', $$select app.fn_editar_persona(pg_temp.k('res-a1'), 'grado', 'R4')$$, null, null, null);
 insert into casos (caso, quien, antes, suma, suyo, otra, cambia, choca, dato, ahora) values
--- La dejó vacía, y lo que otra persona había sumado se quedó: no es un choque (1393). Lo es si regresa algo de lo que quitó.
+-- La dejó vacía, y lo que otra persona había sumado se quedó: no es un choque (1395). Lo es si regresa algo de lo que quitó.
 ('días, ninguno y queda el de otra persona', 'ana', $$select app.fn_guardar_dias(pg_temp.k('caro'), 'quirofano', '{1}')$$,
  $$select app.fn_guardar_dias(pg_temp.k('caro'), 'quirofano', '{1,5}')$$,
  $$select app.fn_guardar_dias(pg_temp.k('caro'), 'quirofano', '{}', '{"dias": [1]}', :c)$$,
@@ -229,7 +229,7 @@ insert into casos (caso, quien, antes, suma, suyo, otra, cambia, choca, dato, ah
  $$select app.fn_configurar_formatos(pg_temp.marcados(2))$$,
  $$select app.fn_configurar_formatos(pg_temp.marcados(0), pg_temp.marcados(1), :c)$$,
  'beto', $$select app.fn_configurar_formatos(pg_temp.marcados(2))$$, 'dato_cambio', 'prequirurgicos', (pg_temp.marcados(2) -> 'prequirurgicos')::text),
--- Mandó uno que otra persona ya había quitado: al repetir no choca con ella misma (1393). Si después quitan otro, sí.
+-- Mandó uno que otra persona ya había quitado: al repetir no choca con ella misma (1395). Si después quitan otro, sí.
 ('días, mandó uno que ya habían quitado', 'ana', $$select app.fn_guardar_dias(pg_temp.k('caro'), 'quirofano', '{1,2}')$$,
  $$select app.fn_guardar_dias(pg_temp.k('caro'), 'quirofano', '{2}')$$,
  $$select app.fn_guardar_dias(pg_temp.k('caro'), 'quirofano', '{1,2,3}', '{"dias": [1, 2]}', :c)$$,
@@ -238,11 +238,11 @@ insert into casos (caso, quien, antes, suma, suyo, otra, cambia, choca, dato, ah
  $$select app.fn_guardar_dias(pg_temp.k('caro'), 'quirofano', '{2}')$$,
  $$select app.fn_guardar_dias(pg_temp.k('caro'), 'quirofano', '{1,2,3}', '{"dias": [1, 2]}', :c)$$,
  'beto', $$select app.fn_guardar_dias(pg_temp.k('caro'), 'quirofano', '{2}')$$, 'conflicto_version', null, null),
--- De los días que mandó, uno que ya estaba y otra persona quitó: choca (1393).
+-- De los días que mandó, uno que ya estaba y otra persona quitó: choca (1395).
 ('días, le quitan uno que ya estaba', 'ana', $$select app.fn_guardar_dias(pg_temp.k('caro'), 'quirofano', '{1,2}')$$, null,
  $$select app.fn_guardar_dias(pg_temp.k('caro'), 'quirofano', '{1}', '{"dias": [1, 2]}', :c)$$,
  'beto', $$select app.fn_guardar_dias(pg_temp.k('caro'), 'quirofano', '{4}')$$, 'conflicto_version', null, null),
--- «Quién» es quien cambió el nombre, no quien puso las guardias (1393).
+-- «Quién» es quien cambió el nombre, no quien puso las guardias (1395).
 ('guardias, con otro nombre', 'ana', null, null, $$select app.fn_guardias_iniciar('{a, B}', '{"guardias": []}', :c)$$,
  'beto', $$select app.fn_guardia_renombrar(pg_temp.k('g-aA'), 'Roja')$$, 'dato_cambio', 'guardias', '["Roja", "B"]'),
 ('suplencia de quien ya está de baja', 'ana', null, null,
@@ -324,7 +324,7 @@ begin
 end $$;
 
 -- Una persona mueve la rotación y otra le cambia el nombre a una guardia: se enseñan los dos cambios, cada uno con quien lo
--- hizo, en el orden en que haya sido (1393).
+-- hizo, en el orden en que haya sido (1395).
 do $$
 declare
   c uuid; f jsonb; encendido boolean; antes_el_nombre boolean;
