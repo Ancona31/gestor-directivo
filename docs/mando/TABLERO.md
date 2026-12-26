@@ -8,22 +8,22 @@ Solo escribe el PM. Lo terminado se queda hasta cerrar la fase; luego se borra d
 
 | Sesión | Qué cuida | Situación | Siguiente paso | Id |
 |---|---|---|---|---|
-| Base | Separación entre hospitales, avisos en vivo, protección de guardados, cuenta del dueño | Pasó su límite | Poner al día los PR 233 y 234; luego, relevo | `session_01SFKuRUemeSW1rkjuQ37WxE` |
-| Piso | Pacientes, pendientes, guardias, pase de visita, infecciones y egresados | Pasó su límite | PR 241, 240 y 242; luego entrega de guardia, alergias con antecedentes, completar con la A y «Cirugías hoy» | `session_01SFKuRTpUWrqjzvWLP2onoG` (archivadas: `session_01SFKuRXH9DBpd3CVnVuTb31` y `session_01SFKuRXmfDNeWQUJhvYcqnJ`) |
-| Quirófano | Programación, mesa, colegiada, moderador | Pasó su límite | Franja, enlace del día y comprobar el PR 241; luego, relevo | `session_01SFKuRWs5cd9RVzFAgmdX45` (anterior, archivada: `session_01SFKuRV82jVAox9jgV5VHiQ`) |
-| Material | Pedidos, proveedores, contratos y hoja de consumo | Pasó su límite | PR 238; luego, relevo | `session_01SFKuRW25L3oviYkABm6fqp` (anterior, archivada: `session_01SFKuRUgfVKUJ9E6H4w4WyE`) |
-| Acceso | Entradas, códigos, permisos, configuración de personas | Pasó su límite | Esperar aviso del PM para poner al día los PR 231 y 232; luego, relevo | `session_01SFKuRTtaKXYrWyQCigdLBY` (anterior, archivada: `session_01SFKuRTot3azC5UUBE1FMtK`) |
+| Base | Separación entre hospitales, avisos en vivo, protección de guardados, cuenta del dueño | Trabajando | Revisar el PR 262; reportar los PR 258 a 261 | `session_01SFKuRUemeSW1rkjuQ37WxE` |
+| Piso | Pacientes, pendientes, guardias, pase de visita, infecciones y egresados | Trabajando | Alergias con antecedentes; luego completar con la A y «Cirugías hoy» | `session_01SFKuRTpUWrqjzvWLP2onoG` (archivadas: `session_01SFKuRXH9DBpd3CVnVuTb31` y `session_01SFKuRXmfDNeWQUJhvYcqnJ`) |
+| Quirófano | Programación, mesa, colegiada, moderador | Trabajando | PR 244 y comprobar el 263; fase 1 (PR 257, 1 de 5); luego el 247 | `session_01SFKuRWs5cd9RVzFAgmdX45` (anterior, archivada: `session_01SFKuRV82jVAox9jgV5VHiQ`) |
+| Material | Pedidos, proveedores, contratos y hoja de consumo | Trabajando | PR 238 y fase 1 | `session_01SFKuRW25L3oviYkABm6fqp` (anterior, archivada: `session_01SFKuRUgfVKUJ9E6H4w4WyE`) |
+| Acceso | Entradas, códigos, permisos, configuración de personas | Trabajando | Mensajes de error y su PR de la fase 2 (40) | `session_01SFKuRTtaKXYrWyQCigdLBY` (anterior, archivada: `session_01SFKuRTot3azC5UUBE1FMtK`) |
 | Administrativo | Calendario del servicio, vacaciones, conflictos y contacto con pacientes, incapacidades, reportes | Falta crear | Fase 11 | — |
 | Indicadores | Tablero con gráficas del manual metodológico | En espera | Fase 14 | `session_01SFKuRYBiZcGUvjX99YFA5v` |
 | Telegram | Telegram, correo y centro de avisos | En espera | Fase 15 | `session_01SFKuRTt6JRRoKQJhGKnaqz` |
 | Configuración inicial | Guía para arrancar un servicio | En espera hasta que la app esté completa | Fase 16 | `session_01SFKuRVpbGN38z97m3zVaho` |
 | Estética | Que web y apps sigan las mismas reglas de diseño | Falta crear | Reunir las reglas actuales | — |
 | Apps nativas | iPhone y Android con Expo | Falta crear, al terminar la app | Nada | — |
-| Rendimiento | Mide cada fase: velocidad al usarla y con 50, 100 y 300 personas | Vigente | PR 235 y comprobar lo corregido de los PR 240 y 242 | `session_01SFKuRXx8FkDXqgZiQSLRDy` (anterior, abierta otra vez por pedido de Ángel el 25-dic, sin pedidos: `session_01SFKuRVoDQqTGgsLZfjVSi9`) |
+| Rendimiento | Mide cada fase: velocidad al usarla y con 50, 100 y 300 personas | Trabajando | Comprobar 249, 238 y 244; luego acortar la cola (37) | `session_01SFKuRXx8FkDXqgZiQSLRDy` (anterior, abierta otra vez por pedido de Ángel el 25-dic, sin pedidos: `session_01SFKuRVoDQqTGgsLZfjVSi9`) |
 | Revisor independiente | Busca fallas e intenta cruzar de hospital; uno nuevo por fase | Falta crear | Cierre de la fase 1 | — |
 | Producción y piloto | Ambiente real, respaldos, entrada de hospitales | Falta crear | Fase 17 | — |
 
-Cada módulo tiene una sola sesión hasta terminar la aplicación: al llenarse guarda su relevo, se resume y sigue. «Pasó su límite» solo quiere decir que debe limpiarse; sí toma pedidos. Las demás sesiones viejas de Argus no reciben trabajo. Si tienen algo sin entregar, el PM lo pasa a la sesión que corresponde.
+Cada módulo tiene una sola sesión hasta terminar la aplicación: al llenarse guarda su relevo, se resume y sigue. Las demás sesiones viejas de Argus no reciben trabajo. Si tienen algo sin entregar, el PM lo pasa a la sesión que corresponde.
 
 ## En curso
 
