@@ -65,7 +65,7 @@ export function textoCama(
 }
 
 /**
- * La cama como se compara, igual que app.clave_de_cama (1368): sin mayúsculas ni espacios («S 6» es la «S6»), salvo que el
+ * La cama como se compara, igual que app.clave_de_cama (1376): sin mayúsculas ni espacios («S 6» es la «S6»), salvo que el
  * catálogo tenga las dos («1 A» y «1A»). Solo para avisar antes: la base decide.
  */
 export function claveDeCama(cama: string, catalogo: readonly string[] = []): string {
@@ -80,7 +80,7 @@ export function claveDeCama(cama: string, catalogo: readonly string[] = []): str
 }
 
 /**
- * Dos pacientes con la misma cama anotada (1368): uno sigue aquí y el otro está en otro servicio con una cama de aquí. La base
+ * Dos pacientes con la misma cama anotada (1376): uno sigue aquí y el otro está en otro servicio con una cama de aquí. La base
  * ya no deja que pase; lo de antes se ve así hasta que alguien cambie de cama a uno. Quién con quién lo dice la base
  * (`porAclarar`): una cama prestada por otro servicio que solo se llama igual no viene. Devuelve, por estancia, los nombres con
  * quien la comparte.

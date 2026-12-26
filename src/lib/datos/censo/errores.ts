@@ -29,7 +29,7 @@ export type CodigoErrorCenso =
   | "cuota_adjuntos"
   /** Otra persona ya lo cerró o ya cumplió su primer tiempo (0591): aviso amable, no error. */
   | "ya_hecho"
-  /** Dos guardados chocaron y este no quedó: se vuelve a intentar (1368). */
+  /** Dos guardados chocaron y este no quedó: se vuelve a intentar (1376). */
   | "reintentar"
   | "desconocido";
 

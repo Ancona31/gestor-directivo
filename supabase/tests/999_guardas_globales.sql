@@ -834,7 +834,7 @@ begin
     ('app.series_al_dia_todas()', '{}'),
     -- 1308–1309: la regla de los guardados; internas, las llaman las funciones de cada módulo.
     ('app.avisar_egreso(uuid)', '{}'),
-    -- Una cama, un paciente, y el egreso que se nombró (1368).
+    -- Una cama, un paciente, y el egreso que se nombró (1376).
     ('app.avisar_ya_egresado(uuid)', '{}'),
     ('app.texto_del_egreso(uuid)', '{}'),
     ('app.texto_quien_y_cuando(jsonb, text, text)', '{}'),

@@ -506,7 +506,7 @@ declare e public.estancias;
 begin
   assert pg_temp.error_de(format('select app.fn_deshacer_egreso(%L)', pg_temp.k('r3'))) like '22023:%motivo%',
     'el jefe necesita motivo';
-  -- 1368: el egreso que registró otra persona, diciendo cuál y a propósito.
+  -- 1376: el egreso que registró otra persona, diciendo cuál y a propósito.
   assert pg_temp.error_de(format('select app.fn_deshacer_egreso(%L, %L)', pg_temp.k('r3'), 'Egreso capturado por error'))
          like 'P0001:%otra persona%', 'el de otra persona no se deshace sin confirmarlo';
   e := app.fn_deshacer_egreso(pg_temp.k('r3'), 'Egreso capturado por error',

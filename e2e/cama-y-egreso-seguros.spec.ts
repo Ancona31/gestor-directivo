@@ -13,7 +13,7 @@ import { entrarComoResidente, sembrarCensoIngreso, type ServicioCenso } from "./
 import { camasDelCatalogo, estancia, pacienteEn } from "./apoyo/salidas";
 
 /**
- * Dos personas con el mismo paciente (1368): la que llega después con la pantalla de antes no pisa nada y se le dice quién,
+ * Dos personas con el mismo paciente (1376): la que llega después con la pantalla de antes no pisa nada y se le dice quién,
  * cuándo y qué quedó. La otra persona guarda desde su equipo, sin pantalla. La protección de guardados queda apagada, como
  * nace: estas reglas valen siempre.
  */
@@ -214,7 +214,7 @@ test("dos pacientes que ya estaban en la misma cama: se ven los dos y se corrige
     p_conserva: false,
     p_cama: "MI-4",
   });
-  // Como quedaba antes de 1368, y lo que apunta la migración.
+  // Como quedaba antes de 1376, y lo que apunta la migración.
   psql(`update public.estancias set cama = '401' where id = '${b.estanciaId}'`);
   psql("select app.apuntar_camas_por_aclarar()");
   await entrarComoResidente(page, s);
