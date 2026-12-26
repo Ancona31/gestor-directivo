@@ -155,6 +155,8 @@ piso» (bienvenida y Mi acceso).
 7. **Avisos** (dentro de la app por ahora): equipo nuevo, PIN restablecido, PIN apagado, código
    anulado por intentos. Todo queda en el registro de accesos.
 8. Baja o fin de rotación cierran sus equipos y apagan PIN y huellas.
+9. **El código para vincular el Telegram de un jefe titular lo genera un titular** de su servicio (Ángel,
+   25-dic: «Sí, solo el titular»; 1311). El del resto del personal, el titular o su suplente.
 
 ## 6. Foto de perfil
 
@@ -196,6 +198,8 @@ ahora; cerrar todos mis accesos. El proveedor vuelve a `/proveedor` y no tiene �
    foto. Los dan de alta y de baja solo el jefe y el suplente.
 4. **Dispositivos:** las sesiones de cada quien, con su nombre (el proveedor, «Proveedor · empresa»).
 5. Ya no existen «regenerar enlace» ni «restablecer PIN».
+6. **Los datos de un jefe los cambia un titular**, también su baja (Ángel, 25-dic: «Solo el titular»; 1310).
+   El suplente lleva a médicos de base y residentes.
 
 ## 8. Transición
 
