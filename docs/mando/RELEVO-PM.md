@@ -13,6 +13,7 @@ Lo que solo estaba en la conversación. El estado de cada pedido está en `TABLE
 | 249 Base, ajuste corto | 1317 | Pasó la revisión; Rendimiento comprueba el último commit. Pruebas. Nada del detalle en GitHub |
 | 238 Material | 1318 | Corregir la cirugía retrasada que aún no entra; Rendimiento comprueba. Pruebas. Debe conservar la regla del 249 |
 | 244 Quirófano, enlace del día | 1319 | Pasó de 1316 a 1319. Pruebas, y que Rendimiento compruebe tres ajustes |
+| 251 Acceso, fase 1 | 1320 a 1334 | Pruebas. Ya revisado |
 
    El 234 y el 245 ya se unieron. Preguntas a Ángel, de una en una: las dos cirugías en la entrega (ya preguntada), la zona horaria y el pie de los PDF (en `TABLERO.md`).
 
