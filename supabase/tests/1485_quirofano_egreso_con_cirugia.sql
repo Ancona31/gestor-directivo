@@ -459,6 +459,11 @@ begin
     format('mesa_paciente$select app.fn_mesa_apartar(''estancia'', %L, %L, %L, ''matutino'', 1::smallint)', e, s, d),
     format('mesa_lote$select app.fn_mesa_apartar_lote(jsonb_build_array(jsonb_build_object(''ref_tipo'', ''cirugia'', ''ref_id'', %L, ''sala_id'', %L, ''fecha'', %L, ''turno'', ''matutino'', ''espacio'', 1)))', c, s, d),
     format('colegiada$select app.colegiada_programar_cirugia(%L, %L, %L, %L, 60, app.personal_actual(), ''Ficticio'')', pg_temp.k('u' || h), c, s, d + time '14:00' at time zone 'UTC'),
+    -- La mesa contesta antes que la semana no está abierta: por eso, además, lo que hay detrás de todas sus rutas.
+    format('mesa_dentro$select app.mesa_crear_programacion(%L, ''cirugia'', %L, %L, %L, %L, ''matutino'', 1, false, %L, %L, ''programada'', ''mesa'', null, null, false, app.personal_actual(), null, null)',
+           pg_temp.k('u' || h), c, app.sala_propia_de(pg_temp.k('u' || h), s), s, d, d + time '14:00' at time zone 'UTC', d + time '15:00' at time zone 'UTC'),
+    format('mesa_dentro_paciente$select app.mesa_crear_programacion(%L, ''estancia'', %L, %L, %L, %L, ''matutino'', 1, false, %L, %L, ''programada'', ''mesa'', null, null, false, app.personal_actual(), null, null)',
+           pg_temp.k('u' || h), e, app.sala_propia_de(pg_temp.k('u' || h), s), s, d, d + time '14:00' at time zone 'UTC', d + time '15:00' at time zone 'UTC'),
     -- Y si un camino nuevo la quisiera poner en la cola o darle fecha a mano.
     format('a_la_cola$update public.cirugias set estado = ''en_cola'' where id = %L', c),
     format('con_fecha$update public.cirugias set estado = ''programada'' where id = %L', c)] loop
@@ -484,7 +489,7 @@ begin
       end if;
       perform pg_temp.egresa(e, cierre.motivo);
       v := pg_temp.caminos(n, h, quien, sala);
-      assert v not like '%PASÓ%' and v like '%a_la_cola:P0001,paciente_egresado con_fecha:P0001,paciente_egresado', n || ' ' || v;
+      assert v not like '%PASÓ%' and v like '%mesa_dentro:P0001,estado mesa_dentro_paciente:P0002 a_la_cola:P0001,paciente_egresado con_fecha:P0001,paciente_egresado', n || ' ' || v;
       if cierre.letra <> 'Y' then
         assert v like 'ms_reprogramar:P0001,paciente_egresado reprogramar:P0001,paciente_egresado %', n || ' ' || v;
       end if;
