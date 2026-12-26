@@ -862,7 +862,10 @@ export function Entrada({
             alGuardar={async (nuevo) => {
               if (adentro) {
                 const otra = await definirPin(nuevo).catch(noHuboRespuesta);
-                if (!otra.ok) return otra.error;
+                if (!otra.ok)
+                  return "sinSesion" in otra && otra.sinSesion
+                    ? "Tu PIN nuevo no se guardó y este código ya se usó. Pide otro."
+                    : otra.error;
                 listo(adentro);
                 return null;
               }

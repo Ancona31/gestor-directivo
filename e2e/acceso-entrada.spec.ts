@@ -419,46 +419,56 @@ test("código de PIN de la jefatura: sin su teléfono crea un PIN nuevo", async 
   await ctx.close();
 });
 
-test("código de PIN: si el PIN nuevo no se guarda, lo dice y se repite sin otro código", async ({
-  page,
-}) => {
-  const s = await sembrarServicio();
-  const hospital = sembrarHospital(s.servicioId);
-  const residente = await idDe(s.servicioId, s.residente);
-  darFoto(residente);
-  darPin(residente, PIN_DE_PRUEBA);
-  const codigo = crearCodigo(residente, "pin");
-  const pinEnLaBase = () =>
-    psql(`select md5(hash) from privado.pines where personal_id = '${residente}'`);
-  const antes = pinEnLaBase();
-  // La base falla solo al guardar el PIN de esta persona.
-  const falla = `falla_${residente.replaceAll("-", "")}`;
-  psql(`create function privado.${falla}() returns trigger language plpgsql as
+for (const cerrada of [false, true])
+  test(`código de PIN: si el PIN nuevo no se guarda, ${cerrada ? "y le cierran la sesión, le dice que pida otro" : "lo dice y se repite sin otro código"}`, async ({
+    page,
+  }) => {
+    const s = await sembrarServicio();
+    const hospital = sembrarHospital(s.servicioId);
+    const residente = await idDe(s.servicioId, s.residente);
+    darFoto(residente);
+    darPin(residente, PIN_DE_PRUEBA);
+    const codigo = crearCodigo(residente, "pin");
+    const pinEnLaBase = () =>
+      psql(`select md5(hash) from privado.pines where personal_id = '${residente}'`);
+    const antes = pinEnLaBase();
+    // La base falla solo al guardar el PIN de esta persona.
+    const falla = `falla_${residente.replaceAll("-", "")}`;
+    psql(`create function privado.${falla}() returns trigger language plpgsql as
           $f$ begin raise exception 'falla de prueba'; end $f$;
         create trigger ${falla} before insert or update on privado.pines
           for each row when (new.personal_id = '${residente}') execute function privado.${falla}()`);
-  try {
-    await abrirHospital(page, hospital);
-    await page.getByRole("button", { name: "Olvidé mi PIN" }).click();
-    await page.getByRole("button", { name: "Ya tengo el código" }).click();
-    await page.getByLabel("Tu nombre").fill("resid");
-    await page.getByRole("button", { name: new RegExp(`^${s.residente}`) }).click();
-    await page.getByLabel("Código de 4 números").fill(codigo);
-    await page.getByRole("button", { name: "Continuar" }).click();
+    try {
+      await abrirHospital(page, hospital);
+      await page.getByRole("button", { name: "Olvidé mi PIN" }).click();
+      await page.getByRole("button", { name: "Ya tengo el código" }).click();
+      await page.getByLabel("Tu nombre").fill("resid");
+      await page.getByRole("button", { name: new RegExp(`^${s.residente}`) }).click();
+      await page.getByLabel("Código de 4 números").fill(codigo);
+      await page.getByRole("button", { name: "Continuar" }).click();
+      await crearPin(page, "135792");
+      await expect(page.getByText("Tu PIN nuevo no se guardó. Escríbelo otra vez.")).toBeVisible();
+      await crearPin(page, "135792");
+      await expect(page.getByText("No se pudo guardar. Vuelve a intentarlo.")).toBeVisible();
+      expect(pinEnLaBase()).toBe(antes);
+      if (cerrada) {
+        psql(`update public.sesiones_dispositivo set revocada_en = now()
+             where personal_declarado_id = '${residente}'`);
+        await crearPin(page, "135792");
+        await expect(
+          page.getByText("Tu PIN nuevo no se guardó y este código ya se usó. Pide otro."),
+        ).toBeVisible();
+        return;
+      }
+    } finally {
+      psql(`drop function privado.${falla}() cascade`);
+    }
     await crearPin(page, "135792");
-    await expect(page.getByText("Tu PIN nuevo no se guardó. Escríbelo otra vez.")).toBeVisible();
-    await crearPin(page, "135792");
-    await expect(page.getByText("No se pudo guardar. Vuelve a intentarlo.")).toBeVisible();
-    expect(pinEnLaBase()).toBe(antes);
-  } finally {
-    psql(`drop function privado.${falla}() cascade`);
-  }
-  await crearPin(page, "135792");
-  await expect(page.getByText("Ya puedes entrar con tu PIN nuevo.")).toBeVisible();
-  expect(pinEnLaBase()).not.toBe(antes);
-  await page.getByRole("button", { name: "Empezar" }).click();
-  await expect(page).toHaveURL(/\/hoy$/);
-});
+    await expect(page.getByText("Ya puedes entrar con tu PIN nuevo.")).toBeVisible();
+    expect(pinEnLaBase()).not.toBe(antes);
+    await page.getByRole("button", { name: "Empezar" }).click();
+    await expect(page).toHaveURL(/\/hoy$/);
+  });
 
 test("la unidad vecina no entra con el código ni con la dirección de este hospital", async ({
   page,

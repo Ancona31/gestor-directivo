@@ -76,28 +76,28 @@ function respuesta(donde: "piso" | "propio", data: unknown, error: unknown): Res
   return { resultado, mensaje: mensaje(resultado, donde, hasta) };
 }
 
-/** Crear o cambiar el PIN personal (solo desde el dispositivo propio desbloqueado). */
+/**
+ * Crear o cambiar el PIN personal (solo desde el dispositivo propio desbloqueado). `sinSesion`: este
+ * equipo ya no tiene una sesión propia y abierta.
+ */
 export async function definirPin(
   pin: string,
-): Promise<{ ok: true } | { ok: false; error: string }> {
+): Promise<{ ok: true } | { ok: false; error: string; sinSesion?: true }> {
+  const SIN_SESION = {
+    ok: false,
+    error: "El PIN se crea desde tu propio teléfono, desbloqueado.",
+    sinSesion: true,
+  } as const;
   const problema = problemaPinNuevo(pin);
   if (problema) return { ok: false, error: problema };
   const cliente = await clienteServidor();
   const prehash = await prehashPropio(cliente, pin);
   if (prehash === SIN_CLAVE) return { ok: false, error: PIN_NO_DISPONIBLE };
   if (prehash === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
-  if (!prehash)
-    return { ok: false, error: "El PIN se crea desde tu propio teléfono, desbloqueado." };
+  if (!prehash) return SIN_SESION;
   const { error } = await cliente.schema("app").rpc("fn_definir_pin", { prehash });
-  if (error) {
-    return {
-      ok: false,
-      error:
-        error.code === "42501"
-          ? "El PIN se crea desde tu propio teléfono, desbloqueado."
-          : "No se pudo guardar. Vuelve a intentarlo.",
-    };
-  }
+  if (error?.code === "42501") return SIN_SESION;
+  if (error) return { ok: false, error: "No se pudo guardar. Vuelve a intentarlo." };
   return { ok: true };
 }
 
