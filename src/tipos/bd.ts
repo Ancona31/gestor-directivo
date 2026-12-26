@@ -3309,9 +3309,20 @@ export type Database = {
 "material_dia_sin_fecha":
 { Args: { "p_servicio": string }; Returns: string
                            },
+"material_empezo":
+{ Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']> }; Returns: string
+                           },
 "material_es_llegada":
 { Args: { "p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: boolean
                            },
+"material_espera":
+{ Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: Database["public"]['Tables']["solicitudes_material"]['Row']
+                          SetofOptions: {
+        from: "*"
+        to: "solicitudes_material"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "material_estado_de":
 { Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']>,"e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"m": Omit<Database["public"]['Tables']["solicitudes_material"]['Row'], Database["public"]['Tables']["solicitudes_material"]['ComputedFields']> }; Returns: string
                            },
@@ -3409,6 +3420,9 @@ export type Database = {
                            },
 "material_va_a_otra":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_desde": string }; Returns: boolean
+                           },
+"material_ya_es_de_otra":
+{ Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']>,"e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: boolean
                            },
 "medico_tratante_valido":
 { Args: { "medico": string,"servicio": string }; Returns: boolean

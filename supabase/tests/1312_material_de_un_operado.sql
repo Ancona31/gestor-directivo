@@ -74,7 +74,7 @@ declare
   h constant interval := interval '1 hour';
 begin
   set local session_replication_role = replica;
-  update public.cirugias set creado_en = creado_en - h, cerrada_en = cerrada_en - h, entrada_quirofano = entrada_quirofano - h, salida_quirofano = salida_quirofano - h where unidad_id in (pg_temp.u('a1'), pg_temp.u('a2'));
+  update public.cirugias set creado_en = creado_en - h, solicitada_en = solicitada_en - h, cerrada_en = cerrada_en - h, entrada_quirofano = entrada_quirofano - h, salida_quirofano = salida_quirofano - h where unidad_id in (pg_temp.u('a1'), pg_temp.u('a2'));
   update public.cirugia_cierres_anulados set cierre = cierre || jsonb_build_object('cerrada_en', (cierre ->> 'cerrada_en')::timestamptz - h);
   update public.pendientes set creado_en = creado_en - h, nacio_en = nacio_en - h, proceso_desde = proceso_desde - h where unidad_id in (pg_temp.u('a1'), pg_temp.u('a2'));
   update public.pendiente_solicitudes set creado_en = creado_en - h, desde = desde - h where unidad_id in (pg_temp.u('a1'), pg_temp.u('a2'));
@@ -83,6 +83,10 @@ begin
   update public.estancias set requiere_material_en = requiere_material_en - h where unidad_id in (pg_temp.u('a1'), pg_temp.u('a2'));
   set local session_replication_role = origin;
 end $$;
+create or replace function pg_temp.ligar(n text, cx text) returns void
+language sql security definer as $$
+  update public.solicitudes_material set cirugia_id = pg_temp.k(cx) where estancia_id = pg_temp.k(n) and cirugia_id is null
+$$;
 -- Lo que deja app.fn_ligar_cirugia: la de consulta externa, en su internamiento.
 create or replace function pg_temp.internar(n text, cx text) returns void
 language sql security definer as $$ update public.cirugias set estancia_id = pg_temp.k(n) where id = pg_temp.k(cx) $$;
@@ -136,7 +140,8 @@ select pg_temp.programar('vecino', 'cx_vecina');
 select pg_temp.como('d6');
 select pg_temp.ingresar(x.n, x.nss) from (values ('operado', '9000000011'), ('urgencia', '9000000029'), ('electiva', '9000000037'),
   ('sin_pedido', '9000000045'), ('externa', '9000000052'), ('cancelada', '9000000060'), ('suspendida', '9000000078'),
-  ('anulado', '9000000086'), ('tarde', '9000000128'), ('tarde_sin', '9000000136')) x (n, nss);
+  ('anulado', '9000000086'), ('tarde', '9000000128'), ('tarde_sin', '9000000136'), ('nota_abierta', '9000000151'),
+  ('nota_sin', '9000000169'), ('dentro_con', '9000000177'), ('dentro_sin', '9000000185')) x (n, nss);
 
 -- ── 1. Se eligió, se operó: solo lectura, y nadie lo vuelve a pedir ─────────────────────────────
 do $$
@@ -286,6 +291,72 @@ begin
   assert pg_temp.estado('tarde_sin') = 'falta_pedir';
 end $$;
 
+-- ── 5 ter. Se elige antes de cerrar la nota: es un pedido nuevo, no cambia el de la cirugía hecha ─
+do $$
+declare
+  s uuid := pg_temp.pedir('nota_abierta');
+  n uuid;
+  j jsonb;
+  antes jsonb;
+begin
+  perform pg_temp.programar('nota_abierta', 'cx_na', 'urgencia');
+  perform pg_temp.programar('nota_sin', 'cx_ns', 'urgencia');
+  -- El que esperaba queda en su cirugía, como si se hubiera pedido con ella.
+  perform pg_temp.ligar('nota_abierta', 'cx_na');
+  assert pg_temp.sol('cx_na') = s;
+  for i in 1..4 loop perform pg_temp.pasa_una_hora(); end loop;
+  assert (pg_temp.ver('nota_abierta') ->> 'solicitud_id')::uuid = s, 'sin nada nuevo, la suya';
+  antes := app.pedido_material(pg_temp.k('cx_na'), null);
+  -- Ya salió (hace una hora), la nota sigue abierta y se agrega lo de la reintervención.
+  perform app.fn_crear_pendiente(pg_temp.k(x), 'material_osteosintesis', 'Placa para la reintervención', '{"escrito": true}', gen_random_uuid())
+    from unnest(array['nota_abierta', 'nota_sin']) x;
+  j := pg_temp.ver('nota_abierta');
+  assert j ->> 'estado' = 'falta_pedir' and (j ->> 'puede_cambiar')::boolean and j -> 'solicitud_id' = 'null'
+         and j -> 'opciones' = '[]', 'el panel abre vacío: ' || j::text;
+  n := pg_temp.pedir('nota_abierta', '060.899.0305');
+  assert n <> s, 'un pedido nuevo';
+  assert app.pedido_material(pg_temp.k('cx_na'), null) = antes, 'el de la cirugía hecha no cambia';
+  assert (pg_temp.ver('nota_abierta') ->> 'solicitud_id')::uuid = n, 'la ficha enseña el nuevo';
+  -- La que se operó sin material: igual.
+  j := pg_temp.ver('nota_sin');
+  assert j ->> 'estado' = 'falta_pedir' and j -> 'cirugia_id' = 'null', j::text;
+  perform app.fn_material_no_requiere(pg_temp.k('nota_sin'));
+  perform app.fn_crear_pendiente(pg_temp.k('nota_sin'), 'material_osteosintesis', 'Placa, ahora sí', '{"escrito": true}', gen_random_uuid());
+  perform pg_temp.pedir('nota_sin');
+  -- Al cerrar, cada quien con lo suyo.
+  perform pg_temp.cerrar('cx_na');
+  perform pg_temp.cerrar('cx_ns');
+  assert pg_temp.sol('cx_na') = s and pg_temp.sol('cx_ns') is null;
+  assert (pg_temp.ver('nota_abierta') ->> 'solicitud_id')::uuid = n and (pg_temp.ver('nota_abierta') ->> 'abierto')::boolean,
+         pg_temp.ver('nota_abierta')::text;
+  assert pg_temp.estado('nota_sin') = 'solicitado' and not (pg_temp.ver('nota_sin') ->> 'operada')::boolean, pg_temp.ver('nota_sin')::text;
+  perform pg_temp.programar('nota_abierta', 'cx_na2');
+  assert pg_temp.sol('cx_na2') = n, 'la reintervención lleva el suyo';
+end $$;
+-- Lo que se eligió ya empezada pero antes de salir es de esa cirugía, si no tenía; si ya tenía, no se pierde.
+do $$
+declare
+  a uuid;
+  b uuid := pg_temp.pedir('dentro_con');
+begin
+  perform pg_temp.programar('dentro_con', 'cx_dc', 'urgencia');
+  perform pg_temp.ligar('dentro_con', 'cx_dc');
+  perform pg_temp.programar('dentro_sin', 'cx_ds', 'urgencia');
+  perform pg_temp.pasa_una_hora();
+  perform app.fn_crear_pendiente(pg_temp.k(x), 'material_osteosintesis', 'Placa', '{"escrito": true}', gen_random_uuid())
+    from unnest(array['dentro_con', 'dentro_sin']) x;
+  a := pg_temp.pedir('dentro_sin');
+  assert (app.pedido_material(pg_temp.k('cx_ds'), null) ->> 'solicitud_id')::uuid = a, 'mientras, la cirugía también lo enseña';
+  perform pg_temp.pedir('dentro_con', '060.899.0305');
+  perform pg_temp.pasa_una_hora();
+  perform pg_temp.pasa_una_hora();
+  perform pg_temp.cerrar('cx_ds');
+  perform pg_temp.cerrar('cx_dc');
+  assert pg_temp.sol('cx_ds') = a and (pg_temp.ver('dentro_sin') ->> 'operada')::boolean, pg_temp.ver('dentro_sin')::text;
+  assert pg_temp.sol('cx_dc') = b and pg_temp.ver('dentro_con') ->> 'estado' = 'solicitado'
+         and (pg_temp.ver('dentro_con') ->> 'solicitud_id')::uuid <> b, 'el segundo pedido sigue a la vista';
+end $$;
+
 -- ── 6. Externa que pidió su material antes de internarse ────────────────────────────────────────
 reset role;
 insert into public.cirugias (id, unidad_id, servicio_id, paciente_id, origen, estado, diagnostico_texto,
@@ -422,6 +493,14 @@ begin
   perform pg_temp.cerrar('cx_vecina_sin');
   assert pg_temp.pendientes('vecino_sin') = array['cancelado:Ya se operó', 'abierto:'], pg_temp.pendientes('vecino_sin')::text;
   assert pg_temp.pendientes('tarde_sin') = array['cancelado:Ya se operó', 'abierto:'], 'la vecina no se toca';
+  -- Y la nota abierta, igual que en A.
+  perform pg_temp.ingresar('vecino_na', '9000000193');
+  perform pg_temp.pedir('vecino_na');
+  perform pg_temp.programar('vecino_na', 'cx_vecina_na', 'urgencia');
+  perform pg_temp.ligar('vecino_na', 'cx_vecina_na');
+  perform pg_temp.pasa_una_hora();
+  perform app.fn_crear_pendiente(pg_temp.k('vecino_na'), 'material_osteosintesis', 'Placa vecina', '{"escrito": true}', gen_random_uuid());
+  assert pg_temp.pedir('vecino_na', '060.899.0305') <> pg_temp.sol('cx_vecina_na');
   perform pg_temp.como('d6');
   assert pg_temp.pista_de($q$select pg_temp.ver('vecino')$q$) like 'P0002:%';
 end $$;

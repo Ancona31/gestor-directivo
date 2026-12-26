@@ -13,6 +13,11 @@
 -- Lo de una y otra se separa por la salida de quirófano, no por cuándo se cerró la nota: la nota puede cerrarse
 -- horas después (o anularse y volverse a cerrar), y lo que se agregó en ese rato ya es de la siguiente.
 --
+-- Con la nota todavía abierta la base no sabe a qué hora salió, solo cuándo empezó (su programación o la entrada
+-- de la urgencia). Un pendiente de material que se agrega ya empezada pide para la siguiente: abre vacío y nunca
+-- cambia el pedido de la que se está haciendo. Al cerrar, si esa cirugía no tenía pedido y este se hizo antes de
+-- que saliera, se le liga; si ya tenía el suyo, se queda para la siguiente.
+--
 -- También: al que pidió como consulta externa y luego se internó, app.material_de_estancia le reconoce su
 -- pedido (antes contestaba «Falta elegir el material» y no dejaba programarlo desde Piso).
 --
@@ -60,6 +65,47 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
 $$;
 revoke all on function app.material_va_a_otra(public.estancias, timestamptz) from public, anon, authenticated, service_role;
 
+-- El pedido de Piso que espera a la siguiente cirugía. No cuenta el que era para una ya hecha: se pidió antes de
+-- que saliera de quirófano y ella no tenía otro.
+create or replace function app.material_espera(e public.estancias) returns public.solicitudes_material
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select x.* from public.solicitudes_material x
+   where x.servicio_id = e.servicio_id and x.estancia_id = e.id and x.cirugia_id is null and x.anulada_en is null
+     and (app.material_desde(e) = '-infinity'
+          or not exists (select from public.cirugias c
+                          where c.estancia_id = e.id and c.servicio_id = e.servicio_id and c.estado = 'realizada'
+                            and app.material_salida(c) >= x.creado_en
+                            and not exists (select from public.solicitudes_material y
+                                             where y.servicio_id = c.servicio_id and y.cirugia_id = c.id and y.anulada_en is null)))
+   order by x.creado_en desc, x.id limit 1
+$$;
+revoke all on function app.material_espera(public.estancias) from public, anon, authenticated, service_role;
+
+-- Cuándo empezó, hasta donde se sabe antes de cerrar la nota; nulo si todavía no.
+create or replace function app.material_empezo(c public.cirugias) returns timestamptz
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select i.en from (select coalesce((app.programacion_viva_de(c)).inicio,
+                                    case when c.origen = 'urgencia'
+                                         then coalesce((app.cirugia_urgencia_de(c)).entrada_en, c.solicitada_en) end) as en) i
+   where app.cirugia_abierta(c) and i.en <= now()
+$$;
+revoke all on function app.material_empezo(public.cirugias) from public, anon, authenticated, service_role;
+
+-- Con la nota abierta: ¿ya empezó y después se agregó material para otra? Hay un pendiente de material abierto
+-- creado después de que empezó, o un pedido hecho así.
+create or replace function app.material_ya_es_de_otra(c public.cirugias, e public.estancias) returns boolean
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select i.en is not null
+     and (exists (select from public.pendientes p
+                   where p.estancia_id = e.id and p.servicio_id = e.servicio_id and p.tipo = 'material_osteosintesis'
+                     and p.estado = 'abierto' and p.creado_en > i.en)
+          or exists (select from public.solicitudes_material x
+                      where x.servicio_id = e.servicio_id and x.estancia_id = e.id and x.cirugia_id is null
+                        and x.anulada_en is null and x.creado_en > i.en))
+    from (select app.material_empezo(c) as en) i
+$$;
+revoke all on function app.material_ya_es_de_otra(public.cirugias, public.estancias) from public, anon, authenticated, service_role;
+
 -- ── 2. A quién corresponde lo que se lee o se cambia (1284) ─────────────────────────────────────
 create or replace function app.material_destino(p_servicio uuid, p_unidad uuid, p_cirugia uuid, p_estancia uuid, OUT c cirugias, OUT e estancias, OUT m solicitudes_material)
  RETURNS record
@@ -69,6 +115,7 @@ create or replace function app.material_destino(p_servicio uuid, p_unidad uuid, 
 AS $function$
 declare
   v_desde timestamptz := '-infinity';
+  v_espera public.solicitudes_material;
 begin
   if num_nonnulls(p_cirugia, p_estancia) <> 1 then
     raise exception 'Elige la cirugía o el paciente' using errcode = '22023';
@@ -96,28 +143,29 @@ begin
   end if;
   if e.id is not null then
     v_desde := app.material_desde(e);
+    v_espera := app.material_espera(e);
   end if;
-  -- 1312: ya operado y sin otra por hacer, la que se le hizo (de solo lectura).
-  if c.id is null and v_desde > '-infinity' and not app.material_va_a_otra(e, v_desde)
-     and not exists (select from public.solicitudes_material x
-                      where x.servicio_id = p_servicio and x.estancia_id = e.id and x.cirugia_id is null
-                        and x.anulada_en is null and x.creado_en > v_desde) then
-    select * into c from public.cirugias x
-     where x.estancia_id = e.id and x.servicio_id = p_servicio and x.estado = 'realizada'
-     order by app.material_salida(x) desc, x.cerrada_en desc, x.id limit 1;
+  if p_estancia is not null then
+    -- 1312: ya empezó y se agregó material para otra: la que está por venir, que aún no tiene cirugía.
+    if c.id is not null and app.material_ya_es_de_otra(c, e) then
+      c := null;
+      e.requiere_material := null;
+    -- Ya operado y sin otra por hacer, la que se le hizo (de solo lectura).
+    elsif c.id is null and v_desde > '-infinity' and v_espera.id is null and not app.material_va_a_otra(e, v_desde) then
+      select * into c from public.cirugias x
+       where x.estancia_id = e.id and x.servicio_id = p_servicio and x.estado = 'realizada'
+       order by app.material_salida(x) desc, x.cerrada_en desc, x.id limit 1;
+    end if;
   end if;
   if c.id is not null then
     select * into m from public.solicitudes_material x
      where x.servicio_id = p_servicio and x.cirugia_id = c.id and x.anulada_en is null;
   end if;
-  -- La que se pidió en Piso y espera cirugía: la de la siguiente, si se pidió después de operarse; la de la
-  -- hecha (una urgencia), si se pidió antes y nadie más la espera.
+  -- La que se pidió en Piso y espera cirugía: la de la siguiente; o la de la hecha (una urgencia), si se pidió
+  -- antes de que saliera.
   if m.id is null and e.id is not null then
     if c.id is null or c.estado in ('en_cola', 'programada', 'suspendida') then
-      select * into m from public.solicitudes_material x
-       where x.servicio_id = p_servicio and x.estancia_id = e.id and x.cirugia_id is null and x.anulada_en is null
-         and x.creado_en > v_desde
-       order by x.creado_en desc, x.id limit 1;
+      m := v_espera;
     elsif c.estado = 'realizada' and v_desde > '-infinity' then
       select * into m from public.solicitudes_material x
        where x.servicio_id = p_servicio and x.estancia_id = e.id and x.cirugia_id is null and x.anulada_en is null
@@ -179,6 +227,10 @@ AS $function$
       join public.pendientes p on p.id = s.pendiente_id and p.servicio_id = s.servicio_id
      where s.estancia_id = e.id and s.servicio_id = e.servicio_id and s.deshecha_en is null
        and s.creado_en > app.material_desde(e)  -- 1312: no lo de la cirugía ya hecha
+       and not exists (select from public.cirugias c
+                        where c.estancia_id = e.id and c.servicio_id = e.servicio_id
+                          and c.estado in ('en_cola', 'programada') and s.creado_en <= app.material_empezo(c)
+                          and app.material_ya_es_de_otra(c, e))
        and p.tipo = 'material_osteosintesis' and p.estado <> 'cancelado'
      order by s.creado_en desc, s.id
      limit 1), jsonb_build_object('solicitado', false))
@@ -248,10 +300,11 @@ begin
   end if;
   select * into e from public.estancias where id = c.estancia_id and servicio_id = c.servicio_id;
   -- La que el jefe ya había marcado antes de programar (sin cirugía todavía).
-  select * into m from public.solicitudes_material x
-   where x.servicio_id = c.servicio_id and x.estancia_id = e.id and x.cirugia_id is null and x.anulada_en is null
-     and x.creado_en > app.material_desde(e)  -- 1312: no la que esperaba una urgencia ya hecha
-   order by x.creado_en desc, x.id limit 1 for update;
+  -- 1312: no la de una urgencia ya hecha, ni la que se agregó para otra cuando esta ya había empezado.
+  if app.material_ya_es_de_otra(c, e) then
+    return m;
+  end if;
+  select * into m from public.solicitudes_material x where x.id = (app.material_espera(e)).id for update;
   if m.id is not null then
     update public.solicitudes_material set cirugia_id = c.id where id = m.id returning * into m;
     return m;
@@ -285,6 +338,21 @@ begin
   execute replace(def, viejo, viejo || $v$ 'operada', coalesce((d.c).estado = 'realizada', false),$v$);
 end $$;
 
+-- «No requiere» para la siguiente no le quita su «sí» a la cirugía que ya empezó.
+do $$
+declare
+  f regprocedure := 'app.fn_material_no_requiere(uuid)'::regprocedure;
+  def text := pg_get_functiondef(f);
+  viejo constant text := $v$ and estado in ('en_cola', 'programada', 'suspendida')
+     and requiere_material;$v$;
+begin
+  if (length(def) - length(replace(def, viejo, ''))) / length(viejo) <> 1 then
+    raise exception 'app.fn_material_no_requiere cambió: revisa 1312';
+  end if;
+  execute replace(def, viejo, $v$ and estado in ('en_cola', 'programada', 'suspendida')
+     and (d.c).id is not null and requiere_material;$v$);
+end $$;
+
 -- ── 5. Lo que el cierre le pide a Material ──────────────────────────────────────────────────────
 -- Con la cirugía ya «realizada» y dentro de su misma transacción. Solo lo de antes de su salida de quirófano. Si al paciente le queda otra por hacer, no
 -- toca nada: lo que espera es de esa. Devuelve cuántos pendientes cerró; repetirlo no hace nada.
@@ -307,6 +375,10 @@ begin
                   where x.servicio_id = c.servicio_id and x.estancia_id = c.estancia_id and x.cirugia_id is null
                     and x.anulada_en is null and x.creado_en <= app.material_salida(c)
                   order by x.creado_en desc, x.id limit 1 for update);
+    if found then
+      update public.cirugias set requiere_material = true
+       where id = c.id and servicio_id = c.servicio_id and requiere_material is distinct from true;
+    end if;
   end if;
   update public.pendientes
      set estado = 'cancelado', cerrado_en = now(), cerrado_por = p_quien, cierre_decision = 'no_aplica',

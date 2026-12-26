@@ -49,7 +49,7 @@ Palabras de Ángel, en `docs/especificacion/origen/material-de-osteosintesis.md`
 - **Primero «Guardar» y luego «Imprimir»**, en toda la app (23-dic). La maqueta autorizada aún dice «Pedir e imprimir vale».
 
 ## Trampas conocidas
-- Lo de una cirugía y lo de la siguiente se separa por la salida de quirófano (`app.material_desde`), no por cuándo se cerró la nota: lo agregado entre una y otra ya es de la siguiente.
+- Lo de una cirugía y lo de la siguiente se separa por la salida de quirófano (`app.material_desde`), no por cuándo se cerró la nota: lo agregado entre una y otra ya es de la siguiente. Con la nota abierta solo se sabe cuándo empezó (`app.material_empezo`): un pendiente de material agregado después abre un pedido nuevo y nunca cambia el de la que se está haciendo.
 - 1290, 1293, 1294, 1295 y 1312 cambian funciones reemplazando su texto: la versión vigente se lee en una base migrada, no en un archivo.
 - Al guardar, la base cierra el pendiente: el panel no puede vivir dentro de ese renglón, o se pierde «Imprimir».
 - `material_usado` (nueva) y `cirugia_material_usado` (0940) conviven; anular un cierre conserva la nueva. Cambiar el día borra confirmaciones; cambiar hora o sala, no.
