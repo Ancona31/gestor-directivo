@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
-import { altaDemoradaCaso, deshacerEgresoCaso, egresarCaso } from "./salidas";
+import { congelar } from "@/lib/dominio/guardado";
+import { altaDemoradaCaso, cambiarCamaCaso, deshacerEgresoCaso, egresarCaso } from "./salidas";
 
 const ESTANCIA = "11111111-1111-4111-8111-111111111111";
 
-type Respuesta = { data: unknown; error: { code: string; message: string } | null };
+type Respuesta = {
+  data: unknown;
+  error: { code: string; message: string; hint?: string; details?: string } | null;
+};
 
 /** Cliente falso: anota cada función de la base que se llama y responde lo que se le diga. */
 function clienteFalso(respuestas: Record<string, Respuesta>, sesion: object | null = SESION) {
@@ -187,5 +191,71 @@ describe("«Deshacer» un egreso (1359)", () => {
     });
     expect(nada.respuesta.ok).toBe(false);
     expect(f.llamadas).toHaveLength(1);
+  });
+});
+
+describe("cambio de cama con lo que se veía (1431)", () => {
+  const visto = congelar({ cama: { cama: "101", ajena: false } });
+  const clave = ESTANCIA;
+
+  it("manda la cama, la que se veía y la clave en un solo viaje", async () => {
+    const f = clienteFalso({
+      fn_cambiar_cama: { data: { cama: "102", cambio: true }, error: null },
+    });
+    const r = await cambiarCamaCaso(f.cliente, ESTANCIA, { cama: "102", visto, clave });
+    expect(f.llamadas).toEqual([
+      {
+        nombre: "fn_cambiar_cama",
+        args: {
+          p_estancia: ESTANCIA,
+          p_cama: "102",
+          p_de_otro_servicio: false,
+          p_visto: { cama: { cama: "101", ajena: false } },
+          p_clave: clave,
+        },
+      },
+    ]);
+    expect(r.respuesta).toEqual({ ok: true, valor: { cama: "102", cambio: true } });
+  });
+
+  it("si otra persona la cambió, la pantalla recibe qué hay, quién y cuándo", async () => {
+    const f = clienteFalso({
+      fn_cambiar_cama: {
+        data: null,
+        error: {
+          code: "PT409",
+          message: "Alguien lo cambió",
+          hint: "dato_cambio",
+          details: JSON.stringify({
+            datos: [
+              {
+                dato: "cama",
+                ahora: { cama: "102", ajena: false },
+                por: { nombre: "Beto Ficticio", tipo: "residente", grado: "R3", tu: false },
+                en: "2026-12-26T12:00:00Z",
+              },
+            ],
+          }),
+        },
+      },
+    });
+    const r = await cambiarCamaCaso(f.cliente, ESTANCIA, { cama: "103", visto, clave });
+    expect(r.refrescar).toBe(true);
+    expect(r.respuesta).toMatchObject({
+      ok: false,
+      codigo: "regla",
+      choque: { tipo: "cambio", datos: [{ dato: "cama", por: { nombre: "Beto Ficticio" } }] },
+    });
+  });
+
+  it("sin lo visto no se guarda", async () => {
+    const f = clienteFalso({});
+    const r = await cambiarCamaCaso(f.cliente, ESTANCIA, {
+      cama: "102",
+      visto: null as never,
+      clave,
+    });
+    expect(r.respuesta).toMatchObject({ ok: false, codigo: "dato" });
+    expect(f.nombres()).toEqual([]);
   });
 });
