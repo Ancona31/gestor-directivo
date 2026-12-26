@@ -9,7 +9,7 @@ Solo escribe el PM. Lo terminado se queda hasta cerrar la fase; luego se borra d
 | Sesión | Qué cuida | Situación | Siguiente paso | Id |
 |---|---|---|---|---|
 | Base | Separación entre hospitales, avisos en vivo, protección de guardados, cuenta del dueño | Pasó su límite | Poner al día los PR 233 y 234; luego, relevo | `session_01SFKuRUemeSW1rkjuQ37WxE` |
-| Piso | Pacientes, pendientes, guardias, pase de visita, infecciones y egresados | Recién creada | Leer el relevo cuando el PM le diga dónde está; luego, alergias y antecedentes | `session_01SFKuRXmfDNeWQUJhvYcqnJ` |
+| Piso | Pacientes, pendientes, guardias, pase de visita, infecciones y egresados | Vigente | Entrega de guardia (2026-12-26-16); luego, alergias y antecedentes cuando se unan los PR 234 y 242 | `session_01SFKuRXmfDNeWQUJhvYcqnJ` |
 | Piso, la que sale | Solo los PR 240, 241 y 242 | Pasó su límite | Subir su relevo, terminar los tres PR y archivarla con el sí de Ángel | `session_01SFKuRTpUWrqjzvWLP2onoG` (anterior, archivada: `session_01SFKuRXH9DBpd3CVnVuTb31`) |
 | Quirófano | Programación, mesa, colegiada, moderador | Pasó su límite | Franja, enlace del día y comprobar el PR 241; luego, relevo | `session_01SFKuRWs5cd9RVzFAgmdX45` (anterior, archivada: `session_01SFKuRV82jVAox9jgV5VHiQ`) |
 | Material | Pedidos, proveedores, contratos y hoja de consumo | Pasó su límite | PR 238; luego, relevo | `session_01SFKuRW25L3oviYkABm6fqp` (anterior, archivada: `session_01SFKuRUgfVKUJ9E6H4w4WyE`) |
@@ -53,6 +53,7 @@ Las que hoy existen se cambian por una nueva cuando entregan su relevo (pasos en
 | 2026-12-26-4 · «Sin contrato» solo en gestión, y no pedir material a un operado (dos PR) | Material | 25-dic-2026 | PR 236 («sin contrato») revisado y unido. PR 238 (operado), migración final 1312: lo que vio Ángel quedó bien, pero no pasó la revisión de Rendimiento (2026-12-26-12) por tres casos cercanos. Material corrige, con una línea cedida de `fn_cerrar_cirugia` y `llevaMaterial`; Rendimiento comprueba y se une después del 232. Luego, relevo de Material: llegó a su límite | Material y Rendimiento |
 | Control para que las sesiones no se llenen (PR 239). Al unirlo, cada sesión lo recibe con su siguiente pedido | Rendimiento anterior, por encargo directo de Ángel | 26-dic-2026 | Terminado y unido | — |
 | 2026-12-26-14 · Comprobar lo corregido de los PR 240 y 242 | Rendimiento | 26-dic-2026 | Mandado | Rendimiento |
+| 2026-12-26-16 · Entrega de guardia: reproducir si una cirugía sale dos veces y, si pasa, corregirlo | Piso | 26-dic-2026 | Mandado. Provisional 1400 | Piso |
 | 2026-12-26-15 · Que las demás sesiones se resuman antes de llenarse y guarden antes su relevo (`.claude/`) | Rendimiento | 26-dic-2026 | Mandado; va después del 2026-12-26-14 | Rendimiento |
 | Relevo de Base, Acceso, Piso, Quirófano y Material: pasaron su límite de 400 mil o ya se resumieron. Urgen Base y Piso | PM | 26-dic-2026 | Proponérselo a Ángel, una a la vez, cuando terminen lo que traen | Base y Acceso |
 | 2026-12-26-5 · (PR 237) En celular, el botón «Autorizar» de la mesa cuenta uno de más; su prueba detiene los PR 231 a 235 | Quirófano | 25-dic-2026 | Terminado y unido. Avisado a todos para poner al día sus PR | — |
