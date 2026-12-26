@@ -3949,6 +3949,9 @@ export type Database = {
 "nombre_de_programacion":
 { Args: { "p": Omit<Database["public"]['Tables']["programaciones_quirofano"]['Row'], Database["public"]['Tables']["programaciones_quirofano"]['ComputedFields']> }; Returns: Json
                            },
+"nombre_del_servicio":
+{ Args: { "p_personal": string }; Returns: string
+                           },
 "nombre_material_comparable":
 { Args: { "t": string }; Returns: string
                            },
@@ -5168,6 +5171,9 @@ export type Database = {
                            },
 "sumar_al_minuto":
 { Args: { "p_clave": string }; Returns: undefined
+                           },
+"suyo_o_del_jefe":
+{ Args: { "p_personal": string }; Returns: boolean
                            },
 "tablero_colegiado":
 { Args: { "p_desde": string,"p_hasta": string }; Returns: Json
