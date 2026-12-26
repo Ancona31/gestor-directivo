@@ -144,7 +144,7 @@ export function AltaPersonal({
 }) {
   const navegar = useNavegar();
   // La misma clave mientras se reintente la misma alta; otra al terminar.
-  const { clave, guardado } = useVisto(clase, {});
+  const { clave, guardado, soltarClave } = useVisto(clase, {});
   const [listo, setListo] = useState<{ id: string; nombre: string } | null>(null);
   const [deshecho, setDeshecho] = useState(false);
   const [errorDeshacer, setErrorDeshacer] = useState<string | null>(null);
@@ -255,7 +255,10 @@ export function AltaPersonal({
                     clave({ baja: listo.id }),
                   ).catch(noSabemos);
                   if (r.ok) setDeshecho(true);
-                  else setErrorDeshacer(r.error);
+                  else {
+                    if ("viejo" in r && r.viejo) soltarClave();
+                    setErrorDeshacer(r.error);
+                  }
                 })
               }
               className={clasesBoton({ variante: "plano", ancho: "completo" })}
@@ -306,7 +309,10 @@ export function AltaPersonal({
           };
           resultado = await altaResidente(datos, clave(datos)).catch(noSabemos);
         }
-        if (!resultado.ok) throw new Error(resultado.error);
+        if (!resultado.ok) {
+          if ("viejo" in resultado && resultado.viejo) soltarClave();
+          throw new Error(resultado.error);
+        }
         guardado({});
         setListo({ id: resultado.valor.id, nombre });
       }}

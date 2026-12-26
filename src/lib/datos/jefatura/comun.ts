@@ -2,7 +2,7 @@ import { SIN_COMPROBAR, comprobar } from "@/lib/acceso/sin-comprobar";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { codigoDeSqlstate } from "@/lib/datos/errores";
 import { jefeVigente } from "@/lib/datos/sesion";
-import { choqueDeError, type Choque } from "@/lib/dominio/guardado";
+import { choqueDeError, quienLoCambio, quienYCuando, type Choque } from "@/lib/dominio/guardado";
 
 /**
  * Piezas comunes de los casos de uso de la jefatura (docs/auditoria-arquitectura.md §6, punto 4).
@@ -11,9 +11,13 @@ import { choqueDeError, type Choque } from "@/lib/dominio/guardado";
  * unidad y el servicio salen solo de `s.jefe` (la sesión); la RLS sigue siendo la barrera.
  */
 
-/** `choque`: otra persona cambió antes el mismo dato (qué hay, quién y cuándo), para la tarjeta. */
+/**
+ * `choque`: otra persona cambió antes el mismo dato (qué hay, quién y cuándo), para la tarjeta. `viejo`: también lo
+ * cambió, pero no hay un dato que enseñar (se retiró, se dio de baja): el error ya lo dice y volver a guardar es otro
+ * guardado, con otra clave.
+ */
 export type Resultado<T = undefined> =
-  { ok: true; valor: T } | { ok: false; error: string; choque?: Choque };
+  { ok: true; valor: T } | { ok: false; error: string; choque?: Choque; viejo?: true };
 
 /** Lo que devuelve un caso de uso: el resultado tal cual y si quien llama debe refrescar. */
 export interface Salida<T = undefined> {
@@ -60,13 +64,17 @@ export function malRefrescando(error: string): Salida<never> {
   return { resultado: { ok: false, error }, refrescar: true };
 }
 
-/** Si la base avisó que otra persona cambió antes el dato, la respuesta con ese choque; si no, null. */
+/** Si la base avisó que otra persona lo cambió antes, la respuesta con ese choque o, sin dato, `viejo`; si no, null. */
 export function malPorChoque(error: {
   hint?: string | null;
   details?: string | null;
 }): Salida<never> | null {
   const choque = choqueDeError(error);
-  return choque ? { resultado: { ok: false, error: CHOQUE, choque }, refrescar: true } : null;
+  if (choque) return { resultado: { ok: false, error: CHOQUE, choque }, refrescar: true };
+  if (error.hint !== "conflicto_version") return null;
+  const cambio = quienLoCambio(error);
+  const texto = cambio ? CHOQUE.replace(".", ` (${quienYCuando(cambio)}).`) : CHOQUE;
+  return { resultado: { ok: false, error: texto, viejo: true }, refrescar: true };
 }
 
 /**
