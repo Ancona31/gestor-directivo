@@ -376,7 +376,11 @@ function MiServicioEscritorio({
           // Si se pierde la respuesta, se repite con la misma clave: la base contesta lo mismo.
           return (await guardar()) ?? (await guardar());
         },
-        textos: (d) => textosDeCodigo(d, datos, item.paciente.nombre ?? item.paciente.iniciales),
+        textos: (d, _visto, nombres) =>
+          textosDeCodigo(d, datos, {
+            nombres,
+            descripcion: item.paciente.nombre ?? item.paciente.iniciales,
+          }),
       });
       if (!r) return CORTE_AL_PONER_CODIGO;
       if (r.ok) return null;

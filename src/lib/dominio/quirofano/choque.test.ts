@@ -39,6 +39,15 @@ describe("lo que dice la tarjeta", () => {
       ahora: "47.01 · Laparoscopia",
       tuyo: "47.09 · Abierta",
     });
+    const nombres = { "47.01": "Apendicectomía laparoscópica" };
+    expect(
+      textosDeCodigo(cambio("operacion", { codigo: "47.01", texto: "Laparoscopia" }), mio, {
+        nombres,
+      }),
+    ).toMatchObject({
+      ahora: "47.01 · Apendicectomía laparoscópica · Laparoscopia",
+      tuyo: "47.09 · Abierta",
+    });
     expect(textosDeCodigo(cambio("diagnostico", null), {}).titulo).toBe(
       "El diagnóstico ya tiene código",
     );

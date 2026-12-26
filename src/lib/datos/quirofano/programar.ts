@@ -1,5 +1,6 @@
 import type { Json } from "@/tipos/bd";
 import { choqueDeError, type Choque, type Visto } from "@/lib/dominio/guardado";
+import { nombresDelChoque } from "@/lib/datos/quirofano/choque-codigo";
 import { codigosVistosValidos, type CodigosVistos } from "@/lib/dominio/quirofano/choque-codigo";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { codigoDeSqlstate } from "@/lib/datos/errores";
@@ -35,6 +36,8 @@ export type ResultadoProgramar<T = object> =
       codigo: CodigoProgramar | null;
       /** Otra persona ya puso ese dato: qué hay, quién y cuándo. */
       choque?: Choque;
+      /** Los nombres del catálogo de los códigos que chocan, por código; solo para enseñarlos. */
+      nombres?: Record<string, string>;
     };
 
 const NO_SE_PUDO = "No se pudo. Vuelve a intentarlo.";
@@ -266,7 +269,8 @@ export async function completarCodigo(
     });
     if (error) {
       const choque = choqueDeError(error);
-      return choque ? { ...fallo(error), choque } : fallo(error);
+      if (!choque) return fallo(error);
+      return { ...fallo(error), choque, nombres: await nombresDelChoque(cliente, choque, d) };
     }
     return { ok: true, cambio: !!(data as { cambio?: boolean } | null)?.cambio, avisos: [] };
   } catch {

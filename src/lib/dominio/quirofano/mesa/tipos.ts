@@ -416,4 +416,6 @@ export type ResultadoMesa<T = object> =
       pista?: string | null;
       /** Otra persona ya cambió ese dato: qué hay, quién y cuándo. */
       choque?: Choque | null;
+      /** Los nombres del catálogo de los códigos que chocan, por código; solo para enseñarlos. */
+      nombres?: Record<string, string>;
     };

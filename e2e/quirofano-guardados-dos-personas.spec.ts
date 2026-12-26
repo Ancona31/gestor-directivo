@@ -10,6 +10,7 @@ import {
   type Escenario,
 } from "./apoyo/mi-servicio-bloques";
 import { cajaVisible } from "./apoyo/caja-visible";
+import { recortes } from "./apoyo/recortes";
 import { esperarHidratacion } from "./apoyo/reposo";
 import { haySupabase, idDe, motivoSinSupabase, psql } from "./apoyo/supabase";
 
@@ -87,9 +88,21 @@ for (const [nombre, viewport] of TAMANOS) {
     await beto.guardar.click();
     const t = tarjetaDeChoque(beto.page);
     await expect(t.getByRole("heading", { name: "La operación ya tiene código" })).toBeVisible();
-    await expect(t.locator("[data-choque-renglon=ahora]")).toContainText("79.35 · Hombro de Ana");
+    await expect(t.locator("[data-choque-renglon=ahora]")).toContainText(
+      "79.35 · Reducción abierta de fractura con fijación interna, fémur · Hombro de Ana",
+    );
     await expect(t.locator("[data-choque-renglon=ahora]")).toContainText("hace un momento");
-    await expect(t.locator("[data-choque-renglon=tuyo]")).toContainText("81.52 · Hombro de Beto");
+    await expect(t.locator("[data-choque-renglon=tuyo]")).toContainText(
+      "81.52 · Sustitución parcial de cadera · Hombro de Beto",
+    );
+    // Los nombres largos caben: sin recortes ni desplazamiento.
+    expect(await recortes(beto.page, "[data-prueba=choque-de-guardado]")).toEqual([]);
+    expect(
+      await t
+        .locator("[data-desplazable]")
+        .last()
+        .evaluate((x) => x.scrollHeight - x.clientHeight),
+    ).toBeLessThanOrEqual(1);
     await capturar(beto.page, `choque-codigo-${nombre}`);
     // Dejar el de ahora no guarda nada, y lo escrito sigue.
     await t.getByRole("button", { name: "Dejar el de ahora" }).click();

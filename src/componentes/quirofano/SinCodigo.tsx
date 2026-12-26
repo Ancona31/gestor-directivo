@@ -137,7 +137,8 @@ export function CompletarCodigo({
       visto: vistoSinCodigo(datos),
       lanzar: (visto, clave) =>
         completarCodigoAccion(c.cirugiaId, { ...datos, visto, clave }).catch(fallaDeAccionCallada),
-      textos: (d) => textosDeCodigo(d, datos, c.paciente),
+      textos: (d, _visto, nombres) =>
+        textosDeCodigo(d, datos, { nombres, descripcion: c.paciente }),
     });
     setGuardando(false);
     if (!r) return setError("No se pudo. Vuelve a intentarlo.");

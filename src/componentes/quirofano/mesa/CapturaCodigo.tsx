@@ -61,7 +61,11 @@ export function CapturaCodigo({
       visto: vistoSinCodigo(datos),
       lanzar: (visto, clave) =>
         completarCodigoAccion({ ref: i.ref, ...datos, visto, clave }).catch(fallaDeAccionCallada),
-      textos: (d) => textosDeCodigo(d, datos, i.paciente?.nombre ?? i.paciente?.iniciales),
+      textos: (d, _visto, nombres) =>
+        textosDeCodigo(d, datos, {
+          nombres,
+          descripcion: i.paciente?.nombre ?? i.paciente?.iniciales,
+        }),
     });
     setGuardando(false);
     if (!r) return setError("No se pudo. Vuelve a intentarlo.");

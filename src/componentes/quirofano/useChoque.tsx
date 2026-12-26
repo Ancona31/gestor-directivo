@@ -23,7 +23,12 @@ export interface TextosDeTarjeta {
   descripcion?: string;
 }
 
-type Resultado = { ok: boolean; choque?: Choque | null } | null;
+type Resultado = {
+  ok: boolean;
+  choque?: Choque | null;
+  /** Lo que solo sirve para enseñar el choque: los nombres del catálogo, por código. */
+  nombres?: Record<string, string>;
+} | null;
 
 /**
  * Guardar sin pisar lo de otra persona, donde el guardado es un toque o un paso de algo más largo:
@@ -60,7 +65,11 @@ export function useChoque(zona?: string | null) {
       envio: unknown;
       visto: Visto<T>;
       lanzar: (visto: Visto<T>, clave: string) => Promise<R>;
-      textos: (dato: DatoCambiado, visto: Visto<T>) => TextosDeTarjeta;
+      textos: (
+        dato: DatoCambiado,
+        visto: Visto<T>,
+        nombres?: Record<string, string>,
+      ) => TextosDeTarjeta;
     }): Promise<R> => {
       let visto = alAbrir;
       for (;;) {
@@ -73,7 +82,7 @@ export function useChoque(zona?: string | null) {
         const choque: Choque = { ...c, datos: c.datos.slice(0, 1) };
         const poner = await new Promise<boolean>((resolver) => {
           responder.current = resolver;
-          setAbierta({ ...textos(choque.datos[0], visto), choque });
+          setAbierta({ ...textos(choque.datos[0], visto, r?.nombres), choque });
         });
         if (!poner) return r;
         visto = vistoTrasChoque(visto, choque);

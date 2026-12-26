@@ -11,6 +11,7 @@
  */
 import type { Json } from "@/tipos/bd";
 import type { Visto } from "@/lib/dominio/guardado";
+import { nombresDelChoque } from "@/lib/datos/quirofano/choque-codigo";
 import { codigosVistosValidos, type CodigosVistos } from "@/lib/dominio/quirofano/choque-codigo";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import type {
@@ -440,7 +441,10 @@ export async function completarCodigo(
     p_visto: d.visto as Json | undefined,
     p_clave: d.clave,
   });
-  if (error) return fallo(error);
+  if (error) {
+    const f = fallo(error);
+    return f.choque ? { ...f, nombres: await nombresDelChoque(cliente, f.choque, d) } : f;
+  }
   return { ok: true, avisos: [] };
 }
 
