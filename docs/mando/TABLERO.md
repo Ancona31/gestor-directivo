@@ -57,7 +57,8 @@ Cada módulo tiene una sola sesión hasta terminar la aplicación: al llenarse g
 | 2026-12-26-19 · Completar pendientes, opción A | Piso | 26-dic-2026 | Mandado; después del 18 | Piso |
 | 2026-12-26-20 · Fase 1 en Acceso. Provisionales 1420 a 1439 | Acceso | 26-dic-2026 | Mandado, a la vez que pone al día los PR 231 y 232 | Acceso |
 | 2026-12-26-21 · Fase 1 en Material. Provisionales 1440 a 1459 | Material | 26-dic-2026 | Mandado, mientras corre el PR 238 | Material |
-| 2026-12-26-22 · Fase 1 en Quirófano. Provisionales 1460 a 1479 | Quirófano | 26-dic-2026 | Mandado; después de las tres pruebas inestables | Quirófano |
+| 2026-12-26-22 · Fase 1 en Quirófano. Provisionales 1460 a 1479 | Quirófano | 26-dic-2026 | En curso; el primer PR (cirujano, sangre y notas) ya está abierto. Las 20 funciones que ninguna pantalla usa pierden el permiso, sin borrarse. Las personas de la colegiada esperan a Acceso | Quirófano |
+| 2026-12-26-31 · «Dejar…» en la tarjeta de choque quita lo que no se guardó | Base | 26-dic-2026 | Mandado; antes que la fase 2 | Base |
 | 2026-12-26-17 · Plan de la fase 2 (candados entre hospitales y hora propia), sin construir | Base | 26-dic-2026 | Entregado, PR 250: 11 PR (Base 3, Piso 3, Acceso 2, Quirófano 2, Material 1). Se une con las dos respuestas de Ángel | Ángel |
 | 2026-12-26-27 · Los dos primeros PR de la fase 2, a la vez que la fase 1. Provisionales 1480 a 1499. Antes, partir `base-de-datos-horas` en tres máquinas | Base | 26-dic-2026 | Mandado | Base |
 | 2026-12-26-30 · Fase 2: al salir o cambiar de persona, la pestaña no conserva nada de la cuenta anterior. Acceso cede la salida del jefe | Base | 26-dic-2026 | Mandado; antes que los dos primeros PR de la fase 2 | Base |
