@@ -20,6 +20,7 @@ import {
   TIEMPO_SALA_PASO,
   versionDeHorarios,
 } from "@/lib/dominio/quirofano/mesa/configuracion";
+import { SE_CORTO, SIN_SABER_SI_SE_GUARDO } from "@/lib/dominio/quirofano/sin-respuesta";
 import { toquesEnFila } from "@/lib/dominio/quirofano/toques-en-fila";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import {
@@ -169,7 +170,7 @@ function HorarioHospital({ config, editable, alGuardar, avisar, sinPisar }: Prop
     setGuardando(true);
     const r = await borrador.guardar(sinPisar, { salaId: null, de: "Horario del hospital" });
     setGuardando(false);
-    if (!r) return;
+    if (!r) return setError(SE_CORTO);
     if (!r.ok && r.choque) return alGuardar();
     if (!r.ok) {
       setError(r.mensaje);
@@ -273,7 +274,8 @@ function Reglas({ config, editable, alGuardar, avisar, sinPisar }: PropsSeccion)
           guardarReglasAccion({ ...nuevas, visto, clave }).catch(fallaDeAccionCallada),
         textos: (c, visto) => textosDeRegla(c, mia, visto),
       });
-      if (r && !r.ok && !r.choque) avisar("No se guardó", "rojo", r.mensaje);
+      if (!r) avisar(SIN_SABER_SI_SE_GUARDO, "naranja");
+      else if (!r.ok && !r.choque) avisar("No se guardó", "rojo", r.mensaje);
       await alGuardar();
       return !!r?.ok;
     });

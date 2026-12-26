@@ -12,6 +12,8 @@ import {
   type Visto,
 } from "@/lib/dominio/guardado";
 import {
+  textosDeMarcados,
+  textosDeQuitarServicio,
   textosDeServicio,
   vistoMarcados,
   type ServicioVisto,
@@ -38,6 +40,7 @@ import {
   type DatosServicioHospital,
 } from "@/lib/servidor/quirofano/configuracion";
 import { RUTA_QUIROFANO_CONFIGURACION } from "@/lib/navegacion/bloques";
+import { conLoMio } from "@/lib/dominio/quirofano/lista-a-medias";
 import { SIN_SABER_SI_SE_GUARDO } from "@/lib/dominio/quirofano/sin-respuesta";
 import { fallaDeAccionCallada, siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { useAviso, useConfiguracion, type DatosAviso } from "./estado";
@@ -219,7 +222,7 @@ function AgregarOtro({
 
 // ── Primera vez ──────────────────────────────────────────────────────────────
 
-function PrimeraVez({ config, recargar, avisar }: PropsVista) {
+function PrimeraVez({ config, recargar, avisar, sinPisar }: PropsVista) {
   const router = useRouter();
   const [marcados, setMarcados] = useState(
     () => new Set(config.servicios.filter((s) => !s.quitado).map((s) => s.id)),
@@ -249,8 +252,17 @@ function PrimeraVez({ config, recargar, avisar }: PropsVista) {
 
   async function listo() {
     setGuardando(true);
-    const r = await elegir(vistos, [...marcados]);
+    const r = await elegir(sinPisar, config.servicios, vistos, [...marcados]);
     setGuardando(false);
+    if (!r.ok && r.choque?.tipo === "cambio") {
+      // Se dejó lo de ahora: se ve marcado lo que hay.
+      if (r.dejo) {
+        const ahora = r.choque.datos[0].ahora as string[];
+        setVistos(ahora);
+        setMarcados(new Set(ahora));
+      }
+      return recargar();
+    }
     if (!r.ok) return setError(r.error);
     await recargar();
     avisar({
@@ -334,12 +346,29 @@ function PrimeraVez({ config, recargar, avisar }: PropsVista) {
   );
 }
 
-/** Se manda lo que se veía marcado: la base aplica solo lo que se marcó y desmarcó, así que no choca. */
-const elegir = (vistos: string[], marcados: string[]) =>
-  elegirServiciosHospitalAccion(marcados, {
+/**
+ * Se manda lo que se veía marcado: la base aplica solo lo que se marcó y desmarcó. Solo choca al repetirlo tras perder la
+ * respuesta, si otra persona ya lo regresó (1478).
+ */
+const elegir = (
+  sinPisar: PropsVista["sinPisar"],
+  servicios: readonly ServicioHospital[],
+  vistos: string[],
+  marcados: string[],
+) =>
+  sinPisar({
+    envio: ["marcados", marcados],
     visto: vistoMarcados(vistos),
-    clave: crypto.randomUUID(),
-  }).catch(siFallaLaAccion(sinRespuesta));
+    lanzar: (visto, clave) =>
+      elegirServiciosHospitalAccion(conLoMio(vistos, marcados, visto.marcados), {
+        visto,
+        clave,
+      }).catch(
+        siFallaLaAccion<Awaited<ReturnType<typeof elegirServiciosHospitalAccion>>>(sinRespuesta),
+      ),
+    textos: (c) =>
+      textosDeMarcados(c, vistos, marcados, (id) => servicios.find((s) => s.id === id)?.nombre),
+  });
 
 // ── Después: cuadrícula con su editor a un lado ──────────────────────────────
 
@@ -360,7 +389,8 @@ function Despues({ config, recargar, avisar, sinPisar }: PropsVista) {
 
   async function marcarDeNuevo(s: ServicioHospital) {
     const ids = vivos.map((x) => x.id);
-    const r = await elegir(ids, [...ids, s.id]);
+    const r = await elegir(sinPisar, config.servicios, ids, [...ids, s.id]);
+    if (!r.ok && r.choque) return recargar();
     if (!r.ok) return avisar({ titulo: r.error, tono: "rojo" });
     await recargar();
     setElegido(s.id);
@@ -502,7 +532,6 @@ function EditorServicio({
   const [uso, setUso] = useState<UsoServicioHospital | null>(null);
   const [noSe, setNoSe] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
-  const claveQuitar = useRef<ClaveDeGuardado | null>(null);
   const salas = salasDelServicio(config.salas, s.id);
 
   useEffect(() => {
@@ -589,7 +618,8 @@ function EditorServicio({
       const campo = campos.at(-1);
       if (campo) setError({ campo, texto: r.error });
       else avisar({ titulo: r.error, tono: "rojo" });
-      if (campo === "nombre") soltar(campo);
+      // Si solo se perdió la respuesta, lo escrito sigue para repetirlo.
+      if (campo === "nombre" && r.codigo) soltar(campo);
     }
     await recargar();
     for (const [k, texto] of dejados) quedo(k, texto, texto);
@@ -614,15 +644,18 @@ function EditorServicio({
     const u = await usoServicioHospitalAccion(s.id);
     if (u && !u.sePuedeQuitar) return setNoSe(u.porque ?? "Tiene personas, salas o cirugías.");
     setOcupado(true);
-    claveQuitar.current = claveDe(claveQuitar.current, [s.id, s.version], () =>
-      crypto.randomUUID(),
-    );
-    const r = await quitarServicioHospitalAccion(s.id, claveQuitar.current.clave).catch(
-      siFallaLaAccion(sinRespuesta),
-    );
+    const r = await sinPisar({
+      envio: ["quitar-servicio", s.id, s.version],
+      visto: congelar({ quitado: false }),
+      lanzar: (_visto, clave) =>
+        quitarServicioHospitalAccion(s.id, clave).catch(
+          siFallaLaAccion<Awaited<ReturnType<typeof quitarServicioHospitalAccion>>>(sinRespuesta),
+        ),
+      textos: () => textosDeQuitarServicio(s.nombre),
+    });
     if (!r.ok) {
       setOcupado(false);
-      return setNoSe(r.error);
+      return r.choque ? recargar() : setNoSe(r.error);
     }
     const vivos = config.servicios.filter((x) => !x.quitado);
     const i = vivos.findIndex((x) => x.id === s.id);
@@ -636,8 +669,8 @@ function EditorServicio({
         ? async () => {
             const ids = vivos.map((x) => x.id);
             const sinEl = ids.filter((x) => x !== s.id);
-            const d = await elegir(sinEl, ids);
-            if (!d.ok) avisar({ titulo: d.error, tono: "rojo" });
+            const d = await elegir(sinPisar, config.servicios, sinEl, ids);
+            if (!d.ok && !d.choque) avisar({ titulo: d.error, tono: "rojo" });
             await recargar();
           }
         : undefined,

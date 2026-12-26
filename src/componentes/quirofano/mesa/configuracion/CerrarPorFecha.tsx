@@ -19,6 +19,7 @@ import {
   textosDeQuitarCierre,
   vistoDelCierre,
 } from "@/lib/dominio/quirofano/mesa/choque-sala";
+import { SE_CORTO, SIN_SABER_SI_SE_GUARDO } from "@/lib/dominio/quirofano/sin-respuesta";
 import type { AvisarMesa, SinPisar } from "./comun";
 
 const TURNO_OPCIONES = [
@@ -66,9 +67,11 @@ export function CerrarPorFecha({
         ),
       textos: (c) => textosDeCierre(c, d.motivo, `${sala.nombre} · ${textoCierre(d)}`),
     });
-    if (r && !r.ok && !r.choque) return { error: r.mensaje };
-    if (r) await alGuardar();
-    return r && !r.ok ? (r.dejo ? "dejado" : "sigue") : null;
+    // La hoja sigue abierta: repetirlo es seguro, y si otra persona lo cambió se pregunta.
+    if (!r) return { error: SE_CORTO };
+    if (!r.ok && !r.choque) return { error: r.mensaje };
+    await alGuardar();
+    return !r.ok ? (r.dejo ? "dejado" : "sigue") : null;
   }
 
   async function quitar(c: CierreSala) {
@@ -83,7 +86,7 @@ export function CerrarPorFecha({
         ),
       textos: (x) => textosDeQuitarCierre(x, textoMotivo({ motivo: c.motivo }), deEsta),
     });
-    if (!r) return;
+    if (!r) return avisar(SIN_SABER_SI_SE_GUARDO, "naranja");
     if (!r.ok) {
       if (!r.choque) avisar("No se quitó el cierre", "naranja", r.mensaje);
       await alGuardar();

@@ -1,15 +1,7 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { cerrarTarjeta, entrarDosPersonas, tarjetaDeChoque, TAMANOS } from "./apoyo/dos-personas";
-import {
-  abrirCola,
-  arrastrarRaton,
-  capturar,
-  chip,
-  quieto,
-  uuid,
-  type Escenario,
-} from "./apoyo/mi-servicio-bloques";
-import { cajaVisible } from "./apoyo/caja-visible";
+import { capturar, chip, quieto, uuid, type Escenario } from "./apoyo/mi-servicio-bloques";
+import { colaAMano } from "./apoyo/cola-a-mano";
 import { recortes } from "./apoyo/recortes";
 import { esperarHidratacion } from "./apoyo/reposo";
 import { haySupabase, idDe, motivoSinSupabase, psql } from "./apoyo/supabase";
@@ -29,35 +21,6 @@ const tocar = async (page: Page, id: string) => {
   await expect(chip(page, id)).toBeVisible({ timeout: 30_000 });
   await esperarHidratacion(chip(page, id));
   await chip(page, id).click();
-};
-
-const tocarCola = async (page: Page) => {
-  const pestana = page
-    .locator("[data-ms-tira-cola='externa'], [data-ms-pestana='externa']")
-    .first();
-  await expect(pestana).toBeVisible({ timeout: 30_000 });
-  await esperarHidratacion(pestana);
-  await abrirCola(page, "externa");
-};
-/** El asa de un renglón: se levanta sin esperar y se suelta arriba del otro. */
-const arrastrarDedo = async (page: Page, desde: Locator, hasta: Locator) => {
-  const cdp = await page.context().newCDPSession(page);
-  const tocarEn = (type: "touchStart" | "touchMove" | "touchEnd", x = 0, y = 0) =>
-    cdp.send("Input.dispatchTouchEvent", {
-      type,
-      touchPoints: type === "touchEnd" ? [] : [{ x, y }],
-    });
-  const a = await cajaVisible(desde);
-  const x = a.x + a.width / 2;
-  const y = a.y + a.height / 2;
-  await tocarEn("touchStart", x, y);
-  await tocarEn("touchMove", x, y - 8);
-  await expect(page.locator("body[data-ms-arrastrando]")).toHaveCount(1);
-  const b = await cajaVisible(hasta);
-  for (let i = 1; i <= 12; i++) await tocarEn("touchMove", x, y + ((b.y + 5 - y) * i) / 12);
-  await tocarEn("touchEnd");
-  await expect(page.locator("body[data-ms-arrastrando]")).toHaveCount(0);
-  await cdp.detach();
 };
 
 for (const [nombre, viewport] of TAMANOS) {
@@ -227,42 +190,7 @@ for (const [nombre, viewport] of TAMANOS) {
 
   test(`${nombre}: el orden de la cola que otra persona ya movió`, async ({ browser }) => {
     const { e, paginas, cerrar } = await entrarDosPersonas(browser, viewport, true);
-    const guardado = () =>
-      psql(`select coalesce(string_agg(cirugia_id::text, ',' order by posicion), '') from public.cola_orden
-             where servicio_id = '${e.servicioId}' and cola = 'externa' and anulado_en is null`);
-    const telefono = viewport.width < 700;
-    const abrir = async (page: Page) => {
-      await page.goto(`/quirofano?vista=${telefono ? "dia" : "semana"}&fecha=${e.dia(1)}`);
-      if (telefono) {
-        const boton = page.locator("[data-boton-por-programar]");
-        await expect(boton).toBeVisible({ timeout: 30_000 });
-        await esperarHidratacion(boton);
-        await boton.click();
-        await page.getByRole("dialog").locator("[data-ms-pestana='externa']").click();
-      } else {
-        await tocarCola(page);
-        await page.locator("[data-ms-acomodar-boton]").click();
-      }
-      await quieto(page);
-    };
-    const enPantalla = (page: Page) =>
-      page
-        .locator("[data-ms-cola-item]:visible")
-        .evaluateAll((l) => l.map((x) => x.getAttribute("data-ms-cola-item")!));
-    /** Sube la segunda (o la tercera) al primer lugar. */
-    const subir = async (page: Page, cual: number) => {
-      const ids = await enPantalla(page);
-      const fila = (id: string) => page.locator(`[data-ms-cola-item='${id}']:visible`);
-      if (telefono)
-        await arrastrarDedo(page, page.locator(`[data-ms-asa-de='${ids[cual]}']`), fila(ids[0]));
-      else {
-        const g = await arrastrarRaton(page, fila(ids[cual]), () => fila(ids[0]));
-        const b = await cajaVisible(fila(ids[0]));
-        await page.mouse.move(b.x + b.width / 2, b.y + 5, { steps: 4 });
-        await g.soltar();
-      }
-      return [ids[cual], ...ids.filter((_, k) => k !== cual)];
-    };
+    const { guardado, abrir, enPantalla, subir } = colaAMano(e, viewport.width < 700);
     // Sin avisos en vivo, Beto sigue viendo el orden de antes.
     await paginas[1].routeWebSocket(/\/realtime\//, () => undefined);
     await Promise.all(paginas.map(abrir));

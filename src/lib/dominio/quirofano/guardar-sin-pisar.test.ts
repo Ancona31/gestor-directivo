@@ -4,7 +4,7 @@ import { guardarSinPisar, type Paso, type Respuesta, type Resultado } from "./gu
 
 type Codigos = Record<string, string | null>;
 
-/** Una base con la regla de 1309 y sus claves: la misma clave contesta lo mismo sin volver a guardar. */
+/** Una base con la regla de 1309 y la de 1478: la misma clave no vuelve a guardar; si ya no está lo que dejó, choca. */
 function base(hay: Codigos) {
   const claves = new Set<string>();
   const usadas: string[] = [];
@@ -13,11 +13,12 @@ function base(hay: Codigos) {
     usadas,
     guardar(nuevo: Codigos, visto: Codigos, clave: string): Resultado {
       usadas.push(clave);
-      if (claves.has(clave)) return { ok: true };
+      const repetido = claves.has(clave);
       const datos = Object.keys(nuevo)
-        .filter((k) => hay[k] !== (visto[k] ?? null) && hay[k] !== nuevo[k])
+        .filter((k) => (repetido || hay[k] !== (visto[k] ?? null)) && hay[k] !== nuevo[k])
         .map((dato) => ({ dato, ahora: hay[dato], por: null, en: null }));
       if (datos.length) return { ok: false, choque: { tipo: "cambio", datos } };
+      if (repetido) return { ok: true };
       claves.add(clave);
       Object.assign(hay, nuevo);
       return { ok: true };
@@ -75,6 +76,37 @@ describe("la clave de cada guardado", () => {
     expect(await beto.poner({ donadores: "2" }, { donadores: "1" })).toEqual({ ok: true });
     expect(b.hay.donadores).toBe("2");
     expect(new Set(b.usadas).size).toBe(2);
+  });
+});
+
+describe("se perdió la respuesta, otra persona lo cambió y se repite sin haberlo visto", () => {
+  const perdido = async (respuestas: Respuesta[], deBeto: string) => {
+    const b = base({ notas: "0" });
+    const ana = persona(b, respuestas);
+    await ana.poner({ notas: "Ana" }, { notas: "0" }, { sePierde: true });
+    b.hay.notas = deBeto;
+    return { b, ana, repetir: () => ana.poner({ notas: "Ana" }, { notas: "0" }) };
+  };
+  it("se pregunta; «Poner» guarda y la X vuelve a preguntar", async () => {
+    const { b, ana, repetir } = await perdido(["cerrar", "poner"], "Beto");
+    expect(await repetir()).toMatchObject({ ok: false, dejo: false });
+    expect(b.hay.notas).toBe("Beto");
+    expect(await repetir()).toEqual({ ok: true });
+    expect(b.hay.notas).toBe("Ana");
+    expect(ana.preguntas).toEqual(["notas", "notas"]);
+  });
+  it("también si la otra persona lo regresó a como estaba al abrir: «Poner» no da vueltas", async () => {
+    const { b, ana, repetir } = await perdido(["poner"], "0");
+    expect(await repetir()).toEqual({ ok: true });
+    expect(b.hay.notas).toBe("Ana");
+    expect(ana.preguntas).toEqual(["notas"]);
+  });
+  it("tras «Dejar», ponerlo otra vez habiéndolo visto es otro guardado", async () => {
+    const { b, ana, repetir } = await perdido(["dejar"], "0");
+    expect(await repetir()).toMatchObject({ ok: false, dejo: true });
+    expect(await repetir()).toEqual({ ok: true });
+    expect(b.hay.notas).toBe("Ana");
+    expect(ana.preguntas).toEqual(["notas"]);
   });
 });
 

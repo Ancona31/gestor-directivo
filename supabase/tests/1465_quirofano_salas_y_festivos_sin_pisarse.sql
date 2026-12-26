@@ -74,9 +74,8 @@ begin
   perform pg_temp.soy('ana');
   execute pg_temp.cierra('sala-a', pg_temp.menos(abrio, 6, 'vespertino'), abrio);
   assert pg_temp.cerradas('sala-a') = '7:v' and pg_temp.casilla('sala-a', 6, 'vespertino') = 'CG', pg_temp.casilla('sala-a', 6, 'vespertino');
-  -- Su primera clave, repetida, contesta lo mismo y no lo cierra otra vez.
-  execute pg_temp.cierra('sala-a', abrio, pg_temp.menos(abrio, 6, 'vespertino'), pg_temp.k('d1')) into r;
-  assert (r ->> 'cambio')::boolean and pg_temp.cerradas('sala-a') = '7:v';
+  -- Su primera clave, repetida, le dice que ya está abierto y no lo cierra otra vez (1478).
+  assert pg_temp.choque(pg_temp.cierra('sala-a', abrio, pg_temp.menos(abrio, 6, 'vespertino'), pg_temp.k('d1'))) like 'abiertos|%|Ana' and pg_temp.cerradas('sala-a') = '7:v';
   -- Sin lo visto, la versión se revisa y queda la lista completa, como antes.
   assert pg_temp.falla(format('select app.fn_mesa_guardar_dias_sala(%L, %L, 1)', pg_temp.t('sala-a'), abrio)) ->> 'pista' = 'conflicto_version';
   perform app.fn_mesa_guardar_dias_sala(pg_temp.t('sala-a'), abrio);
@@ -123,8 +122,8 @@ begin
   execute pg_temp.usan('sala-a', 'ua', 'CG', 'todos');
   perform pg_temp.soy('ana');
   assert pg_temp.falla(pg_temp.usan('sala-a', 'ua', 'CG', 'CG URO')) #>> '{detalle,datos,0,por,nombre}' = 'Beto';
-  execute pg_temp.usan('sala-a', 'ua', 'todos', 'CG URO', pg_temp.k('p1'));
-  assert pg_temp.permitidos('sala-a') = 'todos', 'la clave de Ana, repetida, no guarda otra vez';
+  assert pg_temp.choque(pg_temp.usan('sala-a', 'ua', 'todos', 'CG URO', pg_temp.k('p1'))) = 'servicios|{"todos": true, "servicios": []}|Beto'
+     and pg_temp.permitidos('sala-a') = 'todos', 'la clave de Ana, repetida, no guarda otra vez';
   assert pg_temp.falla(format('select app.fn_mesa_guardar_permitidos(%L, true, null, 1)', pg_temp.t('sala-a'))) ->> 'pista' = 'conflicto_version';
 end $$;
 
@@ -203,7 +202,7 @@ begin
   a := format('select app.fn_anular_festivo(%L, 1, ''{"festivo": {"cambio": "agregado", "nombre": "Fumigación"}}'')', pg_temp.id_festivo('ua', d));
   execute format(g, d, 'Aniversario', 'agregado', '{"festivo": {"cambio": "agregado", "nombre": "Fumigación"}}', null);
   perform pg_temp.soy('ana');
-  execute format(g, d, 'Fumigación', 'agregado', '{"festivo": null}', pg_temp.k('f1'));
+  assert pg_temp.choque(format(g, d, 'Fumigación', 'agregado', '{"festivo": null}', pg_temp.k('f1'))) = 'festivo|{"cambio": "agregado", "nombre": "Aniversario"}|Beto';
   assert pg_temp.festivo('ua', d) = 'agregado|Aniversario' and pg_temp.festivo('ua', d + 1) = 'agregado|Aniversario';
   assert pg_temp.choque(a) = 'festivo|{"cambio": "agregado", "nombre": "Aniversario"}|Beto';
   execute replace(a, 'Fumigación', 'Aniversario');
@@ -308,7 +307,8 @@ declare
   r jsonb;
 begin
   perform pg_temp.no_puede_dora();
-  -- Turnos distintos: se quedan los dos cierres, aunque ella no vio el de Ana. Repetida, su clave no cierra otra vez.
+  -- Turnos distintos: se quedan los dos cierres, aunque ella no vio el de Ana. Repetida, su clave
+  -- choca con el que Ana volvió a abrir.
   perform pg_temp.soy('ana');
   execute pg_temp.cierra('sala-a', abrio, pg_temp.menos(abrio, 5, 'matutino'));
   perform pg_temp.soy('dora');
@@ -317,7 +317,7 @@ begin
   perform pg_temp.soy('ana');
   execute pg_temp.cierra('sala-a', pg_temp.menos(abrio, 4, 'matutino'), abrio);
   perform pg_temp.soy('dora');
-  execute pg_temp.cierra('sala-a', abrio, pg_temp.menos(abrio, 4, 'matutino'), pg_temp.k('dora-d2'));
+  assert pg_temp.choque(pg_temp.cierra('sala-a', abrio, pg_temp.menos(abrio, 4, 'matutino'), pg_temp.k('dora-d2'))) like 'abiertos|%|Ana';
   assert pg_temp.cerradas('sala-a') !~ '4:m', pg_temp.cerradas('sala-a');
   -- Los servicios de la sala y el motivo de un cierre chocan, y se dice quién.
   perform pg_temp.soy('ana');

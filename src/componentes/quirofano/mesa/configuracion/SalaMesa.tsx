@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
 import {
   Boton,
   BurbujaIcono,
@@ -10,7 +10,7 @@ import {
   Icono,
   Interruptor,
 } from "@/componentes/ui";
-import { claveDe, congelar, type ClaveDeGuardado } from "@/lib/dominio/guardado";
+import { congelar, type Visto } from "@/lib/dominio/guardado";
 import { colorDe } from "@/lib/dominio/quirofano/colores";
 import {
   horasDe,
@@ -21,9 +21,14 @@ import {
 } from "@/lib/dominio/quirofano/mesa/choque-horario";
 import {
   casillasAbiertas,
+  casillasConLoMio,
   reabrir,
   serviciosDeSala,
+  serviciosTrasChoque,
+  textosDeOfrecer,
+  textosDeQuitarSala,
   textosDeServicios,
+  textosDeTurno,
   textoServicios,
   type DiasVistos,
   type ServiciosDeSala,
@@ -44,6 +49,7 @@ import {
 } from "@/lib/dominio/quirofano/mesa/configuracion";
 import { rotuloTurno, TURNOS } from "@/lib/dominio/quirofano/mesa/horario";
 import type { ConfiguracionMesa, ServicioMesa, Turno } from "@/lib/dominio/quirofano/mesa/tipos";
+import { SE_CORTO, SIN_SABER_SI_SE_GUARDO } from "@/lib/dominio/quirofano/sin-respuesta";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import {
   guardarDiasSalaAccion,
@@ -113,7 +119,6 @@ export function SalaMesa({
   const [renombrar, setRenombrar] = useState(false);
   // Teléfono: cada sala es un renglón que se abre al tocarlo (en escritorio siempre está abierta).
   const [abierta, setAbierta] = useState(alInicioAbierta);
-  const claveQuitar = useRef<ClaveDeGuardado | null>(null);
   // Si otra persona lo estrenó o lo quitó mientras aquí se edita, lo escrito se queda y se pregunta al guardar.
   const [propioVisto, setPropioVisto] = useState(propioGuardado);
   if (!borrador.tocado && propioVisto !== propioGuardado) {
@@ -128,6 +133,9 @@ export function SalaMesa({
   const sucio = modo === "propio" && (!propioGuardado || borrador.tocado);
   const errorHorario = sucio ? errorDeHorarios(borrador.valor) : null;
   const deLaSala = `Horario de la ${sala.nombre}`;
+
+  /** Se perdió la respuesta: repetirlo es seguro, y si otra persona lo cambió se pregunta. */
+  const sinSaber = () => avisar(SIN_SABER_SI_SE_GUARDO, "naranja");
 
   async function restablecer() {
     setGuardando(true);
@@ -145,7 +153,8 @@ export function SalaMesa({
     if (!r?.ok) {
       // No se quitó: sigue siendo propio.
       setModo("propio");
-      if (r && !r.choque) setError(r.mensaje);
+      if (!r) return setError(SE_CORTO);
+      if (!r.choque) setError(r.mensaje);
       return alGuardar();
     }
     setError(null);
@@ -169,7 +178,7 @@ export function SalaMesa({
       },
     });
     setGuardando(false);
-    if (!r) return;
+    if (!r) return setError(SE_CORTO);
     if (!r.ok && r.choque) return alGuardar();
     if (!r.ok) {
       setError(r.mensaje);
@@ -191,33 +200,42 @@ export function SalaMesa({
     const c = celdaDe(sala.celdas, dia, turno);
     const no = porQueNoCierra(c);
     if (no) return avisar("No se puede cerrar ese turno", "naranja", no);
-    // Es una lista: la base aplica solo el turno que se abrió o cerró, así que no choca.
-    const guardarDias = (abiertas: DiasVistos["abiertos"], visto: DiasVistos, version?: number) =>
-      guardarDiasSalaAccion({
-        salaId: sala.salaId,
-        abiertas,
-        version,
-        visto: congelar(visto),
-        clave: crypto.randomUUID(),
-      }).catch(fallaDeAccionCallada);
-    const dejo = abiertasTrasAlternar(sala.celdas, dia, turno);
-    const r = await guardarDias(dejo, { abiertos: casillasAbiertas(sala.celdas) }, sala.version);
-    if (!r) return;
-    if (!r.ok) {
-      avisar(
-        r.codigo === "regla" ? "No se puede cerrar ese turno" : "No se guardó",
-        "naranja",
-        r.mensaje,
+    const nombre = `${DIAS_SEMANA.find((d) => d.dia === dia)?.nombre ?? ""} ${rotuloTurno(
+      turno,
+      dia >= 6 ? "acumulada" : "entre_semana",
+    ).toLowerCase()}`;
+    // Es una lista: la base aplica solo el turno que se abrió o cerró. Solo choca si se repite y otra persona ya lo regresó.
+    const guardarDias = (
+      abiertas: DiasVistos["abiertos"],
+      visto: Visto<DiasVistos>,
+      clave: string,
+      version?: number,
+    ) =>
+      guardarDiasSalaAccion({ salaId: sala.salaId, abiertas, version, visto, clave }).catch(
+        fallaDeAccionCallada,
       );
+    const abria = casillasAbiertas(sala.celdas);
+    const dejo = abiertasTrasAlternar(sala.celdas, dia, turno);
+    const r = await sinPisar.guardar({
+      envio: ["dias-sala", sala.salaId, dia, turno],
+      visto: congelar<DiasVistos>({ abiertos: abria }),
+      lanzar: (visto, clave) =>
+        guardarDias(casillasConLoMio(abria, dejo, visto.abiertos), visto, clave, sala.version),
+      textos: () => textosDeTurno(!c?.abierto, nombre, sala.nombre),
+    });
+    if (!r) return sinSaber();
+    if (!r.ok) {
+      if (!r.choque)
+        avisar(
+          r.codigo === "regla" ? "No se puede cerrar ese turno" : "No se guardó",
+          "naranja",
+          r.mensaje,
+        );
       await alGuardar();
       return;
     }
     await alGuardar();
     if (!c?.abierto) return;
-    const nombre = `${DIAS_SEMANA.find((d) => d.dia === dia)?.nombre ?? ""} ${rotuloTurno(
-      turno,
-      dia >= 6 ? "acumulada" : "entre_semana",
-    ).toLowerCase()}`;
     // Se deshace lo que este guardado cerró, con el servicio que tenía. Si otra persona ya lo había cerrado, nada.
     const conDueno = sala.celdas.map((x) => ({
       dia: x.dia,
@@ -233,7 +251,11 @@ export function SalaMesa({
       undefined,
       r.cambio
         ? async () => {
-            const d = await guardarDias(reabrir(quedaron, r.cerradas), { abiertos: dejo });
+            const d = await guardarDias(
+              reabrir(quedaron, r.cerradas),
+              congelar<DiasVistos>({ abiertos: dejo }),
+              crypto.randomUUID(),
+            );
             if (d && !d.ok) avisar("No se pudo deshacer", "naranja", d.mensaje);
             await alGuardar();
           }
@@ -244,21 +266,30 @@ export function SalaMesa({
   async function tocarChip(tocado: string | "todos") {
     const n = chipsTrasTocar(sala, tocado);
     const mio: ServiciosDeSala = { todos: n.todos, servicios: n.servicios };
-    const visto = congelar(serviciosDeSala(sala));
+    const abria = serviciosDeSala(sala);
     const r = await sinPisar.guardar({
       envio: ["servicios-sala", sala.salaId, mio],
-      visto,
-      lanzar: (visto, clave) =>
-        guardarPermitidosAccion({
+      visto: congelar(abria),
+      lanzar: (visto, clave) => {
+        const x = serviciosTrasChoque(abria, mio, visto);
+        return guardarPermitidosAccion({
           salaId: sala.salaId,
-          ...mio,
+          ...x.mio,
           version: sala.version,
-          visto,
+          visto: congelar(x.visto),
           clave,
-        }).catch(fallaDeAccionCallada),
-      textos: (c, visto) => textosDeServicios(c, mio, visto, siglasDe, sala.nombre),
+        }).catch(fallaDeAccionCallada);
+      },
+      textos: (c) =>
+        textosDeServicios(
+          c,
+          serviciosTrasChoque(abria, mio, { servicios: c.ahora as ServiciosDeSala }).mio,
+          abria,
+          siglasDe,
+          sala.nombre,
+        ),
     });
-    if (!r) return;
+    if (!r) return sinSaber();
     if (!r.ok) {
       // P. ej. pasar a propia una sala con cirugías futuras de otros servicios (1205).
       if (!r.choque) avisar("No se puede cambiar", "naranja", r.mensaje);
@@ -315,16 +346,19 @@ export function SalaMesa({
   }
 
   async function ofrecer(si: boolean) {
-    // Solo hay sí o no: si otra persona ya lo cambió, quedó como se quería.
-    const r = await ofrecerMsAccion({
-      salaId: sala.salaId,
-      ofrecer: si,
+    // Solo hay sí o no: si otra persona ya lo cambió, quedó como se quería. Al repetirlo, puede haberlo regresado.
+    const r = await sinPisar.guardar({
+      envio: ["ofrecer", sala.salaId, si],
       visto: congelar({ ofrece: !!sala.ofreceLibres }),
-      clave: crypto.randomUUID(),
-    }).catch(fallaDeAccionCallada);
-    if (!r) return;
+      lanzar: (visto, clave) =>
+        ofrecerMsAccion({ salaId: sala.salaId, ofrecer: si, visto, clave }).catch(
+          fallaDeAccionCallada,
+        ),
+      textos: () => textosDeOfrecer(si, sala.nombre),
+    });
+    if (!r) return sinSaber();
     if (!r.ok) {
-      avisar("No se guardó", "naranja", r.mensaje);
+      if (!r.choque) avisar("No se guardó", "naranja", r.mensaje);
       await alGuardar();
       return;
     }
@@ -339,18 +373,18 @@ export function SalaMesa({
   }
 
   async function quitar() {
-    // Si se perdió la respuesta y otra persona la regresó, la versión es otra: se quita de nuevo.
-    claveQuitar.current = claveDe(claveQuitar.current, [sala.salaId, sala.version], () =>
-      crypto.randomUUID(),
-    );
-    const r = await quitarSalaAccion({
-      salaId: sala.salaId,
-      clave: claveQuitar.current.clave,
-    }).catch(fallaDeAccionCallada);
-    if (!r) return;
-    claveQuitar.current = null;
+    // Si se perdió la respuesta y otra persona la regresó, se pregunta; ya leída otra vez, la versión es otra y se quita
+    // de nuevo.
+    const r = await sinPisar.guardar({
+      envio: ["quitar-sala", sala.salaId, sala.version],
+      visto: congelar({ quitada: false }),
+      lanzar: (_visto, clave) =>
+        quitarSalaAccion({ salaId: sala.salaId, clave }).catch(fallaDeAccionCallada),
+      textos: () => textosDeQuitarSala(sala.nombre),
+    });
+    if (!r) return sinSaber();
     if (!r.ok) {
-      avisar("No se puede quitar la sala", "naranja", r.mensaje);
+      if (!r.choque) avisar("No se puede quitar la sala", "naranja", r.mensaje);
       return alGuardar();
     }
     await alGuardar();
@@ -704,7 +738,7 @@ function Renombrar({
       textos: (c) => textosDelNombre(c, limpio, alAbrir.nombre),
     });
     setGuardando(false);
-    if (!r) return;
+    if (!r) return setError(SE_CORTO);
     if (!r.ok && r.choque) {
       // Al dejarlo, el de ahora se ve en la sala.
       if (r.dejo) alCerrar();

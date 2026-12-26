@@ -2,7 +2,7 @@
 -- cambian la misma cirugía; en B, Carla (jefa), la vecina, no ve ni toca nada, tampoco por el aviso de choque.
 -- 1. Interruptor apagado: como antes (los tres datos se reemplazan y la versión cuenta), con visto o sin él.
 -- 2. Encendido: datos distintos se guardan los dos; el mismo choca y dice qué hay, quién y cuándo, sin guardar nada.
--- 3. La clave: repetir contesta lo mismo sin guardar otra vez. 4. La vecina. 5. Lo que no se acepta.
+-- 3. La clave: repetir contesta lo mismo sin guardar otra vez, o choca si otro ya lo cambió. 4. La vecina. 5. Lo que no se acepta.
 -- Ninguna prueba depende de la hora del día.
 begin;
 
@@ -141,7 +141,7 @@ begin
   assert pg_temp.hay('pa') = 'Beto|-|Vieja', pg_temp.hay('pa');
 end $$;
 
--- 3. La clave: la respuesta se perdió, otro cambió después y se repite: contesta que sí, sin pisar a nadie.
+-- 3. La clave: la respuesta se perdió y se repite: contesta lo mismo. Si otro cambió esas notas entretanto, choca (1478).
 do $$
 declare
   q constant text := format($q$select app.fn_ms_datos(%L, null, null, null, %%L, '{"notas": "Vieja"}', %L)$q$, pg_temp.t('pa'), pg_temp.k('clave'));
@@ -151,11 +151,13 @@ begin
   perform pg_temp.soy('ana');
   execute format(q, 'De Ana') into r;
   assert r ->> 'repetido' = 'false' and r ->> 'programacion_id' = pg_temp.t('pa')::text, r::text;
+  execute format(q, 'De Ana') into r;
+  assert r ->> 'repetido' = 'true' and r ->> 'programacion_id' = pg_temp.t('pa')::text, r::text;
   perform pg_temp.soy('beto');
   perform app.fn_ms_datos(pg_temp.t('pa'), null, null, null, 'De Beto', '{"notas": "De Ana"}');
   perform pg_temp.soy('ana');
-  execute format(q, 'De Ana') into r;
-  assert r ->> 'repetido' = 'true' and r ->> 'programacion_id' = pg_temp.t('pa')::text, r::text;
+  f := pg_temp.falla(format(q, 'De Ana'));
+  assert f ->> 'codigo' = 'PT409' and f ->> 'detalle' like '%De Beto%', f::text;
   assert pg_temp.hay('pa') = 'Beto|-|De Beto', pg_temp.hay('pa');
   assert pg_temp.falla(format(q, 'Otra')) ->> 'pista' = 'clave_usada', 'la clave es de un solo guardado';
 end $$;

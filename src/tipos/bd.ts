@@ -316,6 +316,9 @@ export type Database = {
 "cargo_colegiada":
 { Args: { "p": string,"p_quien": string }; Returns: string
                            },
+"casillas_visto":
+{ Args: { "p_casillas": (string)[] }; Returns: Json
+                           },
 "categorias_claves_material":
 { Args: Record<PropertyKey, never>; Returns: {
               "categoria": string,"claves": number,"orden": number
@@ -4886,6 +4889,9 @@ export type Database = {
                            },
 "quirofano_version":
 { Args: { "p_desde": string,"p_hasta": string }; Returns: string
+                           },
+"quirofano_visto_al_repetir":
+{ Args: { "p_repetido": Json,"p_visto": Json }; Returns: Json
                            },
 "quirofano_volver_a_pedir_control":
 { Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']>,"e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: undefined
