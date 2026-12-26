@@ -1,5 +1,11 @@
-import { expect, test, type Browser, type Page } from "@playwright/test";
-import { cerrarTarjeta, entrarDosPersonas, tarjetaDeChoque, TAMANOS } from "./apoyo/dos-personas";
+import { expect, test, type Browser, type Page, type Route } from "@playwright/test";
+import {
+  cerrarTarjeta,
+  entrarDosPersonas,
+  sinEnVivo,
+  tarjetaDeChoque,
+  TAMANOS,
+} from "./apoyo/dos-personas";
 import { capturar, chip, clienteJefe, uuid, type Escenario } from "./apoyo/mi-servicio-bloques";
 import { esperarHidratacion } from "./apoyo/reposo";
 import { haySupabase, motivoSinSupabase, psql } from "./apoyo/supabase";
@@ -10,6 +16,7 @@ import { haySupabase, motivoSinSupabase, psql } from "./apoyo/supabase";
  *  1. Datos distintos a la vez: se guardan los dos.  2. Las mismas notas a la vez: a quien llega después se le dice qué
  *  hay y no pierde lo que escribió.  3. El cirujano: «Poner» el suyo.  4. Que le cambien el tiempo de sala mientras escribe
  *  no estorba.
+ *  5. Se pierde la respuesta, otra persona las cambia y se repite: nunca dice «guardado».
  * Y apagado, como antes: queda lo último y no hay aviso. Datos ficticios; todo es de la semana que viene.
  */
 test.skip(!haySupabase, motivoSinSupabase);
@@ -164,3 +171,53 @@ for (const [nombre, viewport] of TAMANOS) {
     await cerrar();
   });
 }
+
+for (const [nombre, viewport] of [
+  ["1280", { width: 1280, height: 800 }],
+  ["390", { width: 390, height: 844 }],
+] as const)
+  for (const activo of [true, false])
+    test(`${nombre}: se pierde la respuesta, otra persona cambia las notas y se repite (${activo ? "encendido" : "apagado"})`, async ({
+      browser,
+    }) => {
+      const { e, paginas, cerrar } = await entrarDosPersonas(browser, viewport, activo);
+      poner(e, null, null);
+      await sinEnVivo(paginas[0]);
+      const ana = await abrirDatos(paginas[0], e);
+      // La base guarda lo de Ana, pero ni esa respuesta ni las de revisar si quedó le llegan.
+      const perder = async (ruta: Route) => {
+        if (!ruta.request().headers()["next-action"]) return ruta.fallback();
+        await ruta.fetch();
+        return ruta.abort("connectionreset");
+      };
+      await ana.page.route("**/*", perder);
+      await ana.notas.fill("Nota de Ana");
+      await ana.guardar.click();
+      const aviso = ana.datos.getByRole("alert");
+      await expect(aviso).toContainText("Revisa si ya quedó", { timeout: 30_000 });
+      expect(hay(e)).toBe("-|-|Nota de Ana");
+
+      const beto = await abrirDatos(paginas[1], e);
+      await expect(beto.notas).toHaveValue("Nota de Ana");
+      await beto.notas.fill("Nota de Beto");
+      await beto.guardar.click();
+      await listo(beto);
+      expect(hay(e)).toBe("-|-|Nota de Beto");
+
+      // Vuelve la señal y Ana repite lo mismo, sin haber visto lo de Beto.
+      await ana.page.unroute("**/*", perder);
+      await ana.guardar.click();
+      if (activo) {
+        const t = tarjeta(ana);
+        await expect(t.getByRole("heading", { name: "Alguien más ya lo escribió" })).toBeVisible();
+        await expect(t.locator("[data-choque-renglon=ahora]")).toContainText("Nota de Beto");
+        await expect(t.locator("[data-choque-renglon=tuyo]")).toContainText("Nota de Ana");
+      } else await expect(aviso).toContainText("Cambió mientras tanto", { timeout: 20_000 });
+      await capturar(ana.page, `repetir-${activo ? "encendido" : "apagado"}-${nombre}`);
+      // No se dio por guardado: la ficha sigue editándose, con lo que escribió, y queda lo de Beto.
+      await expect(ana.datos).toHaveAttribute("data-ms-datos", "editar");
+      await expect(ana.notas).toHaveValue("Nota de Ana");
+      await expect(ana.page.getByText(/guardad/i).filter({ visible: true })).toHaveCount(0);
+      expect(hay(e)).toBe("-|-|Nota de Beto");
+      await cerrar();
+    });
