@@ -208,3 +208,9 @@ Buscado en todo `src/` y en las 1,687 funciones vigentes de la base local. Ni un
 - **PR 311, revisión completa (c2b83337): no pasa todavía.** Pantallas bien. Material corrige las cuatro de la lectura, el recuerdo cuando cambió un encabezado y el foco. Con su sha, comprobar solo eso y «Así está bien» sin claves válidas; de paso, con un .xlsx de verdad (inventado), que no se probó.
 - **PR 300 en verde (5b1d8d9dc, 23:30 UTC):** sha mandado al Project Manager para unirlo. PR 306 en 40e6c9e74 con la corrección: falta el reporte del ayudante y mandar el sha a Material. El contenedor se reinició ~23:27 UTC; los cinco ayudantes siguen en marcha.
 - **PR 300 unido a `develop` (23:31 UTC): pedido 87 cerrado.** El texto menor se prepara en `qx-enlace-texto` (un commit) para llevarlo al siguiente PR que se abra.
+
+### Orden desde el 26-dic, 23:45 UTC (manda sobre lo anterior)
+- **Ángel está cerca de su límite de uso.** Cerrar primero lo que tiene PR y no empezar nada nuevo mientras quede uno abierto. Orden: 306, comprobar el 311 y el 305, y el 247; después lo demás. Gastar poco: sin ayudantes que no hagan falta, solo las pruebas de lo tocado; las largas, de noche. Subir cada avance.
+- **PR 306, 40e6c9e74, rápidas en verde:** corregido y mandado a Material (comprueba solo tres puntos). Con su visto: REPORTE al Project Manager con la propuesta de la demo (una acción propia que solo siembre solicitudes).
+- **PR 311 y 305:** esperan el sha corregido de Material y de Piso. **PR 247:** revisarlo después.
+- **En pausa, con su avance subido a su rama:** 86 (`qx-mis-solicitudes`), 96 (`qx-diagnostico`), Alergias (`qx-alergias`), Egreso (`qx-egreso-programado`), Mover (`qx-fase1-mover`), Ajustes (`qx-fase1-ajustes`) y Colegiada. Listo y sin PR: `qx-enlace-texto` (8079d86f6), para el siguiente PR. Todos deben unir `develop` y correr la 1486 y la 1487 si llevan SQL.
