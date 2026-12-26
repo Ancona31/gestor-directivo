@@ -25,7 +25,6 @@ import {
   anularCambioFestivo,
   quitarFestivo,
 } from "@/lib/servidor/quirofano/festivos";
-import { useEnVivoQuirofano } from "./en-vivo";
 import { useAviso } from "./estado";
 import { Pie, Segmentos, Titulo } from "./Piezas";
 
@@ -59,7 +58,6 @@ export function FestivosHospital({
   const [alEscribir, setAlEscribir] = useState(cambios);
   const [error, setError] = useState<string | null>(null);
   const { fabrica, agregados } = renglonesDeFestivos(anio, cambios);
-  useEnVivoQuirofano(() => router.refresh());
 
   /** Guarda el día sin pisar lo de otra persona: «dejo» si se dejó lo que ella puso; «sigue» si solo se cerró la tarjeta. */
   async function guardarDia(

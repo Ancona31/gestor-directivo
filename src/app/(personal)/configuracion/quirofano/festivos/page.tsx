@@ -3,6 +3,7 @@ import { leerCambiosDeFestivos } from "@/lib/datos/quirofano/festivos";
 import { RUTA_QUIROFANO } from "@/lib/navegacion/bloques";
 import { grupoQuirofano } from "@/lib/navegacion/configuracion";
 import { FestivosHospital } from "../../../quirofano/configuracion/_configuracion/FestivosHospital";
+import { EnVivoConfiguracion } from "../../../quirofano/configuracion/_configuracion/EnVivoConfiguracion";
 import {
   leerContexto,
   MarcoConfiguracion,
@@ -45,7 +46,16 @@ async function Contenido({
       marco={(cuerpo) => <PantallaQuirofano grupo="festivos">{cuerpo}</PantallaQuirofano>}
     >
       {(config) => (
-        <FestivosHospital key={anio} anio={anio} anios={anios} cambios={cambios} hoy={config.hoy} />
+        <>
+          <EnVivoConfiguracion {...ctx.vigilado} />
+          <FestivosHospital
+            key={anio}
+            anio={anio}
+            anios={anios}
+            cambios={cambios}
+            hoy={config.hoy}
+          />
+        </>
       )}
     </MarcoConfiguracion>
   );

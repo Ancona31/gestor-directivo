@@ -1,6 +1,12 @@
 import { mkdirSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { cerrarTarjeta, entrarDosPersonas, tarjetaDeChoque, TAMANOS } from "./apoyo/dos-personas";
+import {
+  cerrarTarjeta,
+  entrarDosPersonas,
+  sinEnVivo,
+  tarjetaDeChoque,
+  TAMANOS,
+} from "./apoyo/dos-personas";
 import { uuid, type Escenario } from "./apoyo/mi-servicio-bloques";
 import { esperarHidratacion } from "./apoyo/reposo";
 import { haySupabase, motivoSinSupabase, psql } from "./apoyo/supabase";
@@ -37,8 +43,6 @@ async function deshacer(page: Page, texto: string) {
   await expect(aviso(page)).toContainText(texto);
   await aviso(page).getByRole("button", { name: "Deshacer" }).click();
 }
-/** Sin avisos en vivo, la pantalla sigue como se abrió. */
-const sinEnVivo = (page: Page) => page.routeWebSocket(/\/realtime\//, () => undefined);
 
 async function abrirSalas(page: Page) {
   await page.goto(`${RUTA}/salas`);
