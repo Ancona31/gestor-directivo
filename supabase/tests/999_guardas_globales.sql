@@ -268,7 +268,7 @@ begin
     ('app.censo_labs_vigentes(uuid)', '{authenticated,service_role}'),
     ('app.censo_valoracion_vigente(uuid, public.tipo_valoracion)', '{authenticated,service_role}'),
     ('app.semaforo_prequirurgico(public.estancias)', '{authenticated,service_role}'),
-    ('app.estado_derivado(public.estancias)', '{authenticated,service_role}'),
+    ('app.estado_derivado(public.estancias)', '{authenticated}'),
     ('app.personal_actual()', '{}'),
     ('app.recalcular_estado(uuid)', '{}'),
     ('app.asegurar_pendientes_regla(public.estancias, boolean)', '{}'),
@@ -501,9 +501,9 @@ begin
     ('app.protocolo_avisos(jsonb)', '{authenticated,service_role}'),
     ('app.protocolo_detalle(public.estancias, jsonb, text[])', '{authenticated,service_role}'),
     ('app.protocolo_detenciones(public.estancias)', '{authenticated,service_role}'),
-    ('app.protocolo_juicio(public.estancias, jsonb)', '{authenticated,service_role}'),
+    ('app.protocolo_juicio(public.estancias, jsonb)', '{authenticated}'),
     ('app.motivo_sin_protocolo_texto(text)', '{authenticated,service_role}'),
-    ('app.protocolo_excepcion_vigente(public.estancias)', '{authenticated,service_role}'),
+    ('app.protocolo_excepcion_vigente(public.estancias)', '{authenticated}'),
     ('app.protocolo_faltas_de(jsonb)', '{authenticated,service_role}'),
     ('app.protocolo_excepcion_terminar(uuid)', '{}'),
     ('app.fn_programar_sin_protocolo(uuid, text, text, uuid)', '{authenticated}'),
@@ -514,10 +514,10 @@ begin
     ('app.labs_graves_motivos(jsonb, jsonb)', '{authenticated,service_role}'),
     ('app.protocolo_es_grave(text)', '{authenticated,service_role}'),
     ('app.protocolo_graves(jsonb)', '{authenticated,service_role}'),
-    ('app.nombre_del_servicio(uuid)', '{authenticated,service_role}'),  -- 1317
-    ('app.suyo_o_del_jefe(uuid)', '{authenticated,service_role}'),  -- 1317
-    ('app.labs_excepcion_vigente(public.estancias)', '{authenticated,service_role}'),
-    ('app.protocolo_graves_de(public.estancias, jsonb)', '{authenticated,service_role}'),
+    ('app.nombre_del_servicio(uuid)', '{authenticated}'),  -- 1317
+    ('app.suyo_o_del_jefe(uuid)', '{authenticated}'),  -- 1317
+    ('app.labs_excepcion_vigente(public.estancias)', '{authenticated}'),
+    ('app.protocolo_graves_de(public.estancias, jsonb)', '{authenticated}'),
     ('app.labs_alterados_con(public.estancias)', '{authenticated,service_role}'),
     ('app.labs_excepcion_terminar(uuid)', '{}'),
     ('app.fn_programar_con_labs_alterados(uuid, text, text, uuid)', '{authenticated}'),
