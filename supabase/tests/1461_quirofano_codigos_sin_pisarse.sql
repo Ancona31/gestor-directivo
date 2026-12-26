@@ -215,4 +215,34 @@ begin
 end $$;
 reset role;
 
+-- 7. Dora modera con su cuenta, sin ser jefa ni suplente: guarda igual que antes, con el interruptor apagado y encendido.
+insert into auth.users (id, is_anonymous) values (pg_temp.k('dora'), false);
+insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, auth_user_id)
+  values (pg_temp.k('p-dora'), pg_temp.k('ua'), pg_temp.k('sa'), 'medico_base', 'Dora', pg_temp.k('dora'));
+insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula)
+  values (pg_temp.k('p-dora'), pg_temp.k('ua'), pg_temp.k('sa'), '814600009');
+select pg_temp.soy('ana');
+select app.fn_nombrar_moderador(pg_temp.k('p-dora'), pg_temp.k('sa'));
+create function pg_temp.guarda_dora(n text) returns void language plpgsql as $$
+begin
+  perform pg_temp.soy('dora');
+  perform app.fn_mesa_poner_procedencia(pg_temp.k('prog-otro'), 'Cama ' || n, '{"procedencia": null}', pg_temp.k('dora-p' || n));
+  perform app.fn_mesa_requisitos('cirugia', pg_temp.t('cx4'), jsonb_build_object('donadores', n::int),
+    p_visto => '{"donadores": 9}', p_clave => pg_temp.k('dora-r' || n));
+  perform app.fn_mesa_poner_anestesiologo(pg_temp.dia('ua'), pg_temp.t('propia-a'), 'matutino', null, 'Dra. ' || n, '{"filas": {}}',
+    pg_temp.k('dora-a' || n));
+  perform app.fn_mesa_completar_codigo('cirugia', pg_temp.t('ajena'), '47.09', 'De Dora', p_visto => '{"operacion": null}',
+    p_clave => pg_temp.k('dora-c' || n));
+  assert pg_temp.procedencia() = 'Cama ' || n and pg_temp.donadores('cx4') = n::int
+     and pg_temp.hoja() = format('Dra. %1$s,Dra. %1$s', n) and pg_temp.op('ajena') = '47.01|De Ana|S72.0', n;
+end $$;
+grant execute on function pg_temp.guarda_dora(text) to public;
+set local role authenticated;
+select pg_temp.guarda_dora('1');
+reset role;
+select app.proteger_guardados(pg_temp.k('sa'), 'quirofano', true);
+set local role authenticated;
+select pg_temp.guarda_dora('2');
+reset role;
+
 rollback;

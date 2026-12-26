@@ -35,7 +35,7 @@ begin
           or jsonb_typeof(coalesce(p_visto -> 'lista', '[]')) <> 'array') then
     raise exception 'Revisa los datos' using errcode = '22023', hint = 'visto';
   end if;
-  if app.guardado_repetido(p_clave, 'ordenar_cola', jsonb_build_array(p_cola, to_jsonb(p_ids))) is not null then
+  if app.quirofano_repetido(p_clave, 'ordenar_cola', jsonb_build_array(p_cola, to_jsonb(p_ids))) is not null then
     return n;
   end if;
   if p_cola = 'piso' and exists (select from unnest(coalesce(p_ids, '{}')) x
@@ -50,7 +50,7 @@ begin
                                                           and c.origen = 'externa' and c.estado = 'en_cola')) then
     raise exception 'Paciente no encontrado' using errcode = 'P0002';
   end if;
-  if p_visto is not null and app.guardados_protegidos('quirofano') then
+  if p_visto is not null and app.quirofano_protegido() then
     -- El orden es un solo dato de toda la cola: quien llega después espera y compara con lo que quedó.
     perform pg_advisory_xact_lock(hashtextextended('cola_orden:' || v_servicio || ':' || p_cola, 0));
     v_visibles := coalesce(p_ids, '{}') || array(select x::uuid from jsonb_array_elements_text(p_visto -> 'orden') x)
@@ -71,7 +71,7 @@ begin
      order by o.anulado_en is not null, coalesce(o.anulado_en, o.en) desc, o.posicion limit 1;
     if app.revisar_guardado('quirofano', 'public.cola_orden', v_ultimo, p_visto, jsonb_build_object('orden', to_jsonb(v_ahora)),
          jsonb_build_object('orden', to_jsonb(coalesce(p_ids, '{}'))), '{"orden": ["posicion", "anulado_en"]}') = 'igual' then
-      perform app.guardado_listo(p_clave, to_jsonb(n));
+      perform app.quirofano_listo(p_clave, to_jsonb(n));
       return n;
     end if;
   end if;
@@ -81,7 +81,7 @@ begin
   select v_unidad, v_servicio, p_cola, case when p_cola = 'piso' then x end, case when p_cola = 'externa' then x end,
          o, v_quien
     from unnest(coalesce(p_ids, '{}')) with ordinality u (x, o);
-  perform app.guardado_listo(p_clave, to_jsonb(n));
+  perform app.quirofano_listo(p_clave, to_jsonb(n));
   return n;
 end $$;
 revoke all on function app.fn_ordenar_cola(text, uuid[], jsonb, uuid) from public, anon, service_role;
