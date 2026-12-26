@@ -2121,7 +2121,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
       case "cama": {
         const escrita = camaEscrita.trim().toUpperCase();
         const camasLibres = [...datos.camasLibres, ...liberadas];
-        // «S 6» y «S6» son la misma, como en la base (1368).
+        // «S 6» y «S6» son la misma, como en la base (1376).
         const conocidas = datos.camasCatalogo ? [...datos.camasLibres, ...datos.camasOcupadas] : [];
         const clave = claveDeCama(escrita, conocidas);
         const apartadas = datos.camasApartadas

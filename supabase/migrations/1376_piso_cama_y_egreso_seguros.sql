@@ -1,4 +1,4 @@
--- 1368 · Piso: una cama, un paciente; y cada egreso, cada «Deshacer» y cada cama liberada son los que la persona nombró.
+-- 1376 · Piso: una cama, un paciente; y cada egreso, cada «Deshacer» y cada cama liberada son los que la persona nombró.
 --
 -- Vale siempre, también con la protección de guardados apagada y con pantallas de la versión anterior:
 --  1. A quien está en otro servicio no se le pone una cama de este: para eso está «Regresa a Ortopedia». La cama que le
@@ -35,7 +35,7 @@ create table public.camas_por_aclarar (
   foreign key (estancia_id, servicio_id) references public.estancias (id, servicio_id)
 );
 comment on table public.camas_por_aclarar is
-  'Camas de este servicio que al llegar 1368 estaban anotadas en alguien que está en otro servicio. Deja de contar en cuanto cambia de cama, regresa o egresa.';
+  'Camas de este servicio que al llegar 1376 estaban anotadas en alguien que está en otro servicio. Deja de contar en cuanto cambia de cama, regresa o egresa.';
 create index camas_por_aclarar_servicio on public.camas_por_aclarar (servicio_id);
 alter table public.camas_por_aclarar enable row level security;
 alter table public.camas_por_aclarar force row level security;
@@ -321,7 +321,7 @@ select jsonb_build_object(
   'config', (select conf from cfg), 'config_labs', app.config_labs((select id from s)),
   'ocupacion', (select to_jsonb(o) from app.ocupacion_servicio((select id from s)) o),
   'camas_libres', app.camas_libres((select id from s)),
-  -- 1368 · Quien está en otro servicio con una cama de aquí anotada y con quién la comparte: {estancia: [las otras]}.
+  -- 1376 · Quien está en otro servicio con una cama de aquí anotada y con quién la comparte: {estancia: [las otras]}.
   'camas_por_aclarar', coalesce((
     select jsonb_object_agg(e.id, coalesce((
              select jsonb_agg(x.id order by x.id) from public.estancias x
@@ -951,7 +951,7 @@ begin
        and app.clave_de_cama(v_servicio, x.cama) = app.clave_de_cama(v_servicio, v_cama) and x.id <> p_estancia
      limit 1;
   end if;
-  -- 1368 · Como app.censo_tomar_estancia, pero con el candado débil: mientras espera la cama no detiene a quien, ya con ella,
+  -- 1376 · Como app.censo_tomar_estancia, pero con el candado débil: mientras espera la cama no detiene a quien, ya con ella,
   -- solo apunta a uno de estos internamientos (el reingreso apunta al anterior).
   perform from public.estancias x where x.id in (p_estancia, v_otra) and x.servicio_id = v_servicio
    order by x.id for no key update;
@@ -964,7 +964,7 @@ begin
     raise exception 'El paciente cambió mientras lo editabas; vuelve a cargar el censo'
       using errcode = 'PT409', hint = 'conflicto_version';
   end if;
-  -- 1368 · A quien está en otro servicio no se le pone cama de aquí, y al que ya regresó no se le anota una de allá.
+  -- 1376 · A quien está en otro servicio no se le pone cama de aquí, y al que ya regresó no se le anota una de allá.
   -- Sin saber qué veía la pantalla (versión anterior), basta que la cama sea de este servicio.
   if coalesce(p_de_otro_servicio <> e.cama_ajena,
               e.cama_ajena and v_cama is not null
@@ -1030,7 +1030,7 @@ begin
   if p_conserva is null then
     raise exception 'Indica si conserva su cama o pasa a una cama del otro servicio' using errcode = '22023';
   end if;
-  -- 1368 · Su cama de aquí no pasa a contarse como del otro servicio: si se queda en ella, la conserva.
+  -- 1376 · Su cama de aquí no pasa a contarse como del otro servicio: si se queda en ella, la conserva.
   if not p_conserva and not e.cama_ajena
      and app.clave_de_cama(e.servicio_id, v_cama) = app.clave_de_cama(e.servicio_id, e.cama) then
     raise exception 'La % es su cama de este servicio: elige que se queda en ella, o escribe la del otro servicio.', e.cama
@@ -1143,7 +1143,7 @@ begin
              and (e.cama_ajena, app.clave_de_cama(v_servicio, e.cama))
                  is distinct from (c.cama_ajena_nueva, app.clave_de_cama(v_servicio, c.cama_nueva));
   if not v_queda then
-    -- 1368 · La que tenía por aclarar vuelve a estarlo: también la ocupa.
+    -- 1376 · La que tenía por aclarar vuelve a estarlo: también la ocupa.
     update public.camas_por_aclarar q set aclarada_en = null
      where q.estancia_id = e.id and q.servicio_id = v_servicio and q.aclarada_en = c.creado_en and c.cama_ajena_anterior
        and app.clave_de_cama(v_servicio, q.cama) = app.clave_de_cama(v_servicio, c.cama_anterior);
@@ -1155,7 +1155,7 @@ begin
       if v_pista is distinct from 'cama_ocupada' then
         raise;
       end if;
-      -- 1368 · Ya es de otro paciente: a ese no se le mueve; el que regresa queda en espera de cama.
+      -- 1376 · Ya es de otro paciente: a ese no se le mueve; el que regresa queda en espera de cama.
       update public.estancias set cama_ajena = false, cama = null where id = e.id and servicio_id = v_servicio;
       update public.camas_por_aclarar set aclarada_en = now()
        where estancia_id = e.id and servicio_id = v_servicio and aclarada_en is null;
@@ -1177,7 +1177,7 @@ end $function$;
 -- La clave del egreso se queda aunque se deshaga: con ella se sabe que ese envío ya se guardó una vez.
 alter table public.estancias add column egreso_clave uuid;
 create unique index estancias_egreso_clave on public.estancias (servicio_id, egreso_clave) where egreso_clave is not null;
-comment on column public.estancias.egreso_clave is 'Clave contra repetidos del último egreso, también si ya se deshizo (1368).';
+comment on column public.estancias.egreso_clave is 'Clave contra repetidos del último egreso, también si ya se deshizo (1376).';
 alter table public.estancia_egresos_deshechos
   add column egreso_clave uuid,
   add column egreso_capturado_en timestamptz,
@@ -1231,12 +1231,12 @@ begin
   if p_tipo = 'registro_invalido' then
     raise exception 'Un registro inválido se retira o se anula, no se egresa' using errcode = '22023';
   end if;
-  -- 1368 · Con el renglón apartado: dos a la vez se contestan uno tras otro.
+  -- 1376 · Con el renglón apartado: dos a la vez se contestan uno tras otro.
   select * into e from public.estancias where id = p_estancia and servicio_id = v_servicio for update;
   if e.id is null then
     raise exception 'Paciente no encontrado en el censo' using errcode = 'P0002';
   end if;
-  -- 1368 · Solo es «repetido» el mismo egreso de la misma persona, y contesta la hora que quedó. Lo demás no se guardó:
+  -- 1376 · Solo es «repetido» el mismo egreso de la misma persona, y contesta la hora que quedó. Lo demás no se guardó:
   -- dice quién, cuándo y qué quedó.
   if e.egreso_en is not null then
     if e.egreso_registrado_por is distinct from app.personal_actual() or e.egreso_tipo <> p_tipo
@@ -1249,7 +1249,7 @@ begin
                               'egreso_capturado_en', e.egreso_capturado_en,
                               'registrado_despues', e.egreso_registrado_despues, 'destino', e.egreso_destino);
   end if;
-  -- 1368 · Lo mismo que ya se guardó y alguien deshizo. Con clave, la misma; sin clave (versión anterior), el último egreso
+  -- 1376 · Lo mismo que ya se guardó y alguien deshizo. Con clave, la misma; sin clave (versión anterior), el último egreso
   -- deshecho por otra persona, si era de quien lo repite, con los mismos datos y hace menos de 10 minutos.
   if p_clave is not null and exists (select from public.estancias x
                                       where x.servicio_id = v_servicio and x.egreso_clave = p_clave and x.id <> e.id) then
@@ -1302,7 +1302,7 @@ begin
 
   -- Necesita ambulancia y no está: alta demorada "Sin ambulancia", sin egresar.
   if p_medio = 'ambulancia' and v_ambulancia <> 'disponible' then
-    -- 1368 · Se queda en el censo: el protocolo se cierra como en «Alta demorada», en este mismo guardado.
+    -- 1376 · Se queda en el censo: el protocolo se cierra como en «Alta demorada», en este mismo guardado.
     if v_sin_cirugia is not null then
       perform app.fn_se_va_sin_operarse(e.id, p_sin_cirugia);
       select * into e from public.estancias x where x.id = e.id and x.servicio_id = v_servicio;
@@ -1344,7 +1344,7 @@ begin
 
   -- 0670 · El egreso cierra todo, también la VPA sin resultado (app.vpa_pide_resultado).
   perform set_config('argus.cierre_al_egreso', e.id::text || '@' || statement_timestamp()::text, true);
-  -- 1368 · Se va sin operarse: el protocolo se cierra aquí, con su motivo y con la marca del egreso, y vuelve con él al
+  -- 1376 · Se va sin operarse: el protocolo se cierra aquí, con su motivo y con la marca del egreso, y vuelve con él al
   -- deshacer. Su estado y «requiere protocolo» quedan como estaban al salir.
   if v_sin_cirugia is not null and app.protocolo_pendiente(e) then
     update public.pendientes
@@ -1457,7 +1457,7 @@ begin
   r := app.fn_egresar_censo(p_estancia, 'cambio_servicio', null, null, p_pendientes, p_decisiones, v_destino,
                             p_egreso_en, p_clave => p_clave);
   if coalesce((r ->> 'repetido')::boolean, false) then
-    -- 1368 · Con otra cama de destino no es el mismo egreso.
+    -- 1376 · Con otra cama de destino no es el mismo egreso.
     if exists (select from public.estancias e where e.id = p_estancia and e.servicio_id = v_servicio
                   and e.egreso_cama_destino is distinct from v_cama) then
       perform app.avisar_ya_egresado(p_estancia);
@@ -1899,7 +1899,7 @@ begin
   end if;
   perform from public.pacientes p where p.id = v_e.paciente_id and p.unidad_id = v_e.unidad_id for no key update;
   if v_e.egreso_en is null then
-    -- 1368 · Repetir el propio «Deshacer», porque no llegó la respuesta: sí regresó.
+    -- 1376 · Repetir el propio «Deshacer», porque no llegó la respuesta: sí regresó.
     if exists (select from public.estancia_egresos_deshechos d
                 where d.estancia_id = v_e.id and d.servicio_id = v_servicio and d.egreso_capturado_en = p_egreso
                   and d.personal_declarado_id = app.personal_actual()) then
@@ -1924,14 +1924,14 @@ begin
     raise exception 'Ya pasó el corte de las 07:00: solo el jefe puede regresarlo al censo.'
       using errcode = '42501', hint = 'pasado_el_corte';
   end if;
-  -- 1368 · Solo se deshace ese egreso: el que nombra la pantalla.
+  -- 1376 · Solo se deshace ese egreso: el que nombra la pantalla.
   if p_egreso <> v_captura then
     raise exception 'Ahora hay otro egreso, que no se tocó: %', app.texto_del_egreso(v_e.id) using errcode = 'P0001', hint = 'otro_egreso';
   end if;
   if v_despues and length(trim(coalesce(p_motivo, ''))) = 0 then
     raise exception 'Deshacer un egreso después del corte requiere motivo' using errcode = '22023';
   end if;
-  -- 1368 · El que registró otra persona: a propósito, diciendo cuál.
+  -- 1376 · El que registró otra persona: a propósito, diciendo cuál.
   if v_e.egreso_registrado_por is distinct from app.personal_actual()
      and not (coalesce(p_de_otra_persona, false) and p_egreso is not null) then
     raise exception 'Este egreso lo registró otra persona y no se tocó: % Se regresa desde «Egresos de hoy», confirmándolo.',
@@ -2009,7 +2009,7 @@ begin
     raise exception 'Sin sesión del servicio' using errcode = '42501';
   end if;
   v_zona := coalesce(app.zona_horaria_servicio(v_servicio), app.zona_horaria_de_fabrica());
-  -- 1368 · El día de guardia: de las 07:00 a las 07:00 del día siguiente, en la hora del hospital.
+  -- 1376 · El día de guardia: de las 07:00 a las 07:00 del día siguiente, en la hora del hospital.
   v_dia := app.dia_de_guardia_de(v_servicio, now());
   v_desde := (v_dia + time '07:00') at time zone v_zona;
   v_hasta := (v_dia + 1 + time '07:00') at time zone v_zona;
@@ -2111,7 +2111,7 @@ begin
   if e.cama_ajena or e.cama is null then
     raise exception 'No tiene cama apartada: ya está sin cama' using errcode = 'P0001';
   end if;
-  -- 1368 · Solo se libera la cama que se nombró. Sin nombre (versión anterior), la que tenía al salir o puso esta persona.
+  -- 1376 · Solo se libera la cama que se nombró. Sin nombre (versión anterior), la que tenía al salir o puso esta persona.
   v_cambio := app.guardado_ultimo_cambio('public.estancias', e.id, array['cama']);
   if coalesce(app.clave_de_cama(v_servicio, p_cama) <> app.clave_de_cama(v_servicio, e.cama),
               (v_cambio ->> 'en')::timestamptz > s.creado_en and not coalesce((v_cambio #>> '{por,tu}')::boolean, false)) then
@@ -2192,7 +2192,7 @@ begin
   if v_salio < now() - interval '48 hours' then
     raise exception 'La hora de salida es de hace más de 48 horas' using errcode = '22023';
   end if;
-  -- 1368 · Solo se libera la cama que se nombró.
+  -- 1376 · Solo se libera la cama que se nombró.
   if p_cama is not null and not coalesce(p_guarda_cama, true)
      and app.clave_de_cama(v_servicio, p_cama) is distinct from app.clave_de_cama(v_servicio, e.cama) then
     raise exception 'No se anotó la salida ni se liberó cama: el paciente ya %.%',

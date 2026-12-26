@@ -135,7 +135,7 @@ begin
   -- La fila del censo: la marca de manejo conjunto.
   assert (select app.censo_fila(e) -> 'manejo_conjunto' ->> 'servicio' from public.estancias e
            where e.id = pg_temp.k('o1')) = 'Cardiología';
-  -- Otro paciente toma la 101: al deshacer no se le mueve; el que regresa queda en espera de cama y lo dice (1368).
+  -- Otro paciente toma la 101: al deshacer no se le mueve; el que regresa queda en espera de cama y lo dice (1376).
   perform pg_temp.guardar('o3', pg_temp.ingresar('Orto3', '1500000005', 'urgencias', '101'));
   c := (r ->> 'cambio_id')::uuid;
   begin

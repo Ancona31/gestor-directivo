@@ -31,9 +31,9 @@ import { useRegresarEgreso } from "./RegresarEgreso";
 
 /**
  * «Egresos de hoy» del censo (decisión del dueño, 1 dic; app.egresos_de_hoy, 0221): los egresos
- * desde el último corte, las 07:00 en la hora del hospital (1368). Cama que tenía, paciente, NSS, diagnóstico, tipo de egreso (la defunción en el
+ * desde el último corte, las 07:00 en la hora del hospital (1376). Cama que tenía, paciente, NSS, diagnóstico, tipo de egreso (la defunción en el
  * mismo tono sobrio que las demás), hora REAL del egreso con la marca discreta «registrado
- * después», quién lo registró y «Deshacer» a quien puede regresarlo (1368). No hay ficha de
+ * después», quién lo registró y «Deshacer» a quien puede regresarlo (1376). No hay ficha de
  * egresados: las filas no abren nada.
  */
 

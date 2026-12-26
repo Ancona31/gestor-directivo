@@ -1,5 +1,5 @@
 -- La foto de todo lo que cuelga de una estancia: cada columna de cada tabla de public que lleva a ella por una llave, directa o a
--- través de otra tabla. Sale del catálogo: una tabla o una columna nueva entra sola. La usa 1368_cama_y_egreso_seguros.sh para
+-- través de otra tabla. Sale del catálogo: una tabla o una columna nueva entra sola. La usa 1376_cama_y_egreso_seguros.sh para
 -- comparar antes de egresar y después de deshacer. Todo es temporal (pg_temp).
 set client_min_messages = warning;
 create temp table hilera (tabla text, id text, fila jsonb);
