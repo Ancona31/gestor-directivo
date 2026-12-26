@@ -110,7 +110,7 @@ begin
   assert not exists (select from pg_policies where tablename = 'manejos_conjuntos' and qual = 'true');
   foreach f in array array['app.fn_manejo_conjunto(uuid, text, text, text, uuid)',
                            'app.fn_concluir_manejo_conjunto(uuid, uuid)', 'app.fn_reabrir_manejo_conjunto(uuid)',
-                           'app.fn_egresar_cambio_servicio(uuid, text, text, text, jsonb, timestamptz)'] loop
+                           'app.fn_egresar_cambio_servicio(uuid, text, text, text, jsonb, timestamptz, uuid)'] loop
     assert has_function_privilege('authenticated', f, 'EXECUTE') and not has_function_privilege('anon', f, 'EXECUTE'), f;
   end loop;
   foreach f in array array['app.manejo_conjunto_iniciar(public.estancias, text, text, text, uuid)',

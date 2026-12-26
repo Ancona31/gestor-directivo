@@ -43,7 +43,6 @@ import {
   usarCamaApartadaAccion,
   cancelarTercerNivelAccion,
   deshacerSinOperarseAccion,
-  seVaSinOperarseAccion,
   deshacerEseEgresoAccion,
   egresarAccion,
   guardarSalidaAccion,
@@ -56,7 +55,7 @@ import {
   volverAEstadoAccion,
   type RespuestaSalida,
 } from "@/app/(personal)/censo/[estancia]/acciones-salidas";
-import { CamasApartadas } from "./CamasApartadas";
+import { CamasApartadas, type FalloDeCama } from "./CamasApartadas";
 import {
   deshacerEnCondicionesAccion,
   yaEnCondicionesAccion,
@@ -285,18 +284,21 @@ export function useCamaVista(p: PacienteSalida) {
 }
 
 /**
- * Candado de alta (0421) · «Alta voluntaria» o «Traslado» como motivo de irse sin operarse: cierra
- * el protocolo con ese motivo y sigue al embudo de egreso con ese tipo ya elegido.
+ * Candado de alta (0421) · «Alta voluntaria» o «Traslado» como motivo de irse sin operarse: sigue al embudo de egreso con ese
+ * tipo ya elegido. El protocolo se cierra al egresar, en el mismo guardado; si no egresa, no cambia nada (1359).
  */
-async function alEgresoSinOperarse(
+function alEgresoSinOperarse(
   p: PacienteSalida,
   motivo: "alta_voluntaria" | "traslado",
   ir: (ruta: string) => void,
-): Promise<ResultadoGuardado> {
-  const r = await seVaSinOperarseAccion(p.estanciaId, motivo).catch(noSabemos);
-  if (r.ok) ir(`/censo/${p.estanciaId}/egreso?tipo=${motivo}`);
-  return aGuardado(r);
+): ResultadoGuardado {
+  ir(`/censo/${p.estanciaId}/egreso?tipo=${motivo}`);
+  return { ok: true };
 }
+
+/** Tras deshacer un cambio de servicio o un egreso: si su cama ya es de otro, queda en espera y se dice (1359). */
+const textoSinSuCama = (perdida: string) =>
+  `Sigue en el censo, sin cama: la ${perdida} ya la ocupa otro paciente`;
 
 /**
  * «Deshacer» de una acción que antes cerró el protocolo por «se va sin operarse» (0421): primero
@@ -432,6 +434,8 @@ export function EmbudoSalida({
 export function EmbudoEgreso({ p, contexto }: { p: PacienteSalida; contexto: ContextoEgreso }) {
   const borrador = useBorradorSalida(p, "egreso", "Egreso");
   const router = useRouter();
+  // La misma al reintentar: si otra persona ya lo regresó, no lo vuelve a sacar (1359).
+  const clave = useRef(nuevaClave());
   const conPrioritario = contexto.pendientes.some((x) => x.prioritario);
   // Reloj del embudo: «Ahora» y «Hace 1 h» se cuentan desde que se abrió.
   const reloj = useReloj();
@@ -495,7 +499,7 @@ export function EmbudoEgreso({ p, contexto }: { p: PacienteSalida; contexto: Con
           )}
           alGuardar={async (a) => {
             const plan = planEgreso(a, ctx);
-            const r = await egresarAccion(p.estanciaId, plan).catch(noSabemos);
+            const r = await egresarAccion(p.estanciaId, plan, clave.current).catch(noSabemos);
             if (r.ok) {
               let perdida: string | null = null;
               const defuncion = plan.tipo === "defuncion";
@@ -510,13 +514,15 @@ export function EmbudoEgreso({ p, contexto }: { p: PacienteSalida; contexto: Con
                   deshacer:
                     contexto.estado !== "alta_demorada"
                       ? {
-                          hacer: async () =>
-                            errorDe(
-                              await volverAEstadoAccion(
-                                p.estanciaId,
-                                estadoGuardado(contexto.estado),
-                                p.estadoMotivo,
-                              ).catch(noSabemos),
+                          hacer: () =>
+                            deshacerConSinCirugia(p, plan.sinCirugia ?? null, async () =>
+                              errorDe(
+                                await volverAEstadoAccion(
+                                  p.estanciaId,
+                                  estadoGuardado(contexto.estado),
+                                  p.estadoMotivo,
+                                ).catch(noSabemos),
+                              ),
                             ),
                         }
                       : null,
@@ -551,18 +557,11 @@ export function EmbudoEgreso({ p, contexto }: { p: PacienteSalida; contexto: Con
                         egreso: r.valor.egreso,
                         desde: "aviso",
                       }).catch(noSabemos);
-                      if (d.ok)
-                        perdida = camaQuePerdio(
-                          { cama: p.cama, cama_ajena: p.camaAjena },
-                          d.valor.cama,
-                        );
+                      if (d.ok) perdida = camaQuePerdio(p, d.valor.cama);
                       return errorDe(d);
                     },
                   },
-                  textoDeshecho: () =>
-                    perdida
-                      ? `Sigue en el censo, sin cama: la ${perdida} ya la ocupa otro paciente`
-                      : "Sigue en el censo",
+                  textoDeshecho: () => (perdida ? textoSinSuCama(perdida) : "Sigue en el censo"),
                 });
             } else if (r.codigo === "regla" && !r.error.startsWith(YA_ESTABA_EGRESADO)) {
               // La base no lo dejó salir (0593): un prioritario del jefe, o un pendiente que esta
@@ -843,19 +842,32 @@ export function EmbudoGrave({
 /** «Liberar y usar» desde el embudo: si la cama del paciente cambió, pregunta en la misma tarjeta. */
 function ApartadasDelEmbudo({
   apartadas,
+  libres,
   usar,
+  usarLibre,
 }: {
   apartadas: readonly CamaApartada[];
+  libres: readonly string[];
   usar: (c: CamaApartada) => Promise<ResultadoGuardado>;
+  usarLibre: (cama: string) => Promise<ResultadoGuardado>;
 }) {
   const guardarAparte = useGuardarAparte();
+  /** Lo que no se pudo; nada si se guardó o si ya se pregunta en la tarjeta. */
+  const fallo = async (f: () => Promise<ResultadoGuardado>): Promise<FalloDeCama | null> => {
+    const r = await guardarAparte(f);
+    return r.ok || r.choque
+      ? null
+      : {
+          titulo: r.codigo === "red" ? "No llegó la respuesta" : "No se cambió ninguna cama",
+          texto: r.error,
+        };
+  };
   return (
     <CamasApartadas
       apartadas={apartadas}
-      alUsar={async (c) => {
-        const r = await guardarAparte(() => usar(c));
-        return r.ok || r.choque ? null : r.error;
-      }}
+      libres={libres}
+      alUsar={(c) => fallo(() => usar(c))}
+      alUsarLibre={(cama) => fallo(() => usarLibre(cama))}
     />
   );
 }
@@ -1023,7 +1035,12 @@ export function EmbudoCama({
             unaPregunta
             debajoDelPrimero={
               ajena ? null : (
-                <ApartadasDelEmbudo apartadas={apartadas} usar={(c) => usar(c, v.visto)} />
+                <ApartadasDelEmbudo
+                  apartadas={apartadas}
+                  libres={libres}
+                  usar={(c) => usar(c, v.visto)}
+                  usarLibre={(cama) => cambiar(cama, v.visto)}
+                />
               )
             }
             alGuardar={(a, o) =>
@@ -1194,6 +1211,7 @@ export function EmbudoOtroServicio({
             }
             const plan = planOtroServicio(a);
             const r = await otroServicioAccion(p.estanciaId, plan).catch(noSabemos);
+            let perdida: string | null = null;
             if (r.ok)
               listo({
                 titulo: `Manejo conjunto · ${valor(a, "os")}`,
@@ -1214,14 +1232,21 @@ export function EmbudoOtroServicio({
                 icono: "edificio",
                 color: "morado",
                 deshacer: {
-                  hacer: async () =>
-                    errorDe(
-                      await deshacerCambioServicioAccion(p.estanciaId, r.valor.cambioId).catch(
-                        noSabemos,
-                      ),
-                    ),
+                  hacer: async () => {
+                    const d = await deshacerCambioServicioAccion(
+                      p.estanciaId,
+                      r.valor.cambioId,
+                    ).catch(noSabemos);
+                    if (d.ok) perdida = d.valor.camaPerdida;
+                    return errorDe(d);
+                  },
                 },
-                textoDeshecho: p.cama ? `Sigue en la cama ${p.cama}` : "Sigue como estaba",
+                textoDeshecho: () =>
+                  perdida
+                    ? textoSinSuCama(perdida)
+                    : p.cama
+                      ? `Sigue en la cama ${p.cama}`
+                      : "Sigue como estaba",
               });
             return aGuardado(r);
           }}
@@ -1263,6 +1288,7 @@ export function EmbudoRegresa({
           alGuardar={async (a, o) => {
             const destino = camaDeRegreso(a, o);
             const r = await regresaAccion(p.estanciaId, destino, clave.current).catch(noSabemos);
+            let perdida: string | null = null;
             if (r.ok)
               listo({
                 titulo: "Regresa a Ortopedia",
@@ -1277,14 +1303,21 @@ export function EmbudoRegresa({
                 icono: "cama",
                 color: "azul",
                 deshacer: {
-                  hacer: async () =>
-                    errorDe(
-                      await deshacerCambioServicioAccion(p.estanciaId, r.valor.cambioId).catch(
-                        noSabemos,
-                      ),
-                    ),
+                  hacer: async () => {
+                    const d = await deshacerCambioServicioAccion(
+                      p.estanciaId,
+                      r.valor.cambioId,
+                    ).catch(noSabemos);
+                    if (d.ok) perdida = d.valor.camaPerdida;
+                    return errorDe(d);
+                  },
                 },
-                textoDeshecho: servicio ? `Sigue con ${servicio}` : "Sigue en otro servicio",
+                textoDeshecho: () =>
+                  perdida
+                    ? textoSinSuCama(perdida)
+                    : servicio
+                      ? `Sigue con ${servicio}`
+                      : "Sigue en otro servicio",
               });
             return aGuardado(r);
           }}

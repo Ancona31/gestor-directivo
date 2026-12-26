@@ -207,7 +207,7 @@ import {
 } from "@/lib/dominio/censo";
 import { FotoHoja } from "@/componentes/censo/bateria/FotoHoja";
 import { RecorteDocumento } from "@/componentes/fotos/RecorteDocumento";
-import { modoDeRecorte } from "@/lib/dominio/censo";
+import { claveDeCama, modoDeRecorte } from "@/lib/dominio/censo";
 import { useFotoComoPdf } from "@/componentes/fotos/useFotoComoPdf";
 import { RanurasDeEstudio, type FotoTomada } from "@/componentes/fotos/RanurasDeEstudio";
 import { useFotosDeEstudio } from "@/componentes/fotos/useFotosDeEstudio";
@@ -221,7 +221,7 @@ import {
 } from "@/lib/dominio/censo/estudios-de-imagen";
 import { abrirCamara, abrirGaleria } from "@/app/(personal)/_piso/FotoDePendiente";
 import { liberarEsaCamaAccion } from "@/app/(personal)/censo/[estancia]/acciones-salidas";
-import { CamasApartadas } from "@/componentes/censo/salidas/CamasApartadas";
+import { CamasApartadas, falloAlLiberar } from "@/componentes/censo/salidas/CamasApartadas";
 import { camaApartadaDe } from "@/componentes/censo/salidas/camas-apartadas";
 import {
   tituloDeError,
@@ -2121,18 +2121,23 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
       case "cama": {
         const escrita = camaEscrita.trim().toUpperCase();
         const camasLibres = [...datos.camasLibres, ...liberadas];
+        // «S 6» y «S6» son la misma, como en la base (1359).
+        const conocidas = datos.camasCatalogo ? [...datos.camasLibres, ...datos.camasOcupadas] : [];
+        const clave = claveDeCama(escrita, conocidas);
         const apartadas = datos.camasApartadas
           .filter((c) => !liberadas.includes(c.cama))
           .map(camaApartadaDe);
         const ocupada =
           escrita !== "" &&
-          datos.camasOcupadas.some((c) => c.toUpperCase() === escrita && !liberadas.includes(c));
+          datos.camasOcupadas.some(
+            (c) => claveDeCama(c, conocidas) === clave && !liberadas.includes(c),
+          );
         // Con catálogo, una cama escrita que no está en él se acepta pero no es censable.
         const fueraDeCatalogo =
           datos.camasCatalogo &&
           escrita !== "" &&
           !ocupada &&
-          !camasLibres.some((c) => c.toUpperCase() === escrita);
+          !camasLibres.some((c) => claveDeCama(c, conocidas) === clave);
         return {
           seccion: "Cama",
           pregunta: "¿En qué cama queda?",
@@ -2207,6 +2212,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
               ) : null}
               <CamasApartadas
                 apartadas={apartadas}
+                libres={camasLibres}
                 alUsar={async (c) => {
                   // Se libera ya (queda registrado quién); el ingreso la ocupa al confirmar.
                   const r = await liberarEsaCamaAccion(
@@ -2214,9 +2220,16 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                     c.cama,
                     crypto.randomUUID(),
                   ).catch(noSabemos);
-                  if (!r.ok) return r.error;
+                  if (!r.ok) {
+                    router.refresh();
+                    return falloAlLiberar(r);
+                  }
                   setLiberadas((x) => [...x, c.cama]);
                   elegir((x) => ({ ...x, cama: c.cama }));
+                  return null;
+                }}
+                alUsarLibre={async (cama) => {
+                  elegir((x) => ({ ...x, cama }));
                   return null;
                 }}
               />

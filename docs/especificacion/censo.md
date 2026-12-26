@@ -139,12 +139,13 @@ Registro para control y estadística (la solicitud oficial sigue en PHEDS): espe
 Botón de egreso con tipo: alta, defunción, traslado a otra unidad, alta voluntaria. Sale del censo y cuenta como egreso. Deshacer: cualquiera hasta el siguiente corte; después solo el jefe.
 
 - **El egreso dice lo que quedó** (1359): si otra persona ya lo egresó, no contesta «Egresado»; dice quién, cuándo y qué quedó. Repetir la misma persona lo mismo sigue contestando bien.
+- **Reintentar un egreso no vuelve a sacar a nadie** (1359): el egreso lleva clave contra repetidos y «Reintentar» manda la misma. Si se guardó y otra persona ya lo regresó, no lo egresa otra vez: dice quién lo regresó, a qué hora y dónde está. Para egresarlo de verdad se abre de nuevo desde su ficha.
 - **«Deshacer» un egreso deshace solo ese egreso** (1359): si ya volvió al censo, hay uno nuevo o el paciente volvió a ingresar, no toca nada y dice lo que hay ahora.
   - **En el aviso, al egresar:** solo quien lo egresó, de un toque y sin confirmar.
   - **En «Egresos de hoy»:** cualquiera que captura en el servicio, hasta el corte de las 07:00. El suyo, de un toque. El de otra persona, dos: «Deshacer» enseña quién lo egresó y a qué hora, y «Regresar» lo confirma.
-  - **Pasado el corte:** solo el jefe y con motivo («Se egresó por error», «No se fue» u «Otro»). Desde 1431 ese egreso ya no sale en la lista: falta decidir en qué pantalla lo hace.
-  - **«Egresos de hoy» va desde el último corte** (1431): de las 07:00 a las 07:00 del día siguiente, en la hora del hospital, no desde las 00:00. De madrugada sigue lo de anoche («ayer 21:10»). El número «Egresos» al pie del censo cuenta esa misma lista.
-  - **Lo que vuelve:** su cama, los pendientes que cerró el egreso, las series y los prioritarios. Si su cama ya la ocupa otro paciente, a ese no se le mueve: el que regresa queda en espera de cama y se dice.
+  - **Pasado el corte:** solo el jefe, ahí mismo, en «Antes del corte de las 07:00» (la guardia anterior; no se cuenta), y con motivo («Se egresó por error», «No se fue» u «Otro»). Si cierra la hoja, lo escrito en «Otro» sigue ahí. A los demás se les dice la regla: ya pasó el corte.
+  - **«Egresos de hoy» va desde el último corte** (1359): de las 07:00 a las 07:00 del día siguiente, en la hora del hospital, no desde las 00:00. De madrugada sigue lo de anoche («ayer 21:10»). El número «Egresos» al pie del censo cuenta esa misma lista.
+  - **Lo que vuelve:** todo lo que cambió ese toque. Su cama y su estado; los pendientes que cerró el egreso, con quién los pidió, a quién se asignaron y quién los tenía; las series, los prioritarios, lo que detenía la programación y los permisos. También el protocolo de quien se va sin operarse (manejo conservador, alta voluntaria o traslado): se cierra en el mismo guardado del egreso y vuelve con él. Si su cama ya la ocupa otro paciente, a ese no se le mueve: el que regresa queda en espera de cama y se dice.
   - La base lo decide y lo vuelve a comprobar: el de otra persona no se deshace si no viene confirmado, tampoco desde una pantalla de la versión anterior.
 
 ## 11. Columnas
@@ -202,10 +203,12 @@ El censo impreso va en **carta horizontal** y en **densidad compacta de fábrica
 
 El número de camas censables del servicio lo captura el jefe en la configuración del servicio (cada servicio y hospital tiene las suyas; la plataforma está pensada para varias especialidades). Ocupación = pacientes internados del servicio ÷ camas censables. Los pacientes a cargo que están en cama de otro servicio se cuentan aparte y no suman a la ocupación.
 
-- **Una cama, un paciente** (1359): a quien está en otro servicio no se le pone una cama de este; para eso está «Regresa a Ortopedia». Si dos ya la tenían anotada, se ven los dos («Comparte la S6 con…») y se corrige cambiando de cama a uno.
-- **«Liberar la S6» solo libera la S6** (1359): si el paciente ya está en otra cama, no cambia nada y lo dice.
+- **Una cama, un paciente** (1359): a quien está en otro servicio no se le pone una cama de este; para eso está «Regresa a Ortopedia». Si dos ya la tenían anotada, se ven los dos («Comparte la S6 con…») y se corrige cambiando de cama a uno; en cuanto cambia de cama, regresa o egresa, deja de contar.
+- **«S 6» y «S6» son la misma cama** (1359): al comparar no cuentan mayúsculas ni espacios de ningún tipo; se sigue viendo como se escribió. Si el catálogo tiene «1 A» y «1A», son dos.
+- **Ningún «Deshacer» deja a dos en una cama** (1359): si la suya ya es de otro, a ese no se le mueve y el que regresa queda en espera de cama, con aviso. Vale para el egreso y para «Pasa a otro servicio» y «Regresa a Ortopedia».
+- **«Liberar la S6» solo libera la S6** (1359): si el paciente ya está en otra cama, no cambia nada y lo dice. En «Liberar y usar», si esa cama quedó libre, el aviso ofrece usarla.
 - **Si dos personas cambian lo mismo** (1431; con la protección encendida): al cambiar de cama, liberar, «Sale de la unidad», «Regresó» y «Cambiar dónde espera», quien llega después ve qué hay, quién lo puso y a qué hora, y elige. Se compara solo lo que ese guardado cambia, con lo que se veía al abrir, también si se retoma tras un bloqueo. Lo que cambió uno mismo no se pregunta. A quien ya está en otro servicio no se le ofrece una cama de aquí, sino «Regresarlo a Ortopedia».
-- **«Deshacer» una cama** (1431, siempre): regresa la que ese guardado reemplazó y, si era la primera, también su médico tratante del rol. Si algo cambió después, no toca nada y enseña qué y quién. Si no cambió nada, no se ofrece. 10 minutos; el propio, o el jefe.
+- **«Deshacer» una cama** (1431, siempre): regresa la que ese guardado reemplazó y, si era la primera, también su médico tratante del rol. Si algo cambió después, o esa cama ya es de otro, no toca nada y enseña qué y quién. Si no cambió nada, no se ofrece. 10 minutos; el propio, o el jefe.
 - **«Liberar y usar»** (1431): cambian los dos pacientes o ninguno, también al deshacer.
 - **Dónde espera cama** (1431): lugar y detalle son un solo dato. Quien solo anota la hora no borra lo que otra persona puso.
 

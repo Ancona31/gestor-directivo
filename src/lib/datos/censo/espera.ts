@@ -6,6 +6,7 @@
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import type { Json } from "@/tipos/bd";
 import type { EsperaCama, EsperaVista, LugarEspera } from "@/lib/dominio/censo";
+import { conUnReintento } from "@/lib/datos/errores";
 import { errorCenso } from "./errores";
 
 /**
@@ -27,15 +28,17 @@ export async function fijarEsperaCama(
     clave?: string;
   },
 ): Promise<EsperaCama> {
-  const { data, error } = await cliente.schema("app").rpc("fn_espera_cama", {
-    p_estancia: estanciaId,
-    ...(d.lugar ? { p_lugar: d.lugar } : {}),
-    ...(d.detalle ? { p_detalle: d.detalle } : {}),
-    ...(d.desde ? { p_desde: d.desde } : {}),
-    ...(d.aproximada && !d.desde ? { p_aproximada: true } : {}),
-    ...(d.visto ? { p_visto: d.visto as unknown as Json } : {}),
-    ...(d.clave ? { p_clave: d.clave } : {}),
-  });
+  const { data, error } = await conUnReintento(() =>
+    cliente.schema("app").rpc("fn_espera_cama", {
+      p_estancia: estanciaId,
+      ...(d.lugar ? { p_lugar: d.lugar } : {}),
+      ...(d.detalle ? { p_detalle: d.detalle } : {}),
+      ...(d.desde ? { p_desde: d.desde } : {}),
+      ...(d.aproximada && !d.desde ? { p_aproximada: true } : {}),
+      ...(d.visto ? { p_visto: d.visto as unknown as Json } : {}),
+      ...(d.clave ? { p_clave: d.clave } : {}),
+    }),
+  );
   if (error) throw errorCenso(error);
   return data as unknown as EsperaCama;
 }

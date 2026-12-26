@@ -5,7 +5,7 @@
  * el propio, de un toque; el que registró otra persona, enseñando quién y a qué hora, con un toque más; pasado el corte,
  * solo el jefe y con motivo. Va el egreso que se veía al tocar: si ya es otro, no se toca y se enseña lo que hay.
  */
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Alerta, Boton, Campo, FilaLista, Lista, Modal, clases } from "@/componentes/ui";
 import {
@@ -31,6 +31,20 @@ export function useRegresarEgreso(zona: string | null | undefined) {
   const [motivo, setMotivo] = useState("");
   const [aviso, setAviso] = useState<{ titulo: string; mensaje: string } | null>(null);
   const [avisoAbierto, setAvisoAbierto] = useState(false);
+  // Al cerrar, si el renglón que se tocó ya no está, el foco va a la lista y no se pierde.
+  const lugar = useRef<HTMLDivElement>(null);
+  const alaVista = abierto || avisoAbierto || ocupado;
+  useEffect(() => {
+    if (alaVista || !pedido) return;
+    // Mientras la hoja termina de irse no se puede enfocar lo de abajo: se intenta hasta 2 s.
+    let veces = 0;
+    const t = window.setInterval(() => {
+      const f = document.activeElement;
+      if (!f || f === document.body) lugar.current?.focus({ preventScroll: true });
+      if (++veces >= 8) window.clearInterval(t);
+    }, 250);
+    return () => window.clearInterval(t);
+  }, [alaVista, pedido]);
 
   const avisar = (titulo: string, mensaje: string) => {
     setAviso({ titulo, mensaje });
@@ -38,6 +52,7 @@ export function useRegresarEgreso(zona: string | null | undefined) {
   };
 
   function regresar(e: EgresoDeHoy, porque?: string) {
+    setPedido(e);
     setAbierto(false);
     guardarAccion(
       iniciar,
@@ -63,6 +78,8 @@ export function useRegresarEgreso(zona: string | null | undefined) {
           router.refresh();
           return;
         }
+        setOtro(false);
+        setMotivo("");
         const perdida = camaQuePerdio(e, r.valor.cama);
         if (perdida)
           avisar(
@@ -82,8 +99,11 @@ export function useRegresarEgreso(zona: string | null | undefined) {
 
   function pedir(e: EgresoDeHoy) {
     if (e.deshacer === "directo") return regresar(e);
-    setOtro(false);
-    setMotivo("");
+    // Escape o la X no pierden el motivo ya escrito: al volver a tocar el mismo egreso, sigue ahí.
+    if (pedido?.estancia_id !== e.estancia_id || egresoVisto(pedido) !== egresoVisto(e)) {
+      setOtro(false);
+      setMotivo("");
+    }
     setPedido(e);
     setAbierto(true);
   }
@@ -98,6 +118,10 @@ export function useRegresarEgreso(zona: string | null | undefined) {
         onClick={(ev) => {
           ev.stopPropagation();
           pedir(e);
+        }}
+        // En la tabla, Enter y Espacio son de la fila: aquí son del botón.
+        onKeyDown={(ev) => {
+          if (ev.key === "Enter" || ev.key === " ") ev.stopPropagation();
         }}
         className={clases(
           "boton-resorte relative inline-flex shrink-0 items-center rounded-full bg-relleno px-3 text-pie font-semibold whitespace-nowrap text-acento disabled:opacity-50 [@media(hover:hover)]:hover:bg-relleno-suave",
@@ -176,5 +200,5 @@ export function useRegresarEgreso(zona: string | null | undefined) {
       />
     </>
   );
-  return { boton, hoja };
+  return { boton, hoja, lugar };
 }

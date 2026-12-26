@@ -107,7 +107,7 @@ describe("egresos de hoy (0221)", () => {
     expect(camaQuePerdio({ cama: "302" }, null)).toBe("302");
     expect(camaQuePerdio({ cama: "302" }, "302")).toBeNull();
     expect(camaQuePerdio({ cama: null }, null)).toBeNull();
-    expect(camaQuePerdio({ cama: "MI-4", cama_ajena: true }, "MI-4")).toBeNull();
+    expect(camaQuePerdio({ cama: "MI-4" }, "MI-4")).toBeNull();
   });
 });
 

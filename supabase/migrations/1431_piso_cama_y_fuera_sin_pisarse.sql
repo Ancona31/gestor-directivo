@@ -10,7 +10,6 @@
 --  · fn_deshacer_en_censo (nueva): regresa lo que ESE guardado reemplazó (lo dice la bitácora, no la pantalla), con su médico
 --    tratante si la cama se lo dio. Si algo de eso cambió después, no toca nada y dice qué hay, quién y cuándo. Siempre, también
 --    con el interruptor apagado.
---  · «Egresos de hoy» va desde el último corte (07:00, hora del hospital), no desde las 00:00.
 --
 -- Varias unidades: el servicio sale de la sesión en la primera línea; pacientes, salidas, esperas, claves y bitácora se buscan
 -- dentro de él.
@@ -62,8 +61,8 @@ declare
 begin
   return app.revisar_guardado('piso', 'public.estancias', e.id,
     app.visto_sin_lo_mio('public.estancias', e.id, p_visto, v_ahora, c), v_ahora,
-    -- «b2» y «B2» son la misma.
-    app.cama_como_dato(case when upper(trim(p_cama)) = upper(trim(e.cama)) then e.cama else p_cama end, p_ajena), c);
+    -- «b 2» y «B2» son la misma (1359).
+    app.cama_como_dato(case when app.clave_de_cama(e.servicio_id, p_cama) = app.clave_de_cama(e.servicio_id, e.cama) then e.cama else p_cama end, p_ajena), c);
 end $$;
 
 -- El renglón de la bitácora que dejó el último cambio de cama. Con el paciente apartado, el de este guardado.
@@ -103,7 +102,7 @@ begin
   if coalesce(p_intercambiar, false) and v_cama is not null then
     select x.id into v_otra from public.estancias x
      where x.servicio_id = v_servicio and x.egreso_en is null and not x.cama_ajena
-       and upper(trim(x.cama)) = upper(v_cama) and x.id <> p_estancia
+       and app.clave_de_cama(v_servicio, x.cama) = app.clave_de_cama(v_servicio, v_cama) and x.id <> p_estancia
      limit 1;
   end if;
   if v_otra is not null then
@@ -122,7 +121,8 @@ begin
   -- 1359 · A quien está en otro servicio no se le pone cama de aquí, y al que ya regresó no se le anota una de allá.
   -- Sin saber qué veía la pantalla (versión anterior), basta que la cama sea de este servicio.
   if coalesce(p_de_otro_servicio <> e.cama_ajena,
-              e.cama_ajena and v_cama is not null and upper(v_cama) is distinct from upper(trim(e.cama))
+              e.cama_ajena and v_cama is not null
+                and app.clave_de_cama(v_servicio, v_cama) is distinct from app.clave_de_cama(v_servicio, e.cama)
                 and app.cama_del_servicio(v_servicio, v_cama)) then
     if e.cama_ajena and p_visto is not null and app.guardados_protegidos('piso') then
       perform app.guardado_choque('dato_cambio', 'public.estancias', e.id, array['cama'],
@@ -149,7 +149,7 @@ begin
   end if;
   if v_otra is not null and not e.cama_ajena then
     select * into o from public.estancias where id = v_otra and servicio_id = v_servicio;
-    if o.egreso_en is null and upper(trim(o.cama)) = upper(v_cama) then
+    if o.egreso_en is null and app.clave_de_cama(v_servicio, o.cama) = app.clave_de_cama(v_servicio, v_cama) then
       update public.estancias set cama = null where id = e.id and servicio_id = v_servicio;
       update public.estancias set cama = v_anterior where id = o.id and servicio_id = v_servicio;
     else
@@ -201,14 +201,14 @@ begin
   end if;
   select * into s from public.salidas_de_unidad x
    where x.estancia_id = o.id and x.servicio_id = v_servicio and x.cierre is null;
-  if o.egreso_en is not null or s.id is null or o.cama_ajena or upper(trim(o.cama)) is distinct from upper(v_cama) then
+  if o.egreso_en is not null or s.id is null or o.cama_ajena or app.clave_de_cama(v_servicio, o.cama) is distinct from app.clave_de_cama(v_servicio, v_cama) then
     raise exception 'La % ya no está apartada: %.% Elige otra.', v_cama,
       case when o.egreso_en is not null then 'su paciente ya egresó'
            when o.cama_ajena then 'su paciente pasó a otro servicio'
            when o.cama is null then 'ya se liberó'
-           when upper(trim(o.cama)) <> upper(v_cama) then 'su paciente ya está en la ' || o.cama
+           when app.clave_de_cama(v_servicio, o.cama) <> app.clave_de_cama(v_servicio, v_cama) then 'su paciente ya está en la ' || o.cama
            else 'su paciente ya regresó a ella' end,
-      case when o.egreso_en is null and (o.cama is null or o.cama_ajena or upper(trim(o.cama)) <> upper(v_cama)) then
+      case when o.egreso_en is null and (o.cama is null or o.cama_ajena or app.clave_de_cama(v_servicio, o.cama) <> app.clave_de_cama(v_servicio, v_cama)) then
         coalesce(' ' || app.texto_quien_y_cuando(
           app.guardado_ultimo_cambio('public.estancias', o.id, array['cama', 'cama_ajena']), 'cambió', 'cambiaste') || '.', '') else '' end
       using errcode = 'P0001', hint = 'otra_cama';
@@ -314,6 +314,10 @@ begin
     end if;
   end if;
 
+  -- El turno del rol, antes que la cama: el mismo orden que al darla (1359).
+  if 'tratante_temporal' = any (v_puso) then
+    select * into t from public.rol_tratante x where x.servicio_id = v_servicio for update;
+  end if;
   update public.estancias x
      set cama = c.antes ->> 'cama',
          medico_tratante_id = case when 'medico_tratante_id' = any (v_puso) then (c.antes ->> 'medico_tratante_id')::uuid else x.medico_tratante_id end,
@@ -327,7 +331,6 @@ begin
     update public.estancias x set tratante_temporal = (c.antes ->> 'tratante_temporal')::boolean
      where x.id = e.id and x.servicio_id = v_servicio;
     -- El turno del rol regresa, si nadie más lo tomó después.
-    select * into t from public.rol_tratante x where x.servicio_id = v_servicio for update;
     if t.ultimo_personal_id = e.medico_tratante_id and t.ultimo_orden = e.rol_consumido_orden then
       update public.rol_tratante x set ultimo_orden = e.rol_previo_orden, ultimo_personal_id = e.rol_previo_personal_id, actualizado_en = now()
        where x.servicio_id = v_servicio;
@@ -385,7 +388,7 @@ begin
   end if;
   -- 1359 · Solo se libera la cama que se nombró. Sin nombre (versión anterior), la que tenía al salir o puso esta persona.
   v_cambio := app.guardado_ultimo_cambio('public.estancias', e.id, array['cama']);
-  if coalesce(upper(trim(p_cama)) <> upper(trim(e.cama)),
+  if coalesce(app.clave_de_cama(v_servicio, p_cama) <> app.clave_de_cama(v_servicio, e.cama),
               (v_cambio ->> 'en')::timestamptz > s.creado_en and not coalesce((v_cambio #>> '{por,tu}')::boolean, false)) then
     raise exception 'No se liberó ninguna cama: el paciente ya está en la %.%', e.cama,
       coalesce(' ' || app.texto_quien_y_cuando(v_cambio, 'cambió', 'cambiaste') || '.', '') using errcode = 'P0001', hint = 'otra_cama';
@@ -472,7 +475,7 @@ begin
     v_ya_sin_cama := app.revisar_cama(e, p_visto, null, false) = 'igual';
   end if;
   if p_cama is not null and not coalesce(p_guarda_cama, true) and not v_ya_sin_cama
-     and upper(trim(p_cama)) is distinct from upper(trim(e.cama)) then
+     and app.clave_de_cama(v_servicio, p_cama) is distinct from app.clave_de_cama(v_servicio, e.cama) then
     raise exception 'No se anotó la salida ni se liberó cama: el paciente ya %.%',
       coalesce('está en la ' || e.cama, 'no tiene la ' || trim(p_cama)),
       coalesce(' ' || app.texto_quien_y_cuando(
@@ -877,41 +880,3 @@ end $function$;
 revoke all on function app.fn_espera_cama(uuid, text, timestamptz, boolean, text, jsonb, uuid) from public, anon, service_role;
 grant execute on function app.fn_espera_cama(uuid, text, timestamptz, boolean, text, jsonb, uuid) to authenticated;
 
--- ── «Egresos de hoy», desde el último corte ──────────────────────────────────────────────────────
--- Su lista y el número «Egresos» del pie del censo. No cambian la entrega de guardia, el Resumen de piso, el tablero ni el impreso.
-CREATE OR REPLACE FUNCTION app.egresos_de_hoy()
- RETURNS jsonb
- LANGUAGE plpgsql
- STABLE SECURITY DEFINER
- SET search_path TO 'pg_catalog', 'public', 'pg_temp'
-AS $function$
-declare
-  v_servicio uuid := app.servicio_id();
-  v_yo uuid := app.personal_actual();
-  v_captura boolean := v_yo is not null and coalesce(app.ambito(), '') in ('jefe', 'personal');
-  v_jefe boolean := app.es_jefe();
-  v_zona text;
-  v_dia date;
-  v_desde timestamptz;
-  v_hasta timestamptz;
-begin
-  if v_servicio is null or not (v_jefe or app.ambito() in ('personal', 'quirofano')) then
-    raise exception 'Sin sesión del servicio' using errcode = '42501';
-  end if;
-  v_zona := coalesce(app.zona_horaria_servicio(v_servicio), app.zona_horaria_de_fabrica());
-  -- 1431 · El día de guardia: de las 07:00 a las 07:00 del día siguiente, en la hora del hospital.
-  v_dia := app.dia_de_guardia_de(v_servicio, now());
-  v_desde := (v_dia + time '07:00') at time zone v_zona;
-  v_hasta := (v_dia + 1 + time '07:00') at time zone v_zona;
-  return jsonb_build_object('dia', v_dia, 'zona', v_zona, 'desde', v_desde, 'hasta', v_hasta,
-                            'generado_en', now(),
-                            'egresos', (
-    select coalesce(jsonb_agg(x.e || jsonb_build_object('deshacer',
-             case when not v_captura then null
-                  when app.dia_de_guardia_de(v_servicio, now()) <> app.dia_de_guardia_de(v_servicio,
-                         coalesce(x.e ->> 'egreso_capturado_en', x.e ->> 'egreso_en')::timestamptz)
-                    then case when v_jefe then 'motivo' end
-                  when x.e #>> '{registrado_por,id}' = v_yo::text then 'directo'
-                  else 'confirmar' end) order by x.n), '[]'::jsonb)
-      from jsonb_array_elements(app.egresos_entre(v_servicio, v_desde, v_hasta)) with ordinality x (e, n)));
-end $function$;

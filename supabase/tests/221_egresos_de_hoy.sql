@@ -1,5 +1,5 @@
 -- Pruebas de 0221: «Egresos de hoy» del censo (app.egresos_de_hoy) y quién registró el egreso.
--- Desde el último corte (de 07:00 a 07:00, 1431) en la zona de la unidad; excluye el registro inválido; hora real y
+-- Desde el último corte (de 07:00 a 07:00, 1359) en la zona de la unidad; excluye el registro inválido; hora real y
 -- marca «registrado después»; quién lo registró lo pone el disparador (el cliente no lo escribe).
 -- Dos unidades: la vecina no ve ni toca nada.
 --
@@ -238,7 +238,7 @@ begin
   assert jsonb_array_length(app.egresos_de_hoy() -> 'egresos') = 3;
 end $$;
 
--- ── 3b. De madrugada: lo de anoche sigue, porque el corte aún no pasa (1431) ─────────────
+-- ── 3b. De madrugada: lo de anoche sigue, porque el corte aún no pasa (1359) ─────────────
 -- Con la unidad en una zona donde ahora son las 02:00: lo de hace 5 h (21:00 de ayer) es de esta guardia, sin marca de
 -- «salió antes»; lo de hace 20 h (06:00 de ayer), de la anterior.
 reset role;

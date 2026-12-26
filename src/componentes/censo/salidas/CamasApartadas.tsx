@@ -4,7 +4,8 @@
  * Camas apartadas por una salida de la unidad (0191), donde alguien choca con ellas: al elegir cama
  * en el ingreso y en el cambio de cama. Cada una se ve "Apartada · Nombre · fuera desde 10:30" y
  * ofrece "Liberar y usar" con una confirmación integrada en el renglón (no un diálogo del
- * navegador): quien está fuera sigue en el censo, sin cama, y queda registrado quién la liberó.
+ * navegador): quien está fuera sigue en el censo, sin cama, y queda registrado quién la liberó. Si no se pudo, el aviso se queda
+ * aunque su renglón ya no esté, y si la cama quedó libre ofrece usarla (1359).
  */
 import { useState } from "react";
 import { useReloj } from "@/componentes/RelojDelHospital";
@@ -12,22 +13,63 @@ import { Aviso, Boton, EncabezadoGrupo, clases } from "@/componentes/ui";
 import { horaCorta, queYDonde } from "@/lib/dominio/censo";
 import type { CamaApartada } from "./camas-apartadas";
 
+export interface FalloDeCama {
+  titulo: string;
+  texto: string;
+}
+
+/** Lo que contestó «Liberar la cama» cuando no la liberó. */
+export const falloAlLiberar = (r: { codigo: string; error: string }): FalloDeCama => ({
+  titulo: r.codigo === "red" ? "No llegó la respuesta" : "No se liberó",
+  texto: r.error,
+});
+
 export function CamasApartadas({
   apartadas,
+  libres,
   alUsar,
+  alUsarLibre,
 }: {
   apartadas: readonly CamaApartada[];
-  /** Libera la cama y la usa; devuelve el error (o null si salió bien). */
-  alUsar: (c: CamaApartada) => Promise<string | null>;
+  /** Las que están libres ahora: tras un aviso, se ofrece usar la misma si quedó libre. */
+  libres: readonly string[];
+  /** Libera la cama y la usa; devuelve qué no se pudo (o null si salió bien). */
+  alUsar: (c: CamaApartada) => Promise<FalloDeCama | null>;
+  alUsarLibre: (cama: string) => Promise<FalloDeCama | null>;
 }) {
   const reloj = useReloj();
   const [abierta, setAbierta] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  if (!apartadas.length) return null;
+  const [error, setError] = useState<(FalloDeCama & { cama: string }) | null>(null);
+  if (!apartadas.length && !error) return null;
+  const aviso = error ? (
+    <Aviso tono="atencion" titulo={error.titulo} anunciar="urgente">
+      <span className="flex flex-col items-start gap-2.5">
+        {error.texto}
+        {libres.includes(error.cama) ? (
+          <Boton
+            variante="tintado"
+            tamano="compacto"
+            cargando={ocupado}
+            onClick={async () => {
+              setOcupado(true);
+              const e = await alUsarLibre(error.cama);
+              setOcupado(false);
+              setError(e && { ...e, cama: error.cama });
+            }}
+          >
+            Usar la {error.cama}: está libre
+          </Boton>
+        ) : null}
+      </span>
+    </Aviso>
+  ) : null;
+  // El aviso va en su renglón; si ya no está (la cama cambió), arriba de los demás.
+  const enSuRenglon = !!error && apartadas.some((c) => c.cama === error.cama && abierta === c.cama);
   return (
     <>
-      <EncabezadoGrupo>Apartadas · {apartadas.length}</EncabezadoGrupo>
+      {enSuRenglon ? null : aviso}
+      {apartadas.length ? <EncabezadoGrupo>Apartadas · {apartadas.length}</EncabezadoGrupo> : null}
       <div role="group" aria-label="Camas apartadas" className="flex flex-col gap-2.5">
         {apartadas.map((c) => {
           const confirmando = abierta === c.cama;
@@ -77,11 +119,7 @@ export function CamasApartadas({
                     {c.nombre} sigue en el censo, sin cama; al volver se le asigna una. Queda
                     registrado que tú la liberaste.
                   </p>
-                  {error ? (
-                    <Aviso tono="atencion" titulo="No se liberó" anunciar="urgente">
-                      {error}
-                    </Aviso>
-                  ) : null}
+                  {enSuRenglon ? aviso : null}
                   <div className={clases("flex gap-2")}>
                     <Boton
                       variante="gris"
@@ -106,7 +144,7 @@ export function CamasApartadas({
                         setOcupado(true);
                         const e = await alUsar(c);
                         setOcupado(false);
-                        if (e) setError(e);
+                        if (e) setError({ ...e, cama: c.cama });
                         else setAbierta(null);
                       }}
                     >

@@ -64,6 +64,8 @@ export type CodigoError =
   | "cuota_adjuntos"
   /** Otra persona ya lo cerró o ya cumplió su primer tiempo (0591): aviso amable, no error. */
   | "ya_hecho"
+  /** Dos guardados chocaron y la base soltó uno sin guardar nada: repetirlo es seguro (1359). */
+  | "reintentar"
   | "repetido"
   | "traslape"
   | "restriccion"
@@ -76,7 +78,8 @@ export type CodigoError =
  * Pistas que vuelven «regla» lo que la base manda como 42501 (o con otro SQLSTATE): es permiso del
  * papel o una regla de negocio, no de la sesión; la sesión sigue sirviendo.
  *   solo_residentes (0185) · otra_guardia (0187) · sin_nombre (0252: el dispositivo no eligió su
- *   nombre) · no_completa (0401/1000) · serie_repetida, falta_foto, serie_terminada (0599).
+ *   nombre) · no_completa (0401/1000) · serie_repetida, falta_foto, serie_terminada (0599) ·
+ *   pasado_el_corte (1359: después de las 07:00 solo el jefe regresa un egreso).
  */
 export const PISTAS_DE_REGLA: ReadonlySet<string> = new Set([
   "solo_residentes",
@@ -86,13 +89,14 @@ export const PISTAS_DE_REGLA: ReadonlySet<string> = new Set([
   "serie_repetida",
   "falta_foto",
   "serie_terminada",
+  "pasado_el_corte",
 ]);
 
 /**
  * Solo el SQLSTATE, sin pista:
  *   22023 dato inválido · 23514 restricción · 22P02 formato · 42501 sin permiso · P0002 no
- *   encontrado · P0001 regla · PT409 conflicto de versión · 23505 repetido · 23P01 traslape · lo
- *   demás (o sin código) desconocido. Cada SQLSTATE da un código distinto (salvo 40001, abajo):
+ *   encontrado · P0001 regla · PT409 conflicto de versión · 23505 repetido · 23P01 traslape ·
+ *   40P01 reintentar · lo demás (o sin código) desconocido. Cada SQLSTATE da un código distinto (salvo 40001, abajo):
  *   decidir por el código común es lo mismo que decidir por el SQLSTATE.
  *
  * PT409 (1307) es el choque que avisan nuestras funciones; PostgREST lo contesta como 409. Antes era
@@ -116,6 +120,8 @@ export function codigoDeSqlstate(code: string | null | undefined): CodigoError {
     case "PT409":
     case "40001":
       return "conflicto_version";
+    case "40P01":
+      return "reintentar";
     case "23505":
       return "repetido";
     case "23P01":
@@ -140,6 +146,17 @@ export function clasificarError(error: ErrorDeBase): CodigoError {
   if (pista === "cuota_adjuntos") return "cuota_adjuntos";
   if (pista != null && PISTAS_DE_REGLA.has(pista)) return "regla";
   return codigoDeSqlstate(error.code);
+}
+
+/**
+ * Corre `pedir` y, si la base lo soltó por un bloqueo mutuo, una vez más. Es seguro con cualquier guardado: cada llamada a una
+ * función de la base es una sola transacción, y en ese caso no quedó nada de ella.
+ */
+export async function conUnReintento<R extends { error: ErrorDeBase | null }>(
+  pedir: () => PromiseLike<R>,
+): Promise<R> {
+  const r = await pedir();
+  return codigoDeSqlstate(r.error?.code) === "reintentar" ? pedir() : r;
 }
 
 /** La parte fallida del contrato: el código estable y el texto que decidió la zona. */
