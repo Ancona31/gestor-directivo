@@ -261,3 +261,20 @@ Palabras de Ángel, en `docs/especificacion/origen/material-de-osteosintesis.md`
 - Del 311, el Project Manager espera: sha en verde, renglones leídos y la captura. No escribirle antes.
 - **El PR 300 sigue pasando en `5b1d8d9dc`** (solo trae `develop` y ajusta las pruebas 1486 y 1487). El 306 corregido está por llegar.
 - **PR 304 corregido, `569c5dc0`:** comprobación en marcha en `v238` (23:09 UTC), solo la corrección. Resultado a Acceso y al Project Manager. Ojo: el 300 y el 304 bajan los dos el conteo de la 1487; el segundo que entre debe recalcularlo.
+
+## RELEVO 26-dic-2026 (23:12 UTC): vale este resumen sobre lo de arriba
+**En marcha, con ayudantes (avisan solos al terminar):**
+- `m2` · `material-fase1-cierre` (migración **1396**), ayudante `a638f75447b2d2cc8`. Lleva: `completarPedido` no dice «listo» si hay otro pedido; clave contra repetidos en `agregarClavesAGrupo`; pruebas de dos personas en marca y material usado; `fn_marcar_vale_impreso`; ampliar la guarda de la 1388 (`with`, `execute '…'`, `where` en comentario); `develop` con el 301 y el 260; pruebas 1486 y 1487.
+- `v273b` · `material-cotejo-descripciones` (pedido 113, provisional 1398), ayudante `a464181eaafbf1396`. Sale de la rama del 311: al unirse ese PR aplastado, traer `develop` con `git merge-tree --write-tree --merge-base=c2b83337… HEAD origin/develop` + `commit-tree` de dos padres + `merge --ff-only`.
+- `v238` · comprobar el 304 (`569c5dc0`), ayudante `a88e7cf5d6b8b2f6f`.
+- Libres: `vdev` (Supabase completo en Docker, dejarla en `material-excel-sin-where`) y `m3` (74).
+
+**PR 311 (pedido 106, `c2b83337`, sin SQL):** esperar `verificar` y la REVISIÓN de Quirófano. Con las rápidas en verde, REPORTE al Project Manager: sha, renglones leídos del archivo de Ángel (199, sin señalar columnas) y la captura https://claude.ai/artifact/RVMjpATDrmzNDpjVrRsuAR. No escribirle antes. Al unirse, avisar a Ángel que ya puede probarlo en el ambiente de pruebas.
+
+**Orden de lo que sigue:** 311 → 113 (número final al estar en verde) → cierre de fase 1 (1396) → 74 (`c8be2d7a`, **1397**; falta traer `develop`, renombrar y correr 1486 y 1487) → 105 (vale: «No se imprimió» y «Dejar sin imprimir»; decir a Quirófano y a Piso cómo llamarlo, con la pieza de aviso de Piso). Todos los revisa Quirófano.
+
+**Revisiones:** 300 pasa (`5b1d8d9dc`). 304 en comprobación. 302 de Piso no pasa (`435de784`): esperar sha y comprobar solo la corrección. 306 de Quirófano no pasa (`c40473c53`): igual. Por llegar: Ajustes de Quirófano, 82 y 72 de Piso.
+
+**Con Ángel en el chat:** desde las 22:25 UTC escribe aquí; se le contesta en español simple. Decidió conservar el Excel solo si no era muy complejo; el Project Manager mandó arreglarlo. Las 31 de descripción distinta se decidieron solo para probar: él las decide al subir el archivo de verdad. El archivo es un contrato real: nada de él en GitHub, pruebas, maquetas ni aquí (ni nombre, claves, precios, empresa).
+
+**Trampas:** el e2e no corre en los PR (solo de noche): probar aquí lo tocado. La 1487 lleva un conteo exacto que varios PR bajan a la vez. Revisión programada del 311 a las 23:52 UTC.
