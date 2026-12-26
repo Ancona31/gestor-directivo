@@ -158,27 +158,32 @@ caso anticoagulante-apagada "Protección apagada: Ana anota apixabán; Beto, «N
 q -c "select app.proteger_guardados('$SERVICIO', 'piso', true)" >/dev/null
 
 echo "Cama y servicio"
-cama() { echo "app.fn_cambiar_cama('$E', '$1', p_de_otro_servicio => ${2:-false})"; } # cama [¿la veía de otro servicio?]
+# Como la pantalla (1431): la cama, la que se veía al abrir, si era de otro servicio y una clave.
+cama() { # cama [la que veía] [¿de otro servicio?] [clave]
+  echo "app.fn_cambiar_cama('$E', '$1', p_de_otro_servicio => ${3:-false},
+    p_visto => '{\"cama\": {\"cama\": \"${2:-}\", \"ajena\": ${3:-false}}}', p_clave => '${4:-$(cat /proc/sys/kernel/random/uuid)}')"
+}
 nuevo B1
-guarda "$ANA" "$(cama B2)" >/dev/null
-intenta "$BETO" "$(cama B3)"
+guarda "$ANA" "$(cama B2 B1)" >/dev/null
+intenta "$BETO" "$(cama B3 B1)"
 caso cama "Los dos ven B1; Ana pone B2 y Beto B3: queda B3" "$(queda "cama = 'B2'")"
 nuevo B4
-a_la_vez "$ANA" "$(cama B5)" "$BETO" "$(cama B6)"
+a_la_vez "$ANA" "$(cama B5 B4)" "$BETO" "$(cama B6 B4)"
 caso cama-a-la-vez "Ana pone B5 y Beto, a la vez, B6: queda B6" "$(queda "cama = 'B5'")"
 nuevo B7
-guarda "$ANA" "$(cama B8)" >/dev/null
-guarda "$BETO" "$(cama B9)" >/dev/null
-intenta "$ANA" "$(cama B7)"
+CLAVE="$(cat /proc/sys/kernel/random/uuid)"
+guarda "$ANA" "$(cama B8 B7 false "$CLAVE")" >/dev/null
+guarda "$BETO" "$(cama B9 B8)" >/dev/null
+intenta "$ANA" "app.fn_deshacer_en_censo('$E', '$CLAVE', gen_random_uuid())"
 caso cama-deshacer "Ana pone B8, Beto la corrige a B9 y Ana deshace: regresa a B7" "$(queda "cama = 'B9'")"
 nuevo B10
 guarda "$ANA" "app.fn_pasa_a_otro_servicio('$E', 'Medicina interna', 'Descontrol', false, 'MI-4')" >/dev/null
-intenta "$BETO" "$(cama B11)"
+intenta "$BETO" "$(cama B11 B10)"
 caso cama-tras-otro-servicio "Ana lo pasa a Medicina interna, cama MI-4; Beto, con la pantalla de antes, le pone B11" \
   "$(queda "cama = 'MI-4' and cama_ajena")"
 nuevo B12
 CAMBIO="$(guarda "$ANA" "app.fn_pasa_a_otro_servicio('$E', 'Medicina interna', 'Descontrol', false, 'MI-5') ->> 'cambio_id'")"
-guarda "$BETO" "$(cama MI-9 true)" >/dev/null
+guarda "$BETO" "$(cama MI-9 MI-5 true)" >/dev/null
 intenta "$ANA" "app.fn_deshacer_cambio_servicio('$CAMBIO')"
 caso otro-servicio-deshacer "Ana lo pasa a MI-5, Beto corrige a MI-9 y Ana deshace: se borra lo de Beto" "$(queda "cama = 'MI-9'")"
 
@@ -209,12 +214,12 @@ intenta "$ANA" "app.fn_deshacer_diferir_alta('$DIFERIDA')"
 caso diferir-alta-deshacer "Ana difiere el alta, Beto lo marca grave y Ana deshace: deja de estar grave" "$(queda "grave")"
 nuevo C5
 V="$(version)"
-guarda "$ANA" "$(cama C6)" >/dev/null
+guarda "$ANA" "$(cama C6 C5)" >/dev/null
 intenta "$BETO" "app.fn_marcar_grave('$E', true, 'Sangrado', $V)"
 caso grave-tras-cama "Ana cambia la cama; a Beto se le rechaza marcarlo grave" "$(queda "cama = 'C6' and grave")"
 nuevo C7
 V="$(version)"
-guarda "$ANA" "$(cama C8)" >/dev/null
+guarda "$ANA" "$(cama C8 C7)" >/dev/null
 intenta "$BETO" "app.fn_corregir_diagnostico('$E', 'T14.2', 'Fractura de muñeca izquierda', 'izquierdo', $V)"
 caso diagnostico-tras-cama "Ana cambia la cama; a Beto se le rechaza corregir el diagnóstico" \
   "$(queda "cama = 'C8' and diagnostico_texto = 'Fractura de muñeca izquierda'")"
@@ -263,7 +268,7 @@ foto() {
           from public.estancias e join public.pacientes p on p.id = e.paciente_id where e.id = '$E'"
 }
 ANTES="$(foto)"
-for x in "$(cama D8)" "$(alergias '{Penicilina}')" "app.fn_cambiar_estado('$E', 'alta_demorada', 'Papeleo')" \
+for x in "$(cama D8 D7)" "$(alergias '{Penicilina}')" "app.fn_cambiar_estado('$E', 'alta_demorada', 'Papeleo')" \
   "app.fn_marcar_grave('$E', true, 'Sangrado')" "app.fn_guardar_vigilar('$E', '{Dolor}', '')" "app.fn_espera_cama('$E')" \
   "app.fn_contestar_material('$E', true)" \
   "app.fn_capturar_bateria('$E', now() - interval '1 minute', gen_random_uuid(), '{\"hb\": 9}', '[]', true)"; do
@@ -272,14 +277,21 @@ done
 caso tras-egreso "Ana egresa; lo que Beto tenía abierto cambia al paciente ya egresado" "$([[ "$(foto)" == "$ANTES" ]] && echo t)"
 
 echo "Espera de cama y traslado"
+desde_que() { q -c "select to_jsonb(desde) #>> '{}' from public.esperas_de_cama where estancia_id = '$E' and hasta is null"; }
+en() { # lugar detalle [hora]: como la pantalla (1431), los dos abrieron con «Urgencias» sin detalle
+  echo "app.fn_espera_cama('$E', p_lugar => '$1', p_detalle => nullif('$2', ''), p_desde => ${3:-null}, p_clave => gen_random_uuid(),
+    p_visto => '{\"donde\": {\"lugar\": \"urgencias\", \"detalle\": null}, \"desde\": \"$ABRIO\"}')"
+}
 espera() { si "select $1 from public.esperas_de_cama where estancia_id = '$E' and hasta is null"; }
 nuevo
-guarda "$ANA" "app.fn_espera_cama('$E', p_lugar => 'recuperacion')" >/dev/null
-intenta "$BETO" "app.fn_espera_cama('$E', p_lugar => 'urgencias', p_detalle => 'Pasillo 3')"
+ABRIO="$(desde_que)"
+guarda "$ANA" "$(en recuperacion '')" >/dev/null
+intenta "$BETO" "$(en urgencias 'Pasillo 3')"
 caso espera-lugar "Ana: está en recuperación; Beto solo anota «Pasillo 3»: vuelve a urgencias" "$(espera "lugar = 'recuperacion'")"
 nuevo
-guarda "$ANA" "app.fn_espera_cama('$E', p_lugar => 'urgencias', p_detalle => 'Cama 4')" >/dev/null
-intenta "$BETO" "app.fn_espera_cama('$E', p_lugar => 'urgencias', p_desde => now() - interval '1 minute')"
+ABRIO="$(desde_que)"
+guarda "$ANA" "$(en urgencias 'Cama 4')" >/dev/null
+intenta "$BETO" "$(en urgencias '' "now() - interval '1 minute'")"
 caso espera-detalle "Ana anota «Cama 4»; Beto, la hora de llegada: se borra «Cama 4»" \
   "$(espera "detalle = 'Cama 4' and desde < now() - interval '50 seconds'")"
 traslado() { echo "app.fn_envio_tercer_nivel('$E', true, now() + interval '$1 days', $2, '$3')"; }

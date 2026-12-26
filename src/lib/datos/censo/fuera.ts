@@ -4,9 +4,9 @@
  * y fn_configurar_alerta_fuera. Con el cliente de la sesión de quien
  * captura: la base valida servicio, rol, reglas y RLS. Nunca con la clave de servicio.
  */
-import type { Database } from "@/tipos/bd";
+import type { Database, Json } from "@/tipos/bd";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
-import type { MotivoSalidaUnidad, SalidaDeUnidad } from "@/lib/dominio/censo";
+import type { CamaVista, MotivoSalidaUnidad, SalidaDeUnidad } from "@/lib/dominio/censo";
 import { errorCenso } from "./errores";
 
 type FuncionesApp = Database["app"]["Functions"];
@@ -33,6 +33,8 @@ export type ResultadoSalidaUnidad = SalidaDeUnidad & {
   cama?: string | null;
   repetida?: boolean;
   repetido?: boolean;
+  /** false: ya estaba así, no hay qué deshacer (1431). */
+  cambio?: boolean;
 };
 
 /**
@@ -50,6 +52,8 @@ export async function salirDeUnidad(
     clave?: string;
     guardaCama?: boolean;
     cama?: string;
+    /** La cama que se veía al abrir: solo se compara si se libera (1431). */
+    visto?: { cama: CamaVista };
   },
 ): Promise<ResultadoSalidaUnidad> {
   return (await llamar(cliente, "fn_sale_de_unidad", {
@@ -61,6 +65,7 @@ export async function salirDeUnidad(
     ...(d.clave ? { p_clave_idempotencia: d.clave } : {}),
     ...(d.guardaCama !== undefined ? { p_guarda_cama: d.guardaCama } : {}),
     ...(d.cama ? { p_cama: d.cama } : {}),
+    ...(d.visto ? { p_visto: d.visto as unknown as Json } : {}),
   })) as ResultadoSalidaUnidad;
 }
 
@@ -71,7 +76,13 @@ export async function salirDeUnidad(
 export async function regresarAUnidad(
   cliente: ClienteSupabase,
   estanciaId: string,
-  d: { regresoEn?: string; clave?: string; cama?: string; enEspera?: boolean } = {},
+  d: {
+    regresoEn?: string;
+    clave?: string;
+    cama?: string;
+    enEspera?: boolean;
+    visto?: { cama: CamaVista };
+  } = {},
 ): Promise<ResultadoSalidaUnidad> {
   return (await llamar(cliente, "fn_regreso_a_unidad", {
     p_estancia: estanciaId,
@@ -79,6 +90,7 @@ export async function regresarAUnidad(
     ...(d.clave ? { p_clave_idempotencia: d.clave } : {}),
     ...(d.cama ? { p_cama: d.cama } : {}),
     ...(d.enEspera ? { p_en_espera: true } : {}),
+    ...(d.visto ? { p_visto: d.visto as unknown as Json } : {}),
   })) as ResultadoSalidaUnidad;
 }
 
@@ -91,11 +103,13 @@ export async function liberarCamaFuera(
   estanciaId: string,
   cama: string,
   clave?: string,
+  visto?: { cama: CamaVista },
 ): Promise<ResultadoSalidaUnidad> {
   return (await llamar(cliente, "fn_liberar_cama_fuera", {
     p_estancia: estanciaId,
     p_cama: cama,
     ...(clave ? { p_clave_idempotencia: clave } : {}),
+    ...(visto ? { p_visto: visto as unknown as Json } : {}),
   })) as ResultadoSalidaUnidad;
 }
 

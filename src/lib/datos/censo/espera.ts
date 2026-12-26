@@ -4,7 +4,8 @@
  * captura: la base valida servicio, rol y reglas. Nunca con la clave de servicio.
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
-import type { EsperaCama, LugarEspera } from "@/lib/dominio/censo";
+import type { Json } from "@/tipos/bd";
+import type { EsperaCama, EsperaVista, LugarEspera } from "@/lib/dominio/censo";
 import { errorCenso } from "./errores";
 
 /**
@@ -16,7 +17,15 @@ import { errorCenso } from "./errores";
 export async function fijarEsperaCama(
   cliente: ClienteSupabase,
   estanciaId: string,
-  d: { lugar?: LugarEspera; detalle?: string; desde?: string; aproximada?: boolean },
+  d: {
+    lugar?: LugarEspera;
+    detalle?: string;
+    desde?: string;
+    aproximada?: boolean;
+    /** Como se veía al abrir: lo que no se tocó se queda como está ahora (1431). */
+    visto?: EsperaVista;
+    clave?: string;
+  },
 ): Promise<EsperaCama> {
   const { data, error } = await cliente.schema("app").rpc("fn_espera_cama", {
     p_estancia: estanciaId,
@@ -24,6 +33,8 @@ export async function fijarEsperaCama(
     ...(d.detalle ? { p_detalle: d.detalle } : {}),
     ...(d.desde ? { p_desde: d.desde } : {}),
     ...(d.aproximada && !d.desde ? { p_aproximada: true } : {}),
+    ...(d.visto ? { p_visto: d.visto as unknown as Json } : {}),
+    ...(d.clave ? { p_clave: d.clave } : {}),
   });
   if (error) throw errorCenso(error);
   return data as unknown as EsperaCama;

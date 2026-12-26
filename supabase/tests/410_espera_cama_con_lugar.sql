@@ -79,8 +79,8 @@ grant select, insert, update on k to authenticated, service_role;
 -- ── 0. Columnas, lista cerrada y privilegios ───────────────────────────────────
 do $$
 begin
-  assert has_function_privilege('authenticated', 'app.fn_espera_cama(uuid, text, timestamptz, boolean, text)', 'EXECUTE');
-  assert not has_function_privilege('anon', 'app.fn_espera_cama(uuid, text, timestamptz, boolean, text)', 'EXECUTE');
+  assert has_function_privilege('authenticated', 'app.fn_espera_cama(uuid, text, timestamptz, boolean, text, jsonb, uuid)', 'EXECUTE');
+  assert not has_function_privilege('anon', 'app.fn_espera_cama(uuid, text, timestamptz, boolean, text, jsonb, uuid)', 'EXECUTE');
   assert to_regprocedure('app.fn_espera_cama(uuid, text, timestamptz, boolean)') is null;
   assert not has_table_privilege('authenticated', 'public.esperas_de_cama', 'INSERT, UPDATE, DELETE');
   assert (select attnotnull from pg_attribute where attrelid = 'public.esperas_de_cama'::regclass and attname = 'lugar');

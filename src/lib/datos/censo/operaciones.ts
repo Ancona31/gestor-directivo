@@ -30,7 +30,7 @@ import type {
   TareaPreparacion,
   VigilarEntrega,
 } from "@/lib/dominio/censo";
-import type { MotivoDetencion, MotivoSemaforo } from "@/lib/dominio/censo";
+import type { CamaVista, MotivoDetencion, MotivoSemaforo } from "@/lib/dominio/censo";
 import {
   propuestaDesdeBase,
   type ProtocoloPropuesto,
@@ -1180,14 +1180,26 @@ export async function marcarSalidaOperado(
 // ── Cama ───────────────────────────────────────────────────────────────────────
 /**
  * cama null o "" = en espera. Ocupada: lanza cama_ocupada, salvo `intercambiar`. `deOtroServicio`: si la pantalla lo veía
- * en una cama de otro servicio; si ya no es así, la base no la cambia y dice dónde está (1359).
+ * en una cama de otro servicio; si ya no es así, la base no la cambia y dice dónde está (1359). `visto`: la cama que se
+ * veía al abrir (1431). `cambio`: false si ya estaba así.
  */
 export async function cambiarCama(
   cliente: ClienteSupabase,
   estanciaId: string,
   cama: string | null,
-  opciones: { intercambiar?: boolean; version?: number; deOtroServicio?: boolean } = {},
-): Promise<{ cama: string | null; intercambiadaCon: string | null; camaDeLaOtra: string | null }> {
+  opciones: {
+    intercambiar?: boolean;
+    version?: number;
+    deOtroServicio?: boolean;
+    visto?: { cama: CamaVista };
+    clave?: string;
+  } = {},
+): Promise<{
+  cama: string | null;
+  cambio: boolean;
+  intercambiadaCon: string | null;
+  camaDeLaOtra: string | null;
+}> {
   const r = (await llamar(
     cliente,
     "fn_cambiar_cama",
@@ -1197,13 +1209,55 @@ export async function cambiarCama(
       p_intercambiar: opciones.intercambiar,
       p_version: opciones.version,
       p_de_otro_servicio: opciones.deOtroServicio,
+      p_visto: opciones.visto as unknown as Json | undefined,
+      p_clave: opciones.clave,
     }),
   )) as unknown as {
     cama: string | null;
+    cambio?: boolean;
     intercambiada_con: string | null;
     cama_de_la_otra: string | null;
   };
-  return { cama: r.cama, intercambiadaCon: r.intercambiada_con, camaDeLaOtra: r.cama_de_la_otra };
+  return {
+    cama: r.cama,
+    cambio: r.cambio !== false,
+    intercambiadaCon: r.intercambiada_con,
+    camaDeLaOtra: r.cama_de_la_otra,
+  };
+}
+
+/** «Liberar y usar» (1431): la cama apartada de `de` pasa a este paciente. Cambian los dos o ninguno. */
+export async function usarCamaApartada(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+  d: { de: string; cama: string; visto: { cama: CamaVista }; clave: string },
+): Promise<{ cama: string }> {
+  const r = (await llamar(cliente, "fn_usar_cama_apartada", {
+    p_estancia: estanciaId,
+    p_de: d.de,
+    p_cama: d.cama,
+    p_visto: d.visto as unknown as Json,
+    p_clave: d.clave,
+  })) as unknown as { cama: string };
+  return { cama: r.cama };
+}
+
+/**
+ * Deshace el guardado de esa clave (cama, «Liberar y usar»; 1431): regresa lo que reemplazó. Si algo de eso cambió
+ * después, la base no toca nada y contesta qué hay, quién y cuándo.
+ */
+export async function deshacerEnCenso(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+  deshace: string,
+  clave: string,
+): Promise<{ cama: string | null }> {
+  const r = (await llamar(cliente, "fn_deshacer_en_censo", {
+    p_estancia: estanciaId,
+    p_deshace: deshace,
+    p_clave: clave,
+  })) as unknown as { cama: string | null };
+  return { cama: r.cama };
 }
 
 // ── Egreso ─────────────────────────────────────────────────────────────────────

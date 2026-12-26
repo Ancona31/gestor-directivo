@@ -14,6 +14,7 @@ import { useSyncExternalStore } from "react";
 import type { ColorSistema, NombreIcono } from "@/componentes/ui";
 import { RUTA_DESBLOQUEAR } from "@/lib/acceso/rutas-acceso";
 import type { AccionPrincipal, SiguientePaso } from "@/lib/dominio/censo";
+import type { PreguntaDeChoque } from "@/componentes/censo/TarjetaDeChoque";
 import { olvidarVistos } from "./vistos";
 
 export interface HechoSigue {
@@ -28,8 +29,14 @@ export interface HechoSigue {
    * seguir diciéndolas («Actualizar hoy» recién actualizado); no se ofrecen.
    */
   excluir?: readonly AccionPrincipal[];
-  /** «Deshacer» (la acción devuelve el error en texto si no se pudo). */
-  deshacer?: { etiqueta?: string; hacer: () => Promise<string | null> } | null;
+  /**
+   * «Deshacer». Devuelve null si se deshizo, el error en texto, o lo que hay ahora si alguien ya lo cambió: entonces se
+   * enseña en su tarjeta («Ya no se puede deshacer», 1431).
+   */
+  deshacer?: {
+    etiqueta?: string;
+    hacer: () => Promise<string | null | PreguntaDeChoque>;
+  } | null;
   /** Texto tras deshacer («Sigue en el censo»). */
   /** Como función, si depende de lo que contestó la base al deshacer. */
   textoDeshecho?: string | (() => string);

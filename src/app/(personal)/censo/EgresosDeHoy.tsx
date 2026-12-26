@@ -31,7 +31,7 @@ import { useRegresarEgreso } from "./RegresarEgreso";
 
 /**
  * «Egresos de hoy» del censo (decisión del dueño, 1 dic; app.egresos_de_hoy, 0221): los egresos
- * del día natural. Cama que tenía, paciente, NSS, diagnóstico, tipo de egreso (la defunción en el
+ * desde el último corte, las 07:00 en la hora del hospital (1431). Cama que tenía, paciente, NSS, diagnóstico, tipo de egreso (la defunción en el
  * mismo tono sobrio que las demás), hora REAL del egreso con la marca discreta «registrado
  * después», quién lo registró y «Deshacer» a quien puede regresarlo (1359). No hay ficha de
  * egresados: las filas no abren nada.
@@ -69,9 +69,11 @@ const relojDe = (egresos: EgresosDeHoy): Reloj => ({
   zona: egresos.zona,
 });
 
-/** Hora real: «13:40»; si salió un día anterior, «ayer 23:10». */
-const horaDe = (e: EgresoDeHoy, r: Reloj) =>
-  e.salio_antes ? diaYHora(e.egreso_en, r.ahora, r.zona) : horaEgresoReal(e, r.zona);
+/** Hora real: «13:40»; si no salió en la fecha de hoy, «ayer 23:10» (de madrugada, lo de anoche). */
+const horaDe = (e: EgresoDeHoy, r: Reloj) => {
+  const dia = diaYHora(e.egreso_en, r.ahora, r.zona);
+  return dia.startsWith("hoy ") ? horaEgresoReal(e, r.zona) : dia;
+};
 const marcaDe = (e: EgresoDeHoy, r: Reloj) => marcaEgreso(e, r.ahora, "hoy", r.zona);
 
 /**
@@ -130,7 +132,7 @@ function Vacio({ hayBusqueda }: { hayBusqueda: boolean }) {
     <EstadoVacio
       icono="puerta"
       titulo="Sin egresos hoy"
-      descripcion="Los egresos del día (desde las 00:00) aparecen aquí con su hora real."
+      descripcion="Los egresos desde el último corte (07:00) aparecen aquí con su hora real."
     />
   );
 }

@@ -414,7 +414,7 @@ begin
     ('app.fn_preparar_cirugia(uuid, date)', '{authenticated}'),
     ('app.fn_marcar_preparacion(uuid, public.tarea_preparacion, boolean)', '{authenticated}'),
     ('app.fn_salida_operado(uuid, public.salida_operado, text, uuid)', '{authenticated}'),
-    ('app.fn_cambiar_cama(uuid, text, boolean, integer, boolean)', '{authenticated}'),
+    ('app.fn_cambiar_cama(uuid, text, boolean, integer, boolean, jsonb, uuid)', '{authenticated}'),
     ('app.censo_del_dia()', '{authenticated}'),
     -- Embudo de ingreso (0071)
     ('app.lado_de_texto(text)', '{authenticated,service_role}'),
@@ -838,6 +838,14 @@ begin
     ('app.cama_del_servicio(uuid, text)', '{}'),
     ('app.cama_por_aclarar(uuid, uuid, text)', '{authenticated,service_role}'),
     ('app.apuntar_camas_por_aclarar()', '{}'),
+    -- La cama, dónde espera y salir de la unidad con lo que se veía; «Deshacer» solo lo propio (1431).
+    ('app.fn_usar_cama_apartada(uuid, uuid, text, jsonb, uuid)', '{authenticated}'),
+    ('app.fn_deshacer_en_censo(uuid, uuid, uuid)', '{authenticated}'),
+    ('app.censo_apartar(uuid)', '{}'),
+    ('app.cama_como_dato(text, boolean)', '{}'),
+    ('app.visto_sin_lo_mio(text, uuid, jsonb, jsonb, jsonb)', '{}'),
+    ('app.revisar_cama(public.estancias, jsonb, text, boolean)', '{}'),
+    ('app.cama_ultimo_cambio(public.estancias)', '{}'),
     ('app.guardado_ambito()', '{}'),
     ('app.guardado_choque(text,text,uuid,text[],jsonb,jsonb)', '{}'),
     ('app.guardado_listo(uuid,jsonb)', '{}'),
@@ -877,9 +885,9 @@ begin
     ('app.fn_agregar_resultado_pendiente(uuid, text, uuid)', '{authenticated}'),
     -- Fuera de la unidad (0166).
     -- Se guarda o se libera su cama (0191–0192).
-    ('app.fn_sale_de_unidad(uuid, text, public.motivo_salida_unidad, text, timestamptz, uuid, boolean, text)', '{authenticated}'),
-    ('app.fn_regreso_a_unidad(uuid, timestamptz, uuid, text, boolean)', '{authenticated}'),
-    ('app.fn_liberar_cama_fuera(uuid, uuid, text)', '{authenticated}'),
+    ('app.fn_sale_de_unidad(uuid, text, public.motivo_salida_unidad, text, timestamptz, uuid, boolean, text, jsonb)', '{authenticated}'),
+    ('app.fn_regreso_a_unidad(uuid, timestamptz, uuid, text, boolean, jsonb)', '{authenticated}'),
+    ('app.fn_liberar_cama_fuera(uuid, uuid, text, jsonb)', '{authenticated}'),
     ('app.fn_deshacer_liberar_cama(uuid)', '{authenticated}'),
     ('app.fuera_sin_cama(public.estancias)', '{authenticated,service_role}'),
     ('app.salida_tomar_cama(public.estancias, text, text)', '{}'),
@@ -887,7 +895,7 @@ begin
     ('app.zona_horaria_servicio(uuid)', '{}'),
     ('app.ultimo_hecho_de_estancia(public.estancias)', '{}'),  -- 0253: interna del disparador del egreso
     -- Espera de cama en Urgencias (0193).
-    ('app.fn_espera_cama(uuid, text, timestamptz, boolean, text)', '{authenticated}'),
+    ('app.fn_espera_cama(uuid, text, timestamptz, boolean, text, jsonb, uuid)', '{authenticated}'),
     ('app.fn_configurar_alerta_espera_cama(integer)', '{authenticated}'),
     ('app.espera_cama_json(public.esperas_de_cama)', '{authenticated}'),
     ('app.espera_cama_abierta_json(public.estancias)', '{authenticated}'),

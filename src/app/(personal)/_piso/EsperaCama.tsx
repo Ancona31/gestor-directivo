@@ -27,18 +27,27 @@ import {
   textoEsperaCama,
   tiempoEsperaDe,
   type EsperaCama,
+  type EsperaVista,
+  type LoVistoDeEspera,
   type LugarEspera,
+  escribirDatoDeCama,
 } from "@/lib/dominio/censo";
 import {
-  esperaCamaAccion,
+  anotarDondeEsperaAccion,
   type RespuestaSalida,
 } from "@/app/(personal)/censo/[estancia]/acciones-salidas";
+import { usePreguntaDeChoque } from "@/componentes/censo/TarjetaDeChoque";
+import { useVisto } from "@/componentes/ui";
+import { vistoTrasChoque } from "@/lib/dominio/guardado";
 import { usePiso } from "./contexto";
 import type { Resultado } from "./acciones";
 import { guardarAccion } from "@/lib/navegacion/acciones";
 
 const comoResultado = <T,>(r: RespuestaSalida<T>): Resultado<T> =>
-  r.ok ? r : { ok: false, error: r.error, sesionVencida: r.codigo === "sesion" };
+  r.ok ? r : { ok: false, error: r.error, sesionVencida: r.codigo === "sesion", choque: r.choque };
+
+/** «Urgencias · Pasillo 3», para un botón. */
+const corto = (t: string) => t.replace(/^Espera cama · /, "");
 
 /** "19 h", en tono de atención si pasa del umbral. */
 export function TiempoEspera({ e, umbral }: { e: EsperaCama; umbral: number }) {
@@ -123,7 +132,14 @@ export function TarjetaEspera({
   const [error, setError] = useState<string | null>(null);
   const [ocupado, iniciar] = useTransition();
   const { cuidar, confirmando } = useCuidarDia();
-  const cambiaDeLugar = lugar !== lugarDe(e);
+  // Lo que se veía al abrir: con eso se compara, aunque la ficha se refresque mientras se escribe (1431).
+  const { visto } = useVisto<EsperaVista>(editando ? e.id : null, {
+    donde: { lugar: lugarDe(e), detalle: e.detalle ?? null },
+    desde: e.desde,
+  });
+  const abierta = visto.donde;
+  const { preguntar, tarjeta } = usePreguntaDeChoque(ocupado);
+  const cambiaDeLugar = lugar !== abierta.lugar;
   const abrir = () => {
     setLugar(lugarDe(e));
     setDetalle(detalleEspera(e));
@@ -148,17 +164,60 @@ export function TarjetaEspera({
       piso.avisar({ titulo: "Escribe dónde espera", icono: "atencion", tono: "naranja" });
       return;
     }
-    // Si ya se guardó, repetirlo podría partir la espera en dos: se revisa antes.
+    // Sin tocar el lugar ni el detalle, va lo que se veía tal cual: así se nota que solo cambia la hora.
+    const igual = lugar === abierta.lugar && detalle.trim() === detalleEspera(abierta);
+    mandar({ lugar, detalle: igual ? (abierta.detalle ?? "") : detalle.trim(), desde }, visto);
+  };
+  const mandar = (
+    d: { lugar: LugarEspera; detalle: string; desde: string | null },
+    conVisto: LoVistoDeEspera,
+  ) =>
     guardarAccion(
       iniciar,
       {
         nombre: "Cambiar dónde espera cama",
-        accion: esperaCamaAccion,
-        args: () => [estanciaId, lugar, detalle.trim(), desde],
-        repetible: false,
+        accion: anotarDondeEsperaAccion,
+        args: (clave) => [estanciaId, { ...d, visto: conVisto, clave }],
+        repetible: true,
       },
       (cruda) => {
         const r = comoResultado(cruda);
+        preguntar(null);
+        if (!r.ok && r.choque) {
+          const { choque } = r;
+          const cambio = choque.tipo === "egresado" ? null : choque.datos[0];
+          const laHora = cambio?.dato === "desde";
+          const decir = (iso: unknown) =>
+            typeof iso === "string" ? `Desde ${horaCorta(iso, ahora(), zona)}` : "";
+          const mio = laHora
+            ? decir(d.desde)
+            : textoEsperaCama({ lugar: d.lugar, detalle: d.detalle || null });
+          const hay = laHora
+            ? decir(cambio?.ahora)
+            : escribirDatoDeCama("donde", cambio?.ahora ?? null);
+          preguntar({
+            choque:
+              laHora && cambio
+                ? { tipo: "cambio", datos: [{ ...cambio, dato: "hora", ahora: hay }] }
+                : choque,
+            paciente: nombre,
+            tuyo: mio,
+            elegir: cambio
+              ? {
+                  titulo: laHora ? "Ya cambiaron la hora" : "Ya cambiaron dónde espera",
+                  alAbrir: `Al abrir decía ${laHora ? decir(conVisto.desde) : textoEsperaCama(conVisto.donde)}`,
+                  textoDejar: `Dejar «${corto(hay)}»`,
+                  textoPoner: `Poner «${corto(mio)}»`,
+                  alDejar: () => {
+                    preguntar(null);
+                    setEditando(false);
+                  },
+                  alPoner: () => mandar(d, vistoTrasChoque(conVisto, choque)),
+                }
+              : null,
+          });
+          return;
+        }
         if (!piso.revisar(r)) return;
         setEditando(false);
         piso.avisar({
@@ -169,7 +228,6 @@ export function TarjetaEspera({
         });
       },
     );
-  };
   const enviarLoDeAhora = useUltimo(enviar);
   return (
     <section
@@ -240,7 +298,7 @@ export function TarjetaEspera({
             valor={lugar}
             alCambiar={(l) => {
               setLugar(l);
-              setDetalle(l === lugarDe(e) ? detalleEspera(e) : "");
+              setDetalle(l === abierta.lugar ? detalleEspera(abierta) : "");
             }}
           />
           <DetalleEspera
@@ -293,6 +351,7 @@ export function TarjetaEspera({
           </div>
         </div>
       ) : null}
+      {tarjeta}
     </section>
   );
 }

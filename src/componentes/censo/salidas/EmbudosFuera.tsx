@@ -9,21 +9,29 @@
  * "Regresó" pide cama.
  */
 import { useRouter } from "next/navigation";
-import { useCallback, useMemo, useRef } from "react";
+import { useCallback, useMemo } from "react";
 import { EstadoResumen } from "@/componentes/ui";
-import { duracionCorta, horaCorta, queYDonde } from "@/lib/dominio/censo";
+import {
+  camaDelChoque,
+  duracionCorta,
+  horaCorta,
+  queYDonde,
+  type LoVistoDeCama,
+} from "@/lib/dominio/censo";
 import {
   deshacerFueraAccion,
-  regresoAUnidadAccion,
-  saleDeLaUnidadAccion,
+  registrarRegresoAccion,
+  registrarSalidaDeUnidadAccion,
 } from "@/app/(personal)/censo/[estancia]/acciones-salidas";
-import { EmbudoPasos } from "./EmbudoPasos";
+import { EmbudoPasos, type ResultadoGuardado } from "./EmbudoPasos";
 import {
   ConHecho,
   Resuelto,
-  aGuardado,
+  choqueDe,
+  conChoque,
   errorDe,
   useBorradorSalida,
+  useCamaVista,
   type PacienteSalida,
 } from "./EmbudosSalida";
 import {
@@ -38,10 +46,9 @@ import {
   type CamaDeRegreso,
 } from "./flujo-fuera";
 import { OTRA, type Respuestas } from "./flujo-salidas";
+import { vistoTrasChoque } from "@/lib/dominio/guardado";
 import { useReloj } from "@/componentes/RelojDelHospital";
 import { noSabemos } from "@/lib/navegacion/acciones";
-
-const nuevaClave = () => crypto.randomUUID();
 
 // ── Sale de la unidad ──────────────────────────────────────────────────────────
 export function EmbudoFuera({
@@ -53,13 +60,16 @@ export function EmbudoFuera({
   unidades: readonly string[];
 }) {
   const reloj = useReloj();
-  const clave = useRef(nuevaClave());
+  const v = useCamaVista(p);
   const ahora = useMemo(() => reloj.ahora(), [reloj]);
   // Solo con cama propia se pregunta si se guarda (en espera o en cama ajena no hay qué guardar).
-  const cama = p.camaAjena ? null : p.cama;
-  const router = useRouter();
+  const cama = v.visto.cama.ajena ? null : v.visto.cama.cama;
   // Si contestó por otra cama, el borrador no se retoma: se vuelve a preguntar por la que tiene.
-  const borrador = useBorradorSalida(p, cama ? `fuera-${cama}` : "fuera", "Sale de la unidad");
+  const borrador = useBorradorSalida(
+    p,
+    p.cama && !p.camaAjena ? `fuera-${p.cama}` : "fuera",
+    "Sale de la unidad",
+  );
   const pasos = useCallback(
     (a: Respuestas) => pasosFuera(a, unidades, ahora, cama, reloj.zona),
     [unidades, ahora, cama, reloj.zona],
@@ -92,25 +102,54 @@ export function EmbudoFuera({
               />
             );
           }}
+          visto={v.enBorrador}
           alGuardar={async (a) => {
             const plan = planFuera(a, reloj.ahora(), reloj.zona);
             if (a.fh === OTRA && !plan.salioEn)
               return { ok: false, codigo: "dato", error: "Revisa la hora de salida." };
-            const r = await saleDeLaUnidadAccion(
-              p.estanciaId,
-              { ...plan, cama },
-              clave.current,
-            ).catch(noSabemos);
-            // Ya no tiene esa cama: la hoja se pone al día con la que tiene.
-            if (!r.ok && r.codigo === "regla") router.refresh();
-            if (r.ok)
+            const registrar = async (
+              guardaCama: boolean | null,
+              visto: LoVistoDeCama,
+            ): Promise<ResultadoGuardado> => {
+              const envio = { ...plan, guardaCama, visto };
+              const r = await registrarSalidaDeUnidadAccion(
+                p.estanciaId,
+                envio,
+                v.clave(envio),
+              ).catch(noSabemos);
+              if (!r.ok) {
+                // Ya no tiene esa cama, ya salió, o ya tiene una: la hoja se pone al día con lo que hay.
+                if (!choqueDe(r) && (r.codigo === "regla" || r.codigo === "dato")) v.alDia();
+                return conChoque(r, (choque) => {
+                  const hay = camaDelChoque(choque);
+                  const comun = {
+                    choque,
+                    paciente: p.nombre,
+                    tuyo: `${queYDonde({ ...plan, motivo_texto: plan.motivoTexto ?? null })} · liberar la ${cama}`,
+                  };
+                  if (!hay?.cama) return { ...comun, elegir: null };
+                  const nuevo = vistoTrasChoque(visto, choque);
+                  return {
+                    ...comun,
+                    elegir: {
+                      titulo: "Ya lo cambiaron de cama",
+                      alAbrir: `Al abrir decía ${cama}`,
+                      textoDejar: `Sale y se guarda la ${hay.cama}`,
+                      dejar: () => registrar(true, nuevo),
+                      textoPoner: `Sale y se libera la ${hay.cama}`,
+                      poner: () => registrar(false, nuevo),
+                    },
+                  };
+                });
+              }
+              const suya = r.valor.cama_liberada ?? r.valor.cama ?? null;
               listo({
                 titulo: "Fuera de la unidad",
                 detalle: [
                   p.nombre,
                   queYDonde(r.valor),
                   `desde ${horaCorta(r.valor.salio_en, reloj.ahora(), reloj.zona)}`,
-                  textoCamaAlSalir(cama, plan.guardaCama)?.replace(/^Su/, "su") ?? null,
+                  textoCamaAlSalir(suya, !r.valor.cama_liberada)?.replace(/^Su/, "su") ?? null,
                 ]
                   .filter(Boolean)
                   .join(" · "),
@@ -126,7 +165,9 @@ export function EmbudoFuera({
                 },
                 textoDeshecho: "Sigue en la unidad",
               });
-            return aGuardado(r);
+              return { ok: true };
+            };
+            return registrar(plan.guardaCama, v.visto);
           }}
           alSalir={salir}
         />
@@ -154,7 +195,8 @@ export function EmbudoRegreso({
 }) {
   const reloj = useReloj();
   const borrador = useBorradorSalida(p, "regreso", "Regresó");
-  const clave = useRef(nuevaClave());
+  const v = useCamaVista(p);
+  const router = useRouter();
   const ahora = useMemo(() => reloj.ahora(), [reloj]);
   const inicial = useMemo<Respuestas>(
     () => (pideCama && horaAhora ? { rh: AHORA } : {}),
@@ -179,10 +221,11 @@ export function EmbudoRegreso({
           pasos={pasos}
           inicial={inicial}
           unaPregunta
+          visto={v.enBorrador}
           alGuardar={async (a, o) => {
-            const v = a.rh ?? o?.valor;
+            const cuando = a.rh ?? o?.valor;
             let regresoEn: string | null = null;
-            if (v !== AHORA) {
+            if (cuando !== AHORA) {
               regresoEn = horaElegida(a, "rh", reloj.ahora(), reloj.zona);
               if (!regresoEn)
                 return { ok: false, codigo: "dato", error: "Revisa la hora de regreso." };
@@ -190,13 +233,47 @@ export function EmbudoRegreso({
             const destino = pideCama ? destinoDeRegreso(a, o) : null;
             if (pideCama && !destino)
               return { ok: false, codigo: "dato", error: "Elige a qué cama regresa." };
-            const r = await regresoAUnidadAccion(
-              p.estanciaId,
-              regresoEn,
-              clave.current,
-              destino,
-            ).catch(noSabemos);
-            if (r.ok) {
+            const registrar = async (
+              a: typeof destino,
+              visto: LoVistoDeCama,
+              /** Regresa a la que ya le dieron y se abre el cambio de cama. */
+              luegoOtra = false,
+            ): Promise<ResultadoGuardado> => {
+              const destinoVisto = a && "cama" in a ? { cama: a.cama, visto } : a;
+              const r = await registrarRegresoAccion(
+                p.estanciaId,
+                regresoEn,
+                v.clave({ regresoEn, destinoVisto }),
+                destinoVisto,
+              ).catch(noSabemos);
+              if (!r.ok) {
+                if (!choqueDe(r) && (r.codigo === "regla" || r.codigo === "dato")) v.alDia();
+                return conChoque(r, (choque) => {
+                  const hay = camaDelChoque(choque);
+                  const comun = {
+                    choque,
+                    paciente: p.nombre,
+                    tuyo: `Regresó${a && "cama" in a ? ` a la ${a.cama}` : ""}`,
+                  };
+                  if (!hay?.cama) return { ...comun, elegir: null };
+                  const nuevo = vistoTrasChoque(visto, choque);
+                  return {
+                    ...comun,
+                    elegir: {
+                      titulo: "Ya le dieron cama",
+                      alAbrir: "Al abrir no tenía",
+                      textoDejar: `Regresa a la ${hay.cama}`,
+                      dejar: () => registrar(null, nuevo),
+                      textoPoner: "Regresa y cambiar de cama",
+                      poner: () => registrar(null, nuevo, true),
+                    },
+                  };
+                });
+              }
+              if (luegoOtra) {
+                router.replace(`/censo/${p.estanciaId}/cama`);
+                return { ok: true };
+              }
               const camaNueva = r.valor.cama ?? null;
               listo({
                 titulo: "Regresó a la unidad",
@@ -233,8 +310,9 @@ export function EmbudoRegreso({
                   ? "Sigue fuera de la unidad, sin cama"
                   : "Sigue fuera de la unidad",
               });
-            }
-            return aGuardado(r);
+              return { ok: true };
+            };
+            return registrar(destino, v.visto);
           }}
           alSalir={salir}
         />

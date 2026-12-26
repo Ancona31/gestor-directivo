@@ -16,9 +16,13 @@ import {
   MOTIVOS_SIN_PROTOCOLO,
   RENGLONES_PROTOCOLO,
   type RenglonTipo,
+  camaVistaValida,
+  esperaVistaValida,
 } from "@/lib/dominio/censo";
 import type {
   EsperaCama,
+  LoVistoDeCama,
+  LoVistoDeEspera,
   LugarEspera,
   MotivoSalidaUnidad,
   DecisionPendiente,
@@ -37,6 +41,7 @@ import {
   type PlanEgreso,
 } from "@/lib/dominio/censo/salidas";
 import type { Resultado } from "@/lib/datos/errores";
+import type { Choque } from "@/lib/dominio/guardado";
 import { codigoFalla, ErrorCenso, type CodigoFalla } from "./errores";
 import { fijarEsperaCama } from "./espera";
 import {
@@ -50,6 +55,8 @@ import {
 import {
   cambiarCama,
   cambiarEstado,
+  deshacerEnCenso,
+  usarCamaApartada,
   deshacerCambioServicio,
   detenerProgramar,
   quitarDetencion,
@@ -85,8 +92,11 @@ import {
 import { sesionDeCaptura, type SesionDeCaptura } from "./sesion";
 
 export type { CodigoFalla };
-/** El resultado común (src/lib/datos/errores.ts) con el código grueso del piso. */
-export type RespuestaSalida<T = undefined> = Resultado<T, CodigoFalla>;
+/**
+ * El resultado común (src/lib/datos/errores.ts) con el código grueso del piso. `choque`: otra persona cambió antes lo
+ * mismo, o ya egresó: qué hay, quién y cuándo (1431).
+ */
+export type RespuestaSalida<T = undefined> = Resultado<T, CodigoFalla, { choque?: Choque }>;
 
 /**
  * Lo que devuelve un caso de uso: la respuesta tal cual va al navegador y si hay que pedir datos
@@ -133,7 +143,15 @@ export async function ejecutarSalida<T>(
       const codigo = codigoFalla(e);
       if (codigo === "sesion") return sinRefresco("sesion", SIN_SESION);
       if (codigo === "regla") {
-        return { respuesta: { ok: false, codigo: "regla", error: e.message }, refrescar: true };
+        return {
+          respuesta: {
+            ok: false,
+            codigo: "regla",
+            error: e.message,
+            ...(e.choque ? { choque: e.choque } : {}),
+          },
+          refrescar: true,
+        };
       }
       return sinRefresco(codigo, e.message);
     }
@@ -510,22 +528,57 @@ export async function marcarGraveSalidaCaso(
   });
 }
 
-/** `deOtroServicio`: si la pantalla lo veía en una cama de otro servicio (1359). */
+const LO_VISTO_NO_SIRVE = "Vuelve a abrir la hoja: no se reconoce la cama que se veía.";
+
+/** Cambio de cama. `visto`: la cama al abrir (1431). `cambio` falso: ya estaba así, no hay qué deshacer. */
 export async function cambiarCamaCaso(
   cliente: ClienteSupabase,
   estanciaId: string,
-  cama: string | null,
-  deOtroServicio: boolean,
+  d: { cama: string | null; visto: LoVistoDeCama; clave: string },
   opciones?: OpcionesSalida,
-): Promise<ResultadoSalida<{ cama: string | null }>> {
-  const t = cama === null ? null : texto(cama, 20)?.toUpperCase();
-  if (cama !== null && !t) return falla("Escribe la cama.");
+): Promise<ResultadoSalida<{ cama: string | null; cambio: boolean }>> {
+  const t = d.cama === null ? null : texto(d.cama, 20)?.toUpperCase();
+  if (d.cama !== null && !t) return falla("Escribe la cama.");
+  const visto = camaVistaValida(d.visto);
+  if (!visto || !UUID.test(d.clave)) return falla(LO_VISTO_NO_SIRVE);
   return conCaptura(cliente, opciones, estanciaId, async (c) => {
     const r = await cambiarCama(c, estanciaId, t ?? null, {
-      deOtroServicio: deOtroServicio === true,
+      deOtroServicio: visto.cama.ajena,
+      visto,
+      clave: d.clave,
     });
-    return { cama: r.cama };
+    return { cama: r.cama, cambio: r.cambio };
   });
+}
+
+/** «Liberar y usar» (1431): la cama apartada de quien está fuera pasa a este paciente; cambian los dos o ninguno. */
+export async function usarCamaApartadaCaso(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+  d: { de: string; cama: string; visto: LoVistoDeCama; clave: string },
+  opciones?: OpcionesSalida,
+): Promise<ResultadoSalida<{ cama: string | null }>> {
+  const cama = texto(d.cama, 20);
+  if (!cama || !UUID.test(d.de)) return falla("Falta qué cama se libera.");
+  const visto = camaVistaValida(d.visto);
+  if (!visto || !UUID.test(d.clave)) return falla(LO_VISTO_NO_SIRVE);
+  return conCaptura(cliente, opciones, estanciaId, (c) =>
+    usarCamaApartada(c, estanciaId, { de: d.de, cama, visto, clave: d.clave }),
+  );
+}
+
+/** Deshace el cambio de cama o «Liberar y usar» que se guardó con la clave `deshace` (1431). */
+export async function deshacerCamaCaso(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+  deshace: string,
+  clave: string,
+  opciones?: OpcionesSalida,
+): Promise<ResultadoSalida<{ cama: string | null }>> {
+  if (!UUID.test(deshace) || !UUID.test(clave)) return falla("Nada que deshacer.");
+  return conCaptura(cliente, opciones, estanciaId, (c) =>
+    deshacerEnCenso(c, estanciaId, deshace, clave),
+  );
 }
 
 /** Traslado a otra unidad; si no estaba en evolución, queda "en evolución" con ese motivo. */
@@ -870,8 +923,8 @@ export async function saleDeUnidadCaso(
     motivoTexto?: string;
     salioEn: string | null;
     guardaCama: boolean | null;
-    /** La que se veía: solo se libera esa (1359). */
-    cama: string | null;
+    /** La cama al abrir: solo se libera esa (1359) y, si otra persona la cambió, se pregunta (1431). */
+    visto: LoVistoDeCama;
   },
   clave: string,
   opciones?: OpcionesSalida,
@@ -882,6 +935,8 @@ export async function saleDeUnidadCaso(
   const motivoTexto = d.motivo === "otro" ? texto(d.motivoTexto, 120) : undefined;
   if (d.motivo === "otro" && !motivoTexto) return falla("Escribe a qué va.");
   if (d.salioEn !== null && !instanteValido(d.salioEn)) return falla("Revisa la hora de salida.");
+  const visto = camaVistaValida(d.visto);
+  if (!visto) return falla(LO_VISTO_NO_SIRVE);
   return conCaptura(cliente, opciones, estanciaId, (c) =>
     salirDeUnidad(c, estanciaId, {
       destino,
@@ -890,7 +945,8 @@ export async function saleDeUnidadCaso(
       salioEn: instanteValido(d.salioEn),
       clave: UUID.test(clave) ? clave : undefined,
       guardaCama: typeof d.guardaCama === "boolean" ? d.guardaCama : undefined,
-      cama: texto(d.cama ?? undefined, 20),
+      cama: texto(visto.cama.cama ?? undefined, 20),
+      visto,
     }),
   );
 }
@@ -904,18 +960,21 @@ export async function regresoAUnidadCaso(
   estanciaId: string,
   regresoEn: string | null,
   clave: string,
-  destino: { cama: string } | { enEspera: true } | null = null,
+  destino: { cama: string; visto: LoVistoDeCama } | { enEspera: true } | null = null,
   opciones?: OpcionesSalida,
 ): Promise<ResultadoSalida<ResultadoSalidaUnidad>> {
   if (regresoEn !== null && !instanteValido(regresoEn)) return falla("Revisa la hora de regreso.");
   const cama = destino && "cama" in destino ? texto(destino.cama, 20)?.toUpperCase() : undefined;
   if (destino && "cama" in destino && !cama) return falla("Elige la cama.");
+  const visto = destino && "cama" in destino ? camaVistaValida(destino.visto) : undefined;
+  if (visto === null) return falla(LO_VISTO_NO_SIRVE);
   return conCaptura(cliente, opciones, estanciaId, (c) =>
     regresarAUnidad(c, estanciaId, {
       regresoEn: instanteValido(regresoEn),
       clave: UUID.test(clave) ? clave : undefined,
       cama,
       enEspera: !!destino && "enEspera" in destino,
+      visto,
     }),
   );
 }
@@ -929,12 +988,16 @@ export async function liberarCamaFueraCaso(
   estanciaId: string,
   cama: string,
   clave: string,
+  /** La cama al abrir (1431); el ingreso, que la libera para otro paciente, solo la nombra. */
+  loVisto: LoVistoDeCama | null,
   opciones?: OpcionesSalida,
 ): Promise<ResultadoSalida<ResultadoSalidaUnidad>> {
   const esa = texto(cama, 20);
   if (!esa) return falla("Falta qué cama se libera.");
+  const visto = loVisto ? camaVistaValida(loVisto) : undefined;
+  if (visto === null) return falla(LO_VISTO_NO_SIRVE);
   return conCaptura(cliente, opciones, estanciaId, (c) =>
-    liberarCamaFuera(c, estanciaId, esa, UUID.test(clave) ? clave : undefined),
+    liberarCamaFuera(c, estanciaId, esa, UUID.test(clave) ? clave : undefined, visto),
   );
 }
 
@@ -976,20 +1039,30 @@ export async function deshacerFueraCaso(
 export async function esperaCamaCaso(
   cliente: ClienteSupabase,
   estanciaId: string,
-  lugar: LugarEspera,
-  detalle: string,
-  desde: string | null,
+  d: {
+    lugar: LugarEspera;
+    detalle: string;
+    desde: string | null;
+    /** Como se veía al abrir: lo que no se tocó se queda como está ahora (1431). */
+    visto: LoVistoDeEspera;
+    clave: string;
+  },
   opciones?: OpcionesSalida,
 ): Promise<ResultadoSalida<EsperaCama>> {
-  if (!LUGARES_ESPERA.includes(lugar)) return falla("Elige dónde espera.");
-  const d = texto(detalle, 40);
-  if (lugar === "otro" && !d) return falla("Escribe dónde espera.");
-  if (desde !== null && !instanteValido(desde)) return falla("Revisa la hora.");
+  if (!LUGARES_ESPERA.includes(d.lugar)) return falla("Elige dónde espera.");
+  const detalle = texto(d.detalle, 40);
+  if (d.lugar === "otro" && !detalle) return falla("Escribe dónde espera.");
+  if (d.desde !== null && !instanteValido(d.desde)) return falla("Revisa la hora.");
+  const visto = esperaVistaValida(d.visto);
+  if (!visto || !UUID.test(d.clave))
+    return falla("Vuelve a abrirlo: no se reconoce lo que se veía.");
   return conCaptura(cliente, opciones, estanciaId, async (c) => {
     const r = await fijarEsperaCama(c, estanciaId, {
-      lugar,
-      detalle: d,
-      desde: instanteValido(desde),
+      lugar: d.lugar,
+      detalle,
+      desde: instanteValido(d.desde),
+      visto,
+      clave: d.clave,
     });
     return {
       id: r.id,

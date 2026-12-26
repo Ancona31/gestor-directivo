@@ -24,6 +24,7 @@ import {
   type Mostrado,
 } from "./barra-sigue";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
+import { TarjetaDeChoque, type PreguntaDeChoque } from "@/componentes/censo/TarjetaDeChoque";
 import { useAnunciaDeshacer } from "./deshacer-a-la-vista";
 import { useTarjetaAbierta } from "./tarjeta-abierta";
 
@@ -49,6 +50,8 @@ function Contenido({ h, ruta }: { h: Mostrado; ruta: string }) {
   const visible = usePasoVisible(h.estanciaId);
   const [deshecho, setDeshecho] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Alguien ya lo cambió: la tarjeta toma el lugar de la barra, que se va con ella.
+  const [noSePuede, setNoSePuede] = useState<PreguntaDeChoque | null>(null);
   const [deshaciendo, iniciar] = useTransition();
   // Mientras se pueda deshacer, el aviso de prioritarios no se abre encima.
   useAnunciaDeshacer(Boolean(h.deshacer) && !deshecho);
@@ -96,13 +99,13 @@ function Contenido({ h, ruta }: { h: Mostrado; ruta: string }) {
 
   // Se va sola; tocarla o enfocarla no la detiene (no bloquea a nadie), pero «Deshacer» reinicia.
   useEffect(() => {
-    if (deshaciendo) return;
+    if (deshaciendo || noSePuede) return;
     const t = window.setTimeout(
       () => cerrarSigue(h.id),
       deshecho ? DURACION_DESHECHO_MS : DURACION_MS,
     );
     return () => window.clearTimeout(t);
-  }, [h.id, deshecho, deshaciendo]);
+  }, [h.id, deshecho, deshaciendo, noSePuede]);
 
   // Lo siguiente: el paso de la ficha a la vista (si no es lo que se acaba de hacer); si no,
   // «Volver a Hoy» (fuera de Hoy). Uno solo.
@@ -151,7 +154,8 @@ function Contenido({ h, ruta }: { h: Mostrado; ruta: string }) {
         .hacer()
         .catch(siFallaLaAccion(() => "No hubo conexión. Intenta de nuevo."));
       if (e) {
-        setError(e);
+        if (typeof e === "string") setError(e);
+        else setNoSePuede(e);
         // Si no se deshizo porque alguien ya lo cambió, lo de abajo se ve como está ahora.
         router.refresh();
       } else {
@@ -278,6 +282,7 @@ function Contenido({ h, ruta }: { h: Mostrado; ruta: string }) {
   );
 
   if (typeof document === "undefined") return null;
+  if (noSePuede) return <TarjetaDeChoque pregunta={noSePuede} alCerrar={() => cerrarSigue(h.id)} />;
   return createPortal(barra, destino?.isConnected ? destino : document.body);
 }
 

@@ -1,0 +1,60 @@
+import { describe, expect, it } from "vitest";
+import {
+  camaDelChoque,
+  camaVistaValida,
+  escribirDatoDeCama,
+  esperaVistaValida,
+  textoCamaVista,
+} from "./lo-visto";
+
+describe("la cama en la tarjeta de choque", () => {
+  it("dice la cama, la de otro servicio o que espera", () => {
+    expect(textoCamaVista({ cama: "S7", ajena: false })).toBe("S7");
+    expect(textoCamaVista({ cama: null, ajena: false })).toBe("Espera cama");
+    expect(textoCamaVista({ cama: "MI-4", ajena: true, servicio: "Medicina interna" })).toBe(
+      "MI-4 · Medicina interna",
+    );
+    expect(textoCamaVista({ cama: null, ajena: true })).toBe("Sin cama · otro servicio");
+  });
+  it("escribe los demás datos que puede traer «Deshacer»", () => {
+    expect(escribirDatoDeCama("cama_de_fuera", { cama: "S9", ajena: false })).toBe(
+      "Quien la tenía: S9",
+    );
+    expect(escribirDatoDeCama("espera", { lugar: "recuperacion", detalle: null })).toBe(
+      "Espera cama · Recuperación",
+    );
+    expect(escribirDatoDeCama("tratante", "Dra. Ficticia")).toBe("Médico tratante: Dra. Ficticia");
+  });
+  it("lee la cama de ahora", () => {
+    const de = (ahora: unknown) =>
+      camaDelChoque({ tipo: "cambio", datos: [{ dato: "cama", ahora, por: null, en: null }] });
+    expect(de({ cama: "S7", ajena: false })).toEqual({ cama: "S7", ajena: false, servicio: null });
+    expect(
+      camaDelChoque({ tipo: "egresado", egreso: { tipo: "alta", por: null, en: null } }),
+    ).toBeNull();
+  });
+});
+
+describe("lo visto que llega del navegador", () => {
+  it("acepta solo la forma que conoce la base, sin nada de más", () => {
+    expect(camaVistaValida({ cama: { cama: "S1", ajena: false, otro: 1 } })).toEqual({
+      cama: { cama: "S1", ajena: false },
+    });
+    expect(camaVistaValida({ cama: { cama: null, ajena: true } })).toEqual({
+      cama: { cama: null, ajena: true },
+    });
+    for (const x of [null, {}, { cama: "S1" }, { cama: { cama: 3, ajena: false } }])
+      expect(camaVistaValida(x)).toBeNull();
+  });
+  it("y lo mismo dónde espera", () => {
+    const desde = "2026-12-26T12:00:00+00:00";
+    expect(esperaVistaValida({ donde: { lugar: "urgencias", detalle: null }, desde })).toEqual({
+      donde: { lugar: "urgencias", detalle: null },
+      desde,
+    });
+    expect(esperaVistaValida({ donde: { lugar: "azotea", detalle: null }, desde })).toBeNull();
+    expect(
+      esperaVistaValida({ donde: { lugar: "otro", detalle: "UCI" }, desde: "ayer" }),
+    ).toBeNull();
+  });
+});

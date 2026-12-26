@@ -11,8 +11,16 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useReloj } from "@/componentes/RelojDelHospital";
-import { CampoEmbudo, EstadoResumen, PendientesResumen, TarjetaNota } from "@/componentes/ui";
 import {
+  CampoEmbudo,
+  EstadoResumen,
+  PendientesResumen,
+  TarjetaNota,
+  useVisto,
+} from "@/componentes/ui";
+import {
+  camaDelChoque,
+  camaVistaValida,
   camaQuePerdio,
   ETIQUETA_ESTADO,
   estadoGuardado,
@@ -20,6 +28,9 @@ import {
   tiempoEsperaDe,
   rutaPasaASuCargo,
   textoEgresoCambioServicio,
+  textoCamaVista,
+  type CamaVista,
+  type LoVistoDeCama,
   type EstadoVisible,
   type ValorActualizacion,
 } from "@/lib/dominio/censo";
@@ -27,14 +38,15 @@ import {
   actualizarHoyAccion,
   altaDemoradaAccion,
   anularActualizacionAccion,
-  cambiarDeCamaAccion,
+  deshacerCamaAccion,
+  ponerCamaAccion,
+  usarCamaApartadaAccion,
   cancelarTercerNivelAccion,
   deshacerSinOperarseAccion,
   seVaSinOperarseAccion,
   deshacerEseEgresoAccion,
   egresarAccion,
   guardarSalidaAccion,
-  liberarEsaCamaAccion,
   marcarGraveSalidaAccion,
   deshacerCambioServicioAccion,
   otroServicioAccion,
@@ -51,7 +63,14 @@ import {
 } from "@/app/(personal)/_piso/acciones-ciclo";
 import { YA_ESTABA_EGRESADO } from "@/lib/dominio/censo/salidas";
 import type { CamaApartada } from "./camas-apartadas";
-import { EmbudoPasos, type ResultadoGuardado } from "./EmbudoPasos";
+import {
+  EmbudoPasos,
+  useGuardarAparte,
+  type ChoqueDelEmbudo,
+  type ResultadoGuardado,
+} from "./EmbudoPasos";
+import type { PreguntaDeChoque } from "@/componentes/censo/TarjetaDeChoque";
+import { vistoTrasChoque, type Choque } from "@/lib/dominio/guardado";
 import { FotoFormato } from "./FotoFormato";
 import { hayRutaPrevia, mostrarSigue, type HechoSigue } from "@/app/(personal)/_piso/barra-sigue";
 import {
@@ -206,7 +225,63 @@ export function Resuelto({ p }: { p: IdentidadSalida }) {
 
 export const aGuardado = (r: RespuestaSalida<unknown>): ResultadoGuardado =>
   r.ok ? { ok: true } : { ok: false, codigo: r.codigo, error: r.error };
+export const choqueDe = (r: RespuestaSalida<unknown>): Choque | null =>
+  r.ok ? null : (r.choque ?? null);
+/** Lo mismo, con lo que se pregunta si otra persona cambió antes lo mismo (1431). */
+export const conChoque = (
+  r: RespuestaSalida<unknown>,
+  preguntar: (choque: Choque) => ChoqueDelEmbudo,
+): ResultadoGuardado =>
+  r.ok
+    ? { ok: true }
+    : {
+        ok: false,
+        codigo: r.codigo,
+        error: r.error,
+        ...(r.choque ? { choque: preguntar(r.choque) } : {}),
+      };
 export const errorDe = (r: RespuestaSalida<unknown>) => (r.ok ? null : r.error);
+
+/** «Deshacer» que protege (1431): null si se deshizo; el error; o lo que alguien puso después, para su tarjeta. */
+export const alDeshacer = (
+  r: RespuestaSalida<unknown>,
+  paciente: string,
+  tuyo: string,
+): string | null | PreguntaDeChoque =>
+  r.ok
+    ? null
+    : r.choque
+      ? { choque: r.choque, paciente, tuyo, deshacer: true, elegir: null }
+      : r.error;
+
+/**
+ * La cama como se veía al abrir el embudo (1431). `alDia()`: tras un rechazo que no se elige en la tarjeta, la hoja sigue a
+ * la pantalla, para volver a elegir con lo que hay.
+ */
+export function useCamaVista(p: PacienteSalida) {
+  const router = useRouter();
+  const [sigue, setSigue] = useState(false);
+  const ahora: CamaVista = { cama: p.cama, ajena: p.camaAjena };
+  const { visto, clave, guardado } = useVisto<{ cama: CamaVista }>(
+    sigue ? `${p.estanciaId}:${JSON.stringify(ahora)}` : p.estanciaId,
+    { cama: ahora },
+  );
+  return {
+    visto,
+    clave,
+    enBorrador: {
+      valor: visto,
+      retomar: (x: unknown) => {
+        const v = camaVistaValida(x);
+        if (v) guardado(v);
+      },
+    },
+    alDia: () => {
+      setSigue(true);
+      router.refresh();
+    },
+  };
+}
 
 /**
  * Candado de alta (0421) · «Alta voluntaria» o «Traslado» como motivo de irse sin operarse: cierra
@@ -764,6 +839,26 @@ export function EmbudoGrave({
   );
 }
 
+/** «Liberar y usar» desde el embudo: si la cama del paciente cambió, pregunta en la misma tarjeta. */
+function ApartadasDelEmbudo({
+  apartadas,
+  usar,
+}: {
+  apartadas: readonly CamaApartada[];
+  usar: (c: CamaApartada) => Promise<ResultadoGuardado>;
+}) {
+  const guardarAparte = useGuardarAparte();
+  return (
+    <CamasApartadas
+      apartadas={apartadas}
+      alUsar={async (c) => {
+        const r = await guardarAparte(() => usar(c));
+        return r.ok || r.choque ? null : r.error;
+      }}
+    />
+  );
+}
+
 // ── Cambio de cama ─────────────────────────────────────────────────────────────
 export function EmbudoCama({
   p,
@@ -776,6 +871,9 @@ export function EmbudoCama({
   apartadas?: readonly CamaApartada[];
 }) {
   const router = useRouter();
+  const v = useCamaVista(p);
+  // Todo lo que se pregunta y se dice es con la cama que se veía al abrir.
+  const { cama: antes, ajena } = v.visto.cama;
   // Lo elegido para una cama de aquí no se retoma si ya está en otro servicio, ni al revés.
   const borrador = useBorradorSalida(
     p,
@@ -783,95 +881,159 @@ export function EmbudoCama({
     "Cambio de cama",
   );
   const ahora = [
-    p.cama ?? (p.camaAjena ? "sin cama" : "espera cama"),
+    antes ?? (ajena ? "sin cama" : "espera cama"),
     p.comparteCama ? `la comparte con ${p.comparteCama}` : null,
   ]
     .filter(Boolean)
     .join(" · ");
   const pasos = useCallback(
-    (a: Respuestas) => pasosCama(a, p.camaAjena ? [] : libres, ahora, p.camaAjena),
-    [libres, ahora, p.camaAjena],
+    (a: Respuestas) => pasosCama(a, ajena ? [] : libres, ahora, ajena),
+    [libres, ahora, ajena],
   );
+  const decir = (cama: string | null, visto: LoVistoDeCama = v.visto) =>
+    cama ?? (visto.cama.ajena ? "Sin cama" : "Espera cama");
+
+  /** Otra persona ya le cambió la cama: qué hay, y elegir. Ya en otro servicio, no se le pone una de aquí. */
+  function preguntar(
+    choque: Choque,
+    tuyo: string | null,
+    visto: LoVistoDeCama,
+    poner: (visto: LoVistoDeCama) => Promise<ResultadoGuardado>,
+  ): ChoqueDelEmbudo {
+    const hay = camaDelChoque(choque);
+    const comun = { choque, paciente: p.nombre, tuyo: decir(tuyo) };
+    if (!hay) return { ...comun, elegir: null };
+    const enOtro = hay.ajena && !ajena;
+    return {
+      ...comun,
+      elegir: {
+        titulo: enOtro
+          ? `Ya está con ${hay.servicio ?? "otro servicio"}`
+          : "Ya lo cambiaron de cama",
+        alAbrir: `Al abrir decía ${textoCamaVista(visto.cama)}`,
+        textoDejar: hay.cama
+          ? `Dejar la ${hay.cama}`
+          : enOtro
+            ? "Dejarlo así"
+            : "Dejarlo en espera",
+        textoPoner: enOtro
+          ? "Regresarlo a Ortopedia"
+          : tuyo
+            ? `Poner la ${tuyo}`
+            : ajena
+              ? "Poner sin cama"
+              : "Poner en espera",
+        poner: async () => {
+          if (!enOtro) return poner(vistoTrasChoque(visto, choque));
+          router.replace(`/censo/${p.estanciaId}/regresa`);
+          return { ok: true };
+        },
+      },
+    };
+  }
+
   return (
     <ConHecho
       estanciaId={p.estanciaId}
-      render={(listo, salir) => (
-        <EmbudoPasos
-          borrador={borrador}
-          titulo={() => "Cambio de cama"}
-          resuelto={<Resuelto p={p} />}
-          iconoResuelto="cama"
-          pasos={pasos}
-          unaPregunta
-          debajoDelPrimero={
-            p.camaAjena ? null : (
-              <CamasApartadas
-                apartadas={apartadas}
-                alUsar={async (c) => {
-                  // Primero se libera (queda registrado quién), luego se usa: la cama única la valida.
-                  const l = await liberarEsaCamaAccion(c.estanciaId, c.cama, nuevaClave()).catch(
-                    noSabemos,
-                  );
-                  if (!l.ok) {
-                    router.refresh();
-                    return l.error;
-                  }
-                  const r = await cambiarDeCamaAccion(p.estanciaId, c.cama, p.camaAjena).catch(
-                    noSabemos,
-                  );
-                  if (!r.ok) return r.error;
-                  listo({
-                    titulo: `Cama ${c.cama}`,
-                    detalle: `${p.nombre} · antes ${p.cama ?? "esperaba cama"} · era de ${c.nombre}, que sigue fuera, sin cama`,
-                    icono: "cama",
-                    color: "azul",
-                    deshacer: {
-                      hacer: async () =>
-                        errorDe(
-                          await cambiarDeCamaAccion(p.estanciaId, p.cama, p.camaAjena).catch(
-                            noSabemos,
-                          ),
-                        ),
-                    },
-                    textoDeshecho: p.cama ? `Sigue en la cama ${p.cama}` : "Sigue esperando cama",
-                  });
-                  return null;
-                }}
-              />
-            )
-          }
-          alGuardar={async (a, o) => {
-            const cama =
-              o?.valor === "__espera" ? null : o && o.valor !== OTRA ? o.valor : camaElegida(a);
-            const r = await cambiarDeCamaAccion(p.estanciaId, cama, p.camaAjena).catch(noSabemos);
+      render={(listo, salir) => {
+        /** Regresa a la cama que ese guardado reemplazó, que dice la base; puede no ser la que se veía. */
+        const conDeshacer = (clave: string, puesta: string, demas = "") => {
+          const suya = nuevaClave();
+          let volvio: string | null = null;
+          return {
+            deshacer: {
+              hacer: async () => {
+                const r = await deshacerCamaAccion(p.estanciaId, clave, suya).catch(noSabemos);
+                if (r.ok) volvio = r.valor.cama;
+                return alDeshacer(r, p.nombre, puesta);
+              },
+            },
+            textoDeshecho: () =>
+              (volvio
+                ? `Sigue en la cama ${volvio}`
+                : ajena
+                  ? "Sigue sin cama"
+                  : "Sigue esperando cama") + demas,
+          };
+        };
+
+        async function cambiar(
+          cama: string | null,
+          visto: LoVistoDeCama,
+        ): Promise<ResultadoGuardado> {
+          const clave = v.clave({ cama, visto });
+          const r = await ponerCamaAccion(p.estanciaId, { cama, visto, clave }).catch(noSabemos);
+          if (!r.ok) {
             // Ya está en otro servicio, o ya regresó: el aviso dice dónde y la hoja se pone al día.
-            if (!r.ok && r.codigo === "regla") router.refresh();
-            if (r.ok)
-              listo({
-                titulo: r.valor.cama
-                  ? `Cama ${r.valor.cama}`
-                  : p.camaAjena
-                    ? "Sin cama · pendiente de anotarla"
-                    : "Espera cama",
-                detalle:
-                  p.espera && r.valor.cama
-                    ? `${p.nombre} · esperó ${tiempoEsperaDe(p.espera)} ${p.espera.lugar}`
-                    : `${p.nombre} · antes ${p.cama ?? "esperaba cama"}`,
-                icono: "cama",
-                color: "azul",
-                deshacer: {
-                  hacer: async () =>
-                    errorDe(
-                      await cambiarDeCamaAccion(p.estanciaId, p.cama, p.camaAjena).catch(noSabemos),
-                    ),
-                },
-                textoDeshecho: p.cama ? `Sigue en la cama ${p.cama}` : "Sigue esperando cama",
-              });
-            return aGuardado(r);
-          }}
-          alSalir={salir}
-        />
-      )}
+            if (!choqueDe(r) && r.codigo === "regla") v.alDia();
+            return conChoque(r, (c) => preguntar(c, cama, visto, (nuevo) => cambiar(cama, nuevo)));
+          }
+          const de = visto.cama.cama;
+          listo({
+            titulo: r.valor.cama
+              ? `Cama ${r.valor.cama}`
+              : visto.cama.ajena
+                ? "Sin cama · pendiente de anotarla"
+                : "Espera cama",
+            detalle: !r.valor.cambio
+              ? `${p.nombre} · ya estaba así`
+              : p.espera && r.valor.cama
+                ? `${p.nombre} · esperó ${tiempoEsperaDe(p.espera)} ${p.espera.lugar}`
+                : `${p.nombre} · antes ${de ?? "esperaba cama"}`,
+            icono: "cama",
+            color: "azul",
+            ...(r.valor.cambio ? conDeshacer(clave, decir(r.valor.cama, visto)) : {}),
+          });
+          return { ok: true };
+        }
+
+        async function usar(c: CamaApartada, visto: LoVistoDeCama): Promise<ResultadoGuardado> {
+          const clave = v.clave({ usar: c.cama, de: c.estanciaId, visto });
+          const r = await usarCamaApartadaAccion(p.estanciaId, {
+            de: c.estanciaId,
+            cama: c.cama,
+            visto,
+            clave,
+          }).catch(noSabemos);
+          if (!r.ok) {
+            if (!choqueDe(r)) router.refresh();
+            return conChoque(r, (x) => preguntar(x, c.cama, visto, (nuevo) => usar(c, nuevo)));
+          }
+          const de = visto.cama.cama;
+          listo({
+            titulo: `Cama ${c.cama}`,
+            detalle: `${p.nombre} · antes ${de ?? "esperaba cama"} · era de ${c.nombre}, que sigue fuera, sin cama`,
+            icono: "cama",
+            color: "azul",
+            ...conDeshacer(clave, c.cama, `; la ${c.cama} vuelve a ser de ${c.nombre}`),
+          });
+          return { ok: true };
+        }
+
+        return (
+          <EmbudoPasos
+            borrador={borrador}
+            visto={v.enBorrador}
+            titulo={() => "Cambio de cama"}
+            resuelto={<Resuelto p={p} />}
+            iconoResuelto="cama"
+            pasos={pasos}
+            unaPregunta
+            debajoDelPrimero={
+              ajena ? null : (
+                <ApartadasDelEmbudo apartadas={apartadas} usar={(c) => usar(c, v.visto)} />
+              )
+            }
+            alGuardar={(a, o) =>
+              cambiar(
+                o?.valor === "__espera" ? null : o && o.valor !== OTRA ? o.valor : camaElegida(a),
+                v.visto,
+              )
+            }
+            alSalir={salir}
+          />
+        );
+      }}
     />
   );
 }

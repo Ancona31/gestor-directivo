@@ -298,7 +298,7 @@ for protegida in false true; do
   dice "la jefa, sin motivo: se le pide" "$(pide "$JEFA" "$(confirma "$(egreso)")")" '22023.*motivo'
   dice "con motivo y sin confirmar: se le dice de quién es" "$(pide "$JEFA" "$(deshaz "$(egreso)" 'No se fue')")" 'P0001.*otra persona.*Ana Ficticia'
   es "nada cambió" "$(foto)" "$ANTES"
-  es "«Egresos de hoy»: solo a la jefa, con motivo" "$(como_se_regresa "$ANA") $(como_se_regresa "$BETO") $(como_se_regresa "$JEFA")" "nada nada motivo"
+  es "«Egresos de hoy» va desde el último corte (1431): ya no sale a nadie" "$(como_se_regresa "$ANA") $(como_se_regresa "$BETO") $(como_se_regresa "$JEFA")" "nada nada nada"
   pide "$JEFA" "$(confirma "$(egreso)" 'No se fue')" >/dev/null
   es "con motivo y confirmado, sí" "$(de "(egreso_en is null)::text || ' ' || cama")" "true S29"
 
