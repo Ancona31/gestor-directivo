@@ -42,6 +42,7 @@ import {
   HojaVersiones,
   type DestinoAnestesiologo,
 } from "./Detalles";
+import { HojaCompartir } from "./HojaCompartir";
 import { HojaPapel } from "./HojaPapel";
 import { HojasEnPantalla } from "./HojasEnPantalla";
 import { useChoque } from "../../useChoque";
@@ -102,7 +103,7 @@ export function ProgramacionOficial({
 
   const guardar = useLiberar(refrescar);
   const choque = useChoque(l.zona);
-  const { ocupado, papel, abrirPapel, avisar, correr } = guardar;
+  const { ocupado, papel, abrirPapel, compartir, avisar, correr } = guardar;
   const irA = (fecha: string) => {
     setDetalle(null);
     // Lo que ya se leyó (la semana del día pedido y el paquete) cambia al toque.
@@ -210,6 +211,17 @@ export function ProgramacionOficial({
         </span>
       ) : null}
       <span className="po-accs">
+        {dia.versiones.length && f >= l.hoy ? (
+          <button
+            type="button"
+            className="po-otra"
+            onClick={() => guardar.abrirCompartir({ dia: f })}
+            aria-label="Compartir el enlace del día"
+            data-abrir-compartir=""
+          >
+            <Icono nombre="compartir" tamano={20} />
+          </button>
+        ) : null}
         {s.porLiberar.length || s.conCambios.length ? (
           <button
             type="button"
@@ -392,6 +404,9 @@ export function ProgramacionOficial({
       ) : null}
       {papel ? <HojaPapel key={`papel-${papel.n}`} pedido={papel} lectura={l} fecha={f} /> : null}
       {choque.tarjeta}
+      {compartir ? (
+        <HojaCompartir key={`enlace-${compartir.n}`} pedido={compartir} hoy={l.hoy} />
+      ) : null}
       {guardar.notificacion}
     </div>
   );

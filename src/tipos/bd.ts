@@ -103,6 +103,9 @@ export type Database = {
 "anfitrion_quirofano":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"apartar_guardias":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
 "archivos_de_solicitud_externa":
 { Args: { "p_solicitud": string }; Returns: {
               "anulado": boolean,"archivo_id": string,"bytes": number,"mime": string,"punto": string,"subido_en": string
@@ -122,11 +125,29 @@ export type Database = {
               "desde": string,"hasta": string,"motivo": string,"nombre": string,"personal_id": string,"tipo_personal": string
             }[]
                            },
+"autor_listo":
+{ Args: { "p_autor": Omit<Database["public"]['Tables']["personal"]['Row'], Database["public"]['Tables']["personal"]['ComputedFields']>,"p_clave": string,"p_resultado": Json }; Returns: undefined
+                           },
+"autor_quien":
+{ Args: { "p_autor": Omit<Database["public"]['Tables']["personal"]['Row'], Database["public"]['Tables']["personal"]['ComputedFields']>,"p_personal": string }; Returns: Json
+                           },
+"autor_repetido":
+{ Args: { "p_autor": Omit<Database["public"]['Tables']["personal"]['Row'], Database["public"]['Tables']["personal"]['ComputedFields']>,"p_clave": string,"p_datos": Json,"p_operacion": string }; Returns: Json
+                           },
+"autor_revisar":
+{ Args: { "p_ahora": Json,"p_autor": Omit<Database["public"]['Tables']["personal"]['Row'], Database["public"]['Tables']["personal"]['ComputedFields']>,"p_donde": Json,"p_mostrar"?: Json,"p_nuevo": Json,"p_registro": string,"p_visto": Json }; Returns: string
+                           },
+"autor_ultimo_cambio":
+{ Args: { "p_autor": Omit<Database["public"]['Tables']["personal"]['Row'], Database["public"]['Tables']["personal"]['ComputedFields']>,"p_columnas": (string)[],"p_registro": string,"p_tabla": string }; Returns: Json
+                           },
 "avanzar_prealtas":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
 "avisar_egreso":
 { Args: { "p_estancia": string }; Returns: undefined
+                           },
+"avisar_solicitudes":
+{ Args: { "p_cambiadas": Json }; Returns: undefined
                            },
 "avisos_de":
 { Args: { "cfg": Json,"labs": Json,"p_vpa": Json,"p_vpo": Json }; Returns: Json
@@ -1258,6 +1279,14 @@ export type Database = {
 "exigir_jefe_prioritarios":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"exigir_jefe_titular":
+{ Args: Record<PropertyKey, never>; Returns: Database["public"]['Tables']["personal"]['Row']
+                          SetofOptions: {
+        from: "*"
+        to: "personal"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "exigir_moderador":
 { Args: Record<PropertyKey, never>; Returns: Database["public"]['Tables']["personal"]['Row']
                           SetofOptions: {
@@ -1422,10 +1451,10 @@ export type Database = {
             }[]
                            },
 "fn_alta_medico_base":
-{ Args: { "p_entra_al_rol"?: boolean,"p_matricula": string,"p_nombre": string,"p_turno"?: Database["public"]['Enums']["turno_laboral"] }; Returns: string
+{ Args: { "p_clave"?: string,"p_entra_al_rol"?: boolean,"p_matricula": string,"p_nombre": string,"p_turno"?: Database["public"]['Enums']["turno_laboral"] }; Returns: string
                            },
 "fn_alta_moderador":
-{ Args: { "p_nombre": string }; Returns: string
+{ Args: { "p_clave"?: string,"p_nombre": string }; Returns: string
                            },
 "fn_alta_proveedores_en_bloque":
 { Args: { "p_personas": Json }; Returns: {
@@ -1433,7 +1462,7 @@ export type Database = {
             }[]
                            },
 "fn_alta_residente":
-{ Args: { "p_fin_rotacion"?: string,"p_grado": string,"p_guardia": string,"p_matricula"?: string,"p_nombre": string,"p_rotante"?: boolean }; Returns: string
+{ Args: { "p_clave"?: string,"p_fin_rotacion"?: string,"p_grado": string,"p_guardia": string,"p_matricula"?: string,"p_nombre": string,"p_rotante"?: boolean }; Returns: string
                            },
 "fn_anotar_extension_contrato":
 { Args: { "p_contrato": string,"p_desde": string,"p_monto": number,"p_nota": string }; Returns: string
@@ -1495,6 +1524,9 @@ export type Database = {
 "fn_anular_pendiente":
 { Args: { "p_detalle"?: string,"p_motivo": string,"p_pendiente": string }; Returns: Json
                            },
+"fn_anular_suplencia":
+{ Args: { "p_id": string }; Returns: undefined
+                           },
 "fn_anular_suspendida":
 { Args: { "p_suspendida": string }; Returns: undefined
                            },
@@ -1518,7 +1550,7 @@ export type Database = {
 { Args: { "p_pendientes": (string)[] }; Returns: number
                            },
 "fn_asignar_guardia":
-{ Args: { "p_desde"?: string,"p_guardia": string,"p_residente": string }; Returns: string
+{ Args: { "p_clave"?: string,"p_desde"?: string,"p_guardia": string,"p_residente": string,"p_visto"?: Json }; Returns: Json
                            },
 "fn_asignar_pendiente":
 { Args: { "p_clave"?: string,"p_para"?: string,"p_pendiente": string }; Returns: Json
@@ -1532,10 +1564,10 @@ export type Database = {
         isSetofReturn: false
       } },
 "fn_autorizar_solicitudes":
-{ Args: { "p_ids": (string)[] }; Returns: number
+{ Args: { "p_ids": (string)[],"p_visto"?: Json }; Returns: number
                            },
 "fn_autorizar_solicitudes_colegiada":
-{ Args: { "p_ids": (string)[] }; Returns: number
+{ Args: { "p_ids": (string)[],"p_visto"?: Json }; Returns: number
                            },
 "fn_baja_colegiada":
 { Args: { "p_persona": string }; Returns: undefined
@@ -1550,10 +1582,10 @@ export type Database = {
 { Args: { "p_cama": string,"p_estancia": string,"p_intercambiar"?: boolean,"p_version"?: number }; Returns: Json
                            },
 "fn_cambiar_datos_colegiada":
-{ Args: { "p_grupo": string,"p_nombre": string,"p_persona": string,"p_servicio_origen_nombre": string }; Returns: undefined
+{ Args: { "p_clave"?: string,"p_grupo": string,"p_nombre": string,"p_persona": string,"p_servicio_origen_nombre": string,"p_visto"?: Json }; Returns: undefined
                            },
 "fn_cambiar_datos_proveedor":
-{ Args: { "p_empresa_nombre": string,"p_nombre": string,"p_persona": string,"p_referencia": string }; Returns: undefined
+{ Args: { "p_clave"?: string,"p_empresa_nombre": string,"p_nombre": string,"p_persona": string,"p_referencia": string,"p_visto"?: Json }; Returns: undefined
                            },
 "fn_cambiar_direccion_hospital":
 { Args: Record<PropertyKey, never>; Returns: string
@@ -1574,6 +1606,9 @@ export type Database = {
                            },
 "fn_cambiar_pin":
 { Args: { "p_actual": string,"p_nuevo": string }; Returns: Record<string, unknown>
+                           },
+"fn_cambiar_rotacion":
+{ Args: { "p_clave"?: string,"p_fin": string,"p_residente": string,"p_rotante": boolean,"p_visto"?: Json }; Returns: Json
                            },
 "fn_cancelar_alta":
 { Args: { "p_alta": string }; Returns: Json
@@ -1655,10 +1690,10 @@ export type Database = {
 { Args: { "p_archivos": number,"p_mb": number }; Returns: Json
                            },
 "fn_configurar_formatos":
-{ Args: { "p_config": Json }; Returns: Json
+{ Args: { "p_clave"?: string,"p_config": Json,"p_visto"?: Json }; Returns: Json
                            },
 "fn_configurar_identidad":
-{ Args: { "p_identidad": Json }; Returns: Json
+{ Args: { "p_clave"?: string,"p_identidad": Json,"p_visto"?: Json }; Returns: Json
                            },
 "fn_configurar_impreso_censo":
 { Args: { "p_impreso": Json }; Returns: Json
@@ -1884,7 +1919,7 @@ export type Database = {
 { Args: { "p_clave"?: string,"p_marcados": (string)[],"p_visto"?: Json }; Returns: undefined
                            },
 "fn_elegir_tipo_hospital":
-{ Args: { "p_tipo": Database["public"]['Enums']["tipo_hospital"] }; Returns: Json
+{ Args: { "p_clave"?: string,"p_espera"?: number,"p_tipo": Database["public"]['Enums']["tipo_hospital"],"p_visto"?: Json }; Returns: Json
                            },
 "fn_emitir_formato":
 { Args: { "p_clave": string,"p_contenido": Json,"p_estancia": string,"p_formato": string,"p_marcar_solicitud"?: boolean,"p_pendiente": string }; Returns: Database["public"]['Tables']["formatos_emitidos"]['Row']
@@ -1940,7 +1975,7 @@ export type Database = {
 { Args: Record<PropertyKey, never>; Returns: string
                            },
 "fn_fijar_rotacion":
-{ Args: { "p_desde": string,"p_orden": (string)[] }; Returns: string
+{ Args: { "p_clave"?: string,"p_desde": string,"p_orden": (string)[],"p_visto"?: Json }; Returns: string
                            },
 "fn_formatos_config":
 { Args: Record<PropertyKey, never>; Returns: Json
@@ -1961,6 +1996,9 @@ export type Database = {
                            },
 "fn_guardar_contrato_material":
 { Args: { "p_anio": number,"p_desde": string,"p_hasta": string,"p_id": string,"p_monto_maximo": number,"p_monto_minimo": number,"p_numero": string,"p_partida": string,"p_version": number }; Returns: number
+                           },
+"fn_guardar_dias":
+{ Args: { "p_actividad": Database["public"]['Enums']["actividad_semanal"],"p_clave"?: string,"p_dias": (number)[],"p_persona": string,"p_visto"?: Json }; Returns: Json
                            },
 "fn_guardar_empresa_proveedora":
 { Args: { "p_contacto": string,"p_correo": string,"p_id": string,"p_nombre": string,"p_telefono": string,"p_version": number }; Returns: number
@@ -2017,16 +2055,16 @@ export type Database = {
 { Args: { "p_vista": Json }; Returns: Json
                            },
 "fn_guardia_activa":
-{ Args: { "p_activa": boolean,"p_guardia": string }; Returns: undefined
+{ Args: { "p_activa": boolean,"p_clave"?: string,"p_guardia": string,"p_visto"?: Json }; Returns: undefined
                            },
 "fn_guardia_crear":
-{ Args: { "p_nombre": string }; Returns: string
+{ Args: { "p_clave"?: string,"p_nombre": string }; Returns: string
                            },
 "fn_guardia_renombrar":
-{ Args: { "p_guardia": string,"p_nombre": string }; Returns: undefined
+{ Args: { "p_clave"?: string,"p_guardia": string,"p_nombre": string,"p_visto"?: Json }; Returns: undefined
                            },
 "fn_guardias_iniciar":
-{ Args: { "nombres": (string)[] }; Returns: (string)[]
+{ Args: { "nombres": (string)[],"p_clave"?: string,"p_visto"?: Json }; Returns: (string)[]
                            },
 "fn_identidad":
 { Args: Record<PropertyKey, never>; Returns: Json
@@ -2305,11 +2343,17 @@ export type Database = {
 "fn_nombrar_moderador":
 { Args: { "p_persona": string,"p_servicio": string }; Returns: string
                            },
+"fn_nombrar_suplente":
+{ Args: { "p_clave"?: string,"p_desde": string,"p_hasta": string,"p_persona": string,"p_visto"?: Json }; Returns: Json
+                           },
 "fn_notificar":
 { Args: { "p_clave_dedupe": string,"p_cuerpo"?: string,"p_destinatario_id"?: string,"p_recurso_id"?: string,"p_recurso_tipo"?: string,"p_servicio_id": string,"p_severidad": Database["public"]['Enums']["severidad_notificacion"],"p_tipo": string,"p_titulo": string }; Returns: string
                            },
 "fn_nuevo_codigo_alta":
 { Args: { "p_huella": string,"p_persona": string }; Returns: string
+                           },
+"fn_oficial_enlace":
+{ Args: { "p_accion": string,"p_dia": string,"p_hash"?: string,"p_id"?: string,"p_version"?: number,"p_visto"?: string }; Returns: Json
                            },
 "fn_olvide_con_passkey":
 { Args: { "prehash": string }; Returns: undefined
@@ -2321,10 +2365,10 @@ export type Database = {
 { Args: { "p_orden": (string)[] }; Returns: Json
                            },
 "fn_ordenar_rol":
-{ Args: { "orden": (string)[] }; Returns: number
+{ Args: { "orden": (string)[],"p_clave"?: string,"p_visto"?: Json }; Returns: number
                            },
 "fn_ordenar_rotacion":
-{ Args: { "p_orden": (string)[] }; Returns: undefined
+{ Args: { "p_clave"?: string,"p_orden": (string)[],"p_visto"?: Json }; Returns: (string)[]
                            },
 "fn_paquete_urgencia":
 { Args: { "p_cirugia": string }; Returns: Json
@@ -2372,7 +2416,7 @@ export type Database = {
 { Args: { "p_fila": string,"p_precio": number,"p_version": number }; Returns: number
                            },
 "fn_poner_telefono":
-{ Args: { "p_persona": string,"p_telefono": string }; Returns: string
+{ Args: { "p_clave"?: string,"p_persona": string,"p_telefono": string,"p_visto"?: Json }; Returns: string
                            },
 "fn_preparar_cirugia":
 { Args: { "p_cirugia": string,"p_fecha": string }; Returns: Database["public"]['Tables']["cirugia_preparacion"]['Row']
@@ -2487,10 +2531,10 @@ export type Database = {
         isSetofReturn: false
       } },
 "fn_rechazar_solicitudes":
-{ Args: { "p_ids": (string)[] }; Returns: number
+{ Args: { "p_ids": (string)[],"p_visto"?: Json }; Returns: number
                            },
 "fn_rechazar_solicitudes_colegiada":
-{ Args: { "p_ids": (string)[] }; Returns: number
+{ Args: { "p_ids": (string)[],"p_visto"?: Json }; Returns: number
                            },
 "fn_reconstruir_fotos_ocupacion":
 { Args: { "p_desde": string,"p_hasta": string }; Returns: number
@@ -3782,6 +3826,12 @@ export type Database = {
 "mezclar_lista":
 { Args: { "p_ahora": (string)[],"p_nueva": (string)[],"p_visto": (string)[] }; Returns: (string)[]
                            },
+"mezclar_orden":
+{ Args: { "p_ahora": (string)[],"p_ciclo"?: boolean,"p_nuevo": (string)[],"p_visto": (string)[] }; Returns: (string)[]
+                           },
+"mezclar_renglones":
+{ Args: { "p_ahora": (string)[],"p_maximo": number,"p_nuevo": (string)[],"p_visto": (string)[] }; Returns: (string)[]
+                           },
 "mi_foto":
 { Args: Record<PropertyKey, never>; Returns: {
               "obligatoria": boolean,"personal_id": string,"ruta": string
@@ -4079,6 +4129,21 @@ export type Database = {
 "oficial_cambios":
 { Args: { "p_antes": Json,"p_fecha": string,"p_hoy": Json }; Returns: Json
                            },
+"oficial_enlace_de":
+{ Args: { "p_dia": string }; Returns: Json
+                           },
+"oficial_enlace_huella":
+{ Args: { "p_id": string }; Returns: string
+                           },
+"oficial_enlace_inventado":
+{ Args: { "p_ip": string }; Returns: boolean
+                           },
+"oficial_enlace_json":
+{ Args: { "p_dias": (string)[],"p_unidad": string }; Returns: Json
+                           },
+"oficial_fila_publica":
+{ Args: { "f": Json,"p_antes": Json,"p_fecha": string }; Returns: Json
+                           },
 "oficial_filas":
 { Args: { "p_fecha": string,"p_unidad": string }; Returns: Json
                            },
@@ -4095,6 +4160,9 @@ export type Database = {
                            },
 "oficial_habil_junto":
 { Args: { "p_fecha": string,"p_paso": number,"p_unidad": string }; Returns: string
+                           },
+"oficial_liberados_juntos":
+{ Args: { "p_dia": string,"p_unidad": string }; Returns: (string)[]
                            },
 "oficial_lugar":
 { Args: { "f": Json,"p_fecha": string }; Returns: string
@@ -4121,6 +4189,9 @@ export type Database = {
                            },
 "operacion_capturada":
 { Args: { "p_cie9": string,"p_texto": string }; Returns: Json
+                           },
+"orden_comun":
+{ Args: { "p_ciclo"?: boolean,"p_de": (string)[],"p_lista": (string)[] }; Returns: (string)[]
                            },
 "orden_rol":
 { Args: { "persona": string }; Returns: number
@@ -4473,6 +4544,12 @@ export type Database = {
                            },
 "procedimiento_de_cirugia":
 { Args: { "p_cie9": string,"p_procedimiento_id": string,"p_texto": string }; Returns: string
+                           },
+"programacion_del_dia":
+{ Args: { "p_hash": string,"p_ip": string }; Returns: Json
+                           },
+"programacion_del_dia_huella":
+{ Args: { "p_hash": string,"p_ip": string }; Returns: string
                            },
 "programacion_foto":
 { Args: { "p": Omit<Database["public"]['Tables']["programaciones_quirofano"]['Row'], Database["public"]['Tables']["programaciones_quirofano"]['ComputedFields']> }; Returns: Json
@@ -4975,6 +5052,14 @@ export type Database = {
               "ausente": boolean,"ausente_hasta": string,"nombre_completo": string,"orden_rol": number,"personal_id": string,"siguiente": boolean,"ultimo": boolean
             }[]
                            },
+"rotacion_vigente":
+{ Args: { "servicio": string }; Returns: Database["public"]['Tables']["guardia_rotaciones"]['Row']
+                          SetofOptions: {
+        from: "*"
+        to: "guardia_rotaciones"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "rotar_orden":
 { Args: { "k": number,"orden": (string)[] }; Returns: (string)[]
                            },
@@ -5185,6 +5270,9 @@ export type Database = {
               "activo": boolean,"cie9_prefijos": (string)[],"id": string,"juegos": number,"nombre": string,"origen": string,"para": string,"piezas": number,"por_revisar": boolean,"region": string,"version": number
             }[]
                            },
+"solicitud_como_esta":
+{ Args: { "p_yo": string,"s": unknown }; Returns: Json
+                           },
 "solicitud_vigente":
 { Args: { "p_pendiente": string }; Returns: Database["public"]['Tables']["pendiente_solicitudes"]['Row']
                           SetofOptions: {
@@ -5216,6 +5304,9 @@ export type Database = {
 { Args: { "p_desde"?: string,"p_hasta"?: string }; Returns: {
               "agregado": string,"archivos": number,"cerrada_el": string,"cerrada_por": string,"cirugia_id": string,"cirujano": string,"cirujano_id": string,"diagnostico": string,"diagnostico_catalogo": string,"diagnostico_cie10": string,"diagnostico_grupo": string,"diagnostico_grupo_texto": string,"dias_incapacidad": number,"edad": number,"enviada_el": string,"enviada_en": string,"espera_corre": boolean,"espera_dias_habiles": number,"espera_semaforo": string,"estado": string,"estado_cirugia": Database["public"]['Enums']["estado_cirugia"],"fecha_cirugia": string,"historial": Json,"incapacidad_inicio": string,"incapacidad_tipo": string,"inicio": string,"laboratorios_fecha": string,"laboratorios_vence": string,"material_estado": Database["public"]['Enums']["estado_material"],"material_nombre": string,"medico": string,"medico_id": string,"mia": boolean,"motivo": string,"nss": string,"operada_el": string,"paciente": string,"paciente_id": string,"prioritaria": boolean,"procedimiento": string,"procedimiento_catalogo": string,"procedimiento_cie9": string,"programacion_estado": string,"programada_el": string,"prolongada": boolean,"que_falta": string,"requiere_material": boolean,"ruta": string,"sala": string,"sangre_paquetes": number,"sangre_tipo": string,"solicitud_id": string,"suspendida_el": string,"turno": string,"veces_suspendida": number,"version": number,"vpa_fecha": string,"vpa_vence": string,"vpo_fecha": string,"vpo_vence": string
             }[]
+                           },
+"solicitudes_por_comparar":
+{ Args: { "p_ids": (string)[],"p_servicio": string,"p_visto": Json }; Returns: boolean
                            },
 "solicitudes_servicio_cierres":
 { Args: Record<PropertyKey, never>; Returns: {
