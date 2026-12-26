@@ -80,10 +80,13 @@ Ninguna tabla. `scripts/rendimiento/`: los guiones para repetir todo esto; cómo
 Usa la app completa y los datos de demostración. Todos los módulos usan sus metas y mediciones para cerrar una fase.
 
 ## Relevo
-RELEVO 26-dic-2026 (09:40 UTC)
-- **En curso, urgente, pedido 2026-12-26-49:** PR 271 (`rendimiento-encabezado-webkit`), un solo archivo: `e2e/encabezado-telefono.spec.ts`. La prueba deslizaba antes de que React tomara la página; en WebKit la barra la pinta React. Falta que pase con WebKit real (e2e parte 2 de su CI) y que lo revise Piso. Avisar al Project Manager en verde. Hay un recordatorio programado a las 10:27 UTC.
+RELEVO 26-dic-2026 (11:00 UTC)
+- **En curso 1, arreglo de `guardas`:** PR 272 (`rendimiento-guardas-base`): `guardas` compara contra el `develop` de su corrida y rechaza mensajes con la marca de saltarse el CI. Lo revisa Base. Solo falló `e2e/choque-dejar-y-conservar.spec.ts:333`, que es de Acceso y ajena al cambio; ya se usó su única repetición. Al quedar en verde, un reporte corto al Project Manager; si vuelve a fallar en lo mismo, decírselo.
+- **En curso 2, pedido 2026-12-26-56:** revisión corta del PR 275 (la base del 259, migraciones 1352 a 1356). Textos comparados: solo cambian la 1352 (disparador en vez de check) y la nota que conserva la 1356. Falta probarla en marcha con la app publicada hoy. Resultado al Project Manager. La app del 259 todavía no se revisa.
+- **Entregadas:** 268 pasa (pedido 51); 270 pasa y sustituyó al 271, ya cerrado.
 - **Siguiente PR, en local y sin subir:** rama `rendimiento-e2e-trabajadores` (sobre `develop` con el 264; hay que traerle `develop` otra vez), con cuatro commits: los `.md` que la app o una prueba leen no cuentan como puro texto; prueba para `al-arrancar.mjs`; `omitidos.ts` ya no se confunde con un `test.skip` dentro de un texto; y e2e con 3 trabajadores en el CI. Todo va en un solo PR; lo revisa Base.
-- **Medición de 3 trabajadores contra 2** (parte 3 de 4, condición: 10 corridas o más sin fallas nuevas): primera vuelta, 1185 s con 2 y 930 s con 3; mismas 4 fallas en las dos, por falta de WebKit, y 1 inestable con 3. Corre una tanda de 5 y 5. Si el equipo se reinicia, se rehace con `playwright test --shard=3/4 --workers=2|3`, alternando.
+- **Medición de 3 trabajadores contra 2** (parte 3 de 4, condición: 10 corridas o más sin fallas nuevas): primera vuelta, 1185 s con 2 y 930 s con 3; mismas 4 fallas en las dos, por falta de WebKit, y 1 inestable con 3. En la segunda tanda: 1201 s con 2, 899 y 956 s con 3, sin fallas nuevas; se detuvo para revisar el 275. Van 3 de 10 con 3 trabajadores. Falta ver por qué una vuelta con 3 omitió 4 pruebas más. Si el equipo se reinicia, se rehace con `playwright test --shard=3/4 --workers=2|3`, alternando.
+- **En ese mismo PR:** que al cerrar un PR sin unir también se cancelen sus corridas; en el 271 el evento de cierre no arrancó nada.
 - **Después, en otro PR:** dejar de cancelar las corridas de `develop`, si la espera ya se acortó.
 - **Entregadas del pedido 46:** 267 pasa; 260 y 259, solo por mensaje. También 244, ya unido.
 - **Orden de migraciones que di el 26-dic:** 265, 262, 266, 257, 259 y 260; staging rechaza un número menor que el último aplicado. Volver a mirarlo antes de citarlo.
@@ -94,4 +97,4 @@ RELEVO 26-dic-2026 (09:40 UTC)
 - **Cómo se resumen las sesiones:** en 0.8 × (`autoCompactWindow` − 20 mil), porque la nube trae `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=80`. La clave se lee al arrancar o reanudar; los ganchos, en vivo.
 - **Trampas al revisar:** hay una sola base local: una revisión o medición a la vez, y se reinicia con las migraciones de la rama. Aquí no hay WebKit: para imitarlo, Chromium sin la animación por CSS y con el procesador frenado. Con una hoja abierta la app aplaza el refresco en vivo, y lo propio no se relee: probar con dos personas y la hoja cerrada. Un enlace nuevo de la misma persona deja sin efecto su sesión. Al detener a un ayudante mueren también los procesos que él inició, incluido Docker. La aplicación niega cancelar corridas en GitHub: no insistir.
 - **Preguntas abiertas:** ninguna.
-- **Primer paso:** ver el CI del 271.
+- **Primer paso:** ver el CI del 272 y terminar la revisión del 275.
