@@ -125,6 +125,13 @@ export default function Muestra() {
               detalle="El de la maqueta aprobada: piezas, avance al tocar, resumen editable"
             />
             <FilaLista
+              href="/muestra/guardados"
+              icono="deshacer"
+              colorIcono="naranja"
+              titulo="Alguien lo cambió antes"
+              detalle="La tarjeta de choque al guardar, con sus seis casos"
+            />
+            <FilaLista
               href="/muestra/ajustes"
               icono="ajustes"
               colorIcono="gris"

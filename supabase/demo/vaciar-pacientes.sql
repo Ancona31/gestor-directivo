@@ -255,6 +255,8 @@ insert into vaciar_clase (tabla, clase, motivo) values
   ('public.colegiada_miembros', 'conservar', 'personas de la colegiada y su referencia de Quirófano (0810)'),
   ('public.moderadores_colegiada', 'conservar', 'moderadores de la colegiada (0810)'),
   -- 0816 · Acceso: códigos por Telegram.
+  ('privado.guardados_recibidos', 'vaciar', 'claves de guardados recibidos: apuntan a lo borrado (1308)'),
+  ('public.proteccion_guardados', 'conservar', 'interruptor de la protección de guardados (1308)'),
   ('privado.codigo_fallos', 'conservar', 'fallos de código por persona (0816)'),
   ('privado.telefonos_personal', 'conservar', 'teléfono de cada persona para mandarle sus códigos (0816)'),
   ('public.envios_codigo', 'conservar', 'bitácora de envíos de códigos, sin el código ni el teléfono (0816)'),
