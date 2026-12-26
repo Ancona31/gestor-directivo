@@ -2,7 +2,7 @@
 # Completar, deshacer y asignar el mismo pendiente dos personas A LA VEZ: dos conexiones de verdad, como `authenticated`;
 # la primera tarda en confirmar y la segunda espera el renglón. Todo dos veces: con el interruptor «piso» encendido y
 # apagado, porque aquí no debe cambiar nada. También el reintento, los dos equipos de una misma persona y dos hospitales.
-# Uso: BD_LOCAL=<base> supabase/tests/1344_completar_a_la_vez.sh   (la base ya con migraciones)
+# Uso: BD_LOCAL=<base> supabase/tests/1346_completar_a_la_vez.sh   (la base ya con migraciones)
 # Unidades propias de ids al azar, que se borran al terminar. Todo inventado.
 set -euo pipefail
 export PGHOST="${PGHOST:-localhost}" PGPORT="${PGPORT:-5432}"
@@ -49,7 +49,7 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, 
 insert into public.residentes (personal_id, unidad_id, servicio_id, grado) values
   ('$P_ANA', '$UA', '$SA', 'R2'), ('$P_BETO', '$UA', '$SA', 'R3'), ('$P_CARLA', '$UB', '$SB', 'R1');
 insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula, turno, orden_rol)
-  values ('$P_BASE', '$UA', '$SA', '99134401', 'matutino', 1), ('$P_BASE2', '$UA', '$SA', '99134402', 'vespertino', 2);
+  values ('$P_BASE', '$UA', '$SA', '99134601', 'matutino', 1), ('$P_BASE2', '$UA', '$SA', '99134602', 'vespertino', 2);
 insert into public.sesiones_dispositivo
     (id, servicio_id, unidad_id, ambito, personal_declarado_id, nombre_fijo, compartida, origen, recordado) values
   ('$ANA', '$SA', '$UA', 'personal', '$P_ANA', true, false, 'pin', true),

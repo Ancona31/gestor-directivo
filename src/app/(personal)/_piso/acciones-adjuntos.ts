@@ -304,7 +304,7 @@ export async function cerrarEstudioConFotosAccion(
   );
 }
 
-/** Las fotos de un pendiente, al abrir su tarjeta (1344). */
+/** Las fotos de un pendiente, al abrir su tarjeta (1346). */
 export async function fotosDelPendienteAccion(pendienteId: string): Promise<Resultado<Adjunto[]>> {
   return conSesion((c) => fotosDelPendiente(c, pendienteId));
 }

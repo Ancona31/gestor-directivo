@@ -211,7 +211,7 @@ begin
   r := app.fn_deshacer_respuesta_de_imagen((r ->> 'pendiente_id')::uuid);
   assert r ->> 'estado' = 'resuelto', r::text;
   r2 := pg_temp.renglon(e, 'rx_lesion');
-  assert r2 #>> '{deshecho,por,nombre}' is not null, '1344: y quién lo deshizo: ' || r2::text;
+  assert r2 #>> '{deshecho,por,nombre}' is not null, '1346: y quién lo deshizo: ' || r2::text;
   assert r2 - 'id' - 'creado_en' - 'creado_por' - 'origen' - 'nacio_de' - 'resultado' - 'deshecho' = d - 'id' - 'creado_en' - 'creado_por' - 'origen' - 'nacio_de' - 'resultado',
     'igual que antes: ' || r2::text || d::text;
   assert not exists (select from public.pendientes where estancia_id = e and tipo = 'rx_lesion' and estado = 'abierto');

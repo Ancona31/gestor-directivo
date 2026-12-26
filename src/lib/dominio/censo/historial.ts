@@ -38,7 +38,7 @@ export interface RenglonHistorial {
   creado_por?: { id: string; nombre: string | null } | null;
   cerrado_en: string | null;
   cerrado_por: { id: string; nombre: string | null } | null;
-  /** La última vez que se deshizo (1344): quién y cuándo. Lo demás es de quien lo pidió. */
+  /** La última vez que se deshizo (1346): quién y cuándo. Lo demás es de quien lo pidió. */
   deshecho?: { por: { id: string; nombre: string | null } | null; en: string } | null;
   fotos: Adjunto[];
   /**

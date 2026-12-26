@@ -196,7 +196,7 @@ export async function deshacerPendienteAccion(
   });
 }
 
-/** «Deshacer» de cada hecho reciente de la lista de Pendientes (1344). */
+/** «Deshacer» de cada hecho reciente de la lista de Pendientes (1346). */
 export async function deshacerHechoAccion(pendienteId: string, clave?: string): Promise<Resultado> {
   return conCaptura(async (c) => {
     await deshacerHecho(c, pendienteId, clave);
@@ -204,7 +204,7 @@ export async function deshacerHechoAccion(pendienteId: string, clave?: string): 
   });
 }
 
-/** «Deshacer» de asignar: `quedo`, a quien se le asignó (null: a quien lo tome) (1344). */
+/** «Deshacer» de asignar: `quedo`, a quien se le asignó (null: a quien lo tome) (1346). */
 export async function deshacerAsignacionAccion(
   pendienteId: string,
   quedo: string | null,
@@ -216,7 +216,7 @@ export async function deshacerAsignacionAccion(
   });
 }
 
-/** «Deshacer» de la foto que se acaba de guardar en un pendiente (1344). */
+/** «Deshacer» de la foto que se acaba de guardar en un pendiente (1346). */
 export async function deshacerFotoAccion(archivoId: string): Promise<Resultado> {
   return conCaptura(async (c) => {
     await deshacerFoto(c, archivoId);
@@ -224,7 +224,7 @@ export async function deshacerFotoAccion(archivoId: string): Promise<Resultado> 
   });
 }
 
-/** «Deshacer» de la captura de laboratorios que se acaba de guardar (1344). */
+/** «Deshacer» de la captura de laboratorios que se acaba de guardar (1346). */
 export async function deshacerBateriaAccion(bateriaId: string): Promise<Resultado> {
   return conCaptura(async (c) => {
     await deshacerBateria(c, bateriaId);

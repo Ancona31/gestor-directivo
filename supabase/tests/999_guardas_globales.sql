@@ -421,7 +421,7 @@ begin
     ('app.fn_actualizar_agregado(uuid, text, text, text)', '{authenticated}'),
     -- Pantallas del censo (0070)
     ('app.fn_deshacer_pendiente(uuid, uuid)', '{authenticated}'),
-    -- 1344: «Deshacer» de lo propio en Pendientes, y las fotos de cada uno.
+    -- 1346: «Deshacer» de lo propio en Pendientes, y las fotos de cada uno.
     ('app.pendiente_siguiente(public.pendientes)', '{}'),
     ('app.fn_deshacer_asignacion(uuid, uuid, uuid)', '{authenticated}'),
     ('app.fn_deshacer_foto(uuid)', '{authenticated}'),
