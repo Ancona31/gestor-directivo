@@ -28,6 +28,7 @@ import {
   detalleDeEntrega,
   estaEntregado,
   resumenEntregas,
+  sePuedeReintentar,
   type Entrega,
   type EstadoEntrega,
 } from "@/lib/acceso/resultado-envio";
@@ -202,7 +203,7 @@ function useEnvios(visible: boolean) {
 
   async function reintentar() {
     if (!resultado) return;
-    const fallaron = resultado.entregas.filter((e) => e.estado === "fallo");
+    const fallaron = resultado.entregas.filter((e) => sePuedeReintentar(e.estado));
     const sellos = fallaron
       .map((e) => resultado.datos.get(e.personaId)?.persona.sello)
       .filter((s): s is string => Boolean(s));
@@ -228,7 +229,14 @@ function useEnvios(visible: boolean) {
             ...res,
             entregas: res.entregas.map((e) => {
               const n = r.find((x) => x.personaId === e.personaId);
-              return n ? { ...e, estado: n.estado as EstadoEntrega, en: ahora } : e;
+              return n
+                ? {
+                    ...e,
+                    estado: n.estado as EstadoEntrega,
+                    en: ahora,
+                    telefonoTapado: n.telefonoTapado ?? e.telefonoTapado,
+                  }
+                : e;
             }),
           }
         : res,
@@ -999,6 +1007,8 @@ function ResultadoEnvio({
   alListo: () => void;
 }) {
   const r = resumenEntregas(resultado.entregas, { nuevos: resultado.nuevos });
+  // Quien pidió no mandar por Telegram no lo reintenta.
+  const reintentar = r.reintentar && resultado.porTelegram;
   const entregados = resultado.entregas.filter((e) => estaEntregado(e.estado));
   const faltan = resultado.entregas.filter((e) => !estaEntregado(e.estado));
   const imprimibles = faltan.filter((e) => resultado.datos.get(e.personaId)?.persona.codigo);
@@ -1018,7 +1028,7 @@ function ResultadoEnvio({
           ? ` ${resultado.yaEstaban === 1 ? "1 ya estaba" : `${resultado.yaEstaban} ya estaban`} ${dondeYaEstan}.`
           : ""}
       </Encabezado>
-      {r.reintentar ? (
+      {resultado.entregas.some((e) => e.estado === "fallo") ? (
         <Aviso tono="atencion">
           Telegram no respondió. Intenta de nuevo en unos minutos o compártelos tú.
         </Aviso>
@@ -1076,7 +1086,7 @@ function ResultadoEnvio({
       ) : null}
 
       <div className="flex flex-col gap-2.5">
-        {r.reintentar ? (
+        {reintentar ? (
           <Boton ancho="completo" tamano="grande" cargando={reintentando} onClick={alReintentar}>
             Intentar de nuevo por Telegram
           </Boton>
@@ -1089,7 +1099,7 @@ function ResultadoEnvio({
         <Boton
           ancho="completo"
           tamano="grande"
-          variante={r.reintentar ? "plano" : "primario"}
+          variante={reintentar ? "plano" : "primario"}
           onClick={alListo}
         >
           Listo

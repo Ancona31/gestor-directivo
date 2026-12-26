@@ -31,16 +31,10 @@ quirofano compromiso
 quirofano junta-hora-limite
 quirofano mover-deshacer
 quirofano tiempo-y-mover
-material contrato-tras-mover
-material empresa
 material equivalencia
-material extension-reintento
 material juego
-material ligar-persona
 material nombre-de-clave
 material observaciones-tras-respuesta
-material precio
-material precio-tras-mover
 material sistema
 material usado
 acceso camas-censables
