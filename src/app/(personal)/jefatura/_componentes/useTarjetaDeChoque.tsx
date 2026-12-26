@@ -21,7 +21,7 @@ export type TarjetaDeChoque =
       alPoner: () => void;
       /** Solo en textos: «Guardar los dos». */
       alJuntar?: () => void;
-      /** Se cerró sin poner lo propio: queda lo de ahora. */
+      /** «Dejar…»: quita de la pantalla lo propio y enseña lo de ahora. Con la X, lo escrito se queda. */
       alDejar?: () => void;
     }
   | {
@@ -67,7 +67,7 @@ export function useTarjetaDeChoque(alCerrar?: () => void): {
           <ChoqueDeGuardado
             {...comun}
             {...t}
-            alCerrar={() => {
+            alDejar={() => {
               cerrar();
               t.alDejar?.();
             }}

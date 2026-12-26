@@ -3,6 +3,7 @@ import { congelar } from "@/lib/dominio/guardado";
 import {
   activarGuardia,
   altaMedicoBase,
+  cambiarActivo,
   crearGuardia,
   editarPersona,
   fijarRotacion,
@@ -75,26 +76,149 @@ describe("casos de uso de la jefatura", () => {
     });
   });
 
-  it("los datos de un jefe los cambia un titular; el suplente, los del personal", async () => {
-    const editar = async (tipo: string, titular: boolean) => {
-      const { s, from } = sesionFalsa({
-        filas: [
-          { data: { tipo, nombre_completo: "Ana Pérez" }, error: null },
-          { data: { version: 2 }, error: null },
-        ],
+  describe("editar un dato de la ficha", () => {
+    const lo = { visto: congelar({ nombre_completo: "Ana Pérez" }), clave: CLAVE };
+    const falla = (error: ErrorFalso) => sesionFalsa({ rpc: { data: null, error } }).s;
+
+    it("manda el dato limpio, lo visto y la clave, en un solo viaje", async () => {
+      const { s, rpc, from } = sesionFalsa({ rpc: { data: { igual: false }, error: null } });
+      expect(await editarPersona(s, "p1", "nombre_completo", "  Ana   Pérez López ", lo)).toEqual({
+        resultado: { ok: true, valor: { igual: false, valor: "Ana Pérez López" } },
+        refrescar: true,
       });
-      s.jefe.titular = titular;
-      const { resultado } = await editarPersona(s, "p1", 1, "nombre_completo", "Ana Pérez López");
-      return { resultado, consultas: from.mock.calls.length };
-    };
-    const bien = { ok: true, valor: { anterior: "Ana Pérez", version: 2 } };
-    expect(await editar("jefe", false)).toEqual({
-      resultado: { ok: false, error: "Los datos de un jefe los cambia un jefe titular." },
-      consultas: 1,
+      expect(rpc.mock.calls).toEqual([
+        [
+          "fn_editar_persona",
+          {
+            p_persona: "p1",
+            p_campo: "nombre_completo",
+            p_valor: "Ana Pérez López",
+            p_visto: { nombre_completo: "Ana Pérez" },
+            p_clave: CLAVE,
+          },
+        ],
+      ]);
+      expect(from).not.toHaveBeenCalled();
     });
-    expect((await editar("jefe", true)).resultado).toEqual(bien);
-    expect((await editar("medico_base", false)).resultado).toEqual(bien);
-    expect((await editar("residente", false)).resultado).toEqual(bien);
+
+    it("la validación corta antes de tocar la base", async () => {
+      const { s, rpc } = sesionFalsa();
+      const error = async (...a: [Parameters<typeof editarPersona>[2], string | null]) =>
+        (await editarPersona(s, "p1", ...a, lo)).resultado;
+      expect(await error("nombre_completo", " x ")).toMatchObject({ ok: false });
+      expect(await error("matricula", "12")).toMatchObject({ ok: false });
+      expect(await error("grado", "R9")).toMatchObject({ ok: false });
+      expect(await error("telegram_usuario", "x".repeat(65))).toMatchObject({ ok: false });
+      expect(rpc).not.toHaveBeenCalled();
+    });
+
+    it("dice con las palabras de siempre lo que la base no deja", async () => {
+      const casos: [ErrorFalso, string][] = [
+        [
+          { code: "42501", message: "x", hint: "solo_titular" },
+          "Los datos de un jefe los cambia un jefe titular.",
+        ],
+        [{ code: "42501", message: "x" }, "No tienes permiso para este cambio."],
+        [{ code: "P0002", message: "x" }, "No se encontró a la persona."],
+        [
+          { code: "23505", message: "Ya hay alguien con esa matrícula en la unidad (matricula)" },
+          "Ya hay alguien con esa matrícula en la unidad.",
+        ],
+        [
+          { code: "22023", message: "El médico de base lleva matrícula" },
+          "El médico de base lleva matrícula.",
+        ],
+      ];
+      for (const [base, texto] of casos)
+        expect(await editarPersona(falla(base), "p1", "nombre_completo", "Ana Dos", lo)).toEqual({
+          resultado: { ok: false, error: texto },
+          refrescar: false,
+        });
+    });
+
+    it("con la protección apagada, el choque se dice como siempre, sin tarjeta", async () => {
+      const s = falla({ code: "PT409", message: "x", hint: "conflicto_version" });
+      expect(await editarPersona(s, "p1", "nombre_completo", "Ana Dos", lo)).toEqual({
+        resultado: {
+          ok: false,
+          error: "Alguien cambió esto al mismo tiempo. Se recargó: revisa y vuelve a intentarlo.",
+        },
+        refrescar: true,
+      });
+    });
+
+    it("en un choque de Telegram, el completo se lee aparte; si no se puede, va sin tarjeta", async () => {
+      const dato = { dato: "telegram_usuario", ahora: "···· ario", por: null, en: null };
+      const choque = {
+        code: "PT409",
+        message: "x",
+        hint: "dato_cambio",
+        details: JSON.stringify({ datos: [dato] }),
+      };
+      const visto = congelar({ telegram_usuario: null });
+      const con = async (lectura: Respuesta) => {
+        const { s, rpc } = sesionFalsa();
+        rpc.mockResolvedValueOnce({ data: null, error: choque }).mockResolvedValueOnce(lectura);
+        return (await editarPersona(s, "p1", "telegram_usuario", "@mio", { visto, clave: CLAVE }))
+          .resultado;
+      };
+      const filas = [{ personal_id: "p1", telegram_usuario: "@usuario" }];
+      expect(await con({ data: filas, error: null })).toMatchObject({
+        choque: { datos: [{ ahora: "@usuario" }] },
+      });
+      expect(await con({ data: null, error: { code: "42501", message: "x" } })).not.toHaveProperty(
+        "choque",
+      );
+    });
+  });
+
+  describe("baja y reactivar", () => {
+    const con = (tipo: string | null, rpc?: Respuesta) =>
+      sesionFalsa({ filas: [{ data: tipo && { tipo }, error: null }], rpc });
+
+    it("cada una es un solo paso; deshacer la baja manda el lugar del rol", async () => {
+      const baja = con("medico_base", {
+        data: { igual: false, lugar: 3, cambio: 41 },
+        error: null,
+      });
+      expect(await cambiarActivo(baja.s, "p1", false, CLAVE)).toEqual({
+        resultado: { ok: true, valor: { igual: false, lugarPrevio: 3, cambio: 41 } },
+        refrescar: true,
+      });
+      expect(baja.rpc.mock.calls).toEqual([
+        ["fn_baja_persona", { p_persona: "p1", p_clave: CLAVE }],
+      ]);
+      const vuelta = con("medico_base", {
+        data: { igual: false, lugar: 3, cambio: 41 },
+        error: null,
+      });
+      expect((await cambiarActivo(vuelta.s, "p1", true, CLAVE, 3, 40)).resultado).toEqual({
+        ok: true,
+        valor: { igual: false, lugarPrevio: null, cambio: 41 },
+      });
+      expect(vuelta.rpc.mock.calls).toEqual([
+        ["fn_reactivar_persona", { p_persona: "p1", p_lugar: 3, p_clave: CLAVE, p_cambio: 40 }],
+      ]);
+    });
+
+    it("si otra persona la cambió después, deshacer no la pisa: se dice y se refresca", async () => {
+      const { s } = con("medico_base", { data: null, error: { code: "PT409", message: "x" } });
+      const r = await cambiarActivo(s, "p1", true, CLAVE, 3, 40);
+      expect(r.refrescar).toBe(true);
+      expect(r.resultado).toMatchObject({
+        ok: false,
+        error: expect.stringContaining("Alguien cambió"),
+      });
+    });
+
+    it("la cuenta de un jefe no se da de baja desde aquí", async () => {
+      const { s, rpc } = con("jefe");
+      expect((await cambiarActivo(s, "p1", false, CLAVE)).resultado).toEqual({
+        ok: false,
+        error: "La cuenta del jefe no se da de baja desde aquí.",
+      });
+      expect(rpc).not.toHaveBeenCalled();
+    });
   });
 
   it("el error al ordenar el rol pide refrescar", async () => {

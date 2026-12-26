@@ -189,13 +189,13 @@ export function Guardias({
         accion: (clave) => fijarRotacion(nueva.ancla, nueva.orden, { visto, clave }),
         alChocar: (choque) => {
           const otra = vistoTrasChoque(visto, choque);
-          setEdicion(null);
           return {
             titulo: "La rotación ya cambió",
             tuyo: armar(otra.rotacion),
             textoDejar: "Dejar la de ahora",
             textoPoner: "Poner la mía",
             poner: () => fijar(otra, armar, mensaje),
+            dejar: () => setEdicion(null),
           };
         },
         alGuardar: () => ({ mensaje: mensaje(nueva) }),
@@ -282,13 +282,13 @@ export function Guardias({
         alChocar: (choque) => {
           const otro = vistoTrasChoque(visto, choque);
           const mio = ordenConLoDeOtros(visto.orden, otro.orden, nuevo);
-          setOrden(null);
           return {
             titulo: "El orden ya cambió",
             tuyo: mio,
             textoDejar: "Dejar el de ahora",
             textoPoner: "Poner el mío",
             poner: () => guardarOrden(mio, otro),
+            dejar: () => setOrden(null),
           };
         },
         alGuardar: (r) => {
@@ -312,13 +312,13 @@ export function Guardias({
         accion: (clave) => renombrarGuardia(id, nuevo, { visto, clave }),
         alChocar: (choque) => {
           const otro = vistoTrasChoque(visto, choque);
-          setEdicion(null);
           return {
             titulo: "El nombre ya cambió",
             tuyo: nuevo,
             textoDejar: `Dejar ${otro.nombre}`,
             textoPoner: `Poner ${nuevo}`,
             poner: () => ponerNombre(id, nuevo, otro),
+            dejar: () => setEdicion(null),
           };
         },
         alGuardar: () => ({
