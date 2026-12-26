@@ -13,13 +13,13 @@ export interface PropsModal {
   children?: ReactNode;
   /** Botones al pie, apilados a todo lo ancho (como la maqueta). */
   acciones?: ReactNode;
-  /** Ancho máximo: chico 400 · mediano 540 · grande 720 px. */
-  tamano?: "chico" | "mediano" | "grande";
+  /** Ancho máximo: chico 400 · medio 460 · mediano 540 · grande 720 px. */
+  tamano?: "chico" | "medio" | "mediano" | "grande";
   /** Si es false, tocar el velo o arrastrar no cierra (formularios largos). */
   cerrarConVelo?: boolean;
 }
 
-const anchos = { chico: 400, mediano: 540, grande: 720 } as const;
+const anchos = { chico: 400, medio: 460, mediano: 540, grande: 720 } as const;
 
 /**
  * Modal de la app: tarjeta centrada que crece y se materializa (2C) sobre el
