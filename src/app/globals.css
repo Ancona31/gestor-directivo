@@ -2561,8 +2561,12 @@ dialog.capa-fotos[open] {
 dialog.capa-fotos[data-cerrando] {
   animation: fundir var(--duracion-rapida) var(--ease-entrada) reverse both;
 }
+/* El negro es de la capa y se aclara mientras se baja la foto para cerrarla. */
+dialog.capa-fotos {
+  background: rgb(0 0 0 / var(--capa-velo, 1));
+}
 dialog.capa-fotos::backdrop {
-  background: #000;
+  background: transparent;
 }
 /* Con movimiento reducido no se desliza: la foto nueva se funde en su lugar. */
 .panel-foto-entra {
