@@ -3708,7 +3708,7 @@ export type Database = {
 { Args: { "p_mias": (string)[],"p_nota": string,"p_repetida": boolean,"p_servicio": string,"p_tengo": (string)[],"p_visto": Json }; Returns: Record<string, unknown>
                            },
 "material_revisar":
-{ Args: { "p_ahora": Json,"p_de": Json,"p_nuevo": Json,"p_visto": Json }; Returns: string
+{ Args: { "p_ahora": Json,"p_de": Json,"p_nuevo": Json,"p_repetida"?: boolean,"p_visto": Json }; Returns: string
                            },
 "material_revisar_repetido":
 { Args: { "p_ahora": Json,"p_columnas"?: Json,"p_nuevo": Json,"p_registro": string,"p_tabla": string,"p_visto": Json }; Returns: undefined
