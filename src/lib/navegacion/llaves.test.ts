@@ -176,7 +176,8 @@ describe("todo lo que se guarda en el navegador está anotado", () => {
   });
 
   it("en el historial del navegador no se guarda nada, y ningún nombre se arma al correr", () => {
-    expect(conUso("history.state")).toEqual([]);
+    // sin-red.ts no guarda: devuelve a su lugar, sin tocarlo, lo que Next tenía en esta pantalla.
+    expect(conUso("history.state")).toEqual(["src/lib/navegacion/sin-red.ts"]);
     expect(conUso(ARMADO)).toEqual([]);
   });
 
