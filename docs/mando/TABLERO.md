@@ -41,8 +41,8 @@ Cada módulo tiene una sola sesión hasta terminar la aplicación: al llenarse g
 | 2026-12-25-1 · Que los guiones midan lo que ve la persona, y punto de partida de los guardados de la fase 1 | Rendimiento | 25-dic-2026 | Terminado y unido (PR 230). Para la fase 3: con la base lejos, otra persona ve lo guardado en 2.0 s de mediana, justo en la meta | — |
 | 2026-12-24-10 · Fase 1: plan de la regla que protege los guardados, pérdida de alergias reproducida y maqueta del aviso | Base | 24-dic-2026 | Plan revisado, aceptado y unido (PR 228). Reparto de dueños de `base.md` confirmado. Los guardados de poco efecto van al final, dentro de la fase. Maqueta aprobada el 25-dic | — |
 | 2026-12-25-2 · Fase 1: construir las piezas comunes, con el interruptor apagado (dos PR) | Base | 25-dic-2026 | Terminado y unido (PR 233 y 234). Cada módulo la aplica en su pedido | — |
-| 2026-12-25-3 · Ajuste de permisos entre jefes. Migración final: 1310 | Acceso | 25-dic-2026 | Construido y revisado (PR 231). Falta ponerlo al día, con su número final | Base, por el orden de números |
-| 2026-12-25-4 · Regla del código de Telegram de un jefe titular. Migración final: 1311 | Acceso | 25-dic-2026 | Construido y revisado (PR 232). Falta ponerlo al día, con su número final | Base, por el orden de números |
+| 2026-12-25-3 · Ajuste de permisos entre jefes. Migración final: 1310 | Acceso | 25-dic-2026 | Terminado, revisado y unido (PR 231) | — |
+| 2026-12-25-4 · Regla del código de Telegram de un jefe titular. Migración final: 1311 | Acceso | 25-dic-2026 | Construido, revisado y al día (PR 232). Le falta una prueba, repetida por una falla de Piso que no es de este cambio | Pruebas automáticas |
 | 2026-12-25-5 · El guion que mide los guardados se atora en el egreso | Rendimiento | 25-dic-2026 | Terminado y unido (PR 235); egreso medido en 0.27 s, 0.47 s con la base lejos. Halló que un aviso tapa «Deshacer» al egresar: corregido en el PR 240 | — |
 | 2026-12-26-1 · Correcciones de Piso: radiografías, evidencia e impresión; «Cómo va la guardia»; foto obligatoria (tres PR) | Piso | 25-dic-2026 | A (PR 240) y C (PR 242) pasaron la segunda revisión de Rendimiento. Las dos se unen por el 242, que incluye el 240, al ponerlo al día con el 234. Con «No aplica» la foto se queda en el expediente. B en PR 241: pasó la segunda revisión de Quirófano (2026-12-26-8). Falta un caso menor (urgencia desprogramada), que se une con su prueba en verde, sin otra revisión. Decidido por el PM: un prioritario del jefe «Con foto» detiene el alta hasta tener la foto o «No aplica». Luego un PR con la entrega de guardia y «Cirugías hoy» del jefe, que ya hace la sesión de relevo. Alergias, de la fase 1, tiene prioridad cuando Base una sus piezas | Piso |
 | 2026-12-26-2 · Maqueta: completar pendientes con menos toques y antecedentes en un toque | Piso | 25-dic-2026 | Maqueta lista: https://claude.ai/artifact/Fmn6ZE4cNkHdENBJ2sA8yR. Aprobadas la A para completar y los antecedentes en el renglón. Las construye Piso: antecedentes junto con alergias de la fase 1, porque tocan lo mismo; luego la A | Piso |
@@ -55,7 +55,7 @@ Cada módulo tiene una sola sesión hasta terminar la aplicación: al llenarse g
 | 2026-12-26-16 · Entrega de guardia: reproducir si una cirugía sale dos veces y, si pasa, corregirlo | Piso | 26-dic-2026 | Reproducido: sí pasa, en dos casos. Causa y pasos ya los tiene Piso; PR 248 (7acf3ae8, incluye el 241): pasa la revisión de Quirófano (2026-12-26-26); se une en su turno. Una falla menor nueva, de una captura tardía, va en el siguiente PR de la entrega. Lo de dos cirugías espera a Ángel; la consulta está lista en `piso/entrega-dos-cirugias`. Decidido por el PM: cuenta la hora de entrada con la que se cierra la cirugía | Pruebas automáticas |
 | 2026-12-26-18 · Fase 1 en Piso: alergias, crónicas y anticoagulante, con los antecedentes en su renglón. Provisionales 1400 a 1419 | Piso | 26-dic-2026 | Mandado; parte del PR 242, sin esperar a que se una | Piso |
 | 2026-12-26-19 · Completar pendientes, opción A | Piso | 26-dic-2026 | Mandado; después del 18 | Piso |
-| 2026-12-26-20 · Fase 1 en Acceso. Provisionales 1420 a 1439 | Acceso | 26-dic-2026 | Mandado, a la vez que pone al día los PR 231 y 232 | Acceso |
+| 2026-12-26-20 · Fase 1 en Acceso. Provisionales 1420 a 1439 | Acceso | 26-dic-2026 | En curso, en dos PR. El primero es el 251, con lo de la colegiada que espera Quirófano: lo revisa Base (2026-12-26-33). El segundo, el cierre, en construcción | Base y Acceso |
 | 2026-12-26-21 · Fase 1 en Material. Provisionales 1440 a 1459 | Material | 26-dic-2026 | Mandado, mientras corre el PR 238 | Material |
 | 2026-12-26-22 · Fase 1 en Quirófano. Provisionales 1460 a 1479 | Quirófano | 26-dic-2026 | En curso; el primer PR (cirujano, sangre y notas) ya está abierto. Las 20 funciones que ninguna pantalla usa pierden el permiso, sin borrarse. Las personas de la colegiada esperan a Acceso | Quirófano |
 | 2026-12-26-31 · «Dejar…» en la tarjeta de choque quita lo que no se guardó | Base | 26-dic-2026 | Mandado; antes que la fase 2 | Base |
@@ -109,11 +109,11 @@ Las preguntas sin prisa de cada módulo están en su relevo, en `docs/estado/mod
 
 ## Números de migración apartados
 
-La última en `develop` es la 1309.
+La última en `develop` es la 1310.
 
 | Del | Al | Sesión | Pedido |
 |---|---|---|---|
-| 1310 | 1311 | Acceso | PR 231 y 232 |
+| 1311 | 1311 | Acceso | PR 232 |
 | 1312 | 1312 | Material | PR 238 |
 | 1313 | 1313 | Piso | PR 241 |
 | 1314 | 1315 | Piso | PR 240 y 242 |
@@ -121,4 +121,4 @@ La última en `develop` es la 1309.
 | 1317 | 1317 | Base | Pedido 2026-12-26-25 |
 | 1318 | 1318 | Piso | PR 248 |
 
-Del 1319 en adelante está libre: el número se da al ir a unir, en el orden en que cada PR quede listo. Los PR 231 y 232 todavía dicen 1324 y 1325: cambian a 1310 y 1311 al ponerse al día.
+Del 1319 en adelante está libre: el número se da al ir a unir, en el orden en que cada PR quede listo.
