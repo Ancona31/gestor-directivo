@@ -134,6 +134,7 @@ Salió de los relevos. El detalle está en `docs/estado/modulos/`.
 | Falla al corregir el material usado después de anular un cierre (hallada por lectura) | Material |
 | En iPhone, si se desliza justo mientras carga, la barra de arriba se ve transparente un instante. Menor | Estética, o Piso si se atiende antes |
 | El Censo dice «Sin laboratorios» si solo hay estudios no básicos | Piso |
+| En «Marcar grave», con «Otro motivo» escrito, ir a otra pantalla y regresar con «atrás» borra lo escrito; revisar los otros pasos de salida, que usan la misma pieza (`EmbudoPasos.tsx`). Hallado por Base; ya está en `develop` | Piso, después de cerrar sus PR abiertos |
 | Si algún día se permite cambiar el hospital anfitrión de una colegiada, guardar quién lo era en cada momento, para que el historial no cambie de nombre | Quirófano, con Base |
 | Desde la app solo se puede dar de alta el primer hospital (fase 6). Esa pantalla lleva el aviso importante para elegir bien la hora del hospital, con maqueta | Base, con Acceso |
 
