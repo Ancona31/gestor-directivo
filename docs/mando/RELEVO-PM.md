@@ -17,7 +17,7 @@ Lo que solo estaba en la conversación. El estado de cada pedido está en `TABLE
 | 265 Base, tipos de cuenta | 1319 | Lo revisa Acceso (44). Antes del 251; si el 251 queda listo primero, darle otro número. Archivos vistos |
 | 259 y 260 Base, fase 2 | Por dar | Los revisa Rendimiento (46). 259 después de Acceso y Piso; 260 al final, con `develop` al día. Archivos vistos |
 
-   Sin migración: 258 (lo revisa Material, 45) y luego 261 (Acceso, 44); 267 (Rendimiento, 46). Archivos vistos; 247 (Configuración en vivo: Quirófano corrige y Material comprueba).
+   Sin migración: 261 (Acceso, 44); 267 (Rendimiento, 46). Archivos vistos; 247 (Configuración en vivo: Quirófano corrige y Material comprueba).
 
 3. **Unir uno puede hacer chocar a los siguientes.** Le pasó al 241 después del 231 y el 232. Al unir, ver `mergeable_state` de los que siguen y pedir el arreglo de inmediato; si son de una misma sesión, que los junte.
 4. **La cola de pruebas es lo que retrasa todo:** unas 20 máquinas a la vez y cerca de una hora por PR. El PR 264, ya unido, la acorta. Al unir varios seguidos, la app se publica antes que su base: Rendimiento avisará cuando staging tenga hasta la 1318, y entonces se le dice a Ángel que ya puede probar. Pedir a las sesiones que no suban commits a medias y que junten PR. No cancelar corridas: el permiso se negó y no se busca otra forma.
