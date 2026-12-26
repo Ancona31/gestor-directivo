@@ -343,7 +343,12 @@ begin
   c := app.fn_registrar_compartido(pg_temp.k('doc'));
   assert c ->> 'archivo_id' = pg_temp.k('doc')::text;
   assert pg_temp.lecturas(pg_temp.k('doc'), 'compartir') = 1;
+  -- Imprimir (1400): con su propia acción, sin contar como compartido
+  c := app.fn_registrar_impreso(pg_temp.k('doc'));
+  assert c ->> 'archivo_id' = pg_temp.k('doc')::text;
+  assert pg_temp.lecturas(pg_temp.k('doc'), 'imprimir') = 1 and pg_temp.lecturas(pg_temp.k('doc'), 'compartir') = 1;
   assert pg_temp.error_de(format($q$select app.fn_registrar_compartido('%s')$q$, pg_temp.k('tac'))) like 'P0002:%', 'pendiente';
+  assert pg_temp.error_de(format($q$select app.fn_registrar_impreso('%s')$q$, pg_temp.k('tac'))) like 'P0002:%', 'pendiente';
   -- Editar los datos (no el contenido)
   assert (app.fn_editar_adjunto(pg_temp.k('rx_adj'), 'rx', 'Cadera derecha AP y lateral', p_version_leida => 1)).version = 2;
   assert pg_temp.error_de(format($q$select app.fn_editar_adjunto('%s', 'rx', 'X', p_version_leida => 1)$q$, pg_temp.k('rx_adj')))
@@ -363,6 +368,7 @@ begin
   assert app.adjuntos_de_estancia(pg_temp.k('p1')) = '[]'::jsonb;
   assert pg_temp.error_de(format($q$select * from app.fn_abrir_archivo('%s')$q$, pg_temp.k('rx'))) like 'P0002:%';
   assert pg_temp.error_de(format($q$select app.fn_registrar_compartido('%s')$q$, pg_temp.k('rx'))) like 'P0002:%';
+  assert pg_temp.error_de(format($q$select app.fn_registrar_impreso('%s')$q$, pg_temp.k('rx'))) like 'P0002:%';
   assert pg_temp.error_de(format($q$select app.fn_reservar_adjunto('%s', 'estudio', 'image/jpeg', 1000, p_modalidad => 'rx')$q$,
                                  pg_temp.k('p1'))) like 'P0002:%';
   assert pg_temp.error_de(format($q$select app.fn_editar_adjunto('%s', 'rx', 'X')$q$, pg_temp.k('rx_adj'))) like 'P0002:%';
@@ -373,6 +379,7 @@ begin
   assert (select count(*) from public.adjuntos) = 0, 'quirófano no ve adjuntos';
   assert pg_temp.error_de(format($q$select * from app.fn_abrir_archivo('%s')$q$, pg_temp.k('rx'))) like 'P0002:%';
   assert pg_temp.error_de(format($q$select app.fn_registrar_compartido('%s')$q$, pg_temp.k('rx'))) like '42501:%';
+  assert pg_temp.error_de(format($q$select app.fn_registrar_impreso('%s')$q$, pg_temp.k('rx'))) like '42501:%';
 end $$;
 
 -- ── 6. Anulación (solo el jefe, con motivo) ────────────────────────────────────
@@ -405,6 +412,7 @@ begin
   assert jsonb_array_length(app.adjuntos_de_estancia(pg_temp.k('p1'))) = 1, 'el personal ya no ve el anulado';
   assert pg_temp.error_de(format($q$select * from app.fn_abrir_archivo('%s')$q$, pg_temp.k('rx'))) like 'P0002:%';
   assert pg_temp.error_de(format($q$select app.fn_registrar_compartido('%s')$q$, pg_temp.k('rx'))) like 'P0002:%';
+  assert pg_temp.error_de(format($q$select app.fn_registrar_impreso('%s')$q$, pg_temp.k('rx'))) like 'P0002:%';
   assert pg_temp.error_de(format($q$select app.fn_editar_adjunto('%s', 'rx', 'Y')$q$, pg_temp.k('rx_adj'))) like 'P0002:%'
          or pg_temp.error_de(format($q$select app.fn_editar_adjunto('%s', 'rx', 'Y')$q$, pg_temp.k('rx_adj'))) like 'P0001:%';
 end $$;

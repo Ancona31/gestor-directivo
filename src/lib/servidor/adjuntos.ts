@@ -136,21 +136,29 @@ export async function urlDeAdjunto(
   });
 }
 
-/**
- * Registra que el adjunto salió de la plataforma con el menú de compartir del teléfono (quién:
- * la sesión y la persona declarada; cuándo; cuál). No comparte nada por sí mismo; llamarlo
- * ANTES de abrir el menú, para que quede aunque se cancele.
- */
-export async function registrarAdjuntoCompartido(
+/** El registro de una salida del adjunto (quién: la sesión y la persona declarada; cuándo; cuál). */
+async function registrarSalida(
   cliente: Cliente,
+  funcion: "fn_registrar_compartido" | "fn_registrar_impreso",
   archivoId: string,
 ): Promise<{ archivoId: string; registradoEn: Date }> {
-  const { data, error } = await cliente
-    .schema("app")
-    .rpc("fn_registrar_compartido", { p_archivo: archivoId });
+  const { data, error } = await cliente.schema("app").rpc(funcion, { p_archivo: archivoId });
   if (error || !data) {
-    throw new Error(`No se pudo registrar el compartido: ${error?.message ?? "sin respuesta"}`);
+    throw new Error(`No se pudo registrar la salida: ${error?.message ?? "sin respuesta"}`);
   }
   const r = data as { archivo_id: string; registrado_en: string };
   return { archivoId: r.archivo_id, registradoEn: new Date(r.registrado_en) };
+}
+
+/**
+ * Registra que el adjunto salió de la plataforma con el menú de compartir del teléfono. No comparte
+ * nada por sí mismo; llamarlo ANTES de abrir el menú, para que quede aunque se cancele.
+ */
+export function registrarAdjuntoCompartido(cliente: Cliente, archivoId: string) {
+  return registrarSalida(cliente, "fn_registrar_compartido", archivoId);
+}
+
+/** Registra que el adjunto se mandó a imprimir (1400). También ANTES de abrir la ventana. */
+export function registrarAdjuntoImpreso(cliente: Cliente, archivoId: string) {
+  return registrarSalida(cliente, "fn_registrar_impreso", archivoId);
 }
