@@ -1,8 +1,8 @@
--- 1365 · Repetir por mala señal el pedido, la marca a mano, el material usado, el Excel y los grupos de un contrato, con dos
--- hospitales. Lo de dos personas a la vez está en guardados_material.sh; las cuentas, en 1365_material_cuentas_que_guardan, y el por qué, en 1365_material_por_que_en_el_pedido.
+-- 1455 · Repetir por mala señal el pedido, la marca a mano, el material usado, el Excel y los grupos de un contrato, con dos
+-- hospitales. Lo de dos personas a la vez está en guardados_material.sh; las cuentas, en 1456_material_cuentas_que_guardan, y el por qué, en 1457_material_por_que_en_el_pedido.
 begin;
 
-create function pg_temp.k(n text) returns uuid language sql immutable as $$ select md5('1365-' || n)::uuid $$;
+create function pg_temp.k(n text) returns uuid language sql immutable as $$ select md5('1455-' || n)::uuid $$;
 create function pg_temp.soy(n text) returns void language sql as $$
   select set_config('request.jwt.claim.sub', pg_temp.k(n)::text, true),
          set_config('request.jwt.claims', format('{"session_id": "%s"}', pg_temp.k('sesion-' || n)), true) $$;
@@ -41,7 +41,7 @@ begin
     perform pg_temp.soy(case h when 'a' then 'ana' else 'carla' end);
     hoy := app.hoy_del_servicio(pg_temp.k('s' || h));
     select * into x from app.fn_agregar_contrato_material(null, '{"nombre": "Empresa Ficticia"}', jsonb_build_object(
-      'numero', 'LP-1365', 'anio', extract(year from hoy)::integer, 'vigente_desde', hoy - 100, 'vigente_hasta', hoy + 100),
+      'numero', 'LP-1455', 'anio', extract(year from hoy)::integer, 'vigente_desde', hoy - 100, 'vigente_hasta', hoy + 100),
       '[{"nombre": "Grupo uno", "claves": ["060.725.1642"]}]');
     v_e := (app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', p_clave_idempotencia => gen_random_uuid(),
       p_nombre_completo => 'Paciente ' || h, p_via_ingreso => 'urgencias', p_nss => '910000000' || case h when 'a' then '1' else '2' end,

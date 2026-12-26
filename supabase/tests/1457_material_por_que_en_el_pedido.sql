@@ -1,4 +1,4 @@
--- Pruebas de 1365 (por qué está así el pedido, `vuelve_por` y `sin_hora`; el pedido en texto que ya tiene fecha, y el pendiente que
+-- Pruebas de 1455 (por qué está así el pedido, `vuelve_por` y `sin_hora`; el pedido en texto que ya tiene fecha, y el pendiente que
 -- no se cancela al cerrar tarde la nota). Dos unidades: A (a1/b1), con jefa f1, residente
 -- d6 y proveedora d3; B (a2/b2), la vecina, con jefe f2, residente d8 y proveedor d4. Todo inventado.
 -- Todo corre en una transacción (now() no avanza): pg_temp.pasa_una_hora() atrasa lo ya guardado.
@@ -20,7 +20,7 @@ begin
   raise exception 'Debió fallar: %', consulta;
 end $$;
 create or replace function pg_temp.u(n text) returns uuid
-language sql immutable as $$ select ('00000000-0000-0000-0000-0000001365' || n)::uuid $$;
+language sql immutable as $$ select ('00000000-0000-0000-0000-0000001455' || n)::uuid $$;
 create or replace function pg_temp.como(n text) returns void
 language sql as $$
   select set_config('request.jwt.claim.sub', pg_temp.u(n)::text, true),

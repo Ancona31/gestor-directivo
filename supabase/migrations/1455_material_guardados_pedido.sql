@@ -1,4 +1,4 @@
--- 1365 · Material: el pedido, la marca a mano, el material usado y el Excel usan la regla de Base (1308 y 1309).
+-- 1455 · Material: el pedido, la marca a mano, el material usado y el Excel usan la regla de Base (1308 y 1309).
 -- Con el módulo «material» apagado, o sin `p_visto`, todo se guarda como antes. No dependen del interruptor el punto 7 y repetir
 -- por mala señal: contesta lo mismo solo si nadie cambió lo que esa persona dejó; si alguien lo cambió, se rechaza.
 --
@@ -31,7 +31,7 @@ declare
 begin
   foreach cambio slice 1 in array p_cambios loop
     if (length(def) - length(replace(def, cambio[1], ''))) / length(cambio[1]) <> 1 then
-      raise exception '% cambió: revisa 1365 (%)', p_funcion, cambio[1];
+      raise exception '% cambió: revisa 1455 (%)', p_funcion, cambio[1];
     end if;
     def := replace(def, cambio[1], cambio[2]);
   end loop;
@@ -151,7 +151,7 @@ $v$, $v$  v_conservadas integer;
   v_ya jsonb;
 $v$],
     [$v$  if p.id is not null and p_clave is not null and p.clave_idempotencia = p_clave then$v$,
-     $v$  -- 1365: con lo visto, repetir contesta lo mismo solo si aquel pedido sigue como esta persona lo dejó.
+     $v$  -- 1455: con lo visto, repetir contesta lo mismo solo si aquel pedido sigue como esta persona lo dejó.
   if v_protegido then
     v_ya := app.guardado_repetido(p_clave, 'pedir_material', jsonb_build_object('cirugia', p_cirugia, 'estancia', p_estancia,
               'opciones', p_opciones, 'observaciones', p_observaciones, 'visto', p_visto));
@@ -167,7 +167,7 @@ $v$],
                                           v_obs, p_visto, true);
   end if;
   if v_ya is not null or not v_protegido and p.id is not null and p_clave is not null and p.clave_idempotencia = p_clave then$v$],
-    -- 1365: con lo visto, la versión (que sube con cada respuesta del proveedor) solo cuenta si no hay pedido por opciones.
+    -- 1455: con lo visto, la versión (que sube con cada respuesta del proveedor) solo cuenta si no hay pedido por opciones.
     [$v$and (p.id is not null or p_version is not null) then$v$,
      $v$and (p.id is null and p_version is not null or p.id is not null and not v_protegido) then$v$],
     [$v$  -- La respuesta de Piso queda en «Sí» y su pendiente$v$,
@@ -204,7 +204,7 @@ end $$;
 revoke all on function app.fn_pedir_material(uuid, uuid, jsonb, text, integer, uuid, jsonb) from public, anon, service_role;
 grant execute on function app.fn_pedir_material(uuid, uuid, jsonb, text, integer, uuid, jsonb) to authenticated;
 comment on function app.fn_pedir_material(uuid, uuid, jsonb, text, integer, uuid, jsonb) is
-  'Pide el material o cambia el pedido. guardado: revisa opciones y observaciones en app.material_pedido_protegido (1365).';
+  'Pide el material o cambia el pedido. guardado: revisa opciones y observaciones en app.material_pedido_protegido (1455).';
 
 -- ── 3. La marca a mano ──────────────────────────────────────────────────────────────────────────
 -- p_visto: {"<id de la opción>": "confirmada|sin_existencia" o null}: lo marcado a mano en cada una.
@@ -284,7 +284,7 @@ end $$;
 revoke all on function app.fn_marcar_opcion_material(uuid, text, integer, jsonb, uuid) from public, anon, service_role;
 grant execute on function app.fn_marcar_opcion_material(uuid, text, integer, jsonb, uuid) to authenticated;
 comment on function app.fn_marcar_opcion_material(uuid, text, integer, jsonb, uuid) is
-  'La jefatura marca una opción a mano. guardado: revisa lo marcado en cada opción con app.material_revisar (1365).';
+  'La jefatura marca una opción a mano. guardado: revisa lo marcado en cada opción con app.material_revisar (1455).';
 
 -- ── 4. El material usado ────────────────────────────────────────────────────────────────────────
 -- Una pieza se reconoce por su clave y su medida fija; lo que se compara es cuántas, o cuántas de cada medida.
@@ -369,7 +369,7 @@ $v$, $v$  v_orden integer := 0;
   v_repetida boolean := false;
 $v$],
     [$v$  if u.id is not null and p_clave is not null and u.clave_idempotencia = p_clave then$v$,
-     $v$  -- 1365: con lo visto, repetir contesta lo mismo solo si sigue lo que esta persona anotó (más abajo, pieza por pieza).
+     $v$  -- 1455: con lo visto, repetir contesta lo mismo solo si sigue lo que esta persona anotó (más abajo, pieza por pieza).
   if v_protegido then
     v_repetida := app.guardado_repetido(p_clave, 'guardar_material_usado',
                     jsonb_build_object('cirugia', p_cirugia, 'datos', p_datos, 'visto', p_visto)) is not null;
@@ -380,7 +380,7 @@ $v$],
      $v$  if u.id is not null and u.version is distinct from p_version and not v_protegido then$v$],
     [$v$  if u.id is null then
     insert into public.material_usado ($v$,
-     $v$  -- 1365: pieza por pieza; lo que esta persona no tocó se queda como esté.
+     $v$  -- 1455: pieza por pieza; lo que esta persona no tocó se queda como esté.
   if v_protegido and u.id is not null then
     select * into s from app.material_usado_protegido(v_servicio, u, v_opcion, v_no, v_filas, p_visto, v_repetida);
     if v_repetida or not s.escribe then
@@ -418,7 +418,7 @@ end $$;
 revoke all on function app.fn_guardar_material_usado(uuid, jsonb, integer, uuid, jsonb) from public, anon, service_role;
 grant execute on function app.fn_guardar_material_usado(uuid, jsonb, integer, uuid, jsonb) to authenticated;
 comment on function app.fn_guardar_material_usado(uuid, jsonb, integer, uuid, jsonb) is
-  'El material usado en una cirugía. guardado: revisa pieza por pieza en app.material_usado_protegido (1365).';
+  'El material usado en una cirugía. guardado: revisa pieza por pieza en app.material_usado_protegido (1455).';
 
 -- ── 5. El Excel del contrato ────────────────────────────────────────────────────────────────────
 -- Los precios de hoy, para mandarlos como vistos al aplicar: {clave: precio o null}.
@@ -438,7 +438,7 @@ declare
   aplicar text := pg_temp.parchar('app.fn_aplicar_excel_material(uuid, integer, uuid, jsonb, jsonb, jsonb)', array[
     ['p_decisiones jsonb)', 'p_decisiones jsonb, p_visto jsonb DEFAULT NULL::jsonb)'],
     [$v$  select * into imp from public.importaciones_contrato x
-$v$, $v$  if p_visto is not null and app.guardados_protegidos('material') then  -- 1365: la misma clave con otros datos no pasa
+$v$, $v$  if p_visto is not null and app.guardados_protegidos('material') then  -- 1455: la misma clave con otros datos no pasa
     perform app.guardado_repetido(p_idempotencia, 'aplicar_excel_material', jsonb_build_object('contrato', p_contrato,
       'version', p_version, 'archivo', p_archivo, 'renglones', p_renglones, 'decisiones', p_decisiones, 'visto', p_visto));
   end if;
@@ -456,7 +456,7 @@ $v$],
     end if;
     return query select imp.id, c.version, true;$v$],
     [$v$  -- Foto para deshacer: $v$,
-     $v$  -- 1365: el precio que alguien puso después del cotejo no se pisa sin verlo.
+     $v$  -- 1455: el precio que alguien puso después del cotejo no se pisa sin verlo.
   if p_visto is not null then
     perform 1 from public.contrato_claves k where k.contrato_id = c.id and k.servicio_id = j.servicio_id order by k.id for update;
     perform app.material_revisar(
@@ -476,7 +476,7 @@ $v$],
   ]);
   deshacer text := pg_temp.parchar('app.fn_deshacer_excel_material(uuid, integer)', array[
     [$v$  -- Nada de lo que tocó cambió después.
-$v$, $v$  -- 1365: primero se apartan sus filas; un precio que se guarda a la vez se espera y se ve abajo.
+$v$, $v$  -- 1455: primero se apartan sus filas; un precio que se guarda a la vez se espera y se ve abajo.
   perform 1 from public.contrato_claves k
     where k.servicio_id = j.servicio_id and (k.contrato_id = c.id or imp.despues ? k.id::text) order by k.id for update;
   perform 1 from public.contrato_grupos g
@@ -492,12 +492,12 @@ end $$;
 revoke all on function app.fn_aplicar_excel_material(uuid, integer, uuid, jsonb, jsonb, jsonb, jsonb) from public, anon, service_role;
 grant execute on function app.fn_aplicar_excel_material(uuid, integer, uuid, jsonb, jsonb, jsonb, jsonb) to authenticated;
 comment on function app.fn_aplicar_excel_material(uuid, integer, uuid, jsonb, jsonb, jsonb, jsonb) is
-  'Aplica el Excel de un contrato, todo o nada. guardado: exige la versión del contrato y revisa cada precio con app.material_revisar (1365).';
+  'Aplica el Excel de un contrato, todo o nada. guardado: exige la versión del contrato y revisa cada precio con app.material_revisar (1455).';
 comment on function app.fn_deshacer_excel_material(uuid, integer) is
   'Regresa un contrato a como estaba antes de su Excel. guardado: exige que nada de lo que tocó haya cambiado, fila por fila.';
 
 -- ¿La carga cambió algo? Subir el mismo Excel no escribe nada en el contrato: no hay qué deshacer. Las cargas de antes de
--- 1365 no guardaron la versión en su foto: cuentan como que sí.
+-- 1455 no guardaron la versión en su foto: cuentan como que sí.
 create function app.carga_excel_cambio(p_antes jsonb, p_despues jsonb) returns boolean
 language sql immutable set search_path = pg_catalog, pg_temp as $$
   select exists (select from jsonb_each_text(p_despues) d
@@ -601,18 +601,18 @@ revoke all on function app.fn_agregar_contrato_material(uuid, jsonb, jsonb, json
 grant execute on function app.fn_agregar_contrato_material(uuid, jsonb, jsonb, jsonb, uuid),
   app.fn_agregar_grupos_contrato(uuid, jsonb, integer, uuid) to authenticated;
 comment on function app.fn_agregar_contrato_material(uuid, jsonb, jsonb, jsonb, uuid) is
-  'guardado: solo agrega un contrato nuevo; repetirlo con la misma clave contesta el mismo (1365).';
+  'guardado: solo agrega un contrato nuevo; repetirlo con la misma clave contesta el mismo (1455).';
 comment on function app.fn_agregar_grupos_contrato(uuid, jsonb, integer, uuid) is
-  'guardado: solo agrega, y lo que ya está en el contrato se queda como está; repetirlo con la misma clave contesta lo mismo (1365).';
+  'guardado: solo agrega, y lo que ya está en el contrato se queda como está; repetirlo con la misma clave contesta lo mismo (1455).';
 
 -- ── 7. Por qué está así el pedido ───────────────────────────────────────────────────────────────
 alter table public.solicitudes_material add column desconfirmada_en timestamptz,
   add column desconfirmada_por text check (desconfirmada_por in ('cirugia', 'fecha')),
   add constraint solicitudes_material_desconfirmada check ((desconfirmada_en is null) = (desconfirmada_por is null));
 comment on column public.solicitudes_material.desconfirmada_en is
-  'Cuándo se borró sola la confirmación a mano de la jefatura. Se vacía al confirmar, contestar o cambiar el pedido, o si regresa a la cirugía de la que salió (1365).';
+  'Cuándo se borró sola la confirmación a mano de la jefatura. Se vacía al confirmar, contestar o cambiar el pedido, o si regresa a la cirugía de la que salió (1455).';
 comment on column public.solicitudes_material.desconfirmada_por is
-  'Por qué se borró: el pedido pasó a la siguiente cirugía, o su día cambió, llegó o se quitó (1365).';
+  'Por qué se borró: el pedido pasó a la siguiente cirugía, o su día cambió, llegó o se quitó (1455).';
 
 -- El pedido en texto, confirmado a mano en p_confirmado, que ya tiene fecha. Lo de una cirugía ya hecha no cambia. Interna: la
 -- llama app.material_tras_mover con lo de su propia fila.
@@ -642,7 +642,7 @@ declare
   def text := pg_temp.parchar(f, array[
     [$v$update public.solicitudes_material set cirugia_id = null where id = m.id;$v$,
      $v$update public.solicitudes_material
-         set cirugia_id = null,  -- 1365: y si estaba confirmado a mano, se recuerda
+         set cirugia_id = null,  -- 1455: y si estaba confirmado a mano, se recuerda
              desconfirmada_en = case when m.estado = 'confirmado' and m.confirmada_via = 'jefe' then now() else desconfirmada_en end,
              desconfirmada_por = case when m.estado = 'confirmado' and m.confirmada_via = 'jefe' then 'cirugia' else desconfirmada_por end
        where id = m.id;$v$]
@@ -652,14 +652,14 @@ declare
   ligar constant text := 'update public.solicitudes_material set cirugia_id = c.id where id = m.id;';
 begin
   if (length(def) - length(replace(def, ligar, ''))) / length(ligar) <> 2 then
-    raise exception 'app.material_al_operar cambió cómo liga: revisa 1365';
+    raise exception 'app.material_al_operar cambió cómo liga: revisa 1455';
   end if;
   def := replace(def, ligar, 'update public.solicitudes_material set cirugia_id = c.id, desconfirmada_en = null, desconfirmada_por = null where id = m.id;');
   -- Al cerrar tarde la nota, el pendiente que ya sirve para la siguiente cirugía se queda, aunque sea anterior a la salida:
   -- si después de salir alguien repitió «Sí requiere», inició el protocolo o pidió material (el criterio de 1342). Sin horas de
   -- quirófano no se puede saber: como antes.
   if (length(def) - length(replace(def, cierra, ''))) / length(cierra) <> 1 then
-    raise exception 'app.material_al_operar cambió cómo cierra: revisa 1365';
+    raise exception 'app.material_al_operar cambió cómo cierra: revisa 1455';
   end if;
   execute replace(def, cierra, cierra || $v$
      and (coalesce(c.salida_quirofano, c.entrada_quirofano) is null or app.material_sin_senas_de_otra(c))$v$);
@@ -669,7 +669,7 @@ begin
   execute pg_temp.parchar('app.material_tras_mover()', array[
     [$v$    perform app.material_al_dia(new.id);
 $v$, $v$    perform app.material_al_dia(new.id);
-    -- 1365: `new` es como estaba al ligarse; lo confirmado después, ya con su fecha a la vista, se queda.
+    -- 1455: `new` es como estaba al ligarse; lo confirmado después, ya con su fecha a la vista, se queda.
     if old.cirugia_id is null and new.estado = 'confirmado' then
       perform app.material_texto_con_fecha(new.id, new.confirmada_en);
     end if;
@@ -689,7 +689,7 @@ $v$]
   -- En texto no pasa por material_recalcular: al marcarlo o cambiarlo, el por qué tampoco aplica ya.
   execute pg_temp.parchar('app.fn_marcar_material(uuid, uuid, public.estado_material)', array[
     [$v$         opcion_confirmada = null
-   where id = m.id returning * into m;$v$, $v$         opcion_confirmada = null, desconfirmada_en = null, desconfirmada_por = null  -- 1365
+   where id = m.id returning * into m;$v$, $v$         opcion_confirmada = null, desconfirmada_en = null, desconfirmada_por = null  -- 1455
    where id = m.id returning * into m;$v$]
   ]);
   execute pg_temp.parchar('app.fn_pedir_material_simple(uuid, text, uuid)', array[
@@ -699,7 +699,7 @@ $v$]
   -- Al cambiar de día. Aquí todavía está la marca, aunque Quirófano ya haya puesto el pedido en «Solicitado».
   execute pg_temp.parchar('app.material_al_dia(uuid)', array[
     [$v$    perform app.material_reconfirmar(m.id, m.servicio_id);
-$v$, $v$    update public.solicitudes_material x set desconfirmada_en = now(), desconfirmada_por = 'fecha'  -- 1365
+$v$, $v$    update public.solicitudes_material x set desconfirmada_en = now(), desconfirmada_por = 'fecha'  -- 1455
      where x.id = m.id and exists (select from public.solicitud_material_opciones o
                                     where o.solicitud_id = m.id and o.servicio_id = m.servicio_id and o.anulada_en is null
                                       and o.mano = 'confirmada');
@@ -710,7 +710,7 @@ $v$]
   -- Por aquí pasa todo lo que se marca a mano, contesta el proveedor o cambia en las opciones: el por qué ya no aplica.
   execute pg_temp.parchar('app.material_recalcular(uuid)', array[
     [$v$  update public.solicitudes_material
-     set estado = v_estado,$v$, $v$  if exists (select from public.solicitud_material_opciones x  -- 1365
+     set estado = v_estado,$v$, $v$  if exists (select from public.solicitud_material_opciones x  -- 1455
               where x.solicitud_id = m.id and x.servicio_id = m.servicio_id
                 and (greatest(x.creado_en, x.anulada_en) > m.desconfirmada_en
                      or x.anulada_en is null
@@ -727,15 +727,15 @@ $v$]
   execute pg_temp.parchar('app.material_otros(public.cirugias, public.estancias, uuid)', array[
     [$v$'estado', m.estado, 'opcion_confirmada', m.opcion_confirmada,$v$,
      $v$'estado', m.estado, 'opcion_confirmada', m.opcion_confirmada,
-           'vuelve_por', case when m.estado = 'solicitado' then m.desconfirmada_por end,  -- 1365
+           'vuelve_por', case when m.estado = 'solicitado' then m.desconfirmada_por end,  -- 1455
            'dia_antes', case when p.dia_antes is distinct from p.dia then p.dia_antes end,$v$]
   ]);
 
   execute pg_temp.parchar('app.pedido_material(uuid, uuid)', array[
     [$v$    'solicitud_id', m.id, 'version', m.version,
 $v$, $v$    'solicitud_id', m.id, 'version', m.version,
-    'vuelve_por', case when m.estado = 'solicitado' then m.desconfirmada_por end,  -- 1365
-    -- 1365: en la ficha, la urgencia abierta que ya tiene su pedido y a la que después se le agregó otro material
+    'vuelve_por', case when m.estado = 'solicitado' then m.desconfirmada_por end,  -- 1455
+    -- 1455: en la ficha, la urgencia abierta que ya tiene su pedido y a la que después se le agregó otro material
     -- (material_destino la deja aparte). Sin hora de quirófano se cuenta desde que se pidió: puede ser de cualquiera.
     'sin_hora', p_estancia is not null and (d.c).id is null and exists (
         select from public.cirugias x
