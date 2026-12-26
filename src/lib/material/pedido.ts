@@ -128,9 +128,9 @@ export interface PedidoMaterial {
   paraHoy: boolean;
   reconfirmar: boolean;
   masDeUnMes: boolean;
-  /** Se borró sola la confirmación a mano, y nadie ha vuelto a confirmar: pasó a la siguiente cirugía o cambió su día (1383). */
+  /** Se borró sola la confirmación a mano, y nadie ha vuelto a confirmar: pasó a la siguiente cirugía o cambió su día (1387). */
   vuelvePor: "cirugia" | "fecha" | null;
-  /** Urgencia sin hora de quirófano con otro material agregado: puede ser de ella o de la siguiente (1383). */
+  /** Urgencia sin hora de quirófano con otro material agregado: puede ser de ella o de la siguiente (1387). */
   sinHora: boolean;
   opciones: OpcionPedida[];
   /** Los demás pedidos vivos del paciente, para otra cirugía (1344). Solo se ven. */
@@ -309,7 +309,7 @@ export function notaDePedido(p: PedidoMaterial): { texto: string; aviso: boolean
   return null;
 }
 
-/** Por qué está así el pedido, en pocas palabras. Lo decide la base (1383). */
+/** Por qué está así el pedido, en pocas palabras. Lo decide la base (1387). */
 export function porQueDe(
   p: Pick<PedidoMaterial, "vuelvePor" | "dia" | "diaAntes"> &
     Partial<Pick<PedidoMaterial, "sinHora" | "operada">>,
@@ -816,7 +816,7 @@ export function pedidosQueCambianDe(v: unknown): PedidoQueCambia[] {
   }));
 }
 
-// ── Dos personas a la vez (1383) ─────────────────────────────────────────────────────────────────
+// ── Dos personas a la vez (1387) ─────────────────────────────────────────────────────────────────
 /** El pedido como se veía al abrirlo. Una opción no cambia por dentro: basta su id. */
 export interface PedidoVisto {
   opciones: { id: string }[];

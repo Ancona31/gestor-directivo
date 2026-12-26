@@ -1,4 +1,4 @@
--- Qué cuentas guardan en Material, función por función (1341–1383). app.guardado_ambito dice de quién es el guardado, y la
+-- Qué cuentas guardan en Material, función por función (1341–1387). app.guardado_ambito dice de quién es el guardado, y la
 -- llaman las piezas de protección aun con el interruptor apagado: si no reconoce una cuenta que sí tiene permiso, esa cuenta
 -- deja de guardar. Aquí, cada cuenta × cada función:
 --  1. Como llama la app de antes de la fase 1, apagado: qué guarda y qué pasa si otro guardó primero. Es el mismo resultado
@@ -14,7 +14,7 @@ set constraints all immediate;
 set constraints public.datos_propios deferred;
 set constraints public.avisar_cambio_proveedor deferred;
 
-create function pg_temp.u(n text) returns uuid language sql immutable as $$ select md5('1383-' || n)::uuid $$;
+create function pg_temp.u(n text) returns uuid language sql immutable as $$ select md5('1387-' || n)::uuid $$;
 create temp table k (nombre text primary key, id uuid);
 create function pg_temp.k(n text) returns uuid language sql stable security definer as $$ select id from k where nombre = n $$;
 create function pg_temp.hoy() returns date language sql stable security definer as $$ select app.hoy_del_servicio(pg_temp.u('sa')) $$;
@@ -31,8 +31,8 @@ create function pg_temp.soy(cuenta text) returns void language sql as $$
          set_config('request.jwt.claims', format('{"session_id": "%s"}', pg_temp.u('sesion-' || cuenta)), true)
 $$;
 create function pg_temp.entra(persona text, equipo text) returns void language sql security definer as $$
-  select app.canjear_boleto(app.emitir_boleto(pg_temp.u('p-' || persona), 'pin', sha256(convert_to('1383-' || equipo, 'UTF8')),
-                                              'Teléfono ' || equipo, null), pg_temp.u(equipo), true, sha256(convert_to('1383-' || equipo, 'UTF8')))
+  select app.canjear_boleto(app.emitir_boleto(pg_temp.u('p-' || persona), 'pin', sha256(convert_to('1387-' || equipo, 'UTF8')),
+                                              'Teléfono ' || equipo, null), pg_temp.u(equipo), true, sha256(convert_to('1387-' || equipo, 'UTF8')))
 $$;
 
 -- ── Personas y sesiones ─────────────────────────────────────────────────────────────────────────
@@ -64,7 +64,7 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, 
                  ('proveedor_b', 'b', 'proveedor', 'Proveedor Vecino', false)) x (n, h, tipo, nombre, cuenta);
 update public.personal set requiere_segundo_factor = true where id = pg_temp.u('p-jefe_sin_2fa');
 insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula)
-  select p.id, p.unidad_id, p.servicio_id, '1383' || lpad(row_number() over (order by p.id)::text, 4, '0')
+  select p.id, p.unidad_id, p.servicio_id, '1387' || lpad(row_number() over (order by p.id)::text, 4, '0')
     from public.personal p where p.unidad_id = pg_temp.u('ua') and p.tipo = 'medico_base';
 insert into public.residentes (personal_id, unidad_id, servicio_id, grado)
   select p.id, p.unidad_id, p.servicio_id, 'R2' from public.personal p where p.unidad_id in (pg_temp.u('ua'), pg_temp.u('ub')) and p.tipo = 'residente';

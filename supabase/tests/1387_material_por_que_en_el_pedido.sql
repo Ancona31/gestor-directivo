@@ -1,4 +1,4 @@
--- Pruebas de 1383 (por qué está así el pedido, `vuelve_por` y `sin_hora`; el pedido en texto que ya tiene fecha, y el pendiente que
+-- Pruebas de 1387 (por qué está así el pedido, `vuelve_por` y `sin_hora`; el pedido en texto que ya tiene fecha, y el pendiente que
 -- no se cancela al cerrar tarde la nota). Dos unidades: A (a1/b1), con jefa f1, residente
 -- d6 y proveedora d3; B (a2/b2), la vecina, con jefe f2, residente d8 y proveedor d4. Todo inventado.
 -- Todo corre en una transacción (now() no avanza): pg_temp.pasa_una_hora() atrasa lo ya guardado.

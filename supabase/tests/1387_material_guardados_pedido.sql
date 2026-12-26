@@ -1,8 +1,8 @@
--- 1383 · Repetir por mala señal el pedido, la marca a mano, el material usado, el Excel y los grupos de un contrato, con dos
--- hospitales. Lo de dos personas a la vez está en guardados_material.sh; las cuentas, en 1383_material_cuentas_que_guardan, y el por qué, en 1383_material_por_que_en_el_pedido.
+-- 1387 · Repetir por mala señal el pedido, la marca a mano, el material usado, el Excel y los grupos de un contrato, con dos
+-- hospitales. Lo de dos personas a la vez está en guardados_material.sh; las cuentas, en 1387_material_cuentas_que_guardan, y el por qué, en 1387_material_por_que_en_el_pedido.
 begin;
 
-create function pg_temp.k(n text) returns uuid language sql immutable as $$ select md5('1383-' || n)::uuid $$;
+create function pg_temp.k(n text) returns uuid language sql immutable as $$ select md5('1387-' || n)::uuid $$;
 create function pg_temp.soy(n text) returns void language sql as $$
   select set_config('request.jwt.claim.sub', pg_temp.k(n)::text, true),
          set_config('request.jwt.claims', format('{"session_id": "%s"}', pg_temp.k('sesion-' || n)), true) $$;
