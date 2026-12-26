@@ -16,7 +16,6 @@ import {
   otraMedida,
   pedidoDe,
   puestas,
-  sinContratoDe,
   sugerenciasDePieza,
   sugeridosPara,
   sugeridosPorDiagnostico,
@@ -177,7 +176,6 @@ const PEDIDO = pedidoDe({
       respuestas: [
         { empresa: "Ficticia", estado: "sin_existencia", completa: false, faltan: ["x"] },
       ],
-      sin_contrato: [{ clave: "060.899.1030", nombre: "Esponjosa 6.5", juego: "Tornillería 4.5" }],
     },
     {
       id: "o2",
@@ -185,21 +183,13 @@ const PEDIDO = pedidoDe({
       nombre: "DCS",
       estado: "confirmada",
       renglones: [],
-      sin_contrato: [{ clave: "060.899.1030", nombre: "Esponjosa 6.5", juego: null }],
     },
   ],
 });
 
 describe("el pedido guardado", () => {
-  it("dice la opción confirmada y dónde va lo que nadie trae", () => {
+  it("dice la opción confirmada", () => {
     expect(textoDePedido(PEDIDO)).toBe("Confirmado · opción 2: DCS");
-    expect(sinContratoDe(PEDIDO)).toEqual([
-      {
-        clave: "060.899.1030",
-        nombre: "Esponjosa 6.5",
-        donde: "opción 1, en Tornillería 4.5; opción 2",
-      },
-    ]);
   });
 
   it("explica el momento del pedido", () => {

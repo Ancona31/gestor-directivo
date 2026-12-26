@@ -145,8 +145,8 @@ test("de pedir a volver a cerrar: proveedor, cambio de día, longitudes, anular"
   await solicitudAbierta(page).getByRole("button", { name: "Cerrar" }).click();
   await cerrarGuardado(page);
   await expect(tarjeta(page, "solicitado")).toContainText("Ortopédica Ejemplo del Norte");
-  // El clavillo no viene en ningún contrato: avisa y no detiene.
-  await expect(page.locator("[data-sin-contrato]")).toContainText("Kirschner");
+  // El clavillo no viene en ningún contrato: aquí no se dice (solo en la gestión) y no detiene.
+  await expect(tarjeta(page, "solicitado")).not.toContainText(/sin contrato/i);
   expect(estadoDe(cx)).toBe("solicitado");
   await page.keyboard.press("Escape");
   const chip = page.locator(`[data-ms-chip="${e.prog.ana}"]`).first();

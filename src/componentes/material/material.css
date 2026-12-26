@@ -214,8 +214,7 @@
   flex: none;
   color: var(--color-texto-cuaternario);
 }
-.mto-fila[aria-expanded="true"] > svg,
-.mto-sin [aria-expanded="true"] svg:last-child {
+.mto-fila[aria-expanded="true"] > svg {
   transform: rotate(180deg);
 }
 .mto-fila[data-accion] {
@@ -502,38 +501,6 @@
   font-weight: 600;
   background: var(--color-naranja-suave);
   color: var(--color-naranja-texto);
-}
-.mto-sin {
-  margin: 9px 0 0;
-  border-radius: 12px;
-  font-size: 13.5px;
-  background: var(--color-naranja-suave);
-  color: var(--color-naranja-texto);
-}
-.mto-sin > button {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  min-height: 44px;
-  padding: 6px 12px;
-  font-weight: 650;
-}
-.mto-sin svg {
-  flex: none;
-}
-.mto-sin ul {
-  padding: 0 12px 4px 35px;
-}
-.mto-sin li {
-  padding: 4px 0;
-}
-.mto-sin :is(b, small) {
-  display: block;
-  color: inherit;
-}
-.mto-sin > p {
-  padding: 0 12px 10px 35px;
 }
 .mto-ops {
   margin-top: 8px;

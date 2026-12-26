@@ -114,8 +114,10 @@ excluye queda marcada «excluida» y un contrato vivo puede seguir usándola.
   rango del catálogo se avisa, no se impide.
 - **Los sistemas sugeridos quedan activos desde el primer día** (141, en
   `docs/referencias/catalogo-nacional/sistemas-sugeridos.csv`) y **se pueden pedir aunque no haya
-  contrato cargado**: sin contrato, el pedido sale sin proveedor («Sin proveedor este año») y lo
-  confirma jefatura a mano; al subir los contratos se homologan solos por clave.
+  contrato cargado**: sin contrato, el pedido sale sin proveedor y lo confirma jefatura a mano; al subir
+  los contratos se homologan solos por clave.
+- **«Sin contrato» y «Sin proveedor este año» solo se dicen aquí, en la gestión del material** (sistemas,
+  proveedores y Excel), nunca al pedir ni en el pedido (Ángel, 25-dic).
 - De fábrica son opcionales los desechables de artroscopia y las otras dos placas del DHS; lo demás
   viene puesto. «Cerclaje obenque»: clavo K de 2.0 y de 1.6 mm y alambre de cerclaje.
 - No se pide instrumental ni equipo de colocación: el proveedor está obligado a traerlo.
@@ -134,7 +136,9 @@ excluye queda marcada «excluida» y un contrato vivo puede seguir usándola.
 - Opción repartida entre dos proveedores: cada uno ve y confirma su parte; queda «Confirmado» cuando
   los dos confirmaron.
 - **Estados:** Falta elegir el material → Solicitado → Confirmado (dice qué opción si había varias) o Sin existencia.
-  Una pieza sin contrato se avisa y no detiene lo demás; si nadie trae nada, lo confirma jefatura.
+  Una pieza sin contrato no detiene lo demás y no se avisa, ni a la jefatura: eso solo se ve en la gestión
+  del material (Ángel, 25-dic; cambia lo del 22-dic). Si nadie trae nada, lo confirma jefatura. Quién trae
+  cada opción sí se le dice a la jefatura.
 - **Lo que jefatura marca a mano** manda sobre lo anterior; una respuesta del proveedor posterior y
   contraria la quita. También caduca si cambia el día o el proveedor.
 - **Cambiar el pedido:** la opción que queda igual conserva su respuesta; la que cambia en piezas,
