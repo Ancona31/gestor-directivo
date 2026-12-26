@@ -72,10 +72,10 @@ Reparto confirmado por el Project Manager el 24-dic. `P` = `src/app/(personal)`,
 ## Qué usa de otros módulos y qué usan de él
 - **Usa:** la sesión y `app.contexto_acceso()` de Acceso. **Lo usan todos:** separación, en vivo, bitácora, errores y, cuando exista, la protección de guardados.
 
-## RELEVO 26-dic-2026
-- **Pedido en curso y en qué paso va:** 2026-12-25-2, piezas comunes: construido. Termina al unirse los PR 233 y 234, en ese orden.
-- **Rama y PR, y qué falta subir:** `base/choque-pt409` (233) y `base/piezas-guardado` (234). No falta nada: los guiones de `base/guiones-fase-1` ya están en el 234 como pruebas. Migraciones usadas: 1307 a 1309.
-- **Decisiones que no están en otro lado:** hay un punto reservado con el PM. Lo demás está en `DECISIONES.md` y en el §8 del plan.
-- **Lo que se intentó y no sirvió:** exigir la versión en todo: es de la fila entera y rechaza cambios que no chocan. Medir el egreso: el guion se atoraba; lo corrige Rendimiento.
-- **Preguntas abiertas y de quién se espera respuesta:** ninguna.
-- **Primer paso de la siguiente sesión:** esperar pedido. Sigue Piso con alergias; Base solo responde si a la regla le falta algo. Después, la fase 2 (hospitales y hora propia).
+## RELEVO 26-dic-2026, 04:20 UTC
+- **Pedidos en curso, en el orden del PM:** (1) partir `base-de-datos-horas`, PR 252; (2) 2026-12-26-30, al salir o cambiar de persona la pestaña no conserva nada de la cuenta anterior; (3) 2026-12-26-27, los dos primeros PR de la fase 2. Aparte, PR 249 (migración 1317): se une después de la 1316 y lo comprueba Rendimiento por mensaje. PR 250, plan de la fase 2: se une al poner las dos respuestas de Ángel (§7). **Unidos:** 228, 233, 234 y 245.
+- **Ayudantes en marcha,** cada uno en su carpeta de `/tmp/claude-0/s/689251250387/scratchpad`, sin permiso de subir ni de abrir PR: `f2zona` (rama `base/f2-zona`, migraciones 1480 a 1484): zona válida, zona en la misma lectura de la sesión, `fechas.ts` y `useZona()`. `f2candados` (`base/f2-candados`, 1485 a 1489, parte del 249): siembra de dos hospitales, prueba cruzada y listas que solo bajan. `pest` (`base/pestana-de-su-persona`, sin migración): limpieza de la pestaña; Acceso cedió la salida del jefe solo para esto. Instrucciones en `construir.md`.
+- **Falta al recibirlos:** revisar, correr `npm run tipos:bd` si agregan funciones (con Supabase local), subir, abrir el PR y vigilarlo. En el 252, anotar cuánto tarda cada parte.
+- **Decisiones que no están en otro lado:** el bloqueo de la zona con datos y el pie de los PDF esperan a Ángel; no se construyen. El tablero del jefe es de Quirófano hasta que abra Indicadores. Lo reservado está en `f2/` de esa carpeta y con el PM, nunca en GitHub; en PR, commits y pruebas va solo la regla.
+- **Lo que no sirvió:** correr las tres horas en una máquina. En local, Postgres se apaga si el contenedor descansa (`service postgresql start`); Docker, igual.
+- **Regla de Ángel:** buscar, probar y construir lo hacen ayudantes; al PM se le escribe solo al terminar, al detenerse o para decidir.
