@@ -1,7 +1,7 @@
 -- Pruebas de 1260 a 1263 (Quirófano: ingreso a la bitácora al cerrar la cirugía y «Anular cierre»;
 -- quirofano-dia.md §3 bis y §3 ter). Dos unidades: A (Ortopedia A, la que se prueba, y Medicina Interna
 -- A, otro servicio del mismo hospital) y B (Ortopedia B, la vecina, en otra zona horaria).
---  1. Solicitud: el lado se exige si el diagnóstico lo admite.
+--  1. Solicitud: el lado no se exige; se lee de lo escrito (1487) y el que mande una pantalla vieja vale.
 --  2. Con ingreso: entra completo, en espera de cama en Recuperación; cierre repetido, sin duplicar.
 --  3. Ambulatoria: no. «Se quedó internado», «se fue a casa» y otra vez internado.
 --  4. Con ingreso que se va a casa.
@@ -16,7 +16,7 @@
 -- 14. Un error inesperado del ingreso no impide cerrar; se reintenta.
 -- 15. Cirujano: ni un residente ni uno de la vecina.
 -- 16. Alergias ya conocidas: no se preguntan ni se pierden; crónicas y anticoagulante no pisan nada.
--- 17. Complemento de más de 300 letras o igual al nombre oficial: se pide a mano, sin recortar.
+-- 17. Complemento de más de 300 letras o vacío: se pide a mano, sin recortar.
 -- 18. Una clave ya usada no es «ya internado». 19. La vecina no ve ni toca nada; sin Quirófano, vacío.
 begin;
 set constraints all immediate;
@@ -177,17 +177,16 @@ begin
   end loop;
 end $$;
 
--- ── 1. La solicitud pregunta el lado ───────────────────────────────────────────────────────────
+-- ── 1. La solicitud y el lado ──────────────────────────────────────────────────────────────────
 do $$
 declare
   n text;
 begin
   perform pg_temp.como(pg_temp.u('d5'));
-  assert pg_temp.error_de($q$select pg_temp.solicitar('a1', '9000012600', 'Sin Lado', 'con_ingreso', null)$q$)
-    like '22023:lado:%', 'el código admite lado: se exige';
-  assert pg_temp.error_de($q$select pg_temp.solicitar('a1', '9000012600', 'Sin Lado', 'con_ingreso', 'arriba')$q$)
-    like '22023:lado:%';
-  -- Uno que no lo admite no lo pide ni lo guarda.
+  -- 1487: sin lado (o con algo que no es un lado) se envía; si lo escrito no lo dice, queda en blanco.
+  assert (pg_temp.cx(pg_temp.cirugia_de(pg_temp.solicitar('a1', '9000012698', 'Sin Lado', 'con_ingreso', null)))).lado is null;
+  assert (pg_temp.cx(pg_temp.cirugia_de(pg_temp.solicitar('a1', '9000012699', 'Sin Lado Dos', 'con_ingreso', 'arriba')))).lado is null;
+  -- Uno que no lo admite no guarda el que mande una pantalla vieja.
   perform pg_temp.guardar('sinlado', pg_temp.cirugia_de(
     pg_temp.solicitar('a1', '9000012600', 'No Admite', 'con_ingreso', 'derecho', pg_temp.no_admite())));
   assert (pg_temp.cx(pg_temp.k('sinlado'))).lado is null;

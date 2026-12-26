@@ -1151,13 +1151,13 @@ describe("posquirúrgico de urgencia sin programar (0967)", () => {
       }),
     });
   });
-  it("el complemento de la operación: 3 a 300 letras y no solo el nombre oficial del código", () => {
+  it("el complemento de la operación: 3 a 300 letras; puede ser el nombre oficial (26-dic)", () => {
     const d = urg({
       operacion: { cie9: "78.17", descripcion: "Fijación externa de tibia" },
       motivoUrg: "fractura_expuesta",
     } as Partial<DatosEmbudoIngreso>);
     expect(operacionOk({ ...d, operacionTexto: "Tx" })).toBe(false);
-    expect(operacionOk({ ...d, operacionTexto: "FIJACION externa  de tibia" })).toBe(false);
+    expect(operacionOk({ ...d, operacionTexto: "FIJACION externa  de tibia" })).toBe(true);
     expect(operacionOk({ ...d, operacionTexto: "Fijación externa de tibia derecha" })).toBe(true);
     // Lo que va a Quirófano es solo lo que escribió el médico: nunca el nombre oficial de relleno.
     const plan = planDeIngreso(d).despues.find((a) => a.tipo === "urgencia");

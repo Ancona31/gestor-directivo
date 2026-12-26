@@ -3,9 +3,6 @@ import type { OpcionCie } from "./cie";
 import { catalogoCie9DeLaMigracion } from "./pruebas-catalogo-cie9";
 import {
   BIOPSIAS_EN_QUIROFANO,
-  complementoConResto,
-  complementoTrasElegir,
-  restoParaComplemento,
   normalizarCodigoCie9,
   EXCLUIDOS_PESE_A_Q,
   esDeOrtopedia,
@@ -190,56 +187,11 @@ describe("cuándo pedir sugerencias solas", () => {
   });
 });
 
-describe("complemento y códigos", () => {
-  const o = { codigo: "81.05", descripcion: "Fusión dorsal y dorsolumbar, técnica posterior" };
-
-  // Solo el ingreso de Piso precarga todavía (BuscadorProcedimiento por omisión); Quirófano ya no:
-  // ahí el complemento empieza vacío y lo tecleado se ofrece (cie.test.ts, «código y complemento»).
-  it("Piso: se precarga con lo que escribió el médico; si tecleó un código, con la descripción", () => {
-    expect(complementoTrasElegir(o, "", "instrumentación transpedicular de T9 a T11")).toBe(
-      "instrumentación transpedicular de T9 a T11",
-    );
-    // 1136: nunca la descripción oficial (no es complemento): por código, o tecleado igual, vacío.
-    expect(complementoTrasElegir(o, "", "81.05")).toBe("");
-    expect(complementoTrasElegir(o, "", o.descripcion.toUpperCase())).toBe("");
-    expect(complementoTrasElegir(o, "lo que ya escribió", "otra cosa")).toBe("lo que ya escribió");
-  });
-
+describe("códigos", () => {
   it("forma canónica del código", () => {
     expect(normalizarCodigoCie9("7932")).toBe("79.32");
     expect(normalizarCodigoCie9("80.6x")).toBe("80.6X");
     expect(normalizarCodigoCie9("00a1")).toBe("00.A1");
     expect(normalizarCodigoCie9("RAFI")).toBeNull();
-  });
-});
-
-describe("varios procedimientos: lo demás para el Complemento", () => {
-  const grupos = [
-    { interpretacion: "Colecistectomía laparoscópica", codigos: ["51.23", "51.22"] },
-    { interpretacion: "Plastia umbilical", codigos: ["53.49"] },
-    { interpretacion: "Otras opciones", codigos: [] },
-  ];
-
-  it("al elegir el principal se ofrecen los otros procedimientos con su primer código", () => {
-    expect(restoParaComplemento("51.22", grupos)).toBe("Plastia umbilical (53.49); Otras opciones");
-    expect(restoParaComplemento("53.49", grupos.slice(0, 2))).toBe(
-      "Colecistectomía laparoscópica (51.23)",
-    );
-    // Sin grupos, o si se eligió algo fuera de ellos, nada.
-    expect(restoParaComplemento("51.23", undefined)).toBe("");
-    expect(restoParaComplemento("54.11", grupos)).toBe("");
-  });
-
-  it("se añade al final del complemento, una vez y sin pasar del tope", () => {
-    expect(complementoConResto("cole lap y plastia", "Plastia umbilical (53.49)", 300)).toBe(
-      "cole lap y plastia; Plastia umbilical (53.49)",
-    );
-    expect(complementoConResto("", "Plastia umbilical (53.49)", 300)).toBe(
-      "Plastia umbilical (53.49)",
-    );
-    expect(
-      complementoConResto("x; Plastia umbilical (53.49)", "Plastia umbilical (53.49)", 300),
-    ).toBe("x; Plastia umbilical (53.49)");
-    expect(complementoConResto("abc", "defgh", 6)).toBe("abc; d");
   });
 });

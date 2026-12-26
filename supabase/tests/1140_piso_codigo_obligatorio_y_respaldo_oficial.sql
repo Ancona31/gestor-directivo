@@ -1,7 +1,8 @@
 -- Pruebas de 1137 (Piso):
 --  1. El código CIE-10 es obligatorio al ingresar (urgencias, otro servicio, consulta externa y el
 --     ingreso posquirúrgico ligado a una cirugía de Quirófano) y al corregir el diagnóstico; el
---     complemento no puede ser solo el nombre oficial del código. Un paciente de antes sin código
+--     complemento puede ser el nombre oficial del código (1487; la pantalla de Piso conserva su
+--     propia regla). Un paciente de antes sin código
 --     conserva su pendiente «Anotar código CIE-10» y se cierra al anotarlo.
 --  2. El nombre de respaldo del procedimiento es el oficial del código, nunca el de la lista del
 --     servicio: (x) solo con id de una entrada de la lista CON código → el nombre oficial de ese
@@ -13,6 +14,17 @@ begin;
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
+-- 1487: lo que ahora sí se acepta, sin dejarlo guardado: 'sirve' o el error.
+create or replace function pg_temp.sirve(consulta text) returns text
+language plpgsql as $$
+begin
+  begin
+    execute consulta;
+    raise exception 'sirve' using errcode = 'ZZ999';
+  exception when others then
+    return case when sqlstate = 'ZZ999' then 'sirve' else sqlstate || ': ' || sqlerrm end;
+  end;
+end $$;
 create or replace function pg_temp.error_de(consulta text) returns text
 language plpgsql as $$
 begin
@@ -153,11 +165,11 @@ begin
   -- Un código fuera del catálogo, tampoco.
   e := pg_temp.error_de(pg_temp.ingreso_sql('urgencias', '1137000001', 'Z99.99', 'Fractura expuesta de prueba'));
   assert e like '22023:%catálogo%', e;
-  -- El complemento no puede ser solo el nombre oficial del código (ni con otras mayúsculas).
-  e := pg_temp.error_de(pg_temp.ingreso_sql('urgencias', '1137000001', 'T14.2', 'Fractura de región no especificada del cuerpo'));
-  assert e like '22023:%no puede ser solo el nombre del código%', e;
-  e := pg_temp.error_de(pg_temp.ingreso_sql('urgencias', '1137000001', 'T14.2', 'FRACTURA DE REGIÓN NO ESPECIFICADA DEL CUERPO'));
-  assert e like '22023:%no puede ser solo el nombre del código%', e;
+  -- El complemento puede ser el nombre oficial del código (1487), con las mayúsculas que sean.
+  e := pg_temp.sirve(pg_temp.ingreso_sql('urgencias', '1137000001', 'T14.2', 'Fractura de región no especificada del cuerpo'));
+  assert e = 'sirve', e;
+  e := pg_temp.sirve(pg_temp.ingreso_sql('urgencias', '1137000001', 'T14.2', 'FRACTURA DE REGIÓN NO ESPECIFICADA DEL CUERPO'));
+  assert e = 'sirve', e;
   assert pg_temp.estancias_de('00000000-0000-0000-0000-000001137bb1') = 0, 'los rechazos no crean nada';
 end $$;
 
@@ -198,10 +210,10 @@ begin
   e := pg_temp.error_de(format($q$select app.fn_corregir_diagnostico(%L, '  ', 'Fractura expuesta corregida')$q$,
     pg_temp.k('antes')));
   assert e like '22023:%código CIE-10%', e;
-  -- Ni con el complemento igual al nombre oficial.
-  e := pg_temp.error_de(format($q$select app.fn_corregir_diagnostico(%L, 'T14.2', 'Fractura de región no especificada del cuerpo')$q$,
+  -- Con el complemento igual al nombre oficial, sí (1487).
+  e := pg_temp.sirve(format($q$select app.fn_corregir_diagnostico(%L, 'T14.2', 'Fractura de región no especificada del cuerpo')$q$,
     pg_temp.k('antes')));
-  assert e like '22023:%no puede ser solo el nombre del código%', e;
+  assert e = 'sirve', e;
   -- Al que ya tiene código no se le quita.
   e := pg_temp.error_de(format($q$select app.fn_corregir_diagnostico(%L, null, 'Fractura expuesta corregida')$q$,
     pg_temp.k('posq')));

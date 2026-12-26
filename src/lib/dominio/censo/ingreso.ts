@@ -801,10 +801,10 @@ export const materialOk = (d: DatosEmbudoIngreso) =>
 
 /**
  * La operación de la urgencia sin registrar: su código CIE-9 y el complemento del médico,
- * obligatorio (decisión de Ángel): de 3 a 300 letras y no solo el nombre oficial del código.
+ * obligatorio (decisión de Ángel): de 3 a 300 letras. Puede ser igual al nombre del código (26-dic).
  */
 export const operacionOk = (d: Pick<DatosEmbudoIngreso, "operacion" | "operacionTexto">) =>
-  !!d.operacion && complementoDeCodigoValido(d.operacionTexto, d.operacion.descripcion);
+  !!d.operacion && complementoValido(d.operacionTexto);
 
 /**
  * La urgencia sin registrar necesita cirujano, diagnóstico (CIE-10), operación (CIE-9 con su
