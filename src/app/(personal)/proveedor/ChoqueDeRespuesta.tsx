@@ -12,6 +12,7 @@ export function ChoqueDeRespuesta({
   guardando,
   alPoner,
   alJuntar,
+  alDejar,
   alCerrar,
 }: {
   escrito: Escrito;
@@ -21,6 +22,9 @@ export function ChoqueDeRespuesta({
   guardando: boolean;
   alPoner: () => void;
   alJuntar: (nota: string) => void;
+  /** Se queda lo de ahora: suelta lo que chocó y cierra. */
+  alDejar: () => void;
+  /** La X: solo cierra; lo marcado sigue en la pantalla. */
   alCerrar: () => void;
 }) {
   const { choque, tuyo, alAbrir, notaJunta } = escrito;
@@ -38,6 +42,7 @@ export function ChoqueDeRespuesta({
       guardando={guardando}
       alPoner={alPoner}
       alJuntar={notaJunta === null ? undefined : () => alJuntar(notaJunta)}
+      alDejar={alDejar}
       alCerrar={alCerrar}
     />
   );
