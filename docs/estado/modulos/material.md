@@ -196,3 +196,4 @@ Palabras de Ángel, en `docs/especificacion/origen/material-de-osteosintesis.md`
 - **PR 297 abierto, 20:35 UTC: pedido (4 de 4), migración 1387, `dc950c9b`.** Entra justo después del 281 de Piso (1386); al unirse ese, traer `develop` (chocan `guardados-permitidos.json`, `guardados_material.sh` y `guardados_pendientes.txt`). Lo revisa Quirófano (avisado, pedido 94). Al Project Manager se le escribe solo con las rápidas en verde.
 - **74 empezado** en `m3`, rama `material-egreso-programado` (sale de pedido; número provisional).
 - **Revisiones que van primero al llegar:** el 87 (enlace público, Quirófano), el selector «Médico de base» con el 92 (Quirófano) y el 84 (foto al recabar, Piso); luego Ajustes, el 82 y el 72.
+- **297, 20:38 UTC: rápidas en verde en `dc950c9b`.** Dicho al Project Manager. Falta: revisión de Quirófano y que entre el 281; entonces traer `develop` y esperar otra vez las rápidas.
