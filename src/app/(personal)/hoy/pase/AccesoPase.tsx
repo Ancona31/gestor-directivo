@@ -23,9 +23,9 @@ export function EnlacePase() {
       data-acceso-pase=""
       href={RUTA_PASE_VISITA}
       transicion="presentar"
-      className="vidrio vidrio-barra boton-resorte texto-sobre-vidrio relative inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-subencabezado font-semibold text-acento after:absolute after:-inset-1 after:content-['']"
+      className="vidrio vidrio-barra boton-resorte texto-sobre-vidrio relative inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 max-[359px]:px-2.5 text-subencabezado font-semibold text-acento after:absolute after:-inset-1 after:content-['']"
     >
-      <Icono nombre="estetoscopio" tamano={16} grosor={2.2} />
+      <Icono nombre="estetoscopio" tamano={16} grosor={2.2} className="max-[359px]:hidden" />
       <span className="whitespace-nowrap">
         {/* «de visita» solo con anchura de sobra: a 1280 con la barra lateral, el buscador y
             «Entrega de guardia», el nombre completo empujaría la barra fuera de la pantalla. */}

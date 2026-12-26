@@ -196,6 +196,7 @@ Un pendiente puede ser las dos cosas (lo creó el jefe y además lo marcó prior
 **Cómo se ve hoy, sin notificaciones al teléfono.** [Aceptada]
 - Un **aviso dentro de la app**: hoja que sube desde abajo en teléfono, diálogo centrado en computadora, sobre cualquier pantalla del bloque Piso (Hoy, censo, ficha, entrega, pendientera). Un solo botón grande: **«Enterado»** (y «Voy yo» si nadie lo tiene). No se cierra tocando fuera. Varios avisos pendientes se muestran uno tras otro en una misma hoja con contador («1 de 2»).
 - «Enterado» registra el visto (`prioridad_avisos_vistos`). El aviso se va; **la franja fija se queda**.
+- **Espera a «Deshacer»** (26-dic): con la barra o el aviso que lo ofrece a la vista, la hoja no se abre encima; sale en cuanto se use o se vaya solo. No se pierde ni se pospone más.
 - Aparece en cuanto la persona abre o vuelve a una pantalla de Piso, y con la app ya abierta en el siguiente sondeo (§4.4; en la etapa 1, sondeo de 30 s solo de esta lectura).
 - No interrumpe un formulario a medias: si hay un embudo abierto (ingreso, egreso, programar), espera a que termine o se cierre; mientras, un punto rojo en el encabezado. [Diseño, por la evidencia de interrupciones]
 - Sonido o vibración: no en esta etapa.

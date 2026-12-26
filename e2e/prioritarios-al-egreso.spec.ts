@@ -225,3 +225,70 @@ test("alta voluntaria y traslado no esperan al prioritario: se cierra con su not
     "1",
   );
 });
+
+/** El aviso de prioritarios (la hoja con «Enterado»), abierto. */
+const avisoPrioritario = (page: Page) =>
+  page.locator("dialog[open]:not([data-cerrando]) [data-aviso-prioritario]");
+const deshacer = (page: Page) =>
+  page.locator("[data-barra-sigue]").getByRole("button", { name: "Deshacer" });
+
+/** Egresa a quien ya está listo para el alta y deja la barra con «Deshacer» a la vista. */
+async function egresar(page: Page, estanciaId: string) {
+  await page.goto(`/censo/${estanciaId}/egreso`);
+  await expect(pregunta(page)).toHaveText("¿Cómo se va?");
+  await opcion(page, /^Por sus medios/).click();
+  await expect(resultado(page)).toHaveText("Egresado · Alta");
+  await expect(deshacer(page)).toBeVisible();
+}
+
+test("el aviso de prioritarios no tapa «Deshacer» del egreso: espera a la barra y luego sale", async ({
+  page,
+}) => {
+  const s = await sembrarCensoIngreso();
+  const alta = await pacienteEn(s, {
+    nombre: `Paciente Prueba Se Va ${s.sufijo}`,
+    cama: "305",
+    estado: "listo_para_alta",
+  });
+  const otro = await conPendiente(s, "Paciente Prueba Se Queda", "Llamar a trabajo social");
+  await entrarComoResidente(page, s);
+  // Prioritario de otro paciente, sin «Enterado».
+  marcarPrioritario(otro.estanciaId, otro.pendienteId);
+  await egresar(page, alta.estanciaId);
+
+  // Sin el arreglo salía entre 0.8 y 1.7 s después.
+  await page.waitForTimeout(4_000);
+  await expect(avisoPrioritario(page)).toHaveCount(0);
+  await deshacer(page).click();
+  await expect
+    .poll(() =>
+      psql(`select egreso_en is null from public.estancias where id = '${uuid(alta.estanciaId)}'`),
+    )
+    .toBe("t");
+  // Usada la barra, el aviso sale: no se pierde.
+  await expect(avisoPrioritario(page)).toBeVisible({ timeout: 5_000 });
+});
+
+test("si el jefe marca el prioritario con «Deshacer» a la vista, el aviso espera a que la barra se vaya sola", async ({
+  page,
+}) => {
+  const s = await sembrarCensoIngreso();
+  const alta = await pacienteEn(s, {
+    nombre: `Paciente Prueba Se Va ${s.sufijo}`,
+    cama: "306",
+    estado: "listo_para_alta",
+  });
+  const otro = await conPendiente(s, "Paciente Prueba Se Queda", "Llamar a trabajo social");
+  await entrarComoResidente(page, s);
+  await egresar(page, alta.estanciaId);
+
+  marcarPrioritario(otro.estanciaId, otro.pendienteId);
+  // El sondeo pregunta al volver a la pestaña: así no se esperan sus 25 s.
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  // Mientras la barra esté, el aviso no; al irse sola, sale.
+  while (await deshacer(page).isVisible()) {
+    expect(await avisoPrioritario(page).count()).toBe(0);
+    await page.waitForTimeout(200);
+  }
+  await expect(avisoPrioritario(page)).toBeVisible({ timeout: 10_000 });
+});
