@@ -128,6 +128,10 @@ describe("comprobar: ¿quedó lo que se mandó guardar?", () => {
     const sin = semana(turno([{ cirugia: cirugia("a") }]));
     const nada = { ...op, cirujanoId: null, sangre: null, notas: "" };
     expect(comprobar(nada, null, sin).quedo).toBe("si");
+    // Otra persona cambió la sangre a la vez: lo que tocó esta (las notas) sí quedó.
+    const soloNotas = { ...op, sangre: null, tocados: ["notas"] } as const;
+    expect(comprobar(soloNotas, null, l).quedo).toBe("si");
+    expect(comprobar({ ...soloNotas, notas: "Otra" }, null, l).quedo).toBe("no");
   });
 
   it("cola a mano: las que siguen, en ese orden; sin ids, el sugerido", () => {
