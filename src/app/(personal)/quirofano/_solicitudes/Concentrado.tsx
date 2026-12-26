@@ -148,15 +148,25 @@ function useBarrasAlDesplazar() {
 
 /** El ancho en que la hoja de estilos cambia la tabla por tarjetas (solicitudes.css). */
 const ANGOSTO = "(max-width: 639px)";
-function suscribirAngosto(avisar: () => void) {
-  const q = window.matchMedia(ANGOSTO);
+/** El ancho en que los filtros van en un solo renglón (solicitudes.css). */
+const UN_RENGLON = "(min-width: 1200px)";
+const alCambiarDe = (medida: string) => (avisar: () => void) => {
+  const q = window.matchMedia(medida);
   q.addEventListener("change", avisar);
   return () => q.removeEventListener("change", avisar);
-}
+};
+const suscribirAngosto = alCambiarDe(ANGOSTO);
+const suscribirUnRenglon = alCambiarDe(UN_RENGLON);
 const useAngosto = () =>
   useSyncExternalStore(
     suscribirAngosto,
     () => window.matchMedia(ANGOSTO).matches,
+    () => false,
+  );
+const useUnRenglon = () =>
+  useSyncExternalStore(
+    suscribirUnRenglon,
+    () => window.matchMedia(UN_RENGLON).matches,
     () => false,
   );
 
@@ -366,6 +376,20 @@ export function Concentrado({
       />
     ),
   });
+  const unRenglon = useUnRenglon();
+  // En un solo renglón, los filtros no dejan lugar: la cuenta va a la derecha del buscador.
+  const cuenta = (
+    <span className="cs-cuenta cs-solo-escritorio">
+      {nActivos ? (
+        <button type="button" className="cs-limpiar" onClick={limpiar}>
+          Quitar filtros
+        </button>
+      ) : null}
+      <span className="cs-lbl" data-cuenta="">
+        {lista.length} de {cerradas.total}
+      </span>
+    </span>
+  );
   const escritorio = controles(false);
   const telefono = controles(true);
 
@@ -395,21 +419,24 @@ export function Concentrado({
           </span>
         }
         acciones={
-          <button
-            type="button"
-            className="cs-filtrar cs-solo-telefono vidrio vidrio-barra boton-resorte texto-sobre-vidrio"
-            onClick={() => setHojaFiltros(true)}
-            aria-haspopup="dialog"
-            aria-label={
-              nActivos
-                ? `Filtros y orden, ${nActivos} ${nActivos === 1 ? "puesto" : "puestos"}`
-                : "Filtros y orden"
-            }
-            data-abrir-filtros=""
-          >
-            <Icono nombre="filtro" tamano={19} grosor={2.2} />
-            {nActivos ? <span className="cs-filtrar-n">{nActivos}</span> : null}
-          </button>
+          <>
+            {unRenglon ? cuenta : null}
+            <button
+              type="button"
+              className="cs-filtrar cs-solo-telefono vidrio vidrio-barra boton-resorte texto-sobre-vidrio"
+              onClick={() => setHojaFiltros(true)}
+              aria-haspopup="dialog"
+              aria-label={
+                nActivos
+                  ? `Filtros y orden, ${nActivos} ${nActivos === 1 ? "puesto" : "puestos"}`
+                  : "Filtros y orden"
+              }
+              data-abrir-filtros=""
+            >
+              <Icono nombre="filtro" tamano={19} grosor={2.2} />
+              {nActivos ? <span className="cs-filtrar-n">{nActivos}</span> : null}
+            </button>
+          </>
         }
         aLaDerecha={<Buscador valor={f.q} alCambiar={(q) => cambiar({ q })} />}
       >
@@ -451,25 +478,21 @@ export function Concentrado({
           ) : null}
           <div className="cs-filtros cs-solo-escritorio" data-filtros="">
             <div className="cs-fila2">
-              <span className="cs-lbl" aria-hidden="true">
-                Médico de base
+              <span className="cs-par">
+                <span className="cs-lbl" aria-hidden="true">
+                  Médico de base
+                </span>
+                {escritorio.medico}
               </span>
-              {escritorio.medico}
               {escritorio.estado}
               {escritorio.patologia}
               {escritorio.toggles}
               <span className="cs-sep" aria-hidden="true" />
-              <span className="cs-lbl">Orden</span>
-              {escritorio.orden}
-              {nActivos ? (
-                <button type="button" className="cs-limpiar" onClick={limpiar}>
-                  Quitar filtros
-                </button>
-              ) : null}
-              <span className="cs-gap" />
-              <span className="cs-lbl" data-cuenta="">
-                {lista.length} de {cerradas.total}
+              <span className="cs-par">
+                <span className="cs-lbl">Orden</span>
+                {escritorio.orden}
               </span>
+              {unRenglon ? null : cuenta}
             </div>
           </div>
           <div className="cs-marco">

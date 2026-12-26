@@ -555,6 +555,40 @@ for (const telefono of [false, true]) {
   });
 }
 
+test("los filtros en la computadora: un renglón a 1280 y 1440; «Orden» nunca se separa de su lista", async ({
+  page,
+}) => {
+  const d = await sembrado();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await entrarJefe(page, d.j);
+  await page.goto("/quirofano/solicitudes");
+  await expect(filas(page)).toHaveCount(18);
+  const zona = page.locator("[data-filtros]");
+  const medico = zona.locator("[data-filtro-medico]");
+  const orden = zona.getByRole("combobox", { name: "Orden" });
+  const revisar = async (cual: string) => {
+    for (const ancho of [640, 1280, 1440]) {
+      await page.setViewportSize({ width: ancho, height: 800 });
+      await page.waitForTimeout(400);
+      const alto = (await cajaVisible(zona)).height;
+      if (ancho >= 1280) expect(alto, `${cual} a ${ancho}`).toBeLessThan(40);
+      const etiqueta = await cajaVisible(zona.getByText("Orden", { exact: true }));
+      const lista = await cajaVisible(orden);
+      expect(etiqueta.y).toBeGreaterThanOrEqual(lista.y);
+      expect(etiqueta.y + etiqueta.height).toBeLessThanOrEqual(lista.y + lista.height);
+      expect(lista.x - (etiqueta.x + etiqueta.width)).toBeLessThan(12);
+      expect(lista.x + lista.width).toBeLessThanOrEqual(ancho);
+      await expect(page.locator("[data-cuenta]")).toBeVisible();
+      expect(await colisiones(page)).toEqual([]);
+      await captura(page, `filtros-${ancho}-${cual}`);
+    }
+  };
+  await revisar("sin-filtros");
+  await medico.selectOption({ label: `${sinTitulo(MEDICO_LARGO)} (0)` });
+  await orden.selectOption({ label: "Sugerido: RT y prolongadas, luego EG" });
+  await revisar("con-filtros");
+});
+
 test.describe("filtros, buscador, quitar de la cola y «Programar»", () => {
   test.use({ viewport: { width: 1280, height: 860 } });
 

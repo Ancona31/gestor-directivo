@@ -190,8 +190,46 @@
   color: var(--color-texto-terciario);
   white-space: nowrap;
 }
-.cs-gap {
-  flex: 1;
+/* La etiqueta y su lista bajan juntas de renglón. */
+.cs-par {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+}
+.cs-cuenta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+/* Cada lista mide lo que dice, no lo de su opción más larga. */
+.cs-filtros .cs-sel {
+  field-sizing: content;
+  text-overflow: ellipsis;
+}
+@media (max-width: 1199px) {
+  .cs-filtros .cs-sep {
+    display: none;
+  }
+}
+@media (min-width: 1200px) {
+  .cs-filtros .cs-fila2 {
+    flex-wrap: nowrap;
+  }
+  .cs-filtros .cs-fila2 > * {
+    flex: none;
+  }
+  .cs-filtros .cs-fila2 > .cs-par {
+    flex: 0 3 auto;
+  }
+  .cs-filtros .cs-fila2 > .cs-sel {
+    flex: 0 1 auto;
+  }
+  .cs-filtros .cs-sel {
+    min-width: 90px;
+  }
 }
 .cs-limpiar {
   height: 32px;
