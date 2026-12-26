@@ -19,8 +19,8 @@ Lo que solo estaba en la conversación. El estado de cada pedido está en `TABLE
 
    El 234 y el 245 ya se unieron. Preguntas a Ángel, de una en una: las dos cirugías en la entrega (ya preguntada), la zona horaria y el pie de los PDF (en `TABLERO.md`).
 
-   Sin orden: 246 (control de sesiones, Rendimiento) y 247 (pruebas inestables, Quirófano). Falta ver sus archivos y su reporte. El 246 solo debe tocar `.claude/`, sin permisos ni el candado del PM.
-3. Unido el 246, el control llega a cada sesión cuando pone su rama al día. Antes deben tener su relevo guardado; ya se les pidió a todas.
+   Sin orden: 254 (relevo de Rendimiento, puro texto: unir en verde) y 247 (pruebas inestables, Quirófano: falta ver sus archivos y su reporte).
+3. El 246 ya se unió: cada sesión guarda, se resume cerca de 367 mil y sigue. A las seis se les pidió activarlo.
 4. **Fase 1 en paralelo:** Piso (18), Acceso (20), Material (21) y Quirófano (22), con la regla de Base apagada. Cada PR lo revisa otra sesión; el número final se da al unir, del 1318 en adelante.
 5. **Piso, después:** entrega de guardia (16), completar con la opción A (19) y «Cirugías hoy» del jefe, con el mismo conjunto que «Cómo va la guardia».
 6. **Base, después:** plan de la fase 2 (17). La fase 2 incluye que, al salir una persona, la pestaña no conserve nada de su cuenta.
