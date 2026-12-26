@@ -280,6 +280,12 @@ async function pantallasLentas(page: Page, ms: number) {
     await ruta.fallback();
   });
 }
+/** La pantalla de esa ruta se vuelve a pedir (no es una precarga). */
+const releen = (page: Page, ruta: string) =>
+  page.waitForRequest((r) => {
+    const h = r.headers();
+    return !!h["rsc"] && !h["next-router-prefetch"] && new URL(r.url()).pathname === ruta;
+  });
 const pestana = (page: Page, href: string) =>
   page.locator(`nav a[href="${href}"]`).locator("visible=true").first();
 
@@ -311,6 +317,64 @@ test("volver al censo: lo último de inmediato, con «Actualizando», y luego lo
     JSON.stringify([{ ...localStorage }, { ...sessionStorage }]),
   );
   expect(guardado).not.toContain("Paciente Prueba");
+});
+
+test("tocar otro módulo mientras la pantalla se pone al día no espera a esa lectura", async ({
+  page,
+}) => {
+  const d = await sembrar();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await entrarComoResidente(page, d.s);
+  await page.goto("/censo");
+  const fila = page.locator("tr[data-clave]", { hasText: d.nombre });
+  await expect(fila).toBeVisible();
+  await esperarHidratacion(pestana(page, "/hoy"));
+  await pestana(page, "/hoy").click();
+  await expect(page.getByRole("heading", { level: 1, name: "Resumen de piso" })).toBeVisible();
+  await expect(page.locator('[aria-busy="true"]').locator("visible=true")).toHaveCount(0);
+
+  await pantallasLentas(page, 6_000);
+  const relectura = releen(page, "/hoy");
+  const nuevo = `Avisar al familiar ${d.s.sufijo}`;
+  await d.agregarEnOtroEquipo(nuevo);
+  await relectura;
+  await pestana(page, "/censo").click();
+  await expect(fila).toBeVisible({ timeout: 2_000 });
+  await expect(page).toHaveURL(/\/censo$/);
+  await expect(fila).toContainText(nuevo, { timeout: 20_000 });
+});
+
+test("lo de otra persona llega con el toque a otro módulo en camino: se llega a ese módulo", async ({
+  page,
+}) => {
+  const d = await sembrar();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await entrarComoResidente(page, d.s);
+  await page.goto("/hoy");
+  await esperarHidratacion(pestana(page, "/censo"));
+  await expect(page.locator('[aria-busy="true"]').locator("visible=true")).toHaveCount(0);
+  // El canal ya escucha: lo primero que cambia otra persona llega solo.
+  const llego = releen(page, "/hoy").then((r) => r.response());
+  await d.agregarEnOtroEquipo(`Curación ${d.s.sufijo}`);
+  await (await llego)?.finished();
+  // Una pantalla sin precargar: el toque queda en camino, con la dirección de antes.
+  await pantallasLentas(page, 4_000);
+  const grave = `/censo/${d.estanciaId}/grave`;
+  const pedida = releen(page, grave);
+  await page.evaluate((h) => {
+    const w = window as unknown as { next: { router: { push: (h: string) => void } } };
+    w.next.router.push(h);
+  }, grave);
+  await pedida;
+  // La puesta al día relee la pantalla a la que se va, no la que se deja.
+  const relectura = page.waitForRequest((r) => {
+    const h = r.headers();
+    return !!h["rsc"] && !h["next-router-prefetch"];
+  });
+  await d.agregarEnOtroEquipo(`Avisar al familiar ${d.s.sufijo}`);
+  expect(new URL((await relectura).url()).pathname).toBe(grave);
+  await expect(page.getByRole("button", { name: /Posinfartado/ })).toBeVisible({ timeout: 20_000 });
+  await expect(page).toHaveURL(new RegExp(`${grave}$`));
 });
 
 test("computadora compartida: al cambiar de persona no queda nada de lo que vio la anterior", async ({
