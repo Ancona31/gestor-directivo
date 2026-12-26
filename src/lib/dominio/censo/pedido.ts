@@ -261,6 +261,8 @@ export interface PedidoPendiente {
   donacion?: Donacion;
   /** «Laboratorio» (0962): los estudios marcados; el texto, si lo hay, es el estudio raro. */
   estudios?: readonly FijoBateria[];
+  /** «Con foto» (1315): no queda hecho sin ella. Lo decide la base. */
+  conFoto?: boolean;
 }
 
 /** Lo que se manda a la base: tipo, descripción y datos, más su nombre para el aviso. */
@@ -314,6 +316,11 @@ export function armarPedido(
   const categoria = o.categoria === undefined ? CATEGORIA_INICIAL : o.categoria;
   if (!esCategoria(categoria)) return { ok: false, error: "Elige el tipo del pendiente." };
   const tipo = tipoDeCategoria(categoria);
+  if (o.conFoto !== undefined && typeof o.conFoto !== "boolean")
+    return { ok: false, error: "No se entendió si pide foto." };
+  if (o.conFoto && categoria === "material")
+    return { ok: false, error: "El material se cumple al elegirlo: no lleva foto." };
+  const foto: Record<string, Json> = o.conFoto ? { exige_foto: true } : {};
   // «Laboratorio» con estudios marcados (0962): el texto es el estudio raro (opcional).
   if (categoria === "laboratorio" && o.estudios !== undefined) {
     if (!Array.isArray(o.estudios) || o.estudios.some((k) => !estudiosOrdenados([k]).length))
@@ -322,7 +329,7 @@ export function armarPedido(
     if (estudios.length) {
       const raro = texto ? texto.slice(0, MAX_RARO) : null;
       const descripcion = tituloLabs(estudios, raro).slice(0, MAX_TEXTO);
-      const datos: Record<string, Json> = { escrito: true, estudios: [...estudios] };
+      const datos: Record<string, Json> = { escrito: true, estudios: [...estudios], ...foto };
       if (raro) datos.raro = raro;
       return { ok: true, valor: { tipo, descripcion, datos, nombre: descripcion } };
     }
@@ -333,10 +340,10 @@ export function armarPedido(
   if (categoria === "simple")
     return {
       ok: true,
-      valor: { tipo, descripcion: texto, datos: { escrito: true }, nombre: texto },
+      valor: { tipo, descripcion: texto, datos: { escrito: true, ...foto }, nombre: texto },
     };
   const descripcion = nombreEscrito(categoria, texto);
-  const datos: Record<string, Json> = { escrito: true };
+  const datos: Record<string, Json> = { escrito: true, ...foto };
   if (categoria === "interconsulta") {
     const i = interconsultaValida(o.interconsulta);
     if (!i) return { ok: false, error: "Elige a qué servicio." };

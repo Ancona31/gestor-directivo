@@ -2,6 +2,7 @@
 // Nadie cambia de sesión: guarda, se resume sola y sigue.
 // Project Manager (rama mando): al terminar un turno; guarda en docs/mando/.
 // Las demás: también entre una herramienta y otra, porque un turno largo puede llegar al resumen sin terminar.
+// Solo en la nube: en la computadora de una persona no hay relevo que pedir.
 // Se repite hasta que su relevo esté subido; nunca detiene una herramienta ni un segundo cierre del turno.
 //
 // Dónde se resumen: «autoCompactWindow» de settings.json, comprobado el 26-dic-2026. En la nube se resume en
@@ -44,23 +45,39 @@ function final(archivo, bytes = 1_000_000) {
 }
 
 /** ¿Esta sesión ya subió su relevo después de `desde`? Lo dice el commit, con su línea Claude-Session. */
-function relevoSubido(raiz, desde) {
-  const sesion = process.env.CLAUDE_CODE_REMOTE_SESSION_ID?.replace(/^cse_/, "session_");
-  const r = spawnSync(
-    "git",
-    [
-      "log",
-      "--remotes=origin",
-      "--format=%H",
-      "-1",
-      `--since=${new Date(desde).toISOString()}`,
-      ...(sesion ? ["--fixed-strings", `--grep=${sesion}`] : []),
-      "--",
-      "docs/estado/modulos",
-    ],
-    { cwd: raiz, encoding: "utf8" },
-  );
-  return Boolean(r.stdout?.trim());
+function relevoSubido(raiz, desde, sesion) {
+  const git = (...args) =>
+    spawnSync("git", args, {
+      cwd: raiz,
+      encoding: "utf8",
+      timeout: 10_000,
+      env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
+    });
+  const lineas = (r) => (r.status === 0 ? r.stdout.split("\n").filter(Boolean) : []);
+  const relevo = (...donde) =>
+    lineas(
+      git(
+        "log",
+        ...donde,
+        "--format=%H",
+        "-1",
+        `--since=${new Date(desde).toISOString()}`,
+        "--fixed-strings",
+        `--grep=${sesion}`,
+        "--",
+        "docs/estado/modulos",
+      ),
+    )[0];
+  if (relevo("--remotes")) return true;
+  // En un clon de una sola rama, subir otra no deja rastro aquí: se le pregunta al remoto.
+  const local = relevo("HEAD", "--branches");
+  if (!local) return false;
+  return lineas(git("remote"))
+    .flatMap((remoto) => lineas(git("ls-remote", "--heads", remoto)))
+    .map((l) => l.split("\t")[0])
+    .some(
+      (punta) => punta === local || git("merge-base", "--is-ancestor", local, punta).status === 0,
+    );
 }
 
 try {
@@ -129,14 +146,19 @@ try {
     process.exit(2);
   }
 
-  if (usado < LIMITE || relevoSubido(raiz, pasoTramo)) process.exit(0);
-  const aviso =
-    "Límite de sesión: tu conversación se va a resumir pronto. Hazlo ahora, antes de seguir con lo demás: escribe en docs/estado/modulos/<tu módulo>.md lo que solo está en ella: el pedido en curso, lo decidido, lo que falta y las trampas (sin secretos, fallas de seguridad ni datos de pacientes). Súbelo a origin en un commit con tu línea Claude-Session: así se sabe que ya quedó. Después sigue igual, en esta misma sesión: termina lo que traes y toma pedidos nuevos. Si solo ayudas a otra sesión, entrégale tu resultado e ignora este aviso.";
+  // Quien trabaja en su propia computadora no es una sesión del tablero: no tiene relevo que subir.
+  const sesion = process.env.CLAUDE_CODE_REMOTE_SESSION_ID?.replace(/^cse_/, "session_");
+  if (!sesion || usado < LIMITE) process.exit(0);
+  const marca = path.join(tmpdir(), `limite-${datos.session_id}-${resumenes}`);
   if (entreHerramientas) {
-    const marca = path.join(tmpdir(), `limite-${datos.session_id}-${resumenes}`);
     const antes = existsSync(marca) ? Number(readFileSync(marca, "utf8")) : 0;
     if (usado < antes + REPETIR) process.exit(0);
     writeFileSync(marca, String(usado));
+  }
+  if (relevoSubido(raiz, pasoTramo, sesion)) process.exit(0);
+  const aviso =
+    "Límite de sesión: tu conversación se va a resumir pronto. Hazlo ahora, antes de seguir con lo demás: escribe en docs/estado/modulos/<tu módulo>.md lo que solo está en ella: el pedido en curso, lo decidido, lo que falta y las trampas (sin secretos, fallas de seguridad ni datos de pacientes). Súbelo a GitHub en un commit con tu línea Claude-Session: así se sabe que ya quedó. Después sigue igual, en esta misma sesión: termina lo que traes y toma pedidos nuevos. Si solo ayudas a otra sesión, entrégale tu resultado e ignora este aviso.";
+  if (entreHerramientas) {
     console.log(
       JSON.stringify({
         hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: aviso },
