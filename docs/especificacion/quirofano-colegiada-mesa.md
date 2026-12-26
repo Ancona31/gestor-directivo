@@ -232,14 +232,23 @@ Va por bloques, con el mismo cálculo, y solo con las salas propias del servicio
 Aprobada por Ángel sobre la maqueta «Programación oficial» (22-dic). Pantalla propia de la mesa
 (`…/oficial`), solo moderadores. Base 1244–1247; `src/componentes/quirofano/mesa/oficial/`.
 
+- **La franja «Liberar la de mañana»** (maqueta aprobada por Ángel el 25-dic; sustituye al aviso de las
+  14:00). Arriba de «Mi servicio» y de la Colegiada, en celular y computadora, solo a moderadores. Dos
+  toques: la franja y, en su hoja, «Liberar e imprimir», viendo antes cuántas cirugías van y qué les
+  falta. Estados: aún no es hora («se libera a las 14:00», imprime el borrador) · falta liberar ·
+  atrasada, en rojo (ya empezó el día sin liberar) · con cambios («Sacar versión 2») · ya liberada
+  («Ver»; será «Compartir» con el enlace público del día). Sin cirugías por delante, no sale. Si desde
+  las 14:00 faltan la de hoy y la de mañana, pide la de mañana y la de hoy se libera desde la misma
+  hoja. No tiene «×». Mientras se arrastra una cirugía no cambia y, en el
+  celular, mientras se coloca o se mueve una por toques, se quita para dejar ver el calendario. Qué falta liberar es la misma cuenta
+  del tablero del jefe (`porLiberarOficial`); las palabras, en `mesa/franja.ts`.
 - **Cuándo se libera.** De lunes a jueves, a las 14:00, el día siguiente; el viernes a las 14:00, el
   sábado, el domingo y el lunes en un paquete (jornada acumulada). Con festivos (los de la unidad), el
   último día hábil libera todo hasta el siguiente día hábil, incluido. La hora es la de la unidad.
   Antes solo se imprime borrador. Lo que no se liberó a tiempo se puede liberar después (el sábado, o
   el mismo día); un día que ya pasó, no.
 - **Quién y cómo.** «Liberar e imprimir», un toque de un moderador; nunca se libera sola. A las 14:00
-  sale un aviso arriba de la mesa (los avisos de la mesa, dentro de la app; ni Telegram ni correo),
-  solo si hay cirugías por liberar; «×» lo quita por ese día.
+  la franja lo pide, dentro de la app; ni Telegram ni correo.
 - **Lo que falta** (cirujano, CIE-10, CIE-9, diagnóstico, procedimiento, cama, afiliación, agregado,
   edad, sexo) se señala y no bloquea; en la hoja va en blanco. «Cama o externo» de un servicio sin
   Argus se completa ahí mismo.
