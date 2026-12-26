@@ -11,7 +11,7 @@ Lo que solo estaba en la conversación. El estado de cada pedido está en `TABLE
 | PR | Migración | Falta |
 |---|---|---|
 | 251 Acceso, fase 1 | 1320 a 1333 | Ya revisado; archivos vistos. En rojo por tipos generados (`bd.ts`): Acceso sube el arreglo en un commit y repite sus pruebas |
-| 244 Quirófano, enlace del día | 1334 | Solo pruebas (2f7ff681). Ya revisado; archivos vistos. Al unirlo, pedirle a Ángel que lo abra una vez desde su WhatsApp. Si se tarda, que no detenga al 262: se le da otro número |
+| 244 Quirófano, enlace del día | 1334 | Nada: en verde (2f7ff681), revisado, archivos vistos. Se une justo tras el 251; avisar a Quirófano, que arregla el choque del 257. Al unirlo, pedirle a Ángel que lo abra una vez desde su WhatsApp. Si se tarda, que no detenga al 262: se le da otro número |
 | 262 Acceso, cierre de la fase 1 | 1335 a 1337 | Ya revisado (5ca72a55); ver sus archivos. Al unirse el 251, avisar a Acceso para que traiga `develop` y corra sus pruebas. Quitar la escritura directa: rama aparte, sin PR; pedirla días después de publicarse |
 | 257 Quirófano, fase 1 (1 de 5) | Por dar, desde 1345 | Esperar su REPORTE y asignar revisor. Se le pidió pasar ahí dos pruebas inestables corregidas |
 | 265 Base, tipos de cuenta | 1319 | Lo revisa Acceso (44). Antes del 251; si el 251 queda listo primero, darle otro número. Archivos vistos |
