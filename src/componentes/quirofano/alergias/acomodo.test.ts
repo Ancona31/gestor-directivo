@@ -44,6 +44,17 @@ describe("dónde va la burbuja de alergias", () => {
     expect(en(p).bottom).toBeGreaterThan(TARJETA.top);
   });
 
+  it("la zona de toque deja libre el centro de la tarjeta, donde se abre la cirugía", () => {
+    const baja = caja(100, 100, 200, 58);
+    const b = caja(206, 104, 18, 18);
+    const z = zonaDeToque(b, baja, [], 44, true);
+    expect(z.left).toBeGreaterThan(200);
+    expect(z.left).toBeLessThanOrEqual(b.left);
+    expect([z.right - z.left, z.bottom - z.top]).toEqual([44, 44]);
+    // Del otro lado, igual.
+    expect(zonaDeToque(caja(176, 104, 18, 18), baja, [], 44, true).right).toBeLessThan(200);
+  });
+
   it("la zona de toque mide 44, dentro de su tarjeta y sin llegar al otro botón", () => {
     const b = caja(191, 104, 18, 18);
     const z = zonaDeToque(b, TARJETA, [], 44);

@@ -165,13 +165,13 @@ export async function leerPapelOficial(
 async function conAlergias(cliente: ClienteSupabase, l: LecturaOficial): Promise<LecturaOficial> {
   const alergias = await leerAlergias(
     cliente,
-    l.dias.flatMap((d) => d.filas.map((f) => f.programacionId)),
+    l.dias.flatMap((d) => (d.filas ?? []).map((f) => f.programacionId)),
   );
   return {
     ...l,
     dias: l.dias.map((d) => ({
       ...d,
-      filas: d.filas.map((f) => ({ ...f, alergias: alergias(f.programacionId) })),
+      filas: (d.filas ?? []).map((f) => ({ ...f, alergias: alergias(f.programacionId) })),
     })),
   };
 }

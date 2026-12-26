@@ -142,7 +142,7 @@ function acomodar(e: HTMLElement): (() => void) | null {
   const otros = [...caja.querySelectorAll("button")]
     .filter((b) => !e.contains(b))
     .map((b) => b.getBoundingClientRect());
-  const z = zonaDeToque(donde, borde, otros, TOQUE * escala);
+  const z = zonaDeToque(donde, borde, otros, TOQUE * escala, caja.matches("button, a"));
   // La zona cuelga del disparador, que puede ser algo menor (el filo de la esquina).
   const d = e.querySelector("[data-burbuja-disparador]")!.getBoundingClientRect();
   const [mx, my] = [sitio.left - suya.left, sitio.top - suya.top];

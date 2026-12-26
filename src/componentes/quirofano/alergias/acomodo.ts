@@ -106,6 +106,8 @@ export function zonaDeToque(
   caja: Caja,
   botones: readonly Caja[],
   lado: number,
+  /** El centro de la tarjeta se deja libre: ahí se toca para abrir la cirugía. */
+  centroLibre = false,
 ): Caja {
   // Un DOMRect no se copia con «...».
   const limite: Caja = crecer(caja, 0);
@@ -124,8 +126,17 @@ export function zonaDeToque(
         : Math.min(Math.max(centro - lado / 2, desde), hasta - lado);
     return [inicio, inicio + lado];
   };
-  const [left, right] = en(cx, limite.left, limite.right);
+  let [left, right] = en(cx, limite.left, limite.right);
   const [top, bottom] = en(cy, limite.top, limite.bottom);
+  const mx = (caja.left + caja.right) / 2;
+  const my = (caja.top + caja.bottom) / 2;
+  if (centroLibre && left < mx && mx < right && top < my && my < bottom) {
+    const aire = lado / 11;
+    if (burbuja.left >= mx + aire && mx + aire + lado <= limite.right)
+      [left, right] = [mx + aire, mx + aire + lado];
+    else if (burbuja.right <= mx - aire && mx - aire - lado >= limite.left)
+      [left, right] = [mx - aire - lado, mx - aire];
+  }
   // Asomada, la burbuja misma también se toca.
   return {
     left: Math.min(left, burbuja.left),
