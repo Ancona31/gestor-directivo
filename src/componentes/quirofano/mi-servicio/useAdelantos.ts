@@ -13,6 +13,7 @@ import {
   textosDelOrden,
   type ColaAcomodable,
 } from "@/lib/dominio/quirofano/mi-servicio/cola";
+import type { Reemplazo } from "@/lib/dominio/quirofano/lugar";
 import type { QuedoMs } from "@/lib/dominio/quirofano/mi-servicio/comprobar";
 import type {
   CirugiaMs,
@@ -96,7 +97,9 @@ export function useAdelantos({
             return r;
           }
           if (adelanto) {
-            const { programacionId, version } = r as Partial<QuedoMs>;
+            const { programacionId, version, reemplazo } = r as Partial<
+              QuedoMs & { reemplazo: Reemplazo }
+            >;
             setAdelantos((l) =>
               l.map((a) =>
                 a.clave === adelanto.clave
@@ -107,6 +110,8 @@ export function useAdelantos({
                         ...a.cirugia,
                         programacionId: programacionId || a.cirugia.programacionId,
                         version: version ?? a.cirugia.version,
+                        // Lo visto si se vuelve a mover antes de la relectura: como la dejó este guardado.
+                        colocadaEn: reemplazo?.quedo?.colocada_en ?? a.cirugia.colocadaEn,
                       },
                     }
                   : a,

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Boton, Icono, Modal } from "@/componentes/ui";
 import { useReleerPantalla } from "@/app/(personal)/_material/useReleerPantalla";
 import { EnlaceTransicion } from "@/componentes/ui/navegacion-transicion";
@@ -57,6 +57,8 @@ export function FichaMs({ cirugia: c, alCerrar }: { cirugia: CirugiaMs; alCerrar
     <MaterialFichaMs cirugia={c} puede={m.puede} marca={l.generadoEn} alGuardar={m.refrescar} />
   );
   const [duracion, setDuracion] = useState(c.duracionMin);
+  /** Lo visto del siguiente toque: tocar «+» dos veces seguidas no choca con uno mismo. */
+  const vista = useRef(c.duracionMin);
   const sala = l.salas.find((s) => s.id === c.salaId)?.nombre ?? "Sala";
   const nombre = c.paciente.nombre ?? c.paciente.iniciales;
   const viva = c.estadoChip === "programada";
@@ -77,20 +79,28 @@ export function FichaMs({ cirugia: c, alCerrar }: { cirugia: CirugiaMs; alCerrar
   const colocada = textoColocada(c.colocadaEn, c.colocadaPor, m.zona, "").trim();
   const cambiarDuracion = (v: number) => {
     setDuracion(v);
+    const visto = vista.current;
+    vista.current = v;
     void m
       .ejecutar({
         op: "duracion",
         programacionId: c.programacionId,
         version: c.version,
         duracionMin: v,
+        visto,
       })
       .then((r) => {
         if (r.ok) return;
         const { choque, dejo } = r as { dejo?: boolean } & typeof r;
         // Con la X de la tarjeta sigue lo que se puso; al dejar el de ahora, ese.
-        if (choque && !dejo) return;
+        if (choque && !dejo) {
+          vista.current = visto;
+          return;
+        }
         const ahora = choque && choque.tipo !== "egresado" ? choque.datos[0]?.ahora : null;
-        setDuracion(typeof ahora === "number" ? ahora : c.duracionMin);
+        const queda = typeof ahora === "number" ? ahora : c.duracionMin;
+        vista.current = queda;
+        setDuracion(queda);
       });
   };
   const avisos: string[] = [];
