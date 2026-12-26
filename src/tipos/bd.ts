@@ -1464,16 +1464,16 @@ export type Database = {
         isSetofReturn: false
       } },
 "fn_activar_contrato_material":
-{ Args: { "p_activo": boolean,"p_id": string,"p_version": number }; Returns: number
+{ Args: { "p_activo": boolean,"p_clave"?: string,"p_id": string,"p_version": number,"p_visto"?: Json }; Returns: number
                            },
 "fn_activar_empresa_proveedora":
-{ Args: { "p_activo": boolean,"p_id": string,"p_version": number }; Returns: number
+{ Args: { "p_activo": boolean,"p_clave"?: string,"p_id": string,"p_version": number,"p_visto"?: Json }; Returns: number
                            },
 "fn_activar_juego_material":
-{ Args: { "p_activo": boolean,"p_id": string,"p_version": number }; Returns: number
+{ Args: { "p_activo": boolean,"p_clave"?: string,"p_id": string,"p_version": number,"p_visto"?: Json }; Returns: number
                            },
 "fn_activar_sistema_material":
-{ Args: { "p_activo": boolean,"p_id": string,"p_version": number }; Returns: number
+{ Args: { "p_activo": boolean,"p_clave"?: string,"p_id": string,"p_version": number,"p_visto"?: Json }; Returns: number
                            },
 "fn_actualizacion_diaria":
 { Args: { "p_clave_idempotencia"?: string,"p_estancia": string,"p_nota"?: string,"p_origen"?: string,"p_valor": Database["public"]['Enums']["valor_actualizacion"] }; Returns: Json
@@ -2570,7 +2570,7 @@ export type Database = {
 { Args: { "persona": string }; Returns: boolean
                            },
 "fn_quitar_clave_contrato":
-{ Args: { "p_fila": string,"p_version": number }; Returns: number
+{ Args: { "p_clave"?: string,"p_fila": string,"p_version": number,"p_visto"?: Json }; Returns: number
                            },
 "fn_quitar_detencion":
 { Args: { "p_detencion": string }; Returns: Json
@@ -2585,7 +2585,7 @@ export type Database = {
 { Args: { "p_acta": string }; Returns: undefined
                            },
 "fn_quitar_grupo_contrato":
-{ Args: { "p_grupo": string,"p_version": number,"p_visto"?: Json }; Returns: number
+{ Args: { "p_clave"?: string,"p_grupo": string,"p_version": number,"p_visto"?: Json }; Returns: number
                            },
 "fn_quitar_huella_aqui":
 { Args: Record<PropertyKey, never>; Returns: number
@@ -2685,7 +2685,7 @@ export type Database = {
 { Args: { "p_cirugia": string,"p_fecha": string,"p_punto": string }; Returns: Json
                            },
 "fn_reponer_clave_contrato":
-{ Args: { "p_fila": string,"p_version": number }; Returns: number
+{ Args: { "p_clave"?: string,"p_fila": string,"p_version": number,"p_visto"?: Json }; Returns: number
                            },
 "fn_reprogramar":
 { Args: { "p_cirugia": string,"p_clave"?: string,"p_duracion_min": number,"p_inicio": string,"p_sala": string,"p_sin_protocolo"?: boolean }; Returns: Json

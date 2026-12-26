@@ -437,7 +437,7 @@ export async function quitarGrupo(
   const { error } = await cliente.schema("app").rpc("fn_quitar_grupo_contrato", {
     p_grupo: grupoId,
     p_version: version,
-    p_visto: g.p_visto,
+    ...g,
   });
   if (error) return fallo(error, mensajeDeErrorContratos(error));
   return escrito(await ficha(cliente, empresaId));
@@ -548,12 +548,15 @@ export async function activarEmpresa(
   id: unknown,
   activo: unknown,
   version: unknown,
+  guardado: ConVisto<{ activo: boolean }>,
 ): Promise<Salida<FichaEmpresa>> {
-  if (!esId(id) || typeof activo !== "boolean" || !esVersion(version)) return mal(DATOS);
+  const g = vistoYClave(guardado);
+  if (!esId(id) || typeof activo !== "boolean" || !esVersion(version) || !g) return mal(DATOS);
   const { error } = await cliente.schema("app").rpc("fn_activar_empresa_proveedora", {
     p_id: id,
     p_activo: activo,
     p_version: version,
+    ...g,
   });
   if (error) return fallo(error, mensajeDeErrorContratos(error));
   return escrito(await ficha(cliente, id));
@@ -569,13 +572,22 @@ export async function activarContrato(
   empresaId: unknown,
   activo: unknown,
   version: unknown,
+  guardado: ConVisto<{ activo: boolean }>,
 ): Promise<Salida<FichaEmpresa>> {
-  if (!esId(contratoId) || !esId(empresaId) || typeof activo !== "boolean" || !esVersion(version))
+  const g = vistoYClave(guardado);
+  if (
+    !esId(contratoId) ||
+    !esId(empresaId) ||
+    typeof activo !== "boolean" ||
+    !esVersion(version) ||
+    !g
+  )
     return mal(DATOS);
   const { error } = await cliente.schema("app").rpc("fn_activar_contrato_material", {
     p_id: contratoId,
     p_activo: activo,
     p_version: version,
+    ...g,
   });
   if (error) return fallo(error, mensajeDeErrorContratos(error));
   return escrito(await fichaConCambios(cliente, empresaId, contratoId));
@@ -596,14 +608,17 @@ export async function quitarClave(
   grupoId: unknown,
   quitar: unknown,
   version: unknown,
+  guardado: ConVisto<{ en_contrato: boolean }>,
 ): Promise<Salida<GrupoConCambios>> {
-  if (!esId(filaId) || !esId(grupoId) || typeof quitar !== "boolean" || !esVersion(version))
+  const v = vistoYClave(guardado);
+  if (!esId(filaId) || !esId(grupoId) || typeof quitar !== "boolean" || !esVersion(version) || !v)
     return mal(DATOS);
   const { error } = await cliente
     .schema("app")
     .rpc(quitar ? "fn_quitar_clave_contrato" : "fn_reponer_clave_contrato", {
       p_fila: filaId,
       p_version: version,
+      ...v,
     });
   if (error) return fallo(error, mensajeDeErrorContratos(error));
   const g = await grupo(cliente, grupoId);

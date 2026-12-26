@@ -2,7 +2,7 @@
 
 import * as casos from "@/lib/datos/material/sistemas";
 import type { CambioSistema, GuardadoDe } from "@/lib/datos/material/sistemas";
-import type { Resultado } from "@/lib/datos/material/comun";
+import type { ConVisto, Resultado } from "@/lib/datos/material/comun";
 import type {
   DetalleSistema,
   FilaSistema,
@@ -42,8 +42,9 @@ export async function activarSistema(
   id: unknown,
   activo: unknown,
   version: unknown,
+  guardado: ConVisto<{ activo: boolean }>,
 ): Promise<Resultado<DetalleSistema>> {
-  return conJefe((cliente) => casos.activarSistema(cliente, id, activo, version));
+  return conJefe((cliente) => casos.activarSistema(cliente, id, activo, version, guardado));
 }
 
 /** Crea (id null) o reemplaza un juego completo. Devuelve el juego como quedó. */
@@ -65,6 +66,7 @@ export async function activarJuego(
   id: unknown,
   activo: unknown,
   version: unknown,
+  guardado: ConVisto<{ activo: boolean }>,
 ): Promise<Resultado<JuegoMaterial>> {
-  return conJefe((cliente) => casos.activarJuego(cliente, id, activo, version));
+  return conJefe((cliente) => casos.activarJuego(cliente, id, activo, version, guardado));
 }

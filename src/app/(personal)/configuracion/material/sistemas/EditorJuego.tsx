@@ -14,12 +14,13 @@ import {
   vistoTrasChoqueDeJuego,
   type JuegoMaterial,
 } from "@/lib/material/sistemas";
-import { apartarChoque, type ConChoque } from "@/lib/material/guardado";
+import { apartarChoque, esViejo, type ConChoque } from "@/lib/material/guardado";
 import { loQueSeManda } from "@/lib/material/repetir";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { useCambios } from "../../../jefatura/_componentes/useCambios";
 import { ConfirmarAjuste, FilaAjuste, Grupo } from "../proveedores/piezas";
 import { TarjetaDeChoque } from "../proveedores/TarjetaDeChoque";
+import { useDosValores } from "../proveedores/useDosValores";
 import { activarJuego, guardarJuego } from "./acciones";
 import { BuscadorDePiezas, CampoBusqueda, FilaPieza } from "./piezas";
 
@@ -93,7 +94,13 @@ export function EditorJuego({
           clave: clave(loQueSeManda({ n, lista }, juego ? desde : null, tras)),
         })
           .catch(siFallaLaAccion(SIN_CONEXION))
-          .then((r) => apartarChoque(r)),
+          .then((r) => {
+            if (esViejo(r)) {
+              // La lista se vuelve a leer sola; guardar otra vez ya es otro guardado.
+              guardado(desde);
+            }
+            return apartarChoque(r);
+          }),
       (r) => {
         setChoque(r.choque);
         if (r.choque) return null;
@@ -131,11 +138,15 @@ export function EditorJuego({
     guardarlo(guardado(vistoTrasChoqueDeJuego(visto, choque)), choque);
   }
 
+  // Al chocar se vuelve a leer la lista, y con ella el juego.
+  const dosValores = useDosValores("activo", { guardar, ocupado });
   function activarlo() {
     if (!juego) return;
     setAjustar(false);
-    guardar(
-      () => activarJuego(juego.id, !activo, juego.version).catch(siFallaLaAccion(SIN_CONEXION)),
+    dosValores.poner(
+      juego,
+      !activo,
+      (g) => activarJuego(juego.id, !activo, juego.version, g),
       (j) => {
         ponerGuardado(j);
         const m = j.activo
@@ -164,6 +175,7 @@ export function EditorJuego({
         alDejar={dejarLoDeAhora}
         alPoner={ponerLoMio}
       />
+      {dosValores.tarjeta}
       <section
         aria-label="Juego completo"
         className="esquina-continua flex flex-col gap-1 rounded-grupo bg-superficie px-4 pt-3.5 pb-3 shadow-tarjeta"

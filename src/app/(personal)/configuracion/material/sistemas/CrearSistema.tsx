@@ -32,6 +32,7 @@ import {
   type JuegoMaterial,
   type RenglonBorrador,
 } from "@/lib/material/sistemas";
+import { esViejo } from "@/lib/material/guardado";
 import { loQueSeManda } from "@/lib/material/repetir";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { useCambios } from "../../../jefatura/_componentes/useCambios";
@@ -526,7 +527,7 @@ function PuestasYGuardar({
 }) {
   const { guardar, ocupado, avisos } = useCambios();
   // Repetir «Guardar» por mala señal no crea otro.
-  const { clave } = useVisto("nuevo", {});
+  const { clave, guardado } = useVisto("nuevo", {});
   const errores = erroresDeBorrador(b, existentes);
   const impide = errores.nombre ?? errores.region ?? errores.renglones ?? null;
   return (
@@ -574,7 +575,7 @@ function PuestasYGuardar({
           disabled={!!impide}
           className="min-w-32 flex-1 sm:flex-none"
           onClick={() =>
-            guardar(
+            guardar<DetalleSistema>(
               () =>
                 guardarSistema(
                   null,
@@ -587,12 +588,18 @@ function PuestasYGuardar({
                   },
                   0,
                   { visto: null, clave: clave(loQueSeManda(firmaBorrador(b), null)) },
-                ).catch(
-                  siFallaLaAccion(() => ({
-                    ok: false as const,
-                    error: "No hubo conexión. Vuelve a intentarlo.",
-                  })),
-                ),
+                )
+                  .catch(
+                    siFallaLaAccion(() => ({
+                      ok: false as const,
+                      error: "No hubo conexión. Vuelve a intentarlo.",
+                    })),
+                  )
+                  .then((r) => {
+                    // Ya existía y otra persona lo cambió: crear otra vez ya es otro guardado.
+                    if (esViejo(r)) guardado({});
+                    return r;
+                  }),
               (d) => {
                 alGuardado(d, `«${d.nombre}» guardado: tus médicos ya lo ven.`);
                 return null;

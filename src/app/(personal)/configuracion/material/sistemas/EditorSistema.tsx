@@ -45,11 +45,17 @@ import {
   type JuegoMaterial,
   type RenglonBorrador,
 } from "@/lib/material/sistemas";
-import { apartarChoque, textosDeChoqueDeSistema, type ConChoque } from "@/lib/material/guardado";
+import {
+  apartarChoque,
+  esViejo,
+  textosDeChoqueDeSistema,
+  type ConChoque,
+} from "@/lib/material/guardado";
 import { loQueSeManda } from "@/lib/material/repetir";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { useCambios } from "../../../jefatura/_componentes/useCambios";
 import { TarjetaDeChoque } from "../proveedores/TarjetaDeChoque";
+import { useDosValores } from "../proveedores/useDosValores";
 import { activarSistema, guardarSistema } from "./acciones";
 import { CampoRegion } from "./CampoRegion";
 import { useQuienLoTrae } from "./contratadas";
@@ -162,7 +168,13 @@ export function EditorSistema({
           clave: clave(loQueSeManda(cambio, visto, tras)),
         })
           .catch(siFallaLaAccion(SIN_CONEXION))
-          .then((r) => apartarChoque(r)),
+          .then((r) => {
+            if (esViejo(r)) {
+              // La lista se vuelve a leer sola; guardar otra vez ya es otro guardado.
+              guardado({});
+            }
+            return apartarChoque(r);
+          }),
       (r) => {
         setChoque(r.choque);
         if (r.choque) return null;
@@ -193,10 +205,13 @@ export function EditorSistema({
     guardarlo(b, choque);
   }
 
+  // Al chocar se vuelve a leer la lista, y con ella el sistema.
+  const dosValores = useDosValores("activo", { guardar, ocupado });
   function activar(activo: boolean) {
-    guardar(
-      () =>
-        activarSistema(original.id, activo, original.version).catch(siFallaLaAccion(SIN_CONEXION)),
+    dosValores.poner(
+      original,
+      activo,
+      (g) => activarSistema(original.id, activo, original.version, g),
       (d) => {
         alGuardado(
           d,
@@ -226,6 +241,7 @@ export function EditorSistema({
         alDejar={dejarLoDeAhora}
         alPoner={ponerLoMio}
       />
+      {dosValores.tarjeta}
       {/* Cabecera: nombre corto, de dónde salió y quién lo trae este año. */}
       <section
         aria-label="Datos del sistema"

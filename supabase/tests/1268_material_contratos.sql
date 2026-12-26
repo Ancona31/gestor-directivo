@@ -176,7 +176,7 @@ begin
                            'app.fn_guardar_empresa_proveedora(uuid, text, text, text, text, integer, jsonb, uuid)',
                            'app.fn_guardar_contrato_material(uuid, text, integer, date, date, text, numeric, numeric, integer, jsonb, uuid)',
                            'app.fn_agregar_grupos_contrato(uuid, jsonb, integer)',
-                           'app.fn_quitar_grupo_contrato(uuid, integer, jsonb)',
+                           'app.fn_quitar_grupo_contrato(uuid, integer, jsonb, uuid)',
                            'app.fn_mover_clave_contrato(uuid, uuid, integer, jsonb, uuid)',
                            'app.fn_poner_precio_contrato(uuid, numeric, integer, jsonb, uuid)',
                            'app.fn_anotar_extension_contrato(uuid, date, numeric, text, uuid)',

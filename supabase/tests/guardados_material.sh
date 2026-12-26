@@ -560,6 +560,29 @@ guarda "$JEFE" "$(quitar_clave)" >/dev/null
 QUITADA="$(tercera)"
 guarda "$JEFE" "app.fn_reponer_clave_contrato('$FILA5', 1)" >/dev/null
 caso quitar-y-reponer "Los dos quitan la misma clave: al segundo se le rechaza" "$([[ "$QUITADA" == 060.899.0321 && "$(tercera)" == "060.899.0321,$K5" ]] && echo t)"
+# Se perdió la respuesta, el otro lo regresó, y se repite.
+con_clave() { echo "${1%)}, $2, '$(nueva)')"; } # la llamada de siempre, y lo visto
+REPETIDO="$(con_clave "$(quitar_clave)" "'{\"en_contrato\": true}'")"
+guarda "$JEFA" "$REPETIDO" >/dev/null
+guarda "$JEFE" "app.fn_reponer_clave_contrato('$FILA5', 1)" >/dev/null
+R="$(rechazo "$JEFA" "$REPETIDO")"
+caso quitar-clave-reintento "La jefa repite «Quitar» por mala señal, después de que el jefe la repuso: la vuelve a quitar" \
+  "$([[ "$(tercera)" == "060.899.0321,$K5" ]] && choque_de "Jefe Ficticio" "$R")"
+guarda "$JEFE" "$(quitar_clave)" >/dev/null
+REPETIDO="$(con_clave "app.fn_reponer_clave_contrato('$FILA5', 1)" "'{\"en_contrato\": false}'")"
+guarda "$JEFA" "$REPETIDO" >/dev/null
+guarda "$JEFE" "$(quitar_clave)" >/dev/null
+R="$(rechazo "$JEFA" "$REPETIDO")"
+caso reponer-clave-reintento "La jefa repite «Volver a ponerla» por mala señal, después de que el jefe la quitó: la vuelve a poner" \
+  "$([[ "$(tercera)" == "060.899.0321" ]] && choque_de "Jefe Ficticio" "$R")"
+guarda "$JEFE" "app.fn_reponer_clave_contrato('$FILA5', 1)" >/dev/null
+REPETIDO="$(quitar_grupo "\"060.899.0321\", \"$K5\"")"
+REPETIDO="${REPETIDO%)}, '$(nueva)')"
+guarda "$JEFA" "$REPETIDO" >/dev/null
+guarda "$JEFE" "$(agregar "\"060.899.0321\", \"$K5\"")" >/dev/null
+R="$(rechazo "$JEFA" "$REPETIDO")"
+caso quitar-grupo-reintento "La jefa repite «Quitar grupo» por mala señal, después de que el jefe lo volvió a agregar: se va otra vez" \
+  "$([[ "$(tercera)" == "060.899.0321,$K5" ]] && choque_de "Jefe Ficticio" "$R")"
 guarda "$JEFA" "$(quitar_grupo "\"060.899.0321\", \"$K5\", \"$K1\"")" >/dev/null
 guarda "$JEFE" "$(quitar_grupo '"060.899.0321"')" >/dev/null
 caso quitar-grupo-visto "Vio todas sus claves (y otra que ya no está): no la deja quitarlo" "$([[ -z "$(tercera)" ]] && echo t)"
@@ -573,6 +596,22 @@ guarda "$JEFE" "app.fn_activar_empresa_proveedora('$(empresa_de "$TERCERA")', fa
 caso activar-contrato "Los dos desactivan el contrato y al segundo se le rechaza" \
   "$(si "select c.desactivado_en is not null and not e.activo from public.contratos_material c join public.empresas_proveedoras e on e.id = c.empresa_id where c.id = '$TERCERA'")"
 guarda "$JEFE" "app.fn_activar_empresa_proveedora('$(empresa_de "$TERCERA")', true, 99)" >/dev/null
+AL_REPETIR=t
+for que in "empresa_proveedora empresas_proveedoras $(empresa_de "$TERCERA")" "sistema_material sistemas_material $SISTEMA" \
+  "juego_material juegos_material $JUEGO" "contrato_material contratos_material $TERCERA"; do
+  read -r funcion tabla id <<<"$que"
+  activa() { echo "app.fn_activar_$funcion('$id', $1, 1, '{\"activo\": $2}', '$(nueva)')"; }
+  guarda "$JEFE" "$(activa true false)" >/dev/null
+  REPETIDO="$(activa false true)"
+  guarda "$JEFA" "$REPETIDO" >/dev/null
+  guarda "$JEFE" "$(activa true false)" >/dev/null
+  R="$(rechazo "$JEFA" "$REPETIDO")"
+  [[ "$(uno "$([[ "$funcion" == contrato* ]] && echo "desactivado_en is null" || echo activo) from public.$tabla where id = '$id'")" == t \
+     && "$(choque_de "Jefe Ficticio" "$R")" == t ]] || AL_REPETIR="$que $R"
+  [[ "$funcion" == empresa* ]] || guarda "$JEFE" "$(activa false true)" >/dev/null # el contrato necesita a su empresa activa
+done
+caso activar-reintento "La jefa repite «Desactivar» por mala señal, después de que el jefe lo reactivó: se desactiva otra vez" \
+  "$([[ "$AL_REPETIR" == t ]] && echo t)"
 
 echo "El hospital vecino"
 foto() { uno "md5(concat((select string_agg(x::text, ',' order by x.id) from public.empresas_proveedoras x where x.servicio_id = '$SERVICIO'),
@@ -630,6 +669,24 @@ for guardado in "$(sistema "'$SISTEMA'" null "$(piezas "$K1")" "$SOLA" null "" 1
   R+="$(rechazo "$JEFA" "$guardado" | grep -cE 'HINT:  conflicto_version')"
 done
 caso apagado-version-catalogo "Con la versión de antes se rechazan" "$([[ "$R" == 111111 ]] && echo t)"
+R=""
+for i in 1 2 3; do
+  case $i in
+    1) REPETIDO="$(sistema "'$SISTEMA'" "'De la jefa'" "$(piezas "$K1")" "$SOLA" "'$(nueva)'")"
+       OTRO="$(sistema "'$SISTEMA'" "'Del jefe'" "$(piezas "$K1")" "$SOLA" null "" "$(version_de sistemas_material "$SISTEMA") + 1")" ;;
+    2) REPETIDO="$(igual_a misma null)"
+       OTRO="$(igual_a distinta null)" ;;
+    3) REPETIDO="$(nombrar "'De la jefa'" null null null "$(uno "version from public.claves_material where servicio_id = '$SERVICIO' and clave = '$K3'")")"
+       OTRO="$(nombrar "'Del jefe'" null null null "$(uno "version + 1 from public.claves_material where servicio_id = '$SERVICIO' and clave = '$K3'")")" ;;
+  esac
+  UNO="$(guarda "$JEFA" "$REPETIDO")"
+  [[ "$(guarda "$JEFA" "$REPETIDO")" == "$UNO" ]] && R+=igual
+  guarda "$JEFE" "$OTRO" >/dev/null
+  R+="$(rechazo "$JEFA" "$REPETIDO" | grep -cE 'HINT:  conflicto_version')"
+done
+caso apagado-reintento-ajeno "Aun apagado, la jefa repite por mala señal después del jefe: se le dice que se guardó" \
+  "$([[ "$R" == igual1igual1igual1 && "$(uno "para from public.sistemas_material where id = '$SISTEMA'")" == "Del jefe" \
+     && "$(veredicto)" == distinta && "$(corto)" == "Del jefe" ]] && echo t)"
 CLAVE="$(nueva)"
 for _ in 1 2; do intenta "$JEFA" "$(extension "$CLAVE")"; done
 caso apagado-reintento "Aun apagado, repetir con la misma clave suma dos veces" "$([[ "$(suma)" == 800000 ]] && echo t)"
