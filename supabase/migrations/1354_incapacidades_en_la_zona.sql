@@ -1,4 +1,4 @@
--- 1482 · Base: los días y el cierre de una incapacidad se cuentan con el calendario de su unidad.
+-- 1354 · Base: los días y el cierre de una incapacidad se cuentan con el calendario de su unidad.
 -- Origen: docs/propuestas/fase-2-hospitales-y-hora.md §3.
 --
 --  · v_incapacidades_dias: los mismos datos, con «hoy» y el día del cierre en la zona de la unidad. La vista respeta la

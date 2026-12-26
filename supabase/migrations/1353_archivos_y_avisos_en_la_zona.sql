@@ -1,4 +1,4 @@
--- 1481 · Base: la carpeta de un archivo y el aviso de alta usan la hora de su unidad.
+-- 1353 · Base: la carpeta de un archivo y el aviso de alta usan la hora de su unidad.
 -- Origen: docs/propuestas/fase-2-hospitales-y-hora.md §3. Lo demás de las dos funciones queda igual; se parte de la
 -- definición vigente. Los archivos ya guardados conservan su ruta y los avisos ya enviados, su texto.
 --

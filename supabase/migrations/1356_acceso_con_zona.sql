@@ -1,4 +1,4 @@
--- 1484 · Base: el contexto de acceso y los estados de sesión y de cuenta traen la zona de la unidad.
+-- 1356 · Base: el contexto de acceso y los estados de sesión y de cuenta traen la zona de la unidad.
 -- Origen: docs/propuestas/fase-2-hospitales-y-hora.md §2 (Hora, regla 4): la zona llega en la lectura que ya se hace.
 -- Solo se agrega `zona_horaria` al final; las demás columnas y las reglas quedan igual, de la definición vigente. Se
 -- borran y se crean porque cambia lo que devuelven; conservan sus permisos y su nota.

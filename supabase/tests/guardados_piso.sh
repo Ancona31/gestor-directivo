@@ -34,7 +34,7 @@ SQL
 trap limpiar EXIT
 
 # «Qué vigilar» solo se anota en horas de entrega: la unidad vive donde ahora es mediodía, en una zona fija
-# fuera de las de México: la regla (1480) se apaga solo para este alta.
+# fuera de las de México: la regla (1352) se apaga solo para este alta.
 q <<SQL >/dev/null
 begin;
 alter table public.unidades disable trigger zona_de_mexico;

@@ -1,4 +1,4 @@
--- 1480 · Base: la zona horaria de una unidad es una de las de México.
+-- 1352 · Base: la zona horaria de una unidad es una de las de México.
 -- Origen: docs/propuestas/fase-2-hospitales-y-hora.md §2 (Hora, regla 1).
 --
 -- La columna aceptaba cualquier texto y toda función que pregunta la hora depende de él. La lista son las zonas de

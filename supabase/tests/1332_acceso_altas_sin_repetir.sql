@@ -1,7 +1,7 @@
 -- 1332 · Altas de residente y de médico de base con clave contra repetidos: la misma contesta la misma persona, con
 -- otros datos se rechaza, con otra clave es otra alta. Fechas del servicio y permisos de siempre. Dos hospitales.
 begin;
--- Una unidad de esta prueba pasa a una zona lejana, fuera de las de México (1480).
+-- Una unidad de esta prueba pasa a una zona lejana, fuera de las de México (1352).
 drop trigger if exists zona_de_mexico on public.unidades;
 \ir lib/acceso_dos_hospitales.sql
 select pg_temp.telefono_de_residente();

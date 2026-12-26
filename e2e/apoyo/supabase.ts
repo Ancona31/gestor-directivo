@@ -352,7 +352,7 @@ export function psql(consulta: string): string {
 }
 
 /**
- * Pone la unidad en una zona fija (`Etc/GMT±N`). No es de las de México: quita la regla (1480) de
+ * Pone la unidad en una zona fija (`Etc/GMT±N`). No es de las de México: quita la regla (1352) de
  * la base local, que solo usan las pruebas.
  */
 export function ponerZonaFija(unidadId: string, zona: string) {
