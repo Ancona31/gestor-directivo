@@ -13,6 +13,7 @@ import {
 import { Alerta, Icono, Modal, Notificacion } from "@/componentes/ui";
 import { paredEnZona } from "@/lib/dominio/fechas";
 import { lunesDe, sumarDias } from "@/lib/dominio/quirofano/dia";
+import { avisosEnLista } from "@/lib/dominio/quirofano/mesa/extemporanea";
 import { permisosMesa } from "@/lib/dominio/quirofano/mesa/permisos";
 import type { LecturaCirugias } from "@/lib/dominio/quirofano/mesa/cirugias";
 import { diaCorto, noSabemosSi } from "@/lib/dominio/quirofano/mesa/textos";
@@ -645,7 +646,7 @@ export function MesaTelefono({
   const propuestas = moderador
     ? []
     : (bandeja?.propuestas ?? []).filter((c) => c.aceptacion === "pendiente");
-  const sinLeer = (avisos ?? []).filter((a) => !a.porAutorizar).length;
+  const sinLeer = avisosEnLista(avisos ?? []).filter((a) => !a.porAutorizar).length;
   const pendientes =
     sinLeer + (moderador ? inicial.porAutorizar : mePiden.length + propuestas.length);
   const enCola = moderador
