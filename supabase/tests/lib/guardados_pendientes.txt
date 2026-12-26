@@ -70,17 +70,10 @@ material si-o-no
 material sistema
 material usado
 acceso camas-censables
-acceso colegiada-datos
-acceso formatos
-acceso formatos-deshacer
 acceso grado-y-rotacion
 acceso horario-jefatura
-acceso identidad
-acceso identidad-deshacer
 acceso matricula-y-rol
 acceso nombre-y-telegram
-acceso proveedor-empresa
 acceso repetir-alta-moderador
 acceso repetir-alta-residente
 acceso repetir-suplencia
-acceso tipo-hospital-deshacer

@@ -179,19 +179,26 @@ beto "$(con_version personal "id = $TRES" "nombre_completo = 'Doctor Tres Bis'" 
 caso nombre-y-telegram "Ana pone el Telegram y a Beto se le rechaza corregir el nombre" \
   "$(quedo "select nombre_completo = 'Doctor Tres Bis' and telegram_usuario = '@ficticio' from public.personal where id = $TRES")"
 
-primero moderadora "select app.fn_cambiar_datos_colegiada('$COL', 'Eva Pérez Ficticia', 'colegiada_medico', 'Urología')"
-ana "select app.fn_cambiar_datos_colegiada('$COL', 'Eva Peres Ficticia', 'colegiada_medico', 'Anestesiología')" >/dev/null
+# Lo que la pantalla enseñaba y solo lo que se cambia: nombre, servicio de origen (null: no se tocó), lo que se veía.
+de_colegiada() { echo "select app.fn_cambiar_datos_colegiada('$COL', $1, null, $2, '$3')"; }
+VISTO='{"nombre": "Eva Peres Ficticia", "grupo": "colegiada_medico", "servicio_origen": "Urología"}'
+primero moderadora "$(de_colegiada "'Eva Pérez Ficticia'" null "$VISTO")"
+ana "$(de_colegiada null "'Anestesiología'" "$VISTO")" >/dev/null
 caso colegiada-datos "la moderadora corrige el nombre; Ana cambia el servicio y vuelve el nombre mal escrito" \
   "$(quedo "select p.nombre_completo = 'Eva Pérez Ficticia' and c.servicio_origen_nombre = 'Anestesiología'
      from public.personal p join public.colegiada_miembros c on c.personal_id = p.id where p.id = '$COL'")"
 
 empresa() { echo "(select empresa_nombre from public.proveedores_miembros where personal_id = '$PROV')"; }
-primero ana "select app.fn_cambiar_datos_proveedor('$PROV', null, 'Empresa Nueva', '')"
-beto "select app.fn_cambiar_datos_proveedor('$PROV', 'Luis Provi Ficticio', null, null)" >/dev/null
+de_proveedor() { # nombre, empresa (null: no se tocó), la empresa que se veía
+  echo "select app.fn_cambiar_datos_proveedor('$PROV', $1, $2, case when $2 is not null then '' end,
+    '{\"nombre\": \"Luis Prov Ficticio\", \"empresa\": {\"nombre\": \"$3\", \"referencia\": null}}')"
+}
+primero ana "$(de_proveedor null "'Empresa Nueva'" "Empresa Vieja")"
+beto "$(de_proveedor "'Luis Provi Ficticio'" null "Empresa Vieja")" >/dev/null
 caso proveedor-distintos "Ana cambia la empresa y Beto el nombre: se pierde uno" \
   "$(quedo "select nombre_completo = 'Luis Provi Ficticio' and $(empresa) = 'Empresa Nueva' from public.personal where id = '$PROV'")"
-primero ana "select app.fn_cambiar_datos_proveedor('$PROV', null, 'Empresa de Ana', '')"
-beto "select app.fn_cambiar_datos_proveedor('$PROV', null, 'Empresa de Beto', '')" >/dev/null
+primero ana "$(de_proveedor null "'Empresa de Ana'" "Empresa Nueva")"
+beto "$(de_proveedor null "'Empresa de Beto'" "Empresa Nueva")" >/dev/null
 caso proveedor-empresa "los dos cambian la empresa: queda la segunda" "$(quedo "select $(empresa) = 'Empresa de Ana'")"
 
 echo "Configuración general"
@@ -214,39 +221,45 @@ caso horario-jefatura "Ana cambia la espera de cama y a Beto se le rechaza el ho
 TIPO="$(q -c "select (enum_range(null::public.tipo_hospital))[1]")"
 primero ana "select app.fn_elegir_tipo_hospital(null)"
 primero beto "$(espera 7)"
-primero ana "select app.fn_elegir_tipo_hospital('$TIPO')"
-primero ana "select app.fn_elegir_tipo_hospital(null)"
+RETIRADA="$(entra ana "select app.fn_elegir_tipo_hospital('$TIPO', '{\"tipo\": null, \"espera\": 7}') ->> 'espera_antes'")"
+primero ana "select app.fn_elegir_tipo_hospital(null, '{\"tipo\": \"$TIPO\", \"espera\": null}', p_espera => $RETIRADA)"
 caso tipo-hospital-deshacer "Ana elige el tipo de hospital y lo deshace: no regresa la espera de cama que puso Beto" \
   "$(quedo "select app.umbral_espera_cama('$S') = 7")"
 
-identidad() { echo "select app.fn_configurar_identidad('{\"instituciones\":[\"Institución\"],\"unidad\":\"Hospital Uno\"$1}')"; }
-CIUDAD=',"ciudad":"Ciudad de Ana"'; DELEGACION=',"delegacion":"Delegación de Luz"'
-primero ana "$(identidad "$CIUDAD")"
-luz "$(identidad "$DELEGACION")" >/dev/null
+formulario() { echo "'{\"instituciones\":[\"Institución\"],\"unidad\":\"Hospital Uno\",\"ciudad\":null,\"delegacion\":null}'::jsonb || '{$1}'"; }
+# identidad <lo que cambia> [<lo que se veía>]
+identidad() { echo "select app.fn_configurar_identidad($(formulario "$1")${2+, $(formulario "$2")})"; }
+CIUDAD='"ciudad":"Ciudad de Ana"'; DELEGACION='"delegacion":"Delegación de Luz"'
+primero ana "$(identidad "")"
+primero ana "$(identidad "$CIUDAD" "")"
+luz "$(identidad "$DELEGACION" "")" >/dev/null
 caso identidad "Ana pone la ciudad; Luz, la delegación: se borra la ciudad" \
   "$(conf "membrete ->> 'ciudad' = 'Ciudad de Ana' and membrete ->> 'delegacion' = 'Delegación de Luz'")"
 primero ana "$(identidad "")"
-primero ana "$(identidad "$CIUDAD")"
-primero luz "$(identidad "$CIUDAD$DELEGACION")"
-ana "$(identidad "")" >/dev/null
-caso identidad-deshacer "Ana deshace su ciudad y se borra la delegación que puso Luz" "$(conf "membrete ->> 'delegacion' = 'Delegación de Luz'")"
+primero ana "$(identidad "$CIUDAD" "")"
+primero luz "$(identidad "$CIUDAD,$DELEGACION" "$CIUDAD")"
+ana "$(identidad "" "$CIUDAD")" >/dev/null
+caso identidad-deshacer "Ana deshace su ciudad y se borra la delegación que puso Luz" \
+  "$(conf "membrete ->> 'delegacion' = 'Delegación de Luz' and not membrete ? 'ciudad'")"
 
 FABRICA="$(q -c "select app.formatos_config_fabrica()")"
 ESTUDIO="$(q -c "select '$FABRICA'::jsonb -> 'laboratorio' ->> -1")"
-formatos() { # riesgos de Ana (t/f), sin el estudio (t/f)
-  q -c "select 'select app.fn_configurar_formatos(' || quote_literal(f || case when $1 then '{\"riesgos\":\"Riesgos de Ana\"}'::jsonb else '{}' end
+catalogo() { # riesgos de Ana (t/f), sin el estudio (t/f)
+  q -c "select quote_literal(f || case when $1 then '{\"riesgos\":\"Riesgos de Ana\"}'::jsonb else '{}' end
       || case when $2 then jsonb_build_object('laboratorio', (f -> 'laboratorio') - '$ESTUDIO', 'prequirurgicos', (f -> 'prequirurgicos') - '$ESTUDIO')
-           else '{}' end) || ')' from (select '$FABRICA'::jsonb f) x"
+           else '{}' end) from (select '$FABRICA'::jsonb f) x"
 }
+# formatos <riesgos> <sin el estudio> [<los que se veían>]
+formatos() { echo "select app.fn_configurar_formatos($(catalogo "$1" "$2")${3:+, $(catalogo "$3" "$4")})"; }
 RIESGOS="banderas -> 'formatos' ->> 'riesgos' = 'Riesgos de Ana'"; SIN_ESTUDIO="not (banderas -> 'formatos' -> 'laboratorio' ? '$ESTUDIO')"
 primero ana "$(formatos true false)"
-beto "$(formatos false true)" >/dev/null
+beto "$(formatos false true false false)" >/dev/null
 caso formatos "Ana cambia los riesgos; Beto quita un estudio y vuelven los riesgos de antes" "$(conf "$RIESGOS and $SIN_ESTUDIO")"
 primero ana "$(formatos false false)"
-primero ana "$(formatos true false)"
-primero beto "$(formatos true true)"
-ana "$(formatos false false)" >/dev/null
-caso formatos-deshacer "Ana deshace sus riesgos y vuelve el estudio que quitó Beto" "$(conf "$SIN_ESTUDIO")"
+primero ana "$(formatos true false false false)"
+primero beto "$(formatos true true true false)"
+ana "$(formatos false false true false)" >/dev/null
+caso formatos-deshacer "Ana deshace sus riesgos y vuelve el estudio que quitó Beto" "$(conf "$SIN_ESTUDIO and ($RIESGOS) is not true")"
 
 echo "Guardias"
 guardia() { q -c "select id from public.guardias where $DE_S and nombre = '$1'"; }
@@ -297,14 +310,14 @@ caso guardia-residente "Ana lo pasa a la B; Beto, que lo veía en la A, lo pasa 
 
 echo "En el mismo momento"
 # Ana guarda y tarda un segundo en terminar; Beto guarda mientras tanto, con lo que los dos veían.
-# Deja en X lo que se le contestó a Beto.
+# Deja en X lo que se le contestó a Beto. ANTES y CON: otra persona en el lugar de Ana y de Beto.
 a_la_vez() {
-  PGAPPNAME="gua-${S:0:8}" ana "begin; $1; select pg_sleep(1); commit;" >"$TMP/ana" &
+  PGAPPNAME="gua-${S:0:8}" "${ANTES:-ana}" "begin; $1; select pg_sleep(1); commit;" >"$TMP/ana" &
   for _ in $(seq 100); do
     [[ "$(q -c "select count(*) from pg_stat_activity where application_name = 'gua-${S:0:8}' and query ~ 'pg_sleep'")" == 1 ]] && break
     sleep 0.05
   done
-  X="$(beto "$2")"
+  X="$("${CON:-beto}" "$2")"
   wait
   [[ "$(<"$TMP/ana")" != RECHAZO* ]] || { echo "  ✗ preparación: a la vez → $(<"$TMP/ana")"; exit 1; }
 }
@@ -327,6 +340,44 @@ a_la_vez "$(resolver rechazar "${SOL[0]}")" "$(resolver autorizar "${SOL[0]}")"
 caso a-la-vez-no-autorizar "no autorizar y autorizar a la vez: vale la primera respuesta y se avisa" "$(choca "$(solicitud "${SOL[0]}" rechazada)")"
 a_la_vez "$(resolver autorizar "${SOL[1]}")" "$(resolver rechazar "${SOL[1]}")"
 caso a-la-vez-autorizar "autorizar y no autorizar a la vez: vale la primera respuesta y se avisa" "$(choca "$(solicitud "${SOL[1]}" autorizada)")"
+
+VISTO='{"nombre": "Eva Pérez Ficticia", "grupo": "colegiada_medico", "servicio_origen": "Anestesiología"}'
+CON=moderadora a_la_vez "$(de_colegiada "'Eva de Ana'" null "$VISTO")" "$(de_colegiada "'Eva de Mode'" null "$VISTO")"
+caso a-la-vez-colegiada "los dos corrigen el nombre y queda el segundo" \
+  "$(choca "$(quedo "select nombre_completo = 'Eva de Ana' from public.personal where id = '$COL'")")"
+a_la_vez "$(de_proveedor null "'Empresa Uno'" "Empresa de Ana")" "$(de_proveedor null "'Empresa Dos'" "Empresa de Ana")"
+caso a-la-vez-proveedor "los dos cambian la empresa y queda la segunda" "$(choca "$(quedo "select $(empresa) = 'Empresa Uno'")")"
+telefono() { echo "select app.fn_poner_telefono('${R[0]}', '$1', '{\"telefono\": $2}')"; }  # el nuevo, el que se veía
+tiene_telefono() { quedo "select telefono = '$1' from privado.telefonos_personal where personal_id = '${R[0]}'"; }
+a_la_vez "$(telefono 9995550101 null)" "$(telefono 9995550102 null)"
+caso a-la-vez-telefono "los dos le ponen teléfono y queda el segundo" "$(choca "$(tiene_telefono 9995550101)")"
+a_la_vez "$(telefono "" '"9995550101"')" "$(telefono 9995550103 '"9995550101"')"
+caso a-la-vez-telefono-quitar "Ana lo quita mientras Beto lo cambia y a Beto no se le dice" \
+  "$(choca "$(quedo "select not exists (select from privado.telefonos_personal where personal_id = '${R[0]}')")")"
+primero ana "$(identidad "")"
+CON=luz a_la_vez "$(identidad "$CIUDAD" "")" "$(identidad "$DELEGACION" "")"
+caso a-la-vez-identidad "cada quien pone un renglón y queda uno" "$([[ "$X" != RECHAZO* ]] && conf \
+  "membrete ->> 'ciudad' = 'Ciudad de Ana' and membrete ->> 'delegacion' = 'Delegación de Luz'" || echo f)"
+primero ana "$(formatos false false)"
+a_la_vez "$(formatos true false false false)" "$(formatos false true false false)"
+caso a-la-vez-formatos "cada quien cambia un catálogo y queda uno" "$([[ "$X" != RECHAZO* ]] && conf "$RIESGOS and $SIN_ESTUDIO" || echo f)"
+OTRO="$(q -c "select (enum_range(null::public.tipo_hospital))[2]")"
+tipo_es() { echo "(select tipo_hospital = '$1' from public.unidades where id = '$U')"; }
+primero ana "select app.fn_elegir_tipo_hospital(null)"
+CON=luz a_la_vez "select app.fn_elegir_tipo_hospital('$TIPO', '{\"tipo\": null}')" "select app.fn_elegir_tipo_hospital('$OTRO', '{\"tipo\": null}')"
+caso a-la-vez-tipo "las dos eligen el tipo de hospital y queda el segundo" "$(choca "$(quedo "select $(tipo_es "$TIPO")")")"
+a_la_vez "select app.fn_elegir_tipo_hospital('$OTRO', '{\"tipo\": \"$TIPO\"}')" "$(espera 9)"
+caso a-la-vez-tipo-y-espera "Beto ajusta la espera mientras Ana elige el tipo y se pierde" \
+  "$(quedo "select app.umbral_espera_cama('$S') = 9 and $(tipo_es "$OTRO")")"
+ANTES=beto CON=ana a_la_vez "$(espera 4)" "select app.fn_elegir_tipo_hospital('$TIPO', '{\"tipo\": \"$OTRO\", \"espera\": 9}')"
+caso a-la-vez-espera-y-tipo "Ana elige el tipo mientras Beto ajusta la espera y se quita la de Beto" \
+  "$(choca "$(quedo "select app.umbral_espera_cama('$S') = 4 and $(tipo_es "$OTRO")")")"
+CON_CLAVE="select app.fn_cambiar_datos_proveedor('$PROV', 'Luis Clave', null, null, '{\"nombre\": \"Luis Provi Ficticio\"}', '$(uuid)')"
+anotados() { q -c "select count(*) from public.eventos_acceso where personal_id = '$PROV' and tipo = 'proveedor_cambio'"; }
+N="$(anotados)"
+ANTES=beto a_la_vez "$CON_CLAVE" "$CON_CLAVE"
+caso repetir-datos "repetir el mismo guardado por mala señal se rechaza o se anota dos veces" \
+  "$([[ "$X" != RECHAZO* && "$(anotados)" == $((N + 1)) ]] && echo t || echo f)"
 
 echo "Repetir por mala señal"
 una_persona() { quedo "select count(*) = 1 from public.personal where $DE_S and nombre_completo = '$1'"; }

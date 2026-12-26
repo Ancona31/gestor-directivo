@@ -10,6 +10,8 @@
 import { createElement } from "react";
 import { SIN_COMPROBAR, TEXTO_SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
+import { codigoDeSqlstate } from "@/lib/datos/errores";
+import { bien, mal, malPorChoque, type Salida } from "@/lib/datos/jefatura/comun";
 import { paredEnZona } from "@/lib/dominio/fechas";
 import {
   ErrorContenido,
@@ -33,6 +35,7 @@ import {
   type PendienteDeFormato,
   type PersonaFormato,
 } from "@/lib/dominio/formatos";
+import type { Proteccion } from "@/lib/dominio/guardado-personas";
 import { CICLO_DE_SOLICITUD } from "@/lib/dominio/censo";
 import { redaccionDelHilo } from "@/lib/dominio/censo/hilo";
 import { leerHilos } from "@/lib/datos/censo/lectura";
@@ -134,6 +137,42 @@ export async function leerCatalogos(
 ): Promise<CatalogosFormato & { editable: boolean; deFabrica: boolean }> {
   const { data } = await cliente.schema("app").rpc("fn_formatos_config");
   return normalizarCatalogos(data);
+}
+
+/**
+ * Guarda los catálogos (null: los de fábrica). Va el formulario entero y lo que decía al abrir: la
+ * base guarda solo la diferencia (1431).
+ */
+export async function guardarCatalogos(
+  cliente: ClienteSupabase,
+  crudo: unknown,
+  p?: Proteccion<CatalogosFormato>,
+): Promise<Salida<CatalogosFormato>> {
+  const { data, error } = await cliente.schema("app").rpc("fn_configurar_formatos", {
+    p_config: crudo === null ? (null as unknown as Json) : enBase(crudo),
+    p_visto: p && enBase(p.visto),
+    p_clave: p?.clave,
+  });
+  if (!error) return bien(soloCatalogos(data));
+  return (
+    malPorChoque(error) ??
+    mal(
+      codigoDeSqlstate(error.code) === "sin_permiso"
+        ? "Solo el jefe cambia los catálogos."
+        : "No se pudo guardar.",
+    )
+  );
+}
+
+function soloCatalogos(crudo: unknown): CatalogosFormato {
+  const { laboratorio, prequirurgicos, riesgos, beneficios } = normalizarCatalogos(crudo);
+  return { laboratorio, prequirurgicos, riesgos, beneficios };
+}
+
+/** Los catálogos limpios, para la base: solo abre marcado lo que está en la lista corta. */
+function enBase(crudo: unknown) {
+  const c = soloCatalogos(crudo);
+  return { ...c, prequirurgicos: c.prequirurgicos.filter((x) => c.laboratorio.includes(x)) };
 }
 
 export async function leerDatosFormato(
