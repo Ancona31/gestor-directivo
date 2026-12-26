@@ -19,7 +19,8 @@
 --  · p_clave: repetir contesta lo mismo si lo que dejó ese guardado sigue ahí; si otra persona ya lo cambió, choca, también con
 --    el interruptor apagado (app.quirofano_revisar, 1463). Con otros datos se rechaza en lugar de decir «guardado».
 --  · Sin p_visto o con el interruptor apagado, todo se guarda como antes.
---  · Candados: siempre primero los turnos (en orden) y luego las filas (app.programacion_formar). Antes, mover o recuperar
+--  · Candados: siempre primero el internamiento (como el egreso, 1369), luego los turnos (en orden) y luego las filas
+--    (app.programacion_formar). Antes, mover o recuperar
 --    apartaban la fila primero y dos personas a la vez podían quedar esperándose.
 --
 -- Varias unidades: unidad y servicio salen de la sesión, y la fila se busca en ellos antes de comparar.
@@ -152,6 +153,7 @@ declare
   v_sala uuid;
   v_fecha date;
 begin
+  perform app.apartar_internamiento(p_unidad, 'programacion', p_programacion);
   if not exists (select from public.salas s where s.id = p_sala and s.unidad_id = p_unidad) then
     p_sala := null;
   end if;
@@ -413,7 +415,8 @@ begin
     select * into s from public.cirugia_suspensiones x
      where x.servicio_id = p.servicio_id and x.cirugia_id = p.cirugia_id and x.tipo = 'suspendida' and x.anulada_en is null
      order by x.registrada_en desc, x.id limit 1 for update;
-    if s.id is distinct from (v_deshacer ->> 'suspension_id')::uuid or s.resuelta_en is null then
+    -- La que quitó un egreso solo la regresa deshacer el egreso (1369).
+    if s.id is distinct from (v_deshacer ->> 'suspension_id')::uuid or s.resuelta_en is null or s.egreso_estancia_id is not null then
       raise exception 'Esa suspensión ya no es la última de la cirugía' using errcode = 'P0001', hint = 'estado';
     end if;
   end if;
@@ -547,6 +550,7 @@ begin
   if (select count(distinct y) from unnest(v_ids) y) <> cardinality(v_ids) then
     raise exception 'Revisa el orden' using errcode = '22023';
   end if;
+  perform app.apartar_internamiento(v_unidad, 'programacion', v_arrastrada);
   perform app.mesa_bloquear_turno(p_sala, p_fecha);
   -- Lo del servicio en ese turno (con espacio), con candado.
   select coalesce(array_agg(y.id order by y.espacio), '{}') into v_vivas
@@ -807,6 +811,7 @@ begin
   -- Requisitos de la mesa (VPO/VPA/labs): avisan, no bloquean (las reglas duras de Piso, sí).
   pr := app.mesa_protocolo(v_unidad, r ->> 'tipo', (r ->> 'id')::uuid);
   v_dur := coalesce(p_duracion_min, app.ms_duracion_sugerida(v_unidad, r ->> 'tipo', (r ->> 'id')::uuid));
+  perform app.apartar_internamiento(v_unidad, r ->> 'tipo', (r ->> 'id')::uuid);  -- 1369
   if v_protegido then
     viva := app.programacion_de_ref(v_unidad, r ->> 'tipo', (r ->> 'id')::uuid, false);
     perform app.programacion_formar(v_unidad, viva.id, p_sala, p_fecha);
@@ -920,6 +925,7 @@ begin
     return app.fn_ms_programar('cirugia', p_cirugia, p_sala, p_fecha, p_turno, p_espacio, p_completo, p_duracion_min,
                                null, null, null, p_sin_protocolo, p_festivo_ok, null, p_clave);
   end if;
+  perform app.apartar_internamiento(v_unidad, 'cirugia', p_cirugia);
   if v_protegido then
     viva := app.programacion_de_ref(v_unidad, 'cirugia', p_cirugia, false);
   end if;

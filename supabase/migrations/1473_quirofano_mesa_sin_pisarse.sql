@@ -13,7 +13,8 @@
 --  · Quién ve qué no cambia: cada servicio solo toca lo suyo y el moderador, lo de todos. De quien la cambió se dice su
 --    nombre y cuándo; nada de otra cirugía.
 --  · Subir y adelantar: si ya estaba así no se vuelve a escribir (sigue a nombre de quien lo hizo primero).
---  · Candados: primero los turnos (todos los del lote, en orden) y luego las filas.
+--  · Candados: primero los internamientos (como el egreso, 1369), luego los turnos (todos los del lote, en orden) y luego
+--    las filas.
 --  · Sin p_visto o con el interruptor apagado, todo se guarda como antes.
 --
 -- Varias unidades: la unidad sale de la sesión y la fila se busca en ella antes de comparar.
@@ -436,6 +437,7 @@ begin
     raise exception 'Sala no encontrada' using errcode = 'P0002';
   end if;
   lu := app.mesa_lugar(c, p_fecha, ab, v_sh);
+  perform app.apartar_internamiento(v_unidad, r ->> 'tipo', (r ->> 'id')::uuid);
   if p_visto is not null then
     viva := app.programacion_de_ref(v_unidad, r ->> 'tipo', (r ->> 'id')::uuid, false);
     perform app.programacion_formar(v_unidad, viva.id, p_sala, p_fecha);
@@ -634,8 +636,12 @@ begin
                        from jsonb_array_elements(p_items) with ordinality w (x, o)) z (ref, i);
     return jsonb_build_object('programaciones', out, 'repetido', true);
   end if;
-  -- Todos los turnos del lote de una vez y en orden: los del destino y los de las que ya tienen lugar.
+  -- Todos los internamientos y luego todos los turnos del lote, de una vez y en orden: los del destino y los de las que ya
+  -- tienen lugar.
   begin
+    perform app.apartar_internamiento(v_unidad, z.ref ->> 'tipo', (z.ref ->> 'id')::uuid) from (
+      select distinct app.mesa_ref_normal(v_unidad, x ->> 'ref_tipo', (x ->> 'ref_id')::uuid) from jsonb_array_elements(p_items) x
+       order by 1) z (ref);
     select array_agg(distinct t) into v_turnos from (
       select s.id || '/' || (x ->> 'fecha')::date from jsonb_array_elements(p_items) x
         join public.salas s on s.id = (x ->> 'sala_id')::uuid and s.unidad_id = v_unidad

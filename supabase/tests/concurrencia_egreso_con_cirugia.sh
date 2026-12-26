@@ -7,6 +7,8 @@
 #   a) quien egresa gana: la cirugía queda suspendida, su lugar libre, y a la otra persona se le contesta algo claro.
 #   b) la otra persona gana: el egreso espera y quita lo que encuentra en su lugar nuevo.
 #   c) deshacer el egreso a la vez que otra persona programa ahí: nunca quedan dos en el mismo lugar.
+#   d) lo mismo que a) con lo visto y el interruptor encendido (1472 y 1473), y lo que ahí se agregó: tiempo, orden y lote.
+#   e) «Deshacer» de Quirófano no regresa la que quitó un egreso: eso solo lo hace deshacer el egreso.
 set -euo pipefail
 
 BD="${BD_LOCAL:-gestor_local}"
@@ -189,5 +191,53 @@ VIVAS="$(q -c "select count(*) from public.programaciones_quirofano where sala_i
 if grep -q 40P01 "$TMP/piso" "$TMP/otra"; then falla "otra persona ocupa el lugar: se trabaron (40P01)"
 elif [[ "$VIVAS" == 1 && "$(<"$TMP/piso")" =~ ^(en_su_lugar|por_programar|COMMIT|)$ ]]; then bien "otra persona ocupa el lugar a la vez: queda una sola"
 else falla "otra persona ocupa el lugar: quedaron $VIVAS; $(<"$TMP/piso"); $(<"$TMP/otra")"; fi
+
+echo "d) gana el egreso, con lo visto y encendido"
+q -c "select app.proteger_guardados('$S', 'quirofano', true)" >/dev/null
+D="$(q -c "select '$D'::date + 1")"  # en el turno de antes se quedó la que ocupó el lugar
+visto() { q -c "select app.programacion_vista(p) - 'tiempo' from public.programaciones_quirofano p where id = '$P'"; }
+encendido() { # <nombre> <sala> <lo de la otra persona, con %V%: lo que veía>
+  programado "$2" "$D" 1
+  local otra="${3//%V%/$(visto)}"
+  otra="${otra//%P%/$P}"
+  a_la_vez "$EGRESO" "$CB" "${otra//%E%/$E}"
+  revisa "$1" "suspendida|0" "RECHAZO"
+}
+M="'$D'::date + 1, 'matutino', 1::smallint"
+encendido "mover en Mi servicio" "$PROPIA" "app.fn_ms_mover('%P%', null, '$PROPIA', $M, p_visto => '%V%')"
+encendido "tiempo en Mi servicio" "$PROPIA" "app.fn_ms_duracion('%P%', null, 60, '{\"tiempo\": 90}')"
+encendido "quitar la fecha en Mi servicio" "$PROPIA" "app.fn_ms_desprogramar('%P%', null, '%V%')"
+encendido "programar en Mi servicio" "$PROPIA" "app.fn_ms_programar('estancia', '%E%', '$PROPIA', $M, p_visto => '{\"lugar\": null}')"
+encendido "acomodar el turno" "$PROPIA" "app.fn_ms_ordenar_turno('$PROPIA', '$D', 'matutino', '[{\"id\": \"%P%\", \"arrastrada\": true}]', null, '{\"orden\": [\"%P%\"]}')"
+encendido "mover en la mesa" "$SALA" "app.fn_mesa_mover('%P%', null, '$SALA', $M, p_visto => '%V%')"
+encendido "tiempo en la mesa" "$SALA" "app.fn_mesa_duracion('%P%', null, 60, false, '{\"tiempo\": 90}')"
+encendido "regresar a la cola en la mesa" "$SALA" "app.fn_mesa_liberar('%P%', null, '%V%')"
+encendido "apartar en la mesa" "$SALA" "app.fn_mesa_apartar('estancia', '%E%', '$SALA', $M, p_visto => '{\"lugar\": null}')"
+encendido "proponer espacios" "$SALA" "app.fn_mesa_apartar_lote(jsonb_build_array(jsonb_build_object('ref_tipo', 'estancia', 'ref_id', '%E%', 'sala_id', '$SALA', 'fecha', '$D'::date + 1, 'turno', 'matutino', 'espacio', 1, 'duracion_min', 60, 'visto', '{\"lugar\": null}'::jsonb)))"
+
+echo "e) «Deshacer» de Quirófano después de un egreso"
+egresa() { { soy "$CA"; echo "begin; select 1 from public.estancias where id = '$E' for update; ${EGRESO//%E%/$E}"; } | lee >"$TMP/piso"; }
+no_regresa() { # <nombre> <lo que manda «Deshacer»> [cómo debe quedar]
+  como "$CB" "$2" >"$TMP/otra"
+  revisa "$1" "${3:-suspendida|0}" "RECHAZO"
+}
+dejo() { q -c "select '$R'::jsonb -> '$1'"; }
+programado "$PROPIA" "$D" 1
+R="$(como "$CB" "app.fn_ms_mover('$P', null, '$PROPIA', $M, p_visto => '$(visto)')")"
+egresa
+no_regresa "deshacer un movimiento" "app.fn_ms_mover('$P', null, '$PROPIA', '$D', 'matutino', 1::smallint, p_visto => '$(dejo quedo)', p_deshacer => '$(dejo antes)')"
+programado "$PROPIA" "$D" 1
+R="$(como "$CB" "app.fn_ms_desprogramar('$P', null, '$(visto)')")"
+egresa
+no_regresa "deshacer «A la cola»" "app.fn_ms_programar('cirugia', '$C', '$PROPIA', '$D', 'matutino', 1::smallint, p_visto => '{\"lugar\": null}', p_deshacer => '$(dejo antes)')" "en_cola|0"
+programado "$PROPIA" "$D" 1
+egresa
+no_regresa "reprogramarla" "app.fn_ms_reprogramar('$C', '$PROPIA', $M, p_visto => '{\"lugar\": null}')"
+# Aunque alguna quedara resuelta, quitarle la fecha no la vuelve a dejar suspendida por aquel egreso.
+programado "$PROPIA" "$D" 1
+SUSP="$(q -c "insert into public.cirugia_suspensiones (unidad_id, servicio_id, cirugia_id, programacion_id, tipo, causa, registrada_por, via, egreso_estancia_id, resuelta_en, reprogramada_en_id)
+  values ('$U', '$S', '$C', '$P', 'suspendida', 'egreso_traslado', '$ANA', 'mano', '$E', now(), '$P') returning id")"
+echo >"$TMP/piso"
+no_regresa "volver a la suspensión de un egreso" "app.fn_ms_desprogramar('$P', null, '$(visto)', p_deshacer => '{\"lugar\": null, \"suspension_id\": \"$SUSP\"}')" "programada|1"
 
 exit $fallas
