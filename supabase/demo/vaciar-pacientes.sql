@@ -94,6 +94,7 @@ insert into vaciar_clase (tabla, clase, motivo) values
   ('public.estancia_estados', 'vaciar', 'historia de estados de la estancia'),
   ('public.estancia_egresos_deshechos', 'vaciar', 'egresos deshechos'),
   ('public.esperas_de_cama', 'vaciar', 'esperas de cama (urgencias, recuperación)'),
+  ('public.camas_por_aclarar', 'vaciar', 'camas anotadas en alguien de otro servicio'),
   ('public.salidas_de_unidad', 'vaciar', 'fuera de la unidad'),
   ('public.salidas_operado', 'vaciar', 'salidas a quirófano'),
   ('public.cambios_de_servicio', 'vaciar', 'otro servicio / cambio de servicio'),
