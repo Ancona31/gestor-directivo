@@ -76,6 +76,8 @@ jobs:
         run: npm run verificar:aislamiento
       - name: Capas (pantallas sin consultas nuevas; src/lib sin pantallas ni Next nuevos)
         run: npm run verificar:capas
+      - name: Guardados (ninguno nuevo que pise lo que otra persona puso)
+        run: npm run verificar:guardados
       - name: Propiedad de migraciones
         run: npm run verificar:migraciones
         env:

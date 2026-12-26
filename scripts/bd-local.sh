@@ -41,6 +41,8 @@ probar() {
     fi
     if "${ejecutar[@]}" >"$REGISTRO" 2>&1; then
       echo "✓ $(basename "$archivo")"
+      # Lo que una prueba en verde avisa que sigue pendiente (supabase/tests/lib/guardados.sh).
+      grep -F '⚠' "$REGISTRO" || true
     else
       echo "✗ $(basename "$archivo")"; cat "$REGISTRO"; fallas=1
     fi
