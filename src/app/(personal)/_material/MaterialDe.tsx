@@ -69,8 +69,10 @@ export function MaterialDe({
         }}
         alPedir={soloLectura ? undefined : () => setAbierto(true)}
         alNoRequerir={soloLectura ? undefined : alNoRequerir}
-        alMarcar={async (id, estado, version) => {
-          const r = await marcarOpcion(id, estado, version).catch(siFallaLaAccion(SIN_CONEXION));
+        alMarcar={async (id, estado, version, visto, clave) => {
+          const r = await marcarOpcion(id, estado, version, visto, clave).catch(
+            siFallaLaAccion(SIN_CONEXION),
+          );
           void releer();
           if (r.ok) alDia();
           return r;
