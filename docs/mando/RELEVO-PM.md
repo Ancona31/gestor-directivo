@@ -19,7 +19,7 @@ Lo que solo estaba en la conversación. El estado de cada pedido está en `TABLE
 | 257 Quirófano, fase 1 (1 de 5) | Por dar, desde 1338 | Esperar su REPORTE y asignar revisor. Se le pidió pasar ahí dos pruebas inestables corregidas |
 | 258, 259, 260 y 261 Base | Por dar | Un solo REPORTE de Base con el orden; luego, asignar revisor. 258: «Dejar…» de la tarjeta; 259: zona del hospital; 260: candados; 261: limpieza de la pestaña |
 
-   Sin orden: 264 (acorta la cola, incluye el 252; lo revisa Base, pedido 42; al unirlo, Base cierra el 252); 247 (Configuración en vivo: Quirófano corrige y Material comprueba).
+   Sin orden: 264 (acorta la cola, incluye el 252; ya revisado, archivos vistos: unir en verde, 7e99549a, y avisar a Base y a Rendimiento; Base cierra el 252); 247 (Configuración en vivo: Quirófano corrige y Material comprueba).
 
 3. **Unir uno puede hacer chocar a los siguientes.** Le pasó al 241 después del 231 y el 232. Al unir, ver `mergeable_state` de los que siguen y pedir el arreglo de inmediato; si son de una misma sesión, que los junte.
 4. **La cola de pruebas es lo que retrasa todo:** unas 20 máquinas a la vez y cerca de una hora por PR. El PR 264 la acorta. Pedir a las sesiones que no suban commits a medias y que junten PR. No cancelar corridas: el permiso se negó y no se busca otra forma.
