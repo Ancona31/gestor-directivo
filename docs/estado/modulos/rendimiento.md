@@ -80,14 +80,16 @@ Ninguna tabla. `scripts/rendimiento/`: los guiones para repetir todo esto; cómo
 Usa la app completa y los datos de demostración. Todos los módulos usan sus metas y mediciones para cerrar una fase.
 
 ## Relevo
-RELEVO 26-dic-2026 (05:55 UTC)
-- **Pedido 2026-12-26-37 (acortar la cola de pruebas):** PR 264, revisado por Base; el Project Manager lo une en verde. No subirle nada.
-- **Sigue, en PR aparte y cuando el 264 esté unido:** B, e2e con 3 trabajadores, solo con 10 corridas o más de una parte sin fallas nuevas. En ese mismo PR: que `AVISOS-DE-TERCEROS.md` y `scripts/pruebas/casos/**/*.md` no cuenten como puro texto; una prueba para `.claude/hooks/al-arrancar.mjs`; y que `e2e/apoyo/omitidos.ts` no omita un archivo por un `test.skip` escrito dentro de un texto. Después, en otro PR: dejar de cancelar las corridas de `develop`, si la espera ya se acortó.
-- **Medido para la cola (146 corridas, 24 al 26-dic):** el freno es el tope de 20 máquinas a la vez; una corrida completa gasta unos 165 min de máquina; la 825 ocupa 295 de 628 s y se repite 5 veces.
-- **Comprobación en curso, con un ayudante:** PR 244 (Quirófano, `445475ad`), solo los cuatro puntos de su mensaje y el tiempo de abrir. El detalle y el resultado van solo por mensaje al Project Manager.
-- **Entregadas:** 236, 240, 242, 243, 249 y 252 pasan; 238 (`4466d0a0`) pasa con tres casos raros que decide el Project Manager. El 246 y el 256 ya están unidos.
-- **Orden de migraciones:** 1317 (PR 249), 1318 (238) y 1319 (244). La base de pruebas rechaza un número menor que el último aplicado.
+RELEVO 26-dic-2026 (07:15 UTC)
+- **En curso, encargo del Project Manager de las 07:07 UTC:** vigilar «Migraciones a staging» (corrida 51913235216, commit `dd4a4b1f`) y avisarle cuando staging tenga hasta la 1318, o qué falló. Las pantallas de staging (Censo, ficha de un operado, «Cómo va la guardia») no las puedo abrir: no tengo dirección ni cuenta. Le propuse probarlas en local con ese commit; falta su respuesta.
+- **También pedido:** proponer cómo hacer que esas migraciones no esperen detrás de las pruebas, en un PR chico, sin costo y sin cambiar permisos. Un ayudante lo estudia; primero se propone, no se construye.
+- **PR 264 (cola de pruebas, `7e99549a`):** revisado por Base; falta e2e 3. Avisar al Project Manager en cuanto quede en verde, porque él lo une. No subirle nada.
+- **Siguiente PR, listo en local y sin subir:** rama `rendimiento-e2e-trabajadores` (parte de la del 264), con cuatro commits: los `.md` que la app o una prueba leen no cuentan como puro texto; prueba para `al-arrancar.mjs`; `omitidos.ts` ya no se confunde con un `test.skip` dentro de un texto; y e2e con 3 trabajadores en el CI. El último solo se sube si la medición gana sin fallas nuevas: 10 corridas o más de una parte, condición del Project Manager. Corre un piloto de 3 y 3; WebKit no está aquí, así que parte se omite. El guion está fuera del repositorio: si se pierde, se rehace (`playwright test --shard=3/4 --workers=2|3`, alternando).
+- **Después, en otro PR:** dejar de cancelar las corridas de `develop`, si la espera ya se acortó.
+- **Hallazgo menor sin corregir:** `al-arrancar.mjs` termina con error si recibe exactamente `null`.
+- **PR 244 (`2f7ff681`, migración 1334):** pasa; lo une el Project Manager en verde. Quedaron detalles menores para el siguiente PR de Quirófano, ya enviados por mensaje.
+- **Entregadas y unidas:** 238, 246, 249 y 256. Los tres casos raros del 238 van en el siguiente PR de Material; al llegar, comprobar solo eso.
+- **Medido para la cola (146 corridas, 24 al 26-dic):** el freno es el tope de 20 máquinas a la vez; una corrida completa gasta unos 165 min de máquina. Con el 264, las horas de la base tardan unos 6 min cada una.
 - **Cómo se resumen las sesiones:** en 0.8 × (`autoCompactWindow` − 20 mil), porque la nube trae `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=80`. La clave se lee al arrancar o reanudar; los ganchos, en vivo.
-- **Trampas al revisar:** hay una sola base local: una revisión a la vez. Con una hoja abierta la app aplaza el refresco en vivo, y lo propio no se relee: probar con dos personas y la hoja cerrada. Un enlace nuevo de la misma persona deja sin efecto su sesión. Al detener a un ayudante mueren también los procesos que él inició, incluido Docker.
-- **Preguntas abiertas:** ninguna.
-- **Primer paso:** entregar el 244 y empezar el PR de B.
+- **Trampas al revisar:** hay una sola base local: una revisión o medición a la vez, y se reinicia con las migraciones de la rama. Con una hoja abierta la app aplaza el refresco en vivo, y lo propio no se relee: probar con dos personas y la hoja cerrada. Un enlace nuevo de la misma persona deja sin efecto su sesión. Al detener a un ayudante mueren también los procesos que él inició, incluido Docker. La aplicación niega cancelar corridas en GitHub: no insistir.
+- **Primer paso:** ver las migraciones de staging y el 264.
