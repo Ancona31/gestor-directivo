@@ -19,6 +19,42 @@ describe("seOmiteEntero", () => {
     ],
     ["con «y»", 'test.skip(!process.env.X && lento, "a");', {}, false],
     ["comentado", '/*\ntest.skip(!process.env.X, "a");\n*/', {}, false],
+    ["en una plantilla", 'const t = `\ntest.skip(!process.env.X, "a");\n`;', {}, false],
+    ["en una cadena", "const t = 'test.skip(!process.env.X, \\'a\\');';", {}, false],
+    ["en un renglón comentado", '// test.skip(!process.env.X, "a");', {}, false],
+    [
+      "constante solo en un comentario",
+      '// const E = process.env.X;\ntest.skip(!E, "a");',
+      {},
+      false,
+    ],
+    [
+      "constante solo en una plantilla",
+      "t(`\nconst E = process.env.X;\n`);\ntest.skip(!E);",
+      {},
+      false,
+    ],
+    [
+      "variable que puede cambiar",
+      'let E = process.env.X;\nE = "1";\ntest.skip(!E, "a");',
+      {},
+      false,
+    ],
+    [
+      "de verdad, junto a una plantilla",
+      'const t = `/*`;\ntest.skip(!process.env.X, "a");',
+      {},
+      true,
+    ],
+    ["dentro de un if", 'if (lento) {\ntest.skip(!process.env.X, "a");\n}', {}, false],
+    [
+      "dentro de un grupo",
+      'test.describe("g", () => {\ntest.skip(!process.env.X, "a");\n});',
+      {},
+      false,
+    ],
+    ["prueba omitida por título", 'test.skip("a", async () => {});', {}, false],
+    ["código que no se entiende", "test.skip(!process.env.X &&& (", {}, false],
     ["sin nada", 'test("a", () => {});', {}, false],
   ])("%s", (_, codigo, entorno, espera) => {
     expect(seOmiteEntero(codigo, entorno)).toBe(espera);
