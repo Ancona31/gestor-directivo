@@ -28,6 +28,18 @@ Pedido 2026-12-26-72. Maqueta aprobada por Ángel el 26-dic-2026: `docs/maquetas
 - **Quirófano:** leer qué cirugía tiene, quitarla y regresarla. Llama a Material para el pedido.
 - **Material:** cancelar y regresar el pedido.
 
+## Contrato con Quirófano (migración 1369, en construcción; 26-dic-2026)
+
+Funciones internas; contestan jsonb. Servicio y unidad salen de la sesión. Piso aparta el internamiento antes de llamar.
+
+1. **Leer:** `app.egreso_cirugias(p_estancia uuid)` → `{cirugias:[{cirugia_id, que, sala, fecha, turno, hora, es_hoy, oficial, por_cerrar, urgencia, estado, colegiada}], por_cerrar}`. Lista vacía: sin alerta.
+2. **Quitar:** `app.egreso_quitar_cirugias(p_estancia uuid, p_motivo text, p_detalle text default null)` → `{quitadas:[{cirugia_id, que, sala, fecha, turno, hora, tipo, motivo}], repetido}`. Después de poner `egreso_en`, en el mismo guardado.
+   - `p_motivo`: `no_quiere`, `alta_voluntaria`, `no_necesita`, `traslado`, `cambio_servicio`, `otra` (con `p_detalle`, hasta 300 letras) y `defuncion`. Todas quedan suspendidas, menos defunción, que queda cancelada.
+   - Rechaza: P0001 `cirugia_por_cerrar` (el DETAIL trae cuáles; se detiene todo el egreso y primero se cierra), P0001 `sin_egreso`, 22023 `motivo` o `detalle`, P0002 si no es de este servicio. Sin cirugías o repetida, no falla.
+3. **Regresar:** `app.egreso_regresar_cirugias(p_estancia uuid)` → `{cirugias:[{cirugia_id, que, sala, fecha, turno, hora, resultado, motivo, texto}]}`. `resultado`: `en_su_lugar`, `por_programar` o `sin_cambio`; `texto` es la frase para enseñar. Al final de deshacer, con `egreso_en` en null y los pendientes ya reabiertos; si sigue egresado, P0001 `sigue_egresado`.
+
+Pedido a Quirófano, sin respuesta aún: el dato del pedido de material en las tres (qué es, si ya estaba confirmado y cómo volvió), que la maqueta enseña.
+
 ## Prueba clave
 
 Egresar, programar a otro en ese mismo lugar y luego deshacer.
