@@ -1,4 +1,4 @@
--- Pruebas de 1342 (al corregir la salida, regresa el pendiente de material cancelado de más). Dos unidades: A (a1/b1), con jefa f1 y
+-- Pruebas de 1343 (al anular un cierre o corregir la salida, regresa el pendiente de material que canceló). Dos unidades: A (a1/b1), con jefa f1 y
 -- residente d6; B (a2/b2), la vecina, con jefe f2 y residente d8. Todo inventado.
 -- Todo corre en una transacción (now() no avanza): pg_temp.pasa_una_hora() atrasa lo ya guardado.
 begin;
@@ -135,6 +135,11 @@ language sql security definer as $$
                     || round(extract(epoch from now() - p.creado_en) / 3600), ' ' order by p.creado_en, p.anterior_id nulls first, p.estado)
     from public.pendientes p where p.estancia_id = pg_temp.k(n) and p.tipo = 'material_osteosintesis'
 $$;
+create or replace function pg_temp.abiertos(n text) returns text
+language sql security definer as $$
+  select string_agg(p.descripcion || ':' || round(extract(epoch from now() - p.creado_en) / 3600), ' ' order by p.creado_en, p.id)
+    from public.pendientes p where p.estancia_id = pg_temp.k(n) and p.tipo = 'material_osteosintesis' and p.estado = 'abierto'
+$$;
 create or replace function pg_temp.agregar(n text, texto text) returns void
 language sql as $$
   select app.fn_crear_pendiente(pg_temp.k(n), 'material_osteosintesis', texto, '{"escrito": true}', gen_random_uuid())
@@ -169,17 +174,20 @@ declare
 begin
   foreach u in array array['d6', 'd8'] loop
     perform pg_temp.como(u);
-    foreach x in array array['mal', 'bien', 'ya_agregado', 'ya_pedido', 'con_otra'] loop
+    foreach x in array array['mal', 'bien', 'ya_agregado', 'ya_pedido', 'con_otra', 'solo_anular'] loop
       i := i + 1;
       perform pg_temp.ingresar(x || u, '900000' || lpad(i::text, 4, '0'));
       perform pg_temp.programar(x || u, 'cx_' || x || u, 'urgencia');
       perform pg_temp.agregar(x || u, 'A');
     end loop;
+    perform pg_temp.agregar('solo_anular' || u, 'N');
+    perform app.fn_decidir_pendiente(p.id, 'no_aplica', 'Ya no se necesita') from public.pendientes p
+     where p.estancia_id = pg_temp.k('solo_anular' || u) and p.descripcion = 'N';
   end loop;
   for i in 1..4 loop perform pg_temp.pasa_una_hora(); end loop;
   foreach u in array array['d6', 'd8'] loop
     perform pg_temp.como(u);
-    foreach x in array array['mal', 'bien', 'ya_agregado', 'ya_pedido', 'con_otra'] loop
+    foreach x in array array['mal', 'bien', 'ya_agregado', 'ya_pedido', 'con_otra', 'solo_anular'] loop
       perform pg_temp.agregar(x || u, 'B');
     end loop;
   end loop;
@@ -191,6 +199,35 @@ declare
   v_vecina text := pg_temp.cadena('mald8');
 begin
   perform pg_temp.como('d6');
+  -- Se anula el cierre y no se vuelve a cerrar: regresa lo que ese cierre canceló, y solo eso. Lo que alguien canceló antes
+  -- (N) no regresa, y lo que se agregó después de salir (B) sigue como estaba. Al cerrar otra vez se cancela de nuevo.
+  perform pg_temp.cerrar('cx_solo_anulard6', '3 hours');
+  assert pg_temp.cadena('solo_anulard6') = 'N:cancelado:6 A:cancelado:6 B:abierto:2', pg_temp.cadena('solo_anulard6');
+  for i in 1..2 loop
+    perform pg_temp.como('f1');
+    perform app.fn_anular_cierre(pg_temp.k('cx_solo_anulard6'), 'No era esta cirugía');
+    assert pg_temp.abiertos('solo_anulard6') = 'A:6 B:2', 'anulado, vez ' || i || ': ' || pg_temp.cadena('solo_anulard6');
+    assert pg_temp.estado('solo_anulard6') <> 'no_requiere', 'la ficha la vuelve a pedir';
+    perform pg_temp.como('d6');
+    perform pg_temp.cerrar('cx_solo_anulard6', '3 hours');
+    assert pg_temp.abiertos('solo_anulard6') = 'B:2', 'cerrado otra vez, vez ' || i || ': ' || pg_temp.cadena('solo_anulard6');
+  end loop;
+  -- Con otra cirugía ya creada, igual.
+  perform pg_temp.programar('solo_anulard6', 'cx_solo_otra', 'urgencia');
+  perform pg_temp.como('f1');
+  perform app.fn_anular_cierre(pg_temp.k('cx_solo_anulard6'), 'No era esta cirugía');
+  assert pg_temp.abiertos('solo_anulard6') = 'A:6 B:2', 'con otra: ' || pg_temp.cadena('solo_anulard6');
+  perform pg_temp.como('d6');
+  perform pg_temp.cerrar('cx_solo_anulard6', '3 hours');
+  assert pg_temp.abiertos('solo_anulard6') = 'B:2', 'con otra, cerrado: ' || pg_temp.cadena('solo_anulard6');
+  -- Anular otra cirugía del mismo paciente no regresa lo que canceló la primera.
+  perform pg_temp.cerrar('cx_solo_otra', '1 hour');
+  assert pg_temp.abiertos('solo_anulard6') is null, 'la segunda canceló la B: ' || pg_temp.cadena('solo_anulard6');
+  perform pg_temp.como('f1');
+  perform app.fn_anular_cierre(pg_temp.k('cx_solo_otra'), 'No era esta cirugía');
+  assert pg_temp.abiertos('solo_anulard6') = 'B:2', 'solo lo de la segunda: ' || pg_temp.cadena('solo_anulard6');
+  perform pg_temp.como('d6');
+
   -- Bien a la primera: se cancela la de antes y queda la de la siguiente, sin nada encadenado.
   perform pg_temp.cerrar('cx_biend6', '3 hours');
   assert pg_temp.cadena('biend6') = 'A:cancelado:6 B:abierto:2', pg_temp.cadena('biend6');
@@ -198,25 +235,25 @@ begin
   perform pg_temp.cerrar('cx_mald6', '1 hour');
   assert pg_temp.cadena('mald6') = 'A:cancelado:6 B:cancelado:2', 'la hora equivocada se lleva las dos: ' || pg_temp.cadena('mald6');
   perform pg_temp.recerrar('cx_mald6', '3 hours', 'f1', 'd6');
-  assert pg_temp.cadena('mald6') = 'A:cancelado:6 B:cancelado:2 B:abierto:encadenado:2', 'regresa la B, con su hora: ' || pg_temp.cadena('mald6');
+  assert pg_temp.cadena('mald6') = 'A:cancelado:6 A:cancelado:encadenado:6 B:cancelado:2 B:abierto:encadenado:2', 'regresa la B, con su hora: ' || pg_temp.cadena('mald6');
   assert pg_temp.estado('mald6') = 'falta_pedir', 'y la ficha la pide';
   -- Repetir el cierre no lo duplica.
   perform pg_temp.recerrar('cx_mald6', '3 hours', 'f1', 'd6');
-  assert pg_temp.cadena('mald6') = 'A:cancelado:6 B:cancelado:2 B:abierto:encadenado:2', 'una sola vez: ' || pg_temp.cadena('mald6');
+  assert pg_temp.cadena('mald6') = 'A:cancelado:6 A:cancelado:encadenado:6 A:cancelado:encadenado:6 B:cancelado:2 B:abierto:encadenado:2', 'una sola vez: ' || pg_temp.cadena('mald6');
   -- Corregida otra vez, conserva de qué cirugía es: se cancela y vuelve a regresar, siempre una.
   perform pg_temp.recerrar('cx_mald6', '1 hour', 'f1', 'd6');
-  assert pg_temp.cadena('mald6') = 'A:cancelado:6 B:cancelado:2 B:cancelado:encadenado:2', pg_temp.cadena('mald6');
+  assert pg_temp.cadena('mald6') !~ 'abierto' and pg_temp.cadena('mald6') ~ 'B:cancelado:2 B:cancelado:encadenado:2$', pg_temp.cadena('mald6');
   perform pg_temp.recerrar('cx_mald6', '3 hours', 'f1', 'd6');
   assert (select count(*) from regexp_matches(pg_temp.cadena('mald6'), 'abierto', 'g')) = 1, pg_temp.cadena('mald6');
 
-  -- Con el cierre anulado, alguien ya volvió a agregarlo, o ya lo pidió: no regresa otro.
+  -- Con el cierre anulado, lo suyo ya regresó. Si alguien agrega otro, sigue también; si lo pide, se resuelven los dos.
   perform pg_temp.cerrar('cx_ya_agregadod6', '1 hour');
   perform pg_temp.como('f1');
   perform app.fn_anular_cierre(pg_temp.k('cx_ya_agregadod6'), 'Se capturó mal la hora');
   perform pg_temp.como('d6');
   perform pg_temp.agregar('ya_agregadod6', 'C');
   perform pg_temp.cerrar('cx_ya_agregadod6', '3 hours');
-  assert pg_temp.cadena('ya_agregadod6') = 'A:cancelado:6 B:cancelado:2 C:abierto:0', pg_temp.cadena('ya_agregadod6');
+  assert pg_temp.cadena('ya_agregadod6') = 'A:cancelado:6 A:cancelado:encadenado:6 B:cancelado:2 B:abierto:encadenado:2 C:abierto:0', pg_temp.cadena('ya_agregadod6');
   perform pg_temp.cerrar('cx_ya_pedidod6', '1 hour');
   perform pg_temp.como('f1');
   perform app.fn_anular_cierre(pg_temp.k('cx_ya_pedidod6'), 'Se capturó mal la hora');
@@ -231,7 +268,7 @@ begin
   perform pg_temp.cerrar('cx_con_otrad6', '1 hour');
   perform pg_temp.programar('con_otrad6', 'cx_siguiente', 'urgencia');
   perform pg_temp.recerrar('cx_con_otrad6', '3 hours', 'f1', 'd6');
-  assert pg_temp.cadena('con_otrad6') = 'A:cancelado:6 B:cancelado:2 B:abierto:encadenado:2', pg_temp.cadena('con_otrad6');
+  assert pg_temp.cadena('con_otrad6') = 'A:cancelado:6 A:cancelado:encadenado:6 B:cancelado:2 B:abierto:encadenado:2', pg_temp.cadena('con_otrad6');
 
   -- La vecina: nada de lo anterior la tocó, no alcanza lo ajeno, y le funciona igual.
   assert pg_temp.cadena('mald8') = v_vecina and v_vecina = 'A:abierto:6 B:abierto:2', 'la vecina, intacta: ' || pg_temp.cadena('mald8');
@@ -241,9 +278,15 @@ begin
   perform pg_temp.como('d8');
   perform pg_temp.cerrar('cx_mald8', '1 hour');
   perform pg_temp.recerrar('cx_mald8', '3 hours', 'f2', 'd8');
-  assert pg_temp.cadena('mald8') = 'A:cancelado:6 B:cancelado:2 B:abierto:encadenado:2', pg_temp.cadena('mald8');
+  assert pg_temp.cadena('mald8') = 'A:cancelado:6 A:cancelado:encadenado:6 B:cancelado:2 B:abierto:encadenado:2', pg_temp.cadena('mald8');
   assert pg_temp.cadena('mald6') = v_vecina, 'y sin tocar a la primera';
+  -- También sin volver a cerrar.
+  perform pg_temp.cerrar('cx_solo_anulard8', '3 hours');
+  perform pg_temp.como('f2');
+  perform app.fn_anular_cierre(pg_temp.k('cx_solo_anulard8'), 'No era esta cirugía');
+  assert pg_temp.abiertos('solo_anulard8') = 'A:6 B:2', 'en la vecina: ' || pg_temp.cadena('solo_anulard8');
   assert not has_function_privilege('authenticated', 'app.material_revivir(public.cirugias)', 'EXECUTE');
+  assert not has_function_privilege('authenticated', 'app.material_al_anular_cierre(uuid, uuid, uuid)', 'EXECUTE');
 end $$;
 reset role;
 rollback;

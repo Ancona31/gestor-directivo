@@ -1,4 +1,4 @@
--- 1344 · Material: proveedores y contratos usan la regla de los guardados (docs/propuestas/fase-1-guardados.md §3).
+-- 1445 · Material: proveedores y contratos usan la regla de los guardados (docs/propuestas/fase-1-guardados.md §3).
 -- Provisional: el número final lo da el Project Manager al unir.
 --
 -- Qué se perdía o se rechazaba de más:
@@ -13,7 +13,8 @@
 -- Parámetros nuevos, opcionales y al final: p_visto (lo que se vio al abrir) y p_clave (contra repetidos).
 --  · Con el módulo encendido y lo visto, manda el dato y no la versión de la fila.
 --  · Sin lo visto (pantalla vieja) o con el módulo apagado, se guarda como antes, con la versión.
---  · La clave vale siempre: repetir contesta lo mismo sin guardar otra vez.
+--  · La clave vale siempre: repetir contesta lo mismo sin guardar otra vez. Incluye lo visto y, como en la 1341, encendido y
+--    con lo visto solo contesta lo mismo si sigue lo que esa persona dejó; si alguien lo cambió entretanto, choca.
 --
 -- Varias unidades: el servicio sale de la sesión (app.exigir_jefatura_de_material) y cada renglón se busca y se aparta
 -- dentro de él antes de llamar a la regla.
@@ -41,7 +42,15 @@ begin
   return app.contrato_para_cambiar(j, p_id, v_version);
 end $$;
 
-revoke all on function app.datos_tocados(jsonb, jsonb),
+-- Ya se había guardado y se manda otra vez: solo comprueba que siga lo que dejó. No escribe nada.
+create function app.revisar_repetido(
+  p_tabla text, p_registro uuid, p_visto jsonb, p_ahora jsonb, p_nuevo jsonb, p_columnas jsonb default '{}') returns void
+language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+begin
+  perform app.revisar_guardado('material', p_tabla, p_registro, p_visto || p_nuevo, p_ahora, p_nuevo, p_columnas);
+end $$;
+
+revoke all on function app.datos_tocados(jsonb, jsonb), app.revisar_repetido(text, uuid, jsonb, jsonb, jsonb, jsonb),
   app.contrato_apartado(public.personal, uuid, integer, boolean) from public, anon, authenticated, service_role;
 
 -- Cambian los parámetros: la firma vieja se quita para que no queden dos.
@@ -71,6 +80,13 @@ begin
   r := app.guardado_repetido(p_clave, 'extension_contrato', jsonb_build_object(
     'contrato', c.id, 'desde', p_desde, 'monto', p_monto, 'nota', v_nota));
   if r is not null then
+    -- No hay nada visto que comparar: si otra persona ya la quitó, repetir no la anotó.
+    if app.guardados_protegidos('material') and not exists (
+         select from public.contrato_extensiones x
+          where x.id = (r ->> 'id')::uuid and x.servicio_id = j.servicio_id and x.activo) then
+      perform app.guardado_choque('dato_cambio', 'public.contrato_extensiones', (r ->> 'id')::uuid, '{extension}',
+                                  '{"extension": null}', '{"extension": ["activo"]}');
+    end if;
     return (r ->> 'id')::uuid;
   end if;
   if p_desde is null or p_desde < c.vigente_desde then
@@ -113,8 +129,11 @@ begin
   if k.id is null then
     raise exception 'Esa clave no es de tu servicio' using errcode = '42501';
   end if;
-  r := app.guardado_repetido(p_clave, 'precio_contrato', jsonb_build_object('fila', k.id, 'precio', v_precio));
+  r := app.guardado_repetido(p_clave, 'precio_contrato',
+                             jsonb_build_object('fila', k.id, 'precio', v_precio, 'visto', p_visto));
   if r is not null then
+    perform app.revisar_repetido('public.contrato_claves', k.id, p_visto, jsonb_build_object('precio', k.precio_unitario),
+                                 jsonb_build_object('precio', v_precio), '{"precio": ["precio_unitario"]}');
     return (r ->> 'version')::integer;
   end if;
   if (p_visto is null or not app.guardados_protegidos('material'))
@@ -161,13 +180,15 @@ begin
   if e.id is null then
     raise exception 'Ese proveedor no es de tu servicio' using errcode = '42501';
   end if;
-  r := app.guardado_repetido(p_clave, 'empresa_proveedora', jsonb_build_object('id', e.id, 'datos', v_datos));
-  if r is not null then
-    return (r ->> 'version')::integer;
-  end if;
   v_ahora := jsonb_build_object('nombre', e.nombre, 'contacto', e.contacto, 'telefono', e.telefono,
                                 'correo', e.correo);
   v_nuevo := case when v_por_dato then app.datos_tocados(p_visto, v_datos) else v_datos end;
+  r := app.guardado_repetido(p_clave, 'empresa_proveedora',
+                             jsonb_build_object('id', e.id, 'datos', v_datos, 'visto', p_visto));
+  if r is not null then
+    perform app.revisar_repetido('public.empresas_proveedoras', e.id, p_visto, v_ahora, v_nuevo);
+    return (r ->> 'version')::integer;
+  end if;
   if app.revisar_guardado('material', 'public.empresas_proveedoras', e.id, p_visto, v_ahora, v_nuevo) = 'guardar' then
     -- Lo que no tocó se queda como está ahora.
     v_datos := v_ahora || v_nuevo;
@@ -204,7 +225,9 @@ begin
     raise exception 'Ese proveedor no es de tu servicio' using errcode = '42501';
   end if;
   if app.guardado_repetido(p_clave, 'ligar_proveedor',
-                           jsonb_build_object('persona', p.id, 'empresa', p_empresa)) is not null then
+                           jsonb_build_object('persona', p.id, 'empresa', p_empresa, 'visto', p_visto)) is not null then
+    perform app.revisar_repetido('public.proveedores_miembros', p.id, p_visto, jsonb_build_object('empresa', v_ahora),
+                                 jsonb_build_object('empresa', p_empresa), '{"empresa": ["referencia_externa"]}');
     return;
   end if;
   if app.revisar_guardado('material', 'public.proveedores_miembros', p.id, p_visto,
@@ -242,8 +265,9 @@ begin
                   where x.id = p_id and x.servicio_id = j.servicio_id and x.unidad_id = j.unidad_id and x.activo) then
     raise exception 'Ese contrato no es de tu servicio' using errcode = '42501';
   end if;
-  r := app.guardado_repetido(p_clave, 'contrato_material', jsonb_build_object('id', p_id, 'datos', v_datos));
-  if r is not null then
+  r := app.guardado_repetido(p_clave, 'contrato_material',
+                             jsonb_build_object('id', p_id, 'datos', v_datos, 'visto', p_visto));
+  if r is not null and not v_por_dato then
     return (r ->> 'version')::integer;
   end if;
   c := app.contrato_apartado(j, p_id, p_version, v_por_dato);
@@ -251,6 +275,10 @@ begin
     'numero', c.numero, 'anio', c.anio, 'vigente_desde', c.vigente_desde, 'vigente_hasta', c.vigente_hasta,
     'partida', c.partida, 'monto_minimo', c.monto_minimo, 'monto_maximo', c.monto_maximo);
   v_nuevo := case when v_por_dato then app.datos_tocados(p_visto, v_datos) else v_datos end;
+  if r is not null then
+    perform app.revisar_repetido('public.contratos_material', c.id, p_visto, v_ahora, v_nuevo);
+    return (r ->> 'version')::integer;
+  end if;
   if app.revisar_guardado('material', 'public.contratos_material', c.id, p_visto, v_ahora, v_nuevo) = 'igual' then
     perform app.guardado_listo(p_clave, jsonb_build_object('version', c.version));
     return c.version;
@@ -312,6 +340,7 @@ returns integer
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
   j public.personal := app.exigir_jefatura_de_material();
+  v_por_dato boolean := p_visto is not null and app.guardados_protegidos('material');
   k public.contrato_claves;
   c public.contratos_material;
   v_version integer;
@@ -322,18 +351,23 @@ begin
   if k.id is null then
     raise exception 'Esa clave no es de tu servicio' using errcode = '42501';
   end if;
-  r := app.guardado_repetido(p_clave, 'mover_clave_contrato', jsonb_build_object('fila', k.id, 'grupo', p_grupo));
-  if r is not null then
+  r := app.guardado_repetido(p_clave, 'mover_clave_contrato',
+                             jsonb_build_object('fila', k.id, 'grupo', p_grupo, 'visto', p_visto));
+  if r is not null and not v_por_dato then
     return (r ->> 'version')::integer;
   end if;
-  c := app.contrato_apartado(j, k.contrato_id, p_version,
-                             p_visto is not null and app.guardados_protegidos('material'));
+  c := app.contrato_apartado(j, k.contrato_id, p_version, v_por_dato);
   -- Con el contrato ya apartado: mientras esperaba, otro pudo moverla o quitarla.
   select * into k from public.contrato_claves x
    where x.id = p_fila and x.servicio_id = j.servicio_id and x.unidad_id = j.unidad_id and x.activo
      for update;
   if k.id is null then
     raise exception 'Esa clave no es de tu servicio' using errcode = '42501';
+  end if;
+  if r is not null then
+    perform app.revisar_repetido('public.contrato_claves', k.id, p_visto, jsonb_build_object('grupo', k.grupo_id),
+                                 jsonb_build_object('grupo', p_grupo), '{"grupo": ["grupo_id"]}');
+    return (r ->> 'version')::integer;
   end if;
   if not exists (select from public.contrato_grupos g
                   where g.id = p_grupo and g.servicio_id = j.servicio_id and g.contrato_id = c.id

@@ -1,4 +1,4 @@
--- Pruebas de 1343 (ningún pedido vivo se queda sin verse; lo elegido desde una cirugía es de ella). Dos unidades: A (a1/b1), con jefa f1 y
+-- Pruebas de 1344 (ningún pedido vivo se queda sin verse; lo elegido desde una cirugía es de ella). Dos unidades: A (a1/b1), con jefa f1 y
 -- residente d6; B (a2/b2), la vecina, con jefe f2 y residente d8. Todo inventado.
 -- Todo corre en una transacción (now() no avanza): pg_temp.pasa_una_hora() atrasa lo ya guardado.
 begin;
@@ -227,7 +227,7 @@ create or replace function pg_temp.contesta(p_solicitud uuid, quien text) return
 language plpgsql security definer as $$
 begin
   update public.solicitud_material_claves k set estado = 'confirmada', respondida_en = now(), respondida_por = pg_temp.u(quien)
-   where k.solicitud_id = p_solicitud;
+   where k.solicitud_id = p_solicitud and k.empresa_id is not null;
   perform app.material_recalcular(p_solicitud);
 end $$;
 create or replace function pg_temp.ligar_empresa(u text) returns void
@@ -306,6 +306,31 @@ begin
 end $$;
 create or replace function pg_temp.principal(n text) returns uuid
 language sql as $$ select (pg_temp.ver(n) ->> 'solicitud_id')::uuid $$;
+create or replace function pg_temp.requiere(cx text) returns boolean
+language sql security definer as $$ select requiere_material from public.cirugias where id = pg_temp.k(cx) $$;
+-- Lo que contesta la base, sin dejar nada: «guardado» o su rechazo.
+create or replace function pg_temp.como_queda(consulta text) returns text
+language plpgsql as $$
+declare
+  h text;
+begin
+  execute consulta;
+  raise exception using errcode = 'ZZ001';
+exception when sqlstate 'ZZ001' then
+  return 'guardado';
+when others then
+  get stacked diagnostics h = pg_exception_hint;
+  return sqlstate || ':' || coalesce(h, '');
+end $$;
+-- Lo que hace Quirófano con el material al programar.
+create or replace function pg_temp.con_material(cx text) returns void
+language sql security definer as $$ select app.quirofano_material_de_cirugia(c, true) from public.cirugias c where c.id = pg_temp.k(cx) $$;
+-- Todo lo de un pedido y sus opciones: si nadie lo toca, no cambia.
+create or replace function pg_temp.fila(p uuid) returns text
+language sql security definer as $$
+  select concat(to_jsonb(m) - 'creado_en', (select jsonb_agg(to_jsonb(o) order by o.id) from public.solicitud_material_opciones o where o.solicitud_id = m.id))
+    from public.solicitudes_material m where m.id = p
+$$;
 create or replace function pg_temp.dueno(p uuid) returns uuid
 language sql security definer as $$ select cirugia_id from public.solicitudes_material where id = p $$;
 -- «texto:estado», con * los que regresaron.
@@ -351,6 +376,8 @@ declare
   v_ve jsonb;
   x text;
   n text;
+  v_cual text;
+  v_si boolean;
 begin
   foreach u in array array['1', '2'] loop
     r := case u when '1' then 'd6' else 'd8' end;
@@ -684,6 +711,83 @@ begin
       perform pg_temp.revisa((v_ve ->> 'para_hoy')::boolean = (v_minuto = 0) and (v_ve ->> 'sin_confirmar')::boolean,
         format('urgencia de hace %s guardias: para_hoy %s, sin_confirmar %s', v_minuto, v_ve ->> 'para_hoy', v_ve ->> 'sin_confirmar'));
     end loop;
+
+    -- Dos cirugías por hacer: A, con su pedido, y una urgencia B. «desde»: se eligió desde A, que sigue en cola; «previo»: el
+    -- de Piso ya la esperaba. A conserva el suyo por todos los caminos y B tiene el propio.
+    foreach x in array array['desde', 'previo'] loop
+      n := x || u;
+      perform pg_temp.como(r);
+      perform pg_temp.ingresar(n, '9100000' || u || case x when 'desde' then '70' else '71' end);
+      if x = 'previo' then
+        perform pg_temp.guardar('ma_' || n, pg_temp.pedir(n));
+      end if;
+      perform pg_temp.programar(n, 'cxa_' || n, 'urgencia');
+      if x = 'desde' then
+        perform pg_temp.poner_estado('cxa_' || n, 'en_cola');
+        perform pg_temp.guardar('ma_' || n, pg_temp.pedir_de('cxa_' || n));
+      end if;
+      perform pg_temp.pasa_una_hora();
+      perform pg_temp.programar(n, 'cxb_' || n, 'urgencia');
+      v_pasado := pg_temp.fila(pg_temp.k('ma_' || n));
+      v_si := pg_temp.requiere('cxa_' || n);
+      perform pg_temp.revisa((app.pedido_material(pg_temp.k('cxa_' || n), null) ->> 'solicitud_id')::uuid = pg_temp.k('ma_' || n), x || ': A enseña el suyo');
+      perform pg_temp.revisa(app.pedido_material(pg_temp.k('cxb_' || n), null) -> 'solicitud_id' = 'null', x || ': B no enseña el de A');
+      perform pg_temp.revisa(app.pedido_material(pg_temp.k('cxb_' || n), null) ->> 'estado' = 'falta_pedir' and pg_temp.estado(n) = 'falta_pedir',
+        x || ': a B le falta el suyo, ' || pg_temp.estado(n));
+      perform pg_temp.revisa(not (pg_temp.para_programar(n) ->> 'solicitado')::boolean, x || ': el de A no cuenta como pedido de B');
+      perform pg_temp.todos(n, 1, x || ' con B sin pedido');
+      -- Marcar a mano y programar B, sin pedido: no toman el de A ni nace uno en su nombre.
+      perform pg_temp.como('f' || u);
+      perform pg_temp.revisa(pg_temp.como_queda(format('select app.fn_marcar_material(null, %L, ''confirmado'')', pg_temp.k(n))) = 'P0001:material', x || ': marcar desde la ficha');
+      perform pg_temp.revisa(pg_temp.como_queda(format('select app.fn_marcar_material(%L, null, ''confirmado'')', pg_temp.k('cxb_' || n))) = 'P0001:material', x || ': marcar desde B');
+      perform pg_temp.con_material('cxb_' || n);
+      perform pg_temp.revisa(pg_temp.sol('cxb_' || n) is null and pg_temp.fila(pg_temp.k('ma_' || n)) = v_pasado, x || ': programar B no toma el de A');
+      -- «No requiere» es de B: el «Sí» de A y su pedido se quedan.
+      perform app.fn_material_no_requiere(pg_temp.k(n));
+      perform pg_temp.revisa(pg_temp.estado(n) = 'no_requiere', x || ': B no requiere, ' || pg_temp.estado(n));
+      perform pg_temp.revisa(pg_temp.requiere('cxa_' || n) = v_si and pg_temp.fila(pg_temp.k('ma_' || n)) = v_pasado, x || ': A conserva su «Sí»');
+      -- Elegir para B, desde la ficha o desde ella, y cambiarlo.
+      perform pg_temp.guardar('mb_' || n, case x when 'desde' then pg_temp.pedir(n, '060.725.1212') else pg_temp.pedir_de('cxb_' || n, '060.725.1212') end);
+      perform pg_temp.revisa(pg_temp.k('mb_' || n) <> pg_temp.k('ma_' || n) and pg_temp.dueno(pg_temp.k('mb_' || n)) = pg_temp.k('cxb_' || n), x || ': B tiene el propio');
+      perform pg_temp.revisa(pg_temp.pedir_de('cxb_' || n) = pg_temp.k('mb_' || n), x || ': cambiarlo desde B cambia el de B');
+      perform pg_temp.a_mano(app.pedido_material(pg_temp.k('cxb_' || n), null));
+      perform pg_temp.contesta(pg_temp.k('mb_' || n), 'c' || case u when '1' then '3' else '4' end);
+      perform pg_temp.revisa(pg_temp.fila(pg_temp.k('ma_' || n)) = v_pasado, x || ': A, igual después de elegir, cambiar, marcar y contestar');
+      perform pg_temp.revisa(pg_temp.principal(n) = pg_temp.k('mb_' || n), x || ': en la ficha, el de B y aparte el de A');
+      perform pg_temp.todos(n, 2, x || ' con los dos');
+      -- Suspender B, programarla otra vez y cerrar su nota.
+      perform app.fn_suspender(pg_temp.k('cxb_' || n), 'suspendida', (app.causas_de('suspendida'))[1]);
+      perform pg_temp.poner_estado('cxb_' || n, 'programada');
+      perform pg_temp.revisa(pg_temp.sol('cxb_' || n) = pg_temp.k('mb_' || n) and pg_temp.fila(pg_temp.k('ma_' || n)) = v_pasado, x || ': reprogramar B');
+      -- En «previo» se cierra primero A, con B por hacer.
+      foreach v_cual in array case x when 'desde' then array['b', 'a'] else array['a', 'b'] end loop
+        perform pg_temp.pasa_una_hora();
+        perform pg_temp.pasa_una_hora();
+        perform pg_temp.como(r);
+        if v_cual = 'a' then
+          perform pg_temp.poner_estado('cxa_' || n, 'programada');
+        end if;
+        perform pg_temp.cerrar('cx' || v_cual || '_' || n, '30 minutes');
+        set constraints all immediate;
+        perform pg_temp.revisa(pg_temp.sol('cx' || v_cual || '_' || n) = pg_temp.k('m' || v_cual || '_' || n), x || ': al cerrar ' || v_cual || ' sigue siendo el suyo');
+        if x = 'desde' and v_cual = 'b' then
+          perform pg_temp.revisa(pg_temp.fila(pg_temp.k('ma_' || n)) = v_pasado, x || ': cerrar B no toca el de A');
+          perform pg_temp.revisa((app.pedido_material(pg_temp.k('cxa_' || n), null) ->> 'solicitud_id')::uuid = pg_temp.k('ma_' || n), x || ': A lo sigue enseñando');
+        end if;
+      end loop;
+    end loop;
+
+    -- Elegido desde la ficha para B cuando A todavía no tiene: es de B, no de A.
+    perform pg_temp.ingresar('sin' || u, '9100000' || u || '72');
+    perform pg_temp.programar('sin' || u, 'cxa_sin' || u, 'urgencia');
+    perform pg_temp.poner_estado('cxa_sin' || u, 'en_cola');
+    perform pg_temp.pasa_una_hora();
+    perform pg_temp.programar('sin' || u, 'cxb_sin' || u, 'urgencia');
+    perform pg_temp.poner_estado('cxb_sin' || u, 'en_cola');
+    perform pg_temp.pasa_una_hora();
+    perform pg_temp.guardar('m_sin' || u, pg_temp.pedir('sin' || u));
+    perform pg_temp.revisa(pg_temp.principal('sin' || u) = pg_temp.k('m_sin' || u), 'el que se acaba de pedir es el principal');
+    perform pg_temp.todos('sin' || u, 1, 'dos en cola');
 
     -- La vecina no ve ni toca nada.
     perform pg_temp.como(case u when '1' then 'd8' else 'd6' end);

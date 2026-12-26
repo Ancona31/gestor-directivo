@@ -8,6 +8,7 @@
  */
 
 import { haceCuanto } from "@/lib/dominio/censo/antiguedad";
+import { quienYCuando, type Choque } from "@/lib/dominio/guardado";
 import { RUTA_SOLICITUDES } from "@/lib/navegacion/configuracion";
 
 /** Cookie httpOnly con el código del enlace que abrió este teléfono (lo deja /r/<código>). */
@@ -155,6 +156,61 @@ export interface SolicitudBandeja {
     desde: string | null;
     esSolicitud: boolean;
   } | null;
+}
+
+/** El estado con que se veía cada solicitud al tocarla, por id. */
+export type SolicitudesVistas = Record<string, string>;
+
+const COMO_ESTA: Record<string, string> = {
+  pendiente: "En espera",
+  autorizada: "Autorizada",
+  rechazada: "No autorizada",
+  vencida: "Caducó sin respuesta",
+  retirada: "La retiró quien la envió",
+};
+export function textoEstadoSolicitud(estado: unknown): string {
+  return (typeof estado === "string" && COMO_ESTA[estado]) || "Ya resuelta";
+}
+
+/**
+ * Qué decir cuando no todo quedó como se pidió; null si todo quedó o si toca la tarjeta de choque.
+ * La tarjeta es solo para una: alguien no la autorizó y quien toca quería autorizarla.
+ */
+export function avisoAlResolver(
+  p: { accion: "autorizar" | "rechazar"; ids: readonly string[]; nombre: string },
+  r: { ok: true; valor: number } | { ok: false; error: string; choque?: Choque },
+  zona?: string | null,
+  ahora?: number,
+): string | null {
+  const una = p.ids.length === 1;
+  const hizo = p.accion === "autorizar" ? "Se autorizó" : "No se autorizó";
+  if (r.ok) {
+    if (r.valor >= p.ids.length) return null;
+    if (una)
+      return `No se guardó: la solicitud de ${p.nombre} ya estaba resuelta. Revisa la lista.`;
+    return r.valor === 0
+      ? "No se guardó: esas solicitudes ya estaban resueltas. Revisa la lista."
+      : `${hizo} a ${r.valor} de ${p.ids.length}. Las demás ya estaban resueltas: revisa la lista.`;
+  }
+  if (!r.choque || r.choque.tipo === "egresado") return r.error;
+  if (!una) return "No se guardó: alguien ya resolvió esas solicitudes. Revisa la lista.";
+  if (ofreceAutorizar(p, r.choque)) return null;
+  const [d] = r.choque.datos;
+  const quien = quienYCuando(d, zona, ahora);
+  return `No se guardó. La solicitud de ${p.nombre} ya cambió: ${textoEstadoSolicitud(d.ahora).toLowerCase()}${quien ? ` (${quien})` : ""}.`;
+}
+
+/** ¿Se puede poner lo mío? Solo autorizar a quien no fue autorizado: lo demás ya no tiene regreso. */
+export function ofreceAutorizar(
+  p: { accion: "autorizar" | "rechazar"; ids: readonly string[] },
+  choque: Choque,
+): boolean {
+  return (
+    p.accion === "autorizar" &&
+    p.ids.length === 1 &&
+    choque.tipo === "cambio" &&
+    choque.datos[0]?.ahora === "rechazada"
+  );
 }
 
 /** «Autorizar a todos» se salta los posibles duplicados. */

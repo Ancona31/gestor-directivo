@@ -1,8 +1,8 @@
--- 1344 · Los guardados de proveedores y contratos, dato por dato, con dos hospitales. Lo de dos personas a la vez está en
+-- 1445 · Los guardados de proveedores y contratos, dato por dato, con dos hospitales. Lo de dos personas a la vez está en
 -- guardados_material.sh; aquí: una sola firma, lo que no se escribe, mezclas inválidas, claves y el vecino.
 begin;
 
-create function pg_temp.k(n text) returns uuid language sql immutable as $$ select md5('1344-' || n)::uuid $$;
+create function pg_temp.k(n text) returns uuid language sql immutable as $$ select md5('1445-' || n)::uuid $$;
 create function pg_temp.soy(n text) returns void language sql as $$
   select set_config('request.jwt.claim.sub', pg_temp.k(n)::text, true),
          set_config('request.jwt.claims', format('{"session_id": "%s"}', pg_temp.k('sesion-' || n)), true) $$;
@@ -144,7 +144,115 @@ begin
   assert (select m.referencia_externa is null from public.proveedores_miembros m where m.personal_id = pg_temp.k('prov-a'));
 end $$;
 
--- 6. El vecino, con la regla encendida y los ids de A: ni cambia nada ni se entera de quién.
+-- 6. Se perdió la respuesta y se repite: sin cambios de nadie contesta lo mismo y no escribe; si Beto lo cambió (aunque sea
+-- para regresarlo a como Ana lo vio), choca con su nombre y no dice «ok». La vecina, con la misma clave y lo suyo, guarda.
+-- Con el interruptor apagado, repetir contesta lo mismo, como antes. $C = la clave.
+create function pg_temp.repetir(caso text, q text, cambia text, mira text, q_vecina text, mira_vecina text) returns void
+language plpgsql as $$
+declare
+  c constant text := quote_literal(pg_temp.k('repetir ' || caso));
+  uno text; dos text; antes text; ahora text; f jsonb;
+begin
+  perform pg_temp.soy('ana');
+  execute replace(q, '$C', c) into uno;
+  execute mira into antes;
+  execute replace(q, '$C', c) into dos;
+  execute mira into ahora;
+  assert uno is not distinct from dos and antes = ahora, caso || ': repetir sin cambios de nadie contesta lo mismo y no escribe';
+  perform pg_temp.soy('carla');
+  execute mira_vecina into antes;
+  execute replace(q_vecina, '$C', c);
+  execute mira_vecina into ahora;
+  assert antes is distinct from ahora, caso || ': la clave de A no estorba a la vecina';
+  perform pg_temp.soy('beto');
+  execute cambia;
+  execute mira into antes;
+  perform pg_temp.soy('ana');
+  f := pg_temp.falla(replace(q, '$C', c));
+  assert f ->> 'codigo' = 'PT409' and f ->> 'pista' = 'dato_cambio' and f #>> '{detalle,datos,0,por,nombre}' = 'Beto Jefe',
+    caso || ': Beto lo cambió y repetir dice que se guardó: ' || coalesce(f::text, 'ok');
+  execute mira into ahora;
+  assert antes = ahora, caso || ': repetir pisa lo de Beto';
+  perform app.proteger_guardados(pg_temp.k('sa'), 'material', false);
+  execute replace(q, '$C', c) into dos;
+  perform app.proteger_guardados(pg_temp.k('sa'), 'material', true);
+  execute mira into ahora;
+  assert uno is not distinct from dos and antes = ahora, caso || ': apagado, contesta lo mismo';
+end $$;
+do $$
+declare
+  a ids; b ids; c public.contratos_material; d public.contratos_material; e public.empresas_proveedoras;
+  fila constant text := 'select x::text from public.contrato_claves x where x.id = %L';
+begin
+  select * into a from ids where h = 'a';
+  select * into b from ids where h = 'b';
+  select * into c from public.contratos_material where id = a.contrato;
+  select * into d from public.contratos_material where id = b.contrato;
+  select * into e from public.empresas_proveedoras where id = a.empresa;
+  insert into public.contrato_grupos (id, unidad_id, servicio_id, contrato_id, nombre, orden, vigente_desde, vigente_hasta, creado_por, actualizado_por)
+  select pg_temp.k('dos-' || i.h), g.unidad_id, g.servicio_id, g.contrato_id, 'Grupo dos', 9, g.vigente_desde, g.vigente_hasta, g.creado_por, g.creado_por
+    from ids i join public.contrato_grupos g on g.id = i.grupo;
+
+  perform pg_temp.repetir('precio',
+    format('select app.fn_poner_precio_contrato(%L, 100, 0, ''{"precio": null}'', $C)', a.fila),
+    format('select app.fn_poner_precio_contrato(%L, null, 0, ''{"precio": 100}'')', a.fila), format(fila, a.fila),
+    format('select app.fn_poner_precio_contrato(%L, 7, 0, ''{"precio": null}'', $C)', b.fila), format(fila, b.fila));
+  perform pg_temp.repetir('mover',
+    format('select app.fn_mover_clave_contrato(%L, %L, 0, %L, $C)', a.fila, pg_temp.k('dos-a'), jsonb_build_object('grupo', a.grupo)),
+    format('select app.fn_mover_clave_contrato(%L, %L, 0, %L)', a.fila, a.grupo, jsonb_build_object('grupo', pg_temp.k('dos-a'))), format(fila, a.fila),
+    format('select app.fn_mover_clave_contrato(%L, %L, 0, %L, $C)', b.fila, pg_temp.k('dos-b'), jsonb_build_object('grupo', b.grupo)), format(fila, b.fila));
+  perform pg_temp.repetir('empresa',
+    format('select app.fn_guardar_empresa_proveedora(%L, %L, %L, ''999 333'', null, 0, %L, $C)', a.empresa, e.nombre, e.contacto,
+      jsonb_build_object('nombre', e.nombre, 'contacto', e.contacto, 'telefono', e.telefono, 'correo', e.correo)),
+    format('select app.fn_guardar_empresa_proveedora(%L, %L, %L, ''999 444'', null, 0, %L)', a.empresa, e.nombre, e.contacto,
+      jsonb_build_object('nombre', e.nombre, 'contacto', e.contacto, 'telefono', '999 333', 'correo', e.correo)),
+    format('select x::text from public.empresas_proveedoras x where x.id = %L', a.empresa),
+    format('select app.fn_guardar_empresa_proveedora(%L, ''Empresa Ficticia'', null, ''1'', null, 0,
+      ''{"nombre": "Empresa Ficticia", "contacto": null, "telefono": null, "correo": null}'', $C)', b.empresa),
+    format('select x::text from public.empresas_proveedoras x where x.id = %L', b.empresa));
+  -- Un dato que Ana no tocó sí puede cambiar: repetir sigue siendo «ok».
+  perform pg_temp.soy('ana');
+  perform app.fn_guardar_empresa_proveedora(a.empresa, e.nombre, e.contacto, '999 555', null, 0,
+    jsonb_build_object('nombre', e.nombre, 'contacto', e.contacto, 'telefono', '999 444', 'correo', null), pg_temp.k('otro dato'));
+  perform pg_temp.soy('beto');
+  perform app.fn_guardar_empresa_proveedora(a.empresa, e.nombre, 'Contacto de Beto', '999 555', null, 0,
+    jsonb_build_object('nombre', e.nombre, 'contacto', e.contacto, 'telefono', '999 555', 'correo', null));
+  perform pg_temp.soy('ana');
+  perform app.fn_guardar_empresa_proveedora(a.empresa, e.nombre, e.contacto, '999 555', null, 0,
+    jsonb_build_object('nombre', e.nombre, 'contacto', e.contacto, 'telefono', '999 444', 'correo', null), pg_temp.k('otro dato'));
+  assert (select x.contacto = 'Contacto de Beto' from public.empresas_proveedoras x where x.id = a.empresa);
+  -- La misma clave con otro visto no pasa como repetida.
+  assert pg_temp.falla(format('select app.fn_poner_precio_contrato(%L, 100, 0, ''{"precio": 5}'', %L)', a.fila, pg_temp.k('repetir precio')))
+         ->> 'pista' = 'clave_usada';
+  perform pg_temp.repetir('ligar',
+    format('select app.fn_ligar_proveedor_material(%L, %L, ''{"empresa": null}'', $C)', pg_temp.k('prov-a'), a.empresa),
+    format('select app.fn_ligar_proveedor_material(%L, null, %L)', pg_temp.k('prov-a'), jsonb_build_object('empresa', a.empresa)),
+    format('select x::text from public.proveedores_miembros x where x.personal_id = %L', pg_temp.k('prov-a')),
+    format('select app.fn_ligar_proveedor_material(%L, %L, ''{"empresa": null}'', $C)', pg_temp.k('prov-b'), b.empresa),
+    format('select x::text from public.proveedores_miembros x where x.personal_id = %L', pg_temp.k('prov-b')));
+  perform pg_temp.repetir('contrato',
+    format('select app.fn_guardar_contrato_material(%L, ''LP-1445'', 2026, %L, %L, ''Partida 1'', null, null, 0, %L, $C)', c.id, c.vigente_desde, c.vigente_hasta,
+      jsonb_build_object('numero', 'LP-1445', 'anio', 2026, 'vigente_desde', c.vigente_desde, 'vigente_hasta', c.vigente_hasta, 'partida', null, 'monto_minimo', null, 'monto_maximo', null)),
+    format('select app.fn_guardar_contrato_material(%L, ''LP-1445'', 2026, %L, %L, null, null, null, 0, %L)', c.id, c.vigente_desde, c.vigente_hasta,
+      jsonb_build_object('numero', 'LP-1445', 'anio', 2026, 'vigente_desde', c.vigente_desde, 'vigente_hasta', c.vigente_hasta, 'partida', 'Partida 1', 'monto_minimo', null, 'monto_maximo', null)),
+    format('select x::text from public.contratos_material x where x.id = %L', c.id),
+    format('select app.fn_guardar_contrato_material(%L, ''LP-1445'', 2026, %L, %L, ''Partida 1'', null, null, 0, %L, $C)', d.id, d.vigente_desde, d.vigente_hasta,
+      jsonb_build_object('numero', 'LP-1445', 'anio', 2026, 'vigente_desde', d.vigente_desde, 'vigente_hasta', d.vigente_hasta, 'partida', null, 'monto_minimo', null, 'monto_maximo', null)),
+    format('select x::text from public.contratos_material x where x.id = %L', d.id));
+  -- La extensión que otra persona quitó: repetirla no la anotó.
+  perform pg_temp.repetir('extension',
+    format('select app.fn_anotar_extension_contrato(%L, %L, 900, null, $C)', c.id, c.vigente_desde),
+    format('select app.fn_anular_extension_contrato(x.id, x.version) from public.contrato_extensiones x where x.contrato_id = %L and x.monto = 900', c.id),
+    format('select coalesce(string_agg(x::text, '','' order by x.id), '''') from public.contrato_extensiones x where x.contrato_id = %L', c.id),
+    format('select app.fn_anotar_extension_contrato(%L, %L, 900, null, $C)', d.id, d.vigente_desde),
+    format('select coalesce(string_agg(x::text, '','' order by x.id), '''') from public.contrato_extensiones x where x.contrato_id = %L', d.id));
+  -- Como estaban, para lo que sigue.
+  perform pg_temp.soy('carla');
+  perform app.fn_poner_precio_contrato(b.fila, null, 0, '{"precio": 7}');
+  perform app.fn_mover_clave_contrato(b.fila, b.grupo, 0, jsonb_build_object('grupo', pg_temp.k('dos-b')));
+end $$;
+
+-- 7. El vecino, con la regla encendida y los ids de A: ni cambia nada ni se entera de quién.
 do $$
 declare
   a ids; b ids; q text; f jsonb;

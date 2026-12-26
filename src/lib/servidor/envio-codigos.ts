@@ -10,7 +10,11 @@ import {
   revisarTelefono,
   telefonoLegible,
 } from "@/lib/acceso/mensaje-codigo";
+import type { TelefonoVisto } from "@/lib/acceso/guardado-datos";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
+import { guardarTelefono } from "@/lib/datos/jefatura/datos-personas";
+import type { Choque } from "@/lib/dominio/guardado";
+import type { Proteccion } from "@/lib/dominio/guardado-personas";
 import { NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { agregarPersonas, type PersonaAgregada } from "@/lib/servidor/codigos-jefatura";
@@ -674,21 +678,18 @@ export async function marcarCompartido(
 
 // ── (v) Teléfono ─────────────────────────────────────────────────────────────
 
-/** Pone, cambia o (null o '') quita el teléfono. Devuelve el tapado. */
+/**
+ * Pone, cambia o (null o '') quita el teléfono. Devuelve el tapado. Si otra persona lo cambió antes,
+ * contesta con el choque (el número completo, solo para quien ya puede verlo).
+ */
 export async function ponerTelefono(
   personaId: string,
   telefono: string | null,
-): Promise<{ ok: true; tapado: string | null } | { ok: false; error: string }> {
-  const revisado = revisarTelefono(String(telefono ?? ""));
-  if (!revisado.ok) return { ok: false, error: revisado.error };
-  const cliente = await clienteServidor();
-  const { data, error } = await cliente.schema("app").rpc("fn_poner_telefono", {
-    p_persona: personaId,
-    p_telefono: revisado.telefono ?? "",
-  });
-  if (error) return { ok: false, error: mensajeDeError(error) };
-  refresh();
-  return { ok: true, tapado: data ?? null };
+  proteccion?: Proteccion<TelefonoVisto>,
+): Promise<{ ok: true; tapado: string | null } | { ok: false; error: string; choque?: Choque }> {
+  const r = await guardarTelefono(await clienteServidor(), personaId, telefono, proteccion);
+  if (r.refrescar) refresh();
+  return r.resultado.ok ? { ok: true, tapado: r.resultado.valor } : r.resultado;
 }
 
 /** El teléfono completo para la ficha («999 555 0177»), solo jefatura o moderador. */

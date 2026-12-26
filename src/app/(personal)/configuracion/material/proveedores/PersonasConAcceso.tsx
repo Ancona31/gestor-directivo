@@ -6,6 +6,7 @@ import { Alerta, Boton, clasesBoton, Hoja, Icono, Insignia, useVisto } from "@/c
 import { congelar, vistoTrasChoque, type Choque, type Visto } from "@/lib/dominio/guardado";
 import type { FichaEmpresa, FilaEmpresa, PersonaPorLigar } from "@/lib/material/contratos";
 import { apartarChoque, type ConChoque } from "@/lib/material/guardado";
+import { loQueSeManda } from "@/lib/material/repetir";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { pestanaPersonas } from "@/lib/navegacion/configuracion";
 import { useCambios } from "../../../jefatura/_componentes/useCambios";
@@ -51,14 +52,17 @@ export function PersonasConAcceso({
   const { clave, guardado } = useVisto(ficha.id, {});
   const [choque, setChoque] = useState<{ choque: Choque; pedido: Pedido } | null>(null);
 
-  function cambiar(pedido: Pedido) {
+  function cambiar(pedido: Pedido, tras: Choque | null = null) {
     const { id, nombre, ligar, visto } = pedido;
     setEligiendo(false);
     setMover(null);
     setQuitar(null);
     guardar<ConChoque<FichaEmpresa>>(
       () =>
-        ligarPersona(ficha.id, id, ligar, { visto, clave: clave({ id, ligar, visto }) })
+        ligarPersona(ficha.id, id, ligar, {
+          visto,
+          clave: clave(loQueSeManda({ id, ligar }, visto, tras)),
+        })
           .catch(siFallaLaAccion(SIN_CONEXION))
           .then((r) => apartarChoque(r)),
       (r) => {
@@ -242,10 +246,13 @@ export function PersonasConAcceso({
         }}
         alPoner={() =>
           choque &&
-          cambiar({
-            ...choque.pedido,
-            visto: vistoTrasChoque(choque.pedido.visto, choque.choque),
-          })
+          cambiar(
+            {
+              ...choque.pedido,
+              visto: vistoTrasChoque(choque.pedido.visto, choque.choque),
+            },
+            choque.choque,
+          )
         }
       />
     </>
