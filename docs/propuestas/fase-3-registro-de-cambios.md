@@ -71,7 +71,7 @@ Una conexión por pestaña con uno a tres canales; hoy Quirófano abre dos conex
 
 ### Al perder el acceso
 - La libreta y los datos revisan la sesión en **cada** pregunta. Sin permiso contestan «sin acceso», la pantalla suelta el cursor y los canales, y pasa a la revisión de sesión que ya existe (`src/lib/navegacion/sesion-cerrada.ts`).
-- Quitar un acceso anota la clase `acceso` con el id de la persona: su pantalla pregunta al momento. La fase 5 decide qué se ve al cerrarse.
+- Quitar un acceso anota la clase `acceso` con el id de la persona: su pantalla pregunta al momento, se cierra ahí mismo, borra de ese equipo lo escrito y lo de los pacientes, y dice en una línea «Tu acceso terminó». Las pantallas las hace Acceso en la fase 5.
 - El aviso nunca lleva datos ni autoriza nada: solo dice «pregunta». El permiso se revisa siempre en la pregunta ([3]).
 
 ### Reconexión
@@ -152,7 +152,7 @@ El número de cada migración lo da el PM al unir. Los PR 5 y 6 esperan a que se
 | Proveedor (`P/proveedor`) | material de su empresa, y cirugia de sus pedidos | Página, solo al volver a la app (`VistaProveedor.tsx:44`) | Ese pedido, sin impedir el bloqueo | Material | 9 |
 | Configuración de material | catalogo_material | No oye | La empresa, el sistema o la clave | Material | 9 |
 | Personas, accesos, guardias, rol, identidad y turnos | persona, acceso, guardia, ajuste | No oyen | Esa persona o esa lista | Acceso | 5 |
-| Toda pantalla abierta, al quitar el acceso | acceso, de quien mira | Lo que diga la revisión de sesión | Se cierra | Acceso | 5 |
+| Toda pantalla abierta, al quitar el acceso | acceso, de quien mira | Lo que diga la revisión de sesión | Se cierra al momento, borra lo de ese equipo y dice que su acceso terminó | Acceso | 5 |
 | Ajustes del piso (camas, laboratorios, alertas, impresos) | ajuste | No oyen | Su apartado | Piso | 4 |
 
 Retirar los disparadores, canales y huellas de antes es de Base, en la fase 10.
@@ -194,10 +194,9 @@ Retirar los disparadores, canales y huellas de antes es de Base, en la fase 10.
 | Armar el censo por partes da algo distinto | Se compara con la lectura completa en pruebas y, durante el ensayo, una muestra en el ambiente de pruebas |
 | Dos refrescos a la vez recargan la página (ya pasó en Quirófano) | Una sola pieza decide cuándo se relee |
 
-### Para Ángel
-**Si le quitas el acceso a alguien que está escribiendo, ¿se le cierra la pantalla en ese momento?** Pendiente: la pregunta el PM. Base recomienda que sí, aunque pierda lo que no había guardado. Hasta que conteste, no se construye de ninguna de las dos formas.
-
-**Ya decidido:** el enlace público de la programación puede tardar hasta 20 segundos en enseñar un cambio.
+### Decidido por Ángel (26-dic)
+1. **Al quitarle el acceso a alguien, su pantalla se cierra en ese momento,** aunque pierda lo que no había guardado. En ese equipo no queda nada de lo escrito ni de los pacientes, y una línea le dice que su acceso terminó, para que no crea que la app falló.
+2. El enlace público de la programación puede tardar hasta 20 segundos en enseñar un cambio.
 
 **Decide Base:** un día de retención, 60 s de revisión, 200 cambios y 50 por aviso: se ajustan con la medición. Una libreta para todos, no una por módulo; la clase es una lista corta y cambiarla lleva migración.
 
