@@ -111,7 +111,14 @@ version() { q -c "select version from public.estancias where id = '$E'"; }
 
 echo "Antecedentes"
 SIN="p_sin_contestar => array['alergias', 'cronicas', 'anticoagulante']"
-alergias() { echo "app.fn_contestar_antecedente('$E', 'alergias', '$1')"; }
+# Como la pantalla: la respuesta, lo que se veía al tocar (de fábrica, «Sin preguntar») y una clave.
+# Vacía es «Ninguna» o «No» tocados.
+antecedente() {
+  local ninguna=false
+  [[ "$2" == '{}' ]] && ninguna=true
+  echo "app.fn_contestar_antecedente('$E', '$1', '$2', '{\"$1\": ${3:-null}}', gen_random_uuid(), null, $ninguna)"
+}
+alergias() { antecedente alergias "$1"; }
 nuevo A1 "$SIN"
 a_la_vez "$ANA" "$(alergias '{Penicilina}')" "$BETO" "$(alergias '{Látex}')"
 caso alergias-a-la-vez "Ana anota Penicilina y Beto, a la vez, Látex: solo queda Látex" \
@@ -122,12 +129,30 @@ intenta "$BETO" "$(alergias '{}')"
 caso alergias-ninguna "Ana anota Penicilina; Beto, con la hoja abierta desde antes, «Sin alergias conocidas»: se borra" \
   "$(paciente "p.alergias @> '{Penicilina}' and p.sin_alergias_conocidas is not true")"
 nuevo A3 "$SIN"
-guarda "$ANA" "app.fn_contestar_antecedente('$E', 'cronicas', '{diabetes}')" >/dev/null
-intenta "$BETO" "app.fn_contestar_antecedente('$E', 'cronicas', '{hipertension}')"
-caso cronicas "Ana anota diabetes; Beto, hipertensión: se borra diabetes" "$(queda "'diabetes' = any (comorbilidades)")"
-guarda "$ANA" "app.fn_contestar_antecedente('$E', 'anticoagulante', '{apixaban}')" >/dev/null
-intenta "$BETO" "app.fn_contestar_antecedente('$E', 'anticoagulante', '{}')"
+guarda "$ANA" "$(antecedente cronicas '{diabetes}')" >/dev/null
+intenta "$BETO" "$(antecedente cronicas '{hipertension}')"
+caso cronicas "Ana anota diabetes; Beto, hipertensión: se borra diabetes" \
+  "$(queda "comorbilidades @> '{diabetes,hipertension}'")"
+# `nuevo` canceló las preguntas: nadie las contestó, así que las dos ven «Sin contestar» (1345).
+guarda "$ANA" "$(antecedente anticoagulante '{Apixabán}')" >/dev/null
+intenta "$BETO" "$(antecedente anticoagulante '{}')"
 caso anticoagulante "Ana anota apixabán; Beto, «No toma»: se borra" "$(queda "anticoagulante and anticoagulante_detalle ~* 'apixab'")"
+# Con la protección apagada, «Ninguna» o «No» sin ver lo de otra persona tampoco lo borra (1345).
+q -c "select app.proteger_guardados('$SERVICIO', 'piso', false)" >/dev/null
+nuevo A4 "$SIN"
+guarda "$ANA" "$(alergias '{Penicilina}')" >/dev/null
+intenta "$BETO" "$(alergias '{}')"
+caso alergias-ninguna-apagada "Protección apagada: Ana anota Penicilina; Beto, «Ninguna»: se borra" \
+  "$(paciente "p.alergias @> '{Penicilina}' and p.sin_alergias_conocidas is not true")"
+guarda "$ANA" "$(antecedente cronicas '{diabetes}')" >/dev/null
+intenta "$BETO" "app.fn_contestar_antecedente('$E', 'cronicas', '{}')"
+caso cronicas-ninguna-apagada "Protección apagada: Ana anota diabetes; Beto, «Ninguna» desde la versión vieja: se borra" \
+  "$(queda "comorbilidades @> '{diabetes}'")"
+guarda "$ANA" "$(antecedente anticoagulante '{Apixabán}')" >/dev/null
+intenta "$BETO" "$(antecedente anticoagulante '{}')"
+caso anticoagulante-apagada "Protección apagada: Ana anota apixabán; Beto, «No»: se borra" \
+  "$(queda "anticoagulante and anticoagulante_detalle ~* 'apixab'")"
+q -c "select app.proteger_guardados('$SERVICIO', 'piso', true)" >/dev/null
 
 echo "Cama y servicio"
 cama() { echo "app.fn_cambiar_cama('$E', '$1')"; }
