@@ -10,7 +10,6 @@ import {
   CONFIG_CENSO_FABRICA,
   abreMaterial,
   esperaQueLlegue,
-  cirugiaPorCerrar,
   destinoDePendiente,
   enEsperaDelHilo,
   ETIQUETA_DECISION,
@@ -316,32 +315,23 @@ export type RolPase = "jefe" | "medico_base" | "residente" | null;
 /**
  * El botón de un renglón (§2.2 y §2.5). `como`:
  * - "embudo": se resuelve en su pantalla (`ruta`), para todos.
- * - "asignar": fuera del pase, el médico de base y el jefe asignan primero (decisión 3 del 3 dic;
- *   completar es su acción secundaria); la hoja es la de la ficha (`piso.resolver`). En el pase
- *   (`enPase`, p16) los tres completan (decisión de Ángel, 16 dic: «Jefe, médico de base y
- *   residente deben poder completar pendientes desde el pase. Todo lo pueden hacer.»; la base lo
- *   permite desde 1000) y «Asignar» queda en el detalle.
  * - "diagnostico": el residente lo resuelve corrigiendo el diagnóstico.
  * - "resolver" con «Ver»: la valoración en espera de su hilo abre qué falta y quién lo tiene.
  * - "resolver": el ciclo del pendiente (imprimir, recabar, capturar, contestar, hecho).
+ *
+ * Es la misma para el jefe, el médico de base y el residente, en el pase (p16) y en Pendientes (Ángel,
+ * 26 dic); la base lo permite desde 1000. Asignar va aparte.
  */
 export function accionDeRenglon(
   x: Pick<PendienteAbierto, "tipo" | "solicitud"> &
     Partial<Pick<PendienteAbierto, "origen" | "datos" | "hilo">>,
-  rol: RolPase,
   estanciaId: string,
-  o: { enPase?: boolean } = {},
-): { etiqueta: string; como: "embudo" | "asignar" | "diagnostico" | "resolver"; ruta?: string } {
-  const asigna = !o.enPase && (rol === "jefe" || rol === "medico_base");
-  // «Cerrar la cirugía»: el jefe y el médico de base lo asignan como los demás (p2); quien completa
-  // abre el cierre de Quirófano (p1: se cierra haciendo).
-  if (asigna && cirugiaPorCerrar(x)) return { etiqueta: "Asignar", como: "asignar" };
+): { etiqueta: string; como: "embudo" | "diagnostico" | "resolver"; ruta?: string } {
   // Su embudo o el cierre de Quirófano.
   const embudo = destinoDePendiente(x, estanciaId);
   if (embudo) return { etiqueta: embudo.etiqueta, como: "embudo", ruta: embudo.href };
-  // El material se elige en su panel, para todos; asignarlo va aparte.
+  // El material se elige en su panel.
   if (abreMaterial(x)) return { etiqueta: "Elegir", como: "resolver" };
-  if (asigna) return { etiqueta: "Asignar", como: "asignar" };
   if (esPendienteDeDiagnostico(x.tipo)) return { etiqueta: "Corregir", como: "diagnostico" };
   if (PREGUNTA_DE_PENDIENTE[x.tipo]) return { etiqueta: "Contestar", como: "resolver" };
   // La valoración en espera o por decidir no se imprime ni se palomea: se ve qué falta (0462).
