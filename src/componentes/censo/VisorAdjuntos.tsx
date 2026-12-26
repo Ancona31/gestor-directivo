@@ -1,17 +1,29 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Aviso, Boton, clases, Esqueleto, Icono, Modal } from "@/componentes/ui";
+import { useReloj } from "@/componentes/RelojDelHospital";
+import { ControlesZoom } from "@/componentes/fotos/zoom/ControlesZoom";
+import { SIN_SUBIR, teclaDeZoom } from "@/componentes/fotos/zoom/eventos";
+import { LienzoZoom, VistaZoom } from "@/componentes/fotos/zoom/Capas";
+import { useZoom } from "@/componentes/fotos/zoom/useZoom";
+import { Aviso, Boton, Esqueleto, Icono, Modal } from "@/componentes/ui";
 import { textoAdjunto, type Adjunto } from "@/lib/dominio/censo";
 import { nombreNeutro, useAccionesDeArchivo } from "./fotos/acciones-de-archivo";
 import { useAbrirArchivo } from "./fotos/ConservarFotos";
 
 export { nombreNeutro };
 
-const fechaCorta = (iso: string) =>
-  new Date(iso.length === 10 ? `${iso}T12:00:00` : iso)
-    .toLocaleDateString("es-MX", { day: "numeric", month: "short", timeZone: "America/Merida" })
+/** Un día se escribe tal cual; un instante, en la hora del hospital (sin ella, la del aparato). */
+const fechaCorta = (iso: string, zona: string | null) => {
+  const dia = iso.length === 10;
+  return new Date(dia ? `${iso}T12:00:00Z` : iso)
+    .toLocaleDateString("es-MX", {
+      day: "numeric",
+      month: "short",
+      timeZone: dia ? "UTC" : (zona ?? undefined),
+    })
     .replace(".", "");
+};
 
 export interface PropsVisorAdjuntos {
   /** La lista donde se navega (‹ ›). Con un solo adjunto, una lista de uno. */
@@ -30,7 +42,7 @@ export interface PropsVisorAdjuntos {
 /**
  * Visor de estudios y documentos del paciente, reutilizable (ficha, entrega de guardia…).
  * Abre con URL firmada de 60 s (la apertura queda registrada en la base) y muestra desde memoria
- * (blob:): imagen con zoom (botones, doble toque o pellizco) o PDF con el visor del navegador.
+ * (blob:): imagen con la pieza única de zoom (pedido 91) o PDF con el visor del navegador.
  * "Compartir" usa el menú del teléfono con el archivo (registrado antes de abrirlo); sin Web
  * Share de archivos, "Descargar" con nombre neutro. Antes de compartir o descargar, un aviso de
  * privacidad con un solo botón. Nada se guarda en el navegador ni en el service worker.
@@ -47,10 +59,11 @@ export function VisorAdjuntos({
   const adjunto = indice >= 0 ? adjuntos[indice] : null;
   const [archivo, setArchivo] = useState<{ blob: Blob; url: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [zoom, setZoom] = useState(1);
+  const { zona } = useReloj();
   const [intento, setIntento] = useState(0);
   const id = adjunto?.archivo_id ?? null;
   const abrir = useAbrirArchivo();
+  const zoom = useZoom(id);
 
   // Al abrir (queda registrado), el blob en memoria; al cerrar se libera su imagen. Dentro de una
   // ficha el blob se conserva: volver a abrirlo se registra, pero no lo baja otra vez.
@@ -73,7 +86,6 @@ export function VisorAdjuntos({
       if (local) URL.revokeObjectURL(local);
       setArchivo(null);
       setError(null);
-      setZoom(1);
     };
   }, [abrir, id, intento]);
 
@@ -91,7 +103,12 @@ export function VisorAdjuntos({
   const anterior = indice > 0 ? adjuntos[indice - 1] : null;
   const siguiente = indice >= 0 && indice < adjuntos.length - 1 ? adjuntos[indice + 1] : null;
   return (
-    <>
+    // Lo que se toca aquí no sube a la tarjeta de atrás: bajar el dedo cierra solo este visor.
+    <div
+      className="contents"
+      {...SIN_SUBIR}
+      onKeyDown={(e) => archivo && !esPdf && teclaDeZoom(e, zoom)}
+    >
       <Modal
         abierto={adjunto !== null && !acciones.anulando}
         alCerrar={alCerrar}
@@ -99,7 +116,7 @@ export function VisorAdjuntos({
         descripcion={
           adjunto
             ? [
-                fechaCorta(adjunto.fecha ?? adjunto.subido_en),
+                fechaCorta(adjunto.fecha ?? adjunto.subido_en, zona),
                 adjunto.creado_por?.nombre,
                 adjunto.paginas && adjunto.paginas > 1 ? `${adjunto.paginas} págs.` : null,
                 alCambiar && adjuntos.length > 1 ? `${indice + 1} de ${adjuntos.length}` : null,
@@ -139,21 +156,24 @@ export function VisorAdjuntos({
               className="h-[60dvh] w-full rounded-[0.875rem] bg-superficie"
             />
           ) : (
-            <div
-              className="max-h-[60dvh] overflow-auto rounded-[0.875rem] bg-black [touch-action:pan-x_pan-y_pinch-zoom]"
-              onDoubleClick={() => setZoom((z) => (z >= 3 ? 1 : z + 1))}
+            // Un dedo sin ampliar es del Modal (bajarlo lo cierra); ampliada o con dos, de la foto.
+            <VistaZoom
+              zoom={zoom}
+              data-visor-adjunto=""
+              onPointerDown={(e) => (!e.isPrimary || zoom.ocupada) && e.stopPropagation()}
+              onPointerMove={(e) => zoom.ocupada && e.stopPropagation()}
+              className="max-h-[60dvh] rounded-[0.875rem] bg-black"
             >
-              {/* eslint-disable-next-line @next/next/no-img-element -- imagen en memoria (blob:) */}
-              <img
-                src={archivo.url}
-                alt={adjunto ? textoAdjunto(adjunto) : "Estudio"}
-                style={{ width: `${zoom * 100}%`, maxWidth: "none" }}
-                className={clases(
-                  "mx-auto block h-auto",
-                  zoom === 1 && "max-h-[60dvh] object-contain",
-                )}
-              />
-            </div>
+              <LienzoZoom zoom={zoom} className="relative">
+                {/* eslint-disable-next-line @next/next/no-img-element -- imagen en memoria (blob:) */}
+                <img
+                  src={archivo.url}
+                  alt={adjunto ? textoAdjunto(adjunto) : "Estudio"}
+                  draggable={false}
+                  className="pointer-events-none mx-auto block h-auto max-h-[60dvh] w-full object-contain"
+                />
+              </LienzoZoom>
+            </VistaZoom>
           )}
           <div className="flex items-center justify-between gap-2">
             {alCambiar && adjuntos.length > 1 ? (
@@ -167,27 +187,7 @@ export function VisorAdjuntos({
             ) : (
               <span />
             )}
-            {archivo && !esPdf ? (
-              <div className="flex items-center gap-2" role="group" aria-label="Zoom">
-                <BotonRedondo
-                  etiqueta="Alejar"
-                  texto="−"
-                  disabled={zoom === 1}
-                  onClick={() => setZoom((z) => Math.max(1, z - 1))}
-                />
-                <span className="w-12 text-center text-pie text-texto-secundario tabular-nums">
-                  {zoom * 100} %
-                </span>
-                <BotonRedondo
-                  etiqueta="Acercar"
-                  texto="+"
-                  disabled={zoom === 3}
-                  onClick={() => setZoom((z) => Math.min(3, z + 1))}
-                />
-              </div>
-            ) : (
-              <span />
-            )}
+            {archivo && !esPdf ? <ControlesZoom zoom={zoom} /> : <span />}
             {alCambiar && adjuntos.length > 1 ? (
               <BotonRedondo
                 etiqueta="Siguiente"
@@ -203,21 +203,19 @@ export function VisorAdjuntos({
       </Modal>
 
       {acciones.capas}
-    </>
+    </div>
   );
 }
 
 function BotonRedondo({
   etiqueta,
-  texto,
   icono,
   girar,
   onClick,
   disabled,
 }: {
   etiqueta: string;
-  texto?: string;
-  icono?: "chevron-derecha";
+  icono: "chevron-derecha";
   girar?: boolean;
   onClick: () => void;
   disabled?: boolean;
@@ -230,16 +228,7 @@ function BotonRedondo({
       disabled={disabled}
       className="boton-resorte inline-flex size-9 items-center justify-center rounded-full bg-relleno text-encabezado text-texto disabled:opacity-30"
     >
-      {icono ? (
-        <Icono
-          nombre={icono}
-          tamano={16}
-          grosor={2.4}
-          className={girar ? "rotate-180" : undefined}
-        />
-      ) : (
-        texto
-      )}
+      <Icono nombre={icono} tamano={16} grosor={2.4} className={girar ? "rotate-180" : undefined} />
     </button>
   );
 }
