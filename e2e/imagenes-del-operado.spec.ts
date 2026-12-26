@@ -1,4 +1,4 @@
-import { devices, expect, test, type Browser, type Page } from "@playwright/test";
+import { devices, expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 import { impresiones, simularImpresora } from "./apoyo/impresion";
 import { elegirCamara, fotoDeHoja, usarRecorte } from "./apoyo/recorte";
 import {
@@ -76,6 +76,21 @@ const estado = (estanciaId: string, tipo: string) =>
   psql(`select string_agg(p.estado::text, ',' order by p.creado_en, p.id) from public.pendientes p
          where p.estancia_id = '${estanciaId}' and p.tipo = '${tipo}'
            and not exists (select from public.pendientes s where s.anterior_id = p.id)`);
+
+/** Los textos de las secciones plegadas que no caben o que pueden salir con «…». */
+const recortados = (f: Locator) =>
+  f.locator('[data-seccion-ficha][data-abierta="no"] > h3 > button').evaluateAll((botones) =>
+    botones
+      .flatMap((b) => [b, ...b.querySelectorAll<HTMLElement>("span")])
+      .filter((x) => x.textContent?.trim())
+      .filter(
+        (x) =>
+          getComputedStyle(x).textOverflow === "ellipsis" ||
+          // Lo que va en línea mide 0: lo mide el bloque que lo contiene.
+          (x.clientWidth > 0 && x.scrollWidth > x.clientWidth),
+      )
+      .map((x) => `${x.textContent}: ${x.scrollWidth} de ${x.clientWidth}`),
+  );
 
 test("operado: dos renglones de imagen, la lesión fuera del protocolo; «No aplica» se cambia y la foto de control cierra su pendiente", async ({
   browser,
@@ -282,6 +297,13 @@ test("«Deshacer» regresa justo a lo que había y la sección plegada nombra la
   const plegar = bloque.getByRole("button", { name: /^Resultado de la cirugía/ });
   await plegar.click();
   await expect(plegar).toContainText("Faltan las fotos de la lesión y de control");
+  // Se lee completo (baja de renglón), también en el teléfono más angosto, y así todo lo plegado.
+  for (const width of [320, 390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(plegar).toHaveAttribute("aria-expanded", "false");
+    await expect(plegar).toBeVisible();
+    expect(await recortados(f), `a ${width} px`).toEqual([]);
+  }
   await plegar.click();
 
   const deshacer = page.getByRole("button", { name: "Deshacer", exact: true });
