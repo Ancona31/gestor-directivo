@@ -1,18 +1,24 @@
 "use client";
 
 import { useState } from "react";
-import { Boton, Icono, Modal } from "@/componentes/ui";
+import { Boton, Icono, Modal, useVisto } from "@/componentes/ui";
+import type { Choque, Visto } from "@/lib/dominio/guardado";
 import {
+  choqueDeMarca,
   folioDeVale,
+  marcasVistas,
   notaDePedido,
   TEXTO_NO_CAMBIA,
   textoDePedido,
+  type ChoqueEscrito,
   type EstadoPedido,
+  type MarcasVistas,
   type OpcionPedida,
   type PedidoMaterial,
   type RenglonPedido,
 } from "@/lib/material/pedido";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
+import { ChoqueDeMaterial } from "./ChoqueDeMaterial";
 import { InsigniaMaterial } from "./InsigniaMaterial";
 import { ValeDeMaterial } from "./ValeDeMaterial";
 import { SIN_CONEXION, type MarcarOpcion } from "./fuentes";
@@ -213,6 +219,7 @@ export function TarjetaMaterial({
           abierto={marcando}
           alCerrar={() => setMarcando(false)}
           pedido={p}
+          paciente={paciente}
           alMarcar={alMarcar}
         />
       ) : null}
@@ -356,20 +363,45 @@ function MarcarAMano({
   abierto,
   alCerrar,
   pedido: p,
+  paciente,
   alMarcar,
 }: {
   abierto: boolean;
   alCerrar: () => void;
   pedido: PedidoMaterial;
+  paciente: string;
   alMarcar: MarcarOpcion;
 }) {
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  async function marcar(o: OpcionPedida, estado: "confirmada" | "pendiente") {
+  const { visto, clave, trasChoque } = useVisto(
+    abierto ? (p.solicitudId ?? "pedido") : null,
+    marcasVistas(p),
+  );
+  const [choco, setChoco] = useState<{
+    opcion: OpcionPedida;
+    estado: "confirmada" | "pendiente";
+    choque: Choque;
+    escrito: ChoqueEscrito;
+    abierto: boolean;
+  } | null>(null);
+  async function marcar(
+    o: OpcionPedida,
+    estado: "confirmada" | "pendiente",
+    loVisto: Visto<MarcasVistas> = visto,
+  ) {
     setOcupado(true);
     setError(null);
-    const r = await alMarcar(o.id, estado, p.version).catch(siFallaLaAccion(SIN_CONEXION));
+    const r = await alMarcar(o.id, estado, p.version, loVisto, clave([o.id, estado])).catch(
+      siFallaLaAccion(SIN_CONEXION),
+    );
     setOcupado(false);
+    const choque = !r.ok && "choque" in r && r.choque;
+    if (choque) {
+      const escrito = choqueDeMarca(p, o.id, estado, choque);
+      return setChoco({ opcion: o, estado, choque, escrito, abierto: true });
+    }
+    setChoco((x) => x && { ...x, abierto: false });
     if (r.ok) alCerrar();
     else setError(r.error);
   }
@@ -407,6 +439,17 @@ function MarcarAMano({
             {error}
           </p>
         ) : null}
+        <ChoqueDeMaterial
+          escrito={choco?.escrito ?? null}
+          abierto={abierto && (choco?.abierto ?? false)}
+          descripcion={`Material · ${paciente}`}
+          guardando={ocupado}
+          alPoner={() => choco && void marcar(choco.opcion, choco.estado, trasChoque(choco.choque))}
+          alCerrar={() => {
+            setChoco((x) => x && { ...x, abierto: false });
+            alCerrar();
+          }}
+        />
       </div>
     </Modal>
   );

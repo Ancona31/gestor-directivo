@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { pedidoDe } from "@/lib/material/pedido";
@@ -10,8 +11,15 @@ import {
   rutaDelVale,
   TarjetaMaterial,
 } from "./index";
+import { ChoqueDeMaterial } from "./ChoqueDeMaterial";
 import { EditorOpcion } from "./EditorOpcion";
 import { ElegirSistema } from "./ElegirSistema";
+
+// La tarjeta de choque se monta en un portal; aquí basta con lo que lleva dentro.
+vi.mock("@/componentes/ui/TarjetaModal", () => ({
+  TarjetaModal: ({ abierto, children }: { abierto: boolean; children: ReactNode }) =>
+    abierto ? <div>{children}</div> : null,
+}));
 
 const nada = () => {};
 const base = {
@@ -209,4 +217,34 @@ describe("material usado", () => {
     );
     for (const t of ["No se usó", "orif", "mm", "Agregar del catálogo"]) expect(html).toContain(t);
   });
+});
+
+it("la tarjeta de choque: lo de ahora, lo suyo y las salidas; juntar, solo textos", () => {
+  const ver = (junto: string | null, abierto = true) =>
+    renderToStaticMarkup(
+      <ChoqueDeMaterial
+        escrito={{
+          titulo: "El pedido ya cambió",
+          choque: {
+            tipo: "cambio",
+            datos: [{ dato: "opciones", ahora: "1. DHS", por: null, en: null }],
+          },
+          tuyo: "1. PFN",
+          textoDejar: "Dejar el de ahora",
+          textoPoner: "Poner el mío",
+          junto,
+        }}
+        abierto={abierto}
+        descripcion="Material · Ana Prueba"
+        guardando={false}
+        alPoner={nada}
+        alJuntar={nada}
+        alCerrar={nada}
+      />,
+    );
+  for (const t of ["El pedido ya cambió", "1. DHS", "1. PFN", "Dejar el de ahora", "Poner el mío"])
+    expect(ver(null)).toContain(t);
+  expect(ver(null)).not.toContain("Guardar los dos");
+  expect(ver("a\nb")).toContain("Guardar los dos");
+  expect(ver(null, false)).toBe("");
 });

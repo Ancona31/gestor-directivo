@@ -1,9 +1,11 @@
 import { codigoDeSqlstate, type ErrorDeBase } from "@/lib/datos/errores";
+import { choqueDeError, type Visto } from "@/lib/dominio/guardado";
 import {
   materialUsadoDe,
   type CargaUsado,
   type MaterialUsadoVista,
   type PiezaParaUsar,
+  type UsadoVisto,
 } from "@/lib/material/usado";
 import type { Json } from "@/tipos/bd";
 import {
@@ -15,6 +17,7 @@ import {
   lectura,
   mal,
   type ClienteSupabase,
+  type ResultadoConChoque,
   type Salida,
 } from "./comun";
 import { buscarPiezas } from "./pedido";
@@ -54,14 +57,18 @@ export async function leerMaterialUsado(
   return lectura({ ok: true, valor: materialUsadoDe(data) });
 }
 
-/** Guarda lo usado, completo o no. `version`: la leída (null la primera vez). */
+/**
+ * Guarda lo usado, completo o no. `version`: la leída (null la primera vez). `visto`: lo anotado al abrir;
+ * con él se guarda pieza por pieza y solo choca la misma pieza (1455).
+ */
 export async function guardarMaterialUsado(
   cliente: ClienteSupabase,
   cirugiaId: unknown,
   carga: CargaUsado,
   version: number | null,
   clave: string,
-): Promise<Salida<MaterialUsadoVista>> {
+  visto?: Visto<UsadoVisto> | null,
+): Promise<{ resultado: ResultadoConChoque<MaterialUsadoVista>; refrescar: boolean }> {
   if (!esId(cirugiaId) || !esId(clave) || !carga || (version !== null && !esVersion(version)))
     return mal(DATOS);
   const { data, error } = await cliente.schema("app").rpc("fn_guardar_material_usado", {
@@ -69,7 +76,14 @@ export async function guardarMaterialUsado(
     p_datos: carga as unknown as Json,
     p_version: version ?? undefined,
     p_clave: clave,
+    p_visto: (visto ?? undefined) as Json | undefined,
   });
+  const choque = error && choqueDeError(error);
+  if (choque)
+    return {
+      resultado: { ok: false, error: "Alguien más ya anotó lo mismo.", choque },
+      refrescar: false,
+    };
   if (error) return fallo(error, mensaje(error, "No se pudo guardar. Vuelve a intentarlo."));
   return escrito({ ok: true, valor: materialUsadoDe(data) });
 }

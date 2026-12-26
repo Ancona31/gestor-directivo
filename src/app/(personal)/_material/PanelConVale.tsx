@@ -68,18 +68,23 @@ export function PanelConVale({
     <PanelPedirMaterial
       abierto={abierto}
       alCerrar={alCerrar}
+      paciente={paciente}
+      alDejar={() => {
+        alFallar?.();
+        alCerrar();
+      }}
       descripcion={[paciente, operacion].filter(Boolean).join(" · ")}
       cie9={cie9}
       contexto={`${diagnostico} ${operacion}`}
       dia={pedido.dia}
       pedido={pedido}
       fuentes={fuentesDePedir(pedido.esJefe)}
-      alGuardar={async (carga, version, clave) => {
-        const r = await pedirMaterial(destino, carga, version, clave).catch(
+      alGuardar={async (carga, version, clave, visto) => {
+        const r = await pedirMaterial(destino, carga, version, clave, visto).catch(
           siFallaLaAccion(SIN_CONEXION),
         );
         if (r.ok) respuesta.current = r.valor;
-        else alFallar?.();
+        else if (!("choque" in r && r.choque)) alFallar?.();
         return r;
       }}
       alGuardado={() => {

@@ -7,6 +7,7 @@
  * puesto; lo opcional, a un toque) o «Material a medida». De cada pieza, cuántas y sus medidas, las dos
  * opcionales: sin número se pide igual. Nadie elige proveedor.
  */
+import { juntarTextos, type Choque } from "@/lib/dominio/guardado";
 import { comparable, limpiarTexto } from "./claves";
 import { fechaCorta } from "./contratos";
 import { rangoDeDiametro, rangoDeLongitud } from "./rangos";
@@ -747,4 +748,165 @@ export function pedidosQueCambianDe(v: unknown): PedidoQueCambia[] {
       a: textoONulo(k.a),
     })),
   }));
+}
+
+// ── Dos personas a la vez (1455) ─────────────────────────────────────────────────────────────────
+/** El pedido como se veía al abrirlo. Una opción no cambia por dentro: basta su id. */
+export interface PedidoVisto {
+  opciones: { id: string }[];
+  observaciones: string | null;
+  confirmadas: { id: string }[];
+}
+export const pedidoVisto = (p: PedidoMaterial | null): PedidoVisto => ({
+  opciones: (p?.opciones ?? []).map((o) => ({ id: o.id })),
+  observaciones: p?.observaciones ?? null,
+  confirmadas: (p?.opciones ?? [])
+    .filter((o) => o.estado === "confirmada")
+    .map((o) => ({ id: o.id })),
+});
+
+/** Lo marcado a mano en cada opción (por su id). */
+export type MarcasVistas = Record<string, EstadoOpcion | null>;
+export const marcasVistas = (p: PedidoMaterial): MarcasVistas =>
+  Object.fromEntries(p.opciones.map((o) => [o.id, o.aMano ? o.estado : null]));
+
+/** Un choque de Material, ya escrito para su tarjeta. */
+export interface ChoqueEscrito {
+  titulo: string;
+  choque: Choque;
+  tuyo: string;
+  textoDejar: string;
+  textoPoner: string;
+  /** Los dos textos en uno, si solo chocó un texto y caben. */
+  junto: string | null;
+}
+
+interface OpcionDicha {
+  nombre: string;
+  piezas: string[];
+}
+const piezaDicha = (r: {
+  nombre: string;
+  cantidad: number | null;
+  complemento: string | null;
+}): string =>
+  [r.nombre, r.complemento].filter(Boolean).join(" ") + (r.cantidad ? ` ×${r.cantidad}` : "");
+
+/** «1. DHS con Tornillo ×4»: con el mismo sistema, solo en qué se distingue de la otra. */
+function escribirOpciones(estas: OpcionDicha[], otras: OpcionDicha[]): string {
+  return estas
+    .map((o, i) => {
+      const otra = otras[i];
+      const lleva = o.piezas.filter((x) => !otra?.piezas.includes(x));
+      const falta = otra?.piezas.filter((x) => !o.piezas.includes(x)) ?? [];
+      const en =
+        otra?.nombre !== o.nombre
+          ? ""
+          : lleva.length
+            ? ` con ${lleva.join(", ")}`
+            : falta.length
+              ? ` sin ${falta.join(", ")}`
+              : "";
+      return `${i + 1}. ${o.nombre}${en}`;
+    })
+    .join("\n");
+}
+
+/** Lo que cambió en el pedido mientras se editaba, y lo que se quería guardar. */
+export function choqueDePedido(b: PedidoBorrador, choque: Choque): ChoqueEscrito {
+  const base = {
+    titulo: "El pedido ya cambió",
+    choque,
+    tuyo: "",
+    textoDejar: "Dejar el de ahora",
+    textoPoner: "Poner el mío",
+    junto: null,
+  };
+  if (choque.tipo === "egresado") return base;
+  const dato = (d: string) => choque.datos.find((x) => x.dato === d);
+  const opciones = dato("opciones");
+  const observaciones = dato("observaciones");
+  const confirmadas = dato("confirmadas");
+  const mias = b.opciones.map((o) => ({
+    nombre: o.nombre,
+    piezas: puestas(o).map((x) =>
+      piezaDicha({ ...x, complemento: limpiarTexto(x.complemento) || null }),
+    ),
+  }));
+  const deAhora = objetos(opciones?.ahora).map((o) => ({
+    nombre: texto(o.nombre),
+    piezas: objetos(o.piezas).map((r) =>
+      piezaDicha({
+        nombre: texto(r.nombre),
+        cantidad: numeroONulo(r.cantidad),
+        complemento: textoONulo(r.complemento),
+      }),
+    ),
+  }));
+  const nota = (v: string) => (v ? `Observaciones: «${v}»` : "Sin observaciones");
+  const mia = limpiarTexto(b.observaciones).slice(0, OBSERVACIONES_MAX);
+  const suya = texto(observaciones?.ahora);
+  const junto = observaciones && choque.datos.length === 1 && mia ? juntarTextos(suya, mia) : "";
+  const soloConfirmadas = confirmadas !== undefined && choque.datos.length === 1;
+  return {
+    titulo: soloConfirmadas ? "Ya confirmaron lo que cambiaste" : base.titulo,
+    choque: {
+      ...choque,
+      datos: [
+        ...(opciones
+          ? [{ ...opciones, ahora: escribirOpciones(deAhora, mias) || "Sin material pedido" }]
+          : []),
+        ...(confirmadas
+          ? [
+              {
+                ...confirmadas,
+                ahora: `Confirmado: ${objetos(confirmadas.ahora)
+                  .map((o) => texto(o.nombre))
+                  .join(", ")}`,
+              },
+            ]
+          : []),
+        ...(observaciones ? [{ ...observaciones, ahora: nota(suya) }] : []),
+      ],
+    },
+    tuyo: [
+      opciones || confirmadas ? escribirOpciones(mias, deAhora) : null,
+      observaciones ? nota(mia) : null,
+    ]
+      .filter(Boolean)
+      .join("\n"),
+    textoDejar: soloConfirmadas ? "Dejar lo confirmado" : base.textoDejar,
+    textoPoner: soloConfirmadas ? "Cambiarlo de todos modos" : base.textoPoner,
+    junto:
+      junto && junto !== mia && junto !== suya && junto.length <= OBSERVACIONES_MAX ? junto : null,
+  };
+}
+
+const MARCA: Record<EstadoOpcion, string> = {
+  confirmada: "confirmada",
+  sin_existencia: "sin existencia",
+  pendiente: "sin marca",
+};
+/** Otra persona de la jefatura marcó antes: qué opción, cómo y cuál queda. */
+export function choqueDeMarca(
+  p: PedidoMaterial,
+  opcionId: string,
+  estado: EstadoOpcion,
+  choque: Choque,
+): ChoqueEscrito {
+  const decir = (id: string, v: unknown) => {
+    const o = p.opciones.find((x) => x.id === id);
+    return `${o ? `${o.orden}. ${o.nombre}` : "Otra opción"}: ${MARCA[estadoOpcionDe(v)]}`;
+  };
+  return {
+    titulo: "Ya lo marcaron a mano",
+    choque:
+      choque.tipo === "egresado"
+        ? choque
+        : { ...choque, datos: choque.datos.map((d) => ({ ...d, ahora: decir(d.dato, d.ahora) })) },
+    tuyo: decir(opcionId, estado),
+    textoDejar: "Dejar lo de ahora",
+    textoPoner: "Poner lo mío",
+    junto: null,
+  };
 }

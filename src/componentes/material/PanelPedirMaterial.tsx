@@ -1,29 +1,35 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Boton, Icono, Modal } from "@/componentes/ui";
+import { Boton, Icono, Modal, useVisto } from "@/componentes/ui";
 import type { QuienTrae } from "@/lib/datos/material/pedido";
 import {
   borradorDePedido,
   cargaDePedido,
+  choqueDePedido,
   completarConSistema,
   faltaParaPedir,
   OBSERVACIONES_MAX,
   opcionAMedida,
   OPCIONES_MAX,
   opcionDeSistema,
+  pedidoVisto,
   puestas,
+  type ChoqueEscrito,
   type OpcionBorrador,
   type PedidoBorrador,
   type PedidoMaterial,
+  type PedidoVisto,
 } from "@/lib/material/pedido";
+import type { Choque, Visto } from "@/lib/dominio/guardado";
 import type { FilaSistema } from "@/lib/material/sistemas";
 import { plural } from "@/lib/material/contratos";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { EditorOpcion } from "./EditorOpcion";
 import { ElegirSistema } from "./ElegirSistema";
 import { GuardarComoSistema } from "./GuardarComoSistema";
-import { claveDeEnvio, SIN_CONEXION, type FuentesDePedir, type GuardarPedido } from "./fuentes";
+import { ChoqueDeMaterial } from "./ChoqueDeMaterial";
+import { SIN_CONEXION, type FuentesDePedir, type GuardarPedido } from "./fuentes";
 import "./material.css";
 
 export interface PropsPanelPedirMaterial {
@@ -31,6 +37,10 @@ export interface PropsPanelPedirMaterial {
   alCerrar: () => void;
   /** «Tomás Prueba Uc · RAFI de cadera derecha». */
   descripcion?: ReactNode;
+  /** Para la tarjeta de cuando alguien cambió antes el pedido. */
+  paciente?: string;
+  /** Alguien lo cambió antes y se queda lo de esa persona. Sin esto, se cierra. */
+  alDejar?: () => void;
   /** Código de la operación: sus sistemas salen primero. */
   cie9?: string | null;
   /** Diagnóstico y operación en texto: entre los sugeridos, primero los de ese hueso. */
@@ -91,6 +101,9 @@ function Contenido({
   alGuardar,
   alGuardado,
   textoGuardar = "Guardar material",
+  paciente = "",
+  alCerrar,
+  alDejar = alCerrar,
   ponerPie,
 }: PropsPanelPedirMaterial & { ponerPie: (pie: ReactNode) => void }) {
   const [b, setB] = useState<PedidoBorrador>(() => inicial ?? borradorDePedido(pedido));
@@ -105,9 +118,14 @@ function Contenido({
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
   const [paraSistema, setParaSistema] = useState<OpcionBorrador | null>(null);
-  const clave = useRef("");
+  const [choco, setChoco] = useState<{
+    choque: Choque;
+    escrito: ChoqueEscrito;
+    abierto: boolean;
+  } | null>(null);
   // La del pedido que se abrió: si se relee con el panel abierto, lo de otra persona no se pisa.
   const [version] = useState(pedido?.version ?? null);
+  const { visto, clave, trasChoque } = useVisto("pedido", pedidoVisto(pedido));
   const f = useRef(fuentes);
   const vivo = useRef(true);
 
@@ -153,7 +171,6 @@ function Contenido({
   );
 
   const poner = (i: number, o: OpcionBorrador) => {
-    clave.current = "";
     setError(null);
     setB((x) => {
       const opciones = [...x.opciones];
@@ -177,23 +194,25 @@ function Contenido({
   }
 
   function quitar(i: number) {
-    clave.current = "";
     setB((x) => ({ ...x, opciones: x.opciones.filter((_, k) => k !== i) }));
     setCambiando(false);
     setAbierta(Math.max(0, Math.min(i, n - 2)));
   }
 
-  async function guardar() {
+  async function guardar(loVisto: Visto<PedidoVisto> = visto, lo: PedidoBorrador = b) {
     if (falta || guardando) return;
-    clave.current ||= claveDeEnvio();
     setGuardando(true);
     setError(null);
-    const r = await alGuardar(cargaDePedido(b), version, clave.current).catch(
+    const carga = cargaDePedido(lo);
+    const r = await alGuardar(carga, version, clave(carga), loVisto).catch(
       siFallaLaAccion(SIN_CONEXION),
     );
     if (!vivo.current) return;
     setGuardando(false);
-    if (r.ok) alGuardado(b);
+    const choque = !r.ok && "choque" in r && r.choque;
+    if (choque) return setChoco({ choque, escrito: choqueDePedido(lo, choque), abierto: true });
+    setChoco((x) => x && { ...x, abierto: false });
+    if (r.ok) alGuardado(lo);
     else setError(r.error);
   }
 
@@ -245,6 +264,20 @@ function Contenido({
 
   return (
     <div className="mto pb-2" data-panel-material="">
+      <ChoqueDeMaterial
+        escrito={choco?.escrito ?? null}
+        abierto={choco?.abierto ?? false}
+        descripcion={paciente ? `Material · ${paciente}` : "Material"}
+        guardando={guardando}
+        alPoner={() => choco && void guardar(trasChoque(choco.choque))}
+        alJuntar={(observaciones) => {
+          if (!choco) return;
+          const lo = { ...b, observaciones };
+          setB(lo);
+          void guardar(trasChoque(choco.choque), lo);
+        }}
+        alCerrar={alDejar}
+      />
       {pedido?.enTexto && pedido.nombre ? (
         <p className="mto-nota mt-0! mb-2.5">
           <Icono nombre="info" tamano={15} />
@@ -330,7 +363,6 @@ function Contenido({
           maxLength={OBSERVACIONES_MAX}
           value={b.observaciones}
           onChange={(e) => {
-            clave.current = "";
             const observaciones = e.target.value;
             setB((x) => ({ ...x, observaciones }));
           }}

@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Boton, Icono, Modal } from "@/componentes/ui";
+import { Boton, Icono, Modal, useVisto } from "@/componentes/ui";
+import type { Choque, Visto } from "@/lib/dominio/guardado";
+import type { ChoqueEscrito } from "@/lib/material/pedido";
 import {
   agregarUsada,
   avisoFueraDeRango,
@@ -9,6 +11,8 @@ import {
   cambiarMedida,
   cambiarUsada,
   cargaDeUsado,
+  choqueDeUsado,
+  dejarLoDeAhora,
   elegirOpcion,
   faltaDeUsado,
   fueraDeRango,
@@ -17,13 +21,16 @@ import {
   sumarMedidas,
   totalUsadas,
   unidadCorta,
+  usadoVisto,
   type BorradorUsado,
   type MaterialUsadoVista,
   type PiezaUsada,
+  type UsadoVisto,
 } from "@/lib/material/usado";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { BuscadorDePiezas } from "./Buscador";
-import { claveDeEnvio, SIN_CONEXION, type FuentesDeUsado } from "./fuentes";
+import { ChoqueDeMaterial } from "./ChoqueDeMaterial";
+import { SIN_CONEXION, type FuentesDeUsado } from "./fuentes";
 import "./material.css";
 
 /**
@@ -295,7 +302,15 @@ export function HojaMaterialUsado({
 }) {
   const [b, setB] = useState(() => borradorDeUsado(vista));
   const [antes, setAntes] = useState({ abierto, version: vista.version });
-  const [clave, setClave] = useState("");
+  const { visto, clave, trasChoque } = useVisto(
+    abierto ? `${vista.cirugiaId}:${vista.version}` : null,
+    usadoVisto(vista),
+  );
+  const [choco, setChoco] = useState<{
+    choque: Choque;
+    escrito: ChoqueEscrito;
+    abierto: boolean;
+  } | null>(null);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   if (abierto !== antes.abierto || vista.version !== antes.version) {
@@ -307,17 +322,19 @@ export function HojaMaterialUsado({
   }
   const falta = seDijo(b) ? faltaDeUsado(b) : [];
 
-  async function guardar() {
-    const k = clave || claveDeEnvio();
-    setClave(k);
+  async function guardar(loVisto: Visto<UsadoVisto> = visto) {
     setGuardando(true);
     setError(null);
+    const carga = cargaDeUsado(b);
     const r = await fuentes
-      .guardar(cargaDeUsado(b), vista.version, k)
+      .guardar(carga, vista.version, clave(carga), loVisto)
       .catch(siFallaLaAccion(SIN_CONEXION));
     setGuardando(false);
+    const choque = !r.ok && "choque" in r && r.choque;
+    if (choque)
+      return setChoco({ choque, escrito: choqueDeUsado(vista, b, choque), abierto: true });
+    setChoco((x) => x && { ...x, abierto: false });
     if (!r.ok) return setError(r.error);
-    setClave("");
     alGuardado(r.valor);
   }
 
@@ -354,12 +371,23 @@ export function HojaMaterialUsado({
       <CapturaMaterialUsado
         vista={vista}
         valor={b}
-        alCambiar={(x) => {
-          setClave("");
-          setB(x);
-        }}
+        alCambiar={setB}
         piezas={fuentes.piezas}
         pedidoEscrito={pedidoEscrito}
+      />
+      <ChoqueDeMaterial
+        escrito={choco?.escrito ?? null}
+        abierto={abierto && (choco?.abierto ?? false)}
+        descripcion={`Material usado · ${vista.paciente}`}
+        guardando={guardando}
+        alPoner={() => choco && void guardar(trasChoque(choco.choque))}
+        alCerrar={() => {
+          if (!choco) return;
+          // Lo demás que se escribió sigue aquí, listo para «Guardar».
+          setB(dejarLoDeAhora(vista, b, choco.choque));
+          trasChoque(choco.choque);
+          setChoco({ ...choco, abierto: false });
+        }}
       />
     </Modal>
   );

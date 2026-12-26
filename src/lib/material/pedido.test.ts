@@ -21,6 +21,10 @@ import {
   sugeridosPorDiagnostico,
   textoDePedido,
   valeDe,
+  choqueDeMarca,
+  choqueDePedido,
+  marcasVistas,
+  pedidoVisto,
 } from "./pedido";
 import type { DetalleSistema, FilaSistema } from "./sistemas";
 
@@ -276,5 +280,90 @@ describe("elegir sistema", () => {
     expect(sugeridosPorDiagnostico(L, "Fractura transtrocantérica").map((s) => s.id)).toEqual([
       "b",
     ]);
+  });
+});
+
+describe("dos personas cambian el pedido (1455)", () => {
+  const pieza = (nombre: string, cantidad: number | null = 1) => ({
+    tipo: "pieza",
+    clave: "060.725.1642",
+    nombre,
+    cantidad,
+    complemento: null,
+  });
+  const p = pedidoDe({
+    estado: "confirmado",
+    solicitud_id: "m1",
+    version: 3,
+    observaciones: "Traer motor",
+    opciones: [
+      { id: "o1", orden: 1, nombre: "DHS", estado: "confirmada", renglones: [pieza("Placa")] },
+      {
+        id: "o2",
+        orden: 2,
+        nombre: "PFN",
+        estado: "sin_existencia",
+        a_mano: "Jefa Ficticia",
+        renglones: [],
+      },
+    ],
+  });
+  const por = { nombre: "Ana Luna", tipo: "residente", grado: "R3", tu: false };
+  const cambio = (dato: string, ahora: unknown) => ({ dato, ahora, por, en: null });
+
+  it("lo visto: qué opciones, qué estaba confirmado y qué se marcó a mano", () => {
+    expect(pedidoVisto(p)).toEqual({
+      opciones: [{ id: "o1" }, { id: "o2" }],
+      observaciones: "Traer motor",
+      confirmadas: [{ id: "o1" }],
+    });
+    expect(pedidoVisto(null)).toEqual({ opciones: [], observaciones: null, confirmadas: [] });
+    expect(marcasVistas(p)).toEqual({ o1: null, o2: "sin_existencia" });
+  });
+
+  it("con el mismo sistema, dice en qué se distinguen", () => {
+    const b = borradorDePedido(p);
+    const r = choqueDePedido(b, {
+      tipo: "cambio",
+      datos: [
+        cambio("opciones", [
+          { id: "o3", nombre: "DHS", piezas: [pieza("Placa"), pieza("Tornillo", 4)] },
+          { id: "o4", nombre: "Clavo", piezas: [] },
+        ]),
+      ],
+    });
+    expect(r.choque).toMatchObject({ datos: [{ ahora: "1. DHS con Tornillo ×4\n2. Clavo", por }] });
+    expect(r.tuyo).toBe("1. DHS sin Tornillo ×4\n2. PFN");
+    expect(r.junto).toBeNull();
+  });
+
+  it("lo confirmado que se iba a cambiar; y solo las observaciones se pueden juntar", () => {
+    const b = { ...borradorDePedido(p), observaciones: "Llevar gancho" };
+    const confirmado = choqueDePedido(b, {
+      tipo: "cambio",
+      datos: [cambio("confirmadas", [{ id: "o1", nombre: "DHS" }])],
+    });
+    expect(confirmado).toMatchObject({
+      titulo: "Ya confirmaron lo que cambiaste",
+      choque: { datos: [{ ahora: "Confirmado: DHS" }] },
+      tuyo: "1. DHS\n2. PFN",
+    });
+    const texto = choqueDePedido(b, {
+      tipo: "cambio",
+      datos: [cambio("observaciones", "Sin DHS")],
+    });
+    expect(texto).toMatchObject({
+      tuyo: "Observaciones: «Llevar gancho»",
+      junto: "Sin DHS\nLlevar gancho",
+    });
+  });
+
+  it("la marca de otra persona, por el nombre de su opción", () => {
+    const r = choqueDeMarca(p, "o1", "confirmada", {
+      tipo: "cambio",
+      datos: [cambio("o2", "confirmada")],
+    });
+    expect(r.choque).toMatchObject({ datos: [{ ahora: "2. PFN: confirmada" }] });
+    expect(r.tuyo).toBe("1. DHS: confirmada");
   });
 });

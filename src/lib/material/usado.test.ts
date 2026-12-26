@@ -14,6 +14,9 @@ import {
   noSeUso,
   seDijo,
   sumarMedidas,
+  choqueDeUsado,
+  dejarLoDeAhora,
+  usadoVisto,
 } from "./usado";
 
 const placa = {
@@ -110,5 +113,81 @@ describe("medidas del catálogo en la base (1287)", () => {
       const r = pide === "mm" ? rangoDeLongitud(linea) : rangoDeOrificios(linea);
       expect([clave, r?.min, r?.max]).toEqual([clave, Number(min), Number(max)]);
     }
+  });
+});
+
+describe("dos personas anotan lo usado (1455)", () => {
+  const registrada = materialUsadoDe({
+    cirugia_id: "c",
+    version: 2,
+    opcion_id: "o1",
+    opciones: [
+      { id: "o1", orden: 1, nombre: "A", piezas: [placa, tornillo] },
+      { id: "o2", orden: 2, nombre: "B", confirmada: true, piezas: [rondana] },
+    ],
+    renglones: [
+      { ...placa, medidas: [{ valor: 8, cantidad: 1 }] },
+      { ...rondana, cantidad: 2 },
+    ],
+  });
+  const [P, T, R] = [placa, tornillo, rondana].map((x) => `${x.clave}|`);
+  const cambio = (dato: string, ahora: unknown) => ({ dato, ahora, por: null, en: null });
+
+  it("si su opción ya no está en el pedido, propone la de ahora y conserva lo anotado", () => {
+    const b = borradorDeUsado({ ...registrada, opcionId: "anulada" });
+    expect(b.opcionId).toBe("o2");
+    expect(cargaDeUsado(b)).toEqual({
+      opcion_id: "o2",
+      no_se_uso: false,
+      renglones: [
+        { clave: rondana.clave, medida: null, cantidad: 2 },
+        { clave: placa.clave, medida: null, medidas: [{ valor: 8, cantidad: 1 }] },
+      ],
+    });
+    const sin = { ...registrada, opcionId: "anulada", opciones: [] };
+    expect(borradorDeUsado(sin).opcionId).toBeNull();
+  });
+
+  it("lo visto, pieza por pieza; sin registro, nada", () => {
+    expect(usadoVisto(registrada)).toEqual({
+      [P]: { medidas: [{ valor: 8, cantidad: 1 }] },
+      [R]: { cantidad: 2 },
+      opcion: "o1",
+      no_se_uso: false,
+    });
+    expect(usadoVisto(VISTA)).toEqual({ opcion: null, no_se_uso: null });
+  });
+
+  it("dice las dos cuentas de la misma pieza, y al dejar la de ahora conserva lo demás", () => {
+    let b = borradorDeUsado(registrada);
+    b = cambiarUsada(b, P, { medidas: [{ valor: 6, cantidad: 1 }] });
+    b = cambiarUsada(b, T, { usada: true, medidas: [{ valor: 36, cantidad: 2 }] });
+    const choque = {
+      tipo: "cambio" as const,
+      datos: [cambio(P, { medidas: [{ valor: 10, cantidad: 1 }] })],
+    };
+    const r = choqueDeUsado(registrada, b, choque);
+    expect(r.choque).toMatchObject({ datos: [{ ahora: "Placa DCP 3.5: 10 orif. ×1" }] });
+    expect(r.tuyo).toBe("Placa DCP 3.5: 6 orif. ×1");
+    expect(cargaDeUsado(dejarLoDeAhora(registrada, b, choque)).renglones).toEqual([
+      { clave: placa.clave, medida: null, medidas: [{ valor: 10, cantidad: 1 }] },
+      { clave: tornillo.clave, medida: null, medidas: [{ valor: 36, cantidad: 2 }] },
+      { clave: rondana.clave, medida: null, cantidad: 2 },
+    ]);
+  });
+
+  it("«No se usó» contra piezas anotadas: al dejar lo de ahora vuelven", () => {
+    const choque = {
+      tipo: "cambio" as const,
+      datos: [cambio(R, { cantidad: 3 }), cambio(P, null)],
+    };
+    expect(choqueDeUsado(registrada, noSeUso(), choque).tuyo).toBe(
+      "Rondana: no se usó\nPlaca DCP 3.5: no se usó",
+    );
+    const b = dejarLoDeAhora(registrada, noSeUso(), choque);
+    expect(b.noSeUso).toBe(false);
+    expect(cargaDeUsado(b).renglones).toEqual([
+      { clave: rondana.clave, medida: null, cantidad: 3 },
+    ]);
   });
 });

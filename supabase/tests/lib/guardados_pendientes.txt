@@ -60,11 +60,9 @@ material extension-reintento
 material juego
 material ligar-persona
 material nombre-de-clave
-material observaciones-tras-respuesta
 material precio
 material precio-tras-mover
 material sistema
-material usado
 acceso camas-censables
 acceso colegiada-datos
 acceso dias-medico

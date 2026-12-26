@@ -1,9 +1,10 @@
 "use server";
 
 import * as casos from "@/lib/datos/material/excel";
-import type { Resultado } from "@/lib/datos/material/comun";
+import type { Resultado, ResultadoConChoque } from "@/lib/datos/material/comun";
+import type { Visto } from "@/lib/dominio/guardado";
 import type { CambioProveedor } from "@/lib/material/cambios";
-import type { ElementoCotejo, ResumenCarga } from "@/lib/material/cotejo";
+import type { ElementoCotejo, PreciosVistos, ResumenCarga } from "@/lib/material/cotejo";
 import type { AcomodoGuardado } from "@/lib/material/excel";
 import type { PedidoQueCambia } from "@/lib/material/pedido";
 import { conJefe } from "../_comun/conJefe";
@@ -18,7 +19,7 @@ export async function cotejarExcel(
   contratoId: unknown,
   renglones: unknown,
   decisiones: unknown,
-): Promise<Resultado<ElementoCotejo[]>> {
+): Promise<Resultado<{ elementos: ElementoCotejo[]; precios: PreciosVistos }>> {
   return conJefe((cliente) => casos.cotejarExcel(cliente, contratoId, renglones, decisiones));
 }
 
@@ -46,9 +47,21 @@ export async function aplicarExcel(
   archivo: unknown,
   renglones: unknown,
   decisiones: unknown,
-): Promise<Resultado<{ carga: ResumenCarga; repetido: boolean; cambios?: CambioProveedor[] }>> {
+  visto: Visto<PreciosVistos>,
+): Promise<
+  ResultadoConChoque<{ carga: ResumenCarga; repetido: boolean; cambios?: CambioProveedor[] }>
+> {
   return conJefe((cliente) =>
-    casos.aplicarExcel(cliente, contratoId, version, idempotencia, archivo, renglones, decisiones),
+    casos.aplicarExcel(
+      cliente,
+      contratoId,
+      version,
+      idempotencia,
+      archivo,
+      renglones,
+      decisiones,
+      visto,
+    ),
   );
 }
 

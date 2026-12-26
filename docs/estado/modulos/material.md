@@ -12,12 +12,12 @@ Comprobado leyendo el código de `develop` (a99701e); no se corrió la app ni su
 - **Material usado:** se anota al cerrar la cirugía o después: opción usada o «No se usó», longitudes y cuántas. No detiene el cierre. El precio del día queda guardado, solo para jefatura.
 
 - **Dos personas a la vez** (1440, apagado hasta encender «material»): la respuesta del proveedor se protege por clave y la nota aparte; «¿Requiere material?» y «No requiere» no pisan el «Sí» de otra persona ni un pedido. La tarjeta dice quién y cuándo, y deja elegir.
+- **Lo mismo en el pedido y lo usado** (1455, también apagado): el pedido choca si alguien cambió sus opciones u observaciones, o si se confirmó una opción que el cambio quita, no si contestó el proveedor; el material usado se guarda pieza por pieza; el Excel no pisa un precio puesto después del cotejo. El cierre de Quirófano todavía no manda lo visto: ahí manda la versión, como antes.
 
 ## Qué falta o falla
 - **Piso aún no manda lo visto** a `fn_contestar_material` (`p_visto`, `p_clave`, opcionales al final): desde el ingreso y la salida sigue ganando el último. Con lo visto, su «No» se rechaza si ya hay pedido (`P0001`, `estado`).
 - **Hoja de consumo de enfermería** (fase 13): no existe. Faltan la hoja, su impresión, su foto (hay tipo de archivo `hoja_consumo`, sin pantalla) y el cotejo con lo que anotó el médico. El formato oficial no está en el repositorio.
 - **Avance de los contratos** (fase 13): el costo se guarda en `material_usado_costos`, pero ninguna pantalla lo lee.
-- **Falla al corregir lo usado:** si se anula el cierre, jefatura cambia el pedido y se vuelve a cerrar, el borrador conserva la opción anulada (`L/material/usado.ts:148`) y la base la rechaza (1288:289). Se sale eligiendo otra opción. Hallada por lectura, sin reproducir.
 - **`/proveedor` no se actualiza en vivo**, solo al volver a la app (`VistaProveedor.tsx:41`). Fue a propósito, para no impedir el bloqueo de la sesión **[doc]**; la fase 9 pide «ve su pedido al momento».
 - **`material_usado` no avisa en vivo:** otro equipo puede seguir viendo «Falta material usado» hasta releer.
 - **Sin aviso si se cae la red:** 8 llamadas (`AltaContrato.tsx` 2, `SubirExcel.tsx` 6), anotadas en `sin-errores-mudos.test.ts:213`.

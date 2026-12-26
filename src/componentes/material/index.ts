@@ -14,6 +14,7 @@ export {
   textoDeMarca,
   type PropsInsigniaMaterial,
 } from "./InsigniaMaterial";
+export { ChoqueDeMaterial } from "./ChoqueDeMaterial";
 export { ChoqueNoRequiere } from "./ChoqueNoRequiere";
 export { ValeDeMaterial } from "./ValeDeMaterial";
 export { RequisitoMaterial } from "./RequisitoMaterial";

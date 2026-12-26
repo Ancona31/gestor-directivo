@@ -4,6 +4,8 @@
  * su longitud, y de cada placa sus orificios (sin lado), escritos a mano, y cuántas de cada medida.
  * Incompleto se guarda; una medida fuera de lo que dice el catálogo avisa y no detiene.
  */
+import type { Choque } from "@/lib/dominio/guardado";
+import type { ChoqueEscrito } from "./pedido";
 import { medidaComparable } from "./sistemas";
 
 export type PideMedida = "mm" | "orificios";
@@ -132,20 +134,29 @@ function piezasDeOpcion(o: OpcionUsable | undefined): PiezaUsada[] {
   });
 }
 
-/** Lo registrado encima de su opción; sin registro, la confirmada (o la única). */
+/** La que se propone: la confirmada o la única. */
+const opcionPropuesta = (v: MaterialUsadoVista): OpcionUsable | undefined =>
+  v.opciones.find((x) => x.confirmada) ?? (v.opciones.length === 1 ? v.opciones[0] : undefined);
+
+/**
+ * Lo registrado encima de su opción; sin registro, la propuesta. Si el pedido cambió después de anotarlo
+ * (se anuló el cierre y la jefatura pidió otra cosa), su opción ya no existe y la base no la acepta: se
+ * propone la de ahora y lo anotado se conserva.
+ */
 export function borradorDeUsado(v: MaterialUsadoVista): BorradorUsado {
   if (v.version === null) {
-    const o =
-      v.opciones.find((x) => x.confirmada) ?? (v.opciones.length === 1 ? v.opciones[0] : undefined);
+    const o = opcionPropuesta(v);
     return { opcionId: o?.id ?? null, noSeUso: false, piezas: piezasDeOpcion(o) };
   }
-  const piezas = piezasDeOpcion(v.opciones.find((x) => x.id === v.opcionId));
+  const opcion =
+    v.opciones.find((x) => x.id === v.opcionId) ?? (v.opcionId ? opcionPropuesta(v) : undefined);
+  const piezas = piezasDeOpcion(opcion);
   for (const r of v.renglones) {
     const ya = piezas.find((p) => p.uid === llave(r));
     if (ya) Object.assign(ya, { usada: true, cantidad: r.cantidad, medidas: r.medidas });
     else piezas.push({ ...r, uid: llave(r), usada: true, pedida: null, juego: null });
   }
-  return { opcionId: v.opcionId, noSeUso: v.noSeUso, piezas };
+  return { opcionId: opcion?.id ?? null, noSeUso: v.noSeUso, piezas };
 }
 
 /** Cambiar de opción conserva lo ya anotado de las piezas que comparten y lo agregado a mano. */
@@ -280,3 +291,114 @@ export function cargaDeUsado(b: BorradorUsado) {
   };
 }
 export type CargaUsado = ReturnType<typeof cargaDeUsado>;
+
+// ── Dos personas a la vez (1455) ─────────────────────────────────────────────────────────────────
+/** Lo anotado al abrir: la opción, «No se usó» (null: nada todavía) y cada pieza por su clave y medida. */
+export type UsadoVisto = Record<string, unknown> & {
+  opcion: string | null;
+  no_se_uso: boolean | null;
+};
+type Anotado = Pick<PiezaRegistrada, "pide" | "cantidad" | "medidas">;
+const loAnotado = (r: Anotado) =>
+  r.pide
+    ? {
+        medidas: [...r.medidas]
+          .sort((a, b) => a.valor - b.valor)
+          .map(({ valor, cantidad }) => ({ valor, cantidad })),
+      }
+    : { cantidad: r.cantidad };
+
+export const usadoVisto = (v: MaterialUsadoVista): UsadoVisto => ({
+  ...Object.fromEntries(v.renglones.map((r) => [llave(r), loAnotado(r)])),
+  opcion: v.opcionId,
+  no_se_uso: v.version === null ? null : v.noSeUso,
+});
+
+/** «Dejar lo de ahora»: el borrador toma lo de la otra persona solo donde chocó; lo demás sigue como se escribió. */
+export function dejarLoDeAhora(
+  v: MaterialUsadoVista,
+  b: BorradorUsado,
+  choque: Choque,
+): BorradorUsado {
+  if (choque.tipo === "egresado") return b;
+  const de = new Map(choque.datos.map((d) => [d.dato, d.ahora]));
+  if (de.get("no_se_uso") === true) return noSeUso();
+  // Se quería «No se usó», pero ya hay piezas: se parte de lo que se veía.
+  const queda = b.noSeUso ? borradorDeUsado({ ...v, noSeUso: false }) : b;
+  const conocidas = [...v.opciones.flatMap((o) => o.piezas), ...v.renglones];
+  let piezas = queda.piezas;
+  for (const [dato, ahora] of de) {
+    if (dato === "opcion" || dato === "no_se_uso") continue;
+    const r = piezaDe({ clave: dato.split("|")[0], nombre: dato.split("|")[0] });
+    const suya = conocidas.find((p) => llave(p) === dato) ?? r;
+    const x = (typeof ahora === "object" && ahora !== null ? ahora : null) as Record<
+      string,
+      unknown
+    > | null;
+    const puesta = {
+      usada: x !== null,
+      cantidad: numeroONulo(x?.cantidad),
+      medidas: objetos(x?.medidas).map((m) => ({
+        valor: numeroONulo(m.valor) ?? 0,
+        cantidad: numeroONulo(m.cantidad) ?? 1,
+      })),
+    };
+    piezas = piezas.some((p) => p.uid === dato)
+      ? piezas.map((p) => (p.uid === dato ? { ...p, ...puesta } : p))
+      : x
+        ? [...piezas, { ...suya, uid: dato, pedida: null, juego: null, ...puesta }]
+        : piezas;
+  }
+  return {
+    noSeUso: false,
+    opcionId: de.has("opcion") ? textoONulo(de.get("opcion")) : queda.opcionId,
+    piezas,
+  };
+}
+
+/** Lo que otra persona anotó antes en la misma pieza (o en la opción), y lo que se quería guardar. */
+export function choqueDeUsado(
+  v: MaterialUsadoVista,
+  b: BorradorUsado,
+  choque: Choque,
+): ChoqueEscrito {
+  const conocidas = new Map<string, PiezaParaUsar>(
+    [...v.opciones.flatMap((o) => o.piezas), ...v.renglones, ...b.piezas].map((p) => [llave(p), p]),
+  );
+  const decir = (dato: string, x: unknown): string => {
+    if (dato === "no_se_uso") return x === true ? "No se usó" : "Sí se usó material";
+    if (dato === "opcion") {
+      const o = v.opciones.find((y) => y.id === x);
+      return o ? `Opción ${o.orden}: ${o.nombre}` : x ? "Otra opción" : "Sin opción";
+    }
+    const p = conocidas.get(dato);
+    const y = (typeof x === "object" && x !== null ? x : null) as Record<string, unknown> | null;
+    const medidas = objetos(y?.medidas)
+      .map((m) => `${m.valor} ${p ? unidadCorta(p) : ""} ×${m.cantidad}`)
+      .join(", ");
+    const cuanto = !y
+      ? "no se usó"
+      : "medidas" in y
+        ? medidas || "falta la medida"
+        : `×${numeroONulo(y.cantidad) ?? 1}`;
+    return `${p?.nombre ?? dato.split("|")[0]}: ${cuanto}`;
+  };
+  const mio = (dato: string): string => {
+    if (dato === "no_se_uso") return decir(dato, b.noSeUso);
+    if (dato === "opcion") return decir(dato, b.noSeUso ? null : b.opcionId);
+    const p = b.noSeUso ? undefined : b.piezas.find((x) => x.uid === dato && x.usada);
+    return decir(dato, p ? loAnotado(p) : null);
+  };
+  const datos = choque.tipo === "egresado" ? [] : choque.datos;
+  return {
+    titulo: "Ya lo anotaron",
+    choque:
+      choque.tipo === "egresado"
+        ? choque
+        : { ...choque, datos: datos.map((d) => ({ ...d, ahora: decir(d.dato, d.ahora) })) },
+    tuyo: datos.map((d) => mio(d.dato)).join("\n"),
+    textoDejar: "Dejar lo de ahora",
+    textoPoner: "Poner lo mío",
+    junto: null,
+  };
+}

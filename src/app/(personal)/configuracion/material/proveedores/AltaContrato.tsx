@@ -11,6 +11,7 @@ import {
   Icono,
   Insignia,
   Interruptor,
+  useVisto,
 } from "@/componentes/ui";
 import { normalizarConsulta } from "@/lib/material/claves";
 import {
@@ -114,6 +115,8 @@ export function AltaContrato({
   const [elegidos, setElegidos] = useState<Record<string, { pasar: boolean }>>({});
   const [nuevos, setNuevos] = useState<GrupoNuevo[]>([]);
   const { guardar, ocupado, avisos } = useCambios();
+  // Agregar no pisa nada: solo la clave, para que repetirlo por mala señal no lo agregue dos veces.
+  const { clave } = useVisto("alta", {});
   const { antesDeAplicar, revisando, dialogo } = useAntesDeAplicar();
 
   const errorProveedor = errorDeProveedor(proveedor);
@@ -161,6 +164,7 @@ export function AltaContrato({
           modo.tipo === "nuevo" ? proveedor : null,
           contrato,
           [],
+          clave([proveedor, contrato]),
         ).catch(siFallaLaAccion(SIN_CONEXION)),
       (f) => {
         const c = f.contratos.find((x) => x.numero === numero);
@@ -204,12 +208,19 @@ export function AltaContrato({
     guardar(
       () =>
         (modo.tipo === "grupos"
-          ? agregarGrupos(modo.contrato.id, modo.empresaId, lista, modo.contrato.version)
+          ? agregarGrupos(
+              modo.contrato.id,
+              modo.empresaId,
+              lista,
+              modo.contrato.version,
+              clave(lista),
+            )
           : agregarContrato(
               modo.tipo === "contrato" ? modo.empresaId : null,
               modo.tipo === "nuevo" ? proveedor : null,
               contrato,
               lista,
+              clave([proveedor, contrato, lista]),
             )
         ).catch(siFallaLaAccion(SIN_CONEXION)),
       (f) => {

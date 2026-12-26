@@ -14,6 +14,7 @@ import {
   tituloDe,
   vecesPrecio,
   type ElementoCotejo,
+  choqueDePrecios,
 } from "./cotejo";
 
 /** Filas como las devuelve app.cotejo_excel_material (empresas y precios inventados). */
@@ -206,4 +207,23 @@ describe("comparar textos como la base", () => {
     expect(vecesPrecio(0, 50)).toBe("Sin costo; antes sí se pagaba");
     expect(vecesPrecio(10, null)).toBeNull();
   });
+});
+
+it("un precio que cambió después del cotejo: el de ahora y el del Excel, con su pieza", () => {
+  const e = elementoDe({
+    id: "r2",
+    tipo: "cuadra",
+    fila: 2,
+    clave: "060.725.1642",
+    clave_final: "060.725.1642",
+    precio: 180,
+    catalogo: { clave: "060.725.1642", nombre_corto: "Placa DCP 3.5", descripcion: "" },
+  });
+  const datos = ["060.725.1642", ...Array.from({ length: 7 }, (_, i) => `060.000.000${i}`)].map(
+    (dato) => ({ dato, ahora: 250, por: null, en: null }),
+  );
+  const r = choqueDePrecios([e], { tipo: "cambio", datos });
+  const [fila] = r.choque.tipo === "egresado" ? [] : r.choque.datos;
+  expect(String(fila.ahora)).toMatch(/^Placa DCP 3\.5: \$250[\s\S]*\ny 2 precios más$/);
+  expect(r.tuyo).toMatch(/^Placa DCP 3\.5: \$180/);
 });

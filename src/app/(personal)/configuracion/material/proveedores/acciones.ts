@@ -49,9 +49,10 @@ export async function agregarContrato(
   proveedor: DatosProveedor | null,
   contrato: DatosContrato,
   grupos: unknown,
+  clave: string,
 ): Promise<Resultado<FichaEmpresa>> {
   return conJefe((cliente) =>
-    casos.agregarContrato(cliente, empresaId, proveedor, contrato, grupos),
+    casos.agregarContrato(cliente, empresaId, proveedor, contrato, grupos, clave),
   );
 }
 
@@ -110,8 +111,11 @@ export async function agregarGrupos(
   empresaId: unknown,
   grupos: unknown,
   version: unknown,
+  clave: string,
 ): Promise<Resultado<FichaEmpresa>> {
-  return conJefe((cliente) => casos.agregarGrupos(cliente, contratoId, empresaId, grupos, version));
+  return conJefe((cliente) =>
+    casos.agregarGrupos(cliente, contratoId, empresaId, grupos, version, clave),
+  );
 }
 
 /** Agrega claves (sin precio) a un grupo; devuelve el grupo como quedó. */

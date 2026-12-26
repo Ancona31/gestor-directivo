@@ -261,7 +261,8 @@ function datosDeContrato(
 
 /**
  * El embudo completo, todo o nada: proveedor nuevo (empresaId null) o uno que ya existe, su
- * contrato y los grupos a mano. Devuelve la ficha del proveedor como quedó.
+ * contrato y los grupos a mano. Devuelve la ficha del proveedor como quedó. `clave`: una por intento;
+ * repetirlo por mala señal no lo agrega dos veces (1455).
  */
 export async function agregarContrato(
   cliente: ClienteSupabase,
@@ -269,7 +270,9 @@ export async function agregarContrato(
   proveedor: DatosProveedor | null,
   contrato: DatosContrato,
   grupos: unknown,
+  clave?: unknown,
 ): Promise<Salida<FichaEmpresa>> {
+  if (clave !== undefined && !esId(clave)) return mal(DATOS);
   const d = datosDeContrato(empresaId, proveedor, contrato, grupos);
   if (d.error !== undefined) return mal(d.error);
   const { data, error } = await cliente.schema("app").rpc("fn_agregar_contrato_material", {
@@ -277,6 +280,7 @@ export async function agregarContrato(
     p_proveedor: d.proveedor as never,
     p_contrato: d.contrato as never,
     p_grupos: d.grupos as never,
+    p_clave: clave,
   });
   if (error) return fallo(error, mensajeDeErrorContratos(error));
   const empresa = data?.[0]?.empresa_id;
@@ -357,14 +361,17 @@ export async function agregarGrupos(
   empresaId: unknown,
   grupos: unknown,
   version: unknown,
+  clave?: unknown,
 ): Promise<Salida<FichaEmpresa>> {
   if (!esId(contratoId) || !esId(empresaId) || !esVersion(version)) return mal(DATOS);
+  if (clave !== undefined && !esId(clave)) return mal(DATOS);
   const lista = gruposValidos(grupos);
   if (!lista || lista.length === 0) return mal("Elige al menos un grupo.");
   const { error } = await cliente.schema("app").rpc("fn_agregar_grupos_contrato", {
     p_contrato: contratoId,
     p_grupos: lista as never,
     p_version: version,
+    p_clave: clave,
   });
   if (error) return fallo(error, mensajeDeErrorContratos(error));
   return escrito(await fichaConCambios(cliente, empresaId, contratoId));

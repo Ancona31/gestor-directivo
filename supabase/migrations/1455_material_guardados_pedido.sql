@@ -1,0 +1,479 @@
+-- 1455 · Material: el pedido, la marca a mano, el material usado y el Excel usan la regla de Base (1308 y 1309).
+-- Con el módulo «material» apagado, o sin `p_visto`, todo se guarda como antes.
+--
+--  1. app.material_revisar: app.revisar_guardado cuando cada dato vive en su propia fila. Dice quién y cuándo de cada
+--     uno, y no enseña el nombre de un proveedor a quien no es la jefatura.
+--  2. app.fn_pedir_material: choca si alguien cambió el pedido, no si contestó el proveedor. Dos datos: las opciones (sus
+--     sistemas y piezas, en su orden) y las observaciones. Lo que no se toca se queda; las opciones que no cambian
+--     conservan su respuesta, como siempre. Si el cambio quita una opción que se confirmó después de abrir, avisa.
+--  3. app.fn_marcar_opcion_material: choca si otra persona de la jefatura marcó a mano lo que esta marca cambia.
+--  4. app.fn_guardar_material_usado: pieza por pieza (clave y medida), y aparte la opción y «No se usó». Dos personas que
+--     anotan piezas distintas las guardan las dos; la misma pieza con otra cuenta choca.
+--  5. app.fn_aplicar_excel_material: el Excel no pisa el precio que alguien puso después del cotejo (lo demás del contrato
+--     ya lo cuida su versión). app.fn_deshacer_excel_material ya no se deshacía si algo cambió después; ahora aparta las
+--     filas antes de comprobarlo, para que tampoco se le escape un precio que se está guardando a la vez.
+--  6. app.fn_agregar_contrato_material y app.fn_agregar_grupos_contrato: clave contra repetidos.
+--
+-- Varias unidades: todo sale de la sesión y cada fila se busca dentro de su servicio antes de llamar a la regla.
+
+-- Cambia el texto de una función vigente; cada pedazo tiene que estar una sola vez.
+create function pg_temp.parchar(p_funcion regprocedure, p_cambios text[]) returns text language plpgsql as $$
+declare
+  def text := pg_get_functiondef(p_funcion);
+  cambio text[];
+begin
+  foreach cambio slice 1 in array p_cambios loop
+    if (length(def) - length(replace(def, cambio[1], ''))) / length(cambio[1]) <> 1 then
+      raise exception '% cambió: revisa 1455 (%)', p_funcion, cambio[1];
+    end if;
+    def := replace(def, cambio[1], cambio[2]);
+  end loop;
+  return def;
+end $$;
+
+-- ── 1. La regla, con cada dato en su fila ───────────────────────────────────────────────────────
+-- p_de: {dato: {"tabla", "registro", "columnas"}}. Interna: quien la llama ya apartó las filas y comprobó que son suyas.
+create function app.material_revisar(p_visto jsonb, p_ahora jsonb, p_nuevo jsonb, p_de jsonb) returns text
+language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  v_detalle text;
+  v_mensaje text;
+  v_datos jsonb := '[]';
+  x jsonb;
+begin
+  return app.revisar_guardado('material', 'public.solicitudes_material', null, p_visto, p_ahora, p_nuevo);
+exception when sqlstate 'PT409' then
+  get stacked diagnostics v_detalle = pg_exception_detail, v_mensaje = message_text;
+  for x in select y from jsonb_array_elements(v_detalle::jsonb -> 'datos') y loop
+    x := x || app.guardado_ultimo_cambio(
+      p_de -> (x ->> 'dato') ->> 'tabla', (p_de -> (x ->> 'dato') ->> 'registro')::uuid,
+      array(select jsonb_array_elements_text(p_de -> (x ->> 'dato') -> 'columnas')));
+    -- Quién provee solo lo sabe la jefatura.
+    if x -> 'por' ->> 'tipo' = 'proveedor' and not coalesce(app.es_jefe(), false) then
+      x := x || '{"por": null}';
+    end if;
+    v_datos := v_datos || x;
+  end loop;
+  raise exception '%', v_mensaje
+    using errcode = 'PT409', hint = 'dato_cambio', detail = jsonb_build_object('datos', v_datos)::text;
+end $$;
+revoke all on function app.material_revisar(jsonb, jsonb, jsonb, jsonb) from public, anon, authenticated, service_role;
+
+-- ── 2. El pedido por opciones ───────────────────────────────────────────────────────────────────
+-- p_visto: {"opciones": [{"id"}], "observaciones": texto o null, "confirmadas": [{"id"}]}. Una opción nunca cambia por
+-- dentro (se pide otra), así que su id basta para saber qué se vio.
+create function app.material_pedido_protegido(
+  p_servicio uuid, m public.solicitudes_material, p public.solicitud_material_pedidos, p_opciones jsonb, p_obs text,
+  p_visto jsonb, out toca_opciones boolean, out observaciones text)
+language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  v_vivas jsonb;
+  v_ids text[];
+  v_ahora text[];
+  v_vistas text[];
+  v_nuevas text[];
+  v_pierde jsonb;
+  v_visto jsonb;
+  v_nuevo jsonb := '{}';
+begin
+  if jsonb_typeof(p_visto -> 'opciones') is distinct from 'array'
+     or jsonb_typeof(p_visto -> 'confirmadas') is distinct from 'array' or not p_visto ? 'observaciones' then
+    raise exception 'Falta lo que se vio del pedido' using errcode = '22023', hint = 'falta_visto';
+  end if;
+  select coalesce(jsonb_agg(jsonb_build_object('id', o.id, 'nombre', o.nombre, 'piezas', (
+             select coalesce(jsonb_agg(jsonb_build_object('nombre', r ->> 'nombre', 'cantidad', r -> 'cantidad',
+                                                          'complemento', r ->> 'complemento')), '[]')
+               from jsonb_array_elements(app.material_renglones_de(o.id, p_servicio)) r)) order by o.orden), '[]'),
+         coalesce(array_agg(o.id::text order by o.orden), '{}'),
+         coalesce(array_agg(app.material_firma_opcion(o.sistema_id, app.material_renglones_de(o.id, p_servicio)) order by o.orden), '{}')
+    into v_vivas, v_ids, v_ahora
+    from public.solicitud_material_opciones o
+   where o.solicitud_id = m.id and o.servicio_id = p_servicio and o.anulada_en is null;
+  v_vistas := array(
+    select app.material_firma_opcion(o.sistema_id, app.material_renglones_de(o.id, p_servicio))
+      from jsonb_array_elements(p_visto -> 'opciones') with ordinality v (x, i)
+      join public.solicitud_material_opciones o on o.id::text = v.x ->> 'id' and o.solicitud_id = m.id and o.servicio_id = p_servicio
+     order by v.i);
+  v_nuevas := array(
+    select app.material_firma_opcion((x ->> 'sistema_id')::uuid, x -> 'renglones')
+      from jsonb_array_elements(p_opciones) with ordinality n (x, i) order by n.i);
+  v_visto := jsonb_build_object(
+    'opciones', case when v_ids = array(select x ->> 'id' from jsonb_array_elements(p_visto -> 'opciones') with ordinality v (x, i) order by v.i)
+                     then v_vivas else p_visto -> 'opciones' end,
+    'observaciones', app.material_texto_corto(p_visto ->> 'observaciones'));
+
+  if v_nuevas <> v_vistas then
+    v_nuevo := jsonb_build_object('opciones', case when v_nuevas = v_ahora then v_vivas else p_opciones end);
+    -- Lo ya confirmado que este cambio quitaría, si al abrir no lo estaba.
+    select coalesce(jsonb_agg(jsonb_build_object('id', o.id, 'nombre', o.nombre) order by o.orden), '[]') into v_pierde
+      from public.solicitud_material_opciones o
+     where o.id::text = any (v_ids) and o.servicio_id = p_servicio and o.estado = 'confirmada'
+       and app.material_firma_opcion(o.sistema_id, app.material_renglones_de(o.id, p_servicio)) <> all (v_nuevas);
+    if jsonb_array_length(v_pierde) > 0 then
+      v_nuevo := v_nuevo || '{"confirmadas": []}';
+      v_visto := v_visto || jsonb_build_object('confirmadas',
+        case when not exists (select from jsonb_array_elements(v_pierde) x
+                               where not exists (select from jsonb_array_elements(p_visto -> 'confirmadas') y where y ->> 'id' = x ->> 'id'))
+             then v_pierde else p_visto -> 'confirmadas' end);
+    end if;
+  end if;
+  if p_obs is distinct from v_visto ->> 'observaciones' then
+    v_nuevo := v_nuevo || jsonb_build_object('observaciones', p_obs);
+  end if;
+  perform app.material_revisar(v_visto,
+    jsonb_build_object('opciones', v_vivas, 'observaciones', p.observaciones, 'confirmadas', v_pierde), v_nuevo,
+    jsonb_build_object(
+      'opciones', jsonb_build_object('tabla', 'public.solicitudes_material', 'registro', m.id, 'columnas', '["solicitada_en"]'::jsonb),
+      'observaciones', jsonb_build_object('tabla', 'public.solicitud_material_pedidos', 'registro', p.id, 'columnas', '["observaciones"]'::jsonb),
+      'confirmadas', jsonb_build_object('tabla', 'public.solicitud_material_opciones', 'registro', v_pierde -> 0 -> 'id', 'columnas', '["estado"]'::jsonb)));
+  toca_opciones := v_nuevo ? 'opciones' and v_nuevas <> v_ahora;
+  observaciones := case when v_nuevo ? 'observaciones' then p_obs else p.observaciones end;
+end $$;
+revoke all on function app.material_pedido_protegido(uuid, public.solicitudes_material, public.solicitud_material_pedidos, jsonb, text, jsonb)
+  from public, anon, authenticated, service_role;
+
+do $$
+declare
+  def text := pg_temp.parchar('app.fn_pedir_material(uuid, uuid, jsonb, text, integer, uuid)', array[
+    ['p_clave uuid DEFAULT NULL::uuid)', 'p_clave uuid DEFAULT NULL::uuid, p_visto jsonb DEFAULT NULL::jsonb)'],
+    [$v$  v_conservadas integer;
+$v$, $v$  v_conservadas integer;
+  v_protegido boolean := p_visto is not null and app.guardados_protegidos('material');
+  v_toca boolean := true;
+$v$],
+    -- 1455: con lo visto, la versión (que sube con cada respuesta del proveedor) solo cuenta si no hay pedido por opciones.
+    [$v$and (p.id is not null or p_version is not null) then$v$,
+     $v$and (p.id is null and p_version is not null or p.id is not null and not v_protegido) then$v$],
+    [$v$  -- La respuesta de Piso queda en «Sí» y su pendiente$v$,
+     $v$  if v_protegido then
+    select x.toca_opciones, x.observaciones into v_toca, v_obs
+      from app.material_pedido_protegido(v_servicio, m, p, v_opciones, v_obs, p_visto) x;
+  end if;
+
+  -- La respuesta de Piso queda en «Sí» y su pendiente$v$],
+    [$v$       set nombre = v_opciones -> 0 ->> 'nombre', solicitada_por = v_quien, solicitada_en = now(),$v$,
+     $v$       set nombre = case when v_toca then v_opciones -> 0 ->> 'nombre' else nombre end,
+           solicitada_por = case when v_toca then v_quien else solicitada_por end,
+           solicitada_en = case when v_toca then now() else solicitada_en end,$v$],
+    [$v$  v_conservadas := app.material_poner_opciones(m, v_opciones, v_quien);$v$,
+     $v$  if v_toca then
+    v_conservadas := app.material_poner_opciones(m, v_opciones, v_quien);
+  else
+    v_conservadas := (select count(*) from public.solicitud_material_opciones x
+                       where x.solicitud_id = m.id and x.servicio_id = v_servicio and x.anulada_en is null);
+  end if;$v$]
+  ]);
+begin
+  drop function app.fn_pedir_material(uuid, uuid, jsonb, text, integer, uuid);
+  execute def;
+end $$;
+revoke all on function app.fn_pedir_material(uuid, uuid, jsonb, text, integer, uuid, jsonb) from public, anon, service_role;
+grant execute on function app.fn_pedir_material(uuid, uuid, jsonb, text, integer, uuid, jsonb) to authenticated;
+comment on function app.fn_pedir_material(uuid, uuid, jsonb, text, integer, uuid, jsonb) is
+  'Pide el material o cambia el pedido. guardado: revisa opciones y observaciones en app.material_pedido_protegido (1455).';
+
+-- ── 3. La marca a mano ──────────────────────────────────────────────────────────────────────────
+-- p_visto: {"<id de la opción>": "confirmada|sin_existencia" o null}: lo marcado a mano en cada una.
+drop function app.fn_marcar_opcion_material(uuid, text, integer);
+create function app.fn_marcar_opcion_material(
+  p_opcion uuid, p_estado text, p_version integer default null, p_visto jsonb default null, p_clave uuid default null)
+returns jsonb
+language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  j public.personal := app.exigir_jefatura_de_material();
+  o public.solicitud_material_opciones;
+  m public.solicitudes_material;
+  v_protegido boolean := p_visto is not null and app.guardados_protegidos('material');
+  v_ya jsonb;
+  v_ahora jsonb;
+  v_de jsonb;
+begin
+  if coalesce(p_estado, '') not in ('confirmada', 'sin_existencia', 'pendiente') then
+    raise exception 'Elige cómo queda la opción' using errcode = '22023';
+  end if;
+  select * into o from public.solicitud_material_opciones x
+   where x.id = p_opcion and x.servicio_id = j.servicio_id and x.unidad_id = j.unidad_id;
+  if o.id is null then
+    raise exception 'Opción de material no encontrada' using errcode = 'P0002';
+  end if;
+  select * into m from public.solicitudes_material x
+   where x.id = o.solicitud_id and x.servicio_id = j.servicio_id for update;
+  select * into o from public.solicitud_material_opciones x where x.id = o.id;
+  v_ya := app.guardado_repetido(p_clave, 'marcar_opcion_material', jsonb_build_object('opcion', o.id, 'estado', p_estado));
+  if v_ya is not null then
+    return v_ya;
+  end if;
+  if m.anulada_en is not null or o.anulada_en is not null
+     or (p_version is not null and m.version <> p_version and not v_protegido) then
+    raise exception 'Alguien cambió este pedido; vuelve a abrirlo' using errcode = 'PT409', hint = 'conflicto_version';
+  end if;
+  if exists (select from public.cirugias c where c.id = m.cirugia_id and c.servicio_id = j.servicio_id
+                                             and c.estado in ('realizada', 'cancelada')) then
+    raise exception 'Esta cirugía ya no admite cambios de material' using errcode = 'P0001', hint = 'estado';
+  end if;
+  if v_protegido then
+    select jsonb_object_agg(x.id, x.mano),
+           jsonb_object_agg(x.id, jsonb_build_object('tabla', 'public.solicitud_material_opciones', 'registro', x.id, 'columnas', '["mano"]'::jsonb))
+      into v_ahora, v_de
+      from public.solicitud_material_opciones x
+     where x.solicitud_id = m.id and x.servicio_id = j.servicio_id and x.anulada_en is null;
+    -- Confirmar esta le quita la marca a la que estaba confirmada a mano: también es un cambio.
+    perform app.material_revisar(
+      (select jsonb_object_agg(k, null::text) from jsonb_object_keys(v_ahora) k) || p_visto, v_ahora,
+      (select coalesce(jsonb_object_agg(k.key, null::text), '{}') from jsonb_each_text(v_ahora) k
+        where p_estado = 'confirmada' and k.value = 'confirmada')
+      || jsonb_build_object(o.id, nullif(p_estado, 'pendiente')), v_de);
+  end if;
+  -- Solo una puede estar confirmada a mano.
+  if p_estado = 'confirmada' then
+    update public.solicitud_material_opciones set mano = null, mano_por = null, mano_en = null
+     where solicitud_id = m.id and servicio_id = j.servicio_id and anulada_en is null and id <> o.id and mano = 'confirmada';
+  end if;
+  if not v_protegido or o.mano is distinct from nullif(p_estado, 'pendiente') then
+    update public.solicitud_material_opciones
+       set mano = nullif(p_estado, 'pendiente'),
+           mano_por = case when p_estado <> 'pendiente' then j.id end,
+           mano_en = case when p_estado <> 'pendiente' then now() end
+     where id = o.id;
+  end if;
+  m := app.material_recalcular(m.id);
+  return app.guardado_listo(p_clave, jsonb_build_object('solicitud_id', m.id, 'version', m.version, 'estado', m.estado,
+                                                        'opcion_confirmada', m.opcion_confirmada));
+end $$;
+revoke all on function app.fn_marcar_opcion_material(uuid, text, integer, jsonb, uuid) from public, anon, service_role;
+grant execute on function app.fn_marcar_opcion_material(uuid, text, integer, jsonb, uuid) to authenticated;
+comment on function app.fn_marcar_opcion_material(uuid, text, integer, jsonb, uuid) is
+  'La jefatura marca una opción a mano. guardado: revisa lo marcado en cada opción con app.material_revisar (1455).';
+
+-- ── 4. El material usado ────────────────────────────────────────────────────────────────────────
+-- Una pieza se reconoce por su clave y su medida fija; lo que se compara es cuántas, o cuántas de cada medida.
+create function app.material_usado_valores(p_filas jsonb) returns jsonb
+language sql immutable set search_path = pg_catalog, public, pg_temp as $$
+  select coalesce(jsonb_object_agg(x.llave, x.valor), '{}')
+    from (select (f ->> 'clave') || '|' || app.medida_material_comparable(f ->> 'medida') as llave,
+                 case when max(f ->> 'pide') is null then jsonb_build_object('cantidad', max((f ->> 'cantidad')::integer))
+                      else jsonb_build_object('medidas', coalesce(
+                             jsonb_agg(jsonb_build_object('valor', (f ->> 'valor')::numeric, 'cantidad', (f ->> 'cantidad')::integer)
+                                       order by (f ->> 'valor')::numeric) filter (where f ->> 'valor' is not null), '[]')) end as valor
+            from jsonb_array_elements(p_filas) f group by 1) x
+$$;
+revoke all on function app.material_usado_valores(jsonb) from public, anon, authenticated, service_role;
+
+-- p_visto: {"opcion": id o null, "no_se_uso": true, false o null (nada anotado), "<clave|medida>": lo anotado, …}. Lo que no
+-- trae, no estaba anotado. Contesta cómo queda y qué piezas se vuelven a escribir.
+create function app.material_usado_protegido(
+  p_servicio uuid, u public.material_usado, p_opcion uuid, p_no boolean, p_filas jsonb, p_visto jsonb,
+  out escribe boolean, out opcion uuid, out no_se_uso boolean, out llaves text[])
+language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  v_filas jsonb;
+  v_ahora jsonb;
+  v_dicho jsonb := app.material_usado_valores(p_filas);
+  v_visto jsonb := p_visto - array['opcion', 'no_se_uso'];
+  v_nuevo jsonb;
+  v_todas text[];
+  v_de jsonb;
+begin
+  if jsonb_typeof(p_visto) <> 'object' or not p_visto ?& array['opcion', 'no_se_uso'] then
+    raise exception 'Falta lo que se vio del material usado' using errcode = '22023', hint = 'falta_visto';
+  end if;
+  select coalesce(jsonb_agg(to_jsonb(r)), '[]') into v_filas from public.material_usado_renglones r
+   where r.registro_id = u.id and r.servicio_id = p_servicio and r.anulado_en is null;
+  v_ahora := app.material_usado_valores(v_filas);
+  v_todas := array(select jsonb_object_keys(v_ahora) union select jsonb_object_keys(v_dicho) union select jsonb_object_keys(v_visto));
+  select coalesce(jsonb_object_agg(k, coalesce(v_ahora -> k, 'null')), '{}'), coalesce(jsonb_object_agg(k, coalesce(v_visto -> k, 'null')), '{}'),
+         -- «No se usó» también quita lo que se haya anotado después de abrir: eso hay que verlo antes.
+         coalesce(jsonb_object_agg(k, coalesce(v_dicho -> k, 'null'))
+                  filter (where v_dicho -> k is distinct from nullif(v_visto -> k, 'null') or (p_no and v_ahora ? k)), '{}')
+    into v_ahora, v_visto, v_nuevo from unnest(v_todas) k;
+  if to_jsonb(p_opcion) is distinct from nullif(p_visto -> 'opcion', 'null') or (p_no and u.opcion_id is not null) then
+    v_nuevo := v_nuevo || jsonb_build_object('opcion', p_opcion);
+  end if;
+  if p_no <> u.no_se_uso then
+    v_nuevo := v_nuevo || jsonb_build_object('no_se_uso', p_no);
+  end if;
+  v_ahora := v_ahora || jsonb_build_object('opcion', u.opcion_id, 'no_se_uso', u.no_se_uso);
+  v_visto := v_visto || jsonb_build_object('opcion', p_visto -> 'opcion', 'no_se_uso', p_visto -> 'no_se_uso');
+  -- La última fila de cada pieza, aunque ya se haya quitado.
+  select coalesce(jsonb_object_agg(x.llave, jsonb_build_object('tabla', 'public.material_usado_renglones', 'registro', x.id,
+                                                               'columnas', '["clave", "anulado_en"]'::jsonb)), '{}') into v_de
+    from (select distinct on (1) r.clave || '|' || app.medida_material_comparable(r.medida) as llave, r.id
+            from public.material_usado_renglones r where r.registro_id = u.id and r.servicio_id = p_servicio
+           order by 1, greatest(r.creado_en, r.anulado_en) desc, r.anulado_en desc nulls first, r.id) x;
+  perform app.material_revisar(v_visto, v_ahora, v_nuevo, v_de || jsonb_build_object(
+    'opcion', jsonb_build_object('tabla', 'public.material_usado', 'registro', u.id, 'columnas', '["opcion_id"]'::jsonb),
+    'no_se_uso', jsonb_build_object('tabla', 'public.material_usado', 'registro', u.id, 'columnas', '["no_se_uso"]'::jsonb)));
+  opcion := case when v_nuevo ? 'opcion' then p_opcion else u.opcion_id end;
+  no_se_uso := p_no;
+  llaves := array(select k from unnest(v_todas) k where v_nuevo ? k and v_nuevo -> k <> v_ahora -> k);
+  escribe := cardinality(llaves) > 0 or opcion is distinct from u.opcion_id or no_se_uso <> u.no_se_uso;
+  if not p_no and not exists (select from unnest(v_todas) k
+                               where case when k = any (llaves) then v_nuevo -> k else v_ahora -> k end <> 'null') then
+    raise exception 'Marca qué se usó, o «No se usó»' using errcode = '22023', hint = 'material';
+  end if;
+end $$;
+revoke all on function app.material_usado_protegido(uuid, public.material_usado, uuid, boolean, jsonb, jsonb)
+  from public, anon, authenticated, service_role;
+
+do $$
+declare
+  def text := pg_temp.parchar('app.fn_guardar_material_usado(uuid, jsonb, integer, uuid)', array[
+    ['p_clave uuid DEFAULT NULL::uuid)', 'p_clave uuid DEFAULT NULL::uuid, p_visto jsonb DEFAULT NULL::jsonb)'],
+    [$v$  v_orden integer := 0;
+$v$, $v$  v_orden integer := 0;
+  v_protegido boolean := p_visto is not null and app.guardados_protegidos('material');
+  v_llaves text[];
+  v_previo integer := 0;
+  s record;
+$v$],
+    [$v$  if u.id is not null and u.version is distinct from p_version then$v$,
+     $v$  if u.id is not null and u.version is distinct from p_version and not v_protegido then$v$],
+    [$v$  if u.id is null then
+    insert into public.material_usado ($v$,
+     $v$  -- 1455: pieza por pieza; lo que esta persona no tocó se queda como esté.
+  if v_protegido and u.id is not null then
+    select * into s from app.material_usado_protegido(v_servicio, u, v_opcion, v_no, v_filas, p_visto);
+    if not s.escribe then
+      return app.material_usado_de(c.id);
+    end if;
+    v_opcion := s.opcion;
+    v_no := s.no_se_uso;
+    v_llaves := s.llaves;
+    v_filas := (select coalesce(jsonb_agg(y), '[]') from jsonb_array_elements(v_filas) y
+                 where (y ->> 'clave') || '|' || app.medida_material_comparable(y ->> 'medida') = any (v_llaves));
+  end if;
+  if u.id is null then
+    insert into public.material_usado ($v$],
+    [$v$     where registro_id = u.id and servicio_id = v_servicio and anulado_en is null;
+  end if;$v$, $v$     where registro_id = u.id and servicio_id = v_servicio and anulado_en is null
+       and (v_llaves is null or clave || '|' || app.medida_material_comparable(medida) = any (v_llaves));
+    v_previo := coalesce((select max(y.orden) from public.material_usado_renglones y
+                           where y.registro_id = u.id and y.servicio_id = v_servicio and y.anulado_en is null), 0);
+  end if;$v$],
+    [$v$u.id, (y ->> 'orden')::smallint, y ->> 'clave'$v$, $v$u.id, (v_previo + (y ->> 'orden')::integer)::smallint, y ->> 'clave'$v$]
+  ]);
+begin
+  drop function app.fn_guardar_material_usado(uuid, jsonb, integer, uuid);
+  execute def;
+end $$;
+revoke all on function app.fn_guardar_material_usado(uuid, jsonb, integer, uuid, jsonb) from public, anon, service_role;
+grant execute on function app.fn_guardar_material_usado(uuid, jsonb, integer, uuid, jsonb) to authenticated;
+comment on function app.fn_guardar_material_usado(uuid, jsonb, integer, uuid, jsonb) is
+  'El material usado en una cirugía. guardado: revisa pieza por pieza en app.material_usado_protegido (1455).';
+
+-- ── 5. El Excel del contrato ────────────────────────────────────────────────────────────────────
+-- Los precios de hoy, para mandarlos como vistos al aplicar: {clave: precio o null}.
+create function app.precios_contrato_material(p_contrato uuid) returns jsonb
+language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  j public.personal := app.exigir_jefatura_de_material();
+begin
+  return (select coalesce(jsonb_object_agg(k.clave, k.precio_unitario), '{}') from public.contrato_claves k
+           where k.contrato_id = p_contrato and k.servicio_id = j.servicio_id and k.unidad_id = j.unidad_id and k.activo);
+end $$;
+revoke all on function app.precios_contrato_material(uuid) from public, anon, authenticated, service_role;
+grant execute on function app.precios_contrato_material(uuid) to authenticated;
+
+do $$
+declare
+  aplicar text := pg_temp.parchar('app.fn_aplicar_excel_material(uuid, integer, uuid, jsonb, jsonb, jsonb)', array[
+    ['p_decisiones jsonb)', 'p_decisiones jsonb, p_visto jsonb DEFAULT NULL::jsonb)'],
+    [$v$  -- Foto para deshacer: $v$,
+     $v$  -- 1455: el precio que alguien puso después del cotejo no se pisa sin verlo.
+  if p_visto is not null then
+    perform 1 from public.contrato_claves k where k.contrato_id = c.id and k.servicio_id = j.servicio_id order by k.id for update;
+    perform app.material_revisar(
+      jsonb_object_agg(k.clave, coalesce(p_visto -> k.clave, 'null')), jsonb_object_agg(k.clave, k.precio_unitario),
+      coalesce(jsonb_object_agg(k.clave, r.precio) filter (where to_jsonb(r.precio) is distinct from p_visto -> k.clave), '{}'),
+      jsonb_object_agg(k.clave, jsonb_build_object('tabla', 'public.contrato_claves', 'registro', k.id, 'columnas', '["precio_unitario"]'::jsonb)))
+      from pg_temp.cotejo_excel r
+      join public.contrato_claves k on k.contrato_id = c.id and k.servicio_id = j.servicio_id and k.clave = r.k and k.activo
+     where r.principal and r.precio is not null
+    having count(*) > 0;
+  end if;
+
+  -- Foto para deshacer: $v$]
+  ]);
+  deshacer text := pg_temp.parchar('app.fn_deshacer_excel_material(uuid, integer)', array[
+    [$v$  -- Nada de lo que tocó cambió después.
+$v$, $v$  -- 1455: primero se apartan sus filas; un precio que se guarda a la vez se espera y se ve abajo.
+  perform 1 from public.contrato_claves k
+    where k.servicio_id = j.servicio_id and (k.contrato_id = c.id or imp.despues ? k.id::text) order by k.id for update;
+  perform 1 from public.contrato_grupos g
+    where g.servicio_id = j.servicio_id and (g.contrato_id = c.id or imp.despues ? g.id::text) order by g.id for update;
+  -- Nada de lo que tocó cambió después.
+$v$]
+  ]);
+begin
+  drop function app.fn_aplicar_excel_material(uuid, integer, uuid, jsonb, jsonb, jsonb);
+  execute aplicar;
+  execute deshacer;
+end $$;
+revoke all on function app.fn_aplicar_excel_material(uuid, integer, uuid, jsonb, jsonb, jsonb, jsonb) from public, anon, service_role;
+grant execute on function app.fn_aplicar_excel_material(uuid, integer, uuid, jsonb, jsonb, jsonb, jsonb) to authenticated;
+comment on function app.fn_aplicar_excel_material(uuid, integer, uuid, jsonb, jsonb, jsonb, jsonb) is
+  'Aplica el Excel de un contrato, todo o nada. guardado: exige la versión del contrato y revisa cada precio con app.material_revisar (1455).';
+comment on function app.fn_deshacer_excel_material(uuid, integer) is
+  'Regresa un contrato a como estaba antes de su Excel. guardado: exige que nada de lo que tocó haya cambiado, fila por fila.';
+
+-- ── 6. Contrato y grupos nuevos: clave contra repetidos ─────────────────────────────────────────
+do $$
+declare
+  contrato text := pg_temp.parchar('app.fn_agregar_contrato_material(uuid, jsonb, jsonb, jsonb)', array[
+    ['p_grupos jsonb)', 'p_grupos jsonb, p_clave uuid DEFAULT NULL::uuid)'],
+    [$v$  v_max numeric;
+begin
+$v$, $v$  v_max numeric;
+  v_ya jsonb;
+begin
+  v_ya := app.guardado_repetido(p_clave, 'agregar_contrato_material',
+            jsonb_build_object('empresa', p_empresa, 'proveedor', p_proveedor, 'contrato', p_contrato, 'grupos', p_grupos));
+  if v_ya is not null then
+    return query select (v_ya ->> 'empresa_id')::uuid, (v_ya ->> 'contrato_id')::uuid;
+    return;
+  end if;
+$v$],
+    [$v$  return query select v_empresa, v_contrato;$v$,
+     $v$  perform app.guardado_listo(p_clave, jsonb_build_object('empresa_id', v_empresa, 'contrato_id', v_contrato));
+  return query select v_empresa, v_contrato;$v$]
+  ]);
+  grupos text := pg_temp.parchar('app.fn_agregar_grupos_contrato(uuid, jsonb, integer)', array[
+    ['p_version integer)', 'p_version integer, p_clave uuid DEFAULT NULL::uuid)'],
+    [$v$  c public.contratos_material := app.contrato_para_cambiar(j, p_contrato, p_version);
+  v_version integer;
+begin
+$v$, $v$  c public.contratos_material;
+  v_version integer;
+  v_ya jsonb;
+begin
+  -- Antes que la versión: la primera vez ya la cambió.
+  v_ya := app.guardado_repetido(p_clave, 'agregar_grupos_contrato', jsonb_build_object('contrato', p_contrato, 'grupos', p_grupos));
+  if v_ya is not null then
+    return (v_ya ->> 'version')::integer;
+  end if;
+  c := app.contrato_para_cambiar(j, p_contrato, p_version);
+$v$],
+    [$v$  return v_version;$v$, $v$  perform app.guardado_listo(p_clave, jsonb_build_object('version', v_version));
+  return v_version;$v$]
+  ]);
+begin
+  drop function app.fn_agregar_contrato_material(uuid, jsonb, jsonb, jsonb);
+  drop function app.fn_agregar_grupos_contrato(uuid, jsonb, integer);
+  execute contrato;
+  execute grupos;
+end $$;
+revoke all on function app.fn_agregar_contrato_material(uuid, jsonb, jsonb, jsonb, uuid),
+  app.fn_agregar_grupos_contrato(uuid, jsonb, integer, uuid) from public, anon, service_role;
+grant execute on function app.fn_agregar_contrato_material(uuid, jsonb, jsonb, jsonb, uuid),
+  app.fn_agregar_grupos_contrato(uuid, jsonb, integer, uuid) to authenticated;
+comment on function app.fn_agregar_contrato_material(uuid, jsonb, jsonb, jsonb, uuid) is
+  'guardado: solo agrega un contrato nuevo; repetirlo con la misma clave contesta el mismo (1455).';
+comment on function app.fn_agregar_grupos_contrato(uuid, jsonb, integer, uuid) is
+  'guardado: solo agrega, y exige la versión del contrato; repetirlo con la misma clave contesta lo mismo (1455).';
+
+-- ── 7. Las que ninguna pantalla usa ─────────────────────────────────────────────────────────────
+comment on function app.fn_marcar_material(uuid, uuid, public.estado_material) is
+  'guardado: ninguna pantalla la llama; la reemplazó app.fn_marcar_opcion_material (1284). Si vuelve a usarse, necesita la regla.';
+comment on function app.fn_pedir_material_simple(uuid, text, uuid) is
+  'guardado: ninguna pantalla la llama; la reemplazó app.fn_pedir_material (1284). Tiene clave contra repetidos. Si vuelve a usarse, '
+  'necesita la regla. Jefe o suplente: pide el material de un paciente de Piso desde Quirófano (0980).';

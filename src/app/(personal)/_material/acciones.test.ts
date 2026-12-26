@@ -25,6 +25,26 @@ const escrituras = [
 ] as const;
 
 /** La pantalla completa se relee una vez, después y por detrás (`useReleerPantalla`), no aquí. */
+it("con lo visto, el choque del pedido y de la marca llega entero y nada se refresca", async () => {
+  vi.clearAllMocks();
+  const datos = [{ dato: "opciones", ahora: [], por: null, en: null }];
+  rpc.mockResolvedValue({
+    data: null,
+    error: { code: "PT409", hint: "dato_cambio", details: JSON.stringify({ datos }) },
+  });
+  const visto = congelar({ opciones: [], observaciones: null, confirmadas: [] });
+  const r = await pedirMaterial({ cirugiaId: ID }, CARGA, 1, ID, visto);
+  expect(r).toMatchObject({ ok: false, choque: { tipo: "cambio", datos } });
+  expect(rpc).toHaveBeenLastCalledWith(
+    "fn_pedir_material",
+    expect.objectContaining({ p_visto: visto }),
+  );
+  expect(await marcarOpcion(ID, "confirmada", 1, congelar({ [ID]: null }), ID)).toMatchObject({
+    choque: { tipo: "cambio" },
+  });
+  expect(refresh).not.toHaveBeenCalled();
+});
+
 describe("las acciones de Material confirman en cuanto escribe la base", () => {
   beforeEach(() => vi.clearAllMocks());
 

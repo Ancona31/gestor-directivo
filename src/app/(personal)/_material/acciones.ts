@@ -11,12 +11,12 @@ import {
   type Salida,
 } from "@/lib/datos/material/comun";
 import * as pedido from "@/lib/datos/material/pedido";
-import type { DestinoMaterial, RequiereVisto } from "@/lib/datos/material/pedido";
+import type { DestinoMaterial, MaterialPedido, RequiereVisto } from "@/lib/datos/material/pedido";
 import { guardarComoSistema as guardarSistemaNuevo } from "@/lib/datos/material/sistemas";
 import * as usado from "@/lib/datos/material/usado";
 import type { Visto } from "@/lib/dominio/guardado";
-import type { CargaPedido, EstadoOpcion } from "@/lib/material/pedido";
-import type { CargaUsado } from "@/lib/material/usado";
+import type { CargaPedido, EstadoOpcion, MarcasVistas, PedidoVisto } from "@/lib/material/pedido";
+import type { CargaUsado, MaterialUsadoVista, UsadoVisto } from "@/lib/material/usado";
 import { conJefe } from "../configuracion/material/_comun/conJefe";
 
 /**
@@ -55,8 +55,9 @@ export async function pedirMaterial(
   carga: CargaPedido,
   version: number | null,
   clave: string,
-) {
-  return conCaptura((c) => pedido.pedirMaterial(c, destino, carga, version, clave));
+  visto?: Visto<PedidoVisto>,
+): Promise<ResultadoConChoque<MaterialPedido>> {
+  return conCaptura((c) => pedido.pedirMaterial(c, destino, carga, version, clave, visto));
 }
 /** El vale salió a imprimir. */
 export async function marcarValeImpreso(destino: DestinoMaterial) {
@@ -100,8 +101,16 @@ export async function buscarPiezas(texto: string) {
 }
 
 // ── Solo jefatura ────────────────────────────────────────────────────────────────────────────────
-export async function marcarOpcion(opcionId: string, estado: EstadoOpcion, version: number | null) {
-  return conJefe(async (c) => soloSiFalla(await pedido.marcarOpcion(c, opcionId, estado, version)));
+export async function marcarOpcion(
+  opcionId: string,
+  estado: EstadoOpcion,
+  version: number | null,
+  visto?: Visto<MarcasVistas>,
+  clave?: string,
+): Promise<ResultadoConChoque> {
+  return conJefe(async (c) =>
+    soloSiFalla(await pedido.marcarOpcion(c, opcionId, estado, version, visto, clave)),
+  );
 }
 export async function guardarComoSistema(nuevo: Parameters<typeof guardarSistemaNuevo>[1]) {
   return conJefe(async (c) => soloSiFalla(await guardarSistemaNuevo(c, nuevo)));
@@ -116,9 +125,10 @@ export async function guardarMaterialUsado(
   carga: CargaUsado,
   version: number | null,
   clave: string,
-) {
+  visto?: Visto<UsadoVisto>,
+): Promise<ResultadoConChoque<MaterialUsadoVista>> {
   return conCaptura(async (c) => ({
-    ...(await usado.guardarMaterialUsado(c, cirugiaId, carga, version, clave)),
+    ...(await usado.guardarMaterialUsado(c, cirugiaId, carga, version, clave, visto)),
     // Sin refrescar la página: recién cerrada la cirugía se perdería lo que sigue en pantalla (las fotos
     // del resultado). Quien lo usa lee de nuevo lo suyo.
     refrescar: false,

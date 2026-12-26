@@ -1,5 +1,5 @@
 import { codigoDeSqlstate, type ErrorDeBase } from "@/lib/datos/errores";
-import { choqueDeError, type Visto } from "@/lib/dominio/guardado";
+import { choqueDeError, congelar, type Visto } from "@/lib/dominio/guardado";
 import { consultaSuficiente, normalizarConsulta } from "@/lib/material/claves";
 import { repartosDe } from "@/lib/material/contratos";
 import {
@@ -7,13 +7,16 @@ import {
   OPCIONES_MAX,
   pedidoDe,
   pedidosQueCambianDe,
+  pedidoVisto,
   valeDe,
   type CargaPedido,
   type EstadoEnLista,
   type EstadoOpcion,
   type EstadoPedido,
+  type MarcasVistas,
   type PedidoMaterial,
   type PedidoQueCambia,
+  type PedidoVisto,
   type PiezaDelBuscador,
   type ValeMaterial,
 } from "@/lib/material/pedido";
@@ -68,6 +71,17 @@ function mensaje(error: ErrorDeBase, otro: string): string {
     default:
       return otro;
   }
+}
+
+/** Con choque, sin refrescar: primero elige cuál queda, con lo suyo a la vista. */
+function falloConChoque(
+  error: ErrorDeBase,
+  deChoque: string,
+): { resultado: ResultadoConChoque<never>; refrescar: boolean } {
+  const choque = choqueDeError(error);
+  return choque
+    ? { resultado: { ok: false, error: deChoque, choque }, refrescar: false }
+    : fallo(error, mensaje(error, NO_SE_PUDO));
 }
 
 function argsDe(d: DestinoMaterial | null | undefined) {
@@ -156,7 +170,8 @@ export interface MaterialPedido {
 
 /**
  * Pide el material o cambia el pedido. `version`: la del pedido que se tenía a la vista (null si no
- * había). `clave`: la misma por intento; un doble toque no pide dos veces.
+ * había). `clave`: la misma por intento; un doble toque no pide dos veces. `visto`: el pedido como se
+ * abrió; con él, solo choca si alguien cambió lo mismo, no si contestó el proveedor (1455).
  */
 export async function pedirMaterial(
   cliente: ClienteSupabase,
@@ -164,7 +179,8 @@ export async function pedirMaterial(
   carga: CargaPedido,
   version: number | null,
   clave: string,
-): Promise<Salida<MaterialPedido>> {
+  visto?: Visto<PedidoVisto> | null,
+): Promise<{ resultado: ResultadoConChoque<MaterialPedido>; refrescar: boolean }> {
   const args = argsDe(destino);
   if (!args || !esId(clave) || (version !== null && !esVersion(version))) return mal(DATOS);
   if (!carga || !Array.isArray(carga.opciones)) return mal(DATOS);
@@ -174,8 +190,9 @@ export async function pedirMaterial(
     p_observaciones: carga.observaciones ?? undefined,
     p_version: version ?? undefined,
     p_clave: clave,
+    p_visto: (visto ?? undefined) as Json | undefined,
   });
-  if (error) return fallo(error, mensaje(error, NO_SE_PUDO));
+  if (error) return falloConChoque(error, "Alguien cambió este pedido antes.");
   const r = data as { solicitud_id: string; version: number; folio: number; estado: string };
   return escrito({
     ok: true,
@@ -224,14 +241,7 @@ export async function noRequiere(
     p_clave: clave,
   });
   if (error) {
-    // Sin refrescar: primero elige cuál queda.
-    const choque = choqueDeError(error);
-    if (choque)
-      return {
-        resultado: { ok: false, error: "Alguien ya contestó que sí requiere.", choque },
-        refrescar: false,
-      };
-    return fallo(error, mensaje(error, NO_SE_PUDO));
+    return falloConChoque(error, "Alguien ya contestó que sí requiere.");
   }
   return escrito({ ok: true, valor: undefined });
 }
@@ -253,7 +263,14 @@ export async function completarPedido(
   if (!leido.resultado.ok) return { ...leido, resultado: leido.resultado };
   const p = leido.resultado.valor;
   if (p.opciones.length) return lectura({ ok: true, valor: destino });
-  const r = await pedirMaterial(cliente, destino, carga, p.version, clave);
+  const r = await pedirMaterial(
+    cliente,
+    destino,
+    carga,
+    p.version,
+    clave,
+    congelar(pedidoVisto(p)),
+  );
   return { ...r, resultado: r.resultado.ok ? { ok: true, valor: destino } : r.resultado };
 }
 
@@ -281,15 +298,20 @@ export async function marcarOpcion(
   opcionId: string,
   estado: EstadoOpcion,
   version: number | null,
-): Promise<Salida<undefined>> {
+  visto?: Visto<MarcasVistas> | null,
+  clave?: string,
+): Promise<{ resultado: ResultadoConChoque; refrescar: boolean }> {
   if (!esId(opcionId) || !["confirmada", "sin_existencia", "pendiente"].includes(estado))
     return mal(DATOS);
+  if (clave !== undefined && !esId(clave)) return mal(DATOS);
   const { error } = await cliente.schema("app").rpc("fn_marcar_opcion_material", {
     p_opcion: opcionId,
     p_estado: estado,
     p_version: version ?? undefined,
+    p_visto: (visto ?? undefined) as Json | undefined,
+    p_clave: clave,
   });
-  if (error) return fallo(error, mensaje(error, NO_SE_PUDO));
+  if (error) return falloConChoque(error, "Alguien de la jefatura ya lo marcó.");
   return escrito({ ok: true, valor: undefined });
 }
 

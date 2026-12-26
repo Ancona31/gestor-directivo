@@ -5,6 +5,9 @@
  * cajas, se sabe qué decisión vale para cada tipo y se resalta lo que no coincide con la MISMA
  * regla de fichas de la base (app.fichas_material). Lógica pura: sin red, sin React.
  */
+import type { Choque, DatoCambiado } from "@/lib/dominio/guardado";
+import { formatoPesos, plural } from "./contratos";
+import type { ChoqueEscrito } from "./pedido";
 
 export type TipoCotejo = "cuadra" | "otra" | "noesta" | "precio" | "grupo" | "clave" | "repetida";
 export type TipoDecision = "homologar" | "otra_clave" | "excepcion" | "fuera" | "pasar" | "dejar";
@@ -470,4 +473,49 @@ export function decisionesValidas(v: unknown): Record<string, Decision> | null {
     salida[id] = d;
   }
   return salida;
+}
+
+// ── Alguien puso un precio después del cotejo (1455) ─────────────────────────────────────────────
+/** clave → su precio en el contrato al cotejar. */
+export type PreciosVistos = Record<string, number | null>;
+/** Cuántos precios se escriben uno por uno. */
+const PRECIOS_A_LA_VISTA = 6;
+
+export function choqueDePrecios(
+  elementos: readonly ElementoCotejo[],
+  choque: Choque,
+): ChoqueEscrito {
+  const datos = choque.tipo === "egresado" ? [] : choque.datos;
+  const del = (clave: string) =>
+    elementos.find((e) => (e.claveFinal ?? e.clave) === clave && !e.fuera && e.tipo !== "repetida");
+  const linea = (clave: string, precio: unknown) =>
+    `${del(clave)?.catalogo?.nombreCorto ?? clave}: ${typeof precio === "number" ? formatoPesos(precio) : "sin precio"}`;
+  const lista = (l: string[]) =>
+    [
+      ...l.slice(0, PRECIOS_A_LA_VISTA),
+      ...(l.length > PRECIOS_A_LA_VISTA
+        ? [`y ${plural(l.length - PRECIOS_A_LA_VISTA, "precio más", "precios más")}`]
+        : []),
+    ].join("\n");
+  const juntos = new Map<string, DatoCambiado[]>();
+  for (const d of datos)
+    juntos.set(d.por?.nombre ?? "", [...(juntos.get(d.por?.nombre ?? "") ?? []), d]);
+  return {
+    titulo: "Cambiaron un precio",
+    choque:
+      choque.tipo === "egresado"
+        ? choque
+        : {
+            ...choque,
+            datos: [...juntos].map(([dato, ds]) => ({
+              ...ds.reduce((a, b) => ((b.en ?? "") > (a.en ?? "") ? b : a)),
+              dato,
+              ahora: lista(ds.map((d) => linea(d.dato, d.ahora))),
+            })),
+          },
+    tuyo: lista(datos.map((d) => linea(d.dato, del(d.dato)?.precio))),
+    textoDejar: "No aplicar todavía",
+    textoPoner: "Poner los del Excel",
+    junto: null,
+  };
 }

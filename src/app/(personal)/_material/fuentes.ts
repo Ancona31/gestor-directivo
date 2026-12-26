@@ -1,6 +1,6 @@
 import type { FuentesDePedir, FuentesDeUsado } from "@/componentes/material";
 import { SIN_CONEXION } from "@/componentes/material/fuentes";
-import type { Resultado } from "@/lib/datos/material/comun";
+import type { Resultado, ResultadoConChoque } from "@/lib/datos/material/comun";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import {
   buscarPiezas,
@@ -38,7 +38,8 @@ export const fuentesDePedir = (esJefe: boolean): FuentesDePedir =>
 
 export const fuentesDeUsado = (cirugiaId: string): FuentesDeUsado => ({
   piezas: conRed(buscarPiezasUsadas),
-  guardar: conRed((carga, version, clave) =>
-    guardarMaterialUsado(cirugiaId, carga, version, clave),
-  ),
+  guardar: (carga, version, clave, visto) =>
+    guardarMaterialUsado(cirugiaId, carga, version, clave, visto).catch(
+      siFallaLaAccion((): ResultadoConChoque<never> => SIN_CONEXION()),
+    ),
 });
