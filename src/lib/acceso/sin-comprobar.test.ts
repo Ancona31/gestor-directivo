@@ -248,7 +248,10 @@ const acciones: [string, () => Promise<unknown>][] = [
   [
     "deshacer el egreso",
     async () =>
-      (await import("@/app/(personal)/censo/[estancia]/acciones-salidas")).deshacerEgresoAccion(ID),
+      (await import("@/app/(personal)/censo/[estancia]/acciones-salidas")).deshacerEseEgresoAccion(
+        ID,
+        "2026-12-26T12:00:00+00:00",
+      ),
   ],
   [
     "dejar en alta demorada",

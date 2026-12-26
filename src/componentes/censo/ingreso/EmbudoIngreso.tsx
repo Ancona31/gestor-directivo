@@ -214,7 +214,7 @@ import {
   type EstudioCapturado,
 } from "@/lib/dominio/censo/estudios-de-imagen";
 import { abrirCamara, abrirGaleria } from "@/app/(personal)/_piso/FotoDePendiente";
-import { liberarCamaFueraAccion } from "@/app/(personal)/censo/[estancia]/acciones-salidas";
+import { liberarEsaCamaAccion } from "@/app/(personal)/censo/[estancia]/acciones-salidas";
 import { CamasApartadas } from "@/componentes/censo/salidas/CamasApartadas";
 import { camaApartadaDe } from "@/componentes/censo/salidas/camas-apartadas";
 import {
@@ -2177,9 +2177,11 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                 apartadas={apartadas}
                 alUsar={async (c) => {
                   // Se libera ya (queda registrado quién); el ingreso la ocupa al confirmar.
-                  const r = await liberarCamaFueraAccion(c.estanciaId, crypto.randomUUID()).catch(
-                    noSabemos,
-                  );
+                  const r = await liberarEsaCamaAccion(
+                    c.estanciaId,
+                    c.cama,
+                    crypto.randomUUID(),
+                  ).catch(noSabemos);
                   if (!r.ok) return r.error;
                   setLiberadas((x) => [...x, c.cama]);
                   elegir((x) => ({ ...x, cama: c.cama }));

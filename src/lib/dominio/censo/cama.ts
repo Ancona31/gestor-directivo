@@ -63,3 +63,31 @@ export function textoCama(
   if (espera) return textoEsperaCama(espera);
   return fuera ? "Fuera de la unidad, sin cama" : "Espera cama";
 }
+
+/**
+ * Dos pacientes con la misma cama anotada (1358): uno sigue aquí y el otro está en otro servicio con una cama de aquí. La base
+ * ya no deja que pase; lo de antes se ve así hasta que alguien cambie de cama a uno. Una cama prestada por otro servicio que
+ * solo se llama igual no cuenta: la base no la trae en `porAclarar`. Devuelve, por estancia, los nombres con quien la comparte.
+ */
+export function camasCompartidas(
+  pacientes: readonly {
+    estancia_id: string;
+    cama: string | null;
+    paciente: { nombre: string };
+    cama_ajena?: boolean | null;
+  }[],
+  porAclarar: readonly string[],
+): Map<string, string> {
+  const comparten = new Map<string, string>();
+  if (!porAclarar.length) return comparten;
+  const deAqui = pacientes.filter(
+    (p) => p.cama && (!p.cama_ajena || porAclarar.includes(p.estancia_id)),
+  );
+  const igual = (a: string | null, b: string | null) =>
+    a?.trim().toUpperCase() === b?.trim().toUpperCase();
+  for (const p of deAqui) {
+    const otros = deAqui.filter((x) => x.estancia_id !== p.estancia_id && igual(x.cama, p.cama));
+    if (otros.length) comparten.set(p.estancia_id, otros.map((x) => x.paciente.nombre).join(" y "));
+  }
+  return comparten;
+}

@@ -96,6 +96,27 @@ describe("candado de alta: se va sin operarse y luego la salida", () => {
     });
   });
 
+  it("si ya estaba egresado al cerrar el protocolo, contesta el egreso: repetido, o quién lo hizo (1358)", async () => {
+    const YA = {
+      data: null,
+      error: { code: "P0001", message: "El paciente ya egresó del censo" },
+    };
+    const f = clienteFalso({ fn_se_va_sin_operarse: YA, fn_egresar_censo: EGRESO });
+    const r = await egresarCaso(f.cliente, ESTANCIA, PLAN);
+    expect(f.nombres()).toEqual(["fn_se_va_sin_operarse", "fn_egresar_censo"]);
+    expect(r.respuesta.ok).toBe(true);
+  });
+
+  it("si otra persona ya lo egresó no se vuelve a leer: el aviso se queda en la hoja (1358)", async () => {
+    const error = { code: "P0001", message: "Ya estaba egresado: alta a su casa." };
+    const f = clienteFalso({ fn_egresar_censo: { data: null, error } });
+    const r = await egresarCaso(f.cliente, ESTANCIA, { tipo: "alta", medio: "propios_medios" });
+    expect(r).toEqual({
+      respuesta: { ok: false, codigo: "regla", error: error.message },
+      refrescar: false,
+    });
+  });
+
   it("sin motivo no se cierra nada: solo la salida", async () => {
     const f = clienteFalso({ fn_egresar_censo: EGRESO });
     await egresarCaso(f.cliente, ESTANCIA, { tipo: "alta", medio: "propios_medios" });

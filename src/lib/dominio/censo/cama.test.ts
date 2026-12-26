@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { contadorCama, escalonCama, LARGO_MAXIMO_CAMA, recortarCama } from "./cama";
+import {
+  camasCompartidas,
+  contadorCama,
+  escalonCama,
+  LARGO_MAXIMO_CAMA,
+  recortarCama,
+} from "./cama";
 
 describe("cama de hasta 8 caracteres (0500)", () => {
   it("recorta lo escrito y cuenta lo que lleva", () => {
@@ -19,5 +25,32 @@ describe("cama de hasta 8 caracteres (0500)", () => {
     expect(escalonCama("AISLADO3")).toBe("chica");
     expect(escalonCama("WWWWWWWW")).toBe("chica");
     expect(escalonCama(null)).toBe("normal");
+  });
+});
+
+describe("dos pacientes con la misma cama anotada (1358)", () => {
+  const p = (estancia_id: string, cama: string | null, cama_ajena = false) => ({
+    estancia_id,
+    cama,
+    cama_ajena,
+    paciente: { nombre: estancia_id.toUpperCase() },
+  });
+
+  it("dice a cada uno con quién la comparte", () => {
+    const r = camasCompartidas([p("a", "S6"), p("b", "s6 ", true), p("c", "S7")], ["b"]);
+    expect([...r]).toEqual([
+      ["a", "B"],
+      ["b", "A"],
+    ]);
+  });
+
+  it("una cama prestada que solo se llama igual no cuenta, ni quien no tiene cama", () => {
+    expect(camasCompartidas([p("a", "S6"), p("b", "S6", true)], []).size).toBe(0);
+    expect(camasCompartidas([p("a", "S6"), p("b", "S6", true)], ["x"]).size).toBe(0);
+    expect(camasCompartidas([p("a", null), p("b", null, true)], ["b"]).size).toBe(0);
+  });
+
+  it("deja de contar en cuanto uno cambia de cama", () => {
+    expect(camasCompartidas([p("a", "S8"), p("b", "S6", true)], ["b"]).size).toBe(0);
   });
 });

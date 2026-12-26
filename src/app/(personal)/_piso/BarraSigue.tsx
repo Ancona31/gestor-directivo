@@ -150,8 +150,11 @@ function Contenido({ h, ruta }: { h: Mostrado; ruta: string }) {
       const e = await h.deshacer
         .hacer()
         .catch(siFallaLaAccion(() => "No hubo conexión. Intenta de nuevo."));
-      if (e) setError(e);
-      else {
+      if (e) {
+        setError(e);
+        // Si no se deshizo porque alguien ya lo cambió, lo de abajo se ve como está ahora.
+        router.refresh();
+      } else {
         setDeshecho(true);
         router.refresh();
       }

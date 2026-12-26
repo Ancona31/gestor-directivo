@@ -37,7 +37,7 @@ export type ResultadoSalidaUnidad = SalidaDeUnidad & {
 
 /**
  * Sale de la unidad. `salioEn` omitido = ahora (lo pone la base). `guardaCama`: con cama propia es
- * obligatorio (true = apartada, false = se libera). Idempotente por `clave`.
+ * obligatorio (true = apartada, false = se libera). `cama`: la que se veía; solo se libera esa (1358). Idempotente por `clave`.
  */
 export async function salirDeUnidad(
   cliente: ClienteSupabase,
@@ -49,6 +49,7 @@ export async function salirDeUnidad(
     salioEn?: string;
     clave?: string;
     guardaCama?: boolean;
+    cama?: string;
   },
 ): Promise<ResultadoSalidaUnidad> {
   return (await llamar(cliente, "fn_sale_de_unidad", {
@@ -59,6 +60,7 @@ export async function salirDeUnidad(
     ...(d.salioEn ? { p_salio_en: d.salioEn } : {}),
     ...(d.clave ? { p_clave_idempotencia: d.clave } : {}),
     ...(d.guardaCama !== undefined ? { p_guarda_cama: d.guardaCama } : {}),
+    ...(d.cama ? { p_cama: d.cama } : {}),
   })) as ResultadoSalidaUnidad;
 }
 
@@ -80,14 +82,19 @@ export async function regresarAUnidad(
   })) as ResultadoSalidaUnidad;
 }
 
-/** Libera la cama apartada de quien sigue fuera (ficha o "Liberar y usar"). Idempotente por clave. */
+/**
+ * Libera esa cama, apartada de quien sigue fuera (ficha o "Liberar y usar"). Si ya está en otra, no cambia nada y lo dice
+ * (1358). Idempotente por clave.
+ */
 export async function liberarCamaFuera(
   cliente: ClienteSupabase,
   estanciaId: string,
+  cama: string,
   clave?: string,
 ): Promise<ResultadoSalidaUnidad> {
   return (await llamar(cliente, "fn_liberar_cama_fuera", {
     p_estancia: estanciaId,
+    p_cama: cama,
     ...(clave ? { p_clave_idempotencia: clave } : {}),
   })) as ResultadoSalidaUnidad;
 }

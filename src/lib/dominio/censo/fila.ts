@@ -505,6 +505,8 @@ export interface CensoCrudo {
   ocupacion: OcupacionCruda | null;
   /** Camas libres para ofrecer (catálogo, o las usadas en 120 días si no hay catálogo). */
   camas_libres?: string[];
+  /** Quien está en otro servicio con una cama de aquí anotada desde antes de 1358 (estancias). */
+  camas_por_aclarar?: string[];
   contadores_base: { ingresos: number; egresos: number; cirugias_realizadas: number };
   pacientes: FilaCenso[];
   egresos_del_dia: EgresoDelDia[];

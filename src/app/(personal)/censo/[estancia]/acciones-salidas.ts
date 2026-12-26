@@ -125,16 +125,22 @@ export async function egresarAccion(
     egresado: boolean;
     estado: EstadoEstancia;
     egresoEn: string | null;
+    egreso: string | null;
     registradoDespues: boolean;
   }>
 > {
   return entregar(await egresarCaso(await clienteServidor(), estanciaId, plan, AL_CAPTURAR));
 }
 
-/** Deshacer el egreso: cualquiera hasta el corte de las 07:00; después solo el jefe. */
-export async function deshacerEgresoAccion(estanciaId: string): Promise<RespuestaSalida> {
+/** Deshacer ese egreso (el que contestó `egresarAccion`), solo el propio; pasado el corte de las 07:00, solo el jefe. */
+export async function deshacerEseEgresoAccion(
+  estanciaId: string,
+  egreso: string | null,
+): Promise<RespuestaSalida> {
+  if (typeof egreso !== "string" || Number.isNaN(Date.parse(egreso)))
+    return { ok: false, codigo: "dato", error: "Falta qué egreso se deshace." };
   return conCaptura(estanciaId, async (c) => {
-    await deshacerEgreso(c, estanciaId, "Deshecho desde el aviso del egreso");
+    await deshacerEgreso(c, estanciaId, egreso, "Deshecho desde el aviso del egreso");
     return undefined;
   });
 }
@@ -249,13 +255,14 @@ export async function marcarGraveSalidaAccion(
   );
 }
 
-export async function cambiarCamaAccion(
+/** `deOtroServicio`: si la pantalla lo veía en una cama de otro servicio (1358). */
+export async function cambiarDeCamaAccion(
   estanciaId: string,
   cama: string | null,
-  intercambiar = false,
-): Promise<RespuestaSalida<{ cama: string | null; intercambiadaCon: string | null }>> {
+  deOtroServicio: boolean,
+): Promise<RespuestaSalida<{ cama: string | null }>> {
   return entregar(
-    await cambiarCamaCaso(await clienteServidor(), estanciaId, cama, intercambiar, AL_CAPTURAR),
+    await cambiarCamaCaso(await clienteServidor(), estanciaId, cama, deOtroServicio, AL_CAPTURAR),
   );
 }
 
@@ -479,7 +486,7 @@ export async function guardarVigilarAccion(
  * Sale de la unidad: destino, motivo, hora (null = ahora, la pone la base) y si se guarda su cama
  * (null = no tiene cama propia: no se pregunta).
  */
-export async function saleDeUnidadAccion(
+export async function saleDeLaUnidadAccion(
   estanciaId: string,
   d: {
     destino: string;
@@ -487,6 +494,7 @@ export async function saleDeUnidadAccion(
     motivoTexto?: string;
     salioEn: string | null;
     guardaCama: boolean | null;
+    cama: string | null;
   },
   clave: string,
 ): Promise<RespuestaSalida<ResultadoSalidaUnidad>> {
@@ -519,14 +527,15 @@ export async function regresoAUnidadAccion(
 
 /**
  * Libera la cama apartada de quien sigue fuera (su ficha o "Liberar y usar" al elegir cama). Va
- * con la sesión de quien captura: la base comprueba servicio, que esté fuera y con cama.
+ * con la sesión de quien captura: la base comprueba servicio, que esté fuera y que siga en esa cama.
  */
-export async function liberarCamaFueraAccion(
+export async function liberarEsaCamaAccion(
   estanciaId: string,
+  cama: string,
   clave: string,
 ): Promise<RespuestaSalida<ResultadoSalidaUnidad>> {
   return entregar(
-    await liberarCamaFueraCaso(await clienteServidor(), estanciaId, clave, AL_CAPTURAR),
+    await liberarCamaFueraCaso(await clienteServidor(), estanciaId, cama, clave, AL_CAPTURAR),
   );
 }
 

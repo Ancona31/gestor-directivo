@@ -8,13 +8,14 @@
  * tras «Regresó». Al salir se contesta si su cama se guarda o se libera (0191); si se liberó,
  * "Regresó" pide cama.
  */
+import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useRef } from "react";
 import { EstadoResumen } from "@/componentes/ui";
 import { duracionCorta, horaCorta, queYDonde } from "@/lib/dominio/censo";
 import {
   deshacerFueraAccion,
   regresoAUnidadAccion,
-  saleDeUnidadAccion,
+  saleDeLaUnidadAccion,
 } from "@/app/(personal)/censo/[estancia]/acciones-salidas";
 import { EmbudoPasos } from "./EmbudoPasos";
 import {
@@ -50,11 +51,13 @@ export function EmbudoFuera({
   /** Unidades de destino que teclea el jefe (más "Otra"). */
   unidades: readonly string[];
 }) {
-  const borrador = useBorradorSalida(p, "fuera", "Sale de la unidad");
   const clave = useRef(nuevaClave());
   const ahora = useMemo(() => new Date(), []);
   // Solo con cama propia se pregunta si se guarda (en espera o en cama ajena no hay qué guardar).
   const cama = p.camaAjena ? null : p.cama;
+  const router = useRouter();
+  // Si contestó por otra cama, el borrador no se retoma: se vuelve a preguntar por la que tiene.
+  const borrador = useBorradorSalida(p, cama ? `fuera-${cama}` : "fuera", "Sale de la unidad");
   const pasos = useCallback(
     (a: Respuestas) => pasosFuera(a, unidades, ahora, cama),
     [unidades, ahora, cama],
@@ -91,7 +94,13 @@ export function EmbudoFuera({
             const plan = planFuera(a, new Date());
             if (a.fh === OTRA && !plan.salioEn)
               return { ok: false, codigo: "dato", error: "Revisa la hora de salida." };
-            const r = await saleDeUnidadAccion(p.estanciaId, plan, clave.current).catch(noSabemos);
+            const r = await saleDeLaUnidadAccion(
+              p.estanciaId,
+              { ...plan, cama },
+              clave.current,
+            ).catch(noSabemos);
+            // Ya no tiene esa cama: la hoja se pone al día con la que tiene.
+            if (!r.ok && r.codigo === "regla") router.refresh();
             if (r.ok)
               listo({
                 titulo: "Fuera de la unidad",

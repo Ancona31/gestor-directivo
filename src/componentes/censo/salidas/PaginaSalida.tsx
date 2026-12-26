@@ -349,6 +349,7 @@ async function Cuerpo({
     ...identidad(f),
     estado: f.estadoEfectivo,
     estadoMotivo: f.estado_motivo,
+    comparteCama: f.comparteCama,
     espacio: `salidas:${captura.personalId ?? "jefe"}`,
     protocoloPendiente: protocoloPendiente(f),
     // Entrega 6: una revaloración espera a que mejore → «Ya está en condiciones de revalorar».

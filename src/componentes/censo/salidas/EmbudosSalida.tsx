@@ -25,14 +25,14 @@ import {
   actualizarHoyAccion,
   altaDemoradaAccion,
   anularActualizacionAccion,
-  cambiarCamaAccion,
+  cambiarDeCamaAccion,
   cancelarTercerNivelAccion,
   deshacerSinOperarseAccion,
   seVaSinOperarseAccion,
-  deshacerEgresoAccion,
+  deshacerEseEgresoAccion,
   egresarAccion,
   guardarSalidaAccion,
-  liberarCamaFueraAccion,
+  liberarEsaCamaAccion,
   marcarGraveSalidaAccion,
   deshacerCambioServicioAccion,
   otroServicioAccion,
@@ -47,6 +47,7 @@ import {
   deshacerEnCondicionesAccion,
   yaEnCondicionesAccion,
 } from "@/app/(personal)/_piso/acciones-ciclo";
+import { YA_ESTABA_EGRESADO } from "@/lib/dominio/censo/salidas";
 import type { CamaApartada } from "./camas-apartadas";
 import { EmbudoPasos, type ResultadoGuardado } from "./EmbudoPasos";
 import { FotoFormato } from "./FotoFormato";
@@ -98,6 +99,8 @@ export interface PacienteSalida {
   cama: string | null;
   /** La cama es de otro servicio (0151). */
   camaAjena: boolean;
+  /** Con quién tiene anotada la misma cama (1358): se corrige cambiando de cama a uno. */
+  comparteCama?: string | null;
   /** Fuera de la unidad sin cama (0191): la cama que se liberó, o "" si no tenía. */
   fueraSinCama?: string | null;
   /** Espera cama (0193, 0410): «en urgencias (Pasillo 1)», «en recuperación» y desde cuándo. */
@@ -456,11 +459,15 @@ export function EmbudoEgreso({ p, contexto }: { p: PacienteSalida; contexto: Con
                   excluir: ["egresar"],
                   deshacer: {
                     hacer: async () =>
-                      errorDe(await deshacerEgresoAccion(p.estanciaId).catch(noSabemos)),
+                      errorDe(
+                        await deshacerEseEgresoAccion(p.estanciaId, r.valor.egreso).catch(
+                          noSabemos,
+                        ),
+                      ),
                   },
                   textoDeshecho: "Sigue en el censo",
                 });
-            } else if (r.codigo === "regla") {
+            } else if (r.codigo === "regla" && !r.error.startsWith(YA_ESTABA_EGRESADO)) {
               // La base no lo dejó salir (0593): un prioritario del jefe, o un pendiente que esta
               // pantalla no conocía. Se vuelve a leer para mostrarlos; el mensaje dice cuáles.
               router.refresh();
@@ -747,8 +754,19 @@ export function EmbudoCama({
   /** Camas apartadas por una salida de la unidad: "Liberar y usar" (0191). */
   apartadas?: readonly CamaApartada[];
 }) {
-  const borrador = useBorradorSalida(p, "cama", "Cambio de cama");
-  const ahora = p.camaAjena ? (p.cama ?? "sin cama") : (p.cama ?? "espera cama");
+  const router = useRouter();
+  // Lo elegido para una cama de aquí no se retoma si ya está en otro servicio, ni al revés.
+  const borrador = useBorradorSalida(
+    p,
+    p.camaAjena ? "cama-otro-servicio" : "cama",
+    "Cambio de cama",
+  );
+  const ahora = [
+    p.cama ?? (p.camaAjena ? "sin cama" : "espera cama"),
+    p.comparteCama ? `la comparte con ${p.comparteCama}` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
   const pasos = useCallback(
     (a: Respuestas) => pasosCama(a, p.camaAjena ? [] : libres, ahora, p.camaAjena),
     [libres, ahora, p.camaAjena],
@@ -770,11 +788,16 @@ export function EmbudoCama({
                 apartadas={apartadas}
                 alUsar={async (c) => {
                   // Primero se libera (queda registrado quién), luego se usa: la cama única la valida.
-                  const l = await liberarCamaFueraAccion(c.estanciaId, nuevaClave()).catch(
+                  const l = await liberarEsaCamaAccion(c.estanciaId, c.cama, nuevaClave()).catch(
                     noSabemos,
                   );
-                  if (!l.ok) return l.error;
-                  const r = await cambiarCamaAccion(p.estanciaId, c.cama).catch(noSabemos);
+                  if (!l.ok) {
+                    router.refresh();
+                    return l.error;
+                  }
+                  const r = await cambiarDeCamaAccion(p.estanciaId, c.cama, p.camaAjena).catch(
+                    noSabemos,
+                  );
                   if (!r.ok) return r.error;
                   listo({
                     titulo: `Cama ${c.cama}`,
@@ -783,7 +806,11 @@ export function EmbudoCama({
                     color: "azul",
                     deshacer: {
                       hacer: async () =>
-                        errorDe(await cambiarCamaAccion(p.estanciaId, p.cama).catch(noSabemos)),
+                        errorDe(
+                          await cambiarDeCamaAccion(p.estanciaId, p.cama, p.camaAjena).catch(
+                            noSabemos,
+                          ),
+                        ),
                     },
                     textoDeshecho: p.cama ? `Sigue en la cama ${p.cama}` : "Sigue esperando cama",
                   });
@@ -795,7 +822,9 @@ export function EmbudoCama({
           alGuardar={async (a, o) => {
             const cama =
               o?.valor === "__espera" ? null : o && o.valor !== OTRA ? o.valor : camaElegida(a);
-            const r = await cambiarCamaAccion(p.estanciaId, cama).catch(noSabemos);
+            const r = await cambiarDeCamaAccion(p.estanciaId, cama, p.camaAjena).catch(noSabemos);
+            // Ya está en otro servicio, o ya regresó: el aviso dice dónde y la hoja se pone al día.
+            if (!r.ok && r.codigo === "regla") router.refresh();
             if (r.ok)
               listo({
                 titulo: r.valor.cama
@@ -811,7 +840,9 @@ export function EmbudoCama({
                 color: "azul",
                 deshacer: {
                   hacer: async () =>
-                    errorDe(await cambiarCamaAccion(p.estanciaId, p.cama).catch(noSabemos)),
+                    errorDe(
+                      await cambiarDeCamaAccion(p.estanciaId, p.cama, p.camaAjena).catch(noSabemos),
+                    ),
                 },
                 textoDeshecho: p.cama ? `Sigue en la cama ${p.cama}` : "Sigue esperando cama",
               });

@@ -975,7 +975,16 @@ function Contenido({
           color: "morado",
           vacio: "Nadie está en cama de otro servicio.",
           filas: enOtro.map((p) =>
-            filaCenso(p, [p.cama ?? "Sin cama", textoDiagnostico(p)].join(" · ")),
+            filaCenso(
+              p,
+              [
+                p.cama ?? "Sin cama",
+                p.comparteCama ? `la comparte con ${p.comparteCama}` : null,
+                textoDiagnostico(p),
+              ]
+                .filter(Boolean)
+                .join(" · "),
+            ),
           ),
         };
       case "fue":

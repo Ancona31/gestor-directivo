@@ -1120,12 +1120,15 @@ export async function marcarSalidaOperado(
 }
 
 // ── Cama ───────────────────────────────────────────────────────────────────────
-/** cama null o "" = en espera. Ocupada: lanza cama_ocupada, salvo `intercambiar`. */
+/**
+ * cama null o "" = en espera. Ocupada: lanza cama_ocupada, salvo `intercambiar`. `deOtroServicio`: si la pantalla lo veía
+ * en una cama de otro servicio; si ya no es así, la base no la cambia y dice dónde está (1358).
+ */
 export async function cambiarCama(
   cliente: ClienteSupabase,
   estanciaId: string,
   cama: string | null,
-  opciones: { intercambiar?: boolean; version?: number } = {},
+  opciones: { intercambiar?: boolean; version?: number; deOtroServicio?: boolean } = {},
 ): Promise<{ cama: string | null; intercambiadaCon: string | null; camaDeLaOtra: string | null }> {
   const r = (await llamar(
     cliente,
@@ -1135,6 +1138,7 @@ export async function cambiarCama(
       p_cama: cama ?? "",
       p_intercambiar: opciones.intercambiar,
       p_version: opciones.version,
+      p_de_otro_servicio: opciones.deOtroServicio,
     }),
   )) as unknown as {
     cama: string | null;
@@ -1145,7 +1149,7 @@ export async function cambiarCama(
 }
 
 // ── Egreso ─────────────────────────────────────────────────────────────────────
-/** Alta, defunción, traslado o alta voluntaria. Repetir con el mismo tipo no hace nada. */
+/** Alta, defunción, traslado o alta voluntaria. Repetir la misma persona lo mismo no hace nada (1358). */
 export interface DatosEgreso {
   tipo: TipoEgreso;
   /** Obligatorio salvo defunción (no aplica). Sugerido: `ambulanciaSugerida(cie10)`. */
@@ -1173,7 +1177,8 @@ export interface DatosEgreso {
 /**
  * Egreso (alta, defunción, traslado, alta voluntaria) con medio y decisión sobre los pendientes;
  * nunca bloquea. Con ambulancia que aún no está: NO egresa, queda "alta demorada · Sin
- * ambulancia" (y el pendiente "Solicitar ambulancia" si no se ha pedido). Repetir no hace nada.
+ * ambulancia" (y el pendiente "Solicitar ambulancia" si no se ha pedido). Repetir lo mismo no hace
+ * nada; si ya lo egresó otra persona, lanza y dice quién, cuándo y qué quedó (1358).
  */
 export async function egresar(
   cliente: ClienteSupabase,
@@ -1185,6 +1190,8 @@ export async function egresar(
   estado: EstadoEstancia;
   pendientesCerrados: number;
   egresoEn: string | null;
+  /** Cuál egreso es (su captura, tal como la contesta la base): va en «Deshacer». */
+  egreso: string | null;
   registradoDespues: boolean;
 }> {
   // Pasa a otro servicio (0556): su propia función (servicio que lo recibe y su cama, sin medio).
@@ -1226,6 +1233,7 @@ export async function egresar(
     estado: EstadoEstancia;
     pendientes_cerrados: number;
     egreso_en?: string | null;
+    egreso_capturado_en?: string | null;
     registrado_despues?: boolean | null;
   };
   return {
@@ -1234,6 +1242,7 @@ export async function egresar(
     estado: r.estado,
     pendientesCerrados: r.pendientes_cerrados,
     egresoEn: r.egreso_en ?? null,
+    egreso: r.egreso_capturado_en ?? null,
     registradoDespues: r.registrado_despues === true,
   };
 }
@@ -1296,16 +1305,20 @@ export async function marcarPreparacion(
   });
 }
 
-/** Cualquiera hasta el siguiente corte de las 07:00; después solo el jefe y con motivo. */
+/**
+ * Deshace ese egreso (`egreso`, el que contestó `egresar`) y solo el propio (1358), hasta el siguiente corte de las 07:00;
+ * después solo el jefe y con motivo. Si ya se deshizo o hay otro, no cambia nada y lo dice.
+ */
 export async function deshacerEgreso(
   cliente: ClienteSupabase,
   estanciaId: string,
+  egreso: string,
   motivo?: string,
 ): Promise<Estancia> {
   return llamar(
     cliente,
     "fn_deshacer_egreso",
-    sinVacios({ p_estancia: estanciaId, p_motivo: motivo }),
+    sinVacios({ p_estancia: estanciaId, p_motivo: motivo, p_egreso: egreso }),
   );
 }
 

@@ -106,6 +106,9 @@ export type Database = {
 "apartar_guardias":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"apuntar_camas_por_aclarar":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
 "archivos_de_solicitud_externa":
 { Args: { "p_solicitud": string }; Returns: {
               "anulado": boolean,"archivo_id": string,"bytes": number,"mime": string,"punto": string,"subido_en": string
@@ -148,6 +151,9 @@ export type Database = {
                            },
 "avisar_solicitudes":
 { Args: { "p_cambiadas": Json }; Returns: undefined
+                           },
+"avisar_ya_egresado":
+{ Args: { "p_estancia": string }; Returns: undefined
                            },
 "avisos_de":
 { Args: { "cfg": Json,"labs": Json,"p_vpa": Json,"p_vpo": Json }; Returns: Json
@@ -237,6 +243,12 @@ export type Database = {
                            },
 "cama_censable":
 { Args: { "cama": string,"servicio": string }; Returns: boolean
+                           },
+"cama_del_servicio":
+{ Args: { "p_cama": string,"p_servicio": string }; Returns: boolean
+                           },
+"cama_por_aclarar":
+{ Args: { "p_cama": string,"p_estancia": string,"p_servicio": string }; Returns: boolean
                            },
 "camas_apartadas":
 { Args: { "servicio": string }; Returns: Json
@@ -1579,7 +1591,7 @@ export type Database = {
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
 "fn_cambiar_cama":
-{ Args: { "p_cama": string,"p_estancia": string,"p_intercambiar"?: boolean,"p_version"?: number }; Returns: Json
+{ Args: { "p_cama": string,"p_de_otro_servicio"?: boolean,"p_estancia": string,"p_intercambiar"?: boolean,"p_version"?: number }; Returns: Json
                            },
 "fn_cambiar_datos_colegiada":
 { Args: { "p_clave"?: string,"p_grupo": string,"p_nombre": string,"p_persona": string,"p_servicio_origen_nombre": string,"p_visto"?: Json }; Returns: undefined
@@ -1824,7 +1836,7 @@ export type Database = {
 { Args: { "p_diferida": string }; Returns: Json
                            },
 "fn_deshacer_egreso":
-{ Args: { "p_estancia": string,"p_motivo"?: string }; Returns: Database["public"]['Tables']["estancias"]['Row']
+{ Args: { "p_egreso"?: string,"p_estancia": string,"p_motivo"?: string }; Returns: Database["public"]['Tables']["estancias"]['Row']
                           SetofOptions: {
         from: "*"
         to: "estancias"
@@ -2094,7 +2106,7 @@ export type Database = {
 { Args: { "p_recibe": boolean }; Returns: boolean
                            },
 "fn_liberar_cama_fuera":
-{ Args: { "p_clave_idempotencia"?: string,"p_estancia": string }; Returns: Json
+{ Args: { "p_cama"?: string,"p_clave_idempotencia"?: string,"p_estancia": string }; Returns: Json
                            },
 "fn_ligar_cirugia":
 { Args: { "p_cirugia": string,"p_estancia": string,"p_version"?: number }; Returns: Json
@@ -2692,7 +2704,7 @@ export type Database = {
 { Args: { "persona": string }; Returns: number
                            },
 "fn_sale_de_unidad":
-{ Args: { "p_clave_idempotencia"?: string,"p_destino": string,"p_estancia": string,"p_guarda_cama"?: boolean,"p_motivo": Database["public"]['Enums']["motivo_salida_unidad"],"p_motivo_texto"?: string,"p_salio_en"?: string }; Returns: Json
+{ Args: { "p_cama"?: string,"p_clave_idempotencia"?: string,"p_destino": string,"p_estancia": string,"p_guarda_cama"?: boolean,"p_motivo": Database["public"]['Enums']["motivo_salida_unidad"],"p_motivo_texto"?: string,"p_salio_en"?: string }; Returns: Json
                            },
 "fn_salida_operado":
 { Args: { "p_cirugia"?: string,"p_estancia": string,"p_motivo"?: string,"p_salida": Database["public"]['Enums']["salida_operado"] }; Returns: Json
@@ -5362,6 +5374,9 @@ export type Database = {
 "texto_de_busqueda":
 { Args: { "base": string,"sinonimos": (string)[] }; Returns: string
                            },
+"texto_del_egreso":
+{ Args: { "p_estancia": string }; Returns: string
+                           },
 "texto_destino":
 { Args: { "t": string }; Returns: string
                            },
@@ -5376,6 +5391,9 @@ export type Database = {
                            },
 "texto_pendiente_normalizado":
 { Args: { "t": string }; Returns: string
+                           },
+"texto_quien_y_cuando":
+{ Args: { "p": Json,"p_el": string,"p_tu": string }; Returns: string
                            },
 "texto_raices":
 { Args: { "q": string }; Returns: string
@@ -6075,6 +6093,32 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "unidades"
       referencedColumns: ["id"]
+    }
+                  ]
+                },"camas_por_aclarar": {
+                  Row: {
+                    "anotada_en": string,"cama": string,"estancia_id": string,"servicio_id": string,"unidad_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "anotada_en"?: string,"cama": string,"estancia_id": string,"servicio_id": string,"unidad_id": string
+                  }
+                  Update: {
+                    "anotada_en"?: string,"cama"?: string,"estancia_id"?: string,"servicio_id"?: string,"unidad_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "camas_por_aclarar_estancia_id_servicio_id_fkey"
+      columns: ["estancia_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "estancias"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "camas_por_aclarar_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
     }
                   ]
                 },"cambios_de_servicio": {
