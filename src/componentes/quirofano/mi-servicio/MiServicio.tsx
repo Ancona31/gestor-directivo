@@ -1172,11 +1172,7 @@ function MiServicioEscritorio({
     if (hoja.tipo === "ficha") {
       const c = cirugiaDe(hoja.programacionId);
       return c && !c.guardando ? (
-        <FichaMs
-          key={`${c.programacionId}-${c.version}`}
-          cirugia={c}
-          alCerrar={() => setHoja(null)}
-        />
+        <FichaMs key={c.programacionId} cirugia={c} alCerrar={() => setHoja(null)} />
       ) : null;
     }
     if (hoja.tipo === "prestado") {

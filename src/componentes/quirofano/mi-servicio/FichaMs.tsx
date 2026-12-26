@@ -57,6 +57,12 @@ export function FichaMs({ cirugia: c, alCerrar }: { cirugia: CirugiaMs; alCerrar
     <MaterialFichaMs cirugia={c} puede={m.puede} marca={l.generadoEn} alGuardar={m.refrescar} />
   );
   const [duracion, setDuracion] = useState(c.duracionMin);
+  // La ficha sigue abierta aunque otra persona cambie el tiempo: no se pierde lo que se está escribiendo.
+  const [leida, setLeida] = useState(c.duracionMin);
+  if (leida !== c.duracionMin) {
+    setLeida(c.duracionMin);
+    setDuracion(c.duracionMin);
+  }
   const sala = l.salas.find((s) => s.id === c.salaId)?.nombre ?? "Sala";
   const nombre = c.paciente.nombre ?? c.paciente.iniciales;
   const viva = c.estadoChip === "programada";

@@ -461,13 +461,6 @@ for (const [nombre, viewport] of [
     await guardarSiglas.click();
     await expect.poll(dicen).toBe("CGB");
 
-    // Los donadores no llevan versión: la tarjeta, como encendido.
-    await donadores(ana, e, async () => {
-      psql(
-        `update public.mesa_cirugia_datos set donadores = 1 where ref_id = '${uuid(e.cx.rosa)}'`,
-      );
-    });
-
     // La cola: otra persona solo le cambió el orden. También la tarjeta, y «Poner el mío» guarda.
     const { guardado, abrir, subir } = colaAMano(e, telefono);
     await abrir(ana);
