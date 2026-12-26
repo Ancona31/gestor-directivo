@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { Boton, Campo, EnlaceTransicion, EstadoVacio, Hoja, Icono } from "@/componentes/ui";
+import { congelar } from "@/lib/dominio/guardado";
+import { textosDeServicio, type ServicioVisto } from "@/lib/dominio/quirofano/choque-servicio";
 import type { ServicioMesa } from "@/lib/dominio/quirofano/mesa/tipos";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import {
@@ -9,6 +11,7 @@ import {
   guardarServicioMesaAccion,
 } from "@/lib/servidor/quirofano/mesa/configuracion";
 import { ChipServicio } from "../ChipServicio";
+import { iconoDe } from "../iconos/catalogo";
 import { IconoServicio } from "../iconos/IconoServicio";
 import { SelectorIcono } from "../iconos/SelectorIcono";
 import {
@@ -16,6 +19,7 @@ import {
   useConfiguracionMesa,
   type DatosConfiguracionMesa,
   type PropsSeccion,
+  type SinPisar,
 } from "./comun";
 import "../mesa.css";
 import "./configuracion-mesa.css";
@@ -85,8 +89,35 @@ export function ConfiguracionMesa({
   );
 }
 
+/** Guarda un dato de un servicio: solo choca si otra persona cambió ese mismo dato (1464). */
+function guardarServicio(sinPisar: SinPisar, s: ServicioMesa, nuevo: ServicioVisto) {
+  const visto = congelar<ServicioVisto>({
+    ...("icono" in nuevo ? { icono: s.icono } : {}),
+    ...("abreviatura" in nuevo ? { abreviatura: s.abreviatura } : {}),
+    ...("responde_compromisos" in nuevo ? { responde_compromisos: s.respondeCompromisos } : {}),
+  });
+  return sinPisar.guardar({
+    envio: ["servicio-mesa", s.id, visto, nuevo],
+    visto,
+    lanzar: (visto, clave) =>
+      guardarServicioMesaAccion({
+        servicioHospitalId: s.id,
+        datos: {
+          icono: nuevo.icono,
+          abreviatura: nuevo.abreviatura,
+          respondeCompromisos: nuevo.responde_compromisos,
+        },
+        version: s.version,
+        visto,
+        clave,
+      }).catch(fallaDeAccionCallada),
+    textos: (c, visto) =>
+      textosDeServicio(c, nuevo, visto, s.nombre, (x) => iconoDe(x)?.nombre ?? x),
+  });
+}
+
 // ── D. Servicios de apoyo ──────────────────────────────────────────────────────
-function Apoyo({ config, editable, alGuardar, avisar }: PropsSeccion) {
+function Apoyo({ config, editable, alGuardar, avisar, sinPisar }: PropsSeccion) {
   const apoyo = config.servicios.filter((s) => s.respondeCompromisos);
   const otros = config.servicios.filter((s) => !s.respondeCompromisos);
   const [icono, setIcono] = useState<ServicioMesa | null>(null);
@@ -97,11 +128,7 @@ function Apoyo({ config, editable, alGuardar, avisar }: PropsSeccion) {
   const [guardando, setGuardando] = useState(false);
 
   async function responde(s: ServicioMesa, si: boolean) {
-    const r = await guardarServicioMesaAccion({
-      servicioHospitalId: s.id,
-      datos: { respondeCompromisos: si },
-      version: s.version,
-    }).catch(fallaDeAccionCallada);
+    const r = await guardarServicio(sinPisar, s, { responde_compromisos: si });
     if (!r) return;
     if (!r.ok) return avisar("No se guardó", "rojo", r.mensaje);
     await alGuardar();
@@ -109,8 +136,11 @@ function Apoyo({ config, editable, alGuardar, avisar }: PropsSeccion) {
       si ? `${s.nombre} responde compromisos` : `${s.nombre} ya no responde compromisos`,
       "verde",
       undefined,
-      // Quitar uno avisa con «Deshacer»: vuelve a responder compromisos.
-      si ? undefined : () => void responde({ ...s, version: undefined }, true),
+      // Quitar uno avisa con «Deshacer»: vuelve a responder compromisos. Si otra persona ya lo había quitado, no hay nada
+      // que deshacer.
+      si || !r.cambio
+        ? undefined
+        : () => void responde({ ...s, respondeCompromisos: false, version: undefined }, true),
     );
   }
 
@@ -288,7 +318,7 @@ function Apoyo({ config, editable, alGuardar, avisar }: PropsSeccion) {
           abierto={!!icono}
           alCerrar={() => setIcono(null)}
           servicio={icono}
-          alElegir={(clave) => void guardarIcono(icono, clave, alGuardar, avisar)}
+          alElegir={(clave) => void guardarIcono(icono, clave, alGuardar, avisar, sinPisar)}
           cabecera={
             <CampoSiglas
               key={icono.id}
@@ -297,7 +327,12 @@ function Apoyo({ config, editable, alGuardar, avisar }: PropsSeccion) {
                 setIcono((x) => (x ? { ...x, abreviatura, version: (x.version ?? 0) + 1 } : x));
                 await alGuardar();
               }}
+              alDejar={async () => {
+                setIcono(null);
+                await alGuardar();
+              }}
               avisar={avisar}
+              sinPisar={sinPisar}
             />
           }
         />
@@ -311,14 +346,12 @@ async function guardarIcono(
   clave: string | null,
   alGuardar: () => Promise<void>,
   avisar: PropsSeccion["avisar"],
+  sinPisar: SinPisar,
 ) {
   if (s.icono === clave) return;
-  const r = await guardarServicioMesaAccion({
-    servicioHospitalId: s.id,
-    datos: { icono: clave },
-    version: s.version,
-  }).catch(fallaDeAccionCallada);
+  const r = await guardarServicio(sinPisar, s, { icono: clave });
   if (!r) return;
+  if (!r.ok && r.choque) return alGuardar();
   if (!r.ok) return avisar("No se guardó el icono", "rojo", r.mensaje);
   await alGuardar();
   avisar(clave ? `Icono de ${s.nombre} guardado` : `${s.nombre} queda sin icono`);
@@ -331,11 +364,16 @@ async function guardarIcono(
 function CampoSiglas({
   servicio: s,
   alGuardado,
+  alDejar,
   avisar,
+  sinPisar,
 }: {
   servicio: ServicioMesa;
   alGuardado(abreviatura: string): Promise<void>;
+  /** Otra persona ya las cambió y se dejaron las suyas. */
+  alDejar(): Promise<void>;
   avisar: PropsSeccion["avisar"];
+  sinPisar: SinPisar;
 }) {
   const [siglas, setSiglas] = useState(s.abreviatura);
   const [error, setError] = useState<string | null>(null);
@@ -346,18 +384,15 @@ function CampoSiglas({
     if (!valida || limpia === s.abreviatura) return;
     setGuardando(true);
     setError(null);
-    const r = await guardarServicioMesaAccion({
-      servicioHospitalId: s.id,
-      datos: { abreviatura: limpia },
-      version: s.version,
-    }).catch(fallaDeAccionCallada);
+    const nuevas = limpia.charAt(0).toUpperCase() + limpia.slice(1);
+    const r = await guardarServicio(sinPisar, s, { abreviatura: nuevas });
     setGuardando(false);
     if (!r) return setError("No se pudo. Vuelve a intentarlo.");
+    if (!r.ok && r.choque) return alDejar();
     if (!r.ok) return setError(r.mensaje);
-    const nueva = limpia.charAt(0).toUpperCase() + limpia.slice(1);
-    setSiglas(nueva);
-    await alGuardado(nueva);
-    avisar(`Siglas de ${s.nombre}: ${nueva}`);
+    setSiglas(nuevas);
+    await alGuardado(nuevas);
+    avisar(`Siglas de ${s.nombre}: ${nuevas}`);
   };
   return (
     <div className="cm-siglas-caja" data-campo-siglas="">
@@ -391,7 +426,7 @@ function CampoSiglas({
 }
 
 // ── E. Icono por servicio quirúrgico ───────────────────────────────────────────
-function IconosQuirurgicos({ config, editable, alGuardar, avisar }: PropsSeccion) {
+function IconosQuirurgicos({ config, editable, alGuardar, avisar, sinPisar }: PropsSeccion) {
   const [icono, setIcono] = useState<ServicioMesa | null>(null);
   const quirurgicos = config.servicios.filter((s) => s.opera);
   return (
@@ -426,7 +461,7 @@ function IconosQuirurgicos({ config, editable, alGuardar, avisar }: PropsSeccion
           abierto={!!icono}
           alCerrar={() => setIcono(null)}
           servicio={icono}
-          alElegir={(clave) => void guardarIcono(icono, clave, alGuardar, avisar)}
+          alElegir={(clave) => void guardarIcono(icono, clave, alGuardar, avisar, sinPisar)}
           cabecera={
             <CampoSiglas
               key={icono.id}
@@ -435,7 +470,12 @@ function IconosQuirurgicos({ config, editable, alGuardar, avisar }: PropsSeccion
                 setIcono((x) => (x ? { ...x, abreviatura, version: (x.version ?? 0) + 1 } : x));
                 await alGuardar();
               }}
+              alDejar={async () => {
+                setIcono(null);
+                await alGuardar();
+              }}
               avisar={avisar}
+              sinPisar={sinPisar}
             />
           }
         />

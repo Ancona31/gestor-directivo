@@ -37,11 +37,7 @@ quirofano mover-deshacer
 quirofano sala-dias
 quirofano sala-dias-deshacer
 quirofano sala-servicios-deshacer
-quirofano servicio-icono-siglas
-quirofano servicio-nombre
-quirofano servicios-elegir
 quirofano tiempo-y-mover
-quirofano vigencias-externa
 material contrato-tras-mover
 material empresa
 material equivalencia

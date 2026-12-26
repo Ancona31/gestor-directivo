@@ -13,6 +13,7 @@ import type { Json } from "@/tipos/bd";
 import type { Visto } from "@/lib/dominio/guardado";
 import { nombresDelChoque } from "@/lib/datos/quirofano/choque-codigo";
 import { codigosVistosValidos, type CodigosVistos } from "@/lib/dominio/quirofano/choque-codigo";
+import type { ServicioVisto } from "@/lib/dominio/quirofano/choque-servicio";
 import type { HorarioVisto, ReglasVistas } from "@/lib/dominio/quirofano/mesa/choque-horario";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import type {
@@ -647,9 +648,12 @@ export async function guardarServicioMesa(
     servicioHospitalId: string;
     datos: { icono?: string | null; respondeCompromisos?: boolean; abreviatura?: string };
     version?: number;
+    /** Lo que se toca, como se veía (1464). */
+    visto?: Visto<ServicioVisto>;
+    clave?: string;
   },
-): Promise<ResultadoMesa> {
-  if (!esId(d?.servicioHospitalId) || !d.datos) return DATOS;
+): Promise<ResultadoMesa<{ cambio: boolean }>> {
+  if (!esId(d?.servicioHospitalId) || !d.datos || !vistoYClaveValidos(d)) return DATOS;
   const p: Record<string, unknown> = {};
   if (d.datos.icono !== undefined) {
     if (d.datos.icono !== null && !/^[a-z0-9-]{1,40}$/.test(d.datos.icono)) return DATOS;
@@ -658,11 +662,17 @@ export async function guardarServicioMesa(
   if (d.datos.respondeCompromisos !== undefined)
     p.responde_compromisos = d.datos.respondeCompromisos === true;
   if (d.datos.abreviatura !== undefined) p.abreviatura = String(d.datos.abreviatura).trim();
-  const { error } = await cliente.schema("app").rpc("fn_mesa_guardar_servicio", {
+  const { data, error } = await cliente.schema("app").rpc("fn_mesa_guardar_servicio", {
     p_servicio_hospital: d.servicioHospitalId,
     p_datos: p as never,
     p_version: version(d.version),
+    p_visto: d.visto as Json | undefined,
+    p_clave: d.clave,
   });
   if (error) return fallo(error);
-  return { ok: true, avisos: [] };
+  return {
+    ok: true,
+    avisos: [],
+    cambio: (data as { cambio?: boolean } | null)?.cambio === true,
+  };
 }

@@ -1,9 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { useChoque } from "@/componentes/quirofano/useChoque";
 import { Aviso, FilaLista, Lista, Stepper } from "@/componentes/ui";
+import { congelar } from "@/lib/dominio/guardado";
+import { textosDeVigencia, type VigenciasVistas } from "@/lib/dominio/quirofano/choque-servicio";
 import { fechaDiaMes } from "@/lib/dominio/quirofano/dia";
 import { NOMBRE_PUNTO, venceEl, type VigenciasMeses } from "@/lib/dominio/quirofano/vigencias";
+import { SIN_SABER_SI_SE_GUARDO } from "@/lib/dominio/quirofano/sin-respuesta";
+import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { guardarVigenciasExterna } from "@/lib/servidor/quirofano/solicitud-externa";
 
 type Valores = VigenciasMeses & { espera: number };
@@ -21,23 +26,47 @@ export function Vigencias({
   puedeEditar,
   prolongada,
   hoy,
+  zona,
 }: {
   inicial: Valores;
   puedeEditar: boolean;
   prolongada: number;
   hoy: string;
+  zona?: string;
 }) {
   const [v, setV] = useState<Valores>(inicial);
   const [estado, setEstado] = useState<{ tono: "exito" | "error"; texto: string } | null>(null);
+
+  const { guardar, tarjeta } = useChoque(zona);
+  const toques = useRef(0);
 
   async function cambiar(clave: keyof Valores, valor: number) {
     const anterior = v;
     const nuevo = { ...v, [clave]: valor };
     setV(nuevo);
     setEstado(null);
-    const r = await guardarVigenciasExterna(nuevo, null);
-    if (r.ok) setEstado({ tono: "exito", texto: "Guardado." });
-    else {
+    const toque = ++toques.current;
+    const visto = congelar<VigenciasVistas>({ [clave]: anterior[clave] });
+    const r = await guardar({
+      envio: ["vigencias", visto, nuevo],
+      visto,
+      lanzar: (visto, clave) =>
+        guardarVigenciasExterna(nuevo, null, { visto, clave }).catch(
+          siFallaLaAccion<Awaited<ReturnType<typeof guardarVigenciasExterna>>>(() => ({
+            ok: false,
+            error: SIN_SABER_SI_SE_GUARDO,
+          })),
+        ),
+      textos: (c, visto) => textosDeVigencia(c, valor, visto),
+    });
+    if (r.ok) {
+      // Las demás, como quedaron: otra persona pudo cambiarlas.
+      if (toque === toques.current) setV(r.valor);
+      setEstado({ tono: "exito", texto: "Guardado." });
+    } else if ("choque" in r && r.choque && r.choque.tipo !== "egresado") {
+      const [{ ahora }] = r.choque.datos;
+      setV((x) => ({ ...x, [clave]: typeof ahora === "number" ? ahora : anterior[clave] }));
+    } else {
       setV(anterior);
       setEstado({ tono: "error", texto: r.error });
     }
@@ -97,6 +126,7 @@ export function Vigencias({
           {estado.texto}
         </Aviso>
       ) : null}
+      {tarjeta}
     </div>
   );
 }

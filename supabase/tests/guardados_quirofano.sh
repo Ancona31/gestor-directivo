@@ -173,10 +173,14 @@ caso mover-deshacer "Beto la pasó a otro día; Ana deshace su cambio y la regre
 
 vigencia() { q -c "select quirofano ->> 'vigencia_$1' from public.configuracion_servicio where servicio_id = '$S'"; }
 primero ana "app.fn_configurar_vigencias_externa(6, 3, 3, 20, null)"
-primero ana "app.fn_configurar_vigencias_externa(9, 3, 3, 20, null)"
-beto "app.fn_configurar_vigencias_externa(6, 3, 4, 20, null)" >/dev/null
+primero ana "app.fn_configurar_vigencias_externa(9, 3, 3, 20, null, '{\"vpo\":6}')"
+beto "app.fn_configurar_vigencias_externa(6, 3, 4, 20, null, '{\"laboratorios\":3}')" >/dev/null
 caso vigencias-externa "Ana cambia la preoperatoria; Beto, los laboratorios: vuelve la preoperatoria de antes" \
   "$([[ "$(vigencia vpo_meses) $(vigencia labs_meses)" == "9 4" ]] && echo t || echo f)"
+a_la_vez "app.fn_configurar_vigencias_externa(12, 3, 4, 20, null, '{\"vpo\":9}')" \
+  "app.fn_configurar_vigencias_externa(1, 3, 4, 20, null, '{\"vpo\":9}')"
+caso vigencias-a-la-vez "los dos cambian la misma vigencia en el mismo momento: queda la segunda" \
+  "$([[ "$(<"$TMP/beto")" == "RECHAZO PT409"* && "$(vigencia vpo_meses)" == 12 ]] && echo t || echo f)"
 
 F="$(dia 7)"
 primero ana "app.fn_ms_cerrar_fecha('$SALA', '$F', null, 'Fumigación')"
@@ -217,20 +221,31 @@ echo "Servicios del hospital"
 SOBRA="$(servicio "quitado_en is null and servicio_argus_id is null and id not in ('$TYO', '$URO', '$CG') order by nombre limit 1")"
 LISTA="$(q -c "select string_agg(quote_literal(id), ',') from public.servicios_hospital
   where unidad_id = '$U' and quitado_en is null and id <> '$SOBRA'")"
+VISTO="$(q -c "select jsonb_build_object('marcados', jsonb_agg(id)) from public.servicios_hospital where unidad_id = '$U' and quitado_en is null")"
 NUEVO="$(entra ana "app.fn_guardar_servicio_hospital(null, '{\"nombre\":\"Clínica Nueva\",\"abreviatura\":\"Cnv\"}', null)")"
-beto "app.fn_elegir_servicios_hospital(array[$LISTA]::uuid[])" >/dev/null
+beto "app.fn_elegir_servicios_hospital(array[$LISTA]::uuid[], '$VISTO')" >/dev/null
 caso servicios-elegir "Ana agrega un servicio; Beto desmarca otro y el de Ana se quita" \
   "$(quedo "select (select quitado_en is null from public.servicios_hospital where id = '$NUEVO')
      and (select quitado_en is not null from public.servicios_hospital where id = '$SOBRA')")"
 
-primero ana "app.fn_guardar_servicio_hospital('$CG', '{\"nombre\":\"Cirugía de Ana\"}', null)"
-beto "app.fn_guardar_servicio_hospital('$CG', '{\"nombre\":\"Cirugía de Beto\"}', null)" >/dev/null
+# Los dos quitan, a la vez, uno distinto.
+VISTO="$(q -c "select jsonb_build_object('marcados', jsonb_agg(id)) from public.servicios_hospital where unidad_id = '$U' and quitado_en is null")"
+menos() { echo "select array(select x::uuid from jsonb_array_elements_text('$VISTO'::jsonb -> 'marcados') x where x <> '$1')"; }
+a_la_vez "app.fn_elegir_servicios_hospital(($(menos "$NUEVO")), '$VISTO')" "app.fn_elegir_servicios_hospital(($(menos "$CG")), '$VISTO')"
+caso servicios-a-la-vez "los dos desmarcan uno distinto en el mismo momento y vuelve el de Ana" \
+  "$(quedo "select count(*) = 2 from public.servicios_hospital where id in ('$NUEVO', '$CG') and quitado_en is not null")"
+primero ana "app.fn_elegir_servicios_hospital(($(menos "$NUEVO")), jsonb_build_object('marcados', ($(menos "$CG"))))"
+
+NOMBRE="$(q -c "select jsonb_build_object('nombre', nombre) from public.servicios_hospital where id = '$CG'")"
+primero ana "app.fn_guardar_servicio_hospital('$CG', '{\"nombre\":\"Cirugía de Ana\"}', null, '$NOMBRE')"
+beto "app.fn_guardar_servicio_hospital('$CG', '{\"nombre\":\"Cirugía de Beto\"}', null, '$NOMBRE')" >/dev/null
 caso servicio-nombre "los dos cambian el nombre del servicio: queda el segundo" \
   "$(quedo "select nombre = 'Cirugía de Ana' from public.servicios_hospital where id = '$CG'")"
 
 V="$(version servicios_hospital "$URO")"
-primero ana "app.fn_mesa_guardar_servicio('$URO', '{\"icono\":\"rinon\"}', $V)"
-beto "app.fn_mesa_guardar_servicio('$URO', '{\"abreviatura\":\"Urg\"}', $V)" >/dev/null
+DEL_SERVICIO="$(q -c "select jsonb_build_object('icono', icono, 'abreviatura', abreviatura) from public.servicios_hospital where id = '$URO'")"
+primero ana "app.fn_mesa_guardar_servicio('$URO', '{\"icono\":\"rinon\"}', $V, '$DEL_SERVICIO')"
+beto "app.fn_mesa_guardar_servicio('$URO', '{\"abreviatura\":\"Urg\"}', $V, '$DEL_SERVICIO')" >/dev/null
 caso servicio-icono-siglas "Ana cambia el icono y a Beto se le rechazan las siglas" \
   "$(quedo "select icono = 'rinon' and abreviatura = 'Urg' from public.servicios_hospital where id = '$URO'")"
 

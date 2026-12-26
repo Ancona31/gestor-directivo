@@ -64,16 +64,29 @@ export async function guardarServicioHospitalAccion(
   servicioId: string | null,
   datos: DatosServicioHospital,
   version: number | null,
+  sinPisar?: Parameters<typeof casos.guardarServicioHospital>[4],
 ): Promise<Resultado<{ id: string }>> {
-  return casos.guardarServicioHospital(await clienteServidor(), servicioId, datos, version);
+  return casos.guardarServicioHospital(
+    await clienteServidor(),
+    servicioId,
+    datos,
+    version,
+    sinPisar,
+  );
 }
 
 /** Quita (desmarca) un servicio. La base dice por qué no, si tiene salas, cirugías o personas. */
-export async function quitarServicioHospitalAccion(servicioId: string): Promise<Resultado> {
-  return casos.quitarServicioHospital(await clienteServidor(), servicioId);
+export async function quitarServicioHospitalAccion(
+  servicioId: string,
+  clave?: string,
+): Promise<Resultado<{ cambio: boolean }>> {
+  return casos.quitarServicioHospital(await clienteServidor(), servicioId, clave);
 }
 
-/** Las casillas del catálogo: quedan marcados exactamente estos. Todo o nada. */
-export async function elegirServiciosHospitalAccion(marcados: string[]): Promise<Resultado> {
-  return casos.elegirServiciosHospital(await clienteServidor(), marcados);
+/** Las casillas del catálogo: lo que se marcó y desmarcó. Todo o nada. */
+export async function elegirServiciosHospitalAccion(
+  marcados: string[],
+  sinPisar?: Parameters<typeof casos.elegirServiciosHospital>[2],
+): Promise<Resultado> {
+  return casos.elegirServiciosHospital(await clienteServidor(), marcados, sinPisar);
 }

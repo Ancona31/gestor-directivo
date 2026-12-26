@@ -2,7 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useChoque } from "@/componentes/quirofano/useChoque";
 import { Alerta, Boton, Hoja, Icono } from "@/componentes/ui";
+import { claveDe, congelar, type ClaveDeGuardado } from "@/lib/dominio/guardado";
+import {
+  textosDeServicio,
+  vistoMarcados,
+  type ServicioVisto,
+} from "@/lib/dominio/quirofano/choque-servicio";
 import type {
   ConfiguracionQuirofano,
   UsoServicioHospital,
@@ -25,9 +32,16 @@ import {
   type DatosServicioHospital,
 } from "@/lib/servidor/quirofano/configuracion";
 import { RUTA_QUIROFANO_CONFIGURACION } from "@/lib/navegacion/bloques";
-import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
+import { SIN_SABER_SI_SE_GUARDO } from "@/lib/dominio/quirofano/sin-respuesta";
+import { fallaDeAccionCallada, siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { useAviso, useConfiguracion, type DatosAviso } from "./estado";
 import { Abreviatura, estiloColor, Pie, Segmentos, Titulo } from "./Piezas";
+
+const sinRespuesta = () => ({
+  ok: false as const,
+  error: SIN_SABER_SI_SE_GUARDO,
+  codigo: null,
+});
 
 type Grupo = "operan" | "asisten";
 
@@ -66,14 +80,13 @@ export function ServiciosHospital({
 }) {
   const { config, recargar } = useConfiguracion(inicial);
   const { avisar, aviso } = useAviso();
+  const { guardar: sinPisar, tarjeta } = useChoque(config.zona);
+  const vista = { config, recargar, avisar, sinPisar };
   return (
     <>
       {aviso}
-      {primeraVez ? (
-        <PrimeraVez config={config} recargar={recargar} avisar={avisar} />
-      ) : (
-        <Despues config={config} recargar={recargar} avisar={avisar} />
-      )}
+      {tarjeta}
+      {primeraVez ? <PrimeraVez {...vista} /> : <Despues {...vista} />}
     </>
   );
 }
@@ -82,6 +95,8 @@ interface PropsVista {
   config: ConfiguracionQuirofano;
   recargar: () => Promise<void>;
   avisar: (a: DatosAviso) => void;
+  /** Guardar sin pisar lo de otra persona (1464). */
+  sinPisar: ReturnType<typeof useChoque>["guardar"];
 }
 
 // ── Agregar otro ─────────────────────────────────────────────────────────────
@@ -101,6 +116,7 @@ function AgregarOtro({
   const [tocada, setTocada] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
+  const clave = useRef<ClaveDeGuardado | null>(null);
   const usadas = servicios.filter((s) => !s.quitado).map((s) => s.abreviatura);
   const sugerida = nombre.trim() ? proponerAbreviatura(nombre, usadas) : "";
   const a = tocada ? normalizarAbreviatura(abrev) : sugerida;
@@ -120,11 +136,11 @@ function AgregarOtro({
     const otro = choqueDeAbreviatura(a, servicios);
     if (otro) return setError(`La abreviatura ${a} ya es de ${otro}.`);
     setGuardando(true);
-    const r = await guardarServicioHospitalAccion(
-      null,
-      { nombre: n, abreviatura: a, opera: grupo === "operan" },
-      null,
-    );
+    const datos = { nombre: n, abreviatura: a, opera: grupo === "operan" };
+    clave.current = claveDe(clave.current, datos, () => crypto.randomUUID());
+    const r = await guardarServicioHospitalAccion(null, datos, null, {
+      clave: clave.current.clave,
+    });
     setGuardando(false);
     if (!r.ok) return setError(r.error);
     alAgregar(r.id, n);
@@ -199,6 +215,13 @@ function PrimeraVez({ config, recargar, avisar }: PropsVista) {
   const [marcados, setMarcados] = useState(
     () => new Set(config.servicios.filter((s) => !s.quitado).map((s) => s.id)),
   );
+  const [vistos, setVistos] = useState(() => [...marcados]);
+  // Los que otra persona agrega mientras se elige salen marcados, como están.
+  const nuevos = config.servicios.filter((s) => !s.quitado && !vistos.includes(s.id));
+  if (nuevos.length) {
+    setVistos([...vistos, ...nuevos.map((s) => s.id)]);
+    setMarcados(new Set([...marcados, ...nuevos.map((s) => s.id)]));
+  }
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { operan, asisten } = gruposDeServicios(config.servicios);
@@ -217,7 +240,7 @@ function PrimeraVez({ config, recargar, avisar }: PropsVista) {
 
   async function listo() {
     setGuardando(true);
-    const r = await elegirServiciosHospitalAccion([...marcados]);
+    const r = await elegir(vistos, [...marcados]);
     setGuardando(false);
     if (!r.ok) return setError(r.error);
     await recargar();
@@ -302,9 +325,16 @@ function PrimeraVez({ config, recargar, avisar }: PropsVista) {
   );
 }
 
+/** Se manda lo que se veía marcado: la base aplica solo lo que se marcó y desmarcó, así que no choca. */
+const elegir = (vistos: string[], marcados: string[]) =>
+  elegirServiciosHospitalAccion(marcados, {
+    visto: vistoMarcados(vistos),
+    clave: crypto.randomUUID(),
+  }).catch(siFallaLaAccion(sinRespuesta));
+
 // ── Después: cuadrícula con su editor a un lado ──────────────────────────────
 
-function Despues({ config, recargar, avisar }: PropsVista) {
+function Despues({ config, recargar, avisar, sinPisar }: PropsVista) {
   const vivos = config.servicios.filter((s) => !s.quitado);
   const quitados = config.servicios.filter((s) => s.quitado);
   const { operan, asisten } = gruposDeServicios(vivos);
@@ -320,7 +350,8 @@ function Despues({ config, recargar, avisar }: PropsVista) {
   }
 
   async function marcarDeNuevo(s: ServicioHospital) {
-    const r = await elegirServiciosHospitalAccion([...vivos.map((x) => x.id), s.id]);
+    const ids = vivos.map((x) => x.id);
+    const r = await elegir(ids, [...ids, s.id]);
     if (!r.ok) return avisar({ titulo: r.error, tono: "rojo" });
     await recargar();
     setElegido(s.id);
@@ -367,6 +398,7 @@ function Despues({ config, recargar, avisar }: PropsVista) {
       config={config}
       recargar={recargar}
       avisar={avisar}
+      sinPisar={sinPisar}
       alQuitar={(siguiente) => {
         setHoja(false);
         setElegido(siguiente);
@@ -425,12 +457,10 @@ function EditorServicio({
   config,
   recargar,
   avisar,
+  sinPisar,
   alQuitar,
-}: {
+}: PropsVista & {
   servicio: ServicioHospital;
-  config: ConfiguracionQuirofano;
-  recargar: () => Promise<void>;
-  avisar: (a: DatosAviso) => void;
   alQuitar: (siguiente: string | null) => void;
 }) {
   const [nombre, setNombre] = useState(s.nombre);
@@ -441,6 +471,7 @@ function EditorServicio({
   const [uso, setUso] = useState<UsoServicioHospital | null>(null);
   const [noSe, setNoSe] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
+  const claveQuitar = useRef(crypto.randomUUID());
   const salas = salasDelServicio(config.salas, s.id);
 
   useEffect(() => {
@@ -455,8 +486,21 @@ function EditorServicio({
 
   async function guardar(d: DatosServicioHospital, campo?: "nombre" | "abreviatura") {
     setOcupado(true);
-    const r = await guardarServicioHospitalAccion(s.id, d, null);
-    if (!r.ok) {
+    const visto = congelar<ServicioVisto>(
+      Object.fromEntries(Object.keys(d).map((k) => [k, s[k as keyof DatosServicioHospital]])),
+    );
+    const r = await sinPisar({
+      envio: ["servicio", s.id, visto, d],
+      visto,
+      lanzar: (visto, clave) =>
+        guardarServicioHospitalAccion(s.id, d, null, { visto, clave }).catch(
+          siFallaLaAccion<Awaited<ReturnType<typeof guardarServicioHospitalAccion>>>(sinRespuesta),
+        ),
+      textos: (c, visto) => textosDeServicio(c, d, visto, s.nombre),
+    });
+    // Se dejó lo de la otra persona: la relectura lo trae.
+    if (!r.ok && r.choque) setError(null);
+    else if (!r.ok) {
       if (campo) setError({ campo, texto: r.error });
       else avisar({ titulo: r.error, tono: "rojo" });
       if (campo === "nombre") setNombre(s.nombre);
@@ -487,7 +531,7 @@ function EditorServicio({
     const u = await usoServicioHospitalAccion(s.id);
     if (u && !u.sePuedeQuitar) return setNoSe(u.porque ?? "Tiene personas, salas o cirugías.");
     setOcupado(true);
-    const r = await quitarServicioHospitalAccion(s.id);
+    const r = await quitarServicioHospitalAccion(s.id, claveQuitar.current);
     if (!r.ok) {
       setOcupado(false);
       return setNoSe(r.error);
@@ -499,8 +543,16 @@ function EditorServicio({
     avisar({
       titulo: `Se quitó ${s.nombre}.`,
       mensaje: "Quedó en «Disponibles para agregar».",
-      deshacer: () =>
-        void elegirServiciosHospitalAccion(vivos.map((x) => x.id)).then(() => recargar()),
+      // Si otra persona ya lo había quitado, no hay nada que deshacer.
+      deshacer: r.cambio
+        ? async () => {
+            const ids = vivos.map((x) => x.id);
+            const sinEl = ids.filter((x) => x !== s.id);
+            const d = await elegir(sinEl, ids);
+            if (!d.ok) avisar({ titulo: d.error, tono: "rojo" });
+            await recargar();
+          }
+        : undefined,
     });
   }
 

@@ -1668,7 +1668,7 @@ export type Database = {
 { Args: { "p_dias": number }; Returns: number
                            },
 "fn_configurar_vigencias_externa":
-{ Args: { "p_espera": number,"p_laboratorios": number,"p_version"?: number,"p_vpa": number,"p_vpo": number }; Returns: Json
+{ Args: { "p_clave"?: string,"p_espera": number,"p_laboratorios": number,"p_version"?: number,"p_visto"?: Json,"p_vpa": number,"p_vpo": number }; Returns: Json
                            },
 "fn_confirmar_archivo":
 { Args: { "p_archivo": string,"p_sha256": string }; Returns: Database["public"]['Tables']["archivos"]['Row']
@@ -1861,7 +1861,7 @@ export type Database = {
 { Args: { "p_ambulancia"?: string,"p_decisiones"?: Json,"p_destino"?: string,"p_egreso_en"?: string,"p_estancia": string,"p_medio"?: Database["public"]['Enums']["medio_egreso"],"p_pendientes"?: string,"p_tipo": Database["public"]['Enums']["tipo_egreso"] }; Returns: Json
                            },
 "fn_elegir_servicios_hospital":
-{ Args: { "p_marcados": (string)[] }; Returns: undefined
+{ Args: { "p_clave"?: string,"p_marcados": (string)[],"p_visto"?: Json }; Returns: undefined
                            },
 "fn_elegir_tipo_hospital":
 { Args: { "p_tipo": Database["public"]['Enums']["tipo_hospital"] }; Returns: Json
@@ -1982,7 +1982,7 @@ export type Database = {
 { Args: { "p_casillas": Json,"p_sala": string,"p_version": number }; Returns: number
                            },
 "fn_guardar_servicio_hospital":
-{ Args: { "p_datos": Json,"p_servicio": string,"p_version": number }; Returns: string
+{ Args: { "p_clave"?: string,"p_datos": Json,"p_servicio": string,"p_version": number,"p_visto"?: Json }; Returns: string
                            },
 "fn_guardar_sistema_material":
 { Args: { "p_cie9_prefijos": (string)[],"p_id": string,"p_nombre": string,"p_para": string,"p_region": string,"p_renglones": Json,"p_version": number }; Returns: string
@@ -2158,7 +2158,7 @@ export type Database = {
 { Args: { "p_clave"?: string,"p_espacios": number,"p_extra_min": number,"p_tiempo_sala"?: number,"p_version"?: number,"p_visto"?: Json }; Returns: Json
                            },
 "fn_mesa_guardar_servicio":
-{ Args: { "p_datos": Json,"p_servicio_hospital": string,"p_version"?: number }; Returns: Json
+{ Args: { "p_clave"?: string,"p_datos": Json,"p_servicio_hospital": string,"p_version"?: number,"p_visto"?: Json }; Returns: Json
                            },
 "fn_mesa_liberar":
 { Args: { "p_programacion": string,"p_version"?: number }; Returns: Json
@@ -2453,7 +2453,7 @@ export type Database = {
 { Args: { "p_sala": string }; Returns: undefined
                            },
 "fn_quitar_servicio_hospital":
-{ Args: { "p_servicio": string }; Returns: undefined
+{ Args: { "p_clave"?: string,"p_servicio": string }; Returns: Json
                            },
 "fn_reabrir_manejo_conjunto":
 { Args: { "p_manejo": string }; Returns: Json

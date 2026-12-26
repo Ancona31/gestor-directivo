@@ -8,19 +8,38 @@
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { codigoDeSqlstate } from "@/lib/datos/errores";
+import { choqueDeError, type Choque, type Visto } from "@/lib/dominio/guardado";
+import type { MarcadosVistos, ServicioVisto } from "@/lib/dominio/quirofano/choque-servicio";
+import type { Json } from "@/tipos/bd";
+import { vistoYClaveValidos } from "./mesa/comun";
 
 export type CodigoError =
   "sin_permiso" | "conflicto" | "no_existe" | "datos" | "repetido" | "regla";
-export type Resultado<T = object> =
-  ({ ok: true } & T) | { ok: false; error: string; codigo: CodigoError | null };
+export type Resultado<T = object> = ({ ok: true } & T) | Fallo;
 
-const NO_SE_PUDO = "No se pudo. Vuelve a intentarlo.";
-
-function fallo(error: { code?: string; message?: string } | null): {
+interface Fallo {
   ok: false;
   error: string;
   codigo: CodigoError | null;
-} {
+  /** Otra persona ya cambió ese dato: qué hay, quién y cuándo. */
+  choque?: Choque;
+}
+/** Lo que se veía al abrir y la clave contra repetidos (1464). */
+export interface SinPisar<T extends object> {
+  visto?: Visto<T>;
+  clave?: string;
+}
+
+const NO_SE_PUDO = "No se pudo. Vuelve a intentarlo.";
+
+function fallo(
+  error: { code?: string; message?: string; hint?: string; details?: string } | null,
+): Fallo {
+  const choque = error && choqueDeError(error);
+  return choque ? { ...clasificar(error), choque } : clasificar(error);
+}
+
+function clasificar(error: { code?: string; message?: string } | null): Fallo {
   const m = error?.message?.trim() || NO_SE_PUDO;
   switch (codigoDeSqlstate(error?.code)) {
     case "sin_permiso":
@@ -76,8 +95,10 @@ export async function guardarServicioHospital(
   servicioId: string | null,
   datos: DatosServicioHospital,
   version: number | null,
+  sinPisar: SinPisar<ServicioVisto> = {},
 ): Promise<Resultado<{ id: string }>> {
   if (servicioId !== null && !esId(servicioId)) return DATO_NO_VALIDO;
+  if (!vistoYClaveValidos(sinPisar)) return DATO_NO_VALIDO;
   const p: DatosServicioHospital = {};
   if (datos.nombre !== undefined) p.nombre = String(datos.nombre);
   if (datos.abreviatura !== undefined) p.abreviatura = String(datos.abreviatura);
@@ -87,30 +108,44 @@ export async function guardarServicioHospital(
     p_servicio: servicioId as string,
     p_datos: p as never,
     p_version: version as number,
+    p_visto: sinPisar.visto as Json | undefined,
+    p_clave: sinPisar.clave,
   });
   return error ? fallo(error) : { ok: true, id: data as string };
 }
 
-/** Quita (desmarca) un servicio. La base dice por qué no, si tiene salas, cirugías o personas. */
+/**
+ * Quita (desmarca) un servicio. La base dice por qué no, si tiene salas, cirugías o personas. `cambio` false: otra
+ * persona ya lo había quitado, no hay nada que deshacer.
+ */
 export async function quitarServicioHospital(
   cliente: ClienteSupabase,
   servicioId: string,
-): Promise<Resultado> {
-  if (!esId(servicioId)) return DATO_NO_VALIDO;
-  const { error } = await cliente
+  clave?: string,
+): Promise<Resultado<{ cambio: boolean }>> {
+  if (!esId(servicioId) || !vistoYClaveValidos({ clave })) return DATO_NO_VALIDO;
+  const { data, error } = await cliente
     .schema("app")
-    .rpc("fn_quitar_servicio_hospital", { p_servicio: servicioId });
-  return error ? fallo(error) : { ok: true };
+    .rpc("fn_quitar_servicio_hospital", { p_servicio: servicioId, p_clave: clave });
+  if (error) return fallo(error);
+  return { ok: true, cambio: (data as { cambio?: boolean } | null)?.cambio === true };
 }
 
-/** Las casillas del catálogo: quedan marcados exactamente estos. Todo o nada. */
+/**
+ * Las casillas del catálogo. Todo o nada. Con `visto` se aplica lo que se marcó y desmarcó sobre lo que hay ahora; sin
+ * él, quedan marcados exactamente estos.
+ */
 export async function elegirServiciosHospital(
   cliente: ClienteSupabase,
   marcados: string[],
+  sinPisar: SinPisar<MarcadosVistos> = {},
 ): Promise<Resultado> {
   if (!Array.isArray(marcados) || !marcados.every(esId)) return DATO_NO_VALIDO;
-  const { error } = await cliente
-    .schema("app")
-    .rpc("fn_elegir_servicios_hospital", { p_marcados: marcados });
+  if (!vistoYClaveValidos(sinPisar)) return DATO_NO_VALIDO;
+  const { error } = await cliente.schema("app").rpc("fn_elegir_servicios_hospital", {
+    p_marcados: marcados,
+    p_visto: sinPisar.visto as Json | undefined,
+    p_clave: sinPisar.clave,
+  });
   return error ? fallo(error) : { ok: true };
 }
