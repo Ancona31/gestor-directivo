@@ -8,7 +8,7 @@ import { haySupabase, motivoSinSupabase, psql } from "./apoyo/supabase";
 
 /**
  * Ana guarda y se pierde la respuesta; Beto cambia ese mismo dato; Ana, sin haberlo visto, repite lo mismo en la misma
- * hoja (1367 y 1380). Se le dice qué hay y de quién, y elige: antes se le contestaba «listo». La ficha, un código, los
+ * hoja (1367 y 1478). Se le dice qué hay y de quién, y elige: antes se le contestaba «listo». La ficha, un código, los
  * requisitos, la cola y los ajustes de una sala, a 1280 y a 390 px; también con el interruptor apagado. Datos ficticios.
  */
 test.skip(!haySupabase, motivoSinSupabase);

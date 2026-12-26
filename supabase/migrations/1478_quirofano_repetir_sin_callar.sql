@@ -1,14 +1,14 @@
--- 1380 · Quirófano: repetir un guardado cuya respuesta se perdió ya no contesta «listo» si otra persona cambió ese dato
+-- 1478 · Quirófano: repetir un guardado cuya respuesta se perdió ya no contesta «listo» si otra persona cambió ese dato
 -- (fase 1 de guardados; docs/propuestas/fase-1-guardados.md).
 --
 -- Ana guarda y se pierde la respuesta; Beto cambia ese dato; Ana repite lo mismo sin haberlo visto. Como la clave es la
 -- misma, la base contestaba «listo». Ahora choca y dice qué hay, quién y cuándo. Si sigue lo que Ana dejó, contesta lo
--- mismo, sin escribir. También apagado y sin lo visto. La regla es la de Base (1367), con app.quirofano_revisar (1376).
+-- mismo, sin escribir. También apagado y sin lo visto. La regla es la de Base (1367), con app.quirofano_revisar (1463).
 -- El código, que apagado no se puede poner encima, y la ficha y los requisitos, que apagados exigen la versión, ahí solo
 -- dicen que cambió (app.repetido_ya_no): la pantalla vuelve a leer.
 --
 -- Son la ficha, el código, los requisitos, el anestesiólogo, la procedencia y el orden de la cola; los ajustes ya la traen en
--- 1376 a 1378. El orden se compara completo y en su orden, no con app.lista_sigue, que solo mira qué hay. Se parte de la
+-- 1463 a 1465. El orden se compara completo y en su orden, no con app.lista_sigue, que solo mira qué hay. Se parte de la
 -- definición vigente y solo se cambian estos renglones: si uno ya no está como se espera, falla.
 --
 -- Varias unidades: nada nuevo. La unidad y el servicio salen de la sesión, y el renglón se busca en ella antes de comparar.
@@ -183,14 +183,14 @@ $v$],
     end if;
     foreach cambio slice 1 in array f.cambios loop
       if (length(def) - length(replace(def, cambio[1], ''))) / length(cambio[1]) <> 1 then
-        raise exception '% cambió: revisa 1380 (%)', f.firma, cambio[1];
+        raise exception '% cambió: revisa 1478 (%)', f.firma, cambio[1];
       end if;
       def := replace(def, cambio[1], cambio[2]);
     end loop;
     if def ~ 'app\.revisar_guardado\(' then
-      raise exception '% compara sin la regla de repetir: revisa 1380', f.firma;
+      raise exception '% compara sin la regla de repetir: revisa 1478', f.firma;
     end if;
     execute def;
-    execute format('comment on function %s is %L', f.firma, 'guardado: lo compara app.quirofano_revisar (1376), también al repetir');
+    execute format('comment on function %s is %L', f.firma, 'guardado: lo compara app.quirofano_revisar (1463), también al repetir');
   end loop;
 end $$;

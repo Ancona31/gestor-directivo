@@ -1,6 +1,6 @@
 -- 1362 · Código, donadores, anestesiólogo y procedencia sin pisarse, con dos hospitales (lib/quirofano_dos_personas.sql).
 -- En cada uno: el mismo dato choca y dice qué hay y quién; «poner lo mío» entra; repetir la clave no guarda otra vez
--- y, si otra persona ya lo cambió, choca (1380);
+-- y, si otra persona ya lo cambió, choca (1478);
 -- apagado o sin lo visto, como antes; la vecina no lo encuentra y el aviso no le dice nada.
 begin;
 \ir lib/quirofano_dos_personas.sql
@@ -262,7 +262,7 @@ do $$
 declare
   nada constant jsonb := jsonb_build_object('filas', jsonb_build_object(pg_temp.t('p3')::text, null, pg_temp.t('p4')::text, null));
 begin
-  -- Apagado: queda lo suyo, aunque lo visto sea viejo. La clave repetida no lo vuelve a guardar ni dice «listo» (1380).
+  -- Apagado: queda lo suyo, aunque lo visto sea viejo. La clave repetida no lo vuelve a guardar ni dice «listo» (1478).
   perform pg_temp.soy('dora');
   execute pg_temp.q('procedencia', 'Cama 1', '{"procedencia": null}', pg_temp.k('dora-1'));
   execute pg_temp.q('donadores', '0', '{"donadores": 9}');
@@ -273,7 +273,7 @@ begin
   execute pg_temp.q('procedencia', 'Cama 2', null);
   assert pg_temp.choque(pg_temp.q('procedencia', 'Cama 1', '{"procedencia": null}', pg_temp.k('dora-1'))) = 'procedencia|Cama 2|Dora';
   assert pg_temp.procedencia() = 'Cama 2', 'repetida';
-  -- Donadores, apagado: repetir contesta lo mismo; si otra persona los cambió, dice qué hay (con la versión, solo se rechaza: 1380).
+  -- Donadores, apagado: repetir contesta lo mismo; si otra persona los cambió, dice qué hay (con la versión, solo se rechaza: 1478).
   execute pg_temp.q('donadores', '1', '{"donadores": 0}', pg_temp.k('apagado-d'));
   execute pg_temp.q('donadores', '1', '{"donadores": 0}', pg_temp.k('apagado-d'));
   perform pg_temp.soy('ana');
