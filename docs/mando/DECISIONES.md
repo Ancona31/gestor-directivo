@@ -5,6 +5,12 @@ La más nueva arriba. Solo escribe el PM. Si una cambia, no se borra: se marca �
 | Fecha | Decisión | A qué afecta |
 |---|---|---|
 | 26-dic-2026 | «como la fecha de los labs y la vpo y vpa es obligatoria quiero que al llenarla se palomee dicho estudio»: en el protocolo, al solicitar cirugía | Quirófano |
+| 26-dic-2026 | Turnos de jefatura: «se sacan por día. Si el paciente no alcanzó turno, pues ni pedo, que llegue más temprano y saque turno. No vamos a respetar turno ni apartar nada». «No se puede sacar turno de casa» | Administrativo |
+| 26-dic-2026 | Datos para entrar al canal: «quitamos la dirección, nombre, afiliación y CURP», siempre los del paciente: «si va el familiar en relación a ver algo de un paciente, entonces tiene que ser los datos del paciente» | Administrativo |
+| 26-dic-2026 | Conflictos: «hubiera un QR afuera de la jefatura o de la consulta externa», y «el mismo funnel los vaya guiando»: fecha de cirugía, problema con la incapacidad, queja y con qué médico | Administrativo |
+| 26-dic-2026 | COCOIT: «no voy a llevar yo un registro de todas las sesiones COCOIT ahí, simplemente a lo mejor trabajar algunos casos de paciente»; antes se investiga qué le conviene al jefe, «porque si no, pues no tiene caso construirlo». Cambia la bitácora de acuerdos que se había aceptado | Administrativo |
+| 26-dic-2026 | Devengo: «solamente es como informativa»; avanza solo al confirmar el material de cada cirugía y cuenta «lo que reporte el médico al cierre de la cirugía» | Material y Administrativo |
+| 26-dic-2026 | Reportes: no hay formatos oficiales fijos, cambian «dependiendo del directivo que esté»; se le proponen los que le sirven al jefe «y ahí vamos decidiendo». Cambia lo de esperar los Excel oficiales | Administrativo |
 | 26-dic-2026 | «Número e inicial»: la tele de los turnos de jefatura enseña el número, el nombre y la inicial del apellido («Turno 14 · María G.»), nunca el nombre completo | Administrativo |
 | 26-dic-2026 | «Ya vi la maqueta de la agenda, me parece bien»: aprobada la agenda del servicio (https://claude.ai/artifact/XHhC9EPLUgpdMUkiKBBzfX), con el aviso si falta gente en una guardia, las cirugías del mes juntas y la del ausente en rojo, y que los residentes vean quién suple, sin el motivo | Administrativo |
 | 26-dic-2026 | «Sí, que lo enseñe»: antes de confirmar el Excel de un contrato, la pantalla enseña tres renglones del propio archivo, cómo venían y cómo quedó la clave | Material |
