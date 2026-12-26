@@ -14,7 +14,7 @@ Lo que solo estaba en la conversación. El estado de cada pedido está en `TABLE
 | 249 Base, ajuste corto | 1317 | Nada: en verde (8c416468), revisado, archivos vistos. Se une tras el 263 si sigue `clean`. Nada del detalle en GitHub |
 | 238 Material | 1318 | Nada: en verde (4466d0a0), revisado, archivos vistos. Se une tras el 249 si sigue `clean`; avisar a Material para que abra su PR de la fase 1 |
 | 251 Acceso, fase 1 | 1320 a 1333 | Ya revisado; archivos vistos. En rojo por tipos generados (`bd.ts`): Acceso sube el arreglo en un commit y repite sus pruebas |
-| 244 Quirófano, enlace del día | 1334 | Velocidad ya cumple (0.7 s). Falta un ajuste de privacidad que Rendimiento comprueba. Pruebas. Si se tarda, que no detenga al 262: se le da otro número |
+| 244 Quirófano, enlace del día | 1334 | Solo pruebas (2f7ff681). Ya revisado; archivos vistos. Al unirlo, pedirle a Ángel que lo abra una vez desde su WhatsApp. Si se tarda, que no detenga al 262: se le da otro número |
 | 262 Acceso, cierre de la fase 1 | 1335 a 1337 | Ya revisado (5ca72a55); ver sus archivos. Al unirse el 251, avisar a Acceso para que traiga `develop` y corra sus pruebas. Quitar la escritura directa: rama aparte, sin PR; pedirla días después de publicarse |
 | 257 Quirófano, fase 1 (1 de 5) | Por dar, desde 1340 | Esperar su REPORTE y asignar revisor. Se le pidió pasar ahí dos pruebas inestables corregidas |
 | 258, 259, 260 y 261 Base | Por dar | Un solo REPORTE de Base con el orden; luego, asignar revisor. 258: «Dejar…» de la tarjeta; 259: zona del hospital; 260: candados; 261: limpieza de la pestaña |
