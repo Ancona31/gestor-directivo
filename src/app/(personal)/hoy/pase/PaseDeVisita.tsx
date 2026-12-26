@@ -278,6 +278,9 @@ function PaseDeEstaVisita({
   // lectura fresca (router.refresh) que llega entre el deslizamiento y ese pintado recolocaba el
   // carril en el paciente de antes: la tarjeta regresaba sola bajo el dedo.
   const indiceRef = useRef(indice);
+  // A dónde lo lleva un botón o una tecla, hasta que llega. En ese camino la tarjeta más cercana es
+  // todavía la de antes: medirla regresaba el paciente un instante (y se perdía un segundo toque).
+  const yendoA = useRef<number | null>(null);
   const irA = useCallback(
     (n: number, instantaneo = false) => {
       const destino = Math.max(0, Math.min(lista.length, n));
@@ -286,6 +289,7 @@ function PaseDeEstaVisita({
       const c = carril.current;
       const el = c?.children[destino] as HTMLElement | undefined;
       if (c && el && c.getClientRects().length > 0) {
+        yendoA.current = destino;
         c.scrollTo({
           left: el.offsetLeft - (c.clientWidth - el.clientWidth) / 2,
           behavior: reducido || instantaneo ? "auto" : "smooth",
@@ -303,6 +307,7 @@ function PaseDeEstaVisita({
   // encima: al soltar, el carril se acomoda solo y el índice sale de su posición.
   const tocando = useRef(false);
   useEffect(() => {
+    yendoA.current = null;
     if (!telefono || tocando.current) return;
     const c = carril.current;
     const el = c?.children[indiceRef.current] as HTMLElement | undefined;
@@ -326,6 +331,8 @@ function PaseDeEstaVisita({
           mejor = n;
         }
       }
+      if (yendoA.current !== null && yendoA.current !== mejor) return;
+      yendoA.current = null;
       indiceRef.current = mejor;
       setIndice((i) => (i === mejor ? i : mejor));
     };
@@ -334,17 +341,23 @@ function PaseDeEstaVisita({
     };
     const alTocar = () => {
       tocando.current = true;
+      yendoA.current = null;
+    };
+    const alRodar = () => {
+      yendoA.current = null;
     };
     const alSoltar = () => {
       tocando.current = false;
     };
     c.addEventListener("scroll", alDesplazar, { passive: true });
     c.addEventListener("touchstart", alTocar, { passive: true });
+    c.addEventListener("wheel", alRodar, { passive: true });
     c.addEventListener("touchend", alSoltar, { passive: true });
     c.addEventListener("touchcancel", alSoltar, { passive: true });
     return () => {
       c.removeEventListener("scroll", alDesplazar);
       c.removeEventListener("touchstart", alTocar);
+      c.removeEventListener("wheel", alRodar);
       c.removeEventListener("touchend", alSoltar);
       c.removeEventListener("touchcancel", alSoltar);
       cancelAnimationFrame(cuadro);
