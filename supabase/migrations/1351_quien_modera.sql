@@ -1,4 +1,4 @@
--- 1490 · Base: el nombre de quien modera la colegiada, en el aviso de choque y en la bitácora.
+-- 1351 · Base: el nombre de quien modera la colegiada, en el aviso de choque y en la bitácora.
 -- Pedido 2026-12-26-43. Sigue a 1339, que ya anota en la bitácora a la persona que modera.
 --
 -- La regla: el nombre se le dice a quien ya lo puede ver, y a los de otro servicio, solo eso.
