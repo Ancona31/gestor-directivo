@@ -1,4 +1,4 @@
--- 1460 · Quirófano: cirujano, sangre y notas ya no se pisan (fase 1 de guardados; docs/propuestas/fase-1-guardados.md).
+-- 1347 · Quirófano: cirujano, sangre y notas ya no se pisan (fase 1 de guardados; docs/propuestas/fase-1-guardados.md).
 --
 -- Antes: Ana pone cirujano y nota; Beto, con la ficha abierta desde antes, pone sangre, y se borra lo de Ana. La
 -- pantalla mandaba los tres datos y la versión que mandaba es de otra tabla (la programación).
@@ -11,40 +11,6 @@
 --
 -- Varias unidades: la unidad y el servicio salen de la sesión (app.ms_contexto); la programación de otro servicio
 -- contesta «no encontrada» antes de comparar nada.
-
--- Quien modera con su cuenta, sin ser jefe ni suplente y sin sesión de dispositivo, aún no tiene ámbito en la regla común
--- (app.guardado_ambito, de Base) y sus piezas lo rechazan, aun con el interruptor apagado. Mientras Base lo agrega, lo de
--- esa persona se guarda como antes: sin comparar y sin clave. Internas; las usan todas las piezas de Quirófano.
-create function app.quirofano_con_regla() returns boolean
-language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
-  select (app.sesion()).id is not null or (app.jefe()).id is not null
-$$;
-create function app.quirofano_protegido() returns boolean
-language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
-begin
-  if not app.quirofano_con_regla() then
-    return false;
-  end if;
-  return app.guardados_protegidos('quirofano');
-end $$;
-create function app.quirofano_repetido(p_clave uuid, p_operacion text, p_datos jsonb) returns jsonb
-language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
-begin
-  if p_clave is null or not app.quirofano_con_regla() then
-    return null;
-  end if;
-  return app.guardado_repetido(p_clave, p_operacion, p_datos);
-end $$;
-create function app.quirofano_listo(p_clave uuid, p_resultado jsonb) returns jsonb
-language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
-begin
-  if p_clave is null or not app.quirofano_con_regla() then
-    return p_resultado;
-  end if;
-  return app.guardado_listo(p_clave, p_resultado);
-end $$;
-revoke all on function app.quirofano_con_regla(), app.quirofano_protegido(), app.quirofano_repetido(uuid, text, jsonb),
-  app.quirofano_listo(uuid, jsonb) from public, anon, authenticated, service_role;
 
 -- Parámetros nuevos: se quita la firma anterior para que no queden dos con el mismo nombre.
 drop function app.fn_ms_datos(uuid, integer, uuid, jsonb, text);
@@ -71,13 +37,13 @@ begin
   if p_visto is not null and (jsonb_typeof(p_visto) <> 'object' or p_visto - v_toca <> '{}') then
     raise exception 'Revisa los datos' using errcode = '22023', hint = 'visto';
   end if;
-  v_repetido := app.quirofano_repetido(p_clave, 'ms_datos', jsonb_build_object(
+  v_repetido := app.guardado_repetido(p_clave, 'ms_datos', jsonb_build_object(
     'programacion', p_programacion, 'cirujano', p_cirujano, 'sangre', p_sangre, 'notas', v_notas,
     'toca', case when p_visto is not null then (select jsonb_agg(k order by k) from jsonb_object_keys(p_visto) k) end));
   if v_repetido is not null then
     return v_repetido || '{"repetido": true}';
   end if;
-  v_protegido := p_visto is not null and app.quirofano_protegido();
+  v_protegido := p_visto is not null and app.guardados_protegidos('quirofano');
   if v_protegido then
     v_toca := array(select jsonb_object_keys(p_visto));
   end if;
@@ -128,7 +94,7 @@ begin
            notas = case when 'notas' = any (v_toca) then v_notas else k.notas end
      where k.id = x.id and k.servicio_id = v_servicio;
   end if;
-  return app.quirofano_listo(p_clave, app.ms_respuesta(p, '[]'::jsonb, false));
+  return app.guardado_listo(p_clave, app.ms_respuesta(p, '[]'::jsonb, false));
 end $$;
 
 revoke all on function app.fn_ms_datos(uuid, integer, uuid, jsonb, text, jsonb, uuid) from public, anon, service_role;

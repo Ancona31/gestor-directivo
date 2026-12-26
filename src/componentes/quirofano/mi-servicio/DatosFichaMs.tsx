@@ -329,7 +329,8 @@ function EditarDatos({
     };
     const tocado = vistoDeLoTocado(loVisto, nuevo);
     const tocados = Object.keys(tocado) as DatoFicha[];
-    const llave = clave({ ...datos, tocados });
+    // Con lo visto: volver a poner lo mismo sobre lo de otra persona es otro guardado.
+    const llave = clave({ ...datos, tocado });
     const r = await conComprobacion({
       op: { op: "datos", ...datos, tocados },
       lanzar: () =>
@@ -356,6 +357,26 @@ function EditarDatos({
     alCerrar();
     alGuardar();
   };
+  /** Gana lo que ya está en ese dato; lo demás que se cambió se guarda. */
+  const dejar = () => {
+    if (!tarjeta || tarjeta.choque.tipo === "egresado") return;
+    const queda = trasChoque(tarjeta.choque);
+    const nuevo = { ...mio, [tarjeta.dato]: queda[tarjeta.dato as DatoFicha] };
+    if (tarjeta.dato === "cirujano") setCirujano(queda.cirujano ?? "");
+    else if (tarjeta.dato === "notas") setNotas(queda.notas ?? "");
+    else {
+      setConSangre(!!queda.sangre);
+      if (queda.sangre) {
+        setPaquetes(queda.sangre.paquetes);
+        setTipo(conocido(queda.sangre.tipo) ?? "sin_tipificar");
+      }
+    }
+    setTarjeta(null);
+    if (Object.keys(vistoDeLoTocado(queda, nuevo)).length)
+      return void guardar({ loVisto: queda, nuevo });
+    alCerrar();
+    alGuardar();
+  };
   const cancelar = () => {
     alCerrar();
     // Otro la cambió: al volver a abrir, con lo suyo a la vista.
@@ -365,7 +386,9 @@ function EditarDatos({
   const [ultima, setUltima] = useState(tarjeta);
   if (tarjeta && tarjeta !== ultima) setUltima(tarjeta);
   const vista = tarjeta ?? ultima;
-  const fuera = c.cirujanoId && !cirujanos.some((x) => x.id === c.cirujanoId);
+  const deLaLista = (id: string | null) => !id || cirujanos.some((x) => x.id === id);
+  // El que ya tenía, o el que otra persona puso y se dejó.
+  const fuera = [...new Set([c.cirujanoId ?? null, visto.cirujano])].filter((id) => !deLaLista(id));
   return (
     <section className="msd" data-ms-datos="editar" aria-label="Cambiar los datos de la cirugía">
       <label className="msd-fila">
@@ -376,7 +399,11 @@ function EditarDatos({
           onChange={(e) => setCirujano(e.target.value)}
         >
           <option value="">Sin asignar</option>
-          {fuera ? <option value={c.cirujanoId!}>{c.cirujano || "Cirujano actual"}</option> : null}
+          {fuera.map((id) => (
+            <option key={id} value={id!}>
+              {id === c.cirujanoId ? c.cirujano || "Cirujano actual" : nombreDe(id!)}
+            </option>
+          ))}
           {cirujanos.map((x) => (
             <option key={x.id} value={x.id}>
               {x.nombre}
@@ -452,6 +479,7 @@ function EditarDatos({
             modo="elegir"
             choque={tarjeta?.choque ?? null}
             alCerrar={() => setTarjeta(null)}
+            alDejar={dejar}
             descripcion={`${vista.dato === "notas" ? "Notas · " : ""}${c.paciente.nombre ?? c.paciente.iniciales}`}
             zona={zona}
             escribir={(dato, valor) => escribirDato(dato, valor, nombreDe) || "Sin notas"}

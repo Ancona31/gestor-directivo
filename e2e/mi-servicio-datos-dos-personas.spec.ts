@@ -1,11 +1,11 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { entrarDosPersonas, tarjetaDeChoque, TAMANOS } from "./apoyo/dos-personas";
+import { cerrarTarjeta, entrarDosPersonas, tarjetaDeChoque, TAMANOS } from "./apoyo/dos-personas";
 import { capturar, chip, clienteJefe, uuid, type Escenario } from "./apoyo/mi-servicio-bloques";
 import { esperarHidratacion } from "./apoyo/reposo";
 import { haySupabase, motivoSinSupabase, psql } from "./apoyo/supabase";
 
 /**
- * Cirujano, sangre y notas de la misma cirugía entre dos personas (1460): la jefa y su suplente, cada quien en su
+ * Cirujano, sangre y notas de la misma cirugía entre dos personas (1347): la jefa y su suplente, cada quien en su
  * navegador, en computadora y a 390 px. Con el interruptor encendido solo en el hospital de la prueba:
  *  1. Datos distintos a la vez: se guardan los dos.  2. Las mismas notas a la vez: a quien llega después se le dice qué
  *  hay y no pierde lo que escribió.  3. El cirujano: «Poner» el suyo.  4. Que le cambien el tiempo de sala mientras escribe
@@ -108,9 +108,8 @@ for (const [nombre, viewport] of TAMANOS) {
     await expect(t.locator("[data-choque-renglon=ahora]")).toContainText(/hace/);
     await expect(t.locator("[data-choque-renglon=tuyo]")).toContainText(segunda);
     await capturar(perdio.page, `choque-notas-${nombre}`);
-    // Dejar la de ahora no guarda nada, y lo escrito sigue en la ficha.
-    await t.getByRole("button", { name: "Dejar solo el de ahora" }).click();
-    await expect(t).toBeHidden();
+    // La X no guarda nada, y lo escrito sigue en la ficha.
+    await cerrarTarjeta(perdio.page);
     await expect(perdio.notas).toHaveValue(segunda);
     expect(hay(e)).toBe(`${medico2}|-|${primera}`);
     await perdio.guardar.click();

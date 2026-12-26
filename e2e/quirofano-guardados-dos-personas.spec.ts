@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { entrarDosPersonas, tarjetaDeChoque, TAMANOS } from "./apoyo/dos-personas";
+import { cerrarTarjeta, entrarDosPersonas, tarjetaDeChoque, TAMANOS } from "./apoyo/dos-personas";
 import {
   abrirCola,
   arrastrarRaton,
@@ -15,7 +15,7 @@ import { esperarHidratacion } from "./apoyo/reposo";
 import { haySupabase, idDe, motivoSinSupabase, psql } from "./apoyo/supabase";
 
 /**
- * Dos personas y el mismo dato de una cirugía (1461), en computadora y a 390 px, con el interruptor encendido solo en el
+ * Dos personas y el mismo dato de una cirugía (1348), en computadora y a 390 px, con el interruptor encendido solo en el
  * hospital de la prueba: el código, los donadores, el anestesiólogo y la procedencia. A quien llega después se le dice
  * qué quedó y lo suyo sigue a la vista; elige. Datos ficticios; todo es de la semana que viene.
  */
@@ -104,9 +104,8 @@ for (const [nombre, viewport] of TAMANOS) {
         .evaluate((x) => x.scrollHeight - x.clientHeight),
     ).toBeLessThanOrEqual(1);
     await capturar(beto.page, `choque-codigo-${nombre}`);
-    // Dejar el de ahora no guarda nada, y lo escrito sigue.
-    await t.getByRole("button", { name: "Dejar el de ahora" }).click();
-    await expect(t).toBeHidden();
+    // La X no guarda nada, y lo escrito sigue.
+    await cerrarTarjeta(beto.page);
     await expect(beto.texto).toHaveValue("Hombro de Beto");
     expect(cirugia(e, "procedimiento_planeado_texto")).toBe("Hombro de Ana");
     await beto.guardar.click();
@@ -188,7 +187,7 @@ for (const [nombre, viewport] of TAMANOS) {
     await expect(a.getByRole("heading", { name: "El anestesiólogo ya cambió" })).toBeVisible();
     await expect(a.locator("[data-choque-renglon=ahora]")).toContainText("Dra. Ficticia Uno");
     await capturar(beto.page, `choque-anestesiologo-${nombre}`);
-    await a.getByRole("button", { name: "Dejar Dra. Ficticia Uno" }).click();
+    await cerrarTarjeta(beto.page);
     await expect(beto.page.getByLabel("Buscar o escribir un nombre")).toHaveValue(
       "Dr. Ficticio Dos",
     );
@@ -210,7 +209,12 @@ for (const [nombre, viewport] of TAMANOS) {
     await beto.page.getByLabel("Número de cama").press("Enter");
     const b = tarjetaDeChoque(beto.page);
     await expect(b.getByRole("heading", { name: "La procedencia ya cambió" })).toBeVisible();
+    // Con la X, la cama escrita sigue aunque la ficha ya diga otra cosa; guardarla otra vez vuelve a preguntar.
+    await cerrarTarjeta(beto.page);
+    await expect(beto.page.getByLabel("Número de cama")).toHaveValue("218");
+    await beto.page.getByLabel("Número de cama").press("Enter");
     await b.getByRole("button", { name: "Poner Cama 218" }).click();
+    await expect(beto.page.locator("[data-ficha-oficial]")).toContainText("Cama 218");
     await expect
       .poll(() =>
         psql(

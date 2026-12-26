@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import type { Browser, Page } from "@playwright/test";
+import { expect, type Browser, type Page } from "@playwright/test";
 import { entrarJefe, sembrarMiServicio, uuid, type Escenario } from "./mi-servicio-bloques";
 import { clienteDePruebas, idDe, ipDePrueba, nombrarSuplenteHoy, psql } from "./supabase";
 
@@ -12,21 +12,50 @@ export const TAMANOS = [
   ["teléfono", { width: 390, height: 844 }],
 ] as const;
 
-async function cuentaDelSuplente(e: Escenario) {
-  const id = uuid(await idDe(e.servicioId, e.j.medicos[0]));
-  const correo = `suplente-${randomBytes(4).toString("hex")}@ejemplo.test`;
+/** Le da cuenta con correo a un médico de base del servicio. */
+async function cuentaDe(e: Escenario, medico: string) {
+  const id = uuid(await idDe(e.servicioId, medico));
+  const correo = `medico-${randomBytes(4).toString("hex")}@ejemplo.test`;
   const contrasena = `Prueba-${randomBytes(6).toString("hex")}`;
   const { data, error } = await clienteDePruebas().auth.admin.createUser({
     email: correo,
     password: contrasena,
     email_confirm: true,
   });
-  if (error || !data.user) throw new Error(`cuenta del suplente: ${error?.message}`);
+  if (error || !data.user) throw new Error(`cuenta de ${medico}: ${error?.message}`);
   psql(
     `update public.personal set auth_user_id = '${uuid(data.user.id)}', requiere_segundo_factor = false where id = '${id}'`,
   );
+  return { id, correo, contrasena };
+}
+async function cuentaDelSuplente(e: Escenario) {
+  const { id, ...cuenta } = await cuentaDe(e, e.j.medicos[0]);
   nombrarSuplenteHoy(id);
-  return { ...e.j, correo, contrasena };
+  return { ...e.j, ...cuenta };
+}
+
+/** Quien modera la colegiada con su cuenta, sin ser jefe ni suplente, en su navegador. */
+export async function entrarModerador(
+  browser: Browser,
+  viewport: { width: number; height: number },
+  e: Escenario,
+) {
+  const { id, correo, contrasena } = await cuentaDe(e, e.j.medicos[1]);
+  psql(`insert into public.moderadores_colegiada (unidad_id, servicio_id, personal_id, personal_servicio_id)
+        values ('${e.unidadId}', '${e.servicioId}', '${id}', '${e.servicioId}')`);
+  const ctx = await browser.newContext({
+    viewport,
+    hasTouch: viewport.width < 700,
+    extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+  });
+  ctx.setDefaultTimeout(15_000);
+  const page = await ctx.newPage();
+  await page.goto("/entrar");
+  await page.getByLabel("Correo").fill(correo);
+  await page.getByLabel("Contraseña").fill(contrasena);
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page).toHaveURL(/\/colegiada$/, { timeout: 20_000 });
+  return { page, nombre: e.j.medicos[1] };
 }
 
 const proteger = (e: Escenario, activo: boolean) =>
@@ -65,3 +94,9 @@ export const tarjetaDeChoque = (page: Page) =>
     .getByRole("dialog")
     .filter({ has: page.getByRole("button", { name: /^Dejar / }) })
     .last();
+
+/** La X de la tarjeta: no guarda nada y lo escrito sigue. */
+export async function cerrarTarjeta(page: Page) {
+  await tarjetaDeChoque(page).getByRole("button", { name: "Cerrar", exact: true }).click();
+  await expect(tarjetaDeChoque(page)).toHaveCount(0);
+}

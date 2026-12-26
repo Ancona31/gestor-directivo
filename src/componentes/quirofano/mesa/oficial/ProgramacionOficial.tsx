@@ -123,8 +123,10 @@ export function ProgramacionOficial({
     if (await guardar.sacarVersion(s.conCambios)) setDetalle(null);
   };
   async function ponerNombre(d: DestinoAnestesiologo, nombre: string) {
-    const listo = await correr(() =>
-      choque.guardar({
+    // Al dejar el que puso otra persona, la hoja también se cierra: el de ahora se ve en su renglón.
+    let dejo = false;
+    const listo = await correr(async () => {
+      const r = await choque.guardar({
         envio: [d.fecha, d.salaId, d.turno, d.fila?.programacionId, nombre],
         visto: d.visto,
         lanzar: (visto, clave) =>
@@ -138,8 +140,11 @@ export function ProgramacionOficial({
             clave,
           }).catch(fallaDeAccionCallada),
         textos: (c) => textosDeAnestesiologo(c, nombre, d.actual, d.fila?.paciente ?? d.sala),
-      }),
-    );
+      });
+      dejo = !!r?.dejo;
+      return r;
+    });
+    if (dejo) setDetalle(null);
     if (!listo) return;
     setDetalle(null);
     const liberado = l.dias.find((x) => x.fecha === d.fecha)?.versiones.length;
@@ -364,11 +369,12 @@ export function ProgramacionOficial({
           alProcedencia={
             ficha.clave.startsWith("c:")
               ? null
-              : (procedencia) =>
-                  void correr(() =>
-                    choque.guardar({
+              : async (procedencia, vista) => {
+                  let dejo = false;
+                  const listo = await correr(async () => {
+                    const r = await choque.guardar({
                       envio: [ficha.programacionId, procedencia],
-                      visto: congelar({ procedencia: ficha.procedencia }),
+                      visto: congelar({ procedencia: vista }),
                       lanzar: (visto, clave) =>
                         ponerProcedenciaAccion({
                           programacionId: ficha.programacionId,
@@ -377,8 +383,12 @@ export function ProgramacionOficial({
                           clave,
                         }).catch(fallaDeAccionCallada),
                       textos: (c) => textosDeProcedencia(c, procedencia, ficha.paciente),
-                    }),
-                  )
+                    });
+                    dejo = !!r?.dejo;
+                    return r;
+                  });
+                  return listo ? "quedo" : dejo ? "dejo" : "sigue";
+                }
           }
           alCerrar={() => setDetalle(null)}
         />

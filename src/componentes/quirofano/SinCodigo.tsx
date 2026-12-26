@@ -5,17 +5,21 @@ import { useState, useTransition } from "react";
 import { Boton, Hoja, Icono } from "@/componentes/ui";
 import {
   CAPTURA_VACIA,
-  codigosParaProgramar,
   faltaParaProgramar,
   type CapturaCodigos,
   type FaltaCodigo,
 } from "@/lib/dominio/quirofano/codigo-al-programar";
-import { textosDeCodigo, vistoSinCodigo } from "@/lib/dominio/quirofano/choque-codigo";
+import {
+  dejarCodigo,
+  faltaTrasDejar,
+  type CodigosDejados,
+} from "@/lib/dominio/quirofano/choque-codigo";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
+import { SE_CORTO } from "@/lib/dominio/quirofano/sin-respuesta";
 import { completarCodigoAccion, type CirugiaSinCodigo } from "@/lib/servidor/quirofano/programar";
 import { CodigoYTexto } from "./CodigoYTexto";
 import { PedirCodigo } from "./PedirCodigo";
-import { useChoque } from "./useChoque";
+import { useGuardarCodigo } from "./useGuardarCodigo";
 import "./quirofano.css";
 
 /**
@@ -24,7 +28,13 @@ import "./quirofano.css";
  * de la hoja de programar (código del catálogo y su complemento). No impide moverlas ni publicar.
  * Solo aparece si hay.
  */
-export function BotonSinCodigo({ lista }: { lista: readonly CirugiaSinCodigo[] }) {
+export function BotonSinCodigo({
+  lista,
+  zona,
+}: {
+  lista: readonly CirugiaSinCodigo[];
+  zona?: string;
+}) {
   const [abierta, setAbierta] = useState(false);
   if (!lista.length && !abierta) return null;
   const n = lista.length;
@@ -48,13 +58,20 @@ export function BotonSinCodigo({ lista }: { lista: readonly CirugiaSinCodigo[] }
         titulo="Sin código"
         descripcion="Se programaron antes de que se pidiera el código. Complétalo: no impide moverlas ni publicar."
       >
-        <ListaSinCodigo lista={lista} />
+        <ListaSinCodigo lista={lista} zona={zona} />
       </Hoja>
     </>
   );
 }
 
-export function ListaSinCodigo({ lista: hay }: { lista: readonly CirugiaSinCodigo[] }) {
+export function ListaSinCodigo({
+  lista: hay,
+  zona,
+}: {
+  lista: readonly CirugiaSinCodigo[];
+  /** Para la hora de «quién y cuándo». */
+  zona?: string;
+}) {
   const [abierta, setAbierta] = useState<CirugiaSinCodigo | null>(null);
   // La que se está completando no se quita aunque otra persona le ponga el código: se perdería lo escrito.
   const lista =
@@ -69,7 +86,12 @@ export function ListaSinCodigo({ lista: hay }: { lista: readonly CirugiaSinCodig
     <div className="qx flex flex-col gap-3 pb-2" data-lista-sin-codigo="">
       {lista.map((c) =>
         abierta?.cirugiaId === c.cirugiaId ? (
-          <CompletarCodigo key={c.cirugiaId} cirugia={c} alCerrar={() => setAbierta(null)} />
+          <CompletarCodigo
+            key={c.cirugiaId}
+            cirugia={c}
+            zona={zona}
+            alCerrar={() => setAbierta(null)}
+          />
         ) : (
           <div className="qx-grp" key={c.cirugiaId}>
             <div className="qx-set" data-sin-codigo-cirugia={c.cirugiaId}>
@@ -110,15 +132,18 @@ export function CompletarCodigo({
   const router = useRouter();
   const [, iniciar] = useTransition();
   // Lo que faltaba al abrir: si otra persona lo pone mientras tanto, se dice al guardar.
-  const [falta] = useState<FaltaCodigo>({
+  const [faltaba] = useState<FaltaCodigo>({
     operacion: !c.procedimientoCie9,
     diagnostico: !c.diagnosticoCie10,
   });
-  const { guardar: guardarSinPisar, tarjeta } = useChoque(zona);
+  const { guardarCodigo, tarjeta } = useGuardarCodigo(zona);
   const [cambio, setCambio] = useState(false);
   const [codigos, setCodigos] = useState<CapturaCodigos>(CAPTURA_VACIA);
+  const [dejados, setDejados] = useState<CodigosDejados>({});
+  const [ahora, setAhora] = useState<CodigosDejados>({});
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const falta = faltaTrasDejar(faltaba, dejados);
   const faltaTexto = faltaParaProgramar(falta, codigos);
   const refrescar = () => {
     if (alHecho) alHecho();
@@ -131,19 +156,26 @@ export function CompletarCodigo({
   const guardar = async () => {
     setGuardando(true);
     setError(null);
-    const datos = codigosParaProgramar(falta, codigos);
-    const r = await guardarSinPisar({
-      envio: [c.cirugiaId, datos],
-      visto: vistoSinCodigo(datos),
-      lanzar: (visto, clave) =>
-        completarCodigoAccion(c.cirugiaId, { ...datos, visto, clave }).catch(fallaDeAccionCallada),
-      textos: (d, _visto, nombres) =>
-        textosDeCodigo(d, datos, { nombres, descripcion: c.paciente }),
+    const r = await guardarCodigo({
+      de: c.cirugiaId,
+      falta,
+      codigos,
+      descripcion: c.paciente,
+      completar: (d) => completarCodigoAccion(c.cirugiaId, d).catch(fallaDeAccionCallada),
+      alDejar: (d, nombres) => {
+        setCodigos((x) => dejarCodigo({ codigos: x, dejados: {} }, d, nombres).codigos);
+        setDejados((x) => dejarCodigo({ codigos, dejados: x }, d, nombres).dejados);
+      },
     });
     setGuardando(false);
-    if (!r) return setError("No se pudo. Vuelve a intentarlo.");
-    if (!r.ok && r.choque) return setCambio(true);
-    if (!r.ok) return setError(r.mensaje);
+    if (r.fin !== "listo") {
+      // Aquí se vio que cambió, o no se sabe si quedó: al cerrar se vuelve a leer.
+      if (r.fin !== "error" || r.dejado) setCambio(true);
+      if (r.fin === "no_se_sabe") setError(SE_CORTO);
+      if (r.fin === "cerro") setAhora((x) => ({ ...x, ...r.ahora }));
+      if (r.fin === "error") setError(r.mensaje);
+      return;
+    }
     alCerrar();
     refrescar();
   };
@@ -155,6 +187,8 @@ export function CompletarCodigo({
       </p>
       <PedirCodigo
         falta={falta}
+        dejados={dejados}
+        ahora={ahora}
         textoOperacion={c.procedimiento}
         textoDiagnostico={c.diagnostico}
         valor={codigos}

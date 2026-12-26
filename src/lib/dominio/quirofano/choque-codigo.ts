@@ -1,7 +1,8 @@
 /**
- * El código de la operación o del diagnóstico que otra persona ya puso (1461): qué se vio al abrir y cómo se dice. Puro.
+ * El código de la operación o del diagnóstico que otra persona ya puso (1348): qué se vio al abrir y cómo se dice. Puro.
  */
 import { congelar, type DatoCambiado, type Visto } from "@/lib/dominio/guardado";
+import { CAPTURA_VACIA, type CapturaCodigos, type FaltaCodigo } from "./codigo-al-programar";
 
 /** Con los nombres que usa la base. null: al abrir no tenía código. */
 export interface CodigosVistos {
@@ -36,10 +37,48 @@ function escribir(
   return [x?.codigo, nombre, x?.texto].filter((t) => typeof t === "string" && t).join(" · ");
 }
 
+/** El código que otra persona puso, ya escrito. */
+export type CodigosDejados = Partial<Record<keyof FaltaCodigo, string>>;
+export const codigoDeAhora = (
+  c: DatoCambiado,
+  nombres: Record<string, string> = {},
+): CodigosDejados => {
+  const ahora = escribir(c.ahora as { codigo?: unknown; texto?: unknown } | null, nombres);
+  return ahora ? { [c.dato]: ahora } : {};
+};
+
+/** «Dejar el de ahora»: sale lo que se escribió de ese dato y queda dicho el de ahora; lo del otro dato sigue. */
+export function dejarCodigo(
+  x: { codigos: CapturaCodigos; dejados: CodigosDejados },
+  c: DatoCambiado,
+  nombres: Record<string, string> = {},
+) {
+  const dato = c.dato === "operacion" ? "operacion" : "diagnostico";
+  return {
+    codigos: { ...x.codigos, [dato]: CAPTURA_VACIA[dato] },
+    dejados: { ...x.dejados, ...codigoDeAhora(c, nombres) },
+  };
+}
+
+/** Lo que falta todavía, sin lo que ya tiene. */
+export const faltaTrasDejar = (falta: FaltaCodigo, dejados: CodigosDejados): FaltaCodigo => ({
+  operacion: falta.operacion && !dejados.operacion,
+  diagnostico: falta.diagnostico && !dejados.diagnostico,
+});
+
 export function textosDeCodigo(
   c: DatoCambiado,
   mio: Codigos,
-  { nombres = {}, descripcion }: { nombres?: Record<string, string>; descripcion?: string } = {},
+  {
+    nombres = {},
+    descripcion,
+    ajeno = false,
+  }: {
+    nombres?: Record<string, string>;
+    descripcion?: string;
+    /** La cirugía es de otro servicio: el código que ya tiene solo lo corrige el suyo. */
+    ajeno?: boolean;
+  } = {},
 ) {
   const operacion = c.dato === "operacion";
   const m = operacion ? mio.operacion : mio.diagnostico;
@@ -50,7 +89,9 @@ export function textosDeCodigo(
     tuyo: escribir(m ? { codigo: m.codigo, texto: m.complemento } : null, nombres),
     alAbrir: "Al abrir no tenía código",
     textoDejar: "Dejar el de ahora",
-    textoPoner: "Poner el mío",
+    ...(ajeno
+      ? { sinPoner: "Es de otro servicio: solo su servicio corrige el código" }
+      : { textoPoner: "Poner el mío" }),
     descripcion,
   };
 }

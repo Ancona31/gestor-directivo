@@ -1,4 +1,4 @@
--- 1462 · El orden a mano de «Por programar» sin pisarse, con dos hospitales (lib/quirofano_dos_personas.sql).
+-- 1349 · El orden a mano de «Por programar» sin pisarse, con dos hospitales (lib/quirofano_dos_personas.sql).
 begin;
 \ir lib/quirofano_dos_personas.sql
 
@@ -79,5 +79,24 @@ begin
   assert pg_temp.orden('sb') = '21' and pg_temp.orden() = '341', pg_temp.orden('sb');
 end $$;
 reset role;
+
+-- Quien modera sin ser jefa ni suplente no ordena la cola del servicio, apagado ni encendido.
+insert into auth.users (id, is_anonymous) values (pg_temp.k('dora'), false);
+insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, auth_user_id)
+  values (pg_temp.k('p-dora'), pg_temp.k('ua'), pg_temp.k('sa'), 'medico_base', 'Dora', pg_temp.k('dora'));
+insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula)
+  values (pg_temp.k('p-dora'), pg_temp.k('ua'), pg_temp.k('sa'), '814600009');
+select pg_temp.soy('ana');
+select app.fn_nombrar_moderador(pg_temp.k('p-dora'), pg_temp.k('sa'));
+do $$
+declare
+  si boolean;
+begin
+  foreach si in array array[true, false] loop
+    perform app.proteger_guardados(pg_temp.k('sa'), 'quirofano', si);
+    perform pg_temp.soy('dora');
+    assert pg_temp.falla(pg_temp.mover('134', '341')) ->> 'codigo' = '42501' and pg_temp.orden() = '341', pg_temp.orden();
+  end loop;
+end $$;
 
 rollback;
