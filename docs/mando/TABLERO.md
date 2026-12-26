@@ -138,6 +138,6 @@ La última en `develop` es la 1358.
 | 1360 | 1360 | Piso | Completar con la A (19) |
 | 1361 | 1363 | Quirófano | PR 257 |
 | 1364 | 1365 | Material | Catálogo y pedido, fase 1 (3 y 4 de 4) |
-| 1366 | 1366 | Base | De una persona de otro servicio se da solo el nombre |
+| 1366 | 1366 | Base | De una persona de otro servicio se da solo el nombre. Hecha; la revisa Acceso (2026-12-26-80) y entra antes que la 1367 (PR 290) |
 
 El 1316, el 1319, el 1335, del 1346 al 1350 no se usan. El 1367 es de Base, pieza para repetir un guardado (60). Del 1368 al 1370, del egreso de un programado (74, 73 y 72). El 1371, de la entrega de guardia (75). Del 1372 al 1375, de Acceso (PR 289): si está listo antes que los del 1364 al 1371, se une y a esos se les dan números nuevos. Del 1376 en adelante está libre: el número se da al ir a unir, en el orden en que cada PR quede listo.
