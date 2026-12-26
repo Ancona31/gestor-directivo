@@ -898,6 +898,9 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"contrato_sigue_con":
+{ Args: { "p_contrato": string,"p_grupos": Json,"p_servicio": string }; Returns: boolean
+                           },
 "contratos_de_claves_en":
 { Args: { "p_fecha": string,"p_servicio": string }; Returns: {
               "clave": string,"contrato_clave_id": string,"contrato_id": string,"empresa_id": string,"en_extension": boolean
@@ -3493,7 +3496,7 @@ export type Database = {
         isSetofReturn: false
       } },
 "material_pedido_protegido":
-{ Args: { "m": Omit<Database["public"]['Tables']["solicitudes_material"]['Row'], Database["public"]['Tables']["solicitudes_material"]['ComputedFields']>,"p": Omit<Database["public"]['Tables']["solicitud_material_pedidos"]['Row'], Database["public"]['Tables']["solicitud_material_pedidos"]['ComputedFields']>,"p_obs": string,"p_opciones": Json,"p_servicio": string,"p_visto": Json }; Returns: Record<string, unknown>
+{ Args: { "m": Omit<Database["public"]['Tables']["solicitudes_material"]['Row'], Database["public"]['Tables']["solicitudes_material"]['ComputedFields']>,"p": Omit<Database["public"]['Tables']["solicitud_material_pedidos"]['Row'], Database["public"]['Tables']["solicitud_material_pedidos"]['ComputedFields']>,"p_obs": string,"p_opciones": Json,"p_repetida": boolean,"p_servicio": string,"p_visto": Json }; Returns: Record<string, unknown>
                            },
 "material_pendiente_de_detencion":
 { Args: { "p_detencion": string,"p_estancia": string,"p_servicio": string,"p_unidad": string }; Returns: Json
@@ -3553,6 +3556,9 @@ export type Database = {
 "material_solicitado_de":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: Json
                            },
+"material_texto_con_fecha":
+{ Args: { "p_confirmado": string,"p_solicitud": string }; Returns: undefined
+                           },
 "material_texto_corto":
 { Args: { "p_texto": string }; Returns: string
                            },
@@ -3571,7 +3577,7 @@ export type Database = {
             }[]
                            },
 "material_usado_protegido":
-{ Args: { "p_filas": Json,"p_no": boolean,"p_opcion": string,"p_servicio": string,"p_visto": Json,"u": Omit<Database["public"]['Tables']["material_usado"]['Row'], Database["public"]['Tables']["material_usado"]['ComputedFields']> }; Returns: Record<string, unknown>
+{ Args: { "p_filas": Json,"p_no": boolean,"p_opcion": string,"p_repetida": boolean,"p_servicio": string,"p_visto": Json,"u": Omit<Database["public"]['Tables']["material_usado"]['Row'], Database["public"]['Tables']["material_usado"]['ComputedFields']> }; Returns: Record<string, unknown>
                            },
 "material_usado_valores":
 { Args: { "p_filas": Json }; Returns: Json

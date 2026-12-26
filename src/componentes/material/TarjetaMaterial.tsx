@@ -19,6 +19,7 @@ import {
   type PedidoMaterial,
   type RenglonPedido,
 } from "@/lib/material/pedido";
+import { loQueSeManda } from "@/lib/material/repetir";
 import { fechaCorta } from "@/lib/material/contratos";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { ChoqueDeMaterial } from "./ChoqueDeMaterial";
@@ -461,12 +462,17 @@ function MarcarAMano({
     o: OpcionPedida,
     estado: "confirmada" | "pendiente",
     loVisto: Visto<MarcasVistas> = visto,
+    tras: Choque | null = null,
   ) {
     setOcupado(true);
     setError(null);
-    const r = await alMarcar(o.id, estado, p.version, loVisto, clave([o.id, estado])).catch(
-      siFallaLaAccion(SIN_CONEXION),
-    );
+    const r = await alMarcar(
+      o.id,
+      estado,
+      p.version,
+      loVisto,
+      clave(loQueSeManda([o.id, estado], loVisto, tras)),
+    ).catch(siFallaLaAccion(SIN_CONEXION));
     setOcupado(false);
     const choque = !r.ok && "choque" in r && r.choque;
     if (choque) {
@@ -516,7 +522,9 @@ function MarcarAMano({
           abierto={abierto && (choco?.abierto ?? false)}
           descripcion={`Material · ${paciente}`}
           guardando={ocupado}
-          alPoner={() => choco && void marcar(choco.opcion, choco.estado, trasChoque(choco.choque))}
+          alPoner={() =>
+            choco && void marcar(choco.opcion, choco.estado, trasChoque(choco.choque), choco.choque)
+          }
           // No hay nada escrito: con la X se vuelve a la lista, y marcar otra vez vuelve a chocar.
           alCerrar={() => setChoco((x) => x && { ...x, abierto: false })}
           alDejar={() => {

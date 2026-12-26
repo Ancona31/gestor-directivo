@@ -1304,9 +1304,11 @@ begin
     ('app.material_otros(public.cirugias, public.estancias, uuid)', '{}'),  -- 1344
     -- 1455: el pedido, la marca, lo usado y el Excel, con la regla de los guardados (internas; los precios, la jefatura).
     ('app.material_revisar(jsonb, jsonb, jsonb, jsonb)', '{}'),
-    ('app.material_pedido_protegido(uuid, public.solicitudes_material, public.solicitud_material_pedidos, jsonb, text, jsonb)', '{}'),
+    ('app.material_pedido_protegido(uuid, public.solicitudes_material, public.solicitud_material_pedidos, jsonb, text, jsonb, boolean)', '{}'),
     ('app.material_usado_valores(jsonb)', '{}'),
-    ('app.material_usado_protegido(uuid, public.material_usado, uuid, boolean, jsonb, jsonb)', '{}'),
+    ('app.material_usado_protegido(uuid, public.material_usado, uuid, boolean, jsonb, jsonb, boolean)', '{}'),
+    ('app.material_texto_con_fecha(uuid, timestamptz)', '{}'),
+    ('app.contrato_sigue_con(uuid, uuid, jsonb)', '{}'),
     ('app.precios_contrato_material(uuid)', '{authenticated}'),
     ('app.material_pedido_de(uuid, uuid)', '{}'),
     ('app.material_cuando(public.solicitudes_material)', '{}'),

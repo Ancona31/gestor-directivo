@@ -12,7 +12,14 @@ import {
   Selector,
 } from "@/componentes/ui";
 import { ChoqueDeMaterial } from "@/componentes/material";
-import { congelar, vistoTrasChoque, type Choque, type Visto } from "@/lib/dominio/guardado";
+import {
+  claveDe,
+  congelar,
+  vistoTrasChoque,
+  type Choque,
+  type ClaveDeGuardado,
+  type Visto,
+} from "@/lib/dominio/guardado";
 import type { ChoqueEscrito } from "@/lib/material/pedido";
 import type { CambioProveedor } from "@/lib/material/cambios";
 import { formatoPesos, plural } from "@/lib/material/contratos";
@@ -46,6 +53,7 @@ import {
   type Lectura,
   type LibroLeido,
 } from "@/lib/material/excel";
+import { loQueSeManda } from "@/lib/material/repetir";
 import { leerArchivoExcel } from "@/lib/material/sheetjs";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { fichaDeClave } from "../acciones";
@@ -143,7 +151,8 @@ export function SubirExcel({
   const [aviso, setAviso] = useState<string | null>(null);
   const [version, setVersion] = useState(contrato.version);
   const { antesDeAplicar, revisando, dialogo } = useAntesDeAplicar();
-  const [idempotencia, setIdempotencia] = useState(nuevaClave);
+  // La misma mientras se mande lo mismo sobre lo mismo: cambiar una decisión o ver otro precio ya es otro envío.
+  const envioHecho = useRef<ClaveDeGuardado | null>(null);
   const [resultado, setResultado] = useState<ResumenCarga | null>(null);
   const [cambios, setCambios] = useState<CambioProveedor[]>([]);
   const [cambio, setCambio] = useState(false);
@@ -247,7 +256,6 @@ export function SubirExcel({
       await cotejar(decisiones, (l, vistos) => {
         setPrecios(congelar(vistos));
         setCaja(cajaSiguiente(l, null));
-        setIdempotencia(nuevaClave());
         irA("cotejo");
       });
     });
@@ -297,10 +305,16 @@ export function SubirExcel({
   function aplicarDeVerdad(
     carga: readonly [unknown, unknown, Record<string, Decision>],
     visto = precios,
+    tras: Choque | null = null,
   ) {
     iniciar(async () => {
+      envioHecho.current = claveDe(
+        envioHecho.current,
+        loQueSeManda([version, ...carga], visto, tras),
+        nuevaClave,
+      );
       const r = await acciones
-        .aplicarExcel(contrato.id, version, idempotencia, ...carga, visto)
+        .aplicarExcel(contrato.id, version, envioHecho.current.clave, ...carga, visto)
         .catch(siFallaLaAccion(SIN_CONEXION));
       const choque = !r.ok && "choque" in r && r.choque;
       if (choque) {
@@ -329,7 +343,7 @@ export function SubirExcel({
         .catch(siFallaLaAccion(SIN_CONEXION));
       if (!r.ok) return setError(r.error);
       setVersion(r.valor);
-      setIdempotencia(nuevaClave());
+      envioHecho.current = null;
       setResultado(null);
       setCambios([]);
       setAviso("Se deshizo: el contrato quedó como antes.");
@@ -374,7 +388,7 @@ export function SubirExcel({
           if (!choco) return;
           const visto = vistoTrasChoque(precios, choco.choque);
           setPrecios(visto);
-          aplicarDeVerdad(choco.carga, visto);
+          aplicarDeVerdad(choco.carga, visto, choco.choque);
         }}
         // «No aplicar todavía» es lo mismo que la X: el cotejo y sus decisiones siguen, sin aplicar.
         alDejar={() => setChoco((x) => x && { ...x, abierto: false })}

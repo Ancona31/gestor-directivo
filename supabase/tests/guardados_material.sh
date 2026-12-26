@@ -392,8 +392,9 @@ a_la_vez "$JEFA" "$(marcar sin_existencia null "'$CLAVE'")" "$JEFE" "$(marcar co
 caso marca-a-mano "La jefa marca «sin existencia» y el jefe «confirmada»: se borra lo de la jefa" \
   "$([[ "$(ultimo)" == *PT409*'Jefa Ficticia'* && "$(mano)" == sin_existencia ]] && echo t)"
 guarda "$JEFE" "$(marcar confirmada '"sin_existencia"')" >/dev/null
-guarda "$JEFA" "$(marcar sin_existencia null "'$CLAVE'")" >/dev/null
-caso marca-reintento "La jefa repite su marca por mala señal, después de la del jefe: la pisa" "$([[ "$(mano)" == confirmada ]] && echo t)"
+intenta "$JEFA" "$(marcar sin_existencia null "'$CLAVE'")"
+caso marca-reintento "La jefa repite su marca por mala señal, después de la del jefe: la pisa, o se le dice que se guardó" \
+  "$([[ "$(ultimo)" == *PT409*'Jefe Ficticio'* && "$(mano)" == confirmada ]] && echo t)"
 intenta "$VECINO" "$(marcar pendiente)"
 caso marca-vecina "La unidad vecina marca una opción ajena" "$([[ "$(ultimo)" == *42501* && "$(mano)" == confirmada ]] && echo t)"
 interruptor false

@@ -28,6 +28,7 @@ import {
   type PiezaUsada,
   type UsadoVisto,
 } from "@/lib/material/usado";
+import { loQueSeManda } from "@/lib/material/repetir";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { BuscadorDePiezas } from "./Buscador";
 import { ChoqueDeMaterial } from "./ChoqueDeMaterial";
@@ -347,13 +348,13 @@ export function HojaMaterialUsado({
     return true;
   }
 
-  async function guardar(loVisto: Visto<UsadoVisto> = visto) {
+  async function guardar(loVisto: Visto<UsadoVisto> = visto, tras: Choque | null = null) {
     setGuardando(true);
     setError(null);
     setAviso(null);
     const carga = cargaDeUsado(b);
     const r = await fuentes
-      .guardar(carga, leida.version, clave(carga), loVisto)
+      .guardar(carga, leida.version, clave(loQueSeManda(carga, loVisto, tras)), loVisto)
       .catch(siFallaLaAccion(SIN_CONEXION));
     const choque = !r.ok && "choque" in r && r.choque;
     const propuesta = !r.ok && !choque && (await proponerOpcionVigente(loVisto));
@@ -412,7 +413,7 @@ export function HojaMaterialUsado({
         abierto={abierto && (choco?.abierto ?? false)}
         descripcion={`Material usado · ${vista.paciente}`}
         guardando={guardando}
-        alPoner={() => choco && void guardar(trasChoque(choco.choque))}
+        alPoner={() => choco && void guardar(trasChoque(choco.choque), choco.choque)}
         alCerrar={() => setChoco((x) => x && { ...x, abierto: false })}
         alDejar={() => {
           if (!choco) return;

@@ -22,6 +22,7 @@ import {
   type PedidoMaterial,
   type PedidoVisto,
 } from "@/lib/material/pedido";
+import { loQueSeManda } from "@/lib/material/repetir";
 import type { Choque, Visto } from "@/lib/dominio/guardado";
 import type { FilaSistema } from "@/lib/material/sistemas";
 import { plural } from "@/lib/material/contratos";
@@ -203,15 +204,22 @@ function Contenido({
     setAbierta(Math.max(0, Math.min(i, n - 2)));
   }
 
-  async function guardar(loVisto: Visto<PedidoVisto> = visto, lo: PedidoBorrador = b) {
+  async function guardar(
+    loVisto: Visto<PedidoVisto> = visto,
+    lo: PedidoBorrador = b,
+    tras: Choque | null = null,
+  ) {
     if (falta || guardando) return;
     setGuardando(true);
     setError(null);
     setAviso(null);
     const carga = cargaDePedido(lo);
-    const r = await alGuardar(carga, original?.version ?? null, clave(carga), loVisto).catch(
-      siFallaLaAccion(SIN_CONEXION),
-    );
+    const r = await alGuardar(
+      carga,
+      original?.version ?? null,
+      clave(loQueSeManda(carga, loVisto, tras)),
+      loVisto,
+    ).catch(siFallaLaAccion(SIN_CONEXION));
     if (!vivo.current) return;
     setGuardando(false);
     const choque = !r.ok && "choque" in r && r.choque;
@@ -304,12 +312,12 @@ function Contenido({
         abierto={choco?.abierto ?? false}
         descripcion={paciente ? `Material · ${paciente}` : "Material"}
         guardando={guardando}
-        alPoner={() => choco && void guardar(trasChoque(choco.choque))}
+        alPoner={() => choco && void guardar(trasChoque(choco.choque), b, choco.choque)}
         alJuntar={(observaciones) => {
           if (!choco) return;
           const lo = { ...b, observaciones };
           setB(lo);
-          void guardar(trasChoque(choco.choque), lo);
+          void guardar(trasChoque(choco.choque), lo, choco.choque);
         }}
         alDejar={() => choco && void dejar(choco.choque)}
         alCerrar={() => setChoco((x) => x && { ...x, abierto: false })}

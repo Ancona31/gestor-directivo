@@ -13,8 +13,12 @@
 --     ya lo cuida su versión). app.fn_deshacer_excel_material ya no se deshacía si algo cambió después; ahora aparta las
 --     filas antes de comprobarlo, para que tampoco se le escape un precio que se está guardando a la vez.
 --  6. app.fn_agregar_contrato_material y app.fn_agregar_grupos_contrato: clave contra repetidos.
+--  2 a 6, al repetir por mala señal con la misma clave: la clave incluye lo visto y contesta lo mismo solo si sigue lo que
+--     esta persona dejó; si alguien lo cambió, choca (como 1341 y 1357).
 --  7. app.pedido_material dice por qué en dos casos: `vuelve_por` (lo confirmado a mano se borró al pasar a la
 --     siguiente cirugía, 1342 y 1344, o al cambiar de día, 1284) y `sin_hora` (urgencia abierta sin hora de quirófano, con otro material de por medio).
+--     El pedido en texto confirmado sin fecha también vuelve a «Solicitado» cuando la tiene. Y al cerrar tarde una nota no se
+--     cancela el pendiente que ya sirve para la siguiente cirugía.
 --
 -- Varias unidades: todo sale de la sesión y cada fila se busca dentro de su servicio antes de llamar a la regla.
 
@@ -63,10 +67,11 @@ revoke all on function app.material_revisar(jsonb, jsonb, jsonb, jsonb) from pub
 
 -- ── 2. El pedido por opciones ───────────────────────────────────────────────────────────────────
 -- p_visto: {"opciones": [{"id"}], "observaciones": texto o null, "confirmadas": [{"id"}]}. Una opción nunca cambia por
--- dentro (se pide otra), así que su id basta para saber qué se vio.
+-- dentro (se pide otra), así que su id basta para saber qué se vio. p_repetida: ya se guardó y se perdió la respuesta; lo que
+-- debe seguir es lo que esta persona dejó, no lo que vio.
 create function app.material_pedido_protegido(
   p_servicio uuid, m public.solicitudes_material, p public.solicitud_material_pedidos, p_opciones jsonb, p_obs text,
-  p_visto jsonb, out toca_opciones boolean, out observaciones text)
+  p_visto jsonb, p_repetida boolean, out toca_opciones boolean, out observaciones text)
 language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
   v_vivas jsonb;
@@ -122,7 +127,7 @@ begin
   if p_obs is distinct from v_visto ->> 'observaciones' then
     v_nuevo := v_nuevo || jsonb_build_object('observaciones', p_obs);
   end if;
-  perform app.material_revisar(v_visto,
+  perform app.material_revisar(v_visto || case when p_repetida then v_nuevo else '{}' end,
     jsonb_build_object('opciones', v_vivas, 'observaciones', p.observaciones, 'confirmadas', v_pierde), v_nuevo,
     jsonb_build_object(
       'opciones', jsonb_build_object('tabla', 'public.solicitudes_material', 'registro', m.id, 'columnas', '["solicitada_en"]'::jsonb),
@@ -131,7 +136,7 @@ begin
   toca_opciones := v_nuevo ? 'opciones' and v_nuevas <> v_ahora;
   observaciones := case when v_nuevo ? 'observaciones' then p_obs else p.observaciones end;
 end $$;
-revoke all on function app.material_pedido_protegido(uuid, public.solicitudes_material, public.solicitud_material_pedidos, jsonb, text, jsonb)
+revoke all on function app.material_pedido_protegido(uuid, public.solicitudes_material, public.solicitud_material_pedidos, jsonb, text, jsonb, boolean)
   from public, anon, authenticated, service_role;
 
 do $$
@@ -142,14 +147,32 @@ declare
 $v$, $v$  v_conservadas integer;
   v_protegido boolean := p_visto is not null and app.guardados_protegidos('material');
   v_toca boolean := true;
+  v_ya jsonb;
 $v$],
+    [$v$  if p.id is not null and p_clave is not null and p.clave_idempotencia = p_clave then$v$,
+     $v$  -- 1455: con lo visto, repetir contesta lo mismo solo si aquel pedido sigue como esta persona lo dejó.
+  if v_protegido then
+    v_ya := app.guardado_repetido(p_clave, 'pedir_material', jsonb_build_object('cirugia', p_cirugia, 'estancia', p_estancia,
+              'opciones', p_opciones, 'observaciones', p_observaciones, 'visto', p_visto));
+  end if;
+  if v_ya is not null then
+    select * into m from public.solicitudes_material x
+     where x.id = (v_ya ->> 'solicitud_id')::uuid and x.servicio_id = v_servicio for update;
+    p := app.material_pedido_de(m.id, v_servicio);
+    if m.id is null or m.anulada_en is not null or p.id is null then
+      raise exception 'Alguien cambió este pedido; vuelve a abrirlo' using errcode = 'PT409', hint = 'conflicto_version';
+    end if;
+    perform app.material_pedido_protegido(v_servicio, m, p, app.material_opciones_validas(v_servicio, v_unidad, p_opciones),
+                                          v_obs, p_visto, true);
+  end if;
+  if v_ya is not null or not v_protegido and p.id is not null and p_clave is not null and p.clave_idempotencia = p_clave then$v$],
     -- 1455: con lo visto, la versión (que sube con cada respuesta del proveedor) solo cuenta si no hay pedido por opciones.
     [$v$and (p.id is not null or p_version is not null) then$v$,
      $v$and (p.id is null and p_version is not null or p.id is not null and not v_protegido) then$v$],
     [$v$  -- La respuesta de Piso queda en «Sí» y su pendiente$v$,
      $v$  if v_protegido then
     select x.toca_opciones, x.observaciones into v_toca, v_obs
-      from app.material_pedido_protegido(v_servicio, m, p, v_opciones, v_obs, p_visto) x;
+      from app.material_pedido_protegido(v_servicio, m, p, v_opciones, v_obs, p_visto, false) x;
   end if;
 
   -- La respuesta de Piso queda en «Sí» y su pendiente$v$],
@@ -163,7 +186,13 @@ $v$],
   else
     v_conservadas := (select count(*) from public.solicitud_material_opciones x
                        where x.solicitud_id = m.id and x.servicio_id = v_servicio and x.anulada_en is null);
-  end if;$v$]
+  end if;$v$],
+    [$v$  m := app.material_resolver(m.id);
+$v$, $v$  m := app.material_resolver(m.id);
+  if v_protegido then
+    perform app.guardado_listo(p_clave, jsonb_build_object('solicitud_id', m.id));
+  end if;
+$v$]
   ]);
 begin
   drop function app.fn_pedir_material(uuid, uuid, jsonb, text, integer, uuid);
@@ -188,6 +217,7 @@ declare
   v_protegido boolean := p_visto is not null and app.guardados_protegidos('material');
   v_ya jsonb;
   v_ahora jsonb;
+  v_nuevo jsonb;
   v_de jsonb;
 begin
   if coalesce(p_estado, '') not in ('confirmada', 'sin_existencia', 'pendiente') then
@@ -201,15 +231,15 @@ begin
   select * into m from public.solicitudes_material x
    where x.id = o.solicitud_id and x.servicio_id = j.servicio_id for update;
   select * into o from public.solicitud_material_opciones x where x.id = o.id;
-  v_ya := app.guardado_repetido(p_clave, 'marcar_opcion_material', jsonb_build_object('opcion', o.id, 'estado', p_estado));
-  if v_ya is not null then
+  v_ya := app.guardado_repetido(p_clave, 'marcar_opcion_material', jsonb_build_object('opcion', o.id, 'estado', p_estado, 'visto', p_visto));
+  if v_ya is not null and not v_protegido then
     return v_ya;
   end if;
   if m.anulada_en is not null or o.anulada_en is not null
      or (p_version is not null and m.version <> p_version and not v_protegido) then
     raise exception 'Alguien cambió este pedido; vuelve a abrirlo' using errcode = 'PT409', hint = 'conflicto_version';
   end if;
-  if exists (select from public.cirugias c where c.id = m.cirugia_id and c.servicio_id = j.servicio_id
+  if v_ya is null and exists (select from public.cirugias c where c.id = m.cirugia_id and c.servicio_id = j.servicio_id
                                              and c.estado in ('realizada', 'cancelada')) then
     raise exception 'Esta cirugía ya no admite cambios de material' using errcode = 'P0001', hint = 'estado';
   end if;
@@ -220,11 +250,16 @@ begin
       from public.solicitud_material_opciones x
      where x.solicitud_id = m.id and x.servicio_id = j.servicio_id and x.anulada_en is null;
     -- Confirmar esta le quita la marca a la que estaba confirmada a mano: también es un cambio.
+    v_nuevo := (select coalesce(jsonb_object_agg(k.key, null::text), '{}') from jsonb_each_text(v_ahora) k
+                 where p_estado = 'confirmada' and k.value = 'confirmada')
+               || jsonb_build_object(o.id, nullif(p_estado, 'pendiente'));
+    -- Al repetir, lo que debe seguir es lo que esta persona marcó.
     perform app.material_revisar(
-      (select jsonb_object_agg(k, null::text) from jsonb_object_keys(v_ahora) k) || p_visto, v_ahora,
-      (select coalesce(jsonb_object_agg(k.key, null::text), '{}') from jsonb_each_text(v_ahora) k
-        where p_estado = 'confirmada' and k.value = 'confirmada')
-      || jsonb_build_object(o.id, nullif(p_estado, 'pendiente')), v_de);
+      (select jsonb_object_agg(k, null::text) from jsonb_object_keys(v_ahora) k) || p_visto
+      || case when v_ya is not null then v_nuevo else '{}' end, v_ahora, v_nuevo, v_de);
+    if v_ya is not null then
+      return v_ya || jsonb_build_object('version', m.version, 'estado', m.estado, 'opcion_confirmada', m.opcion_confirmada);
+    end if;
   end if;
   -- Solo una puede estar confirmada a mano.
   if p_estado = 'confirmada' then
@@ -262,10 +297,10 @@ $$;
 revoke all on function app.material_usado_valores(jsonb) from public, anon, authenticated, service_role;
 
 -- p_visto: {"opcion": id o null, "no_se_uso": true, false o null (nada anotado), "<clave|medida>": lo anotado, …}. Lo que no
--- trae, no estaba anotado. Contesta cómo queda y qué piezas se vuelven a escribir.
+-- trae, no estaba anotado. Contesta cómo queda y qué piezas se vuelven a escribir. p_repetida: como en el pedido.
 create function app.material_usado_protegido(
   p_servicio uuid, u public.material_usado, p_opcion uuid, p_no boolean, p_filas jsonb, p_visto jsonb,
-  out escribe boolean, out opcion uuid, out no_se_uso boolean, out llaves text[])
+  p_repetida boolean, out escribe boolean, out opcion uuid, out no_se_uso boolean, out llaves text[])
 language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
   v_filas jsonb;
@@ -291,7 +326,7 @@ begin
   if to_jsonb(p_opcion) is distinct from nullif(p_visto -> 'opcion', 'null') or (p_no and u.opcion_id is not null) then
     v_nuevo := v_nuevo || jsonb_build_object('opcion', p_opcion);
   end if;
-  if p_no <> u.no_se_uso then
+  if p_no <> u.no_se_uso or (p_repetida and to_jsonb(p_no) <> p_visto -> 'no_se_uso') then
     v_nuevo := v_nuevo || jsonb_build_object('no_se_uso', p_no);
   end if;
   v_ahora := v_ahora || jsonb_build_object('opcion', u.opcion_id, 'no_se_uso', u.no_se_uso);
@@ -302,7 +337,7 @@ begin
     from (select distinct on (1) r.clave || '|' || app.medida_material_comparable(r.medida) as llave, r.id
             from public.material_usado_renglones r where r.registro_id = u.id and r.servicio_id = p_servicio
            order by 1, greatest(r.creado_en, r.anulado_en) desc, r.anulado_en desc nulls first, r.id) x;
-  perform app.material_revisar(v_visto, v_ahora, v_nuevo, v_de || jsonb_build_object(
+  perform app.material_revisar(v_visto || case when p_repetida then v_nuevo else '{}' end, v_ahora, v_nuevo, v_de || jsonb_build_object(
     'opcion', jsonb_build_object('tabla', 'public.material_usado', 'registro', u.id, 'columnas', '["opcion_id"]'::jsonb),
     'no_se_uso', jsonb_build_object('tabla', 'public.material_usado', 'registro', u.id, 'columnas', '["no_se_uso"]'::jsonb)));
   opcion := case when v_nuevo ? 'opcion' then p_opcion else u.opcion_id end;
@@ -314,7 +349,7 @@ begin
     raise exception 'Marca qué se usó, o «No se usó»' using errcode = '22023', hint = 'material';
   end if;
 end $$;
-revoke all on function app.material_usado_protegido(uuid, public.material_usado, uuid, boolean, jsonb, jsonb)
+revoke all on function app.material_usado_protegido(uuid, public.material_usado, uuid, boolean, jsonb, jsonb, boolean)
   from public, anon, authenticated, service_role;
 
 do $$
@@ -327,15 +362,25 @@ $v$, $v$  v_orden integer := 0;
   v_llaves text[];
   v_previo integer := 0;
   s record;
+  v_repetida boolean := false;
 $v$],
+    [$v$  if u.id is not null and p_clave is not null and u.clave_idempotencia = p_clave then$v$,
+     $v$  -- 1455: con lo visto, repetir contesta lo mismo solo si sigue lo que esta persona anotó (más abajo, pieza por pieza).
+  if v_protegido then
+    v_repetida := app.guardado_repetido(p_clave, 'guardar_material_usado',
+                    jsonb_build_object('cirugia', p_cirugia, 'datos', p_datos, 'visto', p_visto)) is not null;
+  elsif u.id is not null and p_clave is not null and u.clave_idempotencia = p_clave then$v$],
+    [$v$o.servicio_id = v_servicio and m.cirugia_id = c.id and o.anulada_en is null;$v$,
+     $v$o.servicio_id = v_servicio and (v_repetida or m.cirugia_id = c.id and o.anulada_en is null);$v$],
     [$v$  if u.id is not null and u.version is distinct from p_version then$v$,
      $v$  if u.id is not null and u.version is distinct from p_version and not v_protegido then$v$],
     [$v$  if u.id is null then
     insert into public.material_usado ($v$,
      $v$  -- 1455: pieza por pieza; lo que esta persona no tocó se queda como esté.
   if v_protegido and u.id is not null then
-    select * into s from app.material_usado_protegido(v_servicio, u, v_opcion, v_no, v_filas, p_visto);
-    if not s.escribe then
+    select * into s from app.material_usado_protegido(v_servicio, u, v_opcion, v_no, v_filas, p_visto, v_repetida);
+    if v_repetida or not s.escribe then
+      perform app.guardado_listo(p_clave, '{}');
       return app.material_usado_de(c.id);
     end if;
     v_opcion := s.opcion;
@@ -352,7 +397,13 @@ $v$],
     v_previo := coalesce((select max(y.orden) from public.material_usado_renglones y
                            where y.registro_id = u.id and y.servicio_id = v_servicio and y.anulado_en is null), 0);
   end if;$v$],
-    [$v$u.id, (y ->> 'orden')::smallint, y ->> 'clave'$v$, $v$u.id, (v_previo + (y ->> 'orden')::integer)::smallint, y ->> 'clave'$v$]
+    [$v$u.id, (y ->> 'orden')::smallint, y ->> 'clave'$v$, $v$u.id, (v_previo + (y ->> 'orden')::integer)::smallint, y ->> 'clave'$v$],
+    [$v$kc.servicio_id = v_servicio;
+$v$, $v$kc.servicio_id = v_servicio;
+  if v_protegido then
+    perform app.guardado_listo(p_clave, '{}');
+  end if;
+$v$]
   ]);
 begin
   drop function app.fn_guardar_material_usado(uuid, jsonb, integer, uuid);
@@ -380,6 +431,26 @@ do $$
 declare
   aplicar text := pg_temp.parchar('app.fn_aplicar_excel_material(uuid, integer, uuid, jsonb, jsonb, jsonb)', array[
     ['p_decisiones jsonb)', 'p_decisiones jsonb, p_visto jsonb DEFAULT NULL::jsonb)'],
+    [$v$  select * into imp from public.importaciones_contrato x
+$v$, $v$  if p_visto is not null and app.guardados_protegidos('material') then  -- 1455: la misma clave con otros datos no pasa
+    perform app.guardado_repetido(p_idempotencia, 'aplicar_excel_material', jsonb_build_object('contrato', p_contrato,
+      'version', p_version, 'archivo', p_archivo, 'renglones', p_renglones, 'decisiones', p_decisiones, 'visto', p_visto));
+  end if;
+  select * into imp from public.importaciones_contrato x
+$v$],
+    -- La carga ya está hecha: «ya se aplicó» solo si lo suyo sigue como quedó. Si no, no hay un dato que elegir: se revisa.
+    [$v$    return query select imp.id, c.version, true;$v$,
+     $v$    if p_visto is not null and app.guardados_protegidos('material') then
+      if imp.estado = 'deshecha' or exists (
+           select from public.importacion_renglones r
+             left join public.contrato_claves k on k.id = r.contrato_clave_id and k.servicio_id = r.servicio_id
+            where r.importacion_id = imp.id and r.servicio_id = j.servicio_id and r.contrato_clave_id is not null
+              and k.version::text is distinct from imp.despues ->> r.contrato_clave_id::text) then
+        raise exception 'Este contrato cambió después de que se aplicó tu Excel. Vuelve a abrirlo y revisa'
+          using errcode = 'PT409', hint = 'conflicto_version';
+      end if;
+    end if;
+    return query select imp.id, c.version, true;$v$],
     [$v$  -- Foto para deshacer: $v$,
      $v$  -- 1455: el precio que alguien puso después del cotejo no se pisa sin verlo.
   if p_visto is not null then
@@ -452,6 +523,23 @@ revoke all on function app.carga_excel_material(uuid), app.cargas_excel_material
 grant execute on function app.carga_excel_material(uuid), app.cargas_excel_material(uuid) to authenticated;
 
 -- ── 6. Contrato y grupos nuevos: clave contra repetidos ─────────────────────────────────────────
+-- Al repetir: ¿lo que se agregó sigue en el contrato, y el contrato vigente? Si alguien lo quitó, no se contesta que está.
+create function app.contrato_sigue_con(p_servicio uuid, p_contrato uuid, p_grupos jsonb) returns boolean
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select exists (select from public.contratos_material c
+                  where c.id = p_contrato and c.servicio_id = p_servicio and c.activo and c.desactivado_en is null)
+     and not exists (select from jsonb_array_elements(coalesce(nullif(p_grupos, 'null'), '[]')) g
+                      where not exists (select from public.contrato_grupos x
+                                         where x.contrato_id = p_contrato and x.servicio_id = p_servicio and x.activo
+                                           and x.nombre_comparable = app.nombre_material_comparable(app.renglon_de_texto(g ->> 'nombre'))))
+     and not exists (select from jsonb_array_elements(coalesce(nullif(p_grupos, 'null'), '[]')) g,
+                                 jsonb_array_elements_text(coalesce(nullif(g -> 'claves', 'null'), '[]')) k
+                      where not exists (select from public.contrato_claves x
+                                         where x.contrato_id = p_contrato and x.servicio_id = p_servicio and x.activo
+                                           and x.clave = app.clave_material_canonica(k)))
+$$;
+revoke all on function app.contrato_sigue_con(uuid, uuid, jsonb) from public, anon, authenticated, service_role;
+
 do $$
 declare
   contrato text := pg_temp.parchar('app.fn_agregar_contrato_material(uuid, jsonb, jsonb, jsonb)', array[
@@ -464,6 +552,10 @@ begin
   v_ya := app.guardado_repetido(p_clave, 'agregar_contrato_material',
             jsonb_build_object('empresa', p_empresa, 'proveedor', p_proveedor, 'contrato', p_contrato, 'grupos', p_grupos));
   if v_ya is not null then
+    if app.guardados_protegidos('material')
+       and not app.contrato_sigue_con(app.servicio_id(), (v_ya ->> 'contrato_id')::uuid, p_grupos) then
+      raise exception 'Alguien cambió este contrato' using errcode = 'PT409', hint = 'conflicto_version';
+    end if;
     return query select (v_ya ->> 'empresa_id')::uuid, (v_ya ->> 'contrato_id')::uuid;
     return;
   end if;
@@ -484,6 +576,9 @@ begin
   -- Antes que la versión: la primera vez ya la cambió.
   v_ya := app.guardado_repetido(p_clave, 'agregar_grupos_contrato', jsonb_build_object('contrato', p_contrato, 'grupos', p_grupos));
   if v_ya is not null then
+    if app.guardados_protegidos('material') and not app.contrato_sigue_con(j.servicio_id, p_contrato, p_grupos) then
+      raise exception 'Alguien cambió este contrato' using errcode = 'PT409', hint = 'conflicto_version';
+    end if;
     return (v_ya ->> 'version')::integer;
   end if;
   -- 1450: encendido, agregar no exige la versión de la fila.
@@ -516,6 +611,27 @@ comment on column public.solicitudes_material.desconfirmada_en is
 comment on column public.solicitudes_material.desconfirmada_por is
   'Por qué se borró: el pedido pasó a la siguiente cirugía, o su día cambió, llegó o se quitó (1455).';
 
+-- El pedido en texto, confirmado a mano en p_confirmado, que ya tiene fecha. Lo de una cirugía ya hecha no cambia. Interna: la
+-- llama app.material_tras_mover con lo de su propia fila.
+create function app.material_texto_con_fecha(p_solicitud uuid, p_confirmado timestamptz) returns void
+language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  m public.solicitudes_material;
+begin
+  select * into m from public.solicitudes_material x where x.id = p_solicitud for update;
+  if m.id is null or m.anulada_en is not null or m.estado <> 'confirmado' or m.confirmada_en is distinct from p_confirmado
+     or (app.material_pedido_de(m.id, m.servicio_id)).id is not null or (app.material_cuando(m)).dia is null
+     or not exists (select from public.cirugias c
+                     where c.id = m.cirugia_id and c.servicio_id = m.servicio_id and c.estado in ('en_cola', 'programada', 'suspendida')) then
+    return;
+  end if;
+  update public.solicitudes_material
+     set estado = 'solicitado', confirmada_por = null, confirmada_en = null, confirmada_via = null, opcion_confirmada = null,
+         desconfirmada_en = now(), desconfirmada_por = 'fecha'
+   where id = m.id;
+end $$;
+revoke all on function app.material_texto_con_fecha(uuid, timestamptz) from public, anon, authenticated, service_role;
+
 do $$
 declare
   f regprocedure := 'app.material_al_operar(public.cirugias, uuid)'::regprocedure;
@@ -528,12 +644,54 @@ declare
              desconfirmada_por = case when m.estado = 'confirmado' and m.confirmada_via = 'jefe' then 'cirugia' else desconfirmada_por end
        where id = m.id;$v$]
   ]);
+  cierra constant text := $v$   where servicio_id = c.servicio_id and estancia_id = c.estancia_id and tipo = 'material_osteosintesis'
+     and estado = 'abierto' and creado_en <= v_salida$v$;
   ligar constant text := 'update public.solicitudes_material set cirugia_id = c.id where id = m.id;';
 begin
   if (length(def) - length(replace(def, ligar, ''))) / length(ligar) <> 2 then
     raise exception 'app.material_al_operar cambió cómo liga: revisa 1455';
   end if;
-  execute replace(def, ligar, 'update public.solicitudes_material set cirugia_id = c.id, desconfirmada_en = null, desconfirmada_por = null where id = m.id;');
+  def := replace(def, ligar, 'update public.solicitudes_material set cirugia_id = c.id, desconfirmada_en = null, desconfirmada_por = null where id = m.id;');
+  -- Al cerrar tarde la nota, el pendiente que ya sirve para la siguiente cirugía se queda, aunque sea anterior a la salida:
+  -- si después de salir alguien repitió «Sí requiere», inició el protocolo o pidió material (el criterio de 1342). Sin horas de
+  -- quirófano no se puede saber: como antes.
+  if (length(def) - length(replace(def, cierra, ''))) / length(cierra) <> 1 then
+    raise exception 'app.material_al_operar cambió cómo cierra: revisa 1455';
+  end if;
+  execute replace(def, cierra, cierra || $v$
+     and (coalesce(c.salida_quirofano, c.entrada_quirofano) is null or app.material_sin_senas_de_otra(c))$v$);
+
+  -- Lo que va en texto no tiene renglón de pedido, y material_al_dia no lo toca. Confirmado sin fecha y ahora la tiene: vuelve
+  -- a «Solicitado». Dos caminos: se liga a la cirugía que ya tiene día, o la suya, que esperaba, se programa.
+  execute pg_temp.parchar('app.material_tras_mover()', array[
+    [$v$    perform app.material_al_dia(new.id);
+$v$, $v$    perform app.material_al_dia(new.id);
+    -- 1455: `new` es como estaba al ligarse; lo confirmado después, ya con su fecha a la vista, se queda.
+    if old.cirugia_id is null and new.estado = 'confirmado' then
+      perform app.material_texto_con_fecha(new.id, new.confirmada_en);
+    end if;
+$v$],
+    [$v$      where x.servicio_id = new.servicio_id and x.cirugia_id = new.cirugia_id and x.anulada_en is null;
+$v$, $v$      where x.servicio_id = new.servicio_id and x.cirugia_id = new.cirugia_id and x.anulada_en is null;
+    if new.liberada_en is null and (tg_op = 'INSERT' or old.liberada_en is not null)
+       -- La urgencia ya tenía día: el de su guardia.
+       and not exists (select from public.cirugia_urgencias g
+                        where g.cirugia_id = new.cirugia_id and g.servicio_id = new.servicio_id and g.anulada_en is null
+                          and g.guardia = new.fecha) then
+      perform app.material_texto_con_fecha(x.id, x.confirmada_en) from public.solicitudes_material x
+        where x.servicio_id = new.servicio_id and x.cirugia_id = new.cirugia_id and x.anulada_en is null and x.estado = 'confirmado';
+    end if;
+$v$]
+  ]);
+  -- En texto no pasa por material_recalcular: al marcarlo o cambiarlo, el por qué tampoco aplica ya.
+  execute pg_temp.parchar('app.fn_marcar_material(uuid, uuid, public.estado_material)', array[
+    [$v$         opcion_confirmada = null
+   where id = m.id returning * into m;$v$, $v$         opcion_confirmada = null, desconfirmada_en = null, desconfirmada_por = null  -- 1455
+   where id = m.id returning * into m;$v$]
+  ]);
+  execute pg_temp.parchar('app.fn_pedir_material_simple(uuid, text, uuid)', array[
+    [$v$confirmada_via = null, opcion_confirmada = null,$v$, $v$confirmada_via = null, opcion_confirmada = null, desconfirmada_en = null, desconfirmada_por = null,$v$]
+  ]);
 
   -- Al cambiar de día. Aquí todavía está la marca, aunque Quirófano ya haya puesto el pedido en «Solicitado».
   execute pg_temp.parchar('app.material_al_dia(uuid)', array[

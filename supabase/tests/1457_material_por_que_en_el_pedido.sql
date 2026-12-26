@@ -1,4 +1,5 @@
--- Pruebas de 1455 (por qué está así el pedido: `vuelve_por` y `sin_hora`). Dos unidades: A (a1/b1), con jefa f1, residente
+-- Pruebas de 1455 (por qué está así el pedido, `vuelve_por` y `sin_hora`; el pedido en texto que ya tiene fecha, y el pendiente que
+-- no se cancela al cerrar tarde la nota). Dos unidades: A (a1/b1), con jefa f1, residente
 -- d6 y proveedora d3; B (a2/b2), la vecina, con jefe f2, residente d8 y proveedor d4. Todo inventado.
 -- Todo corre en una transacción (now() no avanza): pg_temp.pasa_una_hora() atrasa lo ya guardado.
 begin;
@@ -173,6 +174,21 @@ language sql security definer as $$
   select coalesce(md5(string_agg(concat_ws(',', m.id, m.estado, m.version, m.cirugia_id, m.desconfirmada_por), '|' order by m.id)), 'nada')
     from public.solicitudes_material m where m.unidad_id = pg_temp.u(p_unidad)
 $$;
+-- Quién, cuándo y cómo se confirmó lo de un paciente («nada», si no).
+create or replace function pg_temp.confirmada(n text) returns text
+language sql security definer as $$
+  select coalesce(nullif(concat_ws(',', m.confirmada_por, m.confirmada_en, m.confirmada_via, m.opcion_confirmada), ''), 'nada')
+    from public.solicitudes_material m where m.estancia_id = pg_temp.k(n) and m.anulada_en is null
+$$;
+-- Los pendientes de material de un paciente.
+create or replace function pg_temp.pendientes(n text) returns text
+language sql security definer as $$
+  select string_agg(p.estado::text, ' ' order by p.estado::text) from public.pendientes p where p.estancia_id = pg_temp.k(n) and p.tipo = 'material_osteosintesis'
+$$;
+create or replace function pg_temp.abiertos(n text) returns text
+language sql security definer as $$
+  select count(*)::text from public.pendientes p where p.estancia_id = pg_temp.k(n) and p.tipo = 'material_osteosintesis' and p.estado = 'abierto'
+$$;
 create temp table fallas (texto text);
 grant select, insert on fallas to authenticated;
 create or replace function pg_temp.es(hay text, quiere text, cuando text) returns void
@@ -207,6 +223,8 @@ create or replace function pg_temp.prog(cx text) returns uuid
 language sql security definer as $$ select id from public.programaciones_quirofano where cirugia_id = pg_temp.k(cx) and liberada_en is null $$;
 grant execute on all functions in schema pg_temp to public;
 
+-- La sala es propia de su servicio: Mi servicio programa ahí.
+select app.ms_convertir_fijas(pg_temp.u('a1')), app.ms_convertir_fijas(pg_temp.u('a2'));
 -- Todo se hace en las dos unidades; el sufijo 1 es de A y el 2, de B.
 set local role authenticated;
 do $$
@@ -216,6 +234,7 @@ declare
   v_prov text;
   v_vecina text;
   v_i integer := 0;
+  v_codigos constant jsonb := '{"procedimiento_cie9": "81.54", "procedimiento_texto": "Placa derecha de prueba"}';
   x text;
   n text;
 begin
@@ -402,6 +421,88 @@ begin
       perform pg_temp.con_hora('cx_' || n, make_interval(hours => 2, mins => v_i * 2));
       perform pg_temp.agregar(n, 'Otro material');
       perform pg_temp.es(pg_temp.dice(pg_temp.ver(n)), 'falta_pedir', x || ' con hora');
+    end loop;
+
+    -- 3) El pedido en texto confirmado sin fecha, al programarse por primera vez con la función de Quirófano. Sin confirmar, no
+    -- dice nada; confirmado ya con su fecha, sigue así; y otra vez sin fecha, confirmado y programado.
+    foreach x in array array['tmano', 'tnada'] loop
+      n := x || u;
+      v_i := v_i + 1;
+      perform pg_temp.como(r);
+      perform pg_temp.ingresar(n, '9200000' || (100 + v_i));
+      perform app.fn_iniciar_protocolo(pg_temp.k(n), '{ecg}');
+      perform pg_temp.como('f' || u);
+      perform app.fn_programar_sin_protocolo(pg_temp.k(n), 'indicacion');
+      perform app.fn_pedir_material_simple(pg_temp.k(n), 'Placa', gen_random_uuid());
+      if x = 'tmano' then
+        perform app.fn_marcar_material(null, pg_temp.k(n), 'confirmado');
+      end if;
+      set constraints all deferred;
+      perform app.fn_ms_programar('estancia', pg_temp.k(n), pg_temp.k('sala' || u), (pg_temp.mediodia(u, 80 + v_i))::date, 'matutino', 1::smallint, false, 60,
+                                  p_sin_protocolo => true, p_festivo_ok => true, p_codigos => v_codigos);
+      set constraints all immediate;
+      perform pg_temp.es(pg_temp.dice(pg_temp.ver(n)), case x when 'tmano' then 'solicitado fecha' else 'solicitado' end, x || ', ya con fecha');
+      perform pg_temp.es(((pg_temp.ver(n) ->> 'dia') is not null and pg_temp.ver(n) ->> 'dia_antes' is null)::text, 'true', x || ': la pantalla dice «ya tiene fecha»');
+      perform pg_temp.es(pg_temp.confirmada(n), 'nada', x || ', sin quién lo confirmó');
+      set constraints all deferred;
+      perform app.fn_marcar_material(null, pg_temp.k(n), 'confirmado');
+      set constraints all immediate;
+      perform pg_temp.es(pg_temp.dice(pg_temp.ver(n)), 'confirmado', x || ', confirmado con fecha');
+      perform app.fn_marcar_material(null, pg_temp.k(n), 'solicitado');
+      perform pg_temp.es(pg_temp.dice(pg_temp.ver(n)), 'solicitado', x || ', sin la marca');
+      set constraints all deferred;
+      perform app.fn_ms_desprogramar((select p.id from public.programaciones_quirofano p join public.cirugias c on c.id = p.cirugia_id
+                                       where c.estancia_id = pg_temp.k(n) and p.liberada_en is null));
+      set constraints all immediate;
+      perform app.fn_marcar_material(null, pg_temp.k(n), 'confirmado');
+      perform pg_temp.es(pg_temp.dice(pg_temp.ver(n)), 'confirmado', x || ', confirmado otra vez sin fecha');
+      set constraints all deferred;
+      perform app.fn_ms_programar('cirugia', (select c.id from public.cirugias c where c.estancia_id = pg_temp.k(n)), pg_temp.k('sala' || u),
+                                  (pg_temp.mediodia(u, 140 + v_i))::date, 'matutino', 1::smallint, false, 60, p_sin_protocolo => true, p_festivo_ok => true, p_codigos => v_codigos);
+      set constraints all immediate;
+      perform pg_temp.es(pg_temp.dice(pg_temp.ver(n)), 'solicitado fecha', x || ', la que esperaba ya tiene fecha');
+      perform pg_temp.es(pg_temp.confirmada(n), 'nada', x || ', la que esperaba, sin quién lo confirmó');
+    end loop;
+
+    -- 4) La nota se cierra tarde. El pendiente es de antes de salir, pero después alguien repitió «Sí», inició el protocolo o pidió
+    -- otro material: es de la siguiente y se queda. Si nadie hizo nada, o fue antes de salir, se cancela como siempre.
+    foreach x in array array['repite', 'protocolo', 'pide', 'solo', 'antes'] loop
+      n := 'tarde_' || x || u;
+      v_i := v_i + 1;
+      perform pg_temp.como(r);
+      perform pg_temp.ingresar(n, '9200000' || (100 + v_i));
+      perform pg_temp.agregar(n, 'Material de antes');
+      if x = 'pide' then
+        perform pg_temp.agregar(n, 'Otro de antes');
+      end if;
+      perform pg_temp.programar(n, 'cx_' || n, 'urgencia');
+      if x = 'antes' then
+        perform app.fn_contestar_material(pg_temp.k(n), true);
+      end if;
+      for i in 1..3 loop perform pg_temp.pasa_una_hora(); end loop;
+      -- Salió hace dos horas; esto, hace una.
+      if x = 'repite' then
+        perform app.fn_contestar_material(pg_temp.k(n), true);
+      elsif x = 'protocolo' then
+        perform app.fn_iniciar_protocolo(pg_temp.k(n), '{ecg}');
+      elsif x = 'pide' then
+        perform pg_temp.como('f' || u);
+        perform app.fn_pedir_material_simple(pg_temp.k(n), 'Placa para la siguiente', gen_random_uuid());
+        perform pg_temp.como(r);
+      end if;
+      perform pg_temp.pasa_una_hora();
+      perform pg_temp.cerrar('cx_' || n, '2 hours');
+      set constraints all immediate;
+      perform pg_temp.es(pg_temp.pendientes(n), case x when 'pide' then 'abierto resuelto' when 'solo' then 'cancelado' when 'antes' then 'cancelado' else 'abierto' end, x || ', al cerrar tarde');
+      -- Anular el cierre y volver a cerrar deja lo mismo: uno abierto, o ninguno.
+      perform pg_temp.como('f' || u);
+      perform app.fn_anular_cierre(pg_temp.k('cx_' || n), 'Se capturó mal');
+      set constraints all immediate;
+      perform pg_temp.es(pg_temp.abiertos(n), '1', x || ', al anular');
+      perform pg_temp.como(r);
+      perform pg_temp.cerrar('cx_' || n, '2 hours');
+      set constraints all immediate;
+      perform pg_temp.es(pg_temp.abiertos(n), case when x in ('solo', 'antes') then '0' else '1' end, x || ', al cerrar otra vez');
     end loop;
 
     -- La vecina no ve ni toca nada, y el proveedor de aquí no recibe ninguno de los dos.
