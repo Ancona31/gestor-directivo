@@ -5,6 +5,7 @@ La más nueva arriba. Solo escribe el PM. Si una cambia, no se borra: se marca �
 | Fecha | Decisión | A qué afecta |
 |---|---|---|
 | 26-dic-2026 | «como la fecha de los labs y la vpo y vpa es obligatoria quiero que al llenarla se palomee dicho estudio»: en el protocolo, al solicitar cirugía | Quirófano |
+| 26-dic-2026 | «se pude ir iniciando el modulo de administrativo y agenda? yo diria que si»: se abre la sesión Administrativo y se adelanta lo que no es construir. El PM decide que la app no se toca hasta terminar la fase 3 | Administrativo |
 | 26-dic-2026 | Excel de los contratos: «si la solucion es muy compleja es funcionalidad queda fuera de momento, se trabajara con las claves con las que cuenta el catalogo nacional de osteosintesis y endoprotesis». Material dice qué tan compleja es | Material |
 | 26-dic-2026 | «Aprobar hoja de fotos»: las capturas de cómo queda al recabar una imagen (https://claude.ai/artifact/5TssNm8rMnHa1Afk2n1V5X) | Piso |
 | 26-dic-2026 | «Dejar Piso igual»: el complemento ya puesto es solo de Quirófano; el diagnóstico de Piso y su pregunta del lado no cambian | Piso y Quirófano |
