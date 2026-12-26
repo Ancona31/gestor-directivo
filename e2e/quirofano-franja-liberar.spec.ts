@@ -76,6 +76,14 @@ async function contarToques(page: Page) {
   return () => page.evaluate(() => (window as unknown as { toques: number }).toques);
 }
 
+/** Al cerrar el papel de lo recién liberado sale la hoja del enlace del día. */
+async function cerrarPapelYEnlace(page: Page) {
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-compartir-dia]")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
+}
+
 /** Sin encimados ni desplazamiento lateral, claro y oscuro (y su captura). */
 async function revisar(page: Page, nombre: string) {
   for (const colorScheme of ["light", "dark"] as const) {
@@ -129,8 +137,7 @@ for (const [tamano, width, height] of [
         timeout: 30_000,
       });
       expect(versiones()).toBe("0:1");
-      await page.keyboard.press("Escape");
-      await expect(page.locator("dialog[open]")).toHaveCount(0);
+      await cerrarPapelYEnlace(page);
 
       // Con la de hoy liberada, antes de las 14:00 dice a qué hora sale la de mañana.
       ponerHora(e.unidadId, e.dia(0), "11:20");
@@ -159,10 +166,9 @@ for (const [tamano, width, height] of [
       expect(await toques(), "toques para liberar").toBe(2);
       expect(versiones()).toBe("0:1 1:1");
       expect(new URL(page.url()).pathname).toBe(new URL(ruta(), page.url()).pathname);
-      await page.keyboard.press("Escape");
-      await expect(page.locator("dialog[open]")).toHaveCount(0);
+      await cerrarPapelYEnlace(page);
 
-      // Ya liberada: su versión y «Ver», que abre la programación oficial de ese día.
+      // Ya liberada: su versión y «Compartir» (el enlace del día: quirofano-enlace-dia.spec.ts).
       await expect(enEstado(page, "hecha")).toContainText("La de mañana ya está liberada");
       await expect(franja(page)).toContainText("Versión 1 · hoy 14:05");
       await revisar(page, cap("6-liberada"));
@@ -180,14 +186,9 @@ for (const [tamano, width, height] of [
         timeout: 30_000,
       });
       expect(versiones()).toBe("0:1 1:1 1:2");
-      await page.keyboard.press("Escape");
-      await expect(page.locator("dialog[open]")).toHaveCount(0);
+      await cerrarPapelYEnlace(page);
       await expect(enEstado(page, "hecha")).toContainText("Versión 2");
-      await franja(page).getByRole("link").click();
-      await expect(page.locator("[data-programacion-oficial]")).toHaveAttribute(
-        "data-programacion-oficial",
-        e.dia(1),
-      );
+      await expect(franja(page).getByRole("button")).toHaveText("Compartir");
       psql(`update public.programaciones_quirofano set inicio = inicio - interval '15 minutes',
                    fin = fin - interval '15 minutes' where id = '${e.prog.rosa}'`);
     }

@@ -153,6 +153,11 @@ grant execute on all functions in schema pg_temp to public;
 grant select, insert, update on k to authenticated;
 
 
+-- La función es interna (1317): se lee como la llamaría otra función.
+create function pg_temp.solicitado(e public.estancias) returns jsonb language sql security definer
+  as $$ select app.material_solicitado_de(e) $$;
+grant execute on function pg_temp.solicitado(public.estancias) to authenticated;
+
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000642d9');
 select app.declarar_personal('00000000-0000-0000-0000-0000000642c9');
@@ -165,7 +170,7 @@ declare
   m public.pendientes;
   r jsonb;
 begin
-  assert app.material_solicitado_de((select x from public.estancias x where x.id = e)) ->> 'solicitado' = 'false';
+  assert pg_temp.solicitado((select x from public.estancias x where x.id = e)) ->> 'solicitado' = 'false';
   m := app.fn_crear_pendiente(e, 'material_osteosintesis', 'Placa DCP 4.5 de 8 orificios', '{"escrito": true}',
                               gen_random_uuid());
   perform pg_temp.guardar('m', m.id);
@@ -174,7 +179,7 @@ begin
   assert (select estado = 'resuelto' and cierre_decision = 'hecho' and cierre_nota = 'Material solicitado'
                  and cerrado_por = '00000000-0000-0000-0000-0000000642c1'
             from public.pendientes where id = m.id), 'se cierra al entregarla';
-  r := app.material_solicitado_de((select x from public.estancias x where x.id = e));
+  r := pg_temp.solicitado((select x from public.estancias x where x.id = e));
   assert r @> '{"solicitado": true, "modo": "sin_imprimir", "por": "Res Uno Prueba",
                 "material": "Placa DCP 4.5 de 8 orificios"}', r::text;
   -- Otro pedido de material, sin solicitar: sigue abierto (solo cierra la solicitud).

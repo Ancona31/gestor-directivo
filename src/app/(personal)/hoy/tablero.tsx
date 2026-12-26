@@ -158,9 +158,12 @@ export function Mosaico({
       data-alerta={alerta ? "" : undefined}
       className={clases(TARJETA, "flex min-w-0 flex-col gap-0.5 px-3 py-2.5", className)}
     >
-      <span className="flex min-w-0 items-center gap-1.5 text-pie font-semibold text-texto-secundario">
-        <Icono nombre={icono} tamano={13} grosor={2.2} className="shrink-0" />
-        <span className="truncate">{rotulo}</span>
+      <span className="flex min-w-0 items-start gap-1.5 text-pie font-semibold text-texto-secundario">
+        <span className="flex h-[1lh] shrink-0 items-center">
+          <Icono nombre={icono} tamano={13} grosor={2.2} />
+        </span>
+        {/* Si no cabe, baja de renglón: nunca se recorta. */}
+        <span className="min-w-0 break-words">{rotulo}</span>
       </span>
       {valor}
       {extra}
@@ -385,9 +388,12 @@ export function CeldaGuardia({
         className,
       )}
     >
-      <span className="flex min-w-0 items-center gap-1.5 text-pie font-semibold text-texto-secundario">
-        <Icono nombre={icono} tamano={13} grosor={2.2} className="shrink-0" />
-        <span className="truncate">{rotulo}</span>
+      <span className="flex min-w-0 items-start gap-1.5 text-pie font-semibold text-texto-secundario">
+        <span className="flex h-[1lh] shrink-0 items-center">
+          <Icono nombre={icono} tamano={13} grosor={2.2} />
+        </span>
+        {/* Si no cabe, baja de renglón: nunca se recorta. */}
+        <span className="min-w-0 break-words">{rotulo}</span>
       </span>
       {children}
       {linea ? (

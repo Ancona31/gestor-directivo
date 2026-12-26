@@ -177,7 +177,7 @@ grant execute on all functions in schema pg_temp to public;
 do $$
 begin
   assert has_function_privilege('authenticated', 'app.fn_alta_colegiada_en_bloque(jsonb)', 'EXECUTE');
-  assert has_function_privilege('authenticated', 'app.fn_cambiar_datos_colegiada(uuid, text, text, text)', 'EXECUTE');
+  assert has_function_privilege('authenticated', 'app.fn_cambiar_datos_colegiada(uuid, text, text, text, jsonb, uuid)', 'EXECUTE');
   assert has_function_privilege('authenticated', 'app.contexto_acceso()', 'EXECUTE');
   assert not has_function_privilege('authenticated', 'app.moderador()', 'EXECUTE');
   assert not has_function_privilege('authenticated', 'app.persona_de_entrada(uuid, uuid)', 'EXECUTE');

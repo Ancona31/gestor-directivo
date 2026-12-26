@@ -64,14 +64,15 @@ export const TIPOS_QUE_SE_REPITEN = [
   "donadores",
 ] as const;
 
-/** Los que se cierran en un paso: pueden exigir foto (gemela de app.tipos_con_foto_de_vuelta). */
-export const TIPOS_CON_FOTO_DE_VUELTA = ["curacion", "otro", "transfundir"] as const;
-
 export function seRepiteTipo(tipo: string): boolean {
   return (TIPOS_QUE_SE_REPITEN as readonly string[]).includes(tipo);
 }
+/**
+ * ¿Puede pedirse «Con foto»? Todos los de la lista menos el material (Ángel, 25 dic): ese se cumple
+ * eligiéndolo en su panel. Gemela de app.pendiente_datos_pedido (1315).
+ */
 export function puedeExigirFoto(tipo: string): boolean {
-  return (TIPOS_CON_FOTO_DE_VUELTA as readonly string[]).includes(tipo);
+  return tipo !== "material_osteosintesis";
 }
 
 export type HastaSerie = "alta" | "veces" | "fecha";
@@ -224,6 +225,16 @@ export function marcaDeSerie(datos: unknown): MarcaDeSerie | null {
   if (typeof m.id !== "string" || !FRECUENCIAS.includes(m.frecuencia as FrecuenciaSerie))
     return null;
   return m as MarcaDeSerie;
+}
+
+/** ¿No queda hecho sin su foto? Lo pedido «Con foto» y la vuelta de una serie que la pide. */
+export function pideFoto(datos: unknown): boolean {
+  return (
+    Boolean(marcaDeSerie(datos)?.exige_foto) ||
+    (typeof datos === "object" &&
+      datos !== null &&
+      (datos as { exige_foto?: unknown }).exige_foto === true)
+  );
 }
 
 /** «se repite · diario» (minúsculas: va en la línea de detalle del pendiente). */
