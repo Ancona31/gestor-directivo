@@ -51,17 +51,27 @@ export function TarjetaDeChoque({
     });
   if (!ultimo) return null;
   return (
-    <ChoqueDeGuardado
-      choque={choque}
-      modo="elegir"
-      {...ultimo.textos}
-      descripcion={ultimo.descripcion}
-      guardando={guardando}
-      alCerrar={() => {
-        if (!guardando) alCerrar();
+    // En el teléfono la ficha es una pantalla empujada: sin esto, el Escape o el arrastre de la tarjeta también la
+    // regresaban a la lista y se perdía lo escrito.
+    <div
+      className="contents"
+      onKeyDown={(e) => {
+        if (e.key === "Escape") e.stopPropagation();
       }}
-      alDejar={alDejar}
-      alPoner={alPoner}
-    />
+      onPointerDown={(e) => e.stopPropagation()}
+    >
+      <ChoqueDeGuardado
+        choque={choque}
+        modo="elegir"
+        {...ultimo.textos}
+        descripcion={ultimo.descripcion}
+        guardando={guardando}
+        alCerrar={() => {
+          if (!guardando) alCerrar();
+        }}
+        alDejar={alDejar}
+        alPoner={alPoner}
+      />
+    </div>
   );
 }
