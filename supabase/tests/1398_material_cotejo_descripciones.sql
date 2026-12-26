@@ -64,6 +64,10 @@ exception when others then
   return sqlstate;
 end $$;
 grant execute on all functions in schema pg_temp to public;
+-- Un contrato vacío de cada servicio, para aplicarle el Excel.
+select pg_temp.agregar(h, 'contratos_material', jsonb_build_object('id', 2, 'anio', 2026, 'numero', 'LP-PRUEBA-2',
+                         'vigente_desde', current_date - 5, 'vigente_hasta', current_date + 300))
+  from unnest(array['a', 'b', 'e', 'f']) h;
 
 -- ── 1. Cada caso ─────────────────────────────────────────────────────────────────────────────────
 select pg_temp.entrar('a', 'jefe');
@@ -75,7 +79,7 @@ begin
   select string_agg(format('%s: %s, sugiere %s, empate %s', c.caso, e.tipo, coalesce(e.sugerencia ->> 'clave', 'nada'),
                            coalesce(e.sugerencia ->> 'empate', '-')), E'\n' order by c.fila) into mal
     from casos c
-    left join app.cotejo_excel_material(pg_temp.id_de('a'), pg_temp.renglones(), '{}') e on e.id = 'r' || c.fila
+    left join app.cotejo_excel_material(pg_temp.id_de('a', 2), pg_temp.renglones(), '{}') e on e.id = 'r' || c.fila
    where e.tipo is distinct from c.tipo
       or e.sugerencia ->> 'clave' is distinct from '060.990.' || c.sugerida
       or (e.sugerencia ->> 'empate')::boolean is distinct from c.empate
@@ -108,7 +112,7 @@ create function pg_temp.guardado() returns text language sql security definer se
     select t::text as x from public.importaciones_contrato t union all select t::text from public.importacion_renglones t
     union all select t::text from public.contrato_discrepancias t union all select t::text from public.contrato_claves t) y $$;
 create function pg_temp.version_de(h text) returns int language sql security definer set search_path = pg_catalog, public as $$
-  select version from public.contratos_material where id = pg_temp.id_de(h) $$;
+  select version from public.contratos_material where id = pg_temp.id_de(h, 2) $$;
 grant execute on all functions in schema pg_temp to public;
 set local role authenticated;
 do $$
@@ -123,14 +127,14 @@ declare
   antes text;
 begin
   assert pg_temp.error_de(format('select * from app.fn_aplicar_excel_material(%L, %s, gen_random_uuid(), %L, %L, %L)',
-           pg_temp.id_de('a'), pg_temp.version_de('a'), archivo, pg_temp.renglones(), '{}')) = '22023', 'nada se acepta solo';
-  select * into a from app.fn_aplicar_excel_material(pg_temp.id_de('a'), pg_temp.version_de('a'), envio, archivo, pg_temp.renglones(), fuera);
+           pg_temp.id_de('a', 2), pg_temp.version_de('a'), archivo, pg_temp.renglones(), '{}')) = '22023', 'nada se acepta solo';
+  select * into a from app.fn_aplicar_excel_material(pg_temp.id_de('a', 2), pg_temp.version_de('a'), envio, archivo, pg_temp.renglones(), fuera);
   assert not a.repetido;
   assert (select count(*) from public.importacion_renglones where importacion_id = a.importacion_id and resultado = 'aplicada') = 1;
   antes := pg_temp.guardado();
-  perform * from app.cotejo_excel_material(pg_temp.id_de('a'), pg_temp.renglones(), '{}');
+  perform * from app.cotejo_excel_material(pg_temp.id_de('a', 2), pg_temp.renglones(), '{}');
   -- El mismo envío, aunque hoy cotejaría distinto, contesta lo guardado.
-  select * into b from app.fn_aplicar_excel_material(pg_temp.id_de('a'), 1, envio, archivo, pg_temp.renglones(), '{}');
+  select * into b from app.fn_aplicar_excel_material(pg_temp.id_de('a', 2), 1, envio, archivo, pg_temp.renglones(), '{}');
   assert b.repetido and b.importacion_id = a.importacion_id;
   assert pg_temp.guardado() = antes, 'cambió lo guardado';
 end $$;
@@ -150,12 +154,12 @@ begin
     perform pg_temp.entrar(h, 'jefe');
     set local role authenticated;
     select e.sugerencia ->> 'nombre_corto' into nombre
-      from app.cotejo_excel_material(pg_temp.id_de(h), pg_temp.renglones(), '{}') e
+      from app.cotejo_excel_material(pg_temp.id_de(h, 2), pg_temp.renglones(), '{}') e
      where e.id = (select 'r' || fila from casos where caso = 'número: otra medida');
     assert nombre = case when h = 'a' then 'Nombre de la vecina' else 'Pieza 0002' end, h || ': ' || nombre;
     if h <> 'a' then
-      assert pg_temp.error_de(format('select * from app.cotejo_excel_material(%L, %L, %L)', pg_temp.id_de('a'), pg_temp.renglones(), '{}')) = '42501', h;
-      assert pg_temp.error_de(format('select * from app.fn_aplicar_excel_material(%L, %s, gen_random_uuid(), %L, %L, %L)', pg_temp.id_de('a'),
+      assert pg_temp.error_de(format('select * from app.cotejo_excel_material(%L, %L, %L)', pg_temp.id_de('a', 2), pg_temp.renglones(), '{}')) = '42501', h;
+      assert pg_temp.error_de(format('select * from app.fn_aplicar_excel_material(%L, %s, gen_random_uuid(), %L, %L, %L)', pg_temp.id_de('a', 2),
                pg_temp.version_de('a'), '{"nombre":"x","hoja":"y","fila_encabezado":1,"acomodo":{}}', pg_temp.renglones(), '{}')) = '42501', h;
     end if;
     reset role;
