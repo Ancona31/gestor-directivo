@@ -16,7 +16,19 @@ Pedido 86, aprobado por Ángel el 26-dic («Aprobar Mis solicitudes»). «Mis so
 
 ## Cómo se probó
 
-@@PRUEBAS@@
+- [x] `npm run lint` · `npm run tipos` · `npm run pruebas` (4386 en verde)
+- [x] `npm run build`
+- [ ] `npm run e2e` de estas pantallas: **corrida final cortada a la mitad, sin terminar** (ver «Falta»)
+- [x] `npm run verificar` · `npm run formato:verificar`
+- [x] Revisado a mano en capturas contra la maqueta: 390, 640, 1280 y 1440
+
+**Falta antes de abrirlo**
+
+- Arreglar o explicar la falla de «sin ninguna: lo dice y ofrece mandar la primera» (`e2e/quirofano-mis-solicitudes.spec.ts`), que antes pasaba.
+- Ver si «Ver más no pierde el lugar» (`quirofano-solicitudes-cerradas`) falla de verdad: salió en rojo justo al cortar la corrida.
+- `quirofano-solicitudes-concentrado` no se ha vuelto a correr desde que se unió el arreglo de `qx-selector-medico`; antes fallaba ahí una prueba de filtros.
+- Correr completas las 73 e2e de estas pantallas con una base al día: la usada llega a la 1387 y `develop` ya va en la 1392.
+- El aviso de «200 más recientes» no se probó con 200 solicitudes.
 
 ## Conteo de toques (si es flujo de médico o residente)
 
