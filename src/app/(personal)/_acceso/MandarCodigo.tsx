@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
-import { Avatar, Aviso, Boton } from "@/componentes/ui";
+import { Avatar, Aviso, Boton, useZona } from "@/componentes/ui";
 import { diaCorto, nombreParaTitulo } from "@/lib/acceso/accesos-jefatura";
 import type { TipoCodigo } from "@/lib/acceso/codigos";
 import { usarPasskey } from "@/lib/acceso/passkey-cliente";
@@ -71,6 +71,7 @@ export function MandarCodigo({
   /** El de alta, a la hoja impresa (respaldo). */
   alImprimir?: (codigo: string, venceEn: string) => void;
 }) {
+  const zona = useZona();
   const [vista, setVista] = useState<Vista>("confirmar");
   const [envio, setEnvio] = useState<CodigoMandado | null>(null);
   const [codigo, setCodigo] = useState<string | null>(null);
@@ -268,7 +269,7 @@ export function MandarCodigo({
     <CuentaRegresiva hasta={envio.venceEn} />
   ) : (
     <p className="text-center text-subencabezado text-texto-secundario">
-      Sirve una vez y vence el {diaCorto(envio.venceEn, new Date())}.
+      Sirve una vez y vence el {diaCorto(envio.venceEn, new Date(), zona)}.
     </p>
   );
 

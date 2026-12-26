@@ -1,5 +1,7 @@
+import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { ZonaDeLaUnidad } from "@/componentes/ui";
 import { trazoQr } from "@/lib/acceso/qr";
 import { HojaCodigos, type DatosHoja, type TiraCodigo } from "./HojaCodigos";
 
@@ -28,9 +30,12 @@ const DATOS: DatosHoja = {
   origen: "https://entrar.ejemplo.mx",
 };
 
+const pinta = (hoja: ReactNode, zona = "America/Mexico_City") =>
+  renderToStaticMarkup(<ZonaDeLaUnidad zona={zona}>{hoja}</ZonaDeLaUnidad>);
+
 describe("hoja imprimible de códigos (maqueta K)", () => {
   it("una tira por persona con su nombre, su código, la vigencia, la dirección y los 3 pasos", () => {
-    const html = renderToStaticMarkup(<HojaCodigos tiras={TIRAS} datos={DATOS} />);
+    const html = pinta(<HojaCodigos tiras={TIRAS} datos={DATOS} />);
     expect(html.match(/data-tira=""/g)).toHaveLength(2);
     expect(html).toContain("Hospital General de Zona (demo) · Cirugía General");
     expect(html).toContain("Dra. Wendy Recién Llegada");
@@ -53,7 +58,7 @@ describe("hoja imprimible de códigos (maqueta K)", () => {
   });
 
   it("el QR lleva a la persona y su código en el fragmento (#), nunca en la consulta (?c=)", () => {
-    const html = renderToStaticMarkup(<HojaCodigos tiras={TIRAS.slice(0, 1)} datos={DATOS} />);
+    const html = pinta(<HojaCodigos tiras={TIRAS.slice(0, 1)} datos={DATOS} />);
     const { d } = trazoQr(
       "https://entrar.ejemplo.mx/h/hgz-demo#p=0a1b2c3d4e5f4a6b8c7d9e0f1a2b3c4d&c=6157",
     );
@@ -62,11 +67,19 @@ describe("hoja imprimible de códigos (maqueta K)", () => {
   });
 
   it("sin dirección fija del hospital: sin QR ni dirección", () => {
-    const html = renderToStaticMarkup(
+    const html = pinta(
       <HojaCodigos tiras={TIRAS.slice(0, 1)} datos={{ ...DATOS, codigoHospital: null }} />,
     );
     expect(html).not.toContain("QR del código");
     expect(html).not.toContain("/h/");
     expect(html).toContain("6157");
+  });
+
+  it("el día en que vence es el del hospital", () => {
+    const tiras = [{ ...TIRAS[1], venceEn: "2026-12-17T06:30:00Z" }];
+    expect(pinta(<HojaCodigos tiras={tiras} datos={DATOS} />)).toContain("Válido hasta el 17 dic");
+    expect(pinta(<HojaCodigos tiras={tiras} datos={DATOS} />, "America/Tijuana")).toContain(
+      "Válido hasta el 16 dic",
+    );
   });
 });

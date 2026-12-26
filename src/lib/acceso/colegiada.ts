@@ -1,6 +1,6 @@
 // Reglas puras de la colegiada en la app (0810; plan técnico de Acceso §8 y §5 parte L). Sin red
 // ni dependencias de Node: las usan el proxy, las páginas, los componentes de cliente y las pruebas.
-import { paredMerida } from "@/lib/dominio/fechas";
+import { diaYMes, horaDe, hoyOAyer } from "./cuando";
 import { RUTA_BIENVENIDA, RUTA_DESBLOQUEAR } from "./rutas-acceso";
 
 /**
@@ -133,21 +133,8 @@ export function renglonesDeNombres(texto: string): string[] {
 /** Máximo de personas por alta en bloque (lo mismo que acepta la base). */
 export const MAXIMO_ALTA_EN_BLOQUE = 200;
 
-const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
-
-/** «16 dic» (hora de pared de la unidad, src/lib/dominio/fechas.ts). */
-export function diaCorto(iso: string): string {
-  const pared = paredMerida(new Date(iso));
-  return `${Number(pared.slice(8, 10))} ${MESES[Number(pared.slice(5, 7)) - 1]}`;
-}
-
-/** «Desde el 2 dic · usado hoy 10:42» (maqueta A1 y H1, «Mis equipos»). */
-export function hace(iso: string, ahora: Date): string {
-  const pared = paredMerida(new Date(iso));
-  const dia = pared.slice(0, 10);
-  const hhmm = pared.slice(11, 16);
-  if (dia === paredMerida(ahora).slice(0, 10)) return `hoy ${hhmm}`;
-  if (dia === paredMerida(new Date(ahora.getTime() - 86_400_000)).slice(0, 10))
-    return `ayer ${hhmm}`;
-  return `el ${diaCorto(iso)}`;
+/** «Desde el 2 dic · usado hoy 10:42» (maqueta A1 y H1, «Mis equipos»), en la zona de la unidad. */
+export function hace(iso: string, ahora: Date, zona: string): string {
+  const dia = hoyOAyer(iso, ahora, zona);
+  return dia ? `${dia} ${horaDe(iso, zona)}` : `el ${diaYMes(iso, zona)}`;
 }

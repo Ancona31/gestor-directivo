@@ -1,9 +1,10 @@
 "use client";
 
 import { useId, useState } from "react";
-import { diaCorto } from "@/lib/acceso/accesos-jefatura";
+import { useZona } from "@/componentes/ui";
+import { diaYMes } from "@/lib/acceso/cuando";
 import { cuantasDeGrupo } from "@/lib/acceso/formulario-personas";
-import { fechaMerida } from "@/lib/dominio/fechas";
+import { fechaEn } from "@/lib/dominio/fechas";
 import { agregarPersonasYEnviar } from "@/lib/servidor/envio-codigos";
 import { AgregarYEnviar } from "../../_acceso/AgregarYEnviar";
 import type { DatosHoja } from "../../_acceso/HojaCodigos";
@@ -44,7 +45,8 @@ export function AgregarPersonas({
   const id = useId();
   const [grupo, setGrupo] = useState<Grupo>(grupoInicial);
   const [fin, setFin] = useState("");
-  const hoy = fechaMerida(new Date());
+  const zona = useZona();
+  const hoy = fechaEn(new Date(), zona);
   const finDeGrupo = grupo === "residente" && fin ? fin : null;
 
   function describir(n: number): string {
@@ -53,9 +55,8 @@ export function AgregarPersonas({
         ? cuantasDeGrupo(n, "residente", "residentes")
         : cuantasDeGrupo(n, "médico de base", "médicos de base");
     if (!finDeGrupo) return cuantas;
-    const ahora = new Date();
     const anio = finDeGrupo.slice(0, 4);
-    const dia = diaCorto(`${finDeGrupo}T12:00:00Z`, ahora).replace(/ \d{4}$/, "");
+    const dia = diaYMes(`${finDeGrupo}T12:00:00Z`, zona);
     return `${cuantas} · ${n === 1 ? "termina" : "terminan"} el ${dia} ${anio}`;
   }
 
