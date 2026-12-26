@@ -8,19 +8,40 @@
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { codigoDeSqlstate } from "@/lib/datos/errores";
+import { choqueDeError, type Choque } from "@/lib/dominio/guardado";
 import { rangoDiasValido, type Junta } from "@/lib/dominio/quirofano/ciclo";
+import type { JuntaVista } from "@/lib/dominio/quirofano/choque-junta";
+import type { Json } from "@/tipos/bd";
+import type { VistoYClave } from "./colegiada-enlace";
+import { vistoYClaveValidos } from "./mesa/comun";
 
 export type CodigoError = "sin_permiso" | "conflicto" | "no_existe" | "datos" | "regla";
 export type Resultado<T = object> =
-  ({ ok: true } & T) | { ok: false; error: string; codigo: CodigoError | null };
+  | ({ ok: true } & T)
+  | {
+      ok: false;
+      error: string;
+      codigo: CodigoError | null;
+      /** Otra persona ya cambió ese dato: qué hay, quién y cuándo (1468). */
+      choque?: Choque | null;
+    };
 
 const NO_SE_PUDO = "No se pudo. Vuelve a intentarlo.";
 
-function fallo(error: { code?: string; message?: string } | null): {
+interface FalloColegiada {
   ok: false;
   error: string;
   codigo: CodigoError | null;
-} {
+}
+
+function fallo(
+  error: { code?: string; message?: string; hint?: string; details?: string } | null,
+): FalloColegiada & { choque?: Choque } {
+  const choque = error && choqueDeError(error);
+  return choque ? { ...clasificar(error), choque } : clasificar(error);
+}
+
+function clasificar(error: { code?: string; message?: string } | null): FalloColegiada {
   const m = error?.message?.trim() || NO_SE_PUDO;
   const conPunto = /[.!?]$/.test(m) ? m : `${m}.`;
   switch (codigoDeSqlstate(error?.code)) {
@@ -94,14 +115,17 @@ export async function guardarJunta(
   id: string | null,
   cambios: CambiosJunta,
   versionActual?: number | null,
+  x: VistoYClave<Partial<JuntaVista>> = {},
 ): Promise<Resultado<{ id: string }>> {
-  if (id !== null && !esId(id)) return DATO_NO_VALIDO;
+  if ((id !== null && !esId(id)) || !vistoYClaveValidos(x)) return DATO_NO_VALIDO;
   const datos = datosJunta(cambios ?? {});
   if (!datos) return DATO_NO_VALIDO;
   const { data, error } = await cliente.schema("app").rpc("fn_guardar_junta", {
     p_junta: id as string,
     p_datos: datos as never,
     p_version: version(versionActual),
+    p_visto: x.visto as Json | undefined,
+    p_clave: x.clave,
   });
   if (error || typeof data !== "string") return fallo(error);
   return { ok: true, id: data };
@@ -111,11 +135,15 @@ export async function quitarJunta(
   cliente: ClienteSupabase,
   id: string,
   versionActual?: number | null,
+  x: VistoYClave<{ junta: JuntaVista }> = {},
 ): Promise<Resultado> {
-  if (!esId(id)) return DATO_NO_VALIDO;
-  const { error } = await cliente
-    .schema("app")
-    .rpc("fn_quitar_junta", { p_junta: id, p_version: version(versionActual) });
+  if (!esId(id) || !vistoYClaveValidos(x)) return DATO_NO_VALIDO;
+  const { error } = await cliente.schema("app").rpc("fn_quitar_junta", {
+    p_junta: id,
+    p_version: version(versionActual),
+    p_visto: x.visto as Json | undefined,
+    p_clave: x.clave,
+  });
   if (error) return fallo(error);
   return { ok: true };
 }
@@ -164,13 +192,21 @@ export async function moverJunta(
   cicloId: string,
   juntaEn: string,
   versionActual?: number | null,
+  x: VistoYClave<{ junta_en: string }> = {},
 ): Promise<Resultado> {
-  if (!esId(cicloId) || typeof juntaEn !== "string" || Number.isNaN(Date.parse(juntaEn)))
+  if (
+    !esId(cicloId) ||
+    typeof juntaEn !== "string" ||
+    Number.isNaN(Date.parse(juntaEn)) ||
+    !vistoYClaveValidos(x)
+  )
     return DATO_NO_VALIDO;
   const { error } = await cliente.schema("app").rpc("fn_mover_junta", {
     p_ciclo: cicloId,
     p_junta_en: new Date(juntaEn).toISOString(),
     p_version: version(versionActual),
+    p_visto: x.visto as Json | undefined,
+    p_clave: x.clave,
   });
   if (error) return fallo(error);
   return { ok: true };

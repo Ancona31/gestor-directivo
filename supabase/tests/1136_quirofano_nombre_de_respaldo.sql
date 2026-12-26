@@ -515,7 +515,7 @@ begin
   perform set_config('app.complemento_heredado', '', true);
   -- Quién valida con qué.
   foreach f in array array['app.fn_cargar_colegiada(jsonb, uuid, timestamp with time zone, text, uuid)',
-                           'app.fn_anotar_pendiente(jsonb, uuid)', 'app.fn_editar_pendiente(uuid, jsonb, integer)'] loop
+                           'app.fn_anotar_pendiente(jsonb, uuid)', 'app.fn_editar_pendiente(uuid, jsonb, integer, jsonb, uuid)'] loop
     assert pg_get_functiondef(f::regprocedure) like '%colegiada_cirugia_capturada(%', f;
   end loop;
   assert (select bool_and(pg_get_functiondef(p.oid) like '%colegiada_cirugia_capturada(%')

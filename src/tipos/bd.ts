@@ -643,6 +643,9 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"colegiada_junta_vista":
+{ Args: { "j": Omit<Database["public"]['Tables']["colegiada_juntas"]['Row'], Database["public"]['Tables']["colegiada_juntas"]['ComputedFields']> }; Returns: Json
+                           },
 "colegiada_labs_de":
 { Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']>,"e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: Json
                            },
@@ -689,6 +692,9 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"colegiada_pendiente_vista":
+{ Args: { "x": Omit<Database["public"]['Tables']["colegiada_pendientes"]['Row'], Database["public"]['Tables']["colegiada_pendientes"]['ComputedFields']> }; Returns: Json
+                           },
 "colegiada_pendientes_de_todos":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
@@ -1861,7 +1867,7 @@ export type Database = {
 { Args: { "p_clave": string,"p_nombre_corto": string,"p_oculta": boolean,"p_otros_nombres": (string)[],"p_version": number }; Returns: number
                            },
 "fn_editar_pendiente":
-{ Args: { "p_datos": Json,"p_pendiente": string,"p_version"?: number }; Returns: Json
+{ Args: { "p_clave"?: string,"p_datos": Json,"p_pendiente": string,"p_version"?: number,"p_visto"?: Json }; Returns: Json
                            },
 "fn_egresar_cambio_servicio":
 { Args: { "p_cama"?: string,"p_decisiones"?: Json,"p_egreso_en"?: string,"p_estancia": string,"p_pendientes"?: string,"p_servicio": string }; Returns: Json
@@ -1970,7 +1976,7 @@ export type Database = {
 { Args: { "p_claves": (string)[],"p_id": string,"p_nombre": string,"p_version": number }; Returns: string
                            },
 "fn_guardar_junta":
-{ Args: { "p_datos": Json,"p_junta": string,"p_version"?: number }; Returns: string
+{ Args: { "p_clave"?: string,"p_datos": Json,"p_junta": string,"p_version"?: number,"p_visto"?: Json }; Returns: string
                            },
 "fn_guardar_material_usado":
 { Args: { "p_cirugia": string,"p_clave"?: string,"p_datos": Json,"p_version"?: number }; Returns: Json
@@ -2247,7 +2253,7 @@ export type Database = {
 { Args: { "p_inicio": string,"p_motivo"?: string,"p_programacion": string,"p_sala": string,"p_version"?: number }; Returns: Json
                            },
 "fn_mover_junta":
-{ Args: { "p_ciclo": string,"p_junta_en": string,"p_version"?: number }; Returns: Json
+{ Args: { "p_ciclo": string,"p_clave"?: string,"p_junta_en": string,"p_version"?: number,"p_visto"?: Json }; Returns: Json
                            },
 "fn_mover_programacion":
 { Args: { "p_inicio": string,"p_programacion": string,"p_sala": string,"p_version"?: number }; Returns: Json
@@ -2441,7 +2447,7 @@ export type Database = {
 { Args: Record<PropertyKey, never>; Returns: number
                            },
 "fn_quitar_junta":
-{ Args: { "p_junta": string,"p_version"?: number }; Returns: undefined
+{ Args: { "p_clave"?: string,"p_junta": string,"p_version"?: number,"p_visto"?: Json }; Returns: undefined
                            },
 "fn_quitar_logo":
 { Args: { "p_ranura": string }; Returns: Json
@@ -2453,7 +2459,7 @@ export type Database = {
 { Args: { "p_id": string }; Returns: undefined
                            },
 "fn_quitar_pendiente":
-{ Args: { "p_pendiente": string,"p_version"?: number }; Returns: Json
+{ Args: { "p_clave"?: string,"p_pendiente": string,"p_version"?: number,"p_visto"?: Json }; Returns: Json
                            },
 "fn_quitar_persona_colegiada":
 { Args: { "p_personal": string }; Returns: undefined
@@ -2594,7 +2600,7 @@ export type Database = {
 { Args: { "persona": string }; Returns: undefined
                            },
 "fn_restaurar_pendiente":
-{ Args: { "p_pendiente": string }; Returns: Json
+{ Args: { "p_clave"?: string,"p_pendiente": string,"p_visto"?: Json }; Returns: Json
                            },
 "fn_restaurar_rangos_lab":
 { Args: Record<PropertyKey, never>; Returns: Json

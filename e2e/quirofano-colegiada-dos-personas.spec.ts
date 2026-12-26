@@ -3,7 +3,17 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import { entrarDosPersonas, tarjetaDeChoque, TAMANOS } from "./apoyo/dos-personas";
 import { uuid, type Escenario } from "./apoyo/mi-servicio-bloques";
 import { elegirCon } from "./apoyo/recorte-quirofano";
-import { haySupabase, idDe, motivoSinSupabase, psql } from "./apoyo/supabase";
+import { abrirHospital, elegirNombre, escribirPin, sembrarHospital } from "./apoyo/entrada";
+import { esperarHidratacion } from "./apoyo/reposo";
+import {
+  darPin,
+  haySupabase,
+  idDe,
+  ipDePrueba,
+  motivoSinSupabase,
+  PIN_DE_PRUEBA,
+  psql,
+} from "./apoyo/supabase";
 
 /**
  * Dos personas y la misma junta de la colegiada (1466 y siguientes), con el interruptor encendido solo en el hospital de
@@ -194,6 +204,221 @@ for (const [nombre, viewport] of TAMANOS) {
     expect(foto()).toBe(laDeBeto);
     await acta(ana).getByRole("button", { name: "Quitar", exact: true }).click();
     await expect.poll(foto).toBe("");
+    await cerrar();
+  });
+}
+
+/** Un médico de la colegiada, de Urología, con su PIN y su navegador, en su inicio. */
+async function entrarUrologo(
+  browser: Browser,
+  e: Escenario,
+  nombre: string,
+  viewport: { width: number; height: number },
+) {
+  const id = uuid(
+    psql(`with p as (
+            insert into public.personal (unidad_id, servicio_id, tipo, nombre_completo)
+            values ('${e.unidadId}', '${e.servicioId}', 'colegiada_medico', '${nombre}')
+            returning id, unidad_id, servicio_id, tipo)
+          insert into public.colegiada_miembros (personal_id, unidad_id, servicio_id, tipo, servicio_origen_nombre)
+          select id, unidad_id, servicio_id, tipo, 'Urología' from p returning personal_id`),
+  );
+  darPin(id, PIN_DE_PRUEBA);
+  const ctx = await browser.newContext({
+    viewport,
+    extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+  });
+  ctx.setDefaultTimeout(15_000);
+  // En el teléfono entra directo a la mesa; aquí se empieza en su inicio.
+  await ctx.addInitScript(() => {
+    if (location.origin !== "null") sessionStorage.setItem("colegiada:mesa-abierta", "1");
+  });
+  const page = await ctx.newPage();
+  await abrirHospital(page, sembrarHospital(e.servicioId));
+  await elegirNombre(page, nombre, nombre.split(" ").slice(-2).join(" "));
+  await escribirPin(page, PIN_DE_PRUEBA);
+  await page.getByRole("button", { name: "Empezar" }).click();
+  await expect(page).toHaveURL(/\/colegiada$/);
+  return { id, page };
+}
+
+for (const [nombre, viewport] of TAMANOS) {
+  test(`${nombre}: días y horas de la junta, y moverla`, async ({ browser }) => {
+    const { e, paginas, actual, cerrar } = await entrarALaJunta(browser, viewport);
+    for (const p of paginas) await sinEnVivo(p);
+    const [ana, beto] = await Promise.all(
+      paginas.map(async (page) => {
+        await page.goto("/configuracion/quirofano/colegiada");
+        await expect(page.getByRole("heading", { name: "Juntas de la semana" })).toBeVisible({
+          timeout: 30_000,
+        });
+        await esperarHidratacion(page.getByRole("button", { name: "Mover la junta" }));
+        return page;
+      }),
+    );
+    const junta = () =>
+      psql(`select to_char(hora, 'HH24:MI') || '|' || to_char(limite_hora, 'HH24:MI') from public.colegiada_juntas
+             where unidad_id = '${e.unidadId}' and quitada_en is null`);
+    const campo = (page: Page, cual: string) => page.getByLabel(new RegExp(`^${cual}`));
+    expect(junta()).toBe("12:00|15:00");
+
+    // Datos distintos: se quedan los dos.
+    await campo(ana, "Hora de la junta").selectOption("13:00");
+    await expect.poll(junta).toBe("13:00|15:00");
+    await campo(beto, "Hora límite para cerrar").selectOption("16:00");
+    await expect.poll(junta).toBe("13:00|16:00");
+    // El mismo: se dice qué hay y se elige.
+    await campo(ana, "Hora de la junta").selectOption("11:00");
+    await expect.poll(junta).toBe("11:00|16:00");
+    await campo(beto, "Hora de la junta").selectOption("10:00");
+    const t = tarjetaDeChoque(beto);
+    await expect(t.getByRole("heading", { name: "La hora de la junta ya cambió" })).toBeVisible();
+    await expect(renglon(beto, "ahora")).toContainText("11:00");
+    await expect(renglon(beto, "tuyo")).toContainText("10:00");
+    await expect(renglon(beto, "tuyo")).toContainText("Al abrir decía 13:00");
+    await capturar(beto, `choque-junta-${nombre}`);
+    await t.getByRole("button", { name: "Dejar lo de ahora" }).click();
+    await expect(campo(beto, "Hora de la junta")).toHaveValue("11:00");
+    expect(junta()).toBe("11:00|16:00");
+
+    // Mover la de esta semana: Beto tiene abierta la hoja con la hora de antes.
+    const en = () =>
+      psql(`select to_char(junta_en at time zone app.zona_horaria_unidad(unidad_id), 'HH24:MI')
+              from public.colegiada_ciclos where id = '${actual}'`);
+    const manana = psql(`select app.hoy_de_la_unidad('${e.unidadId}') + 1`);
+    const mover = async (page: Page, hora: string) => {
+      const hoja = page.getByRole("dialog", { name: "Mover la junta" });
+      if (!(await hoja.isVisible()))
+        await page.getByRole("button", { name: "Mover la junta" }).click();
+      await hoja.getByLabel("Día").fill(manana);
+      await hoja.getByLabel("Hora").fill(hora);
+      return hoja;
+    };
+    await mover(beto, "10:15");
+    await (await mover(ana, "09:15")).getByRole("button", { name: "Mover", exact: true }).click();
+    await expect.poll(en).toBe("09:15");
+    const hoja = await mover(beto, "10:15");
+    await hoja.getByRole("button", { name: "Mover", exact: true }).click();
+    await expect(t.getByRole("heading", { name: "La junta ya se movió" })).toBeVisible();
+    await expect(renglon(beto, "ahora")).toContainText("Mañana a las 09:15");
+    await expect(renglon(beto, "tuyo")).toContainText("Mañana a las 10:15");
+    await capturar(beto, `choque-mover-junta-${nombre}`);
+    await t.getByRole("button", { name: "Poner la mía" }).click();
+    await expect.poll(en).toBe("10:15");
+    await expect(hoja).toBeHidden();
+    await cerrar();
+  });
+
+  test(`${nombre}: una pendiente que edita y quita otro médico del servicio`, async ({
+    browser,
+  }) => {
+    const { e, cerrar } = await entrarALaJunta(browser, viewport);
+    const eva = await entrarUrologo(browser, e, "Dra. Eva Ficticia Uno", viewport);
+    const fer = await entrarUrologo(browser, e, "Dr. Fer Ficticio Dos", viewport);
+    const id = uuid(
+      psql(`insert into public.colegiada_pendientes (unidad_id, servicio_id, servicio_hospital_id, anotada_por,
+              paciente_nombre, nss, agregado, edad, diagnostico_cie10, diagnostico_texto, procedimiento_cie9,
+              procedimiento_texto, cirujano_nombre, duracion_min, procedencia)
+            select '${e.unidadId}', '${e.servicioId}', s.id, '${eva.id}', 'Paciente Ficticio Prueba', '9801468009',
+                   '1F1970OR', 56, 'N20.0', 'Lito de prueba', '55.04', 'Con láser de prueba', 'Dr. Uno', 60, 'Externo'
+              from public.servicios_hospital s where s.unidad_id = '${e.unidadId}' and s.abreviatura = 'URO'
+                   and s.quitado_en is null returning id`),
+    );
+    const quedo = () =>
+      psql(
+        `select cirujano_nombre || '|' || duracion_min || '|' || estado from public.colegiada_pendientes where id = '${id}'`,
+      );
+    const editar = async (page: Page) => {
+      await page.goto(`/colegiada/anotar?editar=${id}`);
+      const emb = page.locator("[data-embudo-pendiente]");
+      const siguiente = emb.locator("[data-siguiente]");
+      await esperarHidratacion(siguiente);
+      await siguiente.click();
+      await expect(emb).toHaveAttribute("data-paso", "2");
+      await siguiente.click();
+      await expect(emb.getByRole("textbox", { name: "Cirujano" })).toHaveValue(/./);
+      return emb;
+    };
+    const [deEva, deFer] = [await editar(eva.page), await editar(fer.page)];
+    const guardar = (emb: typeof deEva) => emb.locator("[data-siguiente]").click();
+
+    await deEva.getByRole("textbox", { name: "Cirujano" }).fill("Dra. Eva");
+    await guardar(deEva);
+    await expect(eva.page).toHaveURL(/\/colegiada$/);
+    expect(quedo()).toBe("Dra. Eva|60|pendiente");
+    // Fer cambia el tiempo de sala y el cirujano: solo el cirujano choca, y nada de lo escrito se borra.
+    await deFer.getByRole("textbox", { name: "Cirujano" }).fill("Dr. Fer");
+    await deFer
+      .getByRole("group", { name: "Tiempo de sala" })
+      .getByRole("button", { name: "1 h 30" })
+      .click();
+    await guardar(deFer);
+    const t = tarjetaDeChoque(fer.page);
+    await expect(t.getByRole("heading", { name: "El cirujano ya cambió" })).toBeVisible();
+    await expect(renglon(fer.page, "ahora")).toContainText("Dra. Eva");
+    await expect(renglon(fer.page, "tuyo")).toContainText("Dr. Fer");
+    await capturar(fer.page, `choque-pendiente-${nombre}`);
+    await t.getByRole("button", { name: "Dejar lo de ahora" }).click();
+    await expect(deFer.getByRole("textbox", { name: "Cirujano" })).toHaveValue("Dra. Eva");
+    expect(quedo()).toBe("Dra. Eva|60|pendiente");
+    await guardar(deFer);
+    await expect(fer.page).toHaveURL(/\/colegiada$/);
+    expect(quedo()).toBe("Dra. Eva|90|pendiente");
+
+    // Eva la quita con la lista de antes: se le dice qué cambió.
+    const quitar = async (page: Page) => {
+      const directo = page.getByRole("button", { name: "Quitar Paciente Ficticio Prueba" });
+      if (await directo.isVisible()) await directo.click();
+      else {
+        // En el teléfono se quita desde su detalle.
+        await page.getByRole("button", { name: "Ver Paciente Ficticio Prueba" }).click();
+        await page
+          .getByRole("dialog", { name: "Paciente Ficticio Prueba" })
+          .getByRole("button", { name: "Quitar", exact: true })
+          .click();
+      }
+      await page
+        .getByRole("alertdialog")
+        .getByRole("button", { name: "Quitar", exact: true })
+        .click();
+    };
+    await sinEnVivo(eva.page);
+    await sinEnVivo(fer.page);
+    await eva.page.goto("/colegiada");
+    await esperarHidratacion(
+      eva.page.getByRole("button", { name: "Ver Paciente Ficticio Prueba" }),
+    );
+    psql(
+      `update public.colegiada_pendientes set duracion_min = 120, editada_por = '${fer.id}' where id = '${id}'`,
+    );
+    await quitar(eva.page);
+    const q = tarjetaDeChoque(eva.page);
+    await expect(q.getByRole("heading", { name: "Esa cirugía ya cambió" })).toBeVisible();
+    await expect(renglon(eva.page, "ahora")).toContainText("Tiempo de sala: 2 h");
+    await capturar(eva.page, `choque-quitar-pendiente-${nombre}`);
+    await q.getByRole("button", { name: "Quitarla", exact: true }).click();
+    await expect.poll(quedo).toBe("Dra. Eva|120|quitada");
+    // Otra persona la regresa y la vuelve a quitar: Eva ya no deshace lo que no es suyo.
+    psql(`update public.colegiada_pendientes set estado = 'pendiente', quitada_en = null, quitada_por = null where id = '${id}';
+          update public.colegiada_pendientes set estado = 'quitada', quitada_en = now(), quitada_por = '${fer.id}' where id = '${id}'`);
+    await eva.page.getByRole("button", { name: "Deshacer" }).click();
+    await expect(
+      eva.page.getByRole("dialog").getByRole("heading", { name: "Ya no se puede deshacer" }),
+    ).toBeVisible();
+    expect(quedo()).toBe("Dra. Eva|120|quitada");
+    // Lo propio, sí.
+    psql(
+      `update public.colegiada_pendientes set estado = 'pendiente', quitada_en = null, quitada_por = null where id = '${id}'`,
+    );
+    await fer.page.goto("/colegiada");
+    await esperarHidratacion(
+      fer.page.getByRole("button", { name: "Ver Paciente Ficticio Prueba" }),
+    );
+    await quitar(fer.page);
+    await expect.poll(quedo).toBe("Dra. Eva|120|quitada");
+    await fer.page.getByRole("button", { name: "Deshacer" }).click();
+    await expect.poll(quedo).toBe("Dra. Eva|120|pendiente");
+    await Promise.all([eva.page.context().close(), fer.page.context().close()]);
     await cerrar();
   });
 }

@@ -38,7 +38,15 @@ import {
   editarPendienteAccion,
   type DatosPendiente,
 } from "@/lib/servidor/quirofano/colegiada-pendientes";
+import {
+  textosDePendiente,
+  vistaDeCapturada,
+  vistaDePendiente,
+  vistoDeLoTocado,
+  type PendienteVista,
+} from "@/lib/dominio/quirofano/choque-pendiente";
 import { BuscadorCie } from "../BuscadorCie";
+import { useChoque } from "../useChoque";
 import { CodigoYTexto } from "../CodigoYTexto";
 import { estiloServicio, MarcasPendiente } from "./PiezasPendiente";
 import "../quirofano.css";
@@ -88,14 +96,51 @@ const vacio = (cirujano: string): Formulario => ({
   tipo: null,
 });
 
+const deProcedencia = (v: string | null): Pick<Formulario, "lugar" | "cama"> => ({
+  lugar: v === "Externo" ? "externo" : v ? "cama" : null,
+  cama: v?.startsWith("Cama ") ? v.slice(5) : "",
+});
+
+/** Lo que dejó otra persona, de un dato, en el formulario (`nombres`: los del catálogo, por código). */
+function loDeAhora(
+  dato: keyof PendienteVista,
+  ahora: unknown,
+  nombres: Record<string, string> = {},
+): Partial<Formulario> {
+  const v = { [dato]: ahora } as unknown as PendienteVista;
+  const codigo = (c: PendienteVista["diagnostico"]) => ({
+    codigo: { codigo: c.codigo, descripcion: nombres[c.codigo] ?? "" },
+    texto: c.texto ?? "",
+  });
+  switch (dato) {
+    case "edad":
+      return { edad: String(v.edad ?? ""), edadAMano: true };
+    case "diagnostico":
+      return { dx: codigo(v.diagnostico) };
+    case "operacion":
+      return { op: codigo(v.operacion) };
+    case "material":
+      return { material: v.material !== null, materialTexto: v.material ?? "" };
+    case "sangre":
+      return {
+        sangre: !!v.sangre,
+        paquetes: v.sangre?.paquetes ?? 2,
+        tipo: (v.sangre?.tipo as TipoSangre | undefined) ?? null,
+      };
+    case "procedencia":
+      return deProcedencia(v.procedencia);
+    default:
+      return { [dato]: ahora } as Partial<Formulario>;
+  }
+}
+
 const dePendiente = (p: PendienteColegiada): Formulario => ({
   paciente: p.paciente,
   nss: p.nss,
   agregado: p.agregado,
   edad: String(p.edad),
   edadAMano: true,
-  lugar: p.procedencia === "Externo" ? "externo" : p.procedencia ? "cama" : null,
-  cama: p.procedencia?.startsWith("Cama ") ? p.procedencia.slice(5) : "",
+  ...deProcedencia(p.procedencia),
   dx: {
     codigo: { codigo: p.diagnosticoCie10, descripcion: p.diagnosticoCatalogo },
     texto: p.diagnosticoComplemento,
@@ -225,6 +270,9 @@ export function EmbudoPendiente({
   const [f, setF] = useState<Formulario>(() =>
     editar ? dePendiente(editar) : vacio(cirujanoInicial),
   );
+  // Cómo se veía al abrir: al guardar solo va lo que se tocó.
+  const [visto, setVisto] = useState(() => (editar ? vistaDePendiente(editar) : null));
+  const choque = useChoque();
   const [paso, setPaso] = useState(1);
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -249,6 +297,7 @@ export function EmbudoPendiente({
     () => () => {
       clave.current = "";
       setF(editar ? dePendiente(editar) : vacio(cirujanoInicial));
+      setVisto(editar ? vistaDePendiente(editar) : null);
       setPaso(1);
       setListo(null);
       setError(null);
@@ -259,18 +308,43 @@ export function EmbudoPendiente({
     window.scrollTo({ top: 0 });
   }, [paso, listo]);
 
+  const guardarCambios = async (p: PendienteColegiada, datos: DatosPendiente) => {
+    const mio = vistaDeCapturada(datos);
+    const alAbrir = visto ?? vistaDePendiente(p);
+    let loVisto = vistoDeLoTocado(alAbrir, mio);
+    const r = await choque.guardar({
+      envio: [p.id, datos],
+      visto: loVisto,
+      lanzar: (v, clave) => {
+        loVisto = v;
+        return editarPendienteAccion(p.id, datos, p.version, { visto: v, clave }).catch(
+          fallaDeAccionCallada,
+        );
+      },
+      textos: (c, v, nombres) => textosDePendiente(c, mio, v, p.paciente, nombres),
+    });
+    if (r && !r.ok && r.choque && r.choque.tipo !== "egresado") {
+      // Se dejó ese dato como está ahora; lo demás sigue escrito, por guardar.
+      const { dato, ahora } = r.choque.datos[0];
+      setVisto({ ...alAbrir, ...loVisto, [dato]: ahora });
+      cambiar(loDeAhora(dato as keyof PendienteVista, ahora, r.nombres));
+    }
+    return r;
+  };
+
   const guardar = async () => {
     setOcupado(true);
     setError(null);
     const datos = aDatos(f);
     const r = editar
-      ? await editarPendienteAccion(editar.id, datos, editar.version).catch(fallaDeAccionCallada)
+      ? await guardarCambios(editar, datos)
       : await anotarPendienteAccion({
           datos,
           clave: clave.current || crypto.randomUUID(),
         }).catch(fallaDeAccionCallada);
     setOcupado(false);
     if (!r) return setError("No se pudo. Vuelve a intentarlo.");
+    if (!r.ok && "choque" in r && r.choque) return;
     if (!r.ok) return setError(r.mensaje);
     if (editar) {
       router.push(RUTA_INICIO);
@@ -733,6 +807,7 @@ export function EmbudoPendiente({
         </p>
       ) : null}
 
+      {choque.tarjeta}
       <div className="qp-pie">
         <Boton
           type="button"

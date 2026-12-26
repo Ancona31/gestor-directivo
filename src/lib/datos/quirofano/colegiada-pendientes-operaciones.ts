@@ -10,6 +10,11 @@
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { codigoDeSqlstate } from "@/lib/datos/errores";
+import { nombresDelChoque } from "@/lib/datos/quirofano/choque-codigo";
+import type { PendienteVista } from "@/lib/dominio/quirofano/choque-pendiente";
+import type { Json } from "@/tipos/bd";
+import type { VistoYClave } from "./colegiada-enlace";
+import { vistoYClaveValidos } from "./mesa/comun";
 import {
   misPendientesDeLaBase,
   pendientesDeTodosDeLaBase,
@@ -113,37 +118,67 @@ export async function editarPendiente(
   id: string,
   datos: DatosPendiente,
   versionActual?: number | null,
+  /** Lo que se tocó, como se veía al abrir (1468). */
+  x: VistoYClave<Partial<PendienteVista>> = {},
 ): Promise<ResultadoColegiada> {
   const corta = cortaParaLaBase(datos);
-  if (!esId(id) || !corta) return DATOS;
+  if (!esId(id) || !corta || !vistoYClaveValidos(x)) return DATOS;
   const sinComplemento = faltaComplementoCorta(datos);
   if (sinComplemento) return { ok: false, mensaje: sinComplemento, codigo: "datos" };
   const { error } = await cliente.schema("app").rpc("fn_editar_pendiente", {
     p_pendiente: id,
     p_datos: corta as never,
     p_version: version(versionActual),
+    p_visto: x.visto as Json | undefined,
+    p_clave: x.clave,
   });
-  return error ? fallo(error) : { ok: true, avisos: [] };
+  if (!error) return { ok: true, avisos: [] };
+  const f = fallo(error);
+  return f.choque
+    ? {
+        ...f,
+        nombres: await nombresDelChoque(cliente, f.choque, {
+          operacion: { codigo: datos.procedimientoCie9 },
+          diagnostico: { codigo: datos.diagnosticoCie10 },
+        }),
+      }
+    : f;
 }
 
 export async function quitarPendiente(
   cliente: ClienteSupabase,
   id: string,
   versionActual?: number | null,
-): Promise<ResultadoColegiada> {
-  if (!esId(id)) return DATOS;
-  const { error } = await cliente
-    .schema("app")
-    .rpc("fn_quitar_pendiente", { p_pendiente: id, p_version: version(versionActual) });
-  return error ? fallo(error) : { ok: true, avisos: [] };
+  x: VistoYClave<{ cirugia: PendienteVista }> = {},
+): Promise<ResultadoColegiada<{ version: number }>> {
+  if (!esId(id) || !vistoYClaveValidos(x)) return DATOS;
+  const { data, error } = await cliente.schema("app").rpc("fn_quitar_pendiente", {
+    p_pendiente: id,
+    p_version: version(versionActual),
+    p_visto: x.visto as Json | undefined,
+    p_clave: x.clave,
+  });
+  if (error) return fallo(error);
+  // La versión en que quedó: «Deshacer» solo deshace este guardado.
+  return {
+    ok: true,
+    avisos: [],
+    version: Number((data as { version?: number } | null)?.version ?? 0),
+  };
 }
 
 export async function restaurarPendiente(
   cliente: ClienteSupabase,
   id: string,
+  /** La versión en que la dejó el guardado que se deshace. */
+  x: VistoYClave<{ quitada: number }> = {},
 ): Promise<ResultadoColegiada> {
-  if (!esId(id)) return DATOS;
-  const { error } = await cliente.schema("app").rpc("fn_restaurar_pendiente", { p_pendiente: id });
+  if (!esId(id) || !vistoYClaveValidos(x)) return DATOS;
+  const { error } = await cliente.schema("app").rpc("fn_restaurar_pendiente", {
+    p_pendiente: id,
+    p_visto: x.visto as Json | undefined,
+    p_clave: x.clave,
+  });
   return error ? fallo(error) : { ok: true, avisos: [] };
 }
 

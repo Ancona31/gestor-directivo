@@ -22,7 +22,13 @@ import {
   regresarAPendientesAccion,
   restaurarPendienteAccion,
 } from "@/lib/servidor/quirofano/colegiada-pendientes";
+import { congelar } from "@/lib/dominio/guardado";
+import {
+  textosAlQuitarPendiente,
+  vistaDePendiente,
+} from "@/lib/dominio/quirofano/choque-pendiente";
 import { CicloVivo } from "../EncabezadoCiclo";
+import { useChoque } from "../useChoque";
 import { CodigoYTexto } from "../CodigoYTexto";
 import { AlertaQuitarPendiente, HojaPendiente } from "./HojaPendiente";
 import { estiloServicio, MarcasPendiente } from "./PiezasPendiente";
@@ -75,6 +81,7 @@ export function InicioMedicoColegiada({
   const [quitar, setQuitar] = useState<PendienteColegiada | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [aviso, setAviso] = useState<Aviso | null>(null);
+  const choque = useChoque(ciclo.zona);
   const L = useMemo(() => ordenarPendientes(datos.pendientes, orden), [datos.pendientes, orden]);
   const ver = verId ? (datos.pendientes.find((p) => p.id === verId) ?? null) : null;
   const cir = verCirugia
@@ -86,7 +93,15 @@ export function InicioMedicoColegiada({
   const quitarAhora = async (p: PendienteColegiada) => {
     setQuitar(null);
     setVerId(null);
-    const r = await quitarPendienteAccion(p.id, p.version).catch(fallaDeAccionCallada);
+    const r = await choque.guardar({
+      envio: [p.id, "quitar", p.version],
+      visto: congelar({ cirugia: vistaDePendiente(p) }),
+      lanzar: (visto, clave) =>
+        quitarPendienteAccion(p.id, p.version, { visto, clave }).catch(fallaDeAccionCallada),
+      textos: (c, visto) => textosAlQuitarPendiente(c, visto, p.paciente),
+    });
+    // Se dejó como la corrigió la otra persona: se enseña así.
+    if (r && !r.ok && r.choque) return refrescar();
     if (!r || !r.ok) {
       avisar({ titulo: r?.mensaje ?? "No se pudo. Vuelve a intentarlo.", tono: "naranja" });
       return;
@@ -96,10 +111,20 @@ export function InicioMedicoColegiada({
       titulo: "Quitada de tus pendientes",
       tono: "verde",
       deshacer: () =>
-        void restaurarPendienteAccion(p.id)
-          .catch(fallaDeAccionCallada)
+        void choque
+          .deshacer({
+            envio: [p.id, "restaurar", r.version],
+            visto: congelar({ quitada: r.version }),
+            lanzar: (visto, clave) =>
+              restaurarPendienteAccion(p.id, { visto, clave }).catch(fallaDeAccionCallada),
+            textos: () => ({
+              tuyo: "Regresarla a tus pendientes",
+              ahora: "Otra persona la quitó después",
+              descripcion: p.paciente,
+            }),
+          })
           .then((x) => {
-            if (x?.ok) refrescar();
+            if (x?.ok || x?.choque) refrescar();
             else avisar({ titulo: x?.mensaje ?? "No se pudo deshacer.", tono: "naranja" });
           }),
     });
@@ -433,6 +458,7 @@ export function InicioMedicoColegiada({
         ) : null}
       </Hoja>
 
+      {choque.tarjeta}
       <AlertaQuitarPendiente
         pendiente={quitar}
         alCancelar={() => setQuitar(null)}

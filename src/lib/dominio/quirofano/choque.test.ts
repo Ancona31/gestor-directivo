@@ -2,6 +2,20 @@ import { describe, expect, it } from "vitest";
 import type { DatoCambiado } from "@/lib/dominio/guardado";
 import { textosDeEnlace, textosDeFoto, vistoDeLaFoto } from "./choque-acta";
 import { codigosVistosValidos, textosDeCodigo, vistoSinCodigo } from "./choque-codigo";
+import {
+  textosAlMover,
+  textosAlQuitarJunta,
+  textosDeJunta,
+  vistaDeJunta,
+  vistoDeJunta,
+} from "./choque-junta";
+import {
+  textosAlQuitarPendiente,
+  textosDePendiente,
+  vistaDeCapturada,
+  vistoDeLoTocado,
+} from "./choque-pendiente";
+import { congelar } from "@/lib/dominio/guardado";
 import { textosDeRevision } from "./mesa/choque-compromiso";
 import { textosDeAnestesiologo, textosDeProcedencia } from "./mesa/choque-oficial";
 import { textosDeRequisito, vistoAlPalomear } from "./mesa/choque-requisito";
@@ -151,6 +165,125 @@ describe("el orden de la cola", () => {
     expect(textosDelOrden(cambio("orden", []), [id(9)], nombre)).toMatchObject({
       ahora: "El orden sugerido",
       tuyo: "1. Otro paciente",
+    });
+  });
+});
+
+describe("juntas de la semana", () => {
+  const j = {
+    dia: 4,
+    hora: "12:00",
+    rango: [0, 1, 2, 3, 4, 5, 6],
+    apertura: "dia" as const,
+    aperturaDia: 1,
+    aperturaHora: "08:00",
+    limiteHora: "15:00",
+  };
+  it("solo lo que se toca; la apertura es un solo dato", () => {
+    expect(vistoDeJunta(j, { hora: "13:00" })).toEqual({ hora: "12:00" });
+    expect(vistoDeJunta(j, { apertura: "al_cerrar" })).toEqual({
+      apertura: { tipo: "dia", dia: 1, hora: "08:00" },
+    });
+    expect(vistoDeJunta(j, { apertura: "dia", aperturaDia: 2, aperturaHora: "08:00" })).toEqual({
+      apertura: { tipo: "dia", dia: 1, hora: "08:00" },
+    });
+  });
+  it("cómo se dice cada dato", () => {
+    const t = (dato: string, ahora: unknown, cambios: Partial<typeof j>) =>
+      textosDeJunta(
+        cambio(dato, ahora),
+        { ...j, ...cambios },
+        vistoDeJunta(j, cambios),
+        "La junta",
+      );
+    expect(t("hora", "13:00", { hora: "11:00" })).toMatchObject({
+      titulo: "La hora de la junta ya cambió",
+      ahora: "13:00",
+      tuyo: "11:00",
+      alAbrir: "Al abrir decía 12:00",
+    });
+    expect(t("dia", 3, { dia: 2 })).toMatchObject({ ahora: "Miércoles", tuyo: "Martes" });
+    expect(t("rango", [0, 1], { rango: [0] })).toMatchObject({
+      ahora: "Lunes a martes de la semana siguiente",
+    });
+    expect(
+      t("apertura", { tipo: "al_cerrar", dia: null, hora: null }, { aperturaDia: 2 }),
+    ).toMatchObject({ ahora: "Al cerrar la junta anterior", tuyo: "El martes a las 08:00" });
+  });
+  it("al quitarla, solo lo que ya no es como se veía; al moverla, en la zona de la unidad", () => {
+    const visto = congelar({ junta: vistaDeJunta(j) });
+    const c = cambio("junta", { ...vistaDeJunta(j), hora: "13:00", limite_hora: "16:00" });
+    expect(textosAlQuitarJunta(c, visto, "Junta 1").ahora).toBe("Hora: 13:00\nHora límite: 16:00");
+    expect(
+      textosAlMover(
+        cambio("junta_en", "2026-12-26T19:00:00+00:00"),
+        "2026-12-26T20:00:00.000Z",
+        congelar({ junta_en: "2026-12-26T18:00:00+00:00" }),
+        "America/Mexico_City",
+        "2026-12-26",
+      ),
+    ).toMatchObject({
+      ahora: "Hoy a las 13:00",
+      tuyo: "Hoy a las 14:00",
+      alAbrir: "Al abrir estaba hoy a las 12:00",
+    });
+  });
+});
+
+describe("pendientes de la colegiada", () => {
+  const d = {
+    paciente: "Paciente Ficticio",
+    nss: "9801468001",
+    agregado: "1F1970OR",
+    edad: 56,
+    diagnosticoCie10: "N20.0",
+    diagnostico: "Lito",
+    procedimientoCie9: "55.04",
+    procedimiento: "Con láser",
+    cirujano: "Dr. Uno",
+    duracionMin: 60,
+    material: false,
+    materialTexto: "",
+    sangre: null,
+    procedencia: "Externo",
+  };
+  const v = vistaDeCapturada(d);
+  it("solo lo que se tocó, como se veía; el orden de las llaves de la base no cuenta", () => {
+    expect(vistoDeLoTocado(v, v)).toEqual({});
+    expect(
+      vistoDeLoTocado(
+        v,
+        vistaDeCapturada({ ...d, cirujano: "Dr. Dos", material: true, materialTexto: "Láser" }),
+      ),
+    ).toEqual({ cirujano: "Dr. Uno", material: null });
+    const deLaBase = { ...v, operacion: { texto: "Con láser", codigo: "55.04" } };
+    expect(vistoDeLoTocado(deLaBase, v)).toEqual({});
+  });
+  it("cómo se dice cada dato", () => {
+    const mio = vistaDeCapturada({ ...d, duracionMin: 90, sangre: { paquetes: 2, tipo: "O-" } });
+    const t = (dato: string, ahora: unknown, nombres?: Record<string, string>) =>
+      textosDePendiente(cambio(dato, ahora), mio, congelar(v), "Paciente", nombres);
+    expect(t("duracion", 120)).toMatchObject({
+      titulo: "El tiempo de sala ya cambió",
+      ahora: "2 h",
+      tuyo: "1 h 30 min",
+      alAbrir: "Al abrir decía 1 h",
+    });
+    expect(t("sangre", { tipo: "sin_tipificar", paquetes: 1 })).toMatchObject({
+      ahora: "1 paquete sin tipificar",
+      tuyo: "2 paquetes O−",
+      alAbrir: "Al abrir decía No requiere",
+    });
+    expect(
+      t("operacion", { codigo: "55.04", texto: "Izquierda" }, { "55.04": "Nefrolitotomía" }).ahora,
+    ).toBe("55.04 · Nefrolitotomía · Izquierda");
+  });
+  it("al quitarla, solo lo que ya no es como se veía", () => {
+    const c = cambio("cirugia", { ...v, cirujano: "Dr. Dos", edad: 57 });
+    expect(textosAlQuitarPendiente(c, congelar({ cirugia: v }), "Paciente")).toMatchObject({
+      titulo: "Esa cirugía ya cambió",
+      ahora: "Edad: 57 años\nCirujano: Dr. Dos",
+      textoPoner: "Quitarla",
     });
   });
 });

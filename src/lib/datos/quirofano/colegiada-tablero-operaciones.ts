@@ -11,6 +11,7 @@
  * Devuelven `{ ok: true, avisos, … }` o `{ ok: false, mensaje, codigo }`.
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
+import { choqueDeError, type Choque } from "@/lib/dominio/guardado";
 import { errorComplemento } from "@/lib/dominio/complemento";
 import { codigoDeSqlstate } from "@/lib/datos/errores";
 import { nssParaGuardar } from "@/lib/dominio/quirofano/nss";
@@ -20,7 +21,16 @@ export type CodigoColegiada = "sin_permiso" | "conflicto" | "no_existe" | "datos
 
 export type ResultadoColegiada<T = object> =
   | ({ ok: true; avisos: string[] } & T)
-  | { ok: false; mensaje: string; codigo: CodigoColegiada | null; pista?: string | null };
+  | {
+      ok: false;
+      mensaje: string;
+      codigo: CodigoColegiada | null;
+      pista?: string | null;
+      /** Otra persona ya cambió ese dato: qué hay, quién y cuándo (1468). */
+      choque?: Choque | null;
+      /** Los nombres del catálogo de los códigos que chocan, por código; solo para enseñarlos. */
+      nombres?: Record<string, string>;
+    };
 
 export const NO_SE_PUDO = "No se pudo. Vuelve a intentarlo.";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -36,12 +46,23 @@ export const texto = (v: unknown, max: number): string | null => {
   return t ? t.slice(0, max) : null;
 };
 
-export function fallo(error: { code?: string; message?: string; hint?: string } | null): {
+interface FalloColegiada {
   ok: false;
   mensaje: string;
   codigo: CodigoColegiada | null;
   pista: string | null;
-} {
+}
+
+export function fallo(
+  error: { code?: string; message?: string; hint?: string; details?: string } | null,
+): FalloColegiada & { choque?: Choque } {
+  const choque = error && choqueDeError(error);
+  return choque ? { ...clasificar(error), choque } : clasificar(error);
+}
+
+function clasificar(
+  error: { code?: string; message?: string; hint?: string } | null,
+): FalloColegiada {
   const m = error?.message?.trim() || NO_SE_PUDO;
   const conPunto = /[.!?»]$/.test(m) ? m : `${m}.`;
   const pista = error?.hint ?? null;

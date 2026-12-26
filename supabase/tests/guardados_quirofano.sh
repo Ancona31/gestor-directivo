@@ -365,10 +365,15 @@ caso colegiada-cargo-correo "Ana cambia el cargo y a Beto se le rechaza el corre
   "$(quedo "select cargo = 'Jefe' and correo = 'beto@ejemplo.mx' from public.colegiada_personas where personal_id = '$PM2'")"
 
 J="$(q -c "select id from public.colegiada_juntas where unidad_id = '$U' and quitada_en is null limit 1")"; V="$(version colegiada_juntas "$J")"
-primero ana "app.fn_guardar_junta('$J', '{\"hora\":\"12:30\"}', $V)"
-beto "app.fn_guardar_junta('$J', '{\"limite_hora\":\"16:00\"}', $V)" >/dev/null
+HORA="$(q -c "select jsonb_build_object('hora', to_char(hora, 'HH24:MI')) from public.colegiada_juntas where id = '$J'")"
+LIMITE="$(q -c "select jsonb_build_object('limite_hora', to_char(limite_hora, 'HH24:MI')) from public.colegiada_juntas where id = '$J'")"
+a_la_vez "app.fn_guardar_junta('$J', '{\"hora\":\"12:30\"}', $V, '$HORA')" "app.fn_guardar_junta('$J', '{\"limite_hora\":\"16:00\"}', $V, '$LIMITE')"
 caso junta-hora-limite "Ana cambia la hora de la junta y a Beto se le rechaza la hora límite" \
   "$(quedo "select hora = '12:30' and limite_hora = '16:00' from public.colegiada_juntas where id = '$J'")"
+a_la_vez "app.fn_guardar_junta('$J', '{\"hora\":\"13:00\"}', null, '{\"hora\":\"12:30\"}')" \
+  "app.fn_guardar_junta('$J', '{\"hora\":\"11:00\"}', null, '{\"hora\":\"12:30\"}')"
+caso junta-hora-a-la-vez "los dos cambian la hora de la junta en el mismo momento: queda la segunda" \
+  "$([[ "$(<"$TMP/beto")" == "RECHAZO PT409"* ]] && quedo "select hora = '13:00' from public.colegiada_juntas where id = '$J'" || echo f)"
 
 K="$(uuid)"
 q >/dev/null <<SQL
@@ -381,6 +386,14 @@ insert into public.colegiada_compromisos (id, unidad_id, servicio_id, ciclo_id, 
   select '$K', '$U', '$S', id, '$URO', 'Traer sangre', current_date, true, '$ANA'
     from public.colegiada_ciclos where unidad_id = '$U' and cerrada_en is not null;
 SQL
+A="$(q -c "select id from public.colegiada_ciclos where unidad_id = '$U' and cerrada_en is null order by semana limit 1")"
+junta_en() { q -c "select junta_en from public.colegiada_ciclos where id = '$A'"; }
+EN="$(junta_en)"
+mover() { echo "app.fn_mover_junta('$A', now() + interval '$1', null, jsonb_build_object('junta_en', '$EN'))"; }
+a_la_vez "$(mover '1 hour')" "$(mover '3 hours')"
+caso junta-mover "los dos mueven la junta de la semana en el mismo momento: queda la segunda" \
+  "$([[ "$(<"$TMP/beto")" == "RECHAZO PT409"* ]] && quedo "select junta_movida_por = '$ANA' and junta_en < now() + interval '2 hours' from public.colegiada_ciclos where id = '$A'" || echo f)"
+
 primero ana "app.fn_revisar_compromiso('$K', 'cumplido', null, '{\"estado\":\"pendiente\"}')"
 beto "app.fn_revisar_compromiso('$K', 'no_cumplido', null, '{\"estado\":\"pendiente\"}')" >"$TMP/beto"
 caso compromiso-avisa "a Beto se le dice que lo marcó" "$([[ "$(<"$TMP/beto")" == "RECHAZO PT409"* ]] && echo t || echo f)"
