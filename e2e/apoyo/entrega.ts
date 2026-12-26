@@ -18,6 +18,29 @@ function uuid(valor: string): string {
   return valor;
 }
 
+/** Clave de la entrega que siembra `saldarLaVispera`: con ella las pruebas la apartan de las suyas. */
+export const CLAVE_VISPERA = "00000000-0000-4000-8000-000000000592";
+
+/**
+ * De 05:00 a 07:00, si el relevo de ayer se sigue debiendo, cada quien ve uno distinto (0592,
+ * app.relevo_para): la guardia que recibió ya prepara y entrega el suyo, y los demás ven el que se
+ * debe. Un servicio recién sembrado siempre lo debe, porque nadie lo ha entregado. Para las pruebas
+ * que siguen UN relevo con las dos guardias: a esa hora deja entregado a tiempo el de ayer y todos
+ * ven el de hoy. A cualquier otra hora no hace nada: todos ven el mismo. Llamar antes de calcular
+ * quién entrega, la ventana o el reloj. La deuda de madrugada la prueba 592 en SQL (06:xx).
+ */
+export function saldarLaVispera(servicioId: string) {
+  const s = uuid(servicioId);
+  psql(`insert into public.entregas_guardia (unidad_id, servicio_id, clave_idempotencia, guardia_desde,
+                                             pacientes, entregada_en, relevo, tarde)
+        select s.unidad_id, s.id, '${CLAVE_VISPERA}', app.inicio_guardia_del_relevo(s.id, d.dia), 0,
+               app.inicio_de_guardia(s.id, d.dia) + interval '30 minutes', d.dia, false
+          from public.servicios s
+         cross join lateral (select app.relevo_que_se_debe(s.id, now()) as dia) d
+         where s.id = '${s}' and d.dia is not null
+           and now() >= app.abre_el_relevo_siguiente(s.id, d.dia)`);
+}
+
 /** La ventana del relevo de ahora, en milisegundos, y el «ahora» de la base. */
 export function ventanaEntregaBD(servicioId: string): {
   inicio: number;
