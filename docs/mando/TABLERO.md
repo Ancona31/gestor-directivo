@@ -48,7 +48,7 @@ Las que hoy existen se cambian por una nueva cuando entregan su relevo (pasos en
 | 2026-12-26-2 · Maqueta: completar pendientes con menos toques y antecedentes en un toque | Piso | 25-dic-2026 | Maqueta lista: https://claude.ai/artifact/Fmn6ZE4cNkHdENBJ2sA8yR. Falta: 1) A, B o C (se recomienda A); 2) antecedentes en el renglón | Ángel |
 | 2026-12-26-3 · Maqueta: liberar la programación y enlace público del día | Quirófano | 25-dic-2026 | Terminado. Aprobadas la franja y el enlace con nombre completo: https://claude.ai/artifact/52y6N2hFPSDWMpsV8sEnv3 | — |
 | 2026-12-26-7 · Construir el enlace público del día | Quirófano | 25-dic-2026 | En construcción. Decidido por el PM: también se comparte y se apaga desde Programación oficial, y la hoja de compartir sale al cerrar la de impresión. Al terminar toca su relevo: ya se resumió | Quirófano |
-| 2026-12-26-6 · Construir la franja para liberar la programación | Quirófano | 25-dic-2026 | Mandado; va después del 2026-12-26-5 | Quirófano |
+| 2026-12-26-6 · Construir la franja para liberar la programación | Quirófano | 25-dic-2026 | Terminado, PR 243, sin migración: lo revisa Rendimiento (2026-12-26-13). El enlace del día es el PR 244 y va después | Rendimiento |
 | 2026-12-26-4 · «Sin contrato» solo en gestión, y no pedir material a un operado (dos PR) | Material | 25-dic-2026 | PR 236 («sin contrato») revisado y unido. PR 238 (operado), migración final 1312: lo que vio Ángel quedó bien, pero no pasó la revisión de Rendimiento (2026-12-26-12) por tres casos cercanos. Material corrige, con una línea cedida de `fn_cerrar_cirugia` y `llevaMaterial`; Rendimiento comprueba y se une después del 232. Luego, relevo de Material: llegó a su límite | Material y Rendimiento |
 | Control para que las sesiones no se llenen (PR 239). Al unirlo, cada sesión lo recibe con su siguiente pedido | Rendimiento anterior, por encargo directo de Ángel | 26-dic-2026 | Terminado y unido | — |
 | Relevo de Base, Acceso, Piso y Quirófano: pasaron su límite de 400 mil o ya se resumieron | PM | 26-dic-2026 | Proponérselo a Ángel, una a la vez, cuando terminen lo que traen | Base y Acceso |
@@ -63,6 +63,7 @@ Salió de los relevos. El detalle está en `docs/estado/modulos/`.
 
 | Qué | Sesión |
 |---|---|
+| Dos pruebas que fallan a veces (`mesa-arrastre:496`, `mi-servicio-bloques:170`), y un cambio que no se ve en Configuración si ocurre justo al abrirla (`mesa-configuracion:203`). El arreglo de cada una está en su relevo | Quirófano, el relevo |
 | Llevar a `develop` las decisiones de Ángel del 12 al 17-dic que solo están en la rama `quirofano` | Quirófano |
 | La pantalla dice que el enlace de la programación se manda solo, y no se manda | Quirófano |
 | Retirar de la base las funciones viejas que programan por hora | Quirófano, con Base |
