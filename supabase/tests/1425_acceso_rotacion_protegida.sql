@@ -123,6 +123,10 @@ begin
   assert pg_temp.ordenar('ADBCE', 'ABDCE') = 'bien' and pg_temp.rotacion() = 'ADBC', pg_temp.rotacion();
   assert pg_temp.ordenar('ABD', 'ADBC') = 'bien' and pg_temp.rotacion() = 'ABDC', pg_temp.rotacion();
 
+  -- Contesta el orden que quedó, también al repetir con la clave.
+  assert app.fn_ordenar_rotacion(pg_temp.l('ABD'), jsonb_build_object('orden', pg_temp.l('ABD')), pg_temp.id('c4')) @> pg_temp.l('ABCD');
+  assert app.fn_ordenar_rotacion(pg_temp.l('ABD'), jsonb_build_object('orden', pg_temp.l('ABD')), pg_temp.id('c4')) @> pg_temp.l('ABCD');
+
   -- El arranque: igual que lo visto, guarda; si otra persona cambió la rotación, choca.
   v := pg_temp.vista();
   assert pg_temp.fijar('BDCA', v) = 'bien' and pg_temp.hoy() = 'B';

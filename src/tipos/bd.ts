@@ -2304,7 +2304,7 @@ export type Database = {
 { Args: { "orden": (string)[],"p_clave"?: string,"p_visto"?: Json }; Returns: number
                            },
 "fn_ordenar_rotacion":
-{ Args: { "p_clave"?: string,"p_orden": (string)[],"p_visto"?: Json }; Returns: undefined
+{ Args: { "p_clave"?: string,"p_orden": (string)[],"p_visto"?: Json }; Returns: (string)[]
                            },
 "fn_paquete_urgencia":
 { Args: { "p_cirugia": string }; Returns: Json

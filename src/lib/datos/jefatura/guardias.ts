@@ -123,19 +123,19 @@ export async function fijarRotacion(
 
 /**
  * Orden nuevo de la rotación desde mañana; hoy no cambia y el ancla conserva su fecha. Solo ordena:
- * la guardia que otra persona agregó mientras tanto sigue en la rotación.
+ * la guardia que otra persona agregó mientras tanto sigue en la rotación. Devuelve el que quedó.
  */
 export async function ordenarRotacion(
   s: SesionJefe,
   orden: string[],
   { visto, clave }: ConLoVisto<{ orden: string[] }>,
-): Promise<SalidaConChoque> {
+): Promise<SalidaConChoque<{ orden: string[] }>> {
   if (orden.length === 0) return mal("La rotación lleva al menos una guardia.");
-  const { error } = await s.cliente
+  const { data, error } = await s.cliente
     .schema("app")
     .rpc("fn_ordenar_rotacion", { p_orden: orden, p_visto: visto, p_clave: clave });
-  if (error) return malGuardia(error);
-  return bien(undefined);
+  if (error || !data) return error ? malGuardia(error) : mal("No se pudo guardar.");
+  return bien({ orden: data });
 }
 
 /** Cambia la guardia de un residente desde hoy (la anterior queda en su historia). */

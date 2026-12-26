@@ -282,9 +282,15 @@ export function Guardias({
           poner: () => guardarOrden(mio, otro),
         };
       },
-      alGuardar: () => ({
-        mensaje: `Orden guardado: ${nuevo.map((id) => nombreAlDia.current(id)).join(" → ")}.`,
-      }),
+      alGuardar: (r) => {
+        const quedo = r.orden.map((id) => nombreAlDia.current(id));
+        // Con una guardia que otra persona acaba de crear, su nombre puede no haber llegado aún.
+        return {
+          mensaje: quedo.includes("?")
+            ? "Orden guardado."
+            : `Orden guardado: ${quedo.join(" → ")}.`,
+        };
+      },
       alTerminar: (ok) => ok && setOrden(null),
     });
   }

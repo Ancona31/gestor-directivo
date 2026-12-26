@@ -250,7 +250,7 @@ export async function fijarRotacion(
 export async function ordenarRotacion(
   orden: string[],
   lo: ConLoVisto<{ orden: string[] }>,
-): Promise<ResultadoConChoque> {
+): Promise<ResultadoConChoque<{ orden: string[] }>> {
   const s = await jefe();
   if ("ok" in s) return s;
   return entregar(await casos.ordenarRotacion(s, orden, lo));

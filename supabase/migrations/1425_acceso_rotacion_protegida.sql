@@ -3,7 +3,7 @@
 --
 --  · fn_ordenar_rotacion solo ordena: las guardias que hay en la rotación siguen ahí, aunque la pantalla de quien
 --    guarda no las trajera, y las que ya salieron no vuelven. Si dos mueven el orden distinto, choca (PT409). La
---    rotación es un ciclo: empezar la lista en otra guardia no es otro orden.
+--    rotación es un ciclo: empezar la lista en otra guardia no es otro orden. Contesta el orden que quedó.
 --  · fn_fijar_rotacion (el día y la guardia con que arranca) depende de toda la rotación: con otra guardia más, el
 --    mismo arranque pone a otra a cubrir hoy. Por eso cualquier cambio de otra persona choca.
 --  · Todo cambio de la rotación espera al anterior: se aparta el renglón del servicio.
@@ -30,10 +30,11 @@ $$;
 
 drop function app.fn_ordenar_rotacion(uuid[]);
 create function app.fn_ordenar_rotacion(p_orden uuid[], p_visto jsonb default null, p_clave uuid default null)
-returns void
+returns uuid[]
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
   v_servicio uuid := app.exigir_jefe_guardias();
+  v_repetido jsonb;
   v_rot public.guardia_rotaciones;
   v_ahora uuid[];
   v_final uuid[];
@@ -42,8 +43,9 @@ begin
   if cardinality(p_orden) is null or cardinality(p_orden) = 0 then
     raise exception 'La rotación lleva al menos una guardia' using errcode = '22023';
   end if;
-  if app.guardado_repetido(p_clave, 'rotacion_orden', jsonb_build_object('orden', p_orden, 'visto', p_visto)) is not null then
-    return;
+  v_repetido := app.guardado_repetido(p_clave, 'rotacion_orden', jsonb_build_object('orden', p_orden, 'visto', p_visto));
+  if v_repetido is not null then
+    return array(select jsonb_array_elements_text(v_repetido -> 'orden'))::uuid[];
   end if;
   perform app.apartar_guardias();
   v_rot := app.rotacion_vigente(v_servicio);
@@ -71,7 +73,8 @@ begin
     end if;
     perform app.continuar_rotacion(v_servicio, v_orden);
   end if;
-  perform app.guardado_listo(p_clave, '{}');
+  perform app.guardado_listo(p_clave, jsonb_build_object('orden', v_orden));
+  return v_orden;
 end $$;
 
 drop function app.fn_fijar_rotacion(date, uuid[]);
