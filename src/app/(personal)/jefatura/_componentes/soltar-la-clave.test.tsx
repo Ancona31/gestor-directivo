@@ -2,6 +2,7 @@
  * Se perdió la respuesta, otra persona retiró lo que se guardó y al repetir la base dice que ya cambió, sin un dato que
  * enseñar (`viejo`). El error se dice; volver a tocar es otro guardado, con otra clave. Con cualquier otro error, la misma.
  */
+import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -38,6 +39,8 @@ vi.mock("@/componentes/ui", async (original) => ({
   },
 }));
 
+import { ProveedorReloj } from "@/componentes/RelojDelHospital";
+import { ZonaDeLaUnidad } from "@/componentes/ui";
 import type { PersonaFicha } from "../datos";
 import { useChoqueDeCambios } from "./useChoqueDeCambios";
 import { useGuardadosDePersona } from "./useGuardadosDePersona";
@@ -49,6 +52,16 @@ const persona = {
   suplencias: [],
 } as unknown as PersonaFicha;
 
+/** Lo que en la app ponen el layout y la página: la zona y el reloj de la unidad. */
+const pintar = (hijo: ReactNode) =>
+  renderToStaticMarkup(
+    <ZonaDeLaUnidad zona="America/Mexico_City">
+      <ProveedorReloj instante="2026-12-10T18:00:00.000Z" zona="America/Mexico_City">
+        {hijo}
+      </ProveedorReloj>
+    </ZonaDeLaUnidad>,
+  );
+
 /** Un gancho, fuera de pantalla. */
 function usar<T>(gancho: () => T): T {
   let g!: T;
@@ -56,7 +69,7 @@ function usar<T>(gancho: () => T): T {
     g = gancho();
     return null;
   }
-  renderToStaticMarkup(<Prueba />);
+  pintar(<Prueba />);
   return g;
 }
 const ficha = () =>
@@ -113,7 +126,7 @@ describe("la clave cuando lo suyo ya no está y no hay un dato que enseñar", ()
   });
   it("un alta", async () => {
     const { AltaPersonal } = await import("../plantilla/alta/AltaPersonal");
-    renderToStaticMarkup(<AltaPersonal clase="base" />);
+    pintar(<AltaPersonal clase="base" />);
     const alta = { nombre: "Nuevo Ficticio", matricula: "1376001", rol: "no" };
     expect(await claves(() => m.terminar!(alta))).toEqual(BIEN);
   });
