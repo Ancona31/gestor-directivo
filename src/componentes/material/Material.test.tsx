@@ -111,6 +111,25 @@ describe("tarjeta de material", () => {
     expect(vacia).toContain("Se operó sin pedido de material");
     expect(vacia).not.toMatch(/No requiere|Elegir material/);
   });
+  it("los otros pedidos vivos del paciente se ven todos, sin cambiarlos ahí", () => {
+    const otro = (id: string, nombre: string, extra: object = {}) => ({
+      ...{ solicitud_id: id, nombre, estado: "solicitado", folio: 7, dia: null },
+      opciones: [{ id: `${id}-1`, orden: 1, nombre, estado: "pendiente", renglones: [] }],
+      ...extra,
+    });
+    expect(tarjeta({})).not.toContain("Otro pedido");
+    const html = tarjeta({
+      otros: [otro("m2", "Placa bloqueada"), otro("m3", "Clavo", { dia: "2026-12-31" })],
+    });
+    for (const t of ["Placa bloqueada", "Clavo", "por programar", "para el 31"])
+      expect(html).toContain(t);
+    expect(html.match(/data-otro-pedido=/g)).toHaveLength(2);
+    expect(html.match(/Cambiar el pedido"/g)).toHaveLength(2); // aria-label y title del principal
+    const sinPrincipal = { estado: "falta_pedir", solicitud_id: null, version: null, opciones: [] };
+    expect(tarjeta({ ...sinPrincipal, otros: [otro("m2", "Placa bloqueada")] })).toContain(
+      "Placa bloqueada",
+    );
+  });
   it("cada vale es de su cirugía o de su estancia", () => {
     expect(rutaDelVale({ cirugiaId: "a" })).toBe("/api/material/vale?cirugia=a");
     expect(rutaDelVale({ estanciaId: "b" })).toBe("/api/material/vale?estancia=b");

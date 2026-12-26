@@ -1294,6 +1294,8 @@ begin
     ('app.material_usado_valores(jsonb)', '{}'),
     ('app.material_usado_protegido(uuid, public.material_usado, uuid, boolean, jsonb, jsonb)', '{}'),
     ('app.precios_contrato_material(uuid)', '{authenticated}'),
+    ('app.material_esperan(public.estancias)', '{}'),  -- 1443
+    ('app.material_otros(public.cirugias, public.estancias, uuid)', '{}'),  -- 1443
     ('app.material_pedido_de(uuid, uuid)', '{}'),
     ('app.material_cuando(public.solicitudes_material)', '{}'),
     ('app.material_dia_sin_fecha(uuid)', '{}'),

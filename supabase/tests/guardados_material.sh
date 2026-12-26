@@ -364,6 +364,39 @@ intenta "$JEFA" "$(marcar pendiente)"
 caso apagado-marca "Apagado, manda la versión, como antes de la fase 1" "$([[ "$(ultimo)" == *conflicto_version* && "$(mano)" == confirmada ]] && echo t)"
 interruptor true
 
+# 1443: lo elegido desde una cirugía es de ella. Ni un choque, ni quien lo cambia después desde la ficha, ni la marca a mano se lo quitan.
+desde() { echo "app.fn_pedir_material('$CIRUGIA', null, '[{\"renglones\": [{\"tipo\": \"pieza\", \"clave\": \"$1\"}]}]', null, null, null, $2)"; } # clave visto
+de_su_cirugia() { si "select elegida_en_cirugia = '$CIRUGIA' and cirugia_id = '$CIRUGIA' from public.solicitudes_material where id = '$SOLICITUD'"; }
+DE_ANTES=("$E" "$CIRUGIA" "$SOLICITUD")
+con_fecha "$K1" 690
+VE="$(pedido_que_ve)"
+guarda "$JEFE" "$(pedir "$K4" null null null "$VE")" >/dev/null
+intenta "$JEFA" "$(desde "$K2" "$VE")"
+caso cirugia-choque "El jefe lo cambió en la ficha; la jefa, desde la cirugía y sin verlo, choca y aun así se la apropia" \
+  "$([[ "$(ultimo)" == *PT409*'Jefe Ficticio'* && "$(pedidas)" == "$K4" && "$(de_su_cirugia)" == f ]] && echo t)"
+VE="$(pedido_que_ve)"
+guarda "$JEFA" "$(desde "$K2" "$VE")" >/dev/null
+intenta "$JEFE" "$(pedir "$K1" null null null "$VE")"
+caso cirugia-tras-choque "La jefa elige desde la cirugía; el jefe, sin verlo, choca: el pedido deja de ser de esa cirugía" \
+  "$([[ "$(ultimo)" == *PT409*'Jefa Ficticia'* && "$(pedidas)" == "$K2" && "$(de_su_cirugia)" == t ]] && echo t)"
+guarda "$JEFE" "$(pedir "$K1" null null null "$(pedido_que_ve)")" >/dev/null
+OPCION="$(uno "id from public.solicitud_material_opciones where solicitud_id = '$SOLICITUD' and anulada_en is null")"
+V="$(version_de solicitudes_material "$SOLICITUD")"
+a_la_vez "$JEFA" "$(marcar sin_existencia)" "$JEFE" "$(marcar confirmada)"
+caso cirugia-y-marca "El jefe lo cambia ya visto y los dos lo marcan a mano: se pierde de qué cirugía es" \
+  "$([[ "$(pedidas)" == "$K1" && "$(mano)" == sin_existencia && "$(de_su_cirugia)" == t ]] && echo t)"
+# Con otro pedido aparte: se ve, y ninguno de estos guardados lo toca.
+q -c "insert into public.solicitudes_material (unidad_id, servicio_id, origen, estancia_id, nombre, estado)
+        select unidad_id, servicio_id, 'piso', id, 'Placa para otra', 'solicitado' from public.estancias where id = '$E'"
+otro() { guarda "$ANA" "string_agg(o ->> 'nombre' || ':' || (o ->> 'estado'), ',') from jsonb_array_elements(app.pedido_material(null, '$E') -> 'otros') o"; }
+foto_otro() { uno "version from public.solicitudes_material where estancia_id = '$E' and nombre = 'Placa para otra'"; }
+V="$(version_de solicitudes_material "$SOLICITUD")"
+guarda "$JEFE" "$(marcar confirmada '"sin_existencia"')" >/dev/null
+caso otro-aparte "Marcar el principal toca el pedido aparte, o deja de verse" \
+  "$([[ "$(otro)" == "Placa para otra:solicitado" && "$(foto_otro)" == 1 && "$(mano)" == confirmada && "$(de_su_cirugia)" == t ]] && echo t)"
+APARTE="$E" SUYA="$SOLICITUD" SU_CIRUGIA="$CIRUGIA" SU_OPCION="$OPCION"
+E="${DE_ANTES[0]}" CIRUGIA="${DE_ANTES[1]}" SOLICITUD="${DE_ANTES[2]}"
+
 echo "Material usado"
 q -c "update public.programaciones_quirofano set fecha = $HOY where cirugia_id = '$CIRUGIA'"
 K5=060.046.0315 # sin medida: solo cuántas
@@ -662,6 +695,10 @@ CARGA="$(uno "id from public.importaciones_contrato where contrato_id = '$CONTRA
 cambio() { guarda "$JEFA" "cambio from app.carga_excel_material('$1')"; }
 [[ "$(cambio "$CARGA")" == t ]] || CARGA=""
 guarda "$JEFA" "app.fn_deshacer_excel_material('$CARGA', $(version_de importaciones_contrato "$CARGA"))" >/dev/null
+caso excel-deshacer-pedido "Al deshacer el Excel, un pedido pierde de qué cirugía es, su marca o el que está aparte" \
+  "$(si "select m.elegida_en_cirugia = '$SU_CIRUGIA' and o.mano = 'confirmada'
+           and exists (select from public.solicitudes_material x where x.estancia_id = '$APARTE' and x.nombre = 'Placa para otra' and x.anulada_en is null)
+         from public.solicitudes_material m join public.solicitud_material_opciones o on o.id = '$SU_OPCION' where m.id = '$SUYA'")"
 caso excel-deshacer-reemplazado "La jefa cotejó con 100, puso 180 sobre el 250 del jefe y deshace: vuelve a 100" "$([[ "$(valor)" == 250 ]] && echo t)"
 CARGA="$(guarda "$JEFA" "importacion_id from (select $(excel "$K5" 180 "'{\"$K5\": 250}'")) x")"
 OTRA="$(guarda "$JEFA" "importacion_id from (select $(excel "$K5" 180 "'{\"$K5\": 180}'")) x")"
