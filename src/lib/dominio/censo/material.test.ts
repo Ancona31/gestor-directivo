@@ -106,4 +106,39 @@ describe("el bloque de la tarjeta", () => {
     expect(llevaMaterial({ ...nada, hechos: [{ ...m, estado: "cancelado" }] })).toBe(false);
     expect(llevaMaterial({ ...nada, enProtocolo: true, operado: true })).toBe(false);
   });
+  describe("lo que dice su cirugía (la externa lo pidió antes de internarse: no hay pendiente)", () => {
+    const hecha = (material: boolean) => ({
+      ...nada,
+      operado: true,
+      paciente: {
+        cirugia: { estado: "realizada" },
+        quirofano: { operaciones: [{ material }], programacion: null, suspension: null },
+      },
+    });
+    it("ya operada y lo requería: se enseña", () => {
+      expect(llevaMaterial(hecha(true))).toBe(true);
+    });
+    it("se operó sin requerirlo (la resección de un ganglión): no", () => {
+      expect(llevaMaterial(hecha(false))).toBe(false);
+    });
+    it("llegó operado de otro lado: no", () => {
+      expect(llevaMaterial({ ...nada, operado: true, paciente: { cirugia: null } })).toBe(false);
+    });
+    it("con una cirugía por hacer, también tras otra ya hecha: sí", () => {
+      for (const estado of ["en_cola", "programada", "suspendida"])
+        expect(llevaMaterial({ ...nada, paciente: { cirugia: { estado } } }), estado).toBe(true);
+      const { cirugia, quirofano } = hecha(false).paciente;
+      for (const otra of [{ programacion: {} }, { suspension: { tipo: "suspendida" } }])
+        expect(
+          llevaMaterial({
+            ...hecha(false),
+            paciente: { cirugia, quirofano: { ...quirofano, ...otra } },
+          }),
+        ).toBe(true);
+      const cancelada = { ...quirofano, suspension: { tipo: "cancelada" } };
+      expect(llevaMaterial({ ...hecha(false), paciente: { cirugia, quirofano: cancelada } })).toBe(
+        false,
+      );
+    });
+  });
 });

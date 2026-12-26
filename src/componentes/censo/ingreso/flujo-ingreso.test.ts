@@ -1222,6 +1222,22 @@ describe("de la consulta externa: para qué ingresa y su cirugía (E3)", () => {
       estado: "en_evolucion",
       motivo: "Vigilancia posquirúrgica",
     });
+    // Con su cirugía ligada, el control nace de ella: no se pide otro.
+    expect(plan.despues.some((a) => a.tipo === "estudio_imagen" && a.momento === "resultado")).toBe(
+      false,
+    );
+  });
+  it("posoperado sin cirugía ligada: el control queda por contestar en la ficha, sin preguntarlo", () => {
+    const d = base("consulta_externa", {
+      proposito: "posoperado",
+      ligables: [],
+    } as Partial<DatosEmbudoIngreso>);
+    expect(pasosIngreso(d)).not.toContain("imagenResultado");
+    expect(planDeIngreso(d).despues).toContainEqual({
+      tipo: "estudio_imagen",
+      momento: "resultado",
+      decision: "en_espera",
+    });
   });
   it("otra razón: no ofrece cirugías", () => {
     const d = base("consulta_externa", {

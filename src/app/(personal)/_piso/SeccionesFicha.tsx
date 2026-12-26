@@ -231,7 +231,7 @@ export function SeccionPlegableFicha({
   etiqueta: string;
   /** Lo que dice debajo del título (abierta o plegada, según quien llama). */
   resumen: ReactNode;
-  /** El resumen en texto, para el `title` (cuando no cabe a lo ancho). */
+  /** El resumen en texto, para el `title`. */
   textoResumen?: string;
   icono?: NombreIcono;
   color?: ColorSistema;
@@ -276,7 +276,7 @@ export function SeccionPlegableFicha({
           {icono ? (
             <IconoRecuadro icono={icono} color={color} className="size-[1.875rem]!" />
           ) : null}
-          {/* El resumen va debajo del título: en el teléfono cabe entero (qué falta no se corta). */}
+          {/* El resumen va debajo del título y baja de renglón si no cabe: qué falta no se corta. */}
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="text-encabezado font-semibold text-texto">{titulo}</span>
             {resumen ? (
@@ -285,7 +285,7 @@ export function SeccionPlegableFicha({
                 aria-hidden="true"
                 data-resumen-seccion={seccion}
                 title={textoResumen}
-                className="truncate text-pie text-texto-secundario"
+                className="text-pie [overflow-wrap:anywhere] text-texto-secundario"
               >
                 {resumen}
               </span>

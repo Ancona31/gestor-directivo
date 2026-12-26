@@ -24,6 +24,7 @@ import {
   type Mostrado,
 } from "./barra-sigue";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
+import { useAnunciaDeshacer } from "./deshacer-a-la-vista";
 import { useTarjetaAbierta } from "./tarjeta-abierta";
 
 const DIALOGO_ABIERTO = "dialog[open]:not([data-cerrando])";
@@ -49,6 +50,8 @@ function Contenido({ h, ruta }: { h: Mostrado; ruta: string }) {
   const [deshecho, setDeshecho] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [deshaciendo, iniciar] = useTransition();
+  // Mientras se pueda deshacer, el aviso de prioritarios no se abre encima.
+  useAnunciaDeshacer(Boolean(h.deshacer) && !deshecho);
   const [destino, setDestino] = useState<Element | null>(null);
   const [abajo, setAbajo] = useState(0);
   // La tarjeta del paciente se abre y se cierra sin cambiar de ruta: también se vuelve a medir.

@@ -1,0 +1,4 @@
+# Pruebas lentas: con BD_APARTE=1 (CI), scripts/bd-local.sh las corre en una copia de la base recién
+# migrada, a la vez que las demás. Un archivo por renglón; si alguno no existe, la corrida falla.
+# Solo cambia dónde y cuándo corren. Las que no estén aquí corren en la base principal.
+825_acceso_frenos_escenarios.sql
