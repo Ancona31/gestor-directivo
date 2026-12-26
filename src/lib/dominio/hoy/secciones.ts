@@ -541,6 +541,21 @@ export function resumenPendientes(
 // ── Cómo va la guardia ────────────────────────────────────────────────────────
 
 /**
+ * El total de cirugías de la guardia: realizadas + por operar (Ángel, 25 dic). Las suspendidas van
+ * aparte. Nunca puede haber más realizadas que total («1 de 0»).
+ */
+export const totalDeCirugias = (c: { realizadas: number; por_operar: number }): number =>
+  c.realizadas + c.por_operar;
+
+/** ¿Este ingreso espera cama ahora? Lo dice la base (1390), con la misma cuenta que su cifra. */
+export const ingresoSinCama = (i: {
+  cama: string | null;
+  cama_ajena?: boolean;
+  egresado: boolean;
+  sin_cama?: boolean;
+}): boolean => i.sin_cama ?? (i.cama === null && !i.cama_ajena && !i.egresado);
+
+/**
  * «3 ingresos · 2 de 5 cirugías realizadas»; la cuenta es la letra de la guardia. Rojo si la
  * entrega no se hizo y quien mira la puede ver (el jefe y esa guardia). Con la línea del pase de
  * visita adentro (solo el jefe, p2), «pase 3 de 38 vistos» toma el tercer lugar.
@@ -553,7 +568,7 @@ export function resumenGuardia(g: {
   ingresos: number;
   /** Egresos de la guardia (0969): después del pase; sin egresos no se dice nada. */
   egresos?: number;
-  cirugias: { programadas: number; realizadas: number; porOperar: number };
+  cirugias: { total: number; realizadas: number; porOperar: number };
   noSeEntrego: { guardia: string } | null;
   sinEntregar?: { guardia: string | null } | null;
   pase?: { vistos: number; total: number } | null;
@@ -569,8 +584,8 @@ export function resumenGuardia(g: {
       : [];
   const grises = [
     g.ingresos ? plural(g.ingresos, "ingreso", "ingresos") : "sin ingresos",
-    g.cirugias.programadas
-      ? `${g.cirugias.realizadas} de ${plural(g.cirugias.programadas, "cirugía realizada", "cirugías realizadas")}`
+    g.cirugias.total
+      ? `${g.cirugias.realizadas} de ${plural(g.cirugias.total, "cirugía realizada", "cirugías realizadas")}`
       : // La guardia pasada sin entregar (0581) no es «hoy»: sin cirugías no se dice nada y cabe
         // la línea del pase.
         g.sinEntregar

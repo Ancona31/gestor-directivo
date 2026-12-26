@@ -400,17 +400,6 @@ with s as (
     from public.estancias e join public.pacientes pa on pa.id = e.paciente_id
    where e.servicio_id = (select id from s) and e.invalidada_en is null
      and e.ingreso_en >= (select desde from g) and e.ingreso_en < (select hasta from g)
-), cx as (
-  select c.*, cp.fecha_cirugia, e.cama, pa.nombre_completo as nombre
-    from public.cirugias c
-    join public.pacientes pa on pa.id = c.paciente_id
-    left join public.estancias e on e.id = c.estancia_id
-    left join public.cirugia_preparacion cp on cp.cirugia_id = c.id
-   where c.servicio_id = (select id from s)
-     and ((c.estado = 'programada' and cp.fecha_cirugia = (select hoy from g))
-          or (c.estado = 'realizada' and coalesce(c.entrada_quirofano, c.salida_quirofano)
-                >= (select desde from g) and coalesce(c.entrada_quirofano, c.salida_quirofano) < (select hasta from g))
-          or (c.estado = 'suspendida' and c.actualizado_en >= (select desde from g)))
 ), pend as (
   select app.grupo_pendiente(x.tipo) as grupo, x.id, x.tipo, x.descripcion, a.id as estancia_id, a.nombre, a.cama,
          pg_temp.pendiente_nuevo(x) as nuevo, x.del_jefe, x.creado_en, x.nacio_en, x.proceso_desde
@@ -448,20 +437,12 @@ select jsonb_build_object(
                                                    where x.estancia_id = i.id and x.cierre is null)),
     'lista', coalesce((select jsonb_agg(jsonb_build_object('estancia_id', i.id, 'nombre', i.nombre, 'cama', i.cama,
                                                            'via_ingreso', i.via_ingreso, 'cama_ajena', i.cama_ajena, 'ingreso_en', i.ingreso_en,
-                                                           'pendientes', i.pendientes, 'egresado', i.egreso_en is not null)
+                                                           'pendientes', i.pendientes, 'egresado', i.egreso_en is not null,
+                                                           'sin_cama', i.cama is null and not i.cama_ajena and i.egreso_en is null
+                                                             and not exists (select from public.salidas_de_unidad x
+                                                                              where x.estancia_id = i.id and x.cierre is null))
                                         order by i.ingreso_en) from ingresos i), '[]'::jsonb)),
-  'cirugias_hoy', jsonb_build_object(
-    'programadas', (select count(*) from cx where fecha_cirugia = (select hoy from g)),
-    'realizadas', (select count(*) from cx where estado = 'realizada'),
-    'suspendidas', (select count(*) from cx where estado = 'suspendida'),
-    'por_operar', (select count(*) from cx where estado = 'programada'),
-    'lista', coalesce((select jsonb_agg(jsonb_build_object(
-                                'cirugia_id', c.id, 'estancia_id', c.estancia_id, 'nombre', c.nombre, 'cama', c.cama,
-                                'estado', c.estado,
-                                'procedimiento', coalesce(c.procedimiento_realizado_texto, c.procedimiento_planeado_texto,
-                                  (select p.nombre from public.cat_procedimientos p
-                                    where p.id = coalesce(c.procedimiento_realizado_id, c.procedimiento_planeado_id))))
-                              order by c.estado, c.nombre) from cx c), '[]'::jsonb)),
+  'cirugias_hoy', app.cirugias_de_la_guardia((select hoy from g)),  -- 1390 (se prueba en 1390_como_va_la_guardia.sql)
   'pendientes_por_tipo', coalesce((
     select jsonb_agg(jsonb_build_object('grupo', grupo, 'conteo', conteo, 'nuevos', nuevos, 'del_jefe', del_jefe,
                                         'pacientes', pacientes) order by conteo desc, grupo)

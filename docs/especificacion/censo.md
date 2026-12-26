@@ -119,6 +119,19 @@ Orden del pase: 1) programación quirúrgica del día; 2) pendientes del piso; 3
 
 Entrega de guardia guiada: recorre ingresos, listos para egreso, egresados, cirugías realizadas y suspendidas (verificar que estén registradas), pendientes prioritarios y actualizaciones diarias faltantes; ayuda a marcar egresables (posoperados de más de 24 h en buenas condiciones). Vista tarjeta en celular, un paciente a la vez.
 
+### 13 bis. Los números de «Cómo va la guardia» (Ángel, 25-dic; 1390)
+
+Una guardia va de 07:00 a 07:00, en la hora de la unidad. Mientras la pasada no se entregue, el cuadro enseña la pasada.
+
+- **Cirugías: un solo conjunto. Total = realizadas + por operar.** Una cirugía hecha sin estar programada para ese día dice 1 de 1, no «1 de 0». Cada una cuenta en una sola guardia:
+  - realizada: la guardia en que entró a quirófano, salga cuando salga;
+  - urgencia sin cerrar: la de su hora de entrada, como «por operar»;
+  - programada, también la externa sin internamiento: la de la hora de su lugar en quirófano; sin lugar, la de su fecha.
+- **Suspendidas:** aparte, no entran en el total. Cuentan en la guardia en que se registró la suspensión, aunque después se toquen o se reprogramen. Si se operó o quedó programada en esa misma guardia, ya está en el total y no se repite. Las canceladas no cuentan.
+- **Ingresos y egresos:** los que entraron o salieron en la guardia. «Con pendientes» y «sin cama» son de este momento, y la pantalla lo dice («ahora»).
+- **Pase de hoy:** vistos hoy, de los internados ahora; «pendientes nuevos» son los agregados a mano hoy, sin los anulados.
+- **De este momento, y así se rotulan:** Ocupación, Salidas y Pendientes.
+
 ## 14. Encabezado y estadística del día
 
 Ingresos, egresos, cirugías realizadas, altas pendientes, estancia prolongada (número y %), ocupación; y lo urgente: cirugías de hoy, cuántas listas y cuántas en riesgo.
