@@ -3278,6 +3278,9 @@ export type Database = {
 "lista_protegida":
 { Args: { "p_ahora": (string)[],"p_modulo": string,"p_nueva": (string)[],"p_visto": (string)[] }; Returns: (string)[]
                            },
+"lista_regresar":
+{ Args: { "p_ahora": (string)[],"p_antes": (string)[],"p_quedo": (string)[] }; Returns: (string)[]
+                           },
 "llaves_contenido_formato":
 { Args: { "p_formato": string }; Returns: (string)[]
                            },
