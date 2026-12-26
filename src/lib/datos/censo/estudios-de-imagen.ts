@@ -109,6 +109,18 @@ export async function cerrarEstudioDeImagen(
   };
 }
 
+export interface RespuestaDeImagen {
+  pendienteId: string;
+  estado: "abierto" | "resuelto" | "cancelado";
+  /** Ya estaba así (doble toque, o la contestó igual otra persona): no hay nada propio que deshacer. */
+  repetido: boolean;
+}
+interface RespuestaCruda {
+  pendiente_id: string;
+  estado: RespuestaDeImagen["estado"];
+  repetido?: boolean;
+}
+
 /**
  * «Sí aplica» o «No aplica» de la imagen de la lesión o del control (1380). `visto` es lo que la
  * persona tenía a la vista (null: ese paciente aún no tenía ese estudio): si alguien más lo cambió, la
@@ -122,14 +134,26 @@ export async function responderEstudioDeImagen(
     aplica: boolean;
     visto: { pendienteId: string; estado: "abierto" | "resuelto" | "cancelado" } | null;
   },
-): Promise<{ pendienteId: string; estado: "abierto" | "resuelto" | "cancelado" }> {
+): Promise<RespuestaDeImagen> {
   const r = (await llamar(cliente, "fn_responder_estudio_de_imagen", {
     p_estancia: d.estanciaId,
     p_tipo: d.tipo,
     p_aplica: d.aplica,
     ...(d.visto ? { p_pendiente: d.visto.pendienteId, p_estado: d.visto.estado } : {}),
-  })) as { pendiente_id: string; estado: "abierto" | "resuelto" | "cancelado" };
-  return { pendienteId: r.pendiente_id, estado: r.estado };
+  })) as RespuestaCruda;
+  return { pendienteId: r.pendiente_id, estado: r.estado, repetido: !!r.repetido };
+}
+
+/** «Deshacer» de esa respuesta: la imagen regresa justo a lo que había (1380). */
+export async function deshacerRespuestaDeImagen(
+  cliente: ClienteSupabase,
+  /** El pendiente que dejó la respuesta. */
+  pendienteId: string,
+): Promise<RespuestaDeImagen> {
+  const r = (await llamar(cliente, "fn_deshacer_respuesta_de_imagen", {
+    p_pendiente: pendienteId,
+  })) as RespuestaCruda;
+  return { pendienteId: r.pendiente_id, estado: r.estado, repetido: !!r.repetido };
 }
 
 /** Cuántas fotos vivas tiene ya un pendiente (1380). */

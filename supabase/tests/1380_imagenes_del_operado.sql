@@ -186,6 +186,99 @@ begin
   assert not exists (select from public.pendientes where estancia_id = e and tipo = 'rx_control' and estado = 'abierto');
 end $$;
 
+-- ── 3 bis. «Deshacer» regresa justo a lo que había ───────────────────────────────
+do $$
+declare e uuid := pg_temp.guardar('e3', pg_temp.ingresar('Tres', '1380000003')); r jsonb; r2 jsonb; p uuid; d jsonb;
+begin
+  -- Nadie la había pedido: queda sin contestar y sin pendiente nuevo; se puede volver a contestar y a deshacer.
+  for i in 1..2 loop
+    r := app.fn_responder_estudio_de_imagen(e, 'rx_lesion', false);
+    assert pg_temp.renglon(e, 'rx_lesion') ->> 'cierre_decision' = 'no_aplica';
+    r2 := app.fn_deshacer_respuesta_de_imagen((r ->> 'pendiente_id')::uuid);
+    assert not (r2 ->> 'repetido')::boolean, r2::text;
+    assert (app.fn_deshacer_respuesta_de_imagen((r ->> 'pendiente_id')::uuid) ->> 'repetido')::boolean, 'doble toque';
+    assert pg_temp.renglon(e, 'rx_lesion') is null, 'sin contestar: ' || pg_temp.renglon(e, 'rx_lesion')::text;
+    assert not exists (select from public.pendientes where estancia_id = e and tipo = 'rx_lesion' and estado = 'abierto'),
+      'no nace un pendiente que no existía';
+  end loop;
+
+  -- «Hecho · sin foto»: vuelve igual, con quién y cuándo.
+  p := (app.fn_preparar_estudio_de_imagen('rx_lesion', p_estancia => e) ->> 'pendiente_id')::uuid;
+  perform app.fn_resolver_pendiente(p);
+  d := pg_temp.renglon(e, 'rx_lesion');
+  assert d ->> 'estado' = 'resuelto' and jsonb_array_length(d -> 'fotos') = 0, d::text;
+  r := app.fn_responder_estudio_de_imagen(e, 'rx_lesion', false, p, 'resuelto');
+  r := app.fn_deshacer_respuesta_de_imagen((r ->> 'pendiente_id')::uuid);
+  assert r ->> 'estado' = 'resuelto', r::text;
+  r2 := pg_temp.renglon(e, 'rx_lesion');
+  assert r2 - 'id' - 'creado_en' - 'creado_por' - 'origen' - 'nacio_de' - 'resultado' = d - 'id' - 'creado_en' - 'creado_por' - 'origen' - 'nacio_de' - 'resultado',
+    'igual que antes: ' || r2::text || d::text;
+  assert not exists (select from public.pendientes where estancia_id = e and tipo = 'rx_lesion' and estado = 'abierto');
+
+  -- «No aplica» → «Cambiar» → «Deshacer»: vuelve a «No aplica».
+  r := app.fn_responder_estudio_de_imagen(e, 'rx_control', false);
+  r := app.fn_responder_estudio_de_imagen(e, 'rx_control', true, (r ->> 'pendiente_id')::uuid, 'cancelado');
+  assert r ->> 'estado' = 'abierto';
+  r := app.fn_deshacer_respuesta_de_imagen((r ->> 'pendiente_id')::uuid);
+  assert r ->> 'estado' = 'cancelado' and pg_temp.renglon(e, 'rx_control') ->> 'cierre_decision' = 'no_aplica', r::text;
+  -- Y de ahí a abierto, con sus datos y su asignación, si estaba abierto.
+  r := app.fn_responder_estudio_de_imagen(e, 'rx_control', true, (r ->> 'pendiente_id')::uuid, 'cancelado');
+  p := (r ->> 'pendiente_id')::uuid;
+  perform app.fn_cerrar_estudio_de_imagen(p, 'sin_estudio', 'urgencia');
+  perform pg_temp.guardar('p3', p);
+end $$;
+reset role;
+insert into public.pendiente_asignaciones (unidad_id, servicio_id, pendiente_id, estancia_id, asignada_a, asignada_por, origen)
+select p.unidad_id, p.servicio_id, p.id, p.estancia_id, '00000000-0000-0000-0000-0000001380c1', '00000000-0000-0000-0000-0000001380c1', 'medico_base'
+  from public.pendientes p where p.id = pg_temp.k('p3');
+set local role authenticated;
+do $$
+declare e uuid := pg_temp.k('e3'); r jsonb; r2 jsonb; n uuid;
+begin
+  r := app.fn_responder_estudio_de_imagen(e, 'rx_control', false, pg_temp.k('p3'), 'abierto');
+  r2 := app.fn_deshacer_respuesta_de_imagen((r ->> 'pendiente_id')::uuid);
+  n := (r2 ->> 'pendiente_id')::uuid;
+  assert r2 ->> 'estado' = 'abierto', r2::text;
+  assert (select datos #>> '{sin_estudio,motivo}' from public.pendientes where id = n) = 'urgencia', 'conserva sus datos';
+  assert (select count(*) from public.pendiente_asignaciones where pendiente_id = n and retirada_en is null) = 1, 'y su asignación';
+  -- Si otra persona contestó después, no se pisa.
+  r := app.fn_responder_estudio_de_imagen(e, 'rx_control', false, n, 'abierto');
+  r2 := app.fn_responder_estudio_de_imagen(e, 'rx_control', true, (r ->> 'pendiente_id')::uuid, 'cancelado');
+  assert pg_temp.error_de(format('select app.fn_deshacer_respuesta_de_imagen(%L)', r ->> 'pendiente_id')) like 'P0001: Alguien%';
+end $$;
+
+-- ── 3 ter. Dos personas: una sube la foto de control y otra marca «No aplica» ─────
+do $$
+declare p uuid; r jsonb;
+begin
+  perform pg_temp.guardar('e4', pg_temp.ingresar('Cuatro', '1380000004'));
+  p := (app.fn_preparar_estudio_de_imagen('rx_control', p_estancia => pg_temp.k('e4')) ->> 'pendiente_id')::uuid;
+  perform pg_temp.guardar('p4', p);
+  r := app.fn_reservar_adjunto(pg_temp.k('e4'), 'estudio', 'image/jpeg', 50000, p_modalidad => 'rx', p_pendiente => p, p_vista => 'ap');
+  perform pg_temp.subir((r ->> 'archivo_id')::uuid);
+  perform app.fn_responder_estudio_de_imagen(pg_temp.k('e4'), 'rx_control', false, p, 'abierto');
+end $$;
+reset role;
+select pg_temp.confirmar();
+set local role authenticated;
+select pg_temp.como('00000000-0000-0000-0000-0000001380d1');
+do $$
+declare e uuid := pg_temp.k('e4'); p uuid := pg_temp.k('p4'); r jsonb;
+begin
+  r := app.fn_cerrar_estudio_de_imagen(p, 'fotos');
+  assert r ->> 'estado' = 'cancelado', 'dice que quedó en «No aplica»: ' || r::text;
+  assert (app.fn_preparar_estudio_de_imagen('rx_control', p_estancia => e) ->> 'pendiente_id')::uuid = (r ->> 'pendiente_id')::uuid,
+    'quien no veía ninguno liga su foto a la respuesta que ya hay';
+  -- En un toque queda como el control.
+  r := app.fn_responder_estudio_de_imagen(e, 'rx_control', true, (r ->> 'pendiente_id')::uuid, 'cancelado');
+  assert r ->> 'estado' = 'resuelto' and pg_temp.fotos(e, 'rx_control') = 1, r::text;
+  -- Con la foto ya puesta y otra persona que marca «No aplica» mientras se agrega la segunda: manda la vigente.
+  p := (r ->> 'pendiente_id')::uuid;
+  perform app.fn_responder_estudio_de_imagen(e, 'rx_control', false, p, 'resuelto');
+  r := app.fn_cerrar_estudio_de_imagen(p, 'fotos');
+  assert r ->> 'estado' = 'cancelado' and r ->> 'pendiente_id' <> p::text, r::text;
+end $$;
+
 -- ── 4. La vecina no ve ni toca nada ────────────────────────────────────────────────
 select pg_temp.como('00000000-0000-0000-0000-0000001380d2');
 select app.declarar_personal('00000000-0000-0000-0000-0000001380c2');
@@ -195,6 +288,7 @@ begin
   assert app.fotos_guardadas(pg_temp.k('p2')) = 0;
   assert pg_temp.error_de(format('select app.fn_responder_estudio_de_imagen(%L, %L, false)', pg_temp.k('e2'), 'rx_lesion')) like 'P0002:%';
   assert pg_temp.error_de(format('select app.fn_responder_estudio_de_imagen(%L, %L, false, %L, %L)', pg_temp.k('eb'), 'rx_control', pg_temp.k('p2'), 'resuelto')) like 'P0002:%';
+  assert pg_temp.error_de(format('select app.fn_deshacer_respuesta_de_imagen(%L)', pg_temp.k('p3'))) like 'P0002:%';
   assert app.fn_responder_estudio_de_imagen(pg_temp.k('eb'), 'rx_lesion', false) ->> 'estado' = 'cancelado';
 end $$;
 reset role;

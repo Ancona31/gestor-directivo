@@ -182,6 +182,7 @@ function HojaSolicitudes({
       tamano="mediano"
     >
       <ImprimirTodas
+        abierta={abierto}
         pendientes={faltan.map(({ p, vigente }) => ({
           id: vigente.x.id,
           nombre: `${textoPedido(p)} · ${v.pacienteDe(p.estanciaId)?.nombre ?? "sin nombre"}`,

@@ -6,7 +6,9 @@
  * ingresó sin él. Las mismas ranuras que el ingreso y el cierre de Quirófano (`RanurasDeEstudio`) y
  * la misma subida (`useFotosDeEstudio`): reserva con su vista → Storage → confirmación. Al final se
  * decide el pendiente con las fotos: si ya estaba cerrado, la base contesta «repetido» y nada
- * cambia; si seguía abierto («Sin estudio»), se cierra. Nunca deja un pendiente nuevo.
+ * cambia; si seguía abierto («Sin estudio»), se cierra. Nunca deja un pendiente nuevo. Si mientras
+ * tanto otra persona marcó «No aplica», la foto queda en Estudios y documentos, la hoja lo dice y con
+ * un toque se deja como la del renglón.
  */
 import { useState } from "react";
 import { Aviso, Boton, Hoja } from "@/componentes/ui";
@@ -14,7 +16,11 @@ import { RanurasDeEstudio, type FotoTomada } from "@/componentes/fotos/RanurasDe
 import { useFotosDeEstudio } from "@/componentes/fotos/useFotosDeEstudio";
 import { ETIQUETA_VISTA, resumenDeVistas } from "@/lib/dominio/censo/estudios-de-imagen";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
-import { cerrarEstudioConFotosAccion, prepararEstudioAccion } from "./acciones-adjuntos";
+import {
+  cerrarEstudioConFotosAccion,
+  prepararEstudioAccion,
+  responderEstudioAccion,
+} from "./acciones-adjuntos";
 
 export interface DestinoDeEstudio {
   estanciaId: string;
@@ -34,7 +40,8 @@ export function HojaEstudioDeImagen({
   /** El pendiente al que se ligan las fotos (null: cerrada). */
   destino: DestinoDeEstudio | null;
   paciente: string;
-  alCerrar: () => void;
+  /** `conFotos`: las fotos sí se guardaron, aunque el renglón se quedó en «No aplica». */
+  alCerrar: (conFotos: boolean) => void;
   /** Ya subidas y confirmadas: «Rx AP y lateral». */
   alGuardar: (resumen: string) => void;
 }) {
@@ -42,19 +49,24 @@ export function HojaEstudioDeImagen({
   const subida = useFotosDeEstudio();
   const [preparando, setPreparando] = useState(false);
   const [errorAlPreparar, setErrorAlPreparar] = useState<string | null>(null);
-  const ocupado = preparando || subida.fase === "subiendo";
+  /** Otra persona marcó «No aplica» mientras se subían: el pendiente que manda. */
+  const [noAplica, setNoAplica] = useState<{ pendienteId: string; resumen: string } | null>(null);
+  const [usando, setUsando] = useState(false);
+  const ocupado = preparando || usando || subida.fase === "subiendo";
   const tipo = destino?.tipo ?? "rx_lesion";
 
   const soltar = () => {
     for (const f of fotos) URL.revokeObjectURL(f.url);
     setFotos([]);
     setErrorAlPreparar(null);
+    setNoAplica(null);
     subida.reiniciar();
   };
   const cerrar = () => {
     if (ocupado) return;
+    const conFotos = noAplica !== null;
     soltar();
-    alCerrar();
+    alCerrar(conFotos);
   };
 
   async function guardar() {
@@ -71,6 +83,7 @@ export function HojaEstudioDeImagen({
       id = p.valor.pendienteId;
     }
     const pendienteId = id;
+    let manda: string | null = null;
     const ok = await subida.subir(
       { estanciaId: destino.estanciaId, pendienteId },
       fotos,
@@ -78,11 +91,32 @@ export function HojaEstudioDeImagen({
         const c = await cerrarEstudioConFotosAccion(pendienteId).catch(
           siFallaLaAccion(() => ({ ok: false as const, error: "No hubo conexión." })),
         );
-        return c.ok ? { ok: true } : { ok: false, error: c.error };
+        if (!c.ok) return { ok: false, error: c.error };
+        if (c.valor.estado === "cancelado") manda = c.valor.pendienteId;
+        return { ok: true };
       },
     );
     if (!ok) return;
     const resumen = resumenDeVistas(fotos);
+    if (manda) return setNoAplica({ pendienteId: manda, resumen });
+    soltar();
+    alGuardar(resumen);
+  }
+
+  /** «Dejarla»: la imagen sí aplica y queda hecha con la foto recién guardada. */
+  async function usar() {
+    if (!destino || !noAplica || usando) return;
+    setErrorAlPreparar(null);
+    setUsando(true);
+    const r = await responderEstudioAccion({
+      estanciaId: destino.estanciaId,
+      tipo,
+      aplica: true,
+      visto: { pendienteId: noAplica.pendienteId, estado: "cancelado" },
+    }).catch(siFallaLaAccion(() => ({ ok: false as const, error: "No hubo conexión." })));
+    setUsando(false);
+    if (!r.ok) return setErrorAlPreparar(r.error);
+    const { resumen } = noAplica;
     soltar();
     alGuardar(resumen);
   }
@@ -99,29 +133,56 @@ export function HojaEstudioDeImagen({
       alCerrar={cerrar}
       titulo={titulo}
       descripcion={paciente}
-      cerrarConGesto={!ocupado && fotos.length === 0}
+      cerrarConGesto={!ocupado && (fotos.length === 0 || noAplica !== null)}
       acciones={
-        <Boton
-          ancho="completo"
-          disabled={!fotos.length || ocupado}
-          onClick={() => void guardar()}
-          data-guardar-estudio=""
-        >
-          {preparando
-            ? "Subiendo…"
-            : ocupado
-              ? `Subiendo… ${Math.round(subida.progreso * 100)} %`
-              : subida.error?.reintentable
-                ? "Reintentar"
-                : "Guardar"}
-        </Boton>
+        noAplica ? (
+          <>
+            <Boton ancho="completo" cargando={usando} onClick={() => void usar()} data-usar-foto="">
+              {tipo === "rx_control" ? "Dejarla como el control" : "Dejarla como la lesión"}
+            </Boton>
+            <Boton variante="gris" ancho="completo" disabled={usando} onClick={cerrar}>
+              Queda en «No aplica»
+            </Boton>
+          </>
+        ) : (
+          <Boton
+            ancho="completo"
+            disabled={!fotos.length || ocupado}
+            onClick={() => void guardar()}
+            data-guardar-estudio=""
+          >
+            {preparando
+              ? "Subiendo…"
+              : ocupado
+                ? `Subiendo… ${Math.round(subida.progreso * 100)} %`
+                : subida.error?.reintentable
+                  ? "Reintentar"
+                  : "Guardar"}
+          </Boton>
+        )
       }
     >
       <div className="flex flex-col gap-3">
-        <p className="text-pie text-texto-secundario">
-          Una sola proyección es válida; la otra se puede agregar después sin que quede pendiente.
-        </p>
-        {destino ? <RanurasDeEstudio prefijo="tarjeta" fotos={fotos} alCambiar={setFotos} /> : null}
+        {noAplica ? (
+          <Aviso
+            tono="atencion"
+            titulo={`Alguien marcó «No aplica» en ${tipo === "rx_control" ? "el control" : "la lesión"}`}
+            anunciar="urgente"
+          >
+            {fotos.length === 1 ? "Tu foto quedó guardada" : "Tus fotos quedaron guardadas"} en
+            Estudios y documentos.
+          </Aviso>
+        ) : (
+          <>
+            <p className="text-pie text-texto-secundario">
+              Una sola proyección es válida; la otra se puede agregar después sin que quede
+              pendiente.
+            </p>
+            {destino ? (
+              <RanurasDeEstudio prefijo="tarjeta" fotos={fotos} alCambiar={setFotos} />
+            ) : null}
+          </>
+        )}
         {errorAlPreparar ? <Aviso tono="atencion">{errorAlPreparar}</Aviso> : null}
         {subida.error ? <Aviso tono="atencion">{subida.error.texto}</Aviso> : null}
       </div>

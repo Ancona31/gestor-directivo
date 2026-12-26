@@ -1805,6 +1805,9 @@ export type Database = {
 "fn_deshacer_pendiente":
 { Args: { "p_pendiente": string }; Returns: Json
                            },
+"fn_deshacer_respuesta_de_imagen":
+{ Args: { "p_pendiente": string }; Returns: Json
+                           },
 "fn_deshacer_salida_unidad":
 { Args: { "p_que": string,"p_salida": string }; Returns: Json
                            },

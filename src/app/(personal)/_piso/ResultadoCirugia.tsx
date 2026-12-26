@@ -23,7 +23,7 @@ import {
 } from "@/lib/dominio/censo";
 import type { PacienteDelCenso } from "@/lib/datos/censo";
 import { guardarAccion } from "@/lib/navegacion/acciones";
-import { responderEstudioAccion } from "./acciones-adjuntos";
+import { deshacerRespuestaDeImagenAccion, responderEstudioAccion } from "./acciones-adjuntos";
 import { usePiso } from "./contexto";
 import { SeccionPlegableFicha, type SeccionesFicha } from "./SeccionesFicha";
 import { fechaCorta, iconoDePendiente } from "./piezas";
@@ -86,7 +86,6 @@ export function ResultadoCirugia({
     tipo: Imagen["tipo"],
     aplica: boolean,
     visto: Parameters<typeof responderEstudioAccion>[0]["visto"],
-    deshace = false,
   ) {
     const titulo = TITULO_IMAGEN[tipo];
     guardarAccion(
@@ -103,18 +102,44 @@ export function ResultadoCirugia({
         alCambiar();
         if (!piso.revisar(r)) return;
         piso.avisar({
-          titulo: deshace ? "Se deshizo" : aplica ? `${titulo}: sí aplica` : `${titulo}: no aplica`,
+          titulo: aplica ? `${titulo}: sí aplica` : `${titulo}: no aplica`,
           mensaje: paciente,
-          icono: deshace ? "deshacer" : "cheque",
-          tono: deshace ? "acento" : "verde",
-          ...(deshace
+          icono: "cheque",
+          tono: "verde",
+          // Si ya estaba así, la respuesta es de otra persona: no se deshace desde aquí.
+          ...(r.valor.repetido
             ? {}
             : {
                 accion: {
                   etiqueta: "Deshacer",
-                  alElegir: () => responder(tipo, !aplica, r.valor, true),
+                  alElegir: () => deshacer(tipo, r.valor.pendienteId),
                 },
               }),
+        });
+      },
+    );
+  }
+
+  /** Regresa justo a lo que había (1380): sin contestar, abierto o la respuesta anterior. */
+  function deshacer(tipo: Imagen["tipo"], pendienteId: string) {
+    guardarAccion(
+      iniciar,
+      {
+        nombre: `Deshacer ${TITULO_IMAGEN[tipo]} · ${paciente}`,
+        sobre: `imagen:${estanciaId}:${tipo}`,
+        accion: deshacerRespuestaDeImagenAccion,
+        args: () => [pendienteId],
+        repetible: true,
+      },
+      (r) => {
+        router.refresh();
+        alCambiar();
+        if (!piso.revisar(r)) return;
+        piso.avisar({
+          titulo: "Se deshizo",
+          mensaje: paciente,
+          icono: "deshacer",
+          tono: "acento",
         });
       },
     );
