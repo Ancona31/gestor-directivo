@@ -16,7 +16,7 @@ Lo que solo estaba en la conversación. El estado de cada pedido y los números 
 | 290 Base, repetir un guardado | 1367 | Revisa Material (71); ver archivos; rápidas. Al unirse, Acceso y Piso aplican su lista del pedido 60 |
 | 289 Acceso, fase 2 | 1372 a 1375 | Pasa (Base, 79); archivos vistos; rápidas. Después de los cuatro de arriba |
 | 282 Base, pase en teléfono | — | Rápidas en verde; falta la revisión de Piso (68); archivos vistos |
-| 288 Base, zona y «Hoy» del calendario | — | Revisa Rendimiento (81); ver archivos |
+| 288 Base, zona y «Hoy» del calendario | — | Pasa (Rendimiento, 81); archivos vistos; rápidas. Una menor va en el siguiente PR de Base, antes de usar el calendario en una pantalla real |
 | 250 Base, plan de la fase 2 | — | Ya con las respuestas de Ángel; rápidas y unir |
 | 267 Base, tocar otro módulo responde | — | No pasa (62): no unir aunque esté en verde. Base corrige, Rendimiento comprueba |
 | 247 Configuración en vivo | — | Quirófano corrige, Material comprueba |
