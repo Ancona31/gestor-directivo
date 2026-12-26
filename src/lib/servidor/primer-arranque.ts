@@ -29,7 +29,7 @@ export interface EstadoPrimerArranque {
 
 const NO_DISPONIBLE = "La instalación no está disponible.";
 const NO_SE_PUDO = "No se pudo instalar. Revisa el código y los datos, y vuelve a intentarlo.";
-/** Con el código ya validado: igual sea cual sea la causa (no dice si ese correo ya tiene cuenta). */
+/** Falló el sistema. Todo rechazo de los datos dice NO_SE_PUDO (no dice si ese correo ya tiene cuenta). */
 const NO_SE_TERMINO = "No se pudo instalar. Vuelve a intentarlo.";
 
 export async function instalarPrimerArranque(
@@ -78,7 +78,7 @@ export async function instalarPrimerArranque(
   const limpio = limpiarPrimerArranque(formulario);
 
   try {
-    await crearPrimerArranque(limpio);
+    if ((await crearPrimerArranque(limpio)) === "rechazado") return { error: NO_SE_PUDO };
   } catch {
     return { error: NO_SE_TERMINO };
   }

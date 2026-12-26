@@ -444,10 +444,20 @@ describe("recuperar el acceso del jefe", () => {
 });
 
 describe("primer arranque", () => {
-  const instalar = async (codigo: string, error: unknown) => {
+  const instalar = async (
+    codigo: string,
+    error: unknown,
+    enBase?: { code: string; borrar: () => Promise<unknown> },
+  ) => {
     base(
-      { hay_cuenta_ligada: da(false) },
-      { createUser: async () => ({ data: { user: null }, error }) },
+      {
+        hay_cuenta_ligada: da(false),
+        primer_arranque: { data: null, error: { code: enBase?.code ?? "", message: "x" } },
+      },
+      {
+        createUser: async () => ({ data: { user: enBase ? { id: ID } : null }, error }),
+        deleteUser: enBase?.borrar ?? (async () => ({ error: null })),
+      },
     );
     return (
       await instalarPrimerArranque(
@@ -464,10 +474,25 @@ describe("primer arranque", () => {
       )
     ).error;
   };
-  it("con el código bueno no culpa al código, ni dice si el correo ya existe", async () => {
+  const REVISA = "No se pudo instalar. Revisa el código y los datos, y vuelve a intentarlo.";
+  it("si el servicio de cuentas falló, no culpa a los datos", async () => {
     const texto = "No se pudo instalar. Vuelve a intentarlo.";
     expect(await instalar(CODIGO, { message: "x", status: 503 })).toBe(texto);
-    expect(await instalar(CODIGO, { message: "x", code: "email_exists" })).toBe(texto);
+    expect(await instalar(CODIGO, { message: "x", status: 0 })).toBe(texto);
+  });
+  it("si rechazó los datos: revisarlos, sin decir si el correo ya existe", async () => {
+    for (const code of ["email_exists", "weak_password", "validation_failed"])
+      expect(await instalar(CODIGO, { message: "x", status: 422, code })).toBe(REVISA);
+  });
+  it("lo mismo con la base; la cuenta recién creada se borra", async () => {
+    const conBase = async (code: string) => {
+      const borrar = vi.fn(async () => ({ error: null }));
+      const texto = await instalar(CODIGO, null, { code, borrar });
+      expect(borrar).toHaveBeenCalledTimes(1);
+      return texto;
+    };
+    expect(await conBase("22023")).toBe(REVISA);
+    expect(await conBase("57014")).toBe("No se pudo instalar. Vuelve a intentarlo.");
   });
   it("con el código equivocado: lo de siempre", async () => {
     expect(await instalar("otro", null)).toBe(
