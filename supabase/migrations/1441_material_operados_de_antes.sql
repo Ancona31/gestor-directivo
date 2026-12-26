@@ -7,8 +7,9 @@
 -- Antes se corrige app.material_al_operar: al ligar a su cirugía el pedido que esperaba en Piso, el día pasaba de
 -- «sin fecha» al de la cirugía y app.material_al_dia lo tomaba como cambio de fecha: borraba lo confirmado y volvía a
 -- buscar proveedor, ya operado el paciente. Ahora el pedido toma ese día antes de ligarse.
--- Igual cuando el pedido pasa a la siguiente cirugía (1318): se queda sin día y el proveedor contesta otra vez, porque lo
--- suyo era para ese día; lo que la jefatura confirmó a mano se conserva, salvo que cambie quién lo trae.
+-- Cuando el pedido pasa a la siguiente cirugía (1318) sí es un cambio de día (Project Manager, 26-dic): se queda sin día,
+-- vuelve a «Solicitado» desde ese momento, se borra lo confirmado a mano y el proveedor contesta otra vez
+-- (app.material_reconfirmar, 1284; el que va en texto, como en 0902). El que se queda en su cirugía no cambia.
 --
 -- Varias unidades: la función recibe el servicio y solo recorre lo suyo; se corre servicio por servicio.
 
@@ -36,16 +37,17 @@ $v$, $v$    for m in
          and p.creado_en > v_salida and p.creado_en < x.creado_en
          for update of x
     loop
-      -- 1441: sin día antes de soltarlo, para que no cuente como cambio de fecha y borre lo marcado a mano.
+      -- 1441: pasar a la siguiente es cambiar de día: sin fecha, y lo confirmado se vuelve a pedir.
       update public.solicitud_material_pedidos x
          set dia = null, inicio = null, turno = null, sala_id = null, dia_antes = coalesce(x.dia, x.dia_antes),
              inicio_antes = null, turno_antes = null, sala_antes = null, hora_cambio_en = null
        where x.id = (app.material_pedido_de(m.id, m.servicio_id)).id and x.dia is not null;
-      update public.solicitud_material_claves k
-         set estado = 'pendiente', estado_anterior = k.estado, nota_anterior = k.nota, nota = null,
-             respondida_por = null, respondida_en = null
-       where k.solicitud_id = m.id and k.servicio_id = m.servicio_id and k.estado <> 'pendiente';
+      perform app.material_reconfirmar(m.id, m.servicio_id);
       update public.solicitudes_material set cirugia_id = null where id = m.id;
+      -- El que va en texto no tiene opciones que volver a calcular.
+      update public.solicitudes_material
+         set estado = 'solicitado', confirmada_por = null, confirmada_en = null, confirmada_via = null, opcion_confirmada = null
+       where id = m.id and estado = 'confirmado';
       perform app.material_resolver(m.id);
     end loop;
 $v$],

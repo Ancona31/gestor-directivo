@@ -230,11 +230,11 @@ begin
   assert not has_function_privilege('authenticated', 'app.material_cerrar_de_operados(uuid)', 'EXECUTE');
 end $$;
 
--- Se agregó material después de salir y, con la nota abierta, se pidió: al cerrar pasa a la siguiente cirugía. Conserva
--- lo que la jefatura marcó a mano; el proveedor contesta otra vez, porque lo suyo era para el día de la anterior.
+-- Se agregó material después de salir y, con la nota abierta, se pidió: al cerrar pasa a la siguiente cirugía. Es un
+-- cambio de día: se borra lo que la jefatura marcó a mano y el proveedor contesta otra vez.
 create or replace function pg_temp.lo_pedido(n text) returns text
 language sql security definer as $$
-  select concat_ws(' ', case when m.cirugia_id is null then 'suelto' else 'ligado' end, coalesce(o.mano, 'sin_marca'),
+  select concat_ws(' ', m.estado, case when m.cirugia_id is null then 'suelto' else 'ligado' end, coalesce(o.mano, 'sin_marca'),
                    k.estado, coalesce(k.estado_anterior, '-'), case when p.dia is null then 'sin_dia' else 'con_dia' end)
     from public.solicitudes_material m
     join public.solicitud_material_pedidos p on p.solicitud_id = m.id
@@ -292,14 +292,14 @@ do $$
 declare
   v_vecina text := pg_temp.foto('a2');
 begin
-  assert pg_temp.lo_pedido('pasa1') = 'ligado confirmada confirmada - con_dia', pg_temp.lo_pedido('pasa1');
+  assert pg_temp.lo_pedido('pasa1') = 'confirmado ligado confirmada confirmada - con_dia', pg_temp.lo_pedido('pasa1');
   perform pg_temp.como('d6');
   perform pg_temp.cerrar('cx_pasa1');
   set constraints all immediate;
-  assert pg_temp.lo_pedido('pasa1') = 'suelto confirmada pendiente confirmada sin_dia', pg_temp.lo_pedido('pasa1');
+  assert pg_temp.lo_pedido('pasa1') = 'solicitado suelto sin_marca pendiente confirmada sin_dia', pg_temp.lo_pedido('pasa1');
   assert pg_temp.foto('a2') = v_vecina, 'la vecina, intacta';
   perform pg_temp.como('d8');
   perform pg_temp.cerrar('cx_pasa2');
-  assert pg_temp.lo_pedido('pasa2') = 'suelto confirmada pendiente confirmada sin_dia', pg_temp.lo_pedido('pasa2');
+  assert pg_temp.lo_pedido('pasa2') = 'solicitado suelto sin_marca pendiente confirmada sin_dia', pg_temp.lo_pedido('pasa2');
 end $$;
 rollback;

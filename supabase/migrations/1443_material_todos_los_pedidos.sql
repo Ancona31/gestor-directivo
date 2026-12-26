@@ -13,8 +13,6 @@
 --  4. Desde una cirugía con hora de quirófano ya pasada no se resuelve el pendiente que se agregó después de esa hora:
 --     es de la siguiente (la misma regla del caso b de la 1318). Sin hora de quirófano (una urgencia) no se sabe de cuál
 --     es: se resuelve como siempre y, si al cerrar resulta que se agregó después de salir, regresa (como en la 1442).
---  5. Lo que la jefatura marcó a mano se conserva también cuando la siguiente cirugía ya tiene día (Project Manager, 26-dic):
---     solicitud_material_pedidos.mano_sigue. El proveedor contesta otra vez. Los cambios de día de después borran la marca, como siempre.
 --
 -- Internas nuevas: app.material_esperan y app.material_otros. Varias unidades: todo se busca con el servicio de la fila
 -- que se procesa, que sale de la sesión. Los candados de la 1318 (app.material_tomar_paciente) no cambian.
@@ -27,9 +25,6 @@ create index solicitudes_material_elegida_en on public.solicitudes_material (ser
   where elegida_en_cirugia is not null;
 comment on column public.solicitudes_material.elegida_en_cirugia is
   'La cirugía desde la que se eligió o se cambió: el pedido es de ella (1443).';
-alter table public.solicitud_material_pedidos add column mano_sigue boolean not null default false;
-comment on column public.solicitud_material_pedidos.mano_sigue is
-  'Pasó de una cirugía hecha a la siguiente con lo marcado a mano: el primer día que tenga no lo borra (1443).';
 
 -- ── 1. Los que esperan a la siguiente cirugía ───────────────────────────────────────────────────
 -- Todos. No cuenta el que era para una ya hecha: se pidió antes de que saliera de quirófano y ella no tenía otro (1318).
@@ -240,14 +235,6 @@ begin
      $v$         and p.creado_en > v_salida and p.creado_en < x.creado_en
          and x.elegida_en_cirugia is distinct from c.id  -- 1443: el que se eligió desde ella no se mueve
          for update of x$v$],
-    [$v$      update public.solicitudes_material set cirugia_id = null where id = m.id;
-$v$, $v$      -- 1443: lo marcado a mano se queda también cuando la siguiente ya tenga día.
-      update public.solicitud_material_pedidos x set mano_sigue = true
-       where x.id = (app.material_pedido_de(m.id, m.servicio_id)).id and not x.mano_sigue
-         and exists (select from public.solicitud_material_opciones o
-                      where o.solicitud_id = m.id and o.servicio_id = m.servicio_id and o.anulada_en is null and o.mano is not null);
-      update public.solicitudes_material set cirugia_id = null where id = m.id;
-$v$],
     [$v$  if c.estado is distinct from 'realizada' or c.estancia_id is null
      or exists ($v$,
      $v$  -- 1443: el que se eligió desde esta cirugía y seguía sin ligar es suyo, a cualquier hora y aunque le quede otra.
@@ -273,29 +260,6 @@ $v$ || ligar || $v$    end if;
     raise exception 'app.material_al_operar cambió cómo liga: revisa 1443';
   end if;
   execute def;
-end $$;
-
--- El primer día de la siguiente cirugía no borra lo marcado a mano; el proveedor sí contesta otra vez.
-do $$
-declare
-  f regprocedure := 'app.material_al_dia(uuid)'::regprocedure;
-  def text := pg_get_functiondef(f);
-  viejo constant text := $v$    perform app.material_reconfirmar(m.id, m.servicio_id);
-$v$;
-begin
-  if (length(def) - length(replace(def, viejo, ''))) / length(viejo) <> 1 then
-    raise exception 'app.material_al_dia cambió: revisa 1443';
-  end if;
-  execute replace(def, viejo, $v$    if p.mano_sigue and p.dia is null then  -- 1443
-      update public.solicitud_material_claves
-         set estado = 'pendiente', estado_anterior = estado, nota_anterior = nota, nota = null,
-             respondida_por = null, respondida_en = null
-       where solicitud_id = m.id and servicio_id = m.servicio_id and estado <> 'pendiente';
-    else
-      perform app.material_reconfirmar(m.id, m.servicio_id);
-    end if;
-    update public.solicitud_material_pedidos set mano_sigue = false where id = p.id and mano_sigue;
-$v$);
 end $$;
 
 -- Regresa también el que resolvió un pedido elegido desde esta cirugía, si se agregó después de que saliera: era de la
