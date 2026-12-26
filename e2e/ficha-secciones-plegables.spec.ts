@@ -336,6 +336,54 @@ for (const [pantalla, viewport] of [
     await ctx.close();
   });
 
+for (const [pantalla, viewport] of [
+  ["teléfono", { width: 390, height: 844 }],
+  ["computadora", { width: 1440, height: 900 }],
+] as const)
+  test(`${pantalla}: oprimir un bloque mientras los demás se acomodan: el toque cuenta y no cae en otro`, async ({
+    browser,
+  }) => {
+    const e = await escenario();
+    const { ctx, page } = await entrar(browser, e.j, viewport);
+    const f = await ficha(page, e.d.id, e.d.nombre);
+    await esperarHidratacion(datos(f));
+    for (let i = 0; i < 12; i++) {
+      const antes = await datos(f).getAttribute("aria-expanded");
+      // Dos bloques cambian de alto y la retícula se reparte otra vez, con «Datos del paciente» en camino.
+      for (const s of ["protocolo", "pendientes"] as const) {
+        await encabezado(f, s).focus();
+        await page.keyboard.press("Enter");
+      }
+      // Lo que tarda una persona en levantar el dedo.
+      await datos(f).click({ delay: 80 });
+      await expect(datos(f), `vuelta ${i}`).toHaveAttribute(
+        "aria-expanded",
+        antes === "true" ? "false" : "true",
+      );
+      // Al soltar, todo termina de acomodarse: ningún bloque queda encima de otro.
+      const reticula = f.locator("[data-reticula-tarjeta]");
+      await expect
+        .poll(() => reticula.evaluate((r) => r.getAnimations({ subtree: true }).length))
+        .toBe(0);
+      expect(
+        await reticula.evaluate((r) => {
+          const cajas = [...r.children].map((x) => x.getBoundingClientRect());
+          return cajas.some((a, x) =>
+            cajas.some(
+              (b, y) =>
+                x < y &&
+                a.left < b.right - 1 &&
+                b.left < a.right - 1 &&
+                a.top < b.bottom - 1 &&
+                b.top < a.bottom - 1,
+            ),
+          );
+        }),
+      ).toBe(false);
+    }
+    await ctx.close();
+  });
+
 test("sin almacenamiento se pliega igual (solo no se recuerda)", async ({ browser }) => {
   const e = await escenario();
   const { ctx, page } = await entrar(browser, e.j, { width: 1440, height: 900 });

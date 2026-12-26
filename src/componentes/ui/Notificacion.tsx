@@ -11,6 +11,8 @@ export interface PropsNotificacion {
   alCerrar: () => void;
   titulo: ReactNode;
   mensaje?: ReactNode;
+  /** De qué paciente es. Va en su propio renglón y siempre se lee completo; el mensaje cede. */
+  deQuien?: string;
   icono?: NombreIcono;
   /** Color del ícono. */
   tono?: "acento" | "verde" | "naranja" | "rojo";
@@ -57,6 +59,7 @@ export function Notificacion({
   alCerrar,
   titulo,
   mensaje,
+  deQuien,
   icono = "campana",
   tono = "acento",
   duracion = 4000,
@@ -176,7 +179,7 @@ export function Notificacion({
         visibility: "hidden",
       }}
       className={clases(
-        "vidrio vidrio-barra esquina-continua left-1/2 z-50 flex w-[min(24rem,calc(100%-1.5rem))] cursor-pointer touch-none items-center gap-3 rounded-[1.6rem] px-3.5 py-3 will-change-[transform,opacity]",
+        "vidrio vidrio-barra esquina-continua left-1/2 z-50 flex w-[min(24rem,calc(100%-1.5rem))] cursor-pointer touch-none flex-wrap items-center gap-x-3 gap-y-2.5 rounded-[1.6rem] px-3.5 py-3 will-change-[transform,opacity]",
         posicion === "pantalla"
           ? "fixed top-[max(0.5rem,var(--zona-superior))]"
           : posicion === "abajo"
@@ -192,55 +195,60 @@ export function Notificacion({
       >
         <Icono nombre={icono} tamano={20} grosor={2.2} />
       </span>
-      <span className="flex min-w-0 flex-1 flex-col">
+      {/* Con letra grande o dos botones, el texto se queda con el renglón y los botones pasan abajo. */}
+      <span className="flex min-w-0 flex-[1_1_min(9rem,calc(100%-3rem))] flex-col">
         <span className="text-subencabezado font-semibold text-texto texto-sobre-vidrio">
           {titulo}
         </span>
-        {mensaje ? (
-          <span
-            className={clases(
-              "text-subencabezado text-texto-secundario",
-              // Con dos botones el espacio es poco: el mensaje en una línea.
-              accionIcono && accion && "truncate",
-            )}
-          >
-            {mensaje}
+        {mensaje || deQuien ? (
+          <span className="text-subencabezado wrap-anywhere text-texto-secundario" data-mensaje="">
+            {mensaje ? <span className={clases(deQuien && "line-clamp-2")}>{mensaje}</span> : null}
+            {mensaje && deQuien ? <span className="sr-only"> · </span> : null}
+            {deQuien ? (
+              <span className="block font-medium text-texto" data-de-quien="">
+                {deQuien}
+              </span>
+            ) : null}
           </span>
         ) : null}
       </span>
-      {accionIcono ? (
-        <button
-          type="button"
-          aria-label={accionIcono.etiqueta}
-          title={accionIcono.etiqueta}
-          onPointerDown={(e) => e.stopPropagation()}
-          onClick={(e) => {
-            e.stopPropagation();
-            accionIcono.alElegir();
-            alCerrar();
-          }}
-          className={clases(
-            "boton-resorte relative -my-1 inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full bg-acento-suave text-subencabezado font-semibold text-acento after:absolute after:-inset-1 after:content-['']",
-            accionIcono.texto ? "px-3" : "w-9",
-          )}
-        >
-          <Icono nombre={accionIcono.icono} tamano={17} grosor={2.2} />
-          {accionIcono.texto ? <span aria-hidden="true">{accionIcono.texto}</span> : null}
-        </button>
-      ) : null}
-      {accion ? (
-        <button
-          type="button"
-          onPointerDown={(e) => e.stopPropagation()}
-          onClick={(e) => {
-            e.stopPropagation();
-            accion.alElegir();
-            alCerrar();
-          }}
-          className="boton-resorte relative -my-1 inline-flex h-9 shrink-0 items-center rounded-full bg-acento-suave px-3.5 text-subencabezado font-semibold text-acento after:absolute after:-inset-1 after:content-['']"
-        >
-          {accion.etiqueta}
-        </button>
+      {accion || accionIcono ? (
+        <span className="ml-auto flex max-w-full flex-wrap justify-end gap-2 self-center">
+          {accionIcono ? (
+            <button
+              type="button"
+              aria-label={accionIcono.etiqueta}
+              title={accionIcono.etiqueta}
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation();
+                accionIcono.alElegir();
+                alCerrar();
+              }}
+              className={clases(
+                "boton-resorte relative inline-flex min-h-9 shrink-0 items-center justify-center gap-1.5 rounded-full bg-acento-suave text-subencabezado font-semibold text-acento after:absolute after:-inset-1 after:content-['']",
+                accionIcono.texto ? "px-3" : "w-9",
+              )}
+            >
+              <Icono nombre={accionIcono.icono} tamano={17} grosor={2.2} />
+              {accionIcono.texto ? <span aria-hidden="true">{accionIcono.texto}</span> : null}
+            </button>
+          ) : null}
+          {accion ? (
+            <button
+              type="button"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation();
+                accion.alElegir();
+                alCerrar();
+              }}
+              className="boton-resorte relative inline-flex min-h-9 shrink-0 items-center rounded-full bg-acento-suave px-3.5 text-subencabezado font-semibold text-acento after:absolute after:-inset-1 after:content-['']"
+            >
+              {accion.etiqueta}
+            </button>
+          ) : null}
+        </span>
       ) : null}
     </div>
   );

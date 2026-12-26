@@ -26,7 +26,7 @@ import {
   Pantalla,
   clasesBoton,
 } from "@/componentes/ui";
-import { guardarAccion, noSabemos, siFallaLaAccion } from "@/lib/navegacion/acciones";
+import { decirDeQuien, guardarAccion, noSabemos, siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { RUTA_QUIROFANO } from "@/lib/navegacion/bloques";
 import { puedoProgramarAccion } from "@/lib/servidor/quirofano/programar";
 import {
@@ -63,6 +63,13 @@ export function EmbudoProgramar({
   avisos?: readonly string[];
 }) {
   const [detener, setDetener] = useState(false);
+  useEffect(
+    () =>
+      decirDeQuien(() => [
+        { ids: [p.estanciaId, ...programar.detenciones.map((d) => d.id)], nombre: p.nombre },
+      ]),
+    [p.estanciaId, p.nombre, programar.detenciones],
+  );
   return (
     <ConHecho
       estanciaId={p.estanciaId}

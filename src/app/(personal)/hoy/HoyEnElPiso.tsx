@@ -208,6 +208,8 @@ interface FilaPaciente {
   detalle: string;
   /** Pendiente que se resuelve con ✓. */
   pendiente?: { id: string; texto: string; tipo: TipoPendiente };
+  /** Lo que se cumple en otra pantalla y además se asigna: «Cerrar la cirugía» (p2). */
+  asignable?: { id: string; texto: string; tipo: TipoPendiente };
   /** Desde cuándo está pendiente (nacimiento, nacio_en). */
   desde?: string | null;
   /** No se resalta aunque pase del umbral («Completar protocolo»: alerta lo que falta). */
@@ -1132,11 +1134,7 @@ function Contenido({
             grupo === "sin_actualizar_hoy"
               ? null
               : destinoDePendiente(abierto ?? { tipo: x.tipo }, x.estancia_id);
-          // El jefe y el médico de base asignan «Cerrar la cirugía» como los demás (p2): conserva
-          // su botón de asignar; quien completa lo abre en Quirófano.
-          const asignaCierre =
-            (piso.rol === "jefe" || piso.rol === "medico_base") &&
-            Boolean(destino && abierto && cirugiaPorCerrar(abierto));
+          const datos = { id: x.pendiente_id, texto, tipo: x.tipo };
           return {
             clave: x.pendiente_id,
             estanciaId: x.estancia_id,
@@ -1146,13 +1144,13 @@ function Contenido({
               grupo === "sin_actualizar_hoy" ? `${texto} · falta la actualización de hoy` : texto,
             // Código CIE-10 y complemento no se palomean: se corrigen en la ficha (toca la fila).
             pendiente:
-              SIN_TOQUE.includes(grupo) ||
-              esPendienteDeDiagnostico(x.tipo) ||
-              (destino && !asignaCierre)
+              SIN_TOQUE.includes(grupo) || esPendienteDeDiagnostico(x.tipo) || destino
                 ? undefined
-                : { id: x.pendiente_id, texto, tipo: x.tipo },
+                : datos,
+            // «Cerrar la cirugía» se abre en Quirófano y además se asigna, como los demás (p2).
+            asignable: destino && abierto && cirugiaPorCerrar(abierto) ? datos : undefined,
             sigueIgual: grupo === "sin_actualizar_hoy",
-            enlace: asignaCierre ? undefined : (destino ?? undefined),
+            enlace: destino ?? undefined,
             nuevo: Boolean(x.nuevo),
             delJefe: Boolean(x.del_jefe),
             prioritario: marcaPrioritaria.get(x.pendiente_id),
@@ -3345,15 +3343,13 @@ function delCenso(p: PacienteDelCenso | undefined, pendienteId: string) {
   return p?.pendientes.find((x) => x.id === pendienteId);
 }
 
-/** Qué hace el toque de un renglón de pendiente, según quién mira y el tiempo del pendiente. */
+/** Qué hace el toque de un renglón de pendiente, según su tiempo: lo mismo para los tres roles. */
 function accionDeRenglon(
-  rol: Rol,
   tipo: TipoPendiente,
   x: PacienteDelCenso["pendientes"][number] | undefined,
-): "Elegir" | "Asignar" | "Imprimir solicitud" | "Cerrar" | "Contestar" | "Resolver" {
+): "Elegir" | "Imprimir solicitud" | "Cerrar" | "Contestar" | "Resolver" {
   // El material se elige en su panel, para todos.
   if (abreMaterial({ tipo, solicitud: x?.solicitud })) return "Elegir";
-  if (rol === "jefe" || rol === "medico_base") return "Asignar";
   const t = pasoDe({ tipo, solicitud: x?.solicitud, hilo: x?.hilo });
   if (t === "pedir") return "Imprimir solicitud";
   if (t === "recabar") return "Cerrar";
@@ -3372,6 +3368,7 @@ function ListaModal({
   const piso = usePiso();
   const { regresar, ocupado } = useRegresar();
   const liberarCama = useLiberarCama();
+  const asigna = piso.rol === "jefe" || piso.rol === "medico_base";
   const filas = def.filas.filter((f) => !f.pendiente || !piso.oculto(f.pendiente.id));
   if (filas.length === 0) {
     return <EstadoVacio icono="cheque" titulo="Listo" descripcion={def.vacio} className="py-8" />;
@@ -3383,6 +3380,10 @@ function ListaModal({
     >
       {filas.map((f) => {
         const p = f.estanciaId ? porId.get(f.estanciaId) : undefined;
+        const paraAsignar = asigna && f.estanciaId ? (f.pendiente ?? f.asignable) : undefined;
+        const accion = f.pendiente
+          ? accionDeRenglon(f.pendiente.tipo, delCenso(p, f.pendiente.id))
+          : null;
         return (
           <li
             key={f.clave}
@@ -3476,25 +3477,34 @@ function ListaModal({
                 <Icono nombre="camara" tamano={18} grosor={2.1} />
               </button>
             ) : null}
-            {f.pendiente ? (
+            {paraAsignar ? (
+              // Asignar, aparte y a la mano; lo primero del renglón es lo que toca hacer (Ángel, 26 dic).
+              <button
+                type="button"
+                aria-label={`Asignar: ${paraAsignar.texto} de ${f.nombre}`}
+                title="Asignar"
+                data-asignar-renglon={paraAsignar.id}
+                onClick={() =>
+                  piso.asignar(paraAsignar.id, `${paraAsignar.texto} · ${f.nombre}`, {
+                    estanciaId: f.estanciaId!,
+                    tipo: paraAsignar.tipo,
+                    paciente: f.nombre,
+                  })
+                }
+                className="boton-resorte relative inline-flex size-9 shrink-0 items-center justify-center rounded-full text-acento after:absolute after:-inset-1 after:content-[''] hover:bg-relleno"
+              >
+                <Icono nombre="persona-mas" tamano={19} grosor={2.1} />
+              </button>
+            ) : null}
+            {f.pendiente && accion ? (
               <button
                 type="button"
                 // Las preguntas del ingreso se contestan en su hoja (D1), no se palomean. Una
-                // solicitud en su primer tiempo se imprime (0401); el jefe y el médico de base
-                // asignan primero (completar es su acción secundaria, 1000).
-                aria-label={`${accionDeRenglon(piso.rol, f.pendiente.tipo, delCenso(p, f.pendiente.id))}: ${f.pendiente.texto} de ${f.nombre}`}
-                data-accion-renglon={accionDeRenglon(
-                  piso.rol,
-                  f.pendiente.tipo,
-                  delCenso(p, f.pendiente.id),
-                )}
+                // solicitud en su primer tiempo se imprime (0401).
+                aria-label={`${accion}: ${f.pendiente.texto} de ${f.nombre}`}
+                data-accion-renglon={accion}
                 onClick={() =>
-                  // «Cerrar la cirugía» se asigna aparte: tocar el renglón abre su cierre (p2).
-                  (cirugiaPorCerrar(
-                    p?.pendientes.find((y) => y.id === f.pendiente!.id) ?? f.pendiente!,
-                  )
-                    ? piso.asignar
-                    : piso.resolver)(
+                  piso.resolver(
                     f.pendiente!.id,
                     `${f.pendiente!.texto} · ${f.nombre}`,
                     f.estanciaId
@@ -3502,25 +3512,17 @@ function ListaModal({
                       : undefined,
                   )
                 }
-                className={clases(
-                  "boton-resorte relative inline-flex size-11 shrink-0 items-center justify-center rounded-full after:absolute after:-inset-0.5 after:content-['']",
-                  piso.rol === "jefe" || piso.rol === "medico_base"
-                    ? "bg-acento-suave text-acento"
-                    : "bg-verde-suave text-verde-texto",
-                )}
+                className="boton-resorte relative inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-verde-suave text-verde-texto after:absolute after:-inset-0.5 after:content-['']"
               >
                 <Icono
                   nombre={
                     {
                       Elegir: "clip",
-                      Asignar: "persona",
                       "Imprimir solicitud": "imprimir",
                       Cerrar: "cheque",
                       Contestar: "cheque",
                       Resolver: "cheque",
-                    }[
-                      accionDeRenglon(piso.rol, f.pendiente.tipo, delCenso(p, f.pendiente.id))
-                    ] as NombreIcono
+                    }[accion] as NombreIcono
                   }
                   tamano={20}
                   grosor={2.6}

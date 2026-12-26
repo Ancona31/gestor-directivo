@@ -190,7 +190,9 @@ begin
     assert n.id <> original.id;
     assert n.nacio_en = original.nacio_en, format('vuelta %s: %s', i, to_jsonb(n));
     assert n.nacio_de = original.id, 'el rastro apunta al original, no al eslabón anterior';
-    assert n.creado_en = now(), 'el registro es nuevo; su nacimiento no';
+    -- 1360: es el mismo pendiente: quién lo pidió y cuándo, los del original. Quién deshizo, aparte.
+    assert (n.creado_en, n.creado_por) is not distinct from (original.creado_en, original.creado_por), to_jsonb(n)::text;
+    assert n.datos #>> '{deshecho,por}' = (select x.cerrado_por::text from public.pendientes x where x.id = n.anterior_id), to_jsonb(n)::text;
   end loop;
   -- En la ficha y en Hoy en el piso se ve el nacimiento original.
   assert exists (select from jsonb_array_elements((select app.censo_fila(e) from public.estancias e

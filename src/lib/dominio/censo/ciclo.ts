@@ -195,6 +195,23 @@ export function cierreDe(t: TipoPendiente): CierreSolicitud {
   return CICLO_DE_SOLICITUD[t]?.cierre ?? "ya_esta";
 }
 
+/**
+ * Recabar algo sin números y sin foto (la placa, la firma): se da por recabado con un toque, sin hoja (Ángel, 26 dic).
+ * Los laboratorios, la valoración, los paquetes y el laboratorio especial (pide su resultado) conservan la suya.
+ */
+export function seRecabaConUnToque(p: {
+  tipo: TipoPendiente;
+  solicitud?: SolicitudPendiente | null;
+  exigeFoto?: boolean;
+}): boolean {
+  return (
+    tiempoDe(p) === "recabar" &&
+    cierreDe(p.tipo) === "ya_esta" &&
+    p.tipo !== "lab_especial" &&
+    !p.exigeFoto
+  );
+}
+
 /** Texto del segundo tiempo; null si el pendiente no está en «recabar». */
 export function textoRecabar(p: {
   tipo: TipoPendiente;

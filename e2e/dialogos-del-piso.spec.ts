@@ -183,12 +183,13 @@ test("«¿Quedó hecho?»: «No fue posible: …» sigue marcada al escribir el 
   const id = await e.crear("otro", "Hablar con el familiar");
   const ctx = await contexto(browser);
   const page = await entrarPersona(ctx, e.j, e.j.residente);
-  // El pendiente simple se completa con un toque (p9); la hoja se abre al dejar evidencia (el clip
-  // del renglón en Pendientes).
+  // El pendiente simple se completa con un toque (p9); la hoja se abre al dejar evidencia (la
+  // tarjeta abierta en Pendientes).
   await page.goto("/pendientes");
-  const clip = page.locator(`[data-vigente="${id}"] [data-evidencia="hoja"]`);
-  await esperarHidratacion(clip);
-  await clip.click();
+  const tarjeta = page.locator(`[data-vigente="${id}"]`);
+  await esperarHidratacion(tarjeta.locator("[data-abrir-pendiente]"));
+  await tarjeta.locator("[data-abrir-pendiente]").click();
+  await tarjeta.locator('[data-evidencia="hoja"]').click();
   const hoja = page.getByRole("dialog", { name: "¿Quedó hecho?" });
   const frase = hoja.getByRole("button", { name: "No fue posible: …" });
   await frase.click();
@@ -221,7 +222,7 @@ test("«Asignar» del jefe: el interruptor «Prioritario» marca para quien diga
   const f = await ficha(page, e);
   const r = renglon(f, id);
   await esperarHidratacion(r);
-  await r.click();
+  await f.locator(`[data-asignar-pendiente="${id}"]`).click();
   const hoja = page.getByRole("dialog", { name: /Tele de tórax/ });
   await expect(hoja.locator("[data-hoja-asignar]")).toBeVisible();
   // «Para» abre solo: elegir sigue siendo de un toque.
@@ -345,11 +346,12 @@ test.describe("capturas m3", () => {
         // Residente: ¿Quedó hecho?, cierres, serie, laboratorio.
         const cr = await contexto(browser, vista.viewport, tema);
         const pr = await entrarPersona(cr, e.j, e.j.residente);
-        // «¿Quedó hecho?» se abre al dejar evidencia (p9): el clip del renglón en Pendientes.
+        // «¿Quedó hecho?» se abre al dejar evidencia (p9): la tarjeta abierta en Pendientes.
         await pr.goto("/pendientes");
-        const clip = pr.locator(`[data-vigente="${otro}"] [data-evidencia="hoja"]`);
-        await esperarHidratacion(clip);
-        await clip.click();
+        const tarjeta = pr.locator(`[data-vigente="${otro}"]`);
+        await esperarHidratacion(tarjeta.locator("[data-abrir-pendiente]"));
+        await tarjeta.locator("[data-abrir-pendiente]").click();
+        await tarjeta.locator('[data-evidencia="hoja"]').click();
         const hecho = pr.getByRole("dialog", { name: "¿Quedó hecho?" });
         await hecho.getByRole("button", { name: "No fue posible: …" }).click();
         await hecho.getByLabel("Nota del resultado (opcional)").pressSequentially("en tomografía");

@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, type MouseEvent } from "react";
-import { clases, EnlaceTransicion, Icono } from "@/componentes/ui";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
+import { clases, EnlaceTransicion, Icono, type NombreIcono } from "@/componentes/ui";
 import { textoSeRepite } from "@/lib/dominio/pendientes-recurrentes";
 import {
   notaDelCierre,
@@ -11,10 +11,12 @@ import {
   enEsperaDelHilo,
   rutaFichaPendiente,
   sePalomea,
+  seRecabaConUnToque,
 } from "@/lib/dominio/censo";
 import { accionDeRenglon } from "@/lib/dominio/pase/pase";
 import {
   lugarDelPaciente,
+  quedaParaDeshacer,
   quienCorto,
   situacionDe,
   textoCierre,
@@ -29,20 +31,27 @@ import { contextoPendiente, usePiso } from "../../_piso/contexto";
 import { RenglonAntecedente } from "../../_piso/RenglonAntecedente";
 import { LineaResultado } from "../../_piso/ResultadoDePendiente";
 import { useVista } from "./contexto-vista";
+import { PanelDePendiente, type PasoDePendiente } from "./PanelDePendiente";
+
+/** El ícono del círculo cuando lo que sigue no es palomear. Lo demás lleva la flecha. */
+const ICONO_DEL_PASO: Record<string, NombreIcono> = {
+  Imprimir: "imprimir",
+  Capturar: "matraz",
+  Recabar: "cheque",
+  "Ya llegó": "cheque",
+  Contestar: "pregunta",
+};
 
 /**
- * Un pendiente en la vista de piso (maqueta aprobada). El círculo lo completa con un toque cuando
- * se palomea (`sePalomea`, espejo de app.pendiente_se_cierra_haciendo, 0970) y quien mira completa
- * (el jefe y el médico de base asignan, como hoy). Lo que se cumple en su pantalla (embudos, el
- * cierre de Quirófano) dice «Abrir» y lleva ahí. Todo pasa por `piso.resolver` / `piso.asignar`,
- * así que las hojas del ciclo, el aviso con «Deshacer» y las reglas del servidor son las de
- * siempre.
+ * Un pendiente en la vista de piso (maqueta aprobada por Ángel, 26 dic: «Opción A con círculo»), igual
+ * para el jefe, el médico de base y el residente:
+ *  - El círculo hace lo que sigue, en un toque: completa (si pide foto, abre la cámara y al guardarla
+ *    queda hecho), imprime la solicitud, captura el resultado o lleva a su pantalla.
+ *  - Tocar la tarjeta la abre ahí mismo (`PanelDePendiente`): sus fotos y Completar · Foto · Asignar.
  *
- * p9 (Ángel, 16 dic): el pendiente simple (lo que antes abría «¿Quedó hecho?»: ayuno, cruzar
- * paquetes, preparar para quirófano, lo escrito a mano) se completa con UN toque, con «Deshacer» en
- * el aviso. La evidencia no se pierde: el clip del renglón, en CUALQUIER pendiente abierto o hecho.
- * En el simple abierto abre «¿Quedó hecho?» (nota, cámara o galería, y «Hecho»); en lo demás,
- * «Agregar evidencia» (cámara o galería y, en lo hecho, la nota que se añade al cierre).
+ * Todo pasa por `piso.resolver` / `piso.asignar`: las hojas del ciclo, el aviso con «Deshacer» y las
+ * reglas del servidor son las de siempre. Qué se palomea: `sePalomea`, espejo de
+ * app.pendiente_se_cierra_haciendo (0970). La galería y la nota (p9) siguen, discretas, bajo los botones.
  */
 export function RenglonPendiente({
   p,
@@ -58,98 +67,99 @@ export function RenglonPendiente({
   alElegir?: (id: string) => void;
 }) {
   const piso = usePiso();
+  const idPanel = useId();
+  const idBoton = useId();
   const v = useVista();
   const compacto = v.disposicion === "escritorio";
   const grande = v.disposicion === "ipad";
   const pregunta = PREGUNTA_DE_PENDIENTE[p.tipo];
   const contestando = !!pregunta && piso.antecedentes.abierta(p.estanciaId, pregunta);
-  const optimista = p.estado === "abierto" && piso.oculto(p.id) && !contestando;
-  const [completando, setCompletando] = useState(false);
-  const temporizador = useRef<number | null>(null);
-  useEffect(
-    () => () => {
-      if (temporizador.current) window.clearTimeout(temporizador.current);
-    },
-    [],
-  );
-  const s: Situacion = optimista || completando ? "hecho" : situacionDe(p);
+  // Palomeado aquí y todavía sin la respuesta de la base.
+  const optimista = piso.oculto(p.id) && !p.cerradoPor && !contestando;
+  // Recién hecho: se queda donde estaba y del mismo alto, para que nada se mueva bajo el dedo.
+  const quieto = v.enSuLugar.has(p.id) && p.estado !== "abierto";
+  const refRenglon = useMismoAlto(quieto);
+  const s: Situacion = optimista ? "hecho" : situacionDe(p);
   const vigente = v.delCenso.get(p.id) ?? null;
   const paciente = v.pacienteDe(p.estanciaId);
   const texto = textoPedido(p);
   const asigna = piso.rol === "jefe" || piso.rol === "medico_base";
   const abierto = s === "pendiente";
-  const accion =
-    abierto && vigente ? accionDeRenglon(vigente.x, piso.rol, vigente.p.estancia_id) : null;
+  const accion = abierto && vigente ? accionDeRenglon(vigente.x, vigente.p.estancia_id) : null;
   const contexto = vigente ? contextoPendiente(vigente.p, vigente.x) : null;
   // Su pantalla (embudo o cierre de Quirófano): «Abrir», para todos los roles.
   const destino = abierto && !paciente?.egresado ? destinoDePendiente(p, p.estanciaId) : null;
-  // La valoración en espera no se palomea (hilo.ts): su botón dice «Ver» y abre qué falta.
+  // La valoración en espera no se palomea (hilo.ts): su paso dice «Ver» y abre qué falta.
   const palomeable =
     abierto &&
-    !asigna &&
     !!vigente &&
     accion?.como === "resolver" &&
     sePalomea(vigente.x) &&
     !enEsperaDelHilo(vigente.x.hilo);
-  // Un toque y ya (sin hoja de por medio): se ve palomeado antes de irse a «hechos». También el
-  // pendiente simple («otro», p9); la vuelta de una serie que pide foto sigue con su hoja.
-  const directo =
-    palomeable && accion?.etiqueta === "Hecho" && !contexto?.exigeFoto && !contexto?.hilo;
+  const simple = palomeable && accion?.etiqueta === "Hecho";
+  // Recabar algo sin números ni foto (la placa, la firma): un toque; su hoja, con la nota, en la tarjeta.
+  const recaba =
+    palomeable && !contexto?.hilo && seRecabaConUnToque({ ...contexto!, tipo: p.tipo });
+  const fotos = p.fotos ?? 0;
+  // Un toque y ya: se ve palomeado antes de irse a «hechos». Si pide foto y no la tiene, la cámara.
+  const directo = simple && !contexto?.hilo && (!contexto?.exigeFoto || fotos > 0);
 
-  const completar = () => {
-    if (!palomeable || !vigente || !contexto) return;
-    if (!directo) {
-      piso.resolver(vigente.x.id, texto, contexto, { yaLlego: true });
-      return;
-    }
-    setCompletando(true);
-    const quieto = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    temporizador.current = window.setTimeout(
-      () => {
-        setCompletando(false);
-        piso.resolver(vigente.x.id, texto, contexto);
-      },
-      quieto ? 0 : 280,
-    );
+  /** Se cierra al actuar; si el foco estaba adentro, se queda en su renglón y no se pierde. */
+  const cerrarTarjeta = () => {
+    const panel = document.getElementById(idPanel);
+    if (panel?.contains(document.activeElement))
+      document.getElementById(idBoton)?.focus({ preventScroll: true });
+    v.abrir(null);
   };
-
-  // El clip (p9): evidencia en cualquier pendiente abierto (que no se cumpla en otra pantalla) o
-  // hecho. En el simple abierto, «¿Quedó hecho?» con nota y fotos; en lo demás, foto (cámara o
-  // galería) y, en lo hecho, la nota que se añade.
-  const conHoja = abierto && palomeable && !!vigente && !!contexto && vigente.x.tipo === "otro";
-  const evidencia = !paciente?.egresado && ((abierto && !!vigente && !destino) || s === "hecho");
+  const resolver = (o: Parameters<typeof piso.resolver>[3] = {}) => {
+    cerrarTarjeta();
+    piso.resolver(vigente!.x.id, texto, contexto!, o);
+  };
+  const completar = () =>
+    resolver(recaba ? { directo: true } : { conCamara: { yaTiene: directo } });
+  const deFoto = {
+    pendienteId: p.id,
+    estanciaId: p.estanciaId,
+    tipo: p.tipo,
+    texto,
+    paciente: paciente?.nombre,
+  };
+  // Evidencia (p9): en cualquier pendiente abierto que no se cumpla en otra pantalla, y en lo hecho. En
+  // el simple abierto, «¿Quedó hecho?» con nota, cámara o galería; en lo demás, cámara o galería y, en
+  // lo hecho, la nota que se añade al cierre.
+  const conHoja = simple && (vigente!.x.tipo === "otro" || !!contexto?.exigeFoto);
+  const conFoto = !paciente?.egresado && ((abierto && !!vigente && !destino) || s === "hecho");
   const agregarEvidencia = () => {
-    if (conHoja) {
-      piso.resolver(vigente!.x.id, texto, contexto!, { conEvidencia: true });
-      return;
-    }
-    piso.evidencia({
-      pendienteId: p.id,
-      estanciaId: p.estanciaId,
-      tipo: p.tipo,
-      texto,
-      paciente: paciente?.nombre,
-      conNota: s === "hecho" && piso.completa,
-    });
+    if (conHoja) resolver({ conEvidencia: true });
+    else piso.evidencia({ ...deFoto, conNota: s === "hecho" && piso.completa });
   };
 
+  // Lo que sigue: lo hace el círculo y lo repite, con su nombre, el primer botón de la tarjeta.
   const ficha = rutaFichaPendiente({ estancia_id: p.estanciaId, pendiente_id: p.id });
-  // El botón de texto: lo que no es la palomita simple (Imprimir, Capturar, Contestar, Corregir…).
-  const boton =
-    !abierto || destino || !accion || accion.como === "asignar" || accion.etiqueta === "Hecho"
+  const paso: PasoDePendiente | null = destino
+    ? {
+        verbo: destino.etiqueta,
+        icono: "flecha-derecha",
+        href: destino.href,
+        transicion: "presentar",
+        marca: "embudo",
+      }
+    : !accion || !contexto
       ? null
-      : accion.como === "diagnostico"
-        ? { etiqueta: accion.etiqueta, href: ficha }
-        : accion.como === "embudo" && accion.ruta
-          ? { etiqueta: accion.etiqueta, href: accion.ruta }
-          : {
-              etiqueta: accion.etiqueta,
-              alTocar: () => piso.resolver(vigente!.x.id, texto, contexto!, { yaLlego: true }),
-            };
+      : simple || recaba
+        ? { verbo: "Completar", marca: "completar", alTocar: completar }
+        : {
+            verbo: accion.etiqueta,
+            icono: ICONO_DEL_PASO[accion.etiqueta] ?? "flecha-derecha",
+            ...(accion.como === "diagnostico"
+              ? { href: ficha, transicion: "avanzar", marca: "ficha" }
+              : { marca: "resolver", alTocar: () => resolver({ yaLlego: true }) }),
+          };
 
   const guardia = textoGuardia(p.guardia, v.fecha);
   const tiempo = abierto ? tiempoDelPedido(p, v.zona, v.generadoEn) : null;
-  const cierre = optimista || completando ? "Hecho · ahora" : textoCierre(p, v.zona, v.fecha);
+  const cierre = optimista ? "Hecho · ahora" : textoCierre(p, v.zona, v.fecha);
+  const queda = quieto || paciente?.egresado ? null : quedaParaDeshacer(p, v.yo, v.generadoEn);
   const nota = notaDelCierre(p.nota, p.resultado);
   const cancelado = s === "no_aplica" || s === "anulado";
   const tuyo = !!v.yo && p.asignadoA?.id === v.yo;
@@ -165,7 +175,7 @@ export function RenglonPendiente({
 
   const quienEs =
     conPaciente && paciente ? (
-      <p className="truncate text-pie text-texto-secundario">
+      <p className="text-pie wrap-anywhere text-texto-secundario">
         <b className="mr-1 font-[family-name:var(--font-redondeada)] font-bold text-acento tabular-nums">
           {lugarDelPaciente(paciente)}
         </b>
@@ -202,39 +212,42 @@ export function RenglonPendiente({
           if (!(e.target as HTMLElement).closest("a,button")) alElegir(p.id);
         }
       : undefined;
-  const clip = evidencia ? (
-    <button
-      type="button"
-      data-foto=""
-      data-evidencia={conHoja ? "hoja" : s === "hecho" ? "hecho" : "abierto"}
-      aria-label={`Agregar evidencia: ${texto}`}
-      title="Agregar evidencia"
-      onClick={agregarEvidencia}
-      className={claseIcono}
-    >
-      <Icono nombre="clip" tamano={compacto ? 18 : 22} grosor={1.8} />
-    </button>
-  ) : null;
-  const asignarlo =
-    abierto && asigna && vigente && contexto ? (
-      <button
-        type="button"
-        data-asignar=""
-        data-accion-hoy={destino || pregunta ? undefined : "asignar"}
-        aria-label={`Asignar: ${texto}`}
-        onClick={() => piso.asignar(vigente.x.id, texto, contexto)}
-        className={clases(claseIcono, "text-texto-secundario")}
-      >
-        <Icono nombre="persona-mas" tamano={compacto ? 18 : 21} grosor={1.8} />
-      </button>
-    ) : null;
+  const alAsignar =
+    abierto && asigna && vigente && contexto
+      ? () => piso.asignar(vigente.x.id, texto, contexto, { alElegir: true })
+      : undefined;
 
   // Alergias, crónicas y anticoagulante se contestan aquí mismo (26-dic), también el jefe y el de base.
   const delCenso = pregunta && abierto && !paciente?.egresado ? v.censoDe(p.estanciaId) : undefined;
   if (pregunta && delCenso) {
     const { anotado } = antecedenteDe(delCenso, pregunta);
+    const clip = conFoto ? (
+      <button
+        type="button"
+        data-foto=""
+        data-evidencia="abierto"
+        aria-label={`Agregar evidencia: ${texto}`}
+        title="Agregar evidencia"
+        onClick={agregarEvidencia}
+        className={claseIcono}
+      >
+        <Icono nombre="clip" tamano={compacto ? 18 : 22} grosor={1.8} />
+      </button>
+    ) : null;
+    const asignarlo = alAsignar ? (
+      <button
+        type="button"
+        data-asignar=""
+        aria-label={`Asignar: ${texto}`}
+        onClick={alAsignar}
+        className={clases(claseIcono, "text-texto-secundario")}
+      >
+        <Icono nombre="persona-mas" tamano={compacto ? 18 : 21} grosor={1.8} />
+      </button>
+    ) : null;
     return (
       <li
+        ref={refRenglon}
         data-pedido-hoy={p.pedidoId}
         data-vigente={p.id}
         data-situacion={s}
@@ -264,17 +277,7 @@ export function RenglonPendiente({
             </>
           }
           detalle={pidio}
-          inicio={
-            <Marca
-              s={s}
-              destino={false}
-              palomeable={false}
-              compacto={compacto}
-              grande={grande}
-              texto={texto}
-              alTocar={() => {}}
-            />
-          }
+          inicio={<Marca s={s} paso={null} compacto={compacto} grande={grande} texto={texto} />}
           extremo={
             clip || asignarlo ? (
               <span className="flex shrink-0 items-center">
@@ -288,8 +291,12 @@ export function RenglonPendiente({
     );
   }
 
+  const puedeAbrirse = !!paso || conFoto || !!alAsignar || fotos > 0;
+  const desplegada = puedeAbrirse && !quieto && v.abierta === p.id;
   return (
     <li
+      ref={refRenglon}
+      data-quieto={quieto ? "" : undefined}
       data-pedido-hoy={p.pedidoId}
       data-vigente={p.id}
       data-situacion={s}
@@ -297,148 +304,248 @@ export function RenglonPendiente({
       tabIndex={compacto ? -1 : undefined}
       onClick={alTocarRenglon}
       className={clases(
-        "group relative flex gap-1 outline-none",
+        "group relative flex items-start gap-1 outline-none",
         compacto
-          ? "items-center rounded-lg py-px pr-1 pl-0.5 hover:bg-superficie-hundida data-activo:bg-acento-suave data-activo:shadow-[inset_0_0_0_1.5px_var(--color-acento)]"
-          : "items-start py-0.5 pr-2 pl-0.5",
+          ? "rounded-lg py-px pr-1 pl-0.5 hover:bg-superficie-hundida data-activo:bg-acento-suave data-activo:shadow-[inset_0_0_0_1.5px_var(--color-acento)]"
+          : "py-0.5 pr-3 pl-0.5",
       )}
     >
       <Marca
         s={s}
-        destino={!!destino}
-        palomeable={palomeable}
+        paso={paso}
+        enSuLugar={quieto}
         compacto={compacto}
         grande={grande}
         texto={texto}
-        alTocar={completar}
       />
-      <div className={clases("min-w-0 flex-1", compacto ? "py-1.5" : "py-2.5")}>
-        {quienEs}
-        <p
-          className={clases(
-            "text-pretty",
-            compacto ? "text-subencabezado" : "text-cuerpo",
-            cancelado ? "text-texto-secundario line-through" : "text-texto",
-            s === "hecho" && "text-texto-secundario",
-          )}
-        >
-          {marcaPrioritario}
-          {texto}
-        </p>
-        {pidio}
-        {tiempo ? (
-          <p
-            className={clases(
-              "text-pie tabular-nums",
-              tiempo.paso === "recabar" ? "text-naranja-texto" : "text-texto-secundario",
-            )}
-            data-tiempo-hoy={tiempo.paso}
-          >
-            {tiempo.texto}
-          </p>
-        ) : null}
-        {cierre ? (
-          <p
-            className={clases(
-              "text-pie tabular-nums",
-              s === "hecho" ? "font-semibold text-verde-texto" : "text-texto-secundario",
-            )}
-            data-cierre-hoy=""
-          >
-            {cierre}
-            {nota && !optimista ? (
-              <span className="font-normal text-texto-secundario"> · {nota}</span>
+      <div className="min-w-0 flex-1">
+        <div className={clases("relative flex gap-2", compacto ? "py-1.5" : "py-2.5")}>
+          <div className="min-w-0 flex-1">
+            {quienEs}
+            <div
+              className={clases(
+                "text-pretty wrap-anywhere",
+                compacto ? "text-subencabezado" : "text-cuerpo",
+                cancelado ? "text-texto-secundario line-through" : "text-texto",
+                s === "hecho" && "text-texto-secundario",
+              )}
+            >
+              {marcaPrioritario}
+              {puedeAbrirse ? (
+                // El toque vale en toda la tarjeta, menos el círculo.
+                <button
+                  type="button"
+                  id={idBoton}
+                  data-abrir-pendiente=""
+                  aria-expanded={desplegada}
+                  aria-controls={desplegada ? idPanel : undefined}
+                  onClick={() => {
+                    if (quieto) return;
+                    alElegir?.(p.id);
+                    v.abrir(desplegada ? null : p.id);
+                  }}
+                  className="rounded-md text-left after:absolute after:inset-0 after:rounded-lg after:content-['']"
+                >
+                  {texto}
+                </button>
+              ) : (
+                texto
+              )}
+            </div>
+            {pidio}
+            {tiempo ? (
+              <p
+                className={clases(
+                  "text-pie tabular-nums",
+                  tiempo.paso === "recabar" ? "text-naranja-texto" : "text-texto-secundario",
+                )}
+                data-tiempo-hoy={tiempo.paso}
+              >
+                {tiempo.texto}
+              </p>
             ) : null}
-          </p>
-        ) : null}
-        {s === "hecho" && !optimista && !completando ? (
-          <LineaResultado
-            tipo={p.tipo}
-            decision={p.decision}
-            nota={nota}
-            resultado={p.resultado}
-            notaYaVisible
+            {simple && contexto?.exigeFoto && !fotos ? (
+              <p className="text-pie text-naranja-texto" data-pide-foto="">
+                Pide foto
+              </p>
+            ) : null}
+            {cierre ? (
+              <p
+                className={clases(
+                  "text-pie tabular-nums",
+                  s === "hecho" ? "font-semibold text-verde-texto" : "text-texto-secundario",
+                )}
+                data-cierre-hoy=""
+              >
+                {cierre}
+                {nota && !optimista ? (
+                  <span className="font-normal text-texto-secundario"> · {nota}</span>
+                ) : null}
+              </p>
+            ) : null}
+            {s === "hecho" && !optimista && !quieto ? (
+              <LineaResultado
+                tipo={p.tipo}
+                decision={p.decision}
+                nota={nota}
+                resultado={p.resultado}
+                notaYaVisible
+              />
+            ) : null}
+          </div>
+          {queda ? (
+            <BotonDeshacer
+              key={p.cerradoEn}
+              texto={texto}
+              queda={queda}
+              alDeshacer={() =>
+                piso.deshacerHecho(p.id, [texto, paciente?.nombre].filter(Boolean).join(" · "))
+              }
+            />
+          ) : null}
+          {fotos ? (
+            <span
+              data-cuantas-fotos={fotos}
+              className="flex shrink-0 items-center gap-1 self-start pt-0.5 text-pie font-semibold text-texto-secundario tabular-nums"
+            >
+              <Icono nombre="camara" tamano={17} grosor={2} />
+              <span aria-hidden="true">{fotos}</span>
+              <span className="sr-only">{fotos === 1 ? "1 foto" : `${fotos} fotos`}</span>
+            </span>
+          ) : null}
+        </div>
+        {desplegada ? (
+          <PanelDePendiente
+            id={idPanel}
+            pendienteId={p.id}
+            texto={texto}
+            fotos={fotos}
+            paso={paso}
+            alFoto={conFoto ? () => piso.abrirCamaraDe(deFoto) : undefined}
+            alAsignar={alAsignar}
+            mas={[
+              ...(recaba
+                ? [{ etiqueta: "Con nota", marca: "recabar", alTocar: () => resolver() }]
+                : []),
+              ...(conFoto
+                ? [
+                    {
+                      etiqueta: conHoja
+                        ? "Con nota o de la galería"
+                        : s === "hecho"
+                          ? "Nota o foto de la galería"
+                          : "Foto de la galería",
+                      marca: conHoja ? "hoja" : s === "hecho" ? "hecho" : "abierto",
+                      alTocar: agregarEvidencia,
+                    },
+                  ]
+                : []),
+            ]}
           />
         ) : null}
-      </div>
-      <div
-        className={clases(
-          "flex shrink-0 items-center",
-          compacto ? "flex-row-reverse gap-0.5" : "gap-0.5 pt-0.5",
-        )}
-      >
-        {destino ? (
-          <EnlaceTransicion
-            href={destino.href}
-            transicion="presentar"
-            data-accion-hoy="embudo"
-            className={clases(
-              "boton-resorte inline-flex shrink-0 items-center rounded-full bg-acento-solido font-semibold text-sobre-acento",
-              compacto ? "h-7 px-3 text-pie" : "min-h-toque px-4 text-subencabezado",
-            )}
-          >
-            {destino.etiqueta}
-          </EnlaceTransicion>
-        ) : boton ? (
-          "href" in boton ? (
-            <EnlaceTransicion
-              href={boton.href!}
-              transicion="avanzar"
-              data-accion-hoy="ficha"
-              className={clases(
-                "boton-resorte inline-flex shrink-0 items-center rounded-full bg-acento-suave font-semibold text-acento",
-                compacto ? "h-7 px-3 text-pie" : "min-h-toque px-4 text-subencabezado",
-              )}
-            >
-              {boton.etiqueta}
-            </EnlaceTransicion>
-          ) : (
-            <button
-              type="button"
-              data-accion-hoy="resolver"
-              aria-label={`${boton.etiqueta}: ${texto}`}
-              onClick={boton.alTocar}
-              className={clases(
-                "boton-resorte inline-flex shrink-0 items-center rounded-full bg-acento-suave font-semibold text-acento",
-                compacto ? "h-7 px-3 text-pie" : "min-h-toque px-4 text-subencabezado",
-              )}
-            >
-              {boton.etiqueta}
-            </button>
-          )
-        ) : null}
-        {clip}
-        {asignarlo}
       </div>
     </li>
   );
 }
 
+/**
+ * Mientras `quieto`, el renglón conserva el alto que tenía (con su tarjeta, si estaba abierta): lo de abajo no sube
+ * ni baja hasta que la lista se asienta, y el hueco no hace nada al tocarlo.
+ */
+function useMismoAlto(quieto: boolean) {
+  const ref = useRef<HTMLLIElement>(null);
+  const alto = useRef(0);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (quieto) {
+      if (!alto.current) return;
+      el.style.height = `${alto.current}px`;
+      el.style.overflow = "hidden";
+      return () => {
+        el.style.height = "";
+        el.style.overflow = "";
+      };
+    }
+    const o = new ResizeObserver(() => (alto.current = el.getBoundingClientRect().height));
+    o.observe(el);
+    return () => o.disconnect();
+  }, [quieto]);
+  return ref;
+}
+
+/** «Deshacer» de un hecho reciente: se va solo a los 10 minutos. No estorba al resto de la tarjeta. */
+function BotonDeshacer({
+  texto,
+  queda,
+  alDeshacer,
+}: {
+  texto: string;
+  queda: number;
+  alDeshacer: () => void;
+}) {
+  const [vence, setVence] = useState(false);
+  useEffect(() => {
+    const reloj = window.setTimeout(() => setVence(true), queda);
+    return () => window.clearTimeout(reloj);
+  }, [queda]);
+  if (vence) return null;
+  return (
+    <button
+      type="button"
+      data-deshacer-hecho=""
+      aria-label={`Deshacer: ${texto}`}
+      onClick={alDeshacer}
+      className="boton-resorte relative z-1 -my-1.5 inline-flex min-h-toque shrink-0 items-center self-start rounded-full px-2 text-pie font-semibold text-acento"
+    >
+      Deshacer
+    </button>
+  );
+}
+
 function Marca({
   s,
-  destino,
-  palomeable,
+  paso,
+  enSuLugar = false,
   compacto,
   grande,
   texto,
-  alTocar,
 }: {
   s: Situacion;
-  destino: boolean;
-  palomeable: boolean;
+  /** Lo que hace el círculo al tocarlo; sin él, solo se ve. */
+  paso: PasoDePendiente | null;
+  /** Recién hecho y todavía donde estaba: sigue siendo el mismo botón (con su foco), ya sin efecto. */
+  enSuLugar?: boolean;
   compacto: boolean;
   grande: boolean;
   texto: string;
-  alTocar: () => void;
 }) {
   const caja = clases(
     "inline-flex shrink-0 items-center justify-center",
-    compacto ? "size-9" : grande ? "size-14" : "size-11",
+    compacto ? "size-9 pointer-coarse:size-11" : grande ? "size-14" : "size-12",
   );
+  // 36 px con ratón: la zona que recibe el clic llega a 44 sin mover ni agrandar nada.
+  const zona =
+    compacto &&
+    "relative z-1 after:absolute after:-inset-1 after:rounded-full after:content-[''] pointer-coarse:after:hidden";
   const anillo = clases(
     "inline-flex items-center justify-center rounded-full transition-[background-color,border-color,transform] duration-(--duracion-rapida) ease-resorte",
     compacto ? "size-5" : grande ? "size-[30px]" : "size-[26px]",
   );
+  if (s === "hecho" && enSuLugar)
+    return (
+      <button
+        type="button"
+        data-circulo=""
+        aria-disabled="true"
+        aria-label={`Hecho: ${texto}`}
+        className={clases(caja, zona, "cursor-default rounded-full")}
+      >
+        <span className={clases(anillo, "bg-verde text-white")}>
+          <Icono nombre="cheque" tamano={compacto ? 12 : 15} grosor={3.2} />
+        </span>
+      </button>
+    );
   if (s === "hecho")
     return (
       <span aria-hidden="true" className={caja}>
@@ -455,34 +562,42 @@ function Marca({
         </span>
       </span>
     );
-  if (destino)
-    return (
-      <span aria-hidden="true" className={clases(caja, "text-acento")}>
-        <Icono nombre="flecha-derecha" tamano={compacto ? 18 : 22} grosor={2.2} />
-      </span>
-    );
-  if (!palomeable)
+  if (!paso)
     return (
       <span aria-hidden="true" className={caja}>
         <span className={clases(anillo, "border-[1.75px] border-dashed border-borde-control")} />
       </span>
     );
-  return (
-    <button
-      type="button"
-      data-completar=""
-      aria-label={`Marcar hecho: ${texto}`}
-      onClick={alTocar}
-      className={clases(caja, "group/circ rounded-full")}
+  const comunes = {
+    "data-circulo": "",
+    "aria-label": `${paso.verbo}: ${texto}`,
+    className: clases(caja, zona, "group/circ rounded-full"),
+    ...(paso.marca === "completar" ? { "data-completar": "" } : { "data-accion-hoy": paso.marca }),
+  };
+  const dentro = (
+    <span
+      className={clases(
+        anillo,
+        "group-active/circ:scale-90",
+        paso.icono
+          ? "bg-acento-suave text-acento"
+          : "border-2 border-borde-control text-transparent group-hover/circ:border-verde group-active/circ:bg-verde-suave",
+      )}
     >
-      <span
-        className={clases(
-          anillo,
-          "border-2 border-borde-control text-transparent group-hover/circ:border-verde group-active/circ:scale-90 group-active/circ:bg-verde-suave",
-        )}
-      >
-        <Icono nombre="cheque" tamano={compacto ? 12 : 15} grosor={3.2} />
-      </span>
+      <Icono
+        nombre={paso.icono ?? "cheque"}
+        tamano={compacto ? 12 : 15}
+        grosor={paso.icono ? 2.4 : 3.2}
+      />
+    </span>
+  );
+  return paso.href ? (
+    <EnlaceTransicion {...comunes} href={paso.href} transicion={paso.transicion}>
+      {dentro}
+    </EnlaceTransicion>
+  ) : (
+    <button type="button" {...comunes} onClick={paso.alTocar}>
+      {dentro}
     </button>
   );
 }

@@ -182,8 +182,22 @@ function entradaDeRenglon(
   const e = estadoRenglon(r);
   if (e === "anulado") return null;
   const noAplica = e === "no_aplica";
-  const { texto, fuera } = textoResumen(r);
   const p = pared(r.cerrado_en);
+  if (r.se_deshizo)
+    return {
+      clave: `p:${r.id}`,
+      tipo: tipoDeRenglon(r.tipo),
+      en: r.cerrado_en,
+      ...p,
+      titulo: textoPendiente(r),
+      detalle: noAplica ? "Se marcó «No aplica» y se deshizo" : "Se hizo y se deshizo",
+      fuera: false,
+      por: r.cerrado_por?.nombre ?? null,
+      noAplica: true,
+      fotos: 0,
+      renglon: r,
+    };
+  const { texto, fuera } = textoResumen(r);
   return {
     clave: `p:${r.id}`,
     tipo: tipoDeRenglon(r.tipo),
@@ -499,7 +513,7 @@ export function armarHistorialPase(
       ingresoEn: o.ingresoEn,
     });
     if (!e) continue;
-    if (desde !== null && Date.parse(e.en) > desde) e.nuevo = true;
+    if (desde !== null && Date.parse(e.en) > desde && !e.renglon?.se_deshizo) e.nuevo = true;
     entradas.push(e);
   }
   entradas.sort((a, b) => Date.parse(b.en) - Date.parse(a.en));

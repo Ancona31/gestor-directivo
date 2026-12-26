@@ -1883,6 +1883,12 @@ export type Database = {
 "fn_deshacer_antecedente":
 { Args: { "p_clave"?: string,"p_deshace": string,"p_estancia": string,"p_pregunta": string }; Returns: Json
                            },
+"fn_deshacer_asignacion":
+{ Args: { "p_clave"?: string,"p_pendiente": string,"p_quedo"?: string }; Returns: Json
+                           },
+"fn_deshacer_bateria":
+{ Args: { "p_bateria": string }; Returns: Json
+                           },
 "fn_deshacer_cambio":
 { Args: { "p_lote": string }; Returns: Json
                            },
@@ -1909,6 +1915,12 @@ export type Database = {
 "fn_deshacer_excel_material":
 { Args: { "p_importacion": string,"p_version": number }; Returns: number
                            },
+"fn_deshacer_foto":
+{ Args: { "p_archivo": string }; Returns: Json
+                           },
+"fn_deshacer_hecho":
+{ Args: { "p_clave"?: string,"p_pendiente": string }; Returns: Json
+                           },
 "fn_deshacer_inicio_protocolo":
 { Args: { "p_inicio": string }; Returns: Json
                            },
@@ -1922,7 +1934,7 @@ export type Database = {
 { Args: { "p_pendiente": string }; Returns: Json
                            },
 "fn_deshacer_pendiente":
-{ Args: { "p_pendiente": string }; Returns: Json
+{ Args: { "p_clave"?: string,"p_pendiente": string }; Returns: Json
                            },
 "fn_deshacer_respuesta_de_imagen":
 { Args: { "p_pendiente": string }; Returns: Json
@@ -2863,6 +2875,9 @@ export type Database = {
 "fotos_de_pendientes":
 { Args: { "p_estancia": string }; Returns: Json
                            },
+"fotos_del_pendiente":
+{ Args: { "p_pendiente": string }; Returns: Json
+                           },
 "fotos_guardadas":
 { Args: { "p_pendiente": string }; Returns: number
                            },
@@ -3196,6 +3211,9 @@ export type Database = {
 "instante_quirofano":
 { Args: { "p_fecha": string,"p_minuto": number }; Returns: string
                            },
+"instantes_deshechos":
+{ Args: { "p_estancia": string,"p_servicio": string }; Returns: (string)[]
+                           },
 "intento_de_codigo":
 { Args: { "p_equipo": string,"p_huella": string,"p_unidad": string }; Returns: undefined
                            },
@@ -3308,6 +3326,9 @@ export type Database = {
                            },
 "labs_graves_motivos":
 { Args: { "cfg": Json,"labs": Json }; Returns: Json
+                           },
+"labs_prequirurgicos_completos":
+{ Args: { "p_estancia": string }; Returns: boolean
                            },
 "labs_ultimos":
 { Args: { "p_estancia": string }; Returns: Json
@@ -4379,8 +4400,20 @@ export type Database = {
 "pendiente_anulable_hasta_de":
 { Args: { "p_es_jefe": boolean,"p_personal": string,"x": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: string
                            },
+"pendiente_con_lo_deshecho":
+{ Args: { "p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: (string)[]
+                           },
 "pendiente_de_solicitud":
 { Args: { "t": Database["public"]['Enums']["tipo_pendiente"] }; Returns: boolean
+                           },
+"pendiente_deshacer":
+{ Args: { "p_clave": string,"p_pendiente": string,"p_su_origen": boolean,"v_servicio": string }; Returns: Json
+                           },
+"pendiente_deshacer_su_origen":
+{ Args: { "p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: Json
+                           },
+"pendiente_deshecho":
+{ Args: { "p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: boolean
                            },
 "pendiente_es_cierre_de_cirugia":
 { Args: { "p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: boolean
@@ -4400,8 +4433,31 @@ export type Database = {
 "pendiente_nuevo_de":
 { Args: { "p_personal": string,"x": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: boolean[]
                            },
+"pendiente_pasar_quien_lo_tiene":
+{ Args: { "p_a": string,"p_de": string,"p_servicio": string }; Returns: undefined
+                           },
 "pendiente_se_cierra_haciendo":
 { Args: { "p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: string
+                           },
+"pendiente_se_deshizo":
+{ Args: { "p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: boolean
+                           },
+"pendiente_se_deshizo_json":
+{ Args: { "p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: Json
+                           },
+"pendiente_siguiente":
+{ Args: { "p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: Database["public"]['Tables']["pendientes"]['Row']
+                          SetofOptions: {
+        from: "pendientes"
+        to: "pendientes"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"pendiente_usa_captura":
+{ Args: { "p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']>,"p_capturada_en": string,"p_labs": (string)[] }; Returns: boolean
+                           },
+"pendiente_vuelve_lo_que_cerro":
+{ Args: { "p_a": string,"p_de": string,"p_servicio": string }; Returns: undefined
                            },
 "pendiente_ya_cerrado_por_mi":
 { Args: { "p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: boolean
@@ -4423,6 +4479,9 @@ export type Database = {
                            },
 "pendientes_del_servicio_en":
 { Args: { "p_ahora": string }; Returns: Json
+                           },
+"pendientes_deshechos":
+{ Args: { "p_estancia": string }; Returns: (string)[]
                            },
 "pendientes_que_se_dejan":
 { Args: { "p_servicio": string }; Returns: Json
@@ -5010,6 +5069,12 @@ export type Database = {
                            },
 "recalcular_vigencias_contrato":
 { Args: { "p_contrato": string }; Returns: undefined
+                           },
+"rechazar_captura_usada":
+{ Args: { "p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: undefined
+                           },
+"rechazar_si_otra_persona_anoto":
+{ Args: { "p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: undefined
                            },
 "rechazar_ya_hecho":
 { Args: { "p_en": string,"p_por": string,"p_servicio": string,"p_ya": string }; Returns: undefined

@@ -500,7 +500,6 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
     if (x.tipo === "otro") {
       piso.resolver(x.id, texto, contextoPendiente(p, x, true), {
         conEvidencia: true,
-        comoResidente: true,
       });
       return;
     }
@@ -554,12 +553,12 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
   function extremoAbierto(x: (typeof pendientes)[number], texto: string) {
     const embudo = destinoDePendiente(x, p.estancia_id);
     const elige = abreMaterial(x);
-    // «Cerrar la cirugía»: tocarlo abre el cierre (cualquiera); el jefe o el médico de base además
-    // lo asignan con su botón aparte (p2). Nunca «No aplica»: sale de Quirófano (0971).
-    // El material, igual: tocarlo abre su panel, a quien sea. Y los antecedentes: se contestan ahí.
+    // Tocar un pendiente hace lo que sigue, a quien sea; el jefe y el médico de base además lo asignan
+    // con su botón aparte (Ángel, 26 dic). «Cerrar la cirugía» nunca lleva «No aplica»: sale de Quirófano
+    // (0971). Lo que se cumple en otra pantalla y no es la cirugía, no se asigna.
     const asignaAparte =
       (piso.rol === "jefe" || piso.rol === "medico_base") &&
-      (elige || Boolean(cirugiaPorCerrar(x)) || Boolean(PREGUNTA_DE_PENDIENTE[x.tipo]));
+      (!embudo || Boolean(cirugiaPorCerrar(x)));
     const noAplica = ofreceNoAplica(x);
     // El clip, fijo (Ángel, 25 dic), como en Pendientes: lo que se cumple en otra pantalla no lo lleva.
     const conEvidencia = !embudo && !elige;
@@ -647,45 +646,46 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
     // Pendientes de solicitud (0401): «pedir» se imprime; «recabar» se cierra con el resultado.
     // La VPO/VPA viva en espera o en la jefatura no se imprime ni se palomea (0462).
     const tiempo = pasoDe(x);
-    // El jefe y el médico de base asignan primero; completar es secundario (decisión 3 del 3 dic;
-    // 1000: los tres completan).
     const asigna = piso.rol === "jefe" || piso.rol === "medico_base";
     const elige = abreMaterial(x);
     return (
       <FilaLista
         key={x.id}
         id={`pendiente-${x.id}`}
-        className={className}
+        // Con «Asignar» a la mano son más botones: si no caben junto al texto, bajan a su propia línea.
+        className={clases(
+          asigna &&
+            "flex-wrap [&>:is(a,button)]:basis-56! [&>span:last-child]:ml-auto [&>span:last-child]:py-0.5",
+          className,
+        )}
         chevron={Boolean(embudo || elige)}
         href={embudo?.href}
         transicion="presentar"
         etiqueta={
           elige
             ? `Elegir: ${texto}`
-            : asigna && !embudo
-              ? `Asignar: ${texto}`
-              : embudo
-                ? `${embudo.etiqueta}: ${texto}`
-                : tiempo === "pedir"
-                  ? `Imprimir solicitud: ${texto}`
-                  : tiempo === "recabar"
-                    ? `Cerrar: ${texto}`
-                    : esPendienteDeDiagnostico(x.tipo)
-                      ? `Corregir: ${texto}`
-                      : `Resolver: ${texto}`
+            : embudo
+              ? `${embudo.etiqueta}: ${texto}`
+              : tiempo === "pedir"
+                ? `Imprimir solicitud: ${texto}`
+                : tiempo === "recabar"
+                  ? `Cerrar: ${texto}`
+                  : esPendienteDeDiagnostico(x.tipo)
+                    ? `Corregir: ${texto}`
+                    : `Resolver: ${texto}`
         }
         extremo={extremoAbierto(x, texto)}
         onClick={
           embudo
             ? undefined
             : () =>
-                esPendienteDeDiagnostico(x.tipo) && !asigna
+                esPendienteDeDiagnostico(x.tipo)
                   ? setModalDx(true)
                   : piso.resolver(x.id, texto, contextoPendiente(p, x, true))
         }
         inicio={
           <span className="flex items-center gap-3">
-            {asigna ? null : tiempo === "pedir" ? (
+            {tiempo === "pedir" ? (
               // Primer tiempo: se imprime la solicitud, o se elige el material (no se palomea).
               <span
                 aria-hidden="true"
@@ -934,15 +934,7 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
 
   const botonPaso = (
     <BotonSiguientePaso
-      paso={
-        // El jefe y el médico de base asignan primero (completar es secundario, 1000).
-        (piso.rol === "medico_base" || piso.rol === "jefe") &&
-        paso.accion === "resolver_pendientes" &&
-        // Solo queda elegir su material: tocarlo abre el panel, también a ellos.
-        !(pendientes.length === 1 && porElegir.length === 1)
-          ? { ...paso, texto: paso.texto.replace(/^Resolver/, "Asignar") }
-          : paso
-      }
+      paso={paso}
       estanciaId={p.estancia_id}
       alTocar={paso.accion === "resolver_pendientes" ? resolverDesdePaso : undefined}
       ocupado={ocupado}
@@ -1010,12 +1002,7 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
                 ) : null}
               </>
             ) : abiertosOtros.length > 0 ? (
-              // El jefe y el médico de base asignan (a1-ver-y-asignar).
-              piso.rol === "jefe" || piso.rol === "medico_base" ? (
-                "Toca para asignar"
-              ) : (
-                "Toca para resolver"
-              )
+              "Toca para resolver"
             ) : null
           }
           textoResumen={lineaPendientes(resumenDePendientes)}
@@ -1122,7 +1109,6 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
                     x.id,
                     p.pendientesTexto[p.pendientes.indexOf(x)],
                     contextoPendiente(p, x, true),
-                    { comoResidente: true },
                   )
                 }
                 alPrioritario={

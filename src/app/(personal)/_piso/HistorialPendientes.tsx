@@ -38,7 +38,7 @@ import {
   type HistorialPendientes as Historial,
   type RenglonHistorial,
 } from "@/lib/dominio/censo";
-import { deshacerPendienteAccion } from "./acciones";
+import { deshacerHechoAccion } from "./acciones";
 import { usePiso } from "./contexto";
 import { useParteDeFicha } from "./LecturaDeFicha";
 import {
@@ -285,10 +285,15 @@ export function DetallePendiente({
   const e = r ? estadoRenglon(r) : "hecho";
   // Laboratorio especial cerrado (hecho, al egreso o en consulta externa): se le agrega el resultado.
   const agregaResultado =
-    r?.tipo === "lab_especial" && r.estado === "resuelto" && e !== "anulado" && piso.completa;
+    r?.tipo === "lab_especial" &&
+    !r.se_deshizo &&
+    r.estado === "resuelto" &&
+    e !== "anulado" &&
+    piso.completa;
   const [agregando, setAgregando] = useState(false);
   const nota = r ? notaDelCierre(r.cierre_nota, r.resultado) : null;
   const guardado = r ? leerResultado(r.resultado)?.material : null;
+  const deshecho = r?.se_deshizo ?? r?.deshecho;
 
   function deshacer() {
     if (!r) return;
@@ -298,8 +303,8 @@ export function DetallePendiente({
       {
         nombre: "Deshacer el pendiente",
         sobre: `pendiente:${r.id}`,
-        accion: deshacerPendienteAccion,
-        args: () => [r.id],
+        accion: deshacerHechoAccion,
+        args: (clave) => [r.id, clave],
         repetible: true,
       },
       (d) => {
@@ -324,7 +329,8 @@ export function DetallePendiente({
         descripcion={paciente}
         tamano="chico"
         acciones={
-          r ? (
+          // Lo que se deshizo no se vuelve a deshacer ni recibe nada: sigue en su pendiente.
+          r && !r.se_deshizo ? (
             <>
               {agregaResultado ? (
                 <Boton
@@ -394,17 +400,21 @@ export function DetallePendiente({
             <Lista>
               <FilaLista
                 titulo={
-                  e === "anulado"
-                    ? "Anulado"
-                    : e === "no_aplica"
-                      ? "No aplica"
-                      : e === "consulta_externa"
-                        ? "Se resuelve en consulta externa"
-                        : "Hecho"
+                  r.se_deshizo
+                    ? e === "no_aplica"
+                      ? "Se marcó «No aplica» y se deshizo"
+                      : "Se hizo y se deshizo"
+                    : e === "anulado"
+                      ? "Anulado"
+                      : e === "no_aplica"
+                        ? "No aplica"
+                        : e === "consulta_externa"
+                          ? "Se resuelve en consulta externa"
+                          : "Hecho"
                 }
                 detalle={
                   r.cerrado_en
-                    ? `${fechaHoraMerida(r.cerrado_en)}${e === "hecho" ? ` · ${cuantoTardo(nacimiento(r), r.cerrado_en)}` : ""}`
+                    ? `${fechaHoraMerida(r.cerrado_en)}${e === "hecho" && !r.se_deshizo ? ` · ${cuantoTardo(nacimiento(r), r.cerrado_en)}` : ""}`
                     : undefined
                 }
               />
@@ -421,6 +431,22 @@ export function DetallePendiente({
                   titulo={e === "anulado" ? "Lo anuló" : e === "hecho" ? "Lo hizo" : "Quién"}
                   valor={r.cerrado_por.nombre}
                   detalle={detalles[r.cerrado_por.id]}
+                />
+              ) : null}
+              {deshecho ? (
+                <FilaLista
+                  titulo="Se deshizo"
+                  valor={deshecho.por?.nombre ?? undefined}
+                  detalle={fechaHoraMerida(deshecho.en)}
+                />
+              ) : null}
+              {r.se_deshizo ? (
+                <FilaLista
+                  titulo={
+                    <span className="text-texto-secundario">
+                      Lo que se había anotado o capturado ya no vale. El pendiente siguió abierto.
+                    </span>
+                  }
                 />
               ) : null}
               {nota ? (
@@ -462,8 +488,8 @@ export function DetallePendiente({
               />
             ) : null}
             {/* Lo que se registró al cerrar (t1): valores, valoración, hoja. */}
-            <DetalleResultado r={r} alVerEstudios={alVerEstudios} />
-            {!fotos.length && conFoto && e !== "anulado" ? (
+            {r.se_deshizo ? null : <DetalleResultado r={r} alVerEstudios={alVerEstudios} />}
+            {!fotos.length && conFoto && e !== "anulado" && !r.se_deshizo ? (
               <Lista>
                 <FilaLista
                   titulo={<span className="text-texto-secundario">Sin foto</span>}

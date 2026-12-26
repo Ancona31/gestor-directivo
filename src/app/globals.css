@@ -2749,9 +2749,15 @@ html input:is([type="date"], [type="time"], [type="datetime-local"])::-webkit-da
   display: none !important;
 }
 
-/* Lo que falta guardar se dice abajo (AvisosDeGuardado.tsx): queda lugar para sacar de debajo lo último de la pantalla. */
-body:has([data-antecedente-por-guardar]) :is(#contenido, [data-cuerpo-tarjeta] > div)::after {
+/* Con los dos avisos a la vez y letra grande, juntos no pasan de media pantalla: cada uno se desplaza por dentro. */
+body:has([data-antecedente-por-guardar]) [data-caja-sin-respuesta] {
+  --alto-maximo-sin-respuesta: 28dvh;
+}
+
+/* Lo que falta guardar, y lo que no se sabe si se guardó, se dice abajo (AvisosDeGuardado.tsx, AvisoSinRespuesta.tsx): queda lugar para sacar de debajo lo último de la pantalla. */
+body:has([data-antecedente-por-guardar], [data-sin-respuesta][data-lugar="abajo"])
+  :is(#contenido, [data-cuerpo-tarjeta] > div)::after {
   content: "";
   display: block;
-  height: 18rem;
+  height: calc(18rem + var(--alto-sin-respuesta, 0px));
 }

@@ -42,8 +42,12 @@ export function HojaEstudioDeImagen({
   paciente: string;
   /** `conFotos`: las fotos sí se guardaron, aunque el renglón se quedó en «No aplica». */
   alCerrar: (conFotos: boolean) => void;
-  /** Ya subidas y confirmadas: «Rx AP y lateral», y el pendiente que quedó contestado. */
-  alGuardar: (resumen: string, pendienteId: string) => void;
+  /**
+   * Ya subidas y confirmadas: «Rx AP y lateral», y el pendiente que quedó contestado. `cerro`: el que ya
+   * existía y quedó hecho con ellas (para «Deshacer»); null si otra persona ya lo había cerrado o nació
+   * con las fotos.
+   */
+  alGuardar: (resumen: string, pendienteId: string, cerro: string | null) => void;
 }) {
   const [fotos, setFotos] = useState<FotoTomada[]>([]);
   const subida = useFotosDeEstudio();
@@ -84,6 +88,7 @@ export function HojaEstudioDeImagen({
     }
     const pendienteId = id;
     let manda: string | null = null;
+    let cerro: string | null = null;
     const ok = await subida.subir(
       { estanciaId: destino.estanciaId, pendienteId },
       fotos,
@@ -93,6 +98,7 @@ export function HojaEstudioDeImagen({
         );
         if (!c.ok) return { ok: false, error: c.error };
         if (c.valor.estado === "cancelado") manda = c.valor.pendienteId;
+        else if (!c.valor.repetido && destino.pendienteId) cerro = c.valor.pendienteId;
         return { ok: true };
       },
     );
@@ -100,7 +106,7 @@ export function HojaEstudioDeImagen({
     const resumen = resumenDeVistas(fotos);
     if (manda) return setNoAplica({ pendienteId: manda, resumen });
     soltar();
-    alGuardar(resumen, pendienteId);
+    alGuardar(resumen, pendienteId, cerro);
   }
 
   /** «Dejarla»: la imagen sí aplica y queda hecha con la foto recién guardada. */
@@ -118,7 +124,7 @@ export function HojaEstudioDeImagen({
     if (!r.ok) return setErrorAlPreparar(r.error);
     const { resumen } = noAplica;
     soltar();
-    alGuardar(resumen, r.valor.pendienteId);
+    alGuardar(resumen, r.valor.pendienteId, null);
   }
 
   const titulo = destino?.falta

@@ -7,6 +7,7 @@ import {
   cierreDe,
   detalleSolicitud,
   esDeSolicitud,
+  seRecabaConUnToque,
   solicitudAtorada,
   solicitudesPorPendiente,
   tiempoDe,
@@ -163,5 +164,17 @@ describe("pendientes de solicitud (0401)", () => {
     expect(solicitudAtorada({ ...p, solicitud: null }, new Date("2026-12-09T00:00:00Z"))).toBe(
       false,
     );
+  });
+});
+
+describe("recabar con un toque (Ángel, 26 dic)", () => {
+  it("la placa, la firma y lo que no lleva números ni foto; lo demás conserva su hoja", () => {
+    for (const tipo of ["rx_torax", "rx_lesion", "consentimiento", "ecg", "donadores"] as const) {
+      expect(seRecabaConUnToque({ tipo, solicitud: impresa }), tipo).toBe(true);
+      expect(seRecabaConUnToque({ tipo, solicitud: impresa, exigeFoto: true }), tipo).toBe(false);
+      expect(seRecabaConUnToque({ tipo }), `${tipo} sin pedir`).toBe(false);
+    }
+    for (const tipo of ["actualizar_labs", "vpo", "transfundir", "lab_especial"] as const)
+      expect(seRecabaConUnToque({ tipo, solicitud: impresa }), tipo).toBe(false);
   });
 });

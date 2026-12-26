@@ -63,6 +63,8 @@ export interface ObjetivoFoto {
   texto?: string;
   /** Nombre del paciente, para los avisos. */
   paciente?: string;
+  /** Al guardarla, el pendiente queda hecho (el círculo de lo que pide foto). */
+  completar?: boolean;
 }
 
 /** De dónde sale la foto: la cámara o la galería del dispositivo. */
@@ -164,8 +166,8 @@ export function abrirFoto(origen: OrigenFoto, alElegir: (f: File) => void) {
 export const FotoDePendiente = forwardRef<
   ControlFotoPendiente,
   {
-    /** Guardada. `aviso`: si toca avisar aquí (el estudio ya avisa por su cuenta). */
-    alGuardar: (o: ObjetivoFoto, aviso: boolean) => void;
+    /** Guardada, con su archivo (para deshacerla). */
+    alGuardar: (o: ObjetivoFoto, archivoId: string | null) => void;
     alGuardando: (o: ObjetivoFoto) => void;
   }
 >(function FotoDePendiente({ alGuardar, alGuardando }, ref) {
@@ -194,8 +196,8 @@ export const FotoDePendiente = forwardRef<
   if (!captura) return null;
   const { objetivo, fotos } = captura;
   const foto = fotos[0];
-  const terminar = (ok: boolean) => {
-    if (ok) alGuardar(objetivo, !esEstudioDe(objetivo.tipo));
+  const terminar = (ok: boolean, archivoId: string | null = null) => {
+    if (ok) alGuardar(objetivo, archivoId);
     setCaptura(null);
     setProblema(false);
   };
@@ -209,7 +211,7 @@ export const FotoDePendiente = forwardRef<
         alCerrar={() => terminar(false)}
         estanciaId={objetivo.estanciaId}
         nombrePaciente={objetivo.paciente ?? ""}
-        alSubir={() => alGuardar(objetivo, false)}
+        alSubir={(archivoId) => alGuardar(objetivo, archivoId)}
         archivoInicial={foto}
         pendiente={{ id: objetivo.pendienteId, tipo }}
       />
@@ -241,7 +243,7 @@ function GuardarFoto({
   problema: boolean;
   alProblema: (v: boolean) => void;
   alGuardando: (o: ObjetivoFoto) => void;
-  alTerminar: (ok: boolean) => void;
+  alTerminar: (ok: boolean, archivoId?: string | null) => void;
 }) {
   const subida = useFotoComoPdf(objetivo.estanciaId);
   const varias = fotos.length > 1;
@@ -256,7 +258,7 @@ function GuardarFoto({
       recortadas,
       recortadas ? { titulo, pendienteId: objetivo.pendienteId } : undefined,
     );
-    if (ok) alTerminar(true);
+    if (ok) alTerminar(true, subida.archivoGuardado());
     else alProblema(true);
   }
 
