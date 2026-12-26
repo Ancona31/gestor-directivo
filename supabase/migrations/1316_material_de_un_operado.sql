@@ -1,4 +1,4 @@
--- 1312 · Material: a un operado no se le pide elegir material (Ángel, 25-dic).
+-- 1316 · Material: a un operado no se le pide elegir material (Ángel, 25-dic).
 --
 -- Qué pasaba: el pedido queda ligado a su cirugía. Al cerrarla, la ficha buscaba solo cirugías por hacer: no
 -- encontraba ni la cirugía ni su pedido y, como el paciente seguía en «Sí requiere», contestaba «Falta
@@ -146,7 +146,7 @@ begin
     v_espera := app.material_espera(e);
   end if;
   if p_estancia is not null then
-    -- 1312: ya empezó y se agregó material para otra: la que está por venir, que aún no tiene cirugía.
+    -- 1316: ya empezó y se agregó material para otra: la que está por venir, que aún no tiene cirugía.
     if c.id is not null and app.material_ya_es_de_otra(c, e) then
       c := null;
       e.requiere_material := null;
@@ -192,7 +192,7 @@ begin
   if m.id is not null then
     return m.estado::text;
   end if;
-  -- 1312: ya se operó, no hay nada que elegir.
+  -- 1316: ya se operó, no hay nada que elegir.
   if c.estado = 'realizada' then
     return 'no_requiere';
   end if;
@@ -226,7 +226,7 @@ AS $function$
       from public.pendiente_solicitudes s
       join public.pendientes p on p.id = s.pendiente_id and p.servicio_id = s.servicio_id
      where s.estancia_id = e.id and s.servicio_id = e.servicio_id and s.deshecha_en is null
-       and s.creado_en > app.material_desde(e)  -- 1312: no lo de la cirugía ya hecha
+       and s.creado_en > app.material_desde(e)  -- 1316: no lo de la cirugía ya hecha
        -- Ni el papel que ya se volvió el pedido de una cirugía hecha, o de la que se está haciendo si se agregó
        -- otro para la siguiente (a la hora que se haya elegido).
        and not exists (select from public.cirugias c
@@ -261,7 +261,7 @@ declare
   v_abierto boolean;
   v_en_cirugia boolean;
 begin
-  -- 1312: la de su cirugía por hacer o la que la espera; nunca la de una ya hecha.
+  -- 1316: la de su cirugía por hacer o la que la espera; nunca la de una ya hecha.
   if e.invalidada_en is null then
     d := app.material_destino(e.servicio_id, e.unidad_id, null, e.id);
     if (d.c).estado is distinct from 'realizada' then
@@ -310,7 +310,7 @@ begin
   end if;
   select * into e from public.estancias where id = c.estancia_id and servicio_id = c.servicio_id;
   -- La que el jefe ya había marcado antes de programar (sin cirugía todavía).
-  -- 1312: no la de una urgencia ya hecha, ni la que se agregó para otra cuando esta ya había empezado.
+  -- 1316: no la de una urgencia ya hecha, ni la que se agregó para otra cuando esta ya había empezado.
   if app.material_ya_es_de_otra(c, e) then
     return m;
   end if;
@@ -343,7 +343,7 @@ declare
   viejo constant text := $v$'estado', v_estado, 'es_jefe', v_jefe,$v$;
 begin
   if (length(def) - length(replace(def, viejo, ''))) / length(viejo) <> 1 then
-    raise exception 'app.pedido_material cambió: revisa 1312';
+    raise exception 'app.pedido_material cambió: revisa 1316';
   end if;
   execute replace(def, viejo, viejo || $v$ 'operada', coalesce((d.c).estado = 'realizada', false),$v$);
 end $$;
@@ -357,7 +357,7 @@ declare
      and requiere_material;$v$;
 begin
   if (length(def) - length(replace(def, viejo, ''))) / length(viejo) <> 1 then
-    raise exception 'app.fn_material_no_requiere cambió: revisa 1312';
+    raise exception 'app.fn_material_no_requiere cambió: revisa 1316';
   end if;
   execute replace(def, viejo, $v$ and estado in ('en_cola', 'programada', 'suspendida')
      and (d.c).id is not null and requiere_material;$v$);
@@ -407,9 +407,9 @@ declare
   viejo constant text := $v$  perform app.quirofano_cumplir_pendiente_cierre(c, v_quien, 'Cirugía cerrada en Quirófano');$v$;
 begin
   if (length(def) - length(replace(def, viejo, ''))) / length(viejo) <> 1 then
-    raise exception 'app.fn_cerrar_cirugia cambió: revisa 1312';
+    raise exception 'app.fn_cerrar_cirugia cambió: revisa 1316';
   end if;
   execute replace(def, viejo, viejo || $v$
-  -- 1312: su pendiente de material ya no se pide.
+  -- 1316: su pendiente de material ya no se pide.
   perform app.material_al_operar(c, v_quien);$v$);
 end $$;

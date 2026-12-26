@@ -101,7 +101,7 @@ export interface PedidoMaterial {
   esJefe: boolean;
   /** La cirugía sigue viva (o el paciente, internado). */
   abierto: boolean;
-  /** Es el de una cirugía ya hecha: solo se ve (1312). */
+  /** Es el de una cirugía ya hecha: solo se ve (1316). */
   operada: boolean;
   /** Quien mira puede pedirlo, si no hay pedido, o cambiarlo, si ya lo hay (1293). Lo decide la base. */
   puedeCambiar: boolean;

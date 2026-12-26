@@ -112,7 +112,7 @@ export function cuandoCorto(instante: string, pared: (d: Date) => string): strin
 /**
  * Los avisos que van en la lista de la mesa (y en la cifra de «Autorizar» o «Me piden» del teléfono:
  * las dos salen de aquí). El de liberar la programación tiene su lugar propio, arriba de la mesa
- * (`AvisoOficial`): ni se repite en la lista ni cuenta.
+ * (la franja, `FranjaLiberar`): ni se repite en la lista ni cuenta.
  */
 export function avisosEnLista(avisos: readonly AvisoMesa[]): AvisoMesa[] {
   return avisos.filter((a) => a.tipo !== "mesa_oficial");
