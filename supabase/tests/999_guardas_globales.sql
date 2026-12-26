@@ -1265,6 +1265,7 @@ begin
     ('app.material_desde(public.estancias)', '{}'),
     ('app.material_va_a_otra(public.estancias, timestamptz)', '{}'),
     ('app.material_al_operar(public.cirugias, uuid)', '{}'),
+    ('app.material_cerrar_de_operados(uuid)', '{}'),  -- 1441
     ('app.material_pedido_de(uuid, uuid)', '{}'),
     ('app.material_cuando(public.solicitudes_material)', '{}'),
     ('app.material_dia_sin_fecha(uuid)', '{}'),

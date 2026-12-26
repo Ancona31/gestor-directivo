@@ -3264,6 +3264,9 @@ export type Database = {
 "material_al_operar":
 { Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']>,"p_quien": string }; Returns: number
                            },
+"material_cerrar_de_operados":
+{ Args: { "p_servicio": string }; Returns: number
+                           },
 "material_claves_de_empresa":
 { Args: { "p_empresa": string,"p_servicio": string,"p_solicitud": string }; Returns: Database["public"]['Tables']["solicitud_material_claves"]['Row'][]
                           SetofOptions: {
