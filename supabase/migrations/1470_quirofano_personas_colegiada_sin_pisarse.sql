@@ -10,6 +10,7 @@
 --    se guarda nada. app.fn_cambiar_datos_colegiada, de Acceso (1327), se llama igual que antes, sin lo visto.
 --  · Por dónde recibe el enlace (correo, Telegram) es una lista: Ana enciende uno y Beto el otro, y quedan los dos.
 --  · La bitácora no guarda los cambios de correo ni de Telegram: de esos dos se dice qué hay, sin quién.
+--  · El directorio trae la zona del hospital, para decir a qué hora se cambió.
 --  · p_clave: repetir contesta cómo está, sin guardar otra vez.
 --  · Sin p_visto o con el interruptor apagado, se guarda como antes.
 --
@@ -180,3 +181,44 @@ begin
 end $$;
 revoke all on function app.fn_guardar_persona_colegiada(uuid, jsonb, integer, jsonb, uuid) from public, anon, service_role;
 grant execute on function app.fn_guardar_persona_colegiada(uuid, jsonb, integer, jsonb, uuid) to authenticated;
+
+-- La zona del hospital, para decir la hora del cambio.
+create or replace function app.directorio_colegiada() returns jsonb
+language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  ctx record := app.colegiada_moderador_unidad();
+  v_personas jsonb;
+begin
+  with acceso as (
+    -- Lo de Acceso (estado del PIN y del código): la misma lectura que su pantalla.
+    select a.personal_id, jsonb_build_object(
+             'estado', a.estado, 'tiene_pin', a.tiene_pin, 'codigo_tipo', a.codigo_tipo,
+             'codigo_vence_en', a.codigo_vence_en, 'ultimo_ingreso', a.ultimo_ingreso,
+             'telefono_tapado', a.telefono_tapado) as j
+      from app.personas_de_la_colegiada() a
+     where a.activo
+  ),
+  gente as (
+    select x.id, x.nombre_completo, case x.tipo when 'colegiada_medico' then 'medico' else 'asistente' end as papel,
+           false as de_fabrica, a.j as acceso
+      from acceso a join public.personal x on x.id = a.personal_id and x.unidad_id = ctx.unidad
+    union all
+    select m.personal_id, m.nombre, 'moderador', m.de_fabrica, null::jsonb
+      from (select distinct on (k.personal_id) k.* from app.colegiada_moderadores_de(ctx.unidad) k
+             order by k.personal_id, k.de_fabrica desc) m
+  )
+  select coalesce(jsonb_agg(app.colegiada_persona_json(ctx.unidad,
+                              (select x from public.personal x where x.id = g.id and x.unidad_id = ctx.unidad),
+                              g.papel, g.de_fabrica, g.acceso)
+                            order by (g.papel = 'moderador') desc, g.de_fabrica desc, g.nombre_completo, g.id), '[]')
+    into v_personas
+    from gente g;
+  return jsonb_build_object(
+    'zona', app.zona_horaria_unidad(ctx.unidad),
+    'estrenado', exists (select from public.quirofano_unidad q where q.unidad_id = ctx.unidad),
+    'servicios', (select coalesce(jsonb_agg(jsonb_build_object(
+                    'id', h.id, 'nombre', h.nombre, 'abreviatura', h.abreviatura, 'color', h.color,
+                    'opera', h.opera) order by h.opera desc, h.orden, h.nombre), '[]')
+                    from public.servicios_hospital h where h.unidad_id = ctx.unidad and h.quitado_en is null),
+    'personas', v_personas);
+end $$;

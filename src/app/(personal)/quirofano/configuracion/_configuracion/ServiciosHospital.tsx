@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useAMedias } from "@/componentes/quirofano/useAMedias";
 import { useChoque } from "@/componentes/quirofano/useChoque";
 import { Alerta, Boton, Hoja, Icono } from "@/componentes/ui";
 import {
@@ -463,7 +464,6 @@ function Despues({ config, recargar, avisar, sinPisar }: PropsVista) {
 
 const ESCRITOS = ["nombre", "abreviatura"] as const;
 type Escrito = (typeof ESCRITOS)[number];
-type AMedias = Partial<Record<Escrito, { texto: string; visto: string }>>;
 
 function EditorServicio({
   servicio: s,
@@ -476,23 +476,7 @@ function EditorServicio({
   servicio: ServicioHospital;
   alQuitar: (siguiente: string | null) => void;
 }) {
-  // Lo escrito sin guardar y lo que se veía al empezar: no se pierde aunque el servicio se vuelva a leer.
-  const [aMedias, setAMedias] = useState<AMedias>({});
-  /** Lo mismo, al momento: mientras se guarda (o se pregunta) se puede seguir escribiendo. */
-  const escrito = useRef<AMedias>({});
-  const cambiarAMedias = (cambio: AMedias) => {
-    escrito.current = { ...escrito.current, ...cambio };
-    setAMedias(escrito.current);
-  };
-  const valor = (k: Escrito) => aMedias[k]?.texto ?? s[k];
-  const escribir = (k: Escrito, texto: string) =>
-    cambiarAMedias({ [k]: { texto, visto: escrito.current[k]?.visto ?? s[k] } });
-  const soltar = (k: Escrito) => cambiarAMedias({ [k]: undefined });
-  /** Quedó `que`: sale lo que se había escrito, salvo lo que se haya cambiado mientras tanto. */
-  const quedo = (k: Escrito, texto: string | undefined, que: string) => {
-    const y = escrito.current[k];
-    cambiarAMedias({ [k]: !y || y.texto === texto ? undefined : { ...y, visto: que } });
-  };
+  const aMedias = useAMedias<Escrito>({ nombre: s.nombre, abreviatura: s.abreviatura });
   /** Los que se terminaron de escribir mientras se guardaba otro dato: se guardan después. */
   const esperan = useRef(new Set<Escrito>());
   const enCurso = useRef(false);
@@ -517,17 +501,17 @@ function EditorServicio({
 
   /** Lo escrito en ese campo, si cambió y se puede guardar. Si no se puede, dice por qué y sigue escrito. */
   function porGuardar(k: Escrito): string | null {
-    const y = escrito.current[k];
+    const y = aMedias.de(k);
     if (!y) return null;
     if (k === "nombre") {
       const n = y.texto.replace(/\s+/g, " ").trim();
       if (n && n !== s.nombre && n !== y.visto) return n;
-      soltar(k);
+      aMedias.soltar(k);
       return null;
     }
     const a = normalizarAbreviatura(y.texto);
     const otro = choqueDeAbreviatura(a, config.servicios, s.id);
-    if (a === s.abreviatura || a === y.visto) soltar(k);
+    if (a === s.abreviatura || a === y.visto) aMedias.soltar(k);
     else if (!PATRON_ABREVIATURA.test(a))
       setError({ campo: k, texto: "La abreviatura lleva de 2 a 4 letras." });
     else if (otro) setError({ campo: k, texto: `La abreviatura ${a} ya es de ${otro}.` });
@@ -548,7 +532,8 @@ function EditorServicio({
     enCurso.current = true;
     setOcupado(true);
     let d = nuevo;
-    let textos = escrito.current;
+    const alMandar = () => ESCRITOS.map((k) => [k, aMedias.de(k)?.texto] as const);
+    let textos = alMandar();
     const dejados: [Escrito, string][] = [];
     const paso = () => ({
       envio: ["servicio", s.id, d],
@@ -565,7 +550,7 @@ function EditorServicio({
         color: s.color,
         opera: s.opera,
         // También lo que aún no se manda: si se deja un dato, se guarda lo demás que esté escrito.
-        ...Object.fromEntries(ESCRITOS.map((k) => [k, escrito.current[k]?.visto ?? s[k]])),
+        ...Object.fromEntries(ESCRITOS.map((k) => [k, aMedias.visto(k)])),
       }),
       alDejar: ({ dato, ahora }) => {
         const campo = ESCRITOS.find((k) => k === dato);
@@ -573,13 +558,13 @@ function EditorServicio({
           // Se ve lo de la otra persona mientras llega la relectura.
           const texto = String(ahora ?? "");
           dejados.push([campo, texto]);
-          cambiarAMedias({ [campo]: { texto, visto: texto } });
+          aMedias.dejar(campo, texto);
         }
         const { [dato as keyof DatosServicioHospital]: _dejado, ...resto } = d;
         void _dejado;
         const demas = ESCRITOS.filter((k) => !dejados.some(([x]) => x === k));
         d = { ...resto, ...deLoEscrito(demas) };
-        textos = escrito.current;
+        textos = alMandar();
         return Object.keys(d).length ? paso() : null;
       },
     });
@@ -589,11 +574,11 @@ function EditorServicio({
       const campo = campos.at(-1);
       if (campo) setError({ campo, texto: r.error });
       else avisar({ titulo: r.error, tono: "rojo" });
-      if (campo === "nombre") soltar(campo);
+      if (campo === "nombre") aMedias.soltar(campo);
     }
     await recargar();
-    for (const [k, texto] of dejados) quedo(k, texto, texto);
-    if (r.ok) for (const k of campos) quedo(k, textos[k]?.texto, String(d[k]));
+    for (const [k, texto] of dejados) aMedias.quedo(k, texto, texto);
+    if (r.ok) for (const [k, texto] of textos) if (k in d) aMedias.quedo(k, texto, String(d[k]));
     enCurso.current = false;
     setOcupado(false);
     // Cerró la tarjeta (la X): no se guarda nada y lo escrito sigue.
@@ -669,11 +654,11 @@ function EditorServicio({
           <input
             className="cq-campo"
             style={{ flex: "1 1 60%" }}
-            value={valor("nombre")}
+            value={aMedias.valor("nombre")}
             maxLength={80}
             autoComplete="off"
             aria-invalid={err("nombre") ? true : undefined}
-            onChange={(e) => escribir("nombre", e.target.value)}
+            onChange={(e) => aMedias.escribir("nombre", e.target.value)}
             onBlur={() => alSalir("nombre")}
             onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
           />
@@ -686,14 +671,14 @@ function EditorServicio({
           <input
             className="cq-campo cq-abrev"
             style={{ width: 84 }}
-            value={valor("abreviatura")}
+            value={aMedias.valor("abreviatura")}
             maxLength={4}
             autoComplete="off"
             spellCheck={false}
             aria-invalid={err("abreviatura") ? true : undefined}
             aria-describedby={err("abreviatura") ? "cq-abrev-error" : undefined}
             onChange={(e) => {
-              escribir("abreviatura", e.target.value);
+              aMedias.escribir("abreviatura", e.target.value);
               setError(null);
             }}
             onBlur={() => alSalir("abreviatura")}

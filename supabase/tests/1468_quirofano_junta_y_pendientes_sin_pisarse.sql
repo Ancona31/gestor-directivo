@@ -149,6 +149,7 @@ declare
   r jsonb;
 begin
   perform pg_temp.soy('eva');
+  assert app.colegiada_mis_pendientes() ->> 'zona' is not null;
   execute format(q, pg_temp.forma('{"cirujano": "Dra. Eva"}'), '{"cirujano": "Dr. Uno"}', pg_temp.k('x1')) into r;
   perform pg_temp.soy('fer');
   execute format(q, pg_temp.forma('{"duracion_min": 90}'), '{"duracion": 60}', null);

@@ -32,6 +32,8 @@ import {
   quitarJuntaAccion,
   type CambiosJunta,
 } from "@/lib/servidor/quirofano/colegiada";
+import { SIN_SABER_SI_SE_GUARDO } from "@/lib/dominio/quirofano/sin-respuesta";
+import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { Pie, Titulo, Valor } from "./Piezas";
 import { useAviso } from "./estado";
 // También la usa /colegiada (el moderador sin jefatura edita ahí sus juntas): lleva su hoja.
@@ -43,6 +45,12 @@ const APERTURAS = [
   { clave: "2-08:00", apertura: "dia", dia: 2, hora: "08:00" },
   { clave: "al_cerrar", apertura: "al_cerrar", dia: null, hora: null },
 ] as const;
+
+const sinRespuesta = (): Awaited<ReturnType<typeof guardarJuntaAccion>> => ({
+  ok: false,
+  error: SIN_SABER_SI_SE_GUARDO,
+  codigo: null,
+});
 
 const mayuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
@@ -93,7 +101,7 @@ export function CicloColegiada({
         guardarJuntaAccion(j?.id ?? null, cambios, j?.version ?? null, {
           visto: j ? visto : undefined,
           clave,
-        }),
+        }).catch(siFallaLaAccion(sinRespuesta)),
       textos: (c, visto) =>
         textosDeJunta(c, { ...j!, ...cambios }, visto, j ? nombreDe(j) : "La junta"),
     });
@@ -114,7 +122,8 @@ export function CicloColegiada({
     const r = await choque.guardar({
       envio: [j.id, "quitar"],
       visto: congelar({ junta: vistaDeJunta(j) }),
-      lanzar: (visto, clave) => quitarJuntaAccion(j.id, j.version, { visto, clave }),
+      lanzar: (visto, clave) =>
+        quitarJuntaAccion(j.id, j.version, { visto, clave }).catch(siFallaLaAccion(sinRespuesta)),
       textos: (c, visto) => textosAlQuitarJunta(c, visto, nombreDe(j)),
     });
     // Sigue ocupado hasta tener la versión nueva: otro cambio con la vieja chocaría.

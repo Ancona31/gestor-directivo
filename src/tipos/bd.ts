@@ -1838,6 +1838,9 @@ export type Database = {
 "fn_desbloquear_piso":
 { Args: { "persona": string,"pin_v1"?: string,"prehash"?: string }; Returns: Record<string, unknown>
                            },
+"fn_descartar_foto_acta":
+{ Args: { "p_acta": string,"p_archivo": string }; Returns: undefined
+                           },
 "fn_deshacer_cambio":
 { Args: { "p_lote": string }; Returns: Json
                            },
@@ -2661,7 +2664,7 @@ export type Database = {
             }[]
                            },
 "fn_reservar_foto_acta":
-{ Args: { "p_acta": string,"p_bytes": number,"p_mime": string }; Returns: Json
+{ Args: { "p_acta": string,"p_bytes": number,"p_mime": string,"p_visto"?: Json }; Returns: Json
                            },
 "fn_reservar_hoja_laboratorio":
 { Args: { "p_bateria": string,"p_bytes": number,"p_paginas"?: number }; Returns: Json

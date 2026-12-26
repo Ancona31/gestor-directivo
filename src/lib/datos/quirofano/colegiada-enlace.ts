@@ -40,16 +40,34 @@ export function cambiarEnlaceEnLaBase(
   });
 }
 
-/** Reserva el archivo de la foto del acta firmada (app.fn_reservar_foto_acta: moderador). */
+/**
+ * Reserva el archivo de la foto del acta firmada (app.fn_reservar_foto_acta: moderador). Con lo visto, si el acta ya
+ * cambió lo dice sin reservar (1467).
+ */
 export function reservarFotoActaEnLaBase(
   cliente: ClienteSupabase,
   actaId: string,
   mime: string,
   bytes: number,
+  visto?: Visto<FotoVista>,
+) {
+  return cliente.schema("app").rpc("fn_reservar_foto_acta", {
+    p_acta: actaId,
+    p_mime: mime,
+    p_bytes: bytes,
+    p_visto: visto as Json | undefined,
+  });
+}
+
+/** La que se eligió y no se puso: da de baja su archivo (app.fn_descartar_foto_acta: quien la reservó). */
+export function descartarFotoActaEnLaBase(
+  cliente: ClienteSupabase,
+  actaId: string,
+  archivoId: string,
 ) {
   return cliente
     .schema("app")
-    .rpc("fn_reservar_foto_acta", { p_acta: actaId, p_mime: mime, p_bytes: bytes });
+    .rpc("fn_descartar_foto_acta", { p_acta: actaId, p_archivo: archivoId });
 }
 
 /** La pone en el acta, ya subida y confirmada (app.fn_poner_foto_acta: moderador). */

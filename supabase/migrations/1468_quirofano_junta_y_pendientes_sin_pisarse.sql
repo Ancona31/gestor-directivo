@@ -12,6 +12,7 @@
 --  · Quitar una junta o una pendiente la compara entera: si alguien la corrigió, no se quita sin verlo.
 --  · «Deshacer» quitar una pendiente lleva la versión en que la dejó ese guardado: si otra persona la regresó y alguien la
 --    volvió a quitar, no se deshace lo de esa otra persona.
+--  · La lista de pendientes trae la zona del hospital, para decir a qué hora se cambió.
 --  · p_clave: repetir contesta lo mismo, sin guardar otra vez.
 --  · Sin p_visto o con el interruptor apagado, todo se guarda como antes.
 --
@@ -416,3 +417,44 @@ begin
 end $$;
 revoke all on function app.fn_restaurar_pendiente(uuid, jsonb, uuid) from public, anon, service_role;
 grant execute on function app.fn_restaurar_pendiente(uuid, jsonb, uuid) to authenticated;
+
+-- La zona del hospital, para decir la hora del cambio.
+create or replace function app.colegiada_mis_pendientes() returns jsonb
+language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  q record;
+  v_hoy date;
+  v_zona text;
+begin
+  select * into q from app.colegiada_pendientes_quien();
+  v_hoy := app.hoy_de_la_unidad(q.unidad);
+  v_zona := app.zona_horaria_unidad(q.unidad);
+  return jsonb_build_object(
+    'hoy', v_hoy,
+    'zona', v_zona,
+    'servicio', (select jsonb_build_object('id', h.id, 'nombre', h.nombre, 'abreviatura', h.abreviatura, 'color', h.color)
+                   from public.servicios_hospital h where h.id = q.servicio_hospital and h.unidad_id = q.unidad),
+    'anotadas_hoy', (select count(*) from public.colegiada_pendientes c
+                      where c.unidad_id = q.unidad and c.servicio_hospital_id = q.servicio_hospital
+                        and c.anotada_por = q.personal_id
+                        and (c.creado_en at time zone v_zona)::date = v_hoy),
+    'pendientes', coalesce((select jsonb_agg(app.colegiada_pendiente_json(c) order by c.creado_en)
+                              from public.colegiada_pendientes c
+                             where c.unidad_id = q.unidad and c.servicio_hospital_id = q.servicio_hospital
+                               and c.estado = 'pendiente'), '[]'::jsonb),
+    'en_tablero', coalesce((select jsonb_agg(jsonb_build_object(
+                               'programacion_id', p.id, 'version', p.version, 'fecha', p.fecha,
+                               'inicio_min', (extract(epoch from (p.inicio at time zone v_zona) - p.fecha::timestamp) / 60)::integer,
+                               'duracion_min', (extract(epoch from p.fin - p.inicio) / 60)::integer,
+                               'sala', s.nombre, 'estado', p.estado, 'tramo', app.colegiada_tramo_de(p),
+                               'paciente', o.paciente_nombre, 'edad', o.edad, 'diagnostico', o.diagnostico_texto,
+                               'procedimiento', o.procedimiento_texto,
+                               'pendiente_id', (select c.id from public.colegiada_pendientes c
+                                                 where c.unidad_id = q.unidad and c.programacion_id = p.id))
+                             order by p.inicio)
+                              from public.programaciones_quirofano p
+                              join public.salas s on s.id = p.sala_id and s.unidad_id = p.unidad_id
+                              join public.cirugias_otros_servicios o on o.id = p.cirugia_otro_id and o.unidad_id = p.unidad_id
+                             where p.unidad_id = q.unidad and p.servicio_hospital_id = q.servicio_hospital
+                               and p.liberada_en is null and p.fecha >= v_hoy), '[]'::jsonb));
+end $$;

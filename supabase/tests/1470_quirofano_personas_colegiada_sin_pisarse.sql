@@ -26,6 +26,7 @@ declare
   r jsonb;
 begin
   perform pg_temp.soy('ana');
+  assert app.directorio_colegiada() ->> 'zona' is not null;
   -- La primera vez aún no tiene ficha: se ve su servicio adivinado y lo demás, vacío.
   execute format(q, '{"cargo": "Adscrita"}', null, '{"cargo": null}', null);
   assert pg_temp.p() = 'Uróloga Ficticia|colegiada_medico|Adscrita|uro|-|-|ninguno', pg_temp.p();
