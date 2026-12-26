@@ -412,7 +412,13 @@ begin
     ('app.paciente_por_nss(text, text)', '{authenticated}'),
     ('app.fn_actualizar_agregado(uuid, text, text, text)', '{authenticated}'),
     -- Pantallas del censo (0070)
-    ('app.fn_deshacer_pendiente(uuid)', '{authenticated}'),
+    ('app.fn_deshacer_pendiente(uuid, uuid)', '{authenticated}'),
+    -- 1411: «Deshacer» de lo propio en Pendientes, y las fotos de cada uno.
+    ('app.pendiente_siguiente(public.pendientes)', '{}'),
+    ('app.fn_deshacer_asignacion(uuid, uuid, uuid)', '{authenticated}'),
+    ('app.fn_deshacer_foto(uuid)', '{authenticated}'),
+    ('app.fn_deshacer_bateria(uuid)', '{authenticated}'),
+    ('app.fotos_del_pendiente(uuid)', '{authenticated}'),
     -- Jefatura (0030–0031)
     ('app.fn_ordenar_rol(uuid[])', '{authenticated}'),
     ('app.rol_del_servicio(date)', '{authenticated}'),

@@ -482,6 +482,9 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"cirugias_de_la_guardia":
+{ Args: { "p_dia": string }; Returns: Json
+                           },
 "cirugias_futuras_en_sala":
 { Args: { "p_sala": string }; Returns: number
                            },
@@ -1793,6 +1796,12 @@ export type Database = {
 "fn_deshacer_antecedente":
 { Args: { "p_antes": (string)[],"p_clave"?: string,"p_deshace": string,"p_estancia": string,"p_pregunta": string,"p_quedo": (string)[] }; Returns: Json
                            },
+"fn_deshacer_asignacion":
+{ Args: { "p_clave"?: string,"p_pendiente": string,"p_quedo": string }; Returns: Json
+                           },
+"fn_deshacer_bateria":
+{ Args: { "p_bateria": string }; Returns: Json
+                           },
 "fn_deshacer_cambio":
 { Args: { "p_lote": string }; Returns: Json
                            },
@@ -1819,6 +1828,9 @@ export type Database = {
 "fn_deshacer_excel_material":
 { Args: { "p_importacion": string,"p_version": number }; Returns: number
                            },
+"fn_deshacer_foto":
+{ Args: { "p_archivo": string }; Returns: Json
+                           },
 "fn_deshacer_inicio_protocolo":
 { Args: { "p_inicio": string }; Returns: Json
                            },
@@ -1832,7 +1844,7 @@ export type Database = {
 { Args: { "p_pendiente": string }; Returns: Json
                            },
 "fn_deshacer_pendiente":
-{ Args: { "p_pendiente": string }; Returns: Json
+{ Args: { "p_clave"?: string,"p_pendiente": string }; Returns: Json
                            },
 "fn_deshacer_respuesta_de_imagen":
 { Args: { "p_pendiente": string }; Returns: Json
@@ -2758,6 +2770,9 @@ export type Database = {
 "fotos_de_pendientes":
 { Args: { "p_estancia": string }; Returns: Json
                            },
+"fotos_del_pendiente":
+{ Args: { "p_pendiente": string }; Returns: Json
+                           },
 "fotos_guardadas":
 { Args: { "p_pendiente": string }; Returns: number
                            },
@@ -3271,6 +3286,9 @@ export type Database = {
                            },
 "llegada_urgencias_aproximada":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: boolean
+                           },
+"lo_cerro_el_egreso":
+{ Args: { "p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']>,"p_captura": string }; Returns: boolean
                            },
 "lunes_de":
 { Args: { "p_fecha": string }; Returns: string
@@ -4182,6 +4200,14 @@ export type Database = {
 "pendiente_se_cierra_haciendo":
 { Args: { "p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: string
                            },
+"pendiente_siguiente":
+{ Args: { "p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: Database["public"]['Tables']["pendientes"]['Row']
+                          SetofOptions: {
+        from: "pendientes"
+        to: "pendientes"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "pendiente_ya_cerrado_por_mi":
 { Args: { "p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: boolean
                            },
@@ -10972,14 +10998,14 @@ isOneToOne: false
                   ]
                 },"pendientes": {
                   Row: {
-                    "actualizado_en": string,"anterior_id": string | null,"cerrado_en": string | null,"cerrado_por": string | null,"cierre_decision": Database["public"]['Enums']["decision_pendiente"] | null,"cierre_nota": string | null,"creado_en": string,"creado_por": string | null,"datos": NonNullable<Json>,"del_jefe": boolean,"descripcion": string | null,"estado": Database["public"]['Enums']["estado_pendiente"],"estancia_id": string,"guardia_dia": string | null,"guardia_id": string | null,"id": string,"nacio_de": string | null,"nacio_en": string,"origen": Database["public"]['Enums']["origen_pendiente"],"proceso_desde": string,"regla_clave": string | null,"servicio_id": string,"tipo": Database["public"]['Enums']["tipo_pendiente"],"unidad_id": string,"version": number,"visto_en": string | null,"visto_por": string | null
+                    "actualizado_en": string,"anterior_id": string | null,"cerrado_al_egreso": boolean,"cerrado_en": string | null,"cerrado_por": string | null,"cierre_decision": Database["public"]['Enums']["decision_pendiente"] | null,"cierre_nota": string | null,"creado_en": string,"creado_por": string | null,"datos": NonNullable<Json>,"del_jefe": boolean,"descripcion": string | null,"estado": Database["public"]['Enums']["estado_pendiente"],"estancia_id": string,"guardia_dia": string | null,"guardia_id": string | null,"id": string,"nacio_de": string | null,"nacio_en": string,"origen": Database["public"]['Enums']["origen_pendiente"],"proceso_desde": string,"regla_clave": string | null,"servicio_id": string,"tipo": Database["public"]['Enums']["tipo_pendiente"],"unidad_id": string,"version": number,"visto_en": string | null,"visto_por": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "actualizado_en"?: string,"anterior_id"?: string | null,"cerrado_en"?: string | null,"cerrado_por"?: string | null,"cierre_decision"?: Database["public"]['Enums']["decision_pendiente"] | null,"cierre_nota"?: string | null,"creado_en"?: string,"creado_por"?: string | null,"datos"?: NonNullable<Json>,"del_jefe"?: boolean,"descripcion"?: string | null,"estado"?: Database["public"]['Enums']["estado_pendiente"],"estancia_id": string,"guardia_dia"?: string | null,"guardia_id"?: string | null,"id"?: string,"nacio_de"?: string | null,"nacio_en"?: string,"origen": Database["public"]['Enums']["origen_pendiente"],"proceso_desde"?: string,"regla_clave"?: string | null,"servicio_id": string,"tipo": Database["public"]['Enums']["tipo_pendiente"],"unidad_id": string,"version"?: number,"visto_en"?: string | null,"visto_por"?: string | null
+                    "actualizado_en"?: string,"anterior_id"?: string | null,"cerrado_al_egreso"?: boolean,"cerrado_en"?: string | null,"cerrado_por"?: string | null,"cierre_decision"?: Database["public"]['Enums']["decision_pendiente"] | null,"cierre_nota"?: string | null,"creado_en"?: string,"creado_por"?: string | null,"datos"?: NonNullable<Json>,"del_jefe"?: boolean,"descripcion"?: string | null,"estado"?: Database["public"]['Enums']["estado_pendiente"],"estancia_id": string,"guardia_dia"?: string | null,"guardia_id"?: string | null,"id"?: string,"nacio_de"?: string | null,"nacio_en"?: string,"origen": Database["public"]['Enums']["origen_pendiente"],"proceso_desde"?: string,"regla_clave"?: string | null,"servicio_id": string,"tipo": Database["public"]['Enums']["tipo_pendiente"],"unidad_id": string,"version"?: number,"visto_en"?: string | null,"visto_por"?: string | null
                   }
                   Update: {
-                    "actualizado_en"?: string,"anterior_id"?: string | null,"cerrado_en"?: string | null,"cerrado_por"?: string | null,"cierre_decision"?: Database["public"]['Enums']["decision_pendiente"] | null,"cierre_nota"?: string | null,"creado_en"?: string,"creado_por"?: string | null,"datos"?: NonNullable<Json>,"del_jefe"?: boolean,"descripcion"?: string | null,"estado"?: Database["public"]['Enums']["estado_pendiente"],"estancia_id"?: string,"guardia_dia"?: string | null,"guardia_id"?: string | null,"id"?: string,"nacio_de"?: string | null,"nacio_en"?: string,"origen"?: Database["public"]['Enums']["origen_pendiente"],"proceso_desde"?: string,"regla_clave"?: string | null,"servicio_id"?: string,"tipo"?: Database["public"]['Enums']["tipo_pendiente"],"unidad_id"?: string,"version"?: number,"visto_en"?: string | null,"visto_por"?: string | null
+                    "actualizado_en"?: string,"anterior_id"?: string | null,"cerrado_al_egreso"?: boolean,"cerrado_en"?: string | null,"cerrado_por"?: string | null,"cierre_decision"?: Database["public"]['Enums']["decision_pendiente"] | null,"cierre_nota"?: string | null,"creado_en"?: string,"creado_por"?: string | null,"datos"?: NonNullable<Json>,"del_jefe"?: boolean,"descripcion"?: string | null,"estado"?: Database["public"]['Enums']["estado_pendiente"],"estancia_id"?: string,"guardia_dia"?: string | null,"guardia_id"?: string | null,"id"?: string,"nacio_de"?: string | null,"nacio_en"?: string,"origen"?: Database["public"]['Enums']["origen_pendiente"],"proceso_desde"?: string,"regla_clave"?: string | null,"servicio_id"?: string,"tipo"?: Database["public"]['Enums']["tipo_pendiente"],"unidad_id"?: string,"version"?: number,"visto_en"?: string | null,"visto_por"?: string | null
                   }
                   Relationships: [
                     {
