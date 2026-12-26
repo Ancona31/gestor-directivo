@@ -1,0 +1,595 @@
+<!doctype html>
+<html lang="es-MX" data-apariencia="clara">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Diagnóstico y operación sin volver a escribir</title>
+<link rel="icon" href="data:,">
+<style>
+/* Tokens copiados de src/app/globals.css (claro y oscuro, tema de fábrica). */
+:root{
+  color-scheme:light;
+  --font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Segoe UI",Roboto,sans-serif;
+  --font-mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --fondo:#f2f2f7;--superficie:#fff;--hundida:#f2f2f7;--resaltado:#d1d1d6;
+  --relleno:rgb(118 118 128/.12);--relleno-fuerte:rgb(120 120 128/.2);
+  --texto:#000;--texto-2:#58585d;--texto-3:#616166;--texto-4:#b8b8bd;
+  --separador:rgb(60 60 67/.17);--foco:#0071e3;
+  --acento:#0060c9;--acento-solido:#0071e3;--sobre-acento:#fff;--acento-suave:#dcebff;
+  --verde:#1e7f37;--verde-suave:#dff6e4;--verde-texto:#1b7a34;
+  --naranja-suave:#ffeed6;--naranja-texto:#a33f00;
+  --rojo:#d70015;--rojo-suave:#ffe0de;--rojo-texto:#c4140c;
+  --segmento:#fff;--sombra-tarjeta:0 0 0 .5px rgb(0 0 0/.07);
+  --barra:rgb(250 250 252/.86);
+}
+[data-apariencia="oscura"]{
+  color-scheme:dark;
+  --fondo:#000;--superficie:#1c1c1e;--hundida:#2c2c2e;--resaltado:#3a3a3c;
+  --relleno:rgb(118 118 128/.24);--relleno-fuerte:rgb(120 120 128/.36);
+  --texto:#fff;--texto-2:#aeaeb2;--texto-3:#98989f;--texto-4:#5a5a5f;
+  --separador:rgb(84 84 88/.6);--foco:#3b9bff;
+  --acento:#3b9bff;--acento-suave:#13314f;
+  --verde:#30d158;--verde-suave:#1d3a25;--verde-texto:#30d158;
+  --naranja-suave:#42301a;--naranja-texto:#ff9f0a;
+  --rojo:#e5251b;--rojo-suave:#44201f;--rojo-texto:#ff6961;
+  --segmento:#636366;--sombra-tarjeta:0 0 0 .5px rgb(255 255 255/.09);
+  --barra:rgb(22 22 24/.88);
+}
+*{box-sizing:border-box;margin:0}
+html{-webkit-text-size-adjust:100%;scroll-padding:135px 0 40px}
+body{background:var(--fondo);color:var(--texto);font:400 1.0625rem/1.375rem var(--font-sans);letter-spacing:-.022em;-webkit-font-smoothing:antialiased;overflow-wrap:break-word}
+button,input,textarea{font:inherit;letter-spacing:inherit;color:inherit}
+button{border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+ul{list-style:none;padding:0}
+[hidden]{display:none!important}
+:focus-visible{outline:2px solid var(--foco);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.pie{font-size:.8125rem;line-height:1.125rem;letter-spacing:-.01em;color:var(--texto-2)}
+svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* Página de la maqueta */
+.pagina{max-width:1180px;margin:0 auto;padding:18px 16px 56px;display:grid;gap:20px}
+.cab{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+h1{font-size:1.75rem;line-height:2.125rem;font-weight:700;letter-spacing:-.03em;text-wrap:balance}
+h2{font-size:1.375rem;line-height:1.75rem;font-weight:700;letter-spacing:-.03em}
+.sub{color:var(--texto-2);margin-top:4px;max-width:62ch}
+.mandos{position:sticky;top:0;z-index:20;margin:0 -16px;padding:10px 16px;background:var(--barra);backdrop-filter:blur(20px) saturate(180%);-webkit-backdrop-filter:blur(20px) saturate(180%);border-bottom:.5px solid var(--separador);display:grid;gap:8px}
+.linea{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.seg{position:relative;display:inline-grid;grid-auto-flow:column;grid-auto-columns:1fr;border-radius:10px;background:var(--relleno);padding:2px}
+.seg button{min-height:34px;padding:0 12px;border-radius:8px;font-size:.875rem;font-weight:500;white-space:nowrap;position:relative}
+.seg button::after{content:"";position:absolute;inset:-5px 0}
+.seg button[aria-pressed=true]{background:var(--segmento);font-weight:600;box-shadow:0 3px 8px rgb(0 0 0/.12),0 0 0 .5px rgb(0 0 0/.04)}
+.seg button:active{opacity:.6}
+.seg.todo{display:grid;width:100%}
+.seg[data-apagado]{opacity:.45}
+.boton{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:36px;padding:0 14px;border-radius:99px;font-size:.9375rem;font-weight:600;letter-spacing:-.015em;position:relative;white-space:nowrap;transition:transform .1s ease-out}
+.boton::after{content:"";position:absolute;inset:-4px 0}
+.boton:active{transform:scale(.97)}
+.gris{background:var(--relleno);color:var(--acento)}
+.tintado{background:var(--acento-suave);color:var(--acento)}
+.caso[aria-pressed=true]{background:var(--acento-solido);color:var(--sobre-acento)}
+.zona{display:grid;gap:20px;align-items:start;grid-template-columns:minmax(0,1fr)}
+.lateral{display:grid;gap:12px;min-width:0}
+.tarjeta{background:var(--superficie);border-radius:22px;box-shadow:var(--sombra-tarjeta);padding:16px;display:grid;gap:10px;min-width:0}
+.tarjeta h3{font-size:1.0625rem;font-weight:600}
+.cuentas{display:flex;gap:22px;align-items:baseline}
+.cuentas b{font-size:2.125rem;line-height:2.4rem;font-weight:700;letter-spacing:-.035em;font-variant-numeric:tabular-nums}
+.cuentas span{color:var(--texto-2);font-size:.9375rem}
+.reco{display:inline-flex;align-items:center;min-height:24px;border-radius:12px;padding:0 10px;background:var(--verde-suave);color:var(--verde-texto);font-size:.8125rem;font-weight:600}
+.reglas li{position:relative;padding-left:14px;font-size:.9375rem;line-height:1.25rem}
+.reglas li+li{margin-top:6px}
+.reglas li::before{content:"";position:absolute;left:0;top:.5rem;width:5px;height:5px;border-radius:50%;background:var(--texto-4)}
+
+/* La pantalla de la app */
+.marco{width:100%;margin:0 auto;border-radius:28px;background:var(--fondo);box-shadow:0 0 0 1px var(--separador),0 18px 60px rgb(0 0 0/.1);overflow:clip;min-width:0}
+.marco[data-vista=telefono]{max-width:390px}
+.app{padding:14px 16px 0;display:grid;gap:18px}
+.app-cab{display:grid;gap:2px}
+.volver{display:flex;align-items:center;gap:2px;color:var(--acento);min-height:32px;margin-left:-6px}
+.app-cab strong{font-size:1.75rem;line-height:2.125rem;letter-spacing:-.03em}
+.pasos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.pasos span{display:flex;align-items:center;justify-content:center;gap:4px;min-height:44px;border-bottom:3px solid var(--separador);font-size:14px;font-weight:600;color:var(--texto-2)}
+.pasos [data-hecho]{border-color:var(--verde);color:var(--verde-texto)}
+.pasos [data-aqui]{border-color:var(--acento-solido);color:var(--acento)}
+.grupo{display:grid;gap:6px;min-width:0}
+.grupo>h4{padding:0 16px;font-size:.8125rem;line-height:1.125rem;font-weight:600;letter-spacing:.02em;color:var(--texto-2);text-transform:uppercase}
+.caja{background:var(--superficie);border-radius:22px;padding:16px;display:grid;gap:20px;min-width:0}
+.busc{display:grid;gap:12px;min-width:0}
+.campo{display:grid;gap:6px;min-width:0}
+.campo>label{padding:0 4px;font-size:.8125rem;line-height:1.125rem;font-weight:600;letter-spacing:-.01em;color:var(--texto-2)}
+.campo>label span{font-weight:400}
+.control{width:100%;min-height:44px;border:0;border-radius:12px;background:var(--relleno);padding:10px 14px;font-size:1.0625rem;line-height:1.375rem;appearance:none;-webkit-appearance:none}
+.control::placeholder{color:var(--texto-3);opacity:1}
+.control:focus-visible{outline:0;background:var(--superficie);box-shadow:0 0 0 2px var(--foco)}
+textarea.control{resize:none;field-sizing:content;min-height:64px;display:block}
+.p2 textarea.control{min-height:44px}
+.lupa{position:relative}.lupa svg{position:absolute;left:12px;top:13px;color:var(--texto-3);pointer-events:none}.lupa .control{padding-left:36px}
+.lista{max-height:min(22rem,50vh);overflow-y:auto;overscroll-behavior:contain;border-radius:16px;scrollbar-width:thin}
+.lista li{position:relative;display:flex;align-items:center;gap:12px;min-height:44px;padding:8px 16px;cursor:pointer;user-select:none}
+.lista li::after{content:"";position:absolute;left:16px;right:0;bottom:0;height:.5px;background:var(--separador)}
+.lista li:last-child::after{display:none}
+.lista li[aria-selected=true],.lista li:active{background:var(--resaltado)}
+.lista li span{flex:1;min-width:0}.marco[data-vista=compu] .lista li span{font-size:.9375rem;line-height:1.25rem}
+.lista code,.elegido code{font:400 .9375rem/1.25rem var(--font-mono);color:var(--texto-2);letter-spacing:-.015em}
+.elegido{display:flex;align-items:center;gap:12px;min-height:44px;padding:8px 0 8px 16px;border-radius:16px}
+.elegido code{font-size:1.0625rem;font-weight:600;color:var(--texto)}
+.elegido span{flex:1;min-width:0;font-size:.9375rem;line-height:1.25rem;color:var(--texto-2)}
+.p2 .elegido{padding-left:4px}
+.nota{padding:0 4px;font-size:.8125rem;line-height:1.125rem;letter-spacing:-.01em;color:var(--texto-2)}
+.error{color:var(--rojo-texto);font-weight:500}
+.aviso{color:var(--naranja-texto)}
+.fila-bot{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:0 4px}
+.frases{display:flex;flex-wrap:wrap;gap:8px}
+.frases .boton{white-space:normal;text-align:left;min-height:44px;border-radius:22px;padding:8px 14px}
+.frases .boton::after{display:none}
+.lado{display:grid;gap:8px}
+.lado>span{font-weight:600}
+.bf{position:sticky;bottom:0;z-index:5;margin:0 -16px;padding:10px 16px;border-top:.5px solid var(--separador);background:var(--superficie);display:flex;gap:12px;align-items:center}
+.bf .pie{flex:1}
+.bf button{min-height:44px;border-radius:99px;padding:8px 20px;font-weight:600;background:var(--acento-solido);color:var(--sobre-acento)}
+.bf button[data-falta]{background:var(--relleno);color:var(--texto)}
+[data-vista=telefono] .bf .pie{display:none}
+[data-vista=telefono] .bf button{width:100%;min-height:48px;border-radius:14px}
+[data-vista=compu] .solo-tel{display:none}
+[data-vista=compu] .app{padding:20px 24px 0;gap:22px}[data-vista=compu] .bf{margin:0 -24px;padding:10px 24px}
+
+/* Papel de la programación oficial (src/lib/pdf/plantillas/quirofano/programacion-oficial.tsx): siempre en blanco. */
+.papel{background:#fff;color:#000;border-radius:4px;box-shadow:0 0 0 1px rgb(0 0 0/.14);font-family:Arial,Helvetica,sans-serif;font-size:11.5px;line-height:14.5px;letter-spacing:0;overflow:clip}
+.papel .r{display:grid;grid-template-columns:44px minmax(0,.9fr) minmax(0,1.25fr) minmax(0,1.25fr);border-top:.5px solid #777}
+.papel .r:first-child{border-top:0}
+.papel .cab-p{background:#e9e9e9;font-weight:700;font-size:9px;letter-spacing:-.02em}
+.papel .r>div{padding:5px;border-left:.5px solid #777;min-width:0;overflow-wrap:anywhere}
+.papel .r>div:first-child{border-left:0}
+.papel i{font-style:normal;color:#777}
+.trio{display:grid;gap:14px}
+.trio .quien{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;font-size:.9375rem;font-weight:600;margin-bottom:6px}
+.trio .quien small{font-weight:400;color:var(--texto-2);font-size:.8125rem}
+.casos-lado{display:grid;gap:16px}
+
+.tabla{display:grid;gap:14px}
+.tabla .caso-t{display:grid;gap:6px}
+.tabla .celdas{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.tabla .celda{border-radius:12px;background:var(--relleno);padding:8px 4px;text-align:center;font-size:.75rem;line-height:1rem;color:var(--texto-2);min-width:0}
+.tabla .celda b{display:block;font-size:1.25rem;line-height:1.5rem;color:var(--texto);font-variant-numeric:tabular-nums;letter-spacing:-.025em}
+.tabla .celda strong{display:block;color:var(--texto);font-weight:600;min-height:2rem}
+.tabla .celda[data-reco]{background:var(--verde-suave)}
+.decidir{padding-left:22px;display:grid;gap:8px}
+@media(min-width:900px){
+  .zona{grid-template-columns:minmax(0,1fr) 380px}
+  .lateral{position:sticky;top:140px}
+  .casos-lado{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .seg.todo{width:auto;display:inline-grid}
+  .tabla{grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+}
+@media(max-width:480px){.papel{font-size:10.5px;line-height:13.5px}.papel .r{grid-template-columns:36px minmax(0,.8fr) minmax(0,1.15fr) minmax(0,1.35fr)}.papel .r>div{padding:5px 4px}.tabla .celda strong{min-height:3rem}.seg.todo button{padding:0 3px;font-size:.8125rem;letter-spacing:-.03em}.mandos .linea:nth-child(2) .seg button{padding:0 9px;font-size:.8125rem}.marco{border-radius:24px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="pagina">
+  <header class="cab">
+    <div>
+      <h1>Diagnóstico y operación sin volver a escribir</h1>
+      <p class="sub">Maqueta para tocar. Pacientes inventados. Los códigos y las listas son los del catálogo de la app.</p>
+    </div>
+    <button class="boton gris" id="tema" type="button">Oscuro</button>
+  </header>
+
+  <nav class="mandos" aria-label="Qué ver">
+    <div class="seg todo" id="modos" role="group" aria-label="Propuesta">
+      <button data-v="hoy" type="button">Hoy</button><button data-v="p1" type="button">1 Ya puesto</button><button data-v="p2" type="button">2 Un renglón</button><button data-v="p3" type="button">3 Con frases</button>
+    </div>
+    <div class="linea">
+      <div class="seg" id="flujos" role="group" aria-label="Pantalla"><button data-v="solicitar" type="button">Solicitar</button><button data-v="programar" type="button">Programar</button></div>
+      <div class="seg" id="lados" role="group" aria-label="El lado"><button data-v="A" type="button">Lado A</button><button data-v="B" type="button">Lado B</button></div>
+    </div>
+    <p class="pie" id="cuenta-barra"></p>
+  </nav>
+
+  <section class="grupo" aria-label="Pruebas" style="gap:10px">
+    <p id="que-es" class="sub" style="margin:0"></p>
+    <div class="linea" id="casos">
+      <button class="boton gris caso" data-v="apendicitis" type="button">Apendicitis</button>
+      <button class="boton gris caso" data-v="hernia" type="button">Hernia inguinal</button>
+      <button class="boton gris caso" data-v="cadera" type="button">Cadera</button>
+    </div>
+    <p class="pie" id="pista"></p>
+    <div class="linea"><button class="boton tintado" id="solo" type="button">Verlo solo</button><button class="boton gris" id="otra" type="button">Empezar de cero</button></div>
+    <div class="linea"><div class="seg" id="vistas" role="group" aria-label="Tamaño"><button data-v="telefono" type="button">Teléfono</button><button data-v="compu" type="button">Computadora</button></div></div>
+  </section>
+
+  <div class="zona">
+    <div class="marco" id="marco"><div class="app" id="app"></div></div>
+    <aside class="lateral">
+      <section class="tarjeta" aria-label="Contador">
+        <div class="cuentas"><span><b id="n-toques">0</b> toques</span><span><b id="n-teclas">0</b> teclas</span></div>
+        <p class="pie" id="contra"></p>
+      </section>
+      <section class="tarjeta">
+        <h3>Así sale en la programación oficial</h3>
+        <div class="papel" id="papel-vivo"></div>
+      </section>
+      <section class="tarjeta" id="explica"></section>
+    </aside>
+  </div>
+
+  <section class="tarjeta">
+    <h2>Toques y teclas de cada una</h2>
+    <p class="pie" id="tabla-pie"></p>
+    <div class="tabla" id="tabla"></div>
+  </section>
+
+  <section class="tarjeta">
+    <h2>El lado, en la programación oficial</h2>
+    <p class="pie">Hoy la respuesta se guarda, pero ni la programación, ni el tablero, ni las hojas la enseñan. Solo la usa Piso cuando el paciente se queda internado después de operarse.</p>
+    <div class="casos-lado" id="casos-lado"></div>
+  </section>
+
+  <section class="tarjeta">
+    <h2>Lo que falta que decidas</h2>
+    <ol class="decidir">
+      <li>¿Cuál propuesta: 1, 2 o 3? Recomendada: la 1.</li>
+      <li>El lado: ¿A (sin pregunta y ya) o B (sin pregunta, se escribe solo cuando se sabe y avisa sin detener)? Recomendada: la B.</li>
+      <li>Hoy no se acepta un complemento igual al nombre del código. «Apendicectomía laparoscópica» se rechaza porque así se llama el 47.01. ¿Lo aceptamos si tú lo escribiste? Recomendado: sí.</li>
+      <li>El 18 de diciembre quedó que lo escrito se ofrecía con un botón y nunca se ponía solo. Esto lo cambia. ¿De acuerdo?</li>
+    </ol>
+  </section>
+</div>
+
+<script>
+"use strict";
+const CAT={"nombres":{"K38.3":"Fístula del apéndice","K38.2":"Divertículo del apéndice","K38.0":"Hiperplasia del apéndice","C18.1":"Tumor maligno del apéndice","D12.1":"Tumor benigno del apéndice","T50.5":"Envenenamiento por depresores del apetito","K38.9":"Enfermedad del apéndice, no especificada","Q20.6":"Isomerismo de los apéndices auriculares","K37.X":"Apendicitis, no especificada","D37.3":"Tumor de comportamiento incierto o desconocido del apéndice","K35.3":"Apendicitis aguda con peritonitis localizada","K35.2":"Apendicitis aguda con peritonitis generalizada","K36.X":"Otros tipos de apendicitis","K35.8":"Otras apendicitis agudas, y las no especificadas","K35":"Apendicitis aguda","K35.9":"Apendicitis aguda, no especificada","K35.1":"Apendicitis aguda con absceso peritoneal","K35.0":"Apendicitis aguda con peritonitis generalizada","L04.0":"Linfadenitis aguda de cara, cabeza y cuello","T81.4":"Infección consecutiva a procedimiento, no clasificada en otra parte","S01.3":"Herida del oído","S31.2":"Herida del pene","S51.0":"Herida del codo","S41.1":"Herida del brazo","S71.1":"Herida del muslo","S41.0":"Herida del hombro","S21.0":"Herida de la mama","K43.2":"Hernia incisional sin obstrucción o gangrena","K42.9":"Hernia umbilical sin obstrucción ni gangrena","K43.5":"Hernia paraestomal sin obstrucción o gangrena","K42.0":"Hernia umbilical con obstrucción, sin gangrena","K43.0":"Hernia incisional con obstrucción, sin gangrena","K43.3":"Hernia paraestomal con obstrucción, sin gangrena","K44.9":"Hernia diafragmática sin obstrucción ni gangrena","K44.0":"Hernia diafragmática con obstrucción, sin gangrena","K40.2":"Hernia inguinal bilateral, sin obstrucción ni gangrena","K40.0":"Hernia inguinal bilateral con obstrucción, sin gangrena","K40.9":"Hernia inguinal unilateral o no especificada, sin obstrucción ni gangrena","K40.3":"Hernia inguinal unilateral o no especificada, con obstrucción, sin gangrena","K43.1":"Hernia incisional con gangrena","K40.1":"Hernia inguinal bilateral, con gangrena","K40.4":"Hernia inguinal unilateral o no especificada, con gangrena","K40":"Hernia inguinal","A58.X":"Granuloma inguinal","B35.6":"Tiña inguinal [tinea cruris]","C77.4":"Tumor maligno de los ganglios linfáticos de la región inguinal y del miembro inferior","K56":"Ileo paralítico y obstrucción intestinal sin hernia","S32.2":"Fractura del cóccix","M16.1":"Otra coxartrosis primaria","M16.9":"Coxartrosis, no especificada","M16.0":"Coxartrosis primaria, bilateral","M91.2":"Coxa plana","J20.3":"Bronquitis aguda debida a virus coxsackie","M16.5":"Otra coxartrosis postraumática","M16.4":"Coxartrosis postraumática, bilateral","M16.6":"Otra coxartrosis secundaria, bilateral","M16.2":"Coxartrosis a consecuencia de displasia, bilateral","M16.3":"Otras coxartrosis displásicas","M17.1":"Otras gonartrosis primarias","M17.9":"Gonartrosis, no especificada","M17.0":"Gonartrosis primaria, bilateral","M19.9":"Artrosis, no especificada","M84.1":"Falta de consolidación de fractura [seudoartrosis]","M96.0":"Seudoartrosis consecutiva a fusión o artrodesis","M73.0":"Bursitis gonocócica","A54.5":"Faringitis gonocócica","K67.1":"Peritonitis gonocócica","A54.3":"Infección gonocócica del ojo","A54.9":"Infección gonocócica, no especificada","M17.2":"Gonartrosis postraumática, bilateral","M17.5":"Otras gonartrosis secundarias","M17.3":"Otras gonartrosis postraumáticas","M17.4":"Otras gonartrosis secundarias, bilaterales","M17":"Gonartrosis [artrosis de la rodilla]","S32.1":"Fractura del sacro","S32.5":"Fractura del pubis","S62.5":"Fractura del pulgar","S22.3":"Fractura de costilla","S82.0":"Fractura de la rótula","S22.2":"Fractura del esternón","S42.1":"Fractura del omóplato","S72.0":"Fractura del cuello del fémur","S92.0":"Fractura del calcáneo","S42.0":"Fractura de la clavícula","S32.4":"Fractura del acetábulo","S72.1":"Fractura pertrocanteriana","S72.2":"Fractura subtrocanteriana","S62.1":"Fractura de otro(s) hueso(s) del carpo","S52.1":"Fractura de la epífisis superior del radio","S02.8":"Fractura de otros huesos del cráneo y de la cara","T02.0":"Fracturas que afectan la cabeza con el cuello","S62.6":"Fractura de otro dedo de la mano","S92.5":"Fractura de los huesos de otro(s) dedo(s) del pie","S22.0":"Fractura de vértebra torácica","S82.2":"Fractura de la diáfisis de la tibia","S72.3":"Fractura de la diáfisis del fémur","S52.3":"Fractura de la diáfisis del radio","S42.3":"Fractura de la diáfisis del húmero","S52.2":"Fractura de la diáfisis del cúbito","S92.4":"Fractura de los huesos del dedo gordo","K31.4":"Divertículo gástrico","Q38.7":"Divertículo faríngeo","Q43.0":"Divertículo de meckel","Q39.6":"Divertículo del esófago","N32.3":"Divertículo de la vejiga","N36.1":"Divertículo de la uretra","H50.1":"Estrabismo concomitante divergente","K22.5":"Divertículo del esófago, adquirido","M72.0":"Fibromatosis de la aponeurosis palmar [Dupuytren]","I49.5":"Síndrome del seno enfermo","J43.1":"Enfisema panlobular","J98.2":"Enfisema intersticial","J43.2":"Enfisema centrolobular","J98.3":"Enfisema compensatorio","J43.9":"Enfisema, no especificado","Z76.3":"Persona sana que acompaña al enfermo","A69.2":"Enfermedad de lyme","K90.0":"Enfermedad celíaca","C84.1":"Enfermedad de sézary","G60.1":"Enfermedad de refsum","M02.3":"Enfermedad de reiter","Z71.1":"Persona que teme estar enferma, a quien no se hace diagnóstico","U97.X":"Enfermeded febril exantemática","M35.2":"Enfermedad de behcet","B00.7":"Enfermedad herpética diseminada","F02.0":"Demencia en la enfermedad de pick","F02.3":"Demencia en la enfermedad de parkinson","F02.2":"Demencia en la enfermedad de huntington","K50.0":"Enfermedad de crohn del intestino delgado","A39.5":"Enfermedad cardíaca debida a meningococo","M11.0":"Enfermedad por depósito de hidroxiapatita","K92.9":"Enfermedad del sistema digestivo, no especificada","B57.3":"Enfermedad de chagas (crónica) que afecta al sistema digestivo","K57.4":"Enfermedad diverticular de ambos intestinos con perforación y absceso","K57.2":"Enfermedad diverticular del intestino grueso con perforación y absceso","K57.0":"Enfermedad diverticular del intestino delgado con perforación y absceso","K57.5":"Enfermedad diverticular de ambos intestinos, sin perforación ni absceso","K57.3":"Enfermedad diverticular del intestino grueso sin perforación ni absceso","K57.1":"Enfermedad diverticular del intestino delgado sin perforación ni absceso","K57.8":"Enfermedad diverticular del intestino, parte no especificada, con perforación y absceso","K57.9":"Enfermedad diverticular del intestino, parte no especificada, sin perforación ni absceso","S52.5":"Fractura de la epífisis inferior del radio","S12.7":"Fracturas múltiples de columna cervical","S22.1":"Fracturas múltiples de columna torácica","S33.5":"Esguinces y torceduras de la columna lumbar","S13.4":"Esguinces y torceduras de la columna cervical","S32.7":"Fracturas múltiples de la columna lumbar y de la pelvis","T84.2":"Complicación mecánica de dispositivo de fijación interna de otros huesos","S12.2":"Fractura de otras vértebras cervicales especificadas","A00.9":"Cólera, no especificado","Q44.4":"Quiste del colédoco","Z23.0":"Necesidad de inmunización sólo contra el cólera","A00.1":"Cólera debido a vibrio cholerae 01, biotipo el tor","A00.0":"Cólera debido a vibrio cholerae 01, biotipo cholerae","G83.4":"Síndrome de la cola de caballo","S34.3":"Traumatismo de la cola de caballo","C72.1":"Tumor maligno de la cola de caballo","K80.8":"Otras colelitiasis","K80":"Colelitiasis","K81.0":"Colecistitis aguda","K81.1":"Colecistitis crónica","K81.9":"Colecistitis, no especificada","K80.4":"Cálculo de conducto biliar con colecistitis","K80.2":"Cálculo de la vesícula biliar sin colecistitis","K80.1":"Cálculo de la vesícula biliar con otra colecistitis","K80.0":"Cálculo de la vesícula biliar con colecistitis aguda","K80.5":"Cálculo de conducto biliar sin colangitis ni colecistitis","N30.0":"Cistitis aguda","H26.4":"Catarata residual","H28.0":"Catarata diabética","H26.2":"Catarata complicada","H26.1":"Catarata traumática","H25.1":"Catarata senil nuclear","H26.9":"Catarata, no especificada","H25.0":"Catarata senil incipiente","H26.3":"Catarata inducida por drogas","H25.2":"Catarata senil, tipo morgagnian","H25.9":"Catarata senil, no especificada","H25.8":"Otras cataratas seniles","H25":"Catarata senil","K30.X":"Dispepsia funcional","K31.0":"Dilatación aguda del estómago","K31.1":"Estenosis pilórica hipertrófica del adulto","K31.2":"Estrechez o estenosis del estómago en reloj de arena","K31.3":"Espasmo del píloro, no clasificado en otra parte","K31.5":"Obstrucción del duodeno","K31.6":"Fístula del estómago y del duodeno","K41.0":"Hernia femoral bilateral, con obstrucción, sin gangrena","K41.1":"Hernia femoral bilateral, con gangrena","M10.0":"Gota idiopática","M10.1":"Gota saturnina","M10.2":"Gota inducida por drogas","M10.3":"Gota debida a alteración de la función renal","M10.4":"Otras gotas secundarias","M10.9":"Gota, no especificada","M11.1":"Condrocalcinosis familiar","M16.7":"Otras coxartrosis secundarias","S70.0":"Contusión de la cadera","S70.1":"Contusión del muslo","S70.7":"Traumatismos superficiales múltiples de la cadera y del muslo","S70.8":"Otros traumatismos superficiales de la cadera y del muslo","S70.9":"Traumatismo superficial de la cadera y del muslo, no especificado","S71.0":"Herida de la cadera","S71.7":"Heridas múltiples de la cadera y del muslo","S72.4":"Fractura de la epífisis inferior del fémur","S72.7":"Fracturas múltiples del fémur","S72.8":"Fractura de otras partes del fémur","S72.9":"Fractura del fémur, parte no especificada","02.01":"Apertura de sutura craneal","47.92":"Cierre de fístula de apéndice","86.26":"Ligadura de apéndice dérmico","47.99":"Otra operación sobre apéndice","46.14":"Apertura retardada de colostomía","46.24":"Apertura retardada de ileostomía","46.31":"Apertura retardada de otra enterostomía","37.36":"Excisión o destrucción de apéndice de aurícula izquierda [laa]","47.2X":"Drenaje de absceso apendicular","47.91":"Apendicostomía","47.09":"Otra apendicectomía","47.01":"Apendicectomía laparoscópica","47.19":"Otra apendicectomía incidental","47.11":"Apendicectomía incidental laparoscópica","23.73":"Apicectomía","45.7F":"Sigmoidectomía por laparoscopía","45.7C":"Hemicolectomía derecha por laparoscopía","45.7E":"Hemicolectomía izquierda por laparoscopía","51.23":"Colecistectomía laparoscópica","45.7B":"Ciegotomía laparoscópica","65.01":"Ooforotomía laparoscópica","68.61":"Histerectomía radical abdominal laparoscópica","45.72":"Cecectomía abierta y otra cecectomía","45.76":"Sigmoidectomía abierta y otra sigmoidectomía","45.73":"Hemicolectomía derecha abierta y otra hemicolectomía derecha","45.75":"Hemicolectomía izquierda abierta y otra hemicolectomía izquierda","46.91":"Miotomía del colon sigmoideo","46.92":"Miotomía de otras partes del colon","45.74":"Resección abierta de colon transverso y otra resección de colon transverso","45.7D":"Resección de colon transverso por laparoscopía","42.55":"Anastomosis esofágica intratorácica (o cervical) con interposición de colon","42.65":"Anastomosis esofágica pre (o retroesternal) con interposición de colon","85.84":"Colgajo sobre la mama","16.01":"Orbitotomía con colgajo óseo","51.71":"Sutura simple de colédoco","51.51":"Exploración de colédoco","51.63":"Otra extirpación de colédoco","51.96":"Extracción percutánea de cálculo en colédoco","51.62":"Extirpación de ampolla de vater (con reimplantación de colédoco) (ampulectomia)","45.82":"Colectomía intrabdominal total abierta","45.81":"Colectomía intrabdominal total laparoscópica","45.83":"Otra colectomía intrabdominal total y la no especificada","51.03":"Otra colecistostomía","51.04":"Otra colecistotomía","51.22":"Colecistectomía","51.92":"Cierre de colecistostomía","51.02":"Colecistostomía por trócar","51.21":"Otra colecistectomía parcial","51.24":"Colecistectomía parcial laparoscópica","57.6X":"Cistectomía parcial","76.45":"Otra ostectomía total de otro hueso facial","77.85":"Otra ostectomía, exéresis o excisión ósea parcial, fémur","77.82":"Otra ostectomía, exéresis o excisión ósea parcial, húmero","77.86":"Otra ostectomía, exéresis o excisión ósea parcial, rótula","83.86":"Plastia de cuadríceps","82.79":"Operación plástica sobre mano con injerto o implantación","82.72":"Operación plástica sobre mano con injerto de músculo o fascia","82.89":"Otras operaciones plásticas sobre mano","78.46":"Otra reparación u operaciones plásticas en el hueso, rótula","83.88":"Otras operaciones plásticas sobre tendón","83.89":"Otras operaciones plásticas sobre fascia","83.87":"Otras operaciones plásticas sobre músculo","78.42":"Otra reparación u operaciones plásticas en el hueso, húmero","78.45":"Otra reparación u operaciones plásticas en el hueso, fémur","78.47":"Otra reparación u operaciones plásticas en el hueso, tibia y peroné","81.65":"Vertebroplastia percutánea","35.96":"Valvuloplastia percutánea","11.64":"Otra queratoplastia penetrante","11.63":"Queratoplastia penetrante con autoinjerto","51.83":"Esfinteroplastía pancreática ( y biliar)","53.01":"Reparación abierta y otra reparación de hernia inguinal directa","53.02":"Reparación abierta y otra reparación de hernia inguinal indirecta","53.13":"Reparación abierta y otra reparación bilateral de hernia inguinal, una directa y otra indirecta","53.03":"Reparación abierta y otra reparación de hernia inguinal directa con injerto o prótesis","53.11":"Reparación abierta y otra reparación bilateral de hernia inguinal directa","53.04":"Reparación abierta y otra reparación de hernia inguinal indirecta con injerto o prótesis","53.0A":"Reparación laparoscópica de hernia inguinal directa con injerto o prótesis","40.24":"Extirpación de ganglio linfático inguinal","53.12":"Reparación abierta y otra reparación bilateral de hernia inguinal indirecta","53.0B":"Reparación laparoscópica de hernia inguinal indirecta con injerto o prótesis","53.14":"Reparación abierta y otra reparación bilateral de hernia inguinal directa con injerto o prótesis","53.1A":"Reparación laparoscópica bilateral de hernia inguinal directa con injerto o prótesis","53.05":"Reparación de hernia inguinal con injerto o prótesis no especificado de otra manera","53.00":"Reparación unilateral de hernia inguinal, no especificada de otra manera","53.10":"Reparación abierta y otra reparación bilateral de hernia inguinal, no especificada de otra manera","53.17":"Reparación bilateral de hernia inguinal con injerto o prótesis, no especificada de otra manera","86.22":"Desbridamiento excisional de herida, infección o quemadura","86.28":"Desbridamiento no excisional de herida, infección o quemadura","46.71":"Sutura de herida de duodeno","53.9X":"Otra reparación de hernia","16.81":"Reparación de herida de órbita","06.02":"Reapertura de herida de área tiroidea","46.75":"Sutura de herida de intestino grueso","46.42":"Reparación de hernia pericolostomia","53.29":"Otra herniorrafia de hernia crural unilateral","53.51":"Reparación de hernia incisional (eventración)","53.82":"Reparación de hernia parasternal (morgagni)","53.43":"Otra reparación laparoscópica de hernia umbilical","53.31":"Reparación bilateral de hernia crural con injerto o prótesis","53.21":"Reparación unilateral de hernia crural con injerto o prótesis","53.61":"Otra reparación de hernia incisional (eventración) con injerto o prótesis","53.59":"Reparación de otra hernia de la pared abdominal anterior","53.62":"Reparación laparoscópica de hernia incisional con injerto o prótesis","81.51":"Sustitución o reemplazo total de cadera","81.01":"Fusión vertebral atlas-axis","81.31":"Refusión espinal atlas-axis","39.50":"Angioplastía o aterectomía de otro(s) vaso(s) no coronario(s)","00.62":"Angioplastia o aterectomía percutánea de vaso(s) intracraneal(es)","00.66":"Angioplastia coronaria percutánea transluminal (actp) [ptca] o aterectomía coronaria","00.61":"Angioplastia o aterectomía percutánea de vaso(s) precerebral(es) (extracraneal(es))","39.31":"Sutura de arteria","36.11":"Derivación (aorto) coronaria de una arteria coronaria","39.0X":"Derivación sistémica a arteria pulmonar","39.21":"Anastomosis de vena cava-arteria pulmonar","36.17":"Anastomosis de la arteria coronaria abdominal","36.03":"Angioplastia de arteria coronaria a tórax abierto","36.09":"Otra eliminación de obstrucción de arteria coronaria","00.63":"Inserción percutánea de stent(s) de arteria carótida","81.12":"Triple artrodesis","81.24":"Artrodesis de codo","80.12":"Otra artrotomía, codo","81.21":"Artrodesis de cadera","81.22":"Artrodesis de rodilla","81.23":"Artrodesis de hombro","80.15":"Otra artrotomía, cadera","80.11":"Otra artrotomía, hombro","76.5X":"Artroplastia temporomandibular","81.74":"Artroplastia de articulaciones carpocarpiana o carpometacarpiana con implante","81.75":"Artroplastia de articulaciones carpocarpiana o carpometacarpiana sin implante","81.71":"Artroplastia de articulaciones metacarpofalángica e interfalángica con implante","81.72":"Artroplastia de articulaciones metacarpofalángica e interfalángica sin implante","80.16":"Otra artrotomía, rodilla","44.68":"Gastroplastia laparoscópica","44.65":"Esofagogastroplastia","81.54":"Sustitución total de rodilla","81.80":"Sustitución total de hombro","00.85":"Recubrimiento total de cadera, acetábulo y cabeza femoral","76.66":"Osteoplastia total [osteotomía] de maxiliar","76.61":"Osteoplastia cerrada [osteotomía] de rama mandibular","76.62":"Osteoplastia abierta [osteotomía] de rama mandibular","78.73":"Osteoclasia, radio y cúbito","77.03":"Secuestrectomía radio y cúbito","78.03":"Injerto de hueso radio y cúbito","77.23":"Osteotomía en cuña, radio y cúbito","77.43":"Biopsia de hueso, radio y cúbito","77.33":"Otra división de hueso, radio y cúbito","79.35":"Reducción abierta de fractura con fijación interna, fémur","79.36":"Reducción abierta de fractura con fijación interna, tibia y peroné","79.32":"Reducción abierta de fractura con fijación interna, radio y cúbito","79.31":"Reducción abierta de fractura con fijación interna, húmero","79.39":"Reducción abierta de fractura con fijación interna, otros huesos específicos","78.75":"Osteoclasia, fémur","77.05":"Secuestrectomía fémur","77.45":"Biopsia de hues, fémur","78.05":"Injerto de hueso, fémur","77.25":"Osteotomía en cuña, fémur","77.35":"Otra división de hueso, fémur","77.95":"Exéresis o excisión ósea total, fémur","03.02":"Reapertura de sitio de laminectomía","80.70":"Sinovectomía, sitio no especificado","78.70":"Osteoclasia, sitio no especificado","80.20":"Artroscopia, sitio no especificado","77.00":"Secuestrectomía, sitio no especificado","22.63":"Etmoidectomía","48.61":"Rectosimoidectomía transacra","20.41":"Mastoidectomía simple","06.4X":"Tiroidectomía total","06.39":"Otra tiroidectomía parcial","28.2X":"Amigdalectomía sin adenoidectomía","28.6X":"Adenoidectomía sin amigdalectomía","28.3X":"Amigdalectomía con adenoidectomía","28.7X":"Control de hemorragia después de amigdalectomía y adenoidectomía","76.91":"Injerto óseo a hueso facial","76.09":"Otra incisión de hueso facial","76.01":"Secuestrectomía de hueso facial","76.69":"Otra reparación de hueso facial","76.46":"Otra reconstrucción de otro hueso facial","76.78":"Otra reducción cerrada de fractura facial","76.79":"Otra reducción abierta de fractura facial","13.43":"Facofragmentación mécanica y otra aspiración de catarata","13.42":"Facofragmentación mécanica y aspiración de catarata por ruta posterior","13.41":"Facoemulsificación y aspiración de catarata","76.92":"Inserción de implante sintético en hueso facial","81.00":"Fusión vertebral, no especificada de otra manera","81.02":"Otra fusión cervical, técnica anterior","81.03":"Otra fusión cervical, técnica posterior","81.04":"Fusión dorsal y dorsolumbar, técnica anterior","81.05":"Fusión dorsal y dorsolumbar, técnica posterior","81.06":"Fusión lumbar y lumbosacra, técnica anterior","81.07":"Fusión lumbar y lumbosacra, técnica de procedimiento lateral transverso","81.52":"Sustitución parcial de cadera","81.53":"Revisión de sustitución de cadera, no especificada de otra manera","81.55":"Revisión de sustitución de rodilla, no especificada de otra parte","81.56":"Sustitución total de tobillo","81.57":"Sustitución de articulación de pie y dedos","81.59":"Revisión de sustitución de articulación de extremidad inferior, no clasificada en otra parte","00.84":"Revisión de sustitución total de rodilla, inserción (alineador) tibial","00.80":"Revisión de sustitución de rodilla, total (todos los componentes)","79.15":"Reducción cerrada de fractura con fijación interna, fémur","84.18":"Desarticulación de cadera","80.25":"Artroscopia, cadera","80.75":"Sinovectomía, cadera","83.12":"Tenotomía de aductor de cadera","83.97":"Inyección de sustancia terapéutica en tendón","82.95":"Inyección de sustancia terapéutica en tendón de mano","83.96":"Inyección de sustancia terapéutica en bolsa sinovial","82.94":"Inyección de sustancia terapéutica en bolsa sinovial de mano","81.92":"Inyección de sustancia terapéutica en articulación o ligamento","76.96":"Inyección de sustancia terapéutica en articulación temporomandibular","83.98":"Inyección de sustancia terapéutica de acción local en otro tejido blando","82.96":"Otra inyección de sustancia terapéutica de acción local en tejido blando de mano","81.84":"Sustitución total de codo","81.73":"Sustitución total de muñeca","81.81":"Sustitución parcial de hombro","00.81":"Revisión de sustitución de rodilla, componente tibial","37.94":"Implantación o sustitución de cardioversor/desfibrilador automático, sistema total [aicd] sistema total","00.72":"Revisión de sustitución de cadera, componente femoral","00.75":"Superficie de apoyo en sustitución de cadera, metal sobre metal","00.71":"Revisión de sustitución de cadera, componente acetabular","00.76":"Superficie de apoyo en sustitución de cadera, cerámica sobre cerámica","81.85":"Otra reparación de codo","81.47":"Otra reparación de rodilla","81.83":"Otra reparación de hombro","81.49":"Otra reparación de tobillo","82.82":"Reparación de mano hendida","81.96":"Otra reparación de articulación","82.83":"Reparación de macrodactilia","53.72":"Reparación abierta y otra repación de hernia diafragmática, abordaje abdominal","07.93":"Reparación de timo","02.92":"Reparación cerebral","77.57":"Reparación de dedo de pie en garra","34.93":"Reparación de pleura","48.79":"Otra reparación de recto","77.56":"Reparación de dedo de pie en martillo","81.79":"Otra reparación de mano, dedo de mano y muñeca","82.84":"Reparación de dedo en martillo de la mano","77.58":"Otra excisión, fusión y reparación de dedos del pie","34.84":"Otra reparación de diafragma","86.81":"Reparación de debilidad facial","34.74":"Reparación de deformidad de pectus","81.82":"Reparación de luxación recidivante de hombro","53.84":"Reparación abierta y otra reparación de hernia diafragmática, abordaje torácico","53.41":"Reparación abierta y otra reparación de hernia umbilical con injerto o prótesis"},"lado":"S51.0 S41.1 S71.1 S41.0 M16.1 M16.9 M16.0 M16.5 M16.4 M16.6 M16.2 M16.3 M17.1 M17.9 M17.0 M19.9 M84.1 M17.2 M17.5 M17.3 M17.4 M17 S62.5 S82.0 S42.1 S72.0 S92.0 S42.0 S32.4 S72.1 S72.2 S62.1 S52.1 S62.6 S92.5 S82.2 S72.3 S52.3 S42.3 S52.2 S92.4 M72.0 S52.5 T84.2 M16.7 S70.0 S70.1 S70.7 S70.8 S70.9 S71.0 S71.7 S72.4 S72.7 S72.8 S72.9","busca":{"dx":{"ape":"K38.3 K38.2 K38.0 C18.1 D12.1 T50.5 K38.9 Q20.6","apen":"K38.3 K38.2 K38.0 C18.1 D12.1 K38.9 Q20.6 K37.X","apend":"K38.3 K38.2 K38.0 C18.1 D12.1 K38.9 Q20.6 D37.3","apendici":"K37.X K35.3 K35.2 K36.X K35.8 K35 K35.9 K35.1","apendicitis ag":"K35.3 K35.2 K35.8 K35 K35.9 K35.1 K35.0","apendicitis aguda c":"K35.3 K35.2 K37.X L04.0 K35.8 K36.X K35 K35.9","apendicitis aguda com":"K35.3 K35.2 K37.X K35.8 K36.X K35 K35.9 K35.1","apendicitis aguda complic":"K35.3 K35.2 K35.8 K35 K35.9 K35.1 K35.0","her":"T81.4 S01.3 S31.2 S51.0 S41.1 S71.1 S41.0 S21.0","hern":"K43.2 K42.9 K43.5 K42.0 K43.0 K43.3 K44.9 K44.0","herni":"K42.9 K43.2 K43.5 K42.0 K43.0 K44.9 K43.3 K44.0","hernia":"K43.2 K42.9 K43.5 K42.0 K43.0 K43.3 K44.9 K44.0","hernia i":"K43.2 K43.0 K40.2 K40.0 K40.9 K40.3 K43.1 K40.1","hernia ing":"K40.2 K40.0 K40.9 K40.3 K40.1 K40.4 K40","hernia inguinal d":"K40.2 K40.0 K40.9 K40.3 A58.X B35.6 C77.4 K43.2","hernia inguinal de":"K40.2 K40.0 K40.9 K40.3 K40.1 K40.4 K40","hernia inguinal iz":"K40.2 K40.0 K40.9 K40.3 A58.X B35.6 C77.4 K43.2","hernia inguinal izq":"K40.2 K40.0 K40.9 K40.3 K40.1 K40.4 K40","hernia inguinal izqu":"K40.2 K40.0 K40.9 K40.3 K40.1 K40.4 K40 K56","hernia inguinal izqui":"K40.2 K40.0 K40.9 K40.3 K40.1 K40.4 K40","cox":"S32.2 M16.1 M16.9 M16.0 M91.2 J20.3 M16.5 M16.4","coxa":"M16.1 M16.9 M16.0 M91.2 M16.5 M16.4 M16.6 M16.2","coxart":"M16.1 M16.9 M16.0 M16.5 M16.4 M16.6 M16.2 M16.3","coxartrosis g":"M16.1 M16.9 M16.0 M17.1 M17.9 M17.0 M19.9 M84.1","coxartrosis gr":"M16.1 M16.9 M16.0 M16.5 M16.4 M16.6 M16.2 M96.0","coxartrosis grado 4":"M16.1 M16.9 M16.0 M16.5 M16.4 M16.6 M16.2 M16.3","coxartrosis grado 4 dere":"M16.3","coxartrosis grado 4 derech":"","coxartrosis grado 4 derecha":"M16.1 M16.9 M16.0 M16.5 M16.4 M16.6 M16.2 M16.3","coxartrosis d":"M16.2 M16.3","coxartrosis de":"M16.1 M16.9 M16.0 M16.5 M16.4 M16.6 M16.2 M16.3","coxartrosis dere":"M16.1 M16.9 M16.0 M16.5 M16.4 M16.6 M16.2 M96.0","coxartrosis derech":"M16.1 M16.9 M16.0 M16.5 M16.4 M16.6 M16.2 M16.3","gon":"M17.1 M17.9 M17.0 M73.0 A54.5 K67.1 A54.3 A54.9","gona":"M17.1 M17.9 M17.0 M17.2 M17.5 M17.3 M17.4 M17","gonartrosis gr":"M17.1 M17.9 M17.0 M19.9 M16.1 M16.9 M16.0 M84.1","gonartrosis gra":"M17.1 M17.9 M17.0 M17.2 M17.5 M17.3 M17.4 M17","gonartrosis grado 4 izqui":"","gonartrosis grado 4 izquierda":"M17.1 M17.9 M17.0 M17.2 M17.5 M17.3 M17.4 M17","fra":"S32.1 S32.5 S32.2 S62.5 S22.3 S82.0 S22.2 S42.1","fractur":"S32.1 S32.5 S32.2 S62.5 S72.0 S22.3 S82.0 S22.2","fractura":"S32.1 S32.5 S32.2 S62.5 S22.3 S82.0 S22.2 S42.1","fractura c":"S32.2 S22.3 S92.0 S42.0 S72.0 S32.4 S72.1 S72.2","fractura ca":"S92.0 S72.0 S62.1 S72.1 S72.2 S52.1 S02.8 T02.0","fractura cad":"S72.0 S72.1 S72.2","fractura cadera d":"S72.0 S72.1 S72.2 S92.0 S32.2 S62.1 S22.3 S32.1","fractura cadera de":"S72.0 S72.1 S72.2","fractura cadera dere":"S72.0 S72.1 S72.2 S62.6 S92.0 S62.1 S92.5 S32.2","fractura cadera derec":"S72.0 S72.1 S72.2 S62.6 S62.1 S92.0 S92.5 S32.2","fractura cadera derech":"S72.0 S72.1 S72.2 S62.6 S62.1 S92.5 S92.0 S52.1","fractura cadera derecha":"S72.0 S72.1 S72.2","fractura d":"S22.0 S62.6 S82.2 S72.3 S52.3 S42.3 S52.2 S92.4","fractura de":"S32.1 S32.5 S32.2 S62.5 S22.3 S82.0 S22.2 S42.1","fractura de c":"S32.2 S22.3 S92.0 S42.0 S72.0 S32.4 S72.1 S72.2","fractura de ca":"S92.0 S72.0 S62.1 S72.1 S72.2 S52.1 S02.8 T02.0","fractura de cad":"S72.0 S72.1 S72.2","fractura de cadera d":"S72.0 S72.1 S72.2 S92.0 S32.2 S62.1 S22.3 S32.1","fractura de cadera de":"S72.0 S72.1 S72.2","fractura de cadera dere":"S72.0 S72.1 S72.2 S62.6 S92.0 S62.1 S92.5 S32.2","fractura de cadera derec":"S72.0 S72.1 S72.2 S62.6 S62.1 S92.0 S92.5 S32.2","fractura de cadera derech":"S72.0 S72.1 S72.2 S62.6 S62.1 S92.5 S92.0 S52.1","fractura de cadera derecha":"S72.0 S72.1 S72.2","div":"K31.4 Q38.7 Q43.0 Q39.6 K38.2 N32.3 N36.1 H50.1","divert":"K31.4 Q38.7 Q43.0 Q39.6 K38.2 N32.3 N36.1 K22.5","diverticulitis perfo":"","enf":"M72.0 I49.5 J43.1 J98.2 J43.2 J98.3 J43.9 Z76.3","enfe":"M72.0 I49.5 Z76.3 A69.2 K90.0 C84.1 G60.1 M02.3","enfer":"M72.0 I49.5 Z76.3 M02.3 A69.2 K90.0 C84.1 G60.1","enferm":"M72.0 I49.5 Z76.3 A69.2 K90.0 Z71.1 C84.1 G60.1","enfermed":"M72.0 I49.5 Z76.3 A69.2 K90.0 C84.1 G60.1 M02.3","enfermeda":"M72.0 U97.X A69.2 K90.0 C84.1 G60.1 M02.3 M35.2","enfermedad d":"M72.0 B00.7 F02.0 F02.3 F02.2 K50.0 A39.5 M11.0","enfermedad di":"B00.7 K92.9 B57.3 K57.4 K57.2 K57.0 K57.5 K57.3","enfermedad div":"K57.4 K57.2 K57.0 K57.5 K57.3 K57.1 K57.8 K57.9","col":"S52.5 S12.7 S22.1 S33.5 S13.4 S32.7 T84.2 S12.2","cole":"A00.9 Q44.4 Z23.0 A00.1 A00.0 G83.4 S34.3 C72.1","colel":"K80.8 K80","colec":"K81.0 K81.1 K81.9 K80.4 K80.2 K80.1 K80.0 K80.5","colecistitis ag":"K81.0 K80.0","colecistitis aguda l":"K81.0 K80.0 N30.0 K81.1 K81.9 K80.4 K80.2 K80.1","colecistitis aguda litiasic":"K81.0 K80.0 N30.0","colecistitis aguda litiasica":"K81.0 K80.0","cat":"H26.4 H28.0 H26.2 H26.1 H25.1 H26.9 H25.0 H26.3","catarata s":"H25.1 H25.0 H25.2 H25.9 H25.8 H25","catarata senil d":"H25.1 H25.0 H25.2 H25.9 H28.0 H26.4 H26.2 H26.1","catarata senil de":"H25.1 H25.0 H25.2 H25.9 H25.8 H25","k3":"K30.X K31.0 K31.1 K31.2 K31.3 K31.4 K31.5 K31.6","k35":"K35.2 K35.3 K35.8 K35 K35.0 K35.1 K35.9","k35.8":"K35.8","k4":"K40.0 K40.1 K40.2 K40.3 K40.4 K40.9 K41.0 K41.1","k40":"K40.0 K40.1 K40.2 K40.3 K40.4 K40.9 K40","k40.9":"K40.9","m1":"M10.0 M10.1 M10.2 M10.3 M10.4 M10.9 M11.0 M11.1","m16":"M16.0 M16.1 M16.2 M16.3 M16.4 M16.5 M16.6 M16.7","m16.1":"M16.1","s7":"S70.0 S70.1 S70.7 S70.8 S70.9 S71.0 S71.1 S71.7","s72":"S72.0 S72.1 S72.2 S72.3 S72.4 S72.7 S72.8 S72.9","s72.0":"S72.0","m17":"M17.0 M17.1 M17.2 M17.3 M17.4 M17.5 M17.9 M17","m17.1":"M17.1"},"op":{"47":"47.01 47.09 47.11 47.19 47.2X 47.91 47.92 47.99","53":"53.00 53.01 53.02 53.03 53.04 53.05 53.0A 53.0B","81":"81.00 81.01 81.02 81.03 81.04 81.05 81.06 81.07","ape":"02.01 47.92 86.26 47.99 46.14 46.24 46.31 37.36","apen":"47.92 86.26 47.99 37.36 47.2X 47.91 47.09 47.01","apendice":"47.92 86.26 47.99 37.36 47.09 47.01 47.19 47.11","apendicec":"47.09 47.01 47.19 47.11 47.92 86.26 47.99 37.36","apendicectomia":"47.09 47.01 47.19 47.11 23.73 47.91 47.92 86.26","apendicectomia l":"47.01 47.11 47.09 47.19 23.73 47.91","apendicectomia la":"47.09 47.01 47.19 47.11 23.73 47.91 47.92 86.26","apendicectomia lap":"47.01 47.11 47.09 47.19","apendicectomia lapa":"47.01 47.11 47.09 47.19 45.7F 45.7C 45.7E 51.23","apendicectomia laparoscopic":"47.01 47.11 47.09 47.19 51.23 45.7F 45.7B 45.7C","apendicectomia laparoscopica":"47.01 47.11 51.23 47.09 45.7B 47.19 65.01 68.61","apendicectomia ab":"47.09 47.01 47.19 47.11 23.73 47.91 45.72","apendicectomia abi":"47.09 47.01 47.19 47.11 23.73 47.91 45.72 45.76","apendicectomia abie":"47.09 47.01 47.19 47.11 45.72 45.76 45.73 45.75","col":"46.91 46.92 45.74 45.7D 42.55 42.65 85.84 16.01","cole":"51.71 51.51 51.63 51.96 51.62 45.82 45.81 45.83","colec":"45.82 45.81 45.83 51.03 51.04 51.22 51.92 51.02","coleci":"51.03 51.04 51.22 51.92 51.02 51.21 51.23 51.24","coleciste":"51.22 51.21 51.23 51.24 51.03 51.04 51.92 51.02","colecistectomi":"51.22 51.21 51.23 51.24 51.03 51.04 45.82 57.6X","colecistectomia":"51.22 51.21 51.23 51.24 76.45 77.85 77.82 77.86","colecistectomia l":"51.23 51.24 51.22 51.21 51.03 51.04 45.82 57.6X","colecistectomia la":"51.22 51.21 51.23 51.24 76.45 77.85 77.82 77.86","colecistectomia lap":"51.23 51.24 51.22 51.21 51.03 51.04 45.81 57.6X","colecistectomia lapa":"51.23 51.24 51.22 51.21 45.81 51.03 51.04 57.6X","colecistectomia lapar":"51.23 51.24 51.22 51.21 45.81 45.82 45.83 45.7C","colecistectomia laparo":"51.23 51.24 51.22 51.21 45.7C 45.7E 45.7F 47.01","colecistectomia laparosco":"51.23 51.24 51.22 51.21 45.7C 45.7E 45.7F 45.7B","colecistectomia laparoscopi":"51.23 51.24 51.22 45.7C 51.21 45.7E 45.7F 45.7B","colecistectomia laparoscopic":"51.23 51.24 51.22 45.7C 45.7E 51.21 45.7B 47.01","colecistectomia laparoscopica":"51.23 51.24 51.22 45.7B 45.81 45.7C 45.7E 47.01","pla":"83.86 82.79 82.72 82.89 78.46 83.88 83.89 83.87","plas":"82.89 83.88 83.89 83.87 78.42 78.45 78.46 78.47","plast":"83.86 82.79 82.72 82.89 83.88 83.89 83.87 78.42","plastia":"83.86 82.79 82.72 83.89 82.89 83.88 83.87 78.47","plastia ingu":"83.86 81.65 35.96 11.64 11.63 51.83","plastia inguin":"83.86","plastia inguina":"83.86 53.01 53.02 53.13 53.03 53.11 53.04 53.0A","plastia inguinal":"40.24 53.01 53.02 53.11 53.12 53.03 53.04 53.0A","plastia inguinal d":"53.01 53.02 53.11 53.12 53.03 53.04 53.0A 53.0B","plastia inguinal de":"40.24 53.01 53.02 53.11 53.12 53.03 53.04 53.0A","plastia inguinal dere":"53.01 53.11 53.03 53.0A 53.14 53.1A","plastia inguinal derec":"","plastia inguinal derecha":"40.24 53.01 53.02 53.11 53.12 53.03 53.04 53.0A","plastia inguinal derecha c":"53.01 53.02 53.03 53.04 53.0A 53.0B 53.11 53.05","plastia inguinal derecha co":"40.24 53.03 53.04 53.0A 53.0B 53.01 53.02 53.05","plastia inguinal derecha con":"40.24 53.01 53.02 53.11 53.12 53.03 53.04 53.0A","plastia inguinal derecha con m":"53.01 53.02 53.00 53.11 53.05 53.03 53.12 53.04","plastia inguinal derecha con ma":"53.01 53.00 53.02 53.05 53.10 53.11 53.17 53.03","plastia inguinal derecha con mall":"","her":"86.22 86.28 46.71 53.9X 16.81 06.02 46.75 46.42","hern":"53.9X 46.42 53.29 53.51 53.82 53.43 53.01 53.02","herni":"53.9X 53.82 46.42 53.29 53.51 53.43 53.01 53.02","hernia":"53.9X 46.42 53.29 53.51 53.82 53.43 53.01 53.02","hernia i":"53.51 53.01 53.02 53.31 53.21 53.11 53.12 53.61","hernia ing":"53.01 53.02 53.11 53.12 53.00 53.13 53.03 53.04","hernia inguina":"53.01 53.02 53.11 53.13 53.12 53.00 53.03 53.04","hernia inguinal":"53.01 53.02 53.11 53.12 53.00 53.13 53.03 53.04","plastia d":"83.86 82.72 82.79 83.89 82.89 83.88 83.87 78.47","plastia de":"83.86 82.79 82.72 83.89 82.89 83.88 83.87 78.47","plastia de he":"83.86 82.72 82.79 83.89 82.89 83.88 83.87 78.47","plastia de hern":"83.86 81.65 35.96 11.64 11.63 51.83","plastia de hernia":"83.86 53.9X 53.82 46.42 53.29 53.51 53.59 53.43","plastia de hernia i":"83.86 53.82 46.42 53.51 53.01 53.02 53.59 53.61","plastia de hernia in":"53.51 53.01 53.02 53.61 53.62 53.11 53.03 53.12","plastia de hernia ing":"53.01 53.02 53.11 53.12 53.03 53.04 53.0A 53.0B","plastia de hernia inguina":"53.01 53.02 53.11 53.13 53.12 53.03 53.04 53.0A","plastia de hernia inguinal":"53.01 53.02 53.11 53.12 53.03 53.04 53.0A 53.0B","atc":"81.51 81.01 81.31 39.50 00.62 00.66 00.61","atc d":"81.51","atc de":"81.51 81.01 81.31 39.50 00.62 00.66 00.61","atc dere":"81.51","atc derecha":"81.51 81.01 81.31 39.50 00.62 00.66 00.61","art":"39.31 36.11 39.0X 39.21 36.17 36.03 36.09 00.63","artr":"81.12 81.24 80.12 81.21 81.22 81.23 80.15 80.11","artro":"81.23 81.12 80.11 81.24 80.12 81.21 81.22 80.15","artrop":"76.5X 81.74 81.75 81.71 81.72 81.12 81.24 80.12","artropla":"76.5X 81.74 81.75 81.71 81.72 81.22 81.12 80.16","artroplas":"76.5X 81.74 81.75 81.71 81.72 81.12 81.24 80.12","artroplast":"76.5X 81.74 81.75 81.71 81.72 44.68 36.03 44.65","artroplasti":"76.5X 81.74 81.75 81.71 81.72 81.65 44.68 36.03","artroplastia":"81.51 81.54 81.80 76.5X 81.74 81.75 81.71 81.72","artroplastia total de cadera":"81.51 76.5X 81.74 00.85 81.75 81.71 81.72 76.66","artroplastia total de cadera d":"81.51 76.5X 00.85","artroplastia total de cadera de":"81.51 76.5X 81.74 00.85 81.75 81.71 81.72 76.66","artroplastia total de cadera dere":"81.51","artroplastia total de cadera derecha":"81.51 76.5X 81.74 00.85 81.75 81.71 81.72 76.66","raf":"76.61 76.62 78.73 77.03 78.03 77.23 77.43 77.33","rafi":"79.35 79.36 79.32 79.31 79.39","rafi femur":"79.35 78.75 77.05 77.45 78.05 77.25 77.35 77.95","rafi femur d":"79.35","rafi femur de":"79.35 78.75 77.05 77.45 78.05 77.25 77.35 77.95","rafi femur dere":"79.35","rafi femur derecho":"79.35 78.75 77.05 77.45 78.05 77.25 77.35 77.95","sig":"46.91 45.76 45.7F 03.02 80.70 78.70 80.20 77.00","sigm":"46.91 45.76 45.7F","sigmoidec":"45.76 45.7F 46.91","sigmoidecto":"45.76 45.7F 46.91 22.63 48.61","sigmoidectom":"45.76 45.7F 46.91 22.63 20.41 48.61","sigmoidectomi":"45.76 45.7F 46.91 22.63 20.41 48.61 06.4X 06.39","sigmoidectomia":"45.76 45.7F 80.70 77.00 22.63 46.91 06.4X 48.61","sigmoidectomia ab":"45.76 45.7F 22.63 28.2X 28.6X 28.3X 46.91 28.7X","sigmoidectomia abi":"45.76 45.7F 22.63 28.6X 48.61 20.41","sigmoidectomia abie":"45.76 45.7F 22.63 28.6X 20.41 48.61 45.72 45.73","sigmoidectomia abier":"45.76 45.7F 45.72 20.41 45.73 45.75","sigmoidectomia abiert":"45.76 45.7F 45.72 45.73 45.75 20.41","sigmoidectomia abierta":"45.76 45.7F 45.72 45.73 45.75","fac":"76.91 76.09 76.01 76.69 76.45 76.46 76.78 76.79","faco":"13.43 13.42 13.41 76.91 76.09 76.01 76.69 76.92","facoe":"13.41 76.91 76.09 76.01 76.69 76.45 76.46 76.78","facoem":"13.41 13.43 13.42","facoemul":"13.41","81.5":"81.51 81.52 81.53 81.54 81.55 81.56 81.57 81.59","81.51":"81.51","47.0":"47.01 47.09","47.01":"47.01","53.05":"53.05","artroplastia total de rodilla":"81.54 00.84 00.80 76.5X","artroplastia total de rodilla i":"81.54 00.84","artroplastia total de rodilla izq":"81.54 00.84 00.80 76.5X","artroplastia total de rodilla izqu":"81.54","artroplastia total de rodilla izquierda":"81.54 00.84 00.80 76.5X","dhs":"79.35 79.15","dhs cader":"79.35 79.15 81.21 84.18 80.25 80.75 83.12 80.15","dhs cadera":"79.35 79.15 81.21 80.25 84.18 80.75 80.15 83.12","atr":"81.54 81.01 81.31 39.50 00.62 00.66 00.61","atr i":"81.54","atr izq":"81.54 81.01 81.31 39.50 00.62 00.66 00.61","atr izqu":"81.54","atr izquierda":"81.54 81.01 81.31 39.50 00.62 00.66 00.61","sus":"83.97 82.95 83.96 82.94 81.92 76.96 83.98 82.96","susti":"81.84 81.56 81.73 81.80 81.54 81.52 81.81 81.57","sustitucion t":"81.84 81.56 81.73 81.80 81.54 81.51 00.81 00.80","sustitucion to":"81.84 81.56 81.73 81.80 81.54 81.51 00.80 00.84","sustitucion tot":"81.84 81.56 81.73 81.80 81.54 00.84 81.51 00.80","sustitucion total":"81.51 81.54 81.80 81.84 81.56 81.73 00.84 00.80","sustitucion total de c":"81.51 81.54 81.80 81.84 00.80 37.94 81.56 81.73","sustitucion total de ca":"81.51 81.54 81.80 37.94 81.84 81.73 81.56 00.84","sustitucion total de cad":"81.51 81.54 81.80 81.84 81.56 81.73 00.84 00.80","sustitucion total de cade":"81.51 81.54 81.80 81.84 81.56 81.73 00.84 00.72","sustitucion total de cadera":"81.51 81.84 00.72 00.75 00.71 81.56 00.76 81.53","rep":"81.85 81.47 81.83 81.49 82.82 81.96 82.83 53.72","repar":"81.85 81.47 81.83 81.49 82.82 81.96 07.93 02.92","repara":"81.85 81.47 81.83 81.49 81.96 77.57 34.93 48.79","reparac":"81.85 81.47 81.83 81.49 82.82 81.96 82.83 07.93","reparacio":"81.85 81.47 81.83 81.49 82.82 81.96 07.93 02.92","reparacion":"81.85 81.47 81.83 81.49 82.82 81.96 82.83 07.93","reparacion d":"77.57 77.56 81.79 82.84 77.58 34.84 86.81 34.74","reparacion de":"81.85 81.47 81.83 81.49 82.82 81.96 82.83 07.93","reparacion de h":"81.83 82.82 76.69 81.82 78.42 78.45 78.46 78.47","reparacion de he":"82.82 53.9X 16.81 46.42 53.51 53.82 53.43 53.01","reparacion de her":"53.9X 16.81 46.42 53.51 53.82 53.01 53.43 53.02","reparacion de hern":"53.9X 46.42 53.51 53.82 53.01 53.02 53.61 53.84","reparacion de herni":"53.9X 46.42 53.82 53.51 53.01 53.02 53.61 53.84","reparacion de hernia":"53.9X 46.42 53.51 53.82 53.01 53.02 53.61 53.84","reparacion de hernia i":"53.51 53.01 53.02 53.61 53.41 53.03 53.04 53.05","reparacion de hernia ing":"53.01 53.02 53.03 53.04 53.05 53.11 53.12 53.13"}}};
+const MEDIDO={"solicitar":{"apendicitis":{"hoy":[4,55],"boton":[8,39],"p1A":[4,30],"p1B":[4,30],"p2A":[4,30],"p2B":[4,30],"p3A":[6,16],"p3B":[6,16]},"hernia":{"hoy":[4,88],"boton":[8,57],"p1A":[4,57],"p1B":[4,49],"p2A":[4,57],"p2B":[4,49],"p3A":[6,47],"p3B":[6,39]},"cadera":{"hoy":[5,47],"boton":[9,38],"p1A":[4,33],"p1B":[4,25],"p2A":[4,33],"p2B":[4,25],"p3A":[6,25],"p3B":[6,17]}},"programar":{"apendicitis":{"hoy":[2,39],"boton":[4,0],"p1A":[2,0],"p1B":[2,0],"p2A":[2,0],"p2B":[2,0],"p3A":[2,0],"p3B":[2,0]},"hernia":{"hoy":[2,47],"boton":[4,0],"p1A":[2,0],"p1B":[2,0],"p2A":[2,0],"p2B":[2,0],"p3A":[2,0],"p3B":[2,0]},"cadera":{"hoy":[2,30],"boton":[4,0],"p1A":[2,0],"p1B":[2,0],"p2A":[2,0],"p2B":[2,0],"p3A":[2,0],"p3B":[2,0]}}};
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const norm=s=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+const ico={lupa:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 4.5 4.5"/>',cheque:'<path d="M5 12.5 10 17.5 19 7"/>',atras:'<path d="m14.5 5-7 7 7 7"/>'};
+const icono=(n,t=17,g=2)=>`<svg viewBox="0 0 24 24" width="${t}" height="${t}" style="stroke-width:${g}" aria-hidden="true">${ico[n]}</svg>`;
+
+/* ── Catálogo ── */
+const CON_LADO=new Set(CAT.lado.split(" "));            // los que hoy hacen la pregunta
+const PAR_NUEVO=/^(K40(\.[349])?|H2[56]\b)/;             // los que se sumarían en la B
+const esPar=c=>CON_LADO.has(c)||PAR_NUEVO.test(c);
+const pareceCodigo=t=>/^\s*([a-z]\d|\d)/i.test(t);
+function buscar(cat,texto){
+  const q=texto.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/\s+/g," ");
+  if(q.length<(pareceCodigo(q)?2:3))return null;
+  const r=CAT.busca[cat];
+  for(let n=q.length;n>=(pareceCodigo(q)?2:3);n--){
+    const p=q.slice(0,n).trim();
+    // Solo vale el resultado guardado si lo que sigue son palabras aparte o el resto de una búsqueda conocida.
+    if(r[p]!==undefined&&(n===q.length||q[n]===" "||CONOCIDAS[cat].some(k=>k.startsWith(q.slice(0,n+1)))))return r[p]?r[p].split(" "):[];
+  }
+  const ps=norm(q).split(" "),forma=cat==="dx"?/^[A-Z]/:/^\d/;
+  return Object.keys(CAT.nombres).filter(c=>forma.test(c)&&(norm(c).startsWith(norm(q))||ps.every(p=>norm(CAT.nombres[c]).split(" ").some(w=>w.startsWith(p))))).slice(0,8);
+}
+const CONOCIDAS={"dx":["apendicitis aguda complicada","hernia inguinal derecha","hernia inguinal izquierda","coxartrosis grado 4 derecha","coxartrosis derecha","gonartrosis grado 4 izquierda","fractura cadera derecha","fractura de cadera derecha","diverticulitis perforada","enfermedad diverticular","colelitiasis","colecistitis aguda litiasica","catarata senil derecha","k35.8","k40.9","m16.1","s72.0","m17.1"],"op":["apendicectomia laparoscopica","apendicectomia abierta","colecistectomia laparoscopica","plastia inguinal derecha con malla","hernia inguinal","plastia de hernia inguinal","atc derecha","artroplastia total de cadera derecha","rafi femur derecho","sigmoidectomia abierta","facoemulsificacion","81.51","47.01","53.05","artroplastia total de rodilla izquierda","dhs cadera","atr izquierda","sustitucion total de cadera","reparacion de hernia inguinal"]};
+const PALABRAS=new Set(Object.values(CAT.nombres).flatMap(n=>norm(n).split(" ")));
+
+/* ── Reglas del texto ── */
+/** Lo escrito, listo para el complemento: «apend» queda «Apendicectomía»; un código no se copia. */
+function paraComplemento(escrito,codigo){
+  const e=escrito.replace(/\s+/g," ").trim();
+  if(!e||pareceCodigo(e))return "";
+  const nombre=CAT.nombres[codigo],ws=nombre.replace(/[^\p{L}\p{N}\s]/gu," ").split(/\s+/);
+  const listo=e.split(" ").map(w=>{
+    const n=norm(w);
+    if(n.length<3||w===w.toUpperCase())return w;
+    const igual=ws.find(x=>norm(x)===n);
+    if(igual)return igual.toLowerCase();
+    if(PALABRAS.has(n)||/^(der|izq)/.test(n))return w;
+    const larga=ws.find(x=>norm(x).startsWith(n));
+    return larga?larga.toLowerCase():w;
+  }).join(" ");
+  const mayus=s=>s.charAt(0).toUpperCase()+s.slice(1);
+  return mayus(norm(listo)===norm(nombre)&&norm(e)!==norm(nombre)?e:listo);
+}
+function ladoDe(t){
+  const x=norm(t);
+  if(/\bbilateral/.test(x))return "bilateral";
+  const d=/\b(derech[oa]s?|der)\b/.test(x),i=/\b(izquierd[oa]s?|izq)\b/.test(x);
+  return d&&!i?"der":i&&!d?"izq":null;
+}
+const MASC=/^(femur|radio|humero|cubito|tobillo|codo|hombro|pie|menisco|ojo|rinon|testiculo|acetabulo|dedo)$/;
+const FEM=/^(cadera|rodilla|tibia|mano|muneca|hernia|inguinal|clavicula|catarata|coxartrosis|gonartrosis|atc|atr|ptc|ptr)$/;
+function decirLado(l,texto){
+  const w=norm(texto).split(" ").reverse().find(x=>MASC.test(x)||FEM.test(x));
+  const o=w&&MASC.test(w)?"o":"a";
+  return (l==="der"?"derech":"izquierd")+o;
+}
+function errorDe(b){
+  const t=b.texto.trim();
+  if(!b.codigo||!t)return null;
+  if(t.length<3)return "Muy corto: escribe al menos 3 letras.";
+  return norm(t)===norm(CAT.nombres[b.codigo])?"Es igual al nombre del código. Agrégale algo tuyo.":null;
+}
+const FRASES={
+  "K35.8":["Apendicitis aguda","Apendicitis aguda complicada"],"K37.X":["Apendicitis aguda"],"K35.3":["Apendicitis aguda con absceso"],
+  "47.09":["Apendicectomía abierta","Apendicectomía abierta y lavado"],"47.01":["Apendicectomía lap","Apendicectomía lap y drenaje"],
+  "K40.9":["Hernia inguinal reductible","Hernia inguinal recidivante"],"53.04":["Plastia inguinal con malla","Plastia inguinal Lichtenstein"],"53.03":["Plastia inguinal con malla"],
+  "M16.1":["Coxartrosis grado 4","Coxartrosis grado 3"],"M16.9":["Coxartrosis grado 4"],"81.51":["ATC no cementada","ATC cementada","ATC híbrida"],
+  "S72.0":["Fractura de cuello de fémur Garden IV"],"M17.1":["Gonartrosis grado 4"],"81.54":["ATR cementada"]};
+
+/* ── Pruebas ── */
+const CASOS={
+  apendicitis:{nombre:"Apendicitis",hora:"08:00",fin:"09:30",pac:"Pech Uc, Rodrigo",edad:"27 a",
+    dx:{q:"apendicitis",c:"K35.8",mas:" aguda",frase:"Apendicitis aguda",piso:"apendicitis aguda"},
+    op:{q:"apend",c:"47.09",mas:" abierta",frase:"Apendicectomía abierta",piso:"apendicectomia abierta"}},
+  hernia:{nombre:"Hernia inguinal",hora:"09:45",fin:"11:15",pac:"Canul May, Lidia",edad:"58 a",
+    dx:{q:"hernia inguinal",c:"K40.9",mas:" derecha",masB:" derecha",frase:"Hernia inguinal reductible",masFrase:" derecha",piso:"hernia inguinal derecha"},
+    op:{q:"plastia inguinal",c:"53.04",mas:" derecha con malla",masB:" con malla",frase:"Plastia inguinal con malla",masFrase:" derecha",piso:"plastia inguinal derecha"}},
+  cadera:{nombre:"Cadera",hora:"11:30",fin:"14:00",pac:"Dzul Ek, Aurora",edad:"71 a",
+    dx:{q:"coxart",c:"M16.1",mas:" grado 4 derecha",frase:"Coxartrosis grado 4",masFrase:" derecha",piso:"coxartrosis derecha"},
+    op:{q:"ATC",c:"81.51",mas:" derecha",masB:"",frase:"ATC no cementada",masFrase:" derecha",piso:"ATC derecha"}}};
+/** Los pasos de una prueba; `boton`: hoy, usando «Añadir al complemento». */
+function guion(modo,caso,flujo,lado,boton){
+  const c=CASOS[caso],r=[],B=lado==="B"&&modo!=="hoy";
+  for(const k of flujo==="programar"?["op","dx"]:["dx","op"]){
+    const x=c[k],campo=modo==="p2"?`[data-uno=${k}]`:`[data-q=${k}]`,comp=modo==="p2"?campo:`[data-comp=${k}]`;
+    const pis=flujo==="programar";
+    if(!pis)r.push({toca:campo},{escribe:x.q,en:campo});
+    r.push({toca:`[data-lista=${k}] [data-codigo="${x.c}"]`});
+    const mas=B&&x.masB!==undefined?x.masB:x.mas;
+    const completo=paraComplemento(x.q,x.c)+x.mas;
+    if(modo==="hoy"){
+      if(pis)r.push(...boton?[{toca:`[data-anadir=${k}]`}]:[{escribe:x.piso,en:comp}]);
+      else if(boton){
+        r.push({toca:`[data-anadir=${k}]`},{toca:comp});
+        const pega=norm(completo).startsWith(norm(x.q))?completo.slice(x.q.length):x.mas;
+        r.push({escribe:pega,en:comp});
+      }else r.push({escribe:completo,en:comp});
+      if(k==="dx"&&!pis&&CON_LADO.has(x.c))r.push({toca:"[data-ladoq=derecho]"});
+    }else if(modo==="p3"&&!pis){
+      r.push({toca:`[data-frase="${x.frase}"]`});
+      const m=B&&k==="op"?"":x.masFrase||"";
+      if(m)r.push({escribe:m,en:comp});
+    }else if(!pis&&mas)r.push({escribe:mas,en:comp});
+  }
+  return r;
+}
+
+/* ── Estado ── */
+const E={modo:"p1",flujo:"solicitar",vista:innerWidth<900?"telefono":"compu",lado:"B",caso:"apendicitis",toques:0,teclas:0};
+let F;
+const campoVacio=()=>({codigo:null,texto:"",buscando:true,q:"",marca:-1,auto:null,base:"",ladoAuto:null,resto:"",aviso:"",falta:false,visto:null});
+function nuevo(){
+  F={dx:campoVacio(),op:campoVacio(),lado:null,intentado:false};
+  if(E.flujo==="programar")for(const k of ["dx","op"]){F[k].q=CASOS[E.caso][k].piso;if(E.modo==="p2")F[k].texto=F[k].q;}
+  E.toques=E.teclas=0;
+}
+const TX={dx:{n:"Diagnóstico",cie:"CIE-10",ej:"Buscar: fractura húmero, S72…",de:"del diagnóstico",ayuda:"Por ejemplo: lado, grado, nivel o clasificación.",otra:"Otro diagnóstico"},
+          op:{n:"Operación",cie:"CIE-9",ej:"Buscar: RAFI fémur, 79.35…",de:"de la operación",ayuda:"Por ejemplo: técnica, niveles o lado.",otra:"Otra operación"}};
+
+/* ── La pieza ── */
+function htmlLista(k){
+  const b=F[k],r=b.q?buscar(k,b.q):null;
+  b.opciones=r||[];
+  if(!r)return "";
+  if(!r.length)return `<p class="nota" role="status">Sin resultados en ${TX[k].cie}.</p>`;
+  return `<ul class="lista" role="listbox" id="l-${k}" data-lista="${k}" aria-label="Opciones ${TX[k].cie}">${r.map((c,i)=>`<li role="option" id="o-${k}-${i}" data-codigo="${c}" aria-selected="${i===b.marca}"><span>${esc(CAT.nombres[c])}</span><code>${c}</code></li>`).join("")}</ul>`;
+}
+const inputBuscar=(k,et)=>`<div class="campo"><label for="q-${k}">${et}</label><div class="lupa">${icono("lupa")}<input class="control" id="q-${k}" data-q="${k}" type="text" role="combobox" aria-expanded="false" aria-controls="l-${k}" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="${TX[k].ej}" value="${esc(F[k].q)}"></div><div data-hueco="${k}">${htmlLista(k)}</div></div>`;
+const elegido=k=>`<div class="elegido"><code>${F[k].codigo}</code><span>${esc(CAT.nombres[F[k].codigo])}</span><button class="boton tintado" type="button" data-cambiar="${k}" aria-label="Cambiar ${TX[k].n.toLowerCase()}">Cambiar</button></div>`;
+const area=(k,attr,ph="")=>`<textarea class="control" id="c-${k}" ${attr}="${k}" rows="${E.modo==="p2"?1:2}" maxlength="300" autocomplete="off" aria-required="true" placeholder="${ph}">${esc(F[k].texto)}</textarea>`;
+function htmlCampo(k){
+  const b=F[k],t=TX[k];
+  if(E.modo==="p2"){
+    const abierto=b.codigo&&b.buscando;
+    return `<div class="busc p2"><div class="campo"><label for="c-${k}">${t.n} <span>(escríbelo como lo dices tú y elige su código)</span></label>${area(k,"data-uno",k==="dx"?"Fractura de cadera derecha…":"RAFI fémur derecho…")}${b.codigo?"":`<div data-hueco="${k}">${htmlLista(k)}</div>`}</div>
+      ${b.codigo?(abierto?inputBuscar(k,"Buscar otro código")+`<div class="fila-bot"><button class="boton gris" type="button" data-dejar="${k}">Dejar ${b.codigo}</button></div>`:elegido(k)):""}<div data-pie="${k}"></div></div>`;
+  }
+  if(b.buscando)return `<div class="busc">${inputBuscar(k,`${t.n} · código ${t.cie}`)}${b.codigo?`<div class="fila-bot"><button class="boton gris" type="button" data-dejar="${k}">Dejar ${b.codigo}</button></div>`:""}</div>`;
+  return `<div class="busc"><div class="campo">${elegido(k)}<p class="nota">El código es para la estadística.</p></div>
+    <div class="campo"><label for="c-${k}">Complemento <span>(obligatorio: escríbelo como lo dices tú; es lo que verán todos en el tablero y en la hoja)</span></label>${area(k,"data-comp")}<p class="nota">${t.ayuda}</p></div><div data-pie="${k}" class="campo"></div></div>`;
+}
+/** Lo que va debajo del campo y cambia al escribir, sin tocar el campo. */
+function pintarPie(k){
+  const h=$(`[data-pie=${k}]`);if(!h)return;
+  const b=F[k],r=[];let e=errorDe(b);
+  if(E.modo==="hoy"&&e&&!F.intentado&&E.flujo==="solicitar")e=null;
+  if(!e&&F.intentado&&b.codigo&&!b.texto.trim())e=`Falta el complemento ${TX[k].de}.`;
+  if(e)r.push(`<p class="nota error" role="alert">${e}</p>`);
+  if(E.modo==="hoy"&&b.resto)r.push(`<div class="fila-bot" style="display:grid;justify-items:start"><p class="nota" style="padding:0">También escribiste: ${esc(b.resto)}</p><button class="boton gris" type="button" data-anadir="${k}">Añadir al complemento</button></div>`);
+  if(E.modo==="p3"&&b.codigo&&!b.buscando&&(b.texto===b.auto||!b.texto)&&FRASES[b.codigo])r.push(`<p class="nota">Así se ha escrito aquí:</p><div class="frases">${FRASES[b.codigo].map(f=>`<button class="boton gris" type="button" data-frase="${esc(f)}" data-de="${k}">${esc(f)}</button>`).join("")}</div>`);
+  if(b.aviso)r.push(`<p class="nota" role="status">${b.aviso}</p>`);
+  if(E.modo!=="hoy"&&E.lado==="B"){
+    const d=ladoDe(F.dx.texto),o=ladoDe(F.op.texto);
+    if(b.ladoAuto&&b.texto===b.auto)r.push(`<p class="nota" role="status">«${b.ladoAuto}» se puso solo ${k==="op"?"porque lo dice el diagnóstico":"porque lo dice el código"}. Bórralo si no va.</p>`);
+    if(k==="op"&&b.codigo&&!b.buscando){
+      if(d&&o&&d!==o&&d!=="bilateral"&&o!=="bilateral")r.push(`<p class="nota aviso" role="status">El diagnóstico y la operación dicen lados distintos. Revísalo.</p>`);
+      else if(!d&&!o&&F.dx.codigo&&esPar(F.dx.codigo)&&F.dx.texto.trim())r.push(`<div class="fila-bot"><p class="nota aviso" role="status" style="padding:0;flex:1 0 100%">No dice de qué lado.</p><button class="boton gris" type="button" data-pon="der">Derecha</button><button class="boton gris" type="button" data-pon="izq">Izquierda</button></div>`);
+    }
+  }
+  const nuevoHtml=r.join("");if(h._h!==nuevoHtml){h.innerHTML=nuevoHtml;h._h=nuevoHtml;}
+  const c=$(`#c-${k}`);if(c)c.toggleAttribute("aria-invalid",!!e);
+}
+function pintarCampo(k){$(`[data-de-campo=${k}]`).innerHTML=htmlCampo(k);pintarPie(k);marcarLista(k);}
+function marcarLista(k){
+  const i=$(`#q-${k}`),b=F[k];
+  if(i){i.setAttribute("aria-expanded",!!b.opciones?.length);b.marca>=0?i.setAttribute("aria-activedescendant",`o-${k}-${b.marca}`):i.removeAttribute("aria-activedescendant");}
+  $$(`[data-lista=${k}] li`).forEach((li,n)=>{li.setAttribute("aria-selected",n===b.marca);if(n===b.marca)li.scrollIntoView({block:"nearest"});});
+}
+function pintarLado(){
+  const h=$("#lado-q");if(!h)return;
+  const pide=E.modo==="hoy"&&E.flujo==="solicitar"&&F.dx.codigo&&CON_LADO.has(F.dx.codigo);
+  h.hidden=!pide;if(!pide){h.innerHTML="";return;}
+  h.innerHTML=`<div class="lado"><span id="lq">¿De qué lado?</span><div><div class="seg" role="group" aria-labelledby="lq">${["derecho","izquierdo","bilateral"].map(l=>`<button type="button" data-ladoq="${l}" aria-pressed="${F.lado===l}">${l[0].toUpperCase()+l.slice(1)}</button>`).join("")}</div></div>${F.intentado&&!F.lado?'<p class="nota error" role="alert">Falta el lado.</p>':""}</div>`;
+}
+function faltas(){
+  const r=[];
+  for(const k of E.flujo==="programar"?["op","dx"]:["dx","op"]){
+    if(!F[k].codigo)r.push(k==="dx"?"diagnóstico":"operación");
+    else if(!F[k].texto.trim()||errorDe(F[k]))r.push("complemento "+TX[k].de);
+    if(k==="dx"&&E.modo==="hoy"&&E.flujo==="solicitar"&&CON_LADO.has(F.dx.codigo)&&!F.lado)r.push("lado");
+  }
+  return r;
+}
+function pintarBarra(){
+  const f=faltas(),b=$("#seguir");
+  const t=!f.length?(E.flujo==="programar"?"Programar":"Continuar"):f.length===1?`Falta en Cirugía: ${f[0]}`:`Faltan ${f.length} en Cirugía · sigue: ${f[0]}`;
+  b.textContent=E.vista==="compu"?(E.flujo==="programar"?"Programar":"Enviar a la cola"):t;
+  b.toggleAttribute("data-falta",f.length>0);
+  $("#faltan").textContent=f.length?`Falta: ${f.join(", ")}.`:"Listo.";
+}
+const fila=(c,dx,op)=>`<div class="r"><div><b>${c.hora}</b><br>${c.fin}</div><div><b>${c.pac}</b><br>${c.edad}</div><div>${dx}</div><div>${op}</div></div>`;
+const cabPapel='<div class="r cab-p"><div>HORA</div><div>PACIENTE</div><div>DIAGNÓSTICO</div><div>PROCEDIMIENTO</div></div>';
+const conCodigo=(c,t)=>(c?`<b>${c}</b>`:"<i>______</i>")+(t?" "+esc(t):"");
+function pintarPapel(){
+  $("#papel-vivo").innerHTML=cabPapel+fila(CASOS[E.caso],conCodigo(F.dx.codigo,F.dx.codigo?F.dx.texto.trim():""),conCodigo(F.op.codigo,F.op.codigo?F.op.texto.trim():""));
+}
+function pintarCuenta(){
+  $("#n-toques").textContent=E.toques;$("#n-teclas").textContent=E.teclas;
+  const m=MEDIDO?.[E.flujo]?.[E.caso];
+  $("#cuenta-barra").innerHTML=`<b>${E.toques} toques · ${E.teclas} teclas</b>${m?`. Hoy completa: ${m.hoy[0]} y ${m.hoy[1]}`:""}`;
+  $("#contra").textContent=m?`Hoy, esta prueba completa: ${m.hoy[0]} toques y ${m.hoy[1]} teclas volviendo a escribir, o ${m.boton[0]} y ${m.boton[1]} con el botón.`:"";
+}
+function resto(){pintarPie("dx");pintarPie("op");pintarBarra();pintarPapel();pintarCuenta();}
+
+/* ── Qué pasa al tocar ── */
+function alFinal(k){
+  const c=$(`#c-${k}`);if(!c)return;
+  c.focus({preventScroll:true});c.setSelectionRange(c.value.length,c.value.length);
+  const r=c.getBoundingClientRect(),alto=$(".mandos").offsetHeight;
+  if(r.top<alto+60||r.bottom>innerHeight-150)c.scrollIntoView({block:"center"});
+}
+function ponerTexto(k,t){const b=F[k];b.texto=t;const c=$(`#c-${k}`);if(c&&c.value!==t)c.value=t;}
+/** Lado B: el lado conocido se agrega al texto que nadie ha tocado. */
+function ladoSolo(k){
+  const b=F[k];
+  if(E.modo==="hoy"||E.lado!=="B"||!b.codigo||b.auto===null||b.texto!==b.auto)return;
+  let dicho=null;
+  if(!ladoDe(b.base)&&b.base){
+    if(k==="dx"&&/bilateral/i.test(CAT.nombres[b.codigo]))dicho="bilateral";
+    if(k==="op"&&F.dx.codigo&&esPar(F.dx.codigo)){const l=ladoDe(F.dx.texto);if(l&&l!=="bilateral")dicho=decirLado(l,b.base);}
+  }
+  b.ladoAuto=dicho;b.auto=dicho?`${b.base} ${dicho}`:b.base;ponerTexto(k,b.auto);
+}
+function elegir(k,c){
+  const b=F[k],antes=b.codigo,q=b.q,intacto=b.auto!==null&&b.texto===b.auto;
+  b.codigo=c;b.buscando=false;b.marca=-1;b.aviso="";b.resto="";
+  if(k==="dx"&&antes!==c)F.lado=null;
+  if(E.modo==="hoy"){
+    const e=q.replace(/\s+/g," ").trim();
+    b.resto=!e||pareceCodigo(e)||norm(e)===norm(CAT.nombres[c])||norm(b.texto).includes(norm(e))?"":e;
+  }else if(E.modo==="p2"){
+    if(!antes){b.base=paraComplemento(b.texto,c);b.auto=b.base;b.texto=b.base;}
+    else if(antes!==c&&b.texto.trim())b.aviso="Cambió solo el código. Tu texto se quedó igual.";
+  }else if(!b.texto.trim()||intacto){
+    b.base=paraComplemento(q,c);b.auto=b.base;b.texto=b.base;b.ladoAuto=null;
+  }else if(antes!==c)b.aviso="Cambió solo el código. Lo que escribiste se quedó igual.";
+  b.q="";
+  pintarCampo(k);ladoSolo(k);if(k==="dx")ladoSolo("op");
+  pintarLado();resto();alFinal(k);
+}
+function cambio(k,t){ // se escribió en el complemento
+  const b=F[k];b.texto=t.replace(/\n/g," ");b.aviso="";
+  if(E.modo==="p2"){
+    if(!b.codigo){b.q=b.texto;b.marca=-1;$(`[data-hueco=${k}]`).innerHTML=htmlLista(k);}
+    else if(!b.texto.trim()){Object.assign(b,campoVacio());pintarCampo(k);$(`#c-${k}`).focus();}
+  }
+  if(k==="dx")ladoSolo("op");
+  resto();
+}
+const app=$("#app");
+app.addEventListener("input",e=>{
+  const d=e.target.dataset;E.teclas++;
+  if(d.q){F[d.q].q=e.target.value;F[d.q].marca=-1;$(`[data-hueco=${d.q}]`).innerHTML=htmlLista(d.q);marcarLista(d.q);pintarCuenta();}
+  else if(d.comp||d.uno)cambio(d.comp||d.uno,e.target.value);
+});
+app.addEventListener("keydown",e=>{
+  if(e.isComposing)return;
+  const d=e.target.dataset,k=d.q||d.uno;
+  if((d.comp||d.uno)&&e.key==="Enter")e.preventDefault();
+  if(!k)return;
+  const b=F[k];if(d.uno&&b.codigo)return;
+  const n=b.opciones?.length||0;
+  if(["ArrowDown","ArrowUp"].includes(e.key)&&n){e.preventDefault();E.teclas++;b.marca=e.key==="ArrowDown"?(b.marca+1)%n:(b.marca<=0?n-1:b.marca-1);marcarLista(k);pintarCuenta();}
+  else if(e.key==="Enter"&&n){e.preventDefault();E.teclas++;elegir(k,b.opciones[Math.max(0,b.marca)]);}
+  else if(e.key==="Escape"&&d.q){if(b.q){b.q="";e.target.value="";$(`[data-hueco=${k}]`).innerHTML="";}else if(b.codigo){b.buscando=false;pintarCampo(k);resto();}}
+});
+app.addEventListener("mousedown",e=>{if(e.target.closest("[data-lista]"))e.preventDefault();});
+app.addEventListener("click",e=>{
+  const x=e.target.closest("button,input,textarea,[data-codigo]");if(!x)return;
+  E.toques++;
+  const d=x.dataset;
+  if(d.codigo)return elegir(x.closest("[data-lista]").dataset.lista,d.codigo);
+  if(d.cambiar){const k=d.cambiar;F[k].buscando=true;F[k].q=E.modo==="p2"?F[k].texto:"";F[k].aviso="";F[k].resto="";pintarCampo(k);const i=$(`#q-${k}`);i.focus();if(E.modo==="p2")i.select();}
+  if(d.dejar){F[d.dejar].buscando=false;F[d.dejar].q="";pintarCampo(d.dejar);}
+  if(d.anadir){const b=F[d.anadir],a=b.texto.trim();ponerTexto(d.anadir,a?`${a}; ${b.resto}`:b.resto);b.resto="";}
+  if(d.ladoq){F.lado=d.ladoq;pintarLado();$(`[data-ladoq=${d.ladoq}]`).focus();}
+  if(d.frase){const b=F[d.de];b.base=b.auto=d.frase;b.ladoAuto=null;ponerTexto(d.de,d.frase);ladoSolo(d.de);if(d.de==="dx")ladoSolo("op");alFinal(d.de);}
+  if(d.pon){const b=F.op;ponerTexto("op",`${b.texto.trim()} ${decirLado(d.pon,b.texto)}`.trim());alFinal("op");}
+  if(x.id==="seguir"){F.intentado=true;const f=faltas();pintarLado();if(f.length){const k=f[0].includes("diagn")?"dx":f[0]==="lado"?null:"op";(k?$(`#q-${k}`)||$(`#c-${k}`):$("[data-ladoq]"))?.focus();}else $("#papel-vivo").scrollIntoView({block:"center",behavior:"smooth"});}
+  resto();
+});
+
+/* ── La pantalla ── */
+function pintarApp(){
+  const pr=E.flujo==="programar",c=CASOS[E.caso];
+  const orden=pr?["op","dx"]:["dx","op"];
+  $("#marco").dataset.vista=E.vista;
+  const cab=pr?`<div class="app-cab"><strong style="font-size:1.375rem;line-height:1.75rem">Falta el código</strong><span class="pie">${c.pac} · ${esc(c.op.piso)}</span></div><p class="pie">El código es obligatorio: elígelo con su complemento. Lo que Piso escribió ya se buscó.</p>`
+    :`<div class="app-cab"><span class="volver solo-tel">${icono("atras",20,2.4)}Paciente</span><strong>${E.vista==="telefono"?"Solicitar cirugía":"Solicitud de consulta externa"}</strong></div><div class="pasos solo-tel"><span data-hecho>${icono("cheque",13,2.8)}Paciente</span><span data-aqui>Cirugía</span><span>Protocolo</span></div>`;
+  const cuerpo=pr?orden.map(k=>`<section class="grupo"><h4>${TX[k].n}</h4><div class="caja"><div data-de-campo="${k}"></div></div></section>`).join("")
+    :`<section class="grupo"><h4>Cirugía</h4><div class="caja"><div data-de-campo="dx"></div><div id="lado-q" hidden></div><div data-de-campo="op"></div></div></section><p class="pie" style="padding:0 16px">Siguen sangre, material e incapacidad, sin cambios.</p>`;
+  app.innerHTML=cab+cuerpo+`<div class="bf"><span class="pie" id="faltan" aria-live="polite"></span><button id="seguir" type="button"></button></div>`;
+  orden.forEach(pintarCampo);pintarLado();resto();
+}
+const EXPLICA={
+  hoy:["Hoy","Al elegir el código el complemento sale vacío. O lo escribes otra vez, o tocas «Añadir al complemento» y luego el campo para seguir.",["«¿De qué lado?» solo sale en la solicitud y solo con códigos de huesos y articulaciones.","Con apendicitis, diverticulosis o hernia no sale."]],
+  p1:["1. Lo escrito ya está puesto","Es la pantalla que conoces, sin el paso de más: eliges el código y sigues escribiendo donde ibas.",["Si escribiste «apend», queda la palabra completa.","Si buscaste por código, el complemento sale vacío.","Si cambias de código y no habías tocado el texto, entra lo nuevo. Si ya lo editaste, no se toca."]],
+  p2:["2. Un solo renglón","Escribes una vez, como lo dices, y el código se elige abajo. Nunca cambias de campo.",["Puedes escribirlo completo antes de elegir.","Cambiar el código nunca toca tu texto.","Si borras todo, empieza de nuevo.","Es más corta, pero cambia lo que ya conocen."]],
+  p3:["3. Con frases del servicio","Como la 1, y abajo lo que más se ha escrito aquí con ese código. Un toque y queda.",["Las frases nunca traen lado, para no copiar el de otro paciente.","Si ya editaste el texto, las frases se quitan.","Sirve cuando ya hay historia: al principio no saldría nada."]]};
+function pintarTodo(){
+  for(const [id,k] of [["modos","modo"],["flujos","flujo"],["vistas","vista"],["lados","lado"]])$$(`#${id} button`).forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===E[k]&&!(k==="lado"&&E.modo==="hoy")));
+  $("#lados").toggleAttribute("data-apagado",E.modo==="hoy");$$("#lados button").forEach(b=>b.disabled=E.modo==="hoy");
+  $$("#casos button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===E.caso));
+  const c=CASOS[E.caso];
+  $("#pista").textContent=E.flujo==="programar"?`Paciente de Piso sin código. Elige ${c.op.c} y luego ${c.dx.c}.`:`Escribe «${c.dx.q}» y elige ${c.dx.c}. Luego «${c.op.q}» y ${c.op.c}. O escribe lo que quieras.`;
+  $("#que-es").innerHTML=(E.modo==="p1"?'<span class="reco">Recomendada</span> ':"")+EXPLICA[E.modo][1];
+  const x=EXPLICA[E.modo],ladoTxt=E.modo==="hoy"?"":`<h3>${E.lado==="A"?"Lado A: sin la pregunta":"Lado B: se escribe solo cuando se sabe"}</h3><p style="font-size:.9375rem;line-height:1.25rem">${E.lado==="A"?"El lado va solo si lo escribes. Si falta, nadie avisa.":"Tampoco pregunta. Si el diagnóstico dice «derecha», la operación también. Si nadie lo escribió y sí importa, avisa sin detenerte."}</p>`;
+  $("#explica").innerHTML=`<h3>${x[0]}</h3>${E.modo==="p1"?'<div><span class="reco">Recomendada</span></div>':""}<p style="font-size:.9375rem;line-height:1.25rem">${x[1]}</p><ul class="reglas">${x[2].map(r=>`<li>${r}</li>`).join("")}</ul>${ladoTxt}`;
+  pintarApp();pintarTabla();
+}
+function pintarTabla(){
+  const m=MEDIDO?.[E.flujo];if(!m)return;
+  $("#tabla-pie").textContent=`Medido en esta maqueta, llenando las dos partes. ${E.flujo==="programar"?"Programar a un paciente de Piso.":"Solicitar cirugía."} Propuestas con el lado ${E.lado}.`;
+  const nom=[["hoy","Hoy, otra vez"],["boton","Hoy, con botón"],["p1","1"],["p2","2"],["p3","3"]];
+  $("#tabla").innerHTML=Object.keys(CASOS).map(c=>`<div class="caso-t"><h3>${CASOS[c].nombre}</h3><div class="celdas">${nom.map(([k,n])=>{const v=k==="hoy"||k==="boton"?m[c][k]:m[c][k+E.lado];return `<div class="celda"${k==="p1"?" data-reco":""}><strong>${n}</strong><b>${v[0]}</b>toques<b>${v[1]}</b>teclas</div>`}).join("")}</div></div>`).join("");
+}
+function pintarLados(){
+  const D={apendicitis:{d:"Nunca se habla de lado, en ninguna.",h:["Apendicitis aguda","Apendicectomía abierta","No pregunta"],a:["Apendicitis aguda","Apendicectomía abierta",""],b:["Apendicitis aguda","Apendicectomía abierta","No avisa"]},
+    hernia:{d:"Si solo se escribe el lado en el diagnóstico.",h:["Hernia inguinal derecha","Plastia inguinal con malla","No pregunta"],a:["Hernia inguinal derecha","Plastia inguinal con malla",""],b:["Hernia inguinal derecha","Plastia inguinal derecha con malla","Se puso solo"]},
+    cadera:{d:"Si nadie escribe el lado.",h:["Coxartrosis grado 4","ATC","Contestó «Derecho» y no sale"],a:["Coxartrosis grado 4","ATC","Nadie avisa"],b:["Coxartrosis grado 4","ATC derecha","Avisó; tocó «Derecha»"]}};
+  $("#casos-lado").innerHTML=Object.entries(D).map(([k,x])=>`<div class="trio"><div><h3>${CASOS[k].nombre}</h3><p class="pie">${x.d}</p></div>${[["Hoy",x.h],["A",x.a],["B",x.b]].map(([n,v])=>`<div><p class="quien">${n}${v[2]?` <small>${v[2]}</small>`:""}</p><div class="papel">${fila(CASOS[k],conCodigo(CASOS[k].dx.c,v[0]),conCodigo(CASOS[k].op.c,v[1]))}</div></div>`).join("")}</div>`).join("");
+}
+
+/* ── Mandos ── */
+let corrida=0;
+function reiniciar(){corrida++;nuevo();pintarTodo();}
+for(const [id,k] of [["modos","modo"],["flujos","flujo"],["vistas","vista"],["lados","lado"],["casos","caso"]])
+  $("#"+id).addEventListener("click",e=>{const b=e.target.closest("[data-v]");if(!b||b.disabled)return;E[k]=b.dataset.v;reiniciar();});
+$("#otra").onclick=reiniciar;
+$("#tema").onclick=()=>{const o=document.documentElement.dataset.apariencia!=="oscura";document.documentElement.dataset.apariencia=o?"oscura":"clara";$("#tema").textContent=o?"Claro":"Oscuro";};
+/** «Verlo solo»: hace la prueba completa con los mismos toques y teclas que harías tú. */
+$("#solo").onclick=async()=>{
+  reiniciar();const mia=corrida,espera=ms=>new Promise(r=>setTimeout(r,ms));
+  $("#marco").scrollIntoView({block:"start"});
+  for(const p of guion(E.modo,E.caso,E.flujo,E.lado)){
+    await espera(450);if(mia!==corrida)return;
+    const el=$(p.toca||p.en);if(!el)return;
+    if(p.toca){
+      const r=el.getBoundingClientRect();if(r.top<170||r.bottom>innerHeight-90)el.scrollIntoView({block:"center"});
+      if(el.matches("input,textarea"))el.focus({preventScroll:true});
+      if(el.matches("li")){el.setAttribute("aria-selected","true");await espera(350);if(mia!==corrida)return;}
+      el.click();
+    }else for(const l of p.escribe){
+      const c=$(p.en);if(!c)return;c.value+=l;c.dispatchEvent(new Event("input",{bubbles:true}));
+      await espera(45);if(mia!==corrida)return;
+    }
+  }
+};
+nuevo();pintarTodo();pintarLados();
+</script>
+</body>
+</html>
