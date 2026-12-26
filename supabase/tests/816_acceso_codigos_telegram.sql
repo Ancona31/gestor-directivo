@@ -469,6 +469,24 @@ begin
   assert (select count(*) from public.envios_codigo) = 0, 'otro servicio del mismo hospital';
   assert pg_temp.error_de('select * from app.envios_de_la_colegiada()') = '42501';
 end $$;
+-- Anotar un envío busca dentro del servicio de la sesión y contesta igual exista o no el id (1489).
+create function pg_temp.dice(consulta text) returns text language plpgsql as $$
+begin
+  execute consulta;
+  return 'sin error';
+exception when others then
+  return sqlstate || ' ' || sqlerrm;
+end $$;
+do $$
+declare
+  otro text;
+begin
+  foreach otro in array array['f2', 'f3'] loop
+    perform pg_temp.como(pg_temp.u(otro));
+    assert pg_temp.dice(format('select app.fn_actualizar_envio(%L, %L)', pg_temp.un_envio(pg_temp.u('b1')), 'fallo'))
+         = pg_temp.dice(format('select app.fn_actualizar_envio(%L, %L)', gen_random_uuid(), 'fallo')), otro;
+  end loop;
+end $$;
 select pg_temp.como(pg_temp.u('d1'));
 do $$
 begin

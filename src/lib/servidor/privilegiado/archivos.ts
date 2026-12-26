@@ -1,15 +1,13 @@
 import { createHash } from "node:crypto";
-import { byteaDeHex, type Archivo, type TipoArchivo } from "@/lib/archivos/reglas";
+import { byteaDeHex, type Archivo } from "@/lib/archivos/reglas";
 import { clientePrivilegiado } from "./cliente";
 import { guardarMiniatura, llevaMiniatura } from "./miniaturas";
 
 /**
- * Archivos con la clave secreta (F0-14, migración 0018). Solo dos cosas:
- * - confirmar una subida: descargar el objeto, calcular su SHA-256 aquí (no lo declara el
- *   cliente) y dejar que la base compruebe tamaño y tipo contra lo reservado; si es una foto
- *   adjunta, de paso su miniatura;
- * - subir lo que genera el servidor sin usuario (PDF del snapshot, reportes, respaldos).
- * Quién puede pedir cada cosa ya lo decidió la sesión del usuario antes de llegar aquí.
+ * Archivos con la clave secreta (F0-14, migración 0018). Solo confirmar una subida: descargar el
+ * objeto, calcular su SHA-256 aquí (no lo declara el cliente) y dejar que la base compruebe tamaño y
+ * tipo contra lo reservado; si es una foto adjunta, de paso su miniatura.
+ * Quién puede pedirlo ya lo decidió la sesión del usuario antes de llegar aquí.
  */
 
 function sha256Hex(contenido: Uint8Array): string {
@@ -44,47 +42,5 @@ export async function confirmarArchivoSubido(archivoId: string): Promise<Archivo
     .rpc("fn_confirmar_archivo", { p_archivo: archivoId, p_sha256: byteaDeHex(hex) });
   if (error || !data)
     throw new Error(`fn_confirmar_archivo falló: ${error?.message ?? "sin fila"}`);
-  return data;
-}
-
-/**
- * Sube un archivo generado por el servidor (snapshot, reporte, respaldo…) a la carpeta del
- * servicio y lo deja confirmado con su SHA-256.
- */
-export async function subirArchivoDelServidor(entrada: {
-  servicioId: string;
-  tipo: TipoArchivo;
-  mime: string;
-  contenido: Uint8Array;
-  recurso?: { tipo: string; id: string };
-}): Promise<Archivo> {
-  const bd = clientePrivilegiado();
-  const { data: reservado, error } = await bd.schema("app").rpc("fn_reservar_archivo_servidor", {
-    p_servicio: entrada.servicioId,
-    p_tipo: entrada.tipo,
-    p_mime: entrada.mime,
-    p_bytes: entrada.contenido.byteLength,
-    p_recurso_tipo: entrada.recurso?.tipo,
-    p_recurso_id: entrada.recurso?.id,
-  });
-  if (error || !reservado) {
-    throw new Error(`fn_reservar_archivo_servidor falló: ${error?.message ?? "sin fila"}`);
-  }
-  const { error: errorSubida } = await bd.storage
-    .from(reservado.bucket)
-    .upload(reservado.ruta, entrada.contenido, {
-      contentType: entrada.mime,
-      cacheControl: "0",
-      upsert: false,
-    });
-  if (errorSubida) throw new Error(`No se pudo subir a Storage: ${errorSubida.message}`);
-
-  const { data, error: errorConfirmar } = await bd.schema("app").rpc("fn_confirmar_archivo", {
-    p_archivo: reservado.id,
-    p_sha256: byteaDeHex(sha256Hex(entrada.contenido)),
-  });
-  if (errorConfirmar || !data) {
-    throw new Error(`fn_confirmar_archivo falló: ${errorConfirmar?.message ?? "sin fila"}`);
-  }
   return data;
 }

@@ -7,6 +7,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   buscarCache,
   contarZona,
+  funcionesConHospital,
+  HOSPITAL_PERMITIDO,
   MIGRACIONES_ANTERIORES_A_LA_REGLA,
   numeroDeMigracion,
   revisarRaiz,
@@ -38,6 +40,7 @@ const opciones = {
   permitidos: { "src/lib/fechas.ts": 2 },
   ultimaMigracion: 10,
   anteriores: new Set(["0012_de_otra_rama.sql"]),
+  hospitalPermitido: {},
 };
 
 describe("buscarCache", () => {
@@ -74,6 +77,32 @@ describe("contarZona y numeroDeMigracion", () => {
   it("lee el número de la migración", () => {
     expect(numeroDeMigracion("0169_algo.sql")).toBe(169);
     expect(numeroDeMigracion(".gitkeep")).toBeNull();
+  });
+});
+
+describe("funcionesConHospital", () => {
+  it.each([
+    ["export async function subir(servicioId: string) {}", ["subir"]],
+    ["export async function subir(entrada: { tipo: string; servicioId?: string }) {}", ["subir"]],
+    ["export const subir = async (unidad_id: string) => 1;", ["subir"]],
+    ["export const subir = <T,>(p: T, hospital: string) => 1;", ["subir"]],
+    ["async function subir(p_unidad: string) {}\nexport { subir };", ["subir"]],
+    [
+      "interface Dueno { unidadId: string }\ntype Datos = Dueno & { a: 1 };\nexport function subir(d: Datos) {}",
+      ["subir"],
+    ],
+  ])("marca %s", (texto, nombres) => {
+    expect(funcionesConHospital(texto)).toEqual(nombres);
+  });
+
+  it.each([
+    "async function interna(servicioId: string) {}",
+    "export async function deLaSesion(cliente: Cliente) { const x = { servicioId: 1 }; }",
+    "export function lee(id: string): { hospital: string } { return { hospital: id }; }",
+    "// export function vieja(servicioId: string) {}\nexport const a = 1;",
+    "/* unidad: x */ export const sumar = (a: number) => a;",
+  ])("no marca %s", (texto) => {
+    expect(funcionesConHospital(texto)).toEqual([]);
   });
 });
 
@@ -135,6 +164,32 @@ describe("revisarRaiz", () => {
     expect(r.avisos).toHaveLength(2);
   });
 
+  it("rojo: caché o zona fija en worker/, y el hospital por parámetro donde no hay políticas", () => {
+    const recibe = "export async function subir(servicioId: string) {}";
+    const raiz = repo({
+      "worker/src/zona.ts": `export const z = "${ZONA}";`,
+      "worker/src/cola.ts": recibe,
+      "worker/pruebas/ayudas.ts": recibe,
+      "src/lib/servidor/privilegiado/nueva.ts": recibe,
+      "src/lib/servidor/privilegiado/nueva.test.ts": recibe,
+      "src/lib/servidor/privilegiado/exenta.ts": recibe,
+      "src/lib/datos/con-politicas.ts": recibe,
+    });
+    const r = revisarRaiz(raiz, {
+      ...opciones,
+      hospitalPermitido: {
+        "src/lib/servidor/privilegiado/exenta.ts: subir": "razón",
+        "src/lib/servidor/privilegiado/borrada.ts: subir": "razón",
+      },
+    });
+    expect(r.hallazgos.map((h) => h.archivo).sort()).toEqual([
+      "src/lib/servidor/privilegiado/nueva.ts: subir",
+      "worker/src/cola.ts: subir",
+      "worker/src/zona.ts",
+    ]);
+    expect(r.avisos.filter((a) => a.includes("HOSPITAL_PERMITIDO"))).toHaveLength(1);
+  });
+
   it("el guion sale con 0 y 1", () => {
     const limpio = repo({ "src/a.ts": "export const a = 1;" });
     const sucio = repo({ "src/a.ts": "revalidateTag('x');" });
@@ -143,8 +198,11 @@ describe("revisarRaiz", () => {
     expect(correr(sucio)).toBe(1);
   });
 
-  it("el repo real pasa", () => {
-    expect(revisarRaiz(RAIZ_REPO).hallazgos).toEqual([]);
+  it("el repo real pasa y ninguna excepción sobra", () => {
+    const r = revisarRaiz(RAIZ_REPO);
+    expect(r.hallazgos).toEqual([]);
+    expect(r.avisos.filter((a) => a.includes("HOSPITAL_PERMITIDO"))).toEqual([]);
+    expect(Object.keys(HOSPITAL_PERMITIDO)).toHaveLength(4);
   });
 
   it("la lista congelada y el corte de migraciones son los del 2026-12-01", () => {
