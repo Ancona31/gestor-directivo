@@ -1,4 +1,4 @@
--- 1423 · Guardia de un residente con la regla común: apagada, queda la última; encendida, choca con quién y cuándo, la
+-- 1323 · Guardia de un residente con la regla común: apagada, queda la última; encendida, choca con quién y cuándo, la
 -- misma guardia no choca ni se repite, «Deshacer» respeta lo de otra persona. La anterior sigue en su historia.
 begin;
 \ir lib/acceso_dos_hospitales.sql

@@ -1,4 +1,4 @@
--- 1432 · Suplencias de jefatura por la base: clave contra repetidos, la que ya está no se escribe dos veces, la encimada
+-- 1331 · Suplencias de jefatura por la base: clave contra repetidos, la que ya está no se escribe dos veces, la encimada
 -- que no se vio avisa con quién y cuándo, y solo el titular nombra y quita. Dos hospitales.
 begin;
 \ir lib/acceso_dos_hospitales.sql

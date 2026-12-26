@@ -41,7 +41,7 @@ export interface DatosAltaBase {
 /**
  * Alta de un médico de base (app.fn_alta_medico_base: persona y sus datos propios en una
  * transacción). Puede entrar al final del rol en el mismo paso. `clave`: repetir el mismo envío
- * contesta la misma persona (1433).
+ * contesta la misma persona (1332).
  */
 export async function altaMedicoBase(
   s: SesionJefe,
@@ -262,7 +262,7 @@ export async function cambiarActivo(
 
 /**
  * Días de quirófano o de consulta: da de alta los nuevos y anula los que se quitaron, todos o
- * ninguno (app.fn_guardar_dias, 1422). Con lo visto, solo se aplica lo que se agregó y se quitó.
+ * ninguno (app.fn_guardar_dias, 1322). Con lo visto, solo se aplica lo que se agregó y se quitó.
  * Devuelve los que había y los que quedaron (deshacer).
  */
 export async function guardarDias(
@@ -332,7 +332,7 @@ export async function anularAusencia(s: SesionJefe, id: string): Promise<Salida>
 }
 
 /**
- * Fija el orden completo del rol (1424). Los que otra persona agregó mientras se veía siguen en el
+ * Fija el orden completo del rol (1324). Los que otra persona agregó mientras se veía siguen en el
  * rol; si las dos movieron el orden, choca. Devuelve el orden anterior (deshacer).
  */
 export async function ordenarRol(

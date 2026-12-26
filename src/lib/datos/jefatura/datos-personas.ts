@@ -13,7 +13,7 @@ import type { Proteccion } from "@/lib/dominio/guardado-personas";
 import { bien, CHOQUE, mal, malPorChoque, type Salida } from "./comun";
 
 /**
- * Datos y teléfono de una persona con la regla «esto es lo que vi» (1428 a 1430). La base toma la
+ * Datos y teléfono de una persona con la regla «esto es lo que vi» (1327 a 1329). La base toma la
  * unidad y el servicio de la sesión y comprueba quién puede; aquí se limpia lo escrito, se manda
  * solo lo que cambió y se da el mensaje.
  */

@@ -1,4 +1,4 @@
--- 1421 · Solicitudes de acceso: con lo visto y la protección encendida, lo que otra persona ya resolvió distinto no se
+-- 1321 · Solicitudes de acceso: con lo visto y la protección encendida, lo que otra persona ya resolvió distinto no se
 -- cambia y se dice quién y cuándo; lo ya hecho igual cuenta como hecho; autorizar una no autorizada a propósito sirve; en
 -- una lista, lo que sigue como se vio se hace. Apagada, como antes. Jefatura y moderador; la vecina no ve ni toca.
 begin;

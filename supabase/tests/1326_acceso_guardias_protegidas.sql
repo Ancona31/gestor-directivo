@@ -1,4 +1,4 @@
--- Pruebas de 1426: crear, renombrar, activar y la primera configuración de las guardias. Dos hospitales; interruptor
+-- Pruebas de 1326: crear, renombrar, activar y la primera configuración de las guardias. Dos hospitales; interruptor
 -- encendido y apagado; titular y suplente.
 begin;
 set constraints public.datos_propios deferred;
@@ -20,12 +20,12 @@ end $$;
 create function pg_temp.como(usuario uuid) returns void language sql as $$
   select set_config('request.jwt.claim.sub', coalesce(usuario::text, ''), true) $$;
 create function pg_temp.id(n text) returns uuid language sql immutable as $$
-  select ('00000000-0000-0000-0000-00001426' || lpad(n, 4, '0'))::uuid $$;
+  select ('00000000-0000-0000-0000-00001326' || lpad(n, 4, '0'))::uuid $$;
 
 -- Hospital A (servicio b1): Ana, titular (f1), y Beto, médico de base y su suplente (f2). Hospital B (b2): Vera (f3).
 insert into public.unidades (id, nombre) values (pg_temp.id('a1'), 'Hospital ficticio A'), (pg_temp.id('a2'), 'Hospital ficticio B');
 insert into public.servicios (id, unidad_id, nombre, clave) values
-  (pg_temp.id('b1'), pg_temp.id('a1'), 'Ortopedia A', 'orto-1426'), (pg_temp.id('b2'), pg_temp.id('a2'), 'Ortopedia B', 'orto-1426');
+  (pg_temp.id('b1'), pg_temp.id('a1'), 'Ortopedia A', 'orto-1326'), (pg_temp.id('b2'), pg_temp.id('a2'), 'Ortopedia B', 'orto-1326');
 insert into public.configuracion_servicio (servicio_id, unidad_id) values
   (pg_temp.id('b1'), pg_temp.id('a1')), (pg_temp.id('b2'), pg_temp.id('a2'));
 insert into auth.users (id, is_anonymous) values (pg_temp.id('f1'), false), (pg_temp.id('f2'), false), (pg_temp.id('f3'), false);

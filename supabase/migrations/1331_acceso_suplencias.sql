@@ -1,4 +1,4 @@
--- 1432 · Acceso: nombrar y quitar suplente de jefatura pasa por la base, con la regla común de los guardados.
+-- 1331 · Acceso: nombrar y quitar suplente de jefatura pasa por la base, con la regla común de los guardados.
 -- Origen: docs/propuestas/fase-1-guardados.md §3; las piezas son 1308 y 1309. Sustituye la escritura directa de 0082 y
 -- 0250. Como hasta ahora, solo el jefe titular nombra y quita; el suplente vigente no.
 --

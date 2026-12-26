@@ -1,5 +1,5 @@
--- 1426 · Acceso: crear, renombrar, activar y configurar por primera vez las guardias, con la regla de «esto es lo que vi».
--- Origen: docs/propuestas/fase-1-guardados.md §3; las piezas son de 1308, 1309 y 1425.
+-- 1326 · Acceso: crear, renombrar, activar y configurar por primera vez las guardias, con la regla de «esto es lo que vi».
+-- Origen: docs/propuestas/fase-1-guardados.md §3; las piezas son de 1308, 1309 y 1325.
 --
 --  · Crear solo agrega: no choca. Dos a la vez esperan turno y las dos quedan en la rotación; repetir con la misma
 --    clave contesta la guardia ya creada.
@@ -8,7 +8,7 @@
 --  · Primera configuración: si otra persona la hizo antes, distinta, choca. Al confirmar con esa lista a la vista,
 --    quedan las que se eligieron y las demás salen de la rotación desactivadas; nada se borra.
 --
--- p_visto y p_clave son opcionales, como en 1424. Servicio y persona salen de la sesión.
+-- p_visto y p_clave son opcionales, como en 1324. Servicio y persona salen de la sesión.
 
 drop function app.fn_guardia_crear(text);
 create function app.fn_guardia_crear(p_nombre text, p_clave uuid default null) returns uuid

@@ -70,7 +70,7 @@ interface EdicionAbierta {
  * mano por fecha (decisión del dueño, 30 nov); las ausencias sí cuentan: quien falta se ve.
  *
  * Cada cambio se guarda con lo que se vio: si otra persona cambió lo mismo, se enseñan los dos
- * (1425 y 1426); la guardia que alguien acaba de crear nunca queda fuera de la rotación.
+ * (1325 y 1326); la guardia que alguien acaba de crear nunca queda fuera de la rotación.
  */
 export function Guardias({
   datos,

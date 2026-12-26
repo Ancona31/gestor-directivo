@@ -1,4 +1,4 @@
--- 1423 · Acceso: cambiar la guardia de un residente sigue la regla «esto es lo que vi».
+-- 1323 · Acceso: cambiar la guardia de un residente sigue la regla «esto es lo que vi».
 -- Origen: docs/propuestas/fase-1-guardados.md §3. Reemplaza app.fn_asignar_guardia (0174) y conserva sus permisos y todo
 -- lo demás: la llama el jefe o su suplente, rige desde el día de guardia de hoy (o p_desde) y la anterior queda en su
 -- historia.

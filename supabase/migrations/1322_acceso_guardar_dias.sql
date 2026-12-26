@@ -1,4 +1,4 @@
--- 1422 · Acceso: los días de quirófano o de consulta de una persona se guardan en una sola operación, con la regla común.
+-- 1322 · Acceso: los días de quirófano o de consulta de una persona se guardan en una sola operación, con la regla común.
 -- Origen: docs/propuestas/fase-1-guardados.md §3; las piezas son 1308 y 1309.
 --
 -- app.fn_guardar_dias: da de alta los días nuevos y anula los que se quitaron; entran todos o ninguno. La llama el jefe

@@ -1,4 +1,4 @@
--- 1434 · Acceso: dar de alta a un moderador de la colegiada lleva clave contra repetidos.
+-- 1333 · Acceso: dar de alta a un moderador de la colegiada lleva clave contra repetidos.
 -- Origen: docs/propuestas/fase-1-guardados.md §3. Reemplaza la función de 0810 y conserva sus permisos y sus reglas: la
 -- llama un moderador vigente, y la persona nace en el servicio anfitrión de su hospital.
 --  · p_clave: repetir el mismo envío contesta la misma persona, sin crear otra. Sin clave, como antes.

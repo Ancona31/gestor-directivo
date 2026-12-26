@@ -1,4 +1,4 @@
--- 1428 · Acceso: «Cambiar datos» de alguien de la colegiada sigue la regla «esto es lo que vi».
+-- 1327 · Acceso: «Cambiar datos» de alguien de la colegiada sigue la regla «esto es lo que vi».
 -- Origen: docs/propuestas/fase-1-guardados.md §3. Reemplaza app.fn_cambiar_datos_colegiada (0810) y conserva sus
 -- permisos y todo lo demás: la llama el moderador, lo que viene nulo no cambia y '' quita el servicio de origen.
 --  · p_visto: {"nombre", "grupo", "servicio_origen"}, lo que decía al abrir, al menos de lo que se cambia. Cada uno es
@@ -8,7 +8,7 @@
 --
 -- El moderador puede no tener sesión de captura (app.guardado_ambito es para jefatura y equipos). Las funciones autor_*
 -- aplican la misma regla de 1309 a quien la función que llama YA comprobó: la unidad, el servicio del interruptor y el de
--- las claves son los de esa persona, como en 1421. También las usa el teléfono (1430).
+-- las claves son los de esa persona, como en 1321. También las usa el teléfono (1329).
 -- Varias unidades: la unidad sale de la sesión; «quién» solo busca en la bitácora de esa unidad.
 
 -- Cómo se nombra a quien hizo un cambio, igual que app.guardado_quien.

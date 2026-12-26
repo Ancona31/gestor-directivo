@@ -1,4 +1,4 @@
--- 1431 · Identidad, catálogos de los formatos y tipo de hospital con la regla común: apagada, el formulario entero, como
+-- 1330 · Identidad, catálogos de los formatos y tipo de hospital con la regla común: apagada, el formulario entero, como
 -- antes; encendida, solo lo que cambió la persona, y «Deshacer» respeta lo de otra. El tipo devuelve la espera que retira.
 -- Dos titulares en A (Ana y Luz), el suplente Beto; la vecina no ve ni toca.
 begin;

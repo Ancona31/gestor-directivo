@@ -1,4 +1,4 @@
--- Se suma a acceso_dos_hospitales.sql para las pruebas de datos y teléfonos (1428–1430). Hospital A: Mara (moderadora con
+-- Se suma a acceso_dos_hospitales.sql para las pruebas de datos y teléfonos (1327–1329). Hospital A: Mara (moderadora con
 -- cuenta y sin jefatura), Eva y Raúl (colegiada) y Luis (proveedor). Hospital B: Mirna (moderadora), Olga (colegiada) y
 -- Pepe (proveedor).
 insert into auth.users (id, is_anonymous) select pg_temp.k('c-' || x), false from unnest(array['mara', 'mirna']) x;

@@ -123,7 +123,7 @@ export function quitarDelRol(orden: readonly string[], id: string): string[] {
 }
 
 /**
- * Mi orden con lo que otra persona hizo mientras lo veía (app.mezclar_orden, 1424): los que ella
+ * Mi orden con lo que otra persona hizo mientras lo veía (app.mezclar_orden, 1324): los que ella
  * agregó van al final y los que quitó no vuelven. Es lo que se propone cuando los dos movieron el
  * orden: nadie sale solo porque mi pantalla no lo traía.
  */

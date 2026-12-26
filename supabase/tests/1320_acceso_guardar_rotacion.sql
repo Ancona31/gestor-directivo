@@ -1,4 +1,4 @@
--- 1420 · Rotación y fin de acceso con la regla común: apagada, queda lo último; encendida, choca con quién y cuándo, lo
+-- 1320 · Rotación y fin de acceso con la regla común: apagada, queda lo último; encendida, choca con quién y cuándo, lo
 -- igual y lo de otro dato no chocan, «Deshacer» respeta lo de otra persona y la clave no guarda dos veces. Titular y
 -- suplente, sí; nadie más, y la vecina no ve ni toca.
 begin;

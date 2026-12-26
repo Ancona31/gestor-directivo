@@ -1,4 +1,4 @@
--- 1424 · Acceso: el rol de médico tratante guarda con la regla de «esto es lo que vi».
+-- 1324 · Acceso: el rol de médico tratante guarda con la regla de «esto es lo que vi».
 -- Origen: docs/propuestas/fase-1-guardados.md §3; las piezas son de 1308 y 1309.
 --
 -- El rol son dos cosas a la vez:

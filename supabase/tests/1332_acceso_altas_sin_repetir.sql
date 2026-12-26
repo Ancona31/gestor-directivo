@@ -1,4 +1,4 @@
--- 1433 · Altas de residente y de médico de base con clave contra repetidos: la misma contesta la misma persona, con
+-- 1332 · Altas de residente y de médico de base con clave contra repetidos: la misma contesta la misma persona, con
 -- otros datos se rechaza, con otra clave es otra alta. Fechas del servicio y permisos de siempre. Dos hospitales.
 begin;
 \ir lib/acceso_dos_hospitales.sql
@@ -30,18 +30,18 @@ begin
   assert pg_temp.falla(format('select pg_temp.residente(''Con Fin'', %L, fin => pg_temp.hoy() - 1)', d)) ->> 'codigo' = '22023', 'fin pasado';
   assert pg_temp.residente('Con Fin', d, fin => pg_temp.hoy()) is not null, 'hoy todavía sirve';
 
-  v := pg_temp.medico('Base Ficticia', '143300001', e);
+  v := pg_temp.medico('Base Ficticia', '133200001', e);
   assert pg_temp.fila('public.medicos_base', format('x.personal_id = %L', v)) #>> '{0,orden_rol}' = '1', 'al rol';
-  assert pg_temp.medico('Base Ficticia', '143300001', e) = v and pg_temp.cuantas('Base Ficticia') = 1, 'repetida';
-  assert pg_temp.falla(format('select pg_temp.medico(''Base Ficticia'', ''143300002'', %L)', e)) ->> 'pista' = 'clave_usada';
+  assert pg_temp.medico('Base Ficticia', '133200001', e) = v and pg_temp.cuantas('Base Ficticia') = 1, 'repetida';
+  assert pg_temp.falla(format('select pg_temp.medico(''Base Ficticia'', ''133200002'', %L)', e)) ->> 'pista' = 'clave_usada';
   assert pg_temp.falla(format('select pg_temp.residente(''Base Ficticia'', %L)', e)) ->> 'pista' = 'clave_usada', 'es de otra alta';
-  assert pg_temp.falla($q$select pg_temp.medico('Base Ficticia', '143300001', gen_random_uuid())$q$) ->> 'codigo' = '23505', 'matrícula';
+  assert pg_temp.falla($q$select pg_temp.medico('Base Ficticia', '133200001', gen_random_uuid())$q$) ->> 'codigo' = '23505', 'matrícula';
   assert pg_temp.falla($q$select app.fn_alta_medico_base('Sin Matrícula', null, p_clave => gen_random_uuid())$q$) ->> 'codigo' = '23502';
 
   -- El suplente también da de alta; la clave es de quien la mandó.
   perform pg_temp.soy('beto');
-  assert pg_temp.falla(format('select pg_temp.medico(''Base Ficticia'', ''143300001'', %L)', e)) ->> 'pista' = 'clave_usada';
-  assert pg_temp.medico('Base Suplente', '143300003', gen_random_uuid()) is not null, 'suplente';
+  assert pg_temp.falla(format('select pg_temp.medico(''Base Ficticia'', ''133200001'', %L)', e)) ->> 'pista' = 'clave_usada';
+  assert pg_temp.medico('Base Suplente', '133200003', gen_random_uuid()) is not null, 'suplente';
   -- La vecina con la misma clave: otra persona, en su hospital.
   perform pg_temp.soy('vera');
   assert pg_temp.residente('Nuevo Vecino', c, 'bA') is not null
@@ -51,7 +51,7 @@ begin
   foreach quien in array array['caro', 'res', null] loop
     perform pg_temp.soy(quien);
     assert pg_temp.falla(format('select pg_temp.residente(''Nuevo Ficticio'', %L)', c)) ->> 'codigo' = '42501', quien;
-    assert pg_temp.falla(format('select pg_temp.medico(''Base Ficticia'', ''143300001'', %L)', e)) ->> 'codigo' = '42501', quien;
+    assert pg_temp.falla(format('select pg_temp.medico(''Base Ficticia'', ''133200001'', %L)', e)) ->> 'codigo' = '42501', quien;
   end loop;
 end $$;
 reset role;

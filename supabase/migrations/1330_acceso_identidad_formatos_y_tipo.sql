@@ -1,4 +1,4 @@
--- 1431 · Acceso: la identidad de la unidad, los catálogos de los formatos y el tipo de hospital siguen la regla «esto es
+-- 1330 · Acceso: la identidad de la unidad, los catálogos de los formatos y el tipo de hospital siguen la regla «esto es
 -- lo que vi». Origen: docs/propuestas/fase-1-guardados.md §3. Reemplaza app.fn_configurar_identidad (1100),
 -- app.fn_configurar_formatos (0391) y app.fn_elegir_tipo_hospital (1100); conserva sus permisos y quién puede.
 --

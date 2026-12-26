@@ -1,4 +1,4 @@
--- 1429 · «Cambiar datos» de un proveedor con la regla común: apagada, queda lo último; encendida, el nombre y la empresa
+-- 1328 · «Cambiar datos» de un proveedor con la regla común: apagada, queda lo último; encendida, el nombre y la empresa
 -- (con su liga) se comparan aparte y chocan con quién y cuándo. La llamada de Material, sin lo visto, sigue igual. Titular y
 -- suplente, sí; nadie más, y la vecina no ve ni toca.
 begin;

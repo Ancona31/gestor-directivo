@@ -1,4 +1,4 @@
--- 1430 · El teléfono con la regla común: apagada, queda lo último; encendida, choca con quién y cuándo, también si lo
+-- 1329 · El teléfono con la regla común: apagada, queda lo último; encendida, choca con quién y cuándo, también si lo
 -- quitaron o si lo cambió la moderadora. El aviso y los registros lo llevan tapado. La vecina no ve ni toca.
 begin;
 \ir lib/acceso_dos_hospitales.sql

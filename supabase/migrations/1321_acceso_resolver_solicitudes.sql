@@ -1,4 +1,4 @@
--- 1421 · Acceso: autorizar y no autorizar solicitudes comparan el estado que vio la persona.
+-- 1321 · Acceso: autorizar y no autorizar solicitudes comparan el estado que vio la persona.
 -- Origen: docs/propuestas/fase-1-guardados.md §3; reemplaza las cuatro funciones de 1004 y 1101, con los mismos permisos.
 --
 -- p_visto: {"<id de la solicitud>": "<estado que se veía>"}, una por cada id. Cada solicitud es un dato aparte:

@@ -1,4 +1,4 @@
--- 1428 · «Cambiar datos» de la colegiada con la regla común: apagada, queda lo último; encendida, cada dato se compara
+-- 1327 · «Cambiar datos» de la colegiada con la regla común: apagada, queda lo último; encendida, cada dato se compara
 -- aparte y choca con quién y cuándo, aunque quien guarda o quien cambió sea moderador sin jefatura. La llamada de siempre,
 -- sin lo visto (la de Quirófano), sigue igual. La vecina no ve ni toca.
 begin;

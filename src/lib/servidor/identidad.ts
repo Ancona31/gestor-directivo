@@ -78,7 +78,7 @@ export async function leerIdentidad(cliente: ClienteSupabase): Promise<Identidad
 
 /**
  * Guarda los textos del membrete. Va el formulario entero y lo que decía al abrir: la base guarda solo
- * la diferencia (1431).
+ * la diferencia (1330).
  */
 export async function configurarIdentidad(
   cliente: ClienteSupabase,

@@ -1,4 +1,4 @@
--- 1430 · Acceso: poner, cambiar o quitar el teléfono de alguien sigue la regla «esto es lo que vi».
+-- 1329 · Acceso: poner, cambiar o quitar el teléfono de alguien sigue la regla «esto es lo que vi».
 -- Origen: docs/propuestas/fase-1-guardados.md §3. Reemplaza app.fn_poner_telefono (0816) y conserva sus permisos y todo lo
 -- demás: la llama el jefe, su suplente o el moderador, para alguien a su cargo, y contesta el teléfono tapado.
 --  · p_visto: {"telefono": <el que decía al abrir, o null>}. Sin p_visto queda lo último.

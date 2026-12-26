@@ -1,6 +1,6 @@
 /**
  * Lo que la persona ve al abrir cada dato de una ficha y cómo se escribe en la tarjeta de choque (la regla común está en
- * `guardado.ts`; en la base, 1420 a 1423 y 1432). Puro.
+ * `guardado.ts`; en la base, 1320 a 1323 y 1331). Puro.
  */
 import type { Visto } from "@/lib/dominio/guardado";
 import { fechaCorta } from "@/lib/dominio/plantilla";

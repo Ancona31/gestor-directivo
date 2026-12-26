@@ -74,7 +74,7 @@ export async function revocarDispositivo(s: SesionJefe, sesionId: string): Promi
 /**
  * Residente rotante y su fecha de fin: desde el día siguiente su acceso se apaga solo. Sin fecha
  * sigue siendo rotante si `rotante` es true (fin opcional). Devuelve lo que había (deshacer) y si
- * ya estaba así (app.fn_cambiar_rotacion, 1420).
+ * ya estaba así (app.fn_cambiar_rotacion, 1320).
  */
 export async function cambiarRotacion(
   s: SesionJefe,
@@ -113,7 +113,7 @@ export async function desbloquearPin(s: SesionJefe, personaId: string): Promise<
 }
 
 /**
- * Nombra suplente de jefatura a un médico de base por fechas (app.fn_nombrar_suplente, 1432; solo
+ * Nombra suplente de jefatura a un médico de base por fechas (app.fn_nombrar_suplente, 1331; solo
  * el titular). `igual`: ya era suplente todos esos días y no se escribió otra suplencia.
  */
 export async function nombrarSuplente(
@@ -148,7 +148,7 @@ export async function nombrarSuplente(
   return bien({ id: quedo.id, igual: quedo.igual });
 }
 
-/** Anula una suplencia (app.fn_anular_suplencia, 1432; no se borra: queda en la bitácora). */
+/** Anula una suplencia (app.fn_anular_suplencia, 1331; no se borra: queda en la bitácora). */
 export async function anularSuplencia(s: SesionJefe, id: string): Promise<Salida> {
   const { error } = await s.cliente.schema("app").rpc("fn_anular_suplencia", { p_id: id });
   if (error) return mal(mensajeDeBase(error));

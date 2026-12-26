@@ -1,4 +1,4 @@
--- 1433 · Acceso: dar de alta a un residente o a un médico de base lleva clave contra repetidos.
+-- 1332 · Acceso: dar de alta a un residente o a un médico de base lleva clave contra repetidos.
 -- Origen: docs/propuestas/fase-1-guardados.md §3. Reemplaza las funciones de 0173 y 0805 y conserva sus permisos y sus
 -- reglas: las llama el jefe o su suplente vigente, para su servicio.
 --  · p_clave: repetir el mismo envío contesta la misma persona, sin crear otra. Sin clave, como antes.

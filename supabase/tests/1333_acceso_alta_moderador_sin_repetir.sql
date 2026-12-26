@@ -1,4 +1,4 @@
--- 1434 · Alta de moderador con clave contra repetidos: sirve igual para el jefe titular del anfitrión que para quien solo
+-- 1333 · Alta de moderador con clave contra repetidos: sirve igual para el jefe titular del anfitrión que para quien solo
 -- modera, sin jefatura ni equipo. La misma clave contesta la misma persona. Permisos de siempre. Dos hospitales.
 begin;
 \ir lib/acceso_dos_hospitales.sql

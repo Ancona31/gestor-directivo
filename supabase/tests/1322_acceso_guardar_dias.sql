@@ -1,4 +1,4 @@
--- 1422 · Días de quirófano y consulta: una sola operación (entran todos o ninguno). Apagada, queda lo que se manda;
+-- 1322 · Días de quirófano y consulta: una sola operación (entran todos o ninguno). Apagada, queda lo que se manda;
 -- encendida, se suma lo de los dos y «Deshacer» solo quita lo propio. Titular y suplente, sí; la vecina no ve ni toca.
 begin;
 \ir lib/acceso_dos_hospitales.sql

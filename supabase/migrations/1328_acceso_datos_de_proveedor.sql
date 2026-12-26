@@ -1,4 +1,4 @@
--- 1429 · Acceso: «Cambiar datos» de un proveedor sigue la regla «esto es lo que vi».
+-- 1328 · Acceso: «Cambiar datos» de un proveedor sigue la regla «esto es lo que vi».
 -- Origen: docs/propuestas/fase-1-guardados.md §3. Reemplaza app.fn_cambiar_datos_proveedor (0819) y conserva sus permisos
 -- y todo lo demás: la llama el jefe o su suplente, lo que viene nulo no cambia y una referencia '' deja la cuenta sin ligar.
 --  · p_visto: {"nombre", "empresa": {"nombre", "referencia"}}, lo que decía al abrir, al menos de lo que se cambia. La

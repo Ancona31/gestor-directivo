@@ -1,4 +1,4 @@
--- 1420 · Acceso: la rotación y el fin de acceso de un residente se guardan con la regla «esto es lo que vi».
+-- 1320 · Acceso: la rotación y el fin de acceso de un residente se guardan con la regla «esto es lo que vi».
 -- Origen: docs/propuestas/fase-1-guardados.md §3; las piezas son 1308 y 1309.
 --
 -- app.fn_cambiar_rotacion: de planta, o rotante con o sin fecha de fin (con fecha siempre es rotante). La llama el

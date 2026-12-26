@@ -13,7 +13,7 @@ const FUNCION = {
 } as const;
 
 /**
- * Autoriza o no autoriza solicitudes de acceso (1004, 1101, 1421). La base toma el servicio y la
+ * Autoriza o no autoriza solicitudes de acceso (1004, 1101, 1321). La base toma el servicio y la
  * unidad de la sesión y solo actúa sobre las suyas. Devuelve cuántas quedaron como se pidió: las
  * que otra persona ya resolvió distinto no se tocan y, si no queda ninguna por hacer, llega el
  * choque (cómo están, quién y cuándo).

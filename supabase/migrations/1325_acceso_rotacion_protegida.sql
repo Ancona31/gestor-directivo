@@ -1,5 +1,5 @@
--- 1425 · Acceso: el orden de la rotación de guardias y su arranque guardan con la regla de «esto es lo que vi».
--- Origen: docs/propuestas/fase-1-guardados.md §3; las piezas son de 1308, 1309 y 1424.
+-- 1325 · Acceso: el orden de la rotación de guardias y su arranque guardan con la regla de «esto es lo que vi».
+-- Origen: docs/propuestas/fase-1-guardados.md §3; las piezas son de 1308, 1309 y 1324.
 --
 --  · fn_ordenar_rotacion solo ordena: las guardias que hay en la rotación siguen ahí, aunque la pantalla de quien
 --    guarda no las trajera, y las que ya salieron no vuelven. Si dos mueven el orden distinto, choca (PT409). La
@@ -8,7 +8,7 @@
 --    mismo arranque pone a otra a cubrir hoy. Por eso cualquier cambio de otra persona choca.
 --  · Todo cambio de la rotación espera al anterior: se aparta el renglón del servicio.
 --
--- p_visto y p_clave son opcionales, como en 1424. Servicio y persona salen de la sesión.
+-- p_visto y p_clave son opcionales, como en 1324. Servicio y persona salen de la sesión.
 
 -- Exige al jefe y aparta la configuración de guardias de su servicio.
 create function app.apartar_guardias() returns uuid
