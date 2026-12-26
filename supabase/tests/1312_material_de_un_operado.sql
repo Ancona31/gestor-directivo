@@ -1,4 +1,4 @@
--- Pruebas de 1340 (a un operado no se le pide elegir material). Dos unidades: A (a1/b1), con jefa f1 y
+-- Pruebas de 1312 (a un operado no se le pide elegir material). Dos unidades: A (a1/b1), con jefa f1 y
 -- residente d6; B (a2/b2), la vecina, con jefe f2 y residente d8. Todo inventado.
 -- Todo corre en una transacción (now() no avanza): pg_temp.pasa_una_hora() atrasa lo ya guardado.
 begin;
@@ -19,7 +19,7 @@ begin
   raise exception 'Debió fallar: %', consulta;
 end $$;
 create or replace function pg_temp.u(n text) returns uuid
-language sql immutable as $$ select ('00000000-0000-0000-0000-0000001340' || n)::uuid $$;
+language sql immutable as $$ select ('00000000-0000-0000-0000-0000001312' || n)::uuid $$;
 create or replace function pg_temp.como(n text) returns void
 language sql as $$
   select set_config('request.jwt.claim.sub', pg_temp.u(n)::text, true),

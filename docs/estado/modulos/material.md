@@ -7,13 +7,13 @@ Comprobado leyendo el código de `develop` (a99701e); no se corrió la app ni su
 - **Pedir material:** de 1 a 3 opciones, observaciones y vale PDF con folio. Se pide en la ficha y el pendiente de Piso, Mi servicio, la mesa, la solicitud externa y la urgencia.
 - **Quién lo cambia** (lo decide la base, 1293): internado sin fecha, cualquiera del servicio; ya pedido y con fecha, externa enviada o urgencia ya pedida, solo jefatura.
 - **Jefatura** ve quién trae cada opción y confirma a mano. Los demás no ven empresa ni precio. «Sin contrato» solo sale en Configuración › Material (Ángel, 25-dic); la base lo sigue mandando a la jefatura en `pedido_material`, sin pantalla que lo use.
-- **Ya operado** (1340): su material se ve en solo lectura y no se pide elegir. Otra cirugía por hacer pide el suyo, sin heredar el de la anterior.
+- **Ya operado** (1312): su material se ve en solo lectura y no se pide elegir. Otra cirugía por hacer pide el suyo, sin heredar el de la anterior.
 - **Proveedor** (`/proveedor`): cirugías de hoy a un mes, concentrado y próximos sin fecha. Contesta hasta el día anterior; lo de hoy y las urgencias solo los ve. La base filtra por su empresa.
 - **Material usado:** se anota al cerrar la cirugía o después: opción usada o «No se usó», longitudes y cuántas. No detiene el cierre. El precio del día queda guardado, solo para jefatura.
 
 ## Qué falta o falla
 - **Hoja de consumo de enfermería** (fase 13): no existe. Faltan la hoja, su impresión, su foto (hay tipo de archivo `hoja_consumo`, sin pantalla) y el cotejo con lo que anotó el médico. El formato oficial no está en el repositorio.
-- **Al cerrar la cirugía queda abierto su pendiente de material** si nadie lo eligió; comprobado en la base. Falta que el cierre (Quirófano) llame a `app.material_al_operar(c, v_quien)`, ya lista en la 1340: cierra ese pendiente y liga a la urgencia el pedido que esperaba en Piso.
+- **Al cerrar la cirugía queda abierto su pendiente de material** si nadie lo eligió; comprobado en la base. Falta que el cierre (Quirófano) llame a `app.material_al_operar(c, v_quien)`, ya lista en la 1312: cierra ese pendiente y liga a la urgencia el pedido que esperaba en Piso.
 - **Avance de los contratos** (fase 13): el costo se guarda en `material_usado_costos`, pero ninguna pantalla lo lee.
 - **Falla al corregir lo usado:** si se anula el cierre, jefatura cambia el pedido y se vuelve a cerrar, el borrador conserva la opción anulada (`L/material/usado.ts:148`) y la base la rechaza (1288:289). Se sale eligiendo otra opción. Hallada por lectura, sin reproducir.
 - **`/proveedor` no se actualiza en vivo**, solo al volver a la app (`VistaProveedor.tsx:41`). Fue a propósito, para no impedir el bloqueo de la sesión **[doc]**; la fase 9 pide «ve su pedido al momento».
@@ -38,7 +38,7 @@ Buscado en el código de Material, en sus imports y en las funciones vigentes de
 - **Código:** `P/{_material,configuracion/material,proveedor}`, `src/componentes/material`, `L/{material,datos/material,servidor/material}`, `L/pdf/plantillas/vale-material.tsx`, `src/app/api/material`, `scripts/material`.
 - **Tablas (23):** `claves_material_nacional`, `claves_material`, `claves_equivalentes`, `empresas_proveedoras`, `contratos_material`, `contrato_{extensiones,grupos,claves,discrepancias}`, `juegos_material`, `juego_claves`, `sistemas_material`, `sistema_renglones`, `importaciones_contrato`, `importacion_renglones`, `material_cambios_proveedor`, `solicitud_material_{pedidos,opciones,renglones,claves}`, `material_usado`, `material_usado_{renglones,costos}`. Todas con unidad y servicio, salvo la primera, que es el catálogo nacional de solo lectura.
 - **Dueño por confirmar con Base:** `solicitudes_material` y `cirugia_material_usado` (nacieron en Quirófano), `proveedores_miembros` (Acceso), `P/_piso/PanelMaterial.tsx`, `P/quirofano/cierre/_cierre/MaterialTrasCerrar.tsx`.
-- **Migraciones:** 1265 a 1294 y 1340 (número provisional); la 1295 es de Piso sobre material. **Pruebas:** SQL 1265 a 1295 y `concurrencia_material.sh`; e2e `quirofano-material`, `material-al-dia`, `piso-elegir-material`, `acceso-proveedor*`.
+- **Migraciones:** 1265 a 1294 y 1312; la 1295 es de Piso sobre material. **Pruebas:** SQL 1265 a 1295 y `concurrencia_material.sh`; e2e `quirofano-material`, `material-al-dia`, `piso-elegir-material`, `acceso-proveedor*`.
 
 ## Reglas que no se ven en el código y por qué
 Palabras de Ángel, en `docs/especificacion/origen/material-de-osteosintesis.md`, salvo donde se indica.
@@ -50,7 +50,7 @@ Palabras de Ángel, en `docs/especificacion/origen/material-de-osteosintesis.md`
 
 ## Trampas conocidas
 - Lo de una cirugía y lo de la siguiente se separa por la hora en que se cerró la primera (`app.material_desde`): lo pedido antes es de la hecha.
-- 1290, 1293, 1294, 1295 y 1340 cambian funciones reemplazando su texto: la versión vigente se lee en una base migrada, no en un archivo.
+- 1290, 1293, 1294, 1295 y 1312 cambian funciones reemplazando su texto: la versión vigente se lee en una base migrada, no en un archivo.
 - Al guardar, la base cierra el pendiente: el panel no puede vivir dentro de ese renglón, o se pierde «Imprimir».
 - `material_usado` (nueva) y `cirugia_material_usado` (0940) conviven; anular un cierre conserva la nueva. Cambiar el día borra confirmaciones; cambiar hora o sala, no.
 - Dos personas a la vez dejan «Guardando…» sin fin con PostgREST menor a 16; en local, usar 16 o posterior **[doc]**. `BD_LOCAL` no acepta guiones **[doc]**.
@@ -62,10 +62,10 @@ Palabras de Ángel, en `docs/especificacion/origen/material-de-osteosintesis.md`
 ## RELEVO 26-dic-2026
 La sesión llegó a su límite: termina el pedido en curso y no toma otro.
 - **Pedido en curso y en qué paso va:** 2026-12-26-4. PR A (236, «sin contrato») unido. PR B (238, a un operado no se le pide material) construido y probado en local; faltan sus pruebas de GitHub y la revisión del Project Manager.
-- **Rama y PR, y qué falta subir:** todo está en `material-operado-solo-lectura` (PR 238). Al darle su número final a la migración 1340 cambian también el nombre de `supabase/tests/1340_material_de_un_operado.sql`, los uuid de esa prueba y las menciones a 1340 en `L/material/pedido.ts`, `999_guardas_globales.sql` y este documento. `src/tipos/bd.ts` se editó a mano; el CI lo comprueba.
+- **Rama y PR, y qué falta subir:** todo está en `material-operado-solo-lectura` (PR 238). Su migración es la 1312 (número final); se une después de los PR 234, 231 y 232, que llevan de la 1308 a la 1311. `src/tipos/bd.ts` se editó a mano; el CI lo comprueba.
 - **Lo que otros tienen que hacer:** Quirófano, en `app.fn_cerrar_cirugia`, después de `quirofano_cumplir_pendiente_cierre`: `perform app.material_al_operar(c, v_quien);`. Probado en una copia de la base con las 11 pruebas SQL que cierran cirugías. Los pendientes que ya quedaron abiertos no se cierran solos. Piso no necesita cambiar `Ficha.tsx`.
 - **Decisiones de Ángel aún no escritas en otro lado:** el alambre del cerclaje obenque no se le vuelve a preguntar: «es para que te des una idea de a que es a lo que me refiero» (23-dic; `origen` aún lo da por preguntado).
 - **Decisiones de los agentes que no consta que Ángel conozca:** en el 238, «Se operó sin pedido de material» y «Ya se operó. Si va a otra cirugía, inicia su protocolo o agrega su pendiente de material.»; en el 236, quitar «Sin proveedor» de la tarjeta de la jefatura. De antes **[doc]**: el médico ve la nota del proveedor solo si explica un «no tengo»; «Guardar como sistema» borra la respuesta de esa opción; sin conexión al revisar un Excel se ofrece «Aplicar sin revisar»; «Falta material usado» también cuenta lo pedido solo en texto.
 - **Lo que se intentó y no sirvió:** separar una cirugía de la siguiente por la hora del último cierre: al anular y volver a cerrar se llevaba lo de la reintervención; por eso cuenta el primer cierre. En las pruebas SQL todo pasa en una transacción y `now()` no avanza: usar `pg_temp.pasa_una_hora()`. `origin/q5a-pedido-material` es un avance viejo: no se une.
 - **Preguntas abiertas, se espera a Ángel (las lleva el Project Manager):** 1) entregar el formato oficial de la hoja de consumo; 2) revisar nombres cortos, piezas de los 141 sistemas y los 20 con CIE-9 dudoso; 3) subir su Excel real e imprimir un vale; 4) si a un juego completo le falta una pieza, ¿cuenta como que el proveedor no lo tiene? Hoy sí **[doc]**.
-- **Primer paso de la siguiente sesión:** comprobar si el 238 ya se unió y con qué número. Luego esperar pedido; tiene apartadas las migraciones 1321 a 1323 para la fase 1. Lo más corto sin decisión de Ángel es la falla al corregir lo usado.
+- **Primer paso de la siguiente sesión:** comprobar si el 238 ya se unió. Luego esperar pedido; tiene apartadas las migraciones 1321 a 1323 para la fase 1. Lo más corto sin decisión de Ángel es la falla al corregir lo usado.
