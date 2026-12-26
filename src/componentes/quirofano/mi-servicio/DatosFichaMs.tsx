@@ -1,7 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Boton, Icono, Interruptor } from "@/componentes/ui";
+import { Boton, ChoqueDeGuardado, Icono, Interruptor, useVisto } from "@/componentes/ui";
+import type { Choque } from "@/lib/dominio/guardado";
 import {
   esTipoSangre,
   textoSangre,
@@ -9,6 +10,17 @@ import {
   tipoVisible,
   type TipoSangre,
 } from "@/lib/dominio/quirofano/sangre";
+import {
+  datosDeFicha,
+  escribirDato,
+  MAX_NOTAS,
+  textosDelChoque,
+  unDato,
+  vistoDeLoTocado,
+  type DatoFicha,
+  type DatosFicha,
+  type TextosDelChoque,
+} from "@/lib/dominio/quirofano/mi-servicio/datos-ficha";
 import type { CirugiaMs, ItemColaMs } from "@/lib/dominio/quirofano/mi-servicio/tipos";
 import { MaterialDeFicha } from "@/app/(personal)/_material/MaterialDeFicha";
 import { MaterialEnCola } from "@/app/(personal)/_material/MaterialEnCola";
@@ -79,14 +91,17 @@ export function FaltaIngresarMs({
 export function CodigoFichaMs({
   cirugia: c,
   puede,
+  zona,
   alGuardar,
 }: {
   cirugia: CirugiaMs;
   puede: boolean;
+  zona: string;
   alGuardar: () => void;
 }) {
   const [abierto, setAbierto] = useState(false);
-  if (!c.sinCodigo) return null;
+  // Abierto se queda aunque otra persona lo ponga mientras tanto: se perdería lo escrito.
+  if (!c.sinCodigo && !abierto) return null;
   if (abierto)
     return (
       <div className="qx" data-ms-poner-codigo="">
@@ -102,6 +117,7 @@ export function CodigoFichaMs({
             diagnostico: c.diagnostico?.texto ?? "",
             diagnosticoCie10: c.diagnostico?.codigo ?? "",
           }}
+          zona={zona}
           alCerrar={() => setAbierto(false)}
           alHecho={alGuardar}
         />
@@ -203,11 +219,13 @@ export function DatosFichaMs({
   cirugia: c,
   cirujanos,
   editable,
+  zona,
   alGuardar,
 }: {
   cirugia: CirugiaMs;
   cirujanos: readonly { id: string; nombre: string }[];
   editable: boolean;
+  zona: string;
   alGuardar: () => void;
 }) {
   const [editando, setEditando] = useState(false);
@@ -221,8 +239,10 @@ export function DatosFichaMs({
   if (editando)
     return (
       <EditarDatos
+        key={c.programacionId}
         cirugia={c}
         cirujanos={cirujanos}
+        zona={zona}
         alCerrar={() => setEditando(false)}
         alGuardar={alGuardar}
       />
@@ -252,17 +272,29 @@ export function DatosFichaMs({
   );
 }
 
+/** Otra persona cambió antes un dato: se congela al recibirlo, para que no cambie mientras se elige. */
+interface Tarjeta {
+  choque: Choque;
+  dato: string;
+  textos: Omit<TextosDelChoque, "juntas">;
+  juntas: string | null;
+}
+
 function EditarDatos({
   cirugia: c,
   cirujanos,
+  zona,
   alCerrar,
   alGuardar,
 }: {
   cirugia: CirugiaMs;
   cirujanos: readonly { id: string; nombre: string }[];
+  zona: string;
   alCerrar: () => void;
   alGuardar: () => void;
 }) {
+  // Lo que se tenía enfrente al tocar «Cambiar»: no se mueve aunque la ficha se refresque sola.
+  const { visto, clave, trasChoque } = useVisto(c.programacionId, datosDeFicha(c));
   const conocido = (t: string | null | undefined): TipoSangre | null =>
     t && esTipoSangre(t) ? t : null;
   const [cirujano, setCirujano] = useState(c.cirujanoId ?? "");
@@ -274,36 +306,99 @@ function EditarDatos({
   const [notas, setNotas] = useState(c.notas ?? "");
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState<{ texto: string; pista?: string | null } | null>(null);
+  const [tarjeta, setTarjeta] = useState<Tarjeta | null>(null);
+  const huboChoque = useRef(false);
+  /** Veces que la base dijo «cambió»: rechaza siempre esa clave, así que volver a tocar «Guardar» lleva otra. */
+  const rechazos = useRef(0);
   const dudas = useRef(new Set<string>());
+  const nombreDe = (id: string) =>
+    cirujanos.find((x) => x.id === id)?.nombre ??
+    (id === c.cirujanoId && c.cirujano ? c.cirujano : "Otro cirujano");
+  const mio: DatosFicha = {
+    cirujano: cirujano || null,
+    sangre: conSangre ? { paquetes, tipo } : null,
+    notas,
+  };
   // Lo escrito sigue aquí: si no se sabe si quedó, se mira (o se guarda otra vez, que deja lo mismo).
-  const guardar = async (soloRevisar = false) => {
+  const guardar = async ({ soloRevisar = false, loVisto = visto, nuevo = mio } = {}) => {
     setOcupado(true);
     setError(null);
     const datos = {
       programacionId: c.programacionId,
-      cirujanoId: cirujano || null,
-      sangre: conSangre ? { paquetes, tipo } : null,
-      notas,
+      cirujanoId: nuevo.cirujano,
+      sangre: nuevo.sangre,
+      notas: nuevo.notas ?? "",
     };
+    const tocado = vistoDeLoTocado(loVisto, nuevo);
+    const tocados = Object.keys(tocado) as DatoFicha[];
+    // Con lo visto: volver a poner lo mismo sobre lo de otra persona es otro guardado.
+    const llave = clave({ ...datos, tocado, rechazos: rechazos.current });
     const r = await conComprobacion({
-      op: { op: "datos", ...datos },
-      lanzar: () => guardarDatosMsAccion({ ...datos, version: c.version }).catch(sinRespuesta),
+      op: { op: "datos", ...datos, tocados },
+      lanzar: () =>
+        guardarDatosMsAccion({
+          ...datos,
+          version: c.version,
+          visto: tocado,
+          clave: llave,
+        }).catch(sinRespuesta),
       antes: null,
       pista: { fecha: c.fecha },
       dudas: dudas.current,
       soloRevisar,
     });
     setOcupado(false);
-    if (!r.ok) return setError({ texto: r.mensaje, pista: r.pista });
+    const suyo = !r.ok && r.choque ? unDato(r.choque) : null;
+    if (suyo) {
+      const { juntas, ...textos } = textosDelChoque(suyo.cambiado, nuevo, loVisto, nombreDe);
+      huboChoque.current = true;
+      return setTarjeta({ choque: suyo.choque, dato: suyo.cambiado.dato, textos, juntas });
+    }
+    setTarjeta(null);
+    if (!r.ok) {
+      setError({ texto: r.mensaje, pista: r.pista });
+      if (r.pista === CAMBIO) {
+        rechazos.current += 1;
+        // Lo escrito sigue aquí; la ficha se vuelve a leer con lo de ahora.
+        alGuardar();
+      }
+      return;
+    }
+    alCerrar();
+    alGuardar();
+  };
+  /** Gana lo que ya está en ese dato; lo demás que se cambió se guarda. */
+  const dejar = () => {
+    if (!tarjeta || tarjeta.choque.tipo === "egresado") return;
+    const queda = trasChoque(tarjeta.choque);
+    const nuevo = { ...mio, [tarjeta.dato]: queda[tarjeta.dato as DatoFicha] };
+    if (tarjeta.dato === "cirujano") setCirujano(queda.cirujano ?? "");
+    else if (tarjeta.dato === "notas") setNotas(queda.notas ?? "");
+    else {
+      setConSangre(!!queda.sangre);
+      if (queda.sangre) {
+        setPaquetes(queda.sangre.paquetes);
+        setTipo(conocido(queda.sangre.tipo) ?? "sin_tipificar");
+      }
+    }
+    setTarjeta(null);
+    if (Object.keys(vistoDeLoTocado(queda, nuevo)).length)
+      return void guardar({ loVisto: queda, nuevo });
     alCerrar();
     alGuardar();
   };
   const cancelar = () => {
     alCerrar();
     // Otro la cambió: al volver a abrir, con lo suyo a la vista.
-    if (error?.pista === CAMBIO) alGuardar();
+    if (error?.pista === CAMBIO || huboChoque.current) alGuardar();
   };
-  const fuera = c.cirujanoId && !cirujanos.some((x) => x.id === c.cirujanoId);
+  // La última se conserva mientras la tarjeta sale.
+  const [ultima, setUltima] = useState(tarjeta);
+  if (tarjeta && tarjeta !== ultima) setUltima(tarjeta);
+  const vista = tarjeta ?? ultima;
+  const deLaLista = (id: string | null) => !id || cirujanos.some((x) => x.id === id);
+  // El que ya tenía, o el que otra persona puso y se dejó.
+  const fuera = [...new Set([c.cirujanoId ?? null, visto.cirujano])].filter((id) => !deLaLista(id));
   return (
     <section className="msd" data-ms-datos="editar" aria-label="Cambiar los datos de la cirugía">
       <label className="msd-fila">
@@ -314,7 +409,11 @@ function EditarDatos({
           onChange={(e) => setCirujano(e.target.value)}
         >
           <option value="">Sin asignar</option>
-          {fuera ? <option value={c.cirujanoId!}>{c.cirujano || "Cirujano actual"}</option> : null}
+          {fuera.map((id) => (
+            <option key={id} value={id!}>
+              {id === c.cirujanoId ? c.cirujano || "Cirujano actual" : nombreDe(id!)}
+            </option>
+          ))}
           {cirujanos.map((x) => (
             <option key={x.id} value={x.id}>
               {x.nombre}
@@ -355,7 +454,7 @@ function EditarDatos({
         className="msd-campo"
         aria-label="Notas"
         placeholder="Notas. Por ejemplo: torre de artroscopia"
-        maxLength={500}
+        maxLength={MAX_NOTAS}
         rows={3}
         value={notas}
         onChange={(e) => setNotas(e.target.value)}
@@ -367,7 +466,11 @@ function EditarDatos({
       ) : null}
       <span className="msd-pie">
         {error?.pista === SIN_SABER ? (
-          <Boton variante="gris" disabled={ocupado} onClick={() => void guardar(true)}>
+          <Boton
+            variante="gris"
+            disabled={ocupado}
+            onClick={() => void guardar({ soloRevisar: true })}
+          >
             Revisar
           </Boton>
         ) : null}
@@ -378,6 +481,37 @@ function EditarDatos({
           Guardar
         </Boton>
       </span>
+      {vista ? (
+        // Tocarla o arrastrarla no mueve la ficha que está debajo.
+        <div className="contents" onPointerDown={(e) => e.stopPropagation()}>
+          <ChoqueDeGuardado
+            {...vista.textos}
+            modo="elegir"
+            choque={tarjeta?.choque ?? null}
+            alCerrar={() => setTarjeta(null)}
+            alDejar={dejar}
+            descripcion={`${vista.dato === "notas" ? "Notas · " : ""}${c.paciente.nombre ?? c.paciente.iniciales}`}
+            zona={zona}
+            escribir={(dato, valor) => escribirDato(dato, valor, nombreDe) || "Sin notas"}
+            guardando={ocupado}
+            alPoner={() => {
+              if (tarjeta) void guardar({ loVisto: trasChoque(tarjeta.choque) });
+            }}
+            alJuntar={
+              vista.juntas
+                ? () => {
+                    if (!tarjeta?.juntas) return;
+                    setNotas(tarjeta.juntas);
+                    void guardar({
+                      loVisto: trasChoque(tarjeta.choque),
+                      nuevo: { ...mio, notas: tarjeta.juntas },
+                    });
+                  }
+                : undefined
+            }
+          />
+        </div>
+      ) : null}
     </section>
   );
 }

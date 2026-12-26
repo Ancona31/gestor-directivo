@@ -200,6 +200,8 @@ test("Programar por toques: «+» → Elige la cirugía; tomar de la cola → «
   await expect(turno1.locator("[data-ms-chip]")).toContainText("María");
   await expect(page.locator("[data-ms-banda='tomada']")).toHaveCount(0);
   // Ficha: subida y «Programada … por …».
+  // Mientras se guarda todavía no hay ficha: se toca cuando ya quedó.
+  await expect(turno1.locator("[data-ms-chip]")).not.toHaveAttribute("data-ms-guardando");
   await turno1.locator("[data-ms-chip]").click();
   const ficha = page.locator("[data-ms-ficha]");
   await expect(ficha).toBeVisible();

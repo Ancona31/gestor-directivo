@@ -1,5 +1,7 @@
 "use client";
 
+import type { VistoAnestesiologo } from "@/lib/datos/quirofano/mesa/oficial";
+import type { Visto } from "@/lib/dominio/guardado";
 import { useState } from "react";
 import { Boton, Hoja, Icono } from "@/componentes/ui";
 import {
@@ -25,6 +27,8 @@ export interface DestinoAnestesiologo {
   fila: FilaOficial | null;
   actual: string | null;
   cirugias: number;
+  /** Lo que se veía al abrir. */
+  visto: Visto<VistoAnestesiologo>;
 }
 
 const sinAcentos = (s: string) =>
@@ -137,11 +141,20 @@ export function HojaFicha({
   rutaMesa: string;
   ocupado: boolean;
   alAnestesiologo: () => void;
-  /** Completar cama o externo (servicios sin Argus); null: se sabe por Piso. */
-  alProcedencia: ((texto: string) => void) | null;
+  /**
+   * Completar cama o externo (servicios sin Argus); null: se sabe por Piso. Va con lo que se veía. «sigue»: lo escrito no
+   * se guardó y se conserva.
+   */
+  alProcedencia:
+    ((texto: string, vista: string | null) => Promise<"quedo" | "dejo" | "sigue">) | null;
   alCerrar: () => void;
 }) {
-  const [cama, setCama] = useState<string | null>(null);
+  // Lo escrito y lo que se veía al empezar: sigue aquí aunque otra persona la ponga mientras tanto.
+  const [cama, setCama] = useState<{
+    texto: string;
+    vista: string | null;
+    quedo?: boolean;
+  } | null>(null);
   const dato = (k: string, v: React.ReactNode, ancho = false) => (
     <div data-ancho={ancho || undefined}>
       <dt>{k}</dt>
@@ -197,23 +210,27 @@ export function HojaFicha({
             </>,
             true,
           )}
-          {f.procedencia || !alProcedencia ? (
+          {(f.procedencia && (!cama || cama.quedo)) || !alProcedencia ? (
             dato("Procedencia", f.procedencia)
           ) : (
             <div data-ancho="">
               <dt>Procedencia</dt>
               <dd className="po-proc" data-poner-procedencia="">
-                {cama === null ? (
+                {!cama ? (
                   <>
                     <button
                       type="button"
                       className="po-btn"
                       disabled={ocupado}
-                      onClick={() => alProcedencia("Externo")}
+                      onClick={() => void alProcedencia("Externo", f.procedencia)}
                     >
                       Externo
                     </button>
-                    <button type="button" className="po-btn" onClick={() => setCama("")}>
+                    <button
+                      type="button"
+                      className="po-btn"
+                      onClick={() => setCama({ texto: "", vista: f.procedencia })}
+                    >
                       En cama
                     </button>
                   </>
@@ -221,7 +238,12 @@ export function HojaFicha({
                   <form
                     onSubmit={(e) => {
                       e.preventDefault();
-                      if (cama.trim() && !ocupado) alProcedencia(`Cama ${cama.trim()}`);
+                      const n = cama.texto.trim();
+                      if (n && !ocupado)
+                        void alProcedencia(`Cama ${n}`, cama.vista).then((x) => {
+                          if (x !== "sigue")
+                            setCama(x === "dejo" ? null : { ...cama, quedo: true });
+                        });
                     }}
                   >
                     <input
@@ -231,10 +253,14 @@ export function HojaFicha({
                       maxLength={20}
                       placeholder="218"
                       aria-label="Número de cama"
-                      value={cama}
-                      onChange={(e) => setCama(e.target.value)}
+                      value={cama.texto}
+                      onChange={(e) => setCama({ ...cama, texto: e.target.value })}
                     />
-                    <button type="submit" className="po-btn" disabled={!cama.trim() || ocupado}>
+                    <button
+                      type="submit"
+                      className="po-btn"
+                      disabled={!cama.texto.trim() || ocupado}
+                    >
                       Guardar
                     </button>
                   </form>
