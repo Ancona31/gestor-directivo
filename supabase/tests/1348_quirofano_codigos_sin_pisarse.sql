@@ -256,7 +256,7 @@ do $$
 declare
   nada constant jsonb := jsonb_build_object('filas', jsonb_build_object(pg_temp.t('p3')::text, null, pg_temp.t('p4')::text, null));
 begin
-  -- Apagado: queda lo suyo, aunque lo visto sea viejo. La clave repetida no lo vuelve a guardar.
+  -- Apagado: queda lo suyo, aunque lo visto sea viejo. La clave repetida no lo vuelve a guardar ni dice «listo» (1478).
   perform pg_temp.soy('dora');
   execute pg_temp.q('procedencia', 'Cama 1', '{"procedencia": null}', pg_temp.k('dora-1'));
   execute pg_temp.q('donadores', '0', '{"donadores": 9}');
@@ -265,7 +265,7 @@ begin
   assert pg_temp.procedencia() = 'Cama 1' and pg_temp.donadores('cx4') = 0 and pg_temp.hoja() = 'Dra. Mod,Dra. Mod'
      and pg_temp.op('ajena') = '47.01|De Ana|S72.0', 'apagado, como antes';
   execute pg_temp.q('procedencia', 'Cama 2', null);
-  execute pg_temp.q('procedencia', 'Cama 1', '{"procedencia": null}', pg_temp.k('dora-1'));
+  assert pg_temp.choque(pg_temp.q('procedencia', 'Cama 1', '{"procedencia": null}', pg_temp.k('dora-1'))) = 'procedencia|Cama 2|Dora';
   assert pg_temp.procedencia() = 'Cama 2', 'repetida';
 end $$;
 reset role;

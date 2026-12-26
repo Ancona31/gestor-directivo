@@ -1864,7 +1864,7 @@ begin
     ('app.fn_mesa_guardar_compromiso(uuid,jsonb,integer,uuid)', '{authenticated}'),
     ('app.fn_mesa_guardar_horario(uuid,jsonb,integer,jsonb,uuid)', '{authenticated}'),
     ('app.mesa_horario_vigente(uuid,uuid)', '{}'),
-    ('app.quirofano_visto_al_repetir(jsonb,jsonb)', '{}'),
+    ('app.quirofano_revisar(jsonb,text,uuid,jsonb,jsonb,jsonb,jsonb,text)', '{}'),
     ('app.fn_mesa_guardar_reglas(smallint,smallint,integer,smallint,jsonb,uuid)', '{authenticated}'),
     ('app.fn_mesa_guardar_servicio(uuid,jsonb,integer,jsonb,uuid)', '{authenticated}'),
     ('app.fn_mesa_liberar(uuid,integer)', '{authenticated}'),

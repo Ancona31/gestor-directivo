@@ -332,4 +332,61 @@ for (const [nombre, viewport] of [
     await expect(hoja).toBeHidden();
     await cerrar();
   });
+
+  test(`${nombre}: con el interruptor apagado tampoco dice «listo»`, async ({ browser }) => {
+    const { e, paginas, cerrar } = await entrarDosPersonas(browser, viewport, false);
+    const [ana] = paginas;
+    await sinEnVivo(ana);
+
+    // La ficha: el rechazo por versión de siempre, y la hoja sigue abierta con lo escrito.
+    psql(`update public.cirugias set notas = null where id = '${uuid(e.cx.rosa)}'`);
+    const ficha = await abrirFicha(ana, e);
+    const mas = ficha.locator("[data-ms-mas-datos]");
+    if (await mas.isVisible()) await mas.click();
+    await ficha.locator("[data-ms-cambiar-datos]").click();
+    const notas = ficha.getByRole("textbox", { name: "Notas" });
+    await notas.fill("Nota de Ana");
+    const guardar = ficha.locator("[data-ms-guardar-datos]");
+    await sinRespuesta(ana, async () => {
+      await guardar.click();
+      await expect(ficha.getByRole("alert")).toHaveText(SE_CORTO, { timeout: 20_000 });
+    });
+    expect(deRosa(e, "notas")).toBe("Nota de Ana");
+    psql(`update public.cirugias set notas = 'Nota de Beto' where id = '${uuid(e.cx.rosa)}'`);
+    await guardar.click();
+    await expect(ficha.getByRole("alert")).toHaveText(
+      "Cambió mientras tanto. Revisa si ya quedó.",
+      { timeout: 20_000 },
+    );
+    await expect(notas).toHaveValue("Nota de Ana");
+    expect(deRosa(e, "notas")).toBe("Nota de Beto");
+
+    // Un ajuste que nunca llevó versión: la misma tarjeta que encendido, y «Poner el mío» guarda.
+    await ana.goto("/configuracion/quirofano/salas");
+    const sala = ana.locator('article[data-sala="Sala 3"]');
+    await expect(sala).toBeVisible({ timeout: 30_000 });
+    await esperarHidratacion(sala.locator("button").first());
+    const boton = sala.locator("[data-abrir-sala]");
+    if (await boton.isVisible()) await boton.click();
+    const lapiz = sala.getByRole("button", { name: /^Cambiar el nombre de la/ });
+    if (await lapiz.isVisible()) await lapiz.click();
+    else await sala.locator("[data-renombrar-sala]").click();
+    const hoja = ana.getByRole("dialog", { name: "Nombre de la sala" });
+    await hoja.getByLabel("Nombre de la sala").fill("Sala de Ana");
+    const poner = hoja.getByRole("button", { name: "Guardar" });
+    await sinRespuesta(ana, async () => {
+      await poner.click();
+      await expect(hoja).toContainText(SE_CORTO);
+    });
+    const seLlama = () => psql(`select nombre from public.salas where id = '${e.sala3}'`);
+    expect(seLlama()).toBe("Sala de Ana");
+    psql(`update public.salas set nombre = 'Sala de Beto' where id = '${e.sala3}'`);
+    await poner.click();
+    await expect(renglon(ana, "ahora")).toContainText("Sala de Beto");
+    await capturar(ana, `repetir-apagado-${nombre}`);
+    await elegir(ana, "Poner el mío");
+    await expect.poll(seLlama).toBe("Sala de Ana");
+    await expect(hoja).toBeHidden();
+    await cerrar();
+  });
 }

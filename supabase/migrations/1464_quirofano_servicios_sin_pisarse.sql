@@ -9,8 +9,8 @@
 --  · Vigencias: cada una por su lado; p_visto trae solo la que se tocó. configuracion_servicio la comparten Piso y
 --    Acceso y su versión sube con cualquier ajuste: aquí se comparan estos datos, no la versión de la fila.
 --  · p_clave: repetir contesta lo mismo sin guardar otra vez, si lo que dejó sigue ahí; si otra persona ya lo cambió, choca
---    (app.quirofano_visto_al_repetir, 1463). En la lista cuenta solo lo que esa persona marcó y desmarcó. Sin p_visto o
---    con el interruptor apagado, todo se guarda como antes.
+--    (app.quirofano_revisar, 1463). En la lista cuenta solo lo que esa persona marcó y desmarcó. También con el
+--    interruptor apagado; lo demás, sin p_visto o apagado, como antes.
 --
 -- Varias unidades: unidad y servicio salen de la sesión, y el renglón se busca ahí antes de comparar.
 
@@ -123,9 +123,10 @@ begin
     raise exception 'Servicio no encontrado' using errcode = '22023';
   end if;
   v_repetido := app.guardado_repetido(p_clave, 'elegir_servicios_hospital', to_jsonb(v_marcados));
-  if v_repetido is not null and not v_protegido then
+  if v_repetido is not null and p_visto is null then
     return;
   end if;
+  v_protegido := v_protegido or v_repetido is not null;
   perform 1 from public.servicios_hospital x where x.unidad_id = v_unidad order by x.id for update;
   if v_protegido then
     v_hay := array(select x.id::text from public.servicios_hospital x where x.unidad_id = v_unidad and x.quitado_en is null);
@@ -138,7 +139,7 @@ begin
      where x.unidad_id = v_unidad and (x.quitado_en is null) <> (x.id = any (v_marcados))
      order by x.actualizado_en desc, x.id limit 1;
     if v_ultimo is not null then
-      perform app.revisar_guardado('quirofano', 'public.servicios_hospital', v_ultimo, app.quirofano_visto_al_repetir(v_repetido, p_visto),
+      perform app.quirofano_revisar(v_repetido, 'public.servicios_hospital', v_ultimo, p_visto,
         jsonb_build_object('marcados', v_hay), jsonb_build_object('marcados', v_marcados), '{"marcados": ["quitado_en"]}');
     end if;
     return;
@@ -185,9 +186,6 @@ declare
   v_repetido jsonb;
 begin
   v_repetido := app.guardado_repetido(p_clave, 'quitar_servicio_hospital', to_jsonb(p_servicio));
-  if v_repetido is not null and not app.guardados_protegidos('quirofano') then
-    return v_repetido;
-  end if;
   select * into h from public.servicios_hospital x
    where x.id = p_servicio and x.unidad_id = v_unidad for update;
   if not found then
@@ -195,7 +193,7 @@ begin
   end if;
   if v_repetido is not null then
     -- Ya lo había quitado: si alguien lo volvió a marcar, se le dice.
-    perform app.revisar_guardado('quirofano', 'public.servicios_hospital', h.id, app.quirofano_visto_al_repetir(v_repetido, '{"quitado": false}'),
+    perform app.quirofano_revisar(v_repetido, 'public.servicios_hospital', h.id, '{"quitado": false}',
       jsonb_build_object('quitado', h.quitado_en is not null), '{"quitado": true}', '{"quitado": ["quitado_en"]}');
     return v_repetido;
   end if;
@@ -247,10 +245,10 @@ begin
     raise exception 'Revisa los datos' using errcode = '22023', hint = 'visto';
   end if;
   v_repetido := app.guardado_repetido(p_clave, 'guardar_servicio_hospital', jsonb_build_array(p_servicio, p_datos));
-  if v_repetido is not null and (p_servicio is null or not v_protegido) then
+  if v_repetido is not null and (p_servicio is null or p_visto is null) then
     return (v_repetido ->> 'servicio')::uuid;
   end if;
-  p_visto := app.quirofano_visto_al_repetir(v_repetido, p_visto);
+  v_protegido := v_protegido or v_repetido is not null;
   if p_servicio is not null then
     select * into h from public.servicios_hospital x
      where x.id = p_servicio and x.unidad_id = v_unidad for update;
@@ -302,8 +300,9 @@ begin
     select coalesce(jsonb_object_agg(x.key, x.value), '{}') into v_nuevo
       from jsonb_each(jsonb_build_object('nombre', v_nombre, 'abreviatura', v_abrev, 'color', v_color, 'opera', v_opera)) x
      where p_datos ? x.key;
-    if app.revisar_guardado('quirofano', 'public.servicios_hospital', h.id, p_visto,
-         jsonb_build_object('nombre', h.nombre, 'abreviatura', h.abreviatura, 'color', h.color, 'opera', h.opera), v_nuevo) = 'igual' then
+    if app.quirofano_revisar(v_repetido, 'public.servicios_hospital', h.id, p_visto,
+         jsonb_build_object('nombre', h.nombre, 'abreviatura', h.abreviatura, 'color', h.color, 'opera', h.opera), v_nuevo, '{}',
+         case when p_version is not null then 'El servicio cambió mientras lo editabas; vuelve a cargar' end) = 'igual' then
       perform app.guardado_listo(p_clave, jsonb_build_object('servicio', h.id));
       return h.id;
     end if;
@@ -376,10 +375,10 @@ begin
     raise exception 'Revisa los datos' using errcode = '22023', hint = 'visto';
   end if;
   v_repetido := app.guardado_repetido(p_clave, 'mesa_guardar_servicio', jsonb_build_array(p_servicio_hospital, p_datos));
-  if v_repetido is not null and not v_protegido then
+  if v_repetido is not null and p_visto is null then
     return v_repetido;
   end if;
-  p_visto := app.quirofano_visto_al_repetir(v_repetido, p_visto);
+  v_protegido := v_protegido or v_repetido is not null;
   select * into h from public.servicios_hospital x
    where x.id = p_servicio_hospital and x.unidad_id = v_unidad and x.quitado_en is null for update;
   if h.id is null then
@@ -410,8 +409,9 @@ begin
     end if;
     -- Primero se dice que otra persona ya la cambió; luego, que otro servicio ya la usa.
     if v_protegido then
-      perform app.revisar_guardado('quirofano', 'public.servicios_hospital', h.id, p_visto, v_antes,
-        jsonb_build_object('abreviatura', v_abrev));
+      perform app.quirofano_revisar(v_repetido, 'public.servicios_hospital', h.id, p_visto, v_antes,
+        jsonb_build_object('abreviatura', v_abrev), '{}',
+        case when p_version is not null then 'Alguien más cambió el servicio; vuelve a cargar' end);
     end if;
     select x.nombre into v_otro from public.servicios_hospital x
      where x.unidad_id = v_unidad and x.quitado_en is null and upper(x.abreviatura) = upper(v_abrev) and x.id <> h.id;
@@ -424,7 +424,8 @@ begin
     from jsonb_each(jsonb_build_object('icono', h.icono, 'responde_compromisos', h.responde_compromisos, 'abreviatura', h.abreviatura)) x
    where p_datos ? x.key;
   if v_protegido then
-    perform app.revisar_guardado('quirofano', 'public.servicios_hospital', h.id, p_visto, v_antes, v_nuevo);
+    perform app.quirofano_revisar(v_repetido, 'public.servicios_hospital', h.id, p_visto, v_antes, v_nuevo, '{}',
+      case when p_version is not null then 'Alguien más cambió el servicio; vuelve a cargar' end);
   end if;
   if v_repetido is not null then
     return v_repetido;
@@ -451,6 +452,7 @@ declare
   v_protegido boolean := p_visto is not null and app.guardados_protegidos('quirofano');
   v_ahora jsonb;
   v_nuevo jsonb;
+  v_apagado boolean;
   v_repetido jsonb;
 begin
   if not app.es_jefe() then
@@ -467,10 +469,11 @@ begin
     raise exception 'Revisa los datos' using errcode = '22023', hint = 'visto';
   end if;
   v_repetido := app.guardado_repetido(p_clave, 'configurar_vigencias_externa', jsonb_build_array(p_vpo, p_vpa, p_laboratorios, p_espera));
-  if v_repetido is not null and not v_protegido then
+  if v_repetido is not null and p_visto is null then
     return app.vigencias_externa();
   end if;
-  p_visto := app.quirofano_visto_al_repetir(v_repetido, p_visto);
+  v_apagado := v_repetido is not null and not v_protegido;
+  v_protegido := v_protegido or v_repetido is not null;
   select * into v_actual from public.configuracion_servicio where servicio_id = v_servicio for update;
   if not found then
     raise exception 'El servicio no tiene configuración' using errcode = 'P0002';
@@ -481,10 +484,11 @@ begin
       from app.config_externa(v_servicio) x;
     select coalesce(jsonb_object_agg(x.key, x.value), '{}') into v_nuevo
       from jsonb_each(jsonb_build_object('vpo', p_vpo, 'vpa', p_vpa, 'laboratorios', p_laboratorios, 'espera', p_espera)) x
-     where p_visto ? x.key;
-    perform app.revisar_guardado('quirofano', 'public.configuracion_servicio', v_servicio, p_visto, v_ahora, v_nuevo,
+     where p_visto ? x.key or v_apagado;
+    perform app.quirofano_revisar(v_repetido, 'public.configuracion_servicio', v_servicio, p_visto, v_ahora, v_nuevo,
       '{"vpo": ["quirofano.vigencia_vpo_meses"], "vpa": ["quirofano.vigencia_vpa_meses"],
-        "laboratorios": ["quirofano.vigencia_labs_meses"], "espera": ["quirofano.espera_semaforo_dias_habiles"]}');
+        "laboratorios": ["quirofano.vigencia_labs_meses"], "espera": ["quirofano.espera_semaforo_dias_habiles"]}',
+      case when p_version is not null then 'Alguien más cambió la configuración; vuelve a cargar' end);
     if v_repetido is not null then
       return app.vigencias_externa();
     end if;
@@ -510,3 +514,11 @@ begin
 end $$;
 revoke all on function app.fn_configurar_vigencias_externa(integer, integer, integer, integer, integer, jsonb, uuid) from public, anon, service_role;
 grant execute on function app.fn_configurar_vigencias_externa(integer, integer, integer, integer, integer, jsonb, uuid) to authenticated;
+
+-- La regla la aplica app.quirofano_revisar: lo dice su comentario, para la revisión de guardados.
+comment on function app.fn_guardar_servicio_hospital(uuid, jsonb, integer, jsonb, uuid) is
+  'guardado: lo compara app.quirofano_revisar (1463), también al repetir';
+comment on function app.fn_mesa_guardar_servicio(uuid, jsonb, integer, jsonb, uuid) is
+  'guardado: lo compara app.quirofano_revisar (1463), también al repetir';
+comment on function app.fn_configurar_vigencias_externa(integer, integer, integer, integer, integer, jsonb, uuid) is
+  'guardado: lo compara app.quirofano_revisar (1463), también al repetir';

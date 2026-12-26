@@ -101,6 +101,25 @@ describe("se perdió la respuesta, otra persona lo cambió y se repite sin haber
     expect(b.hay.notas).toBe("Ana");
     expect(ana.preguntas).toEqual(["notas"]);
   });
+  it("apagado, el rechazo por versión se dice una vez; volver a guardar es otra clave", async () => {
+    const usadas: string[] = [];
+    const clave: { current: ClaveDeGuardado | null } = { current: null };
+    const guardar = () =>
+      guardarSinPisar<Codigos, Resultado, string>({
+        clave,
+        envio: "x",
+        visto: congelar<Codigos>({ notas: null }),
+        lanzar: async (_v, k) => {
+          usadas.push(k);
+          return usadas.length === 1 ? null : { ok: false, codigo: "conflicto" };
+        },
+        textos: () => "",
+        preguntar: async () => "cerrar",
+      });
+    for (let i = 0; i < 3; i++) await guardar();
+    expect(usadas[1]).toBe(usadas[0]);
+    expect(usadas[2]).not.toBe(usadas[1]);
+  });
   it("tras «Dejar», ponerlo otra vez habiéndolo visto es otro guardado", async () => {
     const { b, ana, repetir } = await perdido(["dejar"], "0");
     expect(await repetir()).toMatchObject({ ok: false, dejo: true });
