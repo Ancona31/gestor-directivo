@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { NextResponse, type NextRequest } from "next/server";
 import { DiaPublicado } from "@/app/(publico)/dia/[token]/DiaPublicado";
-import { CABECERAS_SIN_RASTRO } from "@/lib/acceso/canje";
+import { CABECERAS_DIA_PUBLICO, CABECERAS_SIN_RASTRO } from "@/lib/acceso/canje";
 import {
   esRobotDeVistaPrevia,
   type ProgramacionDelDia,
@@ -16,8 +16,12 @@ async function dibujar(programacion: ProgramacionDelDia): Promise<string | undef
   return renderToStaticMarkup(createElement(DiaPublicado, { datos: programacion, elegido: null }));
 }
 
+/** Mismas cabeceras que la página, también al fallar. */
 export const responder = (cuerpo: object, status = 200) =>
-  NextResponse.json(cuerpo, { status, headers: CABECERAS_SIN_RASTRO });
+  NextResponse.json(cuerpo, {
+    status,
+    headers: { ...CABECERAS_SIN_RASTRO, ...CABECERAS_DIA_PUBLICO },
+  });
 export const esRobot = (peticion: NextRequest) =>
   esRobotDeVistaPrevia(peticion.headers.get("user-agent"));
 
