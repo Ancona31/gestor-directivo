@@ -236,7 +236,7 @@ begin
     'festivo|{"cambio": "agregado", "nombre": "De Beto"}|Beto', false, 'P0002');
   -- Apagado, estos rechazan con el conflicto_version de siempre: reciben la versión, o ahí no se puede poner lo mío encima.
   update casos set con_version = guarda like '%{V}%' and n <> 'volver al horario del hospital'
-    or n like '%completar_codigo%' or n like 'cerrar por fecha%' or n like '%festivo%';
+    or n like '%completar_codigo%' or n = 'cerrar por fecha' or n like '%festivo%';
 end $$;
 grant select on casos to authenticated;
 grant execute on all functions in schema pg_temp to public;

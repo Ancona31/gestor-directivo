@@ -48,7 +48,7 @@ describe("días y turnos", () => {
 
 describe("repetir lo que otra persona ya regresó", () => {
   it("un turno: se dice al revés y se manda solo ese, sobre lo de ahora", () => {
-    expect(textosDeTurno(false, "Sábado matutino", "Sala 1")).toMatchObject({
+    expect(textosDeTurno(false, "sábado matutino", "Sala 1")).toMatchObject({
       ahora: "Abierto",
       tuyo: "Cerrarlo",
       textoDejar: "Dejarlo abierto",

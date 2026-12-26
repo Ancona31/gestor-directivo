@@ -69,7 +69,10 @@ export function CerrarPorFecha({
     });
     // La hoja sigue abierta: repetirlo es seguro, y si otra persona lo cambió se pregunta.
     if (!r) return { error: SE_CORTO };
-    if (!r.ok && !r.choque) return { error: r.mensaje };
+    if (!r.ok && !r.choque) {
+      if (r.codigo === "conflicto") await alGuardar();
+      return { error: r.mensaje };
+    }
     await alGuardar();
     return !r.ok ? (r.dejo ? "dejado" : "sigue") : null;
   }

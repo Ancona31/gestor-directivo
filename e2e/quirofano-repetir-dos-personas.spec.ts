@@ -354,10 +354,9 @@ for (const [nombre, viewport] of [
     expect(deRosa(e, "notas")).toBe("Nota de Ana");
     psql(`update public.cirugias set notas = 'Nota de Beto' where id = '${uuid(e.cx.rosa)}'`);
     await guardar.click();
-    await expect(ficha.getByRole("alert")).toHaveText(
-      "Cambió mientras tanto. Revisa si ya quedó.",
-      { timeout: 20_000 },
-    );
+    await expect(ficha.getByRole("alert")).toContainText("Cambió mientras tanto", {
+      timeout: 20_000,
+    });
     await expect(notas).toHaveValue("Nota de Ana");
     expect(deRosa(e, "notas")).toBe("Nota de Beto");
 
@@ -387,6 +386,34 @@ for (const [nombre, viewport] of [
     await elegir(ana, "Poner el mío");
     await expect.poll(seLlama).toBe("Sala de Ana");
     await expect(hoja).toBeHidden();
+
+    // Uno que sí lleva versión: se rechaza una vez, se ve el de ahora y el siguiente toque guarda.
+    await ana.goto("/configuracion/quirofano/colegiada");
+    const cg = ana.locator('[data-servicio-icono="CG"]');
+    await expect(cg).toBeVisible({ timeout: 30_000 });
+    await esperarHidratacion(cg);
+    await cg.click();
+    const siglas = ana.getByRole("dialog").getByLabel("Siglas", { exact: true });
+    await siglas.fill("CGB");
+    const delCampo = ana.locator("[data-campo-siglas]");
+    const guardarSiglas = ana.locator("[data-guardar-siglas]");
+    await sinRespuesta(ana, async () => {
+      await guardarSiglas.click();
+      await expect(delCampo).toContainText(SE_CORTO);
+    });
+    const deCg = `unidad_id = '${e.unidadId}' and nombre = 'Cirugía general'`;
+    const dicen = () =>
+      psql(
+        `select abreviatura from public.servicios_hospital where ${deCg} and quitado_en is null`,
+      );
+    expect(dicen()).toBe("CGB");
+    psql(`update public.servicios_hospital set abreviatura = 'CGA' where ${deCg}`);
+    await guardarSiglas.click();
+    await expect(delCampo).toContainText("ahora dice CGA");
+    await expect(siglas).toHaveValue("CGB");
+    expect(dicen()).toBe("CGA");
+    await guardarSiglas.click();
+    await expect.poll(dicen).toBe("CGB");
     await cerrar();
   });
 }

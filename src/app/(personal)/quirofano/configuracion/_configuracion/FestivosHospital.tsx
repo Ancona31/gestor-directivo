@@ -75,7 +75,11 @@ export function FestivosHospital({
       lanzar: (visto, clave) => accion({ visto, clave }).catch(siFallaLaAccion(sinRespuesta)),
       textos: (c, visto) => textosDeFestivo(c, nuevo, visto, dia),
     });
-    if (r.ok || !r.choque) return r;
+    if (r.ok) return r;
+    if (!r.choque) {
+      if (r.codigo === "conflicto") router.refresh();
+      return r;
+    }
     router.refresh();
     return r.dejo ? "dejo" : "sigue";
   }
