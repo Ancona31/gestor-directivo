@@ -6,17 +6,14 @@ Lo que solo estaba en la conversación. El estado de cada pedido está en `TABLE
 
 1. **Pregunta abierta a Ángel, sin contestar:** ¿la entrega de guardia debe enseñar las dos cirugías del mismo paciente? Se recomienda que sí; botones «Enseñar las dos» y «Solo la última». Si dice que sí: anotarlo en `DECISIONES.md` y avisar a Piso, que tiene lista la consulta en `piso/entrega-dos-cirugias`. En ese PR va también una falla menor: el operado capturado tarde, cuando ya entró a otra cirugía. Falta decidir la urgencia que nunca se liga a su ingreso: sale en la guardia del ingreso y sin datos de la cirugía.
    Después, de una en una, las demás de `TABLERO.md`: operado que nunca se interna y cirugía cerrada después de las 07:00; zona horaria; pie de los PDF. Con las dos últimas, Base pone las respuestas en el PR 250 y se une.
-2. **Unir en orden de número.** Última en `develop`: 1311. Cada uno con todas sus pruebas en verde sobre el `sha`, sin choque (`clean`), sus archivos vistos y su revisión:
+2. **Unir en orden de número.** Última en `develop`: 1318 (263, 249 y 238 unidos a las 07:08 UTC). Cada uno con todas sus pruebas en verde sobre el `sha`, sin choque (`clean`), sus archivos vistos y su revisión:
 
 | PR | Migración | Falta |
 |---|---|---|
-| 263 Piso, junta el 240, 241, 242 y 248 | 1312 a 1315 | Solo pruebas (08bd8e15). Ya revisado; archivos vistos. Si falla `imagenes-del-operado.spec.ts:141`, Piso repite esa parte una vez |
-| 249 Base, ajuste corto | 1317 | Nada: en verde (8c416468), revisado, archivos vistos. Se une tras el 263 si sigue `clean`. Nada del detalle en GitHub |
-| 238 Material | 1318 | Nada: en verde (4466d0a0), revisado, archivos vistos. Se une tras el 249 si sigue `clean`; avisar a Material para que abra su PR de la fase 1 |
 | 251 Acceso, fase 1 | 1320 a 1333 | Ya revisado; archivos vistos. En rojo por tipos generados (`bd.ts`): Acceso sube el arreglo en un commit y repite sus pruebas |
 | 244 Quirófano, enlace del día | 1334 | Solo pruebas (2f7ff681). Ya revisado; archivos vistos. Al unirlo, pedirle a Ángel que lo abra una vez desde su WhatsApp. Si se tarda, que no detenga al 262: se le da otro número |
 | 262 Acceso, cierre de la fase 1 | 1335 a 1337 | Ya revisado (5ca72a55); ver sus archivos. Al unirse el 251, avisar a Acceso para que traiga `develop` y corra sus pruebas. Quitar la escritura directa: rama aparte, sin PR; pedirla días después de publicarse |
-| 257 Quirófano, fase 1 (1 de 5) | Por dar, desde 1340 | Esperar su REPORTE y asignar revisor. Se le pidió pasar ahí dos pruebas inestables corregidas |
+| 257 Quirófano, fase 1 (1 de 5) | Por dar, desde 1345 | Esperar su REPORTE y asignar revisor. Se le pidió pasar ahí dos pruebas inestables corregidas |
 | 258, 259, 260 y 261 Base | Por dar | Un solo REPORTE de Base con el orden; luego, asignar revisor. 258: «Dejar…» de la tarjeta; 259: zona del hospital; 260: candados; 261: limpieza de la pestaña |
 
    Sin orden: 264 (acorta la cola, incluye el 252; ya revisado, archivos vistos: unir en verde, 7e99549a, y avisar a Base y a Rendimiento; Base cierra el 252); 247 (Configuración en vivo: Quirófano corrige y Material comprueba).
@@ -24,7 +21,7 @@ Lo que solo estaba en la conversación. El estado de cada pedido está en `TABLE
 3. **Unir uno puede hacer chocar a los siguientes.** Le pasó al 241 después del 231 y el 232. Al unir, ver `mergeable_state` de los que siguen y pedir el arreglo de inmediato; si son de una misma sesión, que los junte.
 4. **La cola de pruebas es lo que retrasa todo:** unas 20 máquinas a la vez y cerca de una hora por PR. El PR 264 la acorta. Pedir a las sesiones que no suban commits a medias y que junten PR. No cancelar corridas: el permiso se negó y no se busca otra forma.
 5. GitHub deja unir en rojo: siempre mirar las pruebas antes.
-6. **Fase 1 en curso, apagada:** Piso (18, alergias; luego 19, completar con la opción A, y «Cirugías hoy» del jefe, con el mismo conjunto que «Cómo va la guardia»), Material (21) y Quirófano (22). Acceso ya construyó la suya. Se enciende en pruebas por módulo: primero Piso, cuando alergias esté publicado y revisado encendido (lo hace Base, si confirma que se puede por módulo).
+6. **Fase 1 en curso, apagada:** Piso (18, alergias; luego 19, completar con la opción A, y «Cirugías hoy» del jefe, con el mismo conjunto que «Cómo va la guardia»), Material (21) y Quirófano (22). Acceso ya construyó la suya. Se enciende en pruebas por módulo: primero Piso, cuando estén publicados alergias y también cama, estado, alta y traslado, revisados encendidos (lo hace Base, si confirma que se puede por módulo).
 7. **Material,** en su primer PR de la fase 1: cancelar los pendientes de elegir material que quedaron abiertos en cirugías ya cerradas, y que un cierre con hora corregida regrese el pendiente que canceló por error.
 8. Falta confirmar que una sesión real se limpie sola con el control nuevo; solo se ha visto en una de práctica.
 

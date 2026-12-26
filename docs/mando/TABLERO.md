@@ -49,12 +49,12 @@ Cada módulo tiene una sola sesión hasta terminar la aplicación: al llenarse g
 | 2026-12-26-3 · Maqueta: liberar la programación y enlace público del día | Quirófano | 25-dic-2026 | Terminado. Aprobadas la franja y el enlace con nombre completo: https://claude.ai/artifact/52y6N2hFPSDWMpsV8sEnv3 | — |
 | 2026-12-26-7 · Construir el enlace público del día | Quirófano | 25-dic-2026 | En construcción. Decidido por el PM: también se comparte y se apaga desde Programación oficial, y la hoja de compartir sale al cerrar la de impresión. Al terminar toca su relevo: ya se resumió | Quirófano |
 | 2026-12-26-6 · Construir la franja para liberar la programación | Quirófano | 25-dic-2026 | Terminado, revisado y unido (PR 243). Dos detalles de celular van en el PR 244, el del enlace | — |
-| 2026-12-26-4 · «Sin contrato» solo en gestión, y no pedir material a un operado (dos PR) | Material | 25-dic-2026 | PR 236 («sin contrato») revisado y unido. PR 238 (operado), migración final 1318, después del 249: pasa la tercera revisión (4466d0a0). Tres casos raros van primero en el siguiente PR de Material; Rendimiento los comprueba. Decidido por el PM, a propuesta de Material: si la cirugía aún no tiene pedido, lo elegido es suyo; si ya lo tiene y pasó su hora, un pendiente nuevo es un pedido aparte. Los pendientes viejos de operados se cancelan en el primer PR del 2026-12-26-21 | Rendimiento |
+| 2026-12-26-4 · «Sin contrato» solo en gestión, y no pedir material a un operado (dos PR) | Material | 25-dic-2026 | PR 236 («sin contrato») revisado y unido. PR 238 (operado) revisado y unido. Tres casos raros van en el siguiente PR de Material. Decidido por el PM, a propuesta de Material: si la cirugía aún no tiene pedido, lo elegido es suyo; si ya lo tiene y pasó su hora, un pendiente nuevo es un pedido aparte. Los pendientes viejos de operados se cancelan en el primer PR del 2026-12-26-21 | — |
 | Control para que las sesiones no se llenen (PR 239). Al unirlo, cada sesión lo recibe con su siguiente pedido | Rendimiento anterior, por encargo directo de Ángel | 26-dic-2026 | Terminado y unido | — |
 | 2026-12-26-14 · Comprobar lo corregido de los PR 240 y 242 | Rendimiento | 26-dic-2026 | Terminado: los dos pasan | — |
 | 2026-12-26-16 · Entrega de guardia: reproducir si una cirugía sale dos veces y, si pasa, corregirlo | Piso | 26-dic-2026 | Reproducido: sí pasa, en dos casos. Causa y pasos ya los tiene Piso; PR 248 (7acf3ae8, incluye el 241): pasa la revisión de Quirófano (2026-12-26-26); se une en su turno. Una falla menor nueva, de una captura tardía, va en el siguiente PR de la entrega. Lo de dos cirugías espera a Ángel; la consulta está lista en `piso/entrega-dos-cirugias`. Decidido por el PM: cuenta la hora de entrada con la que se cierra la cirugía | Pruebas automáticas |
-| 2026-12-26-38 · Juntar en un solo PR el 240, 241, 242 y 248, ya revisados, porque chocan con `develop` uno tras otro | Piso | 26-dic-2026 | Abierto, PR 263 (08bd8e15); en pruebas. Quirófano comprobó que juntar no cambió nada (2026-12-26-41): pasa | Pruebas automáticas |
-| 2026-12-26-18 · Fase 1 en Piso: alergias, crónicas y anticoagulante, con los antecedentes en su renglón. Provisionales 1400 a 1419 | Piso | 26-dic-2026 | Construido en `piso/antecedentes`; abre el PR al unirse el 263 y lo revisa Acceso, apagado y encendido. Al quitar la última alergia queda «Sin preguntar». Después, Base enciende la protección en pruebas solo para Piso | PR 263 |
+| 2026-12-26-38 · Juntar en un solo PR el 240, 241, 242 y 248, ya revisados, porque chocan con `develop` uno tras otro | Piso | 26-dic-2026 | Terminado, revisado y unido (PR 263) | — |
+| 2026-12-26-18 · Fase 1 en Piso: alergias, crónicas y anticoagulante, con los antecedentes en su renglón. Provisionales 1400 a 1419 | Piso | 26-dic-2026 | Construido en `piso/antecedentes`; corrige dos fallas y abre el PR, que revisa Acceso, apagado y encendido. Al quitar la última alergia queda «Sin preguntar». La protección se enciende en pruebas para Piso cuando también estén adaptados cama, estado, alta y traslado | Piso |
 | 2026-12-26-19 · Completar pendientes, opción A | Piso | 26-dic-2026 | Construido en su rama; corrige lo que halló su revisión y abre el PR al unirse el 263. Decidido por el PM: solo jefe y médico de base asignan; el círculo completa directo si no pide foto ni números; quien tomó una foto la deshace en 10 minutos | Piso |
 | 2026-12-26-20 · Fase 1 en Acceso. Provisionales 1420 a 1439 | Acceso | 26-dic-2026 | En curso, en dos PR. El primero es el 251, con lo de la colegiada que espera Quirófano: pasa la segunda revisión de Base (2026-12-26-33, 7342d7f); se une en su turno, en verde. El segundo, PR 262 (5ca72a55): pasa la segunda vuelta de Base (2026-12-26-39); corre sus pruebas al unirse el 251. Quitar la escritura directa va en un PR aparte, días después de publicarse el 262. Logo y foto cambiados por dos personas a la vez se quedan como hoy. La regla de «Deshacer» ya se avisó a todos los módulos | Base |
 | 2026-12-26-40 · Mensajes de Acceso que culpan a lo que no es, «Contratos y precios · Pronto» y su PR de la fase 2. Provisionales 1500 a 1519 | Acceso | 26-dic-2026 | En curso. Aprobados los textos, menos el del freno del PIN; lo de Contratos, hecho. El de la fase 2 va después del 259 de Base y del 262 | Acceso |
@@ -71,7 +71,7 @@ Cada módulo tiene una sola sesión hasta terminar la aplicación: al llenarse g
 | 2026-12-26-27 · Los dos primeros PR de la fase 2, a la vez que la fase 1. Provisionales 1480 a 1499. Antes, partir `base-de-datos-horas` en tres máquinas | Base | 26-dic-2026 | Mandado | Base |
 | 2026-12-26-30 · Fase 2: al salir o cambiar de persona, la pestaña no conserva nada de la cuenta anterior. Acceso cede la salida del jefe | Base | 26-dic-2026 | Mandado; antes que los dos primeros PR de la fase 2 | Base |
 | 2026-12-26-28 · Comprobar el PR 249 de Base, solo por mensaje | Rendimiento | 26-dic-2026 | Terminado: pasa, con detalles menores que corrige Base | — |
-| 2026-12-26-25 · Ajuste corto de Base antes de la fase 2. El detalle se pide por mensaje a Base | Base | 26-dic-2026 | Construido, PR 249: pasó la revisión (28) y el último commit (8c416468) también. Se une después del 263 de Piso y antes del 238. Para la fase 17: confirmar que no haya dispositivos con acceso solo de quirófano; Base tiene cómo | Rendimiento |
+| 2026-12-26-25 · Ajuste corto de Base antes de la fase 2. El detalle se pide por mensaje a Base | Base | 26-dic-2026 | Terminado, revisado y unido (PR 249). Para la fase 17: confirmar que no haya dispositivos con acceso solo de quirófano; Base tiene cómo | — |
 | 2026-12-26-15 · Que cada sesión guarde su relevo antes de llenarse, se resuma y siga en la misma sesión (`.claude/`) | Rendimiento | 26-dic-2026 | Terminado, revisado por Acceso (29) y unido (PR 246). A las seis se les pidió guardar su relevo y traer `develop`. No llevar ese `settings.json` a `mando`. Falta un ajuste menor, de Rendimiento, sin prisa | — |
 | 2026-12-26-24 · Revisar el enlace público del día, PR 244 | Rendimiento | 26-dic-2026 | Terminado: pasa en la quinta vuelta (2f7ff681), 0.7 s en 4G lento. Dos detalles menores van en el siguiente PR de Quirófano. Se une en su turno | Pruebas automáticas |
 | Una sola sesión de Piso: archivar la nueva, ya con el sí de Ángel | PM | 26-dic-2026 | Terminado: archivada | — |
@@ -115,16 +115,14 @@ Las preguntas sin prisa de cada módulo están en su relevo, en `docs/estado/mod
 
 ## Números de migración apartados
 
-La última en `develop` es la 1311.
+La última en `develop` es la 1318.
 
 | Del | Al | Sesión | Pedido |
 |---|---|---|---|
-| 1312 | 1315 | Piso | Un solo PR con el 240, 241, 242 y 248 |
-| 1317 | 1317 | Base | PR 249 |
-| 1318 | 1318 | Material | PR 238 |
 | 1320 | 1333 | Acceso | PR 251 |
 | 1334 | 1334 | Quirófano | PR 244 |
 | 1335 | 1337 | Acceso | PR 262 |
 | 1338 | 1339 | Piso | Alergias (18) y completar con la A (19) |
+| 1340 | 1344 | Material | Primer PR de la fase 1 (21); dirá cuántos usa |
 
-El 1316 y el 1319 no se usan. Del 1340 en adelante está libre: el número se da al ir a unir, en el orden en que cada PR quede listo.
+El 1316 y el 1319 no se usan. Del 1345 en adelante está libre: el número se da al ir a unir, en el orden en que cada PR quede listo.
