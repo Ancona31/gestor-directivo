@@ -1,6 +1,6 @@
 "use server";
 
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import {
   destinoTrasEntrar,
@@ -20,7 +20,9 @@ import {
 } from "@/lib/acceso/sin-comprobar";
 import { pasoPendiente, sesionAnterior } from "@/lib/datos/acceso";
 import { clienteServidor } from "@/lib/datos/servidor";
+import { COOKIE_PERSONA, OPCIONES_COOKIE_PERSONA } from "@/lib/navegacion/pestana";
 import { origenPublico } from "@/lib/servidor/origen";
+import { resumenDePersona } from "@/lib/servidor/persona-pestana";
 import { estadoCuenta, pasoDeCuenta } from "@/lib/datos/sesion";
 import {
   claveDeIntento,
@@ -104,6 +106,13 @@ export async function entrarComoJefe(
   if (anterior && entrada.user)
     await revocarSesion(anterior.id, entrada.user.id).catch(() => undefined);
 
+  // De quién es la pestaña desde ya: la pantalla que sigue llega con esta misma respuesta.
+  (await cookies()).set(
+    COOKIE_PERSONA,
+    resumenDePersona(cuenta.personaId),
+    OPCIONES_COOKIE_PERSONA,
+  );
+
   // Segundo factor (0082): registrar su huella o cara la primera vez; confirmarla las demás.
   const paso = pasoDeCuenta(cuenta);
   // El moderador sin jefatura (0810) va a /colegiada.
@@ -111,7 +120,10 @@ export async function entrarComoJefe(
   redirect(paso ? `${paso}?siguiente=${encodeURIComponent(destino)}` : destino);
 }
 
-/** Cierra la sesión del jefe en este navegador. */
+/**
+ * Cierra la sesión del jefe en este navegador. Se llama por `salirDeLaCuenta`
+ * (_acceso/salir-de-la-cuenta.ts), que además vacía la pestaña y carga la entrada completa.
+ */
 export async function salirJefe(): Promise<void> {
   const cliente = await clienteServidor();
   await cliente.auth.signOut({ scope: "local" }).catch(() => undefined);
@@ -170,6 +182,8 @@ export async function instalarCuentaJefatura(
     password: contrasena,
   });
   if (error) redirect(RUTA_ENTRAR_JEFE);
+  // Entró otra persona: quién, lo anota la pantalla que sigue (proxy).
+  (await cookies()).delete(COOKIE_PERSONA);
   redirect((await pasoPendiente(cliente)) ?? "/jefatura");
 }
 
