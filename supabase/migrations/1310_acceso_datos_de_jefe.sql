@@ -1,4 +1,4 @@
--- 1324 · Los datos de un jefe los cambia un titular (decisión de Ángel, 25-dic-2026: «Solo el
+-- 1310 · Los datos de un jefe los cambia un titular (decisión de Ángel, 25-dic-2026: «Solo el
 -- titular»). El suplente sigue llevando a los médicos de base y residentes igual que hoy.
 --
 -- «Titular»: el mecanismo de siempre (0810, 0822, 1100; política suplencias_editar_titular): la fila
@@ -12,7 +12,7 @@
 -- directo (nombre_completo, telegram_usuario y activo, 0250; tipo, cuenta y servicio, nunca); el
 -- servicio no se queda sin jefe (app.conservar_jefe, 0005); ni las funciones que escriben en
 -- personal: ninguna de las que llama una sesión acepta la fila de un jefe ni crea uno.
--- Sin tablas ni columnas nuevas. Prueba: supabase/tests/1324_acceso_datos_de_jefe.sql.
+-- Sin tablas ni columnas nuevas. Prueba: supabase/tests/1310_acceso_datos_de_jefe.sql.
 
 drop policy personal_editar_jefe on public.personal;
 create policy personal_editar_jefe on public.personal for update to authenticated

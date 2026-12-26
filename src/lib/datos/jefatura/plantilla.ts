@@ -137,7 +137,7 @@ export async function editarPersona(
     .eq("id", id)
     .maybeSingle();
   if (!persona) return mal("No se encontró a la persona.");
-  // Cortesía: la regla la decide la base (1324).
+  // Cortesía: la regla la decide la base (1310).
   if (persona.tipo === "jefe" && !s.jefe.titular)
     return mal("Los datos de un jefe los cambia un jefe titular.");
 

@@ -1,4 +1,4 @@
--- Pruebas de 1324: los datos de un jefe (su fila de personal y su baja) los cambia un jefe titular
+-- Pruebas de 1310: los datos de un jefe (su fila de personal y su baja) los cambia un jefe titular
 -- con sesión vigente; el suplente sigue llevando a médicos de base y residentes.
 -- Dos unidades:
 --   A (a1/b1): dos titulares (e1/f1 y e7/f7), titular dado de baja (e8), suplente vigente (e3/f3,
@@ -17,7 +17,7 @@ set constraints all immediate;
 set constraints public.datos_propios deferred;
 
 create or replace function pg_temp.u(n text) returns uuid
-language sql immutable as $$ select ('00000000-0000-0000-0000-0000001324' || n)::uuid $$;
+language sql immutable as $$ select ('00000000-0000-0000-0000-0000001310' || n)::uuid $$;
 create or replace function pg_temp.cuenta(usuario uuid) returns void
 language sql as $$
   select set_config('request.jwt.claim.sub', coalesce(usuario::text, ''), true),
@@ -60,12 +60,12 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, 
   (pg_temp.u('e6'), pg_temp.u('a1'), pg_temp.u('b1'), 'residente', 'Residente A', null, true),
   (pg_temp.u('e9'), pg_temp.u('a2'), pg_temp.u('b2'), 'medico_base', 'Base B', null, true);
 insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula) values
-  (pg_temp.u('e3'), pg_temp.u('a1'), pg_temp.u('b1'), '99132403'),
-  (pg_temp.u('e4'), pg_temp.u('a1'), pg_temp.u('b1'), '99132404'),
-  (pg_temp.u('e5'), pg_temp.u('a1'), pg_temp.u('b1'), '99132405'),
-  (pg_temp.u('e9'), pg_temp.u('a2'), pg_temp.u('b2'), '99132409');
+  (pg_temp.u('e3'), pg_temp.u('a1'), pg_temp.u('b1'), '99131003'),
+  (pg_temp.u('e4'), pg_temp.u('a1'), pg_temp.u('b1'), '99131004'),
+  (pg_temp.u('e5'), pg_temp.u('a1'), pg_temp.u('b1'), '99131005'),
+  (pg_temp.u('e9'), pg_temp.u('a2'), pg_temp.u('b2'), '99131009');
 insert into public.residentes (personal_id, unidad_id, servicio_id, grado, matricula) values
-  (pg_temp.u('e6'), pg_temp.u('a1'), pg_temp.u('b1'), 'R2', '99132406');
+  (pg_temp.u('e6'), pg_temp.u('a1'), pg_temp.u('b1'), 'R2', '99131006');
 insert into public.suplencias_jefatura (unidad_id, servicio_id, personal_id, desde, hasta) values
   (pg_temp.u('a1'), pg_temp.u('b1'), pg_temp.u('e3'), current_date - 2, current_date + 2),
   (pg_temp.u('a1'), pg_temp.u('b1'), pg_temp.u('e4'), current_date - 20, current_date - 10);
