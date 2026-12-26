@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { alVolverEnLaBarra, ponerDireccion } from "./direccion-propia";
 import { ocupar } from "./momento-seguro";
 import {
   anotarNavegacion,
@@ -66,6 +67,27 @@ describe("la dirección con que se armó la pantalla", () => {
       expect(anotarLlegada()).toBe(true);
       expect(mismaDireccion()).toBe(tal);
     }
+  });
+
+  it("al volver con «atrás» a una que puso la pantalla, relee una vez, ya con la que se leyó", () => {
+    const estarCon = (href: string) =>
+      vi.stubGlobal("window", {
+        location: new URL(href, "http://prueba.local"),
+        history: { state: {}, replaceState: (_: unknown, __: string, u: string) => estarCon(u) },
+      });
+    estarCon("/hoy");
+    ponerDireccion("/hoy?paciente=1", "/hoy");
+    anotarNavegacion("/censo", "push");
+    estarCon("/censo");
+    anotarLlegada("/censo");
+
+    estarCon("/hoy?paciente=1");
+    anotarNavegacion("/hoy?paciente=1", "traverse");
+    alVolverEnLaBarra();
+    expect(anotarLlegada("/hoy?paciente=1")).toBe(false);
+    expect(anotarLlegada("/hoy")).toBe(true);
+    expect(anotarLlegada("/hoy")).toBe(false);
+    expect(mismaDireccion()).toBe(false);
   });
 
   it("el regreso se contesta una vez, y otra navegación lo olvida", () => {

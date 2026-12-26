@@ -1,9 +1,10 @@
+import { laPusoUnaPantalla, llegoNext, normal, olvidarPropia } from "./direccion-propia";
 import { leerSenales, OPCIONES_EN_VIVO } from "./momento-seguro";
 
 /**
  * La dirección con que Next armó la pantalla: la de la carga o la de la última navegación (la anota
  * src/instrumentation-client.ts). Deja de ser la de la barra si una navegación aún va en camino, si la
- * pantalla la cambió con `history.replaceState` (pase, mesa, Mi servicio) o si el servidor llevó a otra.
+ * pantalla la cambió sin navegar (direccion-propia.ts; Mi servicio, Personas) o si el servidor llevó a otra.
  */
 let deLaPantalla: string | null = typeof window === "undefined" ? null : window.location.href;
 /** De dónde se salió y cuándo, mientras la navegación no llega. */
@@ -25,14 +26,29 @@ export function anotarNavegacion(url: string, tipo: string) {
   // «Atrás» vuelve a una dirección que la pantalla pudo haber cambiado: no se sabe hasta llegar.
   deLaPantalla = regreso ? null : href;
   salida = regreso ? null : { de: window.location.href, en: Date.now() };
-  if (!regreso) armadas.add(href);
+  if (regreso) return;
+  armadas.add(href);
+  olvidarPropia(href);
 }
 
-/** Cambió la dirección a la vista (AlVolver.tsx). Contesta si hay que releer lo que se ve. */
-export function anotarLlegada(): boolean {
+/**
+ * Cambió la dirección de Next, `deNext` (AlVolver.tsx). Contesta si hay que releer lo que se ve. Al volver
+ * a una que puso la pantalla llega dos veces: con esa y con la que sí se leyó. Se relee en la segunda.
+ */
+export function anotarLlegada(deNext = window.location.href): boolean {
+  const vuelta = llegoNext(normal(deNext));
+  if (vuelta === "sanando") return false;
+  if (vuelta === "sanada") {
+    deLaPantalla = null;
+    salida = null;
+    regreso = porReleer = false;
+    return true;
+  }
   const aqui = window.location.href;
   salida = null;
-  if (regreso) deLaPantalla = armadas.has(aqui) && !cambiadas.has(aqui) ? aqui : null;
+  if (regreso)
+    deLaPantalla =
+      armadas.has(aqui) && !cambiadas.has(aqui) && !laPusoUnaPantalla(aqui) ? aqui : null;
   else if (deLaPantalla !== aqui) cambiadas.add(aqui);
   regreso = false;
   const releer = porReleer;

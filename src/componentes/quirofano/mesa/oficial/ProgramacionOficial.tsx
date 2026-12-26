@@ -2,6 +2,7 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, useTransition } from "react";
+import { useDireccionPropia } from "@/componentes/navegacion/useDireccionPropia";
 import { Boton, ControlSegmentado, Icono } from "@/componentes/ui";
 import { EnlaceTransicion } from "@/componentes/ui/navegacion-transicion";
 import {
@@ -72,6 +73,7 @@ export function ProgramacionOficial({
 }) {
   const router = useRouter();
   const ruta = usePathname();
+  const { poner } = useDireccionPropia();
   const [yendo, iniciar] = useTransition();
   const [sel, setSel] = useState(l.dia);
   const [pedido, setPedido] = useState(l.dia);
@@ -112,7 +114,7 @@ export function ProgramacionOficial({
       (semanaDe(l.dia).includes(fecha) || l.paquete.includes(fecha));
     if (leido) {
       setSel(fecha);
-      window.history.replaceState(null, "", `${ruta}?dia=${fecha}`);
+      poner(`${ruta}?dia=${fecha}`);
       return;
     }
     iniciar(() => router.push(`${ruta}?dia=${fecha}`));

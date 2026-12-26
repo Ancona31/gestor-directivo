@@ -22,8 +22,9 @@
  * respetan la lista congelada de «Faltan de ver». Lo que cambió otra
  * persona se resalta un instante.
  */
-import { usePathname, useRouter, useSelectedLayoutSegments } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useDireccionPropia } from "@/componentes/navegacion/useDireccionPropia";
 import { useConsultaMedia } from "@/componentes/calendario/useConsultaMedia";
 import {
   Boton,
@@ -253,17 +254,7 @@ function PaseDeEstaVisita({
   useEffect(() => {
     if (camaActual) guardarRetorno({ href: `${ruta}?${consulta}`, cama: camaActual });
   }, [ruta, consulta, camaActual]);
-  // Con el estado de Next tal cual, la barra cambia y Next no se entera. Si se entera, relee con la
-  // dirección nueva una página que armó con la de antes, no la reconoce, y con dos lecturas a la vez
-  // (un guardado y lo de otra persona) recarga todo: se pierde lo que se estaba escribiendo. A cambio,
-  // en cada lectura pone la suya; `useSelectedLayoutSegments` avisa y el pase vuelve a poner la del
-  // paciente: por eso el efecto corre siempre.
-  useSelectedLayoutSegments();
-  useEffect(() => {
-    if (window.location.pathname !== ruta) return;
-    if (window.location.search !== `?${consulta}`)
-      window.history.replaceState(window.history.state, "", `${ruta}?${consulta}`);
-  });
+  useDireccionPropia(`${ruta}?${consulta}`);
 
   // ── Ficha encima y «＋ Pendiente» ──
   const [fichaDe, setFichaDe] = useState<string | null>(null);
