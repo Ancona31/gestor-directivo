@@ -4,6 +4,7 @@ import { agregarPendiente } from "./apoyo/agregar-pendiente";
 import { estancia, pacienteEn } from "./apoyo/salidas";
 import {
   clienteDePruebas,
+  dispositivoDe,
   haySupabase,
   horaLocalDelServicio,
   ipDePrueba,
@@ -548,6 +549,44 @@ test("laboratorios: «Ayer» y enseguida «Guardar» sin confirmar la hora: no g
   await expect(atajo(page, "Ayer")).not.toBeChecked();
   await expect(hojaDeLabs(page).getByLabel("Hemoglobina")).toHaveValue("10.9");
   expect(await tomasDe(p.estanciaId)).toEqual([]);
+});
+
+test("«Corregir laboratorio»: lo que se teclea mientras se confirma la hora entra en ese guardado", async ({
+  page,
+}) => {
+  const s = await sembrarCensoIngreso();
+  horaLocalDelServicio(s.servicioId, 12);
+  const nombre = `Paciente Prueba Corrige ${s.sufijo}`;
+  const p = await pacienteEn(s, { nombre, cama: "109", ingresoHaceHoras: 80 });
+  const c = await dispositivoDe(s.servicioId, s.residente);
+  const { error } = await c.schema("app").rpc("fn_agregar_laboratorio", {
+    p_estancia: p.estanciaId,
+    p_nombre: "Troponina I",
+    p_valor: "0.01",
+    p_unidad: "ng/mL",
+    p_tomado_en: new Date(Date.now() - 5 * HORA).toISOString(),
+  } as never);
+  if (error) throw new Error(error.message);
+  await correrReloj(page, 0);
+  await entrarComoResidente(page, s);
+  const ficha = await abrirFicha(page, p.estanciaId, nombre);
+  await abrirBloque(ficha, "laboratorios");
+  await ficha.getByRole("button", { name: /^Troponina I: 0\.01/ }).click();
+  const hoja = page.getByRole("dialog", { name: "Corregir laboratorio" });
+  const valor = hoja.getByRole("textbox", { name: "Valor" });
+  await valor.fill("0.0");
+  await horaLenta(page);
+  await saltar(page, 2 * DIA);
+  const contesto = page.waitForResponse("**/api/version");
+  await hoja.getByRole("button", { name: "Guardar corrección" }).click();
+  await valor.fill("0.04");
+  await contesto;
+  await expect(hoja).toHaveCount(0);
+  expect(
+    psql(
+      `select valor from public.laboratorios_personalizados where estancia_id = '${p.estanciaId}'`,
+    ),
+  ).toBe("0.04");
 });
 
 test("laboratorios: mientras se confirma la hora vale el último día que se tocó", async ({

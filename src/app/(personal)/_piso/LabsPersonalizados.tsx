@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { fechaEnZona } from "@/lib/dominio/fechas";
 import { horaEnZona } from "@/lib/dominio/pendientes-de-hoy";
-import { useCuidarDia, useReloj } from "@/componentes/RelojDelHospital";
+import { useCuidarDia, useReloj, useUltimo } from "@/componentes/RelojDelHospital";
 import { Boton, Campo, clases, FilaCampos, Modal } from "@/componentes/ui";
 import type { PacienteDelCenso } from "@/lib/datos/censo";
 import {
@@ -84,7 +84,7 @@ export function EditarLab({
       setError("Elige la fecha de la toma");
       return;
     }
-    cuidar(enviar, setError);
+    cuidar(enviarLoDeAhora, setError);
   }
 
   function enviar() {
@@ -140,6 +140,9 @@ export function EditarLab({
       },
     );
   }
+
+  // Lo que se teclea mientras se confirma la hora entra en este guardado.
+  const enviarLoDeAhora = useUltimo(enviar);
 
   function anular() {
     if (!lab) return;
