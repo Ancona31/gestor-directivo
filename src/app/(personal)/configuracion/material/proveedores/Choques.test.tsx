@@ -29,6 +29,7 @@ const tarjeta = (c: Choque | null) =>
       mio={{ precio: 300 }}
       visto={{ precio: 100 }}
       descripcion="Placa de prueba"
+      alCerrar={nada}
       alDejar={nada}
       alPoner={nada}
     />,

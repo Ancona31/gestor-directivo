@@ -218,6 +218,7 @@ export function EditorSistema({
         textos={(c) => textosDeChoqueDeSistema(c, borrador)}
         descripcion={original.nombre}
         guardando={ocupado}
+        alCerrar={() => setChoque(null)}
         alDejar={dejarLoDeAhora}
         alPoner={ponerLoMio}
       />

@@ -376,6 +376,7 @@ export function FichaDeEmpresa({
         visto={{ ...visto }}
         descripcion={ficha.nombre}
         guardando={ocupado}
+        alCerrar={() => setChoque(null)}
         alDejar={dejarLoDeAhora}
         alPoner={() => choque && guardarDatos(trasChoque(choque))}
       />
@@ -936,6 +937,7 @@ function EditarContrato({
         visto={{ ...visto }}
         descripcion={`Contrato ${c.numero}`}
         guardando={ocupado}
+        alCerrar={() => setChoque(null)}
         alDejar={dejarLoDeAhora}
         alPoner={() => choque && guardarlo(trasChoque(choque))}
       />

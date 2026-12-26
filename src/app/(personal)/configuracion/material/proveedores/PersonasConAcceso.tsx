@@ -234,6 +234,8 @@ export function PersonasConAcceso({
         textos={{ titulo: "Su empresa ya cambió" }}
         descripcion={choque?.pedido.nombre}
         guardando={ocupado}
+        // No hay nada escrito que conservar. La lista no se relee: volver a pedirlo choca otra vez.
+        alCerrar={() => setChoque(null)}
         alDejar={() => {
           setChoque(null);
           alReleer();

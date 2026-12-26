@@ -253,6 +253,9 @@ export function DetalleCirugia({
           alPoner={() => enviar(suyo.envio, trasChoque(suyo.choque))}
           alJuntar={(nota) => enviar({ ...suyo.envio, nota }, trasChoque(suyo.choque))}
           alCerrar={() => {
+            if (!ocupado) cerrarChoque();
+          }}
+          alDejar={() => {
             if (ocupado) return;
             cerrarChoque();
             alDejar(loQueNoChoco(s, suyo.envio, suyo.visto, suyo.choque));
