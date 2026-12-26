@@ -1,11 +1,14 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { ProveedorReloj } from "@/componentes/RelojDelHospital";
 import { EmbudoIngreso } from "@/componentes/censo/ingreso/EmbudoIngreso";
 import { CargandoEmbudo, ErrorAlCargar } from "@/componentes/censo/ingreso/Estados";
 import { espacioIngreso } from "@/componentes/censo/ingreso/borrador-ingreso";
 import { leerDatosParaIngreso, type DatosParaIngreso } from "@/lib/datos/censo";
 import { exigirCaptura } from "@/lib/datos/censo/exigir-captura";
+import { leerZonaDeLaUnidad } from "@/lib/datos/censo/zona";
 import type { ViaIngreso } from "@/lib/dominio/censo";
+import { ahoraDelServidor } from "@/lib/dominio/reloj";
 
 export const metadata: Metadata = { title: "Ingresar paciente · Censo" };
 
@@ -45,8 +48,9 @@ async function Contenido({
   const retomar =
     typeof sp.retomar === "string" && /^[0-9a-f-]{36}$/i.test(sp.retomar) ? sp.retomar : null;
   let datos: DatosParaIngreso;
+  let zona: string;
   try {
-    datos = await leerDatosParaIngreso(cliente);
+    [datos, zona] = await Promise.all([leerDatosParaIngreso(cliente), leerZonaDeLaUnidad(cliente)]);
   } catch {
     return (
       <ErrorAlCargar mensaje="No hubo respuesta del servidor. Revisa la conexión e intenta de nuevo." />
@@ -58,13 +62,15 @@ async function Contenido({
         <p className="text-pie font-semibold text-texto-secundario">Censo</p>
         <p className="text-titulo-grande text-texto">Ingresar paciente</p>
       </div>
-      <EmbudoIngreso
-        key={`${via ?? ""}-${retomar ?? ""}`}
-        datos={datos}
-        viaInicial={via}
-        retomar={retomar}
-        espacio={espacioIngreso(captura.personalId)}
-      />
+      <ProveedorReloj instante={ahoraDelServidor().toISOString()} zona={zona}>
+        <EmbudoIngreso
+          key={`${via ?? ""}-${retomar ?? ""}`}
+          datos={datos}
+          viaInicial={via}
+          retomar={retomar}
+          espacio={espacioIngreso(captura.personalId)}
+        />
+      </ProveedorReloj>
     </>
   );
 }

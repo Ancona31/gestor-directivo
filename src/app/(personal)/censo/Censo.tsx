@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ahoraDelServidor } from "@/lib/dominio/reloj";
 import {
   AlertaClinica,
   BarraBusqueda,
@@ -158,7 +159,7 @@ const TAMANOS_CELDA_CAMA: TamanosCama = {
  * se ocultan. El orden del resto es el del servicio (lo dicta el jefe, 0206): aquí van en el de
  * fábrica y `ordenarSegun` las acomoda.
  */
-function crearColumnas(ctx: ContextoVista): ColumnaDatos<PacienteDelCenso>[] {
+function crearColumnas(ctx: ContextoVista, zona: string | null): ColumnaDatos<PacienteDelCenso>[] {
   const medicos = ctx.medicos;
   const lista: ColumnaDatos<PacienteDelCenso>[] = [
     {
@@ -357,7 +358,7 @@ function crearColumnas(ctx: ContextoVista): ColumnaDatos<PacienteDelCenso>[] {
             <ChipEstado
               estado={p.estadoEfectivo}
               atencion={!!p.alertaTiempo}
-              cirugia={{ fecha: p.cirugia?.fecha_programada, ahora: new Date() }}
+              cirugia={{ fecha: p.cirugia?.fecha_programada, ahora: ahoraDelServidor(), zona }}
             />
           </span>
         );
@@ -593,7 +594,8 @@ function Contenido({
   const [colapsadasOficial, setColapsadasOficial] = useState<string[]>([]);
   // Nombre corto de cada médico del censo («Dra. Cámara»), el mismo que en el impreso.
   const ctx = useMemo(() => contextoVista(censo.pacientes, yo), [censo.pacientes, yo]);
-  const columnas = useMemo(() => crearColumnas(ctx), [ctx]);
+  const zona = censo.zonaHoraria;
+  const columnas = useMemo(() => crearColumnas(ctx, zona), [ctx, zona]);
   const columnaTarea = useMemo(
     () => columnaTareaJefe((p) => setAgregarA({ id: p.estancia_id, abierto: true })),
     [],
