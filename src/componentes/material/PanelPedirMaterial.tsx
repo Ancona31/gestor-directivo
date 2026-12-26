@@ -304,7 +304,6 @@ function Contenido({
                 opcion={o}
                 alCambiar={(x) => poner(i, x)}
                 piezas={fuentes.piezas}
-                quienTrae={quienTrae}
                 alGuardarSistema={fuentes.guardarComoSistema ? () => setParaSistema(o) : undefined}
               />
             ) : (

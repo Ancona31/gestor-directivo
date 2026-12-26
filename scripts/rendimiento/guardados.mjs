@@ -58,6 +58,20 @@ async function medir(nombre, { page, ip }, preparar, reponer) {
 async function piso(navegador) {
   const s = await B.sesion(navegador, B.personas("residente")[0]);
   const { page } = s;
+  // Si la persona no ha tocado «Enterado», el aviso de prioritarios del jefe espera a que se cierre la
+  // ficha y se abre justo después de guardar, encima de «Deshacer». Se contesta antes de medir.
+  await page.goto("/hoy");
+  const enterado = page.getByRole("button", { name: "Enterado", exact: true });
+  if (
+    await enterado.waitFor({ timeout: 8000 }).then(
+      () => true,
+      () => false,
+    )
+  ) {
+    await enterado.click();
+    await enterado.waitFor({ state: "hidden" });
+    await B.dormir(1500);
+  }
   const paso = page.locator("[data-paso]:not([data-saliente])");
   const opcion = (nombre) => paso.getByRole("button", { name: nombre }).first();
   const deshacer = async () => {

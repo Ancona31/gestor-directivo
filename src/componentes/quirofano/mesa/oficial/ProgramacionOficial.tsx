@@ -2,7 +2,7 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, useTransition } from "react";
-import { Boton, ControlSegmentado, Icono, Notificacion } from "@/componentes/ui";
+import { Boton, ControlSegmentado, Icono } from "@/componentes/ui";
 import { EnlaceTransicion } from "@/componentes/ui/navegacion-transicion";
 import {
   anestesiologoDeGrupo,
@@ -24,14 +24,10 @@ import {
   type LecturaOficial,
 } from "@/lib/dominio/quirofano/mesa/oficial";
 import { sumarDias } from "@/lib/dominio/quirofano/dia";
-import { noSabemosSi } from "@/lib/dominio/quirofano/mesa/textos";
-import type { ResultadoMesa } from "@/lib/dominio/quirofano/mesa/tipos";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import {
-  liberarOficialAccion,
   ponerAnestesiologoAccion,
   ponerProcedenciaAccion,
-  sacarVersionOficialAccion,
 } from "@/lib/servidor/quirofano/mesa/oficial";
 import {
   HojaAnestesiologo,
@@ -41,8 +37,9 @@ import {
   HojaVersiones,
   type DestinoAnestesiologo,
 } from "./Detalles";
-import { HojaPapel, type PedidoPapel } from "./HojaPapel";
+import { HojaPapel } from "./HojaPapel";
 import { HojasEnPantalla } from "./HojasEnPantalla";
+import { useLiberar } from "./usarLiberar";
 import "./oficial.css";
 
 type Detalle =
@@ -73,9 +70,6 @@ export function ProgramacionOficial({
   const [pedido, setPedido] = useState(l.dia);
   const [vista, setVista] = useState("lista");
   const [detalle, setDetalle] = useState<Detalle | null>(null);
-  const [papel, setPapel] = useState<(PedidoPapel & { n: number }) | null>(null);
-  const [ocupado, setOcupado] = useState(false);
-  const [aviso, setAviso] = useState<{ texto: string; mal?: boolean; n: number } | null>(null);
   // Llegó otra semana: manda el día que se pidió.
   if (pedido !== l.dia) {
     setPedido(l.dia);
@@ -100,9 +94,8 @@ export function ProgramacionOficial({
     return () => window.clearTimeout(t);
   }, [l.yaEsHora, l.ahora, l.zona, refrescar]);
 
-  const avisar = (texto: string, mal = false) =>
-    setAviso((a) => ({ texto, mal, n: (a?.n ?? 0) + 1 }));
-  const abrirPapel = (p: PedidoPapel) => setPapel((a) => ({ ...p, n: (a?.n ?? 0) + 1 }));
+  const guardar = useLiberar(refrescar);
+  const { ocupado, papel, abrirPapel, avisar, correr } = guardar;
   const irA = (fecha: string) => {
     setDetalle(null);
     // Lo que ya se leyó (la semana del día pedido y el paquete) cambia al toque.
@@ -117,46 +110,10 @@ export function ProgramacionOficial({
     iniciar(() => router.push(`${ruta}?dia=${fecha}`));
   };
 
-  async function correr(accion: () => Promise<ResultadoMesa<object>>): Promise<boolean> {
-    if (ocupado) return false;
-    setOcupado(true);
-    const r = await accion().catch(fallaDeAccionCallada);
-    setOcupado(false);
-    if (r?.ok) {
-      refrescar();
-      return true;
-    }
-    avisar(r?.mensaje ?? noSabemosSi(), true);
-    if (r?.codigo === "conflicto" || r?.codigo === "no_existe" || r?.codigo === "regla")
-      refrescar();
-    return false;
-  }
-
-  async function liberar() {
-    const dias = s.porLiberar;
-    if (!(await correr(() => liberarOficialAccion({ dias })))) return;
-    avisar("Liberada");
-    abrirPapel({
-      titulo: dias.length > 1 ? "Jornada acumulada" : diaLargo(dias[0]),
-      dias,
-      solo: true,
-    });
-  }
-  async function sacarVersion() {
-    const dias = s.conCambios;
-    for (const d of dias) {
-      const v = d.versiones[0].version;
-      if (!(await correr(() => sacarVersionOficialAccion({ dia: d.fecha, version: v })))) return;
-    }
-    setDetalle(null);
-    const v = dias[0].versiones[0].version + 1;
-    avisar(dias.length > 1 ? "Versiones nuevas liberadas" : `Versión ${v} liberada`);
-    abrirPapel({
-      titulo: dias.length > 1 ? "Versiones nuevas" : `${diaLargo(dias[0].fecha)} · Versión ${v}`,
-      dias: dias.map((d) => d.fecha),
-      solo: true,
-    });
-  }
+  const liberar = () => void guardar.liberar(s.porLiberar);
+  const sacarVersion = async () => {
+    if (await guardar.sacarVersion(s.conCambios)) setDetalle(null);
+  };
   async function ponerNombre(d: DestinoAnestesiologo, nombre: string) {
     const listo = await correr(() =>
       ponerAnestesiologoAccion({
@@ -165,7 +122,7 @@ export function ProgramacionOficial({
         turno: d.turno,
         programacionId: d.fila?.programacionId ?? null,
         nombre,
-      }),
+      }).catch(fallaDeAccionCallada),
     );
     if (!listo) return;
     setDetalle(null);
@@ -195,7 +152,7 @@ export function ProgramacionOficial({
     });
   const primera = s.conCambios[0]?.versiones[0]?.version;
   const principal = s.porLiberar.length ? (
-    <Boton icono="imprimir" onClick={() => void liberar()} cargando={ocupado} data-liberar="">
+    <Boton icono="imprimir" onClick={liberar} cargando={ocupado} data-liberar="">
       Liberar e imprimir
     </Boton>
   ) : s.conCambios.length ? (
@@ -375,7 +332,10 @@ export function ProgramacionOficial({
               ? null
               : (procedencia) =>
                   void correr(() =>
-                    ponerProcedenciaAccion({ programacionId: ficha.programacionId, procedencia }),
+                    ponerProcedenciaAccion({
+                      programacionId: ficha.programacionId,
+                      procedencia,
+                    }).catch(fallaDeAccionCallada),
                   )
           }
           alCerrar={() => setDetalle(null)}
@@ -391,17 +351,7 @@ export function ProgramacionOficial({
         />
       ) : null}
       {papel ? <HojaPapel key={`papel-${papel.n}`} pedido={papel} lectura={l} fecha={f} /> : null}
-      {aviso ? (
-        <Notificacion
-          key={`aviso-${aviso.n}`}
-          visible
-          alCerrar={() => setAviso(null)}
-          titulo={aviso.texto}
-          icono={aviso.mal ? "atencion" : "exito"}
-          tono={aviso.mal ? "naranja" : "verde"}
-          duracion={aviso.mal ? 6000 : 3200}
-        />
-      ) : null}
+      {guardar.notificacion}
     </div>
   );
 }

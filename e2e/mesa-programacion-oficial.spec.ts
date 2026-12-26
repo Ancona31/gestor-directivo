@@ -3,6 +3,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { colisiones } from "./apoyo/colisiones";
 import { textoDePdf } from "./apoyo/impresion";
+import { conRelojDeLaOficial } from "./apoyo/reloj-oficial";
 import {
   clienteDePruebas,
   haySupabase,
@@ -29,13 +30,7 @@ test.skip(!haySupabase, motivoSinSupabase);
 test.setTimeout(240_000);
 const CAPTURAS = process.env.CAPTURAS_OFICIAL;
 
-test.beforeAll(() => {
-  psql(`create schema if not exists pruebas;
-        create table if not exists pruebas.reloj (unidad uuid primary key, ahora timestamptz not null);
-        create or replace function app.oficial_ahora(p_unidad uuid) returns timestamptz
-        language sql stable security definer set search_path = pg_catalog, pg_temp as
-        'select coalesce((select r.ahora from pruebas.reloj r where r.unidad = p_unidad), now())'`);
-});
+test.beforeAll(() => conRelojDeLaOficial());
 test.beforeEach(async ({ context }) => {
   await context.setExtraHTTPHeaders({ "x-forwarded-for": ipDePrueba() });
 });
@@ -220,7 +215,10 @@ test.describe("programación oficial (1366)", () => {
     son(e, 0, "13:00");
     await page.goto(`/quirofano/colegiada?semana=${e.lunes}`);
     await expect(page.locator("[data-boton-oficial]").first()).toBeVisible();
-    await expect(page.locator("[data-aviso-oficial]")).toHaveCount(0);
+    await expect(page.locator("[data-franja-oficial]")).toHaveAttribute(
+      "data-franja-oficial",
+      "espera",
+    );
     await page.locator("[data-boton-oficial]").first().click();
     await expect(po).toHaveAttribute("data-programacion-oficial", martes);
     await expect(po).toContainText("Se libera hoy a las 14:00");
@@ -236,11 +234,12 @@ test.describe("programación oficial (1366)", () => {
     // 14:00: el aviso en la mesa lleva a la pantalla.
     son(e, 0, "14:00");
     await page.goto(`/quirofano/colegiada?semana=${e.lunes}`);
-    const aviso = page.locator("[data-aviso-oficial]");
-    await expect(aviso).toContainText("Libera la programación de mañana");
-    await expect(aviso).toContainText("1 cirugía sin cama");
+    const franja = page.locator("[data-franja-oficial='lista']");
+    await expect(franja).toContainText("Falta liberar la de mañana");
+    await expect(franja).toContainText("1 sin cama");
     await sinEncimados(page, "2-aviso");
-    await aviso.getByRole("link").click();
+    await franja.getByRole("button").click();
+    await page.locator("[data-hoja-liberar] [data-ver-oficial]").click();
     await expect(po.locator("[data-liberar]:visible")).toBeVisible();
 
     // Lo que falta se completa ahí mismo; el anestesiólogo, para todo el turno, con nombre escrito.
@@ -396,9 +395,10 @@ test("el moderador sin jefatura llega desde su mesa, libera y vuelve a ella", as
   await pm.getByLabel("Contraseña").fill(contrasena);
   await pm.getByRole("button", { name: "Entrar" }).click();
   await expect(pm).toHaveURL(/\/colegiada$/);
-  // Desde el aviso de su mesa…
+  // Desde la franja de su mesa…
   await pm.goto(`/colegiada/tablero?semana=${e.lunes}`);
-  await pm.locator("[data-aviso-oficial]").getByRole("link").click();
+  await pm.locator("[data-franja-oficial='lista']").getByRole("button").click();
+  await pm.locator("[data-hoja-liberar] [data-ver-oficial]").click();
   await expect(pm).toHaveURL(/\/colegiada\/tablero\/oficial\?dia=/);
   const po = pm.locator("[data-programacion-oficial]");
   await expect(po).toHaveAttribute("data-programacion-oficial", dia(e, 1));

@@ -340,7 +340,7 @@ begin
   assert pg_temp.registro('movido', pg_temp.k('q1')) = 1;
   -- Versión vieja: conflicto.
   assert pg_temp.error_de(format('select app.fn_mesa_mover(%L, 1, %L, %L, %L, 2::smallint)', pg_temp.k('q1'),
-                                 pg_temp.k('s2'), pg_temp.d(0), 'matutino')) like '40001:%';
+                                 pg_temp.k('s2'), pg_temp.d(0), 'matutino')) like 'PT409:%';
   -- Lo de otro servicio no se toca.
   perform pg_temp.como(pg_temp.u('d3'));
   assert pg_temp.error_de(format('select app.fn_mesa_liberar(%L)', pg_temp.k('q1'))) like '42501:%';

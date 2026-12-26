@@ -82,6 +82,8 @@ import {
   type DestinoArrastreMs,
   type OrigenArrastreMs,
 } from "./arrastre/useArrastreMs";
+import type { LecturaOficial } from "@/lib/dominio/quirofano/mesa/oficial";
+import { FranjaLiberar } from "../mesa/oficial/FranjaLiberar";
 import { BarraMiServicio } from "./BarraMiServicio";
 import { ColaMs, ORDENES_INICIALES } from "./ColaMs";
 import {
@@ -163,6 +165,8 @@ export interface ExtrasMiServicio {
   inicioBarra?: ReactNode;
   /** El engrane: «Salas y horario» de Configuración (quien puede configurar; si no, no sale). */
   rutaAjustes?: string | null;
+  /** La programación oficial que toca, solo a moderadores (la franja «Liberar la de mañana»). */
+  oficial?: LecturaOficial | null;
   /** Escucha los cambios de otros en esos días (solo en escritorio: el teléfono trae el suyo). */
   enVivo?: (vigilado: VigiladoMs) => ReactNode;
   /** Quien mira, para la escucha del teléfono. */
@@ -192,6 +196,7 @@ export function MiServicio({
         programar={extras.programarInicial}
         solicitaExterna={extras.solicitaExterna}
         rutaAjustes={extras.rutaAjustes}
+        oficial={extras.oficial}
         yo={extras.yo}
       />
     );
@@ -212,6 +217,7 @@ function MiServicioEscritorio({
   programarInicial = null,
   inicioBarra,
   rutaAjustes = null,
+  oficial = null,
   enVivo,
 }: {
   carga: CargaMiServicio;
@@ -230,7 +236,10 @@ function MiServicioEscritorio({
     (texto: string, deshacer = false) => setAviso((a) => ({ texto, n: (a?.n ?? 0) + 1, deshacer })),
     [],
   );
-  const { carga, vigilado, camino, deMemoria, ir, releer } = useCargaMs(deLaPagina, avisar);
+  const { carga, vigilado, camino, deMemoria, ir, releer, vueltas } = useCargaMs(
+    deLaPagina,
+    avisar,
+  );
   const { hoy, zona, vista, dia } = carga;
   const avisarFijo = (texto: string, revisar?: () => void) =>
     setAviso((a) => ({ texto, n: (a?.n ?? 0) + 1, deshacer: false, fijo: true, revisar }));
@@ -1173,6 +1182,12 @@ function MiServicioEscritorio({
           menu={menu}
           rutaAjustes={rutaAjustes}
           rutaCirugias={lectura.puedeProgramar ? enlaceCirugias(lunesDe(dia)) : null}
+        />
+        <FranjaLiberar
+          inicial={oficial}
+          rutaMesa={RUTA_QUIROFANO_COLEGIADA}
+          clave={vueltas}
+          quieto={!!arrastre}
         />
         <div className="mesa-cuerpo" data-izq data-modo={modo}>
           <ColaMs

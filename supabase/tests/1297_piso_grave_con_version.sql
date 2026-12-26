@@ -101,14 +101,14 @@ begin
   perform app.fn_marcar_grave(pg_temp.k('uno'), true, 'Delirium', v);
   perform pg_temp.como('d6');
   f := pg_temp.falla_de(format('select app.fn_marcar_grave(%L, true, ''Choque'', %s)', pg_temp.k('uno'), v));
-  assert f like '40001:conflicto_version:%está grave: Delirium%', f;
+  assert f like 'PT409:conflicto_version:%está grave: Delirium%', f;
   f := pg_temp.falla_de(format('select app.fn_marcar_grave(%L, false, null, %s)', pg_temp.k('uno'), v));
-  assert f like '40001:conflicto_version:%está grave: Delirium%', f;
+  assert f like 'PT409:conflicto_version:%está grave: Delirium%', f;
   assert (pg_temp.e('uno')).grave_motivo = 'Delirium', 'lo de la otra persona sigue';
   v := (pg_temp.e('uno')).version;
   perform app.fn_marcar_grave(pg_temp.k('uno'), false, null, v);
   f := pg_temp.falla_de(format('select app.fn_marcar_grave(%L, true, ''Choque'', %s)', pg_temp.k('uno'), v));
-  assert f like '40001:conflicto_version:%no está grave%', f;
+  assert f like 'PT409:conflicto_version:%no está grave%', f;
 
   -- Lo de siempre: grave sin motivo no.
   f := pg_temp.falla_de(format('select app.fn_marcar_grave(%L, true, null, %s)', pg_temp.k('uno'), (pg_temp.e('uno')).version));
