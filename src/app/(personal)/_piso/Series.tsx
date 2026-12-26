@@ -33,7 +33,6 @@ import {
   FRECUENCIAS,
   marcaDeOmisiones,
   OPCIONES_SERIE_INICIALES,
-  puedeExigirFoto,
   seRepiteTipo,
   TEXTO_RESULTADO,
   textoHasta,
@@ -132,8 +131,8 @@ export function useSerieNueva(
     setOpciones,
     /** Lo que falta para poder pedirla (null: lista). */
     falta: activa ? faltaEnOpciones(opciones) : null,
-    /** ¿Este tipo se puede pedir así? (con «Pide foto», solo los que se cierran en un paso). */
-    admite: (t: TipoPendiente) => seRepiteTipo(t) && (!opciones.exigeFoto || puedeExigirFoto(t)),
+    /** ¿Este tipo se puede pedir así? */
+    admite: (t: TipoPendiente) => seRepiteTipo(t),
     envio,
   };
 }
@@ -291,7 +290,7 @@ export function PieSeRepite({ serie }: { serie: ReturnType<typeof useSerieNueva>
     <div className="flex flex-col gap-1 px-4" data-se-repite="">
       <p className="text-pie text-texto-secundario">
         {serie.opciones.exigeFoto
-          ? "Curación, transfusión o un pendiente simple: no se marca hecha sin su foto."
+          ? "No se marca hecha sin su foto. Si no se hace en su periodo, queda como no realizada."
           : "Si no se hace en su periodo, queda como no realizada y sale la siguiente."}
       </p>
       {serie.falta ? (

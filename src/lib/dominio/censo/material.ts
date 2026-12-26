@@ -50,19 +50,43 @@ export interface MaterialGuardado {
 export const textoMaterialGuardado = (m: MaterialGuardado): string =>
   m.impresoEn ? `Vale impreso · ${folioDeVale(m.folio)}` : "Material guardado";
 
+/** Lo que se sabe de las cirugías de un paciente (`FilaPaciente`), para decidir si lleva material. */
+export interface CirugiasDelPaciente {
+  cirugia?: { estado: string } | null;
+  quirofano?: {
+    operaciones: readonly { material?: boolean }[];
+    programacion: object | null;
+    suspension: { tipo: string } | null;
+  } | null;
+}
+
+/** Tiene una cirugía por hacer, o la que se le hizo requería material. */
+function porSuCirugia({ cirugia, quirofano: q }: CirugiasDelPaciente): boolean {
+  return (
+    ["en_cola", "programada", "suspendida"].includes(cirugia?.estado ?? "") ||
+    !!q?.programacion ||
+    q?.suspension?.tipo === "suspendida" ||
+    !!q?.operaciones.some((o) => o.material)
+  );
+}
+
 /**
  * ¿La tarjeta del paciente lleva el bloque de material? Si hay un pendiente de material abierto o
- * cumplido, o si va para cirugía (ahí se elige o se dice que no requiere).
+ * cumplido, si va para cirugía (ahí se elige o se dice que no requiere) o si lo dice su cirugía: quien
+ * lo pidió en consulta externa y luego se internó no tiene pendiente en Piso. A quien se operó sin
+ * requerir material no se le enseña nada.
  */
 export function llevaMaterial(o: {
   pendientes: readonly { tipo: TipoPendiente }[];
   hechos: readonly { tipo: TipoPendiente; estado: string }[];
   enProtocolo: boolean;
   operado: boolean;
+  paciente?: CirugiasDelPaciente;
 }): boolean {
   return (
     o.pendientes.some((p) => p.tipo === "material_osteosintesis") ||
     o.hechos.some((p) => p.tipo === "material_osteosintesis" && p.estado === "resuelto") ||
-    (o.enProtocolo && !o.operado)
+    (o.enProtocolo && !o.operado) ||
+    (!!o.paciente && porSuCirugia(o.paciente))
   );
 }

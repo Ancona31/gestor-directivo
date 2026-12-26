@@ -43,3 +43,4 @@ export * from "./sin-protocolo";
 export * from "./nombre-paciente";
 export * from "./estudios-pendiente";
 export * from "./recorte-fotos";
+export * from "./imagenes-del-operado";

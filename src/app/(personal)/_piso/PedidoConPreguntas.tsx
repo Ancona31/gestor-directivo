@@ -35,6 +35,7 @@ import {
   ListaDeOpciones,
   RenglonCampo,
   RenglonElegir,
+  RenglonInterruptor,
   RenglonSegmentos,
   type OpcionAjuste,
   type RenglonAbierto,
@@ -128,6 +129,8 @@ export interface EstadoEscrito {
   donacion: EstadoDonacion;
   /** «Laboratorio»: los estudios marcados (0962). */
   estudios: FijoBateria[];
+  /** «Con foto»: no queda hecho sin ella (Ángel, 25 dic). Apagado de inicio. */
+  conFoto: boolean;
 }
 export const ESCRITO_INICIAL: EstadoEscrito = {
   categoria: CATEGORIA_INICIAL,
@@ -135,6 +138,7 @@ export const ESCRITO_INICIAL: EstadoEscrito = {
   interconsulta: INTERCONSULTA_VACIA,
   donacion: DONACION_VACIA,
   estudios: [],
+  conFoto: false,
 };
 
 /** ¿Ya hay algo que mostrar en «Tipo»? (Con estudios marcados, el texto puede quedar vacío.) */
@@ -150,6 +154,15 @@ export function pedidoEscrito(
   texto: string,
   e: EstadoEscrito,
   conTipoSangre = true,
+): PedidoPendiente | null {
+  const que = pedidoDelTipo(texto, e, conTipoSangre);
+  return que && e.conFoto ? { ...que, conFoto: true } : que;
+}
+
+function pedidoDelTipo(
+  texto: string,
+  e: EstadoEscrito,
+  conTipoSangre: boolean,
 ): PedidoPendiente | null {
   // «Laboratorio» con estudios marcados: el texto (el raro) es opcional.
   if (e.categoria === "laboratorio" && e.estudios.length)
@@ -180,6 +193,31 @@ export function faltaEnEscrito(e: EstadoEscrito): string | null {
       ? `Escribe cuántos paquetes (hasta ${MAX_PAQUETES}).`
       : "Elige cuántos paquetes.";
   return null;
+}
+
+/**
+ * «Con foto» en el grupo de opciones de «Agregar pendiente» (también el prioritario). Con «Se repite»
+ * encendido la pregunta es la suya, «Foto en cada vuelta».
+ */
+export function RenglonConFoto({
+  valor,
+  alCambiar,
+  deshabilitado,
+}: {
+  valor: EstadoEscrito;
+  alCambiar: (v: EstadoEscrito) => void;
+  deshabilitado?: boolean;
+}) {
+  return (
+    <RenglonInterruptor
+      etiqueta="Con foto"
+      descripcion={valor.conFoto ? "No queda hecho sin su foto" : undefined}
+      checked={valor.conFoto}
+      disabled={deshabilitado}
+      onChange={(e) => alCambiar({ ...valor, conFoto: e.currentTarget.checked })}
+      data-con-foto=""
+    />
+  );
 }
 
 function Mosaico({ tipo }: { tipo: TipoPendiente }) {

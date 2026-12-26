@@ -14,6 +14,7 @@ import { RenglonPara } from "./PedirPendiente";
 import {
   ESCRITO_INICIAL,
   hayPedidoEscrito,
+  RenglonConFoto,
   pedidoEscrito,
   TipoDelPendiente,
   useServicios,
@@ -132,14 +133,16 @@ export function HojaPrioritario({
   }, [abierto]);
 
   const crear = objetivo?.tipo === "crear";
+  // Con «Se repite», la foto la pide cada vuelta (0599), no el pedido.
+  const soloSinSerie = serie.activa ? { ...escrito, conFoto: false } : escrito;
   const serieTipos = {
     activa: serie.activa,
-    exigeFoto: serie.opciones.exigeFoto,
     admite: serie.admite,
+    conFoto: escrito.conFoto,
   };
   const delPaciente = objetivo?.tipo === "crear" ? { operado: objetivo.operado } : null;
   const noVa = crear ? porQueNoSePide(escrito.categoria, serieTipos, delPaciente) : null;
-  const pedido = crear && !noVa ? pedidoEscrito(texto, escrito) : null;
+  const pedido = crear && !noVa ? pedidoEscrito(texto, soloSinSerie) : null;
   const listo = crear ? pedido !== null && !serie.falta : true;
 
   function guardar() {
@@ -306,6 +309,9 @@ export function HojaPrioritario({
             deshabilitado={guardando}
             textoNadie="A quien lo tome"
           />
+          {crear && !serie.activa ? (
+            <RenglonConFoto valor={escrito} alCambiar={setEscrito} deshabilitado={guardando} />
+          ) : null}
           {crear ? (
             <RenglonesSeRepite serie={serie} renglones={renglones} deshabilitado={guardando} />
           ) : null}
