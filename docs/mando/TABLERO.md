@@ -100,6 +100,7 @@ Salió de los relevos. El detalle está en `docs/estado/modulos/`.
 | Falla al corregir el material usado después de anular un cierre (hallada por lectura) | Material |
 | En iPhone, si se desliza justo mientras carga, la barra de arriba se ve transparente un instante. Menor | Estética, o Piso si se atiende antes |
 | El Censo dice «Sin laboratorios» si solo hay estudios no básicos | Piso |
+| Si algún día se permite cambiar el hospital anfitrión de una colegiada, guardar quién lo era en cada momento, para que el historial no cambie de nombre | Quirófano, con Base |
 | Desde la app solo se puede dar de alta el primer hospital (fase 6) | Base, con Acceso |
 
 ## Esperando a Ángel
