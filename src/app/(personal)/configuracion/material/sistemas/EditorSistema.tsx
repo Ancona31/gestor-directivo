@@ -39,11 +39,13 @@ import {
   sacarDelSistema,
   sinErrores,
   tieneCambios,
+  vistoDeSistema,
   vistoTrasChoqueDeSistema,
   type BorradorSistema,
   type DetalleSistema,
   type JuegoMaterial,
   type RenglonBorrador,
+  type VistoSistema,
 } from "@/lib/material/sistemas";
 import {
   apartarChoque,
@@ -52,6 +54,7 @@ import {
   type ConChoque,
 } from "@/lib/material/guardado";
 import { loQueSeManda } from "@/lib/material/repetir";
+import { versionDeLoVisto } from "@/lib/material/tras-rechazo";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { useCambios } from "../../../jefatura/_componentes/useCambios";
 import { TarjetaDeChoque } from "../proveedores/TarjetaDeChoque";
@@ -91,6 +94,7 @@ export function EditorSistema({
   alCambiar,
   alGuardado,
   alDeshacer,
+  alRechazo,
   alAbrirJuego,
   alDuplicar,
   aviso,
@@ -108,6 +112,8 @@ export function EditorSistema({
   alGuardado: (d: DetalleSistema, mensaje: string) => void;
   /** Volver a lo guardado. */
   alDeshacer: () => void;
+  /** Otra persona ya lo cambió y no se sabe qué: se vuelve a leer y se junta con lo escrito. */
+  alRechazo?: (mandado: BorradorSistema) => void;
   /** Editar un juego (o crear uno: null). */
   alAbrirJuego: (id: string | null) => void;
   /** Uno nuevo con lo que se ve aquí. */
@@ -161,17 +167,25 @@ export function EditorSistema({
       renglones: renglonesParaGuardar(b),
     };
     const visto = b.visto ?? null;
+    const version = visto
+      ? versionDeLoVisto<VistoSistema>(
+          visto as VistoSistema,
+          vistoDeSistema(original),
+          original.version,
+        )
+      : b.version;
     guardar<ConChoque<DetalleSistema>>(
       () =>
-        guardarSistema(b.id, cambio, b.version, {
+        guardarSistema(b.id, cambio, version, {
           visto,
           clave: clave(loQueSeManda(cambio, visto, tras)),
         })
           .catch(siFallaLaAccion(SIN_CONEXION))
           .then((r) => {
             if (esViejo(r)) {
-              // La lista se vuelve a leer sola; guardar otra vez ya es otro guardado.
+              // Guardar otra vez ya es otro guardado.
               guardado({});
+              alRechazo?.(b);
             }
             return apartarChoque(r);
           }),
