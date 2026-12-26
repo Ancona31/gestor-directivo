@@ -1625,6 +1625,7 @@ begin
     ('app.quirofano_volver_a_pedir_control(estancias, cirugias)', '{}'),
     ('app.faltan_del_ingreso(estancias)', '{}'),
     ('app.fn_destino_tras_cirugia(uuid, text, text)', '{authenticated}'),
+    ('app.fn_como_sale(uuid, public.salida_operado, text)', '{authenticated}'),  -- 1381
     ('app.fn_anular_cierre(uuid, text)', '{authenticated}'),
     ('app.ingresos_por_completar()', '{authenticated}'),
     ('app.consumir_tokens_cierre(uuid, uuid)', '{}'),
