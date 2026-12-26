@@ -23,7 +23,7 @@ language sql as $$
   select set_config('request.jwt.claim.sub', coalesce(usuario::text, ''), true),
          set_config('request.jwt.claims', format('{"session_id": "%s"}', pg_temp.u('99')), true)
 $$;
--- Lo que hace la app (1435 y 1436): «sí» si cambió, o el SQLSTATE si la base lo negó.
+-- Lo que hace la app (1334 y 1335): «sí» si cambió, o el SQLSTATE si la base lo negó.
 create or replace function pg_temp.cambia(persona text, campo text, valor text) returns text
 language plpgsql as $$
 declare
@@ -42,7 +42,7 @@ exception when others then
 end $$;
 create or replace function pg_temp.nombre(persona text) returns text
 language sql as $$ select nombre_completo from public.personal where id = pg_temp.u(persona) $$;
--- Lo que hace un PATCH a la Data API. Desde 1437 no escribe nadie: siempre 42501.
+-- Lo que hace un PATCH a la Data API. Desde 1336 no escribe nadie: siempre 42501.
 create or replace function pg_temp.directo(persona text, cambio text) returns text
 language plpgsql as $$
 declare

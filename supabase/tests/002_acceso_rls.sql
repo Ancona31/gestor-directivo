@@ -429,7 +429,7 @@ begin
     set umbrales = jsonb_set(umbrales, '{hb_minima_cirugia}', '9')$q$) = 1, 'jefe edita su config';
   assert (select version from public.configuracion_servicio) = 2;
   assert (select count(*) from public.configuracion_historial) = 2, 'versión nueva en historial';
-  -- El personal, por sus funciones; directo, ni el jefe (1437).
+  -- El personal, por sus funciones; directo, ni el jefe (1336).
   assert pg_temp.error_de($q$update public.personal set nombre_completo = 'Directo'$q$) like '42501:%', 'directo';
   perform app.fn_editar_persona('00000000-0000-0000-0000-0000000000e1', 'nombre_completo', 'Residente Activo A.');
   assert (select nombre_completo from public.personal where id = '00000000-0000-0000-0000-0000000000e1')

@@ -310,7 +310,7 @@ export async function quitarModerador(membresiaId: string): Promise<Hecho> {
 /**
  * Moderador que no usa la app: persona nueva en el anfitrión, ya nombrada, y el enlace de un solo
  * uso para que instale su cuenta (correo, contraseña y huella). `clave`: repetir el mismo envío
- * contesta la misma persona (app.fn_alta_moderador, 1434) y le da un enlace nuevo.
+ * contesta la misma persona (app.fn_alta_moderador, 1333) y le da un enlace nuevo.
  */
 export async function altaModerador(
   nombre: string,

@@ -32,7 +32,7 @@ create or replace function pg_temp.nombres(j jsonb) returns text
 language sql as $$ select coalesce(string_agg(x ->> 'nombre', ',' order by o), '')
                      from jsonb_array_elements(j) with ordinality t (x, o) $$;
 
--- Baja como la hace la app, con la sesión del jefe (1436): a cuántos dio de baja.
+-- Baja como la hace la app, con la sesión del jefe (1335): a cuántos dio de baja.
 create or replace function pg_temp.filas_baja(nombres text[]) returns bigint
 language plpgsql as $$
 begin

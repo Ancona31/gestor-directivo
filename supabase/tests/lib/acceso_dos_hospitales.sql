@@ -1,4 +1,4 @@
--- Para las pruebas de guardados de Acceso (1420–1423 y 1432–1434). Se carga con «\ir» dentro de la transacción de cada prueba.
+-- Para las pruebas de guardados de Acceso (1320–1323 y 1331–1333). Se carga con «\ir» dentro de la transacción de cada prueba.
 -- Hospital A: Ana (titular), Beto (suplente vigente) y Caro (médica de base con cuenta, sin jefatura); Hospital B: Vera
 -- (titular). Cada uno con dos residentes, un médico y guardias A, B y C. La protección queda apagada.
 create function pg_temp.k(n text) returns uuid language sql immutable as $$ select md5('acceso-dos-' || n)::uuid $$;

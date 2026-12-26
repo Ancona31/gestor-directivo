@@ -108,7 +108,7 @@ select pg_temp.debe_fallar(
   $q$delete from public.personal where id = (select id from public.personal where nombre_completo = 'Residente Prueba')$q$, 'delete de personal');
 
 -- ── Días quirúrgicos y de consulta ─────────────────────────────────────────────
--- Los días se guardan con su función (1422); directo, ni el alta ni quitarlos (1437).
+-- Los días se guardan con su función (1322); directo, ni el alta ni quitarlos (1336).
 select app.fn_guardar_dias('00000000-0000-0000-0000-000000000101', 'quirofano', array[2, 4]);
 select app.fn_guardar_dias('00000000-0000-0000-0000-000000000101', 'consulta', array[1]);
 do $$

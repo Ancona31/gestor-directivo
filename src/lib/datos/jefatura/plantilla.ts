@@ -45,7 +45,7 @@ export interface DatosAltaBase {
 /**
  * Alta de un médico de base (app.fn_alta_medico_base: persona y sus datos propios en una
  * transacción). Puede entrar al final del rol en el mismo paso. `clave`: repetir el mismo envío
- * contesta la misma persona (1433).
+ * contesta la misma persona (1332).
  */
 export async function altaMedicoBase(
   s: SesionJefe,
@@ -114,7 +114,7 @@ export async function altaResidente(
 }
 
 /**
- * Cambia un dato de la ficha (app.fn_editar_persona, 1435). Se compara solo ese dato con el que se
+ * Cambia un dato de la ficha (app.fn_editar_persona, 1334). Se compara solo ese dato con el que se
  * veía al abrir: lo que otra persona haya cambiado en lo demás no estorba. `igual`: ya decía eso.
  * `valor`: como quedó guardado, para «Deshacer».
  */
@@ -181,7 +181,7 @@ async function conElTelegram(
 /**
  * Baja lógica (app.fn_baja_persona: sale de la lista de nombres y, si es médico de base, del rol) o
  * reactivación (app.fn_reactivar_persona: al médico de base se le devuelve `lugarPrevio` en el rol
- * si sigue libre; si no, entra al final). Un solo paso en la base (1436). `igual`: ya estaba así.
+ * si sigue libre; si no, entra al final). Un solo paso en la base (1335). `igual`: ya estaba así.
  */
 export async function cambiarActivo(
   s: SesionJefe,
@@ -212,7 +212,7 @@ export async function cambiarActivo(
 
 /**
  * Días de quirófano o de consulta: da de alta los nuevos y anula los que se quitaron, todos o
- * ninguno (app.fn_guardar_dias, 1422). Con lo visto, solo se aplica lo que se agregó y se quitó.
+ * ninguno (app.fn_guardar_dias, 1322). Con lo visto, solo se aplica lo que se agregó y se quitó.
  * Devuelve los que había y los que quedaron (deshacer).
  */
 export async function guardarDias(
@@ -282,7 +282,7 @@ export async function anularAusencia(s: SesionJefe, id: string): Promise<Salida>
 }
 
 /**
- * Fija el orden completo del rol (1424). Los que otra persona agregó mientras se veía siguen en el
+ * Fija el orden completo del rol (1324). Los que otra persona agregó mientras se veía siguen en el
  * rol; si las dos movieron el orden, choca. Devuelve el orden anterior (deshacer).
  */
 export async function ordenarRol(

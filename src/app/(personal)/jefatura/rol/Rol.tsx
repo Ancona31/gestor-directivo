@@ -31,7 +31,7 @@ import { useChoqueDeCambios } from "../_componentes/useChoqueDeCambios";
  * Rol de médico tratante (reglas confirmadas del 28-nov-2026): un solo rol para el servicio; los
  * ingresos se reparten en orden entre los médicos de base activos del rol; el ausente se salta
  * mientras dure su ausencia y al volver retoma su lugar. Cada movimiento se guarda al instante y
- * se puede deshacer. Si otra persona movió el orden mientras tanto, se enseñan los dos (1424).
+ * se puede deshacer. Si otra persona movió el orden mientras tanto, se enseñan los dos (1324).
  */
 export function Rol({
   lugares,

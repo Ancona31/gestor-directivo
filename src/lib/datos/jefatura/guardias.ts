@@ -14,7 +14,7 @@ import {
 /**
  * Casos de uso de las guardias de residentes y su rotación (0172–0174, 0186). Cada uno es una
  * función atómica de la base (app.fn_guardia*); aquí solo se valida la forma y se traduce el
- * error. Nada se borra. Todos llevan lo que se vio y la clave contra repetidos (1425, 1426).
+ * error. Nada se borra. Todos llevan lo que se vio y la clave contra repetidos (1325, 1326).
  */
 
 /** La rotación que se ve: el día del ancla lo cubre orden[0]. */

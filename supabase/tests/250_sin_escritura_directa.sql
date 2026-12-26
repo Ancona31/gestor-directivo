@@ -7,7 +7,7 @@
 --   pasa: la cama sigue apartada.
 -- · Los flujos siguen funcionando por sus funciones (ingreso, cama, estado, grave, traslado,
 --   fuera de la unidad, espera, egreso y deshacer) y lo que la jefatura escribe directo
---   (lista blanca de la guarda 21) sigue sirviendo; los datos de las personas, por sus funciones (1435).
+--   (lista blanca de la guarda 21) sigue sirviendo; los datos de las personas, por sus funciones (1334).
 -- · Dos unidades: nada de B cambia (huella antes y después) y A no escribe en B ni lo permitido.
 begin;
 set constraints all immediate;
@@ -265,7 +265,7 @@ select pg_temp.como('00000000-0000-0000-0000-0000000250f1');
 do $$
 begin
   assert pg_temp.filas($q$update public.configuracion_servicio set camas_censables = 5$q$) = 1;
-  -- Los datos de las personas, por su función (1435).
+  -- Los datos de las personas, por su función (1334).
   perform app.fn_editar_persona('00000000-0000-0000-0000-0000000250c2', 'nombre_completo', 'Residente Prueba A.');
   perform app.fn_editar_persona('00000000-0000-0000-0000-0000000250c2', 'grado', 'R3');
   perform app.fn_editar_persona('00000000-0000-0000-0000-0000000250c1', 'turno', 'matutino');

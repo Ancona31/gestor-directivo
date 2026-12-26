@@ -1354,7 +1354,7 @@ begin
     ('app.servicios_de_registro(text)', '{service_role}'),
     ('app.renglones_de_solicitudes(uuid, uuid, boolean)', '{}'),
     ('app.dar_alta_solicitud(privado.solicitudes_acceso, uuid)', '{}'),
-    -- Guardados de personas con la regla común (1420–1423).
+    -- Guardados de personas con la regla común (1320–1323).
     ('app.fn_cambiar_rotacion(uuid, boolean, date, jsonb, uuid)', '{authenticated}'),
     ('app.fn_guardar_dias(uuid, public.actividad_semanal, integer[], jsonb, uuid)', '{authenticated}'),
     ('app.solicitudes_por_comparar(uuid, uuid[], jsonb)', '{}'),
@@ -1366,7 +1366,7 @@ begin
     ('app.autor_listo(public.personal, uuid, jsonb)', '{}'),
     ('app.mezclar_renglones(text[], text[], text[], integer)', '{}'),
     ('app.avisar_solicitudes(jsonb)', '{}'),
-    -- Suplencias de jefatura con la regla común (1432).
+    -- Suplencias de jefatura con la regla común (1331).
     ('app.exigir_jefe_titular()', '{}'),
     ('app.fn_nombrar_suplente(uuid, date, date, jsonb, uuid)', '{authenticated}'),
     ('app.fn_anular_suplencia(uuid)', '{authenticated}'),

@@ -1,6 +1,6 @@
 /**
  * Varios datos en un mismo formulario con la regla «esto es lo que vi» (guardado.ts): cómo se escriben en la tarjeta de
- * choque y qué vio la persona en cada uno. En la base, 1428 a 1431. Puro.
+ * choque y qué vio la persona en cada uno. En la base, 1327 a 1330. Puro.
  */
 import { telefonoLegible } from "@/lib/acceso/mensaje-codigo";
 import type { GrupoColegiada } from "@/lib/acceso/colegiada";
