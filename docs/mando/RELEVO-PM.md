@@ -12,7 +12,7 @@ Lo que solo estaba en la conversación. El estado de cada pedido y los números 
 | PR | Migración | Falta |
 |---|---|---|
 | 299 Acceso, zoom en las fotos (91) | — | Limpio en 4821ffd2; archivos vistos; revisa Rendimiento, después del 267. Al entrar, Acceso quita en un PR chico un permiso del verificador que ya no se usa; lo revisa Base |
-| 300 Quirófano, enlace público fijo (87) | 1394 | Corregido y rápidas en verde (16c08a687); Material comprueba solo sus tres puntos; volver a ver archivos. En teléfono dice «Cama 221». Después, los enlaces de un día ya repartidos abren hasta que termine su día. Falta probarlo en iPhone. Toca `globals.css` y `proxy.ts` |
+| 300 Quirófano, enlace público fijo (87) | 1394 | Material lo pasa (16c08a687) y archivos vistos; falta que traiga `develop` con el 260 y rápidas en verde; entonces se une. En teléfono dice «Cama 221». Después, los enlaces de un día ya repartidos abren hasta que termine su día. Falta probarlo en iPhone. Toca `globals.css` y `proxy.ts` |
 | Material, PR chico para encender (21) y luego egreso (74) | 1396 y 1397 | Por abrir; los revisa Quirófano. El Excel (301) ya se unió: avisar a Ángel cuando la 1388 llegue al ambiente de pruebas. Con la protección apagada, el Excel aún pisa un precio cambiado después de cotejar; se quita al encender Material |
 | 302 Piso, hoja de fotos (84) | 1398 | Rápidas en verde (435de784), capturas aprobadas y archivos vistos; no pasa la revisión de Material (104): seis fallas, casi todas en «Deshacer»; Piso corrige y Material comprueba solo eso |
 | 305 Piso, entrega de guardia (75) | 1403, antes 1389 | No pasa todavía (aa82f7e7): Piso corrige y Quirófano comprueba solo eso; ver archivos |
