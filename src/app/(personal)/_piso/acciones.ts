@@ -146,7 +146,12 @@ export async function contestarPreguntaAccion(
     confirmado?: string[];
   },
 ): Promise<Resultado<AntecedenteGuardado>> {
-  if (!PREGUNTAS_ANTECEDENTE.includes(pregunta) || !esLista(respuesta) || !con?.visto || typeof con.ninguna !== "boolean")
+  if (
+    !PREGUNTAS_ANTECEDENTE.includes(pregunta) ||
+    !esLista(respuesta) ||
+    !con?.visto ||
+    typeof con.ninguna !== "boolean"
+  )
     return { ok: false, error: "Elige una respuesta." };
   return conCaptura((c) => contestarAntecedente(c, estanciaId, pregunta, respuesta, con));
 }
