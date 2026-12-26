@@ -5,6 +5,18 @@ import { columnasPara, repartirEnColumnas } from "@/lib/dominio/tarjeta-paciente
 
 const HUECO = 12;
 
+/** Lo que se espera el clic tras levantar el dedo: al tocar, el navegador lo manda después, aparte. */
+const ESPERA_DEL_CLIC_MS = 350;
+/** Nada se queda quieto más que esto, aunque nunca se sepa que se levantó el dedo. */
+const TOPE_OPRIMIDO_MS = 1_500;
+
+/** Dónde se ve cada bloque al oprimir. */
+interface Quietos {
+  columnas: number;
+  alto: number;
+  lugares: Record<string, string>;
+}
+
 /**
  * La retícula pareja de la tarjeta (maqueta aprobada): cada bloque, en su orden, va a la columna
  * más baja; al plegar uno, los de abajo suben solos. Los bloques NO cambian de lugar en el árbol
@@ -12,46 +24,15 @@ const HUECO = 12;
  * reacomodarse. Antes de medir (servidor, primer cuadro) van uno debajo de otro.
  * Con «reducir movimiento», se reacomodan sin deslizarse.
  * Mientras se oprime algo de adentro, nada se mueve: el dedo se levanta donde se apoyó y el toque cuenta.
+ * Cada bloque se fija donde se ve, sin pausar su animación: en WebKit la hora de la animación va adelante
+ * de lo que se ve, y pausarla lo brincaba de debajo del dedo.
  */
 export function ReticulaPareja({ bloques }: { bloques: { clave: string; nodo: ReactNode }[] }) {
   const caja = useRef<HTMLDivElement>(null);
   const medirYa = useRef<(() => void) | null>(null);
-  const soltar = useRef<(() => void) | null>(null);
-  useEffect(() => () => soltar.current?.(), []);
-
-  /** Pausa lo que se está acomodando hasta que se levante el dedo (y el toque ya haya llegado). */
-  function oprimir() {
-    const el = caja.current;
-    if (soltar.current || !el) return;
-    const quietas = new Set<Animation>();
-    const aquietar = (nueva: boolean) => {
-      for (const a of el.getAnimations({ subtree: true }))
-        if (a instanceof CSSTransition && a.playState === "running") {
-          // Se fija la hora: `pause()` solo espera al cuadro que sigue, y en lo que llega se movería.
-          const va = nueva ? 0 : (a.currentTime ?? 0);
-          a.pause();
-          a.currentTime = va;
-          quietas.add(a);
-        }
-    };
-    aquietar(false);
-    // Un acomodo ya medido puede llegar con el dedo abajo: espera sin haber dado ni un paso.
-    const alEmpezar = () => aquietar(true);
-    el.addEventListener("transitionrun", alEmpezar);
-    // Si la tarjeta se encoge estando hasta abajo, el desplazamiento se recorrería.
-    el.style.minHeight = `${el.offsetHeight}px`;
-    const alLevantar = () => window.setTimeout(() => soltar.current?.());
-    const levantar = ["pointerup", "pointercancel"] as const;
-    for (const t of levantar) window.addEventListener(t, alLevantar, true);
-    soltar.current = () => {
-      soltar.current = null;
-      el.removeEventListener("transitionrun", alEmpezar);
-      for (const t of levantar) window.removeEventListener(t, alLevantar, true);
-      el.style.minHeight = "";
-      for (const a of quietas) if (a.playState === "paused") a.play();
-      medirYa.current?.();
-    };
-  }
+  /** Hay algo oprimido mientras corre este reloj; al vencer, se suelta. */
+  const reloj = useRef(0);
+  const [quietos, setQuietos] = useState<Quietos | null>(null);
 
   const [medida, setMedida] = useState<{ ancho: number; alturas: Record<string, number> } | null>(
     null,
@@ -61,7 +42,7 @@ export function ReticulaPareja({ bloques }: { bloques: { clave: string; nodo: Re
     const el = caja.current;
     if (!el || typeof ResizeObserver === "undefined") return;
     const medir = () => {
-      if (soltar.current) return; // oprimido: se mide al soltar
+      if (reloj.current) return; // oprimido: se mide al soltar
       const alturas: Record<string, number> = {};
       for (const hijo of el.querySelectorAll<HTMLElement>(":scope > [data-bloque]"))
         alturas[hijo.dataset.bloque!] = hijo.offsetHeight;
@@ -88,6 +69,52 @@ export function ReticulaPareja({ bloques }: { bloques: { clave: string; nodo: Re
     };
   }, [bloques.map((b) => b.clave).join(" ")]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const soltarEn = (ms: number) => {
+    window.clearTimeout(reloj.current);
+    reloj.current = window.setTimeout(() => {
+      reloj.current = 0;
+      setQuietos(null);
+      medirYa.current?.();
+    }, ms);
+  };
+  useEffect(() => {
+    const alLevantar = () => reloj.current && soltarEn(ESPERA_DEL_CLIC_MS);
+    const alTerminar = () => reloj.current && soltarEn(0);
+    window.addEventListener("pointerup", alLevantar, true);
+    window.addEventListener("pointercancel", alTerminar, true);
+    window.addEventListener("click", alTerminar, true);
+    return () => {
+      window.removeEventListener("pointerup", alLevantar, true);
+      window.removeEventListener("pointercancel", alTerminar, true);
+      window.removeEventListener("click", alTerminar, true);
+      // El reloj sigue: si la pantalla se oculta con el dedo abajo, al volver no queda nada fijo.
+    };
+  }, []);
+
+  function oprimir() {
+    const el = caja.current;
+    if (!el) return;
+    const yaQuieta = reloj.current !== 0;
+    soltarEn(TOPE_OPRIMIDO_MS);
+    if (yaQuieta) return;
+    const marco = el.getBoundingClientRect();
+    const escala = marco.width / el.offsetWidth || 1; // la tarjeta puede venir entrando
+    const lugares: Quietos["lugares"] = {};
+    for (const hijo of el.querySelectorAll<HTMLElement>(":scope > [data-bloque]")) {
+      const r = hijo.getBoundingClientRect();
+      const x = (r.left - marco.left) / escala;
+      const y = (r.top - marco.top) / escala;
+      // El que ya llegó conserva su lugar tal cual: al soltar no se anima.
+      lugares[hijo.dataset.bloque!] =
+        reparto && hijo.getAnimations().length === 0
+          ? hijo.style.transform
+          : `translate3d(${x}px, ${y}px, 0)`;
+    }
+    // En una columna, los bloques van uno debajo de otro: solo se fijan si algo se está moviendo.
+    if (reparto || el.getAnimations({ subtree: true }).length > 0)
+      setQuietos({ columnas: n, alto: marco.height / escala, lugares });
+  }
+
   const n = medida ? columnasPara(medida.ancho) : 1;
   const reparto =
     medida && n > 1
@@ -107,35 +134,44 @@ export function ReticulaPareja({ bloques }: { bloques: { clave: string; nodo: Re
     return () => cancelAnimationFrame(id);
   }, [hayReparto, animable]);
 
+  const columnas = quietos?.columnas ?? (reparto ? n : 1);
+  const alto = quietos?.alto ?? reparto?.alto;
+
   return (
     <div
       ref={caja}
       data-reticula-tarjeta=""
-      data-columnas={reparto ? n : 1}
+      data-columnas={columnas}
       onPointerDownCapture={oprimir}
-      className={reparto ? "relative" : "flex flex-col gap-3"}
-      style={reparto ? { height: reparto.alto } : undefined}
+      className={alto === undefined ? "flex flex-col gap-3" : "relative"}
+      style={alto === undefined ? undefined : { height: alto }}
     >
       {bloques.map((b, i) => {
         const lugar = reparto?.lugares[i];
+        const transform = quietos
+          ? quietos.lugares[b.clave]
+          : lugar &&
+            `translate3d(calc(${lugar.columna} * (100% + ${HUECO}px)), ${lugar.arriba}px, 0)`;
         return (
           <div
             key={b.clave}
             data-bloque={b.clave}
             className={
-              lugar
-                ? animable
+              alto === undefined
+                ? "min-w-0"
+                : animable && !quietos
                   ? "absolute top-0 left-0 transition-transform duration-(--duracion-lenta) ease-(--ease-resorte) motion-reduce:transition-none"
                   : "absolute top-0 left-0"
-                : "min-w-0"
             }
             style={
-              lugar
-                ? {
-                    width: `calc((100% - ${(n - 1) * HUECO}px) / ${n})`,
-                    transform: `translate3d(calc(${lugar.columna} * (100% + ${HUECO}px)), ${lugar.arriba}px, 0)`,
+              alto === undefined
+                ? undefined
+                : {
+                    width: `calc((100% - ${(columnas - 1) * HUECO}px) / ${columnas})`,
+                    transform,
+                    // Un bloque que llega con el dedo abajo espera a que se levante.
+                    visibility: transform ? undefined : "hidden",
                   }
-                : undefined
             }
           >
             {b.nodo}
