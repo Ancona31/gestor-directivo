@@ -249,14 +249,15 @@ export async function renombrarGuardia(
   return entregar(await casos.renombrarGuardia(s, id, nombre, lo));
 }
 
-export async function activarGuardia(
+export async function ponerGuardiaActiva(
   id: string,
   activa: boolean,
   lo: ConLoVisto<{ activa: boolean }>,
-): Promise<ResultadoConChoque> {
+  aSuLugar?: boolean,
+): Promise<ResultadoConChoque<{ cambio: boolean }>> {
   const s = await jefe();
   if ("ok" in s) return s;
-  return entregar(await casos.activarGuardia(s, id, activa, lo));
+  return entregar(await casos.activarGuardia(s, id, activa, lo, aSuLugar));
 }
 
 export async function fijarRotacion(

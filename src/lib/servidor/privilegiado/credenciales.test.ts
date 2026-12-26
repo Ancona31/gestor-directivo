@@ -190,14 +190,14 @@ describe("instalarCuenta", () => {
     expect(borrados).toEqual(["u-nuevo"]);
   });
 
-  it("el consumo lanzó y la segunda consulta tampoco responde: se pide otro enlace", async () => {
+  it("el consumo lanzó y la segunda consulta tampoco responde: no se sabe", async () => {
     const { c, borrados } = cliente({
       lanzarEn: "consumir",
       vigenteDespues: { data: null, error: { message: "fetch failed" } },
     });
     expect(await instalarCuenta("t", correo, "x", c)).toEqual({
       ok: false,
-      motivo: "fallo_enlace_gastado",
+      motivo: "no_se_sabe",
     });
     expect(borrados).toEqual(["u-nuevo"]);
   });

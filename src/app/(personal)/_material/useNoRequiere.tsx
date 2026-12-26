@@ -6,6 +6,7 @@ import { SIN_CONEXION } from "@/componentes/material/fuentes";
 import { useVisto } from "@/componentes/ui";
 import type { RequiereVisto } from "@/lib/datos/material/pedido";
 import type { Choque, Visto } from "@/lib/dominio/guardado";
+import { esViejo } from "@/lib/material/guardado";
 import { requiereSegun, type EstadoPedido } from "@/lib/material/pedido";
 import { loQueSeManda } from "@/lib/material/repetir";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
@@ -55,6 +56,11 @@ export function useNoRequiere({
       alTerminar();
     }
     if (!r.ok && !otra) setError(r.error);
+    if (esViejo(r)) {
+      // Otra persona lo cambió y no se sabe qué (protección apagada): se relee, y decirlo otra vez ya es otro guardado.
+      guardado(loVisto);
+      alTerminar();
+    }
   }
 
   return {

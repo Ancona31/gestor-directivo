@@ -154,6 +154,11 @@ export function altasDesdeBase(x: unknown): Map<string, AltaIniciada> {
   return m;
 }
 
+/** Los días que faltan, contados desde `hoy`: con la pantalla abierta, «mañana» pasa a «hoy» solo. */
+export function altaAlDia(a: AltaIniciada, hoy: string): AltaIniciada {
+  return { ...a, dias: diasHasta(hoy, a.fecha) };
+}
+
 /** «Alta para hoy», «Alta para mañana», «Alta para el vie 11/12». */
 export function tituloAltaIniciada(a: Pick<AltaIniciada, "dias" | "fecha">): string {
   const t = textoParaCuando(a.dias, a.fecha);

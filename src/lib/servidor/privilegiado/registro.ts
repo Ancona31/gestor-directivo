@@ -14,6 +14,7 @@ import {
   type MiSolicitud,
   type ResultadoRegistro,
 } from "@/lib/acceso/registro";
+import { leer, SIN_LEER } from "@/lib/acceso/sin-comprobar";
 import { huellaEquipo } from "@/lib/servidor/equipo";
 import { ipDelCliente, origenDeIp } from "@/lib/servidor/origen";
 import { claveDeIntento } from "./acceso";
@@ -99,15 +100,18 @@ async function invitacionDe(codigo: string): Promise<Invitacion | null> {
  * /r/<código>: comprueba el código (tras el freno por red) y devuelve las cookies que se dejan en
  * este teléfono: el código del enlace (para el formulario y su espera) y, si el enlace está
  * vigente, la dirección del hospital (como /h/: la persona autorizada entra por el flujo normal).
- * Un código que no es de ningún servicio no deja nada.
+ * Un código que no es de ningún servicio no deja nada. Lanza si no se pudo leer si lo es.
  */
 export async function recibirEnlace(texto: string) {
   const codigo = codigoDeInvitacion(texto);
-  if (!codigo || !(await dentroDelFreno("registro_enlace").catch(() => false))) return [];
-  const invitacion = await invitacionDe(codigo).catch(() => null);
+  if (!codigo || !(await dentroDelFreno("registro_enlace"))) return [];
+  const leida = await leer(invitacionDe(codigo));
+  const invitacion = leida === SIN_LEER ? null : leida;
   // Quien ya pidió con un enlace que luego se cambió sigue viendo cómo va su solicitud.
   const vigente = Boolean(invitacion);
-  const deEsteEquipo = vigente ? null : await estadoConCodigo(codigo, false).catch(() => null);
+  const deEsteEquipo = vigente ? null : await leer(estadoConCodigo(codigo, false));
+  if (deEsteEquipo === SIN_LEER || (leida === SIN_LEER && !deEsteEquipo))
+    throw new Error("No se pudo leer el enlace de registro");
   if (!vigente && !deEsteEquipo) return [];
   await huellaEquipo(true);
   return [

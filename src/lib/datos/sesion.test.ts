@@ -38,6 +38,43 @@ describe("quién es la petición: sin sesión contra error de lectura", () => {
   });
 });
 
+describe("la zona de la unidad llega en la misma lectura", () => {
+  const con = (fila: unknown) => vi.fn(async () => ({ data: fila ? [fila] : [], error: null }));
+  const cuenta = { data: { claims: { sub: "j", is_anonymous: false } }, error: null };
+
+  it("la sesión: su fila de siempre y la zona, en un solo viaje", async () => {
+    const rpc = con({ sesion: { id: "s", ambito: "personal" }, zona_horaria: "America/Cancun" });
+    expect(await sesionVigente(cliente(anonima, rpc as never).c)).toEqual({
+      id: "s",
+      ambito: "personal",
+      zonaHoraria: "America/Cancun",
+    });
+    expect(rpc.mock.calls).toEqual([["sesion_con_zona"]]);
+    expect(await sesionVigente(cliente(anonima, con(null) as never).c)).toBeNull();
+  });
+
+  it("el jefe con su cuenta", async () => {
+    const jefe = {
+      id: "j",
+      nombre_completo: "Jefa Prueba",
+      servicio_id: "s",
+      unidad_id: "u",
+      tipo: "jefe",
+    };
+    const rpc = con({ jefe, zona_horaria: "America/Tijuana" });
+    expect(await jefeVigente(cliente(cuenta, rpc as never).c)).toEqual({
+      id: "j",
+      nombre: "Jefa Prueba",
+      servicioId: "s",
+      unidadId: "u",
+      titular: true,
+      zonaHoraria: "America/Tijuana",
+    });
+    expect(rpc.mock.calls).toEqual([["jefe_con_zona"]]);
+    expect(await jefeVigente(cliente(cuenta, con(null) as never).c)).toBeNull();
+  });
+});
+
 describe("estadoDispositivo: por omisión solo lee", () => {
   it("marca únicamente cuando se le pide", async () => {
     const { c, rpc } = cliente(anonima);

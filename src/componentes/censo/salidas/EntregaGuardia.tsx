@@ -20,6 +20,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useReloj } from "@/componentes/RelojDelHospital";
 import {
   Aviso,
   Boton,
@@ -166,6 +167,7 @@ export function EntregaGuardia({
   }, [entrega]);
   const total = pantallas.length;
   const ahora = useMemo(() => new Date(entrega.generado_en), [entrega.generado_en]);
+  const hospital = useReloj();
   // Concentrado de pendientes (puntos 28 y 29): cada paciente una vez, aunque esté en dos secciones.
   const concentrado = useMemo(
     () => concentradoDePendientes(entrega.secciones.flatMap((s) => s.pacientes)),
@@ -459,7 +461,10 @@ export function EntregaGuardia({
         ) : null}
         <TarjetaEntrega
           p={p}
-          parrafos={parrafosEntrega(p, actual.seccion)}
+          parrafos={parrafosEntrega(p, actual.seccion, {
+            ahora: hospital.ahora(),
+            zona: hospital.zona,
+          })}
           ahora={ahora}
           umbralFuera={umbralFuera}
           esJefe={esJefe}

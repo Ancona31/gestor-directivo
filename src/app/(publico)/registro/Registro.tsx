@@ -32,6 +32,7 @@ import {
   type ServicioDelHospital,
   type OpcionAnio,
 } from "@/lib/acceso/registro";
+import { TEXTO_HOSPITAL_SIN_LEER, TEXTO_REGISTRO_SIN_LEER } from "@/lib/acceso/sin-comprobar";
 import { cuandoCorto } from "@/lib/dominio/tablero";
 import { iniciales } from "@/lib/dominio/plantilla";
 import { enviarSolicitud, retirarMiSolicitud } from "@/lib/servidor/registro";
@@ -139,12 +140,16 @@ function Paso({ n, hecho, children }: { n: number; hecho?: boolean; children: Re
 }
 
 export function Registro({
+  sinLeer = false,
   invitacion,
   servicios = [],
   solicitud,
   hospitalRecordado,
+  hospitalSinLeer = false,
   generadoEn,
 }: {
+  /** No se pudo leer el enlace: no se sabe si recibe solicitudes. */
+  sinLeer?: boolean;
   /** El enlace que abrió este teléfono, si sigue vigente. */
   invitacion: InvitacionVisible | null;
   /** La lista cerrada de servicios del hospital del enlace (vacía sin colegiada). */
@@ -153,6 +158,8 @@ export function Registro({
   solicitud: MiSolicitud | null;
   /** Nombre del hospital que este equipo recuerda (para entrar). */
   hospitalRecordado: string | null;
+  /** No se pudo leer el hospital que recuerda. */
+  hospitalSinLeer?: boolean;
   generadoEn: string;
 }) {
   const router = useRouter();
@@ -172,7 +179,11 @@ export function Registro({
       return (
         <EnlaceEntrar
           titulo={`Ya tienes acceso, ${primerNombre(solicitud.nombre)}`}
-          detalle="Abre la dirección de tu hospital (la del QR de tu servicio) y entra con tu nombre y tu PIN."
+          detalle={
+            hospitalSinLeer
+              ? TEXTO_HOSPITAL_SIN_LEER
+              : "Abre la dirección de tu hospital (la del QR de tu servicio) y entra con tu nombre y tu PIN."
+          }
           hospital={hospital}
         />
       );
@@ -281,12 +292,16 @@ export function Registro({
           titulo={
             invitacion?.lleno && invitacion.recibe
               ? "Jefatura tiene muchas solicitudes por revisar"
-              : "Este enlace no está recibiendo solicitudes"
+              : sinLeer
+                ? TEXTO_REGISTRO_SIN_LEER
+                : "Este enlace no está recibiendo solicitudes"
           }
           detalle={
             invitacion?.lleno && invitacion.recibe
               ? "Vuelve a abrir este enlace más tarde."
-              : "Pídele a tu jefatura el enlace o el QR nuevo."
+              : sinLeer
+                ? "Abre otra vez el enlace o el QR."
+                : "Pídele a tu jefatura el enlace o el QR nuevo."
           }
         />
         <Link
