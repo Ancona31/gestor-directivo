@@ -87,6 +87,21 @@ No se capturan INR ni TTPa. Hb posquirúrgica: < 10 solo rojo y una notificació
 - **Burbuja** con número sobre cada paciente; al tocarla se resuelven con un toque.
 - **A cargo de otro servicio / fuera de la unidad:** pendiente con motivo obligatorio; queda en evolución y exige **actualización diaria**.
 
+### Las dos imágenes del operado (Ángel, 25-dic; 1380)
+
+En un paciente ya operado (en Quirófano o ingresado como posquirúrgico, también de consulta externa) la radiografía de la lesión **sale del protocolo prequirúrgico**. En «Resultado de la cirugía» hay solo dos renglones de imagen:
+
+- **«Lesión, antes»** y **«Control, después»**. Tocar el renglón abre la cámara o la galería con AP, lateral o cortes; **guardar la foto cierra su pendiente**. Agregar otra después es opcional.
+- **«No aplica»**, de un toque, en los dos (p. ej. la resección de un ganglión). Con «No aplica» no se piden ni se enseñan fotos, y **«Cambiar»** regresa la respuesta. Las fotos ya guardadas no se borran: al volver, siguen ahí y no queda pendiente.
+- Si otra persona cambió la respuesta mientras tanto, se dice y no se pisa.
+- Un estudio de imagen pedido aparte (p. ej. «TAC de tobillo») sigue en «Pendientes», como cualquier otro.
+
+### Evidencia e impresión de solicitudes (Ángel, 25-dic)
+
+- **El clip de evidencia está fijo** en cada renglón de la ficha, antes de completar y después (completados y protocolo), como en Pendientes.
+- **«¿Quedó hecho?» cuenta la foto ya guardada**, aunque se haya cerrado la hoja o se tomara en otro aparato.
+- **«Imprimir todas» y cada «Imprimir» de esa hoja** pasan la solicitud a «recabar», la imprima quien la imprima. Si una no se pudo marcar, las demás siguen, se dice cuál faltó y «Marcar las que faltaron» lo intenta sin volver a imprimir.
+
 ## 8. Interconsultas
 
 Registro para control y estadística (la solicitud oficial sigue en PHEDS): especialidad y motivo breve opcional. Contador de días. Cada día la bitácora pregunta "¿vino?": sí / no / no y por qué. Sin respuesta ese día = sigue abierta.

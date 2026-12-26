@@ -50,6 +50,9 @@ Buscado en todo `src/` y en las funciones vigentes de una base local con las 405
 - **El material se cumple al elegirlo**, no al imprimir; si no estaba disponible, nace «Confirmar que llegó» (1295).
 - **Las columnas colapsadas del censo no se imprimen:** sale lo que está abierto en pantalla.
 - **El reporte del piso va sin nombres**, solo camas, porque llega a juntas directivas **[doc]**.
+- **En un operado, la radiografía de la lesión no es del protocolo** (Ángel, 25-dic; 1380): solo hay dos imágenes, «Lesión, antes» y «Control, después», con foto o «No aplica». Qué pendiente manda en cada una: `dominio/censo/imagenes-del-operado.ts`.
+- **«No aplica» se puede cambiar y no borra fotos:** un pendiente cerrado no se reabre; cada cambio es una fila nueva que sigue a la anterior y lee las fotos de toda la cadena.
+- **«Imprimir todas» avanza cada solicitud, la imprima quien la imprima** (Ángel, 25-dic).
 - **VPO y VPA en espera de sus estudios no salen en «uno por uno»** (Ángel, 24-dic; `pendientera/modo.ts:171`). Se proponen sus estudios; ella vuelve cuando toca pedirla, revalorarla o decidir.
 
 ## Trampas conocidas

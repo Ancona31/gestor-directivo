@@ -9,18 +9,9 @@
  */
 import { useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import {
-  FilaLista,
-  Icono,
-  IconoRecuadro,
-  Menu,
-  type ElementoMenu,
-} from "@/componentes/ui";
+import { FilaLista, Icono, IconoRecuadro, Menu, type ElementoMenu } from "@/componentes/ui";
 import { VisorAdjuntos } from "@/componentes/censo/VisorAdjuntos";
-import {
-  MOTIVOS_SIN_ESTUDIO,
-  textoMotivoSinEstudio,
-} from "@/lib/dominio/censo/estudios-de-imagen";
+import { MOTIVOS_SIN_ESTUDIO, textoMotivoSinEstudio } from "@/lib/dominio/censo/estudios-de-imagen";
 import {
   TITULO_IMAGEN,
   estadoRenglon,
@@ -88,9 +79,7 @@ export function ResultadoCirugia({
     tipo: Imagen["tipo"];
     id: string;
   } | null>(null);
-  const filas = [imagenes.lesion, imagenes.control].filter(
-    (i): i is Imagen => i !== null,
-  );
+  const filas = [imagenes.lesion, imagenes.control].filter((i): i is Imagen => i !== null);
   const enVisor = filas.find((i) => i.tipo === visor?.tipo)?.fotos ?? [];
 
   function responder(
@@ -114,11 +103,7 @@ export function ResultadoCirugia({
         alCambiar();
         if (!piso.revisar(r)) return;
         piso.avisar({
-          titulo: deshace
-            ? "Se deshizo"
-            : aplica
-              ? `${titulo}: sí aplica`
-              : `${titulo}: no aplica`,
+          titulo: deshace ? "Se deshizo" : aplica ? `${titulo}: sí aplica` : `${titulo}: no aplica`,
           mensaje: paciente,
           icono: deshace ? "deshacer" : "cheque",
           tono: deshace ? "acento" : "verde",
@@ -152,11 +137,7 @@ export function ResultadoCirugia({
         etiqueta="Resultado de la cirugía"
         icono="cheque"
         color="verde"
-        resumen={
-          secciones.abierta("resultado") || cargando
-            ? null
-            : resumenImagenes(imagenes)
-        }
+        resumen={secciones.abierta("resultado") || cargando ? null : resumenImagenes(imagenes)}
       >
         {filas.map((i) => {
           const titulo = TITULO_IMAGEN[i.tipo];
@@ -230,10 +211,7 @@ export function ResultadoCirugia({
               id={x ? `pendiente-${x.id}` : undefined}
               chevron={false}
               inicio={
-                <span
-                  className="flex items-center gap-3"
-                  data-imagen-operado={i.tipo}
-                >
+                <span className="flex items-center gap-3" data-imagen-operado={i.tipo}>
                   <Casilla i={i} ahora={ahora} />
                   <IconoRecuadro
                     icono={g.icono}
@@ -243,11 +221,7 @@ export function ResultadoCirugia({
                 </span>
               }
               titulo={
-                <span
-                  className={i.noAplica ? "text-texto-secundario" : undefined}
-                >
-                  {titulo}
-                </span>
+                <span className={i.noAplica ? "text-texto-secundario" : undefined}>{titulo}</span>
               }
               detalle={
                 ahora ? (
@@ -262,10 +236,7 @@ export function ResultadoCirugia({
               onClick={
                 cargando || ahora || i.noAplica
                   ? undefined
-                  : () =>
-                      n
-                        ? setVisor({ tipo: i.tipo, id: i.fotos[0].id })
-                        : subir(i)
+                  : () => (n ? setVisor({ tipo: i.tipo, id: i.fotos[0].id }) : subir(i))
               }
               extremo={
                 cargando || ahora ? undefined : (
@@ -327,17 +298,8 @@ export function ResultadoCirugia({
                       <Menu
                         etiqueta={`Más: ${titulo}`}
                         opciones={menu}
-                        claseDisparador={BOTON.replace(
-                          "text-acento",
-                          "text-texto-secundario",
-                        )}
-                        disparador={
-                          <Icono
-                            nombre="mas-opciones"
-                            tamano={18}
-                            grosor={2.1}
-                          />
-                        }
+                        claseDisparador={BOTON.replace("text-acento", "text-texto-secundario")}
+                        disparador={<Icono nombre="mas-opciones" tamano={18} grosor={2.1} />}
                       />
                     ) : null}
                   </span>
@@ -370,18 +332,13 @@ export function ResultadoCirugia({
 
 /** Vacía si falta; con palomita si ya tiene foto o se dio por hecho; con raya si no aplica. */
 function Casilla({ i, ahora }: { i: Imagen; ahora: boolean }) {
-  const hecha =
-    ahora || (!i.abierto && (i.hecho !== null || i.fotos.length > 0));
+  const hecha = ahora || (!i.abierto && (i.hecho !== null || i.fotos.length > 0));
   return hecha ? (
     <span
       aria-hidden="true"
       className="inline-flex size-6 shrink-0 items-center justify-center rounded-[7px] bg-relleno-fuerte text-texto-secundario"
     >
-      <Icono
-        nombre={i.noAplica ? "menos" : "cheque"}
-        tamano={14}
-        grosor={2.8}
-      />
+      <Icono nombre={i.noAplica ? "menos" : "cheque"} tamano={14} grosor={2.8} />
     </span>
   ) : (
     <span
@@ -391,15 +348,7 @@ function Casilla({ i, ahora }: { i: Imagen; ahora: boolean }) {
   );
 }
 
-function Detalle({
-  i,
-  cargando,
-  children,
-}: {
-  i: Imagen;
-  cargando: boolean;
-  children: ReactNode;
-}) {
+function Detalle({ i, cargando, children }: { i: Imagen; cargando: boolean; children: ReactNode }) {
   if (cargando) return "Leyendo…";
   if (i.noAplica) return "No aplica";
   const n = i.fotos.length;
@@ -411,8 +360,7 @@ function Detalle({
     return estadoRenglon(i.hecho) === "consulta_externa"
       ? "Se resuelve en consulta externa"
       : "Hecho · sin foto";
-  const s = i.abierto?.datos?.sin_estudio as
-    { motivo?: unknown; texto?: unknown } | undefined;
+  const s = i.abierto?.datos?.sin_estudio as { motivo?: unknown; texto?: unknown } | undefined;
   const motivo = MOTIVOS_SIN_ESTUDIO.find((m) => m.clave === s?.motivo)?.clave;
   return (
     <>

@@ -1019,7 +1019,6 @@ export function ProveedorPiso({
       registro,
       tomarFoto,
       evidencia,
-      subirEstudio,
     ],
   );
 
