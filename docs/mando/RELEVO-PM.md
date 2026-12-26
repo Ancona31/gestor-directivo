@@ -12,7 +12,7 @@ Lo que solo estaba en la conversación. El estado de cada pedido y los números 
 |---|---|---|
 | 283 Piso, camas y egresos | 1376 | Pasa (Material, 61); Piso sube el número; archivos vistos; rápidas. Es el siguiente: nadie entra antes |
 | 292 Quirófano, salida repetida tras el cierre | 1381 | Pasa (Material, con la media corregida); archivos vistos; rápidas; después del 283. Dos respuestas de salida, con Piso guardando desde una pantalla vieja: lo cierra Piso en alta y salidas (61) |
-| 287 Material, catálogo | 1382 | Revisa Quirófano (69); archivos vistos |
+| 287 Material, catálogo | 1382 | Pasa (Quirófano, 69), 2888954b; archivos vistos; rápidas; después del 292. Dos detalles van en su PR de pedido |
 | 281 Piso, completar con un toque | 1377 | Ángel preguntó por él: va antes que el 82 y el 75. Los cuatro casos ya están corregidos, sin subir; Acceso comprueba (65); ver archivos |
 | 282 Base, pase en teléfono | — | No pasa (68): no unir aunque esté en verde. Base corrige, Acceso comprueba; volver a ver archivos |
 | 293 Rendimiento, prueba lenta en GitHub | — | En borrador: tardó más, no menos. Rendimiento busca la causa; no unir |
