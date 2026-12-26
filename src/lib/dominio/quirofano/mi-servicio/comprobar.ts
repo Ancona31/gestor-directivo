@@ -2,6 +2,7 @@
  * ¿Quedó lo que se mandó guardar? Cuando se pierde la respuesta (o la base rechaza un reintento por
  * versión), la pantalla vuelve a leer y aquí se compara lo pedido con lo que hay. Sin React ni red.
  */
+import { datosDeFicha, mismoDato, type DatoFicha } from "./datos-ficha";
 import type { CirugiaMs, ColaMs, LecturaMiServicio, LugarMs, TurnoMs } from "./tipos";
 import type { OperacionMs, PasoDeshacer, RefMs } from "./deshacer";
 
@@ -15,6 +16,8 @@ export type OpComprobable =
       cirujanoId: string | null;
       sangre: { paquetes: number; tipo: string } | null;
       notas: string;
+      /** Lo que la persona cambió; sin él, los tres. Lo demás pudo cambiarlo otra. */
+      tocados?: readonly DatoFicha[];
     };
 
 /** Lo que la pantalla necesita de una operación que quedó (como si hubiera llegado su respuesta). */
@@ -142,11 +145,11 @@ export function comprobar(
     case "datos": {
       const c = porId(ahora, op.programacionId);
       if (!c) return NO_SE_SABE;
-      const igual =
-        (c.cirujanoId ?? null) === op.cirujanoId &&
-        (c.sangre?.paquetes ?? null) === (op.sangre?.paquetes ?? null) &&
-        (c.sangre?.tipo ?? null) === (op.sangre?.tipo ?? null) &&
-        (c.notas ?? "") === op.notas.trim();
+      const hay = datosDeFicha(c);
+      const pedido = { cirujano: op.cirujanoId, sangre: op.sangre, notas: op.notas };
+      const igual = (op.tocados ?? (["cirujano", "sangre", "notas"] as const)).every((d) =>
+        mismoDato(d, hay[d], pedido[d]),
+      );
       return igual ? si(c) : NO;
     }
     case "desprogramar": {

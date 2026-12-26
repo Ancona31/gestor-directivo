@@ -33,7 +33,14 @@ export default defineConfig({
   testIgnore: process.env.CI ? archivosOmitidos("e2e").map((a) => `**/e2e/${a}`) : [],
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
-  reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
+  // El JSON lo lee scripts/resultado-de-la-corrida.mjs para anotar las que pasan al repetirse.
+  reporter: process.env.CI
+    ? [
+        ["list"],
+        ["html", { open: "never" }],
+        ["json", { outputFile: "test-results/resultados.json" }],
+      ]
+    : "list",
   use: {
     baseURL: URL_BASE,
     trace: (process.env.E2E_TRAZAS as "on" | "retain-on-failure" | undefined) ?? "off",
