@@ -11,7 +11,7 @@ import {
   Icono,
   useVisto,
 } from "@/componentes/ui";
-import type { Choque } from "@/lib/dominio/guardado";
+import { congelar, type Choque, type Visto } from "@/lib/dominio/guardado";
 import type { CambioProveedor } from "@/lib/material/cambios";
 import {
   fechaCorta,
@@ -27,7 +27,7 @@ import { apartarChoque, esViejo, type ConChoque } from "@/lib/material/guardado"
 import { loQueSeManda } from "@/lib/material/repetir";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { useCambios } from "../../../jefatura/_componentes/useCambios";
-import { BuscadorDePiezas, CampoBusqueda } from "../sistemas/piezas";
+import { BarraInferior, BuscadorDePiezas, CampoBusqueda } from "../sistemas/piezas";
 import {
   agregarClavesAGrupo,
   leerGrupo,
@@ -39,6 +39,7 @@ import {
 import { AvisoCambios } from "./AvisoCambios";
 import { BotonIcono, ConfirmarAjuste, Grupo } from "./piezas";
 import { TarjetaDeChoque } from "./TarjetaDeChoque";
+import { useDosValores } from "./useDosValores";
 
 const SIN_CONEXION = () => ({
   ok: false as const,
@@ -85,9 +86,14 @@ export function GrupoDelContrato({
   const [quitarK, setQuitarK] = useState<ClaveDeGrupo | null>(null);
   const [cambiosHechos, setCambiosHechos] = useState<CambioProveedor[]>([]);
   const [quitando, setQuitando] = useState(false);
+  const [choqueAlQuitar, setChoqueAlQuitar] = useState<Choque | null>(null);
+  const deQuitar = useVisto(quitando ? id : null, {
+    claves: (g?.claves ?? []).map((k) => k.clave),
+  });
   const [agregando, setAgregando] = useState(false);
   const [texto, setTexto] = useState("");
   const { guardar, ocupado, avisos } = useCambios();
+  const dosValores = useDosValores("en_contrato", { guardar, ocupado }, releer);
 
   useEffect(() => {
     if (inicial) return;
@@ -143,17 +149,30 @@ export function GrupoDelContrato({
   const grupo = g;
   const puestas = new Set(grupo.claves.map((k) => k.clave));
 
-  function quitar() {
+  function quitar(visto: Visto<{ claves: string[] }>, tras: Choque | null = null) {
     setQuitando(false);
-    guardar(
+    guardar<ConChoque<FichaEmpresa>>(
       () =>
-        quitarGrupo(grupo.id, empresaId, grupo.contratoVersion).catch(
-          siFallaLaAccion(SIN_CONEXION),
-        ),
-      (f) => {
-        alCambiarFicha(f);
+        quitarGrupo(grupo.id, empresaId, grupo.contratoVersion, {
+          visto,
+          clave: deQuitar.clave(loQueSeManda(grupo.id, visto, tras)),
+        })
+          .catch(siFallaLaAccion(SIN_CONEXION))
+          .then((r) => {
+            if (esViejo(r)) {
+              dejarElGrupo();
+            }
+            return apartarChoque(r);
+          }),
+      (r) => {
+        setChoqueAlQuitar(r.choque);
+        if (r.choque) return null;
+        alCambiarFicha(r.valor);
         alVolver(`«${grupo.nombre}» ya no está en el contrato.`);
         return null;
+      },
+      (ok) => {
+        if (!ok) setChoqueAlQuitar(null);
       },
     );
   }
@@ -203,6 +222,14 @@ export function GrupoDelContrato({
         if (r.ok) setG(r.valor);
       });
   }
+  function dejarElGrupo() {
+    setChoqueAlQuitar(null);
+    deQuitar.guardado({ claves: grupo.claves.map((k) => k.clave) });
+    releer();
+  }
+  // Quitarlo se repitió por mala señal y ya estaba otra vez en el contrato (1364).
+  const volvioElGrupo =
+    choqueAlQuitar?.tipo === "cambio" && choqueAlQuitar.datos[0]?.dato === "grupo";
   const nombreDeGrupo = (_: string, de: unknown) =>
     de === grupo.id
       ? grupo.nombre
@@ -211,9 +238,11 @@ export function GrupoDelContrato({
   function quitarOReponer(k: ClaveDeGrupo, quitar: boolean) {
     setQuitarK(null);
     setCambiosHechos([]);
-    guardar(
-      () =>
-        quitarClave(k.id, grupo.id, quitar, grupo.contratoVersion).catch(
+    dosValores.poner(
+      { id: k.id, nombre: `${k.nombreCorto} · ${k.clave}` },
+      !quitar,
+      (g) =>
+        quitarClave(k.id, grupo.id, quitar, grupo.contratoVersion, g).catch(
           siFallaLaAccion(SIN_CONEXION),
         ),
       (v) => {
@@ -346,7 +375,8 @@ export function GrupoDelContrato({
         Solo jefatura ve los precios. Se pueden poner después. El médico no ve los grupos: escoge
         sistemas de osteosíntesis.
       </p>
-      {avisos ? <div className="pt-2">{avisos}</div> : null}
+      {/* A la vista desde cualquier renglón: la lista puede ser más larga que la pantalla. */}
+      {avisos ? <BarraInferior arriba={avisos} /> : null}
       <AvisoCambios cambios={cambiosHechos} hoy={hoy} className="pt-2" />
 
       <HojaAcciones
@@ -495,6 +525,35 @@ export function GrupoDelContrato({
           moverA(mover.k, mover.destino, deMover.trasChoque(choque), choque)
         }
       />
+      <TarjetaDeChoque
+        choque={choqueAlQuitar}
+        escribir={(_, v) =>
+          (Array.isArray(v) ? v : [])
+            .map((c) => grupo.claves.find((k) => k.clave === c)?.nombreCorto ?? String(c))
+            .join(", ")
+        }
+        textos={{
+          titulo: volvioElGrupo ? "Alguien volvió a agregarlo" : "El grupo tiene claves nuevas",
+          tuyo: "Quitar el grupo",
+          alAbrir: `Al abrir tenía ${plural(grupo.claves.length, "clave", "claves")}`,
+          textoDejar: "Dejar el grupo",
+          textoPoner: "Quitarlo con todo",
+        }}
+        descripcion={grupo.nombre}
+        guardando={ocupado}
+        // Ya vio cómo está: quitarlo después es otro cambio, no una repetición.
+        alCerrar={dejarElGrupo}
+        alDejar={dejarElGrupo}
+        alPoner={() => {
+          const d = choqueAlQuitar?.tipo === "cambio" ? choqueAlQuitar.datos[0] : null;
+          if (d)
+            quitar(
+              congelar({ claves: Array.isArray(d.ahora) ? d.ahora.map(String) : [] }),
+              choqueAlQuitar,
+            );
+        }}
+      />
+      {dosValores.tarjeta}
       <Alerta
         abierto={quitando}
         alCerrar={() => setQuitando(false)}
@@ -502,7 +561,7 @@ export function GrupoDelContrato({
         mensaje={`Sus ${plural(grupo.claves.length, "clave", "claves")} dejan de estar en este contrato. Nada se borra: se puede volver a agregar con sus precios.`}
         acciones={[
           { etiqueta: "Cancelar", estilo: "cancelar", alElegir: () => setQuitando(false) },
-          { etiqueta: "Quitar", estilo: "destructiva", alElegir: quitar },
+          { etiqueta: "Quitar", estilo: "destructiva", alElegir: () => quitar(deQuitar.visto) },
         ]}
       />
     </div>

@@ -134,8 +134,9 @@ export async function quitarGrupo(
   grupoId: unknown,
   empresaId: unknown,
   version: unknown,
+  guardado: ConVisto<{ claves: string[] }>,
 ): Promise<Resultado<FichaEmpresa>> {
-  return conJefe((cliente) => casos.quitarGrupo(cliente, grupoId, empresaId, version));
+  return conJefe((cliente) => casos.quitarGrupo(cliente, grupoId, empresaId, version, guardado));
 }
 
 /** Mover una pieza a otro grupo del mismo contrato. Devuelve el grupo de donde salió. */
@@ -192,8 +193,9 @@ export async function activarEmpresa(
   id: unknown,
   activo: unknown,
   version: unknown,
+  guardado: ConVisto<{ activo: boolean }>,
 ): Promise<Resultado<FichaEmpresa>> {
-  return conJefe((cliente) => casos.activarEmpresa(cliente, id, activo, version));
+  return conJefe((cliente) => casos.activarEmpresa(cliente, id, activo, version, guardado));
 }
 
 /**
@@ -205,9 +207,10 @@ export async function activarContrato(
   empresaId: unknown,
   activo: unknown,
   version: unknown,
+  guardado: ConVisto<{ activo: boolean }>,
 ): Promise<Resultado<FichaEmpresa>> {
   return conJefe((cliente) =>
-    casos.activarContrato(cliente, contratoId, empresaId, activo, version),
+    casos.activarContrato(cliente, contratoId, empresaId, activo, version, guardado),
   );
 }
 
@@ -220,6 +223,9 @@ export async function quitarClave(
   grupoId: unknown,
   quitar: unknown,
   version: unknown,
+  guardado: ConVisto<{ en_contrato: boolean }>,
 ): Promise<Resultado<GrupoConCambios>> {
-  return conJefe((cliente) => casos.quitarClave(cliente, filaId, grupoId, quitar, version));
+  return conJefe((cliente) =>
+    casos.quitarClave(cliente, filaId, grupoId, quitar, version, guardado),
+  );
 }

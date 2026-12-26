@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { expect, test, type Browser, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 import { clienteJefe } from "./apoyo/mi-servicio-bloques";
 import { esperarHidratacion } from "./apoyo/reposo";
 import {
@@ -447,5 +447,104 @@ test("apagada: empresa, contrato, extensión, persona y mover, repetidos despué
     await mover();
     await rechazado();
     expect(enBase("contrato_claves", e.fila, "grupo_id")).toBe(uno);
+  });
+});
+
+test("en teléfono, el aviso se ve sin bajar aunque la lista sea más larga que la pantalla", async ({
+  browser,
+}) => {
+  const e = await sembrar(false);
+  const claves = psql(
+    `select string_agg(clave, ',') from (select clave from public.claves_material_nacional
+      where clave <> '060.725.1642' and excluida_en is null order by clave limit 14) x`,
+  ).split(",");
+  const bien = async (r: PromiseLike<{ error: unknown }>) => expect((await r).error).toBeNull();
+  const grupos = (p_grupos: { nombre: string; claves: string[]; pasar: boolean }[]) =>
+    bien(
+      e.clienteBeto.schema("app").rpc("fn_agregar_grupos_contrato", {
+        p_contrato: e.contrato,
+        p_grupos,
+        p_version: versionDe("contratos_material", e.contrato),
+      } as never),
+    );
+  await grupos([
+    { nombre: "Grupo largo", claves, pasar: false },
+    ...["tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve"].map((n) => ({
+      nombre: `Grupo ${n}`,
+      claves: [],
+      pasar: false,
+    })),
+  ]);
+  const ana = await entrar(browser, e.ana);
+  await ana.setViewportSize({ width: 390, height: 844 });
+  await ana.reload();
+  const empresa = ana.getByRole("button", { name: /Ortopédica Ficticia/ });
+
+  /** Hace el cambio y mira que el aviso se vea entero, sin que lo tocado cambie de lugar. */
+  const seVe = async (tocado: Locator, texto: string, hacer: () => Promise<void>) => {
+    const antes = (await tocado.boundingBox())?.y;
+    await hacer();
+    const aviso = ana.getByRole("alert").filter({ hasText: texto });
+    await expect(aviso).toBeInViewport({ ratio: 1 });
+    expect((await tocado.boundingBox())?.y).toBe(antes);
+  };
+  const boton = (nombre: string) => ana.getByRole("button", { name: nombre, exact: true }).last();
+
+  await test.step("quitar una clave del grupo: sin conexión y «Alguien cambió…»", async () => {
+    await esperarHidratacion(empresa);
+    await empresa.click();
+    await ana.getByRole("button", { name: /^Grupo largo/ }).click();
+    const opciones = ana.getByRole("button", { name: /^Opciones de/ }).first();
+    await expect(opciones).toBeInViewport();
+    // La ficha entra empujando: se mide ya quieta.
+    await ana.waitForTimeout(800);
+    const quitar = async () => {
+      await opciones.click();
+      await boton("Quitar del contrato").click();
+      await boton("Quitar").click();
+    };
+    const id = psql(
+      `select id from public.contrato_grupos where contrato_id = '${e.contrato}' and nombre = 'Grupo largo'`,
+    );
+    await cortarRespuesta(ana, id);
+    await seVe(opciones, SIN_RESPUESTA, quitar);
+    // Repetirlo contesta lo mismo; Beto lo repone antes para que choque.
+    const fila = psql(
+      `select id from public.contrato_claves where grupo_id = '${id}' and (pasa_en is not null or not activo)`,
+    );
+    await bien(
+      e.clienteBeto.schema("app").rpc("fn_reponer_clave_contrato", {
+        p_fila: fila,
+        p_version: versionDe("contratos_material", e.contrato),
+      } as never),
+    );
+    await seVe(opciones, YA_CAMBIO, quitar);
+  });
+
+  await test.step("quitar una extensión, con los grupos debajo", async () => {
+    psql(`update public.contratos_material set vigente_hasta = current_date - 2, vigente_desde = current_date - 200 where id = '${e.contrato}';
+          select app.recalcular_vigencias_contrato('${e.contrato}')`);
+    await bien(
+      e.clienteBeto.schema("app").rpc("fn_anotar_extension_contrato", {
+        p_contrato: e.contrato,
+        p_desde: psql("select current_date - 1"),
+        p_monto: 1000,
+        p_nota: "Oficio ficticio",
+      } as never),
+    );
+    const id = psql(
+      `select id from public.contrato_extensiones where contrato_id = '${e.contrato}'`,
+    );
+    await ana.reload();
+    await esperarHidratacion(empresa);
+    await empresa.click();
+    const quitar = ana.getByRole("button", { name: /^Quitar la extensión/ });
+    await expect(quitar).toBeInViewport();
+    await ana.waitForTimeout(800);
+    await cortarRespuesta(ana, id);
+    await seVe(quitar, SIN_RESPUESTA, async () => {
+      await quitar.click();
+      await boton("Quitar").click();
+    });
   });
 });

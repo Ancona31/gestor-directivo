@@ -1,8 +1,14 @@
 "use server";
 
 import * as casos from "@/lib/datos/material/claves";
-import type { CambioClave } from "@/lib/datos/material/claves";
-import type { Resultado } from "@/lib/datos/material/comun";
+import type {
+  CambioClave,
+  ClaveGuardada,
+  EquivalenciaGuardada,
+  Veredicto,
+  VistoClave,
+} from "@/lib/datos/material/claves";
+import type { ConVisto, Resultado } from "@/lib/datos/material/comun";
 import type { FichaClave, ResultadoClave } from "@/lib/material/lectura";
 import { conJefe } from "./_comun/conJefe";
 
@@ -29,8 +35,9 @@ export async function guardarClave(
   clave: unknown,
   cambio: CambioClave,
   version: unknown,
-): Promise<Resultado<FichaClave>> {
-  return conJefe((cliente) => casos.guardarClave(cliente, clave, cambio, version));
+  guardado: ConVisto<VistoClave>,
+): Promise<Resultado<ClaveGuardada>> {
+  return conJefe((cliente) => casos.guardarClave(cliente, clave, cambio, version, guardado));
 }
 
 /** «Es la misma pieza que…» (misma) o quitarla (distinta). Devuelve la ficha nueva de `clave`. */
@@ -38,6 +45,7 @@ export async function marcarEquivalencia(
   clave: unknown,
   otra: unknown,
   veredicto: unknown,
-): Promise<Resultado<FichaClave>> {
-  return conJefe((cliente) => casos.marcarEquivalencia(cliente, clave, otra, veredicto));
+  guardado: ConVisto<{ veredicto: Veredicto | null }>,
+): Promise<Resultado<EquivalenciaGuardada>> {
+  return conJefe((cliente) => casos.marcarEquivalencia(cliente, clave, otra, veredicto, guardado));
 }

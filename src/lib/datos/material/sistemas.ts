@@ -14,7 +14,10 @@ import {
   type DetalleSistema,
   type FilaSistema,
   type JuegoMaterial,
+  type VistoJuego,
+  type VistoSistema,
 } from "@/lib/material/sistemas";
+import type { Visto } from "@/lib/dominio/guardado";
 import {
   bien,
   DATOS,
@@ -26,7 +29,10 @@ import {
   lectura,
   mal,
   textoDe,
+  vistoYClave,
+  vistoYClaveDe,
   type ClienteSupabase,
+  type ConVisto,
   type Resultado,
   type Salida,
 } from "./comun";
@@ -81,13 +87,25 @@ export interface CambioSistema {
   renglones: Record<string, unknown>[];
 }
 
-/** Crea (id null) o reemplaza un sistema. Devuelve el sistema como quedó. */
+/** Lo visto al abrir (nulo al crear) y la clave contra repetidos. */
+export interface GuardadoDe<T extends object> {
+  visto: Visto<T> | null;
+  clave: string;
+}
+
+/**
+ * Crea (id null) o guarda un sistema. Lo que cada quien agregó, quitó o cambió se aplica a lo de ahora; solo
+ * choca el mismo dato o la misma pieza (1364). Devuelve el sistema como quedó.
+ */
 export async function guardarSistema(
   cliente: ClienteSupabase,
   id: unknown,
   cambio: CambioSistema,
   version: unknown,
+  guardado: GuardadoDe<VistoSistema> | null = null,
 ): Promise<Salida<DetalleSistema>> {
+  const g = vistoYClaveDe(id, guardado);
+  if (!g) return mal(DATOS);
   if (id !== null && !esId(id)) return mal(DATOS);
   if (!esVersion(version)) return mal(DATOS);
   if (!cambio || typeof cambio !== "object") return mal(DATOS);
@@ -110,6 +128,7 @@ export async function guardarSistema(
     p_renglones: cambio.renglones as never,
     p_cie9_prefijos: cambio.cie9Prefijos,
     p_version: version,
+    ...g,
   });
   if (error) return fallo(error, mensajeDeErrorSistemas(error));
   return escrito(await leerDetalle(cliente, data));
@@ -160,25 +179,31 @@ export async function activarSistema(
   id: unknown,
   activo: unknown,
   version: unknown,
+  guardado: ConVisto<{ activo: boolean }>,
 ): Promise<Salida<DetalleSistema>> {
-  if (!esId(id) || typeof activo !== "boolean" || !esVersion(version)) return mal(DATOS);
+  const g = vistoYClave(guardado);
+  if (!esId(id) || typeof activo !== "boolean" || !esVersion(version) || !g) return mal(DATOS);
   const { error } = await cliente.schema("app").rpc("fn_activar_sistema_material", {
     p_id: id,
     p_activo: activo,
     p_version: version,
+    ...g,
   });
   if (error) return fallo(error, mensajeDeErrorSistemas(error));
   return escrito(await leerDetalle(cliente, id));
 }
 
-/** Crea (id null) o reemplaza un juego completo. Devuelve el juego como quedó. */
+/** Crea (id null) o guarda un juego completo, con la misma regla. Devuelve el juego como quedó. */
 export async function guardarJuego(
   cliente: ClienteSupabase,
   id: unknown,
   nombre: unknown,
   claves: unknown,
   version: unknown,
+  guardado: GuardadoDe<VistoJuego> | null = null,
 ): Promise<Salida<JuegoMaterial>> {
+  const g = vistoYClaveDe(id, guardado);
+  if (!g) return mal(DATOS);
   if (id !== null && !esId(id)) return mal(DATOS);
   if (!esVersion(version)) return mal(DATOS);
   const n = typeof nombre === "string" ? limpiarTexto(nombre) : "";
@@ -195,6 +220,7 @@ export async function guardarJuego(
     p_nombre: n,
     p_claves: lista as string[],
     p_version: version,
+    ...g,
   });
   if (error) return fallo(error, mensajeDeErrorSistemas(error, "juego"));
   const juegos = await cliente.schema("app").rpc("juegos_material");
@@ -212,12 +238,15 @@ export async function activarJuego(
   id: unknown,
   activo: unknown,
   version: unknown,
+  guardado: ConVisto<{ activo: boolean }>,
 ): Promise<Salida<JuegoMaterial>> {
-  if (!esId(id) || typeof activo !== "boolean" || !esVersion(version)) return mal(DATOS);
+  const g = vistoYClave(guardado);
+  if (!esId(id) || typeof activo !== "boolean" || !esVersion(version) || !g) return mal(DATOS);
   const { error } = await cliente.schema("app").rpc("fn_activar_juego_material", {
     p_id: id,
     p_activo: activo,
     p_version: version,
+    ...g,
   });
   if (error) return fallo(error, mensajeDeErrorSistemas(error, "juego"));
   const juegos = await cliente.schema("app").rpc("juegos_material");

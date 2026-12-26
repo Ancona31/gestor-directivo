@@ -17,7 +17,11 @@ it("toda clave contra repetidos de Material incluye lo visto", () => {
     (readdirSync(c, { recursive: true }) as string[])
       .filter((f) => /\.tsx?$/.test(f) && !f.includes(".test."))
       .flatMap((f) =>
-        [...readFileSync(join(c, f), "utf8").matchAll(/(?<![\w])clave\((?!\s*loQueSeManda\()/g)]
+        [
+          ...readFileSync(join(c, f), "utf8").matchAll(
+            /(?<![\w])clave(?:De)?\((?!destino\)|\s*loQueSeManda\()/g,
+          ),
+        ]
           .map((m) => ({ f, texto: m.input.slice(m.index, m.index + 80) }))
           .filter(({ texto }) => !SOLO_AGREGAN.some((x) => texto.startsWith(x))),
       ),

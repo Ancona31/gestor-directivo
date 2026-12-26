@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ClienteSupabase } from "./comun";
-import { guardarComoSistema, guardarSistema } from "./sistemas";
+import { congelar } from "@/lib/dominio/guardado";
+import { guardarClave, marcarEquivalencia } from "./claves";
+import { guardarComoSistema, guardarJuego, guardarSistema } from "./sistemas";
 
 /** Cliente de mentira: anota lo que se le pide a la base y contesta lo que se le diga. */
 function clienteDe(respuestas: Record<string, { data?: unknown; error?: unknown }>) {
@@ -55,6 +57,8 @@ describe("guardar como sistema (atajo del panel de pedir)", () => {
 });
 
 describe("guardar un sistema", () => {
+  const visto = { nombre: "DHS", region: "cadera", para: null, cie9: [], renglones: [] };
+  const guardado = { visto: congelar(visto), clave: "33333333-3333-4333-8333-333333333333" };
   const cambio = { nombre: "DHS", region: "cadera", para: "", cie9Prefijos: [], renglones: [] };
 
   it("no molesta a la base con lo que ya se sabe inválido", async () => {
@@ -64,6 +68,44 @@ describe("guardar un sistema", () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 
+  it("manda lo visto y la clave; al crear, solo la clave; sin lo visto no se guarda uno que ya existe", async () => {
+    const { cliente, rpc } = clienteDe({ fn_guardar_sistema_material: { data: ID } });
+    const c = { ...cambio, renglones: [{ tipo: "pieza", clave: "060.725.6609", opcional: false }] };
+    expect((await guardarSistema(cliente, ID, c, 1)).resultado.ok).toBe(false);
+    expect(rpc).not.toHaveBeenCalled();
+    await guardarSistema(cliente, ID, c, 1, guardado);
+    await guardarSistema(cliente, null, c, 0, { ...guardado, visto: null });
+    const mandado = rpc.mock.calls
+      .filter((x) => x[0] === "fn_guardar_sistema_material")
+      .map((x) => (x as unknown[])[1]);
+    expect(mandado[0]).toMatchObject({ p_id: ID, p_visto: visto, p_clave: guardado.clave });
+    expect(mandado[1]).toMatchObject({ p_id: null, p_clave: guardado.clave });
+    expect(mandado[1]).not.toHaveProperty("p_visto");
+  });
+
+  it("el juego y la clave del catálogo, igual", async () => {
+    const { cliente, rpc } = clienteDe({});
+    const juego = { visto: congelar({ nombre: "J 3.5", claves: [] }), clave: guardado.clave };
+    await guardarJuego(cliente, ID, "J 3.5", ["060.725.6609"], 1, juego);
+    const deClave = congelar({ nombre_corto: null, otros_nombres: null, oculta: false });
+    const cambioClave = { nombreCorto: "Placa", otrosNombres: null, oculta: false };
+    await guardarClave(cliente, "060.725.6609", cambioClave, 0, {
+      visto: deClave,
+      clave: guardado.clave,
+    });
+    await marcarEquivalencia(cliente, "060.725.6609", "060.899.0305", "misma", {
+      visto: congelar({ veredicto: null }),
+      clave: guardado.clave,
+    });
+    const de = (n: string) => (rpc.mock.calls.find((x) => x[0] === n) as unknown[])[1];
+    expect(de("fn_guardar_juego_material")).toMatchObject({ p_visto: juego.visto });
+    expect(de("fn_editar_clave_material")).toMatchObject({
+      p_visto: deClave,
+      p_guardado: guardado.clave,
+    });
+    expect(de("fn_marcar_equivalencia")).toMatchObject({ p_visto: { veredicto: null } });
+  });
+
   it("un choque de versión además recarga lo vigente", async () => {
     const { cliente } = clienteDe({ fn_guardar_sistema_material: { error: { code: "PT409" } } });
     const r = await guardarSistema(
@@ -71,6 +113,7 @@ describe("guardar un sistema", () => {
       ID,
       { ...cambio, renglones: [{ tipo: "pieza", clave: "060.725.6609", opcional: false }] },
       1,
+      guardado,
     );
     expect(r).toMatchObject({ refrescar: true, resultado: { ok: false } });
   });

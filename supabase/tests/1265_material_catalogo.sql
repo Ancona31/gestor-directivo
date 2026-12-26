@@ -145,12 +145,12 @@ begin
   assert has_function_privilege('authenticated', 'app.buscar_claves_material(text, text, integer)', 'EXECUTE');
   assert has_function_privilege('authenticated', 'app.categorias_claves_material()', 'EXECUTE');
   assert has_function_privilege('authenticated', 'app.clave_material(text)', 'EXECUTE');
-  assert has_function_privilege('authenticated', 'app.fn_editar_clave_material(text, text, text[], boolean, integer)', 'EXECUTE');
-  assert has_function_privilege('authenticated', 'app.fn_marcar_equivalencia(text, text, text)', 'EXECUTE');
+  assert has_function_privilege('authenticated', 'app.fn_editar_clave_material(text, text, text[], boolean, integer, jsonb, uuid)', 'EXECUTE');
+  assert has_function_privilege('authenticated', 'app.fn_marcar_equivalencia(text, text, text, jsonb, uuid)', 'EXECUTE');
   assert not has_function_privilege('authenticated', 'app.exigir_jefatura_de_material()', 'EXECUTE');
   assert not has_function_privilege('authenticated', 'app.lector_de_material()', 'EXECUTE');
   assert not has_function_privilege('anon', 'app.buscar_claves_material(text, text, integer)', 'EXECUTE');
-  assert not has_function_privilege('service_role', 'app.fn_editar_clave_material(text, text, text[], boolean, integer)', 'EXECUTE');
+  assert not has_function_privilege('service_role', 'app.fn_editar_clave_material(text, text, text[], boolean, integer, jsonb, uuid)', 'EXECUTE');
   -- Contrato con Quirófano: columnas de la búsqueda y de la ficha, en orden.
   assert (select array_agg(a order by n) from unnest(
             (select proargnames from pg_proc where oid = 'app.buscar_claves_material(text, text, integer)'::regprocedure))
@@ -339,7 +339,7 @@ begin
   assert pg_temp.mensaje_de('select app.fn_editar_clave_material(''060.899.1808'', ''tornillo CORTICAL 3.5'', null, false, 0)')
        = 'Ese nombre corto ya es de la clave 060.899.0305', 'un nombre, una clave';
   -- Nombre corto y otros nombres propios (con o sin puntos en la clave).
-  v := app.fn_editar_clave_material('0608991808', ' Cortical  grande ', array['tornillo 4.5', 'el gordo'], false, 0);
+  v := (app.fn_editar_clave_material('0608991808', ' Cortical  grande ', array['tornillo 4.5', 'el gordo'], false, 0) ->> 'version')::integer;
   assert v = 1;
   select * into f from app.clave_material('060.899.1808');
   assert f.nombre_corto = 'Cortical grande' and f.nombre_propio and f.otros_propios
@@ -352,9 +352,9 @@ begin
   assert pg_temp.error_de('select app.fn_editar_clave_material(''060.899.1808'', ''Otro nombre'', null, false, 0)') = 'PT409';
   assert pg_temp.error_de('select app.fn_editar_clave_material(''060.899.0305'', ''Otro nombre'', null, false, 3)') = 'PT409', 'sin fila';
   -- Sin cambios: la misma versión.
-  assert app.fn_editar_clave_material('060.899.1808', 'Cortical grande', array['tornillo 4.5', 'el gordo'], false, 1) = 1;
+  assert (app.fn_editar_clave_material('060.899.1808', 'Cortical grande', array['tornillo 4.5', 'el gordo'], false, 1) ->> 'version')::integer = 1;
   -- Volver a lo de fábrica: se guarda nulo.
-  v := app.fn_editar_clave_material('060.899.1808', 'Tornillo cortical 4.5', array['tornillo de fragmentos grandes', 'tornillo 4.5'], false, 1);
+  v := (app.fn_editar_clave_material('060.899.1808', 'Tornillo cortical 4.5', array['tornillo de fragmentos grandes', 'tornillo 4.5'], false, 1) ->> 'version')::integer;
   assert v = 2;
   select * into f from app.clave_material('060.899.1808');
   assert not f.nombre_propio and not f.otros_propios and f.version = 2, f::text;
@@ -363,7 +363,7 @@ begin
   assert (pg_temp.nombres('cortical 4.5'))[1] = 'Tornillo cortical 4.5', 'fila del servicio con nulos';
   assert '060.899.1808' = any (pg_temp.claves('fragmentos grandes'));
   -- Ninguno: '{}'.
-  v := app.fn_editar_clave_material('060.899.1808', 'Cortical grande', '{}', false, 2);
+  v := (app.fn_editar_clave_material('060.899.1808', 'Cortical grande', '{}', false, 2) ->> 'version')::integer;
   assert (select otros_nombres from app.clave_material('060.899.1808')) = '{}';
   assert (select creado_por = pg_temp.u('e1') and actualizado_por = pg_temp.u('e1')
             from public.claves_material where clave = '060.899.1808');
@@ -372,7 +372,7 @@ end $$;
 select pg_temp.cuenta(pg_temp.u('f5'), pg_temp.u('95'));
 do $$
 begin
-  assert app.fn_editar_clave_material('060.899.0305', 'Cortical chico', null, false, 0) = 1;
+  assert (app.fn_editar_clave_material('060.899.0305', 'Cortical chico', null, false, 0) ->> 'version')::integer = 1;
   assert (select actualizado_por from public.claves_material where clave = '060.899.0305') = pg_temp.u('c5');
 end $$;
 -- El residente de A ve lo que puso su jefatura; el de B ve lo de fábrica.
@@ -395,10 +395,10 @@ select pg_temp.cuenta(pg_temp.u('f2'), pg_temp.u('92'));
 do $$
 begin
   assert (select version from app.clave_material('060.899.1808')) = 0, 'B no tiene fila';
-  assert app.fn_editar_clave_material('060.899.1808', 'Cortical de B', null, false, 0) = 1;
+  assert (app.fn_editar_clave_material('060.899.1808', 'Cortical de B', null, false, 0) ->> 'version')::integer = 1;
   assert (select count(*) from public.claves_material) = 1;
   -- Un nombre que en A ya usa otra clave sí se puede en B.
-  assert app.fn_editar_clave_material('060.899.0321', 'Cortical chico', null, false, 0) = 1;
+  assert (app.fn_editar_clave_material('060.899.0321', 'Cortical chico', null, false, 0) ->> 'version')::integer = 1;
 end $$;
 reset role;
 do $$
@@ -413,7 +413,7 @@ set local role authenticated;
 select pg_temp.cuenta(pg_temp.u('f1'), pg_temp.u('91'));
 do $$
 begin
-  assert app.fn_editar_clave_material('060.912.0019', null, null, true, 0) = 1;
+  assert (app.fn_editar_clave_material('060.912.0019', null, null, true, 0) ->> 'version')::integer = 1;
   assert (select oculta from app.clave_material('060.912.0019'));
   assert (select oculta from app.buscar_claves_material('tuerca') where clave = '060.912.0019');
 end $$;

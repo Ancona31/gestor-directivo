@@ -44,11 +44,7 @@ quirofano servicio-nombre
 quirofano servicios-elegir
 quirofano tiempo-y-mover
 quirofano vigencias-externa
-material equivalencia
-material juego
-material nombre-de-clave
 material observaciones-tras-respuesta
-material sistema
 material usado
 acceso camas-censables
 acceso horario-jefatura

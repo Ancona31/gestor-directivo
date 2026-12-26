@@ -1219,8 +1219,8 @@ begin
     ('app.categorias_claves_material()', '{authenticated}'),
     ('app.buscar_claves_material(text, text, integer)', '{authenticated}'),
     ('app.clave_material(text)', '{authenticated}'),
-    ('app.fn_editar_clave_material(text, text, text[], boolean, integer)', '{authenticated}'),
-    ('app.fn_marcar_equivalencia(text, text, text)', '{authenticated}'),
+    ('app.fn_editar_clave_material(text, text, text[], boolean, integer, jsonb, uuid)', '{authenticated}'),
+    ('app.fn_marcar_equivalencia(text, text, text, jsonb, uuid)', '{authenticated}'),
     -- 1271–1273 · Material: sistemas de osteosíntesis y juegos completos (comparar nombres y
     -- prefijos CIE-9 en columnas generadas y CHECK; siembra interna por servicio; lecturas para
     -- jefe, personal y quirófano; escrituras solo de la jefatura).
@@ -1234,9 +1234,9 @@ begin
     ('app.sistema_material(uuid)', '{authenticated}'),
     ('app.regiones_sistemas_material()', '{authenticated}'),
     ('app.juegos_material()', '{authenticated}'),
-    ('app.fn_guardar_sistema_material(uuid, text, text, text, jsonb, text[], integer)', '{authenticated}'),
-    ('app.fn_activar_sistema_material(uuid, boolean, integer)', '{authenticated}'),
-    ('app.fn_guardar_juego_material(uuid, text, text[], integer)', '{authenticated}'),
+    ('app.fn_guardar_sistema_material(uuid, text, text, text, jsonb, text[], integer, jsonb, uuid)', '{authenticated}'),
+    ('app.fn_activar_sistema_material(uuid, boolean, integer, jsonb, uuid)', '{authenticated}'),
+    ('app.fn_guardar_juego_material(uuid, text, text[], integer, jsonb, uuid)', '{authenticated}'),
     -- 1268–1269 · Material: proveedores y contratos a mano (piezas internas sin conceder; todo,
     -- lecturas incluidas, solo de la jefatura: hay precios).
     ('app.estado_contrato_material(public.contratos_material, date)', '{}'),
@@ -1257,7 +1257,7 @@ begin
     ('app.fn_guardar_empresa_proveedora(uuid, text, text, text, text, integer, jsonb, uuid)', '{authenticated}'),
     ('app.fn_guardar_contrato_material(uuid, text, integer, date, date, text, numeric, numeric, integer, jsonb, uuid)', '{authenticated}'),
     ('app.fn_agregar_grupos_contrato(uuid, jsonb, integer)', '{authenticated}'),
-    ('app.fn_quitar_grupo_contrato(uuid, integer)', '{authenticated}'),
+    ('app.fn_quitar_grupo_contrato(uuid, integer, jsonb, uuid)', '{authenticated}'),
     ('app.fn_mover_clave_contrato(uuid, uuid, integer, jsonb, uuid)', '{authenticated}'),
     ('app.fn_poner_precio_contrato(uuid, numeric, integer, jsonb, uuid)', '{authenticated}'),
     ('app.fn_anotar_extension_contrato(uuid, date, numeric, text, uuid)', '{authenticated}'),
@@ -1266,6 +1266,16 @@ begin
     ('app.datos_tocados(jsonb, jsonb)', '{}'),
     ('app.material_revisar_repetido(text, uuid, jsonb, jsonb, jsonb, jsonb)', '{}'),
     ('app.contrato_apartado(public.personal, uuid, integer, boolean)', '{}'),
+    -- 1364 · Material: sistemas, juegos y claves; lo de escribir queda interno.
+    ('app.guardar_sistema_material(uuid, text, text, text, jsonb, text[], integer)', '{}'),
+    ('app.guardar_juego_material(uuid, text, text[], integer)', '{}'),
+    ('app.guardar_clave_material(text, text, text[], boolean, integer)', '{}'),
+    ('app.mezclar_renglones_material(jsonb, jsonb, jsonb, boolean, boolean)', '{}'),
+    ('app.nombres_como_renglones(text[])', '{}'),
+    ('app.clave_material_reemplazo(uuid, text, public.claves_material, integer)', '{}'),
+    ('app.choque_de_renglones(text, jsonb)', '{}'),
+    ('app.material_sigue_igual(jsonb, integer, text)', '{}'),
+    ('app.clave_de_contrato_repetida(jsonb, public.contrato_claves, integer, jsonb, boolean, date)', '{}'),
     ('app.fn_anular_extension_contrato(uuid, integer)', '{authenticated}'),
     -- 1280–1281 · Material: resolver el proveedor y aviso de cambio de proveedor (internas: las
     -- llaman las funciones security definer de Quirófano y los disparadores; nadie de la app).
@@ -1293,13 +1303,13 @@ begin
     ('app.acomodo_excel_material(uuid)', '{authenticated}'),
     -- 1270, 1274, 1275 y 1282 · Material: desactivar desde la pantalla, prefijos CIE-9 de fábrica
     -- (siembra interna) y el aviso de cambio de proveedor (lectura solo de la jefatura).
-    ('app.fn_activar_empresa_proveedora(uuid, boolean, integer)', '{authenticated}'),
-    ('app.fn_activar_contrato_material(uuid, boolean, integer)', '{authenticated}'),
-    ('app.fn_quitar_clave_contrato(uuid, integer)', '{authenticated}'),
-    ('app.fn_reponer_clave_contrato(uuid, integer)', '{authenticated}'),
+    ('app.fn_activar_empresa_proveedora(uuid, boolean, integer, jsonb, uuid)', '{authenticated}'),
+    ('app.fn_activar_contrato_material(uuid, boolean, integer, jsonb, uuid)', '{authenticated}'),
+    ('app.fn_quitar_clave_contrato(uuid, integer, jsonb, uuid)', '{authenticated}'),
+    ('app.fn_reponer_clave_contrato(uuid, integer, jsonb, uuid)', '{authenticated}'),
     ('app.cie9_de_fabrica(text)', '{}'),
     ('app.sembrar_cie9_material(uuid)', '{}'),
-    ('app.fn_activar_juego_material(uuid, boolean, integer)', '{authenticated}'),
+    ('app.fn_activar_juego_material(uuid, boolean, integer, jsonb, uuid)', '{authenticated}'),
     ('app.cambios_proveedor_material(uuid)', '{authenticated}'),
     -- 1283–1288 · Material, etapa B: el pedido, el proveedor y el material usado (internas sin
     -- conceder; pedir, leer y registrar, el servicio; marcar a mano y ensayar un contrato, la jefatura;

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useState, type ReactNode } from "react";
-import { Aviso, Boton, Esqueleto, Icono } from "@/componentes/ui";
+import { Aviso, Boton, Esqueleto, Icono, useVisto } from "@/componentes/ui";
 import { comparable, limpiarTexto } from "@/lib/material/claves";
 import {
   borradorDeGrupo,
@@ -16,6 +16,7 @@ import {
   cerrarMedida,
   encendidos,
   erroresDeBorrador,
+  firmaBorrador,
   juegoComoRenglon,
   llaveRenglon,
   NOMBRE_SISTEMA_MAX,
@@ -31,6 +32,8 @@ import {
   type JuegoMaterial,
   type RenglonBorrador,
 } from "@/lib/material/sistemas";
+import { esViejo } from "@/lib/material/guardado";
+import { loQueSeManda } from "@/lib/material/repetir";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { useCambios } from "../../../jefatura/_componentes/useCambios";
 import { useBusquedaClaves } from "../claves/useBusquedaClaves";
@@ -523,6 +526,8 @@ function PuestasYGuardar({
   alGuardado: (d: DetalleSistema, mensaje: string) => void;
 }) {
   const { guardar, ocupado, avisos } = useCambios();
+  // Repetir «Guardar» por mala señal no crea otro.
+  const { clave, guardado } = useVisto("nuevo", {});
   const errores = erroresDeBorrador(b, existentes);
   const impide = errores.nombre ?? errores.region ?? errores.renglones ?? null;
   return (
@@ -570,7 +575,7 @@ function PuestasYGuardar({
           disabled={!!impide}
           className="min-w-32 flex-1 sm:flex-none"
           onClick={() =>
-            guardar(
+            guardar<DetalleSistema>(
               () =>
                 guardarSistema(
                   null,
@@ -582,12 +587,19 @@ function PuestasYGuardar({
                     renglones: renglonesParaGuardar(b),
                   },
                   0,
-                ).catch(
-                  siFallaLaAccion(() => ({
-                    ok: false as const,
-                    error: "No hubo conexión. Vuelve a intentarlo.",
-                  })),
-                ),
+                  { visto: null, clave: clave(loQueSeManda(firmaBorrador(b), null)) },
+                )
+                  .catch(
+                    siFallaLaAccion(() => ({
+                      ok: false as const,
+                      error: "No hubo conexión. Vuelve a intentarlo.",
+                    })),
+                  )
+                  .then((r) => {
+                    // Ya existía y otra persona lo cambió: crear otra vez ya es otro guardado.
+                    if (esViejo(r)) guardado({});
+                    return r;
+                  }),
               (d) => {
                 alGuardado(d, `«${d.nombre}» guardado: tus médicos ya lo ven.`);
                 return null;

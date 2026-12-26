@@ -232,20 +232,23 @@ export function BarraInferior({
   arriba?: ReactNode;
   /** Lo que impide seguir, en llano. */
   aviso?: string | null;
-  children: ReactNode;
+  /** Sin botones, solo deja a la vista los avisos. */
+  children?: ReactNode;
 }) {
   return (
     <div className="sticky bottom-[calc(-7rem-env(safe-area-inset-bottom))] z-10 -mx-4 flex flex-col gap-2 bg-[linear-gradient(to_bottom,transparent,var(--color-fondo)_1rem)] px-4 pt-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] lg:bottom-0 lg:mx-0 lg:px-0">
       {arriba}
-      <div className="flex flex-wrap items-center gap-2">
-        <span
-          role="status"
-          className="w-full min-w-0 text-pie font-semibold text-naranja-texto empty:hidden sm:w-auto sm:flex-1"
-        >
-          {aviso}
-        </span>
-        {children}
-      </div>
+      {children ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            role="status"
+            className="w-full min-w-0 text-pie font-semibold text-naranja-texto empty:hidden sm:w-auto sm:flex-1"
+          >
+            {aviso}
+          </span>
+          {children}
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -11,6 +11,7 @@
  * clavo Kirschner), y la misma clave puede ir varias veces con distinta medida.
  */
 import { codigoDeSqlstate } from "@/lib/datos/errores";
+import { congelar, type Choque, type Visto } from "@/lib/dominio/guardado";
 import { comparable, limpiarTexto } from "./claves";
 import { medidaConUnidad } from "./rangos";
 
@@ -391,7 +392,38 @@ export interface BorradorSistema {
   para: string;
   cie9: string[];
   renglones: RenglonBorrador[];
+  /** El sistema como estaba al empezar a editarlo; sin él, es nuevo. */
+  visto?: Visto<VistoSistema>;
 }
+
+/** Un renglón como lo guarda la base (p_renglones de app.fn_guardar_sistema_material). */
+export type RenglonDeBase =
+  | { tipo: "pieza"; clave: string; medida: string | null; opcional: boolean; nota: string | null }
+  | { tipo: "juego"; juego_id: string; opcional: boolean; nota: string | null };
+
+/** Lo que se vio de un sistema y de un juego, con los nombres de la base (1364). */
+export interface VistoSistema {
+  nombre: string;
+  region: string;
+  para: string | null;
+  cie9: string[];
+  renglones: RenglonDeBase[];
+}
+export interface VistoJuego {
+  nombre: string;
+  claves: string[];
+}
+export const vistoDeSistema = (d: DetalleSistema): VistoSistema => ({
+  nombre: d.nombre,
+  region: d.region,
+  para: d.para,
+  cie9: d.cie9Prefijos,
+  renglones: renglonesDeBase(d.renglones),
+});
+export const vistoDeJuego = (j: JuegoMaterial | null): VistoJuego => ({
+  nombre: j?.nombre ?? "",
+  claves: (j?.claves ?? []).map((c) => c.clave),
+});
 
 export function borradorDe(d: DetalleSistema): BorradorSistema {
   return {
@@ -402,6 +434,7 @@ export function borradorDe(d: DetalleSistema): BorradorSistema {
     para: d.para ?? "",
     cie9: [...d.cie9Prefijos],
     renglones: conUid(d.renglones),
+    visto: congelar(vistoDeSistema(d)),
   };
 }
 
@@ -473,6 +506,7 @@ export function copiaDe(b: BorradorSistema, juegos: readonly JuegoMaterial[]): B
     renglones: conUid(
       encendidos(b).filter((r) => r.tipo === "pieza" || !inactivos.has(r.juegoId)),
     ).map((r) => ({ ...r, agregado: undefined })),
+    visto: undefined,
   };
 }
 
@@ -580,7 +614,7 @@ export function avisoDeRepetido(b: BorradorSistema): string | null {
 }
 
 /** Lo que recibe app.fn_guardar_sistema_material en p_renglones, en su orden. */
-export function renglonesDeBase(renglones: readonly RenglonSistema[]): Record<string, unknown>[] {
+export function renglonesDeBase(renglones: readonly RenglonSistema[]): RenglonDeBase[] {
   return renglones.map((r) =>
     r.tipo === "pieza"
       ? {
@@ -606,6 +640,152 @@ export function firmaBorrador(b: BorradorSistema): string {
     c: b.cie9,
     x: renglonesParaGuardar(b),
   });
+}
+
+/** ¿Se cambió algo desde que se empezó a editar? Uno nuevo siempre está por guardar. */
+export function tieneCambios(b: BorradorSistema): boolean {
+  const v = b.visto;
+  return (
+    !v ||
+    firmaBorrador(b) !==
+      JSON.stringify({ n: v.nombre, r: v.region, p: v.para ?? "", c: v.cie9, x: v.renglones })
+  );
+}
+
+// ── Cuando otra persona cambió la misma pieza ────────────────────────────────────────────────────
+const objeto = (v: unknown): Record<string, unknown> | null =>
+  v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
+
+/** Un renglón que contestó la base; null si ya no está (o no se entiende). */
+export function renglonDeBaseDe(v: unknown): RenglonDeBase | null {
+  const r = objeto(v);
+  if (!r) return null;
+  const comun = { opcional: r.opcional === true, nota: textoONulo(r.nota) };
+  if (texto(r.clave))
+    return { tipo: "pieza", clave: texto(r.clave), medida: textoONulo(r.medida), ...comun };
+  return texto(r.juego_id) ? { tipo: "juego", juego_id: texto(r.juego_id), ...comun } : null;
+}
+
+/** «renglon:<clave o juego>» o, si la pieza va en varias medidas, «renglon:<clave>|<medida>». */
+const partesDelDato = (dato: string): { base: string; medida: string | null } | null => {
+  if (!dato.startsWith("renglon:")) return null;
+  const [base, medida = null] = dato.slice("renglon:".length).split("|");
+  return { base, medida };
+};
+const esElRenglon = (
+  r: { base: string; medida: string | null },
+  d: { base: string; medida: string | null },
+) => r.base === d.base && (d.medida === null || medidaComparable(r.medida) === d.medida);
+const deBase = (r: RenglonDeBase) =>
+  r.tipo === "pieza"
+    ? { base: r.clave, medida: r.medida }
+    : { base: r.juego_id, medida: null as string | null };
+const deBorrador = (r: RenglonSistema) =>
+  r.tipo === "pieza"
+    ? { base: r.clave, medida: medidaConUnidad(r.medida ?? "", r.descripcion) || null }
+    : { base: r.juegoId, medida: null as string | null };
+
+/** El renglón del que habla un choque, entre los de la base. */
+export function renglonDelDato(
+  renglones: readonly RenglonDeBase[],
+  dato: string,
+): RenglonDeBase | null {
+  const d = partesDelDato(dato);
+  return (d && renglones.find((r) => esElRenglon(deBase(r), d))) || null;
+}
+
+/** Los mismos, en el orden que contestó la base; lo que ahí no está se queda al final. */
+function enElOrdenDe<T>(
+  lista: readonly T[],
+  ahora: unknown,
+  parte: (x: T) => { base: string; medida: string | null },
+): T[] {
+  const orden = (Array.isArray(ahora) ? ahora : []).flatMap((x) => {
+    const r = renglonDeBaseDe(x);
+    return r ? [deBase(r)] : [];
+  });
+  const lugar = (x: T) => {
+    const p = parte(x);
+    const i = orden.findIndex((o) => esElRenglon(p, { ...o, medida: medidaComparable(o.medida) }));
+    return i < 0 ? orden.length : i;
+  };
+  return [...lista].sort((a, b) => lugar(a) - lugar(b));
+}
+
+/** Tras enseñar el choque: lo visto ya es lo que hay en esos datos. */
+export function vistoTrasChoqueDeSistema(
+  visto: Visto<VistoSistema>,
+  choque: Choque,
+): Visto<VistoSistema> {
+  if (choque.tipo === "egresado") return visto;
+  const v: VistoSistema = { ...visto, renglones: [...visto.renglones] };
+  for (const { dato, ahora } of choque.datos) {
+    const d = partesDelDato(dato);
+    if (d) {
+      const i = v.renglones.findIndex((r) => esElRenglon(deBase(r), d));
+      const r = renglonDeBaseDe(ahora);
+      if (i >= 0) v.renglones.splice(i, 1, ...(r ? [r] : []));
+      else if (r) v.renglones.push(r);
+    } else if (dato === "orden") v.renglones = enElOrdenDe(v.renglones, ahora, deBase);
+    else if (dato === "nombre" || dato === "region") v[dato] = texto(ahora);
+    else if (dato === "para") v.para = textoONulo(ahora);
+    else if (dato === "cie9") v.cie9 = lista(ahora);
+  }
+  return congelar(v);
+}
+
+/** «Dejar lo de ahora»: esos datos toman lo que hay; lo demás que se cambió se queda. */
+export function dejarEnSistema(b: BorradorSistema, choque: Choque): BorradorSistema {
+  if (choque.tipo === "egresado" || !b.visto) return b;
+  const s: BorradorSistema = { ...b, visto: vistoTrasChoqueDeSistema(b.visto, choque) };
+  for (const { dato, ahora } of choque.datos) {
+    const d = partesDelDato(dato);
+    if (d) {
+      const r = renglonDeBaseDe(ahora);
+      const suyos = s.renglones.filter((x) => esElRenglon(deBorrador(x), d));
+      const mio = suyos.find((x) => x.encendido) ?? suyos[0];
+      s.renglones = r
+        ? s.renglones.map((x) =>
+            x.uid !== mio?.uid
+              ? x
+              : ({
+                  ...x,
+                  opcional: r.opcional,
+                  nota: r.nota,
+                  encendido: true,
+                  ...(r.tipo === "pieza" ? { medida: r.medida } : {}),
+                } as RenglonBorrador),
+          )
+        : s.renglones.filter((x) => x.uid !== mio?.uid);
+    } else if (dato === "orden") s.renglones = enElOrdenDe(s.renglones, ahora, deBorrador);
+    else if (dato === "nombre" || dato === "region" || dato === "para") s[dato] = texto(ahora);
+    else if (dato === "cie9") s.cie9 = lista(ahora);
+  }
+  return s;
+}
+
+/** Tras el choque en un juego: el nombre y el orden de sus piezas. */
+export function dejarEnJuego<T extends { clave: string }>(
+  mio: { nombre: string; claves: readonly T[] },
+  choque: Choque,
+): { nombre: string; claves: T[] } {
+  const ahora = new Map(
+    choque.tipo === "egresado" ? [] : choque.datos.map((d) => [d.dato, d.ahora]),
+  );
+  const orden = lista(ahora.get("orden"));
+  const lugar = (c: string) => (orden.includes(c) ? orden.indexOf(c) : orden.length);
+  return {
+    nombre: ahora.has("nombre") ? texto(ahora.get("nombre")) : mio.nombre,
+    claves: [...mio.claves].sort((a, b) => (orden.length ? lugar(a.clave) - lugar(b.clave) : 0)),
+  };
+}
+/** Lo visto de un juego tras el choque: su nombre o su orden de ahora. */
+export function vistoTrasChoqueDeJuego(v: Visto<VistoJuego>, choque: Choque): Visto<VistoJuego> {
+  const r = dejarEnJuego(
+    { nombre: v.nombre, claves: v.claves.map((clave) => ({ clave })) },
+    choque,
+  );
+  return congelar({ nombre: r.nombre, claves: r.claves.map((c) => c.clave) });
 }
 
 export interface ErroresBorrador {
