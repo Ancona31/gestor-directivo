@@ -1260,7 +1260,7 @@ begin
     -- conceder; pedir, leer y registrar, el servicio; marcar a mano y ensayar un contrato, la jefatura;
     -- lo del proveedor, su sesión).
     ('app.material_destino(uuid, uuid, uuid, uuid)', '{}'),
-    -- 1312: a un operado no se le pide elegir material (internas).
+    -- 1316: a un operado no se le pide elegir material (internas).
     ('app.material_salida(public.cirugias)', '{}'),
     ('app.material_desde(public.estancias)', '{}'),
     ('app.material_va_a_otra(public.estancias, timestamptz)', '{}'),

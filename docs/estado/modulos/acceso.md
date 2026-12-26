@@ -1,4 +1,4 @@
-# Acceso · actualizado 24-dic-2026
+# Acceso · actualizado 26-dic-2026
 
 Comprobado leyendo el código de `develop` (a99701e) y corriendo 34 pruebas SQL en una base local (32 de acceso y 2 del PIN del jefe): pasan. No se abrió la app ni se corrieron sus pruebas de pantalla. Lo marcado **[doc]** solo lo dicen documentos o la sesión anterior.
 
@@ -36,12 +36,13 @@ Buscado en `src/` y en las funciones y vistas de una base local con las 405 migr
 - **Pantallas:** `src/app/(publico)/{h,entrada,entrar,r,registro,e,enlace-apagado,instalar,recuperar-jefe,sin-acceso}`; en `(personal)`: `_acceso`, `bienvenida`, `desbloquear`, `proteger`, `elige-nombre`, `mi-acceso`, `configuracion/{personas,cuenta}`, `jefatura/{accesos,dispositivos,mi-pin,plantilla,residentes}`.
 - **Lógica:** `src/lib/acceso`; `src/lib/datos/{acceso,sesion,exigir-sesion,mis-equipos}.ts`; en `src/lib/servidor`, lo de entrada, códigos, PIN, huella, registro y arranque, y sus pares en `privilegiado/`.
 - **Tablas públicas:** `personal`, `medicos_base`, `residentes`, `sesiones_dispositivo`, `eventos_acceso`, `envios_codigo`, `fotos_perfil`, `suplencias_jefatura`, `moderadores_colegiada`, `colegiada_miembros`, `proveedores_miembros`. **Privadas:** PIN, códigos, huellas, teléfonos, invitaciones, solicitudes, direcciones y límites de intentos.
-- **Migraciones:** 0800–0827, 1003, 1004 y 1101 (antes, 0004, 0080–0083, 0597 y 0603). **Pruebas:** SQL `*acceso*`; e2e `acceso-*`, `configuracion-personas`, `pin-del-jefe`, `primer-arranque`.
+- **Migraciones:** 0800–0827, 1003, 1004, 1101, 1310 y 1311 (antes, 0004, 0080–0083, 0597 y 0603). **Pruebas:** SQL `*acceso*`; e2e `acceso-*`, `configuracion-personas`, `pin-del-jefe`, `primer-arranque`.
 
 ## Reglas que no se ven en el código y por qué
 - **Un solo flujo, PIN de 6 y códigos de 4 para todos** (Ángel, 10-dic). No se proponen variantes por grupo.
 - **Nada del acceso depende de un paso manual que se pueda olvidar:** se hace solo, o `/api/salud` y Accesos dicen qué falta.
 - **PIN olvidado sin teléfono:** solo jefe o suplente (a la colegiada, el moderador), para que un residente no suplante a un médico de base.
+- **Los datos de un jefe y su baja los cambia un titular** (Ángel, 25-dic: «Solo el titular»). El suplente lleva a médicos de base y residentes.
 - **La colegiada solo ve colegiada; el proveedor, solo lo suyo.** «Pasarlo a Piso» quedó fuera a propósito.
 - **Códigos por Telegram sin bot.** No volver a proponerlo. Los enlaces viejos no tienen fecha tope hasta que alguien estrene el acceso nuevo.
 - **Una corrección y una revisión:** lo nuevo que salga se anota y se pregunta; no se encadenan auditorías (Ángel, 11-dic).
@@ -57,10 +58,13 @@ Buscado en `src/` y en las funciones y vistas de una base local con las 405 migr
 - **Usa:** marco y formato de Piso; `colegiada_personas` y bandeja del moderador de Quirófano; empresas de Material; envío de Telegram.
 - **Lo usan todos:** sesión, `src/proxy.ts`, bloqueo y `app.contexto_acceso()` (persona, unidad y grupo).
 
-## RELEVO 24-dic-2026
-- **Pedido en curso y en qué paso va:** ninguno de construcción. Este documento es el pedido 2026-12-24-5.
-- **Rama y PR, y qué falta subir:** la sesión anterior dijo no dejar nada por subir **[doc]**. Este archivo va en `acceso-estado-y-relevo`.
-- **Decisiones que no están escritas en otro lado:** «Sí, lo del catálogo de procedimientos lo decidí yo» (17-dic: la colegiada puede leerlo); «Si está bien» (17-dic: «Mi acceso» en una sola fila). Las demás están en `docs/especificacion/origen/acceso.md`.
-- **Lo que se intentó y no sirvió:** códigos de 8 números (Ángel los rechazó); la sexta ronda de auditoría quedó a medias y sin uso. La conversación anterior se leyó del 17 al 24-dic; lo previo sale de documentos.
-- **Preguntas abiertas, se espera a Ángel (las lleva el Project Manager; ninguna urge):** (1) ¿el no autorizado sigue a la vista 30 días en la bandeja?; (2) ¿el jefe que también modera ve en su bandeja las solicitudes de otros servicios, o solo en la colegiada, como hoy?; (3) ¿el registro de la colegiada pide el cargo? Hoy no.
-- **Primer paso de la siguiente sesión:** esperar pedido del Project Manager.
+## RELEVO 26-dic-2026
+- **Pedidos en curso y en qué paso van:** 2026-12-25-3 (los datos de un jefe los cambia un titular; PR 231, migración 1310) y 2026-12-25-4 (el código de Telegram de un jefe titular lo genera un titular; PR 232, migración 1311): revisados por el Project Manager; se unen con sus pruebas en verde, el 231 primero. 2026-12-26-20 (fase 1 en Acceso: cada guardado usa la regla de Base; PR chicos en rama aparte, provisionales 1420–1439, aviso con el interruptor apagado).
+- **Qué falta:** que el 231 y el 232 pasen sus pruebas y avisar al Project Manager, que los une. Los dos ya llevan `develop` y `base/piezas-guardado` (PR 234). Después, el pedido 20, empezando por lo que hoy pierde información.
+- **Rama y PR:** `acceso-datos-de-jefe` (231) y `acceso-telegram-de-jefe` (232), independientes entre sí. Este relevo va en el 231.
+- **Decisiones que no están escritas en otro lado:** «Sí, lo del catálogo de procedimientos lo decidí yo» (17-dic: la colegiada puede leerlo); «Si está bien» (17-dic: «Mi acceso» en una sola fila). Las demás, en `docs/especificacion/origen/acceso.md` y en `docs/mando/DECISIONES.md`.
+- **Cómo se trabaja** (Ángel, 26-dic): construir, buscar, probar y leer archivos largos lo hacen ayudantes que regresan 15 renglones o menos; lo decidido se anota al momento aquí. Al Project Manager se le escribe solo al terminar en verde, al detenerse o si hace falta una decisión.
+- **Lo que se intentó y no sirvió:** códigos de 8 números (Ángel los rechazó); la sexta ronda de auditoría quedó a medias y sin uso.
+- **Preguntas abiertas, se espera a Ángel (las lleva el Project Manager; ninguna urge):** (1) ¿el no autorizado sigue a la vista 30 días en la bandeja?; (2) ¿el jefe que también modera ve en su bandeja las solicitudes de otros servicios, o solo en la colegiada, como hoy?; (3) ¿el registro de la colegiada pide el cargo? Hoy no. Hay además puntos reservados que lleva el PM; no se escriben aquí.
+- **Esta misma sesión sigue hasta terminar la aplicación** (Ángel, 26-dic: «cada sesion debe preparar su relevo y hacerse auto limpieza»). Al resumirse la conversación: releer el índice de `mando`, este archivo y el pedido, y seguir.
+- **Primer paso al retomar:** ver las pruebas del 231 y el 232, y seguir el pedido 20 con `docs/propuestas/fase-1-guardados.md`.
