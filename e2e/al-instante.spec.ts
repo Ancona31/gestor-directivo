@@ -402,9 +402,18 @@ test("computadora compartida: al cambiar de persona no queda nada de lo que vio 
   };
   await entrar(uno, "135792");
   await expect(page.getByText(uno).locator("visible=true").first()).toBeVisible();
+  // Al entrar, la pantalla compara su huella con la base. Si la sesión se bloqueara antes de esa
+  // lectura, la app saldría sola a desbloquear (y volvería a /censo); aquí se prueba el toque.
+  const comparada = page.waitForResponse(
+    async (r) =>
+      r.request().method() === "POST" &&
+      new URL(r.url()).pathname === "/censo" &&
+      /^1:"[0-9a-f]{32}"$/m.test(await r.text().catch(() => "")),
+  );
   await pestana(page, "/censo").click();
   await expect(page).toHaveURL(/\/censo$/);
   await expect(page.getByText(d.nombre).locator("visible=true").first()).toBeVisible();
+  await comparada;
 
   // La sesión se bloquea sin recargar la página y entra otra persona.
   psql(`begin; set local session_replication_role = replica;
