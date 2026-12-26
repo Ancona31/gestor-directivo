@@ -124,6 +124,21 @@ begin
   assert pg_temp.rotacion() = 'ABCD', pg_temp.rotacion();
 end $$;
 
+-- «Reactivar» una que ya estaba fuera la lleva al final, y no se lleva con ella a la que otra persona deshace.
+do $$
+begin
+  perform pg_temp.ana();
+  perform pg_temp.activa('B', false);
+  perform pg_temp.beto();
+  perform pg_temp.activa('C', false);
+  perform pg_temp.ana();
+  perform pg_temp.activa('B', true);
+  perform pg_temp.beto();
+  perform pg_temp.activa('C', true, true);
+  assert pg_temp.rotacion() = 'ACDB', pg_temp.rotacion();
+  perform app.fn_ordenar_rotacion(pg_temp.l('ABCD'));
+end $$;
+
 -- Con más guardias y muchas salidas y regresos revueltos, nunca se voltea nada.
 do $$
 declare q text; v_fuera text := '';
@@ -155,8 +170,13 @@ begin
   perform pg_temp.ana();
   perform pg_temp.activa('B', true, true, 'c2');
   assert pg_temp.rotacion() = 'ABDCE', pg_temp.rotacion();
-  -- Repetir con la misma clave contesta lo mismo y no la vuelve a mover.
-  assert pg_temp.activa('B', false, false, 'c1') and pg_temp.rotacion() = 'ABDCE';
+  -- Repetir con la misma clave lo que ya no está, choca (1385); si sigue, contesta lo mismo. Ninguna la vuelve a mover.
+  begin
+    perform pg_temp.activa('B', false, false, 'c1');
+    assert false, 'debió chocar';
+  exception when sqlstate 'PT409' then null;
+  end;
+  assert pg_temp.rotacion() = 'ABDCE';
   perform app.fn_ordenar_rotacion(pg_temp.l('ADBCE'));
   assert pg_temp.activa('B', true, true, 'c2') and pg_temp.rotacion() = 'ADBCE', pg_temp.rotacion();
 

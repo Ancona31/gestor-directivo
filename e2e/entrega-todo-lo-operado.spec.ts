@@ -16,7 +16,7 @@ import {
 } from "./apoyo/supabase";
 
 // La entrega de guardia enseña todo lo que se operó, y quien debía recibir una entrega tardía ve las
-// dos (Ángel, 26 dic; 1371). Contra el Supabase local, con datos ficticios.
+// dos (Ángel, 26 dic; 1432). Contra el Supabase local, con datos ficticios.
 test.skip(!haySupabase, motivoSinSupabase);
 test.beforeEach(async ({ context }) => {
   await context.setExtraHTTPHeaders({ "x-forwarded-for": ipDePrueba() });
@@ -76,7 +76,7 @@ async function entrar(page: Page, j: Jefatura, quien: string) {
 /**
  * Pone el hospital a esa hora (con los minutos de ahora): a un lado y otro de las 05:00 y de las
  * 07:00. `despuesDe`: la que se puso antes, el mismo día. El minuto exacto (04:59, 05:00, 06:59,
- * 07:00 y 07:01) lo prueba supabase/tests/1371_dos_entregas.sql.
+ * 07:00 y 07:01) lo prueba supabase/tests/1432_dos_entregas.sql.
  */
 const seranLas = (j: Jefatura, hora: number, despuesDe?: number) =>
   horaLocalDelServicio(j.servicioId, hora, despuesDe);

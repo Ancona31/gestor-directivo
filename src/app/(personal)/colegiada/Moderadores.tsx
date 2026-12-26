@@ -71,7 +71,7 @@ export function Moderadores({ moderadores }: { moderadores: Moderador[] }) {
   const [quitar, setQuitar] = useState<Moderador | null>(null);
   const [nombreAlta, setNombreAlta] = useState("");
   // La misma clave mientras se reintente la misma alta: también si la persona quedó y falta su enlace.
-  const { clave, guardado } = useVisto("alta", {});
+  const { clave, guardado, soltarClave } = useVisto("alta", {});
   const [enlace, setEnlace] = useState<{ url: string; nombre: string } | null>(null);
 
   function pedirEnlace(m: Pick<Moderador, "personaId" | "nombre">) {
@@ -173,7 +173,10 @@ export function Moderadores({ moderadores }: { moderadores: Moderador[] }) {
                       })),
                     );
                     // Si no quedó, el nombre se conserva y el porqué sale aquí mismo.
-                    if (!r.ok) return setError(r.error);
+                    if (!r.ok) {
+                      if ("viejo" in r && r.viejo) soltarClave();
+                      return setError(r.error);
+                    }
                     setNombrar(null);
                     guardado({});
                     setNombreAlta("");

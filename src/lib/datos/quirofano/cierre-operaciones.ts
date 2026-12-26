@@ -6,6 +6,7 @@ import {
 } from "@/lib/datos/censo/estudios-de-imagen";
 import { codigoDeSqlstate } from "@/lib/datos/errores";
 import { errorComplemento } from "@/lib/dominio/complemento";
+import type { QuienCambio } from "@/lib/dominio/guardado";
 import { causasDe, type TipoNoRealizada } from "@/lib/dominio/quirofano/causas";
 import { textoReglaDeFecha } from "@/lib/dominio/quirofano/mensajes-fecha";
 import {
@@ -191,17 +192,26 @@ export async function anularCierre(
   }
 }
 
+/** Cómo quedó la salida del operado. */
+export interface SalidaQueQuedo {
+  sale: string;
+  motivo: string | null;
+  /** Ya había una distinta y lo de este envío no se guardó: quién la puso y cuándo. */
+  otra: { por: QuienCambio | null; en: string | null } | null;
+}
+
 /**
  * «¿Cómo sale?» de una cirugía ya cerrada de un internado que no tiene salida del operado (las que
- * se cerraron antes de que el cierre lo preguntara, 0964). Se guarda con la misma función de Piso
- * que usa el cierre (`app.fn_salida_operado`), con la sesión de quien captura: Piso deja de pedir
- * «Marcar salida del operado» y el paciente sale de «Programado».
+ * se cerraron antes de que el cierre lo preguntara, 0964). La base (`app.fn_como_sale`) mira si ya
+ * la tiene y la guarda en la misma operación, con la función de Piso que usa el cierre: Piso deja de
+ * pedir «Marcar salida del operado» y el paciente sale de «Programado». Si otra persona ya la dijo,
+ * vale la suya: la misma contesta «listo»; una distinta vuelve en `otra`.
  */
 export async function comoSale(
   cliente: ClienteSupabase,
   cirugiaId: string,
   d: ComoSale,
-): Promise<ResultadoCierre<{ sale: string; motivo: string | null }>> {
+): Promise<ResultadoCierre<SalidaQueQuedo>> {
   if (!esId(cirugiaId) || !d || typeof d !== "object") return DATOS;
   if (!SALIDAS_OPERADO.some((o) => o.clave === d.sale)) return DATOS;
   if (d.sale === "en_evolucion" && !RAZONES_EVOLUCION.some((r) => r.clave === d.razon))
@@ -216,34 +226,31 @@ export async function comoSale(
   if (faltaSale(x))
     return { ok: false, mensaje: "Escribe la razón del médico de base.", campo: "razon" };
   try {
-    // La cirugía, dentro del servicio de la sesión (RLS): cerrada y de un internado.
-    const { data: c, error: e1 } = await cliente
-      .from("cirugias")
-      .select("id, estado, estancia_id, complicaciones, complicaciones_texto")
-      .eq("id", cirugiaId)
-      .maybeSingle();
-    if (e1) return fallo(e1);
-    if (!c) return { ok: false, mensaje: "Esa cirugía ya no está. Vuelve a cargar.", campo: null };
-    if (c.estado !== "realizada" || !c.estancia_id)
-      return { ok: false, mensaje: "Esta cirugía no espera cómo sale.", campo: null };
-    // Ya dicho (otra persona, o en Piso): no se registra dos veces.
-    const { data: ya, error: e2 } = await cliente
-      .from("salidas_operado")
-      .select("salida, motivo")
-      .eq("cirugia_id", cirugiaId)
-      .order("secuencia", { ascending: false })
-      .limit(1);
-    if (e2) return fallo(e2);
-    if (ya?.length) return { ok: true, sale: ya[0].salida, motivo: ya[0].motivo };
-    const motivo = motivoDeSalida(x, c.complicaciones ? c.complicaciones_texto : null);
-    const { error } = await cliente.schema("app").rpc("fn_salida_operado", {
-      p_estancia: c.estancia_id,
-      p_salida: x.sale!,
+    // El motivo «Complicación posquirúrgica» lleva la que se anotó al cerrar.
+    let complicacion: string | null = null;
+    if (x.razon === "complicacion") {
+      const { data: c, error } = await cliente
+        .from("cirugias")
+        .select("complicaciones, complicaciones_texto")
+        .eq("id", cirugiaId)
+        .maybeSingle();
+      if (error) return fallo(error);
+      complicacion = c?.complicaciones ? c.complicaciones_texto : null;
+    }
+    const motivo = motivoDeSalida(x, complicacion);
+    const { data, error } = await cliente.schema("app").rpc("fn_como_sale", {
       p_cirugia: cirugiaId,
+      p_salida: x.sale!,
       ...(motivo ? { p_motivo: motivo } : {}),
     });
     if (error) return fallo(error);
-    return { ok: true, sale: x.sale!, motivo };
+    const r = data as {
+      salida: string;
+      motivo: string | null;
+      otra: SalidaQueQuedo["otra"];
+    } | null;
+    if (!r) return fallo(null);
+    return { ok: true, sale: r.salida, motivo: r.motivo, otra: r.otra };
   } catch {
     return fallo(null);
   }

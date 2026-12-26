@@ -69,7 +69,7 @@ export async function anularCierreAccion(
 export async function comoSaleAccion(
   cirugiaId: string,
   d: ComoSale,
-): Promise<Resultado<{ sale: string; motivo: string | null }>> {
+): Promise<Resultado<casos.SalidaQueQuedo>> {
   return conSesion((cliente) => casos.comoSale(cliente, cirugiaId, d));
 }
 

@@ -178,7 +178,7 @@ export type ClaveAtencion =
 export interface EntradaAtencion {
   /** «Toca entregar la guardia» (a quien le toca cerrarla, en la ventana); vencida = ya pasó el límite. */
   entrega: { vencida: boolean } | null;
-  /** La otra entrega que le hicieron a su guardia, si la tarjeta «Ahora» no la trae ya (1371). */
+  /** La otra entrega que le hicieron a su guardia, si la tarjeta «Ahora» no la trae ya (1432). */
   porRecibir?: boolean;
   graves: number;
   caderas: number;

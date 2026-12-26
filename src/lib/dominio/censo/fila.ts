@@ -505,6 +505,8 @@ export interface CensoCrudo {
   ocupacion: OcupacionCruda | null;
   /** Camas libres para ofrecer (catálogo, o las usadas en 120 días si no hay catálogo). */
   camas_libres?: string[];
+  /** Quien está en otro servicio con una cama de aquí anotada desde antes de 1376, y con quiénes la comparte (estancias). */
+  camas_por_aclarar?: Record<string, string[]>;
   contadores_base: { ingresos: number; egresos: number; cirugias_realizadas: number };
   pacientes: FilaCenso[];
   egresos_del_dia: EgresoDelDia[];
@@ -696,7 +698,7 @@ export interface CirugiaDeLaEntrega {
   sangrado_ml: number | null;
   paciente_estable: boolean | null;
   cirujano: string | null;
-  // 1371 · Ausentes en `cirugia_guardia`.
+  // 1432 · Ausentes en `cirugia_guardia`.
   entrada_quirofano?: string | null;
   salida_quirofano?: string | null;
   sala?: string | null;
@@ -706,7 +708,7 @@ export interface CirugiaDeLaEntrega {
   sin_cerrar?: boolean;
 }
 
-/** Una cirugía que no va en la tarjeta de un paciente (1371): quien no se internó, o la de una guardia anterior. */
+/** Una cirugía que no va en la tarjeta de un paciente (1432): quien no se internó, o la de una guardia anterior. */
 export interface CirugiaAparte extends CirugiaDeLaEntrega {
   nombre: string;
   cama: string | null;
@@ -721,7 +723,7 @@ export interface EntregaDeGuardiaCrudo {
    */
   guardia: { fecha: string; desde: string; hasta: string; corte?: string | null };
   generado_en: string;
-  /** Cuántas cirugías de esta guardia trae: las de «Cómo va la guardia» que ya entraron (1371). */
+  /** Cuántas cirugías de esta guardia trae: las de «Cómo va la guardia» que ya entraron (1432). */
   cirugias_operadas?: number;
   cirugias_aparte?: CirugiaAparte[];
   secciones: {
@@ -730,9 +732,9 @@ export interface EntregaDeGuardiaCrudo {
     /** Sección "fuera": horas a partir de las cuales se resalta (fuera_alerta_horas). */
     umbral_horas?: number | null;
     pacientes: (FilaCenso & {
-      /** Todas sus cirugías de la guardia, en orden de entrada (1371). */
+      /** Todas sus cirugías de la guardia, en orden de entrada (1432). */
       cirugias_guardia?: CirugiaDeLaEntrega[];
-      /** La última: lo que leían las pantallas de antes de 1371. */
+      /** La última: lo que leían las pantallas de antes de 1432. */
       cirugia_guardia?: CirugiaDeLaEntrega;
       laboratorios_guardia?: LabPersonalizado[];
       /** Sección "fuera": salidas que regresaron durante la guardia. */

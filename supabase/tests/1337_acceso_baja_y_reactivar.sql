@@ -85,16 +85,18 @@ begin
     -- Un residente no tiene lugar.
     assert pg_temp.baja('res-a2') = '{"igual": false, "lugar": null}';
     assert pg_temp.vuelve('res-a2', 1) = '{"igual": false, "lugar": null}' and pg_temp.lugar('beto') = 1;
-    -- La clave: repetir contesta lo mismo y no deshace lo que otra persona hizo después.
+    -- La clave: repetir contesta lo mismo; si otra persona hizo lo contrario después, choca (1385) y no lo deshace.
     c := gen_random_uuid();
     v := pg_temp.baja('caro', c);
+    assert pg_temp.baja('caro', c) = v and v -> 'lugar' = '3', 'repetir la baja';
     perform pg_temp.vuelve('caro', 3);
-    assert pg_temp.baja('caro', c) = v and v -> 'lugar' = '3' and pg_temp.activo('caro'), 'repetir la baja';
+    assert pg_temp.falla(format('select pg_temp.baja(%L, %L)', 'caro', c)) ->> 'pista' = 'conflicto_version' and pg_temp.activo('caro');
     perform pg_temp.baja('caro');
     c := gen_random_uuid();
     v := pg_temp.vuelve('caro', 3, c);
+    assert pg_temp.vuelve('caro', 3, c) = v, 'repetir reactivar';
     perform pg_temp.baja('caro');
-    assert pg_temp.vuelve('caro', 3, c) = v and not pg_temp.activo('caro'), 'repetir reactivar';
+    assert pg_temp.falla(format('select pg_temp.vuelve(%L, 3, %L)', 'caro', c)) ->> 'pista' = 'conflicto_version' and not pg_temp.activo('caro');
     assert pg_temp.falla(format('select pg_temp.vuelve(%L, 2, %L)', 'caro', c)) ->> 'pista' = 'clave_usada';
     perform pg_temp.vuelve('caro', 3);
   end loop;

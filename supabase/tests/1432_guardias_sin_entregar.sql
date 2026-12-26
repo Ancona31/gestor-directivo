@@ -1,4 +1,4 @@
--- Pruebas de 1371 (decidido el 26-dic): lo que una guardia cerró tarde lo enseña la siguiente entrega que se haga, con el
+-- Pruebas de 1432 (decidido el 26-dic): lo que una guardia cerró tarde lo enseña la siguiente entrega que se haga, con el
 -- nombre de su guardia, aunque esa guardia nunca entregue. Nunca se pierde ni se repite, y lo que dijo una entrega ya
 -- hecha no cambia.
 -- Dos semanas de entregas en dos hospitales (Mérida y Tijuana): a tiempo, a las 05:30, tardía después de que la siguiente

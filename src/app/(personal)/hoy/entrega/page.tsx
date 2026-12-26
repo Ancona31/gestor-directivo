@@ -36,7 +36,7 @@ export default function PaginaEntrega({ searchParams }: PageProps<"/hoy/entrega"
 
 async function Contenido({ busqueda }: { busqueda: PageProps<"/hoy/entrega">["searchParams"] }) {
   const { cliente } = await capturaDeLaPeticion();
-  // La otra entrega que le hicieron a su guardia (1371). Cuál es lo dice la base: si ya la recibió o
+  // La otra entrega que le hicieron a su guardia (1432). Cuál es lo dice la base: si ya la recibió o
   // ya pasó su hora, se ve la propia.
   const otra =
     (await busqueda).ver === "por-recibir"

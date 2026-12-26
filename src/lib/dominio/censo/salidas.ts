@@ -34,6 +34,9 @@ import { duracionCorta } from "./antiguedad";
 import { textoLaboratorio } from "./laboratorios";
 import { CAUSA_SIN_AMBULANCIA } from "./demora";
 
+/** Así empieza lo que contesta la base si otro egreso llegó antes (1376): quién, cuándo y qué quedó. */
+export const YA_ESTABA_EGRESADO = "Ya estaba egresado";
+
 export const OTRA = "__otra";
 export const DESPUES = "__despues";
 export const RESUMEN = "resumen";
@@ -822,7 +825,7 @@ export function parrafosEntrega(
     else if (f.requiere_protocolo === false) p.push("No requiere protocolo prequirúrgico.");
     if (otros.length) p.push(`Pendiente: ${otros.join(", ")}.`);
   } else if (seccion === "posoperados") {
-    // Todas las de la guardia, en orden de entrada (Ángel, 26 dic; 1371): cada una con lo suyo. Sin
+    // Todas las de la guardia, en orden de entrada (Ángel, 26 dic; 1432): cada una con lo suyo. Sin
     // ninguna, ingresó ya operado y su cirugía no está registrada: lo que diga el censo.
     const cirugias = f.cirugias_guardia ?? (f.cirugia_guardia ? [f.cirugia_guardia] : []);
     if (!cirugias.length) p.push(...parrafosCirugia(null, f.cirugia, reloj));
@@ -941,7 +944,7 @@ function parrafosCirugia(
   ];
 }
 
-/** El renglón de una cirugía que no va en una tarjeta (1371): qué se operó y su detalle. */
+/** El renglón de una cirugía que no va en una tarjeta (1432): qué se operó y su detalle. */
 export function renglonCirugiaAparte(
   c: CirugiaAparte,
   reloj: RelojEntrega,

@@ -116,7 +116,7 @@ export function textoPeriodoDelRelevo(corte: string | null | undefined): string 
   return `Guardia del ${diaCorto(antes)} 07:00 al ${diaCorto(corte)} 07:00`;
 }
 
-/** La otra entrega que le hicieron a la guardia de quien mira (1371), en Hoy y en la entrega. */
+/** La otra entrega que le hicieron a la guardia de quien mira (1432), en Hoy y en la entrega. */
 export const RUTA_ENTREGA_POR_RECIBIR = "/hoy/entrega?ver=por-recibir";
 
 /**
