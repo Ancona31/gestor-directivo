@@ -14,7 +14,7 @@ Lo que solo estaba en la conversación. El estado de cada pedido y los números 
 | 289 Acceso, fase 2 | 1372 a 1375 | Pasa (Base, 79); archivos vistos; rápidas. Después de los dos de arriba |
 | 292 Quirófano, salida repetida tras el cierre | 1381 | Pasa (Material); Quirófano corrige una media, sin otra revisión; archivos vistos; rápidas. Dos respuestas de salida, con Piso guardando desde una pantalla vieja: lo cierra Piso en alta y salidas (61) |
 | 287 Material, catálogo | 1382 | Revisa Quirófano (69); archivos vistos |
-| 281 Piso, completar con un toque | Por dar | Piso termina las correcciones; Acceso comprueba (65); ver archivos |
+| 281 Piso, completar con un toque | Por dar | Ángel preguntó por él: va a la vez que el 283 y antes que el 82 y el 75. Piso corrige; Acceso comprueba (65); ver archivos |
 | 282 Base, pase en teléfono | — | No pasa (68): no unir aunque esté en verde. Base corrige, Acceso comprueba; volver a ver archivos |
 | 293 Rendimiento, prueba lenta en GitHub | — | Revisa Base (83); rápidas |
 | 267 Base, tocar otro módulo responde | — | No pasa (62): no unir aunque esté en verde. Base corrige, Rendimiento comprueba |
