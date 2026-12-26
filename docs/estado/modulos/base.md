@@ -71,9 +71,9 @@ Reparto confirmado por el Project Manager el 24-dic. `P` = `src/app/(personal)`,
 ## Qué usa de otros módulos y qué usan de él
 - **Usa:** la sesión y `app.contexto_acceso()` de Acceso. **Lo usan todos:** separación, en vivo, bitácora, errores y, cuando exista, la protección de guardados.
 
-## RELEVO 26-dic-2026, 13:35 UTC
+## RELEVO 26-dic-2026, 13:45 UTC
 - **Unidos hoy:** 262, 270 y 268 (con lo del 265). Las migraciones 1336 a 1340 ya entraron al ambiente de pruebas. Nombre, turno, baja y reactivar los prueba Ángel con su cuenta; no pedir cuentas ni secretos.
-- **Unidos:** 277 y 278. **En verde, los une el PM en este orden:** 269, 257, 274 (1351), 275 (1352 a 1356). El 273 de Acceso cambió a la 1358. El 275 lo sigue otra sesión: no volver a suscribirse.
+- **Unidos:** 277 y 278. 269 y 274 también. Sigue el 275 (1352 a 1356); el PM avisa cuando esté en el ambiente y entonces se sube la app del 259, ya al día con `develop` en `zonaapp` (67f299bf). El «hoy» del calendario espera el 276 de Piso. El 273 de Acceso cambió a la 1358. El 275 lo sigue otra sesión: no volver a suscribirse.
 - **Regla del PM:** una falla ajena se le avisa antes de corregirla; quizá otra sesión ya la tiene.
 - **Orden de lo mío:** 267, 261, pase con dato viejo, app del 259 (cuando el 275 esté en el ambiente) y, al final, 260 (después del 269 y de «completar» de Piso). El ambiente rechaza un número menor al último.
 - **274:** listo y reportado; no subirle nada. Quedó pendiente revisar `app.lecturas_del_servicio` con la misma regla al hacer la app del 259; si falla, va en un PR chico, sin describirlo en GitHub.
@@ -86,6 +86,7 @@ Reparto confirmado por el Project Manager el 24-dic. `P` = `src/app/(personal)`,
 - **Protección de Acceso:** lista y apagada; el PM ya tiene cómo se enciende y se apaga. Espera la prueba de Ángel. **`piso`** se enciende cuando Piso avise que cama, estado, alta y traslado están unidos.
 - **250:** espera dos respuestas de Ángel; no construir el bloqueo de la zona ni el pie de los PDF.
 - **Pedido 2026-12-26-60** (después del 261 y el 267): si se pierde la respuesta de un guardado, otra persona cambia el dato y la primera repite sin haberlo visto, se enseña el choque, nunca «listo» sin guardar. Material ya lo hizo en el 266 (la clave incluye lo visto). 1) Ver si lo resuelve la pieza común; 2) escribirlo aquí; 3) decir al PM qué guardados de Piso y Acceso fallan. Va antes de encender cada módulo.
+- **Pedido 2026-12-26-66** (después del pase con dato viejo): Piso vio que sin red la app pasa a «Sin conexión» y se pierde la hoja abierta; Piso manda los pasos. Confirmarlo en `develop` y, si pasa, que lo escrito no se pierda al volver la red.
 - **`capas-permitidas.json`** (aprobado por el PM, sin prisa, después del 274, 261 y 267; revisa Rendimiento): que el CI compare la lista con `develop`, como la de guardados, y que `verificar-mensajes.mjs` quite los caracteres de control del asunto.
 - **Después:** PR para `bd:todo` (una migración con `begin;` sin `commit;` sale en verde) y recortar este archivo a 80 renglones.
 - **Trampas:** el mensaje de unión no debe llevar la marca que salta el CI: tampoco corren las migraciones. No arrancar a mano «Migraciones a staging». `next build` no acepta `node_modules` como enlace: `cp -al`. Pruebas SQL a la vez, cada una en su copia (`createdb -T`). La base local 54322 es compartida. Desde aquí no se pueden borrar ramas del remoto. Leer los avisos pendientes antes de reportar al PM.
