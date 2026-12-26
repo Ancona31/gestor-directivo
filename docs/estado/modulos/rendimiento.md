@@ -80,15 +80,15 @@ Ninguna tabla. `scripts/rendimiento/`: los guiones para repetir todo esto; cómo
 Usa la app completa y los datos de demostración. Todos los módulos usan sus metas y mediciones para cerrar una fase.
 
 ## Relevo
-RELEVO 26-dic-2026 (13:25 UTC)
-- **Entregadas:** 272 unido. Pedido 56: el 275 pasa; su CI quedó en rojo solo por `residentes-guardias.spec.ts`, que falla en cualquier rama de 05:00 a 07:00 de Mérida (la prueba espera la entrega anterior y la base, desde la 0592, muestra la propia a quien ya recibió). Avisado al Project Manager; no es nuestra.
+RELEVO 26-dic-2026 (15:55 UTC)
+- **Pedido 70, en curso, PR 284** (`ci-pruebas-en-develop`, borrador; lo revisa Base): en cada PR solo `cambios`, `guardas`, `verificar` y, si toca SQL, `base-de-datos`; la corrida completa, cada noche a la 01:30 de Mérida sobre `develop` (la rama por omisión: no toca `main`) o a mano (etiqueta `pruebas-completas`). `resultado` dice qué PR entraron desde la última en verde y anota las inestables en un issue. El 280 se cerró: lo útil pasó al 284; fuera los 3 trabajadores de e2e.
+- **Falta del 70:** ver su corrida rápida, probar la etiqueta, y contestar al Project Manager: minutos por PR antes y después, y qué fallas reales hallaron e2e y `supabase` el 26-dic (las reúne un ayudante).
+- **Aviso diario a las 03:30 de Mérida**, ya programado: leer la corrida de la noche, cada falla real a su dueño, y al Project Manager solo si quedó en rojo.
+- **Pedido 62, en curso, PR 267:** antes y después en teléfono lento, dato viejo y guardados en camino (sobre todo `/hoy/pase`). Entre 974697b4 y 50b02b2c solo cambiaron pruebas.
+- **Pedido 67, entregado:** el 259 pasa, con un arreglo antes del primer PR que use `useZona`: `/pendientes` no está en `RUTAS_PERSONAL` y se queda sin zona.
+- **Entregadas también:** 272, 275 (pedido 56), ya unidos.
 - **Entregadas:** 268 pasa (pedido 51); 270 pasa y sustituyó al 271, ya cerrado.
-- **PR 280, abierto** (`rendimiento-e2e-trabajadores`): e2e con 3 trabajadores, `cerrar-pr.yml` y tres arreglos chicos del CI. Lo revisa Base. En verde, reporte corto al Project Manager. **Va después del arreglo del 247:** con 3, `mesa-configuracion.spec.ts:203` falla en el primer intento en 5 de 10 vueltas; sola, 5 de 18 sin ese arreglo y 0 de 63 con él.
 - **Medido, parte 3:** 10 vueltas con 3 trabajadores, mediana 881 s; 2 vueltas con 2, 1185 y 1201 s. Ninguna falla nueva. Aparte: a 430 px, «dic–3» se parte en dos renglones en la mesa de Quirófano, con 2 y con 3.
-- **Ya unido el 280:** ver que el primer PR que se cierre cancele su corrida.
-- **PR 275 (de Base):** pasa; Base repite e2e 4 y se vigila hasta que quede en verde.
-- **Sigue, pedido 2026-12-26-62:** revisar el 267 cuando Base avise que lo subió (tocar otro módulo mientras llega lo de otra persona): medir antes y después en teléfono lento, y que no quede dato viejo ni se pierda lo que se escribe. La versión 85678cb7 es la vieja.
-- **Después, en otro PR:** dejar de cancelar las corridas de `develop`, si la espera ya se acortó.
 - **Entregadas del pedido 46:** 267 pasa; 260 y 259, solo por mensaje. También 244, ya unido.
 - **Orden de migraciones que di el 26-dic:** 265, 262, 266, 257, 259 y 260; staging rechaza un número menor que el último aplicado. Volver a mirarlo antes de citarlo.
 - **La app se publica antes que su base (medido, 24 al 26-dic):** en 3 de 5 corridas, por 44 s, 10 y 18 min, porque las migraciones a staging esperan en la misma cola que las pruebas. Para `develop` no se construye nada: el Project Manager avisa a Ángel cuando la base ya entró.
@@ -98,4 +98,4 @@ RELEVO 26-dic-2026 (13:25 UTC)
 - **Cómo se resumen las sesiones:** en 0.8 × (`autoCompactWindow` − 20 mil), porque la nube trae `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=80`. La clave se lee al arrancar o reanudar; los ganchos, en vivo.
 - **Trampas al revisar:** hay una sola base local: una revisión o medición a la vez, y se reinicia con las migraciones de la rama. Aquí no hay WebKit: para imitarlo, Chromium sin la animación por CSS y con el procesador frenado. Con una hoja abierta la app aplaza el refresco en vivo, y lo propio no se relee: probar con dos personas y la hoja cerrada. Un enlace nuevo de la misma persona deja sin efecto su sesión. Al detener a un ayudante mueren también los procesos que él inició, incluido Docker. La aplicación niega cancelar corridas en GitHub: no insistir.
 - **Preguntas abiertas:** ninguna.
-- **Primer paso:** ver el CI del 280 y si Base ya subió el 267.
+- **Primer paso:** REVISIÓN del 267; luego el CI del 284 y el reporte del 70.
