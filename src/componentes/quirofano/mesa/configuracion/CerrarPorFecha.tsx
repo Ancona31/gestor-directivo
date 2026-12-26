@@ -58,7 +58,7 @@ export function CerrarPorFecha({
   async function cerrar(d: { fecha: string; turno: Turno | null; motivo: string }) {
     const visto = vistoDelCierre(alAbrir.find((c) => c.fecha === d.fecha && c.turno === d.turno));
     const r = await sinPisar.guardar({
-      envio: ["cerrar-fecha", sala.salaId, visto, d],
+      envio: ["cerrar-fecha", sala.salaId, d],
       visto,
       lanzar: (visto, clave) =>
         cerrarFechaMsAccion({ salaId: sala.salaId, ...d, visto, clave }).catch(
@@ -75,7 +75,7 @@ export function CerrarPorFecha({
     const visto = vistoDelCierre(c);
     const deEsta = `${sala.nombre} · ${textoCierre(c)}`;
     const r = await sinPisar.guardar({
-      envio: ["quitar-cierre", c.id, visto],
+      envio: ["quitar-cierre", c.id],
       visto,
       lanzar: (visto, clave) =>
         quitarCierreMsAccion({ excepcionId: c.id, version: c.version, visto, clave }).catch(

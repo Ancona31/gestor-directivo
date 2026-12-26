@@ -3,12 +3,7 @@
 import { useRef, useState } from "react";
 import { Boton, EstadoVacio, Icono, Stepper } from "@/componentes/ui";
 import { claveDe, congelar, type ClaveDeGuardado } from "@/lib/dominio/guardado";
-import {
-  textosDeHorario,
-  textosDeRegla,
-  type HorarioVisto,
-  type ReglasVistas,
-} from "@/lib/dominio/quirofano/mesa/choque-horario";
+import { textosDeRegla, type ReglasVistas } from "@/lib/dominio/quirofano/mesa/choque-horario";
 import {
   ESPACIOS_MAX,
   ESPACIOS_MIN,
@@ -17,7 +12,6 @@ import {
   EXTRA_MIN,
   EXTRA_PASO,
   horariosCompletos,
-  horariosParaGuardar,
   textoExtra,
   textoTiempoSala,
   TIEMPO_SALA_FABRICA,
@@ -26,10 +20,10 @@ import {
   TIEMPO_SALA_PASO,
   versionDeHorarios,
 } from "@/lib/dominio/quirofano/mesa/configuracion";
+import { toquesEnFila } from "@/lib/dominio/quirofano/toques-en-fila";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import {
   agregarSalaAccion,
-  guardarHorarioAccion,
   guardarReglasAccion,
 } from "@/lib/servidor/quirofano/mesa/configuracion";
 import {
@@ -169,29 +163,14 @@ function HorarioHospital({ config, editable, alGuardar, avisar, sinPisar }: Prop
   const [guardando, setGuardando] = useState(false);
 
   async function guardar() {
-    const { valor, version } = borrador;
-    const e = errorDeHorarios(valor);
+    const e = errorDeHorarios(borrador.valor);
     if (e) return setError(e.texto);
+    setError(null);
     setGuardando(true);
-    const horarios = horariosParaGuardar(valor);
-    const visto = congelar<HorarioVisto>(borrador.visto);
-    const r = await sinPisar.guardar({
-      envio: ["horario", visto, horarios],
-      visto,
-      lanzar: (visto, clave) =>
-        guardarHorarioAccion({ salaId: null, horarios, version, visto, clave }).catch(
-          fallaDeAccionCallada,
-        ),
-      textos: (c, visto) => textosDeHorario(c, valor, visto, "Horario del hospital"),
-    });
+    const r = await borrador.guardar(sinPisar, { salaId: null, de: "Horario del hospital" });
     setGuardando(false);
     if (!r) return;
-    if (!r.ok && r.choque && r.choque.tipo !== "egresado") {
-      // Al dejar: esa hora, como está. Lo demás que se escribió sigue sin guardar.
-      setError(null);
-      if (r.dejo) borrador.dejar(r.choque.datos[0]);
-      return alGuardar();
-    }
+    if (!r.ok && r.choque) return alGuardar();
     if (!r.ok) {
       setError(r.mensaje);
       if (r.codigo !== "conflicto") return;
@@ -277,8 +256,7 @@ function Reglas({ config, editable, alGuardar, avisar, sinPisar }: PropsSeccion)
     setBase(config.reglas);
     setReglas(deLaBase());
   }
-  const cola = useRef(Promise.resolve());
-  const tanda = useRef(0);
+  const [enFila] = useState(toquesEnFila);
 
   function cambiar(dato: keyof ReglasVistas, cambio: Partial<ValoresReglas>) {
     if (!editable) return;
@@ -286,22 +264,18 @@ function Reglas({ config, editable, alGuardar, avisar, sinPisar }: PropsSeccion)
     const mia = cambio[clave]!;
     const visto = congelar<ReglasVistas>({ [dato]: reglas[clave] });
     const nuevas = { ...reglas, ...cambio };
-    const suya = tanda.current;
     setReglas(nuevas);
-    // En fila: cada toque del stepper espera al anterior (la versión la pone la base).
-    cola.current = cola.current.then(async () => {
-      // Quedó lo de otra persona: los toques que venían detrás partían de lo que ya no es.
-      if (suya !== tanda.current) return;
+    void enFila(dato, async () => {
       const r = await sinPisar.guardar({
-        envio: ["regla", visto, nuevas],
+        envio: ["regla", nuevas],
         visto,
         lanzar: (visto, clave) =>
           guardarReglasAccion({ ...nuevas, visto, clave }).catch(fallaDeAccionCallada),
         textos: (c, visto) => textosDeRegla(c, mia, visto),
       });
-      if (r && !r.ok && r.choque) tanda.current += 1;
-      else if (r && !r.ok) avisar("No se guardó", "rojo", r.mensaje);
+      if (r && !r.ok && !r.choque) avisar("No se guardó", "rojo", r.mensaje);
       await alGuardar();
+      return !!r?.ok;
     });
   }
 

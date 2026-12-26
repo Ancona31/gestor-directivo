@@ -52,7 +52,7 @@ export interface TextosDeDeshacer {
  */
 export function useChoque(zona?: string | null) {
   const [abierta, setAbierta] = useState<
-    ({ textos: TextosDeTarjeta } | { deshecho: TextosDeDeshacer }) & { choque: Choque } | null
+    (({ textos: TextosDeTarjeta } | { deshecho: TextosDeDeshacer }) & { choque: Choque }) | null
   >(null);
   const [ultima, setUltima] = useState(abierta);
   if (abierta && abierta !== ultima) setUltima(abierta);

@@ -129,8 +129,8 @@ begin
   assert pg_temp.vigencias('sb') = '6|3|4|20', pg_temp.vigencias('sb');
   assert antes = pg_temp.sv('cg-a') || pg_temp.sv('uro-a') || pg_temp.vigencias('sa') || pg_temp.marcados('ua')::text;
 end $$;
--- Dora modera A con su cuenta, sin ser jefa ni suplente: la regla común aún no la conoce y lo suyo se guarda como antes,
--- sin comparar y sin clave, con el interruptor apagado y encendido. Lo de la jefatura se le niega con su motivo de siempre.
+-- Dora modera A con su cuenta, sin ser jefa ni suplente. Apagado, lo suyo se guarda como antes; encendido, se le compara
+-- igual que a la jefatura y se sabe que fue ella (1339). Lo de la jefatura se le niega con su motivo de siempre.
 reset role;
 insert into auth.users (id, is_anonymous) values (pg_temp.k('dora'), false);
 insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, auth_user_id)
@@ -146,12 +146,16 @@ begin
 exception when insufficient_privilege then
   return sqlerrm like 'Solo %';
 end $$;
-create function pg_temp.guarda_dora(n integer) returns void language plpgsql as $$
+create function pg_temp.guarda_dora() returns void language plpgsql as $$
 begin
   perform pg_temp.soy('dora');
-  perform app.fn_mesa_guardar_servicio(pg_temp.t('uro-a'), jsonb_build_object('icono', 'icono-' || n, 'abreviatura', 'Do' || chr(96 + n),
-    'responde_compromisos', n = 1), null, '{"icono": "x", "abreviatura": "x", "responde_compromisos": false}', pg_temp.k('dora-s' || n));
-  assert pg_temp.sv('uro-a') like format('%%|Do%s|%%|icono-%s|%s', chr(96 + n), n, left((n = 1)::text, 1)), pg_temp.sv('uro-a');
+  perform app.fn_mesa_guardar_servicio(pg_temp.t('uro-a'), '{"icono": "icono-1", "abreviatura": "Doa", "responde_compromisos": true}',
+    null, '{"icono": "x", "abreviatura": "x", "responde_compromisos": false}', pg_temp.k('dora-s'));
+  assert pg_temp.sv('uro-a') like '%|Doa|%|icono-1|t', pg_temp.sv('uro-a');
+end $$;
+create function pg_temp.no_puede_dora() returns void language plpgsql as $$
+begin
+  perform pg_temp.soy('dora');
   assert pg_temp.solo_jefatura(pg_temp.elige('{}', '{}', pg_temp.k('dora-e')));
   assert pg_temp.solo_jefatura(format('select app.fn_quitar_servicio_hospital(%L, %L)', pg_temp.t('cg-a'), pg_temp.k('dora-q')));
   assert pg_temp.solo_jefatura(format('select app.fn_guardar_servicio_hospital(%L, ''{"nombre": "X"}'', null, ''{"nombre": "y"}'', %L)',
@@ -159,14 +163,34 @@ begin
   -- Las vigencias son de su servicio: modera la colegiada, pero no tiene sesión de captura.
   assert pg_temp.falla(format('select app.fn_configurar_vigencias_externa(9, 3, 3, 20, null, ''{"vpo": 1}'', %L)', pg_temp.k('dora-v'))) ->> 'codigo' = '42501';
 end $$;
-grant execute on function pg_temp.guarda_dora(integer), pg_temp.solo_jefatura(text) to public;
+grant execute on function pg_temp.guarda_dora(), pg_temp.no_puede_dora(), pg_temp.solo_jefatura(text) to public;
 select app.proteger_guardados(pg_temp.k('sa'), 'quirofano', false);
 set local role authenticated;
-select pg_temp.guarda_dora(1);
+select pg_temp.guarda_dora(), pg_temp.no_puede_dora();
 reset role;
 select app.proteger_guardados(pg_temp.k('sa'), 'quirofano', true);
 set local role authenticated;
-select pg_temp.guarda_dora(2);
+do $$
+declare
+  q constant text := format('select app.fn_mesa_guardar_servicio(%L, %%L, null, %%L, %%L)', pg_temp.t('uro-a'));
+begin
+  perform pg_temp.no_puede_dora();
+  perform pg_temp.soy('ana');
+  execute format(q, '{"icono": "hueso"}', '{"icono": "icono-1"}', null);
+  -- El icono choca; al dejar el de Ana, las siglas que también cambió se guardan.
+  perform pg_temp.soy('dora');
+  assert pg_temp.choque(format(q, '{"icono": "rodilla", "abreviatura": "Dob"}', '{"icono": "icono-1", "abreviatura": "Doa"}', null)) = 'icono|hueso|Ana';
+  execute format(q, '{"abreviatura": "Dob"}', '{"abreviatura": "Doa"}', pg_temp.k('dora-s2'));
+  assert pg_temp.sv('uro-a') like '%|Dob|%|hueso|t', pg_temp.sv('uro-a');
+  -- A Ana se le dice que fue ella, y su clave repetida no pisa a Ana.
+  perform pg_temp.soy('ana');
+  assert pg_temp.choque(format(q, '{"abreviatura": "Uro"}', '{"abreviatura": "Doa"}', null)) = 'abreviatura|Dob|Dora';
+  execute format(q, '{"abreviatura": "Uro"}', '{"abreviatura": "Dob"}', null);
+  perform pg_temp.soy('dora');
+  execute format(q, '{"abreviatura": "Dob"}', '{"abreviatura": "Doa"}', pg_temp.k('dora-s2'));
+  assert pg_temp.sv('uro-a') like '%|Uro|%', pg_temp.sv('uro-a');
+  assert pg_temp.no_la_ve(format('select app.fn_mesa_guardar_servicio(%L, ''{"icono": null}'', null, ''{"icono": "y"}'')', pg_temp.t('uro-b')));
+end $$;
 reset role;
 
 rollback;
