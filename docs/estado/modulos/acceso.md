@@ -67,4 +67,5 @@ Buscado en `src/` y en las funciones y vistas de una base local con las 405 migr
 - **Cómo se trabaja** (Ángel, 26-dic): construir, buscar, probar y leer archivos largos lo hacen ayudantes que regresan 15 renglones o menos; lo decidido se anota al momento aquí. Al Project Manager se le escribe solo al terminar en verde, al detenerse o si hace falta una decisión.
 - **Lo que se intentó y no sirvió:** códigos de 8 números (Ángel los rechazó); la sexta ronda de auditoría quedó a medias y sin uso.
 - **Preguntas abiertas, se espera a Ángel (las lleva el Project Manager; ninguna urge):** (1) ¿el no autorizado sigue a la vista 30 días en la bandeja?; (2) ¿el jefe que también modera ve en su bandeja las solicitudes de otros servicios, o solo en la colegiada, como hoy?; (3) ¿el registro de la colegiada pide el cargo? Hoy no. Hay además puntos reservados que lleva el PM; no se escriben aquí.
-- **Primer paso de la siguiente sesión:** esperar el aviso del Project Manager y seguir «Qué falta».
+- **Esta misma sesión sigue hasta terminar la aplicación** (Ángel, 26-dic: «cada sesion debe preparar su relevo y hacerse auto limpieza»). Al resumirse la conversación: releer el índice de `mando`, este archivo y el pedido, y seguir.
+- **Primer paso al retomar:** esperar el aviso del Project Manager y seguir «Qué falta».
