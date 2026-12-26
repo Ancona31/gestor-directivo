@@ -1,45 +1,49 @@
-# Relevo del Project Manager · 26-dic-2026, 03:50 UTC
+# Relevo del Project Manager · 26-dic-2026, 05:40 UTC
 
 Lo que solo estaba en la conversación. El estado de cada pedido está en `TABLERO.md`; lo decidido, en `DECISIONES.md`.
 
 ## Qué sigue
 
-1. **Nada pendiente de Ángel.** Ya aprobó la opción A para completar y los antecedentes en su renglón.
-2. **Unir en orden de número**, cada uno con sus diez pruebas en verde sobre el `sha`, sus nombres de archivos vistos y su revisión:
+1. **Pregunta abierta a Ángel, sin contestar:** ¿la entrega de guardia debe enseñar las dos cirugías del mismo paciente? Se recomienda que sí; botones «Enseñar las dos» y «Solo la última». Si dice que sí: anotarlo en `DECISIONES.md` y avisar a Piso, que tiene lista la consulta en `piso/entrega-dos-cirugias`. En ese PR va también una falla menor: el operado capturado tarde, cuando ya entró a otra cirugía. Falta decidir la urgencia que nunca se liga a su ingreso: sale en la guardia del ingreso y sin datos de la cirugía.
+   Después, de una en una, las demás de `TABLERO.md`: operado que nunca se interna y cirugía cerrada después de las 07:00; zona horaria; pie de los PDF. Con las dos últimas, Base pone las respuestas en el PR 250 y se une.
+2. **Unir en orden de número.** Última en `develop`: 1311. Cada uno con todas sus pruebas en verde sobre el `sha`, sin choque (`clean`), sus archivos vistos y su revisión:
 
 | PR | Migración | Falta |
 |---|---|---|
-| 263 Piso, junta el 240, 241, 242 y 248 | 1312 a 1315 | Pruebas (08bd8e15) y la comprobación corta de Quirófano (41) |
-| 249 Base, ajuste corto | 1317 | Pasó la revisión; Rendimiento comprueba el último commit. Pruebas. Nada del detalle en GitHub |
-| 238 Material | 1318 | Corregir la cirugía retrasada que aún no entra; Rendimiento comprueba. Pruebas. Debe conservar la regla del 249 |
-| 244 Quirófano, enlace del día | 1319 | Pasó de 1316 a 1319. Pruebas, y que Rendimiento compruebe tres ajustes |
-| 251 Acceso, fase 1 | 1320 a 1333 | Pruebas. Ya revisado |
-| 262 Acceso, cierre de la fase 1 | 1334 a 1337 | Lo revisa Base (39). Corre sus pruebas al unirse el 251 |
-| 257 Quirófano, fase 1 (1 de 5); 258 a 261 Base | Por dar | Esperar su REPORTE |
+| 263 Piso, junta el 240, 241, 242 y 248 | 1312 a 1315 | Pruebas (08bd8e15) y la comprobación corta de Quirófano (41). Archivos ya vistos. Si falla `imagenes-del-operado.spec.ts:141`, Piso repite esa parte una vez |
+| 249 Base, ajuste corto | 1317 | Rendimiento comprueba el último commit (8c416468). Pruebas. Nada del detalle en GitHub |
+| 238 Material | 1318 | Rendimiento comprueba 4466d0a0: cirugía retrasada, vueltas anteriores y que conserve la regla del 249. Pruebas |
+| 244 Quirófano, enlace del día | 1319 | Rendimiento comprueba el último commit: nombres tapados a los 2 min sin red y tres detalles. Pruebas |
+| 251 Acceso, fase 1 | 1320 a 1333 | Pruebas (7342d7f). Ya revisado; archivos vistos |
+| 262 Acceso, cierre de la fase 1 | 1334 a 1337 | Lo revisa Base (39). Acceso trae `develop` y corre sus pruebas al unirse el 251 |
+| 257 Quirófano, fase 1 (1 de 5) | Por dar, desde 1338 | Esperar su REPORTE y asignar revisor. Se le pidió pasar ahí dos pruebas inestables corregidas |
+| 258, 259, 260 y 261 Base | Por dar | Un solo REPORTE de Base con el orden; luego, asignar revisor. 258: «Dejar…» de la tarjeta; 259: zona del hospital; 260: candados; 261: limpieza de la pestaña |
 
-   El 234 y el 245 ya se unieron. Preguntas a Ángel, de una en una: las dos cirugías en la entrega (ya preguntada), la zona horaria y el pie de los PDF (en `TABLERO.md`).
+   Sin orden: 256 (control de sesiones, ya revisado: unir en verde, 03360929); 252 (no unirlo solo: entra en el pedido 37 de Rendimiento, que revisa Base); 247 (Configuración en vivo: Quirófano corrige y Material comprueba).
 
-   Sin orden: 252 (no unirlo solo: alarga la cola; entra dentro del pedido 2026-12-26-37 de Rendimiento, que revisa Base), 256 (ajuste del control de sesiones; ya revisado, unir en verde: 03360929) y 247 (Configuración en vivo; no unir: Quirófano corrige lo que halló Material). GitHub deja unir en rojo: siempre ver las pruebas antes.
-3. El 246 ya se unió: cada sesión guarda, se resume cerca de 367 mil y sigue. A las seis se les pidió activarlo.
-4. **Fase 1 en paralelo:** Piso (18), Acceso (20), Material (21) y Quirófano (22), con la regla de Base apagada. Cada PR lo revisa otra sesión; el número final se da al unir, del 1318 en adelante.
-5. **Piso, después:** entrega de guardia (16), completar con la opción A (19) y «Cirugías hoy» del jefe, con el mismo conjunto que «Cómo va la guardia».
-6. **Base, después:** plan de la fase 2 (17). La fase 2 incluye que, al salir una persona, la pestaña no conserve nada de su cuenta.
+3. **Unir uno puede hacer chocar a los siguientes.** Le pasó al 241 después del 231 y el 232. Al unir, ver `mergeable_state` de los que siguen y pedir el arreglo de inmediato; si son de una misma sesión, que los junte.
+4. **La cola de pruebas es lo que retrasa todo:** unas 20 máquinas a la vez y cerca de una hora por PR. Rendimiento construye el pedido 37. Pedir a las sesiones que no suban commits a medias y que junten PR. No cancelar corridas: el permiso se negó y no se busca otra forma.
+5. GitHub deja unir en rojo: siempre mirar las pruebas antes.
+6. **Fase 1 en curso, apagada:** Piso (18, alergias; luego 19, completar con la opción A, y «Cirugías hoy» del jefe, con el mismo conjunto que «Cómo va la guardia»), Material (21) y Quirófano (22). Acceso ya construyó la suya. Se enciende cuando todos terminen.
 7. **Material,** en su primer PR de la fase 1: cancelar los pendientes de elegir material que quedaron abiertos en cirugías ya cerradas, y que un cierre con hora corregida regrese el pendiente que canceló por error.
+8. Falta confirmar que una sesión real se limpie sola con el control nuevo; solo se ha visto en una de práctica.
 
 ## Decidido por el PM y ya contado a Ángel (puede cambiarlo)
 
 - La franja sustituye al aviso de las 14:00 y no se cierra con «×». Si faltan la de hoy y la de mañana, deja liberar las dos. En celular se quita mientras se coloca o mueve una cirugía.
-- El enlace del día también se comparte y se apaga desde Programación oficial. Apagarlo y volverlo a encender da uno nuevo.
+- El enlace del día también se comparte y se apaga desde Programación oficial. Apagarlo y volverlo a encender da uno nuevo. Un paciente quitado sale como «YA NO VA» en la versión siguiente y desaparece en la que sigue.
 - Con «No aplica», la foto se esconde del renglón y se queda en el expediente.
 - Un prioritario del jefe «Con foto» detiene el alta hasta tener la foto, «No aplica» o que se quite la prioridad. Defunción, alta voluntaria y traslado no esperan.
-
 - Con la protección encendida, si otra persona ya puso el código de operación o de diagnóstico, se ve el aviso y se puede poner el propio encima; en la mesa, solo el servicio de la cirugía. El historial guarda los dos. Si lo cambia, avisar a Quirófano antes de encender.
+- Material: si la cirugía aún no tiene pedido, lo elegido es suyo; si ya lo tiene y pasó su hora, un pendiente nuevo es un pedido aparte.
+- Logo y foto de perfil cambiados por dos personas a la vez: se queda la última.
+- Los mensajes de Acceso que culpan a la persona se corrigen, menos el que toca el freno del PIN.
 
 ## Pendiente de contarle
 
 - Si un hospital empieza el matutino antes de las 07:00, esas cirugías cuentan en la guardia anterior. Es la regla escrita.
 - En la entrega cuenta la hora de entrada con la que se cierra la cirugía, aunque la guardia saliente ya la haya presentado como abierta.
-- Cuando se una cada cosa de su lista de 14, decirle que ya la puede probar.
+- Cuando se una cada cosa de su lista de 14, decirle que ya la puede probar. Ya se le dijo de «sin contrato», «Autorizar» en celular, la franja y los dos cambios de Acceso (231 y 232).
 
 ## Lo que Ángel ha dicho sobre cómo trabajar con él
 
