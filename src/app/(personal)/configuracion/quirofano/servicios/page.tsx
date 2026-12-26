@@ -37,7 +37,9 @@ async function Contenido({
       subtitulo={GRUPO.etiqueta}
       marco={(cuerpo) => <PantallaQuirofano grupo="servicios">{cuerpo}</PantallaQuirofano>}
     >
-      {(config) => <ServiciosHospital inicial={config} primeraVez={q.primera === "1"} />}
+      {(config) => (
+        <ServiciosHospital inicial={config} huella={ctx.huella} primeraVez={q.primera === "1"} />
+      )}
     </MarcoConfiguracion>
   );
 }

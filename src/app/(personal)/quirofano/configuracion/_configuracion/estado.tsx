@@ -12,7 +12,7 @@ import { useEnVivoQuirofano } from "./en-vivo";
  * cada cambio propio (una lectura) y de los de otra sesión (en vivo). Las lecturas que llegan
  * fuera de orden no pisan a una más nueva.
  */
-export function useConfiguracion(inicial: ConfiguracionQuirofano) {
+export function useConfiguracion(inicial: ConfiguracionQuirofano, huella: string | null) {
   const [config, setConfig] = useState(inicial);
   const [previa, setPrevia] = useState(inicial);
   if (inicial !== previa) {
@@ -25,7 +25,7 @@ export function useConfiguracion(inicial: ConfiguracionQuirofano) {
     const c = await leerConfiguracionQuirofanoAccion().catch(fallaDeAccionCallada);
     if (c && mio === turno.current) setConfig(c);
   }, []);
-  useEnVivoQuirofano(() => void recargar());
+  useEnVivoQuirofano(() => void recargar(), huella);
   return { config, setConfig, recargar };
 }
 

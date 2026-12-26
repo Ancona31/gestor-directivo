@@ -59,12 +59,14 @@ const fijo = (s: ServicioHospital) => s.usaPlataforma || s.anfitrion;
  */
 export function ServiciosHospital({
   inicial,
+  huella,
   primeraVez,
 }: {
   inicial: ConfiguracionQuirofano;
+  huella: string | null;
   primeraVez: boolean;
 }) {
-  const { config, recargar } = useConfiguracion(inicial);
+  const { config, recargar } = useConfiguracion(inicial, huella);
   const { avisar, aviso } = useAviso();
   return (
     <>

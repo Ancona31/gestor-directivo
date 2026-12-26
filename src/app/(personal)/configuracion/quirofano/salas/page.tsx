@@ -47,7 +47,7 @@ async function Contenido() {
     >
       {(c) => (
         <>
-          <EnVivoConfiguracion />
+          <EnVivoConfiguracion huella={ctx.huella} />
           <SalasYHorario inicial={{ config, salas }} gestionaSalas={c.puedeConfigurar} />
         </>
       )}

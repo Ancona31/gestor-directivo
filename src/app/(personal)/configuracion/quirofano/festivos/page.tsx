@@ -45,7 +45,14 @@ async function Contenido({
       marco={(cuerpo) => <PantallaQuirofano grupo="festivos">{cuerpo}</PantallaQuirofano>}
     >
       {(config) => (
-        <FestivosHospital key={anio} anio={anio} anios={anios} cambios={cambios} hoy={config.hoy} />
+        <FestivosHospital
+          key={anio}
+          anio={anio}
+          anios={anios}
+          cambios={cambios}
+          hoy={config.hoy}
+          huella={ctx.huella}
+        />
       )}
     </MarcoConfiguracion>
   );
