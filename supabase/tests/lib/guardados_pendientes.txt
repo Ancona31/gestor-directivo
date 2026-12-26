@@ -53,11 +53,7 @@ quirofano servicio-nombre
 quirofano servicios-elegir
 quirofano tiempo-y-mover
 quirofano vigencias-externa
-material no-requiere
-material no-tras-pedido
 material observaciones-tras-respuesta
-material respuesta-proveedor
-material si-o-no
 material usado
 acceso camas-censables
 acceso colegiada-datos

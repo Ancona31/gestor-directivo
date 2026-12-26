@@ -1,17 +1,21 @@
 "use client";
 
-import { useId, useRef, useTransition } from "react";
-import { Boton, Icono } from "@/componentes/ui";
+import { useId, useRef, useState, useTransition } from "react";
+import { Boton, Icono, useVisto } from "@/componentes/ui";
 import { RUTA_PROVEEDOR } from "@/lib/acceso/proveedor";
-import type { ResultadoRespuesta } from "@/lib/datos/material/proveedor";
+import type { RespuestaDelProveedor, ResultadoRespuesta } from "@/lib/datos/material/proveedor";
+import type { Choque } from "@/lib/dominio/guardado";
 import {
   alternarRenglon,
   alternarTodo,
   avisosDeSolicitud,
   cambioAlgo,
+  choqueDeRespuesta,
   diaLargo,
   horario,
   leFaltaContestar,
+  loQueQueda,
+  loQueVe,
   marcarNinguna,
   mayuscula,
   nssEnGrupos,
@@ -19,6 +23,7 @@ import {
   respuestaDe,
   sinTocar,
   tieneTodo,
+  type ChoqueDeRespuesta as ChoqueEscrito,
   type DiaDelProveedor,
   type Marcas,
   type OpcionDelProveedor,
@@ -26,6 +31,7 @@ import {
   type SolicitudDelProveedor,
 } from "@/lib/material/proveedor";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
+import { ChoqueDeRespuesta } from "./ChoqueDeRespuesta";
 import type { Confirmar } from "./Cirugias";
 import { InsigniaProveedor, Pieza } from "./piezas";
 
@@ -42,25 +48,39 @@ const SIN_RED = (): ResultadoRespuesta => ({
   error: "No hubo conexión. Tus marcas siguen aquí: vuelve a intentarlo.",
 });
 
+type Envio = Omit<RespuestaDelProveedor, "visto" | "clave">;
+interface Choco {
+  envio: Envio;
+  choque: Choque;
+  escrito: ChoqueEscrito;
+  abierto: boolean;
+}
+
 /** Una cirugía: lo que necesita saber y, si es para mañana o después, sus casillas y «Confirmar». */
 export function DetalleCirugia({
   s,
   dia,
   marcas,
+  abierto,
   mensaje,
   alMarcar,
   alRegresar,
   confirmar,
   alContestar,
+  alDejar,
 }: {
   s: SolicitudDelProveedor;
   dia: DiaDelProveedor;
   marcas: Marcas;
+  /** Cambia cuando lo que tiene enfrente es otro; mientras marca, no. */
+  abierto: string;
   mensaje: Mensaje | null;
   alMarcar: (m: Marcas) => void;
   alRegresar: () => void;
   confirmar: Confirmar;
   alContestar: (r: ResultadoRespuesta) => void;
+  /** Otra persona de su empresa contestó antes y se queda lo de ella. */
+  alDejar: () => void;
 }) {
   const idTitulo = useId();
   const [ocupado, iniciar] = useTransition();
@@ -69,19 +89,33 @@ export function DetalleCirugia({
   const pendientes = sinTocar(s, marcas);
   const hora = horario(s, dia.zona);
 
-  function enviar() {
+  const { visto, clave, trasChoque, guardado } = useVisto(abierto, loQueVe(s));
+  // Lo que se mandó y con qué chocó; se conserva mientras la tarjeta sale.
+  const [suyo, setSuyo] = useState<Choco | null>(null);
+
+  const cerrarChoque = () => setSuyo((x) => x && { ...x, abierto: false });
+
+  function enviar(envio: Envio, loVisto = visto) {
     // Un doble toque no manda dos veces.
     if (enviando.current) return;
     enviando.current = true;
     iniciar(async () => {
-      const r = await confirmar({
-        solicitudId: s.id,
-        fecha: s.fecha,
-        ...respuestaDe(s, marcas),
-        nota: marcas.nota,
-      }).catch(siFallaLaAccion(SIN_RED));
+      const r = await confirmar({ ...envio, visto: loVisto, clave: clave(envio) }).catch(
+        siFallaLaAccion(SIN_RED),
+      );
       enviando.current = false;
-      iniciar(() => alContestar(r));
+      const choque = !r.ok && r.choque;
+      iniciar(() => {
+        if (choque) {
+          const escrito = choqueDeRespuesta(s, envio, loVisto, choque);
+          setSuyo({ envio, choque, escrito, abierto: true });
+          return;
+        }
+        cerrarChoque();
+        // Lo contestado pasa a ser lo visto, y lo siguiente lleva otra clave.
+        if (r.ok) guardado(loQueQueda(envio));
+        alContestar(r);
+      });
     });
   }
 
@@ -183,7 +217,14 @@ export function DetalleCirugia({
             <Boton
               variante="primario"
               tamano="grande"
-              onClick={enviar}
+              onClick={() =>
+                enviar({
+                  solicitudId: s.id,
+                  fecha: s.fecha,
+                  ...respuestaDe(s, marcas),
+                  nota: marcas.nota,
+                })
+              }
               disabled={pendientes.length > 0 || (!falta && !cambioAlgo(s, marcas))}
               cargando={ocupado}
               textoCargando="Guardando…"
@@ -197,6 +238,22 @@ export function DetalleCirugia({
           <small>Tu nota</small>
           {s.nota}
         </p>
+      ) : null}
+      {suyo ? (
+        <ChoqueDeRespuesta
+          escrito={suyo.escrito}
+          abierto={suyo.abierto}
+          paciente={s.paciente}
+          zona={dia.zona}
+          guardando={ocupado}
+          alPoner={() => enviar(suyo.envio, trasChoque(suyo.choque))}
+          alJuntar={(nota) => enviar({ ...suyo.envio, nota }, trasChoque(suyo.choque))}
+          alCerrar={() => {
+            if (ocupado) return;
+            cerrarChoque();
+            alDejar();
+          }}
+        />
       ) : null}
     </article>
   );

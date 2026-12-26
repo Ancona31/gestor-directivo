@@ -1,4 +1,5 @@
 import { codigoDeSqlstate, type ErrorDeBase } from "@/lib/datos/errores";
+import { choqueDeError, type Choque, type Visto } from "@/lib/dominio/guardado";
 import { esFecha } from "@/lib/material/contratos";
 import {
   concentradoDe,
@@ -8,6 +9,7 @@ import {
   solicitudesDe,
   sumarDias,
   type DiaDelProveedor,
+  type LoQueVio,
   type ProximoPorProgramar,
   type RenglonConcentrado,
   type SolicitudDelProveedor,
@@ -23,6 +25,8 @@ import { esId, textoDe, type ClienteSupabase } from "./comun";
 export type FalloProveedor =
   /** El pedido o el día cambiaron: se recarga y se revisa. */
   | "cambio"
+  /** Otra persona de su empresa contestó antes lo mismo (1440): se elige cuál queda. */
+  | "choque"
   /** Ya es para hoy, o dejó de tener fecha. */
   | "plazo"
   | "sesion"
@@ -90,10 +94,22 @@ export interface RespuestaDelProveedor {
   tengo: string[];
   noTengo: string[];
   nota: string;
+  /** Lo que tenía enfrente al abrir: la base no pisa lo que alguien más cambió después. */
+  visto: Visto<LoQueVio>;
+  /** La misma al repetir lo mismo: por mala señal no se guarda dos veces. */
+  clave: string;
 }
 
 export type ResultadoRespuesta =
-  { ok: true; estado: string } | { ok: false; codigo: FalloProveedor; error: string };
+  | { ok: true; estado: string }
+  | { ok: false; codigo: FalloProveedor; error: string; choque?: Choque };
+
+const esLoQueVio = (v: unknown): v is LoQueVio =>
+  !!v &&
+  typeof v === "object" &&
+  !Array.isArray(v) &&
+  Object.keys(v).length <= 501 &&
+  Object.values(v).every((x) => x === null || typeof x === "string");
 
 /** Contesta clave por clave. `refrescar`: lo que se veía ya no es lo vigente. */
 export async function responderMaterial(
@@ -102,7 +118,14 @@ export async function responderMaterial(
 ): Promise<{ resultado: ResultadoRespuesta; refrescar: boolean }> {
   const ids = (v: unknown): v is string[] => Array.isArray(v) && v.length <= 500 && v.every(esId);
   const nota = textoDe(r?.nota).trim();
-  if (!esId(r?.solicitudId) || !esFecha(r.fecha) || !ids(r.tengo) || !ids(r.noTengo))
+  if (
+    !esId(r?.solicitudId) ||
+    !esFecha(r.fecha) ||
+    !ids(r.tengo) ||
+    !ids(r.noTengo) ||
+    !esId(r.clave) ||
+    !esLoQueVio(r.visto)
+  )
     return {
       resultado: { ok: false, codigo: "otro", error: "Datos inválidos. Recarga la página." },
       refrescar: false,
@@ -122,8 +145,22 @@ export async function responderMaterial(
     p_tengo: r.tengo,
     p_no_tengo: r.noTengo,
     p_nota: nota || undefined,
+    p_visto: r.visto,
+    p_clave: r.clave,
   });
   if (error) {
+    // Sin refrescar: lo que marcó sigue a la vista mientras elige.
+    const choque = choqueDeError(error);
+    if (choque)
+      return {
+        resultado: {
+          ok: false,
+          codigo: "choque",
+          error: "Alguien de tu empresa ya lo contestó.",
+          choque,
+        },
+        refrescar: false,
+      };
     const f = falloDe(error);
     return {
       resultado: { ok: false, ...f },
