@@ -3,8 +3,8 @@
 # usado, claves, empresas, sistemas, juegos, precios y contratos. Incluye reintentos y rechazos de más.
 # Uso: BD_LOCAL=<base> supabase/tests/guardados_material.sh   (la base ya con migraciones)
 # Ana y Beto son residentes; hay dos cuentas de jefatura y dos personas de la misma empresa. Cada guardado es otra
-# conexión, como `authenticated` y con los argumentos que manda la pantalla. Unidad propia de ids al azar, que se borra al
-# terminar. Todo inventado.
+# conexión, como `authenticated` y con los argumentos que manda la pantalla. Dos unidades propias de ids al azar, que se borran
+# al terminar: la segunda es la vecina, con un residente y una proveedora. Todo inventado.
 set -euo pipefail
 GUARDADOS_MODULO=material
 source "$(dirname "$0")/lib/guardados.sh"
@@ -14,21 +14,22 @@ export PGUSER="${PGUSER:-postgres}" PGPASSWORD="${PGPASSWORD:-postgres}" PGDATAB
 
 q() { psql -X -q -At -v ON_ERROR_STOP=1 -v VERBOSITY=verbose "$@"; }
 TMP="$(mktemp -d)"
-read -r UNIDAD SERVICIO ANA BETO JEFA JEFE PROV_1 PROV_2 R_ANA R_BETO P_JEFA P_JEFE P_PROV_1 P_PROV_2 <<<"$(q -c \
-  "select string_agg(gen_random_uuid()::text, ' ') from generate_series(1, 14)")"
+read -r UNIDAD SERVICIO ANA BETO JEFA JEFE PROV_1 PROV_2 R_ANA R_BETO P_JEFA P_JEFE P_PROV_1 P_PROV_2 \
+  UNIDAD_V SERVICIO_V VECINO PROV_V P_VECINO P_PROV_V EMPRESA_V <<<"$(q -c \
+  "select string_agg(gen_random_uuid()::text, ' ') from generate_series(1, 21)")"
 
 limpiar() {
   local salida=$?
   q <<SQL >/dev/null 2>&1 || true
 set session_replication_role = replica;
-delete from auditoria.cambios where cadena_id = '$SERVICIO';
-delete from auditoria.cadenas where cadena_id = '$SERVICIO';
+delete from auditoria.cambios where cadena_id in ('$SERVICIO', '$SERVICIO_V');
+delete from auditoria.cadenas where cadena_id in ('$SERVICIO', '$SERVICIO_V');
 SQL
-  if ! q -v unidades="$UNIDAD" -f "$(dirname "$0")/lib/barrer_unidades.sql" >/dev/null 2>"$TMP/barrido"; then
+  if ! q -v unidades="$UNIDAD,$UNIDAD_V" -f "$(dirname "$0")/lib/barrer_unidades.sql" >/dev/null 2>"$TMP/barrido"; then
     echo "  ✗ limpieza: $(grep -m1 -oE 'Quedaron.*|ERROR.*' "$TMP/barrido")"
     salida=1
   fi
-  q -c "delete from auth.users where id in ('$ANA', '$BETO', '$JEFA', '$JEFE', '$PROV_1', '$PROV_2')" >/dev/null || salida=1
+  q -c "delete from auth.users where id in ('$ANA', '$BETO', '$JEFA', '$JEFE', '$PROV_1', '$PROV_2', '$VECINO', '$PROV_V')" >/dev/null || salida=1
   rm -rf "$TMP"
   exit "$salida"
 }
@@ -58,7 +59,23 @@ insert into public.sesiones_dispositivo
   ('$BETO', '$SERVICIO', '$UNIDAD', 'personal', '$R_BETO', true, false, 'pin', true),
   ('$PROV_1', '$SERVICIO', '$UNIDAD', 'proveedor', '$P_PROV_1', true, false, 'pin', true),
   ('$PROV_2', '$SERVICIO', '$UNIDAD', 'proveedor', '$P_PROV_2', true, false, 'pin', true);
-select app.proteger_guardados('$SERVICIO', 'material', true);
+-- La vecina, con lo suyo y también encendida.
+insert into public.unidades (id, nombre, zona_horaria) values ('$UNIDAD_V', 'Hospital vecino de material', 'America/Tijuana');
+insert into public.servicios (id, unidad_id, nombre, clave) values ('$SERVICIO_V', '$UNIDAD_V', 'Ortopedia', 'ortopedia');
+insert into public.configuracion_servicio (servicio_id, unidad_id, camas_censables, banderas) values ('$SERVICIO_V', '$UNIDAD_V', 40, '{}');
+insert into auth.users (id, is_anonymous) values ('$VECINO', true), ('$PROV_V', true);
+insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) values
+  ('$P_VECINO', '$UNIDAD_V', '$SERVICIO_V', 'residente', 'Vecino Ficticio'),
+  ('$P_PROV_V', '$UNIDAD_V', '$SERVICIO_V', 'proveedor', 'Proveedora Vecina');
+insert into public.residentes (personal_id, unidad_id, servicio_id, grado) values ('$P_VECINO', '$UNIDAD_V', '$SERVICIO_V', 'R2');
+insert into public.empresas_proveedoras (id, unidad_id, servicio_id, nombre, creado_por, actualizado_por) values ('$EMPRESA_V', '$UNIDAD_V', '$SERVICIO_V', 'Primera', '$P_VECINO', '$P_VECINO');
+insert into public.proveedores_miembros (personal_id, unidad_id, servicio_id, empresa_nombre, referencia_externa) values
+  ('$P_PROV_V', '$UNIDAD_V', '$SERVICIO_V', 'Primera', '$EMPRESA_V');
+insert into public.sesiones_dispositivo
+    (id, servicio_id, unidad_id, ambito, personal_declarado_id, nombre_fijo, compartida, origen, recordado) values
+  ('$VECINO', '$SERVICIO_V', '$UNIDAD_V', 'personal', '$P_VECINO', true, false, 'pin', true),
+  ('$PROV_V', '$SERVICIO_V', '$UNIDAD_V', 'proveedor', '$P_PROV_V', true, false, 'pin', true);
+select app.proteger_guardados('$SERVICIO', 'material', true), app.proteger_guardados('$SERVICIO_V', 'material', true);
 commit;
 SQL
 
@@ -105,8 +122,8 @@ con_fecha() { # clave minuto → E, CIRUGIA y SOLICITUD con esa clave, para dent
   CIRUGIA="$(uno "id from public.cirugias where estancia_id = '$E' and estado = 'programada'")"
   SOLICITUD="$(uno "id from public.solicitudes_material where estancia_id = '$E' and anulada_en is null")"
 }
-pedir() { # clave [observaciones] [versión] [clave contra repetidos]
-  echo "app.fn_pedir_material(null, '$E', '[{\"renglones\": [{\"tipo\": \"pieza\", \"clave\": \"$1\"}]}]', ${2:-null}, ${3:-null}, ${4:-null})"
+pedir() { # clave o claves con coma [observaciones] [versión] [clave contra repetidos]
+  echo "app.fn_pedir_material(null, '$E', '[{\"renglones\": [{\"tipo\": \"pieza\", \"clave\": \"${1//,/\"\}, \{\"tipo\": \"pieza\", \"clave\": \"}\"}]}]', ${2:-null}, ${3:-null}, ${4:-null})"
 }
 pedidas() { # las claves pedidas para E
   uno "string_agg(r.clave, ',') from public.solicitudes_material m
@@ -120,24 +137,81 @@ contrato() { # empresa claves → su id
 empresa_de() { uno "empresa_id from public.contratos_material where id = '$1'"; }
 version_de() { uno "version from public.$1 where id = '$2'"; }
 
+llave() { uno "gen_random_uuid()"; }
+ultimo() { awk '/ERROR:/ {x = ""} /ERROR:|DETAIL:|HINT:/ {x = x $0 " "} END {print x}' "$TMP/intentos"; } # el último rechazo, con su detalle
+interruptor() { q -c "select app.proteger_guardados('$SERVICIO', 'material', $1)" >/dev/null; }
+abiertos() { uno "count(*) from public.pendientes where estancia_id = '$E' and tipo = 'material_osteosintesis' and estado = 'abierto'"; }
+
 echo "¿Requiere material?"
+visto() { printf "'{\"requiere_material\": %s}'" "$1"; }
+contesta() { echo "app.fn_contestar_material('$E', $1, null, $(visto "$2"), ${3:-null})"; } # respuesta visto [clave]
+no_requiere() { echo "app.fn_material_no_requiere('$E', $(visto "$1"), ${2:-null})"; }
 nuevo
-guarda "$BETO" "app.fn_contestar_material('$E', true)" >/dev/null
-intenta "$JEFA" "app.fn_material_no_requiere('$E')"
-caso no-requiere "Beto contesta sí; la jefa, con la pantalla de antes, «No requiere»: queda no" "$(queda "requiere_material")"
+a_la_vez "$BETO" "$(contesta true null)" "$JEFA" "$(no_requiere null)"
+caso no-requiere "Beto contesta sí; la jefa, con la pantalla de antes, «No requiere»: queda no" \
+  "$([[ "$(ultimo)" == *PT409*'Beto Ficticio'*'"ahora": true'* ]] && queda "requiere_material")"
+guarda "$JEFA" "$(no_requiere true)" >/dev/null
+caso no-requiere-a-sabiendas "La jefa ya vio el sí y elige «No requiere»: no se guarda o queda el pendiente" \
+  "$([[ "$(abiertos)" == 0 ]] && queda "not requiere_material")"
 nuevo
-guarda "$ANA" "app.fn_contestar_material('$E', true)" >/dev/null
-intenta "$BETO" "app.fn_contestar_material('$E', false)"
-caso si-o-no "Ana contesta sí y Beto no: queda no, con el pendiente de Ana abierto" "$(queda "requiere_material")"
+a_la_vez "$ANA" "$(contesta true null)" "$BETO" "$(contesta false null)"
+caso si-o-no "Ana contesta sí y Beto no: queda no, con el pendiente de Ana abierto" \
+  "$([[ "$(ultimo)" == *'Ana Ficticia'* && "$(abiertos)" == 1 ]] && queda "requiere_material")"
+guarda "$BETO" "$(contesta false true)" >/dev/null
+caso no-a-sabiendas "Beto ya vio el sí y contesta no: queda el pendiente abierto" \
+  "$([[ "$(abiertos)" == 0 ]] && queda "not requiere_material")"
 nuevo
-guarda "$ANA" "$(pedir "$K1")" >/dev/null
-intenta "$BETO" "app.fn_contestar_material('$E', false)"
+guarda "$ANA" "app.fn_crear_pendiente('$E', 'material_osteosintesis', 'Placa de prueba', '{\"escrito\": true}', gen_random_uuid())" >/dev/null
+intenta "$BETO" "$(contesta false null)"
+caso no-tras-pendiente "Ana agrega el pendiente de material; Beto contesta no: queda no, con su pendiente abierto" \
+  "$([[ "$(ultimo)" == *PT409*'Ana Ficticia'* && "$(abiertos)" == 1 ]] && queda "requiere_material is distinct from false")"
+intenta "$JEFA" "$(no_requiere null)"
+caso no-requiere-tras-pendiente "Ana agrega el pendiente; la jefa, sin verlo, «No requiere»: se cancela" \
+  "$([[ "$(ultimo)" == *PT409*'Ana Ficticia'* && "$(abiertos)" == 1 ]] && echo t)"
+nuevo
+a_la_vez "$ANA" "$(contesta true null)" "$BETO" "$(contesta true null)"
+caso los-dos-si "Los dos contestan sí: nace el pendiente dos veces" "$([[ "$(abiertos)" == 1 ]] && queda "requiere_material")"
+nuevo
+CLAVE="$(llave)"
+guarda "$ANA" "$(contesta true null "'$CLAVE'")" >/dev/null
+guarda "$BETO" "$(contesta false true)" >/dev/null
+guarda "$ANA" "$(contesta true null "'$CLAVE'")" >/dev/null
+caso respuesta-reintento "Ana repite su sí por mala señal, después del no de Beto: vuelve a sí" \
+  "$([[ "$(abiertos)" == 0 ]] && queda "not requiere_material")"
+CLAVE="$(llave)"
+nuevo
+guarda "$ANA" "$(no_requiere null "'$CLAVE'")" >/dev/null
+guarda "$BETO" "$(contesta true false)" >/dev/null
+guarda "$ANA" "$(no_requiere null "'$CLAVE'")" >/dev/null
+caso no-requiere-reintento "Ana repite «No requiere» por mala señal, después del sí de Beto: vuelve a no" "$(queda "requiere_material")"
+nuevo
+a_la_vez "$ANA" "$(pedir "$K1")" "$BETO" "$(contesta false null)"
+intenta "$BETO" "$(contesta false true)"
 caso no-tras-pedido "Ana pide el material; Beto contesta que no requiere: queda no, con el pedido vivo" \
-  "$([[ "$(pedidas)" == "$K1" ]] && queda "requiere_material")"
+  "$([[ "$(ultimo)" == *'El material ya se pidió'* && "$(pedidas)" == "$K1" ]] && queda "requiere_material")"
+a_la_vez "$ANA" "$(pedir "$K2" null "$(version_de solicitudes_material \
+  "$(uno "id from public.solicitudes_material where estancia_id = '$E'")")")" "$JEFA" "$(no_requiere true)"
+caso no-requiere-tras-pedido "Ana pide el material; la jefa dice «No requiere»: se pisa el pedido" \
+  "$([[ "$(ultimo)" == *'El material ya se pidió'* && "$(pedidas)" == "$K2" ]] && queda "requiere_material")"
+nuevo
+guarda "$ANA" "$(contesta true null)" >/dev/null
+intenta "$VECINO" "$(contesta false null)"
+RASTRO="$(ultimo)"
+intenta "$VECINO" "$(no_requiere null)"
+caso requiere-vecino "La unidad vecina contesta por el paciente de otra, o ve quién contestó" \
+  "$([[ "$RASTRO $(ultimo)" != *Ficticia* && "$RASTRO" == *P0002* && "$(ultimo)" == *P0002* ]] && queda "requiere_material")"
+interruptor false
+intenta "$BETO" "$(contesta false null)"
+caso apagado-si-o-no "Apagado, el último gana y el pendiente sigue, como antes de la fase 1" \
+  "$([[ "$(abiertos)" == 1 ]] && queda "not requiere_material")"
+guarda "$ANA" "$(contesta true null)" >/dev/null
+guarda "$JEFA" "$(no_requiere null)" >/dev/null
+caso apagado-no-requiere "Apagado, «No requiere» se guarda como antes de la fase 1" "$([[ "$(abiertos)" == 0 ]] && queda "not requiere_material")"
+interruptor true
 
 echo "Pedido y proveedor"
 nuevo
-CLAVE="$(uno "gen_random_uuid()")"
+CLAVE="$(llave)"
 guarda "$ANA" "$(pedir "$K1" null null "'$CLAVE'")" >/dev/null
 intenta "$ANA" "$(pedir "$K1" null null "'$CLAVE'")"
 caso pedido-reintento "Ana repite su pedido por mala señal: queda dos veces" "$([[ "$(pedidas)" == "$K1" ]] && echo t)"
@@ -151,15 +225,67 @@ SALA="$(guarda "$JEFA" "app.fn_guardar_sala(null, jsonb_build_object('nombre', '
 PRIMERA="$(contrato Primera "[{\"nombre\": \"Grupo uno\", \"claves\": [\"$K1\", \"$K2\"]}]")"
 EMPRESA="$(empresa_de "$PRIMERA")"
 q -c "update public.proveedores_miembros set referencia_externa = '$EMPRESA' where servicio_id = '$SERVICIO'"
-responder() { # tengo no_tengo nota
-  echo "app.fn_responder_material('$SOLICITUD', $HOY + 3, '{$1}', '{$2}', $3)"
+responder() { # tengo no_tengo nota [visto] [clave]
+  echo "app.fn_responder_material('$SOLICITUD', $HOY + 3, '{$1}', '{$2}', $3, ${4:-null}, ${5:-null})"
+}
+lo_que_ve() { # lo que tiene enfrente la persona de la empresa: sus claves y la nota
+  uno "quote_literal(jsonb_object_agg(id, estado) || jsonb_build_object('nota', max(nota)))
+    from public.solicitud_material_claves where solicitud_id = '$SOLICITUD'"
+}
+pieza() { uno "id from public.solicitud_material_claves where solicitud_id = '$SOLICITUD' and clave = '$1'"; }
+respuestas() { # «clave:estado:nota», en orden
+  uno "string_agg(clave || ':' || estado || ':' || coalesce(nota, ''), ' ' order by clave)
+    from public.solicitud_material_claves where solicitud_id = '$SOLICITUD'"
 }
 clave_pedida() { uno "id from public.solicitud_material_claves where solicitud_id = '$SOLICITUD'"; }
 con_fecha "$K1" 480
 PIEZA="$(clave_pedida)"
-a_la_vez "$PROV_1" "$(responder "" "$PIEZA" "'No llega a tiempo'")" "$PROV_2" "$(responder "$PIEZA" "" null)"
+VE="$(lo_que_ve)"
+a_la_vez "$PROV_1" "$(responder "" "$PIEZA" "'No llega a tiempo'" "$VE")" "$PROV_2" "$(responder "$PIEZA" "" null "$VE")"
 caso respuesta-proveedor "Una contesta «no tengo»; su compañero, a la vez, «tengo todo»: queda confirmado" \
-  "$(si "select estado = 'sin_existencia' and nota = 'No llega a tiempo' from public.solicitud_material_claves where id = '$PIEZA'")"
+  "$([[ "$(ultimo)" == *PT409*'Proveedora Uno'*'"ahora": "sin_existencia"'* ]] &&
+    si "select estado = 'sin_existencia' and nota = 'No llega a tiempo' from public.solicitud_material_claves where id = '$PIEZA'")"
+guarda "$PROV_2" "$(responder "$PIEZA" "" "'Sí llega'" "$(lo_que_ve)")" >/dev/null
+caso respuesta-a-sabiendas "Su compañero ya vio el «no» y pone lo suyo: no se guarda" "$([[ "$(respuestas)" == "$K1:confirmada:Sí llega" ]] && echo t)"
+con_fecha "$K1,$K2" 660
+P1="$(pieza "$K1")" P2="$(pieza "$K2")"
+guarda "$PROV_1" "$(responder "$P1,$P2" "" "'Entrego a las 7'" "$(lo_que_ve)")" >/dev/null
+VE="$(lo_que_ve)"
+a_la_vez "$PROV_1" "$(responder "$P2" "$P1" "'Entrego a las 7'" "$VE")" "$PROV_2" "$(responder "$P1" "$P2" "'Entrego a las 7'" "$VE")"
+caso respuesta-piezas-distintas "Una quita la placa y su compañero, a la vez, los tornillos: queda solo lo del último" \
+  "$([[ "$(respuestas)" == "$K1:sin_existencia:Entrego a las 7 $K2:sin_existencia:Entrego a las 7" ]] && echo t)"
+VE="$(lo_que_ve)"
+guarda "$PROV_1" "$(responder "" "$P1,$P2" "'Llega el lunes'" "$VE")" >/dev/null
+guarda "$PROV_2" "$(responder "$P1" "$P2" "'Entrego a las 7'" "$VE")" >/dev/null
+caso respuesta-y-nota "Una cambia la nota; su compañero, una pieza: se borra la nota" \
+  "$([[ "$(respuestas)" == "$K1:confirmada:Llega el lunes $K2:sin_existencia:Llega el lunes" ]] && echo t)"
+VE="$(lo_que_ve)"
+CLAVE="$(llave)"
+guarda "$PROV_1" "$(responder "$P1,$P2" "" "'Llega el lunes'" "$VE" "'$CLAVE'")" >/dev/null
+guarda "$PROV_2" "$(responder "$P1" "$P2" "'Llega el lunes'" "$(lo_que_ve)")" >/dev/null
+guarda "$PROV_1" "$(responder "$P1,$P2" "" "'Llega el lunes'" "$VE" "'$CLAVE'")" >/dev/null
+caso proveedor-reintento "Una repite su respuesta por mala señal, después de su compañero: la pisa" \
+  "$([[ "$(respuestas)" == "$K1:confirmada:Llega el lunes $K2:sin_existencia:Llega el lunes" ]] && echo t)"
+V="$(version_de solicitudes_material "$SOLICITUD")"
+guarda "$PROV_2" "$(responder "$P1" "$P2" "'Llega el lunes'" "$VE")" >/dev/null
+caso respuesta-igual "Repetir lo que ya está cambia la versión del pedido" "$([[ "$(version_de solicitudes_material "$SOLICITUD")" == "$V" ]] && echo t)"
+intenta "$PROV_V" "$(responder "$P1,$P2" "" null "$VE")"
+caso respuesta-vecina "La proveedora de la unidad vecina contesta por otra, o ve quién contestó" \
+  "$([[ "$(ultimo)" == *P0002* && "$(ultimo)" != *Proveedor* && "$(respuestas)" == "$K1:confirmada:Llega el lunes $K2:sin_existencia:Llega el lunes" ]] && echo t)"
+con_fecha "$K1" 720
+PIEZA="$(clave_pedida)"
+VE="$(lo_que_ve)"
+guarda "$PROV_1" "$(responder "$PIEZA" "" null "$VE")" >/dev/null
+q -c "select app.material_reconfirmar('$SOLICITUD', '$SERVICIO')" >/dev/null
+VE_ANTES="'{\"$PIEZA\": \"confirmada\", \"nota\": null}'"
+intenta "$PROV_2" "$(responder "$PIEZA" "" null "$VE_ANTES")"
+caso confirmar-otra-vez "Se volvió a pedir la confirmación; con la pantalla de antes se da por confirmado" \
+  "$([[ "$(ultimo)" == *conflicto_version* && "$(respuestas)" == "$K1:pendiente:" ]] && echo t)"
+interruptor false
+guarda "$PROV_1" "$(responder "" "$PIEZA" "'No llega a tiempo'" "$VE")" >/dev/null
+guarda "$PROV_2" "$(responder "$PIEZA" "" null "$VE")" >/dev/null
+caso apagado-respuesta "Apagado, el último gana, como antes de la fase 1" "$([[ "$(respuestas)" == "$K1:confirmada:" ]] && echo t)"
+interruptor true
 con_fecha "$K1" 540
 V="$(version_de solicitudes_material "$SOLICITUD")"
 guarda "$PROV_1" "$(responder "$(clave_pedida)" "" null)" >/dev/null

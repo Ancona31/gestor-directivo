@@ -1282,7 +1282,10 @@ begin
     ('app.material_folio(integer)', '{}'),
     ('app.material_nota_de_vale(integer)', '{}'),
     ('app.fn_marcar_vale_impreso(uuid, uuid)', '{authenticated}'),
-    ('app.fn_material_no_requiere(uuid)', '{authenticated}'),
+    ('app.fn_material_no_requiere(uuid, jsonb, uuid)', '{authenticated}'),
+    -- 1440: la respuesta del proveedor, clave por clave, y quitar los pendientes de quien no requiere (internas).
+    ('app.material_respuesta_protegida(uuid, uuid[], uuid[], text, jsonb)', '{}'),
+    ('app.material_quitar_pendientes(uuid, uuid)', '{}'),
     ('app.material_estado_de(public.cirugias, public.estancias, public.solicitudes_material)', '{}'),
     -- 1293: quién puede cambiar un pedido (interna; la leen pedido_material y fn_pedir_material).
     ('app.material_motivo_no_cambia(uuid, public.cirugias, public.estancias, public.solicitudes_material)', '{}'),
@@ -1305,7 +1308,7 @@ begin
     ('app.material_paciente_para_proveedor(uuid, uuid)', '{}'),
     ('app.solicitudes_del_proveedor(date, date)', '{authenticated}'),
     ('app.proximos_por_programar()', '{authenticated}'),
-    ('app.fn_responder_material(uuid, date, uuid[], uuid[], text)', '{authenticated}'),
+    ('app.fn_responder_material(uuid, date, uuid[], uuid[], text, jsonb, uuid)', '{authenticated}'),
     ('app.concentrado_material_proveedor(date)', '{authenticated}'),
     -- 1289 · Material, etapa D: el día y la zona de su hospital, para su página.
     ('app.dia_del_proveedor()', '{authenticated}'),
@@ -1585,7 +1588,7 @@ begin
     ('app.fn_reimprimir_hoja_quirurgica(uuid)', '{authenticated}'),
     -- 0967–0968 · Piso: ingreso posquirúrgico con su urgencia y material Sí/No.
     ('app.fn_urgencia_del_ingreso(uuid, jsonb, uuid)', '{authenticated}'),
-    ('app.fn_contestar_material(uuid, boolean, text)', '{authenticated}'),
+    ('app.fn_contestar_material(uuid, boolean, text, jsonb, uuid)', '{authenticated}'),
     ('app.material_contestado_de(public.estancias)', '{authenticated,service_role}'),
     -- 0970 · Piso: lo que tiene su pantalla no se da por hecho con un toque (interna, sin grant).
     ('app.pendiente_se_cierra_haciendo(public.pendientes)', '{}'),

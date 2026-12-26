@@ -144,6 +144,9 @@ const ESTADOS: readonly EstadoPedido[] = [
   "no_requiere",
   "sin_contestar",
 ];
+/** Lo que la ficha dice de «¿Requiere material?»: lo que se manda como visto al contestar (1440). */
+export const requiereSegun = (estado: EstadoPedido): boolean | null =>
+  estado === "sin_contestar" ? null : estado !== "no_requiere";
 export const estadoDe = (v: unknown): EstadoPedido =>
   ESTADOS.find((e) => e === v) ?? "sin_contestar";
 const estadoOpcionDe = (v: unknown): EstadoOpcion =>

@@ -11,7 +11,10 @@ Comprobado leyendo el código de `develop` (a99701e); no se corrió la app ni su
 - **Proveedor** (`/proveedor`): cirugías de hoy a un mes, concentrado y próximos sin fecha. Contesta hasta el día anterior; lo de hoy y las urgencias solo los ve. La base filtra por su empresa.
 - **Material usado:** se anota al cerrar la cirugía o después: opción usada o «No se usó», longitudes y cuántas. No detiene el cierre. El precio del día queda guardado, solo para jefatura.
 
+- **Dos personas a la vez** (1440, apagado hasta encender «material»): la respuesta del proveedor se protege por clave y la nota aparte; «¿Requiere material?» y «No requiere» no pisan el «Sí» de otra persona ni un pedido. La tarjeta dice quién y cuándo, y deja elegir.
+
 ## Qué falta o falla
+- **Piso aún no manda lo visto** a `fn_contestar_material` (`p_visto`, `p_clave`, opcionales al final): desde el ingreso y la salida sigue ganando el último. Con lo visto, su «No» se rechaza si ya hay pedido (`P0001`, `estado`).
 - **Hoja de consumo de enfermería** (fase 13): no existe. Faltan la hoja, su impresión, su foto (hay tipo de archivo `hoja_consumo`, sin pantalla) y el cotejo con lo que anotó el médico. El formato oficial no está en el repositorio.
 - **Avance de los contratos** (fase 13): el costo se guarda en `material_usado_costos`, pero ninguna pantalla lo lee.
 - **Falla al corregir lo usado:** si se anula el cierre, jefatura cambia el pedido y se vuelve a cerrar, el borrador conserva la opción anulada (`L/material/usado.ts:148`) y la base la rechaza (1288:289). Se sale eligiendo otra opción. Hallada por lectura, sin reproducir.

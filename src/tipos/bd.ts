@@ -1685,7 +1685,7 @@ export type Database = {
 { Args: { "p_clave"?: string,"p_pedidos"?: Json,"p_pendiente": string,"p_respuesta": string,"p_texto"?: string }; Returns: Json
                            },
 "fn_contestar_material":
-{ Args: { "p_estancia": string,"p_material"?: string,"p_requiere": boolean }; Returns: Json
+{ Args: { "p_clave"?: string,"p_estancia": string,"p_material"?: string,"p_requiere": boolean,"p_visto"?: Json }; Returns: Json
                            },
 "fn_corregir_diagnostico":
 { Args: { "p_complemento": string,"p_diagnostico_cie10": string,"p_estancia": string,"p_lado"?: Database["public"]['Enums']["lado_diagnostico"],"p_version"?: number }; Returns: Json
@@ -2101,7 +2101,7 @@ export type Database = {
 { Args: { "p_cirugia": string,"p_estancia": string }; Returns: Json
                            },
 "fn_material_no_requiere":
-{ Args: { "p_estancia": string }; Returns: Json
+{ Args: { "p_clave"?: string,"p_estancia": string,"p_visto"?: Json }; Returns: Json
                            },
 "fn_mesa_adelantar":
 { Args: { "p_adelantar": boolean,"p_ref_id": string,"p_ref_tipo": string }; Returns: Json
@@ -2576,7 +2576,7 @@ export type Database = {
 { Args: { "p_estancia": string,"p_requiere": boolean }; Returns: Json
                            },
 "fn_responder_material":
-{ Args: { "p_fecha": string,"p_no_tengo": (string)[],"p_nota"?: string,"p_solicitud": string,"p_tengo": (string)[] }; Returns: Json
+{ Args: { "p_clave"?: string,"p_fecha": string,"p_no_tengo": (string)[],"p_nota"?: string,"p_solicitud": string,"p_tengo": (string)[],"p_visto"?: Json }; Returns: Json
                            },
 "fn_restablecer_pin":
 { Args: { "persona": string }; Returns: undefined
@@ -3345,6 +3345,9 @@ export type Database = {
 "material_poner_opciones":
 { Args: { "m": Omit<Database["public"]['Tables']["solicitudes_material"]['Row'], Database["public"]['Tables']["solicitudes_material"]['ComputedFields']>,"p_opciones": Json,"p_quien": string }; Returns: number
                            },
+"material_quitar_pendientes":
+{ Args: { "p_estancia": string,"p_servicio": string }; Returns: undefined
+                           },
 "material_recalcular":
 { Args: { "p_solicitud": string }; Returns: Database["public"]['Tables']["solicitudes_material"]['Row']
                           SetofOptions: {
@@ -3367,6 +3370,9 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"material_respuesta_protegida":
+{ Args: { "p_mias": (string)[],"p_nota": string,"p_servicio": string,"p_tengo": (string)[],"p_visto": Json }; Returns: Record<string, unknown>
+                           },
 "material_salida":
 { Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']> }; Returns: string
                            },

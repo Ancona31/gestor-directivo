@@ -1,4 +1,5 @@
 import { codigoDeSqlstate, type ErrorDeBase } from "@/lib/datos/errores";
+import { choqueDeError, type Visto } from "@/lib/dominio/guardado";
 import { consultaSuficiente, normalizarConsulta } from "@/lib/material/claves";
 import { repartosDe } from "@/lib/material/contratos";
 import {
@@ -34,6 +35,7 @@ import {
   nulo,
   type ClienteSupabase,
   type Resultado,
+  type ResultadoConChoque,
   type Salida,
 } from "./comun";
 
@@ -198,16 +200,39 @@ export async function marcarValeImpreso(
   return lectura({ ok: true, valor: undefined });
 }
 
-/** «No requiere material», de un paciente de Piso sin pedido; aunque antes se dijera «Sí» (1292). */
+/** «¿Requiere material?» como se veía; null: sin contestar. */
+export interface RequiereVisto {
+  requiere_material: boolean | null;
+}
+
+/**
+ * «No requiere material», de un paciente de Piso sin pedido; aunque antes se dijera «Sí» (1292). `visto`: lo que la ficha
+ * enseñaba; si otra persona contestó después, no se guarda y se dice quién (1440). `clave`: una por intento.
+ */
 export async function noRequiere(
   cliente: ClienteSupabase,
   estanciaId: string,
-): Promise<Salida<undefined>> {
-  if (!esId(estanciaId)) return mal(DATOS);
-  const { error } = await cliente
-    .schema("app")
-    .rpc("fn_material_no_requiere", { p_estancia: estanciaId });
-  if (error) return fallo(error, mensaje(error, NO_SE_PUDO));
+  visto: Visto<RequiereVisto>,
+  clave: string,
+): Promise<{ resultado: ResultadoConChoque; refrescar: boolean }> {
+  const requiere = visto?.requiere_material;
+  if (!esId(estanciaId) || !esId(clave) || (requiere !== null && typeof requiere !== "boolean"))
+    return mal(DATOS);
+  const { error } = await cliente.schema("app").rpc("fn_material_no_requiere", {
+    p_estancia: estanciaId,
+    p_visto: { requiere_material: requiere },
+    p_clave: clave,
+  });
+  if (error) {
+    // Sin refrescar: primero elige cuál queda.
+    const choque = choqueDeError(error);
+    if (choque)
+      return {
+        resultado: { ok: false, error: "Alguien ya contestó que sí requiere.", choque },
+        refrescar: false,
+      };
+    return fallo(error, mensaje(error, NO_SE_PUDO));
+  }
   return escrito({ ok: true, valor: undefined });
 }
 
