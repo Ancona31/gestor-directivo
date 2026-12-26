@@ -1,15 +1,17 @@
 <!DOCTYPE html>
 <html lang="es-MX"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Enlace de la programación quirúrgica</title>
-<meta name="claude:search" content="Maqueta con tres opciones de la página pública donde un hospital consulta su programación quirúrgica: por sala, por hora y con mapa del día. Se cambia el estado, el dispositivo y claro u oscuro, y se ve la hoja impresa de cada una. También la pantalla para compartir, apagar o cambiar el enlace. Datos inventados.">
+<meta name="claude:search" content="Maqueta de la página pública donde un hospital consulta su programación quirúrgica: tabla con la sala, el turno y el horario a la izquierda, y tarjetas por sala en el teléfono. Se cambia el estado, el dispositivo y claro u oscuro, y se ve la hoja impresa. Abajo, plegadas, tres opciones anteriores y la hoja para compartir el enlace. Datos inventados.">
 <style>
-:root{color-scheme:light dark;
+:root{color-scheme:light;
 --fondo:light-dark(#f2f2f7,#000);--sup:light-dark(#fff,#1c1c1e);--sup2:light-dark(#fff,#2c2c2e);--mesa:light-dark(#dcdce2,#111113);
 --tx:light-dark(#000,#fff);--t2:light-dark(#58585d,#aeaeb2);--sep:light-dark(rgb(60 60 67/.17),rgb(84 84 88/.6));
 --rel:light-dark(rgb(118 118 128/.12),rgb(118 118 128/.26));--ac:light-dark(#0060c9,#4aa3ff);--acs:#0071e3;--acsu:light-dark(#dcebff,#13314f);
 --ver:light-dark(#1b7a34,#30d158);--versu:light-dark(#dff6e4,#1d3a25);--nar:light-dark(#a33f00,#ffb340);--narsu:light-dark(#ffeed6,#42301a);--roj:light-dark(#c4140c,#ff7a72);--rojsu:light-dark(#ffe0de,#4a1d1b);
 --res:linear(0,.0528,.1674,.3008,.4308,.5468,.6452,.7259,.7905,.8412,.8806,.9107,.9336,.9509,.9638,.9734,.9805,.9858,.9896,.9925,.9945,.996,.9971,.9979,1)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+/* El modo vive en <body>: no depende del aparato ni del tema del visor. */
+body,body *{color-scheme:light}body[data-modo=dark],body[data-modo=dark] *{color-scheme:dark}
+body[data-modo] .hj,body[data-modo] .hj *{color-scheme:light}
 *{box-sizing:border-box;margin:0;min-width:0}
 [hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%}
@@ -47,6 +49,17 @@ option{background:var(--sup2);color:var(--tx)}
 @media(max-width:600px){#ctl>*{width:100%}#ctl select{width:100%}.seg button{flex:1 1 auto;padding:0 10px}}
 #aviso{position:fixed;inset:auto 16px 20px;margin:auto;width:max-content;max-width:calc(100% - 32px);z-index:50;background:light-dark(#1c1c1e,#f2f2f7);color:light-dark(#fff,#000);padding:12px 18px;border-radius:18px;font-size:.9375rem}
 
+.top{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between}
+#s-tema{background:var(--sup);padding:4px;border-radius:20px;box-shadow:0 0 0 1.5px light-dark(#8a8a8e,#8e8e93)}
+#s-tema button{min-height:52px;min-width:124px;padding:0 18px;border-radius:16px;font-size:1.0625rem;display:inline-flex;gap:9px;align-items:center;justify-content:center}
+#s-tema [aria-pressed=true]{background:var(--acs);color:#fff;box-shadow:none}
+.como{text-align:center;margin-bottom:12px}.como b{display:block;font-size:1.125rem}
+.pl{margin-top:22px;background:var(--fondo);border-radius:20px;box-shadow:0 0 0 .5px var(--sep)}
+.pl>summary{min-height:56px;padding:14px 18px;font-weight:600;font-size:1.0625rem}.pl>div{padding:4px 18px 20px}.pl>div>.seg{width:max-content;max-width:100%;margin-bottom:16px}
+.pl p.nt{color:var(--t2);max-width:80ch;margin-bottom:12px}
+.vj{overflow-x:auto;margin-bottom:20px}.vj table{border-collapse:collapse;font-size:.875rem;min-width:760px;width:100%;background:var(--sup)}.vj td,.vj th{border:1px solid var(--sep);padding:7px 9px;text-align:left;vertical-align:top}.vj th{font-weight:600;color:var(--t2)}.vj .g{font-weight:600}
+@media(max-width:600px){#s-tema{width:100%}#s-tema button{flex:1;min-width:0}}
+
 /* ── La página pública ── */
 .ep{container:ep/inline-size;background:var(--fondo);color:var(--tx);min-height:100%}
 .cab{background:var(--sup);border-bottom:.5px solid var(--sep);padding:16px 16px 14px}
@@ -81,7 +94,7 @@ option{background:var(--sup2);color:var(--tx)}
 .mk .cambio{background:var(--narsu);color:var(--nar)}.mk .nueva{background:var(--versu);color:var(--ver)}.mk .quitada{background:var(--rojsu);color:var(--roj)}
 .q .pac,.q .px,.q time{text-decoration:line-through;color:var(--t2)}
 .c{overflow-wrap:break-word;font-size:.9375rem}.c .pac{font-size:1.0625rem;font-weight:600;line-height:1.25;display:block}.c .px{display:block;margin:1px 0 2px}.c .mas,.c .an{display:block;color:var(--t2)}
-.c time{font-weight:600;font-size:1.0625rem;line-height:1.25}.c time small{font-weight:400}
+.rw i{font-style:normal}.c time{font-weight:600;font-size:1.0625rem;line-height:1.25}.c time small{font-weight:400}
 .nada{padding:52px 20px;text-align:center}.nada .i{width:44px;height:44px;color:var(--t2);stroke-width:1.5}.nada h2{font-size:1.375rem;letter-spacing:-.03em;font-weight:700;margin:10px 0 6px}.nada p{color:var(--t2);max-width:38ch;margin:0 auto}
 .fin{text-align:center;color:var(--t2);font-size:.8125rem}
 @container ep (min-width:760px){.cab{padding:22px 32px 18px}.cpo{padding:22px 32px 40px;max-width:1424px}.fil{width:auto;max-width:600px}.fil select{flex:0 1 auto}.fil select:last-child{flex:none}
@@ -96,6 +109,29 @@ option{background:var(--sup2);color:var(--tx)}
 .sala header{display:flex;gap:10px;justify-content:space-between;align-items:baseline;padding:13px 16px 11px}.sala h3{font-size:1.375rem;line-height:1.12;letter-spacing:-.03em;font-weight:700}.sala header span{flex:none;color:var(--t2);font-size:.9375rem;white-space:nowrap}
 .sala h4{padding:6px 16px;background:var(--rel);font-size:.9375rem}
 .sala .c{display:grid;grid-template-columns:3.4rem minmax(0,1fr);gap:0 10px;padding:12px 16px}.sala .c+.c{border-top:.5px solid var(--sep)}
+/* La elegida: hasta 767, tarjetas por sala (opción A); desde 768, tabla con la sala a la izquierda; desde 1200, cada dato en su columna */
+.gran{display:none}.chi{display:grid;gap:14px}.ep[data-op=t] [data-s=sala]{display:none}
+@container ep (min-width:768px){.chi{display:none}.gran{display:block}.ep[data-op=t] [data-s=sala]{display:block}
+.tb{overflow:clip}.tb .hd{display:grid;grid-template-columns:136px minmax(0,1fr);position:sticky;top:0;z-index:4;background:var(--sup);border-bottom:2.5px solid light-dark(#8a8a8e,#8e8e93);font-size:.9375rem;font-weight:600}.tb .hd>span{padding:12px 6px 11px 16px}
+.gp{display:grid;grid-template-columns:136px minmax(0,1fr)}.gp+.gp{border-top:.5px solid var(--sep)}.gp.ns+.gp.ns,.gp+.gp.ns{border-top:2.5px solid light-dark(#8a8a8e,#8e8e93)}
+.sa{background:light-dark(#ececf1,#2c2c2e);padding:12px 6px 12px 16px}.sa>div{position:sticky;top:58px}
+.sa b{display:block;font-size:1.375rem;line-height:1.12;letter-spacing:-.03em;font-weight:700}.sa.lg b{font-size:1.0625rem}
+.sa span{display:block;font-weight:600;margin-top:5px}.sa small{color:var(--tx);font-size:.9375rem;white-space:nowrap}
+.rw+.rw{border-top:.5px solid var(--sep)}
+.rw,.tb .hd>div{display:grid;grid-template-columns:3.3rem minmax(0,1fr) minmax(0,1.25fr) minmax(0,1fr);gap:0 14px;padding:12px 14px;align-items:baseline;overflow-wrap:break-word;font-size:.9375rem}
+.tb[data-o=cir] :is(.rw,.hd>div){grid-template-columns:3.3rem minmax(0,1.25fr) minmax(0,1fr) minmax(0,1fr)}
+.rw time{font-weight:700;font-size:1.125rem;line-height:1.2;letter-spacing:-.02em}.rw time small{font-size:.9375rem;font-weight:400;letter-spacing:0}
+.rw .pac{display:block;font-size:1.0625rem;font-weight:600;line-height:1.25}.rw .cx,.rw .x{display:block}.rw .x{color:var(--t2)}
+.tb[data-o=cir] .cx{font-weight:600}.rw.q .cx{text-decoration:line-through;color:var(--t2)}
+.rw .mk{grid-column:1/-1;order:9;margin-top:6px}.hd .h3{display:none!important}}
+@container ep (min-width:1200px){.gp,.tb .hd{grid-template-columns:172px minmax(0,1fr)}.sa,.tb .hd>span{padding-left:20px}.sa b{font-size:1.5rem}
+.rw,.tb .hd>div{grid-template-columns:7.6rem 13rem 5.2rem minmax(0,1fr) 3.4rem 9.8rem 10.4rem;gap:0 16px;padding:12px 18px}
+.tb[data-o=cir] :is(.rw,.hd>div){grid-template-columns:7.6rem minmax(0,1fr) 13rem 5.2rem 9.8rem 3.4rem 10.4rem}
+.hd .h3{display:grid!important}.hd .h2{display:none!important}.rw>div{display:contents}.rw .x{color:var(--tx)}.rw i{display:none}
+.rw time{white-space:nowrap}.rw time small{display:inline}.rw time small::before{content:"–"}
+.rw :is(.pac,.pro,.cx,.srv,.ciru,.ane),.rw>time{grid-row:1}.rw .mk{grid-row:2}
+.pac{grid-column:2}.pro{grid-column:3}.cx{grid-column:4}.srv{grid-column:5}.ciru{grid-column:6}.ane{grid-column:7}
+.tb[data-o=cir] .cx{grid-column:2}.tb[data-o=cir] .pac{grid-column:3}.tb[data-o=cir] .pro{grid-column:4}.tb[data-o=cir] .ciru{grid-column:5}.tb[data-o=cir] .srv{grid-column:6}}
 /* B · por hora */
 .lista{overflow:clip}.lista h3{position:sticky;top:0;z-index:3;padding:9px 16px;background:light-dark(#e9e9ee,#2c2c2e);font-size:1rem;display:flex;justify-content:space-between}.lista h3 span{font-weight:400;color:var(--t2)}
 .lista .c{display:grid;grid-template-columns:4.4rem minmax(0,1fr);gap:0 12px;padding:13px 16px}.lista .c+.c{border-top:.5px solid var(--sep)}
@@ -144,7 +180,7 @@ option{background:var(--sup2);color:var(--tx)}
 .dir{display:grid;gap:24px;grid-template-columns:auto minmax(0,1fr);align-items:start}@media(max-width:1000px){.dir{grid-template-columns:minmax(0,1fr)}}
 
 /* ── La hoja impresa: siempre clara ── */
-.hj{color-scheme:light;background:#fff;color:#000;position:relative;display:flex;flex-direction:column;overflow:hidden;font:12px/1.27 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Inter,sans-serif;letter-spacing:0;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+.hj{background:#fff;color:#000;position:relative;display:flex;flex-direction:column;overflow:hidden;font:12px/1.27 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Inter,sans-serif;letter-spacing:0;print-color-adjust:exact;-webkit-print-color-adjust:exact}
 .hj.h{width:1056px;height:815px;padding:30px 34px 26px;page:hor}.hj.v{width:816px;height:1055px;padding:34px 34px 28px;page:ver}
 @page{margin:0;size:letter}@page hor{size:letter landscape;margin:0}@page ver{size:letter portrait;margin:0}
 .hj .hc{display:grid;grid-template-columns:62px minmax(0,1fr) auto;gap:14px;align-items:center;padding-bottom:10px}.hj .logo{width:62px;height:62px}
@@ -155,6 +191,7 @@ option{background:var(--sup2);color:var(--tx)}
 .hj .g{background:#e4e4e4;padding:4px 6px;font-size:13px;border-bottom:.75px solid #555}
 .hj .f>*{overflow-wrap:break-word}.hj .f time b{font-size:13.5px}.hj .f .p{font-weight:600;font-size:12.5px}
 .hj .m{border:2.5px solid #000;border-top-width:0}.hj .mf{background:#000;color:#fff;padding:3px 8px}.hj .m .f{border:0}
+.hj .gt{display:grid;grid-template-columns:108px minmax(0,1fr);border-bottom:.75px solid #888}.hj .gt.ns{border-top:2px solid #000}.hj .ct+.gt.ns{border-top:0}.hj .st{background:#e4e4e4;padding:6px 7px;border-right:1px solid #555;font-size:12px}.hj .st b{display:block;font-size:16px;line-height:1.1;font-weight:700}.hj .st.lg b{font-size:12.5px}.hj .st span{display:block;font-weight:600;margin-top:3px}.hj .gt .f:last-child{border-bottom:0}.hj .ct.tt{grid-template-columns:108px minmax(0,1fr);padding:0;column-gap:0}.hj .tt>span{padding:5px 7px}.hj .tt>div{display:grid;column-gap:10px;padding:5px 6px}
 .hj .q .f{color:#333}.hj .q .f>*{text-decoration:line-through}
 .hj .cu{flex:1;min-height:0}.hj .pp{border-top:1px solid #000;padding-top:6px;display:flex;justify-content:space-between;gap:14px;font-size:11px}
 .hj .vac{height:100%;display:grid;place-items:center;border:1px solid #888;font-size:20px;font-weight:600}
@@ -168,14 +205,16 @@ option{background:var(--sup2);color:var(--tx)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 <div id="mesa">
-<header><h1>Enlace de la programación: tres opciones</h1><p>Mismos datos, distinto orden. Todo es inventado: hospital, logo y personas.</p></header>
+<header class="top"><div><h1>Programación por sala</h1><p>Todo es inventado: hospital, logo y personas.</p></div><div class="seg" id="s-tema" role="group" aria-label="Claro u oscuro"></div></header>
 <div id="ctl">
-<fieldset><span>Qué ver</span><div class="seg" id="s-op"></div></fieldset>
-<label>Estado<select id="s-est"></select></label>
 <fieldset><span>Dónde se ve</span><div class="seg" id="s-disp"></div></fieldset>
-<fieldset><span>Apariencia</span><div class="seg" id="s-tema"></div></fieldset>
+<label>Estado<select id="s-est"></select></label>
+<fieldset><span>Primera columna después de la hora</span><div class="seg" id="s-orden"></div></fieldset>
 </div>
-<div id="lienzo"></div>
+<div id="nueva"></div>
+<details class="pl" id="p-antes"><summary>Cómo estaba antes</summary><div id="antes"></div></details>
+<details class="pl" id="p-tres"><summary>Las tres opciones anteriores</summary><div><div class="seg" id="s-op"></div><div id="lienzo"></div></div></details>
+<details class="pl" id="p-dir"><summary>La hoja para compartir el enlace</summary><div id="compartir"></div></details>
 </div>
 <div id="aviso" role="status" hidden></div><div id="papel"></div><div id="medir" aria-hidden="true"></div>
 <script>
@@ -219,6 +258,8 @@ f('Sala 6',M,'08:30','12:29','CV','Cama 601','Fernando Ficticio Baeza','Derivaci
 f('Sala 6',N,'20:30','22:29','TyO','Cama 317','Nicolás Modelo Ek','Fijación interna de radio distal izquierdo',null,null),
 f(AMB,M,'08:00','09:29','CPR','Externo','Marisol Prueba Aké','Colonoscopia con polipectomía','Dr. Joel Ficticio Ruz',MM),
 f(AMB,M,'10:00','11:29','CPR','Externo','Gabriel Muestra Tuz','Hemorroidectomía','Dr. Joel Ficticio Ruz',MM)];
+/* Jornada de cataratas: una sala que no cabe en una hoja. */
+const h2=m=>String(m/60|0).padStart(2,'0')+':'+String(m%60).padStart(2,'0'),CAT=['Rosa Ficticia Medina','Jacinto Modelo Yam','Eulalia Muestra Poot','Bernardo Ejemplo Cituk','Celestina Prueba Dzib','Fidel Modelo Canché','Aurora Ficticia Pat','Gonzalo Muestra Uicab','Herminia Ejemplo Tzab','Leandro Prueba Balam','Matilde Modelo Cauich','Porfirio Ficticio Noh','Ramona Muestra Chi','Silverio Ejemplo May','Tomasa Prueba Huh','Ubaldo Modelo Tec','Victoria Ficticia Kú','Wilfrido Muestra Xool'].map((n,i)=>{const a=450+i*30;return f('Sala 5',a<840?M:V,h2(a),h2(a+29),'OFT','Externo',n,`Facoemulsificación con lente intraocular, ojo ${i%2?'izquierdo':'derecho'}`,'Dra. Irma Prueba Salas',PF)});
 const D=(fecha,v,lib,filas)=>({fecha,v,lib,filas});
 const vie=D(15,1,'jue 14 ene, 14:04',VIE),pq='vie 15 ene, 14:06',sab=D(16,1,pq,SAB),dom=D(17,1,pq,[]),lun1=D(18,1,pq,LUN()),lun2=D(18,2,'vie 15 ene, 17:40',LUN(1));
 const ESTADOS={
@@ -228,17 +269,19 @@ uno:['Un solo día, con cambios sin liberar',[{...vie,porLib:1}],0],
 vacio:['Día sin cirugías',[vie,sab,dom,lun1],2],
 cambios:['Con cambios y «YA NO VA»',[vie,sab,dom,lun2],3],
 nueva:['Sale versión nueva mientras la miras',[vie,sab,dom,lun2],3],
+larga:['Una sala con muchas cirugías',[vie,sab,dom,D(18,1,pq,[...LUN().filter(c=>c.sala!=='Sala 5'),...CAT])],3],
 nada:['Nada liberado todavía',[],0],
 apagada:['Enlace apagado o cambiado',[],0]};
 const OPS={
 a:['Por sala','Cada sala es una tarjeta. Responde «¿qué va en esta sala?». Se imprime horizontal, en el orden de la hoja oficial.'],
 b:['Por hora','Una sola lista en orden de reloj, con la sala junto a la hora. Responde «¿qué sigue y dónde?». Se imprime vertical.'],
 c:['Mapa y detalle','Primero el día completo de un vistazo; al tocar una cirugía se abre lo demás. Se imprime con mapa y lista numerada.']};
-const S={op:'todas',disp:'tel390',est:'lleno',tema:document.documentElement.dataset.theme||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light'),dir:'on',token:0};
-let P={};const reinicia=()=>{for(const k of 'abc')P[k]={dia:ESTADOS[S.est][2],sala:'',serv:'',solo:false,av:S.est==='nueva'}};
+/* Abre siempre en claro: ni el aparato ni el visor lo cambian; solo el botón. */
+const S={op:'todas',disp:innerWidth<700?'tel390':'pc',est:'lleno',tema:'light',orden:'pac',dir:'on',token:0};
+let P={};const reinicia=()=>{for(const k of 'tabc')P[k]={dia:ESTADOS[S.est][2],sala:'',serv:'',solo:false,av:S.est==='nueva'}};
 const liberados=()=>ESTADOS[S.est][1];
 /* ── Piezas ── */
-const T={imp:'<path d="M7 8V3h10v5M7 17H4v-7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v7h-3M7 14h10v7H7z"/>',lap:'<path d="M4 20l1-5L16 4l4 4L9 19zM14 6l4 4"/>',rel:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',can:'<rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',cam:'<path d="M12 3l9 9-9 9-9-9z"/>',mas:'<path d="M12 5v14M5 12h14"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',chv:'<path d="M9 5l7 7-7 7"/>',rep:'<path d="M4 11a7 7 0 0 1 12-4l3 3M19 5v5h-5M20 13a7 7 0 0 1-12 4l-3-3M5 19v-5h5"/>',cop:'<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',com:'<path d="M12 15V3M8 7l4-4 4 4M6 11v9h12v-9"/>',cal:'<rect x="4" y="5" width="16" height="16" rx="3"/><path d="M4 10h16M8 3v4M16 3v4"/>'};
+const T={imp:'<path d="M7 8V3h10v5M7 17H4v-7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v7h-3M7 14h10v7H7z"/>',lap:'<path d="M4 20l1-5L16 4l4 4L9 19zM14 6l4 4"/>',rel:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',can:'<rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',cam:'<path d="M12 3l9 9-9 9-9-9z"/>',mas:'<path d="M12 5v14M5 12h14"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',chv:'<path d="M9 5l7 7-7 7"/>',rep:'<path d="M4 11a7 7 0 0 1 12-4l3 3M19 5v5h-5M20 13a7 7 0 0 1-12 4l-3-3M5 19v-5h5"/>',cop:'<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',com:'<path d="M12 15V3M8 7l4-4 4 4M6 11v9h12v-9"/>',sol:'<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>',lun:'<path d="M20 14A8.500 8.500 0 0 1 10 4a8.500 8.500 0 1 0 10 10z"/>',cal:'<rect x="4" y="5" width="16" height="16" rx="3"/><path d="M4 10h16M8 3v4M16 3v4"/>'};
 const I=n=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${T[n]}</svg>`;
 const LOGO='<svg class="logo" viewBox="0 0 64 64" role="img" aria-label="Logo del hospital"><circle cx="32" cy="32" r="30" fill="#fff" stroke="#12525e" stroke-width="3"/><path d="M21 34a11 11 0 0 1 22 0z" fill="#e0912f"/><path d="M32 13v6M18.500 19.500l4 4.500M45.500 19.500l-4 4.500" stroke="#e0912f" stroke-width="3" stroke-linecap="round"/><path d="M5.500 41C13 33 19 31 26 37s13 5 32.500 1.500A27.500 27.500 0 0 1 5.500 41z" fill="#12525e"/><path d="M29.500 43h5v4h4v5h-4v4h-5v-4h-4v-5h4z" fill="#fff"/></svg>';
 const DS=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'],ds=n=>DS[new Date(2027,0,n).getDay()],may=s=>s[0].toUpperCase()+s.slice(1),largo=n=>`${ds(n)} ${n} de enero`,cta=(n,u)=>`${n} ${u}${n===1?'':'s'}`;
@@ -255,20 +298,24 @@ const cambios=d=>d.filas.filter(c=>c.marca);
 function pagina(op){
  const p=P[op],dd=liberados(),d=dd[p.dia];
  const cab=(tit,extra='')=>`<header class="cab"><div><div class="fila"><div class="hos">${LOGO}<b>${H}</b></div><h1>${tit}</h1>${extra}</div>`;
- if(!d)return`<div class="ep">${S.est==='nada'?`${cab('Programación quirúrgica')}</div></header>`:''}<div class="cpo"><div class="tar nada">${S.est==='nada'?`${I('cal')}<h2>Todavía no hay programación liberada</h2><p>En cuanto se libere, aparece aquí sola. Guarda esta dirección: siempre es la misma.</p>`:`${I('can')}<h2>Este enlace no está activo</h2><p>Pide el actual a quien te lo compartió.</p>`}</div></div></div>`;
+ if(!d)return`<div class="ep" data-op="${op}">${S.est==='nada'?`${cab('Programación quirúrgica')}</div></header>`:''}<div class="cpo"><div class="tar nada">${S.est==='nada'?`${I('cal')}<h2>Todavía no hay programación liberada</h2><p>En cuanto se libere, aparece aquí sola. Guarda esta dirección: siempre es la misma.</p>`:`${I('can')}<h2>Este enlace no está activo</h2><p>Pide el actual a quien te lo compartió.</p>`}</div></div></div>`;
  const imp=dd.length>1?`<details class="imp"><summary class="btn">${I('imp')}Imprimir</summary><div><button data-a="imp" data-v="dia">Solo este día<small>${may(largo(d.fecha))}</small></button><button data-a="imp" data-v="todo">Los ${dd.length} días<small>${may(rango(dd))}</small></button></div></details>`:`<button class="btn solo" data-a="imp" data-v="dia">${I('imp')}Imprimir</button>`;
  const dias=dd.length>1?`<div class="dias" role="group" aria-label="Día">${dd.map((x,i)=>`<button data-a="dia" data-v="${i}" aria-pressed="${i===p.dia}"><small>${x.fecha===15?'Hoy':x.fecha===16?'Mañana':may(ds(x.fecha))}</small><b>${x.fecha} ene</b></button>`).join('')}</div>`:'';
  const L=d.filas.filter(c=>(!p.serv||c.serv===p.serv)&&(!p.sala||c.sala===p.sala)&&(!p.solo||c.marca)),nk=cambios(d).length;
  const sel=(k,t,v)=>`<select aria-label="${t}" data-s="${k}"><option value="">${t}: ${k==='sala'?'todas':'todos'}</option>${v.map(x=>`<option${p[k]===x?' selected':''}>${x}</option>`).join('')}</select>`;
- const fil=d.filas.length>1?`<div class="fil">${op==='b'?sel('sala','Sala',porSala(d.filas).map(g=>g[0])):''}${sel('serv','Servicio',[...new Set(d.filas.map(c=>c.serv))].sort())}</div>`:'';
+ const fil=d.filas.length>1?`<div class="fil">${'tb'.includes(op)?sel('sala','Sala',porSala(d.filas).map(g=>g[0])):''}${sel('serv','Servicio',[...new Set(d.filas.map(c=>c.serv))].sort())}</div>`:'';
  const n=d.filas.filter(va).length,cu=t=>d.filas.filter(c=>c.marca?.[0]===t).length;
  const partes=[[cu('cambio'),'cambió','cambiaron'],[cu('nueva'),'es nueva','son nuevas'],[cu('quitada'),'ya no va','ya no van']].filter(x=>x[0]).map(x=>x[0]===1?`una ${x[1]}`:`${x[0]} ${x[2]}`);
  const av=(p.av&&nk?`<div class="av ya" role="status">${I('rep')}<div><b>Acaba de salir la versión ${d.v} del ${ds(d.fecha)} ${d.fecha}</b>Ya es la que estás viendo.</div><button class="btn" data-a="cerrar">Entendido</button></div>`:'')
  +(d.porLib?`<div class="av">${I('rel')}<div><b>Hay cambios que aún no se liberan</b>Esta es la última versión liberada. Se actualiza sola cuando salga la siguiente.</div></div>`:'')
  +(nk?`<div class="av">${I('lap')}<div><b>${cta(nk,'cambio')} contra la versión ${d.v-1}</b>${may(partes.join(', ').replace(/, ([^,]*)$/,' y $1'))}.</div><button class="btn" data-a="solo">${p.solo?'Ver todas':'Ver solo los cambios'}</button></div>`:'');
  const vacio=`<div class="tar nada">${I('cal')}<h2>${d.filas.length?'Nada con ese filtro':'Sin cirugías programadas'}</h2><p>${d.filas.length?'':`El ${largo(d.fecha)} ya está liberado y no tiene cirugías.`}</p></div>`;
- return`<div class="ep">${cab(`<span>Programación quirúrgica</span><span>${rango(dd)}</span>`,imp)}${dias}</div></header><div class="cpo">${av}<div class="dia"><div><h2>${may(largo(d.fecha))}</h2><p>${n?cta(n,'cirugía')+' · ':''}<b>Versión ${d.v}</b> · liberada ${d.lib}</p></div>${fil}</div>${L.length?VISTA[op](L,d):vacio}<p class="fin">Solo lectura. Aquí siempre está lo último liberado.</p></div></div>`}
+ return`<div class="ep" data-op="${op}">${cab(`<span>Programación quirúrgica</span><span>${rango(dd)}</span>`,imp)}${dias}</div></header><div class="cpo">${av}<div class="dia"><div><h2>${may(largo(d.fecha))}</h2><p>${n?cta(n,'cirugía')+' · ':''}<b>Versión ${d.v}</b> · liberada ${d.lib}</p></div>${fil}</div>${L.length?VISTA[op](L,d):vacio}<p class="fin">Solo lectura. Aquí siempre está lo último liberado.</p></div></div>`}
+const HT={mat:'07:30–14:00',ves:'14:00–20:30',noc:'20:30–07:00'};
+const TIT={pac:['Hora','Paciente','Viene de','Cirugía','Serv.','Cirujano','Anestesiólogo'],cir:['Hora','Cirugía','Paciente','Viene de','Cirujano','Serv.','Anestesiólogo']},TIT2={pac:['Hora','Paciente','Cirugía','Cirujano y anestesiólogo'],cir:['Hora','Cirugía','Paciente','Cirujano y anestesiólogo']};
 const VISTA={
+t(L,d){const o=S.orden,sp=x=>x.map(y=>`<span>${y}</span>`).join('');
+ return`<div class="chi">${VISTA.a(L,d)}</div><section class="tar tb gran" data-o="${o}"><div class="hd" aria-hidden="true"><span>Sala y turno</span><div class="h2">${sp(TIT2[o])}</div><div class="h3">${sp(TIT[o])}</div></div>${porSala(L).map(([s,x])=>grupos(x,'turno').map(([t,y],i)=>`<div class="gp${i?'':' ns'}"><div class="sa${s.length>14?' lg':''}"><div><b>${s}</b><span>${TUR(t,d.fecha)}</span><small>${HT[t]}</small></div></div><div>${y.map(c=>{const cp=`<div class="cp"><b class="pac">${c.pac}</b><span class="x pro">${c.proc}</span></div>`,cc=`<div class="cc"><span class="cx">${c.px}</span><span class="x srv">${c.serv}</span></div>`;return`<div class="rw${Q(c)}"><time>${c.ini}<small>${c.fin}</small></time>${o==='cir'?cc+cp:cp+cc}<div class="cd"><span class="x ciru" style="color:var(--tx)">${c.cir||''}</span>${c.ane?`<span class="x ane"><i>Anest.: </i>${c.ane}</span>`:''}</div>${marca(c)}</div>`}).join('')}</div></div>`).join('')).join('')}</section>`},
 a(L,d){const G=porSala(L);
  return`${G.length>1?`<nav class="idx" aria-label="Ir a la sala">${G.map(([s,x],i)=>`<button data-a="ir" data-v="s${i}"${s.length>14?' class="lg"':''}>${s}<small>${cta(x.filter(va).length,'cirugía')}</small></button>`).join('')}</nav>`:''}<div class="salas">${G.map(([s,x],i)=>`<section class="tar sala" data-id="s${i}" style="overflow:hidden"><header><h3>${s}</h3><span>${cta(x.filter(va).length,'cirugía')}</span></header>${grupos(x,'turno').map(([t,y])=>`<h4>${TUR(t,d.fecha)}</h4><ul>${y.map(c=>`<li class="c${Q(c)}"><time>${c.ini}<small>${c.fin}</small></time><div>${marca(c)}<b class="pac">${c.pac}</b><span class="px">${c.px}</span><span class="mas">${[c.serv,c.proc,c.cir].filter(Boolean).join(' · ')}</span>${c.ane?`<span class="an">Anestesia: ${c.ane}</span>`:''}</div></li>`).join('')}</ul>`).join('')}</section>`).join('')}</div>`},
 b(L,d){let ya=d.fecha!==15;
@@ -278,19 +325,37 @@ c(L,d){const k=L.filter(va),O=[...L].sort(cmp);
 const min=h=>+h.slice(0,2)*60+ +h.slice(3);
 function mapa(k,O,hoy,papel){
  const a=Math.floor(Math.min(...k.map(c=>min(c.ini)))/60),b=Math.ceil(Math.max(...k.map(c=>min(c.fin)+1))/60),W=(b-a)*60,x=m=>((m-a*60)/W*100).toFixed(2)+'%',paso=b-a>9?3:2,h=[];for(let i=a;i<=b;i++)if(i===a||i===b||((i-a)%paso===0&&b-i>=2))h.push(i);
- return`<div class="renglon"><span></span><div class="eje">${h.map(i=>`<span style="left:${x(i*60)}">${i} h</span>`).join('')}</div></div>`+porSala(k).map(([s,L])=>`<div class="renglon"><div class="t">${s}</div><div class="pista" style="--paso:${100/(b-a)}%">${L.map(c=>{const e=papel?'i':'button',n=O.indexOf(c);return`<${e} class="${c.marca?.[0]||''}" style="left:${x(min(c.ini))};width:calc(${((min(c.fin)+1-min(c.ini))/W*100).toFixed(2)}% - 2px)" ${papel?'':`data-a="abre" data-v="d${n}" aria-label="${c.ini}, ${c.sala}, ${c.serv}, ${c.pac}"`}>${papel?n+1:c.serv}</${e}>`}).join('')}${hoy&&!papel&&920<b*60&&920>a*60?`<span class="ya" style="left:${x(920)}" title="Ahora, 15:20"></span>`:''}</div></div>`).join('')}
+ return`<div class="renglon"><span></span><div class="eje">${h.map(i=>`<span style="left:${x(i*60)}">${i} h</span>`).join('')}</div></div>`+porSala(k).map(([s,L])=>`<div class="renglon"><div class="t">${s}</div><div class="pista" style="--paso:${100/(b-a)}%">${L.map(c=>{const e=papel?'i':'button',n=O.indexOf(c);return`<${e} class="${c.marca?.[0]||''}" style="left:${x(min(c.ini))};width:calc(${((min(c.fin)+1-min(c.ini))/W*100).toFixed(2)}% - 2px)" ${papel?'':`data-a="abre" data-v="d${n}" aria-label="${c.ini}, ${c.sala}, ${c.serv}, ${c.pac}"`}>${papel?n+1:min(c.fin)-min(c.ini)<45?'':c.serv}</${e}>`}).join('')}${hoy&&!papel&&920<b*60&&920>a*60?`<span class="ya" style="left:${x(920)}" title="Ahora, 15:20"></span>`:''}</div></div>`).join('')}
 /* ── La hoja impresa: se reparte midiendo; ninguna cirugía se parte ── */
 const hora=c=>`<time><b>${c.ini}</b><br>${c.fin}</time>`;
 const COL={a:['58px 178px 74px minmax(0,1fr) 40px 138px 148px',['Hora','Paciente','Viene de','Procedimiento','Serv.','Cirujano','Anestesiólogo'],c=>[hora(c),`<span class="p">${c.pac}</span>`,c.proc,c.px,c.serv,c.cir||'',c.ane||'']],
 b:['48px 88px 158px minmax(0,1fr) 40px 146px',['Hora','Sala','Paciente','Procedimiento','Serv.','Cirujano y anestesiólogo'],c=>[hora(c),`<b>${c.sala}</b>`,`<span class="p">${c.pac}</span><br>${c.proc}`,c.px,c.serv,`${c.cir||''}${c.ane?`<br>Anest.: ${c.ane}`:''}`]],
 c:['30px 44px 92px 168px 64px minmax(0,1fr) 38px 130px 136px',['Núm.','Hora','Sala','Paciente','Viene de','Procedimiento','Serv.','Cirujano','Anestesiólogo'],(c,n)=>[`<b>${n+1}</b>`,hora(c),`<b>${c.sala}</b>`,`<span class="p">${c.pac}</span>`,c.proc,c.px,c.serv,c.cir||'',c.ane||'']]};
 const filaP=(op,c,n)=>{const[g,,fn]=COL[op],r=`<div class="f" style="grid-template-columns:${g}">${fn(c,n).map(x=>`<div>${x}</div>`).join('')}</div>`;return c.marca?`<div class="m${Q(c)}"><div class="mf"><b>${MK[c.marca[0]][0]}</b>${c.marca[1]?` &nbsp; Antes: ${c.marca[1]}`:''}</div>${r}</div>`:r};
+const CT={pac:['46px 150px 62px minmax(0,1fr) 36px 128px 138px',c=>[hora(c),`<span class="p">${c.pac}</span>`,c.proc,c.px,c.serv,c.cir||'',c.ane||'']],cir:['46px minmax(0,1fr) 150px 62px 128px 36px 138px',c=>[hora(c),`<span class="p">${c.px}</span>`,c.pac,c.proc,c.cir||'',c.serv,c.ane||'']]};
+const filaT=c=>{const[g,fn]=CT[S.orden],r=`<div class="f" style="grid-template-columns:${g}">${fn(c).map(x=>`<div>${x}</div>`).join('')}</div>`;return c.marca?`<div class="m${Q(c)}"><div class="mf"><b>${MK[c.marca[0]][0]}</b>${c.marca[1]?` &nbsp; Antes: ${c.marca[1]}`:''}</div>${r}</div>`:r};
+const grupoT=(g,filas,sigue)=>`<div class="gt${g.i?'':' ns'}"><div class="st${g.s.length>14?' lg':''}"><b>${g.s}</b><span>${g.t}</span>${g.h}${sigue?'<br>continúa':''}</div><div>${filas.join('')}</div></div>`;
+/* Por sala: una sala que cabe completa no se parte; si no cabe en una hoja, sigue repitiendo sala y turno. */
+function repartoT(d,Hc,R,med){
+ const ct=`<div class="ct tt"><span>Sala y turno</span><div style="grid-template-columns:${CT[S.orden][0]}">${TIT[S.orden].map(x=>`<span>${x}</span>`).join('')}</div></div>`;
+ const salas=porSala(d.filas).map(([s,x])=>grupos(x,'turno').map(([t,y],i)=>({s,i,t:TUR(t,d.fecha),h:HT[t],filas:y.map(filaT)})));
+ med.innerHTML=`<div class="hj h">${Hc}<div class="cu"></div><div class="pp">x</div></div><div class="hj h" style="height:auto"><div class="z">${ct}</div>${salas.flat().map(g=>grupoT(g,g.filas)).join('')}</div>`;
+ const A=e=>e.getBoundingClientRect().height,alto=A(med.querySelector('.cu'))-3,ac=A(med.querySelector('.z'));
+ const E=[...med.querySelectorAll('.gt')];salas.flat().forEach((g,k)=>{const[c,x]=E[k].children;c.style.alignSelf='start';g.c=A(c)+3;g.z=[...x.children].map(A)});
+ const sum=z=>z.reduce((a,b)=>a+b,0),H1=g=>Math.max(g.c,sum(g.z)+3);
+ let cu=ct,us=ac,vac=true;const pasa=()=>{R.push([d,Hc,cu]);cu=ct;us=ac;vac=true};
+ for(const G of salas){const h=sum(G.map(H1));if(!vac&&us+h>alto&&ac+h<=alto)pasa();
+  for(const g of G){if(us+H1(g)<=alto){cu+=grupoT(g,g.filas);us+=H1(g);vac=false;continue}
+   let tr=[],al=0,sig=0;g.filas.forEach((x,j)=>{if(us+Math.max(g.c+(sig?16:0),al+g.z[j]+3)>alto&&(tr.length||!vac)){if(tr.length){cu+=grupoT(g,tr,sig);sig=1}pasa();tr=[];al=0}tr.push(x);al+=g.z[j]});
+   cu+=grupoT(g,tr,sig);us+=Math.max(g.c+(sig?16:0),al+3);vac=false}}
+ pasa()}
 function hojas(op,cuales){
  const dd=liberados(),o=op==='b'?'v':'h',R=[],med=$('#medir');
  const cab=d=>`<div class="hc">${LOGO}<div><b class="n">${H}</b><h2>Programación quirúrgica ${rango(cuales.length>1?dd:[d])}</h2><p>Datos de prueba</p></div><div class="vs"><b>Versión ${d.v}</b><small>Liberada ${d.lib}</small></div></div><div class="df">${may(largo(d.fecha))} de 2027<span>${cta(d.filas.filter(va).length,'cirugía')}${cambios(d).length?` · ${cta(cambios(d).length,'cambio')} contra la versión ${d.v-1}`:''}</span></div>`;
- const ct=`<div class="ct" style="grid-template-columns:${COL[op][0]}">${COL[op][1].map(x=>`<span>${x}</span>`).join('')}</div>`;
+ const ct=op==='t'?'':`<div class="ct" style="grid-template-columns:${COL[op][0]}">${COL[op][1].map(x=>`<span>${x}</span>`).join('')}</div>`;
  for(const i of cuales){const d=dd[i];if(!d)continue;const Hc=cab(d),O=[...d.filas].sort(cmp);
   if(!O.length){R.push([d,Hc,'<div class="vac">Sin cirugías programadas</div>']);continue}
+  if(op==='t'){repartoT(d,Hc,R,med);continue}
   const its=[],add=(t,L)=>L.forEach((c,j)=>its.push({g:t,ini:!j,h:filaP(op,c,O.indexOf(c))}));
   if(op==='a')porSala(d.filas).forEach(([s,L])=>grupos(L,'turno').forEach(([t,y])=>add(`<b>${s}</b> · ${TUR(t,d.fecha)}`,y)));else grupos(O,'turno').forEach(([t,y])=>add(`<b>${TUR(t,d.fecha)}</b>`,y));
   const mp=op==='c'?`<div class="mapa">${mapa(O.filter(va),O,0,1)}</div>`:'';
@@ -318,19 +383,28 @@ ${on?`${gr?`<div class="qr"><svg viewBox="-1 -1 ${q[0]+2} ${q[0]+2}" shape-rende
 const seg=(k,L)=>$('#s-'+k).innerHTML=L.map(([v,t])=>`<button data-c="${k}" data-v="${v}" aria-pressed="${v===S[k]}">${t}</button>`).join('');
 const caja=(html,w,alto,op,disp)=>{const k=Math.min(1,disp/w);return`<div class="caja${w>400?' pc':''}" style="width:${w*k}px"><div class="nav">${I('can')}${URLS[S.token]}</div><div class="rueda" data-op="${op}" style="height:${alto}px"><div style="width:${w}px;zoom:${k}">${html}</div></div></div>`};
 const cajaS=(h,w,d)=>{const k=Math.min(1,d/w);return`<div class="caja${w>400?' pc':''}" style="width:${w*k}px"><div style="width:${w}px;zoom:${k}">${h}</div></div>`};
+const ANCHO={pc:1440,ta1024:1024,ta768:768,tel390:390,tel360:360};
+const marco=(op,W,w)=>{if(S.disp==='papel'){const hs=hojas(op,liberados().map((_,i)=>i));return hs.length?`<button class="btn pri" style="margin-bottom:14px" data-a="imp" data-v="todo" data-o="${op}">${I('imp')}Imprimir ${hs.length===1?'esta hoja':`estas ${hs.length} hojas`}</button><div class="pila">${hs.map(h=>`<div class="hz">${h}</div>`).join('')}</div>`:'<div class="tar nada"><h2>Nada que imprimir</h2><p>Sin programación liberada no sale el botón «Imprimir».</p></div>'}
+ const a=ANCHO[S.disp];return caja(pagina(op),a,a<700?760:Math.max(480,Math.min(1000,innerHeight*.9)),op,w||W)};
+const escala=L=>{for(const h of L.querySelectorAll('.hz')){const hj=h.firstElementChild,v=hj.classList.contains('v'),k=h.clientWidth/(v?816:1056);hj.style.cssText=`transform-origin:0 0;transform:scale(${k})`;h.style.height=(v?1055:815)*k+'px'}};
+/* Las dos versiones de antes, con los mismos datos inventados. */
+function antes(){const L=lun1.filas.filter(c=>['Sala 1','Sala 2'].includes(c.sala)),G=porSala(L).flatMap(([s,x])=>grupos(x,'turno').map(([t,y])=>[`${s} · ${TUR(t,18)}`,y])),td=x=>`<td>${x??''}</td>`,th=x=>`<th>${x}</th>`;
+ return`<p class="nt">El orden de columnas de la tabla nueva sale de la primera. La sala en su propia celda, a la izquierda, sale de la segunda. En las dos, el paciente va antes que la cirugía.</p><b>El enlace que hoy está puesto (26 de diciembre)</b><div class="vj"><table>${G.map(([g,y])=>`<tr><th colspan="7" style="color:var(--tx)">${g}</th></tr><tr>${['Hora','Paciente','Viene de','Procedimiento','Serv.','Cirujano','Anestesiólogo'].map(th).join('')}</tr>${y.map(c=>`<tr>${[c.ini+'–'+c.fin,c.pac,c.proc,c.px,c.serv,c.cir,c.ane].map(td).join('')}</tr>`).join('')}`).join('')}</table></div><b>La tabla del acta de la colegiada (9 de diciembre)</b><p class="nt" style="margin:2px 0 6px">Llevaba también afiliación y diagnóstico; aquí no van porque el enlace no los enseña.</p><div class="vj"><table><tr>${['Sala y turno','Hora','Paciente','Operación','Cirujano','Serv.'].map(th).join('')}</tr>${G.map(([g,y])=>y.map((c,i)=>`<tr>${i?'':`<td class="g" rowspan="${y.length}">${g}</td>`}${[c.ini+'–'+c.fin,c.pac,c.px,c.cir,c.serv].map(td).join('')}</tr>`).join('')).join('')}</table></div>`}
 function pinta(){
- document.documentElement.dataset.theme=S.tema;
- seg('op',[['todas','Las tres'],['a','A · Por sala'],['b','B · Por hora'],['c','C · Mapa'],['dir','Compartir']]);
- seg('disp',[['tel390','Teléfono'],['tel360','Teléfono chico'],['pc','Computadora'],['papel','Impresa']]);seg('tema',[['light','Claro'],['dark','Oscuro']]);
+ document.body.dataset.modo=S.tema;
+ $('#s-tema').innerHTML=[['light','Claro','sol'],['dark','Oscuro','lun']].map(([v,t,i])=>`<button data-c="tema" data-v="${v}" aria-pressed="${v===S.tema}">${I(i)}${t}</button>`).join('');
+ seg('disp',[['pc','Computadora'],['ta1024','Tableta acostada'],['ta768','Tableta parada'],['tel390','Teléfono'],['tel360','Teléfono chico'],['papel','Impresa']]);seg('orden',[['pac','Paciente, como antes'],['cir','Cirugía']]);
+ const tel=S.disp.startsWith('tel');$('#s-orden').parentNode.hidden=tel;
  $('#s-est').innerHTML=Object.entries(ESTADOS).map(([k,x])=>`<option value="${k}"${k===S.est?' selected':''}>${x[0]}</option>`).join('');
- const L=$('#lienzo'),W=L.clientWidth;$('#s-est').parentNode.hidden=$('#s-disp').parentNode.hidden=S.op==='dir';
- if(S.op==='dir'){const wp=Math.min(390,W);L.innerHTML=`<div class="rec"><b>La hoja de compartir que ya existe</b><p>Mismos botones, en su mismo lugar. Cambian los textos: el enlace es siempre el mismo hasta que alguien lo cambia por otro. Se puede tocar.</p></div><div class="dir"><section class="op"><h2>Teléfono</h2><p></p>${cajaS(compartir(0),390,wp)}</section><section class="op"><h2>Computadora, con su QR</h2><p></p>${cajaS(compartir(1),1000,W>=968?W-wp-24:W)}</section></div>`;return}
- const ops=S.op==='todas'?['a','b','c']:[S.op],m=S.disp.startsWith('tel')?'tel':S.disp,tres=m==='tel'&&W>=968&&ops.length>1;
- const uno=op=>{if(m==='papel'){const hs=hojas(op,liberados().map((_,i)=>i));return hs.length?`<div class="pila">${hs.map(h=>`<div class="hz">${h}</div>`).join('')}</div><button class="btn pri" style="margin-top:14px" data-a="imp" data-v="todo" data-o="${op}">${I('imp')}Imprimir ${hs.length===1?'esta hoja':`estas ${hs.length} hojas`}</button>`:'<div class="tar nada"><h2>Nada que imprimir</h2><p>Sin programación liberada no sale el botón «Imprimir».</p></div>'}
-  if(m==='pc')return caja(pagina(op),1440,Math.min(820,innerHeight*.86),op,W);return caja(pagina(op),+S.disp.slice(3),760,op,tres?(W-40)/3:W)};
- L.innerHTML=`${S.op==='todas'?`<div class="rec"><b>Recomendación: B, por hora</b><p>La consulta mucha gente que no sabe de antemano en qué sala va su paciente: la hora y la sala se leen juntas, sin buscar. Quien trabaja en una sala la elige arriba y ve solo la suya.</p></div>`:''}<div class="ops" data-m="${m}" data-n="${ops.length}"${m==='tel'&&!tres?' style="grid-template-columns:minmax(0,1fr)"':''}>${ops.map(op=>`<section class="op" data-opcion="${op}"><h2>${op.toUpperCase()} · ${OPS[op][0]} ${op==='b'?'<span class="tag">Recomendada</span>':''}</h2><p>${OPS[op][1]}</p>${uno(op)}</section>`).join('')}</div>`;
- for(const h of L.querySelectorAll('.hz')){const hj=h.firstElementChild;v=hj.classList.contains('v'),k=h.clientWidth/(v?816:1056);hj.style.cssText=`transform-origin:0 0;transform:scale(${k})`;h.style.height=(v?1055:815)*k+'px'}
-}
+ const N=$('#nueva');N.innerHTML=(tel?'<div class="como"><b>Como la opción A</b>En teléfono, las salas en tarjetas. La hoja impresa sale con la tabla.</div>':'')+marco('t',N.clientWidth);escala(N);viejas()}
+function viejas(){
+ $('#antes').innerHTML=$('#p-antes').open?antes():'';
+ const C=$('#compartir');if($('#p-dir').open){const W=C.clientWidth-36,wp=Math.min(390,W);C.innerHTML=`<p class="nt">Mismos botones, en su mismo lugar. Cambian los textos: el enlace es siempre el mismo hasta que alguien lo cambia por otro. Se puede tocar.</p><div class="dir">${cajaS(compartir(0),390,wp)}${cajaS(compartir(1),1000,W>=920?W-wp-24:W)}</div>`}else C.innerHTML='';
+ const L=$('#lienzo');if(!$('#p-tres').open){L.innerHTML='';return}
+ seg('op',[['todas','Las tres'],['a','A · Por sala'],['b','B · Por hora'],['c','C · Mapa']]);
+ const W=L.clientWidth,ops=S.op==='todas'?['a','b','c']:[S.op],m=S.disp.startsWith('tel')?'tel':S.disp,tres=m==='tel'&&W>=968&&ops.length>1;
+ L.innerHTML=`<div class="ops" data-m="${m}" data-n="${ops.length}"${m==='tel'&&!tres?' style="grid-template-columns:minmax(0,1fr)"':''}>${ops.map(op=>`<section class="op" data-opcion="${op}"><h2>${op.toUpperCase()} · ${OPS[op][0]}</h2><p>${OPS[op][1]}</p>${marco(op,W,tres?(W-40)/3:0)}</section>`).join('')}</div>`;escala(L)}
+for(const i of ['antes','tres','dir'])$('#p-'+i).addEventListener('toggle',viejas);
 const repinta=op=>{document.querySelector(`.rueda[data-op="${op}"]>div`).innerHTML=pagina(op)};
 let tm;const di=t=>{const a=$('#aviso');a.textContent=t;a.hidden=false;clearTimeout(tm);tm=setTimeout(()=>a.hidden=true,5000)};
 const prepara=(op,q)=>$('#papel').innerHTML=hojas(op,q).join('');
@@ -346,13 +420,13 @@ addEventListener('click',e=>{
  if(a==='ir')lleva(v);
  if(a==='abre'){const x=r.querySelector(`[data-id="${v}"]`);r.querySelectorAll('.toc').forEach(y=>y.classList.remove('toc'));x.open=true;x.classList.add('toc');lleva(v)}
  if(a==='di')di(v);
- if(a==='ver'){S.op='todas';pinta()}
- if(a==='dir'){if(v==='cambiada')S.token=1-S.token;S.dir=v;pinta()}
+ if(a==='ver')$('#nueva').scrollIntoView();
+ if(a==='dir'){if(v==='cambiada')S.token=1-S.token;S.dir=v;v==='cambiada'?pinta():viejas()}
  if(a==='imp'){prepara(op,v==='todo'?liberados().map((_,i)=>i):[p.dia]);const m=b.closest('.imp');if(m)m.open=false;
-  if(self!==top){di('Aquí no se puede mandar a la impresora: así sale la hoja. En la app, el botón imprime.');if(S.disp!=='papel'){S.op=op;S.disp='papel';pinta()}}else print()}
+  if(self!==top){di('Aquí no se puede mandar a la impresora: así sale la hoja. En la app, el botón imprime.');if(S.disp!=='papel'){if(op!=='t')S.op=op;S.disp='papel';pinta();if(op==='t')$('#nueva').scrollIntoView({block:'start'})}}else print()}
 });
 addEventListener('change',e=>{const s=e.target.dataset.s;if(e.target.id==='s-est'){S.est=e.target.value;reinicia();pinta();$('#s-est').focus()}else if(s){const r=e.target.closest('.rueda'),op=r.dataset.op;P[op][s]=e.target.value;repinta(op);r.querySelector(`[data-s=${s}]`).focus({preventScroll:true})}});
-addEventListener('beforeprint',()=>{if(!$('#papel').innerHTML)prepara(OPS[S.op]?S.op:'b',liberados().map((_,i)=>i))});
+addEventListener('beforeprint',()=>{if(!$('#papel').innerHTML)prepara('t',liberados().map((_,i)=>i))});
 addEventListener('afterprint',()=>$('#papel').innerHTML='');
 let aw=innerWidth;addEventListener('resize',()=>{if(innerWidth!==aw){aw=innerWidth;pinta()}});
 reinicia();pinta();
