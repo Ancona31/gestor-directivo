@@ -721,7 +721,7 @@ create or replace function app.material_al_regresar_cirugia(p_cirugia uuid) retu
     select 'regresar', exists (select from public.programaciones_quirofano p where p.cirugia_id = c.id and p.liberada_en is null), c.estado,
            (select m.estado || '|' || (m.anulada_en is null) from public.solicitudes_material m where m.cirugia_id = c.id)
       from public.cirugias c where c.id = p_cirugia;
-  select case when c.programacion_actual_id is not null then 'igual' else 'solicitado' end from public.cirugias c
+  select case when c.programacion_actual_id is not null or c.estado = 'suspendida' then 'igual' else 'solicitado' end from public.cirugias c
    where c.id = p_cirugia and exists (select from public.solicitudes_material m where m.cirugia_id = c.id and m.anulada_en is null) $$;
 -- Ligada a esta cirugía o a ninguna: el que espera a otra del mismo paciente no es suyo, y sin pedido no hay material.
 do $$
@@ -778,7 +778,7 @@ begin
   r := app.egreso_quitar_cirugias(e, null);
   assert r #>> '{ya_suspendidas,0,resultado}' = 'fuera' and r #> '{ya_suspendidas,0,material}' = 'null', r::text;
   r := pg_temp.deshace(e);
-  assert r #> '{ya_suspendidas,0,material}' = '{"que": "Clavos ficticios", "resultado": "solicitado"}', r::text;
+  assert r #> '{ya_suspendidas,0,material}' = '{"que": "Clavos ficticios", "resultado": "igual"}', r::text;
   perform app.egreso_regresar_cirugias(e);
   assert not exists (select from public.notificaciones x where x.recurso_id = e and x.tipo = 'cirugia_egreso');
   select string_agg(concat_ws(',', que, estado), ' ' order by n) into v_estado from momentos;
@@ -827,7 +827,7 @@ begin
     v_captura := (select egreso_capturado_en from public.estancias where id = e);
     perform app.prueba_deshacer(e, null, v_captura, true);
     r := current_setting('prueba.regreso')::jsonb;
-    assert pg_temp.resultado(r) like 'en_su_lugar|%' and r #>> '{ya_suspendidas,0,material,resultado}' = 'solicitado', r::text;
+    assert pg_temp.resultado(r) like 'en_su_lugar|%' and r #>> '{ya_suspendidas,0,material,resultado}' = 'igual', r::text;
     assert pg_temp.esta('Q') = lugar and pg_temp.en_lista('Q2'), pg_temp.esta('Q');
     assert pg_temp.abiertos(e) = antes, pg_temp.abiertos(e) || E'\nantes: ' || antes;
     assert (select estado::text from public.estancias where id = e) = v_estado, (select estado::text from public.estancias where id = e);

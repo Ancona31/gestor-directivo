@@ -112,7 +112,8 @@ Después: agenda del servicio con ausencias y guardias, estadística por cirujan
 - **Construcción (1485):** `app.egreso_cirugias`, `app.egreso_quitar_cirugias` y `app.egreso_regresar_cirugias`, internas:
   las llama solo la función de egreso de Piso dentro de su guardado. El pedido lo apartan y lo regresan las piezas de
   Material. Orden de candados: internamiento, paciente, turno, cirugía.
-  Las que ya estaban suspendidas vienen aparte, en `ya_suspendidas`. Se llaman en todo egreso y al deshacerlo,
+  Las que ya estaban suspendidas vienen aparte, en `ya_suspendidas`. Al regresar, `material.resultado` dice `igual` (nada
+  cambió) o `solicitado` (hay que confirmarlo otra vez), en las dos listas; nulo si no había pedido o ya vale otro. Se llaman en todo egreso y al deshacerlo,
   aunque la lectura no traiga ninguna viva; en un egreso «repetido» o que otra persona ya regresó, no.
 
 ## Código y complemento (decisión de Ángel, 18-dic)
