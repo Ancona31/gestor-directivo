@@ -80,14 +80,14 @@ Ninguna tabla. `scripts/rendimiento/`: los guiones para repetir todo esto; cómo
 Usa la app completa y los datos de demostración. Todos los módulos usan sus metas y mediciones para cerrar una fase.
 
 ## Relevo
-RELEVO 26-dic-2026
-- **Terminado:** pedido 2026-12-26-15 (que las sesiones se resuman solas y sigan), PR 246 en verde; lo revisa Acceso.
-- **Rama y PR:** `rendimiento-autolimpieza`, PR 246, solo `.claude/`. Este relevo, en `rendimiento-relevo`.
-- **Revisiones entregadas:** PR 236 y 243, pasan; PR 240 (`762b8dad`) y 242 (`1ce43ffe`), pasan ya corregidos. PR 238 (`24fe0c88`): pasan sus tres correcciones; quedó una falla media: con la nota abierta, elegir el material de la reintervención cambia el pedido de la cirugía ya hecha, porque `material_desde` solo mira cirugías cerradas. Se corrige en ese mismo PR; cuando Material la tenga, comprobar solo ese caso. La hora de salida mal capturada va en el siguiente PR de Material.
-- **En curso:** pedido 2026-12-26-28, comprobar el PR 249 de Base, con un ayudante. El detalle está en el mensaje del Project Manager; la respuesta va solo por mensaje.
-- **Entregado:** pedido 2026-12-26-24 (PR 244, `3b4cb675`), solo por mensaje. Cuando Quirófano corrija, comprobar solo eso.
-- **Lo que se aprendió del resumen:** en la nube ocurre en 0.8 × (`autoCompactWindow` − 20 mil), porque el equipo trae `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=80`; `/context` no lo refleja. La clave se lee al arrancar o reanudar; los ganchos, en vivo.
-- **Lo que no sirvió:** cambiar la clave a media sesión; avisar solo al cerrar el turno (un turno largo se resume antes).
-- **Para revisar pantallas:** con una hoja abierta la app aplaza el refresco en vivo, y lo propio no se relee: probar con dos personas distintas y la hoja cerrada. Un enlace nuevo de la misma persona deja sin efecto su sesión anterior.
-- **Preguntas abiertas:** ninguna.
-- **Primer paso:** entregar el pedido 28. Cuando se una el PR 246, traer `develop` a la carpeta principal.
+RELEVO 26-dic-2026 (05:40 UTC)
+- **Lo primero, pedido 2026-12-26-37 (acortar la cola de pruebas):** un ayudante lo construye en la rama local `rendimiento-cola-pruebas`, que parte del PR 252 y lo incluye; no sube nada hasta que Rendimiento lo revise. Un PR con cuatro cambios: A, revisión rápida más `verificar` si solo cambian `docs/`, `.claude/` o `scripts/rendimiento/` (y las pruebas propias de `.claude/`); E, cancelar las corridas de un PR al cerrarlo, nunca las de `develop` ni `main`; F, repartir las e2e sin contar los archivos que siempre se omiten; C, la prueba 825 aparte y a la vez, sin cambiarla. Si falla cualquier parte, sale en rojo. Lo revisa Base, que cierra el 252 al unirlo. Tengo cedido `ci.yml`.
+- **Después, en PR aparte:** B, e2e con 3 trabajadores, solo con 10 corridas o más sin fallas nuevas; y dejar de cancelar las corridas de `develop`, cuando A y C hayan acortado la espera.
+- **Medido para la cola (146 corridas, 24 al 26-dic):** el freno es el tope de 20 máquinas a la vez; una corrida completa gasta unos 165 min de máquina; la 825 ocupa 295 de 628 s y se repite 5 veces.
+- **Comprobaciones en curso, con un ayudante y en este orden:** el último commit del PR 249 (Base) y el PR 238 (Material, `4466d0a0`, migración 1318). Luego el PR 244 (Quirófano, `445475ad`), solo los cuatro puntos de su mensaje y el tiempo de abrir. El detalle y los resultados van solo por mensaje al Project Manager.
+- **Entregadas:** 236, 240, 242, 243 y 252 pasan. El 246 ya está unido. El 256 (ajustes al aviso de relevo) lo revisa Acceso; avisar cuando su CI quede en verde.
+- **Orden de migraciones:** 1317 (PR 249), 1318 (238) y 1319 (244). La base de pruebas rechaza un número menor que el último aplicado.
+- **Cómo se resumen las sesiones:** en 0.8 × (`autoCompactWindow` − 20 mil), porque la nube trae `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=80`. La clave se lee al arrancar o reanudar; los ganchos, en vivo.
+- **Trampas al revisar:** hay una sola base local: una revisión a la vez. Con una hoja abierta la app aplaza el refresco en vivo, y lo propio no se relee: probar con dos personas y la hoja cerrada. Un enlace nuevo de la misma persona deja sin efecto su sesión. Al detener a un ayudante mueren también los procesos que él inició, incluido Docker.
+- **Pendiente de respuesta:** la aplicación no dejó cancelar en GitHub la corrida del PR 248; lo decide el Project Manager.
+- **Primer paso:** recibir a los ayudantes; revisar y subir el pedido 37.
