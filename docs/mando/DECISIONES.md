@@ -5,6 +5,7 @@ La más nueva arriba. Solo escribe el PM. Si una cambia, no se borra: se marca �
 | Fecha | Decisión | A qué afecta |
 |---|---|---|
 | 26-dic-2026 | «como la fecha de los labs y la vpo y vpa es obligatoria quiero que al llenarla se palomee dicho estudio»: en el protocolo, al solicitar cirugía | Quirófano |
+| 26-dic-2026 | «Botón No se imprimió»: al imprimir, el pendiente se marca solo, como hoy, y quien canceló toca «No se imprimió» para regresarlo; en «Imprimir todas», todas o una. Sin confirmar cada vez (https://claude.ai/artifact/9iabTWKXAK63NgwtoHmamZ) | Piso |
 | 26-dic-2026 | «Aprobar en las tres»: el estado con su chip y color, quién lo pidió y el motivo completo, sin cortar, en la tarjeta del paciente, en Resumen de piso y en «Sigue» del pase (https://claude.ai/artifact/ESoRxPW7m3VSihTYNpHrjQ). Se quitan el estado repetido junto a la edad y el texto cortado de «Actualizar hoy» | Piso |
 | 26-dic-2026 | «Sí, propuesta 3»: el laboratorio que se pide al aceptar una valoración se guarda como laboratorio, se ve en todos lados y avisa si sale mal; lo ya capturado se ve y se pasa con un botón; el día de la toma se elige siempre (https://claude.ai/artifact/ESHcNCqYyrQ9GNsvPC4SYx). Cambia lo del 6-dic de que el laboratorio especial no entra a Laboratorios | Piso y Quirófano |
 | 26-dic-2026 | «Aprobar Mis solicitudes»: en computadora, la misma tabla, filtros y panel de Jefatura, sin el de médico (https://claude.ai/artifact/LhkPqrVbnYgKTjYh3XbFyt) | Quirófano |
