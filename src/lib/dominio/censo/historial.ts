@@ -40,6 +40,11 @@ export interface RenglonHistorial {
   cerrado_por: { id: string; nombre: string | null } | null;
   /** La última vez que se deshizo (1346): quién y cuándo. Lo demás es de quien lo pidió. */
   deshecho?: { por: { id: string; nombre: string | null } | null; en: string } | null;
+  /**
+   * Este cierre ya no vale: se hizo y se deshizo (1346). Solo llega en el historial del internamiento, sin su nota,
+   * su resultado ni sus fotos. No es un «Hecho»: no se deshace ni se le agrega nada.
+   */
+  se_deshizo?: { por: { id: string; nombre: string | null } | null; en: string } | null;
   fotos: Adjunto[];
   /**
    * Renglón de laboratorios del protocolo hecho, pero los laboratorios requeridos ya vencieron

@@ -120,3 +120,8 @@ export function useVersionEnVivo(estancia: string | null | undefined): number {
   const { versiones } = useContext(Contexto);
   return useMemo(() => versionDe(versiones, estancia), [versiones, estancia]);
 }
+
+/** Cambia (es otro objeto) cuando cambia algo de cualquier paciente: para lo que enseña a todos, como un PDF abierto. */
+export function useCambiosEnVivo(): object {
+  return useContext(Contexto).versiones;
+}

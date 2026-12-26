@@ -109,6 +109,7 @@ import {
   TEXTO_SIN_RESPUESTA,
 } from "@/lib/navegacion/acciones";
 import { tarjetaAbierta } from "./tarjeta-abierta";
+import { conSuPaciente, partirAviso } from "./de-quien-es";
 import { enCamino } from "./en-camino";
 import { useEnVivoDelPiso } from "./EnVivo";
 
@@ -1066,9 +1067,13 @@ export function ProveedorPiso({
             });
             return;
           }
+          const mensaje = conSuPaciente(
+            r.valor.siguiente ? `${texto} · sigue "¿ya se tomaron?"` : texto,
+            de?.paciente,
+          );
           mostrar({
             titulo: "Resuelto",
-            mensaje: r.valor.siguiente ? `${texto} · sigue "¿ya se tomaron?"` : texto,
+            mensaje,
             icono: "cheque",
             tono: "verde",
             accionIcono:
@@ -1094,7 +1099,9 @@ export function ProveedorPiso({
                         alElegir: evidenciaDeEste,
                       }
                     : undefined,
-            accion: r.valor.cambio ? deshacerPendiente(pendienteId, texto) : undefined,
+            accion: r.valor.cambio
+              ? deshacerPendiente(pendienteId, conSuPaciente(texto, de?.paciente))
+              : undefined,
           });
         },
         () => quitar(pendienteId),
@@ -1260,7 +1267,10 @@ export function ProveedorPiso({
             visible={aviso !== null}
             alCerrar={() => mostrar(null)}
             titulo={aviso?.titulo ?? ""}
-            mensaje={aviso?.mensaje}
+            {...partirAviso(
+              aviso?.mensaje,
+              (pacientes ?? []).map((p) => p.paciente.nombre),
+            )}
             icono={aviso?.icono}
             tono={aviso?.tono}
             accion={aviso?.accion}
@@ -1501,10 +1511,7 @@ export function ProveedorPiso({
         }}
         alAsignado={(p, para, cambio) => {
           setAsignar(null);
-          // Desde las listas de Resumen el texto ya trae al paciente: no se repite.
-          const mensaje = [p.texto, p.paciente && !p.texto.endsWith(p.paciente) ? p.paciente : null]
-            .filter(Boolean)
-            .join(" · ");
+          const mensaje = conSuPaciente(p.texto, p.paciente);
           mostrar({
             titulo: para
               ? `${cambio ? "Asignado a" : "Ya lo tenía"} ${residenteCorto(para)}`

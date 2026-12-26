@@ -694,7 +694,7 @@ export async function leerRegistroEstancia(
   estanciaId: string,
   limite = 30,
 ): Promise<CambioRegistro[]> {
-  const [estados, pendientes, vistos] = await Promise.all([
+  const [estados, pendientes, vistos, deshechos] = await Promise.all([
     cliente
       .from("estancia_estados")
       .select("estado, desde, motivo, manual")
@@ -703,16 +703,20 @@ export async function leerRegistroEstancia(
       .limit(limite),
     cliente
       .from("pendientes")
-      .select("tipo, descripcion, estado, cerrado_en, cierre_nota")
+      .select("id, tipo, descripcion, estado, cerrado_en, cierre_nota")
       .eq("estancia_id", estanciaId)
       .neq("estado", "abierto")
       .order("cerrado_en", { ascending: false })
       .limit(limite),
     // Vistos del pase de visita (0480). Si no se pueden leer, el registro se ve sin ellos.
     leerVistosDe(cliente, estanciaId).catch(() => []),
+    // Los cierres que se deshicieron (1346): ya no dicen nada de lo vigente.
+    cliente.schema("app").rpc("pendientes_deshechos", { p_estancia: estanciaId }),
   ]);
   if (estados.error) throw errorCenso(estados.error);
   if (pendientes.error) throw errorCenso(pendientes.error);
+  if (deshechos.error) throw errorCenso(deshechos.error);
+  const seDeshicieron = new Set<string>(deshechos.data ?? []);
   const cambios: CambioRegistro[] = [
     ...(estados.data ?? []).map((e): CambioRegistro => ({
       en: e.desde,
@@ -721,7 +725,7 @@ export async function leerRegistroEstancia(
       detalle: [e.motivo, e.manual ? "a mano" : null].filter(Boolean).join(" · ") || null,
     })),
     ...(pendientes.data ?? []).flatMap((p): CambioRegistro[] =>
-      p.cerrado_en
+      p.cerrado_en && !seDeshicieron.has(p.id)
         ? [
             {
               en: p.cerrado_en,

@@ -175,7 +175,7 @@ export function RenglonPendiente({
 
   const quienEs =
     conPaciente && paciente ? (
-      <p className="truncate text-pie text-texto-secundario">
+      <p className="text-pie wrap-anywhere text-texto-secundario">
         <b className="mr-1 font-[family-name:var(--font-redondeada)] font-bold text-acento tabular-nums">
           {lugarDelPaciente(paciente)}
         </b>
@@ -398,7 +398,9 @@ export function RenglonPendiente({
               key={p.cerradoEn}
               texto={texto}
               queda={queda}
-              alDeshacer={() => piso.deshacerHecho(p.id, texto)}
+              alDeshacer={() =>
+                piso.deshacerHecho(p.id, [texto, paciente?.nombre].filter(Boolean).join(" · "))
+              }
             />
           ) : null}
           {fotos ? (
@@ -522,6 +524,10 @@ function Marca({
     "inline-flex shrink-0 items-center justify-center",
     compacto ? "size-9 pointer-coarse:size-11" : grande ? "size-14" : "size-12",
   );
+  // 36 px con ratón: la zona que recibe el clic llega a 44 sin mover ni agrandar nada.
+  const zona =
+    compacto &&
+    "relative after:absolute after:-inset-1 after:rounded-full after:content-[''] pointer-coarse:after:hidden";
   const anillo = clases(
     "inline-flex items-center justify-center rounded-full transition-[background-color,border-color,transform] duration-(--duracion-rapida) ease-resorte",
     compacto ? "size-5" : grande ? "size-[30px]" : "size-[26px]",
@@ -533,7 +539,7 @@ function Marca({
         data-circulo=""
         aria-disabled="true"
         aria-label={`Hecho: ${texto}`}
-        className={clases(caja, "cursor-default rounded-full")}
+        className={clases(caja, zona, "cursor-default rounded-full")}
       >
         <span className={clases(anillo, "bg-verde text-white")}>
           <Icono nombre="cheque" tamano={compacto ? 12 : 15} grosor={3.2} />
@@ -565,7 +571,7 @@ function Marca({
   const comunes = {
     "data-circulo": "",
     "aria-label": `${paso.verbo}: ${texto}`,
-    className: clases(caja, "group/circ rounded-full"),
+    className: clases(caja, zona, "group/circ rounded-full"),
     ...(paso.marca === "completar" ? { "data-completar": "" } : { "data-accion-hoy": paso.marca }),
   };
   const dentro = (
