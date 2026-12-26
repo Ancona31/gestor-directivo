@@ -53,7 +53,8 @@ begin
     raise exception 'Esa persona no es del servicio' using errcode = 'P0002';
   end if;
   v_antes := array(select a.dia_semana from public.asignaciones_semanales a
-                    where a.personal_id = p_persona and a.actividad = p_actividad and a.anulado_en is null
+                    where a.personal_id = p_persona and a.servicio_id = j.servicio_id and a.actividad = p_actividad
+                      and a.anulado_en is null
                     order by a.dia_semana);
   if v_previo is not null then
     -- Cada día es un renglón: «quién» es quien movió el último.
@@ -61,7 +62,7 @@ begin
          array(select jsonb_array_elements_text(v_previo -> 'quedaron')))) then
       select c.registro_id into v_registro
         from auditoria.cambios c
-        join public.asignaciones_semanales a on a.id = c.registro_id
+        join public.asignaciones_semanales a on a.id = c.registro_id and a.servicio_id = c.servicio_id
        where c.tabla = 'public.asignaciones_semanales' and c.unidad_id = j.unidad_id and c.campos && '{anulado_en}'
          and a.personal_id = p_persona and a.servicio_id = j.servicio_id and a.actividad = p_actividad
        order by c.id desc limit 1;
@@ -72,7 +73,7 @@ begin
   v_dias := array(select d::integer from unnest(app.lista_protegida('acceso', v_visto, v_antes::text[], v_dias::text[])) d
                    order by d);
   update public.asignaciones_semanales a set anulado_en = now()
-   where a.personal_id = p_persona and a.actividad = p_actividad and a.anulado_en is null
+   where a.personal_id = p_persona and a.servicio_id = j.servicio_id and a.actividad = p_actividad and a.anulado_en is null
      and a.dia_semana <> all (v_dias);
   insert into public.asignaciones_semanales (unidad_id, servicio_id, personal_id, dia_semana, actividad)
   select j.unidad_id, j.servicio_id, p_persona, d, p_actividad from unnest(v_dias) d where d <> all (v_antes);
@@ -112,7 +113,8 @@ begin
         join public.guardias g on g.id = o.id::uuid and g.servicio_id = v_servicio
        where lower(g.nombre) <> lower(v_nuevas[o.i])
        order by (select max(c.id) from auditoria.cambios c
-                  where c.tabla = 'public.guardias' and c.registro_id = g.id and c.unidad_id = app.unidad_id()
+                  where c.tabla = 'public.guardias' and c.registro_id = g.id and c.servicio_id = v_servicio
+                    and c.unidad_id = app.unidad_id()
                     and c.campos && '{nombre}') desc nulls last, o.i
        limit 1;
       if v_id is not null and to_jsonb(v_rot.orden) = v_repetido -> 'ids' then
@@ -144,8 +146,8 @@ begin
       if v_id is null then
         insert into public.guardias (unidad_id, servicio_id, nombre)
         values (app.unidad_id(), v_servicio, btrim(v_nombre)) returning id into v_id;
-      elsif not (select activa from public.guardias where id = v_id) then
-        update public.guardias set activa = true where id = v_id;
+      elsif not (select g.activa from public.guardias g where g.id = v_id and g.servicio_id = v_servicio) then
+        update public.guardias g set activa = true where g.id = v_id and g.servicio_id = v_servicio;
       end if;
       v_orden := v_orden || v_id;
       v_id := null;
@@ -246,14 +248,15 @@ begin
       v_id := (r.resultado ->> 'id')::uuid;
       perform from public.personal p where p.id = v_id and p.servicio_id = v_anfitrion for share;
       select x.id into v_mandato from public.moderadores_colegiada x
-        join public.personal p on p.id = x.personal_id
+        join public.personal p on p.id = x.personal_id and p.servicio_id = x.personal_servicio_id
        where x.personal_id = v_id and x.unidad_id = m.unidad_id and x.servicio_id = v_anfitrion
          and x.anulado_en is null and p.activo
          for share of x;
       if v_mandato is null then
         perform app.repetido_se_retiro(true, 'public.moderadores_colegiada',
           (select x.id from public.moderadores_colegiada x
-            where x.personal_id = v_id and x.unidad_id = m.unidad_id and x.anulado_en is not null
+            where x.personal_id = v_id and x.unidad_id = m.unidad_id and x.servicio_id = v_anfitrion
+              and x.anulado_en is not null
             order by x.anulado_en desc limit 1), '{anulado_en}');
       end if;
       return v_id;
