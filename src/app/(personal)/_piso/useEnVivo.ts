@@ -12,8 +12,8 @@
  *    sin canal, en el sondeo de respaldo (q2). Si cambió, una lectura; si no, nada.
  *  - Lo que guarda quien mira (`yo`) no relee dos veces: su acción ya trajo los datos. Su aviso
  *    compara la huella y relee solo si cambió algo más (otro equipo suyo, o alguien en medio).
- *  - Los datos llegan por el camino de siempre (`router.refresh`, en una transición: nada se
- *    desmonta, no se pierde el desplazamiento ni lo que se escribe).
+ *  - Los datos llegan releyendo la página en su lugar, en una transición: nada se desmonta, no se
+ *    pierde el desplazamiento ni lo que se escribe (ver `releer`).
  *  - Con la pestaña oculta no se lee nada: se anota y se pone al día al volver.
  *  - Modo «cuidadoso» (toda la app): no se mueve la pantalla mientras alguien escribe, tiene una
  *    hoja o un diálogo abierto o un envío en curso (la definición única de
@@ -38,6 +38,7 @@ import {
   type TransporteEnVivo,
 } from "@/lib/en-vivo/conexion";
 import { subirVersiones, VERSIONES_INICIALES, type VersionesEnVivo } from "@/lib/en-vivo/aplicador";
+import { releer } from "@/lib/navegacion/direccion-de-la-pantalla";
 import { pedirRevisarSesion } from "@/lib/navegacion/sesion-cerrada";
 import { crearPuestaAlDia, type Comparacion } from "@/lib/en-vivo/al-dia";
 import { crearFiltroQuirofano, seguirIds } from "@/lib/en-vivo/filtro-quirofano";
@@ -68,6 +69,10 @@ export function transporteDeSiempre(): TransporteEnVivo {
     ? transporteSoloSondeo
     : transporteSupabase(canalEnVivoAccion);
 }
+
+/** Pantallas a la vista que se ponen al día solas (al ocultarse, sus efectos se quitan). */
+let enVivoALaVista = 0;
+export const hayEnVivo = () => enVivoALaVista > 0;
 
 /** «cuidadoso»: espera el momento seguro. «directo»: aplica aunque haya una hoja abierta. */
 export type ModoEnVivo = "cuidadoso" | "directo";
@@ -146,6 +151,11 @@ export function useEnVivo({
     if (!llegando) alDiaRef.current?.revisar();
   }, [llegando]);
 
+  useEffect(() => {
+    enVivoALaVista += 1;
+    return () => void (enVivoALaVista -= 1);
+  }, []);
+
   // Canal y huella → una lectura fresca cuando haga falta y sea buen momento.
   useEffect(() => {
     const toques = vigilarToques();
@@ -161,8 +171,9 @@ export function useEnVivo({
       },
       aplicar: (lote) => {
         pidio.current = true;
-        vieneRefrescoAjeno();
-        iniciar(() => router.refresh());
+        iniciar(() => {
+          if (releer(router)) vieneRefrescoAjeno();
+        });
         setVersiones((v) => ({ versiones: subirVersiones(v.versiones, lote), leidoCon: null }));
       },
       // Lo propio ya está leído, salvo lo que la ficha lee aparte y aún no lo traiga.

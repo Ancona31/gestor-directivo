@@ -100,6 +100,10 @@ probar() {
 case "${1:-}" in
   reiniciar) reiniciar ;;
   probar) probar ;;
-  todo) reiniciar && probar ;;
+  # Sin «&&»: con él, bash deja de detenerse dentro de reiniciar y una migración rota no se nota.
+  todo)
+    reiniciar
+    probar
+    ;;
   *) echo "uso: $0 reiniciar|probar|todo" >&2; exit 2 ;;
 esac
